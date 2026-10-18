@@ -1953,7 +1953,7 @@ fn switch_dev(ctx: &MatchCtx, f: &Feat, c: &Comp, idx: &[usize]) -> Option<Dev> 
     None
 }
 
-fn conn_dev(ir: &Ir, f: &Feat, c: &Comp) -> Option<Dev> {
+fn conn_dev(ir: &Ir, _f: &Feat, c: &Comp) -> Option<Dev> {
     let idx = all_idx(c);
     let n = idx.len();
     let names: HashSet<&str> = idx.iter().map(|&i| c.pins[i].norm.as_str()).collect();
