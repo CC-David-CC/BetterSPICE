@@ -1,0 +1,59 @@
+{
+  "bsc": 1,
+  "name": "Unipolar stepper driven by a ULN2003",
+  "category": "Power and drives",
+  "description": "Four phase signals energise the windings A1, B1, A2, B2 of a 28BYJ-48-style unipolar stepper one at a time (wave drive, 5 ms per step) through ULN2003 Darlington sinks. The common wire sits at +5 V; the ULN2003’s COM clamp diodes catch each winding’s turn-off spike at about 5.7 V. Watch the phase currents take turns and the outputs flick up to the clamp.",
+  "sim": {"dt":0.000001,"speed":0.02,"vRange":6,"simulate":{"stop":0.06,"maxStep":0.000005}},
+  "parts": [
+    {"id":"U1","type":"darr","variant":"uln2003","pins":[[9,8],[9,10],[9,12],[9,14],[9,16],[9,18],[9,20],[14,24],[14,4],[19,8],[19,10],[19,12],[19,14],[19,16],[19,18],[19,20]]},
+    {"id":"GND1","type":"gnd","pins":[[14,24]]},
+    {"id":"GND2","type":"gnd","pins":[[6,20]]},
+    {"id":"M1","type":"stepper","variant":"unipolar5","pins":[[25,10],[25,12],[25,14],[25,16],[25,18]],"p":{"r_phase":50,"i_rated":0.1}},
+    {"id":"VPA1","type":"vpulse","pins":[[34,6],[34,10]],"p":{"v1":0,"v2":5,"delay":0,"rise":0.000001,"fall":0.000001,"width":0.005,"period":0.02}},
+    {"id":"GND3","type":"gnd","pins":[[34,12]]},
+    {"id":"VPB1","type":"vpulse","pins":[[38,6],[38,10]],"p":{"v1":0,"v2":5,"delay":0.005,"rise":0.000001,"fall":0.000001,"width":0.005,"period":0.02}},
+    {"id":"GND4","type":"gnd","pins":[[38,12]]},
+    {"id":"VPA2","type":"vpulse","pins":[[42,6],[42,10]],"p":{"v1":0,"v2":5,"delay":0.01,"rise":0.000001,"fall":0.000001,"width":0.005,"period":0.02}},
+    {"id":"GND5","type":"gnd","pins":[[42,12]]},
+    {"id":"VPB2","type":"vpulse","pins":[[46,6],[46,10]],"p":{"v1":0,"v2":5,"delay":0.015,"rise":0.000001,"fall":0.000001,"width":0.005,"period":0.02}},
+    {"id":"GND6","type":"gnd","pins":[[46,12]]},
+    {"id":"VCC","type":"vdc","pins":[[34,18],[34,22]],"p":{"v":5}},
+    {"id":"GND7","type":"gnd","pins":[[34,24]]}
+  ],
+  "wires": [
+    [7,10,9,10], [7,12,9,12], [7,14,9,14], [7,16,9,16], [6,8,9,8], [6,18,9,18],
+    [6,20,9,20], [6,8,6,10], [6,10,6,12], [6,12,6,14], [6,14,6,16], [6,16,6,18],
+    [6,18,6,20], [19,12,22,12], [22,12,25,12], [19,14,22,14], [22,14,25,14], [19,16,22,16],
+    [22,16,25,16], [19,18,22,18], [22,18,25,18], [23,10,25,10], [34,4,34,6], [34,10,34,12],
+    [38,4,38,6], [38,10,38,12], [42,4,42,6], [42,10,42,12], [46,4,46,6], [46,10,46,12],
+    [34,16,34,18], [34,22,34,24]
+  ],
+  "labels": [
+    {"name":"V5","at":[14,4]},
+    {"name":"PB2","at":[7,10]},
+    {"name":"PA2","at":[7,12]},
+    {"name":"PB1","at":[7,14]},
+    {"name":"PA1","at":[7,16]},
+    {"name":"OUT7","at":[19,8]},
+    {"name":"OUT6","at":[19,10]},
+    {"name":"OUT1","at":[19,20]},
+    {"name":"V5","at":[23,10]},
+    {"name":"PA1","at":[34,4]},
+    {"name":"PB1","at":[38,4]},
+    {"name":"PA2","at":[42,4]},
+    {"name":"PB2","at":[46,4]},
+    {"name":"V5","at":[34,16]},
+    {"name":"A1","at":[22,12]},
+    {"name":"B1","at":[22,14]},
+    {"name":"A2","at":[22,16]},
+    {"name":"B2","at":[22,18]}
+  ],
+  "probes": [
+    {"label":"A1","kind":"v","at":[22,12]},
+    {"label":"B1","kind":"v","at":[22,14]},
+    {"label":"I A1","kind":"i","part":"M1","pin":1},
+    {"label":"I B1","kind":"i","part":"M1","pin":2},
+    {"label":"I A2","kind":"i","part":"M1","pin":3},
+    {"label":"I B2","kind":"i","part":"M1","pin":4}
+  ]
+}

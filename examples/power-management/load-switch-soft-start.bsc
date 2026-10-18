@@ -1,0 +1,29 @@
+{
+  "bsc": 1,
+  "name": "Load switch with controlled turn-on",
+  "category": "Power management",
+  "description": "At 2 ms the ON signal turns on U1, a TPS22918-class load switch. Instead of slamming 5 V onto the 100 µF load capacitor (amps of inrush), it ramps V out over its 1 ms rise time, so the inrush is only C·dV/dt = 100 µF × 5 V / 1 ms = 0.5 A on top of the 0.5 A load. When ON goes low at 6 ms the quick-output-discharge pulls V out down.",
+  "sim": {"dt":0.000001,"speed":0.005,"vRange":5,"simulate":{"stop":0.009,"maxStep":0.000005}},
+  "parts": [
+    {"id":"VIN","type":"vdc","pins":[[2,7],[2,11]],"p":{"v":5}},
+    {"id":"U1","type":"loadsw","variant":"loadsw","pins":[[7,7],[13,8],[7,9],[10,13]],"p":{"ron":0.03,"t_rise":0.001}},
+    {"id":"VON","type":"vpulse","pins":[[5,9],[5,13]],"p":{"v1":0,"v2":3.3,"delay":0.002,"rise":0.000001,"fall":0.000001,"width":0.004,"period":1}},
+    {"id":"COUT","type":"cap","pins":[[16,10],[16,14]],"p":{"c":0.0001}},
+    {"id":"RL","type":"res","pins":[[20,10],[20,14]],"p":{"r":10}},
+    {"id":"GND1","type":"gnd","pins":[[8,16]]}
+  ],
+  "wires": [
+    [2,2,2,7], [2,11,2,16], [2,2,7,2], [7,2,7,7], [5,9,7,9], [5,13,5,16],
+    [10,13,10,16], [13,8,16,8], [16,8,20,8], [16,8,16,10], [16,14,16,16], [20,8,20,10],
+    [20,14,20,16], [2,16,5,16], [5,16,8,16], [8,16,10,16], [10,16,16,16], [16,16,20,16]
+  ],
+  "labels": [
+    {"name":"ON","at":[5,9]},
+    {"name":"VOUT","at":[20,8]}
+  ],
+  "probes": [
+    {"label":"ON","kind":"v","at":[5,9]},
+    {"label":"V out","kind":"v","at":[20,8]},
+    {"label":"I in","kind":"i","part":"U1","pin":0}
+  ]
+}
