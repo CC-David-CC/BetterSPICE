@@ -1,6 +1,7 @@
 // Part Wizard state, persisted to localStorage so "progress is saved".
 import { signal, effect } from '@preact/signals';
 import type { Col } from './templates';
+import type { SymbolDoc } from '@/editor/symbols/usersym';
 
 export interface FieldVal { min?: string; typ?: string; max?: string; page?: string }
 export interface PinRow { number: string; name: string; function: string }
@@ -12,6 +13,8 @@ export interface WizState {
   pkg: { name: string; mounting: 'smd' | 'tht' | 'other'; pins: PinRow[] };
   spice: { file: string; dialect: 'spice3' | 'pspice' | 'ltspice' | 'hspice'; subckt: string; encrypted: boolean };
   curves: Record<string, string>; // "x y; x y" text per curve key
+  /** custom symbol from the symbol editor (written as the .bspart `symbol` section) */
+  symbol?: SymbolDoc | null;
   focus: string | null;
 }
 

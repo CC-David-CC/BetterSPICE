@@ -45,6 +45,7 @@ export function buildBspart(st: WizState, t: Template | undefined): Record<strin
   }
   if (Object.keys(sections.package).length) pkg.fields = sections.package;
   out.package = pkg;
+  if (st.symbol) { const { bssym: _v, ...section } = st.symbol as any; out.symbol = section; }
   for (const s of ['electrical', 'noise', 'thermal'] as const) if (Object.keys(sections[s]).length) out[s] = sections[s];
   const curves: Record<string, unknown> = {};
   for (const c of t?.curves ?? []) {

@@ -94,9 +94,11 @@ Scopes: **shell** keys work everywhere outside text fields; **editor** keys are 
 | `Ctrl+1` | Schematic view | shell | View |
 | `Ctrl+2` | Analysis view | shell | View |
 | `Ctrl+3` | Split view | shell | View |
+| `Ctrl+Alt+B` | Symbol editor… | shell | Tools |
 | `Ctrl+Alt+H` | About BetterSPICE | shell | Help |
 | `Ctrl+Alt+I` | Simulate an AI agent session (demo) | shell | Tools |
 | `Ctrl+Alt+L` | Clear activity log | shell | Tools |
+| `Ctrl+Alt+M` | My parts (library) | shell | Tools |
 | `Ctrl+Alt+N` | Export SPICE netlist… | shell | File |
 | `Ctrl+F5` | Run last analysis again | shell | Analysis |
 | `Ctrl+G` | Create subcircuit from selection | shell | Edit |

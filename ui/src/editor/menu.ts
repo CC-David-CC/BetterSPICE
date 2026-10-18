@@ -5,6 +5,8 @@ import * as C from '../state/circuit';
 import * as S from '../state/sim';
 import { uiRequest } from './signals';
 import { CATALOG } from './symbols/index';
+import { inlineAsk } from './inline';
+import { parseEng } from '../engine/format';
 
 const SHELL = import.meta.glob(['../shell/index.ts', '../shell/index.tsx']);
 
@@ -48,7 +50,7 @@ export function showPartMenu(host: HTMLElement, x: number, y: number, partId: st
     ['Mirror', 'Ctrl E', () => C.mirrorSelection()],
     ['Delete', 'Del', () => C.deleteSelection()],
     ['Add probe', '', () => probePart(partId)],
-    ...(C.selection.peek().length > 1 || C.selection.peek().length === 1 ? [['Create subcircuit from selection', '', () => { const n = window.prompt('Sheet name', 'Subcircuit'); if (n) C.createSubcircuitFromSelection(n); }] as [string, string, () => void]] : []),
+    ...(C.selection.peek().length > 1 || C.selection.peek().length === 1 ? [['Create subcircuit from selection', '', () => { inlineAsk({ label: 'Subcircuit sheet name', value: 'Subcircuit', hint: 'Enter to create · Esc to cancel', onCommit: n => C.createSubcircuitFromSelection(n) }, [x, y]); }] as [string, string, () => void]] : []),
     ['Properties', '', () => { uiRequest.value = { kind: 'edit', id: partId, t: Date.now() }; }],
   ];
   const m = document.createElement('div');
@@ -80,10 +82,11 @@ export function showNetMenu(host: HTMLElement, x: number, y: number, at: [number
   showMenu(host, x, y, netName, [
     ['Add probe (scope)', '', () => S.addProbe({ label: `V ${netName}`, kind: 'v', at })],
     ['Add to logic analyzer…', '', () => {
-      const t = window.prompt('Logic threshold in volts (5 V CMOS 2.5, 3.3 V CMOS 1.65, TTL 1.4)', '1.65');
-      if (t === null) return;
-      const thr = Number(t);
-      S.addLogicProbe(at, `D ${netName}`, isFinite(thr) ? thr : 1.65);
+      inlineAsk({
+        label: `Logic threshold for ${netName} (V)`, value: '1.65', kind: 'value', hint: '5 V CMOS 2.5 · 3.3 V CMOS 1.65 · TTL 1.4',
+        validate: t => (isFinite(parseEng(t)) && parseEng(t) > 0 ? null : `"${t}" is not a voltage. Type for example 1.65.`),
+        onCommit: t => S.addLogicProbe(at, `D ${netName}`, parseEng(t)),
+      }, [x, y]);
     }],
   ]);
 }
