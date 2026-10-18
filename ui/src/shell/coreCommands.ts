@@ -8,6 +8,7 @@ import { applyOps, undo, redo, canUndo, canRedo, newDoc, openDoc, saveDocJson, s
 import { analysisKind, runCurrentAnalysis } from '@/panels/analysis/state';
 import * as FILE from '@/editor/file';
 import { runImport } from '@/panels/import/importer';
+import { generateReport } from '@/panels/report/report';
 import { openModelDialog } from '@/panels/model/ModelDialog';
 import { dockExtra } from '@/panels/dock-state';
 import { select } from '@/state/circuit';
@@ -32,6 +33,7 @@ export function registerCoreCommands() {
     { id: 'file.open', label: 'Open…', hotkey: 'Ctrl+O', menuPath: 'File/Open', group: 0, run: () => { FILE.openFile(); } },
     { id: 'file.save', label: 'Save', hotkey: 'Ctrl+S', menuPath: 'File/Save', group: 1, run: () => { FILE.saveFile().then(p => { if (p) showToast(`Saved ${p.split(/[\\/]/).pop()}`); }); } },
     { id: 'file.saveAs', label: 'Save as…', hotkey: 'Ctrl+Shift+S', menuPath: 'File/Save as', group: 1, run: () => { FILE.saveFileAs().then(p => { if (p) showToast(`Saved ${p.split(/[\\/]/).pop()}`); }); } },
+    { id: 'file.report', label: 'Generate report…', hotkey: 'Ctrl+Shift+G', menuPath: 'File/Report', group: 2, run: () => { generateReport(); } },
     { id: 'file.import', label: 'Import KiCad / EasyEDA Pro / LTspice…', hotkey: 'Ctrl+I', menuPath: 'File/Import', group: 2, run: () => { runImport(); } },
     { id: 'file.exportNetlist', label: 'Export SPICE netlist…', hotkey: 'Ctrl+Shift+E', menuPath: 'File/Export', group: 2, run: () => showToast('Netlist export arrives with the engine build') },
     { id: 'file.exportPng', label: 'Export picture (PNG)…', hotkey: 'Ctrl+Shift+P', menuPath: 'File/Export PNG', group: 2, run: () => showToast('Picture export arrives with the editor canvas') },
