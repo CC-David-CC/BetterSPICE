@@ -61,6 +61,8 @@ const SCENARIOS = [
   { name: 'example-open', steps: [key('e'), async page => { await sleep(300); await page.keyboard.press('ArrowDown'); await page.keyboard.press('Enter'); await sleep(800); }] },
   { name: 'examples-search', steps: [key('e'), page => page.keyboard.type('buck')] },
   { name: 'library-search', steps: [click('#lib-search'), page => page.keyboard.type('lm')] },
+  { name: 'library-50k-idle', query: 'bigcatalog=50000', steps: [] },
+  { name: 'library-50k', query: 'bigcatalog=50000', steps: [click('#lib-search'), page => page.keyboard.type('lm')] },
   { name: 'library-showall', steps: [click('.sub .more')] },
   { name: 'library-all-open', steps: [bs(() => window.__bs.openAllCategories())] },
   { name: 'inspector-res', steps: [bs(() => window.__bs.select(['RL']))] },
@@ -105,7 +107,7 @@ async function main() {
       await page.setViewport({ width: w, height: h, deviceScaleFactor: 1 });
       for (const sc of SCENARIOS) {
         if (only && !sc.name.includes(only)) continue;
-        await page.goto(server.url + '?audit=1', { waitUntil: 'networkidle0' });
+        await page.goto(server.url + '?audit=1' + (sc.query ? '&' + sc.query : ''), { waitUntil: 'networkidle0' });
         await page.evaluate(() => document.fonts.ready);
         await page.waitForFunction(() => !!window.__bs, { timeout: 5000 });
         await page.evaluate(() => window.__bs.pause());

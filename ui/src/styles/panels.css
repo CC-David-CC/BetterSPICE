@@ -46,8 +46,8 @@
 .results .back { border: 0; border-bottom: 1px solid var(--rule); background: var(--surface); color: var(--text); font-weight: 600; height: 34px; padding: 0 14px; text-align: left; }
 .vlist { overflow: auto; flex: 1; min-height: 0; }
 .tree-v .vrow { padding: 0 14px; }
-.tree-v .vrow .mrow { height: 100%; padding: 4px 0; }
-.tree-v .rh { height: 100%; display: flex; align-items: flex-end; padding-bottom: 6px; font-size: 9.5px; font-weight: 500; letter-spacing: .16em; text-transform: uppercase; color: var(--muted); }
+.tree-v .vrow .mrow { min-height: 44px; padding: 5px 0; }
+.tree-v .rh { height: 44px; display: flex; align-items: flex-end; padding-bottom: 6px; font-size: 9.5px; font-weight: 500; letter-spacing: .16em; text-transform: uppercase; color: var(--muted); }
 .mrow.vres { grid-template-columns: 38px minmax(0, 1fr); }
 .mrow.vres svg, .mrow.vres .exi { grid-column: 1; grid-row: 1 / span 2; color: var(--text); }
 .mrow.vres b, .mrow.vres .d { grid-column: 2; }
