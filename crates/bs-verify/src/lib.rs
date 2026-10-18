@@ -566,7 +566,8 @@ fn run_analysis(c: &Circuit, a: &AnalysisSpec, reltol: f64, ng_reltol: f64, defa
                     name: w.clone(),
                     unit: unit.into(),
                     max_abs: st.max_abs,
-                    secondary: st.max_abs / st.range.max(f64::MIN_POSITIVE),
+                    // fraction of the effective range (the range, or the flat-signal floor tol / 0.1 %)
+                    secondary: if is_tran { st.max_abs * TRAN_FRAC / tol } else { st.max_abs / st.range.max(f64::MIN_POSITIVE) },
                     rms: st.rms,
                     at: st.at,
                     ours_at: st.ours_at,

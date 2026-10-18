@@ -1,0 +1,19 @@
+//! `report` command: File -> Generate report. Builds the self-contained HTML report of a circuit
+//! (same as `bspice report`) on a worker thread and returns it; with `out` it also writes the file.
+
+/// `report({ json, path?, out?, fftProbe? }) -> html`. `path` is the circuit file (names it in the
+/// report and finds its `.verify.json` settings); `out` writes the HTML there as well.
+#[tauri::command]
+pub async fn report(json: String, path: Option<String>, out: Option<String>, fft_probe: Option<String>) -> Result<String, String> {
+    tauri::async_runtime::spawn_blocking(move || {
+        let file = path.unwrap_or_else(|| "untitled.bsc".into());
+        let opts = bs_cli::report::ReportOptions { fft_probe, ..Default::default() };
+        let html = bs_cli::report::generate(&json, &file, &opts)?;
+        if let Some(o) = out {
+            std::fs::write(&o, &html).map_err(|e| format!("Cannot write the report to {o}: {e}. Pick a folder you can write to."))?;
+        }
+        Ok(html)
+    })
+    .await
+    .map_err(|e| format!("The report worker stopped unexpectedly: {e}."))?
+}

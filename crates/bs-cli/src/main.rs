@@ -402,6 +402,10 @@ fn cmd_verify(args: &Args) -> ExitCode {
             return ExitCode::from(1);
         }
         eprintln!("wrote {h}");
+        let st = Path::new(h).with_file_name("status.json");
+        if std::fs::write(&st, bs_verify::report::status_json(&results)).is_ok() {
+            eprintln!("wrote {}", st.display());
+        }
     }
     if let Some(j) = args.opt(&["json"]) {
         let v = json!({ "summary": sm, "results": results });
