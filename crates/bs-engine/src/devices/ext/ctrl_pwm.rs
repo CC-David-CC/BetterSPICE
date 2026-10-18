@@ -59,8 +59,8 @@ struct Ea {
 fn ea_i(ea: &Ea, vref: f64, v: &[f64], i: &mut [f64]) {
     let (vc, vfb, vg) = (v[0] - v[2], v[1] - v[2], 0.0);
     let _ = vg;
-    let (hi, _) = knee(vc - 5.0, 0.02);
-    let (lo, _) = knee(0.1 - vc, 0.02);
+    let (hi, _) = knee(vc - 5.0, 1e-3);
+    let (lo, _) = knee(0.1 - vc, 1e-3);
     let ic = -ea.gm * (vref - vfb) + ea.go * vc + 0.05 * (hi - lo);
     i[0] = ic;
     i[1] = 0.0;
@@ -406,7 +406,8 @@ impl Device for PwmCtl {
         }
         if self.comp != usize::MAX {
             let ea = self.ea;
-            let vr = self.vref_at(cx.t);
+            // the operating point is the start-up state: soft start not begun, reference at 0
+            let vr = if cx.dc() { 0.0 } else { self.vref_at(cx.t) };
             self.fd.load(cx, |v, i| ea_i(&ea, vr, v, i));
         }
         supply(&self.sup, cx, self.iq);
@@ -430,8 +431,9 @@ impl Device for PwmCtl {
             if run != self.run || a.dc {
                 self.run = run;
                 if run {
-                    // enabled at the operating point: soft start already over, first tick now
-                    self.t_start = if a.dc { t - self.ss_time } else { t };
+                    // the operating point is the switch-off state at t = 0: start-up (soft start)
+                    // happens in the transient, as on the bench
+                    self.t_start = t;
                     self.t_next = t;
                     self.t_on = -1.0;
                     self.t_off = -1.0;
