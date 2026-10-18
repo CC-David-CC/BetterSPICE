@@ -810,11 +810,12 @@ impl Engine {
         }
     }
 
-    /// DC operating point; `warm` starts from the present `x`.
-    pub fn op_from(&mut self, warm: bool) -> Result<&'static str, Diag> {
+    /// Newton, then gmin stepping, source stepping and pseudo-transient continuation, from
+    /// `start` (`cold`: devices take their initial junction guesses). The solution is in `xg`.
+    fn dc_solve(&mut self, start: Vec<f64>, cold: bool) -> Result<&'static str, Diag> {
+        let warm = !cold;
         let g0 = self.opts.gmin;
         let itl = self.opts.itl_dc;
-        let start: Vec<f64> = if warm { self.x.clone() } else { vec![0.0; self.x.len()] };
         let mut method = "";
         // 1. plain Newton
         self.xg.copy_from_slice(&start);
@@ -964,6 +965,14 @@ impl Engine {
         if method.is_empty() {
             return Err(self.newton_diag(None, None));
         }
+        Ok(method)
+    }
+
+    /// DC operating point; `warm` starts from the present `x`.
+    pub fn op_from(&mut self, warm: bool) -> Result<&'static str, Diag> {
+        let itl = self.opts.itl_dc;
+        let start: Vec<f64> = if warm { self.x.clone() } else { vec![0.0; self.x.len()] };
+        let method = self.dc_solve(start, !warm)?;
         self.x.copy_from_slice(&self.xg);
         self.x_prev.copy_from_slice(&self.xg);
         self.st.freeze();
@@ -985,7 +994,14 @@ impl Engine {
             match self.newton(Mode::Dc, 0.0, 0.0, false, 1.0, 0.0, itl, false) {
                 Ok(_) => {}
                 Err(NewtonFail::Singular(s)) => return Err(self.singular_diag(s, None)),
-                Err(NewtonFail::NoConv) => return Err(self.newton_diag(None, None)),
+                Err(NewtonFail::NoConv) => {
+                    // a discrete state change (a switch turning on) can be a big step: use the
+                    // full ladder from the present point, then from zero
+                    let x0 = self.x.clone();
+                    if self.dc_solve(x0, false).is_err() {
+                        self.dc_solve(vec![0.0; self.x.len()], true)?;
+                    }
+                }
             }
             self.x.copy_from_slice(&self.xg);
             self.x_prev.copy_from_slice(&self.xg);

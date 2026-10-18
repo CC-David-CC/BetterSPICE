@@ -552,8 +552,10 @@ fn lsw_i(p: &LswP, s: f64, v: &[f64], i: &mut [f64]) {
             // ILIM pin held at 1 V through 1 k: its current sets the limit k_ilim / R
             let iil = (vil - 1.0) / 1e3;
             i[2] = iil;
-            let r_ext = if iil < -1e-12 { 1.0 / -iil - 1e3 } else { 1e12 };
-            let lim = p.k_ilim / r_ext.max(1.0);
+            // R_ILIM from the pin voltage (1 V through 1 k into R: V = R / (R + 1k)), smooth:
+            // lim = k_ilim / R = k_ilim (1 - V) / (1k V), with V and 1 - V kept positive
+            let vr = vil;
+            let lim = p.k_ilim * smax(1.0 - vr, 0.0, 1e-4) / (1e3 * smax(vr, 1e-3, 1e-4));
             let w = 1e-3 * lim.max(1e-6);
             ip = smin(ip, lim, w);
         }
