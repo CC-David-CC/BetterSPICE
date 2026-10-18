@@ -236,7 +236,7 @@ export default function (def0) {
     L.logic('U2', '74', [62, 24], { '1nclr': 'VCC', '1d': 'QN3', '1clk': 'QN2', '1npre': 'VCC', '1q': 'Q3', '1nq': 'QN3', gnd: 'GND', vcc: 'VCC',
       '2nq': 'QN4', '2q': 'Q4', '2npre': 'VCC', '2clk': 'QN3', '2d': 'QN4', '2nclr': 'VCC' });
     for (let i = 1; i <= 4; i++) L.ledh('D' + i, 72, 14 + (i - 1) * 4, 'Q' + i, COL[i - 1]);
-    probes(L, 'CLK', 'Q1', 'Q2', 'Q3', 'Q4');
+    probes(L, 'CLK', 'Q1', 'Q3', 'Q4');
   });
 
   def({ slug: 'digital-pwm-generator-counter', category: cat, name: 'Digital PWM generator from a counter',
