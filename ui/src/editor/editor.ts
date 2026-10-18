@@ -1150,8 +1150,16 @@ export class Editor {
       if (k === 'd') { C.duplicateSelection(); return handled(); }
       if (k === 's') { saveFile(e.shiftKey); return handled(); }
       if (k === 'o') { openFile(); return handled(); }
-      if (k === 'r') { C.rotateSelection('user', e.shiftKey ? -1 : 1); return handled(); }
-      if (k === 'e') { C.mirrorSelection(); return handled(); }
+      if (k === 'r') {
+        if (t.kind === 'place') C.tool.value = { ...t, rot: (t.rot + (e.shiftKey ? 3 : 1)) & 3 };
+        else C.rotateSelection('user', e.shiftKey ? -1 : 1);
+        return handled();
+      }
+      if (k === 'e') {
+        if (t.kind === 'place') C.tool.value = { ...t, mirror: !t.mirror };
+        else C.mirrorSelection();
+        return handled();
+      }
       if (k === 'a') {
         const d = C.doc.peek();
         C.select([...d.parts.map(p => p.id), ...d.wires.map(wireId), ...d.labels.map(labelId)]);
