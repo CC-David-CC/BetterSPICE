@@ -88,3 +88,16 @@ fn ac_ignores_initial_conditions() {
     let r = analysis::ac(&c, "V1", fc, fc, 1).unwrap();
     assert!((r.get("V(out)").unwrap().mag_db[0] + 3.0103).abs() < 1e-3);
 }
+
+#[test]
+fn led_colour_sets_forward_voltage() {
+    let vf = |color: &str| {
+        let p = format!(r#"{{"color":"{color}"}}"#);
+        let c = net(&[("I1", "idc", &["a", "0"], r#"{"i":0.02}"#), ("D1", "led", &["a", "0"], &p)]);
+        v(&analysis::op(&c).unwrap(), "a")
+    };
+    let (r, g, b) = (vf("red"), vf("green"), vf("blue"));
+    assert!(r > 1.8 && r < 2.0, "{r}");
+    assert!(g > 2.1 && g < 2.35, "{g}");
+    assert!(b > 3.0 && b < 3.5, "{b}");
+}
