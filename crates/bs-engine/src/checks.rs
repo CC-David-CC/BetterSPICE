@@ -104,6 +104,27 @@ pub fn dc_info(part: &crate::circuit::Part) -> DcInfo {
         "counter4" => d.groups = g(&[&[1, GND], &[2, GND], &[3, GND], &[4, GND]]),
         "pwmgen" => d.groups = g(&[&[1, 2]]),
         "ctrl" => d.groups = vec![(0..n).collect()],
+        "subckt" => match crate::devices::subckt::equiv_part(part) {
+            Some(Ok((inner, map))) => {
+                let di = dc_info(&inner);
+                let m = |k: usize| if k == GND { GND } else { map.get(k).copied().unwrap_or(GND) };
+                d.groups = di.groups.iter().map(|g| g.iter().map(|&k| m(k)).collect()).collect();
+                d.vbranches = di.vbranches.iter().map(|&(a, b)| (m(a), m(b))).collect();
+                d.ibranches = di.ibranches.iter().map(|&(a, b)| (m(a), m(b))).collect();
+                d.optional = (0..n).filter(|k| !map.contains(k)).collect();
+            }
+            // open pins: tied to ground by 1e-12 S in the model, never "floating"; unconnected pins are normal
+            _ => {
+                d.groups = (0..n).map(|k| vec![k, GND]).collect();
+                d.optional = (0..n).collect();
+            }
+        },
+        // behavioural blocks: every pin has a path (input leak / output source) to the block's gnd pin
+        "adc" => {
+            d.groups = vec![(0..n).collect()];
+            d.optional.push(1);
+        }
+        "dac" | "sh" | "vco" | "pfd" | "divider" | "pid" | "filter" | "lut" | "deadtime" | "softstart" | "uvlo" | "ocp" | "fsm" => d.groups = vec![(0..n).collect()],
         _ => d.groups = vec![(0..n).collect()],
     }
     // drop groups that refer to pins the part does not have
@@ -136,6 +157,9 @@ pub fn check(c: &Circuit) -> Vec<Diag> {
         out.push(d);
         return out;
     }
+    for p in c.parts.iter().filter(|p| p.kind == "subckt") {
+        crate::devices::subckt::diags(p, &mut out);
+    }
     check_unconnected(c, &mut out);
     check_vsrc(c, &mut out);
     check_floating(c, &mut out);
@@ -156,18 +180,28 @@ fn check_structure(c: &Circuit, out: &mut Vec<Diag>) {
                 .with_at(p.pins.first().copied()),
             );
         }
-        if p.kind == "ctrl" {
-            let ni = p.num("inputs", 2.0).max(0.0) as usize;
-            let no = p.num("outputs", 2.0).max(0.0) as usize;
-            if p.pins.len() != ni + no + 1 {
+        if params::dynamic_pins(&p.kind) {
+            let want = params::pin_names_of(p).map(|v| v.len()).unwrap_or(0);
+            if p.pins.len() != want {
+                let how = match p.kind.as_str() {
+                    "ctrl" | "fsm" => format!(
+                        "with inputs = {} and outputs = {} it needs {}",
+                        p.num("inputs", 2.0).max(0.0) as usize,
+                        p.num("outputs", 2.0).max(0.0) as usize,
+                        want
+                    ),
+                    "adc" | "dac" => format!("with bits = {} it needs {}", p.num("bits", 8.0).round(), want),
+                    _ => format!("its pinout lists {}", want),
+                };
+                let fix = match p.kind.as_str() {
+                    "ctrl" | "fsm" => format!("Set inputs/outputs of {} to match its pins.", p.id),
+                    "adc" | "dac" => format!("Set bits of {} to match its pins.", p.id),
+                    _ => format!("Make the pinout of {} list one name per pin.", p.id),
+                };
                 out.push(
-                    Diag::error(
-                        codes::E_MODEL,
-                        format!("{} (ctrl) has {} pins; with inputs = {} and outputs = {} it needs {}.", p.id, p.pins.len(), ni, no, ni + no + 1),
-                        format!("Set inputs/outputs of {} to match its pins.", p.id),
-                    )
-                    .with_parts([p.id.clone()])
-                    .with_at(p.pins.iter().copied()),
+                    Diag::error(codes::E_MODEL, format!("{} ({}) has {} pins; {}.", p.id, p.kind, p.pins.len(), how), fix)
+                        .with_parts([p.id.clone()])
+                        .with_at(p.pins.iter().copied()),
                 );
             }
             continue;
