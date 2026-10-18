@@ -213,6 +213,11 @@ impl Device for Darr {
     fn take_diags(&mut self) -> Vec<Diag> {
         std::mem::take(&mut self.diags)
     }
+    fn readouts(&self, x: &[f64], out: &mut Vec<(&'static str, f64)>) {
+        // total sink current of all channels
+        let i: f64 = self.q.iter().map(|(a, b)| a.currents(x).0 + b.currents(x).0).sum();
+        out.push(("i_out", i));
+    }
 }
 
 // ---------------------------------------------------------------- timer556

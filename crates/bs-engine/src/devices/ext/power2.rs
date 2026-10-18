@@ -12,7 +12,7 @@ use crate::engine::{AcceptCtx, LoadCtx, Setup, States};
 use crate::num::{smax, smin};
 use std::f64::consts::PI;
 
-pub const TYPES: &[&str] = &["boostic", "charger", "batprot", "psu_module", "hbridge2", "stepdrv"];
+pub const TYPES: &[&str] = &["boostic", "charger", "batprot", "psu_module", "hbridge2", "stepdrv", "offline"];
 
 pub fn owns(kind: &str) -> bool {
     TYPES.contains(&kind)
@@ -30,6 +30,7 @@ pub fn specs(kind: &str) -> Option<Vec<Spec>> {
         "psu_module" => vec![any("vout"), gt0("pout"), range("eff", 0.05, 1.0), ge0("vin_min"), gt0("vin_max"), gt0("rout"), ge0("ripple"), gt0("fsw")],
         "hbridge2" => vec![gt0("ron"), gt0("ilim"), ge0("deadtime")],
         "stepdrv" => vec![gt0("rsense"), gt0("ilim"), gt0("ron"), gt0("toff")],
+        "offline" => vec![gt0("ilim"), gt0("fsw"), gt0("vfb"), gt0("rds_on"), gt0("vdss")],
         _ => return None,
     })
 }
@@ -922,6 +923,15 @@ impl Device for Hbridge2 {
         out[self.vm] += iq;
         out[self.gnd] -= iq;
     }
+    fn readouts(&self, x: &[f64], out: &mut Vec<(&'static str, f64)>) {
+        // load current of bridge A (out1 -> out2) and B
+        const N: [&str; 2] = ["i_a", "i_b"];
+        for ch in 0..2 {
+            let h = &self.halves[2 * ch];
+            let i = -(h.hi.current(x) + h.dh.current(x) + h.lo.current(x) - h.dl.current(x));
+            out.push((N[ch], i));
+        }
+    }
     fn digital(&self, out: &mut Vec<DigitalValue>) {
         out.push(DigitalValue::bus("in", self.ins.len() as u8, self.lv as u64));
     }
@@ -1114,6 +1124,98 @@ impl Device for Stepdrv {
     }
 }
 
+// ----------------------------------------------------------------- offline
+
+#[derive(Clone, Copy, Debug)]
+struct OffP {
+    ilim: f64,
+    vfb: f64,
+    rds: f64,
+    vreg: f64,
+}
+
+/// Nodes: D, S, FB, SUP (BP / VDD), C (integrator). Averaged ON/OFF control:
+/// the MOSFET passes the average current I = clamp(k (vfb - V(FB)) + C, 0,
+/// ilim / 2) from D to S while V(D) > V(S) (its Rds(on) limits it at low
+/// headroom); the supply pin is regulated to vreg from D through 1 k.
+fn off_i(p: &OffP, v: &[f64], i: &mut [f64]) {
+    let (vd, vs, vfbp, vsup, c) = (v[0], v[1], v[2], v[3], v[4]);
+    let e = p.vfb - (vfbp - vs);
+    let w = 1e-5;
+    let ic = smin(smax(2e-3 * e / 0.01 + c, 0.0, w), 0.5 * p.ilim, w);
+    // headroom: the switch cannot pass more than (vd - vs) / rds
+    let i_sw = smin(ic, smax(vd - vs, 0.0, 1e-3) / p.rds, w);
+    let isup = smax((p.vreg - (vsup - vs)) / 1e3, 0.0, 1e-7) * crate::num::sigmoid((vd - vsup - 1.0) / 0.2);
+    i[0] = i_sw + isup;
+    i[1] = -i_sw;
+    i[2] = 1e-9 * (vfbp - vs);
+    i[3] = -isup;
+    i[1] -= i[2];
+    i[4] = 0.0;
+}
+
+pub struct Offline {
+    nets: Vec<usize>,
+    fd: FdBlock,
+    c: usize,
+    st: usize,
+    h: [usize; 3],
+    pv: OffP,
+}
+
+impl Offline {
+    pub fn build(p: &Part) -> Result<Box<dyn Device>, Diag> {
+        Ok(Box::new(Offline {
+            nets: p.nets.clone(),
+            fd: FdBlock::default(),
+            c: 0,
+            st: 0,
+            h: [0; 3],
+            pv: OffP { ilim: p.num("ilim", 0.25), vfb: p.num("vfb", 1.65), rds: p.num("rds_on", 24.0), vreg: if p.variant.as_deref() == Some("flyback") { 10.0 } else { 5.85 } },
+        }))
+    }
+}
+
+impl Device for Offline {
+    fn setup(&mut self, s: &mut Setup) {
+        // pins: D, S, FB, BP / VDD
+        self.c = s.internal("control");
+        let n = &self.nets;
+        self.fd = FdBlock::new(s, &[n[0], n[1], n[2], n[3], self.c]);
+        self.st = s.state_charge();
+        self.h = [s.entry(self.c, self.c), s.entry(self.c, n[2]), s.entry(self.c, n[1])];
+    }
+    fn load(&mut self, cx: &mut LoadCtx) {
+        let p = self.pv;
+        self.fd.load(cx, |v, i| off_i(&p, v, i));
+        // integrator: tau dC/dt = 0.02 (vfb - V(FB))  (A per V s), tiny leak
+        let tau = 1e-3;
+        let k = 0.02;
+        let c = cx.x[self.c];
+        cx.m[self.h[0]] += 1e-9;
+        cx.m[self.h[1]] += k;
+        cx.m[self.h[2]] -= k;
+        cx.rhs[self.c] += k * self.pv.vfb;
+        let (cq, ag0) = cx.integrate(self.st, tau * c);
+        if ag0 != 0.0 {
+            cx.m[self.h[0]] += ag0 * tau;
+            cx.rhs[self.c] -= cq - ag0 * tau * c;
+        }
+    }
+    fn pin_currents(&self, x: &[f64], _st: &States, out: &mut [f64]) {
+        let n = &self.nets;
+        let mut i = [0.0; 5];
+        off_i(&self.pv, &[x[n[0]], x[n[1]], x[n[2]], x[n[3]], x[self.c]], &mut i);
+        out[..4].copy_from_slice(&i[..4]);
+    }
+    fn readouts(&self, x: &[f64], out: &mut Vec<(&'static str, f64)>) {
+        let n = &self.nets;
+        let mut i = [0.0; 5];
+        off_i(&self.pv, &[x[n[0]], x[n[1]], x[n[2]], x[n[3]], x[self.c]], &mut i);
+        out.push(("i_sw", -i[1]));
+    }
+}
+
 pub fn build(p: &Part) -> Result<Box<dyn Device>, Diag> {
     // pins the model reads but does not drive get a 1 nS leak to the ground pin
     let leak = |d: Box<dyn Device>, pins: &[&str], gnd: &str| -> Box<dyn Device> {
@@ -1138,6 +1240,7 @@ pub fn build(p: &Part) -> Result<Box<dyn Device>, Diag> {
                 leak(Hbridge2::build(p)?, &["AIN1", "AIN2", "BIN1", "BIN2", "nSLEEP"], "GND")
             }
         }
+        "offline" => Offline::build(p)?,
         _ => leak(Stepdrv::build(p)?, &["EN", "MS1", "MS2", "MS3", "RST", "SLP", "STEP", "DIR", "VREF", "1A", "1B", "2A", "2B"], "GND"),
     })
 }
