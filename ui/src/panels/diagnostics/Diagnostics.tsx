@@ -11,7 +11,7 @@ export function Diagnostics() {
   return (
     <div class="diag-list" role="list">
       {list.map((d, i) => (
-        <button key={i} class={'diag-row' + (i === sel ? ' on' : '') + (d.severity === 'Error' ? ' err' : ' warn')} onClick={() => pick(d, i)}>
+        <button key={i} class={'diag-row' + (i === sel ? ' on' : '') + (d.severity === 'error' ? ' err' : ' warn')} onClick={() => pick(d, i)}>
           <span class="sev" aria-label={d.severity} />
           <code class="dcode">{d.code}</code>
           <span class="dmsg">{d.message}{d.time != null && <em> at t = {eng(d.time, 's')}</em>}</span>

@@ -6,7 +6,6 @@ import '@/styles/panels.css';
 import { viewMode, dialog, theme, voltageColours, toast, openMenu } from '@/state/ui';
 import { installHotkeys } from './commands';
 import { registerCoreCommands } from './coreCommands';
-import { startMockSim, sim } from './adapters';
 import { MenuBar } from './MenuBar';
 import { Toolbar } from './Toolbar';
 import { StatusBar } from './StatusBar';
@@ -45,8 +44,6 @@ function Center() {
 
 export function App() {
   useEffect(() => {
-    sim.reset();
-    startMockSim();
     loadExamples();
     const q = new URLSearchParams(location.search);
     const d = q.get('dialog'); if (d) dialog.value = d as typeof dialog.value;

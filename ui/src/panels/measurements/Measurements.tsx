@@ -3,7 +3,8 @@ import { doc, readings, selection } from '@/shell/adapters';
 import { eng } from '@/shell/format';
 import { running } from '@/shell/adapters';
 
-function valueOf(p: { type: string; model?: string; p: Record<string, unknown> }): string {
+function valueOf(part: { type: string; p?: Record<string, unknown> }): string {
+  const p = { type: part.type, p: part.p ?? {}, model: typeof part.p?.model === 'string' ? part.p.model as string : undefined };
   const n = (k: string) => Number(p.p[k]);
   switch (p.type) {
     case 'res': return eng(n('r'), 'Ω');

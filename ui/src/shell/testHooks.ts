@@ -1,6 +1,7 @@
 // Hooks used by tools/ui-audit (and handy in the dev console): window.__bs.
 import { runCommand } from './commands';
-import { selection, applyOps, doc, sim, diags } from './adapters';
+import { selection, applyOps, doc, sim } from './adapters';
+import { docDiags } from '@/state/circuit';
 import { agentPresence, logActivity, pushConsole, dialog, viewMode } from '@/state/ui';
 import { dockExtra } from '@/panels/dock-state';
 import { openAllCategories } from '@/panels/library/Library';
@@ -10,7 +11,7 @@ import { wiz, patch } from '@/panels/wizard/state';
 
 function addCtrl() {
   if (!doc.value.parts.some(p => p.id === 'U3'))
-    applyOps([{ op: 'add_part', part: { id: 'U3', type: 'ctrl', pins: [], p: { inputs: 2, outputs: 2, fs: 1e5, bits: 12, vref: 3.3 } } }]);
+    applyOps([{ op: 'add', part: { id: 'U3', type: 'ctrl', at: [30, 24], p: { inputs: 2, outputs: 2, fs: 1e5, bits: 12, vref: 3.3 } } }]);
   selection.value = ['U3'];
 }
 
@@ -28,11 +29,11 @@ export function installTestHooks() {
       dockExtra.value = 'console';
     },
     demoDiags: () => {
-      diags.value = [
-        { severity: 'Error', code: 'E_FLOATING_NET', message: 'Net N4 (C1 pin 2, R3 pin 1) has no DC path to ground.', fix: 'Add a resistor to ground or connect C1.', parts: ['C1', 'R3'], at: [[26, 16]] },
-        { severity: 'Error', code: 'E_SCRIPT', message: "U3 line 4 col 18: variable 'erro' not found", fix: 'Fix the name in the U3 code tab.', parts: ['U3'], at: [] },
-        { severity: 'Warning', code: 'E_UNCONNECTED_PIN', message: 'LED1 pin 2 (cathode) touches nothing.', fix: 'Draw a wire from LED1 pin 2 or delete the part.', parts: ['LED1'], at: [[61, 9]] },
-        { severity: 'Error', code: 'E_NEWTON', message: 'Newton did not converge at t = 1.23 ms, dt = 1 ns: D2 had the largest update (V_AK 0.71 V → 3.9 V), then Q1.', fix: 'Add series resistance to D2 or reduce the maximum step.', parts: ['D2'], at: [], time: 1.23e-3 },
+      docDiags.value = [
+        { severity: 'error', code: 'E_FLOATING_NET', message: 'Net N4 (C1 pin 2, R3 pin 1) has no DC path to ground.', fix: 'Add a resistor to ground or connect C1.', parts: ['C1', 'R3'], at: [[26, 16]] },
+        { severity: 'error', code: 'E_SCRIPT', message: "U3 line 4 col 18: variable 'erro' not found", fix: 'Fix the name in the U3 code tab.', parts: ['U3'], at: [] },
+        { severity: 'warning', code: 'E_UNCONNECTED_PIN', message: 'LED1 pin 2 (cathode) touches nothing.', fix: 'Draw a wire from LED1 pin 2 or delete the part.', parts: ['LED1'], at: [[61, 9]] },
+        { severity: 'error', code: 'E_NEWTON', message: 'Newton did not converge at t = 1.23 ms, dt = 1 ns: D2 had the largest update (V_AK 0.71 V → 3.9 V), then Q1.', fix: 'Add series resistance to D2 or reduce the maximum step.', parts: ['D2'], at: [], time: 1.23e-3 },
       ];
       dockExtra.value = 'diagnostics';
     },
