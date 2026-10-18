@@ -59,3 +59,23 @@ fn verify_circuits_run() {
         assert!((w.t.last().unwrap() - stop).abs() < 1e-12 * stop.max(1.0), "{f}");
     }
 }
+
+#[test]
+#[ignore]
+fn bench_rc_ladder() {
+    let c = load_file("rc_ladder_200.bsc");
+    let mut l = Live::new(&c).unwrap();
+    let t0 = std::time::Instant::now();
+    let mut steps = 0u64;
+    let mut rej = 0u64;
+    while l.frame().t < 2e-3 {
+        let r = l.advance(1e-4, 1e9);
+        steps += r.steps as u64;
+        rej += r.rejected as u64;
+        assert!(r.diags.is_empty(), "{:?}", r.diags);
+    }
+    let us = t0.elapsed().as_secs_f64() * 1e6;
+    println!("rc ladder 200: {steps} steps ({rej} rejected) in {:.1} ms, {:.2} us/step", us / 1e3, us / steps as f64);
+    let w = bs_engine::analysis::tran(&c, 2e-3, 1e-6).unwrap();
+    println!("tran points {}", w.t.len());
+}
