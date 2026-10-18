@@ -213,6 +213,7 @@ version = "0.1.0"
 dependencies = [
  "base64 0.22.1",
  "bs-engine",
+ "bs-models",
  "bs-ngspice",
  "bs-parts",
  "bs-verify",

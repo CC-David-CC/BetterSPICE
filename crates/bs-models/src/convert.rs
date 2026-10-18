@@ -1,0 +1,1119 @@
+//! Dialect converter: PSpice / TINA / TI, LTspice and HSPICE constructs -> ngspice-native syntax
+//! (runs with `ngbehavior` unset, so results do not depend on ngspice's compat modes).
+//!
+//! Rules (ids appear in [`Converted::rules`]; docs/MODELS.md):
+//! - lexical: HSPICE `'expr'` -> `{expr}`, `{{x}}` -> `{(x)}`, PSpice `&`/`|` -> `&&`/`||`, RKM values
+//!   (`4k7`), `TC=a,b` -> `TC1=a TC2=b`, `TEMP` -> `temper` in behavioural expressions
+//! - functions: `IF()` -> `?:`, `LIMIT`, `PWR`, `PWRS`, `STP`, LTspice `uplim`/`dnlim`/`buf`/`inv`/
+//!   `uramp`/`table()` (see [`crate::expr`])
+//! - E/G `VALUE=` / HSPICE `VOL=`/`CUR=` -> B-sources; `TABLE` -> clamped `pwl()`; `LAPLACE` (rational in
+//!   s) -> state-space realisation with B-sources and capacitors (DC, AC and transient exact);
+//!   LTspice B-source `laplace=` likewise; `FREQ` and `POLY` are left to ngspice (always supported)
+//! - switches: PSpice VSWITCH / ISWITCH -> XSPICE `aswitch` (same smooth log transition), LTspice SW /
+//!   CSW stay native (ngspice implements hysteresis and negative-VH smooth switching)
+//! - LTspice `Rser`/`Lser`/`Rpar`/`Cpar` on C, L, V, B -> explicit elements; ideal diodes
+//!   (`Ron`/`Roff`/`Vfwd`...) -> XSPICE `sidiode`; metadata (`mfg`, `Vds`, `Ron`, `Qg`...) removed
+//! - models: `AKO:` expanded, `LPNP` -> `PNP`, MOS `LEVEL` remapped per dialect, parameters ngspice
+//!   does not know removed (listed in a W_CONVERT note), PSpice RES/CAP/IND models folded into the
+//!   instance value
+//! - unsupported, reported as E_MODEL with the exact construct: non-rational LAPLACE, CHEBYSHEV,
+//!   LTspice A-devices, PSpice U-devices, `delay()`/`idt()`/noise functions, IGBT and CORE models.
+
+use crate::deck::Deck;
+use crate::expr::{eval_const, eval_rational, fix_booleans, rewrite_functions};
+use crate::parse::{parse_model_card, parse_subckt_header, split_tokens, Diag, Library, Param, Severity};
+use crate::text::{fmt_num, spice_num};
+use std::collections::{BTreeMap, HashMap};
+
+/// Result of converting a deck.
+#[derive(Clone, Debug, Default)]
+pub struct Converted {
+    pub deck: Deck,
+    /// Rule id -> number of applications.
+    pub rules: BTreeMap<String, usize>,
+    /// W_CONVERT notes and E_MODEL errors (unsupported constructs).
+    pub diags: Vec<Diag>,
+}
+
+impl Converted {
+    /// Any E_MODEL error: the converted deck will not represent the model.
+    pub fn unsupported(&self) -> Option<&Diag> {
+        self.diags.iter().find(|d| d.severity == Severity::Error)
+    }
+}
+
+/// ngspice parameter names per model type (ngspice-47 `*.c` IFparm tables), used to drop vendor
+/// parameters ngspice would reject in native mode.
+fn known_params(mtype: &str, level: Option<f64>) -> Option<&'static [&'static str]> {
+    const D: &[&str] = &[
+        "level", "is", "js", "jsw", "isw", "tnom", "tref", "rs", "rsw", "trs", "trs1", "trs2", "n", "ns", "tt", "ttt1", "ttt2", "cjo", "cj0", "cj", "vj", "pb", "m", "mj",
+        "tm1", "tm2", "cjp", "cjsw", "php", "vjsw", "mjsw", "ikf", "ik", "ikr", "ikp", "nbv", "nz", "area", "pj", "tlev", "tlevc", "eg", "gap1", "gap2", "xti", "cta", "ctc", "ctp",
+        "tpb", "tvj", "tphp", "jtun", "jtunsw", "ntun", "xtitun", "keg", "kf", "af", "fc", "fcs", "bv", "vb", "vrb", "var", "ibv", "ib", "tcv", "tbv1", "isr", "nr", "vp", "qpscale",
+        "rth0", "cth0", "fv_max", "bv_max", "id_max", "te_max", "pd_max", "lm", "lp", "wm", "wp", "xom", "xoi", "xm", "xp", "xw",
+    ];
+    const BJT: &[&str] = &[
+        "level", "subs", "tnom", "tref", "is", "ibe", "ibc", "bf", "nf", "vaf", "va", "ikf", "ik", "ise", "c2", "ne", "br", "nr", "var", "vb", "ikr", "isc", "c4", "nc", "rb", "irb",
+        "rbm", "re", "rc", "cje", "vje", "pe", "mje", "me", "tf", "xtf", "vtf", "itf", "ptf", "cjc", "vjc", "pc", "mjc", "mc", "xcjc", "tr", "cjs", "csub", "ccs", "vjs", "ps", "mjs",
+        "ms", "xtb", "eg", "xti", "fc", "kf", "af", "iss", "ns", "rco", "vo", "gamma", "qco", "tlev", "tlevc", "tbf1", "tbf2", "tbr1", "tbr2", "tikf1", "tikf2", "tikr1", "tikr2",
+        "tirb1", "tirb2", "tnc1", "tnc2", "tne1", "tne2", "tnf1", "tnf2", "tnr1", "tnr2", "trb1", "trb", "trb2", "trc1", "trc", "trc2", "tre1", "tre", "tre2", "trm1", "trm2",
+        "tvaf1", "tvaf2", "tvar1", "tvar2", "ctc", "cte", "cts", "tvjc", "tvje", "tvjs", "titf1", "titf2", "ttf1", "ttf2", "ttr1", "ttr2", "tmje1", "tmje2", "tmjc1", "tmjc2",
+        "tmjs1", "tmjs2", "tns1", "tns2", "nkf", "nk", "tis1", "tis2", "tise1", "tise2", "tisc1", "tisc2", "tiss1", "tiss2", "quasimod", "vg", "cn", "d", "vbe_max", "vbc_max",
+        "vce_max", "pd_max", "ic_max", "ib_max", "te_max", "rth0",
+    ];
+    const JFET: &[&str] =
+        &["level", "vt0", "vto", "beta", "lambda", "rd", "rs", "cgs", "cgd", "pb", "is", "n", "fc", "b", "tnom", "tcv", "vtotc", "bex", "betatce", "xti", "eg", "kf", "af", "nlev", "gdsnoi"];
+    const MOS1: &[&str] = &[
+        "level", "vto", "vt0", "kp", "gamma", "phi", "lambda", "rd", "rs", "cbd", "cbs", "is", "pb", "cgso", "cgdo", "cgbo", "rsh", "cj", "mj", "cjsw", "mjsw", "js", "tox", "ld", "u0",
+        "uo", "fc", "nsub", "tpg", "nss", "tnom", "kf", "af", "nlev", "gdsnoi",
+    ];
+    const VDMOS: &[&str] = &[
+        "pchan", "nchan", "vto", "vth0", "kp", "phi", "lambda", "theta", "rd", "rs", "rg", "tnom", "kf", "af", "rq", "vq", "mtriode", "tcvth", "vtotc", "mu", "bex", "texp0", "texp1",
+        "trd1", "trd2", "trg1", "trg2", "trs1", "trs2", "trb1", "trb2", "subshift", "ksubthres", "tksubthres1", "tksubthres2", "bv", "ibv", "nbv", "rds", "rb", "n", "tt", "ttt1",
+        "ttt2", "eg", "xti", "is", "vj", "tm1", "tm2", "vp", "qpscale", "cjo", "m", "fc", "cgdmin", "cgdmax", "a", "cgs", "rthjc", "rthca", "cthj", "vgs_max", "vgd_max", "vds_max",
+        "vgsr_max", "vgdr_max", "pd_max", "id_max", "idr_max", "te_max", "rth_ext", "derating",
+    ];
+    const SW: &[&str] = &["vt", "vh", "ron", "roff"];
+    const CSW: &[&str] = &["it", "ih", "ron", "roff"];
+    match mtype {
+        "D" => Some(D),
+        "NPN" | "PNP" => Some(BJT),
+        "NJF" | "PJF" => Some(JFET),
+        "NMOS" | "PMOS" if level.map(|l| l == 1.0).unwrap_or(true) => Some(MOS1),
+        "VDMOS" => Some(VDMOS),
+        "SW" => Some(SW),
+        "CSW" => Some(CSW),
+        _ => None,
+    }
+}
+
+/// LTspice / PSpice metadata keys that are never device parameters.
+const META: &[&str] = &["mfg", "vpk", "iave", "vceo", "icrating", "qg", "vds", "type", "dev", "lot", "manufacturer", "iave", "vrrm", "ifsm"];
+const IDEAL_DIODE: &[&str] = &["ron", "roff", "vfwd", "vrev", "rrev", "ilimit", "revilimit", "epsilon", "revepsilon"];
+
+struct Ctx<'a> {
+    lib: &'a Library,
+    src: &'a Deck,
+    dialect: &'a str,
+    out: Converted,
+    /// model name (lower) -> (type, params) after conversion
+    models: HashMap<String, (String, Vec<Param>)>,
+    env: HashMap<String, f64>,
+    /// substitutions for PSpice OPTIONAL: pins inside the current subckt
+    subst: Vec<(String, String)>,
+    cur_model: String,
+}
+
+impl Ctx<'_> {
+    fn rule(&mut self, r: &str) {
+        *self.out.rules.entry(r.to_string()).or_insert(0) += 1;
+    }
+    fn place(&self, k: usize) -> (String, usize) {
+        match self.src.origin.get(k).copied().flatten() {
+            Some((f, l)) => (self.lib.files.get(f).map(|x| x.display.clone()).unwrap_or_default(), l),
+            None => (String::new(), 0),
+        }
+    }
+    fn err(&mut self, k: usize, msg: String, construct: &str) {
+        let (f, l) = self.place(k);
+        let d = Diag::new(Severity::Error, "E_MODEL", msg, &f, l).construct(construct).model(&self.cur_model.clone());
+        self.out.diags.push(d);
+    }
+    fn note(&mut self, k: usize, msg: String, construct: &str) {
+        let (f, l) = self.place(k);
+        let d = Diag::new(Severity::Warning, "W_CONVERT", msg, &f, l).construct(construct).model(&self.cur_model.clone());
+        self.out.diags.push(d);
+    }
+    fn emit(&mut self, k: usize, s: String) {
+        let o = self.src.origin.get(k).copied().flatten();
+        self.out.deck.push(s, o);
+    }
+}
+
+/// Convert an extracted deck (see [`crate::deck::closure`]) to ngspice-native syntax.
+/// `dialect` is the source file's feature vote ("pspice", "ltspice", "hspice", "generic").
+pub fn convert(lib: &Library, src: &Deck, dialect: &str) -> Converted {
+    let mut cx = Ctx { lib, src, dialect, out: Converted::default(), models: HashMap::new(), env: HashMap::new(), subst: vec![], cur_model: String::new() };
+    cx.out.deck.missing = src.missing.clone();
+    cx.out.deck.encrypted = src.encrypted.clone();
+    // pass 1: models (AKO needs bases), numeric params
+    for (k, l) in src.lines.iter().enumerate() {
+        let w = first_lower(l);
+        if w == ".model" {
+            if let Some((name, mtype, ako, params)) = parse_model_card(l) {
+                let (mt, ps) = merge_ako(lib, src, &name, &mtype, ako.as_deref(), params, k);
+                cx.models.insert(name.to_ascii_lowercase(), (mt, ps));
+            }
+        } else if w == ".param" {
+            for (n, v) in param_assignments(l) {
+                if let Ok(x) = eval_const(&v, &cx.env) {
+                    cx.env.insert(n.to_ascii_lowercase(), x);
+                }
+            }
+        }
+    }
+    let mut needs_prelude = false;
+    let n = src.lines.len();
+    for k in 0..n {
+        let line = src.lines[k].clone();
+        let w = first_lower(&line);
+        if w == ".subckt" {
+            cx.cur_model = line.split_whitespace().nth(1).unwrap_or("").to_string();
+            let h = convert_subckt_header(&mut cx, k, &line);
+            cx.emit(k, h);
+            continue;
+        }
+        if w == ".ends" {
+            cx.subst.clear();
+            cx.emit(k, ".ends".into());
+            continue;
+        }
+        if w == ".model" {
+            convert_model(&mut cx, k, &line);
+            continue;
+        }
+        let line = lexical(&mut cx, k, &line, &mut needs_prelude);
+        if w.starts_with('.') {
+            cx.emit(k, line);
+            continue;
+        }
+        let line = apply_subst(&cx.subst, &line);
+        match w.chars().next().unwrap_or(' ') {
+            'e' | 'g' => convert_eg(&mut cx, k, &line),
+            'b' => convert_b(&mut cx, k, &line),
+            'c' | 'l' | 'r' | 'v' | 'i' => convert_passive(&mut cx, k, &line),
+            's' | 'w' => convert_switch(&mut cx, k, &line),
+            'd' => convert_diode(&mut cx, k, &line),
+            'a' => {
+                if line.contains('%') || line.contains('[') || is_xspice_a(&cx, &line) {
+                    cx.emit(k, line);
+                } else {
+                    let ty = split_tokens(&line).into_iter().find(|t| is_ltspice_a_type(t)).unwrap_or_else(|| "?".into());
+                    cx.err(k, format!("LTspice A-device `{}` ({}) has no ngspice equivalent in the converter.", line.split_whitespace().next().unwrap_or("A"), ty), &line);
+                    cx.emit(k, format!("* unsupported: {line}"));
+                }
+            }
+            'u' => {
+                cx.err(k, format!("PSpice digital U-device `{}` is not converted to ngspice-native syntax (ngbehavior=ps handles a subset).", line.split_whitespace().next().unwrap_or("U")), &line);
+                cx.emit(k, format!("* unsupported: {line}"));
+            }
+            _ => cx.emit(k, line),
+        }
+    }
+    let _ = needs_prelude;
+    cx.out
+}
+
+fn first_lower(s: &str) -> String {
+    s.split_whitespace().next().unwrap_or("").to_ascii_lowercase()
+}
+
+fn is_ltspice_a_type(t: &str) -> bool {
+    matches!(
+        t.to_ascii_lowercase().as_str(),
+        "and" | "or" | "xor" | "buf" | "inv" | "dflop" | "srflop" | "schmitt" | "schmtbuf" | "schmtinv" | "phasedet" | "modulate" | "modulator" | "samplehold" | "varistor" | "ota" | "counter" | "diffschmtbuf" | "diffschmtinv" | "diffschmitt" | "buf1" | "inv1"
+    )
+}
+
+fn is_xspice_a(cx: &Ctx, line: &str) -> bool {
+    split_tokens(line).last().map(|t| cx.models.contains_key(&t.to_ascii_lowercase())).unwrap_or(false)
+}
+
+/// `.param a=1 b={x}` -> [(a, 1), (b, {x})].
+pub fn param_assignments(l: &str) -> Vec<(String, String)> {
+    split_tokens(l).into_iter().skip(1).filter_map(|t| t.split_once('=').map(|(a, b)| (a.trim().to_string(), b.trim().to_string()))).collect()
+}
+
+fn merge_ako(lib: &Library, src: &Deck, name: &str, mtype: &str, ako: Option<&str>, params: Vec<Param>, k: usize) -> (String, Vec<Param>) {
+    let Some(base) = ako else { return (mtype.to_string(), params) };
+    let file = src.origin.get(k).copied().flatten().map(|o| o.0);
+    let mut seen = vec![name.to_ascii_lowercase()];
+    let mut cur = base.to_string();
+    let mut chain: Vec<Param> = vec![];
+    let mut ty = mtype.to_string();
+    for _ in 0..8 {
+        if seen.contains(&cur.to_ascii_lowercase()) {
+            break;
+        }
+        seen.push(cur.to_ascii_lowercase());
+        let Some(i) = lib.find_model(&cur, file) else { break };
+        let m = &lib.models[i];
+        let mut v = m.params.clone();
+        v.extend(chain);
+        chain = v;
+        if ty.is_empty() {
+            ty = m.mtype.clone();
+        }
+        match &m.ako {
+            Some(b) => cur = b.clone(),
+            None => {
+                if ty.is_empty() {
+                    ty = m.mtype.clone();
+                }
+                break;
+            }
+        }
+    }
+    chain.extend(params);
+    // last assignment wins
+    let mut out: Vec<Param> = vec![];
+    for p in chain {
+        if let Some(e) = out.iter_mut().find(|q| q.key == p.key) {
+            *e = p;
+        } else {
+            out.push(p);
+        }
+    }
+    (ty, out)
+}
+
+/// Lexical normalisation of a non-model card.
+fn lexical(cx: &mut Ctx, _k: usize, line: &str, _prelude: &mut bool) -> String {
+    let mut s = line.to_string();
+    // {{x}} -> {(x)}
+    if s.contains("{{") {
+        s = s.replace("{{", "{(").replace("}}", ")}");
+        cx.rule("{{}}->{()}");
+    }
+    // HSPICE 'expr' -> {expr} (parameter values only: preceded by '=' or whitespace)
+    if s.contains('\'') {
+        let mut out = String::new();
+        let mut it = s.chars().peekable();
+        let mut prev = ' ';
+        let mut changed = false;
+        while let Some(c) = it.next() {
+            if c == '\'' && (prev == '=' || prev == ' ') {
+                let mut inner = String::new();
+                let mut closed = false;
+                for d in it.by_ref() {
+                    if d == '\'' {
+                        closed = true;
+                        break;
+                    }
+                    inner.push(d);
+                }
+                if closed {
+                    out.push('{');
+                    out.push_str(&inner);
+                    out.push('}');
+                    changed = true;
+                } else {
+                    out.push('\'');
+                    out.push_str(&inner);
+                }
+                prev = '}';
+                continue;
+            }
+            out.push(c);
+            prev = c;
+        }
+        if changed {
+            cx.rule("'expr'->{expr}");
+            s = out;
+        }
+    }
+    // rewrite expressions inside braces
+    if s.contains('{') {
+        s = map_braces(&s, |inner| {
+            let mut rules = vec![];
+            let mut bad = vec![];
+            let r = rewrite_functions(inner, &mut rules, &mut bad);
+            let r = fix_booleans(&r, &mut rules);
+            (r, rules, bad)
+        }, cx, _k);
+    }
+    // .param / .func right sides without braces (LTspice, HSPICE)
+    let w = first_lower(&s);
+    if w == ".param" || w == ".func" {
+        let mut rules = vec![];
+        let mut bad = vec![];
+        let r = rewrite_functions(&s, &mut rules, &mut bad);
+        for x in rules {
+            cx.rule(x);
+        }
+        for b in bad {
+            cx.err(_k, format!("`{b}` in a parameter has no ngspice equivalent."), &s.clone());
+        }
+        s = r;
+    }
+    s
+}
+
+fn map_braces(s: &str, f: impl Fn(&str) -> (String, Vec<&'static str>, Vec<String>), cx: &mut Ctx, k: usize) -> String {
+    let mut out = String::with_capacity(s.len());
+    let chars: Vec<char> = s.chars().collect();
+    let mut i = 0;
+    while i < chars.len() {
+        if chars[i] == '{' {
+            let mut depth = 0;
+            let mut j = i;
+            while j < chars.len() {
+                if chars[j] == '{' {
+                    depth += 1;
+                } else if chars[j] == '}' {
+                    depth -= 1;
+                    if depth == 0 {
+                        break;
+                    }
+                }
+                j += 1;
+            }
+            if j >= chars.len() {
+                out.extend(&chars[i..]);
+                break;
+            }
+            let inner: String = chars[i + 1..j].iter().collect();
+            let (r, rules, bad) = f(&inner);
+            for x in rules {
+                cx.rule(x);
+            }
+            for b in bad {
+                cx.err(k, format!("`{b}` has no ngspice equivalent (needs a delay line / integrator / noise source)."), s);
+            }
+            out.push('{');
+            out.push_str(&r);
+            out.push('}');
+            i = j + 1;
+            continue;
+        }
+        out.push(chars[i]);
+        i += 1;
+    }
+    out
+}
+
+fn apply_subst(subst: &[(String, String)], line: &str) -> String {
+    if subst.is_empty() {
+        return line.to_string();
+    }
+    let toks: Vec<String> = line.split_whitespace().map(|t| subst.iter().find(|(a, _)| a.eq_ignore_ascii_case(t)).map(|(_, b)| b.clone()).unwrap_or_else(|| t.to_string())).collect();
+    toks.join(" ")
+}
+
+fn convert_subckt_header(cx: &mut Ctx, k: usize, line: &str) -> String {
+    let Some((name, pins, optional, params)) = parse_subckt_header(line) else { return line.to_string() };
+    for p in &params {
+        if let Some(v) = &p.value {
+            if let Ok(x) = eval_const(v, &cx.env) {
+                cx.env.insert(p.key.clone(), x);
+            }
+        }
+    }
+    if !optional.is_empty() {
+        cx.subst = optional.clone();
+        cx.rule("OPTIONAL:->default nets");
+        cx.note(k, format!(".subckt {name}: PSpice OPTIONAL: pins {} are tied to their default nets.", optional.iter().map(|(a, b)| format!("{a}={b}")).collect::<Vec<_>>().join(" ")), line);
+    }
+    let mut s = format!(".subckt {} {}", name, pins.join(" "));
+    if !params.is_empty() {
+        s.push_str(" params:");
+        for p in &params {
+            match &p.value {
+                Some(v) => s.push_str(&format!(" {}={}", p.key, fix_param_value(cx, k, v))),
+                None => {}
+            }
+        }
+    }
+    s
+}
+
+fn fix_param_value(cx: &mut Ctx, k: usize, v: &str) -> String {
+    let mut v = v.to_string();
+    if v.starts_with('\'') && v.ends_with('\'') && v.len() >= 2 {
+        v = format!("{{{}}}", &v[1..v.len() - 1]);
+        cx.rule("'expr'->{expr}");
+    }
+    if v.contains('(') && !v.starts_with('{') && spice_num(&v).is_none() {
+        v = format!("{{{v}}}");
+    }
+    if v.contains('{') {
+        v = map_braces(&v, |inner| {
+            let mut rules = vec![];
+            let mut bad = vec![];
+            let r = rewrite_functions(inner, &mut rules, &mut bad);
+            let r = fix_booleans(&r, &mut rules);
+            (r, rules, bad)
+        }, cx, k);
+    }
+    v
+}
+
+fn convert_model(cx: &mut Ctx, k: usize, line: &str) {
+    let Some((name, _t, _a, _p)) = parse_model_card(line) else {
+        cx.emit(k, line.to_string());
+        return;
+    };
+    cx.cur_model = if cx.cur_model.is_empty() { name.clone() } else { cx.cur_model.clone() };
+    let (mut mtype, mut params) = cx.models.get(&name.to_ascii_lowercase()).cloned().unwrap_or_default();
+    if line.to_ascii_lowercase().contains("ako:") {
+        cx.rule("AKO:->expanded");
+    }
+    if mtype == "LPNP" {
+        mtype = "PNP".into();
+        cx.rule("LPNP->PNP");
+    }
+    let level = params.iter().find(|p| p.key == "level").and_then(|p| p.value.as_deref()).and_then(spice_num);
+    // unsupported model types
+    match mtype.as_str() {
+        "NIGBT" | "PIGBT" => {
+            cx.err(k, format!(".model {name} {mtype}: PSpice IGBT models have no ngspice device."), line);
+            cx.emit(k, format!("* unsupported: {line}"));
+            return;
+        }
+        "CORE" => {
+            cx.err(k, format!(".model {name} CORE: PSpice magnetic core (Jiles-Atherton) has no ngspice-native device."), line);
+            cx.emit(k, format!("* unsupported: {line}"));
+            return;
+        }
+        "UGATE" | "UTGATE" | "UEFF" | "UGFF" | "UDLY" | "UIO" | "DINPUT" | "DOUTPUT" | "UROM" | "URAM" | "UPLD" | "UBTG" | "UWDTH" | "USUHD" => {
+            // digital timing models: only used by U-devices (reported there)
+            cx.emit(k, format!("* pspice digital model: {}", super::parse::shorten(line, 100)));
+            return;
+        }
+        _ => {}
+    }
+    // switches
+    if mtype == "VSWITCH" || mtype == "ISWITCH" {
+        let cur = mtype == "ISWITCH";
+        let g = |key: &str, d: f64| params.iter().find(|p| p.key == key).and_then(|p| p.value.clone()).unwrap_or_else(|| fmt_num(d));
+        let (on, off) = if cur { (g("ion", 1e-3), g("ioff", 0.0)) } else { (g("von", 1.0), g("voff", 0.0)) };
+        let s = format!(".model {} aswitch(cntl_off={} cntl_on={} r_off={} r_on={} log=TRUE)", name, off, on, g("roff", 1e6), g("ron", 1.0));
+        cx.rule(if cur { "ISWITCH->aswitch" } else { "VSWITCH->aswitch" });
+        cx.emit(k, s);
+        return;
+    }
+    // PSpice RES/CAP/IND models are folded into instances
+    if matches!(mtype.as_str(), "RES" | "CAP" | "IND") {
+        cx.emit(k, format!("* folded into instances: {}", super::parse::shorten(line, 100)));
+        return;
+    }
+    // LTspice ideal diode
+    if mtype == "D" && params.iter().any(|p| IDEAL_DIODE.contains(&p.key.as_str())) {
+        let keep: Vec<String> = params
+            .iter()
+            .filter(|p| IDEAL_DIODE.contains(&p.key.as_str()))
+            .filter_map(|p| p.value.as_ref().map(|v| format!("{}={}", p.key, v)))
+            .collect();
+        cx.rule("ideal D->sidiode");
+        cx.emit(k, format!(".model {} sidiode({})", name, keep.join(" ")));
+        return;
+    }
+    // MOS level remap
+    if matches!(mtype.as_str(), "NMOS" | "PMOS") {
+        if let Some(l) = level {
+            let new = match (cx.dialect, l as i64) {
+                ("pspice", 7) => Some(8.0),
+                ("hspice", 53) => Some(49.0),
+                ("hspice", 57) => Some(10.0),
+                _ => None,
+            };
+            if let Some(nl) = new {
+                for p in params.iter_mut() {
+                    if p.key == "level" {
+                        p.value = Some(fmt_num(nl));
+                    }
+                }
+                cx.rule("MOS LEVEL remap");
+                cx.note(k, format!(".model {name}: {} LEVEL={} mapped to ngspice LEVEL={}.", cx.dialect, l, nl), line);
+            }
+        }
+    }
+    // drop metadata and unknown parameters
+    let known = known_params(&mtype, level);
+    let mut dropped = vec![];
+    params.retain(|p| {
+        let k2 = p.key.as_str();
+        let drop = META.contains(&k2) || k2.contains('/') || k2.starts_with("t_") || (p.value.is_none() && !(mtype == "VDMOS" && (k2 == "pchan" || k2 == "nchan"))) || known.map(|kn| !kn.contains(&k2)).unwrap_or(false);
+        if drop {
+            dropped.push(p.key.clone());
+        }
+        !drop
+    });
+    if !dropped.is_empty() {
+        let meta_only = dropped.iter().all(|d| META.contains(&d.as_str()) || d.contains('/') || d.contains('%'));
+        cx.rule(if meta_only { "metadata removed" } else { "unknown params removed" });
+        if !meta_only {
+            cx.note(k, format!(".model {name} {mtype}: parameters ngspice does not have were removed: {}.", dropped.join(", ")), line);
+        }
+    }
+    let plist: Vec<String> = params.iter().map(|p| match &p.value {
+        Some(v) => format!("{}={}", p.key, fix_param_value(cx, k, v)),
+        None => p.key.clone(),
+    }).collect();
+    cx.emit(k, format!(".model {} {}({})", name, mtype, plist.join(" ")));
+}
+
+/// Index of the token after the node list of an element (`E1 a b c d ...` -> after a b).
+fn tokens(line: &str) -> Vec<String> {
+    split_tokens(line)
+}
+
+fn strip_braces(s: &str) -> String {
+    let t = s.trim();
+    if t.starts_with('{') && t.ends_with('}') && balanced(&t[1..t.len() - 1]) {
+        t[1..t.len() - 1].trim().to_string()
+    } else {
+        t.to_string()
+    }
+}
+
+fn balanced(s: &str) -> bool {
+    let mut d = 0i32;
+    for c in s.chars() {
+        match c {
+            '{' => d += 1,
+            '}' => {
+                d -= 1;
+                if d < 0 {
+                    return false;
+                }
+            }
+            _ => {}
+        }
+    }
+    d == 0
+}
+
+/// Behavioural expression for a B-source: braces removed, functions mapped, TEMP -> temper.
+fn bexpr(cx: &mut Ctx, k: usize, e: &str) -> String {
+    let mut rules = vec![];
+    let mut bad = vec![];
+    let e = strip_braces(e);
+    let r = rewrite_functions(&e, &mut rules, &mut bad);
+    let r = fix_booleans(&r, &mut rules);
+    for x in rules {
+        cx.rule(x);
+    }
+    for b in bad {
+        cx.err(k, format!("`{b}` in a behavioural source has no ngspice equivalent."), &e.clone());
+    }
+    replace_ident(&r, &[("temp", "temper"), ("time", "time")])
+}
+
+fn replace_ident(s: &str, map: &[(&str, &str)]) -> String {
+    let c: Vec<char> = s.chars().collect();
+    let mut out = String::new();
+    let mut i = 0;
+    while i < c.len() {
+        if c[i].is_ascii_alphabetic() || c[i] == '_' {
+            let st = i;
+            while i < c.len() && (c[i].is_ascii_alphanumeric() || c[i] == '_') {
+                i += 1;
+            }
+            let w: String = c[st..i].iter().collect();
+            let next_paren = c.get(i) == Some(&'(');
+            let prev_ok = st == 0 || !(c[st - 1] == '.' || c[st - 1].is_ascii_alphanumeric());
+            match map.iter().find(|(a, _)| a.eq_ignore_ascii_case(&w)) {
+                Some((_, b)) if !next_paren && prev_ok => out.push_str(b),
+                _ => out.push_str(&w),
+            }
+            continue;
+        }
+        out.push(c[i]);
+        i += 1;
+    }
+    out
+}
+
+/// Find a keyword (case-insensitive, whole word) and return the text after it.
+fn after_keyword<'a>(line: &'a str, kw: &str) -> Option<(usize, &'a str)> {
+    let l = line.to_ascii_lowercase();
+    let mut from = 0;
+    while let Some(p) = l[from..].find(kw) {
+        let i = from + p;
+        let before_ok = i == 0 || matches!(l.as_bytes()[i - 1], b' ' | b'\t');
+        let after = i + kw.len();
+        let after_ok = after >= l.len() || matches!(l.as_bytes()[after], b' ' | b'\t' | b'=' | b'{' | b'(');
+        if before_ok && after_ok {
+            return Some((i, &line[after..]));
+        }
+        from = i + 1;
+    }
+    None
+}
+
+/// First `{...}` group of `s` (outer braces removed) and the rest.
+fn brace_group(s: &str) -> Option<(String, &str)> {
+    let t = s.trim_start().trim_start_matches('=').trim_start();
+    if !t.starts_with('{') {
+        // single token expression
+        let end = t.find(char::is_whitespace).unwrap_or(t.len());
+        return if end == 0 { None } else { Some((t[..end].to_string(), &t[end..])) };
+    }
+    let mut d = 0;
+    for (i, c) in t.char_indices() {
+        if c == '{' {
+            d += 1;
+        } else if c == '}' {
+            d -= 1;
+            if d == 0 {
+                return Some((t[1..i].to_string(), &t[i + 1..]));
+            }
+        }
+    }
+    None
+}
+
+fn convert_eg(cx: &mut Ctx, k: usize, line: &str) {
+    let toks = tokens(line);
+    if toks.len() < 3 {
+        cx.emit(k, line.to_string());
+        return;
+    }
+    let name = toks[0].clone();
+    let is_g = name.to_ascii_lowercase().starts_with('g');
+    let (np, nm) = (toks[1].clone(), toks[2].clone());
+    let lower = line.to_ascii_lowercase();
+    // VALUE= / VOL= / CUR=
+    for kw in ["value", "vol", "cur"] {
+        if let Some((_, rest)) = after_keyword(line, kw) {
+            if lower.contains(" poly") {
+                break;
+            }
+            let Some((e, _)) = brace_group(rest) else { break };
+            let ex = bexpr(cx, k, &e);
+            cx.rule("E/G VALUE->B");
+            cx.emit(k, format!("B{} {} {} {}={}", name, np, nm, if is_g { "I" } else { "V" }, ex));
+            return;
+        }
+    }
+    if let Some((_, rest)) = after_keyword(line, "table") {
+        let Some((e, rest)) = brace_group(rest) else {
+            cx.err(k, format!("{name}: TABLE without an input expression."), line);
+            cx.emit(k, format!("* unsupported: {line}"));
+            return;
+        };
+        let pts: Vec<String> = rest.replace(['(', ')', '='], " ").split(|c: char| c == ',' || c.is_whitespace()).filter(|t| !t.is_empty()).map(|t| t.to_string()).collect();
+        if pts.len() < 2 || pts.len() % 2 != 0 {
+            cx.err(k, format!("{name}: TABLE has {} values; it needs (x, y) pairs.", pts.len()), line);
+            cx.emit(k, format!("* unsupported: {line}"));
+            return;
+        }
+        let ex = bexpr(cx, k, &e);
+        let x0 = &pts[0];
+        let xn = &pts[pts.len() - 2];
+        cx.rule("TABLE->pwl");
+        cx.emit(k, format!("B{} {} {} {}=pwl(min(max({}, {}), {}), {})", name, np, nm, if is_g { "I" } else { "V" }, ex, x0, xn, pts.join(", ")));
+        return;
+    }
+    if let Some((_, rest)) = after_keyword(line, "laplace") {
+        let Some((input, rest)) = brace_group(rest) else {
+            cx.err(k, format!("{name}: LAPLACE without an input expression."), line);
+            cx.emit(k, format!("* unsupported: {line}"));
+            return;
+        };
+        let Some((h, _)) = brace_group(rest) else {
+            cx.err(k, format!("{name}: LAPLACE without a transfer function."), line);
+            cx.emit(k, format!("* unsupported: {line}"));
+            return;
+        };
+        laplace(cx, k, line, &name, &np, &nm, is_g, &input, &h);
+        return;
+    }
+    if after_keyword(line, "chebyshev").is_some() {
+        cx.err(k, format!("{name}: PSpice CHEBYSHEV filter has no ngspice equivalent."), line);
+        cx.emit(k, format!("* unsupported: {line}"));
+        return;
+    }
+    if after_keyword(line, "freq").is_some() {
+        cx.rule("FREQ kept (ngspice xfer)");
+    }
+    cx.emit(k, line.to_string());
+}
+
+/// Realise H(s) driven by `input` as a controllable-canonical state-space network of B-sources
+/// and capacitors (frequency-scaled for conditioning). Exact at DC, in AC and transient.
+#[allow(clippy::too_many_arguments)]
+fn laplace(cx: &mut Ctx, k: usize, line: &str, name: &str, np: &str, nm: &str, is_g: bool, input: &str, h: &str) {
+    let r = match eval_rational(h, &cx.env, true) {
+        Ok(r) => r,
+        Err(e) => {
+            cx.err(k, format!("{name}: LAPLACE transfer function `{}` is not a rational function of s ({e}); approximate it (Padé) by hand.", super::parse::shorten(h, 80)), line);
+            cx.emit(k, format!("* unsupported: {line}"));
+            return;
+        }
+    };
+    let (num, den) = (r.num.0.clone(), r.den.0.clone());
+    let n = den.len() - 1;
+    let m = num.len() - 1;
+    if m > n {
+        cx.err(k, format!("{name}: LAPLACE `{}` has a numerator of higher order ({m}) than the denominator ({n}); it is not realisable.", super::parse::shorten(h, 80)), line);
+        cx.emit(k, format!("* unsupported: {line}"));
+        return;
+    }
+    let inp = bexpr(cx, k, input);
+    let out_kw = if is_g { "I" } else { "V" };
+    cx.rule("LAPLACE->state-space");
+    if n == 0 {
+        let g = num[0] / den[0];
+        cx.emit(k, format!("B{name} {np} {nm} {out_kw}={}*({inp})", fmt_num(g)));
+        return;
+    }
+    // frequency scale w0 = |a0/an|^(1/n) (geometric mean of the pole magnitudes), 1 if degenerate
+    let an = den[n];
+    let mut w0 = if den[0] != 0.0 { (den[0] / an).abs().powf(1.0 / n as f64) } else { 1.0 };
+    if !w0.is_finite() || w0 == 0.0 {
+        w0 = 1.0;
+    }
+    // p = s / w0: coefficient of p^i = c_i * w0^i
+    let a: Vec<f64> = (0..=n).map(|i| den[i] * w0.powi(i as i32) / (an * w0.powi(n as i32))).collect();
+    let b: Vec<f64> = (0..=n).map(|i| num.get(i).copied().unwrap_or(0.0) * w0.powi(i as i32) / (an * w0.powi(n as i32))).collect();
+    let pre = format!("{}_lx", name);
+    let cap = fmt_num(1.0 / w0);
+    for i in 1..n {
+        cx.emit(k, format!("B{pre}{i} 0 {pre}{i} I=V({pre}{})", i + 1));
+        cx.emit(k, format!("C{pre}{i} {pre}{i} 0 {cap}"));
+        cx.emit(k, format!("R{pre}{i} {pre}{i} 0 1e15"));
+    }
+    let fb: Vec<String> = (0..n).filter(|&i| a[i] != 0.0).map(|i| format!("{}*V({pre}{})", fmt_num(a[i]), i + 1)).collect();
+    let fb = if fb.is_empty() { "0".to_string() } else { fb.join("+") };
+    cx.emit(k, format!("B{pre}{n} 0 {pre}{n} I=({inp})-({fb})"));
+    cx.emit(k, format!("C{pre}{n} {pre}{n} 0 {cap}"));
+    cx.emit(k, format!("R{pre}{n} {pre}{n} 0 1e15"));
+    // y = sum (b_i - b_n a_i) x_{i+1} + b_n u
+    let mut terms: Vec<String> = (0..n).filter_map(|i| {
+        let c = b[i] - b[n] * a[i];
+        if c == 0.0 { None } else { Some(format!("{}*V({pre}{})", fmt_num(c), i + 1)) }
+    }).collect();
+    if b[n] != 0.0 {
+        terms.push(format!("{}*({inp})", fmt_num(b[n])));
+    }
+    let y = if terms.is_empty() { "0".to_string() } else { terms.join("+") };
+    cx.emit(k, format!("B{name} {np} {nm} {out_kw}={y}"));
+}
+
+fn convert_b(cx: &mut Ctx, k: usize, line: &str) {
+    let toks = tokens(line);
+    if toks.len() < 4 {
+        cx.emit(k, line.to_string());
+        return;
+    }
+    let name = toks[0].clone();
+    let (np, nm) = (toks[1].clone(), toks[2].clone());
+    let mut kind = String::new();
+    let mut ex = String::new();
+    let mut extras = vec![];
+    let mut lap = None;
+    for t in &toks[3..] {
+        let lower = t.to_ascii_lowercase();
+        if let Some((key, v)) = t.split_once('=') {
+            match key.to_ascii_lowercase().as_str() {
+                "v" | "i" if kind.is_empty() => {
+                    kind = key.to_ascii_uppercase();
+                    ex = v.to_string();
+                }
+                "rpar" | "cpar" => extras.push((key.to_ascii_lowercase(), v.to_string())),
+                "laplace" => lap = Some(v.to_string()),
+                "tripdv" | "tripdt" | "window" | "nfft" | "mtol" | "ic" | "noiseless" => {
+                    cx.rule("LTspice B options removed");
+                }
+                _ => {
+                    if kind.is_empty() {
+                        ex.push_str(t);
+                    } else {
+                        ex.push(' ');
+                        ex.push_str(t);
+                    }
+                }
+            }
+        } else if !kind.is_empty() && lap.is_none() && extras.is_empty() {
+            ex.push(' ');
+            ex.push_str(t);
+        } else if lower == "noiseless" {
+        } else {
+            ex.push(' ');
+            ex.push_str(t);
+        }
+    }
+    if kind.is_empty() {
+        cx.emit(k, line.to_string());
+        return;
+    }
+    if let Some(h) = lap {
+        laplace(cx, k, line, &name[1..].to_string(), &np, &nm, kind == "I", &ex, &h);
+    } else {
+        let e = bexpr(cx, k, &ex);
+        cx.emit(k, format!("{name} {np} {nm} {kind}={e}"));
+    }
+    for (key, v) in extras {
+        cx.rule("LTspice Rpar/Cpar->elements");
+        let el = if key == "rpar" { 'R' } else { 'C' };
+        cx.emit(k, format!("{el}{}_{} {np} {nm} {}", name, key, fix_value(&v)));
+    }
+}
+
+fn fix_value(v: &str) -> String {
+    match spice_num(v) {
+        Some(x) if v.chars().any(|c| c.is_ascii_digit()) => {
+            // keep vendor text when it is already plain, rewrite RKM forms (4k7)
+            let lower = v.to_ascii_lowercase();
+            let rkm = lower.chars().skip_while(|c| c.is_ascii_digit()).skip(1).any(|c| c.is_ascii_digit()) && !lower.contains('.') && !lower.contains('e');
+            if rkm {
+                fmt_num(x)
+            } else {
+                v.to_string()
+            }
+        }
+        _ => v.to_string(),
+    }
+}
+
+fn convert_passive(cx: &mut Ctx, k: usize, line: &str) {
+    let toks = tokens(line);
+    if toks.len() < 3 {
+        cx.emit(k, line.to_string());
+        return;
+    }
+    let name = toks[0].clone();
+    let first = name.chars().next().unwrap().to_ascii_lowercase();
+    let (a, b) = (toks[1].clone(), toks[2].clone());
+    let mut rest: Vec<String> = vec![];
+    let mut rser = None;
+    let mut lser = None;
+    let mut rpar = None;
+    let mut cpar = None;
+    let mut changed = false;
+    let mut idx = 3;
+    while idx < toks.len() {
+        let t = &toks[idx];
+        idx += 1;
+        let lower = t.to_ascii_lowercase();
+        if let Some((key, v)) = t.split_once('=') {
+            let key = key.to_ascii_lowercase();
+            match key.as_str() {
+                "rser" => {
+                    rser = Some(v.to_string());
+                    changed = true;
+                    continue;
+                }
+                "lser" => {
+                    lser = Some(v.to_string());
+                    changed = true;
+                    continue;
+                }
+                "rpar" => {
+                    rpar = Some(v.to_string());
+                    changed = true;
+                    continue;
+                }
+                "cpar" => {
+                    cpar = Some(v.to_string());
+                    changed = true;
+                    continue;
+                }
+                "mfg" | "pn" | "type" => {
+                    changed = true;
+                    cx.rule("LTspice instance metadata removed");
+                    continue;
+                }
+                "ipk" | "rlshunt" | "vser" | "ilimit" | "tol" | "pwr" | "ppm" | "irms" | "vpk" | "rmsm" if first != 'v' && first != 'i' => {
+                    changed = true;
+                    cx.rule("LTspice instance metadata removed");
+                    continue;
+                }
+                "tc" if first == 'r' => {
+                    rest.push(format!("tc1={v}"));
+                    // TC=a,b: the tokenizer split b off at the comma
+                    if idx < toks.len() && !toks[idx].contains('=') && spice_num(&toks[idx]).is_some() {
+                        rest.push(format!("tc2={}", toks[idx]));
+                        idx += 1;
+                    }
+                    cx.rule("TC=a,b->TC1/TC2");
+                    changed = true;
+                    continue;
+                }
+                _ => {}
+            }
+        }
+        if lower == "noiseless" {
+            changed = true;
+            continue;
+        }
+        rest.push(t.clone());
+    }
+    // PSpice RES/CAP/IND model on R/C/L: R1 a b RMOD 1k
+    if matches!(first, 'r' | 'c' | 'l') && rest.len() >= 2 {
+        if let Some((mt, ps)) = cx.models.get(&rest[0].to_ascii_lowercase()).cloned() {
+            if matches!(mt.as_str(), "RES" | "CAP" | "IND") {
+                let key = match mt.as_str() {
+                    "RES" => "r",
+                    "CAP" => "c",
+                    _ => "l",
+                };
+                let mult = ps.iter().find(|p| p.key == key).and_then(|p| p.value.clone()).unwrap_or_else(|| "1".into());
+                let val = rest[1].clone();
+                let mut nr = vec![format!("{{({})*({})}}", strip_braces(&val), strip_braces(&mult))];
+                for p in &ps {
+                    if (p.key == "tc1" || p.key == "tc2") && first == 'r' {
+                        if let Some(v) = &p.value {
+                            nr.push(format!("{}={}", p.key, v));
+                        }
+                    }
+                }
+                nr.extend(rest[2..].iter().cloned());
+                rest = nr;
+                changed = true;
+                cx.rule("RES/CAP/IND model folded");
+            }
+        }
+    }
+    if let Some(v) = rest.first().cloned() {
+        let f = fix_value(&v);
+        if f != v {
+            rest[0] = f;
+            changed = true;
+            cx.rule("RKM value");
+        }
+    }
+    if !changed {
+        cx.emit(k, line.to_string());
+        return;
+    }
+    cx.rule("LTspice Rser/Rpar/Cpar->elements");
+    // series chain: a -> element -> [Lser] -> [Rser] -> b
+    let mut top = a.clone();
+    let mut bottom = b.clone();
+    if rser.is_some() || lser.is_some() {
+        bottom = format!("{name}_s1");
+    }
+    if first == 'v' || first == 'i' {
+        // series R on the + side for sources
+        if let Some(r) = &rser {
+            let mid = format!("{name}_s1");
+            cx.emit(k, format!("{name} {mid} {b} {}", rest.join(" ")));
+            cx.emit(k, format!("R{name}_ser {a} {mid} {}", fix_value(r)));
+        } else {
+            cx.emit(k, format!("{name} {a} {b} {}", rest.join(" ")));
+        }
+        if let Some(c) = &cpar {
+            cx.emit(k, format!("C{name}_par {a} {b} {}", fix_value(c)));
+        }
+        return;
+    }
+    cx.emit(k, format!("{name} {top} {bottom} {}", rest.join(" ")));
+    if let Some(l) = &lser {
+        let next = if rser.is_some() { format!("{name}_s2") } else { b.clone() };
+        cx.emit(k, format!("L{name}_ser {bottom} {next} {}", fix_value(l)));
+        top = next;
+    } else {
+        top = bottom.clone();
+    }
+    if let Some(r) = &rser {
+        cx.emit(k, format!("R{name}_ser {top} {b} {}", fix_value(r)));
+    }
+    if let Some(r) = &rpar {
+        cx.emit(k, format!("R{name}_par {a} {b} {}", fix_value(r)));
+    }
+    if let Some(c) = &cpar {
+        cx.emit(k, format!("C{name}_par {a} {b} {}", fix_value(c)));
+    }
+}
+
+fn convert_switch(cx: &mut Ctx, k: usize, line: &str) {
+    let toks = tokens(line);
+    let name = toks[0].clone();
+    let is_w = name.to_ascii_lowercase().starts_with('w');
+    let need = if is_w { 5 } else { 6 };
+    if toks.len() < need - 1 {
+        cx.emit(k, line.to_string());
+        return;
+    }
+    // S n+ n- nc+ nc- model [on|off] ; W n+ n- vctl model
+    let midx = if is_w { 4 } else { 5 };
+    let Some(model) = toks.get(midx) else {
+        cx.emit(k, line.to_string());
+        return;
+    };
+    let mt = cx.models.get(&model.to_ascii_lowercase()).map(|m| m.0.clone()).unwrap_or_default();
+    if mt == "VSWITCH" && !is_w {
+        cx.emit(k, format!("A{} %vd({} {}) %gd({} {}) {}", name, toks[3], toks[4], toks[1], toks[2], model));
+    } else if mt == "ISWITCH" && is_w {
+        cx.emit(k, format!("A{} %vnam {} %gd({} {}) {}", name, toks[3], toks[1], toks[2], model));
+    } else {
+        cx.emit(k, line.to_string());
+    }
+}
+
+fn convert_diode(cx: &mut Ctx, k: usize, line: &str) {
+    let toks = tokens(line);
+    if toks.len() >= 4 {
+        let model = &toks[3];
+        let ideal = cx.models.get(&model.to_ascii_lowercase()).map(|(t, p)| t == "D" && p.iter().any(|x| IDEAL_DIODE.contains(&x.key.as_str()))).unwrap_or(false);
+        if ideal {
+            cx.emit(k, format!("A{} %gd({} {}) {}", toks[0], toks[1], toks[2], model));
+            return;
+        }
+    }
+    cx.emit(k, line.to_string());
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use crate::deck::closure;
+
+    use std::path::Path;
+
+    fn conv(text: &str, root: &str) -> Converted {
+        let mut lib = Library::new();
+        lib.load_text(Path::new("mem/t.lib"), text);
+        let r = lib.find(root).unwrap();
+        let d = closure(&lib, r);
+        let dialect = lib.files[0].features.dialect();
+        convert(&lib, &d, dialect)
+    }
+
+    #[test]
+    fn pspice_abm() {
+        let c = conv(
+            ".subckt AMP 1 2 3 PARAMS: G=10\nE1 3 0 VALUE={IF(V(1,2)>0, G*V(1,2), 0)}\nG2 3 0 TABLE {V(1)} = (0,0) (1,1m)\nE3 4 0 LAPLACE {V(1)} = {G/(1+s/1k)}\nR1 4 0 1k\n.ends\n",
+            "AMP",
+        );
+        let t = c.deck.text();
+        assert!(t.contains("BE1 3 0 V=((V(1,2)>0) ? (G*V(1,2)) : (0))"), "{t}");
+        assert!(t.contains("BG2 3 0 I=pwl(min(max(V(1), 0), 1), 0, 0, 1, 1m)"), "{t}");
+        assert!(t.contains("CE3_lx1 E3_lx1 0"), "{t}");
+        assert!(c.rules.contains_key("LAPLACE->state-space"));
+        assert!(c.unsupported().is_none(), "{:?}", c.diags);
+    }
+
+    #[test]
+    fn ltspice_constructs() {
+        let c = conv(
+            ".subckt LT a b\nC1 a b 1u Rser=10m Rpar=1meg\nB1 a b V=uplim(V(a),5,0.1) Rpar=1k\nR1 a b 4k7\nD1 a b DI\n.model DI D(Ron=1 Roff=1meg Vfwd=0.6)\n.ends\n",
+            "LT",
+        );
+        let t = c.deck.text();
+        assert!(t.contains("C1 a C1_s1 1u"), "{t}");
+        assert!(t.contains("RC1_ser C1_s1 b 10m"), "{t}");
+        assert!(t.contains("RC1_par a b 1meg"), "{t}");
+        assert!(t.contains("RB1_rpar a b 1k"), "{t}");
+        assert!(t.contains("R1 a b 4700"), "{t}");
+        assert!(t.contains("AD1 %gd(a b) DI") && t.contains("sidiode(ron=1 roff=1meg vfwd=0.6)"), "{t}");
+    }
+
+    #[test]
+    fn models_cleaned_and_switches() {
+        let c = conv(
+            ".model Q1 NPN(IS=1e-14 BF=200 mfg=Philips Vceo=40 Icrating=0.2)\n.model S1 VSWITCH(RON=1 ROFF=1MEG VON=2 VOFF=1)\n.model Q2 ako:Q1 NPN(BF=300)\n\
+             .subckt X a b c\nQ1 a b c Q2\nS1 a 0 b 0 S1\n.ends\n",
+            "X",
+        );
+        let t = c.deck.text();
+        assert!(t.contains(".model Q2 NPN(is=1e-14 bf=300)"), "{t}");
+        assert!(t.contains("AS1 %vd(b 0) %gd(a 0) S1"), "{t}");
+        assert!(t.contains("aswitch(cntl_off=1 cntl_on=2 r_off=1MEG r_on=1 log=TRUE)"), "{t}");
+    }
+
+    #[test]
+    fn unsupported_is_named_with_line() {
+        let c = conv(".subckt U a b\nE1 a 0 LAPLACE {V(b)} = {exp(-s*1u)}\nA1 a b 0 0 0 0 b 0 DFLOP\n.ends\n", "U");
+        let e: Vec<&Diag> = c.diags.iter().filter(|d| d.severity == Severity::Error).collect();
+        assert_eq!(e.len(), 2, "{:?}", c.diags);
+        assert_eq!(e[0].line, 2);
+        assert!(e[0].message.contains("not a rational function"));
+        assert_eq!(e[1].line, 3);
+        assert!(e[1].message.contains("DFLOP"));
+        assert_eq!(e[1].model, "U");
+    }
+}
+

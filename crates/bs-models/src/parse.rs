@@ -240,6 +240,16 @@ pub fn logical_lines(text: &str) -> Vec<(usize, String)> {
         if body.trim().is_empty() {
             continue;
         }
+        // `.ENDS.SUBCKT X ...` (two cards glued by a vendor export)
+        let lb = body.to_ascii_lowercase();
+        if lb.starts_with(".ends") {
+            if let Some(p) = lb[5..].find(".subckt") {
+                let p = p + 5;
+                out.push((ln, body[..p].trim().to_string()));
+                out.push((ln, body[p..].trim().to_string()));
+                continue;
+            }
+        }
         if let Some(rest) = body.strip_prefix('+') {
             if let Some(last) = out.last_mut() {
                 if !last.1.starts_with("$ENCRYPTED") {
@@ -575,6 +585,11 @@ impl Library {
         let mut feats = Features::default();
         // stack of open subckts (indices into self.subckts)
         let mut stack: Vec<usize> = Vec::new();
+        // Files with fewer .ends than .subckt (vendor exports that drop .ends): a new .subckt
+        // closes the open one instead of nesting inside it.
+        let n_sub = cards.iter().filter(|(_, t)| matches!(first_word_lower(t).as_str(), ".subckt" | ".subcircuit")).count();
+        let n_end = cards.iter().filter(|(_, t)| matches!(first_word_lower(t).as_str(), ".ends" | ".endsubckt" | ".eom")).count();
+        let implicit_ends = n_end < n_sub;
         let mut section: Option<String> = None;
         for (line, t) in cards {
             vote(&t, &mut feats);
@@ -595,6 +610,15 @@ impl Library {
             }
             match w.as_str() {
                 ".subckt" | ".subcircuit" => {
+                    if implicit_ends {
+                        if let Some(open) = stack.pop() {
+                            let sd = &mut self.subckts[open];
+                            sd.end_line = line;
+                            let msg = format!(".subckt {} has no .ends before the next .subckt at line {line} ({} has {n_sub} .subckt and {n_end} .ends); closed there.", sd.name, display);
+                            self.diags.push(Diag::new(Severity::Warning, "E_PARSE", msg, &display, sd.line).construct(&sd.header).model(&sd.name));
+                            stack.clear();
+                        }
+                    }
                     let parent = stack.last().copied();
                     if let Some(&p) = stack.last() {
                         self.subckts[p].body.push(Card { file: fid, line, text: t.clone() });

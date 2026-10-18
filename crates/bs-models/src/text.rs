@@ -180,6 +180,8 @@ pub fn fmt_num(x: f64) -> String {
     if x.is_infinite() {
         return if x > 0.0 { "1e99".into() } else { "-1e99".into() };
     }
+    // 12 significant digits hide binary noise (-11.629999999999999 -> -11.63)
+    let x: f64 = format!("{x:.11e}").parse().unwrap_or(x);
     let s = format!("{x:e}");
     let p = format!("{x}");
     if p.len() <= s.len() {

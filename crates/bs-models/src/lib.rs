@@ -5,8 +5,17 @@
 //! - [`deck`]: self-contained extraction of one model / subcircuit and its dependencies.
 
 pub mod catalog;
+pub mod convert;
 pub mod deck;
+pub mod bench;
+pub mod expr;
+pub mod ic;
+pub mod map;
+pub mod ng;
 pub mod parse;
 pub mod text;
 
 pub use parse::{Diag, Library, Severity};
+pub mod validate;
+pub mod cli;
+pub mod pool;

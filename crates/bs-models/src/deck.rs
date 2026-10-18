@@ -95,7 +95,24 @@ pub fn closure(lib: &Library, root: DefRef) -> Deck {
                     }
                 }
                 for c in &s.body {
-                    for name in references(&c.text) {
+                    let refs = references(&c.text);
+                    // D/Q/M/J/Z cards must name a model: report the expected token when none resolves
+                    let p0 = c.text.trim_start().chars().next().unwrap_or(' ').to_ascii_lowercase();
+                    if matches!(p0, 'd' | 'q' | 'm' | 'j' | 'z') {
+                        let toks = split_tokens(&c.text);
+                        let pos = match p0 {
+                            'd' => 3,
+                            'j' | 'z' => 4,
+                            _ => 4,
+                        };
+                        let any = refs.iter().any(|n| local.contains(&n.to_ascii_lowercase()) || lib.find_model(n, Some(s.file)).map(|j| lib.models[j].parent.is_none()).unwrap_or(false) || lib.find_subckt(n, Some(s.file)).is_some());
+                        if !any {
+                            if let Some(t) = toks.get(pos).or(toks.last()) {
+                                deck.missing.push((t.clone(), c.file, c.line));
+                            }
+                        }
+                    }
+                    for name in refs {
                         let ln = name.to_ascii_lowercase();
                         if local.contains(&ln) {
                             continue;
@@ -132,7 +149,8 @@ pub fn closure(lib: &Library, root: DefRef) -> Deck {
     }
     for &i in &models {
         let m = &lib.models[i];
-        if m.parent.is_none() {
+        // a model defined inside a subcircuit is emitted at top level when it is the root itself
+        if m.parent.is_none() || root == DefRef::Model(i) {
             deck.push(m.card.clone(), Some((m.file, m.line)));
         }
     }
