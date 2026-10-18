@@ -27,6 +27,7 @@ pub mod mech;
 pub mod motors;
 pub mod opto;
 pub mod osc;
+pub mod power;
 pub mod sensors;
 pub mod relay;
 pub mod ssr;
@@ -64,6 +65,10 @@ pub fn build(p: &Part) -> Option<Result<Box<dyn Device>, Diag>> {
         "can" => iface::Can::build(p),
         "rs232" => iface::Rs232::build(p),
         "isolator" => iface::Isolator::build(p),
+        "ldo" => power::Ldo::build(p),
+        "buckic" => power::BuckIc::build(p),
+        "loadsw" => power::LoadSw::build(p),
+        "ws2812" => power::Ws2812::build(p),
         _ if board::owns(p) => board::build(p),
         _ => return None,
     })
@@ -71,17 +76,17 @@ pub fn build(p: &Part) -> Option<Result<Box<dyn Device>, Diag>> {
 
 /// Pin names of an ext type in DEVICES_EXT.md order.
 pub fn pin_names(kind: &str, variant: Option<&str>) -> Option<&'static [&'static str]> {
-    relay::pin_names(kind, variant).or_else(|| switch::pin_names(kind, variant)).or_else(|| ssr::pin_names(kind, variant)).or_else(|| opto::pin_names(kind, variant)).or_else(|| amux::pin_names(kind, variant)).or_else(|| thermal::pin_names(kind, variant)).or_else(|| osc::pin_names(kind, variant)).or_else(|| motors::pin_names(kind, variant)).or_else(|| mech::pin_names(kind, variant)).or_else(|| audio::pin_names(kind, variant)).or_else(|| sensors::pin_names(kind, variant)).or_else(|| digital::pin_names(kind, variant)).or_else(|| iface::pin_names(kind, variant)).or_else(|| board::pin_names(kind, variant))
+    relay::pin_names(kind, variant).or_else(|| switch::pin_names(kind, variant)).or_else(|| ssr::pin_names(kind, variant)).or_else(|| opto::pin_names(kind, variant)).or_else(|| amux::pin_names(kind, variant)).or_else(|| thermal::pin_names(kind, variant)).or_else(|| osc::pin_names(kind, variant)).or_else(|| motors::pin_names(kind, variant)).or_else(|| mech::pin_names(kind, variant)).or_else(|| audio::pin_names(kind, variant)).or_else(|| sensors::pin_names(kind, variant)).or_else(|| digital::pin_names(kind, variant)).or_else(|| iface::pin_names(kind, variant)).or_else(|| board::pin_names(kind, variant)).or_else(|| power::pin_names(kind, variant))
 }
 
 /// Allowed pin counts of an ext type.
 pub fn pin_counts(kind: &str, variant: Option<&str>) -> Option<&'static [usize]> {
-    relay::pin_counts(kind, variant).or_else(|| switch::pin_counts(kind, variant)).or_else(|| ssr::pin_counts(kind, variant)).or_else(|| opto::pin_counts(kind, variant)).or_else(|| amux::pin_counts(kind, variant)).or_else(|| thermal::pin_counts(kind, variant)).or_else(|| osc::pin_counts(kind, variant)).or_else(|| motors::pin_counts(kind, variant)).or_else(|| mech::pin_counts(kind, variant)).or_else(|| audio::pin_counts(kind, variant)).or_else(|| sensors::pin_counts(kind, variant)).or_else(|| digital::pin_counts(kind, variant)).or_else(|| iface::pin_counts(kind, variant)).or_else(|| board::pin_counts(kind, variant))
+    relay::pin_counts(kind, variant).or_else(|| switch::pin_counts(kind, variant)).or_else(|| ssr::pin_counts(kind, variant)).or_else(|| opto::pin_counts(kind, variant)).or_else(|| amux::pin_counts(kind, variant)).or_else(|| thermal::pin_counts(kind, variant)).or_else(|| osc::pin_counts(kind, variant)).or_else(|| motors::pin_counts(kind, variant)).or_else(|| mech::pin_counts(kind, variant)).or_else(|| audio::pin_counts(kind, variant)).or_else(|| sensors::pin_counts(kind, variant)).or_else(|| digital::pin_counts(kind, variant)).or_else(|| iface::pin_counts(kind, variant)).or_else(|| board::pin_counts(kind, variant)).or_else(|| power::pin_counts(kind, variant))
 }
 
 /// Parameter ranges of an ext type.
 pub fn specs(kind: &str) -> Option<Vec<Spec>> {
-    relay::specs(kind).or_else(|| switch::specs(kind)).or_else(|| ssr::specs(kind)).or_else(|| opto::specs(kind)).or_else(|| amux::specs(kind)).or_else(|| thermal::specs(kind)).or_else(|| osc::specs(kind)).or_else(|| motors::specs(kind)).or_else(|| mech::specs(kind)).or_else(|| audio::specs(kind)).or_else(|| sensors::specs(kind)).or_else(|| digital::specs(kind)).or_else(|| iface::specs(kind)).or_else(|| board::specs(kind))
+    relay::specs(kind).or_else(|| switch::specs(kind)).or_else(|| ssr::specs(kind)).or_else(|| opto::specs(kind)).or_else(|| amux::specs(kind)).or_else(|| thermal::specs(kind)).or_else(|| osc::specs(kind)).or_else(|| motors::specs(kind)).or_else(|| mech::specs(kind)).or_else(|| audio::specs(kind)).or_else(|| sensors::specs(kind)).or_else(|| digital::specs(kind)).or_else(|| iface::specs(kind)).or_else(|| board::specs(kind)).or_else(|| power::specs(kind))
 }
 
 /// Extra checks (variants, cross-parameter rules) for ext types.
@@ -100,6 +105,7 @@ pub fn check_part(p: &Part, out: &mut Vec<Diag>) {
         "photodiode" | "phototr" | "ldr" | "solar" | "hall" => sensors::check_part(p, out),
         "logic" | "gate" => digital::check_part(p, out),
         "lvlshift" | "rs485" | "can" | "rs232" | "isolator" => iface::check_part(p, out),
+        "ldo" | "buckic" | "loadsw" | "ws2812" => power::check_part(p, out),
         _ if board::owns(p) => board::check_part(p, out),
         _ => {}
     }
@@ -121,6 +127,7 @@ pub fn dc_info(p: &Part) -> Option<DcInfo> {
         "photodiode" | "phototr" | "ldr" | "solar" | "hall" => return sensors::dc_info(p),
         "logic" | "gate" => return digital::dc_info(p),
         "lvlshift" | "rs485" | "can" | "rs232" | "isolator" => return iface::dc_info(p),
+        "ldo" | "buckic" | "loadsw" | "ws2812" => return power::dc_info(p),
         _ if board::owns(p) => return board::dc_info(p),
         _ => return None,
     })

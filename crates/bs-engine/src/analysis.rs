@@ -98,7 +98,7 @@ fn current_names(c: &Circuit) -> Vec<(usize, usize, String)> {
             v.push((i, 0, format!("I({})", p.id)));
         } else {
             for k in 0..p.pins.len() {
-                v.push((i, k, format!("I({}.{})", p.id, crate::params::pin_name(&p.kind, p.variant.as_deref(), k))));
+                v.push((i, k, format!("I({}.{})", p.id, crate::params::pin_name_of(p, k))));
             }
         }
     }
