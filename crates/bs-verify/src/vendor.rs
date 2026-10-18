@@ -360,6 +360,101 @@ pub fn check_supported(lines: &[String], file: &str) -> Result<(), String> {
     Ok(())
 }
 
+/// Find a `subckt` part's model file: as given (absolute), relative to the circuit's folder, or inside
+/// the KiCad-Spice-Library `Models` tree (by relative path, then by file name).
+pub fn find_model_file(lib: &str, base: Option<&Path>, library: Option<&Path>) -> Option<PathBuf> {
+    let p = Path::new(lib);
+    if p.is_absolute() && p.is_file() {
+        return Some(p.to_path_buf());
+    }
+    if let Some(b) = base {
+        let c = b.join(lib);
+        if c.is_file() {
+            return Some(c);
+        }
+    }
+    if let Some(l) = library {
+        let models = l.join("Models");
+        let c = models.join(lib);
+        if c.is_file() {
+            return Some(c);
+        }
+        let want = p.file_name()?.to_string_lossy().to_ascii_lowercase();
+        fn walk(d: &Path, want: &str, depth: usize) -> Option<PathBuf> {
+            if depth > 6 {
+                return None;
+            }
+            let mut v: Vec<PathBuf> = std::fs::read_dir(d).ok()?.flatten().map(|e| e.path()).collect();
+            v.sort();
+            for e in &v {
+                if e.is_file() && e.file_name().map(|n| n.to_string_lossy().to_ascii_lowercase() == want).unwrap_or(false) {
+                    return Some(e.clone());
+                }
+            }
+            for e in &v {
+                if e.is_dir() {
+                    if let Some(f) = walk(e, want, depth + 1) {
+                        return Some(f);
+                    }
+                }
+            }
+            None
+        }
+        return walk(&models, &want, 0);
+    }
+    None
+}
+
+/// ngspice netlist of a circuit whose `subckt` parts carry vendor models (docs/DEVICES.md `subckt`:
+/// `model`, `lib`, `pinmap` = our pin index for each subckt node in order). Everything else is
+/// `bs_engine::export::to_spice`; each vendor part becomes `X<id> <nets in pinmap order> <model>` and
+/// the extracted, converted model text is inlined once per model. Errors name the part, file and
+/// construct.
+pub fn export_with_vendor(c: &bs_engine::Circuit, base: Option<&Path>, library: Option<&Path>, ac_source: Option<&str>) -> Result<String, String> {
+    let base_net = bs_engine::export::to_spice_ac(c, ac_source);
+    let mut inst = vec![];
+    let mut models: Vec<(String, String)> = vec![];
+    let mut replaced: Vec<String> = vec![];
+    for p in c.parts.iter().filter(|p| p.kind == "subckt") {
+        let Some(model) = p.str("model").filter(|m| !m.is_empty()) else { continue };
+        let lib = p.str("lib").unwrap_or("");
+        let file = find_model_file(lib, base, library).ok_or_else(|| format!("{}: model file `{lib}` for {model} not found (looked next to the circuit and in KiCad-Spice-Library).", p.id))?;
+        let fname = file.to_string_lossy().replace('\\', "/");
+        if !models.iter().any(|(m, _)| m.eq_ignore_ascii_case(model)) {
+            let text = read_model_file(&file)?;
+            let lines = extract(&text, model, &fname)?;
+            check_supported(&lines, &fname)?;
+            models.push((model.to_string(), convert(&lines).join("\n")));
+        }
+        let n = p.nets.len();
+        let order: Vec<usize> = match p.p.get("pinmap").and_then(|v| v.as_array()) {
+            Some(a) => a.iter().map(|v| v.as_u64().map(|x| x as usize).filter(|&x| x < n).ok_or_else(|| format!("{}: pinmap entry {v} is not a pin index 0..{}", p.id, n - 1))).collect::<Result<_, _>>()?,
+            None => (0..n).collect(),
+        };
+        let nets: Vec<String> = order.iter().map(|&k| bs_engine::export::spice_net_name(c, p.nets[k])).collect();
+        let id: String = p.id.to_ascii_uppercase().chars().map(|ch| if ch.is_ascii_alphanumeric() || ch == '_' { ch } else { '_' }).collect();
+        inst.push(format!("X{id} {} {model}", nets.join(" ")));
+        replaced.push(p.id.clone());
+    }
+    let mut out = String::new();
+    for l in base_net.lines() {
+        let t = l.trim_start();
+        if replaced.iter().any(|id| t.starts_with(&format!("* {id} "))) {
+            continue;
+        }
+        out.push_str(l);
+        out.push('\n');
+    }
+    for i in &inst {
+        out.push_str(i);
+        out.push('\n');
+    }
+    for (m, text) in &models {
+        out.push_str(&format!("* vendor model {m} (extracted and converted by BetterSPICE)\n{text}\n"));
+    }
+    Ok(out)
+}
+
 /// One vendor-model fixture.
 pub struct Fixture {
     pub name: &'static str,
@@ -714,7 +809,34 @@ pub fn run_fixture(lib: &Path, f: &Fixture) -> VendorResult {
     }
     let conv = convert(&lines);
     r.model_text = conv.join("\n");
-    let c = match bs_engine::load(&bsc(f.parts)) {
+    // subckt models go through the documented `.bsc` form: a `subckt` part with model / lib / pinmap
+    let mut doc: serde_json::Value = match serde_json::from_str(&bsc(f.parts)) {
+        Ok(v) => v,
+        Err(e) => return fail(r, format!("fixture {}: {e}", f.name)),
+    };
+    if f.kind == "subckt" {
+        let mut pinmap = vec![];
+        for want in f.node_order {
+            match f.device_pins.iter().position(|d| d == want) {
+                Some(k) => pinmap.push(k),
+                None => return fail(r, format!("{}: model node function {want} is not a pin of {} ({:?})", f.name, f.device, f.device_pins)),
+            }
+        }
+        if let Some(parts) = doc.get_mut("parts").and_then(|v| v.as_array_mut()) {
+            for part in parts.iter_mut() {
+                if part.get("id").and_then(|v| v.as_str()) == Some(f.vendor_part) {
+                    part["type"] = serde_json::json!("subckt");
+                    part["p"] = serde_json::json!({
+                        "model": f.model,
+                        "lib": f.file,
+                        "pinout": f.device_pins.iter().map(|n| format!("{n}:l")).collect::<Vec<_>>().join(" "),
+                        "pinmap": pinmap,
+                    });
+                }
+            }
+        }
+    }
+    let c = match bs_engine::load(&doc.to_string()) {
         Ok(c) => c,
         Err(d) => return fail(r, format!("fixture {} does not load: {}", f.name, d.iter().map(|x| x.message.clone()).collect::<Vec<_>>().join(" | "))),
     };
@@ -733,7 +855,17 @@ pub fn run_fixture(lib: &Path, f: &Fixture) -> VendorResult {
     // vendor models run with ngspice's default tolerances, as Simulate runs them (some macromodels,
     // e.g. LM358/NS, stop with "timestep too small" at reltol 1e-6 in a direct run as well)
     let opts = "* default ngspice options";
-    let ours_deck = format!("{base}{}\n* vendor model {} from {} (extracted, converted)\n{}\n{opts}\n{}\n.end\n", r.ours_line, f.model, f.file, r.model_text, f.analysis);
+    let ours_deck = if f.kind == "subckt" {
+        match export_with_vendor(&c, None, Some(lib), None) {
+            Ok(net) => {
+                r.ours_line = net.lines().find(|l| l.starts_with('X')).unwrap_or("").to_string();
+                format!("{net}{opts}\n{}\n.end\n", f.analysis)
+            }
+            Err(e) => return fail(r, format!("our vendor export failed: {e}")),
+        }
+    } else {
+        format!("{base}{}\n* vendor model {} from {} (extracted, converted)\n{}\n{opts}\n{}\n.end\n", r.ours_line, f.model, f.file, r.model_text, f.analysis)
+    };
     let direct_deck = format!("{base}{}\n.include \"{}\"\n{opts}\n{}\n.end\n", f.direct_line, path.to_string_lossy().replace('\\', "/"), f.analysis);
     if let Ok(dir) = std::env::var("BSPICE_VENDOR_DUMP") {
         let stem: String = f.model.chars().map(|c| if c.is_ascii_alphanumeric() { c } else { '_' }).collect();
