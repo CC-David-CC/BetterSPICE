@@ -1,0 +1,226 @@
+{
+  "template": 1,
+  "name": "nmos",
+  "kind": "transistor.nmos",
+  "label": "Transistor · N-channel MOSFET",
+  "device": "nmos",
+  "variants": ["enh", "power", "4pin", "dep"],
+  "groups": ["Electrical", "Thermal", "Package"],
+  "pins": ["d", "g", "s"],
+  "fields": [
+    {
+      "key": "vds_max",
+      "label": "Drain-source voltage",
+      "symbol": "V_DS",
+      "unit": "V",
+      "columns": ["max"],
+      "required": false,
+      "group": "Electrical",
+      "range": [1, 10000],
+      "datasheet_hint": "Absolute Maximum Ratings, row \"Drain-Source Voltage\" (V_DSS). Store as a positive number."
+    },
+    {
+      "key": "id_max",
+      "label": "Continuous drain current",
+      "symbol": "I_D",
+      "unit": "A",
+      "columns": ["max"],
+      "required": false,
+      "group": "Electrical",
+      "range": [0.0001, 10000],
+      "datasheet_hint": "Absolute Maximum Ratings, row \"Continuous Drain Current\" at T_A = 25 °C (the T_C = 25 °C value assumes an ideal heatsink). Positive number."
+    },
+    {
+      "key": "vgs_th",
+      "label": "Gate threshold voltage",
+      "symbol": "V_GS(th)",
+      "unit": "V",
+      "columns": ["min", "typ", "max"],
+      "required": true,
+      "group": "Electrical",
+      "range": [0.1, 20],
+      "conditions": ["id"],
+      "datasheet_hint": "Electrical Characteristics, \"Static\", row \"Gate Threshold Voltage\" at V_DS = V_GS, I_D = 250 µA. Store as a positive number."
+    },
+    {
+      "key": "rds_on",
+      "label": "Drain-source on-resistance",
+      "symbol": "R_DS(on)",
+      "unit": "Ohm",
+      "columns": ["typ", "max"],
+      "required": true,
+      "group": "Electrical",
+      "range": [1e-05, 10000],
+      "conditions": ["vgs", "id"],
+      "datasheet_hint": "Electrical Characteristics, row \"Static Drain-Source On-Resistance\" at the V_GS you will drive (e.g. V_GS = 4.5 V); put that V_GS in the conditions."
+    },
+    {
+      "key": "vgs_max",
+      "label": "Gate-source voltage",
+      "symbol": "V_GS(max)",
+      "unit": "V",
+      "columns": ["max"],
+      "required": false,
+      "group": "Electrical",
+      "range": [1, 100],
+      "datasheet_hint": "Absolute Maximum Ratings, row \"Gate-to-Source Voltage\" (±V_GS)."
+    },
+    {
+      "key": "ciss",
+      "label": "Input capacitance",
+      "symbol": "C_iss",
+      "unit": "F",
+      "columns": ["typ"],
+      "required": false,
+      "group": "Electrical",
+      "range": [0, 1e-06],
+      "conditions": ["vds"],
+      "datasheet_hint": "Dynamic Characteristics, row \"Input Capacitance\" (C_iss) at the stated V_DS, 1 MHz."
+    },
+    {
+      "key": "coss",
+      "label": "Output capacitance",
+      "symbol": "C_oss",
+      "unit": "F",
+      "columns": ["typ"],
+      "required": false,
+      "group": "Electrical",
+      "range": [0, 1e-06],
+      "datasheet_hint": "Dynamic Characteristics, row \"Output Capacitance\" (C_oss)."
+    },
+    {
+      "key": "crss",
+      "label": "Reverse transfer capacitance",
+      "symbol": "C_rss",
+      "unit": "F",
+      "columns": ["typ"],
+      "required": false,
+      "group": "Electrical",
+      "range": [0, 1e-06],
+      "datasheet_hint": "Dynamic Characteristics, row \"Reverse Transfer Capacitance\" (C_rss, the Miller capacitance)."
+    },
+    {
+      "key": "qg",
+      "label": "Total gate charge",
+      "symbol": "Q_g",
+      "unit": "C",
+      "columns": ["typ", "max"],
+      "required": false,
+      "group": "Electrical",
+      "range": [0, 1e-05],
+      "conditions": ["vgs", "vds"],
+      "datasheet_hint": "Dynamic Characteristics, row \"Total Gate Charge\" (Q_g) at the stated V_GS; also in the gate-charge graph."
+    },
+    {
+      "key": "gfs",
+      "label": "Forward transconductance",
+      "symbol": "g_fs",
+      "unit": "S",
+      "columns": ["min", "typ"],
+      "required": false,
+      "group": "Electrical",
+      "range": [0, 10000],
+      "conditions": ["vds", "id"],
+      "datasheet_hint": "Static Characteristics, row \"Forward Transconductance\" at the stated V_DS and I_D."
+    },
+    {
+      "key": "vsd",
+      "label": "Body diode forward voltage",
+      "symbol": "V_SD",
+      "unit": "V",
+      "columns": ["max"],
+      "required": false,
+      "group": "Electrical",
+      "range": [0, 5],
+      "conditions": ["if"],
+      "datasheet_hint": "Source-Drain Diode Characteristics, row \"Diode Forward Voltage\" (V_SD) at I_S. Positive number."
+    },
+    {
+      "key": "trr",
+      "label": "Body diode reverse recovery time",
+      "symbol": "t_rr",
+      "unit": "s",
+      "columns": ["typ"],
+      "required": false,
+      "group": "Electrical",
+      "range": [0, 0.0001],
+      "datasheet_hint": "Source-Drain Diode Characteristics, row \"Reverse Recovery Time\" (t_rr)."
+    },
+    {
+      "key": "theta_ja",
+      "label": "Thermal resistance, junction to ambient",
+      "symbol": "θ_JA",
+      "unit": "C/W",
+      "columns": ["typ", "max"],
+      "required": false,
+      "group": "Thermal",
+      "range": [0.1, 2000],
+      "datasheet_hint": "Thermal Characteristics / Thermal Information table, row \"Junction-to-Ambient\" (R_θJA); note the PCB it is quoted on (JEDEC 1s or 2s2p)."
+    },
+    {
+      "key": "theta_jc",
+      "label": "Thermal resistance, junction to case",
+      "symbol": "θ_JC",
+      "unit": "C/W",
+      "columns": ["typ", "max"],
+      "required": false,
+      "group": "Thermal",
+      "range": [0.01, 500],
+      "datasheet_hint": "Thermal Characteristics table, row \"Junction-to-Case\" (R_θJC); for power packages use the tab / bottom value."
+    },
+    {
+      "key": "tj_max",
+      "label": "Maximum junction temperature",
+      "symbol": "T_J(max)",
+      "unit": "C",
+      "columns": ["max"],
+      "required": false,
+      "group": "Thermal",
+      "range": [50, 250],
+      "datasheet_hint": "Absolute Maximum Ratings table, row \"Junction Temperature\" or \"Operating Junction Temperature\" (T_J)."
+    },
+    {
+      "key": "pd_max",
+      "label": "Power dissipation",
+      "symbol": "P_D",
+      "unit": "W",
+      "columns": ["max"],
+      "required": false,
+      "group": "Thermal",
+      "range": [0.001, 5000],
+      "conditions": ["ta"],
+      "datasheet_hint": "Absolute Maximum Ratings, row \"Power Dissipation\" (P_D or P_tot) at T_A = 25 °C; if only a derating curve exists read its 25 °C value."
+    },
+    {
+      "key": "pin_count",
+      "label": "Pin count",
+      "symbol": "N_pins",
+      "unit": "",
+      "columns": ["typ"],
+      "required": false,
+      "group": "Package",
+      "range": [1, 2000],
+      "datasheet_hint": "Package / Pin Configuration drawing on page 1 or 2; count every terminal including the exposed pad."
+    }
+  ],
+  "curves": [
+    {
+      "key": "rds_vs_vgs",
+      "label": "On-resistance vs gate voltage",
+      "x": "v",
+      "x_unit": "V",
+      "y_unit": "Ohm",
+      "group": "Electrical",
+      "datasheet_hint": "Graph \"On-Resistance vs Gate-to-Source Voltage\" at the stated I_D, 25 °C."
+    },
+    {
+      "key": "id_vs_vgs",
+      "label": "Transfer characteristic",
+      "x": "v",
+      "x_unit": "V",
+      "y_unit": "A",
+      "group": "Electrical",
+      "datasheet_hint": "Graph \"Typical Transfer Characteristics\" (I_D vs V_GS) at 25 °C."
+    }
+  ]
+}

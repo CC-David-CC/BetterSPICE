@@ -9,7 +9,7 @@ export function DocTabs() {
       {tabs.value.map(t => {
         const on = t.id === activeTab.value;
         const title = on ? docTitle.value : t.title;
-        const saved = on ? docSaved.value : t.saved;
+        const saved = on ? docSaved.value : true;
         return (
           <div key={t.id} class={'doctab' + (on ? ' on' : '')} role="tab" aria-selected={on}>
             <button class="dt-l" onClick={() => switchTab(t.id)}>{title}{saved ? '' : ' •'}</button>

@@ -137,3 +137,7 @@
 
 .legend-float { display: none; position: absolute; left: 70px; top: 6px; z-index: 2; gap: 14px; flex-wrap: wrap; padding: 3px 8px; background: var(--scope-bg); border: 1px solid var(--rule); border-radius: var(--radius-surface); pointer-events: none; }
 @container (max-width: 1000px) { .scope-h .legend { visibility: hidden; } .legend-float { display: flex; } }
+.follow-ai { height: 22px; padding: 0 9px; border: 1px solid var(--rule); border-radius: var(--radius-pill); background: none; color: var(--muted); font-size: 11px; font-weight: 500; display: inline-flex; align-items: center; gap: 6px; white-space: nowrap; flex: none; }
+.follow-ai i { width: 7px; height: 7px; border-radius: 50%; background: var(--faint); }
+.follow-ai.on { color: var(--text); border-color: var(--ai); }
+.follow-ai.on i { background: var(--ai); }

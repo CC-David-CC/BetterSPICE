@@ -1,5 +1,5 @@
 import { useEffect, useRef } from 'preact/hooks';
-import { openMenu, viewMode, docTitle, docSaved, type ViewMode } from '@/state/ui';
+import { openMenu, viewMode, docTitle, docSaved, followAI, type ViewMode } from '@/state/ui';
 import { commandsVersion, menuCommands, type Command } from './commands';
 import { Logo } from './icons';
 import { exampleMenuExtras } from '@/panels/examples/menu';
@@ -63,6 +63,8 @@ export function MenuBar() {
       <div class="mark"><Logo /><span>BETTER</span><b>SPICE</b></div>
       {MENUS.map(m => <Menu key={m} name={m} />)}
       <div class="right">
+        <button class={'follow-ai' + (followAI.value ? ' on' : '')} aria-pressed={followAI.value} title="Follow AI: your view follows an AI agent while it works (Ctrl+Shift+F)"
+          onClick={() => { followAI.value = !followAI.value; }}><i />Follow AI</button>
         <span>{docTitle.value} · {docSaved.value ? 'saved' : 'edited'}</span>
         <div class="viewsw" role="tablist" aria-label="View mode">
           {MODES.map(([m, l]) => (

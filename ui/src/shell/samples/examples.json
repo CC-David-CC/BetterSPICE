@@ -45,6 +45,10 @@
    "count": 14
   },
   {
+   "name": "Digital control",
+   "count": 3
+  },
+  {
    "name": "Sensors",
    "count": 6
   },
@@ -255,6 +259,24 @@
    "name": "Relaxation oscillator",
    "category": "Oscillators",
    "description": "Comparator with hysteresis"
+  },
+  {
+   "path": "examples/digital_buck_pi.bsc",
+   "name": "Digital buck, PI loop",
+   "category": "Digital control",
+   "description": "Rhai PI controller sets the PWM duty from the sampled output"
+  },
+  {
+   "path": "examples/soft_start.bsc",
+   "name": "Soft-start ramp",
+   "category": "Digital control",
+   "description": "Controller ramps the duty over 5 ms on power-up"
+  },
+  {
+   "path": "examples/pwm_led_dimmer.bsc",
+   "name": "PWM LED dimmer",
+   "category": "Digital control",
+   "description": "Potentiometer read by the ADC sets the LED brightness"
   }
  ]
 }
