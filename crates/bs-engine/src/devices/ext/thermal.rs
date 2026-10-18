@@ -366,7 +366,7 @@ impl Device for Fuse {
         Ok(true)
     }
     fn save(&self) -> Vec<f64> {
-        vec![self.blown as u8 as f64, self.w]
+        vec![self.blown as u8 as f64, self.w, self.i2_acc, self.t_acc, self.rise, self.warned as u8 as f64]
     }
     fn restore(&mut self, s: &[f64]) {
         if s.len() >= 2 {
@@ -374,6 +374,13 @@ impl Device for Fuse {
             self.w = s[1];
             let v = if self.blown { 0.0 } else { 1.0 };
             self.edge = Edge { from: v, target: v, t0: -1.0, tr: T_EDGE };
+        }
+        // `w_at` decays the melting energy from the last accepted point: keep that point
+        if let [_, _, i2, t, rise, warned, ..] = *s {
+            self.i2_acc = i2;
+            self.t_acc = t;
+            self.rise = rise;
+            self.warned = warned != 0.0;
         }
     }
 }

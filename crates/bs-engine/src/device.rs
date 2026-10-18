@@ -259,6 +259,17 @@ impl Edge {
     pub fn moving(&self, t: f64) -> bool {
         t < self.t0 + self.tr
     }
+    /// `save` helper: push (from, target, t0).
+    pub fn save_into(&self, v: &mut Vec<f64>) {
+        v.extend([self.from, self.target, self.t0]);
+    }
+    /// `restore` helper: the edge saved at `s[k..k + 3]`, keeping this edge's `tr`.
+    pub fn restored(&self, s: &[f64], k: usize) -> Edge {
+        match s.get(k..k + 3) {
+            Some(&[from, target, t0]) => Edge { from, target, t0, tr: self.tr },
+            _ => *self,
+        }
+    }
 }
 
 /// Two-terminal conductance stamp with precomputed handles.

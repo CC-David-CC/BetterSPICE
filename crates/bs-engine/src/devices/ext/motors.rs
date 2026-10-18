@@ -214,7 +214,6 @@ pub struct DcMotor {
     i_max: f64,
     h: [usize; 3],
     stall_t: f64,
-    t_prev: f64,
     warned: bool,
     diags: Vec<Diag>,
 }
@@ -251,7 +250,6 @@ impl DcMotor {
             i_max: p.num("i_max", 2.0 * i_stall),
             h: [0; 3],
             stall_t: 0.0,
-            t_prev: 0.0,
             warned: false,
             diags: Vec::new(),
         }))
@@ -298,8 +296,7 @@ impl Device for DcMotor {
     }
     fn accept(&mut self, a: &AcceptCtx) -> bool {
         let i = self.coil.i(a.x).abs();
-        let dt = a.t - self.t_prev;
-        self.t_prev = a.t;
+        let dt = a.t - a.t_prev;
         if !a.dc && i > 0.8 * self.i_stall && self.rpm(a.x).abs() < 0.05 * self.w0 * 60.0 / (2.0 * PI) / self.gear {
             self.stall_t += dt;
         } else {
@@ -348,6 +345,15 @@ impl Device for DcMotor {
         // live load torque slider
         self.t_load = p.num("t_load", 0.0) / self.gear;
         Ok(true)
+    }
+    fn save(&self) -> Vec<f64> {
+        vec![self.stall_t, self.warned as u8 as f64]
+    }
+    fn restore(&mut self, s: &[f64]) {
+        if let [st, w, ..] = *s {
+            self.stall_t = st;
+            self.warned = w != 0.0;
+        }
     }
 }
 

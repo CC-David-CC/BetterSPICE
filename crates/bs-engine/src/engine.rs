@@ -425,6 +425,13 @@ impl Engine {
         }
     }
 
+    /// One part's parameters changed in place (`Live::set_param`).
+    pub fn refresh_part_ref(&mut self, i: usize, p: &crate::circuit::Part) {
+        if let Some(r) = self.parts.get_mut(i) {
+            *r = part_ref(p);
+        }
+    }
+
     pub fn n_unknowns(&self) -> usize {
         self.unk.len() - 1
     }

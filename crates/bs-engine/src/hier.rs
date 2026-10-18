@@ -39,20 +39,32 @@ pub fn label_keys(l: &LabelDef) -> Vec<String> {
     }
 }
 
-/// Members of a vector (bus) name: `D[0..7]` / `D[7:0]` -> D0..D7 (rule 8). `None` for a plain name.
-pub fn bus_members(name: &str) -> Option<Vec<String>> {
+/// Widest bus whose members are listed (`D[0..1000000]` must not allocate a million names).
+pub const MAX_BUS_WIDTH: u32 = 1024;
+
+/// (base, low, high) of a vector name `D[0..7]` / `D[7:0]`.
+fn bus_range(name: &str) -> Option<(&str, u32, u32)> {
     let n = name.trim();
     let open = n.rfind('[')?;
     let inner = n.strip_suffix(']')?.get(open + 1..)?;
     let (a, b) = inner.split_once("..").or_else(|| inner.split_once(':'))?;
     let (a, b): (u32, u32) = (a.parse().ok()?, b.parse().ok()?);
-    let base = &n[..open];
-    Some((a.min(b)..=a.max(b)).map(|k| format!("{base}{k}")).collect())
+    Some((&n[..open], a.min(b), a.max(b)))
 }
 
-/// A vector label names a bus, never a net (rule 8).
+/// Members of a vector (bus) name: `D[0..7]` / `D[7:0]` -> D0..D7 (rule 8). `None` for a plain name
+/// and for a bus wider than [`MAX_BUS_WIDTH`].
+pub fn bus_members(name: &str) -> Option<Vec<String>> {
+    let (base, lo, hi) = bus_range(name)?;
+    if hi - lo >= MAX_BUS_WIDTH {
+        return None;
+    }
+    Some((lo..=hi).map(|k| format!("{base}{k}")).collect())
+}
+
+/// A vector label names a bus, never a net (rule 8), whatever its width.
 pub fn is_bus_name(name: &str) -> bool {
-    bus_members(name).is_some()
+    bus_range(name).is_some()
 }
 
 /// Does the file use any hierarchy / global-name feature?

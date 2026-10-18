@@ -7,8 +7,8 @@ use common::*;
 fn pot_divides_by_position() {
     let c = net(&[("V1", "vdc", &["a", "0"], r#"{"v":10}"#), ("P1", "pot", &["a", "0", "w"], r#"{"r":10000,"pos":0.25}"#)]);
     let op = analysis::op(&c).unwrap();
-    // wiper 25 % from pin 1: 7.5 V
-    assert!((v(&op, "w") - 7.5).abs() < 1e-9);
+    // wiper 25 % from pin 1, plus the default end resistance 0.005 r on each side: 10 * 7550 / 10100
+    assert!((v(&op, "w") - 10.0 * 7550.0 / 10100.0).abs() < 1e-9, "{}", v(&op, "w"));
 }
 
 #[test]

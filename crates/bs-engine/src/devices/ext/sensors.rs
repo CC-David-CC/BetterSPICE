@@ -709,4 +709,17 @@ impl Device for Hall {
         self.want = true;
         Ok(true)
     }
+    fn save(&self) -> Vec<f64> {
+        // latch / switch output state (hysteresis): kept across a topology edit
+        let mut v = vec![self.on as u8 as f64, self.k];
+        self.out_edge.save_into(&mut v);
+        v
+    }
+    fn restore(&mut self, s: &[f64]) {
+        if s.len() >= 5 {
+            self.on = s[0] != 0.0;
+            self.k = s[1];
+            self.out_edge = self.out_edge.restored(s, 2);
+        }
+    }
 }

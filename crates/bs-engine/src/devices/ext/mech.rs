@@ -156,9 +156,17 @@ impl Device for Solenoid {
         let l = self.l_out + self.dl * self.x_at(cx.t);
         self.coil.load_l(cx, l);
     }
+    fn event(&self, a: &AcceptCtx) -> bool {
+        // a stroke starts inside the step: land on its start (the step is not limited at rest)
+        if a.dc || self.v != 0.0 {
+            return false;
+        }
+        let i = self.coil.i(a.x);
+        (self.x <= 0.0 && self.force(i, 0.0) > 0.0) || (self.x >= self.stroke && self.force(i, self.stroke) < 0.0)
+    }
     fn accept(&mut self, a: &AcceptCtx) -> bool {
         let i = self.coil.i(a.x);
-        let h = a.t - self.t_acc;
+        let h = a.t - a.t_prev;
         if a.dc {
             // steady state: in when the magnet beats the spring at either end
             let f_out = self.force(i, 0.0);
@@ -166,21 +174,27 @@ impl Device for Solenoid {
             self.x = if f_out > 0.0 || (self.x >= self.stroke && f_in > 0.0) { self.stroke } else { 0.0 };
             self.v = 0.0;
         } else if h > 0.0 {
-            let x0 = self.x;
-            let f = self.force(i, x0);
-            let mut v = self.v + f / self.m * h;
-            let mut x = x0 + v * h;
-            if x <= 0.0 {
-                x = 0.0;
-                v = v.max(0.0);
-                if f <= 0.0 {
-                    v = 0.0;
+            // the step that starts a stroke can be long (the limit below holds only while moving):
+            // integrate the armature in sub-steps of t_move / 100 (at most 200)
+            let n = (h / (self.t_move / 100.0)).ceil().clamp(1.0, 200.0) as usize;
+            let dt = h / n as f64;
+            let (mut x, mut v) = (self.x, self.v);
+            for _ in 0..n {
+                let f = self.force(i, x);
+                v += f / self.m * dt;
+                x += v * dt;
+                if x <= 0.0 {
+                    x = 0.0;
+                    v = v.max(0.0);
+                    if f <= 0.0 {
+                        v = 0.0;
+                    }
                 }
-            }
-            if x >= self.stroke {
-                x = self.stroke;
-                if v > 0.0 {
-                    v = 0.0;
+                if x >= self.stroke {
+                    x = self.stroke;
+                    if v > 0.0 {
+                        v = 0.0;
+                    }
                 }
             }
             self.x = x;
@@ -189,8 +203,17 @@ impl Device for Solenoid {
         self.t_acc = a.t;
         false
     }
-    fn max_step(&self) -> f64 {
-        self.t_move / 100.0
+    fn has_step_limit(&self) -> bool {
+        true
+    }
+    fn step_limit(&self, _t: f64) -> f64 {
+        // resolve the stroke while the armature moves; at an end stop the circuit sets the step
+        // (a fixed t_move / 100 made a 1 ns solenoid run the whole circuit at 10 ps)
+        if self.v != 0.0 || (self.x > 0.0 && self.x < self.stroke) {
+            self.t_move / 100.0
+        } else {
+            f64::INFINITY
+        }
     }
     fn pin_currents(&self, x: &[f64], _st: &States, out: &mut [f64]) {
         let i = self.coil.i(x);
@@ -208,12 +231,14 @@ impl Device for Solenoid {
         out.push(DigitalValue::bit("in", self.x > 0.5 * self.stroke));
     }
     fn save(&self) -> Vec<f64> {
-        vec![self.x, self.v]
+        vec![self.x, self.v, self.t_acc]
     }
     fn restore(&mut self, s: &[f64]) {
-        if s.len() >= 2 {
-            self.x = s[0];
-            self.v = s[1];
+        if let [x, v, t, ..] = *s {
+            self.x = x;
+            self.v = v;
+            // `load` extrapolates the armature from the last accepted point
+            self.t_acc = t;
         }
     }
 }
@@ -319,7 +344,7 @@ impl Device for Servo {
     }
     fn accept(&mut self, a: &AcceptCtx) -> bool {
         let t = a.t;
-        let h = (t - self.t_acc).max(0.0);
+        let h = (t - a.t_prev).max(0.0);
         self.t_acc = t;
         let vcc = self.vcc(a.x);
         let powered = vcc >= self.v_min;

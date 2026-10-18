@@ -187,8 +187,11 @@ pub struct Battery {
     cells: f64,
     cap_as: f64,
     soc: f64,
+    /// `soc` as last given in the part: a live edit of another key must not reset the charge
+    soc_param: f64,
+    /// variant and every parameter but `soc`, as built
+    rest: (Option<String>, serde_json::Map<String, serde_json::Value>),
     v_fixed: Option<f64>,
-    t_acc: f64,
     i_acc: f64,
     warned: bool,
     diags: Vec<Diag>,
@@ -216,12 +219,18 @@ impl Battery {
             cells,
             cap_as: p.num("capacity_ah", 2.0) * 3600.0,
             soc: p.num("soc", 0.8).clamp(0.0, 1.0),
+            soc_param: p.num("soc", 0.8),
+            rest: Self::rest(p),
             v_fixed: p.has("v").then(|| p.num("v", 3.7)),
-            t_acc: 0.0,
             i_acc: 0.0,
             warned: false,
             diags: Vec::new(),
         }))
+    }
+    fn rest(p: &Part) -> (Option<String>, serde_json::Map<String, serde_json::Value>) {
+        let mut m = p.p.clone();
+        m.remove("soc");
+        (p.variant.clone(), m)
     }
     /// Pack open-circuit voltage at state of charge s.
     pub fn ocv(&self, s: f64) -> f64 {
@@ -255,8 +264,8 @@ impl Device for Battery {
         self.c1.load(cx, self.c1v);
     }
     fn accept(&mut self, a: &AcceptCtx) -> bool {
-        let h = a.t - self.t_acc;
-        self.t_acc = a.t;
+        // the step just taken (not "since this device was built": a rebuild keeps t)
+        let h = a.t - a.t_prev;
         let i_now = self.i(a.x);
         if !a.dc && h > 0.0 && self.v_fixed.is_none() {
             let i = 0.5 * (i_now + self.i_acc);
@@ -297,17 +306,25 @@ impl Device for Battery {
         std::mem::take(&mut self.diags)
     }
     fn save(&self) -> Vec<f64> {
-        vec![self.soc]
+        vec![self.soc, self.i_acc, self.warned as u8 as f64]
     }
     fn restore(&mut self, s: &[f64]) {
-        if let Some(&v) = s.first() {
-            self.soc = v;
+        if let [soc, i, w, ..] = *s {
+            self.soc = soc;
+            self.i_acc = i;
+            self.warned = w != 0.0;
         }
     }
     fn update(&mut self, p: &Part) -> Result<bool, Diag> {
-        // live state-of-charge slider
-        if p.has("soc") {
-            self.soc = p.num("soc", self.soc).clamp(0.0, 1.0);
+        // live state-of-charge slider: only when soc itself was edited
+        let soc = p.num("soc", 0.8);
+        if soc != self.soc_param {
+            self.soc_param = soc;
+            self.soc = soc.clamp(0.0, 1.0);
+        }
+        // anything else (r, r1, c1, capacity, cells, v, chemistry) rebuilds the model; the charge is kept
+        if Self::rest(p) != self.rest {
+            return Ok(false);
         }
         Ok(true)
     }

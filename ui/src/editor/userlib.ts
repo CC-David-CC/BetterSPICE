@@ -153,11 +153,22 @@ setPartLookup(ref => findUserPart(ref)?.data);
 
 /* ------------------------------------------------------------ save */
 const slug = (s: string) => s.trim().toLowerCase().replace(/[^a-z0-9.+_-]+/g, '-').replace(/^-+|-+$/g, '') || 'part';
+const fnv = (s: string) => { let h = 0x811c9dc5; for (let i = 0; i < s.length; i++) h = Math.imul(h ^ s.charCodeAt(i), 0x01000193) >>> 0; return h.toString(16).padStart(8, '0'); };
+/** User-folder file for an MPN / symbol id: the item that already is this one keeps its file; a readable slug
+ *  otherwise, plus a hash of the exact name when another item owns that slug ("LM358/A" and "LM358-A" both slug to
+ *  lm358-a, and saving one must not overwrite the other). */
+function userFile(ident: string, ext: string, same: (p: UserPart) => boolean): string {
+  const mine = userParts.peek().filter(p => p.source === 'user' && p.file.endsWith(ext));
+  const own = mine.find(same);
+  if (own) return own.file;
+  const f = slug(ident) + ext;
+  return mine.some(p => p.file === f) ? `${slug(ident)}-${fnv(ident.trim())}${ext}` : f;
+}
 
 /** Save a .bspart to the user folder (replaces a user part with the same MPN). Returns the item. Throws with the reason. */
 export async function saveUserPart(bspart: any): Promise<UserPart> {
   const d = bspartToDraft(bspart);
-  const file = slug(d.ref) + '.bspart';
+  const file = userFile(d.ref, '.bspart', p => p.kind === 'part' && key(p.name) === key(d.ref));
   const text = JSON.stringify(bspart, null, 2) + '\n';
   await (await getStore()).write(file, text);
   const it = parseItem(file, text, 'user');
@@ -168,7 +179,7 @@ export async function saveUserPart(bspart: any): Promise<UserPart> {
 export async function saveUserSymbol(sym: SymbolDoc): Promise<UserPart> {
   const a = auditSymbol(sym);
   if (a.errors.length) throw new Error(a.errors[0]);
-  const file = slug(sym.id) + '.bssym';
+  const file = userFile(sym.id, '.bssym', p => p.kind === 'symbol' && p.symbol === sym.id);
   const text = JSON.stringify({ bssym: 1, ...sym }, null, 2) + '\n';
   await (await getStore()).write(file, text);
   const it = parseItem(file, text, 'user');

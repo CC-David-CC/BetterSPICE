@@ -120,7 +120,6 @@ pub struct Bvd {
     acc_i2: f64,
     p_drive: f64,
     i_prev: f64,
-    t_prev: f64,
     warned: bool,
     diags: Vec<Diag>,
 }
@@ -186,10 +185,10 @@ impl Device for Bvd {
         }
         let i = self.lm.i(a.x);
         let t = a.t;
-        let h = t - self.t_prev;
+        let h = t - a.t_prev;
         self.acc_i2 += 0.5 * (i * i + self.i_prev * self.i_prev) * h;
         if self.i_prev < 0.0 && i >= 0.0 && h > 0.0 {
-            let tc = self.t_prev + h * (-self.i_prev) / (i - self.i_prev);
+            let tc = a.t_prev + h * (-self.i_prev) / (i - self.i_prev);
             if self.last_cross > 0.0 {
                 self.period = tc - self.last_cross;
                 self.p_drive = self.esr * self.acc_i2 / self.period;
@@ -202,7 +201,6 @@ impl Device for Bvd {
             self.acc_i2 = 0.0;
         }
         self.i_prev = i;
-        self.t_prev = t;
         false
     }
     fn pin_currents(&self, x: &[f64], st: &States, out: &mut [f64]) {
@@ -234,6 +232,14 @@ impl Device for Bvd {
     }
     fn take_diags(&mut self) -> Vec<Diag> {
         std::mem::take(&mut self.diags)
+    }
+    fn save(&self) -> Vec<f64> {
+        vec![self.last_cross, self.period, self.acc_i2, self.p_drive, self.i_prev, self.warned as u8 as f64]
+    }
+    fn restore(&mut self, s: &[f64]) {
+        if let [lc, per, acc, p, i, w, ..] = *s {
+            (self.last_cross, self.period, self.acc_i2, self.p_drive, self.i_prev, self.warned) = (lc, per, acc, p, i, w != 0.0);
+        }
     }
 }
 
@@ -287,7 +293,6 @@ impl Bvd {
             acc_i2: 0.0,
             p_drive: 0.0,
             i_prev: 0.0,
-            t_prev: 0.0,
             warned: false,
             diags: Vec::new(),
         })
@@ -316,6 +321,9 @@ pub struct Xo {
     en_mode: bool,
     vpp: f64,
     pull: f64,
+    /// period jitter (s rms) and its generator state (deterministic per part id)
+    jitter: f64,
+    rng: u64,
     edge: Edge,
     h: [usize; 9],
     sup: G2,
@@ -356,6 +364,8 @@ impl Xo {
             en_mode: p.num("en_mode", 1.0) >= 0.5,
             vpp: p.num("vpp", 0.8),
             pull: p.num("pull", 100.0),
+            jitter: p.num("jitter", 0.0).max(0.0),
+            rng: p.id.bytes().fold(0x9E37_79B9_7F4A_7C15u64, |h, b| (h ^ b as u64).wrapping_mul(0x0100_0000_01B3)),
             edge: Edge::new(0.0, p.num("tr", 2e-9)),
             h: [0; 9],
             sup: G2::default(),
@@ -387,6 +397,24 @@ impl Xo {
         match self.kind {
             XoKind::Tcxo => 0.5, // amplitude handled in load (clipped sine around VDD/2)
             _ => self.edge.value(t),
+        }
+    }
+    /// Standard normal sample (Box-Muller on a 64-bit LCG).
+    fn gauss(&mut self) -> f64 {
+        let mut u = || {
+            self.rng = self.rng.wrapping_mul(6364136223846793005).wrapping_add(1442695040888963407);
+            ((self.rng >> 11) as f64 + 0.5) / (1u64 << 53) as f64
+        };
+        let (a, b) = (u(), u());
+        (-2.0 * a.ln()).sqrt() * (2.0 * PI * b).cos()
+    }
+    /// Period of the cycle starting now: 1/f plus the rms period jitter.
+    fn next_period(&mut self, x: &[f64]) -> f64 {
+        let t0 = 1.0 / self.freq_now(x);
+        if self.jitter > 0.0 {
+            (t0 + self.jitter * self.gauss()).max(0.5 * t0)
+        } else {
+            t0
         }
     }
     fn freq_now(&self, x: &[f64]) -> f64 {
@@ -491,7 +519,7 @@ impl Device for Xo {
                 // toggle: high for duty * T, low for the rest; re-sample the period each rising edge
                 let high = self.edge.target < 0.5;
                 if high {
-                    self.period = 1.0 / self.freq_now(a.x);
+                    self.period = self.next_period(a.x);
                 }
                 self.edge.go(t, if high { 1.0 } else { 0.0 });
                 self.t_next = t + if high { self.duty } else { 1.0 - self.duty } * self.period;
@@ -553,5 +581,22 @@ impl Device for Xo {
     }
     fn take_diags(&mut self) -> Vec<Diag> {
         std::mem::take(&mut self.diags)
+    }
+    fn save(&self) -> Vec<f64> {
+        // a topology edit must not restart the oscillator (start-up time, phase)
+        let e = &self.edge;
+        vec![self.on as u8 as f64, self.t_on, self.running as u8 as f64, self.t_next, self.period, self.phase0, e.from, e.target, e.t0, self.warned as u8 as f64]
+    }
+    fn restore(&mut self, s: &[f64]) {
+        if let [on, t_on, run, t_next, per, ph, from, target, t0, w, ..] = *s {
+            self.on = on != 0.0;
+            self.t_on = t_on;
+            self.running = run != 0.0;
+            self.t_next = t_next;
+            self.period = per;
+            self.phase0 = ph;
+            self.edge = Edge { from, target, t0, tr: self.edge.tr };
+            self.warned = w != 0.0;
+        }
     }
 }

@@ -41,8 +41,9 @@ fn uln2003_sinks_the_load() {
 /// DEVICES_EXT B1: the `pot` variants `log` and `rlog` have an audio taper (they used to be linear).
 #[test]
 fn pot_log_and_rlog_tapers() {
+    // the taper itself: no end resistance (its 0.005 r default is checked in review_defaults.rs)
     let at = |var: &str, pos: f64, extra: &str| {
-        let p = format!(r#"{{"r":10000,"pos":{pos}{extra}}}"#);
+        let p = format!(r#"{{"r":10000,"pos":{pos},"r_end":0{extra}}}"#);
         let op = op_of(&[("V1", "vdc", &["a", "0"], r#"{"v":10}"#), ("P1", "pot", &["a", "0", "w"], &p)], &[("P1", var)]);
         v(&op, "w")
     };
@@ -55,8 +56,9 @@ fn pot_log_and_rlog_tapers() {
     assert!(close(at("log", 0.0, ""), 10.0, 1e-6) && close(at("log", 1.0, ""), 0.0, 1e-6));
     // end resistance on both sides keeps the divider symmetric at mid travel
     assert!(close(at("lin", 0.5, r#","r_end":50"#), 5.0, 1e-9));
+    assert!(close(at("lin", 0.5, ""), 5.0, 1e-9));
     // the SPICE export uses the same split
-    let c = net_var(&[("V1", "vdc", &["a", "0"], r#"{"v":10}"#), ("P1", "pot", &["a", "0", "w"], r#"{"r":10000,"pos":0.5}"#)], &[("P1", "log")]);
+    let c = net_var(&[("V1", "vdc", &["a", "0"], r#"{"v":10}"#), ("P1", "pot", &["a", "0", "w"], r#"{"r":10000,"pos":0.5,"r_end":0}"#)], &[("P1", "log")]);
     let deck = bs_engine::export::to_spice(&c);
     assert!(deck.contains("RP1A a w 9.0909090909"), "{deck}");
 }
