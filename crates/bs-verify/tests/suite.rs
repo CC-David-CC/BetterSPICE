@@ -56,3 +56,16 @@ fn vendor_path_catches_a_wrong_pin_map() {
     let bad = bs_verify::vendor::run_fixture(&lib, &fx[k]);
     assert!(!bad.pass, "a swapped subckt pinmap must not match the direct run");
 }
+
+#[test]
+fn approximate_closed_form_fixtures_run() {
+    // fixtures with a closed-form reference need neither ngspice nor the model library
+    for f in bs_verify::approx::fixtures().iter().filter(|f| matches!(f.reference, bs_verify::approx::Reference::Analytic(..))) {
+        let r = bs_verify::approx::run_fixture(None, f);
+        assert!(r.error.is_none(), "{}: {:?}", f.name, r.error);
+        for m in &r.metrics {
+            assert!(m.error.is_none(), "{} / {}: {:?}", f.name, m.label, m.error);
+            assert!(m.err_pct.is_finite(), "{} / {}", f.name, m.label);
+        }
+    }
+}
