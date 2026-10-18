@@ -5,7 +5,7 @@ import type { BscDoc, BscProbe, Diag, Frame, LiveEngine, Pt } from '../engine/ty
 import { pkey } from '../engine/types';
 import { wireCurrents } from '../engine/topology';
 import { JsEngine } from '../engine/js/JsEngine';
-import { createEngine, wasmAvailable } from '../engine/index';
+import { WasmEngine, wasmAvailable, loadWasmModule } from '../engine/wasm';
 import { doc, docDiags, topology, onChange, applyOps, type Author } from './circuit';
 
 export interface LiveFrame extends Frame {
@@ -79,9 +79,28 @@ function publishFrame(force = false) {
   });
 }
 
+/** 'wasm' when the WASM module loaded; each document load tries it first and falls back to JS per document. */
+let preferred: 'js' | 'wasm' = 'js';
+let wasmMod: any = null;
+
 function loadEngine(d: BscDoc) {
-  const ld = engine.load(d);
+  if (preferred === 'wasm' && wasmMod && engine.name !== 'wasm') { engine.dispose?.(); engine = new WasmEngine(wasmMod); }
+  let ld = engine.load(d);
+  let ed: Diag[] = [];
+  if (engine.name === 'wasm' && ld.some(x => x.severity === 'error')) {
+    // the WASM engine cannot run this circuit; if the JS engine can, use it and show why (never silently)
+    const js = new JsEngine();
+    const jd = js.load(d);
+    if (!jd.some(x => x.severity === 'error')) {
+      ed = ld.filter(x => x.severity === 'error').map(x => ({ ...x, severity: 'warning' as const, message: `WASM engine: ${x.message} Using the JS live engine for this circuit.` }));
+      engine.dispose?.();
+      engine = js;
+      ld = jd;
+    }
+  }
   batch(() => {
+    engineName.value = engine.name as 'js' | 'wasm';
+    engineDiags.value = ed;
     loadDiags.value = ld;
     runDiags.value = [];
     halted.value = !engine.runnable();
@@ -107,11 +126,15 @@ function editEngine(d: BscDoc) {
 
 /** Switch engines (e.g. 'wasm' when the pkg is present). Reloads the document. */
 export async function useEngine(prefer?: 'js' | 'wasm') {
-  const { engine: e, diags: ed } = await createEngine(prefer);
-  engine.dispose?.();
-  engine = e;
-  engineName.value = e.name as 'js' | 'wasm';
-  engineDiags.value = ed;
+  if (prefer === 'js') { preferred = 'js'; engine.dispose?.(); engine = new JsEngine(); loadEngine(doc.peek()); return; }
+  try {
+    wasmMod = await loadWasmModule();
+    preferred = 'wasm';
+  } catch (e) {
+    preferred = 'js';
+    engineDiags.value = [{ severity: 'warning', code: 'E_ENGINE', message: `WASM engine failed to load: ${e instanceof Error ? e.message : e}. Using the JS live engine.`, fix: 'Rebuild ui/src/engine/wasm/pkg with scripts/build-wasm.ps1.', parts: [], at: [], time: null, source: 'editor' }];
+    return;
+  }
   loadEngine(doc.peek());
 }
 
@@ -264,7 +287,7 @@ function tick(now: number) {
 // start
 loadEngine(doc.peek());
 if (typeof requestAnimationFrame === 'function') requestAnimationFrame(tick);
-if (wasmAvailable()) useEngine('wasm').catch(e => {
+if (wasmAvailable() && !(typeof location !== 'undefined' && /[?&]engine=js/.test(location.search))) useEngine('wasm').catch(e => {
   engineDiags.value = [{ severity: 'warning', code: 'E_ENGINE', message: `WASM engine failed: ${e instanceof Error ? e.message : e}`, fix: 'Using the JS live engine.', parts: [], at: [], time: null, source: 'editor' }];
 });
 

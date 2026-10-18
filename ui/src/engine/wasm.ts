@@ -1,32 +1,37 @@
-// WasmEngine: adapter over the Rust engine compiled with wasm-bindgen (crates/bs-wasm -> ui/src/engine/wasm/pkg).
-// Expected pkg API (AG2): class Engine { constructor(json), advance(simSeconds, maxSteps), frame(), setParam(id, key, value),
-// edit(json), diags() }. Build with `wasm-pack build --target web` so the module exports a default init().
-// Every error is converted to a Diag with the exact message; nothing is swallowed.
+// WasmEngine: adapter over the Rust engine compiled with wasm-bindgen (crates/bs-wasm -> ui/src/engine/wasm/pkg,
+// built by scripts/build-wasm.ps1 with --target web). API (AG2, crates/bs-wasm/src/lib.rs):
+//   new Engine(json)            throws EngineError { message, diags }
+//   advance(simSec, maxWallMs)  -> { steps, rejected, t, advanced, budget_hit, wall_ms, diags, stopped }
+//   frame()                     -> { t, dt, iters, nodeV, pinI (flat), pinOffsets, power, state }
+//   netOfPoint()                -> { "x,y": net }   (changes only on edit)
+//   partIds()                   -> engine part order (order of pinOffsets)
+//   setParam(id, key, number)   throws EngineError;  edit(json) throws EngineError;  diags() -> Diag[]
+// Every error becomes a Diag with the exact engine message; nothing is swallowed.
 import type { AdvanceReport, BscDoc, Diag, Frame, LiveEngine, Pt } from './types';
-import { pkey } from './types';
 
 // import.meta.glob returns {} when the pkg folder does not exist, so the build never breaks.
 const PKG = import.meta.glob('./wasm/pkg/*.js');
+const entryKey = () => Object.keys(PKG).find(k => !k.endsWith('_bg.js') && !k.endsWith('.d.js'));
 
-export function wasmAvailable(): boolean {
-  return Object.keys(PKG).some(k => !k.endsWith('_bg.js') && !k.endsWith('.d.js'));
-}
+export function wasmAvailable(): boolean { return !!entryKey(); }
 
 function engDiag(message: string, code = 'E_ENGINE', time: number | null = null): Diag {
   return { severity: 'error', code, message, fix: 'See the message; report it if it looks like an engine bug.', parts: [], at: [], time, source: 'wasm' };
 }
 
-function asDiag(x: any): Diag {
-  const sev = String(x.severity || 'error').toLowerCase() === 'warning' ? 'warning' : 'error';
+export function asDiag(x: any): Diag {
+  const sev = String(x?.severity || 'error').toLowerCase() === 'warning' ? 'warning' : 'error';
   return {
-    severity: sev, code: String(x.code || 'E_ENGINE'), message: String(x.message ?? x.msg ?? JSON.stringify(x)), fix: String(x.fix || ''),
-    parts: Array.isArray(x.parts) ? x.parts.map(String) : [], at: Array.isArray(x.at) ? (x.at as Pt[]) : [],
-    time: typeof x.time === 'number' ? x.time : null, source: 'wasm',
+    severity: sev, code: String(x?.code || 'E_ENGINE'), message: String(x?.message ?? x?.msg ?? JSON.stringify(x)), fix: String(x?.fix || ''),
+    parts: Array.isArray(x?.parts) ? x.parts.map(String) : [], at: Array.isArray(x?.at) ? (x.at as Pt[]) : [],
+    time: typeof x?.time === 'number' ? x.time : null, source: 'wasm',
   };
 }
 
-/** Accept a thrown value / returned value and turn it into Diags. */
+/** Turn a thrown value (EngineError with .diags, Error, JSON string, Diag object/array) into Diags. */
 export function toDiags(e: unknown): Diag[] {
+  const anyE = e as any;
+  if (anyE && Array.isArray(anyE.diags) && anyE.diags.length) return anyE.diags.map(asDiag);
   let v: any = e;
   if (v instanceof Error) v = v.message;
   if (typeof v === 'string') {
@@ -41,12 +46,10 @@ export function toDiags(e: unknown): Diag[] {
   return [engDiag(String(e))];
 }
 
-function parseMaybe(v: any): any { return typeof v === 'string' ? JSON.parse(v) : v; }
-
 let modPromise: Promise<any> | null = null;
 export async function loadWasmModule(): Promise<any> {
   if (!modPromise) {
-    const key = Object.keys(PKG).find(k => !k.endsWith('_bg.js') && !k.endsWith('.d.js'));
+    const key = entryKey();
     if (!key) throw new Error('WASM package not found in ui/src/engine/wasm/pkg');
     modPromise = (async () => {
       const m: any = await PKG[key]();
@@ -54,6 +57,7 @@ export async function loadWasmModule(): Promise<any> {
       if (typeof m.Engine !== 'function') throw new Error(`WASM package ${key} has no Engine class`);
       return m;
     })();
+    modPromise.catch(() => { modPromise = null; });
   }
   return modPromise;
 }
@@ -64,105 +68,127 @@ export class WasmEngine implements LiveEngine {
   private _frame: Frame = { t: 0, nodeV: [], pinI: [], netOfPoint: new Map() };
   private _dt = 1e-6;
   private ok = false;
-  private usPerStep = 5;
   private doc: BscDoc | null = null;
+  private net = new Map<string, number>();
+  /** doc part index -> engine part index (-1 when the engine has no such part) */
+  private map: number[] = [];
+  private zero: number[][] = [];
+  iters = 0;
 
   constructor(private mod: any) {}
 
   load(doc: BscDoc): Diag[] {
+    this.dispose();
+    return this.create(doc);
+  }
+
+  private create(doc: BscDoc): Diag[] {
     this.doc = doc;
     this._dt = doc.sim?.dt || 1e-6;
-    try { this.eng?.free?.(); } catch { /* already freed */ }
-    this.eng = null;
     try {
       this.eng = new this.mod.Engine(JSON.stringify(doc));
     } catch (e) {
+      this.eng = null;
       this.ok = false;
+      this._frame = { t: 0, nodeV: [], pinI: doc.parts.map(p => p.pins.map(() => 0)), netOfPoint: new Map() };
       return toDiags(e);
     }
     const d = this.readDiags();
     this.ok = !d.some(x => x.severity === 'error');
+    this.remap();
     this.pull();
     return d;
   }
 
   private readDiags(): Diag[] {
-    if (!this.eng || typeof this.eng.diags !== 'function') return [];
-    try { const r = parseMaybe(this.eng.diags()); return Array.isArray(r) ? r.map(asDiag) : toDiags(r); } catch (e) { return toDiags(e); }
+    if (!this.eng) return [];
+    try { const r = this.eng.diags(); return Array.isArray(r) ? r.map(asDiag) : []; } catch (e) { return toDiags(e); }
+  }
+
+  private remap() {
+    const d = this.doc!;
+    this.net = new Map();
+    const nop = this.eng.netOfPoint();
+    if (nop instanceof Map) for (const [k, v] of nop) this.net.set(String(k), Number(v));
+    else if (nop) for (const k of Object.keys(nop)) this.net.set(k.replace(/\s/g, ''), Number(nop[k]));
+    let ids: string[] = [];
+    try { ids = Array.from(this.eng.partIds() as any[]).map(String); } catch { ids = d.parts.map(p => p.id); }
+    const idx = new Map(ids.map((id, i) => [id, i]));
+    this.map = d.parts.map(p => idx.get(p.id) ?? -1);
+    this.zero = d.parts.map(p => p.pins.map(() => 0));
   }
 
   private pull() {
     if (!this.eng) return;
-    const f = parseMaybe(this.eng.frame());
-    const net = new Map<string, number>();
-    const nop = f.net_of_point ?? f.netOfPoint ?? {};
-    if (Array.isArray(nop)) for (const e of nop) { if (Array.isArray(e) && e.length >= 3) net.set(pkey(e[0], e[1]), e[2]); else if (e && e.at) net.set(pkey(e.at[0], e.at[1]), e.net); }
-    else if (nop instanceof Map) for (const [k, v] of nop) net.set(String(k), Number(v));
-    else for (const k of Object.keys(nop)) net.set(k.replace(/[\[\]\s]/g, '').replace(/[;:]/, ','), nop[k]);
-    // pin_i may be per part index or keyed by id
-    let pinI: number[][] = [];
-    const pi = f.pin_i ?? f.pinI ?? [];
-    if (Array.isArray(pi)) pinI = pi;
-    else if (this.doc) pinI = this.doc.parts.map(p => pi[p.id] || p.pins.map(() => 0));
-    this._frame = { t: f.t ?? 0, nodeV: f.node_v ?? f.nodeV ?? [], pinI, netOfPoint: net, extra: f.extra };
+    const f = this.eng.frame();
+    if (!f) return;
+    const flat: ArrayLike<number> = f.pinI || [];
+    const off: ArrayLike<number> = f.pinOffsets || [];
+    const pinI = this.map.map((k, i) => {
+      if (k < 0 || off[k] === undefined) return this.zero[i];
+      const a = off[k], b = off[k + 1] ?? a;
+      return (flat as any).subarray ? (flat as Float64Array).subarray(a, b) : Array.prototype.slice.call(flat, a, b);
+    });
+    this._frame = { t: f.t ?? 0, nodeV: f.nodeV || [], pinI, netOfPoint: this.net };
     if (typeof f.dt === 'number' && f.dt > 0) this._dt = f.dt;
+    if (typeof f.iters === 'number') this.iters = f.iters;
   }
 
   advance(simSec: number, maxMs: number): AdvanceReport {
     const rep: AdvanceReport = { steps: 0, simTime: 0, wallMs: 0, diags: [] };
     if (!this.eng || !this.ok) { rep.halted = true; return rep; }
-    const t0 = performance.now();
-    const t1 = this._frame.t;
-    const maxSteps = Math.max(1, Math.floor((maxMs * 1000) / Math.max(0.05, this.usPerStep)));
+    const t0 = performance.now(), t1 = this._frame.t;
     try {
-      const r = parseMaybe(this.eng.advance(simSec, maxSteps));
+      const r = this.eng.advance(simSec, maxMs);
       if (r && typeof r === 'object') {
         if (typeof r.steps === 'number') rep.steps = r.steps;
         if (Array.isArray(r.diags)) rep.diags.push(...r.diags.map(asDiag));
-        if (r.halted || r.stopped) rep.halted = true;
-      } else if (typeof r === 'number') rep.steps = r;
+        if (r.stopped) rep.halted = true;
+      }
     } catch (e) {
       rep.diags.push(...toDiags(e));
       rep.halted = true;
-      this.ok = false;
     }
-    try { this.pull(); } catch (e) { rep.diags.push(...toDiags(e)); rep.halted = true; this.ok = false; }
+    try { this.pull(); } catch (e) { rep.diags.push(...toDiags(e)); rep.halted = true; }
     rep.simTime = this._frame.t - t1;
-    if (!rep.steps && rep.simTime > 0) rep.steps = Math.round(rep.simTime / this._dt);
     rep.wallMs = performance.now() - t0;
-    if (rep.steps > 0) this.usPerStep = 0.8 * this.usPerStep + 0.2 * (rep.wallMs * 1000 / rep.steps);
-    if (rep.diags.some(d => d.severity === 'error')) { rep.halted = true; this.ok = false; }
+    if (rep.halted || rep.diags.some(d => d.severity === 'error')) { rep.halted = true; this.ok = false; }
     return rep;
   }
 
   frame(): Frame { return this._frame; }
 
   setParam(id: string, key: string, value: unknown): Diag | null {
-    if (!this.eng) return engDiag('Engine not loaded.');
-    try {
-      const r = this.eng.setParam(id, key, typeof value === 'number' ? value : (value as any));
-      if (r) { const d = toDiags(r); if (d.length) return d[0]; }
-      if (this.doc) this.doc = { ...this.doc, parts: this.doc.parts.map(p => (p.id === id ? { ...p, p: { ...(p.p || {}), [key]: value } } : p)) };
-      return null;
-    } catch (e) { return toDiags(e)[0]; }
+    if (!this.eng || !this.doc) return engDiag('The WASM engine is not loaded.');
+    this.doc = { ...this.doc, parts: this.doc.parts.map(p => (p.id === id ? (key === 'variant' ? { ...p, variant: String(value) } : { ...p, p: { ...(p.p || {}), [key]: value } }) : p)) };
+    let num: number | null = null;
+    if (typeof value === 'number') num = value;
+    else if (typeof value === 'boolean') num = value ? 1 : 0;
+    if (num === null || key === 'variant') {
+      // non-numeric (model name, colour, kind, code): re-load through edit, state kept where nets survive
+      const d = this.edit(this.doc);
+      return d.find(x => x.severity === 'error') || null;
+    }
+    try { this.eng.setParam(id, key, num); return null; } catch (e) { return toDiags(e)[0]; }
   }
 
   edit(doc: BscDoc): Diag[] {
+    if (!this.eng) return this.create(doc);
     this.doc = doc;
-    if (!this.eng) return this.load(doc);
     try {
-      const r = this.eng.edit(JSON.stringify(doc));
-      const d = r ? toDiags(r) : this.readDiags();
-      this.ok = !d.some(x => x.severity === 'error');
-      this.pull();
-      return d;
+      this.eng.edit(JSON.stringify(doc));
     } catch (e) {
       this.ok = false;
       return toDiags(e);
     }
+    const d = this.readDiags();
+    this.ok = !d.some(x => x.severity === 'error');
+    this.remap();
+    this.pull();
+    return d;
   }
 
   dt() { return this._dt; }
   runnable() { return this.ok; }
-  dispose() { try { this.eng?.free?.(); } catch { /* ignore */ } this.eng = null; }
+  dispose() { try { this.eng?.free?.(); } catch { /* already freed */ } this.eng = null; }
 }
