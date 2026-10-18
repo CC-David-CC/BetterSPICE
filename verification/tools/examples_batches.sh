@@ -5,7 +5,7 @@ OUT=${1:-verification/out}; HB=${2:-}
 mkdir -p "$OUT"
 for d in examples/*/; do
   n=$(basename "$d"); [ "$n" = "_src" ] && continue
-  timeout 900 target/release/bspice verify "$d" --all --json "$OUT/$n.json" > "$OUT/$n.txt" 2>/dev/null
+  timeout ${BATCH_TIMEOUT:-900} target/release/bspice verify "$d" --all --json "$OUT/$n.json" > "$OUT/$n.txt" 2>/dev/null
   line=$(tail -1 "$OUT/$n.txt")
   echo "$n: $line"
   [ -n "$HB" ] && echo "$(date -Iseconds) | examples batch $n: $line | blocked: no" >> "$HB"
