@@ -111,15 +111,22 @@ pub struct Contact {
     nq: usize,
     /// Last accepted time (for pin currents).
     t_acc: f64,
+    /// Signal-dependent on resistance (analog switches): ron (1 + flat u^2),
+    /// u = 2 (v(a) - vmid) / span. 0 = constant ron.
+    pub flat: f64,
+    pub vmid: f64,
+    pub span: f64,
+    hx: [usize; 2],
 }
 
 impl Contact {
     pub fn new(a: usize, b: usize, ron: f64, roff: f64, tsw: f64, closed: bool) -> Contact {
         let v = if closed { 1.0 } else { 0.0 };
-        Contact { a, b, g2: G2::default(), lon: -ron.ln(), loff: -roff.ln(), edge: Edge::new(v, tsw), q: [(0.0, 0.0); QN], nq: 0, t_acc: 0.0 }
+        Contact { a, b, g2: G2::default(), lon: -ron.ln(), loff: -roff.ln(), edge: Edge::new(v, tsw), q: [(0.0, 0.0); QN], nq: 0, t_acc: 0.0, flat: 0.0, vmid: 0.0, span: 1.0, hx: [0; 2] }
     }
     pub fn setup(&mut self, s: &mut Setup) {
         self.g2 = G2::new(s, self.a, self.b);
+        self.hx = [s.entry(self.a, self.a), s.entry(self.b, self.a)];
     }
     pub fn set_r(&mut self, ron: f64, roff: f64) {
         self.lon = -ron.ln();
@@ -130,19 +137,44 @@ impl Contact {
         let s = self.edge.value(t);
         (self.loff + s * (self.lon - self.loff)).exp()
     }
+    /// (g, dg/dv(a)) with the signal-dependent on resistance.
+    #[inline]
+    fn g_x(&self, t: f64, va: f64) -> (f64, f64) {
+        if self.flat == 0.0 {
+            return (self.g_at(t), 0.0);
+        }
+        let s = self.edge.value(t);
+        let u = 2.0 * (va - self.vmid) / self.span;
+        let w = 1.0 + self.flat * u * u;
+        let lon = self.lon - w.ln();
+        let dlon = -(self.flat * 2.0 * u * 2.0 / self.span) / w;
+        let g = (self.loff + s * (lon - self.loff)).exp();
+        (g, g * s * dlon)
+    }
     #[inline]
     pub fn load(&self, cx: &mut LoadCtx) {
-        self.g2.conductance(cx, self.g_at(cx.t));
+        if self.flat == 0.0 {
+            self.g2.conductance(cx, self.g_at(cx.t));
+            return;
+        }
+        let va = cx.x[self.a];
+        let vab = self.g2.v(cx.x);
+        let (g, dg) = self.g_x(cx.t, va);
+        self.g2.conductance(cx, g);
+        let j = vab * dg;
+        cx.m[self.hx[0]] += j;
+        cx.m[self.hx[1]] -= j;
+        self.g2.current(cx, -j * va);
     }
     /// Current a -> b at the last accepted point.
     #[inline]
     pub fn current(&self, x: &[f64]) -> f64 {
-        self.g2.v(x) * self.g_at(self.t_acc)
+        self.g2.v(x) * self.g_x(self.t_acc, x[self.a]).0
     }
     /// Current a -> b at solution x and time t.
     #[inline]
     pub fn current_at(&self, x: &[f64], t: f64) -> f64 {
-        self.g2.v(x) * self.g_at(t)
+        self.g2.v(x) * self.g_x(t, x[self.a]).0
     }
     /// Target state (true = closed or closing).
     pub fn closed(&self) -> bool {
@@ -566,4 +598,87 @@ impl Npn {
         let (ic, ib, ..) = self.eval(x[self.b] - x[self.e], x[self.b] - x[self.c], 1e-12);
         (ic, ib)
     }
+}
+
+// ----------------------------------------------------------- logic families
+
+/// Logic family (DEVICES_EXT 0.5).
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum Family {
+    Hc,
+    Hct,
+    Ahc,
+    Lvc,
+    Cd4000,
+    Ls,
+}
+
+pub const FAMILIES: &[&str] = &["hc", "hct", "ahc", "lvc", "cd4000", "ls"];
+
+impl Family {
+    pub fn parse(s: &str) -> Option<Family> {
+        Some(match s {
+            "hc" => Family::Hc,
+            "hct" => Family::Hct,
+            "ahc" => Family::Ahc,
+            "lvc" => Family::Lvc,
+            "cd4000" => Family::Cd4000,
+            "ls" => Family::Ls,
+            _ => return None,
+        })
+    }
+    pub fn of(p: &Part, default: Family) -> Family {
+        p.str("family").and_then(Family::parse).unwrap_or(default)
+    }
+    /// (VIL, VIH) at supply vcc.
+    pub fn levels(self, vcc: f64) -> (f64, f64) {
+        match self {
+            Family::Hc | Family::Ahc | Family::Cd4000 => (0.3 * vcc, 0.7 * vcc),
+            Family::Lvc if vcc < 2.7 => (0.35 * vcc, 0.65 * vcc),
+            Family::Hct | Family::Ls | Family::Lvc => (0.8, 2.0),
+        }
+    }
+    /// Mid-band snap threshold (non-Schmitt inputs).
+    pub fn vth(self, vcc: f64) -> f64 {
+        let (l, h) = self.levels(vcc);
+        0.5 * (l + h)
+    }
+    /// Supply range (min, max).
+    pub fn vrange(self) -> (f64, f64) {
+        match self {
+            Family::Hc => (2.0, 6.0),
+            Family::Hct => (4.5, 5.5),
+            Family::Ahc => (2.0, 5.5),
+            Family::Lvc => (1.65, 5.5),
+            Family::Cd4000 => (3.0, 18.0),
+            Family::Ls => (4.75, 5.25),
+        }
+    }
+}
+
+/// Check a `family` string parameter.
+pub fn check_family(p: &Part, out: &mut Vec<Diag>) {
+    if let Some(f) = p.p.get("family") {
+        let ok = f.as_str().is_some_and(|s| Family::parse(s).is_some());
+        if !ok {
+            out.push(param_err(
+                p,
+                "family",
+                format!("{} ({}) parameter family = {} is unknown; allowed {}.", p.id, p.kind, f, FAMILIES.join(", ")),
+                format!("Set {} family to one of {}.", p.id, FAMILIES.join(", ")),
+            ));
+        }
+    }
+}
+
+/// `W_SUPPLY` warning.
+pub fn supply_warn(id: &str, v: f64, lo: f64, hi: f64, t: f64) -> Diag {
+    let (what, lim) = if v < lo { ("below its minimum", lo) } else { ("above its maximum", hi) };
+    Diag::warning(
+        wcodes::W_SUPPLY,
+        format!("{id} supply is {}, {what} {}.", eng(v, "V"), eng(lim, "V")),
+        format!("Power {id} from {} to {}.", eng(lo, "V"), eng(hi, "V")),
+    )
+    .with_parts([id.to_string()])
+    .at_time(t)
 }
