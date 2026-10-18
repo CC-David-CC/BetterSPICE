@@ -22,7 +22,7 @@ use crate::engine::{AcceptCtx, LoadCtx, Setup, States};
 
 const P_AB: &[&str] = &["a", "b"];
 const P_PM: &[&str] = &["+", "-"];
-pub const FUSE_VARIANTS: &[&str] = &["fast", "slow", "breaker", "thermal"];
+pub const FUSE_VARIANTS: &[&str] = &["fast", "slow", "breaker", "thermal", "thermostat"];
 pub const NTC_VARIANTS: &[&str] = &["sensor", "icl"];
 pub const PTC_VARIANTS: &[&str] = &["switching", "linear"];
 pub const RTD_VARIANTS: &[&str] = &["pt100", "pt1000", "ni1000"];
@@ -54,6 +54,9 @@ pub fn specs(kind: &str) -> Option<Vec<Spec>> {
             any("t_open"),
             range("blown", 0.0, 1.0),
             any("t_amb"),
+            any("t_close"),
+            ge0("rth"),
+            gt0("tau_th"),
         ],
         "pptc" => vec![gt0("ihold"), gt0("itrip"), gt0("r_min"), gt0("r1max"), gt0("t_trip"), gt0("i_ttrip"), gt0("vmax"), any("t_sw"), any("t_amb")],
         "ntc" => vec![gt0("r25"), gt0("beta"), range("t_amb", -273.0, 1e4), gt0("dissipation"), gt0("tau"), range("t_ref", -273.0, 1e4), any("sh_a"), any("sh_b"), any("sh_c"), gt0("pmax")],
@@ -100,6 +103,8 @@ enum FuseKind {
     Slow,
     Breaker,
     Thermal,
+    /// bimetal thermostat: opens above t_open, recloses below t_close (self-heating rth, tau_th)
+    Thermostat,
 }
 
 pub struct Fuse {
@@ -118,6 +123,11 @@ pub struct Fuse {
     vrated: f64,
     t_open: f64,
     t_amb: f64,
+    /// thermostat: reclose temperature, self-heating (K/W) and thermal time constant
+    t_close: f64,
+    rth: f64,
+    tau_th: f64,
+    rise: f64,
     /// Melting energy at the last accepted point and the i^2 there.
     w: f64,
     i2_acc: f64,
@@ -137,6 +147,7 @@ impl Fuse {
             Some("slow") => FuseKind::Slow,
             Some("breaker") => FuseKind::Breaker,
             Some("thermal") => FuseKind::Thermal,
+            Some("thermostat") => FuseKind::Thermostat,
             Some(_) => return Err(variant_err(p, FUSE_VARIANTS)),
         };
         let irated = p.num("irated", 1.0);
@@ -144,7 +155,8 @@ impl Fuse {
         let r = p.num("r", if legacy { 0.01 } else { 0.1 / irated.powf(1.3) });
         let itrip = p.num("itrip", if legacy { 1.0 } else { 1.5 * irated });
         let i2t = p.num("i2t", if kind == FuseKind::Fast { 0.7 } else { 20.0 } * irated * irated);
-        let blown = p.num("blown", 0.0) >= 0.5 || (kind == FuseKind::Thermal && p.num("t_amb", 25.0) >= p.num("t_open", 98.0));
+        let t_open = p.num("t_open", if kind == FuseKind::Thermostat { 70.0 } else { 98.0 });
+        let blown = p.num("blown", 0.0) >= 0.5 || (matches!(kind, FuseKind::Thermal | FuseKind::Thermostat) && p.num("t_amb", 25.0) >= t_open);
         let v0 = if blown { 0.0 } else { 1.0 };
         Ok(Box::new(Fuse {
             id: p.id.clone(),
@@ -160,8 +172,12 @@ impl Fuse {
             tau: i2t / (itrip * itrip),
             imag: p.num("imag", 10.0 * irated),
             vrated: p.num("vrated", 250.0),
-            t_open: p.num("t_open", 98.0),
+            t_open,
             t_amb: p.num("t_amb", 25.0),
+            t_close: p.num("t_close", t_open - 15.0),
+            rth: p.num("rth", 50.0),
+            tau_th: p.num("tau_th", 10.0),
+            rise: 0.0,
             w: 0.0,
             i2_acc: 0.0,
             t_acc: 0.0,
@@ -227,7 +243,7 @@ impl Device for Fuse {
         let i = self.i_at(a.x, a.t);
         match self.kind {
             FuseKind::Legacy => i.abs() > self.itrip,
-            FuseKind::Thermal => false,
+            FuseKind::Thermal | FuseKind::Thermostat => false,
             k => (k == FuseKind::Breaker && i.abs() >= self.imag) || self.w_at(a.t, i * i) >= self.i2t,
         }
     }
@@ -246,6 +262,27 @@ impl Device for Fuse {
             return true;
         }
         let i = self.i_at(a.x, t);
+        if self.kind == FuseKind::Thermostat {
+            // contact temperature: ambient + rth I^2 R, first order with tau_th
+            let p = i * i * self.r_now();
+            let d = if a.dc { 0.0 } else { (-(t - self.t_acc).max(0.0) / self.tau_th).exp() };
+            self.rise = self.rise * d + self.rth * p * (1.0 - d);
+            let temp = self.t_amb + self.rise;
+            let open = if self.blown { temp > self.t_close } else { temp > self.t_open };
+            if open != self.blown {
+                self.blown = open;
+                let v = if open { 0.0 } else { 1.0 };
+                if a.dc {
+                    self.edge = Edge { from: v, target: v, t0: -1.0, tr: T_EDGE };
+                } else {
+                    self.edge.go(t, v);
+                }
+                ch = true;
+            }
+            self.i2_acc = i * i;
+            self.t_acc = t;
+            return ch;
+        }
         if !self.blown {
             match self.kind {
                 FuseKind::Legacy => {
@@ -299,6 +336,9 @@ impl Device for Fuse {
         let _ = x;
         out.push(("w", (self.w / self.i2t).min(1.0)));
         out.push(("blown", self.blown as u8 as f64));
+        if self.kind == FuseKind::Thermostat {
+            out.push(("temp", self.t_amb + self.rise));
+        }
     }
     fn ui_state(&self, _x: &[f64]) -> f64 {
         self.blown as u8 as f64
@@ -315,6 +355,10 @@ impl Device for Fuse {
             self.want_reset = true;
         }
         self.t_amb = p.num("t_amb", 25.0);
+        if self.kind == FuseKind::Thermostat {
+            // the contact follows the temperature in accept (both ways)
+            return Ok(true);
+        }
         if self.kind == FuseKind::Thermal && !self.blown && self.t_amb >= self.t_open {
             self.blown = true;
             self.edge = Edge { from: 0.0, target: 0.0, t0: -1.0, tr: T_EDGE };
