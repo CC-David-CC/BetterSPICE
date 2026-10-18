@@ -1,0 +1,25 @@
+{
+  "bsc": 1,
+  "name": "Diode clipper (limiter)",
+  "category": "Diode circuits",
+  "description": "Two antiparallel 1N4148 diodes clip a 5 V sine at about ±0.7 V. R1 limits the diode current. Add a DC source in series with a diode to move the clipping level.",
+  "sim": {"dt":0.000001,"speed":0.002,"vRange":5,"simulate":{"stop":0.005,"maxStep":0.000002}},
+  "parts": [
+    {"id":"V1","type":"vsin","pins":[[4,4],[4,8]],"p":{"amp":5,"freq":1000}},
+    {"id":"R1","type":"res","pins":[[7,2],[11,2]],"p":{"r":1000}},
+    {"id":"D1","type":"diode","variant":"signal","pins":[[14,4],[14,8]],"p":{"is":2.52e-9,"n":1.752,"rs":0.568,"bv":100,"cj0":4e-12}},
+    {"id":"D2","type":"diode","variant":"signal","pins":[[18,8],[18,4]],"p":{"is":2.52e-9,"n":1.752,"rs":0.568,"bv":100,"cj0":4e-12}},
+    {"id":"RL","type":"res","pins":[[22,4],[22,8]],"p":{"r":100000}},
+    {"id":"GND1","type":"gnd","pins":[[9,10]]}
+  ],
+  "wires": [
+    [4,10,9,10], [9,10,14,10], [14,10,18,10], [18,10,22,10], [4,2,4,4], [4,8,4,10],
+    [4,2,6,2], [6,2,7,2], [11,2,12,2], [12,2,14,2], [14,2,18,2], [18,2,22,2],
+    [14,2,14,4], [14,8,14,10], [18,2,18,4], [18,8,18,10], [22,2,22,4], [22,8,22,10]
+  ],
+  "probes": [
+    {"label":"V in","kind":"v","at":[4,2]},
+    {"label":"V out","kind":"v","at":[22,2]},
+    {"label":"I D1","kind":"i","part":"D1"}
+  ]
+}

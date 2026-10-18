@@ -103,5 +103,96 @@
     "name": "Sallen-Key high-pass, 100 Hz",
     "description": "Unity-gain Sallen-Key high-pass (C1 = C2 = 100 nF, R1 = 11.3 kΩ, R2 = 22.5 kΩ, Butterworth at 100 Hz) removes the 10 Hz drift under a 1 kHz signal.",
     "file": "filters/active-high-pass.bsc"
+  },
+  {
+    "category": "Diode circuits",
+    "slug": "half-wave-rectifier",
+    "name": "Half-wave rectifier with reservoir cap",
+    "description": "D1 conducts only on the positive peaks and tops up C1; between peaks RL drains it, giving a 50 Hz sawtooth ripple of about I/(f·C) ≈ 2.7 V. Watch the short, tall diode current pulses.",
+    "file": "diode-circuits/half-wave-rectifier.bsc"
+  },
+  {
+    "category": "Diode circuits",
+    "slug": "full-wave-center-tap",
+    "name": "Full-wave rectifier, centre-tapped winding",
+    "description": "V1 and V2 are the two halves of a centre-tapped 2 × 12 V secondary with the centre grounded. D1 and D2 take turns, so C1 is recharged at 100 Hz and the ripple is half that of a half-wave rectifier.",
+    "file": "diode-circuits/full-wave-center-tap.bsc"
+  },
+  {
+    "category": "Diode circuits",
+    "slug": "bridge-rectifier-transformer",
+    "name": "Mains transformer, bridge and reservoir cap",
+    "description": "230 V mains through T1 (17 V peak secondary) into a four-diode bridge. Two diodes drop about 1.6 V; C1 holds VOUT near 15 V with 100 Hz ripple under the 100 Ω load. The load sits inside the bridge drawing so no wires cross.",
+    "file": "diode-circuits/bridge-rectifier-transformer.bsc"
+  },
+  {
+    "category": "Diode circuits",
+    "slug": "diode-clipper",
+    "name": "Diode clipper (limiter)",
+    "description": "Two antiparallel 1N4148 diodes clip a 5 V sine at about ±0.7 V. R1 limits the diode current. Add a DC source in series with a diode to move the clipping level.",
+    "file": "diode-circuits/diode-clipper.bsc"
+  },
+  {
+    "category": "Diode circuits",
+    "slug": "diode-clamper",
+    "name": "Positive clamper (DC restorer)",
+    "description": "C1 charges on the negative half-cycles through D1, so the output sine is lifted to swing from about −0.6 V to +9.4 V: same shape, new DC level.",
+    "file": "diode-circuits/diode-clamper.bsc"
+  },
+  {
+    "category": "Diode circuits",
+    "slug": "zener-shunt-regulator",
+    "name": "Zener shunt regulator",
+    "description": "A 12 V supply with 2 Vpp ripple feeds a 5.1 V zener through R1. The zener current swings while VOUT barely moves; raise the load (smaller RL) until the zener drops out of regulation.",
+    "file": "diode-circuits/zener-shunt-regulator.bsc"
+  },
+  {
+    "category": "Diode circuits",
+    "slug": "voltage-doubler",
+    "name": "Half-wave voltage doubler",
+    "description": "C1 and D1 clamp the input so it swings from 0 to 20 V; D2 peak-detects that into C2. VOUT climbs over a few cycles to about 2 × 10 V minus two diode drops.",
+    "file": "diode-circuits/voltage-doubler.bsc"
+  },
+  {
+    "category": "Diode circuits",
+    "slug": "cockcroft-walton-x4",
+    "name": "Cockcroft-Walton multiplier, ×4",
+    "description": "Four diode-capacitor stages pump a 10 V peak, 10 kHz sine up to about 4 × 10 V minus the diode drops. Each stage adds 2 × V peak; watch the stage voltages ramp up one after another.",
+    "file": "diode-circuits/cockcroft-walton-x4.bsc"
+  },
+  {
+    "category": "Charge pumps",
+    "slug": "dickson-4-stage",
+    "name": "Dickson charge pump, 4 stages",
+    "description": "Two opposite 100 kHz clocks (PHI1, PHI2) push charge along the diode chain; each stage adds about 5 V minus a Schottky drop, so 5 V in becomes about 21 V. Watch the node voltages step up from left to right.",
+    "file": "charge-pumps/dickson-4-stage.bsc"
+  },
+  {
+    "category": "Charge pumps",
+    "slug": "diode-inverter-pump",
+    "name": "Inverting charge pump (negative supply)",
+    "description": "A 10 V square wave drives C1. On the high half D1 charges C1; on the low half C1 pulls node X negative and D2 moves the charge into CO, giving about −8.8 V from a positive-only drive.",
+    "file": "charge-pumps/diode-inverter-pump.bsc"
+  },
+  {
+    "category": "Charge pumps",
+    "slug": "diode-doubler-pump",
+    "name": "Charge-pump doubler from a logic clock",
+    "description": "D1 charges the flying cap C1 to 5 V; when the clock goes high it stacks C1 on top of the 5 V rail and D2 delivers about 9.4 V into CO. The output ripple depends on the 1 kΩ load and the 100 kHz clock.",
+    "file": "charge-pumps/diode-doubler-pump.bsc"
+  },
+  {
+    "category": "Charge pumps",
+    "slug": "regulated-pump-zener",
+    "name": "Charge-pump doubler with zener regulation",
+    "description": "The doubler makes about 9 V with clock-rate ripple; R1 and the 6.2 V zener D3 clean it into a steady 6.2 V rail. Compare the ripple on V pump and V reg.",
+    "file": "charge-pumps/regulated-pump-zener.bsc"
+  },
+  {
+    "category": "Charge pumps",
+    "slug": "chargepump-block-inverter",
+    "name": "Charge-pump IC block: 5 V to −5 V",
+    "description": "A behavioural charge-pump inverter (ICL7660 style, R_OUT 50 Ω): the output is −V_IN minus I·R_OUT. Change RL to see the output sag with load.",
+    "file": "charge-pumps/chargepump-block-inverter.bsc"
   }
 ]

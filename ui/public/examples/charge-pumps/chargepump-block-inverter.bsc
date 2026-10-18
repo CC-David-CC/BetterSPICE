@@ -1,0 +1,26 @@
+{
+  "bsc": 1,
+  "name": "Charge-pump IC block: 5 V to −5 V",
+  "category": "Charge pumps",
+  "description": "A behavioural charge-pump inverter (ICL7660 style, R_OUT 50 Ω): the output is −V_IN minus I·R_OUT. Change RL to see the output sag with load.",
+  "sim": {"dt":0.000001,"speed":0.01,"vRange":6},
+  "parts": [
+    {"id":"V1","type":"vdc","pins":[[2,4],[2,8]],"p":{"v":5}},
+    {"id":"U1","type":"reg","pins":[[6,2],[14,2],[10,6]],"p":{"kind":"chargepump","mode":-1,"vset":-5,"rout":50,"iq":0.0001,"ilim":0.1,"fsw":10000}},
+    {"id":"CO","type":"cap","pins":[[17,4],[17,8]],"p":{"c":0.00001}},
+    {"id":"RL","type":"res","pins":[[20,4],[20,8]],"p":{"r":1000}},
+    {"id":"GND1","type":"gnd","pins":[[6,10]]}
+  ],
+  "wires": [
+    [2,2,2,4], [2,8,2,10], [2,2,6,2], [14,2,17,2], [17,2,20,2], [17,2,17,4],
+    [17,8,17,10], [20,2,20,4], [20,8,20,10], [2,10,6,10], [6,10,10,10], [10,10,17,10],
+    [17,10,20,10], [10,6,10,10]
+  ],
+  "labels": [
+    {"name":"VNEG","at":[20,2]}
+  ],
+  "probes": [
+    {"label":"V in","kind":"v","at":[2,2]},
+    {"label":"V out","kind":"v","at":[20,2]}
+  ]
+}

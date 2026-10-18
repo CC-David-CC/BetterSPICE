@@ -86,6 +86,7 @@ export class Circuit {
     const sig = new Set();
     for (const p of this.parts) for (const q of p.pins) sig.add(K(q));
     for (const w of this.wires) { sig.add(w[0] + ',' + w[1]); sig.add(w[2] + ',' + w[3]); }
+    for (const l of this.labels) sig.add(K(l.at));
     const out = [];
     const seen = new Set();
     for (const w of this.wires) {

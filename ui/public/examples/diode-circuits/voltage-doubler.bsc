@@ -1,0 +1,30 @@
+{
+  "bsc": 1,
+  "name": "Half-wave voltage doubler",
+  "category": "Diode circuits",
+  "description": "C1 and D1 clamp the input so it swings from 0 to 20 V; D2 peak-detects that into C2. VOUT climbs over a few cycles to about 2 × 10 V minus two diode drops.",
+  "sim": {"dt":0.000001,"speed":0.005,"vRange":20,"simulate":{"stop":0.02,"maxStep":0.000002}},
+  "parts": [
+    {"id":"V1","type":"vsin","pins":[[4,4],[4,8]],"p":{"amp":10,"freq":1000}},
+    {"id":"C1","type":"cap","pins":[[7,2],[11,2]],"p":{"c":0.00001}},
+    {"id":"D1","type":"diode","variant":"signal","pins":[[12,8],[12,4]],"p":{"is":2.52e-9,"n":1.752,"rs":0.568,"bv":100,"cj0":4e-12}},
+    {"id":"D2","type":"diode","variant":"signal","pins":[[13,2],[17,2]],"p":{"is":2.52e-9,"n":1.752,"rs":0.568,"bv":100,"cj0":4e-12}},
+    {"id":"C2","type":"cap","pins":[[20,4],[20,8]],"p":{"c":0.00001}},
+    {"id":"RL","type":"res","pins":[[26,4],[26,8]],"p":{"r":10000}},
+    {"id":"GND1","type":"gnd","pins":[[8,10]]}
+  ],
+  "wires": [
+    [4,10,8,10], [8,10,12,10], [12,10,20,10], [20,10,26,10], [4,2,4,4], [4,8,4,10],
+    [4,2,6,2], [6,2,7,2], [11,2,12,2], [12,2,12,4], [12,8,12,10], [12,2,13,2],
+    [17,2,18,2], [18,2,20,2], [20,2,26,2], [20,2,20,4], [20,8,20,10], [26,2,26,4],
+    [26,8,26,10]
+  ],
+  "labels": [
+    {"name":"VOUT","at":[26,2]}
+  ],
+  "probes": [
+    {"label":"V in","kind":"v","at":[4,2]},
+    {"label":"V clamp","kind":"v","at":[12,2]},
+    {"label":"V out","kind":"v","at":[26,2]}
+  ]
+}
