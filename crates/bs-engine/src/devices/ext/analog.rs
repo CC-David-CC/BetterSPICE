@@ -832,6 +832,9 @@ pub struct Digipot {
     rw: f64,
     steps: f64,
     code: f64,
+    /// `code` as last given in the part (live slider), and every other parameter as built
+    code_param: f64,
+    rest: (Option<String>, serde_json::Map<String, serde_json::Value>),
     mode: u8,
     lv: u8,
     shift: u32,
@@ -860,11 +863,18 @@ impl Digipot {
             rw: p.num("r_w", 75.0),
             steps,
             code: p.num("code", 50.0).clamp(0.0, steps - 1.0),
+            code_param: p.num("code", 50.0),
+            rest: Self::rest(p),
             mode,
             lv: 0,
             shift: 0,
             nbits: 0,
         }))
+    }
+    fn rest(p: &Part) -> (Option<String>, serde_json::Map<String, serde_json::Value>) {
+        let mut m = p.p.clone();
+        m.remove("code");
+        (p.variant.clone(), m)
     }
     fn f(&self) -> f64 {
         self.code / (self.steps - 1.0)
@@ -962,10 +972,23 @@ impl Device for Digipot {
         out.push(("code", self.code));
     }
     fn update(&mut self, p: &Part) -> Result<bool, Diag> {
-        if p.has("code") {
-            self.code = p.num("code", self.code).clamp(0.0, self.steps - 1.0);
+        // the code slider moves the wiper; editing another key must not undo what the
+        // up/down or SPI interface did (r, steps, r_w: rebuild, wiper kept)
+        let code = p.num("code", 50.0);
+        if code != self.code_param {
+            self.code_param = code;
+            self.code = code.clamp(0.0, self.steps - 1.0);
         }
-        Ok(true)
+        Ok(Self::rest(p) == self.rest)
+    }
+    fn save(&self) -> Vec<f64> {
+        vec![self.code, self.lv as f64, self.shift as f64, self.nbits as f64]
+    }
+    fn restore(&mut self, s: &[f64]) {
+        if let [code, lv, shift, nbits, ..] = *s {
+            self.code = code.clamp(0.0, self.steps - 1.0);
+            (self.lv, self.shift, self.nbits) = (lv as u8, shift as u32, nbits as u32);
+        }
     }
 }
 

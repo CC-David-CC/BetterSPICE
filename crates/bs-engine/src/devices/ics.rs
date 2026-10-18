@@ -369,7 +369,9 @@ pub struct Reg {
     lp_solve: f64,
     t_acc: f64,
     ms_last: f64,
-    fd: FdBlock,
+    /// OUT - GND step-limited: in current limit the output is flat (ilim, 1 nS beyond) and an
+    /// unloaded output whose target moves by more than rout * ilim (ripple) jumped to -1 GV
+    fd: crate::devices::ext::common::FdLim,
     cap: Cap2,
 }
 
@@ -405,7 +407,7 @@ impl Reg {
             lp_solve: f64::NAN,
             t_acc: 0.0,
             ms_last: f64::INFINITY,
-            fd: FdBlock::default(),
+            fd: Default::default(),
             cap: Cap2::default(),
         }
     }
@@ -474,7 +476,7 @@ impl Device for Reg {
     fn setup(&mut self, s: &mut Setup) {
         self.nt = s.internal("target");
         let nodes = [self.n[0], self.n[1], self.n[2], self.nt];
-        self.fd = FdBlock::new(s, &nodes);
+        self.fd = crate::devices::ext::common::FdLim::new(s, &nodes, &[(1, 2)], 1.0);
         self.cap = Cap2::new(s, self.nt, self.n[2]);
     }
     fn load(&mut self, cx: &mut LoadCtx) {

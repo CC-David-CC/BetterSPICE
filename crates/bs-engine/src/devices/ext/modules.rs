@@ -763,14 +763,13 @@ pub struct Gas {
     tau: f64,
     warm: f64,
     p_ref: f64,
-    t_acc: f64,
 }
 
 impl Gas {
     pub fn build(p: &Part) -> Result<Box<dyn Device>, Diag> {
         let rh = p.num("r_h", 33.0);
         let rs = p.num("r0", 10e3) * (p.num("ppm", 100.0) / p.num("ppm0", 1000.0)).powf(-p.num("k", 0.4));
-        Ok(Box::new(Gas { nets: p.nets.clone(), gh: G2::default(), gs: G2::default(), rh, rs_clean: rs, tau: p.num("tau_heat", 30.0), warm: 0.0, p_ref: 25.0 / rh, t_acc: 0.0 }))
+        Ok(Box::new(Gas { nets: p.nets.clone(), gh: G2::default(), gs: G2::default(), rh, rs_clean: rs, tau: p.num("tau_heat", 30.0), warm: 0.0, p_ref: 25.0 / rh }))
     }
     fn rs(&self) -> f64 {
         // a cold sensor reads 10x high
@@ -792,8 +791,7 @@ impl Device for Gas {
         let v = self.gh.v(a.x);
         let p = v * v / self.rh;
         let target = (p / self.p_ref).min(1.5);
-        let h = (a.t - self.t_acc).max(0.0);
-        self.t_acc = a.t;
+        let h = (a.t - a.t_prev).max(0.0);
         let old = self.warm;
         self.warm = if a.dc { target } else { target + (self.warm - target) * (-h / self.tau).exp() };
         (self.warm - old).abs() > 1e-3
@@ -809,6 +807,14 @@ impl Device for Gas {
     fn readouts(&self, _x: &[f64], out: &mut Vec<(&'static str, f64)>) {
         out.push(("rs", self.rs()));
         out.push(("warm", self.warm));
+    }
+    fn save(&self) -> Vec<f64> {
+        vec![self.warm]
+    }
+    fn restore(&mut self, s: &[f64]) {
+        if let Some(&w) = s.first() {
+            self.warm = w;
+        }
     }
     fn update(&mut self, p: &Part) -> Result<bool, Diag> {
         self.rs_clean = p.num("r0", 10e3) * (p.num("ppm", 100.0) / p.num("ppm0", 1000.0)).powf(-p.num("k", 0.4));

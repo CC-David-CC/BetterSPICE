@@ -421,7 +421,7 @@ impl BuckIc {
             ripple: p.num("ripple", 0.0) > 0.5,
             sync: var == "sync",
             t_per: 1.0 / p.num("fsw", 5e5),
-            ron_ls: p.num("ron_ls", 0.05),
+            ron_ls: p.num("ron_ls", 0.08),
             dt: p.num("deadtime", 2e-8),
             hs: Edge::new(0.0, 5e-9),
             ls: Edge::new(0.0, 5e-9),
@@ -577,6 +577,24 @@ impl Device for BuckIc {
             return true;
         }
         false
+    }
+    fn save(&self) -> Vec<f64> {
+        // a topology edit must not soft-start the converter again
+        let b = |x: bool| x as u8 as f64;
+        let mut v = vec![b(self.en_on), self.t_en, self.t_tick, self.t_next, b(self.hs_on), b(self.tran)];
+        for e in [&self.en_e, &self.hs, &self.ls] {
+            e.save_into(&mut v);
+        }
+        v
+    }
+    fn restore(&mut self, s: &[f64]) {
+        if s.len() < 15 {
+            return;
+        }
+        (self.en_on, self.t_en, self.t_tick, self.t_next, self.hs_on, self.tran) = (s[0] != 0.0, s[1], s[2], s[3], s[4] != 0.0, s[5] != 0.0);
+        self.en_e = self.en_e.restored(s, 6);
+        self.hs = self.hs.restored(s, 9);
+        self.ls = self.ls.restored(s, 12);
     }
     fn has_breakpoints(&self) -> bool {
         true
@@ -775,6 +793,20 @@ impl Device for LoadSw {
     }
     fn event(&self, a: &AcceptCtx) -> bool {
         !a.dc && self.on_level(a.x) != self.on
+    }
+    fn save(&self) -> Vec<f64> {
+        // an eFuse that tripped stays off across a topology edit
+        let mut v = vec![self.on as u8 as f64, self.tripped as u8 as f64, self.in_limit_since.unwrap_or(-1.0)];
+        self.edge.save_into(&mut v);
+        v
+    }
+    fn restore(&mut self, s: &[f64]) {
+        if s.len() >= 6 {
+            self.on = s[0] != 0.0;
+            self.tripped = s[1] != 0.0;
+            self.in_limit_since = (s[2] >= 0.0).then_some(s[2]);
+            self.edge = self.edge.restored(s, 3);
+        }
     }
     fn accept(&mut self, a: &AcceptCtx) -> bool {
         self.t_acc = a.t;

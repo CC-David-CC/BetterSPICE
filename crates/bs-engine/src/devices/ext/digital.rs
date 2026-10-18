@@ -943,13 +943,33 @@ impl Device for Chip {
     }
 
     fn save(&self) -> Vec<f64> {
-        vec![self.st[0] as f64, self.st[1] as f64]
+        // registers, the input levels last seen (a rebuilt chip must not see a fresh edge on
+        // every high input), the outputs and the output changes still in flight (tpd)
+        let mut v = vec![self.st[0] as f64, self.st[1] as f64, self.st[2] as f64, self.st[3] as f64];
+        v.extend([self.lv as f64, self.out_now as f64, self.oe_now as f64, self.sup_ok as u8 as f64, self.warned as u8 as f64]);
+        for &(t, o, e) in &self.q[..self.nq] {
+            v.extend([t, o as f64, e as f64]);
+        }
+        v
     }
 
     fn restore(&mut self, s: &[f64]) {
         if s.len() >= 2 {
             self.st[0] = s[0] as u64;
             self.st[1] = s[1] as u64;
+        }
+        if s.len() >= 9 {
+            self.st[2] = s[2] as u64;
+            self.st[3] = s[3] as u64;
+            self.lv = s[4] as u64;
+            self.sup_ok = s[7] != 0.0;
+            self.warned = s[8] != 0.0;
+            self.apply(0.0, s[5] as u64, s[6] as u64, true);
+            self.nq = 0;
+            for c in s[9..].chunks_exact(3).take(QN) {
+                self.q[self.nq] = (c[0], c[1] as u64, c[2] as u64);
+                self.nq += 1;
+            }
         }
     }
 }

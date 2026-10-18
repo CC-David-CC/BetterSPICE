@@ -345,11 +345,13 @@ pub struct Crd {
     rev: Led,
     ip: f64,
     vk: f64,
+    /// voltage of the last linearization (Newton step limiting)
+    vlast: f64,
 }
 
 impl Crd {
     pub fn build(p: &Part) -> Result<Box<dyn Device>, Diag> {
-        Ok(Box::new(Crd { a: p.nets[0], k: p.nets[1], g2: G2::default(), rev: Led::new(p.nets[1], p.nets[0], 0.7, 10e-3, 1.5), ip: p.num("ip", 10e-3), vk: p.num("vk", 2.5) }))
+        Ok(Box::new(Crd { a: p.nets[0], k: p.nets[1], g2: G2::default(), rev: Led::new(p.nets[1], p.nets[0], 0.7, 10e-3, 1.5), ip: p.num("ip", 10e-3), vk: p.num("vk", 2.5), vlast: 0.0 }))
     }
     fn iv(&self, v: f64) -> (f64, f64) {
         if v <= 0.0 {
@@ -368,14 +370,34 @@ impl Device for Crd {
         self.rev.setup(s);
     }
     fn load(&mut self, cx: &mut LoadCtx) {
-        let v = self.g2.v(cx.x);
+        let mut v = self.g2.v(cx.x);
+        // in regulation the curve is flat (tanh saturated): a jump of ip (live slider) or of the
+        // supply linearizes there with a slope of ~ip/1000 V and Newton overshoots by hundreds of
+        // volts; move at most 1.5 knee voltages per iteration while the forward side is involved
+        let step = 1.5 * self.vk;
+        if !cx.init && (v > 0.0 || self.vlast > 0.0) && (v - self.vlast).abs() > step {
+            v = self.vlast + step * (v - self.vlast).signum();
+            cx.noncon = true;
+        }
+        // the slope drops from ip 1.3 / vk to 1 nS at 0 V: a step from the forward side across
+        // zero sees an open device next and bounces back; approach zero from above instead
+        if !cx.init && v <= 0.0 && self.vlast > 1e-3 * self.vk {
+            v = 0.1 * self.vlast;
+            cx.noncon = true;
+        }
+        self.vlast = v;
         let (i, g) = self.iv(v);
         self.g2.conductance(cx, g.max(1e-12));
         self.g2.current(cx, i - g.max(1e-12) * v);
         self.rev.load(cx);
     }
     fn converged(&self, x: &[f64]) -> bool {
-        self.rev.converged(x)
+        (self.g2.v(x) - self.vlast).abs() <= 1e-6 + 1e-3 * self.vk && self.rev.converged(x)
+    }
+    fn update(&mut self, p: &Part) -> Result<bool, Diag> {
+        self.ip = p.num("ip", 10e-3);
+        self.vk = p.num("vk", 2.5);
+        Ok(true)
     }
     fn pin_currents(&self, x: &[f64], _st: &States, out: &mut [f64]) {
         let i = self.iv(self.g2.v(x)).0 - self.rev.current(x);
@@ -671,6 +693,27 @@ impl Device for Thyristor {
         let _ = &self.id;
         std::mem::take(&mut self.diags)
     }
+    fn save(&self) -> Vec<f64> {
+        // a latched SCR / triac / gas tube keeps conducting across a topology edit
+        let mut v = vec![self.arc as u8 as f64, self.fired_n as f64, self.v_prev, self.t_prev, self.main.vtm];
+        self.main.save_into(&mut v);
+        if let Some(t) = &self.third {
+            v.extend(t.save());
+        }
+        v
+    }
+    fn restore(&mut self, s: &[f64]) {
+        if s.len() < 8 {
+            return;
+        }
+        self.arc = s[0] != 0.0;
+        self.fired_n = s[1] as u32;
+        (self.v_prev, self.t_prev, self.main.vtm) = (s[2], s[3], s[4]);
+        self.main.restore_from(s, 5);
+        if let Some(t) = self.third.as_mut() {
+            t.restore(&s[8..]);
+        }
+    }
 }
 
 // --------------------------------------------------------------------- mov
@@ -690,7 +733,6 @@ pub struct Mov {
     e_max: f64,
     vlast: f64,
     energy: f64,
-    t_acc: f64,
     p_acc: f64,
     warned: bool,
     diags: Vec<Diag>,
@@ -713,7 +755,6 @@ impl Mov {
             e_max: p.num("e_max", 10.0),
             vlast: 0.0,
             energy: 0.0,
-            t_acc: 0.0,
             p_acc: 0.0,
             warned: false,
             diags: Vec::new(),
@@ -756,12 +797,11 @@ impl Device for Mov {
     fn accept(&mut self, a: &AcceptCtx) -> bool {
         let v = self.g2.v(a.x);
         let p = v * self.iv(v).0;
-        let h = a.t - self.t_acc;
+        let h = a.t - a.t_prev;
         if !a.dc && h > 0.0 {
             self.energy += 0.5 * (p + self.p_acc) * h;
         }
         self.p_acc = p;
-        self.t_acc = a.t;
         if !self.warned && self.energy > self.e_max {
             self.warned = true;
             self.diags.push(rating(&self.id, "absorbed energy", self.energy, "J", "e_max", self.e_max, a.t));
@@ -778,6 +818,16 @@ impl Device for Mov {
     }
     fn take_diags(&mut self) -> Vec<Diag> {
         std::mem::take(&mut self.diags)
+    }
+    fn save(&self) -> Vec<f64> {
+        vec![self.energy, self.p_acc, self.warned as u8 as f64]
+    }
+    fn restore(&mut self, s: &[f64]) {
+        if let [e, p, w, ..] = *s {
+            self.energy = e;
+            self.p_acc = p;
+            self.warned = w != 0.0;
+        }
     }
 }
 

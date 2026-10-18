@@ -178,6 +178,21 @@ impl Device for BoostIc {
         // peak current mode: the switch opens when its current reaches the command
         (self.sw_on && self.peak(a.x, a.t)) || self.enabled(a.x) != self.on
     }
+    fn save(&self) -> Vec<f64> {
+        // a topology edit must not soft-start the converter again
+        let b = |x: bool| x as u8 as f64;
+        vec![b(self.on), self.t_en, self.t_cycle, self.t_off, self.integ, self.duty, b(self.sw_on), self.icmd, self.t_on, b(self.lo.closed()), b(self.hi.as_ref().is_some_and(|h| h.closed()))]
+    }
+    fn restore(&mut self, s: &[f64]) {
+        if let [on, t_en, t_cycle, t_off, integ, duty, sw_on, icmd, t_on, lo, hi, ..] = *s {
+            (self.on, self.t_en, self.t_cycle, self.t_off, self.integ, self.duty) = (on != 0.0, t_en, t_cycle, t_off, integ, duty);
+            (self.sw_on, self.icmd, self.t_on) = (sw_on != 0.0, icmd, t_on);
+            self.lo.set_now(lo != 0.0);
+            if let Some(h) = self.hi.as_mut() {
+                h.set_now(hi != 0.0);
+            }
+        }
+    }
     fn accept(&mut self, a: &AcceptCtx) -> bool {
         let t = a.t;
         let mut ch = false;
@@ -413,6 +428,24 @@ impl Device for Charger {
     fn event(&self, a: &AcceptCtx) -> bool {
         !a.dc && self.next(a.x) != self.st
     }
+    fn save(&self) -> Vec<f64> {
+        // termination latches (Done until the battery sags): keep the charge state
+        vec![match self.st {
+            ChgState::Off => 0.0,
+            ChgState::Charging => 1.0,
+            ChgState::Done => 2.0,
+        }]
+    }
+    fn restore(&mut self, s: &[f64]) {
+        if let Some(&k) = s.first() {
+            self.st = match k as u8 {
+                1 => ChgState::Charging,
+                2 => ChgState::Done,
+                _ => ChgState::Off,
+            };
+            self.pv.on = self.st == ChgState::Charging;
+        }
+    }
     fn accept(&mut self, a: &AcceptCtx) -> bool {
         let mut ch = false;
         for _ in 0..3 {
@@ -633,6 +666,7 @@ fn psu_i(p: &PsuP, v: &[f64], i: &mut [f64]) {
 }
 
 pub struct PsuModule {
+    id: String,
     nets: Vec<usize>,
     pins: [usize; 4],
     en: Option<usize>,
@@ -642,9 +676,18 @@ pub struct PsuModule {
     en_g: G2,
     pv: PsuP,
     vin_min: f64,
-    peak: f64,
+    vin_max: f64,
+    pout: f64,
+    /// output ripple (V p-p) at fsw, shown when the step resolves it (like `reg`)
+    ripple: f64,
+    fsw: f64,
+    /// the last solve's max step and accepted time, for the pin currents
+    ms_last: f64,
     t_acc: f64,
+    peak: f64,
     p_out: f64,
+    warned: bool,
+    diags: Vec<Diag>,
 }
 
 impl PsuModule {
@@ -658,6 +701,7 @@ impl PsuModule {
         };
         let acdc = var == "acdc";
         Ok(Box::new(PsuModule {
+            id: p.id.clone(),
             nets: p.nets.clone(),
             pins,
             en,
@@ -667,13 +711,31 @@ impl PsuModule {
             en_g: G2::default(),
             pv: PsuP { vout: p.num("vout", 5.0), rout: p.num("rout", 0.05), eff: p.num("eff", 0.75), ok: 0.0 },
             vin_min: p.num("vin_min", if acdc { 85.0 } else { 4.5 }),
-            peak: 0.0,
+            vin_max: p.num("vin_max", if acdc { 265.0 } else { 5.5 }),
+            pout: p.num("pout", 3.0),
+            ripple: p.num("ripple", 0.05).max(0.0),
+            fsw: p.num("fsw", 65e3).max(1.0),
+            ms_last: f64::INFINITY,
             t_acc: 0.0,
+            peak: 0.0,
             p_out: 0.0,
+            warned: false,
+            diags: Vec::new(),
         }))
     }
     fn n(&self, k: usize) -> usize {
         self.nets[self.pins[k]]
+    }
+    /// Model parameters at time t: the output target carries the switching ripple (triangle,
+    /// `ripple` V p-p at `fsw`) when the max step resolves it, else the averaged value.
+    fn pv_at(&self, t: f64, max_step: f64) -> PsuP {
+        let mut p = self.pv;
+        if self.ripple > 0.0 && max_step <= 0.1 / self.fsw && p.vout != 0.0 {
+            let ph = (t * self.fsw).fract();
+            let tri = 2.0 * (2.0 * ph - 1.0).abs() - 1.0;
+            p.vout += 0.5 * self.ripple * tri * p.vout.signum();
+        }
+        p
     }
 }
 
@@ -688,7 +750,8 @@ impl Device for PsuModule {
         }
     }
     fn load(&mut self, cx: &mut LoadCtx) {
-        let mut p = self.pv;
+        self.ms_last = cx.max_step;
+        let mut p = self.pv_at(cx.t, cx.max_step);
         if self.acdc {
             // resistive emulation on the mains side: G = P / (eff Vrms^2)
             let vrms = (self.peak / 2f64.sqrt()).max(1.0);
@@ -701,7 +764,7 @@ impl Device for PsuModule {
         }
     }
     fn accept(&mut self, a: &AcceptCtx) -> bool {
-        let h = a.t - self.t_acc;
+        let h = a.t - a.t_prev;
         self.t_acc = a.t;
         let x = a.x;
         let vin = x[self.n(2)] - x[self.n(3)];
@@ -720,6 +783,16 @@ impl Device for PsuModule {
         let p_new = (-io * vo).max(0.0);
         let ch = (self.pv.ok - ok_old).abs() > 0.5 || (self.acdc && (p_new - self.p_out).abs() > 0.02 * self.p_out.max(0.01));
         self.p_out = p_new;
+        if !self.warned && !a.dc {
+            let vin_in = if self.acdc { self.peak / 2f64.sqrt() } else { vin };
+            if vin_in > self.vin_max {
+                self.warned = true;
+                self.diags.push(supply_warn(&self.id, vin_in, self.vin_min, self.vin_max, a.t));
+            } else if p_new > 1.1 * self.pout {
+                self.warned = true;
+                self.diags.push(rating(&self.id, "output power", p_new, "W", "pout", self.pout, a.t));
+            }
+        }
         ch
     }
     fn max_step(&self) -> f64 {
@@ -733,7 +806,7 @@ impl Device for PsuModule {
         for v in out.iter_mut() {
             *v = 0.0;
         }
-        let mut p = self.pv;
+        let mut p = self.pv_at(self.t_acc, self.ms_last);
         if self.acdc {
             p.eff = 1e9;
         }
@@ -757,6 +830,20 @@ impl Device for PsuModule {
     }
     fn readouts(&self, x: &[f64], out: &mut Vec<(&'static str, f64)>) {
         out.push(("vout", x[self.n(0)] - x[self.n(1)]));
+    }
+    fn take_diags(&mut self) -> Vec<Diag> {
+        std::mem::take(&mut self.diags)
+    }
+    fn save(&self) -> Vec<f64> {
+        vec![self.peak, self.pv.ok, self.p_out, self.warned as u8 as f64]
+    }
+    fn restore(&mut self, s: &[f64]) {
+        if let [peak, ok, p, w, ..] = *s {
+            self.peak = peak;
+            self.pv.ok = ok;
+            self.p_out = p;
+            self.warned = w != 0.0;
+        }
     }
 }
 

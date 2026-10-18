@@ -261,4 +261,15 @@ impl Device for Transducer {
     fn take_diags(&mut self) -> Vec<Diag> {
         std::mem::take(&mut self.diags)
     }
+    fn save(&self) -> Vec<f64> {
+        vec![self.meter.p, self.meter.t, self.warned as u8 as f64]
+    }
+    fn restore(&mut self, s: &[f64]) {
+        if let [p, t, w, ..] = *s {
+            // the power meter averages from its last point, not from t = 0
+            self.meter = Meter { p, t };
+            self.t_acc = t;
+            self.warned = w != 0.0;
+        }
+    }
 }

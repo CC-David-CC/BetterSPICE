@@ -771,6 +771,19 @@ impl Device for Supervisor {
     fn event(&self, a: &AcceptCtx) -> bool {
         !a.dc && self.good(a.x) != self.ok
     }
+    fn save(&self) -> Vec<f64> {
+        // a topology edit must not pulse RESET (the supply has been good all along)
+        let mut v = vec![self.ok as u8 as f64, self.t_ok];
+        self.out.e.save_into(&mut v);
+        v
+    }
+    fn restore(&mut self, s: &[f64]) {
+        if s.len() >= 5 {
+            self.ok = s[0] != 0.0;
+            self.t_ok = s[1];
+            self.out.e = self.out.e.restored(s, 2);
+        }
+    }
     fn accept(&mut self, a: &AcceptCtx) -> bool {
         self.t_acc = a.t;
         let g = self.good(a.x);

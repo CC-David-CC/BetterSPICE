@@ -127,6 +127,13 @@ impl Triac {
     pub fn on(&self) -> bool {
         self.edge.target > 0.5
     }
+    /// `save` helper: conduction state (a rebuilt triac must stay latched).
+    pub fn save_into(&self, v: &mut Vec<f64>) {
+        self.edge.save_into(v);
+    }
+    pub fn restore_from(&mut self, s: &[f64], k: usize) {
+        self.edge = self.edge.restored(s, k);
+    }
     fn can_fire(&self, x: &[f64]) -> bool {
         self.vzc.is_none_or(|z| self.g2.v(x).abs() < z)
     }
@@ -184,6 +191,18 @@ pub struct LedCmd {
 impl LedCmd {
     pub fn new(led: Led, if_on: f64, if_off: f64, t_on: f64, t_off: f64) -> LedCmd {
         LedCmd { led, if_on, if_off, t_on, t_off, lit: false, cmd: false, pend: None }
+    }
+    /// `save` helper: (lit, cmd, pending change time or -1, pending level).
+    pub fn save_into(&self, v: &mut Vec<f64>) {
+        let (pt, pv) = self.pend.map_or((-1.0, 0.0), |(t, c)| (t, c as u8 as f64));
+        v.extend([self.lit as u8 as f64, self.cmd as u8 as f64, pt, pv]);
+    }
+    pub fn restore_from(&mut self, s: &[f64], k: usize) {
+        if let Some(&[lit, cmd, pt, pv]) = s.get(k..k + 4) {
+            self.lit = lit != 0.0;
+            self.cmd = cmd != 0.0;
+            self.pend = (pt >= 0.0).then_some((pt, pv != 0.0));
+        }
     }
     fn class(&self, i: f64) -> bool {
         if self.lit {
@@ -374,5 +393,25 @@ impl Device for Ssr {
     }
     fn take_diags(&mut self) -> Vec<Diag> {
         std::mem::take(&mut self.diags)
+    }
+    fn save(&self) -> Vec<f64> {
+        let mut v = vec![self.warned as u8 as f64];
+        self.input.save_into(&mut v);
+        match &self.out {
+            Out::Mos { c, .. } | Out::Photo { c } => v.push(c.closed() as u8 as f64),
+            Out::Triac(t) => t.save_into(&mut v),
+        }
+        v
+    }
+    fn restore(&mut self, s: &[f64]) {
+        if s.len() < 6 {
+            return;
+        }
+        self.warned = s[0] != 0.0;
+        self.input.restore_from(s, 1);
+        match &mut self.out {
+            Out::Mos { c, .. } | Out::Photo { c } => c.set_now(s[5] != 0.0),
+            Out::Triac(t) => t.restore_from(s, 5),
+        }
     }
 }

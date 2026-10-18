@@ -81,7 +81,8 @@ impl Pot {
             Some("rlog") => 2,
             _ => 0,
         };
-        self.r_end = p.num("r_end", 0.0).max(0.0);
+        // DEVICES_EXT B1: end resistance 0.5 % of r on each side, like pot_dual
+        self.r_end = p.num("r_end", 0.005 * self.r).max(0.0);
     }
     fn rs(&self) -> (f64, f64) {
         let v = match self.taper {

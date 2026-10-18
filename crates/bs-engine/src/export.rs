@@ -100,7 +100,7 @@ fn part_lines(names: &[String], p: &Part, out: &mut String, models: &mut String,
         "gnd" => {}
         "res" => out.push_str(&format!("{} {} {} {}\n", elem(id, 'R'), n(0), n(1), num(p.num("r", 1000.0)))),
         "pot" => {
-            let (ra, rb) = crate::devices::passive::pot_split(p.variant.as_deref(), p.num("r", 1e4), p.num("pos", 0.5), p.num("r_end", 0.0).max(0.0));
+            let (ra, rb) = crate::devices::passive::pot_split(p.variant.as_deref(), p.num("r", 1e4), p.num("pos", 0.5), p.num("r_end", 0.005 * p.num("r", 1e4)).max(0.0));
             out.push_str(&format!("{}A {} {} {}\n", elem(id, 'R'), n(0), n(2), num(ra)));
             out.push_str(&format!("{}B {} {} {}\n", elem(id, 'R'), n(2), n(1), num(rb)));
         }

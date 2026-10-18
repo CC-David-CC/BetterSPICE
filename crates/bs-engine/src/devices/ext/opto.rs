@@ -475,6 +475,41 @@ impl Device for Opto {
         std::mem::take(&mut self.diags)
     }
 
+    fn save(&self) -> Vec<f64> {
+        // triac / logic outputs latch: keep them across a topology edit
+        let mut v = vec![self.warned as u8 as f64];
+        match &self.out {
+            Out::Triac { tr, cmd } => {
+                tr.save_into(&mut v);
+                cmd.save_into(&mut v);
+            }
+            Out::Logic { sw, on, pend, .. } => {
+                sw.save_into(&mut v);
+                let (pt, pv) = pend.map_or((-1.0, 0.0), |(t, c)| (t, c as u8 as f64));
+                v.extend([*on as u8 as f64, pt, pv]);
+            }
+            Out::Bjt { .. } => {}
+        }
+        v
+    }
+
+    fn restore(&mut self, s: &[f64]) {
+        let Some(&w) = s.first() else { return };
+        self.warned = w != 0.0;
+        match &mut self.out {
+            Out::Triac { tr, cmd } if s.len() >= 8 => {
+                tr.restore_from(s, 1);
+                cmd.restore_from(s, 4);
+            }
+            Out::Logic { sw, on, pend, .. } if s.len() >= 7 => {
+                sw.restore_from(s, 1);
+                *on = s[4] != 0.0;
+                *pend = (s[5] >= 0.0).then_some((s[5], s[6] != 0.0));
+            }
+            _ => {}
+        }
+    }
+
     fn update(&mut self, p: &Part) -> Result<bool, Diag> {
         // live sliders: slot `blocked`, reflective `reflect`
         if let Out::Bjt { k, .. } = &mut self.out {

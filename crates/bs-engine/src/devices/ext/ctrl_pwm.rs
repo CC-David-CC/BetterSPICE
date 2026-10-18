@@ -28,7 +28,7 @@
 
 use super::{hyst, knee, pidx, supply, supply_i, Out, Pull, LED_VARIANTS, PWM_VARIANTS, CHG_VARIANTS};
 use crate::circuit::Part;
-use crate::device::{Device, DigitalValue, G2};
+use crate::device::{Device, DigitalValue, Edge, G2};
 use crate::devices::ext::common::{variant_err, FdLim};
 use crate::diag::Diag;
 use crate::engine::{AcceptCtx, LoadCtx, Setup, States};
@@ -546,6 +546,32 @@ impl Device for PwmCtl {
         let _ = &self.id;
         std::mem::take(&mut self.diags)
     }
+    fn save(&self) -> Vec<f64> {
+        // a topology edit must not restart the converter (soft start, cycle timing, gate level)
+        let b = |x: bool| x as u8 as f64;
+        let mut v = vec![b(self.run), b(self.uv), b(self.en_on), b(self.on), self.t_start, self.t_tick, self.t_next, self.t_on, self.t_off, self.cycles as f64];
+        let mut e = |o: &Out| v.extend([o.e.from, o.e.target, o.e.t0]);
+        e(&self.gate);
+        if let Some((h, l)) = &self.hs {
+            e(h);
+            e(l);
+        }
+        v
+    }
+    fn restore(&mut self, s: &[f64]) {
+        if s.len() < 13 {
+            return;
+        }
+        (self.run, self.uv, self.en_on, self.on) = (s[0] != 0.0, s[1] != 0.0, s[2] != 0.0, s[3] != 0.0);
+        (self.t_start, self.t_tick, self.t_next, self.t_on, self.t_off) = (s[4], s[5], s[6], s[7], s[8]);
+        self.cycles = s[9] as u64;
+        let set = |o: &mut Out, k: usize| o.e = Edge { from: s[k], target: s[k + 1], t0: s[k + 2], tr: o.e.tr };
+        set(&mut self.gate, 10);
+        if let (Some((h, l)), true) = (self.hs.as_mut(), s.len() >= 19) {
+            set(h, 13);
+            set(l, 16);
+        }
+    }
 }
 
 // ------------------------------------------------------------------ chgctl
@@ -661,6 +687,15 @@ impl Device for Chg {
     }
     fn event(&self, a: &AcceptCtx) -> bool {
         !a.dc && self.state(a.x) != (self.pre, self.done)
+    }
+    fn save(&self) -> Vec<f64> {
+        vec![self.pre as u8 as f64, self.done as u8 as f64]
+    }
+    fn restore(&mut self, s: &[f64]) {
+        if let [pre, done, ..] = *s {
+            self.pre = pre != 0.0;
+            self.done = done != 0.0;
+        }
     }
     fn accept(&mut self, a: &AcceptCtx) -> bool {
         self.t_acc = a.t;
