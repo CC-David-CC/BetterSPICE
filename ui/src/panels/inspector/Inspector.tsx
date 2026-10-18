@@ -6,7 +6,15 @@ import { eng, parseEng } from '@/shell/format';
 import { EngInput } from '@/shell/EngInput';
 import { Sym } from '@/panels/library/symbols';
 import { models } from '@/panels/library/catalog';
-import { PARAMS, TYPE_NAME, TYPE_SYM, type ParamDef } from './params';
+import { PARAMS, TYPE_NAME, TYPE_SYM, basicDefs, type ParamDef } from './params';
+import { openModelDialog } from '@/panels/model/ModelDialog';
+import { kindOf } from '@/panels/model/quick';
+
+function advancedCount(part: Part, defs: ParamDef[]) {
+  const keys = new Set([...defs.map(d => d.key), ...Object.keys(CATALOG[part.type]?.params ?? {}), ...Object.keys(part.p ?? {})]);
+  ['model', 'code', 'pinmap'].forEach(k => keys.delete(k));
+  return keys.size;
+}
 import { CodeTab } from './CodeTab';
 import { describeIds, parseWireId } from '@/state/circuit';
 import { frameSlow, pointV } from '@/state/sim';
@@ -119,8 +127,16 @@ export function Inspector() {
       )}
       {isCtrl && tab === 'code' ? <CodeTab part={part} /> : (
         <div class="insp-fields">
-          <ModelPicker part={part} />
-          {defs.map(d => <Field key={d.key} part={part} d={d} />)}
+          <div class="insp-model">
+            <span class="insp-lab">Model</span>
+            <span class="mname">{typeof part.p?.model === 'string' && part.p.model ? part.p.model : 'Draft · typical values'}</span>
+            <button class="insp-btn" onClick={() => openModelDialog(part.id, 'library')}>Assign model…</button>
+          </div>
+          {basicDefs(part.type, part.variant, defs).map(d => <Field key={d.key} part={part} d={d} />)}
+          <div class="insp-more">
+            {kindOf(part) && <button class="linkbtn" onClick={() => openModelDialog(part.id, 'quick')}>Quick model from datasheet</button>}
+            <button class="linkbtn" onClick={() => openModelDialog(part.id, 'advanced')}>All {advancedCount(part, defs)} parameters</button>
+          </div>
           {defs.length === 0 && <div class="insp-note">No editable parameters.</div>}
         </div>
       )}

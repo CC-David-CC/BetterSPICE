@@ -48,6 +48,8 @@ const KIND_MAP: Record<string, [string, string, string?]> = {
   'regulator.ldo': ['regulator', 'reg', 'ldo'], 'transistor.nmos': ['mosfet', 'nmos', 'enh'], 'transistor.pmos': ['mosfet', 'pmos', 'enh'],
   'transistor.npn': ['bjt', 'npn'], 'transistor.pnp': ['bjt', 'pnp'], 'transistor.njf': ['jfet', 'njf'], 'transistor.igbt': ['igbt', 'igbt'],
 };
+/** Parsed .bspart documents by MPN (model dialog previews and assignment). */
+export const partDocs = new Map<string, any>();
 async function loadParts(): Promise<Model[]> {
   const out: Model[] = [];
   for (const k of Object.keys(partFiles)) {
@@ -55,13 +57,16 @@ async function loadParts(): Promise<Model[]> {
       const j = JSON.parse((await partFiles[k]()) as string);
       const m = KIND_MAP[j.kind as string];
       if (!m) continue;
+      if (j.identity?.mpn) partDocs.set(j.identity.mpn, j);
       out.push(normalise({ mpn: j.identity?.mpn, desc: j.identity?.description ?? j.kind, mfr: j.identity?.manufacturer, dialect: 'BSPART', status: 'ok', cat: m[0], type: m[1], variant: m[2], file: k.split('/').pop() }));
     } catch { /* skip unreadable part */ }
   }
   return out;
 }
 
+let catalogLoaded = false;
 export async function loadCatalog() {
+  if (catalogLoaded) return; catalogLoaded = true;
   loadParts().then(ps => { if (ps.length) models.value = [...ps, ...models.value.filter(m => m.dialect !== 'BSPART')]; });
   const big = new URLSearchParams(location.search).get('bigcatalog');
   if (big) { models.value = synthBig(Number(big) || 50000); return; }

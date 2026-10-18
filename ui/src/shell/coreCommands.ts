@@ -7,6 +7,8 @@ import {
 import { applyOps, undo, redo, canUndo, canRedo, newDoc, openDoc, saveDocJson, selection, doc, sim, running, speed, editor, type Doc } from './adapters';
 import { analysisKind, runCurrentAnalysis } from '@/panels/analysis/state';
 import * as FILE from '@/editor/file';
+import { runImport } from '@/panels/import/importer';
+import { openModelDialog } from '@/panels/model/ModelDialog';
 import { dockExtra } from '@/panels/dock-state';
 import { select } from '@/state/circuit';
 
@@ -30,7 +32,7 @@ export function registerCoreCommands() {
     { id: 'file.open', label: 'Open…', hotkey: 'Ctrl+O', menuPath: 'File/Open', group: 0, run: () => { FILE.openFile(); } },
     { id: 'file.save', label: 'Save', hotkey: 'Ctrl+S', menuPath: 'File/Save', group: 1, run: () => { FILE.saveFile().then(p => { if (p) showToast(`Saved ${p.split(/[\\/]/).pop()}`); }); } },
     { id: 'file.saveAs', label: 'Save as…', hotkey: 'Ctrl+Shift+S', menuPath: 'File/Save as', group: 1, run: () => { FILE.saveFileAs().then(p => { if (p) showToast(`Saved ${p.split(/[\\/]/).pop()}`); }); } },
-    { id: 'file.import', label: 'Import KiCad / EasyEDA Pro / LTspice…', hotkey: 'Ctrl+I', menuPath: 'File/Import', group: 2, run: () => showToast('Import arrives with the platform build (phase 2)') },
+    { id: 'file.import', label: 'Import KiCad / EasyEDA Pro / LTspice…', hotkey: 'Ctrl+I', menuPath: 'File/Import', group: 2, run: () => { runImport(); } },
     { id: 'file.exportNetlist', label: 'Export SPICE netlist…', hotkey: 'Ctrl+Shift+E', menuPath: 'File/Export', group: 2, run: () => showToast('Netlist export arrives with the engine build') },
     { id: 'file.exportPng', label: 'Export picture (PNG)…', hotkey: 'Ctrl+Shift+P', menuPath: 'File/Export PNG', group: 2, run: () => showToast('Picture export arrives with the editor canvas') },
     // Edit
@@ -41,6 +43,8 @@ export function registerCoreCommands() {
     { id: 'edit.paste', label: 'Paste', hotkey: 'Ctrl+V', menuPath: 'Edit/Paste', group: 1, enabled: () => editor.hasClipboard(), run: () => editor.paste() },
     { id: 'edit.delete', label: 'Delete', hotkey: 'Del', menuPath: 'Edit/Delete', group: 1, enabled: hasSel, run: () => editor.deleteSelection() },
     { id: 'edit.selectAll', label: 'Select all', hotkey: 'Ctrl+A', menuPath: 'Edit/Select all', group: 2, run: () => { selection.value = doc.value.parts.map(p => p.id); } },
+    { id: 'part.assignModel', label: 'Assign model…', hotkey: 'Ctrl+M', menuPath: 'Edit/Assign model', group: 4, enabled: () => selection.value.some(id => doc.value.parts.some(p => p.id === id)), run: () => { const id = selection.value.find(i => doc.value.parts.some(p => p.id === i)); if (id) openModelDialog(id, 'library'); } },
+    { id: 'part.quickModel', label: 'Quick model from datasheet…', hotkey: 'Ctrl+Shift+M', menuPath: 'Edit/Quick model', group: 4, enabled: () => selection.value.some(id => doc.value.parts.some(p => p.id === id)), run: () => { const id = selection.value.find(i => doc.value.parts.some(p => p.id === i)); if (id) openModelDialog(id, 'quick'); } },
     { id: 'edit.rotate', label: 'Rotate', hotkey: 'Ctrl+R', menuPath: 'Edit/Rotate', group: 3, enabled: hasSel, run: () => editor.rotate() },
     { id: 'edit.mirror', label: 'Mirror', hotkey: 'Ctrl+E', menuPath: 'Edit/Mirror', group: 3, enabled: hasSel, run: () => editor.mirror() },
     { id: 'escape', label: 'Close dialog / take over / select tool', hotkey: 'Esc', run: escape, priority: () => !!(dialog.value || openMenu.value || agentPresence.value) },

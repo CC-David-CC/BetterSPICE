@@ -86,6 +86,8 @@ const SCENARIOS = [
   { name: 'split', steps: [bs(() => window.__bs.runAnalysis('tran')), bs(() => window.__bs.run('view.split'))] },
   ...['tran', 'ac', 'dc', 'op', 'step', 'fft'].map(k => ({ name: `setup-${k}`, steps: [bs(k2 => window.__bs.setup(k2), k)] })),
   ...[0, 1, 2, 3, 4, 5, 6].map(i => ({ name: `wizard-step${i + 1}`, steps: [bs(n => window.__bs.wizard(n), i)] })),
+  ...[['D1', 'library'], ['D1', 'quick'], ['U1', 'advanced'], ['RL', 'quick'], ['C1', 'library']].map(([id, tab]) => ({ name: `model-${id}-${tab}`, steps: [bs((i, t) => window.__bs.model(i, t), id, tab)] })),
+  { name: 'import-report', steps: [bs(() => window.__bs.importDemo())] },
   { name: 'shortcuts', steps: [bs(() => window.__bs.run('help.shortcuts'))] },
   { name: 'about', steps: [bs(() => window.__bs.run('help.about'))] },
   { name: 'tabs', steps: [bs(() => window.__bs.run('file.new')), bs(() => window.__bs.run('file.new'))] },

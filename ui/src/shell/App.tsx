@@ -24,6 +24,8 @@ import { Examples } from '@/panels/examples/Examples';
 import { AnalysisView } from '@/panels/analysis/AnalysisView';
 import { SimSetup } from '@/panels/analysis/SimSetup';
 import { PartWizard } from '@/panels/wizard/PartWizard';
+import { ModelDialog, openModelDialog } from '@/panels/model/ModelDialog';
+import { ImportReport } from '@/panels/import/ImportReport';
 import { loadExamples } from '@/panels/examples/data';
 import { installTestHooks } from './testHooks';
 
@@ -59,7 +61,7 @@ export function App() {
   // requests from the editor: double-click a part -> inspector; place a power block -> library section
   useEffect(() => uiRequest.subscribe(r => {
     if (!r) return;
-    if (r.kind === 'edit') requestAnimationFrame(() => document.querySelector<HTMLElement>('.insp-fields input, .insp-fields select')?.focus());
+    if (r.kind === 'edit' && r.id) openModelDialog(r.id, 'library');
     if (r.kind === 'power-blocks') { const s = new Set(openCats.value); s.add('power'); openCats.value = s; }
   }), []);
   useEffect(() => { hotkeysEnabled.value = dialog.value === null && openMenu.value === null; }, [dialog.value, openMenu.value]);
@@ -78,6 +80,8 @@ export function App() {
       {dialog.value === 'examples' && <Examples />}
       {dialog.value === 'simsetup' && <SimSetup />}
       {dialog.value === 'wizard' && <PartWizard />}
+      {dialog.value === 'model' && <ModelDialog />}
+      {dialog.value === 'import' && <ImportReport />}
       <HelpDialogs />
       {toast.value && <div id="toast" role="status">{toast.value.text}</div>}
     </div>

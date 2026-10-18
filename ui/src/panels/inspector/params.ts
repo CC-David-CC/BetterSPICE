@@ -59,3 +59,18 @@ export const PARAMS: Record<string, ParamDef[]> = {
 PARAMS.pnp = PARAMS.npn.map(p => p.key === 'vaf' ? p : p);
 PARAMS.pmos = PARAMS.nmos.map(p => (p.key === 'vto' ? { ...p, def: -2 } : p));
 PARAMS.pjf = PARAMS.njf.map(p => (p.key === 'vto' ? { ...p, def: 2 } : p));
+
+/** Basic tier: the 2-4 most important fields per type (and variant), shown in the inspector. */
+const BASIC: Record<string, string[]> = {
+  res: ['r'], cap: ['c', 'esr'], ind: ['l', 'dcr'], pot: ['r', 'pos'], xfmr: ['ratio', 'lp'], switch: ['closed', 'ron'], vswitch: ['von', 'voff', 'ron'],
+  fuse: ['itrip'], vdc: ['v'], vsin: ['amp', 'freq', 'offset'], vpulse: ['v1', 'v2', 'period', 'width'], idc: ['i'], battery: ['v', 'r', 'capacity_ah'],
+  diode: ['n', 'bv', 'rs', 'cj0'], 'diode:zener': ['bv', 'rs', 'ibv'], 'diode:schottky': ['is', 'n', 'bv'], led: ['color', 'rs'],
+  npn: ['bf', 'vaf'], pnp: ['bf', 'vaf'], nmos: ['vto', 'kp', 'lambda'], pmos: ['vto', 'kp', 'lambda'], njf: ['vto', 'beta'], pjf: ['vto', 'beta'],
+  igbt: ['vth', 'vce_sat'], opamp: ['gbw', 'slew', 'rail', 'vos'], comparator: ['hyst', 'tpd'], vref: ['v'], reg: ['kind', 'vset', 'vdo', 'ilim'],
+  pwmgen: ['freq', 'vhi'], ctrl: ['fs', 'bits', 'vref'], not: ['vdd'], and: ['vdd'], or: ['vdd'], nand: ['vdd'], nor: ['vdd'], xor: ['vdd'], dff: ['vdd'],
+};
+export function basicDefs(type: string, variant: string | undefined, all: ParamDef[]): ParamDef[] {
+  const keys = BASIC[`${type}:${variant}`] ?? BASIC[type];
+  if (!keys) return all.slice(0, 4);
+  return keys.map(k => all.find(d => d.key === k)).filter((d): d is ParamDef => !!d);
+}
