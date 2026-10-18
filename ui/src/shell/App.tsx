@@ -27,12 +27,13 @@ import { PartWizard } from '@/panels/wizard/PartWizard';
 import { ModelDialog, openModelDialog } from '@/panels/model/ModelDialog';
 import { ImportReport } from '@/panels/import/ImportReport';
 import { loadExamples } from '@/panels/examples/data';
-import { installTestHooks } from './testHooks';
+import { installTestHooks, loadStressDoc } from './testHooks';
 
 registerCoreCommands();
 // theme attributes change synchronously, before any canvas redraws
 effect(() => { document.documentElement.dataset.ground = theme.value; document.documentElement.dataset.vcolor = voltageColours.value; });
 installTestHooks();
+loadStressDoc().catch(e => console.error('stress doc failed', e));
 
 function Side() {
   return (

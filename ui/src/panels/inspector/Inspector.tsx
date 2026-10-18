@@ -1,6 +1,6 @@
 // Inspector: selected part header, live V / I / P, parameters with units and sliders, model picker, AI badge.
 import { useState } from 'preact/hooks';
-import { selection, doc, readings, setParam, editor, lastAuthor as docAuthor, type Part } from '@/shell/adapters';
+import { selection, doc, readingOf, setParam, editor, lastAuthor as docAuthor, type Part } from '@/shell/adapters';
 import { lastAuthor } from '@/state/ui';
 import { eng, parseEng } from '@/shell/format';
 import { EngInput } from '@/shell/EngInput';
@@ -93,6 +93,18 @@ function ModelPicker({ part }: { part: Part }) {
   );
 }
 
+/** Live V / I / P: its own component so only it re-renders at 10 Hz. */
+function Readouts({ id }: { id: string }) {
+  const r = readingOf(id);
+  return (
+    <div class="insp-read">
+      <div class="stat"><div class="stat-lab">Voltage</div><div class="stat-fig">{r ? eng(r.v, 'V') : '–'}</div></div>
+      <div class="stat"><div class="stat-lab">Current</div><div class="stat-fig">{r ? eng(r.i, 'A') : '–'}</div></div>
+      <div class="stat"><div class="stat-lab">Power</div><div class="stat-fig">{r ? eng(r.p, 'W') : '–'}</div></div>
+    </div>
+  );
+}
+
 export function Inspector() {
   const [tab, setTab] = useState<'params' | 'code'>('params');
   const sel = selection.value;
@@ -100,7 +112,6 @@ export function Inspector() {
   const part = id ? doc.value.parts.find(p => p.id === id) : undefined;
   if (!part && sel.length) return <OtherSelection ids={sel} />;
   if (!part) return <div class="empty">Select a part to edit it while the simulation runs.</div>;
-  const r = readings.value[part.id];
   const who = docAuthor.value[part.id] ?? lastAuthor.value[part.id];
   const defs = PARAMS[part.type] ?? catalogDefs(part.type);
   const isCtrl = part.type === 'ctrl';
@@ -114,11 +125,7 @@ export function Inspector() {
         </div>
       </div>
       {selection.value.length > 1 && <div class="insp-note multi">{selection.value.length} parts selected; showing {part.id}.</div>}
-      <div class="insp-read">
-        <div class="stat"><div class="stat-lab">Voltage</div><div class="stat-fig">{r ? eng(r.v, 'V') : '–'}</div></div>
-        <div class="stat"><div class="stat-lab">Current</div><div class="stat-fig">{r ? eng(r.i, 'A') : '–'}</div></div>
-        <div class="stat"><div class="stat-lab">Power</div><div class="stat-fig">{r ? eng(r.p, 'W') : '–'}</div></div>
-      </div>
+      <Readouts id={part.id} />
       {isCtrl && (
         <div class="insp-tabs" role="tablist">
           <button role="tab" aria-selected={tab === 'params'} class={tab === 'params' ? 'on' : ''} onClick={() => setTab('params')}>Parameters</button>
