@@ -195,3 +195,23 @@ fn net_tie_and_mated_connectors_join() {
     assert_eq!(n("J2", 1), 0);
     assert_eq!(n("R1", 1), n("R2", 0));
 }
+
+#[test]
+fn sympins_tie_extra_package_pins() {
+    // custom LDO symbol with GND on pin 2 and the exposed tab; placed rotated 90 degrees.
+    // Only the tab is wired to ground: the device gnd pin must be on the same net.
+    let json = r#"{"bsc":1,
+      "symbols":{"ldo5":{"id":"ldo5","body":[-3,-2,3,3],"pins":[
+        {"name":"VIN","number":"1","at":[-5,-1],"side":"l"},{"name":"VOUT","number":"5","at":[5,-1],"side":"r"},
+        {"name":"GND","number":"2","at":[0,4],"side":"b"},{"name":"TAB","number":"tab","at":[2,4],"side":"b"}]}},
+      "parts":[
+        {"id":"U1","type":"reg","symbol":"ldo5","symPins":["1","5",["2","tab"]],"pins":[[11,5],[11,15],[6,10]],"p":{"kind":"ldo","vset":3.3}},
+        {"id":"V1","type":"vdc","pins":[[11,5],[20,5]],"p":{"v":5}},
+        {"id":"RL","type":"res","pins":[[11,15],[20,5]],"p":{"r":100}},
+        {"id":"G","type":"gnd","pins":[[6,12]]},{"id":"G2","type":"gnd","pins":[[20,5]]}]}"#;
+    let c = bs_engine::load(json).unwrap_or_else(|d| panic!("{d:#?}"));
+    assert_eq!(c.part("U1").unwrap().nets[2], 0, "gnd pin joined to the grounded tab");
+    let op = analysis::op(&c).unwrap();
+    let k = c.part("U1").unwrap().nets[1];
+    assert!((op.node_v[k] - 3.3).abs() < 0.05, "{}", op.node_v[k]);
+}
