@@ -146,6 +146,33 @@ fn damaged_libraries_do_not_panic_or_hang() {
     assert!(bad.is_empty(), "{} failures, first:\n{}", bad.len(), bad.iter().take(3).cloned().collect::<Vec<_>>().join("\n"));
 }
 
+/// 3000 nested parentheses / calls used to overflow a 2 MB stack in the expression evaluator (500 did in a
+/// debug build) and in rewrite_functions.
+#[test]
+fn deeply_nested_expressions_are_errors_not_stack_overflows() {
+    let depth = 3000;
+    let parens = format!("{}1{}", "(".repeat(depth), ")".repeat(depth));
+    let calls = format!("{}1{}", "f(".repeat(depth), ")".repeat(depth));
+    let signs = format!("{}1", "-".repeat(depth));
+    let (p1, p2, c1, s1) = (parens.clone(), parens, calls.clone(), signs);
+    let text = format!(".subckt X a b\nE1 a b VALUE={{{calls}}}\nB2 a b V={calls}\nR1 a b {{{p2}}}\n.ends\n");
+    let h = std::thread::Builder::new()
+        .stack_size(2 << 20)
+        .spawn(move || {
+            let env = std::collections::HashMap::new();
+            assert!(bs_models::expr::eval_const(&p1, &env).is_err());
+            assert!(bs_models::expr::eval_const(&s1, &env).is_err());
+            let _ = bs_models::expr::rewrite_functions(&c1, &mut Vec::new(), &mut Vec::new());
+            let mut lib = Library::new();
+            lib.load_text(Path::new("mem/deep.lib"), &text);
+            let r = lib.find("X").unwrap();
+            let d = closure(&lib, r);
+            let _ = convert(&lib, &d, "pspice");
+        })
+        .unwrap();
+    h.join().expect("stack overflow or panic on deeply nested input");
+}
+
 #[test]
 fn number_and_expression_helpers_survive_random_strings() {
     let hook = std::panic::take_hook();
