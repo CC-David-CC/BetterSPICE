@@ -1,0 +1,13 @@
+{
+ "note": "IRF540 VDMOS card: 10 V gate pulse through 50 Ohm, 5 Ohm load to 50 V (Miller plateau, CGDMAX/CGDMIN).",
+ "analyses": [
+  {
+   "type": "op"
+  },
+  {
+   "type": "tran",
+   "stop": 3e-06,
+   "maxStep": 2e-09
+  }
+ ]
+}

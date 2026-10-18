@@ -1,0 +1,15 @@
+{
+ "note": "Level 1 (full), level 2 (HC_NMOS) and level 3 (DN2530) at TEMP = -40 C, Vds 3 V through 100 Ohm, Vgs swept.",
+ "analyses": [
+  {
+   "type": "op"
+  },
+  {
+   "type": "dc",
+   "source": "VG",
+   "start": -3,
+   "stop": 5,
+   "step": 0.04
+  }
+ ]
+}

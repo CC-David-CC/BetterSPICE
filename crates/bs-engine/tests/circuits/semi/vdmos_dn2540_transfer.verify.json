@@ -1,0 +1,15 @@
+{
+ "note": "DN2540 VDMOS card: Vds = 10.0 V through 0.1 Ohm, Vgs swept -4..2 V (subthreshold KSUBTHRES, RS/RD/RG).",
+ "analyses": [
+  {
+   "type": "op"
+  },
+  {
+   "type": "dc",
+   "source": "VG",
+   "start": -4,
+   "stop": 2,
+   "step": 0.03
+  }
+ ]
+}

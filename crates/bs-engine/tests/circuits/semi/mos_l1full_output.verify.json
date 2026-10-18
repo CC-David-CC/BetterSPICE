@@ -1,0 +1,15 @@
+{
+ "note": "L1FULL card: Vgs = 5 V, Vds swept -1..5 V through 1 Ohm (linear, saturation, reverse mode).",
+ "analyses": [
+  {
+   "type": "op"
+  },
+  {
+   "type": "dc",
+   "source": "VD",
+   "start": -1,
+   "stop": 5,
+   "step": 0.05
+  }
+ ]
+}
