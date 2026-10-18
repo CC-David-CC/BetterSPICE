@@ -24,17 +24,7 @@ export function eng(v: number, unit = '', digits = 3): string {
   return (v / 1e-15).toPrecision(digits) + TS + 'f' + unit;
 }
 
-const SUFFIX: Record<string, number> = { T: 1e12, G: 1e9, M: 1e6, meg: 1e6, k: 1e3, K: 1e3, m: 1e-3, u: 1e-6, 'µ': 1e-6, n: 1e-9, p: 1e-12, f: 1e-15 };
-
-/** Parse "4.7k", "10µ", "2.2 uF", "1e-3", "100m". Returns NaN when not a number. */
-export function parseEng(s: string): number {
-  const t = s.trim().replace(/\s+/g, '');
-  const m = /^([-+]?(?:\d+\.?\d*|\.\d+)(?:e[-+]?\d+)?)(meg|[TGMkKmuµnpf])?/i.exec(t);
-  if (!m) return NaN;
-  const n = parseFloat(m[1]);
-  if (!m[2]) return n;
-  const key = m[2].toLowerCase() === 'meg' ? 'meg' : m[2];
-  return n * (SUFFIX[key] ?? 1);
-}
+// one parser for the whole app (the editor, dialogs and panels must accept the same text)
+export { parseEng } from '../engine/format';
 
 export function fmtTime(t: number): string { return eng(t, 's', 4); }

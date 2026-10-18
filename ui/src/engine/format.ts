@@ -22,13 +22,27 @@ export function engv(v: number, unit = ''): string {
   return eng(v, unit, 3).replace(/\.0+(?= )/, '').replace(/(\.\d*?)0+(?= )/, '$1');
 }
 
-const SUFFIX: Record<string, number> = { T: 1e12, G: 1e9, M: 1e6, meg: 1e6, k: 1e3, K: 1e3, m: 1e-3, u: 1e-6, 'µ': 1e-6, n: 1e-9, p: 1e-12, f: 1e-15 };
+/** SI prefix letter -> power of ten. Case matters only for M (mega) vs m (milli); "meg" is mega in any case (SPICE style). */
+const EXP10: Record<string, number> = { T: 12, G: 9, M: 6, k: 3, K: 3, m: -3, u: -6, U: -6, 'µ': -6, 'μ': -6, n: -9, N: -9, p: -12, P: -12, f: -15 };
+/** "4k7", "2u2", "1R5": the prefix letter doubles as the decimal point (resistor / capacitor code). */
+const CODE = /^([-+]?\d+)([mM][eE][gG]|[TGMkKmuUnNpPfµμRr])(\d+)([^\d.,]*)$/;
+const PLAIN = /^([-+]?(?:\d+\.?\d*|\.\d+))(?:[eE]([-+]?\d+))?([mM][eE][gG]|[TGMkKmuUnNpPfµμ])?([^\d.,]*)$/;
 
-/** Parse "4.7k", "10u", "2.2 MΩ", "1e-3". Returns NaN when not a number. */
+/**
+ * Parse "4.7k", "10u", "2.2 MΩ", "1e-3", "1meg", "4k7" (= 4.7 k). M is mega, m is milli ("1M" = 1e6, "1m" = 1e-3),
+ * "meg" is mega in any case, u / U / µ / μ are micro; a trailing unit ("F", "Hz", "V", "Ω") is ignored.
+ * Returns NaN for anything that is not a number ("abc", "1,5", "1.2.3", "12/3").
+ */
 export function parseEng(s: string): number {
-  const t = String(s).trim().replace(/\s+/g, '');
-  const m = /^([-+]?(?:\d+\.?\d*|\.\d+)(?:[eE][-+]?\d+)?)(meg|[TGMkKmuµnpf])?/.exec(t);
+  const t = String(s ?? '').trim().replace(/\s+/g, '');
+  const c = CODE.exec(t);
+  if (c) {
+    const e = /^[rR]$/.test(c[2]) ? 0 : EXP10[/^[mM][eE][gG]$/.test(c[2]) ? 'M' : c[2]];
+    if (e !== undefined) return parseFloat(`${c[1]}.${c[3]}e${e}`);
+  }
+  const m = PLAIN.exec(t);
   if (!m) return NaN;
-  const v = parseFloat(m[1]);
-  return m[2] ? v * SUFFIX[m[2]] : v;
+  const p = m[3] ? EXP10[/^[mM][eE][gG]$/.test(m[3]) ? 'M' : m[3]] : 0;
+  // scaling by the decimal exponent (not by multiplying) keeps "4.7u" exactly 4.7e-6
+  return parseFloat(`${m[1]}e${(m[2] ? Number(m[2]) : 0) + p}`);
 }

@@ -1,19 +1,29 @@
 // Text input for engineering values: shows "200 ms" when idle, accepts "200m", "0.2", "1u" while editing.
-import { useState } from 'preact/hooks';
+import { useRef, useState } from 'preact/hooks';
 import { eng, parseEng } from './format';
 
 interface Props { value: string; unit?: string; onChange: (v: string) => void; class?: string; label: string; id?: string; width?: number }
 
+const escapeRe = (s: string) => s.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
+
 export function EngInput({ value, unit = '', onChange, class: cls = 'input', label, id, width }: Props) {
   const [edit, setEdit] = useState<string | null>(null);
+  // Escape cancels: the blur it triggers must not commit the text typed so far
+  const cancelled = useRef(false);
   const n = parseEng(value);
   const shown = edit ?? (isFinite(n) ? eng(n, unit, 4) : value);
   const bad = edit !== null && edit.trim() !== '' && !isFinite(parseEng(edit));
   return (
     <input id={id} class={cls + (bad ? ' bad' : '')} aria-label={label} value={shown} spellcheck={false} style={width ? { width: `${width}px` } : undefined}
-      onFocus={e => { setEdit(value); (e.currentTarget as HTMLInputElement).select(); }}
+      onFocus={e => { cancelled.current = false; setEdit(value); (e.currentTarget as HTMLInputElement).select(); }}
       onInput={e => setEdit((e.currentTarget as HTMLInputElement).value)}
-      onBlur={() => { if (edit !== null && isFinite(parseEng(edit))) onChange(edit.replace(/\s+/g, '').replace(new RegExp(unit + '$'), '')); setEdit(null); }}
-      onKeyDown={e => { if (e.key === 'Enter') (e.currentTarget as HTMLInputElement).blur(); if (e.key === 'Escape') { setEdit(null); (e.currentTarget as HTMLInputElement).blur(); } e.stopPropagation(); }} />
+      onBlur={() => {
+        const text = edit;
+        setEdit(null);
+        if (cancelled.current) { cancelled.current = false; return; }
+        // commit only a real change: focusing a field and leaving it must not add an undo step
+        if (text !== null && isFinite(parseEng(text)) && parseEng(text) !== parseEng(value)) onChange(text.replace(/\s+/g, '').replace(new RegExp(escapeRe(unit) + '$'), ''));
+      }}
+      onKeyDown={e => { if (e.key === 'Enter') (e.currentTarget as HTMLInputElement).blur(); if (e.key === 'Escape') { cancelled.current = true; setEdit(null); (e.currentTarget as HTMLInputElement).blur(); } e.stopPropagation(); }} />
   );
 }
