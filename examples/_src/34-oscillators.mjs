@@ -52,16 +52,17 @@ export default function (def) {
     S.v('V collector', 'CN').v('V emitter', 'X').v('V tank', 'T');
   });
 
+  const QMV = { is: 6.7e-15, bf: 200, br: 2, vaf: 74 };
   def({ slug: 'bjt-astable-multivibrator', category: cat, name: 'Transistor astable multivibrator',
     description: 'Two cross-coupled NPN stages: each collector drives the other base through a 1 µF capacitor that recharges through 47 kΩ. The transistors take turns conducting for about 0.69·R·C ≈ 33 ms each, so the two collectors give complementary 15 Hz square waves.',
     sim: SIM(5e-5, 0.4, 6, 0.05) }, c => {
     const S = sch(c, { W: 14, H: 14 });
     S.DC('VCC', 'VCC', 5, 0, 0.7);
     S.R('RC1', 'VCC', 'C1', 470, 1.4, -0.4, 'v'); S.R('RB1', 'VCC', 'B1', 47000, 1.8, 1.5, 'v');
-    N(S, 'Q1', 2.4, 0.8, 'C1', 'B1', 0);
+    N(S, 'Q1', 2.4, 0.8, 'C1', 'B1', 0, QMV);
     S.C('CA', 'C1', 'B2', 1e-6, 3.3, -0.4);
     S.C('CB', 'C2', 'B1', 1e-6, 3.3, 1.9);
-    N(S, 'Q2', 4.6, 0.8, 'C2', 'B2', 0);
+    N(S, 'Q2', 4.6, 0.8, 'C2', 'B2', 0, QMV);
     S.R('RC2', 'VCC', 'C2', 470, 5.4, -0.4, 'v'); S.R('RB2', 'VCC', 'B2', 51000, 4.0, 1.5, 'v');
     S.v('V c1', 'C1').v('V c2', 'C2').v('V b1', 'B1').v('V b2', 'B2');
   });
