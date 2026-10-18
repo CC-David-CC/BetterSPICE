@@ -152,7 +152,9 @@ fn ldo_i(p: &LdoP, v: &[f64], i: &mut [f64]) {
     // smooth-max tail (singular / runaway op)
     // (the window is >> w so the dropout corner, where smin dips w / 2 below zero, stays inside)
     let isink = 1e-3_f64.min(0.05 * p.ilim);
-    let ip = en * smax(ip, -isink, 0.1 * isink);
+    // above target + 50 mV the output stage also sinks through 100 ohm (overvoltage clamp):
+    // OUT is never flat on the high side, so Newton cannot run away upwards
+    let ip = en * (smax(ip, -isink, 0.1 * isink) - 1e-2 * ramp2(vout - vr - target - 0.05, 0.01).0);
     let iq = p.iq * (vin - vr).max(0.0).min(1.0);
     // internal feedback divider / active discharge: 1 Mohm OUT -> REF, so a disabled or
     // unpowered regulator still defines OUT (LP5907-style output discharge)
@@ -312,8 +314,11 @@ fn buck_i(p: &BuckP, en: f64, vr: f64, v: &[f64], i: &mut [f64]) {
     let vin = (v[0] - v[2]).max(0.1);
     let vsw = v[1] - v[2];
     // 1 uS SW -> GND (switch-node leakage): a disabled buck still defines SW and its output
-    i[1] = -isrc + 1e-6 * vsw;
-    i[0] = isrc * vsw.max(0.0) / vin + isrc * isrc * p.ron / vin;
+    // high-side body diode SW -> VIN (0.1 ohm beyond 0.5 V): SW cannot float above VIN
+    let vin_raw = v[0] - v[2];
+    let ibd = ramp2(vsw - vin_raw - 0.5, 0.05).0 / 0.1;
+    i[1] = -isrc + 1e-6 * vsw + ibd;
+    i[0] = isrc * vsw.max(0.0) / vin + isrc * isrc * p.ron / vin - ibd;
     i[2] = -(i[0] + i[1]);
     // anti-windup: the integrator state (amps) is held within -0.1 .. 1.1 ilim by 10 S beyond
     // a hyperbolic knee; in dropout (Vout setpoint above dmax VIN) or with no load it used to
