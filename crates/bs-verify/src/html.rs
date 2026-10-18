@@ -367,7 +367,7 @@ pub fn verify_report_with(rs: &[CircuitResult], approx: &[crate::approx::ApproxR
                 ));
             }
             h.push_str("</table>");
-            let picks = plot_pick(a, if a.kind == "ac" { 2 } else { 4 });
+            let picks = plot_pick(a, if a.pass { 1 } else if a.kind == "ac" { 2 } else { 4 });
             if !picks.is_empty() {
                 h.push_str("<div class=\"plots\">");
                 for s in picks {

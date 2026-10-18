@@ -1,0 +1,210 @@
+{
+ "bsc": 1,
+ "name": "VDMOS BS250P switching",
+ "category": "Verification",
+ "description": "BS250P VDMOS card: 10 V gate pulse through 50 Ohm, 200 Ohm load to 20 V (Miller plateau, CGDMAX/CGDMIN).",
+ "parts": [
+  {
+   "id": "GND",
+   "type": "gnd",
+   "pins": [
+    [
+     4,
+     0
+    ]
+   ]
+  },
+  {
+   "id": "VDD",
+   "type": "vdc",
+   "pins": [
+    [
+     2,
+     0
+    ],
+    [
+     4,
+     0
+    ]
+   ],
+   "p": {
+    "v": 20
+   }
+  },
+  {
+   "id": "VG",
+   "type": "vpulse",
+   "pins": [
+    [
+     6,
+     0
+    ],
+    [
+     8,
+     0
+    ]
+   ],
+   "p": {
+    "v1": 20,
+    "v2": 10,
+    "delay": 1e-07,
+    "rise": 1e-08,
+    "fall": 1e-08,
+    "width": 1e-06,
+    "period": 2e-06
+   }
+  },
+  {
+   "id": "RG",
+   "type": "res",
+   "pins": [
+    [
+     10,
+     0
+    ],
+    [
+     12,
+     0
+    ]
+   ],
+   "p": {
+    "r": 50
+   }
+  },
+  {
+   "id": "RL",
+   "type": "res",
+   "pins": [
+    [
+     14,
+     0
+    ],
+    [
+     16,
+     0
+    ]
+   ],
+   "p": {
+    "r": 200
+   }
+  },
+  {
+   "id": "M1",
+   "type": "pmos",
+   "pins": [
+    [
+     18,
+     0
+    ],
+    [
+     20,
+     0
+    ],
+    [
+     22,
+     0
+    ]
+   ],
+   "p": {
+    "vdmos": 1,
+    "rg": 160,
+    "vto": -3.193,
+    "rs": 2.041,
+    "rd": 0.697,
+    "is": 2e-13,
+    "kp": 0.277,
+    "cjo": 1.05e-10,
+    "pb": 1,
+    "lambda": 0.012,
+    "rb": 0.309,
+    "rds": 120000000.0,
+    "cgdmax": 5.7e-11,
+    "cgdmin": 5e-12,
+    "cgs": 4.7e-11,
+    "tt": 8.656e-08,
+    "bv": 45,
+    "ibv": 1e-05
+   }
+  }
+ ],
+ "wires": [],
+ "labels": [
+  {
+   "name": "VDD",
+   "at": [
+    2,
+    0
+   ]
+  },
+  {
+   "name": "0",
+   "at": [
+    4,
+    0
+   ]
+  },
+  {
+   "name": "IN",
+   "at": [
+    6,
+    0
+   ]
+  },
+  {
+   "name": "0",
+   "at": [
+    8,
+    0
+   ]
+  },
+  {
+   "name": "IN",
+   "at": [
+    10,
+    0
+   ]
+  },
+  {
+   "name": "G",
+   "at": [
+    12,
+    0
+   ]
+  },
+  {
+   "name": "D",
+   "at": [
+    14,
+    0
+   ]
+  },
+  {
+   "name": "0",
+   "at": [
+    16,
+    0
+   ]
+  },
+  {
+   "name": "D",
+   "at": [
+    18,
+    0
+   ]
+  },
+  {
+   "name": "G",
+   "at": [
+    20,
+    0
+   ]
+  },
+  {
+   "name": "VDD",
+   "at": [
+    22,
+    0
+   ]
+  }
+ ]
+}

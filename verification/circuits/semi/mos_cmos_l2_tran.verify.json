@@ -1,0 +1,13 @@
+{
+ "note": "HC level-2 inverter driven by a 0/5 V 1 MHz pulse (20 ns edges) into 10 pF: Meyer, overlap and junction charges.",
+ "analyses": [
+  {
+   "type": "op"
+  },
+  {
+   "type": "tran",
+   "stop": 2.5e-06,
+   "maxStep": 2e-09
+  }
+ ]
+}

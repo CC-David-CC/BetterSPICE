@@ -1,0 +1,20 @@
+{
+ "note": "2N3904 card: divider bias, Rc 2.2 k, Re 470 bypassed, 1 kHz 10 mV input; AC to 1 GHz (TF/XTF/VTF/ITF, CJC/XCJC).",
+ "analyses": [
+  {
+   "type": "op"
+  },
+  {
+   "type": "ac",
+   "source": "V1",
+   "fstart": 10,
+   "fstop": 1000000000.0,
+   "ppd": 10
+  },
+  {
+   "type": "tran",
+   "stop": 0.003,
+   "maxStep": 2e-06
+  }
+ ]
+}
