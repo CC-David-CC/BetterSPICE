@@ -1,0 +1,38 @@
+{
+  "bsc": 1,
+  "name": "LDR night light",
+  "category": "Sensors",
+  "description": "The LDR (15 kΩ at 10 lux, γ 0.7) and R1 divide 5 V; at night (lux = 2) the LDR is about 46 kΩ and V light falls to 0.9 V, below the 2 V reference, so the comparator output goes high and the LED turns on. Set the LDR’s lux to 100 (daylight, about 3 kΩ): V light rises to 3.8 V and the light goes off.",
+  "sim": {"dt":0.00001,"speed":0.01,"vRange":5,"simulate":{"stop":0.05,"maxStep":0.00005}},
+  "parts": [
+    {"id":"VCC","type":"vdc","pins":[[2,11],[2,15]],"p":{"v":5}},
+    {"id":"LDR1","type":"ldr","pins":[[8,6],[8,10]],"p":{"r10":15000,"gamma":0.7,"r_dark":1000000,"lux":2}},
+    {"id":"R1","type":"res","pins":[[8,15],[8,19]],"p":{"r":10000}},
+    {"id":"R2","type":"res","pins":[[5,7],[5,11]],"p":{"r":15000}},
+    {"id":"R3","type":"res","pins":[[5,16],[5,20]],"p":{"r":10000}},
+    {"id":"U1","type":"comparator","pins":[[12,13],[12,11],[18,12],[15,10],[15,14]],"p":{"hyst":0.05,"tpd":0.000001}},
+    {"id":"GND1","type":"gnd","pins":[[15,16]]},
+    {"id":"R4","type":"res","pins":[[19,12],[23,12]],"p":{"r":330}},
+    {"id":"D1","type":"led","pins":[[24,15],[24,19]],"p":{"color":"yellow"}},
+    {"id":"GND2","type":"gnd","pins":[[12,22]]}
+  ],
+  "wires": [
+    [2,4,2,11], [2,15,2,22], [2,4,5,4], [5,4,8,4], [8,4,8,6], [8,10,8,11],
+    [8,11,8,15], [8,19,8,22], [5,4,5,7], [5,11,5,13], [5,13,5,16], [5,20,5,22],
+    [8,11,12,11], [11,13,12,13], [15,8,15,10], [15,14,15,16], [18,12,19,12], [23,12,24,12],
+    [24,12,24,15], [24,19,24,22], [2,22,5,22], [5,22,8,22], [8,22,12,22], [12,22,24,22]
+  ],
+  "labels": [
+    {"name":"V5","at":[2,4]},
+    {"name":"VREF","at":[5,13]},
+    {"name":"VREF","at":[11,13]},
+    {"name":"V5","at":[15,8]},
+    {"name":"LIGHT","at":[8,11]},
+    {"name":"COMPARATOR_OUT","at":[18,12]}
+  ],
+  "probes": [
+    {"label":"V light","kind":"v","at":[8,11]},
+    {"label":"Comparator out","kind":"v","at":[18,12]},
+    {"label":"I lamp LED","kind":"i","part":"D1"}
+  ]
+}

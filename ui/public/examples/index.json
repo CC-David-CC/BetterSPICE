@@ -744,6 +744,38 @@
     "file": "sensors/bss138-level-shifter.bsc"
   },
   {
+    "category": "Sensors",
+    "family": "sensors",
+    "slug": "hall-switch-and-linear",
+    "name": "Hall switch and linear Hall sensor",
+    "description": "Both sensors see a 15 mT magnet (parameter b). U1, a unipolar Hall switch, turns on above its 10 mT operate point: its open-drain output pulls OUT low and the LED lights; it only releases below 7 mT. U2, a linear sensor (14 mV/mT), outputs 2.5 V + 0.21 V = 2.71 V. Change b on both parts to move the magnet.",
+    "file": "sensors/hall-switch-and-linear.bsc"
+  },
+  {
+    "category": "Sensors",
+    "family": "sensors",
+    "slug": "ldr-night-light",
+    "name": "LDR night light",
+    "description": "The LDR (15 kΩ at 10 lux, γ 0.7) and R1 divide 5 V; at night (lux = 2) the LDR is about 46 kΩ and V light falls to 0.9 V, below the 2 V reference, so the comparator output goes high and the LED turns on. Set the LDR’s lux to 100 (daylight, about 3 kΩ): V light rises to 3.8 V and the light goes off.",
+    "file": "sensors/ldr-night-light.bsc"
+  },
+  {
+    "category": "Sensors",
+    "family": "sensors",
+    "slug": "thermocouple-k-amplifier",
+    "name": "Type K thermocouple with ×101 amplifier",
+    "description": "TC1 is a type K thermocouple with its hot junction at 200 °C and the cold (reference) junction at 25 °C: it produces about 41 µV/K × 175 K ≈ 7.1 mV. The non-inverting amplifier (1 + 100 k / 1 k = 101) turns that into about 0.72 V. Change t_hot to see 7.3 mV per 10 °C at the output; a real design adds cold-junction compensation for t_cold.",
+    "file": "sensors/thermocouple-k-amplifier.bsc"
+  },
+  {
+    "category": "Sensors",
+    "family": "sensors",
+    "slug": "slot-interrupter-schmitt",
+    "name": "Slotted photo-interrupter with Schmitt trigger",
+    "description": "The IR LED of the slotted interrupter U1 shines across the gap onto its phototransistor, which pulls the collector low (CTR 20 %). The Schmitt inverter U2 turns that into a clean high on OUT. Click U1 or set blocked = 1 to put a vane in the slot: the phototransistor turns off, the collector rises through RC and OUT goes low, as in a shaft encoder or paper sensor.",
+    "file": "sensors/slot-interrupter-schmitt.bsc"
+  },
+  {
     "category": "Transmission lines",
     "family": "rf",
     "slug": "tline-matched",
@@ -966,5 +998,29 @@
     "name": "Digital isolator across a 50 V ground shift",
     "description": "Side 2 of the isolator sits on a ground that is 50 V above side 1 (VSHIFT), as on a motor drive or a battery stack. The two logic signals still cross: OUTA and OUTB, measured against their own ground GND2, copy INA and INB after 10 ns, while against side-1 ground they ride at 50 to 53.3 V. No current flows through the barrier.",
     "file": "interface/digital-isolator-ground-shift.bsc"
+  },
+  {
+    "category": "Displays",
+    "family": "displays",
+    "slug": "seven-segment-counter",
+    "name": "7-segment decade counter (74HC161 + 4511)",
+    "description": "A 100 Hz clock steps the 74HC161; the NAND loads 0 when the count reaches 9 (QA and QD high), so it counts 0–9. The CD4511 decodes the BCD code into segments a–g and drives the common-cathode display through 330 Ω resistors. Watch QA–QD count in the logic analyzer and the display digit change every 10 ms.",
+    "file": "displays/seven-segment-counter.bsc"
+  },
+  {
+    "category": "Displays",
+    "family": "displays",
+    "slug": "595-shift-register-led-bar",
+    "name": "74HC595 shift register walking an LED bar",
+    "description": "A single 1 on SER is clocked into the 74HC595 and shifted one place on every rising clock edge (1 kHz). RCLK is tied to SRCLK, so the output latch shows the shift register one clock late. The lit LED walks down the 8-segment bar and starts again every 8 ms. Change the SER pulse width to shift in two or more ones.",
+    "file": "displays/595-shift-register-led-bar.bsc"
+  },
+  {
+    "category": "Displays",
+    "family": "displays",
+    "slug": "rgb-led-pwm-mixing",
+    "name": "RGB LED colour mixing with PWM",
+    "description": "Three 1 kHz PWM signals drive the red, green and blue dies of a common-cathode RGB LED at 80 %, 30 % and 10 % duty: the eye averages them to orange. Each die has its own resistor because the forward voltages differ (red about 2 V, green and blue about 3 V). Change a source’s width to mix another colour; I R / I G / I B show each die’s current pulses.",
+    "file": "displays/rgb-led-pwm-mixing.bsc"
   }
 ]
