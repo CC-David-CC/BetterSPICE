@@ -4,7 +4,7 @@
 //! of California, T. Quarles; later ngspice modifications).
 //!
 //! Implemented: IS, BF/NF/VAF/IKF/NKF/ISE/NE, BR/NR/VAR/IKR/ISC/NC (ISE/ISC
-//! > 1e-4 as IS multipliers like SPICE2), RB/IRB/RBM, RE, RC, CJE/VJE/MJE,
+//! above 1e-4 as IS multipliers like SPICE2), RB/IRB/RBM, RE, RC, CJE/VJE/MJE,
 //! TF/XTF/VTF/ITF, CJC/VJC/MJC/XCJC (split B-C charge on the external base),
 //! TR, CJS/VJS/MJS (substrate to ground, vertical NPN on the collector,
 //! lateral PNP on the base, SUBS), ISS/NS, FC, IBE/IBC, the temperature model
@@ -458,6 +458,7 @@ impl BjtModel {
 #[derive(Clone, Debug, Default)]
 struct BjtT {
     vt: f64,
+    #[allow(dead_code)]
     tsat: f64,
     be_tsat: f64,
     bc_tsat: f64,

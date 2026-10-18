@@ -25,7 +25,7 @@ mod vdmos;
 
 pub use bjt::{Bjt, BjtModel};
 pub use diode::{Diode, DiodeModel};
-pub use jfet::Jfet;
+pub use jfet::{Jfet, JfetModel};
 pub use mos::{Mos, MosModel};
 pub use vdmos::{Vdmos, VdmosModel};
 
@@ -57,10 +57,6 @@ pub(crate) const BOLTZ: f64 = 1.38064852e-23;
 pub(crate) const KOQ: f64 = BOLTZ / CHARGE;
 pub(crate) const CTOK: f64 = 273.15;
 pub(crate) const REFTEMP: f64 = 27.0 + CTOK;
-const MU0: f64 = 4.0 * std::f64::consts::PI * 1e-7;
-const C_LIGHT: f64 = 299792458.0;
-pub(crate) const EPS0: f64 = 1.0 / (MU0 * C_LIGHT * C_LIGHT);
-pub(crate) const EPS_SIO2: f64 = 3.9 * EPS0;
 /// ngspice cktinit.c CKTepsmin
 pub(crate) const EPSMIN: f64 = 1e-28;
 
@@ -102,67 +98,6 @@ impl Pr {
     pub fn or(&self, keys: &[&str], d: f64) -> f64 {
         self.get(keys).unwrap_or(d)
     }
-    /// Instance temperature in K (ngspice: TEMP if given, else circuit temp 27 °C + DTEMP).
-    pub fn temp_k(&self) -> f64 {
-        match self.get(&["temp"]) {
-            Some(t) => t + CTOK,
-            None => REFTEMP + self.or(&["dtemp"], 0.0),
-        }
-    }
-    /// Model TNOM in K (default 27 °C).
-    pub fn tnom_k(&self) -> f64 {
-        self.get(&["tnom", "tref"]).map(|t| t + CTOK).unwrap_or(REFTEMP)
-    }
-}
-
-/// Depletion charge and capacitance (SPICE form with linear extension above fc*vj).
-#[inline]
-pub(crate) fn depletion(v: f64, cz: f64, vj: f64, m: f64, fc: f64) -> (f64, f64) {
-    if cz == 0.0 {
-        return (0.0, 0.0);
-    }
-    let fcv = fc * vj;
-    if v < fcv {
-        let arg = 1.0 - v / vj;
-        let sarg = (-m * arg.ln()).exp();
-        (vj * cz * (1.0 - arg * sarg) / (1.0 - m), cz * sarg)
-    } else {
-        let xfc = (1.0 - fc).ln();
-        let f1 = vj * (1.0 - ((1.0 - m) * xfc).exp()) / (1.0 - m);
-        let f2 = ((1.0 + m) * xfc).exp();
-        let f3 = 1.0 - fc * (1.0 + m);
-        let czf2 = cz / f2;
-        (cz * f1 + czf2 * (f3 * (v - fcv) + (m / (vj + vj)) * (v * v - fcv * fcv)), czf2 * (f3 + m * v / vj))
-    }
-}
-
-/// Junction potential / capacitance temperature update shared by the BJT,
-/// MOSFET and JFET (ngspice bjttemp.c / mos1temp.c / jfettemp.c, the
-/// `pbfact`, `pbo`, `gmaold`, `gmanew` block). Returns (tpb, tcap) for a
-/// junction with zero-bias capacitance `cj`, potential `pb` and grading `mj`.
-pub(crate) fn junction_temp(cj: f64, pb: f64, mj: f64, fact1: f64, pbfact1: f64, fact2: f64, pbfact: f64, tnom: f64, temp: f64) -> (f64, f64) {
-    let pbo = (pb - pbfact1) / fact1;
-    let gmaold = (pb - pbo) / pbo;
-    let mut tcap = cj / (1.0 + mj * (400e-6 * (tnom - REFTEMP) - gmaold));
-    let tpb = fact2 * pbo + pbfact;
-    let gmanew = (tpb - pbo) / pbo;
-    tcap *= 1.0 + mj * (400e-6 * (temp - REFTEMP) - gmanew);
-    (tpb, tcap)
-}
-
-/// Silicon band gap (ngspice: 1.16 - 7.02e-4 T² / (T + 1108)).
-#[inline]
-pub(crate) fn egfet(t: f64) -> f64 {
-    1.16 - (7.02e-4 * t * t) / (t + 1108.0)
-}
-
-/// `pbfact` of ngspice's temperature routines at temperature `t`.
-#[inline]
-pub(crate) fn pbfact(t: f64) -> f64 {
-    let vt = KOQ * t;
-    let fact = t / REFTEMP;
-    let arg = -egfet(t) / (BOLTZ * 2.0 * t) + 1.1150877 / (BOLTZ * (REFTEMP + REFTEMP));
-    -2.0 * vt * (1.5 * fact.ln() + CHARGE * arg)
 }
 
 // ---------------------------------------------------------------- IGBT (behavioural)

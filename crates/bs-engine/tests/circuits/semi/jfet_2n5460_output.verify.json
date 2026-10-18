@@ -1,0 +1,15 @@
+{
+ "note": "2N5460 card: Vgs = 0, Vds swept through 10 Ohm across both polarities (linear, saturation, inverse mode).",
+ "analyses": [
+  {
+   "type": "op"
+  },
+  {
+   "type": "dc",
+   "source": "VD",
+   "start": -10,
+   "stop": 5.0,
+   "step": 0.05
+  }
+ ]
+}

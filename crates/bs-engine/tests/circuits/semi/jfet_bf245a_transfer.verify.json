@@ -1,0 +1,15 @@
+{
+ "note": "BF245A card: Vds = 10 V through 10 Ohm, Vgs swept -5..0.5 V (into gate conduction).",
+ "analyses": [
+  {
+   "type": "op"
+  },
+  {
+   "type": "dc",
+   "source": "VG",
+   "start": -5,
+   "stop": 0.5,
+   "step": 0.025
+  }
+ ]
+}

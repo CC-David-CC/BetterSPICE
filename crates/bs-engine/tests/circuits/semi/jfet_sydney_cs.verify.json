@@ -1,0 +1,20 @@
+{
+ "note": "SYDNEY card: self-biased common source (Rs 1 kOhm bypassed, Rd 4.7 kOhm to 15 V), 10 mV 10 kHz input; AC to 1 GHz and transient.",
+ "analyses": [
+  {
+   "type": "op"
+  },
+  {
+   "type": "ac",
+   "source": "V1",
+   "fstart": 10,
+   "fstop": 1000000000.0,
+   "ppd": 10
+  },
+  {
+   "type": "tran",
+   "stop": 0.0003,
+   "maxStep": 2e-07
+  }
+ ]
+}
