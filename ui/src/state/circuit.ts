@@ -53,6 +53,8 @@ export const highlights = signal<{ parts: string[]; points: Pt[]; code?: string 
 export const flash = signal<{ ids: string[]; until: number } | null>(null);
 /** AI pointer drawn on the canvas. `at` in grid units. */
 export const aiCursor = signal<{ name: string; at: Pt; action?: string } | null>(null);
+/** When true the canvas pans to keep the AI pointer in view (the shell's "Follow AI" toggle). */
+export const followAi = signal(true);
 
 /** Shared view: zoom 1 = 20 px per grid unit; center in grid units. The canvas reads and writes it. */
 export const view = signal<{ zoom: number; cx: number; cy: number; animate?: boolean }>({ zoom: 1, cx: 30, cy: 10 });
@@ -150,8 +152,21 @@ export function applyOps(ops: Op[] | Op, author: Author = 'user', opts: ApplyOpt
     syncHist();
   });
   if (!opts.silent) record(author, summary, [...partIds], list);
+  if (author.startsWith('ai:')) {
+    // the AI pointer moves to whatever it touched
+    const pts = selectionPoints(d, [...partIds]);
+    const last = list[list.length - 1] as any;
+    const at: Pt | undefined = pts.length ? centerOf(pts) : last?.b || last?.at || last?.probe?.at;
+    if (at) moveAiCursor(author.slice(3), at, summary.length > 60 ? summary.slice(0, 57) + '…' : summary);
+  }
   emit({ ops: list, author, kind: kind || 'meta', doc: d, prev });
   return summary;
+}
+
+function centerOf(pts: Pt[]): Pt {
+  let x0 = Infinity, y0 = Infinity, x1 = -Infinity, y1 = -Infinity;
+  for (const p of pts) { x0 = Math.min(x0, p[0]); y0 = Math.min(y0, p[1]); x1 = Math.max(x1, p[0]); y1 = Math.max(y1, p[1]); }
+  return [(x0 + x1) / 2, (y0 + y1) / 2];
 }
 
 function mergeKind(a: ChangeKind | null, b: ChangeKind): ChangeKind {
@@ -369,3 +384,23 @@ export function duplicateSelection(author: Author = 'user'): string[] {
 
 /** Find a part by id in the current document. */
 export function partById(id: string): BscPart | undefined { return doc.peek().parts.find(p => p.id === id); }
+
+/** Zoom the shared view around its centre (toolbar buttons). */
+export function zoomBy(f: number) { const v = view.peek(); view.value = { zoom: Math.min(5, Math.max(0.1, v.zoom * f)), cx: v.cx, cy: v.cy, animate: true }; }
+export function zoomIn() { zoomBy(1.25); }
+export function zoomOut() { zoomBy(1 / 1.25); }
+
+/* ------------------------------------------------------------ annotations (pinned notes) */
+export interface Annotation { id: number; at: Pt; text: string; author: Author; time: number }
+/** Pinned notes on the canvas (AI `annotate`, or the user). Drawn by the editor; click a note to dismiss it. */
+export const annotations = signal<Annotation[]>([]);
+let annSeq = 0;
+/** Pin a note at a grid point. Returns its id. (The agent bridge calls this for `annotate`.) */
+export function annotate(at: Pt, text: string, author: Author = 'user'): number {
+  const a: Annotation = { id: ++annSeq, at: [at[0], at[1]], text: String(text), author, time: Date.now() };
+  annotations.value = [...annotations.peek(), a];
+  if (author.startsWith('ai:')) moveAiCursor(author.slice(3), a.at, `Note: ${a.text.length > 40 ? a.text.slice(0, 37) + '…' : a.text}`);
+  return a.id;
+}
+export function removeAnnotation(id: number) { annotations.value = annotations.peek().filter(a => a.id !== id); }
+export function clearAnnotations() { annotations.value = []; }

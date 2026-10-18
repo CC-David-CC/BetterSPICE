@@ -2,11 +2,11 @@
 import type { Pen } from './pen';
 import { grad, type SymDef } from './types';
 
-const circleBody = (glyph: (pen: Pen) => void, plusMark = true): SymDef => ({
+const circleBody = (glyph: (pen: Pen) => void, plusMark = true, upright = plusMark): SymDef => ({
   body: 32, half: 17,
   draw(pen) {
     pen.begin(); pen.circle(0, 0, 16); pen.stroke('body', 2.5);
-    glyph(pen);
+    if (upright) pen.upright(0, 0, () => glyph(pen)); else glyph(pen);
     if (plusMark) { pen.begin(); pen.M(-25, -10); pen.L(-19, -10); pen.M(-22, -13); pen.L(-22, -7); pen.stroke(0, 1.6); }
   },
 });

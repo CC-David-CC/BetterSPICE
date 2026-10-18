@@ -411,8 +411,18 @@ fn error_lines(lines: &[String]) -> Vec<String> {
         .map(|l| l.trim_start_matches("stderr ").trim_start_matches("stdout ").to_string())
         .filter(|l| {
             let lower = l.to_ascii_lowercase();
-            (lower.starts_with("error") || lower.contains(" error") || lower.contains("fatal") || lower.contains("unknown model") || lower.contains("could not find"))
-                && !lower.contains("no error")
+            let hit = lower.starts_with("error")
+                || lower.contains(" error")
+                || lower.contains("fatal")
+                || lower.contains("unknown model")
+                || lower.contains("could not find")
+                || lower.contains("timestep too small")
+                || lower.contains("singular matrix")
+                || lower.contains("no convergence")
+                || lower.contains("simulation(s) aborted")
+                || lower.contains("analysis failed")
+                || lower.contains("iteration limit reached");
+            hit && !lower.contains("no error") && !lower.contains("errors: 0")
         })
         .collect()
 }
@@ -611,6 +621,141 @@ impl Session {
     }
 }
 
+/// One result vector of an ngspice run.
+#[derive(Debug, Clone, serde::Serialize, serde::Deserialize)]
+pub struct NgSeries {
+    /// Normalised name: node voltages `V(OUT)`, branch currents `I(V1)`, others as ngspice names them
+    /// (upper case). ngspice lower-cases all names, so compare case-insensitively.
+    pub name: String,
+    /// The raw ngspice vector name (`out`, `v1#branch`).
+    pub raw: String,
+    /// "V", "A" or "" (unknown).
+    pub unit: String,
+    /// Real part (or the value of a real vector).
+    pub values: Vec<f64>,
+    /// Imaginary part, only for complex (AC) vectors.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub imag: Option<Vec<f64>>,
+}
+
+/// Every vector of an ngspice analysis as plain arrays.
+#[derive(Debug, Clone, Default, serde::Serialize, serde::Deserialize)]
+pub struct NgWaves {
+    /// "op", "tran", "ac", "dc" (from the plot name).
+    pub analysis: String,
+    /// The ngspice plot name ("tran1").
+    pub plot: String,
+    /// Scale vector name: "time", "frequency", "v-sweep"..., empty for op.
+    pub x_name: String,
+    /// Scale values (time / frequency / swept value); empty for op.
+    pub x: Vec<f64>,
+    pub series: Vec<NgSeries>,
+    /// ngspice warning lines from the run (verbatim).
+    pub warnings: Vec<String>,
+}
+
+impl NgWaves {
+    /// Find a series by normalised or raw name, case-insensitive (`V(out)`, `out`, `I(V1)`, `v1#branch`).
+    pub fn get(&self, name: &str) -> Option<&NgSeries> {
+        self.series.iter().find(|s| s.name.eq_ignore_ascii_case(name) || s.raw.eq_ignore_ascii_case(name))
+    }
+}
+
+fn normalise_vec_name(raw: &str) -> (String, String) {
+    let lower = raw.to_ascii_lowercase();
+    if let Some(dev) = lower.strip_suffix("#branch") {
+        return (format!("I({})", dev.to_ascii_uppercase()), "A".into());
+    }
+    if lower.starts_with("i(") || lower.starts_with('@') {
+        return (raw.to_ascii_uppercase(), "A".into());
+    }
+    if lower.starts_with("v(") {
+        return (raw.to_ascii_uppercase(), "V".into());
+    }
+    (format!("V({})", raw.to_ascii_uppercase()), "V".into())
+}
+
+/// Run a netlist given as one string and return **all** vectors of the resulting plot.
+///
+/// `analysis`: `None` when the netlist already holds its analysis card; otherwise a card such as
+/// `".op"`, `".tran 1u 5m"`, `".ac dec 20 1 1meg"`, `".dc V1 0 5 0.1"`, inserted before `.end`
+/// (any existing analysis cards are kept, ngspice then runs them all and the last plot is returned).
+/// Errors carry ngspice's error text verbatim (`NgError::log`, first line also in `message`).
+pub fn run_ngspice(netlist: &str, analysis: Option<&str>) -> Result<NgWaves, NgError> {
+    let ng = NgSpice::get(None)?;
+    let mut s = ng.session();
+    let mut lines: Vec<String> = netlist.lines().map(|l| l.to_string()).collect();
+    if let Some(card) = analysis {
+        let card = card.trim();
+        let card = if card.starts_with('.') { card.to_string() } else { format!(".{card}") };
+        match lines.iter().rposition(|l| l.trim().eq_ignore_ascii_case(".end")) {
+            Some(i) => lines.insert(i, card),
+            None => lines.push(card),
+        }
+    }
+    s.load_netlist(&lines)?;
+    s.take_output();
+    s.ng.raw_command("run")?;
+    let out = s.take_output();
+    let errs = error_lines(&out);
+    if !errs.is_empty() {
+        return Err(NgError {
+            code: "NG_RUN",
+            message: format!("ngspice simulation failed: {}", errs.join(" | ")),
+            fix: "Check the device or node named in the ngspice message; for transients try a smaller max step or .options method=gear.".into(),
+            log: errs,
+        });
+    }
+    let warnings: Vec<String> = out
+        .iter()
+        .map(|l| l.trim_start_matches("stderr ").trim_start_matches("stdout ").to_string())
+        .filter(|l| l.to_ascii_lowercase().contains("warning"))
+        .collect();
+    let plot = s.current_plot();
+    let names = s.vector_names(Some(&plot));
+    if names.is_empty() {
+        return Err(err(
+            "NG_RUN",
+            format!("ngspice produced no result vectors (plot `{plot}`); the netlist has no analysis card."),
+            "Add .op, .tran, .ac or .dc to the netlist or pass the analysis argument.",
+        ));
+    }
+    let lower_plot = plot.to_ascii_lowercase();
+    let analysis = ["tran", "ac", "dc", "op", "noise", "tf"]
+        .iter()
+        .find(|a| lower_plot.starts_with(**a))
+        .map(|a| a.to_string())
+        .unwrap_or_else(|| lower_plot.trim_end_matches(|c: char| c.is_ascii_digit()).to_string());
+    let scale = ["time", "frequency"]
+        .iter()
+        .map(|s| s.to_string())
+        .find(|n| names.iter().any(|v| v.eq_ignore_ascii_case(n)))
+        .or_else(|| names.iter().find(|v| v.to_ascii_lowercase().ends_with("-sweep")).cloned())
+        .unwrap_or_default();
+    let mut w = NgWaves { analysis, plot: plot.clone(), x_name: scale.clone(), warnings, ..Default::default() };
+    if !scale.is_empty() {
+        w.x = s.vector_complex(&format!("{plot}.{scale}"))?.into_iter().map(|(re, _)| re).collect();
+    }
+    let mut sorted = names.clone();
+    sorted.sort();
+    for raw in sorted {
+        if raw.eq_ignore_ascii_case(&scale) {
+            continue;
+        }
+        let data = s.vector_complex(&format!("{plot}.{raw}"))?;
+        let complex = data.iter().any(|(_, im)| *im != 0.0) || w.analysis == "ac";
+        let (name, unit) = normalise_vec_name(&raw);
+        w.series.push(NgSeries {
+            name,
+            raw: raw.clone(),
+            unit,
+            values: data.iter().map(|(re, _)| *re).collect(),
+            imag: if complex { Some(data.iter().map(|(_, im)| *im).collect()) } else { None },
+        });
+    }
+    Ok(w)
+}
+
 /// Convenience: load a netlist, run it in the foreground, return the requested vectors
 /// (all vectors of the result plot when `vectors` is empty).
 pub fn run_netlist(netlist: &str, vectors: &[&str]) -> Result<Vec<(String, Vec<f64>)>, NgError> {
@@ -654,6 +799,46 @@ mod tests {
         }
         let last = *v.last().unwrap();
         assert!((last - (1.0 - (-5.0f64).exp())).abs() < 0.01, "final {last}");
+    }
+
+    const DIVIDER: &str = "* divider + rc\nV1 in 0 DC 10 AC 1\nR1 in out 1k\nR2 out 0 3k\nC1 out 0 1u\n.end";
+
+    #[test]
+    fn run_ngspice_op_tran_ac() {
+        if !available() {
+            return;
+        }
+        let op = run_ngspice(DIVIDER, Some(".op")).unwrap_or_else(|e| panic!("{e}"));
+        assert_eq!(op.analysis, "op");
+        assert!(op.x.is_empty());
+        let vout = op.get("V(OUT)").expect("V(OUT)").values[0];
+        assert!((vout - 7.5).abs() < 1e-9, "{vout}");
+        let i = op.get("I(V1)").expect("I(V1)").values[0];
+        assert!((i + 10.0 / 4000.0).abs() < 1e-12, "{i}");
+
+        let tr = run_ngspice(DIVIDER, Some("tran 10u 2m")).unwrap();
+        assert_eq!(tr.analysis, "tran");
+        assert_eq!(tr.x_name, "time");
+        assert_eq!(tr.x.len(), tr.get("v(out)").unwrap().values.len());
+
+        let ac = run_ngspice(DIVIDER, Some(".ac dec 10 1 1meg")).unwrap();
+        assert_eq!(ac.analysis, "ac");
+        assert_eq!(ac.x_name, "frequency");
+        let s = ac.get("V(OUT)").unwrap();
+        // low frequency: |H| = 0.75; pole at 1/(2 pi (1k||3k) 1u) = 212 Hz
+        let mag0 = (s.values[0].powi(2) + s.imag.as_ref().unwrap()[0].powi(2)).sqrt();
+        assert!((mag0 - 0.75).abs() < 1e-3, "{mag0}");
+    }
+
+    #[test]
+    fn run_ngspice_error_is_verbatim() {
+        if !available() {
+            return;
+        }
+        let e = run_ngspice("* bad\nV1 in 0 DC 1\nR1 in out 1k\nX1 out 0 NOSUCHSUB\n.end", Some(".op")).unwrap_err();
+        assert!(!e.log.is_empty(), "{e}");
+        assert!(e.message.to_ascii_lowercase().contains("nosuchsub"), "{e}");
+        eprintln!("verbatim: {e}");
     }
 
     #[test]
