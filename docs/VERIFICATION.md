@@ -163,7 +163,7 @@ vref ±0.0 %, timer555 ±1.2 %. EXT_MODELS.md reference checks (closed forms or 
 tcouple, xtal, bridge, mov, inamp, mult, dcmotor, relay (coil current and contact time), solar,
 photodiode, led_rgb, lamp, digipot, charger; opto 0.33 %; timer556 1.2 %; audioamp 2.5 %; fuse 3.3 %
 (hot-resistance effect); boostic:async 8.8 %; darr:uln2003 14 % (F14); ota 78 % (F15). The full list with
-values is in verification/FINDINGS.md ("Approximate class"). Controller ICs (`pwmctl`) have no engine model yet and no reference here.
+values is in verification/FINDINGS.md ("Approximate class"). Controllers: pwmctl:vmode (fsw, dmax) and supervisor:reset (delay) exact to 0.01 %, gatedrv:low 6.3 % (tpd plus the output edge).
 
 ## Reports
 
