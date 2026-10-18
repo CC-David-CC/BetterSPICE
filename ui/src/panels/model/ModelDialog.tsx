@@ -109,7 +109,11 @@ function LibraryTab({ part }: { part: Part }) {
 
 function QuickTab({ part, kind }: { part: Part; kind: QuickKind }) {
   const fields = QUICK[kind];
-  const [vals, setVals] = useState<Record<string, string>>(() => Object.fromEntries(fields.map(f => [f.key, String(f.def)])));
+  const [vals, setVals] = useState<Record<string, string>>(() => {
+    const j = typeof part.p?.model === 'string' ? partDocs.get(part.p.model) : undefined;
+    const fromPart = j ? fieldsFromBspart(j, kind) : {};
+    return Object.fromEntries(fields.map(f => [f.key, String(fromPart[f.key] ?? f.def)]));
+  });
   const [fit, setFit] = useState<{ params: Record<string, number>; source: 'wasm' | 'local' } | null>(null);
   const nums = useMemo(() => Object.fromEntries(Object.entries(vals).map(([k, v]) => [k, parseEng(v)]).filter(([, v]) => isFinite(v as number))) as Record<string, number>, [vals]);
   useEffect(() => { let live = true; quickModel(kind, nums).then(r => { if (live) setFit(r); }); return () => { live = false; }; }, [nums, kind]);
