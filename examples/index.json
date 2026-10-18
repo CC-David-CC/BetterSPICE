@@ -2110,5 +2110,101 @@
     "name": "Edge detectors (rising, falling, both)",
     "description": "Comparing a signal with a slightly delayed copy of itself finds its edges: AND with the inverted delayed copy pulses on rising edges, AND of the inverted signal with the delayed copy pulses on falling edges, XOR pulses on both. The 1 µs delay sets the pulse width. A 5 kHz square wave is the input.",
     "file": "pll-and-clocking/edge-detector-xor-delay.bsc"
+  },
+  {
+    "category": "Control systems",
+    "family": "mcu",
+    "slug": "pid-temperature-controller",
+    "name": "PID temperature controller with a thermal model",
+    "description": "A PID block holds a heated body at the setpoint. The plant is an electrical model of a heater and a thermal mass: heater drive through 1 kΩ into a 10 µF heat capacity that leaks to ambient through 1 kΩ, time constant 5 ms (the time scale is compressed). The setpoint steps from 1 V to 2 V; the integral term removes the error left by the proportional part.",
+    "file": "control-systems/pid-temperature-controller.bsc"
+  },
+  {
+    "category": "Control systems",
+    "family": "mcu",
+    "slug": "bang-bang-thermostat-hysteresis",
+    "name": "Bang-bang thermostat with hysteresis",
+    "description": "The simplest controller: a comparator with hysteresis switches the heater fully on when the temperature falls below the setpoint minus half the hysteresis and fully off above it. The temperature never settles but cycles inside a band around 1.5 V (a limit cycle), and the heater duty cycle adjusts itself to the heat loss.",
+    "file": "control-systems/bang-bang-thermostat-hysteresis.bsc"
+  },
+  {
+    "category": "Control systems",
+    "family": "mcu",
+    "slug": "p-vs-pi-control-steady-state-error",
+    "name": "Proportional vs PI control: steady-state error",
+    "description": "Two identical heated bodies, one with a P-only controller (kp = 4) and one with PI. A proportional controller needs an error to produce any output, so it settles short of the 1.5 V setpoint (TP stops at 1.0 V, a one-third error for this plant). Adding the integral term makes TPI creep up until the error is exactly zero.",
+    "file": "control-systems/p-vs-pi-control-steady-state-error.bsc"
+  },
+  {
+    "category": "Control systems",
+    "family": "mcu",
+    "slug": "cruise-control-pid-disturbance",
+    "name": "Cruise control with a hill disturbance",
+    "description": "The vehicle is a first-order lag: throttle drive and the hill force both act on the speed node through 1 kΩ, drag leaks through 2 kΩ. The PI controller holds the 1.2 V speed setpoint; when the hill starts at 100 ms the speed dips and the integrator raises the throttle until the speed is back on target.",
+    "file": "control-systems/cruise-control-pid-disturbance.bsc"
+  },
+  {
+    "category": "Control systems",
+    "family": "mcu",
+    "slug": "tank-level-on-off-control",
+    "name": "Tank level control with a hysteresis pump controller",
+    "description": "The tank level is the voltage on a capacitor: the pump charges it through 10 kΩ, a drain resistor discharges it. A comparator with hysteresis starts the pump below 1.75 V and stops it above 2.25 V, so the level saws up and down inside the dead band instead of the pump chattering on and off at the setpoint.",
+    "file": "control-systems/tank-level-on-off-control.bsc"
+  },
+  {
+    "category": "Control systems",
+    "family": "mcu",
+    "slug": "fir-moving-average-filter",
+    "name": "FIR moving-average filter block",
+    "description": "A 5-tap moving-average filter (each tap 0.2, sampled at 1 kHz) averages the last five samples: it smooths the 300 Hz interference riding on a 20 Hz square wave to about a quarter of its size while the square wave only gets slightly slower edges (five samples). The simplest digital low-pass filter.",
+    "file": "control-systems/fir-moving-average-filter.bsc"
+  },
+  {
+    "category": "Control systems",
+    "family": "mcu",
+    "slug": "iir-low-pass-filter-block",
+    "name": "IIR low-pass filter block (digital first-order)",
+    "description": "The digital equivalent of an RC filter: y[n] = 0.1·x[n] + 0.9·y[n−1] at 1 kHz sampling, a time constant of about ten samples (10 ms). The 10 Hz square wave with a 200 Hz interferer comes out smoothed with an exponential response, using only one multiplication per sample.",
+    "file": "control-systems/iir-low-pass-filter-block.bsc"
+  },
+  {
+    "category": "Control systems",
+    "family": "mcu",
+    "slug": "biquad-notch-50hz",
+    "name": "Digital notch filter against 50 Hz hum",
+    "description": "A 10 Hz signal is contaminated by 50 Hz mains hum of the same size. A biquad (second-order IIR) notch filter sampled at 1 kHz has zeros on the unit circle at 50 Hz and poles just inside: it removes the hum and leaves the 10 Hz signal almost untouched. The same structure with other coefficients makes low-pass, high-pass and band-pass sections.",
+    "file": "control-systems/biquad-notch-50hz.bsc"
+  },
+  {
+    "category": "Control systems",
+    "family": "mcu",
+    "slug": "step-response-ziegler-nichols",
+    "name": "Plant step response for Ziegler-Nichols tuning",
+    "description": "Before tuning a controller you measure the plant: three buffered RC lags (5 ms each) model a heater with sensor delay. The open-loop 2 V step gives the S-shaped curve whose tangent at the inflection point yields the delay L and the time T used by the Ziegler-Nichols rules (Kp = 1.2·T/(K·L) for a PID).",
+    "file": "control-systems/step-response-ziegler-nichols.bsc"
+  },
+  {
+    "category": "Control systems",
+    "family": "mcu",
+    "slug": "lead-compensator-network",
+    "name": "Passive lead compensator",
+    "description": "A resistor in parallel with a capacitor in series with a second resistor to ground gives a lead network: H(s) = R2/(R1+R2) · (1 + sR1C)/(1 + sC·R1R2/(R1+R2)), a zero at 1 kHz and a pole at 10 kHz. In the AC analysis the phase rises by up to 55° around 3 kHz while the gain climbs 20 dB, the phase boost a control loop uses to gain stability margin. Run the AC sweep to see the Bode plot.",
+    "file": "control-systems/lead-compensator-network.bsc"
+  },
+  {
+    "category": "Control systems",
+    "family": "mcu",
+    "slug": "fan-speed-temperature-control",
+    "name": "Temperature-controlled fan with PWM",
+    "description": "A controller reads an LM35-style temperature sensor (10 mV per degree, simulated here by a ramp from 25 to 60 degrees) and sets a 25 kHz PWM duty from 20 % at 30 degrees up to 100 % at 50 degrees. A low-side MOSFET with a flyback diode drives the 12 V fan: it speeds up as the temperature climbs.",
+    "file": "control-systems/fan-speed-temperature-control.bsc"
+  },
+  {
+    "category": "Control systems",
+    "family": "mcu",
+    "slug": "servo-position-loop",
+    "name": "Position servo loop (integrator plant)",
+    "description": "A motor driving a load is a speed lag followed by an integrator (position is the integral of speed). A proportional position controller closes the loop: when the setpoint jumps from 1 V to 3 V the position follows in a slightly under-damped step and settles on the target without steady-state error, because the plant itself integrates.",
+    "file": "control-systems/servo-position-loop.bsc"
   }
 ]

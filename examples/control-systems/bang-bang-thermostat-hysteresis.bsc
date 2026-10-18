@@ -1,0 +1,47 @@
+{
+  "bsc": 1,
+  "name": "Bang-bang thermostat with hysteresis",
+  "category": "Control systems",
+  "description": "The simplest controller: a comparator with hysteresis switches the heater fully on when the temperature falls below the setpoint minus half the hysteresis and fully off above it. The temperature never settles but cycles inside a band around 1.5 V (a limit cycle), and the heater duty cycle adjusts itself to the heat loss.",
+  "sim": {"dt":0.00002,"speed":0.012,"vRange":5,"simulate":{"stop":0.12,"maxStep":0.00005}},
+  "parts": [
+    {"id":"VSP","type":"vdc","pins":[[3,4],[3,8]],"p":{"v":1.5}},
+    {"id":"VS","type":"vdc","pins":[[9,4],[9,8]],"p":{"v":5}},
+    {"id":"U1","type":"comparator","pins":[[21,19],[21,17],[27,18],[24,16],[24,20]],"p":{"hyst":0.2,"tpd":0.000001}},
+    {"id":"RUP","type":"res","pins":[[38,18],[44,18]],"p":{"r":1000}},
+    {"id":"CP","type":"cap","pins":[[46,18],[46,22]],"p":{"c":0.00001}},
+    {"id":"RLP","type":"res","pins":[[52,18],[52,22]],"p":{"r":1000}},
+    {"id":"RD1","type":"res","pins":[[36,8],[39,8]],"p":{"r":1000}},
+    {"id":"D1","type":"led","pins":[[39,8],[43,8]],"p":{"color":"red"}},
+    {"id":"GND1","type":"gnd","pins":[[3,9]]},
+    {"id":"GND2","type":"gnd","pins":[[9,9]]},
+    {"id":"GND3","type":"gnd","pins":[[25,21]]},
+    {"id":"GND4","type":"gnd","pins":[[46,23]]},
+    {"id":"GND5","type":"gnd","pins":[[52,23]]},
+    {"id":"GND6","type":"gnd","pins":[[44,9]]}
+  ],
+  "wires": [
+    [3,2,3,4], [19,19,21,19], [3,8,3,9], [9,8,9,9], [24,20,25,20], [25,20,25,21],
+    [46,22,46,23], [52,22,52,23], [43,8,44,8], [44,8,44,9], [9,2,9,4], [24,16,26,16],
+    [19,17,21,17], [44,18,46,18], [46,16,46,18], [52,16,52,18], [27,18,29,18], [36,18,38,18],
+    [34,8,36,8]
+  ],
+  "labels": [
+    {"name":"SP","at":[3,2]},
+    {"name":"SP","at":[19,19]},
+    {"name":"VCC","at":[9,2]},
+    {"name":"VCC","at":[26,16]},
+    {"name":"T","at":[19,17]},
+    {"name":"T","at":[46,18]},
+    {"name":"T","at":[46,16]},
+    {"name":"T","at":[52,16]},
+    {"name":"HEAT","at":[29,18]},
+    {"name":"HEAT","at":[36,18]},
+    {"name":"HEAT","at":[34,8]}
+  ],
+  "probes": [
+    {"label":"SP","kind":"v","at":[3,2]},
+    {"label":"T","kind":"v","at":[19,17]},
+    {"label":"HEAT","kind":"v","at":[29,18]}
+  ]
+}

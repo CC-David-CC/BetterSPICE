@@ -57,6 +57,12 @@ class Run {
     if (n >= 2 ** ins.length && seen.size < 2 ** ins.length) bad.push(`only ${seen.size} of ${2 ** ins.length} input combinations occurred`);
     return bad.slice(0, 6);
   }
+  /** time-weighted fraction of [t0, t1] in which `net` is above thr (PWM duty) */
+  duty(net, t0, t1, thr = 2.5) {
+    const x = this.get(net), T = this.time; let hi = 0, tot = 0;
+    for (let i = 1; i < T.length; i++) { const a = Math.max(T[i - 1], t0), b = Math.min(T[i], t1); if (b <= a) continue; const d = b - a; tot += d; if (x[i - 1] > thr && x[i] > thr) hi += d; else if ((x[i - 1] > thr) !== (x[i] > thr)) hi += d / 2; }
+    return tot ? hi / tot : 0;
+  }
   /** crossing times of `net` through thr (dir 'rise' | 'fall' | 'both') */
   edges(net, dir = 'rise', thr = 2.5) {
     const x = this.get(net), T = this.time, out = [];

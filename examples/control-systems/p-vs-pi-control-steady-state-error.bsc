@@ -1,0 +1,49 @@
+{
+  "bsc": 1,
+  "name": "Proportional vs PI control: steady-state error",
+  "category": "Control systems",
+  "description": "Two identical heated bodies, one with a P-only controller (kp = 4) and one with PI. A proportional controller needs an error to produce any output, so it settles short of the 1.5 V setpoint (TP stops at 1.0 V, a one-third error for this plant). Adding the integral term makes TPI creep up until the error is exactly zero.",
+  "sim": {"dt":0.00002,"speed":0.01,"vRange":5,"simulate":{"stop":0.1,"maxStep":0.00005}},
+  "parts": [
+    {"id":"VS","type":"vdc","pins":[[3,4],[3,8]],"p":{"v":1.5}},
+    {"id":"U1","type":"pid","pins":[[23,15],[23,17],[29,16],[26,21]],"p":{"kd":0,"fs":2000,"out_min":0,"out_max":5,"kp":4,"ki":0}},
+    {"id":"RUA","type":"res","pins":[[38,16],[44,16]],"p":{"r":1000}},
+    {"id":"CA","type":"cap","pins":[[46,16],[46,20]],"p":{"c":0.00001}},
+    {"id":"RLA","type":"res","pins":[[52,16],[52,20]],"p":{"r":1000}},
+    {"id":"U2","type":"pid","pins":[[23,35],[23,37],[29,36],[26,41]],"p":{"kd":0,"fs":2000,"out_min":0,"out_max":5,"kp":4,"ki":400}},
+    {"id":"RUB","type":"res","pins":[[38,36],[44,36]],"p":{"r":1000}},
+    {"id":"CB","type":"cap","pins":[[46,36],[46,40]],"p":{"c":0.00001}},
+    {"id":"RLB","type":"res","pins":[[52,36],[52,40]],"p":{"r":1000}},
+    {"id":"GND1","type":"gnd","pins":[[3,9]]},
+    {"id":"GND2","type":"gnd","pins":[[26,22]]},
+    {"id":"GND3","type":"gnd","pins":[[46,21]]},
+    {"id":"GND4","type":"gnd","pins":[[52,21]]},
+    {"id":"GND5","type":"gnd","pins":[[26,42]]},
+    {"id":"GND6","type":"gnd","pins":[[46,41]]},
+    {"id":"GND7","type":"gnd","pins":[[52,41]]}
+  ],
+  "wires": [
+    [29,16,38,16], [29,36,38,36], [3,2,3,4], [21,17,23,17], [21,37,23,37], [3,8,3,9],
+    [26,21,26,22], [46,20,46,21], [52,20,52,21], [26,41,26,42], [46,40,46,41], [52,40,52,41],
+    [21,15,23,15], [44,16,46,16], [46,14,46,16], [52,14,52,16], [21,35,23,35], [44,36,46,36],
+    [46,34,46,36], [52,34,52,36]
+  ],
+  "labels": [
+    {"name":"SP","at":[3,2]},
+    {"name":"SP","at":[21,17]},
+    {"name":"SP","at":[21,37]},
+    {"name":"TP","at":[21,15]},
+    {"name":"TP","at":[46,16]},
+    {"name":"TP","at":[46,14]},
+    {"name":"TP","at":[52,14]},
+    {"name":"TI","at":[21,35]},
+    {"name":"TI","at":[46,36]},
+    {"name":"TI","at":[46,34]},
+    {"name":"TI","at":[52,34]}
+  ],
+  "probes": [
+    {"label":"SP","kind":"v","at":[3,2]},
+    {"label":"TP","kind":"v","at":[21,15]},
+    {"label":"TI","kind":"v","at":[21,35]}
+  ]
+}

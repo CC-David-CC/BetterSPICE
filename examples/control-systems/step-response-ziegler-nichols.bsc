@@ -1,0 +1,49 @@
+{
+  "bsc": 1,
+  "name": "Plant step response for Ziegler-Nichols tuning",
+  "category": "Control systems",
+  "description": "Before tuning a controller you measure the plant: three buffered RC lags (5 ms each) model a heater with sensor delay. The open-loop 2 V step gives the S-shaped curve whose tangent at the inflection point yields the delay L and the time T used by the Ziegler-Nichols rules (Kp = 1.2·T/(K·L) for a PID).",
+  "sim": {"dt":0.00004,"speed":0.008,"vRange":5,"simulate":{"stop":0.08,"maxStep":0.0001}},
+  "parts": [
+    {"id":"VS","type":"vpwl","pins":[[3,4],[3,8]],"p":{"points":[[0,0],[0.005,0],[0.005001,2],[0.08,2]]}},
+    {"id":"RA","type":"res","pins":[[20,14],[26,14]],"p":{"r":5000}},
+    {"id":"CA","type":"cap","pins":[[28,14],[28,18]],"p":{"c":0.000001}},
+    {"id":"EA","type":"vcvs","pins":[[38,26],[38,30],[36,27],[36,29]],"p":{"gain":1}},
+    {"id":"RB","type":"res","pins":[[42,14],[48,14]],"p":{"r":5000}},
+    {"id":"CB","type":"cap","pins":[[50,14],[50,18]],"p":{"c":0.000001}},
+    {"id":"EB","type":"vcvs","pins":[[60,26],[60,30],[58,27],[58,29]],"p":{"gain":1}},
+    {"id":"RC","type":"res","pins":[[64,14],[70,14]],"p":{"r":5000}},
+    {"id":"CC","type":"cap","pins":[[72,14],[72,18]],"p":{"c":0.000001}},
+    {"id":"GND1","type":"gnd","pins":[[3,9]]},
+    {"id":"GND2","type":"gnd","pins":[[28,19]]},
+    {"id":"GND3","type":"gnd","pins":[[38,31]]},
+    {"id":"GND4","type":"gnd","pins":[[35,30]]},
+    {"id":"GND5","type":"gnd","pins":[[50,19]]},
+    {"id":"GND6","type":"gnd","pins":[[60,31]]},
+    {"id":"GND7","type":"gnd","pins":[[57,30]]},
+    {"id":"GND8","type":"gnd","pins":[[72,19]]}
+  ],
+  "wires": [
+    [38,26,42,26], [42,14,42,26], [60,26,64,26], [64,14,64,26], [70,14,72,14], [3,2,3,4],
+    [18,14,20,14], [3,8,3,9], [28,18,28,19], [38,30,38,31], [35,29,36,29], [35,29,35,30],
+    [50,18,50,19], [60,30,60,31], [57,29,58,29], [57,29,57,30], [72,18,72,19], [26,14,28,14],
+    [28,12,28,14], [34,27,36,27], [48,14,50,14], [50,12,50,14], [56,27,58,27]
+  ],
+  "labels": [
+    {"name":"S3","at":[70,14]},
+    {"name":"STEP","at":[3,2]},
+    {"name":"STEP","at":[18,14]},
+    {"name":"S1","at":[28,14]},
+    {"name":"S1","at":[28,12]},
+    {"name":"S1","at":[34,27]},
+    {"name":"S2","at":[50,14]},
+    {"name":"S2","at":[50,12]},
+    {"name":"S2","at":[56,27]}
+  ],
+  "probes": [
+    {"label":"STEP","kind":"v","at":[3,2]},
+    {"label":"S1","kind":"v","at":[28,14]},
+    {"label":"S2","kind":"v","at":[50,14]},
+    {"label":"S3","kind":"v","at":[70,14]}
+  ]
+}

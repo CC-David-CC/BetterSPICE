@@ -1,0 +1,47 @@
+{
+  "bsc": 1,
+  "name": "Tank level control with a hysteresis pump controller",
+  "category": "Control systems",
+  "description": "The tank level is the voltage on a capacitor: the pump charges it through 10 kΩ, a drain resistor discharges it. A comparator with hysteresis starts the pump below 1.75 V and stops it above 2.25 V, so the level saws up and down inside the dead band instead of the pump chattering on and off at the setpoint.",
+  "sim": {"dt":0.0001,"speed":0.06,"vRange":5,"simulate":{"stop":0.6,"maxStep":0.00025}},
+  "parts": [
+    {"id":"VSP","type":"vdc","pins":[[3,4],[3,8]],"p":{"v":2}},
+    {"id":"VS","type":"vdc","pins":[[9,4],[9,8]],"p":{"v":5}},
+    {"id":"U1","type":"comparator","pins":[[21,19],[21,17],[27,18],[24,16],[24,20]],"p":{"hyst":0.5,"tpd":0.000001}},
+    {"id":"RP","type":"res","pins":[[38,18],[44,18]],"p":{"r":10000}},
+    {"id":"C1","type":"cap","pins":[[46,18],[46,22]],"p":{"c":0.00001}},
+    {"id":"RD","type":"res","pins":[[52,18],[52,22]],"p":{"r":20000}},
+    {"id":"RD1","type":"res","pins":[[36,8],[39,8]],"p":{"r":1000}},
+    {"id":"D1","type":"led","pins":[[39,8],[43,8]],"p":{"color":"blue"}},
+    {"id":"GND1","type":"gnd","pins":[[3,9]]},
+    {"id":"GND2","type":"gnd","pins":[[9,9]]},
+    {"id":"GND3","type":"gnd","pins":[[25,21]]},
+    {"id":"GND4","type":"gnd","pins":[[46,23]]},
+    {"id":"GND5","type":"gnd","pins":[[52,23]]},
+    {"id":"GND6","type":"gnd","pins":[[44,9]]}
+  ],
+  "wires": [
+    [3,2,3,4], [19,19,21,19], [3,8,3,9], [9,8,9,9], [24,20,25,20], [25,20,25,21],
+    [46,22,46,23], [52,22,52,23], [43,8,44,8], [44,8,44,9], [9,2,9,4], [24,16,26,16],
+    [19,17,21,17], [44,18,46,18], [46,16,46,18], [52,16,52,18], [27,18,29,18], [36,18,38,18],
+    [34,8,36,8]
+  ],
+  "labels": [
+    {"name":"SP","at":[3,2]},
+    {"name":"SP","at":[19,19]},
+    {"name":"VCC","at":[9,2]},
+    {"name":"VCC","at":[26,16]},
+    {"name":"LEVEL","at":[19,17]},
+    {"name":"LEVEL","at":[46,18]},
+    {"name":"LEVEL","at":[46,16]},
+    {"name":"LEVEL","at":[52,16]},
+    {"name":"PUMP","at":[29,18]},
+    {"name":"PUMP","at":[36,18]},
+    {"name":"PUMP","at":[34,8]}
+  ],
+  "probes": [
+    {"label":"SP","kind":"v","at":[3,2]},
+    {"label":"LEVEL","kind":"v","at":[19,17]},
+    {"label":"PUMP","kind":"v","at":[29,18]}
+  ]
+}
