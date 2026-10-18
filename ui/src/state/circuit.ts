@@ -642,3 +642,15 @@ export function closeTab(id: number) {
     docs.value = rest;
   }
 }
+
+/* ------------------------------------------------------------ cross-probing (Analysis view) */
+/** Set true by the shell while the Analysis view is shown: canvas clicks then request traces instead of selecting. */
+export const crossProbe = signal(false);
+/**
+ * A trace request from the canvas: kind 'v' with `net` (flat net name: label/power/global name with sheet prefix,
+ * or "N@x,y" for unnamed nets, x,y = a grid point of the net in the open sheet) and `at`; or kind 'i' with `part`
+ * (flat part id, e.g. "S1/R3"). `label` is a ready-made trace name.
+ */
+export const probeRequest = signal<{ kind: 'v' | 'i'; net?: string; at?: Pt; part?: string; label: string; t: number } | null>(null);
+/** Net or part to emphasise on the canvas while its trace is hovered in the waveform viewer (same naming as probeRequest). */
+export const netHighlight = signal<{ net?: string; at?: Pt; part?: string } | null>(null);

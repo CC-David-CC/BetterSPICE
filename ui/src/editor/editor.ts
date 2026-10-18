@@ -11,6 +11,7 @@ import { openFile, saveFile, isDesktop } from './file';
 import { readText } from '../agent/desktop';
 import { applyOp, wireId, labelId, isWireId, parseWireId } from './docops';
 import { layoutExtras, drawGraphics, drawConnectors, hitExtras, type ExtraTheme } from './extras';
+import { pathPrefix } from './flatten';
 import { CanvasPen, CATALOG, drawSymbol, ledRgb, placePins, type CanvasTheme } from './symbols/index';
 import { buildGeometry, partGeom, distSeg, G, LABEL_LINE, type Geometry, type PartGeom, type Rect } from './geometry';
 
@@ -148,7 +149,8 @@ export class Editor {
     this.disposers.push(() => mo.disconnect());
     this.bind();
     // react to state
-    this.disposers.push(effect(() => { C.annotations.value; this.markDirty(); }));
+    this.disposers.push(effect(() => { C.annotations.value; C.netHighlight.value; this.markDirty(); }));
+    this.disposers.push(effect(() => { if (C.crossProbe.value) this.canvas.title = 'Click a net or part to add its trace'; else this.canvas.removeAttribute('title'); }));
     this.crumbs = document.createElement('div');
     this.crumbs.className = 'bs-crumbs';
     host.appendChild(this.crumbs);
@@ -473,6 +475,34 @@ export class Editor {
     };
     for (const id of sel) { mark(id, true); marked.add(id); }
     if (this.hover && !marked.has(this.hover) && !this.drag) mark(this.hover, false);
+
+    // net / part emphasised from the waveform viewer (trace hover)
+    const nh = C.netHighlight.peek();
+    if (nh) {
+      let net: number | undefined;
+      if (nh.at) net = topo.netOf.get(pkey(nh.at[0], nh.at[1]));
+      if (net === undefined && nh.net) {
+        const prefix = pathPrefix(C.sheetPath.peek());
+        const local = nh.net.startsWith(prefix) ? nh.net.slice(prefix.length) : nh.net;
+        const pm = /^N@(-?\d+),(-?\d+)$/.exec(local);
+        if (pm) net = topo.netOf.get(pkey(+pm[1], +pm[2]));
+        else if (local === '0') net = 0;
+        else for (const [n, name] of topo.netNames) if (name === local) { net = n; break; }
+      }
+      ctx.strokeStyle = T.accent; ctx.globalAlpha = 0.45; ctx.lineWidth = 9; ctx.lineCap = 'round';
+      if (net !== undefined) {
+        ctx.beginPath();
+        doc.wires.forEach((w, i) => { if (topo.wireNet[i] === net) { ctx.moveTo(w[0] * G, w[1] * G); ctx.lineTo(w[2] * G, w[3] * G); } });
+        ctx.stroke();
+        for (const [k, n] of topo.netOf) if (n === net) { const [x, y] = k.split(',').map(Number); ctx.beginPath(); ctx.arc(x * G, y * G, 6, 0, 6.2832); ctx.fillStyle = T.accent; ctx.fill(); }
+      }
+      if (nh.part) {
+        const prefix = pathPrefix(C.sheetPath.peek());
+        const g = geo.byId.get(nh.part.startsWith(prefix) ? nh.part.slice(prefix.length) : nh.part);
+        if (g) { ctx.lineWidth = 3; ctx.strokeRect(g.hit[0] - 8, g.hit[1] - 8, g.hit[2] - g.hit[0] + 16, g.hit[3] - g.hit[1] + 16); }
+      }
+      ctx.globalAlpha = 1; ctx.lineCap = 'square';
+    }
 
     // wires, batched by colour
     const groups = new Map<string, number[]>();
@@ -1008,6 +1038,8 @@ export class Editor {
       if (name) C.applyOps({ op: 'label', name, at });
       return;
     }
+    // Analysis view: clicks request traces (cross-probing) instead of selecting
+    if (C.crossProbe.peek()) { this.crossProbeAt(sx, sy); return; }
     // select tool: clicking a diagnostic marker highlights what it names
     if (this.hoverDiag) { const d = this.hoverDiag; C.highlight(d.parts, d.at, d.code); C.select(d.parts.filter(id => C.doc.peek().parts.some(p => p.id === id))); return; }
     // clicking a pinned note dismisses it
@@ -1203,6 +1235,37 @@ export class Editor {
     if (hit && !isWireId(hit) && !hit.startsWith('p:') && !hit.startsWith('gr:') && !/^(pw|g|po):/.test(hit)) openModelDialog(hit, 'library');
   }
 
+  /** Flat net name of grid point p in the open sheet (see probeRequest). */
+  netNameAt(p: Pt): string {
+    const topo = C.topology.peek(), d = C.doc.peek();
+    const n = topo.netOf.get(pkey(p[0], p[1]));
+    const prefix = pathPrefix(C.sheetPath.peek());
+    const nm = n !== undefined ? topo.netNames.get(n) : undefined;
+    if (nm) return (d.power || []).some(x => x.net === nm) || (d.globals || []).some(x => x.name === nm) ? nm : prefix + nm;
+    if (n === 0 && topo.hasGround) return '0';
+    return `${prefix}N@${p[0]},${p[1]}`;
+  }
+  crossProbeAt(sx: number, sy: number) {
+    const hit = this.hitTest(sx, sy, true);
+    if (!hit) return;
+    const [wx, wy] = this.toWorld(sx, sy);
+    const prefix = pathPrefix(C.sheetPath.peek());
+    const reqV = (at: Pt) => { const net = this.netNameAt(at); C.probeRequest.value = { kind: 'v', net, at, label: 'V ' + net.replace(/N@.*/, 'N(' + at.join(',') + ')'), t: Date.now() }; };
+    if (isWireId(hit)) {
+      // name the net by a wire endpoint (a real connection point of the netlist)
+      const w = parseWireId(hit)!;
+      reqV([w[0], w[1]]);
+      return;
+    }
+    const m = /^(l|pw|g|po):.*@(-?\d+),(-?\d+)$/.exec(hit);
+    if (m) { reqV([+m[2], +m[3]]); return; }
+    const part = C.doc.peek().parts.find(p => p.id === hit);
+    if (!part) return;
+    const near = part.pins.findIndex(q => Math.hypot(wx - q[0] * G, wy - q[1] * G) < 10);
+    if (near >= 0 || part.pins.length !== 2) { reqV(part.pins[Math.max(0, near)]); return; }
+    C.probeRequest.value = { kind: 'i', part: prefix + part.id, label: 'I ' + prefix + part.id, t: Date.now() };
+  }
+
   probeAt(sx: number, sy: number) {
     const hit = this.hitTest(sx, sy, true);
     const [wx, wy] = this.toWorld(sx, sy);
@@ -1281,7 +1344,7 @@ export class Editor {
       C.tool.value = k === 'r' ? { ...t, rot: (t.rot + 1) & 3 } : { ...t, mirror: !t.mirror };
       return handled();
     }
-    if (k === 'f') { this.fit(true); return handled(); }
+    if (k === 'f' && !e.shiftKey) { this.fit(true); return handled(); }
     if ((k === 'ArrowLeft' || k === 'ArrowRight' || k === 'ArrowUp' || k === 'ArrowDown') && C.selection.peek().length && t.kind === 'select') {
       const step = e.shiftKey ? 5 : 1;
       const dx = k === 'ArrowLeft' ? -step : k === 'ArrowRight' ? step : 0, dy = k === 'ArrowUp' ? -step : k === 'ArrowDown' ? step : 0;
@@ -1291,6 +1354,7 @@ export class Editor {
       return handled();
     }
     if (k === '.') { S.step(); return handled(); }
+    if (e.shiftKey && k === 'f') { C.startPlacing('fuse'); return handled(); }
     if (e.shiftKey && k === 'g') { C.startPower('VCC', 'bar'); return handled(); }
     if (e.shiftKey && k === 'n') { C.startGlobal(''); return handled(); }
     if (e.shiftKey && k === 'l') { C.startGraphic('line'); return handled(); }
