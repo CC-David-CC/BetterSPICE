@@ -58,6 +58,7 @@ const SCENARIOS = [
   { name: 'palette', steps: [key('Control+k')] },
   { name: 'palette-query', steps: [key('Control+k'), page => page.keyboard.type('mos')] },
   { name: 'examples', steps: [key('e')] },
+  { name: 'example-open', steps: [key('e'), async page => { await sleep(300); await page.keyboard.press('ArrowDown'); await page.keyboard.press('Enter'); await sleep(800); }] },
   { name: 'examples-search', steps: [key('e'), page => page.keyboard.type('buck')] },
   { name: 'library-search', steps: [click('#lib-search'), page => page.keyboard.type('lm')] },
   { name: 'library-showall', steps: [click('.sub .more')] },
