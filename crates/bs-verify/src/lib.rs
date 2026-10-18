@@ -5,6 +5,7 @@
 //!
 //! Suite layout: `verification/circuits/<name>.bsc` + `<name>.verify.json` (the analyses to run).
 
+pub mod approx;
 pub mod compare;
 pub mod html;
 pub mod measure;
@@ -869,12 +870,29 @@ fn refine_tran(c: &Circuit, stop: f64, max_step: f64, reltol: f64, ar: &mut Anal
         return;
     }
     let deck = |ms: f64, rt: f64| bs_engine::export::to_spice_deck(c, &[&options_line(rt), &format!(".tran {:e} {:e} 0 {:e}{}", ms, stop, ms, uic(c))]);
-    let (Ok(fine), Ok(ng), Ok(ours)) = (
-        bs_ngspice::run_ngspice(&deck(fine_step, fine_rel), None),
-        bs_ngspice::run_ngspice(&deck(max_step, reltol), None),
-        analysis::tran_with(c, stop, max_step, &opts(reltol)),
-    ) else {
-        return;
+    // the reference: try reltol / 100 first, then the suite reltol with the fine step
+    let mut fine_rel = fine_rel;
+    let fine = match bs_ngspice::run_ngspice(&deck(fine_step, fine_rel), None) {
+        Ok(f) => Ok(f),
+        Err(_) => {
+            fine_rel = reltol;
+            bs_ngspice::run_ngspice(&deck(fine_step, reltol), None)
+        }
+    };
+    let (fine, ng, ours) = match (fine, bs_ngspice::run_ngspice(&deck(max_step, reltol), None), analysis::tran_with(c, stop, max_step, &opts(reltol))) {
+        (Ok(f), Ok(n), Ok(o)) => (f, n, o),
+        (f, n, o) => {
+            let why = match (f, n, o) {
+                (Err(e), _, _) => format!("the fine ngspice reference failed: {}", ng_text(&e)),
+                (_, Err(e), _) => format!("ngspice rerun failed: {}", ng_text(&e)),
+                (_, _, Err(d)) => format!("bs-engine rerun failed: {}", diags_text(&d)),
+                _ => String::new(),
+            };
+            for sg in ar.signals.iter_mut().filter(|s| !s.pass) {
+                sg.diagnosis = format!("no fine-reference diagnosis: {why}");
+            }
+            return;
+        }
     };
     let ours_fine = analysis::tran_with(c, stop, fine_step, &opts(fine_rel)).ok();
     for sg in ar.signals.iter_mut().filter(|s| !s.pass) {
@@ -1178,4 +1196,28 @@ pub fn versions() -> (String, String) {
         None => "ngspice not found (run scripts/fetch-ngspice.ps1)".into(),
     };
     (ours, ng)
+}
+
+/// SPICE number with suffix ("10n", "4.7k", "1meg", "2e-3"); NaN if unreadable.
+pub fn si(s: &str) -> f64 {
+    let l = s.trim().to_ascii_lowercase();
+    let split = l.find(|c: char| !(c.is_ascii_digit() || c == '.' || c == '-' || c == '+' || c == 'e')).unwrap_or(l.len());
+    // "1e7" keeps the e; "1meg" splits at m
+    let (num, suf) = l.split_at(split);
+    let mult = if suf.starts_with("meg") {
+        1e6
+    } else {
+        match suf.chars().next() {
+            Some('f') => 1e-15,
+            Some('p') => 1e-12,
+            Some('n') => 1e-9,
+            Some('u') => 1e-6,
+            Some('m') => 1e-3,
+            Some('k') => 1e3,
+            Some('g') => 1e9,
+            Some('t') => 1e12,
+            _ => 1.0,
+        }
+    };
+    num.parse::<f64>().map(|v| v * mult).unwrap_or(f64::NAN)
 }
