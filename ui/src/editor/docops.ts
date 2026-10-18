@@ -272,18 +272,34 @@ function transformSelection(doc: BscDoc, ids: string[], f: PtMap): BscDoc {
     for (const sp of sh.pins) { const p = sheetPinAt(sh, sp); moved.set(pkey(p[0], p[1]), [p[0] + dx, p[1] + dy]); }
     return { ...sh, at: [sh.at[0] + dx, sh.at[1] + dy] as Pt };
   }) : undefined;
+  // wires with one moved end bend at a corner: keep the fixed end's direction, then turn. Two such wires from different
+  // pins can pick the same corner (a series part rotated in place: both wires bend at the part's centre), which would
+  // short the part; those wires take the other corner (turn first, then run straight) instead.
+  const bends: { fixed: Pt; mov: Pt; c1: Pt; c2: Pt; both: boolean }[] = [];
   doc.wires.forEach((w, i) => {
     if (selWires.has(i)) { const a = f([w[0], w[1]]), b = f([w[2], w[3]]); wires.push([a[0], a[1], b[0], b[1]]); return; }
     const ma = moved.get(pkey(w[0], w[1])), mb = moved.get(pkey(w[2], w[3]));
     if (!ma && !mb) { wires.push(w); return; }
     const a: Pt = ma || [w[0], w[1]], b: Pt = mb || [w[2], w[3]];
     if (a[0] === b[0] || a[1] === b[1]) { wires.push([a[0], a[1], b[0], b[1]]); return; }
-    // keep the fixed end's direction, then bend
     const horiz = w[1] === w[3];
     const fixed = ma ? b : a, mov = ma ? a : b;
-    const corner: Pt = horiz ? [mov[0], fixed[1]] : [fixed[0], mov[1]];
-    wires.push([fixed[0], fixed[1], corner[0], corner[1]], [corner[0], corner[1], mov[0], mov[1]]);
+    const c1: Pt = horiz ? [mov[0], fixed[1]] : [fixed[0], mov[1]];
+    const c2: Pt = horiz ? [fixed[0], mov[1]] : [mov[0], fixed[1]];
+    bends.push({ fixed, mov, c1, c2, both: !!(ma && mb) });
   });
+  if (bends.length) {
+    // who claims a point: the wire ends that bend there, and every new position of a moved connection point
+    const claims = new Map<string, Set<string>>();
+    const claim = (p: Pt, owner: Pt) => { const k = pkey(p[0], p[1]); let s = claims.get(k); if (!s) claims.set(k, s = new Set()); s.add(pkey(owner[0], owner[1])); };
+    for (const np of moved.values()) claim(np, np);
+    for (const b of bends) claim(b.c1, b.mov);
+    const clash = (p: Pt) => (claims.get(pkey(p[0], p[1]))?.size || 0) > 1;
+    for (const b of bends) {
+      const c = !b.both && clash(b.c1) ? b.c2 : b.c1;
+      wires.push([b.fixed[0], b.fixed[1], c[0], c[1]], [c[0], c[1], b.mov[0], b.mov[1]]);
+    }
+  }
   // pins of parts / labels that stay put but touched a moved point keep their connection through a new wire
   const stay = new Set<string>();
   for (const p of doc.parts) if (!sel.has(p.id)) for (const q of p.pins) stay.add(pkey(q[0], q[1]));
@@ -337,6 +353,72 @@ function center(pts: Pt[]): Pt {
   let x0 = Infinity, y0 = Infinity, x1 = -Infinity, y1 = -Infinity;
   for (const p of pts) { x0 = Math.min(x0, p[0]); y0 = Math.min(y0, p[1]); x1 = Math.max(x1, p[0]); y1 = Math.max(y1, p[1]); }
   return [Math.round((x0 + x1) / 2), Math.round((y0 + y1) / 2)];
+}
+
+/** The point map of a move / rotate / mirror op (rotation and mirror act about the centre of the selection), or null when
+ *  there is nothing to transform. Shared by applyOp and by the UI, which re-selects the moved elements under their new ids. */
+export function selectionMap(doc: BscDoc, op: { op: 'move'; ids: string[]; dx: number; dy: number } | { op: 'rotate'; ids: string[]; dir?: 1 | -1 } | { op: 'mirror'; ids: string[] }): PtMap | null {
+  if (op.op === 'move') return q => [q[0] + op.dx, q[1] + op.dy];
+  const pts = selectionPoints(doc, op.ids);
+  if (!pts.length) return null;
+  const [cx, cy] = center(pts);
+  const dir = op.op === 'rotate' ? (op.dir || 1) : 1;
+  return op.op === 'rotate'
+    ? (q => (dir > 0 ? [cx - (q[1] - cy), cy + (q[0] - cx)] : [cx + (q[1] - cy), cy - (q[0] - cx)]))
+    : (q => [2 * cx - q[0], q[1]]);
+}
+
+/** Every selectable element id of a document (parts, wires, labels, flags, graphics, sheets, buses; probes on request). */
+export function elementIds(d: BscDoc, probes = true): string[] {
+  const ids: string[] = [];
+  d.parts.forEach(p => ids.push(p.id));
+  d.wires.forEach(w => ids.push(wireId(w)));
+  d.labels.forEach(l => ids.push(labelId(l)));
+  if (probes) d.probes.forEach(p => ids.push(probeId(p)));
+  (d.power || []).forEach(p => ids.push(powerId(p)));
+  (d.globals || []).forEach(g => ids.push(globalId(g)));
+  (d.ports || []).forEach(p => ids.push(portId(p)));
+  (d.graphics || []).forEach((_, i) => ids.push(graphicId(i)));
+  (d.sheets || []).forEach(sh => ids.push(sheetId(sh)));
+  (d.buses || []).forEach(w => ids.push(busId(w)));
+  (d.busEntries || []).forEach(e => ids.push(busEntryId(e)));
+  return ids;
+}
+
+/** Element ids after their points went through f (wire / label / flag / bus ids carry coordinates). */
+export function mapIds(ids: string[], f: (p: Pt) => Pt): string[] {
+  return ids.map(id => {
+    const w = /^(w|bu):(-?\d+),(-?\d+),(-?\d+),(-?\d+)$/.exec(id);
+    if (w) { const a = f([+w[2], +w[3]]), b = f([+w[4], +w[5]]); return `${w[1]}:${a[0]},${a[1]},${b[0]},${b[1]}`; }
+    const l = /^(l|pw|g|po):(.*)@(-?\d+),(-?\d+)$/.exec(id);
+    if (l) { const a = f([+l[3], +l[4]]); return `${l[1]}:${l[2]}@${a[0]},${a[1]}`; }
+    const e = /^be:(-?\d+),(-?\d+)$/.exec(id);
+    if (e) { const a = f([+e[1], +e[2]]); return `be:${a[0]},${a[1]}`; }
+    return id;
+  });
+}
+
+/** The ids of `want` that exist in d. A wire that was split, merged or reversed by the edit is found again: it stands for
+ *  every wire lying on it. */
+export function liveIds(d: BscDoc, want: string[]): string[] {
+  const have = new Set(elementIds(d));
+  const out: string[] = [];
+  let scans = 0;
+  for (const id of want) {
+    if (have.has(id)) { out.push(id); continue; }
+    const m = /^w:(-?\d+),(-?\d+),(-?\d+),(-?\d+)$/.exec(id);
+    if (!m) continue;
+    const [x1, y1, x2, y2] = [+m[1], +m[2], +m[3], +m[4]];
+    const r = wireId([x2, y2, x1, y1]);
+    if (have.has(r)) { out.push(r); continue; }
+    const lo = (a: number, b: number) => Math.min(a, b), hi = (a: number, b: number) => Math.max(a, b);
+    if (++scans > 300) continue; // a huge edit: do not rescan the whole sheet for every wire
+    for (const w of d.wires) {
+      const within = (px: number, py: number) => (x1 === x2 ? px === x1 && py >= lo(y1, y2) && py <= hi(y1, y2) : y1 === y2 ? py === y1 && px >= lo(x1, x2) && px <= hi(x1, x2) : false);
+      if (within(w[0], w[1]) && within(w[2], w[3])) out.push(wireId(w));
+    }
+  }
+  return [...new Set(out)];
 }
 
 /** New pins after a variant or pin-count change: same orientation and centre as before. */
@@ -403,13 +485,8 @@ export function applyOp(doc: BscDoc, op: Op): OpResult {
       return { doc: nd, summary: `Moved ${describeIds(op.ids)}`, partIds: ids, kind: 'topology' };
     }
     case 'rotate': case 'mirror': {
-      const pts = selectionPoints(doc, op.ids);
-      if (!pts.length) return { doc, summary: 'Nothing to ' + op.op, partIds: [], kind: 'meta' };
-      const [cx, cy] = center(pts);
-      const dir = op.op === 'rotate' ? (op.dir || 1) : 1;
-      const f: PtMap = op.op === 'rotate'
-        ? (q => (dir > 0 ? [cx - (q[1] - cy), cy + (q[0] - cx)] : [cx + (q[1] - cy), cy - (q[0] - cx)]))
-        : (q => [2 * cx - q[0], q[1]]);
+      const f = selectionMap(doc, op);
+      if (!f) return { doc, summary: 'Nothing to ' + op.op, partIds: [], kind: 'meta' };
       const nd = transformSelection(doc, op.ids, f);
       return { doc: nd, summary: `${op.op === 'rotate' ? 'Rotated' : 'Mirrored'} ${describeIds(op.ids)}`, partIds: op.ids.filter(i => !i.includes(':')), kind: 'topology' };
     }
@@ -588,7 +665,7 @@ export function describeIds(ids: string[]): string {
 }
 
 /** Ops that recreate the selected elements shifted by (dx, dy) with fresh ids. */
-export interface ClipSrc { parts: BscPart[]; wires: BscWire[]; labels: BscLabel[]; power?: BscPower[]; globals?: BscGlobal[]; graphics?: BscGraphic[] }
+export interface ClipSrc { parts: BscPart[]; wires: BscWire[]; labels: BscLabel[]; power?: BscPower[]; globals?: BscGlobal[]; graphics?: BscGraphic[]; ports?: BscPort[]; buses?: BscWire[]; busEntries?: { at: Pt; to: Pt }[]; sheets?: BscSheet[] }
 export function cloneOps(doc: BscDoc, src: ClipSrc, dx: number, dy: number): { ops: Op[]; ids: string[] } {
   const taken = new Set(doc.parts.map(p => p.id));
   const ops: Op[] = [], ids: string[] = [];
@@ -601,6 +678,18 @@ export function cloneOps(doc: BscDoc, src: ClipSrc, dx: number, dy: number): { o
   for (const l of src.labels) { ops.push({ op: 'label', name: l.name, at: [l.at[0] + dx, l.at[1] + dy] }); ids.push(`l:${l.name}@${l.at[0] + dx},${l.at[1] + dy}`); }
   for (const p of src.power || []) { const at: Pt = [p.at[0] + dx, p.at[1] + dy]; ops.push({ op: 'power', net: p.net, at, style: p.style }); ids.push(powerId({ ...p, at })); }
   for (const g of src.globals || []) { const at: Pt = [g.at[0] + dx, g.at[1] + dy]; ops.push({ op: 'global', name: g.name, at }); ids.push(globalId({ ...g, at })); }
+  for (const p of src.ports || []) { const at: Pt = [p.at[0] + dx, p.at[1] + dy]; ops.push({ op: 'port', name: p.name, at }); ids.push(portId({ ...p, at })); }
+  for (const w of src.buses || []) { ops.push({ op: 'bus', a: [w[0] + dx, w[1] + dy], b: [w[2] + dx, w[3] + dy] }); ids.push(busId([w[0] + dx, w[1] + dy, w[2] + dx, w[3] + dy])); }
+  for (const e of src.busEntries || []) { const at: Pt = [e.at[0] + dx, e.at[1] + dy], to: Pt = [e.to[0] + dx, e.to[1] + dy]; ops.push({ op: 'busEntry', at, to }); ids.push(busEntryId({ at })); }
+  // a pasted sheet gets a fresh id (S1, S2, ...): the first one no sheet of the document or of this paste uses
+  const sheetsTaken = new Set((doc.sheets || []).map(sh => sh.id));
+  for (const sh of src.sheets || []) {
+    let sid = ''; for (let k = 1; !sid; k++) if (!sheetsTaken.has('S' + k)) sid = 'S' + k;
+    sheetsTaken.add(sid);
+    const { id: _old, ...rest } = JSON.parse(JSON.stringify(sh)) as BscSheet;
+    ops.push({ op: 'sheet', sheet: { ...rest, id: sid, at: [sh.at[0] + dx, sh.at[1] + dy] } });
+    ids.push('sh:' + sid);
+  }
   let gi = (doc.graphics || []).length;
   for (const g of src.graphics || []) {
     const sh = (q: [number, number]) => [q[0] + dx, q[1] + dy] as [number, number];

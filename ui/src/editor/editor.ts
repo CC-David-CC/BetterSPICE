@@ -9,7 +9,7 @@ import * as C from '../state/circuit';
 import * as S from '../state/sim';
 import { openFile, saveFile, isDesktop } from './file';
 import { readText } from '../agent/desktop';
-import { applyOp, wireId, labelId, isWireId, parseWireId } from './docops';
+import { applyOp, wireId, labelId, isWireId, parseWireId, elementIds } from './docops';
 import { layoutExtras, drawGraphics, drawConnectors, drawBuses, hitExtras, type ExtraTheme } from './extras';
 import { pathPrefix } from './flatten';
 import { CanvasPen, CATALOG, drawSymbol, ledRgb, placePartPins, useDocSymbols, type CanvasTheme } from './symbols/index';
@@ -1343,10 +1343,8 @@ export class Editor {
     } else if (dr.kind === 'move') {
       this.preview = null;
       if (dr.moved && (dr.dx || dr.dy)) {
-        const ids = dr.ids;
-        C.applyOps({ op: 'move', ids, dx: dr.dx, dy: dr.dy });
-        // keep moved wires selected under their new ids
-        C.select(ids.map(id => { const w = parseWireId(id); return w ? wireId([w[0] + dr.dx, w[1] + dr.dy, w[2] + dr.dx, w[3] + dr.dy]) : id.startsWith('l:') ? shiftLabelId(id, dr.dx, dr.dy) : id; }));
+        // moved wires, labels and flags stay selected under their new ids
+        C.moveElements(dr.ids, dr.dx, dr.dy);
       } else if (!dr.moved && dr.clickId && !dr.additive) {
         const part = C.doc.peek().parts.find(p => p.id === dr.clickId);
         if (part && part.type === 'switch') {
@@ -1390,6 +1388,9 @@ export class Editor {
           if (crossing ? touches(r) : inR(w[0] * G, w[1] * G) && inR(w[2] * G, w[3] * G)) ids.push(wireId(w));
         }
         for (const l of doc.labels) if (inR(l.at[0] * G, l.at[1] * G)) ids.push(labelId(l));
+        // power flags, global labels, ports, sheets, graphics and buses: a block box-selected and moved takes them along
+        // (left behind, they would only stay connected through stretched wires)
+        for (const x of geo.extras) if (crossing ? touches(x.box) : inR(x.box[0], x.box[1]) && inR(x.box[2], x.box[3])) ids.push(x.id);
         C.select(dr.additive ? [...C.selection.peek(), ...ids] : ids);
       }
     }
@@ -1530,8 +1531,7 @@ export class Editor {
         return handled();
       }
       if (k === 'a') {
-        const d = C.doc.peek();
-        C.select([...d.parts.map(p => p.id), ...d.wires.map(wireId), ...d.labels.map(labelId)]);
+        C.select(elementIds(C.doc.peek(), false));
         return handled();
       }
       return;
@@ -1555,9 +1555,7 @@ export class Editor {
     if ((k === 'ArrowLeft' || k === 'ArrowRight' || k === 'ArrowUp' || k === 'ArrowDown') && C.selection.peek().length && t.kind === 'select') {
       const step = e.shiftKey ? 5 : 1;
       const dx = k === 'ArrowLeft' ? -step : k === 'ArrowRight' ? step : 0, dy = k === 'ArrowUp' ? -step : k === 'ArrowDown' ? step : 0;
-      const ids = C.selection.peek();
-      C.applyOps({ op: 'move', ids, dx, dy }, 'user', { merge: 'nudge:' + ids.join(',') });
-      C.select(ids.map(id => { const w = parseWireId(id); return w ? wireId([w[0] + dx, w[1] + dy, w[2] + dx, w[3] + dy]) : id.startsWith('l:') ? shiftLabelId(id, dx, dy) : id; }));
+      C.nudgeSelection(dx, dy);
       return handled();
     }
     if (k === '.') { S.step(); return handled(); }
@@ -1600,11 +1598,6 @@ function isTyping(e: Event): boolean {
   const t = e.target as HTMLElement | null;
   if (!t || !t.tagName) return false;
   return /^(INPUT|TEXTAREA|SELECT)$/.test(t.tagName) || t.isContentEditable;
-}
-
-function shiftLabelId(id: string, dx: number, dy: number): string {
-  const m = /^l:(.*)@(-?\d+),(-?\d+)$/.exec(id);
-  return m ? `l:${m[1]}@${+m[2] + dx},${+m[3] + dy}` : id;
 }
 
 /** Geometry without label placement (fast, for drag previews). */

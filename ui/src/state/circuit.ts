@@ -3,7 +3,7 @@
 import { signal, computed, batch, effect } from '@preact/signals';
 import type { BscDoc, BscLabel, BscPart, BscWire, Diag, Pt } from '../engine/types';
 import { buildTopology } from '../engine/topology';
-import { applyOp, cloneOps, normalizeDoc, selectionPoints, wireId, labelId, powerId, globalId, portId, graphicId, sheetId, busId, busEntryId, type ChangeKind, type Op, type ClipSrc } from '../editor/docops';
+import { applyOp, cloneOps, normalizeDoc, selectionPoints, selectionMap, elementIds, mapIds, liveIds, wireId, labelId, powerId, globalId, portId, graphicId, sheetId, busId, busEntryId, type ChangeKind, type Op, type ClipSrc } from '../editor/docops';
 import { bridgeLdoDoc } from '../editor/demo';
 import { resolvePath, replaceAtPath, type SheetRef } from '../editor/flatten';
 export type { SheetRef } from '../editor/flatten';
@@ -167,7 +167,9 @@ export function applyOps(ops: Op[] | Op | any[], author: Author = 'user', opts: 
     root.value = newRoot;
     doc.value = d;
     dirty.value = true;
-    // drop selection entries that no longer exist
+    // a renamed part stays selected; entries that no longer exist are dropped
+    const renamed = list.filter((o): o is Extract<Op, { op: 'set' }> => o.op === 'set' && o.key === 'id' && typeof o.value === 'string');
+    if (renamed.length) { const m = new Map(renamed.map(o => [o.id, String(o.value)])); selection.value = selection.peek().map(x => m.get(x) ?? x); }
     pruneSelection(d);
     if (partIds.size) { const la = { ...lastAuthor.peek() }; partIds.forEach(id => { la[id] = author; }); lastAuthor.value = la; }
     syncHist();
@@ -219,18 +221,7 @@ function mergeKind(a: ChangeKind | null, b: ChangeKind): ChangeKind {
 function pruneSelection(d: BscDoc) {
   const sel = selection.peek();
   if (!sel.length) return;
-  const ids = new Set<string>();
-  d.parts.forEach(p => ids.add(p.id));
-  d.wires.forEach(w => ids.add(wireId(w)));
-  d.labels.forEach(l => ids.add(labelId(l)));
-  d.probes.forEach(p => ids.add('p:' + p.label));
-  (d.power || []).forEach(p => ids.add(powerId(p)));
-  (d.globals || []).forEach(g => ids.add(globalId(g)));
-  (d.ports || []).forEach(p => ids.add(portId(p)));
-  (d.graphics || []).forEach((_, i) => ids.add(graphicId(i)));
-  (d.sheets || []).forEach(sh => ids.add(sheetId(sh)));
-  (d.buses || []).forEach(w => ids.add(busId(w)));
-  (d.busEntries || []).forEach(e => ids.add(busEntryId(e)));
+  const ids = new Set(elementIds(d));
   const keep = sel.filter(s => ids.has(s));
   if (keep.length !== sel.length) selection.value = keep;
 }
@@ -407,13 +398,32 @@ export function deleteSelection(author: Author = 'user') {
   const s = selection.peek();
   if (s.length) applyOps({ op: 'del', ids: s }, author);
 }
+/** Apply a move / rotate / mirror to the selection and keep the same elements selected: wires, labels and flags carry
+ *  their coordinates in their ids, so the ids are mapped through the transform. */
+function transformSelected(op: { op: 'move'; ids: string[]; dx: number; dy: number } | { op: 'rotate'; ids: string[]; dir?: 1 | -1 } | { op: 'mirror'; ids: string[] }, author: Author, opts?: ApplyOptions) {
+  const before = doc.peek(), ids = op.ids;
+  const f = selectionMap(before, op);
+  if (!f || !applyOps(op, author, opts)) return false;
+  selection.value = liveIds(doc.peek(), mapIds(ids, f));
+  return true;
+}
 export function rotateSelection(author: Author = 'user', dir: 1 | -1 = 1) {
   const s = selection.peek();
-  if (s.length) applyOps({ op: 'rotate', ids: s, dir }, author);
+  if (s.length) transformSelected({ op: 'rotate', ids: s, dir }, author);
 }
 export function mirrorSelection(author: Author = 'user') {
   const s = selection.peek();
-  if (s.length) applyOps({ op: 'mirror', ids: s }, author);
+  if (s.length) transformSelected({ op: 'mirror', ids: s }, author);
+}
+/** Move the selection by (dx, dy) grid units (arrow keys) as one undo step per burst of nudges. */
+export function nudgeSelection(dx: number, dy: number, author: Author = 'user') {
+  const s = selection.peek();
+  // the merge key uses the ids that do not carry coordinates, so repeated nudges of one selection form one undo step
+  if (s.length) transformSelected({ op: 'move', ids: s, dx, dy }, author, { merge: 'nudge:' + s.filter(i => !/^(w|bu|be):|@/.test(i)).join(',') });
+}
+/** Move the given ids (end of a mouse drag) and keep them selected under their new ids. */
+export function moveElements(ids: string[], dx: number, dy: number, author: Author = 'user') {
+  transformSelected({ op: 'move', ids, dx, dy }, author);
 }
 
 interface Clip extends ClipSrc { origin: Pt }
@@ -426,10 +436,14 @@ function gather(ids: string[]): Clip | null {
   const power = (d.power || []).filter(p => sel.has(powerId(p)));
   const globals = (d.globals || []).filter(g => sel.has(globalId(g)));
   const graphics = (d.graphics || []).filter((_, i) => sel.has(graphicId(i)));
+  const ports = (d.ports || []).filter(p => sel.has(portId(p)));
+  const buses = (d.buses || []).filter(w => sel.has(busId(w)));
+  const busEntries = (d.busEntries || []).filter(e => sel.has(busEntryId(e)));
+  const sheets = (d.sheets || []).filter(sh => sel.has(sheetId(sh)));
   const pts = selectionPoints(d, ids);
   const bb = bboxOf(pts);
   if (!bb) return null;
-  return { parts, wires, labels, power, globals, graphics, origin: [Math.floor(bb[0]), Math.floor(bb[1])] };
+  return { parts, wires, labels, power, globals, graphics, ports, buses, busEntries, sheets, origin: [Math.floor(bb[0]), Math.floor(bb[1])] };
 }
 export function copySelection(): boolean {
   const c = gather(selection.peek());
@@ -445,7 +459,7 @@ export function paste(at?: Pt, author: Author = 'user'): string[] {
   const dx = at ? at[0] - clip.origin[0] : 2, dy = at ? at[1] - clip.origin[1] : 2;
   const { ops, ids } = cloneOps(doc.peek(), clip, dx, dy);
   if (applyOps(ops, author, { summary: `Pasted ${clip.parts.map(p => p.id).join(', ') || 'wires'}` })) {
-    selection.value = ids;
+    selection.value = liveIds(doc.peek(), ids);
     if (!at) clip = { ...clip, origin: [clip.origin[0] + 2, clip.origin[1] + 2] };
   }
   return ids;
@@ -462,14 +476,14 @@ export async function pasteFromSystem(at?: Pt, author: Author = 'user'): Promise
   const pts: Pt[] = [...parts.flatMap((p: any) => p.pins || []), ...wires.flatMap((w: any) => [[w[0], w[1]], [w[2], w[3]]]), ...labels.map((l: any) => l.at)];
   const bb = bboxOf(pts);
   if (!bb) return [];
-  clip = { parts, wires, labels, power: Array.isArray(o.power) ? o.power : [], globals: Array.isArray(o.globals) ? o.globals : [], graphics: Array.isArray(o.graphics) ? o.graphics : [], origin: o.origin || [Math.floor(bb[0]), Math.floor(bb[1])] };
+  clip = { parts, wires, labels, power: Array.isArray(o.power) ? o.power : [], globals: Array.isArray(o.globals) ? o.globals : [], graphics: Array.isArray(o.graphics) ? o.graphics : [], ports: Array.isArray(o.ports) ? o.ports : [], buses: Array.isArray(o.buses) ? o.buses : [], busEntries: Array.isArray(o.busEntries) ? o.busEntries : [], sheets: Array.isArray(o.sheets) ? o.sheets : [], origin: o.origin || [Math.floor(bb[0]), Math.floor(bb[1])] };
   return paste(at, author);
 }
 export function duplicateSelection(author: Author = 'user'): string[] {
   const c = gather(selection.peek());
   if (!c) return [];
   const { ops, ids } = cloneOps(doc.peek(), c, 2, 2);
-  if (applyOps(ops, author, { summary: `Duplicated ${c.parts.map(p => p.id).join(', ') || 'wires'}` })) selection.value = ids;
+  if (applyOps(ops, author, { summary: `Duplicated ${c.parts.map(p => p.id).join(', ') || 'wires'}` })) selection.value = liveIds(doc.peek(), ids);
   return ids;
 }
 
