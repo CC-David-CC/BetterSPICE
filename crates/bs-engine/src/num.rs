@@ -280,3 +280,27 @@ pub fn limvds(vnew: f64, vold: f64) -> f64 {
         vnew.max(-0.5)
     }
 }
+
+/// Supply-presence factor for behavioural blocks: exactly 0 below
+/// `von - span`, 1 above `von`, C1 smoothstep in between. Blocks multiply
+/// their quiescent and conversion currents by it so an unpowered part draws
+/// nothing from its input (no negative pull on a dead rail).
+#[inline]
+pub fn powered(v: f64, von: f64, span: f64) -> f64 {
+    let span = span.max(1e-3);
+    smoothstep((v - (von - span)) / span)
+}
+
+/// Smooth positive part: exactly 0 for x <= 0, x^2/(2w) up to w, then
+/// x - w/2 (C1). Used to split a current between supply pins without the
+/// w/2 offset `smax` has at zero.
+#[inline]
+pub fn pos(x: f64, w: f64) -> f64 {
+    if x <= 0.0 {
+        0.0
+    } else if x < w {
+        x * x / (2.0 * w)
+    } else {
+        x - 0.5 * w
+    }
+}

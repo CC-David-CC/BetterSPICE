@@ -5,7 +5,7 @@ use crate::circuit::Part;
 use crate::device::{Cap2, Device, DigitalValue, Edge, FdBlock, G2};
 use crate::diag::Diag;
 use crate::engine::{AcceptCtx, LoadCtx, Setup, States};
-use crate::num::{sclamp, sigmoid, smax, smin, softplus};
+use crate::num::{pos, powered, sclamp, sigmoid, smax, smin, softplus};
 
 // ---------------------------------------------------------------- opamp
 
@@ -85,8 +85,11 @@ impl Opamp {
         if !self.rails_internal {
             let isrc = -iout;
             let wq = 1e-6;
-            i[3] = self.iq + smax(isrc, 0.0, wq);
-            i[4] = -(self.iq + smax(-isrc, 0.0, wq));
+            // quiescent current only while the rails are up (none from a dead supply)
+            let iq = self.iq * powered(vpos - vneg, 1.5, 1.0);
+            let up = pos(isrc, wq);
+            i[3] = iq + up;
+            i[4] = -(iq + up - isrc);
         }
     }
 
@@ -117,9 +120,14 @@ impl Device for Opamp {
     }
     fn pin_currents(&self, x: &[f64], _st: &States, out: &mut [f64]) {
         let nodes = self.block_nodes();
-        let v: Vec<f64> = nodes.iter().map(|&k| x[k]).collect();
-        let mut i = vec![0.0; v.len()];
-        self.currents(&v, &mut i);
+        let mut vb = [0.0; 8];
+        for (k, &n) in nodes.iter().enumerate() {
+            vb[k] = x[n];
+        }
+        let v = &vb[..nodes.len()];
+        let mut ib = [0.0; 8];
+        let i = &mut ib[..nodes.len()];
+        self.currents(v, i);
         for o in out.iter_mut() {
             *o = 0.0;
         }
@@ -128,9 +136,8 @@ impl Device for Opamp {
         if self.sd {
             out[5] = 0.0;
         }
-        if self.rails_internal {
-            // 3-pin: output current returns through the internal rails (ground)
-        }
+        // 3-pin: the output current comes from the internal +-15 V rails;
+        // Frame::internal_i reports it (pins do not sum to zero by design).
     }
     fn update(&mut self, p: &Part) -> Result<bool, Diag> {
         let n = Opamp::new(p);
@@ -189,9 +196,10 @@ impl Comparator {
         i[1] = 0.0;
         i[2] = iout;
         let isrc = -iout;
-        let iq = 1e-4;
-        i[3] = iq + smax(isrc, 0.0, 1e-6);
-        i[4] = -(iq + smax(-isrc, 0.0, 1e-6));
+        let iq = 1e-4 * powered(vpos - vneg, 1.5, 1.0);
+        let up = pos(isrc, 1e-6);
+        i[3] = iq + up;
+        i[4] = -(iq + up - isrc);
     }
 }
 
@@ -229,7 +237,7 @@ impl Device for Comparator {
         self.edge.next_breakpoint(t)
     }
     fn pin_currents(&self, x: &[f64], _st: &States, out: &mut [f64]) {
-        let v: Vec<f64> = self.n.iter().map(|&k| x[k]).collect();
+        let v = [x[self.n[0]], x[self.n[1]], x[self.n[2]], x[self.n[3]], x[self.n[4]]];
         self.currents(self.edge.target, &v, out);
     }
     fn digital(&self, out: &mut Vec<DigitalValue>) {
@@ -270,7 +278,7 @@ impl Vref {
         let x = gm * (vr - va - self.v);
         // needs ~2 V headroom; below that the device only leaks
         let head = sigmoid((vk - va - 1.0) / 0.1);
-        let ika = smax(x, 0.0, 1e-5) * head + 1e-9 * (vk - va);
+        let ika = pos(x, 1e-5) * head + 1e-9 * (vk - va);
         // reverse: anode above cathode conducts like a diode
         let rev = 1e-12 * (((va - vk) / 0.0259).min(80.0).exp() - 1.0);
         i[0] = ika - rev;
@@ -301,7 +309,7 @@ impl Device for Vref {
     }
     fn pin_currents(&self, x: &[f64], _st: &States, out: &mut [f64]) {
         if self.shunt {
-            let v: Vec<f64> = self.n.iter().map(|&k| x[k]).collect();
+            let v = [x[self.n[0]], x[self.n[1]], x[self.n[2]]];
             self.shunt_currents(&v, out);
         } else {
             let i = (self.g.v(x) - self.v) / self.rout;
@@ -349,6 +357,8 @@ pub struct Reg {
     ripple: f64,
     tau: f64,
     mult: f64,
+    /// Input voltage above which the block is fully on (below uvlo - 0.5 V: off, no current).
+    uvlo: f64,
     vin_lp: f64,
     fd: FdBlock,
     cap: Cap2,
@@ -381,26 +391,29 @@ impl Reg {
             ripple: p.num("ripple", 0.02),
             tau: p.num("tau", 2e-5).max(1e-12),
             mult: p.num("mult", mult_default),
+            uvlo: p.num("uvlo", 1.0).max(0.5),
             vin_lp: f64::NAN,
             fd: FdBlock::default(),
             cap: Cap2::default(),
         }
     }
 
+    /// Supply factor 0..1 (exactly 0 below uvlo - 0.5 V).
+    fn pw(&self, vin: f64) -> f64 {
+        powered(vin, self.uvlo, 0.5)
+    }
+
     /// Regulation target from the input voltage.
     fn target(&self, vin: f64) -> f64 {
         let w = 0.02;
-        let on = || sigmoid((vin - 1.0) / 0.05);
+        let on = self.pw(vin);
         match self.kind {
-            RegKind::Ldo => smax(smin(self.vset, vin - self.vdo, w), 0.0, w),
-            RegKind::Buck => smax(smin(self.vset, 0.95 * vin, w), 0.0, w) * on(),
-            RegKind::Boost => {
-                let on = on();
-                smax(self.vset, vin - 0.4, w) * on + (vin - 0.4).max(0.0) * (1.0 - on)
-            }
-            RegKind::BuckBoost | RegKind::Iso => self.vset * on(),
-            RegKind::ChargePump => self.mult * vin,
-            RegKind::Ref => self.vset,
+            RegKind::Ldo => smax(smin(self.vset, vin - self.vdo, w), 0.0, w) * on,
+            RegKind::Buck => smax(smin(self.vset, 0.95 * vin, w), 0.0, w) * on,
+            RegKind::Boost => smax(self.vset, vin - 0.4, w) * on + (vin - 0.4).max(0.0) * (1.0 - on),
+            RegKind::BuckBoost | RegKind::Iso => self.vset * on,
+            RegKind::ChargePump => self.mult * vin * on,
+            RegKind::Ref => self.vset * on,
         }
     }
 
@@ -408,35 +421,40 @@ impl Reg {
         matches!(self.kind, RegKind::Buck | RegKind::Boost | RegKind::BuckBoost | RegKind::Iso)
     }
 
-    /// Currents into [in, out, gnd, nt].
+    /// Currents into [in, out, gnd, nt]. The lag node current returns
+    /// through the gnd pin (KCL holds at the part's own pins).
     fn currents(&self, t: f64, max_step: f64, v: &[f64], i: &mut [f64]) {
         let (vi, vo, vg, vt) = (v[0], v[1], v[2], v[3]);
         let vin = vi - vg;
         let vout = vo - vg;
-        // lag node (referenced to the gnd pin, returns to circuit ground)
+        let on = self.pw(vin);
+        // lag node (referenced to the gnd pin)
         i[3] = (vt - vg) - self.target(vin);
         let mut tgt = vt - vg;
         if self.switcher() && self.ripple > 0.0 && max_step <= 0.1 / self.fsw {
             let ph = (t * self.fsw).fract();
             let tri = 2.0 * (2.0 * ph - 1.0).abs() - 1.0;
-            tgt += self.ripple * tri * sigmoid((vin - 1.0) / 0.05);
+            tgt += self.ripple * tri * on;
         }
         if self.kind == RegKind::Ldo && self.vin_lp.is_finite() {
-            tgt += self.psrr * (vin - self.vin_lp);
+            tgt += self.psrr * (vin - self.vin_lp) * on;
         }
         let x = (tgt - vout) / self.rout;
         let r = x / self.ilim;
         let xs = x / (1.0 + r * r * r * r).sqrt().sqrt();
+        // an unpowered block cannot sink: the output goes high impedance
+        let src = pos(xs, 1e-6);
+        let xs = src + (xs - src) * on + 1e-9 * (tgt - vout);
         let iin = match self.kind {
-            RegKind::Ldo | RegKind::Ref => smax(xs, 0.0, 1e-6) + self.iq,
+            RegKind::Ldo | RegKind::Ref => pos(xs, 1e-6) + self.iq * on,
             _ => {
                 let pout = vout * xs;
-                smax(pout, 0.0, 1e-6) / (self.eff * smax(vin.abs(), 0.5, 0.05)) + self.iq
+                pos(pout, 1e-6) / (self.eff * smax(vin.abs(), 0.5, 0.05)) * on + self.iq * on
             }
         };
         i[0] = iin;
         i[1] = -xs;
-        i[2] = -iin + xs;
+        i[2] = -iin + xs - i[3];
     }
 }
 
@@ -465,14 +483,14 @@ impl Device for Reg {
         }
         false
     }
-    fn pin_currents(&self, x: &[f64], st: &States, out: &mut [f64]) {
+    fn pin_currents(&self, x: &[f64], _st: &States, out: &mut [f64]) {
         let v = [x[self.n[0]], x[self.n[1]], x[self.n[2]], x[self.nt]];
         let mut i = [0.0; 4];
         self.currents(0.0, f64::INFINITY, &v, &mut i);
+        // the lag node (fd current + cap) nets to zero inside the part
         out[0] = i[0];
         out[1] = i[1];
-        // the lag node cap returns through the gnd pin
-        out[2] = i[2] - st.cq(self.cap.st);
+        out[2] = -(i[0] + i[1]);
     }
     fn ui_state(&self, x: &[f64]) -> f64 {
         x[self.nt] - x[self.n[2]]
@@ -530,11 +548,11 @@ impl Timer555 {
         let iout = (vo - vt) / 10.0;
         let gdis = (1.0 - s) / 10.0 + 1e-9;
         let idis = gdis * (vd - vg);
-        let iq = 3e-3 * sigmoid((vcc - vg - 2.0) / 0.2);
+        let iq = 3e-3 * powered(vcc - vg, 2.2, 1.0);
         let isrc = -iout;
         i[1] = iout;
         i[2] = idis;
-        i[3] = iq + smax(isrc, 0.0, 1e-6);
+        i[3] = iq + pos(isrc, 1e-6);
         i[0] = -(i[1] + i[2] + i[3]);
     }
     fn fd_nodes(&self) -> [usize; 4] {
@@ -586,7 +604,7 @@ impl Device for Timer555 {
     }
     fn pin_currents(&self, x: &[f64], _st: &States, out: &mut [f64]) {
         let nodes = self.fd_nodes();
-        let v: Vec<f64> = nodes.iter().map(|&k| x[k]).collect();
+        let v = [x[nodes[0]], x[nodes[1]], x[nodes[2]], x[nodes[3]]];
         let mut i = [0.0; 4];
         self.currents(self.edge.target, &v, &mut i);
         for o in out.iter_mut() {
