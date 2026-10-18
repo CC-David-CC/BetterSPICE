@@ -35,6 +35,7 @@ export class JsEngine implements LiveEngine {
   private t = 0;
   private _dt = 20e-6;
   private ok = false;
+  private trap = true;
   private v = new Float64Array(1);
   private pinZero: number[][] = [];
   iters = 0;
@@ -59,6 +60,7 @@ export class JsEngine implements LiveEngine {
   private build(doc: BscDoc, prev: { pointV: Map<string, number>; state: Map<string, any> } | null): Diag[] {
     this.doc = doc;
     this._dt = doc.sim && doc.sim.dt && doc.sim.dt > 0 ? doc.sim.dt : 20e-6;
+    this.trap = (doc.sim as any)?.method !== 'be';
     const topo = this.topo = buildTopology(doc);
     const diags: Diag[] = [];
     const parts = doc.parts;
@@ -78,6 +80,7 @@ export class JsEngine implements LiveEngine {
       const d = new C(p, topo.pinNets[i]);
       const errs = d.init();
       for (const e of errs) diags.push(diag('E_PARAM', e, `Set a valid value for ${p.id} in the inspector.`, [p.id], p.pins.slice(0, 1)));
+      for (const e of d.loadDiags) diags.push(diag(e.code, e.message, e.fix, [p.id], [], e.severity || 'error'));
       this.devs.push(d);
       this.devOfPart.push(d);
     });
@@ -214,10 +217,11 @@ export class JsEngine implements LiveEngine {
     this.linDirty = true;
     this.factorValid = false;
     if (errs.length) return diag('E_PARAM', errs[0], `Set a valid value for ${id}.${key}.`, [id], part.pins.slice(0, 1));
+    if (d.loadDiags.length) { const e = d.loadDiags[0]; return diag(e.code, e.message, e.fix, [id], [], e.severity || 'error'); }
     return null;
   }
 
-  private ctx(): Ctx { return { S: this.S, A: this.A, z: this.z, x: this.x, t: this.t, dt: this._dt }; }
+  private ctx(): Ctx { return { S: this.S, A: this.A, z: this.z, x: this.x, t: this.t, dt: this._dt, trap: this.trap }; }
 
   private buildLinear(c: Ctx, dt: number) {
     const S = this.S, A = this.Alin;
@@ -233,7 +237,7 @@ export class JsEngine implements LiveEngine {
     const S = this.S;
     if (S === 0) { this.t += dt; return null; }
     const t = this.t + dt;
-    const c: Ctx = { S, A: this.A, z: this.z, x: this.x, t, dt };
+    const c: Ctx = { S, A: this.A, z: this.z, x: this.x, t, dt, trap: this.trap };
     if (this.linDirty || dt !== (this as any)._linDt) { this.buildLinear(c, dt); (this as any)._linDt = dt; this.factorValid = false; }
     this.xPrev.set(this.x);
     const buildA = () => {
@@ -314,6 +318,12 @@ export class JsEngine implements LiveEngine {
         this.linDirty = true; // dt changed during halving
       }
       rep.steps++;
+      let fatal = false;
+      for (const d of this.devs) if (d.fatal) {
+        rep.diags.push(diag(d.fatal.code, d.fatal.message, d.fatal.fix, [d.id], [], 'error', this.t));
+        d.fatal = null; fatal = true;
+      }
+      if (fatal) { this.ok = false; rep.halted = true; break; }
       for (const d of this.devs) if (d.events.length) {
         for (const e of d.events) rep.diags.push(diag('W_EVENT', e, `Replace ${d.id} or reduce the current.`, [d.id], d.part.pins.slice(0, 1), 'warning', this.t));
         d.events.length = 0;

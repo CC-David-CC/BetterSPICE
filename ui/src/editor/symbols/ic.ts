@@ -42,7 +42,8 @@ export const icSymbol: SymDef = {
         const d = ex[p.name + '_duty'];
         if (typeof d === 'number' && isFinite(d)) {
           const at = s.pins[k];
-          pen.text(Math.round(d * 100) + '%', (at[0] + L.ends[k][0]) / 2, at[1] - 9, { size: 9, weight: 600, style: 'accent' });
+          const e = L.ends[k], dir = Math.sign(at[0] - e[0]) || 1;
+          pen.text(Math.round(d * 100) + '%', e[0] + dir * 3, at[1] - 9, { size: 9, weight: 600, style: 'accent', align: dir > 0 ? 'left' : 'right' });
         }
       });
     }
