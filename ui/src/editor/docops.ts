@@ -1,7 +1,7 @@
 // Pure document operations. Every edit (user, hotkey, AI) is one of these ops; applyOp returns a new doc.
 import type { BscDoc, BscLabel, BscPart, BscProbe, BscWire, Pt } from '../engine/types';
 import { pkey } from '../engine/types';
-import { CATALOG, ctrlLayout, defaultVariant, fitOrient, placePins, xform, type Orient } from './symbols/catalog';
+import { CATALOG, defaultVariant, fitOrient, placePins, xform, type Orient } from './symbols/catalog';
 import { engv } from '../engine/format';
 
 export type Op =
@@ -350,4 +350,4 @@ export function cloneOps(doc: BscDoc, src: { parts: BscPart[]; wires: BscWire[];
   return { ops, ids };
 }
 
-export { xform, ctrlLayout };
+export { xform };

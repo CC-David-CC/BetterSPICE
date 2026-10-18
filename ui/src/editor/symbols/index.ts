@@ -1,0 +1,115 @@
+// Symbol library: one SymDef per type (families in this folder), the generic IC box for pin-table types,
+// a fallback box for unknown types, and an SVG renderer of the same drawings (library tiles).
+import type { Pt } from '../../engine/types';
+import { CATALOG } from './catalog';
+import { SvgPen, type Pen } from './pen';
+import type { SymDef, SymState } from './types';
+import { passive } from './passive';
+import { sources } from './sources';
+import { semis } from './semis';
+import { analog } from './analog';
+import { digital } from './digital';
+import { icSymbol } from './ic';
+
+export * from './catalog';
+export type { SymDef, SymState, Lead } from './types';
+export { CanvasPen, SvgPen, type Pen, type Style, type CanvasTheme } from './pen';
+export { ledRgb } from './semis';
+export { icLayout, textW, type IcSpec, type IcPin } from './iclayout';
+
+const DEFS: Record<string, SymDef> = { ...passive, ...sources, ...semis, ...analog, ...digital };
+
+/** Fallback for unknown types: a box spanning the pins with the type name. */
+export const fallbackSymbol: SymDef = {
+  leads: s => {
+    const [x0, y0, x1, y1] = fallbackBox(s);
+    return s.pins.map((p, k) => ({ pin: k, pts: [p, [Math.max(x0, Math.min(x1, p[0])), Math.max(y0, Math.min(y1, p[1]))] as Pt] }));
+  },
+  bbox: s => fallbackBox(s),
+  draw(pen, s) {
+    const [x0, y0, x1, y1] = fallbackBox(s);
+    pen.begin(); pen.rect(x0, y0, x1 - x0, y1 - y0); pen.stroke('body', 1.5, [4, 3]);
+    pen.text(s.type, (x0 + x1) / 2, (y0 + y1) / 2, { size: 10, weight: 600, style: 'value' });
+  },
+};
+function fallbackBox(s: SymState): [number, number, number, number] {
+  let x0 = Infinity, y0 = Infinity, x1 = -Infinity, y1 = -Infinity;
+  for (const p of s.pins) { x0 = Math.min(x0, p[0]); y0 = Math.min(y0, p[1]); x1 = Math.max(x1, p[0]); y1 = Math.max(y1, p[1]); }
+  if (!isFinite(x0)) return [-20, -20, 20, 20];
+  const cx = (x0 + x1) / 2, cy = (y0 + y1) / 2;
+  const hw = Math.max(20, (x1 - x0) / 2 - 10), hh = Math.max(14, (y1 - y0) / 2 - 10);
+  return [cx - hw, cy - hh, cx + hw, cy + hh];
+}
+
+export function symbolDef(type: string): SymDef {
+  const d = DEFS[type];
+  if (d) return d;
+  if (CATALOG[type]?.ic) return icSymbol;
+  return fallbackSymbol;
+}
+
+export function isTwoPin(type: string): boolean { return !!CATALOG[type]?.twoPin; }
+
+/** Local bounding box (px) of the body; two-pin parts use body/half. */
+export function symbolBBox(def: SymDef, s: SymState): [number, number, number, number] {
+  if (def.body !== undefined) { const h = def.half ?? 10, b = Math.min(def.body, s.len) / 2; return [-b, -h, b, h]; }
+  return def.bbox ? def.bbox(s) : [-20, -20, 20, 20];
+}
+
+/** Draw leads + body with any pen. Leads use the pin colour styles 0..n-1. */
+export function drawSymbol(pen: Pen, def: SymDef, s: SymState) {
+  if (def.body !== undefined) {
+    const h = s.len / 2, b = Math.min(def.body, s.len) / 2;
+    if (h > b) {
+      pen.begin(); pen.M(-h, 0); pen.L(-b, 0); pen.stroke(0);
+      pen.begin(); pen.M(b, 0); pen.L(h, 0); pen.stroke(1);
+    }
+  } else if (def.leads) {
+    for (const l of def.leads(s)) {
+      if (!l.pts[0]) continue;
+      pen.begin(); pen.M(l.pts[0][0], l.pts[0][1]);
+      for (let k = 1; k < l.pts.length; k++) pen.L(l.pts[k][0], l.pts[k][1]);
+      pen.stroke(l.pin);
+    }
+  }
+  def.draw(pen, s);
+}
+
+/** Canonical symbol state for a type (library tiles, placement ghost). */
+export function canonicalState(type: string, variant?: string, params?: Record<string, any>): SymState {
+  const info = CATALOG[type];
+  const p = { ...(info?.params || {}), ...(params || {}) };
+  if (info?.twoPin) {
+    const def = symbolDef(type);
+    const len = Math.max(40, Math.ceil(((def.body || 20) + 24) / 40) * 40);
+    return { type, variant, p, len, pins: [[-len / 2, 0], [len / 2, 0]] };
+  }
+  const pins = (info ? info.pins(variant, p) : [[-2, 0], [2, 0]]).map(q => [q[0] * 20, q[1] * 20] as Pt);
+  return { type, variant, p, len: 0, pins };
+}
+
+/** SVG markup of a symbol (stroke/fill currentColor), sized to its content. AG3 uses it for library tiles. */
+export function symbolSvg(type: string, variant?: string, opts: { params?: Record<string, any>; width?: number; height?: number; strokeScale?: number } = {}): string {
+  const s = canonicalState(type, variant, opts.params);
+  const def = symbolDef(type);
+  const pen = new SvgPen(opts.strokeScale ?? 0.7);
+  drawSymbol(pen, def, s);
+  const bb = symbolBBox(def, s);
+  let x0 = bb[0], y0 = bb[1], x1 = bb[2], y1 = bb[3];
+  for (const p of s.pins) { x0 = Math.min(x0, p[0]); y0 = Math.min(y0, p[1]); x1 = Math.max(x1, p[0]); y1 = Math.max(y1, p[1]); }
+  const pad = 3;
+  x0 -= pad; y0 -= pad; x1 += pad; y1 += pad;
+  const w = x1 - x0, h = y1 - y0;
+  const size = opts.width || opts.height ? ` width="${opts.width ?? ''}" height="${opts.height ?? ''}"` : '';
+  return `<svg xmlns="http://www.w3.org/2000/svg" viewBox="${x0} ${y0} ${w} ${h}"${size} fill="none" stroke="currentColor" stroke-linecap="square" stroke-linejoin="miter" aria-hidden="true">${pen.out.join('')}</svg>`;
+}
+
+/** Every type in the catalog with its variants (for library panels). */
+export function allSymbols(): { type: string; variant?: string; name: string }[] {
+  const out: { type: string; variant?: string; name: string }[] = [];
+  for (const t of Object.values(CATALOG)) {
+    if (t.variants) for (const v of t.variants) out.push({ type: t.type, variant: v.id, name: `${t.name} · ${v.name}` });
+    else out.push({ type: t.type, name: t.name });
+  }
+  return out;
+}

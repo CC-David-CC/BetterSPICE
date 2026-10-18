@@ -1,0 +1,36 @@
+import type { Pt } from '../../engine/types';
+import type { Pen, Style } from './pen';
+
+export interface SymState {
+  type: string;
+  variant?: string;
+  p: Record<string, any>;
+  /** two-pin parts: distance between the pins in px (local frame: pin 1 at (-len/2, 0), pin 2 at (len/2, 0)) */
+  len: number;
+  /** pin positions in local px (canonical orientation) */
+  pins: Pt[];
+  /** live values when simulating */
+  live?: { i?: number; pinI?: ArrayLike<number>; extra?: Record<string, number> };
+}
+
+/** A lead from a pin into the body; drawn in the pin's voltage colour, current dots run along it. */
+export interface Lead { pin: number; pts: Pt[] }
+
+export interface SymDef {
+  /** two-pin: body length in px (leads are drawn by the renderer up to ±body/2) */
+  body?: number;
+  /** two-pin: half height of the body in px (for hit testing and label avoidance) */
+  half?: number;
+  /** two-pin: x range (local px) where current dots are not drawn, or 'all' */
+  dotSkip?: (s: SymState) => [number, number] | 'all' | null;
+  /** multi-pin: leads from pins into the body */
+  leads?: (s: SymState) => Lead[];
+  /** draw the body (and anything that is not a plain lead) */
+  draw: (pen: Pen, s: SymState) => void;
+  /** multi-pin: body bounding box in local px (two-pin parts derive it from body/half) */
+  bbox?: (s: SymState) => [number, number, number, number];
+}
+
+export const G = 20;
+export const grad = (i: number, j: number, x0: number, y0: number, x1: number, y1: number): Style => ({ g: [i, j], x0, y0, x1, y1 });
+export const P = (x: number, y: number): Pt => [x * G, y * G];
