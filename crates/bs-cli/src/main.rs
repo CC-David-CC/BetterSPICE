@@ -161,12 +161,13 @@ fn cmd_validate(args: &Args) -> ExitCode {
         return ExitCode::SUCCESS;
     }
     let (mut n_err, mut n_warn, mut bad_files) = (0, 0, 0);
-    for f in &files {
+    // files validate in parallel (one per core); diagnostics print in file order
+    let all = bs_verify::par::map(&files, |f| match std::fs::read_to_string(f) {
+        Ok(_) => bs_cli::sim::validate_path(f),
+        Err(e) => vec![DiagJson::error("E_FILE", format!("Cannot read {}: {e}.", f.to_string_lossy()), "Check file permissions.")],
+    });
+    for (f, d) in files.iter().zip(all) {
         let fs = f.to_string_lossy().to_string();
-        let d = match std::fs::read_to_string(f) {
-            Ok(_) => bs_cli::sim::validate_path(f),
-            Err(e) => vec![DiagJson::error("E_FILE", format!("Cannot read {fs}: {e}."), "Check file permissions.")],
-        };
         let errs = d.iter().filter(|x| x.is_error()).count();
         n_err += errs;
         n_warn += d.len() - errs;
@@ -400,11 +401,13 @@ fn cmd_verify(args: &Args) -> ExitCode {
         print_diags(Some(target), &[DiagJson::error("E_FILE", format!("No .bsc file with a .verify.json sidecar found in {target}."), "Add <name>.verify.json next to each circuit (see docs/VERIFICATION.md).")]);
         return ExitCode::from(1);
     }
-    let mut results = vec![];
-    for f in &files {
+    // circuits verify side by side on every core (ngspice runs stay serialized); results keep the file order
+    let grid = bs_verify::grid_ngspice();
+    let results = bs_verify::par::map(&files, |f| {
+        bs_verify::set_grid_ngspice(grid);
         eprintln!("verify {}", f.display());
-        results.push(bs_verify::verify_file(f));
-    }
+        bs_verify::verify_file(f)
+    });
     print!("{}", bs_verify::text_table(&results, args.flags.iter().any(|f| f == "failures")));
     let sm = bs_verify::summarize(&results);
     println!(
