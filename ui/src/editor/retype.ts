@@ -78,7 +78,7 @@ export function retypeParams(from: string, to: string, p: Record<string, any> = 
       if (Math.abs(lo) <= eps) out.levels = 'from0';
       else if (Math.abs(lo + hi) <= eps) out.levels = 'centred';
       else { out.levels = 'custom'; out.offset = Number(((hi + lo) / 2).toPrecision(6)); }
-      out.freq = Number(f.toPrecision(6));
+      out.freq = Number((isFinite(e.freq) && e.freq > 0 ? e.freq : 1e3).toPrecision(6));
       if (from === 'vpulse') {
         const per = num(p.period, 1e-5), rise = num(p.rise, 1e-9), fall = num(p.fall, 1e-9), width = num(p.width, per / 2);
         out.duty = Math.min(1, Math.max(0, (rise / 2 + width + fall / 2) / per));
