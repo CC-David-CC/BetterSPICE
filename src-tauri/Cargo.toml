@@ -22,6 +22,8 @@ bs-cli = { path = "../crates/bs-cli", features = ["engine"] }
 notify = "6"
 bs-import = { path = "../crates/bs-import" }
 bs-verify = { path = "../crates/bs-verify" }
+bs-engine = { path = "../crates/bs-engine" }
+bs-ngspice = { path = "../crates/bs-ngspice" }
 tauri-plugin-single-instance = "2"
 
 [features]

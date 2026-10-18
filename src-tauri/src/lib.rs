@@ -4,7 +4,8 @@
 //! - `open_file({ title?, filters? }) -> { path, text } | null`
 //! - `save_file({ text, path?, suggestedName?, filters? }) -> path | null` (no `path`: shows Save dialog)
 //! - `read_text({ path }) -> string`, `write_text({ path, text })`
-//! - `simulate({ json, analysis, params }) -> result` (engine on a worker thread; rejects with Diag[])
+//! - `simulate({ json | doc, analysis, params, path? }) -> result` (bs-engine, or ngspice with vendor models via
+//!   accurate.rs, same result shape; worker thread; rejects with Diag[])
 //! - `validate({ json }) -> Diag[]`
 //! - `list_examples() -> ExampleInfo[]`
 //! - `verify_circuit({ json, path? }) -> CircuitResult` (bs-engine vs ngspice, MCP verify_circuit)
@@ -16,6 +17,7 @@
 //!   (events `app://recent`, `app://open-files`, `app://save-and-close`); window state and single instance
 //! - `agent_reply`, `agent_emit`, `agent_info`: the in-webview side of the control API (see agent_api.rs)
 
+mod accurate;
 mod agent_api;
 mod commands;
 mod desktop;

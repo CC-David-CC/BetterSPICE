@@ -333,7 +333,15 @@ impl Headless {
             "simulate" => {
                 let analysis = s("analysis").unwrap_or_else(|| "op".into());
                 let d = self.doc_mut()?.to_string();
-                let r = crate::sim::simulate_in(&d, self.path.as_deref(), &analysis, a).map_err(diags_err)?;
+                let r = if accurate_needed(&d) {
+                    let base = self.path.as_ref().and_then(|p| p.parent()).map(|p| p.to_path_buf()).unwrap_or_else(|| std::env::current_dir().unwrap_or_default());
+                    accurate_simulate(&d, &analysis, a, &base).map_err(|e| {
+                        let first = e.get(0).map(|x| format!("{} {}", x["message"].as_str().unwrap_or(""), x["fix"].as_str().unwrap_or(""))).unwrap_or_else(|| "The accurate (ngspice) run failed.".into());
+                        hub::RpcError { code: -32010, message: first, data: Some(json!({ "diags": e })) }
+                    })?
+                } else {
+                    crate::sim::simulate_in(&d, self.path.as_deref(), &analysis, a).map_err(diags_err)?
+                };
                 let summary = sim_summary(&r);
                 self.last = Some(r);
                 Ok(summary)
@@ -785,6 +793,66 @@ pub fn verify_doc(json: &str, path: Option<&std::path::Path>) -> Value {
                 }
             }
         }
+    }
+    v
+}
+
+// ---------------------------------------------------------------- vendor models (accurate mode)
+// Circuits with vendor / accurate-only models run AG11's accurate deck in ngspice; the result is converted to the
+// native engine's shape (tran/dc {t, series}, ac {f, series mag_db/phase_deg}, op {net_names, node_v}) with
+// `engine: "ngspice"` and the deck in `netlist`. Used by headless MCP `simulate` and the desktop `simulate` command.
+
+
+/// True when the document needs the ngspice path. A document the engine cannot parse is left to the native
+/// path, which reports the parse error with its usual Diag.
+pub fn accurate_needed(json: &str) -> bool {
+    crate::models_cmd::bs_models::accurate::needs_accurate_json(json).unwrap_or(false)
+}
+
+fn diag_values(d: &[bs_engine::Diag]) -> Value {
+    serde_json::to_value(d).unwrap_or(Value::Array(vec![]))
+}
+
+/// Run `analysis` on the vendor-model deck. Err = Diag[] as JSON (the shape the native path rejects with).
+pub fn accurate_simulate(json: &str, analysis: &str, params: &Value, base_dir: &std::path::Path) -> Result<Value, Value> {
+    let r = crate::models_cmd::bs_models::accurate::simulate_accurate(json, analysis, params, base_dir).map_err(|d| diag_values(&d))?;
+    let waves: crate::ngspice::NgWaves = serde_json::from_value(r.get("waves").cloned().unwrap_or(Value::Null)).map_err(|e| {
+        json!([{ "severity": "Error", "code": "E_INTERNAL", "message": format!("The accurate-mode result could not be read: {e}."), "fix": "Report the circuit file; use the live engine meanwhile.", "parts": [], "at": [], "time": null }])
+    })?;
+    Ok(accurate_engine_shape(analysis, &waves, r.get("diags").cloned().unwrap_or(json!([])), r.get("netlist").cloned().unwrap_or(Value::Null)))
+}
+
+/// ngspice vectors -> the native engine's result object.
+pub fn accurate_engine_shape(analysis: &str, w: &crate::ngspice::NgWaves, diags: Value, netlist: Value) -> Value {
+    let a = analysis.to_ascii_lowercase();
+    let mut diags = diags.as_array().cloned().unwrap_or_default();
+    for line in &w.warnings {
+        diags.push(json!({ "severity": "Warning", "code": "W_NGSPICE", "message": format!("ngspice: {line}"), "fix": "See the ngspice message; the result may be less accurate.", "parts": [], "at": [], "time": null }));
+    }
+    let mut v = match a.as_str() {
+        "ac" => serde_json::to_value(crate::ngspice::to_ac(w)).unwrap_or(Value::Null),
+        "op" | "dc_op" => {
+            let mut names = vec![json!("0")];
+            let mut vals = vec![json!(0.0)];
+            let mut currents = serde_json::Map::new();
+            for s in &w.series {
+                let x = s.values.first().copied().unwrap_or(f64::NAN);
+                if s.unit == "A" {
+                    currents.insert(s.name.clone(), json!(x));
+                } else if let Some(n) = s.name.strip_prefix("V(").and_then(|n| n.strip_suffix(')')) {
+                    names.push(json!(n));
+                    vals.push(json!(x));
+                }
+            }
+            json!({ "net_names": names, "node_v": vals, "part_ids": [], "pin_i": [], "power": [], "currents": currents, "iters": 0, "method": "ngspice" })
+        }
+        _ => serde_json::to_value(crate::ngspice::to_waves(w)).unwrap_or(Value::Null),
+    };
+    if let Some(o) = v.as_object_mut() {
+        o.insert("analysis".into(), json!(if a == "dc_op" { "op".to_string() } else { a.clone() }));
+        o.insert("engine".into(), json!("ngspice"));
+        o.insert("netlist".into(), netlist);
+        o.insert("diags".into(), Value::Array(diags));
     }
     v
 }

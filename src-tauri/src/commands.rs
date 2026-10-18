@@ -98,15 +98,38 @@ pub async fn write_text(app: tauri::AppHandle, path: String, text: String) -> Re
     std::fs::write(&p, text).map_err(|e| format!("Cannot write {path}: {e}. Check you have write permission and the file is not open read-only."))
 }
 
-/// Run `bs-engine` analysis `analysis` (`op` | `tran` | `ac` | `dc`) on a worker thread.
+/// Run analysis `analysis` (`op` | `tran` | `ac` | `dc`) on a worker thread.
+/// The circuit is `json` (text) or `doc` (the editor's engine-input document as an object: flattened, tied
+/// package pins as labels). Circuits with vendor / accurate-only models (`p.model` + `p.lib` | `p.modelId`,
+/// `subckt`) run in ngspice through the accurate deck (accurate.rs), other circuits in bs-engine; both return the
+/// engine's result shape. `path` (the circuit file) resolves relative model files and sheet files.
 /// Rejects with an array of Diags (JSON objects) so the Diagnostics panel can show them.
 #[tauri::command]
-pub async fn simulate(json: String, analysis: String, params: Option<Value>) -> Result<Value, Value> {
+pub async fn simulate(json: Option<String>, doc: Option<Value>, analysis: String, params: Option<Value>, path: Option<String>) -> Result<Value, Value> {
     let params = params.unwrap_or(Value::Null);
-    let res = tauri::async_runtime::spawn_blocking(move || bs_cli::sim::simulate(&json, &analysis, &params)).await;
+    let json = match (json, doc) {
+        (Some(j), _) => j,
+        (None, Some(d)) => d.to_string(),
+        (None, None) => {
+            return Err(serde_json::to_value(vec![bs_cli::diag::DiagJson::error(
+                "E_PARAM",
+                "simulate needs the circuit: pass json (the .bsc text) or doc (the document object).",
+                "Call simulate({ json, analysis, params }).",
+            )])
+            .unwrap_or(Value::Null))
+        }
+    };
+    let res = tauri::async_runtime::spawn_blocking(move || {
+        let file = path.as_deref().map(std::path::Path::new);
+        if crate::accurate::needed(&json) {
+            let base = file.and_then(|p| p.parent()).map(|p| p.to_path_buf()).unwrap_or_else(|| std::env::current_dir().unwrap_or_default());
+            return crate::accurate::simulate(&json, &analysis, &params, &base);
+        }
+        bs_cli::sim::simulate_in(&json, file, &analysis, &params).map_err(|d| serde_json::to_value(d).unwrap_or(Value::Null))
+    })
+    .await;
     match res {
-        Ok(Ok(v)) => Ok(v),
-        Ok(Err(diags)) => Err(serde_json::to_value(diags).unwrap_or(Value::Null)),
+        Ok(r) => r,
         Err(e) => Err(serde_json::to_value(vec![bs_cli::diag::DiagJson::error(
             "E_INTERNAL",
             format!("The simulation worker thread crashed: {e}."),

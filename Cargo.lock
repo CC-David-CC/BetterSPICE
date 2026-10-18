@@ -261,7 +261,9 @@ name = "betterspice"
 version = "0.1.0"
 dependencies = [
  "bs-cli",
+ "bs-engine",
  "bs-import",
+ "bs-ngspice",
  "bs-verify",
  "notify",
  "serde",
