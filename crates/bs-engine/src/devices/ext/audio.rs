@@ -89,6 +89,7 @@ pub struct Transducer {
     warned: bool,
     diags: Vec<Diag>,
     t_acc: f64,
+    f0: f64,
 }
 
 impl Transducer {
@@ -114,6 +115,7 @@ impl Transducer {
                 warned: false,
                 diags: Vec::new(),
                 t_acc: 0.0,
+                f0: fs,
             }));
         }
         let var = p.variant.as_deref();
@@ -145,7 +147,7 @@ impl Transducer {
                 )
             }
         };
-        Ok(Box::new(Transducer { id: p.id.clone(), a, b, net, p_ref, p_rated: f64::INFINITY, meter: Meter::default(), warned: false, diags: Vec::new(), t_acc: 0.0 }))
+        Ok(Box::new(Transducer { id: p.id.clone(), a, b, net, p_ref, p_rated: f64::INFINITY, meter: Meter::default(), warned: false, diags: Vec::new(), t_acc: 0.0, f0 }))
     }
 
     /// (power into the motional part, total current a -> b) at solution x.
@@ -242,6 +244,16 @@ impl Device for Transducer {
         let (_, i) = self.powers(x, st);
         out[0] = i;
         out[1] = -i;
+    }
+    fn readouts(&self, x: &[f64], out: &mut Vec<(&'static str, f64)>) {
+        let _ = x;
+        if self.p_rated.is_finite() {
+            out.push(("p", self.meter.p));
+            out.push(("spl", (self.meter.p.max(0.0) / self.p_ref).sqrt().min(1.0)));
+        } else {
+            out.push(("spl", (self.meter.p.max(0.0) / self.p_ref).sqrt().min(1.0)));
+            out.push(("f", self.f0));
+        }
     }
     fn ui_state(&self, _x: &[f64]) -> f64 {
         (self.meter.p.max(0.0) / self.p_ref).sqrt().min(1.0)

@@ -219,6 +219,10 @@ impl Device for Bvd {
             out[*q] -= i;
         }
     }
+    fn readouts(&self, x: &[f64], out: &mut Vec<(&'static str, f64)>) {
+        out.push(("f_osc", self.ui_state(x)));
+        out.push(("p_drive", self.p_drive));
+    }
     fn ui_state(&self, _x: &[f64]) -> f64 {
         if self.period > 0.0 {
             1.0 / self.period
@@ -531,6 +535,9 @@ impl Device for Xo {
         } else {
             out[3] -= ip;
         }
+    }
+    fn readouts(&self, x: &[f64], out: &mut Vec<(&'static str, f64)>) {
+        out.push(("f", self.ui_state(x)));
     }
     fn ui_state(&self, _x: &[f64]) -> f64 {
         if self.running {

@@ -247,6 +247,10 @@ impl Contact {
         }
         b
     }
+    /// Last accepted time seen by this contact.
+    pub fn t_acc(&self) -> f64 {
+        self.t_acc
+    }
     /// Fraction 0..1 of closure at the last accepted time (UI).
     pub fn closure(&self) -> f64 {
         self.edge.value(self.t_acc)
@@ -523,12 +527,15 @@ pub struct Npn {
     pub is: f64,
     pub bf: f64,
     pub br: f64,
+    /// Base-emitter leakage conductance (keeps internal base nodes well posed).
+    pub gbe: f64,
     vcrit: f64,
     h: [usize; 9],
     vbe: f64,
     vbc: f64,
     ic: f64,
     ib: f64,
+    gmin: f64,
 }
 
 impl Npn {
@@ -553,14 +560,14 @@ impl Npn {
         let gf = self.is * dbe / VT;
         let gr = self.is * dbc / VT;
         let ic = self.is * (ebe - ebc) - self.is / self.br * (ebc - 1.0) - gmin * vbc;
-        let ib = self.is / self.bf * (ebe - 1.0) + self.is / self.br * (ebc - 1.0) + gmin * (vbe + vbc);
-        (ic, ib, gf, -gr * (1.0 + 1.0 / self.br) - gmin, gf / self.bf + gmin, gr / self.br + gmin)
+        let ib = self.is / self.bf * (ebe - 1.0) + self.is / self.br * (ebc - 1.0) + gmin * (vbe + vbc) + self.gbe * vbe;
+        (ic, ib, gf, -gr * (1.0 + 1.0 / self.br) - gmin, gf / self.bf + gmin + self.gbe, gr / self.br + gmin)
     }
     pub fn load(&mut self, cx: &mut LoadCtx) {
         let x = cx.x;
         let (mut vbe, mut vbc) = (x[self.b] - x[self.e], x[self.b] - x[self.c]);
         if cx.init {
-            vbe = self.vcrit.min(0.7);
+            vbe = 0.0;
             vbc = 0.0;
         } else {
             let (v1, l1) = pnjlim(vbe, self.vbe, VT, self.vcrit);
@@ -574,6 +581,7 @@ impl Npn {
         self.vbc = vbc;
         self.ic = ic;
         self.ib = ib;
+        self.gmin = cx.gmin;
         // d/d(vc, vb, ve): vbe = vb - ve, vbc = vb - vc
         let jc = [-b, a + b, -a];
         let jb = [-d, c + d, -c];
@@ -596,7 +604,7 @@ impl Npn {
     pub fn converged(&self, x: &[f64]) -> bool {
         let vbe = x[self.b] - x[self.e];
         let vbc = x[self.b] - x[self.c];
-        let (ic, _, a, b, _, _) = self.eval(self.vbe, self.vbc, 0.0);
+        let (ic, _, a, b, _, _) = self.eval(self.vbe, self.vbc, self.gmin);
         let ihat = ic + a * (vbe - self.vbe) + b * (vbc - self.vbc);
         let _ = self.ib;
         (ihat - self.ic).abs() <= 1e-3 * ihat.abs().max(self.ic.abs()) + 1e-12

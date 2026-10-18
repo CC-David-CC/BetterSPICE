@@ -327,6 +327,17 @@ impl Device for DcMotor {
         out[0] = i;
         out[1] = -i;
     }
+    fn readouts(&self, x: &[f64], out: &mut Vec<(&'static str, f64)>) {
+        let w = x[self.rotor.w];
+        let i = self.coil.i(x);
+        let torque = (self.ke * i - self.rotor.b * w) * self.gear;
+        let p_mech = torque * w / self.gear;
+        let p_el = (x[self.coil.a] - x[self.coil.b]) * i;
+        out.push(("rpm", self.rpm(x)));
+        out.push(("torque", torque));
+        out.push(("p_mech", p_mech));
+        out.push(("eff", if p_el > 1e-12 { (p_mech / p_el).clamp(0.0, 1.0) } else { 0.0 }));
+    }
     fn ui_state(&self, x: &[f64]) -> f64 {
         self.rpm(x)
     }
@@ -470,6 +481,11 @@ impl Device for Stepper {
             out[wd.pa] += i;
             out[wd.pb] -= i;
         }
+    }
+    fn readouts(&self, x: &[f64], out: &mut Vec<(&'static str, f64)>) {
+        out.push(("angle", self.angle_deg(x)));
+        out.push(("rpm", x[self.rotor.w] * 60.0 / (2.0 * PI) / self.gear));
+        out.push(("step", (x[self.rotor.th] * self.nr / (PI / 2.0)).round()));
     }
     fn ui_state(&self, x: &[f64]) -> f64 {
         self.angle_deg(x)
@@ -662,6 +678,15 @@ impl Device for Bldc {
             out[6] += i;
             out[7] -= i;
         }
+    }
+    fn readouts(&self, x: &[f64], out: &mut Vec<(&'static str, f64)>) {
+        let th = x[self.rotor.th];
+        let mut t = 0.0;
+        for (k, wd) in self.phases.iter().enumerate() {
+            t += self.ke * shape(self.trap, self.pp * th - k as f64 * 2.0 * PI / 3.0).0 * wd.coil.i(x);
+        }
+        out.push(("rpm", self.ui_state(x)));
+        out.push(("torque", t));
     }
     fn ui_state(&self, x: &[f64]) -> f64 {
         x[self.rotor.w] * 60.0 / (2.0 * PI)

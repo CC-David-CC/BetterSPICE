@@ -197,6 +197,10 @@ impl Device for Solenoid {
         out[0] = i;
         out[1] = -i;
     }
+    fn readouts(&self, x: &[f64], out: &mut Vec<(&'static str, f64)>) {
+        out.push(("x", self.ui_state(x)));
+        out.push(("state", (self.x > 0.5 * self.stroke) as u8 as f64));
+    }
     fn ui_state(&self, _x: &[f64]) -> f64 {
         self.x * 1e3
     }
@@ -388,6 +392,10 @@ impl Device for Servo {
         out[1] = id;
         out[2] = -is - id;
     }
+    fn readouts(&self, x: &[f64], out: &mut Vec<(&'static str, f64)>) {
+        out.push(("angle", self.ui_state(x)));
+        out.push(("target", self.target));
+    }
     fn ui_state(&self, _x: &[f64]) -> f64 {
         self.angle
     }
@@ -574,6 +582,10 @@ impl Device for Encoder {
             out[3] = i;
             out[4] = -i;
         }
+    }
+    fn readouts(&self, x: &[f64], out: &mut Vec<(&'static str, f64)>) {
+        out.push(("pos", self.pos));
+        out.push(("angle", self.ui_state(x)));
     }
     fn ui_state(&self, _x: &[f64]) -> f64 {
         // shaft angle in degrees (one electrical cycle = 1 / ppr turn)
