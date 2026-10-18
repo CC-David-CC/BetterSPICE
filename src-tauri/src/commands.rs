@@ -26,6 +26,34 @@ fn norm(p: &std::path::Path) -> String {
     p.to_string_lossy().to_string()
 }
 
+/// A canonical path in the form users, agents and `Path::is_file` know: `\\?\C:\x` -> `C:\x` and
+/// `\\?\UNC\server\share\x` -> `\\server\share\x` (a plain strip of the `\\?\` prefix turned the latter into the
+/// relative path `UNC\server\share\x`, so files opened from a network share vanished from the recent list).
+pub fn plain_path(p: &std::path::Path) -> String {
+    let s = p.to_string_lossy();
+    if let Some(rest) = s.strip_prefix(r"\\?\UNC\") {
+        format!(r"\\{rest}")
+    } else if let Some(rest) = s.strip_prefix(r"\\?\") {
+        rest.to_string()
+    } else {
+        s.to_string()
+    }
+}
+
+#[cfg(test)]
+mod path_tests {
+    use super::plain_path;
+    use std::path::Path;
+
+    #[test]
+    fn verbatim_prefixes_are_removed_without_breaking_unc() {
+        assert_eq!(plain_path(Path::new(r"\\?\C:\Users\me\a b.bsc")), r"C:\Users\me\a b.bsc");
+        assert_eq!(plain_path(Path::new(r"\\?\UNC\srv\share\dir\a.bsc")), r"\\srv\share\dir\a.bsc");
+        assert_eq!(plain_path(Path::new(r"C:\x\a.bsc")), r"C:\x\a.bsc");
+        assert_eq!(plain_path(Path::new("rel/a.bsc")), "rel/a.bsc");
+    }
+}
+
 /// Show the native Open dialog and read the chosen file. `null` when the user cancels.
 #[tauri::command]
 pub async fn open_file(app: tauri::AppHandle, title: Option<String>, filters: Option<Vec<Filter>>) -> Result<Option<OpenedFile>, String> {

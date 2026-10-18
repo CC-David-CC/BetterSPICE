@@ -67,10 +67,7 @@ fn store_recent(app: &tauri::AppHandle, st: &DesktopState, list: Vec<Recent>) {
 pub fn note_recent(app: &tauri::AppHandle, path: &Path) {
     let Some(st) = app.try_state::<DesktopState>() else { return };
     let p = std::fs::canonicalize(path).unwrap_or_else(|_| path.to_path_buf());
-    let mut s = p.to_string_lossy().to_string();
-    if let Some(rest) = s.strip_prefix(r"\\?\") {
-        s = rest.to_string();
-    }
+    let s = crate::commands::plain_path(&p);
     let name = p.file_name().map(|n| n.to_string_lossy().to_string()).unwrap_or_else(|| s.clone());
     let mut list = load_recent(&st);
     list.retain(|r| !r.path.eq_ignore_ascii_case(&s));
