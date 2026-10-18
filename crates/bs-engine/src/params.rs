@@ -5,6 +5,9 @@ use crate::diag::{codes, eng, Diag};
 
 /// Pin names of a type in DEVICES.md order. `None` for unknown types.
 pub fn pin_names(kind: &str, variant: Option<&str>) -> Option<&'static [&'static str]> {
+    if let Some(n) = crate::devices::ext::pin_names(kind, variant) {
+        return Some(n);
+    }
     Some(match kind {
         "res" | "cap" | "ind" | "switch" | "fuse" => &["1", "2"],
         "pot" => &["1", "2", "wiper"],
@@ -52,6 +55,9 @@ pub fn pin_names(kind: &str, variant: Option<&str>) -> Option<&'static [&'static
 
 /// Allowed pin counts.
 pub fn pin_counts(kind: &str, variant: Option<&str>) -> &'static [usize] {
+    if let Some(c) = crate::devices::ext::pin_counts(kind, variant) {
+        return c;
+    }
     match kind {
         "nmos" | "pmos" => &[3, 4],
         "opamp" => {
@@ -147,6 +153,9 @@ const fn range(key: &'static str, min: f64, max: f64) -> Spec {
 
 /// Parameter ranges per type (only numeric keys that have limits).
 pub fn specs(kind: &str) -> Vec<Spec> {
+    if let Some(s) = crate::devices::ext::specs(kind) {
+        return s;
+    }
     match kind {
         "res" => vec![gt0("r")],
         "cap" => vec![gt0("c"), ge0("esr"), any("ic")],
@@ -195,6 +204,7 @@ pub fn specs(kind: &str) -> Vec<Spec> {
 
 /// Check every parameter of a part against its range.
 pub fn check_part(part: &Part, out: &mut Vec<Diag>) {
+    crate::devices::ext::check_part(part, out);
     for s in specs(&part.kind) {
         let Some(v) = part.p.get(s.key) else { continue };
         let x = match v {
