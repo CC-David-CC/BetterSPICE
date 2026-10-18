@@ -2,8 +2,15 @@
 const PREFIX: [number, string][] = [[1e12, 'T'], [1e9, 'G'], [1e6, 'M'], [1e3, 'k'], [1, ''], [1e-3, 'm'], [1e-6, 'µ'], [1e-9, 'n'], [1e-12, 'p'], [1e-15, 'f']];
 export const TS = '⁠ ⁠'; // thin space held by word joiners: figure and unit never split across lines
 
+const NO_PREFIX = new Set(['dB', 'dBV', 'dBm', '°', 'deg', '%', '°C']);
+
 export function eng(v: number, unit = '', digits = 3): string {
   if (v === undefined || v === null || !isFinite(v)) return '–';
+  if (NO_PREFIX.has(unit)) {
+    // logarithmic and angular units never take SI prefixes: -6000 dB, not -6 kdB
+    const a = Math.abs(v), d = a >= 100 ? 0 : a >= 10 ? 1 : 2;
+    return v.toFixed(d).replace(/\.0+$/, '').replace(/(\.\d*?)0+$/, '$1') + (unit === '°' || unit === '%' ? '' : TS) + unit;
+  }
   const a = Math.abs(v);
   if (a < 1e-15) return '0' + TS + unit;
   for (const [m, p] of PREFIX) {
