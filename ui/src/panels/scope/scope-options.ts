@@ -46,7 +46,19 @@ export function clearHeldRanges(scope?: number) {
   for (const k of [...heldRanges.keys()]) if (k.startsWith(scope + '|')) heldRanges.delete(k);
 }
 // another document (open, tab switch): the remembered ranges belong to the old traces
-onChange(e => { if (e.kind === 'load') heldRanges.clear(); });
+let lastRoot: unknown = null;
+onChange(e => {
+  if (e.kind !== 'load') return;
+  heldRanges.clear();
+  // another circuit (open, example, tab switch; not sheet navigation inside one): its scopes start fresh, so no
+  // extra empty panes, hidden names, held pictures or triggers from the previous circuit carry over
+  if (e.root === lastRoot) return;
+  lastRoot = e.root;
+  scopeOptsAll.value = {};
+  scopeCount.value = 1;
+  activeScope.value = 0;
+  fftTrace.value = null;
+});
 
 export interface TraceStats { min: number; max: number; avg: number; rms: number; pp: number; freq: number; duty: number }
 
@@ -60,12 +72,15 @@ export function traceStats(x: ArrayLike<number>, v: ArrayLike<number>, i0 = 0, i
   let prev = NaN, prevT = NaN;
   // frequency / duty only for a real swing: ripple below 0.1 % of the level (a regulated rail) is not a waveform
   if (pp > 1e-12 && pp > 1e-3 * Math.max(Math.abs(min), Math.abs(max))) {
+    // hysteresis: a rising edge counts only after the trace went 10 % of the swing below the middle, so ringing
+    // or noise around the middle is not read as extra cycles
+    const lo = mid - 0.1 * pp;
+    let armed = false;
     for (let k = i0; k < i1; k++) {
       const y = v[k], t = Number(x[k]);
       if (!isFinite(y)) continue;
-      if (isFinite(prev)) {
-        if (prev < mid && y >= mid) rises.push(prevT + (t - prevT) * (mid - prev) / (y - prev || 1));
-      }
+      if (y < lo) armed = true;
+      if (armed && isFinite(prev) && prev < mid && y >= mid) { rises.push(prevT + (t - prevT) * (mid - prev) / (y - prev || 1)); armed = false; }
       prev = y; prevT = t;
     }
   }

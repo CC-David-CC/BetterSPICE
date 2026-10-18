@@ -7,9 +7,9 @@
   "parts": [
     {"id":"V1","type":"vpulse","pins":[[10,15],[10,19]],"p":{"v1":0,"v2":2,"delay":1e-9,"rise":1e-10,"fall":1e-10,"width":3e-8,"period":6e-8}},
     {"id":"RS","type":"res","pins":[[8,9],[12,9]],"p":{"r":50}},
-    {"id":"T1","type":"tline","variant":"ideal","pins":[[15,16],[15,18],[21,16],[21,18]],"p":{"len":1,"z0":50,"td":3e-9}},
+    {"id":"T1","type":"tline","variant":"ideal","pins":[[15,16],[15,18],[21,16],[21,18]],"p":{"len":0.594,"z0":50,"td":3e-9}},
     {"id":"LD","type":"ind","pins":[[16,9],[20,9]],"p":{"l":1e-8}},
-    {"id":"T2","type":"tline","variant":"ideal","pins":[[25,16],[25,18],[31,16],[31,18]],"p":{"len":1,"z0":50,"td":3e-9}},
+    {"id":"T2","type":"tline","variant":"ideal","pins":[[25,16],[25,18],[31,16],[31,18]],"p":{"len":0.594,"z0":50,"td":3e-9}},
     {"id":"RL","type":"res","pins":[[28,25],[28,29]],"p":{"r":50}},
     {"id":"GND1","type":"gnd","pins":[[10,19]]},
     {"id":"GND2","type":"gnd","pins":[[15,18]]},

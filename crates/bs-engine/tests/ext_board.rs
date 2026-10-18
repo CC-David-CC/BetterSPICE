@@ -41,6 +41,31 @@ fn battery_discharges_and_warns_at_cutoff() {
 }
 
 #[test]
+fn battery_polarisation_tiny_step_and_relaxation() {
+    // a 1 ns step next to a 10 kOhm load: the 2000 F polarisation capacitor used to be a ~1e12 S companion
+    // conductance that hid the load in round-off (E_SINGULAR at the internal node)
+    let mut c = net_var(&[("B1", "battery", &["p", "m"], r#"{"soc":0.8}"#), ("R1", "res", &["p", "0"], r#"{"r":1000}"#), ("R2", "res", &["m", "0"], r#"{"r":10000}"#)], &[("B1", "liion")]);
+    c.file.sim.dt = Some(1e-9);
+    let mut l = Live::new(&c).unwrap();
+    let r = l.advance(1e-6, 1e9);
+    assert!(!r.diags.iter().any(|d| d.code == "E_SINGULAR"), "{:?}", r.diags);
+    assert!(close(readout(&l, "B1", "v"), 3.97 * (1.0 - 0.07 / 11000.07), 1e-6), "{}", readout(&l, "B1", "v"));
+    // the polarisation voltage builds with tau = r1 c1 = 40 s: 1 A for 40 s raises it to (1 - 1/e) r1 = 12.6 mV
+    // (charging at ~1 A from t = 0.1 s: the source steps 1.07 V above the open-circuit voltage behind 1 Ohm)
+    let mut c = net_var(
+        &[("B1", "battery", &["p", "0"], r#"{"soc":0.8,"capacity_ah":1000}"#), ("R1", "res", &["p", "s"], r#"{"r":1}"#), ("V1", "vpwl", &["s", "0"], r#"{"points":[[0,3.97],[0.1,3.97],[0.1001,5.04]]}"#)],
+        &[("B1", "liion")],
+    );
+    c.file.sim.dt = Some(0.01);
+    let mut l = Live::new(&c).unwrap();
+    l.advance(0.2, 1e9);
+    let v0 = readout(&l, "B1", "v");
+    l.advance(40.0, 1e9);
+    let rise = readout(&l, "B1", "v") - v0;
+    assert!(rise > 0.0110 && rise < 0.0135, "{rise}");
+}
+
+#[test]
 fn supercap_charges_with_two_branches() {
     let c = net_var(
         &[("V1", "vpwl", &["v", "0"], r#"{"points":[[0,0],[1e-3,5]]}"#), ("R1", "res", &["v", "p"], r#"{"r":10}"#), ("C1", "cap", &["p", "0"], r#"{"c":0.1,"esr":0.1}"#)],

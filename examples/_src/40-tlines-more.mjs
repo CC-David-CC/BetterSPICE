@@ -4,7 +4,8 @@ export default function (def) {
   const cat = 'Transmission lines';
   const FAST = (stop = 6e-8, vr = 2.5) => ({ dt: 2e-11, speed: stop / 30, vRange: vr, simulate: { stop, maxStep: 2e-11 } });
   const STEP = { v1: 0, v2: 2, delay: 1e-9, rise: 2e-10, fall: 2e-10, width: 3e-8, period: 6e-8 };
-  const TL = (S, id, col, row, a, b, p, variant = 'ideal') => S.p(id, 'tline', col, row, 'r', [a, 0, b, 0], { len: 1, ...p }, variant);
+  // an ideal line given by its delay gets the physical length that delay means at velocity factor 0.66
+  const TL = (S, id, col, row, a, b, p, variant = 'ideal') => S.p(id, 'tline', col, row, 'r', [a, 0, b, 0], { len: p.td ? Number((p.td * 0.66 * 2.998e8).toPrecision(3)) : 1, ...p }, variant);
   const SK = { is: 3e-5, n: 1.1, rs: 0.03, bv: 40, cj0: 1e-11 };
 
   def({ slug: 'tline-low-impedance-driver-open-end', category: cat, name: 'Low-impedance driver into an open line: reflection staircase',

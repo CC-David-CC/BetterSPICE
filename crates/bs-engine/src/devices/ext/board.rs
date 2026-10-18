@@ -172,14 +172,21 @@ fn ocv_table(v: &str) -> [f64; 11] {
     }
 }
 
+/// Battery: open-circuit voltage (from the state of charge) in series with `r` and a polarisation network
+/// `r1 || c1`. The network is folded into the series branch instead of an internal node: over a step h it is
+/// exactly r1 (1 - e^(-h/τ)) plus its decayed voltage vp e^(-h/τ) (τ = r1 c1, piecewise-constant current), so a
+/// 2000 F c1 at a nanosecond step no longer puts a 1e12 S companion conductance next to the load (that made
+/// the matrix singular in round-off).
 pub struct Battery {
     id: String,
     a: usize,
     b: usize,
-    n1: usize,
-    g_r: G2,
-    g_r1: G2,
-    c1: Cap2,
+    g: G2,
+    /// polarisation voltage across r1 || c1 at the last accepted point
+    vp: f64,
+    /// the branch as last loaded: conductance and EMF (ocv + decayed vp), for the currents of that solution
+    g_last: f64,
+    emf_last: f64,
     r: f64,
     r1: f64,
     c1v: f64,
@@ -208,13 +215,13 @@ impl Battery {
             id: p.id.clone(),
             a: p.nets[0],
             b: p.nets[1],
-            n1: 0,
-            g_r: G2::default(),
-            g_r1: G2::default(),
-            c1: Cap2::default(),
+            g: G2::default(),
+            vp: 0.0,
+            g_last: 0.0,
+            emf_last: 0.0,
             r: p.num("r", if v == "coin" { 15.0 } else { 0.05 }).max(1e-4),
-            r1: p.num("r1", 0.02),
-            c1v: p.num("c1", 2000.0),
+            r1: p.num("r1", 0.02).max(0.0),
+            c1v: p.num("c1", 2000.0).max(0.0),
             table: ocv_table(v),
             cells,
             cap_as: p.num("capacity_ah", 2.0) * 3600.0,
@@ -244,29 +251,40 @@ impl Battery {
     }
     fn i(&self, x: &[f64]) -> f64 {
         // current into + (charging positive)
-        (x[self.a] - x[self.n1] - self.ocv(self.soc)) / self.r
+        (x[self.a] - x[self.b] - self.emf_last) * self.g_last
+    }
+    /// e^(-h/τ) of the polarisation network over a step h (0 = settled: DC, or no capacitance).
+    fn decay(&self, h: f64) -> f64 {
+        let tau = self.r1 * self.c1v;
+        if h > 0.0 && tau > 0.0 {
+            (-h / tau).exp()
+        } else {
+            0.0
+        }
     }
 }
 
 impl Device for Battery {
     fn setup(&mut self, s: &mut Setup) {
-        self.n1 = s.internal("rc");
-        self.g_r = G2::new(s, self.a, self.n1);
-        self.g_r1 = G2::new(s, self.n1, self.b);
-        self.c1 = Cap2::new(s, self.n1, self.b);
+        self.g = G2::new(s, self.a, self.b);
     }
     fn load(&mut self, cx: &mut LoadCtx) {
-        let g = 1.0 / self.r;
-        self.g_r.conductance(cx, g);
-        // EMF ocv in series: i(a -> n1) = g (va - vn1 - ocv)
-        self.g_r.current(cx, -g * self.ocv(self.soc) * cx.srcfact);
-        self.g_r1.conductance(cx, 1.0 / self.r1.max(1e-6));
-        self.c1.load(cx, self.c1v);
+        let e = if cx.ag0 != 0.0 { self.decay(cx.h) } else { 0.0 };
+        let g = 1.0 / (self.r + self.r1 * (1.0 - e));
+        let emf = self.ocv(self.soc) * cx.srcfact + self.vp * e;
+        self.g.conductance(cx, g);
+        // i(a -> b) = g (va - vb - emf)
+        self.g.current(cx, -g * emf);
+        self.g_last = g;
+        self.emf_last = emf;
     }
     fn accept(&mut self, a: &AcceptCtx) -> bool {
         // the step just taken (not "since this device was built": a rebuild keeps t)
         let h = a.t - a.t_prev;
         let i_now = self.i(a.x);
+        // polarisation voltage: exact for the step's current (settles to i r1 at DC)
+        let e = if a.dc { 0.0 } else { self.decay(h) };
+        self.vp = self.vp * e + i_now * self.r1 * (1.0 - e);
         if !a.dc && h > 0.0 && self.v_fixed.is_none() {
             let i = 0.5 * (i_now + self.i_acc);
             self.soc = (self.soc + i * h / self.cap_as).clamp(0.0, 1.0);
@@ -306,13 +324,16 @@ impl Device for Battery {
         std::mem::take(&mut self.diags)
     }
     fn save(&self) -> Vec<f64> {
-        vec![self.soc, self.i_acc, self.warned as u8 as f64]
+        vec![self.soc, self.i_acc, self.warned as u8 as f64, self.vp]
     }
     fn restore(&mut self, s: &[f64]) {
         if let [soc, i, w, ..] = *s {
             self.soc = soc;
             self.i_acc = i;
             self.warned = w != 0.0;
+        }
+        if let Some(&vp) = s.get(3) {
+            self.vp = vp;
         }
     }
     fn update(&mut self, p: &Part) -> Result<bool, Diag> {

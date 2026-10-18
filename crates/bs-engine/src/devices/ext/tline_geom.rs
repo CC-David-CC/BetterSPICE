@@ -550,6 +550,9 @@ pub fn resolve(diff: bool, variant: Option<&str>, pm: &Map<String, Value>) -> Re
             }
             _ => unreachable!(),
         };
+        if m.v > C0 * 1.001 {
+            warn.push(format!("The delay is shorter than light needs for {len} m (velocity factor {:.2} > 1): the delay is simulated as set, but the length and per-metre values are not physical. Set the length to match.", m.v / C0));
+        }
         return Ok(single(m, warn));
     }
     // ---- coupled pairs: (odd, even)

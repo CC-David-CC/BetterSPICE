@@ -19,3 +19,6 @@ Thumbs.db
 *.stackdump
 .claude/worktrees/
 /target-test/
+
+# ngspice BSIM4 parameter-check logs (written to the working folder)
+bsim4v*.out

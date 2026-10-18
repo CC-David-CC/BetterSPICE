@@ -46,6 +46,7 @@ function rangeOf(series: { values: ArrayLike<number> }[]): [number, number] | nu
 /** Auto scale that does not jump: the range is rounded out to tick steps, grows at once when the visible traces need
  *  more room, and shrinks only after they have used less than half of it for a second. Hidden traces do not count. */
 const autoRanges = new Map<string, { r: [number, number]; small: number }>();
+C.onChange(e => { if (e.kind === 'load') autoRanges.clear(); });
 function niceStep(span: number) {
   const p = Math.pow(10, Math.floor(Math.log10(span))), m = span / p;
   return (m <= 1 ? 1 : m <= 2 ? 2 : m <= 5 ? 5 : 10) * p;
@@ -102,7 +103,9 @@ function ScopePane({ i, n, home }: { i: number; n: number; home: number }) {
     const st = traceStats(data.x, tr.values);
     const level = o.trigger.level ?? (st.min + st.max) / 2;
     const w = data.window;
-    const k = findTrigger(data.x, tr.values, level, o.trigger.edge, w * 0.75);
+    // hold the edge at 25 % of the window; while the history is still short, use what is there
+    const span = data.x.length > 1 ? Number(data.x[data.x.length - 1]) - Number(data.x[0]) : 0;
+    const k = findTrigger(data.x, tr.values, level, o.trigger.edge, Math.min(w * 0.75, span * 0.5));
     if (k >= 0) { const t0 = Number(data.x[k]); xRange = [t0 - w * 0.25, t0 + w * 0.75]; }
   }
 
