@@ -1,7 +1,7 @@
 // Simulation setup dialog: tabs per analysis, each field with a one-line plain-English explanation.
 import { closeDialog, viewMode } from '@/state/ui';
 import { analysisKind, analysisParams, setParam, runCurrentAnalysis } from './state';
-import { FIELDS, KIND_HELP, KIND_LABEL, defaults } from './fields';
+import { FIELDS, KIND_HELP, KIND_LABEL, kindInText, defaults } from './fields';
 import type { AnalysisKind } from './types';
 import { parseEng } from '@/shell/format';
 
@@ -47,7 +47,7 @@ export function SimSetup() {
           <button class="btn2" onClick={() => { for (const f of FIELDS[kind]) setParam(kind, f.key, defaults(kind)[f.key]); }}>Reset tab</button>
           <span class="grow" />
           <button class="btn2" onClick={closeDialog}>Close</button>
-          <button class="btn2 pri" disabled={bad.length > 0} onClick={run}>Run {KIND_LABEL[kind].toLowerCase()}</button>
+          <button class="btn2 pri" disabled={bad.length > 0} onClick={run}>Run {kindInText(kind)}</button>
         </div>
       </div>
     </div>

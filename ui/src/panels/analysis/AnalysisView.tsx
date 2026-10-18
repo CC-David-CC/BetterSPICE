@@ -6,7 +6,7 @@ import { eng } from '@/shell/format';
 import { downloadText } from '@/shell/files';
 import { WaveView, type Pane } from './WaveView';
 import { analysisKind, analysisResult, analysisBusy, runCurrentAnalysis, hoverTrace, extraProbes, clearExtraTraces } from './state';
-import { KIND_LABEL } from './fields';
+import { KIND_LABEL, kindInText } from './fields';
 import { analysisProgress } from './engineRun';
 import type { AnalysisKind, BodeResult, Waves } from './types';
 
@@ -89,7 +89,7 @@ export function AnalysisView() {
         {analysisProgress.value !== null && <span class="an-meta">Running · {(analysisProgress.value * 100).toFixed(0)} %</span>}
         {r && analysisProgress.value === null && <span class="an-meta">{KIND_LABEL[r.kind]}{r.synthetic ? ' (preview data, engine AC / DC arrive with the native build)' : ''} · {points ? `${points.toLocaleString('en-US')} points · ` : ''}{r.elapsedMs.toFixed(0)} ms</span>}
         <button class="btn2 sm" onClick={() => openDialog('simsetup')}><Icon name="setup" size={16} />Setup <kbd>F6</kbd></button>
-        <button class="btn2 sm pri" disabled={analysisBusy.value} onClick={runCurrentAnalysis}><Icon name="simgo" size={16} />{analysisBusy.value ? 'Running…' : `Run ${KIND_LABEL[analysisKind.value].toLowerCase()}`}</button>
+        <button class="btn2 sm pri" disabled={analysisBusy.value} onClick={runCurrentAnalysis}><Icon name="simgo" size={16} />{analysisBusy.value ? 'Running…' : `Run ${kindInText(analysisKind.value)}`}</button>
       </div>
       <div class="an-tools">
         <button class={'tb' + (cursors ? ' on' : '')} title="Cursors" aria-label="Cursors" aria-pressed={cursors} onClick={() => setCursors(!cursors)}><Icon name="cursor" /></button>

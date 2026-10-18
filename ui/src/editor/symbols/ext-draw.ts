@@ -354,7 +354,8 @@ const JUMPER: SymDef = {
   leads: s => { const l = [L(0, s.pins[0], [-14, 0]), L(1, s.pins[1], [14, 0])]; if (s.pins.length === 3) l.push(L(2, s.pins[2], [0, 8])); return l; },
   bbox: s => (s.pins.length === 3 ? [-18, -10, 18, 10] : [-16, -10, 16, 10]),
   draw(pen, s) {
-    const v = s.variant || 'open', st = Math.round(live(s, 'state', v === 'closed' || v === 'link0' ? 1 : 0));
+    // a closed solder jumper is always bridged; an open one follows its live state (0 = open)
+    const v = s.variant || 'open', st = v === 'closed' || v === 'link0' ? 1 : Math.round(live(s, 'state', 0));
     if (v === 'link0') { pen.begin(); pen.M(-14, 0); pen.Q(0, -16, 14, 0); pen.stroke(grad(0, 1, -14, 0, 14, 0), 2); return; }
     if (s.pins.length === 3) {
       for (const x of [-14, -4, 6]) { pen.begin(); pen.rect(x, -6, 8, 12); pen.fill('body'); }
@@ -512,7 +513,12 @@ const GATE: SymDef = {
 const TP: SymDef = {
   leads: s => [L(0, s.pins[0], [0, -8])],
   bbox: () => [-8, -24, 8, -6],
-  draw(pen, s) { pen.begin(); pen.circle(0, -15, 7); pen.stroke('body', 2); if (s.p?.label) pen.text(String(s.p.label), 12, -15, { size: 9, align: 'left' }); },
+  draw(pen, s) {
+    // pad: a filled SMD pad; loop: an open wire loop
+    if (s.variant === 'loop') { pen.begin(); pen.circle(0, -15, 7); pen.stroke('body', 2); }
+    else { pen.begin(); pen.circle(0, -15, 6); pen.fill('body'); }
+    if (s.p?.label) pen.text(String(s.p.label), 12, -15, { size: 9, align: 'left' });
+  },
 };
 const MHOLE: SymDef = {
   leads: s => (s.variant === 'np' ? [] : [L(0, s.pins[0], [0, -8])]),

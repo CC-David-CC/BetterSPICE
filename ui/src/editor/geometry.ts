@@ -114,8 +114,13 @@ export function valueText(part: BscPart): string {
     case 'vccs': return engv(p.gm ?? 1e-3, 'S');
     case 'switch': return p.closed === 0 || p.closed === false ? 'Open' : 'Closed';
     case 'fuse': return engv(p.itrip ?? 1, 'A');
-    case 'diode': return part.variant ? part.variant[0].toUpperCase() + part.variant.slice(1) : 'Diode';
-    case 'led': { const c = String(p.color || 'red'); return c[0].toUpperCase() + c.slice(1); }
+    case 'diode': {
+      // breakdown parts show their voltage; others the catalog name of the variant (never a raw id like "tvs_bi")
+      const v = part.variant || '';
+      if ((v === 'zener' || v.startsWith('tvs')) && typeof p.bv === 'number') return (v === 'zener' ? 'Vz ' : v === 'tvs_bi' ? 'TVS bi ' : 'TVS ') + engv(p.bv, 'V');
+      return CATALOG.diode?.variants?.find(x => x.id === v)?.name ?? (v ? v[0].toUpperCase() + v.slice(1).replace(/_/g, ' ') : 'Diode');
+    }
+    case 'led': { if (part.variant === 'laser') return 'Laser'; const c = String(p.color || 'red'); return c[0].toUpperCase() + c.slice(1); }
     case 'nmos': case 'pmos': return 'Vth ' + engv(p.vto ?? (part.type === 'nmos' ? 2 : -2), 'V');
     case 'reg': return kindName(part.variant || p.kind) + ' ' + engv(p.vset ?? 5, 'V');
     case 'vref': return engv(p.v ?? 2.5, 'V');

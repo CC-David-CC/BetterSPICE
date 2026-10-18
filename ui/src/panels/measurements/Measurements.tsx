@@ -1,4 +1,5 @@
 // Measurements: live V / I / P for every part from the sim frame. Click selects the part.
+import { Fragment } from 'preact';
 import { doc, readingOf, selection, sheetPrefix } from '@/shell/adapters';
 import { VirtualList } from '@/panels/library/VirtualList';
 import { useMemo } from 'preact/hooks';
@@ -30,7 +31,7 @@ function MeasRow({ part, sel, prefix }: { part: { id: string; type: string; p?: 
   const x = readingOf(part.id); // subscribes this row to the 10 Hz frame only
   return (
     <div class={'mrow2' + (sel ? ' sel' : '')} onClick={() => { selection.value = [part.id]; }}>
-      <span class="m-id">{prefix}{part.id}</span><span class="m-val">{valueOf(part)}</span>
+      <span class="m-id">{prefix}{part.id}</span><span class="m-val">{valueOf(part).split(' · ').map((t, i) => <Fragment key={i}>{i ? ' · ' : ''}<span class="m-tok">{t}</span></Fragment>)}</span>
       <span class="fig">{x ? eng(x.v, 'V') : '–'}</span><span class="fig">{x ? eng(x.i, 'A') : '–'}</span><span class="fig">{x ? eng(x.p, 'W') : '–'}</span>
     </div>
   );

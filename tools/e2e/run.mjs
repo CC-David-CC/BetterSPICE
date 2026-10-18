@@ -420,6 +420,17 @@ try {
     await key('Escape');
   });
 
+  /* ---------------------------------------------------------- UX: the status bar names the active tool and how to leave it */
+  await run('tool hint', async () => {
+    await boot();
+    let [x, y] = await scr(30, 24); await page.mouse.click(x, y); await key('Escape');
+    await key('r'); await sleep(100);
+    const on = await ev(() => document.querySelector('.status .tool-on')?.textContent || '');
+    await key('Escape'); await sleep(100);
+    const off = await ev(() => document.querySelector('.status .tool-on')?.textContent || '');
+    check('status bar names the active tool and how to leave it (R → "Placing Resistor … Esc stops")', /^Placing Resistor/.test(on) && /Esc stops/.test(on) && !off, `on "${on}" · after Esc "${off}"`);
+  });
+
   /* ---------------------------------------------------------- .bspart kinds -> device types */
   await run('kinds', async () => {
     const idx = JSON.parse(fs.readFileSync(path.join(root, 'parts', 'templates', 'index.json'), 'utf8'));
