@@ -92,7 +92,7 @@ function SubBody({ sub }: { sub: Subcategory }) {
       <h5><span>{sub.label}</span>{key && <kbd>{key}</kbd>}<em class={'lvl ' + sub.level}>{LEVEL_LABEL[sub.level] ?? sub.level}</em></h5>
       <VariantGrid sub={sub} />
       {list.length > 0 && <>
-        {list.slice(0, 3).map(m => <ModelRow key={m.mpn + m.dialect} m={m} />)}
+        {list.slice(0, 3).map((m, i) => <ModelRow key={m.mpn + '|' + m.dialect + '|' + i} m={m} />)}
         <button class="more" onClick={() => { showAll.value = { label: sub.label, kinds }; }}>Show all {fmtCount(Math.max(all.length, countForKinds(kinds)))} →</button>
       </>}
     </div>
