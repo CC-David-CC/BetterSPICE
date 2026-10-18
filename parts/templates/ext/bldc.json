@@ -1,0 +1,130 @@
+{
+  "template": 1,
+  "name": "bldc",
+  "kind": "motors.bldc",
+  "label": "Motors · BLDC motor",
+  "device": "bldc",
+  "variants": [
+    "sensorless",
+    "hall"
+  ],
+  "groups": [
+    "Mechanical",
+    "Electrical",
+    "Package"
+  ],
+  "pins": [
+    "u",
+    "v",
+    "w"
+  ],
+  "pins_by_variant": {
+    "sensorless": [
+      "u",
+      "v",
+      "w"
+    ],
+    "hall": [
+      "u",
+      "v",
+      "w",
+      "ha",
+      "hb",
+      "hc",
+      "hvcc",
+      "hgnd"
+    ]
+  },
+  "fields": [
+    {
+      "key": "kv",
+      "label": "Velocity constant",
+      "symbol": "Kv",
+      "unit": "rpm/V",
+      "columns": [
+        "typ"
+      ],
+      "required": true,
+      "group": "Mechanical",
+      "range": [
+        1,
+        100000
+      ],
+      "datasheet_hint": "Specification, \"KV\".",
+      "param": "kv",
+      "tier": "B"
+    },
+    {
+      "key": "r_phase",
+      "label": "Phase resistance",
+      "symbol": "R_ph",
+      "unit": "Ohm",
+      "columns": [
+        "typ"
+      ],
+      "required": true,
+      "group": "Electrical",
+      "range": [
+        0.001,
+        100
+      ],
+      "datasheet_hint": "\"Internal resistance\" (line-to-line / 2).",
+      "param": "r_phase",
+      "tier": "B"
+    },
+    {
+      "key": "poles",
+      "label": "Pole count",
+      "symbol": "p",
+      "unit": "",
+      "columns": [
+        "typ"
+      ],
+      "required": false,
+      "group": "Mechanical",
+      "range": [
+        2,
+        100
+      ],
+      "datasheet_hint": "\"Configuration\" (e.g. 12N14P → 14 poles).",
+      "param": "poles",
+      "tier": "B"
+    },
+    {
+      "key": "l_phase",
+      "label": "Phase inductance",
+      "symbol": "L_ph",
+      "unit": "H",
+      "columns": [
+        "typ"
+      ],
+      "required": false,
+      "group": "Electrical",
+      "range": [
+        1e-07,
+        0.1
+      ],
+      "datasheet_hint": "\"Inductance\" (line-to-line / 2).",
+      "param": "l_phase",
+      "tier": "A"
+    },
+    {
+      "key": "pin_count",
+      "label": "Pin count",
+      "symbol": "N_pins",
+      "unit": "",
+      "columns": [
+        "typ"
+      ],
+      "required": false,
+      "group": "Package",
+      "range": [
+        1,
+        2000
+      ],
+      "datasheet_hint": "Package / Pin Configuration drawing on page 1 or 2; count every terminal including the exposed pad.",
+      "tier": "A"
+    }
+  ],
+  "curves": []
+}

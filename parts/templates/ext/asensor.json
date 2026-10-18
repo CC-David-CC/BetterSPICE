@@ -1,0 +1,167 @@
+{
+  "template": 1,
+  "name": "asensor",
+  "kind": "sensors.asensor",
+  "label": "Sensors · Analog-output sensor",
+  "device": "asensor",
+  "variants": [
+    "temp",
+    "pressure",
+    "humidity",
+    "light",
+    "accel",
+    "generic"
+  ],
+  "groups": [
+    "Electrical",
+    "Package"
+  ],
+  "pins": [
+    "VCC",
+    "GND",
+    "OUT"
+  ],
+  "pins_by_variant": {
+    "temp": [
+      "VCC",
+      "GND",
+      "OUT"
+    ],
+    "pressure": [
+      "VCC",
+      "GND",
+      "OUT"
+    ],
+    "humidity": [
+      "VCC",
+      "GND",
+      "OUT"
+    ],
+    "light": [
+      "VCC",
+      "GND",
+      "OUT"
+    ],
+    "accel": [
+      "VCC",
+      "GND",
+      "OUT"
+    ],
+    "generic": [
+      "VCC",
+      "GND",
+      "OUT"
+    ]
+  },
+  "fields": [
+    {
+      "key": "sens",
+      "label": "Sensitivity",
+      "symbol": "S",
+      "unit": "V/unit",
+      "columns": [
+        "typ"
+      ],
+      "required": true,
+      "group": "Electrical",
+      "range": [
+        -10,
+        10
+      ],
+      "datasheet_hint": "Electrical characteristics, \"Sensitivity\" / \"Scale factor\" (LM35: 10 mV/°C).",
+      "param": "sens",
+      "tier": "B"
+    },
+    {
+      "key": "offset",
+      "label": "Output at x = 0",
+      "symbol": "V_0",
+      "unit": "V",
+      "columns": [
+        "typ"
+      ],
+      "required": false,
+      "group": "Electrical",
+      "range": [
+        -5,
+        50
+      ],
+      "datasheet_hint": "\"Offset\" / \"Output at 0 °C\" (TMP36: 0.5 V; MCP9700: 0.5 V).",
+      "param": "offset",
+      "tier": "B"
+    },
+    {
+      "key": "ratiometric",
+      "label": "Ratiometric output",
+      "symbol": "ratiometric",
+      "unit": "0/1",
+      "columns": [
+        "typ"
+      ],
+      "required": false,
+      "group": "Electrical",
+      "range": [
+        0,
+        1
+      ],
+      "datasheet_hint": "Notes: \"ratiometric to V_S\" → 1 (pressure sensors, Hall linear).",
+      "param": "ratiometric",
+      "tier": "Q"
+    },
+    {
+      "key": "icc",
+      "label": "Supply current",
+      "symbol": "I_Q",
+      "unit": "A",
+      "columns": [
+        "typ",
+        "max"
+      ],
+      "required": false,
+      "group": "Electrical",
+      "range": [
+        1e-07,
+        0.05
+      ],
+      "datasheet_hint": "\"Quiescent current\".",
+      "param": "icc",
+      "tier": "Q"
+    },
+    {
+      "key": "range",
+      "label": "Measurement range",
+      "symbol": "range",
+      "unit": "unit",
+      "columns": [
+        "min",
+        "max"
+      ],
+      "required": false,
+      "group": "Electrical",
+      "range": [
+        -1000000.0,
+        1000000.0
+      ],
+      "datasheet_hint": "\"Measurement range\" (informational).",
+      "tier": "A"
+    },
+    {
+      "key": "pin_count",
+      "label": "Pin count",
+      "symbol": "N_pins",
+      "unit": "",
+      "columns": [
+        "typ"
+      ],
+      "required": false,
+      "group": "Package",
+      "range": [
+        1,
+        2000
+      ],
+      "datasheet_hint": "Package / Pin Configuration drawing on page 1 or 2; count every terminal including the exposed pad.",
+      "tier": "A"
+    }
+  ],
+  "curves": []
+}

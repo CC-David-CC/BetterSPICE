@@ -1,0 +1,168 @@
+{
+  "template": 1,
+  "name": "pptc",
+  "kind": "protection.pptc",
+  "label": "Protection · Resettable fuse (PPTC)",
+  "device": "pptc",
+  "variants": [],
+  "groups": [
+    "Electrical",
+    "Package"
+  ],
+  "pins": [
+    "a",
+    "b"
+  ],
+  "pins_by_variant": {
+    "*": [
+      "a",
+      "b"
+    ]
+  },
+  "fields": [
+    {
+      "key": "ihold",
+      "label": "Hold current",
+      "symbol": "I_hold",
+      "unit": "A",
+      "columns": [
+        "typ"
+      ],
+      "required": true,
+      "group": "Electrical",
+      "range": [
+        0.001,
+        100
+      ],
+      "datasheet_hint": "Electrical characteristics, column \"I_hold\" at 25 °C.",
+      "param": "ihold",
+      "tier": "B"
+    },
+    {
+      "key": "itrip",
+      "label": "Trip current",
+      "symbol": "I_trip",
+      "unit": "A",
+      "columns": [
+        "typ"
+      ],
+      "required": true,
+      "group": "Electrical",
+      "range": [
+        0.001,
+        200
+      ],
+      "datasheet_hint": "Electrical characteristics, column \"I_trip\" at 25 °C.",
+      "param": "itrip",
+      "tier": "B"
+    },
+    {
+      "key": "r_min",
+      "label": "Initial resistance (min)",
+      "symbol": "R_min",
+      "unit": "Ohm",
+      "columns": [
+        "min"
+      ],
+      "required": false,
+      "group": "Electrical",
+      "range": [
+        0.001,
+        100
+      ],
+      "datasheet_hint": "Column \"R_min\".",
+      "param": "r_min",
+      "tier": "Q"
+    },
+    {
+      "key": "r1max",
+      "label": "Post-trip resistance (max)",
+      "symbol": "R1_max",
+      "unit": "Ohm",
+      "columns": [
+        "max"
+      ],
+      "required": false,
+      "group": "Electrical",
+      "range": [
+        0.001,
+        1000
+      ],
+      "datasheet_hint": "Column \"R1max\" (1 h after trip).",
+      "param": "r1max",
+      "tier": "Q"
+    },
+    {
+      "key": "t_trip",
+      "label": "Time to trip",
+      "symbol": "t_trip",
+      "unit": "s",
+      "columns": [
+        "max"
+      ],
+      "required": false,
+      "group": "Electrical",
+      "range": [
+        0.001,
+        100
+      ],
+      "datasheet_hint": "Columns \"Max time to trip\": the time and its current (e.g. 0.1 s at 8 A); enter the current in i_ttrip.",
+      "param": "t_trip",
+      "tier": "Q"
+    },
+    {
+      "key": "i_ttrip",
+      "label": "Current for time to trip",
+      "symbol": "I_t",
+      "unit": "A",
+      "columns": [
+        "typ"
+      ],
+      "required": false,
+      "group": "Electrical",
+      "range": [
+        0.01,
+        1000
+      ],
+      "datasheet_hint": "Same row, the current at which the time to trip is given.",
+      "param": "i_ttrip",
+      "tier": "Q"
+    },
+    {
+      "key": "vmax",
+      "label": "Maximum voltage",
+      "symbol": "V_max",
+      "unit": "V",
+      "columns": [
+        "max"
+      ],
+      "required": false,
+      "group": "Electrical",
+      "range": [
+        1,
+        1000
+      ],
+      "datasheet_hint": "Column \"V_max\".",
+      "param": "vmax",
+      "tier": "Q"
+    },
+    {
+      "key": "pin_count",
+      "label": "Pin count",
+      "symbol": "N_pins",
+      "unit": "",
+      "columns": [
+        "typ"
+      ],
+      "required": false,
+      "group": "Package",
+      "range": [
+        1,
+        2000
+      ],
+      "datasheet_hint": "Package / Pin Configuration drawing on page 1 or 2; count every terminal including the exposed pad.",
+      "tier": "A"
+    }
+  ],
+  "curves": []
+}

@@ -1,0 +1,166 @@
+{
+  "template": 1,
+  "name": "display",
+  "kind": "displays.display",
+  "label": "Displays · Display module",
+  "device": "display",
+  "variants": [
+    "hd44780",
+    "oled_i2c",
+    "oled_spi",
+    "tft_spi",
+    "epaper"
+  ],
+  "groups": [
+    "Electrical",
+    "Package"
+  ],
+  "pins": [
+    "VSS",
+    "VDD",
+    "V0",
+    "RS",
+    "RW",
+    "E",
+    "D0",
+    "D1",
+    "D2",
+    "D3",
+    "D4",
+    "D5",
+    "D6",
+    "D7",
+    "A",
+    "K"
+  ],
+  "pins_by_variant": {
+    "hd44780": [
+      "VSS",
+      "VDD",
+      "V0",
+      "RS",
+      "RW",
+      "E",
+      "D0",
+      "D1",
+      "D2",
+      "D3",
+      "D4",
+      "D5",
+      "D6",
+      "D7",
+      "A",
+      "K"
+    ],
+    "oled_i2c": [
+      "GND",
+      "VCC",
+      "SCL",
+      "SDA"
+    ],
+    "oled_spi": [
+      "GND",
+      "VCC",
+      "D0",
+      "D1",
+      "RES",
+      "DC",
+      "CS"
+    ],
+    "tft_spi": [
+      "VCC",
+      "GND",
+      "CS",
+      "RESET",
+      "DC",
+      "SDI",
+      "SCK",
+      "LED",
+      "SDO"
+    ],
+    "epaper": [
+      "VCC",
+      "GND",
+      "DIN",
+      "CLK",
+      "CS",
+      "DC",
+      "RST",
+      "BUSY"
+    ]
+  },
+  "fields": [
+    {
+      "key": "idd",
+      "label": "Supply current",
+      "symbol": "I_DD",
+      "unit": "A",
+      "columns": [
+        "typ",
+        "max"
+      ],
+      "required": true,
+      "group": "Electrical",
+      "range": [
+        1e-05,
+        1
+      ],
+      "datasheet_hint": "Electrical characteristics, \"Supply current\" (logic, backlight off).",
+      "param": "idd",
+      "tier": "B"
+    },
+    {
+      "key": "vf_bl",
+      "label": "Backlight forward voltage",
+      "symbol": "V_F(BL)",
+      "unit": "V",
+      "columns": [
+        "typ"
+      ],
+      "required": false,
+      "group": "Electrical",
+      "range": [
+        2,
+        12
+      ],
+      "datasheet_hint": "Backlight characteristics, \"Forward voltage\" (LED A–K).",
+      "param": "vf_bl",
+      "tier": "Q"
+    },
+    {
+      "key": "if_bl",
+      "label": "Backlight current",
+      "symbol": "I_F(BL)",
+      "unit": "A",
+      "columns": [
+        "typ"
+      ],
+      "required": false,
+      "group": "Electrical",
+      "range": [
+        0.001,
+        0.5
+      ],
+      "datasheet_hint": "Backlight characteristics, \"Forward current\".",
+      "tier": "Q"
+    },
+    {
+      "key": "pin_count",
+      "label": "Pin count",
+      "symbol": "N_pins",
+      "unit": "",
+      "columns": [
+        "typ"
+      ],
+      "required": false,
+      "group": "Package",
+      "range": [
+        1,
+        2000
+      ],
+      "datasheet_hint": "Package / Pin Configuration drawing on page 1 or 2; count every terminal including the exposed pad.",
+      "tier": "A"
+    }
+  ],
+  "curves": []
+}

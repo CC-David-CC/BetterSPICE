@@ -1,0 +1,221 @@
+{
+  "template": 1,
+  "name": "mcu",
+  "kind": "mcu.mcu",
+  "label": "MCU · Microcontroller (pin level)",
+  "device": "mcu",
+  "variants": [
+    "generic",
+    "atmega328p_tqfp32",
+    "attiny85_dip8",
+    "stm32f103c8_lqfp48"
+  ],
+  "groups": [
+    "Electrical",
+    "Package"
+  ],
+  "pins": [
+    "VDD",
+    "GND",
+    "PA0",
+    "PA1",
+    "PB0",
+    "PB1"
+  ],
+  "pins_by_variant": {
+    "generic": [
+      "VDD",
+      "GND",
+      "PA0",
+      "PA1",
+      "PB0",
+      "PB1"
+    ],
+    "atmega328p_tqfp32": [
+      "PD3",
+      "PD4",
+      "GND_3",
+      "VCC_4",
+      "GND_5",
+      "VCC_6",
+      "PB6",
+      "PB7",
+      "PD5",
+      "PD6",
+      "PD7",
+      "PB0",
+      "PB1",
+      "PB2",
+      "PB3",
+      "PB4",
+      "PB5",
+      "AVCC",
+      "ADC6",
+      "AREF",
+      "GND_21",
+      "ADC7",
+      "PC0",
+      "PC1",
+      "PC2",
+      "PC3",
+      "PC4",
+      "PC5",
+      "PC6",
+      "PD0",
+      "PD1",
+      "PD2"
+    ],
+    "attiny85_dip8": [
+      "PB5",
+      "PB3",
+      "PB4",
+      "GND",
+      "PB0",
+      "PB1",
+      "PB2",
+      "VCC"
+    ],
+    "stm32f103c8_lqfp48": [
+      "VBAT",
+      "PC13",
+      "PC14",
+      "PC15",
+      "PD0",
+      "PD1",
+      "NRST",
+      "VSSA",
+      "VDDA",
+      "PA0",
+      "PA1",
+      "PA2",
+      "PA3",
+      "PA4",
+      "PA5",
+      "PA6",
+      "PA7",
+      "PB0",
+      "PB1",
+      "PB2",
+      "PB10",
+      "PB11",
+      "VSS_1",
+      "VDD_1",
+      "PB12",
+      "PB13",
+      "PB14",
+      "PB15",
+      "PA8",
+      "PA9",
+      "PA10",
+      "PA11",
+      "PA12",
+      "PA13",
+      "VSS_2",
+      "VDD_2",
+      "PA14",
+      "PA15",
+      "PB3",
+      "PB4",
+      "PB5",
+      "PB6",
+      "PB7",
+      "BOOT0",
+      "PB8",
+      "PB9",
+      "VSS_3",
+      "VDD_3"
+    ]
+  },
+  "fields": [
+    {
+      "key": "vdd",
+      "label": "Supply voltage",
+      "symbol": "V_DD",
+      "unit": "V",
+      "columns": [
+        "min",
+        "typ",
+        "max"
+      ],
+      "required": false,
+      "group": "Electrical",
+      "range": [
+        1,
+        6
+      ],
+      "datasheet_hint": "Recommended operating conditions, \"V_DD\".",
+      "param": "vdd",
+      "tier": "B"
+    },
+    {
+      "key": "idd",
+      "label": "Run current",
+      "symbol": "I_DD",
+      "unit": "A",
+      "columns": [
+        "typ"
+      ],
+      "required": false,
+      "group": "Electrical",
+      "range": [
+        1e-06,
+        1
+      ],
+      "datasheet_hint": "Electrical characteristics, \"Supply current, run mode\" at your clock.",
+      "param": "idd",
+      "tier": "B"
+    },
+    {
+      "key": "io_rout",
+      "label": "GPIO output resistance",
+      "symbol": "R_OUT",
+      "unit": "Ohm",
+      "columns": [
+        "typ"
+      ],
+      "required": false,
+      "group": "Electrical",
+      "range": [
+        5,
+        500
+      ],
+      "datasheet_hint": "I/O characteristics: V_OH / V_OL at I_OH / I_OL → (V_DD − V_OH) / I_OH.",
+      "tier": "A"
+    },
+    {
+      "key": "adc_bits",
+      "label": "ADC resolution",
+      "symbol": "N",
+      "unit": "bits",
+      "columns": [
+        "typ"
+      ],
+      "required": false,
+      "group": "Electrical",
+      "range": [
+        8,
+        24
+      ],
+      "datasheet_hint": "ADC characteristics, \"Resolution\" (for pins mapped as ain).",
+      "tier": "A"
+    },
+    {
+      "key": "pin_count",
+      "label": "Pin count",
+      "symbol": "N_pins",
+      "unit": "",
+      "columns": [
+        "typ"
+      ],
+      "required": false,
+      "group": "Package",
+      "range": [
+        1,
+        2000
+      ],
+      "datasheet_hint": "Package / Pin Configuration drawing on page 1 or 2; count every terminal including the exposed pad.",
+      "tier": "A"
+    }
+  ],
+  "curves": []
+}

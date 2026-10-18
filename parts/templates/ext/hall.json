@@ -1,0 +1,143 @@
+{
+  "template": 1,
+  "name": "hall",
+  "kind": "sensors.hall",
+  "label": "Sensors · Hall sensor",
+  "device": "hall",
+  "variants": [
+    "switch",
+    "latch",
+    "omni",
+    "linear"
+  ],
+  "groups": [
+    "Electrical",
+    "Package"
+  ],
+  "pins": [
+    "VCC",
+    "GND",
+    "OUT"
+  ],
+  "pins_by_variant": {
+    "switch": [
+      "VCC",
+      "GND",
+      "OUT"
+    ],
+    "latch": [
+      "VCC",
+      "GND",
+      "OUT"
+    ],
+    "omni": [
+      "VCC",
+      "GND",
+      "OUT"
+    ],
+    "linear": [
+      "VCC",
+      "GND",
+      "OUT"
+    ]
+  },
+  "fields": [
+    {
+      "key": "bop",
+      "label": "Operate point",
+      "symbol": "B_OP",
+      "unit": "mT",
+      "columns": [
+        "min",
+        "typ",
+        "max"
+      ],
+      "required": true,
+      "group": "Electrical",
+      "range": [
+        -100,
+        100
+      ],
+      "datasheet_hint": "Magnetic characteristics, \"Operate point B_OP\" (G → /10 for mT).",
+      "param": "bop",
+      "tier": "B"
+    },
+    {
+      "key": "brp",
+      "label": "Release point",
+      "symbol": "B_RP",
+      "unit": "mT",
+      "columns": [
+        "min",
+        "typ",
+        "max"
+      ],
+      "required": false,
+      "group": "Electrical",
+      "range": [
+        -100,
+        100
+      ],
+      "datasheet_hint": "\"Release point B_RP\".",
+      "param": "brp",
+      "tier": "B"
+    },
+    {
+      "key": "sens",
+      "label": "Sensitivity (linear)",
+      "symbol": "Sens",
+      "unit": "mV/mT",
+      "columns": [
+        "min",
+        "typ",
+        "max"
+      ],
+      "required": false,
+      "group": "Electrical",
+      "range": [
+        0.1,
+        500
+      ],
+      "datasheet_hint": "Linear parts: \"Sensitivity\" (mV/G × 10 → mV/mT).",
+      "param": "sens",
+      "tier": "Q"
+    },
+    {
+      "key": "icc",
+      "label": "Supply current",
+      "symbol": "I_CC",
+      "unit": "A",
+      "columns": [
+        "typ",
+        "max"
+      ],
+      "required": false,
+      "group": "Electrical",
+      "range": [
+        1e-06,
+        0.03
+      ],
+      "datasheet_hint": "\"Supply current\".",
+      "param": "icc",
+      "tier": "Q"
+    },
+    {
+      "key": "pin_count",
+      "label": "Pin count",
+      "symbol": "N_pins",
+      "unit": "",
+      "columns": [
+        "typ"
+      ],
+      "required": false,
+      "group": "Package",
+      "range": [
+        1,
+        2000
+      ],
+      "datasheet_hint": "Package / Pin Configuration drawing on page 1 or 2; count every terminal including the exposed pad.",
+      "tier": "A"
+    }
+  ],
+  "curves": []
+}

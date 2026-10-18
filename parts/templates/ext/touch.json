@@ -1,0 +1,85 @@
+{
+  "template": 1,
+  "name": "touch",
+  "kind": "sensors.touch",
+  "label": "Sensors · Touch sensor IC",
+  "device": "touch",
+  "variants": [],
+  "groups": [
+    "Electrical",
+    "Package"
+  ],
+  "pins": [
+    "Q",
+    "VSS",
+    "I",
+    "AHLB",
+    "VDD",
+    "TOG"
+  ],
+  "pins_by_variant": {
+    "*": [
+      "Q",
+      "VSS",
+      "I",
+      "AHLB",
+      "VDD",
+      "TOG"
+    ]
+  },
+  "fields": [
+    {
+      "key": "t_resp",
+      "label": "Response time",
+      "symbol": "t_R",
+      "unit": "s",
+      "columns": [
+        "typ"
+      ],
+      "required": false,
+      "group": "Electrical",
+      "range": [
+        0.001,
+        0.5
+      ],
+      "datasheet_hint": "\"Response time\" (fast / low-power mode).",
+      "param": "t_resp",
+      "tier": "B"
+    },
+    {
+      "key": "idd",
+      "label": "Operating current",
+      "symbol": "I_DD",
+      "unit": "A",
+      "columns": [
+        "typ"
+      ],
+      "required": false,
+      "group": "Electrical",
+      "range": [
+        1e-07,
+        0.01
+      ],
+      "datasheet_hint": "\"Operating current\".",
+      "tier": "A"
+    },
+    {
+      "key": "pin_count",
+      "label": "Pin count",
+      "symbol": "N_pins",
+      "unit": "",
+      "columns": [
+        "typ"
+      ],
+      "required": false,
+      "group": "Package",
+      "range": [
+        1,
+        2000
+      ],
+      "datasheet_hint": "Package / Pin Configuration drawing on page 1 or 2; count every terminal including the exposed pad.",
+      "tier": "A"
+    }
+  ],
+  "curves": []
+}

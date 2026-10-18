@@ -1,0 +1,114 @@
+{
+  "template": 1,
+  "name": "ferrite",
+  "kind": "passives.ferrite",
+  "label": "Passive · Ferrite bead",
+  "device": "ferrite",
+  "variants": [],
+  "groups": [
+    "Electrical",
+    "Package"
+  ],
+  "pins": [
+    "a",
+    "b"
+  ],
+  "pins_by_variant": {
+    "*": [
+      "a",
+      "b"
+    ]
+  },
+  "fields": [
+    {
+      "key": "z100",
+      "label": "Impedance at 100 MHz",
+      "symbol": "Z100",
+      "unit": "Ohm",
+      "columns": [
+        "typ"
+      ],
+      "required": true,
+      "group": "Electrical",
+      "range": [
+        1,
+        10000
+      ],
+      "datasheet_hint": "Ordering table, column \"Impedance at 100 MHz\" (±25 %).",
+      "param": "z100",
+      "tier": "B"
+    },
+    {
+      "key": "dcr",
+      "label": "DC resistance",
+      "symbol": "R_DC",
+      "unit": "Ohm",
+      "columns": [
+        "max"
+      ],
+      "required": false,
+      "group": "Electrical",
+      "range": [
+        0.0001,
+        10
+      ],
+      "datasheet_hint": "Ordering table, column \"DC Resistance\" (max).",
+      "param": "dcr",
+      "tier": "B"
+    },
+    {
+      "key": "irated",
+      "label": "Rated current",
+      "symbol": "I_R",
+      "unit": "A",
+      "columns": [
+        "max"
+      ],
+      "required": false,
+      "group": "Electrical",
+      "range": [
+        0.001,
+        30
+      ],
+      "datasheet_hint": "Ordering table, column \"Rated Current\".",
+      "param": "irated",
+      "tier": "Q"
+    },
+    {
+      "key": "f_srf",
+      "label": "Impedance peak frequency",
+      "symbol": "f_peak",
+      "unit": "Hz",
+      "columns": [
+        "typ"
+      ],
+      "required": false,
+      "group": "Electrical",
+      "range": [
+        1000000.0,
+        10000000000.0
+      ],
+      "datasheet_hint": "Impedance vs frequency graph: frequency of the |Z| peak.",
+      "param": "f_srf",
+      "tier": "A"
+    },
+    {
+      "key": "pin_count",
+      "label": "Pin count",
+      "symbol": "N_pins",
+      "unit": "",
+      "columns": [
+        "typ"
+      ],
+      "required": false,
+      "group": "Package",
+      "range": [
+        1,
+        2000
+      ],
+      "datasheet_hint": "Package / Pin Configuration drawing on page 1 or 2; count every terminal including the exposed pad.",
+      "tier": "A"
+    }
+  ],
+  "curves": []
+}

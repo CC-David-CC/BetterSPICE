@@ -1,0 +1,208 @@
+{
+  "template": 1,
+  "name": "ssr",
+  "kind": "electromech.ssr",
+  "label": "Electromechanical · Solid-state relay",
+  "device": "ssr",
+  "variants": [
+    "dc",
+    "ac",
+    "photomos"
+  ],
+  "groups": [
+    "Electrical",
+    "Package"
+  ],
+  "pins": [
+    "in+",
+    "in−",
+    "out1",
+    "out2"
+  ],
+  "pins_by_variant": {
+    "dc": [
+      "in+",
+      "in−",
+      "out1",
+      "out2"
+    ],
+    "ac": [
+      "in+",
+      "in−",
+      "out1",
+      "out2"
+    ],
+    "photomos": [
+      "in+",
+      "in−",
+      "out1",
+      "out2"
+    ]
+  },
+  "fields": [
+    {
+      "key": "if_on",
+      "label": "LED operate current",
+      "symbol": "I_F(on)",
+      "unit": "A",
+      "columns": [
+        "max"
+      ],
+      "required": true,
+      "group": "Electrical",
+      "range": [
+        0.0001,
+        0.1
+      ],
+      "datasheet_hint": "Input characteristics, row \"LED Operate Current\" / \"Trigger current\" (max).",
+      "param": "if_on",
+      "tier": "B"
+    },
+    {
+      "key": "vf",
+      "label": "Input forward voltage",
+      "symbol": "V_F",
+      "unit": "V",
+      "columns": [
+        "typ"
+      ],
+      "required": false,
+      "group": "Electrical",
+      "range": [
+        0.5,
+        3
+      ],
+      "datasheet_hint": "Input characteristics, row \"LED Forward Voltage\" at I_F = 10 mA.",
+      "param": "vf",
+      "tier": "Q"
+    },
+    {
+      "key": "ron",
+      "label": "On resistance",
+      "symbol": "R_on",
+      "unit": "Ohm",
+      "columns": [
+        "typ",
+        "max"
+      ],
+      "required": false,
+      "group": "Electrical",
+      "range": [
+        0.001,
+        1000
+      ],
+      "datasheet_hint": "Output characteristics, row \"On-state Resistance\" (DC / PhotoMOS).",
+      "param": "ron",
+      "tier": "B"
+    },
+    {
+      "key": "vtm",
+      "label": "On-state voltage (AC)",
+      "symbol": "V_TM",
+      "unit": "V",
+      "columns": [
+        "typ",
+        "max"
+      ],
+      "required": false,
+      "group": "Electrical",
+      "range": [
+        0,
+        3
+      ],
+      "datasheet_hint": "Output characteristics, row \"On-state Voltage Drop\" (triac SSR).",
+      "param": "vtm",
+      "tier": "Q"
+    },
+    {
+      "key": "i_load",
+      "label": "Load current",
+      "symbol": "I_L",
+      "unit": "A",
+      "columns": [
+        "max"
+      ],
+      "required": false,
+      "group": "Electrical",
+      "range": [
+        0,
+        100
+      ],
+      "datasheet_hint": "Output ratings, row \"Load Current\".",
+      "param": "imax",
+      "tier": "Q"
+    },
+    {
+      "key": "t_on",
+      "label": "Turn-on time",
+      "symbol": "t_on",
+      "unit": "s",
+      "columns": [
+        "max"
+      ],
+      "required": false,
+      "group": "Electrical",
+      "range": [
+        1e-07,
+        0.02
+      ],
+      "datasheet_hint": "Switching characteristics, row \"Turn-on Time\".",
+      "param": "t_on",
+      "tier": "Q"
+    },
+    {
+      "key": "t_off",
+      "label": "Turn-off time",
+      "symbol": "t_off",
+      "unit": "s",
+      "columns": [
+        "max"
+      ],
+      "required": false,
+      "group": "Electrical",
+      "range": [
+        1e-07,
+        0.02
+      ],
+      "datasheet_hint": "Switching characteristics, row \"Turn-off Time\".",
+      "param": "t_off",
+      "tier": "Q"
+    },
+    {
+      "key": "ih",
+      "label": "Holding current (AC)",
+      "symbol": "I_H",
+      "unit": "A",
+      "columns": [
+        "max"
+      ],
+      "required": false,
+      "group": "Electrical",
+      "range": [
+        0,
+        1
+      ],
+      "datasheet_hint": "Output characteristics, row \"Holding Current\".",
+      "param": "ih",
+      "tier": "A"
+    },
+    {
+      "key": "pin_count",
+      "label": "Pin count",
+      "symbol": "N_pins",
+      "unit": "",
+      "columns": [
+        "typ"
+      ],
+      "required": false,
+      "group": "Package",
+      "range": [
+        1,
+        2000
+      ],
+      "datasheet_hint": "Package / Pin Configuration drawing on page 1 or 2; count every terminal including the exposed pad.",
+      "tier": "A"
+    }
+  ],
+  "curves": []
+}

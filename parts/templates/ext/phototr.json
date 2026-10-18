@@ -1,0 +1,123 @@
+{
+  "template": 1,
+  "name": "phototr",
+  "kind": "opto.phototr",
+  "label": "Optoelectronics · Phototransistor",
+  "device": "phototr",
+  "variants": [
+    "2pin",
+    "3pin"
+  ],
+  "groups": [
+    "Optical",
+    "Electrical",
+    "Package"
+  ],
+  "pins": [
+    "collector",
+    "emitter"
+  ],
+  "pins_by_variant": {
+    "2pin": [
+      "collector",
+      "emitter"
+    ],
+    "3pin": [
+      "collector",
+      "emitter",
+      "base"
+    ]
+  },
+  "fields": [
+    {
+      "key": "i_light",
+      "label": "Collector light current",
+      "symbol": "I_C(on)",
+      "unit": "A",
+      "columns": [
+        "min",
+        "typ"
+      ],
+      "required": true,
+      "group": "Optical",
+      "range": [
+        1e-07,
+        0.05
+      ],
+      "datasheet_hint": "Electro-optical characteristics, \"Collector light current\" at E_e / E_v, V_CE = 5 V; divide by the illuminance → s_lux.",
+      "param": "s_lux",
+      "tier": "B"
+    },
+    {
+      "key": "e_test",
+      "label": "Test illuminance",
+      "symbol": "E_v",
+      "unit": "lx",
+      "columns": [
+        "typ"
+      ],
+      "required": false,
+      "group": "Optical",
+      "range": [
+        1,
+        100000.0
+      ],
+      "datasheet_hint": "Condition of that row (1 mW/cm² at 940 nm ≈ 700 lx equivalent).",
+      "tier": "Q"
+    },
+    {
+      "key": "i_dark",
+      "label": "Dark current",
+      "symbol": "I_CEO",
+      "unit": "A",
+      "columns": [
+        "max"
+      ],
+      "required": false,
+      "group": "Electrical",
+      "range": [
+        1e-11,
+        1e-05
+      ],
+      "datasheet_hint": "\"Collector dark current\".",
+      "param": "i_dark",
+      "tier": "Q"
+    },
+    {
+      "key": "tr",
+      "label": "Rise / fall time",
+      "symbol": "t_r",
+      "unit": "s",
+      "columns": [
+        "typ"
+      ],
+      "required": false,
+      "group": "Electrical",
+      "range": [
+        1e-07,
+        0.001
+      ],
+      "datasheet_hint": "\"Rise time / fall time\" at R_L.",
+      "param": "tr",
+      "tier": "Q"
+    },
+    {
+      "key": "pin_count",
+      "label": "Pin count",
+      "symbol": "N_pins",
+      "unit": "",
+      "columns": [
+        "typ"
+      ],
+      "required": false,
+      "group": "Package",
+      "range": [
+        1,
+        2000
+      ],
+      "datasheet_hint": "Package / Pin Configuration drawing on page 1 or 2; count every terminal including the exposed pad.",
+      "tier": "A"
+    }
+  ],
+  "curves": []
+}

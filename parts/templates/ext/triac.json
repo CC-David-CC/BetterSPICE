@@ -1,0 +1,133 @@
+{
+  "template": 1,
+  "name": "triac",
+  "kind": "diodes.triac",
+  "label": "Diodes · TRIAC",
+  "device": "triac",
+  "variants": [],
+  "groups": [
+    "Electrical",
+    "Package"
+  ],
+  "pins": [
+    "mt1",
+    "mt2",
+    "gate"
+  ],
+  "pins_by_variant": {
+    "*": [
+      "mt1",
+      "mt2",
+      "gate"
+    ]
+  },
+  "fields": [
+    {
+      "key": "igt",
+      "label": "Gate trigger current",
+      "symbol": "I_GT",
+      "unit": "A",
+      "columns": [
+        "max"
+      ],
+      "required": true,
+      "group": "Electrical",
+      "range": [
+        0.0001,
+        0.2
+      ],
+      "datasheet_hint": "Electrical characteristics, \"I_GT\" per quadrant; use the largest of Q1–Q3.",
+      "param": "igt",
+      "tier": "B"
+    },
+    {
+      "key": "ih",
+      "label": "Holding current",
+      "symbol": "I_H",
+      "unit": "A",
+      "columns": [
+        "max"
+      ],
+      "required": false,
+      "group": "Electrical",
+      "range": [
+        0.0001,
+        0.5
+      ],
+      "datasheet_hint": "Row \"Holding current I_H\".",
+      "param": "ih",
+      "tier": "B"
+    },
+    {
+      "key": "vtm",
+      "label": "On-state voltage",
+      "symbol": "V_TM",
+      "unit": "V",
+      "columns": [
+        "max"
+      ],
+      "required": false,
+      "group": "Electrical",
+      "range": [
+        0.5,
+        3
+      ],
+      "datasheet_hint": "Row \"V_TM\" at I_TM.",
+      "param": "vtm",
+      "tier": "Q"
+    },
+    {
+      "key": "vdrm",
+      "label": "Repetitive off-state voltage",
+      "symbol": "V_DRM",
+      "unit": "V",
+      "columns": [
+        "max"
+      ],
+      "required": false,
+      "group": "Electrical",
+      "range": [
+        10,
+        2000
+      ],
+      "datasheet_hint": "Absolute maximum, \"V_DRM\".",
+      "param": "vdrm",
+      "tier": "Q"
+    },
+    {
+      "key": "it_rms",
+      "label": "RMS on-state current",
+      "symbol": "I_T(RMS)",
+      "unit": "A",
+      "columns": [
+        "max"
+      ],
+      "required": false,
+      "group": "Electrical",
+      "range": [
+        0.1,
+        100
+      ],
+      "datasheet_hint": "Absolute maximum, \"I_T(RMS)\" (informational).",
+      "tier": "A"
+    },
+    {
+      "key": "pin_count",
+      "label": "Pin count",
+      "symbol": "N_pins",
+      "unit": "",
+      "columns": [
+        "typ"
+      ],
+      "required": false,
+      "group": "Package",
+      "range": [
+        1,
+        2000
+      ],
+      "datasheet_hint": "Package / Pin Configuration drawing on page 1 or 2; count every terminal including the exposed pad.",
+      "tier": "A"
+    }
+  ],
+  "curves": []
+}

@@ -1,0 +1,185 @@
+{
+  "template": 1,
+  "name": "servo",
+  "kind": "motors.servo",
+  "label": "Motors · RC servo",
+  "device": "servo",
+  "variants": [
+    "analog",
+    "digital",
+    "continuous"
+  ],
+  "groups": [
+    "Mechanical",
+    "Electrical",
+    "Package"
+  ],
+  "pins": [
+    "sig",
+    "vcc",
+    "gnd"
+  ],
+  "pins_by_variant": {
+    "analog": [
+      "sig",
+      "vcc",
+      "gnd"
+    ],
+    "digital": [
+      "sig",
+      "vcc",
+      "gnd"
+    ],
+    "continuous": [
+      "sig",
+      "vcc",
+      "gnd"
+    ]
+  },
+  "fields": [
+    {
+      "key": "range",
+      "label": "Travel",
+      "symbol": "θ",
+      "unit": "deg",
+      "columns": [
+        "typ"
+      ],
+      "required": true,
+      "group": "Mechanical",
+      "range": [
+        10,
+        360
+      ],
+      "datasheet_hint": "Specification, \"Operating angle\" / \"Travel\".",
+      "param": "range",
+      "tier": "B"
+    },
+    {
+      "key": "speed",
+      "label": "Operating speed",
+      "symbol": "ω",
+      "unit": "deg/s",
+      "columns": [
+        "typ"
+      ],
+      "required": false,
+      "group": "Mechanical",
+      "range": [
+        10,
+        5000
+      ],
+      "datasheet_hint": "Specification, \"Speed\" (s / 60° → 60 / value).",
+      "param": "speed",
+      "tier": "B"
+    },
+    {
+      "key": "pw_min",
+      "label": "Pulse width at 0°",
+      "symbol": "PW_min",
+      "unit": "s",
+      "columns": [
+        "typ"
+      ],
+      "required": false,
+      "group": "Electrical",
+      "range": [
+        0.0003,
+        0.002
+      ],
+      "datasheet_hint": "\"Pulse width range\" (e.g. 500–2500 µs or 1000–2000 µs).",
+      "param": "pw_min",
+      "tier": "Q"
+    },
+    {
+      "key": "pw_max",
+      "label": "Pulse width at full travel",
+      "symbol": "PW_max",
+      "unit": "s",
+      "columns": [
+        "typ"
+      ],
+      "required": false,
+      "group": "Electrical",
+      "range": [
+        0.001,
+        0.003
+      ],
+      "datasheet_hint": "Same row, upper end.",
+      "param": "pw_max",
+      "tier": "Q"
+    },
+    {
+      "key": "i_stall",
+      "label": "Stall current",
+      "symbol": "I_stall",
+      "unit": "A",
+      "columns": [
+        "max"
+      ],
+      "required": false,
+      "group": "Electrical",
+      "range": [
+        0.01,
+        20
+      ],
+      "datasheet_hint": "\"Stall current\".",
+      "param": "i_stall",
+      "tier": "Q"
+    },
+    {
+      "key": "i_idle",
+      "label": "Idle current",
+      "symbol": "I_idle",
+      "unit": "A",
+      "columns": [
+        "typ"
+      ],
+      "required": false,
+      "group": "Electrical",
+      "range": [
+        0,
+        0.1
+      ],
+      "datasheet_hint": "\"Idle / standby current\".",
+      "param": "i_idle",
+      "tier": "A"
+    },
+    {
+      "key": "v_min",
+      "label": "Operating voltage (min)",
+      "symbol": "V_min",
+      "unit": "V",
+      "columns": [
+        "min"
+      ],
+      "required": false,
+      "group": "Electrical",
+      "range": [
+        2,
+        12
+      ],
+      "datasheet_hint": "\"Operating voltage\".",
+      "param": "v_min",
+      "tier": "Q"
+    },
+    {
+      "key": "pin_count",
+      "label": "Pin count",
+      "symbol": "N_pins",
+      "unit": "",
+      "columns": [
+        "typ"
+      ],
+      "required": false,
+      "group": "Package",
+      "range": [
+        1,
+        2000
+      ],
+      "datasheet_hint": "Package / Pin Configuration drawing on page 1 or 2; count every terminal including the exposed pad.",
+      "tier": "A"
+    }
+  ],
+  "curves": []
+}

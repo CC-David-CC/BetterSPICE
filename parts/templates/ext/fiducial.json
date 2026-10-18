@@ -1,0 +1,45 @@
+{
+  "template": 1,
+  "name": "fiducial",
+  "kind": "connectors.fiducial",
+  "label": "Connectors · Fiducial",
+  "device": "fiducial",
+  "variants": [
+    "global",
+    "local"
+  ],
+  "groups": [
+    "Package"
+  ],
+  "pins": [
+    "anchor"
+  ],
+  "pins_by_variant": {
+    "global": [
+      "anchor"
+    ],
+    "local": [
+      "anchor"
+    ]
+  },
+  "fields": [
+    {
+      "key": "d",
+      "label": "Copper diameter",
+      "symbol": "d",
+      "unit": "m",
+      "columns": [
+        "typ"
+      ],
+      "required": false,
+      "group": "Package",
+      "range": [
+        0.0001,
+        0.01
+      ],
+      "datasheet_hint": "Board drawing (informational).",
+      "tier": "A"
+    }
+  ],
+  "curves": []
+}

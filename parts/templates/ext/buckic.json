@@ -1,0 +1,240 @@
+{
+  "template": 1,
+  "name": "buckic",
+  "kind": "power.buckic",
+  "label": "Power · Buck converter IC",
+  "device": "buckic",
+  "variants": [
+    "async",
+    "sync",
+    "module"
+  ],
+  "groups": [
+    "Electrical",
+    "Package",
+    "Thermal"
+  ],
+  "pins": [
+    "VIN",
+    "SW",
+    "GND",
+    "FB",
+    "EN",
+    "BST"
+  ],
+  "pins_by_variant": {
+    "async": [
+      "VIN",
+      "SW",
+      "GND",
+      "FB",
+      "EN",
+      "BST"
+    ],
+    "sync": [
+      "VIN",
+      "SW",
+      "GND",
+      "FB",
+      "EN",
+      "BST",
+      "PG"
+    ],
+    "module": [
+      "VIN",
+      "SW",
+      "GND",
+      "FB",
+      "EN",
+      "BST"
+    ]
+  },
+  "fields": [
+    {
+      "key": "vref",
+      "label": "Feedback voltage",
+      "symbol": "V_FB",
+      "unit": "V",
+      "columns": [
+        "min",
+        "typ",
+        "max"
+      ],
+      "required": true,
+      "group": "Electrical",
+      "range": [
+        0.1,
+        5
+      ],
+      "datasheet_hint": "Electrical characteristics, \"Feedback voltage\" (0.8 V / 0.6 V / 1.23 V).",
+      "param": "vref",
+      "tier": "B"
+    },
+    {
+      "key": "fsw",
+      "label": "Switching frequency",
+      "symbol": "f_SW",
+      "unit": "Hz",
+      "columns": [
+        "min",
+        "typ",
+        "max"
+      ],
+      "required": true,
+      "group": "Electrical",
+      "range": [
+        10000.0,
+        10000000.0
+      ],
+      "datasheet_hint": "\"Switching frequency\" (or the RT / FREQ formula).",
+      "param": "fsw",
+      "tier": "B"
+    },
+    {
+      "key": "ilim",
+      "label": "Switch current limit",
+      "symbol": "I_LIM",
+      "unit": "A",
+      "columns": [
+        "min",
+        "typ"
+      ],
+      "required": false,
+      "group": "Electrical",
+      "range": [
+        0.1,
+        30
+      ],
+      "datasheet_hint": "\"High-side switch current limit\" / \"Peak current limit\".",
+      "param": "ilim",
+      "tier": "B"
+    },
+    {
+      "key": "ron_hs",
+      "label": "High-side switch R_DS(on)",
+      "symbol": "R_HS",
+      "unit": "Ohm",
+      "columns": [
+        "typ"
+      ],
+      "required": false,
+      "group": "Electrical",
+      "range": [
+        0.001,
+        5
+      ],
+      "datasheet_hint": "\"High-side switch on resistance\".",
+      "param": "ron_hs",
+      "tier": "Q"
+    },
+    {
+      "key": "ron_ls",
+      "label": "Low-side switch R_DS(on)",
+      "symbol": "R_LS",
+      "unit": "Ohm",
+      "columns": [
+        "typ"
+      ],
+      "required": false,
+      "group": "Electrical",
+      "range": [
+        0.001,
+        5
+      ],
+      "datasheet_hint": "Synchronous parts: \"Low-side switch on resistance\".",
+      "param": "ron_ls",
+      "tier": "Q"
+    },
+    {
+      "key": "ss_time",
+      "label": "Soft-start time",
+      "symbol": "t_SS",
+      "unit": "s",
+      "columns": [
+        "typ"
+      ],
+      "required": false,
+      "group": "Electrical",
+      "range": [
+        1e-05,
+        0.1
+      ],
+      "datasheet_hint": "\"Soft-start time\" (internal) or formula with C_SS.",
+      "param": "ss_time",
+      "tier": "Q"
+    },
+    {
+      "key": "vin",
+      "label": "Input voltage range",
+      "symbol": "V_IN",
+      "unit": "V",
+      "columns": [
+        "min",
+        "max"
+      ],
+      "required": false,
+      "group": "Electrical",
+      "range": [
+        1,
+        100
+      ],
+      "datasheet_hint": "Recommended operating conditions.",
+      "tier": "A"
+    },
+    {
+      "key": "iq",
+      "label": "Quiescent current",
+      "symbol": "I_Q",
+      "unit": "A",
+      "columns": [
+        "typ",
+        "max"
+      ],
+      "required": false,
+      "group": "Electrical",
+      "range": [
+        1e-06,
+        0.02
+      ],
+      "datasheet_hint": "\"Quiescent current, not switching\".",
+      "param": "iq",
+      "tier": "A"
+    },
+    {
+      "key": "pin_count",
+      "label": "Pin count",
+      "symbol": "N_pins",
+      "unit": "",
+      "columns": [
+        "typ"
+      ],
+      "required": false,
+      "group": "Package",
+      "range": [
+        1,
+        2000
+      ],
+      "datasheet_hint": "Package / Pin Configuration drawing on page 1 or 2; count every terminal including the exposed pad.",
+      "tier": "A"
+    },
+    {
+      "key": "theta_ja",
+      "label": "Thermal resistance, junction to ambient",
+      "symbol": "θ_JA",
+      "unit": "C/W",
+      "columns": [
+        "typ",
+        "max"
+      ],
+      "required": false,
+      "group": "Thermal",
+      "range": [
+        0.1,
+        2000
+      ],
+      "datasheet_hint": "Thermal characteristics table, \"Thermal resistance junction to ambient\".",
+      "tier": "A"
+    }
+  ],
+  "curves": []
+}

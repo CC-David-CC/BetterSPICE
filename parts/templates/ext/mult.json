@@ -1,0 +1,90 @@
+{
+  "template": 1,
+  "name": "mult",
+  "kind": "analog.mult",
+  "label": "Analog · Multiplier",
+  "device": "mult",
+  "variants": [],
+  "groups": [
+    "Electrical",
+    "Package"
+  ],
+  "pins": [
+    "x1",
+    "x2",
+    "y1",
+    "y2",
+    "z",
+    "w",
+    "v+",
+    "v−"
+  ],
+  "pins_by_variant": {
+    "*": [
+      "x1",
+      "x2",
+      "y1",
+      "y2",
+      "z",
+      "w",
+      "v+",
+      "v−"
+    ]
+  },
+  "fields": [
+    {
+      "key": "scale",
+      "label": "Scale factor",
+      "symbol": "SF",
+      "unit": "V",
+      "columns": [
+        "typ"
+      ],
+      "required": false,
+      "group": "Electrical",
+      "range": [
+        0.1,
+        20
+      ],
+      "datasheet_hint": "Transfer function W = (X1 − X2)(Y1 − Y2) / SF + Z (AD633: 10 V).",
+      "param": "scale",
+      "tier": "B"
+    },
+    {
+      "key": "bw",
+      "label": "Bandwidth",
+      "symbol": "BW",
+      "unit": "Hz",
+      "columns": [
+        "typ"
+      ],
+      "required": false,
+      "group": "Electrical",
+      "range": [
+        1000.0,
+        1000000000.0
+      ],
+      "datasheet_hint": "\"Small-signal bandwidth\".",
+      "param": "bw",
+      "tier": "Q"
+    },
+    {
+      "key": "pin_count",
+      "label": "Pin count",
+      "symbol": "N_pins",
+      "unit": "",
+      "columns": [
+        "typ"
+      ],
+      "required": false,
+      "group": "Package",
+      "range": [
+        1,
+        2000
+      ],
+      "datasheet_hint": "Package / Pin Configuration drawing on page 1 or 2; count every terminal including the exposed pad.",
+      "tier": "A"
+    }
+  ],
+  "curves": []
+}
