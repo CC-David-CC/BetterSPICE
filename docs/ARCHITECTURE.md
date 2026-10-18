@@ -116,5 +116,6 @@ An AI agent must be able to read and write circuits, parts and symbols, run simu
 ## UI rules
 
 - Tokens and look: `the design mockup` and `screenshots/5-new-ui.png` are the approved design. Colours from `ui/src/styles/tokens.css` only, Barlow only, radii 0 / 2px / pill, hairlines, no shadows, tabular figures.
+- Code (the `ctrl` block editor, Console) is the one place a monospace face is allowed: JetBrains Mono.
 - **No clipped or overlapping text anywhere.** Every panel must pass `tools/ui-audit` (detects overflow, ellipsis, overlap) at 1920×1080 and 1440×900.
 - Every action has a hotkey, a menu entry and a command-palette entry.
