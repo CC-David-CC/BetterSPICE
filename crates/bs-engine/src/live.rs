@@ -133,6 +133,13 @@ impl Live {
         e.pin_currents_into(&mut f.pin_i);
         e.powers_into(&f.pin_i, &mut f.power);
         e.states_into(&mut f.state);
+        f.internal_i.resize(f.pin_i.len(), 0.0);
+        for (k, pi) in f.pin_i.iter().enumerate() {
+            let s: f64 = pi.iter().sum();
+            // round-off of balanced parts is not an internal supply
+            let scale = pi.iter().fold(0.0f64, |m, &x| m.max(x.abs()));
+            f.internal_i[k] = if s.abs() <= 1e-9 * scale + 1e-15 { 0.0 } else { -s };
+        }
     }
 
     pub fn frame(&self) -> &Frame {
