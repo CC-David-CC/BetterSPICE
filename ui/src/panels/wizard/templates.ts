@@ -33,7 +33,9 @@ export async function loadTemplates() {
     if (idxKey) files = ((await repo[idxKey]()) as IndexEntry[]).map(e => e.file);
     else files = Object.keys(repo).filter(k => !k.endsWith('/index.json')).map(k => k.split('/parts/templates/')[1]);
     const list = (await Promise.all(files.map(f => { const k = key(f); return k ? repo[k]().catch(() => null) : Promise.resolve(null); }))) as (Template | null)[];
-    const ok = list.filter((t): t is Template => !!t && Array.isArray(t.fields) && !!t.name);
+    // one template per kind (parts/templates and parts/templates/ext both carry fuse and relay)
+    const seen = new Set<string>();
+    const ok = list.filter((t): t is Template => !!t && Array.isArray(t.fields) && !!t.name).filter(t => !seen.has(t.kind) && !!seen.add(t.kind));
     if (ok.length) { templates.value = sortT(ok); templatesSource.value = 'repo'; }
   } catch { /* keep bundled */ }
 }

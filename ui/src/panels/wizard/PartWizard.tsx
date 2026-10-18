@@ -48,7 +48,9 @@ function SymbolCard() {
   );
 }
 
-const useTemplate = () => templates.value.find(t => t.name === wiz.value.template);
+// A template is told apart by its kind: several share a name ("ldo", "mcu", "charger", "logic"). Drafts saved before this stored the name.
+const isChosen = (t: Template, chosen: string | null) => chosen === t.kind;
+const useTemplate = () => templates.value.find(t => t.kind === wiz.value.template) ?? templates.value.find(t => t.name === wiz.value.template);
 
 function FieldRow({ f }: { f: TField }) {
   const st = wiz.value;
@@ -98,8 +100,8 @@ function StepType() {
     g.list.push(t); groups.set(f.id, g);
   }
   const pick = (t: Template) => {
-    const pins: PinRow[] = st.template === t.name ? st.pkg.pins : (t.pins ?? []).map((fn, i) => ({ number: String(i + 1), name: fn.toUpperCase(), function: fn }));
-    patch({ template: t.name, pkg: { ...st.pkg, pins } });
+    const pins: PinRow[] = isChosen(t, st.template) ? st.pkg.pins : (t.pins ?? []).map((fn, i) => ({ number: String(i + 1), name: fn.toUpperCase(), function: fn }));
+    patch({ template: t.kind, pkg: { ...st.pkg, pins } });
   };
   return <>
     <div class="tpl-search">
@@ -112,7 +114,7 @@ function StepType() {
           <h4>{g.label} · {g.list.length}</h4>
           <div class="tpl-grid">
             {g.list.map(t => (
-              <button key={t.name} class={'tpl' + (st.template === t.name ? ' on' : '')} onClick={() => pick(t)}>
+              <button key={t.kind} class={'tpl' + (isChosen(t, st.template) ? ' on' : '')} onClick={() => pick(t)}>
                 <PartSym type={t.device} fallback={TYPE_SYM[t.device] ?? 'ic'} />
                 <b>{t.label.split(' · ').pop()}</b>
                 <span>{t.fields.length} fields · {t.fields.filter(f => f.required).length} required · {t.device}</span>
