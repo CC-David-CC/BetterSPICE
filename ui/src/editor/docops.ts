@@ -4,6 +4,8 @@ import { sheetPinAt } from '../engine/types';
 import { buildTopology } from '../engine/topology';
 import { pkey } from '../engine/types';
 import { CATALOG, defaultVariant, fitOrient, placePins, xform, type Orient } from './symbols/catalog';
+import { partSymbol, placePartPins, registerDocSymbols, findSymbol, useDocSymbols, auditSymbol, type SymbolDoc } from './symbols/index';
+import { bspartToDraft, draftPart } from './bspart';
 import { engv } from '../engine/format';
 
 export type Op =
@@ -24,7 +26,10 @@ export type Op =
   | { op: 'sheet'; sheet: Partial<BscSheet> & { name: string; at: Pt } }
   | { op: 'subcircuit'; ids: string[]; name?: string }
   | { op: 'bus'; a: Pt; b: Pt; via?: 'hv' | 'vh' }
-  | { op: 'busEntry'; at: Pt; to: Pt };
+  | { op: 'busEntry'; at: Pt; to: Pt }
+  | { op: 'create_symbol'; symbol: SymbolDoc; replace?: boolean }
+  | { op: 'create_part'; bspart: any; replace?: boolean }
+  | { op: 'place_part'; partRef: string; at?: Pt; rot?: number; mirror?: boolean; id?: string; p?: Record<string, any> };
 
 /** Change class, used by the live engine: params only -> setParam, otherwise edit (topology). */
 export type ChangeKind = 'params' | 'topology' | 'meta' | 'load';
@@ -64,6 +69,9 @@ export function normalizeDoc(raw: any): BscDoc {
   d.wires = Array.isArray(raw.wires) ? raw.wires : [];
   d.labels = Array.isArray(raw.labels) ? raw.labels : [];
   d.probes = Array.isArray(raw.probes) ? raw.probes : [];
+  for (const k of ['symbols', 'partDefs'] as const) {
+    if (raw[k] !== undefined && (typeof raw[k] !== 'object' || raw[k] === null || Array.isArray(raw[k]))) throw new Error(`"${k}" must be an object of id → definition.`);
+  }
   for (const k of ['power', 'globals', 'graphics', 'sheets', 'ports'] as const) {
     if (raw[k] !== undefined && !Array.isArray(raw[k])) throw new Error(`"${k}" must be an array.`);
   }
@@ -80,6 +88,7 @@ export function normalizeDoc(raw: any): BscDoc {
     if (ids.has(p.id)) throw new Error(`Part id ${p.id} is used twice.`);
     ids.add(p.id);
   });
+  registerDocSymbols(d);
   d.wires.forEach((w, i) => {
     if (!Array.isArray(w) || w.length !== 4 || w.some(v => !Number.isInteger(v))) throw new Error(`wires[${i}] must be [x1, y1, x2, y2] integers.`);
   });
@@ -186,6 +195,8 @@ function mergeCollinear(wires: BscWire[], doc: BscDoc): BscWire[] {
 
 /** Orientation of a multi-pin part (or null when its pins match no orientation of the symbol). */
 export function partOrient(p: BscPart): { o: Orient; off: Pt } | null {
+  const us = partSymbol(p as any);
+  if (us) return typeof us === 'string' ? null : fitOrient(us.local, p.pins);
   const info = CATALOG[p.type];
   if (!info || info.twoPin) return null;
   return fitOrient(info.pins(p.variant, { ...info.params, ...(p.p || {}) }), p.pins);
@@ -307,7 +318,7 @@ function center(pts: Pt[]): Pt {
 /** New pins after a variant or pin-count change: same orientation and centre as before. */
 function relayout(p: BscPart, variant: string | undefined, params: Record<string, any>): Pt[] | null {
   const info = CATALOG[p.type];
-  if (!info || info.twoPin) return null;
+  if (!info || info.twoPin || (p as any).symbol) return null; // custom symbols keep their pins
   const fit = fitOrient(info.pins(p.variant, { ...info.params, ...(p.p || {}) }), p.pins);
   const o = fit ? fit.o : { r: 0, m: false };
   const off = fit ? fit.off : center(p.pins);
@@ -316,7 +327,11 @@ function relayout(p: BscPart, variant: string | undefined, params: Record<string
 
 /* ------------------------------------------------------------ apply */
 export function applyOp(doc: BscDoc, op: Op): OpResult {
+  useDocSymbols(doc);
   switch (op.op) {
+    case 'create_symbol': return createSymbol(doc, op.symbol, !!op.replace);
+    case 'create_part': return createPart(doc, op.bspart, !!op.replace);
+    case 'place_part': return placePart(doc, op);
     case 'add': {
       const src = op.part;
       const info = CATALOG[src.type];
@@ -326,14 +341,21 @@ export function applyOp(doc: BscDoc, op: Op): OpResult {
       const p = { ...(info ? info.params : {}), ...(src.p || {}) };
       if (src.type === 'reg' && variant) p.kind = variant;
       let pins = src.pins;
+      let nd0 = doc;
+      if ((src as any).symbol !== undefined) nd0 = embedSymbol(doc, (src as any).symbol, id);
       if (!pins) {
         const at = src.at || [0, 0];
-        pins = placePins(src.type, variant, at, { r: (src.rot || 0) & 3, m: !!src.mirror }, p);
+        const o = { r: (src.rot || 0) & 3, m: !!src.mirror };
+        pins = (src as any).symbol !== undefined ? placePartPins({ ...(src as any), variant, p }, at, o) : placePins(src.type, variant, at, o, p);
+      } else if ((src as any).symbol !== undefined) {
+        const us = partSymbol({ ...(src as any), variant, p, pins });
+        if (typeof us === 'string') throw new Error(`Part ${id}: ${us}`);
+        if (us && us.local.length !== pins.length) throw new Error(`Part ${id}: ${pins.length} pins given but symbol "${(src as any).symbol}" maps ${us.local.length} device pins`);
       }
       const part: BscPart = { id, type: src.type, pins: pins.map(q => [q[0], q[1]] as Pt), p };
       if (variant) part.variant = variant;
       for (const k of Object.keys(src)) if (!['id', 'type', 'variant', 'pins', 'p', 'at', 'rot', 'mirror'].includes(k)) (part as any)[k] = (src as any)[k];
-      const nd = { ...doc, parts: [...doc.parts, part] };
+      const nd = { ...nd0, parts: [...doc.parts, part] };
       nd.wires = normalizeWires(nd);
       return { doc: nd, summary: `Added ${id}`, partIds: [id], kind: 'topology', added: [id] };
     }
@@ -665,6 +687,9 @@ export function subcircuitFromSelection(doc: BscDoc, ids: string[], name = 'Subc
     ports: ports.flatMap(p => (p.outer.length ? p.outer : [p.inner]).map(q => ({ name: p.name, at: C(q) }))),
   };
   child.wires = normalizeWires(child);
+  // custom symbols used inside travel with the child (file-backed sheets stay self-contained)
+  const usedSyms = new Set(inParts.map(p => (p as any).symbol).filter((x: unknown) => typeof x === 'string'));
+  if (usedSyms.size && doc.symbols) child.symbols = Object.fromEntries(Object.entries(doc.symbols as object).filter(([k]) => usedSyms.has(k)));
 
   // parent: remove the selection, rubber-band outside wiring from each old point to its sheet pin
   const moved = new Map<string, Pt>();
@@ -706,3 +731,66 @@ export function subcircuitFromSelection(doc: BscDoc, ids: string[], name = 'Subc
 }
 
 export { xform };
+
+/* ------------------------------------------------------------ symbols and parts (docs/SYMBOL_FORMAT.md, docs/BSPART.md) */
+/** Library lookup for place_part (user parts, then parts/library), set by editor/userlib.ts. */
+let libraryLookup: (ref: string) => any | undefined = () => undefined;
+export function setPartLookup(fn: (ref: string) => any | undefined) { libraryLookup = fn; }
+
+/** Copy a library symbol into the document (doc.symbols) so the file stays self-contained. */
+function embedSymbol(doc: BscDoc, symId: unknown, partId: string): BscDoc {
+  if (typeof symId !== 'string' || !symId) throw new Error(`Part ${partId}: "symbol" must be a symbol id string, got ${JSON.stringify(symId)}`);
+  const own = (doc.symbols as Record<string, SymbolDoc> | undefined)?.[symId];
+  if (own) return doc;
+  const sym = findSymbol(symId);
+  if (!sym) throw new Error(`Part ${partId}: symbol "${symId}" is not defined; create it first with {"op": "create_symbol", "symbol": {...}}`);
+  return { ...doc, symbols: { ...((doc.symbols as object) || {}), [symId]: sym } };
+}
+
+function createSymbol(doc: BscDoc, raw: any, replace: boolean): OpResult {
+  const a = auditSymbol(raw);
+  if (a.errors.length) throw new Error(`create_symbol: ${a.errors.join('; ')}`);
+  const sym = { bssym: 1, ...raw } as SymbolDoc;
+  const cur = (doc.symbols as Record<string, SymbolDoc> | undefined) || {};
+  if (cur[sym.id] && !replace && JSON.stringify(cur[sym.id]) !== JSON.stringify(sym)) throw new Error(`create_symbol: symbol "${sym.id}" already exists in this document with a different drawing; pass "replace": true to overwrite it`);
+  const nd: BscDoc = { ...doc, symbols: { ...cur, [sym.id]: sym } };
+  // parts already using this symbol keep their pins: the new drawing must keep the same pin positions
+  const summary = `Symbol ${sym.id} (${sym.pins.length} pins)${a.warnings.length ? ` · ${a.warnings.length} layout warning${a.warnings.length > 1 ? 's' : ''}: ${a.warnings[0]}` : ''}`;
+  return { doc: nd, summary, partIds: [], kind: doc.parts.some(p => (p as any).symbol === sym.id) ? 'topology' : 'meta' };
+}
+
+const partKey = (s: string) => s.trim().toLowerCase();
+/** Part definitions stored in the document (doc.partDefs, by MPN). */
+function docPartDef(doc: BscDoc, ref: string): any | undefined {
+  const defs = (doc.partDefs as Record<string, any> | undefined) || {};
+  if (defs[ref]) return defs[ref];
+  const k = partKey(ref);
+  for (const [id, v] of Object.entries(defs)) if (partKey(id) === k || partKey(String(v?.identity?.mpn || '')) === k) return v;
+  return undefined;
+}
+
+function createPart(doc: BscDoc, bs: any, replace: boolean): OpResult {
+  const draft = bspartToDraft(bs); // throws with the exact problem
+  const defs = (doc.partDefs as Record<string, any> | undefined) || {};
+  if (defs[draft.ref] && !replace && JSON.stringify(defs[draft.ref]) !== JSON.stringify(bs)) throw new Error(`create_part: part "${draft.ref}" already exists in this document with different data; pass "replace": true to overwrite it`);
+  let nd: BscDoc = { ...doc, partDefs: { ...defs, [draft.ref]: bs } };
+  if (draft.symbol) nd = { ...nd, symbols: { ...((doc.symbols as object) || {}), [draft.symbol.id]: { bssym: 1, ...draft.symbol } } };
+  return { doc: nd, summary: `Part ${draft.ref} (${draft.type}${draft.variant ? ' ' + draft.variant : ''}${draft.symbol ? ', symbol ' + draft.symbol.id : ''})`, partIds: [], kind: 'meta' };
+}
+
+function placePart(doc: BscDoc, op: Extract<Op, { op: 'place_part' }>): OpResult {
+  if (typeof op.partRef !== 'string' || !op.partRef.trim()) throw new Error('place_part: "partRef" must be the part number (identity.mpn) or library file name of a part');
+  const bs = docPartDef(doc, op.partRef) ?? libraryLookup(op.partRef);
+  if (!bs) { const have = Object.keys((doc.partDefs as object) || {}); throw new Error(`place_part: no part "${op.partRef}" in this document or the parts library${have.length ? ` (this document defines ${have.slice(0, 8).join(", ")}${have.length > 8 ? ", …" : ""})` : ""}; create it with {"op": "create_part", "bspart": {...}} first`); }
+  const draft = bspartToDraft(bs);
+  let d = doc;
+  // the definition and its symbol travel with the document
+  if (!docPartDef(doc, draft.ref)) d = { ...d, partDefs: { ...((d.partDefs as object) || {}), [draft.ref]: bs } };
+  if (draft.symbol && !(d.symbols as any)?.[draft.symbol.id]) d = { ...d, symbols: { ...((d.symbols as object) || {}), [draft.symbol.id]: { bssym: 1, ...draft.symbol } } };
+  useDocSymbols(d);
+  const rot = Number(op.rot || 0), q = Math.abs(rot) >= 4 && rot % 90 === 0 ? rot / 90 : rot;
+  if (!Number.isInteger(q)) throw new Error(`place_part: rot ${JSON.stringify(op.rot)} must be quarter turns (0-3) or degrees (90, 180, 270)`);
+  const part = { ...draftPart(draft), p: { ...draft.p, ...(op.p || {}) }, ...(op.id ? { id: op.id } : {}), at: op.at || [0, 0], rot: ((q % 4) + 4) % 4, mirror: !!op.mirror } as any;
+  const r = applyOp(d, { op: 'add', part });
+  return { ...r, summary: `Placed ${draft.ref} as ${r.partIds[0]}` };
+}

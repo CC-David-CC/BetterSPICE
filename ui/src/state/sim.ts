@@ -7,7 +7,7 @@ import { wireCurrents, buildTopology } from '../engine/topology';
 import { JsEngine } from '../engine/js/JsEngine';
 import { WasmEngine, wasmAvailable, loadWasmModule } from '../engine/wasm';
 import { doc, root, sheetPath, docDiags, topology, onChange, applyOps, type Author } from './circuit';
-import { flatten, hasSheets, pathPrefix, type FlatResult } from '../editor/flatten';
+import { flatten, hasSheets, pathPrefix, withAuxLabels, type FlatResult } from '../editor/flatten';
 import { digitalReset, digitalRecord, digitalTick } from '../logic/digital';
 import { pushConsole } from './ui';
 
@@ -78,7 +78,7 @@ function engineInput(r: BscDoc): BscDoc {
     flat = flatten(r);
     flatIndex = new Map(flat.doc.parts.map((p, i) => [p.id, i]));
     engineDoc = flat.doc;
-  } else { flat = null; engineDoc = r; }
+  } else { flat = null; engineDoc = withAuxLabels(r); }
   return engineDoc;
 }
 
@@ -182,7 +182,11 @@ function loadEngine(r: BscDoc) {
 }
 
 function editEngine(r: BscDoc) {
+  // running on the JS fallback because WASM could not run an earlier version (e.g. no ground yet): try WASM again
+  if (preferred === 'wasm' && wasmMod && engine.name !== 'wasm') { loadEngine(r); return; }
   const ld = engine.edit(engineInput(r));
+  // the edit made the circuit impossible for WASM: reload, which falls back to JS when JS can run it (and says why)
+  if (engine.name === 'wasm' && ld.some(x => x.severity === 'error')) { loadEngine(r); return; }
   // an edit may fix earlier runtime errors: keep only runtime warnings
   runDiags.value = runDiags.peek().filter(x => x.severity === 'warning');
   // while paused, one timestep refreshes pin currents so readouts are not stale
