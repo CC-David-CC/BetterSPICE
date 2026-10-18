@@ -35,6 +35,7 @@ impl Wave {
                     period,
                 }
             }
+            "vfunc" | "ifunc" => Wave::func(p),
             "vpwl" => {
                 let mut pts = Vec::new();
                 if let Some(a) = p.p.get("points").and_then(|v| v.as_array()) {
@@ -52,6 +53,52 @@ impl Wave {
                 Wave::Pwl(pts)
             }
             _ => Wave::Dc(0.0),
+        }
+    }
+
+    /// Function generator (`vfunc` / `ifunc`): `wave` sine | square | triangle | sawtooth, `freq`, `vpp` (peak to
+    /// peak; `ipp` for ifunc), `levels` from0 (0 .. vpp) | centred (-vpp/2 .. +vpp/2) | custom (`offset` = mid level),
+    /// `duty` (0..1: high time of a square at the 50 % level, rising fraction of a triangle), `rise`, `fall` (square
+    /// edges; the sawtooth's fall), `phase` (degrees), `delay` (s). Square / triangle / sawtooth are exact
+    /// piecewise-linear pulses (corners are breakpoints), sine is a sine; phase becomes a time shift.
+    fn func(p: &Part) -> Wave {
+        let current = p.kind == "ifunc";
+        // `wave` wins; the variant (library entry "Square wave", "Triangle wave"...) is the default
+        let wave = p.p.get("wave").and_then(|v| v.as_str()).map(str::to_string)
+            .or_else(|| p.variant.clone().filter(|v| !v.is_empty()))
+            .unwrap_or_else(|| "square".into());
+        let freq = p.num("freq", 1e3).max(1e-12);
+        let period = 1.0 / freq;
+        let pp = p.num(if current { "ipp" } else { "vpp" }, if current { 2e-3 } else { 5.0 }).abs();
+        let levels = p.p.get("levels").and_then(|v| v.as_str()).unwrap_or("from0");
+        let mid = match levels {
+            "centred" | "centered" => 0.0,
+            "custom" => p.num("offset", 0.0),
+            _ => pp / 2.0,
+        };
+        let (lo, hi) = (mid - pp / 2.0, mid + pp / 2.0);
+        let duty = p.num("duty", 0.5).clamp(0.0, 1.0);
+        let phase = p.num("phase", 0.0);
+        let delay = p.num("delay", 0.0).max(0.0);
+        // phase as a time shift; a negative delay keeps the waveform periodic from t = 0
+        let shift = delay - (phase / 360.0).rem_euclid(1.0) * period;
+        match wave.as_str() {
+            "sine" | "sin" => Wave::Sin { amp: pp / 2.0, freq, offset: mid, phase: phase - 360.0 * freq * delay },
+            "triangle" | "tri" => {
+                let rise = (duty * period).clamp(period * 1e-6, period * (1.0 - 1e-6));
+                Wave::Pulse { v1: lo, v2: hi, delay: shift, rise, fall: period - rise, width: 0.0, period }
+            }
+            "sawtooth" | "saw" | "ramp" => {
+                let fall = p.num("fall", period * 1e-3).clamp(1e-12, period * 0.5);
+                Wave::Pulse { v1: lo, v2: hi, delay: shift, rise: period - fall, fall, width: 0.0, period }
+            }
+            _ => {
+                // square: duty measured at the 50 % level, edges of length rise / fall inside the period
+                let rise = p.num("rise", 1e-9).clamp(1e-12, period * 0.45);
+                let fall = p.num("fall", 1e-9).clamp(1e-12, period * 0.45);
+                let width = (duty * period - (rise + fall) / 2.0).clamp(0.0, (period - rise - fall).max(0.0));
+                Wave::Pulse { v1: lo, v2: hi, delay: shift, rise, fall, width, period }
+            }
         }
     }
 

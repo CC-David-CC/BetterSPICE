@@ -2,6 +2,7 @@
 // Pin currents are reported INTO the part (docs/DEVICES.md).
 import type { BscPart } from '../types';
 import { pnjlim } from './solver';
+import { funcShape, shapeValue, type FuncShape } from '../funcgen';
 import { Script, ScriptError } from './rhai';
 
 export const VT = 0.025852;
@@ -259,6 +260,20 @@ class Vpulse extends VSrc {
   spec: ParamSpec = { v1: { def: 0 }, v2: { def: 5 }, delay: { def: 0, min: 0 }, rise: { def: 1e-9, gt: 0 }, fall: { def: 1e-9, gt: 0 }, width: { def: 5e-6, min: 0 }, period: { def: 1e-5, gt: 0 } };
   value(t: number) { return pulse(this.p, t); }
 }
+// function generator: the waveform comes from engine/funcgen.ts (shared with the inspector preview and the Rust engine)
+const FUNC_SPEC = (current: boolean): ParamSpec => ({
+  wave: { def: 'square', str: true }, levels: { def: 'from0', str: true }, freq: { def: 1e3, gt: 0 },
+  [current ? 'ipp' : 'vpp']: { def: current ? 2e-3 : 5 }, offset: { def: 0 }, duty: { def: 0.5, min: 0 },
+  rise: { def: 1e-9, min: 0 }, fall: { def: 1e-9, min: 0 }, phase: { def: 0 }, delay: { def: 0, min: 0 },
+});
+class Vfunc extends VSrc {
+  spec = FUNC_SPEC(false);
+  private sh: FuncShape | null = null; private shp: unknown = null;
+  value(t: number) {
+    if (this.shp !== this.p) { this.shp = this.p; this.sh = funcShape({ ...this.part.p, ...this.p, wave: this.part.p?.wave }, this.part.variant); }
+    return shapeValue(this.sh!, t);
+  }
+}
 function pwl(points: any, t: number): number {
   if (!Array.isArray(points) || !points.length) return 0;
   if (t <= points[0][0]) return +points[0][1];
@@ -290,6 +305,14 @@ class Idc extends ISrc { spec: ParamSpec = { i: { def: 1e-3 } }; value() { retur
 class Isin extends ISrc {
   spec: ParamSpec = { amp: { def: 1e-3 }, freq: { def: 50, min: 0 }, offset: { def: 0 }, phase: { def: 0 } };
   value(t: number) { return this.p.offset + this.p.amp * Math.sin(2 * Math.PI * this.p.freq * t + this.p.phase * Math.PI / 180); }
+}
+class Ifunc extends ISrc {
+  spec = FUNC_SPEC(true);
+  private sh: FuncShape | null = null; private shp: unknown = null;
+  value(t: number) {
+    if (this.shp !== this.p) { this.shp = this.p; this.sh = funcShape({ ...this.part.p, ...this.p, wave: this.part.p?.wave }, this.part.variant, true); }
+    return shapeValue(this.sh!, t);
+  }
 }
 class Vcvs extends Dev {
   spec: ParamSpec = { gain: { def: 1 } };
@@ -908,21 +931,21 @@ class Logic extends Dev {
 type DevCtor = new (part: BscPart, n: number[]) => Dev;
 export const DEVICES: Record<string, DevCtor> = {
   res: Res, pot: Pot, cap: Cap, ind: Ind, xfmr: Xfmr, switch: Switch, fuse: Fuse, vswitch: VSwitch,
-  vdc: Vdc, vsin: Vsin, vpulse: Vpulse, vpwl: Vpwl, battery: Battery, idc: Idc, isin: Isin, vcvs: Vcvs, vccs: Vccs,
+  vdc: Vdc, vsin: Vsin, vpulse: Vpulse, vpwl: Vpwl, vfunc: Vfunc, battery: Battery, idc: Idc, isin: Isin, ifunc: Ifunc, vcvs: Vcvs, vccs: Vccs,
   diode: Diode, led: Led, npn: Bjt, pnp: Bjt, nmos: Mos, pmos: Mos,
   opamp: OpAmp, comparator: Comparator, vref: Vref, timer555: Timer555, reg: Reg, pwmgen: PwmGen, ctrl: Ctrl,
   not: Logic, and: Logic, or: Logic, nand: Logic, nor: Logic, xor: Logic, dff: Logic, counter4: Logic,
 };
 
 /** Types whose two pins act as an ideal voltage source (for E_VSRC_LOOP / E_VSRC_SHORT). */
-export const VSRC_TYPES = new Set(['vdc', 'vsin', 'vpulse', 'vpwl', 'vcvs']);
-export const ISRC_TYPES = new Set(['idc', 'isin', 'vccs']);
+export const VSRC_TYPES = new Set(['vdc', 'vsin', 'vpulse', 'vpwl', 'vfunc', 'vcvs']);
+export const ISRC_TYPES = new Set(['idc', 'isin', 'ifunc', 'vccs']);
 
 /** Pin groups that conduct at DC (for E_FLOATING_NET). -1 in a group means "ground". */
 export function dcGroups(part: BscPart): number[][] {
   const n = part.pins.length;
   switch (part.type) {
-    case 'cap': case 'idc': case 'isin': case 'gnd': return [];
+    case 'cap': case 'idc': case 'isin': case 'ifunc': case 'gnd': return [];
     case 'vccs': case 'vcvs': return [[0, 1]];
     case 'xfmr': return [[0, 1], [2, 3]];
     case 'vswitch': return [[0, 1]];

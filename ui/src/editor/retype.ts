@@ -1,16 +1,19 @@
 // Change a part's type in place (DC source -> sine -> pulse ...): same pins and wires, values carried over.
 // Used by the inspector's "Source type" field and by `{ op: 'set', key: 'type' }` (agents, MCP).
 import type { BscPart } from '../engine/types';
+import { funcShape } from '../engine/funcgen';
 
 /** Interchangeable two-terminal sources (all + / − with the same pin layout). */
 export const SOURCE_TYPES: { type: string; label: string; current?: boolean }[] = [
   { type: 'vdc', label: 'DC voltage' },
-  { type: 'vsin', label: 'Sine (AC) voltage' },
-  { type: 'vpulse', label: 'Pulse / square voltage' },
-  { type: 'vpwl', label: 'PWL voltage' },
+  { type: 'vsin', label: 'Sine (AC)' },
+  { type: 'vfunc', label: 'Function generator' },
+  { type: 'vpulse', label: 'Pulse' },
+  { type: 'vpwl', label: 'PWL' },
   { type: 'battery', label: 'Battery' },
   { type: 'idc', label: 'DC current', current: true },
-  { type: 'isin', label: 'Sine (AC) current', current: true },
+  { type: 'isin', label: 'Sine current', current: true },
+  { type: 'ifunc', label: 'Function gen. current', current: true },
 ];
 const SET = new Set(SOURCE_TYPES.map(s => s.type));
 export const isSourceType = (t: string) => SET.has(t);
@@ -21,7 +24,7 @@ const num = (v: unknown, d: number) => (typeof v === 'number' && isFinite(v) ? v
 const KEEP = ['ac', 'acmag', 'acphase', 'label', 'note'];
 
 /** What the source does, independent of its type: level (DC), swing and frequency. */
-function essence(type: string, p: Record<string, any>) {
+function essence(type: string, p: Record<string, any>, variant?: string) {
   switch (type) {
     case 'vdc': case 'battery': { const v = num(p.v, type === 'battery' ? 3.7 : 5); return { lo: v, hi: v, dc: v, freq: num(p.freq, NaN) }; }
     case 'idc': { const i = num(p.i, 1e-3); return { lo: i, hi: i, dc: i, freq: NaN }; }
@@ -30,6 +33,11 @@ function essence(type: string, p: Record<string, any>) {
       return { lo: o - a, hi: o + a, dc: a, freq: num(p.freq, 50) };
     }
     case 'vpulse': { const v1 = num(p.v1, 0), v2 = num(p.v2, 5), per = num(p.period, 1e-5); return { lo: v1, hi: v2, dc: v2, freq: per > 0 ? 1 / per : NaN }; }
+    case 'vfunc': case 'ifunc': {
+      const sh = funcShape(p, variant, type === 'ifunc');
+      const lo = sh.kind === 'sin' ? sh.offset - sh.amp : sh.v1, hi = sh.kind === 'sin' ? sh.offset + sh.amp : sh.v2;
+      return { lo, hi, dc: hi, freq: sh.kind === 'sin' ? sh.freq : 1 / sh.period };
+    }
     case 'vpwl': {
       const pts: number[][] = Array.isArray(p.points) ? p.points : [];
       const vs = pts.map(q => num(q?.[1], 0));
@@ -41,9 +49,9 @@ function essence(type: string, p: Record<string, any>) {
 }
 
 /** Parameters for `to` that reproduce what the `from` source did as closely as the new waveform allows. */
-export function retypeParams(from: string, to: string, p: Record<string, any> = {}): Record<string, any> {
-  const e = essence(from, p);
-  const toCurrent = to === 'idc' || to === 'isin', fromCurrent = from === 'idc' || from === 'isin';
+export function retypeParams(from: string, to: string, p: Record<string, any> = {}, variant?: string): Record<string, any> {
+  const e = essence(from, p, variant);
+  const toCurrent = to === 'idc' || to === 'isin' || to === 'ifunc', fromCurrent = from === 'idc' || from === 'isin' || from === 'ifunc';
   const out: Record<string, any> = {};
   for (const k of KEEP) if (p[k] !== undefined) out[k] = p[k];
   // volts and amps don't convert: switching between a voltage and a current source keeps only the timing
@@ -62,7 +70,30 @@ export function retypeParams(from: string, to: string, p: Record<string, any> = 
       if (p.phase !== undefined && (from === 'vsin' || from === 'isin')) out.phase = p.phase;
       break;
     }
+    case 'vfunc': case 'ifunc': {
+      const lo = same ? Math.min(e.lo, e.hi === e.lo ? 0 : e.lo) : 0, hi = same ? e.hi : (to === 'vfunc' ? 5 : 1e-3);
+      const pp = Math.abs(hi - lo) || (to === 'vfunc' ? 5 : 2e-3);
+      out[to === 'vfunc' ? 'vpp' : 'ipp'] = Number(pp.toPrecision(6));
+      const eps = pp * 1e-6;
+      if (Math.abs(lo) <= eps) out.levels = 'from0';
+      else if (Math.abs(lo + hi) <= eps) out.levels = 'centred';
+      else { out.levels = 'custom'; out.offset = Number(((hi + lo) / 2).toPrecision(6)); }
+      out.freq = Number(f.toPrecision(6));
+      if (from === 'vpulse') {
+        const per = num(p.period, 1e-5), rise = num(p.rise, 1e-9), fall = num(p.fall, 1e-9), width = num(p.width, per / 2);
+        out.duty = Math.min(1, Math.max(0, (rise / 2 + width + fall / 2) / per));
+        out.rise = rise; out.fall = fall;
+        if (p.delay !== undefined) out.delay = p.delay;
+      }
+      if (from === 'vfunc' || from === 'ifunc') for (const k of ['duty', 'rise', 'fall', 'phase', 'delay']) if (p[k] !== undefined) out[k] = p[k];
+      if ((from === 'vsin' || from === 'isin') && p.phase !== undefined) out.phase = p.phase;
+      break;
+    }
     case 'vpulse': {
+      if (from === 'vfunc') {
+        const sh = funcShape(p, variant);
+        if (sh.kind === 'pulse') { Object.assign(out, { v1: sh.v1, v2: sh.v2, delay: Math.max(0, sh.delay), rise: sh.rise, fall: sh.fall, width: sh.width, period: sh.period }); break; }
+      }
       const per = 1 / f;
       out.v1 = same && e.hi !== e.lo ? e.lo : 0;
       out.v2 = same ? e.hi : 5;
@@ -85,7 +116,12 @@ export function retypeParams(from: string, to: string, p: Record<string, any> = 
 export function retypePart(part: BscPart, to: string): BscPart | undefined {
   if (part.type === to) return part;
   if (!canRetype(part.type, to)) return undefined;
-  const np: BscPart = { ...part, type: to, p: retypeParams(part.type, to, part.p ?? {}) };
-  if (to !== 'battery') delete (np as any).variant;
+  const np: BscPart = { ...part, type: to, p: retypeParams(part.type, to, part.p ?? {}, part.variant) };
+  if (to === 'vfunc' || to === 'ifunc') {
+    // keep the waveform: sine stays sine, a function generator keeps its wave, anything else becomes a square
+    const was = part.type === 'vfunc' || part.type === 'ifunc' ? (part.p?.wave ?? part.variant) : part.type === 'vsin' || part.type === 'isin' ? 'sine' : 'square';
+    (np as any).variant = String(was || 'square');
+    delete np.p!.wave;
+  } else if (to !== 'battery') delete (np as any).variant;
   return np;
 }

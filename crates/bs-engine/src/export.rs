@@ -131,7 +131,7 @@ fn part_lines(c: &Circuit, p: &Part, out: &mut String, models: &mut String, ac: 
             let r = if p.num("closed", 1.0) != 0.0 { p.num("ron", 0.01) } else { p.num("roff", 1e9) };
             out.push_str(&format!("{} {} {} {}\n", elem(id, 'R'), n(0), n(1), num(r)));
         }
-        "vdc" | "vsin" | "vpulse" | "vpwl" | "battery" => {
+        "vdc" | "vsin" | "vpulse" | "vpwl" | "vfunc" | "battery" => {
             let spec = source_spec(p, ac);
             let name = elem(id, 'V');
             if p.kind == "battery" && p.num("r", 0.05) > 0.0 {
@@ -142,7 +142,7 @@ fn part_lines(c: &Circuit, p: &Part, out: &mut String, models: &mut String, ac: 
                 out.push_str(&format!("{} {} {} {}\n", name, n(0), n(1), spec));
             }
         }
-        "idc" | "isin" => {
+        "idc" | "isin" | "ifunc" => {
             // ours: current leaves + into the circuit; SPICE: it leaves n-
             out.push_str(&format!("{} {} {} {}\n", elem(id, 'I'), n(1), n(0), source_spec(p, ac)));
         }
@@ -221,6 +221,8 @@ fn source_spec(p: &Part, ac_on: bool) -> String {
             format!("DC {}{} SIN({} {} {} 0 0 {})", num(offset + amp * (phase.to_radians()).sin()), ac, num(offset), num(amp), num(freq), num(phase))
         }
         Wave::Pulse { v1, v2, delay, rise, fall, width, period } => {
+            // SPICE wants TD >= 0: a phase-shifted function generator (negative delay) starts at the same point of its period
+            let delay = if delay < 0.0 { delay.rem_euclid(period) } else { delay };
             format!("DC {}{} PULSE({} {} {} {} {} {} {})", num(v1), ac, num(v1), num(v2), num(delay), num(rise), num(fall), num(width), num(period))
         }
         Wave::Pwl(pts) => {

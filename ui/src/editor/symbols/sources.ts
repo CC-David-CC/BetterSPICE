@@ -1,6 +1,39 @@
 // Sources: vdc, vsin, vpulse, vpwl, idc, isin, battery, vcvs, vccs, gnd.
 import type { Pen } from './pen';
-import { grad, type SymDef } from './types';
+import { grad, type SymDef, type SymState } from './types';
+import { funcShape, shapePoints } from '../../engine/funcgen';
+
+/** Waveform glyph: 1.5 periods of the part's actual waveform squeezed into x -10..10, y -6..6. */
+function funcGlyph(pen: Pen, s: SymState, current: boolean) {
+  const sh = funcShape(s.p ?? {}, s.variant, current);
+  const T = sh.kind === 'sin' ? 1 / sh.freq : sh.period;
+  const pts = shapePoints(sh, 0, 1.5, 60);
+  let lo = Infinity, hi = -Infinity;
+  for (const [, v] of pts) { lo = Math.min(lo, v); hi = Math.max(hi, v); }
+  const span = hi - lo || 1;
+  pen.begin();
+  pts.forEach(([t, v], k) => { const x = -10 + (t / (1.5 * T)) * 20, y = 6 - ((v - lo) / span) * 12; k ? pen.L(x, y) : pen.M(x, y); });
+  pen.stroke('body', 1.8);
+}
+const funcBody = (current: boolean): SymDef => ({
+  body: 32, half: 17,
+  box: current ? undefined : () => [-26, -17, 16, 17],
+  draw(pen, s) {
+    pen.begin(); pen.circle(0, 0, 16); pen.stroke('body', 2.5);
+    if (current) {
+      // current leaves the + pin: small arrow above, waveform below
+      pen.upright(0, 0, () => {
+        pen.begin(); pen.M(8, -8); pen.L(-6, -8); pen.stroke('body', 1.6);
+        pen.begin(); pen.M(-8, -8); pen.L(-3, -11); pen.L(-3, -5); pen.Z(); pen.fill('body');
+        pen.begin(); pen.M(0, 0); pen.stroke('body', 1);
+      });
+      pen.upright(0, 3, () => funcGlyph(pen, s, true));
+    } else {
+      pen.upright(0, 0, () => funcGlyph(pen, s, false));
+      pen.begin(); pen.M(-25, -10); pen.L(-19, -10); pen.M(-22, -13); pen.L(-22, -7); pen.stroke(0, 1.6);
+    }
+  },
+});
 
 const circleBody = (glyph: (pen: Pen) => void, plusMark = true, upright = plusMark): SymDef => ({
   body: 32, half: 17,
@@ -25,6 +58,8 @@ export const sources: Record<string, SymDef> = {
   vpulse: circleBody(pen => {
     pen.begin(); pen.M(-10, 5); pen.L(-5, 5); pen.L(-5, -5); pen.L(3, -5); pen.L(3, 5); pen.L(10, 5); pen.stroke('body', 2);
   }),
+  vfunc: funcBody(false),
+  ifunc: funcBody(true),
   vpwl: circleBody(pen => {
     pen.begin(); pen.M(-10, 6); pen.L(-4, -5); pen.L(2, 1); pen.L(10, -6); pen.stroke('body', 2);
   }),

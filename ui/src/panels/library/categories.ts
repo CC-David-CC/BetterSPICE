@@ -24,7 +24,10 @@ export const CATEGORIES: Category[] = [
     ] },
   { id: 'sources', label: 'Sources', sym: 'vac', modelCats: ['source', 'battery'],
     variants: [
-      { label: 'DC voltage', sym: 'vdc', type: 'vdc' }, { label: 'Sine', sym: 'vac', type: 'vsin' }, { label: 'Pulse / PWM', sym: 'vpulse', type: 'vpulse' },
+      { label: 'DC voltage', sym: 'vdc', type: 'vdc' }, { label: 'Sine', sym: 'vac', type: 'vsin' }, { label: 'Square wave', sym: 'vsq', type: 'vfunc', variant: 'square' },
+      { label: 'Triangle wave', sym: 'vtri', type: 'vfunc', variant: 'triangle' }, { label: 'Sawtooth wave', sym: 'vsaw', type: 'vfunc', variant: 'sawtooth' },
+      { label: 'Function generator', sym: 'vac', type: 'vfunc', variant: 'sine' }, { label: 'Pulse / PWM', sym: 'vpulse', type: 'vpulse' },
+      { label: 'Function gen. (current)', sym: 'ifn', type: 'ifunc', variant: 'square' },
       { label: 'Piecewise linear', sym: 'vpwl', type: 'vpwl' }, { label: 'DC current', sym: 'idc', type: 'idc' }, { label: 'Battery', sym: 'battery', type: 'battery' },
       { label: 'VCVS (E)', sym: 'vcvs', type: 'vcvs' }, { label: 'VCCS (G)', sym: 'vccs', type: 'vccs' }, { label: 'Ground', sym: 'gnd', type: 'gnd' },
     ] },

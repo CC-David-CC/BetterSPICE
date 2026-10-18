@@ -21,6 +21,7 @@ import { describeIds, parseWireId } from '@/state/circuit';
 import { frameSlow, pointV } from '@/state/sim';
 import { CATALOG } from '@/editor';
 import { SOURCE_TYPES, isSourceType } from '@/editor/retype';
+import { FuncGenFields } from './FuncGen';
 
 /** Fields for types without a hand-written definition: numeric defaults from the editor catalog. */
 function catalogDefs(type: string): ParamDef[] {
@@ -143,14 +144,14 @@ export function Inspector() {
             <button class="insp-btn" onClick={() => openModelDialog(part.id, 'library')}>Assign model…</button>
           </div>
           {isSourceType(part.type) && (
-            <div class="insp-field">
+            <div class="insp-field wide">
               <label class="insp-lab" for="f-srctype">Source type</label>
               <select id="f-srctype" class="input" value={part.type} onChange={e => setParam(part.id, 'type', (e.currentTarget as HTMLSelectElement).value)}>
                 {SOURCE_TYPES.map(s => <option key={s.type} value={s.type}>{s.label}</option>)}
               </select>
             </div>
           )}
-          {basicDefs(part.type, part.variant, defs).map(d => <Field key={d.key} part={part} d={d} />)}
+          {part.type === 'vfunc' || part.type === 'ifunc' ? <FuncGenFields part={part} /> : basicDefs(part.type, part.variant, defs).map(d => <Field key={d.key} part={part} d={d} />)}
           <div class="insp-more">
             {kindOf(part) && <button class="linkbtn" onClick={() => openModelDialog(part.id, 'quick')}>Quick model from datasheet</button>}
             <button class="linkbtn" onClick={() => openModelDialog(part.id, 'advanced')}>All {advancedCount(part, defs)} parameters</button>

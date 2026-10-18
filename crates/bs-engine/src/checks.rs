@@ -48,7 +48,7 @@ pub fn dc_info(part: &crate::circuit::Part) -> DcInfo {
             d.groups = g(&[&[0, 1], &[2, 3]]);
         }
         "vswitch" => d.groups = g(&[&[0, 1], &[2, 3]]),
-        "vdc" | "vsin" | "vpulse" | "vpwl" => {
+        "vdc" | "vsin" | "vpulse" | "vpwl" | "vfunc" => {
             d.groups = g(&[&[0, 1]]);
             d.vbranches.push((0, 1));
         }
@@ -58,7 +58,7 @@ pub fn dc_info(part: &crate::circuit::Part) -> DcInfo {
                 d.vbranches.push((0, 1));
             }
         }
-        "idc" | "isin" => d.ibranches.push((0, 1)),
+        "idc" | "isin" | "ifunc" => d.ibranches.push((0, 1)),
         "cap" => {}
         "vcvs" => {
             d.groups = g(&[&[0, 1]]);
