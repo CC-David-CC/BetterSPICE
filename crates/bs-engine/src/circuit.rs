@@ -47,6 +47,12 @@ pub struct BscFile {
     /// Ports of a child sheet (join the parent's sheet pin of the same name).
     #[serde(default, skip_serializing_if = "Vec::is_empty")]
     pub ports: Vec<LabelDef>,
+    /// Bus wire segments: drawing aids, never connect (rule 8).
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    pub buses: Vec<[i32; 4]>,
+    /// Bus entries: drawing aids, never connect (rule 8).
+    #[serde(default, rename = "busEntries", skip_serializing_if = "Vec::is_empty")]
+    pub bus_entries: Vec<Value>,
     #[serde(flatten)]
     pub extra: Map<String, Value>,
 }
@@ -376,7 +382,7 @@ fn net_names(file: &BscFile, blocks: &[String], nets: &[Net], label_pts: &[usize
     let mut best: Vec<Option<((usize, usize, i64, i64), usize)>> = vec![None; nets.len()];
     for (i, (l, &q)) in file.labels.iter().zip(label_pts).enumerate() {
         let rank = l.extra.get("rank").and_then(|v| v.as_i64()).unwrap_or(0);
-        if rank < 0 {
+        if rank < 0 || q == usize::MAX {
             continue;
         }
         let b = block_of(l.at);
@@ -432,9 +438,10 @@ pub fn netlist(file: BscFile) -> Circuit {
     for p in &file.parts {
         part_pts.push(p.pins.iter().map(|&q| id_of(q, &mut pts)).collect());
     }
+    // bus labels (D[0..7]) are not connection points (rule 8): usize::MAX
     let mut label_pts = Vec::new();
     for l in &file.labels {
-        label_pts.push(id_of(l.at, &mut pts));
+        label_pts.push(if crate::hier::is_bus_name(&l.name) { usize::MAX } else { id_of(l.at, &mut pts) });
     }
     let n = pts.len();
     // virtual node for ground
@@ -455,6 +462,9 @@ pub fn netlist(file: BscFile) -> Circuit {
     // labels: equal join keys join; "GROUND" (gnd power flag, label 0 / GND) joins ground
     let mut by_key: BTreeMap<String, usize> = BTreeMap::new();
     for (l, &q) in file.labels.iter().zip(&label_pts) {
+        if q == usize::MAX {
+            continue;
+        }
         for k in crate::hier::label_keys(l) {
             if k == "GROUND" {
                 dsu.union(q, gnd_v);
