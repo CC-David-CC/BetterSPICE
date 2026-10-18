@@ -246,6 +246,8 @@ pub struct Engine {
     xold: Vec<f64>,
     pub st: States,
     gmin_h: Vec<usize>,
+    /// Nets without any DC path to ground: always shunted with gmin.
+    weak_h: Vec<usize>,
     pub opts: Opts,
     pub t: f64,
     /// Next step to try.
@@ -308,6 +310,7 @@ impl Engine {
         for k in 1..nnodes {
             gmin_h.push(pat.entry(k, k));
         }
+        let weak_h: Vec<usize> = weak_nets(c).into_iter().map(|k| pat.entry(k, k)).collect();
         // every unknown needs a diagonal entry for the pattern (pivoting may still pick off-diagonals)
         let n = unk.len() - 1;
         let lu = Lu::new(n, &pat);
@@ -349,6 +352,7 @@ impl Engine {
             xold: vec![0.0; nu],
             st,
             gmin_h,
+            weak_h,
             opts: Opts::default(),
             t: 0.0,
             h: 0.0,
@@ -383,7 +387,7 @@ impl Engine {
 
     /// One Newton solve at the present settings. Starts from `self.xg`.
     #[allow(clippy::too_many_arguments)]
-    fn newton(&mut self, mode: Mode, t: f64, h: f64, trap: bool, srcfact: f64, gmin: f64, maxit: u32, init: bool) -> Result<u32, NewtonFail> {
+    fn newton(&mut self, mode: Mode, t: f64, h: f64, trap: bool, srcfact: f64, diag: f64, maxit: u32, init: bool) -> Result<u32, NewtonFail> {
         let ag0 = match mode {
             Mode::Dc => 0.0,
             Mode::Tran => {
@@ -409,7 +413,7 @@ impl Engine {
                 ag0,
                 trap,
                 srcfact,
-                gmin,
+                gmin: self.opts.gmin,
                 noncon: false,
                 init: init && it == 0,
                 max_step: self.max_step,
@@ -418,8 +422,13 @@ impl Engine {
                 d.load(&mut cx);
             }
             let noncon = cx.noncon;
-            for &hh in &self.gmin_h {
-                self.vals[hh] += gmin;
+            if diag != 0.0 {
+                for &hh in &self.gmin_h {
+                    self.vals[hh] += diag;
+                }
+            }
+            for &hh in &self.weak_h {
+                self.vals[hh] += self.opts.gmin;
             }
             self.vals[0] = 0.0;
             self.rhs[0] = 0.0;
@@ -485,6 +494,10 @@ impl Engine {
                 m = f64::INFINITY;
             }
             score.push((m, i));
+        }
+        // nonlinear devices cause Newton trouble; linear ones only follow
+        if score.iter().any(|s| s.0 > 0.0 && !crate::devices::is_linear(&self.parts[s.1].kind)) {
+            score.retain(|s| !crate::devices::is_linear(&self.parts[s.1].kind));
         }
         score.sort_by(|a, b| b.0.partial_cmp(&a.0).unwrap_or(std::cmp::Ordering::Equal));
         score.into_iter().take(3).filter(|s| s.0 > 0.0).map(|s| s.1).collect()
@@ -576,7 +589,7 @@ impl Engine {
         let mut method = "";
         // 1. plain Newton
         self.xg.copy_from_slice(&start);
-        match self.newton(Mode::Dc, 0.0, 0.0, false, 1.0, g0, itl, !warm) {
+        match self.newton(Mode::Dc, 0.0, 0.0, false, 1.0, 0.0, itl, !warm) {
             Ok(_) => method = "newton",
             Err(NewtonFail::Singular(s)) => return Err(self.singular_diag(s, None)),
             Err(NewtonFail::NoConv) => {}
@@ -601,6 +614,10 @@ impl Engine {
                         first = false;
                         good.copy_from_slice(&self.xg);
                         if gmin <= g0 {
+                            // final solve without the stepping conductance
+                            if self.newton(Mode::Dc, 0.0, 0.0, false, 1.0, 0.0, itl, false).is_err() {
+                                ok = false;
+                            }
                             break;
                         }
                         gmin /= factor;
@@ -636,7 +653,7 @@ impl Engine {
         if method.is_empty() {
             self.xg.iter_mut().for_each(|v| *v = 0.0);
             let mut ok = false;
-            if self.newton(Mode::Dc, 0.0, 0.0, false, 0.0, g0, itl, true).is_ok() {
+            if self.newton(Mode::Dc, 0.0, 0.0, false, 0.0, 0.0, itl, true).is_ok() {
                 let mut f: f64 = 0.0;
                 let mut df: f64 = 0.1;
                 let mut good = self.xg.clone();
@@ -647,7 +664,7 @@ impl Engine {
                         break;
                     }
                     let fn_ = (f + df).min(1.0);
-                    match self.newton(Mode::Dc, 0.0, 0.0, false, fn_, g0, itl, false) {
+                    match self.newton(Mode::Dc, 0.0, 0.0, false, fn_, 0.0, itl, false) {
                         Ok(_) => {
                             f = fn_;
                             good.copy_from_slice(&self.xg);
@@ -859,7 +876,7 @@ impl Engine {
             let tn = self.t + h;
             let trap = !self.order1 && !self.force_be;
             self.xg.copy_from_slice(&self.x);
-            match self.newton(Mode::Tran, tn, h, trap, 1.0, self.opts.gmin, self.opts.itl_tran, false) {
+            match self.newton(Mode::Tran, tn, h, trap, 1.0, 0.0, self.opts.itl_tran, false) {
                 Err(NewtonFail::Singular(s)) => return Err(self.singular_diag(s, Some(tn))),
                 Err(NewtonFail::NoConv) => {
                     fails += 1;
@@ -1025,7 +1042,7 @@ impl Engine {
         for d in self.devs.iter_mut() {
             d.load(&mut cx);
         }
-        for &hh in &self.gmin_h {
+        for &hh in &self.weak_h {
             self.vals[hh] += self.opts.gmin;
         }
         self.vals[0] = 0.0;
@@ -1040,4 +1057,32 @@ impl Engine {
     pub fn pattern(&self) -> &Pattern {
         &self.pat
     }
+}
+
+/// Nets with no DC path to ground through conductive elements (they get a
+/// gmin shunt so the matrix stays regular; the pre-checks report them).
+fn weak_nets(c: &Circuit) -> Vec<usize> {
+    use crate::checks::{dc_info, GND};
+    let nn = c.nets.len();
+    let mut parent: Vec<usize> = (0..nn).collect();
+    fn find(p: &mut [usize], mut k: usize) -> usize {
+        while p[k] != k {
+            p[k] = p[p[k]];
+            k = p[k];
+        }
+        k
+    }
+    for p in &c.parts {
+        for gr in dc_info(p).groups {
+            let nets: Vec<usize> = gr.iter().map(|&k| if k == GND { 0 } else { p.nets[k] }).collect();
+            for w in nets.windows(2) {
+                let (a, b) = (find(&mut parent, w[0]), find(&mut parent, w[1]));
+                if a != b {
+                    parent[a.max(b)] = a.min(b);
+                }
+            }
+        }
+    }
+    let r0 = find(&mut parent, 0);
+    (1..nn).filter(|&n| find(&mut parent, n) != r0).collect()
 }

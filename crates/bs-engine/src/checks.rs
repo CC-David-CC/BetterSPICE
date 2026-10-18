@@ -38,9 +38,8 @@ pub fn dc_info(part: &crate::circuit::Part) -> DcInfo {
             }
         }
         "xfmr" => {
+            // windings carry a 1 µΩ resistance in the model
             d.groups = g(&[&[0, 1], &[2, 3]]);
-            d.vbranches.push((0, 1));
-            d.vbranches.push((2, 3));
         }
         "vswitch" => d.groups = g(&[&[0, 1], &[2, 3]]),
         "vdc" | "vsin" | "vpulse" | "vpwl" => {
