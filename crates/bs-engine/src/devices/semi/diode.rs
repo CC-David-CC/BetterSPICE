@@ -1,0 +1,726 @@
+//! Junction diode, ngspice level 1 (src/spicelib/devices/dio: diosetup.c
+//! defaults, diotemp.c `DIOtempUpdate`, dioload.c `DIOload`, dioconv.c
+//! `DIOconvTest`; BSD-3, Copyright 1990 Regents of the University of
+//! California, T. Quarles; P. Nenzi 2003, D. Warning 2012).
+//!
+//! Implemented: IS/JS, JSW/ISW + NS, N, RS (+TRS/TRS2), BV/IBV/NBV (+TCV,
+//! breakdown knee matched to IBV like DIOtemp), IKF, IKR, IKP, ISR/NR
+//! (recombination with the generation factor), JTUN/JTUNSW/NTUN/XTITUN/KEG
+//! (tunnelling), CJO/VJ/M/FC, CJP/PHP/MJSW/FCS, TT (+TTT1/TTT2), TM1/TM2,
+//! TLEV 0/1/2, TLEVC 0/1, EG/GAP1/GAP2/XTI, CTA/CTP/TPB/TPHP, AREA, PJ,
+//! instance multiplier (`mult`), TNOM, instance TEMP/DTEMP.
+//! Not implemented (the model mapper keeps such cards approximate): LEVEL 3
+//! geometry (W/L, metal/poly caps), RSW (separate sidewall node), VP soft
+//! reverse recovery, self-heating (RTH0/CTH0).
+
+use super::{exp_c, Pr, BOLTZ, CHARGE, E, EPSMIN, KOQ, REFTEMP, ROOT2};
+use crate::circuit::Part;
+use crate::device::{Device, G2};
+use crate::diag::Diag;
+use crate::engine::{LoadCtx, Setup, States};
+use crate::num::pnjlim;
+
+/// Diode model card (ngspice names; `Option` = "given" flag where ngspice has one).
+#[derive(Clone, Debug)]
+pub struct DiodeModel {
+    pub is: f64,
+    pub n: f64,
+    pub rs: f64,
+    pub bv: Option<f64>,
+    pub ibv: f64,
+    pub nbv: Option<f64>,
+    pub cj0: f64,
+    pub vj: f64,
+    pub m: f64,
+    pub fc: f64,
+    pub tt: f64,
+    pub jsw: Option<f64>,
+    pub ns: Option<f64>,
+    pub cjp: f64,
+    pub php: f64,
+    pub mjsw: f64,
+    pub fcs: f64,
+    pub ikf: Option<f64>,
+    pub ikr: Option<f64>,
+    pub ikp: Option<f64>,
+    pub isr: Option<f64>,
+    pub nr: f64,
+    pub jtun: Option<f64>,
+    pub jtunsw: Option<f64>,
+    pub ntun: f64,
+    pub xtitun: f64,
+    pub keg: f64,
+    pub area: f64,
+    pub pj: f64,
+    /// Instance multiplier (ngspice instance `m`).
+    pub mult: f64,
+    pub tlev: i32,
+    pub tlevc: i32,
+    pub eg: f64,
+    pub gap1: f64,
+    pub gap2: f64,
+    pub xti: f64,
+    pub cta: f64,
+    pub ctp: f64,
+    pub tpb: f64,
+    pub tphp: f64,
+    pub trs: f64,
+    pub trs2: f64,
+    pub tm1: f64,
+    pub tm2: f64,
+    pub ttt1: f64,
+    pub ttt2: f64,
+    pub tcv: f64,
+    /// Model TNOM (K), given flag.
+    pub tnom: Option<f64>,
+    /// Instance temperature (K), given flag.
+    pub temp: Option<f64>,
+    pub dtemp: f64,
+}
+
+impl DiodeModel {
+    /// Plain diode IS, N (ngspice defaults for everything else).
+    pub fn simple(is: f64, n: f64) -> DiodeModel {
+        DiodeModel::from_pr(&Pr { kv: vec![("is".into(), is), ("n".into(), n)] }, (1e-14, 1.0, 0.0))
+    }
+
+    pub fn from_part(p: &Part, led: bool) -> DiodeModel {
+        let d = if led {
+            // defaults by colour (about 1.9 / 2.0 / 2.2 / 3.2 V at 20 mA)
+            match p.str("color").unwrap_or("red").to_ascii_lowercase().as_str() {
+                "orange" | "yellow" | "amber" => (1e-19, 1.9, 2.0),
+                "green" => (1e-20, 2.0, 2.0),
+                "blue" | "white" | "uv" | "violet" | "pink" => (1e-22, 2.6, 2.0),
+                "ir" | "infrared" => (1e-16, 1.6, 1.0),
+                _ => (1e-18, 1.9, 2.0),
+            }
+        } else {
+            (1e-14, 1.0, 0.0)
+        };
+        DiodeModel::from_pr(&Pr::new(p), d)
+    }
+
+    fn from_pr(r: &Pr, (is0, n0, rs0): (f64, f64, f64)) -> DiodeModel {
+        let n = r.or(&["n"], n0);
+        let tlev = r.or(&["tlev"], 0.0) as i32;
+        let bv = r.get(&["bv", "vb", "vrb", "var"]).filter(|b| b.is_finite() && *b < 1e30);
+        // ngspice diosetup.c: knee currents below CKTepsmin disable the effect
+        let knee = |k: &[&str]| r.get(k).filter(|v| *v >= EPSMIN);
+        DiodeModel {
+            is: r.or(&["is", "js"], is0),
+            n,
+            rs: r.or(&["rs"], rs0),
+            bv,
+            ibv: r.or(&["ibv", "ib"], 1e-3),
+            nbv: r.get(&["nbv", "nz"]),
+            cj0: r.or(&["cjo", "cj0", "cj"], 0.0),
+            vj: r.or(&["vj", "pb"], 1.0),
+            m: r.or(&["m", "mj"], 0.5),
+            fc: r.or(&["fc"], 0.5),
+            tt: r.or(&["tt"], 0.0),
+            jsw: r.get(&["jsw", "isw"]),
+            ns: r.get(&["ns"]),
+            cjp: r.or(&["cjp", "cjsw"], 0.0),
+            php: r.or(&["php", "vjsw"], 1.0),
+            mjsw: r.or(&["mjsw"], 0.33),
+            fcs: r.or(&["fcs"], 0.5),
+            ikf: knee(&["ikf", "ik"]),
+            ikr: knee(&["ikr"]),
+            ikp: knee(&["ikp"]),
+            isr: r.get(&["isr"]),
+            nr: r.or(&["nr"], 2.0),
+            jtun: r.get(&["jtun"]),
+            jtunsw: r.get(&["jtunsw"]),
+            ntun: r.or(&["ntun"], 30.0),
+            xtitun: r.or(&["xtitun"], 3.0),
+            keg: r.or(&["keg"], 1.0),
+            area: r.or(&["area"], 1.0),
+            pj: r.or(&["pj", "perim"], 0.0),
+            mult: r.or(&["mult"], 1.0),
+            tlev,
+            tlevc: r.or(&["tlevc"], 0.0) as i32,
+            eg: r.or(&["eg"], if tlev == 2 { 1.16 } else { 1.11 }),
+            gap1: r.or(&["gap1"], 7.02e-4),
+            gap2: r.or(&["gap2"], 1108.0),
+            xti: r.or(&["xti"], 3.0),
+            cta: r.or(&["cta", "ctc"], 0.0),
+            ctp: r.or(&["ctp"], 0.0),
+            tpb: r.or(&["tpb", "tvj"], 0.0),
+            tphp: r.or(&["tphp"], 0.0),
+            trs: r.or(&["trs", "trs1"], 0.0),
+            trs2: r.or(&["trs2"], 0.0),
+            tm1: r.or(&["tm1"], 0.0),
+            tm2: r.or(&["tm2"], 0.0),
+            ttt1: r.or(&["ttt1"], 0.0),
+            ttt2: r.or(&["ttt2"], 0.0),
+            tcv: r.or(&["tcv", "tbv1"], 0.0),
+            tnom: r.get(&["tnom", "tref"]).map(|t| t + super::CTOK),
+            temp: r.get(&["temp"]).map(|t| t + super::CTOK),
+            dtemp: r.or(&["dtemp"], 0.0),
+        }
+    }
+
+    fn temp_k(&self) -> f64 {
+        self.temp.unwrap_or(REFTEMP + self.dtemp)
+    }
+
+    /// ngspice `.model` parameters (every value explicit so ngspice defaults never differ).
+    pub fn spice_params(&self) -> String {
+        let f = crate::export::num;
+        let mut s = format!(
+            "IS={} N={} RS={} CJO={} VJ={} M={} FC={} TT={}",
+            f(self.is),
+            f(self.n),
+            f(self.rs),
+            f(self.cj0),
+            f(self.vj),
+            f(self.m),
+            f(self.fc),
+            f(self.tt)
+        );
+        fn add(s: &mut String, k: &str, v: f64) {
+            s.push_str(&format!(" {k}={}", crate::export::num(v)));
+        }
+        if let Some(b) = self.bv {
+            add(&mut s, "BV", b);
+            add(&mut s, "IBV", self.ibv);
+        }
+        for (k, v) in [("NBV", self.nbv), ("JSW", self.jsw), ("NS", self.ns), ("IKF", self.ikf), ("IKR", self.ikr), ("IKP", self.ikp), ("ISR", self.isr), ("JTUN", self.jtun), ("JTUNSW", self.jtunsw)] {
+            if let Some(v) = v {
+                add(&mut s, k, v);
+            }
+        }
+        if self.jsw.is_some() || self.cjp != 0.0 {
+            add(&mut s, "CJP", self.cjp);
+            add(&mut s, "PHP", self.php);
+            add(&mut s, "MJSW", self.mjsw);
+            add(&mut s, "FCS", self.fcs);
+        }
+        if self.isr.is_some() {
+            add(&mut s, "NR", self.nr);
+        }
+        if self.jtun.is_some() || self.jtunsw.is_some() {
+            add(&mut s, "NTUN", self.ntun);
+            add(&mut s, "XTITUN", self.xtitun);
+            add(&mut s, "KEG", self.keg);
+        }
+        if self.area != 1.0 {
+            add(&mut s, "AREA", self.area);
+        }
+        if self.pj != 0.0 {
+            add(&mut s, "PJ", self.pj);
+        }
+        let non_nom = self.tnom.is_some() || self.temp.is_some() || self.dtemp != 0.0;
+        if non_nom {
+            if let Some(t) = self.tnom {
+                add(&mut s, "TNOM", t - super::CTOK);
+            }
+            s.push_str(&format!(" TLEV={} TLEVC={}", self.tlev, self.tlevc));
+            for (k, v) in [
+                ("EG", self.eg),
+                ("GAP1", self.gap1),
+                ("GAP2", self.gap2),
+                ("XTI", self.xti),
+                ("CTA", self.cta),
+                ("CTP", self.ctp),
+                ("TPB", self.tpb),
+                ("TPHP", self.tphp),
+                ("TRS", self.trs),
+                ("TRS2", self.trs2),
+                ("TM1", self.tm1),
+                ("TM2", self.tm2),
+                ("TTT1", self.ttt1),
+                ("TTT2", self.ttt2),
+                ("TCV", self.tcv),
+            ] {
+                add(&mut s, k, v);
+            }
+        }
+        s
+    }
+
+    /// Instance parameters for the ngspice element line ("" when none).
+    pub fn spice_instance(&self) -> String {
+        let f = crate::export::num;
+        let mut s = String::new();
+        if self.mult != 1.0 {
+            s.push_str(&format!(" M={}", f(self.mult)));
+        }
+        if let Some(t) = self.temp {
+            s.push_str(&format!(" TEMP={}", f(t - super::CTOK)));
+        } else if self.dtemp != 0.0 {
+            s.push_str(&format!(" DTEMP={}", f(self.dtemp)));
+        }
+        s
+    }
+
+    /// Temperature-adjusted values, ngspice diotemp.c `DIOtempUpdate`.
+    fn temp_update(&self, reltol: f64) -> DioT {
+        let temp = self.temp_k();
+        let tnom = self.tnom.unwrap_or(REFTEMP);
+        let area_m = self.area * self.mult;
+        let pj_m = self.pj * self.mult;
+        let is = self.is.max(EPSMIN);
+        let ns = self.ns.unwrap_or(1.0);
+        let jsw = self.jsw.unwrap_or(0.0);
+        let vt = KOQ * temp;
+        let vte = self.n * vt;
+        let vts = ns * vt;
+        let vtt = self.ntun * vt;
+        let vtr = self.nr * vt;
+        let vtnom = KOQ * tnom;
+        let dt = temp - tnom;
+        let ln_tr = (temp / tnom).ln();
+
+        let factor = 1.0 + self.tm1 * dt + self.tm2 * dt * dt;
+        let tgrad = self.m * factor;
+        let tgradsw = self.mjsw * factor;
+
+        let (egfet, egfet1) = if self.tlev == 0 || self.tlev == 1 {
+            (1.16 - (7.02e-4 * temp * temp) / (temp + 1108.0), 1.16 - (7.02e-4 * tnom * tnom) / (tnom + 1108.0))
+        } else {
+            (self.eg - (self.gap1 * temp * temp) / (temp + self.gap2), self.eg - (self.gap1 * tnom * tnom) / (tnom + self.gap2))
+        };
+        let fact2 = temp / REFTEMP;
+        let arg = -egfet / (2.0 * BOLTZ * temp) + 1.1150877 / (BOLTZ * (REFTEMP + REFTEMP));
+        let pbfact = -2.0 * vt * (1.5 * fact2.ln() + CHARGE * arg);
+        let arg1 = -egfet1 / (BOLTZ * 2.0 * tnom) + 1.1150877 / (2.0 * BOLTZ * REFTEMP);
+        let fact1 = tnom / REFTEMP;
+        let pbfact1 = -2.0 * vtnom * (1.5 * fact1.ln() + CHARGE * arg1);
+
+        let jcap = self.cj0 * area_m;
+        let jswcap = self.cjp * pj_m;
+        let (mut tjctcap, mut tjctpot, mut tjctswcap, mut tjctswpot) = (0.0, 0.0, 0.0, 0.0);
+        if self.tlevc == 0 {
+            let pbo = (self.vj - pbfact1) / fact1;
+            let gmaold = (self.vj - pbo) / pbo;
+            tjctcap = jcap / (1.0 + tgrad * (400e-6 * (tnom - REFTEMP) - gmaold));
+            tjctpot = pbfact + fact2 * pbo;
+            let gmanew = (tjctpot - pbo) / pbo;
+            tjctcap *= 1.0 + tgrad * (400e-6 * (temp - REFTEMP) - gmanew);
+
+            let pbo_sw = (self.php - pbfact1) / fact1;
+            let gmaswold = (self.php - pbo_sw) / pbo_sw;
+            tjctswcap = jswcap / (1.0 + self.mjsw * (400e-6 * (tnom - REFTEMP) - gmaswold));
+            tjctswpot = pbfact + fact2 * pbo_sw;
+            let gmaswnew = (tjctswpot - pbo_sw) / pbo_sw;
+            tjctswcap *= 1.0 + self.mjsw * (400e-6 * (temp - REFTEMP) - gmaswnew);
+        } else if self.tlevc == 1 {
+            tjctpot = self.vj - self.tpb * (temp - REFTEMP);
+            tjctcap = jcap * (1.0 + self.cta * (temp - REFTEMP));
+            tjctswpot = self.php - self.tphp * (temp - REFTEMP);
+            tjctswcap = jswcap * (1.0 + self.ctp * (temp - REFTEMP));
+        }
+
+        let eg = self.eg;
+        let (tsat, tsatsw, ttun, ttunsw, trec);
+        if self.tlev == 0 || self.tlev == 1 {
+            let tr1 = temp / tnom - 1.0;
+            tsat = is * area_m * (tr1 * eg / vte + self.xti / self.n * ln_tr).exp();
+            tsatsw = jsw * pj_m * (tr1 * eg / vts + self.xti / ns * ln_tr).exp();
+            let a = tr1 * self.keg * eg / vtt + self.xtitun / self.ntun * ln_tr;
+            ttun = self.jtun.unwrap_or(0.0) * area_m * a.exp();
+            ttunsw = self.jtunsw.unwrap_or(0.0) * pj_m * a.exp();
+            trec = self.isr.unwrap_or(1e-14) * area_m * (tr1 * eg / vtr + self.xti / self.nr * ln_tr).exp();
+        } else {
+            tsat = is * area_m * (egfet1 / (self.n * vtnom) - egfet / vte + self.xti / self.n * ln_tr).exp();
+            tsatsw = jsw * pj_m * (egfet1 / (ns * vtnom) - egfet / vts + self.xti / ns * ln_tr).exp();
+            let a = self.keg * egfet1 / (self.ntun * vtnom) - self.keg * egfet / vtt + self.xtitun / self.ntun * ln_tr;
+            ttun = self.jtun.unwrap_or(0.0) * area_m * a.exp();
+            ttunsw = self.jtunsw.unwrap_or(0.0) * pj_m * a.exp();
+            trec = self.isr.unwrap_or(1e-14) * area_m * (egfet1 / (self.nr * vtnom) - egfet / vtr + self.xti / self.nr * ln_tr).exp();
+        }
+
+        let xfc = (1.0 - self.fc).ln();
+        let xfcs = (1.0 - self.fcs).ln();
+        let tf1 = tjctpot * (1.0 - ((1.0 - tgrad) * xfc).exp()) / (1.0 - tgrad);
+        let tdepcap = self.fc * tjctpot;
+        let tf1sw = tjctswpot * (1.0 - ((1.0 - tgradsw) * xfcs).exp()) / (1.0 - tgradsw);
+        let tdepswcap = self.fcs * tjctswpot;
+        let total = tsat + tsatsw;
+        let tvcrit = vte * (vte / (ROOT2 * total)).ln();
+
+        let tbv = self.bv.map(|bv| {
+            let tbv0 = if self.tlev == 0 { bv - self.tcv * dt } else { bv * (1.0 - self.tcv * dt) };
+            let cbv = self.mult * self.ibv;
+            let nbv = self.nbv.unwrap_or(self.n);
+            if cbv < total * tbv0 / vt {
+                tbv0
+            } else {
+                let tol = reltol * cbv;
+                let mut xbv = tbv0 - nbv * vt * (1.0 + cbv / total).ln();
+                for _ in 0..25 {
+                    xbv = tbv0 - nbv * vt * (cbv / total + 1.0 - xbv / vt).ln();
+                    let xcbv = total * (((tbv0 - xbv) / (nbv * vt)).exp() - 1.0 + xbv / vt);
+                    if (xcbv - cbv).abs() <= tol {
+                        break;
+                    }
+                }
+                xbv
+            }
+        });
+
+        let mut f = 1.0 + self.ttt1 * dt + self.ttt2 * dt * dt;
+        if f < 1e-3 {
+            f = 1e-3;
+        }
+        let ttt = self.tt * f;
+
+        let gspr = if self.rs != 0.0 {
+            let f = 1.0 + self.trs * dt + self.trs2 * dt * dt;
+            (1.0 / self.rs) * area_m / f
+        } else {
+            0.0
+        };
+
+        DioT {
+            vt,
+            tsat,
+            tsatsw,
+            ttun,
+            ttunsw,
+            trec,
+            tgrad,
+            tjctcap,
+            tjctpot,
+            tjctswcap,
+            tjctswpot,
+            tf1,
+            tdepcap,
+            tf1sw,
+            tdepswcap,
+            tvcrit,
+            tbv,
+            ttt,
+            gspr,
+            tf2: ((1.0 + tgrad) * xfc).exp(),
+            tf3: 1.0 - self.fc * (1.0 + tgrad),
+            tf2sw: ((1.0 + self.mjsw) * xfcs).exp(),
+            tf3sw: 1.0 - self.fcs * (1.0 + self.mjsw),
+            ikf: self.ikf.map(|v| v * area_m),
+            ikr: self.ikr.map(|v| v * area_m),
+            ikp: self.ikp.map(|v| v * pj_m),
+            reltol,
+        }
+    }
+}
+
+/// Temperature-adjusted instance values (ngspice DIOinstance `DIOt*`).
+#[derive(Clone, Debug, Default)]
+struct DioT {
+    vt: f64,
+    tsat: f64,
+    tsatsw: f64,
+    ttun: f64,
+    ttunsw: f64,
+    trec: f64,
+    tgrad: f64,
+    tjctcap: f64,
+    tjctpot: f64,
+    tjctswcap: f64,
+    tjctswpot: f64,
+    tf1: f64,
+    tdepcap: f64,
+    tf1sw: f64,
+    tdepswcap: f64,
+    tvcrit: f64,
+    tbv: Option<f64>,
+    ttt: f64,
+    gspr: f64,
+    tf2: f64,
+    tf3: f64,
+    tf2sw: f64,
+    tf3sw: f64,
+    ikf: Option<f64>,
+    ikr: Option<f64>,
+    ikp: Option<f64>,
+    reltol: f64,
+}
+
+/// Knee-current limiting (dioload.c, IKF/IKR/IKP blocks).
+#[inline]
+fn knee_fwd(c: f64, g: f64, ik: f64) -> (f64, f64) {
+    let s = (c / ik).sqrt();
+    (c / (1.0 + s), ((1.0 + s) * g - c * g / (2.0 * s * ik)) / (1.0 + 2.0 * s + c / ik))
+}
+#[inline]
+fn knee_rev(c: f64, g: f64, ik: f64) -> (f64, f64) {
+    let s = (c / (-ik)).sqrt();
+    (c / (1.0 + s), ((1.0 + s) * g + c * g / (2.0 * s * ik)) / (1.0 + 2.0 * s - c / ik))
+}
+
+impl DiodeModel {
+    /// Junction current and conductance including gmin (dioload.c, "compute dc current").
+    fn dc(&self, t: &DioT, vd: f64, gmin: f64) -> (f64, f64) {
+        let vt = t.vt;
+        let vte = self.n * vt;
+        let vtesw = self.ns.unwrap_or(1.0) * vt;
+        let vtebrk = self.nbv.unwrap_or(self.n) * vt;
+        let vterec = self.nr * vt;
+        let csat = t.tsat;
+        let csatsw = t.tsatsw;
+        let (mut cdsw, mut gdsw) = (0.0, 0.0);
+        if self.jsw.is_some() && self.ns.is_some() {
+            // sidewall with its own emission coefficient
+            if vd >= -3.0 * vtesw {
+                let evd = exp_c(vd / vtesw);
+                cdsw = csatsw * (evd - 1.0);
+                gdsw = csatsw * evd / vtesw;
+            } else if t.tbv.is_none() || vd >= -t.tbv.unwrap() {
+                let a = 3.0 * vtesw / (vd * E);
+                let a = a * a * a;
+                cdsw = -csatsw * (1.0 + a);
+                gdsw = csatsw * 3.0 * a / vd;
+            } else {
+                let evrev = exp_c(-(t.tbv.unwrap() + vd) / vtebrk);
+                cdsw = -csatsw * evrev;
+                gdsw = csatsw * evrev / vtebrk;
+            }
+        }
+        let sw_common = self.jsw.is_some() && self.ns.is_none();
+        let gen_rec = |v: f64| -> (f64, f64) {
+            // recombination generation factor and its derivative
+            let t1 = (1.0 - v / t.tjctpot).powi(2) + 0.005;
+            (t1.powf(t.tgrad / 2.0), -t.tgrad * (1.0 - v / t.tjctpot) * t1.powf(t.tgrad / 2.0 - 1.0))
+        };
+        let (mut cdb, mut gdb);
+        if vd >= -3.0 * vte {
+            let evd = exp_c(vd / vte);
+            cdb = csat * (evd - 1.0);
+            gdb = csat * evd / vte;
+            if sw_common {
+                cdsw = csatsw * (evd - 1.0);
+                gdsw = csatsw * evd / vte;
+            }
+            if self.isr.is_some() {
+                let evd_rec = exp_c(vd / vterec);
+                let mut cdb_rec = t.trec * (evd_rec - 1.0);
+                let mut gdb_rec = t.trec * evd_rec / vterec;
+                let (gen_fac, gen_fac_vd) = gen_rec(vd);
+                cdb_rec *= gen_fac;
+                gdb_rec = gdb_rec * gen_fac + cdb_rec * gen_fac_vd;
+                cdb += cdb_rec;
+                gdb += gdb_rec;
+            }
+        } else if t.tbv.is_none() || vd >= -t.tbv.unwrap() {
+            let a = 3.0 * vte / (vd * E);
+            let a = a * a * a;
+            cdb = -csat * (1.0 + a);
+            if self.isr.is_some() {
+                let evd_rec = exp_c((-3.0 * vte) / vterec);
+                let cdb_rec = t.trec * (evd_rec - 1.0);
+                cdb += gen_rec(-3.0 * vte).0 * cdb_rec;
+            }
+            gdb = csat * 3.0 * a / vd;
+            if sw_common {
+                cdsw = -csatsw * (1.0 + a);
+                gdsw = csatsw * 3.0 * a / vd;
+            }
+        } else {
+            let tbv = t.tbv.unwrap();
+            let evrev = exp_c(-(tbv + vd) / vtebrk);
+            cdb = -csat * evrev;
+            if self.isr.is_some() {
+                let evd_rec = exp_c((-3.0 * vte) / vterec);
+                let cdb_rec = t.trec * (evd_rec - 1.0);
+                cdb += gen_rec(-3.0 * vte).0 * cdb_rec;
+            }
+            gdb = csat * evrev / vtebrk;
+            if sw_common {
+                // ngspice evaluates this with the sidewall voltage, which is 0 without RSW
+                let evrev = exp_c(-tbv / vtebrk);
+                cdsw = -csatsw * evrev;
+                gdsw = csatsw * evrev / vtebrk;
+            }
+        }
+        if self.jtunsw.is_some() || self.jtun.is_some() {
+            let vtetun = self.ntun * vt;
+            let evd = exp_c(-vd / vtetun);
+            if self.jtunsw.is_some() {
+                cdsw -= t.ttunsw * (evd - 1.0);
+                gdsw += t.ttunsw * evd / vtetun;
+            }
+            if self.jtun.is_some() {
+                cdb -= t.ttun * (evd - 1.0);
+                gdb += t.ttun * evd / vtetun;
+            }
+        }
+        if vd >= -3.0 * vte {
+            if let Some(ik) = t.ikf {
+                if cdb > 1.0e-18 {
+                    (cdb, gdb) = knee_fwd(cdb, gdb, ik);
+                }
+            }
+        } else if let Some(ik) = t.ikr {
+            if cdb < -1.0e-18 {
+                (cdb, gdb) = knee_rev(cdb, gdb, ik);
+            }
+        }
+        if let Some(ik) = t.ikp {
+            if cdsw > 1.0e-18 {
+                (cdsw, gdsw) = knee_fwd(cdsw, gdsw, ik);
+            }
+        }
+        (cdb + cdsw + gmin * vd, gdb + gdsw + gmin)
+    }
+
+    /// Junction charge and capacitance: diffusion (TT·cd) + depletion + sidewall (dioload.c).
+    fn charge(&self, t: &DioT, vd: f64, cd: f64, gd: f64) -> (f64, f64) {
+        let czero = t.tjctcap;
+        let (qd, cdep) = if vd < t.tdepcap {
+            let arg = 1.0 - vd / t.tjctpot;
+            let sarg = (-t.tgrad * arg.ln()).exp();
+            (t.tjctpot * czero * (1.0 - arg * sarg) / (1.0 - t.tgrad), czero * sarg)
+        } else {
+            let czof2 = czero / t.tf2;
+            (
+                czero * t.tf1 + czof2 * (t.tf3 * (vd - t.tdepcap) + (t.tgrad / (t.tjctpot + t.tjctpot)) * (vd * vd - t.tdepcap * t.tdepcap)),
+                czof2 * (t.tf3 + t.tgrad * vd / t.tjctpot),
+            )
+        };
+        let czsw = t.tjctswcap;
+        let (qsw, csw) = if czsw == 0.0 {
+            (0.0, 0.0)
+        } else if vd < t.tdepswcap {
+            let arg = 1.0 - vd / t.tjctswpot;
+            let sarg = (-self.mjsw * arg.ln()).exp();
+            (t.tjctswpot * czsw * (1.0 - arg * sarg) / (1.0 - self.mjsw), czsw * sarg)
+        } else {
+            let czof2 = czsw / t.tf2sw;
+            (
+                czsw * t.tf1sw + czof2 * (t.tf3sw * (vd - t.tdepswcap) + (self.mjsw / (t.tjctswpot + t.tjctswpot)) * (vd * vd - t.tdepswcap * t.tdepswcap)),
+                czof2 * (t.tf3sw + self.mjsw * vd / t.tjctswpot),
+            )
+        };
+        (t.ttt * cd + qd + qsw, t.ttt * gd + cdep + csw)
+    }
+
+    fn has_charge(&self) -> bool {
+        self.cj0 != 0.0 || self.tt != 0.0 || self.cjp != 0.0
+    }
+}
+
+pub struct Diode {
+    a: usize,
+    k: usize,
+    ap: usize,
+    pub md: DiodeModel,
+    t: DioT,
+    gj: G2,
+    gs: G2,
+    st: usize,
+    // last load
+    vd: f64,
+    cd: f64,
+    gd: f64,
+    led: bool,
+}
+
+impl Diode {
+    pub fn new(p: &Part, led: bool) -> Diode {
+        let md = DiodeModel::from_part(p, led);
+        Diode::with_model(p.nets[0], p.nets[1], md, led)
+    }
+    pub fn with_model(a: usize, k: usize, md: DiodeModel, led: bool) -> Diode {
+        let t = md.temp_update(crate::num::conv_tol().0);
+        Diode { a, k, ap: a, md, t, gj: G2::default(), gs: G2::default(), st: 0, vd: 0.0, cd: 0.0, gd: 0.0, led }
+    }
+    pub(crate) fn set_nodes(&mut self, a: usize, k: usize) {
+        self.a = a;
+        self.k = k;
+        self.ap = a;
+    }
+    fn current(&self, x: &[f64]) -> f64 {
+        let vd = x[self.ap] - x[self.k];
+        self.md.dc(&self.t, vd, 1e-12).0
+    }
+    /// The breakdown knee depends on the solver reltol (DIOtemp uses CKTreltol).
+    #[inline]
+    fn refresh(&mut self) {
+        let rt = crate::num::conv_tol().0;
+        if rt != self.t.reltol && self.md.bv.is_some() {
+            self.t = self.md.temp_update(rt);
+        }
+    }
+}
+
+impl Device for Diode {
+    fn setup(&mut self, s: &mut Setup) {
+        if self.md.rs != 0.0 {
+            self.ap = s.internal("anode'");
+            self.gs = G2::new(s, self.a, self.ap);
+        } else {
+            self.ap = self.a;
+        }
+        self.gj = G2::new(s, self.ap, self.k);
+        self.st = s.state_charge();
+    }
+    fn load(&mut self, cx: &mut LoadCtx) {
+        self.refresh();
+        let t = &self.t;
+        let vte = self.md.n * t.vt;
+        let vtebrk = self.md.nbv.unwrap_or(self.md.n) * t.vt;
+        let mut vd = cx.x[self.ap] - cx.x[self.k];
+        if cx.pred {
+            // first iteration of a time point: limit against the accepted point (ngspice MODEINITPRED)
+            self.vd = vd;
+        }
+        if cx.init {
+            vd = t.tvcrit;
+        } else if let Some(bv) = t.tbv.filter(|&bv| vd < (0.0f64).min(-bv + 10.0 * vtebrk)) {
+            let (vt2, lim) = pnjlim(-(vd + bv), -(self.vd + bv), vtebrk, t.tvcrit);
+            vd = -(vt2 + bv);
+            cx.noncon |= lim;
+        } else {
+            let (v2, lim) = pnjlim(vd, self.vd, vte, t.tvcrit);
+            vd = v2;
+            cx.noncon |= lim;
+        }
+        let (mut cd, mut gd) = self.md.dc(t, vd, cx.gmin);
+        if self.md.has_charge() {
+            let (q, c) = self.md.charge(t, vd, cd, gd);
+            let (cq, ag0) = cx.integrate(self.st, q);
+            gd += ag0 * c;
+            cd += cq;
+        } else {
+            cx.integrate(self.st, 0.0);
+        }
+        self.vd = vd;
+        self.cd = cd;
+        self.gd = gd;
+        if self.md.rs != 0.0 {
+            self.gs.conductance(cx, self.t.gspr);
+        }
+        self.gj.conductance(cx, gd);
+        self.gj.current(cx, cd - gd * vd);
+    }
+    fn converged(&self, x: &[f64]) -> bool {
+        // ngspice DIOconvTest
+        let vd = x[self.ap] - x[self.k];
+        let cdhat = self.cd + self.gd * (vd - self.vd);
+        let (rt, at) = crate::num::conv_tol();
+        let tol = rt * cdhat.abs().max(self.cd.abs()) + at;
+        (cdhat - self.cd).abs() <= tol
+    }
+    fn pin_currents(&self, x: &[f64], st: &States, out: &mut [f64]) {
+        let i = self.current(x) + st.cq(self.st);
+        out[0] = i;
+        out[1] = -i;
+    }
+    fn ui_state(&self, x: &[f64]) -> f64 {
+        if self.led {
+            (self.current(x) / 0.02).clamp(0.0, 1.0)
+        } else {
+            0.0
+        }
+    }
+    fn update(&mut self, p: &Part) -> Result<bool, Diag> {
+        let md = DiodeModel::from_part(p, self.led);
+        if (md.rs != 0.0) != (self.md.rs != 0.0) {
+            return Ok(false);
+        }
+        self.t = md.temp_update(crate::num::conv_tol().0);
+        self.md = md;
+        Ok(true)
+    }
+}

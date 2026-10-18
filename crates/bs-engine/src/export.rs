@@ -26,7 +26,7 @@ pub fn spice_net_name(c: &Circuit, n: usize) -> String {
     s
 }
 
-fn num(x: f64) -> String {
+pub(crate) fn num(x: f64) -> String {
     if x == 0.0 {
         "0".into()
     } else {
@@ -151,47 +151,18 @@ fn part_lines(c: &Circuit, p: &Part, out: &mut String, models: &mut String, ac: 
         "diode" | "led" => {
             let md = crate::devices::semi::DiodeModel::from_part(p, p.kind == "led");
             let mname = format!("DM_{}", elem(id, 'D'));
-            out.push_str(&format!("{} {} {} {}\n", elem(id, 'D'), n(0), n(1), mname));
-            let bv = match md.bv {
-                Some(b) => format!(" BV={} IBV={}", num(b), num(md.ibv)),
-                None => String::new(),
-            };
-            models.push_str(&format!(
-                ".model {} D(IS={} N={} RS={} CJO={} VJ={} M={} FC={} TT={}{})\n",
-                mname,
-                num(md.is),
-                num(md.n),
-                num(md.rs),
-                num(md.cj0),
-                num(md.vj),
-                num(md.m),
-                num(md.fc),
-                num(md.tt),
-                bv
-            ));
+            out.push_str(&format!("{} {} {} {}{}
+", elem(id, 'D'), n(0), n(1), mname, md.spice_instance()));
+            models.push_str(&format!(".model {} D({})
+", mname, md.spice_params()));
         }
         "npn" | "pnp" => {
+            let md = crate::devices::semi::BjtModel::from_part(p);
             let mname = format!("QM_{}", elem(id, 'Q'));
-            out.push_str(&format!("{} {} {} {} {}\n", elem(id, 'Q'), n(0), n(1), n(2), mname));
-            let vaf = p.num("vaf", f64::INFINITY);
-            let vaf = if vaf.is_finite() { format!(" VAF={}", num(vaf)) } else { String::new() };
-            models.push_str(&format!(
-                ".model {} {}(IS={} BF={} BR={} RB={} CJE={} CJC={} VJE={} MJE={} VJC={} MJC={} FC={}{})\n",
-                mname,
-                p.kind.to_ascii_uppercase(),
-                num(p.num("is", 1e-14)),
-                num(p.num("bf", 100.0)),
-                num(p.num("br", 1.0)),
-                num(p.num("rb", 0.0)),
-                num(p.num("cje", 0.0)),
-                num(p.num("cjc", 0.0)),
-                num(p.num("vje", 0.75)),
-                num(p.num("mje", 0.33)),
-                num(p.num("vjc", 0.75)),
-                num(p.num("mjc", 0.33)),
-                num(p.num("fc", 0.5)),
-                vaf
-            ));
+            out.push_str(&format!("{} {} {} {} {}{}
+", elem(id, 'Q'), n(0), n(1), n(2), mname, md.spice_instance()));
+            models.push_str(&format!(".model {} {}({})
+", mname, p.kind.to_ascii_uppercase(), md.spice_params()));
         }
         "nmos" | "pmos" => {
             let pm = p.kind == "pmos";

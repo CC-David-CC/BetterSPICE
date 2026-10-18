@@ -1,0 +1,22 @@
+{
+ "note": "1N5819, 1N4007 and BZX84C5V1 cards at TEMP = 85 C (IS, EG/XTI, BV/TBV1, CJO/VJ scaling).",
+ "analyses": [
+  {
+   "type": "op"
+  },
+  {
+   "type": "dc",
+   "source": "V1",
+   "start": 0,
+   "stop": 1.5,
+   "step": 0.01
+  },
+  {
+   "type": "ac",
+   "source": "V2",
+   "fstart": 1000.0,
+   "fstop": 1000000000.0,
+   "ppd": 10
+  }
+ ]
+}

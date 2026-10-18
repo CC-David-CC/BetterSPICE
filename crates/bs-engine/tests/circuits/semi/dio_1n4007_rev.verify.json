@@ -1,0 +1,15 @@
+{
+ "note": "1N4007 (BV 1000 V, IBV 50 nA): reverse sweep to -1100 V through 100 kOhm.",
+ "analyses": [
+  {
+   "type": "op"
+  },
+  {
+   "type": "dc",
+   "source": "V1",
+   "start": -1100,
+   "stop": 0,
+   "step": 5
+  }
+ ]
+}
