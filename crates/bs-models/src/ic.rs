@@ -266,7 +266,7 @@ pub fn opamp_benches(roles: &[&str], vs: f64, t_step: f64) -> Vec<Bench> {
     st.push(El::Dut { nodes: bn });
     st.extend(bx);
     vec![
-        Bench { name: "swing".into(), els: swing, ana: Ana::Dc { src: "VIN".into(), start: -vs - 0.5, stop: vs + 0.5, step: 0.05 }, reltol: 1e-4 },
+        Bench { name: "swing".into(), els: swing, ana: Ana::Dc { src: "VIN".into(), start: -vs - 0.5, stop: vs + 0.5, step: (2.0 * vs + 1.0) / 100.0 }, reltol: 1e-4 },
         Bench { name: "openloop".into(), els: olb, ana: Ana::Ac { f1: 0.1, f2: 1e9, ppd: 20 }, reltol: 1e-4 },
         Bench { name: "zout".into(), els: zo, ana: Ana::Ac { f1: 10.0, f2: 1e3, ppd: 5 }, reltol: 1e-4 },
         Bench { name: "step".into(), els: st, ana: Ana::Tran { step: t_step / 1000.0, stop: t_step * 1.2 }, reltol: 1e-4 },
@@ -844,7 +844,13 @@ pub fn fit_opamp(m: &BTreeMap<String, f64>, roles: &[&str], vs: f64, t_step: f64
     let ours = engine_measures(&benches, &ty, Some("5pin"), &params, &[0, 1, 2, 3, 4], &|p| opamp_measures(p, vs)).unwrap_or_default();
     let mut at = BTreeMap::new();
     at.insert("vs".into(), vs);
-    Some(finish_fit(&ty, Some("5pin".into()), params, pinmap, at, m, &ours, &[("vos", 1e-3), ("gbw", 1.0), ("slew", 1.0), ("a0_db", 1.0), ("iq", 1e-6), ("headroom", 0.05)]))
+    let mut f = finish_fit(&ty, Some("5pin".into()), params, pinmap, at, m, &ours, &[("vos", 1e-3), ("gbw", 1.0), ("slew", 1.0), ("a0_db", 1.0), ("iq", 1e-6)]);
+    // output swing: error as a fraction of the supply span (headroom near 0 makes relative errors meaningless)
+    if let (Some(a), Some(b)) = (ours.get("headroom"), m.get("headroom")) {
+        f.err.insert("headroom".into(), (a - b).abs() / (2.0 * vs));
+        f.max_err = f.err.values().cloned().fold(0.0, f64::max);
+    }
+    Some(f)
 }
 
 pub fn fit_comparator(m: &BTreeMap<String, f64>, roles: &[&str]) -> Option<Fit> {
