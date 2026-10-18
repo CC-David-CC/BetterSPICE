@@ -2,11 +2,23 @@
 import { closeDialog } from '@/state/ui';
 import { importReport } from './importer';
 
-const human = (k: string) => k.replace(/([a-z])([A-Z])/g, '$1 $2').replace(/_/g, ' ').replace(/^./, c => c.toUpperCase());
+/** Human labels for the importer's report keys (crates/bs-import/src/report.rs); others are split from camelCase. */
+const LABEL: Record<string, string> = {
+  format: 'Format', gridMm: 'Grid', components: 'Components', matchedCount: 'Recognised', unmatchedCount: 'Not recognised',
+  skippedCount: 'Skipped (no simulation)', matchedPercent: 'Recognised share', unmatchedPassives: 'Passives not recognised', parts: 'Simulated parts',
+  source: 'Nets in the source', bsc: 'Nets in the circuit', pinsChecked: 'Pins checked', rejoined: 'Joined with ~ labels', merged: 'Nets merged',
+  addedSupplies: 'Added supplies', unmatched: 'Not recognised (placed as boxes)', matched: 'Recognised', skipped: 'Skipped', warnings: 'Warnings', sheets: 'Sheets',
+};
+const human = (k: string) => LABEL[k] ?? k.replace(/([a-z])([A-Z])/g, '$1 $2').replace(/_/g, ' ').replace(/^./, c => c.toUpperCase());
+const trim = (v: number, d = 3) => String(+v.toFixed(d));
 
-function fmtVal(v: unknown): string {
+function fmtVal(v: unknown, k = ''): string {
   if (v == null) return '–';
-  if (typeof v === 'number') return Number.isInteger(v) ? String(v) : (Math.abs(v) < 1 ? `${Math.round(v * 100)} %` : v.toFixed(1));
+  if (typeof v === 'number') {
+    if (k === 'gridMm') return `${trim(v)} mm`;
+    if (/percent$/i.test(k)) return `${trim(v, 1)} %`;
+    return Number.isInteger(v) ? v.toLocaleString('en-US') : trim(v);
+  }
   if (typeof v === 'object') return Object.entries(v as Record<string, unknown>).map(([a, b]) => `${a}→${String(b)}`).join(', ');
   return String(v);
 }
@@ -20,7 +32,7 @@ function rowText(x: unknown): string {
   const head = [ref, o.symbol ? `(${String(o.symbol)})` : '', o.type ? `→ ${String(o.type)}${o.variant ? ' · ' + String(o.variant) : ''}` : '', o.value ? `value ${String(o.value)}` : '']
     .filter(Boolean).join(' ');
   const rest = Object.entries(o).filter(([k, v]) => !['ref', 'id', 'designator', 'symbol', 'type', 'variant', 'value'].includes(k) && v != null && v !== '')
-    .map(([k, v]) => `${human(k).toLowerCase()} ${fmtVal(v)}`).join(' · ');
+    .map(([k, v]) => `${human(k).toLowerCase()} ${fmtVal(v, k)}`).join(' · ');
   return [head, rest].filter(Boolean).join(' · ');
 }
 
@@ -30,8 +42,10 @@ export function ImportReport() {
   const rep = r.report;
   const summary = typeof rep.summary === 'string' ? rep.summary : null;
   const scalars = Object.entries(rep).filter(([k, v]) => typeof v !== 'object' && k !== 'summary' && k !== 'file');
+  // nested counters (nets: { source, bsc, pinsChecked, ... }) are tiles too
+  for (const [k, v] of Object.entries(rep)) if (k === 'nets' && v && typeof v === 'object' && !Array.isArray(v)) for (const [a, b] of Object.entries(v)) if (typeof b !== 'object') scalars.push([a, b]);
   const order = ['unmatched', 'warnings', 'matched', 'skipped', 'addedSupplies', 'unmatchedPassives', 'sheets'];
-  const sections = Object.entries(rep).filter(([, v]) => v && typeof v === 'object' && (!Array.isArray(v) || v.length))
+  const sections = Object.entries(rep).filter(([k, v]) => k !== 'nets' && v && typeof v === 'object' && (!Array.isArray(v) || v.length))
     .sort((a, b) => (order.indexOf(a[0]) + 1 || 99) - (order.indexOf(b[0]) + 1 || 99));
   return (
     <div class="backdrop" onMouseDown={e => { if (e.target === e.currentTarget) closeDialog(); }}>
@@ -39,7 +53,7 @@ export function ImportReport() {
         <div class="dlg-h"><h2>Import report</h2><span class="pill">File <b>{r.file}</b></span><span class="x">Esc to close</span></div>
         <div class="imp-b">
           {summary && <p class="imp-sum">{summary}</p>}
-          {scalars.length > 0 && <div class="imp-stats">{scalars.map(([k, v]) => <div key={k} class="stat"><div class="stat-lab">{human(k)}</div><div class="stat-fig">{fmtVal(v)}</div></div>)}</div>}
+          {scalars.length > 0 && <div class="imp-stats">{scalars.map(([k, v]) => <div key={k} class="stat"><div class="stat-lab">{human(k)}</div><div class="stat-fig">{fmtVal(v, k)}</div></div>)}</div>}
           {sections.length === 0 && !summary && <p class="muted">The importer returned no report details.</p>}
           {sections.map(([k, v]) => {
             const list = Array.isArray(v) ? v : Object.entries(v as object).map(([a, b]) => ({ ref: a, value: b }));
