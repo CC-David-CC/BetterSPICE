@@ -1,0 +1,36 @@
+{
+  "bsc": 1,
+  "name": "4-bit binary counter with LEDs",
+  "category": "Digital and mixed",
+  "description": "A 4 Hz clock drives the 4-bit counter; each output lights an LED through 330 Ω. Q0 toggles on every clock, Q1 on every second, and so on: the LEDs count 0 to 15 in binary every 4 seconds.",
+  "sim": {"dt":0.0001,"speed":1,"vRange":5,"simulate":{"stop":4,"maxStep":0.001}},
+  "parts": [
+    {"id":"U1","type":"counter4","pins":[[9,10],[15,7],[15,9],[15,11],[15,13]],"p":{"vdd":5}},
+    {"id":"V1","type":"vpulse","pins":[[4,13],[4,17]],"p":{"v1":0,"v2":5,"width":0.125,"period":0.25,"rise":1e-7,"fall":1e-7}},
+    {"id":"R0","type":"res","pins":[[21,7],[24,7]],"p":{"r":330}},
+    {"id":"D0","type":"led","pins":[[30,12],[30,16]],"p":{"color":"red"}},
+    {"id":"R1","type":"res","pins":[[19,9],[22,9]],"p":{"r":330}},
+    {"id":"D1","type":"led","pins":[[26,13],[26,17]],"p":{"color":"yellow"}},
+    {"id":"R2","type":"res","pins":[[17,11],[20,11]],"p":{"r":330}},
+    {"id":"D2","type":"led","pins":[[22,14],[22,18]],"p":{"color":"green"}},
+    {"id":"R3","type":"res","pins":[[15,13],[18,13]],"p":{"r":330}},
+    {"id":"D3","type":"led","pins":[[18,15],[18,19]],"p":{"color":"blue"}},
+    {"id":"GND1","type":"gnd","pins":[[12,20]]}
+  ],
+  "wires": [
+    [6,10,9,10], [4,10,4,13], [4,17,4,20], [4,10,6,10], [15,7,21,7], [24,7,30,7],
+    [30,7,30,12], [30,16,30,20], [15,9,19,9], [22,9,26,9], [26,9,26,13], [26,17,26,20],
+    [15,11,17,11], [20,11,22,11], [22,11,22,14], [22,18,22,20], [18,13,18,15], [18,19,18,20],
+    [4,20,12,20], [12,20,18,20], [18,20,22,20], [22,20,26,20], [26,20,30,20]
+  ],
+  "labels": [
+    {"name":"CLK","at":[6,10]}
+  ],
+  "probes": [
+    {"label":"CLK","kind":"v","at":[6,10]},
+    {"label":"Q0","kind":"v","at":[15,7]},
+    {"label":"Q1","kind":"v","at":[15,9]},
+    {"label":"Q2","kind":"v","at":[15,11]},
+    {"label":"Q3","kind":"v","at":[15,13]}
+  ]
+}

@@ -304,3 +304,35 @@ pub fn validate(bsc_json: &str) -> JsValue {
 pub fn version() -> String {
     format!("bs-wasm {} (engine: {})", env!("CARGO_PKG_VERSION"), if cfg!(feature = "engine") { "linked" } else { "missing" })
 }
+
+/// Quick model (crates/bs-parts quick.rs): fits device parameters from datasheet basics.
+/// `quickModel("diode", '{"vf":1.0,"if":1.0}')` -> `{ type, variant?, p, notes }`; throws an Error named
+/// "QuickModelError" with `field`, `code`, `fix` when an input is missing or impossible.
+#[wasm_bindgen(js_name = quickModel)]
+pub fn quick_model(kind: &str, fields_json: &str) -> Result<JsValue, JsValue> {
+    let fields: serde_json::Map<String, serde_json::Value> = serde_json::from_str(fields_json).map_err(|e| {
+        let err = js_sys::Error::new(&format!("fields are not a JSON object: {e}"));
+        err.set_name("QuickModelError");
+        JsValue::from(err)
+    })?;
+    match bs_parts::quick_model(kind, &fields) {
+        Ok(q) => Ok(to_js(&q)),
+        Err(d) => {
+            let err = js_sys::Error::new(&format!("{} {}", d.message, d.fix));
+            err.set_name("QuickModelError");
+            let _ = Reflect::set(&err, &JsValue::from_str("field"), &JsValue::from_str(&d.field));
+            let _ = Reflect::set(&err, &JsValue::from_str("code"), &JsValue::from_str(d.code));
+            let _ = Reflect::set(&err, &JsValue::from_str("fix"), &JsValue::from_str(&d.fix));
+            Err(err.into())
+        }
+    }
+}
+
+/// Typical parameters for a basic variant (`basicDefaults("diode", "zener")`), or null when unknown.
+#[wasm_bindgen(js_name = basicDefaults)]
+pub fn basic_defaults(device: &str, variant: Option<String>) -> JsValue {
+    match bs_parts::basic_defaults(device, variant.as_deref()) {
+        Some(m) => to_js(&m),
+        None => JsValue::NULL,
+    }
+}

@@ -1,0 +1,85 @@
+{
+  "bspart": "1.0",
+  "kind": "controller.pwm",
+  "identity": {
+    "mpn": "L6562A",
+    "manufacturer": "STMicroelectronics",
+    "family": "L6562",
+    "variant": "pfc_tm",
+    "description": "Transition-mode PFC controller",
+    "aliases": ["L6562", "L6562AD"]
+  },
+  "package": {
+    "name": "SO-8",
+    "mounting": "smd",
+    "pins": [
+      {
+        "number": "1",
+        "name": "INV",
+        "function": "fb"
+      },
+      {
+        "number": "2",
+        "name": "COMP",
+        "function": "comp"
+      },
+      {
+        "number": "3",
+        "name": "MULT",
+        "function": "other"
+      },
+      {
+        "number": "4",
+        "name": "CS",
+        "function": "cs"
+      },
+      {
+        "number": "5",
+        "name": "ZCD",
+        "function": "other"
+      },
+      {
+        "number": "6",
+        "name": "GND",
+        "function": "gnd"
+      },
+      {
+        "number": "7",
+        "name": "GD",
+        "function": "gate"
+      },
+      {
+        "number": "8",
+        "name": "VCC",
+        "function": "vin"
+      }
+    ],
+    "fields": {
+      "pin_count": { "typ": 8, "unit": "" }
+    }
+  },
+  "electrical": {
+    "vref": { "min": 2.465, "typ": 2.5, "max": 2.535, "unit": "V" },
+    "fsw": { "typ": 60000.0, "unit": "Hz", "unverified": true, "note": "variable in transition mode; value at nominal line and load" },
+    "dmax": { "typ": 0.95, "unit": "", "unverified": true },
+    "ea_gain": { "typ": 80, "unit": "dB", "unverified": true },
+    "cs_limit": { "min": 1.6, "typ": 1.7, "max": 1.8, "unit": "V", "unverified": true },
+    "uvlo_on": { "min": 11.7, "typ": 12.5, "max": 13.3, "unit": "V" },
+    "uvlo_off": { "min": 9.5, "typ": 10.0, "max": 10.5, "unit": "V" },
+    "gate_source": { "typ": 0.6, "unit": "A", "unverified": true },
+    "gate_sink": { "typ": 0.8, "unit": "A", "unverified": true },
+    "vin": { "min": 10.3, "max": 22, "unit": "V" },
+    "iq": { "typ": 0.0025, "unit": "A", "unverified": true }
+  },
+  "thermal": {
+    "tj_max": { "max": 150, "unit": "C" }
+  },
+  "provenance": {
+    "author": "BetterSPICE AG5 (from published datasheet values)",
+    "created": "2026-10-18T06:00:00Z",
+    "tool": "parts/library/_src/build_library.py",
+    "datasheet": {
+      "url": "https://www.st.com/resource/en/datasheet/l6562a.pdf"
+    }
+  }
+}

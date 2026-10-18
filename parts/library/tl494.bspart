@@ -1,0 +1,124 @@
+{
+  "bspart": "1.0",
+  "kind": "controller.pwm",
+  "identity": {
+    "mpn": "TL494",
+    "manufacturer": "Texas Instruments",
+    "family": "TL494",
+    "variant": "vmode",
+    "description": "Voltage-mode PWM controller, two error amps, dead-time control, push-pull or single-ended",
+    "aliases": ["TL494CN", "KA7500"]
+  },
+  "package": {
+    "name": "PDIP-16",
+    "mounting": "tht",
+    "pins": [
+      {
+        "number": "1",
+        "name": "1IN+",
+        "function": "fb"
+      },
+      {
+        "number": "2",
+        "name": "1IN-",
+        "function": "other"
+      },
+      {
+        "number": "3",
+        "name": "FEEDBACK",
+        "function": "comp"
+      },
+      {
+        "number": "4",
+        "name": "DTC",
+        "function": "other"
+      },
+      {
+        "number": "5",
+        "name": "CT",
+        "function": "rt"
+      },
+      {
+        "number": "6",
+        "name": "RT",
+        "function": "rt"
+      },
+      {
+        "number": "7",
+        "name": "GND",
+        "function": "gnd"
+      },
+      {
+        "number": "8",
+        "name": "C1",
+        "function": "gate"
+      },
+      {
+        "number": "9",
+        "name": "E1",
+        "function": "other"
+      },
+      {
+        "number": "10",
+        "name": "E2",
+        "function": "other"
+      },
+      {
+        "number": "11",
+        "name": "C2",
+        "function": "other"
+      },
+      {
+        "number": "12",
+        "name": "VCC",
+        "function": "vin"
+      },
+      {
+        "number": "13",
+        "name": "OUTPUT CTRL",
+        "function": "other"
+      },
+      {
+        "number": "14",
+        "name": "REF",
+        "function": "other"
+      },
+      {
+        "number": "15",
+        "name": "2IN-",
+        "function": "other"
+      },
+      {
+        "number": "16",
+        "name": "2IN+",
+        "function": "other"
+      }
+    ],
+    "fields": {
+      "pin_count": { "typ": 16, "unit": "" }
+    }
+  },
+  "electrical": {
+    "vref": { "min": 4.75, "typ": 5.0, "max": 5.25, "unit": "V", "note": "the error amps compare FB against a divided REF; 5 V reference output" },
+    "fsw": { "typ": 100000.0, "unit": "Hz", "unverified": true, "note": "f = 1.1 / (RT·CT) single-ended" },
+    "dmax": { "typ": 0.96, "unit": "", "unverified": true, "note": "0.45 per output in push-pull mode" },
+    "ea_gain": { "min": 70, "typ": 95, "unit": "dB" },
+    "ea_gbw": { "typ": 800000.0, "unit": "Hz" },
+    "deadtime": { "typ": 3e-07, "unit": "s", "unverified": true, "note": "3 % minimum dead time with DTC grounded" },
+    "gate_source": { "typ": 0.2, "unit": "A", "note": "uncommitted output transistors, 200 mA" },
+    "vin": { "min": 7, "max": 40, "unit": "V" },
+    "iq": { "typ": 0.006, "max": 0.01, "unit": "A", "unverified": true },
+    "uvlo_on": { "typ": 5.5, "unit": "V", "unverified": true }
+  },
+  "thermal": {
+    "tj_max": { "max": 150, "unit": "C" }
+  },
+  "provenance": {
+    "author": "BetterSPICE AG5 (from published datasheet values)",
+    "created": "2026-10-18T06:00:00Z",
+    "tool": "parts/library/_src/build_library.py",
+    "datasheet": {
+      "url": "https://www.ti.com/lit/ds/symlink/tl494.pdf"
+    }
+  }
+}

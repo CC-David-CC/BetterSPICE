@@ -1,0 +1,27 @@
+{
+  "bsc": 1,
+  "name": "Photodiode transimpedance amplifier",
+  "category": "Sensors",
+  "description": "I1 models a photodiode: 5 µA of ambient light plus a 4 µA, 1 kHz modulated signal. The op-amp holds the diode at 0 V (virtual ground) and turns the current into a voltage: V out = I·RF = 0.5 V ± 0.4 V (I1 draws the photocurrent out of the summing node). CF keeps the loop stable and sets a 160 kHz bandwidth.",
+  "sim": {"dt":0.000001,"speed":0.002,"vRange":1,"simulate":{"stop":0.01,"maxStep":0.000001}},
+  "parts": [
+    {"id":"I1","type":"isin","pins":[[6,10],[6,6]],"p":{"amp":0.000004,"freq":1000,"offset":0.000005}},
+    {"id":"CD","type":"cap","pins":[[9,6],[9,10]],"p":{"c":2e-11}},
+    {"id":"U1","type":"opamp","variant":"3pin","pins":[[14,8],[14,6],[20,7]],"p":{"gain":200000,"gbw":3000000,"slew":13000000,"rail":1.5,"rout":50}},
+    {"id":"RF","type":"res","pins":[[15,3],[19,3]],"p":{"r":100000}},
+    {"id":"CF","type":"cap","pins":[[15,0],[19,0]],"p":{"c":1e-11}},
+    {"id":"GND1","type":"gnd","pins":[[11,14]]}
+  ],
+  "wires": [
+    [6,6,9,6], [9,6,12,6], [12,6,14,6], [6,10,9,10], [9,10,9,14], [14,8,14,14],
+    [12,3,12,6], [12,0,12,3], [12,3,15,3], [19,3,22,3], [12,0,15,0], [19,0,22,0],
+    [22,0,22,3], [22,3,22,7], [20,7,22,7], [22,7,25,7], [9,14,11,14], [11,14,14,14]
+  ],
+  "labels": [
+    {"name":"VOUT","at":[25,7]}
+  ],
+  "probes": [
+    {"label":"V out","kind":"v","at":[25,7]},
+    {"label":"Photocurrent","kind":"i","part":"I1"}
+  ]
+}

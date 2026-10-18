@@ -87,6 +87,19 @@ export class Circuit {
     for (const p of this.parts) for (const q of p.pins) sig.add(K(q));
     for (const w of this.wires) { sig.add(w[0] + ',' + w[1]); sig.add(w[2] + ',' + w[3]); }
     for (const l of this.labels) sig.add(K(l.at));
+    // pins of multi-pin parts that a wire passes through (not at its end): almost always a drawing mistake
+    const multiPin = new Map();
+    for (const p of this.parts) { const g = geometry(p); if (g && !g.two && p.pins.length > 2) p.pins.forEach((q, j) => multiPin.set(K(q), `${p.id} pin ${pinNames(p)[j]}`)); }
+    this.throughPins = [];
+    for (const w of this.wires) {
+      const horiz = w[1] === w[3];
+      const lo = horiz ? Math.min(w[0], w[2]) : Math.min(w[1], w[3]);
+      const hi = horiz ? Math.max(w[0], w[2]) : Math.max(w[1], w[3]);
+      for (let t = lo + 1; t < hi; t++) {
+        const k = horiz ? t + ',' + w[1] : w[0] + ',' + t;
+        if (multiPin.has(k)) this.throughPins.push(`wire ${w.join(',')} passes through ${multiPin.get(k)} at (${k})`);
+      }
+    }
     const out = [];
     const seen = new Set();
     for (const w of this.wires) {

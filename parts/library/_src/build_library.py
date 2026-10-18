@@ -357,4 +357,125 @@ made.append(part("srr1260-100m", "passive.inductor",
      "isat": q(typ=6.5, unv=True), "irms": q(mx=5.5, unv=True), "srf": q(typ=25e6, unv=True), "shielded": q(typ=1), "pin_count": q(typ=2)},
     datasheet=ds("https://www.bourns.com/docs/Product-Datasheets/SRR1260.pdf")))
 
+# ------------------------------------------------------------------ controllers and drivers (map to pwmctl / gatedrv)
+U = True  # shorthand: unverified
+made.append(part("uc3843", "controller.pwm",
+    {"mpn": "UC3843", "manufacturer": "Texas Instruments", "family": "UC384x", "variant": "cmode",
+     "description": "Current-mode PWM controller, 8.4 V / 7.6 V UVLO, up to 100 % duty", "aliases": ["UC3843BN", "UC3843AN", "UC2843"]},
+    {"name": "PDIP-8", "mounting": "tht", "pins": pins((1, "COMP", "comp"), (2, "VFB", "fb"), (3, "ISENSE", "cs"), (4, "RT/CT", "rt"),
+                                                       (5, "GND", "gnd"), (6, "OUTPUT", "gate"), (7, "VCC", "vin"), (8, "VREF", "other"))},
+    {"vref": q(2.45, 2.5, 2.55, note="error-amp reference at VFB"), "fsw": q(typ=100e3, unv=U, note="set by RT/CT; f ≈ 1.72 / (RT·CT)"),
+     "dmax": q(0.94, 0.96, unv=U), "ea_gain": q(65, 90), "ea_gbw": q(0.7e6, 1e6), "cs_limit": q(0.9, 1.0, 1.1), "cs_gain": q(2.85, 3.0, 3.15),
+     "uvlo_on": q(7.8, 8.4, 9.0), "uvlo_off": q(7.0, 7.6, 8.2), "gate_source": q(typ=1.0, note="±1 A peak totem-pole output"),
+     "gate_sink": q(typ=1.0), "vin": q(mx=30), "iq": q(None, 11e-3, 17e-3), "blanking": q(typ=0, unv=U, note="no internal LEB; add an RC filter on ISENSE"),
+     "tj_max": q(mx=150), "pin_count": q(typ=8)},
+    datasheet=ds("https://www.ti.com/lit/ds/symlink/uc3843.pdf")))
+
+made.append(part("tl494", "controller.pwm",
+    {"mpn": "TL494", "manufacturer": "Texas Instruments", "family": "TL494", "variant": "vmode",
+     "description": "Voltage-mode PWM controller, two error amps, dead-time control, push-pull or single-ended", "aliases": ["TL494CN", "KA7500"]},
+    {"name": "PDIP-16", "mounting": "tht", "pins": pins((1, "1IN+", "fb"), (2, "1IN-", "other"), (3, "FEEDBACK", "comp"), (4, "DTC", "other"),
+                                                        (5, "CT", "rt"), (6, "RT", "rt"), (7, "GND", "gnd"), (8, "C1", "gate"), (9, "E1", "other"),
+                                                        (10, "E2", "other"), (11, "C2", "other"), (12, "VCC", "vin"), (13, "OUTPUT CTRL", "other"),
+                                                        (14, "REF", "other"), (15, "2IN-", "other"), (16, "2IN+", "other"))},
+    {"vref": q(4.75, 5.0, 5.25, note="the error amps compare FB against a divided REF; 5 V reference output"),
+     "fsw": q(typ=100e3, unv=U, note="f = 1.1 / (RT·CT) single-ended"), "dmax": q(typ=0.96, unv=U, note="0.45 per output in push-pull mode"),
+     "ea_gain": q(70, 95), "ea_gbw": q(typ=0.8e6), "deadtime": q(typ=0.03 / 100e3, unv=U, note="3 % minimum dead time with DTC grounded"),
+     "gate_source": q(typ=0.2, note="uncommitted output transistors, 200 mA"), "vin": q(7, None, 40), "iq": q(None, 6e-3, 10e-3, unv=U),
+     "uvlo_on": q(typ=5.5, unv=U), "tj_max": q(mx=150), "pin_count": q(typ=16)},
+    datasheet=ds("https://www.ti.com/lit/ds/symlink/tl494.pdf")))
+
+made.append(part("sg3525", "controller.pwm",
+    {"mpn": "SG3525A", "manufacturer": "STMicroelectronics", "family": "SG3525", "variant": "vmode",
+     "description": "Regulating PWM controller, 5.1 V reference, soft-start, totem-pole push-pull outputs", "aliases": ["SG3525AN", "KA3525"]},
+    {"name": "PDIP-16", "mounting": "tht", "pins": pins((1, "INV IN", "fb"), (2, "NI IN", "other"), (3, "SYNC", "other"), (4, "OSC OUT", "other"),
+                                                        (5, "CT", "rt"), (6, "RT", "rt"), (7, "DISCHARGE", "other"), (8, "SOFT START", "ss"),
+                                                        (9, "COMP", "comp"), (10, "SHUTDOWN", "en"), (11, "OUT A", "gate"), (12, "GND", "gnd"),
+                                                        (13, "VC", "other"), (14, "OUT B", "other"), (15, "VCC", "vin"), (16, "VREF", "other"))},
+    {"vref": q(5.0, 5.1, 5.2), "fsw": q(typ=100e3, unv=U, note="f = 1 / (CT·(0.7·RT + 3·RD))"), "dmax": q(typ=0.49, unv=U, note="per output (push-pull)"),
+     "ea_gain": q(60, 75), "ea_gbw": q(1e6, 2e6), "ss_time": q(typ=10e-3, unv=U, note="50 µA into C_SS; 10 ms with about 1 µF"),
+     "uvlo_on": q(typ=7.0, unv=U), "gate_source": q(typ=0.5, note="±500 mA peak, ±400 mA continuous per stage"), "gate_sink": q(typ=0.5),
+     "vin": q(8, None, 35), "iq": q(None, 14e-3, 20e-3), "tj_max": q(mx=150), "pin_count": q(typ=16)},
+    datasheet=ds("https://www.st.com/resource/en/datasheet/sg2525.pdf")))
+
+made.append(part("tps40200", "controller.pwm",
+    {"mpn": "TPS40200", "manufacturer": "Texas Instruments", "family": "TPS40200", "variant": "vmode",
+     "description": "Wide-input (4.5 V to 52 V) non-synchronous buck controller driving a P-channel MOSFET"},
+    {"name": "SOIC-8", "mounting": "smd", "pins": pins((1, "RC", "rt"), (2, "SS", "ss"), (3, "COMP", "comp"), (4, "FB", "fb"),
+                                                       (5, "GND", "gnd"), (6, "ISNS", "cs"), (7, "GDRV", "gate"), (8, "VDD", "vin"))},
+    {"vref": q(0.686, 0.7, 0.714, unv=U), "fsw": q(35e3, None, 500e3, unv=U, note="programmed with RC"), "dmax": q(typ=0.95, unv=U),
+     "ea_gain": q(typ=80, unv=U), "ea_gbw": q(typ=1.5e6, unv=U), "cs_limit": q(typ=0.1, unv=U, note="current limit across RSENSE"),
+     "ss_time": q(typ=5e-3, unv=U), "uvlo_on": q(typ=4.25, unv=U), "uvlo_off": q(typ=4.0, unv=U), "gate_source": q(typ=0.2, unv=U),
+     "gate_sink": q(typ=0.2, unv=U), "vin": q(4.5, None, 52), "iq": q(typ=1.5e-3, unv=U), "tj_max": q(mx=150), "pin_count": q(typ=8)},
+    datasheet=ds("https://www.ti.com/lit/ds/symlink/tps40200.pdf")))
+
+made.append(part("lm5116", "controller.pwm",
+    {"mpn": "LM5116", "manufacturer": "Texas Instruments", "family": "LM5116", "variant": "cmode",
+     "description": "6 V to 100 V synchronous buck controller, emulated peak current mode"},
+    {"name": "HTSSOP-20", "mounting": "smd", "pins": pins((1, "VIN", "vin"), (2, "UVLO", "en"), (3, "RT/SYNC", "rt"), (4, "EN", "en"),
+                                                          (5, "RAMP", "other"), (6, "CS", "cs"), (7, "CSG", "other"), (8, "AGND", "gnd"),
+                                                          (9, "SS", "ss"), (10, "FB", "fb"), (11, "COMP", "comp"), (12, "VOUT", "other"),
+                                                          (13, "DEMB", "other"), (14, "VCCX", "other"), (15, "PGND", "gnd"), (16, "LO", "gate"),
+                                                          (17, "VCC", "other"), (18, "SW", "other"), (19, "HO", "other"), (20, "HB", "other"))},
+    {"vref": q(1.199, 1.215, 1.231), "fsw": q(50e3, None, 1e6, note="programmed with RT"), "dmax": q(typ=0.85, unv=U, note="limited by the forced off-time"),
+     "ea_gain": q(typ=70, unv=U), "ea_gbw": q(typ=3e6, unv=U), "cs_limit": q(typ=0.12, unv=U), "ss_time": q(typ=5e-3, unv=U),
+     "uvlo_on": q(typ=1.215, unv=U, note="UVLO pin threshold, divider from VIN"), "gate_source": q(typ=1.8, unv=U), "gate_sink": q(typ=3.5, unv=U),
+     "deadtime": q(typ=80e-9, unv=U), "vin": q(6, None, 100), "iq": q(typ=4.5e-3, unv=U), "tj_max": q(mx=150), "pin_count": q(typ=20)},
+    datasheet=ds("https://www.ti.com/lit/ds/symlink/lm5116.pdf")))
+
+made.append(part("lt3757", "controller.pwm",
+    {"mpn": "LT3757", "manufacturer": "Analog Devices (Linear Technology)", "family": "LT3757", "variant": "cmode",
+     "description": "Boost / flyback / SEPIC / inverting current-mode controller, 2.9 V to 40 V input"},
+    {"name": "MSOP-10E", "mounting": "smd", "pins": pins((1, "VC", "comp"), (2, "FBX", "fb"), (3, "SS", "ss"), (4, "RT", "rt"), (5, "SYNC", "other"),
+                                                         (6, "SENSE", "cs"), (7, "GATE", "gate"), (8, "INTVCC", "other"), (9, "VIN", "vin"),
+                                                         (10, "SHDN/UVLO", "en"), (11, "GND (EP)", "gnd"))},
+    {"vref": q(1.569, 1.6, 1.631, note="FBX regulates at +1.6 V (boost) or −0.8 V (inverting)"), "fsw": q(100e3, None, 1e6),
+     "dmax": q(typ=0.94, unv=U), "ea_gm": q(typ=230e-6, unv=U), "cs_limit": q(100e-3, 110e-3, 120e-3), "ss_time": q(typ=5e-3, unv=U),
+     "uvlo_on": q(typ=1.22, unv=U, note="SHDN/UVLO pin threshold"), "gate_source": q(typ=1.0, unv=U), "gate_sink": q(typ=1.0, unv=U),
+     "vin": q(2.9, None, 40), "iq": q(typ=1.8e-3, unv=U), "theta_ja": q(typ=40, unv=U), "tj_max": q(mx=125), "pin_count": q(typ=11)},
+    datasheet=ds("https://www.analog.com/media/en/technical-documentation/data-sheets/3757fe.pdf")))
+
+made.append(part("l6562", "controller.pwm",
+    {"mpn": "L6562A", "manufacturer": "STMicroelectronics", "family": "L6562", "variant": "pfc_tm",
+     "description": "Transition-mode PFC controller", "aliases": ["L6562", "L6562AD"]},
+    {"name": "SO-8", "mounting": "smd", "pins": pins((1, "INV", "fb"), (2, "COMP", "comp"), (3, "MULT", "other"), (4, "CS", "cs"),
+                                                     (5, "ZCD", "other"), (6, "GND", "gnd"), (7, "GD", "gate"), (8, "VCC", "vin"))},
+    {"vref": q(2.465, 2.5, 2.535), "fsw": q(typ=60e3, unv=U, note="variable in transition mode; value at nominal line and load"),
+     "dmax": q(typ=0.95, unv=U), "ea_gain": q(typ=80, unv=U), "cs_limit": q(1.6, 1.7, 1.8, unv=U),
+     "uvlo_on": q(11.7, 12.5, 13.3), "uvlo_off": q(9.5, 10.0, 10.5), "gate_source": q(typ=0.6, unv=U), "gate_sink": q(typ=0.8, unv=U),
+     "vin": q(10.3, None, 22), "iq": q(typ=2.5e-3, unv=U), "tj_max": q(mx=150), "pin_count": q(typ=8)},
+    datasheet=ds("https://www.st.com/resource/en/datasheet/l6562a.pdf")))
+
+made.append(part("ir2110", "driver.gate",
+    {"mpn": "IR2110", "manufacturer": "Infineon (International Rectifier)", "family": "IR2110", "variant": "half_bridge",
+     "description": "500 V high- and low-side driver, 2 A source / sink", "aliases": ["IR2110PBF", "IR2113"]},
+    {"name": "PDIP-14", "mounting": "tht", "pins": pins((1, "LO", "lo"), (2, "COM", "gnd"), (3, "VCC", "vdd"), (4, "NC", "nc"), (5, "VS", "hs"),
+                                                        (6, "VB", "vb"), (7, "HO", "ho"), (8, "NC", "nc"), (9, "VDD", "other"), (10, "HIN", "hin"),
+                                                        (11, "SD", "other"), (12, "LIN", "lin"), (13, "VSS", "other"), (14, "NC", "nc"))},
+    {"vdd": q(10, None, 20), "vdd_uvlo": q(7.6, 8.6, 9.6), "src_a": q(2.0, 2.5, unv=U), "snk_a": q(2.0, 2.5, unv=U),
+     "tpd": q(None, 120e-9, 150e-9, note="turn-on 120 ns, turn-off 94 ns typ"), "t_rise": q(None, 25e-9, 35e-9), "t_fall": q(None, 17e-9, 25e-9),
+     "deadtime": q(typ=0, note="no built-in dead time: HIN and LIN pass straight through"), "delay_match": q(mx=10e-9),
+     "vb_max": q(mx=500), "iq": q(None, 125e-6, 230e-6, unv=U), "tj_max": q(mx=150), "pin_count": q(typ=14)},
+    datasheet=ds("https://www.infineon.com/dgdl/ir2110.pdf")))
+
+made.append(part("ucc27211", "driver.gate",
+    {"mpn": "UCC27211", "manufacturer": "Texas Instruments", "family": "UCC2721x", "variant": "half_bridge",
+     "description": "120 V boot, 4 A / 4 A half-bridge driver with 18 ns delay"},
+    {"name": "SOIC-8", "mounting": "smd", "pins": pins((1, "VDD", "vdd"), (2, "HB", "vb"), (3, "HO", "ho"), (4, "HS", "hs"),
+                                                       (5, "HI", "hin"), (6, "LI", "lin"), (7, "VSS", "gnd"), (8, "LO", "lo"))},
+    {"vdd": q(8, None, 17), "vdd_uvlo": q(typ=7.1, unv=U), "src_a": q(typ=3.7), "snk_a": q(typ=4.5), "tpd": q(None, 18e-9, 30e-9),
+     "t_rise": q(typ=7.8e-9, unv=U), "t_fall": q(typ=6e-9, unv=U), "deadtime": q(typ=0), "delay_match": q(typ=2e-9, mx=7e-9),
+     "vb_max": q(mx=120), "iq": q(typ=80e-6, unv=U), "tj_max": q(mx=150), "pin_count": q(typ=8)},
+    datasheet=ds("https://www.ti.com/lit/ds/symlink/ucc27211.pdf")))
+
+made.append(part("stm32g431-ctrl", "digital.mcu",
+    {"mpn": "STM32G431KB", "manufacturer": "STMicroelectronics", "family": "STM32G4",
+     "description": "Cortex-M4 MCU with 12-bit 4 Msps ADC and 184 ps high-resolution timer, as a ctrl block"},
+    {"name": "LQFP-32", "mounting": "smd", "pins": pins((1, "PA0 (ADC1_IN1)", "ain"), (2, "PA8 (TIM1_CH1)", "out"), (3, "VSS", "gnd"))},
+    {"vdd": q(1.71, 3.3, 3.6), "adc_bits": q(typ=12), "adc_rate": q(mx=4e6, note="ADC max; the ctrl block step rate is your control-loop rate"),
+     "vref": q(typ=3.3), "adc_channels": q(typ=16, unv=U), "adc_inl": q(typ=1.5, unv=U), "io_drive": q(mx=0.02), "io_rout": q(typ=40, unv=U),
+     "pwm_bits": q(typ=16), "pwm_fmax": q(mx=170e6), "t_rise": q(typ=5e-9, unv=U), "tj_max": q(mx=130, unv=U), "pin_count": q(typ=32)},
+    datasheet=ds("https://www.st.com/resource/en/datasheet/stm32g431kb.pdf"),
+    notes="Only three of the 32 pins are mapped (one ADC input, one PWM output, ground) for the ctrl block."))
+
 print(f"{len(made)} parts:", ", ".join(made))
