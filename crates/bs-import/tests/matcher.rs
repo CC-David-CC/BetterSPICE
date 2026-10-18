@@ -131,6 +131,22 @@ fn unnamed_diode_pins_use_the_package_table() {
 }
 
 #[test]
+fn to126_bjt_numbering_is_e_c_b() {
+    // BD139 / D882 in TO-126: pin 1 emitter, 2 collector, 3 base (TO-220 TIP31: base, collector, emitter)
+    for (val, lib) in [("BD139", "Lib:BD139"), ("D882", "Lib:D882")] {
+        let mut b = B::new();
+        b.sym("Q1", lib, val, 1, &[("1", "~", "passive"), ("2", "~", "passive"), ("3", "~", "passive")], &[("Footprint", "Package_TO_SOT_THT:TO-126-3_Vertical")]);
+        let (m, d) = one(&b);
+        assert_eq!(d.ty, "npn", "{val}");
+        assert_eq!(pins(&m, &d), pm(&[("b", "3"), ("c", "2"), ("e", "1")]), "{val}");
+    }
+    let mut b = B::new();
+    b.sym("Q2", "Lib:TIP31C", "TIP31C", 1, &[("1", "~", "passive"), ("2", "~", "passive"), ("3", "~", "passive")], &[("Footprint", "Package_TO_SOT_THT:TO-220-3_Vertical")]);
+    let (m, d) = one(&b);
+    assert_eq!(pins(&m, &d), pm(&[("b", "1"), ("c", "2"), ("e", "3")]));
+}
+
+#[test]
 fn zener_voltage_from_name() {
     let mut b = B::new();
     b.sym("D3", "Diode:BZV55B9V1", "BZV55B9V1", 1, &[("1", "K", "passive"), ("2", "A", "passive")], &[]);

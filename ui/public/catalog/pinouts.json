@@ -1093,13 +1093,33 @@
    "note": "power MOSFETs in TO-220 / D2PAK / DPAK / TO-247: G D S, tab = D; P-channel (IRF9xxx, FQP27P06) → pmos"
   },
   {
+   "id": "to126_bjt",
+   "type": "npn",
+   "variant": null,
+   "match": {
+    "package": [
+     "TO-?126",
+     "TO-?225"
+    ],
+    "value": [
+     "^(BD1[34]\\d|D882|B772|2SD882|2SB772|MJE340|MJE350)"
+    ]
+   },
+   "pins": {
+    "1": "e",
+    "2": "c",
+    "3": "b"
+   },
+   "confidence": "high",
+   "note": "TO-126 / TO-225 BJTs (BD135-BD140, D882, B772, MJE340 / 350): E C B, tab = C (the TO-220 order is B C E); PNP (BD136 / 138 / 140, B772, MJE350) → pnp"
+  },
+  {
    "id": "to220_bjt",
    "type": "npn",
    "variant": null,
    "match": {
     "package": [
      "TO-?220",
-     "TO-?126",
      "SOT-?89",
      "TO-?252"
     ],
