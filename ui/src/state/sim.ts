@@ -245,7 +245,11 @@ onChange(e => {
 
 /* ------------------------------------------------------------ loop */
 let last = performance.now();
+/** Wall time of the last simulation tick in ms (engine + frame publish + traces), smoothed. */
+export const tickMs = signal(0);
+let tickAvg = 0, tickPub = 0;
 function tick(now: number) {
+  const tStart = performance.now();
   const dtw = Math.min(0.05, Math.max(0, (now - last) / 1000));
   last = now;
   if (running.peek() && engine.runnable()) {
@@ -281,6 +285,8 @@ function tick(now: number) {
     publishFrame();
     if (now - lastTraceSig > 33) { lastTraceSig = now; bumpTraces(); }
   }
+  tickAvg = tickAvg * 0.9 + 0.1 * (performance.now() - tStart);
+  if (now - tickPub > 500) { tickPub = now; tickMs.value = +tickAvg.toFixed(2); }
   requestAnimationFrame(tick);
 }
 

@@ -104,6 +104,11 @@ export class Editor {
   notes: { id: number; x: number; y: number; w: number; h: number; lines: string[]; ax: number; ay: number; ai: boolean }[] = [];
   notesKey: [Geometry | null, unknown] = [null, null];
   diagHits: { r: Rect; d: Diag }[] = [];
+  base: HTMLCanvasElement = document.createElement('canvas');
+  baseCtx: CanvasRenderingContext2D = this.base.getContext('2d')!;
+  baseDirty = true;
+  baseAt = 0;
+  baseMs = 0;
   hoverDiag: Diag | null = null;
 
   constructor(public host: HTMLElement) {
@@ -127,25 +132,25 @@ export class Editor {
     const ro = new ResizeObserver(() => this.resize());
     ro.observe(host);
     this.disposers.push(() => ro.disconnect());
-    const mo = new MutationObserver(() => { this.theme = readTheme(host); this.applyThemeToPen(); this.colorCache = []; this.needDraw = true; });
+    const mo = new MutationObserver(() => { this.theme = readTheme(host); this.applyThemeToPen(); this.colorCache = []; this.markDirty(); });
     mo.observe(document.documentElement, { attributes: true, attributeFilter: ['data-ground', 'data-vcolor', 'style', 'class'] });
     this.disposers.push(() => mo.disconnect());
     this.bind();
     // react to state
-    this.disposers.push(effect(() => { C.annotations.value; this.needDraw = true; }));
-    this.disposers.push(effect(() => { C.doc.value; C.selection.value; C.highlights.value; C.tool.value; S.diags.value; C.flash.value; this.needDraw = true; }));
+    this.disposers.push(effect(() => { C.annotations.value; this.markDirty(); }));
+    this.disposers.push(effect(() => { C.doc.value; C.selection.value; C.highlights.value; C.tool.value; S.diags.value; C.flash.value; this.markDirty(); }));
     this.disposers.push(effect(() => { const v = C.view.value; if (v !== this.lastView) this.onViewSignal(v); }));
     this.disposers.push(effect(() => { C.fitRequest.value; if (this.w) this.fit(true); }));
     this.disposers.push(effect(() => {
       const ai = C.aiCursor.value;
-      this.needDraw = true;
+      this.markDirty();
       if (!ai || !C.followAi.peek() || !this.w) return;
       // follow the AI: pan (keep zoom) when its pointer leaves the visible area
       const sx = this.ox + ai.at[0] * G * this.scale, sy = this.oy + ai.at[1] * G * this.scale, m = 60;
       if (sx < m || sy < m || sx > this.w - m || sy > this.h - m) C.view.value = { zoom: this.scale, cx: ai.at[0], cy: ai.at[1], animate: true };
     }));
     this.disposers.push(effect(() => { const t = C.tool.value; this.canvas.style.cursor = t.kind === 'select' ? 'default' : 'crosshair'; if (t.kind !== 'wire') this.wireStart = null; }));
-    if ((document as any).fonts?.ready) (document as any).fonts.ready.then(() => { this.geoDoc = null; this.needDraw = true; });
+    if ((document as any).fonts?.ready) (document as any).fonts.ready.then(() => { this.geoDoc = null; this.markDirty(); });
     this.resize();
     this.raf = requestAnimationFrame(t => this.loop(t));
   }
@@ -156,6 +161,9 @@ export class Editor {
     this.disposers.forEach(d => d());
     this.canvas.remove(); this.tip.remove();
   }
+
+  /** Something in the static layer changed: redraw it on the next frame. */
+  markDirty() { this.needDraw = true; this.baseDirty = true; }
 
   applyThemeToPen() {
     const T = this.theme;
@@ -173,7 +181,7 @@ export class Editor {
     C.viewport.value = { w: this.w, h: this.h };
     if (had) { this.ox = this.w / 2 - cx * this.scale; this.oy = this.h / 2 - cy * this.scale; }
     if (!this.fitted && r.width > 10 && r.height > 10) { this.fit(false); this.fitted = true; }
-    this.needDraw = true;
+    this.markDirty();
   }
   toWorld(sx: number, sy: number): [number, number] { return [(sx - this.ox) / this.scale, (sy - this.oy) / this.scale]; }
   snap(sx: number, sy: number): Pt { const [x, y] = this.toWorld(sx, sy); return [Math.round(x / G), Math.round(y / G)]; }
@@ -189,7 +197,7 @@ export class Editor {
     if (v.animate) this.anim = { from: cur, to: { zoom: v.zoom, cx: v.cx, cy: v.cy }, t0: performance.now(), dur: 350 };
     else this.setView(v.zoom, v.cx, v.cy);
     this.fitted = true;
-    this.needDraw = true;
+    this.markDirty();
   }
   setView(zoom: number, cx: number, cy: number) {
     this.scale = zoom;
@@ -205,7 +213,7 @@ export class Editor {
     const cx = (b[0] + b[2]) / 2 / G, cy = (b[1] + b[3]) / 2 / G;
     if (animate) { C.view.value = { zoom, cx, cy, animate: true }; }
     else { this.setView(zoom, cx, cy); this.writeView(); }
-    this.needDraw = true;
+    this.markDirty();
   }
 
   /* ------------------------------------------------------------ geometry */
@@ -234,17 +242,17 @@ export class Editor {
     this.last = now;
     const f = S.frame.peek();
     const running = S.running.peek();
-    if (f && f.seq !== this.lastSeq) { this.lastSeq = f.seq; this.needDraw = true; }
+    if (f && f.seq !== this.lastSeq) { this.lastSeq = f.seq; this.needDraw = true; if (!running) this.baseDirty = true; }
     if (running && f && !S.halted.peek()) { this.advanceDots(dtw); this.needDraw = true; }
     if (this.anim) {
       const k = Math.min(1, (now - this.anim.t0) / this.anim.dur), e = 1 - Math.pow(1 - k, 3);
       const a = this.anim.from, b = this.anim.to;
       this.setView(a.zoom * Math.pow(b.zoom / a.zoom, e), a.cx + (b.cx - a.cx) * e, a.cy + (b.cy - a.cy) * e);
       if (k >= 1) { this.anim = null; this.writeView(); }
-      this.needDraw = true;
+      this.markDirty();
     }
     const fl = C.flash.peek();
-    if (fl) { if (now > fl.until) C.flash.value = null; this.needDraw = true; }
+    if (fl) { if (now > fl.until) C.flash.value = null; this.markDirty(); }
     const ai = C.aiCursor.peek();
     if (ai) {
       const tx = ai.at[0] * G, ty = ai.at[1] * G;
@@ -252,7 +260,7 @@ export class Editor {
       const dx = tx - this.aiPos[0], dy = ty - this.aiPos[1];
       if (Math.abs(dx) + Math.abs(dy) > 0.3) { const k = 1 - Math.exp(-dtw * 10); this.aiPos[0] += dx * k; this.aiPos[1] += dy * k; this.needDraw = true; }
     } else this.aiPos = null;
-    if (C.highlights.peek()) this.needDraw = true; // pulsing
+    if (C.highlights.peek()) this.needDraw = true; // pulsing (the base layer redraws while a highlight exists)
     if (this.needDraw) {
       this.needDraw = false;
       const t0 = performance.now();
@@ -294,7 +302,92 @@ export class Editor {
   }
 
   /* ------------------------------------------------------------ draw */
+  /** Frame: blit the cached static layer, then current dots, placement overlays, the AI pointer and the tooltip. */
   draw(now: number) {
+    const T = this.theme, d = this.dpr, s = this.scale;
+    const running = S.running.peek() && !S.halted.peek();
+    const W = this.canvas.width, H = this.canvas.height;
+    if (this.base.width !== W || this.base.height !== H) { this.base.width = W; this.base.height = H; this.baseDirty = true; }
+    // voltages change every frame while running; colours are refreshed ~25 times per second, dots every frame
+    if (this.baseDirty || (running && now - this.baseAt > 40) || C.highlights.peek() || C.flash.peek()) {
+      const keep = this.ctx;
+      this.ctx = this.baseCtx; this.pen.ctx = this.baseCtx;
+      const tb = performance.now();
+      try { this.drawBase(now); } finally { this.ctx = keep; this.pen.ctx = keep; }
+      this.baseMs = this.baseMs * 0.9 + 0.1 * (performance.now() - tb);
+      this.baseDirty = false; this.baseAt = now;
+    }
+    const ctx = this.ctx;
+    ctx.setTransform(1, 0, 0, 1, 0, 0);
+    ctx.drawImage(this.base, 0, 0);
+    const main = C.doc.peek();
+    const mainGeo = this.ensureGeo();
+    const pv = this.preview;
+    const doc = pv ? pv.doc : main;
+    const geo = pv ? pv.geo : mainGeo;
+    const f = S.frame.peek();
+    const [gx0, gy0] = this.toWorld(0, 0), [gx1, gy1] = this.toWorld(this.w, this.h);
+    const vx0 = gx0 - 40, vy0 = gy0 - 40, vx1 = gx1 + 40, vy1 = gy1 + 40;
+    const visible = (r: Rect) => r[2] >= vx0 && r[0] <= vx1 && r[3] >= vy0 && r[1] <= vy1;
+    ctx.setTransform(d * s, 0, 0, d * s, d * this.ox, d * this.oy);
+    ctx.lineCap = 'square'; ctx.lineJoin = 'miter';
+    if (f && s > 0.3 && !pv) {
+      ctx.fillStyle = T.dot; ctx.beginPath();
+      const S2 = 16;
+      const IMIN = 1e-9;
+      doc.wires.forEach((w, i) => {
+        if (!(Math.abs(f.wireI[i]) > IMIN)) return;
+        const ax = w[0] * G, ay = w[1] * G, bx = w[2] * G, by = w[3] * G;
+        if (Math.max(ax, bx) < vx0 || Math.min(ax, bx) > vx1 || Math.max(ay, by) < vy0 || Math.min(ay, by) > vy1) return;
+        const len = Math.hypot(bx - ax, by - ay); if (len < 1) return;
+        const ux = (bx - ax) / len, uy = (by - ay) / len;
+        for (let t = ((this.wirePos[i] % S2) + S2) % S2; t < len; t += S2) ctx.rect(ax + ux * t - 2, ay + uy * t - 2, 4, 4);
+      });
+      for (const g of geo.parts) {
+        if (!visible(g.hit)) continue;
+        const pi = f.pinI[g.idx];
+        for (const dp of g.dots) {
+          if (!pi || !(Math.abs(pi[dp.pin]) > IMIN)) continue;
+          const pts = dp.pts;
+          let t = ((dp.pos % S2) + S2) % S2, seg = 0, segStart = 0;
+          let segLen = Math.hypot(pts[2] - pts[0], pts[3] - pts[1]);
+          for (; t < dp.len; t += S2) {
+            if (dp.skip && t > dp.skip[0] && t < dp.skip[1]) continue;
+            while (t > segStart + segLen && seg < pts.length / 2 - 2) { segStart += segLen; seg++; segLen = Math.hypot(pts[seg * 2 + 2] - pts[seg * 2], pts[seg * 2 + 3] - pts[seg * 2 + 1]); }
+            const u = segLen ? (t - segStart) / segLen : 0;
+            const x = pts[seg * 2] + (pts[seg * 2 + 2] - pts[seg * 2]) * u, y = pts[seg * 2 + 1] + (pts[seg * 2 + 3] - pts[seg * 2 + 1]) * u;
+            ctx.rect(x - 2, y - 2, 4, 4);
+          }
+        }
+      }
+      ctx.fill();
+    }
+
+    // overlays
+    this.drawOverlays(doc, geo);
+
+    // AI cursor (screen space)
+    const ai = C.aiCursor.peek();
+    if (ai && this.aiPos) {
+      ctx.setTransform(d, 0, 0, d, 0, 0);
+      const x = this.ox + this.aiPos[0] * s, y = this.oy + this.aiPos[1] * s;
+      ctx.fillStyle = T.ai; ctx.strokeStyle = T.bg; ctx.lineWidth = 1.5;
+      ctx.beginPath(); ctx.moveTo(x, y); ctx.lineTo(x, y + 17); ctx.lineTo(x + 4.5, y + 13); ctx.lineTo(x + 8, y + 20); ctx.lineTo(x + 10.5, y + 19); ctx.lineTo(x + 7, y + 12); ctx.lineTo(x + 12.5, y + 12); ctx.closePath();
+      ctx.fill(); ctx.stroke();
+      const text = ai.action ? `${ai.name} · ${ai.action}` : ai.name;
+      ctx.font = `600 11px ${T.font}`;
+      const tw = ctx.measureText(text).width;
+      ctx.fillStyle = T.ai;
+      const bx = x + 14, by = y + 18;
+      ctx.beginPath(); (ctx as any).roundRect ? (ctx as any).roundRect(bx, by, tw + 14, 18, 9) : ctx.rect(bx, by, tw + 14, 18); ctx.fill();
+      ctx.fillStyle = '#FFFFFF'; ctx.textAlign = 'left'; ctx.textBaseline = 'middle';
+      ctx.fillText(text, bx + 7, by + 9.5);
+    }
+    this.updateTip(doc, geo);
+  }
+
+  /** Static layer: grid, wires, symbols, labels, probes, diagnostics, notes. Cached while only dots move. */
+  drawBase(now: number) {
     const ctx = this.ctx, T = this.theme, d = this.dpr, s = this.scale;
     const main = C.doc.peek();
     const mainGeo = this.ensureGeo();
@@ -389,39 +482,6 @@ export class Editor {
       ctx.beginPath(); ctx.arc(x, y, 3.5, 0, 6.2832); ctx.fill();
     }
 
-    // current dots
-    if (f && s > 0.3 && !pv) {
-      ctx.fillStyle = T.dot; ctx.beginPath();
-      const S2 = 16;
-      const IMIN = 1e-9;
-      doc.wires.forEach((w, i) => {
-        if (!(Math.abs(f.wireI[i]) > IMIN)) return;
-        const ax = w[0] * G, ay = w[1] * G, bx = w[2] * G, by = w[3] * G;
-        if (Math.max(ax, bx) < vx0 || Math.min(ax, bx) > vx1 || Math.max(ay, by) < vy0 || Math.min(ay, by) > vy1) return;
-        const len = Math.hypot(bx - ax, by - ay); if (len < 1) return;
-        const ux = (bx - ax) / len, uy = (by - ay) / len;
-        for (let t = ((this.wirePos[i] % S2) + S2) % S2; t < len; t += S2) ctx.rect(ax + ux * t - 2, ay + uy * t - 2, 4, 4);
-      });
-      for (const g of geo.parts) {
-        if (!visible(g.hit)) continue;
-        const pi = f.pinI[g.idx];
-        for (const dp of g.dots) {
-          if (!pi || !(Math.abs(pi[dp.pin]) > IMIN)) continue;
-          const pts = dp.pts;
-          let t = ((dp.pos % S2) + S2) % S2, seg = 0, segStart = 0;
-          let segLen = Math.hypot(pts[2] - pts[0], pts[3] - pts[1]);
-          for (; t < dp.len; t += S2) {
-            if (dp.skip && t > dp.skip[0] && t < dp.skip[1]) continue;
-            while (t > segStart + segLen && seg < pts.length / 2 - 2) { segStart += segLen; seg++; segLen = Math.hypot(pts[seg * 2 + 2] - pts[seg * 2], pts[seg * 2 + 3] - pts[seg * 2 + 1]); }
-            const u = segLen ? (t - segStart) / segLen : 0;
-            const x = pts[seg * 2] + (pts[seg * 2 + 2] - pts[seg * 2]) * u, y = pts[seg * 2 + 1] + (pts[seg * 2 + 3] - pts[seg * 2 + 1]) * u;
-            ctx.rect(x - 2, y - 2, 4, 4);
-          }
-        }
-      }
-      ctx.fill();
-    }
-
     // part labels (id + value), placed without overlap by geometry
     if (s >= 0.35) {
       ctx.textBaseline = 'middle';
@@ -468,27 +528,6 @@ export class Editor {
     // pinned notes
     this.drawNotes(mainGeo);
 
-    // overlays
-    this.drawOverlays(doc, geo);
-
-    // AI cursor (screen space)
-    const ai = C.aiCursor.peek();
-    if (ai && this.aiPos) {
-      ctx.setTransform(d, 0, 0, d, 0, 0);
-      const x = this.ox + this.aiPos[0] * s, y = this.oy + this.aiPos[1] * s;
-      ctx.fillStyle = T.ai; ctx.strokeStyle = T.bg; ctx.lineWidth = 1.5;
-      ctx.beginPath(); ctx.moveTo(x, y); ctx.lineTo(x, y + 17); ctx.lineTo(x + 4.5, y + 13); ctx.lineTo(x + 8, y + 20); ctx.lineTo(x + 10.5, y + 19); ctx.lineTo(x + 7, y + 12); ctx.lineTo(x + 12.5, y + 12); ctx.closePath();
-      ctx.fill(); ctx.stroke();
-      const text = ai.action ? `${ai.name} · ${ai.action}` : ai.name;
-      ctx.font = `600 11px ${T.font}`;
-      const tw = ctx.measureText(text).width;
-      ctx.fillStyle = T.ai;
-      const bx = x + 14, by = y + 18;
-      ctx.beginPath(); (ctx as any).roundRect ? (ctx as any).roundRect(bx, by, tw + 14, 18, 9) : ctx.rect(bx, by, tw + 14, 18); ctx.fill();
-      ctx.fillStyle = '#FFFFFF'; ctx.textAlign = 'left'; ctx.textBaseline = 'middle';
-      ctx.fillText(text, bx + 7, by + 9.5);
-    }
-    this.updateTip(doc, geo);
   }
 
   probeHits: { r: Rect; id: string; label: string }[] = [];
@@ -818,7 +857,7 @@ export class Editor {
     on(c, 'mousedown', e => this.onDown(e, pos(e)));
     on(window, 'mousemove', e => this.onMove(e, pos(e)));
     on(window, 'mouseup', e => this.onUp(e, pos(e)));
-    on(c, 'mouseleave', () => { this.mouse = null; this.hover = null; this.needDraw = true; });
+    on(c, 'mouseleave', () => { this.mouse = null; this.hover = null; this.markDirty(); });
     on(c, 'dblclick', e => this.onDbl(e, pos(e)));
     on(c, 'wheel', e => {
       e.preventDefault();
@@ -826,7 +865,7 @@ export class Editor {
       const ns = Math.max(0.1, Math.min(5, this.scale * f));
       this.ox = sx - (sx - this.ox) * ns / this.scale; this.oy = sy - (sy - this.oy) * ns / this.scale;
       this.scale = ns; this.anim = null;
-      this.writeView(); this.needDraw = true;
+      this.writeView(); this.markDirty();
     }, { passive: false });
     on(window, 'keydown', e => this.onKey(e));
     on(window, 'keyup', e => {
@@ -857,9 +896,9 @@ export class Editor {
     }
     if (t.kind === 'wire') {
       const p = this.snap(sx, sy);
-      if (!this.wireStart) { this.wireStart = p; this.wireVia = null; this.needDraw = true; return; }
+      if (!this.wireStart) { this.wireStart = p; this.wireVia = null; this.markDirty(); return; }
       const a = this.wireStart;
-      if (a[0] === p[0] && a[1] === p[1]) { this.wireStart = null; this.needDraw = true; return; }
+      if (a[0] === p[0] && a[1] === p[1]) { this.wireStart = null; this.markDirty(); return; }
       const endsOnConnection = this.isConnection(p);
       C.applyOps({ op: 'wire', a, b: p, via: this.wireVia || 'hv' });
       this.wireStart = endsOnConnection ? null : p;
@@ -914,10 +953,10 @@ export class Editor {
         }
       } else if (dr.kind === 'box') { dr.x2 = sx; dr.y2 = sy; }
       this.mouse = [sx, sy];
-      this.needDraw = true;
+      this.markDirty();
       return;
     }
-    if (!inside) { if (this.mouse) { this.mouse = null; this.hover = null; this.needDraw = true; } return; }
+    if (!inside) { if (this.mouse) { this.mouse = null; this.hover = null; this.markDirty(); } return; }
     this.mouse = [sx, sy];
     const t = C.tool.peek();
     if (t.kind === 'wire' && this.wireStart) {
@@ -929,7 +968,7 @@ export class Editor {
     const dh = t.kind === 'select' ? this.diagHits.find(x => wx >= x.r[0] && wx <= x.r[2] && wy >= x.r[1] && wy <= x.r[3]) : undefined;
     this.hoverDiag = dh ? dh.d : null;
     const h = !dh && (t.kind === 'select' || t.kind === 'probe') ? this.hitTest(sx, sy) : null;
-    if (h !== this.hover) this.hover = h;
+    if (h !== this.hover) { this.hover = h; this.baseDirty = true; }
     this.needDraw = true;
   }
 
@@ -985,13 +1024,13 @@ export class Editor {
         C.select(dr.additive ? [...C.selection.peek(), ...ids] : ids);
       }
     }
-    this.needDraw = true;
+    this.markDirty();
     void e;
   }
 
   onDbl(_e: MouseEvent, [sx, sy]: [number, number]) {
     const t = C.tool.peek();
-    if (t.kind === 'wire') { this.wireStart = null; this.needDraw = true; return; }
+    if (t.kind === 'wire') { this.wireStart = null; this.markDirty(); return; }
     const hit = this.hitTest(sx, sy);
     if (hit && !isWireId(hit) && !hit.startsWith('l:')) openModelDialog(hit, 'library');
   }
@@ -1028,7 +1067,7 @@ export class Editor {
     const k = e.key.length === 1 ? e.key.toLowerCase() : e.key;
     const mod = e.ctrlKey || e.metaKey;
     const t = C.tool.peek();
-    const handled = () => { e.preventDefault(); this.needDraw = true; };
+    const handled = () => { e.preventDefault(); this.markDirty(); };
     if (mod) {
       if (k === 'z' && !e.shiftKey) { C.undo(); return handled(); }
       if ((k === 'z' && e.shiftKey) || k === 'y') { C.redo(); return handled(); }
