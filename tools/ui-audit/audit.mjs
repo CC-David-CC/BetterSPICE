@@ -87,6 +87,7 @@ const SCENARIOS = [
   { name: 'split-crossprobe', steps: [bs(() => window.__bs.runAnalysis('tran')), bs(() => window.__bs.run('view.split')), bs(() => window.__bs.crossProbe()), async () => sleep(5000)] },
   { name: 'split', steps: [bs(() => window.__bs.runAnalysis('tran')), bs(() => window.__bs.run('view.split'))] },
   ...['tran', 'ac', 'dc', 'op', 'step', 'fft'].map(k => ({ name: `setup-${k}`, steps: [bs(k2 => window.__bs.setup(k2), k)] })),
+  { name: 'wizard-types', steps: [bs(() => { window.__bs.wizard(0); })] },
   ...[0, 1, 2, 3, 4, 5, 6].map(i => ({ name: `wizard-step${i + 1}`, steps: [bs(n => window.__bs.wizard(n), i)] })),
   ...[['D1', 'library'], ['D1', 'quick'], ['U1', 'advanced'], ['RL', 'quick'], ['C1', 'library']].map(([id, tab]) => ({ name: `model-${id}-${tab}`, steps: [bs((i, t) => window.__bs.model(i, t), id, tab)] })),
   { name: 'export-image', steps: [bs(() => window.__bs.run('file.exportPng'))] },

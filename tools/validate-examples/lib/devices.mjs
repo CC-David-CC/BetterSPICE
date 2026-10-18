@@ -106,3 +106,59 @@ export const ORIENT = [
   [-1, 0, 0, 1], [0, 1, 1, 0], [1, 0, 0, -1], [0, -1, -1, 0],
 ];
 export const tf = (m, [x, y]) => [m[0] * x + m[1] * y, m[2] * x + m[3] * y];
+
+// ---------------------------------------------------------------- extended types (docs/DEVICES_EXT.md)
+// Every type the editor pin table knows (ui/src/editor/symbols/ext-pins.ts) but DEVICES above does not gets a
+// generated entry: variants from the pin table and EXT_BASE, parameters parsed from DEVICES_EXT.md (A-section
+// param tables and the B-section "params (default, tier)" column) plus EXT_BASE defaults. Unknown params stay
+// warnings, as for the base types; `bspice validate` is the authority for ranges.
+import { readFileSync as __rf } from 'node:fs';
+import { join as __join, dirname as __dirname } from 'node:path';
+import { fileURLToPath as __f2p } from 'node:url';
+import { EXT_BASE } from './editor-pins.mjs';
+
+function extParams() {
+  const md = __rf(__join(__dirname(__f2p(import.meta.url)), '..', '..', '..', 'docs', 'DEVICES_EXT.md'), 'utf8');
+  const out = {};
+  const put = (type, k, def) => {
+    out[type] ??= {};
+    const d = String(def ?? '').trim();
+    const ty = /^[-+]?[\d.]+(e[-+]?\d+)?\b/i.test(d) || /^(inf|–|-)$/.test(d) ? N : /^`|^"/.test(d) ? S : N;
+    out[type][k] ??= [ty, null];
+  };
+  let cur = null;
+  for (const line of md.split(/\r?\n/)) {
+    const h = /^##+ .*?`([a-z0-9_]+)`/.exec(line);
+    if (h) { cur = h[1]; continue; }
+    if (/^##? /.test(line)) { cur = null; continue; }
+    if (!line.startsWith('|')) continue;
+    const cells = line.split('|').slice(1, -1).map(s => s.trim());
+    // B-section row: | `type` (...) | variants | pins | params | ...
+    const t = /^`([a-z0-9_]+)`/.exec(cells[0] || '');
+    if (t && cells.length >= 4 && /\(/.test(cells[3] || '')) {
+      const re = /`([a-z_][a-z0-9_]*)` \(([^,)]*)/gi;
+      let m;
+      while ((m = re.exec(cells[3]))) put(t[1], m[1], m[2]);
+      continue;
+    }
+    // A-section param table row: | `name`[, `name2`] | default | unit | tier | meaning |
+    if (cur && t && cells.length >= 4) {
+      for (const m of cells[0].matchAll(/`([a-z_][a-z0-9_]*)`/gi)) put(cur, m[1], cells[1]);
+    }
+  }
+  return out;
+}
+
+{
+  const parsed = extParams();
+  for (const [type, d] of Object.entries(PINS)) {
+    if (DEVICES[type]) continue;
+    const base = EXT_BASE[type] || {};
+    const variants = new Set();
+    if (d.kind === 'fixed') for (const v of Object.keys(d.variants)) if (v !== '*') variants.add(v);
+    for (const v of base.variants || []) variants.add(v.id);
+    const p = { ...(parsed[type] || {}) };
+    for (const [k, v] of Object.entries(base.params || {})) p[k] = [typeof v === 'string' ? S : Array.isArray(v) ? A : N, v];
+    DEVICES[type] = { pins: null, two: d.kind === 'two', ext: true, variants: [...variants], p, anyVariant: d.kind === 'ic' && !variants.size };
+  }
+}

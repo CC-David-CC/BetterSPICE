@@ -60,10 +60,16 @@ pub struct DeviceStatus {
     pub analyses_pass: usize,
     pub worst: String,
     pub date: String,
+    /// Approximate class: worst measured error against the reference (percent).
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub approx_pct: Option<f64>,
+    /// Approximate class: fixtures measured / total and the reference used.
+    #[serde(default, skip_serializing_if = "String::is_empty")]
+    pub approx_note: String,
 }
 
 /// Compact per-device status written by `bspice verify --html` next to the report.
-pub fn status_json(rs: &[crate::CircuitResult]) -> String {
+pub fn status_json(rs: &[crate::CircuitResult], approx: &[crate::approx::ApproxResult]) -> String {
     let sm = crate::summarize(rs);
     let date = now_utc();
     let v: Vec<DeviceStatus> = sm
@@ -83,15 +89,40 @@ pub fn status_json(rs: &[crate::CircuitResult]) -> String {
             if d.dc_max_v > 0.0 {
                 w.push(format!("dc {}", fmt(d.dc_max_v, "V")));
             }
-            DeviceStatus { device: d.device.clone(), class: d.class.clone(), circuits: d.circuits, analyses: d.analyses, analyses_pass: d.analyses_pass, worst: w.join(", "), date: date.clone() }
+            DeviceStatus {
+                device: d.device.clone(),
+                class: d.class.clone(),
+                circuits: d.circuits,
+                analyses: d.analyses,
+                analyses_pass: d.analyses_pass,
+                worst: w.join(", "),
+                date: date.clone(),
+                approx_pct: None,
+                approx_note: String::new(),
+            }
         })
         .collect();
+    let mut v = v;
+    for (dev, worst, ok, n) in crate::approx::by_device(approx) {
+        let refs: Vec<String> = approx.iter().filter(|r| r.device == dev && r.error.is_none()).map(|r| r.reference.clone()).collect();
+        v.push(DeviceStatus {
+            device: dev.clone(),
+            class: "approximate".into(),
+            circuits: n,
+            analyses: n,
+            analyses_pass: ok,
+            worst: format!("approximate ±{worst:.1} %"),
+            date: date.clone(),
+            approx_pct: if ok > 0 { Some(worst) } else { None },
+            approx_note: format!("{ok} / {n} fixtures measured; references: {}", refs.join("; ")),
+        });
+    }
     serde_json::to_string_pretty(&v).unwrap_or_default()
 }
 
 const BUILTIN_STATUS: &str = include_str!("../../../verification/status.json");
 
-fn load_status(o: &ReportOptions) -> Vec<DeviceStatus> {
+pub fn load_status(o: &ReportOptions) -> Vec<DeviceStatus> {
     if let Some(s) = &o.status_json {
         if let Ok(v) = serde_json::from_str(s) {
             return v;
@@ -572,13 +603,33 @@ pub fn build_circuit(c: Circuit, file: &str, o: &ReportOptions) -> Result<String
 
     // verification status of device classes used
     let status = load_status(o);
-    let mut kinds: Vec<String> = c.parts.iter().map(|p| p.kind.clone()).filter(|k| k != "gnd").collect();
+    // status key per part: "type:variant" (reg: "reg:<kind>") when the status has one, else the type
+    let key = |p: &bs_engine::Part| -> String {
+        let sub = if p.kind == "reg" { p.str("kind").map(str::to_string).or_else(|| Some("ldo".into())) } else { p.variant.clone() };
+        if let Some(v) = sub {
+            let k = format!("{}:{v}", p.kind);
+            if status.iter().any(|s| s.device == k) {
+                return k;
+            }
+        }
+        p.kind.clone()
+    };
+    let mut kinds: Vec<String> = c.parts.iter().filter(|p| p.kind != "gnd").map(key).collect();
     kinds.sort();
     kinds.dedup();
     h.push_str("<h2>Verification status of the devices used</h2><table><tr><th>device</th><th>class</th><th>status against ngspice</th><th>worst error in the suite</th><th>suite run</th></tr>");
     for k in &kinds {
         let st = status.iter().find(|s| &s.device == k);
         let (cls, txt, worst, date) = match st {
+            Some(s) if s.class == "approximate" => (
+                s.class.clone(),
+                match s.approx_pct {
+                    Some(p) => format!("<span class=\"warn\">approximate ±{p:.1} %</span> <span class=\"sub\">{}</span>", esc(&s.approx_note)),
+                    None => format!("<span class=\"warn\">not measured</span> <span class=\"sub\">{}</span>", esc(&s.approx_note)),
+                },
+                s.worst.clone(),
+                s.date.clone(),
+            ),
             Some(s) => (
                 s.class.clone(),
                 if s.analyses_pass == s.analyses {

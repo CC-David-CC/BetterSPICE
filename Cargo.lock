@@ -215,6 +215,7 @@ dependencies = [
  "base64 0.22.1",
  "bs-engine",
  "bs-import",
+ "bs-models",
  "bs-ngspice",
  "bs-parts",
  "bs-verify",
@@ -240,6 +241,17 @@ dependencies = [
  "bs-engine",
  "miniz_oxide 0.8.9",
  "regex",
+ "serde",
+ "serde_json",
+]
+
+[[package]]
+name = "bs-models"
+version = "0.1.0"
+dependencies = [
+ "bs-engine",
+ "bs-ngspice",
+ "bs-parts",
  "serde",
  "serde_json",
 ]

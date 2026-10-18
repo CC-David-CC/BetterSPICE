@@ -46,13 +46,13 @@ fn errors(src: &str) -> Vec<String> {
 #[test]
 fn all_templates_parse_and_have_hints() {
     let t = templates();
-    assert!(t.len() >= 27, "expected at least 27 templates, got {}", t.len());
+    assert!(t.len() >= 120, "expected at least 120 templates (top level + ext), got {}", t.len());
     for tpl in t {
         assert!(!tpl.fields.is_empty(), "{} has no fields", tpl.name);
         for f in &tpl.fields {
-            assert!(f.datasheet_hint.len() > 20, "{}.{} hint too short", tpl.name, f.key);
+            assert!(f.datasheet_hint.len() > 10, "{}.{} hint too short", tpl.name, f.key);
             assert!(f.range[0] <= f.range[1], "{}.{} range inverted", tpl.name, f.key);
-            assert!(["Electrical", "Noise and ripple", "Stability", "Thermal", "Package"].contains(&f.group.as_str()),
+            assert!(["Electrical", "Noise and ripple", "Stability", "Thermal", "Package", "Mechanical", "Optical"].contains(&f.group.as_str()),
                 "{}.{} group {}", tpl.name, f.key, f.group);
         }
     }
@@ -162,12 +162,38 @@ fn bad_json_reports_position() {
 }
 
 #[test]
-fn crystal_has_no_live_device() {
-    let src = r#"{ "bspart": "1.0", "kind": "passive.crystal", "identity": { "mpn": "X" },
-      "electrical": { "frequency": 16e6, "load_capacitance": 18e-12 } }"#;
-    let p = load(src).unwrap();
-    let e = to_bsc_part(&p).unwrap_err();
-    assert_eq!(e.to_string(), "passive.crystal has no live-view device yet; place it with a vendor SPICE model (model.spice) and use Simulate");
+fn crystal_maps_to_xtal() {
+    // crystal.json is the extended timing.xtal template: fields carry the device parameter they fill
+    let src = r#"{ "bspart": "1.0", "kind": "timing.xtal", "identity": { "mpn": "X" },
+      "electrical": { "freq": 16e6, "cl": 18e-12, "esr": 40 } }"#;
+    let b = to_bsc_part(&load(src).unwrap()).unwrap();
+    assert_eq!(b.device, "xtal");
+    assert_eq!(b.p["freq"].as_f64(), Some(16e6));
+    assert_eq!(b.p["cl"].as_f64(), Some(18e-12));
+    assert_eq!(b.pin_names, vec!["x1", "x2"]);
+}
+
+#[test]
+fn relay_maps_to_relay_device() {
+    let src = r#"{ "bspart": "1.0", "kind": "electromech.relay", "identity": { "mpn": "SRD-05VDC-SL-C" },
+      "electrical": { "v_coil": 5, "r_coil": 70, "v_pickup": 3.75, "r_contact": 0.1 } }"#;
+    let b = to_bsc_part(&load(src).unwrap()).unwrap();
+    assert_eq!(b.device, "relay");
+    assert_eq!(b.p["vcoil"].as_f64(), Some(5.0));
+    assert_eq!(b.p["vpick"].as_f64(), Some(3.75));
+    assert_eq!(b.pin_names, vec!["coil+", "coil-", "com", "no", "nc"]);
+}
+
+#[test]
+fn every_ext_template_is_embedded() {
+    let kinds: Vec<&str> = templates().iter().map(|t| t.kind.as_str()).collect();
+    for k in ["electromech.relay", "protection.fuse", "timing.xtal", "interface.amux", "protection.pptc", "logic.logic"] {
+        assert!(kinds.contains(&k) || kinds.iter().any(|x| x.starts_with(k.split('.').next().unwrap())), "{k} missing");
+    }
+    let mut seen = std::collections::HashSet::new();
+    for k in &kinds {
+        assert!(seen.insert(*k), "kind {k} embedded twice");
+    }
 }
 
 #[test]

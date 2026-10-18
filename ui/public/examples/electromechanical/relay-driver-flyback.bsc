@@ -1,0 +1,41 @@
+{
+  "bsc": 1,
+  "name": "Relay driver with flyback diode",
+  "category": "Electromechanical",
+  "description": "Q1 switches the 5 V relay coil from a 0/5 V logic signal (20 ms on, 20 ms off). The contact moves about 5 ms after the coil current rises: the green LED on NO lights, the red LED on NC goes out. At turn-off D1 catches the coil current, so the collector only rises to about 5.7 V instead of a kilovolt spike; delete D1 to see why it is there.",
+  "sim": {"dt":0.00001,"speed":0.02,"vRange":6,"simulate":{"stop":0.08,"maxStep":0.00002}},
+  "parts": [
+    {"id":"VCC","type":"vdc","pins":[[2,9],[2,13]],"p":{"v":5}},
+    {"id":"K1","type":"relay","variant":"spdt","pins":[[12,7],[12,13],[16,13],[17,7],[15,7]],"p":{"vcoil":5,"rcoil":70,"ron":0.05,"t_op":0.005,"t_rel":0.003}},
+    {"id":"D1","type":"diode","variant":"signal","pins":[[9,13],[9,9]],"p":{"is":2.52e-9,"n":1.752,"rs":0.568,"bv":100,"cj0":4e-12}},
+    {"id":"Q1","type":"npn","pins":[[12,15],[9,17],[12,19]],"p":{"is":6.734e-15,"bf":200,"br":0.7371,"vaf":74,"cje":4.5e-12,"cjc":3.6e-12}},
+    {"id":"RB","type":"res","pins":[[5,17],[9,17]],"p":{"r":1000}},
+    {"id":"VIN","type":"vpulse","pins":[[5,17],[5,20]],"p":{"v1":0,"v2":5,"delay":0.005,"rise":0.000001,"fall":0.000001,"width":0.02,"period":0.04}},
+    {"id":"GND1","type":"gnd","pins":[[20,20]]},
+    {"id":"R1","type":"res","pins":[[24,6],[24,10]],"p":{"r":330}},
+    {"id":"D2","type":"led","pins":[[24,14],[24,18]],"p":{"color":"green"}},
+    {"id":"R2","type":"res","pins":[[28,5],[28,9]],"p":{"r":330}},
+    {"id":"D3","type":"led","pins":[[28,14],[28,18]],"p":{"color":"red"}}
+  ],
+  "wires": [
+    [2,2,2,9], [2,13,2,20], [2,2,12,2], [12,2,12,7], [9,7,9,9], [9,7,12,7],
+    [9,13,12,13], [12,13,12,15], [12,19,12,20], [2,20,5,20], [5,20,12,20], [12,20,20,20],
+    [20,20,24,20], [24,20,28,20], [16,13,16,15], [17,5,17,7], [17,5,24,5], [24,5,24,6],
+    [24,10,24,11], [24,11,24,14], [24,18,24,20], [15,3,15,7], [15,3,28,3], [28,3,28,5],
+    [28,9,28,11], [28,11,28,14], [28,18,28,20]
+  ],
+  "labels": [
+    {"name":"V5","at":[2,2]},
+    {"name":"V5","at":[16,15]},
+    {"name":"COIL","at":[12,13]},
+    {"name":"NO","at":[24,5]},
+    {"name":"NC","at":[28,3]}
+  ],
+  "probes": [
+    {"label":"V collector","kind":"v","at":[12,13]},
+    {"label":"V in","kind":"v","at":[5,17]},
+    {"label":"I coil","kind":"i","part":"K1","pin":0},
+    {"label":"I green (NO)","kind":"i","part":"D2"},
+    {"label":"I red (NC)","kind":"i","part":"D3"}
+  ]
+}

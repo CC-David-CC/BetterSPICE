@@ -82,13 +82,16 @@ const P4060_OUT: &[&str] = &["PHOB", "PHO", "Q4", "Q5", "Q6", "Q7", "Q8", "Q9", 
 const P4511: &[&str] = &["B", "C", "nLT", "nBL", "LE", "D", "A", "VSS", "e", "d", "c", "b", "a", "g", "f", "VDD"];
 const P4511_IN: &[&str] = &["A", "B", "C", "D", "nLT", "nBL", "LE"];
 const P4511_OUT: &[&str] = &["a", "b", "c", "d", "e", "f", "g"];
+const P123: &[&str] = &["1nA", "1B", "1nCLR", "1nQ", "2Q", "2CEXT", "2REXT", "GND", "2nA", "2B", "2nCLR", "2nQ", "1Q", "1CEXT", "1REXT", "VCC"];
+const P123_IN: &[&str] = &["1nA", "1B", "1nCLR", "2nA", "2B", "2nCLR"];
+const P123_OUT: &[&str] = &["1Q", "1nQ", "2Q", "2nQ"];
 const P1G2: &[&str] = &["A", "B", "GND", "Y", "VCC"];
 const P1G1: &[&str] = &["NC", "A", "GND", "Y", "VCC"];
 const P1G125: &[&str] = &["nOE", "A", "GND", "Y", "VCC"];
 
 pub const LOGIC_VARIANTS: &[&str] = &[
     "00", "02", "04", "08", "14", "32", "86", "125", "74", "138", "151", "157", "161", "164", "165", "244", "245", "573", "574", "595", "4017", "4040",
-    "4060", "4511", "1g00", "1g04", "1g08", "1g14", "1g32", "1g86", "1g125",
+    "4060", "4511", "123", "1g00", "1g04", "1g08", "1g14", "1g32", "1g86", "1g125",
 ];
 
 fn pkg(v: &str) -> Option<Pkg> {
@@ -114,6 +117,7 @@ fn pkg(v: &str) -> Option<Pkg> {
         "4040" => p(P4040, P4040_IN, P4040_OUT),
         "4060" => p(P4060, P4060_IN, P4060_OUT),
         "4511" => p(P4511, P4511_IN, P4511_OUT),
+        "123" => p(P123, P123_IN, P123_OUT),
         "1g00" | "1g08" | "1g32" | "1g86" => p(P1G2, &["A", "B"], &["Y"]),
         "1g04" | "1g14" => p(P1G1, &["A"], &["Y"]),
         "1g125" => p(P1G125, &["nOE", "A"], &["Y"]),
@@ -259,6 +263,7 @@ enum Func {
     Cnt4040,
     Cnt4060,
     Dec4511,
+    Mono123,
     // single gates (gate type and 1gxx)
     And { n: u8, inv: bool },
     Or { n: u8, inv: bool },
@@ -295,6 +300,8 @@ pub struct Chip {
     warned: bool,
     diags: Vec<Diag>,
     t_acc: f64,
+    /// 123: (REXT/CEXT pin, CEXT pin) per half, discharge switches and CEXT ties.
+    mono: Vec<(usize, usize, G2, G2)>,
 }
 
 impl Chip {
@@ -326,6 +333,7 @@ impl Chip {
                 "4040" => Func::Cnt4040,
                 "4060" => Func::Cnt4060,
                 "4511" => Func::Dec4511,
+                "123" => Func::Mono123,
                 "1g00" => Func::And { n: 2, inv: true },
                 "1g08" => Func::And { n: 2, inv: false },
                 "1g32" => Func::Or { n: 2, inv: false },
@@ -400,6 +408,7 @@ impl Chip {
             warned: false,
             diags: Vec::new(),
             t_acc: 0.0,
+            mono: if matches!(func, Func::Mono123) { vec![(14, 13, G2::default(), G2::default()), (6, 5, G2::default(), G2::default())] } else { Vec::new() },
         }))
     }
 
@@ -425,6 +434,16 @@ impl Chip {
             let hi = if was { v > th - h } else { v > th + h };
             if hi {
                 b |= 1 << k;
+            }
+        }
+        // 123: timing node discharged (< 0.5 % Vcc) -> bit 16 + h, charged past 0.362 Vcc -> bit 18 + h
+        for (h, (r, _, _, _)) in self.mono.iter().enumerate() {
+            let v = x[self.nets[*r]] - g;
+            if v < 0.005 * vcc {
+                b |= 1 << (16 + h);
+            }
+            if v > 0.362 * vcc {
+                b |= 1 << (18 + h);
             }
         }
         b
@@ -629,6 +648,30 @@ impl Chip {
                 // PHO / PHOB are held while RST is high in the real part; keep them following PHI
                 (o, all)
             }
+            Func::Mono123 => {
+                // st0 bit h: pulse active, st1 bit h: discharging the timing capacitor
+                for h in 0..2u32 {
+                    let (na, bb, nclr) = (3 * h, 3 * h + 1, 3 * h + 2);
+                    let trig = b(nclr) && ((fall(na) && b(bb)) || (rise(bb) && !b(na)) || (rise(nclr) && !b(na) && b(bb)));
+                    let mut act = self.st[0] >> h & 1 == 1;
+                    let mut dis = self.st[1] >> h & 1 == 1;
+                    if !b(nclr) {
+                        act = false;
+                        dis = false;
+                    } else if trig {
+                        act = true;
+                        dis = true;
+                    } else if dis && b(16 + h) {
+                        dis = false;
+                    } else if act && !dis && b(18 + h) {
+                        act = false;
+                    }
+                    self.st[0] = (self.st[0] & !(1 << h)) | ((act as u64) << h);
+                    self.st[1] = (self.st[1] & !(1 << h)) | ((dis as u64) << h);
+                }
+                let q = self.st[0];
+                ((q & 1) | (((q & 1) ^ 1) << 1) | (((q >> 1) & 1) << 2) | ((((q >> 1) & 1) ^ 1) << 3), all)
+            }
             Func::Dec4511 => {
                 // A, B, C, D, nLT, nBL, LE
                 if !b(6) {
@@ -725,6 +768,10 @@ impl Device for Chip {
         if let Some(v) = vcc {
             self.sup = G2::new(s, v, gnd);
         }
+        for (r, c, sw, tie) in self.mono.iter_mut() {
+            *sw = G2::new(s, self.nets[*r], gnd);
+            *tie = G2::new(s, self.nets[*c], gnd);
+        }
     }
 
     fn load(&mut self, cx: &mut LoadCtx) {
@@ -750,6 +797,11 @@ impl Device for Chip {
             let g = self.icc * (1.0 - th * th) / 0.2;
             self.sup.conductance(cx, g);
             self.sup.current(cx, self.icc * th - g * v);
+        }
+        for (h, (_, _, sw, tie)) in self.mono.iter().enumerate() {
+            let dis = self.st[1] >> h & 1 == 1;
+            sw.conductance(cx, if dis { 1.0 / 20.0 } else { 1e-12 });
+            tie.conductance(cx, 1.0);
         }
     }
 
@@ -861,6 +913,16 @@ impl Device for Chip {
             let is = self.icc * (self.sup.v(x) / 0.2).tanh();
             out[v] += is;
             out[g] -= is;
+        }
+        for (h, (r, c, sw, tie)) in self.mono.iter().enumerate() {
+            let dis = self.st[1] >> h & 1 == 1;
+            let ir = sw.v(x) * if dis { 1.0 / 20.0 } else { 1e-12 };
+            let ic = tie.v(x);
+            out[*r] += ir;
+            out[*c] += ic;
+            if let Some(g) = gpin {
+                out[g] -= ir + ic;
+            }
         }
     }
 
