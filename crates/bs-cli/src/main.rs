@@ -436,7 +436,10 @@ fn cmd_verify(args: &Args) -> ExitCode {
         // the per-device status that `bspice report` shows comes from the curated suite only
         if !all {
             let st = Path::new(h).with_file_name("status.json");
-            if std::fs::write(&st, bs_verify::report::status_json(&results, &approx)).is_ok() {
+            // merged, not replaced: a run of one circuit or a sub-folder must not drop the other devices' status
+            let old = std::fs::read_to_string(&st).ok();
+            let fresh = bs_verify::report::status_json(&results, &approx);
+            if std::fs::write(&st, bs_verify::report::merge_status_json(old.as_deref(), &fresh)).is_ok() {
                 eprintln!("wrote {}", st.display());
             }
         }
