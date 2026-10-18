@@ -86,6 +86,10 @@ impl Sexp {
     }
 }
 
+/// Deepest list nesting the reader accepts (a corrupt file with 100 000 "(" would overflow the stack
+/// when the tree is walked or dropped).
+const MAX_DEPTH: usize = 256;
+
 pub struct ParseError {
     pub line: usize,
     pub col: usize,
@@ -115,6 +119,10 @@ pub fn parse(src: &str) -> Result<Sexp, ParseError> {
             }
             b' ' | b'\t' | b'\r' => i += 1,
             b'(' => {
+                // real schematics nest a dozen levels; dropping or walking a deeper tree recurses
+                if stack.len() >= MAX_DEPTH {
+                    return Err(err(i, line, line_start, &format!("nested more than {MAX_DEPTH} levels deep")));
+                }
                 stack.push(Vec::new());
                 i += 1;
             }
@@ -199,6 +207,14 @@ mod tests {
         let p = s.get("property").unwrap();
         assert_eq!(p.arg_text(1), Some("R\"1"));
         assert!(s.get("pin_names").unwrap().has_atom("hide"));
+    }
+    #[test]
+    fn absurd_nesting_is_an_error_not_a_stack_overflow() {
+        let deep = format!("(kicad_sch {}{})", "(a ".repeat(200_000), ")".repeat(200_000));
+        let e = parse(&deep).err().unwrap();
+        assert!(e.message.contains("nested more than"), "{}", e.message);
+        let ok = format!("(kicad_sch {}{})", "(a ".repeat(100), ")".repeat(100));
+        assert!(parse(&ok).is_ok());
     }
     #[test]
     fn reports_unclosed() {
