@@ -1,0 +1,74 @@
+// "My parts" library family: parts and symbols the user (Part Wizard, Symbol editor) or an AI agent saved, plus the
+// repo parts in parts/library. Click places the part; "Edit symbol" opens the symbol editor; user items can be removed.
+import { signal } from '@preact/signals';
+import { useMemo } from 'preact/hooks';
+import { userParts, userLibReady, userLibLocation, placeUserPart, removeUserItem, userPartSvg, type UserPart } from '@/editor/userlib';
+import { activeTool, showToast, logActivity, openDialog } from '@/state/ui';
+
+/** Id of the item whose Remove button was pressed once (second press removes). */
+const armed = signal<string | null>(null);
+
+/** Opens the symbol editor: a new standalone symbol (saved to My parts), or the symbol of a library item. */
+export async function openSymbolEditorFor(it?: UserPart) {
+  const { openSymbolEditor } = await import('@/symbol-editor/index');
+  if (!it) { openSymbolEditor({ kind: 'bssym' }); return; }
+  if (it.kind === 'symbol') openSymbolEditor({ kind: 'bssym', symbol: it.data });
+  else openSymbolEditor({ kind: 'bspart', bspart: it.data });
+}
+
+export function placeLibraryItem(it: UserPart) {
+  if (it.error) { showToast(it.error); return; }
+  activeTool.value = 'place';
+  if (!placeUserPart(it.id)) { activeTool.value = 'select'; showToast(`${it.name} cannot be placed; see Diagnostics`); }
+}
+
+function ItemRow({ it }: { it: UserPart }) {
+  const svg = useMemo(() => userPartSvg(it.id, { width: 34, height: 24 }), [it]);
+  const isArmed = armed.value === it.id;
+  const sub = it.error ? it.error : [it.kind === 'symbol' ? 'Symbol' : (it.type ?? 'part') + (it.variant ? ' · ' + it.variant : ''), it.description].filter(Boolean).join(' · ');
+  return (
+    <div class={'urow' + (it.source === 'library' ? ' lib' : '') + (it.error ? ' bad' : '')}>
+      <button class="mrow vres" title={it.error ? it.error : `Place ${it.name} (${it.file})`} onClick={() => placeLibraryItem(it)}>
+        {svg ? <span class="usym" aria-hidden="true" dangerouslySetInnerHTML={{ __html: svg }} /> : <span class="exi">IC</span>}
+        <b>{it.name}</b><span class="d">{sub}</span>
+      </button>
+      <span class="uact">
+        <button class="btn2 sm" disabled={!!it.error && !it.data} title={`Edit the symbol of ${it.name}`} onClick={() => { openSymbolEditorFor(it); }}>Edit symbol</button>
+        {it.source === 'user' && <button class={'btn2 sm' + (isArmed ? ' danger' : '')} title={isArmed ? `Press again to remove ${it.file}` : `Remove ${it.file} from My parts`}
+          onClick={() => {
+            if (!isArmed) { armed.value = it.id; setTimeout(() => { if (armed.peek() === it.id) armed.value = null; }, 4000); return; }
+            armed.value = null;
+            removeUserItem(it.id).then(ok => { if (ok) { logActivity('user', `Removed ${it.file} from My parts`); showToast(`Removed ${it.name}`); } })
+              .catch(e => showToast(`Could not remove ${it.file}: ${e instanceof Error ? e.message : e}`));
+          }}>{isArmed ? 'Confirm' : 'Remove'}</button>}
+      </span>
+    </div>
+  );
+}
+
+export function MyPartsBody() {
+  const items = userParts.value;
+  const mine = items.filter(i => i.source === 'user');
+  const lib = items.filter(i => i.source === 'library');
+  return (
+    <div class="sub myparts">
+      <div class="uhead">
+        <button class="btn2 sm" onClick={() => { openSymbolEditorFor(); }}>New symbol…</button>
+        <button class="btn2 sm" onClick={() => openDialog('wizard')}>New part…</button>
+      </div>
+      <div class="subc">
+        <h5><span>My parts</span><em class="lvl">{mine.length}</em></h5>
+        {!userLibReady.value && <div class="note">Reading the parts folder…</div>}
+        {userLibReady.value && !mine.length && <div class="note">Nothing saved yet. Parts from the Part Wizard (Save to My parts), the Symbol editor and AI agents appear here.</div>}
+        {mine.map(it => <ItemRow key={it.id} it={it} />)}
+        {userLibLocation.value && <div class="note">Stored in {userLibLocation.value}</div>}
+      </div>
+      {lib.length > 0 && <div class="subc">
+        <h5><span>Part library</span><em class="lvl">{lib.length}</em></h5>
+        {lib.map(it => <ItemRow key={it.id} it={it} />)}
+      </div>}
+    </div>
+  );
+}
+
+export const myPartsCount = () => userParts.value.length;

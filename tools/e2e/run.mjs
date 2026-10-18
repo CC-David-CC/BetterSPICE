@@ -250,6 +250,98 @@ try {
     check('symbol editor: reopening loads the saved symbol', back.id === 'e2e-ldo' && back.pins === 5 && back.title === 'E2E' && !back.dlg, JSON.stringify(back));
   });
 
+  /* ---------------------------------------------------------- B-06: symbol editor + My parts reachable from the UI */
+  await run('my parts ui', async () => {
+    await boot();
+    await page.waitForFunction(() => window.__bsState.U.userLibReady.peek(), { timeout: 20000 });
+    const menu = await ev(() => window.__bs.commands().filter(c => c.id === 'tools.symbolEditor' || c.id === 'tools.myParts').map(c => `${c.menu}:${c.hotkey}`));
+    await ev(() => window.__bs.run('tools.symbolEditor'));
+    const opened = await page.waitForSelector('.dlg.symed', { timeout: 10000 }).then(() => true).catch(() => false);
+    await key('Escape'); await sleep(150);
+    const gone = await ev(() => !document.querySelector('.dlg.symed'));
+    check('Tools → Symbol editor… opens the symbol editor (menu + hotkey)', menu.length === 2 && opened && gone, menu.join(' '));
+    // a user symbol so My parts has a row
+    await ev(async () => { await window.__bsState.U.saveUserSymbol({ bssym: 1, id: 'e2e-mine', name: 'E2E mine', body: [-2, -2, 2, 2], pins: [{ name: 'A', number: '1', at: [-4, 0], side: 'l' }, { name: 'B', number: '2', at: [4, 0], side: 'r' }] }); });
+    await ev(() => window.__bs.run('tools.myParts'));
+    await sleep(200);
+    const rows = await ev(() => [...document.querySelectorAll('.myparts .urow b')].map(b => b.textContent));
+    check('Tools → My parts opens the My parts library family with user and library parts', rows.includes('E2E mine') && rows.length > 1, rows.slice(0, 6).join(', '));
+    let [x, y] = await scr(30, 24); await page.mouse.click(x, y); await key('Escape');
+    const n0 = await ev(() => window.__bsState.C.doc.peek().parts.length);
+    await page.evaluate(() => [...document.querySelectorAll('.myparts .urow')].find(r => r.querySelector('b')?.textContent === 'E2E mine').querySelector('.mrow').click());
+    [x, y] = await scr(44, 26); await page.mouse.move(x, y); await sleep(50); await page.mouse.click(x, y); await key('Escape');
+    const placed = await ev(() => { const d = window.__bsState.C.doc.peek(); const p = d.parts[d.parts.length - 1]; return { n: d.parts.length, symbol: p.symbol }; });
+    check('My parts: clicking a row places the part', placed.n === n0 + 1 && placed.symbol === 'e2e-mine', JSON.stringify(placed));
+    await page.evaluate(() => [...document.querySelectorAll('.myparts .urow')].find(r => r.querySelector('b')?.textContent === 'E2E mine').querySelector('.uact button').click());
+    const editOpen = await page.waitForSelector('.dlg.symed', { timeout: 10000 }).then(() => true).catch(() => false);
+    const editId = await ev(() => window.__bsSymbolEditor?.sym?.id);
+    await key('Escape'); await sleep(150);
+    check('My parts: Edit symbol opens the symbol editor on that symbol', editOpen && editId === 'e2e-mine', String(editId));
+    const rm = async () => page.evaluate(() => { const r = [...document.querySelectorAll('.myparts .urow')].find(r => r.querySelector('b')?.textContent === 'E2E mine'); [...r.querySelectorAll('.uact button')].pop().click(); });
+    await rm(); await sleep(80); await rm(); await sleep(400);
+    const left = await ev(() => window.__bsState.U.userParts.peek().some(p => p.id === 'user:e2e-mine.bssym'));
+    check('My parts: Remove (pressed twice) deletes the user symbol', !left);
+    // Part Wizard Pins step → Edit symbol → Use in part writes the .bspart symbol section
+    await ev(() => window.__bs.wizard(3));
+    await page.waitForSelector('.dlg.wiz', { timeout: 10000 });
+    await sleep(200);
+    await page.evaluate(() => [...document.querySelectorAll('.dlg.wiz button')].find(b => b.textContent.startsWith('Edit symbol')).click());
+    await page.waitForSelector('.dlg.symed', { timeout: 10000 });
+    await sleep(300);
+    const sePins = await ev(() => window.__bsSymbolEditor.sym.pins.map(p => p.number).sort().join(','));
+    await page.evaluate(() => [...document.querySelectorAll('.symed .dlg-f button')].find(b => b.textContent.trim() === 'Use in part').click());
+    await sleep(300);
+    const w = await ev(() => ({ sym: window.__bs.wizState().symbol?.pins?.length ?? 0, json: /symbol: \{/.test(document.querySelector('.dlg.wiz pre.code')?.textContent || ''), se: !!document.querySelector('.dlg.symed') }));
+    check('Part Wizard Pins step: Edit symbol → Use in part writes the .bspart symbol section', sePins === '1,2,3,4,5' && w.sym === 5 && w.json && !w.se, `pins ${sePins} · ${JSON.stringify(w)}`);
+    await key("Escape");
+  });
+
+  /* ---------------------------------------------------------- B-02: library probes / net label start their tools */
+  await run('library tools', async () => {
+    await boot();
+    await ev(() => window.__bs.openAllCategories());
+    await sleep(300);
+    const r = [];
+    for (const label of ['Voltage', 'Current', 'Net label']) {
+      await ev(() => { window.__bsState.C.tool.value = { kind: 'select' }; });
+      const found = await page.evaluate(l => { const b = [...document.querySelectorAll('.lib .var')].find(b => b.querySelector('span')?.textContent === l && /probe|net label/i.test(b.title)); if (b) b.click(); return !!b; }, label);
+      await sleep(100);
+      const t = await ev(() => window.__bsState.C.tool.peek().kind);
+      // the net label tool may ask for a name in an inline editor; cancel it
+      await key('Escape');
+      r.push(`${label}:${found ? t : 'missing'}`);
+    }
+    check('Library Measurement: V / I probe start the probe tool, Net label the label tool (no fake parts)', r.join(' ') === 'Voltage:probe Current:probe Net label:label', r.join(' '));
+  });
+
+  /* ---------------------------------------------------------- B-07: inline editors instead of window.prompt */
+  await run('inline editors', async () => {
+    await boot();
+    let prompted = 0; const onDlg = d => { prompted++; d.dismiss(); }; page.on('dialog', onDlg);
+    let [x, y] = await scr(30, 24); await page.mouse.click(x, y); await key('Escape');
+    await key('n');
+    [x, y] = await scr(40, 20); await page.mouse.click(x, y);
+    const box = await page.waitForSelector('.bs-inline input', { timeout: 3000 }).then(() => true).catch(() => false);
+    await page.keyboard.down('Control'); await page.keyboard.press('a'); await page.keyboard.up('Control');
+    await page.keyboard.type('E2E NET'); await key('Enter');
+    const err = await ev(() => document.querySelector('.bs-inline .msg.bad')?.textContent || '');
+    await page.keyboard.down('Control'); await page.keyboard.press('a'); await page.keyboard.up('Control');
+    await page.keyboard.type('E2E_NET'); await key('Enter'); await key('Escape');
+    const lab = await ev(() => window.__bsState.C.doc.peek().labels.some(l => l.name === 'E2E_NET' && l.at[0] === 40 && l.at[1] === 20));
+    check('Net label tool asks for the name in an inline editor (rejects spaces) and places it', box && /spaces/.test(err) && lab, `box ${box} · err "${err}" · placed ${lab}`);
+    // double-click the label: rename inline
+    const lp = await ev(() => { const e = window.__bsEditor, r = e.canvas.getBoundingClientRect(); const [ax, ay] = [e.ox + 40 * 20 * e.scale, e.oy + 20 * 20 * e.scale];
+      for (let d = 0; d < 80; d += 2) for (const [dx, dy] of [[d, 0], [-d, 0], [0, -d], [0, d], [d, -d], [-d, -d]]) { const h = e.hitTest(ax + dx, ay + dy); if (h && h.startsWith('l:')) return [r.left + ax + dx, r.top + ay + dy]; } return null; });
+    if (lp) [x, y] = lp;
+    await page.mouse.click(x, y, { count: 2 });
+    const ren = await page.waitForSelector('.bs-inline input', { timeout: 3000 }).then(() => true).catch(() => false);
+    await page.keyboard.down('Control'); await page.keyboard.press('a'); await page.keyboard.up('Control');
+    await page.keyboard.type('E2E_OUT'); await key('Enter');
+    const renamed = await ev(() => window.__bsState.C.doc.peek().labels.some(l => l.name === 'E2E_OUT'));
+    check('double-click a net label renames it inline', ren && renamed && !prompted, `editor ${ren} · renamed ${renamed} · native prompts ${prompted}`);
+    page.off('dialog', onDlg);
+  });
+
   /* ---------------------------------------------------------- .bspart kinds -> device types */
   await run('kinds', async () => {
     const idx = JSON.parse(fs.readFileSync(path.join(root, 'parts', 'templates', 'index.json'), 'utf8'));

@@ -51,6 +51,16 @@
 .mrow.vres { grid-template-columns: 38px minmax(0, 1fr); }
 .mrow.vres svg, .mrow.vres .exi { grid-column: 1; grid-row: 1 / span 2; color: var(--text); }
 .mrow.vres b, .mrow.vres .d { grid-column: 2; }
+.myparts .uhead { display: flex; gap: 6px; flex-wrap: wrap; padding: 2px 0 8px; }
+.urow { display: grid; grid-template-columns: minmax(0, 1fr); border-top: 1px solid var(--rule); padding-bottom: 6px; }
+.urow .mrow { border-top: 0; }
+.urow .uact { display: flex; gap: 6px; flex-wrap: wrap; padding-left: 46px; }
+.urow.bad .d { color: var(--danger); }
+.urow.lib .uact { display: none; }
+.urow.lib:hover .uact, .urow.lib:focus-within .uact { display: flex; }
+.usym { grid-column: 1; grid-row: 1 / span 2; display: inline-flex; width: 34px; height: 24px; color: var(--text); }
+.usym svg { width: 100%; height: 100%; }
+.btn2.danger { color: var(--danger); border-color: var(--danger); }
 .exi { font-size: 10px; font-weight: 700; color: var(--accent-text) !important; border: 1px solid var(--rule); border-radius: var(--radius-surface); padding: 2px 4px; justify-self: start; }
 
 /* ---------- center ---------- */
@@ -289,6 +299,11 @@ table.meas.op { max-width: 420px; }
 .prow.hd { font-size: 10px; font-weight: 500; letter-spacing: .14em; text-transform: uppercase; color: var(--muted); }
 .prow .input { width: 100%; }
 .addpin { margin-top: 8px; }
+.wiz-sym { display: flex; align-items: center; gap: 12px; flex-wrap: wrap; min-width: 0; }
+.wiz-sym-img { display: inline-flex; width: 120px; height: 84px; border: 1px solid var(--rule); border-radius: var(--radius-surface); color: var(--text); }
+.wiz-sym-img svg { width: 100%; height: 100%; }
+.wiz-sym-none { color: var(--muted); font-size: 12px; }
+.wiz-sym-btns { display: flex; gap: 6px; flex-wrap: wrap; }
 .wiz-p { margin: 4px 0 10px; color: var(--muted); line-height: 1.5; max-width: 720px; }
 .wiz-p b { color: var(--text); font-weight: 600; }
 .save-row { display: flex; gap: 10px; flex-wrap: wrap; }

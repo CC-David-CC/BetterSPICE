@@ -13,6 +13,15 @@ import { openModelDialog } from '@/panels/model/ModelDialog';
 import { dockExtra } from '@/panels/dock-state';
 import { select } from '@/state/circuit';
 import * as C from '@/state/circuit';
+import { openSymbolEditorFor } from '@/panels/library/MyParts';
+import { inlineAsk } from '@/editor/inline';
+import { openCats } from '@/panels/library/Library';
+
+/** Opens the "My parts" family at the top of the library tree and scrolls it into view. */
+function showMyParts() {
+  const s = new Set(openCats.value); s.add('myparts'); openCats.value = s;
+  requestAnimationFrame(() => document.querySelector('.lib .tree')?.scrollTo({ top: 0 }));
+}
 
 const place = (type: string, variant?: string) => () => { activeTool.value = 'place'; editor.place(type, variant); };
 const tool = (t: string) => () => { activeTool.value = t; editor.setTool(t); };
@@ -46,7 +55,7 @@ export function registerCoreCommands() {
     { id: 'edit.paste', label: 'Paste', hotkey: 'Ctrl+V', scope: 'editor', menuPath: 'Edit/Paste', group: 1, enabled: () => editor.hasClipboard(), run: () => editor.paste() },
     { id: 'edit.delete', label: 'Delete', hotkey: 'Del / Backspace', scope: 'editor', menuPath: 'Edit/Delete', group: 1, enabled: hasSel, run: () => editor.deleteSelection() },
     { id: 'edit.duplicate', label: 'Duplicate', hotkey: 'Ctrl+D', scope: 'editor', menuPath: 'Edit/Duplicate', group: 1, enabled: hasSel, run: () => { C.duplicateSelection(); } },
-    { id: 'edit.subcircuit', label: 'Create subcircuit from selection', hotkey: 'Ctrl+G', menuPath: 'Edit/Subcircuit', group: 4, enabled: hasSel, run: () => { const n = prompt('Subcircuit name', 'Subcircuit'); if (n) C.createSubcircuitFromSelection(n); } },
+    { id: 'edit.subcircuit', label: 'Create subcircuit from selection', hotkey: 'Ctrl+G', menuPath: 'Edit/Subcircuit', group: 4, enabled: hasSel, run: () => { inlineAsk({ label: 'Subcircuit sheet name', value: 'Subcircuit', hint: 'Enter to create · Esc to cancel', onCommit: n => C.createSubcircuitFromSelection(n) }); } },
     { id: 'edit.selectAll', label: 'Select all', hotkey: 'Ctrl+A', scope: 'editor', menuPath: 'Edit/Select all', group: 2, run: () => { selection.value = doc.value.parts.map(p => p.id); } },
     { id: 'part.assignModel', label: 'Assign model…', hotkey: 'Ctrl+M', menuPath: 'Edit/Assign model', group: 4, enabled: () => selection.value.some(id => doc.value.parts.some(p => p.id === id)), run: () => { const id = selection.value.find(i => doc.value.parts.some(p => p.id === i)); if (id) openModelDialog(id, 'library'); } },
     { id: 'part.quickModel', label: 'Quick model from datasheet…', hotkey: 'Ctrl+Shift+M', menuPath: 'Edit/Quick model', group: 4, enabled: () => selection.value.some(id => doc.value.parts.some(p => p.id === id)), run: () => { const id = selection.value.find(i => doc.value.parts.some(p => p.id === i)); if (id) openModelDialog(id, 'quick'); } },
@@ -76,7 +85,7 @@ export function registerCoreCommands() {
     { id: 'tool.wire', label: 'Wire', hotkey: 'W', scope: 'editor', menuPath: 'Place/Wire', group: 0, run: tool('wire'), checked: () => activeTool.value === 'wire' },
     { id: 'tool.bus', label: 'Bus', hotkey: 'Shift+W', scope: 'editor', menuPath: 'Place/Bus', group: 0, run: () => C.startBus(), checked: () => activeTool.value === 'bus' },
     { id: 'tool.busEntry', label: 'Bus entry', hotkey: 'Shift+E', scope: 'editor', menuPath: 'Place/Bus entry', group: 0, run: () => C.startBusEntry('ne'), checked: () => activeTool.value === 'busEntry' },
-    { id: 'tool.label', label: 'Net label', hotkey: 'N', scope: 'editor', menuPath: 'Place/Net label', group: 0, run: () => { const n = prompt('Net label name', 'NET1'); if (n) C.setTool('label', n); }, checked: () => activeTool.value === 'label' },
+    { id: 'tool.label', label: 'Net label', hotkey: 'N', scope: 'editor', menuPath: 'Place/Net label', group: 0, run: () => { activeTool.value = 'label'; C.setTool('label', ''); }, checked: () => activeTool.value === 'label' },
     { id: 'tool.global', label: 'Global label', hotkey: 'Shift+N', scope: 'editor', menuPath: 'Place/Global label', group: 0, run: () => C.startGlobal('') },
     { id: 'tool.port', label: 'Sheet port', hotkey: 'Alt+P', menuPath: 'Place/Port', group: 0, run: () => C.startPort('') },
     { id: 'tool.power', label: 'Power flag', hotkey: 'Shift+G', scope: 'editor', menuPath: 'Place/Power flag', group: 0, run: () => C.startPower('VCC', 'bar') },
@@ -125,6 +134,8 @@ export function registerCoreCommands() {
     { id: 'analysis.rerun', label: 'Run last analysis again', hotkey: 'Ctrl+F5', menuPath: 'Analysis/Rerun', group: 1, run: () => { runCurrentAnalysis(); if (viewMode.value === 'schematic') viewMode.value = 'split'; } },
     // Tools
     { id: 'tools.wizard', label: 'Part Wizard…', hotkey: 'Ctrl+Shift+N', menuPath: 'Tools/Part Wizard', group: 0, run: () => openDialog('wizard') },
+    { id: 'tools.symbolEditor', label: 'Symbol editor…', hotkey: 'Ctrl+Alt+B', menuPath: 'Tools/Symbol editor', group: 0, run: () => { openSymbolEditorFor(); } },
+    { id: 'tools.myParts', label: 'My parts (library)', hotkey: 'Ctrl+Alt+M', menuPath: 'Tools/My parts', group: 0, run: showMyParts },
     { id: 'tools.search', label: 'Search models and parts', hotkey: '/', menuPath: 'Tools/Search', group: 0, run: () => { document.querySelector<HTMLInputElement>('#lib-search')?.focus(); } },
     { id: 'tools.aiDemo', label: 'Simulate an AI agent session (demo)', hotkey: 'Ctrl+Alt+I', menuPath: 'Tools/AI demo', group: 1, run: aiDemo },
     { id: 'tools.clearActivity', label: 'Clear activity log', hotkey: 'Ctrl+Alt+L', menuPath: 'Tools/Clear activity', group: 1, run: () => { activity.value = []; } },
