@@ -103,6 +103,8 @@ Pin roles come from the vendor comment ladder above the `.subckt` (`* non-invert
 
 Fits use `bs-parts quick_model` (the same code as the Quick tab): op-amp (gbw, slew, avol, vos, rail headroom, iq, rout), comparator (tpd), diode (vf at 10/100 mA, vbr), MOSFET (vth at 250 µA, Rds(on) at Vgs = 10 V), BJT (hFE, Vbe at 1 mA, Early voltage), JFET (Idss, Vgs(off)). Regulators and references set `reg` / `vref` params directly.
 
+The UI applies these records (`ui/src/panels/library/fits.ts`): placing a catalog model from the library or the command palette, and Assign model, merge `params` (and `pinmap`; the record's `type` / `variant` when placing) into the part next to `model`, `lib`, `libSource` and `modelId`, so the live view runs the vendor model's behaviour rather than the generic defaults. Values from a `.bspart` win over the record; `accurate-only` records add nothing. The fit file of a kind loads lazily (prefetched when the library lists that kind; placement waits for it otherwise). The agent's `add_part` with `p.modelId` gets the same values (given values win), and the KiCad / EasyEDA import gives typed parts that name a project model (`p.model` + `p.lib`) the record of the best-ranked catalog model of that name for the live view (an `I_MODEL_FIT` note in the import report; Simulate keeps using the project's file).
+
 ## Accurate Simulate
 
 `bs_models::accurate::prepare_accurate(&Circuit, base_dir) -> (netlist, warnings)`. It exports the circuit with `bs_engine::export::to_spice`. Every part with `p.model` + `p.lib` (path, absolute or relative to `base_dir`), or with `p.modelId` (catalog id), is replaced:

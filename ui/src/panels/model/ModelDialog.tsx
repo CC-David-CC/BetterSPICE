@@ -1,8 +1,8 @@
 // Assign model dialog: Library (compatible models), Quick model (datasheet basics -> fitted params), Advanced (raw params).
 import { signal } from '@preact/signals';
 import { useEffect, useMemo, useState } from 'preact/hooks';
-import { closeDialog, openDialog, showToast, logActivity } from '@/state/ui';
-import { doc, applyOps, setParam, type Part } from '@/shell/adapters';
+import { closeDialog, openDialog, showToast, logActivity, activeTool } from '@/state/ui';
+import { doc, applyOps, setParam, editor, type Part } from '@/shell/adapters';
 import { assignModel } from '@/state/circuit';
 import { eng, parseEng } from '@/shell/format';
 import { EngInput } from '@/shell/EngInput';
@@ -11,6 +11,7 @@ import { downloadText } from '@/shell/files';
 import * as D from '@/agent/desktop';
 import { CATALOG } from '@/editor';
 import { models, partDocs, loadCatalog, ensureKinds, ensureAll, kindsForType, type Model } from '@/panels/library/catalog';
+import { fitOf, loadFit, placeAs } from '@/panels/library/fits';
 import { VirtualList } from '@/panels/library/VirtualList';
 import { PARAMS, TYPE_NAME, type ParamDef } from '@/panels/inspector/params';
 import { QUICK, kindOf, quickModel, fieldsFromBspart, fitLocal, bspartElectrical, BSPART_KIND, type QuickKind } from './quick';
@@ -42,13 +43,21 @@ function specRows(m: Model): [string, string][] {
     }
     if (j.package?.name) rows.push(['Package', `${j.package.name}${j.package.pins ? ` · ${j.package.pins.length} pins` : ''}`]);
   } else if (m.file) rows.push(['File', m.file]);
+  const fit = fitOf(m);
+  if (fit) rows.push(['Live view', fit.class === 'exact' ? 'Vendor model card, exact' : 'Fitted from the vendor model']);
   return rows;
 }
 
-/** The parameters a part gets with model `m`: the library file (so Simulate loads the vendor model), the values fitted from
- *  a .bspart, and its pin map. Used by the dialog and by placing a model straight from the library. */
+/** The parameters a part gets with model `m`: the library file (so Simulate loads the vendor model), the live-view values
+ *  fitted from the vendor model (model-params, when its kind is loaded: see loadFit / placementOf), the values fitted
+ *  from a .bspart (these win), and the pin map. Used by the dialog and by placing a model straight from the library. */
 export function modelParams(part: Pick<Part, 'type' | 'variant' | 'p'>, m: Model): Record<string, unknown> {
   const params: Record<string, unknown> = {};
+  const fit = fitOf(m);
+  if (fit && fit.type === part.type) {
+    Object.assign(params, fit.params);
+    if (Array.isArray(fit.pinmap)) params.pinmap = fit.pinmap;
+  }
   const j = partDocs.get(m.mpn);
   const kind = kindOf(part);
   if (j && kind) Object.assign(params, fitLocal(kind, { ...Object.fromEntries(QUICK[kind].map(f => [f.key, f.def])), ...fieldsFromBspart(j, kind) }));
@@ -58,14 +67,29 @@ export function modelParams(part: Pick<Part, 'type' | 'variant' | 'p'>, m: Model
     params.pinmap = map;
   }
   // lib is relative to the model's catalog source root (LTspice library, library/raw, KiCad); the simulator resolves it there
-  if (m.file && m.dialect !== 'BSPART') { params.lib = m.file; if ((m as any).source) params.libSource = (m as any).source; if ((m as any).id) params.modelId = (m as any).id; }
+  if (m.file && m.dialect !== 'BSPART') { params.lib = m.file; if (m.source) params.libSource = m.source; if (m.id) params.modelId = m.id; }
   return params;
 }
 
+/** Type, variant and parameters to place catalog model `m` with, after loading its live-view fit. */
+export async function placementOf(m: Model): Promise<{ type: string; variant?: string; params: Record<string, unknown> }> {
+  const { type, variant } = placeAs(m, await loadFit(m));
+  return { type, variant, params: modelParams({ type, variant, p: {} }, m) };
+}
+
+/** Place a library model: waits for its fit (normally prefetched with the list), then starts placing. */
+export async function placeModel(m: Model) {
+  const { type, variant, params } = await placementOf(m);
+  activeTool.value = 'place';
+  editor.place(type, variant, m.mpn, params);
+}
+
 /** Assigns through circuit.assignModel (one undo step; wires follow pins when the variant changes). */
-function assign(part: Part, m: Model) {
+async function assign(part: Part, m: Model) {
+  const fit = await loadFit(m);
   const params = modelParams(part, m);
-  const variant = m.variant && m.variant !== part.variant && CATALOG[part.type]?.variants?.some(v => v.id === m.variant) ? m.variant : undefined;
+  const want = fit?.type === part.type && fit.variant ? fit.variant : m.variant;
+  const variant = want && want !== part.variant && CATALOG[part.type]?.variants?.some(v => v.id === want) ? want : undefined;
   assignModel(part.id, m.mpn, { variant, params });
   showToast(`${m.mpn} assigned to ${part.id}`);
 }

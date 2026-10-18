@@ -240,7 +240,17 @@ const methods: Record<string, (p: Json, author: string) => Json | Promise<Json>>
     return { saved: true, path };
   },
   apply: (p, a) => applyAs(p.ops, a),
-  add_part: (p, a) => applyAs([{ op: 'add', part: withoutAuthor(p) }], a),
+  async add_part(p, a) {
+    const part = withoutAuthor(p);
+    // a catalog model id brings the live-view values fitted from that vendor model, as placing it from the library does
+    // (values given in p win)
+    if (part.p && typeof part.p.modelId === 'string' && typeof part.type === 'string') {
+      const { fitById } = await import('../panels/library/catalog');
+      const f = await fitById(part.type, part.p.modelId);
+      if (f) part.p = { ...f.params, ...(Array.isArray(f.pinmap) ? { pinmap: f.pinmap } : {}), ...part.p };
+    }
+    return applyAs([{ op: 'add', part }], a);
+  },
   add_wire: (p, a) => applyAs([{ op: 'wire', a: needPt(p.a, 'a'), b: needPt(p.b, 'b'), via: p.via }], a),
   set_param: (p, a) => applyAs([{ op: 'set', id: need(p.id, 'id'), key: need(p.key, 'key'), value: p.value }], a),
   delete: (p, a) => applyAs([{ op: 'del', ids: need(p.ids, 'ids') }], a),

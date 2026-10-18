@@ -85,7 +85,7 @@ Requests are JSON-RPC 2.0. Params are objects. MCP tools have the same names and
 | `get_circuit` | | `{path, dirty, doc, selection, view: {zoom, center}}` (headless: `{path, circuit: {counts, parts, wires (with ids), labels, probes, sim}}`) |
 | `save_circuit` | `{path?}` | `{saved, path}` |
 | `apply` | `{ops: Op[]}` | `{applied, summary, added: ids}`; an invalid op rejects the whole batch with a message naming it |
-| `add_part` | the `add` op's `part` fields | as `apply` |
+| `add_part` | the `add` op's `part` fields | as `apply`; with `p.modelId` (a catalog id) the part also gets that model's live-view values from `model-params` (values given in `p` win) |
 | `add_wire` | `{a, b, via?}` | as `apply` |
 | `set_param` | `{id, key, value}` | as `apply` |
 | `delete` | `{ids}` | as `apply` |

@@ -91,7 +91,32 @@ export async function importFile(src: File | ImportSource, options: ImportOption
     }
   }
   if (!raw || typeof raw !== 'object' || !raw.doc) throw fail(name, 'the importer returned no circuit.');
-  return { doc: raw.doc, name: raw.doc?.name || stem(name), report: raw.report || {}, diags: raw.diags || [] };
+  const report = raw.report || {};
+  await applyCatalogFits(raw.doc, report).catch(() => { /* the catalog is optional: parts keep the generic values */ });
+  return { doc: raw.doc, name: raw.doc?.name || stem(name), report, diags: raw.diags || [] };
+}
+
+/** Typed parts (op-amp, diode, ...) that name a vendor model from the project (p.model + p.lib) get the live-view
+ *  values fitted from the catalog model of that name, so the live view behaves like it; Simulate keeps using the
+ *  project's model file. Values the importer set from the project's simulation fields win. */
+async function applyCatalogFits(doc: any, report: ImportResult['report']) {
+  const parts: any[] = [];
+  const walk = (d: any) => { for (const p of d?.parts || []) parts.push(p); for (const sh of d?.sheets || []) walk(sh.doc); };
+  walk(doc);
+  const todo = parts.filter(p => p.type !== 'subckt' && typeof p.p?.model === 'string' && p.p.model && p.p.lib && !p.p.modelId);
+  if (!todo.length) return;
+  const { fitByMpn } = await import('../panels/library/catalog');
+  const notes: string[] = [];
+  for (const p of todo) {
+    const hit = await fitByMpn(p.type, p.p.model);
+    if (!hit) continue;
+    p.p = { ...hit.fit.params, ...p.p };
+    notes.push(`${p.id} (${p.p.model})`);
+  }
+  if (notes.length) {
+    const warnings = Array.isArray(report.warnings) ? report.warnings : (report.warnings = []);
+    warnings.push({ severity: 'info', code: 'I_MODEL_FIT', message: `Live view uses the values fitted from the catalog model of the same name for ${notes.join(', ')}; Simulate uses the project's model files.`, parts: todo.filter(p => notes.some(n => n.startsWith(p.id + ' '))).map(p => p.id) });
+  }
 }
 
 export default importFile;

@@ -13,7 +13,7 @@ import { families, loadTaxonomy, shardKinds, partInfo, LEVEL_LABEL, type Family,
 import { VirtualList } from './VirtualList';
 import { examples, openExample, type ExampleEntry } from '@/panels/examples/data';
 import { MyPartsBody, placeLibraryItem } from './MyParts';
-import { modelParams } from '@/panels/model/ModelDialog';
+import { placeModel } from '@/panels/model/ModelDialog';
 import { onEngineCaps, probeSimulates } from '@/engine/wasm';
 import { placePartPins, CATALOG } from '@/editor/symbols/index';
 import { userParts, userPartSvg, type UserPart } from '@/editor/userlib';
@@ -41,7 +41,6 @@ function placePart(p: TaxPart) {
   activeTool.value = 'place'; editor.place(p.type, p.variant);
 }
 // the part gets what Assign model would give it (library file for Simulate, fitted values, pin map), not just a name
-function placeModel(m: Model) { activeTool.value = 'place'; editor.place(m.type, m.variant, m.mpn, modelParams({ type: m.type, variant: m.variant, p: {} }, m)); }
 const fmtCount = (n: number) => n.toLocaleString('en-US');
 
 /** Active hotkey of a part type (from the command registry), so the tree only shows keys that really work. */
@@ -75,7 +74,7 @@ function VariantGrid({ sub }: { sub: Subcategory }) {
 function ModelRow({ m }: { m: Model }) {
   const st = m.status === 'ok' ? 'Verified' : m.status === 'enc' ? 'Encrypted, runs in ngspice only' : 'Converted from another dialect';
   return (
-    <button class="mrow" title={`Place ${m.mpn}`} onClick={() => placeModel(m)}>
+    <button class="mrow" title={`Place ${m.mpn}`} onClick={() => { void placeModel(m); }}>
       <b>{m.mpn}</b><span class="d">{m.desc}{m.mfr ? ' · ' + m.mfr : ''}</span>
       <em class="tag">{m.dialect}</em><i class={'st ' + m.status} title={st} aria-label={st} />
     </button>

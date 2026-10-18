@@ -2,6 +2,7 @@
 import { signal, computed } from '@preact/signals';
 import sample from '@/shell/samples/models.json';
 import { CATEGORIES } from './categories';
+import { ensureFits, fitOf, loadFit, type Fit } from './fits';
 
 export interface Model {
   mpn: string; desc: string; mfr: string; dialect: string;
@@ -14,6 +15,8 @@ export interface Model {
   ci: number;
   /** catalog kind (nmos, diode, zener, regulator, …) used by the taxonomy */
   kind: string;
+  /** catalog id (model-params / model-status key, Simulate's modelId) and source root of `file` */
+  id?: string; source?: string;
 }
 
 type Raw = Record<string, unknown>;
@@ -40,7 +43,7 @@ export function normalise(r: Raw): Model {
   const status = (s === 'enc' || s === 'encrypted' ? 'enc' : s === 'cv' || s === 'converted' ? 'cv' : 'ok') as Model['status'];
   const ci = catIndex.get(cat) ?? catIndex.get(typeToCat[type] ?? '') ?? -1;
   const kind = str(r.kind) || TYPE_KIND[`${type}|${str(r.variant)}`] || TYPE_KIND[type] || cat;
-  return { mpn, desc, mfr, dialect, status, cat, type, kind, variant: str(r.variant) || undefined, file: str(r.file) || undefined, ci, hay: `${mpn} ${desc} ${mfr} ${dialect} ${cat}`.toLowerCase() };
+  return { mpn, desc, mfr, dialect, status, cat, type, kind, variant: str(r.variant) || undefined, file: str(r.file) || undefined, id: str(r.id) || undefined, source: str(r.source) || undefined, ci, hay: `${mpn} ${desc} ${mfr} ${dialect} ${cat}`.toLowerCase() };
 }
 
 export const models = signal<Model[]>((sample as Raw[]).map(normalise));
@@ -98,13 +101,15 @@ function fromCatalog(r: Raw, kind: string): Model {
   let d0 = str(r.description).replace(/SYM=\S+/g, '').replace(/[|*=_#~]{2,}/g, ' ').trim();
   if (!/[a-z]{3}/i.test(d0)) d0 = '';
   return normalise({ kind, mpn: r.mpn, desc: (d0 || (str(r.type).startsWith('model:') ? `${str(r.type).slice(6)} model` : 'Subcircuit')) + pins, mfr: r.manufacturer ?? '',
-    dialect: DIALECT[d] ?? (d || 'SPICE'), status: r.encrypted ? 'enc' : d === 'generic' ? 'ok' : 'cv', cat: k[0], type: k[1], variant: k[2], file: r.file });
+    dialect: DIALECT[d] ?? (d || 'SPICE'), status: r.encrypted ? 'enc' : d === 'generic' ? 'ok' : 'cv', cat: k[0], type: k[1], variant: k[2], file: r.file, id: r.id, source: r.source });
 }
 
-/** Load the shard files of these catalog kinds (no-op when already loaded or no catalog). */
-export function ensureKinds(kinds: string[]): Promise<void> {
+/** Load the shard files of these catalog kinds (no-op when already loaded or no catalog), and start loading their
+ *  live-view fits so placing a listed model does not wait (search-everything skips that: ~35 MB of fits). */
+export function ensureKinds(kinds: string[], prefetchFits = true): Promise<void> {
   const idx = catalogIndex.peek();
   if (!idx) return Promise.resolve();
+  if (prefetchFits) for (const k of kinds) if (idx.files[k]) void ensureFits(k);
   return Promise.all(kinds.filter(k => idx.files[k] && !loadedKinds.has(k)).map(k => {
     let p = loadingKinds.get(k);
     if (!p) {
@@ -132,7 +137,7 @@ export async function ensureAll() {
   const kinds = Object.keys(idx.files).filter(k => !loadedKinds.has(k));
   if (!kinds.length) return;
   catalogLoading.value = { done: 0, total: kinds.length };
-  for (const k of kinds) { await ensureKinds([k]); catalogLoading.value = { done: (catalogLoading.peek()?.done ?? 0) + 1, total: kinds.length }; }
+  for (const k of kinds) { await ensureKinds([k], false); catalogLoading.value = { done: (catalogLoading.peek()?.done ?? 0) + 1, total: kinds.length }; }
   catalogLoading.value = null;
 }
 
@@ -232,4 +237,31 @@ export function filterModels(q: string, scope: number | string[] | null, active:
     out.sort((a, b) => Number(!a.mpn.toLowerCase().startsWith(t0)) - Number(!b.mpn.toLowerCase().startsWith(t0)));
   }
   return out;
+}
+
+// ---------- live-view fits for parts that name a catalog model without being placed from the library ----------
+/** The fit of catalog id `id` for a part of device type `type` (agent add_part with p.modelId). Loads only fit files. */
+export async function fitById(type: string, id: string): Promise<Fit | undefined> {
+  for (const k of kindsForType(type)) {
+    await ensureFits(k);
+    const f = fitOf({ kind: k, id });
+    if (f) return f.type === type ? f : undefined;
+  }
+  return undefined;
+}
+
+/** The fit of the best-ranked catalog model named `mpn` for device type `type` (imported parts that carry a model
+ *  name and the project's own model file). Loads the type's catalog shards. */
+export async function fitByMpn(type: string, mpn: string): Promise<{ model: Model; fit: Fit } | undefined> {
+  await loadCatalog();
+  const kinds = kindsForType(type);
+  if (!kinds.length || !mpn) return undefined;
+  await ensureKinds(kinds, false);
+  const want = mpn.toLowerCase();
+  for (const m of models.peek()) {
+    if (m.mpn.toLowerCase() !== want || !kinds.includes(m.kind)) continue;
+    const fit = await loadFit(m);
+    if (fit && fit.type === type) return { model: m, fit };
+  }
+  return undefined;
 }

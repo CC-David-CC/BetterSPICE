@@ -440,6 +440,43 @@ try {
     await key('Escape');
   });
 
+  /* ---------------------------------------------------------- catalog model placement applies the vendor model's fit */
+  await run('catalog model fit', async () => {
+    await boot();
+    let [x, y] = await scr(30, 24); await page.mouse.click(x, y); await key('Escape');
+    await page.click('#lib-search'); await page.type('#lib-search', 'TLV9062');
+    await page.waitForSelector('.lib .mrow[title="Place TLV9062"]', { timeout: 60000 });
+    await page.click('.lib .mrow[title="Place TLV9062"]');
+    await page.waitForFunction(() => window.__bsState.C.tool.peek().kind === 'place', { timeout: 30000 });
+    [x, y] = await scr(44, 26); await page.mouse.move(x, y); await sleep(50); await page.mouse.click(x, y); await key('Escape');
+    const p = await ev(() => { const d = window.__bsState.C.doc.peek(); const q = d.parts[d.parts.length - 1]; return { id: q.id, type: q.type, variant: q.variant, ...q.p }; });
+    check('Library: placing TLV9062 applies the fitted vendor values (gbw ≈ 9.9 MHz, slew ≈ 4.5 V/µs) and the catalog id',
+      p.type === 'opamp' && p.model === 'TLV9062' && Math.abs(p.gbw - 9.9028e6) < 1e4 && Math.abs(p.slew - 4.52158e6) < 1e4 && p.modelId === '03f50a185a153652' && Array.isArray(p.pinmap), JSON.stringify(p));
+    await ev(id => window.__bsState.C.select([id]), p.id); await sleep(200);
+    const gbwField = await ev(() => document.getElementById('f-gbw')?.value ?? '');
+    check('Inspector shows the fitted gain-bandwidth of TLV9062', /^9\.9\d*\D*MHz$/.test(gbwField), `gbw field "${gbwField}"`);
+    // the live engine runs those values: a 0 → 2 V step on a unity follower slews at 4.5 V/µs instead of the generic 1 V/µs
+    const ramp = await ev(async fit => {
+      const { C, S } = window.__bsState;
+      const out = [];
+      for (const op of [fit, {}]) {
+        C.openDoc({ bsc: 1, name: 'slew', sim: { dt: 1e-8, speed: 1e-6, vRange: 5 }, parts: [
+          { id: 'GND1', type: 'gnd', pins: [[2, 17]] },
+          { id: 'V1', type: 'vpulse', pins: [[2, 10], [2, 16]], p: { v1: 0, v2: 2, delay: 1e-6, rise: 1e-9, fall: 1e-9, width: 5e-6, period: 1e-5 } },
+          { id: 'U1', type: 'opamp', variant: '3pin', pins: [[8, 10], [8, 12], [14, 11]], p: op },
+          { id: 'RL', type: 'res', pins: [[16, 11], [16, 16]], p: { r: 10000 } }],
+          wires: [[2, 16, 2, 17], [2, 10, 8, 10], [14, 11, 16, 11], [14, 11, 14, 13], [14, 13, 8, 13], [8, 13, 8, 12], [2, 16, 16, 16]], labels: [], probes: [] });
+        S.pause(); await S.settled();
+        for (let k = 0; k < 400 && S.time.peek() < 1.3e-6; k++) await S.step(5);
+        out.push({ t: S.time.peek(), v: S.partReading('RL')?.v ?? NaN });
+      }
+      return out;
+    }, { gain: p.gain, gbw: p.gbw, slew: p.slew, vos: p.vos, rail: p.rail, iq: p.iq, rout: p.rout });
+    const [fitted, generic] = ramp;
+    check('live engine: the fitted TLV9062 follower slews ~4× faster than the generic op-amp 300 ns after a 2 V step',
+      fitted.v > 0.9 && generic.v < 0.5 && fitted.v > 2.5 * generic.v, JSON.stringify(ramp));
+  });
+
   /* ---------------------------------------------------------- UX: the status bar names the active tool and how to leave it */
   await run('tool hint', async () => {
     await boot();
