@@ -29,6 +29,11 @@ fn boost_3v7_to_5v() {
     let w = analysis::tran(&c, 4e-3, 1e-6).unwrap();
     let avg = avg_between(&w, "V(out)", 3.5e-3, 4e-3);
     assert!(close(avg, 5.0, 3e-2), "{avg}");
+    // peak current mode: the switch current at turn-off equals the cycle's peak, about the
+    // average inductor current (0.1 A x 5 / 3.7) plus half the ripple; never near ilim (4 A)
+    let ipk = w.t.iter().zip(wave(&w, "I(L1)")).filter(|(t, _)| **t > 3.5e-3).map(|(_, i)| *i).fold(0.0, f64::max);
+    let iavg = avg_between(&w, "I(L1)", 3.5e-3, 4e-3);
+    assert!(iavg > 0.12 && iavg < 0.16 && ipk > iavg && ipk < 0.6, "{iavg} {ipk}");
 }
 
 fn tp4056(vbat: f64, rprog: f64) -> OpResult {

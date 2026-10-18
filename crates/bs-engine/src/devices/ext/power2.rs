@@ -24,7 +24,7 @@ fn idx(p: &Part, n: &str) -> usize {
 
 pub fn specs(kind: &str) -> Option<Vec<Spec>> {
     Some(match kind {
-        "boostic" => vec![gt0("vref"), gt0("fsw"), gt0("ilim"), gt0("ron"), range("dmax", 0.05, 0.98), ge0("ss_time")],
+        "boostic" => vec![gt0("vref"), gt0("fsw"), gt0("ilim"), gt0("ron"), range("dmax", 0.05, 0.98), ge0("ss_time"), ge0("slope")],
         "charger" => vec![gt0("vfloat"), gt0("k_prog"), range("i_term", 0.0, 1.0), gt0("v_trickle"), gt0("vin_min"), gt0("t_reg")],
         "batprot" => vec![gt0("v_oc"), gt0("v_od"), gt0("v_ocp"), ge0("t_oc"), ge0("t_od"), ge0("t_ocp"), gt0("v_sc")],
         "psu_module" => vec![any("vout"), gt0("pout"), range("eff", 0.05, 1.0), ge0("vin_min"), gt0("vin_max"), gt0("rout"), ge0("ripple"), gt0("fsw")],
@@ -85,6 +85,10 @@ pub struct BoostIc {
     integ: f64,
     duty: f64,
     sw_on: bool,
+    /// peak current command (A) of this cycle, slope compensation (A/s), switch-on time
+    icmd: f64,
+    slope: f64,
+    t_on: f64,
 }
 
 impl BoostIc {
@@ -118,10 +122,19 @@ impl BoostIc {
             integ: 0.0,
             duty: 0.0,
             sw_on: false,
+            icmd: 0.0,
+            slope: p.num("slope", 0.3 * p.num("ilim", 4.0) * p.num("fsw", 1.2e6)),
+            t_on: 0.0,
         }))
     }
     fn v(&self, x: &[f64], pin: usize) -> f64 {
         x[self.nets[pin]] - x[self.nets[self.gnd]]
+    }
+    /// Peak current comparator: switch current against the command minus the slope ramp,
+    /// after 60 ns of leading-edge blanking.
+    fn peak(&self, x: &[f64], t: f64) -> bool {
+        let i = self.lo.current_at(x, t);
+        i > self.ilim || t > self.t_on + 6e-8 && i > self.icmd - self.slope * (t - self.t_on)
     }
     fn enabled(&self, x: &[f64]) -> bool {
         self.v(x, self.en) > 1.2 && self.v(x, self.vin) > 2.0
@@ -162,8 +175,8 @@ impl Device for BoostIc {
         if a.dc {
             return false;
         }
-        // peak current limit while the switch is on
-        (self.sw_on && self.lo.current_at(a.x, a.t) > self.ilim) || self.enabled(a.x) != self.on
+        // peak current mode: the switch opens when its current reaches the command
+        (self.sw_on && self.peak(a.x, a.t)) || self.enabled(a.x) != self.on
     }
     fn accept(&mut self, a: &AcceptCtx) -> bool {
         let t = a.t;
@@ -190,21 +203,24 @@ impl Device for BoostIc {
         }
         let eps = 1e-15 + t * 1e-13;
         if self.on && t >= self.t_cycle - eps {
-            // new cycle: duty from a PI loop on FB (sampled once per cycle)
+            // new cycle: peak current command from a PI loop on FB (sampled once per cycle),
+            // the switch opens at the command (peak current mode) or at dmax
             let vr = self.vref * ((t - self.t_en) / self.ss.max(1e-12)).clamp(0.0, 1.0);
             let e = vr - self.v(a.x, self.fb);
-            self.integ = (self.integ + e * self.period / 2e-4).clamp(0.0, self.dmax);
-            self.duty = (0.3 * e + self.integ).clamp(0.0, self.dmax);
+            self.integ = (self.integ + e * self.ilim * self.period / 1e-4).clamp(0.0, self.ilim);
+            self.icmd = (2.0 * self.ilim * e + self.integ).clamp(0.0, self.ilim);
             self.t_cycle = t + self.period;
-            if self.duty > 1e-3 {
-                self.t_off = t + self.duty * self.period;
+            if self.icmd > 1e-3 * self.ilim {
+                self.t_off = t + self.dmax * self.period;
+                self.t_on = t;
                 self.set_sw(t, true);
             } else {
                 self.t_off = f64::INFINITY;
             }
             ch = true;
         }
-        if self.sw_on && (t >= self.t_off - eps || self.lo.current_at(a.x, t) > self.ilim) {
+        if self.sw_on && (t >= self.t_off - eps || self.peak(a.x, t)) {
+            self.duty = ((t - self.t_on) / self.period).clamp(0.0, 1.0);
             self.t_off = f64::INFINITY;
             self.set_sw(t, false);
             ch = true;
@@ -223,7 +239,7 @@ impl Device for BoostIc {
         if let Some(h) = &self.hi {
             b = b.min(h.next_breakpoint(t));
         }
-        for x in [self.t_cycle, self.t_off] {
+        for x in [self.t_cycle, self.t_off, self.t_on + 6e-8] {
             if x > t {
                 b = b.min(x);
             }
