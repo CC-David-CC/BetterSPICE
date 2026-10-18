@@ -1,0 +1,15 @@
+{
+ "note": "Exact frequency-domain line: an open stub is a short at lambda/4 (deep notch), a shorted stub an open (no loading).",
+ "analyses": [
+  {
+   "type": "op"
+  },
+  {
+   "type": "ac",
+   "source": "V1",
+   "fstart": 1000000.0,
+   "fstop": 1000000000.0,
+   "ppd": 50
+  }
+ ]
+}

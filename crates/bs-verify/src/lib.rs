@@ -43,6 +43,9 @@ pub const EXACT_TYPES: &[&str] = &[
     "res", "cap", "ind", "vdc", "vsin", "vpulse", "vpwl", "idc", "isin", "switch", "diode", "npn", "pnp", "nmos", "pmos", "njf", "pjf", "vcvs", "vccs", "xfmr",
     // exported with exact device equations too: led = diode with LED defaults, pot = two resistors
     "led", "pot",
+    // transmission lines: lossless = ngspice T, constant R/G = LTRA (our lumped-loss sections
+    // are compared with a per-circuit `tranTol`), geometry losses = the same ladder in ngspice
+    "tline", "tline_diff",
 ];
 
 /// Verification class of a device type: "exact", "approximate" or "none" (ground, labels).
@@ -71,6 +74,10 @@ pub struct Spec {
     /// Extra solver options applied to both simulators: `vntol`, `abstol`, `gmin`, `chgtol`, `trtol`
     /// (debugging a mismatch: does it scale with the tolerance?).
     pub options: std::collections::BTreeMap<String, f64>,
+    /// Transient tolerance as a fraction of the signal range (default 0.1 %): for a model
+    /// that is an approximation of the ngspice one by design (lumped-loss line vs LTRA).
+    #[serde(rename = "tranTol")]
+    pub tran_tol: Option<f64>,
 }
 
 #[derive(Clone, Debug, Serialize, Deserialize)]
@@ -389,6 +396,15 @@ thread_local! {
     static EXTRA: std::cell::RefCell<Vec<(String, f64)>> = const { std::cell::RefCell::new(Vec::new()) };
 }
 
+thread_local! {
+    /// Transient tolerance of the circuit being verified (`Spec::tran_tol`).
+    static TRAN_TOL: std::cell::Cell<f64> = const { std::cell::Cell::new(TRAN_FRAC) };
+}
+
+fn tran_frac() -> f64 {
+    TRAN_TOL.with(|t| t.get())
+}
+
 fn opts(reltol: f64) -> SimOptions {
     let mut o = SimOptions { reltol, ..SimOptions::default() };
     EXTRA.with(|e| {
@@ -506,6 +522,7 @@ pub fn verify_circuit(c: Circuit, spec: &Spec, file: &str) -> CircuitResult {
     r.netlist = bs_engine::export::to_spice(&c);
     let reltol = spec.reltol.unwrap_or(SUITE_RELTOL);
     EXTRA.with(|e| *e.borrow_mut() = spec.options.iter().map(|(k, v)| (k.clone(), *v)).collect());
+    TRAN_TOL.with(|t| t.set(spec.tran_tol.unwrap_or(TRAN_FRAC)));
     for a in &spec.analyses {
         let mut ar = run_analysis(&c, a, reltol, reltol, &spec.signals);
         if ar.error.is_none() && ar.signals.iter().any(|s| !s.pass) {
@@ -713,7 +730,7 @@ fn run_analysis(c: &Circuit, a: &AnalysisSpec, reltol: f64, ng_reltol: f64, defa
                 let (tol, detail, pass);
                 let mut edge: Option<EdgeCheck> = None;
                 if is_tran {
-                    tol = (TRAN_FRAC * st.range).max(abs_floor.max(OP_REL * st.max_ref));
+                    tol = (tran_frac() * st.range).max(abs_floor.max(OP_REL * st.max_ref));
                     let pointwise = st.max_abs <= tol;
                     edge = if pointwise { None } else { edge_check(c, *stop, &ours.t, &os.values, &ngx, &ngy, tol) };
                     pass = pointwise || edge.as_ref().map(|e| e.pass).unwrap_or(false);
@@ -723,7 +740,7 @@ fn run_analysis(c: &Circuit, a: &AnalysisSpec, reltol: f64, ng_reltol: f64, defa
                         bs_engine::diag::eng(st.at, "s"),
                         fmt(st.ours_at, unit),
                         fmt(st.ref_at, unit),
-                        100.0 * st.max_abs * TRAN_FRAC / tol,
+                        100.0 * st.max_abs * tran_frac() / tol,
                         fmt(st.range, unit),
                         fmt(tol, unit)
                     );
@@ -755,7 +772,7 @@ fn run_analysis(c: &Circuit, a: &AnalysisSpec, reltol: f64, ng_reltol: f64, defa
                     unit: unit.into(),
                     max_abs: st.max_abs,
                     // fraction of the effective range (the range, or the flat-signal floor tol / 0.1 %)
-                    secondary: if is_tran { st.max_abs * TRAN_FRAC / tol } else { st.max_abs / st.range.max(f64::MIN_POSITIVE) },
+                    secondary: if is_tran { st.max_abs * tran_frac() / tol } else { st.max_abs / st.range.max(f64::MIN_POSITIVE) },
                     rms: st.rms,
                     at: st.at,
                     ours_at: st.ours_at,
@@ -1444,7 +1461,7 @@ pub fn err_tol_text(kind: &str, sg: &SignalResult) -> (String, String) {
     }
     match kind {
         "op" => (format!("{} ({:.1e} rel)", fmt(sg.max_abs, &sg.unit), sg.secondary), format!("{} or 1e-6 rel", fmt(if sg.unit == "V" { OP_ABS_V } else { OP_ABS_I }, &sg.unit))),
-        "tran" => (format!("{} ({:.4} %)", fmt(sg.max_abs, &sg.unit), 100.0 * sg.secondary), format!("{} (0.1 %)", fmt(sg.tol, &sg.unit))),
+        "tran" => (format!("{} ({:.4} %)", fmt(sg.max_abs, &sg.unit), 100.0 * sg.secondary), format!("{} ({} %)", fmt(sg.tol, &sg.unit), if sg.max_abs > 0.0 && sg.secondary > 0.0 { format!("{:.3}", 100.0 * sg.secondary * sg.tol / sg.max_abs).trim_end_matches('0').trim_end_matches('.').to_string() } else { "0.1".into() })),
         "dc" => (fmt(sg.max_abs, &sg.unit), format!("{} or 1e-6 rel/pt", fmt(if sg.unit == "V" { OP_ABS_V } else { OP_ABS_I }, &sg.unit))),
         "ac" => (format!("{:.2e} dB / {:.2e} deg", sg.max_abs, sg.secondary), "0.01 dB / 0.1 deg".into()),
         _ => (fmt(sg.max_abs, &sg.unit), fmt(sg.tol, &sg.unit)),

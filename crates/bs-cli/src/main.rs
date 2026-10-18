@@ -30,6 +30,9 @@ USAGE
   bspice parts list [dir] | show <file.bspart|name> | validate <file.bspart|dir>... | new --template <kind> [-o file]
   bspice mcp                                 MCP server on stdio (for AI agents)
   bspice serve [--port 47800]                control-API relay for the browser UI (dev mode)
+  bspice tline-calc <variant> [--diff] [key=value ...] | <file.bsc> --part T1
+                                             transmission-line calculator: Z0, eps_eff, delay, R/L/C/G,
+                                             Zdiff / Zodd / Zeven (e.g. tline-calc microstrip w=3m h=1.6m er=4.5)
   bspice help
 
 Numbers accept SI suffixes: 10m, 1u, 4.7k, 1meg. Exit codes: 0 ok, 1 diagnostics with errors, 2 usage error.";
@@ -69,7 +72,7 @@ impl Args {
 }
 
 fn is_flag(name: &str) -> bool {
-    matches!(name, "quiet" | "q" | "pretty" | "help" | "h" | "warnings" | "failures" | "all")
+    matches!(name, "quiet" | "q" | "pretty" | "help" | "h" | "warnings" | "failures" | "all" | "diff")
 }
 
 fn usage_err(msg: &str) -> ExitCode {
@@ -123,6 +126,7 @@ fn main() -> ExitCode {
             ExitCode::SUCCESS
         }
         "report" => cmd_report(&args),
+        "tline-calc" => cmd_tline_calc(&args),
         "parts" => bs_cli::parts_cmd::run(&args.pos, &args.opts),
         "import" => import_cmd::run(&args.pos, &args.opts, &args.flags),
         "models" => bs_cli::models_cmd::run(&args.pos, &args.opts, &args.flags),
@@ -132,6 +136,48 @@ fn main() -> ExitCode {
             bs_cli::relay::serve(port)
         }
         other => usage_err(&format!("unknown command `{other}`")),
+    }
+}
+
+/// `bspice tline-calc microstrip w=3m h=1.6m er=4.5 len=0.1` or `bspice tline-calc f.bsc --part T1`.
+fn cmd_tline_calc(args: &Args) -> ExitCode {
+    use bs_engine::devices::ext::tline_geom::calc;
+    let Some(first) = args.pos.first() else {
+        return usage_err("tline-calc needs a variant (ideal, microstrip, stripline, cpwg, wire, pair, coax, twisted) or a .bsc file");
+    };
+    let out = if first.ends_with(".bsc") {
+        let c = match bs_engine::load_path(Path::new(first)) {
+            Ok(c) => c,
+            Err(d) => {
+                for x in &d {
+                    print_diags(Some(first), &[DiagJson::error(&x.code.to_string(), x.message.clone(), x.fix.clone())]);
+                }
+                return ExitCode::from(1);
+            }
+        };
+        let id = args.opt(&["part", "p"]);
+        let Some(p) = c.parts.iter().find(|p| matches!(p.kind.as_str(), "tline" | "tline_diff") && id.is_none_or(|i| p.id == i)) else {
+            return usage_err("no tline / tline_diff part found (use --part <id>)");
+        };
+        calc(&p.kind, p.variant.as_deref(), &p.p)
+    } else {
+        let mut m = serde_json::Map::new();
+        let kv = args.pos[1..].iter().filter_map(|s| s.split_once('=')).map(|(k, v)| (k.to_string(), v.to_string()));
+        let opts = args.opts.iter().filter(|(k, _)| k != "diff").cloned();
+        for (k, v) in kv.chain(opts) {
+            match bs_engine::params::parse_value(&v) {
+                Some(x) => m.insert(k, json!(x)),
+                None => return usage_err(&format!("{k}={v} is not a number")),
+            };
+        }
+        let kind = if args.flags.iter().any(|f| f == "diff") || args.opt(&["diff"]).is_some() { "tline_diff" } else { "tline" };
+        calc(kind, Some(first), &m)
+    };
+    println!("{}", serde_json::to_string_pretty(&out).unwrap_or_default());
+    if out.ok {
+        ExitCode::SUCCESS
+    } else {
+        ExitCode::from(1)
     }
 }
 

@@ -27,6 +27,8 @@ PINS = {
     "nmos4": [(1, -2), (-2, 0), (1, 2), (2, 0)], "pmos4": [(1, -2), (-2, 0), (1, 2), (2, 0)],
     "opamp3": [(-3, 1), (-3, -1), (3, 0)],
     "pot": [(-2, 0), (2, 0), (0, -2)],
+    "tline": [(-3, -1), (-3, 1), (3, -1), (3, 1)],
+    "tline_diff": [(-3, -1), (-3, 1), (3, -1), (3, 1), (-2, 2), (2, 2)],
 }
 
 
@@ -403,6 +405,80 @@ def main():
     s.add("RL", "res", ["W", "0"], {"r": 4700})
     s.probe("V led", "A")
     s.write([op(), dc("V1", 0, 5, 0.05), tran(1e-3, 1e-6)], "LED (is 1e-18, n 1.9, rs 2) and pot (two resistors split at pos).")
+
+    # 27. transmission line: step into a 50 Ohm line with open, short, 25 Ohm and 100 Ohm loads
+    s = Sch("tline_step", "Line reflections: open, short, 25 / 100 Ohm", "1 V step through 50 Ohm into four 50 Ohm, 5 ns lines ending open, shorted, 25 Ohm and 100 Ohm.", cols=4)
+    s.add("V1", "vpulse", ["IN", "0"], {"v1": 0, "v2": 1, "delay": 2e-9, "rise": 5e-10, "fall": 5e-10, "width": 2e-8, "period": 1e-7})
+    for k, (tag, rl) in enumerate([("OPEN", 1e9), ("SHORT", 0.001), ("R25", 25), ("R100", 100)]):
+        s.add(f"RS{k}", "res", ["IN", f"A_{tag}"], {"r": 50})
+        s.add(f"T{k}", "tline", [f"A_{tag}", "0", f"B_{tag}", "0"], {"z0": 50, "td": 5e-9, "len": 1})
+        s.add(f"RL{k}", "res", [f"B_{tag}", "0"], {"r": rl})
+    s.probe("V near (open)", "A_OPEN").probe("V far (open)", "B_OPEN")
+    s.write([op(), tran(5e-8, 2e-11)], "Lossless line (ngspice T): incident 0.5 V, reflection coefficient (ZL - Z0)/(ZL + Z0) = +1, -1, -1/3, +1/3 seen one delay later at the far end and two delays later at the source.")
+
+    # 28. lossy line: constant R (LTRA in ngspice) vs the engine's lumped-loss sections
+    s = Sch("tline_lossy", "Lossy line vs LTRA", "1 V step through 50 Ohm into 20 m of 50 Ohm line with 0.5 Ohm/m (10 Ohm total) and a 100 Ohm load.")
+    s.add("V1", "vpulse", ["IN", "0"], {"v1": 0, "v2": 1, "delay": 5e-9, "rise": 1e-9, "fall": 1e-9, "width": 1e-6, "period": 2e-6})
+    s.add("RS", "res", ["IN", "A"], {"r": 50})
+    s.add("T1", "tline", ["A", "0", "B", "0"], {"z0": 50, "len": 20, "vf": 0.66, "r": 0.5})
+    s.add("RL", "res", ["B", "0"], {"r": 100})
+    s.probe("V near", "A").probe("V far", "B")
+    s.write([op(), tran(3.2e-7, 2e-10)], "Constant series R: ngspice LTRA (exact convolution) against the engine's lumped-loss Branin sections; DC exact, transient within tranTol.")
+    with open(os.path.join(OUT, "tline_lossy.verify.json"), encoding="utf-8") as f:
+        spec = json.load(f)
+    spec["tranTol"] = 0.02
+    with open(os.path.join(OUT, "tline_lossy.verify.json"), "w", encoding="utf-8", newline="\n") as f:
+        json.dump(spec, f, indent=1)
+        f.write("\n")
+
+    # 29. quarter-wave stubs, AC
+    s = Sch("tline_stub_ac", "Quarter-wave stubs (AC)", "50 Ohm source into a 50 Ohm load with an open 2.5 ns stub (notch at 100 MHz), and a second branch with a shorted 2.5 ns stub (no loading at 100 MHz).")
+    s.add("V1", "vsin", ["IN", "0"], {"amp": 1, "freq": 1e8})
+    s.add("RS", "res", ["IN", "A"], {"r": 50})
+    s.add("RL", "res", ["A", "0"], {"r": 50})
+    s.add("T1", "tline", ["A", "0", "OPEN", "0"], {"z0": 50, "td": 2.5e-9, "len": 0.5})
+    s.add("RO", "res", ["OPEN", "0"], {"r": 1e9})
+    s.add("RS2", "res", ["IN", "C"], {"r": 50})
+    s.add("RL2", "res", ["C", "0"], {"r": 50})
+    s.add("T2", "tline", ["C", "0", "SH", "0"], {"z0": 75, "td": 2.5e-9, "len": 0.5})
+    s.add("RSH", "res", ["SH", "0"], {"r": 0.01})
+    s.probe("V notch", "A").probe("V pole", "C")
+    s.write([op(), ac("V1", 1e6, 1e9, 50)], "Exact frequency-domain line: an open stub is a short at lambda/4 (deep notch), a shorted stub an open (no loading).")
+
+    # 30. coupled pair: modal decomposition (B / F sources + one T per mode in ngspice)
+    s = Sch("tline_diff", "Differential pair, modes", "Differential step with a common-mode part through 50 / 60 Ohm into a pair (Zodd 50, Zeven 75, unequal velocities) ending in 150 Ohm across and 100 / 30 Ohm to ground.", cols=4)
+    s.add("VP", "vpulse", ["SP", "0"], {"v1": 0, "v2": 1.3, "delay": 1e-9, "rise": 3e-10, "fall": 3e-10, "width": 2e-8, "period": 1e-7})
+    s.add("VN", "vpulse", ["SN", "0"], {"v1": 0, "v2": -0.7, "delay": 1e-9, "rise": 3e-10, "fall": 3e-10, "width": 2e-8, "period": 1e-7})
+    s.add("R1", "res", ["SP", "A1"], {"r": 50})
+    s.add("R2", "res", ["SN", "A2"], {"r": 60})
+    s.add("T1", "tline_diff", ["A1", "A2", "B1", "B2", "0", "0"], {"z0o": 50, "z0e": 75, "len": 1, "vfo": 0.55, "vfe": 0.5, "r": 0.5})
+    s.add("RT", "res", ["B1", "B2"], {"r": 150})
+    s.add("RG1", "res", ["B1", "0"], {"r": 100})
+    s.add("RG2", "res", ["B2", "0"], {"r": 30})
+    s.probe("V B1", "B1").probe("V B2", "B2")
+    s.write([op(), tran(4e-8, 2e-11)], "Even / odd modes with their own impedance and delay, mode conversion at the unbalanced far end, lumped conductor resistance (ngspice: modal T lines + B / F sources).")
+
+    # 30b. the same pair without loss in AC (the engine's AC uses the exact distributed lossy modes,
+    # the ngspice export lumps r at the ends, so AC is compared lossless)
+    s = Sch("tline_diff_ac", "Differential pair, modes (AC)", "Lossless coupled pair (Zodd 50, Zeven 75, vf 0.55 / 0.5) driven single-ended through 50 Ohm, unbalanced far-end terminations.", cols=4)
+    s.add("VP", "vsin", ["SP", "0"], {"amp": 1, "freq": 1e8})
+    s.add("R1", "res", ["SP", "A1"], {"r": 50})
+    s.add("R2", "res", ["A2", "0"], {"r": 60})
+    s.add("T1", "tline_diff", ["A1", "A2", "B1", "B2", "0", "0"], {"z0o": 50, "z0e": 75, "len": 1, "vfo": 0.55, "vfe": 0.5})
+    s.add("RT", "res", ["B1", "B2"], {"r": 150})
+    s.add("RG1", "res", ["B1", "0"], {"r": 100})
+    s.add("RG2", "res", ["B2", "0"], {"r": 30})
+    s.probe("V B1", "B1").probe("V B2", "B2")
+    s.write([op(), ac("VP", 1e6, 1e9, 20)], "Exact modal two-ports in AC: near- and far-end coupling of a pair with unequal mode velocities.")
+
+    # 31. PCB microstrip from geometry (skin / dielectric cells: the same ladder in ngspice)
+    s = Sch("tline_microstrip", "Microstrip from geometry", "30 cm of 3 mm microstrip on 1.6 mm FR4 (35 um copper, tan d 0.02) driven by a 1 ns edge through 25 Ohm into 5 pF.")
+    s.add("V1", "vpulse", ["IN", "0"], {"v1": 0, "v2": 3.3, "delay": 1e-9, "rise": 1e-9, "fall": 1e-9, "width": 2e-8, "period": 1e-7})
+    s.add("RS", "res", ["IN", "A"], {"r": 25})
+    s.add("T1", "tline", ["A", "0", "B", "0"], {"len": 0.3, "w": 3e-3, "h": 1.6e-3, "t": 35e-6, "er": 4.5, "tand": 0.02}, variant="microstrip")
+    s.add("CL", "cap", ["B", "0"], {"c": 5e-12})
+    s.probe("V far", "B")
+    s.write([op(), tran(3e-8, 2e-11)], "Geometry-mode line: Hammerstad-Jensen Z0 / delay with the conductor (R || L) and dielectric (R - C) loss cells, exported as the same ladder of T sections.")
 
     print("wrote", len([f for f in os.listdir(OUT) if f.endswith(".bsc")]), "circuits to", OUT)
 
