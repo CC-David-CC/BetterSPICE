@@ -34,17 +34,26 @@ function fileError(action: string, e: unknown) {
   }];
 }
 
+/** Load a circuit: into the empty start document, otherwise into a new tab (never over unsaved work); a file that is
+ *  already open is just shown. Same rule as opening a recent file. */
+function load(text: string, path: string): boolean {
+  const already = C.docs.peek().find(t => t.path && t.path.toLowerCase() === path.toLowerCase());
+  if (already) { C.switchTab(already.id); return true; }
+  const fresh = C.docs.peek().length === 1 && !C.dirty.peek() && !C.filePath.peek() && C.activity.peek().length === 0;
+  return fresh ? C.openDoc(text, path) : C.openTab(text, path) !== null;
+}
+
 /** Show an Open dialog and load the chosen .bsc. Resolves true when a circuit was opened. */
 export async function openFile(): Promise<boolean> {
   try {
     if (isDesktop()) {
       const r = await D.openFile('Open circuit', FILTERS);
       if (!r) return false;
-      return C.openDoc(r.text, r.path);
+      return load(r.text, r.path);
     }
     const f = await pick('.bsc,.json,application/json');
     if (!f) return false;
-    return C.openDoc(await f.text(), f.name);
+    return load(await f.text(), f.name);
   } catch (e) { fileError('Open', e); return false; }
 }
 
