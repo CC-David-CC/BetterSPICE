@@ -12,8 +12,8 @@ import { readText } from '../agent/desktop';
 import { applyOp, wireId, labelId, isWireId, parseWireId } from './docops';
 import { layoutExtras, drawGraphics, drawConnectors, drawBuses, hitExtras, type ExtraTheme } from './extras';
 import { pathPrefix } from './flatten';
-import { CanvasPen, CATALOG, drawSymbol, ledRgb, placePartPins, type CanvasTheme } from './symbols/index';
-import { buildGeometry, partGeom, distSeg, partsInView, wiresNear, G, LABEL_LINE, type Geometry, type PartGeom, type Rect } from './geometry';
+import { CanvasPen, CATALOG, drawSymbol, ledRgb, placePartPins, useDocSymbols, type CanvasTheme } from './symbols/index';
+import { buildGeometry, partGeom, partGeomCached, obstacles, distSeg, partsInView, wiresNear, G, LABEL_LINE, type Geometry, type PartGeom, type Rect } from './geometry';
 
 import { hotkeysEnabled, uiRequest, reducedMotion } from './signals';
 import { Minimap } from './minimap';
@@ -273,7 +273,7 @@ export class Editor {
     const d = C.doc.peek();
     if (this.geoDoc !== d || !this.geo) {
       this.ctx.save(); this.ctx.setTransform(1, 0, 0, 1, 0, 0);
-      this.geo = buildGeometry(d, this.measure);
+      this.geo = buildGeometry(d, this.measure, this.geo);
       this.ctx.restore();
       this.geoDoc = d;
       if (this.wirePos.length !== d.wires.length) this.wirePos = new Float64Array(d.wires.length);
@@ -730,11 +730,10 @@ export class Editor {
     const ctx = this.ctx, T = this.theme;
     this.probeHits = [];
     if (!doc.probes.length) return;
+    // fixed obstacles come from a cached spatial hash; tags placed in this pass are few and checked directly
+    const fixedObst = obstacles(geo === mainGeo ? mainGeo : geo);
     const obst: Rect[] = [];
-    for (const g of geo.parts) obst.push(g.box);
-    for (const l of mainGeo.labels.values()) obst.push([l.x, l.y, l.x + l.w, l.y + l.h]);
-    for (const n of geo.netLabels) obst.push([n.x, n.y, n.x + n.w, n.y + n.h]);
-    const free = (r: Rect) => !obst.some(o => o[0] < r[2] && o[2] > r[0] && o[1] < r[3] && o[3] > r[1]);
+    const free = (r: Rect) => !fixedObst.hits(r) && !obst.some(o => o[0] < r[2] && o[2] > r[0] && o[1] < r[3] && o[3] > r[1]);
     ctx.font = `600 10px ${T.font}`;
     doc.probes.forEach((p, j) => {
       const col = T.tr[j % T.tr.length];
@@ -776,12 +775,8 @@ export class Editor {
     this.diagHits = [];
     // obstacles for code tags: part bodies, labels, net labels, earlier tags
     const obst: Rect[] = [];
-    if (diags.length || C.highlights.peek()) {
-      for (const g of geo.parts) obst.push(g.box);
-      for (const l of this.ensureGeo().labels.values()) obst.push([l.x, l.y, l.x + l.w, l.y + l.h]);
-      for (const n of geo.netLabels) obst.push([n.x, n.y, n.x + n.w, n.y + n.h]);
-    }
-    const free = (r: Rect) => !obst.some(o => o[0] < r[2] && o[2] > r[0] && o[1] < r[3] && o[3] > r[1]);
+    const fixedObst = diags.length || C.highlights.peek() ? obstacles(geo) : null;
+    const free = (r: Rect) => !(fixedObst && fixedObst.hits(r)) && !obst.some(o => o[0] < r[2] && o[2] > r[0] && o[1] < r[3] && o[3] > r[1]);
     const tag = (u: Rect, code: string, col: string, dg: Diag | null) => {
       ctx.font = `700 9px ${T.font}`;
       const tw = Math.ceil(ctx.measureText(code).width) + 8, th = 13;
@@ -845,11 +840,9 @@ export class Editor {
     const ctx = this.ctx;
     ctx.save(); ctx.setTransform(1, 0, 0, 1, 0, 0);
     ctx.font = `500 11px ${this.theme.font}`;
-    const obstacles: Rect[] = [];
-    for (const g of geo.parts) obstacles.push(g.hit);
-    for (const l of geo.labels.values()) obstacles.push([l.x, l.y, l.x + l.w, l.y + l.h]);
-    for (const n of geo.netLabels) obstacles.push([n.x, n.y, n.x + n.w, n.y + n.h]);
-    const hits = (r: Rect) => obstacles.some(o => o[0] < r[2] + 4 && o[2] > r[0] - 4 && o[1] < r[3] + 4 && o[3] > r[1] - 4);
+    const fixedObst = obstacles(geo, 'hit');
+    const placed: Rect[] = [];
+    const hits = (r: Rect) => fixedObst.hits([r[0] - 4, r[1] - 4, r[2] + 4, r[3] + 4]) || placed.some(o => o[0] < r[2] + 4 && o[2] > r[0] - 4 && o[1] < r[3] + 4 && o[3] > r[1] - 4);
     this.notes = anns.map(a => {
       // wrap to 200 px
       const words = a.text.split(/\s+/), lines: string[] = [];
@@ -867,7 +860,7 @@ export class Editor {
         }
       }
       if (!best) { let y = ay - 20 - h; let r: Rect = [ax + 14, y, ax + 14 + w, y + h]; for (let i = 0; i < 40 && hits(r); i++) { y -= 12; r = [ax + 14, y, ax + 14 + w, y + h]; } best = r; }
-      obstacles.push(best);
+      placed.push(best);
       return { id: a.id, x: best[0], y: best[1], w, h, lines, ax, ay, ai: a.author.startsWith('ai:') };
     });
     ctx.restore();
@@ -1549,7 +1542,8 @@ function shiftLabelId(id: string, dx: number, dy: number): string {
 
 /** Geometry without label placement (fast, for drag previews). */
 function buildGeometryLite(doc: BscDoc): Geometry {
-  const parts = doc.parts.map((p, i) => partGeom(p, i));
+  useDocSymbols(doc);
+  const parts = doc.parts.map((p, i) => partGeomCached(p, i));
   return { parts, byId: new Map(parts.map(g => [g.part.id, g])), labels: new Map(), netLabels: doc.labels.map(l => ({ id: labelId(l), name: l.name, at: l.at, x: l.at[0] * G + 4, y: l.at[1] * G - 9, w: l.name.length * 7 + 18, h: 18 })), extras: layoutExtras(doc, (t, _w, sz) => t.length * sz * 0.6), bounds: null };
 }
 

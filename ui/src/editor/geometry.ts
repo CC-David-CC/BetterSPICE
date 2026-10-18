@@ -2,7 +2,7 @@
 // collision-free label placement (id + value never overlap symbols or each other).
 import type { BscDoc, BscPart, Pt } from '../engine/types';
 import { engv } from '../engine/format';
-import { CATALOG, REG_KINDS, symbolDef, symbolBBox, xform, fitOrient, partSymbol, useDocSymbols, type SymDef, type SymState, type SymbolDoc } from './symbols/index';
+import { CATALOG, REG_KINDS, symbolDef, symbolBBox, xform, fitOrient, partSymbol, useDocSymbols, findSymbol, type SymDef, type SymState, type SymbolDoc } from './symbols/index';
 import { partOrient, labelId } from './docops';
 import { layoutExtras, type ExtraItem } from './extras';
 
@@ -95,6 +95,17 @@ const apply = (m: Mat, x: number, y: number): Pt => [m[0] * x + m[2] * y + m[4],
 function rectOf(m: Mat, r: Rect): Rect {
   const c = [apply(m, r[0], r[1]), apply(m, r[2], r[1]), apply(m, r[0], r[3]), apply(m, r[2], r[3])];
   return [Math.min(...c.map(p => p[0])), Math.min(...c.map(p => p[1])), Math.max(...c.map(p => p[0])), Math.max(...c.map(p => p[1]))];
+}
+
+const geomCache = new WeakMap<BscPart, { g: PartGeom; sym: unknown }>();
+/** partGeom, reused while the part object is unchanged (edits copy only the parts they touch). */
+export function partGeomCached(part: BscPart, idx: number): PartGeom {
+  const sym = typeof (part as any).symbol === 'string' ? findSymbol((part as any).symbol) : undefined;
+  const hit = geomCache.get(part);
+  if (hit && hit.sym === sym) { hit.g.idx = idx; return hit.g; }
+  const g = partGeom(part, idx);
+  geomCache.set(part, { g, sym });
+  return g;
 }
 
 export function partGeom(part: BscPart, idx: number): PartGeom {
@@ -205,9 +216,11 @@ class Hash {
 export const LABEL_LINE = 13;
 
 /** Build geometry and place labels. */
-export function buildGeometry(doc: BscDoc, measure: Measure): Geometry {
+/** Build geometry and place labels. `prev` (the previous geometry of the same sheet) lets unchanged parts keep
+ *  their label where it is still free, so an edit on a big sheet re-places only the labels it affects. */
+export function buildGeometry(doc: BscDoc, measure: Measure, prev?: Geometry | null): Geometry {
   useDocSymbols(doc);
-  const parts = doc.parts.map((p, i) => partGeom(p, i));
+  const parts = doc.parts.map((p, i) => partGeomCached(p, i));
   const byId = new Map(parts.map(g => [g.part.id, g]));
   const hard = new Hash(), soft = new Hash();
   for (const g of parts) hard.add([g.box[0] - 2, g.box[1] - 2, g.box[2] + 2, g.box[3] + 2]);
@@ -240,8 +253,15 @@ export function buildGeometry(doc: BscDoc, measure: Measure): Geometry {
   const labels = new Map<string, LabelBox>();
   // big parts first: they have fewer good spots
   const order = parts.filter(g => g.part.type !== 'gnd').sort((a, b) => (b.box[2] - b.box[0]) * (b.box[3] - b.box[1]) - (a.box[2] - a.box[0]) * (a.box[3] - a.box[1]));
+  const prevByGeom = new Map<PartGeom, LabelBox>();
+  if (prev) for (const pg of prev.parts) { const lb = prev.labels.get(pg.part.id); if (lb) prevByGeom.set(pg, lb); }
   for (const g of order) {
     const id = g.part.id, value = g.value;
+    const old = prevByGeom.get(g);
+    if (old && old.owner === id) {
+      const r: Rect = [old.x, old.y, old.x + old.w, old.y + old.h];
+      if (!hard.count(r, 1)) { hard.add(r); labels.set(id, old); continue; }
+    }
     // power blocks show their live output after the value: reserve room for it
     const live = g.part.type === 'reg' ? ' · out 00.00 V' : '';
     const w = Math.ceil(Math.max(measure(id, 500, 11), value ? measure(value + live, 600, 11) : 0)) + 2;
@@ -351,4 +371,20 @@ export function wiresNear(_geo: Geometry, doc: BscDoc, r: Rect): BscDoc['wires']
   let ix = wireIx.get(ws);
   if (!ix) wireIx.set(ws, ix = buildIndex(ws.map(w => [Math.min(w[0], w[2]) * G, Math.min(w[1], w[3]) * G, Math.max(w[0], w[2]) * G, Math.max(w[1], w[3]) * G] as Rect)));
   return queryIndex(ix, r).map(n => ws[n]).filter(ov);
+}
+
+const obstIx = new WeakMap<Geometry, Hash>();
+/** Part bodies, part labels and net labels of a geometry as a spatial hash (diagnostic tags, probe tags, notes). */
+export function obstacles(geo: Geometry, bodies: 'box' | 'hit' = 'box'): { hits: (r: Rect) => boolean } {
+  const key = bodies === 'box' ? geo : (geo as any).__hitKey || ((geo as any).__hitKey = {});
+  let h = obstIx.get(key);
+  if (!h) {
+    h = new Hash();
+    for (const g of geo.parts) h.add(bodies === 'box' ? g.box : g.hit);
+    for (const l of geo.labels.values()) h.add([l.x, l.y, l.x + l.w, l.y + l.h]);
+    for (const n of geo.netLabels) h.add([n.x, n.y, n.x + n.w, n.y + n.h]);
+    obstIx.set(key, h);
+  }
+  const hh = h;
+  return { hits: r => hh.count(r, 1) > 0 };
 }
