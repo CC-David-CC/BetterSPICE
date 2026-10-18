@@ -23,7 +23,7 @@ fn kicad_hierarchical_divider_imports_and_solves() {
     let bytes = std::fs::read(&p).unwrap();
     let files = DirFiles { root: p.parent().unwrap().to_path_buf() };
     for flat in [false, true] {
-        let r = import("divider.kicad_sch", &bytes, &files, &Options { add_supplies: true, flat }).unwrap_or_else(|d| panic!("{:?}", d.iter().map(|x| x.message.clone()).collect::<Vec<_>>()));
+        let r = import("divider.kicad_sch", &bytes, &files, &Options { add_supplies: true, flat, schematic: None }).unwrap_or_else(|d| panic!("{:?}", d.iter().map(|x| x.message.clone()).collect::<Vec<_>>()));
         assert!(r.diags.iter().all(|d| !d.is_error()), "{:?}", r.diags);
         assert_eq!(r.report["matchedCount"], 4, "{}", r.report["summary"]);
         assert_eq!(r.report["unmatchedCount"], 0);

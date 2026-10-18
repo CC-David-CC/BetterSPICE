@@ -73,15 +73,15 @@ export default function (def) {
   });
 
   def({ slug: 'dff-frequency-divider', category: cat, name: 'D flip-flop ripple divider (÷2, ÷4)',
-    description: 'Each D flip-flop has its inverted output fed back to D, so it toggles on every rising clock edge and halves the frequency. Two in series turn a 10 kHz clock into 5 kHz and 2.5 kHz.',
+    description: 'Each D flip-flop has its inverted output fed back to D (the NQ1 / NQ2 labels close the loops), so it toggles on every rising clock edge and halves the frequency. Two in series turn a 10 kHz clock into 5 kHz and 2.5 kHz.',
     sim: { dt: 1e-7, speed: 5e-4, vRange: 5, simulate: { stop: 2e-3, maxStep: 2e-7 } } }, c => {
     c.sym('U1', 'dff', [12, 8], 'r', { vdd: 5, tpd: 1e-8 }); // d (9,7) clk (9,9) q (15,7) qn (15,9)
     c.sym('U2', 'dff', [24, 8], 'r', { vdd: 5, tpd: 1e-8 }); // d (21,7) clk (21,9) q (27,7) qn (27,9)
     vert(c, 'V1', 'vpulse', 4, 9, 16, CLK(10000));
     c.wire([4, 9], [9, 9]);
-    c.wire([15, 9], [17, 9], [17, 4], [7, 4], [7, 7], [9, 7]);
+    c.wire([15, 9], [17, 9]); c.label('NQ1', [17, 9]); c.wire([9, 7], [7, 7]); c.label('NQ1', [7, 7]);
     c.wire([15, 7], [19, 7], [19, 9], [21, 9]);
-    c.wire([27, 9], [29, 9], [29, 4], [20, 4], [20, 7], [21, 7]);
+    c.wire([27, 9], [29, 9]); c.label('NQ2', [29, 9]); c.wire([21, 7], [20, 7]); c.label('NQ2', [20, 7]);
     c.wire([27, 7], [31, 7]);
     c.wire([4, 16], [6, 16]); c.gnd([6, 16]);
     c.label('DIV2', [15, 7]).label('DIV4', [31, 7]);

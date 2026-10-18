@@ -281,8 +281,9 @@ fn push_button_and_header() {
     assert_eq!(pins(&m, &d), pm(&[("com", "1"), ("a", "2")]));
     let mut b = B::new();
     b.sym("J1", "Connector_Generic:Conn_01x04", "Conn_01x04", 1, &[("1", "Pin_1", "passive"), ("2", "Pin_2", "passive"), ("3", "Pin_3", "passive"), ("4", "Pin_4", "passive")], &[]);
-    for p in b.ir.syms[0].pins.iter_mut() {
+    for (k, p) in b.ir.syms[0].pins.iter_mut().enumerate() {
         p.side = 'l';
+        p.at = (0, k as i64 * 25400);
     }
     let (_, d) = one(&b);
     assert_eq!((d.ty.as_str(), d.variant.as_deref()), ("conn", Some("1xN")));

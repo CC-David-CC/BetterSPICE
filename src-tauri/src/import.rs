@@ -17,6 +17,7 @@ fn run(path: Option<String>, name: Option<String>, bytes: Option<Vec<u8>>, optio
     let opts = bs_import::Options {
         add_supplies: o.get("addSupplies").and_then(|v| v.as_bool()).unwrap_or(true),
         flat: o.get("flat").and_then(|v| v.as_bool()).unwrap_or(false),
+        schematic: o.get("schematic").and_then(|v| v.as_str()).map(|s| s.to_string()),
     };
     let err = |m: String, fix: &str| json!([{ "severity": "Error", "code": "E_IMPORT_FORMAT", "message": m, "fix": fix, "parts": [], "at": [], "time": null }]);
     let res = if let Some(p) = path {

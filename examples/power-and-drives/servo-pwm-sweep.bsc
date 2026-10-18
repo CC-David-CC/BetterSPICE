@@ -1,0 +1,28 @@
+{
+  "bsc": 1,
+  "name": "RC servo driven by a 50 Hz PWM",
+  "category": "Power and drives",
+  "description": "The PWM modulator turns V ctrl into 50 Hz pulses: 0.25 V gives 1 ms (0°), 0.5 V gives 2 ms (180°). V ctrl sweeps from 1 ms to 2 ms and back, and the servo horn follows at its 600 °/s slew rate; watch the servo’s supply current jump while it moves and drop to its idle current when it arrives.",
+  "sim": {"dt":0.00001,"speed":0.2,"vRange":5,"simulate":{"stop":1.6,"maxStep":0.00002}},
+  "parts": [
+    {"id":"VCTRL","type":"vpwl","pins":[[4,8],[4,12]],"p":{"points":[[0,0.25],[0.2,0.25],[0.7,0.5],[1,0.5],[1.2,0.25],[1.6,0.25]]}},
+    {"id":"U1","type":"pwmgen","pins":[[8,8],[16,8],[12,11]],"p":{"freq":50,"vramp_lo":0,"vramp_hi":5,"vhi":5,"tr":0.000001}},
+    {"id":"M1","type":"servo","variant":"analog","pins":[[20,8],[24,4],[24,12]],"p":{"range":180,"speed":600,"pw_min":0.001,"pw_max":0.002,"angle":0}},
+    {"id":"VS","type":"vdc","pins":[[30,7],[30,11]],"p":{"v":5}},
+    {"id":"GND1","type":"gnd","pins":[[18,16]]}
+  ],
+  "wires": [
+    [4,8,8,8], [4,12,4,16], [12,11,12,16], [16,8,20,8], [24,12,24,16], [24,2,24,4],
+    [24,2,30,2], [30,2,30,7], [30,11,30,16], [4,16,12,16], [12,16,18,16], [18,16,24,16],
+    [24,16,30,16]
+  ],
+  "labels": [
+    {"name":"CTRL","at":[8,8]},
+    {"name":"SIG","at":[20,8]}
+  ],
+  "probes": [
+    {"label":"V ctrl","kind":"v","at":[8,8]},
+    {"label":"Servo signal","kind":"v","at":[20,8]},
+    {"label":"I servo","kind":"i","part":"M1","pin":1}
+  ]
+}

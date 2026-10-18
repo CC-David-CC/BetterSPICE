@@ -1,0 +1,33 @@
+{
+  "bsc": 1,
+  "name": "SCR crowbar overvoltage protection",
+  "category": "Protection",
+  "description": "The supply slowly rises from 5 V towards 8 V (a failed regulator). Above about 6.3 V DZ (5.6 V) conducts, RG2 develops the SCR’s gate voltage and SCR1 fires, shorting the rail. The short current blows F1 within milliseconds, so the 5 V load never sees more than about 6.3 V. An SCR stays on once fired, which is exactly what a crowbar wants.",
+  "sim": {"dt":0.000001,"speed":0.05,"vRange":8,"simulate":{"stop":0.05,"maxStep":0.000005}},
+  "parts": [
+    {"id":"VCC","type":"vpwl","pins":[[2,8],[2,12]],"p":{"points":[[0,5],[0.005,5],[0.04,8],[0.05,8]]}},
+    {"id":"RS","type":"res","pins":[[3,2],[7,2]],"p":{"r":0.2}},
+    {"id":"F1","type":"fuse","variant":"fast","pins":[[8,2],[12,2]],"p":{"irated":2}},
+    {"id":"DZ","type":"diode","variant":"zener","pins":[[16,8],[16,2]],"p":{"is":1e-14,"n":1.5,"rs":5,"bv":5.6,"ibv":0.005}},
+    {"id":"RG2","type":"res","pins":[[16,11],[16,15]],"p":{"r":100}},
+    {"id":"SCR1","type":"scr","pins":[[20,7],[20,11],[18,10]],"p":{"igt":0.0002,"ih":0.005,"vgt":0.7}},
+    {"id":"RL","type":"res","pins":[[24,8],[24,12]],"p":{"r":10}},
+    {"id":"GND1","type":"gnd","pins":[[10,18]]}
+  ],
+  "wires": [
+    [2,2,2,8], [2,12,2,18], [2,2,3,2], [7,2,8,2], [12,2,16,2], [16,2,20,2],
+    [20,2,24,2], [16,8,16,10], [16,10,16,11], [16,15,16,18], [20,2,20,7], [20,11,20,18],
+    [16,10,18,10], [24,2,24,8], [24,12,24,18], [2,18,10,18], [10,18,16,18], [16,18,20,18],
+    [20,18,24,18]
+  ],
+  "labels": [
+    {"name":"VRAIL","at":[24,2]},
+    {"name":"GATE","at":[16,10]}
+  ],
+  "probes": [
+    {"label":"Rail","kind":"v","at":[24,2]},
+    {"label":"SCR gate","kind":"v","at":[16,10]},
+    {"label":"I fuse","kind":"i","part":"F1"},
+    {"label":"I SCR","kind":"i","part":"SCR1","pin":0}
+  ]
+}
