@@ -282,6 +282,9 @@ pub struct Circuit {
     /// Problems found while flattening sheets (missing child documents).
     #[serde(default)]
     pub load_diags: Vec<Diag>,
+    /// True once `checks::check` ran on this circuit (its warnings are in `diags`).
+    #[serde(default)]
+    pub checked: bool,
 }
 
 pub fn point_key(p: [i32; 2]) -> String {
@@ -455,8 +458,15 @@ pub fn netlist(file: BscFile) -> Circuit {
         wire_ends.push((a, b));
     }
     let mut part_pts: Vec<Vec<usize>> = Vec::new();
+    // extra package pins of custom symbols tied to their device pin (symPins lists)
+    let mut aux_ties: Vec<(usize, usize)> = Vec::new();
     for p in &file.parts {
-        part_pts.push(p.pins.iter().map(|&q| id_of(q, &mut pts)).collect());
+        let ids: Vec<usize> = p.pins.iter().map(|&q| id_of(q, &mut pts)).collect();
+        for (q, k) in crate::hier::aux_pin_points(&file, p) {
+            let a = id_of(q, &mut pts);
+            aux_ties.push((a, ids[k]));
+        }
+        part_pts.push(ids);
     }
     // bus labels (D[0..7]) are not connection points (rule 8): usize::MAX
     let mut label_pts = Vec::new();
@@ -468,6 +478,9 @@ pub fn netlist(file: BscFile) -> Circuit {
     let gnd_v = n;
     let mut dsu = Dsu { parent: (0..=n).collect() };
     for &(a, b) in &wire_ends {
+        dsu.union(a, b);
+    }
+    for &(a, b) in &aux_ties {
         dsu.union(a, b);
     }
     let mut has_ground = false;
@@ -586,5 +599,5 @@ pub fn netlist(file: BscFile) -> Circuit {
     for (i, &p) in pts.iter().enumerate() {
         net_of_point.insert(point_key(p), net_of_pt[i]);
     }
-    Circuit { file, parts, nets, net_of_point, diags: Vec::new(), has_ground, load_diags: flat_diags }
+    Circuit { file, parts, nets, net_of_point, diags: Vec::new(), has_ground, load_diags: flat_diags, checked: false }
 }

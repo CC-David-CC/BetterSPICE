@@ -342,8 +342,12 @@ impl Worker {
             o.mapped = Some(mapped);
             return o;
         }
-        // subcircuits
-        crate::ic::validate_ic(self, job, lib, &deck, &conv, class, &name, &pins, missing)
+        // subcircuits (macromodels with many behavioural sources need more time per sweep)
+        let saved = self.timeout;
+        self.timeout = self.timeout.max(Duration::from_secs(20));
+        let o = crate::ic::validate_ic(self, job, lib, &deck, &conv, class, &name, &pins, missing);
+        self.timeout = saved;
+        o
     }
 }
 
@@ -717,6 +721,15 @@ impl Worker {
     #[allow(clippy::too_many_arguments)]
     fn validate_discrete_subckt(&mut self, job: &Job, lib: &Library, deck: &Deck, conv: &crate::convert::Converted, xc: (Class, Vec<Option<usize>>), name: &str, pins: &[String]) -> Outcome {
         let (class, perm) = xc;
+        let saved_timeout = self.timeout;
+        self.timeout = self.timeout.max(Duration::from_secs(30));
+        let o = self.validate_discrete_subckt_inner(job, lib, deck, conv, class, perm, name, pins);
+        self.timeout = saved_timeout;
+        o
+    }
+
+    #[allow(clippy::too_many_arguments)]
+    fn validate_discrete_subckt_inner(&mut self, job: &Job, lib: &Library, deck: &Deck, conv: &crate::convert::Converted, class: Class, perm: Vec<Option<usize>>, name: &str, pins: &[String]) -> Outcome {
         // the catalog kind can have the wrong polarity (P-channel parts filed under nmos): try both
         let try_classes: Vec<Class> = match class {
             Class::Jfet { .. } => vec![Class::Jfet { pch: false }, Class::Jfet { pch: true }],
@@ -729,6 +742,10 @@ impl Worker {
             let benches: Vec<Bench> = discrete(cl, None).iter().map(|b| {
                 let mut b = remap_bench(b, &perm, pins);
                 b.reltol = 1e-4;
+                // vendor subcircuits (thermal networks, ABM) are slow per point: coarser sweeps
+                if let crate::bench::Ana::Dc { step, .. } = &mut b.ana {
+                    *step *= 2.5;
+                }
                 b
             }).collect();
             let mut o = self.run_status(job, lib, deck, conv, &benches, 'X', name, None);

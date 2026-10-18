@@ -85,6 +85,17 @@ pub fn flatten(root: &BscFile) -> (BscFile, Vec<Diag>, Vec<String>) {
 #[allow(clippy::too_many_arguments)]
 fn walk(d: &BscFile, prefix: &str, off: [i32; 2], out: &mut BscFile, block: &mut i32, blocks: &mut Vec<String>, diags: &mut Vec<Diag>, depth: usize) {
     let mv = |q: [i32; 2]| [q[0] + off[0], q[1] + off[1]];
+    // custom symbols of child sheets travel with their parts
+    if !prefix.is_empty() {
+        if let Some(Value::Object(syms)) = d.extra.get("symbols") {
+            let dst = out.extra.entry("symbols").or_insert_with(|| Value::Object(Map::new()));
+            if let Value::Object(dm) = dst {
+                for (k, v) in syms {
+                    dm.entry(k.clone()).or_insert_with(|| v.clone());
+                }
+            }
+        }
+    }
     for p in &d.parts {
         out.parts.push(PartDef { id: format!("{prefix}{}", p.id), pins: p.pins.iter().map(|&q| mv(q)).collect(), ..p.clone() });
     }
@@ -212,4 +223,83 @@ pub fn resolve_sheet_files(f: &mut BscFile, base: &std::path::Path, depth: usize
         }
     }
     diags
+}
+
+/// Extra package pins of custom symbols (docs/SYMBOL_FORMAT.md §6): for a
+/// part with `"symbol"` and a `symPins` list whose entry k lists several
+/// package numbers, every extra number is a connection point of device pin
+/// k. Returns (grid point, device pin index) pairs; empty when the symbol is
+/// not embedded under `symbols` or the pins do not fit the symbol.
+pub fn aux_pin_points(file: &BscFile, p: &PartDef) -> Vec<([i32; 2], usize)> {
+    let mut out = Vec::new();
+    let (Some(Value::String(sid)), Some(Value::Array(sp))) = (p.extra.get("symbol"), p.extra.get("symPins")) else { return out };
+    if !sp.iter().any(|e| matches!(e, Value::Array(a) if a.len() > 1)) || sp.len() != p.pins.len() {
+        return out;
+    }
+    let Some(sym) = file.extra.get("symbols").and_then(|s| s.get(sid.as_str())) else { return out };
+    let pins_of = |s: &Value| -> Option<Vec<(String, [i32; 2])>> {
+        s.get("pins")?
+            .as_array()?
+            .iter()
+            .map(|q| {
+                let num = match q.get("number")? {
+                    Value::String(x) => x.clone(),
+                    Value::Number(n) => n.to_string(),
+                    _ => return None,
+                };
+                let at = q.get("at")?.as_array()?;
+                Some((num, [at.first()?.as_f64()? as i32, at.get(1)?.as_f64()? as i32]))
+            })
+            .collect()
+    };
+    let variant = p.extra.get("symVariant").and_then(|v| v.as_str()).and_then(|v| sym.get("variants")?.get(v));
+    let Some(spins) = variant.and_then(|v| pins_of(v)).or_else(|| pins_of(sym)) else { return out };
+    let at_of = |num: &str| spins.iter().find(|(n, _)| n == num).map(|(_, a)| *a);
+    let num_of = |v: &Value| match v {
+        Value::String(x) => Some(x.clone()),
+        Value::Number(n) => Some(n.to_string()),
+        _ => None,
+    };
+    let mut main = Vec::new();
+    let mut aux = Vec::new();
+    for (k, e) in sp.iter().enumerate() {
+        let list: Vec<String> = match e {
+            Value::Array(a) => a.iter().filter_map(num_of).collect(),
+            v => num_of(v).into_iter().collect(),
+        };
+        let Some(first) = list.first().and_then(|n| at_of(n)) else { return out };
+        main.push(first);
+        for n in &list[1..] {
+            if let Some(a) = at_of(n) {
+                aux.push((a, k));
+            }
+        }
+    }
+    // orientation: rotation r (90 degrees, like the editor's xform) and mirror that maps local pins onto the part pins
+    let xf = |m: bool, r: u32, q: [i32; 2]| {
+        let (mut x, mut y) = (if m { -q[0] } else { q[0] }, q[1]);
+        for _ in 0..r {
+            let t = x;
+            x = -y;
+            y = t;
+        }
+        [x, y]
+    };
+    for m in [false, true] {
+        for r in 0..4 {
+            let t0 = xf(m, r, main[0]);
+            let off = [p.pins[0][0] - t0[0], p.pins[0][1] - t0[1]];
+            if main.iter().zip(&p.pins).all(|(&l, &g)| {
+                let t = xf(m, r, l);
+                [t[0] + off[0], t[1] + off[1]] == g
+            }) {
+                for (a, k) in aux {
+                    let t = xf(m, r, a);
+                    out.push(([t[0] + off[0], t[1] + off[1]], k));
+                }
+                return out;
+            }
+        }
+    }
+    out
 }

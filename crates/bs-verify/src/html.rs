@@ -181,7 +181,7 @@ pub fn approx_section(ap: &[crate::approx::ApproxResult]) -> String {
     let mut h = String::from("<h2 id=\"approximate\">Approximate class</h2><p>Behavioural blocks are not expected to match ngspice point by point. Each block runs in a small circuit and the figures a designer reads off it are compared with a reference: a vendor model run in ngspice, a transistor-level circuit run in ngspice, or a closed form. The error is shown as \"approximate ±x %\" in the inspector and in reports.</p>");
     h.push_str("<table><tr><th>device</th><th>worst error</th><th>fixtures measured</th></tr>");
     for (d, w, ok, n) in crate::approx::by_device(ap) {
-        h.push_str(&format!("<tr><td>{}</td><td class=\"n\">{}</td><td class=\"n\">{ok} / {n}</td></tr>", esc(&d), if ok > 0 { format!("approximate ±{w:.1} %") } else { "–".into() }));
+        h.push_str(&format!("<tr><td>{}</td><td class=\"n\">{}</td><td class=\"n\">{ok} / {n}</td></tr>", esc(&d), if ok > 0 { format!("approximate ±{} %", crate::approx::pct(w)) } else { "–".into() }));
     }
     h.push_str("</table><table><tr><th>fixture</th><th>reference</th><th>metric</th><th class=\"n\">ours</th><th class=\"n\">reference</th><th class=\"n\">error</th></tr>");
     for r in ap {

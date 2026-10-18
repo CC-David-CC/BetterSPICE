@@ -111,7 +111,7 @@ pub fn status_json(rs: &[crate::CircuitResult], approx: &[crate::approx::ApproxR
             circuits: n,
             analyses: n,
             analyses_pass: ok,
-            worst: format!("approximate ±{worst:.1} %"),
+            worst: format!("approximate ±{} %", crate::approx::pct(worst)),
             date: date.clone(),
             approx_pct: if ok > 0 { Some(worst) } else { None },
             approx_note: format!("{ok} / {n} fixtures measured; references: {}", refs.join("; ")),
@@ -624,7 +624,7 @@ pub fn build_circuit(c: Circuit, file: &str, o: &ReportOptions) -> Result<String
             Some(s) if s.class == "approximate" => (
                 s.class.clone(),
                 match s.approx_pct {
-                    Some(p) => format!("<span class=\"warn\">approximate ±{p:.1} %</span> <span class=\"sub\">{}</span>", esc(&s.approx_note)),
+                    Some(p) => format!("<span class=\"warn\">approximate ±{} %</span> <span class=\"sub\">{}</span>", crate::approx::pct(p), esc(&s.approx_note)),
                     None => format!("<span class=\"warn\">not measured</span> <span class=\"sub\">{}</span>", esc(&s.approx_note)),
                 },
                 s.worst.clone(),
