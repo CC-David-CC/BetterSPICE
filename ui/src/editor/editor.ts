@@ -589,7 +589,7 @@ export class Editor {
       const g = geo.byId.get(id);
       if (g) { markRect(g.hit, solid); return; }
       const nl = geo.netLabels.find(n => n.id === id);
-      if (nl) { markRect([nl.x - 4, nl.y, nl.x + nl.w, nl.y + nl.h], solid); return; }
+      if (nl) { markRect([nl.x - 2, nl.y - 2, nl.x + nl.w + 2, nl.y + nl.h + 2], solid); return; }
       const ex = geo.extras.find(x => x.id === id);
       if (ex) markRect(ex.box, solid);
     };
@@ -705,14 +705,21 @@ export class Editor {
     // net labels
     for (const nl of geo.netLabels) {
       const x = nl.at[0] * G, y = nl.at[1] * G;
-      if (x > vx1 || x + nl.w < vx0 || y < vy0 || y > vy1) continue;
+      if (nl.x > vx1 || nl.x + nl.w < vx0 || nl.y > vy1 || nl.y + nl.h < vy0) continue;
       const c = this.vcol(vAt(pkey(nl.at[0], nl.at[1])));
-      ctx.beginPath(); ctx.moveTo(x, y); ctx.lineTo(x + 6, y - 9); ctx.lineTo(x + nl.w + 4, y - 9); ctx.lineTo(x + nl.w + 4, y + 9); ctx.lineTo(x + 6, y + 9); ctx.closePath();
+      // flag drawn along +x in a local frame: right as is, left mirrored (text stays upright), up / down rotated
+      const L = nl.len, dir = nl.dir || 'r';
+      ctx.save(); ctx.translate(x, y);
+      // vertical flags both read bottom-to-top: down = rotated like up, mirrored
+      if (dir === 'u' || dir === 'd') ctx.rotate(-Math.PI / 2);
+      const sx = dir === 'l' || dir === 'd' ? -1 : 1;
+      ctx.beginPath(); ctx.moveTo(0, 0); ctx.lineTo(6 * sx, -9); ctx.lineTo(L * sx, -9); ctx.lineTo(L * sx, 9); ctx.lineTo(6 * sx, 9); ctx.closePath();
       ctx.fillStyle = T.bg; ctx.fill(); ctx.strokeStyle = c; ctx.lineWidth = 1.5; ctx.stroke();
       if (px >= LOD_TEXT_PX || ex) {
-        ctx.font = `600 11px ${T.font}`; ctx.fillStyle = T.value; ctx.textAlign = 'left'; ctx.textBaseline = 'middle';
-        ctx.fillText(nl.name, x + 10, y + 0.5);
+        ctx.font = `600 11px ${T.font}`; ctx.fillStyle = T.value; ctx.textAlign = sx < 0 ? 'right' : 'left'; ctx.textBaseline = 'middle';
+        ctx.fillText(nl.name, 10 * sx, 0.5);
       }
+      ctx.restore();
       ctx.fillStyle = c; ctx.beginPath(); ctx.arc(x, y, 3, 0, 6.2832); ctx.fill();
     }
 
@@ -753,13 +760,23 @@ export class Editor {
       const ax = anchor[0] * G, ay = anchor[1] * G;
       const tw = Math.ceil(ctx.measureText(p.label).width) + 10, th = 14;
       let best: Rect | null = null;
-      for (const k of [1, 2, 3]) {
+      // nearest free spot: diagonals first, then straight out, stepping away from the ring
+      const cands: Rect[] = [];
+      for (const k of [1, 2, 3, 4, 5, 6, 8, 10, 12]) {
         for (const [dx, dy] of [[1, -1], [-1, -1], [1, 1], [-1, 1]]) {
           const x = dx > 0 ? ax + 8 * k : ax - 8 * k - tw, y = dy > 0 ? ay + 8 * k : ay - 8 * k - th;
-          const r: Rect = [x, y, x + tw, y + th];
-          if (free(r)) { best = r; break; }
+          cands.push([x, y, x + tw, y + th]);
         }
-        if (best) break;
+        cands.push([ax + 8 * k + 2, ay - th / 2, ax + 8 * k + 2 + tw, ay + th / 2], [ax - 8 * k - 2 - tw, ay - th / 2, ax - 8 * k - 2, ay + th / 2],
+          [ax - tw / 2, ay - 8 * k - 2 - th, ax + tw / 2, ay - 8 * k - 2], [ax - tw / 2, ay + 8 * k + 2, ax + tw / 2, ay + 8 * k + 2 + th]);
+      }
+      for (const r of cands) if (free(r)) { best = r; break; }
+      if (!best) { // nothing free: the spot covering the least of other things
+        let bestA = Infinity;
+        for (const r of cands) {
+          const a = fixedObst.area(r) + obst.reduce((s, o) => s + Math.max(0, Math.min(o[2], r[2]) - Math.max(o[0], r[0])) * Math.max(0, Math.min(o[3], r[3]) - Math.max(o[1], r[1])), 0);
+          if (a < bestA) { bestA = a; best = r; }
+        }
       }
       if (!best) best = [ax + 9, ay - 9 - th, ax + 9 + tw, ay - 9];
       obst.push(best);
@@ -1037,7 +1054,7 @@ export class Editor {
     const flagHit = hitExtras(geo.extras.filter(x => x.kind === 'power' || x.kind === 'global' || x.kind === 'port'), C.doc.peek(), wx, wy, tol);
     if (flagHit) return flagHit;
     if (!skipProbes) for (const ph of this.probeHits) if (wx >= ph.r[0] && wx <= ph.r[2] && wy >= ph.r[1] && wy <= ph.r[3]) return ph.id;
-    for (const nl of geo.netLabels) if (wx >= nl.x - 6 && wx <= nl.x + nl.w && wy >= nl.y && wy <= nl.y + nl.h) return nl.id;
+    for (const nl of geo.netLabels) if ((wx >= nl.x - 3 && wx <= nl.x + nl.w + 3 && wy >= nl.y - 3 && wy <= nl.y + nl.h + 3) || Math.hypot(wx - nl.at[0] * G, wy - nl.at[1] * G) <= 7) return nl.id;
     let best: string | null = null, bestArea = Infinity;
     for (const g of partsInView(geo, [wx - tol - 1, wy - tol - 1, wx + tol + 1, wy + tol + 1])) {
       const r = g.hit;
@@ -1564,7 +1581,7 @@ function shiftLabelId(id: string, dx: number, dy: number): string {
 function buildGeometryLite(doc: BscDoc): Geometry {
   useDocSymbols(doc);
   const parts = doc.parts.map((p, i) => partGeomCached(p, i));
-  return { parts, byId: new Map(parts.map(g => [g.part.id, g])), labels: new Map(), netLabels: doc.labels.map(l => ({ id: labelId(l), name: l.name, at: l.at, x: l.at[0] * G + 4, y: l.at[1] * G - 9, w: l.name.length * 7 + 18, h: 18 })), extras: layoutExtras(doc, (t, _w, sz) => t.length * sz * 0.6), bounds: null };
+  return { parts, byId: new Map(parts.map(g => [g.part.id, g])), labels: new Map(), netLabels: doc.labels.map(l => ({ id: labelId(l), name: l.name, at: l.at, x: l.at[0] * G + 2, y: l.at[1] * G - 9, w: l.name.length * 7 + 20, h: 18, dir: 'r' as const, len: l.name.length * 7 + 22 })), extras: layoutExtras(doc, (t, _w, sz) => t.length * sz * 0.6), bounds: null };
 }
 
 export type { PartGeom };

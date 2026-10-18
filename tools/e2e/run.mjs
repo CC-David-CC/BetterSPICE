@@ -70,6 +70,7 @@ try {
     const walk = d => { for (const f of fs.readdirSync(d)) { const p = path.join(d, f); if (fs.statSync(p).isDirectory()) { if (f !== '_src') walk(p); } else if (f.endsWith('.bsc')) files.push(p); } };
     walk(path.join(root, 'examples'));
     let pass = 0;
+    const overlapping = [];
     for (const f of files) {
       const json = fs.readFileSync(f, 'utf8');
       const r = await ev(async json => {
@@ -79,14 +80,26 @@ try {
         const t0 = S.time.peek();
         await new Promise(r => setTimeout(r, 600));
         const errs = S.diags.peek().filter(d => d.severity === 'error').map(d => d.code + ' ' + d.message);
-        return { ok, errs, moved: S.time.peek() > t0, halted: S.halted.peek(), engine: S.engineName.peek() };
+        // B-05: net labels, power flags, globals / ports and probe tags never cover part bodies, part labels or each other
+        const e = window.__bsEditor, geo = e.ensureGeo(), items = [];
+        for (const [id, lb] of geo.labels) items.push({ k: 'label ' + id, owner: id, r: [lb.x, lb.y, lb.x + lb.w, lb.y + lb.h] });
+        for (const nl of geo.netLabels) items.push({ k: 'net ' + nl.name, owner: null, r: [nl.x, nl.y, nl.x + nl.w, nl.y + nl.h] });
+        for (const x of geo.extras) if (/power|global|port/.test(x.kind)) items.push({ k: x.kind + ' ' + x.id, owner: null, r: x.box });
+        for (let i = 0; i < e.probeHits.length; i += 2) items.push({ k: 'probe ' + e.probeHits[i].label, owner: null, r: e.probeHits[i].r });
+        const ov = (a, b) => Math.min(a[2], b[2]) - Math.max(a[0], b[0]) > 3 && Math.min(a[3], b[3]) - Math.max(a[1], b[1]) > 3;
+        const overlaps = [];
+        for (let i = 0; i < items.length; i++) for (let j = i + 1; j < items.length; j++) if (!(items[i].owner && items[j].owner) && ov(items[i].r, items[j].r)) overlaps.push(items[i].k + ' × ' + items[j].k);
+        for (const b of items) for (const g of geo.parts) if (g.part.id !== b.owner && g.part.type !== 'gnd' && ov(b.r, g.box)) overlaps.push(b.k + ' × body ' + g.part.id);
+        return { ok, errs, moved: S.time.peek() > t0, halted: S.halted.peek(), engine: S.engineName.peek(), overlaps };
       }, json);
+      if (r.overlaps.length) overlapping.push(`${path.basename(f)}: ${r.overlaps.slice(0, 3).join('; ')}`);
       const rel = path.relative(path.join(root, 'examples'), f).replace(/\\/g, '/');
       const good = r.ok && !r.errs.length && r.moved;
       if (good) pass++;
       else check(`example ${rel}`, false, !r.ok ? 'did not open' : r.errs.length ? r.errs.join(' | ') : 'time did not move' + (r.halted ? ' (halted)' : ''));
     }
     check(`examples open with zero error diags and moving time (${pass}/${files.length})`, pass === files.length);
+    check(`examples: no net label / flag / probe tag over a part body, part label or another label (${files.length - overlapping.length}/${files.length} clean)`, !overlapping.length, overlapping.slice(0, 6).join(' | '));
   });
 
   /* ---------------------------------------------------------- editing */
@@ -338,7 +351,7 @@ try {
     await page.keyboard.down('Control'); await page.keyboard.press('a'); await page.keyboard.up('Control');
     await page.keyboard.type('E2E_OUT'); await key('Enter');
     const renamed = await ev(() => window.__bsState.C.doc.peek().labels.some(l => l.name === 'E2E_OUT'));
-    check('double-click a net label renames it inline', ren && renamed && !prompted, `editor ${ren} · renamed ${renamed} · native prompts ${prompted}`);
+    check("double-click a net label renames it inline", ren && renamed && !prompted, `lp ${JSON.stringify(lp)} editor ${ren} · renamed ${renamed} · native prompts ${prompted}`);
     page.off('dialog', onDlg);
   });
 
