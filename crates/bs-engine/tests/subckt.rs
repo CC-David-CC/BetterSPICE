@@ -97,3 +97,12 @@ fn probe_and_label_parts_are_inert() {
     let op = analysis::op(&c).unwrap();
     assert!((v(&op, "a") - 5.0).abs() < 1e-9);
 }
+
+#[test]
+fn capabilities_list_core_and_ext_types() {
+    let caps = bs_engine::devices::capabilities();
+    let has = |t: &str| caps.iter().any(|(k, _)| *k == t);
+    assert!(has("res") && has("adc") && has("fsm") && has("subckt"));
+    assert!(has("relay") && has("sw"), "ext types are listed");
+    assert!(!has("probe"));
+}
