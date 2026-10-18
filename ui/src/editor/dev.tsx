@@ -8,6 +8,7 @@ import * as S from '../state/sim';
 import { effect } from '@preact/signals';
 import { allSymbols, symbolSvg, placePins, CATALOG } from './symbols/index';
 import type { BscDoc, BscPart } from '../engine/types';
+import { normalizeWires } from './docops';
 
 const qs = new URLSearchParams(location.search);
 (window as any).C = C; (window as any).S = S;
@@ -26,22 +27,29 @@ if (qs.get('lib')) {
   S.pause();
 }
 if (qs.get('stress')) {
+  // RC ladders: n parts, rows of cells (R in series along the top rail, C to the bottom rail)
   const n = +qs.get('stress')!;
   const parts: BscPart[] = [];
   const wires: [number, number, number, number][] = [];
-  const cols = Math.ceil(Math.sqrt(n / 2));
+  const perRow = 16, pitch = 6;
+  const rows = Math.ceil(n / 2 / perRow);
   parts.push({ id: 'V1', type: 'vsin', pins: [[0, 0], [0, 4]], p: { amp: 10, freq: 50 } }, { id: 'GND1', type: 'gnd', pins: [[0, 4]] });
+  wires.push([0, 0, 2, 0], [0, 4, 1, 4]);
   let k = 0;
-  for (let r = 0; r < cols && k < n; r++) for (let c = 0; c < cols && k < n; c++) {
-    const x = 6 + c * 6, y = r * 8;
-    parts.push({ id: 'R' + (++k), type: 'res', pins: [[x, y], [x + 4, y]], p: { r: 1000 + k } });
-    parts.push({ id: 'C' + (++k), type: 'cap', pins: [[x + 4, y], [x + 4, y + 4]], p: { c: 1e-6 } });
-    wires.push([x + 4, y + 4, x + 4, y + 4 + 0]);
+  for (let r = 0; r < rows; r++) {
+    const y = r * 9;
+    if (r) wires.push([2, y - 9, 2, y], [1, y - 5, 1, y + 4]);
+    wires.push([2, y, 4, y], [1, y + 4, 4, y + 4]);
+    for (let c = 0; c < perRow && k < n; c++) {
+      const x = 4 + c * pitch;
+      parts.push({ id: 'R' + (++k), type: 'res', pins: [[x, y], [x + 4, y]], p: { r: 100 + k } });
+      parts.push({ id: 'C' + (++k), type: 'cap', pins: [[x + 4, y], [x + 4, y + 4]], p: { c: 1e-6 } });
+      wires.push([x + 4, y, x + pitch, y], [x, y + 4, x + pitch, y + 4]);
+    }
   }
-  // rails
-  for (let r = 0; r < cols; r++) { const y = r * 8; wires.push([0, 0, 0, 0]); wires.push([2, y, 6, y]); wires.push([2, y + 4, 6 + (cols - 1) * 6 + 4, y + 4]); }
-  wires.push([0, 0, 2, 0], [2, 0, 2, (cols - 1) * 8], [0, 4, 2, 4], [2, 4, 2, (cols - 1) * 8 + 4]);
-  C.openDoc({ bsc: 1, name: 'stress', sim: { dt: 50e-6, speed: 0.01, vRange: 10 }, parts, wires: wires.filter(w => w[0] !== w[2] || w[1] !== w[3]), labels: [], probes: [] } as BscDoc);
+  const d = { bsc: 1, name: 'stress', sim: { dt: 50e-6, speed: 0.01, vRange: 10 }, parts, wires, labels: [], probes: [] } as BscDoc;
+  d.wires = normalizeWires(d);
+  C.openDoc(d);
 }
 if (qs.get('warm')) {
   const T = +qs.get('warm')!;
@@ -61,7 +69,7 @@ render(<App />, document.getElementById('app')!);
 if (qs.get('lib')) {
   const div = document.createElement('div');
   div.style.cssText = 'position:absolute;right:0;top:0;width:360px;bottom:0;overflow:auto;background:#1A1A1A;color:#D0D0D0;display:flex;flex-wrap:wrap;gap:6px;padding:6px;z-index:10';
-  div.innerHTML = allSymbols().map(s => `<div style="width:80px;font:10px Barlow;text-align:center"><div style="height:40px">${symbolSvg(s.type, s.variant, { height: 40 })}</div>${s.type}${s.variant ? ' ' + s.variant : ''}</div>`).join('');
+  div.innerHTML = allSymbols().map(s => `<div style="width:80px;font:10px Barlow;text-align:center"><div style="height:40px">${symbolSvg(s.type, s.variant, { width: 76, height: 40 })}</div>${s.type}${s.variant ? ' ' + s.variant : ''}</div>`).join('');
   document.body.appendChild(div);
 }
 const stats = document.getElementById('stats')!;

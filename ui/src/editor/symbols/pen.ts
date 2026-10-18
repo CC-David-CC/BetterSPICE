@@ -25,6 +25,8 @@ export interface Pen {
   fill(style: Style): void;
   /** text kept readable (never upside down / mirrored) whatever the part orientation */
   text(s: string, x: number, y: number, o?: TextOpts): void;
+  /** draw fn with the local frame re-aligned to the screen axes around (cx, cy) (glyphs that should stay upright) */
+  upright(cx: number, cy: number, fn: () => void): void;
 }
 
 /* ------------------------------------------------------------ canvas */
@@ -71,6 +73,17 @@ export class CanvasPen implements Pen {
     if (dash) c.setLineDash([]);
   }
   fill(style: Style) { this.ctx.fillStyle = this.resolve(style); this.ctx.fill(); }
+  upright(cx: number, cy: number, fn: () => void) {
+    const c = this.ctx;
+    const m = c.getTransform();
+    const px = m.a * cx + m.c * cy + m.e, py = m.b * cx + m.d * cy + m.f;
+    const sc = Math.hypot(m.a, m.b);
+    c.save();
+    c.setTransform(sc, 0, 0, sc, px, py);
+    c.translate(-cx, -cy);
+    fn();
+    c.restore();
+  }
   text(s: string, x: number, y: number, o: TextOpts = {}) {
     const c = this.ctx;
     const m = c.getTransform();
@@ -136,6 +149,7 @@ export class SvgPen implements Pen {
     if (typeof style === 'object' && 'glow' in style) return;
     this.out.push(`<path d="${this.d}" fill="currentColor" stroke="none"/>`);
   }
+  upright(_cx: number, _cy: number, fn: () => void) { fn(); }
   text(s: string, x: number, y: number, o: TextOpts = {}) {
     const anchor = o.align === 'left' ? 'start' : o.align === 'right' ? 'end' : 'middle';
     this.out.push(`<text x="${f(x)}" y="${f(y)}" text-anchor="${anchor}" dominant-baseline="central" font-family="Barlow, sans-serif" font-weight="${o.weight || 500}" font-size="${o.size || 10}" fill="currentColor" stroke="none">${esc(s)}</text>`);

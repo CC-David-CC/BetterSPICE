@@ -376,7 +376,9 @@ export class Editor {
     if (f && s > 0.3 && !pv) {
       ctx.fillStyle = T.dot; ctx.beginPath();
       const S2 = 16;
+      const IMIN = 1e-9;
       doc.wires.forEach((w, i) => {
+        if (!(Math.abs(f.wireI[i]) > IMIN)) return;
         const ax = w[0] * G, ay = w[1] * G, bx = w[2] * G, by = w[3] * G;
         if (Math.max(ax, bx) < vx0 || Math.min(ax, bx) > vx1 || Math.max(ay, by) < vy0 || Math.min(ay, by) > vy1) return;
         const len = Math.hypot(bx - ax, by - ay); if (len < 1) return;
@@ -385,7 +387,9 @@ export class Editor {
       });
       for (const g of geo.parts) {
         if (!visible(g.hit)) continue;
+        const pi = f.pinI[g.idx];
         for (const dp of g.dots) {
+          if (!pi || !(Math.abs(pi[dp.pin]) > IMIN)) continue;
           const pts = dp.pts;
           let t = ((dp.pos % S2) + S2) % S2, seg = 0, segStart = 0;
           let segLen = Math.hypot(pts[2] - pts[0], pts[3] - pts[1]);

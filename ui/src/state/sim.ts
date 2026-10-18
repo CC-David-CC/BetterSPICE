@@ -94,6 +94,8 @@ function loadEngine(d: BscDoc) {
 
 function editEngine(d: BscDoc) {
   const ld = engine.edit(d);
+  // while paused, one timestep refreshes pin currents so readouts are not stale
+  if (!running.peek() && engine.runnable()) { const r = engine.advance(engine.dt(), 50); if (r.diags.length) runDiags.value = [...runDiags.peek(), ...r.diags]; }
   batch(() => {
     loadDiags.value = ld;
     runDiags.value = runDiags.peek().filter(x => x.severity === 'warning');
@@ -227,7 +229,8 @@ function tick(now: number) {
     const sp = speed.peek();
     acc += sp * dtw;
     const tr = traces.peek();
-    const chunks = Math.max(1, Math.min(24, Math.ceil(acc / (tr.window / H))));
+    const edt = engine.dt();
+    const chunks = Math.max(1, Math.min(24, Math.ceil(acc / (tr.window / H)), Math.floor(acc / edt)));
     const budget = 10;
     const t0 = performance.now();
     let steps = 0, wall = 0, halt = false;
@@ -288,3 +291,18 @@ export function partReading(id: string, f: Frame | null = frame.peek()): { v: nu
   else { v = pinV[0] - pinV[pinV.length - 1]; i = pinI[0]; p = pinI.reduce((s, c, j) => s + c * (pinV[j] || 0), 0); }
   return { v, i, p, pinV, pinI };
 }
+
+/** V / I / P per part id, refreshed at 10 Hz (measurements table, inspector). */
+export const readings = computed<Record<string, { v: number; i: number; p: number }>>(() => {
+  const f = frameSlow.value;
+  const out: Record<string, { v: number; i: number; p: number }> = {};
+  if (!f) return out;
+  for (const part of doc.value.parts) {
+    if (part.type === 'gnd') continue;
+    const r = partReading(part.id, f);
+    if (r) out[part.id] = { v: r.v, i: r.i, p: r.p };
+  }
+  return out;
+});
+/** Number of nets (nodes) in the circuit. */
+export const nodeCount = computed(() => topology.value.nNets);

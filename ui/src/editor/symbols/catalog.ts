@@ -99,7 +99,7 @@ export const CATALOG: Record<string, TypeInfo> = {
   gnd: { type: 'gnd', name: 'Ground', prefix: 'GND', family: 'source', params: {}, key: 'G', ...fixed([[0, 0]], ['a']) },
   battery: { type: 'battery', name: 'Battery', prefix: 'BT', family: 'source', params: { v: 3.7, r: 0.05 }, ...two(['+', '−'], true) },
 
-  diode: { type: 'diode', name: 'Diode', prefix: 'D', family: 'semi', params: { is: 1e-9, n: 1.8, model: '1N4007' }, variants: DIODE_VARIANTS, key: 'D', ...two(['anode', 'cathode']) },
+  diode: { type: 'diode', name: 'Diode', prefix: 'D', family: 'semi', params: { is: 1e-9, n: 1.8 }, variants: DIODE_VARIANTS, key: 'D', ...two(['anode', 'cathode']) },
   led: { type: 'led', name: 'LED', prefix: 'LED', family: 'semi', params: { color: 'red' }, key: 'E', ...two(['anode', 'cathode']) },
   npn: { type: 'npn', name: 'NPN transistor', prefix: 'Q', family: 'semi', params: { bf: 100 }, variants: [{ id: 'default', name: 'Standard' }, { id: 'darlington', name: 'Darlington' }], ...fixed([[1, -2], [-2, 0], [1, 2]], ['c', 'b', 'e']) },
   pnp: { type: 'pnp', name: 'PNP transistor', prefix: 'Q', family: 'semi', params: { bf: 100 }, variants: [{ id: 'default', name: 'Standard' }, { id: 'darlington', name: 'Darlington' }], ...fixed([[1, -2], [-2, 0], [1, 2]], ['c', 'b', 'e']) },
