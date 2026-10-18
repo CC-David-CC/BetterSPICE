@@ -164,6 +164,14 @@ fn part_lines(c: &Circuit, p: &Part, out: &mut String, models: &mut String, ac: 
             models.push_str(&format!(".model {} {}({})
 ", mname, p.kind.to_ascii_uppercase(), md.spice_params()));
         }
+        "nmos" | "pmos" if crate::devices::semi::is_vdmos(p) => {
+            let md = crate::devices::semi::VdmosModel::from_part(p);
+            let mname = format!("MV_{}", elem(id, 'M'));
+            out.push_str(&format!("{} {} {} {} {}{}
+", elem(id, 'M'), n(0), n(1), n(2), mname, md.spice_instance()));
+            models.push_str(&format!(".model {} VDMOS({})
+", mname, md.spice_params()));
+        }
         "nmos" | "pmos" => {
             let md = crate::devices::semi::MosModel::from_part(p);
             let pm = md.pmos;

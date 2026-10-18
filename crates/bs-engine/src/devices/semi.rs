@@ -21,11 +21,27 @@ mod bjt;
 mod diode;
 mod jfet;
 mod mos;
+mod vdmos;
 
 pub use bjt::{Bjt, BjtModel};
 pub use diode::{Diode, DiodeModel};
 pub use jfet::Jfet;
 pub use mos::{Mos, MosModel};
+pub use vdmos::{Vdmos, VdmosModel};
+
+/// `nmos` / `pmos` parts: the VDMOS power model when the part is a VDMOS
+/// (`variant: "vdmos"` or `vdmos: 1`), else the level 1/2/3 MOSFET.
+pub fn is_vdmos(p: &Part) -> bool {
+    p.variant.as_deref() == Some("vdmos") || p.num("vdmos", 0.0) != 0.0
+}
+
+pub fn mosfet(p: &Part) -> Box<dyn Device> {
+    if is_vdmos(p) {
+        Box::new(Vdmos::new(p))
+    } else {
+        Box::new(Mos::new(p))
+    }
+}
 
 use crate::device::Device;
 use crate::engine::{LoadCtx, Setup, States};

@@ -443,7 +443,95 @@ def mos_set():
         )
 
 
+# ------------------------------------------------------------------ VDMOS
+V_IRF540 = {"vdmos": 1, "vto": 3.542, "rs": 0.03646, "kp": 35.149, "rd": 0.0291, "rg": 6, "cgdmax": 2.70e-9, "cgdmin": 4.00e-11, "cjo": 4.76e-10, "is": 1.32e-12, "rb": 0.01, "tt": 2.305e-07, "cgs": 1.54e-09, "ksubthres": 0.1}
+V_2N7000 = {"vdmos": 1, "rg": 3, "vto": 1.6, "rd": 0, "rs": 0.75, "rb": 0.14, "kp": 0.17, "mtriode": 1.25, "cgdmax": 80e-12, "cgdmin": 12e-12, "cgs": 50e-12, "cjo": 50e-12, "is": 0.04e-12}
+V_BS170 = {"vdmos": 1, "vto": 1.824, "rg": 270, "rs": 1.572, "rd": 1.436, "rb": 0.768, "kp": 0.1233, "cgdmax": 20e-12, "cgdmin": 3e-12, "cgs": 28e-12, "cjo": 35e-12, "rds": 1.2e8, "is": 5e-12, "bv": 60, "ibv": 10e-6, "tt": 161.6e-9}
+V_IRFZ44N = {"vdmos": 1, "rg": 1.94, "vto": 4, "rd": 5.0e-3, "rs": 0.0, "rb": 6.8e-3, "kp": 19, "cgdmax": 2.0e-9, "cgdmin": 0.08e-9, "cgs": 1.4e-9, "cjo": 0.9e-9, "is": 1.5e-12, "tt": 63e-9, "ksubthres": 0.1}
+V_BS250P = {"vdmos": 1, "rg": 160, "vto": -3.193, "rs": 2.041, "rd": 0.697, "is": 2e-13, "kp": 0.277, "cjo": 105e-12, "pb": 1, "lambda": 1.2e-2, "rb": 0.309, "rds": 1.2e8, "cgdmax": 57e-12, "cgdmin": 5e-12, "cgs": 47e-12, "tt": 86.56e-9, "bv": 45, "ibv": 10e-6}
+V_FDMC8462 = {"vdmos": 1, "rg": 1, "vto": 2.6, "rd": 5e-3, "rs": 0, "rb": 2e-3, "kp": 100, "mtriode": 2, "lambda": 0.08, "cgdmin": 150e-12, "cgdmax": 800e-12, "cgs": 1.7e-9, "cjo": 1e-9, "is": 200e-12, "n": 1.2, "ksubthres": 0.1}
+V_SQ7002K = {"vdmos": 1, "kp": 0.46, "rs": 0.8751, "rg": 150, "vto": 1.8, "rds": 50e6, "lambda": 60e-3, "cgdmax": 20e-12, "cgdmin": 2e-12, "cgs": 17e-12, "tt": 500e-9, "a": 0.47, "is": 3.25e-9, "n": 1.744, "rb": 0.118608, "m": 0.348, "vj": 0.23, "cjo": 14e-12, "mtriode": 1}
+V_KP301B = {"vdmos": 1, "kp": 200e-6, "mtriode": 2.5, "rs": 200, "rd": 100, "rg": 60, "vto": -4, "lambda": 0.03, "cgdmax": 1.5e-12, "cgdmin": 1e-12, "cgs": 1.5e-12, "tt": 720e-9, "is": 10e-9, "n": 1, "rb": 10, "m": 0.5, "vj": 1, "cjo": 10e-12}
+V_QS = dict(V_IRF540, rq=0.2, vq=5, theta=0.05, subshift=0.1)
+V_DN2540 = {"vdmos": 1, "rg": 1, "vto": -1.50, "kp": 0.82, "lambda": 8e-3, "rs": 0.30, "ksubthres": 0.11, "mtriode": 0.8, "rd": 10, "rb": 0.2, "bex": -1.9, "vtotc": -0.8e-3, "tksubthres1": 1e-3, "trs1": 3e-3, "trd1": 3e-3, "cgdmax": 60e-12, "cgdmin": 1e-12, "a": 0.1, "cgs": 60e-12, "cjo": 170e-12, "m": 0.75, "vj": 0.75, "is": 240e-12, "n": 1.4}
+
+
+def vdmos_set():
+    nch = [("irf540", V_IRF540, 10, 30), ("2n7000", V_2N7000, 5, 20), ("bs170", V_BS170, 5, 20), ("irfz44n", V_IRFZ44N, 10, 30), ("fdmc8462", V_FDMC8462, 8, 20), ("sq7002k", V_SQ7002K, 5, 20), ("qs", V_QS, 10, 30), ("dn2540", V_DN2540, 2, 20)]
+    for key, card, vgmax, vdmax in nch:
+        vgmin = -4 if key == "dn2540" else 0
+        write(
+            f"vdmos_{key}_transfer",
+            f"VDMOS {key.upper()} transfer",
+            f"{key.upper()} VDMOS card: Vds = {vdmax / 2} V through 0.1 Ohm, Vgs swept {vgmin}..{vgmax} V (subthreshold KSUBTHRES, RS/RD/RG).",
+            [("VD", "vdc", ["DD", "0"], {"v": vdmax / 2}), ("RD", "res", ["DD", "D"], {"r": 0.1}), ("VG", "vdc", ["G", "0"], {"v": vgmax * 0.6}), ("M1", "nmos", ["D", "G", "0"], card)],
+            [op(), dc("VG", vgmin, vgmax, (vgmax - vgmin) / 200)],
+        )
+        write(
+            f"vdmos_{key}_output",
+            f"VDMOS {key.upper()} output",
+            f"{key.upper()} VDMOS card: Vgs = {vgmax} V, Vds swept -2..{vdmax} V through 0.1 Ohm (MTRIODE, LAMBDA, body diode in reverse).",
+            [("VD", "vdc", ["DD", "0"], {"v": 1}), ("RD", "res", ["DD", "D"], {"r": 0.1}), ("VG", "vdc", ["G", "0"], {"v": vgmax}), ("M1", "nmos", ["D", "G", "0"], card)],
+            [op(), dc("VD", -2, vdmax, vdmax / 100)],
+        )
+    for key, card in [("bs250p", V_BS250P), ("kp301b", V_KP301B)]:
+        write(
+            f"vdmos_{key}_pch",
+            f"P-channel VDMOS {key.upper()}",
+            f"{key.upper()} pchan VDMOS card: source at 10 V, 1 kOhm load, gate swept 0..10 V; AC at mid-swing.",
+            [("VS", "vdc", ["S", "0"], {"v": 10}), ("VG", "vdc", ["G", "0"], {"v": 6}), ("RL", "res", ["D", "0"], {"r": 1000}), ("M1", "pmos", ["D", "G", "S"], card)],
+            [op(), dc("VG", 0, 10, 0.05), ac("VG", 10, 1e9, 10)],
+        )
+    # body diode breakdown
+    write(
+        "vdmos_bs170_avalanche",
+        "BS170 drain avalanche",
+        "BS170 VDMOS card (body diode BV 60 V, IBV 10 uA, RDS): gate off, drain swept 0..70 V through 1 kOhm; body diode forward to -2 V.",
+        [("VD", "vdc", ["DD", "0"], {"v": 30}), ("RD", "res", ["DD", "D"], {"r": 1000}), ("M1", "nmos", ["D", "0", "0"], V_BS170)],
+        [op(), dc("VD", -3, 70, 0.25)],
+    )
+    # switching: gate charge (CGS, CGDMIN/CGDMAX/A), body diode TT/CJO
+    for key, card, vdd, rl in [("irf540", V_IRF540, 50, 5), ("2n7000", V_2N7000, 20, 100), ("bs250p", V_BS250P, 20, 200)]:
+        pch = key == "bs250p"
+        parts = [
+            ("VDD", "vdc", ["VDD", "0"], {"v": vdd}),
+            ("VG", "vpulse", ["IN", "0"], {"v1": vdd if pch else 0, "v2": vdd - 10 if pch else 10, "delay": 1e-7, "rise": 1e-8, "fall": 1e-8, "width": 1e-6, "period": 2e-6}),
+            ("RG", "res", ["IN", "G"], {"r": 50}),
+        ]
+        if pch:
+            parts += [("RL", "res", ["D", "0"], {"r": rl}), ("M1", "pmos", ["D", "G", "VDD"], card)]
+        else:
+            parts += [("RL", "res", ["VDD", "D"], {"r": rl}), ("M1", "nmos", ["D", "G", "0"], card)]
+        write(f"vdmos_{key}_switch", f"VDMOS {key.upper()} switching", f"{key.upper()} VDMOS card: 10 V gate pulse through 50 Ohm, {rl} Ohm load to {vdd} V (Miller plateau, CGDMAX/CGDMIN).", parts, [op(), tran(3e-6, 2e-9)])
+    # body diode reverse recovery in a half bridge leg
+    write(
+        "vdmos_irf540_diode",
+        "IRF540 body diode recovery",
+        "IRF540 body diode (TT 230 ns, CJO, RB) switched from 2 A forward to 20 V reverse through 10 Ohm by a pulse source.",
+        [("V1", "vpulse", ["IN", "0"], {"v1": -20, "v2": 20, "delay": 2e-7, "rise": 1e-8, "fall": 1e-8, "width": 1e-6, "period": 2e-6}), ("R1", "res", ["IN", "D"], {"r": 10}), ("M1", "nmos", ["D", "0", "0"], V_IRF540)],
+        [op(), tran(2.5e-6, 2e-9)],
+    )
+    for tdeg in (-40, 125):
+        write(
+            f"vdmos_temp_{'m' if tdeg < 0 else ''}{abs(tdeg)}",
+            f"VDMOS at {tdeg} C",
+            f"IRF540, DN2540 (BEX, VTOTC, TKSUBTHRES1, TRS1/TRD1) and BS170 at TEMP = {tdeg} C, Vds 5 V through 1 Ohm, Vgs swept.",
+            [
+                ("VD", "vdc", ["DD", "0"], {"v": 5}),
+                ("VG", "vdc", ["G", "0"], {"v": 4}),
+                ("R1", "res", ["DD", "D1"], {"r": 1}),
+                ("M1", "nmos", ["D1", "G", "0"], dict(V_IRF540, temp=tdeg)),
+                ("R2", "res", ["DD", "D2"], {"r": 1}),
+                ("M2", "nmos", ["D2", "G", "0"], dict(V_DN2540, temp=tdeg)),
+                ("R3", "res", ["DD", "D3"], {"r": 1}),
+                ("M3", "nmos", ["D3", "G", "0"], dict(V_BS170, temp=tdeg, tnom=50)),
+            ],
+            [op(), dc("VG", -3, 8, 0.05)],
+        )
+
+
 if __name__ == "__main__":
     diode_set()
     bjt_set()
     mos_set()
+    vdmos_set()

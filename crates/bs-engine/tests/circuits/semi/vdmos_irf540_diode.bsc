@@ -1,0 +1,144 @@
+{
+ "bsc": 1,
+ "name": "IRF540 body diode recovery",
+ "category": "Verification",
+ "description": "IRF540 body diode (TT 230 ns, CJO, RB) switched from 2 A forward to 20 V reverse through 10 Ohm by a pulse source.",
+ "parts": [
+  {
+   "id": "GND",
+   "type": "gnd",
+   "pins": [
+    [
+     4,
+     0
+    ]
+   ]
+  },
+  {
+   "id": "V1",
+   "type": "vpulse",
+   "pins": [
+    [
+     2,
+     0
+    ],
+    [
+     4,
+     0
+    ]
+   ],
+   "p": {
+    "v1": -20,
+    "v2": 20,
+    "delay": 2e-07,
+    "rise": 1e-08,
+    "fall": 1e-08,
+    "width": 1e-06,
+    "period": 2e-06
+   }
+  },
+  {
+   "id": "R1",
+   "type": "res",
+   "pins": [
+    [
+     6,
+     0
+    ],
+    [
+     8,
+     0
+    ]
+   ],
+   "p": {
+    "r": 10
+   }
+  },
+  {
+   "id": "M1",
+   "type": "nmos",
+   "pins": [
+    [
+     10,
+     0
+    ],
+    [
+     12,
+     0
+    ],
+    [
+     14,
+     0
+    ]
+   ],
+   "p": {
+    "vdmos": 1,
+    "vto": 3.542,
+    "rs": 0.03646,
+    "kp": 35.149,
+    "rd": 0.0291,
+    "rg": 6,
+    "cgdmax": 2.7e-09,
+    "cgdmin": 4e-11,
+    "cjo": 4.76e-10,
+    "is": 1.32e-12,
+    "rb": 0.01,
+    "tt": 2.305e-07,
+    "cgs": 1.54e-09,
+    "ksubthres": 0.1
+   }
+  }
+ ],
+ "wires": [],
+ "labels": [
+  {
+   "name": "IN",
+   "at": [
+    2,
+    0
+   ]
+  },
+  {
+   "name": "0",
+   "at": [
+    4,
+    0
+   ]
+  },
+  {
+   "name": "IN",
+   "at": [
+    6,
+    0
+   ]
+  },
+  {
+   "name": "D",
+   "at": [
+    8,
+    0
+   ]
+  },
+  {
+   "name": "D",
+   "at": [
+    10,
+    0
+   ]
+  },
+  {
+   "name": "0",
+   "at": [
+    12,
+    0
+   ]
+  },
+  {
+   "name": "0",
+   "at": [
+    14,
+    0
+   ]
+  }
+ ]
+}
