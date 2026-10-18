@@ -97,13 +97,28 @@ fn chip_names(p: &Part) -> Vec<String> {
     (0..p.pins.len()).map(|k| t.get(k).map_or_else(|| (k + 1).to_string(), |s| s.to_string())).collect()
 }
 
-fn is_supply(n: &str) -> bool {
+fn base(n: &str) -> String {
+    // "VCC_4" -> "VCC", "GND_21" -> "GND"
     let u = n.to_ascii_uppercase();
+    match u.rsplit_once('_') {
+        Some((b, d)) if d.chars().all(|c| c.is_ascii_digit()) => b.to_string(),
+        _ => u,
+    }
+}
+
+fn is_supply(n: &str) -> bool {
+    let u = base(n);
+    if matches!(u.as_str(), "VM" | "VMOT" | "VS" | "VCC1" | "VCC2" | "VIN+" | "VDDA" | "VCCA" | "VCCB") {
+        return true;
+    }
     matches!(u.as_str(), "VCC" | "VDD" | "V3" | "VBAT" | "AVDD" | "DVDD" | "VIN" | "V+" | "VDDIO" | "VCCIO" | "3V3" | "5V") || u.starts_with("VCC") || u.starts_with("VDD")
 }
 
 fn is_ground(n: &str) -> bool {
-    let u = n.to_ascii_uppercase();
+    let u = base(n);
+    if matches!(u.as_str(), "VSSA" | "VIN-" | "GND1" | "GND2") {
+        return true;
+    }
     matches!(u.as_str(), "GND" | "VSS" | "AGND" | "DGND" | "V-" | "PGND" | "EP" | "PAD") || u.starts_with("GND") || u.starts_with("VSS")
 }
 
@@ -115,13 +130,17 @@ pub fn dc_info(p: &Part) -> Option<DcInfo> {
     if p.kind != "chip" {
         return None;
     }
-    let names = chip_names(p);
+    Some(placeholder_dc(p, &chip_names(p)))
+}
+
+/// DC info of a placeholder part with the given pin names.
+pub fn placeholder_dc(p: &Part, names: &[String]) -> DcInfo {
     // every pin has its 1 G leak to ground: all pins join ground at DC; nothing is required to be wired
     let n = p.pins.len();
     let mut g: Vec<usize> = (0..n).collect();
     g.push(crate::checks::GND);
     let optional = (0..n).filter(|&k| !is_supply(&names[k]) && !is_ground(&names[k])).collect();
-    Some(DcInfo { groups: vec![g], vbranches: vec![], ibranches: vec![], optional })
+    DcInfo { groups: vec![g], vbranches: vec![], ibranches: vec![], optional }
 }
 
 // -------------------------------------------------------------------- chip
@@ -144,7 +163,11 @@ impl Chip {
         if p.variant.as_deref().is_some_and(|v| !CHIP_VARIANTS.contains(&v)) {
             return Err(variant_err(p, CHIP_VARIANTS));
         }
-        let names = chip_names(p);
+        Self::build_with(p, chip_names(p))
+    }
+
+    /// Placeholder with explicit pin names (other placeholder types).
+    pub fn build_with(p: &Part, names: Vec<String>) -> Result<Box<dyn Device>, Diag> {
         let sups: Vec<usize> = (0..names.len()).filter(|&k| is_supply(&names[k])).collect();
         let gnds: Vec<usize> = (0..names.len()).filter(|&k| is_ground(&names[k])).collect();
         let pullups: Vec<String> = p.str("pullups").unwrap_or("").split([' ', ',']).filter(|s| !s.is_empty()).map(|s| s.to_string()).collect();
