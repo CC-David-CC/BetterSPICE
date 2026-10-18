@@ -786,13 +786,15 @@ impl Engine {
             Err(d) if d.code == codes::E_SINGULAR && self.node_shunt == 0.0 => {
                 // a net held only by open / no-model pins and capacitors: retry with gmin from
                 // every net to ground (ngspice rshunt) and say so
-                self.node_shunt = self.opts.gmin;
+                // 1 nS (1 GOhm, ngspice rshunt range): 1 pS sits below the LU pivot threshold next
+                // to a closed 1 mOhm link and the island stays singular
+                self.node_shunt = self.opts.gmin.max(1e-9);
                 let r = self.op_from(false);
                 if r.is_ok() {
                     self.diags.push(
                         Diag::warning(
                             "W_GMIN_SHUNT",
-                            format!("{} Solved with {} from every net to ground (like ngspice rshunt).", d.message, eng(self.opts.gmin, "S")),
+                            format!("{} Solved with {} from every net to ground (like ngspice rshunt).", d.message, eng(self.node_shunt, "S")),
                             d.fix.clone(),
                         )
                         .with_parts(d.parts.clone())
