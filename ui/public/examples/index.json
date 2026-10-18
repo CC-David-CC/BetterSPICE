@@ -628,7 +628,7 @@
     "family": "logic",
     "slug": "dff-frequency-divider",
     "name": "D flip-flop ripple divider (÷2, ÷4)",
-    "description": "Each D flip-flop has its inverted output fed back to D, so it toggles on every rising clock edge and halves the frequency. Two in series turn a 10 kHz clock into 5 kHz and 2.5 kHz.",
+    "description": "Each D flip-flop has its inverted output fed back to D (the NQ1 / NQ2 labels close the loops), so it toggles on every rising clock edge and halves the frequency. Two in series turn a 10 kHz clock into 5 kHz and 2.5 kHz.",
     "file": "digital-and-mixed/dff-frequency-divider.bsc"
   },
   {
