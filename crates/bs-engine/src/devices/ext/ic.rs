@@ -388,9 +388,15 @@ impl Device for Csa {
         self.tgt.load(cx, |v, i| csa_target(&p, v, i));
         self.cy.load(cx, self.tau);
         self.outb.load(cx, csa_out);
-        // bias currents into IN+ / IN- (to GND), quiescent 0.1 mA
+        // bias currents into IN+ / IN- (to GND), quiescent 0.1 mA; the bias collapses
+        // smoothly near GND (tanh over 0.3 V), so a floating sense node (both phases of a
+        // bridge off at the op) settles at GND instead of being pushed to kilovolts
         for b in &self.bias {
-            b.current(cx, self.ib);
+            let v = b.v(cx.x);
+            let th = (v / 0.3).tanh();
+            let g = self.ib * (1.0 - th * th) / 0.3;
+            b.conductance(cx, g);
+            b.current(cx, self.ib * th - g * v);
         }
         let v = self.sup.v(cx.x);
         let th = (v / 0.3).tanh();
@@ -408,9 +414,11 @@ impl Device for Csa {
         out[2] += i[0];
         out[3] += i[1];
         out[4] += i[2];
-        out[0] += self.ib;
-        out[1] += self.ib;
-        out[4] -= 2.0 * self.ib;
+        let ib0 = self.ib * (self.bias[0].v(x) / 0.3).tanh();
+        let ib1 = self.ib * (self.bias[1].v(x) / 0.3).tanh();
+        out[0] += ib0;
+        out[1] += ib1;
+        out[4] -= ib0 + ib1;
         let is = 1e-4 * (self.sup.v(x) / 0.3).tanh();
         out[3] += is;
         out[4] -= is;
