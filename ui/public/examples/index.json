@@ -1504,6 +1504,54 @@
     "file": "displays/rgb-led-pwm-mixing.bsc"
   },
   {
+    "category": "Displays",
+    "family": "displays",
+    "slug": "charlieplexing-3-pins-6-leds",
+    "name": "Charlieplexing: 3 pins drive 6 LEDs",
+    "description": "Charlieplexing uses three-state outputs to light n(n−1) LEDs from n pins: three lines carry six LEDs, one in each direction between every pair. For each step one line is driven high, one low and the third is switched to high impedance by its tri-state buffer, so exactly one LED conducts. A controller steps through all six at 6 kHz (the eye sees them all lit).",
+    "file": "displays/charlieplexing-3-pins-6-leds.bsc"
+  },
+  {
+    "category": "Displays",
+    "family": "displays",
+    "slug": "led-matrix-8x8-row-scan",
+    "name": "8x8 LED matrix with row scanning (heart)",
+    "description": "A matrix needs only 16 pins instead of 64: the controller raises one row at a time while the 330 Ω-limited columns sink current for the pixels that should be lit in that row, and scans all eight rows 1000 times a second so persistence of vision builds a heart-shaped picture. The probes show the one-hot row scan and the column drive pattern (a column is low where its pixel is lit).",
+    "file": "displays/led-matrix-8x8-row-scan.bsc"
+  },
+  {
+    "category": "Displays",
+    "family": "displays",
+    "slug": "seven-segment-4-digit-multiplex",
+    "name": "4-digit 7-segment display with multiplexing",
+    "description": "Four digits share one set of segment lines: the controller puts the segment pattern of one digit on a–g, pulls that digit’s common cathode low and moves on after 250 µs, refreshing all four digits 1000 times a second, so 12 pins show \"1234\" instead of 32. The digit-select lines are low for 25 % of the time each.",
+    "file": "displays/seven-segment-4-digit-multiplex.bsc"
+  },
+  {
+    "category": "Displays",
+    "family": "displays",
+    "slug": "keypad-4x4-matrix-scan",
+    "name": "4x4 keypad matrix scanning",
+    "description": "Sixteen keys need only eight pins: the controller drives the four column lines high one after another and reads the four row lines (held low by 10 kΩ resistors); a pressed key connects its column to its row. Here the key in row 1, column 2 is held down, so the scan finds it and reports its number 6 on the four code LEDs.",
+    "file": "displays/keypad-4x4-matrix-scan.bsc"
+  },
+  {
+    "category": "Displays",
+    "family": "displays",
+    "slug": "led-bar-graph-level-meter",
+    "name": "LED bar graph level meter (LM3914 style)",
+    "description": "A ladder of nine equal resistors makes eight reference levels, eight comparators compare the input with each and drive one LED of a bar graph through a 330 Ω resistor: the bar grows with the input voltage, one more LED for every 0.56 V. The input sweeps from 0 to 5 V and back. This is the dot/bar principle of the LM3914 and of VU meters.",
+    "file": "displays/led-bar-graph-level-meter.bsc"
+  },
+  {
+    "category": "Displays",
+    "family": "displays",
+    "slug": "ws2812-chain-ctrl",
+    "name": "WS2812 addressable LED chain driven by a controller",
+    "description": "Each WS2812 takes the first 24 bits (green, red, blue) from its data input, then passes everything that follows on to the next LED with regenerated timing. One data pin from the controller sets three LEDs (red, green, blue): a 0 bit is a 0.375 µs high pulse in a 1.25 µs slot, a 1 bit is 0.875 µs high, and a 60 µs low latches the frame. DOUT1 carries 48 pulses, DOUT2 24.",
+    "file": "displays/ws2812-chain-ctrl.bsc"
+  },
+  {
     "category": "Audio",
     "family": "audio",
     "slug": "lm386-audio-amp",
