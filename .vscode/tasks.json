@@ -1,0 +1,11 @@
+{
+  "version": "2.0.0",
+  "tasks": [
+    { "label": "UI: dev server (browser)", "type": "shell", "command": "npm run dev", "options": { "cwd": "${workspaceFolder}/ui" }, "isBackground": true, "problemMatcher": [] },
+    { "label": "App: run desktop (tauri dev)", "type": "shell", "command": "npm run tauri dev", "options": { "cwd": "${workspaceFolder}/ui" }, "isBackground": true, "problemMatcher": [] },
+    { "label": "Engine: build WASM", "type": "shell", "command": "pwsh -File scripts/build-wasm.ps1", "problemMatcher": [] },
+    { "label": "Rust: test all", "type": "shell", "command": "cargo test --workspace", "group": "test", "problemMatcher": ["$rustc"] },
+    { "label": "Examples: validate all", "type": "shell", "command": "cargo run -p bs-cli --release -- validate examples", "problemMatcher": [] },
+    { "label": "UI: audit (clipped text)", "type": "shell", "command": "node tools/ui-audit/audit.mjs", "problemMatcher": [] }
+  ]
+}

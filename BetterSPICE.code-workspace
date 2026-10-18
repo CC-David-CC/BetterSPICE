@@ -1,0 +1,4 @@
+{
+  "folders": [ { "name": "BetterSPICE", "path": "." } ],
+  "settings": { "window.title": "BetterSPICE ${separator}${activeEditorShort}" }
+}

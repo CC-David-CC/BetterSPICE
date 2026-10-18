@@ -1,0 +1,120 @@
+# BetterSPICE architecture and contracts
+
+This file describes how BetterSPICE is built and the contracts between its parts.
+
+## Stack
+
+| Layer | Tech | Where |
+|---|---|---|
+| Desktop shell | Tauri 2 (Rust) | `src-tauri/` |
+| Simulation engine | Rust, no unsafe in core | `crates/bs-engine/` |
+| Engine in the UI | same crate compiled to WebAssembly via wasm-bindgen | `crates/bs-wasm/` → `ui/src/engine/wasm/pkg/` |
+| Accurate / vendor-model runs | ngspice shared library, loaded at runtime | `crates/bs-ngspice/` |
+| Part standard | `.bspart` files, JSON Schema | `crates/bs-parts/`, `docs/BSPART.md`, `parts/` |
+| UI | TypeScript + Preact + Vite, Canvas2D renderer | `ui/` |
+| Example circuits | `.bsc` files | `examples/` |
+| Model catalog | generated JSON index of SPICE model files | `tools/model-index/` → `ui/public/catalog/` |
+
+The live view runs the engine as WASM inside the webview (zero IPC, also runs in a plain browser for tests and screenshots). The **Simulate** button runs the native engine (and ngspice when a vendor model needs it) through a Tauri command, in a worker thread, and streams results back.
+
+## Circuit file: `.bsc` (JSON, version 1)
+
+```json
+{
+  "bsc": 1,
+  "name": "Buck, 12 V to 5 V",
+  "category": "Switching converters",
+  "description": "One line: what to watch.",
+  "sim": { "dt": 1e-7, "speed": 1e-4, "vRange": 15, "simulate": { "stop": 0.01, "maxStep": 1e-7 } },
+  "parts": [
+    { "id": "R1", "type": "res", "pins": [[10, 4], [10, 8]], "p": { "r": 1000 } },
+    { "id": "M1", "type": "nmos", "variant": "power", "pins": [[20, 4], [16, 6], [20, 8]], "p": { "vto": 2, "kp": 5, "bodyDiode": true } }
+  ],
+  "wires": [[10, 4, 20, 4]],
+  "labels": [{ "name": "VOUT", "at": [30, 4] }],
+  "probes": [{ "label": "V out", "kind": "v", "at": [30, 4] }, { "label": "I L1", "kind": "i", "part": "L1" }]
+}
+```
+
+- Coordinates are integer **grid units** (1 unit = 20 world px at zoom 1).
+- `pins` lists each terminal's grid point **in the order given in `docs/DEVICES.md`** for that type. Connectivity comes from geometry: pins and wire endpoints on the same grid point are one net; labels with the same name join nets; `gnd` parts join net 0. Wires join only at endpoints (the editor splits wires at T-junctions).
+- `p` holds parameters in SI units, plain numbers. Unknown keys are kept and ignored.
+- `variant` selects the symbol drawing (and for op-amps the pin count). It never changes physics unless DEVICES.md says so.
+
+## Engine API (`bs-engine`)
+
+```rust
+pub fn load(json: &str) -> Result<Circuit, Vec<Diag>>;          // parse + netlist + validate
+pub struct Live;                                                  // live transient
+impl Live {
+    pub fn new(c: &Circuit) -> Result<Live, Vec<Diag>>;         // includes DC operating point
+    pub fn advance(&mut self, sim_seconds: f64, max_wall_ms: f64) -> Report; // steps until either limit
+    pub fn frame(&self) -> &Frame;                               // latest node voltages + part pin currents
+    pub fn set_param(&mut self, part: &str, key: &str, value: f64) -> Result<(), Diag>;
+    pub fn edit(&mut self, c: &Circuit) -> Result<(), Vec<Diag>>; // topology edit, keeps state where nets survive
+}
+pub mod analysis {                                                // used by Simulate (native) and WASM
+    pub fn op(c: &Circuit) -> Result<OpResult, Vec<Diag>>;
+    pub fn tran(c: &Circuit, stop: f64, max_step: f64) -> Result<Waves, Vec<Diag>>;
+    pub fn ac(c: &Circuit, source: &str, f_start: f64, f_stop: f64, pts_per_dec: u32) -> Result<AcResult, Vec<Diag>>;
+    pub fn dc_sweep(c: &Circuit, source: &str, start: f64, stop: f64, step: f64) -> Result<Waves, Vec<Diag>>;
+}
+```
+
+`Frame` = `{ t, node_v: Vec<f64> (index = net id), pin_i: Vec<Vec<f64>> (per part, per pin, current INTO the part), net_of_point: map grid point -> net }`.
+The UI computes wire currents from pin currents with the tree method in `the design mockup` (`wireCurrents`).
+
+## Diagnostics: no vague errors, ever
+
+Never "Convergence failed". Every problem is a `Diag`:
+
+```rust
+pub struct Diag {
+    pub severity: Severity,        // Error | Warning
+    pub code: &'static str,        // E_FLOATING_NET, E_VSRC_LOOP, E_NEWTON, ...
+    pub message: String,           // one direct sentence naming the thing: "Net N4 (C1 pin 2, R3 pin 1) has no DC path to ground."
+    pub fix: String,               // one short action: "Add a resistor to ground or connect C1."
+    pub parts: Vec<String>,        // ids to highlight
+    pub at: Vec<[i32; 2]>,         // grid points to highlight
+    pub time: Option<f64>,         // simulation time when it happened
+}
+```
+
+Required codes (detect **before** solving where possible):
+
+| Code | Meaning |
+|---|---|
+| `E_NO_GROUND` | no ground part in the circuit |
+| `E_FLOATING_NET` | a net with no DC path to ground (only caps / current sources / nothing) |
+| `E_UNCONNECTED_PIN` (warning) | a pin touching nothing |
+| `E_VSRC_LOOP` | a loop made only of voltage sources and/or inductors |
+| `E_VSRC_SHORT` | a voltage source with both pins on the same net |
+| `E_ISRC_OPEN` | a current source with no path (series with caps or open) |
+| `E_PARAM` | invalid parameter value (names part, key, value, allowed range) |
+| `E_SINGULAR` | matrix singular: names the net or source the bad row belongs to |
+| `E_NEWTON` | Newton did not converge: names the device(s) with the largest update, their pin voltages, time and step |
+| `E_TIMESTEP` | step fell below minimum: names the device driving it and the time |
+| `E_MODEL` | model missing or unsupported construct (names file, line, construct) |
+
+Before reporting `E_NEWTON` the engine must have tried: voltage limiting, step halving down to 1e-15 s, gmin stepping and source stepping (for the DC point).
+
+## AI agent integration (first-class, same as a user)
+
+An AI agent must be able to read and write circuits, parts and symbols, run simulations, and have the user watch it happen in the app. Nothing an agent does is hidden or special-cased.
+
+| Piece | What | Where |
+|---|---|---|
+| Plain files | `.bsc` circuits and `.bspart` parts are readable JSON with stable ids and JSON Schemas (`docs/schema/bsc.schema.json`, `docs/schema/bspart.schema.json`). An agent can write them with any tool. | `docs/schema/` |
+| `bspice` CLI | `bspice validate f.bsc` (prints Diags as JSON), `bspice op f.bsc`, `bspice tran f.bsc --stop 10m --max-step 1u --out waves.csv\|json`, `bspice ac …`, `bspice render f.bsc --png out.png` (schematic picture), `bspice parts list\|show\|new --template ldo`. Exit code 0 = OK, 1 = Diags with errors. | `crates/bs-cli/` |
+| MCP server | `bspice mcp` speaks Model Context Protocol over stdio: tools `open_circuit`, `get_circuit`, `add_part`, `add_wire`, `set_param`, `delete`, `run_live`, `simulate`, `get_measurements`, `get_waveform`, `screenshot`, `list_parts`, `create_part`, `list_examples`. When the desktop app is running, the MCP server forwards to it so the user sees every change live; otherwise it works on files headlessly. | `crates/bs-cli/src/mcp.rs` |
+| Control API | the desktop app listens on `127.0.0.1:47800` (WebSocket, JSON-RPC 2.0, token in `%APPDATA%/BetterSPICE/agent-token`), same method names as the MCP tools. | `src-tauri/src/agent_api.rs` |
+| Live reload | the app watches open files; an external write reloads the circuit in place and shows what changed. | `src-tauri`, `ui/src/shell/` |
+| Shared view | the AI drives the **same view the user sees**: `view_focus(parts\|points)`, `view_set(zoom, center)`, `select(ids)`, `open_panel(name)`, `set_mode(schematic\|analysis\|split)`, `show_trace(probe)`, `annotate(at, text)` (a pinned note on the canvas), `screenshot()` (returns exactly the user's pixels). While an AI is acting, a top bar reads "Following AI: <name> · <current action>" with a **Take over** button (Esc); the AI's pointer is drawn on the canvas as a labelled cursor moving to whatever it touches, so the user sees each step as it happens. The user can turn off "Follow AI" to keep their own view while edits still appear. | `ui/src/shell/agent-presence`, `src-tauri/src/agent_api.rs` |
+| Two-way sync | one document model, one edit API: user edits and AI edits are the same operations (`add_part`, `move`, `set_param`, …). The control API pushes events to subscribed agents (`circuit.changed` with the op list, `selection.changed`, `view.changed`, `sim.state`, `sim.diags`, throttled `sim.frame`), so the AI always sees what the user just did, and the user's view updates on every AI op. Efficient: ops are small JSON patches, not whole files; batched ops (`apply([...ops])`) land as one undo step. | `ui/src/state/circuit.ts`, `src-tauri/src/agent_api.rs` |
+| Activity panel | every edit and run is logged with author `user` or `ai:<name>`, time and a one-line summary; clicking an entry highlights the parts it touched. Parts last edited by an AI carry a small `AI` badge in the inspector. | `ui/src/panels/activity` |
+
+## UI rules
+
+- Tokens and look: `the design mockup` and `screenshots/5-new-ui.png` are the approved design. Colours from `ui/src/styles/tokens.css` only, Barlow only, radii 0 / 2px / pill, hairlines, no shadows, tabular figures.
+- **No clipped or overlapping text anywhere.** Every panel must pass `tools/ui-audit` (detects overflow, ellipsis, overlap) at 1920×1080 and 1440×900.
+- Every action has a hotkey, a menu entry and a command-palette entry.

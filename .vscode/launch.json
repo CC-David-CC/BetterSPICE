@@ -1,0 +1,8 @@
+{
+  "version": "0.2.0",
+  "configurations": [
+    { "name": "Desktop app (Tauri)", "type": "lldb", "request": "launch", "cargo": { "args": ["build", "--manifest-path=./src-tauri/Cargo.toml", "--no-default-features"] }, "preLaunchTask": "UI: dev server (browser)" },
+    { "name": "UI in Chrome", "type": "chrome", "request": "launch", "url": "http://localhost:5173", "webRoot": "${workspaceFolder}/ui", "preLaunchTask": "UI: dev server (browser)" },
+    { "name": "bspice CLI: validate examples", "type": "lldb", "request": "launch", "cargo": { "args": ["build", "-p", "bs-cli"] }, "args": ["validate", "examples"] }
+  ]
+}

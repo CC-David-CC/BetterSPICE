@@ -1,0 +1,13 @@
+{
+  "files.exclude": { "**/target": true, "**/node_modules": true, "sources": true, "library/raw": true },
+  "search.exclude": { "sources": true, "library": true, "**/target": true, "**/node_modules": true },
+  "files.watcherExclude": { "**/target/**": true, "**/node_modules/**": true, "sources/**": true, "library/**": true },
+  "rust-analyzer.cargo.targetDir": true,
+  "typescript.tsdk": "ui/node_modules/typescript/lib",
+  "editor.formatOnSave": false,
+  "files.associations": { "*.bsc": "json", "*.bspart": "json" },
+  "json.schemas": [
+    { "fileMatch": ["*.bsc"], "url": "./docs/schema/bsc.schema.json" },
+    { "fileMatch": ["*.bspart"], "url": "./docs/schema/bspart.schema.json" }
+  ]
+}

@@ -1,0 +1,18 @@
+# third-party clones and downloaded vendor models: never committed
+/sources/
+/library/raw/
+/library/cache/
+
+# build output
+target/
+node_modules/
+dist/
+/ui/src/engine/wasm/pkg/
+/ui/public/wasm/
+*.tsbuildinfo
+
+# runtime / local
+/vendor/ngspice/bin/
+.DS_Store
+Thumbs.db
+*.log

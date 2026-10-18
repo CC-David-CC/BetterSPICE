@@ -1,0 +1,25 @@
+/* BetterSPICE design tokens. Approved look: the design mockup (Bench layout, Studio colours).
+ * Every colour in the UI comes from here. Radii 0 / 2px / pill. Barlow only. No shadows. */
+:root {
+  --ground: #0D0D0D; --surface: #1A1A1A; --raised: #222222; --rule: #2A2A2A;
+  --text: #FFFFFF; --muted: #888888; --faint: #555555;
+  --accent: #FF6B00; --accent-hi: #FF8800; --accent-text: #FF6B00; --on-accent: #0D0D0D;
+  --ok: #22C55E; --warn: #F59E0B; --danger: #EF4444; --info: #3B82F6; --ai: #8B5CF6;
+  --font-sans: Barlow, sans-serif;
+  --radius-flat: 0; --radius-surface: 2px; --radius-pill: 999px;
+  --motion-micro: 150ms; --motion-state: 300ms; --motion-reveal: 500ms;
+  --ease-move: cubic-bezier(0.34, 0, 0.11, 1);
+  /* schematic */
+  --sch-bg: #0D0D0D; --sch-grid: #242424; --sch-body: #D0D0D0;
+  --v-pos: #22C55E; --v-neg: #EF4444; --v-zero: #7A7A7A; --dot: #FFE14D;
+  --sel: #FF8800; --label: #888888; --label-value: #FFFFFF; --led: 239, 68, 68;
+  --scope-bg: #0D0D0D;
+  --tr1: #FFE14D; --tr2: #22C55E; --tr3: #FF6B00; --tr4: #3B82F6; --tr5: #8B5CF6; --tr6: #EF4444;
+}
+:root[data-vcolor="design"] { --v-pos: #FF6B00; --v-neg: #3B82F6; --v-zero: #555555; --dot: #FFFFFF; }
+:root[data-ground="light"] {
+  --ground: #F5F5F5; --surface: #FFFFFF; --raised: #FAFAFA; --rule: #E0E0E0; --text: #1A1A1A; --muted: #666666; --faint: #888888;
+  --accent-text: #BA4E00; --sch-bg: #FAFAFA; --sch-grid: #E0E0E0; --sch-body: #333333; --v-zero: #9A9A9A;
+  --v-pos: #15803D; --v-neg: #D32F2F; --dot: #1A1A1A; --label: #666666; --label-value: #1A1A1A; --scope-bg: #FFFFFF; --sel: #BA4E00;
+}
+@media (prefers-reduced-motion: reduce) { *, *::before, *::after { transition-duration: 1ms !important; animation-duration: 1ms !important; } }

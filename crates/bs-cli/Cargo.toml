@@ -1,0 +1,14 @@
+[package]
+name = "bs-cli"
+version.workspace = true
+edition.workspace = true
+
+[[bin]]
+name = "bspice"
+path = "src/main.rs"
+
+[dependencies]
+bs-engine = { path = "../bs-engine" }
+bs-parts = { path = "../bs-parts" }
+serde.workspace = true
+serde_json.workspace = true
