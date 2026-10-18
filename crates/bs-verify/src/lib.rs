@@ -501,9 +501,19 @@ fn run_analysis(c: &Circuit, a: &AnalysisSpec, reltol: f64, ng_reltol: f64, defa
             };
             ar.ours_points = ours.t.len();
             ar.ng_points = ng.x.len();
+            let grid = union_grid(&ours.t, &ng.x);
+            if grid.len() < 2 {
+                ar.error = Some(format!(
+                    "{} produced {} points in bs-engine and {} in ngspice over a common range of {} points; nothing to compare (check the sweep direction / stop time).",
+                    a.label(),
+                    ours.t.len(),
+                    ng.x.len(),
+                    grid.len()
+                ));
+                return ar;
+            }
             let names: Vec<String> = ours.series.iter().map(|s| s.name.clone()).collect();
             let wanted = if wanted.is_empty() { default_signals(c, &names) } else { wanted };
-            let grid = union_grid(&ours.t, &ng.x);
             // ngspice dc sweeps can run downward; sort its scale
             let (ngx, ng_perm) = sorted_with_perm(&ng.x);
             for w in &wanted {

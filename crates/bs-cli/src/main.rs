@@ -19,7 +19,8 @@ USAGE
                                              engine vs ngspice (exit 1 on any FAIL)
   bspice verify-vendor [--models <KiCad-Spice-Library dir>] [--html out.html]
                                              vendor models: converted + pin-mapped vs direct ngspice
-  bspice report <file.bsc> [--html out.html] [--fft <probe label>]  circuit report (self-contained HTML)
+  bspice report <file.bsc> [--html out.html] [--fft <probe label>] [--svg schematic.svg]
+                                             circuit report (self-contained HTML, prints to PDF)
   bspice parts list [dir] | show <file.bspart|name> | new --template <kind> [-o file]
   bspice mcp                                 MCP server on stdio (for AI agents)
   bspice serve [--port 47800]                control-API relay for the browser UI (dev mode)
@@ -457,7 +458,17 @@ fn cmd_report(args: &Args) -> ExitCode {
         let p = Path::new(file);
         p.with_extension("report.html").to_string_lossy().to_string()
     });
-    let opts = bs_verify::report::ReportOptions { fft_probe: args.opt(&["fft"]).map(|s| s.to_string()), ..Default::default() };
+    let schematic_svg = match args.opt(&["svg"]) {
+        Some(p) => match std::fs::read_to_string(p) {
+            Ok(t) => Some(t),
+            Err(e) => {
+                print_diags(Some(p), &[DiagJson::error("E_FILE", format!("Cannot read the schematic SVG {p}: {e}."), "Pass an SVG exported by the editor, or drop --svg to use the built-in render.")]);
+                return ExitCode::from(1);
+            }
+        },
+        None => None,
+    };
+    let opts = bs_verify::report::ReportOptions { fft_probe: args.opt(&["fft"]).map(|s| s.to_string()), schematic_svg, ..Default::default() };
     match bs_cli::report::generate(&text, file, &opts) {
         Ok(page) => match std::fs::write(&out, page) {
             Ok(()) => {
