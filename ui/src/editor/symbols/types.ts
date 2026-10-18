@@ -27,6 +27,8 @@ export interface SymDef {
   leads?: (s: SymState) => Lead[];
   /** draw the body (and anything that is not a plain lead) */
   draw: (pen: Pen, s: SymState) => void;
+  /** two-pin: optional explicit body box (local px) when marks stick out of body/half */
+  box?: (s: SymState) => [number, number, number, number];
   /** multi-pin: body bounding box in local px (two-pin parts derive it from body/half) */
   bbox?: (s: SymState) => [number, number, number, number];
 }

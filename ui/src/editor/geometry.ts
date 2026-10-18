@@ -196,8 +196,10 @@ export function buildGeometry(doc: BscDoc, measure: Measure): Geometry {
       const [a, b] = g.part.pins;
       const r: Rect = [Math.min(a[0], b[0]) * G - 3, Math.min(a[1], b[1]) * G - 3, Math.max(a[0], b[0]) * G + 3, Math.max(a[1], b[1]) * G + 3];
       soft.add(r); soft.add(r); // leads weigh double
-    } else for (const d of g.dots) {
-      for (let k = 0; k + 3 < d.pts.length; k += 2) hard.add([Math.min(d.pts[k], d.pts[k + 2]) - 3, Math.min(d.pts[k + 1], d.pts[k + 3]) - 3, Math.max(d.pts[k], d.pts[k + 2]) + 3, Math.max(d.pts[k + 1], d.pts[k + 3]) + 3]);
+    } else {
+      // IC boxes may print a live readout (duty %) above their leads: keep labels clear of that band too
+      const e = CATALOG[g.part.type]?.ic ? 13 : 3;
+      for (const d of g.dots) for (let k = 0; k + 3 < d.pts.length; k += 2) hard.add([Math.min(d.pts[k], d.pts[k + 2]) - e, Math.min(d.pts[k + 1], d.pts[k + 3]) - e, Math.max(d.pts[k], d.pts[k + 2]) + e, Math.max(d.pts[k + 1], d.pts[k + 3]) + e]);
     }
   }
   // net labels first (fixed positions)
@@ -212,7 +214,9 @@ export function buildGeometry(doc: BscDoc, measure: Measure): Geometry {
   const order = parts.filter(g => g.part.type !== 'gnd').sort((a, b) => (b.box[2] - b.box[0]) * (b.box[3] - b.box[1]) - (a.box[2] - a.box[0]) * (a.box[3] - a.box[1]));
   for (const g of order) {
     const id = g.part.id, value = g.value;
-    const w = Math.ceil(Math.max(measure(id, 500, 11), value ? measure(value, 600, 11) : 0)) + 2;
+    // power blocks show their live output after the value: reserve room for it
+    const live = g.part.type === 'reg' ? ' · out 00.00 V' : '';
+    const w = Math.ceil(Math.max(measure(id, 500, 11), value ? measure(value + live, 600, 11) : 0)) + 2;
     const h = value ? LABEL_LINE * 2 : LABEL_LINE;
     const [x0, y0, x1, y1] = g.box;
     const cx = (x0 + x1) / 2, cy = (y0 + y1) / 2;
@@ -221,7 +225,7 @@ export function buildGeometry(doc: BscDoc, measure: Measure): Geometry {
     const sides: Side[] = vertical ? ['r', 'l', 't', 'b'] : ['t', 'b', 'r', 'l'];
     let best = null as { r: Rect; align: LabelBox['align']; cost: number } | null;
     for (let gi = 0; gi < 4 && !(best && best.cost < 100); gi++) {
-      const gap = 6 + gi * 10;
+      const gap = 8 + gi * 10;
       for (let si = 0; si < sides.length; si++) {
         const side = sides[si];
         for (const sh of [0, -10, 10, -20, 20, -30, 30, -45, 45]) {

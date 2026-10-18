@@ -13,6 +13,7 @@ function triangle(pen: Pen, x0: number, x1: number, h = 8) { pen.begin(); pen.M(
 export const semis: Record<string, SymDef> = {
   diode: {
     body: 16, half: 10,
+    box: s => (s.variant === 'zener' || s.variant === 'tvs' ? [s.variant === 'tvs' ? -12 : -8, -12, 12, 12] : s.variant === 'schottky' || s.variant === 'varactor' ? [-8, -9, 13, 9] : [-8, -9, 9, 9]),
     draw(pen, s) {
       const g = grad(0, 1, -8, 0, 8, 0);
       const v = s.variant || 'rectifier';
@@ -33,7 +34,7 @@ export const semis: Record<string, SymDef> = {
     },
   },
   led: {
-    body: 16, half: 18,
+    body: 16, half: 22,
     draw(pen, s: SymState) {
       const i = s.live?.i ?? 0;
       const k = Math.max(0, Math.min(1, i / 0.015));
@@ -61,7 +62,7 @@ function bjt(pnp: boolean): SymDef {
       { pin: 1, pts: [s.pins[1], [-10, 0]] },
       { pin: 2, pts: [s.pins[2], [20, 24], [-8, 8]] },
     ],
-    bbox: () => [-12, -26, 22, 26],
+    bbox: s => [s.variant === 'darlington' ? -17 : -12, -26, 22, 26],
     draw(pen, s) {
       pen.begin(); pen.M(-10, -16); pen.L(-10, 16); pen.stroke(1, 3);
       if (s.variant === 'darlington') { pen.begin(); pen.M(-15, -12); pen.L(-15, 12); pen.stroke(1, 1.6); }
@@ -92,7 +93,7 @@ function mos(pch: boolean): SymDef {
       if (s.pins.length > 3) l.push({ pin: 3, pts: [s.pins[3], [-6, 0]] });
       return l;
     },
-    bbox: s => [-16, -22, s.variant === 'power' ? 40 : s.pins.length > 3 ? 22 : 22, 22],
+    bbox: s => [s.variant === 'gan' || s.variant === 'sic' ? -34 : -16, -22, s.variant === 'power' ? 42 : 22, 22],
     draw(pen, s) {
       const v = s.variant || 'enh';
       const four = s.pins.length > 3;
@@ -132,7 +133,7 @@ function jfet(pch: boolean): SymDef {
       { pin: 1, pts: [s.pins[1], [-6, 0]] },
       { pin: 2, pts: [s.pins[2], [20, 14], [-6, 14]] },
     ],
-    bbox: () => [-16, -22, 22, 22],
+    bbox: () => [-26, -22, 22, 22],
     draw(pen) {
       pen.begin(); pen.M(-6, -20); pen.L(-6, 20); pen.stroke(grad(0, 2, 0, -20, 0, 20), 3);
       pen.begin();
