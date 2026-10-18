@@ -2,6 +2,7 @@
 // Pin currents are reported INTO the part (docs/DEVICES.md).
 import type { BscPart } from '../types';
 import { pnjlim } from './solver';
+import { Script, ScriptError } from './rhai';
 
 export const VT = 0.025852;
 
@@ -55,6 +56,10 @@ export abstract class Dev {
   /** set by models that change their matrix in accept() */
   matrixChanged = false;
   events: string[] = [];
+  /** extra diagnostics found while loading (e.g. E_SCRIPT compile errors) */
+  loadDiags: { code: string; message: string; fix: string; severity?: 'error' | 'warning' }[] = [];
+  /** set when the device cannot continue (runtime script error); the engine halts with this diag */
+  fatal: { code: string; message: string; fix: string } | null = null;
   abstract spec: ParamSpec;
 
   constructor(public part: BscPart, public n: number[]) {
@@ -701,6 +706,130 @@ class PwmGen extends Dev {
   extra() { return { duty: this.duty, out_duty: this.duty }; }
 }
 
+/* ------------------------------------------------------------ programmable controller (Rhai subset) */
+type OutCh = { mode: 'off' | 'pwm' | 'dout' | 'dac'; freq: number; duty: number; v: number; inv?: number };
+class Ctrl extends Dev {
+  spec: ParamSpec = {
+    inputs: { def: 2, min: 0, max: 16 }, outputs: { def: 2, min: 0, max: 16 }, fs: { def: 1e5, gt: 0 }, bits: { def: 12, min: 1, max: 24 },
+    vref: { def: 3.3, gt: 0 }, vhi: { def: 3.3 }, rout: { def: 50, gt: 0 }, tr: { def: 1e-8, min: 0 }, code: { def: '', str: true },
+  };
+  N = 2; M = 2;
+  script: Script | null = null;
+  state: Record<string, any> = {};
+  outs: OutCh[] = [];
+  nextSample = 0;
+  lastCode: string | null = null;
+  started = false;
+  logs = 0;
+  setup() {
+    this.N = Math.round(this.p.inputs); this.M = Math.round(this.p.outputs);
+    while (this.outs.length < this.M) this.outs.push({ mode: 'off', freq: 0, duty: 0, v: 0 });
+    this.outs.length = this.M;
+    const code = String(this.p.code || '');
+    if (code === this.lastCode) return;
+    this.lastCode = code;
+    this.loadDiags = [];
+    this.script = null; this.started = false; this.state = {}; this.nextSample = 0;
+    try {
+      this.script = new Script(code, { builtins: this.builtins(), budget: 100000 });
+      if (!this.script.has('step')) this.loadDiags.push({ code: 'E_SCRIPT', message: `${this.id}: the code has no fn step(s, t, ain).`, fix: 'Add fn step(s, t, ain) { ... } that sets the outputs.' });
+    } catch (e) {
+      const se = e as ScriptError;
+      this.loadDiags.push({ code: 'E_SCRIPT', message: `${this.id} line ${se.line} col ${se.col}: ${se.message}`, fix: `Fix the code of ${this.id} in the inspector (Code tab).` });
+    }
+  }
+  builtins(): Record<string, (...a: any[]) => any> {
+    const ch = (k: any) => {
+      const i = Math.round(Number(k));
+      if (!(i >= 0 && i < this.M)) throw new Error(`output channel ${k} does not exist (outputs = ${this.M})`);
+      return this.outs[i];
+    };
+    const num = (x: any) => { if (typeof x !== 'number') throw new Error(`expected a number, got ${typeof x === 'boolean' ? 'bool' : typeof x}`); return x; };
+    const unsupported = (name: string) => () => { throw new Error(`'${name}' is not supported by the JS live engine; it runs on the WASM engine`); };
+    const say = (m: any) => { if (this.logs++ < 50) console.info(`[${this.id}] ${m}`); };
+    return {
+      pwm: (k, f, d) => { const o = ch(k); o.mode = 'pwm'; o.freq = num(f); o.duty = Math.max(0, Math.min(1, num(d))); o.inv = 0; },
+      timer_pwm: (k, f, d, opts) => {
+        const o = ch(k); o.mode = 'pwm'; o.freq = num(f); o.duty = Math.max(0, Math.min(1, num(d))); o.inv = 0;
+        if (opts && typeof opts.complementary === 'number') { const c = ch(opts.complementary); c.mode = 'pwm'; c.freq = o.freq; c.duty = o.duty; c.inv = 1; }
+      },
+      dout: (k, b) => { const o = ch(k); o.mode = 'dout'; o.v = b ? 1 : 0; },
+      dac: (k, v) => { const o = ch(k); o.mode = 'dac'; o.v = num(v); },
+      clamp: (x, lo, hi) => Math.max(num(lo), Math.min(num(hi), num(x))),
+      min: (a, b) => Math.min(num(a), num(b)), max: (a, b) => Math.max(num(a), num(b)), abs: x => Math.abs(num(x)),
+      sqrt: x => Math.sqrt(num(x)), exp: x => Math.exp(num(x)), ln: x => Math.log(num(x)), log10: x => Math.log10(num(x)),
+      sin: x => Math.sin(num(x)), cos: x => Math.cos(num(x)), tan: x => Math.tan(num(x)),
+      atan: (y, x) => (x === undefined ? Math.atan(num(y)) : Math.atan2(num(y), num(x))),
+      floor: x => Math.floor(num(x)), ceil: x => Math.ceil(num(x)), round: x => Math.round(num(x)), sign: x => Math.sign(num(x)),
+      to_float: x => Number(x), to_int: x => Math.trunc(Number(x)), pi: () => Math.PI, range: (a, b) => ({ __range: true, a, b }),
+      log: say, print: say,
+      adc_config: unsupported('adc_config'), comp_config: unsupported('comp_config'), timer_every: unsupported('timer_every'),
+    };
+  }
+  outV(o: OutCh, t: number): number {
+    const vhi = this.p.vhi;
+    if (o.mode === 'pwm') { const hi = o.freq > 0 && ((t * o.freq) % 1) < o.duty; return (o.inv ? !hi : hi) ? vhi : 0; }
+    if (o.mode === 'dout') return o.v ? vhi : 0;
+    if (o.mode === 'dac') return Math.max(0, Math.min(vhi, o.v));
+    return 0;
+  }
+  gndNode() { return this.n[this.N + this.M]; }
+  stampA(c: Ctx) {
+    const g = this.gndNode();
+    for (let k = 0; k < this.N; k++) stG(c, this.n[k], g, 1e-6);
+    for (let j = 0; j < this.M; j++) stG(c, this.n[this.N + j], g, 1 / this.p.rout);
+  }
+  stampZ(c: Ctx) {
+    const g = this.gndNode();
+    for (let j = 0; j < this.M; j++) { const v = this.outV(this.outs[j], c.t); if (v) stI(c, g, this.n[this.N + j], v / this.p.rout); }
+  }
+  run(fnName: string, args: any[], t: number): boolean {
+    if (!this.script || this.fatal) return false;
+    try { this.script.call(fnName, args); return true; } catch (e) {
+      const se = e instanceof ScriptError ? e : new ScriptError(String(e), 0, 0);
+      const ms = t >= 1e-3 ? (t * 1e3).toPrecision(3) + ' ms' : (t * 1e6).toPrecision(3) + ' µs';
+      this.fatal = /^exceeded/.test(se.message)
+        ? { code: 'E_SCRIPT', message: `${this.id}: ${fnName}() ${se.message} at t = ${ms}.`, fix: 'Remove the endless loop or do less work per step.' }
+        : { code: 'E_SCRIPT', message: `${this.id} line ${se.line} col ${se.col}: ${se.message} (in ${fnName}() at t = ${ms}).`, fix: `Fix the code of ${this.id}.` };
+      return false;
+    }
+  }
+  accept(c: Ctx) {
+    const g = this.gndNode(), vg = nv(c, g);
+    const pin = this.n.map(() => 0);
+    let ig = 0;
+    for (let k = 0; k < this.N; k++) { const i = (nv(c, this.n[k]) - vg) * 1e-6; pin[k] = i; ig -= i; }
+    for (let j = 0; j < this.M; j++) {
+      const i = -(this.outV(this.outs[j], c.t) - (nv(c, this.n[this.N + j]) - vg)) / this.p.rout;
+      pin[this.N + j] = i; ig -= i;
+    }
+    pin[this.N + this.M] = ig;
+    this.pinI = pin;
+    if (!this.script) return;
+    if (!this.started) { this.started = true; if (this.script.has('init')) this.run('init', [this.state], c.t); }
+    const Ts = 1 / this.p.fs;
+    let guard = 0;
+    while (c.t + 1e-15 >= this.nextSample && guard++ < 1000 && !this.fatal) {
+      const q = Math.pow(2, Math.round(this.p.bits)) - 1;
+      const ain: number[] = [];
+      for (let k = 0; k < this.N; k++) {
+        const v = Math.max(0, Math.min(this.p.vref, nv(c, this.n[k]) - vg));
+        ain.push(Math.round((v / this.p.vref) * q) / q * this.p.vref);
+      }
+      this.run('step', [this.state, this.nextSample, ain], c.t);
+      this.nextSample += Ts;
+    }
+    if (guard >= 1000) this.nextSample = c.t + Ts;
+  }
+  save() { return { state: this.state, outs: this.outs, nextSample: this.nextSample, started: this.started, code: this.lastCode }; }
+  restore(s: any) { if (s && s.code === this.lastCode) { this.state = s.state; this.outs = s.outs.slice(0, this.M); this.nextSample = s.nextSample; this.started = s.started; } }
+  extra() {
+    const e: Record<string, number> = {};
+    this.outs.forEach((o, j) => { if (o.mode === 'pwm') e[`out${j}_duty`] = o.inv ? 1 - o.duty : o.duty; });
+    return e;
+  }
+}
+
 /* ------------------------------------------------------------ digital (behavioural, step-lagged) */
 class Logic extends Dev {
   spec: ParamSpec = { vdd: { def: 5, gt: 0 }, tpd: { def: 1e-8, min: 0 } };
@@ -752,7 +881,7 @@ export const DEVICES: Record<string, DevCtor> = {
   res: Res, pot: Pot, cap: Cap, ind: Ind, xfmr: Xfmr, switch: Switch, fuse: Fuse, vswitch: VSwitch,
   vdc: Vdc, vsin: Vsin, vpulse: Vpulse, vpwl: Vpwl, battery: Battery, idc: Idc, isin: Isin, vcvs: Vcvs, vccs: Vccs,
   diode: Diode, led: Led, npn: Bjt, pnp: Bjt, nmos: Mos, pmos: Mos,
-  opamp: OpAmp, comparator: Comparator, vref: Vref, timer555: Timer555, reg: Reg, pwmgen: PwmGen,
+  opamp: OpAmp, comparator: Comparator, vref: Vref, timer555: Timer555, reg: Reg, pwmgen: PwmGen, ctrl: Ctrl,
   not: Logic, and: Logic, or: Logic, nand: Logic, nor: Logic, xor: Logic, dff: Logic, counter4: Logic,
 };
 

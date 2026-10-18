@@ -78,6 +78,7 @@ export class JsEngine implements LiveEngine {
       const d = new C(p, topo.pinNets[i]);
       const errs = d.init();
       for (const e of errs) diags.push(diag('E_PARAM', e, `Set a valid value for ${p.id} in the inspector.`, [p.id], p.pins.slice(0, 1)));
+      for (const e of d.loadDiags) diags.push(diag(e.code, e.message, e.fix, [p.id], [], e.severity || 'error'));
       this.devs.push(d);
       this.devOfPart.push(d);
     });
@@ -214,6 +215,7 @@ export class JsEngine implements LiveEngine {
     this.linDirty = true;
     this.factorValid = false;
     if (errs.length) return diag('E_PARAM', errs[0], `Set a valid value for ${id}.${key}.`, [id], part.pins.slice(0, 1));
+    if (d.loadDiags.length) { const e = d.loadDiags[0]; return diag(e.code, e.message, e.fix, [id], [], e.severity || 'error'); }
     return null;
   }
 
@@ -314,6 +316,12 @@ export class JsEngine implements LiveEngine {
         this.linDirty = true; // dt changed during halving
       }
       rep.steps++;
+      let fatal = false;
+      for (const d of this.devs) if (d.fatal) {
+        rep.diags.push(diag(d.fatal.code, d.fatal.message, d.fatal.fix, [d.id], [], 'error', this.t));
+        d.fatal = null; fatal = true;
+      }
+      if (fatal) { this.ok = false; rep.halted = true; break; }
       for (const d of this.devs) if (d.events.length) {
         for (const e of d.events) rep.diags.push(diag('W_EVENT', e, `Replace ${d.id} or reduce the current.`, [d.id], d.part.pins.slice(0, 1), 'warning', this.t));
         d.events.length = 0;
