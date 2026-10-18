@@ -53,6 +53,7 @@ export default function (def) {
       '    s.ki = 150.0;             // integral gain, duty per volt-second',
       '    s.dt = 1.0 / 20000.0;     // sample period = 1 / fs',
       '    s.integ = 0.35;           // start below the expected duty (5/12) for a soft start',
+      '    s.k = 0;                  // sample counter for the Console log',
       '}',
       'fn step(s, t, ain) {',
       '    let vout = ain[0] * 4.0;                                  // undo the divider',
@@ -60,6 +61,8 @@ export default function (def) {
       '    s.integ = clamp(s.integ + s.ki * err * s.dt, 0.0, 0.9);   // integrator with anti-windup clamp',
       '    let duty = clamp(s.integ + s.kp * err, 0.0, 0.9);         // never 100 %: keeps the driver model honest',
       '    pwm(0, 100000.0, duty);                                   // channel 0, 100 kHz',
+      '    s.k += 1;',
+      '    if s.k >= 20 { s.k = 0; log("t " + t + "  duty " + duty + "  Vout " + vout); }   // every 1 ms to the Console',
       '}',
     ].join('\n') });
     c.label('SW', [18, 4]).label('VOUT', [36, 4]);
@@ -88,6 +91,7 @@ export default function (def) {
       'fn init(s) {',
       '    s.vg = 1.0;               // gate voltage, volts (starts below threshold)',
       '    s.k = 2.0;                // integral gain: volts of gate per amp of error per sample',
+      '    s.n = 0;',
       '}',
       'fn step(s, t, ain) {',
       '    // target: triangle 0 -> 20 mA -> 0 over 2 s',
@@ -96,6 +100,8 @@ export default function (def) {
       '    let i_led = ain[0] / 10.0;                               // R_SENSE = 10 ohm',
       '    s.vg = clamp(s.vg + s.k * (target - i_led), 0.0, 3.3);   // integrate the current error',
       '    dac(0, s.vg);',
+      '    s.n += 1;',
+      '    if s.n >= 1000 { s.n = 0; log("target " + target + " A  I_LED " + i_led + " A  gate " + s.vg + " V"); }   // every 0.1 s',
       '}',
     ].join('\n') });
     c.v('V gate', [11, 14]).v('V sense', [14, 16]).i('I LED', 'D1');
@@ -145,6 +151,7 @@ export default function (def) {
       '    s.p_last = 0.0;',
       '    s.dir = 1.0;              // +1 = increase duty',
       '    s.n = 0;',
+      '    s.m = 0;',
       '}',
       'fn step(s, t, ain) {',
       '    let v = ain[0] * 10.0;',
@@ -156,6 +163,8 @@ export default function (def) {
       '        if p < s.p_last { s.dir = -s.dir; }     // power fell: go the other way',
       '        s.p_last = p;',
       '        s.duty = clamp(s.duty + 0.01 * s.dir, 0.05, 0.90);',
+      '        s.m += 1;',
+      '        if s.m >= 10 { s.m = 0; log("P_PV " + p + " W  V_PV " + v + " V  duty " + s.duty); }   // every 10 ms',
       '    }',
       '    pwm(0, 100000.0, s.duty);',
       '}',
@@ -165,7 +174,7 @@ export default function (def) {
 
   def({ slug: 'pwm-motor-speed-loop', category: cat, name: 'PWM motor speed loop (PI)',
     description: 'The DC motor is RA + LA + back-EMF E1. Its mechanics are an RC: E2 turns the current (via RS) into torque/B, RM-CM give the inertia time constant J/B = 0.1 s, and the SPEED node reads ω/100. U1 runs a PI loop that steps the speed target between 400 and 800 rad/s every second.',
-    sim: { dt: 2e-6, speed: 0.2, vRange: 12, simulate: { stop: 3, maxStep: 2e-6 } } }, c => {
+    sim: { dt: 1e-5, speed: 0.2, vRange: 12, simulate: { stop: 3, maxStep: 1e-5 } } }, c => {
     vert(c, 'V1', 'vdc', 2, 2, 22, { v: 12 });
     c.wire([2, 2], [16, 2]);
     // motor: RA, LA, E1 in series from +12 V down to the switch
@@ -174,7 +183,11 @@ export default function (def) {
     c.sym('E1', 'vcvs', [16, 10], 'r', { gain: 1 }); // + (16,8), − (16,12), c+ (14,9), c− (14,11)
     c.wire([14, 9], [12, 9]); c.label('SPEED', [12, 9]);
     c.wire([14, 11], [12, 11]); c.gnd([12, 11]);
-    c.wire([16, 12], [16, 14]);
+    c.wire([16, 12], [16, 13], [16, 14]);
+    // RC snubber across the switch: damps LA ringing with the MOSFET capacitances in discontinuous conduction
+    c.wire([16, 13], [10, 13]);
+    vert(c, 'RSN', 'res', 10, 13, 17, { r: 10 });
+    vert(c, 'CSN', 'cap', 10, 17, 22, { c: 100e-9 });
     c.add('DF', 'diode', [[16, 14], [20, 14]], SK, 'schottky');
     c.wire([20, 14], [20, 2]);
     c.wire([16, 2], [20, 2]);
@@ -201,12 +214,13 @@ export default function (def) {
     c.wire([42, 8], [44, 8]); c.label('TACH', [44, 8]);
     controller(c, 'U1', [34, 16], ['TACH'], ['PWM'], { fs: 1000, bits: 12, vref: 3.3, vhi: 5, code: [
       '// PI speed loop. ain[0] = SPEED / 4 (RT 300 k, RB 100 k); SPEED volts = rad/s / 100.',
-      '// out0 = 20 kHz PWM to the low-side switch M1.',
+      '// out0 = 5 kHz PWM to the low-side switch M1.',
       'fn init(s) {',
       '    s.kp = 0.05;              // duty per (rad/s / 100) of error',
       '    s.ki = 0.8;               // duty per (rad/s / 100) per second',
       '    s.dt = 1.0 / 1000.0;',
       '    s.integ = 0.0;',
+      '    s.n = 0;',
       '}',
       'fn step(s, t, ain) {',
       '    let target = if (t % 2.0) < 1.0 { 4.0 } else { 8.0 };   // 400 / 800 rad/s',
@@ -214,7 +228,9 @@ export default function (def) {
       '    let err = target - speed;',
       '    s.integ = clamp(s.integ + s.ki * err * s.dt, 0.0, 1.0);',
       '    let duty = clamp(s.integ + s.kp * err, 0.0, 0.98);',
-      '    pwm(0, 20000.0, duty);',
+      '    pwm(0, 5000.0, duty);',
+      '    s.n += 1;',
+      '    if s.n >= 100 { s.n = 0; log("target " + target * 100.0 + " rad/s  speed " + speed * 100.0 + " rad/s  duty " + duty); }   // every 0.1 s',
       '}',
     ].join('\n') });
     c.v('Speed (rad/s ÷ 100)', [42, 4]).i('I motor', 'RA').v('PWM', [40, 16]);
@@ -232,12 +248,17 @@ export default function (def) {
       'fn init(s) {',
       '    s.integ = 0.0;',
       '    s.bit = false;',
+      '    s.n = 0;',
+      '    s.ones = 0.0;',
       '}',
       'fn step(s, t, ain) {',
       '    let fb = if s.bit { 3.3 } else { 0.0 };   // 1-bit DAC in the feedback path',
       '    s.integ += ain[0] - fb;                    // sigma of the delta',
       '    s.bit = s.integ > 0.0;                     // 1-bit quantizer',
       '    dout(0, s.bit);',
+      '    if s.bit { s.ones += 1.0; }',
+      '    s.n += 1;',
+      '    if s.n >= 400 { log("bit density " + s.ones / 400.0 + "  (input " + ain[0] + " V)"); s.n = 0; s.ones = 0.0; }   // every 2 ms',
       '}',
     ].join('\n') });
     c.wire([22, 4], [24, 4]);

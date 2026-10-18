@@ -53,6 +53,28 @@
               "exclusiveMinimum": 0
             }
           }
+        },
+        "ac": {
+          "type": "object",
+          "required": ["source"],
+          "description": "default AC sweep for the Bode view: AC 1 on part `source`",
+          "properties": {
+            "source": {
+              "type": "string"
+            },
+            "fStart": {
+              "type": "number",
+              "exclusiveMinimum": 0
+            },
+            "fStop": {
+              "type": "number",
+              "exclusiveMinimum": 0
+            },
+            "ppd": {
+              "type": "integer",
+              "minimum": 1
+            }
+          }
         }
       }
     },
@@ -345,12 +367,20 @@
                   "pos": {
                     "type": "number",
                     "description": "default 0.5"
+                  },
+                  "r_end": {
+                    "type": "number",
+                    "description": "default none"
+                  },
+                  "pmax": {
+                    "type": "number",
+                    "description": "default none"
                   }
                 },
                 "description": "Parameters in SI units. Unknown keys are kept and ignored (validator warns)."
               },
               "variant": {
-                "description": "pot has no variants"
+                "enum": ["lin", "log", "rlog", "trimmer", "slide", "rheostat"]
               },
               "pins": {
                 "type": "array",
@@ -521,12 +551,52 @@
                   "itrip": {
                     "type": "number",
                     "description": "default 1"
+                  },
+                  "irated": {
+                    "type": "number",
+                    "description": "default none"
+                  },
+                  "i2t": {
+                    "type": "number",
+                    "description": "default none"
+                  },
+                  "vrated": {
+                    "type": "number",
+                    "description": "default none"
+                  },
+                  "r_hot": {
+                    "type": "number",
+                    "description": "default none"
+                  },
+                  "roff": {
+                    "type": "number",
+                    "description": "default none"
+                  },
+                  "imag": {
+                    "type": "number",
+                    "description": "default none"
+                  },
+                  "t_open": {
+                    "type": "number",
+                    "description": "default none"
+                  },
+                  "t_close": {
+                    "type": "number",
+                    "description": "default none"
+                  },
+                  "link": {
+                    "type": "string",
+                    "description": "default none"
+                  },
+                  "blown": {
+                    "type": "number",
+                    "description": "default none"
                   }
                 },
                 "description": "Parameters in SI units. Unknown keys are kept and ignored (validator warns)."
               },
               "variant": {
-                "description": "fuse has no variants"
+                "enum": ["fast", "slow", "breaker", "thermal", "thermostat"]
               },
               "pins": {
                 "type": "array",
@@ -928,12 +998,24 @@
                   "capacity_ah": {
                     "type": "number",
                     "description": "default 2"
+                  },
+                  "cells": {
+                    "type": "number",
+                    "description": "default none"
+                  },
+                  "soc": {
+                    "type": "number",
+                    "description": "default none"
+                  },
+                  "r_int": {
+                    "type": "number",
+                    "description": "default none"
                   }
                 },
                 "description": "Parameters in SI units. Unknown keys are kept and ignored (validator warns)."
               },
               "variant": {
-                "description": "battery has no variants"
+                "enum": ["liion", "lifepo4", "nimh", "alkaline", "coin", "leadacid"]
               },
               "pins": {
                 "type": "array",
@@ -993,7 +1075,7 @@
                 "description": "Parameters in SI units. Unknown keys are kept and ignored (validator warns)."
               },
               "variant": {
-                "enum": ["rectifier", "signal", "schottky", "zener", "tvs", "varactor"]
+                "enum": ["rectifier", "signal", "schottky", "zener", "tvs", "varactor", "tvs_bi"]
               },
               "pins": {
                 "type": "array",
@@ -2540,7 +2622,192 @@
             "properties": {
               "p": {
                 "type": "object",
-                "properties": {},
+                "properties": {
+                  "arch": {
+                    "type": "string",
+                    "description": "default none"
+                  },
+                  "bits": {
+                    "type": "number",
+                    "description": "default none"
+                  },
+                  "clk": {
+                    "type": "number",
+                    "description": "default none"
+                  },
+                  "droop": {
+                    "type": "number",
+                    "description": "default none"
+                  },
+                  "duty": {
+                    "type": "number",
+                    "description": "default none"
+                  },
+                  "f0": {
+                    "type": "number",
+                    "description": "default none"
+                  },
+                  "fmax": {
+                    "type": "number",
+                    "description": "default none"
+                  },
+                  "fmin": {
+                    "type": "number",
+                    "description": "default none"
+                  },
+                  "fs": {
+                    "type": "number",
+                    "description": "default none"
+                  },
+                  "hyst": {
+                    "type": "number",
+                    "description": "default none"
+                  },
+                  "initial": {
+                    "type": "string",
+                    "description": "default none"
+                  },
+                  "inputs": {
+                    "type": "number",
+                    "description": "default none"
+                  },
+                  "interp": {
+                    "type": "string",
+                    "description": "default none"
+                  },
+                  "invert": {
+                    "type": "number",
+                    "description": "default none"
+                  },
+                  "kd": {
+                    "type": "number",
+                    "description": "default none"
+                  },
+                  "ki": {
+                    "type": "number",
+                    "description": "default none"
+                  },
+                  "kind": {
+                    "type": "string",
+                    "description": "default none"
+                  },
+                  "kp": {
+                    "type": "number",
+                    "description": "default none"
+                  },
+                  "kvco": {
+                    "type": "number",
+                    "description": "default none"
+                  },
+                  "latch": {
+                    "type": "number",
+                    "description": "default none"
+                  },
+                  "n": {
+                    "type": "number",
+                    "description": "default none"
+                  },
+                  "osr": {
+                    "type": "number",
+                    "description": "default none"
+                  },
+                  "out_max": {
+                    "type": "number",
+                    "description": "default none"
+                  },
+                  "out_min": {
+                    "type": "number",
+                    "description": "default none"
+                  },
+                  "outputs": {
+                    "type": "number",
+                    "description": "default none"
+                  },
+                  "rout": {
+                    "type": "number",
+                    "description": "default none"
+                  },
+                  "tacq": {
+                    "type": "number",
+                    "description": "default none"
+                  },
+                  "tconv": {
+                    "type": "number",
+                    "description": "default none"
+                  },
+                  "td": {
+                    "type": "number",
+                    "description": "default none"
+                  },
+                  "tdelay": {
+                    "type": "number",
+                    "description": "default none"
+                  },
+                  "tdis": {
+                    "type": "number",
+                    "description": "default none"
+                  },
+                  "tpd": {
+                    "type": "number",
+                    "description": "default none"
+                  },
+                  "tr": {
+                    "type": "number",
+                    "description": "default none"
+                  },
+                  "tretry": {
+                    "type": "number",
+                    "description": "default none"
+                  },
+                  "tsettle": {
+                    "type": "number",
+                    "description": "default none"
+                  },
+                  "tss": {
+                    "type": "number",
+                    "description": "default none"
+                  },
+                  "vhi": {
+                    "type": "number",
+                    "description": "default none"
+                  },
+                  "voff": {
+                    "type": "number",
+                    "description": "default none"
+                  },
+                  "von": {
+                    "type": "number",
+                    "description": "default none"
+                  },
+                  "vref": {
+                    "type": "number",
+                    "description": "default none"
+                  },
+                  "vset": {
+                    "type": "number",
+                    "description": "default none"
+                  },
+                  "vth": {
+                    "type": "number",
+                    "description": "default none"
+                  },
+                  "coeffs": {
+                    "type": "array",
+                    "description": "default none"
+                  },
+                  "table": {
+                    "type": "array",
+                    "description": "default none"
+                  },
+                  "states": {
+                    "type": "array",
+                    "description": "default none"
+                  },
+                  "transitions": {
+                    "type": "array",
+                    "description": "default none"
+                  }
+                },
                 "description": "Parameters in SI units. Unknown keys are kept and ignored (validator warns)."
               },
               "pins": {
@@ -2568,7 +2835,192 @@
             "properties": {
               "p": {
                 "type": "object",
-                "properties": {},
+                "properties": {
+                  "arch": {
+                    "type": "string",
+                    "description": "default none"
+                  },
+                  "bits": {
+                    "type": "number",
+                    "description": "default none"
+                  },
+                  "clk": {
+                    "type": "number",
+                    "description": "default none"
+                  },
+                  "droop": {
+                    "type": "number",
+                    "description": "default none"
+                  },
+                  "duty": {
+                    "type": "number",
+                    "description": "default none"
+                  },
+                  "f0": {
+                    "type": "number",
+                    "description": "default none"
+                  },
+                  "fmax": {
+                    "type": "number",
+                    "description": "default none"
+                  },
+                  "fmin": {
+                    "type": "number",
+                    "description": "default none"
+                  },
+                  "fs": {
+                    "type": "number",
+                    "description": "default none"
+                  },
+                  "hyst": {
+                    "type": "number",
+                    "description": "default none"
+                  },
+                  "initial": {
+                    "type": "string",
+                    "description": "default none"
+                  },
+                  "inputs": {
+                    "type": "number",
+                    "description": "default none"
+                  },
+                  "interp": {
+                    "type": "string",
+                    "description": "default none"
+                  },
+                  "invert": {
+                    "type": "number",
+                    "description": "default none"
+                  },
+                  "kd": {
+                    "type": "number",
+                    "description": "default none"
+                  },
+                  "ki": {
+                    "type": "number",
+                    "description": "default none"
+                  },
+                  "kind": {
+                    "type": "string",
+                    "description": "default none"
+                  },
+                  "kp": {
+                    "type": "number",
+                    "description": "default none"
+                  },
+                  "kvco": {
+                    "type": "number",
+                    "description": "default none"
+                  },
+                  "latch": {
+                    "type": "number",
+                    "description": "default none"
+                  },
+                  "n": {
+                    "type": "number",
+                    "description": "default none"
+                  },
+                  "osr": {
+                    "type": "number",
+                    "description": "default none"
+                  },
+                  "out_max": {
+                    "type": "number",
+                    "description": "default none"
+                  },
+                  "out_min": {
+                    "type": "number",
+                    "description": "default none"
+                  },
+                  "outputs": {
+                    "type": "number",
+                    "description": "default none"
+                  },
+                  "rout": {
+                    "type": "number",
+                    "description": "default none"
+                  },
+                  "tacq": {
+                    "type": "number",
+                    "description": "default none"
+                  },
+                  "tconv": {
+                    "type": "number",
+                    "description": "default none"
+                  },
+                  "td": {
+                    "type": "number",
+                    "description": "default none"
+                  },
+                  "tdelay": {
+                    "type": "number",
+                    "description": "default none"
+                  },
+                  "tdis": {
+                    "type": "number",
+                    "description": "default none"
+                  },
+                  "tpd": {
+                    "type": "number",
+                    "description": "default none"
+                  },
+                  "tr": {
+                    "type": "number",
+                    "description": "default none"
+                  },
+                  "tretry": {
+                    "type": "number",
+                    "description": "default none"
+                  },
+                  "tsettle": {
+                    "type": "number",
+                    "description": "default none"
+                  },
+                  "tss": {
+                    "type": "number",
+                    "description": "default none"
+                  },
+                  "vhi": {
+                    "type": "number",
+                    "description": "default none"
+                  },
+                  "voff": {
+                    "type": "number",
+                    "description": "default none"
+                  },
+                  "von": {
+                    "type": "number",
+                    "description": "default none"
+                  },
+                  "vref": {
+                    "type": "number",
+                    "description": "default none"
+                  },
+                  "vset": {
+                    "type": "number",
+                    "description": "default none"
+                  },
+                  "vth": {
+                    "type": "number",
+                    "description": "default none"
+                  },
+                  "coeffs": {
+                    "type": "array",
+                    "description": "default none"
+                  },
+                  "table": {
+                    "type": "array",
+                    "description": "default none"
+                  },
+                  "states": {
+                    "type": "array",
+                    "description": "default none"
+                  },
+                  "transitions": {
+                    "type": "array",
+                    "description": "default none"
+                  }
+                },
                 "description": "Parameters in SI units. Unknown keys are kept and ignored (validator warns)."
               },
               "pins": {
@@ -2596,7 +3048,192 @@
             "properties": {
               "p": {
                 "type": "object",
-                "properties": {},
+                "properties": {
+                  "arch": {
+                    "type": "string",
+                    "description": "default none"
+                  },
+                  "bits": {
+                    "type": "number",
+                    "description": "default none"
+                  },
+                  "clk": {
+                    "type": "number",
+                    "description": "default none"
+                  },
+                  "droop": {
+                    "type": "number",
+                    "description": "default none"
+                  },
+                  "duty": {
+                    "type": "number",
+                    "description": "default none"
+                  },
+                  "f0": {
+                    "type": "number",
+                    "description": "default none"
+                  },
+                  "fmax": {
+                    "type": "number",
+                    "description": "default none"
+                  },
+                  "fmin": {
+                    "type": "number",
+                    "description": "default none"
+                  },
+                  "fs": {
+                    "type": "number",
+                    "description": "default none"
+                  },
+                  "hyst": {
+                    "type": "number",
+                    "description": "default none"
+                  },
+                  "initial": {
+                    "type": "string",
+                    "description": "default none"
+                  },
+                  "inputs": {
+                    "type": "number",
+                    "description": "default none"
+                  },
+                  "interp": {
+                    "type": "string",
+                    "description": "default none"
+                  },
+                  "invert": {
+                    "type": "number",
+                    "description": "default none"
+                  },
+                  "kd": {
+                    "type": "number",
+                    "description": "default none"
+                  },
+                  "ki": {
+                    "type": "number",
+                    "description": "default none"
+                  },
+                  "kind": {
+                    "type": "string",
+                    "description": "default none"
+                  },
+                  "kp": {
+                    "type": "number",
+                    "description": "default none"
+                  },
+                  "kvco": {
+                    "type": "number",
+                    "description": "default none"
+                  },
+                  "latch": {
+                    "type": "number",
+                    "description": "default none"
+                  },
+                  "n": {
+                    "type": "number",
+                    "description": "default none"
+                  },
+                  "osr": {
+                    "type": "number",
+                    "description": "default none"
+                  },
+                  "out_max": {
+                    "type": "number",
+                    "description": "default none"
+                  },
+                  "out_min": {
+                    "type": "number",
+                    "description": "default none"
+                  },
+                  "outputs": {
+                    "type": "number",
+                    "description": "default none"
+                  },
+                  "rout": {
+                    "type": "number",
+                    "description": "default none"
+                  },
+                  "tacq": {
+                    "type": "number",
+                    "description": "default none"
+                  },
+                  "tconv": {
+                    "type": "number",
+                    "description": "default none"
+                  },
+                  "td": {
+                    "type": "number",
+                    "description": "default none"
+                  },
+                  "tdelay": {
+                    "type": "number",
+                    "description": "default none"
+                  },
+                  "tdis": {
+                    "type": "number",
+                    "description": "default none"
+                  },
+                  "tpd": {
+                    "type": "number",
+                    "description": "default none"
+                  },
+                  "tr": {
+                    "type": "number",
+                    "description": "default none"
+                  },
+                  "tretry": {
+                    "type": "number",
+                    "description": "default none"
+                  },
+                  "tsettle": {
+                    "type": "number",
+                    "description": "default none"
+                  },
+                  "tss": {
+                    "type": "number",
+                    "description": "default none"
+                  },
+                  "vhi": {
+                    "type": "number",
+                    "description": "default none"
+                  },
+                  "voff": {
+                    "type": "number",
+                    "description": "default none"
+                  },
+                  "von": {
+                    "type": "number",
+                    "description": "default none"
+                  },
+                  "vref": {
+                    "type": "number",
+                    "description": "default none"
+                  },
+                  "vset": {
+                    "type": "number",
+                    "description": "default none"
+                  },
+                  "vth": {
+                    "type": "number",
+                    "description": "default none"
+                  },
+                  "coeffs": {
+                    "type": "array",
+                    "description": "default none"
+                  },
+                  "table": {
+                    "type": "array",
+                    "description": "default none"
+                  },
+                  "states": {
+                    "type": "array",
+                    "description": "default none"
+                  },
+                  "transitions": {
+                    "type": "array",
+                    "description": "default none"
+                  }
+                },
                 "description": "Parameters in SI units. Unknown keys are kept and ignored (validator warns)."
               },
               "pins": {
@@ -2624,7 +3261,192 @@
             "properties": {
               "p": {
                 "type": "object",
-                "properties": {},
+                "properties": {
+                  "arch": {
+                    "type": "string",
+                    "description": "default none"
+                  },
+                  "bits": {
+                    "type": "number",
+                    "description": "default none"
+                  },
+                  "clk": {
+                    "type": "number",
+                    "description": "default none"
+                  },
+                  "droop": {
+                    "type": "number",
+                    "description": "default none"
+                  },
+                  "duty": {
+                    "type": "number",
+                    "description": "default none"
+                  },
+                  "f0": {
+                    "type": "number",
+                    "description": "default none"
+                  },
+                  "fmax": {
+                    "type": "number",
+                    "description": "default none"
+                  },
+                  "fmin": {
+                    "type": "number",
+                    "description": "default none"
+                  },
+                  "fs": {
+                    "type": "number",
+                    "description": "default none"
+                  },
+                  "hyst": {
+                    "type": "number",
+                    "description": "default none"
+                  },
+                  "initial": {
+                    "type": "string",
+                    "description": "default none"
+                  },
+                  "inputs": {
+                    "type": "number",
+                    "description": "default none"
+                  },
+                  "interp": {
+                    "type": "string",
+                    "description": "default none"
+                  },
+                  "invert": {
+                    "type": "number",
+                    "description": "default none"
+                  },
+                  "kd": {
+                    "type": "number",
+                    "description": "default none"
+                  },
+                  "ki": {
+                    "type": "number",
+                    "description": "default none"
+                  },
+                  "kind": {
+                    "type": "string",
+                    "description": "default none"
+                  },
+                  "kp": {
+                    "type": "number",
+                    "description": "default none"
+                  },
+                  "kvco": {
+                    "type": "number",
+                    "description": "default none"
+                  },
+                  "latch": {
+                    "type": "number",
+                    "description": "default none"
+                  },
+                  "n": {
+                    "type": "number",
+                    "description": "default none"
+                  },
+                  "osr": {
+                    "type": "number",
+                    "description": "default none"
+                  },
+                  "out_max": {
+                    "type": "number",
+                    "description": "default none"
+                  },
+                  "out_min": {
+                    "type": "number",
+                    "description": "default none"
+                  },
+                  "outputs": {
+                    "type": "number",
+                    "description": "default none"
+                  },
+                  "rout": {
+                    "type": "number",
+                    "description": "default none"
+                  },
+                  "tacq": {
+                    "type": "number",
+                    "description": "default none"
+                  },
+                  "tconv": {
+                    "type": "number",
+                    "description": "default none"
+                  },
+                  "td": {
+                    "type": "number",
+                    "description": "default none"
+                  },
+                  "tdelay": {
+                    "type": "number",
+                    "description": "default none"
+                  },
+                  "tdis": {
+                    "type": "number",
+                    "description": "default none"
+                  },
+                  "tpd": {
+                    "type": "number",
+                    "description": "default none"
+                  },
+                  "tr": {
+                    "type": "number",
+                    "description": "default none"
+                  },
+                  "tretry": {
+                    "type": "number",
+                    "description": "default none"
+                  },
+                  "tsettle": {
+                    "type": "number",
+                    "description": "default none"
+                  },
+                  "tss": {
+                    "type": "number",
+                    "description": "default none"
+                  },
+                  "vhi": {
+                    "type": "number",
+                    "description": "default none"
+                  },
+                  "voff": {
+                    "type": "number",
+                    "description": "default none"
+                  },
+                  "von": {
+                    "type": "number",
+                    "description": "default none"
+                  },
+                  "vref": {
+                    "type": "number",
+                    "description": "default none"
+                  },
+                  "vset": {
+                    "type": "number",
+                    "description": "default none"
+                  },
+                  "vth": {
+                    "type": "number",
+                    "description": "default none"
+                  },
+                  "coeffs": {
+                    "type": "array",
+                    "description": "default none"
+                  },
+                  "table": {
+                    "type": "array",
+                    "description": "default none"
+                  },
+                  "states": {
+                    "type": "array",
+                    "description": "default none"
+                  },
+                  "transitions": {
+                    "type": "array",
+                    "description": "default none"
+                  }
+                },
                 "description": "Parameters in SI units. Unknown keys are kept and ignored (validator warns)."
               },
               "pins": {
@@ -2652,7 +3474,192 @@
             "properties": {
               "p": {
                 "type": "object",
-                "properties": {},
+                "properties": {
+                  "arch": {
+                    "type": "string",
+                    "description": "default none"
+                  },
+                  "bits": {
+                    "type": "number",
+                    "description": "default none"
+                  },
+                  "clk": {
+                    "type": "number",
+                    "description": "default none"
+                  },
+                  "droop": {
+                    "type": "number",
+                    "description": "default none"
+                  },
+                  "duty": {
+                    "type": "number",
+                    "description": "default none"
+                  },
+                  "f0": {
+                    "type": "number",
+                    "description": "default none"
+                  },
+                  "fmax": {
+                    "type": "number",
+                    "description": "default none"
+                  },
+                  "fmin": {
+                    "type": "number",
+                    "description": "default none"
+                  },
+                  "fs": {
+                    "type": "number",
+                    "description": "default none"
+                  },
+                  "hyst": {
+                    "type": "number",
+                    "description": "default none"
+                  },
+                  "initial": {
+                    "type": "string",
+                    "description": "default none"
+                  },
+                  "inputs": {
+                    "type": "number",
+                    "description": "default none"
+                  },
+                  "interp": {
+                    "type": "string",
+                    "description": "default none"
+                  },
+                  "invert": {
+                    "type": "number",
+                    "description": "default none"
+                  },
+                  "kd": {
+                    "type": "number",
+                    "description": "default none"
+                  },
+                  "ki": {
+                    "type": "number",
+                    "description": "default none"
+                  },
+                  "kind": {
+                    "type": "string",
+                    "description": "default none"
+                  },
+                  "kp": {
+                    "type": "number",
+                    "description": "default none"
+                  },
+                  "kvco": {
+                    "type": "number",
+                    "description": "default none"
+                  },
+                  "latch": {
+                    "type": "number",
+                    "description": "default none"
+                  },
+                  "n": {
+                    "type": "number",
+                    "description": "default none"
+                  },
+                  "osr": {
+                    "type": "number",
+                    "description": "default none"
+                  },
+                  "out_max": {
+                    "type": "number",
+                    "description": "default none"
+                  },
+                  "out_min": {
+                    "type": "number",
+                    "description": "default none"
+                  },
+                  "outputs": {
+                    "type": "number",
+                    "description": "default none"
+                  },
+                  "rout": {
+                    "type": "number",
+                    "description": "default none"
+                  },
+                  "tacq": {
+                    "type": "number",
+                    "description": "default none"
+                  },
+                  "tconv": {
+                    "type": "number",
+                    "description": "default none"
+                  },
+                  "td": {
+                    "type": "number",
+                    "description": "default none"
+                  },
+                  "tdelay": {
+                    "type": "number",
+                    "description": "default none"
+                  },
+                  "tdis": {
+                    "type": "number",
+                    "description": "default none"
+                  },
+                  "tpd": {
+                    "type": "number",
+                    "description": "default none"
+                  },
+                  "tr": {
+                    "type": "number",
+                    "description": "default none"
+                  },
+                  "tretry": {
+                    "type": "number",
+                    "description": "default none"
+                  },
+                  "tsettle": {
+                    "type": "number",
+                    "description": "default none"
+                  },
+                  "tss": {
+                    "type": "number",
+                    "description": "default none"
+                  },
+                  "vhi": {
+                    "type": "number",
+                    "description": "default none"
+                  },
+                  "voff": {
+                    "type": "number",
+                    "description": "default none"
+                  },
+                  "von": {
+                    "type": "number",
+                    "description": "default none"
+                  },
+                  "vref": {
+                    "type": "number",
+                    "description": "default none"
+                  },
+                  "vset": {
+                    "type": "number",
+                    "description": "default none"
+                  },
+                  "vth": {
+                    "type": "number",
+                    "description": "default none"
+                  },
+                  "coeffs": {
+                    "type": "array",
+                    "description": "default none"
+                  },
+                  "table": {
+                    "type": "array",
+                    "description": "default none"
+                  },
+                  "states": {
+                    "type": "array",
+                    "description": "default none"
+                  },
+                  "transitions": {
+                    "type": "array",
+                    "description": "default none"
+                  }
+                },
                 "description": "Parameters in SI units. Unknown keys are kept and ignored (validator warns)."
               },
               "pins": {
@@ -2680,7 +3687,192 @@
             "properties": {
               "p": {
                 "type": "object",
-                "properties": {},
+                "properties": {
+                  "arch": {
+                    "type": "string",
+                    "description": "default none"
+                  },
+                  "bits": {
+                    "type": "number",
+                    "description": "default none"
+                  },
+                  "clk": {
+                    "type": "number",
+                    "description": "default none"
+                  },
+                  "droop": {
+                    "type": "number",
+                    "description": "default none"
+                  },
+                  "duty": {
+                    "type": "number",
+                    "description": "default none"
+                  },
+                  "f0": {
+                    "type": "number",
+                    "description": "default none"
+                  },
+                  "fmax": {
+                    "type": "number",
+                    "description": "default none"
+                  },
+                  "fmin": {
+                    "type": "number",
+                    "description": "default none"
+                  },
+                  "fs": {
+                    "type": "number",
+                    "description": "default none"
+                  },
+                  "hyst": {
+                    "type": "number",
+                    "description": "default none"
+                  },
+                  "initial": {
+                    "type": "string",
+                    "description": "default none"
+                  },
+                  "inputs": {
+                    "type": "number",
+                    "description": "default none"
+                  },
+                  "interp": {
+                    "type": "string",
+                    "description": "default none"
+                  },
+                  "invert": {
+                    "type": "number",
+                    "description": "default none"
+                  },
+                  "kd": {
+                    "type": "number",
+                    "description": "default none"
+                  },
+                  "ki": {
+                    "type": "number",
+                    "description": "default none"
+                  },
+                  "kind": {
+                    "type": "string",
+                    "description": "default none"
+                  },
+                  "kp": {
+                    "type": "number",
+                    "description": "default none"
+                  },
+                  "kvco": {
+                    "type": "number",
+                    "description": "default none"
+                  },
+                  "latch": {
+                    "type": "number",
+                    "description": "default none"
+                  },
+                  "n": {
+                    "type": "number",
+                    "description": "default none"
+                  },
+                  "osr": {
+                    "type": "number",
+                    "description": "default none"
+                  },
+                  "out_max": {
+                    "type": "number",
+                    "description": "default none"
+                  },
+                  "out_min": {
+                    "type": "number",
+                    "description": "default none"
+                  },
+                  "outputs": {
+                    "type": "number",
+                    "description": "default none"
+                  },
+                  "rout": {
+                    "type": "number",
+                    "description": "default none"
+                  },
+                  "tacq": {
+                    "type": "number",
+                    "description": "default none"
+                  },
+                  "tconv": {
+                    "type": "number",
+                    "description": "default none"
+                  },
+                  "td": {
+                    "type": "number",
+                    "description": "default none"
+                  },
+                  "tdelay": {
+                    "type": "number",
+                    "description": "default none"
+                  },
+                  "tdis": {
+                    "type": "number",
+                    "description": "default none"
+                  },
+                  "tpd": {
+                    "type": "number",
+                    "description": "default none"
+                  },
+                  "tr": {
+                    "type": "number",
+                    "description": "default none"
+                  },
+                  "tretry": {
+                    "type": "number",
+                    "description": "default none"
+                  },
+                  "tsettle": {
+                    "type": "number",
+                    "description": "default none"
+                  },
+                  "tss": {
+                    "type": "number",
+                    "description": "default none"
+                  },
+                  "vhi": {
+                    "type": "number",
+                    "description": "default none"
+                  },
+                  "voff": {
+                    "type": "number",
+                    "description": "default none"
+                  },
+                  "von": {
+                    "type": "number",
+                    "description": "default none"
+                  },
+                  "vref": {
+                    "type": "number",
+                    "description": "default none"
+                  },
+                  "vset": {
+                    "type": "number",
+                    "description": "default none"
+                  },
+                  "vth": {
+                    "type": "number",
+                    "description": "default none"
+                  },
+                  "coeffs": {
+                    "type": "array",
+                    "description": "default none"
+                  },
+                  "table": {
+                    "type": "array",
+                    "description": "default none"
+                  },
+                  "states": {
+                    "type": "array",
+                    "description": "default none"
+                  },
+                  "transitions": {
+                    "type": "array",
+                    "description": "default none"
+                  }
+                },
                 "description": "Parameters in SI units. Unknown keys are kept and ignored (validator warns)."
               },
               "pins": {
@@ -2708,7 +3900,192 @@
             "properties": {
               "p": {
                 "type": "object",
-                "properties": {},
+                "properties": {
+                  "arch": {
+                    "type": "string",
+                    "description": "default none"
+                  },
+                  "bits": {
+                    "type": "number",
+                    "description": "default none"
+                  },
+                  "clk": {
+                    "type": "number",
+                    "description": "default none"
+                  },
+                  "droop": {
+                    "type": "number",
+                    "description": "default none"
+                  },
+                  "duty": {
+                    "type": "number",
+                    "description": "default none"
+                  },
+                  "f0": {
+                    "type": "number",
+                    "description": "default none"
+                  },
+                  "fmax": {
+                    "type": "number",
+                    "description": "default none"
+                  },
+                  "fmin": {
+                    "type": "number",
+                    "description": "default none"
+                  },
+                  "fs": {
+                    "type": "number",
+                    "description": "default none"
+                  },
+                  "hyst": {
+                    "type": "number",
+                    "description": "default none"
+                  },
+                  "initial": {
+                    "type": "string",
+                    "description": "default none"
+                  },
+                  "inputs": {
+                    "type": "number",
+                    "description": "default none"
+                  },
+                  "interp": {
+                    "type": "string",
+                    "description": "default none"
+                  },
+                  "invert": {
+                    "type": "number",
+                    "description": "default none"
+                  },
+                  "kd": {
+                    "type": "number",
+                    "description": "default none"
+                  },
+                  "ki": {
+                    "type": "number",
+                    "description": "default none"
+                  },
+                  "kind": {
+                    "type": "string",
+                    "description": "default none"
+                  },
+                  "kp": {
+                    "type": "number",
+                    "description": "default none"
+                  },
+                  "kvco": {
+                    "type": "number",
+                    "description": "default none"
+                  },
+                  "latch": {
+                    "type": "number",
+                    "description": "default none"
+                  },
+                  "n": {
+                    "type": "number",
+                    "description": "default none"
+                  },
+                  "osr": {
+                    "type": "number",
+                    "description": "default none"
+                  },
+                  "out_max": {
+                    "type": "number",
+                    "description": "default none"
+                  },
+                  "out_min": {
+                    "type": "number",
+                    "description": "default none"
+                  },
+                  "outputs": {
+                    "type": "number",
+                    "description": "default none"
+                  },
+                  "rout": {
+                    "type": "number",
+                    "description": "default none"
+                  },
+                  "tacq": {
+                    "type": "number",
+                    "description": "default none"
+                  },
+                  "tconv": {
+                    "type": "number",
+                    "description": "default none"
+                  },
+                  "td": {
+                    "type": "number",
+                    "description": "default none"
+                  },
+                  "tdelay": {
+                    "type": "number",
+                    "description": "default none"
+                  },
+                  "tdis": {
+                    "type": "number",
+                    "description": "default none"
+                  },
+                  "tpd": {
+                    "type": "number",
+                    "description": "default none"
+                  },
+                  "tr": {
+                    "type": "number",
+                    "description": "default none"
+                  },
+                  "tretry": {
+                    "type": "number",
+                    "description": "default none"
+                  },
+                  "tsettle": {
+                    "type": "number",
+                    "description": "default none"
+                  },
+                  "tss": {
+                    "type": "number",
+                    "description": "default none"
+                  },
+                  "vhi": {
+                    "type": "number",
+                    "description": "default none"
+                  },
+                  "voff": {
+                    "type": "number",
+                    "description": "default none"
+                  },
+                  "von": {
+                    "type": "number",
+                    "description": "default none"
+                  },
+                  "vref": {
+                    "type": "number",
+                    "description": "default none"
+                  },
+                  "vset": {
+                    "type": "number",
+                    "description": "default none"
+                  },
+                  "vth": {
+                    "type": "number",
+                    "description": "default none"
+                  },
+                  "coeffs": {
+                    "type": "array",
+                    "description": "default none"
+                  },
+                  "table": {
+                    "type": "array",
+                    "description": "default none"
+                  },
+                  "states": {
+                    "type": "array",
+                    "description": "default none"
+                  },
+                  "transitions": {
+                    "type": "array",
+                    "description": "default none"
+                  }
+                },
                 "description": "Parameters in SI units. Unknown keys are kept and ignored (validator warns)."
               },
               "pins": {
@@ -2736,7 +4113,192 @@
             "properties": {
               "p": {
                 "type": "object",
-                "properties": {},
+                "properties": {
+                  "arch": {
+                    "type": "string",
+                    "description": "default none"
+                  },
+                  "bits": {
+                    "type": "number",
+                    "description": "default none"
+                  },
+                  "clk": {
+                    "type": "number",
+                    "description": "default none"
+                  },
+                  "droop": {
+                    "type": "number",
+                    "description": "default none"
+                  },
+                  "duty": {
+                    "type": "number",
+                    "description": "default none"
+                  },
+                  "f0": {
+                    "type": "number",
+                    "description": "default none"
+                  },
+                  "fmax": {
+                    "type": "number",
+                    "description": "default none"
+                  },
+                  "fmin": {
+                    "type": "number",
+                    "description": "default none"
+                  },
+                  "fs": {
+                    "type": "number",
+                    "description": "default none"
+                  },
+                  "hyst": {
+                    "type": "number",
+                    "description": "default none"
+                  },
+                  "initial": {
+                    "type": "string",
+                    "description": "default none"
+                  },
+                  "inputs": {
+                    "type": "number",
+                    "description": "default none"
+                  },
+                  "interp": {
+                    "type": "string",
+                    "description": "default none"
+                  },
+                  "invert": {
+                    "type": "number",
+                    "description": "default none"
+                  },
+                  "kd": {
+                    "type": "number",
+                    "description": "default none"
+                  },
+                  "ki": {
+                    "type": "number",
+                    "description": "default none"
+                  },
+                  "kind": {
+                    "type": "string",
+                    "description": "default none"
+                  },
+                  "kp": {
+                    "type": "number",
+                    "description": "default none"
+                  },
+                  "kvco": {
+                    "type": "number",
+                    "description": "default none"
+                  },
+                  "latch": {
+                    "type": "number",
+                    "description": "default none"
+                  },
+                  "n": {
+                    "type": "number",
+                    "description": "default none"
+                  },
+                  "osr": {
+                    "type": "number",
+                    "description": "default none"
+                  },
+                  "out_max": {
+                    "type": "number",
+                    "description": "default none"
+                  },
+                  "out_min": {
+                    "type": "number",
+                    "description": "default none"
+                  },
+                  "outputs": {
+                    "type": "number",
+                    "description": "default none"
+                  },
+                  "rout": {
+                    "type": "number",
+                    "description": "default none"
+                  },
+                  "tacq": {
+                    "type": "number",
+                    "description": "default none"
+                  },
+                  "tconv": {
+                    "type": "number",
+                    "description": "default none"
+                  },
+                  "td": {
+                    "type": "number",
+                    "description": "default none"
+                  },
+                  "tdelay": {
+                    "type": "number",
+                    "description": "default none"
+                  },
+                  "tdis": {
+                    "type": "number",
+                    "description": "default none"
+                  },
+                  "tpd": {
+                    "type": "number",
+                    "description": "default none"
+                  },
+                  "tr": {
+                    "type": "number",
+                    "description": "default none"
+                  },
+                  "tretry": {
+                    "type": "number",
+                    "description": "default none"
+                  },
+                  "tsettle": {
+                    "type": "number",
+                    "description": "default none"
+                  },
+                  "tss": {
+                    "type": "number",
+                    "description": "default none"
+                  },
+                  "vhi": {
+                    "type": "number",
+                    "description": "default none"
+                  },
+                  "voff": {
+                    "type": "number",
+                    "description": "default none"
+                  },
+                  "von": {
+                    "type": "number",
+                    "description": "default none"
+                  },
+                  "vref": {
+                    "type": "number",
+                    "description": "default none"
+                  },
+                  "vset": {
+                    "type": "number",
+                    "description": "default none"
+                  },
+                  "vth": {
+                    "type": "number",
+                    "description": "default none"
+                  },
+                  "coeffs": {
+                    "type": "array",
+                    "description": "default none"
+                  },
+                  "table": {
+                    "type": "array",
+                    "description": "default none"
+                  },
+                  "states": {
+                    "type": "array",
+                    "description": "default none"
+                  },
+                  "transitions": {
+                    "type": "array",
+                    "description": "default none"
+                  }
+                },
                 "description": "Parameters in SI units. Unknown keys are kept and ignored (validator warns)."
               },
               "pins": {
@@ -2764,7 +4326,192 @@
             "properties": {
               "p": {
                 "type": "object",
-                "properties": {},
+                "properties": {
+                  "arch": {
+                    "type": "string",
+                    "description": "default none"
+                  },
+                  "bits": {
+                    "type": "number",
+                    "description": "default none"
+                  },
+                  "clk": {
+                    "type": "number",
+                    "description": "default none"
+                  },
+                  "droop": {
+                    "type": "number",
+                    "description": "default none"
+                  },
+                  "duty": {
+                    "type": "number",
+                    "description": "default none"
+                  },
+                  "f0": {
+                    "type": "number",
+                    "description": "default none"
+                  },
+                  "fmax": {
+                    "type": "number",
+                    "description": "default none"
+                  },
+                  "fmin": {
+                    "type": "number",
+                    "description": "default none"
+                  },
+                  "fs": {
+                    "type": "number",
+                    "description": "default none"
+                  },
+                  "hyst": {
+                    "type": "number",
+                    "description": "default none"
+                  },
+                  "initial": {
+                    "type": "string",
+                    "description": "default none"
+                  },
+                  "inputs": {
+                    "type": "number",
+                    "description": "default none"
+                  },
+                  "interp": {
+                    "type": "string",
+                    "description": "default none"
+                  },
+                  "invert": {
+                    "type": "number",
+                    "description": "default none"
+                  },
+                  "kd": {
+                    "type": "number",
+                    "description": "default none"
+                  },
+                  "ki": {
+                    "type": "number",
+                    "description": "default none"
+                  },
+                  "kind": {
+                    "type": "string",
+                    "description": "default none"
+                  },
+                  "kp": {
+                    "type": "number",
+                    "description": "default none"
+                  },
+                  "kvco": {
+                    "type": "number",
+                    "description": "default none"
+                  },
+                  "latch": {
+                    "type": "number",
+                    "description": "default none"
+                  },
+                  "n": {
+                    "type": "number",
+                    "description": "default none"
+                  },
+                  "osr": {
+                    "type": "number",
+                    "description": "default none"
+                  },
+                  "out_max": {
+                    "type": "number",
+                    "description": "default none"
+                  },
+                  "out_min": {
+                    "type": "number",
+                    "description": "default none"
+                  },
+                  "outputs": {
+                    "type": "number",
+                    "description": "default none"
+                  },
+                  "rout": {
+                    "type": "number",
+                    "description": "default none"
+                  },
+                  "tacq": {
+                    "type": "number",
+                    "description": "default none"
+                  },
+                  "tconv": {
+                    "type": "number",
+                    "description": "default none"
+                  },
+                  "td": {
+                    "type": "number",
+                    "description": "default none"
+                  },
+                  "tdelay": {
+                    "type": "number",
+                    "description": "default none"
+                  },
+                  "tdis": {
+                    "type": "number",
+                    "description": "default none"
+                  },
+                  "tpd": {
+                    "type": "number",
+                    "description": "default none"
+                  },
+                  "tr": {
+                    "type": "number",
+                    "description": "default none"
+                  },
+                  "tretry": {
+                    "type": "number",
+                    "description": "default none"
+                  },
+                  "tsettle": {
+                    "type": "number",
+                    "description": "default none"
+                  },
+                  "tss": {
+                    "type": "number",
+                    "description": "default none"
+                  },
+                  "vhi": {
+                    "type": "number",
+                    "description": "default none"
+                  },
+                  "voff": {
+                    "type": "number",
+                    "description": "default none"
+                  },
+                  "von": {
+                    "type": "number",
+                    "description": "default none"
+                  },
+                  "vref": {
+                    "type": "number",
+                    "description": "default none"
+                  },
+                  "vset": {
+                    "type": "number",
+                    "description": "default none"
+                  },
+                  "vth": {
+                    "type": "number",
+                    "description": "default none"
+                  },
+                  "coeffs": {
+                    "type": "array",
+                    "description": "default none"
+                  },
+                  "table": {
+                    "type": "array",
+                    "description": "default none"
+                  },
+                  "states": {
+                    "type": "array",
+                    "description": "default none"
+                  },
+                  "transitions": {
+                    "type": "array",
+                    "description": "default none"
+                  }
+                },
                 "description": "Parameters in SI units. Unknown keys are kept and ignored (validator warns)."
               },
               "pins": {
@@ -2792,7 +4539,192 @@
             "properties": {
               "p": {
                 "type": "object",
-                "properties": {},
+                "properties": {
+                  "arch": {
+                    "type": "string",
+                    "description": "default none"
+                  },
+                  "bits": {
+                    "type": "number",
+                    "description": "default none"
+                  },
+                  "clk": {
+                    "type": "number",
+                    "description": "default none"
+                  },
+                  "droop": {
+                    "type": "number",
+                    "description": "default none"
+                  },
+                  "duty": {
+                    "type": "number",
+                    "description": "default none"
+                  },
+                  "f0": {
+                    "type": "number",
+                    "description": "default none"
+                  },
+                  "fmax": {
+                    "type": "number",
+                    "description": "default none"
+                  },
+                  "fmin": {
+                    "type": "number",
+                    "description": "default none"
+                  },
+                  "fs": {
+                    "type": "number",
+                    "description": "default none"
+                  },
+                  "hyst": {
+                    "type": "number",
+                    "description": "default none"
+                  },
+                  "initial": {
+                    "type": "string",
+                    "description": "default none"
+                  },
+                  "inputs": {
+                    "type": "number",
+                    "description": "default none"
+                  },
+                  "interp": {
+                    "type": "string",
+                    "description": "default none"
+                  },
+                  "invert": {
+                    "type": "number",
+                    "description": "default none"
+                  },
+                  "kd": {
+                    "type": "number",
+                    "description": "default none"
+                  },
+                  "ki": {
+                    "type": "number",
+                    "description": "default none"
+                  },
+                  "kind": {
+                    "type": "string",
+                    "description": "default none"
+                  },
+                  "kp": {
+                    "type": "number",
+                    "description": "default none"
+                  },
+                  "kvco": {
+                    "type": "number",
+                    "description": "default none"
+                  },
+                  "latch": {
+                    "type": "number",
+                    "description": "default none"
+                  },
+                  "n": {
+                    "type": "number",
+                    "description": "default none"
+                  },
+                  "osr": {
+                    "type": "number",
+                    "description": "default none"
+                  },
+                  "out_max": {
+                    "type": "number",
+                    "description": "default none"
+                  },
+                  "out_min": {
+                    "type": "number",
+                    "description": "default none"
+                  },
+                  "outputs": {
+                    "type": "number",
+                    "description": "default none"
+                  },
+                  "rout": {
+                    "type": "number",
+                    "description": "default none"
+                  },
+                  "tacq": {
+                    "type": "number",
+                    "description": "default none"
+                  },
+                  "tconv": {
+                    "type": "number",
+                    "description": "default none"
+                  },
+                  "td": {
+                    "type": "number",
+                    "description": "default none"
+                  },
+                  "tdelay": {
+                    "type": "number",
+                    "description": "default none"
+                  },
+                  "tdis": {
+                    "type": "number",
+                    "description": "default none"
+                  },
+                  "tpd": {
+                    "type": "number",
+                    "description": "default none"
+                  },
+                  "tr": {
+                    "type": "number",
+                    "description": "default none"
+                  },
+                  "tretry": {
+                    "type": "number",
+                    "description": "default none"
+                  },
+                  "tsettle": {
+                    "type": "number",
+                    "description": "default none"
+                  },
+                  "tss": {
+                    "type": "number",
+                    "description": "default none"
+                  },
+                  "vhi": {
+                    "type": "number",
+                    "description": "default none"
+                  },
+                  "voff": {
+                    "type": "number",
+                    "description": "default none"
+                  },
+                  "von": {
+                    "type": "number",
+                    "description": "default none"
+                  },
+                  "vref": {
+                    "type": "number",
+                    "description": "default none"
+                  },
+                  "vset": {
+                    "type": "number",
+                    "description": "default none"
+                  },
+                  "vth": {
+                    "type": "number",
+                    "description": "default none"
+                  },
+                  "coeffs": {
+                    "type": "array",
+                    "description": "default none"
+                  },
+                  "table": {
+                    "type": "array",
+                    "description": "default none"
+                  },
+                  "states": {
+                    "type": "array",
+                    "description": "default none"
+                  },
+                  "transitions": {
+                    "type": "array",
+                    "description": "default none"
+                  }
+                },
                 "description": "Parameters in SI units. Unknown keys are kept and ignored (validator warns)."
               },
               "pins": {
@@ -2820,7 +4752,192 @@
             "properties": {
               "p": {
                 "type": "object",
-                "properties": {},
+                "properties": {
+                  "arch": {
+                    "type": "string",
+                    "description": "default none"
+                  },
+                  "bits": {
+                    "type": "number",
+                    "description": "default none"
+                  },
+                  "clk": {
+                    "type": "number",
+                    "description": "default none"
+                  },
+                  "droop": {
+                    "type": "number",
+                    "description": "default none"
+                  },
+                  "duty": {
+                    "type": "number",
+                    "description": "default none"
+                  },
+                  "f0": {
+                    "type": "number",
+                    "description": "default none"
+                  },
+                  "fmax": {
+                    "type": "number",
+                    "description": "default none"
+                  },
+                  "fmin": {
+                    "type": "number",
+                    "description": "default none"
+                  },
+                  "fs": {
+                    "type": "number",
+                    "description": "default none"
+                  },
+                  "hyst": {
+                    "type": "number",
+                    "description": "default none"
+                  },
+                  "initial": {
+                    "type": "string",
+                    "description": "default none"
+                  },
+                  "inputs": {
+                    "type": "number",
+                    "description": "default none"
+                  },
+                  "interp": {
+                    "type": "string",
+                    "description": "default none"
+                  },
+                  "invert": {
+                    "type": "number",
+                    "description": "default none"
+                  },
+                  "kd": {
+                    "type": "number",
+                    "description": "default none"
+                  },
+                  "ki": {
+                    "type": "number",
+                    "description": "default none"
+                  },
+                  "kind": {
+                    "type": "string",
+                    "description": "default none"
+                  },
+                  "kp": {
+                    "type": "number",
+                    "description": "default none"
+                  },
+                  "kvco": {
+                    "type": "number",
+                    "description": "default none"
+                  },
+                  "latch": {
+                    "type": "number",
+                    "description": "default none"
+                  },
+                  "n": {
+                    "type": "number",
+                    "description": "default none"
+                  },
+                  "osr": {
+                    "type": "number",
+                    "description": "default none"
+                  },
+                  "out_max": {
+                    "type": "number",
+                    "description": "default none"
+                  },
+                  "out_min": {
+                    "type": "number",
+                    "description": "default none"
+                  },
+                  "outputs": {
+                    "type": "number",
+                    "description": "default none"
+                  },
+                  "rout": {
+                    "type": "number",
+                    "description": "default none"
+                  },
+                  "tacq": {
+                    "type": "number",
+                    "description": "default none"
+                  },
+                  "tconv": {
+                    "type": "number",
+                    "description": "default none"
+                  },
+                  "td": {
+                    "type": "number",
+                    "description": "default none"
+                  },
+                  "tdelay": {
+                    "type": "number",
+                    "description": "default none"
+                  },
+                  "tdis": {
+                    "type": "number",
+                    "description": "default none"
+                  },
+                  "tpd": {
+                    "type": "number",
+                    "description": "default none"
+                  },
+                  "tr": {
+                    "type": "number",
+                    "description": "default none"
+                  },
+                  "tretry": {
+                    "type": "number",
+                    "description": "default none"
+                  },
+                  "tsettle": {
+                    "type": "number",
+                    "description": "default none"
+                  },
+                  "tss": {
+                    "type": "number",
+                    "description": "default none"
+                  },
+                  "vhi": {
+                    "type": "number",
+                    "description": "default none"
+                  },
+                  "voff": {
+                    "type": "number",
+                    "description": "default none"
+                  },
+                  "von": {
+                    "type": "number",
+                    "description": "default none"
+                  },
+                  "vref": {
+                    "type": "number",
+                    "description": "default none"
+                  },
+                  "vset": {
+                    "type": "number",
+                    "description": "default none"
+                  },
+                  "vth": {
+                    "type": "number",
+                    "description": "default none"
+                  },
+                  "coeffs": {
+                    "type": "array",
+                    "description": "default none"
+                  },
+                  "table": {
+                    "type": "array",
+                    "description": "default none"
+                  },
+                  "states": {
+                    "type": "array",
+                    "description": "default none"
+                  },
+                  "transitions": {
+                    "type": "array",
+                    "description": "default none"
+                  }
+                },
                 "description": "Parameters in SI units. Unknown keys are kept and ignored (validator warns)."
               },
               "pins": {
@@ -2848,7 +4965,192 @@
             "properties": {
               "p": {
                 "type": "object",
-                "properties": {},
+                "properties": {
+                  "arch": {
+                    "type": "string",
+                    "description": "default none"
+                  },
+                  "bits": {
+                    "type": "number",
+                    "description": "default none"
+                  },
+                  "clk": {
+                    "type": "number",
+                    "description": "default none"
+                  },
+                  "droop": {
+                    "type": "number",
+                    "description": "default none"
+                  },
+                  "duty": {
+                    "type": "number",
+                    "description": "default none"
+                  },
+                  "f0": {
+                    "type": "number",
+                    "description": "default none"
+                  },
+                  "fmax": {
+                    "type": "number",
+                    "description": "default none"
+                  },
+                  "fmin": {
+                    "type": "number",
+                    "description": "default none"
+                  },
+                  "fs": {
+                    "type": "number",
+                    "description": "default none"
+                  },
+                  "hyst": {
+                    "type": "number",
+                    "description": "default none"
+                  },
+                  "initial": {
+                    "type": "string",
+                    "description": "default none"
+                  },
+                  "inputs": {
+                    "type": "number",
+                    "description": "default none"
+                  },
+                  "interp": {
+                    "type": "string",
+                    "description": "default none"
+                  },
+                  "invert": {
+                    "type": "number",
+                    "description": "default none"
+                  },
+                  "kd": {
+                    "type": "number",
+                    "description": "default none"
+                  },
+                  "ki": {
+                    "type": "number",
+                    "description": "default none"
+                  },
+                  "kind": {
+                    "type": "string",
+                    "description": "default none"
+                  },
+                  "kp": {
+                    "type": "number",
+                    "description": "default none"
+                  },
+                  "kvco": {
+                    "type": "number",
+                    "description": "default none"
+                  },
+                  "latch": {
+                    "type": "number",
+                    "description": "default none"
+                  },
+                  "n": {
+                    "type": "number",
+                    "description": "default none"
+                  },
+                  "osr": {
+                    "type": "number",
+                    "description": "default none"
+                  },
+                  "out_max": {
+                    "type": "number",
+                    "description": "default none"
+                  },
+                  "out_min": {
+                    "type": "number",
+                    "description": "default none"
+                  },
+                  "outputs": {
+                    "type": "number",
+                    "description": "default none"
+                  },
+                  "rout": {
+                    "type": "number",
+                    "description": "default none"
+                  },
+                  "tacq": {
+                    "type": "number",
+                    "description": "default none"
+                  },
+                  "tconv": {
+                    "type": "number",
+                    "description": "default none"
+                  },
+                  "td": {
+                    "type": "number",
+                    "description": "default none"
+                  },
+                  "tdelay": {
+                    "type": "number",
+                    "description": "default none"
+                  },
+                  "tdis": {
+                    "type": "number",
+                    "description": "default none"
+                  },
+                  "tpd": {
+                    "type": "number",
+                    "description": "default none"
+                  },
+                  "tr": {
+                    "type": "number",
+                    "description": "default none"
+                  },
+                  "tretry": {
+                    "type": "number",
+                    "description": "default none"
+                  },
+                  "tsettle": {
+                    "type": "number",
+                    "description": "default none"
+                  },
+                  "tss": {
+                    "type": "number",
+                    "description": "default none"
+                  },
+                  "vhi": {
+                    "type": "number",
+                    "description": "default none"
+                  },
+                  "voff": {
+                    "type": "number",
+                    "description": "default none"
+                  },
+                  "von": {
+                    "type": "number",
+                    "description": "default none"
+                  },
+                  "vref": {
+                    "type": "number",
+                    "description": "default none"
+                  },
+                  "vset": {
+                    "type": "number",
+                    "description": "default none"
+                  },
+                  "vth": {
+                    "type": "number",
+                    "description": "default none"
+                  },
+                  "coeffs": {
+                    "type": "array",
+                    "description": "default none"
+                  },
+                  "table": {
+                    "type": "array",
+                    "description": "default none"
+                  },
+                  "states": {
+                    "type": "array",
+                    "description": "default none"
+                  },
+                  "transitions": {
+                    "type": "array",
+                    "description": "default none"
+                  }
+                },
                 "description": "Parameters in SI units. Unknown keys are kept and ignored (validator warns)."
               },
               "pins": {
@@ -2876,7 +5178,192 @@
             "properties": {
               "p": {
                 "type": "object",
-                "properties": {},
+                "properties": {
+                  "arch": {
+                    "type": "string",
+                    "description": "default none"
+                  },
+                  "bits": {
+                    "type": "number",
+                    "description": "default none"
+                  },
+                  "clk": {
+                    "type": "number",
+                    "description": "default none"
+                  },
+                  "droop": {
+                    "type": "number",
+                    "description": "default none"
+                  },
+                  "duty": {
+                    "type": "number",
+                    "description": "default none"
+                  },
+                  "f0": {
+                    "type": "number",
+                    "description": "default none"
+                  },
+                  "fmax": {
+                    "type": "number",
+                    "description": "default none"
+                  },
+                  "fmin": {
+                    "type": "number",
+                    "description": "default none"
+                  },
+                  "fs": {
+                    "type": "number",
+                    "description": "default none"
+                  },
+                  "hyst": {
+                    "type": "number",
+                    "description": "default none"
+                  },
+                  "initial": {
+                    "type": "string",
+                    "description": "default none"
+                  },
+                  "inputs": {
+                    "type": "number",
+                    "description": "default none"
+                  },
+                  "interp": {
+                    "type": "string",
+                    "description": "default none"
+                  },
+                  "invert": {
+                    "type": "number",
+                    "description": "default none"
+                  },
+                  "kd": {
+                    "type": "number",
+                    "description": "default none"
+                  },
+                  "ki": {
+                    "type": "number",
+                    "description": "default none"
+                  },
+                  "kind": {
+                    "type": "string",
+                    "description": "default none"
+                  },
+                  "kp": {
+                    "type": "number",
+                    "description": "default none"
+                  },
+                  "kvco": {
+                    "type": "number",
+                    "description": "default none"
+                  },
+                  "latch": {
+                    "type": "number",
+                    "description": "default none"
+                  },
+                  "n": {
+                    "type": "number",
+                    "description": "default none"
+                  },
+                  "osr": {
+                    "type": "number",
+                    "description": "default none"
+                  },
+                  "out_max": {
+                    "type": "number",
+                    "description": "default none"
+                  },
+                  "out_min": {
+                    "type": "number",
+                    "description": "default none"
+                  },
+                  "outputs": {
+                    "type": "number",
+                    "description": "default none"
+                  },
+                  "rout": {
+                    "type": "number",
+                    "description": "default none"
+                  },
+                  "tacq": {
+                    "type": "number",
+                    "description": "default none"
+                  },
+                  "tconv": {
+                    "type": "number",
+                    "description": "default none"
+                  },
+                  "td": {
+                    "type": "number",
+                    "description": "default none"
+                  },
+                  "tdelay": {
+                    "type": "number",
+                    "description": "default none"
+                  },
+                  "tdis": {
+                    "type": "number",
+                    "description": "default none"
+                  },
+                  "tpd": {
+                    "type": "number",
+                    "description": "default none"
+                  },
+                  "tr": {
+                    "type": "number",
+                    "description": "default none"
+                  },
+                  "tretry": {
+                    "type": "number",
+                    "description": "default none"
+                  },
+                  "tsettle": {
+                    "type": "number",
+                    "description": "default none"
+                  },
+                  "tss": {
+                    "type": "number",
+                    "description": "default none"
+                  },
+                  "vhi": {
+                    "type": "number",
+                    "description": "default none"
+                  },
+                  "voff": {
+                    "type": "number",
+                    "description": "default none"
+                  },
+                  "von": {
+                    "type": "number",
+                    "description": "default none"
+                  },
+                  "vref": {
+                    "type": "number",
+                    "description": "default none"
+                  },
+                  "vset": {
+                    "type": "number",
+                    "description": "default none"
+                  },
+                  "vth": {
+                    "type": "number",
+                    "description": "default none"
+                  },
+                  "coeffs": {
+                    "type": "array",
+                    "description": "default none"
+                  },
+                  "table": {
+                    "type": "array",
+                    "description": "default none"
+                  },
+                  "states": {
+                    "type": "array",
+                    "description": "default none"
+                  },
+                  "transitions": {
+                    "type": "array",
+                    "description": "default none"
+                  }
+                },
                 "description": "Parameters in SI units. Unknown keys are kept and ignored (validator warns)."
               },
               "pins": {
@@ -2904,7 +5391,192 @@
             "properties": {
               "p": {
                 "type": "object",
-                "properties": {},
+                "properties": {
+                  "arch": {
+                    "type": "string",
+                    "description": "default none"
+                  },
+                  "bits": {
+                    "type": "number",
+                    "description": "default none"
+                  },
+                  "clk": {
+                    "type": "number",
+                    "description": "default none"
+                  },
+                  "droop": {
+                    "type": "number",
+                    "description": "default none"
+                  },
+                  "duty": {
+                    "type": "number",
+                    "description": "default none"
+                  },
+                  "f0": {
+                    "type": "number",
+                    "description": "default none"
+                  },
+                  "fmax": {
+                    "type": "number",
+                    "description": "default none"
+                  },
+                  "fmin": {
+                    "type": "number",
+                    "description": "default none"
+                  },
+                  "fs": {
+                    "type": "number",
+                    "description": "default none"
+                  },
+                  "hyst": {
+                    "type": "number",
+                    "description": "default none"
+                  },
+                  "initial": {
+                    "type": "string",
+                    "description": "default none"
+                  },
+                  "inputs": {
+                    "type": "number",
+                    "description": "default none"
+                  },
+                  "interp": {
+                    "type": "string",
+                    "description": "default none"
+                  },
+                  "invert": {
+                    "type": "number",
+                    "description": "default none"
+                  },
+                  "kd": {
+                    "type": "number",
+                    "description": "default none"
+                  },
+                  "ki": {
+                    "type": "number",
+                    "description": "default none"
+                  },
+                  "kind": {
+                    "type": "string",
+                    "description": "default none"
+                  },
+                  "kp": {
+                    "type": "number",
+                    "description": "default none"
+                  },
+                  "kvco": {
+                    "type": "number",
+                    "description": "default none"
+                  },
+                  "latch": {
+                    "type": "number",
+                    "description": "default none"
+                  },
+                  "n": {
+                    "type": "number",
+                    "description": "default none"
+                  },
+                  "osr": {
+                    "type": "number",
+                    "description": "default none"
+                  },
+                  "out_max": {
+                    "type": "number",
+                    "description": "default none"
+                  },
+                  "out_min": {
+                    "type": "number",
+                    "description": "default none"
+                  },
+                  "outputs": {
+                    "type": "number",
+                    "description": "default none"
+                  },
+                  "rout": {
+                    "type": "number",
+                    "description": "default none"
+                  },
+                  "tacq": {
+                    "type": "number",
+                    "description": "default none"
+                  },
+                  "tconv": {
+                    "type": "number",
+                    "description": "default none"
+                  },
+                  "td": {
+                    "type": "number",
+                    "description": "default none"
+                  },
+                  "tdelay": {
+                    "type": "number",
+                    "description": "default none"
+                  },
+                  "tdis": {
+                    "type": "number",
+                    "description": "default none"
+                  },
+                  "tpd": {
+                    "type": "number",
+                    "description": "default none"
+                  },
+                  "tr": {
+                    "type": "number",
+                    "description": "default none"
+                  },
+                  "tretry": {
+                    "type": "number",
+                    "description": "default none"
+                  },
+                  "tsettle": {
+                    "type": "number",
+                    "description": "default none"
+                  },
+                  "tss": {
+                    "type": "number",
+                    "description": "default none"
+                  },
+                  "vhi": {
+                    "type": "number",
+                    "description": "default none"
+                  },
+                  "voff": {
+                    "type": "number",
+                    "description": "default none"
+                  },
+                  "von": {
+                    "type": "number",
+                    "description": "default none"
+                  },
+                  "vref": {
+                    "type": "number",
+                    "description": "default none"
+                  },
+                  "vset": {
+                    "type": "number",
+                    "description": "default none"
+                  },
+                  "vth": {
+                    "type": "number",
+                    "description": "default none"
+                  },
+                  "coeffs": {
+                    "type": "array",
+                    "description": "default none"
+                  },
+                  "table": {
+                    "type": "array",
+                    "description": "default none"
+                  },
+                  "states": {
+                    "type": "array",
+                    "description": "default none"
+                  },
+                  "transitions": {
+                    "type": "array",
+                    "description": "default none"
+                  }
+                },
                 "description": "Parameters in SI units. Unknown keys are kept and ignored (validator warns)."
               },
               "pins": {

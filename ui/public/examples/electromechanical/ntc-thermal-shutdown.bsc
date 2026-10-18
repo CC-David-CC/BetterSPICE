@@ -34,7 +34,8 @@
     {"name":"V12","at":[22,2]},
     {"name":"V12","at":[29,10]},
     {"name":"SENSE","at":[8,11]},
-    {"name":"HEATER","at":[33,2]}
+    {"name":"HEATER","at":[33,2]},
+    {"name":"COMPARATOR_OUT","at":[18,12]}
   ],
   "probes": [
     {"label":"V sense","kind":"v","at":[8,11]},

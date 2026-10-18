@@ -3,7 +3,7 @@
   "name": "MOSFET common-source amplifier",
   "category": "Transistor amplifiers",
   "description": "RG1/RG2 bias the gate at 2.4 V, just above threshold, so a 50 mV gate signal modulates the drain current and the 4.7 kΩ drain resistor turns it into a larger, inverted output. The gate draws no DC current, so the bias resistors can be large.",
-  "sim": {"dt":0.000001,"speed":0.002,"vRange":12,"simulate":{"stop":0.01,"maxStep":0.000001}},
+  "sim": {"dt":0.000001,"speed":0.002,"vRange":12,"simulate":{"stop":0.01,"maxStep":0.000001},"ac":{"source":"V1","fStart":10,"fStop":1000000000,"ppd":20}},
   "parts": [
     {"id":"VDD","type":"vdc","pins":[[2,8],[2,12]],"p":{"v":12}},
     {"id":"V1","type":"vsin","pins":[[6,12],[6,16]],"p":{"amp":0.05,"freq":1000}},
@@ -21,7 +21,8 @@
     [12,10,15,10], [18,2,18,3], [18,7,18,8], [18,8,24,8]
   ],
   "labels": [
-    {"name":"VOUT","at":[24,8]}
+    {"name":"VOUT","at":[24,8]},
+    {"name":"IN","at":[6,10]}
   ],
   "probes": [
     {"label":"V in","kind":"v","at":[6,10]},
