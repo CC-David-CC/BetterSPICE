@@ -2,6 +2,7 @@
 // two cursors with Δ readouts, multiple panes, log x for Bode / FFT.
 import { useEffect, useLayoutEffect, useRef, useState } from 'preact/hooks';
 import { eng } from '@/shell/format';
+import { theme, voltageColours } from '@/state/ui';
 import { rangeMinMax, lowerBound, interpAt, niceTicks, logTicks } from './decimate';
 import type { Series } from './types';
 
@@ -31,6 +32,7 @@ export const seriesColor = (el: Element, s: Series, i: number) => {
 };
 
 export function WaveView(props: WaveViewProps) {
+  theme.value; voltageColours.value; // redraw on theme change
   const { x, xUnit, xLog = false, panes, live = false, cursors = false, readout = true } = props;
   const host = useRef<HTMLDivElement>(null);
   const cv = useRef<HTMLCanvasElement>(null);

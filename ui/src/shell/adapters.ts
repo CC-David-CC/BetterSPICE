@@ -4,7 +4,7 @@ import { signal, computed, effect, type Signal } from '@preact/signals';
 import * as C from '@/state/circuit';
 import * as S from '@/state/sim';
 import type { BscDoc, BscPart, Diag as EDiag } from '@/engine/types';
-import { logActivity, docTitle, docSaved, highlight as uiHighlight, activeTool, type Author } from '@/state/ui';
+import { logActivity, docTitle, docSaved, highlight as uiHighlight, activeTool, agentPresence, followAI, type Author } from '@/state/ui';
 import type { AnalysisKind, AnalysisResult, Params } from '@/panels/analysis/types';
 import { synthesize } from '@/panels/analysis/synthetic';
 import { engineTran, engineOp, engineStep, engineFft } from '@/panels/analysis/engineRun';
@@ -34,7 +34,21 @@ export function redo() { C.redo(); }
 export function saveDocJson(): string { const s = C.serialize(); C.markSaved(docTitle.value); return s; }
 
 // Mirror the editor's activity log into the shell's (which also holds runs, take-overs and AI presence events).
-C.onActivity(a => logActivity(a.author as Author, a.summary, a.partIds));
+// AI-authored edits also drive the presence bar ("Following AI: <name> · <action>") until the agent goes quiet.
+let presenceTimer: ReturnType<typeof setTimeout> | undefined;
+function aiActive(name: string, action: string) {
+  agentPresence.value = { name, action };
+  clearTimeout(presenceTimer);
+  presenceTimer = setTimeout(() => { if (agentPresence.peek()?.name === name) agentPresence.value = null; }, 4000);
+}
+C.onActivity(a => {
+  logActivity(a.author as Author, a.summary, a.partIds);
+  if (a.author.startsWith('ai:')) {
+    aiActive(a.author.slice(3), a.summary);
+    if (followAI.peek() && a.partIds.length) C.viewFocus(a.partIds);
+  }
+});
+effect(() => { const c = C.aiCursor.value; if (c?.action) aiActive(c.name, c.action); });
 
 effect(() => {
   const p = C.filePath.value;

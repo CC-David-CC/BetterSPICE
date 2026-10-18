@@ -277,8 +277,10 @@ table.meas.op { max-width: 420px; }
 .unit { color: var(--muted); font-weight: 500; overflow-wrap: anywhere; }
 .hint { display: flex; gap: 8px; align-items: flex-start; color: var(--muted); font-size: 11.5px; line-height: 1.35; min-width: 0; }
 .hint > span { overflow-wrap: anywhere; }
-.hint .pg { flex: none; width: 36px; height: 20px; padding: 0 4px; border: 1px solid var(--rule); border-radius: var(--radius-surface); background: transparent; color: var(--text); font-size: 10.5px; font-weight: 600; text-align: center; outline: none; }
-.hint .pg:focus { border-color: var(--accent); }
+.pgw { flex: none; display: inline-flex; align-items: center; height: 20px; padding: 0 2px 0 6px; border: 1px solid var(--rule); border-radius: var(--radius-surface); color: var(--text); font-size: 10.5px; font-weight: 600; }
+.pgw:focus-within { border-color: var(--accent); }
+.pgw .pg { width: 24px; height: 18px; padding: 0 2px; border: 0; background: transparent; color: var(--text); font: inherit; outline: none; }
+.pgw .pg::placeholder { color: var(--faint); }
 .frow.active { background: var(--raised); box-shadow: inset 2px 0 0 var(--accent); }
 .idrow { display: grid; grid-template-columns: 220px minmax(0, 320px) minmax(0, 1fr); gap: 12px; align-items: center; padding: 7px 0; border-bottom: 1px solid var(--rule); }
 .idrow .input { width: 100%; }

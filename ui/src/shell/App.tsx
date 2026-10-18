@@ -1,5 +1,6 @@
 // App frame: the approved grid (the design mockup): menu, toolbar, library, canvas, side, dock, status.
 import { useEffect } from 'preact/hooks';
+import { effect } from '@preact/signals';
 import '@/styles/base.css';
 import '@/styles/shell.css';
 import '@/styles/panels.css';
@@ -27,6 +28,8 @@ import { loadExamples } from '@/panels/examples/data';
 import { installTestHooks } from './testHooks';
 
 registerCoreCommands();
+// theme attributes change synchronously, before any canvas redraws
+effect(() => { document.documentElement.dataset.ground = theme.value; document.documentElement.dataset.vcolor = voltageColours.value; });
 installTestHooks();
 
 function Side() {
@@ -60,10 +63,6 @@ export function App() {
     if (r.kind === 'power-blocks') { const s = new Set(openCats.value); s.add('power'); openCats.value = s; }
   }), []);
   useEffect(() => { hotkeysEnabled.value = dialog.value === null && openMenu.value === null; }, [dialog.value, openMenu.value]);
-  useEffect(() => {
-    document.documentElement.dataset.ground = theme.value;
-    document.documentElement.dataset.vcolor = voltageColours.value;
-  }, [theme.value, voltageColours.value]);
 
   const m = viewMode.value;
   return (

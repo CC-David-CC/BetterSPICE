@@ -26,7 +26,7 @@ function FieldRow({ f }: { f: TField }) {
       ) : <span key={c} class="fin na" aria-hidden="true">–</span>)}
       <span class="unit">{f.unit || '–'}</span>
       <span class="hint">
-        <input class="pg" value={v.page ?? ''} placeholder="p." aria-label={`${f.label} datasheet page`} onInput={e => setValue(f.key, 'page', (e.currentTarget as HTMLInputElement).value)} />
+        <label class="pgw" title="Datasheet page"><span>p.</span><input class="pg" value={v.page ?? ''} placeholder="?" aria-label={`${f.label} datasheet page`} onInput={e => setValue(f.key, 'page', (e.currentTarget as HTMLInputElement).value)} /></label>
         <span>{f.datasheet_hint ?? 'See the Electrical Characteristics table.'}</span>
       </span>
     </div>
