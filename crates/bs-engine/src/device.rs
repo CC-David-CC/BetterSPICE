@@ -186,6 +186,12 @@ pub trait Device {
         None
     }
     fn give_state(&mut self, _s: Box<dyn std::any::Any>) {}
+
+    /// Exact small-signal stamp for AC, for devices whose frequency response is
+    /// not G + jwC (transmission lines). `m` holds G + jwC of the whole circuit,
+    /// built from `load` at the operating point; the device subtracts its own
+    /// transient contribution and adds its exact complex one. Default: nothing.
+    fn ac_load(&self, _w: f64, _m: &mut [crate::num::C64]) {}
 }
 
 /// Smooth digital transition: value goes from `from` to `target` over `tr`

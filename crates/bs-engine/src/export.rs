@@ -205,6 +205,10 @@ fn part_lines(c: &Circuit, p: &Part, out: &mut String, models: &mut String, ac: 
             models.push_str(&format!(".model {} {}({})
 ", mname, if md.pjf { "PJF" } else { "NJF" }, md.spice_params()));
         }
+        "tline" | "tline_diff" => {
+            let nets: Vec<String> = (0..p.nets.len()).map(n).collect();
+            crate::devices::ext::tline::spice(p, &elem(id, 'X'), &nets, out, models);
+        }
         other => {
             let nets: Vec<String> = (0..p.nets.len()).map(n).collect();
             out.push_str(&format!("* {} ({}) on {}: approximate-class model, not exported\n", id, other, nets.join(" ")));
