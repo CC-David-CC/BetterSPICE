@@ -34,12 +34,15 @@ const MOS_VARIANTS: VariantInfo[] = [
 const DIODE_VARIANTS: VariantInfo[] = [
   { id: 'rectifier', name: 'Rectifier' }, { id: 'signal', name: 'Signal' }, { id: 'schottky', name: 'Schottky' },
   { id: 'zener', name: 'Zener' }, { id: 'tvs', name: 'TVS' }, { id: 'varactor', name: 'Varactor' },
+  { id: 'tvs_bi', name: 'TVS, bidirectional' }, { id: 'switching', name: 'Switching' }, { id: 'fast', name: 'Fast recovery' },
 ];
 export const REG_KINDS: VariantInfo[] = [
   { id: 'ldo', name: 'LDO' }, { id: 'buck', name: 'Buck module' }, { id: 'boost', name: 'Boost module' }, { id: 'buckboost', name: 'Buck-boost' },
   { id: 'chargepump', name: 'Charge pump' }, { id: 'iso', name: 'Isolated DC/DC' }, { id: 'ref', name: 'Reference' },
 ];
-const BJT_VARIANTS: VariantInfo[] = [{ id: 'default', name: 'Standard' }, { id: 'darlington', name: 'Darlington' }];
+const BJT_VARIANTS: VariantInfo[] = [{ id: 'default', name: 'Standard' }, { id: 'darlington', name: 'Darlington' }, { id: 'prebias', name: 'Pre-biased (digital)' }];
+/** variant list with display names */
+const vn = (ids: string, names: Record<string, string>): VariantInfo[] => ids.split(' ').map(id => ({ id, name: names[id] || id }));
 const vars = (ids: string) => ids.split(' ').map(id => ({ id, name: id.replace(/_/g, ' ') }));
 
 export const CTRL_SAMPLE = `// PI controller: regulate ain0 (output / 6) to 5 V with PWM on out0
@@ -55,13 +58,16 @@ fn step(s, t, ain) {
 
 const BASE: Record<string, Base> = {
   res: { name: 'Resistor', prefix: 'R', family: 'passive', params: { r: 1000 }, key: 'R' },
-  cap: { name: 'Capacitor', prefix: 'C', family: 'passive', params: { c: 10e-6 }, key: 'C' },
-  ind: { name: 'Inductor', prefix: 'L', family: 'passive', params: { l: 10e-3 }, key: 'L' },
-  pot: { name: 'Potentiometer', prefix: 'RV', family: 'passive', params: { r: 10000, pos: 0.5 } },
+  cap: {
+    name: 'Capacitor', prefix: 'C', family: 'passive', params: { c: 10e-6 }, key: 'C',
+    variants: [{ id: 'ideal', name: 'Ideal' }, ...vn('ceramic polarized tantalum polymer film supercap trimmer safety_x safety_y', { ceramic: 'Ceramic (MLCC)', polarized: 'Electrolytic (polarized)', tantalum: 'Tantalum', polymer: 'Polymer', film: 'Film', supercap: 'Supercapacitor', trimmer: 'Trimmer', safety_x: 'Safety X', safety_y: 'Safety Y' })],
+  },
+  ind: { name: 'Inductor', prefix: 'L', family: 'passive', params: { l: 10e-3 }, key: 'L', variants: [{ id: 'ideal', name: 'Ideal' }, ...vn('power rf adjustable', { power: 'Power (DCR, saturation)', rf: 'RF', adjustable: 'Adjustable' })] },
+  pot: { name: 'Potentiometer', prefix: 'RV', family: 'passive', params: { r: 10000, pos: 0.5 }, variants: vn('lin log rlog trimmer slide rheostat', { lin: 'Linear', log: 'Log (audio, A)', rlog: 'Reverse log (C)', trimmer: 'Trimmer', slide: 'Slide', rheostat: 'Rheostat' }) },
   xfmr: { name: 'Transformer', prefix: 'T', family: 'passive', params: { lp: 1e-3, ratio: 1, k: 0.999 } },
   switch: { name: 'Switch', prefix: 'SW', family: 'passive', params: { closed: 1 }, key: 'S' },
   vswitch: { name: 'Voltage-controlled switch', prefix: 'SW', family: 'passive', params: { von: 1, voff: 0 } },
-  fuse: { name: 'Fuse', prefix: 'F', family: 'passive', params: { r: 0.01, itrip: 1 } },
+  fuse: { name: 'Fuse', prefix: 'F', family: 'passive', params: { r: 0.01, itrip: 1 }, variants: vn('fast slow breaker thermal', { fast: 'Fast', slow: 'Slow (time-lag)', breaker: 'Circuit breaker', thermal: 'Thermal fuse' }) },
   vdc: { name: 'DC voltage source', prefix: 'V', family: 'source', params: { v: 5 }, key: 'V' },
   vsin: { name: 'Sine voltage source', prefix: 'V', family: 'source', params: { amp: 5, freq: 50 }, key: 'A' },
   vpulse: { name: 'Pulse voltage source', prefix: 'V', family: 'source', params: { v1: 0, v2: 5, width: 5e-6, period: 1e-5 } },
@@ -71,9 +77,9 @@ const BASE: Record<string, Base> = {
   vcvs: { name: 'VCVS (E)', prefix: 'E', family: 'source', params: { gain: 1 } },
   vccs: { name: 'VCCS (G)', prefix: 'G', family: 'source', params: { gm: 1e-3 } },
   gnd: { name: 'Ground', prefix: 'GND', family: 'source', params: {}, key: 'G' },
-  battery: { name: 'Battery', prefix: 'BT', family: 'source', params: { v: 3.7, r: 0.05 } },
+  battery: { name: 'Battery', prefix: 'BT', family: 'source', params: { capacity_ah: 2, cells: 1, soc: 0.8 }, variants: vn('liion lifepo4 nimh alkaline coin leadacid lipo_pack', { liion: 'Li-ion 3.7 V', lifepo4: 'LiFePO4 3.2 V', nimh: 'NiMH 1.2 V', alkaline: 'Alkaline 1.5 V', coin: 'Coin CR2032 3 V', leadacid: 'Lead-acid 2 V/cell', lipo_pack: 'LiPo pack' }) },
   diode: { name: 'Diode', prefix: 'D', family: 'semi', params: { is: 1e-9, n: 1.8 }, variants: DIODE_VARIANTS, key: 'D' },
-  led: { name: 'LED', prefix: 'LED', family: 'semi', params: { color: 'red' }, key: 'E' },
+  led: { name: 'LED', prefix: 'LED', family: 'semi', params: { color: 'red' }, variants: [{ id: 'standard', name: 'LED' }, { id: 'laser', name: 'Laser diode' }] },
   npn: { name: 'NPN transistor', prefix: 'Q', family: 'semi', params: { bf: 100 }, variants: BJT_VARIANTS },
   pnp: { name: 'PNP transistor', prefix: 'Q', family: 'semi', params: { bf: 100 }, variants: BJT_VARIANTS },
   nmos: { name: 'N-channel MOSFET', prefix: 'M', family: 'semi', params: { vto: 2, kp: 0.1 }, variants: MOS_VARIANTS },
