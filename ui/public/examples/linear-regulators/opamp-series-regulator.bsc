@@ -25,7 +25,8 @@
   "labels": [
     {"name":"FB","at":[6,6]},
     {"name":"FB","at":[24,12]},
-    {"name":"VOUT","at":[32,8]}
+    {"name":"VOUT","at":[32,8]},
+    {"name":"IN","at":[2,2]}
   ],
   "probes": [
     {"label":"V in","kind":"v","at":[2,2]},

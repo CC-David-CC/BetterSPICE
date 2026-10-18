@@ -108,7 +108,7 @@ export function checkCircuit(c) {
       const spec = d.p[k];
       if (!spec) { W(`part ${p.id} (${p.type}): unknown parameter "${k}" is ignored by the engine`); continue; }
       const [ty] = spec;
-      const okType = ty === 'number' ? typeof v === 'number' && isFinite(v) : ty === 'string' ? typeof v === 'string'
+      const okType = ty === 'any' ? true : ty === 'number' ? typeof v === 'number' && isFinite(v) : ty === 'string' ? typeof v === 'string'
         : ty === 'bool' ? (typeof v === 'boolean' || v === 0 || v === 1) : Array.isArray(v);
       if (!okType) E(`part ${p.id} (${p.type}): parameter ${k} = ${JSON.stringify(v)} must be a ${ty}`);
     }

@@ -19,7 +19,9 @@
     [8,16,14,16]
   ],
   "labels": [
-    {"name":"VOUT","at":[24,7]}
+    {"name":"VOUT","at":[24,7]},
+    {"name":"IN","at":[2,6]},
+    {"name":"THRESHOLD","at":[14,10]}
   ],
   "probes": [
     {"label":"V in","kind":"v","at":[2,6]},

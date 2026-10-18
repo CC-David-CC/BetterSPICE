@@ -162,3 +162,27 @@ function extParams() {
     DEVICES[type] = { pins: null, two: d.kind === 'two', ext: true, variants: [...variants], p, anyVariant: d.kind === 'ic' && !variants.size };
   }
 }
+
+// Mixed-signal building blocks (DEVICES.md "Mixed-signal building blocks"): parameter names read by the engine
+// (crates/bs-engine/src/devices/blocks.rs, msig.rs, fsm.rs); coeffs / table / states / transitions take JSON values.
+{
+  const names = 'arch bits clk droop duty f0 fmax fmin fs hyst initial inputs interp invert kd ki kind kp kvco latch n osr out_max out_min outputs rout tacq tconv td tdelay tdis tpd tr tretry tsettle tss vhi voff von vref vset vth';
+  for (const t of ['adc', 'dac', 'sh', 'vco', 'pfd', 'divider', 'pid', 'filter', 'fsm', 'lut', 'deadtime', 'softstart', 'uvlo', 'ocp']) {
+    if (!DEVICES[t]) continue;
+    for (const k of names.split(' ')) DEVICES[t].p[k] ??= [k === 'arch' || k === 'kind' || k === 'interp' || k === 'initial' ? S : N, null];
+    for (const k of ['coeffs', 'table', 'states', 'transitions']) DEVICES[t].p[k] ??= ['any', null];
+  }
+}
+
+// Base types refined by docs/DEVICES_EXT.md (extra variants and parameters).
+{
+  const add = (t, variants, params) => {
+    const d = DEVICES[t];
+    d.variants = [...new Set([...(d.variants || []), ...variants])];
+    for (const [k, ty] of Object.entries(params)) d.p[k] ??= [ty, null];
+  };
+  add('fuse', ['fast', 'slow', 'breaker', 'thermal', 'thermostat'], { irated: N, i2t: N, vrated: N, r_hot: N, roff: N, imag: N, t_open: N, t_close: N, link: S, blown: N });
+  add('diode', ['tvs_bi'], {});
+  add('battery', ['liion', 'lifepo4', 'nimh', 'alkaline', 'coin', 'leadacid'], { cells: N, soc: N, r_int: N });
+  add('pot', ['lin', 'log', 'rlog', 'trimmer', 'slide', 'rheostat'], { r_end: N, pmax: N });
+}

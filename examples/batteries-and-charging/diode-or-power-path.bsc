@@ -24,7 +24,8 @@
   ],
   "labels": [
     {"name":"VSYS","at":[16,2]},
-    {"name":"V3V3","at":[30,2]}
+    {"name":"V3V3","at":[30,2]},
+    {"name":"USB","at":[2,2]}
   ],
   "probes": [
     {"label":"USB","kind":"v","at":[2,2]},

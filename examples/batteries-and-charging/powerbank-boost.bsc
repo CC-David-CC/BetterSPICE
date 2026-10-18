@@ -17,7 +17,8 @@
     [10,12,17,12], [17,12,20,12]
   ],
   "labels": [
-    {"name":"VUSB","at":[20,2]}
+    {"name":"VUSB","at":[20,2]},
+    {"name":"CELL","at":[2,2]}
   ],
   "probes": [
     {"label":"V cell","kind":"v","at":[2,2]},
