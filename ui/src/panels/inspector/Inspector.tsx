@@ -10,6 +10,7 @@ import { PARAMS, TYPE_NAME, TYPE_SYM, basicDefs, type ParamDef } from './params'
 import { openModelDialog } from '@/panels/model/ModelDialog';
 import { kindOf } from '@/panels/model/quick';
 import { TlineExtra, TlineGeo, tlineDefs } from './tline';
+import { ParamSlider } from './ParamSlider';
 
 function advancedCount(part: Part, defs: ParamDef[]) {
   const keys = new Set([...defs.map(d => d.key), ...Object.keys(CATALOG[part.type]?.params ?? {}), ...Object.keys(part.p ?? {})]);
@@ -34,16 +35,6 @@ function catalogDefs(type: string): ParamDef[] {
 }
 import { addToScope } from '@/panels/scope/scope-state';
 
-function sliderPos(d: ParamDef, v: number): number {
-  const lo = d.min ?? 0, hi = d.max ?? 1;
-  if (lo > 0 && hi / lo >= 100) return (Math.log10(Math.max(lo, v)) - Math.log10(lo)) / (Math.log10(hi) - Math.log10(lo));
-  return (v - lo) / (hi - lo);
-}
-function sliderVal(d: ParamDef, x: number): number {
-  const lo = d.min ?? 0, hi = d.max ?? 1;
-  const v = lo > 0 && hi / lo >= 100 ? Math.pow(10, Math.log10(lo) + x * (Math.log10(hi) - Math.log10(lo))) : lo + x * (hi - lo);
-  return Number(v.toPrecision(3));
-}
 
 function Field({ part, d }: { part: Part; d: ParamDef }) {
   const typical = basicDefaultsFor(part.type, part.variant);
@@ -73,13 +64,7 @@ function Field({ part, d }: { part: Part; d: ParamDef }) {
     <div class={'insp-field' + (d.main ? ' main' : '')}>
       <label class="insp-lab" for={`f-${d.key}`}>{d.label}</label>
       <EngInput id={`f-${d.key}`} class="input insp-in" label={d.label} unit={d.unit} value={isFinite(v) ? String(v) : '∞'} onChange={s => set(parseEng(s))} />
-      {d.main && d.min !== undefined && d.max !== undefined && (
-        <input type="range" min={0} max={1000} step={1} aria-label={`${d.label} slider`} value={Math.round(sliderPos(d, v) * 1000)}
-          onInput={e => set(sliderVal(d, Number((e.currentTarget as HTMLInputElement).value) / 1000))} />
-      )}
-      {d.main && d.min !== undefined && d.max !== undefined && (
-        <span class="insp-range"><span>{eng(d.min, d.unit ?? '')}</span><span>{eng(d.max, d.unit ?? '')}</span></span>
-      )}
+      {isFinite(v) && <ParamSlider part={part} k={d.key} label={d.label} v={v} unit={d.unit} dmin={d.min} dmax={d.max} def={typeof (typical?.[d.key] ?? d.def) === 'number' ? Number(typical?.[d.key] ?? d.def) : undefined} />}
     </div>
   );
 }

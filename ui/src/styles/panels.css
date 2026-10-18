@@ -113,6 +113,15 @@
 .insp-read.tl-sum { border-top: 1px solid var(--rule); }
 .tl-val { text-align: right; font-weight: 600; font-variant-numeric: tabular-nums; white-space: nowrap; }
 .tl-err { color: var(--danger); }
+/* live parameter slider (inspector/ParamSlider.tsx): slider over Min ... Max, Log tickbox */
+.ps { grid-column: 1 / -1; display: grid; gap: 3px; margin-top: -2px; }
+.insp-field .ps .ps-range { grid-column: auto; }
+.ps-lims { display: flex; align-items: center; justify-content: space-between; gap: 8px; }
+.insp-field .ps-lims .input.ps-lim { width: 82px; height: 22px; font-size: 11px; font-weight: 500; color: var(--muted); padding: 0 6px; }
+.insp-field .ps-lims .input.ps-lim:last-child { text-align: right; }
+.ps-log { display: inline-flex; align-items: center; gap: 4px; font-size: 11px; color: var(--muted); cursor: pointer; user-select: none; }
+.ps-log input { margin: 0; accent-color: var(--accent); }
+.ps-log.off { opacity: .45; cursor: not-allowed; }
 .insp-range { grid-column: 1 / -1; display: flex; justify-content: space-between; color: var(--faint); font-size: 10px; font-variant-numeric: tabular-nums; margin-top: -4px; }
 .insp-actions { display: flex; gap: 8px; padding-top: 12px; flex-wrap: wrap; }
 .insp-btn {

@@ -113,6 +113,8 @@ function emit(e: ChangeEvent) {
 /* ------------------------------------------------------------ undo */
 interface Step { before: BscDoc; after: BscDoc; path: SheetRef[]; summary: string; merge?: string; time: number }
 const undoStack: Step[] = [];
+/** activity entry of the drag being merged (ApplyOptions.mergeAny) */
+let mergedAct: { key: string; id: number } | null = null;
 const redoStack: Step[] = [];
 function syncHist() { canUndo.value = undoStack.length > 0; canRedo.value = redoStack.length > 0; }
 
@@ -122,6 +124,8 @@ export const lastAuthor = signal<Record<string, Author>>({});
 export interface ApplyOptions {
   /** consecutive applies with the same merge key within 1.5 s become one undo step (slider drags) */
   merge?: string;
+  /** merge with the previous step whenever the key matches, however long ago (a key unique to one drag) */
+  mergeAny?: boolean;
   /** do not record in activity (e.g. live drag previews) */
   silent?: boolean;
   /** custom activity summary */
@@ -160,7 +164,8 @@ export function applyOps(ops: Op[] | Op | any[], author: Author = 'user', opts: 
   const prevRoot = root.peek();
   const newRoot = replaceAtPath(prevRoot, path, d);
   const top = undoStack[undoStack.length - 1];
-  if (opts.merge && top && top.merge === opts.merge && now - top.time < 1500) { top.after = newRoot; top.time = now; top.summary = summary; }
+  const merged = !!(opts.merge && top && top.merge === opts.merge && (opts.mergeAny || now - top.time < 1500));
+  if (merged) { top.after = newRoot; top.time = now; top.summary = summary; }
   else { undoStack.push({ before: prevRoot, after: newRoot, path, summary, merge: opts.merge, time: now }); if (undoStack.length > 300) undoStack.shift(); }
   redoStack.length = 0;
   batch(() => {
@@ -174,7 +179,12 @@ export function applyOps(ops: Op[] | Op | any[], author: Author = 'user', opts: 
     if (partIds.size) { const la = { ...lastAuthor.peek() }; partIds.forEach(id => { la[id] = author; }); lastAuthor.value = la; }
     syncHist();
   });
-  if (!opts.silent) record(author, summary, [...partIds], list);
+  if (!opts.silent) {
+    // one drag (mergeAny key) is one activity entry, updated in place, like its single undo step
+    const acts = activity.peek(), lastA = acts[acts.length - 1];
+    if (merged && opts.mergeAny && mergedAct && mergedAct.key === opts.merge && lastA?.id === mergedAct.id) activity.value = [...acts.slice(0, -1), { ...lastA, time: now, summary, ops: list }];
+    else { record(author, summary, [...partIds], list); mergedAct = opts.mergeAny && opts.merge ? { key: opts.merge, id: actSeq } : null; }
+  }
   if (author.startsWith('ai:')) {
     // the AI pointer moves to whatever it touched
     const pts = selectionPoints(d, [...partIds]);

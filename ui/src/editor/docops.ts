@@ -600,6 +600,11 @@ export function applyOp(doc: BscDoc, op: Op): OpResult {
       } else if (op.key === 'pins') {
         np = { ...part, pins: (op.value as Pt[]).map(q => [q[0], q[1]] as Pt) };
         kind = 'topology';
+      } else if (op.key === 'sliders') {
+        // inspector slider ranges per parameter ({ v: { min, max, log } }): part-level, the engines ignore it
+        np = { ...part };
+        if (op.value && typeof op.value === 'object' && Object.keys(op.value).length) np.sliders = op.value; else delete np.sliders;
+        kind = 'meta';
       } else {
         const p = { ...(part.p || {}), [op.key]: op.value };
         if (op.value === undefined || op.value === null) delete p[op.key];

@@ -6,6 +6,7 @@ import { EngInput } from '@/shell/EngInput';
 import { FUNC_WAVES, FUNC_LEVELS, funcShape, funcWaveOf, type FuncWave } from '@/engine/funcgen';
 import { sourceWave, wavePoints } from '@/engine/sourcewave';
 import { CATALOG } from '@/editor';
+import { ParamSlider } from './ParamSlider';
 
 const W = 300, H = 120, PL = 46, PR = 8, PT = 10, PB = 20;
 
@@ -52,6 +53,7 @@ function Num({ part, k, label, unit, def, scale = 1 }: { part: Part; k: string; 
       <label class="insp-lab" for={`fg-${k}`}>{label}</label>
       <EngInput id={`fg-${k}`} class="input insp-in" label={label} unit={unit} value={isFinite(v) ? String(Number(v.toPrecision(6))) : String(def * scale)}
         onChange={s => { const x = parseEng(s); if (isFinite(x)) setParam(part.id, k, x / scale); }} />
+      {isFinite(v) && <ParamSlider part={part} k={k} label={label} v={v / scale} unit={unit} scale={scale} def={def} />}
     </div>
   );
 }

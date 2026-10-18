@@ -50,6 +50,10 @@ bar from the keyboard. Light theme: **Ctrl+Shift+L**.
 - **Edit**: select with a click or a drag box. Then Ctrl+R rotates, Ctrl+E mirrors, Del deletes, Ctrl+D duplicates,
   and the arrow keys nudge (Shift = 5 grid). Ctrl+C / Ctrl+X / Ctrl+V, Ctrl+Z / Ctrl+Y.
 - **Edit a value**: double-click the value label ("4k7", "10u"), or type into the inspector.
+- **Sliders**: every numeric parameter in the inspector (DC voltage, current, pot position, R, C, ...) has a slider
+  that changes it live while the simulation runs. Set its **Min** and **Max** (negative is fine, e.g. −12 V to
+  +12 V) and tick **Log** for equal steps per decade (both ends on the same side of zero). The range is saved with
+  the circuit; one drag is one undo step.
 - **Right-click a part**: Properties, Assign model…, Quick model…, Add probe, Add to logic analyzer…, Rotate,
   Mirror, Create subcircuit from selection, Delete.
 - **View**: wheel zooms at the cursor. Middle or right drag pans, and so does a two-finger scroll. **F** fits.
@@ -63,8 +67,9 @@ The circuit runs as you draw. **Space** runs or pauses, **.** steps one timestep
 resets to t = 0. **1 / 2 / 3 / 4** set the speed to 1/1000, 1/100, 1/10 or real time. Edits take effect
 immediately, with no restart; parameter edits keep the circuit's state.
 
-- **Speed**: the toolbar **Timebase** slider sets simulated time per real second (1 µs/s to 10 s/s, or type a
-  value). The **Current** slider only changes how fast the current dots move (0.01× to 100×, `[` / `]`); **Fit**
+- **Speed**: the toolbar **Timebase** sets simulated time per real second, 1 ps/s to 10 s/s. The slider spans 1 to
+  1000 of the unit picked next to it (ps, ns, µs, ms, s); type a number in that unit, or a value with a unit
+  ("500 ps", "2u") to switch. At ns / ps timebases the live engine's step shrinks to match. The **Current** slider only changes how fast the current dots move (0.01× to 100×, `[` / `]`); **Fit**
   tunes it to the selected part's current, so a quiet branch becomes visible.
 - **Probes**: **P** then click a net (voltage) or a part (current), or select a part → **Add to scope**. Probes
   appear in the Scope tab with their colour and live value.

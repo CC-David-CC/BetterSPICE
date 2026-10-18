@@ -1,0 +1,126 @@
+// Live slider for a numeric part parameter: spans Min ... Max, linear or logarithmic (Log needs both ends on the same
+// side of zero), remembered per part parameter in the document (part.sliders, ignored by the engines). Dragging edits
+// the running simulation through the live parameter path, at most once per animation frame, and is one undo step.
+import { applyOps, doc } from '@/state/circuit';
+import type { Part } from '@/shell/adapters';
+import { EngInput } from '@/shell/EngInput';
+import { eng, parseEng } from '@/shell/format';
+
+export interface SliderRange { min: number; max: number; log: boolean }
+
+/** units whose values are naturally signed: the default range is centred on zero */
+const SIGNED = new Set(['V', 'A', 'V/V', 'A/A', 'S']);
+const nice = (x: number) => { const d = Math.pow(10, Math.floor(Math.log10(x))); return [1, 2, 5, 10].map(m => m * d).find(m => m >= x * 0.9999)!; };
+const r4 = (x: number) => Number(x.toPrecision(4));
+
+/** Range when the user has not set one: the parameter's own range, else one around its default value (stable while
+ *  the value moves), else, when the value lies outside that, one around the value. */
+export function defaultRange(v: number, unit: string, dmin?: number, dmax?: number, def?: number): SliderRange {
+  const r = around(def !== undefined && isFinite(def) ? def : v, unit, dmin, dmax);
+  const lo = Math.min(r.min, r.max), hi = Math.max(r.min, r.max);
+  return !isFinite(v) || (v >= lo && v <= hi) ? r : around(v, unit);
+}
+function around(v: number, unit: string, dmin?: number, dmax?: number): SliderRange {
+  if (dmin !== undefined && dmax !== undefined && isFinite(dmin) && isFinite(dmax)) return { min: dmin, max: dmax, log: dmin > 0 && dmax / dmin >= 100 };
+  if (unit === '%') return { min: 0, max: 1, log: false };
+  if (unit === '°') return { min: -180, max: 180, log: false };
+  if (!isFinite(v)) return { min: 0, max: 1, log: false };
+  if (SIGNED.has(unit) || v < 0) { const m = nice(Math.max(2 * Math.abs(v), 1e-12) || 1); return { min: -m, max: m, log: false }; }
+  if (v > 0) return { min: r4(v / 10), max: r4(v * 10), log: true };
+  return { min: 0, max: 1, log: false };
+}
+
+/** Log works between two values on the same side of zero (both positive, or both negative). */
+export const logOk = (r: SliderRange) => r.min !== 0 && r.max !== 0 && r.min !== r.max && Math.sign(r.min) === Math.sign(r.max) && isFinite(r.min) && isFinite(r.max);
+
+/** value -> slider position 0 ... 1 */
+export function slPos(r: SliderRange, v: number): number {
+  let x: number;
+  if (r.log && logOk(r)) {
+    const s = Math.sign(r.min), a = Math.log10(Math.abs(r.min)), b = Math.log10(Math.abs(r.max));
+    x = (Math.log10(Math.max(1e-300, s * v)) - a) / (b - a);
+  } else x = (v - r.min) / (r.max - r.min);
+  return isFinite(x) ? Math.max(0, Math.min(1, x)) : 0;
+}
+/** slider position 0 ... 1 -> value (4 significant digits; the middle of a range across zero is exactly 0) */
+export function slVal(r: SliderRange, x: number): number {
+  if (r.log && logOk(r)) {
+    const s = Math.sign(r.min), a = Math.log10(Math.abs(r.min)), b = Math.log10(Math.abs(r.max));
+    return r4(s * Math.pow(10, a + x * (b - a)));
+  }
+  const v = r.min + x * (r.max - r.min);
+  return Math.abs(v) < Math.abs(r.max - r.min) * 5e-4 ? 0 : r4(v);
+}
+
+/* ------------------------------------------------------------ live edits: one per frame, one undo step per drag */
+let drag: string | null = null;
+/** range of the parameter being dragged, held until release (a default range must not move under the pointer) */
+let dragRange: { key: string; r: SliderRange } | null = null;
+let dragSeq = 0;
+let pending: { id: string; k: string; v: number } | null = null;
+let raf = 0;
+function flush() {
+  if (raf) { cancelAnimationFrame(raf); raf = 0; }
+  const p = pending;
+  pending = null;
+  if (!p) return;
+  // a drag merges into one undo step however long it lasts; keyboard steps merge like typed edits (1.5 s)
+  applyOps({ op: 'set', id: p.id, key: p.k, value: p.v }, 'user', drag ? { merge: drag, mergeAny: true } : { merge: `user|${p.id}.${p.k}` });
+}
+function push(id: string, k: string, v: number) {
+  pending = { id, k, v };
+  if (!raf) raf = requestAnimationFrame(() => { raf = 0; flush(); });
+}
+function endDrag() { flush(); drag = null; dragRange = null; }
+
+function saveRange(id: string, k: string, r: SliderRange, unit: string, scale: number) {
+  const part = doc.peek().parts.find(p => p.id === id);
+  if (!part) return;
+  const all = { ...((part.sliders as Record<string, SliderRange> | undefined) ?? {}), [k]: r };
+  applyOps({ op: 'set', id, key: 'sliders', value: all }, 'user', { summary: `Slider ${id}.${k}: ${eng(r.min * scale, unit)} … ${eng(r.max * scale, unit)}${r.log ? ', log' : ''}` });
+}
+
+interface Props {
+  part: Part; k: string; label: string;
+  /** present value in SI units */
+  v: number;
+  unit?: string;
+  /** shown = value × scale (duty in %) */
+  scale?: number;
+  /** the parameter's own range and default (inspector definitions) */
+  dmin?: number; dmax?: number; def?: number;
+}
+
+export function ParamSlider({ part, k, label, v, unit = '', scale = 1, dmin, dmax, def }: Props) {
+  const stored = (part.sliders as Record<string, SliderRange> | undefined)?.[k];
+  const dk = `${part.id}.${k}`;
+  const r = stored ?? (dragRange?.key === dk ? dragRange.r : defaultRange(v, unit, dmin, dmax, def));
+  const canLog = logOk(r);
+  const log = r.log && canLog;
+  const set = (nr: Partial<SliderRange>) => saveRange(part.id, k, { ...r, ...nr }, unit, scale);
+  const lim = (which: 'min' | 'max') => (
+    <EngInput class="input ps-lim" label={`${label} slider ${which === 'min' ? 'minimum' : 'maximum'}`} unit={unit} value={String(r[which] * scale)}
+      onChange={s => { const x = parseEng(s) / scale; if (isFinite(x)) set({ [which]: x }); }} />
+  );
+  return (
+    <div class="ps">
+      <input type="range" class="ps-range" min={0} max={1} step={0.001} aria-label={`${label} slider`} value={slPos({ ...r, log }, v)}
+        onPointerDown={() => {
+          endDrag();
+          drag = `slider:${dk}:${++dragSeq}`;
+          dragRange = { key: dk, r };
+          window.addEventListener('pointerup', endDrag, { once: true });
+        }}
+        onInput={e => push(part.id, k, slVal({ ...r, log }, Number((e.currentTarget as HTMLInputElement).value)))}
+        onChange={() => { if (!drag) flush(); }}
+        onKeyDown={e => e.stopPropagation()} />
+      <div class="ps-lims">
+        {lim('min')}
+        <label class={'ps-log' + (canLog ? '' : ' off')} title={canLog ? 'Logarithmic: equal steps per decade' : 'Log needs Min and Max on the same side of zero (both positive or both negative)'}>
+          <input type="checkbox" aria-label={`${label} slider logarithmic`} checked={log} disabled={!canLog} onChange={e => set({ log: (e.currentTarget as HTMLInputElement).checked })} />Log
+        </label>
+        {lim('max')}
+      </div>
+    </div>
+  );
+}

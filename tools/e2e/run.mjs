@@ -56,6 +56,8 @@ page.on('pageerror', e => pageErrors.push(e.message));
 page.on('console', m => { if (m.type() === 'error' && !/favicon|404|WebSocket|ERR_CONNECTION_REFUSED/.test(m.text())) pageErrors.push(m.text()); });
 const ev = (fn, ...a) => page.evaluate(fn, ...a);
 const sleep = ms => new Promise(r => setTimeout(r, ms));
+/** linear slider position of v between lo and hi (inspector parameter sliders) */
+const slPosOf = (v, lo, hi) => (v - lo) / (hi - lo);
 async function boot() {
   await page.goto(url + '?e2e=1', { waitUntil: 'networkidle0', timeout: 60000 });
   await page.waitForFunction(() => !!window.__bsState && !!window.__bsEditor, { timeout: 30000 });
@@ -626,6 +628,32 @@ try {
     await page.focus('#f-r'); await page.keyboard.down('Control'); await page.keyboard.press('a'); await page.keyboard.up('Control'); await page.keyboard.type('999'); await page.keyboard.press('Escape'); await sleep(100);
     const r4 = await ev(() => window.__bsState.C.doc.peek().parts[0].p.r);
     check('leaving a field unchanged records nothing, Esc cancels the typed text', undoDepth2 === undoDepth && r4 === 2.2e-6, `activity ${undoDepth} → ${undoDepth2} · value ${r4}`);
+  });
+
+  await run('parameter sliders', async () => {
+    await boot();
+    await ev(() => {
+      const { C } = window.__bsState;
+      C.openDoc({ bsc: 1, name: 'sliders', sim: { dt: 1e-6, speed: 1e-3, vRange: 12 }, parts: [{ id: 'GND1', type: 'gnd', pins: [[2, 16]] }, { id: 'V1', type: 'vdc', pins: [[2, 10], [2, 16]], p: { v: 5 } },
+        { id: 'R1', type: 'res', pins: [[2, 10], [8, 10]], p: { r: 1000 } }, { id: 'R2', type: 'res', pins: [[8, 10], [8, 16]], p: { r: 1000 } }], wires: [[2, 16, 8, 16]], labels: [], probes: [] });
+      C.select(['V1']);
+    });
+    await sleep(400);
+    const typeIn = async (label, text) => { await page.focus(`[aria-label="${label}"]`); await page.keyboard.down('Control'); await page.keyboard.press('a'); await page.keyboard.up('Control'); await page.keyboard.type(text); await page.keyboard.press('Enter'); await sleep(120); };
+    await typeIn('Voltage slider minimum', '-12');
+    await typeIn('Voltage slider maximum', '12');
+    const before = await ev(() => window.__bsState.C.activity.peek().length);
+    // drag from 5 V past the left end (-12 V) in small moves, pausing longer than the 1.5 s undo merge window
+    const box = await ev(() => { const r = document.querySelector('[aria-label="Voltage slider"]').getBoundingClientRect(); return { x: r.x, y: r.y + r.height / 2, w: r.width }; });
+    const x0 = box.x + box.w * slPosOf(5, -12, 12);
+    await page.mouse.move(x0, box.y); await page.mouse.down();
+    for (let k = 1; k <= 10; k++) { await page.mouse.move(x0 - k * (x0 - box.x) / 10 + (k === 10 ? -20 : 0), box.y); await sleep(k === 5 ? 1700 : 40); }
+    await page.mouse.up(); await sleep(400);
+    const r = await ev(() => { const { C, S } = window.__bsState; return { v: C.doc.peek().parts.find(p => p.id === 'V1').p.v, mid: S.pointV([8, 10]), sl: C.doc.peek().parts.find(p => p.id === 'V1').sliders, acts: C.activity.peek().length }; });
+    await ev(() => window.__bsState.C.undo()); await sleep(300);
+    const u = await ev(() => { const { C, S } = window.__bsState; return { v: C.doc.peek().parts.find(p => p.id === 'V1').p.v, mid: S.pointV([8, 10]) }; });
+    check('a parameter slider spans its Min / Max (negative volts), drives the live sim, and one drag is one undo step and one activity entry',
+      r.v === -12 && Math.abs(r.mid + 6) < 1e-6 && r.sl?.v?.min === -12 && r.sl?.v?.max === 12 && r.acts === before + 1 && u.v === 5 && Math.abs(u.mid - 2.5) < 1e-6, JSON.stringify({ r, before, u }));
   });
 
   await run('moves keep nets apart', async () => {

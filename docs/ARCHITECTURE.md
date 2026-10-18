@@ -44,6 +44,7 @@ The live view runs the engine as WASM inside the webview (zero IPC, also runs in
 - Coordinates are integer **grid units** (1 unit = 20 world px at zoom 1).
 - `pins` lists each terminal's grid point **in the order given in `docs/DEVICES.md`** for that type. Connectivity comes from geometry: pins and wire endpoints on the same grid point are one net; labels with the same name join nets; `gnd` parts join net 0. Wires join only at endpoints (the editor splits wires at T-junctions).
 - `p` holds parameters in SI units, plain numbers. Unknown keys are kept and ignored.
+- `sliders` (optional, UI only, the engines ignore it) remembers the inspector slider range per parameter key: `"sliders": { "v": { "min": -12, "max": 12, "log": false } }`. `log` applies only when `min` and `max` are on the same side of zero.
 - `variant` selects the symbol drawing (and for op-amps the pin count). It never changes physics unless DEVICES.md says so.
 
 ## Engine API (`bs-engine`)
