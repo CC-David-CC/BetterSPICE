@@ -1,0 +1,41 @@
+{
+  "bsc": 1,
+  "name": "Bandgap voltage reference (Brokaw cell)",
+  "category": "Linear regulators",
+  "description": "Two diode-connected transistors with an 8:1 emitter-area ratio carry equal currents, forced by the op-amp. Their V_BE difference (ΔV_BE = V_T·ln 8 ≈ 54 mV) across R3 sets the current; V_ref = V_BE1 + (R1/R3)·ΔV_BE ≈ 0.65 + 0.54 = 1.2 V. The supply ramps from 4 to 14 V and the output does not move.",
+  "sim": {"dt":0.0001,"speed":0.004,"vRange":14,"simulate":{"stop":0.04,"maxStep":0.0002}},
+  "parts": [
+    {"id":"V1","type":"vfunc","pins":[[8,22],[8,26]],"p":{"wave":"triangle","freq":50,"vpp":10,"levels":"custom","offset":9}},
+    {"id":"U1","type":"opamp","variant":"5pin","pins":[[12,25],[12,23],[18,24],[15,22],[15,26]],"p":{"gain":100000,"gbw":1000000,"slew":500000,"rail":0.1,"iq":0.0001}},
+    {"id":"RA","type":"res","pins":[[13,9],[17,9]],"p":{"r":10000}},
+    {"id":"RB","type":"res","pins":[[13,15],[17,15]],"p":{"r":10000}},
+    {"id":"R3","type":"res","pins":[[22,22],[22,26]],"p":{"r":1000}},
+    {"id":"Q1","type":"npn","pins":[[29,22],[26,24],[29,26]],"p":{"is":1e-15,"bf":150}},
+    {"id":"Q2","type":"npn","pins":[[37,22],[34,24],[37,26]],"p":{"is":8e-15,"bf":150}},
+    {"id":"GND1","type":"gnd","pins":[[8,26]]},
+    {"id":"GND2","type":"gnd","pins":[[15,26]]},
+    {"id":"GND3","type":"gnd","pins":[[29,26]]},
+    {"id":"GND4","type":"gnd","pins":[[37,26]]}
+  ],
+  "wires": [
+    [8,21,8,22], [15,21,15,22], [10,23,12,23], [10,23,10,29], [10,29,20,29], [20,22,20,29],
+    [20,22,22,22], [20,15,20,22], [17,15,20,15], [22,26,22,29], [22,29,30,29], [30,24,30,29],
+    [30,24,33,24], [33,24,34,24], [33,21,33,24], [33,21,37,21], [37,21,37,22], [18,24,19,24],
+    [19,24,19,30], [6,30,19,30], [6,15,6,30], [6,15,13,15], [13,9,13,15], [11,25,12,25],
+    [11,25,11,31], [11,31,24,31], [24,24,24,31], [24,24,25,24], [25,24,26,24], [25,21,25,24],
+    [25,21,29,21], [29,21,29,22], [25,9,25,21], [17,9,25,9]
+  ],
+  "labels": [
+    {"name":"VCC","at":[8,21]},
+    {"name":"VCC","at":[15,21]},
+    {"name":"REF","at":[18,24]},
+    {"name":"A","at":[12,25]},
+    {"name":"B","at":[12,23]}
+  ],
+  "probes": [
+    {"label":"V supply","kind":"v","at":[8,22]},
+    {"label":"V ref","kind":"v","at":[18,24]},
+    {"label":"V a","kind":"v","at":[12,25]},
+    {"label":"V b","kind":"v","at":[12,23]}
+  ]
+}

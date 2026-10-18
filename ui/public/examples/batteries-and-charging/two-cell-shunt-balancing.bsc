@@ -1,0 +1,34 @@
+{
+  "bsc": 1,
+  "name": "Two-cell series charger with zener shunt balancing",
+  "category": "Batteries and charging",
+  "description": "Two Li-ion cells at different states of charge (50 % and 95 %) are charged in series from a current-limited supply. Each cell has a 4.1 V zener shunt: when the fuller cell reaches 4.1 V its zener diverts the charge current while the other cell continues to charge to the same level.",
+  "sim": {"dt":0.002,"speed":0.25,"vRange":9,"simulate":{"stop":3,"maxStep":0.004}},
+  "parts": [
+    {"id":"V1","type":"vdc","pins":[[10,17],[10,21]],"p":{"v":8.6}},
+    {"id":"R1","type":"res","pins":[[8,11],[12,11]],"p":{"r":20}},
+    {"id":"B1","type":"battery","variant":"liion","pins":[[16,9],[16,13]],"p":{"capacity_ah":0.00002,"soc":0.95,"r":0.2}},
+    {"id":"Z1","type":"diode","variant":"zener","pins":[[20,9],[20,13]],"p":{"is":1e-14,"n":1.5,"rs":2,"bv":4.1,"ibv":0.005}},
+    {"id":"B2","type":"battery","variant":"liion","pins":[[16,19],[16,23]],"p":{"capacity_ah":0.00002,"soc":0.5,"r":0.2}},
+    {"id":"Z2","type":"diode","variant":"zener","pins":[[20,19],[20,23]],"p":{"is":1e-14,"n":1.5,"rs":2,"bv":4.1,"ibv":0.005}},
+    {"id":"GND1","type":"gnd","pins":[[10,21]]},
+    {"id":"GND2","type":"gnd","pins":[[16,23]]},
+    {"id":"GND3","type":"gnd","pins":[[20,19]]}
+  ],
+  "wires": [
+    [8,17,10,17], [8,11,8,17], [12,9,12,11], [12,9,16,9], [16,9,18,9], [18,9,18,13],
+    [18,13,20,13], [16,13,16,15], [16,15,16,19], [16,15,18,15], [18,15,22,15], [22,9,22,15],
+    [20,9,22,9], [18,15,18,23], [18,23,20,23]
+  ],
+  "labels": [
+    {"name":"TOP","at":[12,11]},
+    {"name":"MID_CELL_2","at":[16,13]}
+  ],
+  "probes": [
+    {"label":"V top","kind":"v","at":[12,11]},
+    {"label":"V mid (cell 2)","kind":"v","at":[16,13]},
+    {"label":"I charge","kind":"i","part":"R1"},
+    {"label":"I cell1","kind":"i","part":"B1"},
+    {"label":"I cell2","kind":"i","part":"B2"}
+  ]
+}

@@ -1,0 +1,35 @@
+{
+  "bsc": 1,
+  "name": "P-MOSFET soft-start (slow gate turn-on)",
+  "category": "Protection",
+  "description": "A 12 V supply steps on at 1 ms. The gate of the series P-MOSFET follows the source through C1 and is then pulled down through R1, so V_SG rises over ~20 ms: the transistor turns on gradually and the 1000 µF load capacitor charges at a limited current instead of a surge.",
+  "sim": {"dt":0.00002,"speed":0.01,"vRange":14,"simulate":{"stop":0.1,"maxStep":0.00004}},
+  "parts": [
+    {"id":"V1","type":"vpulse","pins":[[10,15],[10,19]],"p":{"v1":0,"v2":12,"delay":0.001,"rise":0.000001,"fall":0.000001,"width":1,"period":2}},
+    {"id":"M1","type":"pmos","variant":"power","pins":[[17,15],[14,17],[17,19]],"p":{"vto":-2,"kp":0.5,"lambda":0.01,"bodyDiode":1,"cgs":1e-10,"cgd":1e-11}},
+    {"id":"C1","type":"cap","pins":[[8,9],[12,9]],"p":{"c":1e-7}},
+    {"id":"R1","type":"res","pins":[[10,25],[10,29]],"p":{"r":220000}},
+    {"id":"C2","type":"cap","pins":[[16,25],[16,29]],"p":{"c":0.001}},
+    {"id":"RL","type":"res","pins":[[20,25],[20,29]],"p":{"r":24}},
+    {"id":"GND1","type":"gnd","pins":[[10,19]]},
+    {"id":"GND2","type":"gnd","pins":[[10,29]]},
+    {"id":"GND3","type":"gnd","pins":[[16,29]]},
+    {"id":"GND4","type":"gnd","pins":[[20,29]]}
+  ],
+  "wires": [
+    [17,14,17,15], [17,14,19,14], [19,14,19,25], [16,25,19,25], [19,25,20,25], [8,15,10,15],
+    [8,9,8,15], [10,15,12,15], [12,15,12,20], [12,20,17,20], [17,19,17,20], [13,17,14,17],
+    [13,9,13,17], [12,9,13,9], [12,7,12,9], [6,7,12,7], [6,7,6,25], [6,25,10,25]
+  ],
+  "labels": [
+    {"name":"IN","at":[10,15]},
+    {"name":"GATE","at":[14,17]},
+    {"name":"OUT","at":[17,15]}
+  ],
+  "probes": [
+    {"label":"V in","kind":"v","at":[10,15]},
+    {"label":"V gate","kind":"v","at":[14,17]},
+    {"label":"V out","kind":"v","at":[17,15]},
+    {"label":"I load cap","kind":"i","part":"C2"}
+  ]
+}

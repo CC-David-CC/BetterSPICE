@@ -1,0 +1,31 @@
+{
+  "bsc": 1,
+  "name": "Sallen-Key high-pass, 1 kHz Butterworth",
+  "category": "Filters",
+  "description": "The dual of the low-pass: C1 = C2 = 10 nF, R1 = 11.25 kΩ (feedback) and R2 = 22.5 kΩ (to ground) give Q = 0.707 at 1 kHz. A 100 Hz hum is removed, a 5 kHz tone passes unchanged.",
+  "sim": {"dt":0.000002,"speed":0.0025,"vRange":1,"simulate":{"stop":0.03,"maxStep":0.000004},"ac":{"source":"V1","fStart":10,"fStop":100000,"ppd":20}},
+  "parts": [
+    {"id":"V1","type":"vsin","pins":[[8,19],[8,23]],"p":{"amp":1,"freq":100}},
+    {"id":"V2","type":"vsin","pins":[[8,9],[8,13]],"p":{"amp":0.5,"freq":5000}},
+    {"id":"C1","type":"cap","pins":[[12,21],[16,21]],"p":{"c":1e-8}},
+    {"id":"C2","type":"cap","pins":[[20,21],[24,21]],"p":{"c":1e-8}},
+    {"id":"R1","type":"res","pins":[[20,11],[24,11]],"p":{"r":11250}},
+    {"id":"R2","type":"res","pins":[[22,27],[22,31]],"p":{"r":22500}},
+    {"id":"U1","type":"opamp","variant":"3pin","pins":[[28,22],[28,20],[34,21]],"p":{"gain":1000000,"gbw":10000000,"slew":10000000,"rail":0,"rout":10}},
+    {"id":"GND1","type":"gnd","pins":[[8,23]]},
+    {"id":"GND2","type":"gnd","pins":[[22,31]]}
+  ],
+  "wires": [
+    [8,13,8,19], [24,21,24,22], [24,22,28,22], [24,22,24,27], [22,27,24,27], [16,21,20,21],
+    [20,11,20,21], [8,9,12,9], [12,9,12,21], [24,11,24,18], [24,18,24,20], [24,20,28,20],
+    [24,18,35,18], [35,18,35,21], [34,21,35,21]
+  ],
+  "labels": [
+    {"name":"IN","at":[8,9]},
+    {"name":"OUT","at":[24,11]}
+  ],
+  "probes": [
+    {"label":"V in","kind":"v","at":[8,9]},
+    {"label":"V out","kind":"v","at":[24,11]}
+  ]
+}

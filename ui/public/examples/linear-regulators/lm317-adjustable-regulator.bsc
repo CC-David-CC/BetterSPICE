@@ -1,0 +1,34 @@
+{
+  "bsc": 1,
+  "name": "LM317 adjustable regulator, 5 V from a swept input",
+  "category": "Linear regulators",
+  "description": "R1 = 240 Ω and R2 = 720 Ω set Vout = 1.25 V × (1 + R2/R1) = 5 V. The input ramps 8-18 V and back: the output stays at 5 V (line regulation) as long as the input is 2-3 V above it. The 100 Ω load takes 50 mA.",
+  "sim": {"dt":0.0001,"speed":0.004,"vRange":20,"simulate":{"stop":0.04,"maxStep":0.0002}},
+  "parts": [
+    {"id":"V1","type":"vfunc","pins":[[8,15],[8,19]],"p":{"wave":"triangle","freq":50,"vpp":10,"levels":"custom","offset":13}},
+    {"id":"U1","type":"ldo","variant":"adj3","pins":[[17,20],[22,17],[12,17]],"p":{"vset":5,"vdo":2,"ilim":1.5,"vref":1.25,"iadj":0.00005,"psrr_db":65}},
+    {"id":"R1","type":"res","pins":[[15,9],[19,9]],"p":{"r":240}},
+    {"id":"R2","type":"res","pins":[[17,26],[17,30]],"p":{"r":720}},
+    {"id":"C1","type":"cap","pins":[[21,26],[21,30]],"p":{"c":0.00001}},
+    {"id":"RL","type":"res","pins":[[25,26],[25,30]],"p":{"r":100}},
+    {"id":"GND1","type":"gnd","pins":[[8,19]]},
+    {"id":"GND2","type":"gnd","pins":[[17,30]]},
+    {"id":"GND3","type":"gnd","pins":[[21,30]]},
+    {"id":"GND4","type":"gnd","pins":[[25,30]]}
+  ],
+  "wires": [
+    [8,15,10,15], [10,15,10,17], [10,17,12,17], [17,20,17,21], [17,21,17,26], [17,21,24,21],
+    [24,9,24,21], [19,9,24,9], [22,17,23,17], [23,17,23,26], [21,26,23,26], [23,26,25,26],
+    [23,15,23,17], [15,15,23,15], [15,9,15,15]
+  ],
+  "labels": [
+    {"name":"IN","at":[8,15]},
+    {"name":"OUT","at":[22,17]},
+    {"name":"ADJ","at":[17,20]}
+  ],
+  "probes": [
+    {"label":"V in","kind":"v","at":[8,15]},
+    {"label":"V out","kind":"v","at":[22,17]},
+    {"label":"V adj","kind":"v","at":[17,20]}
+  ]
+}

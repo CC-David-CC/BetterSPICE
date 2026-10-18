@@ -1,0 +1,39 @@
+{
+  "bsc": 1,
+  "name": "Voltage-controlled gain with analog multiplier",
+  "category": "Op-amp circuits",
+  "description": "An AD633-type multiplier computes W = X·Y/10 V. With a 1 V, 5 kHz tone on X and a slow 0-10 V control ramp on Y, the output amplitude follows the control: an amplitude modulator or voltage-controlled attenuator.",
+  "sim": {"dt":0.000002,"speed":0.001,"vRange":1.2,"simulate":{"stop":0.01,"maxStep":0.000004}},
+  "parts": [
+    {"id":"V1","type":"vsin","pins":[[8,14],[8,18]],"p":{"amp":1,"freq":5000}},
+    {"id":"V2","type":"vfunc","pins":[[8,24],[8,28]],"p":{"wave":"triangle","freq":100,"vpp":10,"levels":"from0"}},
+    {"id":"VP","type":"vdc","pins":[[22,14],[22,18]],"p":{"v":15}},
+    {"id":"VN","type":"vdc","pins":[[22,24],[22,28]],"p":{"v":15}},
+    {"id":"U1","type":"mult","pins":[[12,13],[12,15],[12,17],[12,19],[18,15],[18,17],[15,9],[15,23]],"p":{"scale":10}},
+    {"id":"GND1","type":"gnd","pins":[[8,18]]},
+    {"id":"GND2","type":"gnd","pins":[[8,28]]},
+    {"id":"GND3","type":"gnd","pins":[[22,18]]},
+    {"id":"GND4","type":"gnd","pins":[[22,24]]},
+    {"id":"GND5","type":"gnd","pins":[[12,15]]},
+    {"id":"GND6","type":"gnd","pins":[[12,19]]},
+    {"id":"GND7","type":"gnd","pins":[[18,15]]}
+  ],
+  "wires": [
+    [22,13,22,14], [15,8,15,9], [22,28,22,29], [15,23,15,24], [18,17,19,17], [8,13,8,14],
+    [8,13,12,13], [8,24,10,24], [10,17,10,24], [10,17,12,17]
+  ],
+  "labels": [
+    {"name":"VCC","at":[22,13]},
+    {"name":"VCC","at":[15,8]},
+    {"name":"VEE","at":[22,29]},
+    {"name":"VEE","at":[15,24]},
+    {"name":"W","at":[19,17]},
+    {"name":"X","at":[8,14]},
+    {"name":"Y","at":[8,24]}
+  ],
+  "probes": [
+    {"label":"V x","kind":"v","at":[8,14]},
+    {"label":"V y","kind":"v","at":[8,24]},
+    {"label":"V w","kind":"v","at":[18,17]}
+  ]
+}

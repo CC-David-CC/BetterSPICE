@@ -1,0 +1,47 @@
+{
+  "bsc": 1,
+  "name": "Tuned IF amplifier at 10.7 MHz",
+  "category": "RF",
+  "description": "A common-emitter stage with a parallel LC tank load (2.2 µH, 100 pF) resonating at 10.7 MHz: the gain peaks there and falls on both sides (the frequency-response plot shows the 1 MHz-wide band). A 10.7 MHz input of 5 mV amplitude gives about 1.3 V at the output (gain of roughly 270).",
+  "sim": {"dt":5e-9,"speed":1e-7,"vRange":12,"simulate":{"stop":0.0000015,"maxStep":1e-8},"ac":{"source":"V1","fStart":3000000,"fStop":30000000,"ppd":20}},
+  "parts": [
+    {"id":"VCC","type":"vdc","pins":[[10,17],[10,21]],"p":{"v":9}},
+    {"id":"V1","type":"vsin","pins":[[10,35],[10,39]],"p":{"amp":0.005,"freq":10700000}},
+    {"id":"CIN","type":"cap","pins":[[8,29],[12,29]],"p":{"c":1e-9}},
+    {"id":"R1","type":"res","pins":[[16,9],[16,13]],"p":{"r":33000}},
+    {"id":"R2","type":"res","pins":[[16,35],[16,39]],"p":{"r":10000}},
+    {"id":"Q1","type":"npn","pins":[[17,19],[14,21],[17,23]],"p":{"is":6.734e-15,"bf":200,"br":0.7371,"vaf":74,"cje":4.5e-12,"cjc":3.6e-12}},
+    {"id":"RE","type":"res","pins":[[20,35],[20,39]],"p":{"r":470}},
+    {"id":"CE","type":"cap","pins":[[24,35],[24,39]],"p":{"c":1e-8}},
+    {"id":"L1","type":"ind","pins":[[20,9],[20,13]],"p":{"l":0.0000022}},
+    {"id":"C1","type":"cap","pins":[[24,9],[24,13]],"p":{"c":1.006e-10}},
+    {"id":"CO","type":"cap","pins":[[22,19],[26,19]],"p":{"c":1e-9}},
+    {"id":"RL","type":"res","pins":[[24,25],[24,29]],"p":{"r":10000}},
+    {"id":"GND1","type":"gnd","pins":[[10,21]]},
+    {"id":"GND2","type":"gnd","pins":[[10,39]]},
+    {"id":"GND3","type":"gnd","pins":[[16,39]]},
+    {"id":"GND4","type":"gnd","pins":[[20,39]]},
+    {"id":"GND5","type":"gnd","pins":[[24,39]]},
+    {"id":"GND6","type":"gnd","pins":[[24,29]]}
+  ],
+  "wires": [
+    [10,16,10,17], [16,8,16,9], [20,8,20,9], [24,8,24,9], [8,35,10,35], [8,29,8,35],
+    [26,19,26,25], [24,25,26,25], [17,19,20,19], [20,19,22,19], [20,13,20,19], [20,13,24,13],
+    [17,23,17,35], [17,35,20,35], [20,35,24,35], [12,29,12,35], [12,35,16,35], [12,21,12,29],
+    [12,21,13,21], [13,21,14,21], [13,18,13,21], [13,18,16,18], [16,13,16,18]
+  ],
+  "labels": [
+    {"name":"VCC","at":[10,16]},
+    {"name":"VCC","at":[16,8]},
+    {"name":"VCC","at":[20,8]},
+    {"name":"VCC","at":[24,8]},
+    {"name":"IN","at":[10,35]},
+    {"name":"COLLECTOR","at":[17,19]},
+    {"name":"OUT","at":[26,19]}
+  ],
+  "probes": [
+    {"label":"V in","kind":"v","at":[10,35]},
+    {"label":"V collector","kind":"v","at":[17,19]},
+    {"label":"V out","kind":"v","at":[26,19]}
+  ]
+}

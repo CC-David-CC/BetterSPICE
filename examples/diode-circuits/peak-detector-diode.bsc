@@ -1,0 +1,28 @@
+{
+  "bsc": 1,
+  "name": "Diode peak detector",
+  "category": "Diode circuits",
+  "description": "A 10 kHz carrier of 2 V amplitude rides on a 500 Hz, 2 V sine so its envelope swings 0-4 V. D1 charges C1 = 100 nF to each new peak; R1 = 100 kΩ lets it droop slowly (τ = 10 ms), so the output tracks the highest peak, less the 0.5 V diode drop.",
+  "sim": {"dt":0.000002,"speed":0.0006666666666666666,"vRange":6,"simulate":{"stop":0.008,"maxStep":0.000004}},
+  "parts": [
+    {"id":"V1","type":"vsin","pins":[[8,19],[8,23]],"p":{"amp":2,"freq":500}},
+    {"id":"V2","type":"vsin","pins":[[8,9],[8,13]],"p":{"amp":2,"freq":10000}},
+    {"id":"D1","type":"diode","pins":[[12,21],[16,21]],"p":{"is":2.52e-9,"n":1.752,"rs":0.568,"bv":100,"cj0":4e-12}},
+    {"id":"C1","type":"cap","pins":[[14,27],[14,31]],"p":{"c":1e-7}},
+    {"id":"R1","type":"res","pins":[[18,27],[18,31]],"p":{"r":100000}},
+    {"id":"GND1","type":"gnd","pins":[[8,23]]},
+    {"id":"GND2","type":"gnd","pins":[[14,31]]},
+    {"id":"GND3","type":"gnd","pins":[[18,31]]}
+  ],
+  "wires": [
+    [8,13,8,19], [16,21,16,27], [14,27,16,27], [16,27,18,27], [8,9,12,9], [12,9,12,21]
+  ],
+  "labels": [
+    {"name":"IN","at":[8,9]},
+    {"name":"PEAK","at":[16,21]}
+  ],
+  "probes": [
+    {"label":"V in","kind":"v","at":[8,9]},
+    {"label":"V peak","kind":"v","at":[16,21]}
+  ]
+}

@@ -1,0 +1,33 @@
+{
+  "bsc": 1,
+  "name": "Voltage follower (buffer)",
+  "category": "Op-amp circuits",
+  "description": "Unity-gain buffer: the output copies the input while drawing no current from it. A 10 kΩ source feeds a 1 kΩ load: directly the load would take 91% of the signal divided down to 0.09, with the follower the full signal arrives.",
+  "sim": {"dt":0.000002,"speed":0.0003333333333333333,"vRange":2.5,"simulate":{"stop":0.004,"maxStep":0.000004},"ac":{"source":"V1","fStart":10,"fStop":10000000,"ppd":20}},
+  "parts": [
+    {"id":"V1","type":"vsin","pins":[[8,10],[8,14]],"p":{"amp":1,"freq":1000}},
+    {"id":"RS","type":"res","pins":[[12,12],[16,12]],"p":{"r":10000}},
+    {"id":"U1","type":"opamp","variant":"3pin","pins":[[20,13],[20,11],[26,12]],"p":{"gain":1000000,"gbw":10000000,"slew":10000000,"rail":0,"rout":10}},
+    {"id":"RL","type":"res","pins":[[23,21],[23,25]],"p":{"r":1000}},
+    {"id":"RD","type":"res","pins":[[12,33],[16,33]],"p":{"r":10000}},
+    {"id":"RLD","type":"res","pins":[[20,31],[20,35]],"p":{"r":1000}},
+    {"id":"GND1","type":"gnd","pins":[[8,14]]},
+    {"id":"GND2","type":"gnd","pins":[[23,25]]},
+    {"id":"GND3","type":"gnd","pins":[[20,35]]}
+  ],
+  "wires": [
+    [16,12,16,13], [16,13,20,13], [16,31,16,33], [16,31,20,31], [19,11,20,11], [19,9,19,11],
+    [19,9,27,9], [27,9,27,12], [26,12,27,12], [27,12,27,21], [23,21,27,21], [8,10,12,10],
+    [12,10,12,12], [12,12,12,33]
+  ],
+  "labels": [
+    {"name":"SOURCE","at":[8,10]},
+    {"name":"BUFFERED","at":[20,11]},
+    {"name":"UNBUFFERED","at":[16,33]}
+  ],
+  "probes": [
+    {"label":"V source","kind":"v","at":[8,10]},
+    {"label":"V buffered","kind":"v","at":[20,11]},
+    {"label":"V unbuffered","kind":"v","at":[16,33]}
+  ]
+}

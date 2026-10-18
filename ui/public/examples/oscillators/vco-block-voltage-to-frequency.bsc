@@ -1,0 +1,24 @@
+{
+  "bsc": 1,
+  "name": "Voltage-controlled oscillator: control sweep",
+  "category": "Oscillators",
+  "description": "A behavioural VCO (f0 = 1 kHz, 1 kHz per volt) driven by a 0-4 V ramp: the output frequency climbs from 1 kHz to 5 kHz over the sweep, so the pulses crowd together as the control voltage rises. The basic block of every PLL and frequency synthesiser.",
+  "sim": {"dt":0.000001,"speed":0.002,"vRange":6,"simulate":{"stop":0.02,"maxStep":0.000002}},
+  "parts": [
+    {"id":"V1","type":"vfunc","pins":[[8,9],[8,13]],"p":{"wave":"sawtooth","freq":50,"vpp":4,"levels":"from0"}},
+    {"id":"X1","type":"vco","pins":[[12,11],[20,11],[16,14]],"p":{"f0":1000,"kvco":1000,"vhi":5}},
+    {"id":"GND1","type":"gnd","pins":[[8,13]]},
+    {"id":"GND2","type":"gnd","pins":[[16,14]]}
+  ],
+  "wires": [
+    [20,11,21,11], [8,9,10,9], [10,9,10,11], [10,11,12,11]
+  ],
+  "labels": [
+    {"name":"OUT","at":[21,11]},
+    {"name":"CONTROL","at":[8,9]}
+  ],
+  "probes": [
+    {"label":"V control","kind":"v","at":[8,9]},
+    {"label":"V out","kind":"v","at":[20,11]}
+  ]
+}

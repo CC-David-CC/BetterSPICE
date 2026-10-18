@@ -1,0 +1,46 @@
+{
+  "bsc": 1,
+  "name": "Window comparator",
+  "category": "Op-amp circuits",
+  "description": "Two comparators watch for the input leaving the 1 V to 3 V window; a diode-OR makes the output go high whenever Vin is outside it. The triangle sweeps 0-4 V so both limits are crossed in each cycle.",
+  "sim": {"dt":0.000002,"speed":0.0003333333333333333,"vRange":6,"simulate":{"stop":0.004,"maxStep":0.000004}},
+  "parts": [
+    {"id":"V1","type":"vfunc","pins":[[8,10],[8,14]],"p":{"wave":"triangle","freq":500,"vpp":4,"levels":"from0"}},
+    {"id":"VCC","type":"vdc","pins":[[8,26],[8,30]],"p":{"v":5}},
+    {"id":"VH","type":"vdc","pins":[[12,26],[12,30]],"p":{"v":3}},
+    {"id":"VL","type":"vdc","pins":[[16,26],[16,30]],"p":{"v":1}},
+    {"id":"UH","type":"comparator","pins":[[20,13],[20,11],[26,12],[23,10],[23,14]],"p":{"tpd":1e-7}},
+    {"id":"UL","type":"comparator","pins":[[20,29],[20,27],[26,28],[23,26],[23,30]],"p":{"tpd":1e-7}},
+    {"id":"D1","type":"diode","pins":[[30,12],[34,12]],"p":{"is":2.52e-9,"n":1.752,"rs":0.568,"bv":100,"cj0":4e-12}},
+    {"id":"D2","type":"diode","pins":[[30,28],[34,28]],"p":{"is":2.52e-9,"n":1.752,"rs":0.568,"bv":100,"cj0":4e-12}},
+    {"id":"RL","type":"res","pins":[[32,18],[32,22]],"p":{"r":10000}},
+    {"id":"GND1","type":"gnd","pins":[[8,14]]},
+    {"id":"GND2","type":"gnd","pins":[[8,30]]},
+    {"id":"GND3","type":"gnd","pins":[[12,30]]},
+    {"id":"GND4","type":"gnd","pins":[[16,30]]},
+    {"id":"GND5","type":"gnd","pins":[[23,14]]},
+    {"id":"GND6","type":"gnd","pins":[[23,30]]},
+    {"id":"GND7","type":"gnd","pins":[[32,22]]}
+  ],
+  "wires": [
+    [8,25,8,26], [23,9,23,10], [23,25,23,26], [26,12,30,12], [26,28,30,28], [16,26,18,26],
+    [18,26,18,29], [18,29,20,29], [34,12,34,18], [32,18,34,18], [34,18,34,28], [12,11,12,26],
+    [12,11,20,11], [8,10,10,10], [10,10,10,13], [10,13,19,13], [19,13,20,13], [19,13,19,27],
+    [19,27,20,27]
+  ],
+  "labels": [
+    {"name":"VCC","at":[8,25]},
+    {"name":"VCC","at":[23,9]},
+    {"name":"VCC","at":[23,25]},
+    {"name":"IN","at":[8,10]},
+    {"name":"OUT","at":[34,12]},
+    {"name":"HIGH","at":[26,12]},
+    {"name":"LOW","at":[26,28]}
+  ],
+  "probes": [
+    {"label":"V in","kind":"v","at":[8,10]},
+    {"label":"V out","kind":"v","at":[34,12]},
+    {"label":"V high","kind":"v","at":[26,12]},
+    {"label":"V low","kind":"v","at":[26,28]}
+  ]
+}

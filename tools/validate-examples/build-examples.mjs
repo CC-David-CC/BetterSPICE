@@ -13,14 +13,14 @@ const src = join(root, 'examples/_src');
 export const CATEGORY_ORDER = ['Basics', 'Filters', 'Diode circuits', 'Charge pumps', 'Switching converters', 'Linear regulators',
   'Op-amp circuits', 'Oscillators', 'Transistor amplifiers', 'Power and drives', 'Digital and mixed', 'Digital control', 'Sensors',
   'Transmission lines', 'Batteries and charging', 'Electromechanical', 'Mixed-signal', 'Power management', 'Protection',
-  'Interface', 'Timing', 'Displays', 'Audio'];
+  'Interface', 'Timing', 'Displays', 'Audio', 'RF'];
 // docs/CATEGORIES.md family id of every example category (index.json "family")
 export const FAMILY = {
   'Basics': 'passives', 'Filters': 'analog', 'Diode circuits': 'diodes', 'Charge pumps': 'power', 'Switching converters': 'power',
   'Linear regulators': 'power', 'Op-amp circuits': 'analog', 'Oscillators': 'timing', 'Transistor amplifiers': 'transistors',
   'Power and drives': 'motors', 'Digital and mixed': 'logic', 'Digital control': 'mcu', 'Sensors': 'sensors',
   'Transmission lines': 'rf', 'Batteries and charging': 'power', 'Electromechanical': 'electromech', 'Mixed-signal': 'mixed',
-  'Power management': 'power', 'Protection': 'protection', 'Interface': 'interface', 'Timing': 'timing', 'Displays': 'displays', 'Audio': 'audio',
+  'Power management': 'power', 'Protection': 'protection', 'Interface': 'interface', 'Timing': 'timing', 'Displays': 'displays', 'Audio': 'audio', 'RF': 'rf',
 };
 
 // AC sweep spec (sim.ac) for the linear filter / amplifier examples, so the Bode view works immediately.

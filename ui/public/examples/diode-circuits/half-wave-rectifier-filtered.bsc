@@ -1,0 +1,28 @@
+{
+  "bsc": 1,
+  "name": "Half-wave rectifier with reservoir capacitor",
+  "category": "Diode circuits",
+  "description": "12 V peak, 50 Hz through D1 into C1 = 470 µF and a 220 Ω load. C1 charges on the peaks and carries the load in between: the output sits near 11 V with a ripple of about 2 V and one charging pulse per cycle.",
+  "sim": {"dt":0.0001,"speed":0.01,"vRange":14,"simulate":{"stop":0.12,"maxStep":0.0002}},
+  "parts": [
+    {"id":"V1","type":"vsin","pins":[[8,9],[8,13]],"p":{"amp":12,"freq":50}},
+    {"id":"D1","type":"diode","pins":[[12,11],[16,11]],"p":{"is":7e-9,"n":1.98,"rs":0.042,"bv":1000,"cj0":2.6e-11}},
+    {"id":"C1","type":"cap","pins":[[14,17],[14,21]],"p":{"c":0.00047}},
+    {"id":"RL","type":"res","pins":[[18,17],[18,21]],"p":{"r":220}},
+    {"id":"GND1","type":"gnd","pins":[[8,13]]},
+    {"id":"GND2","type":"gnd","pins":[[14,21]]},
+    {"id":"GND3","type":"gnd","pins":[[18,21]]}
+  ],
+  "wires": [
+    [8,9,12,9], [12,9,12,11], [16,11,16,17], [14,17,16,17], [16,17,18,17]
+  ],
+  "labels": [
+    {"name":"IN","at":[8,9]},
+    {"name":"OUT","at":[16,11]}
+  ],
+  "probes": [
+    {"label":"V in","kind":"v","at":[8,9]},
+    {"label":"V out","kind":"v","at":[16,11]},
+    {"label":"I D1","kind":"i","part":"D1"}
+  ]
+}

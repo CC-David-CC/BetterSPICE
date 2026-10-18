@@ -1,0 +1,33 @@
+{
+  "bsc": 1,
+  "name": "Single-diode mixer",
+  "category": "RF",
+  "description": "A 1 MHz local oscillator (2 V) and a 1.1 MHz signal (0.5 V) are added and applied to a diode; its non-linearity creates the sum and difference frequencies (and harmonics). The RC low-pass on the output keeps the 100 kHz difference.",
+  "sim": {"dt":1e-8,"speed":0.000005,"vRange":2,"simulate":{"stop":0.00005,"maxStep":2e-8}},
+  "parts": [
+    {"id":"VL","type":"vsin","pins":[[8,19],[8,23]],"p":{"amp":2,"freq":1000000}},
+    {"id":"VR","type":"vsin","pins":[[8,9],[8,13]],"p":{"amp":0.5,"freq":1100000}},
+    {"id":"RS","type":"res","pins":[[12,11],[16,11]],"p":{"r":50}},
+    {"id":"D1","type":"diode","pins":[[14,17],[14,21]],"p":{"is":2.52e-9,"n":1.752,"rs":0.568,"bv":100,"cj0":4e-12}},
+    {"id":"RM","type":"res","pins":[[14,27],[14,31]],"p":{"r":1000}},
+    {"id":"RF","type":"res","pins":[[20,11],[24,11]],"p":{"r":1500}},
+    {"id":"CF","type":"cap","pins":[[22,27],[22,31]],"p":{"c":1e-9}},
+    {"id":"GND1","type":"gnd","pins":[[8,23]]},
+    {"id":"GND2","type":"gnd","pins":[[14,31]]},
+    {"id":"GND3","type":"gnd","pins":[[22,31]]}
+  ],
+  "wires": [
+    [8,13,8,19], [8,9,12,9], [12,9,12,11], [16,11,16,17], [14,17,16,17], [24,11,24,27],
+    [22,27,24,27], [14,21,14,27], [14,21,20,21], [20,11,20,21]
+  ],
+  "labels": [
+    {"name":"SUM","at":[16,11]},
+    {"name":"MIXER","at":[14,21]},
+    {"name":"IF","at":[24,11]}
+  ],
+  "probes": [
+    {"label":"V sum","kind":"v","at":[16,11]},
+    {"label":"V mixer","kind":"v","at":[14,21]},
+    {"label":"V IF","kind":"v","at":[24,11]}
+  ]
+}

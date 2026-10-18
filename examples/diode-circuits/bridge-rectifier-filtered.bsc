@@ -1,0 +1,35 @@
+{
+  "bsc": 1,
+  "name": "Bridge rectifier with reservoir capacitor",
+  "category": "Diode circuits",
+  "description": "Four 1N4007 diodes turn the 17 V peak, 50 Hz source into two charging pulses per cycle. C1 = 1000 µF and a 330 Ω load: about 15 V DC with half the ripple of a half-wave circuit. The source floats; D3 and D4 tie the negative rail to ground.",
+  "sim": {"dt":0.0001,"speed":0.01,"vRange":20,"simulate":{"stop":0.12,"maxStep":0.0002}},
+  "parts": [
+    {"id":"V1","type":"vsin","pins":[[10,15],[10,19]],"p":{"amp":17,"freq":50}},
+    {"id":"D1","type":"diode","pins":[[8,9],[12,9]],"p":{"is":7e-9,"n":1.98,"rs":0.042,"bv":1000,"cj0":2.6e-11}},
+    {"id":"D2","type":"diode","pins":[[16,9],[20,9]],"p":{"is":7e-9,"n":1.98,"rs":0.042,"bv":1000,"cj0":2.6e-11}},
+    {"id":"D3","type":"diode","pins":[[8,25],[12,25]],"p":{"is":7e-9,"n":1.98,"rs":0.042,"bv":1000,"cj0":2.6e-11}},
+    {"id":"D4","type":"diode","pins":[[16,25],[20,25]],"p":{"is":7e-9,"n":1.98,"rs":0.042,"bv":1000,"cj0":2.6e-11}},
+    {"id":"C1","type":"cap","pins":[[18,15],[18,19]],"p":{"c":0.001}},
+    {"id":"RL","type":"res","pins":[[22,15],[22,19]],"p":{"r":330}},
+    {"id":"GND1","type":"gnd","pins":[[8,25]]},
+    {"id":"GND2","type":"gnd","pins":[[16,25]]},
+    {"id":"GND3","type":"gnd","pins":[[18,19]]},
+    {"id":"GND4","type":"gnd","pins":[[22,19]]}
+  ],
+  "wires": [
+    [12,9,12,11], [12,11,18,11], [18,11,20,11], [20,9,20,11], [18,11,18,15], [18,15,22,15],
+    [8,15,10,15], [8,9,8,15], [10,15,12,15], [12,15,12,25], [6,19,7,19], [7,19,10,19],
+    [6,7,6,19], [6,7,16,7], [16,7,16,9], [7,19,7,28], [7,28,20,28], [20,25,20,28]
+  ],
+  "labels": [
+    {"name":"AC1","at":[10,15]},
+    {"name":"AC2","at":[10,19]},
+    {"name":"OUT","at":[12,9]}
+  ],
+  "probes": [
+    {"label":"V ac1","kind":"v","at":[10,15]},
+    {"label":"V ac2","kind":"v","at":[10,19]},
+    {"label":"V out","kind":"v","at":[12,9]}
+  ]
+}

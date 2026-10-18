@@ -1,0 +1,31 @@
+{
+  "bsc": 1,
+  "name": "Negative regulator (7905 style) from a -12 V rail",
+  "category": "Linear regulators",
+  "description": "A three-terminal negative regulator holds the output at −5 V from an input that wanders between −9 V and −15 V. The input and output are both below ground; the 10 µF capacitors are the usual stabilisation.",
+  "sim": {"dt":0.0001,"speed":0.004,"vRange":17,"simulate":{"stop":0.04,"maxStep":0.0002}},
+  "parts": [
+    {"id":"V1","type":"vfunc","pins":[[8,10],[8,14]],"p":{"wave":"triangle","freq":50,"vpp":6,"levels":"custom","offset":-12}},
+    {"id":"U1","type":"ldo","variant":"neg3","pins":[[17,9],[12,12],[22,12]],"p":{"vset":-5,"vdo":2,"ilim":1.5}},
+    {"id":"C1","type":"cap","pins":[[8,20],[8,24]],"p":{"c":0.00001}},
+    {"id":"C2","type":"cap","pins":[[17,20],[17,24]],"p":{"c":0.00001}},
+    {"id":"RL","type":"res","pins":[[21,20],[21,24]],"p":{"r":100}},
+    {"id":"GND1","type":"gnd","pins":[[8,14]]},
+    {"id":"GND2","type":"gnd","pins":[[17,9]]},
+    {"id":"GND3","type":"gnd","pins":[[8,24]]},
+    {"id":"GND4","type":"gnd","pins":[[17,24]]},
+    {"id":"GND5","type":"gnd","pins":[[21,24]]}
+  ],
+  "wires": [
+    [22,12,23,12], [23,12,23,20], [21,20,23,20], [17,20,21,20], [8,10,10,10], [10,10,10,12],
+    [10,12,12,12], [10,12,10,20], [8,20,10,20]
+  ],
+  "labels": [
+    {"name":"IN","at":[8,10]},
+    {"name":"OUT","at":[22,12]}
+  ],
+  "probes": [
+    {"label":"V in","kind":"v","at":[8,10]},
+    {"label":"V out","kind":"v","at":[22,12]}
+  ]
+}

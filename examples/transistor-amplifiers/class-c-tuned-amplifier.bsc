@@ -1,0 +1,40 @@
+{
+  "bsc": 1,
+  "name": "Class C tuned RF amplifier",
+  "category": "Transistor amplifiers",
+  "description": "The base is self-biased negative by the drive, so the transistor conducts for only short pulses at the peaks of the 1 MHz drive. The LC tank (10 µH, 2.53 nF, resonant at 1 MHz) rings between the pulses and restores a clean sine of nearly 2 × VCC peak-to-peak on the collector.",
+  "sim": {"dt":4e-9,"speed":0.00001,"vRange":26,"simulate":{"stop":0.00003,"maxStep":8e-9}},
+  "parts": [
+    {"id":"VCC","type":"vdc","pins":[[8,19],[8,23]],"p":{"v":12}},
+    {"id":"V1","type":"vsin","pins":[[8,9],[8,13]],"p":{"amp":3,"freq":1000000}},
+    {"id":"CIN","type":"cap","pins":[[12,21],[16,21]],"p":{"c":1e-9}},
+    {"id":"RB","type":"res","pins":[[14,27],[14,31]],"p":{"r":4700}},
+    {"id":"Q1","type":"npn","pins":[[23,19],[20,21],[23,23]],"p":{"is":6.734e-15,"bf":200,"br":0.7371,"vaf":74,"cje":4.5e-12,"cjc":3.6e-12}},
+    {"id":"L1","type":"ind","pins":[[22,9],[22,13]],"p":{"l":0.00001}},
+    {"id":"C1","type":"cap","pins":[[26,9],[26,13]],"p":{"c":2.53e-9}},
+    {"id":"RP","type":"res","pins":[[30,9],[30,13]],"p":{"r":20000}},
+    {"id":"GND1","type":"gnd","pins":[[8,23]]},
+    {"id":"GND2","type":"gnd","pins":[[8,13]]},
+    {"id":"GND3","type":"gnd","pins":[[14,31]]},
+    {"id":"GND4","type":"gnd","pins":[[23,23]]}
+  ],
+  "wires": [
+    [8,18,8,19], [22,8,22,9], [26,8,26,9], [30,8,30,9], [16,21,20,21], [16,21,16,27],
+    [14,27,16,27], [23,13,23,19], [22,13,23,13], [23,13,26,13], [26,13,30,13], [8,9,13,9],
+    [13,9,13,19], [12,19,13,19], [12,19,12,21]
+  ],
+  "labels": [
+    {"name":"VCC","at":[8,18]},
+    {"name":"VCC","at":[22,8]},
+    {"name":"VCC","at":[26,8]},
+    {"name":"VCC","at":[30,8]},
+    {"name":"DRIVE","at":[8,9]},
+    {"name":"BASE","at":[16,21]},
+    {"name":"COLLECTOR","at":[23,19]}
+  ],
+  "probes": [
+    {"label":"V drive","kind":"v","at":[8,9]},
+    {"label":"V base","kind":"v","at":[16,21]},
+    {"label":"V collector","kind":"v","at":[23,19]}
+  ]
+}

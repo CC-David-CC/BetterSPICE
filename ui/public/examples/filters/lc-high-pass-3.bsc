@@ -1,0 +1,32 @@
+{
+  "bsc": 1,
+  "name": "LC high-pass, 3rd order, 1 MHz",
+  "category": "Filters",
+  "description": "The Butterworth low-pass turned inside out: shunt inductors (7.96 µH) and a series capacitor (1.59 nF) between 50 Ω ends. 100 kHz is blocked, 5 MHz goes through.",
+  "sim": {"dt":1e-9,"speed":0.0000016666666666666669,"vRange":1,"simulate":{"stop":0.00002,"maxStep":2e-9},"ac":{"source":"V1","fStart":10000,"fStop":100000000,"ppd":20}},
+  "parts": [
+    {"id":"V1","type":"vsin","pins":[[8,19],[8,23]],"p":{"amp":1,"freq":5000000}},
+    {"id":"V2","type":"vsin","pins":[[8,9],[8,13]],"p":{"amp":0.5,"freq":100000}},
+    {"id":"RS","type":"res","pins":[[12,21],[16,21]],"p":{"r":50}},
+    {"id":"L1","type":"ind","pins":[[14,27],[14,31]],"p":{"l":0.000007957747154594767}},
+    {"id":"C2","type":"cap","pins":[[20,21],[24,21]],"p":{"c":1.5915494309189535e-9}},
+    {"id":"L3","type":"ind","pins":[[22,27],[22,31]],"p":{"l":0.000007957747154594767}},
+    {"id":"RL","type":"res","pins":[[26,27],[26,31]],"p":{"r":50}},
+    {"id":"GND1","type":"gnd","pins":[[8,23]]},
+    {"id":"GND2","type":"gnd","pins":[[14,31]]},
+    {"id":"GND3","type":"gnd","pins":[[22,31]]},
+    {"id":"GND4","type":"gnd","pins":[[26,31]]}
+  ],
+  "wires": [
+    [8,13,8,19], [24,21,24,27], [22,27,24,27], [24,27,26,27], [16,21,20,21], [16,21,16,27],
+    [14,27,16,27], [8,9,12,9], [12,9,12,21]
+  ],
+  "labels": [
+    {"name":"IN","at":[16,21]},
+    {"name":"OUT","at":[24,21]}
+  ],
+  "probes": [
+    {"label":"V in","kind":"v","at":[16,21]},
+    {"label":"V out","kind":"v","at":[24,21]}
+  ]
+}

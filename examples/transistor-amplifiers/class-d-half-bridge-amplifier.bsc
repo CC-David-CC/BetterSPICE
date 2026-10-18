@@ -1,0 +1,50 @@
+{
+  "bsc": 1,
+  "name": "Class D amplifier: PWM half-bridge and LC filter",
+  "category": "Transistor amplifiers",
+  "description": "A comparator compares a 1 kHz, 2 V-peak sine with a 200 kHz triangle to make a PWM signal that drives a P/N MOSFET half-bridge from 12 V. The 100 µH / 1 µF output filter (cut-off about 16 kHz) removes the switching and leaves the 1 kHz sine on the 8 Ω load (a coupling capacitor removes the 6 V mid-rail offset).",
+  "sim": {"dt":2e-8,"speed":0.0005,"vRange":14,"simulate":{"stop":0.003,"maxStep":4e-8}},
+  "parts": [
+    {"id":"VCC","type":"vdc","pins":[[8,10],[8,14]],"p":{"v":12}},
+    {"id":"V1","type":"vsin","pins":[[8,26],[8,30]],"p":{"amp":2,"freq":1000,"offset":6}},
+    {"id":"V2","type":"vfunc","pins":[[12,26],[12,30]],"p":{"wave":"triangle","freq":200000,"vpp":6,"levels":"custom","offset":6}},
+    {"id":"U1","type":"comparator","pins":[[12,13],[12,11],[18,12],[15,10],[15,14]],"p":{"tpd":5e-8}},
+    {"id":"MP","type":"pmos","pins":[[25,10],[22,12],[25,14]],"p":{"vto":-3,"kp":6,"lambda":0.02,"bodyDiode":1,"cgs":1.5e-9,"cgd":2e-10}},
+    {"id":"MN","type":"nmos","pins":[[25,26],[22,28],[25,30]],"p":{"vto":3,"kp":8,"lambda":0.01,"bodyDiode":1,"cgs":1.5e-9,"cgd":1.5e-10}},
+    {"id":"L1","type":"ind","pins":[[22,20],[26,20]],"p":{"l":0.0001}},
+    {"id":"C1","type":"cap","pins":[[29,26],[29,30]],"p":{"c":0.000001}},
+    {"id":"CB","type":"cap","pins":[[31,20],[35,20]],"p":{"c":0.0001}},
+    {"id":"RL","type":"res","pins":[[33,26],[33,30]],"p":{"r":8}},
+    {"id":"GND1","type":"gnd","pins":[[8,14]]},
+    {"id":"GND2","type":"gnd","pins":[[8,30]]},
+    {"id":"GND3","type":"gnd","pins":[[12,30]]},
+    {"id":"GND4","type":"gnd","pins":[[15,14]]},
+    {"id":"GND5","type":"gnd","pins":[[25,30]]},
+    {"id":"GND6","type":"gnd","pins":[[29,30]]},
+    {"id":"GND7","type":"gnd","pins":[[33,30]]}
+  ],
+  "wires": [
+    [8,9,8,10], [15,9,15,10], [25,14,25,15], [35,20,35,26], [33,26,35,26], [26,20,29,20],
+    [29,20,31,20], [29,20,29,26], [10,26,12,26], [10,11,10,26], [10,11,12,11], [8,25,8,26],
+    [8,25,11,25], [11,13,11,25], [11,13,12,13], [25,9,25,10], [20,9,25,9], [20,9,20,20],
+    [20,20,22,20], [22,20,22,22], [22,22,25,22], [25,22,25,26], [18,12,19,12], [19,12,22,12],
+    [19,12,19,28], [19,28,22,28]
+  ],
+  "labels": [
+    {"name":"VCC","at":[8,9]},
+    {"name":"VCC","at":[15,9]},
+    {"name":"VCC","at":[25,15]},
+    {"name":"SINE","at":[8,26]},
+    {"name":"PWM","at":[18,12]},
+    {"name":"SWITCH","at":[25,10]},
+    {"name":"OUT","at":[26,20]},
+    {"name":"LOAD","at":[35,20]}
+  ],
+  "probes": [
+    {"label":"V sine","kind":"v","at":[8,26]},
+    {"label":"V pwm","kind":"v","at":[18,12]},
+    {"label":"V switch","kind":"v","at":[25,10]},
+    {"label":"V out","kind":"v","at":[26,20]},
+    {"label":"V load","kind":"v","at":[35,20]}
+  ]
+}

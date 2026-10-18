@@ -1,0 +1,27 @@
+{
+  "bsc": 1,
+  "name": "Antilogarithmic (exponential) amplifier",
+  "category": "Op-amp circuits",
+  "description": "The diode moves to the input of the inverting amplifier: the output is −R·Is·exp(Vin/nVt), growing roughly 10 times for each 100 mV of input. A 0-0.65 V ramp sweeps it from microvolts to a few volts.",
+  "sim": {"dt":0.000005,"speed":0.0008333333333333334,"vRange":6,"simulate":{"stop":0.01,"maxStep":0.00001}},
+  "parts": [
+    {"id":"V1","type":"vfunc","pins":[[8,16],[8,20]],"p":{"wave":"sawtooth","freq":100,"vpp":0.66,"levels":"from0"}},
+    {"id":"D1","type":"diode","pins":[[12,18],[16,18]],"p":{"is":2.52e-9,"n":1.752,"rs":0.568,"bv":100,"cj0":4e-12}},
+    {"id":"U1","type":"opamp","variant":"3pin","pins":[[20,19],[20,17],[26,18]],"p":{"gain":1000000,"gbw":10000000,"slew":10000000,"rail":0,"rout":10}},
+    {"id":"RF","type":"res","pins":[[21,9],[25,9]],"p":{"r":1000}},
+    {"id":"GND1","type":"gnd","pins":[[8,20]]},
+    {"id":"GND2","type":"gnd","pins":[[20,19]]}
+  ],
+  "wires": [
+    [8,16,12,16], [12,16,12,18], [26,18,27,18], [27,9,27,18], [25,9,27,9], [16,17,16,18],
+    [16,17,19,17], [19,17,20,17], [19,9,19,17], [19,9,21,9]
+  ],
+  "labels": [
+    {"name":"IN","at":[8,16]},
+    {"name":"OUT","at":[26,18]}
+  ],
+  "probes": [
+    {"label":"V in","kind":"v","at":[8,16]},
+    {"label":"V out","kind":"v","at":[26,18]}
+  ]
+}

@@ -1,0 +1,35 @@
+{
+  "bsc": 1,
+  "name": "Gyrator: op-amp simulated inductor",
+  "category": "Op-amp circuits",
+  "description": "C1, R2 and a follower make node A look like R1 in series with L = R1·R2·C1 = 1 H (R1 = 100 Ω, R2 = 1 MΩ, C1 = 10 nF) to ground. Together with the 1 µF capacitor the resonance is near 160 Hz; a square wave excites it and it rings.",
+  "sim": {"dt":0.00002,"speed":0.008333333333333333,"vRange":2.5,"simulate":{"stop":0.1,"maxStep":0.00004},"ac":{"source":"V1","fStart":10,"fStop":10000,"ppd":20}},
+  "parts": [
+    {"id":"V1","type":"vsquare","pins":[[8,16],[8,20]],"p":{"vlo":0,"vhi":1,"freq":10}},
+    {"id":"RS","type":"res","pins":[[12,18],[16,18]],"p":{"r":10000}},
+    {"id":"CT","type":"cap","pins":[[14,24],[14,28]],"p":{"c":0.000001}},
+    {"id":"C1","type":"cap","pins":[[20,18],[24,18]],"p":{"c":1e-8}},
+    {"id":"R2","type":"res","pins":[[22,24],[22,28]],"p":{"r":1000000}},
+    {"id":"U1","type":"opamp","variant":"3pin","pins":[[28,19],[28,17],[34,18]],"p":{"gain":1000000,"gbw":10000000,"slew":10000000,"rail":0,"rout":10}},
+    {"id":"R1","type":"res","pins":[[29,9],[33,9]],"p":{"r":100}},
+    {"id":"GND1","type":"gnd","pins":[[8,20]]},
+    {"id":"GND2","type":"gnd","pins":[[14,28]]},
+    {"id":"GND3","type":"gnd","pins":[[22,28]]}
+  ],
+  "wires": [
+    [8,16,12,16], [12,16,12,18], [24,18,24,19], [24,19,28,19], [24,19,24,24], [22,24,24,24],
+    [27,17,28,17], [27,15,27,17], [27,15,29,15], [29,15,35,15], [35,15,35,18], [34,18,35,18],
+    [29,9,29,15], [16,18,20,18], [16,18,16,24], [14,24,16,24], [20,7,20,18], [20,7,33,7],
+    [33,7,33,9]
+  ],
+  "labels": [
+    {"name":"SRC","at":[8,16]},
+    {"name":"A","at":[16,18]},
+    {"name":"Y","at":[28,17]}
+  ],
+  "probes": [
+    {"label":"V src","kind":"v","at":[8,16]},
+    {"label":"V a","kind":"v","at":[16,18]},
+    {"label":"V y","kind":"v","at":[28,17]}
+  ]
+}

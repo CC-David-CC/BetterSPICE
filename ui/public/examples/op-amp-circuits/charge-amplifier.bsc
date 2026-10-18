@@ -1,0 +1,28 @@
+{
+  "bsc": 1,
+  "name": "Charge amplifier",
+  "category": "Op-amp circuits",
+  "description": "A 100 pF sensor capacitance (piezo-style) is stepped by 1 V through the virtual ground; the charge moves onto Cf = 1 nF, giving Vout = −Q/Cf = −0.1 V. Rf = 10 MΩ resets the output with τ = 10 ms, which sets the low-frequency limit.",
+  "sim": {"dt":0.00001,"speed":0.004166666666666667,"vRange":0.3,"simulate":{"stop":0.05,"maxStep":0.00002}},
+  "parts": [
+    {"id":"V1","type":"vpulse","pins":[[8,22],[8,26]],"p":{"v1":0,"v2":1,"delay":0.002,"width":0.025,"period":0.05,"rise":0.000001,"fall":0.000001}},
+    {"id":"CS","type":"cap","pins":[[12,24],[16,24]],"p":{"c":1e-10}},
+    {"id":"U1","type":"opamp","variant":"3pin","pins":[[20,25],[20,23],[26,24]],"p":{"gain":1000000,"gbw":10000000,"slew":10000000,"rail":0,"rout":10}},
+    {"id":"CF","type":"cap","pins":[[21,15],[25,15]],"p":{"c":1e-9}},
+    {"id":"RF","type":"res","pins":[[21,9],[25,9]],"p":{"r":10000000}},
+    {"id":"GND1","type":"gnd","pins":[[8,26]]},
+    {"id":"GND2","type":"gnd","pins":[[20,25]]}
+  ],
+  "wires": [
+    [8,22,12,22], [12,22,12,24], [26,24,27,24], [27,15,27,24], [25,15,27,15], [25,9,25,15],
+    [16,23,16,24], [16,23,19,23], [19,23,20,23], [19,15,19,23], [19,15,21,15], [21,9,21,15]
+  ],
+  "labels": [
+    {"name":"IN","at":[8,22]},
+    {"name":"OUT","at":[26,24]}
+  ],
+  "probes": [
+    {"label":"V in","kind":"v","at":[8,22]},
+    {"label":"V out","kind":"v","at":[26,24]}
+  ]
+}

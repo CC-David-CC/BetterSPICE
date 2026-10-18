@@ -1,0 +1,30 @@
+{
+  "bsc": 1,
+  "name": "Transformer turns ratio and impedance reflection",
+  "category": "Basics",
+  "description": "A 1:3 step-up transformer (high-inductance, tightly coupled) drives a 900 Ω load from a 10 V, 1 kHz source through 100 Ω: the load voltage is about 3 × 10 V × 900 / (900 + 9·100) ≈ 15 V and the load looks like 900 / 9 = 100 Ω at the primary, so the source and reflected load split the 10 V in half.",
+  "sim": {"dt":0.000005,"speed":0.0004,"vRange":22,"simulate":{"stop":0.004,"maxStep":0.00001}},
+  "parts": [
+    {"id":"V1","type":"vsin","pins":[[10,15],[10,19]],"p":{"amp":10,"freq":1000}},
+    {"id":"RS","type":"res","pins":[[8,9],[12,9]],"p":{"r":100}},
+    {"id":"T1","type":"xfmr","pins":[[14,15],[14,19],[18,15],[18,19]],"p":{"lp":0.5,"ratio":3,"k":0.9999}},
+    {"id":"RL","type":"res","pins":[[22,15],[22,19]],"p":{"r":900}},
+    {"id":"GND1","type":"gnd","pins":[[10,19]]},
+    {"id":"GND2","type":"gnd","pins":[[14,19]]},
+    {"id":"GND3","type":"gnd","pins":[[18,19]]},
+    {"id":"GND4","type":"gnd","pins":[[22,19]]}
+  ],
+  "wires": [
+    [18,15,22,15], [8,15,10,15], [8,9,8,15], [12,9,14,9], [14,9,14,15]
+  ],
+  "labels": [
+    {"name":"SOURCE","at":[10,15]},
+    {"name":"PRIMARY","at":[12,9]},
+    {"name":"LOAD","at":[18,15]}
+  ],
+  "probes": [
+    {"label":"V source","kind":"v","at":[10,15]},
+    {"label":"V primary","kind":"v","at":[12,9]},
+    {"label":"V load","kind":"v","at":[18,15]}
+  ]
+}

@@ -1,0 +1,36 @@
+{
+  "bsc": 1,
+  "name": "Class B push-pull stage: crossover distortion",
+  "category": "Transistor amplifiers",
+  "description": "A complementary emitter-follower pair with no bias: neither transistor conducts while |Vin| < 0.65 V, leaving a dead zone around each zero crossing. A 3 V sine into 100 Ω comes out with flat notches; the class AB circuit removes them.",
+  "sim": {"dt":0.000002,"speed":0.0003333333333333333,"vRange":4,"simulate":{"stop":0.004,"maxStep":0.000004}},
+  "parts": [
+    {"id":"VP","type":"vdc","pins":[[8,9],[8,13]],"p":{"v":12}},
+    {"id":"VN","type":"vdc","pins":[[8,19],[8,23]],"p":{"v":12}},
+    {"id":"V1","type":"vsin","pins":[[12,19],[12,23]],"p":{"amp":3,"freq":1000}},
+    {"id":"Q1","type":"npn","pins":[[15,9],[12,11],[15,13]],"p":{"is":6.734e-15,"bf":200,"br":0.7371,"vaf":74,"cje":4.5e-12,"cjc":3.6e-12}},
+    {"id":"Q2","type":"pnp","pins":[[15,29],[12,31],[15,33]],"p":{"is":1.41e-15,"bf":180,"br":4.977,"vaf":18.7,"cje":8.06e-12,"cjc":4.95e-12}},
+    {"id":"RL","type":"res","pins":[[16,19],[16,23]],"p":{"r":100}},
+    {"id":"GND1","type":"gnd","pins":[[8,13]]},
+    {"id":"GND2","type":"gnd","pins":[[8,19]]},
+    {"id":"GND3","type":"gnd","pins":[[12,23]]},
+    {"id":"GND4","type":"gnd","pins":[[16,23]]}
+  ],
+  "wires": [
+    [8,8,8,9], [15,8,15,9], [8,23,8,24], [15,28,15,29], [11,19,12,19], [11,11,11,19],
+    [11,11,12,11], [12,19,14,19], [14,19,14,26], [11,26,14,26], [11,26,11,31], [11,31,12,31],
+    [15,13,16,13], [16,13,16,19], [16,19,20,19], [20,19,20,33], [15,33,20,33]
+  ],
+  "labels": [
+    {"name":"VCC","at":[8,8]},
+    {"name":"VCC","at":[15,8]},
+    {"name":"VEE","at":[8,24]},
+    {"name":"VEE","at":[15,28]},
+    {"name":"IN","at":[12,19]},
+    {"name":"OUT","at":[15,13]}
+  ],
+  "probes": [
+    {"label":"V in","kind":"v","at":[12,19]},
+    {"label":"V out","kind":"v","at":[15,13]}
+  ]
+}

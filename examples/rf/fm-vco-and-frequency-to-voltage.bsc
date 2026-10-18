@@ -1,0 +1,36 @@
+{
+  "bsc": 1,
+  "name": "FM generation with a VCO and diode-pump frequency demodulation",
+  "category": "RF",
+  "description": "A 1 kHz message (2.5 V ± 1 V) tunes a VCO block (100 kHz centre, 20 kHz per volt, so ±20 kHz deviation). A capacitor-diode pump turns every cycle into a fixed charge packet, so the filtered average voltage is proportional to the instantaneous frequency and recovers the message.",
+  "sim": {"dt":5e-8,"speed":0.0003,"vRange":6,"simulate":{"stop":0.003,"maxStep":1e-7}},
+  "parts": [
+    {"id":"V1","type":"vsin","pins":[[8,15],[8,19]],"p":{"amp":1,"freq":1000,"offset":2.5}},
+    {"id":"X1","type":"vco","pins":[[12,17],[20,17],[16,20]],"p":{"f0":50000,"kvco":20000,"vhi":5,"tr":1e-8}},
+    {"id":"C1","type":"cap","pins":[[14,9],[18,9]],"p":{"c":1e-10}},
+    {"id":"D1","type":"diode","pins":[[24,15],[24,19]],"p":{"is":2.52e-9,"n":1.752,"rs":0.568,"bv":100,"cj0":4e-12}},
+    {"id":"D2","type":"diode","pins":[[22,9],[26,9]],"p":{"is":2.52e-9,"n":1.752,"rs":0.568,"bv":100,"cj0":4e-12}},
+    {"id":"C2","type":"cap","pins":[[28,15],[28,19]],"p":{"c":1e-8}},
+    {"id":"R2","type":"res","pins":[[32,15],[32,19]],"p":{"r":22000}},
+    {"id":"GND1","type":"gnd","pins":[[8,19]]},
+    {"id":"GND2","type":"gnd","pins":[[16,20]]},
+    {"id":"GND3","type":"gnd","pins":[[24,15]]},
+    {"id":"GND4","type":"gnd","pins":[[28,19]]},
+    {"id":"GND5","type":"gnd","pins":[[32,19]]}
+  ],
+  "wires": [
+    [8,15,10,15], [10,15,10,17], [10,17,12,17], [26,9,28,9], [28,9,28,15], [28,15,32,15],
+    [20,17,21,17], [21,15,21,17], [14,15,21,15], [14,9,14,15], [18,9,22,9], [22,9,22,19],
+    [22,19,24,19]
+  ],
+  "labels": [
+    {"name":"MESSAGE","at":[8,15]},
+    {"name":"FM","at":[20,17]},
+    {"name":"DEMOD","at":[26,9]}
+  ],
+  "probes": [
+    {"label":"V message","kind":"v","at":[8,15]},
+    {"label":"V FM","kind":"v","at":[20,17]},
+    {"label":"V demod","kind":"v","at":[26,9]}
+  ]
+}

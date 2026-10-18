@@ -1,0 +1,41 @@
+{
+  "bsc": 1,
+  "name": "TP4056 single-cell Li-ion charger",
+  "category": "Batteries and charging",
+  "description": "A TP4056-class linear charger: R_PROG = 1.2 kΩ sets 1 A (I = 1200/R). The discharged cell (3.2 V) is charged in constant current, then constant voltage at 4.2 V, and the charge-done output toggles when the current falls below 10 % of the programmed value. The cell is a tiny 0.1 mAh model so that a full charge takes a fraction of a second of simulated time.",
+  "sim": {"dt":0.0002,"speed":0.04,"vRange":5,"simulate":{"stop":0.5,"maxStep":0.0004}},
+  "parts": [
+    {"id":"V1","type":"vdc","pins":[[8,13],[8,17]],"p":{"v":5}},
+    {"id":"U1","type":"charger","variant":"tp4056","pins":[[16,13],[16,15],[21,21],[21,9],[26,13],[26,15],[26,17],[16,17]],"p":{"vfloat":4.2}},
+    {"id":"RP","type":"res","pins":[[12,23],[12,27]],"p":{"r":1200}},
+    {"id":"RT","type":"res","pins":[[12,13],[12,17]],"p":{"r":10000}},
+    {"id":"B1","type":"battery","variant":"liion","pins":[[30,13],[30,17]],"p":{"capacity_ah":0.0001,"soc":0.1,"r":0.15}},
+    {"id":"RC","type":"res","pins":[[34,13],[34,17]],"p":{"r":1000}},
+    {"id":"LC","type":"led","pins":[[34,23],[34,27]],"p":{"color":"red"}},
+    {"id":"GND1","type":"gnd","pins":[[8,17]]},
+    {"id":"GND2","type":"gnd","pins":[[21,21]]},
+    {"id":"GND3","type":"gnd","pins":[[12,27]]},
+    {"id":"GND4","type":"gnd","pins":[[12,17]]},
+    {"id":"GND5","type":"gnd","pins":[[30,17]]}
+  ],
+  "wires": [
+    [8,12,8,13], [21,8,21,9], [15,17,16,17], [34,12,34,13], [26,15,27,15], [12,13,16,13],
+    [26,13,30,13], [34,17,34,23], [14,15,16,15], [14,11,14,15], [6,11,14,11], [6,11,6,23],
+    [6,23,12,23], [26,17,27,17], [27,17,27,27], [27,27,34,27]
+  ],
+  "labels": [
+    {"name":"VCC","at":[8,12]},
+    {"name":"VCC","at":[21,8]},
+    {"name":"VCC","at":[15,17]},
+    {"name":"VCC","at":[34,12]},
+    {"name":"STDBY","at":[27,15]},
+    {"name":"BAT","at":[26,13]},
+    {"name":"CHRG","at":[26,17]}
+  ],
+  "probes": [
+    {"label":"V bat","kind":"v","at":[26,13]},
+    {"label":"V chrg","kind":"v","at":[26,17]},
+    {"label":"V stdby","kind":"v","at":[26,15]},
+    {"label":"I bat","kind":"i","part":"B1"}
+  ]
+}

@@ -1,0 +1,48 @@
+{
+  "bsc": 1,
+  "name": "Cockcroft-Walton multiplier, six stages",
+  "category": "Diode circuits",
+  "description": "Six diodes and six capacitors in the classic ladder: at no load the output approaches 6 × 5 V = 30 V, minus the diode drops, taking about 25 cycles to climb. Each extra stage adds 2 Vpeak but also adds output resistance and ripple.",
+  "sim": {"dt":0.000002,"speed":0.002,"vRange":36,"simulate":{"stop":0.02,"maxStep":0.000004}},
+  "parts": [
+    {"id":"V1","type":"vsin","pins":[[8,17],[8,21]],"p":{"amp":5,"freq":5000}},
+    {"id":"D1","type":"diode","pins":[[12,19],[16,19]],"p":{"is":2.52e-9,"n":1.752,"rs":0.568,"bv":100,"cj0":4e-12}},
+    {"id":"C1","type":"cap","pins":[[14,9],[14,13]],"p":{"c":0.000022}},
+    {"id":"D2","type":"diode","pins":[[20,19],[24,19]],"p":{"is":2.52e-9,"n":1.752,"rs":0.568,"bv":100,"cj0":4e-12}},
+    {"id":"C2","type":"cap","pins":[[22,25],[22,29]],"p":{"c":0.000022}},
+    {"id":"D3","type":"diode","pins":[[28,19],[32,19]],"p":{"is":2.52e-9,"n":1.752,"rs":0.568,"bv":100,"cj0":4e-12}},
+    {"id":"C3","type":"cap","pins":[[30,9],[30,13]],"p":{"c":0.000022}},
+    {"id":"D4","type":"diode","pins":[[36,19],[40,19]],"p":{"is":2.52e-9,"n":1.752,"rs":0.568,"bv":100,"cj0":4e-12}},
+    {"id":"C4","type":"cap","pins":[[38,25],[38,29]],"p":{"c":0.000022}},
+    {"id":"D5","type":"diode","pins":[[44,19],[48,19]],"p":{"is":2.52e-9,"n":1.752,"rs":0.568,"bv":100,"cj0":4e-12}},
+    {"id":"C5","type":"cap","pins":[[46,9],[46,13]],"p":{"c":0.000022}},
+    {"id":"D6","type":"diode","pins":[[52,19],[56,19]],"p":{"is":2.52e-9,"n":1.752,"rs":0.568,"bv":100,"cj0":4e-12}},
+    {"id":"C6","type":"cap","pins":[[54,25],[54,29]],"p":{"c":0.000022}},
+    {"id":"RL","type":"res","pins":[[58,25],[58,29]],"p":{"r":1000000}},
+    {"id":"GND1","type":"gnd","pins":[[8,21]]},
+    {"id":"GND2","type":"gnd","pins":[[12,19]]},
+    {"id":"GND3","type":"gnd","pins":[[22,29]]},
+    {"id":"GND4","type":"gnd","pins":[[38,29]]},
+    {"id":"GND5","type":"gnd","pins":[[54,29]]},
+    {"id":"GND6","type":"gnd","pins":[[58,29]]}
+  ],
+  "wires": [
+    [56,19,56,25], [54,25,56,25], [56,25,58,25], [24,19,28,19], [24,19,24,25], [22,25,24,25],
+    [40,19,44,19], [40,19,40,25], [38,25,40,25], [16,19,20,19], [16,9,16,19], [14,9,16,9],
+    [32,19,36,19], [32,9,32,19], [30,9,32,9], [48,19,52,19], [48,9,48,19], [46,9,48,9],
+    [8,13,8,17], [8,13,12,13], [12,13,14,13], [12,7,12,13], [12,7,17,7], [17,7,17,13],
+    [17,13,28,13], [28,13,30,13], [28,7,28,13], [28,7,33,7], [33,7,33,13], [33,13,46,13]
+  ],
+  "labels": [
+    {"name":"DRIVE","at":[8,17]},
+    {"name":"N2","at":[24,19]},
+    {"name":"N4","at":[40,19]},
+    {"name":"OUT","at":[56,19]}
+  ],
+  "probes": [
+    {"label":"V drive","kind":"v","at":[8,17]},
+    {"label":"V N2","kind":"v","at":[24,19]},
+    {"label":"V N4","kind":"v","at":[40,19]},
+    {"label":"V out","kind":"v","at":[56,19]}
+  ]
+}

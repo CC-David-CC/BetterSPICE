@@ -1,0 +1,36 @@
+{
+  "bsc": 1,
+  "name": "Howland voltage-controlled current source",
+  "category": "Op-amp circuits",
+  "description": "With R1 = R2 = R3 = R4 = 1 kΩ the load current equals −Vin/1 kΩ no matter what the load is (here 470 Ω, a 2 V peak sine gives 2 mA peak and the amplifier output swings to 2 Vx − Vin).",
+  "sim": {"dt":0.000002,"speed":0.0003333333333333333,"vRange":6,"simulate":{"stop":0.004,"maxStep":0.000004}},
+  "parts": [
+    {"id":"V1","type":"vsin","pins":[[8,16],[8,20]],"p":{"amp":2,"freq":1000}},
+    {"id":"R1","type":"res","pins":[[12,18],[16,18]],"p":{"r":1000}},
+    {"id":"U1","type":"opamp","variant":"3pin","pins":[[20,19],[20,17],[26,18]],"p":{"gain":1000000,"gbw":10000000,"slew":10000000,"rail":0,"rout":10}},
+    {"id":"R2","type":"res","pins":[[21,9],[25,9]],"p":{"r":1000}},
+    {"id":"R3","type":"res","pins":[[21,27],[25,27]],"p":{"r":1000}},
+    {"id":"R4","type":"res","pins":[[23,33],[23,37]],"p":{"r":1000}},
+    {"id":"RL","type":"res","pins":[[27,33],[27,37]],"p":{"r":470}},
+    {"id":"GND1","type":"gnd","pins":[[8,20]]},
+    {"id":"GND2","type":"gnd","pins":[[23,37]]},
+    {"id":"GND3","type":"gnd","pins":[[27,37]]}
+  ],
+  "wires": [
+    [8,16,12,16], [12,16,12,18], [16,17,16,18], [16,17,19,17], [19,17,20,17], [19,9,19,17],
+    [19,9,21,9], [19,19,20,19], [19,19,19,21], [19,21,25,21], [25,21,25,27], [25,27,25,33],
+    [23,33,25,33], [25,33,27,33], [26,18,27,18], [27,9,27,18], [25,9,27,9], [27,18,27,22],
+    [21,22,27,22], [21,22,21,27]
+  ],
+  "labels": [
+    {"name":"IN","at":[8,16]},
+    {"name":"OUT","at":[26,18]},
+    {"name":"LOAD","at":[20,19]}
+  ],
+  "probes": [
+    {"label":"V in","kind":"v","at":[8,16]},
+    {"label":"V out","kind":"v","at":[26,18]},
+    {"label":"V load","kind":"v","at":[20,19]},
+    {"label":"I load","kind":"i","part":"RL"}
+  ]
+}

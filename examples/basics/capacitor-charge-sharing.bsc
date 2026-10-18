@@ -1,0 +1,34 @@
+{
+  "bsc": 1,
+  "name": "Charge sharing between two capacitors",
+  "category": "Basics",
+  "description": "C1 = 10 µF charged to 10 V is connected through a switch to an empty C2 = 10 µF at 1 ms. The voltage settles to 5 V on both: charge is conserved but half the stored energy (0.25 mJ) is lost in the switch and resistance, whatever their value.",
+  "sim": {"dt":0.000001,"speed":0.0004,"vRange":12,"simulate":{"stop":0.004,"maxStep":0.000002}},
+  "parts": [
+    {"id":"C1","type":"cap","pins":[[12,19],[12,23]],"p":{"c":0.00001,"ic":10}},
+    {"id":"RA","type":"res","pins":[[8,19],[8,23]],"p":{"r":100000000}},
+    {"id":"RB","type":"res","pins":[[24,19],[24,23]],"p":{"r":100000000}},
+    {"id":"SW","type":"vswitch","pins":[[14,11],[18,11],[15,13],[17,13]],"p":{"von":2.5,"voff":2,"ron":5,"roff":1000000000000}},
+    {"id":"C2","type":"cap","pins":[[20,19],[20,23]],"p":{"c":0.00001,"ic":0}},
+    {"id":"VP","type":"vpwl","pins":[[16,19],[16,23]],"p":{"points":[[0,0],[0.001,0],[0.0010001,5],[1,5]]}},
+    {"id":"GND1","type":"gnd","pins":[[12,23]]},
+    {"id":"GND2","type":"gnd","pins":[[8,23]]},
+    {"id":"GND3","type":"gnd","pins":[[24,23]]},
+    {"id":"GND4","type":"gnd","pins":[[17,13]]},
+    {"id":"GND5","type":"gnd","pins":[[20,23]]},
+    {"id":"GND6","type":"gnd","pins":[[16,23]]}
+  ],
+  "wires": [
+    [15,13,15,19], [15,19,16,19], [8,19,12,19], [12,11,12,19], [12,11,14,11], [20,19,24,19],
+    [20,11,20,19], [18,11,20,11]
+  ],
+  "labels": [
+    {"name":"C1","at":[12,19]},
+    {"name":"C2","at":[24,19]}
+  ],
+  "probes": [
+    {"label":"V C1","kind":"v","at":[12,19]},
+    {"label":"V C2","kind":"v","at":[24,19]},
+    {"label":"I switch","kind":"i","part":"SW"}
+  ]
+}

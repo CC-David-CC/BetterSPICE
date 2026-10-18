@@ -1,0 +1,34 @@
+{
+  "bsc": 1,
+  "name": "555 as a Schmitt trigger",
+  "category": "Oscillators",
+  "description": "Trigger and threshold inputs joined: the output goes high below VCC/3 (1.7 V) and low above 2VCC/3 (3.3 V), so the noisy 5 V p-p input sine becomes a clean inverted square wave with 1.7 V of hysteresis.",
+  "sim": {"dt":0.000001,"speed":0.0003333333333333333,"vRange":6,"simulate":{"stop":0.004,"maxStep":0.000002}},
+  "parts": [
+    {"id":"VCC","type":"vdc","pins":[[8,13],[8,17]],"p":{"v":5}},
+    {"id":"V1","type":"vsin","pins":[[8,27],[8,31]],"p":{"amp":1.8,"freq":1000,"offset":2.5}},
+    {"id":"V2","type":"vsin","pins":[[12,27],[12,31]],"p":{"amp":0.2,"freq":23000}},
+    {"id":"U1","type":"timer555","pins":[[15,21],[12,13],[20,15],[15,9],[17,21],[12,15],[12,17],[17,9]]},
+    {"id":"CC","type":"cap","pins":[[16,27],[16,31]],"p":{"c":1e-8}},
+    {"id":"GND1","type":"gnd","pins":[[8,17]]},
+    {"id":"GND2","type":"gnd","pins":[[8,31]]},
+    {"id":"GND3","type":"gnd","pins":[[15,21]]},
+    {"id":"GND4","type":"gnd","pins":[[16,31]]}
+  ],
+  "wires": [
+    [8,12,8,13], [15,8,15,9], [17,7,17,9], [20,15,21,15], [17,21,17,27], [16,27,17,27],
+    [8,27,10,27], [10,27,10,31], [10,31,12,31], [11,27,12,27], [11,17,11,27], [11,17,12,17],
+    [11,15,11,17], [11,15,12,15], [11,13,11,15], [11,13,12,13]
+  ],
+  "labels": [
+    {"name":"VCC","at":[8,12]},
+    {"name":"VCC","at":[15,8]},
+    {"name":"VCC","at":[17,7]},
+    {"name":"OUT","at":[21,15]},
+    {"name":"IN","at":[12,27]}
+  ],
+  "probes": [
+    {"label":"V in","kind":"v","at":[12,27]},
+    {"label":"V out","kind":"v","at":[20,15]}
+  ]
+}

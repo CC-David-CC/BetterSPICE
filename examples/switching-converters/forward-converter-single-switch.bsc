@@ -1,0 +1,48 @@
+{
+  "bsc": 1,
+  "name": "Single-switch forward converter with reset winding",
+  "category": "Switching converters",
+  "description": "During the on-time the transformer passes power straight to the output LC filter through D1; the tertiary winding and D3 return the magnetising energy to the 48 V input when M1 turns off, limiting the drain to twice Vin. Vout = D · n · Vin = 0.45 × 0.5 × 48 ≈ 11 V.",
+  "sim": {"dt":5e-8,"speed":0.0001,"vRange":100,"simulate":{"stop":0.001,"maxStep":1e-7}},
+  "parts": [
+    {"id":"V1","type":"vdc","pins":[[8,18],[8,22]],"p":{"v":48}},
+    {"id":"T1","type":"xfmr_multi","variant":"dual","pins":[[12,18],[12,22],[16,17],[16,19],[16,21],[16,23]],"p":{"lp":0.002,"ratio":0.5,"ratio2":1,"k":0.9995}},
+    {"id":"D3","type":"diode","pins":[[12,11],[16,11]],"p":{"is":0.00003,"n":1.1,"rs":0.03,"bv":100,"cj0":1e-10}},
+    {"id":"M1","type":"nmos","variant":"power","pins":[[15,29],[12,31],[15,33]],"p":{"vto":3,"kp":8,"lambda":0.01,"bodyDiode":1,"cgs":1.5e-9,"cgd":1.5e-10}},
+    {"id":"VG","type":"vpulse","pins":[[8,29],[8,33]],"p":{"v1":0,"v2":10,"delay":0,"width":0.0000045,"period":0.00001,"rise":2e-8,"fall":2e-8}},
+    {"id":"RN","type":"res","pins":[[20,11],[24,11]],"p":{"r":47}},
+    {"id":"CN","type":"cap","pins":[[28,9],[28,13]],"p":{"c":1e-9}},
+    {"id":"D1","type":"diode","pins":[[20,20],[24,20]],"p":{"is":0.00003,"n":1.1,"rs":0.03,"bv":100,"cj0":1e-10}},
+    {"id":"D2","type":"diode","pins":[[28,26],[28,30]],"p":{"is":0.00003,"n":1.1,"rs":0.03,"bv":100,"cj0":1e-10}},
+    {"id":"L1","type":"ind","pins":[[28,20],[32,20]],"p":{"l":0.0001,"dcr":0.02}},
+    {"id":"C1","type":"cap","pins":[[32,26],[32,30]],"p":{"c":0.0001,"esr":0.03}},
+    {"id":"RL","type":"res","pins":[[36,26],[36,30]],"p":{"r":5}},
+    {"id":"GND1","type":"gnd","pins":[[8,22]]},
+    {"id":"GND2","type":"gnd","pins":[[16,19]]},
+    {"id":"GND3","type":"gnd","pins":[[16,21]]},
+    {"id":"GND4","type":"gnd","pins":[[15,33]]},
+    {"id":"GND5","type":"gnd","pins":[[8,33]]},
+    {"id":"GND6","type":"gnd","pins":[[28,13]]},
+    {"id":"GND7","type":"gnd","pins":[[28,26]]},
+    {"id":"GND8","type":"gnd","pins":[[32,30]]},
+    {"id":"GND9","type":"gnd","pins":[[36,30]]}
+  ],
+  "wires": [
+    [11,31,12,31], [11,29,11,31], [8,29,11,29], [24,9,24,11], [24,9,28,9], [11,22,12,22],
+    [11,22,11,24], [11,24,15,24], [15,24,15,29], [32,20,32,26], [32,26,36,26], [16,17,20,17],
+    [20,17,20,20], [20,11,20,17], [24,20,26,20], [26,20,28,20], [26,20,26,30], [26,30,28,30],
+    [8,18,11,18], [11,18,12,18], [11,15,11,18], [11,15,16,15], [16,11,16,15], [16,23,18,23],
+    [18,9,18,23], [12,9,18,9], [12,9,12,11]
+  ],
+  "labels": [
+    {"name":"DRAIN","at":[12,22]},
+    {"name":"X","at":[24,20]},
+    {"name":"OUT","at":[32,20]}
+  ],
+  "probes": [
+    {"label":"V drain","kind":"v","at":[12,22]},
+    {"label":"V x","kind":"v","at":[24,20]},
+    {"label":"V out","kind":"v","at":[32,20]},
+    {"label":"I L1","kind":"i","part":"L1"}
+  ]
+}

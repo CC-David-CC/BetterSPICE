@@ -1,0 +1,34 @@
+{
+  "bsc": 1,
+  "name": "L-network impedance match, 50 Ω to 200 Ω at 10 MHz",
+  "category": "RF",
+  "description": "A series inductor (1.38 µH) and a shunt capacitor (138 pF) transform the 200 Ω load to look like 50 Ω to the source (Q = 1.73). The upper circuit connects source and load directly and delivers 1.6 V peak to the load; the matched network delivers 2 V: the load receives the maximum available power (a 25 % gain over the mismatch).",
+  "sim": {"dt":2e-9,"speed":1e-7,"vRange":2.5,"simulate":{"stop":0.0000012,"maxStep":4e-9},"ac":{"source":"V1","fStart":1000000,"fStop":100000000,"ppd":20}},
+  "parts": [
+    {"id":"V1","type":"vsin","pins":[[10,15],[10,19]],"p":{"amp":2,"freq":10000000}},
+    {"id":"RS","type":"res","pins":[[8,9],[12,9]],"p":{"r":50}},
+    {"id":"RLD","type":"res","pins":[[18,15],[18,19]],"p":{"r":200}},
+    {"id":"RS2","type":"res","pins":[[8,25],[12,25]],"p":{"r":50}},
+    {"id":"L1","type":"ind","pins":[[16,25],[20,25]],"p":{"l":0.000001378}},
+    {"id":"C1","type":"cap","pins":[[18,31],[18,35]],"p":{"c":1.378e-10}},
+    {"id":"RLM","type":"res","pins":[[22,31],[22,35]],"p":{"r":200}},
+    {"id":"GND1","type":"gnd","pins":[[10,19]]},
+    {"id":"GND2","type":"gnd","pins":[[18,19]]},
+    {"id":"GND3","type":"gnd","pins":[[18,35]]},
+    {"id":"GND4","type":"gnd","pins":[[22,35]]}
+  ],
+  "wires": [
+    [12,25,16,25], [20,25,20,31], [18,31,20,31], [20,31,22,31], [12,9,18,9], [18,9,18,15],
+    [8,15,10,15], [8,9,8,15], [8,15,8,25]
+  ],
+  "labels": [
+    {"name":"SOURCE","at":[10,15]},
+    {"name":"LOAD_DIRECT","at":[12,9]},
+    {"name":"LOAD_MATCHED","at":[20,25]}
+  ],
+  "probes": [
+    {"label":"V source","kind":"v","at":[10,15]},
+    {"label":"V load direct","kind":"v","at":[12,9]},
+    {"label":"V load matched","kind":"v","at":[20,25]}
+  ]
+}

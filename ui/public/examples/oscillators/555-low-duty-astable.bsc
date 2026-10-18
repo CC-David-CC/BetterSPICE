@@ -1,0 +1,38 @@
+{
+  "bsc": 1,
+  "name": "555 astable with diode: duty cycle below 50 %",
+  "category": "Oscillators",
+  "description": "A diode across R_B lets C charge through R_A only (1 kΩ) and discharge through R_B (10 kΩ) alone: high time 0.69·R_A·C ≈ 7 µs, low time 0.69·R_B·C ≈ 69 µs, giving about 9 % duty at 13 kHz, impossible with the plain astable.",
+  "sim": {"dt":2e-7,"speed":0.00005,"vRange":6,"simulate":{"stop":0.0005,"maxStep":4e-7}},
+  "parts": [
+    {"id":"VCC","type":"vdc","pins":[[8,13],[8,17]],"p":{"v":5}},
+    {"id":"U1","type":"timer555","pins":[[23,21],[20,13],[28,15],[23,9],[25,21],[20,15],[20,17],[25,9]]},
+    {"id":"CC","type":"cap","pins":[[24,27],[24,31]],"p":{"c":1e-8}},
+    {"id":"RA","type":"res","pins":[[14,13],[14,17]],"p":{"r":1000}},
+    {"id":"RB","type":"res","pins":[[12,23],[16,23]],"p":{"r":10000}},
+    {"id":"D1","type":"diode","pins":[[12,29],[16,29]],"p":{"is":2.52e-9,"n":1.752,"rs":0.568,"bv":100,"cj0":4e-12}},
+    {"id":"CT1","type":"cap","pins":[[8,23],[8,27]],"p":{"c":1e-8}},
+    {"id":"GND1","type":"gnd","pins":[[8,17]]},
+    {"id":"GND2","type":"gnd","pins":[[23,21]]},
+    {"id":"GND3","type":"gnd","pins":[[24,31]]},
+    {"id":"GND4","type":"gnd","pins":[[8,27]]}
+  ],
+  "wires": [
+    [8,12,8,13], [23,8,23,9], [25,7,25,9], [14,12,14,13], [28,15,29,15], [25,21,25,27],
+    [24,27,25,27], [14,17,20,17], [12,17,14,17], [12,17,12,23], [12,23,12,29], [19,13,20,13],
+    [19,13,19,15], [19,15,20,15], [16,15,19,15], [16,15,16,23], [16,23,16,29], [16,29,16,31],
+    [10,31,16,31], [10,23,10,31], [8,23,10,23]
+  ],
+  "labels": [
+    {"name":"VCC","at":[8,12]},
+    {"name":"VCC","at":[23,8]},
+    {"name":"VCC","at":[25,7]},
+    {"name":"VCC","at":[14,12]},
+    {"name":"OUT","at":[29,15]},
+    {"name":"CAP","at":[20,13]}
+  ],
+  "probes": [
+    {"label":"V cap","kind":"v","at":[20,13]},
+    {"label":"V out","kind":"v","at":[28,15]}
+  ]
+}

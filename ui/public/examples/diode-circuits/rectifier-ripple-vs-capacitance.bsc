@@ -1,0 +1,41 @@
+{
+  "bsc": 1,
+  "name": "Ripple versus reservoir capacitance",
+  "category": "Diode circuits",
+  "description": "Three identical half-wave rectifiers (12 V, 50 Hz, 220 Ω load) with 100 µF, 470 µF and 2200 µF reservoirs. Ripple is ΔV ≈ I/(f·C): about 5 V, 1 V and 0.2 V.",
+  "sim": {"dt":0.0001,"speed":0.012499999999999999,"vRange":14,"simulate":{"stop":0.15,"maxStep":0.0002}},
+  "parts": [
+    {"id":"V1","type":"vsin","pins":[[8,9],[8,13]],"p":{"amp":12,"freq":50}},
+    {"id":"DA","type":"diode","pins":[[12,11],[16,11]],"p":{"is":7e-9,"n":1.98,"rs":0.042,"bv":1000,"cj0":2.6e-11}},
+    {"id":"CA","type":"cap","pins":[[20,9],[20,13]],"p":{"c":0.0001}},
+    {"id":"RA","type":"res","pins":[[24,9],[24,13]],"p":{"r":220}},
+    {"id":"DB","type":"diode","pins":[[12,17],[16,17]],"p":{"is":7e-9,"n":1.98,"rs":0.042,"bv":1000,"cj0":2.6e-11}},
+    {"id":"CB","type":"cap","pins":[[20,19],[20,23]],"p":{"c":0.00047}},
+    {"id":"RB","type":"res","pins":[[24,19],[24,23]],"p":{"r":220}},
+    {"id":"DC","type":"diode","pins":[[12,23],[16,23]],"p":{"is":7e-9,"n":1.98,"rs":0.042,"bv":1000,"cj0":2.6e-11}},
+    {"id":"CC","type":"cap","pins":[[20,29],[20,33]],"p":{"c":0.0022}},
+    {"id":"RC","type":"res","pins":[[24,29],[24,33]],"p":{"r":220}},
+    {"id":"GND1","type":"gnd","pins":[[8,13]]},
+    {"id":"GND2","type":"gnd","pins":[[20,13]]},
+    {"id":"GND3","type":"gnd","pins":[[24,13]]},
+    {"id":"GND4","type":"gnd","pins":[[20,23]]},
+    {"id":"GND5","type":"gnd","pins":[[24,23]]},
+    {"id":"GND6","type":"gnd","pins":[[20,33]]},
+    {"id":"GND7","type":"gnd","pins":[[24,33]]}
+  ],
+  "wires": [
+    [16,9,16,11], [16,9,20,9], [20,9,24,9], [16,17,16,19], [16,19,20,19], [20,19,24,19],
+    [16,23,16,29], [16,29,20,29], [20,29,24,29], [8,9,12,9], [12,9,12,11], [12,11,12,17],
+    [12,17,12,23]
+  ],
+  "labels": [
+    {"name":"N100_F","at":[16,11]},
+    {"name":"N470_F","at":[16,17]},
+    {"name":"N2_2MF","at":[16,23]}
+  ],
+  "probes": [
+    {"label":"V 100µF","kind":"v","at":[16,11]},
+    {"label":"V 470µF","kind":"v","at":[16,17]},
+    {"label":"V 2.2mF","kind":"v","at":[16,23]}
+  ]
+}

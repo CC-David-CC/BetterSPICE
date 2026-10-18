@@ -1,0 +1,58 @@
+{
+  "bsc": 1,
+  "name": "Phase-shifted full-bridge converter",
+  "category": "Switching converters",
+  "description": "Both legs switch at 50 % duty; the right leg lags the left by 54°, and power flows only while diagonal switches overlap, so the phase shift is the control variable. The primary voltage (PA − PB) is a quasi-square wave with zero intervals; a rectifier and LC filter on the secondary give about 9 V.",
+  "sim": {"dt":5e-8,"speed":0.00012,"vRange":60,"simulate":{"stop":0.0012,"maxStep":1e-7}},
+  "parts": [
+    {"id":"V1","type":"vdc","pins":[[8,19],[8,23]],"p":{"v":48}},
+    {"id":"MA","type":"nmos","variant":"power","pins":[[15,9],[12,11],[15,13]],"p":{"vto":3,"kp":8,"lambda":0.01,"bodyDiode":1,"cgs":1.5e-9,"cgd":1.5e-10}},
+    {"id":"VGA","type":"vpulse","pins":[[8,9],[8,13]],"p":{"v1":0,"v2":12,"delay":0,"width":0.000009,"period":0.00002,"rise":2e-8,"fall":2e-8}},
+    {"id":"MB","type":"nmos","variant":"power","pins":[[15,29],[12,31],[15,33]],"p":{"vto":3,"kp":8,"lambda":0.01,"bodyDiode":1,"cgs":1.5e-9,"cgd":1.5e-10}},
+    {"id":"VGB","type":"vpulse","pins":[[8,29],[8,33]],"p":{"v1":0,"v2":12,"delay":0.00001,"width":0.000009,"period":0.00002,"rise":2e-8,"fall":2e-8}},
+    {"id":"MC","type":"nmos","variant":"power","pins":[[24,9],[21,11],[24,13]],"p":{"vto":3,"kp":8,"lambda":0.01,"bodyDiode":1,"cgs":1.5e-9,"cgd":1.5e-10}},
+    {"id":"VGC","type":"vpulse","pins":[[23,19],[23,23]],"p":{"v1":0,"v2":12,"delay":0.000003,"width":0.000009,"period":0.00002,"rise":2e-8,"fall":2e-8}},
+    {"id":"MD","type":"nmos","variant":"power","pins":[[24,29],[21,31],[24,33]],"p":{"vto":3,"kp":8,"lambda":0.01,"bodyDiode":1,"cgs":1.5e-9,"cgd":1.5e-10}},
+    {"id":"VGD","type":"vpulse","pins":[[23,39],[23,43]],"p":{"v1":0,"v2":12,"delay":0.000013000000000000001,"width":0.000009,"period":0.00002,"rise":2e-8,"fall":2e-8}},
+    {"id":"LK","type":"ind","pins":[[30,11],[34,11]],"p":{"l":0.000005}},
+    {"id":"T1","type":"xfmr","pins":[[30,19],[30,23],[34,19],[34,23]],"p":{"lp":0.001,"ratio":1,"k":0.999}},
+    {"id":"D1","type":"diode","pins":[[38,11],[42,11]],"p":{"is":0.00003,"n":1.1,"rs":0.03,"bv":100,"cj0":1e-10}},
+    {"id":"D2","type":"diode","pins":[[38,27],[42,27]],"p":{"is":0.00003,"n":1.1,"rs":0.03,"bv":100,"cj0":1e-10}},
+    {"id":"D3","type":"diode","pins":[[40,17],[40,21]],"p":{"is":0.00003,"n":1.1,"rs":0.03,"bv":100,"cj0":1e-10}},
+    {"id":"D4","type":"diode","pins":[[44,17],[44,21]],"p":{"is":0.00003,"n":1.1,"rs":0.03,"bv":100,"cj0":1e-10}},
+    {"id":"L1","type":"ind","pins":[[46,11],[50,11]],"p":{"l":0.000047,"dcr":0.02}},
+    {"id":"C1","type":"cap","pins":[[48,19],[48,23]],"p":{"c":0.0001,"esr":0.03}},
+    {"id":"RL","type":"res","pins":[[52,19],[52,23]],"p":{"r":10}},
+    {"id":"GND1","type":"gnd","pins":[[8,23]]},
+    {"id":"GND2","type":"gnd","pins":[[15,33]]},
+    {"id":"GND3","type":"gnd","pins":[[8,33]]},
+    {"id":"GND4","type":"gnd","pins":[[24,33]]},
+    {"id":"GND5","type":"gnd","pins":[[23,43]]},
+    {"id":"GND6","type":"gnd","pins":[[40,17]]},
+    {"id":"GND7","type":"gnd","pins":[[44,17]]},
+    {"id":"GND8","type":"gnd","pins":[[48,23]]},
+    {"id":"GND9","type":"gnd","pins":[[52,23]]}
+  ],
+  "wires": [
+    [11,11,12,11], [11,9,11,11], [8,9,11,9], [11,31,12,31], [11,29,11,31], [8,29,11,29],
+    [20,11,21,11], [20,11,20,19], [20,19,23,19], [20,31,21,31], [20,31,20,39], [20,39,23,39],
+    [34,11,34,13], [30,13,34,13], [30,13,30,19], [50,11,50,19], [48,19,50,19], [50,19,52,19],
+    [34,19,35,19], [35,19,35,21], [35,21,38,21], [38,21,40,21], [38,11,38,21], [34,23,34,27],
+    [34,27,38,27], [34,23,44,23], [44,21,44,23], [42,11,46,11], [46,11,46,27], [42,27,46,27],
+    [24,13,24,14], [24,14,25,14], [25,14,25,23], [23,23,24,23], [24,23,25,23], [25,23,30,23],
+    [24,23,24,29], [8,19,17,19], [17,8,17,19], [15,8,17,8], [15,8,15,9], [17,8,24,8],
+    [24,8,24,9], [15,13,15,14], [8,14,15,14], [8,13,8,14], [6,14,8,14], [6,14,6,26],
+    [6,26,15,26], [15,26,15,29], [6,7,6,14], [6,7,30,7], [30,7,30,11]
+  ],
+  "labels": [
+    {"name":"LEFT_LEG","at":[15,13]},
+    {"name":"RIGHT_LEG","at":[24,13]},
+    {"name":"OUT","at":[50,11]}
+  ],
+  "probes": [
+    {"label":"V left leg","kind":"v","at":[15,13]},
+    {"label":"V right leg","kind":"v","at":[24,13]},
+    {"label":"V out","kind":"v","at":[50,11]},
+    {"label":"I leakage","kind":"i","part":"LK"}
+  ]
+}

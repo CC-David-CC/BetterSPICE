@@ -1,0 +1,40 @@
+{
+  "bsc": 1,
+  "name": "555 VCO: frequency modulation through the control pin",
+  "category": "Oscillators",
+  "description": "Driving the control pin (pin 5) moves the 555's comparator thresholds from the usual 2/3 and 1/3 of VCC, so the astable frequency follows the voltage there. A 50 Hz sine of ±2 V around 8 V swings the 3.9 kHz output by roughly ±30 % (frequency modulation).",
+  "sim": {"dt":2e-7,"speed":0.004,"vRange":13,"simulate":{"stop":0.04,"maxStep":4e-7}},
+  "parts": [
+    {"id":"VCC","type":"vdc","pins":[[8,13],[8,17]],"p":{"v":12}},
+    {"id":"VB","type":"vdc","pins":[[8,33],[8,37]],"p":{"v":8}},
+    {"id":"VM","type":"vsin","pins":[[14,33],[14,37]],"p":{"amp":2,"freq":50}},
+    {"id":"U1","type":"timer555","pins":[[23,21],[20,13],[28,15],[23,9],[25,21],[20,15],[20,17],[25,9]]},
+    {"id":"RA","type":"res","pins":[[14,13],[14,17]],"p":{"r":10000}},
+    {"id":"RB","type":"res","pins":[[12,23],[16,23]],"p":{"r":10000}},
+    {"id":"CT","type":"cap","pins":[[8,23],[8,27]],"p":{"c":1e-8}},
+    {"id":"GND1","type":"gnd","pins":[[8,17]]},
+    {"id":"GND2","type":"gnd","pins":[[8,37]]},
+    {"id":"GND3","type":"gnd","pins":[[23,21]]},
+    {"id":"GND4","type":"gnd","pins":[[8,27]]}
+  ],
+  "wires": [
+    [8,12,8,13], [23,8,23,9], [25,7,25,9], [14,12,14,13], [28,15,29,15], [8,33,10,33],
+    [10,33,10,37], [10,37,14,37], [14,17,20,17], [12,17,14,17], [12,17,12,23], [19,13,20,13],
+    [19,13,19,15], [19,15,20,15], [16,15,19,15], [16,15,16,23], [16,23,16,25], [10,25,16,25],
+    [10,23,10,25], [8,23,10,23], [14,33,25,33], [25,21,25,33]
+  ],
+  "labels": [
+    {"name":"VCC","at":[8,12]},
+    {"name":"VCC","at":[23,8]},
+    {"name":"VCC","at":[25,7]},
+    {"name":"VCC","at":[14,12]},
+    {"name":"OUT","at":[29,15]},
+    {"name":"CAP","at":[20,13]},
+    {"name":"CONTROL","at":[14,33]}
+  ],
+  "probes": [
+    {"label":"V out","kind":"v","at":[28,15]},
+    {"label":"V cap","kind":"v","at":[20,13]},
+    {"label":"V control","kind":"v","at":[14,33]}
+  ]
+}

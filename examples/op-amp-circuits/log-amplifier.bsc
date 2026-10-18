@@ -1,0 +1,27 @@
+{
+  "bsc": 1,
+  "name": "Logarithmic amplifier",
+  "category": "Op-amp circuits",
+  "description": "A diode in the feedback path of an inverting amplifier makes the output proportional to −ln(Vin): equal input ratios (a decade) give equal output steps of about 0.1 V. The input ramps from 0.01 V to 10 V.",
+  "sim": {"dt":0.000005,"speed":0.0008333333333333334,"vRange":1.5,"simulate":{"stop":0.01,"maxStep":0.00001}},
+  "parts": [
+    {"id":"V1","type":"vfunc","pins":[[8,16],[8,20]],"p":{"wave":"sawtooth","freq":100,"vpp":9.98,"levels":"custom","offset":5}},
+    {"id":"R1","type":"res","pins":[[12,18],[16,18]],"p":{"r":10000}},
+    {"id":"U1","type":"opamp","variant":"3pin","pins":[[20,19],[20,17],[26,18]],"p":{"gain":1000000,"gbw":10000000,"slew":10000000,"rail":0,"rout":10}},
+    {"id":"D1","type":"diode","pins":[[21,9],[25,9]],"p":{"is":2.52e-9,"n":1.752,"rs":0.568,"bv":100,"cj0":4e-12}},
+    {"id":"GND1","type":"gnd","pins":[[8,20]]},
+    {"id":"GND2","type":"gnd","pins":[[20,19]]}
+  ],
+  "wires": [
+    [8,16,12,16], [12,16,12,18], [26,18,27,18], [27,9,27,18], [25,9,27,9], [16,17,16,18],
+    [16,17,19,17], [19,17,20,17], [19,9,19,17], [19,9,21,9]
+  ],
+  "labels": [
+    {"name":"IN","at":[8,16]},
+    {"name":"OUT","at":[26,18]}
+  ],
+  "probes": [
+    {"label":"V in","kind":"v","at":[8,16]},
+    {"label":"V out","kind":"v","at":[26,18]}
+  ]
+}

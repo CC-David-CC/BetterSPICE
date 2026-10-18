@@ -1,0 +1,45 @@
+{
+  "bsc": 1,
+  "name": "Colpitts oscillator (common-base BJT, 1 MHz)",
+  "category": "Oscillators",
+  "description": "The tank L1 (10 µH) with the series pair C1 = C2 = 5.1 nF resonates at 1 MHz; the C1/C2 divider feeds part of the collector swing back to the emitter of a common-base stage. The turn-on step of the supply starts it, the amplitude grows over a few tens of cycles and is limited by the transistor.",
+  "sim": {"dt":5e-9,"speed":0.00001,"vRange":22,"simulate":{"stop":0.00006,"maxStep":1e-8}},
+  "parts": [
+    {"id":"VCC","type":"vpulse","pins":[[8,19],[8,23]],"p":{"v1":0,"v2":9,"rise":0.000001,"fall":0.000001,"width":10,"period":20}},
+    {"id":"R1","type":"res","pins":[[12,9],[12,13]],"p":{"r":47000}},
+    {"id":"R2","type":"res","pins":[[12,19],[12,23]],"p":{"r":15000}},
+    {"id":"CB","type":"cap","pins":[[16,19],[16,23]],"p":{"c":2.2e-9}},
+    {"id":"Q1","type":"npn","pins":[[23,19],[20,21],[23,23]],"p":{"is":6.734e-15,"bf":200,"br":0.7371,"vaf":74,"cje":4.5e-12,"cjc":3.6e-12}},
+    {"id":"L1","type":"ind","pins":[[22,9],[22,13]],"p":{"l":0.00001}},
+    {"id":"C1","type":"cap","pins":[[28,17],[32,17]],"p":{"c":5.1e-9}},
+    {"id":"C2","type":"cap","pins":[[30,29],[30,33]],"p":{"c":5.1e-9}},
+    {"id":"RE","type":"res","pins":[[22,29],[22,33]],"p":{"r":1000}},
+    {"id":"CO","type":"cap","pins":[[28,11],[32,11]],"p":{"c":1e-10}},
+    {"id":"RL","type":"res","pins":[[36,9],[36,13]],"p":{"r":100000}},
+    {"id":"GND1","type":"gnd","pins":[[8,23]]},
+    {"id":"GND2","type":"gnd","pins":[[12,23]]},
+    {"id":"GND3","type":"gnd","pins":[[16,23]]},
+    {"id":"GND4","type":"gnd","pins":[[30,33]]},
+    {"id":"GND5","type":"gnd","pins":[[22,33]]},
+    {"id":"GND6","type":"gnd","pins":[[36,13]]}
+  ],
+  "wires": [
+    [8,18,8,19], [12,8,12,9], [22,8,22,9], [32,9,32,11], [32,9,36,9], [23,13,23,17],
+    [23,17,23,19], [22,13,23,13], [23,17,28,17], [28,11,28,17], [12,13,12,19], [12,19,16,19],
+    [16,19,18,19], [18,19,18,21], [18,21,20,21], [23,23,23,29], [22,29,23,29], [23,29,30,29],
+    [30,29,32,29], [32,17,32,29]
+  ],
+  "labels": [
+    {"name":"VCC","at":[8,18]},
+    {"name":"VCC","at":[12,8]},
+    {"name":"VCC","at":[22,8]},
+    {"name":"COLLECTOR","at":[23,19]},
+    {"name":"EMITTER","at":[23,23]},
+    {"name":"OUT","at":[32,11]}
+  ],
+  "probes": [
+    {"label":"V collector","kind":"v","at":[23,19]},
+    {"label":"V emitter","kind":"v","at":[23,23]},
+    {"label":"V out","kind":"v","at":[32,11]}
+  ]
+}

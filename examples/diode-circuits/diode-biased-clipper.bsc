@@ -1,0 +1,32 @@
+{
+  "bsc": 1,
+  "name": "Biased diode clipper (+3 V / -2 V)",
+  "category": "Diode circuits",
+  "description": "D1 conducts above 3.7 V (bias battery plus a diode drop) and D2 below −2.7 V, so a 10 V-peak sine is flattened asymmetrically at the two levels. Change the bias sources to move the clip points.",
+  "sim": {"dt":0.000002,"speed":0.0003333333333333333,"vRange":12,"simulate":{"stop":0.004,"maxStep":0.000004}},
+  "parts": [
+    {"id":"V1","type":"vsin","pins":[[8,19],[8,23]],"p":{"amp":10,"freq":1000}},
+    {"id":"R1","type":"res","pins":[[12,21],[16,21]],"p":{"r":1000}},
+    {"id":"D1","type":"diode","pins":[[12,11],[16,11]],"p":{"is":2.52e-9,"n":1.752,"rs":0.568,"bv":100,"cj0":4e-12}},
+    {"id":"B1","type":"vdc","pins":[[20,9],[20,13]],"p":{"v":3}},
+    {"id":"D2","type":"diode","pins":[[12,31],[16,31]],"p":{"is":2.52e-9,"n":1.752,"rs":0.568,"bv":100,"cj0":4e-12}},
+    {"id":"B2","type":"vdc","pins":[[20,29],[20,33]],"p":{"v":2}},
+    {"id":"RL","type":"res","pins":[[20,19],[20,23]],"p":{"r":100000}},
+    {"id":"GND1","type":"gnd","pins":[[8,23]]},
+    {"id":"GND2","type":"gnd","pins":[[20,13]]},
+    {"id":"GND3","type":"gnd","pins":[[20,29]]},
+    {"id":"GND4","type":"gnd","pins":[[20,23]]}
+  ],
+  "wires": [
+    [8,19,12,19], [12,19,12,21], [16,9,16,11], [16,9,20,9], [12,31,12,33], [12,33,20,33],
+    [16,19,16,21], [16,19,20,19], [16,21,16,31], [16,18,16,19], [12,18,16,18], [12,11,12,18]
+  ],
+  "labels": [
+    {"name":"IN","at":[8,19]},
+    {"name":"OUT","at":[16,21]}
+  ],
+  "probes": [
+    {"label":"V in","kind":"v","at":[8,19]},
+    {"label":"V out","kind":"v","at":[16,21]}
+  ]
+}

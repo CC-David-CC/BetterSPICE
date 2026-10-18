@@ -1,0 +1,45 @@
+{
+  "bsc": 1,
+  "name": "Class A amplifier with choke load",
+  "category": "Transistor amplifiers",
+  "description": "A 100 mH choke feeds the collector of a single transistor biased at about 20 mA. The choke carries the DC and, since its current cannot change instantly, lets the collector swing above the 12 V rail as well as below it (here from 8 V to nearly 14 V for a 50 mV input; the theoretical limit is 2 VCC), which a resistor load cannot do.",
+  "sim": {"dt":0.000002,"speed":0.0003333333333333333,"vRange":26,"simulate":{"stop":0.004,"maxStep":0.000004}},
+  "parts": [
+    {"id":"VCC","type":"vdc","pins":[[8,29],[8,33]],"p":{"v":12}},
+    {"id":"V1","type":"vsin","pins":[[8,9],[8,13]],"p":{"amp":0.05,"freq":1000}},
+    {"id":"CIN","type":"cap","pins":[[10,19],[14,19]],"p":{"c":0.00001}},
+    {"id":"R1","type":"res","pins":[[12,9],[12,13]],"p":{"r":4700}},
+    {"id":"R2","type":"res","pins":[[12,29],[12,33]],"p":{"r":820}},
+    {"id":"Q1","type":"npn","pins":[[21,19],[18,21],[21,23]],"p":{"is":6.734e-15,"bf":100,"br":0.7371,"vaf":74,"cje":4.5e-12,"cjc":3.6e-12}},
+    {"id":"L1","type":"ind","pins":[[20,9],[20,13]],"p":{"l":0.1,"dcr":2}},
+    {"id":"RE","type":"res","pins":[[20,29],[20,33]],"p":{"r":47}},
+    {"id":"CE","type":"cap","pins":[[24,29],[24,33]],"p":{"c":0.00047}},
+    {"id":"COUT","type":"cap","pins":[[26,21],[30,21]],"p":{"c":0.000047}},
+    {"id":"RL","type":"res","pins":[[28,29],[28,33]],"p":{"r":100}},
+    {"id":"GND1","type":"gnd","pins":[[8,33]]},
+    {"id":"GND2","type":"gnd","pins":[[8,13]]},
+    {"id":"GND3","type":"gnd","pins":[[12,33]]},
+    {"id":"GND4","type":"gnd","pins":[[20,33]]},
+    {"id":"GND5","type":"gnd","pins":[[24,33]]},
+    {"id":"GND6","type":"gnd","pins":[[28,33]]}
+  ],
+  "wires": [
+    [8,28,8,29], [12,8,12,9], [20,8,20,9], [21,23,21,29], [20,29,21,29], [21,29,24,29],
+    [30,21,30,29], [28,29,30,29], [8,9,10,9], [10,9,10,19], [21,13,21,19], [20,13,21,13],
+    [21,19,26,19], [26,19,26,21], [14,19,14,21], [14,21,18,21], [14,13,14,19], [12,13,14,13],
+    [12,21,14,21], [12,21,12,29]
+  ],
+  "labels": [
+    {"name":"VCC","at":[8,28]},
+    {"name":"VCC","at":[12,8]},
+    {"name":"VCC","at":[20,8]},
+    {"name":"IN","at":[8,9]},
+    {"name":"COLLECTOR","at":[21,19]},
+    {"name":"OUT","at":[30,21]}
+  ],
+  "probes": [
+    {"label":"V in","kind":"v","at":[8,9]},
+    {"label":"V collector","kind":"v","at":[21,19]},
+    {"label":"V out","kind":"v","at":[30,21]}
+  ]
+}

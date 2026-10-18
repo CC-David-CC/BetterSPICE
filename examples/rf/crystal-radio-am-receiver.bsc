@@ -1,0 +1,45 @@
+{
+  "bsc": 1,
+  "name": "Crystal-radio style AM receiver (tuned LC, diode detector)",
+  "category": "RF",
+  "description": "The \"antenna\" is a 200 kHz carrier with two 5 kHz sidebands (together an AM wave with 50 % modulation, built from three series sources). L1 = 1 mH and C1 = 586 pF (plus the 47 pF antenna capacitor) tune to 200 kHz; D1 and C2 rectify and filter the carrier away, leaving the 5 kHz audio across R2, which a coupling capacitor passes to the earphone resistance.",
+  "sim": {"dt":5e-8,"speed":0.00008,"vRange":1.5,"simulate":{"stop":0.0008,"maxStep":1e-7}},
+  "parts": [
+    {"id":"V1","type":"vsin","pins":[[8,29],[8,33]],"p":{"amp":1,"freq":200000}},
+    {"id":"V2","type":"vsin","pins":[[8,19],[8,23]],"p":{"amp":0.25,"freq":195000}},
+    {"id":"V3","type":"vsin","pins":[[8,9],[8,13]],"p":{"amp":0.25,"freq":205000}},
+    {"id":"CA","type":"cap","pins":[[12,11],[16,11]],"p":{"c":4.7e-11}},
+    {"id":"L1","type":"ind","pins":[[14,19],[14,23]],"p":{"l":0.001}},
+    {"id":"C1","type":"cap","pins":[[18,19],[18,23]],"p":{"c":5.86e-10}},
+    {"id":"RQ","type":"res","pins":[[22,19],[22,23]],"p":{"r":200000}},
+    {"id":"D1","type":"diode","pins":[[20,11],[24,11]],"p":{"is":2e-7,"n":1.05,"rs":5,"bv":30,"cj0":1e-12}},
+    {"id":"C2","type":"cap","pins":[[30,19],[30,23]],"p":{"c":1e-9}},
+    {"id":"R2","type":"res","pins":[[34,19],[34,23]],"p":{"r":100000}},
+    {"id":"C3","type":"cap","pins":[[28,11],[32,11]],"p":{"c":1e-7}},
+    {"id":"R3","type":"res","pins":[[34,29],[34,33]],"p":{"r":8000}},
+    {"id":"GND1","type":"gnd","pins":[[8,33]]},
+    {"id":"GND2","type":"gnd","pins":[[14,23]]},
+    {"id":"GND3","type":"gnd","pins":[[18,23]]},
+    {"id":"GND4","type":"gnd","pins":[[22,23]]},
+    {"id":"GND5","type":"gnd","pins":[[30,23]]},
+    {"id":"GND6","type":"gnd","pins":[[34,23]]},
+    {"id":"GND7","type":"gnd","pins":[[34,33]]}
+  ],
+  "wires": [
+    [8,23,8,29], [8,13,8,19], [8,9,12,9], [12,9,12,11], [16,11,18,11], [18,11,20,11],
+    [18,11,18,19], [14,19,18,19], [18,19,22,19], [24,11,28,11], [28,11,28,19], [28,19,30,19],
+    [30,19,34,19], [32,11,36,11], [36,11,36,29], [34,29,36,29]
+  ],
+  "labels": [
+    {"name":"ANTENNA","at":[8,9]},
+    {"name":"TUNED","at":[16,11]},
+    {"name":"DETECTED","at":[24,11]},
+    {"name":"AUDIO","at":[32,11]}
+  ],
+  "probes": [
+    {"label":"V antenna","kind":"v","at":[8,9]},
+    {"label":"V tuned","kind":"v","at":[16,11]},
+    {"label":"V detected","kind":"v","at":[24,11]},
+    {"label":"V audio","kind":"v","at":[32,11]}
+  ]
+}

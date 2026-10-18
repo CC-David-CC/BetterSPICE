@@ -1,0 +1,30 @@
+{
+  "bsc": 1,
+  "name": "LM317 constant-current NiMH charger",
+  "category": "Batteries and charging",
+  "description": "An LM317 with R1 = 12.5 Ω forces 100 mA into a 2-cell NiMH pack (2.4 V nominal) regardless of its voltage: the cell voltage climbs as the 200 mAh pack charges (a 0.05 mAh model, so it fills in about a second), the current stays constant. A diode blocks reverse current when the supply is off.",
+  "sim": {"dt":0.002,"speed":0.1,"vRange":12,"simulate":{"stop":1.4,"maxStep":0.004}},
+  "parts": [
+    {"id":"V1","type":"vdc","pins":[[8,15],[8,19]],"p":{"v":9}},
+    {"id":"U1","type":"ldo","variant":"adj3","pins":[[17,20],[22,17],[12,17]],"p":{"vset":5,"vdo":2,"ilim":1.5,"vref":1.25,"iadj":0.00005}},
+    {"id":"R1","type":"res","pins":[[15,9],[19,9]],"p":{"r":12.5}},
+    {"id":"D1","type":"diode","pins":[[26,17],[30,17]],"p":{"is":7e-9,"n":1.98,"rs":0.042,"bv":1000,"cj0":2.6e-11}},
+    {"id":"B1","type":"battery","variant":"nimh","pins":[[28,23],[28,27]],"p":{"capacity_ah":0.00005,"soc":0.3,"cells":2,"r":0.2}},
+    {"id":"GND1","type":"gnd","pins":[[8,19]]},
+    {"id":"GND2","type":"gnd","pins":[[28,27]]}
+  ],
+  "wires": [
+    [8,15,10,15], [10,15,10,17], [10,17,12,17], [30,17,30,23], [28,23,30,23], [22,17,23,17],
+    [23,15,23,17], [15,15,23,15], [15,9,15,15], [17,20,17,21], [17,21,26,21], [26,17,26,21],
+    [26,9,26,17], [19,9,26,9]
+  ],
+  "labels": [
+    {"name":"IN","at":[8,15]},
+    {"name":"PACK","at":[30,17]}
+  ],
+  "probes": [
+    {"label":"V in","kind":"v","at":[8,15]},
+    {"label":"V pack","kind":"v","at":[30,17]},
+    {"label":"I charge","kind":"i","part":"R1"}
+  ]
+}

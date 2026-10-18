@@ -1,0 +1,35 @@
+{
+  "bsc": 1,
+  "name": "LC Chebyshev low-pass, 5th order, 0.5 dB ripple",
+  "category": "Filters",
+  "description": "Fifth-order 0.5 dB Chebyshev between 50 Ω ends with a 1 MHz ripple edge (C = 5.43 / 8.09 / 5.43 nF, L = 9.79 µH twice). Steeper than a Butterworth of the same order, at the price of passband ripple.",
+  "sim": {"dt":1e-9,"speed":0.0000016666666666666669,"vRange":1,"simulate":{"stop":0.00002,"maxStep":2e-9},"ac":{"source":"V1","fStart":100000,"fStop":100000000,"ppd":20}},
+  "parts": [
+    {"id":"V1","type":"vsin","pins":[[8,19],[8,23]],"p":{"amp":1,"freq":700000}},
+    {"id":"V2","type":"vsin","pins":[[8,9],[8,13]],"p":{"amp":0.5,"freq":3000000}},
+    {"id":"RS","type":"res","pins":[[12,21],[16,21]],"p":{"r":50}},
+    {"id":"C1","type":"cap","pins":[[14,27],[14,31]],"p":{"c":5.429730038523102e-9}},
+    {"id":"L2","type":"ind","pins":[[20,21],[24,21]],"p":{"l":0.000009784845901289727}},
+    {"id":"C3","type":"cap","pins":[[22,27],[22,31]],"p":{"c":8.087617588157755e-9}},
+    {"id":"L4","type":"ind","pins":[[28,21],[32,21]],"p":{"l":0.000009784845901289727}},
+    {"id":"C5","type":"cap","pins":[[30,27],[30,31]],"p":{"c":5.429730038523102e-9}},
+    {"id":"RL","type":"res","pins":[[34,27],[34,31]],"p":{"r":50}},
+    {"id":"GND1","type":"gnd","pins":[[8,23]]},
+    {"id":"GND2","type":"gnd","pins":[[14,31]]},
+    {"id":"GND3","type":"gnd","pins":[[22,31]]},
+    {"id":"GND4","type":"gnd","pins":[[30,31]]},
+    {"id":"GND5","type":"gnd","pins":[[34,31]]}
+  ],
+  "wires": [
+    [8,13,8,19], [32,21,32,27], [30,27,32,27], [32,27,34,27], [16,21,20,21], [16,21,16,27],
+    [14,27,16,27], [24,21,28,21], [24,21,24,27], [22,27,24,27], [8,9,12,9], [12,9,12,21]
+  ],
+  "labels": [
+    {"name":"IN","at":[16,21]},
+    {"name":"OUT","at":[32,21]}
+  ],
+  "probes": [
+    {"label":"V in","kind":"v","at":[16,21]},
+    {"label":"V out","kind":"v","at":[32,21]}
+  ]
+}

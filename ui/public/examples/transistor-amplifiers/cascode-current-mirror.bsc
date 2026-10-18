@@ -1,0 +1,38 @@
+{
+  "bsc": 1,
+  "name": "Cascode current mirror",
+  "category": "Transistor amplifiers",
+  "description": "Q3 and Q4 are stacked on the Q1/Q2 mirror and keep Q2's collector voltage nearly constant, so the output current ignores the Early effect: the 1 mA reference is copied within a fraction of a percent while the output terminal moves from 2 V to 14 V.",
+  "sim": {"dt":0.0001,"speed":0.002,"vRange":15,"simulate":{"stop":0.02,"maxStep":0.0002}},
+  "parts": [
+    {"id":"VCC","type":"vdc","pins":[[8,9],[8,13]],"p":{"v":15}},
+    {"id":"RREF","type":"res","pins":[[12,9],[12,13]],"p":{"r":13600}},
+    {"id":"Q3","type":"npn","pins":[[19,9],[16,11],[19,13]],"p":{"is":6.734e-15,"bf":200,"br":0.7371,"vaf":74,"cje":4.5e-12,"cjc":3.6e-12}},
+    {"id":"Q4","type":"npn","pins":[[27,9],[24,11],[27,13]],"p":{"is":6.734e-15,"bf":200,"br":0.7371,"vaf":74,"cje":4.5e-12,"cjc":3.6e-12}},
+    {"id":"Q1","type":"npn","pins":[[19,19],[16,21],[19,23]],"p":{"is":6.734e-15,"bf":200,"br":0.7371,"vaf":74,"cje":4.5e-12,"cjc":3.6e-12}},
+    {"id":"Q2","type":"npn","pins":[[27,19],[24,21],[27,23]],"p":{"is":6.734e-15,"bf":200,"br":0.7371,"vaf":74,"cje":4.5e-12,"cjc":3.6e-12}},
+    {"id":"V2","type":"vfunc","pins":[[32,19],[32,23]],"p":{"wave":"triangle","freq":100,"vpp":12,"levels":"custom","offset":8}},
+    {"id":"RL","type":"res","pins":[[32,9],[32,13]],"p":{"r":100}},
+    {"id":"GND1","type":"gnd","pins":[[8,13]]},
+    {"id":"GND2","type":"gnd","pins":[[19,23]]},
+    {"id":"GND3","type":"gnd","pins":[[27,23]]},
+    {"id":"GND4","type":"gnd","pins":[[32,23]]}
+  ],
+  "wires": [
+    [8,8,8,9], [12,8,12,9], [27,13,27,19], [27,9,28,9], [28,9,28,13], [28,13,32,13],
+    [32,19,34,19], [34,9,34,19], [32,9,34,9], [12,13,14,13], [14,11,14,13], [14,11,16,11],
+    [14,13,14,15], [14,15,20,15], [20,9,20,11], [20,11,20,15], [19,9,20,9], [20,11,24,11],
+    [19,13,19,18], [19,18,19,19], [15,18,19,18], [15,18,15,21], [15,21,16,21], [19,19,20,19],
+    [20,19,20,21], [20,21,24,21]
+  ],
+  "labels": [
+    {"name":"VCC","at":[8,8]},
+    {"name":"VCC","at":[12,8]},
+    {"name":"OUT_NODE","at":[27,9]}
+  ],
+  "probes": [
+    {"label":"V out node","kind":"v","at":[27,9]},
+    {"label":"I out","kind":"i","part":"RL"},
+    {"label":"I ref","kind":"i","part":"RREF"}
+  ]
+}

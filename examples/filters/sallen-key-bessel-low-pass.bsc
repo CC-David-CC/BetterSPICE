@@ -1,0 +1,30 @@
+{
+  "bsc": 1,
+  "name": "Sallen-Key Bessel low-pass, 1 kHz",
+  "category": "Filters",
+  "description": "A 2nd-order unity-gain Sallen-Key tuned for Bessel response (Q = 0.577, −3 dB at 1 kHz): R = 10 kΩ, C1 = 14.4 nF, C2 = 10.8 nF. It trades roll-off steepness for the flattest group delay: a square wave passes with almost no overshoot.",
+  "sim": {"dt":0.000005,"speed":0.0008333333333333334,"vRange":1,"simulate":{"stop":0.01,"maxStep":0.00001},"ac":{"source":"V1","fStart":10,"fStop":100000,"ppd":20}},
+  "parts": [
+    {"id":"V1","type":"vsquare","pins":[[8,13],[8,17]],"p":{"vlo":-0.5,"vhi":0.5,"freq":200}},
+    {"id":"Ka","type":"res","pins":[[12,15],[16,15]],"p":{"r":10000}},
+    {"id":"Kb","type":"res","pins":[[20,15],[24,15]],"p":{"r":10000}},
+    {"id":"Kc1","type":"cap","pins":[[20,9],[24,9]],"p":{"c":1.4428415302599116e-8}},
+    {"id":"Kc2","type":"cap","pins":[[22,21],[22,25]],"p":{"c":1.0823196120089729e-8}},
+    {"id":"UK","type":"opamp","variant":"3pin","pins":[[28,16],[28,14],[34,15]],"p":{"gain":1000000,"gbw":10000000,"slew":10000000,"rail":0,"rout":10}},
+    {"id":"GND1","type":"gnd","pins":[[8,17]]},
+    {"id":"GND2","type":"gnd","pins":[[22,25]]}
+  ],
+  "wires": [
+    [8,13,12,13], [12,13,12,15], [16,15,20,15], [20,9,20,15], [24,15,24,16], [24,16,28,16],
+    [24,16,24,21], [22,21,24,21], [24,9,24,12], [24,12,24,14], [24,14,28,14], [24,12,35,12],
+    [35,12,35,15], [34,15,35,15]
+  ],
+  "labels": [
+    {"name":"IN","at":[8,13]},
+    {"name":"OUT","at":[24,9]}
+  ],
+  "probes": [
+    {"label":"V in","kind":"v","at":[8,13]},
+    {"label":"V out","kind":"v","at":[24,9]}
+  ]
+}

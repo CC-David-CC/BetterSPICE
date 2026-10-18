@@ -1,0 +1,42 @@
+{
+  "bsc": 1,
+  "name": "Flyback with leakage inductance and RCD clamp",
+  "category": "Switching converters",
+  "description": "The transformer has 3 % leakage (k = 0.97): when M1 turns off the leakage energy drives the drain up in a spike. D2, C2 and R2 (the RCD clamp) absorb it and limit the drain to about Vin + reflected output + clamp voltage instead of a destructive overshoot.",
+  "sim": {"dt":5e-8,"speed":0.00008,"vRange":80,"simulate":{"stop":0.0008,"maxStep":1e-7}},
+  "parts": [
+    {"id":"V1","type":"vdc","pins":[[8,17],[8,21]],"p":{"v":24}},
+    {"id":"T1","type":"xfmr","pins":[[12,17],[12,21],[16,17],[16,21]],"p":{"lp":0.00005,"ratio":0.5,"k":0.97}},
+    {"id":"M1","type":"nmos","variant":"power","pins":[[15,27],[12,29],[15,31]],"p":{"vto":3,"kp":8,"lambda":0.01,"bodyDiode":1,"cgs":1.5e-9,"cgd":1.5e-10}},
+    {"id":"VG","type":"vpulse","pins":[[8,27],[8,31]],"p":{"v1":0,"v2":10,"delay":0,"width":0.000004000000000000001,"period":0.00001,"rise":2e-8,"fall":2e-8}},
+    {"id":"D2","type":"diode","pins":[[12,11],[16,11]],"p":{"is":0.00003,"n":1.1,"rs":0.03,"bv":100,"cj0":1e-10}},
+    {"id":"C2","type":"cap","pins":[[22,9],[22,13]],"p":{"c":1e-8}},
+    {"id":"R2","type":"res","pins":[[26,9],[26,13]],"p":{"r":1500}},
+    {"id":"D1","type":"diode","pins":[[20,19],[24,19]],"p":{"is":0.00003,"n":1.1,"rs":0.03,"bv":100,"cj0":1e-10}},
+    {"id":"C1","type":"cap","pins":[[22,25],[22,29]],"p":{"c":0.0001,"esr":0.03}},
+    {"id":"RL","type":"res","pins":[[26,25],[26,29]],"p":{"r":10}},
+    {"id":"GND1","type":"gnd","pins":[[8,21]]},
+    {"id":"GND2","type":"gnd","pins":[[16,17]]},
+    {"id":"GND3","type":"gnd","pins":[[15,31]]},
+    {"id":"GND4","type":"gnd","pins":[[8,31]]},
+    {"id":"GND5","type":"gnd","pins":[[22,29]]},
+    {"id":"GND6","type":"gnd","pins":[[26,29]]}
+  ],
+  "wires": [
+    [16,21,20,21], [20,19,20,21], [11,29,12,29], [11,27,11,29], [8,27,11,27], [24,19,24,25],
+    [22,25,24,25], [24,25,26,25], [16,9,16,11], [16,9,22,9], [22,9,26,9], [12,21,12,22],
+    [12,22,15,22], [15,22,15,27], [10,21,12,21], [10,11,10,21], [10,11,12,11], [8,17,12,17],
+    [12,13,12,17], [12,13,22,13], [22,13,26,13]
+  ],
+  "labels": [
+    {"name":"DRAIN","at":[12,21]},
+    {"name":"CLAMP","at":[16,11]},
+    {"name":"OUT","at":[24,19]}
+  ],
+  "probes": [
+    {"label":"V drain","kind":"v","at":[12,21]},
+    {"label":"V clamp","kind":"v","at":[16,11]},
+    {"label":"V out","kind":"v","at":[24,19]},
+    {"label":"I M1","kind":"i","part":"M1"}
+  ]
+}

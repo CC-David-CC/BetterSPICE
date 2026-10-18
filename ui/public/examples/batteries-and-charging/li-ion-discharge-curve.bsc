@@ -1,0 +1,23 @@
+{
+  "bsc": 1,
+  "name": "Li-ion cell discharge curve under constant load",
+  "category": "Batteries and charging",
+  "description": "A tiny 1 mAh Li-ion cell (4.2 V full) feeds a 100 Ω load: the terminal voltage follows the chemistry's open-circuit curve (the plateau near 3.7 V, then the knee below 3.4 V) minus the I·R drop; the state of charge is integrated from the current. Simulated time is compressed for viewing.",
+  "sim": {"dt":0.05,"speed":6,"vRange":4.5,"simulate":{"stop":80,"maxStep":0.1}},
+  "parts": [
+    {"id":"B1","type":"battery","variant":"liion","pins":[[8,9],[8,13]],"p":{"capacity_ah":0.001,"soc":1,"r":0.2}},
+    {"id":"RL","type":"res","pins":[[12,9],[12,13]],"p":{"r":100}},
+    {"id":"GND1","type":"gnd","pins":[[8,13]]},
+    {"id":"GND2","type":"gnd","pins":[[12,13]]}
+  ],
+  "wires": [
+    [8,9,12,9]
+  ],
+  "labels": [
+    {"name":"CELL","at":[8,9]}
+  ],
+  "probes": [
+    {"label":"V cell","kind":"v","at":[8,9]},
+    {"label":"I load","kind":"i","part":"RL"}
+  ]
+}

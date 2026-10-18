@@ -1,0 +1,28 @@
+{
+  "bsc": 1,
+  "name": "FM de-emphasis network (75 µs time constant)",
+  "category": "Filters",
+  "description": "An RC low-pass with τ = 75 µs (75 kΩ and 1 nF) has its corner at 2.1 kHz and rolls off the pre-emphasised treble of an FM broadcast. Tones at 1 kHz, 5 kHz and 15 kHz are attenuated by about 1, 8 and 17 dB respectively.",
+  "sim": {"dt":0.000002,"speed":0.0004,"vRange":2.5,"simulate":{"stop":0.004,"maxStep":0.000004},"ac":{"source":"V1","fStart":100,"fStop":100000,"ppd":20}},
+  "parts": [
+    {"id":"V1","type":"vsin","pins":[[10,35],[10,39]],"p":{"amp":0.5,"freq":1000}},
+    {"id":"V2","type":"vsin","pins":[[10,25],[10,29]],"p":{"amp":0.5,"freq":5000}},
+    {"id":"V3","type":"vsin","pins":[[10,9],[10,13]],"p":{"amp":0.5,"freq":15000}},
+    {"id":"R1","type":"res","pins":[[8,19],[12,19]],"p":{"r":75000}},
+    {"id":"C1","type":"cap","pins":[[14,25],[14,29]],"p":{"c":1e-9}},
+    {"id":"GND1","type":"gnd","pins":[[10,39]]},
+    {"id":"GND2","type":"gnd","pins":[[14,29]]}
+  ],
+  "wires": [
+    [10,29,10,35], [12,19,14,19], [14,19,14,25], [6,25,10,25], [6,13,6,25], [6,13,10,13],
+    [10,9,12,9], [12,9,12,15], [8,15,12,15], [8,15,8,19]
+  ],
+  "labels": [
+    {"name":"IN","at":[10,9]},
+    {"name":"OUT","at":[12,19]}
+  ],
+  "probes": [
+    {"label":"V in","kind":"v","at":[10,9]},
+    {"label":"V out","kind":"v","at":[12,19]}
+  ]
+}

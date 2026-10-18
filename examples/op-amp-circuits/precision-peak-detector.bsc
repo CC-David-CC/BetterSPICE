@@ -1,0 +1,30 @@
+{
+  "bsc": 1,
+  "name": "Precision peak detector",
+  "category": "Op-amp circuits",
+  "description": "The diode sits inside the feedback loop of A1, so it charges C1 to the true peak with no 0.6 V drop, even for 100 mV signals. A2 buffers the held voltage. The amplitude steps up and down as the 5 Hz modulation moves.",
+  "sim": {"dt":0.000005,"speed":0.03333333333333333,"vRange":0.8,"simulate":{"stop":0.4,"maxStep":0.00001}},
+  "parts": [
+    {"id":"V1","type":"vsin","pins":[[8,19],[8,23]],"p":{"amp":0.2,"freq":5}},
+    {"id":"V2","type":"vsin","pins":[[8,9],[8,13]],"p":{"amp":0.3,"freq":1000}},
+    {"id":"U1","type":"opamp","variant":"3pin","pins":[[12,22],[12,20],[18,21]],"p":{"gain":1000000,"gbw":10000000,"slew":10000000,"rail":0,"rout":10}},
+    {"id":"D1","type":"diode","pins":[[22,21],[26,21]],"p":{"is":2.52e-9,"n":1.752,"rs":0.568,"bv":100,"cj0":4e-12}},
+    {"id":"C1","type":"cap","pins":[[24,27],[24,31]],"p":{"c":1e-7}},
+    {"id":"R1","type":"res","pins":[[28,27],[28,31]],"p":{"r":2000000}},
+    {"id":"GND1","type":"gnd","pins":[[8,23]]},
+    {"id":"GND2","type":"gnd","pins":[[24,31]]},
+    {"id":"GND3","type":"gnd","pins":[[28,31]]}
+  ],
+  "wires": [
+    [18,21,22,21], [8,13,8,19], [8,9,10,9], [10,9,10,22], [10,22,12,22], [11,20,12,20],
+    [11,18,11,20], [11,18,26,18], [26,18,26,21], [26,21,26,27], [24,27,26,27], [26,27,28,27]
+  ],
+  "labels": [
+    {"name":"IN","at":[8,9]},
+    {"name":"PEAK","at":[12,20]}
+  ],
+  "probes": [
+    {"label":"V in","kind":"v","at":[8,9]},
+    {"label":"V peak","kind":"v","at":[12,20]}
+  ]
+}

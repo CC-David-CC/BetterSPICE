@@ -1,0 +1,30 @@
+{
+  "bsc": 1,
+  "name": "JFET constant-current regulator",
+  "category": "Transistor amplifiers",
+  "description": "A JFET with its gate tied to the source through RS (220 Ω) acts as a two-terminal current limiter: the current settles near 2.5 mA once the drain voltage exceeds the pinch-off region (about 2 V) and stays there while the supply sweeps from 0 to 15 V.",
+  "sim": {"dt":0.0001,"speed":0.002,"vRange":16,"simulate":{"stop":0.02,"maxStep":0.0002}},
+  "parts": [
+    {"id":"V1","type":"vfunc","pins":[[8,9],[8,13]],"p":{"wave":"triangle","freq":100,"vpp":15,"levels":"from0"}},
+    {"id":"RL","type":"res","pins":[[12,9],[12,13]],"p":{"r":1000}},
+    {"id":"J1","type":"njf","pins":[[19,9],[16,11],[19,13]],"p":{"vto":-2,"beta":0.0013,"lambda":0.002}},
+    {"id":"RS","type":"res","pins":[[18,19],[18,23]],"p":{"r":220}},
+    {"id":"GND1","type":"gnd","pins":[[8,13]]},
+    {"id":"GND2","type":"gnd","pins":[[16,11]]},
+    {"id":"GND3","type":"gnd","pins":[[18,23]]}
+  ],
+  "wires": [
+    [8,8,8,9], [12,8,12,9], [19,13,19,19], [18,19,19,19], [12,13,12,16], [6,16,12,16],
+    [6,7,6,16], [6,7,19,7], [19,7,19,9]
+  ],
+  "labels": [
+    {"name":"VCC","at":[8,8]},
+    {"name":"VCC","at":[12,8]},
+    {"name":"DRAIN","at":[12,13]}
+  ],
+  "probes": [
+    {"label":"V supply","kind":"v","at":[8,9]},
+    {"label":"V drain","kind":"v","at":[12,13]},
+    {"label":"I load","kind":"i","part":"RL"}
+  ]
+}

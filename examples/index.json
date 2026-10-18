@@ -64,6 +64,54 @@
     "file": "basics/potentiometer-dimmer.bsc"
   },
   {
+    "category": "Basics",
+    "family": "passives",
+    "slug": "rlc-damping-comparison",
+    "name": "Series RLC step response: overdamped, critical, underdamped",
+    "description": "The same 1 mH / 1 µF series circuit (ω0 = 31.6 krad/s, Z0 = 31.6 Ω) with three resistors: 100 Ω (overdamped, slow creep), 63 Ω (critically damped, fastest without overshoot) and 10 Ω (underdamped, rings at about 5 kHz and overshoots toward 1.7 V).",
+    "file": "basics/rlc-damping-comparison.bsc"
+  },
+  {
+    "category": "Basics",
+    "family": "passives",
+    "slug": "rc-integrator-differentiator-square-wave",
+    "name": "RC integrator and differentiator on a square wave",
+    "description": "The same 1 kHz square wave through two RC networks with τ = 5 ms (top: output across C, an integrator giving a nearly triangular ramp) and τ = 20 µs (bottom: output across R, a differentiator giving sharp spikes at each edge). Changing τ moves each between its \"ideal\" limit and a plain filter.",
+    "file": "basics/rc-integrator-differentiator-square-wave.bsc"
+  },
+  {
+    "category": "Basics",
+    "family": "passives",
+    "slug": "capacitor-charge-sharing",
+    "name": "Charge sharing between two capacitors",
+    "description": "C1 = 10 µF charged to 10 V is connected through a switch to an empty C2 = 10 µF at 1 ms. The voltage settles to 5 V on both: charge is conserved but half the stored energy (0.25 mJ) is lost in the switch and resistance, whatever their value.",
+    "file": "basics/capacitor-charge-sharing.bsc"
+  },
+  {
+    "category": "Basics",
+    "family": "passives",
+    "slug": "power-factor-correction-capacitor",
+    "name": "Power factor correction with a parallel capacitor",
+    "description": "A 120 V, 60 Hz inductive load (R = 20 Ω in series with 40 mH) draws 5.5 A at a lagging power factor of about 0.8. Adding a 120 µF capacitor in parallel supplies the reactive current locally, so the current from the source drops to about 4.4 A, in phase with the voltage. Compare I(source) with and without the capacitor (open the switch).",
+    "file": "basics/power-factor-correction-capacitor.bsc"
+  },
+  {
+    "category": "Basics",
+    "family": "passives",
+    "slug": "transformer-impedance-reflection",
+    "name": "Transformer turns ratio and impedance reflection",
+    "description": "A 1:3 step-up transformer (high-inductance, tightly coupled) drives a 900 Ω load from a 10 V, 1 kHz source through 100 Ω: the load voltage is about 3 × 10 V × 900 / (900 + 9·100) ≈ 15 V and the load looks like 900 / 9 = 100 Ω at the primary, so the source and reflected load split the 10 V in half.",
+    "file": "basics/transformer-impedance-reflection.bsc"
+  },
+  {
+    "category": "Basics",
+    "family": "passives",
+    "slug": "wheatstone-bridge-null-detector",
+    "name": "Wheatstone bridge: balanced and unbalanced",
+    "description": "Two bridges on the same 5 V supply, each two dividers whose midpoints feed a detector. Left: all four resistors are 1 kΩ, so the detector reads zero. Right: R4 is 1.2 kΩ, which unbalances the bridge and gives +0.23 V (the output grows almost linearly for small changes, which is why strain gauges and RTDs use a bridge).",
+    "file": "basics/wheatstone-bridge-null-detector.bsc"
+  },
+  {
     "category": "Filters",
     "family": "analog",
     "slug": "rc-low-pass",
@@ -118,6 +166,214 @@
     "name": "Sallen-Key high-pass, 100 Hz",
     "description": "Unity-gain Sallen-Key high-pass (C1 = C2 = 100 nF, R1 = 11.3 kΩ, R2 = 22.5 kΩ, Butterworth at 100 Hz) removes the 10 Hz drift under a 1 kHz signal.",
     "file": "filters/active-high-pass.bsc"
+  },
+  {
+    "category": "Filters",
+    "family": "analog",
+    "slug": "rl-low-pass",
+    "name": "RL low-pass, 10 kHz",
+    "description": "L1 in series, R1 across the output: fc = R/(2πL) = 10 kHz. The 100 kHz hash on the 1 kHz signal drops to a tenth while the signal passes; the inductor current stays smooth.",
+    "file": "filters/rl-low-pass.bsc"
+  },
+  {
+    "category": "Filters",
+    "family": "analog",
+    "slug": "rl-high-pass",
+    "name": "RL high-pass, 10 kHz",
+    "description": "R1 in series, L1 to ground: fc = R/(2πL) = 10 kHz. The inductor shorts the 1 kHz component to ground and passes the 100 kHz one.",
+    "file": "filters/rl-high-pass.bsc"
+  },
+  {
+    "category": "Filters",
+    "family": "analog",
+    "slug": "rc-ladder-3rd-order",
+    "name": "Three-stage RC ladder low-pass",
+    "description": "Three cascaded RC sections (1 kΩ / 100 nF) roll off at about −60 dB/decade. The 200 Hz tone passes with some loss, the 20 kHz tone is almost gone; compare with the single RC low-pass.",
+    "file": "filters/rc-ladder-3rd-order.bsc"
+  },
+  {
+    "category": "Filters",
+    "family": "analog",
+    "slug": "lc-butterworth-low-pass-3",
+    "name": "LC Butterworth low-pass, 3rd order, 1 MHz",
+    "description": "Doubly terminated 50 Ω π filter: C1 = C3 = 3.18 nF, L2 = 15.9 µH (g = 1, 2, 1). Flat to 1 MHz (−6 dB in the middle of a matched divider), then −60 dB/decade. 500 kHz passes, 5 MHz is removed.",
+    "file": "filters/lc-butterworth-low-pass-3.bsc"
+  },
+  {
+    "category": "Filters",
+    "family": "analog",
+    "slug": "lc-chebyshev-low-pass-5",
+    "name": "LC Chebyshev low-pass, 5th order, 0.5 dB ripple",
+    "description": "Fifth-order 0.5 dB Chebyshev between 50 Ω ends with a 1 MHz ripple edge (C = 5.43 / 8.09 / 5.43 nF, L = 9.79 µH twice). Steeper than a Butterworth of the same order, at the price of passband ripple.",
+    "file": "filters/lc-chebyshev-low-pass-5.bsc"
+  },
+  {
+    "category": "Filters",
+    "family": "analog",
+    "slug": "lc-high-pass-3",
+    "name": "LC high-pass, 3rd order, 1 MHz",
+    "description": "The Butterworth low-pass turned inside out: shunt inductors (7.96 µH) and a series capacitor (1.59 nF) between 50 Ω ends. 100 kHz is blocked, 5 MHz goes through.",
+    "file": "filters/lc-high-pass-3.bsc"
+  },
+  {
+    "category": "Filters",
+    "family": "analog",
+    "slug": "lc-double-tuned-band-pass",
+    "name": "Double-tuned band-pass, 1 MHz",
+    "description": "Two parallel LC tanks (10 µH / 2.53 nF, f0 = 1 MHz) coupled by a 100 pF capacitor, as in an IF stage. The coupling sets the bandwidth; the 1 MHz carrier passes while 300 kHz and 3 MHz are rejected.",
+    "file": "filters/lc-double-tuned-band-pass.bsc"
+  },
+  {
+    "category": "Filters",
+    "family": "analog",
+    "slug": "lc-wave-trap",
+    "name": "Series LC wave trap, 1 MHz notch",
+    "description": "A series LC branch (L1 = 10 µH, C1 = 2.53 nF) is a short at resonance, so it drains the 1 MHz interferer to ground through R1 while 100 kHz passes. Detune the trap by editing C1.",
+    "file": "filters/lc-wave-trap.bsc"
+  },
+  {
+    "category": "Filters",
+    "family": "analog",
+    "slug": "sallen-key-bessel-low-pass",
+    "name": "Sallen-Key Bessel low-pass, 1 kHz",
+    "description": "A 2nd-order unity-gain Sallen-Key tuned for Bessel response (Q = 0.577, −3 dB at 1 kHz): R = 10 kΩ, C1 = 14.4 nF, C2 = 10.8 nF. It trades roll-off steepness for the flattest group delay: a square wave passes with almost no overshoot.",
+    "file": "filters/sallen-key-bessel-low-pass.bsc"
+  },
+  {
+    "category": "Filters",
+    "family": "analog",
+    "slug": "sallen-key-chebyshev-low-pass",
+    "name": "Sallen-Key Chebyshev low-pass, 1 dB ripple",
+    "description": "A 2nd-order Chebyshev (1 dB ripple, f0 = 1.05 kHz, Q = 0.957) with equal 10 kΩ resistors. Sharper knee than a Butterworth, with about 1 dB of ripple and visible overshoot on the square wave.",
+    "file": "filters/sallen-key-chebyshev-low-pass.bsc"
+  },
+  {
+    "category": "Filters",
+    "family": "analog",
+    "slug": "sallen-key-butterworth-4th-order",
+    "name": "Butterworth low-pass, 4th order (two Sallen-Key stages)",
+    "description": "Two cascaded unity-gain Sallen-Key sections with Q = 0.541 and 1.307 give a 4th-order Butterworth at 1 kHz: −80 dB/decade. The 300 Hz tone passes, the 10 kHz tone drops by about 80 dB.",
+    "file": "filters/sallen-key-butterworth-4th-order.bsc"
+  },
+  {
+    "category": "Filters",
+    "family": "analog",
+    "slug": "sallen-key-high-pass",
+    "name": "Sallen-Key high-pass, 1 kHz Butterworth",
+    "description": "The dual of the low-pass: C1 = C2 = 10 nF, R1 = 11.25 kΩ (feedback) and R2 = 22.5 kΩ (to ground) give Q = 0.707 at 1 kHz. A 100 Hz hum is removed, a 5 kHz tone passes unchanged.",
+    "file": "filters/sallen-key-high-pass.bsc"
+  },
+  {
+    "category": "Filters",
+    "family": "analog",
+    "slug": "mfb-low-pass",
+    "name": "Multiple-feedback low-pass, 1 kHz Butterworth",
+    "description": "Inverting MFB (Rauch) low-pass with unity gain: R1 = R2 = R3 = 10 kΩ, C2 = 33.8 nF (to ground), C1 = 7.5 nF (feedback) (Q = 0.707). The output is the inverted, filtered input; with the same part count as a Sallen-Key it is less sensitive to the op-amp.",
+    "file": "filters/mfb-low-pass.bsc"
+  },
+  {
+    "category": "Filters",
+    "family": "analog",
+    "slug": "state-variable-filter",
+    "name": "State-variable filter: high-pass, band-pass and low-pass at once",
+    "description": "Three op-amps (summer + two integrators, R = 15.9 kΩ, C = 10 nF) give simultaneous high-pass, band-pass and low-pass outputs at f0 = 1 kHz; the divider Ra/Rb sets Q = 1/(3β) = 10. A 1 kHz sine at resonance builds up (gain Q = 10 at the band-pass and low-pass outputs) over a few cycles.",
+    "file": "filters/state-variable-filter.bsc"
+  },
+  {
+    "category": "Filters",
+    "family": "analog",
+    "slug": "tow-thomas-biquad",
+    "name": "Tow-Thomas biquad band-pass, Q = 10",
+    "description": "A lossy integrator, an integrator and an inverter in a loop (R = 15.9 kΩ, C = 10 nF, Rq = 159 kΩ): f0 = 1 kHz, Q = Rq/R = 10. Excite it with a 1 kHz sine and the band-pass output builds up over about Q cycles; the low-pass node follows 90° behind.",
+    "file": "filters/tow-thomas-biquad.bsc"
+  },
+  {
+    "category": "Filters",
+    "family": "analog",
+    "slug": "all-pass-first-order",
+    "name": "First-order all-pass phase shifter",
+    "description": "R1 = R2 and C1 = 16 nF with R = 10 kΩ: unity gain at every frequency, phase falling from 0° to −180°, −90° at 1/(2πRC) = 1 kHz. V out lags V in by a quarter period; change R3 (the pot) to slide the phase.",
+    "file": "filters/all-pass-first-order.bsc"
+  },
+  {
+    "category": "Filters",
+    "family": "analog",
+    "slug": "speaker-crossover-2nd-order",
+    "name": "Two-way loudspeaker crossover, 2 kHz",
+    "description": "Passive 2nd-order Butterworth crossover for 8 Ω drivers: woofer L = 0.90 mH + C = 7.03 µF, tweeter C = 14.1 µF + L = 0.45 mH. A 500 Hz and an 8 kHz tone are sent to the right driver; the woofer gets the bass, the tweeter the treble.",
+    "file": "filters/speaker-crossover-2nd-order.bsc"
+  },
+  {
+    "category": "Filters",
+    "family": "analog",
+    "slug": "lc-pi-filter-supply-ripple",
+    "name": "CLC pi filter on a 12 V rail",
+    "description": "C1 = 100 µF, L1 = 100 µH and C2 = 100 µF clean a 12 V rail carrying 1 V of 20 kHz switching ripple (resonance near 1.6 kHz, far below the ripple). R1 damps the inductor; watch the ripple fall by roughly 50 dB.",
+    "file": "filters/lc-pi-filter-supply-ripple.bsc"
+  },
+  {
+    "category": "Filters",
+    "family": "analog",
+    "slug": "scope-probe-compensation",
+    "name": "Scope probe 10x compensation: over, under and correct",
+    "description": "A 10x probe is a 9 MΩ / 1 MΩ divider; the scope input adds about 120 pF. Only when R1·C1 = R2·C2 (C1 = 13.3 pF) does the square wave arrive undistorted: 5 pF rounds the edge (under-compensated), 30 pF gives a spike (over-compensated).",
+    "file": "filters/scope-probe-compensation.bsc"
+  },
+  {
+    "category": "Filters",
+    "family": "analog",
+    "slug": "switched-capacitor-resistor",
+    "name": "Switched-capacitor \"resistor\" low-pass",
+    "description": "Two switches (clocked by non-overlapping phases) shuttle C1 = 10 nF between IN and the integrating capacitor, emulating R = 1/(fclk·C1) = 10 kΩ at 10 kHz. With C2 = 100 nF the corner is 1/(2πRC2) ≈ 160 Hz and moves when you change the clock.",
+    "file": "filters/switched-capacitor-resistor.bsc"
+  },
+  {
+    "category": "Filters",
+    "family": "analog",
+    "slug": "active-twin-t-notch-60hz",
+    "name": "Active twin-T notch filter, 60 Hz, adjustable Q",
+    "description": "A twin-T network (R = 2.65 kΩ, C = 1 µF, with 2C and R/2 legs) notches 60 Hz; returning the R/2 leg to a fraction k = 0.9 of the buffered output instead of ground raises the Q from 0.25 to 1/(4(1 − k)) = 2.5, making the notch narrow. A 60 Hz hum on a 1 kHz signal is removed while the signal passes undistorted.",
+    "file": "filters/active-twin-t-notch-60hz.bsc"
+  },
+  {
+    "category": "Filters",
+    "family": "analog",
+    "slug": "mfb-high-pass",
+    "name": "Multiple-feedback high-pass, 1 kHz Butterworth",
+    "description": "Inverting second-order high-pass (Deliyannis): three equal 10 nF capacitors (gain −C1/C2 = −1), R2 = 7.5 kΩ to ground and R1 = 33.8 kΩ in the feedback give f0 = 1 kHz, Q = 0.707. A 100 Hz hum on a 3 kHz signal is attenuated by about 40 dB; the output is inverted.",
+    "file": "filters/mfb-high-pass.bsc"
+  },
+  {
+    "category": "Filters",
+    "family": "analog",
+    "slug": "chebyshev-3rd-order-active-low-pass",
+    "name": "Active 3rd-order Chebyshev low-pass, 0.5 dB ripple, 1 kHz",
+    "description": "A unity-gain Sallen-Key stage (f0 = 1.07 kHz, Q = 1.71) followed by a passive RC pole at 626 Hz realise the 3rd-order 0.5 dB Chebyshev response with a ripple edge at 1 kHz: steeper than a Butterworth of the same order, with a small passband ripple and a visible overshoot on a square wave.",
+    "file": "filters/chebyshev-3rd-order-active-low-pass.bsc"
+  },
+  {
+    "category": "Filters",
+    "family": "analog",
+    "slug": "lc-rejector-trap",
+    "name": "Parallel LC rejector (trap) in the signal path",
+    "description": "A parallel L-C tank (10 µH, 2.53 nF) in series with the signal is a high impedance at its 1 MHz resonance and a low one elsewhere, so the 1 MHz interferer is blocked while the 100 kHz signal passes. It is the dual of the series wave trap, which shunts the interferer to ground.",
+    "file": "filters/lc-rejector-trap.bsc"
+  },
+  {
+    "category": "Filters",
+    "family": "analog",
+    "slug": "wien-network-frequency-response",
+    "name": "Wien network: band-pass with 1/3 peak gain and zero phase",
+    "description": "The series R-C feeding a parallel R-C (R = 10 kΩ, C = 16 nF) is the frequency-selective half of a Wien-bridge oscillator: at f = 1/(2πRC) = 1 kHz its gain is exactly 1/3 with zero phase shift, falling on both sides. Three tones show it: 100 Hz and 10 kHz are attenuated much more than 1 kHz.",
+    "file": "filters/wien-network-frequency-response.bsc"
+  },
+  {
+    "category": "Filters",
+    "family": "analog",
+    "slug": "fm-de-emphasis-network",
+    "name": "FM de-emphasis network (75 µs time constant)",
+    "description": "An RC low-pass with τ = 75 µs (75 kΩ and 1 nF) has its corner at 2.1 kHz and rolls off the pre-emphasised treble of an FM broadcast. Tones at 1 kHz, 5 kHz and 15 kHz are attenuated by about 1, 8 and 17 dB respectively.",
+    "file": "filters/fm-de-emphasis-network.bsc"
   },
   {
     "category": "Diode circuits",
@@ -182,6 +438,166 @@
     "name": "Cockcroft-Walton multiplier, ×4",
     "description": "Four diode-capacitor stages pump a 10 V peak, 10 kHz sine up to about 4 × 10 V minus the diode drops. Each stage adds 2 × V peak; watch the stage voltages ramp up one after another.",
     "file": "diode-circuits/cockcroft-walton-x4.bsc"
+  },
+  {
+    "category": "Diode circuits",
+    "family": "diodes",
+    "slug": "half-wave-rectifier-filtered",
+    "name": "Half-wave rectifier with reservoir capacitor",
+    "description": "12 V peak, 50 Hz through D1 into C1 = 470 µF and a 220 Ω load. C1 charges on the peaks and carries the load in between: the output sits near 11 V with a ripple of about 2 V and one charging pulse per cycle.",
+    "file": "diode-circuits/half-wave-rectifier-filtered.bsc"
+  },
+  {
+    "category": "Diode circuits",
+    "family": "diodes",
+    "slug": "bridge-rectifier-filtered",
+    "name": "Bridge rectifier with reservoir capacitor",
+    "description": "Four 1N4007 diodes turn the 17 V peak, 50 Hz source into two charging pulses per cycle. C1 = 1000 µF and a 330 Ω load: about 15 V DC with half the ripple of a half-wave circuit. The source floats; D3 and D4 tie the negative rail to ground.",
+    "file": "diode-circuits/bridge-rectifier-filtered.bsc"
+  },
+  {
+    "category": "Diode circuits",
+    "family": "diodes",
+    "slug": "rectifier-ripple-vs-capacitance",
+    "name": "Ripple versus reservoir capacitance",
+    "description": "Three identical half-wave rectifiers (12 V, 50 Hz, 220 Ω load) with 100 µF, 470 µF and 2200 µF reservoirs. Ripple is ΔV ≈ I/(f·C): about 5 V, 1 V and 0.2 V.",
+    "file": "diode-circuits/rectifier-ripple-vs-capacitance.bsc"
+  },
+  {
+    "category": "Diode circuits",
+    "family": "diodes",
+    "slug": "center-tap-dual-rail-supply",
+    "name": "Center-tap transformer, dual-rail supply",
+    "description": "A center-tapped transformer with two diodes per rail gives a positive and a negative rail (about ±15.5 V) around the grounded tap, each filtered by 1000 µF into a 470 Ω load. The two secondary halves conduct alternately for each polarity.",
+    "file": "diode-circuits/center-tap-dual-rail-supply.bsc"
+  },
+  {
+    "category": "Diode circuits",
+    "family": "diodes",
+    "slug": "cockcroft-walton-x6",
+    "name": "Cockcroft-Walton multiplier, six stages",
+    "description": "Six diodes and six capacitors in the classic ladder: at no load the output approaches 6 × 5 V = 30 V, minus the diode drops, taking about 25 cycles to climb. Each extra stage adds 2 Vpeak but also adds output resistance and ripple.",
+    "file": "diode-circuits/cockcroft-walton-x6.bsc"
+  },
+  {
+    "category": "Diode circuits",
+    "family": "diodes",
+    "slug": "diode-biased-clipper",
+    "name": "Biased diode clipper (+3 V / -2 V)",
+    "description": "D1 conducts above 3.7 V (bias battery plus a diode drop) and D2 below −2.7 V, so a 10 V-peak sine is flattened asymmetrically at the two levels. Change the bias sources to move the clip points.",
+    "file": "diode-circuits/diode-biased-clipper.bsc"
+  },
+  {
+    "category": "Diode circuits",
+    "family": "diodes",
+    "slug": "zener-double-clipper",
+    "name": "Zener clipper, 5.1 V both ways",
+    "description": "Two back-to-back 5.1 V Zeners across the output: one conducts as a Zener and the other as an ordinary diode, so the signal is limited at about ±6 V. A 12 V-peak 1 kHz sine becomes a trapezoid.",
+    "file": "diode-circuits/zener-double-clipper.bsc"
+  },
+  {
+    "category": "Diode circuits",
+    "family": "diodes",
+    "slug": "diode-limiter-opamp-input",
+    "name": "Back-to-back diode input limiter",
+    "description": "Two antiparallel 1N4148 diodes across a follower input clamp the node at about ±0.65 V however large the source is. R1 limits the diode current to about 10 mA at 10 V. This is the standard protection for op-amp and ADC inputs.",
+    "file": "diode-circuits/diode-limiter-opamp-input.bsc"
+  },
+  {
+    "category": "Diode circuits",
+    "family": "diodes",
+    "slug": "peak-detector-diode",
+    "name": "Diode peak detector",
+    "description": "A 10 kHz carrier of 2 V amplitude rides on a 500 Hz, 2 V sine so its envelope swings 0-4 V. D1 charges C1 = 100 nF to each new peak; R1 = 100 kΩ lets it droop slowly (τ = 10 ms), so the output tracks the highest peak, less the 0.5 V diode drop.",
+    "file": "diode-circuits/peak-detector-diode.bsc"
+  },
+  {
+    "category": "Diode circuits",
+    "family": "diodes",
+    "slug": "diode-or-gate",
+    "name": "Diode OR gate",
+    "description": "Two diodes into a pull-down resistor: the output is the higher of the two 0/5 V inputs minus one diode drop (about 4.4 V). Inputs run at 1 kHz and 2 kHz so all four input combinations appear.",
+    "file": "diode-circuits/diode-or-gate.bsc"
+  },
+  {
+    "category": "Diode circuits",
+    "family": "diodes",
+    "slug": "diode-and-gate",
+    "name": "Diode AND gate",
+    "description": "R1 pulls the output to 5 V; either input at 0 V pulls it down through its diode to about 0.6 V. Only when both inputs are high does the output rise to 5 V. The low level is a diode drop above 0 V, so logic levels degrade stage by stage.",
+    "file": "diode-circuits/diode-and-gate.bsc"
+  },
+  {
+    "category": "Diode circuits",
+    "family": "diodes",
+    "slug": "schottky-vs-silicon-drop",
+    "name": "Schottky versus silicon forward drop",
+    "description": "About 10 mA flows through a 1N4007, a 1N4148 and a Schottky from a 5 V supply through 470 Ω. The Schottky drops about 0.3 V against 0.65-0.75 V for silicon; that is why it is used in low-voltage rectifiers and OR-ing.",
+    "file": "diode-circuits/schottky-vs-silicon-drop.bsc"
+  },
+  {
+    "category": "Diode circuits",
+    "family": "diodes",
+    "slug": "led-colors-forward-voltage",
+    "name": "LED colours: forward voltage and current",
+    "description": "Red, green and blue LEDs from the same 5 V rail with 220 Ω resistors. Higher-energy colours drop more voltage (roughly 1.9, 2.3 and 3.0 V), so the blue one gets the least current for the same resistor.",
+    "file": "diode-circuits/led-colors-forward-voltage.bsc"
+  },
+  {
+    "category": "Diode circuits",
+    "family": "diodes",
+    "slug": "diode-iv-curve",
+    "name": "Diode I-V curve (triangle sweep)",
+    "description": "A ±1 V, 100 Hz triangle drives a 1N4148 through 10 Ω. The current probe against the diode voltage traces the exponential knee near 0.6 V and the flat reverse region; use the XY view with V(D) on X.",
+    "file": "diode-circuits/diode-iv-curve.bsc"
+  },
+  {
+    "category": "Diode circuits",
+    "family": "diodes",
+    "slug": "zener-iv-curve",
+    "name": "Zener I-V curve (triangle sweep)",
+    "description": "A ±10 V, 100 Hz triangle through 100 Ω drives a 5.1 V Zener: forward knee at +0.7 V, reverse breakdown at −5.1 V. The current probe shows almost no current between the knees, then rapid growth at each.",
+    "file": "diode-circuits/zener-iv-curve.bsc"
+  },
+  {
+    "category": "Diode circuits",
+    "family": "diodes",
+    "slug": "zener-regulator-load-step",
+    "name": "Zener regulator with load step",
+    "description": "A 12 V supply through 330 Ω feeds a 5.1 V Zener; a switch adds a second load (2 kΩ to 500 Ω total) every 5 ms. The output sags slightly (Zener impedance) but holds, since the Zener current drops to make up for the extra load current.",
+    "file": "diode-circuits/zener-regulator-load-step.bsc"
+  },
+  {
+    "category": "Diode circuits",
+    "family": "diodes",
+    "slug": "dc-restorer-biased",
+    "name": "Clamper (DC restorer) with positive bias",
+    "description": "C1 and D1 shift a ±3 V square wave so its negative peaks sit at +2 V plus a diode drop: the bias source B1 sets the clamped level instead of ground. The full 6 V swing rides between about +1.4 V and +7.4 V.",
+    "file": "diode-circuits/dc-restorer-biased.bsc"
+  },
+  {
+    "category": "Diode circuits",
+    "family": "diodes",
+    "slug": "diode-reverse-recovery",
+    "name": "Diode reverse recovery",
+    "description": "A ±5 V square wave switches a rectifier diode with transit time tt = 200 ns from forward conduction to reverse bias. The stored charge makes the current reverse for about tt before it turns off; the Schottky shows only a small junction-capacitance spike.",
+    "file": "diode-circuits/diode-reverse-recovery.bsc"
+  },
+  {
+    "category": "Diode circuits",
+    "family": "diodes",
+    "slug": "bridge-lc-choke-input-filter",
+    "name": "Full-wave rectifier with LC (choke-input) filter",
+    "description": "A full-wave rectified 50 Hz source into L1 = 100 mH and C1 = 470 µF. The inductor smooths the current so the diodes conduct for nearly the whole cycle and the output is close to the average (about 0.64 Vpeak) with little ripple, unlike a capacitor-input filter.",
+    "file": "diode-circuits/bridge-lc-choke-input-filter.bsc"
+  },
+  {
+    "category": "Diode circuits",
+    "family": "diodes",
+    "slug": "polarity-guard-bridge",
+    "name": "Polarity-guard diode bridge",
+    "description": "A bridge between the connector and the circuit makes it work either way round. The supply polarity flips every 10 ms; the load always sees the positive voltage, two diode drops below the input.",
+    "file": "diode-circuits/polarity-guard-bridge.bsc"
   },
   {
     "category": "Charge pumps",
@@ -296,6 +712,110 @@
     "file": "switching-converters/buck-module-block.bsc"
   },
   {
+    "category": "Switching converters",
+    "family": "power",
+    "slug": "buck-discontinuous-mode",
+    "name": "Buck converter in discontinuous conduction mode",
+    "description": "A small inductor (4.7 µH) and a light 10 Ω load: the inductor current falls to zero before the next cycle, so SW floats and rings at the end of each period and the output (about 7 V) is higher than D·Vin = 3.6 V. With a larger L (47 µH) the same circuit would be in continuous mode.",
+    "file": "switching-converters/buck-discontinuous-mode.bsc"
+  },
+  {
+    "category": "Switching converters",
+    "family": "power",
+    "slug": "boost-discontinuous-mode",
+    "name": "Boost converter in discontinuous mode (light load)",
+    "description": "With only 4.7 µH and a 50 Ω load the boost inductor current reaches zero each cycle and the drain rings freely until M1 switches again. The output rises well above Vin/(1 − D) (here about 5 V → 16 V) because energy per cycle is fixed and has nowhere else to go.",
+    "file": "switching-converters/boost-discontinuous-mode.bsc"
+  },
+  {
+    "category": "Switching converters",
+    "family": "power",
+    "slug": "forward-converter-single-switch",
+    "name": "Single-switch forward converter with reset winding",
+    "description": "During the on-time the transformer passes power straight to the output LC filter through D1; the tertiary winding and D3 return the magnetising energy to the 48 V input when M1 turns off, limiting the drain to twice Vin. Vout = D · n · Vin = 0.45 × 0.5 × 48 ≈ 11 V.",
+    "file": "switching-converters/forward-converter-single-switch.bsc"
+  },
+  {
+    "category": "Switching converters",
+    "family": "power",
+    "slug": "flyback-rcd-clamp",
+    "name": "Flyback with leakage inductance and RCD clamp",
+    "description": "The transformer has 3 % leakage (k = 0.97): when M1 turns off the leakage energy drives the drain up in a spike. D2, C2 and R2 (the RCD clamp) absorb it and limit the drain to about Vin + reflected output + clamp voltage instead of a destructive overshoot.",
+    "file": "switching-converters/flyback-rcd-clamp.bsc"
+  },
+  {
+    "category": "Switching converters",
+    "family": "power",
+    "slug": "push-pull-converter",
+    "name": "Push-pull converter",
+    "description": "The primary centre tap sits on 12 V; M1 and M2 alternately pull each end to ground (40 % duty each, 50 kHz here per transistor), so the core is driven in both directions. A diode bridge and LC filter rectify the secondary. Dead time between the switches avoids the saturation of the core.",
+    "file": "switching-converters/push-pull-converter.bsc"
+  },
+  {
+    "category": "Switching converters",
+    "family": "power",
+    "slug": "half-bridge-converter",
+    "name": "Half-bridge converter with centre-tapped secondary",
+    "description": "Two 470 µF capacitors split the 48 V input; M1 and M2 alternately connect one end of the primary (through DC-blocking C3) to the top or bottom rail, so the transformer sees ±24 V. The centre-tapped secondary (1:1 overall, so ±12 V per half) and two Schottkys rectify full wave; the LC filter averages it to about 10-11 V.",
+    "file": "switching-converters/half-bridge-converter.bsc"
+  },
+  {
+    "category": "Switching converters",
+    "family": "power",
+    "slug": "phase-shift-full-bridge",
+    "name": "Phase-shifted full-bridge converter",
+    "description": "Both legs switch at 50 % duty; the right leg lags the left by 54°, and power flows only while diagonal switches overlap, so the phase shift is the control variable. The primary voltage (PA − PB) is a quasi-square wave with zero intervals; a rectifier and LC filter on the secondary give about 9 V.",
+    "file": "switching-converters/phase-shift-full-bridge.bsc"
+  },
+  {
+    "category": "Switching converters",
+    "family": "power",
+    "slug": "interleaved-three-phase-buck",
+    "name": "Three-phase interleaved buck",
+    "description": "Three buck legs share the output capacitor and switch 120° apart (3.3 µs offsets at 100 kHz). Each phase carries one third of the 3 A load, and the three triangular inductor currents sum to a much smaller ripple at three times the switching frequency than a single phase would give.",
+    "file": "switching-converters/interleaved-three-phase-buck.bsc"
+  },
+  {
+    "category": "Switching converters",
+    "family": "power",
+    "slug": "buck-switch-node-ringing-snubber",
+    "name": "Switch-node ringing and RC snubber",
+    "description": "A 12 V hard-switched leg carrying 1 A (current source load) with 20 nH of loop inductance and a slow recovery diode: at turn-on the diode's capacitance and the loop inductance ring at about 20 MHz and the SW node overshoots to about 21 V. The RC snubber (3.3 Ω + 1 nF) damps it; open SN1 (click the switch) and the node rings violently to more than 40 V.",
+    "file": "switching-converters/buck-switch-node-ringing-snubber.bsc"
+  },
+  {
+    "category": "Switching converters",
+    "family": "power",
+    "slug": "bidirectional-half-bridge-converter",
+    "name": "Bidirectional buck/boost converter (battery to bus and back)",
+    "description": "A 24 V bus and a 12 V battery (each with 100 mΩ source resistance) are joined by a half-bridge and an inductor. The PWM duty sets the direction: below 50 % the battery supplies the bus (boost), above 50 % the bus charges the battery (buck). The control voltage steps from 0.45 to 0.55 at 1.5 ms and the inductor current changes sign from about −6 A to +6 A.",
+    "file": "switching-converters/bidirectional-half-bridge-converter.bsc"
+  },
+  {
+    "category": "Switching converters",
+    "family": "power",
+    "slug": "led-driver-buck-constant-current",
+    "name": "Buck constant-current LED driver",
+    "description": "A hysteretic LED-driver controller regulates the voltage across the 0.4 Ω sense resistor to 0.2 V, so the string of three LEDs carries a constant current of about 400 mA although the 24 V input varies between 20 and 28 V. The inductor current is a triangle around that value.",
+    "file": "switching-converters/led-driver-buck-constant-current.bsc"
+  },
+  {
+    "category": "Switching converters",
+    "family": "power",
+    "slug": "buck-hysteretic-control",
+    "name": "Hysteretic (bang-bang) buck converter, 12 V to 5 V",
+    "description": "The controller has no oscillator: it turns the switch on when FB falls below its reference by half the hysteresis band and off when it rises above. The switching frequency is therefore set by L, C, ESR and the band (about 26 kHz here), and the response to a load step is immediate.",
+    "file": "switching-converters/buck-hysteretic-control.bsc"
+  },
+  {
+    "category": "Switching converters",
+    "family": "power",
+    "slug": "buck-constant-on-time",
+    "name": "Constant on-time (COT) buck converter, 12 V to 5 V",
+    "description": "Every time FB drops below the 0.8 V reference the controller fires one on-pulse of fixed length (3.5 µs ≈ Vout/Vin/fsw); the off time stretches or shrinks with the load, so the frequency falls at light load. A COT loop needs no compensation and responds within one cycle.",
+    "file": "switching-converters/buck-constant-on-time.bsc"
+  },
+  {
     "category": "Linear regulators",
     "family": "power",
     "slug": "zener-bjt-pass",
@@ -334,6 +854,78 @@
     "name": "TL431 adjustable shunt regulator",
     "description": "The TL431 sinks whatever current keeps its REF pin at 2.495 V; with R2 = R3 the cathode sits at 2 × 2.495 ≈ 5 V. R1 drops the rest of the 12 V input. Change R2 to set other voltages: V = 2.495 V × (1 + R2/R3).",
     "file": "linear-regulators/tl431-shunt.bsc"
+  },
+  {
+    "category": "Linear regulators",
+    "family": "power",
+    "slug": "lm317-adjustable-regulator",
+    "name": "LM317 adjustable regulator, 5 V from a swept input",
+    "description": "R1 = 240 Ω and R2 = 720 Ω set Vout = 1.25 V × (1 + R2/R1) = 5 V. The input ramps 8-18 V and back: the output stays at 5 V (line regulation) as long as the input is 2-3 V above it. The 100 Ω load takes 50 mA.",
+    "file": "linear-regulators/lm317-adjustable-regulator.bsc"
+  },
+  {
+    "category": "Linear regulators",
+    "family": "power",
+    "slug": "lm317-constant-current-source",
+    "name": "LM317 as a 10 mA constant-current source",
+    "description": "Wire R1 = 125 Ω between OUT and ADJ and connect the load from ADJ to ground: the regulator holds 1.25 V across R1, so the current is 1.25 V / 125 Ω = 10 mA whatever the load. A swept voltage source (0-8 V) stands in for the load: the current stays flat at about 10 mA until the input headroom runs out.",
+    "file": "linear-regulators/lm317-constant-current-source.bsc"
+  },
+  {
+    "category": "Linear regulators",
+    "family": "power",
+    "slug": "discrete-two-transistor-regulator",
+    "name": "Two-transistor series regulator with zener reference",
+    "description": "Q2 compares a divider sample of the output with the 5.1 V Zener (plus V_BE) and steers Q1's base current; Q1 is the pass element. Output = (5.1 + 0.65)·(1 + R3/R4) = about 11.7 V from a 15-20 V swept input, with the 220 Ω load.",
+    "file": "linear-regulators/discrete-two-transistor-regulator.bsc"
+  },
+  {
+    "category": "Linear regulators",
+    "family": "power",
+    "slug": "series-regulator-current-limit",
+    "name": "Series regulator with transistor current limit",
+    "description": "A zener-referenced emitter follower (6.8 V reference gives about 6 V out) with a 4.7 Ω sense resistor: when the load current produces 0.6 V across it (about 150 mA) Q2 steals the base drive from Q1 and holds the current. The load steps from 100 Ω to a 4 Ω overload at 10 ms: the output collapses but the current stays near 150 mA.",
+    "file": "linear-regulators/series-regulator-current-limit.bsc"
+  },
+  {
+    "category": "Linear regulators",
+    "family": "power",
+    "slug": "bandgap-reference-brokaw",
+    "name": "Bandgap voltage reference (Brokaw cell)",
+    "description": "Two diode-connected transistors with an 8:1 emitter-area ratio carry equal currents, forced by the op-amp. Their V_BE difference (ΔV_BE = V_T·ln 8 ≈ 54 mV) across R3 sets the current; V_ref = V_BE1 + (R1/R3)·ΔV_BE ≈ 0.65 + 0.54 = 1.2 V. The supply ramps from 4 to 14 V and the output does not move.",
+    "file": "linear-regulators/bandgap-reference-brokaw.bsc"
+  },
+  {
+    "category": "Linear regulators",
+    "family": "power",
+    "slug": "discrete-pnp-ldo",
+    "name": "Discrete low-dropout regulator (PNP pass transistor)",
+    "description": "An op-amp compares half the output with a 1.65 V reference and drives a PNP pass transistor, giving a 3.3 V output with dropout of only a few hundred millivolts (collector in the output, not an emitter follower). The input ramps down from 6 V to 3 V: the output follows 3.3 V until about 3.5 V in, then tracks the input.",
+    "file": "linear-regulators/discrete-pnp-ldo.bsc"
+  },
+  {
+    "category": "Linear regulators",
+    "family": "power",
+    "slug": "negative-regulator-79xx",
+    "name": "Negative regulator (7905 style) from a -12 V rail",
+    "description": "A three-terminal negative regulator holds the output at −5 V from an input that wanders between −9 V and −15 V. The input and output are both below ground; the 10 µF capacitors are the usual stabilisation.",
+    "file": "linear-regulators/negative-regulator-79xx.bsc"
+  },
+  {
+    "category": "Linear regulators",
+    "family": "power",
+    "slug": "lm317-external-pass-transistor",
+    "name": "LM317 with an external PNP pass transistor for high current",
+    "description": "R1 senses the regulator current: when it exceeds about 0.7 V / 10 Ω = 70 mA the PNP turns on and carries the rest of the load, so the LM317 itself only passes a fraction while the output delivers an amp. 5 V output, load stepped between 50 Ω and 5 Ω.",
+    "file": "linear-regulators/lm317-external-pass-transistor.bsc"
+  },
+  {
+    "category": "Linear regulators",
+    "family": "power",
+    "slug": "ldo-load-transient",
+    "name": "LDO load-transient response",
+    "description": "A 3.3 V LDO with a 10 µF output capacitor (0.1 Ω ESR) sees the load jump between 20 mA and 500 mA every 100 µs at fast edges. The output dips by about 10 mV and recovers with the loop time constant: the classic output-capacitor selection test.",
+    "file": "linear-regulators/ldo-load-transient.bsc"
   },
   {
     "category": "Op-amp circuits",
@@ -416,6 +1008,174 @@
     "file": "op-amp-circuits/opamp-with-real-supplies.bsc"
   },
   {
+    "category": "Op-amp circuits",
+    "family": "analog",
+    "slug": "voltage-follower",
+    "name": "Voltage follower (buffer)",
+    "description": "Unity-gain buffer: the output copies the input while drawing no current from it. A 10 kΩ source feeds a 1 kΩ load: directly the load would take 91% of the signal divided down to 0.09, with the follower the full signal arrives.",
+    "file": "op-amp-circuits/voltage-follower.bsc"
+  },
+  {
+    "category": "Op-amp circuits",
+    "family": "analog",
+    "slug": "precision-full-wave-rectifier",
+    "name": "Precision full-wave rectifier (absolute value)",
+    "description": "A1 is an inverting half-wave stage whose diodes keep the loop closed, A2 sums it with the input at a 2:1 ratio. The output is |Vin| for a 100 mV sine with no diode drop, impossible with plain diodes.",
+    "file": "op-amp-circuits/precision-full-wave-rectifier.bsc"
+  },
+  {
+    "category": "Op-amp circuits",
+    "family": "analog",
+    "slug": "precision-peak-detector",
+    "name": "Precision peak detector",
+    "description": "The diode sits inside the feedback loop of A1, so it charges C1 to the true peak with no 0.6 V drop, even for 100 mV signals. A2 buffers the held voltage. The amplitude steps up and down as the 5 Hz modulation moves.",
+    "file": "op-amp-circuits/precision-peak-detector.bsc"
+  },
+  {
+    "category": "Op-amp circuits",
+    "family": "analog",
+    "slug": "log-amplifier",
+    "name": "Logarithmic amplifier",
+    "description": "A diode in the feedback path of an inverting amplifier makes the output proportional to −ln(Vin): equal input ratios (a decade) give equal output steps of about 0.1 V. The input ramps from 0.01 V to 10 V.",
+    "file": "op-amp-circuits/log-amplifier.bsc"
+  },
+  {
+    "category": "Op-amp circuits",
+    "family": "analog",
+    "slug": "antilog-amplifier",
+    "name": "Antilogarithmic (exponential) amplifier",
+    "description": "The diode moves to the input of the inverting amplifier: the output is −R·Is·exp(Vin/nVt), growing roughly 10 times for each 100 mV of input. A 0-0.65 V ramp sweeps it from microvolts to a few volts.",
+    "file": "op-amp-circuits/antilog-amplifier.bsc"
+  },
+  {
+    "category": "Op-amp circuits",
+    "family": "analog",
+    "slug": "transimpedance-amplifier-compensated",
+    "name": "Transimpedance amplifier with feedback capacitor",
+    "description": "A photodiode (current source with 47 pF junction capacitance) feeds the virtual ground; Rf = 100 kΩ converts 10 µA to −1 V. Cf = 3.3 pF cancels the pole made by the diode capacitance and tames the overshoot on the 100 kHz square edges; try removing it.",
+    "file": "op-amp-circuits/transimpedance-amplifier-compensated.bsc"
+  },
+  {
+    "category": "Op-amp circuits",
+    "family": "analog",
+    "slug": "comparator-with-hysteresis",
+    "name": "Comparator with hysteresis (noise immunity)",
+    "description": "R1/R2 feed part of the output back to the + input, giving thresholds near ±0.5 V (5 V × 1 kΩ/10 kΩ). A 1 kHz triangle with 0.3 V of 30 kHz noise switches the output once per edge instead of chattering at each noisy crossing.",
+    "file": "op-amp-circuits/comparator-with-hysteresis.bsc"
+  },
+  {
+    "category": "Op-amp circuits",
+    "family": "analog",
+    "slug": "window-comparator",
+    "name": "Window comparator",
+    "description": "Two comparators watch for the input leaving the 1 V to 3 V window; a diode-OR makes the output go high whenever Vin is outside it. The triangle sweeps 0-4 V so both limits are crossed in each cycle.",
+    "file": "op-amp-circuits/window-comparator.bsc"
+  },
+  {
+    "category": "Op-amp circuits",
+    "family": "analog",
+    "slug": "zero-crossing-detector",
+    "name": "Zero-crossing detector",
+    "description": "A comparator with its reference at ground turns a 200 mV, 1 kHz sine into a clean 0-5 V square wave whose edges mark each zero crossing; the result is a timing reference for phase meters and PLLs.",
+    "file": "op-amp-circuits/zero-crossing-detector.bsc"
+  },
+  {
+    "category": "Op-amp circuits",
+    "family": "analog",
+    "slug": "howland-current-source",
+    "name": "Howland voltage-controlled current source",
+    "description": "With R1 = R2 = R3 = R4 = 1 kΩ the load current equals −Vin/1 kΩ no matter what the load is (here 470 Ω, a 2 V peak sine gives 2 mA peak and the amplifier output swings to 2 Vx − Vin).",
+    "file": "op-amp-circuits/howland-current-source.bsc"
+  },
+  {
+    "category": "Op-amp circuits",
+    "family": "analog",
+    "slug": "gyrator-simulated-inductor",
+    "name": "Gyrator: op-amp simulated inductor",
+    "description": "C1, R2 and a follower make node A look like R1 in series with L = R1·R2·C1 = 1 H (R1 = 100 Ω, R2 = 1 MΩ, C1 = 10 nF) to ground. Together with the 1 µF capacitor the resonance is near 160 Hz; a square wave excites it and it rings.",
+    "file": "op-amp-circuits/gyrator-simulated-inductor.bsc"
+  },
+  {
+    "category": "Op-amp circuits",
+    "family": "analog",
+    "slug": "sample-and-hold-opamp",
+    "name": "Sample-and-hold with op-amp buffers",
+    "description": "A switch driven by a short 10 µs pulse every 100 µs charges the 1 nF hold capacitor to the 500 Hz input; the output buffer holds the value between samples, giving a staircase that follows the sine. Droop is set by the 1 pA-class leakage.",
+    "file": "op-amp-circuits/sample-and-hold-opamp.bsc"
+  },
+  {
+    "category": "Op-amp circuits",
+    "family": "analog",
+    "slug": "voltage-to-current-converter-mosfet",
+    "name": "Voltage-to-current converter (grounded sense resistor)",
+    "description": "The op-amp drives a MOSFET until the voltage across Rs equals Vin, so the load current is Vin/Rs = 1 mA per volt no matter how the 1 kΩ load, 12 V rail and transistor vary. A 0-5 V ramp gives 0-5 mA.",
+    "file": "op-amp-circuits/voltage-to-current-converter-mosfet.bsc"
+  },
+  {
+    "category": "Op-amp circuits",
+    "family": "analog",
+    "slug": "pi-controller-opamp",
+    "name": "Op-amp PI controller step response",
+    "description": "Rin = 10 kΩ, Rf = 20 kΩ in series with Cf = 100 nF in the feedback path: gain −Rf/Rin = −2 plus an integral term (1/(Rin·Cf) = 1000 per second). A 1 V step in the error moves the (inverted) output by −2 V and then ramps down at 1000 V/s while the error persists.",
+    "file": "op-amp-circuits/pi-controller-opamp.bsc"
+  },
+  {
+    "category": "Op-amp circuits",
+    "family": "analog",
+    "slug": "single-supply-ac-amplifier",
+    "name": "Single-supply AC-coupled amplifier",
+    "description": "On a single 9 V rail the op-amp is biased at 4.5 V by two 100 kΩ resistors; C1 and C3 block DC. Gain 1 + Rf/R1 = 11 amplifies a 100 mV, 1 kHz signal to 1.1 V peak centred on half the supply, leaving headroom both ways.",
+    "file": "op-amp-circuits/single-supply-ac-amplifier.bsc"
+  },
+  {
+    "category": "Op-amp circuits",
+    "family": "analog",
+    "slug": "charge-amplifier",
+    "name": "Charge amplifier",
+    "description": "A 100 pF sensor capacitance (piezo-style) is stepped by 1 V through the virtual ground; the charge moves onto Cf = 1 nF, giving Vout = −Q/Cf = −0.1 V. Rf = 10 MΩ resets the output with τ = 10 ms, which sets the low-frequency limit.",
+    "file": "op-amp-circuits/charge-amplifier.bsc"
+  },
+  {
+    "category": "Op-amp circuits",
+    "family": "analog",
+    "slug": "opamp-gbw-slew-limits",
+    "name": "Op-amp bandwidth and slew-rate limits",
+    "description": "Gain-of-10 amplifier built with a 1 MHz gain-bandwidth, 0.5 V/µs part: closed-loop bandwidth is 100 kHz, so a 200 kHz sine has less than half the gain. A 10 V p-p, 50 kHz sine needs 1.6 V/µs, more than the slew rate, and turns into a triangle.",
+    "file": "op-amp-circuits/opamp-gbw-slew-limits.bsc"
+  },
+  {
+    "category": "Op-amp circuits",
+    "family": "analog",
+    "slug": "voltage-controlled-amplifier-multiplier",
+    "name": "Voltage-controlled gain with analog multiplier",
+    "description": "An AD633-type multiplier computes W = X·Y/10 V. With a 1 V, 5 kHz tone on X and a slow 0-10 V control ramp on Y, the output amplitude follows the control: an amplitude modulator or voltage-controlled attenuator.",
+    "file": "op-amp-circuits/voltage-controlled-amplifier-multiplier.bsc"
+  },
+  {
+    "category": "Op-amp circuits",
+    "family": "analog",
+    "slug": "frequency-doubler-multiplier",
+    "name": "Frequency doubler with an analog multiplier",
+    "description": "Feeding both multiplier inputs from the same 1 kHz, 5 V sine gives sin² = (1 − cos 2ωt)/2: a 2 kHz component of 1.25 V amplitude on a 1.25 V DC offset. Squarer, frequency doubler and power detector in one.",
+    "file": "op-amp-circuits/frequency-doubler-multiplier.bsc"
+  },
+  {
+    "category": "Op-amp circuits",
+    "family": "analog",
+    "slug": "precision-clamp-opamp",
+    "name": "Precision limiter (active clipper)",
+    "description": "Zeners in the feedback loop of an inverting amplifier (gain −2) limit the output to ±(Vz + 0.7) sharply, with no soft knee and low output impedance. A 3 V-peak sine becomes a flat-topped wave at about ±3.5 V.",
+    "file": "op-amp-circuits/precision-clamp-opamp.bsc"
+  },
+  {
+    "category": "Op-amp circuits",
+    "family": "analog",
+    "slug": "voltage-to-frequency-integrator",
+    "name": "Voltage-to-frequency converter (integrate and reset)",
+    "description": "An integrator fed from a 2 V reference ramps down at −Vin/(RC) = −2000 V/s; when it reaches about −3 V a comparator (with hysteresis) closes a reset switch that discharges C1, producing a sawtooth between roughly −4 V and −2 V whose frequency is proportional to the input voltage.",
+    "file": "op-amp-circuits/voltage-to-frequency-integrator.bsc"
+  },
+  {
     "category": "Oscillators",
     "family": "timing",
     "slug": "wien-bridge",
@@ -462,6 +1222,134 @@
     "name": "Ring oscillator, three inverters",
     "description": "An odd number of inverters in a loop has no stable state. Each RC stage (10 kΩ, 1 nF) slows the edge so the ring runs at about 25 kHz instead of the gate-delay limit; watch the three phases chase each other.",
     "file": "oscillators/ring-oscillator.bsc"
+  },
+  {
+    "category": "Oscillators",
+    "family": "timing",
+    "slug": "colpitts-oscillator-bjt",
+    "name": "Colpitts oscillator (common-base BJT, 1 MHz)",
+    "description": "The tank L1 (10 µH) with the series pair C1 = C2 = 5.1 nF resonates at 1 MHz; the C1/C2 divider feeds part of the collector swing back to the emitter of a common-base stage. The turn-on step of the supply starts it, the amplitude grows over a few tens of cycles and is limited by the transistor.",
+    "file": "oscillators/colpitts-oscillator-bjt.bsc"
+  },
+  {
+    "category": "Oscillators",
+    "family": "timing",
+    "slug": "hartley-oscillator-bjt",
+    "name": "Hartley oscillator (tapped inductor, ~1 MHz)",
+    "description": "The tank is two 5 µH inductors in series with a 2.53 nF capacitor across them; the tap joins the supply, so collector and base are driven in antiphase and the common-emitter stage supplies the extra 180°. The supply step starts it and the swing settles at several volts around 1 MHz.",
+    "file": "oscillators/hartley-oscillator-bjt.bsc"
+  },
+  {
+    "category": "Oscillators",
+    "family": "timing",
+    "slug": "clapp-oscillator-bjt",
+    "name": "Clapp oscillator (series-tuned Colpitts, ~3 MHz)",
+    "description": "A Colpitts with a small capacitor C3 = 100 pF in series with the inductor: because C3 is much smaller than C1 and C2, the frequency (about 3 MHz with L = 25 µH) depends almost only on L and C3, and the transistor capacitances barely pull it. RFC supplies the collector.",
+    "file": "oscillators/clapp-oscillator-bjt.bsc"
+  },
+  {
+    "category": "Oscillators",
+    "family": "timing",
+    "slug": "bjt-astable-multivibrator",
+    "name": "Transistor astable multivibrator",
+    "description": "Two cross-coupled NPN stages: each collector drives the other base through a 1 µF capacitor that recharges through 47 kΩ. The transistors take turns conducting for about 0.69·R·C ≈ 33 ms each, so the two collectors give complementary 15 Hz square waves.",
+    "file": "oscillators/bjt-astable-multivibrator.bsc"
+  },
+  {
+    "category": "Oscillators",
+    "family": "timing",
+    "slug": "bjt-monostable-multivibrator",
+    "name": "Transistor monostable (one-shot)",
+    "description": "Q2 normally conducts through its 100 kΩ base resistor; a negative-going trigger turns Q2 off through C1, Q1 comes on, and C2 holds Q2 off until it recharges: one 0.69·R·C ≈ 70 ms output pulse per trigger.",
+    "file": "oscillators/bjt-monostable-multivibrator.bsc"
+  },
+  {
+    "category": "Oscillators",
+    "family": "timing",
+    "slug": "bjt-bistable-flip-flop",
+    "name": "Transistor bistable (Eccles-Jordan flip-flop)",
+    "description": "Two cross-coupled inverters with resistive feedback: one transistor is on, the other off, and the state is held. A short pulse on the SET input turns Q1 on (Q2 off) at 20 ms, and a pulse on RESET at 60 ms flips it back.",
+    "file": "oscillators/bjt-bistable-flip-flop.bsc"
+  },
+  {
+    "category": "Oscillators",
+    "family": "timing",
+    "slug": "wien-bridge-diode-limited",
+    "name": "Wien-bridge oscillator with diode amplitude control",
+    "description": "R = 10 kΩ and C = 16 nF set 1 kHz. The gain 1 + Rf/Rg starts above 3 and the diodes across part of Rf shunt more of it as the swing grows, so the amplitude settles at about 1.6 V peak with low distortion instead of clipping at the supply.",
+    "file": "oscillators/wien-bridge-diode-limited.bsc"
+  },
+  {
+    "category": "Oscillators",
+    "family": "timing",
+    "slug": "555-low-duty-astable",
+    "name": "555 astable with diode: duty cycle below 50 %",
+    "description": "A diode across R_B lets C charge through R_A only (1 kΩ) and discharge through R_B (10 kΩ) alone: high time 0.69·R_A·C ≈ 7 µs, low time 0.69·R_B·C ≈ 69 µs, giving about 9 % duty at 13 kHz, impossible with the plain astable.",
+    "file": "oscillators/555-low-duty-astable.bsc"
+  },
+  {
+    "category": "Oscillators",
+    "family": "timing",
+    "slug": "555-voltage-controlled-oscillator",
+    "name": "555 VCO: frequency modulation through the control pin",
+    "description": "Driving the control pin (pin 5) moves the 555's comparator thresholds from the usual 2/3 and 1/3 of VCC, so the astable frequency follows the voltage there. A 50 Hz sine of ±2 V around 8 V swings the 3.9 kHz output by roughly ±30 % (frequency modulation).",
+    "file": "oscillators/555-voltage-controlled-oscillator.bsc"
+  },
+  {
+    "category": "Oscillators",
+    "family": "timing",
+    "slug": "555-schmitt-trigger",
+    "name": "555 as a Schmitt trigger",
+    "description": "Trigger and threshold inputs joined: the output goes high below VCC/3 (1.7 V) and low above 2VCC/3 (3.3 V), so the noisy 5 V p-p input sine becomes a clean inverted square wave with 1.7 V of hysteresis.",
+    "file": "oscillators/555-schmitt-trigger.bsc"
+  },
+  {
+    "category": "Oscillators",
+    "family": "timing",
+    "slug": "555-sawtooth-oscillator",
+    "name": "555 sawtooth generator (constant-current charge)",
+    "description": "A PNP current source (about 1 mA) charges C1 linearly instead of through a resistor; the 555 discharges it at 2/3 VCC and releases at 1/3 VCC, so the capacitor voltage is a straight-line ramp from 4 V to 8 V rather than an exponential. Frequency is about 2.5 kHz.",
+    "file": "oscillators/555-sawtooth-oscillator.bsc"
+  },
+  {
+    "category": "Oscillators",
+    "family": "timing",
+    "slug": "triangle-square-function-generator",
+    "name": "Op-amp triangle and square wave generator",
+    "description": "A Schmitt-trigger op-amp (output ±14 V) drives an integrator; the integrator output feeds back through R2 to the trigger, which flips whenever the triangle reaches ±(R2/R1)·Vsat = ±4.7 V. Frequency = R1/(4·R2·R3·C) ≈ 1.6 kHz.",
+    "file": "oscillators/triangle-square-function-generator.bsc"
+  },
+  {
+    "category": "Oscillators",
+    "family": "timing",
+    "slug": "diac-relaxation-oscillator",
+    "name": "Diac relaxation oscillator",
+    "description": "C1 charges through R1 (470 kΩ) from 50 V until it reaches the diac breakover voltage (32 V); the diac then conducts, dumps the charge into the 100 Ω load as a sharp pulse, and turns off again when C1 is down to about 26 V. This is the trigger circuit of a lamp dimmer.",
+    "file": "oscillators/diac-relaxation-oscillator.bsc"
+  },
+  {
+    "category": "Oscillators",
+    "family": "timing",
+    "slug": "neon-lamp-relaxation-oscillator",
+    "name": "Gas-discharge tube relaxation oscillator",
+    "description": "A 150 V source charges C1 (10 nF) through 1 MΩ; the gas discharge tube fires near its 90-100 V spark-over voltage, pulls the capacitor down to about 80 V and extinguishes so the cycle restarts: a sawtooth, the classic neon-lamp flasher. (10 MΩ and 1 nF here; raise C for a slower flash.)",
+    "file": "oscillators/neon-lamp-relaxation-oscillator.bsc"
+  },
+  {
+    "category": "Oscillators",
+    "family": "timing",
+    "slug": "vco-block-voltage-to-frequency",
+    "name": "Voltage-controlled oscillator: control sweep",
+    "description": "A behavioural VCO (f0 = 1 kHz, 1 kHz per volt) driven by a 0-4 V ramp: the output frequency climbs from 1 kHz to 5 kHz over the sweep, so the pulses crowd together as the control voltage rises. The basic block of every PLL and frequency synthesiser.",
+    "file": "oscillators/vco-block-voltage-to-frequency.bsc"
+  },
+  {
+    "category": "Oscillators",
+    "family": "timing",
+    "slug": "joule-thief",
+    "name": "Joule thief (blocking oscillator, boosts 1.2 V to light an LED)",
+    "description": "A single transistor and a two-winding transformer. The winding in the base circuit feeds back to switch the transistor on until the core saturates or the current peaks; the collapsing field then kicks the collector above the battery voltage, lighting a white LED from only 1.2 V in pulses every 0.3 ms or so.",
+    "file": "oscillators/joule-thief.bsc"
   },
   {
     "category": "Transistor amplifiers",
@@ -536,6 +1424,206 @@
     "file": "transistor-amplifiers/cascode-amplifier.bsc"
   },
   {
+    "category": "Transistor amplifiers",
+    "family": "transistors",
+    "slug": "bjt-bias-fixed-vs-divider",
+    "name": "BJT bias stability: fixed bias versus divider bias",
+    "description": "Top row: base resistor from the rail (fixed bias). Bottom row: divider plus emitter resistor. Left column uses β = 100, right column β = 300. When β triples the fixed-bias collector voltage falls from about 6 V into saturation, while the divider-biased collector moves by only about 0.1 V.",
+    "file": "transistor-amplifiers/bjt-bias-fixed-vs-divider.bsc"
+  },
+  {
+    "category": "Transistor amplifiers",
+    "family": "transistors",
+    "slug": "common-base-amplifier",
+    "name": "Common-base amplifier",
+    "description": "The signal enters at the emitter and leaves at the collector while the base is held at AC ground by C2. The stage has high voltage gain (about gm·RC‖RL ≈ 120, non-inverting), a low input resistance (1/gm ≈ 26 Ω) and wide bandwidth: 5 mV in gives about 0.6 V out.",
+    "file": "transistor-amplifiers/common-base-amplifier.bsc"
+  },
+  {
+    "category": "Transistor amplifiers",
+    "family": "transistors",
+    "slug": "common-emitter-degenerated",
+    "name": "Common-emitter amplifier with emitter degeneration",
+    "description": "Leaving RE unbypassed gives local feedback: the gain falls to about −RC‖RL/(RE + r_e) = −3 but becomes stable and linear, with a much higher input resistance. Compare the output of this 0.5 V input with the bypassed amplifier, whose gain depends on the 1/gm of the transistor.",
+    "file": "transistor-amplifiers/common-emitter-degenerated.bsc"
+  },
+  {
+    "category": "Transistor amplifiers",
+    "family": "transistors",
+    "slug": "two-stage-rc-coupled-amplifier",
+    "name": "Two-stage RC-coupled common-emitter amplifier",
+    "description": "Two partially bypassed common-emitter stages (100 Ω unbypassed in each emitter) in cascade: the stage gains of about −23 multiply to roughly 500, so 2 mV in gives about 1 V out, in phase overall. The coupling capacitors set the low-frequency limit.",
+    "file": "transistor-amplifiers/two-stage-rc-coupled-amplifier.bsc"
+  },
+  {
+    "category": "Transistor amplifiers",
+    "family": "transistors",
+    "slug": "darlington-emitter-follower",
+    "name": "Darlington emitter follower",
+    "description": "Two transistors in cascade give β ≈ β1·β2 and a V_BE of about 1.3 V. The base draws about 1/10 000 of the load current, so the 1 kΩ load is driven from a 100 kΩ source: the 235 kΩ bias divider, not the transistors, now sets the input resistance.",
+    "file": "transistor-amplifiers/darlington-emitter-follower.bsc"
+  },
+  {
+    "category": "Transistor amplifiers",
+    "family": "transistors",
+    "slug": "sziklai-pair-follower",
+    "name": "Sziklai (complementary feedback) pair follower",
+    "description": "An NPN drives a PNP in a feedback loop: the pair behaves like one NPN with β ≈ β1·β2 but only a single V_BE (about 0.7 V) between input and output, instead of the Darlington's 1.3 V. A 3 V sine at the base appears at the emitter minus 0.65 V.",
+    "file": "transistor-amplifiers/sziklai-pair-follower.bsc"
+  },
+  {
+    "category": "Transistor amplifiers",
+    "family": "transistors",
+    "slug": "widlar-current-source",
+    "name": "Widlar current source",
+    "description": "The emitter resistor RE (1 kΩ) in the mirror output transistor lets a 1 mA reference produce only about 65 µA: V_T·ln(Iref/Iout) = Iout·RE. While the supply sweeps 5-15 V the reference current changes by 3:1 but the output current only by about ±20%.",
+    "file": "transistor-amplifiers/widlar-current-source.bsc"
+  },
+  {
+    "category": "Transistor amplifiers",
+    "family": "transistors",
+    "slug": "wilson-current-mirror",
+    "name": "Wilson current mirror",
+    "description": "Three NPNs: Q3 is the diode, Q2 mirrors it, and Q1 sits in the output with its base on the reference node. The feedback holds the output current within a fraction of a percent of 1 mA at a much higher output resistance than the simple mirror, for any collector voltage from 2 to 14 V.",
+    "file": "transistor-amplifiers/wilson-current-mirror.bsc"
+  },
+  {
+    "category": "Transistor amplifiers",
+    "family": "transistors",
+    "slug": "cascode-current-mirror",
+    "name": "Cascode current mirror",
+    "description": "Q3 and Q4 are stacked on the Q1/Q2 mirror and keep Q2's collector voltage nearly constant, so the output current ignores the Early effect: the 1 mA reference is copied within a fraction of a percent while the output terminal moves from 2 V to 14 V.",
+    "file": "transistor-amplifiers/cascode-current-mirror.bsc"
+  },
+  {
+    "category": "Transistor amplifiers",
+    "family": "transistors",
+    "slug": "mosfet-current-mirror",
+    "name": "MOSFET current mirror",
+    "description": "M1 is diode-connected and M2 shares its V_GS, so a 1 mA reference is copied to the output (to within the channel-length modulation) while the output terminal sweeps 2-14 V. The small ramp in the output current is the λ·V_DS term.",
+    "file": "transistor-amplifiers/mosfet-current-mirror.bsc"
+  },
+  {
+    "category": "Transistor amplifiers",
+    "family": "transistors",
+    "slug": "led-referenced-current-source",
+    "name": "LED-referenced constant-current source",
+    "description": "A red LED holds the base at about 1.9 V; V_BE drops 0.65 V so RE = 1 kΩ carries about 1.05 mA and the collector current follows. The supply ramps 5 V to 15 V and the load current stays flat (the LED also acts as a temperature-compensation junction).",
+    "file": "transistor-amplifiers/led-referenced-current-source.bsc"
+  },
+  {
+    "category": "Transistor amplifiers",
+    "family": "transistors",
+    "slug": "class-b-push-pull-crossover",
+    "name": "Class B push-pull stage: crossover distortion",
+    "description": "A complementary emitter-follower pair with no bias: neither transistor conducts while |Vin| < 0.65 V, leaving a dead zone around each zero crossing. A 3 V sine into 100 Ω comes out with flat notches; the class AB circuit removes them.",
+    "file": "transistor-amplifiers/class-b-push-pull-crossover.bsc"
+  },
+  {
+    "category": "Transistor amplifiers",
+    "family": "transistors",
+    "slug": "class-ab-vbe-multiplier",
+    "name": "Class AB output stage with V_BE multiplier bias",
+    "description": "Q3 with R3/R4 (1 kΩ each) forms a 1.3 V bias source between the bases of the output pair, which stops them from switching off and removes the crossover notch. The 3 V sine into 100 Ω is reproduced smoothly; the emitter resistors share current and stabilise the idle current.",
+    "file": "transistor-amplifiers/class-ab-vbe-multiplier.bsc"
+  },
+  {
+    "category": "Transistor amplifiers",
+    "family": "transistors",
+    "slug": "class-a-inductor-load-amplifier",
+    "name": "Class A amplifier with choke load",
+    "description": "A 100 mH choke feeds the collector of a single transistor biased at about 20 mA. The choke carries the DC and, since its current cannot change instantly, lets the collector swing above the 12 V rail as well as below it (here from 8 V to nearly 14 V for a 50 mV input; the theoretical limit is 2 VCC), which a resistor load cannot do.",
+    "file": "transistor-amplifiers/class-a-inductor-load-amplifier.bsc"
+  },
+  {
+    "category": "Transistor amplifiers",
+    "family": "transistors",
+    "slug": "class-c-tuned-amplifier",
+    "name": "Class C tuned RF amplifier",
+    "description": "The base is self-biased negative by the drive, so the transistor conducts for only short pulses at the peaks of the 1 MHz drive. The LC tank (10 µH, 2.53 nF, resonant at 1 MHz) rings between the pulses and restores a clean sine of nearly 2 × VCC peak-to-peak on the collector.",
+    "file": "transistor-amplifiers/class-c-tuned-amplifier.bsc"
+  },
+  {
+    "category": "Transistor amplifiers",
+    "family": "transistors",
+    "slug": "class-d-half-bridge-amplifier",
+    "name": "Class D amplifier: PWM half-bridge and LC filter",
+    "description": "A comparator compares a 1 kHz, 2 V-peak sine with a 200 kHz triangle to make a PWM signal that drives a P/N MOSFET half-bridge from 12 V. The 100 µH / 1 µF output filter (cut-off about 16 kHz) removes the switching and leaves the 1 kHz sine on the 8 Ω load (a coupling capacitor removes the 6 V mid-rail offset).",
+    "file": "transistor-amplifiers/class-d-half-bridge-amplifier.bsc"
+  },
+  {
+    "category": "Transistor amplifiers",
+    "family": "transistors",
+    "slug": "mosfet-source-follower",
+    "name": "MOSFET common-drain (source follower)",
+    "description": "The source follows the gate one V_GS below (about 1.5-2 V) with a gain just under 1 and a very high input resistance. Here a 100 kΩ source drives a 4.7 kΩ load through the follower without loss.",
+    "file": "transistor-amplifiers/mosfet-source-follower.bsc"
+  },
+  {
+    "category": "Transistor amplifiers",
+    "family": "transistors",
+    "slug": "mosfet-common-gate-amplifier",
+    "name": "MOSFET common-gate amplifier",
+    "description": "Signal in at the source, out at the drain, gate bypassed to AC ground: a non-inverting stage with gain ≈ gm·RD, low input resistance (1/gm) and good high-frequency behaviour, the MOSFET counterpart of the common-base amplifier.",
+    "file": "transistor-amplifiers/mosfet-common-gate-amplifier.bsc"
+  },
+  {
+    "category": "Transistor amplifiers",
+    "family": "transistors",
+    "slug": "cmos-inverter-transfer-curve",
+    "name": "CMOS inverter: transfer curve and shoot-through current",
+    "description": "A slow 0-5 V triangle on the input of a complementary pair. The output flips near VDD/2 and the supply current has a sharp spike there, where both transistors conduct (shoot-through); outside the transition the current is zero.",
+    "file": "transistor-amplifiers/cmos-inverter-transfer-curve.bsc"
+  },
+  {
+    "category": "Transistor amplifiers",
+    "family": "transistors",
+    "slug": "cmos-inverter-load-capacitance",
+    "name": "CMOS inverter driving a capacitive load",
+    "description": "A 100 kHz square wave into the pair, which drives 2 nF: the edges become exponentials set by the transistors' on-resistance (the high-side P-channel is the weaker one, so the rise is slower than the fall). The supply current pulses charge and discharge the load.",
+    "file": "transistor-amplifiers/cmos-inverter-load-capacitance.bsc"
+  },
+  {
+    "category": "Transistor amplifiers",
+    "family": "transistors",
+    "slug": "jfet-common-source-amplifier",
+    "name": "JFET common-source amplifier (self-bias)",
+    "description": "The 1 MΩ gate resistor holds the gate at 0 V; the source resistor makes V_GS negative by the drain-current drop (self-bias). With the source bypassed the gain is gm·RD, here about 10: 0.1 V in, about 1 V out inverted, with very high input resistance.",
+    "file": "transistor-amplifiers/jfet-common-source-amplifier.bsc"
+  },
+  {
+    "category": "Transistor amplifiers",
+    "family": "transistors",
+    "slug": "jfet-current-regulator",
+    "name": "JFET constant-current regulator",
+    "description": "A JFET with its gate tied to the source through RS (220 Ω) acts as a two-terminal current limiter: the current settles near 2.5 mA once the drain voltage exceeds the pinch-off region (about 2 V) and stays there while the supply sweeps from 0 to 15 V.",
+    "file": "transistor-amplifiers/jfet-current-regulator.bsc"
+  },
+  {
+    "category": "Transistor amplifiers",
+    "family": "transistors",
+    "slug": "bjt-schmitt-trigger",
+    "name": "Emitter-coupled Schmitt trigger",
+    "description": "Two transistors share RE; the divider from Q1's collector sets Q2's base. As the input triangle rises Q1 takes over and the output snaps low; on the way down it snaps back at a lower input level, so the two thresholds differ by about 0.7 V.",
+    "file": "transistor-amplifiers/bjt-schmitt-trigger.bsc"
+  },
+  {
+    "category": "Transistor amplifiers",
+    "family": "transistors",
+    "slug": "bjt-phase-splitter",
+    "name": "Unity-gain phase splitter",
+    "description": "With RC = RE = 1 kΩ the same collector current gives opposite signals at the collector (inverted) and emitter (in phase), each about 0.95 of the input: a single-transistor way to drive a push-pull stage from one input.",
+    "file": "transistor-amplifiers/bjt-phase-splitter.bsc"
+  },
+  {
+    "category": "Transistor amplifiers",
+    "family": "transistors",
+    "slug": "mosfet-voltage-controlled-resistor",
+    "name": "MOSFET as a voltage-controlled resistor",
+    "description": "For small drain-source signals the transistor works in the triode region as a resistor controlled by the gate: Rds ≈ 1/(kp·(Vgs − Vt)). A 20 Hz gate ramp (3-8 V) slides it from about 500 Ω to 100 Ω, so the 5 kHz, 0.1 V tone through the 1 kΩ divider changes amplitude.",
+    "file": "transistor-amplifiers/mosfet-voltage-controlled-resistor.bsc"
+  },
+  {
     "category": "Power and drives",
     "family": "motors",
     "slug": "h-bridge-motor",
@@ -598,6 +1686,62 @@
     "name": "Unipolar stepper driven by a ULN2003",
     "description": "Four phase signals energise the windings A1, B1, A2, B2 of a 28BYJ-48-style unipolar stepper one at a time (wave drive, 5 ms per step) through ULN2003 Darlington sinks. The common wire sits at +5 V; the ULN2003’s COM clamp diodes catch each winding’s turn-off spike at about 5.7 V. Watch the phase currents take turns and the outputs flick up to the clamp.",
     "file": "power-and-drives/stepper-uln2003.bsc"
+  },
+  {
+    "category": "Power and drives",
+    "family": "motors",
+    "slug": "spwm-full-bridge-inverter",
+    "name": "Sine-PWM full-bridge inverter with LC output filter",
+    "description": "Two comparators compare a 1 kHz sine (and its inverse) with a 200 kHz triangle and drive two complementary P/N MOSFET legs from 12 V. The legs' averages differ by 9.6 V peak at 1 kHz; the two 100 µH inductors and the 1 µF capacitor remove the switching, leaving a sine across the 16 Ω load that swings both polarities from a single 12 V rail.",
+    "file": "power-and-drives/spwm-full-bridge-inverter.bsc"
+  },
+  {
+    "category": "Power and drives",
+    "family": "motors",
+    "slug": "three-phase-inverter-six-step",
+    "name": "Three-phase inverter, six-step (180° conduction)",
+    "description": "Three complementary P/N MOSFET legs from 24 V are driven by 50 % square waves 120° apart (1 kHz here). The star-connected R-L load sees line-to-line voltages of 24 V in the familiar six-step pattern, and the phase currents lag the voltages by the L/R time constant.",
+    "file": "power-and-drives/three-phase-inverter-six-step.bsc"
+  },
+  {
+    "category": "Power and drives",
+    "family": "motors",
+    "slug": "push-pull-inverter-12v-to-120v",
+    "name": "Push-pull inverter: 12 V DC to a 120 V-class AC square wave",
+    "description": "Two low-side MOSFETs alternately pull the ends of a centre-tapped primary to ground at 60 Hz (47 % duty each, with a gap). The 60 Hz iron-core transformer (2 H magnetising inductance) steps the ±12 V up by about 10 to a square-ish wave across a 1 kΩ load; a modified-sine inverter works on the same principle.",
+    "file": "power-and-drives/push-pull-inverter-12v-to-120v.bsc"
+  },
+  {
+    "category": "Power and drives",
+    "family": "motors",
+    "slug": "triac-lamp-dimmer",
+    "name": "Triac phase-control lamp dimmer",
+    "description": "On each half cycle of the 120 V, 60 Hz line, C1 charges through the 100 kΩ resistor until the diac breaks over (32 V) and fires the triac, which then conducts until the current falls to zero. The lamp (144 Ω, 100 W) therefore receives only the end of each half cycle; a smaller resistor triggers earlier and the lamp is brighter.",
+    "file": "power-and-drives/triac-lamp-dimmer.bsc"
+  },
+  {
+    "category": "Power and drives",
+    "family": "motors",
+    "slug": "scr-half-wave-phase-control",
+    "name": "SCR half-wave phase control",
+    "description": "The SCR fires when the gate current (set through R1 and D1 from the line) reaches its trigger value, about 100 V into the positive half cycle, and stays on until the anode current falls to zero. The load receives the tail of each positive half cycle; lower R1 to fire earlier. The negative half cycle is blocked.",
+    "file": "power-and-drives/scr-half-wave-phase-control.bsc"
+  },
+  {
+    "category": "Power and drives",
+    "family": "motors",
+    "slug": "high-side-pmos-switch-level-shifter",
+    "name": "High-side P-MOSFET load switch driven from 3.3 V logic",
+    "description": "A 3.3 V logic signal cannot turn off a P-MOSFET whose source is at 12 V. Q1 (NPN) pulls the gate down through R2 when the input is high, switching the load on; R3 holds the gate at 12 V (off) otherwise. R1 limits the base current.",
+    "file": "power-and-drives/high-side-pmos-switch-level-shifter.bsc"
+  },
+  {
+    "category": "Power and drives",
+    "family": "motors",
+    "slug": "mosfet-gate-resistor-switching-speed",
+    "name": "Gate resistor and switching speed (Miller plateau)",
+    "description": "The same MOSFET switching a 12 Ω load from 12 V with a 10 Ω (top) and a 220 Ω (bottom) gate resistor. The gate voltage stalls on the Miller plateau while the drain falls; the large resistor stretches the transition from tens of nanoseconds to hundreds, reducing dV/dt and EMI at the price of switching loss.",
+    "file": "power-and-drives/mosfet-gate-resistor-switching-speed.bsc"
   },
   {
     "category": "Digital and mixed",
@@ -880,6 +2024,86 @@
     "file": "transmission-lines/quarter-wave-stub.bsc"
   },
   {
+    "category": "Transmission lines",
+    "family": "rf",
+    "slug": "tline-low-impedance-driver-open-end",
+    "name": "Low-impedance driver into an open line: reflection staircase",
+    "description": "A 10 Ω driver sends a 2 V step into a 50 Ω, 5 ns line left open. The far end doubles each arriving wave, the near end re-reflects it with Γ = (10 − 50)/(10 + 50) = −0.67, and the far-end voltage climbs in steps of 10 ns round trips (3.3 V, then back down to 0.74 V, up again...) ringing toward the final 2 V.",
+    "file": "transmission-lines/tline-low-impedance-driver-open-end.bsc"
+  },
+  {
+    "category": "Transmission lines",
+    "family": "rf",
+    "slug": "tline-capacitive-discontinuity-tdr",
+    "name": "TDR of a capacitive discontinuity (shunt C in the line)",
+    "description": "A 50 Ω source launches a 2 ps-edge step onto two 3 ns lines in series with a 10 pF shunt capacitor at the junction (a via or connector pad) and a 50 Ω termination. At the source the dip appears 6 ns after the edge: the capacitance briefly looks like a short, and the dip recovers with the time constant (Z0/2)·C = 0.25 ns.",
+    "file": "transmission-lines/tline-capacitive-discontinuity-tdr.bsc"
+  },
+  {
+    "category": "Transmission lines",
+    "family": "rf",
+    "slug": "tline-inductive-discontinuity-tdr",
+    "name": "TDR of an inductive discontinuity (series L in the line)",
+    "description": "The same two-section line, but with 10 nH in series at the junction (a long via or a bond wire). The TDR trace at the source shows an upward bump 6 ns after the edge: the inductor first looks like an open circuit and then relaxes with time constant L/(2·Z0) = 0.1 ns.",
+    "file": "transmission-lines/tline-inductive-discontinuity-tdr.bsc"
+  },
+  {
+    "category": "Transmission lines",
+    "family": "rf",
+    "slug": "tline-impedance-step-50-to-75",
+    "name": "Impedance step between two lines (50 Ω to 75 Ω)",
+    "description": "A 50 Ω line (3 ns) feeds a 75 Ω line (3 ns) terminated in 75 Ω. At the junction Γ = (75 − 50)/(75 + 50) = +0.2, so the TDR at the source shows a 0.2 V step on the 1 V incident wave 6 ns after the edge, and the load receives 1 + Γ... the transmitted wave T = 1.2 times the incident.",
+    "file": "transmission-lines/tline-impedance-step-50-to-75.bsc"
+  },
+  {
+    "category": "Transmission lines",
+    "family": "rf",
+    "slug": "tline-quarter-wave-transformer",
+    "name": "Quarter-wave transformer: 50 Ω source to 100 Ω load at 100 MHz",
+    "description": "A line with Z0 = √(50 × 100) = 70.7 Ω and delay 2.5 ns (a quarter wavelength at 100 MHz) matches the 100 Ω load to the 50 Ω source: the load receives 1.41 V for a 2 V source (maximum power) and nothing is reflected at the input. At other frequencies the match degrades.",
+    "file": "transmission-lines/tline-quarter-wave-transformer.bsc"
+  },
+  {
+    "category": "Transmission lines",
+    "family": "rf",
+    "slug": "tline-lc-ladder-vs-ideal-delay-line",
+    "name": "Lumped LC delay line versus an ideal transmission line",
+    "description": "Eight LC sections (25 nH and 10 pF each, Z0 = 50 Ω, 0.5 ns per section) imitate a 4 ns line. The ladder (top) and the ideal line (bottom) both delay a 0.2 ns edge and are terminated in 50 Ω, but the ladder's bandwidth is limited: its edge rounds and rings (Gibbs-style) where the ideal line stays sharp.",
+    "file": "transmission-lines/tline-lc-ladder-vs-ideal-delay-line.bsc"
+  },
+  {
+    "category": "Transmission lines",
+    "family": "rf",
+    "slug": "tline-lossy-microstrip-edge-degradation",
+    "name": "Lossy FR4 microstrip: edge degradation over 1.5 m",
+    "description": "A 1.5 m microstrip on FR4 (tan δ = 0.02, 0.2 mm dielectric, 0.35 mm trace, Z0 about 55 Ω, about 9 ns delay) carries a 3.3 V, 0.1 ns edge to a 50 Ω load. Skin-effect and dielectric losses attenuate the high-frequency content, so the far-end step arrives lower (2.1 V creeping slowly toward 2.4 V) than the lossless line below it (2.47 V at once).",
+    "file": "transmission-lines/tline-lossy-microstrip-edge-degradation.bsc"
+  },
+  {
+    "category": "Transmission lines",
+    "family": "rf",
+    "slug": "tline-ac-termination",
+    "name": "AC (RC) termination of a clock line",
+    "description": "A 3.3 V clock on a 50 Ω, 3 ns line is terminated with 50 Ω in series with 470 pF at the far end. The capacitor blocks DC, so no static current flows (unlike a parallel termination to ground), while the edges see 50 Ω and are absorbed without reflection.",
+    "file": "transmission-lines/tline-ac-termination.bsc"
+  },
+  {
+    "category": "Transmission lines",
+    "family": "rf",
+    "slug": "tline-thevenin-termination",
+    "name": "Thevenin (split) termination to 3.3 V and ground",
+    "description": "Two 100 Ω resistors from the far end to 3.3 V and to ground present 50 Ω to the line and bias the idle level at 1.65 V. Edges are absorbed (no ringing at the receiver), at the cost of 33 mA of static current from the 3.3 V rail.",
+    "file": "transmission-lines/tline-thevenin-termination.bsc"
+  },
+  {
+    "category": "Transmission lines",
+    "family": "rf",
+    "slug": "tline-diode-clamp-termination",
+    "name": "Schottky diode clamp termination",
+    "description": "Instead of matching the line, two Schottky diodes at the receiver clamp the far end to the rails: the overshoot of an unterminated line is limited to one diode drop above 3.3 V (and below ground), the ringing dies in a couple of round trips, and no static current flows.",
+    "file": "transmission-lines/tline-diode-clamp-termination.bsc"
+  },
+  {
     "category": "Batteries and charging",
     "family": "power",
     "slug": "battery-internal-resistance",
@@ -926,6 +2150,54 @@
     "name": "Power bank: Li-ion cell to 5 V with a boost block",
     "description": "A behavioural boost module (92 % efficient) makes 5 V for a 1 A USB load from a 3.7 V cell. The cell supplies P_out / (η·V_cell) ≈ 1.5 A, so the cell current is 50 % higher than the load current; watch both.",
     "file": "batteries-and-charging/powerbank-boost.bsc"
+  },
+  {
+    "category": "Batteries and charging",
+    "family": "power",
+    "slug": "tp4056-liion-charger",
+    "name": "TP4056 single-cell Li-ion charger",
+    "description": "A TP4056-class linear charger: R_PROG = 1.2 kΩ sets 1 A (I = 1200/R). The discharged cell (3.2 V) is charged in constant current, then constant voltage at 4.2 V, and the charge-done output toggles when the current falls below 10 % of the programmed value. The cell is a tiny 0.1 mAh model so that a full charge takes a fraction of a second of simulated time.",
+    "file": "batteries-and-charging/tp4056-liion-charger.bsc"
+  },
+  {
+    "category": "Batteries and charging",
+    "family": "power",
+    "slug": "lm317-nimh-constant-current-charger",
+    "name": "LM317 constant-current NiMH charger",
+    "description": "An LM317 with R1 = 12.5 Ω forces 100 mA into a 2-cell NiMH pack (2.4 V nominal) regardless of its voltage: the cell voltage climbs as the 200 mAh pack charges (a 0.05 mAh model, so it fills in about a second), the current stays constant. A diode blocks reverse current when the supply is off.",
+    "file": "batteries-and-charging/lm317-nimh-constant-current-charger.bsc"
+  },
+  {
+    "category": "Batteries and charging",
+    "family": "power",
+    "slug": "solar-cell-iv-power-curve",
+    "name": "Solar panel I-V and power curve",
+    "description": "A 36-cell panel (Isc 1 A, Voc 21.6 V) loaded by a ramping electronic load: the current is flat (current source region) until the knee near 17 V, then collapses to zero at Voc. Multiplying V by I along the sweep gives the power curve, which peaks at the maximum power point (about 14 W).",
+    "file": "batteries-and-charging/solar-cell-iv-power-curve.bsc"
+  },
+  {
+    "category": "Batteries and charging",
+    "family": "power",
+    "slug": "li-ion-discharge-curve",
+    "name": "Li-ion cell discharge curve under constant load",
+    "description": "A tiny 1 mAh Li-ion cell (4.2 V full) feeds a 100 Ω load: the terminal voltage follows the chemistry's open-circuit curve (the plateau near 3.7 V, then the knee below 3.4 V) minus the I·R drop; the state of charge is integrated from the current. Simulated time is compressed for viewing.",
+    "file": "batteries-and-charging/li-ion-discharge-curve.bsc"
+  },
+  {
+    "category": "Batteries and charging",
+    "family": "power",
+    "slug": "supercap-backup-ride-through",
+    "name": "Supercapacitor backup (ride-through) with diode OR",
+    "description": "A 10 F-class supercapacitor (scaled to 1 F here) charges through a 10 Ω resistor from the 5 V rail and powers the load through a second diode when the rail disappears at 40 ms: the load voltage sags only by the discharge slope I/C and the diode drop instead of dropping out.",
+    "file": "batteries-and-charging/supercap-backup-ride-through.bsc"
+  },
+  {
+    "category": "Batteries and charging",
+    "family": "power",
+    "slug": "two-cell-shunt-balancing",
+    "name": "Two-cell series charger with zener shunt balancing",
+    "description": "Two Li-ion cells at different states of charge (50 % and 95 %) are charged in series from a current-limited supply. Each cell has a 4.1 V zener shunt: when the fuller cell reaches 4.1 V its zener diverts the charge current while the other cell continues to charge to the same level.",
+    "file": "batteries-and-charging/two-cell-shunt-balancing.bsc"
   },
   {
     "category": "Electromechanical",
@@ -1176,6 +2448,78 @@
     "file": "protection/scr-crowbar.bsc"
   },
   {
+    "category": "Protection",
+    "family": "protection",
+    "slug": "ntc-inrush-current-limiter",
+    "name": "NTC thermistor inrush limiter",
+    "description": "A 170 V DC bus is switched onto a 470 µF reservoir. Top branch: a 10 Ω NTC in series limits the peak current to about 17 A, (over the following seconds the thermistor self-heats and its resistance falls to a fraction of an ohm, which this short run does not reach). Bottom branch: only 0.1 Ω of wiring, so the peak current is in the hundreds of amps.",
+    "file": "protection/ntc-inrush-current-limiter.bsc"
+  },
+  {
+    "category": "Protection",
+    "family": "protection",
+    "slug": "mosfet-soft-start-inrush-limiter",
+    "name": "P-MOSFET soft-start (slow gate turn-on)",
+    "description": "A 12 V supply steps on at 1 ms. The gate of the series P-MOSFET follows the source through C1 and is then pulled down through R1, so V_SG rises over ~20 ms: the transistor turns on gradually and the 1000 µF load capacitor charges at a limited current instead of a surge.",
+    "file": "protection/mosfet-soft-start-inrush-limiter.bsc"
+  },
+  {
+    "category": "Protection",
+    "family": "protection",
+    "slug": "overvoltage-disconnect-pmos",
+    "name": "Overvoltage disconnect (zener-triggered P-MOSFET switch)",
+    "description": "A 15 V Zener clamps the base of Q2; when the input exceeds about 15.7 V the PNP turns on, pulls the gate of the series P-MOSFET up to the input and switches it off. The input ramps 5-25 V and back: the load sees the input until the threshold, then is cut off.",
+    "file": "protection/overvoltage-disconnect-pmos.bsc"
+  },
+  {
+    "category": "Protection",
+    "family": "protection",
+    "slug": "efuse-current-limit-and-shutdown",
+    "name": "Electronic fuse (eFuse): current limit and thermal shutdown",
+    "description": "A TPS2595-class eFuse passes 12 V to a 10 Ω load (1.2 A) with R_ILIM = 50 kΩ setting a 2 A limit. At 6 ms a 1 Ω fault is switched in: the output current is clamped at 2 A, the voltage collapses, and after the fault timer (1 ms) the device latches off. Unlike a fuse it can be re-enabled.",
+    "file": "protection/efuse-current-limit-and-shutdown.bsc"
+  },
+  {
+    "category": "Protection",
+    "family": "protection",
+    "slug": "esd-array-surge-clamp",
+    "name": "ESD protection array on a data line",
+    "description": "A 1.5 kV, 100 ns ESD-like pulse (330 Ω source, about 4.5 A) reaches an I/O pin protected by a 2-channel ESD array (5 V working voltage). The steering diodes and TVS clamp the pin at about 8-12 V while the 3.3 V signal on the other channel is undisturbed in normal operation.",
+    "file": "protection/esd-array-surge-clamp.bsc"
+  },
+  {
+    "category": "Protection",
+    "family": "protection",
+    "slug": "uvlo-comparator-load-disconnect",
+    "name": "Undervoltage lockout with hysteresis (load disconnect)",
+    "description": "A comparator watches the battery through a divider and feedback resistor Rh: the load switch closes only above about 9.5 V and opens again below about 8.2 V, so a sagging battery cannot make the load chatter on and off. The supply sweeps 6-12 V and back.",
+    "file": "protection/uvlo-comparator-load-disconnect.bsc"
+  },
+  {
+    "category": "Protection",
+    "family": "protection",
+    "slug": "three-stage-surge-protection",
+    "name": "Coordinated three-stage surge protection (GDT, inductor, TVS)",
+    "description": "A 4 kV, 1.2/50 µs-style surge hits a 24 V line. The gas discharge tube fires at about 90 V and shunts most of the energy, the 10 µH inductor decouples it from the fast clamp, and the 33 V TVS takes the remaining spike. The protected node stays below about 48 V while the unprotected line would see kilovolts.",
+    "file": "protection/three-stage-surge-protection.bsc"
+  },
+  {
+    "category": "Protection",
+    "family": "protection",
+    "slug": "inductive-kickback-clamp-comparison",
+    "name": "Inductive kickback: bare, diode-clamped, and zener-clamped",
+    "description": "Three identical 10 mH / 20 Ω coils switched by the same pulse. With no clamp the drain spikes to kilovolts (in reality limited by transistor avalanche, off the scale here); a plain diode limits the spike to 0.7 V but slows the current decay; a diode with a 24 V Zener in series releases the coil much faster at the price of a flyback pulse of about 39 V.",
+    "file": "protection/inductive-kickback-clamp-comparison.bsc"
+  },
+  {
+    "category": "Protection",
+    "family": "protection",
+    "slug": "automotive-load-dump-clamp",
+    "name": "Automotive load-dump transient and TVS",
+    "description": "A 12 V automotive supply suffers a load dump: the alternator output jumps to 80 V and decays over 200 ms with 0.5 Ω of source resistance. The 33 V TVS (SM8S33-class) clamps the module supply at about 46 V (the TVS dynamic resistance plus the 0.5 Ω source) so downstream 60 V-rated converters survive.",
+    "file": "protection/automotive-load-dump-clamp.bsc"
+  },
+  {
     "category": "Interface",
     "family": "interface",
     "slug": "rs485-link",
@@ -1286,5 +2630,101 @@
     "name": "Active buzzer switched by a transistor",
     "description": "An active buzzer has its own oscillator: it only needs DC. A 5 V logic pin cannot supply its 30 mA, so Q1 switches it from the 12 V rail when BEEP goes high (three 100 ms beeps). D1 protects Q1 from the buzzer coil’s turn-off spike. Watch the buzzer current switch on and off with BEEP.",
     "file": "audio/active-buzzer-driver.bsc"
+  },
+  {
+    "category": "RF",
+    "family": "rf",
+    "slug": "l-match-50-to-200-ohm",
+    "name": "L-network impedance match, 50 Ω to 200 Ω at 10 MHz",
+    "description": "A series inductor (1.38 µH) and a shunt capacitor (138 pF) transform the 200 Ω load to look like 50 Ω to the source (Q = 1.73). The upper circuit connects source and load directly and delivers 1.6 V peak to the load; the matched network delivers 2 V: the load receives the maximum available power (a 25 % gain over the mismatch).",
+    "file": "rf/l-match-50-to-200-ohm.bsc"
+  },
+  {
+    "category": "RF",
+    "family": "rf",
+    "slug": "pi-and-t-attenuator-10db",
+    "name": "Pi and T resistive attenuators, 10 dB in 50 Ω",
+    "description": "The classic 10 dB pads between 50 Ω source and load: the pi pad (96 Ω, 71 Ω, 96 Ω) and the T pad (26 Ω, 35 Ω, 26 Ω). Both keep a 50 Ω match at input and output and attenuate by exactly 3.16, 1 V in giving 0.316 V out at every frequency up to where parasitics matter.",
+    "file": "rf/pi-and-t-attenuator-10db.bsc"
+  },
+  {
+    "category": "RF",
+    "family": "rf",
+    "slug": "am-modulator-multiplier-with-detector",
+    "name": "AM generation with an analog multiplier and diode detection",
+    "description": "W = X·Y/10 + Z: with the 100 kHz carrier on Y and Z and a 2 kHz, 5 V message on X, the output is the carrier × (1 + X/10), 50 % amplitude modulation. A diode, a 1 nF capacitor and a 20 kΩ resistor (τ = 20 µs, between carrier and message periods) recover the 2 kHz envelope.",
+    "file": "rf/am-modulator-multiplier-with-detector.bsc"
+  },
+  {
+    "category": "RF",
+    "family": "rf",
+    "slug": "crystal-radio-am-receiver",
+    "name": "Crystal-radio style AM receiver (tuned LC, diode detector)",
+    "description": "The \"antenna\" is a 200 kHz carrier with two 5 kHz sidebands (together an AM wave with 50 % modulation, built from three series sources). L1 = 1 mH and C1 = 586 pF (plus the 47 pF antenna capacitor) tune to 200 kHz; D1 and C2 rectify and filter the carrier away, leaving the 5 kHz audio across R2, which a coupling capacitor passes to the earphone resistance.",
+    "file": "rf/crystal-radio-am-receiver.bsc"
+  },
+  {
+    "category": "RF",
+    "family": "rf",
+    "slug": "multiplier-mixer-downconversion",
+    "name": "Mixer: multiplier down-conversion (110 kHz RF with 100 kHz LO)",
+    "description": "An analog multiplier forms the product of the RF input (110 kHz) and the local oscillator (100 kHz), producing the difference frequency (10 kHz) and the sum (210 kHz). The RC low-pass after it (corner 16 kHz) passes the 10 kHz intermediate frequency and attenuates the sum by about 22 dB.",
+    "file": "rf/multiplier-mixer-downconversion.bsc"
+  },
+  {
+    "category": "RF",
+    "family": "rf",
+    "slug": "single-diode-mixer",
+    "name": "Single-diode mixer",
+    "description": "A 1 MHz local oscillator (2 V) and a 1.1 MHz signal (0.5 V) are added and applied to a diode; its non-linearity creates the sum and difference frequencies (and harmonics). The RC low-pass on the output keeps the 100 kHz difference.",
+    "file": "rf/single-diode-mixer.bsc"
+  },
+  {
+    "category": "RF",
+    "family": "rf",
+    "slug": "tuned-if-amplifier-10p7mhz",
+    "name": "Tuned IF amplifier at 10.7 MHz",
+    "description": "A common-emitter stage with a parallel LC tank load (2.2 µH, 100 pF) resonating at 10.7 MHz: the gain peaks there and falls on both sides (the frequency-response plot shows the 1 MHz-wide band). A 10.7 MHz input of 5 mV amplitude gives about 1.3 V at the output (gain of roughly 270).",
+    "file": "rf/tuned-if-amplifier-10p7mhz.bsc"
+  },
+  {
+    "category": "RF",
+    "family": "rf",
+    "slug": "bias-tee",
+    "name": "Bias tee: combining DC and RF",
+    "description": "An RF choke (100 µH) feeds 5 V DC onto the line while a 1 nF capacitor passes the 10 MHz signal and blocks the DC from the source. The 50 Ω load sees both: 5 V DC with the 1 V RF riding on top, and neither source disturbs the other.",
+    "file": "rf/bias-tee.bsc"
+  },
+  {
+    "category": "RF",
+    "family": "rf",
+    "slug": "crystal-resonance-sweep",
+    "name": "Quartz crystal: series and parallel resonance",
+    "description": "A 10 MHz crystal (Butterworth-Van Dyke model: motional branch plus shunt capacitance) in series with 50 Ω and a 50 Ω load. The frequency response shows a very narrow pass at the series resonance and a notch just above it at the parallel resonance; the Q is tens of thousands.",
+    "file": "rf/crystal-resonance-sweep.bsc"
+  },
+  {
+    "category": "RF",
+    "family": "rf",
+    "slug": "lumped-wilkinson-power-divider",
+    "name": "Lumped-element Wilkinson power divider, 10 MHz",
+    "description": "Each λ/4 section is replaced by its pi equivalent (1.13 µH with 225 pF at both ends) and the two outputs are tied through a 100 Ω isolation resistor. The input splits equally: 0.707 of the input voltage reaches each 50 Ω port, and the isolation resistor carries no current when both ports are loaded equally.",
+    "file": "rf/lumped-wilkinson-power-divider.bsc"
+  },
+  {
+    "category": "RF",
+    "family": "rf",
+    "slug": "lumped-quarter-wave-transformer",
+    "name": "Lumped quarter-wave impedance transformer, 50 Ω to 100 Ω",
+    "description": "A λ/4 line of Z = 70.7 Ω (√(50 × 100)) matches a 100 Ω load to a 50 Ω source. Here it is replaced by its lumped pi equivalent (1.125 µH with 225 pF at each end) at 10 MHz: the voltage on the load rises to 1.41 V for a 2 V source, the matched value, instead of 1.33 V when connected directly.",
+    "file": "rf/lumped-quarter-wave-transformer.bsc"
+  },
+  {
+    "category": "RF",
+    "family": "rf",
+    "slug": "fm-vco-and-frequency-to-voltage",
+    "name": "FM generation with a VCO and diode-pump frequency demodulation",
+    "description": "A 1 kHz message (2.5 V ± 1 V) tunes a VCO block (100 kHz centre, 20 kHz per volt, so ±20 kHz deviation). A capacitor-diode pump turns every cycle into a fixed charge packet, so the filtered average voltage is proportional to the instantaneous frequency and recovers the message.",
+    "file": "rf/fm-vco-and-frequency-to-voltage.bsc"
   }
 ]

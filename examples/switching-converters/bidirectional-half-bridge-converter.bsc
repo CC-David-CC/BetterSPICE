@@ -1,0 +1,58 @@
+{
+  "bsc": 1,
+  "name": "Bidirectional buck/boost converter (battery to bus and back)",
+  "category": "Switching converters",
+  "description": "A 24 V bus and a 12 V battery (each with 100 mΩ source resistance) are joined by a half-bridge and an inductor. The PWM duty sets the direction: below 50 % the battery supplies the bus (boost), above 50 % the bus charges the battery (buck). The control voltage steps from 0.45 to 0.55 at 1.5 ms and the inductor current changes sign from about −6 A to +6 A.",
+  "sim": {"dt":5e-8,"speed":0.0003,"vRange":30,"simulate":{"stop":0.003,"maxStep":1e-7}},
+  "parts": [
+    {"id":"VB","type":"vdc","pins":[[8,19],[8,23]],"p":{"v":24}},
+    {"id":"RB","type":"res","pins":[[8,9],[8,13]],"p":{"r":0.1}},
+    {"id":"M1","type":"nmos","variant":"power","pins":[[17,9],[14,11],[17,13]],"p":{"vto":3,"kp":8,"lambda":0.01,"bodyDiode":1,"cgs":1.5e-9,"cgd":1.5e-10}},
+    {"id":"M2","type":"nmos","variant":"power","pins":[[17,35],[14,37],[17,39]],"p":{"vto":3,"kp":8,"lambda":0.01,"bodyDiode":1,"cgs":1.5e-9,"cgd":1.5e-10}},
+    {"id":"U1","type":"gatedrv","variant":"half_bridge","pins":[[24,48],[24,50],[26,43],[27,55],[30,47],[30,49],[30,51],[28,43]],"p":{"vdd_uvlo":4,"deadtime":1e-7}},
+    {"id":"VDR","type":"vdc","pins":[[8,43],[8,47]],"p":{"v":12}},
+    {"id":"DBT","type":"diode","pins":[[33,37],[37,37]],"p":{"is":0.00003,"n":1.1,"rs":0.03,"bv":100,"cj0":1e-10}},
+    {"id":"CBT","type":"cap","pins":[[35,43],[35,47]],"p":{"c":1e-7}},
+    {"id":"U2","type":"pwmgen","pins":[[12,62],[20,62],[16,65]],"p":{"freq":100000,"vramp_lo":0,"vramp_hi":1,"vhi":5,"rout":10}},
+    {"id":"VC","type":"vpwl","pins":[[8,60],[8,64]],"p":{"points":[[0,0.45],[0.0015,0.45],[0.0015001,0.55],[1,0.55]]}},
+    {"id":"N1","type":"not","pins":[[24,62],[30,62]],"p":{"vdd":5,"tpd":1e-8}},
+    {"id":"L1","type":"ind","pins":[[25,21],[29,21]],"p":{"l":0.000047,"dcr":0.03}},
+    {"id":"C1","type":"cap","pins":[[27,9],[27,13]],"p":{"c":0.0001}},
+    {"id":"C2","type":"cap","pins":[[27,27],[27,31]],"p":{"c":0.0001}},
+    {"id":"RBAT","type":"res","pins":[[33,21],[37,21]],"p":{"r":0.1}},
+    {"id":"VBAT","type":"vdc","pins":[[35,27],[35,31]],"p":{"v":12}},
+    {"id":"GND1","type":"gnd","pins":[[8,23]]},
+    {"id":"GND2","type":"gnd","pins":[[17,39]]},
+    {"id":"GND3","type":"gnd","pins":[[27,55]]},
+    {"id":"GND4","type":"gnd","pins":[[8,47]]},
+    {"id":"GND5","type":"gnd","pins":[[16,65]]},
+    {"id":"GND6","type":"gnd","pins":[[8,64]]},
+    {"id":"GND7","type":"gnd","pins":[[27,13]]},
+    {"id":"GND8","type":"gnd","pins":[[27,31]]},
+    {"id":"GND9","type":"gnd","pins":[[35,31]]}
+  ],
+  "wires": [
+    [11,62,12,62], [11,60,11,62], [8,60,11,60], [37,21,37,27], [35,27,37,27], [8,19,10,19],
+    [10,9,10,19], [8,9,10,9], [29,21,33,21], [29,21,29,27], [27,27,29,27], [28,42,28,43],
+    [28,42,35,42], [35,42,35,43], [35,42,37,42], [37,37,37,42], [22,48,24,48], [22,48,22,62],
+    [22,62,24,62], [20,62,22,62], [23,50,24,50], [23,50,23,58], [23,58,30,58], [30,58,30,62],
+    [6,13,8,13], [6,7,6,13], [6,7,17,7], [17,7,17,8], [17,8,17,9], [17,8,27,8],
+    [27,8,27,9], [13,37,14,37], [13,33,13,37], [13,33,18,33], [18,33,18,34], [18,34,39,34],
+    [39,34,39,51], [30,51,39,51], [26,37,26,42], [26,42,26,43], [26,37,33,37], [8,42,26,42],
+    [8,42,8,43], [13,11,14,11], [13,11,13,16], [13,16,40,16], [40,16,40,49], [34,49,40,49],
+    [34,47,34,49], [30,47,34,47], [17,13,17,21], [17,21,25,21], [17,21,17,32], [17,32,17,35],
+    [6,32,17,32], [6,32,6,68], [6,68,32,68], [32,49,32,50], [32,50,32,68], [30,49,32,49],
+    [32,50,35,50], [35,47,35,50]
+  ],
+  "labels": [
+    {"name":"SW","at":[17,13]},
+    {"name":"BUS","at":[8,13]},
+    {"name":"CTRL","at":[12,62]}
+  ],
+  "probes": [
+    {"label":"V sw","kind":"v","at":[17,13]},
+    {"label":"V bus","kind":"v","at":[8,13]},
+    {"label":"V ctrl","kind":"v","at":[12,62]},
+    {"label":"I L1","kind":"i","part":"L1"}
+  ]
+}

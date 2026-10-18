@@ -1,0 +1,28 @@
+{
+  "bsc": 1,
+  "name": "Quartz crystal: series and parallel resonance",
+  "category": "RF",
+  "description": "A 10 MHz crystal (Butterworth-Van Dyke model: motional branch plus shunt capacitance) in series with 50 Ω and a 50 Ω load. The frequency response shows a very narrow pass at the series resonance and a notch just above it at the parallel resonance; the Q is tens of thousands.",
+  "sim": {"dt":1e-8,"speed":0.000001,"vRange":1.2,"simulate":{"stop":0.00002,"maxStep":2e-8},"ac":{"source":"V1","fStart":9950000,"fStop":10100000,"ppd":20}},
+  "parts": [
+    {"id":"V1","type":"vsin","pins":[[10,17],[10,21]],"p":{"amp":1,"freq":10000000}},
+    {"id":"RS","type":"res","pins":[[8,10],[12,10]],"p":{"r":50}},
+    {"id":"X1","type":"xtal","pins":[[16,10],[20,10]],"p":{"freq":10000000,"cl":2e-11}},
+    {"id":"RL","type":"res","pins":[[18,17],[18,21]],"p":{"r":50}},
+    {"id":"GND1","type":"gnd","pins":[[10,21]]},
+    {"id":"GND2","type":"gnd","pins":[[18,21]]}
+  ],
+  "wires": [
+    [12,10,16,10], [8,17,10,17], [8,10,8,17], [20,10,21,10], [21,10,21,17], [18,17,21,17]
+  ],
+  "labels": [
+    {"name":"SOURCE","at":[10,17]},
+    {"name":"IN","at":[12,10]},
+    {"name":"OUT","at":[20,10]}
+  ],
+  "probes": [
+    {"label":"V source","kind":"v","at":[10,17]},
+    {"label":"V in","kind":"v","at":[12,10]},
+    {"label":"V out","kind":"v","at":[20,10]}
+  ]
+}

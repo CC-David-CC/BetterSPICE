@@ -1,0 +1,62 @@
+{
+  "bsc": 1,
+  "name": "Lumped LC delay line versus an ideal transmission line",
+  "category": "Transmission lines",
+  "description": "Eight LC sections (25 nH and 10 pF each, Z0 = 50 Ω, 0.5 ns per section) imitate a 4 ns line. The ladder (top) and the ideal line (bottom) both delay a 0.2 ns edge and are terminated in 50 Ω, but the ladder's bandwidth is limited: its edge rounds and rings (Gibbs-style) where the ideal line stays sharp.",
+  "sim": {"dt":2e-11,"speed":1.3333333333333333e-9,"vRange":2.5,"simulate":{"stop":4e-8,"maxStep":2e-11}},
+  "parts": [
+    {"id":"V1","type":"vpulse","pins":[[8,9],[8,13]],"p":{"v1":0,"v2":2,"delay":1e-9,"rise":2e-10,"fall":2e-10,"width":3e-8,"period":6e-8}},
+    {"id":"RS1","type":"res","pins":[[12,11],[16,11]],"p":{"r":50}},
+    {"id":"L0","type":"ind","pins":[[20,11],[24,11]],"p":{"l":2.5e-8}},
+    {"id":"C0","type":"cap","pins":[[22,17],[22,21]],"p":{"c":1e-11}},
+    {"id":"L1","type":"ind","pins":[[28,11],[32,11]],"p":{"l":2.5e-8}},
+    {"id":"C1","type":"cap","pins":[[30,17],[30,21]],"p":{"c":1e-11}},
+    {"id":"L2","type":"ind","pins":[[36,11],[40,11]],"p":{"l":2.5e-8}},
+    {"id":"C2","type":"cap","pins":[[38,17],[38,21]],"p":{"c":1e-11}},
+    {"id":"L3","type":"ind","pins":[[44,11],[48,11]],"p":{"l":2.5e-8}},
+    {"id":"C3","type":"cap","pins":[[46,17],[46,21]],"p":{"c":1e-11}},
+    {"id":"L4","type":"ind","pins":[[52,11],[56,11]],"p":{"l":2.5e-8}},
+    {"id":"C4","type":"cap","pins":[[54,17],[54,21]],"p":{"c":1e-11}},
+    {"id":"L5","type":"ind","pins":[[60,11],[64,11]],"p":{"l":2.5e-8}},
+    {"id":"C5","type":"cap","pins":[[62,17],[62,21]],"p":{"c":1e-11}},
+    {"id":"L6","type":"ind","pins":[[68,11],[72,11]],"p":{"l":2.5e-8}},
+    {"id":"C6","type":"cap","pins":[[70,17],[70,21]],"p":{"c":1e-11}},
+    {"id":"L7","type":"ind","pins":[[76,11],[80,11]],"p":{"l":2.5e-8}},
+    {"id":"C7","type":"cap","pins":[[78,17],[78,21]],"p":{"c":1e-11}},
+    {"id":"RT1","type":"res","pins":[[82,17],[82,21]],"p":{"r":50}},
+    {"id":"RS2","type":"res","pins":[[12,19],[16,19]],"p":{"r":50}},
+    {"id":"T1","type":"tline","variant":"ideal","pins":[[27,28],[27,30],[33,28],[33,30]],"p":{"len":1,"z0":50,"td":4e-9}},
+    {"id":"RT2","type":"res","pins":[[46,27],[46,31]],"p":{"r":50}},
+    {"id":"GND1","type":"gnd","pins":[[8,13]]},
+    {"id":"GND2","type":"gnd","pins":[[22,21]]},
+    {"id":"GND3","type":"gnd","pins":[[30,21]]},
+    {"id":"GND4","type":"gnd","pins":[[38,21]]},
+    {"id":"GND5","type":"gnd","pins":[[46,21]]},
+    {"id":"GND6","type":"gnd","pins":[[54,21]]},
+    {"id":"GND7","type":"gnd","pins":[[62,21]]},
+    {"id":"GND8","type":"gnd","pins":[[70,21]]},
+    {"id":"GND9","type":"gnd","pins":[[78,21]]},
+    {"id":"GND10","type":"gnd","pins":[[82,21]]},
+    {"id":"GND11","type":"gnd","pins":[[27,30]]},
+    {"id":"GND12","type":"gnd","pins":[[33,30]]},
+    {"id":"GND13","type":"gnd","pins":[[46,31]]}
+  ],
+  "wires": [
+    [16,11,20,11], [80,11,80,17], [78,17,80,17], [80,17,82,17], [24,11,28,11], [24,11,24,17],
+    [22,17,24,17], [32,11,36,11], [32,11,32,17], [30,17,32,17], [40,11,44,11], [40,11,40,17],
+    [38,17,40,17], [48,11,52,11], [48,11,48,17], [46,17,48,17], [56,11,60,11], [56,11,56,17],
+    [54,17,56,17], [64,11,68,11], [64,11,64,17], [62,17,64,17], [72,11,76,11], [72,11,72,17],
+    [70,17,72,17], [8,9,12,9], [12,9,12,11], [12,11,12,19], [33,27,33,28], [33,27,46,27],
+    [16,19,16,28], [16,28,27,28]
+  ],
+  "labels": [
+    {"name":"LADDER_OUT","at":[80,11]},
+    {"name":"IDEAL_OUT","at":[33,28]},
+    {"name":"SOURCE","at":[8,9]}
+  ],
+  "probes": [
+    {"label":"V ladder out","kind":"v","at":[80,11]},
+    {"label":"V ideal out","kind":"v","at":[33,28]},
+    {"label":"V source","kind":"v","at":[8,9]}
+  ]
+}

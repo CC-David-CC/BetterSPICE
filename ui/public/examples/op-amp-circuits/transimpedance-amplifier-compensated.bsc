@@ -1,0 +1,29 @@
+{
+  "bsc": 1,
+  "name": "Transimpedance amplifier with feedback capacitor",
+  "category": "Op-amp circuits",
+  "description": "A photodiode (current source with 47 pF junction capacitance) feeds the virtual ground; Rf = 100 kΩ converts 10 µA to −1 V. Cf = 3.3 pF cancels the pole made by the diode capacitance and tames the overshoot on the 100 kHz square edges; try removing it.",
+  "sim": {"dt":1e-8,"speed":0.00001,"vRange":1.5,"simulate":{"stop":0.00006,"maxStep":2e-8}},
+  "parts": [
+    {"id":"IP","type":"ifunc","pins":[[8,22],[8,26]],"p":{"wave":"square","freq":100000,"ipp":0.00001,"levels":"from0"}},
+    {"id":"CD","type":"cap","pins":[[8,32],[8,36]],"p":{"c":4.7e-11}},
+    {"id":"RF","type":"res","pins":[[13,15],[17,15]],"p":{"r":100000}},
+    {"id":"CF","type":"cap","pins":[[13,9],[17,9]],"p":{"c":3.3e-12}},
+    {"id":"U1","type":"opamp","variant":"3pin","pins":[[12,25],[12,23],[18,24]],"p":{"gain":1000000,"gbw":10000000,"slew":10000000,"rail":0,"rout":10}},
+    {"id":"GND1","type":"gnd","pins":[[8,26]]},
+    {"id":"GND2","type":"gnd","pins":[[8,36]]},
+    {"id":"GND3","type":"gnd","pins":[[12,25]]}
+  ],
+  "wires": [
+    [17,9,17,15], [17,15,19,15], [19,15,19,24], [18,24,19,24], [8,22,10,22], [10,22,10,23],
+    [10,23,12,23], [10,15,10,22], [10,15,13,15], [13,9,13,15], [10,23,10,32], [8,32,10,32]
+  ],
+  "labels": [
+    {"name":"OUT","at":[17,15]},
+    {"name":"DIODE","at":[8,22]}
+  ],
+  "probes": [
+    {"label":"V out","kind":"v","at":[17,15]},
+    {"label":"V diode","kind":"v","at":[8,22]}
+  ]
+}

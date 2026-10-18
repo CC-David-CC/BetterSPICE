@@ -1,0 +1,40 @@
+{
+  "bsc": 1,
+  "name": "High-side P-MOSFET load switch driven from 3.3 V logic",
+  "category": "Power and drives",
+  "description": "A 3.3 V logic signal cannot turn off a P-MOSFET whose source is at 12 V. Q1 (NPN) pulls the gate down through R2 when the input is high, switching the load on; R3 holds the gate at 12 V (off) otherwise. R1 limits the base current.",
+  "sim": {"dt":0.000001,"speed":0.0002,"vRange":14,"simulate":{"stop":0.002,"maxStep":0.000002}},
+  "parts": [
+    {"id":"V1","type":"vdc","pins":[[8,9],[8,13]],"p":{"v":12}},
+    {"id":"VL","type":"vsquare","pins":[[8,29],[8,33]],"p":{"vlo":0,"vhi":3.3,"freq":1000}},
+    {"id":"R1","type":"res","pins":[[12,31],[16,31]],"p":{"r":1000}},
+    {"id":"Q1","type":"npn","pins":[[23,29],[20,31],[23,33]],"p":{"is":6.734e-15,"bf":200,"br":0.7371,"vaf":74,"cje":4.5e-12,"cjc":3.6e-12}},
+    {"id":"R2","type":"res","pins":[[22,19],[22,23]],"p":{"r":4700}},
+    {"id":"R3","type":"res","pins":[[22,9],[22,13]],"p":{"r":10000}},
+    {"id":"M1","type":"pmos","variant":"power","pins":[[29,9],[26,11],[29,13]],"p":{"vto":-2,"kp":0.5,"lambda":0.01,"bodyDiode":1}},
+    {"id":"RL","type":"res","pins":[[28,19],[28,23]],"p":{"r":24}},
+    {"id":"GND1","type":"gnd","pins":[[8,13]]},
+    {"id":"GND2","type":"gnd","pins":[[8,33]]},
+    {"id":"GND3","type":"gnd","pins":[[23,33]]},
+    {"id":"GND4","type":"gnd","pins":[[28,23]]}
+  ],
+  "wires": [
+    [8,8,8,9], [22,8,22,9], [29,13,29,14], [16,31,20,31], [8,29,12,29], [12,29,12,31],
+    [23,29,24,29], [24,19,24,29], [22,19,24,19], [29,8,29,9], [29,8,34,8], [34,8,34,19],
+    [28,19,34,19], [20,23,22,23], [20,13,20,23], [20,13,22,13], [22,13,24,13], [24,11,24,13],
+    [24,11,26,11]
+  ],
+  "labels": [
+    {"name":"VCC","at":[8,8]},
+    {"name":"VCC","at":[22,8]},
+    {"name":"VCC","at":[29,14]},
+    {"name":"LOGIC","at":[8,29]},
+    {"name":"GATE","at":[22,23]},
+    {"name":"LOAD","at":[29,9]}
+  ],
+  "probes": [
+    {"label":"V logic","kind":"v","at":[8,29]},
+    {"label":"V gate","kind":"v","at":[22,23]},
+    {"label":"V load","kind":"v","at":[29,9]}
+  ]
+}

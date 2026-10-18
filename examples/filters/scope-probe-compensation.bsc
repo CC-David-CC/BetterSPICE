@@ -1,0 +1,53 @@
+{
+  "bsc": 1,
+  "name": "Scope probe 10x compensation: over, under and correct",
+  "category": "Filters",
+  "description": "A 10x probe is a 9 MΩ / 1 MΩ divider; the scope input adds about 120 pF. Only when R1·C1 = R2·C2 (C1 = 13.3 pF) does the square wave arrive undistorted: 5 pF rounds the edge (under-compensated), 30 pF gives a spike (over-compensated).",
+  "sim": {"dt":0.000002,"speed":0.0003333333333333333,"vRange":1,"simulate":{"stop":0.004,"maxStep":0.000004}},
+  "parts": [
+    {"id":"V1","type":"vsquare","pins":[[8,21],[8,25]],"p":{"vlo":0,"vhi":10,"freq":500}},
+    {"id":"R1U","type":"res","pins":[[10,15],[14,15]],"p":{"r":9000000}},
+    {"id":"C1U","type":"cap","pins":[[10,9],[14,9]],"p":{"c":5e-12}},
+    {"id":"R2U","type":"res","pins":[[12,21],[12,25]],"p":{"r":1000000}},
+    {"id":"C2U","type":"cap","pins":[[16,21],[16,25]],"p":{"c":1.2e-10}},
+    {"id":"R1O","type":"res","pins":[[10,37],[14,37]],"p":{"r":9000000}},
+    {"id":"C1O","type":"cap","pins":[[10,31],[14,31]],"p":{"c":1.333e-11}},
+    {"id":"R2O","type":"res","pins":[[12,43],[12,47]],"p":{"r":1000000}},
+    {"id":"C2O","type":"cap","pins":[[16,43],[16,47]],"p":{"c":1.2e-10}},
+    {"id":"R1H","type":"res","pins":[[10,59],[14,59]],"p":{"r":9000000}},
+    {"id":"C1H","type":"cap","pins":[[10,53],[14,53]],"p":{"c":3e-11}},
+    {"id":"R2H","type":"res","pins":[[12,65],[12,69]],"p":{"r":1000000}},
+    {"id":"C2H","type":"cap","pins":[[16,65],[16,69]],"p":{"c":1.2e-10}},
+    {"id":"GND1","type":"gnd","pins":[[8,25]]},
+    {"id":"GND2","type":"gnd","pins":[[12,25]]},
+    {"id":"GND3","type":"gnd","pins":[[16,25]]},
+    {"id":"GND4","type":"gnd","pins":[[12,47]]},
+    {"id":"GND5","type":"gnd","pins":[[16,47]]},
+    {"id":"GND6","type":"gnd","pins":[[12,69]]},
+    {"id":"GND7","type":"gnd","pins":[[16,69]]}
+  ],
+  "wires": [
+    [8,20,8,21], [9,15,10,15], [9,9,10,9], [9,37,10,37], [9,31,10,31], [9,59,10,59],
+    [9,53,10,53], [14,9,14,15], [14,15,14,21], [12,21,14,21], [14,21,16,21], [14,31,14,37],
+    [14,37,14,43], [12,43,14,43], [14,43,16,43], [14,53,14,59], [14,59,14,65], [12,65,14,65],
+    [14,65,16,65]
+  ],
+  "labels": [
+    {"name":"IN","at":[8,20]},
+    {"name":"IN","at":[9,15]},
+    {"name":"IN","at":[9,9]},
+    {"name":"IN","at":[9,37]},
+    {"name":"IN","at":[9,31]},
+    {"name":"IN","at":[9,59]},
+    {"name":"IN","at":[9,53]},
+    {"name":"UNDER","at":[14,15]},
+    {"name":"OK","at":[14,37]},
+    {"name":"OVER","at":[14,59]}
+  ],
+  "probes": [
+    {"label":"V under","kind":"v","at":[14,15]},
+    {"label":"V ok","kind":"v","at":[14,37]},
+    {"label":"V over","kind":"v","at":[14,59]},
+    {"label":"V in","kind":"v","at":[8,21]}
+  ]
+}

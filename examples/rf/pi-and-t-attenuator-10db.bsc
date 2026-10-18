@@ -1,0 +1,45 @@
+{
+  "bsc": 1,
+  "name": "Pi and T resistive attenuators, 10 dB in 50 Ω",
+  "category": "RF",
+  "description": "The classic 10 dB pads between 50 Ω source and load: the pi pad (96 Ω, 71 Ω, 96 Ω) and the T pad (26 Ω, 35 Ω, 26 Ω). Both keep a 50 Ω match at input and output and attenuate by exactly 3.16, 1 V in giving 0.316 V out at every frequency up to where parasitics matter.",
+  "sim": {"dt":1e-8,"speed":1e-7,"vRange":1.2,"simulate":{"stop":0.000002,"maxStep":2e-8},"ac":{"source":"V1","fStart":100000,"fStop":1000000000,"ppd":20}},
+  "parts": [
+    {"id":"V1","type":"vsin","pins":[[10,25],[10,29]],"p":{"amp":2,"freq":1000000}},
+    {"id":"RS1","type":"res","pins":[[8,9],[12,9]],"p":{"r":50}},
+    {"id":"R1","type":"res","pins":[[10,15],[10,19]],"p":{"r":96.2}},
+    {"id":"R2","type":"res","pins":[[16,9],[20,9]],"p":{"r":71.1}},
+    {"id":"R3","type":"res","pins":[[26,15],[26,19]],"p":{"r":96.2}},
+    {"id":"RL1","type":"res","pins":[[30,15],[30,19]],"p":{"r":50}},
+    {"id":"RS2","type":"res","pins":[[8,35],[12,35]],"p":{"r":50}},
+    {"id":"R4","type":"res","pins":[[16,35],[20,35]],"p":{"r":26}},
+    {"id":"R5","type":"res","pins":[[24,35],[28,35]],"p":{"r":26}},
+    {"id":"R6","type":"res","pins":[[18,41],[18,45]],"p":{"r":35.1}},
+    {"id":"RL2","type":"res","pins":[[30,41],[30,45]],"p":{"r":50}},
+    {"id":"GND1","type":"gnd","pins":[[10,29]]},
+    {"id":"GND2","type":"gnd","pins":[[10,19]]},
+    {"id":"GND3","type":"gnd","pins":[[26,19]]},
+    {"id":"GND4","type":"gnd","pins":[[30,19]]},
+    {"id":"GND5","type":"gnd","pins":[[18,45]]},
+    {"id":"GND6","type":"gnd","pins":[[30,45]]}
+  ],
+  "wires": [
+    [12,35,16,35], [28,35,28,41], [28,41,30,41], [12,9,16,9], [12,9,12,15], [10,15,12,15],
+    [20,35,24,35], [20,35,20,41], [18,41,20,41], [20,9,26,9], [26,9,26,15], [26,15,30,15],
+    [8,25,10,25], [8,25,8,35], [8,9,8,25]
+  ],
+  "labels": [
+    {"name":"SOURCE","at":[10,25]},
+    {"name":"IN_PI","at":[12,9]},
+    {"name":"OUT_PI","at":[20,9]},
+    {"name":"IN_T","at":[12,35]},
+    {"name":"OUT_T","at":[28,35]}
+  ],
+  "probes": [
+    {"label":"V source","kind":"v","at":[10,25]},
+    {"label":"V in (pi)","kind":"v","at":[12,9]},
+    {"label":"V out (pi)","kind":"v","at":[20,9]},
+    {"label":"V in (T)","kind":"v","at":[12,35]},
+    {"label":"V out (T)","kind":"v","at":[28,35]}
+  ]
+}

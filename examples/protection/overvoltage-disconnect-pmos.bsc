@@ -1,0 +1,39 @@
+{
+  "bsc": 1,
+  "name": "Overvoltage disconnect (zener-triggered P-MOSFET switch)",
+  "category": "Protection",
+  "description": "A 15 V Zener clamps the base of Q2; when the input exceeds about 15.7 V the PNP turns on, pulls the gate of the series P-MOSFET up to the input and switches it off. The input ramps 5-25 V and back: the load sees the input until the threshold, then is cut off.",
+  "sim": {"dt":0.00005,"speed":0.01,"vRange":27,"simulate":{"stop":0.1,"maxStep":0.0001}},
+  "parts": [
+    {"id":"V1","type":"vfunc","pins":[[8,29],[8,33]],"p":{"wave":"triangle","freq":10,"vpp":20,"levels":"custom","offset":15}},
+    {"id":"M1","type":"pmos","variant":"power","pins":[[15,29],[12,31],[15,33]],"p":{"vto":-2,"kp":0.5,"lambda":0.01,"bodyDiode":1}},
+    {"id":"R1","type":"res","pins":[[8,39],[8,43]],"p":{"r":100000}},
+    {"id":"R2","type":"res","pins":[[14,9],[14,13]],"p":{"r":1000}},
+    {"id":"Z1","type":"diode","variant":"zener","pins":[[14,39],[14,43]],"p":{"is":1e-14,"n":1.5,"rs":5,"bv":15,"ibv":0.005}},
+    {"id":"Q2","type":"pnp","pins":[[15,19],[12,21],[15,23]],"p":{"is":1.41e-15,"bf":180,"br":4.977,"vaf":18.7,"cje":8.06e-12,"cjc":4.95e-12}},
+    {"id":"RL","type":"res","pins":[[18,39],[18,43]],"p":{"r":100}},
+    {"id":"C1","type":"cap","pins":[[22,39],[22,43]],"p":{"c":0.00001}},
+    {"id":"GND1","type":"gnd","pins":[[8,33]]},
+    {"id":"GND2","type":"gnd","pins":[[8,43]]},
+    {"id":"GND3","type":"gnd","pins":[[14,39]]},
+    {"id":"GND4","type":"gnd","pins":[[18,43]]},
+    {"id":"GND5","type":"gnd","pins":[[22,43]]}
+  ],
+  "wires": [
+    [15,28,15,29], [15,28,18,28], [18,28,18,39], [18,39,22,39], [11,31,12,31], [11,31,11,39],
+    [8,39,11,39], [11,27,11,31], [11,27,16,27], [16,19,16,27], [15,19,16,19], [8,29,10,29],
+    [10,29,10,34], [10,34,15,34], [15,33,15,34], [10,26,10,29], [10,26,15,26], [15,23,15,26],
+    [10,9,10,26], [10,9,14,9], [11,13,14,13], [11,13,11,17], [11,17,11,21], [11,21,12,21],
+    [11,17,24,17], [24,17,24,46], [14,46,24,46], [14,43,14,46]
+  ],
+  "labels": [
+    {"name":"IN","at":[8,29]},
+    {"name":"GATE","at":[12,31]},
+    {"name":"OUT","at":[15,29]}
+  ],
+  "probes": [
+    {"label":"V in","kind":"v","at":[8,29]},
+    {"label":"V gate","kind":"v","at":[12,31]},
+    {"label":"V out","kind":"v","at":[15,29]}
+  ]
+}

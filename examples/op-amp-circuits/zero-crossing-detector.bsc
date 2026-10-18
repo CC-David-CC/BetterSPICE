@@ -1,0 +1,29 @@
+{
+  "bsc": 1,
+  "name": "Zero-crossing detector",
+  "category": "Op-amp circuits",
+  "description": "A comparator with its reference at ground turns a 200 mV, 1 kHz sine into a clean 0-5 V square wave whose edges mark each zero crossing; the result is a timing reference for phase meters and PLLs.",
+  "sim": {"dt":0.000001,"speed":0.0003333333333333333,"vRange":6,"simulate":{"stop":0.004,"maxStep":0.000002}},
+  "parts": [
+    {"id":"V1","type":"vsin","pins":[[8,19],[8,23]],"p":{"amp":0.2,"freq":1000}},
+    {"id":"VCC","type":"vdc","pins":[[8,9],[8,13]],"p":{"v":5}},
+    {"id":"U1","type":"comparator","pins":[[12,22],[12,20],[18,21],[15,19],[15,23]],"p":{"tpd":5e-7}},
+    {"id":"GND1","type":"gnd","pins":[[8,23]]},
+    {"id":"GND2","type":"gnd","pins":[[8,13]]},
+    {"id":"GND3","type":"gnd","pins":[[12,20]]},
+    {"id":"GND4","type":"gnd","pins":[[15,23]]}
+  ],
+  "wires": [
+    [8,8,8,9], [15,18,15,19], [18,21,19,21], [8,19,10,19], [10,19,10,22], [10,22,12,22]
+  ],
+  "labels": [
+    {"name":"VCC","at":[8,8]},
+    {"name":"VCC","at":[15,18]},
+    {"name":"OUT","at":[19,21]},
+    {"name":"IN","at":[8,19]}
+  ],
+  "probes": [
+    {"label":"V in","kind":"v","at":[8,19]},
+    {"label":"V out","kind":"v","at":[18,21]}
+  ]
+}

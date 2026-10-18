@@ -1,0 +1,44 @@
+{
+  "bsc": 1,
+  "name": "Buck constant-current LED driver",
+  "category": "Switching converters",
+  "description": "A hysteretic LED-driver controller regulates the voltage across the 0.4 Ω sense resistor to 0.2 V, so the string of three LEDs carries a constant current of about 400 mA although the 24 V input varies between 20 and 28 V. The inductor current is a triangle around that value.",
+  "sim": {"dt":1e-7,"speed":0.0001,"vRange":30,"simulate":{"stop":0.0015,"maxStep":1e-7}},
+  "parts": [
+    {"id":"V1","type":"vfunc","pins":[[8,20],[8,24]],"p":{"wave":"triangle","freq":1000,"vpp":8,"levels":"custom","offset":24}},
+    {"id":"U1","type":"ledctl","variant":"buck_cc","pins":[[12,21],[15,26],[18,21],[18,23],[12,23]],"p":{"vcs":0.2,"fsw":300000}},
+    {"id":"S1","type":"vswitch","pins":[[13,11],[17,11],[14,13],[16,13]],"p":{"ron":0.1,"roff":100000000,"von":4,"voff":3}},
+    {"id":"D1","type":"diode","pins":[[23,20],[23,24]],"p":{"is":0.00003,"n":1.1,"rs":0.03,"bv":100,"cj0":1e-10}},
+    {"id":"L1","type":"ind","pins":[[21,11],[25,11]],"p":{"l":0.0001,"dcr":0.05}},
+    {"id":"C1","type":"cap","pins":[[27,20],[27,24]],"p":{"c":0.0000047}},
+    {"id":"LD1","type":"led","pins":[[31,9],[31,13]],"p":{"color":"white","rs":0.5}},
+    {"id":"LD2","type":"led","pins":[[31,20],[31,24]],"p":{"color":"white","rs":0.5}},
+    {"id":"LD3","type":"led","pins":[[35,20],[35,24]],"p":{"color":"white","rs":0.5}},
+    {"id":"RS","type":"res","pins":[[39,20],[39,24]],"p":{"r":0.4}},
+    {"id":"GND1","type":"gnd","pins":[[8,24]]},
+    {"id":"GND2","type":"gnd","pins":[[15,26]]},
+    {"id":"GND3","type":"gnd","pins":[[16,13]]},
+    {"id":"GND4","type":"gnd","pins":[[23,20]]},
+    {"id":"GND5","type":"gnd","pins":[[39,24]]}
+  ],
+  "wires": [
+    [31,13,31,20], [31,24,33,24], [33,20,33,24], [33,20,35,20], [18,23,20,23], [20,19,20,23],
+    [14,19,20,19], [14,13,14,19], [8,20,10,20], [10,20,10,21], [10,21,11,21], [11,21,12,21],
+    [11,21,11,23], [11,23,12,23], [10,11,10,20], [10,11,13,11], [25,9,25,11], [25,9,27,9],
+    [27,9,31,9], [27,9,27,20], [17,11,21,11], [21,11,21,24], [21,24,23,24], [18,21,19,21],
+    [19,18,19,21], [19,18,25,18], [25,18,25,24], [25,24,27,24], [27,24,27,26], [27,26,35,26],
+    [35,24,35,26], [35,24,37,24], [37,20,37,24], [37,20,39,20]
+  ],
+  "labels": [
+    {"name":"SW","at":[17,11]},
+    {"name":"LED","at":[25,11]},
+    {"name":"SENSE","at":[18,21]}
+  ],
+  "probes": [
+    {"label":"V sw","kind":"v","at":[17,11]},
+    {"label":"V led+","kind":"v","at":[25,11]},
+    {"label":"V sense","kind":"v","at":[18,21]},
+    {"label":"I L1","kind":"i","part":"L1"},
+    {"label":"I RS","kind":"i","part":"RS"}
+  ]
+}

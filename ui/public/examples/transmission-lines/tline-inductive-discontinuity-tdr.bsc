@@ -1,0 +1,33 @@
+{
+  "bsc": 1,
+  "name": "TDR of an inductive discontinuity (series L in the line)",
+  "category": "Transmission lines",
+  "description": "The same two-section line, but with 10 nH in series at the junction (a long via or a bond wire). The TDR trace at the source shows an upward bump 6 ns after the edge: the inductor first looks like an open circuit and then relaxes with time constant L/(2·Z0) = 0.1 ns.",
+  "sim": {"dt":2e-11,"speed":1.6666666666666665e-9,"vRange":2.5,"simulate":{"stop":5e-8,"maxStep":2e-11}},
+  "parts": [
+    {"id":"V1","type":"vpulse","pins":[[10,15],[10,19]],"p":{"v1":0,"v2":2,"delay":1e-9,"rise":1e-10,"fall":1e-10,"width":3e-8,"period":6e-8}},
+    {"id":"RS","type":"res","pins":[[8,9],[12,9]],"p":{"r":50}},
+    {"id":"T1","type":"tline","variant":"ideal","pins":[[15,16],[15,18],[21,16],[21,18]],"p":{"len":1,"z0":50,"td":3e-9}},
+    {"id":"LD","type":"ind","pins":[[16,9],[20,9]],"p":{"l":1e-8}},
+    {"id":"T2","type":"tline","variant":"ideal","pins":[[25,16],[25,18],[31,16],[31,18]],"p":{"len":1,"z0":50,"td":3e-9}},
+    {"id":"RL","type":"res","pins":[[28,25],[28,29]],"p":{"r":50}},
+    {"id":"GND1","type":"gnd","pins":[[10,19]]},
+    {"id":"GND2","type":"gnd","pins":[[15,18]]},
+    {"id":"GND3","type":"gnd","pins":[[21,18]]},
+    {"id":"GND4","type":"gnd","pins":[[25,18]]},
+    {"id":"GND5","type":"gnd","pins":[[31,18]]},
+    {"id":"GND6","type":"gnd","pins":[[28,29]]}
+  ],
+  "wires": [
+    [8,15,10,15], [8,9,8,15], [12,9,12,16], [12,16,15,16], [21,15,21,16], [16,15,21,15],
+    [16,9,16,15], [20,9,25,9], [25,9,25,16], [31,16,32,16], [32,16,32,25], [28,25,32,25]
+  ],
+  "labels": [
+    {"name":"NEAR_TDR","at":[12,9]},
+    {"name":"FAR","at":[31,16]}
+  ],
+  "probes": [
+    {"label":"V near (TDR)","kind":"v","at":[12,9]},
+    {"label":"V far","kind":"v","at":[31,16]}
+  ]
+}

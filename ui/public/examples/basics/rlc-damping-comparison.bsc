@@ -1,0 +1,40 @@
+{
+  "bsc": 1,
+  "name": "Series RLC step response: overdamped, critical, underdamped",
+  "category": "Basics",
+  "description": "The same 1 mH / 1 µF series circuit (ω0 = 31.6 krad/s, Z0 = 31.6 Ω) with three resistors: 100 Ω (overdamped, slow creep), 63 Ω (critically damped, fastest without overshoot) and 10 Ω (underdamped, rings at about 5 kHz and overshoots toward 1.7 V).",
+  "sim": {"dt":2e-7,"speed":0.00015,"vRange":2,"simulate":{"stop":0.0015,"maxStep":4e-7}},
+  "parts": [
+    {"id":"V1","type":"vpulse","pins":[[8,15],[8,19]],"p":{"v1":0,"v2":1,"delay":0.0001,"width":0.0007,"period":0.0015,"rise":1e-8,"fall":1e-8}},
+    {"id":"R0","type":"res","pins":[[12,11],[16,11]],"p":{"r":100}},
+    {"id":"L0","type":"ind","pins":[[20,11],[24,11]],"p":{"l":0.001}},
+    {"id":"C0","type":"cap","pins":[[28,9],[28,13]],"p":{"c":0.000001}},
+    {"id":"R1","type":"res","pins":[[12,17],[16,17]],"p":{"r":63.2}},
+    {"id":"L1","type":"ind","pins":[[20,17],[24,17]],"p":{"l":0.001}},
+    {"id":"C1","type":"cap","pins":[[28,19],[28,23]],"p":{"c":0.000001}},
+    {"id":"R2","type":"res","pins":[[12,23],[16,23]],"p":{"r":10}},
+    {"id":"L2","type":"ind","pins":[[20,23],[24,23]],"p":{"l":0.001}},
+    {"id":"C2","type":"cap","pins":[[28,29],[28,33]],"p":{"c":0.000001}},
+    {"id":"GND1","type":"gnd","pins":[[8,19]]},
+    {"id":"GND2","type":"gnd","pins":[[28,13]]},
+    {"id":"GND3","type":"gnd","pins":[[28,23]]},
+    {"id":"GND4","type":"gnd","pins":[[28,33]]}
+  ],
+  "wires": [
+    [16,11,20,11], [16,17,20,17], [16,23,20,23], [24,9,24,11], [24,9,28,9], [24,17,24,19],
+    [24,19,28,19], [24,23,24,29], [24,29,28,29], [8,15,12,15], [12,15,12,17], [12,11,12,15],
+    [12,17,12,23]
+  ],
+  "labels": [
+    {"name":"OVERDAMPED","at":[24,11]},
+    {"name":"CRITDAMPED","at":[24,17]},
+    {"name":"UNDERDAMPED","at":[24,23]},
+    {"name":"IN","at":[8,15]}
+  ],
+  "probes": [
+    {"label":"V overdamped","kind":"v","at":[24,11]},
+    {"label":"V critdamped","kind":"v","at":[24,17]},
+    {"label":"V underdamped","kind":"v","at":[24,23]},
+    {"label":"V in","kind":"v","at":[8,15]}
+  ]
+}
