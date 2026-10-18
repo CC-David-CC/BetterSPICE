@@ -2,6 +2,7 @@
 // Query: ?warm=0.12 fast-forwards the simulation, ?sel=RL selects a part, ?stress=500 loads a big grid, ?lib=1 shows all symbols.
 import { render } from 'preact';
 import '../styles/tokens.css';
+import '../styles/base.css';
 import { EditorCanvas } from './index';
 import { LogicAnalyzer } from '../logic';
 import * as C from '../state/circuit';
@@ -96,6 +97,14 @@ async function warm() {
 }
 warm();
 if (qs.get('sel')) C.select([qs.get('sel')!]);
+if (qs.get('symed')) {
+  // ?symed=lm5116 opens the symbol editor on parts/library/lm5116.bspart (?symed=1: a new symbol)
+  Promise.all([import('../symbol-editor'), import('./userlib')]).then(async ([m, U]) => {
+    await U.loadUserLibrary();
+    const it = U.userParts.peek().find(p => p.file === qs.get('symed') + '.bspart');
+    m.openSymbolEditor(it ? { kind: 'bspart', bspart: it.data, onSave: bs => console.info('symbol saved', bs.symbol) } : { kind: 'bssym' });
+  });
+}
 
 function App() {
   if (qs.get('logic')) return <div style={{ position: 'absolute', inset: 0, display: 'grid', gridTemplateRows: '60% 40%' }}>

@@ -1,0 +1,142 @@
+// Symbol editor model: pure helpers (pin lists -> pins, IC-box generator, body fit, hit testing) so the UI and
+// tests (and AI agents through the same functions) build symbols the same way.
+import { icLayout, type IcPin } from '../editor/symbols/iclayout';
+import { graphicBox, symLayout, type PinRole, type PinSide, type SymGraphic, type SymPin, type SymbolDoc } from '../editor/symbols/usersym';
+
+export interface PinSpec { number: string; name: string; function?: string; role?: PinRole; side?: PinSide }
+
+const TOP = /^(vcc|vdd|vin|vbat|vs|vm|vb|v\+|avdd|dvdd|vddio|vref\+?|boot|vcc\d*|vdd\d*)$/i;
+const BOTTOM = /^(gnd|vss|agnd|dgnd|pgnd|sgnd|v-|v−|vee|ep|pad|tab|exp|thermal)$/i;
+const RIGHT = /^(out\d*|vout|gate|ho|lo|q\d*|qn|q̅|sw|lx|tx|txd|do|dout|mosi_out|pg|pgood|flag|fault|ready|rdy|int|irq|clkout|hs)$/i;
+
+/** Electrical role and side for a package pin from its .bspart function / name. */
+export function guessPin(p: PinSpec): { role: PinRole; side: PinSide } {
+  const f = (p.function || '').toLowerCase(), n = (p.name || '').trim();
+  if (f === 'nc' || /^n\.?c\.?$/i.test(n)) return { role: 'nc', side: 'r' };
+  if (f === 'gnd' || f === 'v-' || f === 'v−' || BOTTOM.test(n)) return { role: 'power_in', side: 'b' };
+  if (f === 'vcc' || f === 'vdd' || f === 'vin' || f === 'v+' || f === 'vb' || TOP.test(n)) return { role: 'power_in', side: 't' };
+  if (f === 'out' || f === 'gate' || f === 'ho' || f === 'lo' || RIGHT.test(n)) return { role: f === 'out' && /^v?out/i.test(n) ? 'power_out' : 'out', side: 'r' };
+  if (f === 'in' && /^v?in$/i.test(n)) return { role: 'power_in', side: 'l' };
+  if (['a', 'b', 'anode', 'cathode', 'p1', 'p2', 's1', 's2', 'com', 'no', 'nc_contact'].includes(f)) return { role: 'passive', side: f === 'b' || f === 'cathode' || f === 'p2' || f === 's2' ? 'r' : 'l' };
+  return { role: 'in', side: 'l' };
+}
+
+/** "1 VIN in" / "1, VIN" / "VIN:l" lines -> pin specs (number defaults to the line number). */
+export function parsePinList(text: string): PinSpec[] {
+  const out: PinSpec[] = [];
+  text.split(/\r?\n/).map(l => l.trim()).filter(l => l && !l.startsWith('#')).forEach((l, i) => {
+    const t = l.split(/[\s,;\t]+/).filter(Boolean);
+    let number = String(i + 1), name = '', fn: string | undefined, side: PinSide | undefined;
+    if (t.length === 1) { const [nm, sd] = t[0].split(':'); name = nm; if (sd && 'lrtb'.includes(sd)) side = sd as PinSide; }
+    else { number = t[0]; name = t[1]; fn = t[2]; }
+    const m = /^(.*):([lrtb])$/.exec(name);
+    if (m) { name = m[1]; side = m[2] as PinSide; }
+    out.push({ number, name, function: fn, side });
+  });
+  return out;
+}
+
+/**
+ * IC box: pins on the four sides (from each pin's side, else guessed from function / name: supplies on top,
+ * grounds at the bottom, outputs right, inputs left), body sized so every name and the title fit (same layout
+ * rules as the built-in IC boxes, iclayout.ts). Pin order inside a side is kept.
+ */
+export function icBox(specs: PinSpec[], title: string, keepSides = false): Pick<SymbolDoc, 'body' | 'pins' | 'title' | 'titleAt'> {
+  const pins0 = specs.map(s => { const g = guessPin(s); return { spec: s, role: s.role || g.role, side: (keepSides && s.side) || s.side || g.side }; });
+  // no-connect pins go to the bottom of the right side; nothing left on one side is fine
+  const used = pins0.filter(p => p.role !== 'nc'), ncs = pins0.filter(p => p.role === 'nc');
+  const ordered = [...used, ...ncs];
+  const L = icLayout({ title: title || ' ', pins: ordered.map(p => ({ name: p.spec.name || p.spec.number, side: p.side } as IcPin)) });
+  const pins: SymPin[] = ordered.map((p, i) => ({ name: p.spec.name, number: p.spec.number, at: [L.pins[i][0], L.pins[i][1]], side: p.side, role: p.role }));
+  const [x0, y0, x1, y1] = L.box.map(v => Math.round((v / 20) * 100) / 100);
+  const out: Pick<SymbolDoc, 'body' | 'pins' | 'title' | 'titleAt'> = { body: [x0, y0, x1, y1], pins, title: title || null };
+  // the layout moves the title off a centre row that pin names already use
+  if (title && (Math.abs(L.title.x) > 0.5 || Math.abs(L.title.y) > 0.5)) out.titleAt = [round(L.title.x / 20), round(L.title.y / 20)];
+  return out;
+}
+
+/** Smallest body (grid units) that keeps every pin on its side, with at least `minLead` grid units of lead. */
+export function fitBody(sym: SymbolDoc, minLead = 1): [number, number, number, number] {
+  const ps = sym.pins;
+  if (!ps.length) return sym.body;
+  const xs = ps.map(p => p.at[0]), ys = ps.map(p => p.at[1]);
+  const l = ps.filter(p => p.side === 'l'), r = ps.filter(p => p.side === 'r'), t = ps.filter(p => p.side === 't'), b = ps.filter(p => p.side === 'b');
+  let x0 = l.length ? Math.max(...l.map(p => p.at[0])) + minLead : Math.min(...xs);
+  let x1 = r.length ? Math.min(...r.map(p => p.at[0])) - minLead : Math.max(...xs);
+  let y0 = t.length ? Math.max(...t.map(p => p.at[1])) + minLead : Math.min(...ys);
+  let y1 = b.length ? Math.min(...b.map(p => p.at[1])) - minLead : Math.max(...ys);
+  // left / right pins must lie within y0..y1, top / bottom within x0..x1
+  for (const p of [...l, ...r]) { y0 = Math.min(y0, p.at[1] - 1); y1 = Math.max(y1, p.at[1] + 1); }
+  for (const p of [...t, ...b]) { x0 = Math.min(x0, p.at[0] - 1); x1 = Math.max(x1, p.at[0] + 1); }
+  if (x1 - x0 < 2) { const c = (x0 + x1) / 2; x0 = c - 1; x1 = c + 1; }
+  if (y1 - y0 < 2) { const c = (y0 + y1) / 2; y0 = c - 1; y1 = c + 1; }
+  return [x0, y0, x1, y1];
+}
+
+/** Side a new pin at grid point (x, y) belongs to, from where it is relative to the body. */
+export function sideFor(body: [number, number, number, number], x: number, y: number): PinSide {
+  const [x0, y0, x1, y1] = body;
+  const d = { l: x0 - x, r: x - x1, t: y0 - y, b: y - y1 } as Record<PinSide, number>;
+  return (Object.keys(d) as PinSide[]).reduce((a, k) => (d[k] > d[a] ? k : a), 'l');
+}
+
+export function nextPinNumber(sym: SymbolDoc): string {
+  const nums = new Set(sym.pins.map(p => p.number));
+  for (let k = 1; ; k++) if (!nums.has(String(k))) return String(k);
+}
+
+export type Sel = { kind: 'pin'; i: number } | { kind: 'g'; i: number } | null;
+
+/** What is under a grid-unit point (pins first, then the smallest graphic). */
+export function hitSymbol(sym: SymbolDoc, x: number, y: number, tol = 0.35): Sel {
+  const L = symLayout(sym);
+  for (let i = 0; i < sym.pins.length; i++) {
+    const p = L.pins[i];
+    const ax = p.at[0] / 20, ay = p.at[1] / 20, ex = p.end[0] / 20, ey = p.end[1] / 20;
+    const onLead = Math.abs(ay - ey) < 1e-9 ? Math.abs(y - ay) <= tol && x >= Math.min(ax, ex) - tol && x <= Math.max(ax, ex) + tol
+      : Math.abs(x - ax) <= tol && y >= Math.min(ay, ey) - tol && y <= Math.max(ay, ey) + tol;
+    if (onLead || Math.hypot(x - ax, y - ay) <= tol * 1.5) return { kind: 'pin', i };
+  }
+  let best: Sel = null, area = Infinity;
+  (sym.graphics || []).forEach((g, i) => {
+    const b = graphicBox(g);
+    if (!b) return;
+    const [x0, y0, x1, y1] = b.map(v => v / 20);
+    if (x < x0 - tol || x > x1 + tol || y < y0 - tol || y > y1 + tol) return;
+    // outlines: only near the stroke for rects / circles so clicks inside reach smaller items
+    if (g.kind === 'rect' || g.kind === 'circle') {
+      const near = g.kind === 'rect' ? Math.min(Math.abs(x - x0), Math.abs(x - x1), Math.abs(y - y0), Math.abs(y - y1)) <= tol
+        : Math.abs(Math.hypot(x - g.at[0], y - g.at[1]) - g.r) <= tol;
+      if (!near) return;
+    }
+    const a = (x1 - x0 + 0.1) * (y1 - y0 + 0.1);
+    if (a < area) { area = a; best = { kind: 'g', i }; }
+  });
+  return best;
+}
+
+/** Move a graphic by (dx, dy) grid units. */
+export function moveGraphic(g: SymGraphic, dx: number, dy: number): SymGraphic {
+  const mv = (q: [number, number]): [number, number] => [round(q[0] + dx), round(q[1] + dy)];
+  const o: any = { ...g };
+  if (o.at) o.at = mv(o.at);
+  if (o.to) o.to = mv(o.to);
+  if (o.pts) o.pts = o.pts.map(mv);
+  return o;
+}
+export const round = (v: number) => Math.round(v * 100) / 100;
+
+/** Problem index lists from audit messages ("pins[3]", "graphics[1]") for highlighting. */
+export function problemIndex(msgs: string[]): { pins: Set<number>; graphics: Set<number> } {
+  const pins = new Set<number>(), graphics = new Set<number>();
+  for (const m of msgs) {
+    for (const x of m.matchAll(/pins\[(\d+)\]/g)) pins.add(+x[1]);
+    for (const x of m.matchAll(/graphics\[(\d+)\]/g)) graphics.add(+x[1]);
+  }
+  return { pins, graphics };
+}
+
+/** Empty symbol to start from. */
+export function blankSymbol(id = 'new-symbol'): SymbolDoc {
+  return { bssym: 1, id, name: '', body: [-3, -2, 3, 2], title: '', pins: [] };
+}
