@@ -1,0 +1,107 @@
+[
+  {
+    "category": "Basics",
+    "slug": "voltage-divider",
+    "name": "Voltage divider with load",
+    "description": "R1 and R2 halve 10 V; the 10 kΩ load RL pulls VOUT down to 3.3 V. Change RL or make R1 and R2 smaller to see how a stiff divider holds its voltage.",
+    "file": "basics/voltage-divider.bsc"
+  },
+  {
+    "category": "Basics",
+    "slug": "rc-charge",
+    "name": "RC charge and discharge",
+    "description": "A 0/5 V square wave charges C1 through R1 (τ = R·C = 1 ms). Watch V C1 reach 63 % after one τ and the current spike at every edge.",
+    "file": "basics/rc-charge.bsc"
+  },
+  {
+    "category": "Basics",
+    "slug": "rl-step",
+    "name": "RL current rise",
+    "description": "A 10 V step drives L1 through R1; the current rises to V/R = 100 mA with τ = L/R = 1 ms, and the inductor voltage swings negative when the source switches off.",
+    "file": "basics/rl-step.bsc"
+  },
+  {
+    "category": "Basics",
+    "slug": "rlc-series-resonance",
+    "name": "RLC series resonance",
+    "description": "A 1 V sine at 5.03 kHz drives a series RLC tuned to f0 = 1/(2π√LC) = 5.03 kHz. At resonance the capacitor voltage is Q = 10 times the input; detune V1 to see it collapse.",
+    "file": "basics/rlc-series-resonance.bsc"
+  },
+  {
+    "category": "Basics",
+    "slug": "lc-tank",
+    "name": "LC tank ringing",
+    "description": "C1 starts charged to 5 V (ic) and trades its energy with L1 at f = 1/(2π√LC) ≈ 5 kHz; R1, the coil resistance, makes the ringing decay. Raise R1 to damp it faster.",
+    "file": "basics/lc-tank.bsc"
+  },
+  {
+    "category": "Basics",
+    "slug": "led-current-limit",
+    "name": "LED with series resistor",
+    "description": "R1 sets the LED current to (5 V − V_F) / R1 ≈ 14 mA. Change the source voltage or R1 and watch the LED brightness and current follow.",
+    "file": "basics/led-current-limit.bsc"
+  },
+  {
+    "category": "Basics",
+    "slug": "superposition",
+    "name": "Two sources, superposition",
+    "description": "A 10 V source and a 1 mA current source both feed the middle node. V mid is the sum of each source acting alone: 5 V from V1 plus 2.5 V from I1 = 7.5 V.",
+    "file": "basics/superposition.bsc"
+  },
+  {
+    "category": "Basics",
+    "slug": "potentiometer-dimmer",
+    "name": "Potentiometer as adjustable divider",
+    "description": "The wiper of P1 picks any voltage between 0 and 9 V; Q1 is not needed, the LED is fed through R1 from the wiper. Change P1 pos from 0 to 1 and watch the LED current.",
+    "file": "basics/potentiometer-dimmer.bsc"
+  },
+  {
+    "category": "Filters",
+    "slug": "rc-low-pass",
+    "name": "RC low-pass, 1.6 kHz",
+    "description": "R1 = 1 kΩ and C1 = 100 nF give fc = 1/(2πRC) ≈ 1.6 kHz. The input mixes 200 Hz and 20 kHz; the output keeps the slow sine and strips most of the fast one.",
+    "file": "filters/rc-low-pass.bsc"
+  },
+  {
+    "category": "Filters",
+    "slug": "rc-high-pass",
+    "name": "RC high-pass, 160 Hz",
+    "description": "C1 = 1 µF and R1 = 1 kΩ pass frequencies above fc ≈ 160 Hz. A 200 Hz square wave comes out as spikes that decay with τ = 1 ms: the DC level is blocked.",
+    "file": "filters/rc-high-pass.bsc"
+  },
+  {
+    "category": "Filters",
+    "slug": "rlc-band-pass",
+    "name": "Passive RLC band-pass, 10 kHz",
+    "description": "Series L1 and C1 resonate at 10 kHz and pass that frequency to R1; 1 kHz and 100 kHz components are attenuated. Q = √(L/C)/R ≈ 1.",
+    "file": "filters/rlc-band-pass.bsc"
+  },
+  {
+    "category": "Filters",
+    "slug": "sallen-key-low-pass",
+    "name": "Sallen-Key low-pass, 1 kHz Butterworth",
+    "description": "Unity-gain Sallen-Key: R1 = R2 = 11.3 kΩ, C1 = 20 nF, C2 = 10 nF make a 2nd-order Butterworth at 1 kHz (−40 dB/decade). The 10 kHz hum on the 300 Hz signal drops about 100 times.",
+    "file": "filters/sallen-key-low-pass.bsc"
+  },
+  {
+    "category": "Filters",
+    "slug": "mfb-band-pass",
+    "name": "Multiple-feedback band-pass, 1 kHz, Q = 5",
+    "description": "A 1 kHz square wave goes in and a clean 1 kHz sine comes out: the MFB band-pass (f0 = 1 kHz, Q = 5, gain 2) keeps only the fundamental. R1 39 kΩ, R2 1.65 kΩ, R3 160 kΩ, C1 = C2 = 10 nF.",
+    "file": "filters/mfb-band-pass.bsc"
+  },
+  {
+    "category": "Filters",
+    "slug": "twin-t-notch",
+    "name": "Twin-T notch, 50 Hz hum filter",
+    "description": "The twin-T (R = 10 kΩ, C = 318 nF) cancels 50 Hz: watch the hum on V in vanish at V out while the 1 kHz tone passes. U1 buffers the notch so the load does not detune it.",
+    "file": "filters/twin-t-notch.bsc"
+  },
+  {
+    "category": "Filters",
+    "slug": "active-high-pass",
+    "name": "Sallen-Key high-pass, 100 Hz",
+    "description": "Unity-gain Sallen-Key high-pass (C1 = C2 = 100 nF, R1 = 11.3 kΩ, R2 = 22.5 kΩ, Butterworth at 100 Hz) removes the 10 Hz drift under a 1 kHz signal.",
+    "file": "filters/active-high-pass.bsc"
+  }
+]
