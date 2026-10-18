@@ -15,7 +15,35 @@ import { select } from '@/state/circuit';
 import * as C from '@/state/circuit';
 import { openSymbolEditorFor } from '@/panels/library/MyParts';
 import { inlineAsk } from '@/editor/inline';
+import { flatten, hasSheets, withAuxLabels } from '@/editor/flatten';
+import { downloadText } from './files';
+import * as D from '@/agent/desktop';
+import type { Diag } from '@/engine/types';
 import { openCats } from '@/panels/library/Library';
+
+/** File → Export SPICE netlist: the WASM engine's exportSpice on the flattened circuit; saves <name>.cir. */
+async function exportNetlist() {
+  const r = C.root.peek();
+  const d = hasSheets(r) ? flatten(r).doc : withAuxLabels(r);
+  const name = (docTitle.value || r.name || 'circuit').replace(/\.bsc$/i, '').replace(/[\\/:*?"<>|]+/g, '_') + '.cir';
+  try {
+    const { exportSpiceNetlist } = await import('@/engine/wasm');
+    const { text, left } = await exportSpiceNetlist(d);
+    if (D.isDesktop()) {
+      const path = await D.saveFile(text, null, name, [{ name: 'SPICE netlist', extensions: ['cir', 'sp', 'net'] }]);
+      if (!path) return;
+      showToast(`Exported ${path.split(/[\\/]/).pop()}${left.length ? ` · left out ${left.length} symbol-only part(s)` : ''}`);
+    } else {
+      downloadText(name, text, 'text/plain');
+      showToast(`Exported ${name}${left.length ? ` · left out ${left.length} symbol-only part(s): ${left.join(', ')}` : ''}`);
+    }
+    logActivity('user', `Exported SPICE netlist ${name}`);
+  } catch (e) {
+    const ds: Diag[] = (e as any)?.diags || [];
+    if (ds.length) C.docDiags.value = [...C.docDiags.peek().filter(x => x.code !== 'E_EXPORT'), ...ds.map(x => ({ ...x, code: x.code || 'E_EXPORT' }))];
+    showToast(`Netlist export failed: ${e instanceof Error ? e.message : String(e)}`);
+  }
+}
 
 /** Opens the "My parts" family at the top of the library tree and scrolls it into view. */
 function showMyParts() {
@@ -45,7 +73,7 @@ export function registerCoreCommands() {
     { id: 'file.saveAs', label: 'Save as…', hotkey: 'Ctrl+Shift+S', scope: 'editor', menuPath: 'File/Save as', group: 1, run: () => { FILE.saveFileAs().then(p => { if (p) showToast(`Saved ${p.split(/[\\/]/).pop()}`); }); } },
     { id: 'file.report', label: 'Generate report…', hotkey: 'Ctrl+Shift+G', menuPath: 'File/Report', group: 2, run: () => { generateReport(); } },
     { id: 'file.import', label: 'Import KiCad / EasyEDA Pro / LTspice…', hotkey: 'Ctrl+I', menuPath: 'File/Import', group: 2, run: () => { runImport(); } },
-    { id: 'file.exportNetlist', label: 'Export SPICE netlist…', hotkey: 'Ctrl+Alt+N', menuPath: 'File/Export', group: 2, run: () => showToast('Netlist export arrives with the engine build') },
+    { id: 'file.exportNetlist', label: 'Export SPICE netlist…', hotkey: 'Ctrl+Alt+N', menuPath: 'File/Export', group: 2, run: () => { exportNetlist(); } },
     { id: 'file.exportPng', label: 'Export image (SVG / PNG)…', hotkey: 'Ctrl+Shift+P', menuPath: 'File/Export image', group: 2, run: () => openDialog('export') },
     // Edit
     { id: 'edit.undo', label: 'Undo', hotkey: 'Ctrl+Z', scope: 'editor', menuPath: 'Edit/Undo', group: 0, run: undo, enabled: () => canUndo.value },
