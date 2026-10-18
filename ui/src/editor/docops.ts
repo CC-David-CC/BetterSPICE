@@ -1,5 +1,6 @@
 // Pure document operations. Every edit (user, hotkey, AI) is one of these ops; applyOp returns a new doc.
-import type { BscDoc, BscLabel, BscPart, BscProbe, BscWire, Pt } from '../engine/types';
+import type { BscDoc, BscLabel, BscPart, BscProbe, BscWire, Pt, BscPower, BscGlobal, BscGraphic, BscSheet, BscPort } from '../engine/types';
+import { sheetPinAt } from '../engine/types';
 import { pkey } from '../engine/types';
 import { CATALOG, defaultVariant, fitOrient, placePins, xform, type Orient } from './symbols/catalog';
 import { engv } from '../engine/format';
@@ -14,7 +15,12 @@ export type Op =
   | { op: 'del'; ids: string[] }
   | { op: 'label'; name: string; at: Pt }
   | { op: 'probe'; probe: BscProbe }
-  | { op: 'doc'; key: string; value: unknown };
+  | { op: 'doc'; key: string; value: unknown }
+  | { op: 'power'; net: string; at: Pt; style?: string }
+  | { op: 'global'; name: string; at: Pt }
+  | { op: 'port'; name: string; at: Pt }
+  | { op: 'graphic'; g: BscGraphic }
+  | { op: 'sheet'; sheet: Partial<BscSheet> & { name: string; at: Pt } };
 
 /** Change class, used by the live engine: params only -> setParam, otherwise edit (topology). */
 export type ChangeKind = 'params' | 'topology' | 'meta' | 'load';
@@ -25,6 +31,11 @@ export interface OpResult { doc: BscDoc; summary: string; partIds: string[]; kin
 export const wireId = (w: BscWire) => `w:${w[0]},${w[1]},${w[2]},${w[3]}`;
 export const labelId = (l: BscLabel) => `l:${l.name}@${l.at[0]},${l.at[1]}`;
 export const probeId = (p: BscProbe) => `p:${p.label}`;
+export const powerId = (p: BscPower) => `pw:${p.net}@${p.at[0]},${p.at[1]}`;
+export const globalId = (g: BscGlobal) => `g:${g.name}@${g.at[0]},${g.at[1]}`;
+export const portId = (p: BscPort) => `po:${p.name}@${p.at[0]},${p.at[1]}`;
+export const graphicId = (i: number) => `gr:${i}`;
+export const sheetId = (sh: BscSheet) => `sh:${sh.id}`;
 export const isWireId = (s: string) => s.startsWith('w:');
 export const isLabelId = (s: string) => s.startsWith('l:');
 export const isProbeId = (s: string) => s.startsWith('p:');
@@ -47,6 +58,13 @@ export function normalizeDoc(raw: any): BscDoc {
   d.wires = Array.isArray(raw.wires) ? raw.wires : [];
   d.labels = Array.isArray(raw.labels) ? raw.labels : [];
   d.probes = Array.isArray(raw.probes) ? raw.probes : [];
+  for (const k of ['power', 'globals', 'graphics', 'sheets', 'ports'] as const) {
+    if (raw[k] !== undefined && !Array.isArray(raw[k])) throw new Error(`"${k}" must be an array.`);
+  }
+  (d.sheets || []).forEach((sh, i) => {
+    if (!sh || typeof sh.id !== 'string' || !Array.isArray(sh.at) || !Array.isArray(sh.size)) throw new Error(`sheets[${i}] needs "id", "at" and "size".`);
+    if (!Array.isArray(sh.pins)) sh.pins = [];
+  });
   const ids = new Set<string>();
   d.parts.forEach((p, i) => {
     if (!p || typeof p.id !== 'string' || !p.id) throw new Error(`parts[${i}] has no "id".`);
@@ -86,6 +104,7 @@ export function normalizeWires(doc: BscDoc): BscWire[] {
   for (const w of doc.wires) { addPt([w[0], w[1]]); addPt([w[2], w[3]]); }
   for (const p of doc.parts) for (const q of p.pins) addPt(q);
   for (const l of doc.labels) addPt(l.at);
+  for (const p of connPoints(doc)) addPt(p);
   // bucket points by row and column for speed
   const byX = new Map<number, Pt[]>(), byY = new Map<number, Pt[]>();
   for (const p of pts.values()) {
@@ -115,11 +134,22 @@ export function normalizeWires(doc: BscDoc): BscWire[] {
   return mergeCollinear(out, doc);
 }
 
+/** Connection points other than pins, wire ends and local labels: power flags, globals, ports, sheet pins. */
+export function connPoints(doc: BscDoc): Pt[] {
+  const out: Pt[] = [];
+  for (const p of doc.power || []) out.push(p.at);
+  for (const g of doc.globals || []) out.push(g.at);
+  for (const p of doc.ports || []) out.push(p.at);
+  for (const sh of doc.sheets || []) for (const sp of sh.pins || []) out.push(sheetPinAt(sh, sp));
+  return out;
+}
+
 /** Join two collinear wires that meet end to end at a point nothing else touches (keeps documents tidy after moves). */
 function mergeCollinear(wires: BscWire[], doc: BscDoc): BscWire[] {
   const keep = new Set<string>();
   for (const p of doc.parts) for (const q of p.pins) keep.add(pkey(q[0], q[1]));
   for (const l of doc.labels) keep.add(pkey(l.at[0], l.at[1]));
+  for (const p of connPoints(doc)) keep.add(pkey(p[0], p[1]));
   for (const pr of doc.probes) { if (pr.at) keep.add(pkey(pr.at[0], pr.at[1])); if (pr.ref) keep.add(pkey(pr.ref[0], pr.ref[1])); }
   let ws = wires.slice();
   for (let guard = 0; guard < 10000; guard++) {
@@ -186,6 +216,20 @@ function transformSelection(doc: BscDoc, ids: string[], f: PtMap): BscDoc {
     const at = f(l.at); moved.set(pkey(l.at[0], l.at[1]), at);
     return { ...l, at };
   });
+  const mvAt = <T extends { at: Pt }>(o: T): T => { const at = f(o.at); moved.set(pkey(o.at[0], o.at[1]), at); return { ...o, at }; };
+  const power = doc.power ? doc.power.map(p => (sel.has(powerId(p)) ? mvAt(p) : p)) : undefined;
+  const globals = doc.globals ? doc.globals.map(g => (sel.has(globalId(g)) ? mvAt(g) : g)) : undefined;
+  const ports = doc.ports ? doc.ports.map(p => (sel.has(portId(p)) ? mvAt(p) : p)) : undefined;
+  const fx = (q: [number, number]) => f(q as Pt) as [number, number];
+  const graphics = doc.graphics ? doc.graphics.map((g, i) => (sel.has(graphicId(i))
+    ? { ...g, at: fx(g.at), ...(g.to ? { to: fx(g.to) } : {}), ...(g.pts ? { pts: g.pts.map(fx) } : {}) } : g)) : undefined;
+  const sheets = doc.sheets ? doc.sheets.map(sh => {
+    if (!sel.has(sheetId(sh))) return sh;
+    // sheets translate only (rotate / mirror keep the box upright): use the move of the top-left corner
+    const n = f(sh.at), dx = n[0] - sh.at[0], dy = n[1] - sh.at[1];
+    for (const sp of sh.pins) { const p = sheetPinAt(sh, sp); moved.set(pkey(p[0], p[1]), [p[0] + dx, p[1] + dy]); }
+    return { ...sh, at: [sh.at[0] + dx, sh.at[1] + dy] as Pt };
+  }) : undefined;
   doc.wires.forEach((w, i) => {
     if (selWires.has(i)) { const a = f([w[0], w[1]]), b = f([w[2], w[3]]); wires.push([a[0], a[1], b[0], b[1]]); return; }
     const ma = moved.get(pkey(w[0], w[1])), mb = moved.get(pkey(w[2], w[3]));
@@ -202,6 +246,10 @@ function transformSelection(doc: BscDoc, ids: string[], f: PtMap): BscDoc {
   const stay = new Set<string>();
   for (const p of doc.parts) if (!sel.has(p.id)) for (const q of p.pins) stay.add(pkey(q[0], q[1]));
   for (const l of doc.labels) if (!sel.has(labelId(l))) stay.add(pkey(l.at[0], l.at[1]));
+  for (const p of doc.power || []) if (!sel.has(powerId(p))) stay.add(pkey(p.at[0], p.at[1]));
+  for (const g of doc.globals || []) if (!sel.has(globalId(g))) stay.add(pkey(g.at[0], g.at[1]));
+  for (const p of doc.ports || []) if (!sel.has(portId(p))) stay.add(pkey(p.at[0], p.at[1]));
+  for (const sh of doc.sheets || []) if (!sel.has(sheetId(sh))) for (const sp of sh.pins) { const q = sheetPinAt(sh, sp); stay.add(pkey(q[0], q[1])); }
   for (const [k, np] of moved) {
     if (!stay.has(k)) continue;
     const [ox, oy] = k.split(',').map(Number);
@@ -215,7 +263,12 @@ function transformSelection(doc: BscDoc, ids: string[], f: PtMap): BscDoc {
     if (pr.ref) { const m = moved.get(pkey(pr.ref[0], pr.ref[1])); if (m) out.ref = m; }
     return out;
   });
-  const nd = { ...doc, parts, wires, labels, probes };
+  const nd: BscDoc = { ...doc, parts, wires, labels, probes };
+  if (power) nd.power = power;
+  if (globals) nd.globals = globals;
+  if (ports) nd.ports = ports;
+  if (graphics) nd.graphics = graphics;
+  if (sheets) nd.sheets = sheets;
   nd.wires = normalizeWires(nd);
   return nd;
 }
@@ -226,6 +279,11 @@ export function selectionPoints(doc: BscDoc, ids: string[]): Pt[] {
   for (const p of doc.parts) if (sel.has(p.id)) pts.push(...p.pins);
   for (const w of doc.wires) if (sel.has(wireId(w))) pts.push([w[0], w[1]], [w[2], w[3]]);
   for (const l of doc.labels) if (sel.has(labelId(l))) pts.push(l.at);
+  for (const p of doc.power || []) if (sel.has(powerId(p))) pts.push(p.at);
+  for (const g of doc.globals || []) if (sel.has(globalId(g))) pts.push(g.at);
+  for (const p of doc.ports || []) if (sel.has(portId(p))) pts.push(p.at);
+  (doc.graphics || []).forEach((g, i) => { if (sel.has(graphicId(i))) { pts.push(g.at as Pt); if (g.to) pts.push(g.to as Pt); if (g.pts) pts.push(...(g.pts as Pt[])); } });
+  for (const sh of doc.sheets || []) if (sel.has(sheetId(sh))) pts.push(sh.at, [sh.at[0] + sh.size[0], sh.at[1] + sh.size[1]]);
   return pts;
 }
 function center(pts: Pt[]): Pt {
@@ -298,6 +356,8 @@ export function applyOp(doc: BscDoc, op: Op): OpResult {
     }
     case 'set': {
       if (op.id === '$doc' || op.id === '') return applyOp(doc, { op: 'doc', key: op.key, value: op.value });
+      const ext = setExtra(doc, op.id, op.key, op.value);
+      if (ext) return ext;
       const idx = doc.parts.findIndex(p => p.id === op.id);
       if (idx < 0) throw new Error(`No part named ${op.id}.`);
       const part = doc.parts[idx];
@@ -349,14 +409,48 @@ export function applyOp(doc: BscDoc, op: Op): OpResult {
       const wires = doc.wires.filter(w => !sel.has(wireId(w)));
       const labels = doc.labels.filter(l => !sel.has(labelId(l)));
       const probes = doc.probes.filter(p => !sel.has(probeId(p)) && !(p.part && sel.has(p.part)));
-      const n = doc.parts.length - parts.length + doc.wires.length - wires.length + doc.labels.length - labels.length;
-      const kind: ChangeKind = n ? 'topology' : (probes.length !== doc.probes.length ? 'meta' : 'meta');
-      return { doc: { ...doc, parts, wires, labels, probes }, summary: `Deleted ${describeIds(op.ids)}`, partIds: op.ids.filter(i => !i.includes(':')), kind };
+      const nd: BscDoc = { ...doc, parts, wires, labels, probes };
+      let n = doc.parts.length - parts.length + doc.wires.length - wires.length + doc.labels.length - labels.length;
+      if (doc.power) { nd.power = doc.power.filter(p => !sel.has(powerId(p))); n += doc.power.length - nd.power.length; }
+      if (doc.globals) { nd.globals = doc.globals.filter(g => !sel.has(globalId(g))); n += doc.globals.length - nd.globals.length; }
+      if (doc.ports) { nd.ports = doc.ports.filter(p => !sel.has(portId(p))); n += doc.ports.length - nd.ports.length; }
+      if (doc.sheets) { nd.sheets = doc.sheets.filter(sh => !sel.has(sheetId(sh))); n += doc.sheets.length - nd.sheets.length; }
+      if (doc.graphics) nd.graphics = doc.graphics.filter((_, i) => !sel.has(graphicId(i)));
+      const kind: ChangeKind = n ? 'topology' : 'meta';
+      return { doc: nd, summary: `Deleted ${describeIds(op.ids)}`, partIds: op.ids.filter(i => !i.includes(':')), kind };
     }
     case 'label': {
       const nd = { ...doc, labels: [...doc.labels, { name: op.name, at: [op.at[0], op.at[1]] as Pt }] };
       nd.wires = normalizeWires(nd);
       return { doc: nd, summary: `Label ${op.name} at (${op.at[0]}, ${op.at[1]})`, partIds: [], kind: 'topology' };
+    }
+    case 'power': {
+      const pw: BscPower = { net: String(op.net || 'VCC'), at: [op.at[0], op.at[1]], style: op.style || (/^(gnd|0)$/i.test(op.net) ? 'gnd' : 'bar') };
+      const nd: BscDoc = { ...doc, power: [...(doc.power || []), pw] };
+      nd.wires = normalizeWires(nd);
+      return { doc: nd, summary: `Power flag ${pw.net} at (${pw.at[0]}, ${pw.at[1]})`, partIds: [], kind: 'topology' };
+    }
+    case 'global': {
+      const nd: BscDoc = { ...doc, globals: [...(doc.globals || []), { name: op.name, at: [op.at[0], op.at[1]] }] };
+      nd.wires = normalizeWires(nd);
+      return { doc: nd, summary: `Global label ${op.name}`, partIds: [], kind: 'topology' };
+    }
+    case 'port': {
+      const nd: BscDoc = { ...doc, ports: [...(doc.ports || []), { name: op.name, at: [op.at[0], op.at[1]] }] };
+      nd.wires = normalizeWires(nd);
+      return { doc: nd, summary: `Port ${op.name}`, partIds: [], kind: 'topology' };
+    }
+    case 'graphic': {
+      return { doc: { ...doc, graphics: [...(doc.graphics || []), { ...op.g }] }, summary: `Added ${op.g.kind}`, partIds: [], kind: 'meta' };
+    }
+    case 'sheet': {
+      const taken = new Set((doc.sheets || []).map(s => s.id));
+      let id = op.sheet.id && !taken.has(op.sheet.id) ? op.sheet.id : '';
+      for (let k = 1; !id; k++) if (!taken.has('S' + k)) id = 'S' + k;
+      const sh: BscSheet = { size: [8, 6], pins: [], ...op.sheet, id } as BscSheet;
+      const nd: BscDoc = { ...doc, sheets: [...(doc.sheets || []), sh] };
+      nd.wires = normalizeWires(nd);
+      return { doc: nd, summary: `Sheet ${id} (${sh.name})`, partIds: [], kind: 'topology', added: [id] };
     }
     case 'probe': {
       let label = op.probe.label || 'probe';
@@ -378,8 +472,31 @@ export function applyOp(doc: BscDoc, op: Op): OpResult {
   throw new Error(`Unknown op ${JSON.stringify((op as any).op)}.`);
 }
 
+/** 'set' on power flags, globals, ports, graphics and sheets (e.g. rename a net, edit a text). */
+function setExtra(doc: BscDoc, id: string, key: string, value: unknown): OpResult | null {
+  const upd = <T>(list: T[] | undefined, idOf: (t: T, i: number) => string): T[] | null => {
+    if (!list) return null;
+    const i = list.findIndex((t, k) => idOf(t, k) === id);
+    if (i < 0) return null;
+    return list.map((t, k) => (k === i ? { ...t, [key]: value } : t));
+  };
+  const done = (nd: BscDoc, kind: ChangeKind): OpResult => {
+    if (kind === 'topology') nd.wires = normalizeWires(nd);
+    return { doc: nd, summary: `Set ${describeIds([id])}.${key} = ${JSON.stringify(value)}`, partIds: [], kind };
+  };
+  if (id.startsWith('pw:')) { const l = upd(doc.power, p => powerId(p)); if (l) return done({ ...doc, power: l }, 'topology'); }
+  if (id.startsWith('g:')) { const l = upd(doc.globals, g => globalId(g)); if (l) return done({ ...doc, globals: l }, 'topology'); }
+  if (id.startsWith('po:')) { const l = upd(doc.ports, p => portId(p)); if (l) return done({ ...doc, ports: l }, 'topology'); }
+  if (id.startsWith('gr:')) { const l = upd(doc.graphics, (_, i) => graphicId(i)); if (l) return done({ ...doc, graphics: l }, 'meta'); }
+  if (id.startsWith('sh:')) { const l = upd(doc.sheets, sh => sheetId(sh)); if (l) return done({ ...doc, sheets: l }, key === 'name' || key === 'file' ? 'meta' : 'topology'); }
+  if (id.includes(':')) throw new Error(`No element ${id}.`);
+  return null;
+}
+
 export function describeIds(ids: string[]): string {
-  const names = ids.map(i => (isWireId(i) ? 'wire' : isLabelId(i) ? 'label ' + i.slice(2).split('@')[0] : isProbeId(i) ? 'probe ' + i.slice(2) : i));
+  const names = ids.map(i => (isWireId(i) ? 'wire' : isLabelId(i) ? 'label ' + i.slice(2).split('@')[0] : isProbeId(i) ? 'probe ' + i.slice(2)
+    : i.startsWith('pw:') ? 'power ' + i.slice(3).split('@')[0] : i.startsWith('g:') ? 'global ' + i.slice(2).split('@')[0]
+    : i.startsWith('po:') ? 'port ' + i.slice(3).split('@')[0] : i.startsWith('gr:') ? 'graphic' : i.startsWith('sh:') ? 'sheet ' + i.slice(3) : i));
   const uniq: string[] = [];
   let wires = 0;
   for (const n of names) { if (n === 'wire') wires++; else uniq.push(n); }
@@ -388,7 +505,8 @@ export function describeIds(ids: string[]): string {
 }
 
 /** Ops that recreate the selected elements shifted by (dx, dy) with fresh ids. */
-export function cloneOps(doc: BscDoc, src: { parts: BscPart[]; wires: BscWire[]; labels: BscLabel[] }, dx: number, dy: number): { ops: Op[]; ids: string[] } {
+export interface ClipSrc { parts: BscPart[]; wires: BscWire[]; labels: BscLabel[]; power?: BscPower[]; globals?: BscGlobal[]; graphics?: BscGraphic[] }
+export function cloneOps(doc: BscDoc, src: ClipSrc, dx: number, dy: number): { ops: Op[]; ids: string[] } {
   const taken = new Set(doc.parts.map(p => p.id));
   const ops: Op[] = [], ids: string[] = [];
   for (const p of src.parts) {
@@ -398,6 +516,14 @@ export function cloneOps(doc: BscDoc, src: { parts: BscPart[]; wires: BscWire[];
   }
   for (const w of src.wires) { ops.push({ op: 'wire', a: [w[0] + dx, w[1] + dy], b: [w[2] + dx, w[3] + dy] }); ids.push(wireId([w[0] + dx, w[1] + dy, w[2] + dx, w[3] + dy])); }
   for (const l of src.labels) { ops.push({ op: 'label', name: l.name, at: [l.at[0] + dx, l.at[1] + dy] }); ids.push(`l:${l.name}@${l.at[0] + dx},${l.at[1] + dy}`); }
+  for (const p of src.power || []) { const at: Pt = [p.at[0] + dx, p.at[1] + dy]; ops.push({ op: 'power', net: p.net, at, style: p.style }); ids.push(powerId({ ...p, at })); }
+  for (const g of src.globals || []) { const at: Pt = [g.at[0] + dx, g.at[1] + dy]; ops.push({ op: 'global', name: g.name, at }); ids.push(globalId({ ...g, at })); }
+  let gi = (doc.graphics || []).length;
+  for (const g of src.graphics || []) {
+    const sh = (q: [number, number]) => [q[0] + dx, q[1] + dy] as [number, number];
+    ops.push({ op: 'graphic', g: { ...g, at: sh(g.at), ...(g.to ? { to: sh(g.to) } : {}), ...(g.pts ? { pts: g.pts.map(sh) } : {}) } });
+    ids.push(graphicId(gi++));
+  }
   return { ops, ids };
 }
 

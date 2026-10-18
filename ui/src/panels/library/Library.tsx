@@ -60,7 +60,7 @@ function CatBody({ cat, ci }: { cat: Category; ci: number }) {
       {cat.note && <div class="note">{cat.note}</div>}
       {list.length > 0 && <>
         <h5>{heading}</h5>
-        {list.slice(0, 3).map(m => <ModelRow key={m.mpn} m={m} />)}
+        {list.slice(0, 3).map(m => <ModelRow key={m.mpn + m.dialect} m={m} />)}
         <button class="more" onClick={() => { showAll.value = ci; }}>Show all {fmtCount(all.length)} →</button>
       </>}
     </div>
@@ -121,7 +121,7 @@ function Results() {
       {ci !== null && !query.value && (
         <button class="back" onClick={() => { showAll.value = null; }}>← {CATEGORIES[ci].label}</button>
       )}
-      <VirtualList items={results.value} rowHeight={44} label="Search results" class="tree-v" render={r => {
+      <VirtualList items={results.value} resetOn={results.value} rowHeight={44} label="Search results" class="tree-v" render={r => {
         if (r.k === 'h') return <div class="rh">{r.text}</div>;
         if (r.k === 'm') return <ModelRow m={r.m} />;
         if (r.k === 'v') return <button class="mrow vres" onClick={() => placeVariant(r.v)}><PartSym type={r.v.type} variant={r.v.variant} fallback={r.v.sym} w={34} h={24} /><b>{r.v.label}</b><span class="d">{r.cat} symbol</span></button>;

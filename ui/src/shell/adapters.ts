@@ -100,11 +100,18 @@ export function newDoc() {
 // ---------- simulation ----------
 export const running = S.running;
 export const speed = S.speed;
-export const simTime = S.time;
+/** Sim time for display: follows the 10 Hz frame, never the per-frame signal. */
+export const simTime = computed(() => S.frameSlow.value?.t ?? 0);
 export const dt = S.dt;
 export const diags = S.diags;
-export const fps = S.fps;
-export const usPerStep = S.usPerStep;
+/** Status-bar figures sampled twice a second (the engine updates them every frame). */
+export const fps = signal(0);
+export const usPerStep = signal(0);
+if (typeof window !== 'undefined') setInterval(() => {
+  const f = S.fps.peek(), u = Math.round(S.usPerStep.peek() * 10) / 10;
+  if (f !== fps.peek()) fps.value = f;
+  if (u !== usPerStep.peek()) usPerStep.value = u;
+}, 500);
 export const engineName = S.engineName;
 export const halted = S.halted;
 export const nodeCount = computed(() => C.topology.value.nNets);
@@ -114,23 +121,27 @@ export const sim = {
 };
 export const isError = (d: Diag) => d.severity === 'error';
 
-/** Live V / I / P per part, refreshed at most 10 times per second. */
-export const readings = computed<Record<string, Reading>>(() => {
+/** Live V / I / P of one part from the 10 Hz frame (read inside a component to subscribe at 10 Hz). */
+export function readingOf(id: string): Reading | null {
   const f = S.frameSlow.value;
-  const out: Record<string, Reading> = {};
-  if (!f) return out;
-  for (const p of C.doc.value.parts) {
-    if (p.type === 'gnd') continue;
-    const r = S.partReading(p.id, f);
-    if (r && isFinite(r.v)) out[p.id] = { v: r.v, i: r.i, p: r.p };
-  }
-  return out;
-});
+  if (!f) return null;
+  const r = S.partReading(id, f);
+  return r && isFinite(r.v) ? { v: r.v, i: r.i, p: r.p } : null;
+}
+export const frameSlow = S.frameSlow;
 
 const TRV = ['var(--tr1)', 'var(--tr2)', 'var(--tr3)', 'var(--tr4)', 'var(--tr5)', 'var(--tr6)'];
 /** Scope traces in time order, x relative to the newest sample (0 = now). */
+const tracesSlow = signal(S.traces.peek());
+let traceTimer: ReturnType<typeof setTimeout> | undefined, traceLast = 0;
+S.traces.subscribe(v => {
+  const now = performance.now();
+  if (now - traceLast >= 80) { traceLast = now; tracesSlow.value = v; return; }
+  clearTimeout(traceTimer);
+  traceTimer = setTimeout(() => { traceLast = performance.now(); tracesSlow.value = S.traces.peek(); }, 80 - (now - traceLast));
+});
 export const scope = computed(() => {
-  const tr = S.traces.value;
+  const tr = tracesSlow.value;
   const st = tr.store, n = st.count, H = st.H;
   const x = new Float64Array(n);
   const start = (st.head - n + H) % H;

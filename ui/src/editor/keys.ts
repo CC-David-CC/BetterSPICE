@@ -1,0 +1,34 @@
+// Editor key table (canvas focus, no text field focused). AG3 generates docs/HOTKEYS.md and the duplicate check from it.
+// The handlers live in editor.ts (onKey); keep this table in sync when a key changes.
+export interface EditorKey { keys: string; action: string; when?: string }
+
+export const EDITOR_KEYS: EditorKey[] = [
+  // draft parts (docs/ARCHITECTURE.md "Draft parts")
+  { keys: 'R', action: 'Place resistor' }, { keys: 'C', action: 'Place capacitor' }, { keys: 'L', action: 'Place inductor' },
+  { keys: 'D', action: 'Place diode' }, { keys: 'Q', action: 'Place NPN transistor' }, { keys: 'Shift+Q', action: 'Place PNP transistor' },
+  { keys: 'M', action: 'Place N-channel MOSFET' }, { keys: 'Shift+M', action: 'Place P-channel MOSFET' }, { keys: 'J', action: 'Place JFET' },
+  { keys: 'U', action: 'Place op-amp' }, { keys: 'K', action: 'Place relay' }, { keys: 'S', action: 'Place switch' },
+  { keys: 'V', action: 'Place DC voltage source' }, { keys: 'A', action: 'Place AC (sine) source' }, { keys: 'I', action: 'Place current source' },
+  { keys: 'B', action: 'Place power block (opens Power blocks)' }, { keys: 'X', action: 'Place subcircuit / IC' }, { keys: 'G', action: 'Place ground' },
+  // tools
+  { keys: 'W', action: 'Wire tool' }, { keys: 'P', action: 'Probe tool' }, { keys: 'N', action: 'Net label tool' },
+  { keys: 'Shift+N', action: 'Global label tool' }, { keys: 'Shift+G', action: 'Power flag tool (VCC)' },
+  { keys: 'T', action: 'Text tool' }, { keys: 'Shift+L', action: 'Line tool' }, { keys: 'Shift+R', action: 'Rectangle tool' },
+  // while placing
+  { keys: 'R', action: 'Rotate the part being placed', when: 'placing' }, { keys: 'X', action: 'Mirror the part being placed', when: 'placing' },
+  // edit
+  { keys: 'Ctrl+R', action: 'Rotate selection (Shift: counter-clockwise)' }, { keys: 'Ctrl+E', action: 'Mirror selection' },
+  { keys: 'Delete / Backspace', action: 'Delete selection' }, { keys: 'Ctrl+C', action: 'Copy' }, { keys: 'Ctrl+X', action: 'Cut' },
+  { keys: 'Ctrl+V', action: 'Paste at the mouse (system clipboard fallback)' }, { keys: 'Ctrl+D', action: 'Duplicate' }, { keys: 'Ctrl+A', action: 'Select all' },
+  { keys: 'Ctrl+Z', action: 'Undo' }, { keys: 'Ctrl+Y / Ctrl+Shift+Z', action: 'Redo' },
+  { keys: 'Arrow keys', action: 'Nudge selection 1 grid (Shift: 5)', when: 'selection' },
+  { keys: 'Ctrl+S', action: 'Save (Shift: Save as)' }, { keys: 'Ctrl+O', action: 'Open' },
+  { keys: 'Esc', action: 'Cancel / back to select / clear selection' },
+  // view and simulation
+  { keys: 'F', action: 'Fit view' }, { keys: 'Space', action: 'Play / pause (hold + drag: pan)' }, { keys: '.', action: 'Step 50 timesteps' },
+  // mouse
+  { keys: 'Wheel / pinch', action: 'Zoom at cursor' }, { keys: 'Middle / right drag, two-finger scroll', action: 'Pan' },
+  { keys: 'Right-click part', action: 'Context menu' }, { keys: 'Double-click part', action: 'Assign model' },
+  { keys: 'Double-click value label', action: 'Edit value' }, { keys: 'Double-click net label', action: 'Rename net' },
+  { keys: 'Double-click sheet', action: 'Open sheet' }, { keys: 'Drag from a pin', action: 'Draw a wire' },
+];

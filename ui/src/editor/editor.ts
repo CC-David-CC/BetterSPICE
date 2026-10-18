@@ -2,13 +2,14 @@
 // Redraws only when something changed; while simulating it animates at display rate.
 import { effect, signal } from '@preact/signals';
 import type { BscDoc, BscPart, Diag, Pt } from '../engine/types';
-import { pkey } from '../engine/types';
+import { pkey, sheetPinAt } from '../engine/types';
 import { eng, engv, parseEng, TS } from '../engine/format';
 import { buildTopology, type Topology } from '../engine/topology';
 import * as C from '../state/circuit';
 import * as S from '../state/sim';
 import { openFile, saveFile } from './file';
 import { applyOp, wireId, labelId, isWireId, parseWireId } from './docops';
+import { layoutExtras, drawGraphics, drawConnectors, hitExtras, type ExtraTheme } from './extras';
 import { CanvasPen, CATALOG, drawSymbol, ledRgb, placePins, type CanvasTheme } from './symbols/index';
 import { buildGeometry, partGeom, distSeg, G, LABEL_LINE, type Geometry, type PartGeom, type Rect } from './geometry';
 
@@ -61,7 +62,8 @@ type Drag =
   | { kind: 'pan'; sx: number; sy: number; ox: number; oy: number; moved: boolean; button: number }
   | { kind: 'move'; sx: number; sy: number; start: Pt; ids: string[]; dx: number; dy: number; moved: boolean; clickId: string | null; additive: boolean }
   | { kind: 'box'; sx: number; sy: number; x2: number; y2: number; additive: boolean }
-  | { kind: 'wire'; sx: number; sy: number; start: Pt; moved: boolean };
+  | { kind: 'wire'; sx: number; sy: number; start: Pt; moved: boolean }
+  | { kind: 'gfx'; g: 'line' | 'rect' | 'circle'; start: Pt };
 
 /** Draft-part hotkeys (docs/ARCHITECTURE.md "Draft parts"): key -> [type, type with Shift]. */
 const KEY_TYPES: Record<string, [string, string?]> = {
@@ -420,6 +422,10 @@ export class Editor {
     const sel = new Set(C.selection.peek());
     const lw = 1 / s;
 
+    // graphics (decorations, imported frames and notes) under everything
+    const xth: ExtraTheme = { line: T.label, text: T.label, value: T.value, label: T.label, bg: T.bg, accent: T.accent, sel: T.sel, font: T.font, body: T.body };
+    if (doc.graphics && doc.graphics.length) drawGraphics(ctx, doc, xth, sel);
+
     // selection / hover marks (behind)
     const markRect = (r: Rect, solid: boolean) => {
       ctx.strokeStyle = T.sel; ctx.lineWidth = lw * (solid ? 1.5 : 1); ctx.globalAlpha = solid ? 1 : 0.5;
@@ -439,7 +445,9 @@ export class Editor {
       const g = geo.byId.get(id);
       if (g) { markRect(g.hit, solid); return; }
       const nl = geo.netLabels.find(n => n.id === id);
-      if (nl) markRect([nl.x - 4, nl.y, nl.x + nl.w, nl.y + nl.h], solid);
+      if (nl) { markRect([nl.x - 4, nl.y, nl.x + nl.w, nl.y + nl.h], solid); return; }
+      const ex = geo.extras.find(x => x.id === id);
+      if (ex) markRect(ex.box, solid);
     };
     for (const id of sel) { mark(id, true); marked.add(id); }
     if (this.hover && !marked.has(this.hover) && !this.drag) mark(this.hover, false);
@@ -475,6 +483,9 @@ export class Editor {
       drawSymbol(this.pen, g.def, g.s);
       ctx.restore();
     }
+
+    // power flags, global labels, ports, sheets
+    if (doc.power || doc.globals || doc.ports || doc.sheets) drawConnectors(ctx, doc, geo.extras, xth, k => this.vcol(vAt(k)), sel, lw);
 
     // junctions
     for (const j of topo.junctions) {
@@ -718,6 +729,12 @@ export class Editor {
       ctx.globalAlpha = 1;
       ctx.fillStyle = T.sel;
       for (const q of part.pins) ctx.fillRect(q[0] * G - 2.5, q[1] * G - 2.5, 5, 5);
+    } else if (m && t.kind === 'power' && !this.drag) {
+      const at = this.snap(m[0], m[1]);
+      ctx.globalAlpha = 0.65;
+      const xth: ExtraTheme = { line: T.sel, text: T.sel, value: T.sel, label: T.sel, bg: T.bg, accent: T.sel, sel: T.sel, font: T.font, body: T.sel };
+      drawConnectors(ctx, { ...C.doc.peek(), power: [{ net: t.net, at, style: t.style }], globals: [], ports: [], sheets: [] }, [], xth, () => T.sel, new Set(), lw);
+      ctx.globalAlpha = 1;
     } else if (m && t.kind !== 'select' && !this.drag) {
       const p = this.snap(m[0], m[1]);
       ctx.strokeStyle = T.sel; ctx.lineWidth = lw;
@@ -741,6 +758,15 @@ export class Editor {
       ctx.strokeStyle = T.sel; ctx.lineWidth = 2; ctx.setLineDash([6, 4]);
       ctx.beginPath(); ctx.moveTo(a[0] * G, a[1] * G); ctx.lineTo(c[0] * G, c[1] * G); ctx.lineTo(b[0] * G, b[1] * G); ctx.stroke();
       ctx.setLineDash([]);
+    }
+    if (this.drag && this.drag.kind === 'gfx' && m) {
+      const a = this.drag.start, b = this.snap(m[0], m[1]);
+      ctx.strokeStyle = T.sel; ctx.lineWidth = 1.5 * lw; ctx.setLineDash([4 * lw, 3 * lw]);
+      ctx.beginPath();
+      if (this.drag.g === 'line') { ctx.moveTo(a[0] * G, a[1] * G); ctx.lineTo(b[0] * G, b[1] * G); }
+      else if (this.drag.g === 'rect') ctx.rect(Math.min(a[0], b[0]) * G, Math.min(a[1], b[1]) * G, Math.abs(b[0] - a[0]) * G, Math.abs(b[1] - a[1]) * G);
+      else ctx.arc(a[0] * G, a[1] * G, Math.hypot(b[0] - a[0], b[1] - a[1]) * G, 0, 6.2832);
+      ctx.stroke(); ctx.setLineDash([]);
     }
     if (this.drag && this.drag.kind === 'box') {
       const [x0, y0] = this.toWorld(this.drag.sx, this.drag.sy), [x1, y1] = this.toWorld(this.drag.x2, this.drag.y2);
@@ -766,7 +792,19 @@ export class Editor {
     }
     if (!h || !m || this.drag || !f || this.preview) { if (tip.classList.contains('on')) tip.classList.remove('on'); return; }
     let html = '';
-    if (h.startsWith('p:')) {
+    if (/^(pw|g|po):/.test(h)) {
+      const m = /^(pw|g|po):(.*)@(-?\d+),(-?\d+)$/.exec(h);
+      const n = m ? f.netOfPoint.get(pkey(+m[3], +m[4])) : undefined;
+      const kind = m?.[1] === 'pw' ? 'Power flag' : m?.[1] === 'g' ? 'Global label' : 'Sheet port';
+      html = `<b>Net ${m ? m[2] : ''}</b><span>${kind}</span><i>V</i><em>${eng(n === undefined ? NaN : f.nodeV[n], 'V')}</em>`;
+    } else if (h.startsWith('sh:')) {
+      const sh = (doc.sheets || []).find(x => 'sh:' + x.id === h);
+      html = `<b>${sh ? sh.name : h.slice(3)}</b><span>Sheet ${h.slice(3)}${sh?.file ? ' · ' + sh.file : ''} · double-click to open</span>`;
+      for (const sp of sh?.pins || []) { const q = sheetPinAt(sh!, sp); const n = f.netOfPoint.get(pkey(q[0], q[1])); html += `<i>${sp.name}</i><em>${eng(n === undefined ? NaN : f.nodeV[n], 'V')}</em>`; }
+    } else if (h.startsWith('gr:')) {
+      if (tip.classList.contains('on')) tip.classList.remove('on');
+      return;
+    } else if (h.startsWith('p:')) {
       const pr = doc.probes.find(q => 'p:' + q.label === h);
       const v = pr ? S.probeValue(pr, f, doc) : NaN;
       html = `<b>${h.slice(2)}</b><span>Probe · ${pr?.kind === 'i' ? 'current into ' + pr.part : pr?.kind === 'vd' ? 'differential voltage' : 'node voltage'} · Del removes</span><i>${pr?.kind === 'i' ? 'I' : 'V'}</i><em>${eng(v, pr?.kind === 'i' ? 'A' : 'V')}</em>`;
@@ -816,6 +854,8 @@ export class Editor {
     const [wx, wy] = this.toWorld(sx, sy);
     const geo = this.ensureGeo();
     const tol = Math.max(4, 7 / this.scale);
+    const flagHit = hitExtras(geo.extras.filter(x => x.kind === 'power' || x.kind === 'global' || x.kind === 'port'), C.doc.peek(), wx, wy, tol);
+    if (flagHit) return flagHit;
     if (!skipProbes) for (const ph of this.probeHits) if (wx >= ph.r[0] && wx <= ph.r[2] && wy >= ph.r[1] && wy <= ph.r[3]) return ph.id;
     for (const nl of geo.netLabels) if (wx >= nl.x - 6 && wx <= nl.x + nl.w && wy >= nl.y && wy <= nl.y + nl.h) return nl.id;
     let best: string | null = null, bestArea = Infinity;
@@ -841,7 +881,8 @@ export class Editor {
       const dd = distSeg(wx, wy, w[0] * G, w[1] * G, w[2] * G, w[3] * G);
       if (dd <= bd) { bd = dd; bw = wireId(w); }
     }
-    return bw;
+    if (bw) return bw;
+    return hitExtras(geo.extras.filter(x => x.kind === 'sheet' || x.kind === 'graphic'), C.doc.peek(), wx, wy, tol);
   }
 
   /** True when grid point p is an existing connection (pin, wire end or on a wire). */
@@ -923,6 +964,21 @@ export class Editor {
       return;
     }
     if (t.kind === 'probe') { this.probeAt(sx, sy); return; }
+    if (t.kind === 'power') { C.applyOps({ op: 'power', net: t.net, at: this.snap(sx, sy), style: t.style }); return; }
+    if (t.kind === 'global' || t.kind === 'port') {
+      const name = t.name || window.prompt(t.kind === 'global' ? 'Global label name' : 'Port name', t.kind === 'global' ? 'SDA' : 'IN');
+      if (name) C.applyOps(t.kind === 'global' ? { op: 'global', name, at: this.snap(sx, sy) } : { op: 'port', name, at: this.snap(sx, sy) });
+      return;
+    }
+    if (t.kind === 'graphic') {
+      if (t.g === 'text') {
+        const text = window.prompt('Text', '');
+        if (text) C.applyOps({ op: 'graphic', g: { kind: 'text', at: this.snap(sx, sy), text, size: 0.6 } });
+        return;
+      }
+      this.drag = { kind: 'gfx', g: t.g, start: this.snap(sx, sy) };
+      return;
+    }
     if (t.kind === 'label') {
       const at = this.snap(sx, sy);
       let name: string | null = t.name;
@@ -1062,6 +1118,9 @@ export class Editor {
         }
         C.select([dr.clickId]);
       }
+    } else if (dr.kind === 'gfx') {
+      const b = this.snap(sx, sy), a = dr.start;
+      if (a[0] !== b[0] || a[1] !== b[1]) C.applyOps({ op: 'graphic', g: { kind: dr.g, at: a, to: b } });
     } else if (dr.kind === 'wire') {
       const b = this.snap(sx, sy), a = dr.start;
       if (dr.moved && (a[0] !== b[0] || a[1] !== b[1])) C.applyOps({ op: 'wire', a, b, via: this.wireVia || 'hv' });
@@ -1208,6 +1267,11 @@ export class Editor {
       return handled();
     }
     if (k === '.') { S.step(); return handled(); }
+    if (e.shiftKey && k === 'g') { C.startPower('VCC', 'bar'); return handled(); }
+    if (e.shiftKey && k === 'n') { C.startGlobal(''); return handled(); }
+    if (e.shiftKey && k === 'l') { C.startGraphic('line'); return handled(); }
+    if (e.shiftKey && k === 'r') { C.startGraphic('rect'); return handled(); }
+    if (!e.shiftKey && k === 't') { C.startGraphic('text'); return handled(); }
     if (k === 'w') { C.setTool('wire'); return handled(); }
     if (k === 'p') { C.setTool('probe'); return handled(); }
     if (k === 'n') { const name = window.prompt('Net label name', 'NET1'); if (name) C.setTool('label', name); return handled(); }
@@ -1239,7 +1303,7 @@ function shiftLabelId(id: string, dx: number, dy: number): string {
 /** Geometry without label placement (fast, for drag previews). */
 function buildGeometryLite(doc: BscDoc): Geometry {
   const parts = doc.parts.map((p, i) => partGeom(p, i));
-  return { parts, byId: new Map(parts.map(g => [g.part.id, g])), labels: new Map(), netLabels: doc.labels.map(l => ({ id: labelId(l), name: l.name, at: l.at, x: l.at[0] * G + 4, y: l.at[1] * G - 9, w: l.name.length * 7 + 18, h: 18 })), bounds: null };
+  return { parts, byId: new Map(parts.map(g => [g.part.id, g])), labels: new Map(), netLabels: doc.labels.map(l => ({ id: labelId(l), name: l.name, at: l.at, x: l.at[0] * G + 4, y: l.at[1] * G - 9, w: l.name.length * 7 + 18, h: 18 })), extras: layoutExtras(doc, (t, _w, sz) => t.length * sz * 0.6), bounds: null };
 }
 
 export type { PartGeom };

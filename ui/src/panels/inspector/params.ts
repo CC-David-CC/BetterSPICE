@@ -9,7 +9,7 @@ export const TYPE_NAME: Record<string, string> = {
   vcvs: 'VCVS (E)', vccs: 'VCCS (G)', gnd: 'Ground', battery: 'Battery', diode: 'Diode', led: 'LED', npn: 'NPN transistor', pnp: 'PNP transistor',
   nmos: 'N-channel MOSFET', pmos: 'P-channel MOSFET', njf: 'N-channel JFET', pjf: 'P-channel JFET', igbt: 'IGBT', opamp: 'Op-amp', comparator: 'Comparator',
   vref: 'Voltage reference', timer555: '555 timer', reg: 'Power block', not: 'Inverter', and: 'AND gate', or: 'OR gate', nand: 'NAND gate', nor: 'NOR gate',
-  xor: 'XOR gate', dff: 'D flip-flop', counter4: '4-bit counter', ctrl: 'Programmable controller', pwmgen: 'PWM generator', probe: 'Probe', label: 'Net label',
+  xor: 'XOR gate', dff: 'D flip-flop', counter4: '4-bit counter', ctrl: 'Programmable controller', pwmgen: 'PWM generator', probe: 'Probe', label: 'Net label', subckt: 'Subcircuit / IC',
 };
 
 export const TYPE_SYM: Record<string, string> = {
