@@ -806,7 +806,8 @@ impl Engine {
         }
     }
 
-    fn record_digital(&mut self) {
+    /// Record digital values that changed (all of them on the first call).
+    pub fn record_digital(&mut self) {
         if self.has_digital.is_empty() {
             return;
         }
@@ -1055,6 +1056,34 @@ impl Engine {
             .zip(pin_i)
             .map(|(p, i)| p.nets.iter().zip(i).map(|(&n, &c)| self.x[n] * c).sum())
             .collect()
+    }
+
+    /// Readout names per part (asked once; the slots stay fixed).
+    pub fn readout_names(&self) -> Vec<Vec<String>> {
+        let mut buf = Vec::new();
+        self.devs
+            .iter()
+            .map(|d| {
+                buf.clear();
+                d.readouts(&self.x, &mut buf);
+                buf.iter().map(|(n, _)| n.to_string()).collect()
+            })
+            .collect()
+    }
+
+    /// Readout values per part into `out` (sized like `readout_names`); `buf` is scratch.
+    pub fn readouts_into(&self, out: &mut [Vec<f64>], buf: &mut Vec<(&'static str, f64)>) {
+        for (k, d) in self.devs.iter().enumerate() {
+            let Some(slot) = out.get_mut(k) else { break };
+            if slot.is_empty() {
+                continue;
+            }
+            buf.clear();
+            d.readouts(&self.x, buf);
+            for (j, v) in slot.iter_mut().enumerate() {
+                *v = buf.get(j).map(|x| x.1).unwrap_or(f64::NAN);
+            }
+        }
     }
 
     /// Power per part into `out` (no allocation once sized).
