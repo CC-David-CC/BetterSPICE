@@ -4,6 +4,8 @@ import { sheetPinAt } from '../engine/types';
 import { buildTopology } from '../engine/topology';
 import { pkey } from '../engine/types';
 import { CATALOG, defaultVariant, fitOrient, placePins, xform, type Orient } from './symbols/catalog';
+import { partSymbol, placePartPins, registerDocSymbols, findSymbol, useDocSymbols, auditSymbol, type SymbolDoc } from './symbols/index';
+import { bspartToDraft, draftPart } from './bspart';
 import { engv } from '../engine/format';
 
 export type Op =
@@ -22,7 +24,12 @@ export type Op =
   | { op: 'port'; name: string; at: Pt }
   | { op: 'graphic'; g: BscGraphic }
   | { op: 'sheet'; sheet: Partial<BscSheet> & { name: string; at: Pt } }
-  | { op: 'subcircuit'; ids: string[]; name?: string };
+  | { op: 'subcircuit'; ids: string[]; name?: string }
+  | { op: 'bus'; a: Pt; b: Pt; via?: 'hv' | 'vh' }
+  | { op: 'busEntry'; at: Pt; to: Pt }
+  | { op: 'create_symbol'; symbol: SymbolDoc; replace?: boolean }
+  | { op: 'create_part'; bspart: any; replace?: boolean }
+  | { op: 'place_part'; partRef: string; at?: Pt; rot?: number; mirror?: boolean; id?: string; p?: Record<string, any> };
 
 /** Change class, used by the live engine: params only -> setParam, otherwise edit (topology). */
 export type ChangeKind = 'params' | 'topology' | 'meta' | 'load';
@@ -38,6 +45,8 @@ export const globalId = (g: BscGlobal) => `g:${g.name}@${g.at[0]},${g.at[1]}`;
 export const portId = (p: BscPort) => `po:${p.name}@${p.at[0]},${p.at[1]}`;
 export const graphicId = (i: number) => `gr:${i}`;
 export const sheetId = (sh: BscSheet) => `sh:${sh.id}`;
+export const busId = (w: BscWire) => `bu:${w[0]},${w[1]},${w[2]},${w[3]}`;
+export const busEntryId = (e: { at: Pt }) => `be:${e.at[0]},${e.at[1]}`;
 export const isWireId = (s: string) => s.startsWith('w:');
 export const isLabelId = (s: string) => s.startsWith('l:');
 export const isProbeId = (s: string) => s.startsWith('p:');
@@ -60,6 +69,9 @@ export function normalizeDoc(raw: any): BscDoc {
   d.wires = Array.isArray(raw.wires) ? raw.wires : [];
   d.labels = Array.isArray(raw.labels) ? raw.labels : [];
   d.probes = Array.isArray(raw.probes) ? raw.probes : [];
+  for (const k of ['symbols', 'partDefs'] as const) {
+    if (raw[k] !== undefined && (typeof raw[k] !== 'object' || raw[k] === null || Array.isArray(raw[k]))) throw new Error(`"${k}" must be an object of id → definition.`);
+  }
   for (const k of ['power', 'globals', 'graphics', 'sheets', 'ports'] as const) {
     if (raw[k] !== undefined && !Array.isArray(raw[k])) throw new Error(`"${k}" must be an array.`);
   }
@@ -76,6 +88,7 @@ export function normalizeDoc(raw: any): BscDoc {
     if (ids.has(p.id)) throw new Error(`Part id ${p.id} is used twice.`);
     ids.add(p.id);
   });
+  registerDocSymbols(d);
   d.wires.forEach((w, i) => {
     if (!Array.isArray(w) || w.length !== 4 || w.some(v => !Number.isInteger(v))) throw new Error(`wires[${i}] must be [x1, y1, x2, y2] integers.`);
   });
@@ -153,35 +166,42 @@ function mergeCollinear(wires: BscWire[], doc: BscDoc): BscWire[] {
   for (const l of doc.labels) keep.add(pkey(l.at[0], l.at[1]));
   for (const p of connPoints(doc)) keep.add(pkey(p[0], p[1]));
   for (const pr of doc.probes) { if (pr.at) keep.add(pkey(pr.at[0], pr.at[1])); if (pr.ref) keep.add(pkey(pr.ref[0], pr.ref[1])); }
-  let ws = wires.slice();
-  for (let guard = 0; guard < 10000; guard++) {
-    const ends = new Map<string, number[]>();
-    ws.forEach((w, i) => {
-      for (const k of [pkey(w[0], w[1]), pkey(w[2], w[3])]) { let l = ends.get(k); if (!l) ends.set(k, l = []); l.push(i); }
-    });
-    let done = true;
-    for (const [k, l] of ends) {
-      if (l.length !== 2 || keep.has(k)) continue;
-      const a = ws[l[0]], b = ws[l[1]];
-      const ha = a[1] === a[3], hb = b[1] === b[3], va = a[0] === a[2], vb = b[0] === b[2];
-      if (!((ha && hb && a[1] === b[1]) || (va && vb && a[0] === b[0]))) continue;
-      const [px, py] = k.split(',').map(Number);
-      const oa: Pt = a[0] === px && a[1] === py ? [a[2], a[3]] : [a[0], a[1]];
-      const ob: Pt = b[0] === px && b[1] === py ? [b[2], b[3]] : [b[0], b[1]];
-      // the far ends must lie on opposite sides (no overlap)
-      if ((oa[0] - px) * (ob[0] - px) + (oa[1] - py) * (ob[1] - py) >= 0) continue;
-      ws = ws.filter((_, i) => i !== l[0] && i !== l[1]);
-      ws.push([oa[0], oa[1], ob[0], ob[1]]);
-      done = false;
-      break;
-    }
-    if (done) break;
+  // one pass with an endpoint index (was a restart-per-merge loop: quadratic on big imported documents)
+  const ws: (BscWire | null)[] = wires.slice();
+  const ends = new Map<string, number[]>();
+  const addEnd = (k: string, i: number) => { let l = ends.get(k); if (!l) ends.set(k, l = []); l.push(i); };
+  const dropEnd = (k: string, i: number) => { const l = ends.get(k); if (!l) return; const j = l.indexOf(i); if (j >= 0) l.splice(j, 1); };
+  ws.forEach((w, i) => { addEnd(pkey(w![0], w![1]), i); addEnd(pkey(w![2], w![3]), i); });
+  const queue = [...ends.keys()];
+  while (queue.length) {
+    const k = queue.pop()!;
+    const l = ends.get(k);
+    if (!l || l.length !== 2 || keep.has(k)) continue;
+    const a = ws[l[0]]!, b = ws[l[1]]!;
+    const ha = a[1] === a[3], hb = b[1] === b[3], va = a[0] === a[2], vb = b[0] === b[2];
+    if (!((ha && hb && a[1] === b[1]) || (va && vb && a[0] === b[0]))) continue;
+    const [px, py] = k.split(',').map(Number);
+    const oa: Pt = a[0] === px && a[1] === py ? [a[2], a[3]] : [a[0], a[1]];
+    const ob: Pt = b[0] === px && b[1] === py ? [b[2], b[3]] : [b[0], b[1]];
+    // the far ends must lie on opposite sides (no overlap)
+    if ((oa[0] - px) * (ob[0] - px) + (oa[1] - py) * (ob[1] - py) >= 0) continue;
+    const ia = l[0], ib = l[1];
+    ws[ia] = null; ws[ib] = null;
+    ends.delete(k);
+    const ka = pkey(oa[0], oa[1]), kb = pkey(ob[0], ob[1]);
+    dropEnd(ka, ia); dropEnd(kb, ib);
+    const j = ws.length;
+    ws.push([oa[0], oa[1], ob[0], ob[1]]);
+    addEnd(ka, j); addEnd(kb, j);
+    queue.push(ka, kb);
   }
-  return ws;
+  return ws.filter((w): w is BscWire => !!w);
 }
 
 /** Orientation of a multi-pin part (or null when its pins match no orientation of the symbol). */
 export function partOrient(p: BscPart): { o: Orient; off: Pt } | null {
+  const us = partSymbol(p as any);
+  if (us) return typeof us === 'string' ? null : fitOrient(us.local, p.pins);
   const info = CATALOG[p.type];
   if (!info || info.twoPin) return null;
   return fitOrient(info.pins(p.variant, { ...info.params, ...(p.p || {}) }), p.pins);
@@ -225,6 +245,8 @@ function transformSelection(doc: BscDoc, ids: string[], f: PtMap): BscDoc {
   const fx = (q: [number, number]) => f(q as Pt) as [number, number];
   const graphics = doc.graphics ? doc.graphics.map((g, i) => (sel.has(graphicId(i))
     ? { ...g, at: fx(g.at), ...(g.to ? { to: fx(g.to) } : {}), ...(g.pts ? { pts: g.pts.map(fx) } : {}) } : g)) : undefined;
+  const buses = doc.buses ? doc.buses.map(w => { if (!sel.has(busId(w))) return w; const a = f([w[0], w[1]]), b = f([w[2], w[3]]); return [a[0], a[1], b[0], b[1]] as BscWire; }) : undefined;
+  const busEntries = doc.busEntries ? doc.busEntries.map(e => (sel.has(busEntryId(e)) ? { ...e, at: f(e.at), to: f(e.to) } : e)) : undefined;
   const sheets = doc.sheets ? doc.sheets.map(sh => {
     if (!sel.has(sheetId(sh))) return sh;
     // sheets translate only (rotate / mirror keep the box upright): use the move of the top-left corner
@@ -271,6 +293,8 @@ function transformSelection(doc: BscDoc, ids: string[], f: PtMap): BscDoc {
   if (ports) nd.ports = ports;
   if (graphics) nd.graphics = graphics;
   if (sheets) nd.sheets = sheets;
+  if (buses) nd.buses = buses;
+  if (busEntries) nd.busEntries = busEntries;
   nd.wires = normalizeWires(nd);
   return nd;
 }
@@ -286,6 +310,8 @@ export function selectionPoints(doc: BscDoc, ids: string[]): Pt[] {
   for (const p of doc.ports || []) if (sel.has(portId(p))) pts.push(p.at);
   (doc.graphics || []).forEach((g, i) => { if (sel.has(graphicId(i))) { pts.push(g.at as Pt); if (g.to) pts.push(g.to as Pt); if (g.pts) pts.push(...(g.pts as Pt[])); } });
   for (const sh of doc.sheets || []) if (sel.has(sheetId(sh))) pts.push(sh.at, [sh.at[0] + sh.size[0], sh.at[1] + sh.size[1]]);
+  for (const w of doc.buses || []) if (sel.has(busId(w))) pts.push([w[0], w[1]], [w[2], w[3]]);
+  for (const e of doc.busEntries || []) if (sel.has(busEntryId(e))) pts.push(e.at, e.to);
   return pts;
 }
 function center(pts: Pt[]): Pt {
@@ -297,7 +323,7 @@ function center(pts: Pt[]): Pt {
 /** New pins after a variant or pin-count change: same orientation and centre as before. */
 function relayout(p: BscPart, variant: string | undefined, params: Record<string, any>): Pt[] | null {
   const info = CATALOG[p.type];
-  if (!info || info.twoPin) return null;
+  if (!info || info.twoPin || (p as any).symbol) return null; // custom symbols keep their pins
   const fit = fitOrient(info.pins(p.variant, { ...info.params, ...(p.p || {}) }), p.pins);
   const o = fit ? fit.o : { r: 0, m: false };
   const off = fit ? fit.off : center(p.pins);
@@ -306,7 +332,11 @@ function relayout(p: BscPart, variant: string | undefined, params: Record<string
 
 /* ------------------------------------------------------------ apply */
 export function applyOp(doc: BscDoc, op: Op): OpResult {
+  useDocSymbols(doc);
   switch (op.op) {
+    case 'create_symbol': return createSymbol(doc, op.symbol, !!op.replace);
+    case 'create_part': return createPart(doc, op.bspart, !!op.replace);
+    case 'place_part': return placePart(doc, op);
     case 'add': {
       const src = op.part;
       const info = CATALOG[src.type];
@@ -316,14 +346,21 @@ export function applyOp(doc: BscDoc, op: Op): OpResult {
       const p = { ...(info ? info.params : {}), ...(src.p || {}) };
       if (src.type === 'reg' && variant) p.kind = variant;
       let pins = src.pins;
+      let nd0 = doc;
+      if ((src as any).symbol !== undefined) nd0 = embedSymbol(doc, (src as any).symbol, id);
       if (!pins) {
         const at = src.at || [0, 0];
-        pins = placePins(src.type, variant, at, { r: (src.rot || 0) & 3, m: !!src.mirror }, p);
+        const o = { r: (src.rot || 0) & 3, m: !!src.mirror };
+        pins = (src as any).symbol !== undefined ? placePartPins({ ...(src as any), variant, p }, at, o) : placePins(src.type, variant, at, o, p);
+      } else if ((src as any).symbol !== undefined) {
+        const us = partSymbol({ ...(src as any), variant, p, pins });
+        if (typeof us === 'string') throw new Error(`Part ${id}: ${us}`);
+        if (us && us.local.length !== pins.length) throw new Error(`Part ${id}: ${pins.length} pins given but symbol "${(src as any).symbol}" maps ${us.local.length} device pins`);
       }
       const part: BscPart = { id, type: src.type, pins: pins.map(q => [q[0], q[1]] as Pt), p };
       if (variant) part.variant = variant;
       for (const k of Object.keys(src)) if (!['id', 'type', 'variant', 'pins', 'p', 'at', 'rot', 'mirror'].includes(k)) (part as any)[k] = (src as any)[k];
-      const nd = { ...doc, parts: [...doc.parts, part] };
+      const nd = { ...nd0, parts: [...doc.parts, part] };
       nd.wires = normalizeWires(nd);
       return { doc: nd, summary: `Added ${id}`, partIds: [id], kind: 'topology', added: [id] };
     }
@@ -418,6 +455,8 @@ export function applyOp(doc: BscDoc, op: Op): OpResult {
       if (doc.ports) { nd.ports = doc.ports.filter(p => !sel.has(portId(p))); n += doc.ports.length - nd.ports.length; }
       if (doc.sheets) { nd.sheets = doc.sheets.filter(sh => !sel.has(sheetId(sh))); n += doc.sheets.length - nd.sheets.length; }
       if (doc.graphics) nd.graphics = doc.graphics.filter((_, i) => !sel.has(graphicId(i)));
+      if (doc.buses) nd.buses = doc.buses.filter(w => !sel.has(busId(w)));
+      if (doc.busEntries) nd.busEntries = doc.busEntries.filter(e => !sel.has(busEntryId(e)));
       const kind: ChangeKind = n ? 'topology' : 'meta';
       return { doc: nd, summary: `Deleted ${describeIds(op.ids)}`, partIds: op.ids.filter(i => !i.includes(':')), kind };
     }
@@ -453,6 +492,15 @@ export function applyOp(doc: BscDoc, op: Op): OpResult {
       const nd: BscDoc = { ...doc, sheets: [...(doc.sheets || []), sh] };
       nd.wires = normalizeWires(nd);
       return { doc: nd, summary: `Sheet ${id} (${sh.name})`, partIds: [], kind: 'topology', added: [id] };
+    }
+    case 'bus': {
+      const a = op.a, b = op.b, segs: BscWire[] = [];
+      if (a[0] === b[0] || a[1] === b[1]) segs.push([a[0], a[1], b[0], b[1]]);
+      else { const c: Pt = op.via === 'vh' ? [a[0], b[1]] : [b[0], a[1]]; segs.push([a[0], a[1], c[0], c[1]], [c[0], c[1], b[0], b[1]]); }
+      return { doc: { ...doc, buses: [...(doc.buses || []), ...segs] }, summary: `Bus (${a[0]}, ${a[1]}) to (${b[0]}, ${b[1]})`, partIds: [], kind: 'meta' };
+    }
+    case 'busEntry': {
+      return { doc: { ...doc, busEntries: [...(doc.busEntries || []), { at: [op.at[0], op.at[1]], to: [op.to[0], op.to[1]] }] }, summary: `Bus entry at (${op.at[0]}, ${op.at[1]})`, partIds: [], kind: 'meta' };
     }
     case 'subcircuit': {
       const r = subcircuitFromSelection(doc, op.ids, op.name || 'Subcircuit');
@@ -502,7 +550,8 @@ function setExtra(doc: BscDoc, id: string, key: string, value: unknown): OpResul
 export function describeIds(ids: string[]): string {
   const names = ids.map(i => (isWireId(i) ? 'wire' : isLabelId(i) ? 'label ' + i.slice(2).split('@')[0] : isProbeId(i) ? 'probe ' + i.slice(2)
     : i.startsWith('pw:') ? 'power ' + i.slice(3).split('@')[0] : i.startsWith('g:') ? 'global ' + i.slice(2).split('@')[0]
-    : i.startsWith('po:') ? 'port ' + i.slice(3).split('@')[0] : i.startsWith('gr:') ? 'graphic' : i.startsWith('sh:') ? 'sheet ' + i.slice(3) : i));
+    : i.startsWith('po:') ? 'port ' + i.slice(3).split('@')[0] : i.startsWith('gr:') ? 'graphic' : i.startsWith('sh:') ? 'sheet ' + i.slice(3)
+    : i.startsWith('bu:') ? 'bus' : i.startsWith('be:') ? 'bus entry' : i));
   const uniq: string[] = [];
   let wires = 0;
   for (const n of names) { if (n === 'wire') wires++; else uniq.push(n); }
@@ -643,6 +692,9 @@ export function subcircuitFromSelection(doc: BscDoc, ids: string[], name = 'Subc
     ports: ports.flatMap(p => (p.outer.length ? p.outer : [p.inner]).map(q => ({ name: p.name, at: C(q) }))),
   };
   child.wires = normalizeWires(child);
+  // custom symbols used inside travel with the child (file-backed sheets stay self-contained)
+  const usedSyms = new Set(inParts.map(p => (p as any).symbol).filter((x: unknown) => typeof x === 'string'));
+  if (usedSyms.size && doc.symbols) child.symbols = Object.fromEntries(Object.entries(doc.symbols as object).filter(([k]) => usedSyms.has(k)));
 
   // parent: remove the selection, rubber-band outside wiring from each old point to its sheet pin
   const moved = new Map<string, Pt>();
@@ -684,3 +736,66 @@ export function subcircuitFromSelection(doc: BscDoc, ids: string[], name = 'Subc
 }
 
 export { xform };
+
+/* ------------------------------------------------------------ symbols and parts (docs/SYMBOL_FORMAT.md, docs/BSPART.md) */
+/** Library lookup for place_part (user parts, then parts/library), set by editor/userlib.ts. */
+let libraryLookup: (ref: string) => any | undefined = () => undefined;
+export function setPartLookup(fn: (ref: string) => any | undefined) { libraryLookup = fn; }
+
+/** Copy a library symbol into the document (doc.symbols) so the file stays self-contained. */
+function embedSymbol(doc: BscDoc, symId: unknown, partId: string): BscDoc {
+  if (typeof symId !== 'string' || !symId) throw new Error(`Part ${partId}: "symbol" must be a symbol id string, got ${JSON.stringify(symId)}`);
+  const own = (doc.symbols as Record<string, SymbolDoc> | undefined)?.[symId];
+  if (own) return doc;
+  const sym = findSymbol(symId);
+  if (!sym) throw new Error(`Part ${partId}: symbol "${symId}" is not defined; create it first with {"op": "create_symbol", "symbol": {...}}`);
+  return { ...doc, symbols: { ...((doc.symbols as object) || {}), [symId]: sym } };
+}
+
+function createSymbol(doc: BscDoc, raw: any, replace: boolean): OpResult {
+  const a = auditSymbol(raw);
+  if (a.errors.length) throw new Error(`create_symbol: ${a.errors.join('; ')}`);
+  const sym = { bssym: 1, ...raw } as SymbolDoc;
+  const cur = (doc.symbols as Record<string, SymbolDoc> | undefined) || {};
+  if (cur[sym.id] && !replace && JSON.stringify(cur[sym.id]) !== JSON.stringify(sym)) throw new Error(`create_symbol: symbol "${sym.id}" already exists in this document with a different drawing; pass "replace": true to overwrite it`);
+  const nd: BscDoc = { ...doc, symbols: { ...cur, [sym.id]: sym } };
+  // parts already using this symbol keep their pins: the new drawing must keep the same pin positions
+  const summary = `Symbol ${sym.id} (${sym.pins.length} pins)${a.warnings.length ? ` · ${a.warnings.length} layout warning${a.warnings.length > 1 ? 's' : ''}: ${a.warnings[0]}` : ''}`;
+  return { doc: nd, summary, partIds: [], kind: doc.parts.some(p => (p as any).symbol === sym.id) ? 'topology' : 'meta' };
+}
+
+const partKey = (s: string) => s.trim().toLowerCase();
+/** Part definitions stored in the document (doc.partDefs, by MPN). */
+function docPartDef(doc: BscDoc, ref: string): any | undefined {
+  const defs = (doc.partDefs as Record<string, any> | undefined) || {};
+  if (defs[ref]) return defs[ref];
+  const k = partKey(ref);
+  for (const [id, v] of Object.entries(defs)) if (partKey(id) === k || partKey(String(v?.identity?.mpn || '')) === k) return v;
+  return undefined;
+}
+
+function createPart(doc: BscDoc, bs: any, replace: boolean): OpResult {
+  const draft = bspartToDraft(bs); // throws with the exact problem
+  const defs = (doc.partDefs as Record<string, any> | undefined) || {};
+  if (defs[draft.ref] && !replace && JSON.stringify(defs[draft.ref]) !== JSON.stringify(bs)) throw new Error(`create_part: part "${draft.ref}" already exists in this document with different data; pass "replace": true to overwrite it`);
+  let nd: BscDoc = { ...doc, partDefs: { ...defs, [draft.ref]: bs } };
+  if (draft.symbol) nd = { ...nd, symbols: { ...((doc.symbols as object) || {}), [draft.symbol.id]: { bssym: 1, ...draft.symbol } } };
+  return { doc: nd, summary: `Part ${draft.ref} (${draft.type}${draft.variant ? ' ' + draft.variant : ''}${draft.symbol ? ', symbol ' + draft.symbol.id : ''})`, partIds: [], kind: 'meta' };
+}
+
+function placePart(doc: BscDoc, op: Extract<Op, { op: 'place_part' }>): OpResult {
+  if (typeof op.partRef !== 'string' || !op.partRef.trim()) throw new Error('place_part: "partRef" must be the part number (identity.mpn) or library file name of a part');
+  const bs = docPartDef(doc, op.partRef) ?? libraryLookup(op.partRef);
+  if (!bs) { const have = Object.keys((doc.partDefs as object) || {}); throw new Error(`place_part: no part "${op.partRef}" in this document or the parts library${have.length ? ` (this document defines ${have.slice(0, 8).join(", ")}${have.length > 8 ? ", …" : ""})` : ""}; create it with {"op": "create_part", "bspart": {...}} first`); }
+  const draft = bspartToDraft(bs);
+  let d = doc;
+  // the definition and its symbol travel with the document
+  if (!docPartDef(doc, draft.ref)) d = { ...d, partDefs: { ...((d.partDefs as object) || {}), [draft.ref]: bs } };
+  if (draft.symbol && !(d.symbols as any)?.[draft.symbol.id]) d = { ...d, symbols: { ...((d.symbols as object) || {}), [draft.symbol.id]: { bssym: 1, ...draft.symbol } } };
+  useDocSymbols(d);
+  const rot = Number(op.rot || 0), q = Math.abs(rot) >= 4 && rot % 90 === 0 ? rot / 90 : rot;
+  if (!Number.isInteger(q)) throw new Error(`place_part: rot ${JSON.stringify(op.rot)} must be quarter turns (0-3) or degrees (90, 180, 270)`);
+  const part = { ...draftPart(draft), p: { ...draft.p, ...(op.p || {}) }, ...(op.id ? { id: op.id } : {}), at: op.at || [0, 0], rot: ((q % 4) + 4) % 4, mirror: !!op.mirror } as any;
+  const r = applyOp(d, { op: 'add', part });
+  return { ...r, summary: `Placed ${draft.ref} as ${r.partIds[0]}` };
+}

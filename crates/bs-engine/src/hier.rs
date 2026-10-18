@@ -39,6 +39,22 @@ pub fn label_keys(l: &LabelDef) -> Vec<String> {
     }
 }
 
+/// Members of a vector (bus) name: `D[0..7]` / `D[7:0]` -> D0..D7 (rule 8). `None` for a plain name.
+pub fn bus_members(name: &str) -> Option<Vec<String>> {
+    let n = name.trim();
+    let open = n.rfind('[')?;
+    let inner = n.strip_suffix(']')?.get(open + 1..)?;
+    let (a, b) = inner.split_once("..").or_else(|| inner.split_once(':'))?;
+    let (a, b): (u32, u32) = (a.parse().ok()?, b.parse().ok()?);
+    let base = &n[..open];
+    Some((a.min(b)..=a.max(b)).map(|k| format!("{base}{k}")).collect())
+}
+
+/// A vector label names a bus, never a net (rule 8).
+pub fn is_bus_name(name: &str) -> bool {
+    bus_members(name).is_some()
+}
+
 /// Does the file use any hierarchy / global-name feature?
 pub fn is_hier(f: &BscFile) -> bool {
     !(f.power.is_empty() && f.globals.is_empty() && f.sheets.is_empty() && f.ports.is_empty())
@@ -99,6 +115,9 @@ fn walk(d: &BscFile, prefix: &str, off: [i32; 2], out: &mut BscFile, block: &mut
         out.labels.push(LabelDef { name: display, at: mv(at), extra });
     };
     for l in &d.labels {
+        if is_bus_name(&l.name) {
+            continue; // bus labels never join nets (rule 8)
+        }
         named(&l.name, l.at, false, 0, out);
     }
     for g in &d.globals {

@@ -22,6 +22,7 @@ spice-export = ["engine"]
 [dependencies]
 bs-engine = { path = "../bs-engine" }
 bs-parts = { path = "../bs-parts" }
+bs-import = { path = "../bs-import" }
 bs-ngspice = { path = "../bs-ngspice" }
 bs-models = { path = "../bs-models" }
 bs-verify = { path = "../bs-verify" }

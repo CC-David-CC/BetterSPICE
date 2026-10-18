@@ -24,7 +24,9 @@
     {"name":"V5","at":[13,12]},
     {"name":"V5","at":[30,9]},
     {"name":"PWM","at":[18,9]},
-    {"name":"AVG","at":[24,9]}
+    {"name":"AVG","at":[24,9]},
+    {"name":"CONTROL","at":[4,8]},
+    {"name":"TRIANGLE","at":[8,12]}
   ],
   "probes": [
     {"label":"Control","kind":"v","at":[4,8]},

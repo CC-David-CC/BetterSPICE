@@ -3,7 +3,7 @@
   "name": "Sallen-Key low-pass, 1 kHz Butterworth",
   "category": "Filters",
   "description": "Unity-gain Sallen-Key: R1 = R2 = 11.3 kΩ, C1 = 20 nF, C2 = 10 nF make a 2nd-order Butterworth at 1 kHz (−40 dB/decade). The 10 kHz hum on the 300 Hz signal drops about 100 times.",
-  "sim": {"dt":0.000001,"speed":0.002,"vRange":2,"simulate":{"stop":0.02,"maxStep":0.000002}},
+  "sim": {"dt":0.000001,"speed":0.002,"vRange":2,"simulate":{"stop":0.02,"maxStep":0.000002},"ac":{"source":"V1","fStart":10,"fStop":1000000,"ppd":20}},
   "parts": [
     {"id":"V1","type":"vsin","pins":[[2,6],[2,10]],"p":{"amp":1,"freq":300}},
     {"id":"V2","type":"vsin","pins":[[2,12],[2,16]],"p":{"amp":0.3,"freq":10000}},
@@ -28,7 +28,8 @@
     {"name":"VEE","at":[23,4]},
     {"name":"VCC","at":[34,6]},
     {"name":"VEE","at":[34,14]},
-    {"name":"VOUT","at":[30,7]}
+    {"name":"VOUT","at":[30,7]},
+    {"name":"IN","at":[2,6]}
   ],
   "probes": [
     {"label":"V in","kind":"v","at":[2,6]},

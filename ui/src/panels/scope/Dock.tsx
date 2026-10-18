@@ -2,14 +2,15 @@
 import { computed } from '@preact/signals';
 import { useMemo } from 'preact/hooks';
 import { scopeTab, consoleLog, activity } from '@/state/ui';
-import { scope, diags } from '@/shell/adapters';
+import { scope, diags, frameSlow } from '@/shell/adapters';
+import { LogicAnalyzer, logicView } from '@/logic';
 import { Icon } from '@/shell/icons';
 import { eng } from '@/shell/format';
 import { WaveView } from '@/panels/analysis/WaveView';
 import { fftMag } from '@/panels/analysis/synthetic';
 import { analysisResult } from '@/panels/analysis/state';
-import { synthesize } from '@/panels/analysis/synthetic';
 import { dockExtra } from '@/panels/dock-state';
+import { runCommand } from '@/shell/commands';
 import { Diagnostics } from '@/panels/diagnostics/Diagnostics';
 import { Activity } from '@/panels/activity/Activity';
 import { Console } from '@/panels/console/Console';
@@ -33,16 +34,15 @@ function Legend({ float }: { float?: boolean }) {
 function ScopeBody() {
   const sc = scope.value;
   const panes = useMemo(() => [{ series: sc.series.map(t => ({ name: t.name, unit: t.unit, values: t.values, color: t.color })) }], [sc]);
-  return <WaveView x={sc.x} xUnit="s" live panes={panes} cursors={scopeCursors.value} readout={scopeCursors.value} resetKey={scopeReset.value} zoomCmd={scopeZoom.value} />;
+  // the logic analyzer shares the scope's time window
+  const onRange = (r: [number, number] | null) => { logicView.value = r ? { span: r[1] - r[0], end: frameSlow.peek() ? (frameSlow.peek()!.t + r[1]) : null } : { span: null, end: null }; };
+  return <WaveView x={sc.x} xUnit="s" live panes={panes} cursors={scopeCursors.value} readout={scopeCursors.value} resetKey={scopeReset.value} zoomCmd={scopeZoom.value} onRangeChange={onRange} />;
 }
 
 function BodeBody() {
   const r = analysisResult.value;
-  const fallback = useMemo(() => synthesize('ac', { fStart: '1', fStop: '1Meg', ppd: '50', out: 'V(out)' }), []);
-  const src = r?.kind === 'ac' ? r : fallback;
-  if (src.kind !== 'ac') return null;
-  const bode = src.bode;
-  return <WaveView x={bode.f} xUnit="Hz" xLog panes={bodePanes(bode)} cursors={scopeCursors.value} readout={scopeCursors.value} resetKey={scopeReset.value} zoomCmd={scopeZoom.value} />;
+  if (r?.kind !== 'ac') return <div class="empty pad">No AC result yet. <button class="linkbtn" onClick={() => runCommand('analysis.ac')}>Set up an AC sweep (F7)</button> to see gain and phase here.</div>;
+  return <WaveView x={r.bode.f} xUnit="Hz" xLog panes={bodePanes(r.bode)} cursors={scopeCursors.value} readout={scopeCursors.value} resetKey={scopeReset.value} zoomCmd={scopeZoom.value} />;
 }
 
 function FftBody() {
@@ -66,14 +66,14 @@ export function Dock() {
   const tabBtn = (id: 'scope' | 'bode' | 'fft', label: string) => (
     <button class={isWave && tab === id ? 'on' : ''} role="tab" aria-selected={isWave && tab === id} onClick={() => { scopeTab.value = id; dockExtra.value = 'none'; }}>{label}</button>
   );
-  const extraBtn = (id: 'console' | 'diagnostics' | 'activity', label: string, badge?: preact.JSX.Element | null) => (
+  const extraBtn = (id: 'logic' | 'console' | 'diagnostics' | 'activity', label: string, badge?: preact.JSX.Element | null) => (
     <button class={extra === id ? 'on' : ''} role="tab" aria-selected={extra === id} onClick={() => { dockExtra.value = id; }}>{label}{badge}</button>
   );
   return (
     <section class="scope" aria-label="Scope and panels">
       <div class="scope-h">
         <div class="stabs" role="tablist">
-          {tabBtn('scope', 'Scope 1')}{tabBtn('bode', 'Bode')}{tabBtn('fft', 'FFT')}
+          {tabBtn('scope', 'Scope 1')}{tabBtn('bode', 'Bode')}{tabBtn('fft', 'FFT')}{extraBtn('logic', 'Logic', null)}
           <span class="sep" />
           {extraBtn('console', 'Console', consoleLog.value.some(c => c.level === 'error') ? <span class="count">{consoleLog.value.filter(c => c.level === 'error').length}</span> : null)}
           {extraBtn('diagnostics', 'Diagnostics', errCount.value ? <span class="count">{errCount.value}</span> : null)}
@@ -93,7 +93,7 @@ export function Dock() {
       </div>
       <div class="dock-body">
         {isWave && tab === 'scope' && <Legend float />}
-        {extra === 'diagnostics' ? <Diagnostics /> : extra === 'activity' ? <Activity /> : extra === 'console' ? <Console /> :
+        {extra === 'logic' ? <div class="logic-host"><LogicAnalyzer /></div> : extra === 'diagnostics' ? <Diagnostics /> : extra === 'activity' ? <Activity /> : extra === 'console' ? <Console /> :
           tab === 'bode' ? <BodeBody /> : tab === 'fft' ? <FftBody /> : <ScopeBody />}
       </div>
     </section>

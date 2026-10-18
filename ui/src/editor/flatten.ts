@@ -7,7 +7,27 @@
 //  - globals and power flags keep their names (global nets), gnd parts stay ground,
 //  - a child port "VIN" and the parent's sheet pin "VIN" become the same label "S1:VIN".
 import type { BscDoc, BscPart, BscSheet, Pt } from '../engine/types';
-import { pkey, sheetPinAt } from '../engine/types';
+import { pkey, sheetPinAt, busMembers } from '../engine/types';
+import type { BscLabel } from '../engine/types';
+import { auxPinPoints, useDocSymbols } from './symbols/index';
+
+/** Labels that tie the extra package pins of custom symbols (several GND pins, exposed pad) to their device pin, for
+ *  engines that only read pins, wires and labels. Names are unique per part and device pin ("~aux:U3:2"). */
+export function auxLabels(d: BscDoc, prefix = '', off: Pt = [0, 0]): BscLabel[] {
+  const out: BscLabel[] = [];
+  useDocSymbols(d);
+  for (const p of d.parts) {
+    if (typeof (p as any).symbol !== 'string') continue;
+    for (const [q, k] of auxPinPoints(p as any)) {
+      const name = `~aux:${prefix}${p.id}:${k}`, m = p.pins[k];
+      if (!m) continue;
+      out.push({ name, at: [m[0] + off[0], m[1] + off[1]] }, { name, at: [q[0] + off[0], q[1] + off[1]] });
+    }
+  }
+  return out;
+}
+/** The document as the live engine should see it: aux pins of custom symbols joined by labels. */
+export function withAuxLabels(d: BscDoc): BscDoc { const l = auxLabels(d); return l.length ? { ...d, labels: [...d.labels, ...l] } : d; }
 
 export interface SheetRef { id: string; name: string }
 
@@ -59,11 +79,26 @@ export function flatten(root: BscDoc): FlatResult {
     const P = (q: Pt): Pt => [q[0] + off[0], q[1] + off[1]];
     for (const p of d.parts) out.parts.push({ ...p, id: prefix + p.id, pins: p.pins.map(P) } as BscPart);
     for (const w of d.wires) out.wires.push([w[0] + off[0], w[1] + off[1], w[2] + off[0], w[3] + off[1]]);
-    for (const l of d.labels) out.labels.push({ ...l, name: prefix + l.name, at: P(l.at) });
+    out.labels.push(...auxLabels(d, prefix, off));
+    // rule 2: inside one sheet, labels, globals, power flags and ports share one namespace.
+    //  - a local label named like a global / power net of the same sheet joins that global net
+    //  - a local label named like a port of the same (child) sheet joins the port ("S1:X")
+    //  - other local labels stay local to the instance; root locals get "/" so they never meet child globals
+    const globalNames = new Set<string>([...(d.globals || []).map(g => g.name), ...(d.power || []).map(p => p.net)]);
+    const portNames = new Set<string>(prefix ? (d.ports || []).map(p => p.name) : []);
+    for (const l of d.labels) {
+      if (busMembers(l.name)) continue; // bus names never join nets
+      const name = globalNames.has(l.name) ? l.name : portNames.has(l.name) ? prefix.slice(0, -1) + ':' + l.name : (prefix || '/') + l.name;
+      out.labels.push({ ...l, name, at: P(l.at) });
+    }
     for (const g of d.globals || []) out.globals!.push({ ...g, at: P(g.at) });
     for (const pw of d.power || []) out.power!.push({ ...pw, at: P(pw.at) });
     // ports of this instance join the parent's sheet pin through a shared label
-    if (prefix) for (const po of d.ports || []) out.labels.push({ name: prefix.slice(0, -1) + ':' + po.name, at: P(po.at) });
+    // a port that also carries a global / power name of its sheet joins that global net as well
+    if (prefix) for (const po of d.ports || []) {
+      out.labels.push({ name: prefix.slice(0, -1) + ':' + po.name, at: P(po.at) });
+      if (globalNames.has(po.name)) out.labels.push({ name: po.name, at: P(po.at) });
+    }
     for (const pr of d.probes) out.probes.push({ ...pr, label: prefix + pr.label, ...(pr.at ? { at: P(pr.at) } : {}), ...(pr.ref ? { ref: P(pr.ref) } : {}), ...(pr.part ? { part: prefix + pr.part } : {}) });
     for (const sh of d.sheets || []) {
       const cp = prefix + sh.id + '/';

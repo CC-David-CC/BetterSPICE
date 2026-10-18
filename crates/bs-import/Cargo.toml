@@ -8,6 +8,7 @@ description = "Import KiCad (.kicad_sch v6-v10) and EasyEDA Pro (.epro / .epro2 
 serde.workspace = true
 serde_json.workspace = true
 miniz_oxide = "0.8"
+regex = { version = "1", default-features = false, features = ["std", "unicode-case", "unicode-perl"] }
 
 [dev-dependencies]
 bs-engine = { path = "../bs-engine" }

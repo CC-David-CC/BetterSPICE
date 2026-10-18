@@ -247,6 +247,10 @@ impl Contact {
         }
         b
     }
+    /// Last accepted time seen by this contact.
+    pub fn t_acc(&self) -> f64 {
+        self.t_acc
+    }
     /// Fraction 0..1 of closure at the last accepted time (UI).
     pub fn closure(&self) -> f64 {
         self.edge.value(self.t_acc)
@@ -301,6 +305,10 @@ impl Coil {
     #[inline]
     pub fn i(&self, x: &[f64]) -> f64 {
         x[self.br]
+    }
+    /// Matrix handle of the (branch, branch) entry.
+    pub fn h_br_br(&self) -> usize {
+        self.h[4]
     }
 }
 
@@ -519,12 +527,15 @@ pub struct Npn {
     pub is: f64,
     pub bf: f64,
     pub br: f64,
+    /// Base-emitter leakage conductance (keeps internal base nodes well posed).
+    pub gbe: f64,
     vcrit: f64,
     h: [usize; 9],
     vbe: f64,
     vbc: f64,
     ic: f64,
     ib: f64,
+    gmin: f64,
 }
 
 impl Npn {
@@ -549,14 +560,14 @@ impl Npn {
         let gf = self.is * dbe / VT;
         let gr = self.is * dbc / VT;
         let ic = self.is * (ebe - ebc) - self.is / self.br * (ebc - 1.0) - gmin * vbc;
-        let ib = self.is / self.bf * (ebe - 1.0) + self.is / self.br * (ebc - 1.0) + gmin * (vbe + vbc);
-        (ic, ib, gf, -gr * (1.0 + 1.0 / self.br) - gmin, gf / self.bf + gmin, gr / self.br + gmin)
+        let ib = self.is / self.bf * (ebe - 1.0) + self.is / self.br * (ebc - 1.0) + gmin * (vbe + vbc) + self.gbe * vbe;
+        (ic, ib, gf, -gr * (1.0 + 1.0 / self.br) - gmin, gf / self.bf + gmin + self.gbe, gr / self.br + gmin)
     }
     pub fn load(&mut self, cx: &mut LoadCtx) {
         let x = cx.x;
         let (mut vbe, mut vbc) = (x[self.b] - x[self.e], x[self.b] - x[self.c]);
         if cx.init {
-            vbe = self.vcrit.min(0.7);
+            vbe = 0.0;
             vbc = 0.0;
         } else {
             let (v1, l1) = pnjlim(vbe, self.vbe, VT, self.vcrit);
@@ -570,6 +581,7 @@ impl Npn {
         self.vbc = vbc;
         self.ic = ic;
         self.ib = ib;
+        self.gmin = cx.gmin;
         // d/d(vc, vb, ve): vbe = vb - ve, vbc = vb - vc
         let jc = [-b, a + b, -a];
         let jb = [-d, c + d, -c];
@@ -592,7 +604,7 @@ impl Npn {
     pub fn converged(&self, x: &[f64]) -> bool {
         let vbe = x[self.b] - x[self.e];
         let vbc = x[self.b] - x[self.c];
-        let (ic, _, a, b, _, _) = self.eval(self.vbe, self.vbc, 0.0);
+        let (ic, _, a, b, _, _) = self.eval(self.vbe, self.vbc, self.gmin);
         let ihat = ic + a * (vbe - self.vbe) + b * (vbc - self.vbc);
         let _ = self.ib;
         (ihat - self.ic).abs() <= 1e-3 * ihat.abs().max(self.ic.abs()) + 1e-12
@@ -647,6 +659,52 @@ impl Family {
         let (l, h) = self.levels(vcc);
         0.5 * (l + h)
     }
+    /// Output resistances (high side, low side) at supply vcc.
+    pub fn rout(self, vcc: f64) -> (f64, f64) {
+        match self {
+            Family::Hc | Family::Hct => (50.0, 40.0),
+            Family::Ahc => (25.0, 20.0),
+            Family::Lvc => (15.0, 12.0),
+            Family::Cd4000 => {
+                let r = 500.0 * 5.0 / vcc.max(1.0);
+                (r, r)
+            }
+            Family::Ls => (100.0, 25.0),
+        }
+    }
+    /// Edge time at supply vcc.
+    pub fn tr(self, vcc: f64) -> f64 {
+        match self {
+            Family::Hc | Family::Hct => 6e-9,
+            Family::Ahc => 3e-9,
+            Family::Lvc => 2e-9,
+            Family::Cd4000 => 50e-9 * 5.0 / vcc.max(1.0),
+            Family::Ls => 8e-9,
+        }
+    }
+    /// Typical propagation delay at supply vcc.
+    pub fn tpd(self, vcc: f64) -> f64 {
+        match self {
+            Family::Hc => 9e-9,
+            Family::Hct => 12e-9,
+            Family::Ahc => 5e-9,
+            Family::Lvc => 4e-9,
+            Family::Cd4000 => 100e-9 * 5.0 / vcc.max(1.0),
+            Family::Ls => 10e-9,
+        }
+    }
+    /// Quiescent supply current.
+    pub fn icc(self) -> f64 {
+        match self {
+            Family::Hc | Family::Hct | Family::Ahc => 2e-6,
+            Family::Lvc | Family::Cd4000 => 1e-6,
+            Family::Ls => 4e-3,
+        }
+    }
+    /// 5 V tolerant inputs (no clamp to VCC).
+    pub fn tolerant(self) -> bool {
+        matches!(self, Family::Lvc | Family::Ls)
+    }
     /// Supply range (min, max).
     pub fn vrange(self) -> (f64, f64) {
         match self {
@@ -685,4 +743,133 @@ pub fn supply_warn(id: &str, v: f64, lo: f64, hi: f64, t: f64) -> Diag {
     )
     .with_parts([id.to_string()])
     .at_time(t)
+}
+
+// -------------------------------------------------------------- drive stamp
+
+/// Norton output referenced to two supply nodes: the source sits at
+/// `w vh + (1 - w) vl + c` behind conductance `g`, and its current is
+/// returned to the h and l nodes in the proportions w and 1 - w, so KCL
+/// holds at the part (output current comes from its supply pins).
+#[derive(Clone, Copy, Debug, Default)]
+pub struct Drive {
+    pub o: usize,
+    pub h: usize,
+    pub l: usize,
+    hd: [usize; 9],
+}
+
+impl Drive {
+    pub fn new(o: usize, h: usize, l: usize) -> Drive {
+        Drive { o, h, l, hd: [0; 9] }
+    }
+    pub fn setup(&mut self, s: &mut Setup) {
+        let n = [self.o, self.h, self.l];
+        let mut k = 0;
+        for &r in &n {
+            for &c in &n {
+                self.hd[k] = s.entry(r, c);
+                k += 1;
+            }
+        }
+    }
+    #[inline]
+    pub fn load(&self, cx: &mut LoadCtx, g: f64, w: f64, c: f64) {
+        // i = g (vo - w vh - (1-w) vl - c); rows: o +i, h -w i, l -(1-w) i
+        let jrow = [g, -g * w, -g * (1.0 - w)];
+        let wr = [1.0, -w, -(1.0 - w)];
+        for r in 0..3 {
+            for k in 0..3 {
+                cx.m[self.hd[3 * r + k]] += wr[r] * jrow[k];
+            }
+        }
+        let i0 = -g * c;
+        cx.rhs[self.o] -= i0;
+        cx.rhs[self.h] += w * i0;
+        cx.rhs[self.l] += (1.0 - w) * i0;
+    }
+    /// (into o, into h, into l) at solution x.
+    #[inline]
+    pub fn currents(&self, x: &[f64], g: f64, w: f64, c: f64) -> (f64, f64, f64) {
+        let i = g * (x[self.o] - w * x[self.h] - (1.0 - w) * x[self.l] - c);
+        (i, -w * i, -(1.0 - w) * i)
+    }
+}
+
+// ------------------------------------------------------------ leak wrapper
+
+/// Wraps a device and adds 1 nS from the given pins to a reference pin, so
+/// pins the model does not drive (unused inputs, timing pins) are defined.
+pub struct WithLeaks {
+    inner: Box<dyn crate::device::Device>,
+    nets: Vec<usize>,
+    leaks: Vec<(G2, usize, usize)>,
+}
+
+impl WithLeaks {
+    pub fn wrap(inner: Box<dyn crate::device::Device>, p: &Part, pins: &[usize], to: usize) -> Box<dyn crate::device::Device> {
+        Box::new(WithLeaks { inner, nets: p.nets.clone(), leaks: pins.iter().map(|&k| (G2::default(), k, to)).collect() })
+    }
+}
+
+impl crate::device::Device for WithLeaks {
+    fn setup(&mut self, s: &mut Setup) {
+        self.inner.setup(s);
+        for (g, a, b) in self.leaks.iter_mut() {
+            *g = G2::new(s, self.nets[*a], self.nets[*b]);
+        }
+    }
+    fn load(&mut self, cx: &mut LoadCtx) {
+        self.inner.load(cx);
+        for (g, _, _) in &self.leaks {
+            g.conductance(cx, 1e-9);
+        }
+    }
+    fn converged(&self, x: &[f64]) -> bool {
+        self.inner.converged(x)
+    }
+    fn event(&self, a: &crate::engine::AcceptCtx) -> bool {
+        self.inner.event(a)
+    }
+    fn accept(&mut self, a: &crate::engine::AcceptCtx) -> bool {
+        self.inner.accept(a)
+    }
+    fn has_breakpoints(&self) -> bool {
+        self.inner.has_breakpoints()
+    }
+    fn next_breakpoint(&self, t: f64) -> f64 {
+        self.inner.next_breakpoint(t)
+    }
+    fn max_step(&self) -> f64 {
+        self.inner.max_step()
+    }
+    fn pin_currents(&self, x: &[f64], st: &crate::engine::States, out: &mut [f64]) {
+        self.inner.pin_currents(x, st, out);
+        for (g, a, b) in &self.leaks {
+            let i = g.v(x) * 1e-9;
+            out[*a] += i;
+            out[*b] -= i;
+        }
+    }
+    fn ui_state(&self, x: &[f64]) -> f64 {
+        self.inner.ui_state(x)
+    }
+    fn update(&mut self, p: &Part) -> Result<bool, Diag> {
+        self.inner.update(p)
+    }
+    fn digital(&self, out: &mut Vec<crate::device::DigitalValue>) {
+        self.inner.digital(out)
+    }
+    fn readouts(&self, x: &[f64], out: &mut Vec<(&'static str, f64)>) {
+        self.inner.readouts(x, out)
+    }
+    fn take_diags(&mut self) -> Vec<Diag> {
+        self.inner.take_diags()
+    }
+    fn save(&self) -> Vec<f64> {
+        self.inner.save()
+    }
+    fn restore(&mut self, s: &[f64]) {
+        self.inner.restore(s)
+    }
 }

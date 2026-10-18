@@ -3,7 +3,7 @@
 import { signal, computed, batch, effect } from '@preact/signals';
 import type { BscDoc, BscLabel, BscPart, BscWire, Diag, Pt } from '../engine/types';
 import { buildTopology } from '../engine/topology';
-import { applyOp, cloneOps, normalizeDoc, selectionPoints, wireId, labelId, powerId, globalId, portId, graphicId, sheetId, type ChangeKind, type Op, type ClipSrc } from '../editor/docops';
+import { applyOp, cloneOps, normalizeDoc, selectionPoints, wireId, labelId, powerId, globalId, portId, graphicId, sheetId, busId, busEntryId, type ChangeKind, type Op, type ClipSrc } from '../editor/docops';
 import { bridgeLdoDoc } from '../editor/demo';
 import { resolvePath, replaceAtPath, type SheetRef } from '../editor/flatten';
 export type { SheetRef } from '../editor/flatten';
@@ -80,11 +80,13 @@ export type Tool =
   | { kind: 'wire' }
   | { kind: 'probe' }
   | { kind: 'label'; name: string }
-  | { kind: 'place'; type: string; variant?: string; params?: Record<string, any>; rot: number; mirror: boolean }
+  | { kind: 'place'; type: string; variant?: string; params?: Record<string, any>; rot: number; mirror: boolean; /** extra part fields (custom symbol: symbol, symPins) */ extra?: Record<string, any>; /** placing a library part: its name for the status line */ label?: string }
   | { kind: 'power'; net: string; style: string }
   | { kind: 'global'; name: string }
   | { kind: 'port'; name: string }
-  | { kind: 'graphic'; g: 'text' | 'line' | 'rect' | 'circle' };
+  | { kind: 'graphic'; g: 'text' | 'line' | 'rect' | 'circle' }
+  | { kind: 'bus' }
+  | { kind: 'busEntry'; dir: 'ne' | 'nw' | 'se' | 'sw' };
 export const tool = signal<Tool>({ kind: 'select' });
 
 /* ------------------------------------------------------------ listeners */
@@ -204,6 +206,7 @@ function normalizeOp(o: any): Op {
     const v = view.peek();
     op = { ...op, part: { ...op.part, pins: undefined, at: [Math.round(v.cx), Math.round(v.cy)] } };
   }
+  if (op.op === 'place_part' && !op.at) { const v = view.peek(); op = { ...op, at: [Math.round(v.cx), Math.round(v.cy)] }; }
   if (op.op === 'add' && op.part && Array.isArray(op.part.pins) && !op.part.pins.length) op = { ...op, part: { ...op.part, pins: undefined } };
   return op as Op;
 }
@@ -226,6 +229,8 @@ function pruneSelection(d: BscDoc) {
   (d.ports || []).forEach(p => ids.add(portId(p)));
   (d.graphics || []).forEach((_, i) => ids.add(graphicId(i)));
   (d.sheets || []).forEach(sh => ids.add(sheetId(sh)));
+  (d.buses || []).forEach(w => ids.add(busId(w)));
+  (d.busEntries || []).forEach(e => ids.add(busEntryId(e)));
   const keep = sel.filter(s => ids.has(s));
   if (keep.length !== sel.length) selection.value = keep;
 }
@@ -345,8 +350,8 @@ export function select(ids: string[], author: Author = 'user') {
   if (author.startsWith('ai:')) { const p = selectionPoints(doc.peek(), ids); if (p.length) moveAiCursor(author.slice(3), p[0]); }
 }
 
-export function startPlacing(type: string, variant?: string, params?: Record<string, any>) {
-  tool.value = { kind: 'place', type, variant: variant ?? defaultVariant(type), params, rot: 0, mirror: false };
+export function startPlacing(type: string, variant?: string, params?: Record<string, any>, extra?: Record<string, any>, label?: string) {
+  tool.value = { kind: 'place', type, variant: variant ?? defaultVariant(type), params, rot: 0, mirror: false, ...(extra ? { extra } : {}), ...(label ? { label } : {}) };
 }
 /** Place power flags (style bar | arrow | gnd | chassis). */
 export function startPower(net = 'VCC', style = 'bar') { tool.value = { kind: 'power', net, style }; }
@@ -354,6 +359,10 @@ export function startPower(net = 'VCC', style = 'bar') { tool.value = { kind: 'p
 export function startGlobal(name = '') { tool.value = { kind: 'global', name }; }
 /** Place sheet ports (inside a child sheet; name '' = ask on click). */
 export function startPort(name = '') { tool.value = { kind: 'port', name }; }
+/** Draw bus wires (click points like the wire tool). */
+export function startBus() { tool.value = { kind: 'bus' }; }
+/** Place bus entries: click a member wire end; the entry goes one grid diagonally (dir) to the bus. */
+export function startBusEntry(dir: 'ne' | 'nw' | 'se' | 'sw' = 'ne') { tool.value = { kind: 'busEntry', dir }; }
 /** Draw graphics: text (click), line / rect / circle (drag). */
 export function startGraphic(g: 'text' | 'line' | 'rect' | 'circle') { tool.value = { kind: 'graphic', g }; }
 export function setTool(kind: 'select' | 'wire' | 'probe' | 'label', labelName = 'NET1') {
@@ -386,7 +395,7 @@ export function viewFocus(target: string[] | Pt[], author: Author = 'user') {
   if (author.startsWith('ai:')) moveAiCursor(author.slice(3), [(bb[0] + bb[2]) / 2, (bb[1] + bb[3]) / 2]);
 }
 export function viewSet(zoom: number, center: Pt, animate = true) {
-  view.value = { zoom: Math.min(5, Math.max(0.1, zoom)), cx: center[0], cy: center[1], animate };
+  view.value = { zoom: Math.min(5, Math.max(0.02, zoom)), cx: center[0], cy: center[1], animate };
 }
 export function viewFit() { fitRequest.value++; }
 
@@ -468,7 +477,7 @@ export function duplicateSelection(author: Author = 'user'): string[] {
 export function partById(id: string): BscPart | undefined { return doc.peek().parts.find(p => p.id === id); }
 
 /** Zoom the shared view around its centre (toolbar buttons). */
-export function zoomBy(f: number) { const v = view.peek(); view.value = { zoom: Math.min(5, Math.max(0.1, v.zoom * f)), cx: v.cx, cy: v.cy, animate: true }; }
+export function zoomBy(f: number) { const v = view.peek(); view.value = { zoom: Math.min(5, Math.max(0.02, v.zoom * f)), cx: v.cx, cy: v.cy, animate: true }; }
 export function zoomIn() { zoomBy(1.25); }
 export function zoomOut() { zoomBy(1 / 1.25); }
 

@@ -10,6 +10,20 @@ import { synthesize } from '@/panels/analysis/synthetic';
 import { engineTran, engineOp, engineStep, engineFft } from '@/panels/analysis/engineRun';
 import { parseEng } from './format';
 import * as D from '@/agent/desktop';
+import { wasmAvailable, loadWasmModule, toDiags } from '@/engine/wasm';
+import { flatten, hasSheets, pathPrefix } from '@/editor/flatten';
+import type { BscProbe } from '@/engine/types';
+
+function resampleTo(t: ArrayLike<number>, v: ArrayLike<number>, to: ArrayLike<number>): Float64Array {
+  const out = new Float64Array(to.length);
+  let j = 0;
+  for (let i = 0; i < to.length; i++) {
+    while (j < t.length - 2 && t[j + 1] < to[i]) j++;
+    const f = (to[i] - t[j]) / ((t[j + 1] - t[j]) || 1);
+    out[i] = v[j] + (v[j + 1] - v[j]) * Math.max(0, Math.min(1, f));
+  }
+  return out;
+}
 
 // ---------- document ----------
 export type Part = BscPart;
@@ -57,45 +71,24 @@ effect(() => {
   docSaved.value = !C.dirty.value;
 });
 
-// ---------- document tabs (each tab keeps its own document) ----------
-export interface DocTab { id: number; title: string; doc: Doc; path: string | null }
-let tabSeq = 1;
-export const tabs = signal<DocTab[]>([{ id: 0, title: docTitle.peek(), doc: C.doc.peek(), path: C.filePath.peek() }]);
-export const activeTab = signal(0);
-
-function stashActive() {
-  tabs.value = tabs.value.map(t => (t.id === activeTab.value ? { ...t, title: docTitle.peek(), doc: C.doc.peek(), path: C.filePath.peek() } : t));
-}
-export function switchTab(id: number) {
-  if (id === activeTab.value) return;
-  const t = tabs.value.find(x => x.id === id); if (!t) return;
-  stashActive();
-  activeTab.value = id;
-  C.openDoc(t.doc, t.path);
-}
+// ---------- document tabs (owned by the editor: circuit.docs / activeDoc / openTab / switchTab / closeTab) ----------
+export const tabs = C.docs;
+export const activeTab = C.activeDoc;
+export function switchTab(id: number) { C.switchTab(id); }
 export function closeTab(id: number) {
-  const list = tabs.value;
-  if (list.length <= 1) return;
-  const i = list.findIndex(t => t.id === id);
-  tabs.value = list.filter(t => t.id !== id);
-  if (id === activeTab.value) { const t = tabs.value[Math.max(0, i - 1)]; activeTab.value = t.id; C.openDoc(t.doc, t.path); }
+  const t = C.docs.peek().find(x => x.id === id);
+  if (t?.dirty && !confirm(`${t.title} has unsaved changes. Close it anyway?`)) return;
+  C.closeTab(id);
 }
 export function openDoc(d: Doc | object, fileName?: string, opts: { newTab?: boolean } = {}): boolean {
-  if (opts.newTab) {
-    stashActive();
-    const id = tabSeq++;
-    if (!C.openDoc(d, fileName ?? null)) return false;
-    tabs.value = [...tabs.value, { id, title: docTitle.peek(), doc: C.doc.peek(), path: fileName ?? null }];
-    activeTab.value = id;
-    return true;
-  }
-  const ok = C.openDoc(d, fileName ?? null);
-  if (ok) stashActive();
-  return ok;
+  if (opts.newTab) return C.openTab(d, fileName ?? null) !== null;
+  return C.openDoc(d, fileName ?? null);
 }
 export function newDoc() {
   openDoc({ bsc: 1, name: 'untitled', sim: { dt: 1e-6, speed: 1e-3, vRange: 10 }, parts: [], wires: [], labels: [], probes: [] }, undefined, { newTab: true });
 }
+/** Prefix for part ids inside an open child sheet ("S1/"), empty at the root. */
+export const sheetPrefix = computed(() => C.sheetPath.value.map(s => s.id).join('/') + (C.sheetPath.value.length ? '/' : ''));
 
 // ---------- simulation ----------
 export const running = S.running;
@@ -165,8 +158,8 @@ export const editor = {
   },
   highlight(parts: string[], points: [number, number][] = []) { C.highlight(parts, points); uiHighlight.value = { parts, points }; },
   focus(parts: string[]) { if (parts.length) C.viewFocus(parts); },
-  zoomIn() { const v = C.view.peek(); C.viewSet(v.zoom * 1.25, [v.cx, v.cy]); },
-  zoomOut() { const v = C.view.peek(); C.viewSet(v.zoom / 1.25, [v.cx, v.cy]); },
+  zoomIn() { C.zoomIn(); },
+  zoomOut() { C.zoomOut(); },
   zoomFit() { C.viewFit(); },
   rotate() { C.rotateSelection(); },
   mirror() { C.mirrorSelection(); },
@@ -187,33 +180,93 @@ export const editor = {
 effect(() => { activeTool.value = C.tool.value.kind; });
 
 // ---------- analyses (Simulate button; real call goes through Tauri / WASM, AG2) ----------
-export async function runAnalysis(kind: AnalysisKind, params: Params, tran: Params = params): Promise<AnalysisResult> {
+/** The document analyses run on: the root, flattened when it has sheets (same as the live engine). */
+export function analysisDoc(): { doc: Doc; offset: (at: [number, number]) => [number, number] } {
+  const r = C.root.peek();
+  if (!hasSheets(r)) return { doc: r, offset: at => at };
+  const f = flatten(r);
+  const o = f.offsets.get(pathPrefix(C.sheetPath.peek())) ?? [0, 0];
+  return { doc: f.doc, offset: at => [at[0] + o[0], at[1] + o[1]] };
+}
+
+export async function runAnalysis(kind: AnalysisKind, params: Params, tran: Params = params, extra: BscProbe[] = []): Promise<AnalysisResult> {
   await new Promise(r => setTimeout(r, 0));
-  const d = C.doc.peek();
+  const d = analysisDoc().doc;
   const n = (s: string | undefined, def: number) => { const v = parseEng(s ?? ''); return isFinite(v) ? v : def; };
-  if (D.isDesktop() && (kind === 'tran' || kind === 'op' || kind === 'ac' || kind === 'dc')) return nativeAnalysis(kind, params);
+  if (D.isDesktop() && (kind === 'tran' || kind === 'op' || kind === 'ac' || kind === 'dc')) {
+    const r = await nativeAnalysis(kind, params, d);
+    // traces the native run did not record (cross-probe requests) come from the JS engine on the same circuit
+    if (r.kind === 'tran' && extra.length) {
+      const missing = extra.filter(x => !r.waves.series.some(s => s.name === x.label));
+      if (missing.length) {
+        const j = await engineTran(d, n(params.stop, 0.2), n(params.maxStep, 1e-6), n(params.start, 0), missing, true);
+        for (const s of j.series) r.waves.series.push({ ...s, values: resampleTo(j.t, s.values, r.waves.t) });
+      }
+    }
+    return r;
+  }
   switch (kind) {
     case 'tran': {
       const t0 = performance.now();
-      const r = await engineTran(d, n(params.stop, 0.2), n(params.maxStep, 1e-6), n(params.start, 0));
+      const r = await engineTran(d, n(params.stop, 0.2), n(params.maxStep, 1e-6), n(params.start, 0), extra);
       return { kind, waves: { t: r.t, xUnit: 's', series: r.series }, elapsedMs: performance.now() - t0 };
     }
     case 'op': return engineOp(d);
     case 'step': return engineStep(d, params, tran);
     case 'fft': return engineFft(d, params, tran);
+    case 'ac': case 'dc': {
+      const r = await wasmSweep(kind, params, d);
+      return r ?? ({ ...synthesize(kind, params), synthetic: true } as AnalysisResult);
+    }
     default: return { ...synthesize(kind, params), synthetic: true } as AnalysisResult;
   }
 }
 
+/** AC / DC sweep on the Rust engine compiled to WASM (bs-wasm `ac`, `dcSweep`). Null when the package is absent. */
+async function wasmSweep(kind: 'ac' | 'dc', p: Params, d: Doc): Promise<AnalysisResult | null> {
+  if (!wasmAvailable()) return null;
+  const m = await loadWasmModule();
+  const t0 = performance.now();
+  const n = (s: string | undefined, def: number) => { const v = parseEng(s ?? ''); return isFinite(v) ? v : def; };
+  const sources = d.parts.filter(x => /^(vdc|vsin|vpulse|vpwl|idc|isin|battery)$/.test(x.type));
+  const src = d.parts.some(x => x.id === p.source) ? p.source : (kind === 'dc' ? sources.find(x => x.type === 'vdc' || x.type === 'idc') ?? sources[0] : sources[0])?.id;
+  if (!src) throw new Error(`The circuit has no source to ${kind === 'ac' ? 'drive the AC sweep' : 'sweep'}; add one or name it in the setup.`);
+  const json = JSON.stringify(d);
+  let r: any;
+  try {
+    r = kind === 'ac' ? m.ac(json, src, n(p.fStart, 1), n(p.fStop, 1e6), Math.max(1, Math.round(n(p.ppd, 50))))
+      : m.dcSweep(json, src, n(p.start, 0), n(p.stop, 12), n(p.step, 0.01));
+  } catch (e) {
+    const ds = toDiags(e);
+    C.docDiags.value = [...C.docDiags.peek().filter(x => x.source !== 'wasm-analysis'), ...ds.map(x => ({ ...x, source: 'wasm-analysis' }))];
+    throw new Error(ds[0]?.message ?? 'The engine could not run the sweep.');
+  }
+  if (typeof r === 'string') r = JSON.parse(r);
+  const ms = performance.now() - t0;
+  const pick = <T extends { name: string }>(all: T[]): T[] => {
+    // the requested output, else named nets (labels / probes), else the first few nodes
+    const want = (p.out || '').trim();
+    const byOut = all.filter(x => want && (x.name === want || x.name === `V(${want})` || x.name.toLowerCase() === want.toLowerCase()));
+    if (byOut.length) return byOut;
+    const named = all.filter(x => !/^V\(N@/.test(x.name) && !/^I\(/.test(x.name));
+    return (named.length ? named : all).slice(0, 6);
+  };
+  // nodes with no small-signal response (supply rails, ground-tied nets) sit at the engine floor (about -6000 dB): leave them out
+  const live = (x: { magDb: Float64Array }) => { let mx = -Infinity; for (const v of x.magDb) if (v > mx) mx = v; return mx > -200; };
+  if (kind === 'ac') return { kind, elapsedMs: ms, bode: { f: Float64Array.from(r.f ?? []), series: pick((r.series ?? []).map((s: any) => ({ name: s.name, magDb: Float64Array.from(s.mag_db ?? s.magDb ?? []), phaseDeg: Float64Array.from(s.phase_deg ?? s.phaseDeg ?? []) })).filter(live)) } };
+  const unit = d.parts.find(x => x.id === src)?.type.startsWith('i') ? 'A' : 'V';
+  return { kind, elapsedMs: ms, waves: { t: Float64Array.from(r.t ?? []), xUnit: unit, series: pick((r.series ?? []).map((s: any) => ({ name: s.name, unit: s.unit, values: Float64Array.from(s.values ?? []) }))) } };
+}
+
 /** Native engine (bs-engine on a worker thread in the desktop app, AG2's `simulate` command). */
-async function nativeAnalysis(kind: 'tran' | 'op' | 'ac' | 'dc', p: Params): Promise<AnalysisResult> {
+async function nativeAnalysis(kind: 'tran' | 'op' | 'ac' | 'dc', p: Params, d: Doc): Promise<AnalysisResult> {
   const t0 = performance.now();
   const args: Record<string, unknown> =
     kind === 'tran' ? { stop: p.stop, maxStep: p.maxStep } :
     kind === 'ac' ? { source: p.source, fStart: p.fStart, fStop: p.fStop, ptsPerDec: Number(p.ppd) || 20 } :
     kind === 'dc' ? { source: p.source, start: p.start, stop: p.stop, step: p.step } : {};
   let r: any;
-  try { r = await D.simulate(C.serialize(), kind, args); }
+  try { r = await D.simulate(JSON.stringify(d), kind, args); }
   catch (e) {
     const ds = Array.isArray(e) ? (e as Diag[]) : D.normalizeDiags(e);
     C.docDiags.value = [...C.docDiags.peek().filter(x => x.source !== 'native'), ...ds];

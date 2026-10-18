@@ -1,0 +1,44 @@
+{
+  "bsc": 1,
+  "name": "CAN bus between two transceivers",
+  "category": "Interface",
+  "description": "U1 sends a bit pattern on TXD. Recessive bits leave CANH and CANL both at 2.5 V; a dominant bit (TXD low) pushes CANH up and CANL down, about 1.1 V apart across the two 120 Ω terminations (the transceiver’s 25 Ω drivers into 60 Ω). Both receivers see it: RX1 echoes the node’s own bits (how CAN arbitration works) and RX2 copies them at the other end.",
+  "sim": {"dt":1e-9,"speed":0.000005,"vRange":5,"simulate":{"stop":0.00002,"maxStep":5e-9}},
+  "parts": [
+    {"id":"U1","type":"can","variant":"5v","pins":[[8,8],[12,16],[12,4],[8,10],[16,8],[16,10],[16,12],[8,12]],"p":{"v_dom":2,"tpd":1e-7}},
+    {"id":"U2","type":"can","variant":"5v","pins":[[36,8],[32,16],[32,4],[36,10],[28,8],[28,10],[28,12],[36,12]],"p":{"v_dom":2,"tpd":1e-7}},
+    {"id":"RT1","type":"res","pins":[[18,10],[18,12]],"p":{"r":120}},
+    {"id":"RT2","type":"res","pins":[[26,10],[26,12]],"p":{"r":120}},
+    {"id":"VTX","type":"vpulse","pins":[[4,8],[4,12]],"p":{"v1":5,"v2":0,"delay":0.000001,"rise":1e-8,"fall":1e-8,"width":0.000002,"period":0.000005}},
+    {"id":"GND1","type":"gnd","pins":[[7,14]]},
+    {"id":"GND2","type":"gnd","pins":[[37,14]]},
+    {"id":"VCC","type":"vdc","pins":[[41,8],[41,12]],"p":{"v":5}},
+    {"id":"GND3","type":"gnd","pins":[[22,18]]}
+  ],
+  "wires": [
+    [16,10,18,10], [18,10,22,10], [22,10,26,10], [26,10,28,10], [16,12,18,12], [18,12,22,12],
+    [22,12,26,12], [26,12,28,12], [4,8,8,8], [4,12,4,18], [7,12,8,12], [7,12,7,14],
+    [36,12,37,12], [37,12,37,14], [12,2,12,4], [32,2,32,4], [12,2,32,2], [32,2,41,2],
+    [41,2,41,8], [41,12,41,18], [12,16,12,18], [32,16,32,18], [4,18,12,18], [12,18,22,18],
+    [22,18,32,18], [32,18,41,18]
+  ],
+  "labels": [
+    {"name":"VREF1","at":[16,8]},
+    {"name":"VREF2","at":[28,8]},
+    {"name":"RX1","at":[8,10]},
+    {"name":"V5","at":[36,8]},
+    {"name":"RX2","at":[36,10]},
+    {"name":"V5","at":[41,2]},
+    {"name":"TXD","at":[8,8]},
+    {"name":"CANH","at":[22,12]},
+    {"name":"CANL","at":[22,10]}
+  ],
+  "probes": [
+    {"label":"TXD","kind":"v","at":[8,8]},
+    {"label":"CANH","kind":"v","at":[22,12]},
+    {"label":"CANL","kind":"v","at":[22,10]},
+    {"label":"CANH − CANL","kind":"vd","at":[22,12],"ref":[22,10]},
+    {"label":"RX1","kind":"v","at":[8,10]},
+    {"label":"RX2","kind":"v","at":[36,10]}
+  ]
+}

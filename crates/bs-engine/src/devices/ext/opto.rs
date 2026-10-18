@@ -195,8 +195,13 @@ impl Opto {
                     Some("reflective") => p.num("reflect", 1.0),
                     _ => 1.0,
                 };
-                let q1 = Npn::new(c, b, e, 1e-14, bf, 1.0);
-                let q2 = darl.then(|| Npn::new(c, usize::MAX, e, 1e-14, bf, 1.0));
+                let mut q1 = Npn::new(c, b, e, 1e-14, bf, 1.0);
+                q1.gbe = 1e-9;
+                let q2 = darl.then(|| {
+                    let mut q = Npn::new(c, usize::MAX, e, 1e-14, bf, 1.0);
+                    q.gbe = 1e-9;
+                    q
+                });
                 let scale = if darl { 1.0 / (bf * (bf + 1.0)) } else { 1.0 / bf };
                 Out::Bjt { q1, q2, k, scale, h: [0; 2], c, b }
             }
@@ -219,17 +224,24 @@ impl Opto {
 
     /// Photocurrent into the base and its derivative w.r.t. the filter node (per V).
     fn iph(&self, vf: f64, k: f64, scale: f64) -> (f64, f64) {
-        let i = (vf * 1e-3).max(0.0);
-        let (g, dg) = if self.ctr_exp == 0.0 {
-            (self.ctr, 0.0)
-        } else if i > 0.0 {
-            let r = (i / self.if_test).powf(self.ctr_exp);
-            (self.ctr * r, self.ctr * self.ctr_exp * r / i)
+        iph(self.ctr, self.ctr_exp, self.if_test, self.iceo, vf, k, scale)
+    }
+}
+
+/// Photocurrent into the base and its derivative w.r.t. the filter node (per V).
+fn iph(ctr: f64, ctr_exp: f64, if_test: f64, iceo: f64, vf: f64, k: f64, scale: f64) -> (f64, f64) {
+    {
+        // linear through zero (no kink at the dark operating point)
+        let i = vf * 1e-3;
+        let (g, dg) = if ctr_exp == 0.0 {
+            (ctr, 0.0)
         } else {
-            (0.0, 0.0)
+            let a = i.abs().max(1e-9 * if_test);
+            let r = (a / if_test).powf(ctr_exp);
+            (ctr * r, ctr * ctr_exp * r / a * i.signum())
         };
-        let ip = (g * i * k + self.iceo) * scale;
-        let dip = if vf > 0.0 { (g + dg * i) * k * scale * 1e-3 } else { 0.0 };
+        let ip = (g * i * k + iceo) * scale;
+        let dip = (g + dg * i) * k * scale * 1e-3;
         (ip, dip)
     }
 }
@@ -269,6 +281,7 @@ impl Device for Opto {
         self.cj.load(cx, 30e-12);
         self.filt.load(cx, vd, id, gd);
         let vf = cx.x[self.filt.n];
+        let (ctr, ctr_exp, if_test, iceo) = (self.ctr, self.ctr_exp, self.if_test, self.iceo);
         match &mut self.out {
             Out::Bjt { q1, q2, k, scale, h, c, b } => {
                 q1.load(cx);
@@ -278,11 +291,7 @@ impl Device for Opto {
                 // photocurrent c -> b inside the part
                 let (k, scale) = (*k, *scale);
                 let (ip, dip) = {
-                    let i = (vf * 1e-3).max(0.0);
-                    let g = if self.ctr_exp == 0.0 { self.ctr } else if i > 0.0 { self.ctr * (i / self.if_test).powf(self.ctr_exp) } else { 0.0 };
-                    let dg = if self.ctr_exp == 0.0 || i <= 0.0 { 0.0 } else { g * self.ctr_exp / i };
-                    let ip = (g * i * k + self.iceo) * scale;
-                    (ip, if vf > 0.0 { (g + dg * i) * k * scale * 1e-3 } else { 0.0 })
+                    iph(ctr, ctr_exp, if_test, iceo, vf, k, scale)
                 };
                 cx.m[h[0]] += dip;
                 cx.m[h[1]] -= dip;
@@ -405,7 +414,8 @@ impl Device for Opto {
                 let (ic, ie) = match q2 {
                     Some(q2) => {
                         let (ic2, ib2) = q2.currents(x);
-                        (ic1 + ic2 + ip, -(ic1 + ic2 + ib1 + ib2))
+                        let _ = ib1;
+                        (ic1 + ic2 + ip, -(ic2 + ib2))
                     }
                     None => (ic1 + ip, -(ic1 + ib1)),
                 };
@@ -434,6 +444,17 @@ impl Device for Opto {
         }
     }
 
+    fn readouts(&self, x: &[f64], out: &mut Vec<(&'static str, f64)>) {
+        out.push(("if", self.filt.i(x)));
+        match &self.out {
+            Out::Bjt { q1, q2, k, scale, .. } => {
+                let (ip, _) = self.iph(x[self.filt.n], *k, *scale);
+                let ic = q1.currents(x).0 + q2.as_ref().map_or(0.0, |q| q.currents(x).0) + ip;
+                out.push(("ic", ic));
+            }
+            _ => out.push(("state", self.ui_state(x))),
+        }
+    }
     fn ui_state(&self, x: &[f64]) -> f64 {
         match &self.out {
             Out::Triac { tr, .. } => tr.on() as u8 as f64,

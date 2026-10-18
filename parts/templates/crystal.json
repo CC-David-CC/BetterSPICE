@@ -1,14 +1,19 @@
 {
   "template": 1,
   "name": "crystal",
-  "kind": "passive.crystal",
-  "label": "Passive · Crystal",
-  "device": null,
+  "kind": "timing.xtal",
+  "label": "Timing · Crystal",
+  "device": "xtal",
+  "variants": ["2pin", "4pin"],
   "groups": ["Electrical", "Package"],
-  "pins": ["a", "b"],
+  "pins": ["x1", "x2"],
+  "pins_by_variant": {
+    "2pin": ["x1", "x2"],
+    "4pin": ["x1", "x2", "case1", "case2"]
+  },
   "fields": [
     {
-      "key": "frequency",
+      "key": "freq",
       "label": "Nominal frequency",
       "symbol": "f_0",
       "unit": "Hz",
@@ -16,51 +21,35 @@
       "required": true,
       "group": "Electrical",
       "range": [1000.0, 1000000000.0],
-      "datasheet_hint": "Part-number decoder or the Electrical Characteristics row \"Nominal Frequency\"."
+      "datasheet_hint": "Ordering code / Electrical specifications, \"Nominal frequency\".",
+      "param": "freq",
+      "tier": "B"
     },
     {
-      "key": "tolerance_ppm",
-      "label": "Frequency tolerance at 25 °C",
-      "symbol": "Δf/f",
-      "unit": "ppm",
-      "columns": ["max"],
-      "required": false,
-      "group": "Electrical",
-      "range": [0, 10000],
-      "datasheet_hint": "Electrical Characteristics, row \"Frequency Tolerance\" at 25 °C (±ppm)."
-    },
-    {
-      "key": "stability_ppm",
-      "label": "Frequency stability over temperature",
-      "symbol": "Δf/f(T)",
-      "unit": "ppm",
-      "columns": ["max"],
-      "required": false,
-      "group": "Electrical",
-      "range": [0, 10000],
-      "datasheet_hint": "Electrical Characteristics, row \"Frequency Stability\" over the operating temperature range."
-    },
-    {
-      "key": "load_capacitance",
+      "key": "cl",
       "label": "Load capacitance",
       "symbol": "C_L",
       "unit": "F",
       "columns": ["typ"],
       "required": true,
       "group": "Electrical",
-      "range": [1e-13, 1e-09],
-      "datasheet_hint": "Electrical Characteristics, row \"Load Capacitance\" (C_L, pF); the two oscillator caps are ≈ 2·(C_L − C_stray)."
+      "range": [1e-12, 5e-11],
+      "datasheet_hint": "Electrical specifications, \"Load capacitance C_L\" (ordering option, e.g. 12 / 18 / 20 pF).",
+      "param": "cl",
+      "tier": "B"
     },
     {
       "key": "esr",
       "label": "Equivalent series resistance",
-      "symbol": "ESR (R1)",
+      "symbol": "ESR",
       "unit": "Ohm",
       "columns": ["max"],
       "required": false,
       "group": "Electrical",
-      "range": [0, 1000000.0],
-      "datasheet_hint": "Electrical Characteristics, row \"ESR\" or \"Motional Resistance R1\" (max), per frequency range."
+      "range": [1, 200000.0],
+      "datasheet_hint": "Electrical specifications, \"ESR / Series resistance R1\" (max).",
+      "param": "esr",
+      "tier": "B"
     },
     {
       "key": "c0",
@@ -70,8 +59,10 @@
       "columns": ["max"],
       "required": false,
       "group": "Electrical",
-      "range": [0, 1e-10],
-      "datasheet_hint": "Electrical Characteristics, row \"Shunt Capacitance C0\" (pF, max)."
+      "range": [1e-13, 1e-11],
+      "datasheet_hint": "Electrical specifications, \"Shunt capacitance C0\" (max).",
+      "param": "c0",
+      "tier": "Q"
     },
     {
       "key": "c1",
@@ -81,19 +72,36 @@
       "columns": ["typ"],
       "required": false,
       "group": "Electrical",
-      "range": [0, 1e-12],
-      "datasheet_hint": "Equivalent circuit section or row \"Motional Capacitance C1\" (fF); often only in the detailed spec."
+      "range": [1e-16, 1e-13],
+      "datasheet_hint": "\"Motional capacitance C1\" (fF), often only in the extended table.",
+      "param": "cm",
+      "tier": "Q"
     },
     {
-      "key": "drive_level",
-      "label": "Maximum drive level",
+      "key": "tol",
+      "label": "Frequency tolerance",
+      "symbol": "Δf/f",
+      "unit": "ppm",
+      "columns": ["max"],
+      "required": false,
+      "group": "Electrical",
+      "range": [0, 1000],
+      "datasheet_hint": "\"Frequency tolerance at 25 °C\".",
+      "param": "ppm",
+      "tier": "A"
+    },
+    {
+      "key": "drive",
+      "label": "Drive level",
       "symbol": "DL",
       "unit": "W",
       "columns": ["max"],
       "required": false,
       "group": "Electrical",
-      "range": [0, 0.1],
-      "datasheet_hint": "Electrical Characteristics, row \"Drive Level\" (µW)."
+      "range": [1e-08, 0.001],
+      "datasheet_hint": "\"Drive level\" (µW).",
+      "param": "drive_max",
+      "tier": "A"
     },
     {
       "key": "pin_count",
@@ -104,7 +112,8 @@
       "required": false,
       "group": "Package",
       "range": [1, 2000],
-      "datasheet_hint": "Package / Pin Configuration drawing on page 1 or 2; count every terminal including the exposed pad."
+      "datasheet_hint": "Package / Pin Configuration drawing on page 1 or 2; count every terminal including the exposed pad.",
+      "tier": "A"
     }
   ],
   "curves": []

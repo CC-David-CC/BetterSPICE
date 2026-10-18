@@ -32,6 +32,8 @@ pub struct Ir {
     pub sheet_boxes: Vec<SheetBox>,
     /// Non-fatal problems found while reading.
     pub notes: Vec<crate::diag::Diag>,
+    /// Non-electrical drawing per sheet: text, lines, rectangles, circles, arcs, page frames.
+    pub graphics: Vec<(usize, Graphic)>,
     /// Project-level text variables / misc (e.g. EasyEDA project name).
     pub meta: BTreeMap<String, String>,
 }
@@ -147,6 +149,18 @@ pub struct Label {
     pub name: String,
     pub kind: LabelKind,
     pub at: Pt,
+}
+
+/// A drawing item in IR units (y down).
+#[derive(Clone, Debug, Default)]
+pub struct Graphic {
+    /// "text" | "line" | "polyline" | "rect" | "circle" | "arc"
+    pub kind: String,
+    /// text / circle centre / rect corner / polyline points / arc start, mid, end
+    pub pts: Vec<(f64, f64)>,
+    pub text: String,
+    /// text height or circle radius (IR units)
+    pub size: f64,
 }
 
 /// Normalise a net/label name: KiCad overbar markup `~{X}` -> `X`, trim.

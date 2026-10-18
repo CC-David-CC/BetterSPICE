@@ -5,6 +5,7 @@
 //!
 //! Suite layout: `verification/circuits/<name>.bsc` + `<name>.verify.json` (the analyses to run).
 
+pub mod approx;
 pub mod compare;
 pub mod html;
 pub mod measure;
@@ -203,7 +204,81 @@ pub struct CircuitResult {
     pub netlist: String,
     #[serde(skip_serializing_if = "Option::is_none")]
     pub error: Option<String>,
+    /// Not compared (approximate-class parts, nothing to run); does not count as a failure.
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub skipped: Option<String>,
+    /// Vendor subckt with a behavioural equivalent: worst transient error in percent of range
+    /// (ngspice runs the vendor model, the engine runs the equivalent). Reported as APPROX, not PASS / FAIL.
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub approximate: Option<f64>,
     pub pass: bool,
+}
+
+/// Spec for a circuit without a sidecar (`bspice verify --all`): op, a transient from
+/// `sim.simulate` (or 3 periods of the slowest periodic source), and AC on the first sine source.
+/// Err = why it is skipped (approximate-class parts).
+pub fn auto_spec(c: &Circuit) -> Result<Spec, String> {
+    let approx: Vec<String> = c
+        .parts
+        .iter()
+        .filter(|p| device_class(&p.kind) == "approximate")
+        .filter(|p| !(p.kind == "subckt" && p.has("model") && p.has("equiv")))
+        .map(|p| if p.kind == "subckt" && p.has("model") { format!("{} (vendor subckt without a behavioural equivalent: accurate-only)", p.id) } else { format!("{} ({})", p.id, p.kind) })
+        .collect();
+    if !approx.is_empty() {
+        return Err(format!("approximate-class parts are not compared point by point: {}", approx.join(", ")));
+    }
+    let mut a = vec![AnalysisSpec::Op { signals: vec![] }];
+    let sim = c.file.sim.simulate.as_ref();
+    let fmin = c
+        .parts
+        .iter()
+        .filter_map(|p| match p.kind.as_str() {
+            "vsin" | "isin" => Some(p.num("freq", 50.0)),
+            "vpulse" => Some(1.0 / p.num("period", 1e-5)),
+            _ => None,
+        })
+        .filter(|f| *f > 0.0 && f.is_finite())
+        .fold(f64::INFINITY, f64::min);
+    if let Some(st) = sim.and_then(|s| s.stop) {
+        let ms = sim.and_then(|s| s.max_step).unwrap_or(st / 1000.0);
+        a.push(AnalysisSpec::Tran { stop: st, max_step: ms, signals: vec![] });
+    } else if fmin.is_finite() {
+        a.push(AnalysisSpec::Tran { stop: 3.0 / fmin, max_step: 1.0 / (400.0 * fmin), signals: vec![] });
+    }
+    if let Some(src) = c.parts.iter().find(|p| p.kind == "vsin") {
+        let f = src.num("freq", 50.0).max(1e-3);
+        a.push(AnalysisSpec::Ac { source: src.id.clone(), fstart: f / 1000.0, fstop: f * 1000.0, ppd: 10, signals: vec![] });
+    }
+    let vendor = has_vendor(c);
+    Ok(Spec {
+        note: if vendor {
+            "auto spec (no .verify.json), vendor subckt with behavioural equivalent: ngspice runs the vendor model at its default reltol 1e-3 (as Simulate does), bs-engine the equivalent".into()
+        } else {
+            "auto spec (no .verify.json): op, transient from sim.simulate, AC on the first sine source".into()
+        },
+        analyses: a,
+        reltol: if vendor { Some(1e-3) } else { None },
+        ..Default::default()
+    })
+}
+
+/// Every `.bsc` under `p` (recursive, sorted), with or without a sidecar.
+pub fn collect_all(p: &Path) -> Vec<PathBuf> {
+    let mut out = vec![];
+    fn walk(p: &Path, out: &mut Vec<PathBuf>) {
+        if p.is_dir() {
+            let mut v: Vec<PathBuf> = std::fs::read_dir(p).map(|rd| rd.flatten().map(|e| e.path()).collect()).unwrap_or_default();
+            v.sort();
+            for e in v {
+                walk(&e, out);
+            }
+        } else if p.extension().map(|x| x == "bsc").unwrap_or(false) {
+            out.push(p.to_path_buf());
+        }
+    }
+    walk(p, &mut out);
+    out
 }
 
 /// Find the sidecar spec for a circuit (`x.verify.json` next to `x.bsc`).
@@ -274,6 +349,31 @@ fn default_signals(c: &Circuit, ours_names: &[String]) -> Vec<String> {
 }
 
 thread_local! {
+    /// Set while verifying a circuit with vendor `subckt` parts: (circuit folder, model library).
+    static VENDOR: std::cell::RefCell<Option<(Option<PathBuf>, Option<PathBuf>)>> = const { std::cell::RefCell::new(None) };
+}
+
+/// ngspice deck: the circuit (vendor `subckt` parts through `vendor::export_with_vendor` when the
+/// circuit has any), analysis / option lines, `.end`.
+fn deck(c: &Circuit, ac_source: Option<&str>, lines: &[&str]) -> Result<String, String> {
+    let ctx = VENDOR.with(|v| v.borrow().clone());
+    let mut d = match ctx {
+        Some((base, lib)) => vendor::export_with_vendor(c, base.as_deref(), lib.as_deref(), ac_source)?,
+        None => bs_engine::export::to_spice_ac(c, ac_source),
+    };
+    for l in lines {
+        d.push_str(l);
+        d.push('\n');
+    }
+    d.push_str(".end\n");
+    Ok(d)
+}
+
+fn has_vendor(c: &Circuit) -> bool {
+    c.parts.iter().any(|p| p.kind == "subckt" && p.str("model").map(|m| !m.trim().is_empty()).unwrap_or(false))
+}
+
+thread_local! {
     static EXTRA: std::cell::RefCell<Vec<(String, f64)>> = const { std::cell::RefCell::new(Vec::new()) };
 }
 
@@ -329,21 +429,61 @@ pub fn verify_file(bsc: &Path) -> CircuitResult {
                 return r;
             }
         },
-        Err(_) => Spec { analyses: vec![AnalysisSpec::Op { signals: vec![] }], ..Default::default() },
+        Err(_) => {
+            let c = match bs_engine::load_path(bsc) {
+                Ok(c) => c,
+                Err(d) => {
+                    r.error = Some(format!("{file} does not load in bs-engine: {}", diags_text(&d)));
+                    return r;
+                }
+            };
+            match auto_spec(&c) {
+                Ok(s) => s,
+                Err(why) => {
+                    r.name = c.file.name.clone();
+                    r.skipped = Some(why);
+                    return r;
+                }
+            }
+        }
     };
-    verify_text(&text, &spec, &file)
+    match bs_engine::load_path(bsc) {
+        Ok(c) => {
+            let vend = has_vendor(&c);
+            if vend {
+                VENDOR.with(|v| *v.borrow_mut() = Some((bsc.parent().map(|p| p.to_path_buf()), vendor::default_library())));
+            }
+            let mut res = verify_circuit(c, &spec, &file);
+            VENDOR.with(|v| *v.borrow_mut() = None);
+            if vend && res.error.is_none() && res.analyses.iter().all(|a| a.error.is_none()) {
+                // vendor model in ngspice vs our behavioural equivalent: approximate, never PASS / FAIL
+                // transient error (% of range) when there is a transient, else AC magnitude error as %
+                let tran = res.analyses.iter().filter(|a| a.kind == "tran").flat_map(|a| a.signals.iter()).filter(|s| !s.max_abs.is_nan() && s.unit == "V").map(|s| 100.0 * s.secondary).fold(f64::NAN, f64::max);
+                let ac = res.analyses.iter().filter(|a| a.kind == "ac").flat_map(|a| a.signals.iter()).filter(|s| !s.max_abs.is_nan()).map(|s| 100.0 * (10f64.powf(s.max_abs / 20.0) - 1.0)).fold(f64::NAN, f64::max);
+                let worst = if tran.is_finite() { tran } else if ac.is_finite() { ac } else { 0.0 };
+                res.approximate = Some(worst);
+            }
+            res
+        }
+        Err(d) => {
+            let _ = text;
+            r.error = Some(format!("{file} does not load in bs-engine: {}", diags_text(&d)));
+            r
+        }
+    }
 }
 
 /// Run one circuit (JSON text) with a spec. `file` is only used in messages.
 pub fn verify_text(text: &str, spec: &Spec, file: &str) -> CircuitResult {
+    match bs_engine::load(text) {
+        Ok(c) => verify_circuit(c, spec, file),
+        Err(d) => CircuitResult { file: file.to_string(), note: spec.note.clone(), error: Some(format!("{file} does not load in bs-engine: {}", diags_text(&d))), ..Default::default() },
+    }
+}
+
+/// Run one netlisted circuit with a spec (hierarchical circuits: load with `bs_engine::load_path`).
+pub fn verify_circuit(c: Circuit, spec: &Spec, file: &str) -> CircuitResult {
     let mut r = CircuitResult { file: file.to_string(), note: spec.note.clone(), ..Default::default() };
-    let c = match bs_engine::load(text) {
-        Ok(c) => c,
-        Err(d) => {
-            r.error = Some(format!("{file} does not load in bs-engine: {}", diags_text(&d)));
-            return r;
-        }
-    };
     r.name = if c.file.name.is_empty() { file.to_string() } else { c.file.name.clone() };
     let mut devs: Vec<String> = c.parts.iter().map(|p| p.kind.clone()).filter(|k| k != "gnd").collect();
     devs.sort();
@@ -398,7 +538,13 @@ fn run_analysis(c: &Circuit, a: &AnalysisSpec, reltol: f64, ng_reltol: f64, defa
                     return ar;
                 }
             };
-            let deck = bs_engine::export::to_spice_deck(c, &[&opt_line, ".op"]);
+            let deck = match deck(c, None, &[&opt_line, ".op"]) {
+                Ok(d) => d,
+                Err(e) => {
+                    ar.error = Some(format!("vendor export failed: {e}"));
+                    return ar;
+                }
+            };
             let t1 = Instant::now();
             let ng = bs_ngspice::run_ngspice(&deck, None);
             ar.ng_ms = t1.elapsed().as_secs_f64() * 1e3;
@@ -486,9 +632,15 @@ fn run_analysis(c: &Circuit, a: &AnalysisSpec, reltol: f64, ng_reltol: f64, defa
                     let letter = if p.kind.starts_with('i') { 'I' } else { 'V' };
                     format!(".dc {} {:e} {:e} {:e}", spice_elem(source, letter), start, stop, step)
                 }
-                _ => format!(".tran {:e} {:e} 0 {:e}", max_step, stop, max_step),
+                _ => format!(".tran {:e} {:e} 0 {:e}{}", max_step, stop, max_step, uic(c)),
             };
-            let deck = bs_engine::export::to_spice_deck(c, &[&opt_line, &card]);
+            let deck = match deck(c, None, &[&opt_line, &card]) {
+                Ok(d) => d,
+                Err(e) => {
+                    ar.error = Some(format!("vendor export failed: {e}"));
+                    return ar;
+                }
+            };
             let t1 = Instant::now();
             let ng = bs_ngspice::run_ngspice(&deck, None);
             ar.ng_ms = t1.elapsed().as_secs_f64() * 1e3;
@@ -501,9 +653,19 @@ fn run_analysis(c: &Circuit, a: &AnalysisSpec, reltol: f64, ng_reltol: f64, defa
             };
             ar.ours_points = ours.t.len();
             ar.ng_points = ng.x.len();
+            let grid = union_grid(&ours.t, &ng.x);
+            if grid.len() < 2 {
+                ar.error = Some(format!(
+                    "{} produced {} points in bs-engine and {} in ngspice over a common range of {} points; nothing to compare (check the sweep direction / stop time).",
+                    a.label(),
+                    ours.t.len(),
+                    ng.x.len(),
+                    grid.len()
+                ));
+                return ar;
+            }
             let names: Vec<String> = ours.series.iter().map(|s| s.name.clone()).collect();
             let wanted = if wanted.is_empty() { default_signals(c, &names) } else { wanted };
-            let grid = union_grid(&ours.t, &ng.x);
             // ngspice dc sweeps can run downward; sort its scale
             let (ngx, ng_perm) = sorted_with_perm(&ng.x);
             for w in &wanted {
@@ -530,12 +692,12 @@ fn run_analysis(c: &Circuit, a: &AnalysisSpec, reltol: f64, ng_reltol: f64, defa
                     tol = (TRAN_FRAC * st.range).max(abs_floor.max(OP_REL * st.max_ref));
                     pass = st.max_abs <= tol;
                     detail = format!(
-                        "max |err| {} at t = {} (ours {}, ngspice {}), {:.4} % of range {}; tolerance 0.1 % of range = {}",
+                        "max |err| {} at t = {} (ours {}, ngspice {}), {:.4} % of range {} (flat signals: of the op-tolerance floor / 0.1 %); tolerance {}",
                         fmt(st.max_abs, unit),
                         bs_engine::diag::eng(st.at, "s"),
                         fmt(st.ours_at, unit),
                         fmt(st.ref_at, unit),
-                        100.0 * st.max_abs / st.range.max(f64::MIN_POSITIVE),
+                        100.0 * st.max_abs * TRAN_FRAC / tol,
                         fmt(st.range, unit),
                         fmt(tol, unit)
                     );
@@ -592,8 +754,14 @@ fn run_analysis(c: &Circuit, a: &AnalysisSpec, reltol: f64, ng_reltol: f64, defa
                     return ar;
                 }
             };
-            let mut deck = bs_engine::export::to_spice_ac(c, Some(source));
-            deck.push_str(&format!("{opt_line}\n.ac dec {ppd} {fstart:e} {fstop:e}\n.end\n"));
+            let card = format!(".ac dec {ppd} {fstart:e} {fstop:e}");
+            let deck = match deck(c, Some(source), &[&opt_line, &card]) {
+                Ok(d) => d,
+                Err(e) => {
+                    ar.error = Some(format!("vendor export failed: {e}"));
+                    return ar;
+                }
+            };
             let t1 = Instant::now();
             let ng = bs_ngspice::run_ngspice(&deck, None);
             ar.ng_ms = t1.elapsed().as_secs_f64() * 1e3;
@@ -771,13 +939,39 @@ fn refine_static(c: &Circuit, a: &AnalysisSpec, reltol: f64, sig: &[String], ar:
 fn refine_tran(c: &Circuit, stop: f64, max_step: f64, reltol: f64, ar: &mut AnalysisResult) {
     let fine_step = max_step / 20.0;
     let fine_rel = (reltol / 100.0).max(1e-12);
-    let deck = |ms: f64, rt: f64| bs_engine::export::to_spice_deck(c, &[&options_line(rt), &format!(".tran {:e} {:e} 0 {:e}", ms, stop, ms)]);
-    let (Ok(fine), Ok(ng), Ok(ours)) = (
-        bs_ngspice::run_ngspice(&deck(fine_step, fine_rel), None),
-        bs_ngspice::run_ngspice(&deck(max_step, reltol), None),
-        analysis::tran_with(c, stop, max_step, &opts(reltol)),
-    ) else {
+    if stop / fine_step > 4e6 {
+        for sg in ar.signals.iter_mut().filter(|s| !s.pass) {
+            sg.diagnosis = format!(
+                "no fine-reference diagnosis: a 20x finer run would need {:.1e} points (limit 4e6); rerun this circuit with a shorter stop time to diagnose",
+                stop / fine_step
+            );
+        }
         return;
+    }
+    let deck = |ms: f64, rt: f64| deck(c, None, &[&options_line(rt), &format!(".tran {:e} {:e} 0 {:e}{}", ms, stop, ms, uic(c))]).unwrap_or_default();
+    // the reference: try reltol / 100 first, then the suite reltol with the fine step
+    let mut fine_rel = fine_rel;
+    let fine = match bs_ngspice::run_ngspice(&deck(fine_step, fine_rel), None) {
+        Ok(f) => Ok(f),
+        Err(_) => {
+            fine_rel = reltol;
+            bs_ngspice::run_ngspice(&deck(fine_step, reltol), None)
+        }
+    };
+    let (fine, ng, ours) = match (fine, bs_ngspice::run_ngspice(&deck(max_step, reltol), None), analysis::tran_with(c, stop, max_step, &opts(reltol))) {
+        (Ok(f), Ok(n), Ok(o)) => (f, n, o),
+        (f, n, o) => {
+            let why = match (f, n, o) {
+                (Err(e), _, _) => format!("the fine ngspice reference failed: {}", ng_text(&e)),
+                (_, Err(e), _) => format!("ngspice rerun failed: {}", ng_text(&e)),
+                (_, _, Err(d)) => format!("bs-engine rerun failed: {}", diags_text(&d)),
+                _ => String::new(),
+            };
+            for sg in ar.signals.iter_mut().filter(|s| !s.pass) {
+                sg.diagnosis = format!("no fine-reference diagnosis: {why}");
+            }
+            return;
+        }
     };
     let ours_fine = analysis::tran_with(c, stop, fine_step, &opts(fine_rel)).ok();
     for sg in ar.signals.iter_mut().filter(|s| !s.pass) {
@@ -835,6 +1029,16 @@ fn refine_tran(c: &Circuit, stop: f64, max_step: f64, reltol: f64, ar: &mut Anal
             " -> both are similarly far from the reference"
         });
         sg.diagnosis = d;
+    }
+}
+
+/// ` uic` when a capacitor or inductor has an initial condition: without it ngspice ignores `IC=`.
+/// (bs-engine's own `ic` semantics are reported in verification/FINDINGS.md, F9.)
+fn uic(c: &Circuit) -> &'static str {
+    if c.parts.iter().any(|p| matches!(p.kind.as_str(), "cap" | "ind") && p.has("ic")) {
+        " uic"
+    } else {
+        ""
     }
 }
 
@@ -931,6 +1135,8 @@ pub struct DeviceSummary {
 }
 
 pub fn summarize(rs: &[CircuitResult]) -> Summary {
+    let rs: Vec<&CircuitResult> = rs.iter().filter(|r| r.skipped.is_none() && r.approximate.is_none()).collect();
+    let rs = &rs[..];
     let mut s = Summary { circuits: rs.len(), ..Default::default() };
     let mut devs: Vec<String> = rs.iter().flat_map(|r| r.devices.iter().cloned()).collect();
     devs.sort();
@@ -950,7 +1156,7 @@ pub fn summarize(rs: &[CircuitResult]) -> Summary {
     }
     for d in devs {
         let mut ds = DeviceSummary { device: d.clone(), class: device_class(&d).into(), ..Default::default() };
-        for r in rs.iter().filter(|r| r.devices.contains(&d)) {
+        for r in rs.iter().filter(|r| r.devices.contains(&d)).copied() {
             ds.circuits += 1;
             if r.pass {
                 ds.circuits_pass += 1;
@@ -985,6 +1191,18 @@ pub fn text_table(rs: &[CircuitResult], failures_only: bool) -> String {
     let mut rows: Vec<[String; 6]> = vec![["circuit".into(), "analysis".into(), "signal".into(), "max err".into(), "tolerance".into(), "result".into()]];
     for r in rs {
         let cname = Path::new(&r.file).file_stem().map(|s| s.to_string_lossy().to_string()).unwrap_or_default();
+        if let Some(a) = r.approximate {
+            if !failures_only {
+                rows.push([cname.clone(), "tran".into(), "-".into(), format!("vendor model (ngspice) vs behavioural equivalent: worst {a:.2} % of range"), "-".into(), format!("APPROX ±{a:.1} %")]);
+            }
+            continue;
+        }
+        if let Some(why) = &r.skipped {
+            if !failures_only {
+                rows.push([cname.clone(), "-".into(), "-".into(), why.clone(), "-".into(), "SKIP".into()]);
+            }
+            continue;
+        }
         if let Some(e) = &r.error {
             rows.push([cname.clone(), "-".into(), "-".into(), e.clone(), "-".into(), "FAIL".into()]);
             continue;
@@ -1063,4 +1281,28 @@ pub fn versions() -> (String, String) {
         None => "ngspice not found (run scripts/fetch-ngspice.ps1)".into(),
     };
     (ours, ng)
+}
+
+/// SPICE number with suffix ("10n", "4.7k", "1meg", "2e-3"); NaN if unreadable.
+pub fn si(s: &str) -> f64 {
+    let l = s.trim().to_ascii_lowercase();
+    let split = l.find(|c: char| !(c.is_ascii_digit() || c == '.' || c == '-' || c == '+' || c == 'e')).unwrap_or(l.len());
+    // "1e7" keeps the e; "1meg" splits at m
+    let (num, suf) = l.split_at(split);
+    let mult = if suf.starts_with("meg") {
+        1e6
+    } else {
+        match suf.chars().next() {
+            Some('f') => 1e-15,
+            Some('p') => 1e-12,
+            Some('n') => 1e-9,
+            Some('u') => 1e-6,
+            Some('m') => 1e-3,
+            Some('k') => 1e3,
+            Some('g') => 1e9,
+            Some('t') => 1e12,
+            _ => 1.0,
+        }
+    };
+    num.parse::<f64>().map(|v| v * mult).unwrap_or(f64::NAN)
 }

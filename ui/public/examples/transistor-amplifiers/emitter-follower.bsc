@@ -3,7 +3,7 @@
   "name": "Emitter follower (common collector)",
   "category": "Transistor amplifiers",
   "description": "The emitter follows the base one V_BE lower with a gain just under 1, but the source now only supplies the base current: the 1 kΩ load is driven from a 47 kΩ-impedance source with almost no loss.",
-  "sim": {"dt":0.000001,"speed":0.002,"vRange":12,"simulate":{"stop":0.01,"maxStep":0.000001}},
+  "sim": {"dt":0.000001,"speed":0.002,"vRange":12,"simulate":{"stop":0.01,"maxStep":0.000001},"ac":{"source":"V1","fStart":10,"fStop":1000000000,"ppd":20}},
   "parts": [
     {"id":"VCC","type":"vdc","pins":[[2,8],[2,12]],"p":{"v":12}},
     {"id":"V1","type":"vsin","pins":[[6,12],[6,16]],"p":{"amp":2,"freq":1000}},
@@ -22,7 +22,9 @@
     [11,10,12,10], [12,10,15,10], [18,2,18,8], [18,12,20,12], [20,12,21,12], [25,12,26,12]
   ],
   "labels": [
-    {"name":"VOUT","at":[26,12]}
+    {"name":"VOUT","at":[26,12]},
+    {"name":"IN","at":[6,10]},
+    {"name":"EMITTER","at":[18,12]}
   ],
   "probes": [
     {"label":"V in","kind":"v","at":[6,10]},

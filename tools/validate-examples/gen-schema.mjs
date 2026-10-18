@@ -29,6 +29,13 @@ function paramSchema(t, d) {
 const allOf = [];
 for (const [t, d] of Object.entries(DEVICES)) {
   const then = { properties: { p: paramSchema(t, d) } };
+  if (d.ext) { // extended type (docs/DEVICES_EXT.md): pin count depends on the variant, checked by the validator
+    if (d.variants.length && !d.anyVariant) then.properties.variant = { enum: d.variants };
+    then.properties.pins = { type: 'array', items: { $ref: '#/$defs/point' }, minItems: 1, description: 'pin order per variant: docs/DEVICES_EXT.md' };
+    then.description = `${t} (extended type, docs/DEVICES_EXT.md)`;
+    allOf.push({ if: { properties: { type: { const: t } }, required: ['type'] }, then });
+    continue;
+  }
   if (d.variants) then.properties.variant = { enum: d.variants };
   else if (t !== 'ctrl') then.properties.variant = { description: `${t} has no variants` };
   if (t === 'nmos' || t === 'pmos') {
@@ -72,6 +79,8 @@ const schema = {
         vRange: { type: 'number', exclusiveMinimum: 0, description: 'voltage colour scale, V' },
         window: { type: 'number', exclusiveMinimum: 0, description: 'scope window, simulated seconds (optional)' },
         simulate: { type: 'object', properties: { stop: { type: 'number', exclusiveMinimum: 0 }, maxStep: { type: 'number', exclusiveMinimum: 0 } } },
+        ac: { type: 'object', required: ['source'], description: 'default AC sweep for the Bode view: AC 1 on part `source`',
+          properties: { source: { type: 'string' }, fStart: { type: 'number', exclusiveMinimum: 0 }, fStop: { type: 'number', exclusiveMinimum: 0 }, ppd: { type: 'integer', minimum: 1 } } },
       },
     },
     parts: { type: 'array', items: { $ref: '#/$defs/part' } },

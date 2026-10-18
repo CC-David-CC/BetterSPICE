@@ -542,3 +542,30 @@ pub fn basic_defaults(device: &str, variant: Option<String>) -> JsValue {
         None => JsValue::NULL,
     }
 }
+
+/// Import a KiCad / EasyEDA Pro schematic (AG8, crates/bs-import).
+/// `importFile(bytes: Uint8Array, name: string, options?: '{"flat":false,"addSupplies":true}')`
+/// -> `{ doc (the .bsc object), report, diags: Diag[] }`. Multi-sheet KiCad projects: pass a .zip of the folder.
+/// Throws an Error named "ImportError" with `diags` when the file cannot be read.
+#[wasm_bindgen(js_name = importFile)]
+pub fn import_file(bytes: &[u8], name: &str, options: Option<String>) -> Result<JsValue, JsValue> {
+    let o: serde_json::Value = options.as_deref().and_then(|s| serde_json::from_str(s).ok()).unwrap_or(serde_json::Value::Null);
+    let opts = bs_import::Options {
+        add_supplies: o.get("addSupplies").and_then(|v| v.as_bool()).unwrap_or(true),
+        flat: o.get("flat").and_then(|v| v.as_bool()).unwrap_or(false),
+    };
+    let files = bs_import::MemFiles::default();
+    match bs_import::import(name, bytes, &files, &opts) {
+        Ok(r) => {
+            let out = serde_json::json!({ "doc": r.doc, "report": r.report, "diags": r.diags });
+            Ok(to_js(&out))
+        }
+        Err(d) => {
+            let first = d.first().map(|x| format!("{} {}", x.message, x.fix)).unwrap_or_else(|| format!("{name} could not be imported."));
+            let e = js_sys::Error::new(&first);
+            e.set_name("ImportError");
+            let _ = Reflect::set(&e, &JsValue::from_str("diags"), &to_js(&d));
+            Err(e.into())
+        }
+    }
+}

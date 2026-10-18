@@ -47,6 +47,12 @@ pub struct BscFile {
     /// Ports of a child sheet (join the parent's sheet pin of the same name).
     #[serde(default, skip_serializing_if = "Vec::is_empty")]
     pub ports: Vec<LabelDef>,
+    /// Bus wire segments: drawing aids, never connect (rule 8).
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    pub buses: Vec<[i32; 4]>,
+    /// Bus entries: drawing aids, never connect (rule 8).
+    #[serde(default, rename = "busEntries", skip_serializing_if = "Vec::is_empty")]
+    pub bus_entries: Vec<Value>,
     #[serde(flatten)]
     pub extra: Map<String, Value>,
 }
@@ -219,7 +225,7 @@ impl Part {
     }
     /// Human name of pin `i`: "R1 pin 1", "Q1 pin b".
     pub fn pin_label(&self, i: usize) -> String {
-        format!("{} pin {}", self.id, crate::params::pin_name(&self.kind, self.variant.as_deref(), i))
+        format!("{} pin {}", self.id, crate::params::pin_name_of(self, i))
     }
 }
 
@@ -376,7 +382,7 @@ fn net_names(file: &BscFile, blocks: &[String], nets: &[Net], label_pts: &[usize
     let mut best: Vec<Option<((usize, usize, i64, i64), usize)>> = vec![None; nets.len()];
     for (i, (l, &q)) in file.labels.iter().zip(label_pts).enumerate() {
         let rank = l.extra.get("rank").and_then(|v| v.as_i64()).unwrap_or(0);
-        if rank < 0 {
+        if rank < 0 || q == usize::MAX {
             continue;
         }
         let b = block_of(l.at);
@@ -432,9 +438,10 @@ pub fn netlist(file: BscFile) -> Circuit {
     for p in &file.parts {
         part_pts.push(p.pins.iter().map(|&q| id_of(q, &mut pts)).collect());
     }
+    // bus labels (D[0..7]) are not connection points (rule 8): usize::MAX
     let mut label_pts = Vec::new();
     for l in &file.labels {
-        label_pts.push(id_of(l.at, &mut pts));
+        label_pts.push(if crate::hier::is_bus_name(&l.name) { usize::MAX } else { id_of(l.at, &mut pts) });
     }
     let n = pts.len();
     // virtual node for ground
@@ -452,9 +459,56 @@ pub fn netlist(file: BscFile) -> Circuit {
             }
         }
     }
+    // pass-through joins (DEVICES_EXT.md): net_tie merges its pins; mated connectors join pin by pin
+    for (p, pp) in file.parts.iter().zip(&part_pts) {
+        if p.kind == "net_tie" {
+            for w in pp.windows(2) {
+                dsu.union(w[0], w[1]);
+            }
+        }
+    }
+    let mut mates: BTreeMap<String, Vec<usize>> = BTreeMap::new();
+    for (i, p) in file.parts.iter().enumerate() {
+        if p.kind == "conn" {
+            let m = p.p.get("mate").and_then(|v| v.as_str()).unwrap_or("").trim();
+            let rc = p.p.get("r_contact").and_then(|v| v.as_f64()).unwrap_or(0.0);
+            if !m.is_empty() && rc == 0.0 {
+                mates.entry(m.to_string()).or_default().push(i);
+            }
+        }
+    }
+    let parse_map = |p: &PartDef| -> Option<Vec<(usize, usize)>> {
+        let s = p.p.get("mate_map")?.as_str()?;
+        s.split_whitespace()
+            .map(|t| {
+                let (a, b) = t.split_once(':')?;
+                Some((a.trim().parse::<usize>().ok()?.checked_sub(1)?, b.trim().parse::<usize>().ok()?.checked_sub(1)?))
+            })
+            .collect()
+    };
+    for group in mates.values() {
+        let c0 = group[0];
+        for &ci in &group[1..] {
+            let pairs: Vec<(usize, usize)> = if let Some(m) = parse_map(&file.parts[ci]) {
+                m.into_iter().map(|(a, b)| (b, a)).collect()
+            } else if let Some(m) = parse_map(&file.parts[c0]) {
+                m
+            } else {
+                (0..part_pts[c0].len().min(part_pts[ci].len())).map(|k| (k, k)).collect()
+            };
+            for (k0, k1) in pairs {
+                if let (Some(&a), Some(&b)) = (part_pts[c0].get(k0), part_pts[ci].get(k1)) {
+                    dsu.union(a, b);
+                }
+            }
+        }
+    }
     // labels: equal join keys join; "GROUND" (gnd power flag, label 0 / GND) joins ground
     let mut by_key: BTreeMap<String, usize> = BTreeMap::new();
     for (l, &q) in file.labels.iter().zip(&label_pts) {
+        if q == usize::MAX {
+            continue;
+        }
         for k in crate::hier::label_keys(l) {
             if k == "GROUND" {
                 dsu.union(q, gnd_v);

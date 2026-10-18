@@ -1,0 +1,47 @@
+{
+  "bsc": 1,
+  "name": "NTC thermal shutdown with relay",
+  "category": "Electromechanical",
+  "description": "RT1 (10 kΩ NTC, β 3950) and RB1 divide 12 V; the comparator trips when V sense rises above the 6 V reference, which happens at about 50 °C. RT1 is set to 60 °C, so the comparator output is low, Q1 and the relay are off and the heater load RH is cut. Drag RT1’s ambient temperature (t_amb) below about 48 °C and the relay pulls in again (0.2 V hysteresis).",
+  "sim": {"dt":0.00001,"speed":0.05,"vRange":12,"simulate":{"stop":0.05,"maxStep":0.00005}},
+  "parts": [
+    {"id":"VCC","type":"vdc","pins":[[2,11],[2,15]],"p":{"v":12}},
+    {"id":"RT1","type":"ntc","variant":"sensor","pins":[[8,6],[8,10]],"p":{"r25":10000,"beta":3950,"t_amb":60}},
+    {"id":"RB1","type":"res","pins":[[8,15],[8,19]],"p":{"r":3600}},
+    {"id":"R2","type":"res","pins":[[5,7],[5,11]],"p":{"r":10000}},
+    {"id":"R3","type":"res","pins":[[5,16],[5,20]],"p":{"r":10000}},
+    {"id":"U1","type":"comparator","pins":[[12,13],[12,11],[18,12],[15,10],[15,14]],"p":{"hyst":0.2,"tpd":0.000001}},
+    {"id":"GND1","type":"gnd","pins":[[15,16]]},
+    {"id":"RB","type":"res","pins":[[18,12],[22,12]],"p":{"r":4700}},
+    {"id":"Q1","type":"npn","pins":[[25,10],[22,12],[25,14]],"p":{"is":6.734e-15,"bf":200,"br":0.7371,"vaf":74,"cje":4.5e-12,"cjc":3.6e-12}},
+    {"id":"K1","type":"relay","variant":"spst_no","pins":[[25,2],[25,8],[29,8],[29,2]],"p":{"vcoil":12,"rcoil":400,"ron":0.05,"t_op":0.006,"t_rel":0.004}},
+    {"id":"D1","type":"diode","variant":"signal","pins":[[22,8],[22,2]],"p":{"is":2.52e-9,"n":1.752,"rs":0.568,"bv":100,"cj0":4e-12}},
+    {"id":"RH","type":"res","pins":[[33,10],[33,14]],"p":{"r":24}},
+    {"id":"GND2","type":"gnd","pins":[[12,22]]}
+  ],
+  "wires": [
+    [2,4,2,11], [2,15,2,22], [2,4,5,4], [5,4,8,4], [8,4,8,6], [8,10,8,11],
+    [8,11,8,15], [8,19,8,22], [5,4,5,7], [5,11,5,13], [5,13,5,16], [5,20,5,22],
+    [8,11,12,11], [11,13,12,13], [15,8,15,10], [15,14,15,16], [25,14,25,22], [25,8,25,10],
+    [22,2,25,2], [22,8,25,8], [29,8,29,10], [29,2,33,2], [33,2,33,10], [33,14,33,22],
+    [2,22,5,22], [5,22,8,22], [8,22,12,22], [12,22,25,22], [25,22,33,22]
+  ],
+  "labels": [
+    {"name":"V12","at":[2,4]},
+    {"name":"VREF","at":[5,13]},
+    {"name":"VREF","at":[11,13]},
+    {"name":"V12","at":[15,8]},
+    {"name":"V12","at":[22,2]},
+    {"name":"V12","at":[29,10]},
+    {"name":"SENSE","at":[8,11]},
+    {"name":"HEATER","at":[33,2]},
+    {"name":"COMPARATOR_OUT","at":[18,12]}
+  ],
+  "probes": [
+    {"label":"V sense","kind":"v","at":[8,11]},
+    {"label":"V ref","kind":"v","at":[5,13]},
+    {"label":"Comparator out","kind":"v","at":[18,12]},
+    {"label":"I heater","kind":"i","part":"RH"},
+    {"label":"I coil","kind":"i","part":"K1","pin":0}
+  ]
+}

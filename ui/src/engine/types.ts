@@ -78,6 +78,10 @@ export interface BscDoc {
   graphics?: BscGraphic[];
   sheets?: BscSheet[];
   ports?: BscPort[];
+  /** bus wire segments (no electrical meaning by geometry; members join by their net-label names) */
+  buses?: BscWire[];
+  /** bus entries: a short diagonal from a member wire end `at` to a point `to` on a bus */
+  busEntries?: { at: Pt; to: Pt; [k: string]: unknown }[];
   [k: string]: unknown;
 }
 
@@ -138,6 +142,8 @@ export interface LiveEngine {
   digitalChannels?(): { name: string; width: number; part: string }[];
   /** Digital edges since the last call (first call: initial values). value NaN = X/Z. */
   takeDigital?(): { t: ArrayLike<number>; ch: ArrayLike<number>; value: ArrayLike<number> };
+  /** Console lines from ctrl log() / print since the last call (drains). */
+  takeLogs?(): { t: number; part: string; text: string }[];
 }
 
 export const pkey = (x: number, y: number) => x + ',' + y;
@@ -154,3 +160,13 @@ export function sheetPinAt(sh: BscSheet, p: BscSheetPin): Pt {
   }
 }
 export const isGroundPower = (p: BscPower) => p.style === 'gnd' || /^(gnd|0)$/i.test(p.net);
+
+/** Vector (bus) label name like D[0..7], D[7:0] or D[0..7]? -> member names (D0..D7), else null. */
+export function busMembers(name: string): string[] | null {
+  const m = /^(.*?)\[(\d+)(?:\.\.|:)(\d+)\]$/.exec(name.trim());
+  if (!m) return null;
+  const a = +m[2], b = +m[3], out: string[] = [];
+  for (let k = Math.min(a, b); k <= Math.max(a, b); k++) out.push(m[1] + k);
+  return out;
+}
+export const isBusName = (name: string) => busMembers(name) !== null;

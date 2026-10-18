@@ -6,6 +6,8 @@ import { analysisParams } from '@/panels/analysis/state';
 import { eng, parseEng } from '@/shell/format';
 import { downloadText } from '@/shell/files';
 import * as D from '@/agent/desktop';
+import * as C from '@/state/circuit';
+import { exportSvg } from '@/editor';
 import { showToast, logActivity, docTitle } from '@/state/ui';
 import type { Series } from '@/panels/analysis/types';
 
@@ -48,13 +50,34 @@ function plotSvg(t: ArrayLike<number>, s: Series, colour: string): string {
     + `<path d="${d}" fill="none" stroke="${colour}" stroke-width="1.5"/></svg>`;
 }
 
-function schematicPng(): string {
-  const c = document.querySelector<HTMLCanvasElement>('.bs-editor canvas');
-  try { return c ? c.toDataURL('image/png') : ''; } catch { return ''; }
+function schematicSvg(): string {
+  try { return exportSvg({ theme: 'light', live: false }); } catch { return ''; }
+}
+
+/** Desktop: AG6's `report` command (same as `bspice report`). Returns null when the command is not available. */
+async function nativeReport(): Promise<string | null> {
+  if (!D.isDesktop()) return null;
+  try {
+    const { invoke } = await import('@tauri-apps/api/core');
+    return await invoke<string>('report', { json: C.serialize(), path: C.filePath.peek() ?? undefined });
+  } catch (e) {
+    const msg = String((e as Error)?.message ?? e);
+    if (/not found|unknown command|not allowed/i.test(msg)) return null;
+    throw new Error(msg);
+  }
 }
 
 export async function generateReport() {
   const d = doc.peek();
+  const name = (d.name || 'circuit').replace(/[^\w.-]+/g, '_').toLowerCase() + '-report.html';
+  try {
+    const native = await nativeReport();
+    if (native) {
+      const p = await D.saveFile(native, null, name, [{ name: 'HTML report', extensions: ['html'] }]);
+      if (p) { logActivity('user', `Generated report ${name}`); showToast(`Report saved: ${name}`); }
+      return;
+    }
+  } catch (e) { showToast(`Report failed: ${(e as Error).message}`); return; }
   showToast('Generating report: running operating point and transient…');
   const tran = analysisParams.peek().tran;
   let op: { name: string; value: number; unit: string }[] = [], wave: { t: ArrayLike<number>; series: Series[] } | null = null;
@@ -62,7 +85,7 @@ export async function generateReport() {
   try { const r = await runAnalysis('op', {}, tran); if (r.kind === 'op') op = r.op.rows; } catch (e) { errors.push(`Operating point: ${(e as Error).message}`); }
   try { const r = await runAnalysis('tran', tran, tran); if (r.kind === 'tran') wave = { t: r.waves.t, series: r.waves.series }; } catch (e) { errors.push(`Transient: ${(e as Error).message}`); }
   const colours = ['#C9A400', '#15803D', '#BA4E00', '#1D4ED8', '#6D28D9', '#B91C1C'];
-  const png = schematicPng();
+  const svg = schematicSvg();
   const partRows = d.parts.filter(p => p.type !== 'gnd').map(p => {
     const params = Object.entries(p.p ?? {}).filter(([k, v]) => k !== 'code' && typeof v !== 'object').map(([k, v]) => `${k} = ${typeof v === 'number' ? eng(v, '') : String(v)}`).join(', ');
     const model = typeof p.p?.model === 'string' ? `${p.p.model}${typeof p.p?.lib === 'string' ? ` (${p.p.lib})` : ''}` : 'Draft (typical values)';
@@ -79,17 +102,16 @@ export async function generateReport() {
 <style>body{font-family:Barlow,Arial,sans-serif;margin:32px auto;max-width:900px;color:#1a1a1a}h1{margin:0}h2{border-bottom:1px solid #ddd;padding-bottom:4px;margin-top:28px}
 table{border-collapse:collapse;width:100%;font-size:13px}td,th{border-bottom:1px solid #e5e5e5;padding:5px 6px;text-align:left;vertical-align:top}
 table.m td{font-size:12px;color:#555}table.m b{color:#111;font-variant-numeric:tabular-nums}svg text{font:10px Barlow,Arial,sans-serif;fill:#666}
-.muted{color:#666}.err{color:#B91C1C}img{max-width:100%;border:1px solid #ddd;background:#0d0d0d}</style></head><body>
+.muted{color:#666}.err{color:#B91C1C}img{max-width:100%;border:1px solid #ddd}.sch svg{max-width:100%;height:auto;border:1px solid #ddd}</style></head><body>
 <h1>${esc(d.name)}</h1><p class="muted">${esc(d.description ?? '')}</p>
 <p class="muted">File ${esc(docTitle.peek())} · generated ${new Date().toLocaleString('en-GB')} · live engine ${engineName.peek().toUpperCase()} · transient ${esc(eng(parseEng(tran.stop), 's'))}, max step ${esc(eng(parseEng(tran.maxStep), 's'))}</p>
 ${errors.map(e => `<p class="err">${esc(e)}</p>`).join('')}
-<h2>Schematic</h2>${png ? `<img src="${png}" alt="Schematic">` : '<p class="muted">Open the schematic view to include the picture.</p>'}
+<h2>Schematic</h2>${svg ? `<div class="sch">${svg}</div>` : '<p class="muted">Open the schematic view to include the picture.</p>'}
 <h2>Parts</h2><table><tr><th>Part</th><th>Type</th><th>Model and source</th><th>Parameters</th></tr>${partRows}</table>
 <h2>Operating point</h2><table>${op.map(r => `<tr><td>${esc(r.name)}</td><td><b>${esc(eng(r.value, r.unit, 4))}</b></td></tr>`).join('') || '<tr><td class="muted">Not available</td></tr>'}</table>
 <h2>Waveforms</h2>${waveHtml}
 <h2>Diagnostics</h2>${dg.length ? `<table>${dg.map(x => `<tr><td>${esc(x.code)}</td><td>${esc(x.message)}<br><span class="muted">Fix: ${esc(x.fix)}</span></td></tr>`).join('')}</table>` : '<p>None.</p>'}
 </body></html>`;
-  const name = (d.name || 'circuit').replace(/[^\w.-]+/g, '_').toLowerCase() + '-report.html';
   try {
     if (D.isDesktop()) { const p = await D.saveFile(html, null, name, [{ name: 'HTML report', extensions: ['html'] }]); if (!p) return; }
     else downloadText(name, html, 'text/html');

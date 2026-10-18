@@ -1,13 +1,17 @@
 // Hooks used by tools/ui-audit (and handy in the dev console): window.__bs.
 import { runCommand, allCommands } from './commands';
 import { EDITOR_KEYS } from '@/editor/keys';
-import { selection, applyOps, doc, sim } from './adapters';
-import { docDiags, openDoc as openStress } from '@/state/circuit';
+import { selection, applyOps, doc, sim, diags, editor } from './adapters';
+import { docDiags, openDoc as openStress, probeRequest } from '@/state/circuit';
+import * as C from '@/state/circuit';
+import * as S from '@/state/sim';
+import { openExample } from '@/panels/examples/data';
+import { openDoc } from './adapters';
 import { normalizeWires } from '@/editor/docops';
 import { agentPresence, logActivity, pushConsole, dialog, viewMode } from '@/state/ui';
 import { dockExtra } from '@/panels/dock-state';
 import { openAllCategories } from '@/panels/library/Library';
-import { analysisKind, runCurrentAnalysis } from '@/panels/analysis/state';
+import { analysisKind, runCurrentAnalysis, setParam as setAnalysisParam } from '@/panels/analysis/state';
 import type { AnalysisKind } from '@/panels/analysis/types';
 import { wiz, patch } from '@/panels/wizard/state';
 import { openModelDialog } from '@/panels/model/ModelDialog';
@@ -53,6 +57,59 @@ export function installTestHooks() {
     model: (id: string, tab: 'library' | 'quick' | 'advanced') => { selection.value = [id]; openModelDialog(id, tab); },
     importDemo: () => {
       importReport.value = { file: 'power-board.kicad_sch', report: { parts: 14, matched: [{ ref: 'U1', model: 'AP2112K-3.3', pins: '1→in, 2→gnd, 3→en, 5→out' }, { ref: 'D1', model: '1N4007' }], unmatched: [{ ref: 'J1', reason: 'connector: no simulation model, kept as a net label' }], warnings: ['Hierarchical sheet "MCU" flattened into the root sheet.'] } };
+      dialog.value = 'import';
+    },
+    crossProbe: () => { probeRequest.value = { kind: 'v', at: [57, 4], label: 'V(R3 top)', t: Date.now() }; },
+    // morning screenshot helpers (tools/ui-audit/morning.mjs)
+    openExamplePath: async (file: string) => { await openExample({ path: 'examples/' + file, name: file, category: '', description: '' }, true); },
+    openDocJson: (json: unknown, name: string) => openDoc(json as object, name, { newTab: false }),
+    warm: (seconds: number, run = true) => {
+      sim.pause();
+      const t0 = performance.now();
+      while (S.time.peek() < seconds && performance.now() - t0 < 12000) S.step(500);
+      if (run) sim.play();
+      return S.time.peek();
+    },
+    dock: (tab: 'none' | 'logic' | 'console' | 'diagnostics' | 'activity') => { dockExtra.value = tab; },
+    setAnalysisParam: (k: AnalysisKind, key: string, v: string) => setAnalysisParam(k, key, v),
+    firstPartOfType: (types: string[]) => C.doc.peek().parts.find(p => types.includes(p.type))?.id ?? null,
+    patchCode: (id: string, after: string, insert: string, initAdd: string) => {
+      const p = C.doc.peek().parts.find(x => x.id === id);
+      const code = typeof p?.p?.code === 'string' ? p.p.code as string : '';
+      if (!code.includes(after)) return false;
+      let c = code.replace(after, after + insert);
+      if (initAdd) c = c.replace(/fn init\(s\) \{/, m => m + initAdd);
+      C.applyOps({ op: 'set', id, key: 'code', value: c }, 'user', { summary: `Added log() to ${id}` });
+      return true;
+    },
+    clickDiag: () => {
+      const d = diags.peek().find(x => x.severity === 'error') ?? diags.peek()[0];
+      if (!d) return null;
+      editor.highlight(d.parts, d.at);
+      document.querySelectorAll('.diag-row')[diags.peek().indexOf(d)]?.classList.add('on');
+      return d.code;
+    },
+    aiOps: async () => {
+      const ai = 'ai:demo';
+      const step = (ms: number) => new Promise(r => setTimeout(r, ms));
+      C.select(['RL'], ai); C.moveAiCursor('demo', [36, 10], 'Selecting RL');
+      await step(300);
+      C.applyOps({ op: 'set', id: 'RL', key: 'r', value: 330 }, ai, { summary: 'Set RL to 330 Ω to reduce the load current' });
+      await step(300);
+      C.applyOps({ op: 'set', id: 'C1', key: 'c', value: 0.001 }, ai, { summary: 'Raised C1 to 1000 µF to cut the ripple on V rect' });
+      await step(300);
+      C.applyOps({ op: 'add', part: { type: 'res', id: 'R9', pins: [[44, 20], [48, 20]], p: { r: 1000 } } }, ai, { summary: 'Added R9 as a bleeder resistor' });
+      C.moveAiCursor('demo', [46, 20], 'Adding a bleeder resistor across C2');
+    },
+    sheetDemo: async () => {
+      C.select(['C2', 'R3', 'LED1', 'R2']);
+      const id = C.createSubcircuitFromSelection('Output stage');
+      if (id) await C.openSheet(id);
+      return id;
+    },
+    showImport: (name: string, doc: unknown, report: Record<string, unknown>) => {
+      openDoc(doc as object, name.replace(/\.[^.]+$/, '') + '.bsc', { newTab: true });
+      importReport.value = { file: name, report };
       dialog.value = 'import';
     },
     presence: () => { agentPresence.value = { name: 'claude', action: 'Raising C1 to 1000 µF to cut the ripple on V rect' }; },

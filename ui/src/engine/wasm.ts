@@ -119,6 +119,18 @@ export class WasmEngine implements LiveEngine {
     this.zero = d.parts.map(p => p.pins.map(() => 0));
   }
 
+  /** frame().extra per part (engine part order or keyed by id) -> keyed by part id */
+  private mapExtra(x: any): Record<string, Record<string, number>> | undefined {
+    if (!x) return undefined;
+    if (Array.isArray(x)) {
+      const out: Record<string, Record<string, number>> = {};
+      const d = this.doc;
+      if (d) d.parts.forEach((p, i) => { const k = this.map[i]; if (k >= 0 && x[k]) out[p.id] = { ...x[k] }; });
+      return out;
+    }
+    return JSON.parse(JSON.stringify(x));
+  }
+
   private pull() {
     if (!this.eng) return;
     const f = this.eng.frame();
@@ -128,12 +140,13 @@ export class WasmEngine implements LiveEngine {
     const off: ArrayLike<number> = f.pinOffsets || [];
     const pinI = this.map.map((k, i) => {
       if (k < 0) return this.zero[i];
-      if (per) return per[k] || this.zero[i];
+      // the engine refills the same arrays every call: keep copies
+      if (per) return per[k] ? Float64Array.from(per[k]) : this.zero[i];
       if (off[k] === undefined) return this.zero[i];
       const a = off[k], b = off[k + 1] ?? a;
       return (flat as any).subarray ? (flat as Float64Array).subarray(a, b) : Array.prototype.slice.call(flat, a, b);
     });
-    this._frame = { t: f.t ?? 0, nodeV: f.nodeV || [], pinI, netOfPoint: this.net };
+    this._frame = { t: f.t ?? 0, nodeV: f.nodeV ? Float64Array.from(f.nodeV) : [], pinI, netOfPoint: this.net, extra: f.extra ? this.mapExtra(f.extra) : undefined };
     if (typeof f.dt === 'number' && f.dt > 0) this._dt = f.dt;
     if (typeof f.iters === 'number') this.iters = f.iters;
   }
@@ -203,6 +216,12 @@ export class WasmEngine implements LiveEngine {
     if (!this.eng || typeof this.eng.takeDigital !== 'function') return { t: [], ch: [], value: [] };
     const r = this.eng.takeDigital();
     return r && r.t ? r : { t: [], ch: [], value: [] };
+  }
+  /** Console lines (ctrl log() / print) since the last call, drained. [] when the pkg has no takeLogs. */
+  takeLogs(): { t: number; part: string; text: string }[] {
+    if (!this.eng || typeof this.eng.takeLogs !== 'function') return [];
+    const r = this.eng.takeLogs();
+    return Array.isArray(r) ? r.map((x: any) => ({ t: Number(x.t), part: String(x.part ?? ''), text: String(x.text ?? '') })) : [];
   }
   /** True when the loaded pkg exports the digital channel API. */
   hasDigital() { return !!this.eng && typeof this.eng.digitalChannels === 'function' && typeof this.eng.takeDigital === 'function'; }

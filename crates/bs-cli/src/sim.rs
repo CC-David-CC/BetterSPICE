@@ -24,6 +24,90 @@ pub fn simulate(json: &str, analysis: &str, params: &Value) -> Result<Value, Vec
     imp::simulate(json, analysis, params)
 }
 
+/// Validate a `.bsc` file from disk, resolving its child sheet files (`bs_engine::load_path`).
+pub fn validate_path(path: &std::path::Path) -> Vec<DiagJson> {
+    match std::fs::read_to_string(path) {
+        Err(e) => vec![DiagJson::error("E_FILE", format!("Cannot read {}: {e}.", path.display()), "Check the path.")],
+        Ok(t) => {
+            let d = validate(&t);
+            if d.iter().any(|x| x.code == "E_PARSE") {
+                return d;
+            }
+            #[cfg(feature = "engine")]
+            {
+                imp::validate_path(path)
+            }
+            #[cfg(not(feature = "engine"))]
+            {
+                d
+            }
+        }
+    }
+}
+
+/// `simulate` for an in-memory document saved at `path` (sheet files resolve next to it); falls back
+/// to `simulate` when there is no path.
+pub fn simulate_in(json: &str, path: Option<&std::path::Path>, analysis: &str, params: &Value) -> Result<Value, Vec<DiagJson>> {
+    #[cfg(feature = "engine")]
+    {
+        if let Some(base) = path.and_then(|p| p.parent()) {
+            let c = imp::load_in(json, base)?;
+            return imp::simulate_circuit(&c, analysis, params);
+        }
+    }
+    let _ = path;
+    simulate(json, analysis, params)
+}
+
+/// `validate` for an in-memory document saved at `path` (sheet files resolve next to it).
+pub fn validate_in(json: &str, path: Option<&std::path::Path>) -> Vec<DiagJson> {
+    #[cfg(feature = "engine")]
+    {
+        if let Some(base) = path.and_then(|p| p.parent()) {
+            if serde_json::from_str::<Value>(json).is_ok() {
+                return match imp::load_in(json, base) {
+                    Ok(c) => imp::conv(bs_engine::validate(&c)),
+                    Err(d) => d,
+                };
+            }
+        }
+    }
+    let _ = path;
+    validate(json)
+}
+
+/// `simulate` for a file on disk (child sheets resolved).
+pub fn simulate_path(path: &std::path::Path, analysis: &str, params: &Value) -> Result<Value, Vec<DiagJson>> {
+    #[cfg(feature = "engine")]
+    {
+        imp::simulate_path(path, analysis, params)
+    }
+    #[cfg(not(feature = "engine"))]
+    {
+        let t = std::fs::read_to_string(path).map_err(|e| vec![DiagJson::error("E_FILE", format!("Cannot read {}: {e}.", path.display()), "Check the path.")])?;
+        imp::simulate(&t, analysis, params)
+    }
+}
+
+/// ngspice netlist of a `.bsc` file on disk (child sheets resolved).
+pub fn export_spice_path(path: &std::path::Path) -> Result<String, Vec<DiagJson>> {
+    #[cfg(feature = "spice-export")]
+    {
+        let c = bs_engine::load_path(path).map_err(imp::conv)?;
+        if c.parts.iter().any(|p| p.kind == "subckt" && p.str("model").map(|m| !m.is_empty()).unwrap_or(false)) {
+            let lib = bs_verify::vendor::default_library();
+            return bs_verify::vendor::export_with_vendor(&c, path.parent(), lib.as_deref(), None)
+                .map_err(|m| vec![DiagJson::error("E_MODEL", m, "Check the part's model / lib / pinmap, or convert the model file by hand.")]);
+        }
+        Ok(bs_engine::export::to_spice(&c))
+    }
+    #[cfg(not(feature = "spice-export"))]
+    {
+        let t = std::fs::read_to_string(path).map_err(|e| vec![DiagJson::error("E_FILE", format!("Cannot read {}: {e}.", path.display()), "Check the path.")])?;
+        export_spice(&t)
+    }
+}
+
 pub fn engine_available() -> bool {
     cfg!(feature = "engine")
 }
@@ -138,8 +222,35 @@ mod imp {
         Ok(v)
     }
 
+    pub fn validate_path(path: &std::path::Path) -> Vec<DiagJson> {
+        match e::load_path(path) {
+            Err(d) => conv(d),
+            Ok(c) => conv(e::validate(&c)),
+        }
+    }
+
     pub fn simulate(json: &str, analysis: &str, params: &Value) -> Result<Value, Vec<DiagJson>> {
         let c = e::load(json).map_err(conv)?;
+        simulate_circuit(&c, analysis, params)
+    }
+
+    /// In-memory document whose sheet `file` references resolve against `base`.
+    pub fn load_in(json: &str, base: &std::path::Path) -> Result<e::Circuit, Vec<DiagJson>> {
+        let mut f = e::circuit::parse_file(json).map_err(conv)?;
+        let d = e::hier::resolve_sheet_files(&mut f, base, 0);
+        if e::diag::has_errors(&d) {
+            return Err(conv(d));
+        }
+        e::from_file(f).map_err(conv)
+    }
+
+    pub fn simulate_path(path: &std::path::Path, analysis: &str, params: &Value) -> Result<Value, Vec<DiagJson>> {
+        let c = e::load_path(path).map_err(conv)?;
+        simulate_circuit(&c, analysis, params)
+    }
+
+    pub fn simulate_circuit(c: &e::Circuit, analysis: &str, params: &Value) -> Result<Value, Vec<DiagJson>> {
+        let c = c.clone();
         match analysis.to_ascii_lowercase().as_str() {
             "op" | "dc_op" => {
                 let r = e::analysis::op(&c).map_err(conv)?;

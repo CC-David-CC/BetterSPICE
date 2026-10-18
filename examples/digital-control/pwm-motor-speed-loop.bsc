@@ -3,13 +3,15 @@
   "name": "PWM motor speed loop (PI)",
   "category": "Digital control",
   "description": "The DC motor is RA + LA + back-EMF E1. Its mechanics are an RC: E2 turns the current (via RS) into torque/B, RM-CM give the inertia time constant J/B = 0.1 s, and the SPEED node reads ω/100. U1 runs a PI loop that steps the speed target between 400 and 800 rad/s every second.",
-  "sim": {"dt":2e-7,"speed":0.2,"vRange":12,"simulate":{"stop":3,"maxStep":0.000002}},
+  "sim": {"dt":0.00001,"speed":0.2,"vRange":12,"simulate":{"stop":3,"maxStep":0.00001}},
   "parts": [
     {"id":"V1","type":"vdc","pins":[[2,10],[2,14]],"p":{"v":12}},
     {"id":"RA","type":"res","pins":[[16,2],[16,5]],"p":{"r":1}},
     {"id":"LA","type":"ind","pins":[[16,5],[16,8]],"p":{"l":0.001}},
     {"id":"E1","type":"vcvs","pins":[[16,8],[16,12],[14,9],[14,11]],"p":{"gain":1}},
     {"id":"GND1","type":"gnd","pins":[[12,11]]},
+    {"id":"RSN","type":"res","pins":[[10,13],[10,17]],"p":{"r":10}},
+    {"id":"CSN","type":"cap","pins":[[10,18],[10,22]],"p":{"c":1e-7}},
     {"id":"DF","type":"diode","variant":"schottky","pins":[[16,14],[20,14]],"p":{"is":0.00003,"n":1.1,"rs":0.03,"bv":60,"cj0":1.1e-10}},
     {"id":"M1","type":"nmos","variant":"power","pins":[[16,14],[13,16],[16,18]],"p":{"vto":1.5,"kp":11.4,"lambda":0.01,"bodyDiode":1,"cgs":1.5e-9,"cgd":1.5e-10}},
     {"id":"RS","type":"res","pins":[[16,18],[16,22]],"p":{"r":0.1}},
@@ -23,15 +25,15 @@
     {"id":"RT","type":"res","pins":[[42,4],[42,8]],"p":{"r":300000}},
     {"id":"RB","type":"res","pins":[[42,8],[42,12]],"p":{"r":100000}},
     {"id":"GND6","type":"gnd","pins":[[42,12]]},
-    {"id":"U1","type":"ctrl","pins":[[30,16],[38,16],[34,19]],"p":{"inputs":1,"outputs":1,"fs":1000,"bits":12,"vref":3.3,"vhi":5,"code":"// PI speed loop. ain[0] = SPEED / 4 (RT 300 k, RB 100 k); SPEED volts = rad/s / 100.\n// out0 = 20 kHz PWM to the low-side switch M1.\nfn init(s) {\n    s.kp = 0.05;              // duty per (rad/s / 100) of error\n    s.ki = 0.8;               // duty per (rad/s / 100) per second\n    s.dt = 1.0 / 1000.0;\n    s.integ = 0.0;\n}\nfn step(s, t, ain) {\n    let target = if (t % 2.0) < 1.0 { 4.0 } else { 8.0 };   // 400 / 800 rad/s\n    let speed = ain[0] * 4.0;\n    let err = target - speed;\n    s.integ = clamp(s.integ + s.ki * err * s.dt, 0.0, 1.0);\n    let duty = clamp(s.integ + s.kp * err, 0.0, 0.98);\n    pwm(0, 20000.0, duty);\n}"}},
+    {"id":"U1","type":"ctrl","pins":[[30,16],[38,16],[34,19]],"p":{"inputs":1,"outputs":1,"fs":1000,"bits":12,"vref":3.3,"vhi":5,"code":"// PI speed loop. ain[0] = SPEED / 4 (RT 300 k, RB 100 k); SPEED volts = rad/s / 100.\n// out0 = 5 kHz PWM to the low-side switch M1.\nfn init(s) {\n    s.kp = 0.05;              // duty per (rad/s / 100) of error\n    s.ki = 0.8;               // duty per (rad/s / 100) per second\n    s.dt = 1.0 / 1000.0;\n    s.integ = 0.0;\n    s.n = 0;\n}\nfn step(s, t, ain) {\n    let target = if (t % 2.0) < 1.0 { 4.0 } else { 8.0 };   // 400 / 800 rad/s\n    let speed = ain[0] * 4.0;\n    let err = target - speed;\n    s.integ = clamp(s.integ + s.ki * err * s.dt, 0.0, 1.0);\n    let duty = clamp(s.integ + s.kp * err, 0.0, 0.98);\n    pwm(0, 5000.0, duty);\n    s.n += 1;\n    if s.n >= 100 { s.n = 0; log(\"target \" + target * 100.0 + \" rad/s  speed \" + speed * 100.0 + \" rad/s  duty \" + duty); }   // every 0.1 s\n}"}},
     {"id":"GND7","type":"gnd","pins":[[34,19]]}
   ],
   "wires": [
-    [2,2,2,10], [2,14,2,22], [2,2,16,2], [12,9,14,9], [12,11,14,11], [16,12,16,14],
-    [20,2,20,14], [16,2,20,2], [11,16,13,16], [16,18,18,18], [2,22,8,22], [8,22,16,22],
-    [26,5,28,5], [26,7,28,7], [26,7,26,9], [30,8,30,10], [30,4,32,4], [32,4,33,4],
-    [37,4,38,4], [38,4,42,4], [38,4,38,5], [38,9,38,10], [42,8,44,8], [28,16,30,16],
-    [38,16,40,16]
+    [2,2,2,10], [2,14,2,22], [2,2,16,2], [12,9,14,9], [12,11,14,11], [16,12,16,13],
+    [16,13,16,14], [10,13,16,13], [10,17,10,18], [20,2,20,14], [16,2,20,2], [11,16,13,16],
+    [16,18,18,18], [2,22,8,22], [8,22,10,22], [10,22,16,22], [26,5,28,5], [26,7,28,7],
+    [26,7,26,9], [30,8,30,10], [30,4,32,4], [32,4,33,4], [37,4,38,4], [38,4,42,4],
+    [38,4,38,5], [38,9,38,10], [42,8,44,8], [28,16,30,16], [38,16,40,16]
   ],
   "labels": [
     {"name":"SPEED","at":[12,9]},

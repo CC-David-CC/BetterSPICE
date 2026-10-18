@@ -19,6 +19,9 @@ pub struct ReportOptions {
     pub fft_probe: Option<String>,
     /// PNG of the schematic (from `bs_cli::render`); omitted when None.
     pub schematic_png: Option<Vec<u8>>,
+    /// SVG of the schematic exactly as the editor draws it (ui/src/editor exportSvg); preferred over
+    /// the PNG when given.
+    pub schematic_svg: Option<String>,
     /// Transient settings override (stop, max step).
     pub tran: Option<(f64, f64)>,
     /// AC settings override.
@@ -57,10 +60,16 @@ pub struct DeviceStatus {
     pub analyses_pass: usize,
     pub worst: String,
     pub date: String,
+    /// Approximate class: worst measured error against the reference (percent).
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub approx_pct: Option<f64>,
+    /// Approximate class: fixtures measured / total and the reference used.
+    #[serde(default, skip_serializing_if = "String::is_empty")]
+    pub approx_note: String,
 }
 
 /// Compact per-device status written by `bspice verify --html` next to the report.
-pub fn status_json(rs: &[crate::CircuitResult]) -> String {
+pub fn status_json(rs: &[crate::CircuitResult], approx: &[crate::approx::ApproxResult]) -> String {
     let sm = crate::summarize(rs);
     let date = now_utc();
     let v: Vec<DeviceStatus> = sm
@@ -80,15 +89,40 @@ pub fn status_json(rs: &[crate::CircuitResult]) -> String {
             if d.dc_max_v > 0.0 {
                 w.push(format!("dc {}", fmt(d.dc_max_v, "V")));
             }
-            DeviceStatus { device: d.device.clone(), class: d.class.clone(), circuits: d.circuits, analyses: d.analyses, analyses_pass: d.analyses_pass, worst: w.join(", "), date: date.clone() }
+            DeviceStatus {
+                device: d.device.clone(),
+                class: d.class.clone(),
+                circuits: d.circuits,
+                analyses: d.analyses,
+                analyses_pass: d.analyses_pass,
+                worst: w.join(", "),
+                date: date.clone(),
+                approx_pct: None,
+                approx_note: String::new(),
+            }
         })
         .collect();
+    let mut v = v;
+    for (dev, worst, ok, n) in crate::approx::by_device(approx) {
+        let refs: Vec<String> = approx.iter().filter(|r| r.device == dev && r.error.is_none()).map(|r| r.reference.clone()).collect();
+        v.push(DeviceStatus {
+            device: dev.clone(),
+            class: "approximate".into(),
+            circuits: n,
+            analyses: n,
+            analyses_pass: ok,
+            worst: format!("approximate ±{worst:.1} %"),
+            date: date.clone(),
+            approx_pct: if ok > 0 { Some(worst) } else { None },
+            approx_note: format!("{ok} / {n} fixtures measured; references: {}", refs.join("; ")),
+        });
+    }
     serde_json::to_string_pretty(&v).unwrap_or_default()
 }
 
 const BUILTIN_STATUS: &str = include_str!("../../../verification/status.json");
 
-fn load_status(o: &ReportOptions) -> Vec<DeviceStatus> {
+pub fn load_status(o: &ReportOptions) -> Vec<DeviceStatus> {
     if let Some(s) = &o.status_json {
         if let Ok(v) = serde_json::from_str(s) {
             return v;
@@ -110,6 +144,40 @@ fn load_status(o: &ReportOptions) -> Vec<DeviceStatus> {
         }
     }
     serde_json::from_str(BUILTIN_STATUS).unwrap_or_default()
+}
+
+/// Inline an SVG from the editor: only the `<svg>` element, no scripts, event handlers or external
+/// references (the report stays self-contained and inert). None when it is not an SVG.
+fn safe_svg(s: &str) -> Option<String> {
+    let start = s.find("<svg")?;
+    let end = s.rfind("</svg>")? + 6;
+    let mut v = s[start..end].to_string();
+    while let Some(a) = v.to_ascii_lowercase().find("<script") {
+        let b = v.to_ascii_lowercase()[a..].find("</script>").map(|k| a + k + 9).unwrap_or(v.len());
+        v.replace_range(a..b, "");
+    }
+    // drop on*= handlers and javascript: / external hrefs
+    let mut out = String::with_capacity(v.len());
+    let mut rest = v.as_str();
+    while let Some(k) = rest.find(" on") {
+        let (head, tail) = rest.split_at(k);
+        out.push_str(head);
+        let after = &tail[3..];
+        let is_handler = after.chars().take_while(|c| c.is_ascii_alphabetic()).count() > 0 && after.trim_start_matches(|c: char| c.is_ascii_alphabetic()).starts_with('=');
+        if is_handler {
+            let eq = after.find('=').unwrap_or(0);
+            let val = &after[eq + 1..];
+            let q = val.chars().next().unwrap_or(' ');
+            let skip = if q == '"' || q == '\'' { val[1..].find(q).map(|e| e + 2).unwrap_or(val.len()) } else { val.find(' ').unwrap_or(val.len()) };
+            rest = &val[skip..];
+        } else {
+            out.push_str(" on");
+            rest = after;
+        }
+    }
+    out.push_str(rest);
+    let out = out.replace("javascript:", "");
+    Some(out)
 }
 
 fn b64(data: &[u8]) -> String {
@@ -236,8 +304,12 @@ fn model_source(kind: &str, p: &serde_json::Map<String, Value>) -> String {
 /// Build the report. `file` names the circuit in messages and the header.
 pub fn build(json: &str, file: &str, o: &ReportOptions) -> Result<String, String> {
     let parsed = bs_engine::parse(json).map_err(|d| format!("{file} cannot be parsed: {}", d.iter().map(|x| x.message.clone()).collect::<Vec<_>>().join(" | ")))?;
-    let diags = bs_engine::validate(&parsed);
-    let c = parsed;
+    build_circuit(parsed, file, o)
+}
+
+/// Report of an already netlisted circuit (e.g. from `bs_engine::load_path`, child sheets resolved).
+pub fn build_circuit(c: Circuit, file: &str, o: &ReportOptions) -> Result<String, String> {
+    let diags = bs_engine::validate(&c);
     let has_err = diags.iter().any(|d| d.is_error());
     let (ev, nv) = crate::versions();
     let title = if c.file.name.is_empty() { file.to_string() } else { c.file.name.clone() };
@@ -257,7 +329,10 @@ pub fn build(json: &str, file: &str, o: &ReportOptions) -> Result<String, String
         c.nets.len()
     ));
 
-    if let Some(png) = &o.schematic_png {
+    if let Some(svg) = o.schematic_svg.as_ref().and_then(|s| safe_svg(s)) {
+        h.push_str("<h2>Schematic</h2>");
+        h.push_str(&format!("<div class=\"schsvg\">{svg}</div>"));
+    } else if let Some(png) = &o.schematic_png {
         h.push_str("<h2>Schematic</h2>");
         h.push_str(&format!("<img class=\"sch\" alt=\"schematic of {}\" src=\"data:image/png;base64,{}\">", esc(&title), b64(png)));
     }
@@ -528,13 +603,33 @@ pub fn build(json: &str, file: &str, o: &ReportOptions) -> Result<String, String
 
     // verification status of device classes used
     let status = load_status(o);
-    let mut kinds: Vec<String> = c.parts.iter().map(|p| p.kind.clone()).filter(|k| k != "gnd").collect();
+    // status key per part: "type:variant" (reg: "reg:<kind>") when the status has one, else the type
+    let key = |p: &bs_engine::Part| -> String {
+        let sub = if p.kind == "reg" { p.str("kind").map(str::to_string).or_else(|| Some("ldo".into())) } else { p.variant.clone() };
+        if let Some(v) = sub {
+            let k = format!("{}:{v}", p.kind);
+            if status.iter().any(|s| s.device == k) {
+                return k;
+            }
+        }
+        p.kind.clone()
+    };
+    let mut kinds: Vec<String> = c.parts.iter().filter(|p| p.kind != "gnd").map(key).collect();
     kinds.sort();
     kinds.dedup();
     h.push_str("<h2>Verification status of the devices used</h2><table><tr><th>device</th><th>class</th><th>status against ngspice</th><th>worst error in the suite</th><th>suite run</th></tr>");
     for k in &kinds {
         let st = status.iter().find(|s| &s.device == k);
         let (cls, txt, worst, date) = match st {
+            Some(s) if s.class == "approximate" => (
+                s.class.clone(),
+                match s.approx_pct {
+                    Some(p) => format!("<span class=\"warn\">approximate ±{p:.1} %</span> <span class=\"sub\">{}</span>", esc(&s.approx_note)),
+                    None => format!("<span class=\"warn\">not measured</span> <span class=\"sub\">{}</span>", esc(&s.approx_note)),
+                },
+                s.worst.clone(),
+                s.date.clone(),
+            ),
             Some(s) => (
                 s.class.clone(),
                 if s.analyses_pass == s.analyses {
@@ -562,6 +657,12 @@ pub fn build(json: &str, file: &str, o: &ReportOptions) -> Result<String, String
 
 #[cfg(test)]
 mod tests {
+    #[test]
+    fn svg_is_sanitised() {
+        let s = super::safe_svg(r#"<?xml?><svg onload="x()" width="10"><script>alert(1)</script><rect onclick='y' x="1"/></svg>"#).unwrap();
+        assert!(!s.contains("script") && !s.contains("onload") && !s.contains("onclick") && s.contains("<rect"), "{s}");
+    }
+
     #[test]
     fn base64() {
         assert_eq!(super::b64(b"Man"), "TWFu");

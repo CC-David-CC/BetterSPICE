@@ -1,0 +1,37 @@
+{
+  "bsc": 1,
+  "name": "Optocoupler isolated MOSFET switch",
+  "category": "Electromechanical",
+  "description": "A 5 V logic pulse drives the PC817 LED through R1 (about 11 mA). The phototransistor, on the 12 V side, pulls the MOSFET gate up through its emitter resistor RE and the 12 V LED load turns on, with no wire between the two sides other than the shared ground the simulator needs. Watch V gate follow V in with the opto’s few-µs delay.",
+  "sim": {"dt":0.000001,"speed":0.002,"vRange":12,"simulate":{"stop":0.004,"maxStep":0.000002}},
+  "parts": [
+    {"id":"VIN","type":"vpulse","pins":[[2,7],[2,11]],"p":{"v1":0,"v2":5,"delay":0.0002,"rise":1e-7,"fall":1e-7,"width":0.001,"period":0.002}},
+    {"id":"R1","type":"res","pins":[[3,7],[7,7]],"p":{"r":330}},
+    {"id":"U1","type":"opto","variant":"transistor","pins":[[7,7],[7,9],[13,7],[13,9]],"p":{"ctr":1,"vf":1.2}},
+    {"id":"GND1","type":"gnd","pins":[[5,13]]},
+    {"id":"RE","type":"res","pins":[[13,12],[13,16]],"p":{"r":10000}},
+    {"id":"M1","type":"nmos","variant":"power","pins":[[20,11],[17,13],[20,15]],"p":{"vto":1.5,"kp":11.4,"lambda":0.01,"bodyDiode":1,"cgs":1.5e-9,"cgd":1.5e-10}},
+    {"id":"RL","type":"res","pins":[[20,2],[20,6]],"p":{"r":1000}},
+    {"id":"D1","type":"led","pins":[[20,6],[20,10]],"p":{"color":"yellow"}},
+    {"id":"V12","type":"vdc","pins":[[30,8],[30,12]],"p":{"v":12}},
+    {"id":"GND2","type":"gnd","pins":[[25,17]]}
+  ],
+  "wires": [
+    [2,11,2,13], [2,13,5,13], [5,13,7,13], [2,7,3,7], [7,9,7,13], [13,2,13,7],
+    [13,2,20,2], [20,2,30,2], [13,9,13,11], [13,11,13,12], [13,16,13,17], [13,11,17,11],
+    [17,11,17,13], [20,15,20,17], [20,10,20,11], [30,2,30,8], [30,12,30,17], [13,17,20,17],
+    [20,17,25,17], [25,17,30,17]
+  ],
+  "labels": [
+    {"name":"VIN","at":[2,7]},
+    {"name":"GATE","at":[17,11]},
+    {"name":"DRAIN","at":[20,11]}
+  ],
+  "probes": [
+    {"label":"V in","kind":"v","at":[2,7]},
+    {"label":"V gate","kind":"v","at":[17,11]},
+    {"label":"V drain","kind":"v","at":[20,11]},
+    {"label":"I LED in","kind":"i","part":"U1","pin":0},
+    {"label":"I load","kind":"i","part":"D1"}
+  ]
+}

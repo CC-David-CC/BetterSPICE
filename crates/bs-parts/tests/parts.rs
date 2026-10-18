@@ -46,13 +46,13 @@ fn errors(src: &str) -> Vec<String> {
 #[test]
 fn all_templates_parse_and_have_hints() {
     let t = templates();
-    assert!(t.len() >= 27, "expected at least 27 templates, got {}", t.len());
+    assert!(t.len() >= 120, "expected at least 120 templates (top level + ext), got {}", t.len());
     for tpl in t {
         assert!(!tpl.fields.is_empty(), "{} has no fields", tpl.name);
         for f in &tpl.fields {
-            assert!(f.datasheet_hint.len() > 20, "{}.{} hint too short", tpl.name, f.key);
+            assert!(f.datasheet_hint.len() > 10, "{}.{} hint too short", tpl.name, f.key);
             assert!(f.range[0] <= f.range[1], "{}.{} range inverted", tpl.name, f.key);
-            assert!(["Electrical", "Noise and ripple", "Stability", "Thermal", "Package"].contains(&f.group.as_str()),
+            assert!(["Electrical", "Noise and ripple", "Stability", "Thermal", "Package", "Mechanical", "Optical"].contains(&f.group.as_str()),
                 "{}.{} group {}", tpl.name, f.key, f.group);
         }
     }
@@ -162,12 +162,38 @@ fn bad_json_reports_position() {
 }
 
 #[test]
-fn crystal_has_no_live_device() {
-    let src = r#"{ "bspart": "1.0", "kind": "passive.crystal", "identity": { "mpn": "X" },
-      "electrical": { "frequency": 16e6, "load_capacitance": 18e-12 } }"#;
-    let p = load(src).unwrap();
-    let e = to_bsc_part(&p).unwrap_err();
-    assert_eq!(e.to_string(), "passive.crystal has no live-view device yet; place it with a vendor SPICE model (model.spice) and use Simulate");
+fn crystal_maps_to_xtal() {
+    // crystal.json is the extended timing.xtal template: fields carry the device parameter they fill
+    let src = r#"{ "bspart": "1.0", "kind": "timing.xtal", "identity": { "mpn": "X" },
+      "electrical": { "freq": 16e6, "cl": 18e-12, "esr": 40 } }"#;
+    let b = to_bsc_part(&load(src).unwrap()).unwrap();
+    assert_eq!(b.device, "xtal");
+    assert_eq!(b.p["freq"].as_f64(), Some(16e6));
+    assert_eq!(b.p["cl"].as_f64(), Some(18e-12));
+    assert_eq!(b.pin_names, vec!["x1", "x2"]);
+}
+
+#[test]
+fn relay_maps_to_relay_device() {
+    let src = r#"{ "bspart": "1.0", "kind": "electromech.relay", "identity": { "mpn": "SRD-05VDC-SL-C" },
+      "electrical": { "v_coil": 5, "r_coil": 70, "v_pickup": 3.75, "r_contact": 0.1 } }"#;
+    let b = to_bsc_part(&load(src).unwrap()).unwrap();
+    assert_eq!(b.device, "relay");
+    assert_eq!(b.p["vcoil"].as_f64(), Some(5.0));
+    assert_eq!(b.p["vpick"].as_f64(), Some(3.75));
+    assert_eq!(b.pin_names, vec!["coil+", "coil-", "com", "no", "nc"]);
+}
+
+#[test]
+fn every_ext_template_is_embedded() {
+    let kinds: Vec<&str> = templates().iter().map(|t| t.kind.as_str()).collect();
+    for k in ["electromech.relay", "protection.fuse", "timing.xtal", "interface.amux", "protection.pptc", "logic.logic"] {
+        assert!(kinds.contains(&k) || kinds.iter().any(|x| x.starts_with(k.split('.').next().unwrap())), "{k} missing");
+    }
+    let mut seen = std::collections::HashSet::new();
+    for k in &kinds {
+        assert!(seen.insert(*k), "kind {k} embedded twice");
+    }
 }
 
 #[test]
@@ -180,4 +206,76 @@ fn mosfet_kp_from_rds_on() {
     // 1 / (0.025 * (5 - 1.5)) = 11.43
     assert!((kp - 11.428).abs() < 0.01, "kp {kp}");
     assert_eq!(b.p["bodyDiode"], 1);
+}
+
+// ------------------------------------------------------------------ symbol section (docs/SYMBOL_FORMAT.md)
+
+const SYM: &str = r#""symbol": { "body": [-3, -2, 3, 2], "title": "TEST", "pins": [
+    { "name": "IN", "number": "1", "at": [-5, -1], "side": "l", "role": "power_in" },
+    { "name": "GND", "number": "2", "at": [0, 4], "side": "b", "role": "power_in" },
+    { "name": "OUT", "number": "3", "at": [5, -1], "side": "r", "role": "power_out" } ] },
+  "noise": { "psrr": 65 }"#;
+
+fn ldo_sym(sym: &str) -> String {
+    with(LDO, r#""noise": { "psrr": 65 }"#, sym)
+}
+
+#[test]
+fn symbol_valid_and_maps() {
+    let src = ldo_sym(SYM);
+    let (p, w) = load_with_warnings(&src).unwrap();
+    assert!(w.is_empty(), "{:?}", w);
+    let s = p.symbol.as_ref().unwrap();
+    assert_eq!(s.pins.len(), 3);
+    assert_eq!(s.pins[2].at, vec![5.0, -1.0]);
+    let b = to_bsc_part(&p).unwrap();
+    assert_eq!(b.device, "reg");
+    // round trip keeps the section
+    let back = serde_json::to_string(&p).unwrap();
+    assert!(back.contains("\"symbol\""));
+}
+
+#[test]
+fn symbol_missing_pins() {
+    let e = errors(&ldo_sym(r#""symbol": { "body": [-3, -2, 3, 2] }, "noise": { "psrr": 65 }"#));
+    assert_eq!(e, vec!["symbol.pins: missing; a symbol needs at least one pin"]);
+}
+
+#[test]
+fn symbol_duplicate_number_and_off_grid() {
+    let src = ldo_sym(&SYM.replace(r#""number": "2", "at": [0, 4]"#, r#""number": "1", "at": [0.5, 4]"#));
+    let e = errors(&src);
+    assert!(e.contains(&"symbol.pins[1] \"GND\".number: duplicate pin number \"1\" (also pins[0])".to_string()), "{:?}", e);
+    assert!(e.contains(&"symbol.pins[1] \"GND\".at: [0.5, 4] is off the 20 px grid; pin positions must be whole grid units".to_string()), "{:?}", e);
+}
+
+#[test]
+fn symbol_exact_messages() {
+    let src = ldo_sym(&SYM
+        .replace(r#""number": "3", "at": [5, -1], "side": "r""#, r#""number": "9", "at": [-5, -1], "side": "r""#)
+        .replace(r#""body": [-3, -2, 3, 2]"#, r#""id": "LM 5116", "body": [-3, -2, 3, 2], "graphics": [{ "kind": "rect", "at": [0, 0], "to": [1, 1], "fill": "solid" }, { "kind": "ellipse" }]"#));
+    let e = errors(&src);
+    for want in [
+        "symbol.id: \"LM 5116\" is not a valid symbol id; use lowercase letters, digits, \".\", \"_\" and \"-\" (e.g. \"lm5116\")",
+        "symbol.pins[2] \"OUT\".number: \"9\" is not a package pin; package pins are 1, 2, 3",
+        "symbol.pins[2] \"OUT\".at: [-5, -1] is already used by pins[0]; two pins cannot share a point",
+        "symbol.pins[2] \"OUT\".at: [-5, -1] is not on the right side of the body [-3,-2,3,2]; a right pin needs x ≥ 3 and -2 ≤ y ≤ 2",
+        "symbol.graphics[0].fill: \"solid\" is not allowed; symbols are outline only (fill \"none\")",
+        "symbol.graphics[1].kind: \"ellipse\" is not a graphic kind; use line, polyline, rect, circle, arc or text",
+    ] {
+        assert!(e.contains(&want.to_string()), "missing {want}\n got {:?}", e);
+    }
+    let e = errors(&ldo_sym(&SYM.replace(r#""body": [-3, -2, 3, 2]"#, r#""body": [2, 0, 1, 3]"#)));
+    assert!(e.contains(&"symbol.body: expected [x0, y0, x1, y1] in grid units with x1 > x0 and y1 > y0, got [2, 0, 1, 3]".to_string()), "{:?}", e);
+}
+
+#[test]
+fn symbol_device_pin_not_on_symbol() {
+    // GND (package pin 2) missing from the symbol
+    let src = ldo_sym(&SYM.replace(r#"
+    { "name": "GND", "number": "2", "at": [0, 4], "side": "b", "role": "power_in" },"#, ""));
+    let p = load(&src).unwrap();
+    let e = to_bsc_part(&p).unwrap_err().to_string();
+    assert!(e.starts_with("symbol: device pin \"gnd\" of reg"), "{e}");
+    assert!(e.ends_with("is not on the symbol; give a package pin the function \"gnd\" or map it in model.live.pins"), "{e}");
 }

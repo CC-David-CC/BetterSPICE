@@ -50,7 +50,8 @@ pre{background:var(--surface);border:1px solid var(--rule);border-radius:2px;pad
 font-family:"JetBrains Mono",Consolas,monospace;color:var(--text)}
 details summary{cursor:pointer;color:var(--muted)}
 a{color:var(--accent-text)}
-img.sch{max-width:100%;border:1px solid var(--rule);border-radius:2px;background:#0D0D0D}
+div.schsvg svg{max-width:100%;height:auto;border:1px solid var(--rule);border-radius:2px}
+img.sch{max-width:100%;border:1px solid var(--rule);border-radius:2px}
 .kv{display:grid;grid-template-columns:max-content 1fr;gap:2px 18px}
 .kv div:nth-child(odd){color:var(--muted)}
 @media print{
@@ -172,6 +173,43 @@ pub fn signal_plots(kind: &str, s: &SignalResult) -> String {
 
 /// Full verification report.
 pub fn verify_report(rs: &[CircuitResult], title: &str) -> String {
+    verify_report_with(rs, &[], title)
+}
+
+/// Approximate-class section: every fixture's metrics against its reference.
+pub fn approx_section(ap: &[crate::approx::ApproxResult]) -> String {
+    let mut h = String::from("<h2 id=\"approximate\">Approximate class</h2><p>Behavioural blocks are not expected to match ngspice point by point. Each block runs in a small circuit and the figures a designer reads off it are compared with a reference: a vendor model run in ngspice, a transistor-level circuit run in ngspice, or a closed form. The error is shown as \"approximate ±x %\" in the inspector and in reports.</p>");
+    h.push_str("<table><tr><th>device</th><th>worst error</th><th>fixtures measured</th></tr>");
+    for (d, w, ok, n) in crate::approx::by_device(ap) {
+        h.push_str(&format!("<tr><td>{}</td><td class=\"n\">{}</td><td class=\"n\">{ok} / {n}</td></tr>", esc(&d), if ok > 0 { format!("approximate ±{w:.1} %") } else { "–".into() }));
+    }
+    h.push_str("</table><table><tr><th>fixture</th><th>reference</th><th>metric</th><th class=\"n\">ours</th><th class=\"n\">reference</th><th class=\"n\">error</th></tr>");
+    for r in ap {
+        if let Some(e) = &r.error {
+            h.push_str(&format!("<tr><td>{}</td><td class=\"sub\">{}</td><td colspan=\"4\" class=\"warn\">{}</td></tr>", esc(&r.name), esc(&r.reference), esc(e)));
+            continue;
+        }
+        for (k, m) in r.metrics.iter().enumerate() {
+            let (o, rf, e) = match &m.error {
+                Some(err) => ("–".to_string(), "–".to_string(), esc(err)),
+                None => (crate::approx::fmt_metric(m.ours, &m.unit), crate::approx::fmt_metric(m.reference, &m.unit), format!("{:.2} %", m.err_pct)),
+            };
+            h.push_str(&format!(
+                "<tr><td>{}</td><td class=\"sub\">{}</td><td>{}</td><td class=\"n\">{}</td><td class=\"n\">{}</td><td class=\"n\">{}</td></tr>",
+                if k == 0 { esc(&r.name) } else { String::new() },
+                if k == 0 { esc(&r.reference) } else { String::new() },
+                esc(&m.label),
+                esc(&o),
+                esc(&rf),
+                e
+            ));
+        }
+    }
+    h.push_str("</table>");
+    h
+}
+
+pub fn verify_report_with(rs: &[CircuitResult], approx: &[crate::approx::ApproxResult], title: &str) -> String {
     let sm = summarize(rs);
     let (ev, nv) = crate::versions();
     let mut h = page_head(title);
@@ -224,8 +262,15 @@ pub fn verify_report(rs: &[CircuitResult], title: &str) -> String {
     h.push_str("</table>");
 
     h.push_str("<h3>Results</h3><table><tr><th>circuit</th><th>analysis</th><th>worst signal</th><th class=\"n\">max err</th><th class=\"n\">tolerance</th><th class=\"n\">signals</th><th>result</th></tr>");
-    for r in rs {
+    for r in rs.iter().filter(|r| r.skipped.is_none()) {
         let a_id = anchor(&r.file);
+        if let Some(a) = r.approximate {
+            h.push_str(&format!(
+                "<tr><td><a href=\"#{a_id}\">{}</a></td><td>all</td><td colspan=\"4\">vendor model (ngspice) vs behavioural equivalent</td><td><span class=\"warn\">APPROX ±{a:.1} %</span></td></tr>",
+                esc(&stem(&r.file))
+            ));
+            continue;
+        }
         if let Some(e) = &r.error {
             h.push_str(&format!("<tr><td><a href=\"#{a_id}\">{}</a></td><td>–</td><td colspan=\"4\">{}</td><td>{}</td></tr>", esc(&stem(&r.file)), esc(e), pf(false)));
             continue;
@@ -263,8 +308,26 @@ pub fn verify_report(rs: &[CircuitResult], title: &str) -> String {
     }
     h.push_str("</table>");
 
-    for r in rs {
-        h.push_str(&format!("<h2 id=\"{}\">{} <span class=\"sub\">{}</span> {}</h2>", anchor(&r.file), esc(&r.name), esc(&stem(&r.file)), pf(r.pass)));
+    if !approx.is_empty() {
+        h.push_str(&approx_section(approx));
+    }
+    let skipped: Vec<&CircuitResult> = rs.iter().filter(|r| r.skipped.is_some()).collect();
+    if !skipped.is_empty() {
+        h.push_str("<h3>Skipped</h3><table><tr><th>circuit</th><th>reason</th></tr>");
+        for r in &skipped {
+            h.push_str(&format!("<tr><td>{}</td><td class=\"sub\">{}</td></tr>", esc(&stem(&r.file)), esc(r.skipped.as_deref().unwrap_or(""))));
+        }
+        h.push_str("</table>");
+    }
+    for r in rs.iter().filter(|r| r.skipped.is_none()) {
+        let badge = match r.approximate {
+            Some(a) => format!("<span class=\"warn\">APPROX ±{a:.1} %</span>"),
+            None => pf(r.pass).to_string(),
+        };
+        h.push_str(&format!("<h2 id=\"{}\">{} <span class=\"sub\">{}</span> {}</h2>", anchor(&r.file), esc(&r.name), esc(&stem(&r.file)), badge));
+        if r.approximate.is_some() {
+            h.push_str("<p class=\"sub\">Vendor subcircuit: ngspice runs the vendor model, bs-engine runs its behavioural equivalent (equiv). The tables below show how far the equivalent is from the vendor model; this is not a pass / fail comparison.</p>");
+        }
         if !r.note.is_empty() {
             h.push_str(&format!("<p>{}</p>", esc(&r.note)));
         }

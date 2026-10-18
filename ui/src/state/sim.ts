@@ -7,8 +7,9 @@ import { wireCurrents, buildTopology } from '../engine/topology';
 import { JsEngine } from '../engine/js/JsEngine';
 import { WasmEngine, wasmAvailable, loadWasmModule } from '../engine/wasm';
 import { doc, root, sheetPath, docDiags, topology, onChange, applyOps, type Author } from './circuit';
-import { flatten, hasSheets, pathPrefix, type FlatResult } from '../editor/flatten';
+import { flatten, hasSheets, pathPrefix, withAuxLabels, type FlatResult } from '../editor/flatten';
 import { digitalReset, digitalRecord, digitalTick } from '../logic/digital';
+import { pushConsole } from './ui';
 
 export interface LiveFrame extends Frame {
   /** wire currents, index = doc.wires index, positive from end a to end b */
@@ -77,7 +78,7 @@ function engineInput(r: BscDoc): BscDoc {
     flat = flatten(r);
     flatIndex = new Map(flat.doc.parts.map((p, i) => [p.id, i]));
     engineDoc = flat.doc;
-  } else { flat = null; engineDoc = r; }
+  } else { flat = null; engineDoc = withAuxLabels(r); }
   return engineDoc;
 }
 
@@ -168,6 +169,7 @@ function loadEngine(r: BscDoc) {
     engineName.value = engine.name as 'js' | 'wasm';
     engineDiags.value = ed;
     loadDiags.value = ld;
+    scriptDiagsToConsole(ld);
     runDiags.value = [];
     halted.value = !engine.runnable();
     dt.value = engine.dt();
@@ -179,14 +181,46 @@ function loadEngine(r: BscDoc) {
   publishFrame(true);
 }
 
+/** Engine edits slower than this (ms) switch to coalesced edits. */
+const SLOW_EDIT_MS = 150;
+let lastEditMs = 0;
+let pendingEdit: { doc: BscDoc; timer: ReturnType<typeof setTimeout> } | null = null;
+/** True while a coalesced engine edit is waiting (the frame is cleared so stale currents are never drawn). */
+export const editPending = signal(false);
+function runEdit(d: BscDoc) {
+  const t0 = performance.now();
+  editEngine(d);
+  syncProbes(engineDoc);
+  lastEditMs = performance.now() - t0;
+}
+function scheduleEdit(d: BscDoc) {
+  if (pendingEdit) clearTimeout(pendingEdit.timer);
+  pendingEdit = { doc: d, timer: setTimeout(flushEdit, 250) };
+  if (!editPending.peek()) batch(() => { editPending.value = true; frame.value = null; });
+}
+/** Apply a coalesced engine edit now (also called before anything that needs the engine in step with the document). */
+export function flushEdit() {
+  if (!pendingEdit) return;
+  const { doc: d, timer } = pendingEdit;
+  clearTimeout(timer);
+  pendingEdit = null;
+  runEdit(root.peek() === d ? d : root.peek());
+  editPending.value = false;
+}
+
 function editEngine(r: BscDoc) {
+  // running on the JS fallback because WASM could not run an earlier version (e.g. no ground yet): try WASM again
+  if (preferred === 'wasm' && wasmMod && engine.name !== 'wasm') { loadEngine(r); return; }
   const ld = engine.edit(engineInput(r));
+  // the edit made the circuit impossible for WASM: reload, which falls back to JS when JS can run it (and says why)
+  if (engine.name === 'wasm' && ld.some(x => x.severity === 'error')) { loadEngine(r); return; }
   // an edit may fix earlier runtime errors: keep only runtime warnings
   runDiags.value = runDiags.peek().filter(x => x.severity === 'warning');
   // while paused, one timestep refreshes pin currents so readouts are not stale
-  if (!running.peek() && engine.runnable()) { const rr = engine.advance(engine.dt(), 50); if (rr.diags.length) runDiags.value = [...runDiags.peek(), ...rr.diags]; }
+  if (!running.peek() && engine.runnable()) { const rr = engine.advance(engine.dt(), 50); drainConsole(); scriptDiagsToConsole(rr.diags); if (rr.diags.length) runDiags.value = [...runDiags.peek(), ...rr.diags]; }
   batch(() => {
     loadDiags.value = ld;
+    scriptDiagsToConsole(ld);
     halted.value = !engine.runnable();
     dt.value = engine.dt();
   });
@@ -250,6 +284,7 @@ export function toggle() { running.value = !running.peek(); }
 /** Advance n timesteps while paused. */
 export function step(n = 50) {
   running.value = false;
+  flushEdit();
   if (!engine.runnable()) return;
   const rep = engine.advance(n * engine.dt(), 200);
   handleReport(rep.diags, rep.halted);
@@ -278,6 +313,8 @@ export function setParam(id: string, key: string, value: unknown, author: Author
 export function reportFps(v: number) { fps.value = v; }
 
 function handleReport(nd: Diag[], halt?: boolean) {
+  drainConsole();
+  scriptDiagsToConsole(nd);
   if (nd.length) runDiags.value = [...runDiags.peek(), ...nd].slice(-50);
   if (halt) halted.value = true;
 }
@@ -286,15 +323,45 @@ function bumpTraces() {
   traces.value = { ...t, version: t.version + 1 };
 }
 
+/* ------------------------------------------------------------ console (ctrl print / log, script errors) */
+/** Most lines pushed per drain; a chatty controller (log every step) would otherwise flood the Console panel. */
+const CONSOLE_MAX_PER_DRAIN = 200;
+/** Move the engine's ctrl log() / print lines to the Console panel (AG3, ui.ts pushConsole). */
+export function drainConsole() {
+  const take = (engine as any).takeLogs as (() => { t: number; part: string; text: string }[]) | undefined;
+  if (typeof take !== 'function') return;
+  let logs: { t: number; part: string; text: string }[];
+  try { logs = take.call(engine) || []; } catch (e) { console.error('takeLogs failed', e); return; }
+  if (!logs.length) return;
+  if (logs.length > CONSOLE_MAX_PER_DRAIN) {
+    const dropped = logs.length - CONSOLE_MAX_PER_DRAIN;
+    pushConsole(String(logs[0].part), `… ${dropped} earlier console lines in this frame were dropped (more than ${CONSOLE_MAX_PER_DRAIN} per frame)`, 'log', logs[0].t);
+    logs = logs.slice(-CONSOLE_MAX_PER_DRAIN);
+  }
+  for (const l of logs) pushConsole(String(l.part), String(l.text), 'log', typeof l.t === 'number' ? l.t : undefined);
+}
+/** Script errors (E_SCRIPT: ctrl compile / runtime errors) also go to the Console panel as errors. */
+function scriptDiagsToConsole(ds: Diag[]) {
+  for (const d of ds) if (d.code === 'E_SCRIPT') pushConsole(d.parts[0] || 'ctrl', d.message, 'error', d.time ?? undefined);
+}
+
 /* ------------------------------------------------------------ document follow */
 onChange(e => {
   const d = e.root;
   if (e.kind === 'load') {
+    if (pendingEdit) { clearTimeout(pendingEdit.timer); pendingEdit = null; editPending.value = false; }
+    lastEditMs = 0;
     batch(() => { if (d.sim.speed) setSpeed(d.sim.speed); });
     loadEngine(d);
     return;
   }
-  if (e.kind === 'topology') { editEngine(d); syncProbes(engineDoc); return; }
+  if (e.kind === 'topology') {
+    // big documents: an engine edit can take a second; rapid edits (drags, nudges, AI batches) are coalesced into
+    // one edit after a short quiet time instead of freezing the canvas once per edit
+    if (lastEditMs > SLOW_EDIT_MS) { scheduleEdit(d); return; }
+    runEdit(d);
+    return;
+  }
   if (e.kind === 'params') {
     let bad: Diag | null = null;
     const prefix = flat ? pathPrefix(e.path) : '';
@@ -327,6 +394,7 @@ export const tickMs = signal(0);
 let tickAvg = 0, tickPub = 0;
 function tick(now: number) {
   const tStart = performance.now();
+  if (pendingEdit) { last = now; requestAnimationFrame(tick); return; }
   const dtw = Math.min(0.05, Math.max(0, (now - last) / 1000));
   last = now;
   if (running.peek() && engine.runnable()) {

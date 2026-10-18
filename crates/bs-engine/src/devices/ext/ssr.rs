@@ -133,7 +133,8 @@ impl Triac {
     /// A discrete change is due at solution x with trigger `cmd`.
     pub fn event(&self, x: &[f64], t: f64, cmd: bool) -> bool {
         if self.on() {
-            !cmd && self.current_at(x, t).abs() < self.ih
+            // a firing completes its turn-on before the holding current is judged
+            !cmd && !self.edge.moving(t) && self.current_at(x, t).abs() < self.ih
         } else {
             cmd && self.can_fire(x)
         }
@@ -141,7 +142,7 @@ impl Triac {
     /// Update at an accepted point. True = state changed.
     pub fn accept(&mut self, x: &[f64], t: f64, cmd: bool, dc: bool) -> bool {
         let fire = !self.on() && cmd && (dc || self.can_fire(x));
-        let quench = self.on() && !cmd && (dc || self.current_at(x, t).abs() < self.ih);
+        let quench = self.on() && !cmd && (dc || (!self.edge.moving(t) && self.current_at(x, t).abs() < self.ih));
         self.t_acc = t;
         if fire || quench {
             let v = if fire { 1.0 } else { 0.0 };
@@ -357,6 +358,9 @@ impl Device for Ssr {
         out[1] = -il;
         out[2] = io;
         out[3] = -io;
+    }
+    fn readouts(&self, x: &[f64], out: &mut Vec<(&'static str, f64)>) {
+        out.push(("state", self.ui_state(x)));
     }
     fn ui_state(&self, _x: &[f64]) -> f64 {
         let on = match &self.out {

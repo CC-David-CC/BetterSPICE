@@ -13,6 +13,8 @@ use std::fmt;
 
 mod templates;
 pub mod quick;
+pub mod symbol;
+pub use symbol::{validate_symbol, SymPin, Symbol};
 pub use quick::{basic_defaults, quick_model, QuickDiag, QuickModel, QUICK_KINDS};
 pub use templates::{template_for_kind, template_names, templates, Curve as TemplateCurve, Field, Template};
 
@@ -254,6 +256,9 @@ pub struct Part {
     pub model: Option<Model>,
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub provenance: Option<Provenance>,
+    /// Custom schematic symbol (docs/SYMBOL_FORMAT.md §7); absent = the device's built-in symbol.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub symbol: Option<Symbol>,
     /// Unknown top-level keys, kept on save.
     #[serde(flatten)]
     pub extra: Map<String, Value>,
@@ -524,6 +529,10 @@ pub fn validate(part: &Part) -> Vec<Issue> {
             }
         }
     }
+    if let Some(sym) = &part.symbol {
+        let pk: Vec<String> = part.package.pins.iter().map(|p| p.number.clone()).collect();
+        out.extend(validate_symbol(sym, "symbol.", if pk.is_empty() { None } else { Some(&pk) }));
+    }
     for (k, _) in part.extra.iter() {
         out.push(Issue::warn(k.as_str(), "unknown top-level key; kept but ignored"));
     }
@@ -601,6 +610,8 @@ pub enum MapError {
     Missing { path: String, why: String },
     /// The part does not validate.
     Invalid(Vec<Issue>),
+    /// A device pin cannot be placed on the part's custom symbol (SYMBOL_FORMAT.md §7).
+    Symbol(String),
 }
 
 impl fmt::Display for MapError {
@@ -609,6 +620,7 @@ impl fmt::Display for MapError {
             MapError::NoLiveDevice { kind } => write!(f,
                 "{} has no live-view device yet; place it with a vendor SPICE model (model.spice) and use Simulate", kind),
             MapError::Missing { path, why } => write!(f, "{}: missing; {}", path, why),
+            MapError::Symbol(m) => write!(f, "{}", m),
             MapError::Invalid(v) => {
                 let msgs: Vec<String> = v.iter().filter(|i| i.is_error()).map(|i| i.message.clone()).collect();
                 write!(f, "part is invalid: {}", msgs.join("; "))
@@ -707,7 +719,6 @@ pub fn to_bsc_part(part: &Part) -> Result<BscPart, MapError> {
             set(&mut p, "l", Some(need("inductance", "needed for L")?));
             set(&mut p, "dcr", n("dcr"));
         }
-        "passive.crystal" => return Err(MapError::NoLiveDevice { kind: part.kind.clone() }),
         "passive.transformer" => {
             device = "xfmr".into();
             set(&mut p, "lp", Some(need("lp", "needed for the primary inductance")?));
@@ -717,18 +728,6 @@ pub fn to_bsc_part(part: &Part) -> Result<BscPart, MapError> {
                 _ => None,
             });
             set(&mut p, "k", k);
-        }
-        "passive.fuse" => {
-            device = "fuse".into();
-            let ir = need("i_rated", "needed for the trip current")?;
-            set(&mut p, "r", n("cold_resistance"));
-            set(&mut p, "itrip", Some(ir * n("trip_factor").unwrap_or(2.0)));
-        }
-        "electromech.relay" => {
-            device = "vswitch".into();
-            set(&mut p, "von", Some(need("v_pickup", "needed for the pick-up threshold")?));
-            set(&mut p, "voff", Some(need("v_dropout", "needed for the drop-out threshold")?));
-            set(&mut p, "ron", n("contact_resistance"));
         }
         "diode.rectifier" | "diode.schottky" => {
             device = "diode".into();
@@ -984,7 +983,20 @@ pub fn to_bsc_part(part: &Part) -> Result<BscPart, MapError> {
             set(&mut p, "kvco", Some(need("kvco", "needed for the VCO gain")?));
             set(&mut p, "vhi", n("vhi"));
         }
-        other => return Err(MapError::NoLiveDevice { kind: other.to_string() }),
+        // extended templates (parts/templates/ext/, also relay / fuse / crystal): every field names the device
+        // parameter it fills, so the mapping is generic; a required field without a value is reported as missing
+        other => {
+            let dev = match &tpl.device {
+                Some(d) if tpl.fields.iter().any(|f| f.param.is_some()) => d.clone(),
+                _ => return Err(MapError::NoLiveDevice { kind: other.to_string() }),
+            };
+            device = dev;
+            for f in tpl.fields.iter() {
+                let Some(k) = &f.param else { continue };
+                let v = if f.required { Some(need(&f.key, &format!("needed for the {} parameter {}", device, k))?) } else { n(&f.key) };
+                set(&mut p, k, v);
+            }
+        }
     }
     // live overrides
     if let Some(live) = part.model.as_ref().and_then(|m| m.live.as_ref()) {
@@ -995,7 +1007,11 @@ pub fn to_bsc_part(part: &Part) -> Result<BscPart, MapError> {
             variant = live.variant.clone();
         }
     }
-    let names: Vec<String> = pin_names(&device, variant.as_deref()).into_iter().map(String::from).collect();
+    let mut names: Vec<String> = pin_names(&device, variant.as_deref()).into_iter().map(String::from).collect();
+    if names.is_empty() {
+        let v = variant.clone().or_else(|| tpl.variants.first().cloned()).unwrap_or_default();
+        names = tpl.pins_by_variant.get(&v).unwrap_or(&tpl.pins).iter().map(|n| n.replace('−', "-").to_lowercase()).collect();
+    }
     let mut pin_map = BTreeMap::new();
     if let Some(live) = part.model.as_ref().and_then(|m| m.live.as_ref()) {
         pin_map = live.pins.clone();
@@ -1012,6 +1028,16 @@ pub fn to_bsc_part(part: &Part) -> Result<BscPart, MapError> {
             }
         }
     }
-    let _ = tpl;
+    // custom symbol: every device pin must reach a symbol pin through its package pin number
+    if let Some(sym) = &part.symbol {
+        for name in names.iter() {
+            let on_sym = pin_map.get(name).is_some_and(|num| sym.pins.iter().any(|sp| sp.number == *num && sp.role.as_deref() != Some("nc")));
+            if !on_sym {
+                return Err(MapError::Symbol(format!(
+                    "symbol: device pin \"{}\" of {}{} is not on the symbol; give a package pin the function \"{}\" or map it in model.live.pins",
+                    name, device, variant.as_deref().map(|v| format!(" ({})", v)).unwrap_or_default(), name)));
+            }
+        }
+    }
     Ok(BscPart { device, variant, p, pin_names: names, pin_map })
 }

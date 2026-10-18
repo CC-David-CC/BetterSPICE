@@ -3,7 +3,7 @@
   "name": "Three-op-amp instrumentation amplifier, gain 21",
   "category": "Op-amp circuits",
   "description": "U1 and U2 amplify only the difference (gain 1 + 2·R5/RG = 21) and pass the 1 V common-mode hum at unity; U3 then subtracts it. A 50 mV differential signal comes out at about 1.05 V with the hum removed.",
-  "sim": {"dt":0.000001,"speed":0.01,"vRange":2,"simulate":{"stop":0.1,"maxStep":0.000001}},
+  "sim": {"dt":0.000001,"speed":0.01,"vRange":2,"simulate":{"stop":0.1,"maxStep":0.000001},"ac":{"source":"VD","fStart":10,"fStop":10000000,"ppd":20}},
   "parts": [
     {"id":"VD","type":"vsin","pins":[[2,6],[2,10]],"p":{"amp":0.05,"freq":1000}},
     {"id":"VCM","type":"vsin","pins":[[2,10],[2,14]],"p":{"amp":1,"freq":50}},
@@ -32,7 +32,8 @@
     {"name":"VB","at":[4,10]},
     {"name":"VA","at":[8,3]},
     {"name":"VB","at":[8,15]},
-    {"name":"VOUT","at":[34,9]}
+    {"name":"VOUT","at":[34,9]},
+    {"name":"U1_OUT","at":[16,4]}
   ],
   "probes": [
     {"label":"V A","kind":"v","at":[2,6]},

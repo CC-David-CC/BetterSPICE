@@ -2,7 +2,8 @@
 // Rules (docs/ARCHITECTURE.md): pins and wire endpoints on the same grid point are one net;
 // labels with the same name join nets; gnd parts join net 0. Wires join only at endpoints.
 import type { BscDoc, Pt } from './types';
-import { pkey, sheetPinAt, isGroundPower } from './types';
+import { pkey, sheetPinAt, isGroundPower, isBusName } from './types';
+import { auxPinPoints, useDocSymbols } from '../editor/symbols/index';
 
 export interface TreeEdge { child: string; parent: string; wire: number; aIsParent: boolean }
 
@@ -30,6 +31,7 @@ export interface Topology {
 }
 
 export function buildTopology(doc: BscDoc): Topology {
+  useDocSymbols(doc);
   const parent = new Map<string, string>();
   const add = (k: string) => { if (!parent.has(k)) parent.set(k, k); };
   const find = (k: string): string => {
@@ -57,6 +59,11 @@ export function buildTopology(doc: BscDoc): Topology {
       if (gk) uni(gk, k); else gk = k;
     }
   }
+  // custom symbols: extra package pins tied to a device pin (several GND pins, exposed pad) are the same net
+  for (const p of doc.parts) {
+    if (typeof (p as any).symbol !== 'string') continue;
+    for (const [q, k] of auxPinPoints(p as any)) { const a = pkey(q[0], q[1]); add(a); inc(a); if (p.pins[k]) uni(a, pkey(p.pins[k][0], p.pins[k][1])); }
+  }
   // names join nets: local labels, global labels, power flags and sheet ports share one namespace per sheet
   const byName = new Map<string, string>();
   const named = (name: string, at: Pt) => {
@@ -65,7 +72,8 @@ export function buildTopology(doc: BscDoc): Topology {
     if (prev) uni(prev, k); else byName.set(name, k);
     return k;
   };
-  for (const l of doc.labels) named(l.name, l.at);
+  // vector labels (D[0..7]) name buses, not nets
+  for (const l of doc.labels) if (!isBusName(l.name)) named(l.name, l.at);
   for (const g of doc.globals || []) named(g.name, g.at);
   for (const p of doc.ports || []) named(p.name, p.at);
   for (const pw of doc.power || []) {
@@ -95,7 +103,7 @@ export function buildTopology(doc: BscDoc): Topology {
     if (p.type !== 'gnd' && netMembers[nn].length < 6) netMembers[nn].push(p.pins.length > 1 ? `${p.id} pin ${j + 1}` : p.id);
   }));
   const netNames = new Map<number, string>();
-  for (const l of doc.labels) netNames.set(netOf.get(pkey(l.at[0], l.at[1]))!, l.name);
+  for (const l of doc.labels) if (!isBusName(l.name)) netNames.set(netOf.get(pkey(l.at[0], l.at[1]))!, l.name);
   for (const g of doc.globals || []) netNames.set(netOf.get(pkey(g.at[0], g.at[1]))!, g.name);
   for (const p of doc.ports || []) netNames.set(netOf.get(pkey(p.at[0], p.at[1]))!, p.name);
   for (const pw of doc.power || []) netNames.set(netOf.get(pkey(pw.at[0], pw.at[1]))!, pw.net);

@@ -1,0 +1,172 @@
+# Verification against ngspice
+
+Every exact-class device (docs/ARCHITECTURE.md, "Verification against SPICE") is checked by running the
+same circuit through bs-engine and through ngspice-47 and comparing the results point by point. The tool is
+`crates/bs-verify` behind `bspice verify`; the suite lives in `verification/circuits/`.
+
+## Run it
+
+```
+powershell -ExecutionPolicy Bypass -File scripts/fetch-ngspice.ps1      # once: ngspice.dll into vendor/
+cargo build --release -p bs-cli
+target/release/bspice verify verification/circuits --html verification/report.html
+target/release/bspice verify verification/circuits/rc_step.bsc          # one circuit
+target/release/bspice verify verification/circuits --failures           # only failing rows
+target/release/bspice verify examples --all                             # examples, auto spec (below)
+target/release/bspice verify-vendor --html verification/vendor-report.html
+target/release/bspice verify-approx                                     # approximate-class blocks
+target/release/bspice report examples/basics/rc-charge.bsc --html out.html
+```
+
+`bspice verify` prints one row per circuit, analysis and signal (circuit, analysis, signal, max err,
+tolerance, PASS / PASS* / FAIL / SKIP) and exits 1 when anything fails. `--html` writes the report
+(summary and per-device table first, then every circuit with overlay plots: ours solid orange, ngspice
+dashed, error trace below) and `verification/status.json`, the per-device status that `bspice report`
+shows. `--json <file>` writes every number.
+
+Regenerate the suite after editing `verification/tools/gen_suite.py`:
+`python verification/tools/gen_suite.py`.
+
+## How a circuit is compared
+
+1. The `.bsc` is loaded with `bs_engine::load_path` (child sheets resolved) and exported with
+   `bs_engine::export::to_spice` (`to_spice_ac` for AC). Every model parameter is written explicitly, so
+   ngspice defaults never enter.
+2. Both simulators run with `reltol = 1e-6` (other options default: vntol 1 uV, abstol 1 pA, trapezoidal).
+   The sidecar may override with `"reltol"` or `"options": {"vntol": .., "gmin": .., "abstol": ..}` (applied
+   to both), which is how a mismatch is tested for scaling with a tolerance.
+3. Signals: every node voltage `V(<net>)` plus the currents ngspice also reports (voltage sources
+   `I(V1)`, inductors `I(L1)`, transformer windings `I(T1.p1)`, `I(T1.s1)`). Net names map to ngspice
+   node names through the exporter's sanitizing (`S1/VIN` -> `S1_VIN`, `N@3,4` -> `N_3_4`).
+4. Transient and DC sweep: both results are linearly interpolated onto the union of their x points.
+   AC: compared at the common frequencies (log-interpolated if the grids differ).
+
+## Tolerances (exact class)
+
+| analysis | pass when |
+|---|---|
+| op | every node within 1 uV or 1e-6 relative; currents within 1 nA or 1e-6 relative |
+| tran | max abs(ours - ngspice) <= 0.1 % of the ngspice signal range (flat signals: the op tolerance) |
+| ac | abs(d magnitude) <= 0.01 dB and abs(d phase) <= 0.1 deg wherever the ngspice magnitude is within 160 dB of the signal's maximum and of the largest node |
+| dc sweep | every point within the op tolerance |
+
+**PASS\*** (op and dc only): ours is within tolerance of ngspice run at reltol 1e-10, while ngspice at the
+suite reltol is itself further than the tolerance from that converged answer (its Newton loop stopped
+early). It is printed separately so it is never mistaken for a plain pass.
+
+When a transient signal fails, the tool reruns ngspice with a 20x smaller max step and reltol / 100 and
+reports which side is closer to that reference, the error on ngspice's own time points (ours
+interpolated) and the error at the time points both simulators computed; that separates interpolation
+at edges from a real difference. Raw points: `cargo run --release -p bs-verify --example dump -- <bsc> <stop>
+<max_step> "<signal>" [t0] [t1]`; gmin scaling: `--example gminprobe`; DC convergence: `--example dcprobe`.
+
+Note on transient tolerances: linear interpolation of a fast edge between differently placed time points
+is itself an error of order h^2 v''/8. A suite transient must resolve its edges (max step well below the
+edge time) for the 0.1 % rule to measure the simulators rather than the interpolation.
+
+## Suite
+
+`verification/circuits/<name>.bsc` + `<name>.verify.json` (`{"note", "analyses": [{"type": "op"},
+{"type": "tran", "stop", "maxStep"}, {"type": "ac", "source", "fstart", "fstop", "ppd"}, {"type": "dc",
+"source", "start", "stop", "step"}], "signals"?}`). Layout follows docs/SYMBOLS.md pin offsets; every pin has
+a wire stub ending in a net label or a ground symbol.
+
+| circuit | devices / analyses |
+|---|---|
+| divider | res, vdc, idc: op, dc |
+| rc_step, rc_sine | cap, vpulse / vsin (offset, phase): op, tran, ac |
+| rl_step, rlc_step | ind (branch current), series RLC ringing: tran, ac |
+| rlc_sine_esr | cap esr, ind dcr (internal nodes): tran, ac |
+| diode_rectifier, diode_recovery, diode_ac | diode is/n, rs, cj0, tt: tran, op, ac |
+| zener_regulator, zener_clipper | diode bv / ibv: op, dc, tran |
+| bjt_ce | npn Gummel-Poon subset (is, bf, br, vaf, rb, cje, cjc): op, tran, ac |
+| bjt_diffpair | npn pair + pnp mirror, idc tail: op, dc, ac |
+| bjt_pnp_switch | pnp saturation with cje / cjc: op, tran |
+| nmos_inverter, pmos_inverter, cmos_inverter | level 1 (vto, kp, lambda): op, dc transfer, tran |
+| nmos_cs_ac | nmos with cgs / cgd: op, ac, tran |
+| jfet | njf common source, pjf follower: op, tran, ac |
+| controlled_sources | vcvs, vccs: op, tran, ac |
+| xfmr | coupled inductors (k): tran, ac |
+| switch | closed / open switch: op, dc |
+| pulse_pwl | vpulse with delay and unequal edges, vpwl: tran |
+| current_sources | idc, isin (sign convention): op, tran, ac |
+| rc_ladder50 | 50-node RC ladder: op, ac |
+| hier/hier_flags | hierarchical sheets, power flags, globals (net-name mapping): op, dc |
+
+`bspice verify <dir> --all` also runs circuits without a sidecar: op, a transient from `sim.simulate` (or
+3 periods of the slowest periodic source) and AC on the first sine source. Circuits with approximate-class
+parts are listed as SKIP with the parts named.
+
+## Current results (2026-10-18, main with the merged engine)
+
+Suite: 22 / 26 circuits, 53 / 57 analyses, 381 / 388 signals pass. Worst error per device type:
+
+| device | analyses pass | op | tran (% range) | ac (dB / deg) | dc |
+|---|---|---|---|---|---|
+| res | 50 / 54 | 1.2 uV | see failures | 6e-6 / 7e-5 | 7.2 uV |
+| cap | 30 / 31 | 13 nV | 11.7 (nmos_cs_ac start-up, F3) | 1e-7 / 3e-6 | 1.4 uV |
+| ind | 5 / 5 | 0 | 0.028 | 6e-9 / 7e-8 | 0 |
+| xfmr | 2 / 2 | 0 | 0.010 | 6e-6 / 7e-5 | |
+| diode | 7 / 8 | 0.1 nV | 0.33 (diode_recovery, F2) | 8e-9 / 3e-8 | 6.1 uV (PASS*) |
+| npn | 5 / 6 | 1.2 uV | 0.092 | 4e-7 / 3e-6 | 7.2 uV (F4) |
+| pnp | 3 / 5 | 1.2 uV | 0.33 (bjt_pnp_switch, F2) | 4e-7 / 0 | 7.2 uV (F4) |
+| nmos | 8 / 9 | 5e-15 V | 11.7 (F3) | 3e-8 / 1e-7 | 1.4 uV |
+| pmos | 5 / 5 | 9e-16 V | 0.099 | 0 | 1.4 uV |
+| njf, pjf | 3 / 3 each | 2e-15 V | 0.0007 | 5e-15 / 0 | |
+| vcvs, vccs | 3 / 3 each | 0 | 0.0012 | 5e-12 / 2e-11 | |
+| switch | 2 / 2 | 1e-13 V | | | 1e-13 V |
+| vpulse, vpwl, vsin, idc, isin, vdc | all pass except the circuits above | | | | |
+
+Open failures and their causes are in `verification/FINDINGS.md` (F2 no LTE check after breakpoints,
+F3 first transient step, F4 BJT substrate gmin, F7 timestep collapse in switching converters at tight
+reltol). Examples (`bspice verify examples --all`): 17 / 43 exact-class examples pass; the rest are
+listed in FINDINGS.md.
+
+Vendor models (`bspice verify-vendor`): 12 / 12 KiCad-Spice-Library models (1N4148, 1N4007, 1N5819,
+1N4733A subckt, 2N2222, 2N3906, BC547B, 2N7002 and BSS84 VDMOS, AO3400 subckt, LM358/NS and TL072
+op-amp subckts) give identical results through our path (file decoding, extraction with dependencies,
+LTspice parameter removal, `ako:` expansion, DEVICES.md -> model node mapping) and a direct ngspice run of
+the untouched file. A swapped pin map is detected (test `vendor_path_catches_a_wrong_pin_map`). Vendor
+runs use ngspice's default tolerances, as Simulate does (LM358/NS stops with "timestep too small" at
+reltol 1e-6 even in a direct run).
+
+## Vendor-model path for `.bsc` files
+
+A `subckt` part (docs/DEVICES.md) with `model`, `lib` and `pinmap` (our pin index for each subckt node,
+in node order) is exported by `bspice export-spice` through `bs_verify::vendor::export_with_vendor`: the
+model file is found next to the circuit or in KiCad-Spice-Library, decoded, the named `.subckt` /
+`.model` is extracted with its dependencies, converted (LTspice informational parameters, `ako:`,
+`Rser` / `Rpar` / `Cpar` on C and L, RKM numbers, `temp`, `.param` ordering) and inlined, and the part
+becomes `X<id> <nets in pinmap order> <model>`. Constructs ngspice cannot run (LTspice ideal-diode models,
+A-devices, encrypted files) are refused with the file, line and construct named.
+
+`bspice verify <dir> --all` also handles circuits with vendor `subckt` parts: when every vendor part has a
+behavioural equivalent (`equiv`), ngspice runs the vendor models (default reltol 1e-3, as Simulate) and
+bs-engine the equivalents, and the circuit is reported as APPROX ±x % (worst transient voltage error in %
+of range), never PASS / FAIL. Without an equivalent the circuit is SKIP ("accurate-only"). Example:
+`verification/circuits/vendor/lm358_equiv.bsc` (LM358/NS vs the op-amp macromodel: APPROX ±26.8 %, on the
+virtual-ground node; the output is within 0.36 % of range).
+
+## Approximate class
+
+`bspice verify-approx` (and the "Approximate class" section of verification/report.html) runs each
+behavioural block in a small circuit in bs-engine and the same circuit with a reference in ngspice (vendor
+model, transistor-level circuit) or a closed form, and measures gain, -3 dB frequency, slew rate,
+output voltage, dropout, ripple, delay, frequency or duty. The worst error per device type is stored in
+`verification/status.json` and shown by `bspice report` as "approximate ±x %". Current: opamp ±21.7 %
+(bandwidth vs LM358/NS), comparator ±85 % (delay, F10), reg:buck ±98 % (ripple, F11), reg:ldo ±1.3 %, ldo:adj3 ±0.8 %, buckic:async ±100 % (averaged, F12),
+vref ±0.0 %, timer555 ±1.2 %. Controller ICs (`pwmctl`) have no engine model yet and no reference here.
+
+## Reports
+
+`bspice report f.bsc [--html out.html] [--fft "<probe label>"] [--svg schematic.svg]` and the desktop
+command `report({ json, path?, out?, fftProbe?, schematicSvg? })` (src-tauri/src/report.rs) build one
+self-contained HTML page (Barlow from Google Fonts is the only external link; prints to PDF with a light
+print stylesheet): schematic (the editor's SVG when given, else the `bspice render` PNG), diagnostics,
+part list with parameters, class and model source, operating point (node voltages, part currents and
+power), every probe's waveform with min, max, mean, RMS, p-p, frequency, duty, rise / fall time and ripple,
+the FFT of one probe (whole periods with a rectangular window when periodic, THD of harmonics 2-10),
+AC Bode with gain at f start, peak gain, -3 dB band and gain / phase margins, engine and ngspice
+versions, and the verification status of every device type used (from `verification/status.json`).
+Analysis settings come from `sim.simulate` / `sim.ac` in the file, else from the circuit's
+`.verify.json`.

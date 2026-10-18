@@ -1,34 +1,51 @@
-// Import report: matched / unmatched parts, pin maps and warnings from the importer.
+// Import report: summary, matched / unmatched parts with pin maps, warnings from the importer.
 import { closeDialog } from '@/state/ui';
 import { importReport } from './importer';
 
+const human = (k: string) => k.replace(/([a-z])([A-Z])/g, '$1 $2').replace(/_/g, ' ').replace(/^./, c => c.toUpperCase());
+
+function fmtVal(v: unknown): string {
+  if (v == null) return '–';
+  if (typeof v === 'number') return Number.isInteger(v) ? String(v) : (Math.abs(v) < 1 ? `${Math.round(v * 100)} %` : v.toFixed(1));
+  if (typeof v === 'object') return Object.entries(v as Record<string, unknown>).map(([a, b]) => `${a}→${String(b)}`).join(', ');
+  return String(v);
+}
+
+/** One row of a list: reference first, then the interesting fields in a readable order. */
 function rowText(x: unknown): string {
-  if (x == null) return '';
-  if (typeof x !== 'object') return String(x);
+  if (x == null || typeof x !== 'object') return String(x ?? '');
   const o = x as Record<string, unknown>;
-  const ref = o.ref ?? o.id ?? o.designator ?? '';
-  const rest = Object.entries(o).filter(([k]) => !['ref', 'id', 'designator'].includes(k))
-    .map(([k, v]) => `${k}: ${typeof v === 'object' ? JSON.stringify(v) : String(v)}`).join(' · ');
-  return ref ? `${ref} · ${rest}` : rest;
+  if (typeof o.message === 'string') return `${o.message}${o.fix ? ` Fix: ${String(o.fix)}` : ''}${o.code ? ` (${String(o.code)})` : ''}`;
+  const ref = o.ref ?? o.id ?? o.designator;
+  const head = [ref, o.symbol ? `(${String(o.symbol)})` : '', o.type ? `→ ${String(o.type)}${o.variant ? ' · ' + String(o.variant) : ''}` : '', o.value ? `value ${String(o.value)}` : '']
+    .filter(Boolean).join(' ');
+  const rest = Object.entries(o).filter(([k, v]) => !['ref', 'id', 'designator', 'symbol', 'type', 'variant', 'value'].includes(k) && v != null && v !== '')
+    .map(([k, v]) => `${human(k).toLowerCase()} ${fmtVal(v)}`).join(' · ');
+  return [head, rest].filter(Boolean).join(' · ');
 }
 
 export function ImportReport() {
   const r = importReport.value;
   if (!r) return null;
-  const sections = Object.entries(r.report).filter(([, v]) => Array.isArray(v) || (v && typeof v === 'object'));
-  const scalars = Object.entries(r.report).filter(([, v]) => typeof v !== 'object');
+  const rep = r.report;
+  const summary = typeof rep.summary === 'string' ? rep.summary : null;
+  const scalars = Object.entries(rep).filter(([k, v]) => typeof v !== 'object' && k !== 'summary' && k !== 'file');
+  const order = ['unmatched', 'warnings', 'matched', 'skipped', 'addedSupplies', 'unmatchedPassives', 'sheets'];
+  const sections = Object.entries(rep).filter(([, v]) => v && typeof v === 'object' && (!Array.isArray(v) || v.length))
+    .sort((a, b) => (order.indexOf(a[0]) + 1 || 99) - (order.indexOf(b[0]) + 1 || 99));
   return (
     <div class="backdrop" onMouseDown={e => { if (e.target === e.currentTarget) closeDialog(); }}>
       <div class="dlg imp" role="dialog" aria-label="Import report">
         <div class="dlg-h"><h2>Import report</h2><span class="pill">File <b>{r.file}</b></span><span class="x">Esc to close</span></div>
         <div class="imp-b">
-          {scalars.length > 0 && <table class="meas spec"><tbody>{scalars.map(([k, v]) => <tr key={k}><td class="m-id">{k}</td><td class="fig">{String(v)}</td></tr>)}</tbody></table>}
-          {sections.length === 0 && <p class="muted">The importer returned no report details.</p>}
+          {summary && <p class="imp-sum">{summary}</p>}
+          {scalars.length > 0 && <div class="imp-stats">{scalars.map(([k, v]) => <div key={k} class="stat"><div class="stat-lab">{human(k)}</div><div class="stat-fig">{fmtVal(v)}</div></div>)}</div>}
+          {sections.length === 0 && !summary && <p class="muted">The importer returned no report details.</p>}
           {sections.map(([k, v]) => {
             const list = Array.isArray(v) ? v : Object.entries(v as object).map(([a, b]) => ({ ref: a, value: b }));
             return (
-              <div key={k} class="fgrp"><h4>{k.replace(/([A-Z])/g, ' $1')} · {list.length}</h4>
-                {list.map((x, i) => <div key={i} class="imp-row">{rowText(x)}</div>)}
+              <div key={k} class="fgrp"><h4>{human(k)} · {list.length}</h4>
+                {list.map((x, i) => <div key={i} class={'imp-row' + (k === 'unmatched' || k === 'warnings' ? ' warn' : '')}>{rowText(x)}</div>)}
               </div>
             );
           })}

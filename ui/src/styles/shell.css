@@ -24,7 +24,7 @@
 .viewsw button.on { background: var(--raised); color: var(--text); box-shadow: inset 0 -2px 0 var(--accent); }
 
 .drop {
-  position: absolute; left: 0; top: 30px; min-width: 260px; width: max-content; max-width: calc(100vw - 24px); z-index: 35; padding: 4px 0;
+  position: absolute; left: 0; top: 30px; min-width: 260px; width: max-content; max-width: calc(100vw - 24px); max-height: calc(100vh - 48px); overflow-y: auto; z-index: 35; padding: 4px 0;
   background: var(--surface); border: 1px solid var(--rule); border-top: 2px solid var(--accent);
 }
 .drop.right { left: auto; right: 0; }
@@ -141,3 +141,9 @@
 .follow-ai i { width: 7px; height: 7px; border-radius: 50%; background: var(--faint); }
 .follow-ai.on { color: var(--text); border-color: var(--ai); }
 .follow-ai.on i { background: var(--ai); }
+.drop.cols2 { width: 600px; column-count: 2; column-gap: 0; }
+.drop.cols2 button, .drop.cols2 hr { break-inside: avoid; }
+.drop.cols3 { width: 900px; column-count: 3; column-gap: 0; }
+.drop.cols3 button, .drop.cols3 hr { break-inside: avoid; }
+.drop button { height: auto; min-height: 30px; padding-top: 4px; padding-bottom: 4px; }
+.drop button > span:nth-child(2) { white-space: normal; overflow-wrap: anywhere; }
