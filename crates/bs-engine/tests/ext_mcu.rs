@@ -25,6 +25,17 @@ fn attiny85_runs_a_program() {
     assert!(op.pin_i[k][7] > 9e-3, "{}", op.pin_i[k][7]);
 }
 
+/// A pinmap channel number far beyond the supported 159 is an error, not a multi-gigabyte allocation.
+#[test]
+fn absurd_channel_numbers_are_rejected() {
+    for ch in ["ain4000000000", "out99999999999", "out1000000"] {
+        let p = format!(r#"{{"vdd":5,"pinmap":{{"PB3":"{ch}"}},"code":"fn step(s, t, ain) {{ }}"}}"#);
+        let c = net_var(&[("V5", "vdc", &["v5", "0"], r#"{"v":5}"#), ("U1", "mcu", &["", "a", "", "0", "o", "", "", "v5"], &p)], &[("U1", "attiny85_dip8")]);
+        let e = analysis::op(&c).unwrap_err();
+        assert!(e.iter().any(|d| d.message.contains("U1 (mcu)")), "{ch}: {e:#?}");
+    }
+}
+
 #[test]
 fn mcu_without_code_is_a_placeholder_and_bad_pinmap_is_reported() {
     let c = net_var(&[("V5", "vdc", &["v5", "0"], r#"{"v":5}"#), ("U1", "mcu", &["", "", "", "0", "", "", "", "v5"], "{}")], &[("U1", "attiny85_dip8")]);

@@ -41,6 +41,15 @@ fn parse_pinmap(p: &Part) -> Result<Vec<(String, char, usize)>, Diag> {
             )
             .with_parts([p.id.clone()]));
         };
+        // checked before any Vec is sized from it: "ain4000000000" must not allocate 32 GB
+        if k >= MAXCH {
+            return Err(Diag::error(
+                codes::E_PARAM,
+                format!("{} (mcu) pinmap entry {pin} = {ch}: the channel number must be below {}.", p.id, MAXCH - 1),
+                format!("Use channel numbers from 0 to {} for {}.", MAXCH - 2, p.id),
+            )
+            .with_parts([p.id.clone()]));
+        }
         v.push((pin.clone(), kind, k));
     }
     Ok(v)
