@@ -1243,7 +1243,14 @@ export class Editor {
     const nm = n !== undefined ? topo.netNames.get(n) : undefined;
     if (nm) return (d.power || []).some(x => x.net === nm) || (d.globals || []).some(x => x.name === nm) ? nm : prefix + nm;
     if (n === 0 && topo.hasGround) return '0';
-    return `${prefix}N@${p[0]},${p[1]}`;
+    // unnamed net: its lexicographically smallest grid point (x, then y) in this sheet (same rule as the Rust netlister)
+    let bx = p[0], by = p[1];
+    if (n !== undefined) for (const [k, nn] of topo.netOf) {
+      if (nn !== n) continue;
+      const [x, y] = k.split(',').map(Number);
+      if (x < bx || (x === bx && y < by)) { bx = x; by = y; }
+    }
+    return `${prefix}N@${bx},${by}`;
   }
   crossProbeAt(sx: number, sy: number) {
     const hit = this.hitTest(sx, sy, true);
