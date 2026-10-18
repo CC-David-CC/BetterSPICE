@@ -18,7 +18,6 @@ use crate::parse::Param;
 use crate::text::spice_num;
 use std::collections::{BTreeMap, HashMap};
 
-const TNOM_DEFAULT: f64 = 27.0;
 
 #[derive(Clone, Debug, PartialEq, serde::Serialize, serde::Deserialize)]
 pub struct Mapped {
@@ -100,9 +99,9 @@ pub fn map_model(mtype: &str, kind: &str, params: &[Param], env: &HashMap<String
     match mtype {
         "D" => map_diode(&list, &m, kind),
         "NPN" | "PNP" | "LPNP" => map_bjt(&list, &m, mtype),
-        "NMOS" | "PMOS" => map_mos(&m, mtype),
+        "NMOS" | "PMOS" => map_mos(&list, &m, mtype),
         "NJF" | "PJF" => map_jfet(&m, mtype),
-        "VDMOS" => map_vdmos(&m, params),
+        "VDMOS" => map_vdmos(&list, &m, params),
         other => Mapped::accurate_only(format!("{other} models have no live-engine device.")),
     }
 }
@@ -293,81 +292,6 @@ fn map_bjt(list: &[(String, f64)], m: &BTreeMap<String, f64>, mtype: &str) -> Ma
     finish(ty, None, pass.p, unsupported, &ignored_note(&pass.ignored, "BJT"))
 }
 
-fn map_mos(m: &BTreeMap<String, f64>, mtype: &str) -> Mapped {
-    let level = m.get("level").copied().unwrap_or(1.0);
-    if level != 1.0 {
-        return Mapped::accurate_only(format!("MOSFET LEVEL={} is not in the live engine (level 1 only); Simulate runs it in ngspice.", level));
-    }
-    let pm = mtype == "PMOS";
-    let ty = if pm { "pmos" } else { "nmos" };
-    let mut unsupported = vec![];
-    if (m.get("tnom").copied().unwrap_or(TNOM_DEFAULT) - 27.0).abs() > 1e-9 {
-        unsupported.push("TNOM≠27 temperature scaling".to_string());
-    }
-    let tox = m.get("tox").copied().unwrap_or(0.0);
-    let kp = match g(m, &["kp"]) {
-        Some(k) => k,
-        None if tox > 0.0 => {
-            let uo = g(m, &["uo", "u0"]).unwrap_or(600.0);
-            uo * 1e-4 * 3.9 * 8.854214871e-12 / tox
-        }
-        None => 2e-5,
-    };
-    if m.contains_key("nsub") && !(m.contains_key("vto") && m.contains_key("gamma") && m.contains_key("phi")) {
-        unsupported.push("NSUB-derived VTO/GAMMA/PHI".into());
-    }
-    let ld = m.get("ld").copied().unwrap_or(0.0);
-    let leff = 100e-6 - 2.0 * ld;
-    if leff <= 0.0 {
-        return Mapped::accurate_only(format!("LD={ld} leaves no effective channel length at the default L=100u."));
-    }
-    let beta = if ld > 0.0 { kp * 100e-6 / leff } else { kp };
-    let mut p = BTreeMap::new();
-    let vto = g(m, &["vto", "vt0"]).unwrap_or(0.0);
-    p.insert("vto".into(), vto);
-    p.insert("kp".into(), beta);
-    p.insert("lambda".into(), g(m, &["lambda"]).unwrap_or(0.0));
-    p.insert("gamma".into(), g(m, &["gamma"]).unwrap_or(0.0));
-    p.insert("phi".into(), g(m, &["phi"]).unwrap_or(0.6));
-    for k in ["rd", "rs", "rsh"] {
-        if m.get(k).copied().unwrap_or(0.0) > 0.0 {
-            unsupported.push(k.to_ascii_uppercase());
-        }
-    }
-    if let Some(is) = m.get("is") {
-        if (*is - 1e-14).abs() > 1e-20 {
-            unsupported.push("IS".into());
-        }
-    }
-    if m.get("js").copied().unwrap_or(0.0) > 0.0 {
-        // JS applies only with AD/AS given (default 0): no effect in the bench
-    }
-    let mut caps = vec![];
-    for k in ["cbd", "cbs", "cgso", "cgdo", "cgbo", "cj", "cjsw"] {
-        if m.get(k).copied().unwrap_or(0.0) > 0.0 {
-            caps.push(k.to_ascii_uppercase());
-        }
-    }
-    let known = [
-        "vto", "vt0", "kp", "gamma", "phi", "lambda", "rd", "rs", "cbd", "cbs", "is", "pb", "cgso", "cgdo", "cgbo", "rsh", "cj", "mj", "cjsw", "mjsw", "js", "tox", "ld", "u0", "uo", "fc", "nsub",
-        "tpg", "nss", "level",
-    ];
-    for k in m.keys() {
-        if !known.contains(&k.as_str()) && !harmless(k) {
-            unsupported.push(k.to_ascii_uppercase());
-        }
-    }
-    let mut note = String::new();
-    if !caps.is_empty() {
-        unsupported.push(format!("Meyer/junction capacitances {} (DC exact)", caps.join("/")));
-    }
-    if ld > 0.0 {
-        note = format!("KP scaled by L/(L-2·LD) for the default L=W=100u (LD={ld}).");
-    }
-    let dep = if pm { vto > 0.0 } else { vto < 0.0 };
-    finish(ty, if dep { Some("dep") } else { Some("4pin") }, p, unsupported, &note)
-}
-
 fn map_jfet(m: &BTreeMap<String, f64>, mtype: &str) -> Mapped {
     let pj = mtype == "PJF";
     let mut p = BTreeMap::new();
@@ -408,31 +332,83 @@ fn map_jfet(m: &BTreeMap<String, f64>, mtype: &str) -> Mapped {
     finish(if pj { "pjf" } else { "njf" }, None, p, unsupported, &note)
 }
 
-fn map_vdmos(m: &BTreeMap<String, f64>, params: &[Param]) -> Mapped {
+fn canon_mos(k: &str) -> &str {
+    match k {
+        "vt0" => "vto",
+        "u0" => "uo",
+        "delvt0" => "delvto",
+        "tref" => "tnom",
+        o => o,
+    }
+}
+
+/// MOSFET level 1/2/3 model parameters the live engine implements with ngspice's equations, plus
+/// PSpice model-card L/W (instance defaults; they go onto the live instance `l` / `w`).
+const MOS_LIVE: &[&str] = &[
+    "level", "vto", "kp", "gamma", "phi", "lambda", "rd", "rs", "rsh", "cbd", "cbs", "is", "pb", "cgso", "cgdo", "cgbo", "cj", "mj", "cjsw", "mjsw", "js", "tox", "ld", "uo", "fc", "nsub", "tpg",
+    "nss", "delta", "uexp", "ucrit", "vmax", "xj", "neff", "nfs", "theta", "eta", "kappa", "xl", "wd", "xw", "delvto", "tnom", "l", "w",
+];
+
+fn map_mos(list: &[(String, f64)], m: &BTreeMap<String, f64>, mtype: &str) -> Mapped {
+    let level = m.get("level").copied().unwrap_or(1.0);
+    if !matches!(level as i64, 1..=3) || level.fract() != 0.0 {
+        return Mapped::accurate_only(format!("MOSFET LEVEL={} is not in the live engine (levels 1-3); Simulate runs it in ngspice.", level));
+    }
+    let pm = mtype == "PMOS";
+    let ty = if pm { "pmos" } else { "nmos" };
+    // `m` is the live instance multiplier and RG/RB/RDS/N are not level 1-3 parameters: never passed
+    let list: Vec<(String, f64)> = list.iter().filter(|(k, _)| !matches!(k.as_str(), "m" | "mult")).cloned().collect();
+    let mut pass = pass_through(&list, mtype, canon_mos, MOS_LIVE);
+    if level != 1.0 {
+        pass.p.insert("level".into(), level);
+    } else {
+        pass.p.remove("level");
+        // ngspice defaults written out (the live level 1 otherwise uses the legacy part defaults)
+        if !pass.p.contains_key("vto") && !pass.p.contains_key("nsub") {
+            pass.p.insert("vto".into(), 0.0);
+        }
+        if !pass.p.contains_key("kp") && !pass.p.contains_key("tox") {
+            pass.p.insert("kp".into(), 2e-5);
+        }
+        pass.p.entry("lambda".into()).or_insert(0.0);
+    }
+    let vto = pass.p.get("vto").copied().unwrap_or(0.0);
+    let dep = if pm { vto > 0.0 } else { vto < 0.0 };
+    finish(ty, if dep { Some("dep") } else { Some("4pin") }, pass.p, vec![], &ignored_note(&pass.ignored, &format!("MOS level {level}")))
+}
+
+fn canon_vdmos(k: &str) -> &str {
+    match k {
+        "vth0" => "vto",
+        "cj0" | "cj" => "cjo",
+        "mj" => "m",
+        "bex" => "mu",
+        "vtotc" => "tcvth",
+        "tref" => "tnom",
+        o => o,
+    }
+}
+
+/// VDMOS parameters the live engine implements with ngspice's equations (canonical names).
+const VDMOS_LIVE: &[&str] = &[
+    "vto", "kp", "phi", "lambda", "theta", "rd", "rs", "rg", "rds", "rq", "vq", "mtriode", "subshift", "ksubthres", "cgdmin", "cgdmax", "a", "cgs", "is", "n", "rb", "cjo", "vj", "m", "fc", "tt",
+    "bv", "ibv", "nbv", "eg", "xti", "mu", "tcvth", "texp0", "texp1", "trd1", "trd2", "trg1", "trg2", "trs1", "trs2", "trb1", "trb2", "tksubthres1", "tksubthres2", "tm1", "tm2", "ttt1", "ttt2",
+    "tnom",
+];
+
+fn map_vdmos(list: &[(String, f64)], m: &BTreeMap<String, f64>, params: &[Param]) -> Mapped {
     let pch = params.iter().any(|p| p.key == "pchan");
     let ty = if pch { "pmos" } else { "nmos" };
-    let vto = g(m, &["vto", "vth0"]).unwrap_or(0.0);
-    let mut p = BTreeMap::new();
-    p.insert("vto".into(), if pch { -vto.abs() } else { vto });
-    p.insert("kp".into(), g(m, &["kp"]).unwrap_or(1.0));
-    p.insert("lambda".into(), g(m, &["lambda"]).unwrap_or(0.0));
-    p.insert("bodyDiode".into(), 1.0);
-    if let Some(c) = g(m, &["cgs"]) {
-        p.insert("cgs".into(), c);
+    let pass = pass_through(list, "VDMOS", canon_vdmos, VDMOS_LIVE);
+    let mut unsupported = vec![];
+    let nz = |k: &str| m.get(k).map(|v| *v != 0.0 && v.is_finite()).unwrap_or(false);
+    if nz("rthjc") || nz("cthj") {
+        unsupported.push("self-heating (RTHJC/CTHJ thermal network)".to_string());
     }
-    if let Some(c) = g(m, &["cgdmax"]) {
-        p.insert("cgd".into(), c);
+    if nz("vp") {
+        unsupported.push("body-diode VP soft reverse recovery".into());
     }
-    let mut unsupported = vec!["subthreshold KSUBTHRES".to_string(), "body diode IS/N/RB/CJO".to_string()];
-    for k in ["rd", "rs", "rg", "theta", "rq", "rds"] {
-        if m.get(k).copied().unwrap_or(0.0) > 0.0 {
-            unsupported.push(k.to_ascii_uppercase());
-        }
-    }
-    if m.get("mtriode").map(|x| (*x - 1.0).abs() > 0.0).unwrap_or(false) {
-        unsupported.push("MTRIODE".into());
-    }
-    finish(ty, Some("power"), p, unsupported, "VDMOS mapped onto the level-1 power MOSFET with body diode.")
+    finish(ty, Some("vdmos"), pass.p, unsupported, &ignored_note(&pass.ignored, "VDMOS"))
 }
 
 #[cfg(test)]
@@ -486,16 +462,22 @@ mod tests {
         assert_eq!((m.params["bf"], m.params["rb"], m.params["cjc"]), (20.0, 100.0, 2e-12));
         let m = mapc(".model QS NPN(IS=1e-15 BF=150 VAF=80 CJE=1p CJC=1p)", "npn");
         assert_eq!(m.class, "exact", "{m:?}");
-        let m = mapc(".model M1 NMOS(LEVEL=1 VTO=2 KP=50u LAMBDA=0.02)", "nmos");
+        let m = mapc(".model M1 NMOS(LEVEL=1 VTO=2 KP=50u LAMBDA=0.02 RG=3 L=2u W=1m)", "nmos");
         assert_eq!(m.class, "exact", "{m:?}");
-        assert_eq!(m.params["kp"], 50e-6);
-        let m = mapc(".model M3 NMOS(LEVEL=3 VTO=2)", "nmos");
+        assert_eq!((m.params["kp"], m.params["l"], m.params["w"]), (50e-6, 2e-6, 1e-3));
+        assert!(!m.params.contains_key("rg") && !m.params.contains_key("level"));
+        let m = mapc(".model M3 NMOS(LEVEL=3 VTO=2 THETA=.1 TOX=50n)", "nmos");
+        assert_eq!((m.class.as_str(), m.params["level"], m.params["theta"]), ("exact", 3.0, 0.1));
+        assert!(!m.params.contains_key("kp"));
+        let m = mapc(".model M8 NMOS(LEVEL=8)", "nmos");
         assert_eq!(m.class, "accurate-only");
         let m = mapc(".model J1 PJF(VTO=-2 BETA=1m)", "jfet");
         assert_eq!(m.ty, "pjf");
         assert_eq!(m.params["vto"], 2.0);
-        let m = mapc(".model V1 VDMOS(Vto=3 Kp=10 Rd=10m pchan)", "pmos");
-        assert_eq!((m.ty.as_str(), m.class.as_str()), ("pmos", "approx"));
-        assert_eq!(m.params["vto"], -3.0);
+        let m = mapc(".model V1 VDMOS(Vto=-3 Kp=10 Rd=10m Bex=-2 m=.4 pchan)", "pmos");
+        assert_eq!((m.ty.as_str(), m.class.as_str(), m.variant.as_deref()), ("pmos", "exact", Some("vdmos")));
+        assert_eq!((m.params["vto"], m.params["mu"], m.params["m"]), (-3.0, -2.0, 0.4));
+        let m = mapc(".model V2 VDMOS(Vto=3 Kp=10 Rthjc=1 VP=1)", "nmos");
+        assert_eq!(m.class, "approx", "{m:?}");
     }
 }
