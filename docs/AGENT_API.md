@@ -81,7 +81,7 @@ Requests are JSON-RPC 2.0. Params are objects. MCP tools have the same names and
 | `subscribe` | `{events?: string[]}` (default all) | `{subscribed}` |
 | `unsubscribe` | | |
 | `ping` | | `"pong"` |
-| `open_circuit` | `{path}` or `{json}` | the circuit (as `get_circuit`) |
+| `open_circuit` | `{path}` or `{json}`, `newTab?` | the circuit (as `get_circuit`); like File > Open it replaces only the empty start document, otherwise it opens a new tab (`newTab` forces either) |
 | `get_circuit` | | `{path, dirty, doc, selection, view: {zoom, center}}` (headless: `{path, circuit: {counts, parts, wires (with ids), labels, probes, sim}}`) |
 | `save_circuit` | `{path?}` | `{saved, path}` |
 | `apply` | `{ops: Op[]}` | `{applied, summary, added: ids}`; an invalid op rejects the whole batch with a message naming it |

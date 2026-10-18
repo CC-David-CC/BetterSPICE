@@ -209,11 +209,16 @@ const DIALOGS = ['examples', 'palette', 'wizard', 'simsetup', 'about', 'shortcut
 
 const methods: Record<string, (p: Json, author: string) => Json | Promise<Json>> = {
   async open_circuit(p, author) {
+    // same rule as File > Open: the empty start document is replaced, anything else opens a new tab (an agent
+    // never loads over the user's work); newTab: true / false forces it
+    const fresh = C.docs.peek().length === 1 && !C.dirty.peek() && !C.filePath.peek() && C.doc.peek().parts.length === 0;
+    const tab = p.newTab ?? !fresh;
+    const open = (d: any, path: string | null) => (tab ? C.openTab(d, path, author) !== null : C.openDoc(d, path, author));
     let ok: boolean;
-    if (p.json !== undefined) ok = C.openDoc(p.json, null, author);
+    if (p.json !== undefined) ok = open(p.json, null);
     else if (p.path) {
       const text = await D.readText(String(p.path)).catch((e: any) => { throw new RpcError(E_TOOL, String(e)); });
-      ok = C.openDoc(text, String(p.path), author);
+      ok = open(text, String(p.path));
     } else throw new RpcError(E_PARAMS, 'open_circuit needs path (a .bsc file) or json (a .bsc document).');
     if (!ok) {
       const d = C.docDiags.peek().slice(-1)[0];
