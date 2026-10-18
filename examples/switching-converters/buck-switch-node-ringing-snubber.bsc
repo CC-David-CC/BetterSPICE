@@ -1,0 +1,48 @@
+{
+  "bsc": 1,
+  "name": "Switch-node ringing and RC snubber",
+  "category": "Switching converters",
+  "description": "A 12 V hard-switched leg carrying 1 A (current source load) with 20 nH of loop inductance and a slow recovery diode: at turn-on the diode's capacitance and the loop inductance ring at about 20 MHz and the SW node overshoots to about 21 V. The RC snubber (3.3 Ω + 1 nF) damps it; open SN1 (click the switch) and the node rings violently to more than 40 V.",
+  "sim": {"dt":5e-10,"speed":1e-7,"vRange":25,"simulate":{"stop":0.0000022,"maxStep":1e-9}},
+  "parts": [
+    {"id":"V1","type":"vdc","pins":[[8,13],[8,17]],"p":{"v":12}},
+    {"id":"GND1","type":"gnd","pins":[[8,17]]},
+    {"id":"LP","type":"ind","pins":[[26,0],[30,0]],"p":{"l":2e-8}},
+    {"id":"M1","type":"nmos","variant":"power","pins":[[43,13],[40,15],[43,17]],"p":{"vto":3,"kp":8,"lambda":0.01,"bodyDiode":1,"cgs":1e-9,"cgd":1e-10}},
+    {"id":"VG","type":"vpulse","pins":[[42,34],[42,38]],"p":{"v1":0,"v2":10,"delay":1e-7,"width":5e-7,"period":0.000001,"rise":2e-8,"fall":2e-8}},
+    {"id":"D1","type":"diode","pins":[[57,28],[57,32]],"p":{"is":0.000001,"n":1.1,"rs":0.03,"bv":60,"cj0":3e-10,"tt":1e-8}},
+    {"id":"GND2","type":"gnd","pins":[[57,28]]},
+    {"id":"IL","type":"idc","pins":[[68,26],[68,30]],"p":{"i":1}},
+    {"id":"GND3","type":"gnd","pins":[[68,26]]},
+    {"id":"SN1","type":"switch","pins":[[77,11],[81,11]],"p":{"closed":1,"ron":0.01}},
+    {"id":"RS","type":"res","pins":[[91,20],[91,24]],"p":{"r":3.3}},
+    {"id":"CS","type":"cap","pins":[[91,37],[91,41]],"p":{"c":1e-9}},
+    {"id":"GND4","type":"gnd","pins":[[91,41]]}
+  ],
+  "wires": [
+    [8,12,8,13], [25,0,26,0], [30,0,31,0], [43,12,43,13], [39,15,40,15], [43,17,43,18],
+    [42,33,42,34], [42,38,42,39], [57,32,57,33], [68,30,68,31], [76,11,77,11], [81,11,82,11],
+    [91,19,91,20], [91,24,91,25], [91,36,91,37]
+  ],
+  "labels": [
+    {"name":"VIN","at":[8,12]},
+    {"name":"VIN","at":[25,0]},
+    {"name":"DR","at":[31,0]},
+    {"name":"DR","at":[43,12]},
+    {"name":"GH","at":[39,15]},
+    {"name":"SW","at":[43,18]},
+    {"name":"GH","at":[42,33]},
+    {"name":"SW","at":[42,39]},
+    {"name":"SW","at":[57,33]},
+    {"name":"SW","at":[68,31]},
+    {"name":"SW","at":[76,11]},
+    {"name":"SN","at":[82,11]},
+    {"name":"SN","at":[91,19]},
+    {"name":"SN2","at":[91,25]},
+    {"name":"SN2","at":[91,36]}
+  ],
+  "probes": [
+    {"label":"V sw","kind":"v","at":[43,18]},
+    {"label":"V drain","kind":"v","at":[31,0]}
+  ]
+}

@@ -616,6 +616,110 @@
     "file": "switching-converters/buck-module-block.bsc"
   },
   {
+    "category": "Switching converters",
+    "family": "power",
+    "slug": "buck-discontinuous-mode",
+    "name": "Buck converter in discontinuous conduction mode",
+    "description": "A small inductor (4.7 µH) and a light 10 Ω load: the inductor current falls to zero before the next cycle, so SW floats and rings at the end of each period and the output (about 7 V) is higher than D·Vin = 3.6 V. With a larger L (47 µH) the same circuit would be in continuous mode.",
+    "file": "switching-converters/buck-discontinuous-mode.bsc"
+  },
+  {
+    "category": "Switching converters",
+    "family": "power",
+    "slug": "boost-discontinuous-mode",
+    "name": "Boost converter in discontinuous mode (light load)",
+    "description": "With only 4.7 µH and a 50 Ω load the boost inductor current reaches zero each cycle and the drain rings freely until M1 switches again. The output rises well above Vin/(1 − D) (here about 5 V → 16 V) because energy per cycle is fixed and has nowhere else to go.",
+    "file": "switching-converters/boost-discontinuous-mode.bsc"
+  },
+  {
+    "category": "Switching converters",
+    "family": "power",
+    "slug": "forward-converter-single-switch",
+    "name": "Single-switch forward converter with reset winding",
+    "description": "During the on-time the transformer passes power straight to the output LC filter through D1; the tertiary winding and D3 return the magnetising energy to the 48 V input when M1 turns off, limiting the drain to twice Vin. Vout = D · n · Vin = 0.45 × 0.5 × 48 ≈ 11 V.",
+    "file": "switching-converters/forward-converter-single-switch.bsc"
+  },
+  {
+    "category": "Switching converters",
+    "family": "power",
+    "slug": "flyback-rcd-clamp",
+    "name": "Flyback with leakage inductance and RCD clamp",
+    "description": "The transformer has 3 % leakage (k = 0.97): when M1 turns off the leakage energy drives the drain up in a spike. D2, C2 and R2 (the RCD clamp) absorb it and limit the drain to about Vin + reflected output + clamp voltage instead of a destructive overshoot.",
+    "file": "switching-converters/flyback-rcd-clamp.bsc"
+  },
+  {
+    "category": "Switching converters",
+    "family": "power",
+    "slug": "push-pull-converter",
+    "name": "Push-pull converter",
+    "description": "The primary centre tap sits on 12 V; M1 and M2 alternately pull each end to ground (40 % duty each, 50 kHz here per transistor), so the core is driven in both directions. A diode bridge and LC filter rectify the secondary. Dead time between the switches avoids the saturation of the core.",
+    "file": "switching-converters/push-pull-converter.bsc"
+  },
+  {
+    "category": "Switching converters",
+    "family": "power",
+    "slug": "half-bridge-converter",
+    "name": "Half-bridge converter with centre-tapped secondary",
+    "description": "Two 470 µF capacitors split the 48 V input; M1 and M2 alternately connect one end of the primary (through DC-blocking C3) to the top or bottom rail, so the transformer sees ±24 V. The centre-tapped secondary (1:1 overall, so ±12 V per half) and two Schottkys rectify full wave; the LC filter averages it to about 10-11 V.",
+    "file": "switching-converters/half-bridge-converter.bsc"
+  },
+  {
+    "category": "Switching converters",
+    "family": "power",
+    "slug": "phase-shift-full-bridge",
+    "name": "Phase-shifted full-bridge converter",
+    "description": "Both legs switch at 50 % duty; the right leg lags the left by 54°, and power flows only while diagonal switches overlap, so the phase shift is the control variable. The primary voltage (PA − PB) is a quasi-square wave with zero intervals; a rectifier and LC filter on the secondary give about 9 V.",
+    "file": "switching-converters/phase-shift-full-bridge.bsc"
+  },
+  {
+    "category": "Switching converters",
+    "family": "power",
+    "slug": "interleaved-three-phase-buck",
+    "name": "Three-phase interleaved buck",
+    "description": "Three buck legs share the output capacitor and switch 120° apart (3.3 µs offsets at 100 kHz). Each phase carries one third of the 3 A load, and the three triangular inductor currents sum to a much smaller ripple at three times the switching frequency than a single phase would give.",
+    "file": "switching-converters/interleaved-three-phase-buck.bsc"
+  },
+  {
+    "category": "Switching converters",
+    "family": "power",
+    "slug": "buck-switch-node-ringing-snubber",
+    "name": "Switch-node ringing and RC snubber",
+    "description": "A 12 V hard-switched leg carrying 1 A (current source load) with 20 nH of loop inductance and a slow recovery diode: at turn-on the diode's capacitance and the loop inductance ring at about 20 MHz and the SW node overshoots to about 21 V. The RC snubber (3.3 Ω + 1 nF) damps it; open SN1 (click the switch) and the node rings violently to more than 40 V.",
+    "file": "switching-converters/buck-switch-node-ringing-snubber.bsc"
+  },
+  {
+    "category": "Switching converters",
+    "family": "power",
+    "slug": "bidirectional-half-bridge-converter",
+    "name": "Bidirectional buck/boost converter (battery to bus and back)",
+    "description": "A 24 V bus and a 12 V battery (each with 100 mΩ source resistance) are joined by a half-bridge and an inductor. The PWM duty sets the direction: below 50 % the battery supplies the bus (boost), above 50 % the bus charges the battery (buck). The control voltage steps from 0.45 to 0.55 at 1.5 ms and the inductor current changes sign from about −6 A to +6 A.",
+    "file": "switching-converters/bidirectional-half-bridge-converter.bsc"
+  },
+  {
+    "category": "Switching converters",
+    "family": "power",
+    "slug": "led-driver-buck-constant-current",
+    "name": "Buck constant-current LED driver",
+    "description": "A hysteretic LED-driver controller regulates the voltage across the 0.4 Ω sense resistor to 0.2 V, so the string of three LEDs carries a constant current of about 400 mA although the 24 V input varies between 20 and 28 V. The inductor current is a triangle around that value.",
+    "file": "switching-converters/led-driver-buck-constant-current.bsc"
+  },
+  {
+    "category": "Switching converters",
+    "family": "power",
+    "slug": "buck-hysteretic-control",
+    "name": "Hysteretic (bang-bang) buck converter, 12 V to 5 V",
+    "description": "The controller has no oscillator: it turns the switch on when FB falls below its reference by half the hysteresis band and off when it rises above. The switching frequency is therefore set by L, C, ESR and the band (about 26 kHz here), and the response to a load step is immediate.",
+    "file": "switching-converters/buck-hysteretic-control.bsc"
+  },
+  {
+    "category": "Switching converters",
+    "family": "power",
+    "slug": "buck-constant-on-time",
+    "name": "Constant on-time (COT) buck converter, 12 V to 5 V",
+    "description": "Every time FB drops below the 0.8 V reference the controller fires one on-pulse of fixed length (3.5 µs ≈ Vout/Vin/fsw); the off time stretches or shrinks with the load, so the frequency falls at light load. A COT loop needs no compensation and responds within one cycle.",
+    "file": "switching-converters/buck-constant-on-time.bsc"
+  },
+  {
     "category": "Linear regulators",
     "family": "power",
     "slug": "zener-bjt-pass",

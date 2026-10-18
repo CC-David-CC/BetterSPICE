@@ -1,0 +1,42 @@
+{
+  "bsc": 1,
+  "name": "Buck converter in discontinuous conduction mode",
+  "category": "Switching converters",
+  "description": "A small inductor (4.7 µH) and a light 10 Ω load: the inductor current falls to zero before the next cycle, so SW floats and rings at the end of each period and the output (about 7 V) is higher than D·Vin = 3.6 V. With a larger L (47 µH) the same circuit would be in continuous mode.",
+  "sim": {"dt":5e-8,"speed":0.00006,"vRange":14,"simulate":{"stop":0.0006,"maxStep":1e-7}},
+  "parts": [
+    {"id":"V1","type":"vdc","pins":[[8,13],[8,17]],"p":{"v":12}},
+    {"id":"GND1","type":"gnd","pins":[[8,17]]},
+    {"id":"M1","type":"nmos","variant":"power","pins":[[34,13],[31,15],[34,17]],"p":{"vto":3,"kp":8,"lambda":0.01,"bodyDiode":1,"cgs":1.5e-9,"cgd":1.5e-10}},
+    {"id":"VG","type":"vpulse","pins":[[33,34],[33,38]],"p":{"v1":0,"v2":10,"delay":0,"width":0.000003,"period":0.00001,"rise":2e-8,"fall":2e-8}},
+    {"id":"D1","type":"diode","pins":[[50,31],[50,35]],"p":{"is":0.00003,"n":1.1,"rs":0.03,"bv":100,"cj0":1e-10}},
+    {"id":"GND2","type":"gnd","pins":[[50,31]]},
+    {"id":"L1","type":"ind","pins":[[59,8],[63,8]],"p":{"l":0.0000047,"dcr":0.03}},
+    {"id":"C1","type":"cap","pins":[[75,31],[75,35]],"p":{"c":0.000047,"esr":0.03}},
+    {"id":"GND3","type":"gnd","pins":[[75,35]]},
+    {"id":"RL","type":"res","pins":[[85,31],[85,35]],"p":{"r":10}},
+    {"id":"GND4","type":"gnd","pins":[[85,35]]}
+  ],
+  "wires": [
+    [8,12,8,13], [34,12,34,13], [30,15,31,15], [34,17,34,18], [33,33,33,34], [33,38,33,39],
+    [50,35,50,36], [58,8,59,8], [63,8,64,8], [75,30,75,31], [85,30,85,31]
+  ],
+  "labels": [
+    {"name":"VIN","at":[8,12]},
+    {"name":"VIN","at":[34,12]},
+    {"name":"GH","at":[30,15]},
+    {"name":"SW","at":[34,18]},
+    {"name":"GH","at":[33,33]},
+    {"name":"SW","at":[33,39]},
+    {"name":"SW","at":[50,36]},
+    {"name":"SW","at":[58,8]},
+    {"name":"OUT","at":[64,8]},
+    {"name":"OUT","at":[75,30]},
+    {"name":"OUT","at":[85,30]}
+  ],
+  "probes": [
+    {"label":"V sw","kind":"v","at":[34,18]},
+    {"label":"V out","kind":"v","at":[64,8]},
+    {"label":"I L1","kind":"i","part":"L1"}
+  ]
+}
