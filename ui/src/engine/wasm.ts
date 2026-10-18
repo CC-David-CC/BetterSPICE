@@ -217,6 +217,12 @@ export class WasmEngine implements LiveEngine {
     const r = this.eng.takeDigital();
     return r && r.t ? r : { t: [], ch: [], value: [] };
   }
+  /** Console lines (ctrl log() / print) since the last call, drained. [] when the pkg has no takeLogs. */
+  takeLogs(): { t: number; part: string; text: string }[] {
+    if (!this.eng || typeof this.eng.takeLogs !== 'function') return [];
+    const r = this.eng.takeLogs();
+    return Array.isArray(r) ? r.map((x: any) => ({ t: Number(x.t), part: String(x.part ?? ''), text: String(x.text ?? '') })) : [];
+  }
   /** True when the loaded pkg exports the digital channel API. */
   hasDigital() { return !!this.eng && typeof this.eng.digitalChannels === 'function' && typeof this.eng.takeDigital === 'function'; }
   dt() { return this._dt; }

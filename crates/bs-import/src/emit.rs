@@ -61,11 +61,13 @@ pub struct EDoc {
 pub struct Options {
     /// Add DC sources for power nets named like a voltage (+5V, 3V3) that nothing drives.
     pub add_supplies: bool,
+    /// Write one flat document (instance prefixes, labels only) instead of embedded sheets.
+    pub flat: bool,
 }
 
 impl Default for Options {
     fn default() -> Self {
-        Options { add_supplies: true }
+        Options { add_supplies: true, flat: false }
     }
 }
 
@@ -82,12 +84,14 @@ fn gp(p: Pt, g: i64) -> Gp {
     (((p.0 as f64) / g as f64).round() as i32, ((p.1 as f64) / g as f64).round() as i32)
 }
 
-/// Pick the grid size so no two different nets land on one grid point.
+/// Pick the grid: the coarsest of 1.27 / 0.635 / 0.254 / 0.127 mm that keeps every connection point exactly on
+/// the grid (KiCad's 50 mil grid lands on ours 1:1); otherwise the one with the fewest net collisions.
 fn choose_grid(ir: &Ir, nl: &Netlist) -> (i64, usize) {
     let base = ir.iu_per_grid.max(1);
     let mut best = (base, usize::MAX);
     for div in [1i64, 2, 5, 10] {
         let g = base / div;
+        let off = nl.point_net.keys().filter(|(_, p)| p.0 % g != 0 || p.1 % g != 0).count();
         let mut seen: HashMap<(usize, Gp), usize> = HashMap::new();
         let mut conflicts = 0;
         for (&(s, p), &n) in &nl.point_net {
@@ -96,12 +100,16 @@ fn choose_grid(ir: &Ir, nl: &Netlist) -> (i64, usize) {
                 _ => {}
             }
         }
-        if conflicts == 0 {
+        if off == 0 && conflicts == 0 {
             return (g, 0);
         }
         if conflicts < best.1 {
             best = (g, conflicts);
         }
+    }
+    if best.1 == 0 {
+        // nothing exact: the finest grid keeps the drawing closest to the source
+        return (base / 10, 0);
     }
     best
 }
@@ -255,6 +263,13 @@ pub fn build(ir: &Ir, nl: &Netlist, ms: &[Matched], opts: &Options) -> Built {
             } else {
                 place_fixed(&mut placer, &layout.pins, &src_pt, &place_nets, gp(anchor.at, g), orient_of(anchor))
             };
+            if std::env::var("BSI_PLACE").map(|v| v == d.id).unwrap_or(false) {
+                for (k, sp) in src_pt.iter().enumerate() {
+                    if let Some(q) = sp {
+                        eprintln!("{} pin {k}: src {:?} net {} occ {:?} wire_in {:?} taken {:?} -> placed {:?}", d.id, q, place_nets[k], placer.occ.get(q), placer.wire_in.get(q), placer.pins_taken.get(q), pins[k]);
+                    }
+                }
+            }
             for (k, &p) in pins.iter().enumerate() {
                 placer.pins_taken.insert(p, place_nets[k]);
                 if nets[k] != NO_NET {
@@ -332,6 +347,10 @@ pub fn build(ir: &Ir, nl: &Netlist, ms: &[Matched], opts: &Options) -> Built {
     let mut gnd_k = 0;
     for (si, s) in ir.syms.iter().enumerate() {
         let Some(_) = &s.power else { continue };
+        // PWR_FLAG and friends (no power-input pin) are ERC markers, not nets
+        if !s.pins.iter().any(|p| p.etype == "power_in") {
+            continue;
+        }
         let name = netlist::power_net_name(s);
         for (pi, p) in s.pins.iter().enumerate() {
             let q = gp(p.at, g);
@@ -559,13 +578,37 @@ fn route(pl: &Placer, s: Gp, p: Gp, net: usize) -> Option<Vec<Gp>> {
 
 fn add_supplies(ir: &Ir, nl: &Netlist, docs: &mut [EDoc], diags: &mut Vec<Diag>) -> Vec<String> {
     // power nets with a voltage in the name and no source part on them
+    // nets something in the circuit already drives: sources, regulator outputs, switcher outputs behind an inductor
     let mut driven: HashSet<usize> = HashSet::new();
+    let mut sw_nets: HashSet<usize> = HashSet::new();
     for d in docs.iter() {
         for p in &d.parts {
-            if matches!(p.ty.as_str(), "vdc" | "vsin" | "vpulse" | "vpwl" | "battery" | "ldo" | "reg" | "buckic" | "boostic" | "psu_module") {
-                // regulator outputs count as driven
-                for &n in &p.nets {
-                    driven.insert(n);
+            let names = symbols::layout(&p.ty, p.variant.as_deref(), &p.p).map(|l| l.names).unwrap_or_default();
+            for (k, &n) in p.nets.iter().enumerate() {
+                let nm = names.get(k).map(|s| s.to_ascii_uppercase()).unwrap_or_default();
+                match p.ty.as_str() {
+                    "vdc" | "vsin" | "vpulse" | "vpwl" | "battery" | "psu_module" if k == 0 => {
+                        driven.insert(n);
+                    }
+                    "ldo" | "reg" | "loadsw" | "boostic" | "chgctl" | "charger" if nm == "OUT" || nm == "VOUT" || nm == "BAT" => {
+                        driven.insert(n);
+                    }
+                    "buckic" | "boostic" if nm == "SW" => {
+                        sw_nets.insert(n);
+                    }
+                    _ => {}
+                }
+            }
+        }
+    }
+    for d in docs.iter() {
+        for p in d.parts.iter().filter(|p| p.ty == "ind" || p.ty == "diode") {
+            if p.nets.len() == 2 {
+                if sw_nets.contains(&p.nets[0]) {
+                    driven.insert(p.nets[1]);
+                }
+                if sw_nets.contains(&p.nets[1]) {
+                    driven.insert(p.nets[0]);
                 }
             }
         }
@@ -586,15 +629,31 @@ fn add_supplies(ir: &Ir, nl: &Netlist, docs: &mut [EDoc], diags: &mut Vec<Diag>)
     }
     // the root drawing extent, to put the sources beside it
     let root = &mut docs[0];
-    let maxx = root.wires.iter().map(|w| w[0].max(w[2])).chain(root.parts.iter().flat_map(|p| p.pins.iter().map(|q| q.0))).max().unwrap_or(0);
-    let miny = root.wires.iter().map(|w| w[1].min(w[3])).chain(root.parts.iter().flat_map(|p| p.pins.iter().map(|q| q.1))).min().unwrap_or(0);
+    let mut xs: Vec<i32> = Vec::new();
+    let mut ys: Vec<i32> = Vec::new();
+    for w in &root.wires {
+        xs.extend([w[0], w[2]]);
+        ys.extend([w[1], w[3]]);
+    }
+    for q in root.parts.iter().flat_map(|p| p.pins.iter()).chain(root.labels.iter().map(|l| &l.1)).chain(root.globals.iter().map(|l| &l.1)).chain(root.power.iter().map(|l| &l.1)).chain(root.occ.keys()) {
+        xs.push(q.0);
+        ys.push(q.1);
+    }
+    for sh in &root.sheets {
+        xs.push(sh.at.0 + sh.size.0);
+        ys.push(sh.at.1);
+    }
+    let maxx = xs.iter().copied().max().unwrap_or(0);
+    let miny = ys.iter().copied().min().unwrap_or(0);
     let mut out = Vec::new();
     let mut k = 0;
     for (nm, net) in names {
         if driven.contains(&net) {
             continue;
         }
-        let Some(v) = crate::values::voltage_in(&nm) else { continue };
+        let up = nm.to_ascii_uppercase();
+        let known = if matches!(up.as_str(), "VBUS" | "VUSB" | "USB_VBUS" | "VBUS_IN" | "USB_5V") { Some(5.0) } else { None };
+        let Some(v) = crate::values::voltage_in(&nm).or(known) else { continue };
         if v.abs() < 0.3 || v.abs() > 1000.0 {
             continue;
         }
@@ -675,4 +734,95 @@ pub fn to_json(b: &Built, name: &str, meta: &Map<String, Value>) -> Value {
         o.insert("import".into(), Value::Object(meta.clone()));
     }
     root
+}
+
+/// One flat document (no `sheets` / `globals` / `power` / `ports`), the way ui/src/editor/flatten.ts flattens:
+/// instance prefixes "S1/R3", one coordinate block per sheet instance, ports and sheet pins joined by the label
+/// "S1:NAME", global labels and power flags as plain labels named after the net. For engines and tools that do
+/// not read the hierarchical keys yet.
+pub fn to_json_flat(b: &Built, name: &str, meta: &Map<String, Value>) -> Value {
+    const BLOCK: i32 = 4000;
+    let mut parts = Vec::new();
+    let mut wires: Vec<[i32; 4]> = Vec::new();
+    let mut labels: Vec<Value> = Vec::new();
+    let mut graphics: Vec<Value> = Vec::new();
+    let mut block = 0;
+    fn walk(b: &Built, i: usize, prefix: &str, off: (i32, i32), block: &mut i32, parts: &mut Vec<Value>, wires: &mut Vec<[i32; 4]>, labels: &mut Vec<Value>, graphics: &mut Vec<Value>) {
+        let d = &b.docs[i];
+        let p = |q: Gp| [q.0 + off.0, q.1 + off.1];
+        for pt in &d.parts {
+            let mut o = Map::new();
+            o.insert("id".into(), json!(format!("{prefix}{}", pt.id)));
+            o.insert("type".into(), json!(pt.ty));
+            if let Some(v) = &pt.variant {
+                o.insert("variant".into(), json!(v));
+            }
+            o.insert("pins".into(), json!(pt.pins.iter().map(|q| p(*q)).collect::<Vec<_>>()));
+            o.insert("p".into(), Value::Object(pt.p.clone()));
+            if !pt.src.is_empty() {
+                o.insert("src".into(), Value::Object(pt.src.clone()));
+            }
+            parts.push(Value::Object(o));
+        }
+        for w in &d.wires {
+            wires.push([w[0] + off.0, w[1] + off.1, w[2] + off.0, w[3] + off.1]);
+        }
+        for (n, q) in &d.labels {
+            labels.push(json!({"name": format!("{prefix}{n}"), "at": p(*q)}));
+        }
+        for (n, q) in &d.globals {
+            labels.push(json!({"name": n, "at": p(*q)}));
+        }
+        for (n, q, _) in &d.power {
+            labels.push(json!({"name": n, "at": p(*q)}));
+        }
+        if !prefix.is_empty() {
+            for (n, q) in &d.ports {
+                labels.push(json!({"name": format!("{}:{n}", &prefix[..prefix.len() - 1]), "at": p(*q)}));
+            }
+        }
+        for g in &d.graphics {
+            let mut g = g.clone();
+            for k in ["at", "to"] {
+                if let Some(a) = g.get(k).and_then(|x| x.as_array()).cloned() {
+                    if a.len() == 2 {
+                        g[k] = json!([a[0].as_f64().unwrap_or(0.0) + off.0 as f64, a[1].as_f64().unwrap_or(0.0) + off.1 as f64]);
+                    }
+                }
+            }
+            if let Some(pts) = g.get("pts").and_then(|x| x.as_array()).cloned() {
+                g["pts"] = json!(pts.iter().map(|q| json!([q[0].as_f64().unwrap_or(0.0) + off.0 as f64, q[1].as_f64().unwrap_or(0.0) + off.1 as f64])).collect::<Vec<_>>());
+            }
+            graphics.push(g);
+        }
+        for s in &d.sheets {
+            let cp = format!("{prefix}{}/", s.id);
+            for (n, side, o) in &s.pins {
+                let q = match side {
+                    'r' => (s.at.0 + s.size.0, s.at.1 + o),
+                    't' => (s.at.0 + o, s.at.1),
+                    'b' => (s.at.0 + o, s.at.1 + s.size.1),
+                    _ => (s.at.0, s.at.1 + o),
+                };
+                labels.push(json!({"name": format!("{}:{n}", &cp[..cp.len() - 1]), "at": p(q)}));
+            }
+            graphics.push(json!({"kind": "rect", "at": p(s.at), "to": p((s.at.0 + s.size.0, s.at.1 + s.size.1)), "text": s.name}));
+            *block += 1;
+            let child_off = (*block * BLOCK, 0);
+            walk(b, s.child, &cp, child_off, block, parts, wires, labels, graphics);
+        }
+    }
+    walk(b, 0, "", (0, 0), &mut block, &mut parts, &mut wires, &mut labels, &mut graphics);
+    let mut o = Map::new();
+    o.insert("bsc".into(), json!(1));
+    o.insert("name".into(), json!(name));
+    o.insert("parts".into(), Value::Array(parts));
+    o.insert("wires".into(), json!(wires));
+    o.insert("labels".into(), Value::Array(labels));
+    o.insert("probes".into(), json!([]));
+    if !graphics.is_empty() {
+        o.insert("graphics".into(), Value::Array(graphics));
+    }
+    o.insert("import".into(), Value::Object(meta.clone()));
+    Value::Object(o)
 }

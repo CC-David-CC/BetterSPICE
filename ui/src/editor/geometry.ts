@@ -2,7 +2,7 @@
 // collision-free label placement (id + value never overlap symbols or each other).
 import type { BscDoc, BscPart, Pt } from '../engine/types';
 import { engv } from '../engine/format';
-import { CATALOG, REG_KINDS, symbolDef, symbolBBox, xform, type SymDef, type SymState } from './symbols/index';
+import { CATALOG, REG_KINDS, symbolDef, symbolBBox, xform, fitOrient, partSymbol, useDocSymbols, type SymDef, type SymState, type SymbolDoc } from './symbols/index';
 import { partOrient, labelId } from './docops';
 import { layoutExtras, type ExtraItem } from './extras';
 
@@ -35,6 +35,8 @@ export interface PartGeom {
   value: string;
   /** fallback drawing (pins match no orientation of the symbol) */
   fallback: boolean;
+  /** custom symbol (docs/SYMBOL_FORMAT.md) when the part has one */
+  sym?: SymbolDoc;
 }
 
 export interface LabelBox { owner: string; x: number; y: number; w: number; h: number; id: string; value: string; align: 'left' | 'center' | 'right' }
@@ -97,11 +99,23 @@ function rectOf(m: Mat, r: Rect): Rect {
 
 export function partGeom(part: BscPart, idx: number): PartGeom {
   const info = CATALOG[part.type];
-  const def = symbolDef(part.type);
+  const us = partSymbol(part as any);
+  const user = us && typeof us !== 'string' ? us : null;
+  const def = user ? user.def : symbolDef(part.type);
   const p = { ...(info?.params || {}), ...(part.p || {}) };
   let s: SymState, m: Mat, fallback = false;
-  const twoPin = !!info?.twoPin && part.pins.length === 2;
-  if (twoPin) {
+  const twoPin = !us && !!info?.twoPin && part.pins.length === 2;
+  const userFit = user ? fitOrient(user.local, part.pins) : null;
+  if (user && userFit) {
+    const ex = xform(userFit.o, [1, 0]), ey = xform(userFit.o, [0, 1]);
+    m = [ex[0], ex[1], ey[0], ey[1], userFit.off[0] * G, userFit.off[1] * G];
+    s = { type: part.type, variant: part.variant, p, len: 0, pins: user.local.map(q => [q[0] * G, q[1] * G] as Pt) };
+  } else if (us) {
+    // custom symbol that is undefined, unusable, or whose pins match no orientation of it: dashed fallback box
+    fallback = true;
+    m = [1, 0, 0, 1, 0, 0];
+    s = { type: typeof us === 'string' ? String((part as any).symbol) : part.type, variant: part.variant, p, len: 0, pins: part.pins.map(q => [q[0] * G, q[1] * G] as Pt) };
+  } else if (twoPin) {
     const [a, b] = part.pins;
     const ax = a[0] * G, ay = a[1] * G, bx = b[0] * G, by = b[1] * G;
     const len = Math.hypot(bx - ax, by - ay) || 1;
@@ -146,7 +160,7 @@ export function partGeom(part: BscPart, idx: number): PartGeom {
       if (len > 1) dots.push({ pin: l.pin, pts, len, skip: null, pos: 0 });
     }
   }
-  return { idx, part, def: useDef, s, m, box, hit, twoPin, dots, value: valueText(part), fallback };
+  return { idx, part, def: useDef, s, m, box, hit, twoPin, dots, value: valueText(part), fallback, ...(user && userFit ? { sym: user.sym } : {}) };
 }
 
 let fb: SymDef | null = null;
@@ -185,6 +199,7 @@ export const LABEL_LINE = 13;
 
 /** Build geometry and place labels. */
 export function buildGeometry(doc: BscDoc, measure: Measure): Geometry {
+  useDocSymbols(doc);
   const parts = doc.parts.map((p, i) => partGeom(p, i));
   const byId = new Map(parts.map(g => [g.part.id, g]));
   const hard = new Hash(), soft = new Hash();
@@ -230,6 +245,15 @@ export function buildGeometry(doc: BscDoc, measure: Measure): Geometry {
     type Side = 'r' | 'l' | 't' | 'b';
     const sides: Side[] = vertical ? ['r', 'l', 't', 'b'] : ['t', 'b', 'r', 'l'];
     let best = null as { r: Rect; align: LabelBox['align']; cost: number } | null;
+    // a custom symbol's preferred label place (labels.ref, local grid units) wins when it is free
+    const anchor = g.sym?.labels?.ref;
+    if (anchor && Array.isArray(anchor.at)) {
+      const ax = anchor.at[0] * G, ay = anchor.at[1] * G;
+      const wx = g.m[0] * ax + g.m[2] * ay + g.m[4], wy = g.m[1] * ax + g.m[3] * ay + g.m[5];
+      const al = anchor.align || 'left';
+      const r: Rect = al === 'left' ? [wx, wy, wx + w, wy + h] : al === 'right' ? [wx - w, wy, wx, wy + h] : [wx - w / 2, wy, wx + w / 2, wy + h];
+      if (!hard.count(r, 1)) best = { r, align: al, cost: -1 };
+    }
     for (let gi = 0; gi < 4 && !(best && best.cost < 100); gi++) {
       const gap = 8 + gi * 10;
       for (let si = 0; si < sides.length; si++) {

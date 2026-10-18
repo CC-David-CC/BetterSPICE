@@ -9,8 +9,8 @@ import { eng } from '@/shell/format';
 import { WaveView } from '@/panels/analysis/WaveView';
 import { fftMag } from '@/panels/analysis/synthetic';
 import { analysisResult } from '@/panels/analysis/state';
-import { synthesize } from '@/panels/analysis/synthetic';
 import { dockExtra } from '@/panels/dock-state';
+import { runCommand } from '@/shell/commands';
 import { Diagnostics } from '@/panels/diagnostics/Diagnostics';
 import { Activity } from '@/panels/activity/Activity';
 import { Console } from '@/panels/console/Console';
@@ -41,11 +41,8 @@ function ScopeBody() {
 
 function BodeBody() {
   const r = analysisResult.value;
-  const fallback = useMemo(() => synthesize('ac', { fStart: '1', fStop: '1Meg', ppd: '50', out: 'V(out)' }), []);
-  const src = r?.kind === 'ac' ? r : fallback;
-  if (src.kind !== 'ac') return null;
-  const bode = src.bode;
-  return <WaveView x={bode.f} xUnit="Hz" xLog panes={bodePanes(bode)} cursors={scopeCursors.value} readout={scopeCursors.value} resetKey={scopeReset.value} zoomCmd={scopeZoom.value} />;
+  if (r?.kind !== 'ac') return <div class="empty pad">No AC result yet. <button class="linkbtn" onClick={() => runCommand('analysis.ac')}>Set up an AC sweep (F7)</button> to see gain and phase here.</div>;
+  return <WaveView x={r.bode.f} xUnit="Hz" xLog panes={bodePanes(r.bode)} cursors={scopeCursors.value} readout={scopeCursors.value} resetKey={scopeReset.value} zoomCmd={scopeZoom.value} />;
 }
 
 function FftBody() {

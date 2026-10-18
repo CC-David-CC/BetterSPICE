@@ -424,7 +424,7 @@ fn model_ref(s: &Sym) -> Option<(String, Option<String>)> {
     let lib = field(s, &["Sim.Library", "Spice_Lib_File", "SpiceLibFile"]).map(|x| x.to_string());
     let name = field(s, &["Sim.Name", "Spice_Model"]).map(|x| x.to_string());
     match (name, lib) {
-        (Some(n), l) if !n.contains('(') && !n.contains(' ') => Some((n, l)),
+        (Some(n), l) if !n.contains('(') && !n.contains(' ') && values::parse(&n, Kind::Other).map(|_| !n.trim_start_matches(['-', '+']).starts_with(|c: char| c.is_ascii_digit() || c == '.')).unwrap_or(true) => Some((n, l)),
         (None, Some(l)) => Some((String::new(), Some(l))),
         _ => None,
     }

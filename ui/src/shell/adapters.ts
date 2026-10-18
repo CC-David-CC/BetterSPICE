@@ -10,6 +10,7 @@ import { synthesize } from '@/panels/analysis/synthetic';
 import { engineTran, engineOp, engineStep, engineFft } from '@/panels/analysis/engineRun';
 import { parseEng } from './format';
 import * as D from '@/agent/desktop';
+import { wasmAvailable, loadWasmModule, toDiags } from '@/engine/wasm';
 import { flatten, hasSheets, pathPrefix } from '@/editor/flatten';
 import type { BscProbe } from '@/engine/types';
 
@@ -213,8 +214,46 @@ export async function runAnalysis(kind: AnalysisKind, params: Params, tran: Para
     case 'op': return engineOp(d);
     case 'step': return engineStep(d, params, tran);
     case 'fft': return engineFft(d, params, tran);
+    case 'ac': case 'dc': {
+      const r = await wasmSweep(kind, params, d);
+      return r ?? ({ ...synthesize(kind, params), synthetic: true } as AnalysisResult);
+    }
     default: return { ...synthesize(kind, params), synthetic: true } as AnalysisResult;
   }
+}
+
+/** AC / DC sweep on the Rust engine compiled to WASM (bs-wasm `ac`, `dcSweep`). Null when the package is absent. */
+async function wasmSweep(kind: 'ac' | 'dc', p: Params, d: Doc): Promise<AnalysisResult | null> {
+  if (!wasmAvailable()) return null;
+  const m = await loadWasmModule();
+  const t0 = performance.now();
+  const n = (s: string | undefined, def: number) => { const v = parseEng(s ?? ''); return isFinite(v) ? v : def; };
+  const sources = d.parts.filter(x => /^(vdc|vsin|vpulse|vpwl|idc|isin|battery)$/.test(x.type));
+  const src = d.parts.some(x => x.id === p.source) ? p.source : (kind === 'dc' ? sources.find(x => x.type === 'vdc' || x.type === 'idc') ?? sources[0] : sources[0])?.id;
+  if (!src) throw new Error(`The circuit has no source to ${kind === 'ac' ? 'drive the AC sweep' : 'sweep'}; add one or name it in the setup.`);
+  const json = JSON.stringify(d);
+  let r: any;
+  try {
+    r = kind === 'ac' ? m.ac(json, src, n(p.fStart, 1), n(p.fStop, 1e6), Math.max(1, Math.round(n(p.ppd, 50))))
+      : m.dcSweep(json, src, n(p.start, 0), n(p.stop, 12), n(p.step, 0.01));
+  } catch (e) {
+    const ds = toDiags(e);
+    C.docDiags.value = [...C.docDiags.peek().filter(x => x.source !== 'wasm-analysis'), ...ds.map(x => ({ ...x, source: 'wasm-analysis' }))];
+    throw new Error(ds[0]?.message ?? 'The engine could not run the sweep.');
+  }
+  if (typeof r === 'string') r = JSON.parse(r);
+  const ms = performance.now() - t0;
+  const pick = <T extends { name: string }>(all: T[]): T[] => {
+    // the requested output, else named nets (labels / probes), else the first few nodes
+    const want = (p.out || '').trim();
+    const byOut = all.filter(x => want && (x.name === want || x.name === `V(${want})` || x.name.toLowerCase() === want.toLowerCase()));
+    if (byOut.length) return byOut;
+    const named = all.filter(x => !/^V\(N@/.test(x.name) && !/^I\(/.test(x.name));
+    return (named.length ? named : all).slice(0, 6);
+  };
+  if (kind === 'ac') return { kind, elapsedMs: ms, bode: { f: Float64Array.from(r.f ?? []), series: pick((r.series ?? []).map((s: any) => ({ name: s.name, magDb: Float64Array.from(s.mag_db ?? s.magDb ?? []), phaseDeg: Float64Array.from(s.phase_deg ?? s.phaseDeg ?? []) }))) } };
+  const unit = d.parts.find(x => x.id === src)?.type.startsWith('i') ? 'A' : 'V';
+  return { kind, elapsedMs: ms, waves: { t: Float64Array.from(r.t ?? []), xUnit: unit, series: pick((r.series ?? []).map((s: any) => ({ name: s.name, unit: s.unit, values: Float64Array.from(s.values ?? []) }))) } };
 }
 
 /** Native engine (bs-engine on a worker thread in the desktop app, AG2's `simulate` command). */

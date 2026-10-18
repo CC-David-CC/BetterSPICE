@@ -130,6 +130,7 @@ name = "betterspice"
 version = "0.1.0"
 dependencies = [
  "bs-cli",
+ "bs-import",
  "notify",
  "serde",
  "serde_json",
@@ -244,6 +245,17 @@ dependencies = [
 ]
 
 [[package]]
+name = "bs-models"
+version = "0.1.0"
+dependencies = [
+ "bs-engine",
+ "bs-ngspice",
+ "bs-parts",
+ "serde",
+ "serde_json",
+]
+
+[[package]]
 name = "bs-ngspice"
 version = "0.1.0"
 dependencies = [
@@ -275,6 +287,7 @@ name = "bs-wasm"
 version = "0.1.0"
 dependencies = [
  "bs-engine",
+ "bs-import",
  "bs-parts",
  "js-sys",
  "serde",

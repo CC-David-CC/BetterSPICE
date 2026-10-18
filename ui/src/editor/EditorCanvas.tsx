@@ -5,6 +5,8 @@ import { registerEditor, exportSvg, exportPngDataUrl } from './export';
 import { setReducedMotion } from './signals';
 import * as C from '../state/circuit';
 import * as S from '../state/sim';
+import { consoleLog } from '../state/ui';
+import * as U from './userlib';
 
 export interface EditorCanvasProps { class?: string; style?: any }
 
@@ -16,7 +18,7 @@ export function EditorCanvas(props: EditorCanvasProps) {
     // dev builds, or any build opened with ?e2e=1 (tools/e2e): expose the editor state for tests
     if (import.meta.env.DEV || /[?&]e2e=1/.test(location.search)) {
       (window as any).__bsEditor = ed;
-      (window as any).__bsState = { C, S, setReducedMotion, exportSvg, exportPngDataUrl };
+      (window as any).__bsState = { C, S, setReducedMotion, exportSvg, exportPngDataUrl, consoleLog, U };
       import('../agent/bridge').then(m => { (window as any).__bsBridge = m; }).catch(e => console.error('e2e: agent bridge not loadable', e));
     }
     return () => { unreg(); ed.destroy(); };

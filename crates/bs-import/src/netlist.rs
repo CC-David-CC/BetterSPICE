@@ -381,7 +381,7 @@ fn bus_links(ir: &Ir, uf: &mut Uf, key: &mut dyn FnMut(&mut Uf, String) -> usize
         ir.labels.iter().filter(|l| matches!(l.kind, LabelKind::Local | LabelKind::Hier)).map(|l| (l.sheet, l.name.clone())).collect();
     // groups: bus id (or a unique id per lone label)
     let mut groups: BTreeMap<(usize, usize), Vec<usize>> = BTreeMap::new();
-    let mut lone = 1usize << 40;
+    let mut lone = 1usize << 30;
     for (li, l) in ir.labels.iter().enumerate() {
         if expand_bus_with(&l.name, &ir.bus_aliases).is_none() {
             continue;
@@ -408,7 +408,7 @@ fn bus_links(ir: &Ir, uf: &mut Uf, key: &mut dyn FnMut(&mut Uf, String) -> usize
         // driver member key in this sheet
         // a bus driven only by sheet pins has no names of its own on this sheet: members get bus-private keys,
         // joined to same-named local labels on the sheet when such labels exist
-        let lone_group = gk.1 > (1usize << 40);
+        let lone_group = gk.1 > (1usize << 30);
         let pin_driven = !lone_group && matches!(dl.kind, LabelKind::SheetPin { .. });
         let dkey = |m: &str| if pin_driven { format!("B|{}|{}|{}", gk.0, gk.1, m) } else { format!("L|{}|{}", dl.sheet, m) };
         for &i in &ls {

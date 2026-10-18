@@ -16,6 +16,7 @@ function advancedCount(part: Part, defs: ParamDef[]) {
   return keys.size;
 }
 import { CodeTab } from './CodeTab';
+import { basicDefaultsFor } from './basicDefaults';
 import { describeIds, parseWireId } from '@/state/circuit';
 import { frameSlow, pointV } from '@/state/sim';
 import { CATALOG } from '@/editor';
@@ -40,7 +41,8 @@ function sliderVal(d: ParamDef, x: number): number {
 }
 
 function Field({ part, d }: { part: Part; d: ParamDef }) {
-  const raw = part.p?.[d.key] ?? d.def;
+  const typical = basicDefaultsFor(part.type, part.variant);
+  const raw = part.p?.[d.key] ?? typical?.[d.key] ?? d.def;
   const set = (value: unknown) => setParam(part.id, d.key, value);
   if (d.options) {
     return (
