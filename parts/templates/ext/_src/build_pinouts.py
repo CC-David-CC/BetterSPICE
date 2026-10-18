@@ -160,7 +160,9 @@ pk("to92_2n7000", "nmos", None, {"package": [r"TO-?92"], "value": [r"^(2N7000|BS
    "2N7000 / BS170 TO-92: S G D (BS170: D G S per onsemi: verify)", "verify")
 pk("to220_mosfet", "nmos", "power", {"package": [r"TO-?220", r"TO-?263", r"TO-?252", r"D2?PAK", r"TO-?247", r"TO-?262"], "value": [r"^(IRF|IRL|IRFZ|IRLZ|STP|FQP|FDP|IPP|AOT|NCE|HY|CSD|SUD|IRFB|IRFP|IXF)"]},
    [("1", "g"), ("2", "d"), ("3", "s")], "power MOSFETs in TO-220 / D2PAK / DPAK / TO-247: G D S, tab = D; P-channel (IRF9xxx, FQP27P06) → pmos")
-pk("to220_bjt", "npn", None, {"package": [r"TO-?220", r"TO-?126", r"SOT-?89", r"TO-?252"], "value": [r"^(TIP\d+|BD\d{3}|MJE\d+|2SD\d+|2SB\d+|D882|B772|13005|MJ\d+)"]},
+pk("to126_bjt", "npn", None, {"package": [r"TO-?126", r"TO-?225"], "value": [r"^(BD1[34]\d|D882|B772|2SD882|2SB772|MJE340|MJE350)"]},
+   [("1", "e"), ("2", "c"), ("3", "b")], "TO-126 / TO-225 BJTs (BD135-BD140, D882, B772, MJE340 / 350): E C B, tab = C (the TO-220 order is B C E); PNP (BD136 / 138 / 140, B772, MJE350) → pnp")
+pk("to220_bjt", "npn", None, {"package": [r"TO-?220", r"SOT-?89", r"TO-?252"], "value": [r"^(TIP\d+|BD\d{3}|MJE\d+|2SD\d+|2SB\d+|D882|B772|13005|MJ\d+)"]},
    [("1", "b"), ("2", "c"), ("3", "e")], "TIP / BD / MJE power BJTs, SOT-89 (D882 / B772): B C E, tab = C; TIP12x Darlington → npn:darlington; PNP (TIP42, TIP127, BD140, B772) → pnp")
 pk("to247_igbt", "igbt", None, {"package": [r"TO-?247", r"TO-?220", r"TO-?3P"], "value": [r"^(IKW|IGW|FGH|FGA|IRG|STGW|STGF|NGTB|IXG)"]}, [("1", "g"), ("2", "c"), ("3", "e")], "IGBTs: G C E, tab = C")
 pk("sod_sma_diode", "diode", None, {"package": [r"SOD-?\d+", r"SM[ABC]$", r"DO-?2\d\d", r"DO-?41", r"MELF", r"SMA[J]?", r"SMB[J]?", r"SOD-?323", r"SOD-?523", r"0603|0805|1206"]},

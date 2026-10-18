@@ -8,8 +8,16 @@ fn u32le(b: &[u8], i: usize) -> Option<u32> {
     Some(u32::from_le_bytes([*b.get(i)?, *b.get(i + 1)?, *b.get(i + 2)?, *b.get(i + 3)?]))
 }
 
+/// Largest entry [`read`] inflates (a zip bomb of a few MB would otherwise fill the memory).
+pub const MAX_ENTRY: usize = 256 << 20;
+
 /// All file entries (directories skipped) as (name, bytes).
 pub fn read(b: &[u8]) -> Result<Vec<(String, Vec<u8>)>, String> {
+    read_with_limit(b, MAX_ENTRY)
+}
+
+/// [`read`] with a limit on the size of one inflated entry.
+pub fn read_with_limit(b: &[u8], max_entry: usize) -> Result<Vec<(String, Vec<u8>)>, String> {
     // end of central directory record: search backwards for PK\x05\x06
     let min = b.len().saturating_sub(22 + 65535);
     let mut eocd = None;
@@ -54,11 +62,51 @@ pub fn read(b: &[u8]) -> Result<Vec<(String, Vec<u8>)>, String> {
         let data = b.get(start..start + csize).ok_or_else(|| format!("ZIP entry {name} is truncated"))?;
         let bytes = match method {
             0 => data.to_vec(),
-            8 => miniz_oxide::inflate::decompress_to_vec(data).map_err(|e| format!("ZIP entry {name}: deflate error {e:?}"))?,
+            8 => miniz_oxide::inflate::decompress_to_vec_with_limit(data, max_entry).map_err(|e| format!("ZIP entry {name}: deflate error {e:?} (an entry may not inflate to more than {} MB)", max_entry >> 20))?,
             m => return Err(format!("ZIP entry {name} uses compression method {m}; only store and deflate are supported")),
         };
         let _ = usize_;
         out.push((name, bytes));
     }
     Ok(out)
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    /// One deflated entry, as a minimal zip.
+    fn deflated_zip(name: &str, data: &[u8]) -> Vec<u8> {
+        let c = miniz_oxide::deflate::compress_to_vec(data, 6);
+        let mut out = vec![0x50, 0x4b, 0x03, 0x04, 20, 0, 0, 0, 8, 0, 0, 0, 0, 0, 0, 0, 0, 0];
+        out.extend((c.len() as u32).to_le_bytes());
+        out.extend((data.len() as u32).to_le_bytes());
+        out.extend((name.len() as u16).to_le_bytes());
+        out.extend(0u16.to_le_bytes());
+        out.extend(name.as_bytes());
+        out.extend(&c);
+        let cd_off = out.len() as u32;
+        let mut cd = vec![0x50, 0x4b, 0x01, 0x02, 20, 0, 20, 0, 0, 0, 8, 0, 0, 0, 0, 0, 0, 0, 0, 0];
+        cd.extend((c.len() as u32).to_le_bytes());
+        cd.extend((data.len() as u32).to_le_bytes());
+        cd.extend((name.len() as u16).to_le_bytes());
+        cd.extend([0u8; 12]);
+        cd.extend(0u32.to_le_bytes());
+        cd.extend(name.as_bytes());
+        out.extend(&cd);
+        out.extend([0x50, 0x4b, 0x05, 0x06, 0, 0, 0, 0, 1, 0, 1, 0]);
+        out.extend((cd.len() as u32).to_le_bytes());
+        out.extend(cd_off.to_le_bytes());
+        out.extend(0u16.to_le_bytes());
+        out
+    }
+
+    #[test]
+    fn an_entry_that_inflates_past_the_limit_is_an_error() {
+        let z = deflated_zip("a.txt", &vec![0u8; 4 << 20]);
+        assert!(z.len() < 20_000, "the bomb is {} bytes", z.len());
+        assert_eq!(read(&z).unwrap()[0].1.len(), 4 << 20);
+        let e = read_with_limit(&z, 1 << 20).unwrap_err();
+        assert!(e.contains("a.txt") && e.contains("may not inflate"), "{e}");
+    }
 }

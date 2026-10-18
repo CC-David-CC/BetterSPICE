@@ -83,7 +83,10 @@ pub struct Built {
 }
 
 fn gp(p: Pt, g: i64) -> Gp {
-    (((p.0 as f64) / g as f64).round() as i32, ((p.1 as f64) / g as f64).round() as i32)
+    // clamped to +-2^24 grid units (21 km): a corrupt coordinate must not saturate to i32::MAX,
+    // where the differences and sums of the placement code overflow
+    const LIM: f64 = (1 << 24) as f64;
+    (((p.0 as f64) / g as f64).round().clamp(-LIM, LIM) as i32, ((p.1 as f64) / g as f64).round().clamp(-LIM, LIM) as i32)
 }
 
 /// Pick the grid: the coarsest of 1.27 / 0.635 / 0.254 / 0.127 mm that keeps every connection point exactly on
@@ -495,17 +498,23 @@ pub fn build(ir: &Ir, nl: &Netlist, ms: &[Matched], opts: &Options) -> Built {
 
 /// Grid points on a segment (axis-aligned or 45 degrees; other diagonals return the endpoints only).
 pub fn raster(a: Gp, b: Gp) -> Vec<Gp> {
-    let (dx, dy) = (b.0 - a.0, b.1 - a.1);
+    // i64 so a corrupt coordinate (saturated grid point) cannot overflow the difference
+    let (dx, dy) = (b.0 as i64 - a.0 as i64, b.1 as i64 - a.1 as i64);
     let n = dx.abs().max(dy.abs());
     if n == 0 {
         return vec![a];
     }
-    if dx != 0 && dy != 0 && dx.abs() != dy.abs() {
+    // a wire longer than any real sheet (100 000 grid units = 127 m): endpoints only, instead of
+    // allocating a point per grid unit for a corrupt coordinate
+    if n > MAX_RASTER || (dx != 0 && dy != 0 && dx.abs() != dy.abs()) {
         return vec![a, b];
     }
-    let (sx, sy) = (dx.signum(), dy.signum());
-    (0..=n).map(|k| (a.0 + sx * k, a.1 + sy * k)).collect()
+    let (sx, sy) = (dx.signum() as i32, dy.signum() as i32);
+    (0..=n as i32).map(|k| (a.0 + sx * k, a.1 + sy * k)).collect()
 }
+
+/// Longest segment [`raster`] expands point by point (grid units).
+const MAX_RASTER: i64 = 100_000;
 
 fn place_two(pl: &mut Placer, src: &[Option<Gp>], nets: &[usize], center: Gp, vertical: bool) -> Vec<Gp> {
     if let (Some(a), Some(b)) = (src[0], src[1]) {

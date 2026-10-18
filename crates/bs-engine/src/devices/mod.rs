@@ -11,6 +11,7 @@ pub mod ext;
 pub mod fsm;
 pub mod msig;
 pub mod ics;
+pub mod liveguard;
 pub mod logic;
 pub mod mixed;
 pub mod passive;
@@ -113,7 +114,7 @@ pub fn is_passthrough(kind: &str) -> bool {
 /// Build the model for a part.
 pub fn build(p: &Part) -> Result<Box<dyn Device>, Diag> {
     if let Some(d) = ext::build(p) {
-        return d;
+        return d.map(|b| liveguard::guard(b, p));
     }
     Ok(match p.kind.as_str() {
         "gnd" => Box::new(passive::Gnd),

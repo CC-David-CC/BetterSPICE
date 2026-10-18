@@ -48,15 +48,48 @@ pub struct Pot {
     n: [usize; 3],
     r: f64,
     pos: f64,
+    /// 1 = log (audio, A), 2 = reverse log (C): DEVICES_EXT B1.
+    taper: u8,
+    r_end: f64,
     g1: G2,
     g2: G2,
 }
+
+/// Wiper resistances (a - wiper, wiper - b) of a pot of total `r` with the slider at `pos`.
+/// `variant` selects the taper (`log`: (10^(2 pos) - 1) / 99, `rlog`: 1 - log(1 - pos), else linear);
+/// `r_end` is added to both sides. Shared with the SPICE export.
+pub fn pot_split(variant: Option<&str>, r: f64, pos: f64, r_end: f64) -> (f64, f64) {
+    let pos = pos.clamp(0.0, 1.0);
+    let log = |x: f64| (10f64.powf(2.0 * x) - 1.0) / 99.0;
+    let f = match variant {
+        Some("log") => log(pos),
+        Some("rlog") => 1.0 - log(1.0 - pos),
+        _ => pos,
+    };
+    ((r * f + r_end).max(1e-3), (r * (1.0 - f) + r_end).max(1e-3))
+}
+
 impl Pot {
     pub fn new(p: &Part) -> Pot {
-        Pot { n: [p.nets[0], p.nets[1], p.nets[2]], r: p.num("r", 1e4), pos: p.num("pos", 0.5).clamp(0.0, 1.0), g1: G2::default(), g2: G2::default() }
+        let mut pot = Pot { n: [p.nets[0], p.nets[1], p.nets[2]], r: p.num("r", 1e4), pos: p.num("pos", 0.5).clamp(0.0, 1.0), taper: 0, r_end: 0.0, g1: G2::default(), g2: G2::default() };
+        pot.read_taper(p);
+        pot
+    }
+    fn read_taper(&mut self, p: &Part) {
+        self.taper = match p.variant.as_deref() {
+            Some("log") => 1,
+            Some("rlog") => 2,
+            _ => 0,
+        };
+        self.r_end = p.num("r_end", 0.0).max(0.0);
     }
     fn rs(&self) -> (f64, f64) {
-        ((self.r * self.pos).max(1e-3), (self.r * (1.0 - self.pos)).max(1e-3))
+        let v = match self.taper {
+            1 => Some("log"),
+            2 => Some("rlog"),
+            _ => None,
+        };
+        pot_split(v, self.r, self.pos, self.r_end)
     }
 }
 impl Device for Pot {
@@ -80,6 +113,7 @@ impl Device for Pot {
     fn update(&mut self, p: &Part) -> Result<bool, Diag> {
         self.r = p.num("r", 1e4);
         self.pos = p.num("pos", 0.5).clamp(0.0, 1.0);
+        self.read_taper(p);
         Ok(true)
     }
     fn ui_state(&self, _x: &[f64]) -> f64 {

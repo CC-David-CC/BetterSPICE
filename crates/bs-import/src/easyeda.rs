@@ -579,7 +579,7 @@ fn gunzip(b: &[u8]) -> Option<Vec<u8>> {
     if flg & 2 != 0 {
         i += 2;
     }
-    miniz_oxide::inflate::decompress_to_vec(b.get(i..b.len().saturating_sub(8))?).ok()
+    miniz_oxide::inflate::decompress_to_vec_with_limit(b.get(i..b.len().saturating_sub(8))?, crate::zip::MAX_ENTRY).ok()
 }
 
 /// `dataStr` of an .eprj row: "base64" + base64(gzip(text)), or plain text.

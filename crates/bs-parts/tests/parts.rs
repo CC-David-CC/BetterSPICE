@@ -279,3 +279,49 @@ fn symbol_device_pin_not_on_symbol() {
     assert!(e.starts_with("symbol: device pin \"gnd\" of reg"), "{e}");
     assert!(e.ends_with("is not on the symbol; give a package pin the function \"gnd\" or map it in model.live.pins"), "{e}");
 }
+
+/// Quick models with absurd datasheet numbers (0, negative, huge, tiny, text) must answer with a
+/// QuickDiag or a finite model, never panic and never emit a non-finite parameter.
+#[test]
+fn quick_models_survive_edge_values() {
+    const KEYS: &[&str] = &[
+        "avol_db", "c", "cib", "ciss", "cj", "cob", "crss", "dcr", "esl", "esr", "ft", "gbw", "hfe", "hyst", "ibr", "ic", "id_max", "idss", "if", "if2", "ipp", "iq", "isat", "iz", "l", "lambda",
+        "n", "opendrain", "qg", "r", "r_coil", "r_contact", "rail", "rds_on", "roff", "ron", "rout", "rs", "slew", "tpd", "trr", "v_coil", "v_drop", "v_pick", "vaf", "vbe", "vbe_ic", "vbr", "vc",
+        "vce", "vf", "vf2", "vgs", "vgs_off", "vos", "vth", "vz", "zz", "ir", "vr",
+    ];
+    let vals: [serde_json::Value; 9] = [0.0.into(), (-1.0).into(), 1e-300.into(), 1e300.into(), 1e-12.into(), 5.0.into(), 0.7.into(), "abc".into(), serde_json::Value::Null];
+    let mut seed = 7u64;
+    let mut next = || {
+        seed = seed.wrapping_mul(6364136223846793005).wrapping_add(1442695040888963407);
+        (seed >> 33) as usize
+    };
+    let mut bad = Vec::new();
+    for (kind, _) in QUICK_KINDS {
+        for round in 0..400 {
+            let mut f = serde_json::Map::new();
+            for k in KEYS {
+                // rounds 0..8: every field the same value; later rounds: random mix
+                if round >= 9 && next() % 3 == 0 {
+                    continue;
+                }
+                let v = if round < 9 { vals[round].clone() } else { vals[next() % vals.len()].clone() };
+                f.insert(k.to_string(), v);
+            }
+            let r = std::panic::catch_unwind(|| quick_model(kind, &f));
+            match r {
+                Err(_) => bad.push(format!("{kind} round {round}: panic with {}", serde_json::Value::Object(f))),
+                Ok(Ok(m)) => {
+                    for (k, v) in &m.p {
+                        if let Some(x) = v.as_f64() {
+                            if !x.is_finite() {
+                                bad.push(format!("{kind} round {round}: {k} = {x}"));
+                            }
+                        }
+                    }
+                }
+                Ok(Err(_)) => {}
+            }
+        }
+    }
+    assert!(bad.is_empty(), "{} problems, first: {:?}", bad.len(), &bad[..bad.len().min(3)]);
+}

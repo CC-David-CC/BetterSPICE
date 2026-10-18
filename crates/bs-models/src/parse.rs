@@ -442,7 +442,8 @@ pub fn parse_model_card(card: &str) -> Option<(String, String, Option<String>, V
     }
     let mut rest = after[name_end..].trim().to_string();
     let mut ako = None;
-    if rest.len() >= 4 && rest[..4].eq_ignore_ascii_case("ako:") {
+    // `get`: byte 4 may fall inside a multi-byte character (Latin-1 / UTF-8 vendor files)
+    if rest.get(..4).is_some_and(|p| p.eq_ignore_ascii_case("ako:")) {
         let r = rest[4..].trim_start();
         let end = r.find(|c: char| c.is_whitespace() || c == '(').unwrap_or(r.len());
         ako = Some(r[..end].to_string());

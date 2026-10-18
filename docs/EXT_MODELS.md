@@ -20,7 +20,7 @@ All ext devices obey KCL at their pins (`tests/ext_kcl.rs`, live). Every editor 
 | amux | behavioural switches, exact caps and clamps | ext_amux | Ron(V, VDD), ton, charge injection | ron(v) uses V(common); one qinj event per change |
 | fuse | behavioural I²t; `thermostat`: bimetal contact on a first-order contact temperature (t_amb + rth·I²R, tau_th) | ext_thermal | blow time −τ ln(1 − i2t/(i²τ)); thermostat open > t_open, reclose < t_close | heating term is i² (the hot resistance changes R only) |
 | pptc, ntc, ptc, rtd | exact R(T) + thermal node | ext_thermal | R(T) tables; self-heating steady state | single-node thermal model |
-| tcouple | exact (NIST ITS-90 polynomials) | ext_thermal | NIST tables | type E and N below 0 °C use the positive-range polynomial |
+| tcouple | exact (NIST ITS-90 polynomials, every range of K, J, T, E, N) | ext_thermal | NIST tables | — |
 | xtal, resonator | exact BVD | ext_osc | AC series resonance; fs formula | start-up kick 1 µA unless i0 is set; 4-pin case pins leak 1 nS to the crystal pins |
 | xo | behavioural square / clipped sine | ext_osc | frequency, edges | no jitter |
 | dcmotor, stepper, bldc | exact windings + rotor ODE nodes | ext_motors | no-load speed, stall current, τ_mech, back-EMF | unipolar steppers: half windings uncoupled; BLDC EMF is a smoothed trapezoid |

@@ -6,6 +6,16 @@ use std::collections::HashMap;
 /// Dialect function mapping applied to an expression (text inside `{}` or a B-source right side).
 /// Returns the rewritten text and the rule ids applied; unsupported functions are reported in `bad`.
 pub fn rewrite_functions(s: &str, rules: &mut Vec<&'static str>, bad: &mut Vec<String>) -> String {
+    rewrite_nested(s, rules, bad, 0)
+}
+
+/// Calls nested deeper than this are left as written (a pathological `f(f(f(...` must not overflow the stack).
+const MAX_CALL_DEPTH: usize = 100;
+
+fn rewrite_nested(s: &str, rules: &mut Vec<&'static str>, bad: &mut Vec<String>, depth: usize) -> String {
+    if depth > MAX_CALL_DEPTH {
+        return s.to_string();
+    }
     let chars: Vec<char> = s.chars().collect();
     let mut out = String::with_capacity(s.len() + 16);
     let mut i = 0;
@@ -25,7 +35,7 @@ pub fn rewrite_functions(s: &str, rules: &mut Vec<&'static str>, bad: &mut Vec<S
             if j < chars.len() && chars[j] == '(' {
                 if let Some((args, end)) = call_args(&chars, j) {
                     let lname = name.to_ascii_lowercase();
-                    let args: Vec<String> = args.iter().map(|a| rewrite_functions(a, rules, bad)).collect();
+                    let args: Vec<String> = args.iter().map(|a| rewrite_nested(a, rules, bad, depth + 1)).collect();
                     if let Some(r) = map_call(&lname, &args, rules, bad) {
                         out.push_str(&r);
                     } else {
@@ -240,7 +250,7 @@ impl Rational {
 /// numeric parameters in `env` (lower-case names). Errors name the offending token.
 pub fn eval_rational(src: &str, env: &HashMap<String, f64>, allow_s: bool) -> Result<Rational, String> {
     let toks = lex(src)?;
-    let mut p = Parser { t: toks, i: 0, env, allow_s };
+    let mut p = Parser { t: toks, i: 0, env, allow_s, depth: 0 };
     let r = p.expr()?;
     if p.i < p.t.len() {
         return Err(format!("unexpected `{}`", p.t[p.i].text()));
@@ -324,11 +334,16 @@ fn lex(s: &str) -> Result<Vec<Tok>, String> {
     Ok(v)
 }
 
+/// Deepest expression nesting the evaluator accepts (real models stay below ten).
+const MAX_NEST: usize = 100;
+
 struct Parser<'a> {
     t: Vec<Tok>,
     i: usize,
     env: &'a HashMap<String, f64>,
     allow_s: bool,
+    /// Nesting of `unary` calls (parentheses, function arguments, chains of signs).
+    depth: usize,
 }
 
 impl Parser<'_> {
@@ -360,6 +375,16 @@ impl Parser<'_> {
         Ok(a)
     }
     fn unary(&mut self) -> Result<Rational, String> {
+        // every nesting level goes through here: a pathological `((((...` must not overflow the stack
+        self.depth += 1;
+        if self.depth > MAX_NEST {
+            return Err("expression is nested too deeply".into());
+        }
+        let r = self.unary_inner();
+        self.depth -= 1;
+        r
+    }
+    fn unary_inner(&mut self) -> Result<Rational, String> {
         if let Some(Tok::Op('-')) = self.peek() {
             self.i += 1;
             return Ok(self.unary()?.neg());

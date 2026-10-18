@@ -38,6 +38,29 @@ fn uln2003_sinks_the_load() {
     }
 }
 
+/// DEVICES_EXT B1: the `pot` variants `log` and `rlog` have an audio taper (they used to be linear).
+#[test]
+fn pot_log_and_rlog_tapers() {
+    let at = |var: &str, pos: f64, extra: &str| {
+        let p = format!(r#"{{"r":10000,"pos":{pos}{extra}}}"#);
+        let op = op_of(&[("V1", "vdc", &["a", "0"], r#"{"v":10}"#), ("P1", "pot", &["a", "0", "w"], &p)], &[("P1", var)]);
+        v(&op, "w")
+    };
+    let log = |x: f64| (10f64.powf(2.0 * x) - 1.0) / 99.0;
+    assert!(close(at("lin", 0.5, ""), 5.0, 1e-9));
+    // log: the wiper has moved 9.09 % of the track from pin a at half rotation
+    assert!(close(at("log", 0.5, ""), 10.0 * (1.0 - log(0.5)), 1e-9), "{}", at("log", 0.5, ""));
+    // rlog is the mirror image: f = 1 - log(1 - pos)
+    assert!(close(at("rlog", 0.25, ""), 10.0 * log(0.75), 1e-9), "{}", at("rlog", 0.25, ""));
+    assert!(close(at("log", 0.0, ""), 10.0, 1e-6) && close(at("log", 1.0, ""), 0.0, 1e-6));
+    // end resistance on both sides keeps the divider symmetric at mid travel
+    assert!(close(at("lin", 0.5, r#","r_end":50"#), 5.0, 1e-9));
+    // the SPICE export uses the same split
+    let c = net_var(&[("V1", "vdc", &["a", "0"], r#"{"v":10}"#), ("P1", "pot", &["a", "0", "w"], r#"{"r":10000,"pos":0.5}"#)], &[("P1", "log")]);
+    let deck = bs_engine::export::to_spice(&c);
+    assert!(deck.contains("RP1A a w 9.0909090909"), "{deck}");
+}
+
 #[test]
 fn timer556_two_astables() {
     let c = net(&[

@@ -415,8 +415,8 @@ impl Law {
                         }
                     }
                     let r = y.exp();
-                    // dy/dT = (1/T^2) / (3 c y^2 + b)
-                    let dydt = (1.0 / (tk * tk)) / (3.0 * sh[2] * y * y + sh[1]);
+                    // d(1/T) = (3 c y^2 + b) dy  =>  dy/dT = -(1/T^2) / (3 c y^2 + b)
+                    let dydt = -(1.0 / (tk * tk)) / (3.0 * sh[2] * y * y + sh[1]);
                     (r, r * dydt)
                 } else {
                     let r = r25 * (beta * (1.0 / tk - 1.0 / (tref + K0))).exp();
@@ -752,9 +752,44 @@ fn tc_emf(kind: &str, t: f64) -> f64 {
         0.208492293390e-24,
         -0.306821961510e-28,
     ];
+    // ITS-90 ranges below 0 degC (E, N) and above 760 degC (J) use their own coefficient sets
+    const J_HI: [f64; 6] = [0.296456256810e+03, -0.149761277860e+01, 0.317871039240e-02, -0.318476867010e-05, 0.157208190040e-08, -0.306913690560e-12];
+    const E_NEG: [f64; 14] = [
+        0.0,
+        0.58665508708e-01,
+        0.45410977124e-04,
+        -0.77998048686e-06,
+        -0.25800160843e-07,
+        -0.59452583057e-09,
+        -0.93214058667e-11,
+        -0.10287605534e-12,
+        -0.80370123621e-15,
+        -0.43979497391e-17,
+        -0.16414776355e-19,
+        -0.39673619516e-22,
+        -0.55827328721e-25,
+        -0.34657842013e-28,
+    ];
+    const N_NEG: [f64; 9] = [
+        0.0,
+        0.26159105962e-01,
+        0.10957484228e-04,
+        -0.93841111554e-07,
+        -0.46412039759e-10,
+        -0.26303357716e-11,
+        -0.22653438003e-13,
+        -0.76089300791e-16,
+        -0.93419667835e-19,
+    ];
     let poly = |c: &[f64]| c.iter().rev().fold(0.0, |acc, &k| acc * t + k);
     match kind {
-        "J" => poly(&J),
+        "J" => {
+            if t > 760.0 {
+                poly(&J_HI)
+            } else {
+                poly(&J)
+            }
+        }
         "T" => {
             if t < 0.0 {
                 poly(&T_NEG)
@@ -762,8 +797,8 @@ fn tc_emf(kind: &str, t: f64) -> f64 {
                 poly(&T_POS)
             }
         }
-        "E" => poly(&E),
-        "N" => poly(&N),
+        "E" => poly(if t < 0.0 { &E_NEG[..] } else { &E[..] }),
+        "N" => poly(if t < 0.0 { &N_NEG[..] } else { &N[..] }),
         _ => {
             if t < 0.0 {
                 poly(&K_NEG)
@@ -833,5 +868,31 @@ impl Device for Tcouple {
     fn update(&mut self, p: &Part) -> Result<bool, Diag> {
         self.set(p);
         Ok(true)
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    /// dR/dT returned by every R(T) law must match a central difference of R(T).
+    #[test]
+    fn law_derivatives_match_finite_differences() {
+        let laws = [
+            ("ntc beta", Law::Ntc { r25: 10e3, beta: 3950.0, tref: 25.0, sh: [0.0; 3] }),
+            ("ntc steinhart-hart", Law::Ntc { r25: 10e3, beta: 3950.0, tref: 25.0, sh: [1.129148e-3, 2.34125e-4, 8.76741e-8] }),
+            ("ptc switching", Law::PtcSw { r25: 100.0, tc: 80.0, slope: 0.15, rmax: 1e6 }),
+            ("ptc linear", Law::PtcLin { r25: 1000.0, a: 7.88e-3, b: 1.937e-5 }),
+            ("rtd pt100", Law::Rtd { r0: 100.0, a: 3.9083e-3, b: -5.775e-7, c: -4.183e-12 }),
+            ("pptc", Law::Pptc { rref: 0.375, tsw: 125.0 }),
+        ];
+        for (name, law) in laws {
+            for t in [-40.0, -5.0, 10.0, 25.0, 60.0, 79.0, 85.0, 120.0, 126.0] {
+                let (r, dr) = law.r(t);
+                let h = 1e-4;
+                let fd = (law.r(t + h).0 - law.r(t - h).0) / (2.0 * h);
+                assert!((dr - fd).abs() <= 1e-4 * fd.abs().max(r * 1e-6) + 1e-9, "{name} at {t} degC: dR/dT {dr} but finite difference {fd}");
+            }
+        }
     }
 }
