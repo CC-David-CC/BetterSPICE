@@ -7,7 +7,7 @@ pub fn generate(json: &str, file: &str, opts: &bs_verify::report::ReportOptions)
     let mut o = opts.clone();
     if o.schematic_png.is_none() && o.schematic_svg.is_none() {
         if let Ok(doc) = serde_json::from_str::<Value>(json) {
-            o.schematic_png = crate::render::render_png(&doc, &crate::render::RenderOptions::default()).ok();
+            o.schematic_png = crate::render::render_png(&doc, &crate::render::RenderOptions { light: true, ..Default::default() }).ok();
         }
     }
     bs_verify::report::build(json, file, &o)
@@ -18,7 +18,7 @@ pub fn generate_path(json: &str, path: &std::path::Path, opts: &ReportOptions) -
     let mut o = opts.clone();
     if o.schematic_png.is_none() && o.schematic_svg.is_none() {
         if let Ok(doc) = serde_json::from_str::<Value>(json) {
-            o.schematic_png = crate::render::render_png(&doc, &crate::render::RenderOptions::default()).ok();
+            o.schematic_png = crate::render::render_png(&doc, &crate::render::RenderOptions { light: true, ..Default::default() }).ok();
         }
     }
     let file = path.to_string_lossy().replace('\\', "/");

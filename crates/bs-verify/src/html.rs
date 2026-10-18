@@ -51,7 +51,7 @@ font-family:"JetBrains Mono",Consolas,monospace;color:var(--text)}
 details summary{cursor:pointer;color:var(--muted)}
 a{color:var(--accent-text)}
 div.schsvg svg{max-width:100%;height:auto;border:1px solid var(--rule);border-radius:2px}
-img.sch{max-width:100%;border:1px solid var(--rule);border-radius:2px;background:#0D0D0D}
+img.sch{max-width:100%;border:1px solid var(--rule);border-radius:2px}
 .kv{display:grid;grid-template-columns:max-content 1fr;gap:2px 18px}
 .kv div:nth-child(odd){color:var(--muted)}
 @media print{
