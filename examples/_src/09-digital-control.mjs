@@ -17,11 +17,11 @@ function controller(c, id, origin, ins, outs, p) {
 /** Floating gate driver for a high-side N-MOSFET: vcvs E (gain) with + on the gate (x, y-2) and − on the source node.
  *  Uses the same geometry as highSide(): gate on top (orientation md), drain (x-2, y), source (x+2, y). Control input label `pwm`. */
 function highSideDriven(c, mid, eid, x, y, pwm, gain = 3) {
-  c.sym(mid, 'nmos', [x, y - 2], 'md', IRLZ44N, 'power');
-  c.sym(eid, 'vcvs', [x, y - 2], 'mx', { gain }); // + (x, y-2), − (x, y-6), c+ (x-4, y-3), c− (x-4, y-5)
-  c.wire([x, y - 6], [x + 3, y - 6], [x + 3, y]);
-  c.wire([x - 4, y - 3], [x - 6, y - 3]); c.label(pwm, [x - 6, y - 3]);
-  c.wire([x - 4, y - 5], [x - 7, y - 5]); c.gnd([x - 7, y - 5]);
+  c.sym(mid, 'nmos', [x, y - 1], 'md', IRLZ44N, 'power'); // g (x, y-3), d (x-2, y), s (x+2, y)
+  c.sym(eid, 'vcvs', [x, y - 5], 'mx', { gain }); // + (x, y-3), − (x, y-7), c+ (x-2, y-4), c− (x-2, y-6)
+  c.wire([x, y - 7], [x + 3, y - 7], [x + 3, y]);
+  c.wire([x - 2, y - 4], [x - 4, y - 4]); c.label(pwm, [x - 4, y - 4]);
+  c.wire([x - 2, y - 6], [x - 5, y - 6]); c.gnd([x - 5, y - 6]);
 }
 
 export default function (def) {
@@ -44,7 +44,7 @@ export default function (def) {
     vert(c, 'RL', 'res', 36, 4, 16, { r: 5 });
     c.wire([2, 16], [36, 16]);
     c.gnd([8, 16]);
-    controller(c, 'U1', [10, 20], ['FB'], ['PWM'], { fs: 20000, bits: 12, vref: 3.3, vhi: 3.3, code: [
+    controller(c, 'U1', [14, 20], ['FB'], ['PWM'], { fs: 20000, bits: 12, vref: 3.3, vhi: 3.3, code: [
       '// Digital PI voltage loop: 12 V -> 5 V buck.',
       '// ain[0] = VOUT / 4 (divider RA 30 k, RB 10 k). out0 = PWM to the isolated gate driver E1.',
       'fn init(s) {',
@@ -75,14 +75,14 @@ export default function (def) {
     c.add('D2', 'led', [[14, 5], [14, 8]], { color: 'red' });
     c.add('D3', 'led', [[14, 8], [14, 11]], { color: 'red' });
     c.wire([14, 11], [14, 12]);
-    c.sym('M1', 'nmos', [12, 14], 'r', IRLZ44N, 'power'); // d (14,12), g (12,14), s (14,16)
+    c.sym('M1', 'nmos', [13, 14], 'r', IRLZ44N, 'power'); // d (14,12), g (11,14), s (14,16)
     c.add('RS', 'res', [[14, 16], [14, 22]], { r: 10 });
     c.wire([14, 16], [18, 16]); c.label('ISENSE', [18, 16]);
-    horz(c, 'RG', 'res', 14, 6, 12, { r: 100 });
-    c.label('GATE', [6, 14]);
+    horz(c, 'RG', 'res', 14, 5, 11, { r: 100 });
+    c.label('GATE', [5, 14]);
     c.wire([2, 22], [14, 22]);
     c.gnd([8, 22]);
-    controller(c, 'U1', [24, 6], ['ISENSE'], ['GATE'], { fs: 10000, bits: 12, vref: 3.3, vhi: 3.3, code: [
+    controller(c, 'U1', [28, 6], ['ISENSE'], ['GATE'], { fs: 10000, bits: 12, vref: 3.3, vhi: 3.3, code: [
       '// LED current regulator with a slow dimming ramp.',
       '// ain[0] = V(RS) = I_LED * 10 ohm. out0 = DAC voltage to the MOSFET gate (through RG).',
       'fn init(s) {',
@@ -98,7 +98,7 @@ export default function (def) {
       '    dac(0, s.vg);',
       '}',
     ].join('\n') });
-    c.v('V gate', [12, 14]).v('V sense', [14, 16]).i('I LED', 'D1');
+    c.v('V gate', [11, 14]).v('V sense', [14, 16]).i('I LED', 'D1');
   });
 
   def({ slug: 'mppt-boost', category: cat, name: 'Perturb-and-observe MPPT boost into a 24 V battery',
@@ -110,13 +110,15 @@ export default function (def) {
     vert(c, 'CIN', 'cap', 10, 2, 14, { c: 100e-6 });
     horz(c, 'L1', 'ind', 2, 12, 18, { l: 47e-6, dcr: 0.03 });
     c.wire([18, 2], [18, 4]);
-    c.sym('M1', 'nmos', [16, 6], 'r', IRLZ44N, 'power'); // d (18,4), g (16,6), s (18,8)
+    c.sym('M1', 'nmos', [17, 6], 'r', IRLZ44N, 'power'); // d (18,4), g (15,6), s (18,8)
     c.wire([18, 8], [18, 14]);
-    c.wire([16, 6], [14, 6]); c.label('PWM', [14, 6]);
+    c.wire([15, 6], [13, 6]); c.label('PWM', [13, 6]);
     horz(c, 'D1', 'diode', 2, 18, 24, SK, { variant: 'schottky' });
     c.wire([24, 2], [30, 2]);
     vert(c, 'COUT', 'cap', 26, 2, 14, { c: 47e-6 });
-    vert(c, 'B1', 'battery', 30, 2, 14, { v: 24, r: 0.1, capacity_ah: 10 });
+    c.add('VB', 'vdc', [[30, 6], [30, 10]], { v: 24 });
+    c.add('RBAT', 'res', [[30, 2], [30, 6]], { r: 0.1 }); // battery: 24 V behind 0.1 ohm
+    c.wire([30, 10], [30, 14]);
     // panel return through the current shunt
     c.add('RS', 'res', [[2, 10], [2, 14]], { r: 0.05 });
     c.wire([2, 10], [4, 10]); c.label('PVN', [4, 10]);
@@ -128,13 +130,13 @@ export default function (def) {
     c.wire([36, 2], [34, 2]); c.label('PV', [34, 2]);
     c.wire([36, 10], [36, 12]); c.gnd([36, 12]);
     c.wire([36, 6], [38, 6]); c.label('VSENSE', [38, 6]);
-    c.sym('E1', 'vcvs', [46, 14], 'r', { gain: 20 }); // + (46,14), − (46,18), c+ (42,15), c− (42,17)
-    c.wire([42, 15], [40, 15]); c.gnd([40, 15]);
-    c.wire([42, 17], [40, 17], [40, 19]); c.label('PVN', [40, 19]);
+    c.sym('E1', 'vcvs', [46, 16], 'r', { gain: 20 }); // + (46,14), − (46,18), c+ (44,15), c− (44,17)
+    c.wire([44, 15], [42, 15]); c.gnd([42, 15]);
+    c.wire([44, 17], [42, 17], [42, 19]); c.label('PVN', [42, 19]);
     c.wire([46, 18], [46, 20]); c.gnd([46, 20]);
     c.wire([46, 14], [48, 14]); c.label('ISENSE', [48, 14]);
     c.label('PV', [10, 2]);
-    controller(c, 'U1', [42, 2], ['VSENSE', 'ISENSE'], ['PWM'], { fs: 10000, bits: 12, vref: 3.3, vhi: 5, code: [
+    controller(c, 'U1', [47, 3], ['VSENSE', 'ISENSE'], ['PWM'], { fs: 10000, bits: 12, vref: 3.3, vhi: 5, code: [
       '// Perturb-and-observe maximum power point tracking.',
       '// ain[0] = V_PV / 10 (RA 90 k, RB 10 k); ain[1] = 20 * I_PV * 0.05 ohm (E1 sense amplifier).',
       '// out0 = PWM to the boost switch M1. Boost: V_PV = V_BAT * (1 - duty), so more duty = lower panel voltage.',
@@ -158,7 +160,7 @@ export default function (def) {
       '    pwm(0, 100000.0, s.duty);',
       '}',
     ].join('\n') });
-    c.v('V panel', [10, 2]).v('I panel (sense)', [48, 14]).i('I battery', 'B1').i('I L1', 'L1');
+    c.v('V panel', [10, 2]).v('I panel (sense)', [48, 14]).i('I battery', 'VB').i('I L1', 'L1');
   });
 
   def({ slug: 'pwm-motor-speed-loop', category: cat, name: 'PWM motor speed loop (PI)',
@@ -169,23 +171,23 @@ export default function (def) {
     // motor: RA, LA, E1 in series from +12 V down to the switch
     c.add('RA', 'res', [[16, 2], [16, 5]], { r: 1 });
     c.add('LA', 'ind', [[16, 5], [16, 8]], { l: 1e-3 });
-    c.sym('E1', 'vcvs', [16, 8], 'r', { gain: 1 }); // + (16,8), − (16,12), c+ (12,9), c− (12,11)
-    c.wire([12, 9], [10, 9]); c.label('SPEED', [10, 9]);
-    c.wire([12, 11], [10, 11]); c.gnd([10, 11]);
+    c.sym('E1', 'vcvs', [16, 10], 'r', { gain: 1 }); // + (16,8), − (16,12), c+ (14,9), c− (14,11)
+    c.wire([14, 9], [12, 9]); c.label('SPEED', [12, 9]);
+    c.wire([14, 11], [12, 11]); c.gnd([12, 11]);
     c.wire([16, 12], [16, 14]);
     c.add('DF', 'diode', [[16, 14], [20, 14]], SK, 'schottky');
     c.wire([20, 14], [20, 2]);
     c.wire([16, 2], [20, 2]);
-    c.sym('M1', 'nmos', [14, 16], 'r', IRLZ44N, 'power'); // d (16,14), g (14,16), s (16,18)
-    c.wire([14, 16], [12, 16]); c.label('PWM', [12, 16]);
+    c.sym('M1', 'nmos', [15, 16], 'r', IRLZ44N, 'power'); // d (16,14), g (13,16), s (16,18)
+    c.wire([13, 16], [11, 16]); c.label('PWM', [11, 16]);
     c.add('RS', 'res', [[16, 18], [16, 22]], { r: 0.1 });
     c.wire([16, 18], [18, 18]); c.label('IM', [18, 18]);
     c.wire([2, 22], [16, 22]);
     c.gnd([8, 22]);
     // mechanics: E2 = (Kt/B) * I = 50 V/A * I in scaled units (SPEED volts = rad/s / 100)
-    c.sym('E2', 'vcvs', [30, 4], 'r', { gain: 500 }); // + (30,4), − (30,8), c+ (26,5), c− (26,7)
-    c.wire([26, 5], [24, 5]); c.label('IM', [24, 5]);
-    c.wire([26, 7], [24, 7], [24, 9]); c.gnd([24, 9]);
+    c.sym('E2', 'vcvs', [30, 6], 'r', { gain: 500 }); // + (30,4), − (30,8), c+ (28,5), c− (28,7)
+    c.wire([28, 5], [26, 5]); c.label('IM', [26, 5]);
+    c.wire([28, 7], [26, 7], [26, 9]); c.gnd([26, 9]);
     c.wire([30, 8], [30, 10]); c.gnd([30, 10]);
     c.wire([30, 4], [32, 4]);
     horz(c, 'RM', 'res', 4, 32, 38, { r: 10000 });
@@ -197,7 +199,7 @@ export default function (def) {
     c.add('RB', 'res', [[42, 8], [42, 12]], { r: 100000 });
     c.gnd([42, 12]);
     c.wire([42, 8], [44, 8]); c.label('TACH', [44, 8]);
-    controller(c, 'U1', [30, 16], ['TACH'], ['PWM'], { fs: 1000, bits: 12, vref: 3.3, vhi: 5, code: [
+    controller(c, 'U1', [34, 16], ['TACH'], ['PWM'], { fs: 1000, bits: 12, vref: 3.3, vhi: 5, code: [
       '// PI speed loop. ain[0] = SPEED / 4 (RT 300 k, RB 100 k); SPEED volts = rad/s / 100.',
       '// out0 = 20 kHz PWM to the low-side switch M1.',
       'fn init(s) {',
@@ -224,7 +226,7 @@ export default function (def) {
     vert(c, 'V1', 'vsin', 2, 4, 12, { amp: 1.2, freq: 200, offset: 1.65 });
     c.wire([2, 4], [4, 4]); c.label('AIN', [4, 4]);
     c.wire([2, 12], [6, 12]); c.gnd([6, 12]);
-    controller(c, 'U1', [12, 4], ['AIN'], ['BITS'], { fs: 200000, bits: 12, vref: 3.3, vhi: 3.3, code: [
+    controller(c, 'U1', [16, 4], ['AIN'], ['BITS'], { fs: 200000, bits: 12, vref: 3.3, vhi: 3.3, code: [
       '// First-order sigma-delta modulator at 200 kHz.',
       '// ain[0] = analog input 0..3.3 V. out0 = 1-bit stream (3.3 V = 1).',
       'fn init(s) {',
@@ -267,26 +269,26 @@ export default function (def) {
     c.wire([2, 16], [36, 16]);
     c.gnd([8, 16]);
     // error amplifier (integrator) on a 5 V supply
-    c.sym('U1', 'opamp', [10, 23], 'r', OPA, '5pin'); // in- (10,22), in+ (10,24), out (14,23), v+ (12,21), v- (12,25)
+    c.sym('U1', 'opamp', [13, 23], 'r', OPA, '5pin'); // in- (10,22), in+ (10,24), out (16,23), v+ (13,21), v- (13,25)
     horz(c, 'RI', 'res', 22, 2, 8, { r: 7500 });
     c.label('FB', [2, 22]);
     c.wire([8, 22], [10, 22]);
     c.wire([8, 22], [8, 19]);
     horz(c, 'CF', 'cap', 19, 8, 16, { c: 100e-9 });
     c.wire([16, 19], [16, 23]);
-    c.wire([14, 23], [16, 23], [18, 23]);
+    c.wire([16, 23], [18, 23]);
     c.add('VR', 'vref', [[6, 24], [6, 28]], { v: 1.25, rout: 0.1 });
     c.wire([6, 24], [10, 24]);
-    c.wire([12, 25], [12, 28]);
-    c.wire([6, 28], [12, 28]);
+    c.wire([13, 25], [13, 28]);
+    c.wire([6, 28], [13, 28]);
     c.gnd([9, 28]);
-    c.wire([12, 21], [12, 20]); c.label('V5', [12, 20]);
+    c.wire([13, 21], [13, 20]); c.label('V5', [13, 20]);
     c.add('V5', 'vdc', [[40, 20], [40, 24]], { v: 5 });
     c.label('V5', [40, 20]);
     c.wire([40, 24], [40, 26]); c.gnd([40, 26]);
     // PWM modulator
-    c.sym('U2', 'pwmgen', [18, 23], 'r', { freq: 100000, vramp_lo: 0, vramp_hi: 3, vhi: 3.3, rout: 10 }); // ctrl (18,23) out (26,23) gnd (22,27)
-    c.gnd([22, 27]);
+    c.sym('U2', 'pwmgen', [22, 23], 'r', { freq: 100000, vramp_lo: 0, vramp_hi: 3, vhi: 3.3, rout: 10 }); // ctrl (18,23) out (26,23) gnd (22,26)
+    c.gnd([22, 26]);
     c.wire([26, 23], [28, 23]); c.label('PWM', [28, 23]);
     c.label('VCTRL', [18, 23]);
     c.label('VOUT', [36, 4]);

@@ -12,8 +12,8 @@ export default function (def) {
     c.add('R1', 'res', [[8, 2], [8, 6]], { r: 680 });
     c.add('DZ', 'diode', [[8, 10], [8, 6]], zener(5.6, 8), 'zener');
     c.wire([8, 10], [8, 14]);
-    c.sym('Q1', 'npn', [12, 6], 'r', { ...Q2N3904, bf: 150 });
-    c.wire([8, 6], [12, 6]);
+    c.sym('Q1', 'npn', [13, 6], 'r', { ...Q2N3904, bf: 150 }); // c (14,4), b (11,6), e (14,8)
+    c.wire([8, 6], [11, 6]);
     c.wire([14, 4], [14, 2]);
     c.wire([14, 8], [22, 8]);
     vert(c, 'C1', 'cap', 18, 8, 14, { c: 10e-6 });
@@ -29,15 +29,15 @@ export default function (def) {
     sim: { dt: 1e-5, speed: 2e-2, vRange: 13, simulate: { stop: 0.1, maxStep: 2e-5 } } }, c => {
     vert(c, 'V1', 'vsin', 2, 2, 16, { amp: 1, freq: 100, offset: 12 });
     c.wire([2, 2], [18, 2]);
-    c.sym('U1', 'opamp', [8, 7], 'r', OPA, '5pin'); // in- (8,6), in+ (8,8), out (12,7), v+ (10,5), v- (10,9)
-    c.wire([10, 5], [10, 2]);
-    c.wire([10, 9], [10, 16]);
+    c.sym('U1', 'opamp', [11, 7], 'r', OPA, '5pin'); // in- (8,6), in+ (8,8), out (14,7), v+ (11,5), v- (11,9)
+    c.wire([11, 5], [11, 2]);
+    c.wire([11, 9], [11, 16]);
     c.wire([8, 6], [6, 6]); c.label('FB', [6, 6]);
     c.add('VR', 'vref', [[6, 8], [6, 12]], { v: 1.25, rout: 0.1 });
     c.wire([6, 8], [8, 8]);
     c.wire([6, 12], [6, 16]);
-    c.sym('Q1', 'npn', [16, 6], 'r', { ...Q2N3904, bf: 150 });
-    c.wire([12, 7], [14, 7], [14, 6], [16, 6]);
+    c.sym('Q1', 'npn', [17, 6], 'r', { ...Q2N3904, bf: 150 }); // c (18,4), b (15,6), e (18,8)
+    c.wire([14, 7], [14, 6], [15, 6]);
     c.wire([18, 4], [18, 2]);
     c.wire([18, 8], [32, 8]);
     c.add('R1', 'res', [[24, 8], [24, 12]], { r: 3000 });
@@ -57,11 +57,11 @@ export default function (def) {
     vert(c, 'V1', 'vsin', 2, 2, 12, { amp: 1, freq: 100, offset: 4.5 });
     c.wire([2, 2], [10, 2]);
     vert(c, 'CI', 'cap', 7, 2, 12, { c: 1e-6 });
-    c.sym('U1', 'reg', [10, 2], 'r', { kind: 'ldo', vset: 3.3, vdo: 0.25, iq: 55e-6, ilim: 0.75, psrr_db: 65, rout: 0.05 });
+    c.sym('U1', 'reg', [14, 2], 'r', { kind: 'ldo', vset: 3.3, vdo: 0.25, iq: 55e-6, ilim: 0.75, psrr_db: 65, rout: 0.05 });
     c.wire([18, 2], [26, 2]);
     vert(c, 'CO', 'cap', 22, 2, 12, { c: 1e-6 });
     vert(c, 'RL', 'res', 26, 2, 12, { r: 33 });
-    c.wire([14, 6], [14, 12]);
+    c.wire([14, 5], [14, 12]);
     c.wire([2, 12], [26, 12]);
     c.gnd([10, 12]);
     c.label('VOUT', [26, 2]);
@@ -82,11 +82,11 @@ export default function (def) {
     c.wire([8, 14], [20, 14]);
     vert(c, 'C1', 'cap', 14, 2, 14, { c: 1000e-6 });
     c.gnd([14, 14]);
-    c.sym('U1', 'reg', [24, 2], 'r', { kind: 'ldo', vset: 5, vdo: 2, iq: 5e-3, ilim: 1.5, psrr_db: 70, rout: 0.03 });
+    c.sym('U1', 'reg', [28, 2], 'r', { kind: 'ldo', vset: 5, vdo: 2, iq: 5e-3, ilim: 1.5, psrr_db: 70, rout: 0.03 });
     c.wire([32, 2], [40, 2]);
     vert(c, 'C2', 'cap', 36, 2, 10, { c: 10e-6 });
     vert(c, 'RL', 'res', 40, 2, 10, { r: 50 });
-    c.wire([28, 6], [28, 10], [40, 10]);
+    c.wire([28, 5], [28, 10], [40, 10]);
     c.gnd([32, 10]);
     c.label('VRAW', [24, 2]).label('VOUT', [40, 2]);
     c.v('V raw', [24, 2]).v('V out', [40, 2]).i('I C1', 'C1');

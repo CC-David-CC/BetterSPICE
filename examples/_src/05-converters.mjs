@@ -7,18 +7,18 @@ const pulse = (duty, delay = 0, vhi = 10) => ({ v1: 0, v2: vhi, delay, width: du
 const SIM = (vr, stop = 0.01) => ({ dt: 5e-8, speed: 2e-4, vRange: vr, simulate: { stop, maxStep: 5e-8 } });
 
 /** High-side N-MOSFET with its gate on top (orientation md) and a floating gate drive above it.
- *  Gate at (x, y-2), drain at (x-2, y), source at (x+2, y). The drive's minus pin returns to the source node at (x+3, y). */
+ *  Gate at (x, y-3), drain at (x-2, y), source at (x+2, y). The drive's minus pin returns to the source node at (x+3, y). */
 function highSide(c, id, drv, x, y, duty, delay = 0) {
-  c.sym(id, 'nmos', [x, y - 2], 'md', IRLZ44N, 'power');
-  c.add(drv, 'vpulse', [[x, y - 2], [x, y - 6]], pulse(duty, delay));
-  c.wire([x, y - 6], [x + 3, y - 6], [x + 3, y]);
+  c.sym(id, 'nmos', [x, y - 1], 'md', IRLZ44N, 'power'); // g (x, y-3), d (x-2, y), s (x+2, y)
+  c.add(drv, 'vpulse', [[x, y - 3], [x, y - 7]], pulse(duty, delay));
+  c.wire([x, y - 7], [x + 3, y - 7], [x + 3, y]);
 }
 
-/** Low-side N-MOSFET, drain up at (x, y), source at (x, y+4), gate at (x-2, y+2) driven by a ground-referenced pulse at column xd. */
+/** Low-side N-MOSFET, drain up at (x, y), source at (x, y+4), gate at (x-3, y+2) driven by a ground-referenced pulse at column xd. */
 function lowSide(c, id, drv, x, y, xd, yGnd, duty, delay = 0) {
-  c.sym(id, 'nmos', [x - 2, y + 2], 'r', IRLZ44N, 'power');
+  c.sym(id, 'nmos', [x - 1, y + 2], 'r', IRLZ44N, 'power'); // d (x, y), g (x-3, y+2), s (x, y+4)
   c.wire([x, y + 4], [x, yGnd]);
-  c.wire([x - 2, y + 2], [xd, y + 2]);
+  c.wire([x - 3, y + 2], [xd, y + 2]);
   c.add(drv, 'vpulse', [[xd, y + 2], [xd, y + 6]], pulse(duty, delay));
   c.wire([xd, y + 6], [xd, yGnd]);
 }
@@ -194,19 +194,19 @@ export default function (def) {
     sim: { dt: 1e-6, speed: 2e-3, vRange: 12, simulate: { stop: 0.02, maxStep: 1e-6 } } }, c => {
     vert(c, 'V1', 'vdc', 2, 2, 14, { v: 12 });
     c.wire([2, 2], [6, 2]);
-    c.sym('U1', 'reg', [6, 2], 'r', { kind: 'buck', vset: 5, eff: 0.9, fsw: 1e6, ripple: 0.01, tau: 2e-5, ilim: 3, iq: 1e-4 });
+    c.sym('U1', 'reg', [10, 2], 'r', { kind: 'buck', vset: 5, eff: 0.9, fsw: 1e6, ripple: 0.01, tau: 2e-5, ilim: 3, iq: 1e-4 });
     c.wire([14, 2], [30, 2]);
     vert(c, 'C1', 'cap', 17, 2, 14, { c: 22e-6, esr: 0.01 });
     vert(c, 'R1', 'res', 20, 2, 14, { r: 10 });
     c.add('R2', 'res', [[30, 2], [30, 6]], { r: 5 });
-    c.add('S1', 'vswitch', [[30, 6], [30, 10], [26, 7], [26, 9]], { von: 2.5, voff: 2.4, ron: 0.01 });
+    c.add('S1', 'vswitch', [[30, 6], [30, 10], [28, 7], [28, 9]], { von: 2.5, voff: 2.4, ron: 0.01 });
     c.wire([30, 10], [30, 14]);
     c.add('V2', 'vpulse', [[24, 7], [24, 11]], { v1: 0, v2: 5, width: 5e-3, period: 1e-2, rise: 1e-6, fall: 1e-6 });
-    c.wire([24, 7], [26, 7]);
-    c.wire([26, 9], [26, 11], [24, 11]);
+    c.wire([24, 7], [28, 7]);
+    c.wire([28, 9], [28, 11], [24, 11]);
     c.wire([24, 11], [24, 14]);
     c.wire([2, 14], [30, 14]);
-    c.wire([10, 6], [10, 14]);
+    c.wire([10, 5], [10, 14]);
     c.gnd([6, 14]);
     c.label('VOUT', [20, 2]);
     c.v('V out', [20, 2]).i('I in', 'V1').i('I load step', 'R2');

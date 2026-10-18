@@ -7,8 +7,8 @@
   "parts": [
     {"id":"V1","type":"vsin","pins":[[2,6],[2,10]],"p":{"amp":1.2,"freq":200,"offset":1.65}},
     {"id":"GND1","type":"gnd","pins":[[6,12]]},
-    {"id":"U1","type":"ctrl","pins":[[12,4],[20,4],[16,6]],"p":{"inputs":1,"outputs":1,"fs":200000,"bits":12,"vref":3.3,"vhi":3.3,"code":"// First-order sigma-delta modulator at 200 kHz.\n// ain[0] = analog input 0..3.3 V. out0 = 1-bit stream (3.3 V = 1).\nfn init(s) {\n    s.integ = 0.0;\n    s.bit = false;\n}\nfn step(s, t, ain) {\n    let fb = if s.bit { 3.3 } else { 0.0 };   // 1-bit DAC in the feedback path\n    s.integ += ain[0] - fb;                    // sigma of the delta\n    s.bit = s.integ > 0.0;                     // 1-bit quantizer\n    dout(0, s.bit);\n}"}},
-    {"id":"GND2","type":"gnd","pins":[[16,6]]},
+    {"id":"U1","type":"ctrl","pins":[[12,4],[20,4],[16,7]],"p":{"inputs":1,"outputs":1,"fs":200000,"bits":12,"vref":3.3,"vhi":3.3,"code":"// First-order sigma-delta modulator at 200 kHz.\n// ain[0] = analog input 0..3.3 V. out0 = 1-bit stream (3.3 V = 1).\nfn init(s) {\n    s.integ = 0.0;\n    s.bit = false;\n}\nfn step(s, t, ain) {\n    let fb = if s.bit { 3.3 } else { 0.0 };   // 1-bit DAC in the feedback path\n    s.integ += ain[0] - fb;                    // sigma of the delta\n    s.bit = s.integ > 0.0;                     // 1-bit quantizer\n    dout(0, s.bit);\n}"}},
+    {"id":"GND2","type":"gnd","pins":[[16,7]]},
     {"id":"R1","type":"res","pins":[[25,4],[29,4]],"p":{"r":1000}},
     {"id":"C1","type":"cap","pins":[[30,5],[30,9]],"p":{"c":4.7e-7}},
     {"id":"R2","type":"res","pins":[[31,4],[35,4]],"p":{"r":1000}},

@@ -13,12 +13,12 @@ export default function (def) {
     sim: S(2e-3, 6, 5e-3) }, c => {
     vert(c, 'V1', 'vsin', 2, 6, 12, { amp: 0.5, freq: 1000 });
     horz(c, 'RIN', 'res', 6, 2, 12, { r: 1000 });
-    c.sym('U1', 'opamp', [14, 7], 'r', OA3, '3pin');
+    c.sym('U1', 'opamp', [17, 7], 'r', OA3, '3pin');
     c.wire([12, 6], [14, 6]);
     c.wire([12, 6], [12, 3]);
     horz(c, 'RF', 'res', 3, 12, 20, { r: 10000 });
     c.wire([20, 3], [20, 7]);
-    c.wire([18, 7], [20, 7], [24, 7]);
+    c.wire([20, 7], [24, 7]);
     vert(c, 'RL', 'res', 24, 7, 12, { r: 10000 });
     c.wire([14, 8], [14, 12]);
     c.wire([2, 12], [24, 12]);
@@ -31,12 +31,12 @@ export default function (def) {
     description: 'Gain = 1 + RF/RG = 11. The input drives the high-impedance + input directly, so the source is not loaded; the output is in phase with the input.',
     sim: S(2e-3, 6, 5e-3) }, c => {
     vert(c, 'V1', 'vsin', 2, 6, 16, { amp: 0.4, freq: 1000 });
-    c.sym('U1', 'opamp', [14, 7], 'mx', OA3, '3pin'); // in+ (14,6) top, in- (14,8)
+    c.sym('U1', 'opamp', [17, 7], 'mx', OA3, '3pin'); // in+ (14,6) top, in- (14,8), out (20,7)
     c.wire([2, 6], [14, 6]);
     c.wire([14, 8], [14, 10]);
     horz(c, 'RF', 'res', 10, 14, 20, { r: 10000 });
     c.wire([20, 10], [20, 7]);
-    c.wire([18, 7], [20, 7], [24, 7]);
+    c.wire([20, 7], [24, 7]);
     vert(c, 'RG', 'res', 14, 10, 16, { r: 1000 });
     vert(c, 'RL', 'res', 24, 7, 16, { r: 10000 });
     c.wire([2, 16], [24, 16]);
@@ -55,13 +55,13 @@ export default function (def) {
     horz(c, 'R2', 'res', 6, 6, 16, { r: 10000 });
     horz(c, 'R3', 'res', 8, 10, 16, { r: 10000 });
     c.wire([16, 4], [16, 6], [16, 8]);
-    c.sym('U1', 'opamp', [18, 7], 'r', OA3, '3pin');
+    c.sym('U1', 'opamp', [21, 7], 'r', OA3, '3pin');
     c.wire([16, 6], [18, 6]);
     c.wire([18, 8], [18, 14]);
     c.wire([16, 4], [16, 2]);
     horz(c, 'RF', 'res', 2, 16, 24, { r: 10000 });
     c.wire([24, 2], [24, 7]);
-    c.wire([22, 7], [24, 7], [26, 7]);
+    c.wire([24, 7], [26, 7]);
     c.wire([2, 8], [2, 14]); c.wire([6, 10], [6, 14]); c.wire([10, 12], [10, 14]);
     c.wire([2, 14], [18, 14]);
     c.gnd([14, 14]);
@@ -74,13 +74,13 @@ export default function (def) {
     sim: S(2e-3, 4, 0.01) }, c => {
     vert(c, 'V1', 'vpulse', 2, 7, 13, { v1: -1, v2: 1, width: 5e-4, period: 1e-3, rise: 1e-6, fall: 1e-6 });
     horz(c, 'RIN', 'res', 7, 2, 12, { r: 10000 });
-    c.sym('U1', 'opamp', [14, 8], 'r', OA3, '3pin');
+    c.sym('U1', 'opamp', [17, 8], 'r', OA3, '3pin');
     c.wire([12, 7], [14, 7]);
     c.wire([12, 7], [12, 4], [12, 1]);
     horz(c, 'C1', 'cap', 4, 12, 20, { c: 10e-9 });
     horz(c, 'RP', 'res', 1, 12, 20, { r: 1e6 });
     c.wire([20, 1], [20, 4], [20, 8]);
-    c.wire([18, 8], [20, 8], [24, 8]);
+    c.wire([20, 8], [24, 8]);
     c.wire([14, 9], [14, 13]);
     c.wire([2, 13], [14, 13]);
     c.gnd([8, 13]);
@@ -94,12 +94,12 @@ export default function (def) {
     vert(c, 'V1', 'vpulse', 2, 6, 12, { v1: -1, v2: 1, rise: 5e-4, fall: 5e-4, width: 0, period: 1e-3 });
     horz(c, 'RS', 'res', 6, 2, 8, { r: 1000 });
     horz(c, 'C1', 'cap', 6, 8, 14, { c: 100e-9 });
-    c.sym('U1', 'opamp', [16, 7], 'r', OA3, '3pin');
+    c.sym('U1', 'opamp', [19, 7], 'r', OA3, '3pin');
     c.wire([14, 6], [16, 6]);
     c.wire([14, 6], [14, 3]);
     horz(c, 'RF', 'res', 3, 14, 22, { r: 10000 });
     c.wire([22, 3], [22, 7]);
-    c.wire([20, 7], [22, 7], [26, 7]);
+    c.wire([22, 7], [26, 7]);
     c.wire([16, 8], [16, 12]);
     c.wire([2, 12], [16, 12]);
     c.gnd([9, 12]);
@@ -115,14 +115,14 @@ export default function (def) {
     c.wire([2, 12], [2, 14]);
     c.wire([2, 4], [4, 4]); c.label('VA', [4, 4]);
     c.wire([2, 8], [4, 8]); c.label('VB', [4, 8]);
-    c.sym('U1', 'opamp', [18, 9], 'r', OA3, '3pin'); // in- (18,8), in+ (18,10), out (22,9)
+    c.sym('U1', 'opamp', [21, 9], 'r', OA3, '3pin'); // in- (18,8), in+ (18,10), out (24,9)
     horz(c, 'R1', 'res', 8, 8, 14, { r: 10000 });
     c.label('VB', [8, 8]);
     c.wire([14, 8], [18, 8]);
     c.wire([16, 8], [16, 5]);
     horz(c, 'R3', 'res', 5, 16, 24, { r: 100000 });
     c.wire([24, 5], [24, 9]);
-    c.wire([22, 9], [24, 9], [26, 9]);
+    c.wire([24, 9], [26, 9]);
     horz(c, 'R2', 'res', 10, 8, 14, { r: 10000 });
     c.label('VA', [8, 10]);
     c.wire([14, 10], [18, 10]);
@@ -142,32 +142,30 @@ export default function (def) {
     c.gnd([2, 16]);
     c.wire([2, 6], [4, 6]); c.label('VA', [4, 6]);
     c.wire([2, 10], [4, 10]); c.label('VB', [4, 10]);
-    c.sym('U1', 'opamp', [10, 4], 'mx', OA3, '3pin'); // in+ (10,3), in- (10,5), out (14,4)
-    c.sym('U2', 'opamp', [10, 14], 'r', OA3, '3pin'); // in- (10,13), in+ (10,15), out (14,14)
+    c.sym('U1', 'opamp', [13, 4], 'mx', OA3, '3pin'); // in+ (10,3), in- (10,5), out (16,4)
+    c.sym('U2', 'opamp', [13, 14], 'r', OA3, '3pin'); // in- (10,13), in+ (10,15), out (16,14)
     c.wire([10, 3], [8, 3]); c.label('VA', [8, 3]);
     c.wire([10, 15], [8, 15]); c.label('VB', [8, 15]);
-    c.wire([14, 4], [16, 4]);
     c.add('R5', 'res', [[16, 4], [16, 7]], { r: 10000 });
     c.add('RG', 'res', [[16, 7], [16, 11]], { r: 1000 });
     c.add('R6', 'res', [[16, 11], [16, 14]], { r: 10000 });
-    c.wire([14, 14], [16, 14]);
     c.wire([16, 7], [9, 7], [9, 5], [10, 5]);
     c.wire([16, 11], [9, 11], [9, 13], [10, 13]);
-    c.sym('U3', 'opamp', [26, 9], 'r', OA3, '3pin'); // in- (26,8), in+ (26,10), out (30,9)
+    c.sym('U3', 'opamp', [29, 9], 'r', OA3, '3pin'); // in- (26,8), in+ (26,10), out (32,9)
     c.wire([16, 4], [18, 4]);
     horz(c, 'R1', 'res', 4, 18, 24, { r: 10000 });
     c.wire([24, 4], [24, 8], [26, 8]);
     c.wire([24, 4], [24, 2]);
     horz(c, 'R3', 'res', 2, 24, 32, { r: 10000 });
     c.wire([32, 2], [32, 9]);
-    c.wire([30, 9], [32, 9], [34, 9]);
+    c.wire([32, 9], [34, 9]);
     c.wire([16, 14], [18, 14]);
     horz(c, 'R2', 'res', 14, 18, 24, { r: 10000 });
     c.wire([24, 14], [24, 10], [26, 10]);
     c.add('R4', 'res', [[24, 14], [24, 18]], { r: 10000 });
     c.gnd([24, 18]);
     c.label('VOUT', [34, 9]);
-    c.v('V A', [2, 6]).v('V U1 out', [14, 4]).v('V out', [34, 9]);
+    c.v('V A', [2, 6]).v('V U1 out', [16, 4]).v('V out', [34, 9]);
   });
 
   def({ slug: 'schmitt-trigger', category: cat, name: 'Inverting Schmitt trigger',
@@ -177,12 +175,12 @@ export default function (def) {
     c.add('V2', 'vsin', [[2, 10], [2, 14]], { amp: 1.5, freq: 5000 });
     c.wire([2, 14], [2, 16]);
     horz(c, 'RS', 'res', 6, 2, 12, { r: 1000 });
-    c.sym('U1', 'opamp', [14, 7], 'r', OA3, '3pin');
+    c.sym('U1', 'opamp', [17, 7], 'r', OA3, '3pin');
     c.wire([12, 6], [14, 6]);
     c.wire([14, 8], [14, 10]);
     horz(c, 'RF', 'res', 10, 14, 20, { r: 10000 });
     c.wire([20, 10], [20, 7]);
-    c.wire([18, 7], [20, 7], [24, 7]);
+    c.wire([20, 7], [24, 7]);
     vert(c, 'R2', 'res', 14, 10, 16, { r: 10000 });
     c.wire([2, 16], [14, 16]);
     c.gnd([8, 16]);
@@ -195,12 +193,11 @@ export default function (def) {
     sim: S(2e-3, 3, 0.01) }, c => {
     vert(c, 'V1', 'vsin', 2, 8, 14, { amp: 2, freq: 1000 });
     horz(c, 'R1', 'res', 8, 2, 12, { r: 10000 });
-    c.sym('U1', 'opamp', [14, 9], 'r', OA3, '3pin'); // in- (14,8), in+ (14,10), out (18,9)
+    c.sym('U1', 'opamp', [17, 9], 'r', OA3, '3pin'); // in- (14,8), in+ (14,10), out (20,9)
     c.wire([12, 8], [14, 8]);
     c.wire([12, 8], [12, 5], [12, 2]);
     horz(c, 'D1', 'diode', 5, 12, 20, D1N4148, { variant: 'signal' });
     c.wire([20, 5], [20, 9]);
-    c.wire([18, 9], [20, 9]);
     horz(c, 'D2', 'diode', 9, 20, 28, D1N4148, { variant: 'signal' });
     horz(c, 'RF', 'res', 2, 12, 28, { r: 10000 });
     c.wire([28, 2], [28, 9], [32, 9]);
@@ -209,19 +206,19 @@ export default function (def) {
     c.wire([2, 14], [32, 14]);
     c.gnd([8, 14]);
     c.label('VOUT', [32, 9]);
-    c.v('V in', [2, 8]).v('V out', [32, 9]).v('V op-amp out', [18, 9]);
+    c.v('V in', [2, 8]).v('V out', [32, 9]).v('V op-amp out', [20, 9]);
   });
 
   def({ slug: 'opamp-with-real-supplies', category: cat, name: 'Non-inverting amp with ±12 V supplies and clipping',
-    description: 'The same gain-of-11 amplifier on a TL072 with real ±12 V supplies (1.5 V headroom). Raise V1 above about 0.95 V peak and the output clips at ±10.5 V; the supply current is drawn from VP and VN.',
+    description: 'The same gain-of-11 amplifier on a TL072 with real ±12 V supplies (1.5 V headroom). Raise V1 above about 0.9 V peak and the output clips near ±10 V; the supply current is drawn from VP and VN.',
     sim: S(2e-3, 13, 5e-3) }, c => {
     vert(c, 'V1', 'vsin', 2, 6, 16, { amp: 1.2, freq: 1000 });
-    c.sym('U1', 'opamp', [14, 7], 'mx', TL072, '5pin');
+    c.sym('U1', 'opamp', [17, 7], 'mx', TL072, '5pin');
     c.wire([2, 6], [14, 6]);
     c.wire([14, 8], [14, 10]);
     horz(c, 'RF', 'res', 10, 14, 22, { r: 10000 });
     c.wire([22, 10], [22, 7]);
-    c.wire([18, 7], [22, 7], [26, 7]);
+    c.wire([20, 7], [22, 7], [26, 7]);
     vert(c, 'RG', 'res', 14, 10, 16, { r: 1000 });
     vert(c, 'RL', 'res', 26, 7, 16, { r: 2000 });
     opampRails(c, 'U1');

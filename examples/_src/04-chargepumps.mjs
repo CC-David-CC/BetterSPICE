@@ -106,12 +106,12 @@ export default function (def) {
     sim: { dt: 1e-6, speed: 1e-2, vRange: 6 } }, c => {
     vert(c, 'V1', 'vdc', 2, 2, 10, { v: 5 });
     c.wire([2, 2], [6, 2]);
-    c.sym('U1', 'reg', [6, 2], 'r', { kind: 'chargepump', mode: -1, vset: -5, rout: 50, iq: 1e-4, ilim: 0.1, fsw: 1e4 });
+    c.sym('U1', 'reg', [10, 2], 'r', { kind: 'chargepump', mode: -1, vset: -5, rout: 50, iq: 1e-4, ilim: 0.1, fsw: 1e4 });
     c.wire([14, 2], [20, 2]);
     vert(c, 'CO', 'cap', 17, 2, 10, { c: 10e-6 });
     vert(c, 'RL', 'res', 20, 2, 10, { r: 1000 });
     c.wire([2, 10], [20, 10]);
-    c.wire([10, 6], [10, 10]);
+    c.wire([10, 5], [10, 10]);
     c.gnd([6, 10]);
     c.label('VNEG', [20, 2]);
     c.v('V in', [2, 2]).v('V out', [20, 2]);

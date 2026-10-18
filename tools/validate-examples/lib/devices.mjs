@@ -5,8 +5,10 @@
 // Geometry rules:
 //  * two-pin parts (`two: true`): the pins may be anywhere on one horizontal or vertical line, at least 2 units apart
 //    (examples use 4). The body is the segment between them.
-//  * every other part: pin offsets below, relative to the symbol origin, in any of the 8 orientations
+//  * every other part: pin offsets below (same as the AG4 editor catalog), relative to the symbol centre, in any of the 8 orientations
 //    (rotations by 90 degrees, optionally mirrored). `body` is the drawn outline [x0, y0, x1, y1] in the same frame.
+
+import { icLayout, pt, nPins } from './iclayout.mjs';
 
 const N = 'number', S = 'string', B = 'bool', A = 'array';
 
@@ -15,10 +17,10 @@ export const DEVICES = {
   res: { pins: ['a', 'b'], two: true, p: { r: [N, 1000] } },
   cap: { pins: ['a', 'b'], two: true, p: { c: [N, 1e-6], ic: [N, null], esr: [N, 0] } },
   ind: { pins: ['a', 'b'], two: true, p: { l: [N, 1e-3], ic: [N, null], dcr: [N, 0] } },
-  pot: { pins: ['a', 'b', 'wiper'], geo: { pins: [[0, 0], [0, 4], [2, 2]], body: [-1, 0, 2, 4] }, p: { r: [N, 10000], pos: [N, 0.5] } },
-  xfmr: { pins: ['p1', 'p2', 's1', 's2'], geo: { pins: [[0, 0], [0, 4], [4, 0], [4, 4]], body: [0, 0, 4, 4] }, p: { lp: [N, 1e-3], ratio: [N, 1], k: [N, 0.999] } },
+  pot: { pins: ['a', 'b', 'wiper'], geo: { pins: [[-2, 0], [2, 0], [0, -2]], body: [-1.5, -1, 1.5, 0.5] }, p: { r: [N, 10000], pos: [N, 0.5] } },
+  xfmr: { pins: ['p1', 'p2', 's1', 's2'], geo: { pins: [[-2, -2], [-2, 2], [2, -2], [2, 2]], body: [-2, -2, 2, 2] }, p: { lp: [N, 1e-3], ratio: [N, 1], k: [N, 0.999] } },
   switch: { pins: ['a', 'b'], two: true, p: { closed: [B, 1], ron: [N, 0.01], roff: [N, 1e9] } },
-  vswitch: { pins: ['a', 'b', 'c+', 'c-'], geo: { pins: [[0, 0], [0, 4], [-4, 1], [-4, 3]], body: [-4, 0, 1, 4] }, p: { von: [N, 1], voff: [N, 0], ron: [N, 0.01], roff: [N, 1e9] } },
+  vswitch: { pins: ['a', 'b', 'c+', 'c-'], geo: { pins: [[-2, 0], [2, 0], [-1, 2], [1, 2]], body: [-1.5, -1, 1.5, 1.5] }, p: { von: [N, 1], voff: [N, 0], ron: [N, 0.01], roff: [N, 1e9] } },
   fuse: { pins: ['a', 'b'], two: true, p: { r: [N, 0.01], itrip: [N, 1] } },
   vdc: { pins: ['+', '-'], two: true, p: { v: [N, 5] } },
   vsin: { pins: ['+', '-'], two: true, p: { amp: [N, 5], freq: [N, 50], offset: [N, 0], phase: [N, 0] } },
@@ -26,8 +28,8 @@ export const DEVICES = {
   vpwl: { pins: ['+', '-'], two: true, p: { points: [A, [[0, 0]]] } },
   idc: { pins: ['+', '-'], two: true, p: { i: [N, 1e-3] } },
   isin: { pins: ['+', '-'], two: true, p: { amp: [N, 1e-3], freq: [N, 50], offset: [N, 0] } },
-  vcvs: { pins: ['+', '-', 'c+', 'c-'], geo: { pins: [[0, 0], [0, 4], [-4, 1], [-4, 3]], body: [-4, 0, 1, 4] }, p: { gain: [N, 1] } },
-  vccs: { pins: ['+', '-', 'c+', 'c-'], geo: { pins: [[0, 0], [0, 4], [-4, 1], [-4, 3]], body: [-4, 0, 1, 4] }, p: { gm: [N, 1e-3] } },
+  vcvs: { pins: ['+', '-', 'c+', 'c-'], geo: { pins: [[0, -2], [0, 2], [-2, -1], [-2, 1]], body: [-1.5, -1.5, 1, 1.5] }, p: { gain: [N, 1] } },
+  vccs: { pins: ['+', '-', 'c+', 'c-'], geo: { pins: [[0, -2], [0, 2], [-2, -1], [-2, 1]], body: [-1.5, -1.5, 1, 1.5] }, p: { gm: [N, 1e-3] } },
   gnd: { pins: ['a'], geo: { pins: [[0, 0]], body: [0, 0, 0, 0] }, p: {} },
   battery: { pins: ['+', '-'], two: true, p: { v: [N, 3.7], r: [N, 0.05], capacity_ah: [N, 2] } },
 
@@ -48,44 +50,45 @@ export const DEVICES = {
   // ---------------------------------------------------------------- analog ICs
   opamp: { pins: ['in+', 'in-', 'out', 'v+', 'v-'], variants: ['3pin', '5pin', '8pin', 'sd'], geo: 'opamp',
     p: { gain: [N, 1e5], gbw: [N, 1e6], slew: [N, 1e6], vos: [N, 0], rail: [N, 0], iq: [N, 1e-3], rout: [N, 50] } },
-  comparator: { pins: ['in+', 'in-', 'out', 'v+', 'v-'], geo: { pins: [[0, 1], [0, -1], [4, 0], [2, -2], [2, 2]], body: [0, -2, 4, 2] },
+  comparator: { pins: ['in+', 'in-', 'out', 'v+', 'v-'], geo: { pins: [[-3, 1], [-3, -1], [3, 0], [0, -2], [0, 2]], body: [-2, -2, 2, 2] },
     p: { hyst: [N, 0], tpd: [N, 1e-7], opendrain: [B, 0] } },
   vref: { pins: ['out', 'gnd'], two: true, variants: ['shunt'], p: { v: [N, 2.5], rout: [N, 0.1] } },
   timer555: { pins: ['gnd', 'trig', 'out', 'reset', 'ctrl', 'thr', 'dis', 'vcc'],
-    geo: { pins: [[4, 8], [0, 6], [8, 4], [6, 0], [6, 8], [0, 4], [0, 2], [2, 0]], body: [0, 0, 8, 8] }, p: {} },
+    geo: 'ic', ic: () => ({ title: '555', pins: pt('GND:b TRIG:l OUT:r RESET:t CTRL:b THR:l DIS:l VCC:t') }), p: {} },
 
   // ---------------------------------------------------------------- power blocks
-  reg: { pins: ['in', 'out', 'gnd'], geo: { pins: [[0, 0], [8, 0], [4, 4]], body: [0, -2, 8, 4] },
+  reg: { pins: ['in', 'out', 'gnd'], geo: 'ic', ic: () => ({ title: 'LDO', pins: pt('IN:l OUT:r GND:b'), minW: 6 }),
     p: { kind: [S, 'ldo'], vset: [N, 5], vdo: [N, 0.3], rout: [N, 0.05], iq: [N, 1e-3], ilim: [N, 1], psrr_db: [N, 60], noise_vrms: [N, 0],
       eff: [N, 0.9], fsw: [N, 5e5], ripple: [N, 0.02], tau: [N, 2e-5], mode: [N, -1] },
     kinds: ['ldo', 'buck', 'boost', 'buckboost', 'chargepump', 'iso', 'ref'] },
 
   // ---------------------------------------------------------------- digital
-  not: { pins: ['in', 'out'], geo: { pins: [[0, 0], [4, 0]], body: [0, -1, 4, 1] }, p: { vdd: [N, 5], tpd: [N, 1e-8] } },
+  not: { pins: ['in', 'out'], geo: { pins: [[-3, 0], [3, 0]], body: [-2, -1, 2, 1] }, p: { vdd: [N, 5], tpd: [N, 1e-8] } },
   and: { pins: ['in1', 'in2', 'out'], geo: 'gate2', p: { vdd: [N, 5], tpd: [N, 1e-8] } },
   or: { pins: ['in1', 'in2', 'out'], geo: 'gate2', p: { vdd: [N, 5], tpd: [N, 1e-8] } },
   nand: { pins: ['in1', 'in2', 'out'], geo: 'gate2', p: { vdd: [N, 5], tpd: [N, 1e-8] } },
   nor: { pins: ['in1', 'in2', 'out'], geo: 'gate2', p: { vdd: [N, 5], tpd: [N, 1e-8] } },
   xor: { pins: ['in1', 'in2', 'out'], geo: 'gate2', p: { vdd: [N, 5], tpd: [N, 1e-8] } },
-  dff: { pins: ['d', 'clk', 'q', 'qn'], geo: { pins: [[0, 0], [0, 2], [4, 0], [4, 2]], body: [0, -1, 4, 3] }, p: { vdd: [N, 5], tpd: [N, 1e-8] } },
-  counter4: { pins: ['clk', 'q0', 'q1', 'q2', 'q3'], geo: { pins: [[0, 0], [4, 0], [4, 2], [4, 4], [4, 6]], body: [0, -1, 4, 7] }, p: { vdd: [N, 5] } },
+  dff: { pins: ['d', 'clk', 'q', 'qn'], geo: 'ic', ic: () => ({ title: 'D FF', pins: pt('D:l CLK:l Q:r QN:r') }), p: { vdd: [N, 5], tpd: [N, 1e-8] } },
+  counter4: { pins: ['clk', 'q0', 'q1', 'q2', 'q3'], geo: 'ic', ic: () => ({ title: 'CTR4', pins: pt('CLK:l Q0:r Q1:r Q2:r Q3:r') }), p: { vdd: [N, 5] } },
 
   // ---------------------------------------------------------------- mixed-signal control
-  pwmgen: { pins: ['ctrl', 'out', 'gnd'], geo: { pins: [[0, 0], [8, 0], [4, 4]], body: [0, -2, 8, 4] },
+  pwmgen: { pins: ['ctrl', 'out', 'gnd'], geo: 'ic', ic: () => ({ title: 'PWM', pins: pt('ctrl:l out:r gnd:b') }),
     p: { freq: [N, 1e5], vramp_lo: [N, 0], vramp_hi: [N, 1], vhi: [N, 5], rout: [N, 10], tr: [N, 1e-8] } },
-  ctrl: { pins: null, geo: 'ctrl',
+  ctrl: { pins: null, geo: 'ic', ic: (p) => ({ title: 'CTRL', pins: [...nPins(ctrlCounts({ p }).inputs, 'ain', 'l'), ...nPins(ctrlCounts({ p }).outputs, 'out', 'r'), { name: 'gnd', side: 'b' }] }),
     p: { inputs: [N, 2], outputs: [N, 2], fs: [N, 1e5], bits: [N, 12], vref: [N, 3.3], vhi: [N, 3.3], rout: [N, 50], tr: [N, 1e-8], code: [S, ''] } },
 };
 
+// Pin offsets follow the AG4 editor catalog (ui/src/editor/symbols/catalog.ts) so examples draw with the real symbols.
 const GEO = {
-  tri: { pins: [[2, -2], [0, 0], [2, 2]], body: [0, -2, 2, 2] },
-  tri4: { pins: [[2, -2], [0, 0], [2, 2], [2, 0]], body: [0, -2, 2, 2] },
-  gate2: { pins: [[0, -1], [0, 1], [4, 0]], body: [0, -2, 4, 2] },
-  opamp3: { pins: [[0, 1], [0, -1], [4, 0]], body: [0, -2, 4, 2] },
-  opamp5: { pins: [[0, 1], [0, -1], [4, 0], [2, -2], [2, 2]], body: [0, -2, 4, 2] },
-  opamp8: { pins: [[0, 1], [0, -1], [4, 0], [2, -2], [2, 2], [1, 2], [3, 2]], body: [0, -2, 4, 2] },
-  opampsd: { pins: [[0, 1], [0, -1], [4, 0], [2, -2], [2, 2], [1, 2]], body: [0, -2, 4, 2] },
-  vrefshunt: { pins: [[0, 0], [0, 4], [-2, 2]], body: [-2, 0, 1, 4] },
+  tri: { pins: [[1, -2], [-2, 0], [1, 2]], body: [-1, -1.5, 1, 1.5] },
+  tri4: { pins: [[1, -2], [-2, 0], [1, 2], [2, 0]], body: [-1, -1.5, 1, 1.5] },
+  gate2: { pins: [[-3, -1], [-3, 1], [3, 0]], body: [-2, -2, 2, 2] },
+  opamp3: { pins: [[-3, 1], [-3, -1], [3, 0]], body: [-2, -2, 2, 2] },
+  opamp5: { pins: [[-3, 1], [-3, -1], [3, 0], [0, -2], [0, 2]], body: [-2, -2, 2, 2] },
+  opamp8: { pins: [[-3, 1], [-3, -1], [3, 0], [0, -2], [0, 2], [-1, 3], [1, 2]], body: [-2, -2, 2, 2] },
+  opampsd: { pins: [[-3, 1], [-3, -1], [3, 0], [0, -2], [0, 2], [1, 2]], body: [-2, -2, 2, 2] },
+  vrefshunt: { pins: [[0, -2], [0, 2], [-2, 0]], body: [-1.5, -1.5, 1, 1.5] },
 };
 
 /** Pin names for a part (depends on variant / params). */
@@ -129,14 +132,9 @@ export function geometry(part) {
     const v = part.variant;
     return v === '3pin' ? GEO.opamp3 : v === '8pin' ? GEO.opamp8 : v === 'sd' ? GEO.opampsd : GEO.opamp5;
   }
-  if (d.geo === 'ctrl') {
-    const { inputs, outputs } = ctrlCounts(part);
-    const k = Math.max(inputs, outputs, 1);
-    const pins = [];
-    for (let i = 0; i < inputs; i++) pins.push([0, 2 * i]);
-    for (let j = 0; j < outputs; j++) pins.push([8, 2 * j]);
-    pins.push([4, 2 * k]);
-    return { pins, body: [0, -1, 8, 2 * k] };
+  if (d.geo === 'ic') {
+    const L = icLayout(d.ic(part.p || {}));
+    return { pins: L.pins, body: L.box };
   }
   return d.geo;
 }
@@ -154,7 +152,7 @@ export function symbolTable() {
   for (const [type, d] of Object.entries(DEVICES)) {
     if (d.two) { out[type] = { pins: d.pins, two: true, minLength: 2, recommendedLength: 4 }; continue; }
     if (type === 'ctrl') {
-      out[type] = { pins: 'ain0..ain(N-1), out0..out(M-1), gnd', rule: 'ain i at (0, 2i); out j at (8, 2j); gnd at (4, 2K) with K = max(N, M, 1); body (0, -1)..(8, 2K)' };
+      out[type] = { pins: 'ain0..ain(N-1), out0..out(M-1), gnd', rule: 'generic IC box (ui/src/editor/symbols/iclayout.ts): inputs on the left, outputs on the right, gnd at the bottom, pitch 2; e.g. 1 in / 1 out: ain0 (-4,0), out0 (4,0), gnd (0,3)', example_1in_1out: geometry({ type, p: { inputs: 1, outputs: 1 } }).pins, example_2in_1out: geometry({ type, p: { inputs: 2, outputs: 1 } }).pins };
       continue;
     }
     const variants = [];

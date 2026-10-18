@@ -45,12 +45,12 @@ export default function (def) {
   });
 
   def({ slug: 'rlc-series-resonance', category: cat, name: 'RLC series resonance',
-    description: 'A 1 V sine at 5.03 kHz drives a series RLC tuned to f0 = 1/(2π√LC) = 5.03 kHz. At resonance the capacitor voltage is Q = 10 times the input; detune V1 to see it collapse.',
+    description: 'A 1 V sine at 5.03 kHz drives a series RLC tuned to f0 = 1/(2π√LC) = 5.03 kHz. At resonance the capacitor voltage is Q = √(L/C)/R ≈ 10 times the input; detune V1 to see it collapse.',
     sim: { dt: 2e-7, speed: 1e-4, vRange: 12, simulate: { stop: 5e-3, maxStep: 1e-6 } } }, c => {
     c.wire([4, 10], [24, 10]);
     vert(c, 'V1', 'vsin', 4, 2, 10, { amp: 1, freq: 5033 });
     c.wire([4, 2], [6, 2]);
-    horz(c, 'R1', 'res', 2, 6, 12, { r: 10 });
+    horz(c, 'R1', 'res', 2, 6, 12, { r: 33 });
     horz(c, 'L1', 'ind', 2, 12, 18, { l: 10e-3 });
     c.wire([18, 2], [24, 2]);
     vert(c, 'C1', 'cap', 24, 2, 10, { c: 100e-9 });

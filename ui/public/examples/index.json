@@ -24,7 +24,7 @@
     "category": "Basics",
     "slug": "rlc-series-resonance",
     "name": "RLC series resonance",
-    "description": "A 1 V sine at 5.03 kHz drives a series RLC tuned to f0 = 1/(2π√LC) = 5.03 kHz. At resonance the capacitor voltage is Q = 10 times the input; detune V1 to see it collapse.",
+    "description": "A 1 V sine at 5.03 kHz drives a series RLC tuned to f0 = 1/(2π√LC) = 5.03 kHz. At resonance the capacitor voltage is Q = √(L/C)/R ≈ 10 times the input; detune V1 to see it collapse.",
     "file": "basics/rlc-series-resonance.bsc"
   },
   {
@@ -360,7 +360,7 @@
     "category": "Op-amp circuits",
     "slug": "opamp-with-real-supplies",
     "name": "Non-inverting amp with ±12 V supplies and clipping",
-    "description": "The same gain-of-11 amplifier on a TL072 with real ±12 V supplies (1.5 V headroom). Raise V1 above about 0.95 V peak and the output clips at ±10.5 V; the supply current is drawn from VP and VN.",
+    "description": "The same gain-of-11 amplifier on a TL072 with real ±12 V supplies (1.5 V headroom). Raise V1 above about 0.9 V peak and the output clips near ±10 V; the supply current is drawn from VP and VN.",
     "file": "op-amp-circuits/opamp-with-real-supplies.bsc"
   },
   {
@@ -395,7 +395,7 @@
     "category": "Oscillators",
     "slug": "555-monostable",
     "name": "555 monostable, 110 ms pulse",
-    "description": "A short low pulse on TRIG sets the output high and releases DIS; C1 charges through R1 until THR reaches 2/3 V_CC after t = 1.1·R1·C1 ≈ 110 ms, then the output returns low and C1 is dumped. Triggers arrive every 300 ms.",
+    "description": "A short low pulse from V2 on TRIG sets the output high and releases DIS; C1 charges through R1 until THR reaches 2/3 V_CC after t = 1.1·R1·C1 ≈ 110 ms, then the output returns low and C1 is dumped. Triggers arrive every 300 ms.",
     "file": "oscillators/555-monostable.bsc"
   },
   {
@@ -404,13 +404,6 @@
     "name": "Ring oscillator, three inverters",
     "description": "An odd number of inverters in a loop has no stable state. Each RC stage (10 kΩ, 1 nF) slows the edge so the ring runs at about 25 kHz instead of the gate-delay limit; watch the three phases chase each other.",
     "file": "oscillators/ring-oscillator.bsc"
-  },
-  {
-    "category": "Oscillators",
-    "slug": "cmos-inverter-rc-oscillator",
-    "name": "Two-inverter RC oscillator",
-    "description": "The classic CMOS-gate oscillator: N1 and N2 form a loop that C1 keeps flipping through R1, f ≈ 1/(2.2·R1·C1) ≈ 4.5 kHz. R2 protects N1’s input from the over-swing at node X.",
-    "file": "oscillators/cmos-inverter-rc-oscillator.bsc"
   },
   {
     "category": "Digital control",
