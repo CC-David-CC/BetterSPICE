@@ -2,7 +2,7 @@
 // Rules (docs/ARCHITECTURE.md): pins and wire endpoints on the same grid point are one net;
 // labels with the same name join nets; gnd parts join net 0. Wires join only at endpoints.
 import type { BscDoc, Pt } from './types';
-import { pkey } from './types';
+import { pkey, sheetPinAt, isGroundPower } from './types';
 
 export interface TreeEdge { child: string; parent: string; wire: number; aIsParent: boolean }
 
@@ -57,12 +57,23 @@ export function buildTopology(doc: BscDoc): Topology {
       if (gk) uni(gk, k); else gk = k;
     }
   }
+  // names join nets: local labels, global labels, power flags and sheet ports share one namespace per sheet
   const byName = new Map<string, string>();
-  for (const l of doc.labels) {
-    const k = pkey(l.at[0], l.at[1]); add(k); inc(k);
-    const prev = byName.get(l.name);
-    if (prev) uni(prev, k); else byName.set(l.name, k);
+  const named = (name: string, at: Pt) => {
+    const k = pkey(at[0], at[1]); add(k); inc(k);
+    const prev = byName.get(name);
+    if (prev) uni(prev, k); else byName.set(name, k);
+    return k;
+  };
+  for (const l of doc.labels) named(l.name, l.at);
+  for (const g of doc.globals || []) named(g.name, g.at);
+  for (const p of doc.ports || []) named(p.name, p.at);
+  for (const pw of doc.power || []) {
+    const k = named(pw.net, pw.at);
+    if (isGroundPower(pw)) { if (gk) uni(gk, k); else gk = k; }
   }
+  // sheet pins are connection points of the parent sheet (the engine joins them to the child ports when flattening)
+  for (const sh of doc.sheets || []) for (const sp of sh.pins || []) { const at = sheetPinAt(sh, sp); const k = pkey(at[0], at[1]); add(k); inc(k); }
 
   const idx = new Map<string, number>();
   let n = 0;
@@ -85,6 +96,9 @@ export function buildTopology(doc: BscDoc): Topology {
   }));
   const netNames = new Map<number, string>();
   for (const l of doc.labels) netNames.set(netOf.get(pkey(l.at[0], l.at[1]))!, l.name);
+  for (const g of doc.globals || []) netNames.set(netOf.get(pkey(g.at[0], g.at[1]))!, g.name);
+  for (const p of doc.ports || []) netNames.set(netOf.get(pkey(p.at[0], p.at[1]))!, p.name);
+  for (const pw of doc.power || []) netNames.set(netOf.get(pkey(pw.at[0], pw.at[1]))!, pw.net);
 
   const junctions: Pt[] = [];
   for (const [k, d] of degree) if (d >= 3) junctions.push(k.split(',').map(Number) as Pt);

@@ -3,12 +3,12 @@
 import { signal, computed, batch } from '@preact/signals';
 import type { BscDoc, BscLabel, BscPart, BscWire, Diag, Pt } from '../engine/types';
 import { buildTopology } from '../engine/topology';
-import { applyOp, cloneOps, normalizeDoc, selectionPoints, wireId, labelId, type ChangeKind, type Op } from '../editor/docops';
+import { applyOp, cloneOps, normalizeDoc, selectionPoints, wireId, labelId, powerId, globalId, portId, graphicId, sheetId, type ChangeKind, type Op, type ClipSrc } from '../editor/docops';
 import { bridgeLdoDoc } from '../editor/demo';
 import { defaultVariant } from '../editor/symbols/catalog';
 
 export type { Op, ChangeKind } from '../editor/docops';
-export { wireId, labelId, probeId, isWireId, isLabelId, isProbeId, parseWireId, describeIds } from '../editor/docops';
+export { wireId, labelId, probeId, powerId, globalId, portId, graphicId, sheetId, isWireId, isLabelId, isProbeId, parseWireId, describeIds } from '../editor/docops';
 
 /** 'user' | 'ai:<name>' | 'file' */
 export type Author = string;
@@ -69,7 +69,11 @@ export type Tool =
   | { kind: 'wire' }
   | { kind: 'probe' }
   | { kind: 'label'; name: string }
-  | { kind: 'place'; type: string; variant?: string; params?: Record<string, any>; rot: number; mirror: boolean };
+  | { kind: 'place'; type: string; variant?: string; params?: Record<string, any>; rot: number; mirror: boolean }
+  | { kind: 'power'; net: string; style: string }
+  | { kind: 'global'; name: string }
+  | { kind: 'port'; name: string }
+  | { kind: 'graphic'; g: 'text' | 'line' | 'rect' | 'circle' };
 export const tool = signal<Tool>({ kind: 'select' });
 
 /* ------------------------------------------------------------ listeners */
@@ -202,6 +206,11 @@ function pruneSelection(d: BscDoc) {
   d.wires.forEach(w => ids.add(wireId(w)));
   d.labels.forEach(l => ids.add(labelId(l)));
   d.probes.forEach(p => ids.add('p:' + p.label));
+  (d.power || []).forEach(p => ids.add(powerId(p)));
+  (d.globals || []).forEach(g => ids.add(globalId(g)));
+  (d.ports || []).forEach(p => ids.add(portId(p)));
+  (d.graphics || []).forEach((_, i) => ids.add(graphicId(i)));
+  (d.sheets || []).forEach(sh => ids.add(sheetId(sh)));
   const keep = sel.filter(s => ids.has(s));
   if (keep.length !== sel.length) selection.value = keep;
 }
@@ -311,6 +320,14 @@ export function select(ids: string[], author: Author = 'user') {
 export function startPlacing(type: string, variant?: string, params?: Record<string, any>) {
   tool.value = { kind: 'place', type, variant: variant ?? defaultVariant(type), params, rot: 0, mirror: false };
 }
+/** Place power flags (style bar | arrow | gnd | chassis). */
+export function startPower(net = 'VCC', style = 'bar') { tool.value = { kind: 'power', net, style }; }
+/** Place global labels (name '' = ask on click). */
+export function startGlobal(name = '') { tool.value = { kind: 'global', name }; }
+/** Place sheet ports (inside a child sheet; name '' = ask on click). */
+export function startPort(name = '') { tool.value = { kind: 'port', name }; }
+/** Draw graphics: text (click), line / rect / circle (drag). */
+export function startGraphic(g: 'text' | 'line' | 'rect' | 'circle') { tool.value = { kind: 'graphic', g }; }
 export function setTool(kind: 'select' | 'wire' | 'probe' | 'label', labelName = 'NET1') {
   tool.value = kind === 'label' ? { kind, name: labelName } : ({ kind } as Tool);
 }
@@ -362,17 +379,20 @@ export function mirrorSelection(author: Author = 'user') {
   if (s.length) applyOps({ op: 'mirror', ids: s }, author);
 }
 
-interface Clip { parts: BscPart[]; wires: BscWire[]; labels: BscLabel[]; origin: Pt }
+interface Clip extends ClipSrc { origin: Pt }
 let clip: Clip | null = null;
 function gather(ids: string[]): Clip | null {
   const d = doc.peek(), sel = new Set(ids);
   const parts = d.parts.filter(p => sel.has(p.id));
   const wires = d.wires.filter(w => sel.has(wireId(w)));
   const labels = d.labels.filter(l => sel.has(labelId(l)));
+  const power = (d.power || []).filter(p => sel.has(powerId(p)));
+  const globals = (d.globals || []).filter(g => sel.has(globalId(g)));
+  const graphics = (d.graphics || []).filter((_, i) => sel.has(graphicId(i)));
   const pts = selectionPoints(d, ids);
   const bb = bboxOf(pts);
   if (!bb) return null;
-  return { parts, wires, labels, origin: [bb[0], bb[1]] };
+  return { parts, wires, labels, power, globals, graphics, origin: [Math.floor(bb[0]), Math.floor(bb[1])] };
 }
 export function copySelection(): boolean {
   const c = gather(selection.peek());
@@ -405,7 +425,7 @@ export async function pasteFromSystem(at?: Pt, author: Author = 'user'): Promise
   const pts: Pt[] = [...parts.flatMap((p: any) => p.pins || []), ...wires.flatMap((w: any) => [[w[0], w[1]], [w[2], w[3]]]), ...labels.map((l: any) => l.at)];
   const bb = bboxOf(pts);
   if (!bb) return [];
-  clip = { parts, wires, labels, origin: o.origin || [bb[0], bb[1]] };
+  clip = { parts, wires, labels, power: Array.isArray(o.power) ? o.power : [], globals: Array.isArray(o.globals) ? o.globals : [], graphics: Array.isArray(o.graphics) ? o.graphics : [], origin: o.origin || [Math.floor(bb[0]), Math.floor(bb[1])] };
   return paste(at, author);
 }
 export function duplicateSelection(author: Author = 'user'): string[] {
