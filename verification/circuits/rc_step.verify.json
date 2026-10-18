@@ -1,0 +1,20 @@
+{
+ "note": "Trapezoidal integration and LTE control on a single pole (tau = 1 ms).",
+ "analyses": [
+  {
+   "type": "op"
+  },
+  {
+   "type": "tran",
+   "stop": 0.01,
+   "maxStep": 1e-05
+  },
+  {
+   "type": "ac",
+   "source": "V1",
+   "fstart": 1,
+   "fstop": 1000000.0,
+   "ppd": 20
+  }
+ ]
+}

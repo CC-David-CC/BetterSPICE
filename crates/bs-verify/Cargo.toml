@@ -1,0 +1,11 @@
+[package]
+name = "bs-verify"
+version.workspace = true
+edition.workspace = true
+description = "Verification of bs-engine against ngspice (bspice verify) and circuit reports (bspice report)"
+
+[dependencies]
+bs-engine = { path = "../bs-engine" }
+bs-ngspice = { path = "../bs-ngspice" }
+serde.workspace = true
+serde_json.workspace = true

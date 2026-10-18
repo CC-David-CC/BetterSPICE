@@ -215,6 +215,7 @@ dependencies = [
  "bs-engine",
  "bs-ngspice",
  "bs-parts",
+ "bs-verify",
  "serde",
  "serde_json",
  "tiny-skia",
@@ -243,6 +244,16 @@ dependencies = [
 name = "bs-parts"
 version = "0.1.0"
 dependencies = [
+ "serde",
+ "serde_json",
+]
+
+[[package]]
+name = "bs-verify"
+version = "0.1.0"
+dependencies = [
+ "bs-engine",
+ "bs-ngspice",
  "serde",
  "serde_json",
 ]

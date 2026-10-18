@@ -23,6 +23,7 @@ spice-export = ["engine"]
 bs-engine = { path = "../bs-engine" }
 bs-parts = { path = "../bs-parts" }
 bs-ngspice = { path = "../bs-ngspice" }
+bs-verify = { path = "../bs-verify" }
 tiny-skia = "0.11"
 base64 = "0.22"
 tungstenite = "0.24"
