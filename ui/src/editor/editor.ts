@@ -459,17 +459,8 @@ export class Editor {
       ctx.fillStyle = c; ctx.beginPath(); ctx.arc(x, y, 3, 0, 6.2832); ctx.fill();
     }
 
-    // probes
-    doc.probes.forEach((p, j) => {
-      const col = T.tr[j % T.tr.length];
-      const ring = (pt: Pt | undefined, dashed: boolean) => {
-        if (!pt) return;
-        ctx.strokeStyle = col; ctx.lineWidth = 2; if (dashed) ctx.setLineDash([3, 2]);
-        ctx.beginPath(); ctx.arc(pt[0] * G, pt[1] * G, 7, 0, 6.2832); ctx.stroke(); ctx.setLineDash([]);
-      };
-      if (p.kind === 'i') { const g = geo.byId.get(p.part || ''); if (g) ring(g.part.pins[0], true); }
-      else { ring(p.at, false); if (p.kind === 'vd') ring(p.ref, true); }
-    });
+    // probes: ring at the probed point + a small tag in the trace colour, placed clear of symbols and labels
+    this.drawProbes(doc, geo, mainGeo, sel);
 
     // diagnostics, highlights, flash
     this.drawDiags(S.diags.peek(), geo, now);
@@ -498,6 +489,52 @@ export class Editor {
       ctx.fillText(text, bx + 7, by + 9.5);
     }
     this.updateTip(doc, geo);
+  }
+
+  probeHits: { r: Rect; id: string; label: string }[] = [];
+  drawProbes(doc: BscDoc, geo: Geometry, mainGeo: Geometry, sel: Set<string>) {
+    const ctx = this.ctx, T = this.theme;
+    this.probeHits = [];
+    if (!doc.probes.length) return;
+    const obst: Rect[] = [];
+    for (const g of geo.parts) obst.push(g.box);
+    for (const l of mainGeo.labels.values()) obst.push([l.x, l.y, l.x + l.w, l.y + l.h]);
+    for (const n of geo.netLabels) obst.push([n.x, n.y, n.x + n.w, n.y + n.h]);
+    const free = (r: Rect) => !obst.some(o => o[0] < r[2] && o[2] > r[0] && o[1] < r[3] && o[3] > r[1]);
+    ctx.font = `600 10px ${T.font}`;
+    doc.probes.forEach((p, j) => {
+      const col = T.tr[j % T.tr.length];
+      const id = 'p:' + p.label;
+      const selected = sel.has(id);
+      let anchor: Pt | undefined;
+      const ring = (pt: Pt | undefined, dashed: boolean) => {
+        if (!pt) return;
+        ctx.strokeStyle = col; ctx.lineWidth = selected ? 3 : 2; if (dashed) ctx.setLineDash([3, 2]);
+        ctx.beginPath(); ctx.arc(pt[0] * G, pt[1] * G, 7, 0, 6.2832); ctx.stroke(); ctx.setLineDash([]);
+      };
+      if (p.kind === 'i') { const g = geo.byId.get(p.part || ''); if (g) { anchor = g.part.pins[0]; ring(anchor, true); } }
+      else { anchor = p.at; ring(p.at, false); if (p.kind === 'vd') ring(p.ref, true); }
+      if (!anchor) return;
+      const ax = anchor[0] * G, ay = anchor[1] * G;
+      const tw = Math.ceil(ctx.measureText(p.label).width) + 10, th = 14;
+      let best: Rect | null = null;
+      for (const k of [1, 2, 3]) {
+        for (const [dx, dy] of [[1, -1], [-1, -1], [1, 1], [-1, 1]]) {
+          const x = dx > 0 ? ax + 8 * k : ax - 8 * k - tw, y = dy > 0 ? ay + 8 * k : ay - 8 * k - th;
+          const r: Rect = [x, y, x + tw, y + th];
+          if (free(r)) { best = r; break; }
+        }
+        if (best) break;
+      }
+      if (!best) best = [ax + 9, ay - 9 - th, ax + 9 + tw, ay - 9];
+      obst.push(best);
+      ctx.fillStyle = col; ctx.fillRect(best[0], best[1], tw, th);
+      if (selected) { ctx.strokeStyle = T.sel; ctx.lineWidth = 1.5 / this.scale; ctx.strokeRect(best[0] - 1, best[1] - 1, tw + 2, th + 2); }
+      ctx.fillStyle = T.bg; ctx.textAlign = 'left'; ctx.textBaseline = 'middle';
+      ctx.fillText(p.label, best[0] + 5, best[1] + th / 2 + 0.5);
+      this.probeHits.push({ r: best, id, label: p.label });
+      this.probeHits.push({ r: [ax - 9, ay - 9, ax + 9, ay + 9], id, label: p.label });
+    });
   }
 
   drawDiags(diags: Diag[], geo: Geometry, now: number) {
@@ -680,7 +717,11 @@ export class Editor {
     }
     if (!h || !m || this.drag || !f || this.preview) { if (tip.classList.contains('on')) tip.classList.remove('on'); return; }
     let html = '';
-    if (h.startsWith('l:')) {
+    if (h.startsWith('p:')) {
+      const pr = doc.probes.find(q => 'p:' + q.label === h);
+      const v = pr ? S.probeValue(pr, f, doc) : NaN;
+      html = `<b>${h.slice(2)}</b><span>Probe · ${pr?.kind === 'i' ? 'current into ' + pr.part : pr?.kind === 'vd' ? 'differential voltage' : 'node voltage'} · Del removes</span><i>${pr?.kind === 'i' ? 'I' : 'V'}</i><em>${eng(v, pr?.kind === 'i' ? 'A' : 'V')}</em>`;
+    } else if (h.startsWith('l:')) {
       const m = /^l:(.*)@(-?\d+),(-?\d+)$/.exec(h);
       const n = m ? f.netOfPoint.get(pkey(+m[2], +m[3])) : undefined;
       html = `<b>Net ${m ? m[1] : ''}</b><span>Net label</span><i>V</i><em>${eng(n === undefined ? NaN : f.nodeV[n], 'V')}</em>`;
@@ -701,6 +742,10 @@ export class Editor {
       else html += `<i>V</i><em>${eng(r.v, 'V')}</em><i>I</i><em>${eng(r.i, 'A')}</em><i>P</i><em>${eng(r.p, 'W')}</em>`;
       const ex = f.extra?.[h];
       if (ex && typeof ex.duty === 'number') html += `<i>DUTY</i><em>${(ex.duty * 100).toFixed(1)}${TS}%</em>`;
+      if (g.part.pins.length > 2 && g.part.pins.length <= 10) {
+        const names = CATALOG[g.part.type]?.pinNames(g.part.variant, g.part.p) || [];
+        g.part.pins.forEach((_, k) => { html += `<i>${(names[k] || String(k + 1)).toUpperCase()}</i><em>${eng(r.pinV[k], 'V')} · ${eng(r.pinI[k] ?? NaN, 'A')}</em>`; });
+      }
     }
     if (html !== this.tipHtml) { tip.innerHTML = html; this.tipHtml = html; }
     this.placeTip(m);
@@ -722,6 +767,7 @@ export class Editor {
     const [wx, wy] = this.toWorld(sx, sy);
     const geo = this.ensureGeo();
     const tol = Math.max(4, 7 / this.scale);
+    for (const ph of this.probeHits) if (wx >= ph.r[0] && wx <= ph.r[2] && wy >= ph.r[1] && wy <= ph.r[3]) return ph.id;
     for (const nl of geo.netLabels) if (wx >= nl.x - 6 && wx <= nl.x + nl.w && wy >= nl.y && wy <= nl.y + nl.h) return nl.id;
     let best: string | null = null, bestArea = Infinity;
     for (const g of geo.parts) {
