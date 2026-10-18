@@ -1,0 +1,53 @@
+{
+  "bsc": 1,
+  "name": "Two-relay electrical interlock (forward / reverse)",
+  "category": "Electromechanical",
+  "description": "Contactors for forward and reverse must never be energised together or the supply is shorted through the motor reversing contacts. Each coil is fed through the other relay’s normally-closed contact, so once K1 (forward) is on, pressing REV does nothing until FWD is released; then K2 takes over. FWD is held 5 to 40 ms, REV 20 to 70 ms.",
+  "sim": {"dt":0.00002,"speed":0.01,"vRange":12,"simulate":{"stop":0.1,"maxStep":0.00005}},
+  "parts": [
+    {"id":"VF","type":"vpwl","pins":[[3,4],[3,8]],"p":{"points":[[0,0],[0.005,0],[0.005001,12],[0.04,12],[0.040001,0],[0.1,0]]}},
+    {"id":"VR","type":"vpwl","pins":[[9,4],[9,8]],"p":{"points":[[0,0],[0.02,0],[0.020001,12],[0.07,12],[0.07000100000000001,0],[0.1,0]]}},
+    {"id":"K1","type":"relay","variant":"spdt","pins":[[24,21],[24,27],[28,27],[29,21],[27,21]],"p":{"vcoil":12,"rcoil":400,"t_op":0.003,"t_rel":0.002,"lcoil":0.02}},
+    {"id":"K2","type":"relay","variant":"spdt","pins":[[46,21],[46,27],[50,27],[51,21],[49,21]],"p":{"vcoil":12,"rcoil":400,"t_op":0.003,"t_rel":0.002,"lcoil":0.02}},
+    {"id":"D1","type":"diode","variant":"rectifier","pins":[[20,34],[20,28]]},
+    {"id":"D2","type":"diode","variant":"rectifier","pins":[[42,34],[42,28]]},
+    {"id":"RDA","type":"res","pins":[[60,18],[63,18]],"p":{"r":470}},
+    {"id":"DA","type":"led","pins":[[63,18],[67,18]],"p":{"color":"green"}},
+    {"id":"RDB","type":"res","pins":[[60,26],[63,26]],"p":{"r":470}},
+    {"id":"DB","type":"led","pins":[[63,26],[67,26]],"p":{"color":"red"}},
+    {"id":"GND1","type":"gnd","pins":[[3,9]]},
+    {"id":"GND2","type":"gnd","pins":[[9,9]]},
+    {"id":"GND3","type":"gnd","pins":[[24,28]]},
+    {"id":"GND4","type":"gnd","pins":[[46,28]]},
+    {"id":"GND5","type":"gnd","pins":[[20,35]]},
+    {"id":"GND6","type":"gnd","pins":[[42,35]]},
+    {"id":"GND7","type":"gnd","pins":[[68,19]]},
+    {"id":"GND8","type":"gnd","pins":[[68,27]]}
+  ],
+  "wires": [
+    [3,2,3,4], [50,27,50,29], [3,8,3,9], [9,8,9,9], [24,27,24,28], [46,27,46,28],
+    [20,34,20,35], [42,34,42,35], [67,18,68,18], [68,18,68,19], [67,26,68,26], [68,26,68,27],
+    [9,2,9,4], [28,27,28,29], [24,19,24,21], [49,19,49,21], [20,26,20,28], [58,18,60,18],
+    [27,19,27,21], [46,19,46,21], [42,26,42,28], [58,26,60,26]
+  ],
+  "labels": [
+    {"name":"FWD","at":[3,2]},
+    {"name":"FWD","at":[50,29]},
+    {"name":"REV","at":[9,2]},
+    {"name":"REV","at":[28,29]},
+    {"name":"K1P","at":[24,19]},
+    {"name":"K1P","at":[49,19]},
+    {"name":"K1P","at":[20,26]},
+    {"name":"K1P","at":[58,18]},
+    {"name":"K2P","at":[27,19]},
+    {"name":"K2P","at":[46,19]},
+    {"name":"K2P","at":[42,26]},
+    {"name":"K2P","at":[58,26]}
+  ],
+  "probes": [
+    {"label":"FWD","kind":"v","at":[3,2]},
+    {"label":"REV","kind":"v","at":[9,2]},
+    {"label":"K1P","kind":"v","at":[24,19]},
+    {"label":"K2P","kind":"v","at":[27,19]}
+  ]
+}

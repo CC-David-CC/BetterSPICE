@@ -1088,6 +1088,70 @@
     "file": "electromechanical/rotary-encoder-direction.bsc"
   },
   {
+    "category": "Electromechanical",
+    "family": "electromech",
+    "slug": "relay-self-hold-start-stop",
+    "name": "Relay self-holding circuit (start / stop)",
+    "description": "The classic motor-starter circuit: a short START pulse energises the relay through a diode, its own contact then feeds the coil from the supply through the normally-closed STOP button, so it stays on after START is released. Opening STOP (the supply dips to 0 for a moment) drops it out, and it stays off until START is pressed again.",
+    "file": "electromechanical/relay-self-hold-start-stop.bsc"
+  },
+  {
+    "category": "Electromechanical",
+    "family": "electromech",
+    "slug": "two-relay-interlock",
+    "name": "Two-relay electrical interlock (forward / reverse)",
+    "description": "Contactors for forward and reverse must never be energised together or the supply is shorted through the motor reversing contacts. Each coil is fed through the other relay’s normally-closed contact, so once K1 (forward) is on, pressing REV does nothing until FWD is released; then K2 takes over. FWD is held 5 to 40 ms, REV 20 to 70 ms.",
+    "file": "electromechanical/two-relay-interlock.bsc"
+  },
+  {
+    "category": "Electromechanical",
+    "family": "electromech",
+    "slug": "relay-timer-555-monostable",
+    "name": "Timed relay with a 555 monostable",
+    "description": "A 555 in monostable mode turns a 1 ms active-low trigger pulse into a 30 ms output pulse (1.1 × 27 kΩ × 1 µF) that holds a relay in; the relay contact switches the lamp for exactly that time. A diode across the coil absorbs the turn-off spike. The same circuit with a bigger capacitor gives timers of minutes.",
+    "file": "electromechanical/relay-timer-555-monostable.bsc"
+  },
+  {
+    "category": "Electromechanical",
+    "family": "electromech",
+    "slug": "relay-buzzer-self-interrupting",
+    "name": "Relay buzzer (self-interrupting coil)",
+    "description": "The coil current runs through the relay’s own normally-closed contact: when the relay pulls in, the contact opens and cuts the current, the armature falls back, the contact closes again, and the cycle repeats: an electromechanical oscillator whose pitch is set by the armature’s motion and the coil’s L/R time (a few kilohertz in this model). It is how the first electric doorbells buzzed.",
+    "file": "electromechanical/relay-buzzer-self-interrupting.bsc"
+  },
+  {
+    "category": "Electromechanical",
+    "family": "electromech",
+    "slug": "relay-logic-gates-and-or-not",
+    "name": "Relay logic: AND, OR and NOT",
+    "description": "Before transistors, logic was built from relays. Contacts in series pass current only if both relays are on (AND), contacts in parallel if either is (OR), and a normally-closed contact inverts (NOT). Inputs A and B are 12 V levels stepping through all four combinations, the lamps show the three results.",
+    "file": "electromechanical/relay-logic-gates-and-or-not.bsc"
+  },
+  {
+    "category": "Electromechanical",
+    "family": "electromech",
+    "slug": "high-side-pmos-load-switch",
+    "name": "High-side P-channel load switch with logic-level control",
+    "description": "To switch the positive side of a 12 V load, a PMOS is pulled off by a resistor to the supply and turned on by pulling its gate down. A small NPN lets a 3.3 V logic signal do that: EN high saturates the NPN, the gate falls to near ground and the PMOS connects the 12 V rail to the load. The 3.3 V signal cannot drive the PMOS gate directly because the gate sits at 12 V when off.",
+    "file": "electromechanical/high-side-pmos-load-switch.bsc"
+  },
+  {
+    "category": "Electromechanical",
+    "family": "electromech",
+    "slug": "low-side-nmos-load-switch",
+    "name": "Low-side N-channel load switch with flyback diode",
+    "description": "A logic-level NMOS switches the ground side of a 12 V relay coil: the 3.3 V enable signal drives the gate through 100 Ω, a 100 kΩ resistor keeps the gate low when the driver is off, and a diode across the coil catches the inductive spike when the MOSFET turns off. The drain falls to a few millivolts when on.",
+    "file": "electromechanical/low-side-nmos-load-switch.bsc"
+  },
+  {
+    "category": "Electromechanical",
+    "family": "electromech",
+    "slug": "uln2003-relay-bank",
+    "name": "Relay bank driven by a ULN2003 Darlington array",
+    "description": "A ULN2003 has seven open-collector Darlington outputs with built-in flyback diodes (the COM pin goes to the relay supply), so seven logic signals can switch seven 12 V relays directly. Three relays are shown, driven by three square waves of different frequency; each lamp lights while its relay is on.",
+    "file": "electromechanical/uln2003-relay-bank.bsc"
+  },
+  {
     "category": "Mixed-signal",
     "family": "mixed",
     "slug": "pll-lock",
