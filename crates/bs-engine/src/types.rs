@@ -25,6 +25,12 @@ pub struct Frame {
     /// param), which the UI labels "internal supply".
     #[serde(default)]
     pub internal_i: Vec<f64>,
+    /// Per part: names of the device readouts (`Device::readouts`), fixed at load.
+    #[serde(default)]
+    pub extra_names: Vec<Vec<String>>,
+    /// Per part: readout values, same order as `extra_names` (NaN when a device skipped one).
+    #[serde(default)]
+    pub extra: Vec<Vec<f64>>,
     /// Per part: extra state shown in the UI (LED glow 0..1, switch state, regulator output target...).
     pub state: Vec<f64>,
     /// "x,y" -> net id for every connected grid point.

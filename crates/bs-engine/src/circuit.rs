@@ -349,9 +349,70 @@ pub fn parse_file(json: &str) -> Result<BscFile, Vec<Diag>> {
     })
 }
 
+/// Net names for analysis results, matching the editor's naming so
+/// cross-probing works: the net's name in the shallowest sheet instance where
+/// it is named (power flag > port > global label > local label, the last one
+/// of a kind wins, as in ui/src/engine/topology.ts); power and global names
+/// are unprefixed, local labels and ports carry the sheet path ("S1/VOUT").
+/// Ground without a name is "0"; any other unnamed net is "<prefix>N@x,y" with
+/// the smallest (x, y) grid point of the net in that instance, in the
+/// instance's own coordinates. Duplicate names get "#2", "#3"...
+fn net_names(file: &BscFile, blocks: &[String], nets: &[Net], label_pts: &[usize], net_of_pt: &[usize]) -> Vec<String> {
+    let nb = blocks.len().max(1);
+    let block_of = |p: [i32; 2]| -> usize {
+        if nb == 1 {
+            return 0;
+        }
+        let b = (p[0] as f64 / crate::hier::SHEET_BLOCK as f64).round();
+        if b >= 0.0 && (b as usize) < nb {
+            b as usize
+        } else {
+            0
+        }
+    };
+    let depth = |b: usize| blocks.get(b).map(|s| s.matches('/').count()).unwrap_or(0);
+    let prefix = |b: usize| blocks.get(b).cloned().unwrap_or_default();
+    // best label per net: (depth, block, -rank, -index)
+    let mut best: Vec<Option<((usize, usize, i64, i64), usize)>> = vec![None; nets.len()];
+    for (i, (l, &q)) in file.labels.iter().zip(label_pts).enumerate() {
+        let rank = l.extra.get("rank").and_then(|v| v.as_i64()).unwrap_or(0);
+        if rank < 0 {
+            continue;
+        }
+        let b = block_of(l.at);
+        let key = (depth(b), b, -rank, -(i as i64));
+        let id = net_of_pt[q];
+        if best[id].as_ref().is_none_or(|(k, _)| key < *k) {
+            best[id] = Some((key, i));
+        }
+    }
+    let mut used: std::collections::BTreeMap<String, usize> = std::collections::BTreeMap::new();
+    let mut out = Vec::with_capacity(nets.len());
+    for (id, net) in nets.iter().enumerate() {
+        let base = if let Some((_, i)) = best[id] {
+            file.labels[i].name.trim().to_string()
+        } else if id == 0 {
+            "0".to_string()
+        } else {
+            let pick = net.points.iter().map(|&p| {
+                let b = block_of(p);
+                (depth(b), b, [p[0] - b as i32 * crate::hier::SHEET_BLOCK, p[1]])
+            }).min();
+            match pick {
+                Some((_, b, q)) => format!("{}N@{},{}", prefix(b), q[0], q[1]),
+                None => format!("N{id}"),
+            }
+        };
+        let c = used.entry(base.clone()).or_insert(0);
+        *c += 1;
+        out.push(if *c == 1 { base } else { format!("{base}#{c}") });
+    }
+    out
+}
+
 /// Build nets from geometry. Never fails; problems become diags later.
 pub fn netlist(file: BscFile) -> Circuit {
-    let (file, flat_diags) = if crate::hier::is_hier(&file) { crate::hier::flatten(&file) } else { (file, Vec::new()) };
+    let (file, flat_diags, blocks) = if crate::hier::is_hier(&file) { crate::hier::flatten(&file) } else { (file, Vec::new(), vec![String::new()]) };
     // Collect points.
     let mut idx: BTreeMap<[i32; 2], usize> = BTreeMap::new();
     let mut pts: Vec<[i32; 2]> = Vec::new();
@@ -427,29 +488,10 @@ pub fn netlist(file: BscFile) -> Circuit {
         net_of_pt[i] = id;
         nets[id].points.push(pts[i]);
     }
-    // names
-    let mut named = vec![false; nets.len()];
-    named[0] = true;
-    for (l, &q) in file.labels.iter().zip(&label_pts) {
-        let id = net_of_pt[q];
-        if !named[id] {
-            nets[id].name = l.name.trim().to_string();
-            named[id] = true;
-        }
-    }
-    let mut k = 0;
-    let used: Vec<String> = nets.iter().map(|n| n.name.clone()).collect();
-    for (id, net) in nets.iter_mut().enumerate() {
-        if !named[id] {
-            loop {
-                k += 1;
-                let nm = format!("N{k}");
-                if !used.contains(&nm) {
-                    net.name = nm;
-                    break;
-                }
-            }
-        }
+    // names, like the editor's flat netlist naming (see `net_names`)
+    let names = net_names(&file, &blocks, &nets, &label_pts, &net_of_pt);
+    for (net, nm) in nets.iter_mut().zip(names) {
+        net.name = nm;
     }
     let mut parts = Vec::new();
     for (pi, (p, pp)) in file.parts.iter().zip(&part_pts).enumerate() {

@@ -143,3 +143,27 @@ fn fixture_matches_the_editor_topology() {
     let c = load_path(&path("hier_flags.bsc")).unwrap();
     assert_eq!(membership(&c), want);
 }
+
+#[test]
+fn net_names_match_the_editor() {
+    let c = load_path(&path("hier_flags.bsc")).unwrap();
+    let name_of = |id: &str, pin: usize| c.nets[c.part(id).unwrap().nets[pin]].name.clone();
+    assert_eq!(name_of("R1", 1), "S1/VIN"); // port of S1 (the parent's sheet pin is not a name)
+    assert_eq!(name_of("R1", 0), "A");
+    assert_eq!(name_of("RL", 0), "OUT"); // shallowest sheet wins over S1's port VOUT
+    assert_eq!(name_of("S2/R3", 1), "S2/VOUT"); // port beats S2's local label A at the same point
+    assert_eq!(name_of("V1", 0), "VCC");
+    assert_eq!(name_of("V1", 1), "GND"); // power flag GND names ground, as in the editor
+    assert_eq!(name_of("R7", 1), "VSS");
+    assert_eq!(name_of("R2", 0), "SDA");
+    assert_eq!(name_of("S1/R8", 0), "S1/N@12,0"); // unnamed: smallest point, sheet-local coordinates
+    let w = analysis::op(&c).unwrap();
+    assert!(w.net_names.contains(&"S1/N@12,0".to_string()));
+    // flat circuit: unnamed ground is "0", other unnamed nets N@x,y with the smallest point
+    let c = bs_engine::load(r#"{"bsc":1,"parts":[{"id":"V1","type":"vdc","pins":[[4,0],[4,4]]},{"id":"R1","type":"res","pins":[[4,0],[8,0]]},
+        {"id":"R2","type":"res","pins":[[8,0],[8,4]]},{"id":"G","type":"gnd","pins":[[4,4]]}],"wires":[[8,4,4,4],[2,0,4,0]],"labels":[{"name":"X","at":[8,0]},{"name":"Y","at":[8,0]}]}"#).unwrap();
+    let name_of = |id: &str, pin: usize| c.nets[c.part(id).unwrap().nets[pin]].name.clone();
+    assert_eq!(name_of("V1", 1), "0");
+    assert_eq!(name_of("V1", 0), "N@2,0");
+    assert_eq!(name_of("R2", 0), "Y"); // last label wins, as topology.ts
+}

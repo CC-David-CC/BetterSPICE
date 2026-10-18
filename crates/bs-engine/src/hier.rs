@@ -45,7 +45,8 @@ pub fn is_hier(f: &BscFile) -> bool {
 }
 
 /// Flatten a hierarchical file into one flat file (see module docs).
-pub fn flatten(root: &BscFile) -> (BscFile, Vec<Diag>) {
+/// Returns the flat file, diags and the prefix of every coordinate block.
+pub fn flatten(root: &BscFile) -> (BscFile, Vec<Diag>, Vec<String>) {
     let mut out = BscFile {
         parts: vec![],
         wires: vec![],
@@ -60,11 +61,13 @@ pub fn flatten(root: &BscFile) -> (BscFile, Vec<Diag>) {
     };
     let mut diags = Vec::new();
     let mut block = 0;
-    walk(root, "", [0, 0], &mut out, &mut block, &mut diags, 0);
-    (out, diags)
+    let mut blocks = vec![String::new()];
+    walk(root, "", [0, 0], &mut out, &mut block, &mut blocks, &mut diags, 0);
+    (out, diags, blocks)
 }
 
-fn walk(d: &BscFile, prefix: &str, off: [i32; 2], out: &mut BscFile, block: &mut i32, diags: &mut Vec<Diag>, depth: usize) {
+#[allow(clippy::too_many_arguments)]
+fn walk(d: &BscFile, prefix: &str, off: [i32; 2], out: &mut BscFile, block: &mut i32, blocks: &mut Vec<String>, diags: &mut Vec<Diag>, depth: usize) {
     let mv = |q: [i32; 2]| [q[0] + off[0], q[1] + off[1]];
     for p in &d.parts {
         out.parts.push(PartDef { id: format!("{prefix}{}", p.id), pins: p.pins.iter().map(|&q| mv(q)).collect(), ..p.clone() });
@@ -76,7 +79,7 @@ fn walk(d: &BscFile, prefix: &str, off: [i32; 2], out: &mut BscFile, block: &mut
     let global: BTreeSet<&str> = d.globals.iter().map(|g| g.name.trim()).chain(d.power.iter().map(|p| p.net.trim())).collect();
     let ports: BTreeSet<&str> = if prefix.is_empty() { BTreeSet::new() } else { d.ports.iter().map(|p| p.name.trim()).collect() };
     let inst = prefix.trim_end_matches('/');
-    let named = |name: &str, at: [i32; 2], ground: bool, out: &mut BscFile| {
+    let named = |name: &str, at: [i32; 2], ground: bool, rank: i64, out: &mut BscFile| {
         let nm = name.trim();
         let mut keys = vec![Value::String(format!("L|{prefix}{nm}"))];
         let is_g = global.contains(nm);
@@ -92,20 +95,21 @@ fn walk(d: &BscFile, prefix: &str, off: [i32; 2], out: &mut BscFile, block: &mut
         let display = if is_g { nm.to_string() } else { format!("{prefix}{nm}") };
         let mut extra = Map::new();
         extra.insert("keys".into(), Value::Array(keys));
+        extra.insert("rank".into(), Value::from(rank));
         out.labels.push(LabelDef { name: display, at: mv(at), extra });
     };
     for l in &d.labels {
-        named(&l.name, l.at, false, out);
+        named(&l.name, l.at, false, 0, out);
     }
     for g in &d.globals {
-        named(&g.name, g.at, false, out);
+        named(&g.name, g.at, false, 1, out);
     }
     for pw in &d.power {
-        named(&pw.net, pw.at, pw.is_ground(), out);
+        named(&pw.net, pw.at, pw.is_ground(), 3, out);
     }
     if !prefix.is_empty() {
         for po in &d.ports {
-            named(&po.name, po.at, false, out);
+            named(&po.name, po.at, false, 2, out);
         }
     }
     for pr in &d.probes {
@@ -126,6 +130,8 @@ fn walk(d: &BscFile, prefix: &str, off: [i32; 2], out: &mut BscFile, block: &mut
         for sp in &sh.pins {
             let mut extra = Map::new();
             extra.insert("keys".into(), serde_json::json!([format!("P|{cinst}:{}", sp.name.trim())]));
+            // a sheet pin is a connection point, not a name of the parent's net
+            extra.insert("rank".into(), Value::from(-1));
             out.labels.push(LabelDef { name: format!("{cp}{}", sp.name.trim()), at: mv(sh.pin_at(sp)), extra });
         }
         let Some(child) = sh.doc.as_deref() else {
@@ -151,7 +157,8 @@ fn walk(d: &BscFile, prefix: &str, off: [i32; 2], out: &mut BscFile, block: &mut
             continue;
         }
         *block += 1;
-        walk(child, &cp, [*block * SHEET_BLOCK, 0], out, block, diags, depth + 1);
+        blocks.push(cp.clone());
+        walk(child, &cp, [*block * SHEET_BLOCK, 0], out, block, blocks, diags, depth + 1);
     }
 }
 
