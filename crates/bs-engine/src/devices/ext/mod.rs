@@ -19,6 +19,7 @@ use crate::params::Spec;
 
 pub mod amux;
 pub mod common;
+pub mod motors;
 pub mod opto;
 pub mod osc;
 pub mod relay;
@@ -39,23 +40,26 @@ pub fn build(p: &Part) -> Option<Result<Box<dyn Device>, Diag>> {
         "tcouple" => thermal::Tcouple::build(p),
         "xtal" | "resonator" => osc::Bvd::build(p),
         "xo" => osc::Xo::build(p),
+        "dcmotor" => motors::DcMotor::build(p),
+        "stepper" => motors::Stepper::build(p),
+        "bldc" => motors::Bldc::build(p),
         _ => return None,
     })
 }
 
 /// Pin names of an ext type in DEVICES_EXT.md order.
 pub fn pin_names(kind: &str, variant: Option<&str>) -> Option<&'static [&'static str]> {
-    relay::pin_names(kind, variant).or_else(|| switch::pin_names(kind, variant)).or_else(|| ssr::pin_names(kind, variant)).or_else(|| opto::pin_names(kind, variant)).or_else(|| amux::pin_names(kind, variant)).or_else(|| thermal::pin_names(kind, variant)).or_else(|| osc::pin_names(kind, variant))
+    relay::pin_names(kind, variant).or_else(|| switch::pin_names(kind, variant)).or_else(|| ssr::pin_names(kind, variant)).or_else(|| opto::pin_names(kind, variant)).or_else(|| amux::pin_names(kind, variant)).or_else(|| thermal::pin_names(kind, variant)).or_else(|| osc::pin_names(kind, variant)).or_else(|| motors::pin_names(kind, variant))
 }
 
 /// Allowed pin counts of an ext type.
 pub fn pin_counts(kind: &str, variant: Option<&str>) -> Option<&'static [usize]> {
-    relay::pin_counts(kind, variant).or_else(|| switch::pin_counts(kind, variant)).or_else(|| ssr::pin_counts(kind, variant)).or_else(|| opto::pin_counts(kind, variant)).or_else(|| amux::pin_counts(kind, variant)).or_else(|| thermal::pin_counts(kind, variant)).or_else(|| osc::pin_counts(kind, variant))
+    relay::pin_counts(kind, variant).or_else(|| switch::pin_counts(kind, variant)).or_else(|| ssr::pin_counts(kind, variant)).or_else(|| opto::pin_counts(kind, variant)).or_else(|| amux::pin_counts(kind, variant)).or_else(|| thermal::pin_counts(kind, variant)).or_else(|| osc::pin_counts(kind, variant)).or_else(|| motors::pin_counts(kind, variant))
 }
 
 /// Parameter ranges of an ext type.
 pub fn specs(kind: &str) -> Option<Vec<Spec>> {
-    relay::specs(kind).or_else(|| switch::specs(kind)).or_else(|| ssr::specs(kind)).or_else(|| opto::specs(kind)).or_else(|| amux::specs(kind)).or_else(|| thermal::specs(kind)).or_else(|| osc::specs(kind))
+    relay::specs(kind).or_else(|| switch::specs(kind)).or_else(|| ssr::specs(kind)).or_else(|| opto::specs(kind)).or_else(|| amux::specs(kind)).or_else(|| thermal::specs(kind)).or_else(|| osc::specs(kind)).or_else(|| motors::specs(kind))
 }
 
 /// Extra checks (variants, cross-parameter rules) for ext types.
@@ -68,6 +72,7 @@ pub fn check_part(p: &Part, out: &mut Vec<Diag>) {
         "amux" => amux::check_part(p, out),
         "fuse" | "pptc" | "ntc" | "ptc" | "rtd" | "tcouple" => thermal::check_part(p, out),
         "xtal" | "resonator" | "xo" => osc::check_part(p, out),
+        "dcmotor" | "stepper" | "bldc" => motors::check_part(p, out),
         _ => {}
     }
 }
@@ -82,6 +87,7 @@ pub fn dc_info(p: &Part) -> Option<DcInfo> {
         "amux" => amux::dc_info(p),
         "fuse" | "pptc" | "ntc" | "ptc" | "rtd" | "tcouple" => return thermal::dc_info(p),
         "xtal" | "resonator" | "xo" => return osc::dc_info(p),
+        "dcmotor" | "stepper" | "bldc" => return motors::dc_info(p),
         _ => return None,
     })
 }

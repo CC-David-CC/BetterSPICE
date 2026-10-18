@@ -302,6 +302,10 @@ impl Coil {
     pub fn i(&self, x: &[f64]) -> f64 {
         x[self.br]
     }
+    /// Matrix handle of the (branch, branch) entry.
+    pub fn h_br_br(&self) -> usize {
+        self.h[4]
+    }
 }
 
 // ---------------------------------------------------------------------- LED
