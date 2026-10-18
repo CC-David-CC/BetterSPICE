@@ -78,7 +78,7 @@ fn kinds(cat: &Catalog, opts: &[(String, String)]) -> Vec<String> {
 }
 
 fn job_of(cat: &Catalog, e: &Entry) -> Option<Job> {
-    Some(Job { id: e.id.clone(), mpn: e.mpn.clone(), kind: e.kind.clone(), ty: e.ty.clone(), path: cat.path_of(e)?, line: e.line, pins: e.pins.clone() })
+    Some(Job { id: e.id.clone(), mpn: e.mpn.clone(), kind: e.kind.clone(), ty: e.ty.clone(), path: cat.path_of(e)?, line: e.line, pins: e.pins.clone(), raw_failed: None })
 }
 
 fn validate(opts: &[(String, String)], flags: &[String]) -> i32 {
@@ -113,12 +113,14 @@ fn validate(opts: &[(String, String)], flags: &[String]) -> i32 {
                 return 1;
             }
         };
-        let mut status = if force { BTreeMap::new() } else { pool::load_status(&status_dir, &kind) };
-        let mut params: BTreeMap<String, Value> = if force { BTreeMap::new() } else { load_params(&params_dir, &kind) };
+        // existing results are always kept; --force reruns the selected models
+        let mut status = pool::load_status(&status_dir, &kind);
+        let mut params: BTreeMap<String, Value> = load_params(&params_dir, &kind);
         let mut jobs: Vec<Job> = entries
             .iter()
             .filter(|e| mpn.as_ref().map(|m| e.mpn.to_ascii_lowercase() == *m || e.id == *m).unwrap_or(true))
             .filter(|e| match status.get(&e.id) {
+                _ if force => true,
                 None => true,
                 Some(v) => retry && v.get("s").and_then(|s| s.as_str()) == Some("broken"),
             })
@@ -142,8 +144,13 @@ fn validate(opts: &[(String, String)], flags: &[String]) -> i32 {
         let po = PoolOpts { workers, job_timeout: Duration::from_secs(timeout), program: exe.clone(), args: vec!["models".into(), "worker".into()], recycle: 400 };
         let kind2 = kind.clone();
         pool::run(jobs, po, |o, i, total| {
-            if let Some(p) = pool::params_record(&o) {
-                params.insert(o.id.clone(), p);
+            match pool::params_record(&o) {
+                Some(p) => {
+                    params.insert(o.id.clone(), p);
+                }
+                None => {
+                    params.remove(&o.id);
+                }
             }
             status.insert(o.id.clone(), pool::status_record(&o));
             if i % 200 == 0 || i == total {
