@@ -305,3 +305,50 @@ export function distSeg(px: number, py: number, ax: number, ay: number, bx: numb
   t = Math.max(0, Math.min(1, t));
   return Math.hypot(px - ax - t * dx, py - ay - t * dy);
 }
+
+/* ------------------------------------------------------------ spatial index (culling and hit tests) */
+const CELL = 320;
+interface GridIndex { cells: Map<number, number[]>; marks: Int32Array; stamp: number }
+const ck = (i: number, j: number) => i * 1000003 + j;
+function buildIndex(rects: Rect[]): GridIndex {
+  const cells = new Map<number, number[]>();
+  rects.forEach((r, n) => {
+    for (let i = Math.floor(r[0] / CELL); i <= Math.floor(r[2] / CELL); i++)
+      for (let j = Math.floor(r[1] / CELL); j <= Math.floor(r[3] / CELL); j++) {
+        const k = ck(i, j); let l = cells.get(k); if (!l) cells.set(k, l = []); l.push(n);
+      }
+  });
+  return { cells, marks: new Int32Array(rects.length), stamp: 0 };
+}
+function queryIndex(ix: GridIndex, r: Rect): number[] {
+  const out: number[] = [], st = ++ix.stamp;
+  const i0 = Math.floor(r[0] / CELL), i1 = Math.floor(r[2] / CELL), j0 = Math.floor(r[1] / CELL), j1 = Math.floor(r[3] / CELL);
+  if ((i1 - i0 + 1) * (j1 - j0 + 1) > ix.cells.size * 2) { for (const l of ix.cells.values()) for (const n of l) if (ix.marks[n] !== st) { ix.marks[n] = st; out.push(n); } }
+  else for (let i = i0; i <= i1; i++) for (let j = j0; j <= j1; j++) {
+    const l = ix.cells.get(ck(i, j));
+    if (l) for (const n of l) if (ix.marks[n] !== st) { ix.marks[n] = st; out.push(n); }
+  }
+  return out.sort((a, b) => a - b);
+}
+const partIx = new WeakMap<Geometry, GridIndex>();
+const LINEAR_BELOW = 400;
+/** Parts whose hit box touches r (world px), in document order (z-order kept). Grid buckets on big documents. */
+export function partsInView(geo: Geometry, r: Rect): PartGeom[] {
+  const ov = (h: Rect) => h[2] >= r[0] && h[0] <= r[2] && h[3] >= r[1] && h[1] <= r[3];
+  if (geo.parts.length < LINEAR_BELOW) return geo.parts.filter(g => ov(g.hit));
+  let ix = partIx.get(geo);
+  if (!ix) partIx.set(geo, ix = buildIndex(geo.parts.map(g => g.hit)));
+  const out: PartGeom[] = [];
+  for (const n of queryIndex(ix, r)) { const g = geo.parts[n]; if (ov(g.hit)) out.push(g); }
+  return out;
+}
+const wireIx = new WeakMap<object, GridIndex>();
+/** Wires whose bounding box touches r (world px). */
+export function wiresNear(_geo: Geometry, doc: BscDoc, r: Rect): BscDoc['wires'] {
+  const ws = doc.wires;
+  const ov = (w: BscDoc['wires'][number]) => Math.max(w[0], w[2]) * G >= r[0] && Math.min(w[0], w[2]) * G <= r[2] && Math.max(w[1], w[3]) * G >= r[1] && Math.min(w[1], w[3]) * G <= r[3];
+  if (ws.length < LINEAR_BELOW) return ws.filter(ov);
+  let ix = wireIx.get(ws);
+  if (!ix) wireIx.set(ws, ix = buildIndex(ws.map(w => [Math.min(w[0], w[2]) * G, Math.min(w[1], w[3]) * G, Math.max(w[0], w[2]) * G, Math.max(w[1], w[3]) * G] as Rect)));
+  return queryIndex(ix, r).map(n => ws[n]).filter(ov);
+}

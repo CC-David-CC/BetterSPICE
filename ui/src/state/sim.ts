@@ -181,6 +181,33 @@ function loadEngine(r: BscDoc) {
   publishFrame(true);
 }
 
+/** Engine edits slower than this (ms) switch to coalesced edits. */
+const SLOW_EDIT_MS = 150;
+let lastEditMs = 0;
+let pendingEdit: { doc: BscDoc; timer: ReturnType<typeof setTimeout> } | null = null;
+/** True while a coalesced engine edit is waiting (the frame is cleared so stale currents are never drawn). */
+export const editPending = signal(false);
+function runEdit(d: BscDoc) {
+  const t0 = performance.now();
+  editEngine(d);
+  syncProbes(engineDoc);
+  lastEditMs = performance.now() - t0;
+}
+function scheduleEdit(d: BscDoc) {
+  if (pendingEdit) clearTimeout(pendingEdit.timer);
+  pendingEdit = { doc: d, timer: setTimeout(flushEdit, 250) };
+  if (!editPending.peek()) batch(() => { editPending.value = true; frame.value = null; });
+}
+/** Apply a coalesced engine edit now (also called before anything that needs the engine in step with the document). */
+export function flushEdit() {
+  if (!pendingEdit) return;
+  const { doc: d, timer } = pendingEdit;
+  clearTimeout(timer);
+  pendingEdit = null;
+  runEdit(root.peek() === d ? d : root.peek());
+  editPending.value = false;
+}
+
 function editEngine(r: BscDoc) {
   // running on the JS fallback because WASM could not run an earlier version (e.g. no ground yet): try WASM again
   if (preferred === 'wasm' && wasmMod && engine.name !== 'wasm') { loadEngine(r); return; }
@@ -257,6 +284,7 @@ export function toggle() { running.value = !running.peek(); }
 /** Advance n timesteps while paused. */
 export function step(n = 50) {
   running.value = false;
+  flushEdit();
   if (!engine.runnable()) return;
   const rep = engine.advance(n * engine.dt(), 200);
   handleReport(rep.diags, rep.halted);
@@ -321,11 +349,19 @@ function scriptDiagsToConsole(ds: Diag[]) {
 onChange(e => {
   const d = e.root;
   if (e.kind === 'load') {
+    if (pendingEdit) { clearTimeout(pendingEdit.timer); pendingEdit = null; editPending.value = false; }
+    lastEditMs = 0;
     batch(() => { if (d.sim.speed) setSpeed(d.sim.speed); });
     loadEngine(d);
     return;
   }
-  if (e.kind === 'topology') { editEngine(d); syncProbes(engineDoc); return; }
+  if (e.kind === 'topology') {
+    // big documents: an engine edit can take a second; rapid edits (drags, nudges, AI batches) are coalesced into
+    // one edit after a short quiet time instead of freezing the canvas once per edit
+    if (lastEditMs > SLOW_EDIT_MS) { scheduleEdit(d); return; }
+    runEdit(d);
+    return;
+  }
   if (e.kind === 'params') {
     let bad: Diag | null = null;
     const prefix = flat ? pathPrefix(e.path) : '';
@@ -358,6 +394,7 @@ export const tickMs = signal(0);
 let tickAvg = 0, tickPub = 0;
 function tick(now: number) {
   const tStart = performance.now();
+  if (pendingEdit) { last = now; requestAnimationFrame(tick); return; }
   const dtw = Math.min(0.05, Math.max(0, (now - last) / 1000));
   last = now;
   if (running.peek() && engine.runnable()) {

@@ -302,6 +302,41 @@ try {
     check('AI symbol ops reject bad symbols with exact messages', r.bad.every((m, i) => want[i].test(m)), r.bad.join(' || '));
   });
 
+  /* ---------------------------------------------------------- 5,000-part document: pan / zoom frame cost */
+  await run('large doc', async () => {
+    await boot();
+    const r = await ev(async () => {
+      const { C, S, stressDoc } = window.__bsState; const ed = window.__bsEditor;
+      const t0 = performance.now();
+      C.openDoc(stressDoc(5000), 'stress-5000.bsc'); S.pause();
+      await new Promise(r => setTimeout(r, 300));
+      const openMs = performance.now() - t0;
+      ed.fit(false);
+      await new Promise(r => setTimeout(r, 300));
+      const od = ed.draw.bind(ed); const work = [];
+      ed.draw = n => { const a = performance.now(); od(n); work.push(performance.now() - a); };
+      const measure = (step, ms) => new Promise(res => {
+        work.length = 0; const ts = []; const t1 = performance.now();
+        const f = t => { ts.push(t); step(ts.length); if (t - t1 < ms) requestAnimationFrame(f); else {
+          const w = work.slice().sort((a, b) => a - b), d = ts.slice(1).map((x, i) => x - ts[i]).sort((a, b) => a - b);
+          res({ fps: Math.round(1000 * d.length / (ts[ts.length - 1] - ts[0])), p95work: +w[Math.floor(w.length * 0.95)].toFixed(1), p50work: +w[w.length >> 1].toFixed(1), frames: w.length }); } };
+        requestAnimationFrame(f);
+      });
+      const pan = await measure(k => { ed.ox += (k % 80 < 40 ? 7 : -7); ed.writeView(); ed.viewChanged(); }, 2000);
+      const zoom = await measure(k => { const f = k % 80 < 40 ? 1.03 : 1 / 1.03, cx = ed.w / 2, cy = ed.h / 2; ed.ox = cx - (cx - ed.ox) * f; ed.oy = cy - (cy - ed.oy) * f; ed.scale *= f; ed.writeView(); ed.viewChanged(); }, 2000);
+      ed.setView(1, 60, 60); ed.writeView(); ed.markDirty();
+      await new Promise(r => setTimeout(r, 200));
+      const pan1 = await measure(k => { ed.ox += (k % 80 < 40 ? 7 : -7); ed.writeView(); ed.viewChanged(); }, 1500);
+      ed.draw = od;
+      const map = document.querySelector('.bs-minimap');
+      return { openMs: Math.round(openMs), pan, zoom, pan1, minimap: !!map && getComputedStyle(map).display !== 'none' };
+    });
+    const ok = (m) => m.p95work <= 16;
+    check('5,000 parts: pan / zoom frame work p95 ≤ 16 ms (≥ 60 fps capable)', ok(r.pan) && ok(r.zoom) && ok(r.pan1),
+      `open ${r.openMs} ms · fit pan p95 ${r.pan.p95work} ms (${r.pan.fps} fps) · fit zoom p95 ${r.zoom.p95work} ms (${r.zoom.fps} fps) · 100% pan p95 ${r.pan1.p95work} ms (${r.pan1.fps} fps)`);
+    check('5,000 parts: the minimap overview shows automatically', r.minimap);
+  });
+
   /* ---------------------------------------------------------- export */
   await run('export', async () => {
     const r = await ev(async () => { const s = window.__bsState.exportSvg({ theme: 'light' }); const p = await window.__bsState.exportPngDataUrl(1); return { svg: s.slice(0, 5), len: s.length, png: p.slice(0, 22), plen: p.length }; });

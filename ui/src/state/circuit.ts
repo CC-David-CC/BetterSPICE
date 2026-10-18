@@ -395,7 +395,7 @@ export function viewFocus(target: string[] | Pt[], author: Author = 'user') {
   if (author.startsWith('ai:')) moveAiCursor(author.slice(3), [(bb[0] + bb[2]) / 2, (bb[1] + bb[3]) / 2]);
 }
 export function viewSet(zoom: number, center: Pt, animate = true) {
-  view.value = { zoom: Math.min(5, Math.max(0.1, zoom)), cx: center[0], cy: center[1], animate };
+  view.value = { zoom: Math.min(5, Math.max(0.02, zoom)), cx: center[0], cy: center[1], animate };
 }
 export function viewFit() { fitRequest.value++; }
 
@@ -477,7 +477,7 @@ export function duplicateSelection(author: Author = 'user'): string[] {
 export function partById(id: string): BscPart | undefined { return doc.peek().parts.find(p => p.id === id); }
 
 /** Zoom the shared view around its centre (toolbar buttons). */
-export function zoomBy(f: number) { const v = view.peek(); view.value = { zoom: Math.min(5, Math.max(0.1, v.zoom * f)), cx: v.cx, cy: v.cy, animate: true }; }
+export function zoomBy(f: number) { const v = view.peek(); view.value = { zoom: Math.min(5, Math.max(0.02, v.zoom * f)), cx: v.cx, cy: v.cy, animate: true }; }
 export function zoomIn() { zoomBy(1.25); }
 export function zoomOut() { zoomBy(1 / 1.25); }
 
