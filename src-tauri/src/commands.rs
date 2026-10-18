@@ -130,3 +130,46 @@ pub async fn list_examples() -> Result<Vec<bs_cli::examples::ExampleInfo>, Strin
     })?;
     Ok(bs_cli::examples::list_examples(&dir))
 }
+
+/// `%APPDATA%/BetterSPICE` (Windows) / `~/.config/BetterSPICE`: the folder that holds the agent token,
+/// the user parts library, recent files and window state.
+pub fn config_dir() -> std::path::PathBuf {
+    bs_cli::hub::token_path().parent().map(|p| p.to_path_buf()).unwrap_or_else(std::env::temp_dir)
+}
+
+/// The user parts library folder (`%APPDATA%/BetterSPICE/parts`), created on first use.
+#[tauri::command]
+pub async fn user_parts_dir() -> Result<String, String> {
+    let d = config_dir().join("parts");
+    std::fs::create_dir_all(&d)
+        .map_err(|e| format!("Cannot create the parts folder {}: {e}. Check that %APPDATA% is writable.", d.display()))?;
+    Ok(norm(&d))
+}
+
+/// File names (not paths) of the regular files in `path`, sorted. Folders are skipped.
+#[tauri::command]
+pub async fn list_dir(path: String) -> Result<Vec<String>, String> {
+    let rd = std::fs::read_dir(&path)
+        .map_err(|e| format!("Cannot list {path}: {e}. Check the folder exists and you may read it."))?;
+    let mut out: Vec<String> = rd
+        .filter_map(|e| e.ok())
+        .filter(|e| e.file_type().map(|t| t.is_file()).unwrap_or(false))
+        .map(|e| e.file_name().to_string_lossy().to_string())
+        .collect();
+    out.sort_by_key(|s| s.to_lowercase());
+    Ok(out)
+}
+
+/// Delete one file. Missing files are not an error (the result is the same). Refuses folders.
+#[tauri::command]
+pub async fn remove_file(path: String) -> Result<(), String> {
+    let p = std::path::Path::new(&path);
+    if p.is_dir() {
+        return Err(format!("{path} is a folder; remove_file only deletes single files."));
+    }
+    match std::fs::remove_file(p) {
+        Ok(()) => Ok(()),
+        Err(e) if e.kind() == std::io::ErrorKind::NotFound => Ok(()),
+        Err(e) => Err(format!("Cannot delete {path}: {e}. Close any program that has the file open and try again.")),
+    }
+}

@@ -305,7 +305,8 @@ fn dc_sweep_diode() {
 fn cap_ic_and_esr() {
     let c = net(&[("C1", "cap", &["a", "0"], r#"{"c":1e-6,"ic":5}"#), ("R1", "res", &["a", "0"], r#"{"r":1000}"#)]);
     let w = analysis::tran(&c, 2e-3, 1e-5).unwrap();
-    assert!((at(&w, "V(a)", 0.0) - 5.0).abs() < 1e-6);
+    // ngspice uic: no t = 0 point; the first step starts from the capacitor's 5 V
+    assert!(w.t[0] > 0.0 && (w.get("V(a)").unwrap().values[0] - 5.0).abs() < 1e-2);
     let exp = 5.0 * (-1.0f64).exp();
     assert!((at(&w, "V(a)", 1e-3) - exp).abs() < 0.01, "{}", at(&w, "V(a)", 1e-3));
     let c = net(&[("V1", "vdc", &["in", "0"], r#"{"v":1}"#), ("C1", "cap", &["in", "0"], r#"{"c":1e-6,"esr":1}"#)]);

@@ -78,7 +78,7 @@ fn harmless(k: &str) -> bool {
         "kf" | "af" | "nlev" | "gdsnoi" | "mfg" | "type" | "vpk" | "iave" | "vceo" | "icrating" | "qg" | "vds" | "ron" | "level" | "tnom" | "tref" | "eg" | "xti" | "xtb" | "tlev" | "tlevc"
             | "fv_max" | "bv_max" | "id_max" | "te_max" | "pd_max" | "vbe_max" | "vbc_max" | "vce_max" | "ic_max" | "ib_max" | "vgs_max" | "vgd_max" | "vds_max" | "vgsr_max" | "vgdr_max"
             | "idr_max" | "rth0" | "cth0" | "rthjc" | "rthca" | "cthj" | "rth_ext" | "derating" | "gap1" | "gap2" | "cta" | "ctp" | "ctc" | "cte" | "cts" | "tpb" | "tphp" | "tcv" | "tbv1"
-            | "trs" | "trs1" | "trs2" | "ttt1" | "ttt2" | "tm1" | "tm2" | "tvj" | "vtotc" | "tcvth" | "betatce" | "bex" | "keg" | "xtitun" | "manufacturer" | "dev" | "lot" | "vrrm" | "ifsm"
+            | "trs" | "trs1" | "trs2" | "ttt1" | "ttt2" | "tm1" | "tm2" | "tvj" | "vtotc" | "tcvth" | "betatce" | "bex" | "keg" | "xtitun" | "manufacturer" | "dev" | "lot" | "vrrm" | "ifsm" | "tikf" | "tikr" | "tbv" | "tbv2" | "trb" | "diss"
     ) || k.starts_with("t_")
         || (k.starts_with('t') && k.len() <= 6 && k[1..].chars().all(|c| c.is_ascii_alphanumeric()) && (k.ends_with('1') || k.ends_with('2')) && !matches!(k, "tm1" | "tt"))
 }

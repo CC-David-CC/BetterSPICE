@@ -217,6 +217,7 @@ pub fn build(ir: &Ir) -> Netlist {
     for l in &ir.labels {
         let pid = pt_id[&(l.sheet, l.at)];
         match &l.kind {
+            LabelKind::Hier | LabelKind::Local if expand_bus_with(&l.name, &ir.bus_aliases).is_some() => continue,
             LabelKind::Local => {
                 let k = key(&mut uf, format!("L|{}|{}", l.sheet, l.name));
                 uf.union(pid, k);
@@ -231,7 +232,6 @@ pub fn build(ir: &Ir) -> Netlist {
                 uf.union(pid, k);
                 names.push((pid, 1, l.name.clone()));
             }
-            LabelKind::Hier | LabelKind::Local if expand_bus_with(&l.name, &ir.bus_aliases).is_some() => continue,
             LabelKind::Hier => {
                 let k = key(&mut uf, format!("L|{}|{}", l.sheet, l.name));
                 if ir.sheets[l.sheet].parent.is_none() {

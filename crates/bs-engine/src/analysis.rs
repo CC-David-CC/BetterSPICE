@@ -126,6 +126,12 @@ pub fn op_with(c: &Circuit, o: &SimOptions) -> Result<OpResult, Vec<Diag>> {
     })
 }
 
+/// True when a capacitor or inductor has `ic`: the transient then starts like
+/// ngspice `.tran ... uic` (no operating point, see `Engine::uic_start`).
+pub fn needs_uic(c: &Circuit) -> bool {
+    c.parts.iter().any(|p| matches!(p.kind.as_str(), "cap" | "ind") && p.has("ic"))
+}
+
 /// Transient from 0 to `stop` with steps no larger than `max_step`.
 pub fn tran(c: &Circuit, stop: f64, max_step: f64) -> Result<Waves, Vec<Diag>> {
     tran_with(c, stop, max_step, &SimOptions::default())
@@ -136,11 +142,14 @@ pub fn tran_with(c: &Circuit, stop: f64, max_step: f64, o: &SimOptions) -> Resul
         return Err(vec![Diag::error(codes::E_PARAM, format!("Transient stop time {stop} must be > 0."), "Set a positive stop time.")]);
     }
     let mut e = engine(c, o)?;
-    e.op().map_err(|d| vec![d])?;
+    if needs_uic(c) {
+        e.uic_start();
+    } else {
+        e.op().map_err(|d| vec![d])?;
+    }
     let ms = if max_step > 0.0 { max_step } else { stop / 50.0 };
-    e.start_tran(ms.min(stop / 10.0).max(stop * 1e-9).min(ms));
-    e.max_step = ms;
     e.stop_bp = stop;
+    e.start_tran_until(ms, stop);
     let cur = current_names(c);
     let nn = c.nets.len();
     let mut w = Waves { x_name: "time".into(), ..Waves::default() };
@@ -161,7 +170,11 @@ pub fn tran_with(c: &Circuit, stop: f64, max_step: f64, o: &SimOptions) -> Resul
             w.series[nn - 1 + k].values.push(pin_i[*pi][*pin]);
         }
     };
-    record(&e, &mut w, &mut pin_i);
+    // with uic (ic on a cap / inductor) there is no t = 0 solution, like ngspice: the first
+    // point is the first time step
+    if !needs_uic(c) {
+        record(&e, &mut w, &mut pin_i);
+    }
     let tol = stop * 1e-12;
     let spacing = if o.max_points > 1 { stop / o.max_points as f64 } else { 0.0 };
     let mut next_rec = spacing;
@@ -181,6 +194,26 @@ pub fn tran_with(c: &Circuit, stop: f64, max_step: f64, o: &SimOptions) -> Resul
     }
     w.diags = std::mem::take(&mut e.diags);
     Ok(w)
+}
+
+/// AC with the circuit's `sim.ac` settings (source, fStart, fStop, ppd); missing
+/// values: the first vsin / vdc / isin / idc source, 10 Hz, 10 MHz, 20 points per decade.
+pub fn ac_default(c: &Circuit) -> Result<AcResult, Vec<Diag>> {
+    let s = c.file.sim.ac.clone().unwrap_or_default();
+    let source = match s.source.clone() {
+        Some(x) => x,
+        None => match c.parts.iter().find(|p| matches!(p.kind.as_str(), "vsin" | "vdc" | "isin" | "idc")) {
+            Some(p) => p.id.clone(),
+            None => {
+                return Err(vec![Diag::error(
+                    codes::E_PARAM,
+                    "The circuit has no source to drive an AC analysis and sim.ac.source is not set.",
+                    "Add a vsin source or set sim.ac.source to a source id.",
+                )])
+            }
+        },
+    };
+    ac(c, &source, s.f_start.unwrap_or(10.0), s.f_stop.unwrap_or(1e7), s.ppd.unwrap_or(20))
 }
 
 /// Small-signal AC: `source` is the id of a vsin/vdc used as the 1 V AC source.
@@ -249,7 +282,7 @@ pub fn ac_with(c: &Circuit, source: &str, f_start: f64, f_stop: f64, pts_per_dec
         for net in 1..nn {
             let v = rhs[net];
             let s = &mut out.series[net - 1];
-            s.mag_db.push(20.0 * v.norm().max(1e-300).log10());
+            s.mag_db.push((20.0 * v.norm().max(1e-300).log10()).max(-300.0));
             s.phase_deg.push(v.arg().to_degrees());
         }
     }
