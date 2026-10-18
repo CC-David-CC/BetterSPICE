@@ -49,8 +49,8 @@ Scopes: **shell** keys work everywhere outside text fields; **editor** keys are 
 | `right drag, two-finger scroll` | Pan | editor |  |
 | `Right-click part` | Context menu | editor |  |
 | `S` | Switch | editor | Place |
-| `Shift+D` | Place LED | editor |  |
-| `Shift+E` | Bus entry tool (R turns it) | editor |  |
+| `Shift+D` | LED | editor | Place |
+| `Shift+E` | Bus entry | editor | Place |
 | `Shift+F` | Place fuse | editor |  |
 | `Shift+G` | Power flag | editor | Place |
 | `Shift+K` | Place latching relay | editor |  |
@@ -59,7 +59,7 @@ Scopes: **shell** keys work everywhere outside text fields; **editor** keys are 
 | `Shift+N` | Global label | editor | Place |
 | `Shift+Q` | PNP transistor | editor | Place |
 | `Shift+R` | Rectangle | editor | Place |
-| `Shift+W` | Bus tool | editor |  |
+| `Shift+W` | Bus | editor | Place |
 | `Space` | Run / pause live simulation | editor | Simulate |
 | `T` | Text | editor | Place |
 | `U` | Op-amp | editor | Place |
@@ -84,7 +84,6 @@ Scopes: **shell** keys work everywhere outside text fields; **editor** keys are 
 | `Alt+6` | Logic analyzer | shell | View |
 | `Alt+A` | Pulse source | shell | Place |
 | `Alt+C` | Circle | shell | Place |
-| `Alt+D` | LED | shell | Place |
 | `Alt+G` | Gates and inverters | shell | Place |
 | `Alt+L` | Classic 74xx / 4000 packages | shell | Place |
 | `Alt+M` | DC motors, fans, vibration motors | shell | Place |
