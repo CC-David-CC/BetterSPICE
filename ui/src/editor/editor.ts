@@ -969,6 +969,14 @@ export class Editor {
       return handled();
     }
     if (k === 'f') { this.fit(true); return handled(); }
+    if ((k === 'ArrowLeft' || k === 'ArrowRight' || k === 'ArrowUp' || k === 'ArrowDown') && C.selection.peek().length && t.kind === 'select') {
+      const step = e.shiftKey ? 5 : 1;
+      const dx = k === 'ArrowLeft' ? -step : k === 'ArrowRight' ? step : 0, dy = k === 'ArrowUp' ? -step : k === 'ArrowDown' ? step : 0;
+      const ids = C.selection.peek();
+      C.applyOps({ op: 'move', ids, dx, dy }, 'user', { merge: 'nudge:' + ids.join(',') });
+      C.select(ids.map(id => { const w = parseWireId(id); return w ? wireId([w[0] + dx, w[1] + dy, w[2] + dx, w[3] + dy]) : id.startsWith('l:') ? shiftLabelId(id, dx, dy) : id; }));
+      return handled();
+    }
     if (k === '.') { S.step(); return handled(); }
     if (k === 'w') { C.setTool('wire'); return handled(); }
     if (k === 'p') { C.setTool('probe'); return handled(); }
