@@ -1,0 +1,226 @@
+// Assign model dialog: Library (compatible models), Quick model (datasheet basics -> fitted params), Advanced (raw params).
+import { signal } from '@preact/signals';
+import { useEffect, useMemo, useState } from 'preact/hooks';
+import { closeDialog, openDialog, showToast, logActivity } from '@/state/ui';
+import { doc, applyOps, setParam, type Part, type Op } from '@/shell/adapters';
+import { eng, parseEng } from '@/shell/format';
+import { EngInput } from '@/shell/EngInput';
+import { Icon } from '@/shell/icons';
+import { downloadText } from '@/shell/files';
+import * as D from '@/agent/desktop';
+import { CATALOG } from '@/editor';
+import { models, partDocs, loadCatalog, type Model } from '@/panels/library/catalog';
+import { VirtualList } from '@/panels/library/VirtualList';
+import { PARAMS, TYPE_NAME, type ParamDef } from '@/panels/inspector/params';
+import { QUICK, kindOf, quickModel, fieldsFromBspart, fitLocal, bspartElectrical, BSPART_KIND, type QuickKind } from './quick';
+
+export type ModelTab = 'library' | 'quick' | 'advanced';
+export const modelTarget = signal<{ partId: string; tab: ModelTab } | null>(null);
+
+/** Open the model dialog for a part (also exported from '@/shell'). */
+export function openModelDialog(partId: string, tab: ModelTab = 'library') {
+  modelTarget.value = { partId, tab };
+  openDialog('model');
+}
+
+function compatible(part: Part): Model[] {
+  return models.value.filter(m => m.type === part.type || (part.type === 'comparator' && m.type === 'comparator'));
+}
+
+function specRows(m: Model): [string, string][] {
+  const j = partDocs.get(m.mpn);
+  const rows: [string, string][] = [['Manufacturer', m.mfr || '–'], ['Model format', m.dialect], ['Status', m.status === 'ok' ? 'Verified' : m.status === 'enc' ? 'Encrypted (ngspice only)' : 'Converted']];
+  if (j) {
+    for (const sec of ['electrical', 'noise', 'thermal'] as const) {
+      for (const [k, q] of Object.entries<any>(j[sec] ?? {}).slice(0, 10)) {
+        const v = q?.typ ?? q?.max ?? q?.min;
+        if (typeof v === 'number') rows.push([k.replace(/_/g, ' '), eng(v, q.unit === 'Ohm' ? 'Ω' : q.unit ?? '')]);
+      }
+    }
+    if (j.package?.name) rows.push(['Package', `${j.package.name}${j.package.pins ? ` · ${j.package.pins.length} pins` : ''}`]);
+  } else if (m.file) rows.push(['File', m.file]);
+  return rows;
+}
+
+function assignOps(part: Part, m: Model): Op[] {
+  const ops: Op[] = [{ op: 'set', id: part.id, key: 'model', value: m.mpn }];
+  const j = partDocs.get(m.mpn);
+  const kind = kindOf(part);
+  if (j && kind) {
+    const params = fitLocal(kind, { ...Object.fromEntries(QUICK[kind].map(f => [f.key, f.def])), ...fieldsFromBspart(j, kind) });
+    for (const [k, v] of Object.entries(params)) ops.push({ op: 'set', id: part.id, key: k, value: v });
+    if (Array.isArray(j.package?.pins)) {
+      const map: Record<string, string> = {};
+      for (const p of j.package.pins) if (p.function && p.function !== 'nc' && !(p.function in map)) map[p.function] = String(p.number);
+      ops.push({ op: 'set', id: part.id, key: 'pinmap', value: map });
+    }
+  }
+  if (m.variant && m.variant !== part.variant && CATALOG[part.type]?.variants?.some(v => v.id === m.variant)) ops.push({ op: 'set', id: part.id, key: 'variant', value: m.variant });
+  return ops;
+}
+
+function LibraryTab({ part }: { part: Part }) {
+  const [q, setQ] = useState('');
+  const [mfr, setMfr] = useState<string | null>(null);
+  const [dia, setDia] = useState<string | null>(null);
+  const all = compatible(part);
+  const mfrs = useMemo(() => [...new Set(all.map(m => m.mfr).filter(Boolean))].sort().slice(0, 12), [all]);
+  const dias = useMemo(() => [...new Set(all.map(m => m.dialect))].sort(), [all]);
+  const list = useMemo(() => {
+    const t = q.toLowerCase().split(/\s+/).filter(Boolean);
+    return all.filter(m => (!mfr || m.mfr === mfr) && (!dia || m.dialect === dia) && t.every(x => m.hay.includes(x)));
+  }, [all, q, mfr, dia]);
+  const cur = typeof part.p?.model === 'string' ? part.p.model : '';
+  const [sel, setSel] = useState<Model | null>(null);
+  const pick = sel ?? list.find(m => m.mpn === cur) ?? list[0] ?? null;
+  return (
+    <div class="md-lib">
+      <div class="md-list">
+        <label class="srch"><Icon name="search" size={18} /><input placeholder={`Search ${all.length} compatible models`} value={q} aria-label="Search compatible models" onInput={e => setQ((e.currentTarget as HTMLInputElement).value)} /></label>
+        <div class="chips">
+          <button class={'chip' + (!mfr ? ' on' : '')} onClick={() => setMfr(null)}>Any maker</button>
+          {mfrs.map(x => <button key={x} class={'chip' + (mfr === x ? ' on' : '')} onClick={() => setMfr(mfr === x ? null : x)}>{x}</button>)}
+        </div>
+        <div class="chips">
+          <button class={'chip' + (!dia ? ' on' : '')} onClick={() => setDia(null)}>Any format</button>
+          {dias.map(x => <button key={x} class={'chip' + (dia === x ? ' on' : '')} onClick={() => setDia(dia === x ? null : x)}>{x}</button>)}
+        </div>
+        {list.length === 0 ? <div class="empty">No compatible model{q ? ` matches “${q}”` : ' in the catalog yet'}. Use the Quick model tab to build one from datasheet values.</div> :
+          <VirtualList items={list} rowHeight={44} label="Compatible models" class="md-v" render={m => (
+            <button class={'mrow' + (pick?.mpn === m.mpn ? ' on' : '')} onClick={() => setSel(m)} onDblClick={() => { applyOps(assignOps(part, m), 'user', `Assigned ${m.mpn} to ${part.id}`); closeDialog(); }}>
+              <b>{m.mpn}{m.mpn === cur ? ' · current' : ''}</b><span class="d">{m.desc}{m.mfr ? ' · ' + m.mfr : ''}</span><em class="tag">{m.dialect}</em><i class={'st ' + m.status} />
+            </button>
+          )} />}
+      </div>
+      <div class="md-prev">
+        {pick ? <>
+          <h3>{pick.mpn}</h3>
+          <p class="muted">{pick.desc}</p>
+          <table class="meas spec"><tbody>{specRows(pick).map(([k, v]) => <tr key={k}><td class="m-id">{k}</td><td class="fig">{v}</td></tr>)}</tbody></table>
+          <button class="btn2 pri" onClick={() => { applyOps(assignOps(part, pick), 'user', `Assigned ${pick.mpn} to ${part.id}`); showToast(`${pick.mpn} assigned to ${part.id}`); closeDialog(); }}>Assign {pick.mpn}</button>
+        </> : <div class="empty">Pick a model to see its key specs.</div>}
+      </div>
+    </div>
+  );
+}
+
+function QuickTab({ part, kind }: { part: Part; kind: QuickKind }) {
+  const fields = QUICK[kind];
+  const [vals, setVals] = useState<Record<string, string>>(() => Object.fromEntries(fields.map(f => [f.key, String(f.def)])));
+  const [fit, setFit] = useState<{ params: Record<string, number>; source: 'wasm' | 'local' } | null>(null);
+  const nums = useMemo(() => Object.fromEntries(Object.entries(vals).map(([k, v]) => [k, parseEng(v)]).filter(([, v]) => isFinite(v as number))) as Record<string, number>, [vals]);
+  useEffect(() => { let live = true; quickModel(kind, nums).then(r => { if (live) setFit(r); }); return () => { live = false; }; }, [nums, kind]);
+  const apply = () => {
+    if (!fit) return;
+    applyOps(Object.entries(fit.params).map(([key, value]) => ({ op: 'set' as const, id: part.id, key, value })), 'user', `Quick model for ${part.id} from datasheet values`);
+    showToast(`Quick model applied to ${part.id}`);
+  };
+  const saveBspart = async () => {
+    const mpn = (typeof part.p?.model === 'string' && part.p.model) || `${part.id}-quick`;
+    const j = { bspart: '1.0', kind: BSPART_KIND[kind], identity: { mpn, description: `Quick model from datasheet basics (${kind})` }, electrical: bspartElectrical(kind, nums),
+      model: { live: { device: part.type, ...(part.variant ? { variant: part.variant } : {}), p: fit?.params ?? {} } },
+      provenance: { author: 'BetterSPICE quick model', created: new Date().toISOString().replace(/\.\d+Z$/, 'Z'), tool: fit?.source === 'wasm' ? 'bs-parts quick_model' : 'ui local fit' } };
+    const name = mpn.toLowerCase().replace(/[^a-z0-9.+-]+/g, '-') + '.bspart';
+    const text = JSON.stringify(j, null, 2) + '\n';
+    try {
+      if (D.isDesktop()) { const pth = await D.saveFile(text, null, name, [{ name: 'BetterSPICE part', extensions: ['bspart'] }]); if (pth) showToast(`Saved ${name}`); }
+      else { downloadText(name, text); showToast(`Saved ${name}`); }
+      logActivity('user', `Saved quick model ${name}`, [part.id]);
+    } catch (e) { showToast(`Could not save: ${e instanceof Error ? e.message : String(e)}`); }
+  };
+  return (
+    <div class="md-quick">
+      <div class="md-qf">
+        <p class="muted">Type the basics from the datasheet. The model is fitted as you type; nothing changes on the part until you press Apply.</p>
+        {fields.map(f => (
+          <label key={f.key} class="qrow">
+            <span class="nm">{f.label}<small>{f.help}</small></span>
+            <EngInput class="input" label={f.label} unit={f.unit} value={vals[f.key]} onChange={v => setVals({ ...vals, [f.key]: v })} />
+          </label>
+        ))}
+      </div>
+      <div class="md-prev">
+        <h3>Fitted parameters</h3>
+        <p class="muted">{fit?.source === 'wasm' ? 'Fitted by bs-parts quick_model (same as the CLI and the AI tools).' : 'Local fit with the bs-parts rules; the WASM fitter replaces it when the engine package exports quick_model.'}</p>
+        <table class="meas spec"><tbody>{fit && Object.entries(fit.params).map(([k, v]) => <tr key={k}><td class="m-id">{k}</td><td class="fig">{Math.abs(v) < 1e-3 && v !== 0 ? v.toExponential(3) : eng(v, '', 4)}</td></tr>)}</tbody></table>
+        <div class="save-row">
+          <button class="btn2 pri" disabled={!fit} onClick={apply}>Apply to {part.id}</button>
+          <button class="btn2" disabled={!fit} onClick={saveBspart}>Save as .bspart</button>
+        </div>
+      </div>
+    </div>
+  );
+}
+
+function advancedDefs(part: Part): ParamDef[] {
+  const defs = [...(PARAMS[part.type] ?? [])];
+  const known = new Set(defs.map(d => d.key));
+  const extra = { ...(CATALOG[part.type]?.params ?? {}), ...(part.p ?? {}) } as Record<string, unknown>;
+  for (const [k, v] of Object.entries(extra)) {
+    if (known.has(k) || k === 'model' || k === 'code' || k === 'pinmap' || typeof v === 'object') continue;
+    defs.push({ key: k, label: k.replace(/_/g, ' '), def: v as number | string, ...(typeof v === 'string' ? { text: true } : {}) });
+  }
+  return defs;
+}
+
+function AdvancedTab({ part }: { part: Part }) {
+  const defs = advancedDefs(part);
+  return (
+    <div class="md-adv">
+      <div class="arow hd"><span>Parameter</span><span>Key</span><span>Value</span><span>Range</span></div>
+      {defs.map(d => {
+        const raw = part.p?.[d.key] ?? d.def;
+        return (
+          <div key={d.key} class="arow">
+            <span class="nm">{d.label}</span>
+            <code class="key">{d.key}</code>
+            {d.options ? (
+              <select class="input" value={String(raw)} onChange={e => { const v = (e.currentTarget as HTMLSelectElement).value; setParam(part.id, d.key, isFinite(Number(v)) ? Number(v) : v); }}>
+                {d.options.map(o => <option key={o} value={o}>{o}</option>)}
+              </select>
+            ) : d.text || typeof raw === 'string' && !isFinite(parseEng(raw)) ? (
+              <input class="input" value={String(raw)} onChange={e => setParam(part.id, d.key, (e.currentTarget as HTMLInputElement).value)} />
+            ) : (
+              <EngInput class="input" label={d.label} unit={d.unit} value={String(raw)} onChange={v => setParam(part.id, d.key, parseEng(v))} />
+            )}
+            <span class="rng">{d.min !== undefined && d.max !== undefined ? `${eng(d.min, d.unit ?? '')} to ${eng(d.max, d.unit ?? '')}` : d.unit ? `in ${d.unit}` : '–'}</span>
+          </div>
+        );
+      })}
+    </div>
+  );
+}
+
+export function ModelDialog() {
+  useEffect(() => { loadCatalog(); }, []);
+  const t = modelTarget.value;
+  const part = t ? doc.value.parts.find(p => p.id === t.partId) : undefined;
+  const [tab, setTab] = useState<ModelTab>(t?.tab ?? 'library');
+  useEffect(() => { if (t) setTab(t.tab); }, [t?.partId, t?.tab]);
+  if (!part) return null;
+  const kind = kindOf(part);
+  const tabs: [ModelTab, string][] = [['library', 'Library'], ...(kind ? [['quick', 'Quick model'] as [ModelTab, string]] : []), ['advanced', 'Advanced']];
+  const curTab = tab === 'quick' && !kind ? 'library' : tab;
+  return (
+    <div class="backdrop" onMouseDown={e => { if (e.target === e.currentTarget) closeDialog(); }}>
+      <div class="dlg mdl" role="dialog" aria-label="Assign model">
+        <div class="dlg-h">
+          <h2>Assign model</h2>
+          <span class="pill">Part <b>{part.id}</b></span>
+          <span class="pill">{TYPE_NAME[part.type] ?? CATALOG[part.type]?.name ?? part.type}{part.variant ? ` · ${part.variant}` : ''}</span>
+          {typeof part.p?.model === 'string' && <span class="pill">Model <b>{part.p.model}</b></span>}
+          <span class="x">Esc to close</span>
+        </div>
+        <div class="tabs" role="tablist">
+          {tabs.map(([id, l]) => <button key={id} role="tab" aria-selected={curTab === id} class={curTab === id ? 'on' : ''} onClick={() => setTab(id)}>{l}</button>)}
+        </div>
+        <div class="mdl-b">
+          {curTab === 'library' && <LibraryTab part={part} />}
+          {curTab === 'quick' && kind && <QuickTab part={part} kind={kind} />}
+          {curTab === 'advanced' && <AdvancedTab part={part} />}
+        </div>
+        <div class="dlg-f"><span>Basic fields stay in the inspector; every tier maps onto the same model, so switching never loses values.</span><span class="grow" /><button class="btn2" onClick={closeDialog}>Done</button></div>
+      </div>
+    </div>
+  );
+}

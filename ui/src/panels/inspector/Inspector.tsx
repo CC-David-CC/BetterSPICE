@@ -6,8 +6,18 @@ import { eng, parseEng } from '@/shell/format';
 import { EngInput } from '@/shell/EngInput';
 import { Sym } from '@/panels/library/symbols';
 import { models } from '@/panels/library/catalog';
-import { PARAMS, TYPE_NAME, TYPE_SYM, type ParamDef } from './params';
+import { PARAMS, TYPE_NAME, TYPE_SYM, basicDefs, type ParamDef } from './params';
+import { openModelDialog } from '@/panels/model/ModelDialog';
+import { kindOf } from '@/panels/model/quick';
+
+function advancedCount(part: Part, defs: ParamDef[]) {
+  const keys = new Set([...defs.map(d => d.key), ...Object.keys(CATALOG[part.type]?.params ?? {}), ...Object.keys(part.p ?? {})]);
+  ['model', 'code', 'pinmap'].forEach(k => keys.delete(k));
+  return keys.size;
+}
 import { CodeTab } from './CodeTab';
+import { describeIds, parseWireId } from '@/state/circuit';
+import { frameSlow, pointV } from '@/state/sim';
 import { CATALOG } from '@/editor';
 
 /** Fields for types without a hand-written definition: numeric defaults from the editor catalog. */
@@ -85,8 +95,10 @@ function ModelPicker({ part }: { part: Part }) {
 
 export function Inspector() {
   const [tab, setTab] = useState<'params' | 'code'>('params');
-  const id = selection.value[0];
+  const sel = selection.value;
+  const id = sel.find(i => doc.value.parts.some(p => p.id === i)) ?? sel[0];
   const part = id ? doc.value.parts.find(p => p.id === id) : undefined;
+  if (!part && sel.length) return <OtherSelection ids={sel} />;
   if (!part) return <div class="empty">Select a part to edit it while the simulation runs.</div>;
   const r = readings.value[part.id];
   const who = docAuthor.value[part.id] ?? lastAuthor.value[part.id];
@@ -115,8 +127,16 @@ export function Inspector() {
       )}
       {isCtrl && tab === 'code' ? <CodeTab part={part} /> : (
         <div class="insp-fields">
-          <ModelPicker part={part} />
-          {defs.map(d => <Field key={d.key} part={part} d={d} />)}
+          <div class="insp-model">
+            <span class="insp-lab">Model</span>
+            <span class="mname">{typeof part.p?.model === 'string' && part.p.model ? part.p.model : 'Draft · typical values'}</span>
+            <button class="insp-btn" onClick={() => openModelDialog(part.id, 'library')}>Assign model…</button>
+          </div>
+          {basicDefs(part.type, part.variant, defs).map(d => <Field key={d.key} part={part} d={d} />)}
+          <div class="insp-more">
+            {kindOf(part) && <button class="linkbtn" onClick={() => openModelDialog(part.id, 'quick')}>Quick model from datasheet</button>}
+            <button class="linkbtn" onClick={() => openModelDialog(part.id, 'advanced')}>All {advancedCount(part, defs)} parameters</button>
+          </div>
           {defs.length === 0 && <div class="insp-note">No editable parameters.</div>}
         </div>
       )}
@@ -124,6 +144,29 @@ export function Inspector() {
         <button class="insp-btn" onClick={() => { editor.addProbe(part.id); addToScope(part.id); }}>Add to scope</button>
         <button class="insp-btn ghost" onClick={() => editor.deleteSelection()}>Delete <kbd>Del</kbd></button>
       </div>
+    </div>
+  );
+}
+
+/** Wires, net labels and probes: what they are and the live voltage there. */
+function OtherSelection({ ids }: { ids: string[] }) {
+  frameSlow.value;
+  const first = ids[0];
+  let pt: [number, number] | undefined, title = describeIds(ids), kind = 'Selection';
+  const w = parseWireId(first);
+  if (w) { pt = [w[0], w[1]]; kind = 'Wire'; }
+  else if (first.startsWith('l:')) { const m = /@(-?\d+),(-?\d+)$/.exec(first); if (m) pt = [+m[1], +m[2]]; kind = 'Net label'; }
+  else if (first.startsWith('p:')) { const pr = doc.value.probes.find(p => 'p:' + p.label === first); pt = pr?.at; kind = 'Probe'; }
+  const v = pt ? pointV(pt) : NaN;
+  return (
+    <div class="insp">
+      <div class="insp-head"><div class="insp-t"><div class="insp-title">{kind}</div><div class="insp-type">{title}</div></div></div>
+      <div class="insp-read">
+        <div class="stat"><div class="stat-lab">Voltage</div><div class="stat-fig">{isFinite(v) ? eng(v, 'V') : '–'}</div></div>
+        <div class="stat"><div class="stat-lab">Items</div><div class="stat-fig">{ids.length}</div></div>
+        <div class="stat"><div class="stat-lab">Grid point</div><div class="stat-fig">{pt ? `${pt[0]}, ${pt[1]}` : '–'}</div></div>
+      </div>
+      <div class="insp-actions"><button class="insp-btn ghost" onClick={() => editor.deleteSelection()}>Delete <kbd>Del</kbd></button></div>
     </div>
   );
 }

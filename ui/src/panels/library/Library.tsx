@@ -140,7 +140,7 @@ export function Library() {
       <div class="lib-h">
         <label class="srch">
           <Icon name="search" size={18} />
-          <input id="lib-search" placeholder={`Search ${fmtCount(total)} models and parts`} value={query.value}
+          <input id="lib-search" placeholder={`Search ${fmtCount(total)} models, parts`} value={query.value}
             aria-label="Search models, parts and examples"
             onInput={e => { query.value = (e.currentTarget as HTMLInputElement).value; }}
             onKeyDown={e => { if (e.key === 'Escape') { query.value = ''; (e.currentTarget as HTMLInputElement).blur(); e.stopPropagation(); } }} />
