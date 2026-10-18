@@ -744,3 +744,54 @@ pub fn supply_warn(id: &str, v: f64, lo: f64, hi: f64, t: f64) -> Diag {
     .with_parts([id.to_string()])
     .at_time(t)
 }
+
+// -------------------------------------------------------------- drive stamp
+
+/// Norton output referenced to two supply nodes: the source sits at
+/// `w vh + (1 - w) vl + c` behind conductance `g`, and its current is
+/// returned to the h and l nodes in the proportions w and 1 - w, so KCL
+/// holds at the part (output current comes from its supply pins).
+#[derive(Clone, Copy, Debug, Default)]
+pub struct Drive {
+    pub o: usize,
+    pub h: usize,
+    pub l: usize,
+    hd: [usize; 9],
+}
+
+impl Drive {
+    pub fn new(o: usize, h: usize, l: usize) -> Drive {
+        Drive { o, h, l, hd: [0; 9] }
+    }
+    pub fn setup(&mut self, s: &mut Setup) {
+        let n = [self.o, self.h, self.l];
+        let mut k = 0;
+        for &r in &n {
+            for &c in &n {
+                self.hd[k] = s.entry(r, c);
+                k += 1;
+            }
+        }
+    }
+    #[inline]
+    pub fn load(&self, cx: &mut LoadCtx, g: f64, w: f64, c: f64) {
+        // i = g (vo - w vh - (1-w) vl - c); rows: o +i, h -w i, l -(1-w) i
+        let jrow = [g, -g * w, -g * (1.0 - w)];
+        let wr = [1.0, -w, -(1.0 - w)];
+        for r in 0..3 {
+            for k in 0..3 {
+                cx.m[self.hd[3 * r + k]] += wr[r] * jrow[k];
+            }
+        }
+        let i0 = -g * c;
+        cx.rhs[self.o] -= i0;
+        cx.rhs[self.h] += w * i0;
+        cx.rhs[self.l] += (1.0 - w) * i0;
+    }
+    /// (into o, into h, into l) at solution x.
+    #[inline]
+    pub fn currents(&self, x: &[f64], g: f64, w: f64, c: f64) -> (f64, f64, f64) {
+        let i = g * (x[self.o] - w * x[self.h] - (1.0 - w) * x[self.l] - c);
+        (i, -w * i, -(1.0 - w) * i)
+    }
+}
