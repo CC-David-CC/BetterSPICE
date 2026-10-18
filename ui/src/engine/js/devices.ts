@@ -13,6 +13,8 @@ export interface Ctx {
   x: Float64Array;
   t: number;
   dt: number;
+  /** trapezoidal integration for C and L (else backward Euler) */
+  trap?: boolean;
 }
 
 export const nv = (c: Ctx, n: number) => (n > 0 ? c.x[n - 1] : 0);
@@ -124,33 +126,43 @@ class Pot extends Dev {
 }
 class Cap extends Dev {
   spec: ParamSpec = { c: { def: 1e-6, gt: 0 }, ic: { def: undefined }, esr: { def: 0, min: 0 } };
-  vprev = 0;
+  vprev = 0; iprev = 0;
   setup() { if (typeof this.p.ic === 'number') this.vprev = this.p.ic; }
-  geq(c: Ctx) { return 1 / (c.dt / this.p.c + this.p.esr); }
+  trap(c: Ctx) { return !!c.trap && !this.p.esr; }
+  geq(c: Ctx) { return this.trap(c) ? 2 * this.p.c / c.dt : 1 / (c.dt / this.p.c + this.p.esr); }
   stampA(c: Ctx) { stG(c, this.n[0], this.n[1], this.geq(c)); }
-  stampZ(c: Ctx) { stI(c, this.n[0], this.n[1], -this.geq(c) * this.vprev); }
-  accept(c: Ctx) {
-    const v = nv(c, this.n[0]) - nv(c, this.n[1]);
-    const i = this.geq(c) * (v - this.vprev);
-    this.vprev += i * c.dt / this.p.c;
-    this.pinI[0] = i; this.pinI[1] = -i;
+  stampZ(c: Ctx) {
+    const g = this.geq(c);
+    stI(c, this.n[0], this.n[1], this.trap(c) ? -(g * this.vprev + this.iprev) : -g * this.vprev);
   }
-  save() { return this.vprev; }
-  restore(s: any) { if (typeof s === 'number') this.vprev = s; }
+  accept(c: Ctx) {
+    const v = nv(c, this.n[0]) - nv(c, this.n[1]), g = this.geq(c);
+    if (this.trap(c)) { const i = g * (v - this.vprev) - this.iprev; this.vprev = v; this.iprev = i; }
+    else { const i = g * (v - this.vprev); this.vprev += i * c.dt / this.p.c; this.iprev = i; }
+    this.pinI[0] = this.iprev; this.pinI[1] = -this.iprev;
+  }
+  save() { return [this.vprev, this.iprev]; }
+  restore(s: any) { if (Array.isArray(s)) { this.vprev = s[0]; this.iprev = s[1]; } else if (typeof s === 'number') this.vprev = s; }
 }
 class Ind extends Dev {
   spec: ParamSpec = { l: { def: 1e-3, gt: 0 }, ic: { def: undefined }, dcr: { def: 0, min: 0 } };
-  iprev = 0;
+  iprev = 0; vprev = 0;
   setup() { if (typeof this.p.ic === 'number') this.iprev = this.p.ic; }
-  stampA(c: Ctx) { stG(c, this.n[0], this.n[1], 1 / (this.p.l / c.dt + this.p.dcr)); }
-  stampZ(c: Ctx) { const k = this.p.l / c.dt; stI(c, this.n[0], this.n[1], k * this.iprev / (k + this.p.dcr)); }
-  accept(c: Ctx) {
-    const v = nv(c, this.n[0]) - nv(c, this.n[1]), k = this.p.l / c.dt;
-    const i = (v + k * this.iprev) / (k + this.p.dcr);
-    this.iprev = i; this.pinI[0] = i; this.pinI[1] = -i;
+  trap(c: Ctx) { return !!c.trap && !this.p.dcr; }
+  stampA(c: Ctx) { stG(c, this.n[0], this.n[1], this.trap(c) ? c.dt / (2 * this.p.l) : 1 / (this.p.l / c.dt + this.p.dcr)); }
+  stampZ(c: Ctx) {
+    if (this.trap(c)) { stI(c, this.n[0], this.n[1], this.iprev + c.dt / (2 * this.p.l) * this.vprev); return; }
+    const k = this.p.l / c.dt; stI(c, this.n[0], this.n[1], k * this.iprev / (k + this.p.dcr));
   }
-  save() { return this.iprev; }
-  restore(s: any) { if (typeof s === 'number') this.iprev = s; }
+  accept(c: Ctx) {
+    const v = nv(c, this.n[0]) - nv(c, this.n[1]);
+    let i: number;
+    if (this.trap(c)) i = this.iprev + c.dt / (2 * this.p.l) * (v + this.vprev);
+    else { const k = this.p.l / c.dt; i = (v + k * this.iprev) / (k + this.p.dcr); }
+    this.iprev = i; this.vprev = v; this.pinI[0] = i; this.pinI[1] = -i;
+  }
+  save() { return [this.iprev, this.vprev]; }
+  restore(s: any) { if (Array.isArray(s)) { this.iprev = s[0]; this.vprev = s[1]; } else if (typeof s === 'number') this.iprev = s; }
 }
 class Xfmr extends Dev {
   spec: ParamSpec = { lp: { def: 1e-3, gt: 0 }, ratio: { def: 1, gt: 0 }, k: { def: 0.999, min: 0, max: 0.99999 } };

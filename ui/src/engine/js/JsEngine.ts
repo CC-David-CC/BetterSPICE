@@ -35,6 +35,7 @@ export class JsEngine implements LiveEngine {
   private t = 0;
   private _dt = 20e-6;
   private ok = false;
+  private trap = true;
   private v = new Float64Array(1);
   private pinZero: number[][] = [];
   iters = 0;
@@ -59,6 +60,7 @@ export class JsEngine implements LiveEngine {
   private build(doc: BscDoc, prev: { pointV: Map<string, number>; state: Map<string, any> } | null): Diag[] {
     this.doc = doc;
     this._dt = doc.sim && doc.sim.dt && doc.sim.dt > 0 ? doc.sim.dt : 20e-6;
+    this.trap = (doc.sim as any)?.method !== 'be';
     const topo = this.topo = buildTopology(doc);
     const diags: Diag[] = [];
     const parts = doc.parts;
@@ -219,7 +221,7 @@ export class JsEngine implements LiveEngine {
     return null;
   }
 
-  private ctx(): Ctx { return { S: this.S, A: this.A, z: this.z, x: this.x, t: this.t, dt: this._dt }; }
+  private ctx(): Ctx { return { S: this.S, A: this.A, z: this.z, x: this.x, t: this.t, dt: this._dt, trap: this.trap }; }
 
   private buildLinear(c: Ctx, dt: number) {
     const S = this.S, A = this.Alin;
@@ -235,7 +237,7 @@ export class JsEngine implements LiveEngine {
     const S = this.S;
     if (S === 0) { this.t += dt; return null; }
     const t = this.t + dt;
-    const c: Ctx = { S, A: this.A, z: this.z, x: this.x, t, dt };
+    const c: Ctx = { S, A: this.A, z: this.z, x: this.x, t, dt, trap: this.trap };
     if (this.linDirty || dt !== (this as any)._linDt) { this.buildLinear(c, dt); (this as any)._linDt = dt; this.factorValid = false; }
     this.xPrev.set(this.x);
     const buildA = () => {
