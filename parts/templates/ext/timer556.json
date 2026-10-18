@@ -1,0 +1,102 @@
+{
+  "template": 1,
+  "name": "timer556",
+  "kind": "timing.timer556",
+  "label": "Timing · 556 dual timer",
+  "device": "timer556",
+  "variants": [],
+  "groups": [
+    "Electrical",
+    "Package"
+  ],
+  "pins": [
+    "DIS1",
+    "THR1",
+    "CTRL1",
+    "RST1",
+    "OUT1",
+    "TRIG1",
+    "GND",
+    "TRIG2",
+    "OUT2",
+    "RST2",
+    "CTRL2",
+    "THR2",
+    "DIS2",
+    "VCC"
+  ],
+  "pins_by_variant": {
+    "*": [
+      "DIS1",
+      "THR1",
+      "CTRL1",
+      "RST1",
+      "OUT1",
+      "TRIG1",
+      "GND",
+      "TRIG2",
+      "OUT2",
+      "RST2",
+      "CTRL2",
+      "THR2",
+      "DIS2",
+      "VCC"
+    ]
+  },
+  "fields": [
+    {
+      "key": "family",
+      "label": "Technology",
+      "symbol": "family",
+      "unit": "",
+      "columns": [
+        "typ"
+      ],
+      "required": false,
+      "group": "Electrical",
+      "range": [
+        0,
+        1
+      ],
+      "datasheet_hint": "NE556 (bipolar) or TLC556 / ICM7556 (CMOS) → family.",
+      "param": "family",
+      "tier": "B"
+    },
+    {
+      "key": "icc",
+      "label": "Supply current",
+      "symbol": "I_CC",
+      "unit": "A",
+      "columns": [
+        "typ",
+        "max"
+      ],
+      "required": false,
+      "group": "Electrical",
+      "range": [
+        1e-05,
+        0.02
+      ],
+      "datasheet_hint": "\"Supply current\" (both timers).",
+      "tier": "A"
+    },
+    {
+      "key": "pin_count",
+      "label": "Pin count",
+      "symbol": "N_pins",
+      "unit": "",
+      "columns": [
+        "typ"
+      ],
+      "required": false,
+      "group": "Package",
+      "range": [
+        1,
+        2000
+      ],
+      "datasheet_hint": "Package / Pin Configuration drawing on page 1 or 2; count every terminal including the exposed pad.",
+      "tier": "A"
+    }
+  ],
+  "curves": []
+}

@@ -1,0 +1,45 @@
+{
+  "template": 1,
+  "name": "mhole",
+  "kind": "connectors.mhole",
+  "label": "Connectors · Mounting hole",
+  "device": "mhole",
+  "variants": [
+    "pad",
+    "np"
+  ],
+  "groups": [
+    "Package"
+  ],
+  "pins": [
+    "mh"
+  ],
+  "pins_by_variant": {
+    "pad": [
+      "mh"
+    ],
+    "np": [
+      "anchor"
+    ]
+  },
+  "fields": [
+    {
+      "key": "d",
+      "label": "Hole diameter",
+      "symbol": "d",
+      "unit": "m",
+      "columns": [
+        "typ"
+      ],
+      "required": false,
+      "group": "Package",
+      "range": [
+        0.0001,
+        0.02
+      ],
+      "datasheet_hint": "Mechanical drawing (informational).",
+      "tier": "A"
+    }
+  ],
+  "curves": []
+}

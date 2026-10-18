@@ -1,0 +1,149 @@
+{
+  "template": 1,
+  "name": "solenoid",
+  "kind": "motors.solenoid",
+  "label": "Motors · Solenoid",
+  "device": "solenoid",
+  "variants": [
+    "pull",
+    "push",
+    "valve",
+    "lock"
+  ],
+  "groups": [
+    "Electrical",
+    "Mechanical",
+    "Thermal",
+    "Package"
+  ],
+  "pins": [
+    "+",
+    "−"
+  ],
+  "pins_by_variant": {
+    "pull": [
+      "+",
+      "−"
+    ],
+    "push": [
+      "+",
+      "−"
+    ],
+    "valve": [
+      "+",
+      "−"
+    ],
+    "lock": [
+      "+",
+      "−"
+    ]
+  },
+  "fields": [
+    {
+      "key": "v_rated",
+      "label": "Rated voltage",
+      "symbol": "V_N",
+      "unit": "V",
+      "columns": [
+        "typ"
+      ],
+      "required": true,
+      "group": "Electrical",
+      "range": [
+        1,
+        400
+      ],
+      "datasheet_hint": "Specification, \"Rated voltage\".",
+      "param": "v_rated",
+      "tier": "B"
+    },
+    {
+      "key": "r",
+      "label": "Coil resistance",
+      "symbol": "R",
+      "unit": "Ohm",
+      "columns": [
+        "typ"
+      ],
+      "required": true,
+      "group": "Electrical",
+      "range": [
+        0.1,
+        10000
+      ],
+      "datasheet_hint": "Specification, \"Coil resistance\".",
+      "param": "r",
+      "tier": "B"
+    },
+    {
+      "key": "stroke",
+      "label": "Stroke",
+      "symbol": "s",
+      "unit": "m",
+      "columns": [
+        "typ"
+      ],
+      "required": false,
+      "group": "Mechanical",
+      "range": [
+        0.0001,
+        0.1
+      ],
+      "datasheet_hint": "Specification, \"Stroke\" (mm).",
+      "param": "stroke",
+      "tier": "B"
+    },
+    {
+      "key": "force",
+      "label": "Holding force",
+      "symbol": "F",
+      "unit": "N",
+      "columns": [
+        "typ"
+      ],
+      "required": false,
+      "group": "Mechanical",
+      "range": [
+        0.01,
+        1000
+      ],
+      "datasheet_hint": "Force vs stroke graph at rated voltage (informational; fits l_in).",
+      "tier": "Q"
+    },
+    {
+      "key": "duty",
+      "label": "Duty cycle",
+      "symbol": "ED",
+      "unit": "%",
+      "columns": [
+        "max"
+      ],
+      "required": false,
+      "group": "Thermal",
+      "range": [
+        1,
+        100
+      ],
+      "datasheet_hint": "\"Duty cycle\" (informational, W_RATING for long energisation).",
+      "tier": "A"
+    },
+    {
+      "key": "pin_count",
+      "label": "Pin count",
+      "symbol": "N_pins",
+      "unit": "",
+      "columns": [
+        "typ"
+      ],
+      "required": false,
+      "group": "Package",
+      "range": [
+        1,
+        2000
+      ],
+      "datasheet_hint": "Package / Pin Configuration drawing on page 1 or 2; count every terminal including the exposed pad.",
+      "tier": "A"
+    }
+  ],
+  "curves": []
+}

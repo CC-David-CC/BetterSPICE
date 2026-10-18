@@ -8,14 +8,17 @@ description = "wasm-bindgen wrapper around bs-engine for the live view in the we
 crate-type = ["cdylib", "rlib"]
 
 [features]
-default = ["engine"]
+default = ["engine", "live-steps", "script"]
 # Link the real engine. Without it the crate builds an API-compatible stub that throws E_ENGINE_MISSING.
 engine = []
 # Exact step budget in advance() via bs_engine::Live::set_steps_per_ms (turn on once that API is on main).
 live-steps = ["engine"]
+# Rhai scripting for the `ctrl` part (about a third of the .wasm). Build with --no-default-features
+# --features engine,live-steps for a smaller bundle whose ctrl parts report E_MODEL.
+script = ["bs-engine/script"]
 
 [dependencies]
-bs-engine = { path = "../bs-engine" }
+bs-engine = { path = "../bs-engine", default-features = false }
 bs-parts = { path = "../bs-parts" }
 serde.workspace = true
 serde_json.workspace = true

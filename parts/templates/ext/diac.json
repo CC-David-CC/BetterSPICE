@@ -1,0 +1,110 @@
+{
+  "template": 1,
+  "name": "diac",
+  "kind": "diodes.diac",
+  "label": "Diodes · DIAC / SIDAC / TSS",
+  "device": "diac",
+  "variants": [
+    "diac",
+    "sidac",
+    "tss"
+  ],
+  "groups": [
+    "Electrical",
+    "Package"
+  ],
+  "pins": [
+    "a",
+    "b"
+  ],
+  "pins_by_variant": {
+    "diac": [
+      "a",
+      "b"
+    ],
+    "sidac": [
+      "a",
+      "b"
+    ],
+    "tss": [
+      "a",
+      "b"
+    ]
+  },
+  "fields": [
+    {
+      "key": "vbo",
+      "label": "Breakover voltage",
+      "symbol": "V_BO",
+      "unit": "V",
+      "columns": [
+        "min",
+        "typ",
+        "max"
+      ],
+      "required": true,
+      "group": "Electrical",
+      "range": [
+        5,
+        1000
+      ],
+      "datasheet_hint": "Electrical characteristics, row \"Breakover voltage V_BO\".",
+      "param": "vbo",
+      "tier": "B"
+    },
+    {
+      "key": "dv",
+      "label": "Breakover voltage symmetry / fold-back",
+      "symbol": "ΔV",
+      "unit": "V",
+      "columns": [
+        "typ"
+      ],
+      "required": false,
+      "group": "Electrical",
+      "range": [
+        0,
+        100
+      ],
+      "datasheet_hint": "Row \"Dynamic breakover voltage ΔV\" (DIAC).",
+      "param": "dv",
+      "tier": "Q"
+    },
+    {
+      "key": "ih",
+      "label": "Holding current",
+      "symbol": "I_H",
+      "unit": "A",
+      "columns": [
+        "typ"
+      ],
+      "required": false,
+      "group": "Electrical",
+      "range": [
+        1e-06,
+        1
+      ],
+      "datasheet_hint": "Row \"Holding current\" (SIDAC / TSS).",
+      "param": "ih",
+      "tier": "A"
+    },
+    {
+      "key": "pin_count",
+      "label": "Pin count",
+      "symbol": "N_pins",
+      "unit": "",
+      "columns": [
+        "typ"
+      ],
+      "required": false,
+      "group": "Package",
+      "range": [
+        1,
+        2000
+      ],
+      "datasheet_hint": "Package / Pin Configuration drawing on page 1 or 2; count every terminal including the exposed pad.",
+      "tier": "A"
+    }
+  ],
+  "curves": []
+}

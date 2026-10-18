@@ -1,0 +1,96 @@
+{
+  "template": 1,
+  "name": "peltier",
+  "kind": "motors.peltier",
+  "label": "Motors · Peltier module",
+  "device": "peltier",
+  "variants": [],
+  "groups": [
+    "Electrical",
+    "Thermal",
+    "Package"
+  ],
+  "pins": [
+    "+",
+    "−"
+  ],
+  "pins_by_variant": {
+    "*": [
+      "+",
+      "−"
+    ]
+  },
+  "fields": [
+    {
+      "key": "imax",
+      "label": "Max current",
+      "symbol": "I_max",
+      "unit": "A",
+      "columns": [
+        "max"
+      ],
+      "required": true,
+      "group": "Electrical",
+      "range": [
+        0.1,
+        50
+      ],
+      "datasheet_hint": "Specification, \"I_max\".",
+      "tier": "B"
+    },
+    {
+      "key": "vmax",
+      "label": "Max voltage",
+      "symbol": "V_max",
+      "unit": "V",
+      "columns": [
+        "max"
+      ],
+      "required": true,
+      "group": "Electrical",
+      "range": [
+        0.5,
+        100
+      ],
+      "datasheet_hint": "Specification, \"V_max\" (r ≈ V_max / I_max at ΔT = 0).",
+      "param": "r",
+      "tier": "B"
+    },
+    {
+      "key": "dtmax",
+      "label": "Max temperature difference",
+      "symbol": "ΔT_max",
+      "unit": "K",
+      "columns": [
+        "typ"
+      ],
+      "required": false,
+      "group": "Thermal",
+      "range": [
+        10,
+        100
+      ],
+      "datasheet_hint": "Specification, \"ΔT_max\" (fits the Seebeck coefficient).",
+      "param": "seebeck",
+      "tier": "Q"
+    },
+    {
+      "key": "pin_count",
+      "label": "Pin count",
+      "symbol": "N_pins",
+      "unit": "",
+      "columns": [
+        "typ"
+      ],
+      "required": false,
+      "group": "Package",
+      "range": [
+        1,
+        2000
+      ],
+      "datasheet_hint": "Package / Pin Configuration drawing on page 1 or 2; count every terminal including the exposed pad.",
+      "tier": "A"
+    }
+  ],
+  "curves": []
+}

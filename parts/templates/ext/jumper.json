@@ -1,0 +1,95 @@
+{
+  "template": 1,
+  "name": "jumper",
+  "kind": "connectors.jumper",
+  "label": "Connectors · Jumper / solder jumper",
+  "device": "jumper",
+  "variants": [
+    "open",
+    "closed",
+    "3way",
+    "link0"
+  ],
+  "groups": [
+    "Electrical",
+    "Package"
+  ],
+  "pins": [
+    "a",
+    "b"
+  ],
+  "pins_by_variant": {
+    "open": [
+      "a",
+      "b"
+    ],
+    "closed": [
+      "a",
+      "b"
+    ],
+    "3way": [
+      "a",
+      "b",
+      "c"
+    ],
+    "link0": [
+      "a",
+      "b"
+    ]
+  },
+  "fields": [
+    {
+      "key": "r",
+      "label": "Resistance when closed",
+      "symbol": "R",
+      "unit": "Ohm",
+      "columns": [
+        "max"
+      ],
+      "required": false,
+      "group": "Electrical",
+      "range": [
+        0,
+        1
+      ],
+      "datasheet_hint": "0 Ω link datasheet, \"Resistance\" (≤ 50 mΩ typical).",
+      "param": "r",
+      "tier": "A"
+    },
+    {
+      "key": "irated",
+      "label": "Rated current",
+      "symbol": "I_R",
+      "unit": "A",
+      "columns": [
+        "max"
+      ],
+      "required": false,
+      "group": "Electrical",
+      "range": [
+        0.01,
+        50
+      ],
+      "datasheet_hint": "0 Ω link: \"Rated current\" (informational).",
+      "tier": "A"
+    },
+    {
+      "key": "pin_count",
+      "label": "Pin count",
+      "symbol": "N_pins",
+      "unit": "",
+      "columns": [
+        "typ"
+      ],
+      "required": false,
+      "group": "Package",
+      "range": [
+        1,
+        2000
+      ],
+      "datasheet_hint": "Package / Pin Configuration drawing on page 1 or 2; count every terminal including the exposed pad.",
+      "tier": "A"
+    }
+  ],
+  "curves": []
+}

@@ -1,0 +1,135 @@
+{
+  "template": 1,
+  "name": "bridge",
+  "kind": "diodes.bridge",
+  "label": "Diodes · Bridge rectifier",
+  "device": "bridge",
+  "variants": [],
+  "groups": [
+    "Electrical",
+    "Package"
+  ],
+  "pins": [
+    "ac1",
+    "ac2",
+    "+",
+    "−"
+  ],
+  "pins_by_variant": {
+    "*": [
+      "ac1",
+      "ac2",
+      "+",
+      "−"
+    ]
+  },
+  "fields": [
+    {
+      "key": "vf",
+      "label": "Forward voltage per element",
+      "symbol": "V_F",
+      "unit": "V",
+      "columns": [
+        "max"
+      ],
+      "required": true,
+      "group": "Electrical",
+      "range": [
+        0.2,
+        3
+      ],
+      "datasheet_hint": "Electrical characteristics, \"Forward voltage drop per element\" at I_F.",
+      "param": "vf",
+      "tier": "B"
+    },
+    {
+      "key": "if_test",
+      "label": "VF test current",
+      "symbol": "I_F",
+      "unit": "A",
+      "columns": [
+        "typ"
+      ],
+      "required": false,
+      "group": "Electrical",
+      "range": [
+        0.01,
+        100
+      ],
+      "datasheet_hint": "Condition of the V_F row.",
+      "param": "if_test",
+      "tier": "Q"
+    },
+    {
+      "key": "io",
+      "label": "Average rectified current",
+      "symbol": "I_O",
+      "unit": "A",
+      "columns": [
+        "max"
+      ],
+      "required": false,
+      "group": "Electrical",
+      "range": [
+        0.1,
+        100
+      ],
+      "datasheet_hint": "Maximum ratings, \"Average rectified output current\".",
+      "param": "irated",
+      "tier": "B"
+    },
+    {
+      "key": "vrrm",
+      "label": "Repetitive reverse voltage",
+      "symbol": "V_RRM",
+      "unit": "V",
+      "columns": [
+        "max"
+      ],
+      "required": false,
+      "group": "Electrical",
+      "range": [
+        10,
+        3000
+      ],
+      "datasheet_hint": "Maximum ratings, \"V_RRM\".",
+      "param": "bv",
+      "tier": "Q"
+    },
+    {
+      "key": "ifsm",
+      "label": "Surge current",
+      "symbol": "I_FSM",
+      "unit": "A",
+      "columns": [
+        "max"
+      ],
+      "required": false,
+      "group": "Electrical",
+      "range": [
+        1,
+        2000
+      ],
+      "datasheet_hint": "Maximum ratings, \"Peak forward surge current\" (informational).",
+      "tier": "A"
+    },
+    {
+      "key": "pin_count",
+      "label": "Pin count",
+      "symbol": "N_pins",
+      "unit": "",
+      "columns": [
+        "typ"
+      ],
+      "required": false,
+      "group": "Package",
+      "range": [
+        1,
+        2000
+      ],
+      "datasheet_hint": "Package / Pin Configuration drawing on page 1 or 2; count every terminal including the exposed pad.",
+      "tier": "A"
+    }
+  ],
+  "curves": []
+}

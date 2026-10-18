@@ -1,0 +1,157 @@
+{
+  "template": 1,
+  "name": "charger",
+  "kind": "power.charger",
+  "label": "Power · Li-ion charger IC",
+  "device": "charger",
+  "variants": [
+    "tp4056",
+    "mcp73831"
+  ],
+  "groups": [
+    "Electrical",
+    "Package",
+    "Thermal"
+  ],
+  "pins": [
+    "TEMP",
+    "PROG",
+    "GND",
+    "VCC",
+    "BAT",
+    "STDBY",
+    "CHRG",
+    "CE"
+  ],
+  "pins_by_variant": {
+    "tp4056": [
+      "TEMP",
+      "PROG",
+      "GND",
+      "VCC",
+      "BAT",
+      "STDBY",
+      "CHRG",
+      "CE"
+    ],
+    "mcp73831": [
+      "STAT",
+      "VSS",
+      "VBAT",
+      "VDD",
+      "PROG"
+    ]
+  },
+  "fields": [
+    {
+      "key": "vfloat",
+      "label": "Regulation (float) voltage",
+      "symbol": "V_FLOAT",
+      "unit": "V",
+      "columns": [
+        "min",
+        "typ",
+        "max"
+      ],
+      "required": true,
+      "group": "Electrical",
+      "range": [
+        3,
+        4.5
+      ],
+      "datasheet_hint": "Electrical characteristics, \"Regulated output (float) voltage\".",
+      "param": "vfloat",
+      "tier": "B"
+    },
+    {
+      "key": "k_prog",
+      "label": "PROG current constant",
+      "symbol": "K_PROG",
+      "unit": "V",
+      "columns": [
+        "typ"
+      ],
+      "required": true,
+      "group": "Electrical",
+      "range": [
+        100,
+        10000
+      ],
+      "datasheet_hint": "Charge-current formula: I_BAT = K / R_PROG (TP4056: 1200 V, MCP73831: 1000 V).",
+      "param": "k_prog",
+      "tier": "B"
+    },
+    {
+      "key": "i_term",
+      "label": "Termination current ratio",
+      "symbol": "I_TERM / I_CHG",
+      "unit": "",
+      "columns": [
+        "typ"
+      ],
+      "required": false,
+      "group": "Electrical",
+      "range": [
+        0.01,
+        0.5
+      ],
+      "datasheet_hint": "\"Termination current\" (C/10 → 0.1).",
+      "param": "i_term",
+      "tier": "Q"
+    },
+    {
+      "key": "v_trickle",
+      "label": "Trickle-charge threshold",
+      "symbol": "V_TRIKL",
+      "unit": "V",
+      "columns": [
+        "typ"
+      ],
+      "required": false,
+      "group": "Electrical",
+      "range": [
+        2,
+        3.5
+      ],
+      "datasheet_hint": "\"Trickle charge threshold voltage\".",
+      "param": "v_trickle",
+      "tier": "Q"
+    },
+    {
+      "key": "pin_count",
+      "label": "Pin count",
+      "symbol": "N_pins",
+      "unit": "",
+      "columns": [
+        "typ"
+      ],
+      "required": false,
+      "group": "Package",
+      "range": [
+        1,
+        2000
+      ],
+      "datasheet_hint": "Package / Pin Configuration drawing on page 1 or 2; count every terminal including the exposed pad.",
+      "tier": "A"
+    },
+    {
+      "key": "theta_ja",
+      "label": "Thermal resistance, junction to ambient",
+      "symbol": "θ_JA",
+      "unit": "C/W",
+      "columns": [
+        "typ",
+        "max"
+      ],
+      "required": false,
+      "group": "Thermal",
+      "range": [
+        0.1,
+        2000
+      ],
+      "datasheet_hint": "Thermal characteristics table, \"Thermal resistance junction to ambient\".",
+      "tier": "A"
+    }
+  ],
+  "curves": []
+}

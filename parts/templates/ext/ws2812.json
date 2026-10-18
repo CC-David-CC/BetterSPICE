@@ -1,0 +1,148 @@
+{
+  "template": 1,
+  "name": "ws2812",
+  "kind": "opto.ws2812",
+  "label": "Optoelectronics · Addressable LED",
+  "device": "ws2812",
+  "variants": [
+    "ws2812b",
+    "sk6812_rgbw"
+  ],
+  "groups": [
+    "Electrical",
+    "Package"
+  ],
+  "pins": [
+    "VDD",
+    "DOUT",
+    "GND",
+    "DIN"
+  ],
+  "pins_by_variant": {
+    "ws2812b": [
+      "VDD",
+      "DOUT",
+      "GND",
+      "DIN"
+    ],
+    "sk6812_rgbw": [
+      "VDD",
+      "DOUT",
+      "GND",
+      "DIN"
+    ]
+  },
+  "fields": [
+    {
+      "key": "i_led",
+      "label": "LED current per colour",
+      "symbol": "I_LED",
+      "unit": "A",
+      "columns": [
+        "typ"
+      ],
+      "required": false,
+      "group": "Electrical",
+      "range": [
+        0.001,
+        0.05
+      ],
+      "datasheet_hint": "Electrical characteristics, \"LED output current\" per channel at full brightness.",
+      "param": "i_led",
+      "tier": "B"
+    },
+    {
+      "key": "t0h",
+      "label": "T0H (0 bit high time)",
+      "symbol": "T0H",
+      "unit": "s",
+      "columns": [
+        "min",
+        "typ",
+        "max"
+      ],
+      "required": false,
+      "group": "Electrical",
+      "range": [
+        1e-07,
+        1e-06
+      ],
+      "datasheet_hint": "Data transfer time table, \"T0H\".",
+      "tier": "A"
+    },
+    {
+      "key": "t1h",
+      "label": "T1H (1 bit high time)",
+      "symbol": "T1H",
+      "unit": "s",
+      "columns": [
+        "min",
+        "typ",
+        "max"
+      ],
+      "required": false,
+      "group": "Electrical",
+      "range": [
+        3e-07,
+        2e-06
+      ],
+      "datasheet_hint": "Table, \"T1H\" (threshold t_th = (T0H + T1H) / 2).",
+      "param": "t_th",
+      "tier": "A"
+    },
+    {
+      "key": "treset",
+      "label": "Reset time",
+      "symbol": "RES",
+      "unit": "s",
+      "columns": [
+        "min"
+      ],
+      "required": false,
+      "group": "Electrical",
+      "range": [
+        5e-06,
+        0.0005
+      ],
+      "datasheet_hint": "Table, \"RES / Treset\".",
+      "param": "t_reset",
+      "tier": "A"
+    },
+    {
+      "key": "idd",
+      "label": "Quiescent supply current",
+      "symbol": "I_DD",
+      "unit": "A",
+      "columns": [
+        "typ"
+      ],
+      "required": false,
+      "group": "Electrical",
+      "range": [
+        1e-05,
+        0.01
+      ],
+      "datasheet_hint": "\"Supply current\" with LEDs off.",
+      "param": "idd",
+      "tier": "A"
+    },
+    {
+      "key": "pin_count",
+      "label": "Pin count",
+      "symbol": "N_pins",
+      "unit": "",
+      "columns": [
+        "typ"
+      ],
+      "required": false,
+      "group": "Package",
+      "range": [
+        1,
+        2000
+      ],
+      "datasheet_hint": "Package / Pin Configuration drawing on page 1 or 2; count every terminal including the exposed pad.",
+      "tier": "A"
+    }
+  ],
+  "curves": []
+}

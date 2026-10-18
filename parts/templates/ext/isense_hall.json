@@ -1,0 +1,122 @@
+{
+  "template": 1,
+  "name": "isense_hall",
+  "kind": "sensors.isense_hall",
+  "label": "Sensors · Hall current sensor",
+  "device": "isense_hall",
+  "variants": [],
+  "groups": [
+    "Electrical",
+    "Package"
+  ],
+  "pins": [
+    "ip+",
+    "ip−",
+    "vcc",
+    "gnd",
+    "out",
+    "filt"
+  ],
+  "pins_by_variant": {
+    "*": [
+      "ip+",
+      "ip−",
+      "vcc",
+      "gnd",
+      "out",
+      "filt"
+    ]
+  },
+  "fields": [
+    {
+      "key": "sens",
+      "label": "Sensitivity",
+      "symbol": "Sens",
+      "unit": "V/A",
+      "columns": [
+        "typ"
+      ],
+      "required": true,
+      "group": "Electrical",
+      "range": [
+        0.001,
+        10
+      ],
+      "datasheet_hint": "Electrical characteristics, \"Sensitivity\" (mV/A) for your current range option.",
+      "param": "sens",
+      "tier": "B"
+    },
+    {
+      "key": "r_ip",
+      "label": "Primary conductor resistance",
+      "symbol": "R_IP",
+      "unit": "Ohm",
+      "columns": [
+        "typ"
+      ],
+      "required": false,
+      "group": "Electrical",
+      "range": [
+        1e-05,
+        0.1
+      ],
+      "datasheet_hint": "\"Internal conductor resistance\".",
+      "param": "r_ip",
+      "tier": "Q"
+    },
+    {
+      "key": "bw",
+      "label": "Bandwidth",
+      "symbol": "BW",
+      "unit": "Hz",
+      "columns": [
+        "typ"
+      ],
+      "required": false,
+      "group": "Electrical",
+      "range": [
+        1000.0,
+        1000000.0
+      ],
+      "datasheet_hint": "\"Bandwidth\" (−3 dB) or rise time.",
+      "param": "bw",
+      "tier": "Q"
+    },
+    {
+      "key": "vq",
+      "label": "Zero-current output",
+      "symbol": "V_IOUT(Q)",
+      "unit": "V",
+      "columns": [
+        "typ"
+      ],
+      "required": false,
+      "group": "Electrical",
+      "range": [
+        0,
+        5
+      ],
+      "datasheet_hint": "\"Zero current output voltage\" (V_CC × 0.5 ratiometric).",
+      "param": "vq",
+      "tier": "A"
+    },
+    {
+      "key": "pin_count",
+      "label": "Pin count",
+      "symbol": "N_pins",
+      "unit": "",
+      "columns": [
+        "typ"
+      ],
+      "required": false,
+      "group": "Package",
+      "range": [
+        1,
+        2000
+      ],
+      "datasheet_hint": "Package / Pin Configuration drawing on page 1 or 2; count every terminal including the exposed pad.",
+      "tier": "A"
+    }
+  ],
+  "curves": []
+}

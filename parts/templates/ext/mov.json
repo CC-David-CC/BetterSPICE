@@ -1,0 +1,149 @@
+{
+  "template": 1,
+  "name": "mov",
+  "kind": "protection.mov",
+  "label": "Protection · Varistor (MOV)",
+  "device": "mov",
+  "variants": [],
+  "groups": [
+    "Electrical",
+    "Package"
+  ],
+  "pins": [
+    "a",
+    "b"
+  ],
+  "pins_by_variant": {
+    "*": [
+      "a",
+      "b"
+    ]
+  },
+  "fields": [
+    {
+      "key": "v1ma",
+      "label": "Varistor voltage at 1 mA",
+      "symbol": "V_1mA",
+      "unit": "V",
+      "columns": [
+        "min",
+        "typ",
+        "max"
+      ],
+      "required": true,
+      "group": "Electrical",
+      "range": [
+        1,
+        5000
+      ],
+      "datasheet_hint": "Ratings table, column \"Varistor Voltage V_1mA\" (±10 %).",
+      "param": "v1ma",
+      "tier": "B"
+    },
+    {
+      "key": "vac_max",
+      "label": "Max AC voltage",
+      "symbol": "V_rms",
+      "unit": "V",
+      "columns": [
+        "max"
+      ],
+      "required": false,
+      "group": "Electrical",
+      "range": [
+        1,
+        3000
+      ],
+      "datasheet_hint": "Column \"Max. allowable voltage AC (rms)\".",
+      "tier": "Q"
+    },
+    {
+      "key": "vc",
+      "label": "Clamping voltage",
+      "symbol": "V_C",
+      "unit": "V",
+      "columns": [
+        "max"
+      ],
+      "required": false,
+      "group": "Electrical",
+      "range": [
+        1,
+        10000
+      ],
+      "datasheet_hint": "Column \"Max. clamping voltage V_C at I_P\"; with I_P it fits alpha.",
+      "tier": "Q"
+    },
+    {
+      "key": "ip",
+      "label": "Clamping test current",
+      "symbol": "I_P",
+      "unit": "A",
+      "columns": [
+        "typ"
+      ],
+      "required": false,
+      "group": "Electrical",
+      "range": [
+        0.1,
+        1000
+      ],
+      "datasheet_hint": "Same column, the test current I_P.",
+      "tier": "Q"
+    },
+    {
+      "key": "energy",
+      "label": "Energy rating",
+      "symbol": "W_max",
+      "unit": "J",
+      "columns": [
+        "max"
+      ],
+      "required": false,
+      "group": "Electrical",
+      "range": [
+        0.01,
+        10000
+      ],
+      "datasheet_hint": "Column \"Energy (10/1000 µs)\".",
+      "param": "e_max",
+      "tier": "Q"
+    },
+    {
+      "key": "c",
+      "label": "Capacitance",
+      "symbol": "C",
+      "unit": "F",
+      "columns": [
+        "typ"
+      ],
+      "required": false,
+      "group": "Electrical",
+      "range": [
+        1e-12,
+        1e-07
+      ],
+      "datasheet_hint": "Column \"Typical capacitance at 1 kHz\".",
+      "param": "c",
+      "tier": "Q"
+    },
+    {
+      "key": "pin_count",
+      "label": "Pin count",
+      "symbol": "N_pins",
+      "unit": "",
+      "columns": [
+        "typ"
+      ],
+      "required": false,
+      "group": "Package",
+      "range": [
+        1,
+        2000
+      ],
+      "datasheet_hint": "Package / Pin Configuration drawing on page 1 or 2; count every terminal including the exposed pad.",
+      "tier": "A"
+    }
+  ],
+  "curves": []
+}

@@ -1,0 +1,113 @@
+{
+  "template": 1,
+  "name": "solar",
+  "kind": "sources.solar",
+  "label": "Sources · Solar cell",
+  "device": "solar",
+  "variants": [],
+  "groups": [
+    "Electrical",
+    "Package"
+  ],
+  "pins": [
+    "+",
+    "−"
+  ],
+  "pins_by_variant": {
+    "*": [
+      "+",
+      "−"
+    ]
+  },
+  "fields": [
+    {
+      "key": "isc",
+      "label": "Short-circuit current",
+      "symbol": "I_SC",
+      "unit": "A",
+      "columns": [
+        "typ"
+      ],
+      "required": true,
+      "group": "Electrical",
+      "range": [
+        0.0001,
+        20
+      ],
+      "datasheet_hint": "Electrical data at STC (1000 W/m²), \"I_sc\".",
+      "param": "isc",
+      "tier": "B"
+    },
+    {
+      "key": "voc",
+      "label": "Open-circuit voltage",
+      "symbol": "V_OC",
+      "unit": "V",
+      "columns": [
+        "typ"
+      ],
+      "required": true,
+      "group": "Electrical",
+      "range": [
+        0.3,
+        100
+      ],
+      "datasheet_hint": "Electrical data at STC, \"V_oc\" (enter the panel value and the cell count).",
+      "param": "voc",
+      "tier": "B"
+    },
+    {
+      "key": "cells",
+      "label": "Cells in series",
+      "symbol": "N_s",
+      "unit": "",
+      "columns": [
+        "typ"
+      ],
+      "required": false,
+      "group": "Electrical",
+      "range": [
+        1,
+        200
+      ],
+      "datasheet_hint": "Mechanical data, \"Cells\".",
+      "param": "cells",
+      "tier": "B"
+    },
+    {
+      "key": "pmax",
+      "label": "Max power",
+      "symbol": "P_mpp",
+      "unit": "W",
+      "columns": [
+        "typ"
+      ],
+      "required": false,
+      "group": "Electrical",
+      "range": [
+        0.001,
+        1000
+      ],
+      "datasheet_hint": "\"P_max\", with V_mpp / I_mpp (fit n and rs).",
+      "tier": "Q"
+    },
+    {
+      "key": "pin_count",
+      "label": "Pin count",
+      "symbol": "N_pins",
+      "unit": "",
+      "columns": [
+        "typ"
+      ],
+      "required": false,
+      "group": "Package",
+      "range": [
+        1,
+        2000
+      ],
+      "datasheet_hint": "Package / Pin Configuration drawing on page 1 or 2; count every terminal including the exposed pad.",
+      "tier": "A"
+    }
+  ],
+  "curves": []
+}

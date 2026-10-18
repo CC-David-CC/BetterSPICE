@@ -1,0 +1,114 @@
+{
+  "template": 1,
+  "name": "cap3",
+  "kind": "passives.cap3",
+  "label": "Passive · Feed-through capacitor / EMI filter",
+  "device": "cap3",
+  "variants": [],
+  "groups": [
+    "Electrical",
+    "Package"
+  ],
+  "pins": [
+    "in",
+    "out",
+    "gnd"
+  ],
+  "pins_by_variant": {
+    "*": [
+      "in",
+      "out",
+      "gnd"
+    ]
+  },
+  "fields": [
+    {
+      "key": "c",
+      "label": "Capacitance",
+      "symbol": "C",
+      "unit": "F",
+      "columns": [
+        "typ"
+      ],
+      "required": true,
+      "group": "Electrical",
+      "range": [
+        1e-12,
+        1e-05
+      ],
+      "datasheet_hint": "Ordering table, \"Capacitance\".",
+      "param": "c",
+      "tier": "B"
+    },
+    {
+      "key": "irated",
+      "label": "Rated current",
+      "symbol": "I_R",
+      "unit": "A",
+      "columns": [
+        "max"
+      ],
+      "required": false,
+      "group": "Electrical",
+      "range": [
+        0.01,
+        50
+      ],
+      "datasheet_hint": "Ordering table, \"Rated current\" (through conductor).",
+      "tier": "Q"
+    },
+    {
+      "key": "rdc",
+      "label": "DC resistance",
+      "symbol": "R_DC",
+      "unit": "Ohm",
+      "columns": [
+        "max"
+      ],
+      "required": false,
+      "group": "Electrical",
+      "range": [
+        0.0001,
+        1
+      ],
+      "datasheet_hint": "Ordering table, \"DC resistance\".",
+      "param": "rdc",
+      "tier": "Q"
+    },
+    {
+      "key": "vrated",
+      "label": "Rated voltage",
+      "symbol": "V_R",
+      "unit": "V",
+      "columns": [
+        "max"
+      ],
+      "required": false,
+      "group": "Electrical",
+      "range": [
+        1,
+        2000
+      ],
+      "datasheet_hint": "Ordering table, \"Rated voltage\".",
+      "tier": "A"
+    },
+    {
+      "key": "pin_count",
+      "label": "Pin count",
+      "symbol": "N_pins",
+      "unit": "",
+      "columns": [
+        "typ"
+      ],
+      "required": false,
+      "group": "Package",
+      "range": [
+        1,
+        2000
+      ],
+      "datasheet_hint": "Package / Pin Configuration drawing on page 1 or 2; count every terminal including the exposed pad.",
+      "tier": "A"
+    }
+  ],
+  "curves": []
+}

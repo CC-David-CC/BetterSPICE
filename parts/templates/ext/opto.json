@@ -1,0 +1,263 @@
+{
+  "template": 1,
+  "name": "opto",
+  "kind": "opto.opto",
+  "label": "Optoelectronics · Optocoupler",
+  "device": "opto",
+  "variants": [
+    "transistor",
+    "transistor_b",
+    "darlington",
+    "triac",
+    "triac_zc",
+    "logic",
+    "slot",
+    "reflective"
+  ],
+  "groups": [
+    "Electrical",
+    "Package"
+  ],
+  "pins": [
+    "anode",
+    "cathode",
+    "collector",
+    "emitter"
+  ],
+  "pins_by_variant": {
+    "transistor": [
+      "anode",
+      "cathode",
+      "collector",
+      "emitter"
+    ],
+    "transistor_b": [
+      "anode",
+      "cathode",
+      "collector",
+      "emitter",
+      "base"
+    ],
+    "darlington": [
+      "anode",
+      "cathode",
+      "collector",
+      "emitter"
+    ],
+    "triac": [
+      "anode",
+      "cathode",
+      "mt1",
+      "mt2"
+    ],
+    "triac_zc": [
+      "anode",
+      "cathode",
+      "mt1",
+      "mt2"
+    ],
+    "logic": [
+      "anode",
+      "cathode",
+      "vcc",
+      "out",
+      "gnd",
+      "en"
+    ],
+    "slot": [
+      "anode",
+      "cathode",
+      "collector",
+      "emitter"
+    ],
+    "reflective": [
+      "anode",
+      "cathode",
+      "collector",
+      "emitter"
+    ]
+  },
+  "fields": [
+    {
+      "key": "ctr",
+      "label": "Current transfer ratio",
+      "symbol": "CTR",
+      "unit": "%",
+      "columns": [
+        "min",
+        "typ",
+        "max"
+      ],
+      "required": true,
+      "group": "Electrical",
+      "range": [
+        1,
+        10000
+      ],
+      "datasheet_hint": "Transfer characteristics, row \"Current Transfer Ratio\" at I_F and V_CE given in the conditions (rank letter: A 80-160 %, B 130-260 %…).",
+      "param": "ctr",
+      "tier": "B"
+    },
+    {
+      "key": "if_test",
+      "label": "CTR test current",
+      "symbol": "I_F",
+      "unit": "A",
+      "columns": [
+        "typ"
+      ],
+      "required": false,
+      "group": "Electrical",
+      "range": [
+        0.0001,
+        0.1
+      ],
+      "datasheet_hint": "Condition column of the CTR row (typically 5 mA or 10 mA).",
+      "param": "if_test",
+      "tier": "Q"
+    },
+    {
+      "key": "vf",
+      "label": "LED forward voltage",
+      "symbol": "V_F",
+      "unit": "V",
+      "columns": [
+        "typ",
+        "max"
+      ],
+      "required": false,
+      "group": "Electrical",
+      "range": [
+        0.8,
+        2
+      ],
+      "datasheet_hint": "Input characteristics, row \"Forward Voltage\" at I_F = 10 mA / 20 mA.",
+      "param": "vf",
+      "tier": "B"
+    },
+    {
+      "key": "vce_sat",
+      "label": "Collector-emitter saturation",
+      "symbol": "V_CE(sat)",
+      "unit": "V",
+      "columns": [
+        "max"
+      ],
+      "required": false,
+      "group": "Electrical",
+      "range": [
+        0,
+        2
+      ],
+      "datasheet_hint": "Transfer characteristics, row \"Collector-emitter saturation voltage\" (informational; fit through bf).",
+      "tier": "Q"
+    },
+    {
+      "key": "tr",
+      "label": "Rise / fall time",
+      "symbol": "t_r",
+      "unit": "s",
+      "columns": [
+        "typ"
+      ],
+      "required": false,
+      "group": "Electrical",
+      "range": [
+        1e-08,
+        0.001
+      ],
+      "datasheet_hint": "Switching characteristics, rows \"Rise time\" / \"Fall time\" at the given R_L.",
+      "param": "tr",
+      "tier": "Q"
+    },
+    {
+      "key": "bvceo",
+      "label": "Collector-emitter voltage",
+      "symbol": "BV_CEO",
+      "unit": "V",
+      "columns": [
+        "min"
+      ],
+      "required": false,
+      "group": "Electrical",
+      "range": [
+        1,
+        1000
+      ],
+      "datasheet_hint": "Absolute Maximum Ratings, row \"Collector-emitter voltage\".",
+      "param": "bvceo",
+      "tier": "A"
+    },
+    {
+      "key": "ift",
+      "label": "Triac trigger current",
+      "symbol": "I_FT",
+      "unit": "A",
+      "columns": [
+        "max"
+      ],
+      "required": false,
+      "group": "Electrical",
+      "range": [
+        0.0001,
+        0.1
+      ],
+      "datasheet_hint": "Triac optos (MOC30xx): row \"LED Trigger Current\" (max).",
+      "param": "ift",
+      "tier": "Q"
+    },
+    {
+      "key": "ih",
+      "label": "Triac holding current",
+      "symbol": "I_H",
+      "unit": "A",
+      "columns": [
+        "typ"
+      ],
+      "required": false,
+      "group": "Electrical",
+      "range": [
+        0,
+        0.01
+      ],
+      "datasheet_hint": "Triac optos: row \"Holding Current\".",
+      "param": "ih",
+      "tier": "A"
+    },
+    {
+      "key": "viso",
+      "label": "Isolation voltage",
+      "symbol": "V_ISO",
+      "unit": "V",
+      "columns": [
+        "min"
+      ],
+      "required": false,
+      "group": "Electrical",
+      "range": [
+        100,
+        20000
+      ],
+      "datasheet_hint": "Isolation characteristics, row \"Isolation voltage\" (Vrms, 1 min; informational).",
+      "tier": "A"
+    },
+    {
+      "key": "pin_count",
+      "label": "Pin count",
+      "symbol": "N_pins",
+      "unit": "",
+      "columns": [
+        "typ"
+      ],
+      "required": false,
+      "group": "Package",
+      "range": [
+        1,
+        2000
+      ],
+      "datasheet_hint": "Package / Pin Configuration drawing on page 1 or 2; count every terminal including the exposed pad.",
+      "tier": "A"
+    }
+  ],
+  "curves": []
+}

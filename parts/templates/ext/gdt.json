@@ -1,0 +1,122 @@
+{
+  "template": 1,
+  "name": "gdt",
+  "kind": "protection.gdt",
+  "label": "Protection · Gas discharge tube",
+  "device": "gdt",
+  "variants": [
+    "2pin",
+    "3pin"
+  ],
+  "groups": [
+    "Electrical",
+    "Package"
+  ],
+  "pins": [
+    "a",
+    "b"
+  ],
+  "pins_by_variant": {
+    "2pin": [
+      "a",
+      "b"
+    ],
+    "3pin": [
+      "a",
+      "b",
+      "gnd"
+    ]
+  },
+  "fields": [
+    {
+      "key": "v_spark",
+      "label": "DC spark-over voltage",
+      "symbol": "V_s(DC)",
+      "unit": "V",
+      "columns": [
+        "min",
+        "typ",
+        "max"
+      ],
+      "required": true,
+      "group": "Electrical",
+      "range": [
+        50,
+        10000
+      ],
+      "datasheet_hint": "Electrical characteristics, \"DC spark-over voltage\" (100 V/s).",
+      "param": "v_spark",
+      "tier": "B"
+    },
+    {
+      "key": "v_imp",
+      "label": "Impulse spark-over voltage",
+      "symbol": "V_s(imp)",
+      "unit": "V",
+      "columns": [
+        "max"
+      ],
+      "required": false,
+      "group": "Electrical",
+      "range": [
+        50,
+        20000
+      ],
+      "datasheet_hint": "Row \"Impulse spark-over at 100 V/µs\" / \"1 kV/µs\"; fits k_imp.",
+      "tier": "Q"
+    },
+    {
+      "key": "v_arc",
+      "label": "Arc voltage",
+      "symbol": "V_arc",
+      "unit": "V",
+      "columns": [
+        "typ"
+      ],
+      "required": false,
+      "group": "Electrical",
+      "range": [
+        5,
+        100
+      ],
+      "datasheet_hint": "Row \"Arc voltage\".",
+      "param": "v_arc",
+      "tier": "Q"
+    },
+    {
+      "key": "c",
+      "label": "Capacitance",
+      "symbol": "C",
+      "unit": "F",
+      "columns": [
+        "max"
+      ],
+      "required": false,
+      "group": "Electrical",
+      "range": [
+        1e-13,
+        1e-10
+      ],
+      "datasheet_hint": "Row \"Capacitance\" (pF).",
+      "tier": "A"
+    },
+    {
+      "key": "pin_count",
+      "label": "Pin count",
+      "symbol": "N_pins",
+      "unit": "",
+      "columns": [
+        "typ"
+      ],
+      "required": false,
+      "group": "Package",
+      "range": [
+        1,
+        2000
+      ],
+      "datasheet_hint": "Package / Pin Configuration drawing on page 1 or 2; count every terminal including the exposed pad.",
+      "tier": "A"
+    }
+  ],
+  "curves": []
+}
