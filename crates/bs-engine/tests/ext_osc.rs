@@ -151,3 +151,28 @@ fn xo_low_supply_warns() {
     assert!(d.message.starts_with("X1 supply is 1.") && d.message.ends_with("V, below its minimum 1.6 V."), "{}", d.message);
 }
 
+
+/// 74HCU04 (unbuffered) Pierce oscillator around an 8 MHz ceramic resonator: the inverter is
+/// biased linear by RF and oscillates at the resonator frequency (a buffered 74HC04 would
+/// chatter instead). Unused gates have their inputs grounded.
+#[test]
+fn hcu04_pierce_oscillator() {
+    let c = net_var(
+        &[
+            ("VDD", "vdc", &["vdd", "0"], r#"{"v":5}"#),
+            ("U1", "logic", &["in", "out", "0", "o2", "0", "o3", "0", "o4", "0", "o5", "0", "o6", "0", "vdd"], "{}"),
+            ("RF", "res", &["in", "out"], r#"{"r":1e6}"#),
+            ("RD", "res", &["out", "xo"], r#"{"r":470}"#),
+            ("Y1", "resonator", &["in", "0", "xo"], r#"{"i0":2e-3}"#),
+        ],
+        &[("Y1", "3pin"), ("U1", "u04")],
+    );
+    // linear bias at the operating point: input and output near VDD / 2
+    let op = analysis::op(&c).unwrap();
+    assert!((v(&op, "in") - 2.5).abs() < 0.2 && (v(&op, "out") - 2.5).abs() < 0.3, "{} {}", v(&op, "in"), v(&op, "out"));
+    let w = analysis::tran(&c, 60e-6, 1e-8).unwrap();
+    let ups: Vec<f64> = rising_crossings(&w, "V(in)", 2.5).into_iter().filter(|&t| t > 40e-6).collect();
+    assert!(ups.len() > 50, "{} crossings", ups.len());
+    let f = (ups.len() - 1) as f64 / (ups[ups.len() - 1] - ups[0]);
+    assert!((f / 8e6 - 1.0).abs() < 5e-3, "{f}");
+}

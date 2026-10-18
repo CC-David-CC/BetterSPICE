@@ -96,7 +96,7 @@ export default function (def) {
     vert(c, 'VIN', 'vdc', 2, 2, 18, { v: 12 });
     c.wire([2, 2], [9, 2], [9, 9], [11, 9]);
     vert(c, 'CIN', 'cap', 6, 2, 18, { c: 22e-6, esr: 0.01 });
-    c.sym('U1', 'buckic', [14, 10], 'r', { vref: 0.8, fsw: 5e5, ilim: 3, ss_time: 1e-3 }, 'async'); // vin (11,9) sw (17,9) gnd (14,15) fb (17,11) en (11,11) bst (14,5)
+    c.sym('U1', 'buckic', [14, 10], 'r', { vref: 0.8, fsw: 5e5, ilim: 3, ss_time: 1e-3, ripple: 1 }, 'async'); // vin (11,9) sw (17,9) gnd (14,15) fb (17,11) en (11,11) bst (14,5)
     c.wire([11, 11], [9, 11], [9, 9]);
     c.wire([14, 15], [14, 18]);
     c.wire([14, 5], [14, 3]);

@@ -210,3 +210,20 @@ fn thermal_diags() {
     let op = analysis::op(&with_i("ntc", None, "{}", 50e-3)).unwrap();
     assert!(op.diags.iter().any(|d| d.code == "W_RATING" && d.message.starts_with("X1 power ")), "{:?}", op.diags);
 }
+
+/// Bimetal thermostat (`fuse` variant `thermostat`): open above t_open, reclosed below t_close;
+/// with strong self-heating it cycles (opens, cools, recloses).
+#[test]
+fn thermostat_opens_hot_and_recloses() {
+    for (amb, closed) in [(25.0, true), (80.0, false)] {
+        let p = format!(r#"{{"t_amb":{amb}}}"#);
+        let op = analysis::op(&net_var(&[("V1", "vdc", &["a", "0"], r#"{"v":10}"#), ("F1", "fuse", &["a", "b"], &p), ("RL", "res", &["b", "0"], r#"{"r":10}"#)], &[("F1", "thermostat")])).unwrap();
+        assert_eq!(v(&op, "b") > 9.0, closed, "{amb}");
+    }
+    // 2 A through 0.1 ohm, rth 200 K/W: 80 K rise -> opens at 70 C, recloses at 55 C, cycles
+    let c = net_var(&[("V1", "vdc", &["a", "0"], r#"{"v":20}"#), ("F1", "fuse", &["a", "b"], r#"{"rth":200,"tau_th":1}"#), ("RL", "res", &["b", "0"], r#"{"r":10}"#)], &[("F1", "thermostat")]);
+    let w = analysis::tran(&c, 10.0, 1e-2).unwrap();
+    let opens = rising_crossings(&w, "I(RL)", 1.0).len();
+    assert!(opens >= 2, "{opens} recloses");
+    assert!(wave(&w, "I(RL)").iter().any(|i| i.abs() < 1e-3));
+}

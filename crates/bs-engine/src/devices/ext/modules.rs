@@ -27,7 +27,7 @@ pub fn specs(kind: &str) -> Option<Vec<Spec>> {
         "pir" => vec![range("motion", 0.0, 1.0), ge0("t_hold"), ge0("icc")],
         "ultrasonic" => vec![ge0("dist"), ge0("icc")],
         "touch" => vec![range("touch", 0.0, 1.0), ge0("t_resp")],
-        "mic" => vec![any("sens"), any("spl"), gt0("tone_f"), ge0("i_d"), any("vbias")],
+        "mic" => vec![any("sens"), any("spl"), gt0("tone_f"), ge0("i_d"), any("vbias"), any("sens_dbfs")],
         "irrx" => vec![gt0("f0"), gt0("i_th"), gt0("n_min"), gt0("t_gap"), ge0("code")],
         "antenna" => vec![gt0("r_rad"), any("x"), gt0("f0")],
         "attenuator" => vec![gt0("atten_db"), gt0("z0")],
@@ -350,8 +350,7 @@ impl Mic {
     pub fn build(p: &Part) -> Result<Box<dyn Device>, Diag> {
         let var = p.variant.as_deref().unwrap_or("electret");
         if var == "mems_pdm" {
-            // digital microphone: placeholder (supply only)
-            return super::placeholder::build(p);
+            return PdmMic::build(p);
         }
         let mems = var == "mems_analog";
         let n = &p.nets;
@@ -873,5 +872,146 @@ pub fn build(p: &Part) -> Result<Box<dyn Device>, Diag> {
         "peltier" => Peltier::build(p),
         "gas" => Gas::build(p),
         _ => Ota::build(p),
+    }
+}
+
+// ------------------------------------------------------------- PDM microphone
+
+/// MEMS microphone with PDM output (`mic` variant `mems_pdm`, pins VDD, GND, CLK, DATA, LR):
+/// a first-order sigma-delta modulator samples the tone (spl dB SPL at tone_f; sensitivity
+/// `sens_dbfs`, default -26 dBFS at 94 dB SPL) on every CLK edge of its channel. LR low: the
+/// mic drives DATA while CLK is high (bit taken at the rising edge) and releases it (high-Z)
+/// while CLK is low; LR high: the opposite half, so two mics share one DATA line.
+pub struct PdmMic {
+    nets: Vec<usize>,
+    drv: Drive,
+    sup: G2,
+    pulls: [G2; 2],
+    amp: f64,
+    f: f64,
+    acc: f64,
+    bit: bool,
+    clk: bool,
+    lr: bool,
+    drive: Edge,
+    en: Edge,
+    ones: u64,
+    bits: u64,
+    t_acc: f64,
+}
+
+const PDM_VDD: usize = 0;
+const PDM_GND: usize = 1;
+const PDM_CLK: usize = 2;
+const PDM_DATA: usize = 3;
+const PDM_LR: usize = 4;
+
+impl PdmMic {
+    pub fn build(p: &Part) -> Result<Box<dyn Device>, Diag> {
+        let n = &p.nets;
+        let amp = 10f64.powf((p.num("spl", 94.0) - 94.0 + p.num("sens_dbfs", -26.0)) / 20.0).min(1.0);
+        Ok(Box::new(PdmMic {
+            nets: n.clone(),
+            drv: Drive::new(n[PDM_DATA], n[PDM_VDD], n[PDM_GND]),
+            sup: G2::default(),
+            pulls: [G2::default(), G2::default()],
+            amp,
+            f: p.num("tone_f", 1e3),
+            acc: 0.0,
+            bit: false,
+            clk: false,
+            lr: false,
+            drive: Edge::new(0.0, 2e-9),
+            en: Edge::new(0.0, 2e-9),
+            ones: 0,
+            bits: 0,
+            t_acc: 0.0,
+        }))
+    }
+    fn levels(&self, x: &[f64]) -> (bool, bool) {
+        let n = &self.nets;
+        let vdd = (x[n[PDM_VDD]] - x[n[PDM_GND]]).max(0.5);
+        let c = x[n[PDM_CLK]] - x[n[PDM_GND]];
+        let clk = if self.clk { c > 0.4 * vdd } else { c > 0.6 * vdd };
+        (clk, x[n[PDM_LR]] - x[n[PDM_GND]] > 0.5 * vdd)
+    }
+    fn g(&self, t: f64) -> f64 {
+        self.en.value(t) / 100.0 + 1e-9
+    }
+}
+
+impl Device for PdmMic {
+    fn setup(&mut self, s: &mut Setup) {
+        let n = &self.nets;
+        self.drv.setup(s);
+        self.sup = G2::new(s, n[PDM_VDD], n[PDM_GND]);
+        self.pulls = [G2::new(s, n[PDM_CLK], n[PDM_GND]), G2::new(s, n[PDM_LR], n[PDM_GND])];
+    }
+    fn load(&mut self, cx: &mut LoadCtx) {
+        self.drv.load(cx, self.g(cx.t), self.drive.value(cx.t), 0.0);
+        supply(&self.sup, cx, 0.6e-3);
+        for g in &self.pulls {
+            g.conductance(cx, 1e-6);
+        }
+    }
+    fn event(&self, a: &AcceptCtx) -> bool {
+        !a.dc && self.levels(a.x) != (self.clk, self.lr)
+    }
+    fn accept(&mut self, a: &AcceptCtx) -> bool {
+        self.t_acc = a.t;
+        let (clk, lr) = self.levels(a.x);
+        let edge = clk != self.clk;
+        self.clk = clk;
+        self.lr = lr;
+        if a.dc {
+            return false;
+        }
+        if !edge {
+            return false;
+        }
+        // our half: CLK high for LR low, CLK low for LR high
+        let ours = clk != lr;
+        if ours {
+            let xin = self.amp * (2.0 * PI * self.f * a.t).sin();
+            let y = if self.bit { 1.0 } else { -1.0 };
+            self.acc += xin - y;
+            self.bit = self.acc >= 0.0;
+            self.bits += 1;
+            self.ones += self.bit as u64;
+            self.drive.go_delayed(a.t, 15e-9, self.bit as u8 as f64);
+            self.en.go_delayed(a.t, 15e-9, 1.0);
+        } else {
+            self.en.go_delayed(a.t, 5e-9, 0.0);
+        }
+        true
+    }
+    fn has_breakpoints(&self) -> bool {
+        true
+    }
+    fn next_breakpoint(&self, t: f64) -> f64 {
+        self.drive.next_breakpoint(t).min(self.en.next_breakpoint(t))
+    }
+    fn pin_currents(&self, x: &[f64], _st: &States, out: &mut [f64]) {
+        for v in out.iter_mut() {
+            *v = 0.0;
+        }
+        let (i, ih, il) = self.drv.currents(x, self.g(self.t_acc), self.drive.value(self.t_acc), 0.0);
+        out[PDM_DATA] += i;
+        out[PDM_VDD] += ih;
+        out[PDM_GND] += il;
+        let iq = supply_i(&self.sup, x, 0.6e-3);
+        out[PDM_VDD] += iq;
+        out[PDM_GND] -= iq;
+        for (g, k) in self.pulls.iter().zip([PDM_CLK, PDM_LR]) {
+            let i = g.v(x) * 1e-6;
+            out[k] += i;
+            out[PDM_GND] -= i;
+        }
+    }
+    fn readouts(&self, _x: &[f64], out: &mut Vec<(&'static str, f64)>) {
+        out.push(("density", if self.bits > 0 { self.ones as f64 / self.bits as f64 } else { 0.5 }));
+    }
+    fn digital(&self, out: &mut Vec<DigitalValue>) {
+        out.push(DigitalValue::bit("data", self.bit));
     }
 }

@@ -91,7 +91,7 @@ const P1G125: &[&str] = &["nOE", "A", "GND", "Y", "VCC"];
 
 pub const LOGIC_VARIANTS: &[&str] = &[
     "00", "02", "04", "08", "14", "32", "86", "125", "74", "138", "151", "157", "161", "164", "165", "244", "245", "573", "574", "595", "4017", "4040",
-    "4060", "4511", "123", "1g00", "1g04", "1g08", "1g14", "1g32", "1g86", "1g125",
+    "4060", "4511", "123", "1g00", "1g04", "1g08", "1g14", "1g32", "1g86", "1g125", "u04",
 ];
 
 fn pkg(v: &str) -> Option<Pkg> {
@@ -99,7 +99,7 @@ fn pkg(v: &str) -> Option<Pkg> {
     match v {
         "00" | "08" | "32" | "86" => p(Q2, Q2_IN, Q_OUT),
         "02" => p(Q02, Q2_IN, Q_OUT),
-        "04" | "14" => p(HEX, HEX_IN, HEX_OUT),
+        "04" | "14" | "u04" => p(HEX, HEX_IN, HEX_OUT),
         "125" => p(P125, P125_IN, Q_OUT),
         "74" => p(P74, P74_IN, P74_OUT),
         "138" => p(P138, P138_IN, P138_OUT),
@@ -306,6 +306,9 @@ pub struct Chip {
 
 impl Chip {
     pub fn build(p: &Part) -> Result<Box<dyn Device>, Diag> {
+        if p.kind == "logic" && p.variant.as_deref() == Some("u04") {
+            return Unbuf::build(p);
+        }
         let (pins, ins, outs, func, fam_def): (&[&str], &[&str], &[&str], Func, Family) = if p.kind == "logic" {
             let v = p.variant.as_deref().unwrap_or("00");
             let Some(k) = pkg(v) else { return Err(variant_err(p, LOGIC_VARIANTS)) };
@@ -948,5 +951,82 @@ impl Device for Chip {
             self.st[0] = s[0] as u64;
             self.st[1] = s[1] as u64;
         }
+    }
+}
+
+// ------------------------------------------------------------- unbuffered
+
+/// 74HCU04-style unbuffered hex inverter (`logic` variant `u04`): each gate is one CMOS
+/// stage, a continuous high-gain inverting amplifier. The output sits at
+/// VGND + w (VCC - VGND) behind `rout` (default 300 ohm), w = 1 - sigmoid(4 A (V(A) - VCC/2) / VCC)
+/// with small-signal gain A (`gain`, default 20 V/V at mid supply), so a resistor from Y to A
+/// biases it in its linear region and a crystal Pierce oscillator starts and runs sinusoidally.
+pub struct Unbuf {
+    nets: Vec<usize>,
+    ch: Vec<(usize, usize, crate::device::FdBlock)>,
+    vcc: usize,
+    gnd: usize,
+    gain: f64,
+    rout: f64,
+    sup: G2,
+    icc: f64,
+}
+
+fn unbuf_i(gain: f64, rout: f64, v: &[f64], i: &mut [f64]) {
+    // nodes: A, Y, VCC, GND
+    let (va, vy, vc, vg) = (v[0], v[1], v[2], v[3]);
+    let span = (vc - vg).max(0.5);
+    let w = 1.0 - crate::num::sigmoid(4.0 * gain * (va - vg - 0.5 * span) / span);
+    let iy = (vy - vg - w * (vc - vg)) / rout;
+    i[0] = 1e-9 * (va - vg);
+    i[1] = iy;
+    i[2] = -w * iy;
+    i[3] = -(1.0 - w) * iy - i[0];
+}
+
+impl Unbuf {
+    pub fn build(p: &Part) -> Result<Box<dyn Device>, Diag> {
+        let ix = |n: &str| HEX.iter().position(|x| *x == n).unwrap();
+        let ch = (0..6).map(|k| (ix(HEX_IN[k]), ix(HEX_OUT[k]), crate::device::FdBlock::default())).collect();
+        Ok(Box::new(Unbuf { nets: p.nets.clone(), ch, vcc: ix("VCC"), gnd: ix("GND"), gain: p.num("gain", 20.0), rout: p.num("rout", 300.0), sup: G2::default(), icc: p.num("icc", 2e-5) }))
+    }
+}
+
+impl Device for Unbuf {
+    fn setup(&mut self, s: &mut Setup) {
+        let n = &self.nets;
+        for (a, y, fd) in self.ch.iter_mut() {
+            *fd = crate::device::FdBlock::new(s, &[n[*a], n[*y], n[self.vcc], n[self.gnd]]);
+        }
+        self.sup = G2::new(s, n[self.vcc], n[self.gnd]);
+    }
+    fn load(&mut self, cx: &mut LoadCtx) {
+        let (g, r) = (self.gain, self.rout);
+        for (_, _, fd) in self.ch.iter_mut() {
+            fd.load(cx, |v, i| unbuf_i(g, r, v, i));
+        }
+        let v = self.sup.v(cx.x);
+        let th = (v / 0.3).tanh();
+        let gq = self.icc * (1.0 - th * th) / 0.3;
+        self.sup.conductance(cx, gq + 1e-9);
+        self.sup.current(cx, self.icc * th - gq * v);
+    }
+    fn pin_currents(&self, x: &[f64], _st: &States, out: &mut [f64]) {
+        for v in out.iter_mut() {
+            *v = 0.0;
+        }
+        let n = &self.nets;
+        for (a, y, _) in &self.ch {
+            let v = [x[n[*a]], x[n[*y]], x[n[self.vcc]], x[n[self.gnd]]];
+            let mut i = [0.0; 4];
+            unbuf_i(self.gain, self.rout, &v, &mut i);
+            out[*a] += i[0];
+            out[*y] += i[1];
+            out[self.vcc] += i[2];
+            out[self.gnd] += i[3];
+        }
+        let iq = self.icc * (self.sup.v(x) / 0.3).tanh() + 1e-9 * self.sup.v(x);
+        out[self.vcc] += iq;
+        out[self.gnd] -= iq;
     }
 }
