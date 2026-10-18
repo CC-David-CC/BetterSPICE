@@ -101,10 +101,11 @@ pub fn resolve(name: &str) -> Option<PathBuf> {
 pub fn validate_text(text: &str) -> Vec<DiagJson> {
     let conv = |i: &bs_parts::Issue| {
         let fix = format!("Correct `{}` (see docs/BSPART.md and the template for this kind).", i.path);
+        let msg = if i.path.is_empty() || i.message.contains(&i.path) { i.message.clone() } else { format!("{}: {}", i.path, i.message) };
         if i.is_error() {
-            DiagJson::error("E_PART", i.message.clone(), fix)
+            DiagJson::error("E_PART", msg, fix)
         } else {
-            DiagJson::warning("W_PART", i.message.clone(), fix)
+            DiagJson::warning("W_PART", msg, fix)
         }
     };
     match bs_parts::load_with_warnings(text) {
@@ -116,6 +117,50 @@ pub fn validate_text(text: &str) -> Vec<DiagJson> {
 pub fn run(pos: &[String], opts: &[(String, String)]) -> ExitCode {
     let opt = |names: &[&str]| opts.iter().rev().find(|(k, _)| names.contains(&k.as_str())).map(|(_, v)| v.clone());
     match pos.first().map(|s| s.as_str()) {
+        Some("validate") => {
+            if pos.len() < 2 {
+                eprintln!("bspice parts validate: pass one or more .bspart files or folders.");
+                return ExitCode::from(2);
+            }
+            let mut files = vec![];
+            for a in &pos[1..] {
+                let p = PathBuf::from(a);
+                if p.is_dir() {
+                    collect(&p, &mut files);
+                } else if p.exists() {
+                    files.push(p);
+                } else {
+                    println!("{}", DiagJson::error("E_FILE", format!("{a} does not exist."), "Pass an existing .bspart file or folder.").to_value());
+                    return ExitCode::from(1);
+                }
+            }
+            let (mut errs, mut warns) = (0, 0);
+            for f in &files {
+                let fs = f.to_string_lossy().replace('\\', "/");
+                let d = match std::fs::read_to_string(f) {
+                    Ok(t) => validate_text(&t),
+                    Err(e) => vec![DiagJson::error("E_FILE", format!("Cannot read {fs}: {e}."), "Check the file permissions.")],
+                };
+                for x in &d {
+                    let mut v = x.to_value();
+                    if let Value::Object(m) = &mut v {
+                        m.insert("file".into(), Value::String(fs.clone()));
+                    }
+                    println!("{v}");
+                    if x.is_error() {
+                        errs += 1;
+                    } else {
+                        warns += 1;
+                    }
+                }
+            }
+            eprintln!("validated {} part file(s): {errs} error(s), {warns} warning(s)", files.len());
+            if errs > 0 {
+                ExitCode::from(1)
+            } else {
+                ExitCode::SUCCESS
+            }
+        }
         Some("list") => {
             let dir = pos.get(1).map(PathBuf::from).or_else(find_parts_dir);
             let Some(dir) = dir else {
@@ -219,7 +264,7 @@ pub fn run(pos: &[String], opts: &[(String, String)]) -> ExitCode {
             }
         }
         _ => {
-            eprintln!("usage: bspice parts list [dir] [--query text] | show <file.bspart|MPN> | new --template <kind> [-o file.bspart] | quick <kind> key=value ... | quick defaults <type> [variant]");
+            eprintln!("usage: bspice parts list [dir] [--query text] | show <file.bspart|MPN> | validate <file.bspart|dir>... | new --template <kind> [-o file.bspart] | quick <kind> key=value ... | quick defaults <type> [variant]");
             ExitCode::from(2)
         }
     }

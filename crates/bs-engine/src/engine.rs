@@ -573,8 +573,16 @@ impl Engine {
                 }
                 return Ok(it + 1);
             }
-            if conv && self.devs.iter().all(|d| d.converged(&self.xg)) {
-                return Ok(it + 1);
+            if conv {
+                // device current tests share the round-off floor of the KCL rows
+                if cur_floor > self.opts.abstol {
+                    crate::num::set_conv_tol(self.opts.reltol, cur_floor);
+                }
+                let ok = self.devs.iter().all(|d| d.converged(&self.xg));
+                crate::num::set_conv_tol(self.opts.reltol, self.opts.abstol);
+                if ok {
+                    return Ok(it + 1);
+                }
             }
         }
         Err(NewtonFail::NoConv)
