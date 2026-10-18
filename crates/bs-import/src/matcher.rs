@@ -430,8 +430,8 @@ fn looks_numeric(n: &str) -> bool {
 
 /// Model reference from the project (KiCad Sim.Library/Sim.Name, legacy Spice_Lib_File/Spice_Model).
 fn model_ref(s: &Sym) -> Option<(String, Option<String>)> {
-    let lib = field(s, &["Sim.Library", "Spice_Lib_File", "SpiceLibFile"]).map(|x| x.to_string());
-    let name = field(s, &["Sim.Name", "Spice_Model"]).map(|x| x.to_string());
+    let lib = field(s, &["Sim.Library", "Spice_Lib_File", "SpiceLibFile", "Spice Library", "SPICE Library", "SpiceLib"]).map(|x| x.to_string());
+    let name = field(s, &["Sim.Name", "Spice_Model", "Spice Model", "SPICEMODEL", "SPICE Model"]).map(|x| x.to_string());
     match (name, lib) {
         (Some(n), l) if !n.contains('(') && !n.contains(' ') && !looks_numeric(&n) => Some((n, l)),
         (None, Some(l)) => Some((String::new(), Some(l))),
@@ -959,8 +959,8 @@ fn classify(ctx: &MatchCtx, c: &Comp, f: &Feat, notes: &mut Vec<String>) -> Outc
     let sim_type = field(s, &["Sim.Type"]).unwrap_or("").to_string();
     let sim_params = field(s, &["Sim.Params"]).unwrap_or("").to_string();
     let sim_pin_map = field(s, &["Sim.Pins"]).map(sim_pins);
-    let legacy_prim = field(s, &["Spice_Primitive"]).map(|x| x.to_ascii_uppercase());
-    let legacy_model = field(s, &["Spice_Model"]).map(|x| x.to_string());
+    let legacy_prim = field(s, &["Spice_Primitive", "SPICEPREFIX", "Spice Prefix", "SPICE Prefix"]).map(|x| x.to_ascii_uppercase());
+    let legacy_model = field(s, &["Spice_Model", "Spice Model", "SPICEMODEL", "SPICE Model"]).map(|x| x.to_string());
     let model = model_ref(s);
     if let Some(sd) = sim_dev.clone().or_else(|| legacy_prim.clone().map(|p| match p.as_str() {
         "Q" => if pnp(f) { "PNP".into() } else { "NPN".into() },
@@ -978,7 +978,7 @@ fn classify(ctx: &MatchCtx, c: &Comp, f: &Feat, notes: &mut Vec<String>) -> Outc
                     }
                 }
             }
-            if let Some(seq) = field(s, &["Spice_Node_Sequence"]) {
+            if let Some(seq) = field(s, &["Spice_Node_Sequence", "Spice Pin Order", "SPICEPINORDER", "spicePinOrder", "Spice Node Sequence"]) {
                 let order: Vec<&str> = seq.split(|ch: char| ch.is_whitespace() || ch == ',').filter(|x| !x.is_empty()).collect();
                 if let Ok(k) = fallback_num.parse::<usize>() {
                     if let Some(sp) = order.get(k - 1) {

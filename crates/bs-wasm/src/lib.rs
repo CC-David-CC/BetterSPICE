@@ -553,6 +553,7 @@ pub fn import_file(bytes: &[u8], name: &str, options: Option<String>) -> Result<
     let opts = bs_import::Options {
         add_supplies: o.get("addSupplies").and_then(|v| v.as_bool()).unwrap_or(true),
         flat: o.get("flat").and_then(|v| v.as_bool()).unwrap_or(false),
+        schematic: o.get("schematic").and_then(|v| v.as_str()).map(|s| s.to_string()),
     };
     let files = bs_import::MemFiles::default();
     match bs_import::import(name, bytes, &files, &opts) {

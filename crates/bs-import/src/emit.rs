@@ -63,11 +63,13 @@ pub struct Options {
     pub add_supplies: bool,
     /// Write one flat document (instance prefixes, labels only) instead of embedded sheets.
     pub flat: bool,
+    /// EasyEDA projects with several schematics: the one to import (name or uuid); default the largest.
+    pub schematic: Option<String>,
 }
 
 impl Default for Options {
     fn default() -> Self {
-        Options { add_supplies: true, flat: false }
+        Options { add_supplies: true, flat: false, schematic: None }
     }
 }
 
