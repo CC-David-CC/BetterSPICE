@@ -16,6 +16,7 @@ pub mod netlist;
 pub mod pinouts;
 pub mod oracle;
 pub mod sexpr;
+pub mod sqlite;
 pub mod symbols;
 pub mod values;
 
