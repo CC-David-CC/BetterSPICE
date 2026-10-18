@@ -804,7 +804,12 @@ impl Engine {
                     );
                 } else {
                     self.node_shunt = 0.0;
-                    return Err(d);
+                    // with the shunt the system is regular: report what failed then (Newton),
+                    // it names the part that really stops the solve
+                    return match r {
+                        Err(d2) if d2.code != codes::E_SINGULAR => Err(d2),
+                        _ => Err(d),
+                    };
                 }
                 r
             }

@@ -171,10 +171,12 @@ fn ldo_i(p: &LdoP, v: &[f64], i: &mut [f64]) {
     i[1] = -s * ip + s * ipd;
     i[2] = -s * iq + s * isnk - s * ipd;
     if p.adj {
-        // LM317: the quiescent current leaves through OUT, iadj out of ADJ
-        i[1] -= s * iq;
-        i[2] = -s * p.iadj;
-        i[1] += s * p.iadj;
+        // LM317: the quiescent current leaves through OUT, iadj out of ADJ. iadj needs ADJ
+        // below IN (an open ADJ pin then floats up toward IN and the output goes to
+        // dropout, instead of a constant current source into a floating node)
+        let iadj = p.iadj * sigmoid((vin - vr) / 0.2);
+        i[1] = -s * ip + s * ipd - s * iq + s * iadj;
+        i[2] = -s * iadj + s * isnk - s * ipd;
     }
     i[3] = 0.0;
     if p.has_pg {
