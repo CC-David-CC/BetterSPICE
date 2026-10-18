@@ -244,7 +244,7 @@ pub fn export_spice(json: &str) -> Result<String, Vec<DiagJson>> {
     #[cfg(feature = "spice-export")]
     {
         let c = bs_engine::load(json).map_err(imp::conv)?;
-        bs_engine::export::to_spice(&c).map_err(imp::conv)
+        Ok(bs_engine::export::to_spice(&c))
     }
     #[cfg(not(feature = "spice-export"))]
     {

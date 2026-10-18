@@ -221,3 +221,23 @@ fn hub_forwards_and_streams_events() {
     assert_eq!(names.iter().filter(|n| **n == "sim.frame").count(), 1, "sim.frame throttled: {names:?}");
     assert!(!names.contains(&"selection.changed"));
 }
+
+/// export-spice -> ngspice .op matches the engine's operating point (needs the exporter and the DLL).
+#[cfg(feature = "spice-export")]
+#[test]
+fn engine_op_matches_ngspice() {
+    if bs_ngspice::find_library().is_none() {
+        eprintln!("skipping: ngspice DLL missing (scripts/fetch-ngspice.ps1)");
+        return;
+    }
+    let json = std::fs::read_to_string(fixture("rc.bsc")).unwrap();
+    let ours = bs_cli::sim::simulate(&json, "op", &json!({})).unwrap();
+    let net = bs_cli::sim::export_spice(&json).unwrap();
+    let ng = bs_cli::ngspice::run_ngspice(&net, Some(".op")).unwrap();
+    let names = ours["net_names"].as_array().unwrap();
+    for (i, n) in names.iter().enumerate().skip(1) {
+        let v = ours["node_v"][i].as_f64().unwrap();
+        let s = ng.get(&format!("V({})", n.as_str().unwrap())).unwrap_or_else(|| panic!("ngspice has no node {n}"));
+        assert!((v - s.values[0]).abs() < 1e-6, "node {n}: engine {v}, ngspice {}", s.values[0]);
+    }
+}

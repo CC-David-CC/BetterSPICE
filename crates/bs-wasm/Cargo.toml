@@ -11,6 +11,8 @@ crate-type = ["cdylib", "rlib"]
 default = ["engine"]
 # Link the real engine. Without it the crate builds an API-compatible stub that throws E_ENGINE_MISSING.
 engine = []
+# Exact step budget in advance() via bs_engine::Live::set_steps_per_ms (turn on once that API is on main).
+live-steps = ["engine"]
 
 [dependencies]
 bs-engine = { path = "../bs-engine" }
