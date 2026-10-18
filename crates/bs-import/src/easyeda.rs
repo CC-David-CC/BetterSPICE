@@ -183,6 +183,10 @@ fn pin_side(rot: i32, crot: i32, mirror: bool) -> char {
     }
 }
 
+fn ls_max_y(comps: &[(String, Vec<Value>)]) -> f64 {
+    comps.iter().map(|(_, c)| c.get(4).map(f).unwrap_or(0.0)).fold(f64::MIN, f64::max).max(0.0)
+}
+
 /// Resolve "={Manufacturer Part}" style references.
 fn resolve(v: &str, attrs: &BTreeMap<String, String>) -> String {
     let t = v.trim();
@@ -263,6 +267,37 @@ pub fn to_ir(p: &Project, file: &str, format: &str, which: Option<usize>) -> Res
         x_off = (maxx + dx + 100.0) as i64;
         ir.meta.entry("pages".into()).or_default().push_str(&format!("{page_name};"));
         let pt = |x: f64, y: f64| -> Pt { (iu(x + dx), iu(-y)) };
+        // drawing: text, rectangles, polylines, circles (page name as a caption)
+        ir.graphics.push((0, Graphic { kind: "text".into(), pts: vec![(iu(minx + dx) as f64, iu(-(ls_max_y(&comps) + 40.0)) as f64)], text: format!("Page: {page_name}"), size: iu(12.0) as f64 }));
+        for l in &ls {
+            let a = l.as_array().cloned().unwrap_or_default();
+            let gpt = |x: f64, y: f64| -> (f64, f64) { (iu(x + dx) as f64, iu(-y) as f64) };
+            let g = match a.first().and_then(|x| x.as_str()) {
+                Some("TEXT") => {
+                    let txt = a.get(5).map(s).unwrap_or_default();
+                    if txt.trim().is_empty() {
+                        None
+                    } else {
+                        Some(Graphic { kind: "text".into(), pts: vec![gpt(a.get(2).map(f).unwrap_or(0.0), a.get(3).map(f).unwrap_or(0.0))], text: txt, size: iu(8.0) as f64 })
+                    }
+                }
+                Some("RECT") => Some(Graphic { kind: "rect".into(), pts: vec![gpt(a.get(2).map(f).unwrap_or(0.0), a.get(3).map(f).unwrap_or(0.0)), gpt(a.get(4).map(f).unwrap_or(0.0), a.get(5).map(f).unwrap_or(0.0))], text: String::new(), size: 0.0 }),
+                Some("CIRCLE") => Some(Graphic { kind: "circle".into(), pts: vec![gpt(a.get(2).map(f).unwrap_or(0.0), a.get(3).map(f).unwrap_or(0.0))], text: String::new(), size: iu(a.get(4).map(f).unwrap_or(0.0)) as f64 }),
+                Some("POLY") => {
+                    let v: Vec<f64> = a.get(2).and_then(|x| x.as_array()).cloned().unwrap_or_default().iter().map(f).collect();
+                    let pts: Vec<(f64, f64)> = v.chunks(2).filter(|c| c.len() == 2).map(|c| gpt(c[0], c[1])).collect();
+                    if pts.len() >= 2 {
+                        Some(Graphic { kind: "polyline".into(), pts, text: String::new(), size: 0.0 })
+                    } else {
+                        None
+                    }
+                }
+                _ => None,
+            };
+            if let Some(g) = g {
+                ir.graphics.push((0, g));
+            }
+        }
         for t in &texts {
             let txt = t.get(5).map(s).unwrap_or_default();
             if !txt.trim().is_empty() && txt.trim_start().starts_with('.') {

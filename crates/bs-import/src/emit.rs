@@ -415,6 +415,41 @@ pub fn build(ir: &Ir, nl: &Netlist, ms: &[Matched], opts: &Options) -> Built {
         docs[b.sheet].sheets.push(ESheet { id: format!("S{}", bi + 1), name: b.name.clone(), file: ir.sheets[b.child].file.clone(), at, size: (br.0 - at.0, br.1 - at.1), pins, child: b.child });
     }
 
+    // ---------------------------------------------------------------- drawing (no electrical meaning)
+    let gf = |q: (f64, f64)| -> Value { json!([(q.0 / g as f64 * 100.0).round() / 100.0, (q.1 / g as f64 * 100.0).round() / 100.0]) };
+    for (sheet, gr) in &ir.graphics {
+        let Some(doc) = docs.get_mut(*sheet) else { continue };
+        let v = match gr.kind.as_str() {
+            "text" => {
+                if gr.text.trim().is_empty() {
+                    continue;
+                }
+                json!({ "kind": "text", "at": gf(gr.pts[0]), "text": gr.text, "size": ((gr.size / g as f64) * 100.0).round() / 100.0 })
+            }
+            "rect" => {
+                let mut o = json!({ "kind": "rect", "at": gf(gr.pts[0]), "to": gf(gr.pts[1]) });
+                if !gr.text.is_empty() {
+                    o["text"] = json!(gr.text);
+                }
+                o
+            }
+            "circle" => json!({ "kind": "circle", "at": gf(gr.pts[0]), "size": ((gr.size / g as f64) * 100.0).round() / 100.0 }),
+            "arc" => json!({ "kind": "arc", "at": gf(gr.pts[0]), "pts": gr.pts.iter().map(|q| gf(*q)).collect::<Vec<_>>(), "to": gf(gr.pts[2]) }),
+            "line" if gr.pts.len() == 2 => json!({ "kind": "line", "at": gf(gr.pts[0]), "to": gf(gr.pts[1]) }),
+            _ => {
+                if gr.pts.len() < 2 {
+                    continue;
+                }
+                let mut o = json!({ "kind": "polyline", "at": gf(gr.pts[0]), "pts": gr.pts.iter().map(|q| gf(*q)).collect::<Vec<_>>() });
+                if !gr.text.is_empty() {
+                    o["text"] = json!(gr.text);
+                }
+                o
+            }
+        };
+        doc.graphics.push(v);
+    }
+
     // ---------------------------------------------------------------- wires, split where anything connects
     for w in &ir.wires {
         let (a, b) = (gp(w.a, g), gp(w.b, g));
