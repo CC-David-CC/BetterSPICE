@@ -501,6 +501,10 @@ impl Thermal {
     pub fn t(&self, x: &[f64]) -> f64 {
         x[self.n]
     }
+    /// Matrix handle of the (T, T) entry.
+    pub fn hnn(&self) -> usize {
+        self.hnn
+    }
 }
 
 // --------------------------------------------------------------------- NPN
