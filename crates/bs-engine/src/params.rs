@@ -48,7 +48,25 @@ pub fn pin_names(kind: &str, variant: Option<&str>) -> Option<&'static [&'static
         "dff" => &["d", "clk", "q", "qn"],
         "counter4" => &["clk", "q0", "q1", "q2", "q3"],
         "pwmgen" => &["ctrl", "out", "gnd"],
-        "ctrl" => &[],
+        "ctrl" | "fsm" | "adc" | "dac" | "subckt" => &[],
+        "sh" => &["in", "ctrl", "out", "gnd"],
+        "vco" => &["ctrl", "out", "gnd"],
+        "pfd" => &["ref", "fb", "up", "dn", "gnd"],
+        "divider" | "filter" | "lut" | "uvlo" => &["in", "out", "gnd"],
+        "pid" => &["in", "sp", "out", "gnd"],
+        "deadtime" => &["in", "outA", "outB", "gnd"],
+        "softstart" => &["en", "out", "gnd"],
+        "ocp" => &["cs", "out", "gnd"],
+        "pwmctl" => &["VIN", "GND", "FB", "COMP", "CS", "GATE", "SS", "EN", "RT", "SW", "BOOT", "HO", "LO"],
+        "gatedrv" => match variant {
+            Some("half_bridge") => &["HIN", "LIN", "VDD", "GND", "HO", "HS", "LO", "VB"],
+            Some("high_boot") | Some("isolated") => &["IN", "VDD", "GND", "HO", "HS", "VB"],
+            _ => &["IN", "VDD", "GND", "OUT"],
+        },
+        "ledctl" => &["VIN", "GND", "CS", "GATE", "DIM"],
+        "chgctl" => &["VIN", "BAT", "GND", "CS", "GATE"],
+        "hbridge" => &["VM", "GND", "IN1", "IN2", "OUT1", "OUT2"],
+        "supervisor" => &["VIN", "GND", "OUT"],
         _ => return None,
     })
 }
@@ -67,6 +85,8 @@ pub fn pin_counts(kind: &str, variant: Option<&str>) -> &'static [usize] {
                 &[3, 5, 7, 8]
             }
         }
+        "pwmctl" => &[9, 13],
+        "gatedrv" if variant == Some("isolated") => &[4, 6],
         _ => match pin_names(kind, variant) {
             Some(n) => match n.len() {
                 1 => &[1],
@@ -74,6 +94,7 @@ pub fn pin_counts(kind: &str, variant: Option<&str>) -> &'static [usize] {
                 3 => &[3],
                 4 => &[4],
                 5 => &[5],
+                6 => &[6],
                 8 => &[8],
                 _ => &[],
             },
@@ -82,8 +103,61 @@ pub fn pin_counts(kind: &str, variant: Option<&str>) -> &'static [usize] {
     }
 }
 
+/// Types whose pin list depends on parameters (inputs/outputs, bits, pinout).
+pub fn dynamic_pins(kind: &str) -> bool {
+    matches!(kind, "ctrl" | "fsm" | "adc" | "dac" | "subckt")
+}
+
+fn int_p(p: &Part, key: &str, d: f64) -> usize {
+    p.num(key, d).round().clamp(0.0, 256.0) as usize
+}
+
+/// Pin names of a part (dynamic types from their params; static types from the table).
+pub fn pin_names_of(p: &Part) -> Option<Vec<String>> {
+    let n = |pre: &str, k: usize| (0..k).map(|i| format!("{pre}{i}")).collect::<Vec<_>>();
+    Some(match p.kind.as_str() {
+        "ctrl" => {
+            let mut v = n("ain", int_p(p, "inputs", 2.0));
+            v.extend(n("out", int_p(p, "outputs", 2.0)));
+            v.push("gnd".into());
+            v
+        }
+        "fsm" => {
+            let mut v = n("in", int_p(p, "inputs", 2.0));
+            v.extend(n("out", int_p(p, "outputs", 2.0)));
+            v.push("gnd".into());
+            v
+        }
+        "adc" => {
+            let mut v = vec!["ain".to_string(), "clk".to_string()];
+            v.extend(n("d", int_p(p, "bits", 8.0)));
+            v.push("gnd".into());
+            v
+        }
+        "dac" => {
+            let mut v = n("d", int_p(p, "bits", 8.0));
+            v.push("out".into());
+            v.push("gnd".into());
+            v
+        }
+        "subckt" => {
+            let po = p.str("pinout").unwrap_or("1:l 2:l 3:r 4:r");
+            po.split_whitespace().map(|t| t.split(':').next().unwrap_or(t).to_string()).collect()
+        }
+        _ => pin_names(&p.kind, p.variant.as_deref())?.iter().take(p.pins.len().max(1)).map(|s| s.to_string()).collect(),
+    })
+}
+
+/// Name of pin `i` of a part ("ain0", "VIN", "2").
+pub fn pin_name_of(p: &Part, i: usize) -> String {
+    if dynamic_pins(&p.kind) {
+        return pin_names_of(p).and_then(|v| v.get(i).cloned()).unwrap_or_else(|| (i + 1).to_string());
+    }
+    pin_name(&p.kind, p.variant.as_deref(), i)
+}
+
 pub fn pin_name(kind: &str, variant: Option<&str>, i: usize) -> String {
-    if kind == "ctrl" {
+    if dynamic_pins(kind) {
         return format!("{i}");
     }
     match pin_names(kind, variant) {
@@ -197,6 +271,33 @@ pub fn specs(kind: &str) -> Vec<Spec> {
         ],
         "not" | "and" | "or" | "nand" | "nor" | "xor" | "dff" | "counter4" => vec![gt0("vdd"), ge0("tpd"), gt0("rout")],
         "pwmgen" => vec![gt0("freq"), any("vramp_lo"), any("vramp_hi"), any("vhi"), gt0("rout"), gt0("tr")],
+        "adc" => vec![range("bits", 1.0, 32.0), ge0("fs"), gt0("vref"), ge0("tconv"), range("osr", 2.0, 1e6), any("vhi"), any("vth"), ge0("hyst"), gt0("rout"), gt0("tr")],
+        "dac" => vec![range("bits", 1.0, 32.0), any("vref"), gt0("tsettle"), any("vth"), ge0("hyst"), gt0("rout")],
+        "sh" => vec![gt0("tacq"), ge0("droop"), gt0("rout"), any("vth"), ge0("hyst")],
+        "vco" => vec![any("f0"), any("kvco"), gt0("fmin"), gt0("fmax"), range("duty", 0.01, 0.99), any("vhi"), gt0("rout"), gt0("tr")],
+        "pfd" | "divider" | "deadtime" | "uvlo" | "softstart" | "ocp" | "fsm" => vec![
+            any("vhi"),
+            any("vth"),
+            ge0("hyst"),
+            gt0("rout"),
+            gt0("tr"),
+            range("n", 1.0, 1e9),
+            ge0("td"),
+            any("von"),
+            any("voff"),
+            ge0("tpd"),
+            any("vset"),
+            gt0("tss"),
+            gt0("tdis"),
+            ge0("tdelay"),
+            gt0("tretry"),
+            ge0("clk"),
+            range("inputs", 0.0, 64.0),
+            range("outputs", 0.0, 64.0),
+        ],
+        "pid" => vec![any("kp"), any("ki"), any("kd"), gt0("fs"), any("out_min"), any("out_max"), gt0("rout"), gt0("tr")],
+        "filter" => vec![gt0("fs"), gt0("rout"), gt0("tr")],
+        "lut" => vec![gt0("rout")],
         "ctrl" => vec![range("inputs", 0.0, 64.0), range("outputs", 0.0, 64.0), gt0("fs"), range("bits", 1.0, 32.0), gt0("vref"), ge0("vhi"), gt0("rout"), gt0("tr")],
         _ => vec![],
     }

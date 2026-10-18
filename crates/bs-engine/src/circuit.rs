@@ -225,7 +225,7 @@ impl Part {
     }
     /// Human name of pin `i`: "R1 pin 1", "Q1 pin b".
     pub fn pin_label(&self, i: usize) -> String {
-        format!("{} pin {}", self.id, crate::params::pin_name(&self.kind, self.variant.as_deref(), i))
+        format!("{} pin {}", self.id, crate::params::pin_name_of(self, i))
     }
 }
 
