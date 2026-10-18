@@ -1,0 +1,28 @@
+{
+  "bsc": 1,
+  "name": "Thermocouple amplifier (type K, ×101)",
+  "category": "Sensors",
+  "description": "A type-K thermocouple makes about 41 µV/°C: VTC stands for 4.1 mV at 100 °C plus 0.2 mV of 50 Hz pickup. The non-inverting amplifier (gain 1 + RF/RG = 101) gives 10 mV/°C, i.e. about 0.41 V; CF rolls the gain off above 16 Hz so the hum is suppressed.",
+  "sim": {"dt":0.00001,"speed":0.02,"vRange":1,"simulate":{"stop":0.2,"maxStep":0.00002}},
+  "parts": [
+    {"id":"VTC","type":"vdc","pins":[[4,6],[4,10]],"p":{"v":0.0041}},
+    {"id":"VN","type":"vsin","pins":[[4,10],[4,14]],"p":{"amp":0.0002,"freq":50}},
+    {"id":"U1","type":"opamp","variant":"3pin","pins":[[12,6],[12,8],[18,7]],"p":{"gain":200000,"gbw":3000000,"slew":13000000,"rail":1.5,"rout":50}},
+    {"id":"RF","type":"res","pins":[[14,11],[18,11]],"p":{"r":100000}},
+    {"id":"CF","type":"cap","pins":[[14,14],[18,14]],"p":{"c":1e-7}},
+    {"id":"RG","type":"res","pins":[[10,13],[10,17]],"p":{"r":1000}},
+    {"id":"GND1","type":"gnd","pins":[[7,18]]}
+  ],
+  "wires": [
+    [4,14,4,18], [4,6,12,6], [12,8,12,11], [12,11,14,11], [18,11,20,11], [12,11,12,14],
+    [12,14,14,14], [18,14,20,14], [20,11,20,14], [20,7,20,11], [18,7,20,7], [20,7,24,7],
+    [10,11,12,11], [10,11,10,13], [10,17,10,18], [4,18,7,18], [7,18,10,18]
+  ],
+  "labels": [
+    {"name":"VOUT","at":[24,7]}
+  ],
+  "probes": [
+    {"label":"Thermocouple","kind":"v","at":[4,6]},
+    {"label":"V out","kind":"v","at":[24,7]}
+  ]
+}

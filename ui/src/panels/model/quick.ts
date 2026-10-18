@@ -1,0 +1,171 @@
+// Quick model: datasheet basics per kind -> device params (docs/ARCHITECTURE.md "Draft parts and model assignment").
+// The real fitter is bs-parts `quick_model(kind, fields)` exposed through bs-wasm; until the WASM package exports it,
+// a local fit with the same rules as docs/BSPART.md §10 is used and labelled as such.
+import { wasmAvailable, loadWasmModule } from '@/engine/wasm';
+import type { BscPart } from '@/engine/types';
+
+export type QuickKind = 'diode' | 'zener' | 'led' | 'bjt' | 'mosfet' | 'opamp' | 'relay' | 'inductor' | 'capacitor' | 'switch' | 'resistor';
+export interface QField { key: string; label: string; unit: string; def: number; help: string }
+
+/** Field keys follow parts/templates/*.json so .bspart values map 1:1; "_at" keys are test conditions. */
+export const QUICK: Record<QuickKind, QField[]> = {
+  diode: [
+    { key: 'vf', label: 'Forward voltage V_F', unit: 'V', def: 1.0, help: 'Electrical Characteristics, "Forward Voltage".' },
+    { key: 'vf_if', label: 'at forward current I_F', unit: 'A', def: 1, help: 'The test current V_F is quoted at.' },
+    { key: 'vrrm', label: 'Breakdown voltage V_BR', unit: 'V', def: 1000, help: 'Maximum Ratings, "Peak Repetitive Reverse Voltage".' },
+    { key: 'ir', label: 'Reverse current I_R', unit: 'A', def: 5e-6, help: 'Leakage at the rated reverse voltage.' },
+    { key: 'cj', label: 'Junction capacitance C_J', unit: 'F', def: 15e-12, help: '"Typical Junction Capacitance", usually at 4 V.' },
+    { key: 'trr', label: 'Reverse recovery t_rr', unit: 's', def: 2e-6, help: '"Reverse Recovery Time"; 0 if not given.' },
+  ],
+  zener: [
+    { key: 'vz', label: 'Zener voltage V_Z', unit: 'V', def: 5.1, help: '"Zener Voltage" at the test current.' },
+    { key: 'vz_iz', label: 'at test current I_Z', unit: 'A', def: 0.049, help: 'I_ZT from the same row.' },
+    { key: 'zzt', label: 'Dynamic impedance Z_Z', unit: 'Ω', def: 7, help: '"Zener Impedance" Z_ZT at I_ZT.' },
+  ],
+  led: [
+    { key: 'vf', label: 'Forward voltage V_F', unit: 'V', def: 2.0, help: '"Forward Voltage" (typ).' },
+    { key: 'vf_if', label: 'at forward current I_F', unit: 'A', def: 0.02, help: 'Usually 20 mA.' },
+    { key: 'rs', label: 'Series resistance', unit: 'Ω', def: 2, help: 'Slope of the I-V curve at high current; 2 Ω if unknown.' },
+  ],
+  bjt: [
+    { key: 'hfe', label: 'Current gain h_FE', unit: '', def: 200, help: '"DC Current Gain" at the stated I_C.' },
+    { key: 'vbe', label: 'V_BE(on)', unit: 'V', def: 0.65, help: '"Base-Emitter On Voltage".' },
+    { key: 'vbe_ic', label: 'at collector current I_C', unit: 'A', def: 0.01, help: 'The test current of V_BE(on).' },
+    { key: 'vce_sat', label: 'V_CE(sat)', unit: 'V', def: 0.2, help: '"Collector-Emitter Saturation Voltage".' },
+    { key: 'ft', label: 'Transition frequency f_T', unit: 'Hz', def: 300e6, help: '"Current-Gain-Bandwidth Product".' },
+  ],
+  mosfet: [
+    { key: 'vgs_th', label: 'Threshold V_GS(th)', unit: 'V', def: 2, help: '"Gate Threshold Voltage" (typ).' },
+    { key: 'rds_on', label: 'R_DS(on)', unit: 'Ω', def: 0.02, help: '"Static Drain-Source On-Resistance".' },
+    { key: 'rds_vgs', label: 'at V_GS', unit: 'V', def: 10, help: 'The gate voltage R_DS(on) is quoted at.' },
+    { key: 'id_max', label: 'I_D max', unit: 'A', def: 30, help: '"Continuous Drain Current" at 25 °C.' },
+    { key: 'ciss', label: 'Input capacitance C_iss', unit: 'F', def: 1.5e-9, help: '"Input Capacitance"; or Q_G / V_GS.' },
+    { key: 'vsd', label: 'Body diode V_SD', unit: 'V', def: 0.9, help: '"Diode Forward Voltage".' },
+  ],
+  opamp: [
+    { key: 'gbw', label: 'Gain-bandwidth', unit: 'Hz', def: 1e6, help: '"Gain Bandwidth Product".' },
+    { key: 'slew', label: 'Slew rate', unit: 'V/s', def: 0.5e6, help: '"Slew Rate"; datasheets give V/µs: 0.5 V/µs = 500k.' },
+    { key: 'vos', label: 'Offset voltage', unit: 'V', def: 2e-3, help: '"Input Offset Voltage" (typ).' },
+    { key: 'vout_swing_headroom', label: 'Output headroom to rails', unit: 'V', def: 1.5, help: 'Supply minus maximum output swing; 0 for rail-to-rail.' },
+    { key: 'iq', label: 'Supply current', unit: 'A', def: 0.5e-3, help: '"Supply Current" per amplifier.' },
+  ],
+  relay: [
+    { key: 'v_coil', label: 'Coil voltage', unit: 'V', def: 5, help: 'Nominal coil voltage.' },
+    { key: 'r_coil', label: 'Coil resistance', unit: 'Ω', def: 125, help: '"Coil Resistance".' },
+    { key: 'v_pickup', label: 'Pick-up voltage', unit: 'V', def: 3.75, help: '"Must Operate Voltage".' },
+    { key: 'v_dropout', label: 'Drop-out voltage', unit: 'V', def: 0.5, help: '"Must Release Voltage".' },
+    { key: 'contact_resistance', label: 'Contact resistance', unit: 'Ω', def: 0.1, help: '"Contact Resistance" (initial).' },
+  ],
+  inductor: [
+    { key: 'inductance', label: 'Inductance', unit: 'H', def: 10e-6, help: 'Nominal inductance.' },
+    { key: 'dcr', label: 'DC resistance', unit: 'Ω', def: 0.05, help: '"DCR" (max).' },
+    { key: 'isat', label: 'Saturation current', unit: 'A', def: 3, help: '"I_sat": current where L drops by the stated percentage.' },
+  ],
+  capacitor: [
+    { key: 'capacitance', label: 'Capacitance', unit: 'F', def: 10e-6, help: 'Nominal capacitance.' },
+    { key: 'esr', label: 'ESR', unit: 'Ω', def: 0.01, help: '"ESR" at 100 kHz.' },
+    { key: 'esl', label: 'ESL', unit: 'H', def: 1e-9, help: '"ESL"; about 1 nH for small ceramics.' },
+  ],
+  switch: [
+    { key: 'ron', label: 'On resistance', unit: 'Ω', def: 0.01, help: 'Contact or channel resistance when closed.' },
+    { key: 'roff', label: 'Off resistance', unit: 'Ω', def: 1e9, help: 'Leakage path when open.' },
+  ],
+  resistor: [
+    { key: 'resistance', label: 'Resistance', unit: 'Ω', def: 1000, help: 'Nominal value.' },
+  ],
+};
+
+export function kindOf(p: Pick<BscPart, 'type' | 'variant' | 'p'>): QuickKind | null {
+  switch (p.type) {
+    case 'diode': return p.variant === 'zener' ? 'zener' : 'diode';
+    case 'led': return 'led';
+    case 'npn': case 'pnp': return 'bjt';
+    case 'nmos': case 'pmos': return 'mosfet';
+    case 'opamp': case 'comparator': return 'opamp';
+    case 'vswitch': return p.variant === 'relay' ? 'relay' : 'switch';
+    case 'relay': return 'relay';
+    case 'ind': return 'inductor';
+    case 'cap': return 'capacitor';
+    case 'switch': return 'switch';
+    case 'res': return 'resistor';
+    default: return null;
+  }
+}
+
+const VT = 0.025852;
+const pos = (v: number | undefined, d: number) => (v !== undefined && isFinite(v) && v > 0 ? v : d);
+
+/** Local fit (BSPART.md §10 rules). */
+export function fitLocal(kind: QuickKind, f: Record<string, number>): Record<string, number> {
+  switch (kind) {
+    case 'diode': {
+      const n = 1.8, vf = pos(f.vf, 1), iF = pos(f.vf_if, 1);
+      return { n, is: iF / (Math.exp(vf / (n * VT)) - 1), bv: pos(f.vrrm, 1000), ibv: pos(f.ir, 5e-6), cj0: f.cj ?? 0, tt: (f.trr ?? 0) / 1.5 };
+    }
+    case 'zener': return { n: 1.5, is: 1e-14, bv: pos(f.vz, 5.1), ibv: pos(f.vz_iz, 0.01), rs: f.zzt ?? 1 };
+    case 'led': { const n = 1.9, vf = pos(f.vf, 2), iF = pos(f.vf_if, 0.02), rs = f.rs ?? 2; return { n, rs, is: iF / (Math.exp((vf - iF * rs) / (n * VT)) - 1) }; }
+    case 'bjt': {
+      const bf = pos(f.hfe, 200), ic = pos(f.vbe_ic, 0.01), vbe = pos(f.vbe, 0.65);
+      return { bf, is: ic / Math.exp(vbe / VT), tf: 1 / (2 * Math.PI * pos(f.ft, 300e6)), ...(f.vce_sat ? { rc: Math.max(0, (f.vce_sat - 0.05) / ic) } : {}) };
+    }
+    case 'mosfet': {
+      const vto = pos(f.vgs_th, 2), vgs = pos(f.rds_vgs, 10), r = pos(f.rds_on, 0.02);
+      return { vto, kp: 1 / (r * Math.max(0.2, vgs - vto)), cgs: f.ciss ?? 0, bodyDiode: 1, ...(f.vsd ? { vsd: f.vsd } : {}) };
+    }
+    case 'opamp': return { gbw: pos(f.gbw, 1e6), slew: pos(f.slew, 5e5), vos: f.vos ?? 0, rail: f.vout_swing_headroom ?? 0, iq: f.iq ?? 1e-3 };
+    case 'relay': return { von: pos(f.v_pickup, 3.75), voff: f.v_dropout ?? 0.5, rcoil: pos(f.r_coil, 125), ron: pos(f.contact_resistance, 0.1), roff: 1e9 };
+    case 'inductor': return { l: pos(f.inductance, 1e-5), dcr: f.dcr ?? 0, isat: f.isat ?? 0 };
+    case 'capacitor': return { c: pos(f.capacitance, 1e-5), esr: f.esr ?? 0, esl: f.esl ?? 0 };
+    case 'switch': return { ron: pos(f.ron, 0.01), roff: pos(f.roff, 1e9) };
+    case 'resistor': return { r: pos(f.resistance, 1000) };
+  }
+}
+
+/** WASM bs-parts quick_model when available, else the local fit. */
+export async function quickModel(kind: QuickKind, f: Record<string, number>): Promise<{ params: Record<string, number>; source: 'wasm' | 'local' }> {
+  if (wasmAvailable()) {
+    try {
+      const m = await loadWasmModule();
+      const fn = m.quickModel ?? m.quick_model;
+      if (typeof fn === 'function') {
+        const r = fn(kind, JSON.stringify(f));
+        const params = typeof r === 'string' ? JSON.parse(r) : r;
+        if (params && typeof params === 'object') return { params: params.params ?? params, source: 'wasm' };
+      }
+    } catch { /* fall back */ }
+  }
+  return { params: fitLocal(kind, f), source: 'local' };
+}
+
+/** Quick keys that are test conditions of another quantity: key -> [quantity, condition]. */
+export const COND: Record<string, [string, string]> = { vf_if: ['vf', 'if'], vz_iz: ['vz', 'iz'], vbe_ic: ['vbe', 'ic'], rds_vgs: ['rds_on', 'vgs'] };
+
+/** Quick fields read back from a .bspart document (typ, else max, else min; conditions from the quantity). */
+export function fieldsFromBspart(j: any, kind: QuickKind): Record<string, number> {
+  const out: Record<string, number> = {};
+  const secs: Record<string, any> = { ...(j?.electrical ?? {}), ...(j?.noise ?? {}) };
+  for (const f of QUICK[kind]) {
+    const c = COND[f.key];
+    if (c) { const v = secs[c[0]]?.conditions?.[c[1]]; if (typeof v === 'number') out[f.key] = v; continue; }
+    const q = secs[f.key];
+    const v = q?.typ ?? q?.max ?? q?.min;
+    if (typeof v === 'number') out[f.key] = v;
+  }
+  return out;
+}
+
+/** .bspart electrical section from quick fields (conditions folded into their quantity). */
+export function bspartElectrical(kind: QuickKind, f: Record<string, number>): Record<string, unknown> {
+  const el: Record<string, any> = {};
+  for (const q of QUICK[kind]) {
+    if (COND[q.key] || f[q.key] === undefined) continue;
+    el[q.key] = { typ: f[q.key], unit: q.unit === 'Ω' ? 'Ohm' : q.unit };
+  }
+  for (const [k, [base, cond]] of Object.entries(COND)) if (f[k] !== undefined && el[base]) el[base].conditions = { [cond]: f[k] };
+  return el;
+}
+
+export const BSPART_KIND: Record<QuickKind, string> = {
+  diode: 'diode.rectifier', zener: 'diode.zener', led: 'diode.led', bjt: 'transistor.npn', mosfet: 'transistor.nmos', opamp: 'analog.opamp',
+  relay: 'electromech.relay', inductor: 'passive.inductor', capacitor: 'passive.capacitor', switch: 'electromech.switch', resistor: 'passive.resistor',
+};

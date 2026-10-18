@@ -1,10 +1,17 @@
-// Fixed-row-height virtualized list: renders only visible rows, fine for 50k+ items.
-import { useLayoutEffect, useRef, useState } from 'preact/hooks';
+// Virtualized list for 50k+ items. Visible rows render in normal flow (natural height, so wrapped text never
+// overlaps the next row) between two spacers sized from estimated row heights.
+import { useLayoutEffect, useMemo, useRef, useState } from 'preact/hooks';
 import type { ComponentChildren } from 'preact';
 
-interface Props<T> { items: T[]; rowHeight: number; render: (item: T, index: number) => ComponentChildren; class?: string; overscan?: number; label?: string }
+interface Props<T> {
+  items: T[];
+  /** estimated height of one row in px (may depend on the item) */
+  rowHeight: number | ((item: T) => number);
+  render: (item: T, index: number) => ComponentChildren;
+  class?: string; overscan?: number; label?: string;
+}
 
-export function VirtualList<T>({ items, rowHeight, render, class: cls = '', overscan = 8, label }: Props<T>) {
+export function VirtualList<T>({ items, rowHeight, render, class: cls = '', overscan = 6, label }: Props<T>) {
   const ref = useRef<HTMLDivElement>(null);
   const [top, setTop] = useState(0);
   const [h, setH] = useState(600);
@@ -16,15 +23,22 @@ export function VirtualList<T>({ items, rowHeight, render, class: cls = '', over
     return () => ro.disconnect();
   }, []);
   useLayoutEffect(() => { if (ref.current) { ref.current.scrollTop = 0; setTop(0); } }, [items]);
-  const first = Math.max(0, Math.floor(top / rowHeight) - overscan);
-  const last = Math.min(items.length, Math.ceil((top + h) / rowHeight) + overscan);
+
+  const prefix = useMemo(() => {
+    const p = new Float64Array(items.length + 1);
+    for (let i = 0; i < items.length; i++) p[i + 1] = p[i] + (typeof rowHeight === 'number' ? rowHeight : rowHeight(items[i]));
+    return p;
+  }, [items, rowHeight]);
+  const find = (y: number) => { let lo = 0, hi = items.length; while (lo < hi) { const m = (lo + hi) >> 1; if (prefix[m + 1] <= y) lo = m + 1; else hi = m; } return lo; };
+  const first = Math.max(0, find(top) - overscan);
+  const last = Math.min(items.length, find(top + h) + overscan + 1);
   const rows: ComponentChildren[] = [];
-  for (let i = first; i < last; i++) {
-    rows.push(<div key={i} class="vrow" style={{ position: 'absolute', left: 0, right: 0, top: `${i * rowHeight}px`, height: `${rowHeight}px` }}>{render(items[i], i)}</div>);
-  }
+  for (let i = first; i < last; i++) rows.push(<div key={i} class="vrow" role="listitem">{render(items[i], i)}</div>);
   return (
     <div ref={ref} class={'vlist ' + cls} role="list" aria-label={label} onScroll={e => setTop((e.currentTarget as HTMLDivElement).scrollTop)}>
-      <div style={{ position: 'relative', height: `${items.length * rowHeight}px` }}>{rows}</div>
+      <div style={{ height: `${prefix[first]}px` }} />
+      {rows}
+      <div style={{ height: `${prefix[items.length] - prefix[last]}px` }} />
     </div>
   );
 }

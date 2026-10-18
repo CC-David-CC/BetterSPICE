@@ -1,0 +1,33 @@
+{
+  "bsc": 1,
+  "name": "SR latch from two NAND gates",
+  "category": "Digital and mixed",
+  "description": "Two cross-coupled NAND gates remember one bit (the Q and QN labels close the loop). A short low pulse on S̄ sets Q high, a short low pulse on R̄ resets it; between the pulses the latch holds its state with both inputs high.",
+  "sim": {"dt":0.000001,"speed":0.02,"vRange":5,"simulate":{"stop":0.1,"maxStep":0.000002}},
+  "parts": [
+    {"id":"U1","type":"nand","pins":[[9,5],[9,7],[15,6]],"p":{"vdd":5,"tpd":0.000001}},
+    {"id":"U2","type":"nand","pins":[[9,15],[9,13],[15,14]],"p":{"vdd":5,"tpd":0.000001}},
+    {"id":"VS","type":"vpulse","pins":[[3,5],[3,9]],"p":{"v1":5,"v2":0,"delay":0.01,"width":0.002,"period":0.05,"rise":0.000001,"fall":0.000001}},
+    {"id":"VR","type":"vpulse","pins":[[3,15],[3,19]],"p":{"v1":5,"v2":0,"delay":0.035,"width":0.002,"period":0.05,"rise":0.000001,"fall":0.000001}},
+    {"id":"GND1","type":"gnd","pins":[[5,11]]},
+    {"id":"GND2","type":"gnd","pins":[[5,21]]}
+  ],
+  "wires": [
+    [15,6,19,6], [15,14,19,14], [7,7,9,7], [7,13,9,13], [3,5,9,5], [3,15,9,15],
+    [3,9,3,11], [3,11,5,11], [3,19,3,21], [3,21,5,21]
+  ],
+  "labels": [
+    {"name":"Q","at":[19,6]},
+    {"name":"QN","at":[19,14]},
+    {"name":"QN","at":[7,7]},
+    {"name":"Q","at":[7,13]},
+    {"name":"SN","at":[3,5]},
+    {"name":"RN","at":[3,15]}
+  ],
+  "probes": [
+    {"label":"S̄","kind":"v","at":[3,5]},
+    {"label":"R̄","kind":"v","at":[3,15]},
+    {"label":"Q","kind":"v","at":[19,6]},
+    {"label":"QN","kind":"v","at":[19,14]}
+  ]
+}

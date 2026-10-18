@@ -1,0 +1,467 @@
+"""BetterSPICE model catalog indexer.
+
+Scans SPICE model folders, finds every .model and .subckt definition and writes a metadata-only catalog
+(paths and metadata, never model text) for the UI library panel:
+
+    ui/public/catalog/models-<kind>[-<n>].json   arrays of entries, each file < 8 MB
+    ui/public/catalog/categories.json            counts per kind / dialect / source / manufacturer + file list
+
+Entry: {id, mpn, kind, manufacturer, dialect, encrypted, pins, file, line, description, source, type}
+  kind     diode/zener/schottky/led/npn/pnp/nmos/pmos/jfet/opamp/comparator/regulator/reference/timer/logic/other
+  dialect  pspice / ltspice / hspice / generic
+  file     path relative to the source root (see "sources" in categories.json); line is 1-based
+  type     the SPICE card: "model:<TYPE>" (D, NPN, VDMOS, ...) or "subckt"
+
+Usage (run with -I because it reads third-party files):
+    python -I tools/model-index/index.py [--out ui/public/catalog] [--source NAME=PATH ...]
+Default sources: the KiCad-Spice-Library and VA-Models clones, library/raw, and the local LTspice library.
+"""
+import argparse
+import hashlib
+import json
+import os
+import re
+import sys
+import time
+from collections import Counter, defaultdict
+
+HERE = os.path.dirname(os.path.abspath(__file__))
+REPO = os.path.normpath(os.path.join(HERE, "..", ".."))
+MAIN = r"."
+DEFAULT_SOURCES = [
+    ("kicad", os.path.join(MAIN, "sources", "models", "KiCad-Spice-Library", "Models")),
+    ("va-models", os.path.join(MAIN, "sources", "models", "VA-Models")),
+    ("raw", os.path.join(MAIN, "library", "raw")),
+    ("ltspice", os.path.join(os.environ.get("LOCALAPPDATA", ""), "LTspice", "lib")),
+]
+
+SPICE_EXT = {".lib", ".mod", ".sub", ".spi", ".cir", ".txt", ".fam", ".model", ".ckt", ".inc", ".sp", ".dio", ".bjt",
+             ".mos", ".jft", ".lb", ".mdl", ".pspice", ".spice", ".ltspice", ".net", ".subckt", ".l", ".m", ".s", ".bead",
+             ".cap", ".ind", ".res", ".sbckt", ".models", ".plb", ".olb_spice", ".prm", ".cmp", ".spx", ".ibs_spice"}
+SKIP_EXT = {".asc", ".asy", ".pdf", ".png", ".jpg", ".gif", ".zip", ".7z", ".exe", ".dll", ".olb", ".dsn", ".kicad_sym",
+            ".lib_sym", ".pdsprj", ".raw", ".html", ".htm", ".md", ".py", ".js", ".json", ".xml", ".csv", ".va", ".vams",
+            ".osdi", ".c", ".h", ".cpp", ".o", ".so", ".log", ".gitignore", ".yml", ".yaml", ".toml"}
+MAX_BYTES = 60 * 1024 * 1024
+MAX_FILE_JSON = 7_500_000
+
+VENDORS = [
+    "Texas Instruments", "Analog Devices", "Linear Technology", "Maxim", "Microchip", "ON Semiconductor", "onsemi",
+    "Fairchild", "Infineon", "International Rectifier", "STMicroelectronics", "NXP", "Philips", "Nexperia", "Vishay",
+    "Diodes Incorporated", "Diodes Inc", "Zetex", "Rohm", "Toshiba", "Renesas", "Intersil", "National Semiconductor",
+    "Burr-Brown", "Motorola", "Siliconix", "Central Semiconductor", "Alpha & Omega", "Alpha and Omega", "Wolfspeed",
+    "Cree", "GaN Systems", "EPC", "Efficient Power Conversion", "Panasonic", "Murata", "TDK", "Wurth", "Würth",
+    "Coilcraft", "Bourns", "Littelfuse", "Microsemi", "IXYS", "Semikron", "Mitsubishi", "Sanken", "Allegro",
+    "Power Integrations", "Monolithic Power", "Richtek", "Torex", "Nichicon", "Kemet", "AVX", "Comchip",
+    "Taiwan Semiconductor", "Micro Commercial", "MCC", "Panjit", "Sharp", "Avago", "Broadcom", "Lite-On", "Everlight",
+    "Osram", "Cypress", "Harris", "RCA", "Signetics", "Raytheon", "Exar", "Elantec", "Semtech", "Apex", "Supertex",
+    "Advanced Linear Devices", "Unitrode", "Siemens", "Hitachi", "NEC", "Sanyo", "Fuji", "Ixys", "Qorvo", "Navitas",
+    "Transphorm", "UnitedSiC", "Genesic", "SemiQ", "Toshiba", "Micrel", "Holtek", "Skyworks", "Silicon Labs",
+]
+VENDOR_ALIASES = {"onsemi": "ON Semiconductor", "Diodes Inc": "Diodes Incorporated", "Würth": "Wurth Elektronik",
+                  "Wurth": "Wurth Elektronik", "Alpha and Omega": "Alpha & Omega", "Ixys": "IXYS",
+                  "Efficient Power Conversion": "EPC", "Burr-Brown": "Texas Instruments (Burr-Brown)",
+                  "National Semiconductor": "Texas Instruments (National)", "Linear Technology": "Analog Devices (Linear Technology)"}
+PATH_VENDORS = {"ti": "Texas Instruments", "wurth-ltspice": "Wurth Elektronik", "wurth-pspice": "Wurth Elektronik",
+                "wurth-qspice": "Wurth Elektronik", "wurth-web-zips": "Wurth Elektronik", "nichicon": "Nichicon",
+                "coilcraft": "Coilcraft", "gh-metacollin-LTspiceInfineonNMOSLibrary": "Infineon"}
+
+MODEL_KIND = {"D": "diode", "NPN": "npn", "PNP": "pnp", "LPNP": "pnp", "NMOS": "nmos", "PMOS": "pmos",
+              "NJF": "jfet", "PJF": "jfet", "NMF": "jfet", "PMF": "jfet"}
+CARD_RE = re.compile(r"^\s*\.(model|subckt|subcircuit)\s+(\S+)(.*)$", re.I)
+ENDS_RE = re.compile(r"^\s*\.ends\b", re.I)
+
+
+# ---------------------------------------------------------------- reading
+def decode(raw):
+    """bytes -> str, handling UTF-16 (BOM or NUL pattern), UTF-8 (BOM), Latin-1. Returns (text, encoding) or (None, why)."""
+    if raw.startswith(b"\xff\xfe") or raw.startswith(b"\xfe\xff"):
+        return raw.decode("utf-16", errors="replace"), "utf-16"
+    sample = raw[:4096]
+    if sample:
+        nul = sample.count(b"\x00")
+        if nul > len(sample) * 0.3:
+            even = sample[0::2].count(b"\x00")
+            odd = sample[1::2].count(b"\x00")
+            if odd > even * 4:
+                return raw.decode("utf-16-le", errors="replace"), "utf-16-le"
+            if even > odd * 4:
+                return raw.decode("utf-16-be", errors="replace"), "utf-16-be"
+            return None, "binary"
+        if nul > 0:
+            return None, "binary"
+    if raw.startswith(b"\xef\xbb\xbf"):
+        return raw[3:].decode("utf-8", errors="replace"), "utf-8-sig"
+    try:
+        return raw.decode("utf-8"), "utf-8"
+    except UnicodeDecodeError:
+        return raw.decode("latin-1"), "latin-1"
+
+
+def logical_lines(text):
+    """Yields (line_no, text) with '+' continuations joined, CR / CRLF normalised."""
+    text = text.replace("\r\n", "\n").replace("\r", "\n")
+    cur, start = None, 0
+    for i, ln in enumerate(text.split("\n"), 1):
+        s = ln.lstrip()
+        if s.startswith("+") and cur is not None:
+            cur += " " + s[1:]
+            continue
+        if cur is not None:
+            yield start, cur
+        cur, start = ln, i
+    if cur is not None:
+        yield start, cur
+
+
+def strip_inline_comment(s):
+    for mark in (";", " $ ", "\t$ "):
+        k = s.find(mark)
+        if k >= 0:
+            s = s[:k]
+    return s
+
+
+# ---------------------------------------------------------------- classification
+def detect_dialect(text, path):
+    low = path.lower().replace("\\", "/")
+    t = text[:200000]
+    score = Counter()
+    if "/ltspice/" in low or "ltspice" in low:
+        score["ltspice"] += 2
+    if "pspice" in low or low.endswith(".fam") or low.endswith(".olb_spice"):
+        score["pspice"] += 2
+    if "hspice" in low:
+        score["hspice"] += 2
+    if re.search(r"\b(Rser|Rpar|Cpar|Lser)\s*=", t, re.I):
+        score["ltspice"] += 3
+    if re.search(r"LTspice", t):
+        score["ltspice"] += 2
+    if re.search(r"\bVDMOS\b", t, re.I):
+        score["ltspice"] += 2
+    if re.search(r"^\s*A\w*\s+(\S+\s+){7}\S*(AND|OR|BUF|INV|XOR|SCHMITT|DFLOP|SRFLOP|VARISTOR|OTA)\b", t, re.I | re.M):
+        score["ltspice"] += 3
+    if re.search(r"\bmfg\s*=", t, re.I):
+        score["ltspice"] += 1
+    if re.search(r"\bPARAMS\s*:", t, re.I):
+        score["pspice"] += 3
+    if re.search(r"\b[EG]\w*\s+.*\bVALUE\s*=", t, re.I):
+        score["pspice"] += 2
+    if re.search(r"\bTABLE\b", t) and re.search(r"^\s*[EG]", t, re.M):
+        score["pspice"] += 1
+    if re.search(r"PSpice|OrCAD|Cadence", t, re.I):
+        score["pspice"] += 2
+    if re.search(r"\bAKO\s*:", t, re.I) or re.search(r"\$CDNENCSTART", t):
+        score["pspice"] += 3
+    if re.search(r"^\s*U\w+\s+(UGATE|UEFF|PINDLY|LOGICEXP|STIM)", t, re.I | re.M):
+        score["pspice"] += 3
+    if re.search(r"HSPICE|\.protect\b|\.unprotect\b", t, re.I):
+        score["hspice"] += 3
+    if re.search(r"=\s*'[^']*'", t):
+        score["hspice"] += 1
+    if re.search(r"^\s*\.lib\s+\S+\s*$", t, re.I | re.M) and re.search(r"^\s*\.endl\b", t, re.I | re.M):
+        score["hspice"] += 2
+    if not score:
+        return "generic"
+    best, val = score.most_common(1)[0]
+    return best if val >= 2 else "generic"
+
+
+ENC_RE = re.compile(r"LTspice Encrypted|\$CDNENCSTART|\.protect\b|Begin Encrypted|ENCRYPTED BLOCK|\*\s*encrypted", re.I)
+
+
+def find_vendor(text_head, path):
+    parts = path.replace("\\", "/").split("/")
+    for i, p in enumerate(parts):
+        if p in PATH_VENDORS:
+            return PATH_VENDORS[p]
+        if p.lower() == "manufacturer" and i + 1 < len(parts):
+            return VENDOR_ALIASES.get(parts[i + 1], parts[i + 1])
+    for v in VENDORS:
+        if v.lower() in path.lower():
+            return VENDOR_ALIASES.get(v, v)
+    head = text_head[:3000]
+    for v in VENDORS:
+        if re.search(r"(?<![A-Za-z])" + re.escape(v) + r"(?![A-Za-z])", head, re.I if len(v) > 4 else 0):
+            return VENDOR_ALIASES.get(v, v)
+    return None
+
+
+SUB_PATTERNS = [
+    ("timer", re.compile(r"(^|[^0-9])(555|556|7555|7556)([^0-9]|$)|TIMER", re.I)),
+    ("reference", re.compile(r"^(TL431|TL432|TLV431|LM4040|LM4041|LM385|LM336|LT1009|LT1004|LT1019|LT1021|LT1236|LT6650|LTC6652|LT1790|ADR\d|REF\d|MAX60\d\d|MAX61\d\d|LM4050|LM4120|LM4140|AD58\d|AD780|ATL431|AZ431|KA431|LMV431)", re.I)),
+    ("comparator", re.compile(r"^(LM393|LM339|LM311|LM2901|LM2903|LM306|LM319|LT101[16]|LT1394|LT1671|LT1719|LT1720|LTC6752|LTC1440|TLV3\d\d\d|TLV7\d\d\d|TL331|TL3016|LMV33\d|LMV76\d|LMV7219|MAX9\d\d\d?|ADCMP\d|AD790|AD8561|AD8611|LM397|LM2903|LMC7211|LMC7221|TLC3702|TLC339|TLC393|NCS2200|MCP65\d\d|MCP654\d)", re.I)),
+    ("regulator", re.compile(r"^(LM317|LM337|LM350|LM338|LM1117|AMS1117|LD1117|LM78|LM79|L78|L79|MC78|MC79|UA78|7[89]\d\d|LM29[34]\d|LP29\d\d|LP38\d\d|LP59\d\d|LT1\d\d\d-?\d?\.?\d?$|LT1083|LT1084|LT1085|LT1086|LT3080|LT3045|LT3042|LT176[1-4]|LT1963|LTC3\d\d\d|LT3\d\d\d|LT8\d\d\d|LTM\d|TPS[5-7]\d\d|TPS6\d\d\d\d|TLV7\d\d|MIC5\d\d\d|MIC29\d\d\d|AP21\d\d|AP7\d\d\d|XC62|RT9\d\d\d|LM25\d\d\d?|LM26\d\d\d?|LM27\d\d\d?|LM5\d\d\d|LM20\d\d\d|MP1\d\d\d|MP2\d\d\d|ADP\d\d\d\d|MAX1\d\d\d|MAX8\d\d\d|NCP\d\d\d\d?|UC384\d|UC284\d|TL494|SG3525|L4960|L5973|L6562|LM2575|LM2576|LM2596|LM2577|MC34063|MC33063)", re.I)),
+    ("logic", re.compile(r"^(74|SN74|54|CD4\d\d\d|HEF4|MC14\d\d\d|4\d\d\d[A-Z]*$|NC7|TC74|74LVC|74HC|74AC|74LS|SN54)", re.I)),
+    ("opamp", re.compile(r"^(LM\d|TL0\d\d|TL07|TL08|TLC\d|TLV\d|TLE\d|OP\d|OPA\d|AD8\d|AD7\d\d|AD5\d\d|AD6\d\d|ADA4|LT1\d\d\d|LT6\d\d\d|LTC1\d\d\d|LTC2\d\d\d|LTC6\d\d\d|MCP6\d|MCP60|NE55\d\d|NE53\d\d|SE5534|LF\d|CA3\d\d\d|UA7\d\d|uA7\d\d|MC33\d\d\d|MC34\d\d\d|MC14\d\d|THS\d|LMV\d|LMC\d|LMP\d|LME\d|NJM\d|RC4\d\d\d|ALD\d|AD82\d|OPA|INA\d|AMP\d|MAX4\d\d\d?|MAX9[0-9]\d\d|TS9\d\d|TSV\d|TS27|LMH\d|EL\d\d\d\d|HA\d\d\d\d|CLC\d|LH0\d\d)", re.I)),
+]
+MOSFET_NAME = re.compile(r"^(IPP|IPB|IPD|IPA|IPW|IPI|IPT|IPZ|IPL|IPN|ISC|ISZ|BSC|BSZ|BSS|BSP|BSD|BSO|BSF|IRF|IRL|IRFB|IRFP|IRFS|IRFR|IRFU|IRLR|IRLB|SPP|SPB|SPA|SPD|SPW|SPI|STP|STB|STD|STF|STW|STL|STH|FDP|FDS|FDD|FDB|FDN|FDC|FDMS|FDMC|FQP|FQD|FQA|AO\d|AON|AOD|AOT|SI\d|SIR|SIS|SIA|SQ[JSDM]|NTD|NTB|NTMFS|NVD|NVMFS|DMN|DMP|DMG|CSD|TK\d|TPH|TPN|TPC|TPW|EPC|GS6|IGT|IGO|IGLD|SCT|C2M|C3M|UJ\d|NVH|NTH|IXF|IXT|PSMN|BUK|PMV|PMN|2N7|NX\d)", re.I)
+PCH_NAME = re.compile(r"(\dP\d|^IRF9|^IRFR9|^IRFU9|^IRLML6402|^IRLML2244|^BSS84|^BSS83P|^DMP|^AO\d\d0[1-9]$|^AO34|^FDN3\d\dP|^FDS\d+P|^NTR41|^SI\d+\w*DS?P|P-?CH|PMOS|^SQ\w+EP)", re.I)
+TVS_NAME = re.compile(r"^(SMAJ|SMBJ|SMCJ|SMDJ|P4SMA|P6SMB|P6KE|1\.5KE|1\.5SMC|BZW|BZT|SA\d|SMF\d|TPSM|ESD\d|PESD|TVS|5KP|15KP|SMLJ|LCE|TPD\d)", re.I)
+SUB_BY_PINNAMES = [
+    ("nmos", {"d", "g", "s"}), ("npn", {"c", "b", "e"}),
+]
+
+
+def classify_model(mtype, name, params):
+    t = mtype.upper()
+    if t == "VDMOS":
+        return "pmos" if re.search(r"\bpchan\b", params, re.I) else "nmos"
+    if t == "D":
+        m = re.search(r"\btype\s*=\s*\"?(\w+)", params, re.I)
+        typ = m.group(1).lower() if m else ""
+        if typ in ("zener",):
+            return "zener"
+        if typ in ("schottky",):
+            return "schottky"
+        if typ in ("led",):
+            return "led"
+        n = name.upper()
+        if re.match(r"(LED|L-|LTST|LTL|SML|HLMP|KP-|KA-|WP\d|NSPW|NSSM|QTLP|LXHL|LUXEON|CREE|XPE|XRE|LW|LR|LY|LG|LS|LB)", n) or "LED" in n:
+            return "led"
+        if re.match(r"(BZX|BZT|BZV|BZD|1N47\d\d|1N52\d\d|1N53\d\d|1N59\d\d|1N46\d\d|1N7\d\d$|1N9\d\d|MMSZ|MMBZ|ZMM|ZPD|DZ\d|BZY|BZW|PLVA|UDZ|EDZ|TZM|ZM\d|SMAJ|SMBJ|SMCJ|P6KE|1\.5KE|P4SMA|SA\d|SMF\d|ESD\d|TVS|PESD|SMDJ|TPSM)", n):
+            return "zener"
+        if re.match(r"(BAT|BAS[1-9]?[0-9]?[- ]?[0-9]*S|SS\d|1N58\d\d|1N57\d\d|1N6263|SB\d|SR\d|MBR|MBRS|SK\d|STPS|PMEG|RB\d|BAT\d|CUS\d|SBR|B\d\d0|SBRT|NSR|DSS|RSX|10BQ|30BQ|40BQ|VS-\d|SL\d\d|PDS|DFLS|CDBA|CMS\d|CRS\d|SDM|BYS|SD\d)", n):
+            return "schottky"
+        bv = re.search(r"\bbv\s*=\s*([\d.]+)", params, re.I)
+        ibv = re.search(r"\bibv\s*=\s*([\d.eE+-]+)", params, re.I)
+        if bv and ibv:
+            try:
+                if float(bv.group(1)) < 200 and float(ibv.group(1).rstrip("munpfkMgG")) > 0:
+                    if re.search(r"\b(nbv|ibvl|nbvl|izt|tbv1)\s*=", params, re.I) or float(bv.group(1)) < 60:
+                        return "zener"
+            except ValueError:
+                pass
+        return "diode"
+    if t in MODEL_KIND:
+        return MODEL_KIND[t]
+    return None  # R, C, L, SW, CORE, ... not catalogued as devices
+
+
+def classify_subckt(name, pins, inner_kinds, header):
+    n = name.upper()
+    for kind, rx in SUB_PATTERNS:
+        if rx.search(n):
+            if kind == "opamp" and len(pins) < 3:
+                continue
+            return kind
+    h = header.lower()
+    for word, kind in (("comparator", "comparator"), ("operational amplifier", "opamp"), ("op amp", "opamp"),
+                       ("opamp", "opamp"), ("voltage reference", "reference"), ("shunt regulator", "reference"),
+                       ("regulator", "regulator"), ("timer", "timer"), ("mosfet", None), ("igbt", "other")):
+        if word in h:
+            if kind:
+                return kind
+            break
+    if inner_kinds:
+        prio = ["nmos", "pmos", "npn", "pnp", "jfet", "zener", "schottky", "led", "diode"]
+        for k in prio:
+            if k in inner_kinds and (len(pins) <= 4 or k in ("nmos", "pmos")):
+                if len(pins) <= 5:
+                    return k
+    if len(pins) in (3, 4, 5) and MOSFET_NAME.search(n):
+        return "pmos" if PCH_NAME.search(n) else "nmos"
+    if len(pins) == 2 and TVS_NAME.search(n):
+        return "zener"
+    lp = [p.lower() for p in pins]
+    if len(pins) in (3, 4) and set(lp[:3]) >= {"d", "g", "s"}:
+        return "nmos" if not re.search(r"(^|\W)P(CH|-CH|MOS)|^IRF9|^SI\d\d\d\dDS?P|^AO\d\d0[1-9]|^FDN3[0-9][0-9]P|^BSS84|^DMP|^NTR4101", n) else "pmos"
+    if len(pins) == 5 and ("out" in lp or "vout" in lp) and any(x in lp for x in ("in+", "inp", "+in", "non", "ninv", "vp", "1", "3")):
+        return "opamp"
+    return "other"
+
+
+# ---------------------------------------------------------------- scanning
+def scan_file(src_name, root, path, out, stats):
+    rel = os.path.relpath(path, root).replace("\\", "/")
+    try:
+        size = os.path.getsize(path)
+        if size > MAX_BYTES or size == 0:
+            stats["skipped_size"] += 1
+            return
+        with open(path, "rb") as fh:
+            raw = fh.read()
+    except OSError:
+        stats["unreadable"] += 1
+        return
+    text, enc = decode(raw)
+    if text is None:
+        stats["binary"] += 1
+        return
+    if ".model" not in text.lower() and ".subckt" not in text.lower() and ".subcircuit" not in text.lower():
+        return
+    stats["files"] += 1
+    stats["enc_" + enc] += 1
+    dialect = detect_dialect(text, path)
+    file_encrypted = bool(ENC_RE.search(text[:20000]))
+    vendor_file = find_vendor(text[:4000], rel if src_name != "kicad" else rel)
+    last_comment = ""
+    header_lines = []
+    stack = []  # open subckts: dict
+    lines = list(logical_lines(text))
+    for ln, s in lines:
+        st = s.strip()
+        if not st:
+            continue
+        if st.startswith("*") or st.startswith("$") or st.startswith(";") or st.startswith("//"):
+            c = st.lstrip("*$;/ ").strip()
+            if c and not set(c) <= set("-=*#_~ "):
+                last_comment = c
+                if len(header_lines) < 25 and not stack:
+                    header_lines.append(c)
+            if stack and ENC_RE.search(st):
+                stack[-1]["encrypted"] = True
+            continue
+        m = CARD_RE.match(strip_inline_comment(st))
+        if m:
+            card, name, rest = m.group(1).lower(), m.group(2), m.group(3)
+            if card == "model":
+                mm = re.match(r"\s*\(?\s*([A-Za-z]+)\s*(.*)$", rest)
+                if mm:
+                    mtype, params = mm.group(1), mm.group(2)
+                    # LTspice "ako:" form, PSpice "AKO:" form
+                    if mtype.lower() == "ako":
+                        mtype = "AKO"
+                    kind = classify_model(mtype, name, params)
+                    if stack:
+                        stack[-1]["inner"].add(kind) if kind else None
+                        continue
+                    if kind is None:
+                        stats["models_ignored"] += 1
+                        continue
+                    mfg = re.search(r"\bmfg\s*=\s*\"?([^\"\s)]+(?:\s+[A-Z][\w&.]*)*)\"?", params, re.I)
+                    vendor = (VENDOR_ALIASES.get(mfg.group(1).strip(), mfg.group(1).strip()) if mfg else None) or vendor_file
+                    out.append(entry(src_name, rel, ln, name, kind, vendor, dialect, file_encrypted, [], last_comment,
+                                     "model:" + mtype.upper()))
+            else:
+                toks = rest.split()
+                pins = []
+                for tok in toks:
+                    tl = tok.lower()
+                    if "=" in tok or tl.startswith("params:") or tl in ("params", "optional:", "text:"):
+                        break
+                    pins.append(tok)
+                stack.append({"name": name, "pins": pins, "line": ln, "inner": set(), "comment": last_comment,
+                              "encrypted": False})
+            last_comment = ""
+            continue
+        if ENDS_RE.match(st):
+            if stack:
+                sc = stack.pop()
+                if not stack:
+                    header = " ".join(header_lines) + " " + sc["comment"]
+                    kind = classify_subckt(sc["name"], sc["pins"], sc["inner"], header)
+                    out.append(entry(src_name, rel, sc["line"], sc["name"], kind, vendor_file, dialect,
+                                     file_encrypted or sc["encrypted"], sc["pins"], sc["comment"], "subckt"))
+            continue
+        if stack and not stack[-1]["encrypted"] and len(st) > 60 and re.fullmatch(r"[0-9A-Fa-f ]+", st):
+            stack[-1]["encrypted"] = True  # hex payload = encrypted body
+    for sc in stack:  # unterminated subckts (common in encrypted files)
+        header = " ".join(header_lines) + " " + sc["comment"]
+        kind = classify_subckt(sc["name"], sc["pins"], sc["inner"], header)
+        out.append(entry(src_name, rel, sc["line"], sc["name"], kind, vendor_file, dialect, True if file_encrypted else sc["encrypted"],
+                         sc["pins"], sc["comment"], "subckt"))
+
+
+def entry(src, rel, line, name, kind, vendor, dialect, encrypted, pins, comment, typ):
+    eid = hashlib.sha1(f"{src}/{rel}#{name}@{line}".encode("utf-8", "replace")).hexdigest()[:16]
+    desc = re.sub(r"\s+", " ", comment or "").strip()
+    if len(desc) > 140:
+        desc = desc[:137] + "..."
+    return {"id": eid, "mpn": name, "kind": kind, "manufacturer": vendor, "dialect": dialect, "encrypted": encrypted,
+            "pins": pins, "file": rel, "line": line, "description": desc, "source": src, "type": typ}
+
+
+SKIP_DIRS = {"node_modules", "__pycache__", "memory_test", "examples", "testcases", "tests", "test"}
+
+
+def walk(root):
+    for dp, dns, fns in os.walk(root):
+        dns[:] = [d for d in dns if not d.startswith(".") and d not in SKIP_DIRS]
+        for fn in fns:
+            ext = os.path.splitext(fn)[1].lower()
+            if ext in SKIP_EXT:
+                continue
+            if ext in SPICE_EXT or ext == "" or (os.path.basename(dp) == "cmp" and fn.startswith("standard.")):
+                yield os.path.join(dp, fn)
+
+
+def main():
+    ap = argparse.ArgumentParser()
+    ap.add_argument("--out", default=os.path.join(REPO, "ui", "public", "catalog"))
+    ap.add_argument("--source", action="append", default=[], help="NAME=PATH (replaces the defaults)")
+    a = ap.parse_args()
+    sources = [tuple(s.split("=", 1)) for s in a.source] if a.source else DEFAULT_SOURCES
+    t0 = time.time()
+    entries = []
+    stats = Counter()
+    used_sources = {}
+    for name, root in sources:
+        if not root or not os.path.isdir(root):
+            print(f"source {name}: {root} not found, skipped")
+            continue
+        used_sources[name] = root
+        n0 = len(entries)
+        for path in walk(root):
+            try:
+                scan_file(name, root, path, entries, stats)
+            except Exception as e:  # keep going; report
+                stats["errors"] += 1
+                print(f"  error in {path}: {e}", file=sys.stderr)
+        print(f"source {name}: {len(entries) - n0} definitions")
+    # unique ids
+    seen = Counter()
+    for e in entries:
+        seen[e["id"]] += 1
+        if seen[e["id"]] > 1:
+            e["id"] += f"-{seen[e['id']]}"
+    os.makedirs(a.out, exist_ok=True)
+    for fn in os.listdir(a.out):
+        if fn.startswith("models") and fn.endswith(".json"):
+            os.remove(os.path.join(a.out, fn))
+    by_kind = defaultdict(list)
+    for e in entries:
+        by_kind[e["kind"]].append(e)
+    files = {}
+    for kind, items in sorted(by_kind.items()):
+        items.sort(key=lambda e: (e["mpn"].lower(), e["source"], e["file"]))
+        chunks, cur, size = [], [], 2
+        for e in items:
+            s = len(json.dumps(e, ensure_ascii=False, separators=(",", ":")).encode("utf-8")) + 1
+            if cur and size + s > MAX_FILE_JSON:
+                chunks.append(cur)
+                cur, size = [], 2
+            cur.append(e)
+            size += s
+        if cur:
+            chunks.append(cur)
+        names = []
+        for i, ch in enumerate(chunks):
+            fn = f"models-{kind}.json" if len(chunks) == 1 else f"models-{kind}-{i + 1}.json"
+            with open(os.path.join(a.out, fn), "w", encoding="utf-8", newline="\n") as fh:
+                json.dump(ch, fh, ensure_ascii=False, separators=(",", ":"))
+            names.append(fn)
+        files[kind] = names
+    cats = {
+        "generated": time.strftime("%Y-%m-%dT%H:%M:%SZ", time.gmtime()),
+        "total": len(entries),
+        "kinds": dict(Counter(e["kind"] for e in entries).most_common()),
+        "dialects": dict(Counter(e["dialect"] for e in entries).most_common()),
+        "sources": {k: {"count": sum(1 for e in entries if e["source"] == k), "root": v} for k, v in used_sources.items()},
+        "encrypted": sum(1 for e in entries if e["encrypted"]),
+        "manufacturers": dict(Counter(e["manufacturer"] or "unknown" for e in entries).most_common(80)),
+        "by_kind_dialect": {k: dict(Counter(e["dialect"] for e in v)) for k, v in sorted(by_kind.items())},
+        "files": files,
+        "fields": ["id", "mpn", "kind", "manufacturer", "dialect", "encrypted", "pins", "file", "line", "description", "source", "type"],
+        "scan": {k: v for k, v in sorted(stats.items())},
+    }
+    with open(os.path.join(a.out, "categories.json"), "w", encoding="utf-8", newline="\n") as fh:
+        json.dump(cats, fh, ensure_ascii=False, indent=1)
+    print(f"\n{len(entries)} definitions from {stats['files']} files in {time.time() - t0:.1f}s")
+    print("kinds:    " + ", ".join(f"{k} {v}" for k, v in cats["kinds"].items()))
+    print("dialects: " + ", ".join(f"{k} {v}" for k, v in cats["dialects"].items()))
+    print(f"encrypted: {cats['encrypted']}; files: " + ", ".join(sum(files.values(), [])))
+    print("scan: " + ", ".join(f"{k} {v}" for k, v in cats["scan"].items()))
+
+
+if __name__ == "__main__":
+    main()

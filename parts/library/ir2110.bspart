@@ -1,0 +1,115 @@
+{
+  "bspart": "1.0",
+  "kind": "driver.gate",
+  "identity": {
+    "mpn": "IR2110",
+    "manufacturer": "Infineon (International Rectifier)",
+    "family": "IR2110",
+    "variant": "half_bridge",
+    "description": "500 V high- and low-side driver, 2 A source / sink",
+    "aliases": ["IR2110PBF", "IR2113"]
+  },
+  "package": {
+    "name": "PDIP-14",
+    "mounting": "tht",
+    "pins": [
+      {
+        "number": "1",
+        "name": "LO",
+        "function": "lo"
+      },
+      {
+        "number": "2",
+        "name": "COM",
+        "function": "gnd"
+      },
+      {
+        "number": "3",
+        "name": "VCC",
+        "function": "vdd"
+      },
+      {
+        "number": "4",
+        "name": "NC",
+        "function": "nc"
+      },
+      {
+        "number": "5",
+        "name": "VS",
+        "function": "hs"
+      },
+      {
+        "number": "6",
+        "name": "VB",
+        "function": "vb"
+      },
+      {
+        "number": "7",
+        "name": "HO",
+        "function": "ho"
+      },
+      {
+        "number": "8",
+        "name": "NC",
+        "function": "nc"
+      },
+      {
+        "number": "9",
+        "name": "VDD",
+        "function": "other"
+      },
+      {
+        "number": "10",
+        "name": "HIN",
+        "function": "hin"
+      },
+      {
+        "number": "11",
+        "name": "SD",
+        "function": "other"
+      },
+      {
+        "number": "12",
+        "name": "LIN",
+        "function": "lin"
+      },
+      {
+        "number": "13",
+        "name": "VSS",
+        "function": "other"
+      },
+      {
+        "number": "14",
+        "name": "NC",
+        "function": "nc"
+      }
+    ],
+    "fields": {
+      "pin_count": { "typ": 14, "unit": "" }
+    }
+  },
+  "electrical": {
+    "vdd": { "min": 10, "max": 20, "unit": "V" },
+    "vdd_uvlo": { "min": 7.6, "typ": 8.6, "max": 9.6, "unit": "V" },
+    "src_a": { "min": 2.0, "typ": 2.5, "unit": "A", "unverified": true },
+    "snk_a": { "min": 2.0, "typ": 2.5, "unit": "A", "unverified": true },
+    "tpd": { "typ": 1.2e-07, "max": 1.5e-07, "unit": "s", "note": "turn-on 120 ns, turn-off 94 ns typ" },
+    "t_rise": { "typ": 2.5e-08, "max": 3.5e-08, "unit": "s" },
+    "t_fall": { "typ": 1.7e-08, "max": 2.5e-08, "unit": "s" },
+    "deadtime": { "typ": 0, "unit": "s", "note": "no built-in dead time: HIN and LIN pass straight through" },
+    "delay_match": { "max": 1e-08, "unit": "s" },
+    "vb_max": { "max": 500, "unit": "V" },
+    "iq": { "typ": 0.000125, "max": 0.00023, "unit": "A", "unverified": true }
+  },
+  "thermal": {
+    "tj_max": { "max": 150, "unit": "C" }
+  },
+  "provenance": {
+    "author": "BetterSPICE AG5 (from published datasheet values)",
+    "created": "2026-10-18T06:00:00Z",
+    "tool": "parts/library/_src/build_library.py",
+    "datasheet": {
+      "url": "https://www.infineon.com/dgdl/ir2110.pdf"
+    }
+  }
+}

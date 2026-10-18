@@ -4,6 +4,7 @@ import { Fragment } from 'preact';
 import { useEffect, useMemo } from 'preact/hooks';
 import { closeDialog, showToast, logActivity } from '@/state/ui';
 import { downloadText } from '@/shell/files';
+import * as D from '@/agent/desktop';
 import { eng, parseEng } from '@/shell/format';
 import { templates, loadTemplates, sectionOf, type Template, type TField } from './templates';
 import { wiz, patch, setValue, resetWizard, STEPS, type PinRow } from './state';
@@ -150,13 +151,25 @@ function StepModel({ t }: { t: Template }) {
   </>;
 }
 
+async function savePart(name: string, json: string) {
+  try {
+    if (D.isDesktop()) {
+      const path = await D.saveFile(json + '\n', null, name, [{ name: 'BetterSPICE part', extensions: ['bspart'] }]);
+      if (!path) return;
+      logActivity('user', `Saved part ${path}`); showToast(`Saved ${path.split(/[\\/]/).pop()}`);
+      return;
+    }
+    downloadText(name, json + '\n'); logActivity('user', `Saved part ${name}`); showToast(`Saved ${name}`);
+  } catch (e) { showToast(`Could not save ${name}: ${e instanceof Error ? e.message : String(e)}`); }
+}
+
 function StepSave({ json, name, errors }: { json: string; name: string; errors: number }) {
   return (
     <div class="fgrp"><h4>Save</h4>
       <p class="wiz-p">The part is written as <b>{name}</b> (BetterSPICE part standard 1.0). Put it in <b>parts/library/</b> or next to your circuit; the library picks it up on the next start.</p>
       {errors > 0 ? <p class="wiz-p badtxt">{errors} check(s) still fail. You can save a draft, but it will not validate until they are fixed.</p> : <p class="wiz-p">All required fields are filled and every check passes.</p>}
       <div class="save-row">
-        <button class="btn2 pri" onClick={() => { downloadText(name, json + '\n'); logActivity('user', `Saved part ${name}`); showToast(`Saved ${name}`); }}>Download {name}</button>
+        <button class="btn2 pri" onClick={() => savePart(name, json)}>{D.isDesktop() ? 'Save' : 'Download'} {name}</button>
         <button class="btn2" onClick={() => { navigator.clipboard?.writeText(json).then(() => showToast('Copied JSON')).catch(() => showToast('Clipboard not available')); }}>Copy JSON</button>
         <button class="btn2" onClick={() => { if (confirm('Clear every field and start a new part?')) resetWizard(); }}>Start over</button>
       </div>
@@ -264,7 +277,7 @@ export function PartWizard() {
           <button class="btn2" disabled={st.step === 0} onClick={() => go(st.step - 1)}>Back</button>
           {st.step >= 2 && st.step < 6 && <button class="btn2" onClick={() => go(st.step + 1)}>Skip optional</button>}
           {st.step < 6 ? <button class="btn2 pri" disabled={!canNext} onClick={() => go(st.step + 1)}>Next: {STEPS[st.step + 1].toLowerCase()}</button>
-            : <button class="btn2 pri" onClick={() => { downloadText(name, json + '\n'); showToast(`Saved ${name}`); }}>Save {name}</button>}
+            : <button class="btn2 pri" onClick={() => savePart(name, json)}>Save {name}</button>}
         </div>
       </div>
     </div>

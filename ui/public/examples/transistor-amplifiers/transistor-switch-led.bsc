@@ -1,0 +1,26 @@
+{
+  "bsc": 1,
+  "name": "Transistor as a switch (saturated NPN)",
+  "category": "Transistor amplifiers",
+  "description": "A 3.3 V logic signal drives Q1 hard into saturation through RB (I_B ≈ 0.5 mA, ten times more than needed for 20 mA), so V_CE drops to about 0.1 V and the LED gets the full supply. The base never sees more than one V_BE.",
+  "sim": {"dt":0.000001,"speed":0.5,"vRange":12,"simulate":{"stop":2,"maxStep":0.000001}},
+  "parts": [
+    {"id":"VCC","type":"vdc","pins":[[2,8],[2,12]],"p":{"v":12}},
+    {"id":"RC","type":"res","pins":[[18,2],[18,5]],"p":{"r":470}},
+    {"id":"D1","type":"led","pins":[[18,5],[18,8]],"p":{"color":"green"}},
+    {"id":"Q1","type":"npn","pins":[[18,8],[15,10],[18,12]],"p":{"is":6.734e-15,"bf":200,"br":0.7371,"vaf":74,"cje":4.5e-12,"cjc":3.6e-12}},
+    {"id":"V1","type":"vpulse","pins":[[8,12],[8,16]],"p":{"v1":0,"v2":3.3,"width":0.5,"period":1,"rise":0.001,"fall":0.001}},
+    {"id":"RB","type":"res","pins":[[10,10],[14,10]],"p":{"r":5600}},
+    {"id":"GND1","type":"gnd","pins":[[12,18]]}
+  ],
+  "wires": [
+    [2,2,18,2], [2,2,2,8], [2,12,2,18], [8,10,8,12], [8,16,8,18], [8,10,10,10],
+    [14,10,15,10], [18,12,18,18], [2,18,8,18], [8,18,12,18], [12,18,18,18]
+  ],
+  "probes": [
+    {"label":"V in","kind":"v","at":[8,10]},
+    {"label":"V CE","kind":"v","at":[18,8]},
+    {"label":"I LED","kind":"i","part":"D1"},
+    {"label":"I base","kind":"i","part":"RB"}
+  ]
+}

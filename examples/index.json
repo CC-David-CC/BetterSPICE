@@ -406,6 +406,160 @@
     "file": "oscillators/ring-oscillator.bsc"
   },
   {
+    "category": "Transistor amplifiers",
+    "slug": "common-emitter",
+    "name": "Common-emitter amplifier (2N3904)",
+    "description": "R1/R2 bias the base at 2.1 V, RE sets about 1.4 mA, and CE bypasses RE for AC, so the gain is about −RC‖RL / r_e ≈ −150. A 10 mV input comes out inverted at about 1.5 V; remove CE and the gain drops to RC/RE ≈ 4.7.",
+    "file": "transistor-amplifiers/common-emitter.bsc"
+  },
+  {
+    "category": "Transistor amplifiers",
+    "slug": "emitter-follower",
+    "name": "Emitter follower (common collector)",
+    "description": "The emitter follows the base one V_BE lower with a gain just under 1, but the source now only supplies the base current: the 1 kΩ load is driven from a 47 kΩ-impedance source with almost no loss.",
+    "file": "transistor-amplifiers/emitter-follower.bsc"
+  },
+  {
+    "category": "Transistor amplifiers",
+    "slug": "differential-pair",
+    "name": "Long-tailed differential pair",
+    "description": "Q1 and Q2 share the 1 mA tail current set by RT. A 20 mV difference between the bases steers current from one collector to the other: each collector swings by about ±1 V around 7 V, in opposite directions (gain ≈ g_m·RC/2 ≈ 95). Common-mode signals barely move the outputs.",
+    "file": "transistor-amplifiers/differential-pair.bsc"
+  },
+  {
+    "category": "Transistor amplifiers",
+    "slug": "current-mirror",
+    "name": "BJT current mirror",
+    "description": "Q1 is diode-connected: R1 sets about 1.1 mA through it, and Q2, with the same V_BE, copies that current into its collector. Sweep the load voltage V2 from 1 V to 11 V: I out stays near 1.1 mA (rising slightly with the Early effect) until Q2 saturates.",
+    "file": "transistor-amplifiers/current-mirror.bsc"
+  },
+  {
+    "category": "Transistor amplifiers",
+    "slug": "class-ab-push-pull",
+    "name": "Class-AB push-pull output stage",
+    "description": "Q1 sources and Q2 sinks current into the 8 Ω load. D1 and D2 hold the bases about 1.2 V apart so both transistors conduct a little at zero crossing: no crossover notch. Short D1 and D2 to see class-B crossover distortion appear.",
+    "file": "transistor-amplifiers/class-ab-push-pull.bsc"
+  },
+  {
+    "category": "Transistor amplifiers",
+    "slug": "mosfet-common-source",
+    "name": "MOSFET common-source amplifier",
+    "description": "RG1/RG2 bias the gate at 2.4 V, just above threshold, so a 50 mV gate signal modulates the drain current and the 4.7 kΩ drain resistor turns it into a larger, inverted output. The gate draws no DC current, so the bias resistors can be large.",
+    "file": "transistor-amplifiers/mosfet-common-source.bsc"
+  },
+  {
+    "category": "Transistor amplifiers",
+    "slug": "jfet-source-follower",
+    "name": "JFET source follower (high-impedance buffer)",
+    "description": "The JFET gate draws practically nothing, so a source with 1 MΩ output impedance is buffered without loss. RS self-biases the JFET; the output follows the input with a gain of about 0.8 and a DC shift of about +1.4 V.",
+    "file": "transistor-amplifiers/jfet-source-follower.bsc"
+  },
+  {
+    "category": "Transistor amplifiers",
+    "slug": "transistor-switch-led",
+    "name": "Transistor as a switch (saturated NPN)",
+    "description": "A 3.3 V logic signal drives Q1 hard into saturation through RB (I_B ≈ 0.5 mA, ten times more than needed for 20 mA), so V_CE drops to about 0.1 V and the LED gets the full supply. The base never sees more than one V_BE.",
+    "file": "transistor-amplifiers/transistor-switch-led.bsc"
+  },
+  {
+    "category": "Transistor amplifiers",
+    "slug": "cascode-amplifier",
+    "name": "Cascode amplifier",
+    "description": "Q1 (common emitter) drives Q2 (common base, base held at 6 V). Q1’s collector barely moves, so the Miller capacitance of Q1 is not multiplied and the stage keeps its gain to much higher frequencies. Gain ≈ −RC / (RE + r_e) ≈ −10.",
+    "file": "transistor-amplifiers/cascode-amplifier.bsc"
+  },
+  {
+    "category": "Power and drives",
+    "slug": "h-bridge-motor",
+    "name": "Discrete H-bridge reversing a DC motor",
+    "description": "M1 + M4 drive the motor forward for 10 ms, then M3 + M2 drive it backwards, with 0.2 ms dead time between. Watch the motor current reverse and, in each dead time, flow on through the body diodes back into the supply.",
+    "file": "power-and-drives/h-bridge-motor.bsc"
+  },
+  {
+    "category": "Power and drives",
+    "slug": "totem-pole-gate-driver",
+    "name": "Totem-pole gate driver vs resistor drive",
+    "description": "Both MOSFETs get the same 0/12 V, 20 kHz signal through 1 kΩ. M1’s gate charges directly through the resistor and switches slowly (tens of µs plateau); for M2 the Q1/Q2 emitter followers supply amps of gate current and the drain switches in well under 1 µs.",
+    "file": "power-and-drives/totem-pole-gate-driver.bsc"
+  },
+  {
+    "category": "Power and drives",
+    "slug": "inductive-load-flyback",
+    "name": "Relay coil: flyback diode vs diode + zener",
+    "description": "Two 100 mH relay coils are switched off together. D1 alone clamps coil 1 at about 12.7 V but lets its current decay slowly (τ = L/R = 1 ms); adding the 24 V zener D3 to coil 2 lets the drain rise to about 37 V and kills the current about three times faster, so the relay releases sooner.",
+    "file": "power-and-drives/inductive-load-flyback.bsc"
+  },
+  {
+    "category": "Power and drives",
+    "slug": "electronic-load",
+    "name": "Op-amp electronic load (constant-current sink)",
+    "description": "U1 drives M1 until the voltage on RS equals the set voltage, so I = V_SET / RS regardless of the source voltage. V_SET steps between 0.2 V and 0.5 V (200 mA / 500 mA); the 12 V source with 1 Ω internal resistance sags accordingly.",
+    "file": "power-and-drives/electronic-load.bsc"
+  },
+  {
+    "category": "Power and drives",
+    "slug": "solenoid-pwm-hold",
+    "name": "Solenoid pull-in then PWM hold (OR gate)",
+    "description": "U1 ORs a 30 ms pull-in pulse with a 20 kHz, 30 % PWM. The coil gets full current to pull in, then the PWM holds it at about a third of the current, cutting the coil dissipation by almost 90 %. D1 carries the coil current between PWM pulses.",
+    "file": "power-and-drives/solenoid-pwm-hold.bsc"
+  },
+  {
+    "category": "Power and drives",
+    "slug": "pmos-reverse-polarity",
+    "name": "P-MOSFET reverse-polarity protection",
+    "description": "M1 sits in the supply line with its body diode pointing forward. With correct polarity the gate is pulled 12 V below the source, the channel shorts the diode and the load sees almost the full supply (I·R_DS(on) drop only). When V1 reverses, the gate is above the source and the body diode blocks: the load stays at 0 V.",
+    "file": "power-and-drives/pmos-reverse-polarity.bsc"
+  },
+  {
+    "category": "Digital and mixed",
+    "slug": "binary-counter-leds",
+    "name": "4-bit binary counter with LEDs",
+    "description": "A 4 Hz clock drives the 4-bit counter; each output lights an LED through 330 Ω. Q0 toggles on every clock, Q1 on every second, and so on: the LEDs count 0 to 15 in binary every 4 seconds.",
+    "file": "digital-and-mixed/binary-counter-leds.bsc"
+  },
+  {
+    "category": "Digital and mixed",
+    "slug": "comparator-pwm",
+    "name": "PWM from a comparator and a triangle wave",
+    "description": "The comparator outputs high whenever the slow 50 Hz control signal is above the 5 kHz triangle, so the duty cycle follows the control voltage. R1-C1 average the PWM back into a copy of the 50 Hz sine: the principle of every class-D amplifier.",
+    "file": "digital-and-mixed/comparator-pwm.bsc"
+  },
+  {
+    "category": "Digital and mixed",
+    "slug": "r2r-dac-staircase",
+    "name": "R-2R ladder DAC driven by a counter",
+    "description": "The counter outputs (0 or 5 V) drive a 10 k / 20 k R-2R ladder; each bit contributes half the weight of the one above, so the buffered output steps up in 16 equal steps of 5/16 V and then wraps: a 4-bit staircase.",
+    "file": "digital-and-mixed/r2r-dac-staircase.bsc"
+  },
+  {
+    "category": "Digital and mixed",
+    "slug": "dff-frequency-divider",
+    "name": "D flip-flop ripple divider (÷2, ÷4)",
+    "description": "Each D flip-flop has its inverted output fed back to D, so it toggles on every rising clock edge and halves the frequency. Two in series turn a 10 kHz clock into 5 kHz and 2.5 kHz.",
+    "file": "digital-and-mixed/dff-frequency-divider.bsc"
+  },
+  {
+    "category": "Digital and mixed",
+    "slug": "nand-sr-latch",
+    "name": "SR latch from two NAND gates",
+    "description": "Two cross-coupled NAND gates remember one bit (the Q and QN labels close the loop). A short low pulse on S̄ sets Q high, a short low pulse on R̄ resets it; between the pulses the latch holds its state with both inputs high.",
+    "file": "digital-and-mixed/nand-sr-latch.bsc"
+  },
+  {
+    "category": "Digital and mixed",
+    "slug": "xor-edge-detector",
+    "name": "XOR edge detector (frequency doubler)",
+    "description": "R1-C1 delay a copy of the 1 kHz square wave by about 0.7·R·C ≈ 7 µs. The XOR outputs high only while the original and the delayed copy differ, i.e. for a short pulse after every rising and falling edge: twice the input frequency.",
+    "file": "digital-and-mixed/xor-edge-detector.bsc"
+  },
+  {
+    "category": "Digital and mixed",
+    "slug": "switch-debounce",
+    "name": "Switch debouncing: RC filter + Schmitt trigger",
+    "description": "V1 imitates a bouncing switch contact: it chatters between 0 and 5 V for 2 ms before it settles. R1-C1 smooth the chatter and the comparator with hysteresis (U1, thresholds about 1.7 V and 3.3 V) turns the slow edge into one clean transition.",
+    "file": "digital-and-mixed/switch-debounce.bsc"
+  },
+  {
     "category": "Digital control",
     "slug": "digital-pi-buck",
     "name": "Digital PI voltage loop for a buck converter",
@@ -446,5 +600,54 @@
     "name": "Analog voltage-mode buck: op-amp error amp + PWM modulator",
     "description": "The classic analog loop: U1 integrates the difference between 1.25 V and the divided output (CF sets a 200 Hz crossover); U2 compares that control voltage with a 0..3 V sawtooth to make the 100 kHz PWM; E1 drives the high-side switch. VOUT regulates at 5 V.",
     "file": "digital-control/analog-pwm-loop.bsc"
+  },
+  {
+    "category": "Sensors",
+    "slug": "wheatstone-strain-gauge",
+    "name": "Wheatstone bridge strain gauge with amplifier",
+    "description": "Three 1 kΩ resistors and a 1 kΩ strain gauge (RG, here strained to 1002 Ω) form a bridge on 5 V. The 2.5 mV imbalance is amplified ×100 by the difference amplifier to about 0.25 V. Edit RG to see the output follow the strain; equal resistors give 0 V.",
+    "file": "sensors/wheatstone-strain-gauge.bsc"
+  },
+  {
+    "category": "Sensors",
+    "slug": "ntc-thermostat",
+    "name": "NTC thermistor thermostat with hysteresis",
+    "description": "RNTC (10 kΩ at 25 °C, about 3.6 kΩ at 50 °C, top) and R1 (bottom) divide the supply. When the sensor warms up its resistance falls, V sense rises past 2.6 V and the comparator turns the fan LED on; it only turns off again below 2.4 V. VT’s slow ramp of the divider supply stands in for the temperature sweep; edit RNTC to see the same effect.",
+    "file": "sensors/ntc-thermostat.bsc"
+  },
+  {
+    "category": "Sensors",
+    "slug": "photodiode-tia",
+    "name": "Photodiode transimpedance amplifier",
+    "description": "I1 models a photodiode: 5 µA of ambient light plus a 4 µA, 1 kHz modulated signal. The op-amp holds the diode at 0 V (virtual ground) and turns the current into a voltage: V out = I·RF = 0.5 V ± 0.4 V (I1 draws the photocurrent out of the summing node). CF keeps the loop stable and sets a 160 kHz bandwidth.",
+    "file": "sensors/photodiode-tia.bsc"
+  },
+  {
+    "category": "Sensors",
+    "slug": "thermocouple-amplifier",
+    "name": "Thermocouple amplifier (type K, ×101)",
+    "description": "A type-K thermocouple makes about 41 µV/°C: VTC stands for 4.1 mV at 100 °C plus 0.2 mV of 50 Hz pickup. The non-inverting amplifier (gain 1 + RF/RG = 101) gives 10 mV/°C, i.e. about 0.41 V; CF rolls the gain off above 16 Hz so the hum is suppressed.",
+    "file": "sensors/thermocouple-amplifier.bsc"
+  },
+  {
+    "category": "Sensors",
+    "slug": "low-side-current-sense",
+    "name": "Low-side current sense amplifier",
+    "description": "The load current returns through the 0.1 Ω shunt RS; the non-inverting amplifier (gain 21) turns 0.1 V per amp into 2.1 V per amp. The load switches between 0.5 A and 1.5 A, so V out steps between about 1 V and 3.2 V.",
+    "file": "sensors/low-side-current-sense.bsc"
+  },
+  {
+    "category": "Sensors",
+    "slug": "rtd-pt100",
+    "name": "PT100 RTD with current excitation",
+    "description": "A 1 mA current source excites the PT100 (138.5 Ω at 100 °C), giving 138.5 mV. The amplifier computes 26·V_RTD − 25·V_OFS; VOFS = 104 mV cancels the 100 Ω a PT100 has at 0 °C, leaving 10 mV/°C, so V out ≈ 1.0 V at 100 °C.",
+    "file": "sensors/rtd-pt100.bsc"
+  },
+  {
+    "category": "Sensors",
+    "slug": "bss138-level-shifter",
+    "name": "BSS138 bidirectional 3.3 V ↔ 5 V level shifter",
+    "description": "The I²C-style shifter: M2 (an open-drain output on the 3.3 V side) pulls LV low; M1’s source follows, V_GS rises above threshold and the channel pulls HV low too. When M2 releases, both pull-ups take their sides high. The 3.3 V signal appears on the 5 V side with full 5 V swing.",
+    "file": "sensors/bss138-level-shifter.bsc"
   }
 ]

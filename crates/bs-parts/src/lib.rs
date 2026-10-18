@@ -12,6 +12,8 @@ use std::collections::BTreeMap;
 use std::fmt;
 
 mod templates;
+pub mod quick;
+pub use quick::{basic_defaults, quick_model, QuickDiag, QuickModel, QUICK_KINDS};
 pub use templates::{template_for_kind, template_names, templates, Curve as TemplateCurve, Field, Template};
 
 /// Thermal voltage at 27 °C, used to derive diode saturation currents.
@@ -110,6 +112,9 @@ pub struct Identity {
     pub topology: Option<String>,
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub function: Option<String>,
+    /// Device variant for controller / driver kinds (pwmctl: vmode, cmode, ...; gatedrv: low, half_bridge, ...).
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub variant: Option<String>,
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub color: Option<String>,
     #[serde(default, skip_serializing_if = "Option::is_none")]
@@ -635,6 +640,16 @@ fn pin_names(device: &str, variant: Option<&str>) -> Vec<&'static str> {
         "vswitch" => vec!["a", "b", "c+", "c-"],
         "not" => vec!["in", "out"],
         "and" | "or" | "nand" | "nor" | "xor" => vec!["in1", "in2", "out"],
+        "ctrl" => vec!["ain0", "out0", "gnd"],
+        "pwmctl" => vec!["vin", "gnd", "fb", "comp", "cs", "gate", "ss", "en", "rt"],
+        "gatedrv" => match variant {
+            Some("half_bridge") => vec!["hin", "lin", "vdd", "gnd", "ho", "hs", "lo", "vb"],
+            Some("high_boot") => vec!["in", "vdd", "gnd", "ho", "hs", "vb"],
+            _ => vec!["in", "vdd", "gnd", "out"],
+        },
+        "ledctl" => vec!["vin", "gnd", "cs", "gate", "dim"],
+        "chgctl" => vec!["vin", "bat", "gnd", "cs", "gate"],
+        "vco" => vec!["ctrl", "out", "gnd"],
         _ => vec![],
     }
 }
@@ -893,6 +908,81 @@ pub fn to_bsc_part(part: &Part) -> Result<BscPart, MapError> {
             device = f;
             set(&mut p, "vdd", Some(need("vcc", "needed for the logic supply")?));
             set(&mut p, "tpd", n("tpd"));
+        }
+        "digital.mcu" => {
+            device = "ctrl".into();
+            p.insert("inputs".into(), Value::from(1));
+            p.insert("outputs".into(), Value::from(1));
+            set(&mut p, "bits", Some(need("adc_bits", "needed for the ADC resolution")?));
+            set(&mut p, "fs", Some(need("adc_rate", "needed for the sample / step rate")?));
+            set(&mut p, "vref", Some(need("vref", "needed for the ADC full scale")?));
+            set(&mut p, "vhi", Some(need("vdd", "needed for the output high level")?));
+            set(&mut p, "rout", n("io_rout"));
+            set(&mut p, "tr", n("t_rise"));
+            p.insert("code".into(), Value::from("// write the firmware here\nfn init(s) { }\nfn step(s, t, ain) { }\n"));
+        }
+        "controller.pwm" => {
+            device = "pwmctl".into();
+            variant = Some(part.identity.variant.clone().unwrap_or_else(|| "vmode".into()));
+            set(&mut p, "vref", Some(need("vref", "needed for the feedback regulation point")?));
+            set(&mut p, "fsw", Some(need("fsw", "needed for the switching frequency")?));
+            set(&mut p, "dmax", Some(need("dmax", "needed for the duty-cycle limit")?));
+            set(&mut p, "dmin", n("dmin"));
+            set(&mut p, "ea_gain", n("ea_gain").map(|db| 10f64.powf(db / 20.0)));
+            set(&mut p, "ea_gm", n("ea_gm"));
+            set(&mut p, "ea_gbw", n("ea_gbw"));
+            set(&mut p, "cs_limit", n("cs_limit"));
+            set(&mut p, "cs_gain", n("cs_gain"));
+            set(&mut p, "slope", n("slope"));
+            set(&mut p, "ss_time", n("ss_time"));
+            set(&mut p, "uvlo_on", n("uvlo_on"));
+            set(&mut p, "uvlo_off", n("uvlo_off"));
+            set(&mut p, "deadtime", n("deadtime"));
+            set(&mut p, "gate_drive", n("gate_source"));
+            set(&mut p, "ton", n("ton"));
+            set(&mut p, "blanking", n("blanking"));
+        }
+        "driver.gate" => {
+            device = "gatedrv".into();
+            variant = Some(part.identity.variant.clone().unwrap_or_else(|| "low".into()));
+            set(&mut p, "src_a", Some(need("src_a", "needed for the source current")?));
+            set(&mut p, "snk_a", Some(need("snk_a", "needed for the sink current")?));
+            set(&mut p, "tpd", Some(need("tpd", "needed for the propagation delay")?));
+            set(&mut p, "vdd_uvlo", n("vdd_uvlo"));
+            set(&mut p, "deadtime", n("deadtime"));
+        }
+        "controller.led" => {
+            device = "ledctl".into();
+            variant = Some(part.identity.variant.clone().unwrap_or_else(|| "buck_cc".into()));
+            set(&mut p, "vcs", Some(need("vcs", "needed for the LED current set point")?));
+            set(&mut p, "fsw", Some(need("fsw", "needed for the switching frequency")?));
+        }
+        "controller.charger" => {
+            device = "chgctl".into();
+            variant = Some(part.identity.variant.clone().unwrap_or_else(|| "cccv".into()));
+            set(&mut p, "vfloat", Some(need("vfloat", "needed for the float voltage")?));
+            set(&mut p, "ichg", Some(need("ichg", "needed for the charge current")?));
+            set(&mut p, "iterm", n("iterm"));
+            set(&mut p, "precharge", n("precharge"));
+        }
+        "converter.adc" => {
+            device = "adc".into();
+            set(&mut p, "bits", Some(need("bits", "needed for the resolution")?));
+            set(&mut p, "fs", Some(need("fs", "needed for the sample rate")?));
+            set(&mut p, "vref", Some(need("vref", "needed for the full scale")?));
+            p.insert("arch".into(), Value::from(if n("arch_sd").unwrap_or(0.0) >= 0.5 { "sigma_delta" } else { "sar" }));
+        }
+        "converter.dac" => {
+            device = "dac".into();
+            set(&mut p, "bits", Some(need("bits", "needed for the resolution")?));
+            set(&mut p, "vref", Some(need("vref", "needed for the full scale")?));
+            set(&mut p, "tsettle", Some(need("tsettle", "needed for the settling time")?));
+        }
+        "timing.pll" => {
+            device = "vco".into();
+            set(&mut p, "f0", Some(need("f0", "needed for the VCO centre frequency")?));
+            set(&mut p, "kvco", Some(need("kvco", "needed for the VCO gain")?));
+            set(&mut p, "vhi", n("vhi"));
         }
         other => return Err(MapError::NoLiveDevice { kind: other.to_string() }),
     }

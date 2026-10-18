@@ -1,0 +1,36 @@
+{
+  "bsc": 1,
+  "name": "Low-side current sense amplifier",
+  "category": "Sensors",
+  "description": "The load current returns through the 0.1 Ω shunt RS; the non-inverting amplifier (gain 21) turns 0.1 V per amp into 2.1 V per amp. The load switches between 0.5 A and 1.5 A, so V out steps between about 1 V and 3.2 V.",
+  "sim": {"dt":0.000001,"speed":0.002,"vRange":12,"simulate":{"stop":0.02,"maxStep":0.000002}},
+  "parts": [
+    {"id":"V1","type":"vdc","pins":[[2,8],[2,12]],"p":{"v":12}},
+    {"id":"RL1","type":"res","pins":[[8,2],[8,10]],"p":{"r":24}},
+    {"id":"RL2","type":"res","pins":[[12,2],[12,6]],"p":{"r":12}},
+    {"id":"S1","type":"vswitch","pins":[[12,6],[12,10],[10,7],[10,9]],"p":{"von":2.5,"voff":2.4,"ron":0.01}},
+    {"id":"VS","type":"vpulse","pins":[[6,11],[6,15]],"p":{"v1":0,"v2":5,"delay":0.005,"width":0.005,"period":0.01,"rise":0.000001,"fall":0.000001}},
+    {"id":"RS","type":"res","pins":[[12,14],[12,18]],"p":{"r":0.1}},
+    {"id":"GND1","type":"gnd","pins":[[4,18]]},
+    {"id":"U1","type":"opamp","variant":"3pin","pins":[[18,12],[18,14],[24,13]],"p":{"gain":200000,"gbw":3000000,"slew":13000000,"rail":1.5,"rout":50}},
+    {"id":"RF","type":"res","pins":[[20,16],[24,16]],"p":{"r":20000}},
+    {"id":"RG","type":"res","pins":[[18,16],[18,20]],"p":{"r":1000}},
+    {"id":"GND2","type":"gnd","pins":[[18,20]]}
+  ],
+  "wires": [
+    [2,2,2,8], [2,12,2,18], [2,2,8,2], [8,2,12,2], [5,7,10,7], [5,7,5,11],
+    [5,11,6,11], [10,9,10,13], [6,15,6,18], [8,10,8,12], [8,12,12,12], [12,10,12,12],
+    [10,13,12,13], [12,12,12,13], [12,13,12,14], [2,18,4,18], [4,18,6,18], [6,18,12,18],
+    [12,14,16,14], [16,12,16,14], [16,12,18,12], [18,14,18,16], [18,16,20,16], [24,16,26,16],
+    [26,13,26,16], [24,13,26,13], [26,13,28,13]
+  ],
+  "labels": [
+    {"name":"ISENSE","at":[12,14]},
+    {"name":"VOUT","at":[28,13]}
+  ],
+  "probes": [
+    {"label":"V shunt","kind":"v","at":[12,14]},
+    {"label":"V out","kind":"v","at":[28,13]},
+    {"label":"I load","kind":"i","part":"RS"}
+  ]
+}

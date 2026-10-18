@@ -1,0 +1,10 @@
+{
+ "note": "Forward and breakdown conduction in one transient.",
+ "analyses": [
+  {
+   "type": "tran",
+   "stop": 0.004,
+   "maxStep": 2e-06
+  }
+ ]
+}

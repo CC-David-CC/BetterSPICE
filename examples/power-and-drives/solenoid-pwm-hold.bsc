@@ -1,0 +1,32 @@
+{
+  "bsc": 1,
+  "name": "Solenoid pull-in then PWM hold (OR gate)",
+  "category": "Power and drives",
+  "description": "U1 ORs a 30 ms pull-in pulse with a 20 kHz, 30 % PWM. The coil gets full current to pull in, then the PWM holds it at about a third of the current, cutting the coil dissipation by almost 90 %. D1 carries the coil current between PWM pulses.",
+  "sim": {"dt":2e-7,"speed":0.02,"vRange":12,"simulate":{"stop":0.1,"maxStep":0.000001}},
+  "parts": [
+    {"id":"VCC","type":"vdc","pins":[[2,9],[2,13]],"p":{"v":12}},
+    {"id":"LS","type":"ind","pins":[[22,2],[22,6]],"p":{"l":0.05}},
+    {"id":"RSOL","type":"res","pins":[[22,6],[22,10]],"p":{"r":24}},
+    {"id":"D1","type":"diode","variant":"schottky","pins":[[18,10],[18,2]],"p":{"is":0.00003,"n":1.1,"rs":0.03,"bv":60,"cj0":1.1e-10}},
+    {"id":"M1","type":"nmos","variant":"power","pins":[[22,12],[19,14],[22,16]],"p":{"vto":1.5,"kp":11.4,"lambda":0.01,"bodyDiode":1,"cgs":1.5e-9,"cgd":1.5e-10}},
+    {"id":"U1","type":"or","pins":[[10,13],[10,15],[16,14]],"p":{"vdd":10,"tpd":2e-8}},
+    {"id":"VPULL","type":"vpulse","pins":[[6,9],[6,13]],"p":{"v1":0,"v2":10,"delay":0.005,"width":0.03,"period":0.1,"rise":0.000001,"fall":0.000001}},
+    {"id":"VPWM","type":"vpulse","pins":[[4,15],[4,19]],"p":{"v1":0,"v2":10,"width":0.000015,"period":0.00005,"rise":1e-7,"fall":1e-7}},
+    {"id":"GND1","type":"gnd","pins":[[12,20]]}
+  ],
+  "wires": [
+    [2,2,2,9], [2,13,2,20], [2,2,18,2], [18,2,22,2], [18,10,22,10], [22,10,22,12],
+    [22,16,22,20], [16,14,19,14], [6,9,8,9], [8,9,8,13], [8,13,10,13], [4,15,10,15],
+    [6,13,6,20], [4,19,4,20], [2,20,4,20], [4,20,6,20], [6,20,12,20], [12,20,22,20]
+  ],
+  "labels": [
+    {"name":"GATE","at":[16,14]},
+    {"name":"DRAIN","at":[22,10]}
+  ],
+  "probes": [
+    {"label":"Gate","kind":"v","at":[16,14]},
+    {"label":"Drain","kind":"v","at":[22,10]},
+    {"label":"I coil","kind":"i","part":"LS"}
+  ]
+}

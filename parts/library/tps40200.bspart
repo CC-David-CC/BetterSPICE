@@ -1,0 +1,86 @@
+{
+  "bspart": "1.0",
+  "kind": "controller.pwm",
+  "identity": {
+    "mpn": "TPS40200",
+    "manufacturer": "Texas Instruments",
+    "family": "TPS40200",
+    "variant": "vmode",
+    "description": "Wide-input (4.5 V to 52 V) non-synchronous buck controller driving a P-channel MOSFET"
+  },
+  "package": {
+    "name": "SOIC-8",
+    "mounting": "smd",
+    "pins": [
+      {
+        "number": "1",
+        "name": "RC",
+        "function": "rt"
+      },
+      {
+        "number": "2",
+        "name": "SS",
+        "function": "ss"
+      },
+      {
+        "number": "3",
+        "name": "COMP",
+        "function": "comp"
+      },
+      {
+        "number": "4",
+        "name": "FB",
+        "function": "fb"
+      },
+      {
+        "number": "5",
+        "name": "GND",
+        "function": "gnd"
+      },
+      {
+        "number": "6",
+        "name": "ISNS",
+        "function": "cs"
+      },
+      {
+        "number": "7",
+        "name": "GDRV",
+        "function": "gate"
+      },
+      {
+        "number": "8",
+        "name": "VDD",
+        "function": "vin"
+      }
+    ],
+    "fields": {
+      "pin_count": { "typ": 8, "unit": "" }
+    }
+  },
+  "electrical": {
+    "vref": { "min": 0.686, "typ": 0.7, "max": 0.714, "unit": "V", "unverified": true },
+    "fsw": { "min": 35000.0, "max": 500000.0, "unit": "Hz", "unverified": true, "note": "programmed with RC" },
+    "dmax": { "typ": 0.95, "unit": "", "unverified": true },
+    "ea_gain": { "typ": 80, "unit": "dB", "unverified": true },
+    "ea_gbw": { "typ": 1500000.0, "unit": "Hz", "unverified": true },
+    "cs_limit": { "typ": 0.1, "unit": "V", "unverified": true, "note": "current limit across RSENSE" },
+    "ss_time": { "typ": 0.005, "unit": "s", "unverified": true },
+    "uvlo_on": { "typ": 4.25, "unit": "V", "unverified": true },
+    "uvlo_off": { "typ": 4.0, "unit": "V", "unverified": true },
+    "gate_source": { "typ": 0.2, "unit": "A", "unverified": true },
+    "gate_sink": { "typ": 0.2, "unit": "A", "unverified": true },
+    "vin": { "min": 4.5, "max": 52, "unit": "V" },
+    "iq": { "typ": 0.0015, "unit": "A", "unverified": true }
+  },
+  "thermal": {
+    "tj_max": { "max": 150, "unit": "C" }
+  },
+  "provenance": {
+    "author": "BetterSPICE AG5 (from published datasheet values)",
+    "created": "2026-10-18T06:00:00Z",
+    "tool": "parts/library/_src/build_library.py",
+    "datasheet": {
+      "url": "https://www.ti.com/lit/ds/symlink/tps40200.pdf"
+    }
+  }
+}
