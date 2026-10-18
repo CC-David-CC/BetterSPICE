@@ -568,5 +568,43 @@ impl Device for Ctrl {
     fn update(&mut self, _p: &Part) -> Result<bool, Diag> {
         Ok(false)
     }
+    fn take_state(&mut self) -> Option<Box<dyn std::any::Any>> {
+        Some(Box::new(CtrlState {
+            state: self.state.clone(),
+            inited: self.inited,
+            next_sample: self.next_sample,
+            outs: self.outs.iter().map(|o| (o.edge, o.mode, o.pending)).collect(),
+            ain_last: self.ain_last.clone(),
+            t: self.t,
+        }))
+    }
+    fn give_state(&mut self, s: Box<dyn std::any::Any>) {
+        let Ok(s) = s.downcast::<CtrlState>() else { return };
+        // the script state `s` survives a code edit (init() does not run again)
+        self.state = s.state;
+        self.inited = s.inited;
+        self.next_sample = s.next_sample;
+        self.t = s.t;
+        if s.outs.len() == self.outs.len() {
+            for (o, (e, m, p)) in self.outs.iter_mut().zip(s.outs) {
+                o.edge = Edge { tr: o.edge.tr, ..e };
+                o.mode = m;
+                o.pending = p;
+            }
+        }
+        if s.ain_last.len() == self.ain_last.len() {
+            self.ain_last = s.ain_last;
+        }
+    }
+}
+
+/// Ctrl state carried across `Live::edit` (script state, sample clock, PWM channels).
+struct CtrlState {
+    state: Dynamic,
+    inited: bool,
+    next_sample: f64,
+    outs: Vec<(Edge, OutMode, Option<(f64, f64)>)>,
+    ain_last: Vec<f64>,
+    t: f64,
 }
 }

@@ -1,0 +1,36 @@
+{
+  "bsc": 1,
+  "name": "Rotary encoder with a direction flip-flop",
+  "category": "Electromechanical",
+  "description": "The encoder turns continuously at 60 rpm (parameter rpm), opening and closing its A and B contacts to the common pin 90° apart; RA/RB pull them up to 5 V. A D flip-flop samples A on every rising edge of B: turning clockwise A leads, so DIR stays high. Set rpm to −60 to turn the other way and DIR goes low; count the B edges for position.",
+  "sim": {"dt":0.00001,"speed":0.1,"vRange":5,"simulate":{"stop":0.3,"maxStep":0.00005}},
+  "parts": [
+    {"id":"SW1","type":"encoder","variant":"3pin","pins":[[9,12],[9,10],[9,8]],"p":{"ppr":20,"rpm":60}},
+    {"id":"GND1","type":"gnd","pins":[[11,11]]},
+    {"id":"RA","type":"res","pins":[[14,3],[14,7]],"p":{"r":10000}},
+    {"id":"RB","type":"res","pins":[[17,6],[17,10]],"p":{"r":10000}},
+    {"id":"U1","type":"dff","pins":[[22,9],[22,11],[28,9],[28,11]],"p":{"vdd":5}},
+    {"id":"VCC","type":"vdc","pins":[[34,4],[34,8]],"p":{"v":5}},
+    {"id":"GND2","type":"gnd","pins":[[34,10]]}
+  ],
+  "wires": [
+    [9,10,11,10], [11,10,11,11], [9,8,14,8], [9,12,9,14], [9,14,17,14], [14,2,14,3],
+    [14,7,14,8], [17,2,17,6], [17,10,17,14], [14,2,17,2], [21,9,22,9], [21,11,22,11],
+    [28,9,30,9], [34,2,34,4], [34,8,34,10]
+  ],
+  "labels": [
+    {"name":"V5","at":[14,2]},
+    {"name":"A","at":[21,9]},
+    {"name":"B","at":[21,11]},
+    {"name":"DIR","at":[30,9]},
+    {"name":"NDIR","at":[28,11]},
+    {"name":"V5","at":[34,2]},
+    {"name":"B","at":[14,8]},
+    {"name":"A","at":[17,14]}
+  ],
+  "probes": [
+    {"label":"A","kind":"v","at":[17,14]},
+    {"label":"B","kind":"v","at":[14,8]},
+    {"label":"DIR","kind":"v","at":[30,9]}
+  ]
+}

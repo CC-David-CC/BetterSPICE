@@ -28,7 +28,7 @@ export default function (def) {
     c.add('S1', 'vswitch', [[14, 6], [14, 10], [12, 7], [12, 9]], { von: 2.5, voff: 2.4, ron: 0.005 });
     c.wire([14, 10], [14, 14]);
     c.add('VP', 'vpulse', [[18, 8], [18, 12]], { v1: 0, v2: 5, delay: 0.01, width: 0.02, period: 0.05, rise: 1e-5, fall: 1e-5 });
-    c.wire([12, 7], [11, 7], [11, 4], [20, 4], [20, 8], [18, 8]);
+    c.wire([12, 7], [11, 7]); c.label('LOADON', [11, 7]); c.label('LOADON', [18, 8]);
     c.wire([12, 9], [12, 12]); c.gnd([12, 12]);
     c.wire([18, 12], [18, 14]);
     c.wire([2, 14], [18, 14]);

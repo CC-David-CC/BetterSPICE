@@ -24,6 +24,12 @@ pub fn is_linear(kind: &str) -> bool {
     )
 }
 
+/// Parts that never cause Newton trouble: connectors, switches, ties, open
+/// placeholders (only follow their nets in diagnostics).
+pub fn is_passthrough(kind: &str) -> bool {
+    matches!(kind, "conn" | "sw" | "switch" | "net_tie" | "jumper" | "testpoint" | "tp" | "mount" | "subckt" | "fuse" | "relay" | "relay_latch")
+}
+
 /// Build the model for a part.
 pub fn build(p: &Part) -> Result<Box<dyn Device>, Diag> {
     if let Some(d) = ext::build(p) {

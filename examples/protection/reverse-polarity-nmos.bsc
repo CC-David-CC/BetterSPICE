@@ -1,0 +1,31 @@
+{
+  "bsc": 1,
+  "name": "Reverse-polarity protection with a low-side NMOS",
+  "category": "Protection",
+  "description": "M1 sits in the ground return with its body diode pointing the right way. Powered correctly, the gate gets the battery voltage through RG and M1 turns fully on (only a few mV lost, unlike a series diode). From 10 to 20 ms the battery is connected backwards: the gate goes negative, M1 stays off, its body diode blocks and the load sees nothing. DZ protects the gate from transients.",
+  "sim": {"dt":0.00001,"speed":0.02,"vRange":12,"simulate":{"stop":0.03,"maxStep":0.00002}},
+  "parts": [
+    {"id":"VBAT","type":"vpwl","pins":[[2,7],[2,11]],"p":{"points":[[0,12],[0.01,12],[0.0101,-12],[0.02,-12],[0.0201,12],[0.03,12]]}},
+    {"id":"RL","type":"res","pins":[[16,3],[16,7]],"p":{"r":24}},
+    {"id":"M1","type":"nmos","variant":"power","pins":[[14,12],[11,10],[14,8]],"p":{"vto":1.5,"kp":11.4,"lambda":0.01,"bodyDiode":1,"cgs":1.5e-9,"cgd":1.5e-10}},
+    {"id":"RG","type":"res","pins":[[8,4],[8,8]],"p":{"r":10000}},
+    {"id":"DZ","type":"diode","variant":"zener","pins":[[10,6],[10,10]],"p":{"is":1e-14,"n":1.5,"rs":5,"bv":15,"ibv":0.005}},
+    {"id":"GND1","type":"gnd","pins":[[6,16]]}
+  ],
+  "wires": [
+    [2,2,2,7], [2,11,2,16], [2,2,8,2], [8,2,16,2], [16,2,16,3], [16,7,16,8],
+    [14,8,16,8], [14,12,14,16], [8,2,8,4], [8,8,8,10], [8,10,10,10], [10,10,11,10],
+    [10,6,14,6], [14,6,14,8], [2,16,6,16], [6,16,14,16]
+  ],
+  "labels": [
+    {"name":"VBAT","at":[2,2]},
+    {"name":"LOADN","at":[16,8]},
+    {"name":"GATE","at":[8,10]}
+  ],
+  "probes": [
+    {"label":"Battery","kind":"v","at":[2,2]},
+    {"label":"V load","kind":"vd","at":[16,2],"ref":[16,8]},
+    {"label":"Gate","kind":"v","at":[8,10]},
+    {"label":"I load","kind":"i","part":"RL"}
+  ]
+}

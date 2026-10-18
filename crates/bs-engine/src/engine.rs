@@ -250,6 +250,8 @@ pub struct Engine {
     pub x_prev: Vec<f64>,
     xg: Vec<f64>,
     xold: Vec<f64>,
+    /// Extra conductance from every net to ground once the DC point needed it (gmin-shunt).
+    node_shunt: f64,
     /// scratch: residual for iterative refinement
     rref: Vec<f64>,
     pub st: States,
@@ -373,6 +375,7 @@ impl Engine {
             xg: vec![0.0; nu],
             xold: vec![0.0; nu],
             rref: Vec::with_capacity(nu),
+            node_shunt: 0.0,
             st,
             gmin_h,
             weak_h,
@@ -458,6 +461,11 @@ impl Engine {
             }
             for &hh in &self.weak_h {
                 self.vals[hh] += self.opts.gmin;
+            }
+            if self.node_shunt > 0.0 {
+                for &hh in &self.gmin_h {
+                    self.vals[hh] += self.node_shunt;
+                }
             }
             self.vals[0] = 0.0;
             self.rhs[0] = 0.0;
@@ -583,9 +591,10 @@ impl Engine {
             }
             score.push((m, i));
         }
-        // nonlinear devices cause Newton trouble; linear ones only follow
-        if score.iter().any(|s| s.0 > 0.0 && !crate::devices::is_linear(&self.parts[s.1].kind)) {
-            score.retain(|s| !crate::devices::is_linear(&self.parts[s.1].kind));
+        // nonlinear devices cause Newton trouble; linear and no-physics parts only follow
+        let follows = |k: &str| crate::devices::is_linear(k) || crate::devices::is_passthrough(k);
+        if score.iter().any(|s| s.0 > 0.0 && !follows(&self.parts[s.1].kind)) {
+            score.retain(|s| !follows(&self.parts[s.1].kind));
         }
         score.sort_by(|a, b| b.0.partial_cmp(&a.0).unwrap_or(std::cmp::Ordering::Equal));
         score.into_iter().take(3).filter(|s| s.0 > 0.0).map(|s| s.1).collect()
@@ -691,6 +700,7 @@ impl Engine {
             let mut factor = 10.0;
             let mut good = self.xg.clone();
             let mut tries = 0;
+            let mut shunt = false;
             loop {
                 tries += 1;
                 if tries > 200 {
@@ -702,9 +712,11 @@ impl Engine {
                         first = false;
                         good.copy_from_slice(&self.xg);
                         if gmin <= g0 {
-                            // final solve without the stepping conductance
+                            // final solve without the stepping conductance; if that fails keep the
+                            // solution with gmin (1e-12 S) from every net to ground (ngspice rshunt)
                             if self.newton(Mode::Dc, 0.0, 0.0, false, 1.0, 0.0, itl, false).is_err() {
-                                ok = false;
+                                self.xg.copy_from_slice(&good);
+                                shunt = true;
                             }
                             break;
                         }
@@ -734,7 +746,15 @@ impl Engine {
                 }
             }
             if ok {
-                method = "gmin";
+                method = if shunt { "gmin-shunt" } else { "gmin" };
+                if shunt {
+                    self.node_shunt = g0;
+                    self.diags.push(Diag::warning(
+                        "W_GMIN_SHUNT",
+                        format!("The operating point needed {} from every net to ground to converge (like ngspice rshunt); nets held only by open or no-model pins sit near 0 V.", eng(g0, "S")),
+                        "Give the open nets a real DC path (a resistor or a model for the ICs on them).",
+                    ));
+                }
             }
         }
         // 3. source stepping

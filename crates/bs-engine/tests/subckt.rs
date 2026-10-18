@@ -69,3 +69,18 @@ fn diagnostics_use_the_variant_pin_names() {
     let k = c.part_index("U1").unwrap();
     assert_eq!(e.parts[k].pin_names, vec!["cathode", "anode", "ref"]);
 }
+
+#[test]
+fn isolated_ground_island_is_a_warning() {
+    // shield ground tied to a connector and a cap only: no DC path, but the rest simulates
+    let c = net(&[
+        ("V1", "vdc", &["a", "0"], r#"{"v":5}"#),
+        ("R1", "res", &["a", "0"], r#"{"r":1000}"#),
+        ("C1", "cap", &["GND2", "a"], r#"{"c":1e-9}"#),
+        ("J1", "subckt", &["GND2", "x"], "{}"),
+    ]);
+    let w = c.diags.iter().find(|d| d.code == "W_FLOATING_NET").unwrap_or_else(|| panic!("{:#?}", c.diags));
+    assert_eq!(w.severity, Severity::Warning);
+    let op = analysis::op(&c).unwrap();
+    assert!(v(&op, "GND2").abs() < 1e-6);
+}

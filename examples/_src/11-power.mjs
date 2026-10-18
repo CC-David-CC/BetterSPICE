@@ -55,7 +55,7 @@ export default function (def) {
     horz(c, 'RG1', 'res', 10, 8, 14, { r: 1000 });
     c.sym('M1', 'nmos', [16, 10], 'r', IRF540, 'power'); // d (17,8) g (14,10) s (17,12)
     c.add('RL1', 'res', [[17, 2], [17, 8]], { r: 12 });
-    c.wire([17, 12], [17, 22]);
+    c.wire([17, 12], [17, 13]); c.gnd([17, 13]);
     // totem-pole drive: input to both bases through RB
     c.wire([8, 10], [8, 15]);
     horz(c, 'RB', 'res', 15, 8, 20, { r: 1000 });
@@ -96,7 +96,7 @@ export default function (def) {
     c.wire([22, 10], [22, 12]); c.wire([22, 16], [22, 20]);
     vert(c, 'VG', 'vpulse', 5, 12, 20, { v1: 0, v2: 5, delay: 1e-3, width: 5e-3, period: 1e-2, rise: 1e-6, fall: 1e-6 });
     c.wire([5, 12], [5, 14], [9, 14]);
-    c.wire([5, 12], [5, 11], [16, 11], [16, 14], [19, 14]);
+    c.wire([19, 14], [17, 14]); c.label('GATE', [17, 14]); c.label('GATE', [5, 12]);
     c.gnd([14, 20]);
     c.label('DRAIN1', [12, 10]).label('DRAIN2', [22, 10]);
     c.v('Drain 1', [12, 10]).v('Drain 2', [22, 10]).i('I coil 1', 'L1').i('I coil 2', 'L2');
@@ -140,7 +140,7 @@ export default function (def) {
     c.wire([6, 9], [8, 9], [8, 13], [10, 13]);
     c.add('VPWM', 'vpulse', [[4, 15], [4, 19]], { v1: 0, v2: 10, width: 1.5e-5, period: 5e-5, rise: 1e-7, fall: 1e-7 });
     c.wire([4, 15], [10, 15]);
-    c.wire([6, 13], [6, 20]);
+    c.gnd([6, 13]);
     c.wire([4, 19], [4, 20]);
     c.wire([2, 20], [22, 20]);
     c.gnd([12, 20]);
