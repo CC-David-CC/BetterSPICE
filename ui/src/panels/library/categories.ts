@@ -77,7 +77,7 @@ export const CATEGORIES: Category[] = [
   { id: 'drivers', label: 'Controllers & drivers', sym: 'reg', summary: 'switcher ICs, gate drivers', modelCats: ['pwmctl', 'gatedrv', 'driver'],
     note: 'Behavioural controller and driver ICs with real pin tables: build a converter from a PWM controller, a gate driver and discrete MOSFETs.',
     variants: [
-      { label: 'PWM, voltage mode', sym: 'ic', type: 'pwmctl', variant: 'vmode' }, { label: 'PWM, current mode', sym: 'ic', type: 'pwmctl', variant: 'cmode' },
+      { label: 'Generic IC (.subckt)', sym: 'ic', type: 'subckt' }, { label: 'PWM, voltage mode', sym: 'ic', type: 'pwmctl', variant: 'vmode' }, { label: 'PWM, current mode', sym: 'ic', type: 'pwmctl', variant: 'cmode' },
       { label: 'Hysteretic', sym: 'ic', type: 'pwmctl', variant: 'hyst' }, { label: 'Constant on-time', sym: 'ic', type: 'pwmctl', variant: 'cot' },
       { label: 'PFC', sym: 'ic', type: 'pwmctl', variant: 'pfc_tm' }, { label: 'LLC', sym: 'ic', type: 'pwmctl', variant: 'llc' },
       { label: 'Gate driver, low side', sym: 'ic', type: 'gatedrv', variant: 'low' }, { label: 'Gate driver, bootstrap', sym: 'ic', type: 'gatedrv', variant: 'high_boot' },

@@ -9,9 +9,11 @@ interface Props<T> {
   rowHeight: number | ((item: T) => number);
   render: (item: T, index: number) => ComponentChildren;
   class?: string; overscan?: number; label?: string;
+  /** scroll back to the top when this value changes (e.g. a new search) */
+  resetOn?: unknown;
 }
 
-export function VirtualList<T>({ items, rowHeight, render, class: cls = '', overscan = 6, label }: Props<T>) {
+export function VirtualList<T>({ items, rowHeight, render, class: cls = '', overscan = 6, label, resetOn }: Props<T>) {
   const ref = useRef<HTMLDivElement>(null);
   const [top, setTop] = useState(0);
   const [h, setH] = useState(600);
@@ -22,7 +24,7 @@ export function VirtualList<T>({ items, rowHeight, render, class: cls = '', over
     ro.observe(el);
     return () => ro.disconnect();
   }, []);
-  useLayoutEffect(() => { if (ref.current) { ref.current.scrollTop = 0; setTop(0); } }, [items]);
+  useLayoutEffect(() => { if (ref.current) { ref.current.scrollTop = 0; setTop(0); } }, [resetOn]);
 
   const prefix = useMemo(() => {
     const p = new Float64Array(items.length + 1);

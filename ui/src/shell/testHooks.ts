@@ -1,7 +1,8 @@
 // Hooks used by tools/ui-audit (and handy in the dev console): window.__bs.
 import { runCommand } from './commands';
 import { selection, applyOps, doc, sim } from './adapters';
-import { docDiags } from '@/state/circuit';
+import { docDiags, openDoc as openStress } from '@/state/circuit';
+import { normalizeWires } from '@/editor/docops';
 import { agentPresence, logActivity, pushConsole, dialog, viewMode } from '@/state/ui';
 import { dockExtra } from '@/panels/dock-state';
 import { openAllCategories } from '@/panels/library/Library';
@@ -61,4 +62,29 @@ export function installTestHooks() {
       dialog.value = 'wizard';
     },
   };
+}
+
+/** ?stress=N loads AG4's RC-ladder stress circuit (same as editor/dev.tsx) for performance checks. */
+export async function loadStressDoc() {
+  const n = Number(new URLSearchParams(location.search).get('stress'));
+  if (!n) return;
+  const parts: any[] = [], wires: [number, number, number, number][] = [];
+  const perRow = 16, pitch = 6, rows = Math.ceil(n / 2 / perRow);
+  parts.push({ id: 'V1', type: 'vsin', pins: [[0, 0], [0, 4]], p: { amp: 10, freq: 50 } }, { id: 'GND1', type: 'gnd', pins: [[0, 4]] });
+  wires.push([0, 0, 2, 0], [0, 4, 1, 4]);
+  let k = 0;
+  for (let r = 0; r < rows; r++) {
+    const y = r * 9;
+    if (r) wires.push([2, y - 9, 2, y], [1, y - 5, 1, y + 4]);
+    wires.push([2, y, 4, y], [1, y + 4, 4, y + 4]);
+    for (let c = 0; c < perRow && k < n; c++) {
+      const x = 4 + c * pitch;
+      parts.push({ id: 'R' + (++k), type: 'res', pins: [[x, y], [x + 4, y]], p: { r: 100 + k } });
+      parts.push({ id: 'C' + (++k), type: 'cap', pins: [[x + 4, y], [x + 4, y + 4]], p: { c: 1e-6 } });
+      wires.push([x + 4, y, x + pitch, y], [x, y + 4, x + pitch, y + 4]);
+    }
+  }
+  const d: any = { bsc: 1, name: 'stress', sim: { dt: 50e-6, speed: 0.01, vRange: 10 }, parts, wires, labels: [], probes: [{ label: 'V in', kind: 'v', at: [0, 0] }, { label: 'V C2', kind: 'v', at: [8, 4] }] };
+  d.wires = normalizeWires(d);
+  openStress(d);
 }
