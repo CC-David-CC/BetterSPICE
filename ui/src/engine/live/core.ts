@@ -41,6 +41,10 @@ export class LiveCore {
   private stride = 1;
   private rows = new Float64Array(256);
   private nRows = 0;
+  // peak detect: when a sample interval spans several engine steps, step finely and keep each channel's min and max
+  // inside a bin of two intervals, then emit both (in the order they happened) as two rows. A point sample per
+  // interval aliases: a 100 kHz switch node sampled every 8 us shows a slow, wrong waveform.
+  private pk = { on: false, t0: 0, n: 0, tmp: new Float64Array(1), lo: new Float64Array(0), hi: new Float64Array(0), tlo: new Float64Array(0), thi: new Float64Array(0) };
   // accumulated since the last frame
   private dig: { t: number[]; ch: number[]; value: number[] } = { t: [], ch: [], value: [] };
   private logs: { t: number; part: string; text: string }[] = [];
@@ -228,7 +232,70 @@ export class LiveCore {
     this.eparts = this.engine instanceof WasmEngine ? this.engine.engineParts(this.partsIdx) : new Uint32Array(0);
     this.stride = 1 + np + s.parts.length;
     this.nRows = 0;
+    this.pkReset();
     if (this.rows.length < this.stride * 64) this.rows = new Float64Array(this.stride * 64);
+  }
+
+  private pkReset() {
+    const nc = this.stride - 1, pk = this.pk;
+    if (pk.lo.length !== nc) { pk.lo = new Float64Array(nc); pk.hi = new Float64Array(nc); pk.tlo = new Float64Array(nc); pk.thi = new Float64Array(nc); }
+    if (pk.tmp.length < this.stride) pk.tmp = new Float64Array(this.stride);
+    pk.n = 0; pk.on = false;
+  }
+  /** Current values into pk.tmp ([t, channels...]). */
+  private readNow() {
+    const e = this.engine, tmp = this.pk.tmp;
+    if (e instanceof WasmEngine) { e.sample(this.nets, this.eparts, tmp, 0); return; }
+    const f = e.frame();
+    tmp[0] = f.t;
+    for (let k = 0; k < this.nets.length; k++) tmp[1 + k] = this.nets[k] >= 0 ? f.nodeV[this.nets[k]] : NaN;
+    for (let k = 0; k < this.partsIdx.length; k++) { const pi = f.pinI[this.partsIdx[k]]; tmp[1 + this.nets.length + k] = pi ? pi[0] : NaN; }
+  }
+  /** Peak detect: fold the current values into the open bin; a full bin (2 sample intervals) becomes two rows. */
+  private accumulate() {
+    this.readNow();
+    const pk = this.pk, tmp = pk.tmp, nc = this.stride - 1, t = tmp[0];
+    if (pk.n === 0) {
+      pk.t0 = t;
+      for (let k = 0; k < nc; k++) { const v = tmp[1 + k]; pk.lo[k] = v; pk.hi[k] = v; pk.tlo[k] = t; pk.thi[k] = t; }
+    } else {
+      for (let k = 0; k < nc; k++) {
+        const v = tmp[1 + k];
+        if (v < pk.lo[k] || !(pk.lo[k] === pk.lo[k])) { pk.lo[k] = v; pk.tlo[k] = t; }
+        if (v > pk.hi[k] || !(pk.hi[k] === pk.hi[k])) { pk.hi[k] = v; pk.thi[k] = t; }
+      }
+    }
+    pk.n++;
+    const bin = 2 * this.sampleDt;
+    if (t - pk.t0 < bin) return;
+    // two rows at 1/4 and 3/4 of the bin: per channel the extreme that came first, then the other one
+    for (let r = 0; r < 2; r++) {
+      const off = this.reserveRow();
+      this.rows[off] = pk.t0 + (r ? 0.75 : 0.25) * (t - pk.t0);
+      for (let k = 0; k < nc; k++) {
+        const loFirst = pk.tlo[k] <= pk.thi[k];
+        this.rows[off + 1 + k] = (r === 0) === loFirst ? pk.lo[k] : pk.hi[k];
+      }
+      this.nRows++;
+    }
+    this.dirty = true;
+    pk.n = 0;
+  }
+  /** Room for one more row; returns its offset. */
+  private reserveRow(): number {
+    const st = this.stride;
+    if ((this.nRows + 1) * st > this.rows.length) {
+      if (this.nRows >= MAX_ROWS) {
+        const half = this.nRows >> 1;
+        for (let r = 0; r < half; r++) this.rows.copyWithin(r * st, (2 * r + 1) * st, (2 * r + 2) * st);
+        this.nRows = half;
+      } else {
+        const n = new Float64Array(this.rows.length * 2);
+        n.set(this.rows.subarray(0, this.nRows * st));
+        this.rows = n;
+      }
+    }
+    return this.nRows * st;
   }
 
   /** One row of samples at the current engine time. */
@@ -352,12 +419,15 @@ export class LiveCore {
       while (this.acc > 0) {
         const left = SLICE_MS - (performance.now() - t0);
         if (left <= 0.25) { busy = true; break; }
-        const want = Math.min(this.acc, Math.max(this.sampleDt, edt));
+        // several engine steps per sample interval: step finely and peak-detect, else one advance per sample
+        const fine = this.sampleDt > 2 * edt && this.stride > 1;
+        if (fine !== this.pk.on) { this.pk.n = 0; this.pk.on = fine; }
+        const want = fine ? Math.min(this.acc, Math.max(edt, this.sampleDt / 16)) : Math.min(this.acc, Math.max(this.sampleDt, edt));
         const rep = e.advance(want, left);
         this.steps += rep.steps; this.wallMs += rep.wallMs; this.simAdv += rep.simTime;
         this.acc -= rep.simTime;
         if (rep.diags.length) this.diags.push(...rep.diags);
-        if (rep.steps || rep.simTime > 0) this.record();
+        if (rep.steps || rep.simTime > 0) { if (fine) this.accumulate(); else this.record(); }
         if (rep.halted) { this.halted = true; break; }
         if (rep.simTime <= 0) break;
       }

@@ -168,17 +168,32 @@ function BodeBody() {
   return <WaveView x={r.bode.f} xUnit="Hz" xLog panes={bodePanes(r.bode)} cursors={scopeCursors.value} readout={scopeCursors.value} resetKey={scopeReset.value} zoomCmd={scopeZoom.value} />;
 }
 
+/** Live spectrum of a scope trace. Recomputed at most 10 times a second and averaged over time in power (like a
+ *  spectrum analyser's averaging), with the stable auto scale: a scrolling window no longer makes it flicker. */
 function FftBody() {
   const sc = scope.value;
-  const w = useMemo(() => {
-    const pick = fftTrace.value;
-    const s0 = sc.series.find(t => t.name === pick) ?? sc.series[0], n = sc.x.length;
-    if (!s0 || n < 64) return null;
-    const vals = Array.from(s0.values, v => (isFinite(v) ? v : 0));
-    return fftMag(vals, (sc.x[n - 1] - sc.x[0]) / (n - 1), 'hann', 4096);
-  }, [sc, fftTrace.value]);
+  const st = useRef<{ key: string; pow: Float64Array | null; f: ArrayLike<number> | null; at: number; out: ReturnType<typeof fftMag> | null }>({ key: '', pow: null, f: null, at: 0, out: null });
+  const pick = fftTrace.value;
+  const s0 = sc.series.find(t => t.name === pick) ?? sc.series[0], n = sc.x.length;
+  if (s0 && n >= 64) {
+    const now = performance.now(), m = st.current;
+    if (!m.out || now - m.at > 100) {
+      const vals = Array.from(s0.values, v => (isFinite(v) ? v : 0));
+      const dt = (sc.x[n - 1] - sc.x[0]) / (n - 1);
+      const w = fftMag(vals, dt, 'hann', 4096);
+      const db = w.series[0].values as ArrayLike<number>;
+      const key = `${s0.name}|${db.length}|${Number(w.t[1]).toPrecision(4)}`;
+      if (key !== m.key || !m.pow) { m.key = key; m.pow = Float64Array.from(db, v => Math.pow(10, v / 10)); }
+      else for (let k = 0; k < db.length; k++) m.pow[k] = m.pow[k] * 0.7 + Math.pow(10, db[k] / 10) * 0.3;
+      const avg = Float64Array.from(m.pow, p => 10 * Math.log10(Math.max(p, 1e-24)));
+      m.out = { ...w, series: [{ ...w.series[0], name: `${s0.name} spectrum`, values: avg }] };
+      m.at = now;
+    }
+  }
+  const w = s0 && n >= 64 ? st.current.out : null;
   if (!w) return <div class="empty pad">No live traces yet. Add a probe to see its spectrum.</div>;
-  return <WaveView x={w.t} xUnit="Hz" xLog panes={[{ series: w.series }]} cursors={scopeCursors.value} readout={scopeCursors.value} resetKey={scopeReset.value} zoomCmd={scopeZoom.value} />;
+  const yRange = stableRange(`fft|${s0!.name}`, rangeOf(w.series)) ?? undefined;
+  return <WaveView x={w.t} xUnit="Hz" xLog panes={[{ series: w.series, yRange }]} cursors={scopeCursors.value} readout={scopeCursors.value} resetKey={scopeReset.value} zoomCmd={scopeZoom.value} />;
 }
 
 const errCount = computed(() => diags.value.length);
