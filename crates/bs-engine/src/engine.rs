@@ -226,6 +226,9 @@ pub struct PartRef {
     pub kind: String,
     /// Declared pin names (variant- and parameter-aware), for diagnostics.
     pub pin_names: Vec<String>,
+    /// Behaves like a voltage constraint between its first two pins (source, inductor,
+    /// 0-ohm link): used to name source loops in singular-matrix diagnostics.
+    pub vlike: bool,
     pub nets: Vec<usize>,
     pub pins: Vec<[i32; 2]>,
 }
@@ -358,6 +361,9 @@ impl Engine {
                     id: p.id.clone(),
                     kind: p.kind.clone(),
                     pin_names: (0..p.nets.len()).map(|k| crate::params::pin_name_of(p, k)).collect(),
+                    vlike: matches!(p.kind.as_str(), "vdc" | "vsin" | "vpulse" | "vpwl" | "vcvs" | "ind" | "jumper" | "net_tie")
+                        || (p.kind == "battery" && p.num("r", 0.05) <= 1e-3)
+                        || (matches!(p.kind.as_str(), "res" | "fuse") && p.num("r", 1000.0) <= 1e-3),
                     nets: p.nets.clone(),
                     pins: p.pins.clone(),
                 })
@@ -666,6 +672,20 @@ impl Engine {
                 format!("Connect net {} to ground through a resistor or a source.", self.net_names[net]),
             )
             .with_parts(self.parts.iter().filter(|p| p.nets.contains(&net)).map(|p| p.id.clone()))
+        } else if let Some(lp) = u.part.filter(|_| u.is_current).and_then(|p| self.source_loop(p)) {
+            // the branch closes a loop of sources / inductors / 0-ohm links
+            let ids: Vec<String> = lp.iter().map(|&i| self.parts[i].id.clone()).collect();
+            Diag::error(
+                codes::E_VSRC_LOOP,
+                format!(
+                    "{} form a loop of voltage sources, inductors and 0 Ω links; the current of {} is not determined.",
+                    crate::checks::join_and(&ids),
+                    ids[0]
+                ),
+                format!("Remove one of {} or put a resistor in the loop.", crate::checks::join_and(&ids)),
+            )
+            .with_parts(ids.clone())
+            .with_at(lp.iter().filter_map(|&i| self.parts[i].pins.first().copied()))
         } else {
             let pid = u.part.map(|p| self.parts[p].id.clone()).unwrap_or_default();
             Diag::error(
@@ -683,6 +703,45 @@ impl Engine {
             d = d.at_time(t);
         }
         d
+    }
+
+    /// Parts forming a loop with voltage-like part `p` (p first), if any: a path between its
+    /// two nets made only of other voltage-like parts.
+    fn source_loop(&self, p: usize) -> Option<Vec<usize>> {
+        let pr = &self.parts[p];
+        if !pr.vlike || pr.nets.len() < 2 {
+            return None;
+        }
+        let (a, b) = (pr.nets[0], pr.nets[1]);
+        let mut prev: std::collections::HashMap<usize, (usize, usize)> = std::collections::HashMap::new();
+        let mut q = std::collections::VecDeque::from([a]);
+        prev.insert(a, (usize::MAX, usize::MAX));
+        while let Some(n) = q.pop_front() {
+            if n == b {
+                let mut out = vec![p];
+                let mut k = b;
+                while let Some(&(pn, part)) = prev.get(&k) {
+                    if part == usize::MAX {
+                        break;
+                    }
+                    out.push(part);
+                    k = pn;
+                }
+                return Some(out);
+            }
+            for (i, o) in self.parts.iter().enumerate() {
+                if i == p || !o.vlike || o.nets.len() < 2 {
+                    continue;
+                }
+                let (x, y) = (o.nets[0], o.nets[1]);
+                let other = if x == n { y } else if y == n { x } else { continue };
+                if let std::collections::hash_map::Entry::Vacant(e) = prev.entry(other) {
+                    e.insert((n, i));
+                    q.push_back(other);
+                }
+            }
+        }
+        None
     }
 
     fn newton_diag(&self, t: Option<f64>, h: Option<f64>) -> Diag {
