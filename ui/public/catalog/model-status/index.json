@@ -1,5 +1,5 @@
 {
-  "generated": "2026-10-18T10:57:18Z",
+  "generated": "2026-10-18T11:27:29Z",
   "kinds": {
     "comparator": {
       "counts": {
@@ -18,14 +18,14 @@
       "counts": {
         "broken": 779,
         "class:accurate-only": 15,
-        "class:approx": 8032,
-        "class:exact": 4008,
+        "class:approx": 5948,
+        "class:exact": 6092,
         "converted": 1222,
-        "engine:fail": 2247,
-        "engine:pass": 3879,
-        "exact:fail": 119,
-        "exact:pass": 3879,
-        "fit": 7803,
+        "engine:fail": 40,
+        "engine:pass": 6086,
+        "exact:fail": 40,
+        "exact:pass": 6042,
+        "fit": 5904,
         "total": 16524,
         "works": 14523
       },
@@ -54,13 +54,11 @@
       "counts": {
         "broken": 10,
         "class:accurate-only": 4,
-        "class:approx": 587,
-        "class:exact": 1117,
-        "engine:fail": 119,
-        "engine:pass": 1109,
-        "exact:fail": 22,
-        "exact:pass": 1095,
-        "fit": 567,
+        "class:approx": 530,
+        "class:exact": 1174,
+        "engine:pass": 1228,
+        "exact:pass": 1172,
+        "fit": 474,
         "total": 1877,
         "works": 1867
       },
@@ -102,17 +100,17 @@
     "npn": {
       "counts": {
         "broken": 55,
-        "class:accurate-only": 36,
-        "class:approx": 10294,
-        "class:exact": 99,
-        "converted": 90,
-        "engine:fail": 8719,
-        "engine:pass": 129,
-        "exact:fail": 1,
-        "exact:pass": 98,
-        "fit": 9726,
+        "class:accurate-only": 37,
+        "class:approx": 2535,
+        "class:exact": 7857,
+        "converted": 89,
+        "engine:fail": 410,
+        "engine:pass": 8437,
+        "exact:fail": 9,
+        "exact:pass": 7847,
+        "fit": 1543,
         "total": 14348,
-        "works": 14203
+        "works": 14204
       },
       "files": [
         "npn.json"
@@ -166,12 +164,12 @@
       "counts": {
         "broken": 9,
         "class:accurate-only": 9,
-        "class:approx": 7017,
-        "class:exact": 81,
-        "engine:fail": 6394,
-        "engine:pass": 97,
-        "exact:pass": 81,
-        "fit": 6348,
+        "class:approx": 1313,
+        "class:exact": 5785,
+        "engine:fail": 353,
+        "engine:pass": 6138,
+        "exact:pass": 5785,
+        "fit": 607,
         "total": 7487,
         "works": 7478
       },
@@ -209,14 +207,14 @@
       "counts": {
         "broken": 4,
         "class:accurate-only": 17,
-        "class:approx": 3879,
-        "class:exact": 1084,
+        "class:approx": 53,
+        "class:exact": 4910,
         "converted": 4,
-        "engine:fail": 3978,
-        "engine:pass": 932,
-        "exact:fail": 152,
-        "exact:pass": 932,
-        "fit": 3604,
+        "engine:fail": 29,
+        "engine:pass": 4881,
+        "exact:fail": 29,
+        "exact:pass": 4881,
+        "fit": 53,
         "total": 5028,
         "works": 5020
       },
@@ -238,15 +236,15 @@
     "zener": {
       "counts": {
         "broken": 60,
-        "class:accurate-only": 23,
-        "class:approx": 5494,
-        "class:exact": 3946,
+        "class:accurate-only": 20,
+        "class:approx": 4078,
+        "class:exact": 5365,
         "converted": 4,
-        "engine:fail": 3297,
-        "engine:pass": 3789,
-        "exact:fail": 169,
-        "exact:pass": 3777,
-        "fit": 5246,
+        "engine:fail": 6,
+        "engine:pass": 7083,
+        "exact:fail": 3,
+        "exact:pass": 5361,
+        "fit": 2356,
         "total": 12260,
         "works": 12196
       },

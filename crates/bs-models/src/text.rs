@@ -112,9 +112,12 @@ pub fn spice_num(s: &str) -> Option<f64> {
         }
         if k > ds {
             j = k;
+        } else if k == j + 1 && b.get(k).map(|c| c.is_ascii_alphabetic()).unwrap_or(false) {
+            // ngspice INPevaluate: `58.841Em` is an empty exponent (0), then the `m` scale
+            j = k;
         }
     }
-    let mtext = &t[start..j];
+    let mtext = t[start..j].trim_end_matches(['e', 'E']);
     let mantissa: f64 = mtext.parse().ok()?;
     let rest = &t[j..];
     let lower = rest.to_ascii_lowercase();
@@ -197,6 +200,8 @@ mod tests {
 
     #[test]
     fn numbers() {
+        assert_eq!(spice_num("58.841Em"), Some(58.841e-3));
+        assert_eq!(spice_num("2E"), Some(2.0));
         assert_eq!(spice_num("1e-14"), Some(1e-14));
         assert_eq!(spice_num("4.7k"), Some(4700.0));
         assert_eq!(spice_num("10meg"), Some(1e7));
