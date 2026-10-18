@@ -1,0 +1,29 @@
+{
+  "bsc": 1,
+  "name": "Fast fuse blowing on a short circuit",
+  "category": "Protection",
+  "description": "F1, a 1 A fast-acting fuse, carries the 0.5 A load current indefinitely. At 20 ms S1 shorts the output: about 20 A flows (limited by the 0.5 Ω source resistance), the fuse element reaches its melting I²t of 0.7 A²s within about 3 ms and opens for good (W_FUSE_BLOWN in the Console). Click F1 to replace it.",
+  "sim": {"dt":0.000001,"speed":0.01,"vRange":12,"simulate":{"stop":0.04,"maxStep":0.000002}},
+  "parts": [
+    {"id":"VCC","type":"vdc","pins":[[2,6],[2,10]],"p":{"v":12}},
+    {"id":"RS","type":"res","pins":[[3,2],[7,2]],"p":{"r":0.5}},
+    {"id":"F1","type":"fuse","variant":"fast","pins":[[8,2],[12,2]],"p":{"irated":1}},
+    {"id":"RL","type":"res","pins":[[15,6],[15,10]],"p":{"r":24}},
+    {"id":"S1","type":"vswitch","pins":[[22,4],[22,8],[20,5],[20,7]],"p":{"von":1,"voff":0,"ron":0.01,"roff":1000000000}},
+    {"id":"VS1","type":"vpwl","pins":[[19,5],[19,9]],"p":{"points":[[0,0],[0.02,0],[0.0201,5],[0.04,5]]}},
+    {"id":"GND1","type":"gnd","pins":[[20,9]]},
+    {"id":"GND2","type":"gnd","pins":[[8,14]]}
+  ],
+  "wires": [
+    [2,2,2,6], [2,10,2,14], [2,2,3,2], [7,2,8,2], [12,2,15,2], [15,2,22,2],
+    [15,2,15,6], [15,10,15,14], [22,2,22,4], [22,8,22,14], [19,5,20,5], [20,7,20,9],
+    [19,9,20,9], [2,14,8,14], [8,14,15,14], [15,14,22,14]
+  ],
+  "labels": [
+    {"name":"VLOAD","at":[15,2]}
+  ],
+  "probes": [
+    {"label":"V load","kind":"v","at":[15,2]},
+    {"label":"I fuse","kind":"i","part":"F1"}
+  ]
+}

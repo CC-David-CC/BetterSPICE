@@ -968,6 +968,46 @@
     "file": "mixed-signal/softstart-uvlo-sequencing.bsc"
   },
   {
+    "category": "Protection",
+    "family": "protection",
+    "slug": "tvs-surge-clamp",
+    "name": "TVS diode clamping a surge on a 24 V line",
+    "description": "A 500 V, 8/20 µs-shaped surge (VS) rides on the 24 V supply line through 2 Ω of wiring. D1, an SMBJ24A-class TVS (breakdown ≈ 27 V), stays off at 24 V and clamps the surge to under 45 V at the load while it conducts over 200 A for a few microseconds. Delete D1 to see the full 500 V reach the load.",
+    "file": "protection/tvs-surge-clamp.bsc"
+  },
+  {
+    "category": "Protection",
+    "family": "protection",
+    "slug": "reverse-polarity-nmos",
+    "name": "Reverse-polarity protection with a low-side NMOS",
+    "description": "M1 sits in the ground return with its body diode pointing the right way. Powered correctly, the gate gets the battery voltage through RG and M1 turns fully on (only a few mV lost, unlike a series diode). From 10 to 20 ms the battery is connected backwards: the gate goes negative, M1 stays off, its body diode blocks and the load sees nothing. DZ protects the gate from transients.",
+    "file": "protection/reverse-polarity-nmos.bsc"
+  },
+  {
+    "category": "Protection",
+    "family": "protection",
+    "slug": "fuse-blow-on-short",
+    "name": "Fast fuse blowing on a short circuit",
+    "description": "F1, a 1 A fast-acting fuse, carries the 0.5 A load current indefinitely. At 20 ms S1 shorts the output: about 20 A flows (limited by the 0.5 Ω source resistance), the fuse element reaches its melting I²t of 0.7 A²s within about 3 ms and opens for good (W_FUSE_BLOWN in the Console). Click F1 to replace it.",
+    "file": "protection/fuse-blow-on-short.bsc"
+  },
+  {
+    "category": "Protection",
+    "family": "protection",
+    "slug": "mov-mains-surge",
+    "name": "Varistor clamping a mains surge",
+    "description": "A 2 kV, 1.2/50 µs-shaped surge (VS) is added to the 230 V mains peak at 5 ms through 10 Ω of line impedance. The MOV (430 V at 1 mA, S14K275 class) is invisible at 325 V peak but conducts tens of amps during the surge, holding the load voltage near 700 V instead of 2.3 kV. The absorbed energy is integrated (W_RATING above its rating).",
+    "file": "protection/mov-mains-surge.bsc"
+  },
+  {
+    "category": "Protection",
+    "family": "protection",
+    "slug": "scr-crowbar",
+    "name": "SCR crowbar overvoltage protection",
+    "description": "The supply slowly rises from 5 V towards 8 V (a failed regulator). Above about 6.3 V DZ (5.6 V) conducts, RG2 develops the SCR’s gate voltage and SCR1 fires, shorting the rail. The short current blows F1 within milliseconds, so the 5 V load never sees more than about 6.3 V. An SCR stays on once fired, which is exactly what a crowbar wants.",
+    "file": "protection/scr-crowbar.bsc"
+  },
+  {
     "category": "Interface",
     "family": "interface",
     "slug": "rs485-link",
@@ -998,6 +1038,22 @@
     "name": "Digital isolator across a 50 V ground shift",
     "description": "Side 2 of the isolator sits on a ground that is 50 V above side 1 (VSHIFT), as on a motor drive or a battery stack. The two logic signals still cross: OUTA and OUTB, measured against their own ground GND2, copy INA and INB after 10 ns, while against side-1 ground they ride at 50 to 53.3 V. No current flows through the barrier.",
     "file": "interface/digital-isolator-ground-shift.bsc"
+  },
+  {
+    "category": "Timing",
+    "family": "timing",
+    "slug": "crystal-oscillator-pierce",
+    "name": "4 MHz crystal oscillator (Pierce) with 74HC04 buffer",
+    "description": "Q1 is the classic Pierce amplifier: RB self-biases it, Y1 with C1 and C2 forms the frequency-selective π network, and the circuit settles at the crystal’s 4 MHz (Y1 starts with a small kick, i0, instead of waiting milliseconds for noise to build up). C3 and the R1/R2 divider bias one 74HC04 inverter at mid-supply so it squares the sine into CLK. Logic gates are modelled digitally, so the inverter itself cannot be the linear Pierce amplifier here.",
+    "file": "timing/crystal-oscillator-pierce.bsc"
+  },
+  {
+    "category": "Timing",
+    "family": "timing",
+    "slug": "555-pwm-dimmer",
+    "name": "555 PWM LED dimmer",
+    "description": "The 555 runs astable at about 1.3 kHz. D1 and D2 steer the charge and discharge currents through the two halves of the pot, so the frequency stays constant while the duty follows the wiper: here 25 % (pos = 0.25). M1 switches the LED string at that duty, so its average current, and brightness, follows the pot. Move the wiper (pos) between 0 and 1.",
+    "file": "timing/555-pwm-dimmer.bsc"
   },
   {
     "category": "Displays",
