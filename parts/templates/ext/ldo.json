@@ -10,7 +10,8 @@
     "en5",
     "en_pg",
     "neg3",
-    "ams1117"
+    "ams1117",
+    "adj5"
   ],
   "groups": [
     "Electrical",
@@ -57,6 +58,13 @@
       "GND",
       "OUT",
       "IN"
+    ],
+    "adj5": [
+      "EN",
+      "IN",
+      "GND",
+      "OUT",
+      "ADJ"
     ]
   },
   "fields": [

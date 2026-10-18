@@ -34,6 +34,7 @@ const ExportImage = lazyComponent(() => import('@/panels/export/ExportImage').th
 import { loadExamples } from '@/panels/examples/data';
 import { installTestHooks, loadStressDoc } from './testHooks';
 import { registerTaxonomyHotkeys } from '@/panels/library/taxkeys';
+import { openDoc } from './adapters';
 
 registerCoreCommands();
 // theme attributes change synchronously, before any canvas redraws
@@ -65,6 +66,9 @@ export function App() {
     const d = q.get('dialog'); if (d) dialog.value = d as typeof dialog.value;
     const m = q.get('mode'); if (m) viewMode.value = m as typeof viewMode.value;
     const mn = q.get('menu'); if (mn) openMenu.value = mn;
+    // dev server only: ?open=<url of a .bsc> opens that circuit (e.g. /@fs/C:/path/to/file.bsc)
+    const op = q.get('open');
+    if (op && import.meta.env.DEV) fetch(op).then(r => (r.ok ? r.json() : Promise.reject(new Error(`${r.status}`)))).then(d => openDoc(d, op.split('/').pop())).catch(e => console.error(`?open=${op}: ${e}`));
     return installHotkeys(() => dialog.value !== null || openMenu.value !== null, () => !hotkeysEnabled.peek() && dialog.value === null && openMenu.value === null);
   }, []);
   // requests from the editor: double-click a part -> inspector; place a power block -> library section

@@ -291,6 +291,7 @@ const PINS_B: Record<string, PinDef> = {
     fixed3: { title: 'LDO', pins: 'IN:l GND:b OUT:r' }, adj3: { title: 'LDO ADJ', pins: 'ADJ:b OUT:r IN:l' },
     en5: { title: 'LDO', pins: 'IN:l GND:b EN:l NC:b OUT:r' }, en_pg: { title: 'LDO', pins: 'IN:l OUT:r EN:l PG:r GND:b' },
     neg3: { title: 'NEG LDO', pins: 'GND:t IN:l OUT:r' }, ams1117: { title: 'AMS1117', pins: 'GND:b OUT:r IN:l' },
+    adj5: { title: 'LDO ADJ', pins: 'EN:l IN:l GND:b OUT:r ADJ:r' },
   }, 'fixed3'),
   buckic: boxes({
     async: { title: 'BUCK', pins: 'VIN:l SW:r GND:b FB:r EN:l BST:t' }, sync: { title: 'BUCK', pins: 'VIN:l SW:r GND:b FB:r EN:l BST:t PG:l' },
@@ -452,7 +453,7 @@ const BASE_B: typeof EXT_BASE = {
   mult: { name: 'Analog multiplier', prefix: 'U', family: 'analog', params: {} },
   ota: { name: 'OTA', prefix: 'U', family: 'analog', params: {} },
   audioamp: { name: 'Audio amplifier', prefix: 'U', family: 'audio', params: { gain: 20 }, variants: V('btl se lm386', { btl: 'Bridge-tied (class D / AB)', se: 'Single-ended', lm386: 'LM386' }) },
-  ldo: { name: 'LDO regulator IC', prefix: 'U', family: 'power', params: { vset: 3.3, vdo: 0.3, ilim: 0.6 }, variants: V('fixed3 adj3 en5 en_pg neg3 ams1117', { fixed3: 'Fixed, 3 pin', adj3: 'Adjustable (LM317)', en5: 'With EN (SOT-23-5)', en_pg: 'EN + power-good', neg3: 'Negative (79xx)', ams1117: 'AMS1117 (SOT-223)' }) },
+  ldo: { name: 'LDO regulator IC', prefix: 'U', family: 'power', params: { vset: 3.3, vdo: 0.3, ilim: 0.6 }, variants: V('fixed3 adj3 en5 en_pg neg3 ams1117 adj5', { fixed3: 'Fixed, 3 pin', adj3: 'Adjustable (LM317)', en5: 'With EN (SOT-23-5)', en_pg: 'EN + power-good', neg3: 'Negative (79xx)', ams1117: 'AMS1117 (SOT-223)', adj5: 'Adjustable, ADJ to GND, EN (MIC29752)' }) },
   buckic: { name: 'Buck converter IC', prefix: 'U', family: 'power', params: { vref: 0.8, fsw: 5e5, ilim: 3 }, variants: V('async sync module', { async: 'Async (ext. diode)', sync: 'Synchronous', module: 'Averaged (fast)' }) },
   boostic: { name: 'Boost converter IC', prefix: 'U', family: 'power', params: { vref: 0.6, fsw: 1.2e6, ilim: 4 }, variants: V('async sync', { async: 'Async (MT3608)', sync: 'Synchronous' }) },
   charger: { name: 'Li-ion charger IC', prefix: 'U', family: 'power', params: { vfloat: 4.2, k_prog: 1200 }, variants: V('tp4056 mcp73831', { tp4056: 'TP4056', mcp73831: 'MCP73831' }) },

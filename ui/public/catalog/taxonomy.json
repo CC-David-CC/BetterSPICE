@@ -1212,6 +1212,10 @@
        "variant": "ams1117"
       },
       {
+       "type": "ldo",
+       "variant": "adj5"
+      },
+      {
        "type": "reg",
        "variant": "ldo"
       }

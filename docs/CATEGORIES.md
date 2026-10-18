@@ -90,7 +90,7 @@ Regulators, converters, chargers, protection and power switches.
 | subcategory | id | parts (draft first) | hotkey | models / templates |
 |---|---|---|---|---|
 | Power blocks (fast behavioural) | `power.block` | `reg:ldo`, `reg:buck`, `reg:boost`, `reg:buckboost`, `reg:chargepump`, `reg:iso`, `reg:ref` | `B` | tpl:buck, tpl:boost, tpl:chargepump |
-| Linear regulators (LDO) | `power.ldo` | `ldo:fixed3`, `ldo:adj3`, `ldo:en5`, `ldo:en_pg`, `ldo:neg3`, `ldo:ams1117`, `reg:ldo` | *Shift+B* | regulator, ldo, tpl:ldo |
+| Linear regulators (LDO) | `power.ldo` | `ldo:fixed3`, `ldo:adj3`, `ldo:en5`, `ldo:en_pg`, `ldo:neg3`, `ldo:ams1117`, `ldo:adj5`, `reg:ldo` | *Shift+B* | regulator, ldo, tpl:ldo |
 | DC/DC converters and controllers | `power.dcdc` | `buckic:async`, `buckic:sync`, `buckic:module`, `boostic:async`, `boostic:sync`, `pwmctl:vmode`, `pwmctl:cmode`, `pwmctl:hyst`, `pwmctl:cot` |  | switcher, tpl:buck, tpl:boost |
 | AC/DC, off-line and PFC | `power.acdc` | `offline:buck`, `offline:flyback`, `pwmctl:qr`, `pwmctl:llc`, `pwmctl:pfc_tm` |  |  |
 | Gate drivers | `power.gatedrv` | `gatedrv:low`, `gatedrv:high_boot`, `gatedrv:half_bridge`, `gatedrv:isolated` |  | driver |

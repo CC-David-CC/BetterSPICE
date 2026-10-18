@@ -30,7 +30,7 @@ use crate::diag::Diag;
 use crate::engine::{AcceptCtx, LoadCtx, Setup, States};
 use crate::num::{sigmoid, smax, smin};
 
-pub const LDO_VARIANTS: &[&str] = &["fixed3", "adj3", "en5", "en_pg", "neg3", "ams1117"];
+pub const LDO_VARIANTS: &[&str] = &["fixed3", "adj3", "en5", "en_pg", "neg3", "ams1117", "adj5"];
 pub const BUCK_VARIANTS: &[&str] = &["async", "sync", "module"];
 pub const LSW_VARIANTS: &[&str] = &["loadsw", "efuse", "ideal_diode", "hiside"];
 pub const WS_VARIANTS: &[&str] = &["ws2812b", "sk6812_rgbw"];
@@ -41,6 +41,8 @@ const P_EN5: &[&str] = &["IN", "GND", "EN", "NC", "OUT"];
 const P_ENPG: &[&str] = &["IN", "OUT", "EN", "PG", "GND"];
 const P_NEG3: &[&str] = &["GND", "IN", "OUT"];
 const P_1117: &[&str] = &["GND", "OUT", "IN"];
+/// MIC2975x / COS2975x TO-247-5 / TO-263-5 adjustable with enable: ADJ is referenced to GND
+const P_ADJ5: &[&str] = &["EN", "IN", "GND", "OUT", "ADJ"];
 const P_BUCK: &[&str] = &["VIN", "SW", "GND", "FB", "EN", "BST"];
 const P_BUCK_PG: &[&str] = &["VIN", "SW", "GND", "FB", "EN", "BST", "PG"];
 const P_LSW: &[&str] = &["VIN", "VOUT", "ON", "GND"];
@@ -56,6 +58,7 @@ pub fn pin_names(kind: &str, variant: Option<&str>) -> Option<&'static [&'static
         ("ldo", Some("en_pg")) => P_ENPG,
         ("ldo", Some("neg3")) => P_NEG3,
         ("ldo", Some("ams1117")) => P_1117,
+        ("ldo", Some("adj5")) => P_ADJ5,
         ("ldo", _) => P_FIX3,
         ("buckic", Some("sync")) => P_BUCK_PG,
         ("buckic", _) => P_BUCK,
@@ -80,7 +83,7 @@ pub fn pin_counts(kind: &str, variant: Option<&str>) -> Option<&'static [usize]>
 
 pub fn specs(kind: &str) -> Option<Vec<Spec>> {
     Some(match kind {
-        "ldo" => vec![any("vset"), ge0("vdo"), gt0("ilim"), ge0("iq"), gt0("vref"), ge0("iadj"), ge0("ven_on"), ge0("psrr_db"), gt0("rout")],
+        "ldo" => vec![any("vset"), ge0("vdo"), gt0("ilim"), ge0("iq"), gt0("vref"), ge0("iadj"), ge0("ven_on"), ge0("psrr_db"), gt0("rout"), gt0("gm")],
         "buckic" => vec![gt0("vref"), gt0("fsw"), gt0("ilim"), gt0("ron_hs"), gt0("ron_ls"), ge0("ss_time"), range("dmax", 0.05, 1.0), ge0("ven_on"), ge0("iq"), range("ripple", 0.0, 1.0), gt0("kp"), ge0("deadtime")],
         "loadsw" => vec![gt0("ron"), gt0("t_rise"), gt0("ilim"), gt0("k_ilim"), ge0("von"), ge0("iq"), range("qod", 0.0, 1.0), gt0("t_flt")],
         "ws2812" => vec![ge0("i_led"), gt0("t_th"), gt0("t_reset"), ge0("idd")],
@@ -123,6 +126,10 @@ struct LdoP {
     vset: f64,
     vref: f64,
     adj: bool,
+    /// adj5: the error amplifier compares V(ADJ) - V(GND) with vref (MIC29752-style); ADJ sits in the PG slot
+    gadj: bool,
+    /// adj5: error-amplifier transconductance (A per V at ADJ)
+    gm: f64,
     neg: bool,
     has_en: bool,
     has_pg: bool,
@@ -143,7 +150,8 @@ fn ldo_i(p: &LdoP, v: &[f64], i: &mut [f64]) {
     let target = if p.adj { p.vref } else { p.vset };
     let en = if p.has_en { sigmoid((ven - vref_n - p.ven_on) / 0.05) } else { 1.0 };
     let w = 1e-4 * p.ilim;
-    let ireg = (target - (vout - vr)) / p.rout;
+    // adj5: the pass current follows the ADJ error (the external divider closes the loop, as in the datasheet)
+    let ireg = if p.gadj { p.gm * (p.vref - (vpg - vref_n)) } else { (target - (vout - vr)) / p.rout };
     let ido = (vin - vout) / p.rdo;
     let ip = smin(smin(ireg, ido, w), p.ilim, w);
     // the pass element only sources, but the error amplifier can pull OUT down by a small
@@ -154,7 +162,9 @@ fn ldo_i(p: &LdoP, v: &[f64], i: &mut [f64]) {
     let isink = 1e-3_f64.min(0.05 * p.ilim);
     // above target + 50 mV the output stage also sinks through 100 ohm (overvoltage clamp):
     // OUT is never flat on the high side, so Newton cannot run away upwards
-    let ip = en * (smax(ip, -isink, 0.1 * isink) - 1e-2 * ramp2(vout - vr - target - 0.05, 0.01).0);
+    // (adj5 has no OUT target of its own: ADJ forced above vref just turns the pass element off)
+    let ovp = if p.gadj { 0.0 } else { 1e-2 * ramp2(vout - vr - target - 0.05, 0.01).0 };
+    let ip = en * (smax(ip, -isink, 0.1 * isink) - ovp);
     // quiescent current ramps in smoothly over the first volt (no kink at IN = REF, where an
     // unpowered regulator on a floating island sits)
     let iq = p.iq * (ramp2(vin - vr, 0.2).0 - ramp2(vin - vr - 1.0, 0.2).0);
@@ -179,7 +189,11 @@ fn ldo_i(p: &LdoP, v: &[f64], i: &mut [f64]) {
         i[2] = -s * iadj + s * isnk - s * ipd;
     }
     i[3] = 0.0;
-    if p.has_pg {
+    if p.gadj {
+        // ADJ input: bias current is pA; a 1 nS leak to GND keeps an open ADJ defined
+        i[4] = 1e-9 * (vpg - vref_n);
+        i[2] -= i[4];
+    } else if p.has_pg {
         let good = sigmoid(((vout - vr) - 0.92 * target) / 0.01);
         let g = (1.0 - good) / 50.0 + 1e-9;
         i[4] = g * (vpg - vref_n);
@@ -209,18 +223,21 @@ impl Ldo {
         }
         let names = pin_names("ldo", Some(var)).unwrap();
         let adj = var == "adj3";
-        let pins = [idx(names, "IN"), idx(names, "OUT"), if adj { idx(names, "ADJ") } else { idx(names, "GND") }, idx(names, "EN"), idx(names, "PG")];
+        let gadj = var == "adj5";
+        let pins = [idx(names, "IN"), idx(names, "OUT"), if adj { idx(names, "ADJ") } else { idx(names, "GND") }, idx(names, "EN"), if gadj { idx(names, "ADJ") } else { idx(names, "PG") }];
         let net = |k: Option<usize>| k.map_or(0, |k| p.nets[k]);
         let nets = [net(pins[0]), net(pins[1]), net(pins[2]), net(pins[3]), net(pins[4])];
         let ilim = p.num("ilim", if var == "ams1117" { 1.0 } else { 0.6 });
         let vdo = p.num("vdo", if var == "ams1117" || adj { 1.2 } else { 0.3 });
         let lp = LdoP {
             vset: p.num("vset", if var == "neg3" { 5.0 } else { 3.3 }).abs(),
-            vref: p.num("vref", 1.25),
+            vref: p.num("vref", if gadj { 1.24 } else { 1.25 }),
             adj,
+            gadj,
+            gm: p.num("gm", 1e4),
             neg: var == "neg3",
             has_en: pins[3].is_some(),
-            has_pg: pins[4].is_some(),
+            has_pg: pins[4].is_some() && !gadj,
             ven_on: p.num("ven_on", 1.0),
             rout: p.num("rout", 0.02),
             rdo: (vdo / ilim).max(1e-3),

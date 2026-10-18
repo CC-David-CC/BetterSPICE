@@ -66,6 +66,44 @@ fn ldo_adj_en_neg_pg() {
 }
 
 #[test]
+fn ldo_adj5_ground_referenced_adjust() {
+    // MIC29752 / COS29752 pinout EN, IN, GND, OUT, ADJ: Vout = 1.24 (1 + 9.09k / 806) = 15.22 V
+    let ckt = |en: f64, inject: f64, load: f64| {
+        let ven = format!(r#"{{"v":{en}}}"#);
+        let iinj = format!(r#"{{"i":{inject}}}"#);
+        let rl = format!(r#"{{"r":{load}}}"#);
+        op_v(
+            &[
+                ("V1", "vdc", &["in", "0"], r#"{"v":16}"#),
+                ("VE", "vdc", &["en", "0"], &ven),
+                ("U1", "ldo", &["en", "in", "0", "out", "adj"], r#"{"ven_on":1.6,"ilim":9.5,"vdo":0.43,"gm":600}"#),
+                ("R1", "res", &["out", "adj"], r#"{"r":9090}"#),
+                ("R2", "res", &["adj", "0"], r#"{"r":806}"#),
+                ("RL", "res", &["out", "0"], &rl),
+                ("I1", "idc", &["adj", "0"], &iinj),
+            ],
+            &[("U1", "adj5")],
+        )
+    };
+    let op = ckt(3.3, 0.0, 100.0);
+    assert!(close(v(&op, "out"), 1.24 * (1.0 + 9090.0 / 806.0), 2e-3), "{}", v(&op, "out"));
+    assert!(close(v(&op, "adj"), 1.24, 1e-3), "{}", v(&op, "adj"));
+    // load regulation: gm 600 A/V at ADJ ~ the datasheet 0.2 % (20 mOhm) at 15 V
+    let op5 = ckt(3.3, 0.0, 3.0);
+    assert!(close(v(&op5, "out"), 15.22 - 5.07 / (600.0 * 806.0 / 9896.0), 5e-3), "{}", v(&op5, "out"));
+    // current pushed into ADJ (the CV / CC op-amps through a diode) lowers the output:
+    // Vout = 1.24 + 9.09k (1.24 / 806 - I)
+    let opi = ckt(3.3, 1e-3, 100.0);
+    assert!(close(v(&opi, "out"), 1.24 + 9090.0 * (1.24 / 806.0 - 1e-3), 3e-3), "{}", v(&opi, "out"));
+    // enough injection turns the pass element off: the load pulls OUT to 0
+    let opx = ckt(3.3, 2e-3, 100.0);
+    assert!(v(&opx, "out") < 0.1, "{}", v(&opx, "out"));
+    // EN low (datasheet: off below 0.8 V)
+    let opd = ckt(0.5, 0.0, 100.0);
+    assert!(v(&opd, "out") < 0.1, "{}", v(&opd, "out"));
+}
+
+#[test]
 fn buck_regulates_with_the_external_divider() {
     // 12 V -> 3.3 V: FB divider 31.25 k / 10 k (vref 0.8), 22 uH, 47 uF, 10 ohm load
     let c = net_var(

@@ -717,7 +717,7 @@
   "name": "Photodiode",
   "family": "opto",
   "params": {
-   "s_lux": 5e-8,
+   "s_lux": 5e-08,
    "lux": 100
   },
   "variants": {
@@ -1174,7 +1174,7 @@
   "name": "Feed-through capacitor",
   "family": "passives",
   "params": {
-   "c": 1e-7
+   "c": 1e-07
   },
   "variants": {
    "*": [
@@ -1776,6 +1776,13 @@
     "GND",
     "OUT",
     "IN"
+   ],
+   "adj5": [
+    "EN",
+    "IN",
+    "GND",
+    "OUT",
+    "ADJ"
    ]
   }
  },
@@ -2160,7 +2167,7 @@
   "name": "Phototransistor",
   "family": "opto",
   "params": {
-   "s_lux": 0.000001,
+   "s_lux": 1e-06,
    "lux": 100
   },
   "variants": {

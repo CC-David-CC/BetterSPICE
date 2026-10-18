@@ -125,7 +125,7 @@ fam("analog", "Analog ICs", "op-amps, comparators, instrumentation and current-s
 ])
 fam("power", "Power management", "regulators, converters, chargers, protection and power switches", [
     S("block", "Power blocks (fast behavioural)", "reg:ldo reg:buck reg:boost reg:buckboost reg:chargepump reg:iso reg:ref", "B", templates=["buck", "boost", "chargepump"]),
-    S("ldo", "Linear regulators (LDO)", "ldo:fixed3 ldo:adj3 ldo:en5 ldo:en_pg ldo:neg3 ldo:ams1117 reg:ldo", "~Shift+B", ["regulator", "ldo"], ["ldo"]),
+    S("ldo", "Linear regulators (LDO)", "ldo:fixed3 ldo:adj3 ldo:en5 ldo:en_pg ldo:neg3 ldo:ams1117 ldo:adj5 reg:ldo", "~Shift+B", ["regulator", "ldo"], ["ldo"]),
     S("dcdc", "DC/DC converters and controllers", "buckic:async buckic:sync buckic:module boostic:async boostic:sync pwmctl:vmode pwmctl:cmode pwmctl:hyst pwmctl:cot", "", ["switcher"], ["buck", "boost"]),
     S("acdc", "AC/DC, off-line and PFC", "offline:buck offline:flyback pwmctl:qr pwmctl:llc pwmctl:pfc_tm"),
     S("gatedrv", "Gate drivers", "gatedrv:low gatedrv:high_boot gatedrv:half_bridge gatedrv:isolated", "", ["driver"]),
