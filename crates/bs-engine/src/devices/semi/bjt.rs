@@ -9,10 +9,12 @@
 //! TR, CJS/VJS/MJS (substrate to ground, vertical NPN on the collector,
 //! lateral PNP on the base, SUBS), ISS/NS, FC, IBE/IBC, the temperature model
 //! (TLEV 0/1/3, TLEVC 0/1, EG/XTI/XTB and every T* coefficient), AREA /
-//! AREAB / AREAC, instance multiplier `mult`, TNOM, TEMP/DTEMP.
+//! AREAB / AREAC, instance multiplier `mult`, TNOM, TEMP/DTEMP, and Kull's
+//! quasi-saturation (RCO/VO/GAMMA/QCO, QUASIMOD/VG/CN/D) with its extra
+//! collector node.
 //! Not implemented (the model mapper keeps such cards approximate): excess
-//! phase PTF (needs the previous step size), Kull quasi-saturation
-//! (RCO/VO/GAMMA/QCO), self-heating (RTH0).
+//! phase PTF (needs the previous step size, and its AC form is not a G + jwC
+//! linearisation), self-heating (RTH0).
 
 use super::{exp_c, Pr, BOLTZ, CHARGE, CTOK, E, KOQ, REFTEMP, ROOT2};
 use crate::circuit::Part;
@@ -73,6 +75,15 @@ pub struct BjtModel {
     pub ns: f64,
     pub tlev: i32,
     pub tlevc: i32,
+    /// Kull quasi-saturation (RCO given enables it)
+    pub rco: Option<f64>,
+    pub vo: f64,
+    pub gamma: f64,
+    pub qco: f64,
+    pub quasimod: i32,
+    pub vg: f64,
+    pub cn: f64,
+    pub d: f64,
     /// temperature coefficients by ngspice name (tbf1, tbf2, ..., tiss2)
     pub tc: Vec<(&'static str, f64)>,
     pub area: f64,
@@ -170,6 +181,14 @@ impl BjtModel {
                 1 => 1,
                 _ => 0,
             },
+            rco: r.get(&["rco"]).map(|v| v.max(0.01)),
+            vo: r.or(&["vo"], 10.0),
+            gamma: r.or(&["gamma"], 1.0e-11),
+            qco: r.or(&["qco"], 0.0),
+            quasimod: r.or(&["quasimod"], 0.0) as i32,
+            vg: r.or(&["vg"], 1.206),
+            cn: r.or(&["cn"], if pnp { 2.2 } else { 2.42 }),
+            d: r.or(&["d"], if pnp { 0.52 } else { 0.87 }),
             tc,
             area: r.or(&["area"], 1.0),
             areab: r.get(&["areab"]),
@@ -228,6 +247,17 @@ impl BjtModel {
                 add(k, v);
             }
         }
+        if let Some(r) = self.rco {
+            add("RCO", r);
+            add("VO", self.vo);
+            add("GAMMA", self.gamma);
+            add("QCO", self.qco);
+            if self.quasimod != 0 {
+                add("VG", self.vg);
+                add("CN", self.cn);
+                add("D", self.d);
+            }
+        }
         if self.vertical != !self.pnp {
             add("SUBS", if self.vertical { 1.0 } else { -1.0 });
         }
@@ -245,6 +275,9 @@ impl BjtModel {
         }
         if non_nom {
             s.push_str(&format!(" TLEV={} TLEVC={}", self.tlev, self.tlevc));
+        }
+        if self.rco.is_some() && self.quasimod != 0 {
+            s.push_str(&format!(" QUASIMOD={}", self.quasimod));
         }
         s.trim_start().to_string()
     }
@@ -403,7 +436,18 @@ impl BjtModel {
         let (mut tsubcap, tsubpot) = jt(self.cjs, self.vjs, tmjs, "cts", "tvjs");
         tsubcap *= if self.vertical { areac } else { areab };
 
+        let (trci, tvo, tepi) = match self.rco {
+            Some(rco) if self.quasimod == 1 => {
+                let rt = temp / tnom;
+                (rco * rt.powf(self.cn), self.vo * rt.powf(self.d), self.gamma * rt.powf(self.xti) * (-self.vg * (1.0 - rt) / vt).exp())
+            }
+            Some(rco) => (rco, self.vo, self.gamma),
+            None => (0.0, 0.0, 0.0),
+        };
         BjtT {
+            trci,
+            tvo,
+            tepi,
             vt,
             tsat,
             be_tsat,
@@ -457,6 +501,9 @@ impl BjtModel {
 /// Temperature-adjusted instance values (ngspice BJTinstance `BJTt*`).
 #[derive(Clone, Debug, Default)]
 struct BjtT {
+    trci: f64,
+    tvo: f64,
+    tepi: f64,
     vt: f64,
     #[allow(dead_code)]
     tsat: f64,
@@ -542,12 +589,19 @@ struct Op {
     capsub: f64,
     /// d qbe / d vbc (transcapacitance, before multiplication by ag0)
     geqcb: f64,
+    // Kull quasi-saturation
+    irci: f64,
+    irci_vrci: f64,
+    irci_vbci: f64,
+    irci_vbcx: f64,
+    qbcx: f64,
+    capbcx: f64,
 }
 
 impl BjtModel {
     /// DC currents, conductances and charges (bjtload.c "determine dc current
     /// and derivatives", "base charge terms", "charge storage elements").
-    fn eval(&self, t: &BjtT, vbe: f64, vbc: f64, vbx: f64, vsub: f64, gmin: f64) -> Op {
+    fn eval(&self, t: &BjtT, vbe: f64, vbc: f64, vbcx: f64, vbx: f64, vsub: f64, gmin: f64) -> Op {
         let vt = t.vt;
         let rbpi = t.trb - t.trbm;
         let vte = t.tne * vt;
@@ -573,6 +627,47 @@ impl BjtModel {
         } else {
             (gmin * vsub, gmin)
         };
+        // Kull's quasi-saturation model
+        let vrci = vbc - vbcx;
+        let (mut irci, mut irci_vrci, mut irci_vbci, mut irci_vbcx, mut qbci, mut qbci_vbci, mut qbcx, mut qbcx_vbcx) = (0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0);
+        if self.rco.is_some() {
+            if vrci > 0.0 {
+                let kbci = (1.0 + t.tepi * exp_c(vbc / vt)).sqrt();
+                let kbci_vbci = t.tepi * exp_c(vbc / vt) / (2.0 * vt * kbci);
+                let kbcx = (1.0 + t.tepi * exp_c(vbcx / vt)).sqrt();
+                let kbcx_vbcx = t.tepi * exp_c(vbcx / vt) / (2.0 * vt * kbcx);
+                let rkp1 = (1.0 + kbci) / (1.0 + kbcx);
+                let rkp1_vbci = kbci_vbci / (1.0 + kbcx);
+                let rkp1_vbcx = -(1.0 + kbci) * kbcx_vbcx / ((kbcx + 1.0) * (kbcx + 1.0));
+                let xvar1 = rkp1.ln();
+                let xvar1_vbci = rkp1_vbci / rkp1;
+                let xvar1_vbcx = rkp1_vbcx / rkp1;
+                let vcorr = vt * (kbci - kbcx - xvar1);
+                let vcorr_vbci = vt * (kbci_vbci - xvar1_vbci);
+                let vcorr_vbcx = vt * (-kbcx_vbcx - xvar1_vbcx);
+                let iohm = (vrci + vcorr) / t.trci;
+                let iohm_vrci = 1.0 / t.trci;
+                let iohm_vbci = vcorr_vbci / t.trci;
+                let iohm_vbcx = vcorr_vbcx / t.trci;
+                let quot = 1.0 + vrci.abs() / t.tvo;
+                let quot_vrci = vrci / (t.tvo * vrci.abs());
+                irci = iohm / quot + gmin * vrci;
+                irci_vrci = iohm_vrci / quot - iohm * quot_vrci / (quot * quot) + gmin;
+                irci_vbci = iohm_vbci / quot;
+                irci_vbcx = iohm_vbcx / quot;
+                // ngspice uses qco*K here and 0 for vrci <= 0, a charge step of
+                // about qco whenever vrci changes sign (an impulse of qco/h that
+                // stops the time step). qco*(K - 1) gives the same currents on
+                // both sides and is continuous at vrci = 0.
+                qbci = self.qco * (kbci - 1.0);
+                qbci_vbci = self.qco * kbci_vbci;
+                qbcx = self.qco * (kbcx - 1.0);
+                qbcx_vbcx = self.qco * kbcx_vbcx;
+            } else {
+                irci = vrci / t.trci + gmin * vrci;
+                irci_vrci = 1.0 / t.trci + gmin;
+            }
+        }
         // base charge
         let q1 = 1.0 / (1.0 - t.tinv_vaf * vbc - t.tinv_var * vbe);
         let (qb, dqbdve, dqbdvc);
@@ -698,28 +793,103 @@ impl BjtModel {
         } else {
             (vsub * czsub * (1.0 + xms * vsub / (2.0 * ps)), czsub * (1.0 + xms * vsub / ps))
         };
-        Op { cc, cb, gpi, gmu, gm, go, gx, cdsub, gdsub, qbe, capbe, qbc, capbc, qbx, capbx, qsub, capsub, geqcb }
+        Op {
+            cc,
+            cb,
+            gpi,
+            gmu,
+            gm,
+            go,
+            gx,
+            cdsub,
+            gdsub,
+            qbe,
+            capbe,
+            qbc: qbc + qbci,
+            capbc: capbc + qbci_vbci,
+            qbx,
+            capbx,
+            qsub,
+            capsub,
+            geqcb,
+            irci,
+            irci_vrci,
+            irci_vbci,
+            irci_vbcx,
+            qbcx,
+            capbcx: qbcx_vbcx,
+        }
     }
 }
 
+
+// terminals: c b e cx (collector after RC) cp (after RCO) bp ep substrate, and
+// the substrate-connection terminal (cp vertical, bp lateral)
+const TC: usize = 0;
+const TB: usize = 1;
+const TE: usize = 2;
+const TCX: usize = 3;
+const TCP: usize = 4;
+const TBP: usize = 5;
+const TEP: usize = 6;
+const TSU: usize = 7;
+const SUBCON: usize = 8;
+/// (row, column) terminals of every matrix entry bjtload.c touches.
+const STAMPS: [(usize, usize); 35] = [
+    (TC, TC),
+    (TB, TB),
+    (TE, TE),
+    (TCP, TCP),
+    (TCX, TCX),
+    (SUBCON, SUBCON),
+    (TBP, TBP),
+    (TEP, TEP),
+    (TC, TCX),
+    (TB, TBP),
+    (TE, TEP),
+    (TCX, TC),
+    (TCP, TBP),
+    (TCP, TEP),
+    (TBP, TB),
+    (TBP, TCP),
+    (TBP, TEP),
+    (TEP, TE),
+    (TEP, TCP),
+    (TEP, TBP),
+    (TSU, TSU),
+    (SUBCON, TSU),
+    (TSU, SUBCON),
+    (TB, TCP),
+    (TCP, TB),
+    // Kull: Irci and the epi charge
+    (TCX, TCX),
+    (TCX, TCP),
+    (TCX, TBP),
+    (TCP, TCX),
+    (TCP, TCP),
+    (TCP, TBP),
+    (TBP, TBP),
+    (TCX, TCX),
+    (TBP, TCX),
+    (TCX, TBP),
+];
+
 pub struct Bjt {
-    n: [usize; 3], // c, b, e
-    cp: usize,
-    bp: usize,
-    ep: usize,
-    /// substrate node (ground) and the node its junction connects to (c' vertical, b' lateral)
-    sub: usize,
-    subcon: usize,
+    /// c b e cx cp bp ep substrate subcon
+    n: [usize; 9],
     pub md: BjtModel,
     t: BjtT,
-    h: [usize; 25],
+    h: [usize; 35],
     sbe: usize,
     sbc: usize,
     sbx: usize,
     ssub: usize,
+    sbcx: usize,
     // last load (ngspice state0)
     vbe: f64,
     vbc: f64,
+    vbcx: f64,
+    vrci: f64,
     vsub: f64,
     cc: f64,
     cb: f64,
@@ -727,28 +897,33 @@ pub struct Bjt {
     gmu: f64,
     gm: f64,
     go: f64,
+    irci: f64,
+    irci_vrci: f64,
+    irci_vbci: f64,
+    irci_vbcx: f64,
+    sv: [f64; 35],
+    rhs: [f64; 9],
 }
 
 impl Bjt {
     pub fn new(p: &Part) -> Bjt {
         let md = BjtModel::from_part(p);
         let t = md.temp_update();
+        let (c, b, e) = (p.nets[0], p.nets[1], p.nets[2]);
         Bjt {
-            n: [p.nets[0], p.nets[1], p.nets[2]],
-            cp: p.nets[0],
-            bp: p.nets[1],
-            ep: p.nets[2],
-            sub: 0,
-            subcon: 0,
+            n: [c, b, e, c, c, b, e, 0, 0],
             md,
             t,
-            h: [0; 25],
+            h: [0; 35],
             sbe: 0,
             sbc: 0,
             sbx: 0,
             ssub: 0,
+            sbcx: 0,
             vbe: 0.0,
             vbc: 0.0,
+            vbcx: 0.0,
+            vrci: 0.0,
             vsub: 0.0,
             cc: 0.0,
             cb: 0.0,
@@ -756,6 +931,12 @@ impl Bjt {
             gmu: 0.0,
             gm: 0.0,
             go: 0.0,
+            irci: 0.0,
+            irci_vrci: 0.0,
+            irci_vbci: 0.0,
+            irci_vbcx: 0.0,
+            sv: [0.0; 35],
+            rhs: [0.0; 9],
         }
     }
     fn ty(&self) -> f64 {
@@ -768,75 +949,56 @@ impl Bjt {
     fn ttype(&self) -> f64 {
         self.ty() * if self.md.vertical { 1.0 } else { -1.0 }
     }
-    /// (vbe, vbc, vbx, vsub) at a solution.
-    fn volts(&self, x: &[f64]) -> (f64, f64, f64, f64) {
+    /// (vbe, vbc, vbcx, vbx, vsub) at a solution.
+    fn volts(&self, x: &[f64]) -> (f64, f64, f64, f64, f64) {
         let t = self.ty();
-        (t * (x[self.bp] - x[self.ep]), t * (x[self.bp] - x[self.cp]), t * (x[self.n[1]] - x[self.cp]), self.ttype() * (x[self.sub] - x[self.subcon]))
+        let n = &self.n;
+        (
+            t * (x[n[TBP]] - x[n[TEP]]),
+            t * (x[n[TBP]] - x[n[TCP]]),
+            t * (x[n[TBP]] - x[n[TCX]]),
+            t * (x[n[TB]] - x[n[TCP]]),
+            self.ttype() * (x[n[TSU]] - x[n[SUBCON]]),
+        )
     }
 }
 
 impl Device for Bjt {
     fn setup(&mut self, s: &mut Setup) {
-        let [c, b, e] = self.n;
-        // ngspice bjtsetup.c: internal nodes only for non-zero resistances
-        self.cp = if self.md.rc != 0.0 { s.internal("collector'") } else { c };
-        self.bp = if self.md.rb != 0.0 { s.internal("base'") } else { b };
-        self.ep = if self.md.re != 0.0 { s.internal("emitter'") } else { e };
-        let (cp, bp, ep) = (self.cp, self.bp, self.ep);
-        self.sub = 0;
-        self.subcon = if self.md.vertical { cp } else { bp };
-        let (su, sc) = (self.sub, self.subcon);
-        let pairs = [
-            (c, c),
-            (b, b),
-            (e, e),
-            (cp, cp),
-            (cp, cp),
-            (sc, sc),
-            (bp, bp),
-            (ep, ep),
-            (c, cp),
-            (b, bp),
-            (e, ep),
-            (cp, c),
-            (cp, bp),
-            (cp, ep),
-            (bp, b),
-            (bp, cp),
-            (bp, ep),
-            (ep, e),
-            (ep, cp),
-            (ep, bp),
-            (su, su),
-            (sc, su),
-            (su, sc),
-            (b, cp),
-            (cp, b),
-        ];
-        for (k, &(r, cc)) in pairs.iter().enumerate() {
-            self.h[k] = s.entry(r, cc);
+        let [c, b, e, ..] = self.n;
+        // ngspice bjtsetup.c: internal nodes only for non-zero resistances / RCO given
+        let cx = if self.md.rc != 0.0 { s.internal("collector'") } else { c };
+        let cp = if self.md.rco.is_some() { s.internal("collector (quasi-saturation)") } else { cx };
+        let bp = if self.md.rb != 0.0 { s.internal("base'") } else { b };
+        let ep = if self.md.re != 0.0 { s.internal("emitter'") } else { e };
+        self.n = [c, b, e, cx, cp, bp, ep, 0, if self.md.vertical { cp } else { bp }];
+        for (k, &(r, cc)) in STAMPS.iter().enumerate() {
+            self.h[k] = s.entry(self.n[r], self.n[cc]);
         }
         self.sbe = s.state_charge();
         self.sbc = s.state_charge();
         self.sbx = s.state_charge();
         self.ssub = s.state_charge();
+        self.sbcx = s.state_charge();
     }
     fn load(&mut self, cx: &mut LoadCtx) {
         let t = self.ty();
         let tt = self.ttype();
         let vt = self.t.vt;
-        let (mut vbe, mut vbc, vbx, mut vsub);
+        let (mut vbe, mut vbc, vbcx, vbx, mut vsub);
         if cx.init {
             vbe = self.t.tvcrit;
             vbc = 0.0;
+            vbcx = 0.0;
             vsub = 0.0;
             vbx = 0.0;
         } else {
             let v = self.volts(cx.x);
             vbe = v.0;
             vbc = v.1;
-            vbx = v.2;
-            vsub = v.3;
+            vbcx = v.2;
+            vbx = v.3;
+            vsub = v.4;
             if cx.pred {
                 self.vbe = vbe;
                 self.vbc = vbc;
@@ -850,13 +1012,17 @@ impl Device for Bjt {
             vsub = v3;
             cx.noncon |= l1 || l2 || l3;
         }
-        let o = self.md.eval(&self.t, vbe, vbc, vbx, vsub, cx.gmin);
+        // in case vbc was limited (bjtload.c)
+        let vrci = vbc - vbcx;
+        let o = self.md.eval(&self.t, vbe, vbc, vbcx, vbx, vsub, cx.gmin);
         let (mut cc, mut cb, mut gpi, mut gmu) = (o.cc, o.cb, o.gpi, o.gmu);
         let (gm, go, gx) = (o.gm, o.go, o.gx);
         let (cqbe, ag0) = cx.integrate(self.sbe, o.qbe);
         let (cqbc, _) = cx.integrate(self.sbc, o.qbc);
         let (cqbx, _) = cx.integrate(self.sbx, o.qbx);
         let (cqsub, _) = cx.integrate(self.ssub, o.qsub);
+        let (cbcx, _) = cx.integrate(self.sbcx, o.qbcx);
+        let gbcx = ag0 * o.capbcx;
         let geqcb = o.geqcb * ag0;
         gpi += ag0 * o.capbe;
         cb += cqbe;
@@ -867,6 +1033,8 @@ impl Device for Bjt {
         let geqbx = ag0 * o.capbx;
         self.vbe = vbe;
         self.vbc = vbc;
+        self.vbcx = vbcx;
+        self.vrci = vrci;
         self.vsub = vsub;
         self.cc = cc;
         self.cb = cb;
@@ -874,6 +1042,10 @@ impl Device for Bjt {
         self.gmu = gmu;
         self.gm = gm;
         self.go = go;
+        self.irci = o.irci;
+        self.irci_vrci = o.irci_vrci;
+        self.irci_vbci = o.irci_vbci;
+        self.irci_vbcx = o.irci_vbcx;
 
         let m = self.md.mult;
         let geqsub = gcsub + o.gdsub;
@@ -881,46 +1053,76 @@ impl Device for Bjt {
         let ceqbx = t * (cqbx - vbx * geqbx);
         let ceqbe = t * (cc + cb - vbe * (gm + go + gpi) + vbc * (go - geqcb));
         let ceqbc = t * (-cc + vbe * (gm + go) - vbc * (gmu + go));
-        let [_, b, _] = self.n;
-        cx.rhs[b] += m * (-ceqbx);
-        cx.rhs[self.cp] += m * (ceqbx + ceqbc);
-        cx.rhs[self.subcon] += m * ceqsub;
-        cx.rhs[self.bp] += m * (-ceqbe - ceqbc);
-        cx.rhs[self.ep] += m * ceqbe;
-        cx.rhs[self.sub] += m * (-ceqsub);
-        let gcol = self.t.gcol;
-        let gemit = self.t.gemit;
-        let h = self.h;
-        let mm = &mut *cx.m;
-        mm[h[0]] += m * gcol;
-        mm[h[1]] += m * (gx + geqbx);
-        mm[h[2]] += m * gemit;
-        mm[h[3]] += m * (gmu + go + geqbx);
-        mm[h[4]] += m * gcol;
-        mm[h[5]] += m * geqsub;
-        mm[h[6]] += m * (gx + gpi + gmu + geqcb);
-        mm[h[7]] += m * (gpi + gemit + gm + go);
-        mm[h[8]] += m * (-gcol);
-        mm[h[9]] += m * (-gx);
-        mm[h[10]] += m * (-gemit);
-        mm[h[11]] += m * (-gcol);
-        mm[h[12]] += m * (-gmu + gm);
-        mm[h[13]] += m * (-gm - go);
-        mm[h[14]] += m * (-gx);
-        mm[h[15]] += m * (-gmu - geqcb);
-        mm[h[16]] += m * (-gpi);
-        mm[h[17]] += m * (-gemit);
-        mm[h[18]] += m * (-go + geqcb);
-        mm[h[19]] += m * (-gpi - gm - geqcb);
-        mm[h[20]] += m * geqsub;
-        mm[h[21]] += m * (-geqsub);
-        mm[h[22]] += m * (-geqsub);
-        mm[h[23]] += m * (-geqbx);
-        mm[h[24]] += m * (-geqbx);
+        let mut rhs = [0.0; 9];
+        rhs[TB] += -ceqbx;
+        rhs[TCP] += ceqbx + ceqbc;
+        rhs[SUBCON] += ceqsub;
+        rhs[TBP] += -ceqbe - ceqbc;
+        rhs[TEP] += ceqbe;
+        rhs[TSU] += -ceqsub;
+        let (gcol, gemit) = (self.t.gcol, self.t.gemit);
+        let mut sv = [0.0; 35];
+        let main = [
+            gcol,
+            gx + geqbx,
+            gemit,
+            gmu + go + geqbx,
+            gcol,
+            geqsub,
+            gx + gpi + gmu + geqcb,
+            gpi + gemit + gm + go,
+            -gcol,
+            -gx,
+            -gemit,
+            -gcol,
+            -gmu + gm,
+            -gm - go,
+            -gx,
+            -gmu - geqcb,
+            -gpi,
+            -gemit,
+            -go + geqcb,
+            -gpi - gm - geqcb,
+            geqsub,
+            -geqsub,
+            -geqsub,
+            -geqbx,
+            -geqbx,
+        ];
+        sv[..25].copy_from_slice(&main);
+        if self.md.rco.is_some() {
+            let (iv, ib, ix) = (o.irci_vrci, o.irci_vbci, o.irci_vbcx);
+            let rhs_current = t * (o.irci - iv * vrci - ib * vbc - ix * vbcx);
+            rhs[TCX] += -rhs_current;
+            rhs[TCP] += rhs_current;
+            // cx row: +iv (cx,cx) -iv (cx,cp) +ib (cx,bp) -ib (cx,cp) +ix (cx,bp) -ix (cx,cx)
+            sv[25] = iv - ix;
+            sv[26] = -iv - ib;
+            sv[27] = ib + ix;
+            // cp row: -iv (cp,cx) +iv (cp,cp) -ib (cp,bp) +ib (cp,cp) -ix (cp,bp) +ix (cp,cx)
+            sv[28] = -iv + ix;
+            sv[29] = iv + ib;
+            sv[30] = -ib - ix;
+            let ceqbcx = t * (cbcx - vbcx * gbcx);
+            rhs[TBP] += -ceqbcx;
+            rhs[TCX] += ceqbcx;
+            sv[31] = gbcx;
+            sv[32] = gbcx;
+            sv[33] = -gbcx;
+            sv[34] = -gbcx;
+        }
+        for k in 0..35 {
+            cx.m[self.h[k]] += m * sv[k];
+        }
+        for (k, v) in rhs.iter().enumerate() {
+            cx.rhs[self.n[k]] += m * v;
+        }
+        self.sv = sv;
+        self.rhs = rhs;
     }
     fn converged(&self, x: &[f64]) -> bool {
         // ngspice BJTconvTest
-        let (vbe, vbc, _, _) = self.volts(x);
+        let (vbe, vbc, vbcx, _, _) = self.volts(x);
         let dvbe = vbe - self.vbe;
         let dvbc = vbc - self.vbc;
         let cchat = self.cc + (self.gm + self.go) * dvbe - (self.go + self.gmu) * dvbc;
@@ -929,28 +1131,44 @@ impl Device for Bjt {
         if (cchat - self.cc).abs() > rt * cchat.abs().max(self.cc.abs()) + at {
             return false;
         }
-        (cbhat - self.cb).abs() <= rt * cbhat.abs().max(self.cb.abs()) + at
+        if (cbhat - self.cb).abs() > rt * cbhat.abs().max(self.cb.abs()) + at {
+            return false;
+        }
+        if self.md.rco.is_some() {
+            let t = self.ty();
+            let vrci = t * (x[self.n[TCX]] - x[self.n[TCP]]);
+            let dvrci = vrci - self.vrci;
+            let dvbcx = vbcx - self.vbcx;
+            let hat = self.irci + self.irci_vrci * dvrci + self.irci_vbci * dvbc + self.irci_vbcx * dvbcx;
+            if (hat - self.irci).abs() > rt * hat.abs().max(self.irci.abs()) + at {
+                return false;
+            }
+        }
+        true
     }
-    fn pin_currents(&self, x: &[f64], st: &States, out: &mut [f64]) {
-        let t = self.ty();
-        let tt = self.ttype();
-        let (vbe, vbc, vbx, vsub) = self.volts(x);
-        let o = self.md.eval(&self.t, vbe, vbc, vbx, vsub, 1e-12);
+    fn pin_currents(&self, x: &[f64], _st: &States, out: &mut [f64]) {
+        // current into each terminal from the last load's linearisation (exact at convergence)
+        let mut it = [0.0; 9];
+        for (k, &(r, c)) in STAMPS.iter().enumerate() {
+            it[r] += self.sv[k] * x[self.n[c]];
+        }
+        for k in 0..9 {
+            it[k] -= self.rhs[k];
+        }
+        let n = &self.n;
         let m = self.md.mult;
-        let cqbe = st.cq(self.sbe);
-        let cqbc = st.cq(self.sbc);
-        let cqbx = st.cq(self.sbx);
-        let cqsub = st.cq(self.ssub);
-        let cc = o.cc - cqbc;
-        let cb = o.cb + cqbe + cqbc;
-        let isub = tt * (cqsub + o.cdsub); // into the substrate (ground) from the junction node
-        let mut ic = t * (cc - cqbx);
-        let mut ib = t * (cb + cqbx);
-        let ie = -t * (cc + cb);
-        if self.md.vertical {
-            ic -= isub;
-        } else {
-            ib -= isub;
+        // an internal terminal that is the same node as an external pin belongs to that pin
+        let mut ic = it[TC];
+        let mut ib = it[TB];
+        let mut ie = it[TE];
+        for k in [TCX, TCP, TBP, TEP, SUBCON] {
+            if n[k] == n[TC] {
+                ic += it[k];
+            } else if n[k] == n[TB] {
+                ib += it[k];
+            } else if n[k] == n[TE] {
+                ie += it[k];
+            }
         }
         out[0] = m * ic;
         out[1] = m * ib;
@@ -958,7 +1176,13 @@ impl Device for Bjt {
     }
     fn update(&mut self, p: &Part) -> Result<bool, Diag> {
         let md = BjtModel::from_part(p);
-        if (md.rb != 0.0) != (self.md.rb != 0.0) || (md.rc != 0.0) != (self.md.rc != 0.0) || (md.re != 0.0) != (self.md.re != 0.0) || md.vertical != self.md.vertical || md.pnp != self.md.pnp {
+        if (md.rb != 0.0) != (self.md.rb != 0.0)
+            || (md.rc != 0.0) != (self.md.rc != 0.0)
+            || (md.re != 0.0) != (self.md.re != 0.0)
+            || md.rco.is_some() != self.md.rco.is_some()
+            || md.vertical != self.md.vertical
+            || md.pnp != self.md.pnp
+        {
             return Ok(false);
         }
         self.t = md.temp_update();

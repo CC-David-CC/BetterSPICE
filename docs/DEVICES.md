@@ -157,7 +157,7 @@ Shared instance parameters: `temp` (°C, default 27), `dtemp`, `tnom` (model, °
 | Device | Implemented | Not implemented (cards that need these stay `approx`) |
 |---|---|---|
 | diode | IS/JS, N, RS, BV/IBV/NBV (knee matched with the solver reltol), IKF, IKR, ISR/NR, JSW/NS/CJP/PHP/MJSW/FCS/IKP sidewall, JTUN/JTUNSW/NTUN/XTITUN/KEG, CJO/VJ/M/FC, TT, AREA/PJ, TLEV 0/1/2, TLEVC 0/1 and every temperature coefficient | LEVEL 3 geometry, RSW, VP soft recovery, self-heating |
-| BJT | Gummel-Poon: NF/NR, ISE/NE, ISC/NC, IKF/IKR/NKF, RB/IRB/RBM, RE, RC, TF/XTF/VTF/ITF, TR, CJE/CJC/XCJC, CJS/VJS/MJS, ISS/NS, SUBS, IBE/IBC, TLEV 0/1/3, TLEVC 0/1, all T* coefficients | PTF excess phase, RCO/VO/GAMMA/QCO quasi-saturation, self-heating |
+| BJT | Gummel-Poon: NF/NR, ISE/NE, ISC/NC, IKF/IKR/NKF, RB/IRB/RBM, RE, RC, TF/XTF/VTF/ITF, TR, CJE/CJC/XCJC, CJS/VJS/MJS, ISS/NS, SUBS, IBE/IBC, TLEV 0/1/3, TLEVC 0/1, all T* coefficients; Kull quasi-saturation RCO/VO/GAMMA/QCO/QUASIMOD (DC exact; QCO uses the continuous qco·(K−1) charge, ngspice-47 stops on its charge step; AC in quasi-saturation differs from ngspice-47 by up to 0.6 dB) | PTF excess phase, self-heating |
 | MOSFET | LEVEL 1, 2, 3; RD/RS/RSH, IS/JS, CBD/CBS/CJ/CJSW/MJ/MJSW/PB/FC, Meyer caps with CGSO/CGDO/CGBO, TOX/UO/NSUB/NSS/TPG, LD; L2: DELTA, UCRIT/UEXP, VMAX, XJ, NEFF, NFS; L3: THETA, ETA, KAPPA, VMAX, XJ, NFS, DELTA, XL/WD/XW/DELVTO | BSIM and other levels |
 | VDMOS | KSUBTHRES/SUBSHIFT, MTRIODE, LAMBDA, THETA, RD/RS/RG/RDS, RQ/VQ, CGS/CGDMIN/CGDMAX/A, body diode (IS/N/RB/CJO/VJ/M/FC/TT/BV/IBV/NBV/EG/XTI), temperature model | self-heating (`thermal`), VP soft recovery |
 | JFET | VTO, BETA, LAMBDA, B, RD/RS, IS/N, CGS/CGD/PB/FC, TCV/VTOTC, BEX/BETATCE, XTI/EG, AREA | JFET2 (Parker-Skellern) |
