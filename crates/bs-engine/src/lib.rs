@@ -1,1 +1,50 @@
-//! bs-engine (scaffold). See docs/ARCHITECTURE.md.
+//! bs-engine: BetterSPICE simulation engine (MNA, Newton, adaptive transient).
+//!
+//! Contract: docs/ARCHITECTURE.md ("Engine API", "Diagnostics") and
+//! docs/DEVICES.md. Pure Rust, no unsafe, builds for wasm32-unknown-unknown.
+
+#![forbid(unsafe_code)]
+#![allow(clippy::result_large_err)]
+
+pub mod analysis;
+pub mod checks;
+pub mod circuit;
+pub mod diag;
+pub mod params;
+pub mod types;
+
+mod live;
+
+pub use circuit::{BscFile, Circuit, LabelDef, Net, Part, PartDef, PinRef, ProbeDef, SimSettings};
+pub use diag::{codes, Diag, Severity};
+pub use live::Live;
+pub use types::{AcResult, AcSeries, Frame, OpResult, Report, Series, Waves};
+
+/// Parse `.bsc` JSON and build nets, without validation.
+pub fn parse(json: &str) -> Result<Circuit, Vec<Diag>> {
+    let f = circuit::parse_file(json)?;
+    Ok(circuit::netlist(f))
+}
+
+/// Build a circuit from an already parsed file model.
+pub fn from_file(file: BscFile) -> Result<Circuit, Vec<Diag>> {
+    let mut c = circuit::netlist(file);
+    let d = checks::check(&c);
+    if diag::has_errors(&d) {
+        return Err(d);
+    }
+    c.diags = d;
+    Ok(c)
+}
+
+/// Parse + netlist + validate. Warnings end up in `Circuit::diags`; any error
+/// returns `Err` with every diag found (errors and warnings).
+pub fn load(json: &str) -> Result<Circuit, Vec<Diag>> {
+    let f = circuit::parse_file(json)?;
+    from_file(f)
+}
+
+/// Run every pre-solve check on a circuit (errors and warnings).
+pub fn validate(c: &Circuit) -> Vec<Diag> {
+    checks::check(c)
+}

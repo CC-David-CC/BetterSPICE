@@ -1,0 +1,394 @@
+//! `.bsc` file model and the geometric netlister.
+//!
+//! Connectivity comes from geometry: pins and wire endpoints on the same grid
+//! point are one net, labels with the same name join nets, `gnd` parts join
+//! net 0. Wires join only at their endpoints.
+
+use std::collections::BTreeMap;
+
+use serde::{Deserialize, Serialize};
+use serde_json::{Map, Value};
+
+use crate::diag::{codes, Diag};
+
+/// Raw `.bsc` file (version 1). Unknown keys are kept in `extra`.
+#[derive(Clone, Debug, Default, Serialize, Deserialize)]
+pub struct BscFile {
+    #[serde(default = "one")]
+    pub bsc: u32,
+    #[serde(default)]
+    pub name: String,
+    #[serde(default, skip_serializing_if = "String::is_empty")]
+    pub category: String,
+    #[serde(default, skip_serializing_if = "String::is_empty")]
+    pub description: String,
+    #[serde(default)]
+    pub sim: SimSettings,
+    #[serde(default)]
+    pub parts: Vec<PartDef>,
+    #[serde(default)]
+    pub wires: Vec<[i32; 4]>,
+    #[serde(default)]
+    pub labels: Vec<LabelDef>,
+    #[serde(default)]
+    pub probes: Vec<ProbeDef>,
+    #[serde(flatten)]
+    pub extra: Map<String, Value>,
+}
+
+fn one() -> u32 {
+    1
+}
+
+#[derive(Clone, Debug, Default, Serialize, Deserialize)]
+#[serde(rename_all = "camelCase")]
+pub struct SimSettings {
+    /// Live max time step (s).
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub dt: Option<f64>,
+    /// Simulated seconds per wall second in the live view.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub speed: Option<f64>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub v_range: Option<f64>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub simulate: Option<SimulateSettings>,
+    #[serde(flatten)]
+    pub extra: Map<String, Value>,
+}
+
+#[derive(Clone, Debug, Default, Serialize, Deserialize)]
+#[serde(rename_all = "camelCase")]
+pub struct SimulateSettings {
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub stop: Option<f64>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub max_step: Option<f64>,
+    #[serde(flatten)]
+    pub extra: Map<String, Value>,
+}
+
+#[derive(Clone, Debug, Default, Serialize, Deserialize)]
+pub struct PartDef {
+    pub id: String,
+    #[serde(rename = "type")]
+    pub kind: String,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub variant: Option<String>,
+    #[serde(default)]
+    pub pins: Vec<[i32; 2]>,
+    #[serde(default)]
+    pub p: Map<String, Value>,
+    #[serde(flatten)]
+    pub extra: Map<String, Value>,
+}
+
+#[derive(Clone, Debug, Default, Serialize, Deserialize)]
+pub struct LabelDef {
+    pub name: String,
+    pub at: [i32; 2],
+    #[serde(flatten)]
+    pub extra: Map<String, Value>,
+}
+
+#[derive(Clone, Debug, Default, Serialize, Deserialize)]
+pub struct ProbeDef {
+    #[serde(default)]
+    pub label: String,
+    #[serde(default)]
+    pub kind: String,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub at: Option<[i32; 2]>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub part: Option<String>,
+    #[serde(flatten)]
+    pub extra: Map<String, Value>,
+}
+
+/// A part after netlisting.
+#[derive(Clone, Debug, Serialize, Deserialize)]
+pub struct Part {
+    pub id: String,
+    /// Device type (`res`, `npn`, ...), the `.bsc` `type` field.
+    pub kind: String,
+    pub variant: Option<String>,
+    /// Grid point of each pin, in DEVICES.md order.
+    pub pins: Vec<[i32; 2]>,
+    /// Net id of each pin (0 = ground).
+    pub nets: Vec<usize>,
+    /// Parameters as given in the file.
+    pub p: Map<String, Value>,
+}
+
+impl Part {
+    /// Numeric parameter or default.
+    pub fn num(&self, key: &str, default: f64) -> f64 {
+        match self.p.get(key) {
+            Some(Value::Number(n)) => n.as_f64().unwrap_or(default),
+            Some(Value::Bool(b)) => {
+                if *b {
+                    1.0
+                } else {
+                    0.0
+                }
+            }
+            Some(Value::String(s)) => crate::params::parse_value(s).unwrap_or(default),
+            _ => default,
+        }
+    }
+    pub fn has(&self, key: &str) -> bool {
+        matches!(self.p.get(key), Some(v) if !v.is_null())
+    }
+    pub fn str(&self, key: &str) -> Option<&str> {
+        self.p.get(key).and_then(|v| v.as_str())
+    }
+    /// Human name of pin `i`: "R1 pin 1", "Q1 pin b".
+    pub fn pin_label(&self, i: usize) -> String {
+        format!("{} pin {}", self.id, crate::params::pin_name(&self.kind, self.variant.as_deref(), i))
+    }
+}
+
+#[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
+pub struct PinRef {
+    /// Part index in `Circuit::parts`.
+    pub part: usize,
+    pub pin: usize,
+}
+
+#[derive(Clone, Debug, Serialize, Deserialize)]
+pub struct Net {
+    pub id: usize,
+    /// Label name, "0"/"GND" for ground, else N1, N2, ...
+    pub name: String,
+    /// Every grid point that belongs to this net (sorted).
+    pub points: Vec<[i32; 2]>,
+    pub pins: Vec<PinRef>,
+}
+
+/// Parsed and netlisted circuit.
+#[derive(Clone, Debug, Serialize, Deserialize)]
+pub struct Circuit {
+    pub file: BscFile,
+    pub parts: Vec<Part>,
+    /// Net 0 is ground.
+    pub nets: Vec<Net>,
+    /// "x,y" -> net id for every connected grid point.
+    pub net_of_point: BTreeMap<String, usize>,
+    /// Warnings found while loading.
+    pub diags: Vec<Diag>,
+    /// True if at least one ground part exists.
+    pub has_ground: bool,
+}
+
+pub fn point_key(p: [i32; 2]) -> String {
+    format!("{},{}", p[0], p[1])
+}
+
+impl Circuit {
+    pub fn part(&self, id: &str) -> Option<&Part> {
+        self.parts.iter().find(|p| p.id == id)
+    }
+    pub fn part_index(&self, id: &str) -> Option<usize> {
+        self.parts.iter().position(|p| p.id == id)
+    }
+    pub fn net_at(&self, p: [i32; 2]) -> Option<usize> {
+        self.net_of_point.get(&point_key(p)).copied()
+    }
+    pub fn net_name(&self, n: usize) -> &str {
+        &self.nets[n].name
+    }
+    /// "Net N4 (C1 pin 2, R3 pin 1)".
+    pub fn net_desc(&self, n: usize) -> String {
+        let net = &self.nets[n];
+        let mut pins: Vec<String> = net
+            .pins
+            .iter()
+            .take(4)
+            .map(|r| self.parts[r.part].pin_label(r.pin))
+            .collect();
+        if net.pins.len() > 4 {
+            pins.push(format!("+{} more", net.pins.len() - 4));
+        }
+        if pins.is_empty() {
+            format!("Net {}", net.name)
+        } else {
+            format!("Net {} ({})", net.name, pins.join(", "))
+        }
+    }
+    /// Part ids touching a net.
+    pub fn net_parts(&self, n: usize) -> Vec<String> {
+        let mut v: Vec<String> = Vec::new();
+        for r in &self.nets[n].pins {
+            let id = &self.parts[r.part].id;
+            if !v.contains(id) {
+                v.push(id.clone());
+            }
+        }
+        v
+    }
+    /// Highlight point for a net: its first pin, else its first point.
+    pub fn net_points(&self, n: usize) -> Vec<[i32; 2]> {
+        let net = &self.nets[n];
+        if let Some(r) = net.pins.first() {
+            vec![self.parts[r.part].pins[r.pin]]
+        } else {
+            net.points.iter().take(1).copied().collect()
+        }
+    }
+}
+
+/// Union-find over grid points.
+struct Dsu {
+    parent: Vec<usize>,
+}
+impl Dsu {
+    fn find(&mut self, mut k: usize) -> usize {
+        while self.parent[k] != k {
+            self.parent[k] = self.parent[self.parent[k]];
+            k = self.parent[k];
+        }
+        k
+    }
+    fn union(&mut self, a: usize, b: usize) {
+        let ra = self.find(a);
+        let rb = self.find(b);
+        if ra != rb {
+            // keep the smaller root for determinism
+            let (lo, hi) = if ra < rb { (ra, rb) } else { (rb, ra) };
+            self.parent[hi] = lo;
+        }
+    }
+}
+
+/// Parse `.bsc` JSON into the raw file model.
+pub fn parse_file(json: &str) -> Result<BscFile, Vec<Diag>> {
+    serde_json::from_str::<BscFile>(json).map_err(|e| {
+        vec![Diag::error(
+            codes::E_PARSE,
+            format!("The circuit file is not valid .bsc JSON at line {}, column {}: {}.", e.line(), e.column(), e),
+            "Fix the JSON syntax at that position.",
+        )]
+    })
+}
+
+/// Build nets from geometry. Never fails; problems become diags later.
+pub fn netlist(file: BscFile) -> Circuit {
+    // Collect points.
+    let mut idx: BTreeMap<[i32; 2], usize> = BTreeMap::new();
+    let mut pts: Vec<[i32; 2]> = Vec::new();
+    let mut id_of = |p: [i32; 2], pts: &mut Vec<[i32; 2]>| -> usize {
+        *idx.entry(p).or_insert_with(|| {
+            pts.push(p);
+            pts.len() - 1
+        })
+    };
+    let mut wire_ends = Vec::new();
+    for w in &file.wires {
+        let a = id_of([w[0], w[1]], &mut pts);
+        let b = id_of([w[2], w[3]], &mut pts);
+        wire_ends.push((a, b));
+    }
+    let mut part_pts: Vec<Vec<usize>> = Vec::new();
+    for p in &file.parts {
+        part_pts.push(p.pins.iter().map(|&q| id_of(q, &mut pts)).collect());
+    }
+    let mut label_pts = Vec::new();
+    for l in &file.labels {
+        label_pts.push(id_of(l.at, &mut pts));
+    }
+    let n = pts.len();
+    // virtual node for ground
+    let gnd_v = n;
+    let mut dsu = Dsu { parent: (0..=n).collect() };
+    for &(a, b) in &wire_ends {
+        dsu.union(a, b);
+    }
+    let mut has_ground = false;
+    for (p, pp) in file.parts.iter().zip(&part_pts) {
+        if p.kind == "gnd" {
+            has_ground = true;
+            for &q in pp {
+                dsu.union(q, gnd_v);
+            }
+        }
+    }
+    // labels: same name joins; names "0", "gnd", "GND" join ground
+    let mut by_name: BTreeMap<String, usize> = BTreeMap::new();
+    for (l, &q) in file.labels.iter().zip(&label_pts) {
+        let nm = l.name.trim();
+        if nm.eq_ignore_ascii_case("gnd") || nm == "0" {
+            dsu.union(q, gnd_v);
+            has_ground = true;
+            continue;
+        }
+        if let Some(&o) = by_name.get(nm) {
+            dsu.union(q, o);
+        } else {
+            by_name.insert(nm.to_string(), q);
+        }
+    }
+    // Assign net ids. Ground root = net 0. Others ordered by the smallest
+    // grid point (x, then y) of the net: deterministic and stable.
+    let gnd_root = dsu.find(gnd_v);
+    let mut root_net: BTreeMap<usize, usize> = BTreeMap::new();
+    root_net.insert(gnd_root, 0);
+    // pts are not sorted; order roots by min point.
+    let mut order: Vec<usize> = (0..n).collect();
+    order.sort_by_key(|&i| (pts[i][0], pts[i][1]));
+    let mut nets: Vec<Net> = vec![Net { id: 0, name: "GND".into(), points: vec![], pins: vec![] }];
+    let mut net_of_pt = vec![0usize; n];
+    for &i in &order {
+        let r = dsu.find(i);
+        let id = *root_net.entry(r).or_insert_with(|| {
+            let id = nets.len();
+            nets.push(Net { id, name: String::new(), points: vec![], pins: vec![] });
+            id
+        });
+        net_of_pt[i] = id;
+        nets[id].points.push(pts[i]);
+    }
+    // names
+    let mut named = vec![false; nets.len()];
+    named[0] = true;
+    for (l, &q) in file.labels.iter().zip(&label_pts) {
+        let id = net_of_pt[q];
+        if !named[id] {
+            nets[id].name = l.name.trim().to_string();
+            named[id] = true;
+        }
+    }
+    let mut k = 0;
+    let used: Vec<String> = nets.iter().map(|n| n.name.clone()).collect();
+    for (id, net) in nets.iter_mut().enumerate() {
+        if !named[id] {
+            loop {
+                k += 1;
+                let nm = format!("N{k}");
+                if !used.contains(&nm) {
+                    net.name = nm;
+                    break;
+                }
+            }
+        }
+    }
+    let mut parts = Vec::new();
+    for (pi, (p, pp)) in file.parts.iter().zip(&part_pts).enumerate() {
+        let pnets: Vec<usize> = pp.iter().map(|&q| net_of_pt[q]).collect();
+        for (k, &nid) in pnets.iter().enumerate() {
+            nets[nid].pins.push(PinRef { part: pi, pin: k });
+        }
+        parts.push(Part {
+            id: p.id.clone(),
+            kind: p.kind.clone(),
+            variant: p.variant.clone(),
+            pins: p.pins.clone(),
+            nets: pnets,
+            p: p.p.clone(),
+        });
+    }
+    let mut net_of_point = BTreeMap::new();
+    for (i, &p) in pts.iter().enumerate() {
+        net_of_point.insert(point_key(p), net_of_pt[i]);
+    }
+    Circuit { file, parts, nets, net_of_point, diags: Vec::new(), has_ground }
+}
