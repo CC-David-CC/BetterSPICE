@@ -429,7 +429,15 @@ export class Editor {
         ctx.textAlign = lb.align;
         ctx.font = `500 11px ${T.font}`; ctx.fillStyle = T.label;
         ctx.fillText(lb.id, tx, y + LABEL_LINE / 2);
-        if (lb.value) { ctx.font = `600 11px ${T.font}`; ctx.fillStyle = T.value; ctx.fillText(lb.value, tx, y + LABEL_LINE * 1.5); }
+        if (lb.value) {
+          let text = lb.value;
+          const g = mainGeo.byId.get(id);
+          if (g && g.part.type === 'reg' && f) {
+            const pv = g.part.pins.map(q => vAt(pkey(q[0], q[1])));
+            if (isFinite(pv[1]) && isFinite(pv[2])) text += ' · out ' + eng(pv[1] - pv[2], 'V');
+          }
+          ctx.font = `600 11px ${T.font}`; ctx.fillStyle = T.value; ctx.fillText(text, tx, y + LABEL_LINE * 1.5);
+        }
       }
     }
 
@@ -639,7 +647,11 @@ export class Editor {
     const f = S.frame.peek();
     if (!h || !m || this.drag || !f || this.preview) { if (tip.classList.contains('on')) tip.classList.remove('on'); return; }
     let html = '';
-    if (isWireId(h)) {
+    if (h.startsWith('l:')) {
+      const m = /^l:(.*)@(-?\d+),(-?\d+)$/.exec(h);
+      const n = m ? f.netOfPoint.get(pkey(+m[2], +m[3])) : undefined;
+      html = `<b>Net ${m ? m[1] : ''}</b><span>Net label</span><i>V</i><em>${eng(n === undefined ? NaN : f.nodeV[n], 'V')}</em>`;
+    } else if (isWireId(h)) {
       const i = this.wireIndex.get(h);
       const w = parseWireId(h)!;
       const n = f.netOfPoint.get(pkey(w[0], w[1]));

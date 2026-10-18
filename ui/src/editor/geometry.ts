@@ -212,7 +212,9 @@ export function buildGeometry(doc: BscDoc, measure: Measure): Geometry {
   const order = parts.filter(g => g.part.type !== 'gnd').sort((a, b) => (b.box[2] - b.box[0]) * (b.box[3] - b.box[1]) - (a.box[2] - a.box[0]) * (a.box[3] - a.box[1]));
   for (const g of order) {
     const id = g.part.id, value = g.value;
-    const w = Math.ceil(Math.max(measure(id, 500, 11), value ? measure(value, 600, 11) : 0)) + 2;
+    // power blocks show their live output after the value: reserve room for it
+    const live = g.part.type === 'reg' ? ' · out 00.00 V' : '';
+    const w = Math.ceil(Math.max(measure(id, 500, 11), value ? measure(value + live, 600, 11) : 0)) + 2;
     const h = value ? LABEL_LINE * 2 : LABEL_LINE;
     const [x0, y0, x1, y1] = g.box;
     const cx = (x0 + x1) / 2, cy = (y0 + y1) / 2;
@@ -221,7 +223,7 @@ export function buildGeometry(doc: BscDoc, measure: Measure): Geometry {
     const sides: Side[] = vertical ? ['r', 'l', 't', 'b'] : ['t', 'b', 'r', 'l'];
     let best = null as { r: Rect; align: LabelBox['align']; cost: number } | null;
     for (let gi = 0; gi < 4 && !(best && best.cost < 100); gi++) {
-      const gap = 6 + gi * 10;
+      const gap = 8 + gi * 10;
       for (let si = 0; si < sides.length; si++) {
         const side = sides[si];
         for (const sh of [0, -10, 10, -20, 20, -30, 30, -45, 45]) {
