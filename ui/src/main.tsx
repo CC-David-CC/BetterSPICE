@@ -2,5 +2,6 @@
 import { render } from 'preact';
 import './styles/tokens.css';
 import { App } from './shell/App';
+import './agent/bridge'; // AI control API bridge (AG2): lets agents drive this UI
 
 render(<App />, document.getElementById('app')!);

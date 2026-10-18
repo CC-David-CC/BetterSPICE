@@ -17,10 +17,11 @@ tauri = { version = "2", features = [] }
 tauri-plugin-dialog = "2"
 serde.workspace = true
 serde_json.workspace = true
-bs-cli = { path = "../crates/bs-cli" }
-tokio = { version = "1", features = ["rt-multi-thread", "macros", "net", "sync", "time"] }
+# engine always on: `tauri dev` builds with --no-default-features
+bs-cli = { path = "../crates/bs-cli", features = ["engine"] }
 notify = "6"
 
 [features]
 # Turned on by `tauri build` / `tauri dev` (production custom protocol for frontendDist).
 custom-protocol = ["tauri/custom-protocol"]
+

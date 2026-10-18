@@ -77,7 +77,11 @@ pub fn watch_file(app: tauri::AppHandle, state: tauri::State<'_, WatchState>, pa
             }
             *l = (Instant::now(), text.clone());
         }
-        let _ = app2.emit("file://changed", Changed { path: tgt.to_string_lossy().to_string(), text });
+        let path = tgt.to_string_lossy().to_string();
+        if let Some(h) = crate::agent_api::hub() {
+            h.emit("file.changed", serde_json::json!({ "path": path }));
+        }
+        let _ = app2.emit("file://changed", Changed { path, text });
     })
     .map_err(|e| format!("Cannot start the file watcher for {path}: {e}."))?;
     w.watch(&dir, RecursiveMode::NonRecursive)

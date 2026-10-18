@@ -6,10 +6,10 @@
 //! import init, { Engine, op, tran, ac, dcSweep, validate, version } from './pkg/bs_wasm.js';
 //! await init();
 //! const eng = new Engine(bscJson);          // throws EngineError { message, diags: Diag[] }
-//! const rep = eng.advance(1e-3, 8);         // sim seconds, max wall ms -> Report
-//! const f = eng.frame();                    // { t, dt, iters, nodeV: Float64Array, pinI: Float64Array,
-//!                                           //   pinOffsets: Uint32Array, power: Float64Array, state: Float64Array }
-//! // pin current of part k, pin j: f.pinI[f.pinOffsets[k] + j]  (part order = eng.partIds())
+//! const rep = eng.advance(1e-3, 2000);      // sim seconds, max steps -> Report
+//! const f = eng.frame();                    // { t, dt, iters, nodeV: Float64Array, pinI: Float64Array[] per part,
+//!                                           //   pinIFlat + pinOffsets, power, state: Float64Array, netOfPoint }
+//! // pin current of part k, pin j: f.pinI[k][j] == f.pinIFlat[f.pinOffsets[k] + j]  (part order = eng.partIds())
 //! eng.setParam('R1', 'r', 2200);            // throws EngineError
 //! eng.edit(newBscJson);                     // topology edit, keeps state where nets survive
 //! eng.diags();                              // Diag[]: load warnings + diags of the last advance
@@ -73,6 +73,18 @@ mod imp {
         live: e::Live,
         load_diags: Vec<e::Diag>,
         last_diags: Vec<e::Diag>,
+        /// `{ "x,y": netId }` as a JS object, rebuilt only on load / edit and attached to every frame.
+        nop: JsValue,
+    }
+
+    fn make_live(c: &e::Circuit) -> Result<e::Live, JsValue> {
+        #[allow(unused_mut)]
+        let mut live = e::Live::new(c).map_err(|d| throw(&d))?;
+        // No clock in wasm: the engine's budget is max_wall_ms * steps_per_ms, so 1 step per "ms"
+        // turns advance's second argument into an exact step budget.
+        #[cfg(feature = "live-steps")]
+        live.set_steps_per_ms(1.0);
+        Ok(live)
     }
 
     #[wasm_bindgen]
@@ -82,19 +94,22 @@ mod imp {
         pub fn new(bsc_json: &str) -> Result<Engine, JsValue> {
             let c = load(bsc_json)?;
             let load_diags = c.diags.clone();
-            let live = e::Live::new(&c).map_err(|d| throw(&d))?;
-            Ok(Engine { live, load_diags, last_diags: vec![] })
+            let live = make_live(&c)?;
+            let nop = to_js(&c.net_of_point);
+            Ok(Engine { live, load_diags, last_diags: vec![], nop })
         }
 
-        /// Step until `sim_seconds` of simulated time passed or `max_wall_ms` of wall time elapsed.
+        /// Step until `sim_seconds` of simulated time passed or `max_steps` accepted steps were taken.
         /// Returns the engine Report `{ steps, rejected, t, advanced, budget_hit, wall_ms, diags, stopped }`.
-        pub fn advance(&mut self, sim_seconds: f64, max_wall_ms: f64) -> JsValue {
-            let r = self.live.advance(sim_seconds, max_wall_ms);
+        pub fn advance(&mut self, sim_seconds: f64, max_steps: f64) -> JsValue {
+            let r = self.live.advance(sim_seconds, max_steps.max(1.0));
             self.last_diags = r.diags.clone();
             to_js(&r)
         }
 
-        /// Latest solution as typed arrays (cheap to call every animation frame).
+        /// Latest solution (cheap to call every animation frame):
+        /// `{ t, dt, iters, nodeV: Float64Array, pinI: Float64Array[] (per part, views into pinIFlat),
+        ///    pinIFlat: Float64Array, pinOffsets: Uint32Array, power, state: Float64Array, netOfPoint }`.
         pub fn frame(&self) -> JsValue {
             let f = self.live.frame();
             let o = Object::new();
@@ -109,17 +124,24 @@ mod imp {
                 flat.extend_from_slice(p);
             }
             offs.push(flat.len() as u32);
-            set(&o, "pinI", &Float64Array::from(&flat[..]).into());
+            let flat_js = Float64Array::from(&flat[..]);
+            let per_part = Array::new();
+            for k in 0..f.pin_i.len() {
+                per_part.push(&flat_js.subarray(offs[k], offs[k + 1]));
+            }
+            set(&o, "pinI", &per_part.into());
+            set(&o, "pinIFlat", &flat_js.into());
             set(&o, "pinOffsets", &Uint32Array::from(&offs[..]).into());
             set(&o, "power", &Float64Array::from(&f.power[..]).into());
             set(&o, "state", &Float64Array::from(&f.state[..]).into());
+            set(&o, "netOfPoint", &self.nop);
             o.into()
         }
 
         /// `{ "x,y": netId }` for every connected grid point. Changes only after `edit`.
         #[wasm_bindgen(js_name = netOfPoint)]
         pub fn net_of_point(&self) -> JsValue {
-            to_js(&self.live.frame().net_of_point)
+            self.nop.clone()
         }
 
         #[wasm_bindgen(js_name = netNames)]
@@ -143,6 +165,7 @@ mod imp {
         pub fn edit(&mut self, bsc_json: &str) -> Result<(), JsValue> {
             let c = load(bsc_json)?;
             self.load_diags = c.diags.clone();
+            self.nop = to_js(&c.net_of_point);
             self.live.edit(&c).map_err(|d| throw(&d))
         }
 

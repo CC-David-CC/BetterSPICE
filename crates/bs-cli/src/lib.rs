@@ -1,7 +1,14 @@
 //! Shared headless pieces of BetterSPICE: engine adapter, examples, document ops,
-//! schematic renderer, agent hub (control API) and MCP server.
+//! schematic renderer, agent hub (control API), browser relay and MCP server.
 //! Used by the `bspice` binary and by the desktop app (`src-tauri`).
 
 pub mod diag;
+pub mod doc;
 pub mod examples;
+pub mod hub;
+pub mod mcp;
+pub mod ngspice;
+pub mod parts_cmd;
+pub mod relay;
+pub mod render;
 pub mod sim;

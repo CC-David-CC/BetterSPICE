@@ -31,6 +31,9 @@ export interface IcLayout {
 const G = 20;
 export const IC_LABEL_SIZE = 10;
 export const IC_TITLE_SIZE = 12;
+/** px per character used for box sizing: pin names (10 px font) and title (12 px bold) */
+export const LABEL_CH = 6.5;
+export const TITLE_CH = 8;
 /** Conservative text width estimate for Barlow (px). */
 export function textW(s: string, size: number, bold = false): number {
   let w = 0;
@@ -49,20 +52,29 @@ export function icLayout(spec: IcSpec): IcLayout {
   spec.pins.forEach((p, i) => by[p.side].push(i));
   const rows = Math.max(by.l.length, by.r.length, 1);
   const cols = Math.max(by.t.length, by.b.length);
-  const lw = (side: Side) => Math.max(0, ...by[side].map(i => textW(spec.pins[i].name, IC_LABEL_SIZE)));
-  const titleW = textW(spec.title, IC_TITLE_SIZE, true);
+  // widths from character counts only (deterministic, documented in docs/SYMBOLS.md)
+  const lw = (side: Side) => Math.max(0, ...by[side].map(i => LABEL_CH * [...spec.pins[i].name].length));
+  const titleW = TITLE_CH * [...spec.title].length;
   const pad = 6, gap = 10;
-  // a title on the middle row has to share the row with the middle labels
-  const midRow = rows % 2 === 1;
-  const need = midRow ? pad + lw('l') + gap + titleW + gap + lw('r') + pad : Math.max(pad + lw('l') + gap + lw('r') + pad, titleW + 2 * pad);
-  const topW = cols ? Math.max(...[...by.t, ...by.b].map(i => textW(spec.pins[i].name, IC_LABEL_SIZE) + 6)) : 0;
+  // pins at offset 0 exist on a side when it has an odd pin count; the title then shares that row
+  const cl = by.l.length % 2 === 1 ? lw('l') : 0, cr = by.r.length % 2 === 1 ? lw('r') : 0;
+  const centerTaken = cl > 0 || cr > 0;
+  // with no top pins a conflicting title gets its own row at the top of the box instead
+  const titleTop = centerTaken && !by.t.length && rows > 1;
+  const shareRow = centerTaken && !titleTop;
+  const need = Math.max(
+    pad + lw('l') + gap + lw('r') + pad,
+    shareRow ? pad + cl + gap + titleW + gap + cr + pad : titleW + 2 * pad,
+  );
+  const topW = cols ? Math.max(...[...by.t, ...by.b].map(i => LABEL_CH * [...spec.pins[i].name].length + 6)) : 0;
   let W = Math.max(spec.minW || 4, Math.ceil(need / (2 * G)) * 2, cols ? (cols - 1) * pitch + 2 : 0, cols ? Math.ceil((topW * cols) / (2 * G)) * 2 : 0);
   if (W % 2) W++;
   const hx = (W / 2) * G;
   let hy = (pitch * (rows - 1) / 2 + 1) * G;
   if (by.t.length) hy += 12;
   if (by.b.length) hy += 12;
-  if (!midRow && rows > 1) hy = Math.max(hy, (pitch * (rows - 1) / 2) * G + 22); // title between the two middle rows
+  if (titleTop) hy += 16;
+  if (!centerTaken && rows > 1 && rows % 2 === 0) hy = Math.max(hy, (pitch * (rows - 1) / 2) * G + 22);
   hy = Math.ceil(hy / 2) * 2;
   const pins: Pt[] = new Array(spec.pins.length);
   const ends: Pt[] = new Array(spec.pins.length);
@@ -80,7 +92,7 @@ export function icLayout(spec: IcSpec): IcLayout {
   const out: IcLayout = {
     spec, pins, ends, labels,
     box: [-hx, -hy, hx, hy],
-    title: { x: midRow ? (lw('l') - lw('r')) / 2 : 0, y: midRow ? 0 : 0, size: IC_TITLE_SIZE },
+    title: { x: shareRow ? (cl - cr) / 2 : 0, y: titleTop ? -hy + 13 : 0, size: IC_TITLE_SIZE },
   };
   cache.set(key, out);
   return out;
