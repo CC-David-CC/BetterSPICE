@@ -1,0 +1,15 @@
+{
+ "note": "LND150 card: Vgs = 2 V, Vds swept -1..20 V through 1 Ohm (linear, saturation, reverse mode).",
+ "analyses": [
+  {
+   "type": "op"
+  },
+  {
+   "type": "dc",
+   "source": "VD",
+   "start": -1,
+   "stop": 20,
+   "step": 0.2
+  }
+ ]
+}

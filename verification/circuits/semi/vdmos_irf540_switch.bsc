@@ -1,0 +1,206 @@
+{
+ "bsc": 1,
+ "name": "VDMOS IRF540 switching",
+ "category": "Verification",
+ "description": "IRF540 VDMOS card: 10 V gate pulse through 50 Ohm, 5 Ohm load to 50 V (Miller plateau, CGDMAX/CGDMIN).",
+ "parts": [
+  {
+   "id": "GND",
+   "type": "gnd",
+   "pins": [
+    [
+     4,
+     0
+    ]
+   ]
+  },
+  {
+   "id": "VDD",
+   "type": "vdc",
+   "pins": [
+    [
+     2,
+     0
+    ],
+    [
+     4,
+     0
+    ]
+   ],
+   "p": {
+    "v": 50
+   }
+  },
+  {
+   "id": "VG",
+   "type": "vpulse",
+   "pins": [
+    [
+     6,
+     0
+    ],
+    [
+     8,
+     0
+    ]
+   ],
+   "p": {
+    "v1": 0,
+    "v2": 10,
+    "delay": 1e-07,
+    "rise": 1e-08,
+    "fall": 1e-08,
+    "width": 1e-06,
+    "period": 2e-06
+   }
+  },
+  {
+   "id": "RG",
+   "type": "res",
+   "pins": [
+    [
+     10,
+     0
+    ],
+    [
+     12,
+     0
+    ]
+   ],
+   "p": {
+    "r": 50
+   }
+  },
+  {
+   "id": "RL",
+   "type": "res",
+   "pins": [
+    [
+     14,
+     0
+    ],
+    [
+     16,
+     0
+    ]
+   ],
+   "p": {
+    "r": 5
+   }
+  },
+  {
+   "id": "M1",
+   "type": "nmos",
+   "pins": [
+    [
+     18,
+     0
+    ],
+    [
+     20,
+     0
+    ],
+    [
+     22,
+     0
+    ]
+   ],
+   "p": {
+    "vdmos": 1,
+    "vto": 3.542,
+    "rs": 0.03646,
+    "kp": 35.149,
+    "rd": 0.0291,
+    "rg": 6,
+    "cgdmax": 2.7e-09,
+    "cgdmin": 4e-11,
+    "cjo": 4.76e-10,
+    "is": 1.32e-12,
+    "rb": 0.01,
+    "tt": 2.305e-07,
+    "cgs": 1.54e-09,
+    "ksubthres": 0.1
+   }
+  }
+ ],
+ "wires": [],
+ "labels": [
+  {
+   "name": "VDD",
+   "at": [
+    2,
+    0
+   ]
+  },
+  {
+   "name": "0",
+   "at": [
+    4,
+    0
+   ]
+  },
+  {
+   "name": "IN",
+   "at": [
+    6,
+    0
+   ]
+  },
+  {
+   "name": "0",
+   "at": [
+    8,
+    0
+   ]
+  },
+  {
+   "name": "IN",
+   "at": [
+    10,
+    0
+   ]
+  },
+  {
+   "name": "G",
+   "at": [
+    12,
+    0
+   ]
+  },
+  {
+   "name": "VDD",
+   "at": [
+    14,
+    0
+   ]
+  },
+  {
+   "name": "D",
+   "at": [
+    16,
+    0
+   ]
+  },
+  {
+   "name": "D",
+   "at": [
+    18,
+    0
+   ]
+  },
+  {
+   "name": "G",
+   "at": [
+    20,
+    0
+   ]
+  },
+  {
+   "name": "0",
+   "at": [
+    22,
+    0
+   ]
+  }
+ ]
+}

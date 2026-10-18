@@ -89,6 +89,7 @@ pub fn now_utc() -> String {
 fn pfs(s: &SignalResult) -> &'static str {
     match crate::result_word(s) {
         "PASS*" => "<span class=\"pass\" title=\"passes against ngspice at reltol 1e-10\">PASS*</span>",
+        "PASS~" => "<span class=\"pass\" title=\"passes the edge-aware comparison (window integrals and settled values)\">PASS~</span>",
         "PASS" => "<span class=\"pass\">PASS</span>",
         _ => "<span class=\"fail\">FAIL</span>",
     }
@@ -239,7 +240,8 @@ pub fn verify_report_with(rs: &[CircuitResult], approx: &[crate::approx::ApproxR
     h.push_str("<tr><td>tran</td><td>max |ours − ngspice| ≤ 0.1 % of the ngspice signal range, after linear interpolation of both onto the union of their time points (floor: the op tolerance, for flat signals)</td></tr>");
     h.push_str("<tr><td>ac</td><td>|Δ magnitude| ≤ 0.01 dB and |Δ phase| ≤ 0.1° at every frequency where the ngspice magnitude is within 160 dB of its maximum</td></tr>");
     h.push_str("<tr><td>dc sweep</td><td>every sweep point within the op tolerance</td></tr>");
-    h.push_str("<tr><td>PASS*</td><td>op / dc only: ours is within tolerance of ngspice run at reltol 1e-10, while ngspice at the suite reltol 1e-6 is itself further than the tolerance from that converged answer (its Newton loop stopped early). Shown separately so it is never mistaken for a plain pass.</td></tr></table>");
+    h.push_str("<tr><td>PASS*</td><td>op / dc only: ours is within tolerance of ngspice run at reltol 1e-10, while ngspice at the suite reltol 1e-6 is itself further than the tolerance from that converged answer (its Newton loop stopped early). Shown separately so it is never mistaken for a plain pass.</td></tr>");
+    h.push_str("<tr><td>PASS~</td><td>tran only: the pointwise check failed, but between consecutive source corners (pulse / PWL breakpoints) the window integral (charge for a current, volt-seconds for a voltage) agrees to 0.1 % of the largest window integral and every settled value just before a corner is within the pointwise tolerance, each simulator evaluated on its own accepted points. The pointwise error is then linear interpolation between differently placed time points across fast edges, not a solution difference.</td></tr></table>");
 
     h.push_str("<h3>By device type</h3><table><tr><th>device</th><th>class</th><th class=\"n\">circuits</th><th class=\"n\">analyses pass</th><th class=\"n\">worst op</th><th class=\"n\">worst tran (% range)</th><th class=\"n\">worst ac</th><th class=\"n\">worst dc</th><th>status</th></tr>");
     for d in &sm.by_device {
@@ -365,7 +367,7 @@ pub fn verify_report_with(rs: &[CircuitResult], approx: &[crate::approx::ApproxR
                 ));
             }
             h.push_str("</table>");
-            let picks = plot_pick(a, if a.kind == "ac" { 2 } else { 4 });
+            let picks = plot_pick(a, if a.pass { 1 } else if a.kind == "ac" { 2 } else { 4 });
             if !picks.is_empty() {
                 h.push_str("<div class=\"plots\">");
                 for s in picks {

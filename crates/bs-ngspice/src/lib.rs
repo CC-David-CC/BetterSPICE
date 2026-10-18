@@ -405,6 +405,41 @@ pub struct Session {
 }
 
 /// Lines of ngspice output that indicate a real error.
+/// Every captured ngspice output line of the failing command, prefixes removed, blank lines dropped:
+/// kept whole in `NgError::log` so a Diag can quote the real cause verbatim.
+fn full_log(lines: &[String]) -> Vec<String> {
+    lines
+        .iter()
+        .map(|l| l.trim_start_matches("stderr ").trim_start_matches("stdout ").trim_end().to_string())
+        .filter(|l| !l.trim().is_empty())
+        .collect()
+}
+
+/// The error lines, each with the reason ngspice prints on the following line(s) after a bare
+/// "Error on line N :" / "Error:" header, so the message never ends at the header.
+fn error_reasons(lines: &[String]) -> Vec<String> {
+    let all = full_log(lines);
+    let errs = error_lines(lines);
+    let mut out = vec![];
+    for e in errs {
+        let mut msg = e.clone();
+        let low = e.trim().to_ascii_lowercase();
+        let header_only = low.starts_with("error on line") || low.trim_end_matches(':').trim() == "error" || low.ends_with(':');
+        if header_only {
+            if let Some(k) = all.iter().position(|l| l.trim() == e.trim()) {
+                let tail: Vec<String> = all.iter().skip(k + 1).take(2).map(|l| l.trim().to_string()).collect();
+                if !tail.is_empty() {
+                    msg = format!("{} {}", e.trim(), tail.join(" "));
+                }
+            }
+        }
+        if !out.contains(&msg) {
+            out.push(msg);
+        }
+    }
+    out
+}
+
 fn error_lines(lines: &[String]) -> Vec<String> {
     lines
         .iter()
@@ -443,13 +478,13 @@ impl Session {
         self.take_output();
         self.ng.raw_command(cmd)?;
         let out = self.take_output();
-        let errs = error_lines(&out);
+        let errs = error_reasons(&out);
         if !errs.is_empty() {
             return Err(NgError {
                 code: "NG_COMMAND",
-                message: format!("ngspice reported an error for `{cmd}`: {}", errs[0]),
+                message: format!("ngspice reported an error for `{cmd}`: {}", errs.join(" | ")),
                 fix: "Check the command and the circuit (see the ngspice log lines).".into(),
-                log: errs,
+                log: full_log(&out),
             });
         }
         Ok(())
@@ -475,17 +510,17 @@ impl Session {
         ptrs.push(std::ptr::null_mut());
         let rc = unsafe { (self.ng.circ)(ptrs.as_mut_ptr()) };
         let out = self.take_output();
-        let errs = error_lines(&out);
+        let errs = error_reasons(&out);
         if rc != 0 || !errs.is_empty() {
             return Err(NgError {
                 code: "NG_NETLIST",
                 message: format!(
                     "ngspice rejected the netlist ({} lines): {}",
                     lines.len(),
-                    errs.first().cloned().unwrap_or_else(|| format!("ngSpice_Circ returned {rc}"))
+                    if errs.is_empty() { format!("ngSpice_Circ returned {rc}") } else { errs.join(" | ") }
                 ),
                 fix: "Fix the netlist line or model named in the message (vendor models run with ngbehavior=ltpsa).".into(),
-                log: errs,
+                log: full_log(&out),
             });
         }
         Ok(())
@@ -500,13 +535,13 @@ impl Session {
 
     fn check_run_output(&mut self) -> Result<(), NgError> {
         let out = self.take_output();
-        let errs = error_lines(&out);
+        let errs = error_reasons(&out);
         if !errs.is_empty() {
             return Err(NgError {
                 code: "NG_RUN",
-                message: format!("ngspice simulation failed: {}", errs[0]),
+                message: format!("ngspice simulation failed: {}", errs.join(" | ")),
                 fix: "Check the device or node named in the message; try a smaller max step or .options gmin / reltol.".into(),
-                log: errs,
+                log: full_log(&out),
             });
         }
         Ok(())
@@ -697,13 +732,13 @@ pub fn run_ngspice(netlist: &str, analysis: Option<&str>) -> Result<NgWaves, NgE
     s.take_output();
     s.ng.raw_command("run")?;
     let out = s.take_output();
-    let errs = error_lines(&out);
+    let errs = error_reasons(&out);
     if !errs.is_empty() {
         return Err(NgError {
             code: "NG_RUN",
             message: format!("ngspice simulation failed: {}", errs.join(" | ")),
             fix: "Check the device or node named in the ngspice message; for transients try a smaller max step or .options method=gear.".into(),
-            log: errs,
+            log: full_log(&out),
         });
     }
     let warnings: Vec<String> = out
@@ -828,6 +863,15 @@ mod tests {
         // low frequency: |H| = 0.75; pole at 1/(2 pi (1k||3k) 1u) = 212 Hz
         let mag0 = (s.values[0].powi(2) + s.imag.as_ref().unwrap()[0].powi(2)).sqrt();
         assert!((mag0 - 0.75).abs() < 1e-3, "{mag0}");
+    }
+
+    #[test]
+    fn error_reason_follows_the_header_line() {
+        let out: Vec<String> = ["stdout Circuit: * bad", "stderr Error on line 3 :", "stderr   r1 a 0", "stderr   resistance value missing", "stdout done"].iter().map(|s| s.to_string()).collect();
+        let r = error_reasons(&out);
+        assert_eq!(r.len(), 1, "{r:?}");
+        assert!(r[0].starts_with("Error on line 3 :") && r[0].contains("r1 a 0") && r[0].contains("resistance value missing"), "{r:?}");
+        assert_eq!(full_log(&out).len(), 5);
     }
 
     #[test]

@@ -454,7 +454,20 @@ pub fn parse_model_card(card: &str) -> Option<(String, String, Option<String>, V
         return None;
     }
     let ptext = model_param_text(&rest[end..]);
-    let params = parse_params(&split_tokens(&ptext));
+    let mut params = parse_params(&split_tokens(&ptext));
+    // SPICE2 `BF 20 VA 50` (no `=`): ngspice pairs a bare name with the number after it
+    let mut i = 0;
+    while i + 1 < params.len() {
+        let pair = params[i].value.is_none()
+            && params[i].key.starts_with(|c: char| c.is_ascii_alphabetic())
+            && params[i + 1].value.is_none()
+            && crate::text::spice_num(&params[i + 1].key).is_some();
+        if pair {
+            let v = params.remove(i + 1).key;
+            params[i].value = Some(v);
+        }
+        i += 1;
+    }
     Some((name, mtype, ako, params))
 }
 

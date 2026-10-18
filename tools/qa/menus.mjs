@@ -28,6 +28,7 @@ const snap = () => page.evaluate(() => ({
   theme: document.documentElement.className + document.documentElement.dataset.theme,
   running: window.__bsState.S.running?.peek?.() ?? null,
   t: window.__bsState.S.time?.peek?.() ?? null,
+  ui: JSON.stringify(window.__bs?.uiState?.() ?? null),
 }));
 
 async function itemsOf(menu) {
@@ -63,6 +64,7 @@ async function tryOne(kind, menu, item, act) {
   if (n1.theme !== n0.theme) effects.push('theme');
   if (n1.running !== n0.running) effects.push('running→' + n1.running);
   if (n1.t !== n0.t && !n1.running) effects.push('t→' + n1.t);
+  if (n1.ui !== n0.ui) { const a = JSON.parse(n0.ui || 'null') || {}, b = JSON.parse(n1.ui || 'null') || {}; for (const k of Object.keys(b)) if (JSON.stringify(a[k]) !== JSON.stringify(b[k])) effects.push(`${k}→${JSON.stringify(b[k]).slice(0, 60)}`); }
   if (fileChooser) effects.push('file chooser');
   if (downloads.length) effects.push('download: ' + downloads.join(', '));
   if (!effects.length && n1.text !== n0.text) effects.push('page text changed');

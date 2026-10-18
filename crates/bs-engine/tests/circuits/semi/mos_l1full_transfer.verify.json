@@ -1,0 +1,15 @@
+{
+ "note": "L1FULL card (level 1): Vds = 5 V through 1 Ohm, Vgs swept 0..5 V; body to source.",
+ "analyses": [
+  {
+   "type": "op"
+  },
+  {
+   "type": "dc",
+   "source": "VG",
+   "start": 0,
+   "stop": 5,
+   "step": 0.025
+  }
+ ]
+}

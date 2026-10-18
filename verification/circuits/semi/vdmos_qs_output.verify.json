@@ -1,0 +1,15 @@
+{
+ "note": "QS VDMOS card: Vgs = 10 V, Vds swept -2..30 V through 0.1 Ohm (MTRIODE, LAMBDA, body diode in reverse).",
+ "analyses": [
+  {
+   "type": "op"
+  },
+  {
+   "type": "dc",
+   "source": "VD",
+   "start": -2,
+   "stop": 30,
+   "step": 0.3
+  }
+ ]
+}

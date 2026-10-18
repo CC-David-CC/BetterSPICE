@@ -321,6 +321,10 @@ pub fn params_record(o: &Outcome) -> Option<Value> {
         if !f.at.is_empty() {
             v["at"] = json!(f.at);
         }
+        if let Some(mp) = o.mapped.as_ref().filter(|m| !m.note.is_empty()) {
+            // why the direct map of a .model card was not good enough
+            v["note"] = json!(format!("{} Direct map: {}", v["note"].as_str().unwrap_or(""), mp.note));
+        }
         return Some(v);
     }
     let mp = o.mapped.as_ref()?;

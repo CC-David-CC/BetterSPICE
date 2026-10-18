@@ -1,0 +1,128 @@
+{
+ "bsc": 1,
+ "name": "Schottky ZLLS350",
+ "category": "Verification",
+ "description": "ZLLS350 card: ISR/NR recombination, IKF, BV 56 V, TRS1; sweep -60..2 V through 10 Ohm.",
+ "parts": [
+  {
+   "id": "GND",
+   "type": "gnd",
+   "pins": [
+    [
+     4,
+     0
+    ]
+   ]
+  },
+  {
+   "id": "V1",
+   "type": "vdc",
+   "pins": [
+    [
+     2,
+     0
+    ],
+    [
+     4,
+     0
+    ]
+   ],
+   "p": {
+    "v": 0.5
+   }
+  },
+  {
+   "id": "R1",
+   "type": "res",
+   "pins": [
+    [
+     6,
+     0
+    ],
+    [
+     8,
+     0
+    ]
+   ],
+   "p": {
+    "r": 10
+   }
+  },
+  {
+   "id": "D1",
+   "type": "diode",
+   "pins": [
+    [
+     10,
+     0
+    ],
+    [
+     12,
+     0
+    ]
+   ],
+   "p": {
+    "is": 1.4e-07,
+    "n": 1.03,
+    "isr": 9e-08,
+    "nr": 2,
+    "ikf": 0.043,
+    "bv": 56,
+    "ibv": 0.0001,
+    "rs": 1.2,
+    "tt": 1e-09,
+    "cjo": 1.35e-11,
+    "vj": 0.6,
+    "m": 0.33,
+    "eg": 0.63,
+    "xti": 2,
+    "trs1": 0.004
+   }
+  }
+ ],
+ "wires": [],
+ "labels": [
+  {
+   "name": "IN",
+   "at": [
+    2,
+    0
+   ]
+  },
+  {
+   "name": "0",
+   "at": [
+    4,
+    0
+   ]
+  },
+  {
+   "name": "IN",
+   "at": [
+    6,
+    0
+   ]
+  },
+  {
+   "name": "A",
+   "at": [
+    8,
+    0
+   ]
+  },
+  {
+   "name": "A",
+   "at": [
+    10,
+    0
+   ]
+  },
+  {
+   "name": "0",
+   "at": [
+    12,
+    0
+   ]
+  }
+ ]
+}

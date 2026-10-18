@@ -1,0 +1,15 @@
+{
+ "note": "1N4007 biased at 0.6 V through 100 Ohm: gd, depletion and diffusion capacitance in AC.",
+ "analyses": [
+  {
+   "type": "op"
+  },
+  {
+   "type": "ac",
+   "source": "V1",
+   "fstart": 1000.0,
+   "fstop": 1000000000.0,
+   "ppd": 10
+  }
+ ]
+}

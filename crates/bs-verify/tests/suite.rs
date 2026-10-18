@@ -60,7 +60,8 @@ fn vendor_path_catches_a_wrong_pin_map() {
 #[test]
 fn approximate_closed_form_fixtures_run() {
     // fixtures with a closed-form reference need neither ngspice nor the model library
-    for f in bs_verify::approx::fixtures().iter().filter(|f| matches!(f.reference, bs_verify::approx::Reference::Analytic(..))) {
+    // (example-file fixtures are long transients; they run in `bspice verify-approx`)
+    for f in bs_verify::approx::fixtures().iter().filter(|f| f.file.is_none() && matches!(f.reference, bs_verify::approx::Reference::Analytic(..))) {
         let r = bs_verify::approx::run_fixture(None, f);
         assert!(r.error.is_none(), "{}: {:?}", f.name, r.error);
         for m in &r.metrics {

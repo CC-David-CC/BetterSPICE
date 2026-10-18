@@ -1,0 +1,15 @@
+{
+ "note": "BC547B vendor card: Vce = 2 V, Vbe swept 0.2..1.1 V through 1 Ohm (IS/NF/ISE/IKF/RB/RE/RC).",
+ "analyses": [
+  {
+   "type": "op"
+  },
+  {
+   "type": "dc",
+   "source": "VB",
+   "start": 0.2,
+   "stop": 1.1,
+   "step": 0.005
+  }
+ ]
+}

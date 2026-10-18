@@ -232,6 +232,7 @@ async function savePart(name: string, json: string) {
 }
 
 function StepSave({ json, name, errors }: { json: string; name: string; errors: number }) {
+  const [armReset, setArmReset] = useState(false);
   return (
     <div class="fgrp"><h4>Save</h4>
       <p class="wiz-p">The part is written as <b>{name}</b> (BetterSPICE part standard 1.0). Put it in <b>parts/library/</b> or next to your circuit; the library picks it up on the next start.</p>
@@ -240,7 +241,8 @@ function StepSave({ json, name, errors }: { json: string; name: string; errors: 
         <button class="btn2 pri" onClick={() => savePart(name, json)}>{D.isDesktop() ? 'Save' : 'Download'} {name}</button>
         <button class="btn2" onClick={() => savePartToLibrary(json)}>Save to My parts</button>
         <button class="btn2" onClick={() => { navigator.clipboard?.writeText(json).then(() => showToast('Copied JSON')).catch(() => showToast('Clipboard not available')); }}>Copy JSON</button>
-        <button class="btn2" onClick={() => { if (confirm('Clear every field and start a new part?')) resetWizard(); }}>Start over</button>
+        <button class={'btn2' + (armReset ? ' danger' : '')} title={armReset ? 'Press again to clear every field' : 'Clear every field and start a new part'}
+          onClick={() => { if (!armReset) { setArmReset(true); setTimeout(() => setArmReset(false), 4000); return; } setArmReset(false); resetWizard(); }}>{armReset ? 'Press again to clear' : 'Start over'}</button>
       </div>
     </div>
   );

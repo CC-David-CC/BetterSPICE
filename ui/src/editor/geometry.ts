@@ -46,8 +46,8 @@ export interface NetLabelBox { id: string; name: string; at: Pt; x: number; y: n
 
 /** Box of a net label flag of length len pointing dir from the anchor (ax, ay), world px. */
 export function netLabelRect(ax: number, ay: number, dir: NetLabelBox['dir'], len: number): Rect {
-  // the first 6 px are the flag's pointed tip (a narrow triangle): the box starts where it is half height
-  const t = 4;
+  // the first 6 px are the flag's pointed tip (a triangle from the anchor): the box is the rectangular body after it
+  const t = 6;
   if (dir === 'r') return [ax + t, ay - 9, ax + len, ay + 9];
   if (dir === 'l') return [ax - len, ay - 9, ax - t, ay + 9];
   if (dir === 'u') return [ax - 9, ay - len, ax + 9, ay - t];

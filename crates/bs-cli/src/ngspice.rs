@@ -12,7 +12,8 @@ pub fn diag_from(e: &bs_ngspice::NgError) -> DiagJson {
         "NG_DLL_MISSING" | "NG_DLL_LOAD" | "NG_SYMBOL" | "NG_INIT" => "E_NGSPICE_MISSING",
         _ => "E_NGSPICE",
     };
-    let verbatim = if e.log.is_empty() { e.message.clone() } else { format!("ngspice says: {}", e.log.join(" | ")) };
+    // message = ngspice's reasons verbatim (with the line after "Error on line N :"); the full log follows
+    let verbatim = if e.log.is_empty() { e.message.clone() } else { format!("{} | ngspice log: {}", e.message, e.log.join(" | ")) };
     DiagJson::error(code, verbatim, e.fix.clone())
 }
 

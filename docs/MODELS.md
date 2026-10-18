@@ -4,7 +4,7 @@ Owner: AG11, `crates/bs-models`. Design background: docs/MODELS.md.
 
 BetterSPICE uses the model catalog (`ui/public/catalog/models-*.json`, about 200 k models from KiCad-Spice-Library, library/raw and the local LTspice install, indexed by `tools/model-index`) in three ways:
 
-1. **Live view, SPICE-identical.** Discrete `.model` cards (D, NPN/PNP, NMOS/PMOS level 1, NJF/PJF) map 1:1 onto our exact-class devices. They simulate live with ngspice's equations.
+1. **Live view, SPICE-identical.** Discrete `.model` cards (D, NPN/PNP Gummel-Poon, NMOS/PMOS levels 1-3, VDMOS, NJF/PJF) map 1:1 onto our exact-class devices. They simulate live with ngspice's equations.
 2. **Live view, behavioural.** Subcircuits (op-amps, comparators, regulators, references, and discretes modelled as subcircuits) get our macromodel parameters fitted from ngspice benches, with the fit error recorded.
 3. **Simulate (accurate).** The real vendor model runs in ngspice (`prepare_accurate`, below).
 
@@ -97,9 +97,9 @@ Pin roles come from the vendor comment ladder above the `.subckt` (`* non-invert
 
 | `class` | Meaning |
 |---|---|
-| `exact` | Direct map onto an exact-class device. Every parameter that changes the result is implemented with ngspice's equations; IS, BV and RS are temperature-scaled to 27 °C when TNOM differs. `dev` is the measured engine deviation on the benches: `pass` means within the verification tolerances (V: 1 µV or 1e-6 relative, I: 1 nA or 1e-6 relative), compared with ngspice at reltol 1e-6, or 1e-10 when the first comparison is off by tolerance-sized amounts. |
-| `approx` | Mapped (the note lists the parameters the live device lacks: ISR, IKF, NBV, ISE, RC, ...) or fitted (subcircuits: `pinmap[k]` = subckt pin for our pin k, `fit_err` = relative error per measurement of our engine against ngspice on the same benches). |
-| `accurate-only` | Not representable live (MOS LEVEL ≠ 1 / BSIM, LTspice ideal diode, expression-valued parameters); Simulate runs it in ngspice. |
+| `exact` | Direct map onto an exact-class device. Every parameter that changes the result is implemented with ngspice's equations. Diode, BJT, MOS level 1-3 and VDMOS cards pass through whole under their canonical ngspice names (aliases folded, last assignment wins; TNOM in °C, no pre-scaling: the engine does the ngspice temperature update itself). PSpice model-card L/W become the instance `l`/`w`; MOS `m`, RG/RB/RDS/N are never passed (not level 1-3 parameters). Keys ngspice does not know are listed in `note` and ignored, as ngspice ignores them. `dev` is the measured engine deviation on the benches: `pass` means within the verification tolerances (V: 1 µV or 1e-6 relative, I: 1 nA or 1e-6 relative), compared with ngspice at reltol 1e-6, or 1e-10 when the first comparison is off by tolerance-sized amounts. |
+| `approx` | Mapped (the note lists what the live device lacks: diode LEVEL 3 geometry, RSW, VP, RTH0, PSpice IBVL/NBVL; BJT PTF, Kull quasi-saturation RCO/VO/GAMMA/QCO, RTH0; VDMOS self-heating RTHJC/CTHJ, body-diode VP; JFET RD/RS/ISR/caps; a fitted `.model` card keeps that list after `Direct map:`) or fitted (subcircuits: `pinmap[k]` = subckt pin for our pin k, `fit_err` = relative error per measurement of our engine against ngspice on the same benches). |
+| `accurate-only` | Not representable live (MOS LEVEL > 3 / BSIM, BJT LEVEL ≠ 1, LTspice ideal diode, expression-valued parameters); Simulate runs it in ngspice. |
 
 Fits use `bs-parts quick_model` (the same code as the Quick tab): op-amp (gbw, slew, avol, vos, rail headroom, iq, rout), comparator (tpd), diode (vf at 10/100 mA, vbr), MOSFET (vth at 250 µA, Rds(on) at Vgs = 10 V), BJT (hFE, Vbe at 1 mA, Early voltage), JFET (Idss, Vgs(off)). Regulators and references set `reg` / `vref` params directly.
 
@@ -120,6 +120,7 @@ Tauri: `simulate_accurate({ json, analysis, params?, baseDir? })` and `needs_acc
 powershell -ExecutionPolicy Bypass -File scripts/fetch-ngspice.ps1
 cargo build --release -p bs-cli
 target/release/bspice models validate --kind diode,npn,opamp --jobs 24      # resumable; --force, --retry-broken, --limit N, --mpn X
+target/release/bspice models validate --kind npn,pnp --force --models-only --progress run.txt   # re-map .model cards only; rerun the same line to resume
 target/release/bspice models stats
 target/release/bspice models show 1N4148
 target/release/bspice models parse <file.lib>
@@ -130,13 +131,64 @@ target/release/bspice models convert <file.lib> <name>     # ngspice-native deck
 
 ## Known gaps (measured) and requests
 
-- **Diode breakdown vs ngspice at reltol 1e-6** (≈ 3 % of exact-class zener/schottky models fail the 1e-6 tolerance in the reverse bench by 1e-6 V class errors): `bs-engine` `DiodeModel::tbv` matches the breakdown current with a fixed `1e-3·IBV` tolerance; ngspice `DIOtemp` uses `reltol·IBV`. Using the solver reltol there makes them pass.
-- **Live diode lacks ISR/NR, IKF, NBV, IBVL/NBVL**: most `approx` diodes (≈ 9 k zener/schottky/rectifier cards) only need these. Adding them (ngspice `dioload.c`) turns them exact.
-- **Live BJT lacks the full Gummel-Poon** (NF, NR, ISE/NE, ISC/NC, IKF, IKR, RC, RE, RBM/IRB, TF/TR/XTF, CJS): ≈ 17 k BJT cards are `approx` for this alone; only ~180 cards fit the current subset.
-- **VDMOS**: the live power MOSFET is level 1 + a fixed body diode; ngspice VDMOS adds subthreshold (KSUBTHRES), RD/RS/RG, body-diode IS/N/RB/BV/CJO. A VDMOS device in the engine would make the LTspice power-MOSFET library exact.
+- **Remaining exact-class deviations** (92 of 45,642 exact cards, measured 2026-10-18): engine Newton failures in the diode reverse bench close to BV (RFUH25*, PMBD6050, DI_GBU402), a singular internal anode node with tiny-RS schottkys (PMEG2010EA), 1e-6-class breakdown-knee differences (zener 1N5259B, D23223, SBR1U150SA), BJT KSC2690A (≈3e-4 in Vbe at high Ic), VDMOS BSS129 (ngspice 0 A in the transfer bench, ours 1.15 A) and FDS6930A (KP=0 rejected by the engine; ngspice accepts it). Each one's `engine.at` names the bench point.
+- **approx diodes/BJTs/VDMOS** need: PSpice IBVL/NBVL (1,742 zener/LED cards; ngspice ignores them too, so they match ngspice on the benches), BJT PTF (968 cards; the DC benches cannot see it), Kull quasi-saturation (756 cards, these really differ from ngspice in the output bench), diode VP (80), diode LEVEL 3 (3).
+- **JFET**: still the level-1 subset (RD/RS, ISR, gate caps missing): ≈ 5.9 k JFET cards stay `approx` until the engine JFET is full ngspice.
 - LTspice A-devices DFLOP, SRFLOP, VARISTOR, SAMPLEHOLD, MODULATE, PHASEDET and PSpice U-devices are still E_MODEL in the converter (raw text under ltpsa still tries U-devices).
 - LTspice's OTA / SCHMITT / gate equations are undocumented; their conversions are approximations and are marked as such in `rules`.
 
-## Numbers
+## Numbers (full catalog run, 2026-10-18, ngspice 47, 24 workers; diode/BJT/MOS kinds re-mapped by AG19 the same day)
 
-See the end of this file (generated from the shards after the full run).
+Every one of the 199,768 catalog entries was located by the parser at its file:line (`examples/scan.rs`). Validation results:
+
+| kind | total | works | converted | encrypted | broken | exact (engine pass / fail) | approx (fitted) | accurate-only |
+|---|---|---|---|---|---|---|---|---|
+| comparator | 670 | 486 | 23 | 0 | 161 | 0 (0 / 0) | 230 (230) | 0 |
+| diode | 16524 | 14523 | 1222 | 0 | 779 | 6092 (6042 / 40) | 5948 (5904) | 15 |
+| jfet | 6119 | 6108 | 0 | 0 | 11 | 2 (2 / 0) | 6007 (1209) | 2 |
+| led | 1877 | 1867 | 0 | 0 | 10 | 1174 (1172 / 0) | 530 (474) | 4 |
+| logic | 5329 | 3056 | 359 | 27 | 1887 | 0 (0 / 0) | 0 (0) | 0 |
+| nmos | 33696 | 31662 | 770 | 0 | 1264 | 12284 (12125 / 11) | 18272 (18272) | 1028 |
+| npn | 14348 | 14204 | 89 | 0 | 55 | 7857 (7847 / 9) | 2535 (1543) | 37 |
+| opamp | 12977 | 11240 | 319 | 0 | 1418 | 0 (0 / 0) | 9097 (9097) | 0 |
+| other | 73505 | 52456 | 6366 | 69 | 14614 | 0 (0 / 0) | 0 (0) | 0 |
+| pmos | 5756 | 5562 | 38 | 0 | 156 | 2173 (2133 / 0) | 1921 (1921) | 993 |
+| pnp | 7487 | 7478 | 0 | 0 | 9 | 5785 (5785 / 0) | 1313 (607) | 9 |
+| reference | 403 | 366 | 10 | 0 | 27 | 0 (0 / 0) | 232 (232) | 0 |
+| regulator | 3652 | 2354 | 292 | 0 | 1006 | 0 (0 / 0) | 298 (298) | 0 |
+| schottky | 5028 | 5020 | 4 | 0 | 4 | 4910 (4881 / 29) | 53 (53) | 17 |
+| timer | 137 | 81 | 5 | 0 | 51 | 0 (0 / 0) | 0 (0) | 0 |
+| zener | 12260 | 12196 | 4 | 0 | 60 | 5365 (5361 / 3) | 4078 (2356) | 20 |
+| **all** | 199768 | 168659 | 9501 | 96 | 21512 | 45642 (45348 / 92) | 50514 (42196) | 2125 |
+
+Re-map of the discrete `.model` cards onto the full engine models (diode, Gummel-Poon, MOS 1-3, VDMOS), `.model` entries only (subcircuits unchanged):
+
+| kind | .model cards | exact before → after | exact within tolerance before → after | approx before → after |
+|---|---|---|---|---|
+| diode | 6225 | 4008 → 6092 | 3879 → 6042 | 2128 → 44 |
+| zener | 7110 | 3946 → 5365 | 3777 → 5361 | 3141 → 1725 |
+| schottky | 4927 | 1084 → 4910 | 932 → 4881 | 3826 → 0 |
+| led | 1234 | 1117 → 1174 | 1095 → 1172 | 113 → 56 |
+| npn | 8888 | 99 → 7857 | 98 → 7847 | 8753 → 994 |
+| pnp | 6500 | 81 → 5785 | 81 → 5785 | 6410 → 706 |
+| nmos | 13313 | 52 → 12284 | 51 → 12125 | 11135 → 0 |
+| pmos | 3166 | 8 → 2173 | 8 → 2133 | 1747 → 0 |
+
+(Exact cards without an engine result had no ngspice reference: the vendor card is broken in ngspice.) Accurate-only MOS cards are now only LEVEL > 3 (BSIM 49/14/7/8/4...) and expression-valued parameters: 2,021, down from 3,536.
+
+The "exact" column counts `.model` cards that map 1:1 onto engine devices; "engine pass / fail" is the measured deviation of the live engine against ngspice on the same benches, at the verification tolerances. "approx (fitted)" counts approximate live equivalents and, in parentheses, how many come from a behavioural fit to the vendor benches.
+
+Fit error (largest relative measurement error per model, our engine vs ngspice on the same benches), median / 90th percentile, measured before the AG19 re-map (most `.model` fits for diodes, BJTs and MOSFETs are now exact maps; the remaining fits are subcircuits):
+
+| kind | fits | median | p90 |
+|---|---|---|---|
+| diode / zener / schottky / led | 7803 / 5246 / 3604 / 567 | 0.17 / 0.05 / 0.30 / 0.05 % | 1.0 / 0.2 / 0.5 / 0.0 % |
+| npn / pnp | 9726 / 6348 | 13 / 11 % | 51 / 43 % (the live BJT lacks ISE/IKF, so hFE(Ic) is not flat) |
+| jfet | 1209 | 10 % | 10 % |
+| nmos / pmos | 28990 / 3529 | 0.65 / 0.75 % | 1.2 / 5.2 % |
+| opamp | 9097 | 1.9 % | 46 % (mostly slew and swing of multi-stage macromodels) |
+| comparator | 230 | 1.4 % | 3.7 % |
+| reference | 232 | 0.0 % | 0.0 % |
+| regulator | 298 | 40 % | 280 % (switching parts and guessed pin orders; needs per-part bench data) |
+
+Most `broken` entries in `other`/`logic`/`timer` are fragments: building-block subcircuits that need their parent, digital PSpice U-device libraries, and SIMetrix/Micro-Cap syntax. The `reason` of each one gives ngspice's own message, file:line and the construct.

@@ -26,7 +26,7 @@ pub fn spice_net_name(c: &Circuit, n: usize) -> String {
     s
 }
 
-fn num(x: f64) -> String {
+pub(crate) fn num(x: f64) -> String {
     if x == 0.0 {
         "0".into()
     } else {
@@ -151,99 +151,59 @@ fn part_lines(c: &Circuit, p: &Part, out: &mut String, models: &mut String, ac: 
         "diode" | "led" => {
             let md = crate::devices::semi::DiodeModel::from_part(p, p.kind == "led");
             let mname = format!("DM_{}", elem(id, 'D'));
-            out.push_str(&format!("{} {} {} {}\n", elem(id, 'D'), n(0), n(1), mname));
-            let bv = match md.bv {
-                Some(b) => format!(" BV={} IBV={}", num(b), num(md.ibv)),
-                None => String::new(),
-            };
-            models.push_str(&format!(
-                ".model {} D(IS={} N={} RS={} CJO={} VJ={} M={} FC={} TT={}{})\n",
-                mname,
-                num(md.is),
-                num(md.n),
-                num(md.rs),
-                num(md.cj0),
-                num(md.vj),
-                num(md.m),
-                num(md.fc),
-                num(md.tt),
-                bv
-            ));
+            out.push_str(&format!("{} {} {} {}{}
+", elem(id, 'D'), n(0), n(1), mname, md.spice_instance()));
+            models.push_str(&format!(".model {} D({})
+", mname, md.spice_params()));
         }
         "npn" | "pnp" => {
+            let md = crate::devices::semi::BjtModel::from_part(p);
             let mname = format!("QM_{}", elem(id, 'Q'));
-            out.push_str(&format!("{} {} {} {} {}\n", elem(id, 'Q'), n(0), n(1), n(2), mname));
-            let vaf = p.num("vaf", f64::INFINITY);
-            let vaf = if vaf.is_finite() { format!(" VAF={}", num(vaf)) } else { String::new() };
-            models.push_str(&format!(
-                ".model {} {}(IS={} BF={} BR={} RB={} CJE={} CJC={} VJE={} MJE={} VJC={} MJC={} FC={}{})\n",
-                mname,
-                p.kind.to_ascii_uppercase(),
-                num(p.num("is", 1e-14)),
-                num(p.num("bf", 100.0)),
-                num(p.num("br", 1.0)),
-                num(p.num("rb", 0.0)),
-                num(p.num("cje", 0.0)),
-                num(p.num("cjc", 0.0)),
-                num(p.num("vje", 0.75)),
-                num(p.num("mje", 0.33)),
-                num(p.num("vjc", 0.75)),
-                num(p.num("mjc", 0.33)),
-                num(p.num("fc", 0.5)),
-                vaf
-            ));
+            out.push_str(&format!("{} {} {} {} {}{}
+", elem(id, 'Q'), n(0), n(1), n(2), mname, md.spice_instance()));
+            models.push_str(&format!(".model {} {}({})
+", mname, p.kind.to_ascii_uppercase(), md.spice_params()));
+        }
+        "nmos" | "pmos" if crate::devices::semi::is_vdmos(p) => {
+            let md = crate::devices::semi::VdmosModel::from_part(p);
+            let mname = format!("MV_{}", elem(id, 'M'));
+            out.push_str(&format!("{} {} {} {} {}{}
+", elem(id, 'M'), n(0), n(1), n(2), mname, md.spice_instance()));
+            models.push_str(&format!(".model {} VDMOS({})
+", mname, md.spice_params()));
         }
         "nmos" | "pmos" => {
-            let pm = p.kind == "pmos";
-            let dep = p.variant.as_deref() == Some("dep");
-            let mut vto = p.num("vto", if pm { -2.0 } else { 2.0 });
-            if dep {
-                vto = if pm { vto.abs() } else { -vto.abs() };
-            }
-            let mut kp = p.num("kp", 0.1);
-            if !p.has("kp") && p.has("rds_on") {
-                kp = 1.0 / (p.num("rds_on", 0.1).max(1e-6) * (10.0 - vto.abs()).max(1.0));
-            }
+            let md = crate::devices::semi::MosModel::from_part(p);
+            let pm = md.pmos;
             let b = if p.nets.len() >= 4 { n(3) } else { n(2) };
             let mname = format!("MM_{}", elem(id, 'M'));
-            out.push_str(&format!("{} {} {} {} {} {} L=100u W=100u\n", elem(id, 'M'), n(0), n(1), n(2), b, mname));
-            models.push_str(&format!(
-                ".model {} {}(LEVEL=1 VTO={} KP={} LAMBDA={} GAMMA={} PHI={} IS=1e-14)\n",
-                mname,
-                if pm { "PMOS" } else { "NMOS" },
-                num(vto),
-                num(kp),
-                num(p.num("lambda", 0.01)),
-                num(p.num("gamma", 0.0)),
-                num(p.num("phi", 0.6))
-            ));
-            let power = matches!(p.variant.as_deref(), Some("power" | "gan" | "sic"));
-            if p.num("bodyDiode", if power { 1.0 } else { 0.0 }) != 0.0 {
+            out.push_str(&format!("{} {} {} {} {} {}{}
+", elem(id, 'M'), n(0), n(1), n(2), b, mname, md.spice_instance()));
+            models.push_str(&format!(".model {} {}({})
+", mname, if pm { "PMOS" } else { "NMOS" }, md.spice_params()));
+            if md.body {
                 let (a, k) = if pm { (n(0), n(2)) } else { (n(2), n(0)) };
-                out.push_str(&format!("{}_BODY {} {} DBODY_{}\n", elem(id, 'D'), a, k, elem(id, 'M')));
-                models.push_str(&format!(".model DBODY_{} D(IS=1e-12 N=1)\n", elem(id, 'M')));
+                out.push_str(&format!("{}_BODY {} {} DBODY_{}
+", elem(id, 'D'), a, k, elem(id, 'M')));
+                models.push_str(&format!(".model DBODY_{} D(IS=1e-12 N=1)
+", elem(id, 'M')));
             }
-            if p.num("cgs", 0.0) > 0.0 {
-                out.push_str(&format!("{}_GS {} {} {}\n", elem(id, 'C'), n(1), n(2), num(p.num("cgs", 0.0))));
+            if md.cgs_ext > 0.0 {
+                out.push_str(&format!("{}_GS {} {} {}
+", elem(id, 'C'), n(1), n(2), num(md.cgs_ext)));
             }
-            if p.num("cgd", 0.0) > 0.0 {
-                out.push_str(&format!("{}_GD {} {} {}\n", elem(id, 'C'), n(1), n(0), num(p.num("cgd", 0.0))));
+            if md.cgd_ext > 0.0 {
+                out.push_str(&format!("{}_GD {} {} {}
+", elem(id, 'C'), n(1), n(0), num(md.cgd_ext)));
             }
         }
         "njf" | "pjf" => {
-            let pj = p.kind == "pjf";
+            let md = crate::devices::semi::JfetModel::from_part(p);
             let mname = format!("JM_{}", elem(id, 'J'));
-            out.push_str(&format!("{} {} {} {} {}\n", elem(id, 'J'), n(0), n(1), n(2), mname));
-            models.push_str(&format!(
-                ".model {} {}(VTO={} BETA={} LAMBDA={} IS={})\n",
-                mname,
-                if pj { "PJF" } else { "NJF" },
-                // ngspice JFET VTO is in n-channel convention (negative for depletion PJF too)
-                num(if pj { -p.num("vto", 2.0) } else { p.num("vto", -2.0) }),
-                num(p.num("beta", 1e-3)),
-                num(p.num("lambda", 0.0)),
-                num(p.num("is", 1e-14))
-            ));
+            out.push_str(&format!("{} {} {} {} {}{}
+", elem(id, 'J'), n(0), n(1), n(2), mname, md.spice_instance()));
+            models.push_str(&format!(".model {} {}({})
+", mname, if md.pjf { "PJF" } else { "NJF" }, md.spice_params()));
         }
         other => {
             let nets: Vec<String> = (0..p.nets.len()).map(n).collect();

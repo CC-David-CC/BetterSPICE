@@ -1,0 +1,219 @@
+{
+ "bsc": 1,
+ "name": "Power MOSFET core switching",
+ "category": "Verification",
+ "description": "mcoremod level-3 core (TNOM 25) with external 1 nF / 200 pF gate caps: 0/10 V gate pulse through 10 Ohm, 10 Ohm load to 20 V.",
+ "parts": [
+  {
+   "id": "GND",
+   "type": "gnd",
+   "pins": [
+    [
+     4,
+     0
+    ]
+   ]
+  },
+  {
+   "id": "VDD",
+   "type": "vdc",
+   "pins": [
+    [
+     2,
+     0
+    ],
+    [
+     4,
+     0
+    ]
+   ],
+   "p": {
+    "v": 20
+   }
+  },
+  {
+   "id": "VG",
+   "type": "vpulse",
+   "pins": [
+    [
+     6,
+     0
+    ],
+    [
+     8,
+     0
+    ]
+   ],
+   "p": {
+    "v1": 0,
+    "v2": 10,
+    "delay": 1e-07,
+    "rise": 1e-08,
+    "fall": 1e-08,
+    "width": 1e-06,
+    "period": 2e-06
+   }
+  },
+  {
+   "id": "RG",
+   "type": "res",
+   "pins": [
+    [
+     10,
+     0
+    ],
+    [
+     12,
+     0
+    ]
+   ],
+   "p": {
+    "r": 10
+   }
+  },
+  {
+   "id": "RL",
+   "type": "res",
+   "pins": [
+    [
+     14,
+     0
+    ],
+    [
+     16,
+     0
+    ]
+   ],
+   "p": {
+    "r": 10
+   }
+  },
+  {
+   "id": "M1",
+   "type": "nmos",
+   "pins": [
+    [
+     18,
+     0
+    ],
+    [
+     20,
+     0
+    ],
+    [
+     22,
+     0
+    ],
+    [
+     24,
+     0
+    ]
+   ],
+   "p": {
+    "level": 3,
+    "vmax": 2537.44,
+    "theta": 0.239872,
+    "eta": 0.0160853,
+    "vto": 3.40431,
+    "kp": 142.441,
+    "tnom": 25,
+    "is": 1e-30,
+    "kappa": 0.10591,
+    "nsub": 30447500000000.0,
+    "gamma": 0.303769,
+    "phi": 0.482277,
+    "rd": 0.011728,
+    "rs": 0.00112659,
+    "cgs": 1e-09,
+    "cgd": 2e-10
+   }
+  }
+ ],
+ "wires": [],
+ "labels": [
+  {
+   "name": "VDD",
+   "at": [
+    2,
+    0
+   ]
+  },
+  {
+   "name": "0",
+   "at": [
+    4,
+    0
+   ]
+  },
+  {
+   "name": "IN",
+   "at": [
+    6,
+    0
+   ]
+  },
+  {
+   "name": "0",
+   "at": [
+    8,
+    0
+   ]
+  },
+  {
+   "name": "IN",
+   "at": [
+    10,
+    0
+   ]
+  },
+  {
+   "name": "G",
+   "at": [
+    12,
+    0
+   ]
+  },
+  {
+   "name": "VDD",
+   "at": [
+    14,
+    0
+   ]
+  },
+  {
+   "name": "D",
+   "at": [
+    16,
+    0
+   ]
+  },
+  {
+   "name": "D",
+   "at": [
+    18,
+    0
+   ]
+  },
+  {
+   "name": "G",
+   "at": [
+    20,
+    0
+   ]
+  },
+  {
+   "name": "0",
+   "at": [
+    22,
+    0
+   ]
+  },
+  {
+   "name": "0",
+   "at": [
+    24,
+    0
+   ]
+  }
+ ]
+}

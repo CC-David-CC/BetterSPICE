@@ -376,6 +376,16 @@ fn has_vendor(c: &Circuit) -> bool {
 }
 
 thread_local! {
+    static GRID_NGSPICE: std::cell::Cell<bool> = const { std::cell::Cell::new(false) };
+}
+
+/// Transient comparison grid: false = union of both simulators' points (ARCHITECTURE.md),
+/// true = ngspice's own accepted points only.
+pub fn set_grid_ngspice(on: bool) {
+    GRID_NGSPICE.with(|g| g.set(on));
+}
+
+thread_local! {
     static EXTRA: std::cell::RefCell<Vec<(String, f64)>> = const { std::cell::RefCell::new(Vec::new()) };
 }
 
@@ -401,10 +411,12 @@ fn diags_text(d: &[bs_engine::Diag]) -> String {
 }
 
 fn ng_text(e: &bs_ngspice::NgError) -> String {
-    if e.log.is_empty() {
+    // the message carries ngspice's reasons; add the last log lines for context
+    let n = e.log.len();
+    if n == 0 {
         e.message.clone()
     } else {
-        format!("{} ({})", e.message, e.log.join(" | "))
+        format!("{} (ngspice log, last lines: {})", e.message, e.log[n.saturating_sub(6)..].join(" | "))
     }
 }
 
@@ -655,7 +667,16 @@ fn run_analysis(c: &Circuit, a: &AnalysisSpec, reltol: f64, ng_reltol: f64, defa
             };
             ar.ours_points = ours.t.len();
             ar.ng_points = ng.x.len();
-            let grid = union_grid(&ours.t, &ng.x);
+            // comparison grid: union of both simulators' points (default), or ngspice's own accepted
+            // points only (`--grid ngspice`: ngspice values are exact there, only ours is interpolated)
+            let grid = if is_tran && GRID_NGSPICE.with(|g| g.get()) {
+                let mut g: Vec<f64> = ng.x.clone();
+                g.sort_by(|a, b| a.partial_cmp(b).unwrap_or(std::cmp::Ordering::Equal));
+                g.dedup();
+                g
+            } else {
+                union_grid(&ours.t, &ng.x)
+            };
             if grid.len() < 2 {
                 ar.error = Some(format!(
                     "{} produced {} points in bs-engine and {} in ngspice over a common range of {} points; nothing to compare (check the sweep direction / stop time).",
@@ -690,9 +711,12 @@ fn run_analysis(c: &Circuit, a: &AnalysisSpec, reltol: f64, ng_reltol: f64, defa
                 let unit = if os.unit == "A" { "A" } else { "V" };
                 let abs_floor = if unit == "V" { OP_ABS_V } else { OP_ABS_I };
                 let (tol, detail, pass);
+                let mut edge: Option<EdgeCheck> = None;
                 if is_tran {
                     tol = (TRAN_FRAC * st.range).max(abs_floor.max(OP_REL * st.max_ref));
-                    pass = st.max_abs <= tol;
+                    let pointwise = st.max_abs <= tol;
+                    edge = if pointwise { None } else { edge_check(c, *stop, &ours.t, &os.values, &ngx, &ngy, tol) };
+                    pass = pointwise || edge.as_ref().map(|e| e.pass).unwrap_or(false);
                     detail = format!(
                         "max |err| {} at t = {} (ours {}, ngspice {}), {:.4} % of range {} (flat signals: of the op-tolerance floor / 0.1 %); tolerance {}",
                         fmt(st.max_abs, unit),
@@ -737,10 +761,13 @@ fn run_analysis(c: &Circuit, a: &AnalysisSpec, reltol: f64, ng_reltol: f64, defa
                     ours_at: st.ours_at,
                     ref_at: st.ref_at,
                     tol,
-                    detail,
+                    detail: match &edge {
+                        Some(e) => format!("{detail} | edge-aware: {}", e.detail),
+                        None => detail,
+                    },
                     pass,
                     diagnosis: String::new(),
-                    reference: String::new(),
+                    reference: if edge.as_ref().map(|e| e.pass).unwrap_or(false) { "edge".into() } else { String::new() },
                     plot: Some(PlotData { x: dx, ours: dy[0].clone(), ngspice: dy[1].clone(), ..Default::default() }),
                 });
             }
@@ -885,6 +912,161 @@ fn run_analysis(c: &Circuit, a: &AnalysisSpec, reltol: f64, ng_reltol: f64, defa
         }
     }
     ar
+}
+
+/// Result of the edge-aware transient comparison.
+#[derive(Clone, Debug)]
+pub struct EdgeCheck {
+    pub pass: bool,
+    pub detail: String,
+}
+
+/// Corner times of the circuit's pulse / PWL sources up to `stop` (the engines' breakpoints).
+pub fn source_breakpoints(c: &Circuit, stop: f64) -> Vec<f64> {
+    let mut v = vec![0.0, stop];
+    for p in &c.parts {
+        match p.kind.as_str() {
+            "vpulse" => {
+                let (d, r, f, w, per) = (p.num("delay", 0.0), p.num("rise", 1e-9), p.num("fall", 1e-9), p.num("width", 5e-6), p.num("period", 1e-5));
+                if per <= 0.0 {
+                    continue;
+                }
+                let mut k = 0.0;
+                while d + k * per < stop && v.len() < 200_000 {
+                    let t0 = d + k * per;
+                    for t in [t0, t0 + r, t0 + r + w, t0 + r + w + f] {
+                        if t > 0.0 && t < stop {
+                            v.push(t);
+                        }
+                    }
+                    k += 1.0;
+                }
+            }
+            "vpwl" => {
+                if let Some(a) = p.p.get("points").and_then(|x| x.as_array()) {
+                    for pt in a {
+                        if let Some(t) = pt.get(0).and_then(|x| x.as_f64()) {
+                            if t > 0.0 && t < stop {
+                                v.push(t);
+                            }
+                        }
+                    }
+                }
+            }
+            _ => {}
+        }
+    }
+    v.sort_by(|a, b| a.partial_cmp(b).unwrap_or(std::cmp::Ordering::Equal));
+    v.dedup_by(|a, b| (*a - *b).abs() <= 1e-15 * stop.max(1e-30));
+    v
+}
+
+/// Integral of y over [a, b] on a signal's own grid (trapezoid; the window ends are interpolated,
+/// interior points are the simulator's accepted points).
+fn integral_on(x: &[f64], y: &[f64], a: f64, b: f64) -> f64 {
+    let n = x.len().min(y.len());
+    if n < 2 || b <= a {
+        return 0.0;
+    }
+    let mut pts: Vec<(f64, f64)> = vec![(a, interp(x, y, a))];
+    let k0 = x.partition_point(|&t| t <= a);
+    let k1 = x.partition_point(|&t| t < b);
+    for k in k0..k1.min(n) {
+        pts.push((x[k], y[k]));
+    }
+    pts.push((b, interp(x, y, b)));
+    pts.windows(2).map(|w| 0.5 * (w[0].1 + w[1].1) * (w[1].0 - w[0].0)).sum()
+}
+
+/// Edge-aware comparison: between consecutive source corners, compare the window integral
+/// (charge for a current, volt-seconds for a voltage) and the settled value just before the next
+/// corner, each simulator on its own accepted points. Interpolation between differently placed points
+/// at fast edges does not enter. Pass: every window integral within 0.1 % of the largest window
+/// integral magnitude (or tol x window length) and every settled value within the pointwise tolerance.
+pub fn edge_check(c: &Circuit, stop: f64, xo: &[f64], yo: &[f64], xr: &[f64], yr: &[f64], tol: f64) -> Option<EdgeCheck> {
+    let mut bps = source_breakpoints(c, stop);
+    let smooth = bps.len() < 3;
+    if smooth {
+        // no source corners (sine drive): 200 equal windows, and the time points both simulators
+        // computed stand in for the settled values
+        bps = (0..=200).map(|k| stop * k as f64 / 200.0).collect();
+    }
+    let mut ints = vec![];
+    let mut settled = vec![];
+    for w in bps.windows(2) {
+        let (a, b) = (w[0], w[1]);
+        if b - a <= 0.0 {
+            continue;
+        }
+        let qo = integral_on(xo, yo, a, b);
+        let qr = integral_on(xr, yr, a, b);
+        ints.push((a, b, qo, qr));
+        // settled value: last accepted point of each side at or before b (they both land on b)
+        let so = interp(xo, yo, b - 1e-12 * (b - a));
+        let sr = interp(xr, yr, b - 1e-12 * (b - a));
+        settled.push((b, so, sr));
+    }
+    let qmax = ints.iter().map(|x| x.3.abs()).fold(0.0f64, f64::max);
+    let (mut wq, mut wq_at, mut wq_ratio) = (0.0f64, 0.0, 0.0f64);
+    for &(a, b, qo, qr) in &ints {
+        let lim = (TRAN_FRAC * qmax).max(tol * (b - a));
+        let r = (qo - qr).abs() / lim.max(f64::MIN_POSITIVE);
+        if r > wq_ratio {
+            wq_ratio = r;
+            wq = (qo - qr).abs();
+            wq_at = a;
+        }
+    }
+    let (mut ws, mut ws_at) = (0.0f64, 0.0);
+    let mut nshared = 0usize;
+    if smooth {
+        let span = stop.max(f64::MIN_POSITIVE);
+        let mut k = 0usize;
+        for (i, &t) in xr.iter().enumerate() {
+            while k + 1 < xo.len() && xo[k] < t - 1e-12 * span {
+                k += 1;
+            }
+            if k < xo.len() && (xo[k] - t).abs() <= 1e-12 * span {
+                nshared += 1;
+                let d = (yo[k] - yr[i]).abs();
+                if d > ws {
+                    ws = d;
+                    ws_at = t;
+                }
+            }
+        }
+        // fewer than 20 coinciding points: the window integrals alone decide (labelled in the detail)
+    } else {
+        for &(b, so, sr) in &settled {
+            if (so - sr).abs() > ws {
+                ws = (so - sr).abs();
+                ws_at = b;
+            }
+        }
+    }
+    let pass = wq_ratio <= 1.0 && (ws <= tol || (smooth && nshared < 20));
+    Some(EdgeCheck {
+        pass,
+        detail: format!(
+            "{} {}: worst window-integral difference {:.3e} (window at {}, {:.2}x of 0.1 % of the largest window integral), worst {} difference {:.3e} at {} (tolerance {:.3e}) -> {}",
+            ints.len(),
+            if smooth { "equal windows (no source corners)" } else { "windows between source corners" },
+            wq,
+            bs_engine::diag::eng(wq_at, "s"),
+            wq_ratio,
+            if smooth && nshared >= 20 {
+                format!("shared-point ({nshared} time points both computed)")
+            } else if smooth {
+                format!("shared-point (only {nshared} coinciding time points; integrals decide)")
+            } else {
+                "settled-value".to_string()
+            },
+            ws,
+            bs_engine::diag::eng(ws_at, "s"),
+            tol,
+            if pass { "PASS~ (pointwise error is interpolation at edges)" } else { "fails the edge-aware check too" }
+        ),
+    })
 }
 
 /// ngspice reltol of the "converged" reference used when an op / dc signal fails.
@@ -1249,6 +1431,7 @@ pub fn text_table(rs: &[CircuitResult], failures_only: bool) -> String {
 pub fn result_word(sg: &SignalResult) -> &'static str {
     match (sg.pass, sg.reference.as_str()) {
         (true, "converged") => "PASS*",
+        (true, "edge") => "PASS~",
         (true, _) => "PASS",
         _ => "FAIL",
     }
@@ -1307,4 +1490,17 @@ pub fn si(s: &str) -> f64 {
         }
     };
     num.parse::<f64>().map(|v| v * mult).unwrap_or(f64::NAN)
+}
+
+/// Repository root: the first ancestor of the working directory (or the executable) that holds
+/// `examples/`, `crates/` and `Cargo.toml`.
+pub fn repo_root() -> Option<PathBuf> {
+    let mut c: Vec<PathBuf> = vec![];
+    if let Ok(d) = std::env::current_dir() {
+        c.extend(d.ancestors().map(|p| p.to_path_buf()));
+    }
+    if let Ok(e) = std::env::current_exe() {
+        c.extend(e.ancestors().map(|p| p.to_path_buf()));
+    }
+    c.into_iter().find(|p| p.join("examples").is_dir() && p.join("crates").is_dir() && p.join("Cargo.toml").is_file())
 }

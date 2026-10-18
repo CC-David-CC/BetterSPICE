@@ -1,0 +1,15 @@
+{
+ "note": "2N3904 vendor card: Ib = 0.0005 A, Vce swept -1..10 V (saturation, Early, reverse region).",
+ "analyses": [
+  {
+   "type": "op"
+  },
+  {
+   "type": "dc",
+   "source": "VC",
+   "start": -1,
+   "stop": 10,
+   "step": 0.05
+  }
+ ]
+}

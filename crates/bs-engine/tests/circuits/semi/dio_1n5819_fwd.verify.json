@@ -1,0 +1,15 @@
+{
+ "note": "1N5819 vendor card: forward sweep through 1 Ohm, op at 0.7 V.",
+ "analyses": [
+  {
+   "type": "op"
+  },
+  {
+   "type": "dc",
+   "source": "V1",
+   "start": 0,
+   "stop": 0.8,
+   "step": 0.01
+  }
+ ]
+}

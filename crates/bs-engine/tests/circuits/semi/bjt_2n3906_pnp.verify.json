@@ -1,0 +1,22 @@
+{
+ "note": "2N3906 card: emitter at 5 V, base through 10 kOhm, collector load 1 kOhm; base drive swept.",
+ "analyses": [
+  {
+   "type": "op"
+  },
+  {
+   "type": "dc",
+   "source": "VB",
+   "start": 0,
+   "stop": 5,
+   "step": 0.02
+  },
+  {
+   "type": "ac",
+   "source": "VB",
+   "fstart": 10,
+   "fstop": 1000000000.0,
+   "ppd": 10
+  }
+ ]
+}
