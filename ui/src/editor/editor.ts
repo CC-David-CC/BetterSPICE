@@ -92,6 +92,9 @@ const KEY_TYPES: Record<string, [string, string?]> = {
   k: ['relay', 'relay_latch'], s: ['switch'], v: ['vdc'], a: ['vsin'], i: ['idc'], b: ['reg'], x: ['subckt'], g: ['gnd'],
 };
 
+/** The shared view (C.view) was set by an earlier canvas, and the fit request it answered. */
+let viewKept = false, fitSeen = -1;
+
 export class Editor {
   canvas: HTMLCanvasElement;
   ctx: CanvasRenderingContext2D;
@@ -176,7 +179,7 @@ export class Editor {
     this.disposers.push(effect(() => this.renderCrumbs(C.sheetPath.value, C.root.value.name)));
     this.disposers.push(effect(() => { C.doc.value; C.selection.value; C.highlights.value; C.tool.value; S.diags.value; C.flash.value; this.markDirty(); }));
     this.disposers.push(effect(() => { const v = C.view.value; if (v !== this.lastView) this.onViewSignal(v); }));
-    this.disposers.push(effect(() => { C.fitRequest.value; if (this.w) this.fit(true); }));
+    this.disposers.push(effect(() => { C.fitRequest.value; if (this.w) { this.fit(true); fitSeen = C.fitRequest.peek(); } }));
     this.disposers.push(effect(() => {
       const ai = C.aiCursor.value;
       this.markDirty();
@@ -231,7 +234,12 @@ export class Editor {
     this.canvas.style.width = this.w + 'px'; this.canvas.style.height = this.h + 'px';
     C.viewport.value = { w: this.w, h: this.h };
     if (had) { this.ox = this.w / 2 - cx * this.scale; this.oy = this.h / 2 - cy * this.scale; }
-    if (!this.fitted && r.width > 10 && r.height > 10) { this.fit(false); this.fitted = true; }
+    if (!this.fitted && r.width > 10 && r.height > 10) {
+      // a canvas mounted again (Analysis view and back) keeps the view the last one had, unless a document was opened since
+      if (viewKept && C.fitRequest.peek() === fitSeen) { const v = C.view.peek(); this.setView(v.zoom, v.cx, v.cy); this.lastView = v; }
+      else this.fit(false);
+      this.fitted = true; viewKept = true; fitSeen = C.fitRequest.peek();
+    }
     this.markDirty();
   }
   toWorld(sx: number, sy: number): [number, number] { return [(sx - this.ox) / this.scale, (sy - this.oy) / this.scale]; }
