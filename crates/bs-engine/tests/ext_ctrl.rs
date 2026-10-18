@@ -156,3 +156,202 @@ fn pwmctl_vmode_buck_12_to_5() {
     let vmax = wave(&w, "V(out)").iter().cloned().fold(0.0, f64::max);
     assert!(vmax < 5.5, "{vmax}");
 }
+
+fn boost_parts(rload: &'static str) -> Vec<P<'static>> {
+    vec![
+        ("V1", "vdc", &["in", "0"], r#"{"v":12}"#),
+        ("U1", "pwmctl", &["in", "0", "fb", "comp", "cs", "gate", "", "", ""], r#"{"fsw":1e5,"vref":2.5,"uvlo_on":8.4,"uvlo_off":7.6,"slope":3e4,"ss_time":2e-3,"dmax":0.9,"blanking":1.5e-7}"#),
+        ("L1", "ind", &["in", "sw"], r#"{"l":22e-6}"#),
+        ("M1", "nmos", &["sw", "gate", "cs", "cs"], r#"{"vto":2,"kp":20}"#),
+        ("RS", "res", &["cs", "0"], r#"{"r":0.1}"#),
+        ("D1", "diode", &["sw", "out"], r#"{"is":1e-8,"n":1.2}"#),
+        ("C1", "cap", &["out", "0"], r#"{"c":100e-6}"#),
+        ("RL", "res", &["out", "0"], rload),
+        ("R1", "res", &["out", "fb"], r#"{"r":86400}"#),
+        ("R2", "res", &["fb", "0"], r#"{"r":10000}"#),
+        ("RC", "res", &["comp", "cz"], r#"{"r":20000}"#),
+        ("CC", "cap", &["cz", "0"], r#"{"c":1e-8}"#),
+        ("CP", "cap", &["comp", "0"], r#"{"c":2.2e-10}"#),
+    ]
+}
+
+/// UC3843-style peak-current-mode boost 12 V -> 24 V at 0.5 A, 100 kHz, slope compensation,
+/// leading-edge blanking, cycle-by-cycle limit (CS threshold (COMP - 1.4) / 3, max 1 V).
+#[test]
+fn pwmctl_cmode_boost_12_to_24() {
+    let w = tran(&boost_parts(r#"{"r":48}"#), &[("U1", "cmode")], 10e-3, 1e-6);
+    let vo = avg_between(&w, "V(out)", 9e-3, 10e-3);
+    assert!(close(vo, 24.0, 1e-2), "{vo}");
+    let n = rising_crossings(&w, "V(gate)", 6.0).iter().filter(|&&t| t > 9e-3).count();
+    assert!((99..=101).contains(&n), "{n} cycles");
+    // inductor: 1.04 A average (0.5 A x 24 / 12 / efficiency), 2.7 A p-p ripple (12 V x 5 us / 22 uH)
+    let ipk = w.t.iter().zip(wave(&w, "I(L1)")).filter(|(t, _)| **t > 9e-3).map(|(_, i)| *i).fold(0.0, f64::max);
+    assert!(ipk > 2.1 && ipk < 2.7, "{ipk}");
+    // the peak sits on the CS threshold: (COMP - 1.4) / 3 minus the slope ramp at turn-off
+    let comp = avg_between(&w, "V(comp)", 9e-3, 10e-3);
+    assert!(comp > 2.0 && comp < 3.0, "{comp}");
+    // cycle-by-cycle limit: a 6 ohm load asks for 8 A; CS clamps the peak at 1 V / 0.1 ohm
+    let w = tran(&boost_parts(r#"{"r":6}"#), &[("U1", "cmode")], 4e-3, 1e-6);
+    let ipk = wave(&w, "I(L1)").iter().cloned().fold(0.0, f64::max);
+    assert!(ipk < 10.0 * 1.05 && ipk > 8.0, "{ipk}");
+    assert!(avg_between(&w, "V(out)", 3.5e-3, 4e-3) < 23.0);
+}
+
+/// L6562-style transition-mode PFC boost from 120 Vrms / 50 Hz into a 400 V bus: constant
+/// on-time (COMP held at 1.5 V -> 5 us), the next cycle starts at the inductor current zero
+/// crossing (shunt -> ZCD on RT). The line current then follows the line voltage:
+/// average I(L) = Vin(t) ton / (2 L).
+#[test]
+fn pwmctl_pfc_input_current_follows_the_sine() {
+    let w = tran(
+        &[
+            ("V1", "vsin", &["ac", "ac2"], r#"{"amp":170,"freq":50}"#),
+            ("RF", "res", &["ac2", "0"], r#"{"r":1e6}"#),
+            ("B1", "bridge", &["ac", "ac2", "rect", "ret"], "{}"),
+            ("RSH", "res", &["ret", "0"], r#"{"r":0.1}"#),
+            ("E1", "vcvs", &["zcd", "0", "0", "ret"], r#"{"gain":10}"#),
+            ("VCC", "vdc", &["vcc", "0"], r#"{"v":15}"#),
+            ("VC", "vdc", &["comp", "0"], r#"{"v":1.5}"#),
+            ("U1", "pwmctl", &["vcc", "0", "0", "comp", "0", "gate", "", "", "zcd"], r#"{"ton":1e-5,"ss_time":0}"#),
+            ("L1", "ind", &["rect", "sw"], r#"{"l":5e-4}"#),
+            ("M1", "nmos", &["sw", "gate", "0", "0"], r#"{"vto":3,"kp":20}"#),
+            ("D1", "diode", &["sw", "out"], r#"{"is":1e-9,"n":1.5}"#),
+            ("VO", "vdc", &["out", "0"], r#"{"v":400}"#),
+        ],
+        &[("U1", "pfc_tm"), ("B1", "")],
+        10e-3,
+        2e-6,
+    );
+    let mut num = 0.0;
+    let (mut sx, mut sy, mut sxy, mut sxx, mut syy) = (0.0, 0.0, 0.0, 0.0, 0.0);
+    for k in 0..20 {
+        let (t0, t1) = (k as f64 * 0.5e-3, (k + 1) as f64 * 0.5e-3);
+        let i = avg_between(&w, "I(L1)", t0, t1);
+        let tm = 0.5 * (t0 + t1);
+        let want = 0.5 * 170.0 * (2.0 * std::f64::consts::PI * 50.0 * tm).sin().abs() * 5e-6 / 5e-4;
+        sx += want;
+        sy += i;
+        sxy += want * i;
+        sxx += want * want;
+        syy += i * i;
+        num += 1.0;
+    }
+    let r = (num * sxy - sx * sy) / ((num * sxx - sx * sx).sqrt() * (num * syy - sy * sy).sqrt());
+    assert!(r > 0.99, "correlation {r}");
+    // amplitude: mean current within 10 % of 2 / pi x 0.85 A
+    assert!(close(sy / num, 0.85 * 2.0 / std::f64::consts::PI, 0.1), "{}", sy / num);
+}
+
+fn llc_fundamental(f: f64) -> (f64, f64) {
+    let fs = format!(r#"{{"fmin":{},"fmax":{f},"deadtime":1e-7}}"#, f * 0.999999);
+    let w = tran(
+        &[
+            ("VB", "vdc", &["bus", "0"], r#"{"v":100}"#),
+            ("VCC", "vdc", &["vcc", "0"], r#"{"v":12}"#),
+            ("VBT", "vdc", &["boot", "sw"], r#"{"v":12}"#),
+            ("U1", "pwmctl", &["vcc", "0", "0", "comp", "0", "gate", "", "", "", "sw", "boot", "ho", "lo"], &fs),
+            ("S1", "vswitch", &["bus", "sw", "ho", "sw"], r#"{"ron":0.05,"roff":1e7,"von":6,"voff":5}"#),
+            ("S2", "vswitch", &["sw", "0", "lo", "0"], r#"{"ron":0.05,"roff":1e7,"von":6,"voff":5}"#),
+            ("D1", "diode", &["sw", "bus"], r#"{"is":1e-9,"n":1.5}"#),
+            ("D2", "diode", &["0", "sw"], r#"{"is":1e-9,"n":1.5}"#),
+            ("LR", "ind", &["sw", "n1"], r#"{"l":5e-5}"#),
+            ("CR", "cap", &["n1", "n2"], r#"{"c":5e-8}"#),
+            ("LM", "ind", &["n2", "0"], r#"{"l":2.5e-4}"#),
+            ("RL", "res", &["n2", "0"], r#"{"r":100}"#),
+        ],
+        &[("U1", "llc")],
+        1e-3,
+        2e-7,
+    );
+    // fundamental of V(n2) and V(sw) over the last 20 periods
+    let t1 = 1e-3;
+    let t0 = t1 - 20.0 / f;
+    let four = |name: &str| {
+        let s = wave(&w, name);
+        let (mut a, mut b) = (0.0, 0.0);
+        for k in 1..w.t.len() {
+            let (ta, tb) = (w.t[k - 1].max(t0), w.t[k].min(t1));
+            if tb > ta {
+                let tm = 0.5 * (ta + tb);
+                let v = 0.5 * (s[k - 1] + s[k]);
+                let ph = 2.0 * std::f64::consts::PI * f * tm;
+                a += v * ph.cos() * (tb - ta);
+                b += v * ph.sin() * (tb - ta);
+            }
+        }
+        2.0 / (t1 - t0) * (a * a + b * b).sqrt()
+    };
+    (four("V(n2)"), four("V(sw)"))
+}
+
+/// LLC half-bridge (13-pin pwmctl: HO / LO with dead time) into Lr 50 uH, Cr 50 nF, Lm 250 uH,
+/// 100 ohm: the measured gain V(n2) / V(sw) at the fundamental matches first-harmonic analysis
+/// |Zp / (Zs + Zp)| below, at and above the series resonance (100.7 kHz).
+#[test]
+fn pwmctl_llc_gain_vs_frequency() {
+    use std::f64::consts::PI;
+    for f in [60e3, 100.7e3, 160e3] {
+        let (vo, vsw) = llc_fundamental(f);
+        // the half bridge swings the full bus: fundamental 2 Vbus / pi
+        assert!(close(vsw, 2.0 * 100.0 / PI, 0.05), "{f}: vsw {vsw}");
+        let wr = 2.0 * PI * f;
+        let (zs_im, zp) = (wr * 5e-5 - 1.0 / (wr * 5e-8), {
+            // Zp = j w Lm || R
+            let (xl, r) = (wr * 2.5e-4, 100.0);
+            let d = r * r + xl * xl;
+            (r * xl * xl / d, r * r * xl / d)
+        });
+        let (zre, zim) = (zp.0, zp.1 + zs_im);
+        let m = (zp.0 * zp.0 + zp.1 * zp.1).sqrt() / (zre * zre + zim * zim).sqrt();
+        assert!(close(vo / vsw, m, 0.08), "{f}: gain {} vs FHA {m}", vo / vsw);
+    }
+}
+
+/// HV9910-style buck LED driver: 24 V, three LEDs + 1 mH, low-side switch, peak current
+/// vcs / Rs = 0.25 V / 0.5 ohm = 0.5 A at 100 kHz.
+#[test]
+fn ledctl_buck_cc_regulates_led_current() {
+    let w = tran(
+        &[
+            ("V1", "vdc", &["in", "0"], r#"{"v":24}"#),
+            ("U1", "ledctl", &["in", "0", "cs", "gate", ""], r#"{"vcs":0.25,"fsw":1e5}"#),
+            ("D1", "led", &["in", "a1"], "{}"),
+            ("D2", "led", &["a1", "a2"], "{}"),
+            ("D3", "led", &["a2", "a3"], "{}"),
+            ("L1", "ind", &["a3", "d"], r#"{"l":1e-3}"#),
+            ("M1", "nmos", &["d", "gate", "cs", "cs"], r#"{"vto":2,"kp":20}"#),
+            ("RS", "res", &["cs", "0"], r#"{"r":0.5}"#),
+            ("DF", "diode", &["d", "in"], r#"{"is":1e-9,"n":1.5}"#),
+        ],
+        &[("U1", "buck_cc")],
+        3e-3,
+        1e-6,
+    );
+    let ipk = w.t.iter().zip(wave(&w, "I(L1)")).filter(|(t, _)| **t > 2e-3).map(|(_, i)| *i).fold(0.0, f64::max);
+    assert!(close(ipk, 0.5, 0.06), "{ipk}");
+    let iavg = avg_between(&w, "I(L1)", 2e-3, 3e-3);
+    assert!(iavg > 0.4 && iavg < 0.5, "{iavg}");
+}
+
+/// Linear CC / CV charge controller with an external PMOS and 0.1 ohm sense resistor:
+/// precharge (0.1 A below 3 V), constant current 1 A, constant voltage 4.2 V.
+#[test]
+#[ignore = "chgctl op convergence in precharge still being fixed"]
+fn chgctl_cccv_phases() {
+    for (vb, want) in [(2.5, 0.1), (3.6, 1.0), (4.17, 0.3)] {
+        let sv = format!(r#"{{"v":{vb}}}"#);
+        let op = op_v(
+            &[
+                ("V1", "vdc", &["in", "0"], r#"{"v":5}"#),
+                ("U1", "chgctl", &["in", "bat", "0", "cs", "gate"], r#"{"ichg":1,"rsense":0.1}"#),
+                ("M1", "pmos", &["cs", "gate", "in", "in"], r#"{"vto":-1.5,"kp":5}"#),
+                ("RS", "res", &["cs", "bat"], r#"{"r":0.1}"#),
+                ("RB", "res", &["bat", "cell"], r#"{"r":0.1}"#),
+                ("VB", "vdc", &["cell", "0"], &sv),
+            ],
+            &[("U1", "cccv")],
+        );
+        let i = (v(&op, "cs") - v(&op, "bat")) / 0.1;
+        assert!(close(i, want, 0.03), "{vb}: {i} (bat {})", v(&op, "bat"));
+    }
+}

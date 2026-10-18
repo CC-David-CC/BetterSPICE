@@ -17,7 +17,7 @@ fn subckt_without_model_loads_with_a_warning() {
     assert_eq!(w[0].message, "X3 has no model: assign one.");
     assert!(!c.diags.iter().any(|d| d.code == codes::E_UNCONNECTED_PIN || d.code == codes::E_FLOATING_NET), "{:#?}", c.diags);
     let op = analysis::op(&c).unwrap();
-    assert!((v(&op, "b") - 2.5).abs() < 1e-6);
+    assert!((v(&op, "b") - 2.5).abs() < 1e-5); // open pins leak 1 GΩ
     let mut l = Live::new(&c).unwrap();
     assert!(!l.advance(1e-3, 1e9).stopped);
 }
@@ -105,4 +105,20 @@ fn capabilities_list_core_and_ext_types() {
     assert!(has("res") && has("adc") && has("fsm") && has("subckt"));
     assert!(has("relay") && has("sw"), "ext types are listed");
     assert!(!has("probe"));
+}
+
+#[test]
+fn island_behind_a_model_less_box_is_determined() {
+    // OUT of a model-less IC feeds a cap through a 1 mΩ link: only the box's 1 GΩ leak defines it
+    let c = net(&[
+        ("V1", "vdc", &["vin", "0"], r#"{"v":5}"#),
+        ("X1", "subckt", &["vin", "out", "0"], r#"{"pinout":"IN:l OUT:r GND:b"}"#),
+        ("R1", "res", &["out", "n"], r#"{"r":0.001}"#),
+        ("C1", "cap", &["n", "0"], r#"{"c":1e-6}"#),
+    ]);
+    let op = analysis::op(&c).unwrap();
+    assert!(v(&op, "n").abs() < 1e-9);
+    let k = c.part_index("X1").unwrap();
+    // 5 V across the IN leak: 5 nA into IN, back out of GND
+    assert!((op.pin_i[k][0] - 5e-9).abs() < 1e-12 && (op.pin_i[k][2] + 5e-9).abs() < 1e-12, "{:?}", op.pin_i[k]);
 }

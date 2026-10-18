@@ -54,6 +54,18 @@ Regenerate the suite after editing `verification/tools/gen_suite.py`:
 suite reltol is itself further than the tolerance from that converged answer (its Newton loop stopped
 early). It is printed separately so it is never mistaken for a plain pass.
 
+**PASS~** (tran only): the pointwise check failed, but the edge-aware check passes. Between consecutive
+source corners (pulse / PWL breakpoints, where both engines put a time point) the window integral (charge
+for a current, volt-seconds for a voltage) of ours and of ngspice, each integrated on its own accepted
+points, agree to 0.1 % of the largest window integral, and the settled values just before each corner are
+within the pointwise tolerance. With no source corners (sine drives) 200 equal windows are used and the
+time points both simulators computed replace the settled values (at least 20 needed). The pointwise
+error is then linear interpolation between differently placed points across fast edges (C dv/dt current
+pulses at 20 ns gate edges), not a solution difference.
+
+`--grid ngspice` compares on ngspice's own accepted points only (ngspice exact there, ours interpolated)
+instead of the union of both grids.
+
 When a transient signal fails, the tool reruns ngspice with a 20x smaller max step and reltol / 100 and
 reports which side is closer to that reference, the error on ngspice's own time points (ours
 interpolated) and the error at the time points both simulators computed; that separates interpolation
@@ -163,7 +175,7 @@ vref ±0.0 %, timer555 ±1.2 %. EXT_MODELS.md reference checks (closed forms or 
 tcouple, xtal, bridge, mov, inamp, mult, dcmotor, relay (coil current and contact time), solar,
 photodiode, led_rgb, lamp, digipot, charger; opto 0.33 %; timer556 1.2 %; audioamp 2.5 %; fuse 3.3 %
 (hot-resistance effect); boostic:async 8.8 %; darr:uln2003 14 % (F14); ota 78 % (F15). The full list with
-values is in verification/FINDINGS.md ("Approximate class"). Controller ICs (`pwmctl`) have no engine model yet and no reference here.
+values is in verification/FINDINGS.md ("Approximate class"). Controllers: pwmctl:vmode (fsw, dmax) and supervisor:reset (delay) exact to 0.01 %, gatedrv:low 6.3 % (tpd plus the output edge).
 
 ## Reports
 

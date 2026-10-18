@@ -70,29 +70,69 @@ pub fn diags(p: &Part, out: &mut Vec<Diag>) {
     out.push(d.with_parts([p.id.clone()]).with_at(p.pins.first().copied()));
 }
 
-/// No physics: every pin open (1e-12 S to ground for a regular matrix).
+/// Leak of an open pin (1 GΩ): enough to define nets that hang off a
+/// model-less IC through 0 Ω links and capacitors, small enough to look open.
+pub const OPEN_PIN_G: f64 = 1e-9;
+
+/// Index of the box's ground pin (GND / VSS / AGND ...), if it has one.
+pub fn ground_pin(p: &Part) -> Option<usize> {
+    let names = crate::params::pin_names_of(p)?;
+    names.iter().position(|n| {
+        let u = n.to_ascii_uppercase();
+        u == "GND" || u == "VSS" || u == "0" || u.starts_with("GND") || u.ends_with("GND") || u == "EP" || u == "PAD"
+    })
+}
+
+/// No physics: every pin open, with a 1 GΩ leak to the box's own GND pin
+/// (else to circuit ground) so islands behind it stay determined.
 pub struct OpenPins {
     g: Vec<G2>,
     nets: Vec<usize>,
+    gnd: Option<usize>,
+    hg: usize,
 }
 
 impl OpenPins {
     pub fn new(p: &Part) -> OpenPins {
-        OpenPins { g: Vec::new(), nets: p.nets.clone() }
+        OpenPins { g: Vec::new(), nets: p.nets.clone(), gnd: ground_pin(p), hg: 0 }
+    }
+    fn reference(&self) -> usize {
+        self.gnd.map(|k| self.nets[k]).unwrap_or(0)
     }
 }
 
 impl Device for OpenPins {
     fn setup(&mut self, s: &mut Setup) {
-        self.g = self.nets.iter().map(|&n| G2::new(s, n, 0)).collect();
+        let r = self.reference();
+        self.g = self.nets.iter().map(|&n| G2::new(s, n, r)).collect();
+        self.hg = s.entry(r, r);
     }
     fn load(&mut self, cx: &mut LoadCtx) {
-        for g in &self.g {
-            g.conductance(cx, 1e-12);
+        let r = self.reference();
+        for (k, g) in self.g.iter().enumerate() {
+            if self.gnd != Some(k) {
+                g.conductance(cx, OPEN_PIN_G);
+            }
+        }
+        if let Some(k) = self.gnd {
+            // the box's own ground pin: 1 GΩ to circuit ground too (the g of that pin is gnd->gnd)
+            if r != 0 {
+                cx.m[self.hg] += OPEN_PIN_G;
+            }
+            let _ = k;
         }
     }
-    fn pin_currents(&self, _x: &[f64], _st: &States, out: &mut [f64]) {
-        out.iter_mut().for_each(|o| *o = 0.0);
+    fn pin_currents(&self, x: &[f64], _st: &States, out: &mut [f64]) {
+        let mut ig = 0.0;
+        for (k, g) in self.g.iter().enumerate() {
+            out[k] = if self.gnd == Some(k) { 0.0 } else { OPEN_PIN_G * g.v(x) };
+            ig += out[k];
+        }
+        // the ground pin returns the leaks (its own leak to circuit ground shows as Frame.internal_i)
+        if let Some(k) = self.gnd {
+            let r = self.nets[k];
+            out[k] = -ig + if r != 0 { OPEN_PIN_G * x[r] } else { 0.0 };
+        }
     }
 }
 

@@ -16,7 +16,7 @@ USAGE
   bspice render <file.bsc> --png <out.png> [--scale 20]
   bspice export-spice <file.bsc> [-o out.cir]   ngspice netlist of the circuit
   bspice ngspice <netlist.cir> [--analysis \".tran 1u 1m\"] [--out csv|json|<path>]
-  bspice verify <dir|file.bsc> [--html verification/report.html] [--json out.json] [--failures] [--all]
+  bspice verify <dir|file.bsc> [--html verification/report.html] [--json out.json] [--failures] [--all] [--grid union|ngspice]
                                              engine vs ngspice (exit 1 on any FAIL); --all also runs
                                              circuits without a .verify.json (auto spec, e.g. examples/)
   bspice verify-vendor [--models <KiCad-Spice-Library dir>] [--html out.html]
@@ -392,6 +392,9 @@ fn cmd_verify(args: &Args) -> ExitCode {
         return ExitCode::from(1);
     }
     let all = args.flags.iter().any(|f| f == "all");
+    if let Some(g) = args.opt(&["grid"]) {
+        bs_verify::set_grid_ngspice(g == "ngspice");
+    }
     let files = if all && p.is_dir() { bs_verify::collect_all(p) } else { bs_verify::collect(p) };
     if files.is_empty() {
         print_diags(Some(target), &[DiagJson::error("E_FILE", format!("No .bsc file with a .verify.json sidecar found in {target}."), "Add <name>.verify.json next to each circuit (see docs/VERIFICATION.md).")]);
@@ -411,6 +414,9 @@ fn cmd_verify(args: &Args) -> ExitCode {
     );
     if results.iter().flat_map(|r| r.analyses.iter()).flat_map(|a| a.signals.iter()).any(|s| s.reference == "converged") {
         println!("PASS* = within tolerance of ngspice run at reltol 1e-10; ngspice at the suite reltol had not converged that far itself.");
+    }
+    if results.iter().flat_map(|r| r.analyses.iter()).flat_map(|a| a.signals.iter()).any(|s| s.reference == "edge") {
+        println!("PASS~ = pointwise error is interpolation at fast edges: window integrals between source corners and settled values agree (edge-aware check).");
     }
     if let Some(h) = args.opt(&["html"]) {
         // approximate-class measurements go with the curated suite report
