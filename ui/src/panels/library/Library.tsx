@@ -75,7 +75,7 @@ function Tree() {
       {CATEGORIES.map((c, ci) => {
         const open = openCats.value.has(c.id);
         const n = counts[ci];
-        const meta = [c.summary, n > 0 ? fmtCount(n) : `${c.variants.length} symbols`].filter(Boolean).join(' · ');
+        const meta = [c.summary, n > 0 ? fmtCount(n) : c.summary ? '' : `${c.variants.length} symbols`].filter(Boolean).join(' · ');
         return (
           <div key={c.id}>
             <button class={'cat' + (open ? ' open' : '')} aria-expanded={open} onClick={() => {
