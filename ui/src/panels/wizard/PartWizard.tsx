@@ -1,15 +1,17 @@
 // Part Wizard: steps from the approved design (the design mockup). Fields come from the
 // template JSON with min / typ / max / unit and a datasheet hint per field; live checks; .bspart JSON preview; Save downloads.
 import { Fragment } from 'preact';
-import { useEffect, useMemo } from 'preact/hooks';
+import { useEffect, useMemo, useState } from 'preact/hooks';
 import { closeDialog, showToast, logActivity } from '@/state/ui';
 import { downloadText } from '@/shell/files';
 import * as D from '@/agent/desktop';
 import { eng, parseEng } from '@/shell/format';
-import { templates, loadTemplates, sectionOf, type Template, type TField } from './templates';
+import { templates, loadTemplates, sectionOf, familyOf, type Template, type TField } from './templates';
+import { families, loadTaxonomy } from '@/panels/library/taxonomy';
+import { PartSym } from '@/panels/library/symbols';
+import { Icon } from '@/shell/icons';
 import { wiz, patch, setValue, resetWizard, STEPS, type PinRow } from './state';
 import { buildBspart, runChecks, fileName, isFilled, toJson, fieldNumbers } from './build';
-import { Sym } from '@/panels/library/symbols';
 import { TYPE_SYM } from '@/panels/inspector/params';
 
 const useTemplate = () => templates.value.find(t => t.name === wiz.value.template);
@@ -50,20 +52,44 @@ function FieldTable({ fields }: { fields: TField[] }) {
 
 function StepType() {
   const st = wiz.value;
-  return (
-    <div class="tpl-grid">
-      {templates.value.map(t => (
-        <button key={t.name} class={'tpl' + (st.template === t.name ? ' on' : '')} onClick={() => {
-          const pins: PinRow[] = st.template === t.name ? st.pkg.pins : t.pins.map((fn, i) => ({ number: String(i + 1), name: fn.toUpperCase(), function: fn }));
-          patch({ template: t.name, pkg: { ...st.pkg, pins } });
-        }}>
-          <Sym name={TYPE_SYM[t.device] ?? 'reg'} />
-          <b>{t.label}</b>
-          <span>{t.fields.length} fields · {t.fields.filter(f => f.required).length} required · live device {t.device}</span>
-        </button>
-      ))}
+  const [q, setQ] = useState('');
+  const fams = families.value;
+  const groups = new Map<string, { label: string; list: Template[] }>();
+  const order = [...fams.map(f => f.id), 'other'];
+  const ql = q.trim().toLowerCase();
+  for (const t of templates.value) {
+    if (ql && !`${t.label} ${t.kind} ${t.device}`.toLowerCase().includes(ql)) continue;
+    const f = familyOf(t, fams);
+    const g = groups.get(f.id) ?? { label: f.label, list: [] };
+    g.list.push(t); groups.set(f.id, g);
+  }
+  const pick = (t: Template) => {
+    const pins: PinRow[] = st.template === t.name ? st.pkg.pins : (t.pins ?? []).map((fn, i) => ({ number: String(i + 1), name: fn.toUpperCase(), function: fn }));
+    patch({ template: t.name, pkg: { ...st.pkg, pins } });
+  };
+  return <>
+    <div class="tpl-search">
+      <label class="srch"><Icon name="search" size={18} /><input placeholder={`Search ${templates.value.length} part types`} value={q} aria-label="Search part types" onInput={e => setQ((e.currentTarget as HTMLInputElement).value)} /></label>
     </div>
-  );
+    {order.filter(id => groups.has(id)).map(id => {
+      const g = groups.get(id)!;
+      return (
+        <div class="fgrp" key={id}>
+          <h4>{g.label} · {g.list.length}</h4>
+          <div class="tpl-grid">
+            {g.list.map(t => (
+              <button key={t.name} class={'tpl' + (st.template === t.name ? ' on' : '')} onClick={() => pick(t)}>
+                <PartSym type={t.device} fallback={TYPE_SYM[t.device] ?? 'ic'} />
+                <b>{t.label.split(' · ').pop()}</b>
+                <span>{t.fields.length} fields · {t.fields.filter(f => f.required).length} required · {t.device}</span>
+              </button>
+            ))}
+          </div>
+        </div>
+      );
+    })}
+    {groups.size === 0 && <div class="empty">No part type matches “{q}”.</div>}
+  </>;
 }
 
 function TextField({ label, value, onInput, hint, req, ph }: { label: string; value: string; onInput: (v: string) => void; hint: string; req?: boolean; ph?: string }) {
@@ -100,7 +126,7 @@ const PIN_FUNCS = ['a', 'b', 'anode', 'cathode', 'c', 'e', 'd', 'g', 's', 'in+',
 function StepPins({ t }: { t: Template }) {
   const pk = wiz.value.pkg;
   const setPins = (pins: PinRow[]) => patch({ pkg: { ...wiz.value.pkg, pins } });
-  const funcs = [...new Set([...t.pins, ...PIN_FUNCS])];
+  const funcs = [...new Set([...(t.pins ?? []), ...PIN_FUNCS])];
   return <>
     <div class="fgrp"><h4>Package</h4>
       <label class="idrow"><span class="nm">Package name</span><input class="input" value={pk.name} placeholder="SOT-23-5" onInput={e => patch({ pkg: { ...pk, name: (e.currentTarget as HTMLInputElement).value } })} /><span class="hint"><span>Package outline name from the ordering information or the mechanical drawing.</span></span></label>
@@ -108,7 +134,7 @@ function StepPins({ t }: { t: Template }) {
         <select class="input" value={pk.mounting} onChange={e => patch({ pkg: { ...pk, mounting: (e.currentTarget as HTMLSelectElement).value as 'smd' } })}><option value="smd">Surface mount</option><option value="tht">Through hole</option><option value="other">Other</option></select>
         <span class="hint"><span>How the package attaches to the board.</span></span></label>
     </div>
-    <div class="fgrp"><h4>Pins · map each package pin to a live device pin ({t.pins.join(', ')})</h4>
+    <div class="fgrp"><h4>Pins · map each package pin to a live device pin ({(t.pins ?? []).join(', ') || 'see the template'})</h4>
       <div class="prow hd"><span>Pin number</span><span>Name on datasheet</span><span>Function</span><span /></div>
       {pk.pins.map((p, i) => (
         <div class="prow" key={i}>
@@ -213,7 +239,7 @@ function JsonPreview({ json, name }: { json: string; name: string }) {
 }
 
 export function PartWizard() {
-  useEffect(() => { loadTemplates(); }, []);
+  useEffect(() => { loadTemplates(); loadTaxonomy(); }, []);
   const st = wiz.value;
   const t = useTemplate();
   const obj = useMemo(() => buildBspart(st, t), [st, t]);
