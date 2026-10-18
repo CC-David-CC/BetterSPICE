@@ -272,31 +272,34 @@ impl<T: Scalar> SparseLu<T> {
                 colset[c].insert(r);
             }
         }
-        let mut row_done = vec![false; n];
         let mut col_done = vec![false; n];
         let mut rperm = Vec::with_capacity(n);
         let mut cperm = Vec::with_capacity(n);
-        let mut colmax = vec![0.0f64; n];
-        for _step in 0..n {
-            // column maxima of the active submatrix
-            for c in 0..n {
-                if col_done[c] {
-                    continue;
-                }
-                let mut m = 0.0f64;
-                for &r in &colset[c] {
-                    m = m.max(rows[r][&c].mag());
-                }
-                colmax[c] = m;
+        let col_max = |rows: &[BTreeMap<usize, T>], colset: &[BTreeSet<usize>], c: usize| -> f64 {
+            let mut m = 0.0f64;
+            for &r in &colset[c] {
+                m = m.max(rows[r][&c].mag());
             }
+            m
+        };
+        // column maxima of the active submatrix: refreshed only for the columns an elimination
+        // touches (a full rescan per step made the ordering quadratic: 18 000 nets took minutes)
+        let mut colmax: Vec<f64> = (0..n).map(|c| col_max(&rows, &colset, c)).collect();
+        // active rows by length: the pivot search looks at the sparsest rows first
+        let mut by_len: BTreeSet<(usize, usize)> = (0..n).map(|r| (rows[r].len(), r)).collect();
+        // rows examined (that offered a usable pivot) before the best candidate is taken
+        const SEARCH_ROWS: usize = 4;
+        for _step in 0..n {
             let mut best: Option<(usize, usize)> = None;
             let mut best_cost = usize::MAX;
             let mut best_rel = 0.0f64;
-            'search: for r in 0..n {
-                if row_done[r] {
-                    continue;
+            let mut seen = 0;
+            'search: for &(_, r) in &by_len {
+                if best.is_some() && (seen >= SEARCH_ROWS || best_cost == 0) {
+                    break;
                 }
-                let rc = rows[r].len() - 1;
+                let rc = rows[r].len().saturating_sub(1);
+                let mut offered = false;
                 for (&c, v) in &rows[r] {
                     let m = v.mag();
                     if m == 0.0 || colmax[c] == 0.0 {
@@ -306,6 +309,7 @@ impl<T: Scalar> SparseLu<T> {
                     if rel < 1e-3 {
                         continue;
                     }
+                    offered = true;
                     let cost = rc * (colset[c].len() - 1);
                     if cost < best_cost || (cost == best_cost && rel > best_rel) {
                         best_cost = cost;
@@ -316,6 +320,9 @@ impl<T: Scalar> SparseLu<T> {
                         }
                     }
                 }
+                if offered {
+                    seen += 1;
+                }
             }
             let Some((pr, pc)) = best else {
                 let c = (0..n).find(|&c| !col_done[c]).unwrap_or(0);
@@ -325,7 +332,9 @@ impl<T: Scalar> SparseLu<T> {
             let prow: Vec<(usize, T)> = rows[pr].iter().map(|(&c, &v)| (c, v)).collect();
             let piv = rows[pr][&pc];
             let others: Vec<usize> = colset[pc].iter().copied().filter(|&r| r != pr).collect();
+            by_len.remove(&(rows[pr].len(), pr));
             for r in others {
+                by_len.remove(&(rows[r].len(), r));
                 let f = rows[r].remove(&pc).unwrap_or(T::zero()) / piv;
                 for &(c, v) in &prow {
                     if c == pc {
@@ -337,16 +346,21 @@ impl<T: Scalar> SparseLu<T> {
                     });
                     *e -= f * v;
                 }
+                by_len.insert((rows[r].len(), r));
             }
             for &(c, _) in &prow {
                 colset[c].remove(&pr);
             }
             colset[pc].clear();
             rows[pr].clear();
-            row_done[pr] = true;
             col_done[pc] = true;
             rperm.push(pr);
             cperm.push(pc);
+            for &(c, _) in &prow {
+                if c != pc {
+                    colmax[c] = col_max(&rows, &colset, c);
+                }
+            }
         }
         let mut rinv = vec![0; n];
         let mut cinv = vec![0; n];
