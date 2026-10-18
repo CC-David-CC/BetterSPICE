@@ -1,0 +1,33 @@
+{
+  "bsc": 1,
+  "name": "Switch debouncing: RC filter + Schmitt trigger",
+  "category": "Digital and mixed",
+  "description": "V1 imitates a bouncing switch contact: it chatters between 0 and 5 V for 2 ms before it settles. R1-C1 smooth the chatter and the comparator with hysteresis (U1, thresholds about 1.7 V and 3.3 V) turns the slow edge into one clean transition.",
+  "sim": {"dt":2e-7,"speed":0.002,"vRange":5,"simulate":{"stop":0.02,"maxStep":0.000001}},
+  "parts": [
+    {"id":"V1","type":"vpwl","pins":[[4,9],[4,13]],"p":{"points":[[0,0],[0.002,0],[0.00205,5],[0.0023,0],[0.0025,5],[0.0029,0],[0.0031,5],[0.0034,0],[0.0035,5],[0.0038,1],[0.0039,5],[0.012,5],[0.01205,0],[0.0123,5],[0.0126,0],[0.0128,4],[0.0131,0],[0.0133,5],[0.0135,0],[0.02,0]]}},
+    {"id":"R1","type":"res","pins":[[7,6],[11,6]],"p":{"r":10000}},
+    {"id":"C1","type":"cap","pins":[[12,9],[12,13]],"p":{"c":1e-7}},
+    {"id":"U1","type":"comparator","pins":[[16,6],[16,8],[22,7],[19,9],[19,5]],"p":{"hyst":1.6,"tpd":0.000001}},
+    {"id":"VTH","type":"vdc","pins":[[14,10],[14,14]],"p":{"v":2.5}},
+    {"id":"GND1","type":"gnd","pins":[[19,3]]},
+    {"id":"VDD","type":"vdc","pins":[[28,10],[28,14]],"p":{"v":5}},
+    {"id":"GND2","type":"gnd","pins":[[8,16]]}
+  ],
+  "wires": [
+    [4,6,4,9], [4,13,4,16], [4,6,6,6], [6,6,7,6], [11,6,12,6], [12,6,12,9],
+    [12,13,12,16], [12,6,16,6], [14,8,16,8], [14,8,14,10], [14,14,14,16], [19,9,19,10],
+    [19,3,19,5], [22,7,25,7], [28,7,28,10], [28,14,28,16], [4,16,8,16], [8,16,12,16],
+    [12,16,14,16], [14,16,28,16]
+  ],
+  "labels": [
+    {"name":"V5","at":[19,10]},
+    {"name":"V5","at":[28,7]},
+    {"name":"CLEAN","at":[25,7]}
+  ],
+  "probes": [
+    {"label":"Contact","kind":"v","at":[4,6]},
+    {"label":"RC","kind":"v","at":[12,6]},
+    {"label":"Clean","kind":"v","at":[25,7]}
+  ]
+}
