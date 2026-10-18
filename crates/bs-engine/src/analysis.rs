@@ -126,6 +126,12 @@ pub fn op_with(c: &Circuit, o: &SimOptions) -> Result<OpResult, Vec<Diag>> {
     })
 }
 
+/// True when a capacitor or inductor has `ic`: the transient then starts like
+/// ngspice `.tran ... uic` (no operating point, see `Engine::uic_start`).
+pub fn needs_uic(c: &Circuit) -> bool {
+    c.parts.iter().any(|p| matches!(p.kind.as_str(), "cap" | "ind") && p.has("ic"))
+}
+
 /// Transient from 0 to `stop` with steps no larger than `max_step`.
 pub fn tran(c: &Circuit, stop: f64, max_step: f64) -> Result<Waves, Vec<Diag>> {
     tran_with(c, stop, max_step, &SimOptions::default())
@@ -136,11 +142,14 @@ pub fn tran_with(c: &Circuit, stop: f64, max_step: f64, o: &SimOptions) -> Resul
         return Err(vec![Diag::error(codes::E_PARAM, format!("Transient stop time {stop} must be > 0."), "Set a positive stop time.")]);
     }
     let mut e = engine(c, o)?;
-    e.op().map_err(|d| vec![d])?;
+    if needs_uic(c) {
+        e.uic_start();
+    } else {
+        e.op().map_err(|d| vec![d])?;
+    }
     let ms = if max_step > 0.0 { max_step } else { stop / 50.0 };
-    e.start_tran(ms.min(stop / 10.0).max(stop * 1e-9).min(ms));
-    e.max_step = ms;
     e.stop_bp = stop;
+    e.start_tran_until(ms, stop);
     let cur = current_names(c);
     let nn = c.nets.len();
     let mut w = Waves { x_name: "time".into(), ..Waves::default() };
