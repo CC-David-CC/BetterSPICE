@@ -11,7 +11,9 @@
 use serde_json::Value;
 use std::path::Path;
 
-pub use bs_cli::mcp::{accurate_engine_shape as engine_shape, accurate_needed as needed};
+pub use bs_cli::mcp::accurate_needed as needed;
+#[cfg(test)]
+use bs_cli::mcp::accurate_engine_shape as engine_shape;
 
 /// Run `analysis` on the vendor-model deck. Err = Diag[] as JSON (the shape the native path rejects with).
 pub fn simulate(json: &str, analysis: &str, params: &Value, base_dir: &Path) -> Result<Value, Value> {

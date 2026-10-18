@@ -12,7 +12,7 @@ export function importAvailable() { return Object.keys(mod).length > 0; }
 export async function runImport() {
   const key = Object.keys(mod)[0];
   if (!key) { showToast('Import is not in this build yet (KiCad / EasyEDA Pro importer, @/import).'); return; }
-  const f = await pickFile('.kicad_sch,.sch,.json,.epro,.asc,.zip');
+  const f = await pickFile('.kicad_sch,.kicad_pro,.sch,.json,.epro,.epro2,.eprj,.asc,.zip');
   if (!f) return;
   try {
     const m = (await mod[key]()) as { importFile?: (file: File) => Promise<any> };

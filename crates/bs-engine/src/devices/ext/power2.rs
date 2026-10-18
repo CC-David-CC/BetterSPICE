@@ -955,17 +955,31 @@ fn step_i(p: &StepP, v: &[f64], i: &mut [f64]) {
         let vw = v[k] - v[k + 1];
         // the bridge forces the phase current; when the winding needs more than VMOT the
         // body diodes clamp it at +-(VMOT + 0.7 V) and carry the difference
-        let w = 0.05;
-        let (cp, cn) = (w * crate::num::softplus((vw - vm - 0.7) / w), w * crate::num::softplus((-vw - vm - 0.7) / w));
-        let iw = p.en * it - (cp - cn) / 0.05 + 1e-6 * vw;
+        // hyperbolic knee (not exponential): Newton from beyond the knee converges in a few
+        // iterations instead of crawling back one thermal voltage per step under trap ringing
+        let w = 0.1;
+        let knee = |x: f64| 0.5 * (x + (x * x + w * w).sqrt());
+        let (cp, cn) = (knee(vw - vm - 0.7), knee(-vw - vm - 0.7));
+        // 10 k Norton output conductance (positive: the current falls as the winding voltage
+        // rises; the old +1 uS term was a negative resistance across the winding, which the
+        // trapezoidal rule turned into growing ringing). Body diodes: 0.5 ohm beyond the knee.
+        let iw = p.en * it - (cp - cn) / 0.5 - 1e-4 * vw;
         // current out of xA into the winding and back into xB
         i[k] = -iw;
         i[k + 1] = iw;
         pw += vw * iw;
+        // the bridge legs reference the winding to the supply rails: a pure common-mode
+        // conductance holds the pair midpoint at (VMOT + GND) / 2 (no differential current, so
+        // the winding current is unchanged), otherwise the winding nodes float on gmin
+        let icm = 0.1 * (0.5 * (v[k] + v[k + 1]) - 0.5 * (v[4] + v[5]));
+        i[k] += 0.5 * icm;
+        i[k + 1] += 0.5 * icm;
+        i[4] -= 0.5 * icm;
+        i[5] -= 0.5 * icm;
     }
     let isup = smax(pw, 0.0, 1e-6) / vm;
-    i[4] = isup;
-    i[5] = -isup - (i[0] + i[1] + i[2] + i[3]);
+    i[4] += isup;
+    i[5] = -i[4] - (i[0] + i[1] + i[2] + i[3]);
 }
 
 pub struct Stepdrv {
