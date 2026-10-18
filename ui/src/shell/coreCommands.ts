@@ -72,7 +72,7 @@ export function registerCoreCommands() {
     { id: 'file.save', label: 'Save', hotkey: 'Ctrl+S', scope: 'editor', menuPath: 'File/Save', group: 1, run: () => { FILE.saveFile().then(p => { if (p) showToast(`Saved ${p.split(/[\\/]/).pop()}`); }); } },
     { id: 'file.saveAs', label: 'Save as…', hotkey: 'Ctrl+Shift+S', scope: 'editor', menuPath: 'File/Save as', group: 1, run: () => { FILE.saveFileAs().then(p => { if (p) showToast(`Saved ${p.split(/[\\/]/).pop()}`); }); } },
     { id: 'file.report', label: 'Generate report…', hotkey: 'Ctrl+Shift+G', menuPath: 'File/Report', group: 2, run: () => { generateReport(); } },
-    { id: 'file.import', label: 'Import KiCad / EasyEDA Pro / LTspice…', hotkey: 'Ctrl+I', menuPath: 'File/Import', group: 2, run: () => { runImport(); } },
+    { id: 'file.import', label: 'Import KiCad / EasyEDA Pro…', hotkey: 'Ctrl+I', menuPath: 'File/Import', group: 2, run: () => { runImport(); } },
     { id: 'file.exportNetlist', label: 'Export SPICE netlist…', hotkey: 'Ctrl+Alt+N', menuPath: 'File/Export', group: 2, run: () => { exportNetlist(); } },
     { id: 'file.exportPng', label: 'Export image (SVG / PNG)…', hotkey: 'Ctrl+Shift+P', menuPath: 'File/Export image', group: 2, run: () => openDialog('export') },
     // Edit
