@@ -137,3 +137,37 @@ fn peltier_gas_ota() {
     assert!(close(v(&op, "o"), want, 1e-2), "{} {want}", v(&op, "o"));
     assert!(iabc > 0.9e-3 && iabc < 1.1e-3, "{iabc}");
 }
+
+/// PDM MEMS microphone: 1 kHz tone at -6 dBFS (114 dB SPL, -26 dBFS sensitivity), 1.024 MHz
+/// clock, LR low (data while CLK is high). The density of ones follows 0.5 (1 + 0.5 sin).
+#[test]
+fn pdm_mic_density_follows_the_tone() {
+    let c = net_var(
+        &[
+            ("VD", "vdc", &["vdd", "0"], r#"{"v":1.8}"#),
+            ("VC", "vpulse", &["clk", "0"], r#"{"v1":0,"v2":1.8,"delay":0,"rise":1e-8,"fall":1e-8,"width":4.783e-7,"period":9.765625e-7}"#),
+            ("U1", "mic", &["vdd", "0", "clk", "data", "0"], r#"{"spl":114,"tone_f":1000}"#),
+            ("RD", "res", &["data", "0"], r#"{"r":1e5}"#),
+        ],
+        &[("U1", "mems_pdm")],
+    );
+    let w = analysis::tran(&c, 1e-3, 1e-7).unwrap();
+    let t_clk = 9.765625e-7;
+    let density = |t0: f64, t1: f64| {
+        let (mut n, mut ones) = (0, 0);
+        let mut t = t0 - t0 % t_clk + 0.25 * t_clk;
+        while t < t1 {
+            n += 1;
+            if wave_at(&w, "V(data)", t) > 0.9 {
+                ones += 1;
+            }
+            t += t_clk;
+        }
+        ones as f64 / n as f64
+    };
+    let hi = density(0.2e-3, 0.3e-3);
+    let lo = density(0.7e-3, 0.8e-3);
+    assert!((hi - 0.75).abs() < 0.06 && (lo - 0.25).abs() < 0.06, "{hi} {lo}");
+    // the second half of each clock period the line is released (pulled low by RD)
+    assert!(wave_at(&w, "V(data)", 0.2e-3 + 0.75 * t_clk - (0.2e-3 % t_clk)) < 0.1);
+}

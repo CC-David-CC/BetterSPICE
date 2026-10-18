@@ -129,7 +129,7 @@ fn capabilities_cover_buildable_types() {
     assert!(caps.iter().any(|(k, v)| *k == "ldo" && v.contains(&"en5")));
     assert!(!caps.iter().any(|(k, _)| *k == "chip" || *k == "display"));
     let mic = caps.iter().find(|(k, _)| *k == "mic").unwrap();
-    assert!(!mic.1.contains(&"mems_pdm"));
+    assert!(mic.1.contains(&"mems_pdm"));
     // no duplicates
     let mut ks: Vec<_> = caps.iter().map(|c| c.0).collect();
     ks.sort();
