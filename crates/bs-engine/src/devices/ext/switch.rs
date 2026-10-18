@@ -325,6 +325,9 @@ impl Device for Sw {
             out[p.b] -= i;
         }
     }
+    fn readouts(&self, x: &[f64], out: &mut Vec<(&'static str, f64)>) {
+        out.push(("state", self.ui_state(x)));
+    }
     fn ui_state(&self, _x: &[f64]) -> f64 {
         self.state as f64
     }

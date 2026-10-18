@@ -20,6 +20,7 @@ const page = await browser.newPage();
 await page.setViewport({ width: size[0], height: size[1] });
 await page.goto(`${url}?stress=${parts}`, { waitUntil: 'load' });
 await new Promise(r => setTimeout(r, 4000));
+const m0 = await page.metrics();
 const res = await page.evaluate(async (secs) => {
   const S = await import('/src/state/sim.ts');
   S.play();
@@ -33,5 +34,10 @@ const res = await page.evaluate(async (secs) => {
   const el = (performance.now() - t0) / 1000;
   return { rafFps: +(frames / el).toFixed(1), editorFps: S.fps.peek(), longTaskMs: Math.round(busy), parts: (await import('/src/state/circuit.ts')).doc.peek().parts.length };
 }, secs);
+const m1 = await page.metrics();
+const wall = (m1.Timestamp - m0.Timestamp) || secs;
+res.mainThreadBusyPct = +(100 * (m1.TaskDuration - m0.TaskDuration) / wall).toFixed(1);
+res.scriptPct = +(100 * (m1.ScriptDuration - m0.ScriptDuration) / wall).toFixed(1);
+res.layoutPct = +(100 * ((m1.LayoutDuration + m1.RecalcStyleDuration) - (m0.LayoutDuration + m0.RecalcStyleDuration)) / wall).toFixed(1);
 console.log(JSON.stringify(res));
 await browser.close();

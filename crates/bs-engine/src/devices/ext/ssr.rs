@@ -358,6 +358,9 @@ impl Device for Ssr {
         out[2] = io;
         out[3] = -io;
     }
+    fn readouts(&self, x: &[f64], out: &mut Vec<(&'static str, f64)>) {
+        out.push(("state", self.ui_state(x)));
+    }
     fn ui_state(&self, _x: &[f64]) -> f64 {
         let on = match &self.out {
             Out::Mos { c, .. } | Out::Photo { c } => c.closed(),

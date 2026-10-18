@@ -3,7 +3,7 @@
 import { signal, computed, batch, effect } from '@preact/signals';
 import type { BscDoc, BscLabel, BscPart, BscWire, Diag, Pt } from '../engine/types';
 import { buildTopology } from '../engine/topology';
-import { applyOp, cloneOps, normalizeDoc, selectionPoints, wireId, labelId, powerId, globalId, portId, graphicId, sheetId, type ChangeKind, type Op, type ClipSrc } from '../editor/docops';
+import { applyOp, cloneOps, normalizeDoc, selectionPoints, wireId, labelId, powerId, globalId, portId, graphicId, sheetId, busId, busEntryId, type ChangeKind, type Op, type ClipSrc } from '../editor/docops';
 import { bridgeLdoDoc } from '../editor/demo';
 import { resolvePath, replaceAtPath, type SheetRef } from '../editor/flatten';
 export type { SheetRef } from '../editor/flatten';
@@ -84,7 +84,9 @@ export type Tool =
   | { kind: 'power'; net: string; style: string }
   | { kind: 'global'; name: string }
   | { kind: 'port'; name: string }
-  | { kind: 'graphic'; g: 'text' | 'line' | 'rect' | 'circle' };
+  | { kind: 'graphic'; g: 'text' | 'line' | 'rect' | 'circle' }
+  | { kind: 'bus' }
+  | { kind: 'busEntry'; dir: 'ne' | 'nw' | 'se' | 'sw' };
 export const tool = signal<Tool>({ kind: 'select' });
 
 /* ------------------------------------------------------------ listeners */
@@ -226,6 +228,8 @@ function pruneSelection(d: BscDoc) {
   (d.ports || []).forEach(p => ids.add(portId(p)));
   (d.graphics || []).forEach((_, i) => ids.add(graphicId(i)));
   (d.sheets || []).forEach(sh => ids.add(sheetId(sh)));
+  (d.buses || []).forEach(w => ids.add(busId(w)));
+  (d.busEntries || []).forEach(e => ids.add(busEntryId(e)));
   const keep = sel.filter(s => ids.has(s));
   if (keep.length !== sel.length) selection.value = keep;
 }
@@ -354,6 +358,10 @@ export function startPower(net = 'VCC', style = 'bar') { tool.value = { kind: 'p
 export function startGlobal(name = '') { tool.value = { kind: 'global', name }; }
 /** Place sheet ports (inside a child sheet; name '' = ask on click). */
 export function startPort(name = '') { tool.value = { kind: 'port', name }; }
+/** Draw bus wires (click points like the wire tool). */
+export function startBus() { tool.value = { kind: 'bus' }; }
+/** Place bus entries: click a member wire end; the entry goes one grid diagonally (dir) to the bus. */
+export function startBusEntry(dir: 'ne' | 'nw' | 'se' | 'sw' = 'ne') { tool.value = { kind: 'busEntry', dir }; }
 /** Draw graphics: text (click), line / rect / circle (drag). */
 export function startGraphic(g: 'text' | 'line' | 'rect' | 'circle') { tool.value = { kind: 'graphic', g }; }
 export function setTool(kind: 'select' | 'wire' | 'probe' | 'label', labelName = 'NET1') {

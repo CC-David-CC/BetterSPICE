@@ -2,7 +2,7 @@
 // Rules (docs/ARCHITECTURE.md): pins and wire endpoints on the same grid point are one net;
 // labels with the same name join nets; gnd parts join net 0. Wires join only at endpoints.
 import type { BscDoc, Pt } from './types';
-import { pkey, sheetPinAt, isGroundPower } from './types';
+import { pkey, sheetPinAt, isGroundPower, isBusName } from './types';
 
 export interface TreeEdge { child: string; parent: string; wire: number; aIsParent: boolean }
 
@@ -65,7 +65,8 @@ export function buildTopology(doc: BscDoc): Topology {
     if (prev) uni(prev, k); else byName.set(name, k);
     return k;
   };
-  for (const l of doc.labels) named(l.name, l.at);
+  // vector labels (D[0..7]) name buses, not nets
+  for (const l of doc.labels) if (!isBusName(l.name)) named(l.name, l.at);
   for (const g of doc.globals || []) named(g.name, g.at);
   for (const p of doc.ports || []) named(p.name, p.at);
   for (const pw of doc.power || []) {
@@ -95,7 +96,7 @@ export function buildTopology(doc: BscDoc): Topology {
     if (p.type !== 'gnd' && netMembers[nn].length < 6) netMembers[nn].push(p.pins.length > 1 ? `${p.id} pin ${j + 1}` : p.id);
   }));
   const netNames = new Map<number, string>();
-  for (const l of doc.labels) netNames.set(netOf.get(pkey(l.at[0], l.at[1]))!, l.name);
+  for (const l of doc.labels) if (!isBusName(l.name)) netNames.set(netOf.get(pkey(l.at[0], l.at[1]))!, l.name);
   for (const g of doc.globals || []) netNames.set(netOf.get(pkey(g.at[0], g.at[1]))!, g.name);
   for (const p of doc.ports || []) netNames.set(netOf.get(pkey(p.at[0], p.at[1]))!, p.name);
   for (const pw of doc.power || []) netNames.set(netOf.get(pkey(pw.at[0], pw.at[1]))!, pw.net);

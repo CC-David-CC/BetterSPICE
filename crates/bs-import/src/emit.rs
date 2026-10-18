@@ -1,0 +1,678 @@
+//! Build the `.bsc` document: source geometry kept (wires, labels, power symbols, sheets), each matched device
+//! placed so its pins land on the source pins where the drawing allows, short stub wires (or a pair of local
+//! labels) where our symbol's pins sit elsewhere, hierarchical sheets as embedded child documents.
+//!
+//! After building, [`crate::check`] flattens the result exactly like the editor (ui/src/editor/flatten.ts) and
+//! compares every device pin's net with the source netlist; nets that came apart are re-joined with global labels
+//! named `~<net>`, and any net that merged is reported as an error.
+
+use std::collections::{BTreeMap, HashMap, HashSet};
+
+use serde_json::{json, Map, Value};
+
+use crate::diag::{codes, Diag};
+use crate::ir::*;
+use crate::matcher::{Dev, Matched, Outcome};
+use crate::netlist::{self, Netlist};
+use crate::symbols::{self, Gp};
+
+pub const NO_NET: usize = usize::MAX;
+/// Net of parts the importer adds on ground.
+pub const GND_NET: usize = usize::MAX / 2;
+
+#[derive(Clone, Debug, Default)]
+pub struct EPart {
+    pub id: String,
+    pub ty: String,
+    pub variant: Option<String>,
+    pub pins: Vec<Gp>,
+    /// IR net of each pin (NO_NET = left open).
+    pub nets: Vec<usize>,
+    pub p: Map<String, Value>,
+    pub src: Map<String, Value>,
+}
+
+#[derive(Clone, Debug, Default)]
+pub struct ESheet {
+    pub id: String,
+    pub name: String,
+    pub file: String,
+    pub at: Gp,
+    pub size: Gp,
+    pub pins: Vec<(String, char, i32)>,
+    pub child: usize,
+}
+
+#[derive(Clone, Debug, Default)]
+pub struct EDoc {
+    pub name: String,
+    pub parts: Vec<EPart>,
+    pub wires: Vec<[i32; 4]>,
+    pub labels: Vec<(String, Gp)>,
+    pub globals: Vec<(String, Gp)>,
+    pub power: Vec<(String, Gp, String)>,
+    pub ports: Vec<(String, Gp)>,
+    pub graphics: Vec<Value>,
+    pub sheets: Vec<ESheet>,
+    /// grid point -> IR net of the source geometry (for placement and checks)
+    pub occ: HashMap<Gp, usize>,
+}
+
+pub struct Options {
+    /// Add DC sources for power nets named like a voltage (+5V, 3V3) that nothing drives.
+    pub add_supplies: bool,
+}
+
+impl Default for Options {
+    fn default() -> Self {
+        Options { add_supplies: true }
+    }
+}
+
+pub struct Built {
+    pub docs: Vec<EDoc>,
+    /// source units per grid unit used
+    pub grid: i64,
+    pub diags: Vec<Diag>,
+    /// (sheet, part index) of every emitted device part, with its source reference
+    pub added_supplies: Vec<String>,
+}
+
+fn gp(p: Pt, g: i64) -> Gp {
+    (((p.0 as f64) / g as f64).round() as i32, ((p.1 as f64) / g as f64).round() as i32)
+}
+
+/// Pick the grid size so no two different nets land on one grid point.
+fn choose_grid(ir: &Ir, nl: &Netlist) -> (i64, usize) {
+    let base = ir.iu_per_grid.max(1);
+    let mut best = (base, usize::MAX);
+    for div in [1i64, 2, 5, 10] {
+        let g = base / div;
+        let mut seen: HashMap<(usize, Gp), usize> = HashMap::new();
+        let mut conflicts = 0;
+        for (&(s, p), &n) in &nl.point_net {
+            match seen.insert((s, gp(p, g)), n) {
+                Some(m) if m != n => conflicts += 1,
+                _ => {}
+            }
+        }
+        if conflicts == 0 {
+            return (g, 0);
+        }
+        if conflicts < best.1 {
+            best = (g, conflicts);
+        }
+    }
+    best
+}
+
+fn orient_of(s: &Sym) -> (i32, bool) {
+    // KiCad: CCW degrees; ours: clockwise quarter turns, mirror x first
+    let r = ((360 - s.rot.rem_euclid(360)) / 90) % 4;
+    (r, s.mirror_x ^ s.mirror_y)
+}
+
+fn manh(a: Gp, b: Gp) -> i32 {
+    (a.0 - b.0).abs() + (a.1 - b.1).abs()
+}
+
+struct Placer<'a> {
+    occ: &'a mut HashMap<Gp, usize>,
+    /// interior points of source wires -> IR net
+    wire_in: &'a HashMap<Gp, usize>,
+    /// points taken by already placed part pins -> net (or a unique pseudo net for open pins)
+    pins_taken: &'a mut HashMap<Gp, usize>,
+}
+
+impl<'a> Placer<'a> {
+    /// Can a pin with `net` sit at `p`? (same net or free; never on another net's point or wire)
+    fn ok(&self, p: Gp, net: usize) -> bool {
+        if let Some(&n) = self.occ.get(&p) {
+            if n != net || net == NO_NET {
+                return false;
+            }
+        }
+        if let Some(&n) = self.wire_in.get(&p) {
+            if n != net || net == NO_NET {
+                return false;
+            }
+        }
+        if let Some(&n) = self.pins_taken.get(&p) {
+            if n != net || net == NO_NET {
+                return false;
+            }
+        }
+        true
+    }
+    /// Free for a stub's interior / corner point carrying `net`.
+    fn free_for(&self, p: Gp, net: usize) -> bool {
+        self.ok(p, net)
+    }
+}
+
+/// Emit everything. `ms` from the matcher.
+pub fn build(ir: &Ir, nl: &Netlist, ms: &[Matched], opts: &Options) -> Built {
+    let (g, conflicts) = choose_grid(ir, nl);
+    let mut diags = Vec::new();
+    if conflicts > 0 {
+        diags.push(Diag::warning(
+            codes::W_NET,
+            format!("{}: {conflicts} connection points of different nets fall on the same grid point even at {:.3} mm per grid unit; the import check below names any net that merged.", ir.file, g as f64 / ir.iu_per_mm),
+            "Move the off-grid items onto the 50 mil (1.27 mm) grid in the source schematic and import again.",
+        ));
+    }
+    let n_sheets = ir.sheets.len();
+    let mut docs: Vec<EDoc> = (0..n_sheets).map(|i| EDoc { name: ir.sheets[i].name.clone(), ..Default::default() }).collect();
+
+    // ---------------------------------------------------------------- source geometry: occupancy and wire interiors
+    let mut wire_in: Vec<HashMap<Gp, usize>> = vec![HashMap::new(); n_sheets];
+    for (&(s, p), &n) in &nl.point_net {
+        docs[s].occ.insert(gp(p, g), n);
+    }
+    for w in &ir.wires {
+        let (a, b) = (gp(w.a, g), gp(w.b, g));
+        let n = nl.point_net[&(w.sheet, w.a)];
+        for q in raster(a, b) {
+            if q != a && q != b {
+                wire_in[w.sheet].entry(q).or_insert(n);
+            }
+        }
+    }
+    let ground_net: HashSet<usize> = (0..nl.nets.len()).filter(|&i| nl.nets[i].ground).collect();
+
+    // ---------------------------------------------------------------- devices
+    let mut pins_taken: Vec<HashMap<Gp, usize>> = vec![HashMap::new(); n_sheets];
+    let mut extra_split: Vec<HashSet<Gp>> = vec![HashSet::new(); n_sheets];
+    let mut used_ids: Vec<HashSet<String>> = vec![HashSet::new(); n_sheets];
+    let mut pseudo = NO_NET - 1;
+    let mut stub_labels = 0usize;
+    for m in ms {
+        let devs: Vec<(&Dev, bool, Option<&String>)> = match &m.outcome {
+            Outcome::Devices(d) => d.iter().map(|x| (x, true, None)).collect(),
+            Outcome::Unmatched(d, why) => vec![(d, false, Some(why))],
+            Outcome::UnmatchedUnits(ds, why) => ds.iter().map(|d| (d, false, Some(why))).collect(),
+            Outcome::Skip(_) => vec![],
+        };
+        for (d, matched, why) in devs {
+            let anchor = &ir.syms[d.anchor];
+            let sheet = anchor.sheet;
+            let layout = match symbols::layout(&d.ty, d.variant.as_deref(), &d.p) {
+                Some(l) => l,
+                None => {
+                    diags.push(Diag::warning(codes::W_UNMATCHED, format!("{} ({}): our symbol table has no layout for type '{}' variant '{}'; the part was not placed.", d.id, anchor.lib_id, d.ty, d.variant.clone().unwrap_or_default()), "Report this to the importer maintainers; assign a model by hand meanwhile."));
+                    continue;
+                }
+            };
+            if layout.names.len() != d.map.len() {
+                diags.push(Diag::warning(codes::W_PIN, format!("{} ({}): matched {} pins but '{}' has {} pins; the part was not placed.", d.id, anchor.lib_id, d.map.len(), d.ty, layout.names.len()), "Report this to the importer maintainers."));
+                continue;
+            }
+            // source point and net per our pin (only source pins on the anchor's sheet are drawn to)
+            let mut src_pt: Vec<Option<Gp>> = Vec::new();
+            let mut nets: Vec<usize> = Vec::new();
+            let mut remote = false;
+            for (k, srcs) in d.map.iter().enumerate() {
+                let _ = k;
+                let mut best: Option<(Gp, usize)> = None;
+                let mut net = NO_NET;
+                for &ci in srcs {
+                    let cp = &m.comp.pins[ci];
+                    let s = &ir.syms[cp.sym];
+                    let n = nl.pin_net[cp.sym][cp.pin];
+                    if net == NO_NET {
+                        net = n;
+                    } else if n != net && !(ground_net.contains(&n) && ground_net.contains(&net)) {
+                        diags.push(Diag::warning(codes::W_PIN, format!("{}: source pins {} are on different nets ({} and {}) but are one pin ({}) of our {}; they are joined in the simulation.", d.id, srcs.iter().map(|&i| m.comp.pins[i].number.clone()).collect::<Vec<_>>().join(", "), nl.nets[net].name, nl.nets[n].name, layout.names[k], d.ty), "Check the schematic: these pins are usually tied together on the board.").part(&d.id));
+                    }
+                    if s.sheet == sheet {
+                        let q = gp(s.pins[cp.pin].at, g);
+                        if best.is_none() {
+                            best = Some((q, n));
+                        }
+                    } else {
+                        remote = true;
+                    }
+                }
+                src_pt.push(best.map(|b| b.0));
+                nets.push(net);
+            }
+            let _ = remote;
+            // a pin left open gets a unique pseudo net so nothing else lands on it
+            let place_nets: Vec<usize> = nets
+                .iter()
+                .map(|&n| {
+                    if n == NO_NET {
+                        pseudo -= 1;
+                        pseudo
+                    } else {
+                        n
+                    }
+                })
+                .collect();
+            let mut placer = Placer { occ: &mut docs[sheet].occ, wire_in: &wire_in[sheet], pins_taken: &mut pins_taken[sheet] };
+            let pins: Vec<Gp> = if layout.two {
+                place_two(&mut placer, &src_pt, &place_nets, gp(anchor.at, g), layout.vertical)
+            } else {
+                place_fixed(&mut placer, &layout.pins, &src_pt, &place_nets, gp(anchor.at, g), orient_of(anchor))
+            };
+            for (k, &p) in pins.iter().enumerate() {
+                placer.pins_taken.insert(p, place_nets[k]);
+                if nets[k] != NO_NET {
+                    extra_split[sheet].insert(p);
+                }
+            }
+            // stubs from source pins to our pins
+            let mut new_wires: Vec<[i32; 4]> = Vec::new();
+            let mut new_labels: Vec<(String, Gp)> = Vec::new();
+            for (k, &p) in pins.iter().enumerate() {
+                let Some(s) = src_pt[k] else { continue };
+                if s == p {
+                    continue;
+                }
+                let net = place_nets[k];
+                match route(&placer, s, p, net) {
+                    Some(path) => {
+                        for w in path.windows(2) {
+                            new_wires.push([w[0].0, w[0].1, w[1].0, w[1].1]);
+                            for q in raster(w[0], w[1]) {
+                                placer.pins_taken.entry(q).or_insert(net);
+                            }
+                        }
+                        extra_split[sheet].insert(s);
+                    }
+                    None => {
+                        stub_labels += 1;
+                        let name = format!("~{}.{}", d.id, layout.names[k]);
+                        new_labels.push((name.clone(), s));
+                        new_labels.push((name, p));
+                        extra_split[sheet].insert(s);
+                    }
+                }
+            }
+            let doc = &mut docs[sheet];
+            doc.wires.extend(new_wires);
+            doc.labels.extend(new_labels);
+            // unique id within the sheet document
+            let mut id = d.id.clone();
+            let mut k = 2;
+            while used_ids[sheet].contains(&id) {
+                id = format!("{}_{k}", d.id);
+                k += 1;
+            }
+            used_ids[sheet].insert(id.clone());
+            let mut src = Map::new();
+            src.insert("ref".into(), json!(m.comp.reference));
+            src.insert("symbol".into(), json!(anchor.lib_id));
+            if !anchor.value.is_empty() {
+                src.insert("value".into(), json!(anchor.value));
+            }
+            if !anchor.footprint.is_empty() {
+                src.insert("footprint".into(), json!(anchor.footprint));
+            }
+            for (k, keys) in [("lcsc", &["LCSC", "LCSC Part", "Supplier Part", "LCSC Part #", "JLCPCB Part"][..]), ("mpn", &["MPN", "Manufacturer Part", "Manufacturer_Part_Number", "MFR Part"][..]), ("manufacturer", &["Manufacturer", "MANUFACTURER", "MF"][..]), ("datasheet", &["Datasheet"][..])] {
+                if let Some(v) = keys.iter().find_map(|kk| anchor.fields.get(*kk)).filter(|v| !v.trim().is_empty() && v.trim() != "~") {
+                    src.insert(k.into(), json!(v));
+                }
+            }
+            let pinmap: Map<String, Value> = layout.names.iter().zip(d.map.iter()).map(|(n, v)| (n.clone(), json!(v.iter().map(|&i| m.comp.pins[i].number.clone()).collect::<Vec<_>>().join(",")))).collect();
+            src.insert("pins".into(), Value::Object(pinmap));
+            src.insert("confidence".into(), json!((d.confidence * 100.0).round() / 100.0));
+            src.insert("rule".into(), json!(d.rule));
+            if !matched {
+                src.insert("unmatched".into(), json!(why.cloned().unwrap_or_default()));
+            }
+            doc.parts.push(EPart { id, ty: d.ty.clone(), variant: d.variant.clone(), pins, nets, p: d.p.clone(), src });
+        }
+    }
+    if stub_labels > 0 {
+        diags.push(Diag::warning(codes::W_PIN, format!("{stub_labels} pin connections had no free route for a short wire and use a pair of local labels named '~<part>.<pin>' instead."), "Nothing to do; drag the parts apart and wire them if you prefer wires."));
+    }
+
+    // ---------------------------------------------------------------- power symbols, labels, sheets
+    let mut gnd_k = 0;
+    for (si, s) in ir.syms.iter().enumerate() {
+        let Some(_) = &s.power else { continue };
+        let name = netlist::power_net_name(s);
+        for (pi, p) in s.pins.iter().enumerate() {
+            let q = gp(p.at, g);
+            extra_split[s.sheet].insert(q);
+            if netlist::is_ground_name(&name) {
+                gnd_k += 1;
+                let id = if s.reference.is_empty() || s.reference.ends_with('?') { format!("#GND{gnd_k}") } else { s.reference.clone() };
+                let mut src = Map::new();
+                src.insert("ref".into(), json!(s.reference));
+                src.insert("symbol".into(), json!(s.lib_id));
+                src.insert("net".into(), json!(name));
+                docs[s.sheet].parts.push(EPart { id, ty: "gnd".into(), variant: None, pins: vec![q], nets: vec![nl.pin_net[si][pi]], p: Map::new(), src });
+            } else {
+                let style = if name.starts_with('-') { "arrow" } else { "bar" };
+                docs[s.sheet].power.push((clean_name(&name), q, style.into()));
+            }
+            break;
+        }
+    }
+    for l in &ir.labels {
+        let q = gp(l.at, g);
+        let bus = netlist::expand_bus_with(&l.name, &ir.bus_aliases).is_some();
+        let doc = &mut docs[l.sheet];
+        if bus {
+            doc.graphics.push(json!({ "kind": "text", "at": [l.at.0 as f64 / g as f64, l.at.1 as f64 / g as f64], "text": l.name, "size": 0.8, "bus": true }));
+            continue;
+        }
+        extra_split[l.sheet].insert(q);
+        let root = ir.sheets[l.sheet].parent.is_none();
+        match &l.kind {
+            LabelKind::Local => doc.labels.push((clean_name(&l.name), q)),
+            LabelKind::Global => doc.globals.push((clean_name(&l.name), q)),
+            LabelKind::Hier if root => doc.globals.push((clean_name(&l.name), q)),
+            LabelKind::Hier => {
+                // KiCad joins hierarchical and local labels of the same name on one sheet: emit both
+                doc.ports.push((clean_name(&l.name), q));
+                doc.labels.push((clean_name(&l.name), q));
+            }
+            LabelKind::SheetPin { .. } => {} // with the sheet box below
+        }
+    }
+    for (bi, b) in ir.sheet_boxes.iter().enumerate() {
+        let at = gp(b.at, g);
+        let br = gp((b.at.0 + b.size.0, b.at.1 + b.size.1), g);
+        let mut pins = Vec::new();
+        for l in ir.labels.iter().filter(|l| l.sheet == b.sheet && l.kind == (LabelKind::SheetPin { child: b.child })) {
+            if netlist::expand_bus_with(&l.name, &ir.bus_aliases).is_some() {
+                continue;
+            }
+            let q = gp(l.at, g);
+            let (side, off) = if q.0 == at.0 {
+                ('l', q.1 - at.1)
+            } else if q.0 == br.0 {
+                ('r', q.1 - at.1)
+            } else if q.1 == at.1 {
+                ('t', q.0 - at.0)
+            } else {
+                ('b', q.0 - at.0)
+            };
+            pins.push((clean_name(&l.name), side, off));
+        }
+        docs[b.sheet].sheets.push(ESheet { id: format!("S{}", bi + 1), name: b.name.clone(), file: ir.sheets[b.child].file.clone(), at, size: (br.0 - at.0, br.1 - at.1), pins, child: b.child });
+    }
+
+    // ---------------------------------------------------------------- wires, split where anything connects
+    for w in &ir.wires {
+        let (a, b) = (gp(w.a, g), gp(w.b, g));
+        if a == b {
+            continue;
+        }
+        let sheet = w.sheet;
+        let mut cuts: Vec<Gp> = raster(a, b).into_iter().filter(|q| *q != a && *q != b && (extra_split[sheet].contains(q) || docs[sheet].occ.contains_key(q))).collect();
+        cuts.insert(0, a);
+        cuts.push(b);
+        for s2 in cuts.windows(2) {
+            if s2[0] != s2[1] {
+                docs[sheet].wires.push([s2[0].0, s2[0].1, s2[1].0, s2[1].1]);
+            }
+        }
+    }
+    // dedupe wires
+    for d in docs.iter_mut() {
+        let mut seen = HashSet::new();
+        d.wires.retain(|w| {
+            let k = if (w[0], w[1]) <= (w[2], w[3]) { *w } else { [w[2], w[3], w[0], w[1]] };
+            seen.insert(k)
+        });
+    }
+
+    // ---------------------------------------------------------------- supplies for named rails nothing drives
+    let mut added = Vec::new();
+    if opts.add_supplies {
+        added = add_supplies(ir, nl, &mut docs, &mut diags);
+    }
+    Built { docs, grid: g, diags, added_supplies: added }
+}
+
+/// Grid points on a segment (axis-aligned or 45 degrees; other diagonals return the endpoints only).
+pub fn raster(a: Gp, b: Gp) -> Vec<Gp> {
+    let (dx, dy) = (b.0 - a.0, b.1 - a.1);
+    let n = dx.abs().max(dy.abs());
+    if n == 0 {
+        return vec![a];
+    }
+    if dx != 0 && dy != 0 && dx.abs() != dy.abs() {
+        return vec![a, b];
+    }
+    let (sx, sy) = (dx.signum(), dy.signum());
+    (0..=n).map(|k| (a.0 + sx * k, a.1 + sy * k)).collect()
+}
+
+fn place_two(pl: &mut Placer, src: &[Option<Gp>], nets: &[usize], center: Gp, vertical: bool) -> Vec<Gp> {
+    if let (Some(a), Some(b)) = (src[0], src[1]) {
+        let d = (a.0 - b.0).abs().max((a.1 - b.1).abs());
+        if d >= 2 && pl.ok(a, nets[0]) && pl.ok(b, nets[1]) {
+            return vec![a, b];
+        }
+    }
+    // one source pin known: extend 4 units away along the free axis
+    let offs: [Gp; 2] = if vertical { [(0, -2), (0, 2)] } else { [(-2, 0), (2, 0)] };
+    let lay: Vec<Gp> = offs.to_vec();
+    place_fixed(pl, &lay, src, nets, center, (0, false))
+}
+
+fn place_fixed(pl: &mut Placer, offs: &[Gp], src: &[Option<Gp>], nets: &[usize], center: Gp, expect: (i32, bool)) -> Vec<Gp> {
+    let mut best: Option<((i32, i32, i32, i32), Vec<Gp>)> = None;
+    let mut consider = |pins: Vec<Gp>, o: (i32, bool), best: &mut Option<((i32, i32, i32, i32), Vec<Gp>)>, pl: &Placer| {
+        // distinct points
+        let mut seen = HashSet::new();
+        if !pins.iter().all(|p| seen.insert(*p)) {
+            return;
+        }
+        if !pins.iter().enumerate().all(|(k, &p)| pl.ok(p, nets[k])) {
+            return;
+        }
+        let exact = pins.iter().enumerate().filter(|(k, p)| src[*k] == Some(**p)).count() as i32;
+        let dist: i32 = pins.iter().enumerate().filter_map(|(k, p)| src[k].map(|s| manh(s, *p))).sum();
+        let ori = if o == expect { 0 } else { 1 };
+        let far = manh(pins[0], center);
+        let key = (exact, -dist, -ori, -far);
+        if best.as_ref().map(|b| key > b.0).unwrap_or(true) {
+            *best = Some((key, pins));
+        }
+    };
+    let orients: Vec<(i32, bool)> = (0..8).map(|o| (o % 4, o >= 4)).collect();
+    for &o in &orients {
+        let t: Vec<Gp> = offs.iter().map(|&p| symbols::orient(p, o.0, o.1)).collect();
+        let mut origins: Vec<Gp> = Vec::new();
+        for (k, s) in src.iter().enumerate() {
+            if let Some(s) = s {
+                origins.push((s.0 - t[k].0, s.1 - t[k].1));
+            }
+        }
+        if origins.is_empty() {
+            origins.push(center);
+        }
+        origins.sort();
+        origins.dedup();
+        for org in origins {
+            let pins: Vec<Gp> = t.iter().map(|p| (org.0 + p.0, org.1 + p.1)).collect();
+            consider(pins, o, &mut best, pl);
+        }
+    }
+    if let Some((_, pins)) = best {
+        return pins;
+    }
+    // nothing fits at a source-aligned origin: search outward from the symbol position
+    let t: Vec<Gp> = offs.iter().map(|&p| symbols::orient(p, expect.0, expect.1)).collect();
+    for r in 1..60 {
+        for dx in -r..=r {
+            for dy in [-r, r] {
+                for (x, y) in [(dx, dy), (dy, dx)] {
+                    let org = (center.0 + x, center.1 + y);
+                    let pins: Vec<Gp> = t.iter().map(|p| (org.0 + p.0, org.1 + p.1)).collect();
+                    let mut seen = HashSet::new();
+                    if pins.iter().all(|p| seen.insert(*p)) && pins.iter().enumerate().all(|(k, &p)| pl.ok(p, nets[k])) {
+                        return pins;
+                    }
+                }
+            }
+        }
+    }
+    t.iter().map(|p| (center.0 + p.0 + 200, center.1 + p.1)).collect()
+}
+
+/// L-shaped route from the source pin `s` to our pin `p` through points free for `net`.
+fn route(pl: &Placer, s: Gp, p: Gp, net: usize) -> Option<Vec<Gp>> {
+    let mut cands: Vec<Vec<Gp>> = Vec::new();
+    if s.0 == p.0 || s.1 == p.1 {
+        cands.push(vec![s, p]);
+    }
+    cands.push(vec![s, (p.0, s.1), p]);
+    cands.push(vec![s, (s.0, p.1), p]);
+    for path in cands {
+        let mut ok = true;
+        for w in path.windows(2) {
+            if w[0] == w[1] {
+                continue;
+            }
+            for q in raster(w[0], w[1]) {
+                if q == s || q == p {
+                    continue;
+                }
+                if !pl.free_for(q, net) || pl.occ.contains_key(&q) {
+                    ok = false;
+                    break;
+                }
+            }
+            if !ok {
+                break;
+            }
+        }
+        if ok {
+            let mut v: Vec<Gp> = Vec::new();
+            for q in path {
+                if v.last() != Some(&q) {
+                    v.push(q);
+                }
+            }
+            return Some(v);
+        }
+    }
+    None
+}
+
+fn add_supplies(ir: &Ir, nl: &Netlist, docs: &mut [EDoc], diags: &mut Vec<Diag>) -> Vec<String> {
+    // power nets with a voltage in the name and no source part on them
+    let mut driven: HashSet<usize> = HashSet::new();
+    for d in docs.iter() {
+        for p in &d.parts {
+            if matches!(p.ty.as_str(), "vdc" | "vsin" | "vpulse" | "vpwl" | "battery" | "ldo" | "reg" | "buckic" | "boostic" | "psu_module") {
+                // regulator outputs count as driven
+                for &n in &p.nets {
+                    driven.insert(n);
+                }
+            }
+        }
+    }
+    let mut names: BTreeMap<String, usize> = BTreeMap::new();
+    for s in &ir.syms {
+        if s.power.is_none() {
+            continue;
+        }
+        let nm = clean_name(&netlist::power_net_name(s));
+        if netlist::is_ground_name(&nm) {
+            continue;
+        }
+        if let Some(p) = s.pins.first() {
+            let n = nl.point_net.get(&(s.sheet, p.at)).copied().unwrap_or(NO_NET);
+            names.entry(nm).or_insert(n);
+        }
+    }
+    // the root drawing extent, to put the sources beside it
+    let root = &mut docs[0];
+    let maxx = root.wires.iter().map(|w| w[0].max(w[2])).chain(root.parts.iter().flat_map(|p| p.pins.iter().map(|q| q.0))).max().unwrap_or(0);
+    let miny = root.wires.iter().map(|w| w[1].min(w[3])).chain(root.parts.iter().flat_map(|p| p.pins.iter().map(|q| q.1))).min().unwrap_or(0);
+    let mut out = Vec::new();
+    let mut k = 0;
+    for (nm, net) in names {
+        if driven.contains(&net) {
+            continue;
+        }
+        let Some(v) = crate::values::voltage_in(&nm) else { continue };
+        if v.abs() < 0.3 || v.abs() > 1000.0 {
+            continue;
+        }
+        let x = maxx + 12 + 6 * (k % 8);
+        let y = miny + 10 * (k / 8);
+        k += 1;
+        let id = format!("V_{}", nm.trim_start_matches('+').replace(['.', ' ', '/'], "_"));
+        let (top, bot) = ((x, y), (x, y + 4));
+        root.parts.push(EPart { id: id.clone(), ty: "vdc".into(), variant: None, pins: vec![top, bot], nets: vec![net, GND_NET], p: [("v".to_string(), json!(v))].into_iter().collect(), src: [("added".to_string(), json!(format!("rail {nm} has no source in the schematic")))].into_iter().collect() });
+        root.power.push((nm.clone(), top, "bar".into()));
+        root.parts.push(EPart { id: format!("#GND_{id}"), ty: "gnd".into(), variant: None, pins: vec![bot], nets: vec![GND_NET], p: Map::new(), src: Map::new() });
+        out.push(format!("{id} = {v} V on {nm}"));
+        diags.push(Diag::warning(codes::W_NET, format!("Added {id}: {v} V on rail {nm}, because nothing in the schematic drives it (in the real board it comes from a connector or another board)."), "Delete it, or replace it with your real supply, if the rail is driven some other way.").part(&id));
+    }
+    out
+}
+
+/// Serialise the document tree rooted at sheet 0.
+pub fn to_json(b: &Built, name: &str, meta: &Map<String, Value>) -> Value {
+    fn doc(b: &Built, i: usize, name: &str) -> Value {
+        let d = &b.docs[i];
+        let parts: Vec<Value> = d
+            .parts
+            .iter()
+            .map(|p| {
+                let mut o = Map::new();
+                o.insert("id".into(), json!(p.id));
+                o.insert("type".into(), json!(p.ty));
+                if let Some(v) = &p.variant {
+                    o.insert("variant".into(), json!(v));
+                }
+                o.insert("pins".into(), json!(p.pins.iter().map(|q| [q.0, q.1]).collect::<Vec<_>>()));
+                o.insert("p".into(), Value::Object(p.p.clone()));
+                if !p.src.is_empty() {
+                    o.insert("src".into(), Value::Object(p.src.clone()));
+                }
+                Value::Object(o)
+            })
+            .collect();
+        let mut o = Map::new();
+        o.insert("bsc".into(), json!(1));
+        o.insert("name".into(), json!(if i == 0 { name.to_string() } else { d.name.clone() }));
+        o.insert("parts".into(), Value::Array(parts));
+        o.insert("wires".into(), json!(d.wires));
+        o.insert("labels".into(), json!(d.labels.iter().map(|(n, q)| json!({"name": n, "at": [q.0, q.1]})).collect::<Vec<_>>()));
+        o.insert("probes".into(), json!([]));
+        if !d.globals.is_empty() {
+            o.insert("globals".into(), json!(d.globals.iter().map(|(n, q)| json!({"name": n, "at": [q.0, q.1]})).collect::<Vec<_>>()));
+        }
+        if !d.power.is_empty() {
+            o.insert("power".into(), json!(d.power.iter().map(|(n, q, s)| json!({"net": n, "at": [q.0, q.1], "style": s})).collect::<Vec<_>>()));
+        }
+        if !d.ports.is_empty() {
+            o.insert("ports".into(), json!(d.ports.iter().map(|(n, q)| json!({"name": n, "at": [q.0, q.1]})).collect::<Vec<_>>()));
+        }
+        if !d.graphics.is_empty() {
+            o.insert("graphics".into(), Value::Array(d.graphics.clone()));
+        }
+        if !d.sheets.is_empty() {
+            let sh: Vec<Value> = d
+                .sheets
+                .iter()
+                .map(|s| {
+                    json!({
+                        "id": s.id, "name": s.name, "file": s.file,
+                        "at": [s.at.0, s.at.1], "size": [s.size.0, s.size.1],
+                        "pins": s.pins.iter().map(|(n, side, off)| json!({"name": n, "side": side.to_string(), "offset": off})).collect::<Vec<_>>(),
+                        "doc": doc(b, s.child, &s.name),
+                    })
+                })
+                .collect();
+            o.insert("sheets".into(), Value::Array(sh));
+        }
+        Value::Object(o)
+    }
+    let mut root = doc(b, 0, name);
+    if let Value::Object(o) = &mut root {
+        o.insert("import".into(), Value::Object(meta.clone()));
+    }
+    root
+}

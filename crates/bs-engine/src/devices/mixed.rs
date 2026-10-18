@@ -11,7 +11,7 @@ use crate::engine::{AcceptCtx, LoadCtx, Setup, States};
 /// Tolerance for "the step landed on this instant".
 #[cfg_attr(not(feature = "script"), allow(dead_code))]
 fn at_instant(t: f64, inst: f64) -> bool {
-    (t - inst).abs() <= 1e-12 + 1e-9 * inst.abs()
+    inst.is_finite() && (t - inst).abs() <= 1e-12 + 1e-9 * inst.abs()
 }
 
 // ---------------------------------------------------------------- pwmgen

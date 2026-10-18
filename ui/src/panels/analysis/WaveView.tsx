@@ -20,6 +20,10 @@ export interface WaveViewProps {
   zoomCmd?: { n: number; dir: 1 | -1 };
   /** show a legend strip above the plot */
   legend?: boolean;
+  /** the visible x range changed (null = full range / following) */
+  onRangeChange?: (r: [number, number] | null) => void;
+  /** a legend entry is hovered (null when the pointer leaves) */
+  onSeriesHover?: (name: string | null) => void;
 }
 
 const PAD_L = 56, PAD_R = 14, PAD_T = 10, PAD_B = 24, GAP = 18;
@@ -70,6 +74,7 @@ export function WaveView(props: WaveViewProps) {
     return () => ro.disconnect();
   }, []);
   useEffect(() => { setXr(null); setYr([]); }, [props.resetKey]);
+  useEffect(() => { props.onRangeChange?.(xr); }, [xr]);
   useEffect(() => { if (cursors && !cur) { const a = fx(vx[0]), b = fx(vx[1]); setCur([ifx(a + (b - a) * 0.3), ifx(a + (b - a) * 0.7)]); } if (!cursors) setCur(null); }, [cursors]);
   const lastZoom = useRef(props.zoomCmd?.n ?? 0);
   useEffect(() => {
@@ -226,7 +231,7 @@ export function WaveView(props: WaveViewProps) {
       <div class="wave-main">
       {props.legend && allSeries.length > 0 && (
         <div class="wave-legend">
-          {allSeries.map(({ s, ci }) => <span key={s.name + ci} class="lg"><i style={{ background: s.color ?? `var(${TRVARS[ci % 6]})` }} />{s.name}</span>)}
+          {allSeries.map(({ s, ci }) => <span key={s.name + ci} class="lg" onMouseEnter={() => props.onSeriesHover?.(s.name)} onMouseLeave={() => props.onSeriesHover?.(null)}><i style={{ background: s.color ?? `var(${TRVARS[ci % 6]})` }} />{s.name}</span>)}
         </div>
       )}
       <div class="wave-plot" ref={host}

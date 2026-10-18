@@ -34,7 +34,7 @@ fn fixture_nets_follow_the_rules() {
     let m = membership(&c);
     let want = vec![
         // rule 3: gnd parts, the gnd-style flag and flags named GND are ground, in every sheet
-        set(&["G1.1", "R2.2", "RL.2", "S1/G1.1", "S1/R4.2", "S1/R5.2", "S2/G1.1", "S2/R4.2", "S2/R5.2", "V1.2"]),
+        set(&["G1.1", "G2.1", "G3.1", "R10.2", "R9.2", "R2.2", "RL.2", "S1/G1.1", "S1/R4.2", "S1/R5.2", "S2/G1.1", "S2/R4.2", "S2/R5.2", "V1.2"]),
         // rule 4: power flags are global
         set(&["R7.1", "S1/R4.1", "S2/R4.1", "V1.1"]),
         set(&["R7.2", "S1/R8.2", "S2/R8.2"]),
@@ -46,6 +46,8 @@ fn fixture_nets_follow_the_rules() {
         set(&["S2/R3.2"]),
         set(&["S1/R8.1"]),
         set(&["S2/R8.1"]),
+        // rule 8: members join by plain labels; the bus label D[0..1] and the bus wires connect nothing
+        set(&["R10.1", "R9.1"]),
         // global label SDA
         set(&["R2.1", "S1/R5.1", "S2/R5.1"]),
     ];
@@ -156,6 +158,7 @@ fn net_names_match_the_editor() {
     assert_eq!(name_of("V1", 1), "GND"); // power flag GND names ground, as in the editor
     assert_eq!(name_of("R7", 1), "VSS");
     assert_eq!(name_of("R2", 0), "SDA");
+    assert_eq!(name_of("R9", 0), "D0"); // the bus label at the same point is not a net name
     assert_eq!(name_of("S1/R8", 0), "S1/N@12,0"); // unnamed: smallest point, sheet-local coordinates
     let w = analysis::op(&c).unwrap();
     assert!(w.net_names.contains(&"S1/N@12,0".to_string()));
@@ -166,4 +169,29 @@ fn net_names_match_the_editor() {
     assert_eq!(name_of("V1", 1), "0");
     assert_eq!(name_of("V1", 0), "N@2,0");
     assert_eq!(name_of("R2", 0), "Y"); // last label wins, as topology.ts
+}
+
+#[test]
+fn bus_names() {
+    use bs_engine::hier::bus_members;
+    assert_eq!(bus_members("D[0..3]").unwrap(), vec!["D0", "D1", "D2", "D3"]);
+    assert_eq!(bus_members("ADDR[2:0]").unwrap(), vec!["ADDR0", "ADDR1", "ADDR2"]);
+    assert!(bus_members("D3").is_none() && bus_members("X[a..b]").is_none());
+}
+
+#[test]
+fn net_tie_and_mated_connectors_join() {
+    // J1 and J2 mated (same mate id) join pin for pin; NT1 merges its two pins into one net
+    let json = r#"{"bsc":1,"parts":[
+      {"id":"V1","type":"vdc","pins":[[0,0],[0,4]],"p":{"v":5}},{"id":"G","type":"gnd","pins":[[0,4]]},
+      {"id":"J1","type":"conn","pins":[[0,0],[0,4]],"p":{"n":2,"mate":"cable1"}},
+      {"id":"J2","type":"conn","pins":[[20,0],[20,4]],"p":{"n":2,"mate":"cable1"}},
+      {"id":"R1","type":"res","pins":[[20,0],[30,0]]},
+      {"id":"NT1","type":"net_tie","pins":[[30,0],[34,0]]},
+      {"id":"R2","type":"res","pins":[[34,0],[20,4]]}]}"#;
+    let c = match bs_engine::parse(json) { Ok(c) => c, Err(d) => panic!("{d:#?}") };
+    let n = |id: &str, k: usize| c.part(id).unwrap().nets[k];
+    assert_eq!(n("J2", 0), n("V1", 0));
+    assert_eq!(n("J2", 1), 0);
+    assert_eq!(n("R1", 1), n("R2", 0));
 }

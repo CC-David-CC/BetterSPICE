@@ -10,7 +10,7 @@ import * as S from '../state/sim';
 import { openFile, saveFile, isDesktop } from './file';
 import { readText } from '../agent/desktop';
 import { applyOp, wireId, labelId, isWireId, parseWireId } from './docops';
-import { layoutExtras, drawGraphics, drawConnectors, hitExtras, type ExtraTheme } from './extras';
+import { layoutExtras, drawGraphics, drawConnectors, drawBuses, hitExtras, type ExtraTheme } from './extras';
 import { pathPrefix } from './flatten';
 import { CanvasPen, CATALOG, drawSymbol, ledRgb, placePins, type CanvasTheme } from './symbols/index';
 import { buildGeometry, partGeom, distSeg, G, LABEL_LINE, type Geometry, type PartGeom, type Rect } from './geometry';
@@ -166,7 +166,7 @@ export class Editor {
       const sx = this.ox + ai.at[0] * G * this.scale, sy = this.oy + ai.at[1] * G * this.scale, m = 60;
       if (sx < m || sy < m || sx > this.w - m || sy > this.h - m) C.view.value = { zoom: this.scale, cx: ai.at[0], cy: ai.at[1], animate: true };
     }));
-    this.disposers.push(effect(() => { const t = C.tool.value; this.canvas.style.cursor = t.kind === 'select' ? 'default' : 'crosshair'; if (t.kind !== 'wire') this.wireStart = null; }));
+    this.disposers.push(effect(() => { const t = C.tool.value; this.canvas.style.cursor = t.kind === 'select' ? 'default' : 'crosshair'; if (t.kind !== 'wire' && t.kind !== 'bus') this.wireStart = null; }));
     if ((document as any).fonts?.ready) (document as any).fonts.ready.then(() => { this.geoDoc = null; this.markDirty(); });
     this.resize();
     this.raf = requestAnimationFrame(t => this.loop(t));
@@ -578,6 +578,9 @@ export class Editor {
       ctx.globalAlpha = 1; ctx.lineCap = 'square';
     }
 
+    // buses under the wires
+    if ((doc.buses && doc.buses.length) || (doc.busEntries && doc.busEntries.length)) drawBuses(ctx, doc, getComputedStyle(this.host).getPropertyValue('--info').trim() || '#3B82F6', sel, T.sel);
+
     // wires, batched by colour
     const groups = new Map<string, number[]>();
     doc.wires.forEach((w, i) => {
@@ -878,7 +881,7 @@ export class Editor {
       ctx.setLineDash([]);
       if (this.isConnection(b)) { ctx.lineWidth = 2 * lw; ctx.beginPath(); ctx.arc(b[0] * G, b[1] * G, 7, 0, 6.2832); ctx.stroke(); }
     }
-    if (t.kind === 'wire' && this.wireStart && m) {
+    if ((t.kind === 'wire' || t.kind === 'bus') && this.wireStart && m) {
       const a = this.wireStart, b = this.snap(m[0], m[1]);
       const c: Pt = this.wireVia === 'vh' ? [a[0], b[1]] : [b[0], a[1]];
       ctx.strokeStyle = T.sel; ctx.lineWidth = 2; ctx.setLineDash([6, 4]);
@@ -1008,7 +1011,8 @@ export class Editor {
       if (dd <= bd) { bd = dd; bw = wireId(w); }
     }
     if (bw) return bw;
-    return hitExtras(geo.extras.filter(x => x.kind === 'sheet' || x.kind === 'graphic'), C.doc.peek(), wx, wy, tol);
+    return hitExtras(geo.extras.filter(x => x.kind === 'bus' || x.kind === 'entry'), C.doc.peek(), wx, wy, tol)
+      || hitExtras(geo.extras.filter(x => x.kind === 'sheet' || x.kind === 'graphic'), C.doc.peek(), wx, wy, tol);
   }
 
   /** True when grid point p is an existing connection (pin, wire end or on a wire). */
@@ -1091,6 +1095,20 @@ export class Editor {
     }
     if (t.kind === 'probe') { this.probeAt(sx, sy); return; }
     if (t.kind === 'power') { C.applyOps({ op: 'power', net: t.net, at: this.snap(sx, sy), style: t.style }); return; }
+    if (t.kind === 'busEntry') {
+      const at = this.snap(sx, sy), dx = t.dir.includes('e') ? 1 : -1, dy = t.dir.includes('n') ? -1 : 1;
+      C.applyOps({ op: 'busEntry', at, to: [at[0] + dx, at[1] + dy] });
+      return;
+    }
+    if (t.kind === 'bus') {
+      const p = this.snap(sx, sy);
+      if (!this.wireStart) { this.wireStart = p; this.wireVia = null; this.markDirty(); return; }
+      const a = this.wireStart;
+      if (a[0] === p[0] && a[1] === p[1]) { this.wireStart = null; this.markDirty(); return; }
+      C.applyOps({ op: 'bus', a, b: p, via: this.wireVia || 'hv' });
+      this.wireStart = p; this.wireVia = null;
+      return;
+    }
     if (t.kind === 'global' || t.kind === 'port') {
       const name = t.name || window.prompt(t.kind === 'global' ? 'Global label name' : 'Port name', t.kind === 'global' ? 'SDA' : 'IN');
       if (name) C.applyOps(t.kind === 'global' ? { op: 'global', name, at: this.snap(sx, sy) } : { op: 'port', name, at: this.snap(sx, sy) });
@@ -1181,7 +1199,7 @@ export class Editor {
     if (!inside) { if (this.mouse) { this.mouse = null; this.hover = null; this.markDirty(); } return; }
     this.mouse = [sx, sy];
     const t = C.tool.peek();
-    if (t.kind === 'wire' && this.wireStart) {
+    if ((t.kind === 'wire' || t.kind === 'bus') && this.wireStart) {
       const p = this.snap(sx, sy), a = this.wireStart;
       if (p[0] === a[0] && p[1] === a[1]) this.wireVia = null;
       else if (!this.wireVia) this.wireVia = Math.abs(p[0] - a[0]) >= Math.abs(p[1] - a[1]) ? 'hv' : 'vh';
@@ -1438,6 +1456,9 @@ export class Editor {
     }
     if (k === '.') { S.step(); return handled(); }
     if (e.shiftKey && k === 'f') { C.startPlacing('fuse'); return handled(); }
+    if (e.shiftKey && k === 'w') { C.startBus(); return handled(); }
+    if (e.shiftKey && k === 'e') { C.startBusEntry('ne'); return handled(); }
+    if (t.kind === 'busEntry' && k === 'r') { const order = ['ne', 'se', 'sw', 'nw'] as const; C.tool.value = { kind: 'busEntry', dir: order[(order.indexOf(t.dir) + 1) % 4] }; return handled(); }
     if (e.shiftKey && k === 'g') { C.startPower('VCC', 'bar'); return handled(); }
     if (e.shiftKey && k === 'n') { C.startGlobal(''); return handled(); }
     if (e.shiftKey && k === 'l') { C.startGraphic('line'); return handled(); }

@@ -4,13 +4,17 @@ use crate::circuit::Part;
 use crate::device::Device;
 use crate::diag::{codes, Diag};
 
+pub mod blocks;
 pub mod ext;
+pub mod fsm;
+pub mod msig;
 pub mod ics;
 pub mod logic;
 pub mod mixed;
 pub mod passive;
 pub mod semi;
 pub mod sources;
+pub mod subckt;
 
 /// True for parts whose stamps never depend on the solution.
 pub fn is_linear(kind: &str) -> bool {
@@ -52,6 +56,25 @@ pub fn build(p: &Part) -> Result<Box<dyn Device>, Diag> {
         "timer555" => Box::new(ics::Timer555::new(p)),
         "not" | "and" | "or" | "nand" | "nor" | "xor" | "dff" | "counter4" => Box::new(logic::Logic::new(p)),
         "pwmgen" => Box::new(mixed::PwmGen::new(p)),
+        "adc" => Box::new(blocks::Adc::new(p)?),
+        "dac" => Box::new(blocks::Dac::new(p)?),
+        "sh" => Box::new(blocks::Sh::new(p)),
+        "vco" => Box::new(blocks::Vco::new(p)),
+        "pfd" => Box::new(blocks::Pfd::new(p)),
+        "divider" => Box::new(blocks::Divider::new(p)),
+        "pid" => Box::new(blocks::Pid::new(p)),
+        "filter" => Box::new(blocks::Filter::new(p)?),
+        "lut" => Box::new(blocks::Lut::new(p)?),
+        "deadtime" => Box::new(blocks::Deadtime::new(p)),
+        "softstart" => Box::new(blocks::SoftStart::new(p)),
+        "uvlo" => Box::new(blocks::Uvlo::new(p)),
+        "ocp" => Box::new(blocks::Ocp::new(p)),
+        "fsm" => Box::new(fsm::Fsm::new(p)?),
+        "subckt" => match subckt::equiv_part(p) {
+            Some(Ok((inner, map))) => Box::new(subckt::Equiv::new(build(&inner)?, map)),
+            Some(Err(d)) => return Err(d),
+            None => Box::new(subckt::OpenPins::new(p)),
+        },
         #[cfg(feature = "script")]
         "ctrl" => Box::new(mixed::Ctrl::new(p)?),
         #[cfg(not(feature = "script"))]

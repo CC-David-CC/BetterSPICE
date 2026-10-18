@@ -2,7 +2,7 @@
 import { signal, computed } from '@preact/signals';
 
 export type ViewMode = 'schematic' | 'analysis' | 'split';
-export type DialogId = 'examples' | 'palette' | 'wizard' | 'simsetup' | 'about' | 'shortcuts' | 'model' | 'import' | null;
+export type DialogId = 'examples' | 'palette' | 'wizard' | 'simsetup' | 'about' | 'shortcuts' | 'model' | 'import' | 'export' | null;
 export type ScopeTab = 'scope' | 'bode' | 'fft';
 export type SidePanel = 'inspector' | 'diagnostics' | 'activity';
 export type Author = 'user' | `ai:${string}`;

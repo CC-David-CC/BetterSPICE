@@ -1,11 +1,11 @@
 // Analysis view (mode switch): analysis kind bar, run / setup, waveform viewer with panes, cursors, Bode, FFT, OP table.
 import { useMemo, useState } from 'preact/hooks';
-import { openDialog } from '@/state/ui';
+import { openDialog, viewMode } from '@/state/ui';
 import { Icon } from '@/shell/icons';
 import { eng } from '@/shell/format';
 import { downloadText } from '@/shell/files';
 import { WaveView, type Pane } from './WaveView';
-import { analysisKind, analysisResult, analysisBusy, runCurrentAnalysis } from './state';
+import { analysisKind, analysisResult, analysisBusy, runCurrentAnalysis, hoverTrace, extraProbes, clearExtraTraces } from './state';
 import { KIND_LABEL } from './fields';
 import { analysisProgress } from './engineRun';
 import type { AnalysisKind, BodeResult, Waves } from './types';
@@ -68,7 +68,8 @@ export function AnalysisView() {
         <button class={'tb' + (split ? ' on' : '')} title="One pane per unit" aria-label="One pane per unit" aria-pressed={split} onClick={() => setSplit(!split)}><Icon name="pane" /></button>
         <button class="tb" title="Fit" aria-label="Fit" onClick={() => setReset(reset + 1)}><Icon name="fit" /></button>
         <button class="tb" title="Export CSV" aria-label="Export CSV" disabled={!view} onClick={exportCsv}><Icon name="download" /></button>
-        <span class="an-hint">Drag to zoom a box · wheel zooms time · Ctrl drag pans · double-click resets</span>
+        {extraProbes.value.length > 0 && <button class="btn2 sm" onClick={() => { clearExtraTraces(); runCurrentAnalysis(); }}>Remove {extraProbes.value.length} probed trace{extraProbes.value.length > 1 ? 's' : ''}</button>}
+        <span class="an-hint">{viewMode.value === 'split' ? 'Click a net or part on the schematic to add its trace · ' : ''}Drag to zoom a box · wheel zooms · Ctrl drag pans · double-click resets</span>
       </div>
       <div class="an-body">
         {!r && <div class="an-empty"><b>No results yet</b><span>Press Simulate (F5) for a transient, or pick an analysis above and press Run.</span></div>}
@@ -78,7 +79,7 @@ export function AnalysisView() {
               <tbody>{r.op.rows.map(row => <tr key={row.name}><td class="m-id">{row.name}</td><td class="fig">{eng(row.value, row.unit, 4)}</td></tr>)}</tbody></table>
           </div>
         )}
-        {view && <WaveView x={view.x} xUnit={view.xUnit} xLog={view.xLog} panes={view.panes} cursors={cursors} resetKey={reset} legend />}
+        {view && <WaveView x={view.x} xUnit={view.xUnit} xLog={view.xLog} panes={view.panes} cursors={cursors} resetKey={reset} legend onSeriesHover={hoverTrace} />}
       </div>
     </main>
   );
