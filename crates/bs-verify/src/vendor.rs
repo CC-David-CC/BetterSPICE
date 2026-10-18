@@ -384,7 +384,7 @@ pub fn fixtures() -> Vec<Fixture> {
             parts: &[("VDD", "vdc", &["VDD", "0"], r#"{"v":10}"#), ("VG", "vdc", &["G", "0"], r#"{"v":10}"#), ("M1", "pmos", &["D", "G", "VDD"], "{}"), ("RD", "res", &["D", "0"], r#"{"r":1000}"#)],
             vendor_part: "M1",
             direct_line: "M1 D G VDD BSS84",
-            analysis: ".dc VG 10 0 0.02",
+            analysis: ".dc VG 0 10 0.02",
             signals: &["V(D)", "I(VDD)"],
         },
         Fixture {
@@ -592,6 +592,9 @@ pub fn run_fixture(lib: &Path, f: &Fixture) -> VendorResult {
         Ok(w) => w,
         Err(e) => return fail(r, format!("ngspice rejects the direct run of {} ({}): {} ({})", f.model, f.file, e.message, e.log.join(" | "))),
     };
+    if !f.analysis.starts_with(".op") && (ours.x.len() < 2 || direct.x.len() < 2) {
+        return fail(r, format!("{}: the analysis `{}` produced {} / {} points (ours / direct); nothing to compare.", f.name, f.analysis, ours.x.len(), direct.x.len()));
+    }
     let mut all = true;
     for s in f.signals {
         let (Some(a), Some(b)) = (ours.get(s), direct.get(s)) else {
