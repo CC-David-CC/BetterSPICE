@@ -351,3 +351,10 @@ export function traceSeries(): { label: string; unit: string; color: string; t: 
     return { label: p.label, unit: probeUnit(p), color: `var(--tr${(j % 6) + 1})`, t, v };
   });
 }
+
+/** Transient parameter change straight to the engine, not recorded in the document (momentary push buttons). */
+export function pressParam(id: string, key: string, value: unknown) {
+  const d = engine.setParam(id, key, value);
+  if (d) runDiags.value = [...runDiags.peek(), d].slice(-50);
+  if (!running.peek()) publishFrame(true);
+}

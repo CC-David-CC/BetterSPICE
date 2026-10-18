@@ -110,6 +110,7 @@ export class Editor {
   baseDirty = true;
   baseAt = 0;
   baseMs = 0;
+  pressed: string | null = null;
   hoverDiag: Diag | null = null;
 
   constructor(public host: HTMLElement) {
@@ -938,6 +939,12 @@ export class Editor {
       }
     }
     const hit = this.hitTest(sx, sy);
+    const hp = hit ? C.doc.peek().parts.find(p => p.id === hit) : undefined;
+    if (hp && hp.type === 'sw' && /^push_/.test(hp.variant || '')) {
+      // momentary: pressed while the mouse is down (engine only, not an edit)
+      S.pressParam(hp.id, 'state', 1);
+      this.pressed = hp.id;
+    }
     if (hit) {
       let ids = C.selection.peek();
       if (additive) {
@@ -1014,6 +1021,7 @@ export class Editor {
   }
 
   onUp(e: MouseEvent, [sx, sy]: [number, number]) {
+    if (this.pressed) { const id = this.pressed; this.pressed = null; S.pressParam(id, 'state', 0); }
     const dr = this.drag;
     if (!dr) return;
     this.drag = null;
@@ -1039,6 +1047,11 @@ export class Editor {
         if (part && part.type === 'switch') {
           const closed = part.p?.closed === 0 || part.p?.closed === false ? 1 : 0;
           C.applyOps({ op: 'set', id: part.id, key: 'closed', value: closed }, 'user', { summary: `${part.id} ${closed ? 'closed' : 'opened'}` });
+        } else if (part && part.type === 'sw' && !/^(push_|dip)/.test(part.variant || '')) {
+          // click toggles / cycles the switch position
+          const n = part.variant === 'rotary' ? Math.max(2, Math.round(Number(part.p?.positions ?? (part.pins.length - 1)))) : 2;
+          const st = (Math.round(Number(part.p?.state ?? 0)) + 1) % n;
+          C.applyOps({ op: 'set', id: part.id, key: 'state', value: st }, 'user', { summary: `${part.id} → position ${st}` });
         }
         C.select([dr.clickId]);
       }
