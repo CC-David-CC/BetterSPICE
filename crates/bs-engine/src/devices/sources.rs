@@ -169,7 +169,7 @@ impl Device for VSource {
         m[self.h[2]] += 1.0;
         m[self.h[3]] -= 1.0;
         // v(+) - v(-) - r i = V  (current i flows into + through the source)
-        m[self.h[4]] += self.r;
+        m[self.h[4]] -= self.r;
         cx.rhs[self.br] += self.wave.value(cx.t) * cx.srcfact;
     }
     fn pin_currents(&self, x: &[f64], _st: &States, out: &mut [f64]) {
