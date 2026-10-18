@@ -15,7 +15,7 @@ import { pathPrefix } from './flatten';
 import { CanvasPen, CATALOG, drawSymbol, ledRgb, placePins, type CanvasTheme } from './symbols/index';
 import { buildGeometry, partGeom, distSeg, G, LABEL_LINE, type Geometry, type PartGeom, type Rect } from './geometry';
 
-import { hotkeysEnabled, uiRequest } from './signals';
+import { hotkeysEnabled, uiRequest, reducedMotion } from './signals';
 import { showPartMenu, closeMenu, openModelDialog, MENU_STYLE } from './menu';
 export { hotkeysEnabled, uiRequest };
 
@@ -149,7 +149,7 @@ export class Editor {
     this.disposers.push(() => mo.disconnect());
     this.bind();
     // react to state
-    this.disposers.push(effect(() => { C.annotations.value; C.netHighlight.value; this.markDirty(); }));
+    this.disposers.push(effect(() => { C.annotations.value; C.netHighlight.value; reducedMotion.value; this.markDirty(); }));
     this.disposers.push(effect(() => { if (C.crossProbe.value) this.canvas.title = 'Click a net or part to add its trace'; else this.canvas.removeAttribute('title'); }));
     this.crumbs = document.createElement('div');
     this.crumbs.className = 'bs-crumbs';
@@ -271,7 +271,7 @@ export class Editor {
     const f = S.frame.peek();
     const running = S.running.peek();
     if (f && f.seq !== this.lastSeq) { this.lastSeq = f.seq; this.needDraw = true; if (!running) this.baseDirty = true; }
-    if (running && f && !S.halted.peek()) { this.advanceDots(dtw); this.needDraw = true; }
+    if (running && f && !S.halted.peek() && !reducedMotion.peek()) { this.advanceDots(dtw); this.needDraw = true; }
     if (this.anim) {
       const k = Math.min(1, (now - this.anim.t0) / this.anim.dur), e = 1 - Math.pow(1 - k, 3);
       const a = this.anim.from, b = this.anim.to;
@@ -359,7 +359,8 @@ export class Editor {
     const visible = (r: Rect) => r[2] >= vx0 && r[0] <= vx1 && r[3] >= vy0 && r[1] <= vy1;
     ctx.setTransform(d * s, 0, 0, d * s, d * this.ox, d * this.oy);
     ctx.lineCap = 'square'; ctx.lineJoin = 'miter';
-    if (f && s > 0.3 && !pv) {
+    if (f && s > 0.3 && !pv && reducedMotion.peek()) this.drawArrows(ctx, doc, geo, f, visible, vx0, vx1, vy0, vy1);
+    else if (f && s > 0.3 && !pv) {
       ctx.fillStyle = T.dot; ctx.beginPath();
       const S2 = 16;
       const IMIN = 1e-9;
@@ -441,6 +442,50 @@ export class Editor {
       this.pen.ctx = keep.ctx; this.applyThemeToPen(); this.markDirty();
     }
     return { w, h };
+  }
+
+  /** Reduced motion: one static arrowhead per wire / lead pointing along the current. */
+  drawArrows(ctx: CanvasRenderingContext2D, doc: BscDoc, geo: Geometry, f: any, visible: (r: Rect) => boolean, vx0: number, vx1: number, vy0: number, vy1: number) {
+    const IMIN = 1e-6;
+    ctx.fillStyle = this.theme.dot;
+    ctx.beginPath();
+    const arrow = (ax: number, ay: number, bx: number, by: number, i: number) => {
+      const len = Math.hypot(bx - ax, by - ay);
+      if (len < 24 || !(Math.abs(i) > IMIN)) return;
+      let ux = (bx - ax) / len, uy = (by - ay) / len;
+      if (i < 0) { ux = -ux; uy = -uy; }
+      const mx = (ax + bx) / 2, my = (ay + by) / 2, sz = 5;
+      ctx.moveTo(mx + ux * sz, my + uy * sz);
+      ctx.lineTo(mx - ux * sz - uy * sz * 0.8, my - uy * sz + ux * sz * 0.8);
+      ctx.lineTo(mx - ux * sz + uy * sz * 0.8, my - uy * sz - ux * sz * 0.8);
+      ctx.closePath();
+    };
+    doc.wires.forEach((w, i) => {
+      const ax = w[0] * G, ay = w[1] * G, bx = w[2] * G, by = w[3] * G;
+      if (Math.max(ax, bx) < vx0 || Math.min(ax, bx) > vx1 || Math.max(ay, by) < vy0 || Math.min(ay, by) > vy1) return;
+      arrow(ax, ay, bx, by, f.wireI[i]);
+    });
+    for (const g of geo.parts) {
+      if (!visible(g.hit)) continue;
+      const pi = f.pinI[g.idx];
+      if (!pi) continue;
+      for (const dp of g.dots) {
+        // the longest segment of the lead gets the arrow
+        let best = 0, bl = -1;
+        for (let k = 0; k + 3 < dp.pts.length; k += 2) { const l = Math.hypot(dp.pts[k + 2] - dp.pts[k], dp.pts[k + 3] - dp.pts[k + 1]); if (l > bl) { bl = l; best = k; } }
+        if (g.twoPin) {
+          // arrow on the first lead (between pin 1 and the body)
+          const lead = (dp.len - Math.min(g.def.body ?? 20, dp.len)) / 2;
+          if (lead < 16) continue;
+          const ux = (dp.pts[2] - dp.pts[0]) / dp.len, uy = (dp.pts[3] - dp.pts[1]) / dp.len;
+          const c0x = dp.pts[0] + ux * (lead / 2 - 12), c0y = dp.pts[1] + uy * (lead / 2 - 12);
+          arrow(c0x, c0y, c0x + ux * 24, c0y + uy * 24, pi[dp.pin]);
+          continue;
+        }
+        arrow(dp.pts[best], dp.pts[best + 1], dp.pts[best + 2], dp.pts[best + 3], pi[dp.pin]);
+      }
+    }
+    ctx.fill();
   }
 
   /** Static layer: grid, wires, symbols, labels, probes, diagnostics, notes. Cached while only dots move. */
