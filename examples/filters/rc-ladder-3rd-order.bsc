@@ -1,0 +1,45 @@
+{
+  "bsc": 1,
+  "name": "Three-stage RC ladder low-pass",
+  "category": "Filters",
+  "description": "Three cascaded RC sections (1 kΩ / 100 nF) roll off at about −60 dB/decade. The 200 Hz tone passes with some loss, the 20 kHz tone is almost gone; compare with the single RC low-pass.",
+  "sim": {"dt":0.000001,"speed":0.0016666666666666668,"vRange":2,"simulate":{"stop":0.02,"maxStep":0.000002},"ac":{"source":"V1","fStart":1,"fStop":1000000,"ppd":20}},
+  "parts": [
+    {"id":"V1","type":"vsin","pins":[[8,6],[8,10]],"p":{"amp":1,"freq":200}},
+    {"id":"GND1","type":"gnd","pins":[[8,10]]},
+    {"id":"V2","type":"vsin","pins":[[8,-6],[8,-2]],"p":{"amp":0.3,"freq":20000}},
+    {"id":"R1","type":"res","pins":[[18,8],[22,8]],"p":{"r":1000}},
+    {"id":"C1","type":"cap","pins":[[26,18],[26,22]],"p":{"c":1e-7}},
+    {"id":"GND2","type":"gnd","pins":[[26,22]]},
+    {"id":"R2","type":"res","pins":[[30,8],[34,8]],"p":{"r":1000}},
+    {"id":"C2","type":"cap","pins":[[38,18],[38,22]],"p":{"c":1e-7}},
+    {"id":"GND3","type":"gnd","pins":[[38,22]]},
+    {"id":"R3","type":"res","pins":[[42,8],[46,8]],"p":{"r":1000}},
+    {"id":"C3","type":"cap","pins":[[50,18],[50,22]],"p":{"c":1e-7}},
+    {"id":"GND4","type":"gnd","pins":[[50,22]]}
+  ],
+  "wires": [
+    [8,5,8,6], [8,-7,8,-6], [8,-2,8,-1], [17,8,18,8], [22,8,23,8], [26,17,26,18],
+    [29,8,30,8], [34,8,35,8], [38,17,38,18], [41,8,42,8], [46,8,47,8], [50,17,50,18]
+  ],
+  "labels": [
+    {"name":"MIDT","at":[8,5]},
+    {"name":"IN","at":[8,-7]},
+    {"name":"MIDT","at":[8,-1]},
+    {"name":"IN","at":[17,8]},
+    {"name":"A","at":[23,8]},
+    {"name":"A","at":[26,17]},
+    {"name":"A","at":[29,8]},
+    {"name":"B","at":[35,8]},
+    {"name":"B","at":[38,17]},
+    {"name":"B","at":[41,8]},
+    {"name":"OUT","at":[47,8]},
+    {"name":"OUT","at":[50,17]}
+  ],
+  "probes": [
+    {"label":"V in","kind":"v","at":[8,-7]},
+    {"label":"V A","kind":"v","at":[23,8]},
+    {"label":"V B","kind":"v","at":[35,8]},
+    {"label":"V out","kind":"v","at":[47,8]}
+  ]
+}

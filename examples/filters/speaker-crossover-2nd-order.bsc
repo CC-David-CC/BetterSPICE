@@ -1,0 +1,44 @@
+{
+  "bsc": 1,
+  "name": "Two-way loudspeaker crossover, 2 kHz",
+  "category": "Filters",
+  "description": "Passive 2nd-order Butterworth crossover for 8 Ω drivers: woofer L = 0.90 mH + C = 7.03 µF, tweeter C = 14.1 µF + L = 0.45 mH. A 500 Hz and an 8 kHz tone are sent to the right driver; the woofer gets the bass, the tweeter the treble.",
+  "sim": {"dt":0.000001,"speed":0.0008333333333333334,"vRange":2,"simulate":{"stop":0.01,"maxStep":0.000002},"ac":{"source":"V1","fStart":20,"fStop":200000,"ppd":20}},
+  "parts": [
+    {"id":"V1","type":"vsin","pins":[[8,6],[8,10]],"p":{"amp":1,"freq":500}},
+    {"id":"GND1","type":"gnd","pins":[[8,10]]},
+    {"id":"V2","type":"vsin","pins":[[8,-6],[8,-2]],"p":{"amp":1,"freq":8000}},
+    {"id":"LW","type":"ind","pins":[[26,-4],[30,-4]],"p":{"l":0.0009}},
+    {"id":"CW","type":"cap","pins":[[34,8],[34,12]],"p":{"c":0.00000703}},
+    {"id":"GND2","type":"gnd","pins":[[34,12]]},
+    {"id":"RW","type":"res","pins":[[44,8],[44,12]],"p":{"r":8}},
+    {"id":"GND3","type":"gnd","pins":[[44,12]]},
+    {"id":"CT","type":"cap","pins":[[26,32],[30,32]],"p":{"c":0.0000141}},
+    {"id":"LT","type":"ind","pins":[[34,44],[34,48]],"p":{"l":0.00045}},
+    {"id":"GND4","type":"gnd","pins":[[34,48]]},
+    {"id":"RT","type":"res","pins":[[44,44],[44,48]],"p":{"r":8}},
+    {"id":"GND5","type":"gnd","pins":[[44,48]]}
+  ],
+  "wires": [
+    [8,5,8,6], [8,-7,8,-6], [8,-2,8,-1], [25,-4,26,-4], [30,-4,31,-4], [34,7,34,8],
+    [44,7,44,8], [25,32,26,32], [30,32,31,32], [34,43,34,44], [44,43,44,44]
+  ],
+  "labels": [
+    {"name":"MIDT","at":[8,5]},
+    {"name":"IN","at":[8,-7]},
+    {"name":"MIDT","at":[8,-1]},
+    {"name":"IN","at":[25,-4]},
+    {"name":"W","at":[31,-4]},
+    {"name":"W","at":[34,7]},
+    {"name":"W","at":[44,7]},
+    {"name":"IN","at":[25,32]},
+    {"name":"T","at":[31,32]},
+    {"name":"T","at":[34,43]},
+    {"name":"T","at":[44,43]}
+  ],
+  "probes": [
+    {"label":"V in","kind":"v","at":[8,-7]},
+    {"label":"V woofer","kind":"v","at":[31,-4]},
+    {"label":"V tweeter","kind":"v","at":[31,32]}
+  ]
+}

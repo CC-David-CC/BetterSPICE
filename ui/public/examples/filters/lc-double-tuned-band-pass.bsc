@@ -1,0 +1,46 @@
+{
+  "bsc": 1,
+  "name": "Double-tuned band-pass, 1 MHz",
+  "category": "Filters",
+  "description": "Two parallel LC tanks (10 µH / 2.53 nF, f0 = 1 MHz) coupled by a 100 pF capacitor, as in an IF stage. The coupling sets the bandwidth; the 1 MHz carrier passes while 300 kHz and 3 MHz are rejected.",
+  "sim": {"dt":2e-9,"speed":0.0000025,"vRange":1,"simulate":{"stop":0.00003,"maxStep":4e-9},"ac":{"source":"V1","fStart":100000,"fStop":10000000,"ppd":20}},
+  "parts": [
+    {"id":"V1","type":"vsin","pins":[[8,6],[8,10]],"p":{"amp":1,"freq":1000000}},
+    {"id":"GND1","type":"gnd","pins":[[8,10]]},
+    {"id":"V2","type":"vsin","pins":[[8,-6],[8,-2]],"p":{"amp":1,"freq":300000}},
+    {"id":"RS","type":"res","pins":[[18,8],[22,8]],"p":{"r":5000}},
+    {"id":"L1","type":"ind","pins":[[26,18],[26,22]],"p":{"l":0.00001}},
+    {"id":"GND2","type":"gnd","pins":[[26,22]]},
+    {"id":"C1","type":"cap","pins":[[32,18],[32,22]],"p":{"c":2.533e-9}},
+    {"id":"GND3","type":"gnd","pins":[[32,22]]},
+    {"id":"CC","type":"cap","pins":[[36,8],[40,8]],"p":{"c":1e-10}},
+    {"id":"L2","type":"ind","pins":[[44,18],[44,22]],"p":{"l":0.00001}},
+    {"id":"GND4","type":"gnd","pins":[[44,22]]},
+    {"id":"C2","type":"cap","pins":[[50,18],[50,22]],"p":{"c":2.533e-9}},
+    {"id":"GND5","type":"gnd","pins":[[50,22]]},
+    {"id":"RL","type":"res","pins":[[56,18],[56,22]],"p":{"r":5000}},
+    {"id":"GND6","type":"gnd","pins":[[56,22]]}
+  ],
+  "wires": [
+    [8,5,8,6], [8,-7,8,-6], [8,-2,8,-1], [17,8,18,8], [22,8,23,8], [26,17,26,18],
+    [32,17,32,18], [35,8,36,8], [40,8,41,8], [44,17,44,18], [50,17,50,18], [56,17,56,18]
+  ],
+  "labels": [
+    {"name":"SRC","at":[8,5]},
+    {"name":"SRC2","at":[8,-7]},
+    {"name":"SRC","at":[8,-1]},
+    {"name":"SRC2","at":[17,8]},
+    {"name":"T1","at":[23,8]},
+    {"name":"T1","at":[26,17]},
+    {"name":"T1","at":[32,17]},
+    {"name":"T1","at":[35,8]},
+    {"name":"T2","at":[41,8]},
+    {"name":"T2","at":[44,17]},
+    {"name":"T2","at":[50,17]},
+    {"name":"T2","at":[56,17]}
+  ],
+  "probes": [
+    {"label":"V in","kind":"v","at":[23,8]},
+    {"label":"V out","kind":"v","at":[41,8]}
+  ]
+}

@@ -1,0 +1,45 @@
+{
+  "bsc": 1,
+  "name": "Switched-capacitor \"resistor\" low-pass",
+  "category": "Filters",
+  "description": "Two switches (clocked by non-overlapping phases) shuttle C1 = 10 nF between IN and the integrating capacitor, emulating R = 1/(fclk·C1) = 10 kΩ at 10 kHz. With C2 = 100 nF the corner is 1/(2πRC2) ≈ 160 Hz and moves when you change the clock.",
+  "sim": {"dt":0.000001,"speed":0.0016666666666666668,"vRange":1.2,"simulate":{"stop":0.02,"maxStep":0.000002}},
+  "parts": [
+    {"id":"V1","type":"vsquare","pins":[[8,6],[8,10]],"p":{"vlo":0,"vhi":1,"freq":100}},
+    {"id":"GND1","type":"gnd","pins":[[8,10]]},
+    {"id":"CK1","type":"vpulse","pins":[[8,25],[8,29]],"p":{"v1":0,"v2":5,"width":0.000045,"period":0.0001,"rise":1e-7,"fall":1e-7}},
+    {"id":"GND2","type":"gnd","pins":[[8,29]]},
+    {"id":"CK2","type":"vpulse","pins":[[8,42],[8,46]],"p":{"v1":0,"v2":5,"delay":0.00005,"width":0.000045,"period":0.0001,"rise":1e-7,"fall":1e-7}},
+    {"id":"GND3","type":"gnd","pins":[[8,46]]},
+    {"id":"S1","type":"vswitch","pins":[[24,8],[28,8],[25,10],[27,10]],"p":{"von":2.5,"voff":2,"ron":10,"roff":1000000000}},
+    {"id":"GND4","type":"gnd","pins":[[27,10]]},
+    {"id":"C1","type":"cap","pins":[[38,18],[38,22]],"p":{"c":1e-8}},
+    {"id":"GND5","type":"gnd","pins":[[38,22]]},
+    {"id":"S2","type":"vswitch","pins":[[48,8],[52,8],[49,10],[51,10]],"p":{"von":2.5,"voff":2,"ron":10,"roff":1000000000}},
+    {"id":"GND6","type":"gnd","pins":[[51,10]]},
+    {"id":"C2","type":"cap","pins":[[62,18],[62,22]],"p":{"c":1e-7}},
+    {"id":"GND7","type":"gnd","pins":[[62,22]]}
+  ],
+  "wires": [
+    [8,5,8,6], [8,24,8,25], [8,41,8,42], [23,8,24,8], [28,8,29,8], [25,10,25,11],
+    [38,17,38,18], [47,8,48,8], [52,8,53,8], [49,10,49,11], [62,17,62,18]
+  ],
+  "labels": [
+    {"name":"IN","at":[8,5]},
+    {"name":"PH1","at":[8,24]},
+    {"name":"PH2","at":[8,41]},
+    {"name":"IN","at":[23,8]},
+    {"name":"X","at":[29,8]},
+    {"name":"PH1","at":[25,11]},
+    {"name":"X","at":[38,17]},
+    {"name":"X","at":[47,8]},
+    {"name":"OUT","at":[53,8]},
+    {"name":"PH2","at":[49,11]},
+    {"name":"OUT","at":[62,17]}
+  ],
+  "probes": [
+    {"label":"V in","kind":"v","at":[8,5]},
+    {"label":"V x","kind":"v","at":[29,8]},
+    {"label":"V out","kind":"v","at":[53,8]}
+  ]
+}

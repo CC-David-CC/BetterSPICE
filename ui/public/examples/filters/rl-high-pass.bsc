@@ -1,0 +1,30 @@
+{
+  "bsc": 1,
+  "name": "RL high-pass, 10 kHz",
+  "category": "Filters",
+  "description": "R1 in series, L1 to ground: fc = R/(2πL) = 10 kHz. The inductor shorts the 1 kHz component to ground and passes the 100 kHz one.",
+  "sim": {"dt":1e-7,"speed":0.00020833333333333335,"vRange":2,"simulate":{"stop":0.0025,"maxStep":2e-7},"ac":{"source":"V1","fStart":100,"fStop":10000000,"ppd":20}},
+  "parts": [
+    {"id":"V1","type":"vsin","pins":[[8,6],[8,10]],"p":{"amp":1,"freq":1000}},
+    {"id":"GND1","type":"gnd","pins":[[8,10]]},
+    {"id":"V2","type":"vsin","pins":[[8,-6],[8,-2]],"p":{"amp":0.5,"freq":100000}},
+    {"id":"R1","type":"res","pins":[[20,8],[24,8]],"p":{"r":1000}},
+    {"id":"L1","type":"ind","pins":[[36,6],[36,10]],"p":{"l":0.015915494309189534}},
+    {"id":"GND2","type":"gnd","pins":[[36,10]]}
+  ],
+  "wires": [
+    [8,5,8,6], [8,-7,8,-6], [8,-2,8,-1], [19,8,20,8], [24,8,25,8], [36,5,36,6]
+  ],
+  "labels": [
+    {"name":"MIDT","at":[8,5]},
+    {"name":"IN","at":[8,-7]},
+    {"name":"MIDT","at":[8,-1]},
+    {"name":"IN","at":[19,8]},
+    {"name":"OUT","at":[25,8]},
+    {"name":"OUT","at":[36,5]}
+  ],
+  "probes": [
+    {"label":"V in","kind":"v","at":[8,-7]},
+    {"label":"V out","kind":"v","at":[25,8]}
+  ]
+}

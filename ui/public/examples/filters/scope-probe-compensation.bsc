@@ -1,0 +1,62 @@
+{
+  "bsc": 1,
+  "name": "Scope probe 10x compensation: over, under and correct",
+  "category": "Filters",
+  "description": "A 10x probe is a 9 MΩ / 1 MΩ divider; the scope input adds about 120 pF. Only when R1·C1 = R2·C2 (C1 = 13.3 pF) does the square wave arrive undistorted: 5 pF rounds the edge (under-compensated), 30 pF gives a spike (over-compensated).",
+  "sim": {"dt":0.000002,"speed":0.0003333333333333333,"vRange":1,"simulate":{"stop":0.004,"maxStep":0.000004}},
+  "parts": [
+    {"id":"V1","type":"vsquare","pins":[[8,18],[8,22]],"p":{"vlo":0,"vhi":10,"freq":500}},
+    {"id":"GND1","type":"gnd","pins":[[8,22]]},
+    {"id":"R1U","type":"res","pins":[[24,6],[28,6]],"p":{"r":9000000}},
+    {"id":"C1U","type":"cap","pins":[[24,-9],[28,-9]],"p":{"c":5e-12}},
+    {"id":"R2U","type":"res","pins":[[38,13],[38,17]],"p":{"r":1000000}},
+    {"id":"GND2","type":"gnd","pins":[[38,17]]},
+    {"id":"C2U","type":"cap","pins":[[50,13],[50,17]],"p":{"c":1.2e-10}},
+    {"id":"GND3","type":"gnd","pins":[[50,17]]},
+    {"id":"R1O","type":"res","pins":[[24,42],[28,42]],"p":{"r":9000000}},
+    {"id":"C1O","type":"cap","pins":[[24,27],[28,27]],"p":{"c":1.333e-11}},
+    {"id":"R2O","type":"res","pins":[[38,49],[38,53]],"p":{"r":1000000}},
+    {"id":"GND4","type":"gnd","pins":[[38,53]]},
+    {"id":"C2O","type":"cap","pins":[[50,49],[50,53]],"p":{"c":1.2e-10}},
+    {"id":"GND5","type":"gnd","pins":[[50,53]]},
+    {"id":"R1H","type":"res","pins":[[24,78],[28,78]],"p":{"r":9000000}},
+    {"id":"C1H","type":"cap","pins":[[24,63],[28,63]],"p":{"c":3e-11}},
+    {"id":"R2H","type":"res","pins":[[38,85],[38,89]],"p":{"r":1000000}},
+    {"id":"GND6","type":"gnd","pins":[[38,89]]},
+    {"id":"C2H","type":"cap","pins":[[50,85],[50,89]],"p":{"c":1.2e-10}},
+    {"id":"GND7","type":"gnd","pins":[[50,89]]}
+  ],
+  "wires": [
+    [8,17,8,18], [23,6,24,6], [28,6,29,6], [23,-9,24,-9], [28,-9,29,-9], [38,12,38,13],
+    [50,12,50,13], [23,42,24,42], [28,42,29,42], [23,27,24,27], [28,27,29,27], [38,48,38,49],
+    [50,48,50,49], [23,78,24,78], [28,78,29,78], [23,63,24,63], [28,63,29,63], [38,84,38,85],
+    [50,84,50,85]
+  ],
+  "labels": [
+    {"name":"IN","at":[8,17]},
+    {"name":"IN","at":[23,6]},
+    {"name":"AU","at":[29,6]},
+    {"name":"IN","at":[23,-9]},
+    {"name":"AU","at":[29,-9]},
+    {"name":"AU","at":[38,12]},
+    {"name":"AU","at":[50,12]},
+    {"name":"IN","at":[23,42]},
+    {"name":"AO","at":[29,42]},
+    {"name":"IN","at":[23,27]},
+    {"name":"AO","at":[29,27]},
+    {"name":"AO","at":[38,48]},
+    {"name":"AO","at":[50,48]},
+    {"name":"IN","at":[23,78]},
+    {"name":"AH","at":[29,78]},
+    {"name":"IN","at":[23,63]},
+    {"name":"AH","at":[29,63]},
+    {"name":"AH","at":[38,84]},
+    {"name":"AH","at":[50,84]}
+  ],
+  "probes": [
+    {"label":"V under","kind":"v","at":[29,6]},
+    {"label":"V ok","kind":"v","at":[29,42]},
+    {"label":"V over","kind":"v","at":[29,78]},
+    {"label":"V in","kind":"v","at":[8,17]}
+  ]
+}

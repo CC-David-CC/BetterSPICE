@@ -120,6 +120,166 @@
     "file": "filters/active-high-pass.bsc"
   },
   {
+    "category": "Filters",
+    "family": "analog",
+    "slug": "rl-low-pass",
+    "name": "RL low-pass, 10 kHz",
+    "description": "L1 in series, R1 across the output: fc = R/(2πL) = 10 kHz. The 100 kHz hash on the 1 kHz signal drops to a tenth while the signal passes; the inductor current stays smooth.",
+    "file": "filters/rl-low-pass.bsc"
+  },
+  {
+    "category": "Filters",
+    "family": "analog",
+    "slug": "rl-high-pass",
+    "name": "RL high-pass, 10 kHz",
+    "description": "R1 in series, L1 to ground: fc = R/(2πL) = 10 kHz. The inductor shorts the 1 kHz component to ground and passes the 100 kHz one.",
+    "file": "filters/rl-high-pass.bsc"
+  },
+  {
+    "category": "Filters",
+    "family": "analog",
+    "slug": "rc-ladder-3rd-order",
+    "name": "Three-stage RC ladder low-pass",
+    "description": "Three cascaded RC sections (1 kΩ / 100 nF) roll off at about −60 dB/decade. The 200 Hz tone passes with some loss, the 20 kHz tone is almost gone; compare with the single RC low-pass.",
+    "file": "filters/rc-ladder-3rd-order.bsc"
+  },
+  {
+    "category": "Filters",
+    "family": "analog",
+    "slug": "lc-butterworth-low-pass-3",
+    "name": "LC Butterworth low-pass, 3rd order, 1 MHz",
+    "description": "Doubly terminated 50 Ω π filter: C1 = C3 = 3.18 nF, L2 = 15.9 µH (g = 1, 2, 1). Flat to 1 MHz (−6 dB in the middle of a matched divider), then −60 dB/decade. 500 kHz passes, 5 MHz is removed.",
+    "file": "filters/lc-butterworth-low-pass-3.bsc"
+  },
+  {
+    "category": "Filters",
+    "family": "analog",
+    "slug": "lc-chebyshev-low-pass-5",
+    "name": "LC Chebyshev low-pass, 5th order, 0.5 dB ripple",
+    "description": "Fifth-order 0.5 dB Chebyshev between 50 Ω ends with a 1 MHz ripple edge (C = 5.43 / 8.09 / 5.43 nF, L = 9.79 µH twice). Steeper than a Butterworth of the same order, at the price of passband ripple.",
+    "file": "filters/lc-chebyshev-low-pass-5.bsc"
+  },
+  {
+    "category": "Filters",
+    "family": "analog",
+    "slug": "lc-high-pass-3",
+    "name": "LC high-pass, 3rd order, 1 MHz",
+    "description": "The Butterworth low-pass turned inside out: shunt inductors (7.96 µH) and a series capacitor (1.59 nF) between 50 Ω ends. 100 kHz is blocked, 5 MHz goes through.",
+    "file": "filters/lc-high-pass-3.bsc"
+  },
+  {
+    "category": "Filters",
+    "family": "analog",
+    "slug": "lc-double-tuned-band-pass",
+    "name": "Double-tuned band-pass, 1 MHz",
+    "description": "Two parallel LC tanks (10 µH / 2.53 nF, f0 = 1 MHz) coupled by a 100 pF capacitor, as in an IF stage. The coupling sets the bandwidth; the 1 MHz carrier passes while 300 kHz and 3 MHz are rejected.",
+    "file": "filters/lc-double-tuned-band-pass.bsc"
+  },
+  {
+    "category": "Filters",
+    "family": "analog",
+    "slug": "lc-wave-trap",
+    "name": "Series LC wave trap, 1 MHz notch",
+    "description": "A series LC branch (L1 = 10 µH, C1 = 2.53 nF) is a short at resonance, so it drains the 1 MHz interferer to ground through R1 while 100 kHz passes. Detune the trap by editing C1.",
+    "file": "filters/lc-wave-trap.bsc"
+  },
+  {
+    "category": "Filters",
+    "family": "analog",
+    "slug": "sallen-key-bessel-low-pass",
+    "name": "Sallen-Key Bessel low-pass, 1 kHz",
+    "description": "A 2nd-order unity-gain Sallen-Key tuned for Bessel response (Q = 0.577, −3 dB at 1 kHz): R = 10 kΩ, C1 = 14.4 nF, C2 = 10.8 nF. It trades roll-off steepness for the flattest group delay: a square wave passes with almost no overshoot.",
+    "file": "filters/sallen-key-bessel-low-pass.bsc"
+  },
+  {
+    "category": "Filters",
+    "family": "analog",
+    "slug": "sallen-key-chebyshev-low-pass",
+    "name": "Sallen-Key Chebyshev low-pass, 1 dB ripple",
+    "description": "A 2nd-order Chebyshev (1 dB ripple, f0 = 1.05 kHz, Q = 0.957) with equal 10 kΩ resistors. Sharper knee than a Butterworth, with about 1 dB of ripple and visible overshoot on the square wave.",
+    "file": "filters/sallen-key-chebyshev-low-pass.bsc"
+  },
+  {
+    "category": "Filters",
+    "family": "analog",
+    "slug": "sallen-key-butterworth-4th-order",
+    "name": "Butterworth low-pass, 4th order (two Sallen-Key stages)",
+    "description": "Two cascaded unity-gain Sallen-Key sections with Q = 0.541 and 1.307 give a 4th-order Butterworth at 1 kHz: −80 dB/decade. The 300 Hz tone passes, the 10 kHz tone drops by about 80 dB.",
+    "file": "filters/sallen-key-butterworth-4th-order.bsc"
+  },
+  {
+    "category": "Filters",
+    "family": "analog",
+    "slug": "sallen-key-high-pass",
+    "name": "Sallen-Key high-pass, 1 kHz Butterworth",
+    "description": "The dual of the low-pass: C1 = C2 = 10 nF, R1 = 11.25 kΩ (feedback) and R2 = 22.5 kΩ (to ground) give Q = 0.707 at 1 kHz. A 100 Hz hum is removed, a 5 kHz tone passes unchanged.",
+    "file": "filters/sallen-key-high-pass.bsc"
+  },
+  {
+    "category": "Filters",
+    "family": "analog",
+    "slug": "mfb-low-pass",
+    "name": "Multiple-feedback low-pass, 1 kHz Butterworth",
+    "description": "Inverting MFB (Rauch) low-pass with unity gain: R1 = R2 = R3 = 10 kΩ, C2 = 33.8 nF (to ground), C1 = 7.5 nF (feedback) (Q = 0.707). The output is the inverted, filtered input; with the same part count as a Sallen-Key it is less sensitive to the op-amp.",
+    "file": "filters/mfb-low-pass.bsc"
+  },
+  {
+    "category": "Filters",
+    "family": "analog",
+    "slug": "state-variable-filter",
+    "name": "State-variable filter: high-pass, band-pass and low-pass at once",
+    "description": "Three op-amps (summer + two integrators, R = 15.9 kΩ, C = 10 nF) give simultaneous high-pass, band-pass and low-pass outputs at f0 = 1 kHz; the divider Ra/Rb sets Q = 1/(3β) = 10. A 1 kHz sine at resonance builds up (gain Q = 10 at the band-pass and low-pass outputs) over a few cycles.",
+    "file": "filters/state-variable-filter.bsc"
+  },
+  {
+    "category": "Filters",
+    "family": "analog",
+    "slug": "tow-thomas-biquad",
+    "name": "Tow-Thomas biquad band-pass, Q = 10",
+    "description": "A lossy integrator, an integrator and an inverter in a loop (R = 15.9 kΩ, C = 10 nF, Rq = 159 kΩ): f0 = 1 kHz, Q = Rq/R = 10. Excite it with a 1 kHz sine and the band-pass output builds up over about Q cycles; the low-pass node follows 90° behind.",
+    "file": "filters/tow-thomas-biquad.bsc"
+  },
+  {
+    "category": "Filters",
+    "family": "analog",
+    "slug": "all-pass-first-order",
+    "name": "First-order all-pass phase shifter",
+    "description": "R1 = R2 and C1 = 16 nF with R = 10 kΩ: unity gain at every frequency, phase falling from 0° to −180°, −90° at 1/(2πRC) = 1 kHz. V out lags V in by a quarter period; change R3 (the pot) to slide the phase.",
+    "file": "filters/all-pass-first-order.bsc"
+  },
+  {
+    "category": "Filters",
+    "family": "analog",
+    "slug": "speaker-crossover-2nd-order",
+    "name": "Two-way loudspeaker crossover, 2 kHz",
+    "description": "Passive 2nd-order Butterworth crossover for 8 Ω drivers: woofer L = 0.90 mH + C = 7.03 µF, tweeter C = 14.1 µF + L = 0.45 mH. A 500 Hz and an 8 kHz tone are sent to the right driver; the woofer gets the bass, the tweeter the treble.",
+    "file": "filters/speaker-crossover-2nd-order.bsc"
+  },
+  {
+    "category": "Filters",
+    "family": "analog",
+    "slug": "lc-pi-filter-supply-ripple",
+    "name": "CLC pi filter on a 12 V rail",
+    "description": "C1 = 100 µF, L1 = 100 µH and C2 = 100 µF clean a 12 V rail carrying 1 V of 20 kHz switching ripple (resonance near 1.6 kHz, far below the ripple). R1 damps the inductor; watch the ripple fall by roughly 50 dB.",
+    "file": "filters/lc-pi-filter-supply-ripple.bsc"
+  },
+  {
+    "category": "Filters",
+    "family": "analog",
+    "slug": "scope-probe-compensation",
+    "name": "Scope probe 10x compensation: over, under and correct",
+    "description": "A 10x probe is a 9 MΩ / 1 MΩ divider; the scope input adds about 120 pF. Only when R1·C1 = R2·C2 (C1 = 13.3 pF) does the square wave arrive undistorted: 5 pF rounds the edge (under-compensated), 30 pF gives a spike (over-compensated).",
+    "file": "filters/scope-probe-compensation.bsc"
+  },
+  {
+    "category": "Filters",
+    "family": "analog",
+    "slug": "switched-capacitor-resistor",
+    "name": "Switched-capacitor \"resistor\" low-pass",
+    "description": "Two switches (clocked by non-overlapping phases) shuttle C1 = 10 nF between IN and the integrating capacitor, emulating R = 1/(fclk·C1) = 10 kΩ at 10 kHz. With C2 = 100 nF the corner is 1/(2πRC2) ≈ 160 Hz and moves when you change the clock.",
+    "file": "filters/switched-capacitor-resistor.bsc"
+  },
+  {
     "category": "Diode circuits",
     "family": "diodes",
     "slug": "half-wave-rectifier",
