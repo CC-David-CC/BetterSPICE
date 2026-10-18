@@ -1,0 +1,153 @@
+{
+ "bsc": 1,
+ "name": "BJT BD136 quasi-saturation",
+ "category": "Verification",
+ "description": "BD136 card with Kull quasi-saturation (RCO/VO/GAMMA/QCO): output characteristic at fixed base current.",
+ "parts": [
+  {
+   "id": "GND",
+   "type": "gnd",
+   "pins": [
+    [
+     2,
+     0
+    ]
+   ]
+  },
+  {
+   "id": "IB",
+   "type": "idc",
+   "pins": [
+    [
+     2,
+     0
+    ],
+    [
+     4,
+     0
+    ]
+   ],
+   "p": {
+    "i": 0.01
+   }
+  },
+  {
+   "id": "VC",
+   "type": "vdc",
+   "pins": [
+    [
+     6,
+     0
+    ],
+    [
+     8,
+     0
+    ]
+   ],
+   "p": {
+    "v": -5
+   }
+  },
+  {
+   "id": "Q1",
+   "type": "pnp",
+   "pins": [
+    [
+     10,
+     0
+    ],
+    [
+     12,
+     0
+    ],
+    [
+     14,
+     0
+    ]
+   ],
+   "p": {
+    "is": 1e-14,
+    "xti": 3,
+    "eg": 1.11,
+    "vaf": 95.7,
+    "bf": 178.7,
+    "ise": 1.341e-13,
+    "ne": 1.553,
+    "ikf": 2,
+    "nk": 0.8366,
+    "xtb": 1.5,
+    "br": 5,
+    "isc": 8.5e-14,
+    "nc": 2,
+    "rc": 0,
+    "cjc": 6e-11,
+    "mjc": 0.4,
+    "vjc": 0.8,
+    "fc": 0.8,
+    "cje": 1.156e-10,
+    "mje": 0.3766,
+    "vje": 0.7703,
+    "tr": 1.16e-07,
+    "tf": 5e-10,
+    "itf": 1,
+    "xtf": 0,
+    "vtf": 10,
+    "qco": 1e-10,
+    "gamma": 5e-09,
+    "rco": 5
+   }
+  }
+ ],
+ "wires": [],
+ "labels": [
+  {
+   "name": "0",
+   "at": [
+    2,
+    0
+   ]
+  },
+  {
+   "name": "B",
+   "at": [
+    4,
+    0
+   ]
+  },
+  {
+   "name": "C",
+   "at": [
+    6,
+    0
+   ]
+  },
+  {
+   "name": "0",
+   "at": [
+    8,
+    0
+   ]
+  },
+  {
+   "name": "C",
+   "at": [
+    10,
+    0
+   ]
+  },
+  {
+   "name": "B",
+   "at": [
+    12,
+    0
+   ]
+  },
+  {
+   "name": "0",
+   "at": [
+    14,
+    0
+   ]
+  }
+ ]
+}

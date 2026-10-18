@@ -1,0 +1,138 @@
+{
+ "bsc": 1,
+ "name": "JFET SYDNEY output",
+ "category": "Verification",
+ "description": "SYDNEY card: Vgs = 0, Vds swept through 10 Ohm across both polarities (linear, saturation, inverse mode).",
+ "parts": [
+  {
+   "id": "GND",
+   "type": "gnd",
+   "pins": [
+    [
+     4,
+     0
+    ]
+   ]
+  },
+  {
+   "id": "VD",
+   "type": "vdc",
+   "pins": [
+    [
+     2,
+     0
+    ],
+    [
+     4,
+     0
+    ]
+   ],
+   "p": {
+    "v": 5.0
+   }
+  },
+  {
+   "id": "RD",
+   "type": "res",
+   "pins": [
+    [
+     6,
+     0
+    ],
+    [
+     8,
+     0
+    ]
+   ],
+   "p": {
+    "r": 10
+   }
+  },
+  {
+   "id": "J1",
+   "type": "njf",
+   "pins": [
+    [
+     10,
+     0
+    ],
+    [
+     12,
+     0
+    ],
+    [
+     14,
+     0
+    ]
+   ],
+   "p": {
+    "vto": -2.5,
+    "beta": 0.002,
+    "lambda": 0.01,
+    "b": 0.6,
+    "pb": 0.8,
+    "is": 1e-14,
+    "n": 1.2,
+    "cgs": 3e-12,
+    "cgd": 1.5e-12,
+    "fc": 0.5,
+    "tcv": 0.002,
+    "bex": -1.2,
+    "eg": 1.2,
+    "area": 1.5
+   }
+  }
+ ],
+ "wires": [],
+ "labels": [
+  {
+   "name": "DD",
+   "at": [
+    2,
+    0
+   ]
+  },
+  {
+   "name": "0",
+   "at": [
+    4,
+    0
+   ]
+  },
+  {
+   "name": "DD",
+   "at": [
+    6,
+    0
+   ]
+  },
+  {
+   "name": "D",
+   "at": [
+    8,
+    0
+   ]
+  },
+  {
+   "name": "D",
+   "at": [
+    10,
+    0
+   ]
+  },
+  {
+   "name": "0",
+   "at": [
+    12,
+    0
+   ]
+  },
+  {
+   "name": "0",
+   "at": [
+    14,
+    0
+   ]
+  }
+ ]
+}

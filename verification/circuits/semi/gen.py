@@ -269,6 +269,30 @@ def bjt_set():
             ],
             [op(), dc("VB", 0, 5, 0.05), ac("VB", 10, 1e8, 10)],
         )
+    # Kull quasi-saturation: BD136 vendor card (RCO/QCO/GAMMA) and a QUASIMOD=1 variant at 70 C
+    QBD136 = {"is": 10e-15, "xti": 3, "eg": 1.11, "vaf": 95.7, "bf": 178.7, "ise": 134.1e-15, "ne": 1.553, "ikf": 2, "nk": 0.8366, "xtb": 1.5, "br": 5, "isc": 85e-15, "nc": 2, "rc": 0, "cjc": 60e-12, "mjc": 0.4, "vjc": 0.8, "fc": 0.8, "cje": 115.6e-12, "mje": 0.3766, "vje": 0.7703, "tr": 116e-9, "tf": 500e-12, "itf": 1, "xtf": 0, "vtf": 10, "qco": 1e-10, "gamma": 5e-9, "rco": 5}
+    QKULL = dict(Q2N3904, rco=20, vo=3, gamma=1e-10, qco=2e-11, quasimod=1, temp=70)
+    for key, ty, card in [("bd136", "pnp", QBD136), ("kull", "npn", QKULL)]:
+        if ty == "pnp":
+            parts = [("IB", "idc", ["0", "B"], {"i": 0.01}), ("VC", "vdc", ["C", "0"], {"v": -5}), ("Q1", "pnp", ["C", "B", "0"], card)]
+            sweep = dc("VC", -10, 0.5, 0.05)
+        else:
+            parts = [("IB", "idc", ["B", "0"], {"i": 1e-3}), ("VC", "vdc", ["C", "0"], {"v": 5}), ("Q1", "npn", ["C", "B", "0"], card)]
+            sweep = dc("VC", -0.5, 10, 0.05)
+        write(f"bjt_{key}_quasisat", f"BJT {key.upper()} quasi-saturation", f"{key.upper()} card with Kull quasi-saturation (RCO/VO/GAMMA/QCO): output characteristic at fixed base current.", parts, [op(), sweep])
+    write(
+        "bjt_kull_drive",
+        "Quasi-saturation large signal",
+        "Kull card (QCO 0: ngspice-47 stops on the charge step its QCO term has where VRCI changes sign) driven into and out of saturation by a 100 kHz sine through 2.2 kOhm, 100 Ohm load to 10 V. (No AC: in quasi-saturation ngspice-47's small-signal Irci terms differ from the exact derivatives by up to 0.6 dB.)",
+        [
+            ("VCC", "vdc", ["VCC", "0"], {"v": 10}),
+            ("V1", "vsin", ["IN", "0"], {"amp": 2.5, "freq": 1e5, "offset": 2.5, "phase": 90}),
+            ("RB", "res", ["IN", "B"], {"r": 2200}),
+            ("RL", "res", ["VCC", "C"], {"r": 100}),
+            ("Q1", "npn", ["C", "B", "0"], dict(QKULL, qco=0)),
+        ],
+        [op(), tran(3e-5, 2e-8)],
+    )
     full = dict(QBC547B, cjs=2e-12, vjs=0.6, mjs=0.4, iss=1e-16, ns=1.1, area=2, areab=1.5, areac=3, temp=80, tnom=40,
                 tlev=1, tlevc=1, tbf1=2e-3, tbr1=1e-3, tikf1=-1e-3, trb1=3e-3, trc1=2e-3, tre1=1e-3, trm1=1e-3, tvaf1=-1e-3, tnf1=1e-5,
                 tne1=1e-4, cte=1e-3, ctc=1e-3, cts=1e-3, tvje=1e-3, tvjc=1e-3, tvjs=1e-3, ttf1=1e-3, ttr1=1e-3, tmje1=1e-4, titf1=1e-3)
@@ -530,8 +554,92 @@ def vdmos_set():
         )
 
 
+# ------------------------------------------------------------------ JFETs
+# PSpice-only ALPHA/VK/ISR/NR/M dropped (ngspice's JFET has none of them)
+J2N5457 = {"beta": 1.125e-3, "betatce": -0.5, "rd": 1, "rs": 1, "lambda": 2.3e-3, "vto": -1.372, "vtotc": -2.5e-3, "is": 181.3e-15, "n": 1, "xti": 3, "cgd": 4e-12, "pb": 0.5, "fc": 0.5, "cgs": 4.627e-12}
+JJ310 = {"vto": -3.8366, "beta": 2.88371e-3, "betatce": -0.5, "lambda": 2.00998e-2, "rd": 1.53610, "rs": 1.53610, "cgs": 7.4e-12, "cgd": 6.2e-12, "pb": 7.58274e-1, "is": 4.189e-16, "xti": 3, "fc": 0.5, "n": 1}
+JBF245A = {"vto": -2.20, "beta": 3.15e-3, "lambda": 8.86e-3, "rd": 300, "rs": 270, "is": 5.64e-15, "pb": 1, "fc": 0.5, "cgs": 3.85e-12, "cgd": 1.15e-12}
+J2N5460 = {"is": 1.5e-12, "vto": 3.4, "vtotc": -3e-3, "beta": 1.0e-3, "lambda": 10e-3, "betatce": -0.5, "rd": 10, "rs": 10, "cgs": 5e-12, "cgd": 5e-12}  # pjf: vto is the p-channel value
+JJ176 = {"vto": 2.3, "beta": 2.89414e-3, "betatce": -0.5, "lambda": 2.0e-2, "rd": 1.02409, "rs": 1.02409, "cgs": 1.0e-11, "cgd": 1.05e-11, "pb": 7.0586e-1, "is": 4.51393e-16, "xti": 3, "fc": 0.5, "n": 1}
+JSYD = {"vto": -2.5, "beta": 2e-3, "lambda": 0.01, "b": 0.6, "pb": 0.8, "is": 1e-14, "n": 1.2, "cgs": 3e-12, "cgd": 1.5e-12, "fc": 0.5, "tcv": 2e-3, "bex": -1.2, "eg": 1.2, "area": 1.5}
+
+
+def jfet_set():
+    for key, ty, card, vds in [("2n5457", "njf", J2N5457, 10), ("j310", "njf", JJ310, 10), ("bf245a", "njf", JBF245A, 10), ("sydney", "njf", JSYD, 10), ("2n5460", "pjf", J2N5460, -10), ("j176", "pjf", JJ176, -10)]:
+        vg = (-5, 0.5) if ty == "njf" else (-0.5, 5)
+        write(
+            f"jfet_{key}_transfer",
+            f"JFET {key.upper()} transfer",
+            f"{key.upper()} card: Vds = {vds} V through 10 Ohm, Vgs swept {vg[0]}..{vg[1]} V (into gate conduction).",
+            [("VD", "vdc", ["DD", "0"], {"v": vds}), ("RD", "res", ["DD", "D"], {"r": 10}), ("VG", "vdc", ["G", "0"], {"v": 0}), ("J1", ty, ["D", "G", "0"], card)],
+            [op(), dc("VG", vg[0], vg[1], 0.025)],
+        )
+        write(
+            f"jfet_{key}_output",
+            f"JFET {key.upper()} output",
+            f"{key.upper()} card: Vgs = 0, Vds swept through 10 Ohm across both polarities (linear, saturation, inverse mode).",
+            [("VD", "vdc", ["DD", "0"], {"v": vds / 2}), ("RD", "res", ["DD", "D"], {"r": 10}), ("J1", ty, ["D", "0", "0"], card)],
+            [op(), dc("VD", -abs(vds) / 2, abs(vds), 0.05) if ty == "njf" else dc("VD", -abs(vds), abs(vds) / 2, 0.05)],
+        )
+    # source follower / common source with AC and transient
+    for key, card in [("2n5457", J2N5457), ("j310", JJ310), ("sydney", JSYD)]:
+        write(
+            f"jfet_{key}_cs",
+            f"JFET {key.upper()} amplifier",
+            f"{key.upper()} card: self-biased common source (Rs 1 kOhm bypassed, Rd 4.7 kOhm to 15 V), 10 mV 10 kHz input; AC to 1 GHz and transient.",
+            [
+                ("VDD", "vdc", ["VDD", "0"], {"v": 15}),
+                ("V1", "vsin", ["IN", "0"], {"amp": 0.01, "freq": 1e4, "phase": 90}),
+                ("RG", "res", ["IN", "G"], {"r": 1e3}),
+                ("RGG", "res", ["G", "0"], {"r": 1e6}),
+                ("RD", "res", ["VDD", "D"], {"r": 4700}),
+                ("J1", "njf", ["D", "G", "S"], card),
+                ("RS", "res", ["S", "0"], {"r": 1000}),
+                ("CS", "cap", ["S", "0"], {"c": 1e-5}),
+            ],
+            [op(), ac("V1", 10, 1e9, 10), tran(3e-4, 2e-7)],
+        )
+    write(
+        "jfet_switch",
+        "JFET analog switch",
+        "J176 (pjf) and J310 (njf) cards switched by 0/-10 V and 0/+10 V gate pulses: gate charge CGS/CGD and gate conduction.",
+        [
+            ("VIN", "vdc", ["VIN", "0"], {"v": 1}),
+            ("VGN", "vpulse", ["GN", "0"], {"v1": -10, "v2": 0.5, "delay": 1e-7, "rise": 1e-8, "fall": 1e-8, "width": 1e-6, "period": 2e-6}),
+            ("RGN", "res", ["GN", "G1"], {"r": 1e3}),
+            ("J1", "njf", ["VIN", "G1", "O1"], JJ310),
+            ("RL1", "res", ["O1", "0"], {"r": 1e3}),
+            ("VGP", "vpulse", ["GP", "0"], {"v1": 10, "v2": -0.5, "delay": 1e-7, "rise": 1e-8, "fall": 1e-8, "width": 1e-6, "period": 2e-6}),
+            ("RGP", "res", ["GP", "G2"], {"r": 1e3}),
+            ("J2", "pjf", ["VIN", "G2", "O2"], JJ176),
+            ("RL2", "res", ["O2", "0"], {"r": 1e3}),
+        ],
+        [op(), tran(3e-6, 2e-9)],
+    )
+    for tdeg in (-40, 100):
+        write(
+            f"jfet_temp_{'m' if tdeg < 0 else ''}{abs(tdeg)}",
+            f"JFETs at {tdeg} C",
+            f"2N5457 (VTOTC, BETATCE, XTI), synthetic Sydney card (TCV, BEX, B) and 2N5460 at TEMP = {tdeg} C; Vgs swept.",
+            [
+                ("VD", "vdc", ["DD", "0"], {"v": 10}),
+                ("VG", "vdc", ["G", "0"], {"v": -1}),
+                ("R1", "res", ["DD", "D1"], {"r": 100}),
+                ("J1", "njf", ["D1", "G", "0"], dict(J2N5457, temp=tdeg)),
+                ("R2", "res", ["DD", "D2"], {"r": 100}),
+                ("J2", "njf", ["D2", "G", "0"], dict(JSYD, temp=tdeg, tnom=40)),
+                ("VDP", "vdc", ["DP", "0"], {"v": -10}),
+                ("R3", "res", ["DP", "D3"], {"r": 100}),
+                ("VGP", "vdc", ["GP", "0"], {"v": 1}),
+                ("J3", "pjf", ["D3", "GP", "0"], dict(J2N5460, temp=tdeg)),
+            ],
+            [op(), dc("VG", -4, 0.5, 0.02)],
+        )
+
+
 if __name__ == "__main__":
     diode_set()
     bjt_set()
     mos_set()
     vdmos_set()
+    jfet_set()
