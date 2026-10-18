@@ -8,7 +8,9 @@
     "build": "tsc --noEmit && vite build",
     "preview": "vite preview --port 4173",
     "typecheck": "tsc --noEmit",
-    "tauri": "tauri"
+    "tauri": "tauri",
+    "predev": "node ../scripts/ensure-wasm.mjs",
+    "prebuild": "node ../scripts/ensure-wasm.mjs"
   },
   "dependencies": {
     "@preact/signals": "^2.11.3",
