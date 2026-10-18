@@ -14,6 +14,8 @@ import * as C from '../state/circuit';
 import * as S from '../state/sim';
 import * as U from '../state/ui';
 import * as D from './desktop';
+import { flatten, hasSheets, withAuxLabels } from '../editor/flatten';
+import './desktop-shell'; // recent files, Explorer opens, close prompt, About versions (desktop)
 import type { Pt } from '../engine/types';
 
 type Json = any;
@@ -117,7 +119,7 @@ const num = (v: any, d?: number): number | undefined => {
 };
 
 async function runAnalysis(analysis: string, p: Json): Promise<Json> {
-  const json = C.serialize();
+  const json = JSON.stringify(engineInputDoc());
   if (D.isDesktop()) {
     try { return await D.simulate(json, analysis, p); } catch (diags: any) { throw new RpcError(E_TOOL, diags?.[0] ? `${diags[0].message} ${diags[0].fix}` : String(diags), { diags }); }
   }
@@ -157,6 +159,8 @@ function measure(r: Json, names?: string[]) {
     }
   } else if (Array.isArray(r?.net_names)) {
     r.net_names.forEach((n: string, i: number) => { out[`V(${n})`] = r.node_v[i]; });
+  } else if (Array.isArray(r?.rows)) {
+    for (const x of r.rows) if (!want || want.includes(String(x.name).toLowerCase())) out[x.name] = x.value;
   }
   return out;
 }
@@ -171,11 +175,22 @@ function liveProbes(): Record<string, number> {
   return out;
 }
 
-function screenshot(): Json {
-  const canvases = Array.from(document.querySelectorAll('canvas')) as HTMLCanvasElement[];
-  if (!canvases.length) throw new RpcError(E_TOOL, 'No schematic canvas is on screen to capture; switch to the schematic or split view.');
-  const c = canvases.reduce((a, b) => (b.width * b.height > a.width * a.height ? b : a));
-  return { png: c.toDataURL('image/png'), width: c.width, height: c.height, source: 'canvas' };
+async function screenshot(p: Json = {}): Promise<Json> {
+  // the schematic canvas the user looks at (editor canvas first, never the minimap / plots)
+  const canvases = (Array.from(document.querySelectorAll('.bs-editor > canvas, .bs-editor canvas')) as HTMLCanvasElement[])
+    .filter(c => !c.closest('.bs-minimap') && c.width >= 64 && c.height >= 64);
+  if (canvases.length && p.source !== 'export') {
+    const c = canvases.reduce((a, b) => (b.width * b.height > a.width * a.height ? b : a));
+    return { png: c.toDataURL('image/png'), width: c.width, height: c.height, source: 'canvas (the user\'s view)' };
+  }
+  // the editor is hidden (analysis view, minimised window): render the whole sheet as the PNG export does
+  try {
+    const { exportPngDataUrl } = await import('../editor/export');
+    const png = await exportPngDataUrl(1);
+    return { png, source: 'export (whole sheet; the schematic canvas is not visible)' };
+  } catch (e: any) {
+    throw new RpcError(E_TOOL, `No schematic is on screen to capture and the export failed (${e?.message || e}); switch to the schematic or split view.`);
+  }
 }
 
 /* ------------------------------------------------------------ methods */
@@ -318,8 +333,148 @@ const methods: Record<string, (p: Json, author: string) => Json | Promise<Json>>
     return { name: s.name, f: pick.map(i => x[i]), magDb: pick.map(i => s.mag_db[i]), phaseDeg: pick.map(i => s.phase_deg[i]) };
   },
   get_diags: () => ({ diags: S.diags.peek() }),
-  screenshot: () => screenshot(),
+  screenshot: p => screenshot(p),
+
+  /* ---------------- custom symbols and parts (AG12 ops, docs/SYMBOL_FORMAT.md, docs/BSPART.md) */
+  create_symbol: (p, a) => applyAs([{ op: 'create_symbol', symbol: need(p.symbol, 'symbol'), replace: !!p.replace }], a),
+  create_part(p, a) {
+    if (p.bspart !== undefined) return applyAs([{ op: 'create_part', bspart: p.bspart, replace: !!p.replace }], a);
+    // legacy {path, part}: the hub writes the file itself
+    throw new RpcError(E_METHOD, 'create_part with {path, part} is answered by the server.');
+  },
+  place_part: (p, a) => applyAs([{ op: 'place_part', partRef: String(need(p.partRef ?? p.ref, 'partRef')), at: p.at, rot: p.rot, mirror: p.mirror, id: p.id, p: p.p }], a),
+  'parts.list': p => partsList(p),
+  parts_list: p => partsList(p),
+  'parts.get': p => partsGet(p),
+  parts_get: p => partsGet(p),
+  'symbols.list': p => symbolsList(p),
+  symbols_list: p => symbolsList(p),
+  get_engine_input: () => ({ path: C.filePath.peek(), doc: engineInputDoc() }),
+
+  /* ---------------- examples, import, analyses, report, verification */
+  async open_example(p, author) {
+    const want = String(need(p.path ?? p.name, 'path or name')).toLowerCase();
+    const list: { path: string; name: string }[] = D.isDesktop() ? await D.listExamples() : (await import('../panels/examples/data')).examples.peek();
+    const e = list.find(x => x.path.toLowerCase() === want) || list.find(x => x.path.replace(/\\/g, '/').toLowerCase().endsWith('/' + want.replace(/\\/g, '/')))
+      || list.find(x => x.name.toLowerCase() === want) || list.find(x => x.path.toLowerCase().endsWith('/' + want + '.bsc'));
+    if (!e) throw new RpcError(E_TOOL, `No example "${p.path ?? p.name}". Call list_examples for the names and paths (${list.length} examples).`);
+    if (D.isDesktop()) return methods.open_circuit({ path: e.path }, author);
+    const d = await import('../panels/examples/data');
+    await d.openExample(e as any, true);
+    presence(author, `Opened example ${e.name}`);
+    return methods.get_circuit({}, author);
+  },
+  async import_file(p, author) {
+    const { importFile } = await import('../import/index');
+    const opts = { flat: !!p.flat, addSupplies: p.addSupplies !== false };
+    let src: any;
+    if (p.path) {
+      if (!D.isDesktop()) throw new RpcError(E_TOOL, 'import_file with a path needs the desktop app; in the browser pass name + base64 (the file bytes).');
+      src = { name: String(p.path).split(/[\\/]/).pop(), path: String(p.path), bytes: [] };
+    } else if (p.name && (p.base64 || p.text)) {
+      const bytes = p.base64 ? Uint8Array.from(atob(String(p.base64)), c => c.charCodeAt(0)) : new TextEncoder().encode(String(p.text));
+      src = { name: String(p.name), bytes };
+    } else throw new RpcError(E_PARAMS, 'import_file needs path (a .kicad_sch / .kicad_pro / .zip / .epro file) or name + base64 / text.');
+    let r;
+    try { r = await importFile(src, opts); } catch (e: any) { throw new RpcError(E_TOOL, e?.message || String(e), { diags: e?.diags }); }
+    if (p.open !== false) {
+      if (!C.openDoc(r.doc, null, author)) throw new RpcError(E_TOOL, C.docDiags.peek().slice(-1)[0]?.message || 'The imported circuit could not be opened.');
+      fn(C, 'viewFit')?.();
+      presence(author, `Imported ${src.name}`);
+    }
+    return { opened: p.open !== false, name: r.name, report: r.report, diags: r.diags, counts: { parts: r.doc?.parts?.length ?? 0, wires: r.doc?.wires?.length ?? 0 } };
+  },
+  async run_analysis(p, author) {
+    const analysis = String(p.analysis || 'tran').toLowerCase();
+    if (!['op', 'tran', 'ac', 'dc'].includes(analysis)) throw new RpcError(E_PARAMS, `Unknown analysis "${analysis}". Use op, tran, ac or dc.`);
+    presence(author, `Running ${analysis} in the Analysis view`);
+    const A = await import('../panels/analysis/state');
+    const { runAnalysis: shellRun } = await import('../shell/adapters');
+    const kind = analysis as 'op' | 'tran' | 'ac' | 'dc';
+    const cur = { ...A.analysisParams.peek()[kind] };
+    for (const [k, v] of Object.entries(withoutAuthor(p))) if (k !== 'analysis' && v !== undefined && v !== null) cur[k === 'ptsPerDec' ? 'ppd' : k] = String(v);
+    A.analysisParams.value = { ...A.analysisParams.peek(), [kind]: cur };
+    A.analysisKind.value = kind;
+    if (U.viewMode.peek() === 'schematic' && following()) U.viewMode.value = 'split';
+    A.analysisBusy.value = true;
+    let r: any;
+    try { r = await shellRun(kind, cur, A.analysisParams.peek().tran, A.extraProbes.peek()); }
+    catch (e: any) { throw new RpcError(E_TOOL, `${analysis} failed: ${e?.message || e}`, { diags: C.docDiags.peek().filter(d => d.source === 'native' || d.source === 'wasm-analysis') }); }
+    finally { A.analysisBusy.value = false; }
+    A.analysisResult.value = r;
+    const result = shellToEngine(analysis, r);
+    lastSimulation.value = { analysis, result, author, time: Date.now() };
+    return { analysis, shown: true, elapsedMs: Math.round(r.elapsedMs ?? 0), synthetic: !!r.synthetic, signals: (result.series || []).map((s: any) => s.name), points: (result.t || result.f || []).length, measurements: measure(result) };
+  },
+  async get_report(p, author) {
+    if (!D.isDesktop()) throw new RpcError(E_TOOL, 'get_report runs bs-verify natively: use the desktop app, or `bspice mcp` (it builds the report itself), or `bspice report <file.bsc>`.');
+    const { invoke } = await import('@tauri-apps/api/core');
+    const html = await invoke<string>('report', { json: JSON.stringify(engineInputDoc()), path: C.filePath.peek() ?? undefined, out: p.out ?? undefined, fftProbe: p.fftProbe ?? undefined }).catch((e: any) => { throw new RpcError(E_TOOL, String(e)); });
+    presence(author, 'Generated the circuit report');
+    return { out: p.out ?? null, bytes: html.length, text: htmlText(html, Number(p.maxChars) || 12000), ...(p.html ? { html } : {}) };
+  },
+  async verify_circuit(_p, author) {
+    if (!D.isDesktop()) throw new RpcError(E_TOOL, 'verify_circuit compares against ngspice natively: use the desktop app, `bspice mcp`, or `bspice verify <file.bsc>`.');
+    const { invoke } = await import('@tauri-apps/api/core');
+    presence(author, 'Verifying against ngspice');
+    return invoke('verify_circuit', { json: JSON.stringify(engineInputDoc()), path: C.filePath.peek() ?? undefined }).catch((e: any) => { throw new RpcError(E_TOOL, String(e)); });
+  },
 };
+
+/* ------------------------------------------------------------ library and engine-input helpers */
+/** The document the engines run: the root, flattened when it has sheets, extra package pins of custom symbols tied by labels. */
+export function engineInputDoc(): any {
+  const r = C.root.peek();
+  return hasSheets(r) ? flatten(r).doc : withAuxLabels(r);
+}
+
+async function userLib() { return import('../editor/userlib'); }
+function itemSummary(it: any) {
+  return { id: it.id, kind: it.kind, source: it.source, file: it.file, name: it.name, description: it.description, type: it.type, variant: it.variant, symbol: it.symbol, error: it.error };
+}
+async function partsList(p: Json) {
+  const L = await userLib();
+  if (!L.userLibReady.peek()) await L.loadUserLibrary();
+  const q = String(p.query || '').toLowerCase();
+  const kind = p.kind === 'symbol' ? 'symbol' : p.kind === 'all' ? null : 'part';
+  const items = L.userParts.peek().filter(it => (!kind || it.kind === kind) && (!p.source || it.source === p.source)
+    && (!q || [it.name, it.file, it.description, it.type].some(s => String(s || '').toLowerCase().includes(q))));
+  return { location: L.userLibLocation.peek(), parts: items.map(itemSummary), docParts: Object.keys((C.root.peek() as any).partDefs || {}) };
+}
+async function partsGet(p: Json) {
+  const L = await userLib();
+  if (!L.userLibReady.peek()) await L.loadUserLibrary();
+  const ref = String(need(p.id ?? p.ref ?? p.partRef, 'id'));
+  const it = L.userParts.peek().find(x => x.id === ref || x.file === ref) || L.findUserPart(ref);
+  if (it) return { ...itemSummary(it), data: it.data };
+  const def = Object.entries((C.root.peek() as any).partDefs || {}).find(([k]) => k.toLowerCase() === ref.toLowerCase());
+  if (def) return { id: 'doc:' + def[0], kind: 'part', source: 'document', name: def[0], data: def[1] };
+  throw new RpcError(E_TOOL, `No part "${ref}" in the user library, parts/library or this document. Call parts.list to see the ids.`);
+}
+async function symbolsList(p: Json) {
+  const L = await userLib();
+  if (!L.userLibReady.peek()) await L.loadUserLibrary();
+  const docSyms = Object.values((C.root.peek() as any).symbols || {}).map((s: any) => ({ id: s.id, name: s.name, pins: (s.pins || []).length, source: 'document' }));
+  const lib = L.userParts.peek().filter(it => it.symbol).map(it => ({ id: it.symbol, name: it.kind === 'symbol' ? it.name : `${it.name} (part symbol)`, file: it.file, source: it.source, error: it.error }));
+  const out: Json = { symbols: [...docSyms, ...lib] };
+  if (p.builtin) out.builtin = (await import('../editor/symbols/index')).allSymbols();
+  return out;
+}
+
+/** shell AnalysisResult -> the engine result shape (`t`/`f` + `series`) used by measure / get_waveform. */
+function shellToEngine(analysis: string, r: any): Json {
+  if (r?.kind === 'op') return { analysis, rows: r.op.rows };
+  if (r?.kind === 'ac') return { analysis, f: Array.from(r.bode.f), series: r.bode.series.map((s: any) => ({ name: s.name, mag_db: Array.from(s.magDb), phase_deg: Array.from(s.phaseDeg) })) };
+  return { analysis, t: Array.from(r.waves.t), series: r.waves.series.map((s: any) => ({ name: s.name, unit: s.unit, values: Array.from(s.values) })) };
+}
+
+/** Readable text of an HTML report (styles, scripts and embedded images dropped), at most `max` chars. */
+function htmlText(html: string, max: number): string {
+  const t = html.replace(/<(style|script)[\s\S]*?<\/\1>/gi, ' ').replace(/<svg[\s\S]*?<\/svg>/gi, ' [schematic] ').replace(/<img[^>]*>/gi, ' [image] ')
+    .replace(/<\/(p|h\d|tr|li|div)>/gi, '\n').replace(/<br\s*\/?>/gi, '\n').replace(/<[^>]+>/g, ' ').replace(/&nbsp;/g, ' ').replace(/&amp;/g, '&').replace(/&lt;/g, '<').replace(/&gt;/g, '>').replace(/&#39;/g, "'").replace(/&quot;/g, '"')
+    .replace(/[ \t]+/g, ' ').replace(/\n\s*/g, '\n').trim();
+  return t.length > max ? t.slice(0, max) + ' …(truncated)' : t;
+}
 
 async function handle(req: AgentRequest): Promise<{ result?: Json; error?: Json }> {
   const m = methods[req.method];
@@ -327,7 +482,7 @@ async function handle(req: AgentRequest): Promise<{ result?: Json; error?: Json 
   if (!m) return { error: { code: E_METHOD, message: `The window does not implement ${req.method}.` } };
   // The user pressed Take over: refuse AI requests until the block expires (read-only queries still answer).
   const blocked = (U as any).isAIBlocked?.() as boolean | undefined;
-  const readOnly = /^(get_|list_|screenshot)/.test(req.method);
+  const readOnly = /^(get_|list_|screenshot|parts[._]|symbols[._])/.test(req.method);
   if (blocked && !readOnly) {
     const until = Number((U as any).aiBlockedUntil?.peek?.() || 0);
     const secs = Math.max(1, Math.ceil((until - Date.now()) / 1000));

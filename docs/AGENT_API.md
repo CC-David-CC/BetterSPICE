@@ -63,6 +63,10 @@ Only 127.0.0.1 is bound. Browser pages from non-local origins are refused.
 | `label` | `name, at` | Net label: same name = same net. |
 | `probe` | `probe: {label, kind: 'v'\|'i'\|'vd', at? \| part?}` | Scope probe. |
 | `doc` | `key, value` | `name`, `description`, `category`, `sim.<key>`. |
+| `create_symbol` | `symbol: {id, name?, body, pins: [{name, number, at, side, role}], graphics?, variants?}, replace?` | Store a custom symbol in the document (`symbols`) and the user library (docs/SYMBOL_FORMAT.md). Validation errors name the pin and field. |
+| `create_part` | `bspart: {...}, replace?` | Store a part definition (docs/BSPART.md, optional `symbol` section) in the document (`partDefs`, by MPN) and the user library. |
+| `place_part` | `partRef, at, rot?, mirror?, id?, p?` | Place a part from the document, the user library or `parts/library` (MPN or file name); its definition and symbol are embedded in the document. `rot`: quarter turns or 90/180/270. |
+| `add` with a custom symbol | `part: {type, symbol: "<symbol id>", symPins: ["1", ["2","6"], ...], symVariant?, at, rot?}` | Plain add drawn with a custom symbol: `symPins[i]` = the symbol pin number(s) of device pin `i` (a list ties several package pins, e.g. two GND pins, to one device pin). |
 
 Every op carries its author: `user` or `ai:<name>`. The server sets it from the connection; agents do not need to send it.
 
@@ -100,12 +104,27 @@ Requests are JSON-RPC 2.0. Params are objects. MCP tools have the same names and
 | `get_waveform` | `{name, maxPoints? (500), from?, to?}` | tran/dc `{name, unit, x, y}`, ac `{name, f, magDb, phaseDeg}` |
 | `get_diags` | | `{diags: Diag[]}` (code, message, fix, parts, at, time) |
 | `screenshot` | | `{png: <data URL or base64>, width, height, source}` |
-| `list_parts` | `{query?}` | `{parts: [{path, mpn, manufacturer, kind, description}]}` |
-| `create_part` | `{path, part}` | `{written, diags}` |
+| `list_parts` | `{query?}` | `{parts: [{path, mpn, manufacturer, kind, description}]}` (the repo `parts/` tree) |
+| `create_symbol` | `{symbol, replace?}` | as `apply` (the `create_symbol` op) |
+| `create_part` | `{bspart, replace?}` (op) or legacy `{path, part}` (writes the file) | as `apply` / `{written, diags}` |
+| `place_part` | `{partRef, at, rot?, mirror?, id?, p?}` | as `apply` |
+| `parts.list` (MCP `parts_list`) | `{query?, kind?: part\|symbol\|all, source?: user\|library}` | `{location, parts: [{id, kind, source, file, name, description, type, variant, symbol, error?}], docParts}`; ids `user:<file>` / `lib:<file>` |
+| `parts.get` (MCP `parts_get`) | `{id}` (id, file name or MPN) | the item plus `data` (the .bspart / .bssym) |
+| `symbols.list` (MCP `symbols_list`) | `{builtin?}` | `{symbols: [{id, name, source, file?}], builtin?: [{type, variant, name}]}` |
 | `list_examples` | | `[{path, file, name, category, description}]` |
+| `open_example` | `{path}` or `{name}` (path, file name or title) | as `get_circuit` |
+| `import_file` | `{path}` or `{name, base64}`; `flat?`, `addSupplies?` (true), `open?` (true) | `{opened, name, report: {matched, unmatched, warnings, ...}, diags, counts}`: KiCad / EasyEDA Pro via bs-import |
+| `run_analysis` | as `simulate`, plus `out` (AC output net) | runs in the Analysis view the user sees (switches to split view when Follow AI is on); `{analysis, shown, elapsedMs, signals, points, measurements}`; `get_waveform` reads it |
+| `get_report` | `{out?, fftProbe?, maxChars? (12000), html?}` | `{out, bytes, text}`: the self-contained HTML report (`bspice report`), written to `out` (MCP default: next to the circuit or the temp folder), `text` = its readable content |
+| `verify_circuit` | | bs-verify result: `{name, devices, analyses: [{kind, pass, signals: [{name, max_abs, tol, pass, detail}]}], pass, skipped?, error?, spec}` (bs-engine vs ngspice; `.verify.json` next to the file, else automatic settings) |
+| `get_engine_input` | | `{path, doc}`: the document the engines run (root flattened, tied package pins as labels) |
 | `get_events` (MCP only) | | events received since the last call |
 
-View methods (`select`, `view_*`, `open_panel`, `set_mode`, `show_trace`, `annotate`, `run_live`, `pause`) need a window; headless MCP explains that in the error. `list_examples`, `list_parts`, `create_part` and (with `json`) `validate` / `simulate` are answered by the server itself when no window is connected.
+View methods (`select`, `view_*`, `open_panel`, `set_mode`, `show_trace`, `annotate`, `run_live`, `pause`) and `place_part` (the symbol geometry lives in the editor) need a window; headless MCP explains that in the error. Headless MCP implements `create_symbol` / `create_part` (document + user library files), `parts_*`, `symbols_list`, `open_example`, `import_file`, `run_analysis` (= `simulate`). `get_report` and `verify_circuit` are always computed by the MCP server itself (bs-verify + ngspice), on the app's `get_engine_input` document when a window is connected; through the raw control API they need the desktop app.
+
+Parts and symbols an agent creates land in the user library: desktop `%APPDATA%\BetterSPICE\parts\` (`.bspart` / `.bssym` files, also written by headless MCP), browser IndexedDB `betterspice-parts`.
+
+End-to-end check: `node scripts/mcp-e2e.mjs [--port 47800] [--headless]` creates a symbol and a part, places and wires it, runs it, reads measurements, takes a screenshot (saved to `target/mcp-e2e/`), builds the report and verifies. `list_examples`, `list_parts`, `create_part` and (with `json`) `validate` / `simulate` are answered by the server itself when no window is connected.
 
 ## Events
 

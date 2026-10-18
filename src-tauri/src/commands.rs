@@ -40,6 +40,7 @@ pub async fn open_file(app: tauri::AppHandle, title: Option<String>, filters: Op
         .map_err(|e| format!("The chosen file is not a local path ({e}); pick a file on a local or mapped drive."))?;
     let text = std::fs::read_to_string(&path)
         .map_err(|e| format!("Cannot read {}: {e}. Check the file exists and is not locked by another program.", path.display()))?;
+    crate::desktop::note_recent(&app, &path);
     Ok(Some(OpenedFile { path: norm(&path), text }))
 }
 
@@ -71,6 +72,9 @@ pub async fn save_file(
     crate::watcher::note_own_write(&app, &target, &text);
     std::fs::write(&target, text)
         .map_err(|e| format!("Cannot write {}: {e}. Check the folder exists and you have write permission.", target.display()))?;
+    if target.extension().map(|e| e == "bsc").unwrap_or(false) {
+        crate::desktop::note_recent(&app, &target);
+    }
     Ok(Some(norm(&target)))
 }
 
@@ -94,15 +98,38 @@ pub async fn write_text(app: tauri::AppHandle, path: String, text: String) -> Re
     std::fs::write(&p, text).map_err(|e| format!("Cannot write {path}: {e}. Check you have write permission and the file is not open read-only."))
 }
 
-/// Run `bs-engine` analysis `analysis` (`op` | `tran` | `ac` | `dc`) on a worker thread.
+/// Run analysis `analysis` (`op` | `tran` | `ac` | `dc`) on a worker thread.
+/// The circuit is `json` (text) or `doc` (the editor's engine-input document as an object: flattened, tied
+/// package pins as labels). Circuits with vendor / accurate-only models (`p.model` + `p.lib` | `p.modelId`,
+/// `subckt`) run in ngspice through the accurate deck (accurate.rs), other circuits in bs-engine; both return the
+/// engine's result shape. `path` (the circuit file) resolves relative model files and sheet files.
 /// Rejects with an array of Diags (JSON objects) so the Diagnostics panel can show them.
 #[tauri::command]
-pub async fn simulate(json: String, analysis: String, params: Option<Value>) -> Result<Value, Value> {
+pub async fn simulate(json: Option<String>, doc: Option<Value>, analysis: String, params: Option<Value>, path: Option<String>) -> Result<Value, Value> {
     let params = params.unwrap_or(Value::Null);
-    let res = tauri::async_runtime::spawn_blocking(move || bs_cli::sim::simulate(&json, &analysis, &params)).await;
+    let json = match (json, doc) {
+        (Some(j), _) => j,
+        (None, Some(d)) => d.to_string(),
+        (None, None) => {
+            return Err(serde_json::to_value(vec![bs_cli::diag::DiagJson::error(
+                "E_PARAM",
+                "simulate needs the circuit: pass json (the .bsc text) or doc (the document object).",
+                "Call simulate({ json, analysis, params }).",
+            )])
+            .unwrap_or(Value::Null))
+        }
+    };
+    let res = tauri::async_runtime::spawn_blocking(move || {
+        let file = path.as_deref().map(std::path::Path::new);
+        if crate::accurate::needed(&json) {
+            let base = file.and_then(|p| p.parent()).map(|p| p.to_path_buf()).unwrap_or_else(|| std::env::current_dir().unwrap_or_default());
+            return crate::accurate::simulate(&json, &analysis, &params, &base);
+        }
+        bs_cli::sim::simulate_in(&json, file, &analysis, &params).map_err(|d| serde_json::to_value(d).unwrap_or(Value::Null))
+    })
+    .await;
     match res {
-        Ok(Ok(v)) => Ok(v),
-        Ok(Err(diags)) => Err(serde_json::to_value(diags).unwrap_or(Value::Null)),
+        Ok(r) => r,
         Err(e) => Err(serde_json::to_value(vec![bs_cli::diag::DiagJson::error(
             "E_INTERNAL",
             format!("The simulation worker thread crashed: {e}."),
@@ -172,4 +199,13 @@ pub async fn remove_file(path: String) -> Result<(), String> {
         Err(e) if e.kind() == std::io::ErrorKind::NotFound => Ok(()),
         Err(e) => Err(format!("Cannot delete {path}: {e}. Close any program that has the file open and try again.")),
     }
+}
+
+/// `verify_circuit({ json, path? })`: the circuit in bs-engine and in ngspice, compared per analysis and signal
+/// (the `.verify.json` next to `path`, else automatic settings). Same result as the MCP tool.
+#[tauri::command]
+pub async fn verify_circuit(json: String, path: Option<String>) -> Result<Value, String> {
+    tauri::async_runtime::spawn_blocking(move || bs_cli::mcp::verify_doc(&json, path.as_deref().map(std::path::Path::new)))
+        .await
+        .map_err(|e| format!("The verification worker stopped unexpectedly: {e}."))
 }

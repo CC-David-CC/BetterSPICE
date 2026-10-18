@@ -69,13 +69,52 @@ pub fn tools() -> Vec<Value> {
         tool("get_diags", "Diagnostics (errors and warnings) for the open circuit, each with code, message, fix and the parts/points involved.", json!({}), &[]),
         tool("screenshot", "PNG of the schematic: the user's exact pixels when the app is running, else a headless render.", json!({}), &[]),
         tool("list_parts", "Parts in the library (.bspart): mpn, manufacturer, kind, description. Optional text query.", json!({"query": {"type": "string"}}), &[]),
-        tool("create_part", "Write a .bspart part file (`part` object, see docs/BSPART.md) to `path`.", json!({"path": {"type": "string"}, "part": {"type": "object"}}), &["path", "part"]),
+        tool(
+            "create_part",
+            "Define a custom part. `bspart` (docs/BSPART.md, may carry a `symbol` section): stored in the document (partDefs) and saved to the user parts library (%APPDATA%/BetterSPICE/parts), ready for place_part. Legacy form: `path` + `part` writes a .bspart file.",
+            json!({"bspart": {"type": "object"}, "replace": {"type": "boolean"}, "path": {"type": "string"}, "part": {"type": "object"}}),
+            &[],
+        ),
+        tool(
+            "create_symbol",
+            "Define a custom schematic symbol (docs/SYMBOL_FORMAT.md: id, pins [{name, number, at, side, role}], body, graphics). Stored in the document (symbols) and the user library. A part uses it with part.symbol + symPins, or through a bspart's symbol section.",
+            json!({"symbol": {"type": "object"}, "replace": {"type": "boolean"}}),
+            &["symbol"],
+        ),
+        tool(
+            "place_part",
+            "Place a library / user / document part by part number or file name (`partRef`) at grid point `at`; `rot` quarter turns (or 90/180/270), `mirror`, optional `id` and parameter overrides `p`. Its custom symbol and definition travel with the document. Needs the app (symbol geometry lives in the editor).",
+            json!({"partRef": {"type": "string"}, "at": pt_schema("grid point"), "rot": {"type": "integer"}, "mirror": {"type": "boolean"}, "id": {"type": "string"}, "p": {"type": "object"}}),
+            &["partRef"],
+        ),
+        tool("parts_list", "User parts library + parts/library (.bspart and .bssym): id, kind, source (user / library), file, name, type, symbol. `query` filters, `kind`: part (default), symbol or all.", json!({"query": {"type": "string"}, "kind": {"type": "string", "enum": ["part", "symbol", "all"]}, "source": {"type": "string", "enum": ["user", "library"]}}), &[]),
+        tool("parts_get", "One library item with its full .bspart / .bssym data, by id (user:<file>, lib:<file>), file name or part number.", json!({"id": {"type": "string"}}), &["id"]),
+        tool("symbols_list", "Custom symbols: in the open document, the user library and parts/library. `builtin: true` adds the built-in device symbols (app).", json!({"builtin": {"type": "boolean"}}), &[]),
         tool("list_examples", "Example circuits (path, name, category, description).", json!({}), &[]),
+        tool("open_example", "Open an example circuit by `path` (from list_examples), file name (rc_lowpass.bsc) or name.", json!({"path": {"type": "string"}, "name": {"type": "string"}}), &[]),
+        tool(
+            "import_file",
+            "Import a KiCad (.kicad_sch / .kicad_pro / .zip) or EasyEDA Pro (.epro) schematic and open it. `path` on disk (or `name` + `base64`). Returns the import report (matched / unmatched parts, warnings) and diags.",
+            json!({"path": {"type": "string"}, "name": {"type": "string"}, "base64": {"type": "string"}, "flat": {"type": "boolean"}, "addSupplies": {"type": "boolean"}, "open": {"type": "boolean"}}),
+            &[],
+        ),
+        tool(
+            "run_analysis",
+            "Run op / tran {stop, maxStep, start} / ac {source, fStart, fStop, ptsPerDec, out} / dc {source, start, stop, step} in the Analysis view the user sees (plots, cursors); returns measurements like simulate. Headless: same as simulate.",
+            json!({"analysis": {"type": "string", "enum": ["op", "tran", "ac", "dc"]}, "stop": {}, "maxStep": {}, "start": {}, "source": {"type": "string"}, "fStart": {}, "fStop": {}, "ptsPerDec": {}, "step": {}, "out": {"type": "string"}}),
+            &["analysis"],
+        ),
+        tool("get_report", "Build the circuit report (schematic, parts, op point, transient and AC measurements, FFT, verification class of every device) as self-contained HTML, written to `out` (default: next to the circuit, or the temp folder). Returns its path and the report as text.", json!({"out": {"type": "string"}, "fftProbe": {"type": "string"}, "maxChars": {"type": "integer"}}), &[]),
+        tool("verify_circuit", "Run the open circuit in BetterSPICE and in ngspice and compare (op, transient, AC; the .verify.json next to the file, else automatic settings). Per analysis and signal: error, tolerance, pass.", json!({}), &[]),
         tool("get_events", "Events since the last call (what the user did in the app: circuit.changed with ops, selection.changed, view.changed, sim.state, sim.diags). Empty in headless mode.", json!({}), &[]),
     ]
 }
 
-const APP_ONLY: &[&str] = &["select", "view_focus", "view_set", "open_panel", "set_mode", "show_trace", "annotate", "run_live", "pause"];
+const APP_ONLY: &[&str] = &["select", "view_focus", "view_set", "open_panel", "set_mode", "show_trace", "annotate", "run_live", "pause", "place_part"];
+
+/// Tools the MCP server always computes itself (bs-verify, ngspice), on the app's engine-input document when the
+/// app is connected so the result matches what the user sees.
+const LOCAL_WITH_DOC: &[&str] = &["get_report", "verify_circuit"];
 
 // ---------------------------------------------------------------- app connection
 
@@ -294,7 +333,15 @@ impl Headless {
             "simulate" => {
                 let analysis = s("analysis").unwrap_or_else(|| "op".into());
                 let d = self.doc_mut()?.to_string();
-                let r = crate::sim::simulate_in(&d, self.path.as_deref(), &analysis, a).map_err(diags_err)?;
+                let r = if accurate_needed(&d) {
+                    let base = self.path.as_ref().and_then(|p| p.parent()).map(|p| p.to_path_buf()).unwrap_or_else(|| std::env::current_dir().unwrap_or_default());
+                    accurate_simulate(&d, &analysis, a, &base).map_err(|e| {
+                        let first = e.get(0).map(|x| format!("{} {}", x["message"].as_str().unwrap_or(""), x["fix"].as_str().unwrap_or(""))).unwrap_or_else(|| "The accurate (ngspice) run failed.".into());
+                        hub::RpcError { code: -32010, message: first, data: Some(json!({ "diags": e })) }
+                    })?
+                } else {
+                    crate::sim::simulate_in(&d, self.path.as_deref(), &analysis, a).map_err(diags_err)?
+                };
                 let summary = sim_summary(&r);
                 self.last = Some(r);
                 Ok(summary)
@@ -317,6 +364,39 @@ impl Headless {
                 let png = crate::render::render_png(&d, &Default::default()).map_err(tool_err)?;
                 Ok(json!({"png": base64::engine::general_purpose::STANDARD.encode(png), "source": "headless render"}))
             }
+            "create_part" if a.get("bspart").is_some() => {
+                let bs = a["bspart"].clone();
+                let text = serde_json::to_string_pretty(&bs).unwrap_or_default();
+                let diags = crate::parts_cmd::validate_text(&text);
+                if diags.iter().any(|d| d.is_error()) {
+                    return Err(diags_err(diags));
+                }
+                let mpn = bs.pointer("/identity/mpn").and_then(|v| v.as_str()).ok_or_else(|| tool_err("create_part: bspart.identity.mpn is missing; every part needs its part number."))?.to_string();
+                let replace = a.get("replace").and_then(|v| v.as_bool()).unwrap_or(false);
+                let d = self.doc_mut()?;
+                if !d["partDefs"].is_object() {
+                    d["partDefs"] = json!({});
+                }
+                if let Some(cur) = d["partDefs"].get(&mpn) {
+                    if !replace && cur != &bs {
+                        return Err(tool_err(format!("create_part: part \"{mpn}\" already exists in this document with different data; pass \"replace\": true to overwrite it.")));
+                    }
+                }
+                d["partDefs"][&mpn] = bs.clone();
+                if let Some(sym) = bs.get("symbol").filter(|v| v.is_object()) {
+                    if let Some(id) = sym.get("id").and_then(|v| v.as_str()) {
+                        if !d["symbols"].is_object() {
+                            d["symbols"] = json!({});
+                        }
+                        let mut sv = sym.clone();
+                        sv["bssym"] = json!(1);
+                        d["symbols"][id] = sv;
+                    }
+                }
+                let file = save_user_file(&format!("{}.bspart", slug(&mpn)), &(text + "\n"))?;
+                let saved = self.persist()?;
+                Ok(json!({"applied": true, "summary": format!("Part {mpn}"), "userLibrary": file, "savedTo": saved, "diags": diags}))
+            }
             "list_parts" => {
                 let dir = crate::parts_cmd::find_parts_dir().ok_or_else(|| tool_err("No parts/ folder found above the working directory; set BSPICE_PARTS."))?;
                 Ok(json!({"parts": crate::parts_cmd::list(&dir, s("query").as_deref())}))
@@ -332,6 +412,124 @@ impl Headless {
                 std::fs::write(&p, &text).map_err(|e| tool_err(format!("Cannot write {p}: {e}.")))?;
                 Ok(json!({"written": p, "diags": diags}))
             }
+            "create_symbol" => {
+                let sym = a.get("symbol").filter(|v| v.is_object()).cloned().ok_or_else(|| tool_err("create_symbol needs `symbol`: an object with id, pins and body (docs/SYMBOL_FORMAT.md)."))?;
+                let id = check_symbol(&sym)?;
+                let replace = a.get("replace").and_then(|v| v.as_bool()).unwrap_or(false);
+                let mut sv = sym.clone();
+                sv["bssym"] = json!(1);
+                let d = self.doc_mut()?;
+                if !d["symbols"].is_object() {
+                    d["symbols"] = json!({});
+                }
+                if let Some(cur) = d["symbols"].get(&id) {
+                    if !replace && cur != &sv {
+                        return Err(tool_err(format!("create_symbol: symbol \"{id}\" already exists in this document with a different drawing; pass \"replace\": true to overwrite it.")));
+                    }
+                }
+                d["symbols"][&id] = sv.clone();
+                let file = save_user_file(&format!("{}.bssym", slug(&id)), &(serde_json::to_string_pretty(&sv).unwrap_or_default() + "\n"))?;
+                let saved = self.persist()?;
+                let n = sym["pins"].as_array().map(|p| p.len()).unwrap_or(0);
+                Ok(json!({"applied": true, "summary": format!("Symbol {id} ({n} pins)"), "userLibrary": file, "savedTo": saved}))
+            }
+            "parts_list" => {
+                let doc_parts: Vec<String> = self.doc.as_ref().and_then(|d| d["partDefs"].as_object()).map(|o| o.keys().cloned().collect()).unwrap_or_default();
+                Ok(json!({
+                    "location": user_parts_dir().map(|p| p.to_string_lossy().to_string()).ok(),
+                    "parts": library_items(s("kind").as_deref().unwrap_or("part"), s("query").as_deref(), s("source").as_deref(), false),
+                    "docParts": doc_parts,
+                }))
+            }
+            "parts_get" => {
+                let id = s("id").or(s("ref")).or(s("partRef")).ok_or_else(|| tool_err("parts_get needs `id` (from parts_list), a file name or a part number."))?;
+                let k = id.to_ascii_lowercase();
+                let k2 = k.trim_start_matches("user:").trim_start_matches("lib:").to_string();
+                let items = library_items("all", None, None, true);
+                let hit = items.iter().find(|it| it["id"].as_str().map(|x| x.eq_ignore_ascii_case(&id)).unwrap_or(false)).or_else(|| {
+                    items.iter().find(|it| {
+                        let f = it["file"].as_str().unwrap_or("").to_ascii_lowercase();
+                        f == k2 || f.rsplit_once('.').map(|(a, _)| a == k2).unwrap_or(false) || it["name"].as_str().map(|n| n.to_ascii_lowercase() == k2).unwrap_or(false)
+                    })
+                });
+                if let Some(h) = hit {
+                    return Ok(h.clone());
+                }
+                if let Some(def) = self.doc.as_ref().and_then(|d| d["partDefs"].as_object()).and_then(|o| o.iter().find(|(m, _)| m.eq_ignore_ascii_case(&k2))) {
+                    return Ok(json!({"id": format!("doc:{}", def.0), "kind": "part", "source": "document", "name": def.0, "data": def.1}));
+                }
+                Err(tool_err(format!("No part \"{id}\" in the user library, parts/library or this document. Call parts_list to see the ids.")))
+            }
+            "symbols_list" => {
+                let mut out: Vec<Value> = self
+                    .doc
+                    .as_ref()
+                    .and_then(|d| d["symbols"].as_object())
+                    .map(|o| o.values().map(|v| json!({"id": v["id"], "name": v["name"], "pins": v["pins"].as_array().map(|p| p.len()).unwrap_or(0), "source": "document"})).collect())
+                    .unwrap_or_default();
+                for it in library_items("all", None, None, false) {
+                    if it["symbol"].is_string() {
+                        out.push(json!({"id": it["symbol"], "name": it["name"], "file": it["file"], "source": it["source"]}));
+                    }
+                }
+                Ok(json!({"symbols": out}))
+            }
+            "open_example" => {
+                let want = s("path").or(s("name")).ok_or_else(|| tool_err("open_example needs `path` (from list_examples) or `name`."))?;
+                let dir = crate::examples::find_examples_dir().ok_or_else(|| tool_err("No examples folder found; set BSPICE_EXAMPLES to the folder holding the .bsc examples."))?;
+                let list = crate::examples::list_examples(&dir);
+                let w = want.replace('\\', "/").to_ascii_lowercase();
+                let norm = |p: &str| p.replace('\\', "/").to_ascii_lowercase();
+                let e = list
+                    .iter()
+                    .find(|e| norm(&e.path) == w)
+                    .or_else(|| list.iter().find(|e| norm(&e.path).ends_with(&format!("/{w}"))))
+                    .or_else(|| list.iter().find(|e| e.name.to_ascii_lowercase() == w || e.file.to_ascii_lowercase() == w || e.file.to_ascii_lowercase() == format!("{w}.bsc")))
+                    .ok_or_else(|| tool_err(format!("No example \"{want}\" among the {} in {}. Call list_examples for the names and paths.", list.len(), dir.display())))?;
+                let p = e.path.clone();
+                self.call("open_circuit", &json!({ "path": p }))
+            }
+            "import_file" => {
+                let o = bs_import::Options { add_supplies: a.get("addSupplies").and_then(|v| v.as_bool()).unwrap_or(true), flat: a.get("flat").and_then(|v| v.as_bool()).unwrap_or(false) };
+                let res = if let Some(p) = s("path") {
+                    let pb = PathBuf::from(&p);
+                    let data = std::fs::read(&pb).map_err(|e| tool_err(format!("Cannot read {p}: {e}. Pass an absolute path to a .kicad_sch, .kicad_pro, .zip or .epro file.")))?;
+                    let files = bs_import::DirFiles { root: pb.parent().map(|x| x.to_path_buf()).unwrap_or_default() };
+                    let nm = pb.file_name().map(|x| x.to_string_lossy().into_owned()).unwrap_or(p.clone());
+                    bs_import::import(&nm, &data, &files, &o)
+                } else if let (Some(n), Some(b)) = (s("name"), s("base64")) {
+                    let bytes = base64::engine::general_purpose::STANDARD.decode(b.trim()).map_err(|e| tool_err(format!("import_file: `base64` is not valid base64: {e}.")))?;
+                    bs_import::import(&n, &bytes, &bs_import::MemFiles::default(), &o)
+                } else {
+                    return Err(tool_err("import_file needs `path` (a .kicad_sch / .kicad_pro / .zip / .epro file) or `name` + `base64`."));
+                };
+                let r = res.map_err(|d| hub::RpcError { code: -32010, message: "The schematic could not be imported (see diags).".into(), data: Some(json!({ "diags": d })) })?;
+                let doc = serde_json::to_value(&r.doc).unwrap_or(Value::Null);
+                let counts = json!({"parts": doc["parts"].as_array().map(|x| x.len()).unwrap_or(0), "wires": doc["wires"].as_array().map(|x| x.len()).unwrap_or(0)});
+                let open = a.get("open").and_then(|v| v.as_bool()).unwrap_or(true);
+                if open {
+                    let mut d = doc.clone();
+                    crate::doc::normalize(&mut d).map_err(tool_err)?;
+                    self.doc = Some(d);
+                    self.path = None;
+                    self.last = None;
+                }
+                Ok(json!({"opened": open, "report": r.report, "diags": r.diags, "counts": counts, "mode": "headless"}))
+            }
+            "run_analysis" => self.call("simulate", a),
+            "get_engine_input" => {
+                let d = self.doc_mut()?.clone();
+                Ok(json!({"path": self.path.as_ref().map(|p| p.to_string_lossy().to_string()), "doc": d}))
+            }
+            "get_report" | "verify_circuit" => {
+                let d = self.doc_mut()?.to_string();
+                let p = self.path.clone();
+                if name == "get_report" {
+                    report_doc(&d, p.as_deref(), a).map_err(tool_err)
+                } else {
+                    Ok(verify_doc(&d, p.as_deref()))
+                }
+            }
             "list_examples" => hub::native("list_examples", a).unwrap(),
             "get_events" => Ok(json!({"events": [], "mode": "headless"})),
             n if APP_ONLY.contains(&n) => Err(tool_err(format!(
@@ -340,6 +538,323 @@ impl Headless {
             other => Err(hub::RpcError::new(hub::E_METHOD, format!("Unknown tool `{other}`."))),
         }
     }
+}
+
+// ---------------------------------------------------------------- user library, report, verification
+
+/// `%APPDATA%/BetterSPICE/parts` (the desktop app's user parts library), created on demand.
+pub fn user_parts_dir() -> Result<PathBuf, hub::RpcError> {
+    let d = hub::token_path().parent().map(|p| p.join("parts")).unwrap_or_else(|| std::env::temp_dir().join("BetterSPICE-parts"));
+    std::fs::create_dir_all(&d).map_err(|e| tool_err(format!("Cannot create the user parts folder {}: {e}. Check that %APPDATA% is writable.", d.display())))?;
+    Ok(d)
+}
+
+fn save_user_file(file: &str, text: &str) -> Result<String, hub::RpcError> {
+    let p = user_parts_dir()?.join(file);
+    std::fs::write(&p, text).map_err(|e| tool_err(format!("Cannot write {}: {e}.", p.display())))?;
+    Ok(p.to_string_lossy().to_string())
+}
+
+/// Same file-name rule as the editor (ui/src/editor/userlib.ts `slug`).
+fn slug(s: &str) -> String {
+    let mut out = String::new();
+    let mut dash = false;
+    for c in s.trim().to_lowercase().chars() {
+        if c.is_ascii_alphanumeric() || matches!(c, '.' | '+' | '_' | '-') {
+            out.push(c);
+            dash = false;
+        } else if !dash {
+            out.push('-');
+            dash = true;
+        }
+    }
+    let t = out.trim_matches('-').to_string();
+    if t.is_empty() {
+        "part".into()
+    } else {
+        t
+    }
+}
+
+/// Structural check of a symbol (the editor runs the full audit when it loads it). Returns its id.
+fn check_symbol(sym: &Value) -> Result<String, hub::RpcError> {
+    let id = sym
+        .get("id")
+        .and_then(|v| v.as_str())
+        .filter(|s| !s.trim().is_empty())
+        .ok_or_else(|| tool_err("create_symbol: `symbol.id` is missing; give the symbol a unique id such as \"ap2112\"."))?;
+    let pins = sym
+        .get("pins")
+        .and_then(|v| v.as_array())
+        .filter(|p| !p.is_empty())
+        .ok_or_else(|| tool_err(format!("create_symbol: symbol \"{id}\" has no pins; add pins [{{name, number, at: [x, y], side, role}}].")))?;
+    let mut seen = std::collections::HashSet::new();
+    for (i, p) in pins.iter().enumerate() {
+        let nm = p.get("name").and_then(|v| v.as_str()).unwrap_or("?");
+        let at = p
+            .get("at")
+            .and_then(|v| v.as_array())
+            .filter(|a| a.len() == 2)
+            .ok_or_else(|| tool_err(format!("create_symbol: pins[{i}] \"{nm}\" needs `at`: [x, y] in whole grid units.")))?;
+        let atv = Value::Array(at.clone());
+        if at.iter().any(|v| v.as_f64().map(|x| x.fract() != 0.0).unwrap_or(true)) {
+            return Err(tool_err(format!("create_symbol: pins[{i}] \"{nm}\".at {atv} is off the 20 px grid; pin positions must be whole grid units.")));
+        }
+        if p.get("number").map(|v| v.is_null()).unwrap_or(true) {
+            return Err(tool_err(format!("create_symbol: pins[{i}] \"{nm}\" needs `number` (the package pin number, e.g. \"1\").")));
+        }
+        if p.get("role").and_then(|v| v.as_str()) != Some("nc") && !seen.insert(atv.to_string()) {
+            return Err(tool_err(format!("create_symbol: pins[{i}] \"{nm}\" shares point {atv} with another pin; two pins may not share a point.")));
+        }
+    }
+    Ok(id.to_string())
+}
+
+/// .bspart / .bssym items of the user folder and parts/library (same ids as the editor: user:<file>, lib:<file>).
+fn library_items(kind: &str, query: Option<&str>, source: Option<&str>, with_data: bool) -> Vec<Value> {
+    let mut dirs: Vec<(&str, PathBuf)> = vec![];
+    if let Ok(d) = user_parts_dir() {
+        dirs.push(("user", d));
+    }
+    if let Some(d) = crate::parts_cmd::find_parts_dir() {
+        let lib = d.join("library");
+        dirs.push(("library", if lib.is_dir() { lib } else { d }));
+    }
+    let q = query.map(|s| s.to_ascii_lowercase());
+    let mut out = vec![];
+    for (src, dir) in dirs {
+        if source.map(|s| s != src).unwrap_or(false) {
+            continue;
+        }
+        let Ok(rd) = std::fs::read_dir(&dir) else { continue };
+        let mut files: Vec<PathBuf> = rd.filter_map(|e| e.ok()).map(|e| e.path()).filter(|p| p.extension().map(|x| x == "bspart" || x == "bssym").unwrap_or(false)).collect();
+        files.sort();
+        for p in files {
+            let file = p.file_name().map(|x| x.to_string_lossy().to_string()).unwrap_or_default();
+            let is_sym = file.ends_with(".bssym");
+            if (kind == "part" && is_sym) || (kind == "symbol" && !is_sym) {
+                continue;
+            }
+            let text = std::fs::read_to_string(&p).unwrap_or_default();
+            let v: Value = serde_json::from_str(&text).unwrap_or(Value::Null);
+            let (name, desc, ty, sym) = if is_sym {
+                (v["name"].as_str().or(v["id"].as_str()).unwrap_or(&file).to_string(), v["description"].clone(), json!("subckt"), v["id"].clone())
+            } else {
+                (
+                    v.pointer("/identity/mpn").and_then(|x| x.as_str()).unwrap_or(&file).to_string(),
+                    v.pointer("/identity/description").cloned().unwrap_or(Value::Null),
+                    v.pointer("/kind").cloned().unwrap_or(Value::Null),
+                    v.pointer("/symbol/id").cloned().unwrap_or(Value::Null),
+                )
+            };
+            if let Some(q) = &q {
+                let hay = format!("{name} {file} {} {}", desc.as_str().unwrap_or(""), ty.as_str().unwrap_or("")).to_ascii_lowercase();
+                if !hay.contains(q.as_str()) {
+                    continue;
+                }
+            }
+            let id = format!("{}:{file}", if src == "user" { "user" } else { "lib" });
+            let mut it = json!({"id": id, "kind": if is_sym { "symbol" } else { "part" }, "source": src, "file": file, "path": p.to_string_lossy(), "name": name, "description": desc, "type": ty, "symbol": sym});
+            if v.is_null() {
+                it["error"] = json!(format!("{file} is not valid JSON."));
+            }
+            if with_data {
+                it["data"] = v;
+            }
+            out.push(it);
+        }
+    }
+    out
+}
+
+/// Readable text of the HTML report (styles, scripts and pictures dropped), at most `max` bytes.
+pub fn html_text(html: &str, max: usize) -> String {
+    let lower = html.to_ascii_lowercase();
+    let mut out = String::with_capacity(html.len() / 4);
+    let mut i = 0;
+    'outer: while i < html.len() {
+        if html.as_bytes()[i] == b'<' {
+            for skip in ["style", "script", "svg"] {
+                if lower[i + 1..].starts_with(skip) {
+                    let end = format!("</{skip}>");
+                    if let Some(j) = lower[i..].find(&end) {
+                        if skip == "svg" {
+                            out.push_str(" [schematic] ");
+                        }
+                        i += j + end.len();
+                        continue 'outer;
+                    }
+                }
+            }
+            let close = lower[i..].find('>').map(|j| i + j + 1).unwrap_or(html.len());
+            let tag = &lower[i..close];
+            if tag.starts_with("<img") {
+                out.push_str(" [image] ");
+            } else if ["</p", "</h", "</tr", "<br", "</li", "</div", "</table"].iter().any(|t| tag.starts_with(t)) {
+                out.push('\n');
+            } else {
+                out.push(' ');
+            }
+            i = close;
+        } else {
+            let next = html[i..].find('<').map(|j| i + j).unwrap_or(html.len());
+            out.push_str(&html[i..next]);
+            i = next;
+        }
+    }
+    let out = out.replace("&nbsp;", " ").replace("&lt;", "<").replace("&gt;", ">").replace("&quot;", "\"").replace("&#39;", "'").replace("&amp;", "&");
+    let mut t = String::new();
+    for line in out.lines() {
+        let l = line.split_whitespace().collect::<Vec<_>>().join(" ");
+        if !l.is_empty() {
+            t.push_str(&l);
+            t.push('\n');
+        }
+    }
+    if t.len() > max {
+        let mut cut = max;
+        while !t.is_char_boundary(cut) {
+            cut -= 1;
+        }
+        t.truncate(cut);
+        t.push_str(" ...(truncated; open the HTML file for the rest)");
+    }
+    t
+}
+
+/// `get_report`: the circuit report (`bspice report`) of a document. `a`: {out?, fftProbe?, maxChars?, html?}.
+pub fn report_doc(json: &str, path: Option<&std::path::Path>, a: &Value) -> Result<Value, String> {
+    let opts = crate::report::ReportOptions { fft_probe: a.get("fftProbe").and_then(|v| v.as_str()).map(|s| s.to_string()), ..Default::default() };
+    let html = match path.filter(|p| p.is_file()) {
+        Some(p) => crate::report::generate_path(json, p, &opts)?,
+        None => crate::report::generate(json, "untitled.bsc", &opts)?,
+    };
+    let out = match a.get("out").and_then(|v| v.as_str()) {
+        Some(o) => PathBuf::from(o),
+        None => match path {
+            Some(p) => p.with_extension("report.html"),
+            None => {
+                let d: Value = serde_json::from_str(json).unwrap_or(Value::Null);
+                std::env::temp_dir().join(format!("{}-report.html", slug(d["name"].as_str().unwrap_or("circuit"))))
+            }
+        },
+    };
+    std::fs::write(&out, &html).map_err(|e| format!("Cannot write the report to {}: {e}. Pass `out` with a folder you can write to.", out.display()))?;
+    let max = a.get("maxChars").and_then(|v| v.as_u64()).unwrap_or(12000) as usize;
+    let mut r = json!({"out": out.to_string_lossy(), "bytes": html.len(), "text": html_text(&html, max)});
+    if a.get("html").and_then(|v| v.as_bool()).unwrap_or(false) {
+        r["html"] = json!(html);
+    }
+    Ok(r)
+}
+
+/// `verify_circuit`: BetterSPICE vs ngspice on a document (the .verify.json next to `path`, else the automatic
+/// spec). Plots and the netlist are left out of the result.
+pub fn verify_doc(json: &str, path: Option<&std::path::Path>) -> Value {
+    let file = path.map(|p| p.to_string_lossy().replace('\\', "/")).unwrap_or_else(|| "untitled.bsc".into());
+    if bs_ngspice::find_library().is_none() {
+        return json!({"file": file, "pass": false, "error": "ngspice is not installed, so there is nothing to compare with. Run scripts/fetch-ngspice.ps1 (or set BSPICE_NGSPICE to the ngspice shared library)."});
+    }
+    let base = path.and_then(|p| p.parent()).unwrap_or(std::path::Path::new("."));
+    let circuit = match bs_engine::circuit::parse_file(json) {
+        Ok(mut f) => {
+            let d = bs_engine::hier::resolve_sheet_files(&mut f, base, 0);
+            if bs_engine::diag::has_errors(&d) {
+                return json!({"file": file, "pass": false, "error": "The circuit's sheet files do not load; fix them first (get_diags).", "diags": format!("{d:?}")});
+            }
+            bs_engine::circuit::netlist(f)
+        }
+        Err(d) => return json!({"file": file, "pass": false, "error": "The circuit does not load in bs-engine; fix the errors from get_diags first.", "diags": format!("{d:?}")}),
+    };
+    let sidecar = path.map(bs_verify::spec_path).filter(|p| p.is_file());
+    let spec = match &sidecar {
+        Some(sp) => match std::fs::read_to_string(sp).ok().and_then(|t| serde_json::from_str::<bs_verify::Spec>(&t).ok()) {
+            Some(s) => s,
+            None => return json!({"file": file, "pass": false, "error": format!("{} is not a valid verify spec (docs/VERIFICATION.md).", sp.display())}),
+        },
+        None => match bs_verify::auto_spec(&circuit) {
+            Ok(s) => s,
+            Err(why) => return json!({"file": file, "pass": false, "skipped": why}),
+        },
+    };
+    let r = bs_verify::verify_circuit(circuit, &spec, &file);
+    let mut v = serde_json::to_value(&r).unwrap_or(Value::Null);
+    if let Some(o) = v.as_object_mut() {
+        o.remove("netlist");
+        o.insert("spec".into(), json!(if sidecar.is_some() { "sidecar .verify.json" } else { "automatic: op, transient from sim.simulate, AC on the first sine source" }));
+    }
+    if let Some(an) = v["analyses"].as_array_mut() {
+        for a in an {
+            if let Some(sg) = a["signals"].as_array_mut() {
+                for s in sg {
+                    if let Some(o) = s.as_object_mut() {
+                        o.remove("plot");
+                    }
+                }
+            }
+        }
+    }
+    v
+}
+
+// ---------------------------------------------------------------- vendor models (accurate mode)
+// Circuits with vendor / accurate-only models run AG11's accurate deck in ngspice; the result is converted to the
+// native engine's shape (tran/dc {t, series}, ac {f, series mag_db/phase_deg}, op {net_names, node_v}) with
+// `engine: "ngspice"` and the deck in `netlist`. Used by headless MCP `simulate` and the desktop `simulate` command.
+
+
+/// True when the document needs the ngspice path. A document the engine cannot parse is left to the native
+/// path, which reports the parse error with its usual Diag.
+pub fn accurate_needed(json: &str) -> bool {
+    crate::models_cmd::bs_models::accurate::needs_accurate_json(json).unwrap_or(false)
+}
+
+fn diag_values(d: &[bs_engine::Diag]) -> Value {
+    serde_json::to_value(d).unwrap_or(Value::Array(vec![]))
+}
+
+/// Run `analysis` on the vendor-model deck. Err = Diag[] as JSON (the shape the native path rejects with).
+pub fn accurate_simulate(json: &str, analysis: &str, params: &Value, base_dir: &std::path::Path) -> Result<Value, Value> {
+    let r = crate::models_cmd::bs_models::accurate::simulate_accurate(json, analysis, params, base_dir).map_err(|d| diag_values(&d))?;
+    let waves: crate::ngspice::NgWaves = serde_json::from_value(r.get("waves").cloned().unwrap_or(Value::Null)).map_err(|e| {
+        json!([{ "severity": "Error", "code": "E_INTERNAL", "message": format!("The accurate-mode result could not be read: {e}."), "fix": "Report the circuit file; use the live engine meanwhile.", "parts": [], "at": [], "time": null }])
+    })?;
+    Ok(accurate_engine_shape(analysis, &waves, r.get("diags").cloned().unwrap_or(json!([])), r.get("netlist").cloned().unwrap_or(Value::Null)))
+}
+
+/// ngspice vectors -> the native engine's result object.
+pub fn accurate_engine_shape(analysis: &str, w: &crate::ngspice::NgWaves, diags: Value, netlist: Value) -> Value {
+    let a = analysis.to_ascii_lowercase();
+    let mut diags = diags.as_array().cloned().unwrap_or_default();
+    for line in &w.warnings {
+        diags.push(json!({ "severity": "Warning", "code": "W_NGSPICE", "message": format!("ngspice: {line}"), "fix": "See the ngspice message; the result may be less accurate.", "parts": [], "at": [], "time": null }));
+    }
+    let mut v = match a.as_str() {
+        "ac" => serde_json::to_value(crate::ngspice::to_ac(w)).unwrap_or(Value::Null),
+        "op" | "dc_op" => {
+            let mut names = vec![json!("0")];
+            let mut vals = vec![json!(0.0)];
+            let mut currents = serde_json::Map::new();
+            for s in &w.series {
+                let x = s.values.first().copied().unwrap_or(f64::NAN);
+                if s.unit == "A" {
+                    currents.insert(s.name.clone(), json!(x));
+                } else if let Some(n) = s.name.strip_prefix("V(").and_then(|n| n.strip_suffix(')')) {
+                    names.push(json!(n));
+                    vals.push(json!(x));
+                }
+            }
+            json!({ "net_names": names, "node_v": vals, "part_ids": [], "pin_i": [], "power": [], "currents": currents, "iters": 0, "method": "ngspice" })
+        }
+        _ => serde_json::to_value(crate::ngspice::to_waves(w)).unwrap_or(Value::Null),
+    };
+    if let Some(o) = v.as_object_mut() {
+        o.insert("analysis".into(), json!(if a == "dc_op" { "op".to_string() } else { a.clone() }));
+        o.insert("engine".into(), json!("ngspice"));
+        o.insert("netlist".into(), netlist);
+        o.insert("diags".into(), Value::Array(diags));
+    }
+    v
 }
 
 fn sim_summary(r: &Value) -> Value {
@@ -434,6 +949,29 @@ impl Server {
                 let ev = std::mem::take(&mut app.events);
                 return Ok((json!({"events": ev, "mode": "app"}), "app"));
             }
+        }
+        if LOCAL_WITH_DOC.contains(&name) {
+            if let Some(app) = self.app() {
+                let got = match app.call("get_engine_input", json!({}), Duration::from_secs(30)) {
+                    Err(e) if e.code == hub::E_METHOD => app.call("get_circuit", json!({}), Duration::from_secs(30)),
+                    r => r,
+                };
+                match got {
+                    Ok(v) => {
+                        let doc = v.get("doc").cloned().unwrap_or(Value::Null);
+                        if !doc.is_object() {
+                            return Err(tool_err("The app returned no circuit document; open a circuit first."));
+                        }
+                        let path = v.get("path").and_then(|p| p.as_str()).map(PathBuf::from);
+                        let text = doc.to_string();
+                        let r = if name == "get_report" { report_doc(&text, path.as_deref(), args).map_err(tool_err)? } else { verify_doc(&text, path.as_deref()) };
+                        return Ok((r, "app"));
+                    }
+                    Err(e) if e.code == hub::E_NO_UI => self.app = None,
+                    Err(e) => return Err(e),
+                }
+            }
+            return self.headless.call(name, args).map(|v| (v, "headless"));
         }
         let forward = !matches!(name, "get_events");
         if forward {
@@ -549,4 +1087,50 @@ pub fn run_stdio() -> ExitCode {
         }
     }
     ExitCode::SUCCESS
+}
+
+#[cfg(test)]
+mod platform_tests {
+    use super::*;
+
+    #[test]
+    fn slug_matches_the_editor() {
+        assert_eq!(slug("AP2112K-3.3TRG1"), "ap2112k-3.3trg1");
+        assert_eq!(slug("  My Part / v2 "), "my-part-v2");
+        assert_eq!(slug("///"), "part");
+    }
+
+    #[test]
+    fn symbol_check_names_the_pin() {
+        let ok = json!({"id": "x", "pins": [{"name": "A", "number": "1", "at": [-2, 0]}, {"name": "B", "number": "2", "at": [2, 0]}]});
+        assert_eq!(check_symbol(&ok).unwrap(), "x");
+        let off = json!({"id": "x", "pins": [{"name": "EN", "number": "1", "at": [3.5, 1]}]});
+        assert!(check_symbol(&off).unwrap_err().message.contains("\"EN\".at [3.5,1] is off the 20 px grid"));
+        let dup = json!({"id": "x", "pins": [{"name": "A", "number": "1", "at": [0, 0]}, {"name": "B", "number": "2", "at": [0, 0]}]});
+        assert!(check_symbol(&dup).unwrap_err().message.contains("shares point"));
+        assert!(check_symbol(&json!({"pins": []})).unwrap_err().message.contains("symbol.id"));
+    }
+
+    #[test]
+    fn report_text_drops_markup() {
+        let t = html_text("<html><style>p{}</style><h1>LDO</h1><p>V(OUT) &amp; 3.3&nbsp;V</p><img src='data:x'><svg><g/></svg></html>", 1000);
+        assert!(t.contains("LDO\n"), "{t}");
+        assert!(t.contains("V(OUT) & 3.3 V"), "{t}");
+        assert!(t.contains("[image]") && t.contains("[schematic]") && !t.contains("p{}"), "{t}");
+        assert!(html_text(&"x".repeat(50), 10).starts_with("xxxxxxxxxx ...(truncated"));
+    }
+
+    #[test]
+    fn headless_symbol_and_part_land_in_the_document() {
+        let mut h = Headless::default();
+        h.call("open_circuit", &json!({"json": {"bsc": 1, "name": "t", "parts": [], "wires": [], "labels": [], "probes": [], "sim": {}}})).unwrap();
+        let sym = json!({"id": "platform-test-sym", "body": [-2, -2, 2, 2], "pins": [{"name": "A", "number": "1", "at": [-4, 0], "side": "l", "role": "in"}]});
+        let r = h.call("create_symbol", &json!({ "symbol": sym })).unwrap();
+        assert_eq!(r["summary"], "Symbol platform-test-sym (1 pins)");
+        assert!(h.doc.as_ref().unwrap()["symbols"]["platform-test-sym"]["bssym"] == 1);
+        let again = h.call("create_symbol", &json!({"symbol": {"id": "platform-test-sym", "pins": [{"name": "A", "number": "1", "at": [-6, 0]}]}}));
+        assert!(again.unwrap_err().message.contains("already exists"));
+        let _ = std::fs::remove_file(user_parts_dir().unwrap().join("platform-test-sym.bssym"));
+        assert!(h.call("place_part", &json!({"partRef": "X"})).unwrap_err().message.contains("needs the BetterSPICE app"));
+    }
 }

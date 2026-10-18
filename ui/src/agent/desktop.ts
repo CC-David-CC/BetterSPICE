@@ -27,9 +27,12 @@ export const writeText = (path: string, text: string) => call<void>('write_text'
 export const listExamples = () => call<ExampleInfo[]>('list_examples');
 
 /** Native engine on a worker thread. analysis: op | tran | ac | dc. Rejects with Diag[] (engine diagnostics). */
-export async function simulate(json: string, analysis: string, params: Record<string, unknown> = {}): Promise<any> {
+/** Circuits with vendor models (p.model + p.lib / p.modelId, subckt parts) run in ngspice with the same result shape
+ *  (`engine: "ngspice"`, `netlist`); `path` (default: the open file) resolves relative model files. */
+export async function simulate(json: string, analysis: string, params: Record<string, unknown> = {}, path?: string | null): Promise<any> {
   try {
-    return await call<any>('simulate', { json: await engineInputJson(json), analysis, params });
+    const file = path === undefined ? (await import('../state/circuit')).filePath.peek() : path;
+    return await call<any>('simulate', { json: await engineInputJson(json), analysis, params, path: file ?? undefined });
   } catch (e) {
     throw normalizeDiags(e);
   }
