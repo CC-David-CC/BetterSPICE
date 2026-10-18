@@ -600,5 +600,54 @@
     "name": "Analog voltage-mode buck: op-amp error amp + PWM modulator",
     "description": "The classic analog loop: U1 integrates the difference between 1.25 V and the divided output (CF sets a 200 Hz crossover); U2 compares that control voltage with a 0..3 V sawtooth to make the 100 kHz PWM; E1 drives the high-side switch. VOUT regulates at 5 V.",
     "file": "digital-control/analog-pwm-loop.bsc"
+  },
+  {
+    "category": "Sensors",
+    "slug": "wheatstone-strain-gauge",
+    "name": "Wheatstone bridge strain gauge with amplifier",
+    "description": "Three 1 kΩ resistors and a 1 kΩ strain gauge (RG, here strained to 1002 Ω) form a bridge on 5 V. The 2.5 mV imbalance is amplified ×100 by the difference amplifier to about 0.25 V. Edit RG to see the output follow the strain; equal resistors give 0 V.",
+    "file": "sensors/wheatstone-strain-gauge.bsc"
+  },
+  {
+    "category": "Sensors",
+    "slug": "ntc-thermostat",
+    "name": "NTC thermistor thermostat with hysteresis",
+    "description": "RNTC (10 kΩ at 25 °C, about 3.6 kΩ at 50 °C, top) and R1 (bottom) divide the supply. When the sensor warms up its resistance falls, V sense rises past 2.6 V and the comparator turns the fan LED on; it only turns off again below 2.4 V. VT’s slow ramp of the divider supply stands in for the temperature sweep; edit RNTC to see the same effect.",
+    "file": "sensors/ntc-thermostat.bsc"
+  },
+  {
+    "category": "Sensors",
+    "slug": "photodiode-tia",
+    "name": "Photodiode transimpedance amplifier",
+    "description": "I1 models a photodiode: 5 µA of ambient light plus a 4 µA, 1 kHz modulated signal. The op-amp holds the diode at 0 V (virtual ground) and turns the current into a voltage: V out = I·RF = 0.5 V ± 0.4 V (I1 draws the photocurrent out of the summing node). CF keeps the loop stable and sets a 160 kHz bandwidth.",
+    "file": "sensors/photodiode-tia.bsc"
+  },
+  {
+    "category": "Sensors",
+    "slug": "thermocouple-amplifier",
+    "name": "Thermocouple amplifier (type K, ×101)",
+    "description": "A type-K thermocouple makes about 41 µV/°C: VTC stands for 4.1 mV at 100 °C plus 0.2 mV of 50 Hz pickup. The non-inverting amplifier (gain 1 + RF/RG = 101) gives 10 mV/°C, i.e. about 0.41 V; CF rolls the gain off above 16 Hz so the hum is suppressed.",
+    "file": "sensors/thermocouple-amplifier.bsc"
+  },
+  {
+    "category": "Sensors",
+    "slug": "low-side-current-sense",
+    "name": "Low-side current sense amplifier",
+    "description": "The load current returns through the 0.1 Ω shunt RS; the non-inverting amplifier (gain 21) turns 0.1 V per amp into 2.1 V per amp. The load switches between 0.5 A and 1.5 A, so V out steps between about 1 V and 3.2 V.",
+    "file": "sensors/low-side-current-sense.bsc"
+  },
+  {
+    "category": "Sensors",
+    "slug": "rtd-pt100",
+    "name": "PT100 RTD with current excitation",
+    "description": "A 1 mA current source excites the PT100 (138.5 Ω at 100 °C), giving 138.5 mV. The amplifier computes 26·V_RTD − 25·V_OFS; VOFS = 104 mV cancels the 100 Ω a PT100 has at 0 °C, leaving 10 mV/°C, so V out ≈ 1.0 V at 100 °C.",
+    "file": "sensors/rtd-pt100.bsc"
+  },
+  {
+    "category": "Sensors",
+    "slug": "bss138-level-shifter",
+    "name": "BSS138 bidirectional 3.3 V ↔ 5 V level shifter",
+    "description": "The I²C-style shifter: M2 (an open-drain output on the 3.3 V side) pulls LV low; M1’s source follows, V_GS rises above threshold and the channel pulls HV low too. When M2 releases, both pull-ups take their sides high. The 3.3 V signal appears on the 5 V side with full 5 V swing.",
+    "file": "sensors/bss138-level-shifter.bsc"
   }
 ]
