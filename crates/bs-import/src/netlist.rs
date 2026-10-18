@@ -138,6 +138,7 @@ pub fn expand_bus_with(name: &str, aliases: &BTreeMap<String, Vec<String>>) -> O
 }
 
 pub fn build(ir: &Ir) -> Netlist {
+    let ci = ir.format.starts_with("easyeda");
     let mut uf = Uf::new();
     let mut pt_id: HashMap<(usize, Pt), usize> = HashMap::new();
     fn id(pt_id: &mut HashMap<(usize, Pt), usize>, uf: &mut Uf, k: (usize, Pt)) -> usize {
@@ -206,7 +207,11 @@ pub fn build(ir: &Ir) -> Netlist {
 
     // name keys
     let mut keys: HashMap<String, usize> = HashMap::new();
-    let mut key = |uf: &mut Uf, k: String| -> usize { *keys.entry(k).or_insert_with(|| uf.add()) };
+    // EasyEDA net names are case-insensitive
+    let mut key = |uf: &mut Uf, k: String| -> usize {
+        let k = if ci { k.to_lowercase() } else { k };
+        *keys.entry(k).or_insert_with(|| uf.add())
+    };
     // which point ids carry which names (priority, display)
     let mut names: Vec<(usize, u8, String)> = Vec::new();
     for l in &ir.labels {
@@ -250,6 +255,15 @@ pub fn build(ir: &Ir) -> Netlist {
         }
     }
     bus_links(ir, &mut uf, &mut key);
+    // EasyEDA "short" symbols join their nets (the board treats them as one net)
+    for s in ir.syms.iter().filter(|s| s.fields.contains_key("BS.Short")) {
+        let first = s.pins.first().map(|p| pt_id[&(s.sheet, p.at)]);
+        if let Some(f0) = first {
+            for p in &s.pins[1..] {
+                uf.union(f0, pt_id[&(s.sheet, p.at)]);
+            }
+        }
+    }
     for s in &ir.syms {
         if let Some(pk) = &s.power {
             let nm = power_net_name(s);
