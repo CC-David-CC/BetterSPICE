@@ -4,6 +4,9 @@ use crate::circuit::Part;
 use crate::device::Device;
 use crate::diag::{codes, Diag};
 
+pub mod ics;
+pub mod logic;
+pub mod mixed;
 pub mod passive;
 pub mod semi;
 pub mod sources;
@@ -38,6 +41,14 @@ pub fn build(p: &Part) -> Result<Box<dyn Device>, Diag> {
         "nmos" | "pmos" => Box::new(semi::Mos::new(p)),
         "njf" | "pjf" => Box::new(semi::Jfet::new(p)),
         "igbt" => Box::new(semi::Igbt::new(p)),
+        "opamp" => Box::new(ics::Opamp::new(p)),
+        "comparator" => Box::new(ics::Comparator::new(p)),
+        "vref" => Box::new(ics::Vref::new(p)),
+        "reg" => Box::new(ics::Reg::new(p)),
+        "timer555" => Box::new(ics::Timer555::new(p)),
+        "not" | "and" | "or" | "nand" | "nor" | "xor" | "dff" | "counter4" => Box::new(logic::Logic::new(p)),
+        "pwmgen" => Box::new(mixed::PwmGen::new(p)),
+        "ctrl" => Box::new(mixed::Ctrl::new(p)?),
         _ => {
             return Err(Diag::error(
                 codes::E_MODEL,

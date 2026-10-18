@@ -160,6 +160,11 @@ pub trait Device {
         Vec::new()
     }
 
+    /// Console lines written by the device (script `log()`), drained by the engine.
+    fn take_log(&mut self) -> Vec<String> {
+        Vec::new()
+    }
+
     /// Internal discrete state for `Live::edit` (latches etc.).
     fn save(&self) -> Vec<f64> {
         Vec::new()
@@ -199,6 +204,15 @@ impl Edge {
         self.from = self.value(t);
         self.target = v;
         self.t0 = t;
+    }
+    /// Start a transition to `v` that begins `delay` after `t`.
+    pub fn go_delayed(&mut self, t: f64, delay: f64, v: f64) {
+        if v == self.target && !self.moving(t) {
+            return;
+        }
+        self.from = self.value(t);
+        self.target = v;
+        self.t0 = t + delay.max(0.0);
     }
     pub fn next_breakpoint(&self, t: f64) -> f64 {
         if t < self.t0 - 1e-18 {

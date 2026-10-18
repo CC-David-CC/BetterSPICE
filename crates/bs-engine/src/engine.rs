@@ -268,6 +268,8 @@ pub struct Engine {
     pub rejected: u64,
     pub last_fail_devs: Vec<usize>,
     pub diags: Vec<Diag>,
+    /// Console lines: (time, part id, text).
+    pub logs: Vec<(f64, String, String)>,
     pub digital_names: Vec<(usize, String, u8)>,
     pub digital_log: Vec<(f64, usize, u64)>,
     dig_last: Vec<u64>,
@@ -369,6 +371,7 @@ impl Engine {
             rejected: 0,
             last_fail_devs: Vec::new(),
             diags: Vec::new(),
+            logs: Vec::new(),
             digital_names,
             digital_log: Vec::new(),
             dig_last: Vec::new(),
@@ -696,9 +699,25 @@ impl Engine {
         self.order1 = true;
         self.npts = 0;
         self.times = [0.0; 4];
-        let a = AcceptCtx { x: &self.x, x_prev: &self.x_prev, st: &self.st, t: 0.0, t_prev: 0.0, dc: true };
-        for d in self.devs.iter_mut() {
-            d.accept(&a);
+        // discrete devices settle: accept, re-solve while any state changes
+        for _round in 0..20 {
+            let a = AcceptCtx { x: &self.x, x_prev: &self.x_prev, st: &self.st, t: 0.0, t_prev: 0.0, dc: true };
+            let mut changed = false;
+            for d in self.devs.iter_mut() {
+                changed |= d.accept(&a);
+            }
+            if !changed {
+                break;
+            }
+            self.xg.copy_from_slice(&self.x);
+            match self.newton(Mode::Dc, 0.0, 0.0, false, 1.0, 0.0, itl, false) {
+                Ok(_) => {}
+                Err(NewtonFail::Singular(s)) => return Err(self.singular_diag(s, None)),
+                Err(NewtonFail::NoConv) => return Err(self.newton_diag(None, None)),
+            }
+            self.x.copy_from_slice(&self.xg);
+            self.x_prev.copy_from_slice(&self.xg);
+            self.st.freeze();
         }
         self.collect_dev_diags();
         self.record_digital();
@@ -739,10 +758,15 @@ impl Engine {
     }
 
     fn collect_dev_diags(&mut self) {
-        for d in self.devs.iter_mut() {
+        for (i, d) in self.devs.iter_mut().enumerate() {
             let v = d.take_diags();
             if !v.is_empty() {
                 self.diags.extend(v);
+            }
+            for line in d.take_log() {
+                if self.logs.len() < 10_000 {
+                    self.logs.push((self.t, self.parts[i].id.clone(), line));
+                }
             }
         }
     }

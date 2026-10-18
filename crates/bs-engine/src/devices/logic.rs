@@ -1,0 +1,206 @@
+//! Behavioural logic: not/and/or/nand/nor/xor, dff, counter4.
+//!
+//! Inputs are read against vdd/2 at accepted time points (threshold
+//! crossings are located as events); outputs are ground-referenced sources
+//! behind `rout` with a smooth edge that starts tpd/2 after the input change
+//! and lasts tpd, so Newton never sees a step.
+
+use crate::circuit::Part;
+use crate::device::{Device, DigitalValue, Edge, G2};
+use crate::diag::Diag;
+use crate::engine::{AcceptCtx, LoadCtx, Setup, States};
+
+#[derive(Clone, Copy, PartialEq, Eq, Debug)]
+enum Kind {
+    Not,
+    And,
+    Or,
+    Nand,
+    Nor,
+    Xor,
+    Dff,
+    Counter4,
+}
+
+pub struct Logic {
+    kind: Kind,
+    ins: Vec<usize>,
+    outs: Vec<usize>,
+    vdd: f64,
+    tpd: f64,
+    rout: f64,
+    state: Vec<bool>,
+    edges: Vec<Edge>,
+    g: Vec<G2>,
+    clk: bool,
+    count: u8,
+    t: f64,
+}
+
+impl Logic {
+    pub fn new(p: &Part) -> Logic {
+        let kind = match p.kind.as_str() {
+            "not" => Kind::Not,
+            "and" => Kind::And,
+            "or" => Kind::Or,
+            "nand" => Kind::Nand,
+            "nor" => Kind::Nor,
+            "xor" => Kind::Xor,
+            "dff" => Kind::Dff,
+            _ => Kind::Counter4,
+        };
+        let (ni, no) = match kind {
+            Kind::Not => (1, 1),
+            Kind::Dff => (2, 2),
+            Kind::Counter4 => (1, 4),
+            _ => (2, 1),
+        };
+        let tpd = p.num("tpd", 1e-8).max(1e-11);
+        Logic {
+            kind,
+            ins: p.nets[..ni].to_vec(),
+            outs: p.nets[ni..ni + no].to_vec(),
+            vdd: p.num("vdd", 5.0),
+            tpd,
+            rout: p.num("rout", 50.0).max(1e-3),
+            state: vec![false; no],
+            edges: vec![Edge::new(0.0, tpd); no],
+            g: vec![G2::default(); no],
+            clk: false,
+            count: 0,
+            t: 0.0,
+        }
+    }
+
+    fn bit(&self, x: &[f64], k: usize) -> bool {
+        x[self.ins[k]] > 0.5 * self.vdd
+    }
+
+    /// Desired outputs at solution x (clocked parts: given a rising edge flag).
+    fn want(&self, x: &[f64], rising: bool) -> Vec<bool> {
+        match self.kind {
+            Kind::Not => vec![!self.bit(x, 0)],
+            Kind::And => vec![self.bit(x, 0) && self.bit(x, 1)],
+            Kind::Or => vec![self.bit(x, 0) || self.bit(x, 1)],
+            Kind::Nand => vec![!(self.bit(x, 0) && self.bit(x, 1))],
+            Kind::Nor => vec![!(self.bit(x, 0) || self.bit(x, 1))],
+            Kind::Xor => vec![self.bit(x, 0) ^ self.bit(x, 1)],
+            Kind::Dff => {
+                let q = if rising { self.bit(x, 0) } else { self.state[0] };
+                vec![q, !q]
+            }
+            Kind::Counter4 => {
+                let c = if rising { self.count.wrapping_add(1) & 15 } else { self.count };
+                (0..4).map(|b| c >> b & 1 == 1).collect()
+            }
+        }
+    }
+
+    fn clocked(&self) -> bool {
+        matches!(self.kind, Kind::Dff | Kind::Counter4)
+    }
+
+    fn clk_now(&self, x: &[f64]) -> bool {
+        let k = if self.kind == Kind::Dff { 1 } else { 0 };
+        self.bit(x, k)
+    }
+}
+
+impl Device for Logic {
+    fn setup(&mut self, s: &mut Setup) {
+        for (k, &o) in self.outs.iter().enumerate() {
+            self.g[k] = G2::new(s, o, 0);
+        }
+    }
+    fn load(&mut self, cx: &mut LoadCtx) {
+        let g = 1.0 / self.rout;
+        for k in 0..self.outs.len() {
+            let v = self.vdd * self.edges[k].value(cx.t);
+            self.g[k].conductance(cx, g);
+            self.g[k].current(cx, -g * v);
+        }
+    }
+    fn event(&self, a: &AcceptCtx) -> bool {
+        if self.clocked() {
+            !self.clk && self.clk_now(a.x)
+        } else {
+            self.want(a.x, false) != self.state
+        }
+    }
+    fn accept(&mut self, a: &AcceptCtx) -> bool {
+        self.t = a.t;
+        let rising = self.clocked() && !self.clk && self.clk_now(a.x) && !a.dc;
+        let w = self.want(a.x, rising);
+        if self.clocked() {
+            self.clk = self.clk_now(a.x);
+            if rising && self.kind == Kind::Counter4 {
+                self.count = self.count.wrapping_add(1) & 15;
+            }
+        }
+        let mut changed = false;
+        for k in 0..w.len() {
+            if a.dc {
+                changed |= self.state[k] != w[k];
+                self.state[k] = w[k];
+                self.edges[k] = Edge::new(w[k] as u8 as f64, self.tpd);
+            } else if w[k] != self.state[k] {
+                self.state[k] = w[k];
+                self.edges[k].go_delayed(a.t, 0.5 * self.tpd, w[k] as u8 as f64);
+                changed = true;
+            }
+        }
+        changed
+    }
+    fn has_breakpoints(&self) -> bool {
+        true
+    }
+    fn next_breakpoint(&self, t: f64) -> f64 {
+        self.edges.iter().map(|e| e.next_breakpoint(t)).fold(f64::INFINITY, f64::min)
+    }
+    fn pin_currents(&self, x: &[f64], _st: &States, out: &mut [f64]) {
+        let ni = self.ins.len();
+        for o in out.iter_mut() {
+            *o = 0.0;
+        }
+        for k in 0..self.outs.len() {
+            let v = self.vdd * self.edges[k].value(self.t);
+            out[ni + k] = (x[self.outs[k]] - v) / self.rout;
+        }
+    }
+    fn digital(&self, out: &mut Vec<DigitalValue>) {
+        match self.kind {
+            Kind::Counter4 => out.push(DigitalValue::bus("q", 4, self.count as u64)),
+            Kind::Dff => out.push(DigitalValue::bit("q", self.state[0])),
+            _ => out.push(DigitalValue::bit("out", self.state[0])),
+        }
+    }
+    fn ui_state(&self, _x: &[f64]) -> f64 {
+        if self.kind == Kind::Counter4 {
+            self.count as f64
+        } else {
+            self.state[0] as u8 as f64
+        }
+    }
+    fn save(&self) -> Vec<f64> {
+        let mut v: Vec<f64> = self.state.iter().map(|&b| b as u8 as f64).collect();
+        v.push(self.count as f64);
+        v.push(self.clk as u8 as f64);
+        v
+    }
+    fn restore(&mut self, s: &[f64]) {
+        if s.len() == self.state.len() + 2 {
+            for k in 0..self.state.len() {
+                self.state[k] = s[k] != 0.0;
+                self.edges[k] = Edge::new(s[k], self.tpd);
+            }
+            self.count = s[self.state.len()] as u8;
+            self.clk = s[self.state.len() + 1] != 0.0;
+        }
+    }
+    fn update(&mut self, p: &Part) -> Result<bool, Diag> {
+        self.vdd = p.num("vdd", 5.0);
+        self.tpd = p.num("tpd", 1e-8).max(1e-11);
+        self.rout = p.num("rout", 50.0).max(1e-3);
+        Ok(true)
+    }
+}
