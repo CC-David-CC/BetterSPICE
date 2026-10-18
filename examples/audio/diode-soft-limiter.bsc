@@ -1,0 +1,29 @@
+{
+  "bsc": 1,
+  "name": "Diode limiter protecting an audio input",
+  "category": "Audio",
+  "description": "Two anti-parallel silicon diodes to ground after a 1 kΩ series resistor limit any signal to about ±0.6 V: below that they hardly conduct and the signal passes unchanged, above it they shunt the excess to ground. A 2 V tone at the input is clipped to ±0.6 V; the same trick, with LEDs or Schottky diodes, protects ADC and microphone inputs.",
+  "sim": {"dt":0.000004,"speed":0.0004,"vRange":5,"simulate":{"stop":0.004,"maxStep":0.000009999999999999999}},
+  "parts": [
+    {"id":"VI","type":"vsin","pins":[[4,12],[4,16]],"p":{"amp":2,"freq":1000,"offset":0}},
+    {"id":"R1","type":"res","pins":[[10,12],[16,12]],"p":{"r":1000}},
+    {"id":"D1","type":"diode","variant":"signal","pins":[[22,12],[22,16]]},
+    {"id":"D2","type":"diode","variant":"signal","pins":[[28,12],[28,16]]},
+    {"id":"GND1","type":"gnd","pins":[[4,17]]},
+    {"id":"GND2","type":"gnd","pins":[[22,17]]},
+    {"id":"GND3","type":"gnd","pins":[[28,11]]}
+  ],
+  "wires": [
+    [4,16,4,17], [22,16,22,17], [28,11,28,12], [4,11,4,12], [4,11,5,11], [5,11,5,12],
+    [5,12,10,12], [16,12,17,12], [17,11,17,12], [17,11,22,11], [22,11,22,12], [22,11,23,11],
+    [23,11,23,17], [23,17,28,17], [28,16,28,17]
+  ],
+  "labels": [
+    {"name":"IN","at":[4,12]},
+    {"name":"OUT","at":[16,12]}
+  ],
+  "probes": [
+    {"label":"IN","kind":"v","at":[4,12]},
+    {"label":"OUT","kind":"v","at":[16,12]}
+  ]
+}

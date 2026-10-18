@@ -1,0 +1,40 @@
+{
+  "bsc": 1,
+  "name": "Three-input audio mixer (inverting summing amplifier)",
+  "category": "Audio",
+  "description": "The virtual ground at the op-amp’s inverting input keeps the three sources from loading each other: each 10 kΩ input resistor adds its own current into the summing node and the 10 kΩ feedback resistor turns the sum into a voltage, OUT = −(IN1 + IN2 + IN3) for equal resistors. Changing one input resistor changes only that channel’s level.",
+  "sim": {"dt":0.000005,"speed":0.0005,"vRange":5,"simulate":{"stop":0.005,"maxStep":0.0000125}},
+  "parts": [
+    {"id":"V1","type":"vsin","pins":[[16,8],[16,12]],"p":{"amp":0.5,"freq":300,"offset":0}},
+    {"id":"V2","type":"vsin","pins":[[16,17],[16,21]],"p":{"amp":0.3,"freq":1000,"offset":0}},
+    {"id":"V3","type":"vsin","pins":[[16,26],[16,30]],"p":{"amp":0.2,"freq":2300,"offset":0}},
+    {"id":"R1","type":"res","pins":[[22,12],[28,12]],"p":{"r":10000}},
+    {"id":"R2","type":"res","pins":[[22,17],[28,17]],"p":{"r":10000}},
+    {"id":"R3","type":"res","pins":[[22,22],[28,22]],"p":{"r":10000}},
+    {"id":"U1","type":"opamp","variant":"3pin","pins":[[39,21],[39,19],[45,20]]},
+    {"id":"RF","type":"res","pins":[[34,8],[48,8]],"p":{"r":10000}},
+    {"id":"GND1","type":"gnd","pins":[[16,13]]},
+    {"id":"GND2","type":"gnd","pins":[[16,22]]},
+    {"id":"GND3","type":"gnd","pins":[[16,31]]},
+    {"id":"GND4","type":"gnd","pins":[[38,22]]}
+  ],
+  "wires": [
+    [16,12,16,13], [16,21,16,22], [16,30,16,31], [38,21,39,21], [38,21,38,22], [16,16,16,17],
+    [16,16,17,16], [17,16,17,17], [17,17,22,17], [16,7,16,8], [16,7,17,7], [17,7,17,12],
+    [17,12,22,12], [16,25,16,26], [16,25,17,25], [17,22,17,25], [17,22,22,22], [45,20,49,20],
+    [49,8,49,20], [48,8,49,8], [28,12,29,12], [29,12,29,17], [28,17,29,17], [29,17,29,19],
+    [29,19,29,22], [28,22,29,22], [29,8,29,12], [29,8,34,8], [29,19,39,19]
+  ],
+  "labels": [
+    {"name":"IN2","at":[16,17]},
+    {"name":"IN1","at":[16,8]},
+    {"name":"IN3","at":[16,26]},
+    {"name":"OUT","at":[45,20]}
+  ],
+  "probes": [
+    {"label":"IN1","kind":"v","at":[16,8]},
+    {"label":"IN2","kind":"v","at":[16,17]},
+    {"label":"IN3","kind":"v","at":[16,26]},
+    {"label":"OUT","kind":"v","at":[45,20]}
+  ]
+}
