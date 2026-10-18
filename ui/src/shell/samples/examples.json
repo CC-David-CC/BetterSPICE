@@ -1,0 +1,260 @@
+{
+ "categories": [
+  {
+   "name": "Basics",
+   "count": 12
+  },
+  {
+   "name": "Filters",
+   "count": 14
+  },
+  {
+   "name": "Diode circuits",
+   "count": 11
+  },
+  {
+   "name": "Charge pumps",
+   "count": 8
+  },
+  {
+   "name": "Switching converters",
+   "count": 16
+  },
+  {
+   "name": "Linear regulators",
+   "count": 7
+  },
+  {
+   "name": "Op-amp circuits",
+   "count": 18
+  },
+  {
+   "name": "Oscillators",
+   "count": 12
+  },
+  {
+   "name": "Transistor amplifiers",
+   "count": 10
+  },
+  {
+   "name": "Power and drives",
+   "count": 9
+  },
+  {
+   "name": "Digital and mixed",
+   "count": 14
+  },
+  {
+   "name": "Sensors",
+   "count": 6
+  },
+  {
+   "name": "Transmission lines",
+   "count": 5
+  },
+  {
+   "name": "Batteries and charging",
+   "count": 6
+  }
+ ],
+ "examples": [
+  {
+   "path": "examples/voltage_divider.bsc",
+   "name": "Voltage divider",
+   "category": "Basics",
+   "description": "Two resistors halve the supply"
+  },
+  {
+   "path": "examples/rc_charging.bsc",
+   "name": "RC charging",
+   "category": "Basics",
+   "description": "Capacitor voltage rises with time constant RC"
+  },
+  {
+   "path": "examples/rl_step_response.bsc",
+   "name": "RL step response",
+   "category": "Basics",
+   "description": "Inductor current ramps towards V/R"
+  },
+  {
+   "path": "examples/led_with_resistor.bsc",
+   "name": "LED with resistor",
+   "category": "Basics",
+   "description": "Series resistor sets the LED current"
+  },
+  {
+   "path": "examples/ohm_s_law_playground.bsc",
+   "name": "Ohm's law playground",
+   "category": "Basics",
+   "description": "Change R and watch I follow"
+  },
+  {
+   "path": "examples/rc_low_pass.bsc",
+   "name": "RC low-pass",
+   "category": "Filters",
+   "description": "−3 dB at 1/(2πRC), −20 dB per decade"
+  },
+  {
+   "path": "examples/sallen_key_low_pass.bsc",
+   "name": "Sallen-Key low-pass",
+   "category": "Filters",
+   "description": "Second order with one op-amp"
+  },
+  {
+   "path": "examples/notch__twin_t.bsc",
+   "name": "Notch, twin-T",
+   "category": "Filters",
+   "description": "Deep null at 50 Hz"
+  },
+  {
+   "path": "examples/bridge_rectifier.bsc",
+   "name": "Bridge rectifier",
+   "category": "Diode circuits",
+   "description": "Four diodes, reservoir capacitor"
+  },
+  {
+   "path": "examples/zener_regulator.bsc",
+   "name": "Zener regulator",
+   "category": "Diode circuits",
+   "description": "Zener clamps the output, R drops the rest"
+  },
+  {
+   "path": "examples/half_wave_rectifier.bsc",
+   "name": "Half-wave rectifier",
+   "category": "Diode circuits",
+   "description": "One diode, ripple at line frequency"
+  },
+  {
+   "path": "examples/voltage_doubler.bsc",
+   "name": "Voltage doubler",
+   "category": "Charge pumps",
+   "description": "Two diodes, two capacitors, twice the peak"
+  },
+  {
+   "path": "examples/inverting_charge_pump.bsc",
+   "name": "Inverting charge pump",
+   "category": "Charge pumps",
+   "description": "Negative rail from a clock"
+  },
+  {
+   "path": "examples/buck__12_v_to_5_v.bsc",
+   "name": "Buck, 12 V to 5 V",
+   "category": "Switching converters",
+   "description": "Inductor current ramps, duty sets V out"
+  },
+  {
+   "path": "examples/synchronous_buck.bsc",
+   "name": "Synchronous buck",
+   "category": "Switching converters",
+   "description": "Low-side MOSFET replaces the diode"
+  },
+  {
+   "path": "examples/boost__5_v_to_12_v.bsc",
+   "name": "Boost, 5 V to 12 V",
+   "category": "Switching converters",
+   "description": "Energy stored in L, released on top"
+  },
+  {
+   "path": "examples/buck_boost__inverting.bsc",
+   "name": "Buck-boost, inverting",
+   "category": "Switching converters",
+   "description": "Negative output from a positive rail"
+  },
+  {
+   "path": "examples/sepic.bsc",
+   "name": "SEPIC",
+   "category": "Switching converters",
+   "description": "V out above or below V in, same polarity"
+  },
+  {
+   "path": "examples/ćuk_converter.bsc",
+   "name": "Ćuk converter",
+   "category": "Switching converters",
+   "description": "Capacitive transfer, inverted output"
+  },
+  {
+   "path": "examples/flyback__isolated.bsc",
+   "name": "Flyback, isolated",
+   "category": "Switching converters",
+   "description": "Coupled inductor, snubber on the switch"
+  },
+  {
+   "path": "examples/forward_converter.bsc",
+   "name": "Forward converter",
+   "category": "Switching converters",
+   "description": "Transformer with reset winding"
+  },
+  {
+   "path": "examples/two_phase_interleaved_buck.bsc",
+   "name": "Two-phase interleaved buck",
+   "category": "Switching converters",
+   "description": "Ripple cancellation between phases"
+  },
+  {
+   "path": "examples/push_pull.bsc",
+   "name": "Push-pull",
+   "category": "Switching converters",
+   "description": "Centre-tapped transformer, two switches"
+  },
+  {
+   "path": "examples/boost_with_pfc.bsc",
+   "name": "Boost with PFC",
+   "category": "Switching converters",
+   "description": "Input current follows the mains sine"
+  },
+  {
+   "path": "examples/buck__peak_current_mode.bsc",
+   "name": "Buck, peak current mode",
+   "category": "Switching converters",
+   "description": "Slope compensation and the loop"
+  },
+  {
+   "path": "examples/rectifier_and_ldo.bsc",
+   "name": "Rectifier and LDO",
+   "category": "Linear regulators",
+   "description": "Bridge, reservoir C and a 5 V LDO"
+  },
+  {
+   "path": "examples/lm317_adjustable.bsc",
+   "name": "LM317 adjustable",
+   "category": "Linear regulators",
+   "description": "Two resistors set the output"
+  },
+  {
+   "path": "examples/inverting_amplifier.bsc",
+   "name": "Inverting amplifier",
+   "category": "Op-amp circuits",
+   "description": "Gain is −Rf / Rin"
+  },
+  {
+   "path": "examples/non_inverting_amplifier.bsc",
+   "name": "Non-inverting amplifier",
+   "category": "Op-amp circuits",
+   "description": "Gain is 1 + Rf / Rg"
+  },
+  {
+   "path": "examples/integrator.bsc",
+   "name": "Integrator",
+   "category": "Op-amp circuits",
+   "description": "Square in, triangle out"
+  },
+  {
+   "path": "examples/555_astable.bsc",
+   "name": "555 astable",
+   "category": "Oscillators",
+   "description": "Two resistors and a capacitor set f"
+  },
+  {
+   "path": "examples/wien_bridge.bsc",
+   "name": "Wien bridge",
+   "category": "Oscillators",
+   "description": "Sine from an op-amp and an RC network"
+  },
+  {
+   "path": "examples/relaxation_oscillator.bsc",
+   "name": "Relaxation oscillator",
+   "category": "Oscillators",
+   "description": "Comparator with hysteresis"
+  }
+ ]
+}

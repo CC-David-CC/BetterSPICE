@@ -1,0 +1,83 @@
+// Min/max pyramid decimation: draw millions of points at one min/max pair per pixel column.
+type Arr = ArrayLike<number>;
+
+interface Pyramid { levels: { block: number; min: Float32Array; max: Float32Array }[] }
+const cache = new WeakMap<object, Pyramid>();
+const FACTOR = 8;
+
+function build(v: Arr): Pyramid {
+  const levels: Pyramid['levels'] = [];
+  let srcMin: Arr = v, srcMax: Arr = v, block = 1;
+  while (srcMin.length > 64) {
+    const n = Math.ceil(srcMin.length / FACTOR);
+    const mn = new Float32Array(n), mx = new Float32Array(n);
+    for (let b = 0; b < n; b++) {
+      let lo = Infinity, hi = -Infinity;
+      const e = Math.min(srcMin.length, (b + 1) * FACTOR);
+      for (let i = b * FACTOR; i < e; i++) { const a = srcMin[i], c = srcMax[i]; if (a < lo) lo = a; if (c > hi) hi = c; }
+      mn[b] = lo; mx[b] = hi;
+    }
+    block *= FACTOR;
+    levels.push({ block, min: mn, max: mx });
+    srcMin = mn; srcMax = mx;
+  }
+  return { levels };
+}
+
+export function pyramid(v: Arr): Pyramid {
+  if (typeof v !== 'object') return { levels: [] };
+  let p = cache.get(v as object);
+  if (!p) { p = build(v); cache.set(v as object, p); }
+  return p;
+}
+
+/** Min and max of v over [i0, i1). */
+export function rangeMinMax(v: Arr, i0: number, i1: number): [number, number] {
+  let lo = Infinity, hi = -Infinity;
+  if (i1 - i0 < 64) {
+    for (let i = i0; i < i1; i++) { const a = v[i]; if (a < lo) lo = a; if (a > hi) hi = a; }
+    return [lo, hi];
+  }
+  const p = pyramid(v);
+  let L = -1;
+  for (let k = p.levels.length - 1; k >= 0; k--) if (p.levels[k].block * 4 <= i1 - i0) { L = k; break; }
+  if (L < 0) { for (let i = i0; i < i1; i++) { const a = v[i]; if (a < lo) lo = a; if (a > hi) hi = a; } return [lo, hi]; }
+  const { block, min, max } = p.levels[L];
+  const b0 = Math.ceil(i0 / block), b1 = Math.floor(i1 / block);
+  for (let i = i0; i < b0 * block; i++) { const a = v[i]; if (a < lo) lo = a; if (a > hi) hi = a; }
+  for (let b = b0; b < b1; b++) { if (min[b] < lo) lo = min[b]; if (max[b] > hi) hi = max[b]; }
+  for (let i = b1 * block; i < i1; i++) { const a = v[i]; if (a < lo) lo = a; if (a > hi) hi = a; }
+  return [lo, hi];
+}
+
+/** First index with x[i] >= target (x ascending). */
+export function lowerBound(x: Arr, target: number): number {
+  let lo = 0, hi = x.length;
+  while (lo < hi) { const m = (lo + hi) >> 1; if (x[m] < target) lo = m + 1; else hi = m; }
+  return lo;
+}
+
+export function interpAt(x: Arr, v: Arr, xv: number): number {
+  const i = lowerBound(x, xv);
+  if (i <= 0) return v[0];
+  if (i >= x.length) return v[x.length - 1];
+  const x0 = x[i - 1], x1 = x[i];
+  const f = x1 === x0 ? 0 : (xv - x0) / (x1 - x0);
+  return v[i - 1] + (v[i] - v[i - 1]) * f;
+}
+
+export function niceTicks(lo: number, hi: number, maxTicks: number): number[] {
+  if (!(hi > lo)) return [lo];
+  const span = hi - lo, raw = span / Math.max(1, maxTicks);
+  const mag = Math.pow(10, Math.floor(Math.log10(raw)));
+  const step = [1, 2, 2.5, 5, 10].map(m => m * mag).find(s => s >= raw) ?? 10 * mag;
+  const out: number[] = [];
+  for (let v = Math.ceil(lo / step) * step; v <= hi + step * 1e-9; v += step) out.push(Math.abs(v) < step * 1e-9 ? 0 : v);
+  return out;
+}
+
+export function logTicks(lo: number, hi: number): number[] {
+  const out: number[] = [];
+  for (let e = Math.floor(Math.log10(lo)); e <= Math.ceil(Math.log10(hi)); e++) { const v = Math.pow(10, e); if (v >= lo && v <= hi) out.push(v); }
+  return out;
+}
