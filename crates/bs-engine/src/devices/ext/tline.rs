@@ -1057,10 +1057,15 @@ impl Device for TLineDiff {
 ///   voltages, F sources returning the modal currents to the conductors, the lumped end
 ///   resistances as R.
 pub fn spice(p: &Part, base: &str, nets: &[String], out: &mut String, models: &mut String) {
-    // ngspice's T sets a breakpoint one delay after a slope change only when
-    // |d1 - d2| >= REL max(|d1|, |d2|) + ABS; the default REL = 1 never fires on an edge
-    // starting from a flat level. REL = 0.1 lands arriving edges like the engine does.
-    const T_OPT: &str = " REL=0.1";
+    // ngspice's T sets a breakpoint one delay after a slope change when
+    // |d1 - d2| >= REL max(|d1|, |d2|) + ABS. A smaller REL would land arriving edges like the
+    // engine does, but with a sine into an open stub or a chain of lossy sections ngspice then
+    // re-breaks every step and the run never ends, so the defaults stay (REL = 1: arriving edges
+    // are interpolated, which `bspice verify` reports as PASS~ at most). Sections of a lossy ladder
+    // carry smooth waves and get no slope breakpoints at all (REL >= 2 never fires): with the
+    // default every section re-breaks the corners of the others and the step count explodes.
+    const T_OPT: &str = "";
+    const T_LADDER: &str = " REL=2";
     let num = crate::export::num;
     let ln = match line_of(p) {
         Ok(l) => l,
@@ -1091,7 +1096,7 @@ pub fn spice(p: &Part, base: &str, nets: &[String], out: &mut String, models: &m
                 }
             }
             for (k, s) in t.secs.iter().enumerate() {
-                out.push_str(&format!("T{stem}_{k} {} {} {} {} Z0={} TD={}{T_OPT}\n", name(s.p1), name(s.r1), name(s.p2), name(s.r2), num(t.z0), num(s.hist.td)));
+                out.push_str(&format!("T{stem}_{k} {} {} {} {} Z0={} TD={}{}\n", name(s.p1), name(s.r1), name(s.p2), name(s.r2), num(t.z0), num(s.hist.td), if t.secs.len() > 1 { T_LADDER } else { T_OPT }));
             }
         }
         if tie > 0.0 && nets[1] != nets[3] {

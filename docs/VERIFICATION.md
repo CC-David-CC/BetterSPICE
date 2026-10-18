@@ -121,7 +121,7 @@ parts are listed as SKIP with the parts named.
 
 ## Current results
 
-Latest (transmission lines added): suite 144 / 144 circuits pass (28 + 6 transmission-line + 110 AG18 semi circuits: diode, BJT incl. Kull quasi-saturation, MOSFET level 1-3, VDMOS, JFET; lc_highq included); examples 43 / 44 exact-class circuits pass (12 signals as PASS~, the one FAIL is ngspice stopping on h-bridge-motor); vendor 12 / 12.
+Latest (transmission lines added): suite 144 / 144 circuits pass (28 + 6 transmission-line + 110 AG18 semi circuits: diode, BJT incl. Kull quasi-saturation, MOSFET level 1-3, VDMOS, JFET; lc_highq included); transmission-line examples (`bspice verify examples/transmission-lines --all`) 10 / 10 circuits, edges as PASS~ (ngspice's `T` does not land arriving edges); examples 43 / 44 exact-class circuits pass (12 signals as PASS~, the one FAIL is ngspice stopping on h-bridge-motor); vendor 12 / 12.
 
 ### First run (2026-10-18, main with the merged engine, before the fixes)
 

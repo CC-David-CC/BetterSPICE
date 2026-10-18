@@ -301,6 +301,22 @@ fn bad_parameters_are_named() {
 }
 
 #[test]
+fn spice_export_picks_t_ltra_or_modal_lines() {
+    let c = net(&[
+        ("V1", "vdc", &["S", "0"], r#"{"v":1}"#),
+        ("T1", "tline", &["S", "0", "A", "0"], r#"{"z0":50,"td":1e-9,"len":0.2}"#),
+        ("T2", "tline", &["A", "0", "B", "0"], r#"{"z0":75,"len":10,"r":0.2}"#),
+        ("T3", "tline_diff", &["B", "0", "C", "D", "0", "0"], r#"{"z0o":50,"z0e":70,"len":0.5}"#),
+        ("RL", "res", &["C", "D"], r#"{"r":100}"#),
+        ("RG", "res", &["D", "0"], r#"{"r":100}"#),
+    ]);
+    let s = bs_engine::export::to_spice(&c);
+    assert!(s.contains("TT1 S 0 A 0 Z0=5e1 TD=1e-9"), "{s}");
+    assert!(s.contains("OT2 A 0 B 0 LTRA_T2") && s.contains(".model LTRA_T2 LTRA(R=2e-1"), "{s}");
+    assert!(s.contains("TT3_E ") && s.contains("TT3_O ") && s.contains("BT3_EA ") && s.contains("FT3_OA2 "), "{s}");
+}
+
+#[test]
 fn an_idle_short_line_does_not_slow_a_slow_circuit() {
     // 10 cm PCB trace in a 1 kHz RC circuit: the line is a wire at these time scales, so the step
     // is not held at its 0.6 ns delay and the result equals the circuit without the line

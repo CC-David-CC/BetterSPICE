@@ -7,7 +7,7 @@
   {
    "type": "tran",
    "stop": 5e-08,
-   "maxStep": 2e-11
+   "maxStep": 5e-12
   }
  ]
 }

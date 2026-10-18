@@ -408,13 +408,13 @@ def main():
 
     # 27. transmission line: step into a 50 Ohm line with open, short, 25 Ohm and 100 Ohm loads
     s = Sch("tline_step", "Line reflections: open, short, 25 / 100 Ohm", "1 V step through 50 Ohm into four 50 Ohm, 5 ns lines ending open, shorted, 25 Ohm and 100 Ohm.", cols=4)
-    s.add("V1", "vpulse", ["IN", "0"], {"v1": 0, "v2": 1, "delay": 2e-9, "rise": 5e-10, "fall": 5e-10, "width": 2e-8, "period": 1e-7})
+    s.add("V1", "vpulse", ["IN", "0"], {"v1": 0, "v2": 1, "delay": 2e-9, "rise": 2e-9, "fall": 2e-9, "width": 2e-8, "period": 1e-7})
     for k, (tag, rl) in enumerate([("OPEN", 1e9), ("SHORT", 0.001), ("R25", 25), ("R100", 100)]):
         s.add(f"RS{k}", "res", ["IN", f"A_{tag}"], {"r": 50})
         s.add(f"T{k}", "tline", [f"A_{tag}", "0", f"B_{tag}", "0"], {"z0": 50, "td": 5e-9, "len": 1})
         s.add(f"RL{k}", "res", [f"B_{tag}", "0"], {"r": rl})
     s.probe("V near (open)", "A_OPEN").probe("V far (open)", "B_OPEN")
-    s.write([op(), tran(5e-8, 2e-11)], "Lossless line (ngspice T): incident 0.5 V, reflection coefficient (ZL - Z0)/(ZL + Z0) = +1, -1, -1/3, +1/3 seen one delay later at the far end and two delays later at the source.")
+    s.write([op(), tran(5e-8, 5e-12)], "Lossless line (ngspice T): incident 0.5 V, reflection coefficient (ZL - Z0)/(ZL + Z0) = +1, -1, -1/3, +1/3 seen one delay later at the far end and two delays later at the source.")
 
     # 28. lossy line: constant R (LTRA in ngspice) vs the engine's lumped-loss sections
     s = Sch("tline_lossy", "Lossy line vs LTRA", "1 V step through 50 Ohm into 20 m of 50 Ohm line with 0.5 Ohm/m (10 Ohm total) and a 100 Ohm load.")

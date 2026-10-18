@@ -895,7 +895,7 @@ air); set `ereff` when the cable's velocity factor is known (εeff = 1/VF²).
 - **AC**: the exact uniform-line two-port (v1 − P v2)/Zc = i1 + P i2 (and swapped), P = exp(−γ len),
   γ = √((R + jωL)(G + jωC)), Zc = √((R + jωL)/(G + jωC)), with R(f) = √(Rdc² + (ks √f)²) plus the skin
   reactance and G(f) = ωC tan δ_eff; per mode for the pair (`Device::ac_load`).
-- **ngspice export** (`bspice export-spice`): lossless → `T … Z0= TD= REL=0.1`; constant `r` / `g` → `O … LTRA`
+- **ngspice export** (`bspice export-spice`): lossless → `T … Z0= TD=`; constant `r` / `g` → `O … LTRA`
   with a `.model`; geometry losses → the same ladder of `T`, R, L, C; `tline_diff` → one `T` per mode with B
   sources forming the modal voltages and F sources returning the modal currents.
 - **Calculator**: `bspice tline-calc <variant> [--diff] key=value …` / bs-wasm `tlineCalc(type, variant,
