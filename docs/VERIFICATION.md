@@ -111,7 +111,7 @@ parts are listed as SKIP with the parts named.
 
 ## Current results
 
-Latest (main after the AG10 step-control fixes): suite 28 / 28 circuits, 61 / 61 analyses, 409 / 409 signals pass (lc_highq added); examples 34 / 50 (see FINDINGS.md); vendor 12 / 12.
+Latest (main after the AG10 step-control fixes): suite 28 / 28 circuits, 61 / 61 analyses, 409 / 409 signals pass (lc_highq added); examples 43 / 44 exact-class circuits pass (12 signals as PASS~, the one FAIL is ngspice stopping on h-bridge-motor); vendor 12 / 12.
 
 ### First run (2026-10-18, main with the merged engine, before the fixes)
 
