@@ -61,7 +61,8 @@ export function App() {
   // requests from the editor: double-click a part -> inspector; place a power block -> library section
   useEffect(() => uiRequest.subscribe(r => {
     if (!r) return;
-    if (r.kind === 'edit' && r.id) openModelDialog(r.id, 'library');
+    if (r.kind === 'edit') requestAnimationFrame(() => document.querySelector<HTMLElement>('.insp-fields input, .insp-fields select')?.focus());
+    if (r.kind === 'model' && r.id) openModelDialog(r.id, (r.tab as 'library' | 'quick' | 'advanced') ?? 'library');
     if (r.kind === 'power-blocks') { const s = new Set(openCats.value); s.add('power'); openCats.value = s; }
   }), []);
   useEffect(() => { hotkeysEnabled.value = dialog.value === null && openMenu.value === null; }, [dialog.value, openMenu.value]);
