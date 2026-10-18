@@ -1,0 +1,552 @@
+//! `bspice mcp`: Model Context Protocol server over stdio (newline-delimited JSON-RPC 2.0).
+//!
+//! Every tool mirrors a control-API method (docs/AGENT_API.md). When the BetterSPICE app (or the
+//! `bspice serve` relay with a browser tab) is reachable on 127.0.0.1:47800, calls are forwarded so the
+//! user sees every change live; otherwise the server edits `.bsc` files and runs the engine headlessly.
+use crate::diag::DiagJson;
+use crate::hub::{self, DEFAULT_PORT};
+use base64::Engine as _;
+use serde_json::{json, Value};
+use std::io::{BufRead, ErrorKind, Write};
+use std::net::TcpStream;
+use std::path::PathBuf;
+use std::process::ExitCode;
+use std::time::{Duration, Instant};
+use tungstenite::{stream::MaybeTlsStream, Message, WebSocket};
+
+const PROTOCOL: &str = "2025-06-18";
+
+fn tool(name: &str, desc: &str, props: Value, required: &[&str]) -> Value {
+    json!({ "name": name, "description": desc, "inputSchema": { "type": "object", "properties": props, "required": required } })
+}
+
+fn pt_schema(desc: &str) -> Value {
+    json!({ "type": "array", "items": { "type": "integer" }, "minItems": 2, "maxItems": 2, "description": desc })
+}
+
+fn ids_schema() -> Value {
+    json!({ "type": "array", "items": { "type": "string" }, "description": "Element ids: part ids (R1), wires w:x1,y1,x2,y2, labels l:name@x,y, probes p:label." })
+}
+
+pub fn tools() -> Vec<Value> {
+    vec![
+        tool("open_circuit", "Open a .bsc circuit file (or pass `json` with the document). In the app this replaces the open document.", json!({"path": {"type": "string"}, "json": {"type": ["object", "string"]}}), &[]),
+        tool("get_circuit", "The open circuit: parts with pins, wires and labels with their ids, probes, sim settings.", json!({}), &[]),
+        tool("save_circuit", "Save the open circuit (to `path`, or its current file).", json!({"path": {"type": "string"}}), &[]),
+        tool(
+            "apply",
+            "Apply a batch of document ops as one undo step. Ops: {op:'add',part}, {op:'wire',a,b}, {op:'move',ids,dx,dy}, {op:'rotate',ids}, {op:'mirror',ids}, {op:'set',id,key,value}, {op:'del',ids}, {op:'label',name,at}, {op:'probe',probe}. Grid units; pins in docs/DEVICES.md order.",
+            json!({"ops": {"type": "array", "items": {"type": "object"}}}),
+            &["ops"],
+        ),
+        tool(
+            "add_part",
+            "Add a part. `type` from docs/DEVICES.md (res, cap, vdc, npn, opamp, ...). Give `at` (+ `rot` quarter turns) to let the editor place the symbol, or explicit `pins`.",
+            json!({"type": {"type": "string"}, "id": {"type": "string"}, "at": pt_schema("grid point"), "rot": {"type": "integer"}, "mirror": {"type": "boolean"}, "variant": {"type": "string"}, "pins": {"type": "array", "items": pt_schema("pin")}, "p": {"type": "object", "description": "parameters in SI units"}}),
+            &["type"],
+        ),
+        tool("add_wire", "Add a wire from a to b (grid points); a non-straight wire gets one bend (via 'hv' or 'vh').", json!({"a": pt_schema("start"), "b": pt_schema("end"), "via": {"type": "string", "enum": ["hv", "vh"]}}), &["a", "b"]),
+        tool("set_param", "Set a part parameter (SI units), or `variant`, `id` (rename), `pins`.", json!({"id": {"type": "string"}, "key": {"type": "string"}, "value": {}}), &["id", "key", "value"]),
+        tool("delete", "Delete elements by id.", json!({"ids": ids_schema()}), &["ids"]),
+        tool("move", "Move elements by (dx, dy) grid units; attached wires follow.", json!({"ids": ids_schema(), "dx": {"type": "integer"}, "dy": {"type": "integer"}}), &["ids"]),
+        tool("select", "Select elements in the user's view (app only).", json!({"ids": ids_schema()}), &["ids"]),
+        tool("view_focus", "Pan/zoom the user's view to parts (`ids`) or grid `points` (app only).", json!({"ids": ids_schema(), "points": {"type": "array", "items": pt_schema("point")}}), &[]),
+        tool("view_set", "Set zoom (1 = 20 px per grid unit) and center (grid) of the user's view (app only).", json!({"zoom": {"type": "number"}, "center": pt_schema("center")}), &[]),
+        tool("open_panel", "Open a panel: inspector, diagnostics, activity, library, scope, bode, fft (app only).", json!({"name": {"type": "string"}}), &["name"]),
+        tool("set_mode", "View mode: schematic, analysis or split (app only).", json!({"mode": {"type": "string", "enum": ["schematic", "analysis", "split"]}}), &["mode"]),
+        tool("show_trace", "Show a probe's trace in the scope (app only).", json!({"probe": {"type": "string"}}), &["probe"]),
+        tool("annotate", "Pin a note on the canvas at a grid point (app only).", json!({"at": pt_schema("grid point"), "text": {"type": "string"}}), &["at", "text"]),
+        tool("run_live", "Start (resume) the live simulation (app only).", json!({"speed": {"type": "number", "description": "simulated seconds per wall second"}}), &[]),
+        tool("pause", "Pause the live simulation (app only).", json!({}), &[]),
+        tool(
+            "simulate",
+            "Run an analysis on the open circuit: op, tran {stop, maxStep}, ac {source, fStart, fStop, ptsPerDec}, dc {source, start, stop, step}. Numbers may be SI strings ('10m'). Returns a summary; use get_waveform / get_measurements for data.",
+            json!({"analysis": {"type": "string", "enum": ["op", "tran", "ac", "dc"]}, "stop": {}, "maxStep": {}, "source": {"type": "string"}, "fStart": {}, "fStop": {}, "ptsPerDec": {}, "start": {}, "step": {}}),
+            &["analysis"],
+        ),
+        tool("get_measurements", "Min, max, mean, RMS, peak-peak and final value of each signal of the last run (or the live probes in the app).", json!({"names": {"type": "array", "items": {"type": "string"}}}), &[]),
+        tool("get_waveform", "Samples of one signal of the last run, e.g. V(OUT) or I(R1), decimated to maxPoints.", json!({"name": {"type": "string"}, "maxPoints": {"type": "integer"}, "from": {"type": "number"}, "to": {"type": "number"}}), &["name"]),
+        tool("get_diags", "Diagnostics (errors and warnings) for the open circuit, each with code, message, fix and the parts/points involved.", json!({}), &[]),
+        tool("screenshot", "PNG of the schematic: the user's exact pixels when the app is running, else a headless render.", json!({}), &[]),
+        tool("list_parts", "Parts in the library (.bspart): mpn, manufacturer, kind, description. Optional text query.", json!({"query": {"type": "string"}}), &[]),
+        tool("create_part", "Write a .bspart part file (`part` object, see docs/BSPART.md) to `path`.", json!({"path": {"type": "string"}, "part": {"type": "object"}}), &["path", "part"]),
+        tool("list_examples", "Example circuits (path, name, category, description).", json!({}), &[]),
+        tool("get_events", "Events since the last call (what the user did in the app: circuit.changed with ops, selection.changed, view.changed, sim.state, sim.diags). Empty in headless mode.", json!({}), &[]),
+    ]
+}
+
+const APP_ONLY: &[&str] = &["select", "view_focus", "view_set", "open_panel", "set_mode", "show_trace", "annotate", "run_live", "pause"];
+
+// ---------------------------------------------------------------- app connection
+
+struct AppConn {
+    ws: WebSocket<MaybeTlsStream<TcpStream>>,
+    next: u64,
+    events: Vec<Value>,
+}
+
+impl AppConn {
+    fn connect(port: u16, agent: &str) -> Option<AppConn> {
+        let token = hub::read_token()?;
+        let addr = std::net::SocketAddr::from(([127, 0, 0, 1], port));
+        let tcp = TcpStream::connect_timeout(&addr, Duration::from_millis(300)).ok()?;
+        let _ = tcp.set_nodelay(true);
+        let url = format!("ws://127.0.0.1:{port}/?token={token}&agent={}", agent.replace(' ', "%20"));
+        let (ws, _) = tungstenite::client(url.as_str(), MaybeTlsStream::Plain(tcp)).ok()?;
+        let mut c = AppConn { ws, next: 1, events: vec![] };
+        let hello = c.call("hello", json!({"agent": agent}), Duration::from_secs(3)).ok()?;
+        if !hello.get("ui").and_then(|v| v.as_bool()).unwrap_or(false) {
+            return None; // server up but no window connected: work headless
+        }
+        let _ = c.call("subscribe", json!({"events": ["circuit.changed", "selection.changed", "view.changed", "sim.state", "sim.diags", "file.changed"]}), Duration::from_secs(3));
+        Some(c)
+    }
+
+    fn set_timeout(&mut self, d: Option<Duration>) {
+        if let MaybeTlsStream::Plain(s) = self.ws.get_mut() {
+            let _ = s.set_read_timeout(d);
+        }
+    }
+
+    fn call(&mut self, method: &str, params: Value, timeout: Duration) -> Result<Value, hub::RpcError> {
+        let id = self.next;
+        self.next += 1;
+        let msg = json!({"jsonrpc": "2.0", "id": id, "method": method, "params": params});
+        self.ws.send(Message::text(msg.to_string())).map_err(|e| hub::RpcError::new(hub::E_NO_UI, format!("Lost the connection to BetterSPICE: {e}.")))?;
+        let t0 = Instant::now();
+        self.set_timeout(Some(Duration::from_millis(100)));
+        loop {
+            if t0.elapsed() > timeout {
+                return Err(hub::RpcError::new(hub::E_TIMEOUT, format!("BetterSPICE did not answer `{method}` within {} s.", timeout.as_secs())));
+            }
+            match self.ws.read() {
+                Ok(Message::Text(t)) => {
+                    let Ok(v) = serde_json::from_str::<Value>(&t) else { continue };
+                    if v.get("id").and_then(|x| x.as_u64()) == Some(id) {
+                        if let Some(e) = v.get("error") {
+                            return Err(hub::RpcError::from_value(e));
+                        }
+                        return Ok(v.get("result").cloned().unwrap_or(Value::Null));
+                    }
+                    if v.get("method").is_some() && v.get("id").is_none() {
+                        if self.events.len() > 2000 {
+                            self.events.drain(..1000);
+                        }
+                        self.events.push(json!({"event": v["method"], "data": v["params"]}));
+                    }
+                }
+                Ok(Message::Close(_)) => return Err(hub::RpcError::new(hub::E_NO_UI, "BetterSPICE closed the connection.")),
+                Ok(_) => {}
+                Err(tungstenite::Error::Io(e)) if e.kind() == ErrorKind::WouldBlock || e.kind() == ErrorKind::TimedOut => {}
+                Err(e) => return Err(hub::RpcError::new(hub::E_NO_UI, format!("Lost the connection to BetterSPICE: {e}."))),
+            }
+        }
+    }
+
+    /// Collect pending events without a request.
+    fn poll_events(&mut self) {
+        self.set_timeout(Some(Duration::from_millis(20)));
+        for _ in 0..1000 {
+            match self.ws.read() {
+                Ok(Message::Text(t)) => {
+                    if let Ok(v) = serde_json::from_str::<Value>(&t) {
+                        if v.get("method").is_some() && v.get("id").is_none() {
+                            self.events.push(json!({"event": v["method"], "data": v["params"]}));
+                        }
+                    }
+                }
+                _ => break,
+            }
+        }
+    }
+}
+
+// ---------------------------------------------------------------- headless state
+
+#[derive(Default)]
+pub struct Headless {
+    pub path: Option<PathBuf>,
+    pub doc: Option<Value>,
+    pub last: Option<Value>,
+}
+
+fn tool_err(msg: impl Into<String>) -> hub::RpcError {
+    hub::RpcError::new(-32010, msg)
+}
+
+fn diags_err(d: Vec<DiagJson>) -> hub::RpcError {
+    let first = d.iter().find(|x| x.is_error()).or(d.first()).map(|x| format!("{} {}", x.message, x.fix)).unwrap_or_else(|| "Failed.".into());
+    hub::RpcError { code: -32010, message: first, data: Some(json!({"diags": d})) }
+}
+
+/// Series stats for get_measurements.
+fn stats(values: &[f64]) -> Value {
+    if values.is_empty() {
+        return json!(null);
+    }
+    let n = values.len() as f64;
+    let (mut mn, mut mx, mut sum, mut sq) = (f64::INFINITY, f64::NEG_INFINITY, 0.0, 0.0);
+    for v in values {
+        mn = mn.min(*v);
+        mx = mx.max(*v);
+        sum += v;
+        sq += v * v;
+    }
+    json!({"min": mn, "max": mx, "mean": sum / n, "rms": (sq / n).sqrt(), "pp": mx - mn, "final": values[values.len() - 1], "points": values.len()})
+}
+
+fn decimate(x: &[f64], y: &[f64], max: usize, from: Option<f64>, to: Option<f64>) -> (Vec<f64>, Vec<f64>) {
+    let idx: Vec<usize> = (0..y.len()).filter(|&i| x.get(i).map(|t| from.map(|f| *t >= f).unwrap_or(true) && to.map(|e| *t <= e).unwrap_or(true)).unwrap_or(true)).collect();
+    let step = (idx.len() as f64 / max.max(2) as f64).max(1.0);
+    let mut ox = vec![];
+    let mut oy = vec![];
+    let mut k = 0.0;
+    while (k as usize) < idx.len() {
+        let i = idx[k as usize];
+        ox.push(x.get(i).copied().unwrap_or(i as f64));
+        oy.push(y[i]);
+        k += step;
+    }
+    if let Some(&last) = idx.last() {
+        if ox.last().copied() != x.get(last).copied() {
+            ox.push(x.get(last).copied().unwrap_or(last as f64));
+            oy.push(y[last]);
+        }
+    }
+    (ox, oy)
+}
+
+impl Headless {
+    fn doc_mut(&mut self) -> Result<&mut Value, hub::RpcError> {
+        if self.doc.is_none() {
+            self.doc = Some(crate::doc::empty_doc("untitled"));
+        }
+        Ok(self.doc.as_mut().unwrap())
+    }
+
+    fn persist(&self) -> Result<Option<String>, hub::RpcError> {
+        let (Some(p), Some(d)) = (&self.path, &self.doc) else { return Ok(None) };
+        let text = serde_json::to_string_pretty(d).unwrap_or_default();
+        std::fs::write(p, text).map_err(|e| tool_err(format!("Cannot write {}: {e}. Check the file is not read-only.", p.display())))?;
+        Ok(Some(p.to_string_lossy().to_string()))
+    }
+
+    fn apply(&mut self, ops: Vec<Value>) -> Result<Value, hub::RpcError> {
+        let d = self.doc_mut()?;
+        let outs = crate::doc::apply_ops(d, &ops).map_err(tool_err)?;
+        let saved = self.persist()?;
+        Ok(json!({
+            "applied": outs.iter().map(|o| o.summary.clone()).collect::<Vec<_>>(),
+            "added": outs.iter().flat_map(|o| o.added.clone()).collect::<Vec<_>>(),
+            "savedTo": saved,
+        }))
+    }
+
+    pub fn call(&mut self, name: &str, a: &Value) -> Result<Value, hub::RpcError> {
+        let s = |k: &str| a.get(k).and_then(|v| v.as_str()).map(|s| s.to_string());
+        match name {
+            "open_circuit" => {
+                let (mut doc, path) = if let Some(p) = s("path") {
+                    let text = std::fs::read_to_string(&p).map_err(|e| tool_err(format!("Cannot read {p}: {e}. Pass an absolute path or one relative to {}.", std::env::current_dir().map(|d| d.display().to_string()).unwrap_or_default())))?;
+                    let v: Value = serde_json::from_str(&text).map_err(|e| tool_err(format!("{p} is not valid JSON: {e}.")))?;
+                    (v, Some(PathBuf::from(p)))
+                } else if let Some(j) = a.get("json") {
+                    let v = if let Some(t) = j.as_str() { serde_json::from_str(t).map_err(|e| tool_err(format!("`json` is not valid JSON: {e}.")))? } else { j.clone() };
+                    (v, None)
+                } else {
+                    return Err(tool_err("open_circuit needs `path` (a .bsc file) or `json` (a .bsc document)."));
+                };
+                crate::doc::normalize(&mut doc).map_err(tool_err)?;
+                self.doc = Some(doc);
+                self.path = path;
+                self.last = None;
+                Ok(json!({"opened": self.path.as_ref().map(|p| p.to_string_lossy().to_string()), "circuit": crate::doc::summary(self.doc.as_ref().unwrap()), "mode": "headless"}))
+            }
+            "get_circuit" => {
+                let d = self.doc_mut()?.clone();
+                Ok(json!({"path": self.path.as_ref().map(|p| p.to_string_lossy().to_string()), "circuit": crate::doc::summary(&d), "mode": "headless"}))
+            }
+            "save_circuit" => {
+                if let Some(p) = s("path") {
+                    self.path = Some(PathBuf::from(p));
+                }
+                if self.path.is_none() {
+                    return Err(tool_err("save_circuit needs `path`: this circuit has never been saved."));
+                }
+                self.doc_mut()?;
+                Ok(json!({"savedTo": self.persist()?}))
+            }
+            "apply" => {
+                let ops = a.get("ops").and_then(|v| v.as_array()).cloned().ok_or_else(|| tool_err("apply needs `ops`: an array of op objects."))?;
+                self.apply(ops)
+            }
+            "add_part" => {
+                let mut part = a.clone();
+                if let Some(o) = part.as_object_mut() {
+                    o.remove("author");
+                }
+                self.apply(vec![json!({"op": "add", "part": part})])
+            }
+            "add_wire" => self.apply(vec![json!({"op": "wire", "a": a.get("a"), "b": a.get("b"), "via": a.get("via")})]),
+            "set_param" => self.apply(vec![json!({"op": "set", "id": a.get("id"), "key": a.get("key"), "value": a.get("value")})]),
+            "delete" => self.apply(vec![json!({"op": "del", "ids": a.get("ids")})]),
+            "move" => self.apply(vec![json!({"op": "move", "ids": a.get("ids"), "dx": a.get("dx"), "dy": a.get("dy")})]),
+            "simulate" => {
+                let analysis = s("analysis").unwrap_or_else(|| "op".into());
+                let d = self.doc_mut()?.to_string();
+                let r = crate::sim::simulate(&d, &analysis, a).map_err(diags_err)?;
+                let summary = sim_summary(&r);
+                self.last = Some(r);
+                Ok(summary)
+            }
+            "get_measurements" => {
+                let last = self.last.as_ref().ok_or_else(|| tool_err("No simulation results yet: call simulate first."))?;
+                Ok(measurements(last, a.get("names")))
+            }
+            "get_waveform" => {
+                let last = self.last.as_ref().ok_or_else(|| tool_err("No simulation results yet: call simulate first."))?;
+                let name = s("name").ok_or_else(|| tool_err("get_waveform needs `name`, e.g. V(OUT)."))?;
+                waveform(last, &name, a)
+            }
+            "get_diags" => {
+                let d = self.doc_mut()?.to_string();
+                Ok(json!({"diags": crate::sim::validate(&d)}))
+            }
+            "screenshot" => {
+                let d = self.doc_mut()?.clone();
+                let png = crate::render::render_png(&d, &Default::default()).map_err(tool_err)?;
+                Ok(json!({"png": base64::engine::general_purpose::STANDARD.encode(png), "source": "headless render"}))
+            }
+            "list_parts" => {
+                let dir = crate::parts_cmd::find_parts_dir().ok_or_else(|| tool_err("No parts/ folder found above the working directory; set BSPICE_PARTS."))?;
+                Ok(json!({"parts": crate::parts_cmd::list(&dir, s("query").as_deref())}))
+            }
+            "create_part" => {
+                let p = s("path").ok_or_else(|| tool_err("create_part needs `path` (where to write the .bspart file)."))?;
+                let part = a.get("part").cloned().ok_or_else(|| tool_err("create_part needs `part` (the .bspart object)."))?;
+                let text = serde_json::to_string_pretty(&part).unwrap_or_default();
+                let diags = crate::parts_cmd::validate_text(&text);
+                if diags.iter().any(|d| d.is_error()) {
+                    return Err(diags_err(diags));
+                }
+                std::fs::write(&p, &text).map_err(|e| tool_err(format!("Cannot write {p}: {e}.")))?;
+                Ok(json!({"written": p, "diags": diags}))
+            }
+            "list_examples" => hub::native("list_examples", a).unwrap(),
+            "get_events" => Ok(json!({"events": [], "mode": "headless"})),
+            n if APP_ONLY.contains(&n) => Err(tool_err(format!(
+                "`{n}` acts on the user's view, which needs the BetterSPICE app (or `bspice serve` with a browser tab) running; none is reachable on 127.0.0.1:{DEFAULT_PORT}. Start the app and call it again."
+            ))),
+            other => Err(hub::RpcError::new(hub::E_METHOD, format!("Unknown tool `{other}`."))),
+        }
+    }
+}
+
+fn sim_summary(r: &Value) -> Value {
+    let analysis = r.get("analysis").cloned().unwrap_or(Value::Null);
+    let mut out = json!({"analysis": analysis});
+    if let (Some(names), Some(v)) = (r.get("net_names").and_then(|x| x.as_array()), r.get("node_v").and_then(|x| x.as_array())) {
+        let m: serde_json::Map<String, Value> = names.iter().zip(v.iter()).map(|(n, v)| (format!("V({})", n.as_str().unwrap_or("?")), v.clone())).collect();
+        out["nodeVoltages"] = Value::Object(m);
+    }
+    if let Some(series) = r.get("series").and_then(|x| x.as_array()) {
+        out["signals"] = json!(series.iter().map(|s| s["name"].clone()).collect::<Vec<_>>());
+        let n = r.get("t").or(r.get("f")).and_then(|x| x.as_array()).map(|a| a.len()).unwrap_or(0);
+        out["points"] = json!(n);
+        out["measurements"] = measurements(r, None)["measurements"].clone();
+    }
+    if let Some(d) = r.get("diags") {
+        out["diags"] = d.clone();
+    }
+    out
+}
+
+fn measurements(r: &Value, names: Option<&Value>) -> Value {
+    let want: Option<Vec<String>> = names.and_then(|n| n.as_array()).map(|a| a.iter().filter_map(|x| x.as_str().map(|s| s.to_ascii_lowercase())).collect());
+    let mut m = serde_json::Map::new();
+    if let Some(series) = r.get("series").and_then(|x| x.as_array()) {
+        for s in series {
+            let name = s["name"].as_str().unwrap_or("?").to_string();
+            if let Some(w) = &want {
+                if !w.contains(&name.to_ascii_lowercase()) {
+                    continue;
+                }
+            }
+            let key = if s.get("values").is_some() { "values" } else { "mag_db" };
+            let vals: Vec<f64> = s[key].as_array().map(|a| a.iter().filter_map(|x| x.as_f64()).collect()).unwrap_or_default();
+            m.insert(name, stats(&vals));
+        }
+    } else if let (Some(names), Some(v)) = (r.get("net_names").and_then(|x| x.as_array()), r.get("node_v").and_then(|x| x.as_array())) {
+        for (n, v) in names.iter().zip(v.iter()) {
+            m.insert(format!("V({})", n.as_str().unwrap_or("?")), v.clone());
+        }
+    }
+    json!({"analysis": r.get("analysis"), "measurements": m})
+}
+
+fn waveform(r: &Value, name: &str, a: &Value) -> Result<Value, hub::RpcError> {
+    let series = r.get("series").and_then(|x| x.as_array()).ok_or_else(|| tool_err("The last run (operating point) has no waveforms; run tran, ac or dc."))?;
+    let s = series
+        .iter()
+        .find(|s| s["name"].as_str().map(|n| n.eq_ignore_ascii_case(name)).unwrap_or(false))
+        .ok_or_else(|| tool_err(format!("No signal `{name}` in the last run. Signals: {}.", series.iter().filter_map(|s| s["name"].as_str()).collect::<Vec<_>>().join(", "))))?;
+    let x: Vec<f64> = r.get("t").or(r.get("f")).and_then(|v| v.as_array()).map(|a| a.iter().filter_map(|x| x.as_f64()).collect()).unwrap_or_default();
+    let max = a.get("maxPoints").and_then(|v| v.as_u64()).unwrap_or(500) as usize;
+    let from = a.get("from").and_then(|v| v.as_f64());
+    let to = a.get("to").and_then(|v| v.as_f64());
+    let num = |k: &str| -> Vec<f64> { s[k].as_array().map(|a| a.iter().filter_map(|x| x.as_f64()).collect()).unwrap_or_default() };
+    if s.get("values").is_some() {
+        let (ox, oy) = decimate(&x, &num("values"), max, from, to);
+        Ok(json!({"name": s["name"], "unit": s.get("unit"), "x": ox, "y": oy, "xName": r.get("x_name")}))
+    } else {
+        let (ox, mag) = decimate(&x, &num("mag_db"), max, from, to);
+        let (_, ph) = decimate(&x, &num("phase_deg"), max, from, to);
+        Ok(json!({"name": s["name"], "f": ox, "magDb": mag, "phaseDeg": ph}))
+    }
+}
+
+// ---------------------------------------------------------------- server loop
+
+struct Server {
+    agent: String,
+    port: u16,
+    app: Option<AppConn>,
+    last_try: Option<Instant>,
+    headless: Headless,
+}
+
+impl Server {
+    fn app(&mut self) -> Option<&mut AppConn> {
+        if self.app.is_none() && self.last_try.map(|t| t.elapsed() > Duration::from_secs(2)).unwrap_or(true) {
+            self.last_try = Some(Instant::now());
+            self.app = AppConn::connect(self.port, &self.agent);
+            if self.app.is_some() {
+                eprintln!("bspice mcp: connected to BetterSPICE on 127.0.0.1:{} as ai:{}", self.port, self.agent);
+            }
+        }
+        self.app.as_mut()
+    }
+
+    fn call_tool(&mut self, name: &str, args: &Value) -> Result<(Value, &'static str), hub::RpcError> {
+        if name == "get_events" {
+            if let Some(app) = self.app() {
+                app.poll_events();
+                let ev = std::mem::take(&mut app.events);
+                return Ok((json!({"events": ev, "mode": "app"}), "app"));
+            }
+        }
+        let forward = !matches!(name, "get_events");
+        if forward {
+            if let Some(app) = self.app() {
+                let timeout = if name == "simulate" { Duration::from_secs(600) } else { Duration::from_secs(60) };
+                match app.call(name, args.clone(), timeout) {
+                    Ok(v) => return Ok((v, "app")),
+                    Err(e) if e.code == hub::E_NO_UI => {
+                        self.app = None; // app went away: fall back to headless below
+                    }
+                    Err(e) => return Err(e),
+                }
+            }
+        }
+        self.headless.call(name, args).map(|v| (v, "headless"))
+    }
+}
+
+fn content_for(name: &str, v: &Value, mode: &str) -> Value {
+    if name == "screenshot" {
+        let b64 = v
+            .get("png")
+            .and_then(|p| p.as_str())
+            .map(|s| s.split_once("base64,").map(|(_, b)| b).unwrap_or(s).to_string());
+        if let Some(b) = b64 {
+            return json!({"content": [{"type": "image", "data": b, "mimeType": "image/png"}, {"type": "text", "text": format!("screenshot ({mode})")}]});
+        }
+    }
+    let mut text = serde_json::to_string(v).unwrap_or_default();
+    if text.len() > 200_000 {
+        text.truncate(200_000);
+        text.push_str(" ... (truncated; use get_waveform with maxPoints)");
+    }
+    json!({"content": [{"type": "text", "text": text}]})
+}
+
+fn handle(srv: &mut Server, msg: &Value) -> Option<Value> {
+    let id = msg.get("id").cloned();
+    let method = msg.get("method").and_then(|m| m.as_str()).unwrap_or("");
+    let params = msg.get("params").cloned().unwrap_or(Value::Null);
+    let result: Result<Value, hub::RpcError> = match method {
+        "initialize" => {
+            if let Some(n) = params.pointer("/clientInfo/name").and_then(|v| v.as_str()) {
+                if std::env::var("BSPICE_AGENT_NAME").is_err() {
+                    srv.agent = hub::sanitize_agent(n);
+                }
+            }
+            let pv = params.get("protocolVersion").and_then(|v| v.as_str()).unwrap_or(PROTOCOL).to_string();
+            Ok(json!({
+                "protocolVersion": pv,
+                "capabilities": {"tools": {"listChanged": false}},
+                "serverInfo": {"name": "bspice", "title": "BetterSPICE", "version": env!("CARGO_PKG_VERSION")},
+                "instructions": "BetterSPICE circuit simulator. Coordinates are integer grid units; pins follow docs/DEVICES.md order. If the BetterSPICE app is running, every tool acts on the user's open circuit and view (they watch it live); otherwise tools edit .bsc files headlessly (open_circuit first). Errors are full sentences with a fix; read get_diags before simulating."
+            }))
+        }
+        "notifications/initialized" | "initialized" | "notifications/cancelled" => return None,
+        "ping" => Ok(json!({})),
+        "tools/list" => Ok(json!({"tools": tools()})),
+        "tools/call" => {
+            let name = params.get("name").and_then(|v| v.as_str()).unwrap_or("").to_string();
+            let args = params.get("arguments").cloned().unwrap_or_else(|| json!({}));
+            if !tools().iter().any(|t| t["name"] == name.as_str()) {
+                Err(hub::RpcError::new(hub::E_PARAMS, format!("Unknown tool `{name}`. Call tools/list for the available tools.")))
+            } else {
+                match srv.call_tool(&name, &args) {
+                    Ok((v, mode)) => Ok(content_for(&name, &v, mode)),
+                    // Tool errors are results with isError so the model sees the message.
+                    Err(e) => {
+                        let mut text = e.message.clone();
+                        if let Some(d) = &e.data {
+                            text.push_str(&format!("\n{d}"));
+                        }
+                        Ok(json!({"content": [{"type": "text", "text": text}], "isError": true}))
+                    }
+                }
+            }
+        }
+        "resources/list" => Ok(json!({"resources": []})),
+        "prompts/list" => Ok(json!({"prompts": []})),
+        _ => Err(hub::RpcError::new(hub::E_METHOD, format!("Method `{method}` is not supported by bspice mcp."))),
+    };
+    let id = id?; // notifications get no reply
+    Some(hub::rpc_response(&id, result))
+}
+
+pub fn run_stdio() -> ExitCode {
+    let port = std::env::var("BSPICE_PORT").ok().and_then(|s| s.parse().ok()).unwrap_or(DEFAULT_PORT);
+    let agent = std::env::var("BSPICE_AGENT_NAME").map(|s| hub::sanitize_agent(&s)).unwrap_or_else(|_| "agent".into());
+    let mut srv = Server { agent, port, app: None, last_try: None, headless: Headless::default() };
+    let stdin = std::io::stdin();
+    let mut stdout = std::io::stdout();
+    for line in stdin.lock().lines() {
+        let Ok(line) = line else { break };
+        let line = line.trim();
+        if line.is_empty() {
+            continue;
+        }
+        let reply = match serde_json::from_str::<Value>(line) {
+            Ok(Value::Array(batch)) => {
+                let r: Vec<Value> = batch.iter().filter_map(|m| handle(&mut srv, m)).collect();
+                if r.is_empty() {
+                    None
+                } else {
+                    Some(Value::Array(r))
+                }
+            }
+            Ok(msg) => handle(&mut srv, &msg),
+            Err(e) => Some(json!({"jsonrpc": "2.0", "id": null, "error": {"code": -32700, "message": format!("Parse error: {e}")}})),
+        };
+        if let Some(r) = reply {
+            let _ = writeln!(stdout, "{r}");
+            let _ = stdout.flush();
+        }
+    }
+    ExitCode::SUCCESS
+}

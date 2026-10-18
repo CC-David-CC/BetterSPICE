@@ -1,0 +1,549 @@
+//! Agent hub: the control API core shared by the desktop app (`src-tauri/src/agent_api.rs`) and the
+//! browser relay (`bspice serve`). See docs/AGENT_API.md.
+//!
+//! - Agents connect to `ws://127.0.0.1:47800/?token=<token>` (or send `auth` first) and speak JSON-RPC 2.0.
+//! - Requests are forwarded to the UI (the webview through Tauri events, or a browser tab connected to
+//!   `ws://127.0.0.1:47800/ui` in relay mode); the UI's reply goes back to the agent.
+//! - The UI pushes events (`circuit.changed`, `sim.frame`, ...) which are fanned out to subscribed agents;
+//!   `sim.frame` is throttled to 10 Hz per agent.
+//! - A few methods are answered by the hub itself (auth, hello, subscribe, unsubscribe, ping) and some have
+//!   a headless fallback when no UI is connected (list_examples, validate, simulate with `json`).
+use serde_json::{json, Value};
+use std::collections::{HashMap, HashSet};
+use std::io::ErrorKind;
+use std::net::{TcpListener, TcpStream};
+use std::path::PathBuf;
+use std::sync::atomic::{AtomicBool, AtomicU64, Ordering};
+use std::sync::mpsc::{channel, Receiver, RecvTimeoutError, Sender};
+use std::sync::{Arc, Mutex};
+use std::time::{Duration, Instant};
+use tungstenite::handshake::server::{ErrorResponse, Request, Response};
+use tungstenite::{Message, WebSocket};
+
+pub const DEFAULT_PORT: u16 = 47800;
+pub const UI_TIMEOUT: Duration = Duration::from_secs(30);
+
+pub const EVENTS: &[&str] = &["circuit.changed", "selection.changed", "view.changed", "sim.state", "sim.diags", "sim.frame", "file.changed", "activity"];
+
+/// Methods forwarded to the UI (and mirrored as MCP tools).
+pub const METHODS: &[&str] = &[
+    "open_circuit", "get_circuit", "save_circuit", "apply", "add_part", "add_wire", "set_param", "delete", "move", "select", "view_focus", "view_set",
+    "open_panel", "set_mode", "show_trace", "annotate", "run_live", "pause", "simulate", "get_measurements", "get_waveform", "get_diags",
+    "screenshot", "list_parts", "create_part", "list_examples",
+];
+
+#[derive(Debug, Clone)]
+pub struct RpcError {
+    pub code: i64,
+    pub message: String,
+    pub data: Option<Value>,
+}
+
+impl RpcError {
+    pub fn new(code: i64, message: impl Into<String>) -> Self {
+        RpcError { code, message: message.into(), data: None }
+    }
+    pub fn to_value(&self) -> Value {
+        let mut v = json!({"code": self.code, "message": self.message});
+        if let Some(d) = &self.data {
+            v["data"] = d.clone();
+        }
+        v
+    }
+    pub fn from_value(v: &Value) -> Self {
+        RpcError {
+            code: v.get("code").and_then(|c| c.as_i64()).unwrap_or(-32000),
+            message: v.get("message").and_then(|m| m.as_str()).map(|s| s.to_string()).unwrap_or_else(|| v.to_string()),
+            data: v.get("data").cloned(),
+        }
+    }
+}
+
+pub const E_METHOD: i64 = -32601;
+pub const E_PARAMS: i64 = -32602;
+pub const E_AUTH: i64 = -32001;
+pub const E_NO_UI: i64 = -32002;
+pub const E_TIMEOUT: i64 = -32003;
+
+/// A request on its way to the UI.
+#[derive(Debug, Clone)]
+pub struct UiRequest {
+    pub rid: u64,
+    pub method: String,
+    pub params: Value,
+    /// `ai:<name>`
+    pub author: String,
+}
+
+impl UiRequest {
+    pub fn to_value(&self) -> Value {
+        json!({"jsonrpc": "2.0", "id": self.rid, "method": self.method, "params": self.params, "author": self.author})
+    }
+}
+
+/// Where requests go: the Tauri webview or a browser tab.
+pub trait UiLink: Send + Sync {
+    fn send(&self, req: &UiRequest) -> Result<(), String>;
+}
+
+struct Client {
+    id: u64,
+    tx: Sender<String>,
+    subs: Option<HashSet<String>>, // None = not subscribed
+    last_frame: Option<Instant>,
+}
+
+pub struct Hub {
+    token: String,
+    pub token_path: Option<PathBuf>,
+    /// Accept a UI connection on `/ui` (relay mode).
+    accept_ui_ws: bool,
+    ui: Mutex<Option<(u64, Arc<dyn UiLink>)>>,
+    ui_ready: AtomicBool,
+    pending: Mutex<HashMap<u64, Sender<Result<Value, RpcError>>>>,
+    next: AtomicU64,
+    clients: Mutex<Vec<Client>>,
+    pub app_name: String,
+}
+
+fn random_token() -> String {
+    use std::collections::hash_map::RandomState;
+    use std::hash::{BuildHasher, Hasher};
+    let mut s = String::new();
+    for i in 0..4u64 {
+        let mut h = RandomState::new().build_hasher();
+        h.write_u64(i);
+        h.write_u128(std::time::SystemTime::now().duration_since(std::time::UNIX_EPOCH).map(|d| d.as_nanos()).unwrap_or(0));
+        h.write_u32(std::process::id());
+        s.push_str(&format!("{:016x}", h.finish()));
+    }
+    s
+}
+
+/// `%APPDATA%/BetterSPICE/agent-token` (Windows), `$XDG_CONFIG_HOME|~/.config/BetterSPICE/agent-token` elsewhere.
+pub fn token_path() -> PathBuf {
+    let base = std::env::var_os("APPDATA")
+        .map(PathBuf::from)
+        .or_else(|| std::env::var_os("XDG_CONFIG_HOME").map(PathBuf::from))
+        .or_else(|| std::env::var_os("HOME").map(|h| PathBuf::from(h).join(".config")))
+        .unwrap_or_else(std::env::temp_dir);
+    base.join("BetterSPICE").join("agent-token")
+}
+
+/// Read the token, creating it on first run.
+pub fn load_or_create_token() -> Result<(String, PathBuf), String> {
+    let p = token_path();
+    if let Ok(t) = std::fs::read_to_string(&p) {
+        let t = t.trim().to_string();
+        if t.len() >= 16 {
+            return Ok((t, p));
+        }
+    }
+    let t = random_token();
+    if let Some(d) = p.parent() {
+        std::fs::create_dir_all(d).map_err(|e| format!("Cannot create {}: {e}. Check that %APPDATA% is writable.", d.display()))?;
+    }
+    std::fs::write(&p, &t).map_err(|e| format!("Cannot write the agent token file {}: {e}.", p.display()))?;
+    Ok((t, p))
+}
+
+/// Token for clients (MCP server): the file if present.
+pub fn read_token() -> Option<String> {
+    std::fs::read_to_string(token_path()).ok().map(|s| s.trim().to_string()).filter(|s| !s.is_empty())
+}
+
+fn parse_query(q: &str) -> HashMap<String, String> {
+    q.split('&')
+        .filter_map(|kv| {
+            let (k, v) = kv.split_once('=')?;
+            Some((k.to_string(), v.replace("%20", " ")))
+        })
+        .collect()
+}
+
+fn origin_is_local(o: &str) -> bool {
+    let o = o.to_ascii_lowercase();
+    ["http://localhost", "http://127.0.0.1", "https://localhost", "http://tauri.localhost", "https://tauri.localhost", "tauri://localhost"]
+        .iter()
+        .any(|p| o == *p || o.starts_with(&format!("{p}:")) || o.starts_with(&format!("{p}/")))
+}
+
+impl Hub {
+    pub fn new(token: String, token_path: Option<PathBuf>, accept_ui_ws: bool, app_name: &str) -> Arc<Hub> {
+        Arc::new(Hub {
+            token,
+            token_path,
+            accept_ui_ws,
+            ui: Mutex::new(None),
+            ui_ready: AtomicBool::new(false),
+            pending: Mutex::new(HashMap::new()),
+            next: AtomicU64::new(1),
+            clients: Mutex::new(vec![]),
+            app_name: app_name.into(),
+        })
+    }
+
+    pub fn token(&self) -> &str {
+        &self.token
+    }
+
+    /// Install the UI link (Tauri). `ready` turns true when the bridge announces itself (`bridge.ready` event).
+    pub fn set_ui(&self, link: Arc<dyn UiLink>) {
+        *self.ui.lock().unwrap() = Some((0, link));
+    }
+
+    pub fn ui_connected(&self) -> bool {
+        self.ui.lock().unwrap().is_some() && self.ui_ready.load(Ordering::SeqCst)
+    }
+
+    pub fn agent_count(&self) -> usize {
+        self.clients.lock().unwrap().len()
+    }
+
+    /// Forward a request to the UI and wait for its reply.
+    pub fn request_ui(&self, method: &str, params: Value, author: &str, timeout: Duration) -> Result<Value, RpcError> {
+        let link = self.ui.lock().unwrap().as_ref().map(|(_, l)| l.clone());
+        let Some(link) = link.filter(|_| self.ui_ready.load(Ordering::SeqCst)) else {
+            return Err(RpcError::new(
+                E_NO_UI,
+                format!("No BetterSPICE window is connected to the control API, so `{method}` cannot run in the UI. Open the desktop app (or a browser tab on the dev server with `bspice serve` running) and wait for the agent bridge to load."),
+            ));
+        };
+        let rid = self.next.fetch_add(1, Ordering::SeqCst);
+        let (tx, rx) = channel();
+        self.pending.lock().unwrap().insert(rid, tx);
+        let req = UiRequest { rid, method: method.into(), params, author: author.into() };
+        if let Err(e) = link.send(&req) {
+            self.pending.lock().unwrap().remove(&rid);
+            return Err(RpcError::new(E_NO_UI, format!("Could not pass `{method}` to the BetterSPICE window: {e}.")));
+        }
+        match rx.recv_timeout(timeout) {
+            Ok(r) => r,
+            Err(_) => {
+                self.pending.lock().unwrap().remove(&rid);
+                Err(RpcError::new(
+                    E_TIMEOUT,
+                    format!("The BetterSPICE window did not answer `{method}` within {} s. It may be busy or the agent bridge (ui/src/agent/bridge.ts) is not loaded; reload the window and retry.", timeout.as_secs()),
+                ))
+            }
+        }
+    }
+
+    /// The UI's reply to request `rid`.
+    pub fn reply(&self, rid: u64, result: Option<Value>, error: Option<Value>) {
+        if let Some(tx) = self.pending.lock().unwrap().remove(&rid) {
+            let r = match error {
+                Some(e) if !e.is_null() => Err(RpcError::from_value(&e)),
+                _ => Ok(result.unwrap_or(Value::Null)),
+            };
+            let _ = tx.send(r);
+        }
+    }
+
+    /// An event from the UI: fan out to subscribed agents (sim.frame throttled to 10 Hz per agent).
+    pub fn emit(&self, event: &str, data: Value) {
+        if event == "bridge.ready" {
+            self.ui_ready.store(true, Ordering::SeqCst);
+        } else if event == "bridge.closed" {
+            self.ui_ready.store(false, Ordering::SeqCst);
+        }
+        let msg = json!({"jsonrpc": "2.0", "method": event, "params": data}).to_string();
+        let mut cl = self.clients.lock().unwrap();
+        let now = Instant::now();
+        cl.retain_mut(|c| {
+            let Some(subs) = &c.subs else { return true };
+            if !(subs.contains("*") || subs.contains(event)) {
+                return true;
+            }
+            if event == "sim.frame" {
+                if let Some(t) = c.last_frame {
+                    if now.duration_since(t) < Duration::from_millis(100) {
+                        return true;
+                    }
+                }
+                c.last_frame = Some(now);
+            }
+            c.tx.send(msg.clone()).is_ok()
+        });
+    }
+
+    fn hello(&self, agent: &str) -> Value {
+        json!({
+            "app": self.app_name,
+            "version": env!("CARGO_PKG_VERSION"),
+            "agent": agent,
+            "author": format!("ai:{agent}"),
+            "ui": self.ui_connected(),
+            "methods": METHODS,
+            "events": EVENTS,
+        })
+    }
+
+    /// Handle one agent request (already authenticated).
+    pub fn handle(&self, client: u64, agent: &mut String, method: &str, params: Value) -> Result<Value, RpcError> {
+        match method {
+            "hello" | "auth" => {
+                if let Some(a) = params.get("agent").and_then(|v| v.as_str()) {
+                    *agent = sanitize_agent(a);
+                }
+                Ok(self.hello(agent))
+            }
+            "ping" => Ok(json!("pong")),
+            "subscribe" => {
+                let evs: HashSet<String> = match params.get("events").and_then(|v| v.as_array()) {
+                    Some(a) => a.iter().filter_map(|x| x.as_str().map(|s| s.to_string())).collect(),
+                    None => ["*".to_string()].into_iter().collect(),
+                };
+                for e in &evs {
+                    if e != "*" && !EVENTS.contains(&e.as_str()) {
+                        return Err(RpcError::new(E_PARAMS, format!("Unknown event `{e}`. Events: {}.", EVENTS.join(", "))));
+                    }
+                }
+                let mut cl = self.clients.lock().unwrap();
+                if let Some(c) = cl.iter_mut().find(|c| c.id == client) {
+                    c.subs = Some(evs.clone());
+                }
+                Ok(json!({"subscribed": evs.into_iter().collect::<Vec<_>>()}))
+            }
+            "unsubscribe" => {
+                let mut cl = self.clients.lock().unwrap();
+                if let Some(c) = cl.iter_mut().find(|c| c.id == client) {
+                    c.subs = None;
+                }
+                Ok(json!({"subscribed": []}))
+            }
+            _ => {
+                let author = format!("ai:{agent}");
+                let p = if params.is_null() { json!({}) } else { params };
+                match self.request_ui(method, p.clone(), &author, UI_TIMEOUT) {
+                    Err(e) if e.code == E_NO_UI || e.code == E_METHOD => match native(method, &p) {
+                        Some(r) => r,
+                        None if e.code == E_METHOD => Err(RpcError::new(E_METHOD, format!("Unknown method `{method}`. Methods: {}.", METHODS.join(", ")))),
+                        None => Err(e),
+                    },
+                    other => other,
+                }
+            }
+        }
+    }
+
+    /// Start listening on 127.0.0.1:`port` (background thread). Errors name the port and the likely cause.
+    pub fn listen(self: &Arc<Self>, port: u16) -> Result<(), String> {
+        let l = TcpListener::bind(("127.0.0.1", port)).map_err(|e| {
+            format!("Cannot listen on 127.0.0.1:{port}: {e}. Another BetterSPICE window or `bspice serve` probably owns the port; close it or pass --port.")
+        })?;
+        let hub = self.clone();
+        std::thread::Builder::new()
+            .name("bs-agent-accept".into())
+            .spawn(move || {
+                for s in l.incoming().flatten() {
+                    let h = hub.clone();
+                    let _ = std::thread::Builder::new().name("bs-agent-conn".into()).spawn(move || h.connection(s));
+                }
+            })
+            .map_err(|e| format!("Cannot start the control API thread: {e}."))?;
+        Ok(())
+    }
+
+    fn connection(self: Arc<Self>, stream: TcpStream) {
+        let mut path = String::from("/");
+        let mut query = HashMap::new();
+        let mut origin: Option<String> = None;
+        let mut bearer: Option<String> = None;
+        let cb = |req: &Request, resp: Response| -> Result<Response, ErrorResponse> {
+            path = req.uri().path().to_string();
+            query = parse_query(req.uri().query().unwrap_or(""));
+            origin = req.headers().get("origin").and_then(|v| v.to_str().ok()).map(|s| s.to_string());
+            bearer = req.headers().get("authorization").and_then(|v| v.to_str().ok()).and_then(|s| s.strip_prefix("Bearer ")).map(|s| s.to_string());
+            Ok(resp)
+        };
+        let Ok(mut ws) = tungstenite::accept_hdr(stream, cb) else { return };
+        let token_ok = query.get("token").map(|t| t == &self.token).unwrap_or(false) || bearer.as_deref() == Some(self.token.as_str());
+        // Browsers always send Origin; reject cross-site pages that are not local.
+        if let Some(o) = &origin {
+            if !origin_is_local(o) && !token_ok {
+                let _ = ws.send(Message::text(json!({"jsonrpc":"2.0","method":"error","params":{"message": format!("Origin {o} is not allowed to use the BetterSPICE control API.")}}).to_string()));
+                let _ = ws.close(None);
+                return;
+            }
+        }
+        if path.trim_end_matches('/') == "/ui" {
+            if !self.accept_ui_ws {
+                let _ = ws.send(Message::text(json!({"jsonrpc":"2.0","method":"error","params":{"message":"This server is the desktop app; the UI side is the app's own window. /ui is only served by `bspice serve`."}}).to_string()));
+                let _ = ws.close(None);
+                return;
+            }
+            if origin.as_deref().map(origin_is_local).unwrap_or(false) || token_ok {
+                self.ui_connection(ws);
+            } else {
+                let _ = ws.close(None);
+            }
+            return;
+        }
+        let agent = query.get("agent").map(|a| sanitize_agent(a)).unwrap_or_else(|| "agent".into());
+        self.agent_connection(ws, token_ok, agent);
+    }
+
+    fn agent_connection(self: Arc<Self>, mut ws: WebSocket<TcpStream>, mut authed: bool, mut agent: String) {
+        let id = self.next.fetch_add(1, Ordering::SeqCst);
+        let (tx, rx) = channel::<String>();
+        self.clients.lock().unwrap().push(Client { id, tx: tx.clone(), subs: None, last_frame: None });
+        let _ = ws.get_ref().set_read_timeout(Some(Duration::from_millis(25)));
+        // Requests are handled on worker threads so a slow UI call never blocks events or other requests.
+        loop {
+            match ws.read() {
+                Ok(Message::Text(t)) => {
+                    let Ok(v) = serde_json::from_str::<Value>(&t) else {
+                        let _ = tx.send(json!({"jsonrpc":"2.0","id":null,"error":{"code":-32700,"message":"Parse error: the message is not valid JSON."}}).to_string());
+                        continue;
+                    };
+                    let rid = v.get("id").cloned().unwrap_or(Value::Null);
+                    let method = v.get("method").and_then(|m| m.as_str()).unwrap_or("").to_string();
+                    let params = v.get("params").cloned().unwrap_or(Value::Null);
+                    if !authed {
+                        if method == "auth" && params.get("token").and_then(|t| t.as_str()) == Some(self.token.as_str()) {
+                            authed = true;
+                        } else {
+                            let path = self.token_path.as_ref().map(|p| p.display().to_string()).unwrap_or_else(|| token_path().display().to_string());
+                            let _ = tx.send(json!({"jsonrpc":"2.0","id":rid,"error":{"code":E_AUTH,"message":format!("Not authenticated. Connect with ?token=<token> or call auth {{token}} first; the token is in {path}.")}}).to_string());
+                            continue;
+                        }
+                    }
+                    if method == "hello" || method == "auth" || method == "subscribe" || method == "unsubscribe" || method == "ping" {
+                        let r = self.handle(id, &mut agent, &method, params);
+                        if !rid.is_null() {
+                            let _ = tx.send(rpc_response(&rid, r).to_string());
+                        }
+                        continue;
+                    }
+                    let hub = self.clone();
+                    let tx2 = tx.clone();
+                    let mut ag = agent.clone();
+                    std::thread::spawn(move || {
+                        let r = hub.handle(id, &mut ag, &method, params);
+                        if !rid.is_null() {
+                            let _ = tx2.send(rpc_response(&rid, r).to_string());
+                        }
+                    });
+                }
+                Ok(Message::Ping(p)) => {
+                    let _ = ws.send(Message::Pong(p));
+                }
+                Ok(Message::Close(_)) => break,
+                Ok(_) => {}
+                Err(tungstenite::Error::Io(e)) if e.kind() == ErrorKind::WouldBlock || e.kind() == ErrorKind::TimedOut => {}
+                Err(_) => break,
+            }
+            if !drain(&mut ws, &rx) {
+                break;
+            }
+        }
+        self.clients.lock().unwrap().retain(|c| c.id != id);
+    }
+
+    /// Relay mode: a browser tab is the UI. Requests go out as JSON-RPC requests; replies and events come back.
+    fn ui_connection(self: Arc<Self>, mut ws: WebSocket<TcpStream>) {
+        let (tx, rx) = channel::<String>();
+        struct WsLink(Mutex<Sender<String>>);
+        impl UiLink for WsLink {
+            fn send(&self, req: &UiRequest) -> Result<(), String> {
+                self.0.lock().unwrap().send(req.to_value().to_string()).map_err(|_| "the browser tab disconnected".to_string())
+            }
+        }
+        let link_id = self.next.fetch_add(1, Ordering::SeqCst);
+        *self.ui.lock().unwrap() = Some((link_id, Arc::new(WsLink(Mutex::new(tx)))));
+        self.ui_ready.store(true, Ordering::SeqCst);
+        eprintln!("bspice serve: browser UI connected");
+        let _ = ws.get_ref().set_read_timeout(Some(Duration::from_millis(25)));
+        loop {
+            match ws.read() {
+                Ok(Message::Text(t)) => {
+                    let Ok(v) = serde_json::from_str::<Value>(&t) else { continue };
+                    if let Some(id) = v.get("id").and_then(|i| i.as_u64()) {
+                        if v.get("method").is_none() {
+                            self.reply(id, v.get("result").cloned(), v.get("error").cloned());
+                            continue;
+                        }
+                    }
+                    if let Some(m) = v.get("method").and_then(|m| m.as_str()) {
+                        let data = v.get("params").cloned().unwrap_or(Value::Null);
+                        if m == "event" {
+                            let ev = data.get("event").and_then(|e| e.as_str()).unwrap_or("").to_string();
+                            self.emit(&ev, data.get("data").cloned().unwrap_or(Value::Null));
+                        } else {
+                            self.emit(m, data);
+                        }
+                    }
+                }
+                Ok(Message::Close(_)) => break,
+                Ok(_) => {}
+                Err(tungstenite::Error::Io(e)) if e.kind() == ErrorKind::WouldBlock || e.kind() == ErrorKind::TimedOut => {}
+                Err(_) => break,
+            }
+            if !drain(&mut ws, &rx) {
+                break;
+            }
+        }
+        let mut ui = self.ui.lock().unwrap();
+        if ui.as_ref().map(|(i, _)| *i == link_id).unwrap_or(false) {
+            *ui = None;
+            self.ui_ready.store(false, Ordering::SeqCst);
+        }
+        eprintln!("bspice serve: browser UI disconnected");
+    }
+}
+
+fn drain(ws: &mut WebSocket<TcpStream>, rx: &Receiver<String>) -> bool {
+    loop {
+        match rx.recv_timeout(Duration::from_millis(0)) {
+            Ok(m) => {
+                if ws.send(Message::text(m)).is_err() {
+                    return false;
+                }
+            }
+            Err(RecvTimeoutError::Timeout) => return true,
+            Err(RecvTimeoutError::Disconnected) => return true,
+        }
+    }
+}
+
+pub fn rpc_response(id: &Value, r: Result<Value, RpcError>) -> Value {
+    match r {
+        Ok(v) => json!({"jsonrpc": "2.0", "id": id, "result": v}),
+        Err(e) => json!({"jsonrpc": "2.0", "id": id, "error": e.to_value()}),
+    }
+}
+
+pub fn sanitize_agent(a: &str) -> String {
+    let s: String = a.chars().filter(|c| c.is_alphanumeric() || matches!(c, '-' | '_' | '.' | ' ')).take(40).collect();
+    let s = s.trim().to_string();
+    if s.is_empty() {
+        "agent".into()
+    } else {
+        s
+    }
+}
+
+/// Headless fallbacks used when no UI is connected (or the UI does not implement the method).
+pub fn native(method: &str, p: &Value) -> Option<Result<Value, RpcError>> {
+    let diag_err = |d: Vec<crate::diag::DiagJson>| {
+        let first = d.iter().find(|x| x.is_error()).or(d.first()).map(|x| format!("{} {}", x.message, x.fix)).unwrap_or_default();
+        RpcError { code: -32010, message: first, data: Some(json!({"diags": d})) }
+    };
+    match method {
+        "list_examples" => Some(match crate::examples::find_examples_dir() {
+            Some(d) => Ok(serde_json::to_value(crate::examples::list_examples(&d)).unwrap_or(Value::Null)),
+            None => Err(RpcError::new(-32010, "No examples folder found; set BSPICE_EXAMPLES to the folder holding the .bsc examples.")),
+        }),
+        "validate" => {
+            let j = p.get("json").map(|v| if v.is_string() { v.as_str().unwrap().to_string() } else { v.to_string() })?;
+            Some(Ok(json!({"diags": crate::sim::validate(&j)})))
+        }
+        "simulate" => {
+            let j = p.get("json").map(|v| if v.is_string() { v.as_str().unwrap().to_string() } else { v.to_string() })?;
+            let a = p.get("analysis").and_then(|v| v.as_str()).unwrap_or("op");
+            Some(crate::sim::simulate(&j, a, p.get("params").unwrap_or(p)).map_err(diag_err))
+        }
+        _ => None,
+    }
+}

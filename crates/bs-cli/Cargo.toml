@@ -16,9 +16,15 @@ path = "src/main.rs"
 default = []
 # Link the real simulation engine (crates/bs-engine). Off until AG1's public API lands on main.
 engine = []
+# bs_engine::export::to_spice (bspice export-spice). Needs the engine exporter on main.
+spice-export = ["engine"]
 
 [dependencies]
 bs-engine = { path = "../bs-engine" }
 bs-parts = { path = "../bs-parts" }
+bs-ngspice = { path = "../bs-ngspice" }
+tiny-skia = "0.11"
+base64 = "0.22"
+tungstenite = "0.24"
 serde.workspace = true
 serde_json.workspace = true
