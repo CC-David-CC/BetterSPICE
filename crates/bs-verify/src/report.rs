@@ -273,8 +273,12 @@ fn model_source(kind: &str, p: &serde_json::Map<String, Value>) -> String {
 /// Build the report. `file` names the circuit in messages and the header.
 pub fn build(json: &str, file: &str, o: &ReportOptions) -> Result<String, String> {
     let parsed = bs_engine::parse(json).map_err(|d| format!("{file} cannot be parsed: {}", d.iter().map(|x| x.message.clone()).collect::<Vec<_>>().join(" | ")))?;
-    let diags = bs_engine::validate(&parsed);
-    let c = parsed;
+    build_circuit(parsed, file, o)
+}
+
+/// Report of an already netlisted circuit (e.g. from `bs_engine::load_path`, child sheets resolved).
+pub fn build_circuit(c: Circuit, file: &str, o: &ReportOptions) -> Result<String, String> {
+    let diags = bs_engine::validate(&c);
     let has_err = diags.iter().any(|d| d.is_error());
     let (ev, nv) = crate::versions();
     let title = if c.file.name.is_empty() { file.to_string() } else { c.file.name.clone() };

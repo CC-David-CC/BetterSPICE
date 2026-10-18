@@ -237,7 +237,9 @@ fn engine_op_matches_ngspice() {
     let names = ours["net_names"].as_array().unwrap();
     for (i, n) in names.iter().enumerate().skip(1) {
         let v = ours["node_v"][i].as_f64().unwrap();
-        let s = ng.get(&format!("V({})", n.as_str().unwrap())).unwrap_or_else(|| panic!("ngspice has no node {n}"));
+        // the exporter sanitizes net names for SPICE ("N@0,0" -> "N_0_0", "S1/VIN" -> "S1_VIN")
+        let spice: String = n.as_str().unwrap().chars().map(|ch| if ch.is_ascii_alphanumeric() || ch == '_' { ch } else { '_' }).collect();
+        let s = ng.get(&format!("V({spice})")).unwrap_or_else(|| panic!("ngspice has no node {n} (as {spice})"));
         assert!((v - s.values[0]).abs() < 1e-6, "node {n}: engine {v}, ngspice {}", s.values[0]);
     }
 }
