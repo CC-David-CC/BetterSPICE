@@ -95,7 +95,24 @@ pub fn closure(lib: &Library, root: DefRef) -> Deck {
                     }
                 }
                 for c in &s.body {
-                    for name in references(&c.text) {
+                    let refs = references(&c.text);
+                    // D/Q/M/J/Z cards must name a model: report the expected token when none resolves
+                    let p0 = c.text.trim_start().chars().next().unwrap_or(' ').to_ascii_lowercase();
+                    if matches!(p0, 'd' | 'q' | 'm' | 'j' | 'z') {
+                        let toks = split_tokens(&c.text);
+                        let pos = match p0 {
+                            'd' => 3,
+                            'j' | 'z' => 4,
+                            _ => 4,
+                        };
+                        let any = refs.iter().any(|n| local.contains(&n.to_ascii_lowercase()) || lib.find_model(n, Some(s.file)).map(|j| lib.models[j].parent.is_none()).unwrap_or(false) || lib.find_subckt(n, Some(s.file)).is_some());
+                        if !any {
+                            if let Some(t) = toks.get(pos).or(toks.last()) {
+                                deck.missing.push((t.clone(), c.file, c.line));
+                            }
+                        }
+                    }
+                    for name in refs {
                         let ln = name.to_ascii_lowercase();
                         if local.contains(&ln) {
                             continue;
@@ -121,18 +138,49 @@ pub fn closure(lib: &Library, root: DefRef) -> Deck {
             }
         }
     }
-    // globals of the files involved (in file order)
-    for g in &lib.globals {
-        if files.contains(&g.file) {
-            let w = g.text.split_whitespace().next().unwrap_or("").to_ascii_lowercase();
-            if matches!(w.as_str(), ".param" | ".func" | ".csparam") {
-                deck.push(g.text.clone(), Some((g.file, g.line)));
+    // globals of the files involved that the extracted cards use (fixpoint over .param right sides)
+    let mut used: BTreeSet<String> = BTreeSet::new();
+    for &i in &models {
+        idents(&lib.models[i].card, &mut used);
+    }
+    for &i in &subckts {
+        idents(&lib.subckts[i].header, &mut used);
+        for c in &lib.subckts[i].body {
+            idents(&c.text, &mut used);
+        }
+    }
+    let cands: Vec<&crate::parse::Card> = lib
+        .globals
+        .iter()
+        .filter(|g| files.contains(&g.file) && matches!(g.text.split_whitespace().next().unwrap_or("").to_ascii_lowercase().as_str(), ".param" | ".func" | ".csparam"))
+        .collect();
+    let mut take = vec![false; cands.len()];
+    loop {
+        let mut changed = false;
+        for (k, g) in cands.iter().enumerate() {
+            if take[k] {
+                continue;
             }
+            let defs = defined_names(&g.text);
+            if defs.iter().any(|d| used.contains(d)) {
+                take[k] = true;
+                changed = true;
+                idents(&g.text, &mut used);
+            }
+        }
+        if !changed {
+            break;
+        }
+    }
+    for (k, g) in cands.iter().enumerate() {
+        if take[k] {
+            deck.push(g.text.clone(), Some((g.file, g.line)));
         }
     }
     for &i in &models {
         let m = &lib.models[i];
-        if m.parent.is_none() {
+        // a model defined inside a subcircuit is emitted at top level when it is the root itself
+        if m.parent.is_none() || root == DefRef::Model(i) {
             deck.push(m.card.clone(), Some((m.file, m.line)));
         }
     }
@@ -149,6 +197,34 @@ pub fn closure(lib: &Library, root: DefRef) -> Deck {
         deck.push(".ends", Some((s.file, if s.end_line == usize::MAX { s.line } else { s.end_line })));
     }
     deck
+}
+
+/// Lower-case identifiers of a card.
+fn idents(s: &str, out: &mut BTreeSet<String>) {
+    let mut cur = String::new();
+    for c in s.chars().chain(std::iter::once(' ')) {
+        if c.is_ascii_alphanumeric() || c == '_' {
+            cur.push(c.to_ascii_lowercase());
+        } else if !cur.is_empty() {
+            if !cur.chars().next().unwrap().is_ascii_digit() {
+                out.insert(std::mem::take(&mut cur));
+            } else {
+                cur.clear();
+            }
+        }
+    }
+}
+
+/// Names a `.param a=1 b=2` / `.func f(x) {...}` card defines (lower case).
+fn defined_names(card: &str) -> Vec<String> {
+    let t = card.trim();
+    let w = t.split_whitespace().next().unwrap_or("").to_ascii_lowercase();
+    let rest = t[w.len().min(t.len())..].trim();
+    if w == ".func" {
+        let end = rest.find(|c: char| c == '(' || c.is_whitespace() || c == '=').unwrap_or(rest.len());
+        return vec![rest[..end].to_ascii_lowercase()];
+    }
+    split_tokens(rest).iter().filter_map(|tok| tok.split_once('=').map(|(a, _)| a.trim().to_ascii_lowercase())).collect()
 }
 
 /// Candidate model / subcircuit names on an element card (tokens after the instance name that
@@ -224,7 +300,7 @@ mod tests {
         lib.load_text(
             Path::new("mem/c.lib"),
             ".param K=2\n.model DA D(IS=1n)\n.model DB D(IS=2n)\n.model DC ako:DA D(N=2)\n\
-             .subckt INNER a b\nD1 a b DC\n.ends\n.subckt TOP 1 2\nX1 1 2 INNER\nD2 1 2 DA\nX2 1 2 NOWHERE\n.ends\n.subckt OTHER 1\nD1 1 0 DB\n.ends\n",
+             .subckt INNER a b\nD1 a b DC\nR1 a b {K}\n.ends\n.subckt TOP 1 2\nX1 1 2 INNER\nD2 1 2 DA\nX2 1 2 NOWHERE\n.ends\n.subckt OTHER 1\nD1 1 0 DB\n.ends\n",
         );
         let top = lib.find_subckt("TOP", None).unwrap();
         let d = closure(&lib, DefRef::Subckt(top));
@@ -236,7 +312,7 @@ mod tests {
         assert!(t.find(".subckt INNER").unwrap() < t.find(".subckt TOP").unwrap());
         assert_eq!(d.missing.len(), 1);
         assert_eq!(d.missing[0].0, "NOWHERE");
-        assert_eq!(d.missing[0].2, 11);
-        assert_eq!(d.locate("NOWHERE").map(|x| x.1), Some(11));
+        assert_eq!(d.missing[0].2, 12);
+        assert_eq!(d.locate("NOWHERE").map(|x| x.1), Some(12));
     }
 }

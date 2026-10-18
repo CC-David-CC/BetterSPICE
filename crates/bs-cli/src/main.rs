@@ -23,6 +23,7 @@ USAGE
                                              vendor models: converted + pin-mapped vs direct ngspice
   bspice verify-approx [--models <dir>] [--json out.json]
                                              approximate-class blocks vs vendor / transistor-level references
+  bspice verify-status                       per-device verification status (exact / approximate ±x %) as JSON
   bspice report <file.bsc> [--html out.html] [--fft <probe label>] [--svg schematic.svg]
                                              circuit report (self-contained HTML, prints to PDF)
   bspice import <file.kicad_sch|.zip|.epro|.epro2|.eprj> [--out x.bsc] [--report r.json] [--no-supplies] [--flat]
@@ -117,9 +118,14 @@ fn main() -> ExitCode {
         "verify" => cmd_verify(&args),
         "verify-vendor" => cmd_verify_vendor(&args),
         "verify-approx" => cmd_verify_approx(&args),
+        "verify-status" => {
+            println!("{}", serde_json::to_string_pretty(&bs_cli::report::verification_status()).unwrap_or_default());
+            ExitCode::SUCCESS
+        }
         "report" => cmd_report(&args),
         "parts" => bs_cli::parts_cmd::run(&args.pos, &args.opts),
         "import" => import_cmd::run(&args.pos, &args.opts, &args.flags),
+        "models" => bs_cli::models_cmd::run(&args.pos, &args.opts, &args.flags),
         "mcp" => bs_cli::mcp::run_stdio(),
         "serve" => {
             let port = args.opt(&["port", "p"]).and_then(|s| s.parse().ok()).unwrap_or(bs_cli::hub::DEFAULT_PORT);

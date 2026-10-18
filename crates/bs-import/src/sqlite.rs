@@ -121,10 +121,11 @@ impl<'a> Db<'a> {
         // sqlite_master: type, name, tbl_name, rootpage, sql
         let rows = db.scan(1)?;
         for r in rows {
-            if r.len() >= 5 && r[0].text() == Some("table") {
-                let name = r[1].as_string();
-                let root = r[3].int().unwrap_or(0) as u32;
-                let sql = r[4].as_string();
+            // r[0] is the rowid; then type, name, tbl_name, rootpage, sql
+            if r.len() >= 6 && r[1].text() == Some("table") {
+                let name = r[2].as_string();
+                let root = r[4].int().unwrap_or(0) as u32;
+                let sql = r[5].as_string();
                 db.tables.insert(name, (root, columns(&sql)));
             }
         }

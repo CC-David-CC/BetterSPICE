@@ -7,9 +7,9 @@ fn main() {
     let (mut comps, mut um) = (0, 0);
     for a in std::env::args().skip(1) {
         let p = std::path::PathBuf::from(&a);
-        let text = std::fs::read_to_string(&p).unwrap();
+        let bytes = std::fs::read(&p).unwrap();
         let files = DirFiles { root: p.parent().unwrap().to_path_buf() };
-        let Ok(ir) = kicad::read(&p.file_name().unwrap().to_string_lossy(), &text, &files) else { continue };
+        let Ok(ir) = read_ir(&p.file_name().unwrap().to_string_lossy(), &bytes, &files) else { continue };
         let nl = netlist::build(&ir);
         for m in matcher::match_all(&ir, &nl) {
             comps += 1;
@@ -19,7 +19,7 @@ fn main() {
                     *by_type.entry(format!("{}:{}", x.ty, x.variant.clone().unwrap_or_default())).or_default() += 1;
                     if verbose { println!("{} {} [{}] -> {} {:?} {:.2} {} | {:?}", m.comp.reference, s.lib_id, s.value, x.ty, x.variant, x.confidence, x.rule, x.names.iter().zip(x.map.iter()).map(|(n, v)| format!("{n}={}", v.iter().map(|&i| m.comp.pins[i].number.clone()).collect::<Vec<_>>().join("+"))).collect::<Vec<_>>()); }
                 },
-                matcher::Outcome::Unmatched(_, r) | matcher::Outcome::UnmatchedUnits(_, r) => { um += 1; *unmatched.entry(format!("{} | {}", s.lib_id, s.value)).or_default() += 1; let _ = r; }
+                matcher::Outcome::Unmatched(_, r) | matcher::Outcome::UnmatchedUnits(_, r) => { um += 1; *unmatched.entry(format!("{} | {}", s.lib_id, s.value)).or_default() += 1; let _ = r; if verbose { println!("UNMATCHED {} {} [{}] pins {:?}", m.comp.reference, s.lib_id, s.value, m.comp.pins.iter().map(|p| format!("{}:{}", p.number, p.name)).collect::<Vec<_>>()); } }
                 matcher::Outcome::Skip(r) => *by_type.entry(format!("skip:{r}")).or_default() += 1,
             }
         }
