@@ -66,11 +66,20 @@ export function closeDialog() { dialog.value = null; }
 
 export const isAIActing = computed(() => agentPresence.value !== null);
 
+/**
+ * Epoch ms until which AI ops must be rejected (set by Take over). The agent bridge reads it with isAIBlocked()
+ * and answers every AI op with the error "user took over" while it is in the future.
+ */
+export const aiBlockedUntil = signal(0);
+export const TAKE_OVER_MS = 10_000;
+export function isAIBlocked(now = Date.now()) { return now < aiBlockedUntil.peek(); }
+
 export function takeOver() {
   const p = agentPresence.value;
-  if (!p) return;
   agentPresence.value = null;
-  logActivity('user', `Took over from ${p.name}`);
+  followAI.value = false;
+  aiBlockedUntil.value = Date.now() + TAKE_OVER_MS;
+  logActivity('user', p ? `Took over from ${p.name}; AI edits are blocked for 10 s` : 'Took over; AI edits are blocked for 10 s');
 }
 
 // ---------- Console (ctrl block log() output and script errors) ----------

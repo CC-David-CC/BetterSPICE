@@ -9,6 +9,7 @@ import type { AnalysisKind, AnalysisResult, Params } from '@/panels/analysis/typ
 import { synthesize } from '@/panels/analysis/synthetic';
 import { engineTran, engineOp, engineStep, engineFft } from '@/panels/analysis/engineRun';
 import { parseEng } from './format';
+import * as D from '@/agent/desktop';
 
 // ---------- document ----------
 export type Part = BscPart;
@@ -179,6 +180,7 @@ export async function runAnalysis(kind: AnalysisKind, params: Params, tran: Para
   await new Promise(r => setTimeout(r, 0));
   const d = C.doc.peek();
   const n = (s: string | undefined, def: number) => { const v = parseEng(s ?? ''); return isFinite(v) ? v : def; };
+  if (D.isDesktop() && (kind === 'tran' || kind === 'op' || kind === 'ac' || kind === 'dc')) return nativeAnalysis(kind, params);
   switch (kind) {
     case 'tran': {
       const t0 = performance.now();
@@ -190,4 +192,35 @@ export async function runAnalysis(kind: AnalysisKind, params: Params, tran: Para
     case 'fft': return engineFft(d, params, tran);
     default: return { ...synthesize(kind, params), synthetic: true } as AnalysisResult;
   }
+}
+
+/** Native engine (bs-engine on a worker thread in the desktop app, AG2's `simulate` command). */
+async function nativeAnalysis(kind: 'tran' | 'op' | 'ac' | 'dc', p: Params): Promise<AnalysisResult> {
+  const t0 = performance.now();
+  const args: Record<string, unknown> =
+    kind === 'tran' ? { stop: p.stop, maxStep: p.maxStep } :
+    kind === 'ac' ? { source: p.source, fStart: p.fStart, fStop: p.fStop, ptsPerDec: Number(p.ppd) || 20 } :
+    kind === 'dc' ? { source: p.source, start: p.start, stop: p.stop, step: p.step } : {};
+  let r: any;
+  try { r = await D.simulate(C.serialize(), kind, args); }
+  catch (e) {
+    const ds = Array.isArray(e) ? (e as Diag[]) : D.normalizeDiags(e);
+    C.docDiags.value = [...C.docDiags.peek().filter(x => x.source !== 'native'), ...ds];
+    throw new Error(ds[0]?.message ?? 'The native engine failed.');
+  }
+  const ms = performance.now() - t0;
+  if (kind === 'ac') {
+    return { kind, elapsedMs: ms, bode: { f: Float64Array.from(r.f ?? []), series: (r.series ?? []).map((s: any) => ({ name: s.name, magDb: Float64Array.from(s.mag_db ?? []), phaseDeg: Float64Array.from(s.phase_deg ?? []) })) } };
+  }
+  if (kind === 'op') {
+    const rows: { name: string; value: number; unit: string }[] = [];
+    (r.net_names ?? []).forEach((nm: string, i: number) => { if (nm && i > 0) rows.push({ name: `V(${nm})`, value: r.node_v[i], unit: 'V' }); });
+    (r.part_ids ?? []).forEach((id: string, i: number) => {
+      const pi = r.pin_i?.[i]; if (pi?.length) rows.push({ name: `I(${id})`, value: pi[0], unit: 'A' });
+      if (typeof r.power?.[i] === 'number') rows.push({ name: `P(${id})`, value: r.power[i], unit: 'W' });
+    });
+    return { kind, elapsedMs: ms, op: { rows } };
+  }
+  return { kind, elapsedMs: ms, waves: { t: Float64Array.from(r.t ?? []), xUnit: kind === 'tran' ? 's' : (C.doc.peek().parts.find(q => q.id === p.source)?.type?.startsWith('i') ? 'A' : 'V'),
+    series: (r.series ?? []).map((s: any) => ({ name: s.name, unit: s.unit, values: Float64Array.from(s.values ?? []) })) } };
 }

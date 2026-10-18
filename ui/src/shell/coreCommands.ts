@@ -6,7 +6,7 @@ import {
 } from '@/state/ui';
 import { applyOps, undo, redo, canUndo, canRedo, newDoc, openDoc, saveDocJson, selection, doc, sim, running, speed, editor, type Doc } from './adapters';
 import { analysisKind, runCurrentAnalysis } from '@/panels/analysis/state';
-import { downloadText, pickFile } from './files';
+import * as FILE from '@/editor/file';
 import { dockExtra } from '@/panels/dock-state';
 import { select } from '@/state/circuit';
 
@@ -14,13 +14,6 @@ const place = (type: string, variant?: string) => () => { activeTool.value = 'pl
 const tool = (t: string) => () => { activeTool.value = t; editor.setTool(t); };
 const setDock = (t: typeof scopeTab.value) => () => { if (viewMode.value === 'analysis') viewMode.value = 'schematic'; scopeTab.value = t; dockExtra.value = 'none'; };
 const hasSel = () => selection.value.length > 0;
-
-async function openFile() {
-  const f = await pickFile('.bsc,.json');
-  if (!f) return;
-  try { openDoc(JSON.parse(await f.text()) as Doc, f.name); }
-  catch (e) { showToast(`Could not open ${f.name}: not a valid .bsc file`); }
-}
 
 function escape() {
   if (dialog.value) { closeDialog(); return; }
@@ -34,9 +27,9 @@ export function registerCoreCommands() {
   const cmds: Command[] = [
     // File
     { id: 'file.new', label: 'New circuit', hotkey: 'Ctrl+N', menuPath: 'File/New', group: 0, run: newDoc },
-    { id: 'file.open', label: 'Open…', hotkey: 'Ctrl+O', menuPath: 'File/Open', group: 0, run: openFile },
-    { id: 'file.save', label: 'Save', hotkey: 'Ctrl+S', menuPath: 'File/Save', group: 1, run: () => { downloadText(docTitle.value, saveDocJson()); showToast(`Saved ${docTitle.value}`); } },
-    { id: 'file.saveAs', label: 'Save as…', hotkey: 'Ctrl+Shift+S', menuPath: 'File/Save as', group: 1, run: () => { const n = prompt('File name', docTitle.value); if (n) { docTitle.value = n.endsWith('.bsc') ? n : n + '.bsc'; downloadText(docTitle.value, saveDocJson()); } } },
+    { id: 'file.open', label: 'Open…', hotkey: 'Ctrl+O', menuPath: 'File/Open', group: 0, run: () => { FILE.openFile(); } },
+    { id: 'file.save', label: 'Save', hotkey: 'Ctrl+S', menuPath: 'File/Save', group: 1, run: () => { FILE.saveFile().then(p => { if (p) showToast(`Saved ${p.split(/[\\/]/).pop()}`); }); } },
+    { id: 'file.saveAs', label: 'Save as…', hotkey: 'Ctrl+Shift+S', menuPath: 'File/Save as', group: 1, run: () => { FILE.saveFileAs().then(p => { if (p) showToast(`Saved ${p.split(/[\\/]/).pop()}`); }); } },
     { id: 'file.import', label: 'Import KiCad / EasyEDA Pro / LTspice…', hotkey: 'Ctrl+I', menuPath: 'File/Import', group: 2, run: () => showToast('Import arrives with the platform build (phase 2)') },
     { id: 'file.exportNetlist', label: 'Export SPICE netlist…', hotkey: 'Ctrl+Shift+E', menuPath: 'File/Export', group: 2, run: () => showToast('Netlist export arrives with the engine build') },
     { id: 'file.exportPng', label: 'Export picture (PNG)…', hotkey: 'Ctrl+Shift+P', menuPath: 'File/Export PNG', group: 2, run: () => showToast('Picture export arrives with the editor canvas') },
