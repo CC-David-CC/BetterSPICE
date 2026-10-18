@@ -232,6 +232,16 @@ dependencies = [
 ]
 
 [[package]]
+name = "bs-import"
+version = "0.1.0"
+dependencies = [
+ "bs-engine",
+ "miniz_oxide 0.8.9",
+ "serde",
+ "serde_json",
+]
+
+[[package]]
 name = "bs-ngspice"
 version = "0.1.0"
 dependencies = [
