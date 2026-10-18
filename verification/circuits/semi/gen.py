@@ -269,6 +269,30 @@ def bjt_set():
             ],
             [op(), dc("VB", 0, 5, 0.05), ac("VB", 10, 1e8, 10)],
         )
+    # Kull quasi-saturation: BD136 vendor card (RCO/QCO/GAMMA) and a QUASIMOD=1 variant at 70 C
+    QBD136 = {"is": 10e-15, "xti": 3, "eg": 1.11, "vaf": 95.7, "bf": 178.7, "ise": 134.1e-15, "ne": 1.553, "ikf": 2, "nk": 0.8366, "xtb": 1.5, "br": 5, "isc": 85e-15, "nc": 2, "rc": 0, "cjc": 60e-12, "mjc": 0.4, "vjc": 0.8, "fc": 0.8, "cje": 115.6e-12, "mje": 0.3766, "vje": 0.7703, "tr": 116e-9, "tf": 500e-12, "itf": 1, "xtf": 0, "vtf": 10, "qco": 1e-10, "gamma": 5e-9, "rco": 5}
+    QKULL = dict(Q2N3904, rco=20, vo=3, gamma=1e-10, qco=2e-11, quasimod=1, temp=70)
+    for key, ty, card in [("bd136", "pnp", QBD136), ("kull", "npn", QKULL)]:
+        if ty == "pnp":
+            parts = [("IB", "idc", ["0", "B"], {"i": 0.01}), ("VC", "vdc", ["C", "0"], {"v": -5}), ("Q1", "pnp", ["C", "B", "0"], card)]
+            sweep = dc("VC", -10, 0.5, 0.05)
+        else:
+            parts = [("IB", "idc", ["B", "0"], {"i": 1e-3}), ("VC", "vdc", ["C", "0"], {"v": 5}), ("Q1", "npn", ["C", "B", "0"], card)]
+            sweep = dc("VC", -0.5, 10, 0.05)
+        write(f"bjt_{key}_quasisat", f"BJT {key.upper()} quasi-saturation", f"{key.upper()} card with Kull quasi-saturation (RCO/VO/GAMMA/QCO): output characteristic at fixed base current.", parts, [op(), sweep])
+    write(
+        "bjt_kull_drive",
+        "Quasi-saturation large signal",
+        "Kull card (QCO 0: ngspice-47 stops on the charge step its QCO term has where VRCI changes sign) driven into and out of saturation by a 100 kHz sine through 2.2 kOhm, 100 Ohm load to 10 V. (No AC: in quasi-saturation ngspice-47's small-signal Irci terms differ from the exact derivatives by up to 0.6 dB.)",
+        [
+            ("VCC", "vdc", ["VCC", "0"], {"v": 10}),
+            ("V1", "vsin", ["IN", "0"], {"amp": 2.5, "freq": 1e5, "offset": 2.5, "phase": 90}),
+            ("RB", "res", ["IN", "B"], {"r": 2200}),
+            ("RL", "res", ["VCC", "C"], {"r": 100}),
+            ("Q1", "npn", ["C", "B", "0"], dict(QKULL, qco=0)),
+        ],
+        [op(), tran(3e-5, 2e-8)],
+    )
     full = dict(QBC547B, cjs=2e-12, vjs=0.6, mjs=0.4, iss=1e-16, ns=1.1, area=2, areab=1.5, areac=3, temp=80, tnom=40,
                 tlev=1, tlevc=1, tbf1=2e-3, tbr1=1e-3, tikf1=-1e-3, trb1=3e-3, trc1=2e-3, tre1=1e-3, trm1=1e-3, tvaf1=-1e-3, tnf1=1e-5,
                 tne1=1e-4, cte=1e-3, ctc=1e-3, cts=1e-3, tvje=1e-3, tvjc=1e-3, tvjs=1e-3, ttf1=1e-3, ttr1=1e-3, tmje1=1e-4, titf1=1e-3)
