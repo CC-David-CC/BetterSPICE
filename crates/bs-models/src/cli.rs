@@ -14,7 +14,7 @@ pub const USAGE: &str = "bspice models: vendor SPICE model pipeline (docs/MODELS
                          [--mpn NAME] [--catalog ui/public/catalog] [--timeout 60]
                          [--models-only] [--progress FILE]
         run the device-class benches in ngspice (parallel, resumable), write
-        ui/public/catalog/model-status/<kind>.json and model-params/<kind>.json;
+        ui/public/catalog/model-status/<kind>[-n].json and model-params/<kind>[-n].json;
         --models-only skips subcircuits; --progress FILE lists finished ids so an
         interrupted --force run resumes where it stopped
   bspice models stats [--kind K]          counts per kind and status from the shards
@@ -201,13 +201,8 @@ fn flush_progress(f: &mut Option<std::fs::File>, pending: &mut Vec<String>) {
 }
 
 fn load_params(dir: &Path, kind: &str) -> BTreeMap<String, Value> {
-    let p = dir.join(format!("{kind}.json"));
-    let Ok(t) = std::fs::read_to_string(p) else { return BTreeMap::new() };
-    let Ok(Value::Object(m)) = serde_json::from_str::<Value>(&t) else { return BTreeMap::new() };
-    match m.get("models") {
-        Some(Value::Object(mm)) => mm.iter().map(|(k, v)| (k.clone(), v.clone())).collect(),
-        _ => BTreeMap::new(),
-    }
+    // sharded like model-status once a kind passes the shard size
+    pool::load_shards(dir, kind)
 }
 
 pub fn counts(status: &BTreeMap<String, Value>) -> BTreeMap<String, usize> {

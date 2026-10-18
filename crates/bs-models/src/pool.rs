@@ -206,6 +206,13 @@ const MAX_SHARD: usize = 7_500_000;
 
 /// Read every outcome already stored for `kind` (resume).
 pub fn load_status(dir: &Path, kind: &str) -> BTreeMap<String, Value> {
+    load_shards(dir, kind)
+}
+
+/// Read every record of `kind` from `{kind}.json` and its shards `{kind}-1..n.json` (model-status or
+/// model-params). Reading only `{kind}.json` once the kind had grown into shards dropped every stored
+/// record on the next write, which removes the old shards.
+pub fn load_shards(dir: &Path, kind: &str) -> BTreeMap<String, Value> {
     let mut out = BTreeMap::new();
     for f in shard_files(dir, kind) {
         if let Ok(t) = std::fs::read_to_string(&f) {
@@ -241,6 +248,10 @@ fn shard_files(dir: &Path, kind: &str) -> Vec<PathBuf> {
 /// Write `models` (id -> record) as one or more shard files `{kind}[-n].json` with a header
 /// (`kind`, `generated`, `counts`, `models`). Returns the file names written.
 pub fn write_shards(dir: &Path, kind: &str, models: &BTreeMap<String, Value>, header: Map<String, Value>) -> std::io::Result<Vec<String>> {
+    write_shards_max(dir, kind, models, header, MAX_SHARD)
+}
+
+fn write_shards_max(dir: &Path, kind: &str, models: &BTreeMap<String, Value>, header: Map<String, Value>, max: usize) -> std::io::Result<Vec<String>> {
     std::fs::create_dir_all(dir)?;
     for f in shard_files(dir, kind) {
         let _ = std::fs::remove_file(f);
@@ -249,7 +260,7 @@ pub fn write_shards(dir: &Path, kind: &str, models: &BTreeMap<String, Value>, he
     let mut size = 0usize;
     for (k, v) in models {
         let s = k.len() + v.to_string().len() + 8;
-        if size + s > MAX_SHARD && !parts.last().unwrap().is_empty() {
+        if size + s > max && !parts.last().unwrap().is_empty() {
             parts.push(vec![]);
             size = 0;
         }
@@ -351,4 +362,40 @@ fn sig(x: f64) -> f64 {
         return if x.is_finite() { 0.0 } else { f64::MAX };
     }
     format!("{x:.5e}").parse().unwrap_or(x)
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    fn tmp_dir(name: &str) -> PathBuf {
+        let d = std::env::temp_dir().join(format!("bs-models-{name}-{}", std::process::id()));
+        let _ = std::fs::remove_dir_all(&d);
+        d
+    }
+
+    fn records(ids: std::ops::Range<usize>) -> BTreeMap<String, Value> {
+        ids.map(|i| (format!("{i:016x}"), json!({ "type": "npn", "params": { "is": 1e-14, "bf": i }, "class": "exact" }))).collect()
+    }
+
+    #[test]
+    fn sharded_records_survive_a_partial_rewrite() {
+        let d = tmp_dir("shards");
+        let all = records(0..50);
+        let names = write_shards_max(&d, "npn", &all, Map::new(), 400).unwrap();
+        assert!(names.len() > 1 && names[0] == "npn-1.json", "{names:?}");
+        assert!(!d.join("npn.json").exists());
+        let back = load_shards(&d, "npn");
+        assert_eq!(back, all);
+        // a later run reruns a few ids and merges them into what is stored (cli::validate)
+        let mut merged = load_shards(&d, "npn");
+        merged.extend(records(48..53));
+        write_shards_max(&d, "npn", &merged, Map::new(), 400).unwrap();
+        assert_eq!(load_shards(&d, "npn").len(), 53);
+        // back to one file: the old shards go
+        write_shards_max(&d, "npn", &records(0..3), Map::new(), MAX_SHARD).unwrap();
+        assert!(d.join("npn.json").exists() && !d.join("npn-1.json").exists());
+        assert_eq!(load_shards(&d, "npn").len(), 3);
+        let _ = std::fs::remove_dir_all(&d);
+    }
 }

@@ -91,9 +91,9 @@ Benches (all in `bench.rs` / `ic.rs`):
 
 Pin roles come from the vendor comment ladder above the `.subckt` (`* non-inverting input / | inverting input / ...`), then from pin names, then from the conventional orders (Boyle `+in −in V+ V− out`, the same order with the inputs swapped, ...). For op-amps, the first order and supply that make a working unity-gain buffer win, so the bench also checks the pin order. Power-MOSFET thermal pins (`Tcase`) are held at 25 V (25 °C). Unknown pins get 1 MΩ to ground.
 
-## Live-view parameters (`ui/public/catalog/model-params/<kind>.json`)
+## Live-view parameters (`ui/public/catalog/model-params/<kind>[-n].json`)
 
-`{ kind, generated, classes, models: { <catalog id>: { type, variant?, params, class, note?, dev?, pinmap?, fit_err? } } }`. The values are numeric parameters only, never model text.
+Sharded like `model-status` once a kind passes 7.5 MB (`npn-1.json`, `npn-2.json`, ...; each shard has `part` / `parts`). `{ kind, generated, classes, part, parts, models: { <catalog id>: { type, variant?, params, class, note?, dev?, pinmap?, fit_err? } } }`. The values are numeric parameters only, never model text.
 
 | `class` | Meaning |
 |---|---|
@@ -138,9 +138,9 @@ Run it after every catalog rebuild; add folders to `library/raw`, re-index, re-v
 | kind | total | works | converted | encrypted | broken |
 |---|---|---|---|---|---|
 | other | 194226 | 104898 | 33061 | 40799 | 15468 |
-| nmos | 30364 | 26462 | 677 | 357 | 2868 |
+| nmos | 30364 | 26452 | 679 | 357 | 2876 |
 | diode | 26363 | 21654 | 1492 | 0 | 3217 |
-| npn | 20240 | 19950 | 76 | 0 | 214 |
+| npn | 20240 | 19954 | 72 | 0 | 214 |
 | opamp | 18208 | 15367 | 292 | 567 | 1982 |
 | zener | 14013 | 13831 | 8 | 12 | 162 |
 | pnp | 11655 | 11583 | 0 | 0 | 72 |
@@ -153,7 +153,9 @@ Run it after every catalog rebuild; add folders to `library/raw`, re-index, re-v
 | led | 1565 | 1560 | 0 | 0 | 5 |
 | reference | 678 | 544 | 7 | 66 | 61 |
 | timer | 419 | 199 | 5 | 168 | 47 |
-| **all** | 351718 | 242710 | 36110 | 44886 | 28012 |
+| **all** | 351718 | 242704 | 36108 | 44886 | 28020 |
+
+npn and nmos were re-validated on 2026-10-19 (`--force`, release build) after a short run had cut their `model-params` to 20 and 1 records (`load_params` read only `<kind>.json` and ignored the shards, so the rewrite dropped them). Live-view records per catalog entry now: npn 17,408 (14,161 exact, 3,160 approx, 87 accurate-only), nmos 25,755 (8,777 exact, 16,184 approx, 794 accurate-only); every entry with a class has its record. The engine's parameter ranges (ff2f970) reject 20 npn cards (MJE ≥ 1, FC ≥ 1, VAR = 0) and 106 nmos cards (102 with negative RD such as IRLZ44N, 2 negative RS, 2 TOX = 0) that ngspice accepts: they now count as engine fails.
 
 Largest sources: `ti-pspice` (TI PSpice/TINA zips, about half encrypted), `microcap-12` (Micro-Cap 12 vendor libraries: ti, analog, linear, nation, maxim, On_Semi, irf, vishay, rohm, nxp, ...), `kicad`, `murata-lib`, `murata`, `ltspice-yahoo-group`, `wurth-pspice`, `kraus-spice-model-cd`. Community additions this round: Bordodynov's LTspice collection (`bordodynov`), the LTspice Yahoo group file archive (`ltspice-yahoo-group`, from archive.org), Gunthard Kraus' Spice Model CD (`kraus-spice-model-cd`), Cordell Audio, Micro-Cap 12, and about 100 GitHub / GitLab repositories (`gh-*`, `gl-*`: LTspice libraries, eSim, Qucs-S, tube and guitar-pedal models, KiCad library forks, Sky130 model cards). Each folder has a `SOURCE.md`.
 

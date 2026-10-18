@@ -1,5 +1,5 @@
 {
-  "generated": "2026-10-18T20:18:40Z",
+  "generated": "2026-10-18T23:55:15Z",
   "kinds": {
     "comparator": {
       "counts": {
@@ -84,19 +84,19 @@
     },
     "nmos": {
       "counts": {
-        "broken": 3490,
+        "broken": 3498,
         "class:accurate-only": 1298,
-        "class:approx": 28650,
+        "class:approx": 28647,
         "class:exact": 16408,
-        "converted": 1068,
+        "converted": 1070,
         "encrypted": 357,
-        "engine:fail": 354,
-        "engine:pass": 15890,
-        "exact:fail": 354,
-        "exact:pass": 15889,
-        "fit": 28649,
+        "engine:fail": 460,
+        "engine:pass": 15784,
+        "exact:fail": 460,
+        "exact:pass": 15783,
+        "fit": 28646,
         "total": 52147,
-        "works": 47232
+        "works": 47222
       },
       "files": [
         "nmos-1.json",
@@ -108,16 +108,16 @@
       "counts": {
         "broken": 233,
         "class:accurate-only": 101,
-        "class:approx": 4440,
+        "class:approx": 4441,
         "class:exact": 18367,
-        "converted": 124,
-        "engine:fail": 864,
-        "engine:pass": 19260,
-        "exact:fail": 194,
-        "exact:pass": 18138,
-        "fit": 2644,
+        "converted": 120,
+        "engine:fail": 884,
+        "engine:pass": 19240,
+        "exact:fail": 214,
+        "exact:pass": 18118,
+        "fit": 2645,
         "total": 28439,
-        "works": 28082
+        "works": 28086
       },
       "files": [
         "npn-1.json",
