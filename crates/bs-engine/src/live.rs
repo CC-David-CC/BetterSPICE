@@ -18,6 +18,7 @@ pub struct Live {
     stopped: Option<Diag>,
     clock: Option<Box<dyn FnMut() -> f64>>,
     steps_per_ms: f64,
+    explicit_budget: bool,
 }
 
 fn live_dt(c: &Circuit) -> f64 {
@@ -34,7 +35,7 @@ impl Live {
         let mut eng = Engine::new(c)?;
         eng.op().map_err(|d| vec![d])?;
         eng.start_tran(live_dt(c));
-        let mut l = Live { circuit: c.clone(), eng, frame: Frame::default(), stopped: None, clock: None, steps_per_ms: STEPS_PER_MS };
+        let mut l = Live { circuit: c.clone(), eng, frame: Frame::default(), stopped: None, clock: None, steps_per_ms: STEPS_PER_MS, explicit_budget: false };
         l.frame.net_of_point = c.net_of_point.clone();
         l.frame.net_names = c.nets.iter().map(|n| n.name.clone()).collect();
         l.refresh();
@@ -47,8 +48,10 @@ impl Live {
     }
 
     /// Step budget per wall millisecond when no clock exists.
+    /// Once set, `advance` also stops after `max_wall_ms * n` steps, clock or not.
     pub fn set_steps_per_ms(&mut self, n: f64) {
-        self.steps_per_ms = n.max(1.0);
+        self.steps_per_ms = n.max(1e-3);
+        self.explicit_budget = true;
     }
 
     /// Change the live max step.
@@ -74,7 +77,7 @@ impl Live {
         let t0 = self.eng.t;
         let target = t0 + sim_seconds.max(0.0);
         let start = self.now_ms();
-        let budget = if start.is_none() { (max_wall_ms * self.steps_per_ms).max(1.0) as u64 } else { u64::MAX };
+        let budget = if start.is_none() || self.explicit_budget { (max_wall_ms * self.steps_per_ms).max(1.0) as u64 } else { u64::MAX };
         let rej0 = self.eng.rejected;
         let mut n: u64 = 0;
         while self.eng.t < target - 1e-15 * target.abs().max(1e-30) {
@@ -150,6 +153,11 @@ impl Live {
         std::mem::take(&mut self.eng.digital_log)
     }
 
+    /// Console lines from parts (ctrl `log()` / `print`): (time, part id, text). Drains the log.
+    pub fn take_logs(&mut self) -> Vec<(f64, String, String)> {
+        std::mem::take(&mut self.eng.logs)
+    }
+
     /// True if an error stopped the simulation.
     pub fn is_stopped(&self) -> bool {
         self.stopped.is_some()
@@ -160,7 +168,8 @@ impl Live {
         let c = self.circuit.clone();
         let n = Live::new(&c)?;
         let clock = self.clock.take();
-        *self = Live { clock, ..n };
+        let (spm, eb) = (self.steps_per_ms, self.explicit_budget);
+        *self = Live { clock, steps_per_ms: spm, explicit_budget: eb, ..n };
         Ok(())
     }
 
