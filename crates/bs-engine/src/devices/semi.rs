@@ -569,7 +569,8 @@ impl Mos {
     /// Drain current eval (ngspice MOS1 Shichman-Hodges). Returns (cdrain, gm, gds, gmbs, von).
     fn ids(&self, vgs: f64, vds: f64, vbs: f64, vbd: f64, vgd: f64, mode: f64) -> (f64, f64, f64, f64, f64) {
         let tphi = self.phi;
-        let tvbi = self.vto - self.gamma * tphi.sqrt();
+        // ngspice MOS1temp: tVbi = vto - type * gamma * sqrt(phi)
+        let tvbi = self.vto - self.ty * self.gamma * tphi.sqrt();
         let vb = if mode > 0.0 { vbs } else { vbd };
         let sarg = if vb <= 0.0 {
             (tphi - vb).sqrt()

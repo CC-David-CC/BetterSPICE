@@ -52,6 +52,9 @@ fn verify_circuits_run() {
         ("verify_jfet.bsc", 2e-3, 1e-6),
         ("verify_rlc_xfmr.bsc", 3e-3, 1e-6),
         ("verify_sources.bsc", 4e-3, 1e-6),
+        ("verify_mos_body.bsc", 2e-3, 1e-6),
+        ("verify_pmos_body.bsc", 2e-3, 1e-6),
+        ("verify_pnp_pjf.bsc", 2e-3, 1e-6),
     ] {
         let c = load_file(f);
         bs_engine::analysis::op(&c).unwrap_or_else(|d| panic!("{f}: {d:?}"));
