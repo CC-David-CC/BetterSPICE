@@ -1,0 +1,298 @@
+{
+  "template": 1,
+  "name": "opamp",
+  "kind": "analog.opamp",
+  "label": "Analog · Op-amp",
+  "device": "opamp",
+  "variants": ["5pin", "3pin", "8pin", "sd"],
+  "groups": ["Electrical", "Noise and ripple", "Stability", "Thermal", "Package"],
+  "pins": ["in+", "in-", "out", "v+", "v-"],
+  "fields": [
+    {
+      "key": "vs",
+      "label": "Supply voltage range (total)",
+      "symbol": "V_S",
+      "unit": "V",
+      "columns": ["min", "max"],
+      "required": false,
+      "group": "Electrical",
+      "range": [0.5, 200],
+      "datasheet_hint": "Recommended Operating Conditions, row \"Supply Voltage\" (V_S = V+ − V−; ±15 V means 30 V)."
+    },
+    {
+      "key": "avol",
+      "label": "Open-loop voltage gain",
+      "symbol": "A_OL",
+      "unit": "dB",
+      "columns": ["min", "typ"],
+      "required": true,
+      "group": "Electrical",
+      "range": [20, 200],
+      "conditions": ["rl", "vs"],
+      "datasheet_hint": "Electrical Characteristics, row \"Large-Signal Voltage Gain\" (A_VD or A_OL); convert V/mV to dB: 20·log10(V/mV × 1000)."
+    },
+    {
+      "key": "gbw",
+      "label": "Gain-bandwidth product",
+      "symbol": "GBW",
+      "unit": "Hz",
+      "columns": ["min", "typ"],
+      "required": true,
+      "group": "Electrical",
+      "range": [100, 100000000000.0],
+      "datasheet_hint": "Electrical Characteristics, row \"Gain Bandwidth Product\" (GBW, or unity-gain bandwidth B_1)."
+    },
+    {
+      "key": "slew",
+      "label": "Slew rate",
+      "symbol": "SR",
+      "unit": "V/s",
+      "columns": ["min", "typ"],
+      "required": true,
+      "group": "Electrical",
+      "range": [100, 100000000000.0],
+      "conditions": ["rl", "cl"],
+      "datasheet_hint": "Electrical Characteristics, row \"Slew Rate\" (V/µs; store in V/s, 13 V/µs = 1.3e7) at unity gain."
+    },
+    {
+      "key": "vos",
+      "label": "Input offset voltage",
+      "symbol": "V_OS",
+      "unit": "V",
+      "columns": ["typ", "max"],
+      "required": false,
+      "group": "Electrical",
+      "range": [0, 0.1],
+      "datasheet_hint": "Electrical Characteristics, row \"Input Offset Voltage\" at 25 °C (the full-range value is larger)."
+    },
+    {
+      "key": "ib",
+      "label": "Input bias current",
+      "symbol": "I_B",
+      "unit": "A",
+      "columns": ["typ", "max"],
+      "required": false,
+      "group": "Electrical",
+      "range": [0, 0.001],
+      "datasheet_hint": "Electrical Characteristics, row \"Input Bias Current\" at 25 °C."
+    },
+    {
+      "key": "ios",
+      "label": "Input offset current",
+      "symbol": "I_OS",
+      "unit": "A",
+      "columns": ["typ", "max"],
+      "required": false,
+      "group": "Electrical",
+      "range": [0, 0.001],
+      "datasheet_hint": "Electrical Characteristics, row \"Input Offset Current\"."
+    },
+    {
+      "key": "iq",
+      "label": "Supply current per amplifier",
+      "symbol": "I_Q",
+      "unit": "A",
+      "columns": ["typ", "max"],
+      "required": false,
+      "group": "Electrical",
+      "range": [0, 0.1],
+      "datasheet_hint": "Electrical Characteristics, row \"Supply Current\" (no load); divide by the number of amplifiers if the row says \"all amplifiers\"."
+    },
+    {
+      "key": "vout_swing_headroom",
+      "label": "Output headroom to the rails",
+      "symbol": "V_DROP",
+      "unit": "V",
+      "columns": ["typ"],
+      "required": false,
+      "group": "Electrical",
+      "range": [0, 10],
+      "conditions": ["rl"],
+      "datasheet_hint": "Electrical Characteristics, rows \"Output Voltage Swing\" V_OH / V_OL: headroom = V+ − V_OH at your load; 0 for rail-to-rail output."
+    },
+    {
+      "key": "vicm_headroom",
+      "label": "Input common-mode headroom",
+      "symbol": "V_ICR",
+      "unit": "V",
+      "columns": ["typ"],
+      "required": false,
+      "group": "Electrical",
+      "range": [-1, 10],
+      "datasheet_hint": "Electrical Characteristics, row \"Common-Mode Input Voltage Range\": distance from the positive rail to the top of the range."
+    },
+    {
+      "key": "rout",
+      "label": "Open-loop output resistance",
+      "symbol": "R_O",
+      "unit": "Ohm",
+      "columns": ["typ"],
+      "required": false,
+      "group": "Electrical",
+      "range": [0, 10000],
+      "datasheet_hint": "Row \"Open-Loop Output Impedance\" or the Z_O vs frequency graph at low frequency; often absent (use 50 to 100 Ω)."
+    },
+    {
+      "key": "isc",
+      "label": "Short-circuit output current",
+      "symbol": "I_SC",
+      "unit": "A",
+      "columns": ["typ"],
+      "required": false,
+      "group": "Electrical",
+      "range": [0, 10],
+      "datasheet_hint": "Electrical Characteristics, row \"Short-Circuit Output Current\"."
+    },
+    {
+      "key": "phase_margin",
+      "label": "Phase margin",
+      "symbol": "φ_m",
+      "unit": "deg",
+      "columns": ["typ"],
+      "required": false,
+      "group": "Stability",
+      "range": [0, 180],
+      "datasheet_hint": "Row \"Phase Margin\" or the Open-Loop Gain and Phase graph at the unity-gain frequency."
+    },
+    {
+      "key": "en",
+      "label": "Input voltage noise density",
+      "symbol": "e_n",
+      "unit": "V/rtHz",
+      "columns": ["typ"],
+      "required": false,
+      "group": "Noise and ripple",
+      "range": [0, 1e-05],
+      "conditions": ["f"],
+      "datasheet_hint": "Electrical Characteristics, row \"Input Voltage Noise Density\" (nV/√Hz) at 1 kHz."
+    },
+    {
+      "key": "in_noise",
+      "label": "Input current noise density",
+      "symbol": "i_n",
+      "unit": "A/rtHz",
+      "columns": ["typ"],
+      "required": false,
+      "group": "Noise and ripple",
+      "range": [0, 1e-09],
+      "conditions": ["f"],
+      "datasheet_hint": "Electrical Characteristics, row \"Input Current Noise Density\" (fA/√Hz or pA/√Hz) at 1 kHz."
+    },
+    {
+      "key": "cmrr",
+      "label": "Common-mode rejection ratio",
+      "symbol": "CMRR",
+      "unit": "dB",
+      "columns": ["min", "typ"],
+      "required": false,
+      "group": "Noise and ripple",
+      "range": [0, 200],
+      "datasheet_hint": "Electrical Characteristics, row \"Common-Mode Rejection Ratio\" (DC)."
+    },
+    {
+      "key": "psrr",
+      "label": "Power-supply rejection ratio",
+      "symbol": "PSRR",
+      "unit": "dB",
+      "columns": ["min", "typ"],
+      "required": false,
+      "group": "Noise and ripple",
+      "range": [0, 200],
+      "datasheet_hint": "Electrical Characteristics, row \"Supply-Voltage Rejection Ratio\" (k_SVR or PSRR, DC)."
+    },
+    {
+      "key": "theta_ja",
+      "label": "Thermal resistance, junction to ambient",
+      "symbol": "θ_JA",
+      "unit": "C/W",
+      "columns": ["typ", "max"],
+      "required": false,
+      "group": "Thermal",
+      "range": [0.1, 2000],
+      "datasheet_hint": "Thermal Characteristics / Thermal Information table, row \"Junction-to-Ambient\" (R_θJA); note the PCB it is quoted on (JEDEC 1s or 2s2p)."
+    },
+    {
+      "key": "theta_jc",
+      "label": "Thermal resistance, junction to case",
+      "symbol": "θ_JC",
+      "unit": "C/W",
+      "columns": ["typ", "max"],
+      "required": false,
+      "group": "Thermal",
+      "range": [0.01, 500],
+      "datasheet_hint": "Thermal Characteristics table, row \"Junction-to-Case\" (R_θJC); for power packages use the tab / bottom value."
+    },
+    {
+      "key": "tj_max",
+      "label": "Maximum junction temperature",
+      "symbol": "T_J(max)",
+      "unit": "C",
+      "columns": ["max"],
+      "required": false,
+      "group": "Thermal",
+      "range": [50, 250],
+      "datasheet_hint": "Absolute Maximum Ratings table, row \"Junction Temperature\" or \"Operating Junction Temperature\" (T_J)."
+    },
+    {
+      "key": "pd_max",
+      "label": "Power dissipation",
+      "symbol": "P_D",
+      "unit": "W",
+      "columns": ["max"],
+      "required": false,
+      "group": "Thermal",
+      "range": [0.001, 5000],
+      "conditions": ["ta"],
+      "datasheet_hint": "Absolute Maximum Ratings, row \"Power Dissipation\" (P_D or P_tot) at T_A = 25 °C; if only a derating curve exists read its 25 °C value."
+    },
+    {
+      "key": "pin_count",
+      "label": "Pin count",
+      "symbol": "N_pins",
+      "unit": "",
+      "columns": ["typ"],
+      "required": false,
+      "group": "Package",
+      "range": [1, 2000],
+      "datasheet_hint": "Package / Pin Configuration drawing on page 1 or 2; count every terminal including the exposed pad."
+    }
+  ],
+  "curves": [
+    {
+      "key": "aol_vs_f",
+      "label": "Open-loop gain vs frequency",
+      "x": "f",
+      "x_unit": "Hz",
+      "y_unit": "dB",
+      "group": "Electrical",
+      "datasheet_hint": "Graph \"Open-Loop Gain and Phase vs Frequency\"; read gain at 10 Hz, 1 kHz, 100 kHz and the unity-gain point."
+    },
+    {
+      "key": "cmrr_vs_f",
+      "label": "CMRR vs frequency",
+      "x": "f",
+      "x_unit": "Hz",
+      "y_unit": "dB",
+      "group": "Noise and ripple",
+      "datasheet_hint": "Graph \"Common-Mode Rejection Ratio vs Frequency\"."
+    },
+    {
+      "key": "psrr_vs_f",
+      "label": "PSRR vs frequency",
+      "x": "f",
+      "x_unit": "Hz",
+      "y_unit": "dB",
+      "group": "Noise and ripple",
+      "datasheet_hint": "Graph \"Power-Supply Rejection Ratio vs Frequency\" (use the worse of +PSRR and −PSRR)."
+    },
+    {
+      "key": "en_vs_f",
+      "label": "Voltage noise vs frequency",
+      "x": "f",
+      "x_unit": "Hz",
+      "y_unit": "V/rtHz",
+      "group": "Noise and ripple",
+      "datasheet_hint": "Graph \"Input Voltage Noise vs Frequency\"; read the 1/f region and the flat band."
+    }
+  ]
+}

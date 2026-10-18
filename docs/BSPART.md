@@ -1,0 +1,271 @@
+# The `.bspart` part standard, version 1.0
+
+A `.bspart` file describes one real component: who makes it, its package and pins, its datasheet numbers (with min / typ / max and test conditions), its thermal limits, a fast behavioural model for the live view and, optionally, a vendor SPICE model for **Simulate**. Every number can point back to the page of the datasheet it came from.
+
+- Format: JSON (UTF-8, no BOM), one part per file, file name `<mpn-lowercase>.bspart`.
+- Schema: [`docs/schema/bspart.schema.json`](schema/bspart.schema.json) (JSON Schema 2020-12).
+- Field definitions per kind: [`parts/templates/<kind>.json`](../parts/templates/). Templates are the single source of truth for keys, units, ranges and which fields are required; the Part Wizard and `crates/bs-parts` both read them.
+- Reference implementation: `crates/bs-parts` (`load`, `validate`, `to_bsc_part`).
+- Example parts: `parts/library/*.bspart`.
+
+Humans and AI agents write these files the same way: with any editor, then `bspice parts validate <file>` (or `bs_parts::validate`).
+
+## 1. Versioning
+
+`"bspart": "1.0"`. The major number changes only when an existing field changes meaning or a reader would misread an old file; readers reject an unknown major version with `bspart: version "2.0" is not supported; this reader handles 1.x`. Minor versions only add optional fields; readers accept any `1.x` and keep unknown keys (they are preserved on save and reported as warnings, never errors).
+
+## 2. Top-level layout
+
+```json
+{
+  "bspart": "1.0",
+  "kind": "regulator.ldo",
+  "identity":   { ... },
+  "package":    { ... },
+  "electrical": { "<key>": <quantity>, ... },
+  "noise":      { "<key>": <quantity>, ... },
+  "thermal":    { "<key>": <quantity>, ... },
+  "curves":     { "<key>": <curve>, ... },
+  "model":      { "live": { ... }, "spice": { ... } },
+  "provenance": { ... }
+}
+```
+
+Required: `bspart`, `kind`, `identity.mpn`, and every field the template marks `required` (these are the ones the live model needs). Everything else improves accuracy.
+
+## 3. Kinds
+
+| kind | template | live device (DEVICES.md) |
+|---|---|---|
+| `passive.resistor` | `resistor.json` | `res` |
+| `passive.capacitor` | `capacitor.json` | `cap` (with `esr`) |
+| `passive.inductor` | `inductor.json` | `ind` (with `dcr`) |
+| `passive.crystal` | `crystal.json` | none yet (Simulate only, see §9) |
+| `passive.transformer` | `transformer.json` | `xfmr` |
+| `passive.fuse` | `fuse.json` | `fuse` |
+| `electromech.relay` | `relay.json` | `vswitch` (contacts; coil drawn as c+/c−) |
+| `diode.rectifier` | `diode.json` | `diode` variant `rectifier` / `signal` |
+| `diode.schottky` | `schottky.json` | `diode` variant `schottky` |
+| `diode.zener` | `zener.json` | `diode` variant `zener` |
+| `diode.tvs` | `tvs.json` | `diode` variant `tvs` |
+| `diode.led` | `led.json` | `led` |
+| `transistor.npn` / `transistor.pnp` | `npn.json` / `pnp.json` | `npn` / `pnp` |
+| `transistor.nmos` / `transistor.pmos` | `nmos.json` / `pmos.json` | `nmos` / `pmos` |
+| `transistor.jfet` | `jfet.json` | `njf` / `pjf` (from `identity.polarity`) |
+| `transistor.igbt` | `igbt.json` | `igbt` |
+| `analog.opamp` | `opamp.json` | `opamp` variant `5pin` |
+| `analog.comparator` | `comparator.json` | `comparator` |
+| `analog.reference` | `vref.json` | `vref` (variant `shunt` when `identity.topology` = `shunt`) |
+| `analog.timer555` | `timer555.json` | `timer555` |
+| `regulator.ldo` | `ldo.json` | `reg` kind `ldo` |
+| `regulator.buck` | `buck.json` | `reg` kind `buck` |
+| `regulator.boost` | `boost.json` | `reg` kind `boost` |
+| `regulator.chargepump` | `chargepump.json` | `reg` kind `chargepump` |
+| `logic.gate` | `logic.json` | `not` / `and` / `or` / `nand` / `nor` / `xor` (from `identity.function`) |
+
+## 4. `identity`
+
+| key | type | notes |
+|---|---|---|
+| `mpn` | string, required | full orderable part number, e.g. `AP2112K-3.3TRG1` |
+| `manufacturer` | string | `Diodes Incorporated` |
+| `family` | string | `AP2112` |
+| `description` | string | one line |
+| `aliases` | string[] | other MPNs with the same electrical data (reels, second sources) |
+| `polarity` | `"n"` / `"p"` | JFET only |
+| `topology` | `"series"` / `"shunt"` | references only |
+| `function` | `"not"`, `"and"`, `"or"`, `"nand"`, `"nor"`, `"xor"` | logic gates only |
+| `lifecycle` | `"active"`, `"nrnd"`, `"obsolete"` | |
+| `tags` | string[] | free search keywords |
+
+## 5. `package`
+
+```json
+"package": {
+  "name": "SOT-23-5",
+  "pins": [
+    { "number": "1", "name": "IN",  "function": "in" },
+    { "number": "2", "name": "GND", "function": "gnd" },
+    { "number": "3", "name": "EN",  "function": "en" },
+    { "number": "4", "name": "NC",  "function": "nc" },
+    { "number": "5", "name": "OUT", "function": "out" }
+  ],
+  "mounting": "smd"
+}
+```
+
+Pin `number` is a string (BGA balls are `A1`). Numbers must be unique. `function` is one of the device-pin names of the live device (`a`, `b`, `anode`, `cathode`, `c`, `b`, `e`, `d`, `g`, `s`, `in+`, `in-`, `out`, `v+`, `v-`, `in`, `gnd`, `en`, `ref`, `trig`, `thr`, `dis`, `reset`, `ctrl`, `vcc`, `p1`, `p2`, `s1`, `s2`, `coil+`, `coil-`, `com`, `no`, `nc_contact`, `tab`) or `nc` (not connected) / `other`. Several physical pins may share a function (e.g. four `s` pins on an SO-8 MOSFET; they are tied together in the live model).
+
+## 6. Quantities
+
+Every number in `electrical`, `noise` and `thermal` is a **quantity**:
+
+```json
+"vdo": {
+  "typ": 0.25, "max": 0.4, "unit": "V",
+  "conditions": { "iout": 0.6, "ta": 25 },
+  "source": { "page": 4, "table": "Electrical Characteristics", "row": "Dropout Voltage" },
+  "unverified": false,
+  "note": "Measured at V_OUT = 0.98 × V_OUT(nom)"
+}
+```
+
+Rules:
+
+1. **SI base units, plain numbers.** `0.25` with `"unit": "V"`, never `250` with `mV`. The UI shows engineering prefixes. `unit` must equal the template's unit for that key (so files stay self-describing and a wrong unit is caught: `electrical.vdo.unit: "mV" does not match the template unit "V"; store 0.25 V, not 250 mV`).
+2. At least one of `min`, `typ`, `max`. When more than one is given, `min ≤ typ ≤ max`.
+3. Every given value must lie inside the template's `range` for that key. Ranges are sanity limits (a 10 kV LDO dropout is a typo), not product limits.
+4. A bare number is shorthand for `{ "typ": <n>, "unit": <template unit> }`.
+5. `conditions` is a flat map of test conditions in SI units. Condition keys used by templates: `ta`, `tj` (°C), `vin`, `vout`, `vcc`, `vs`, `vce`, `vds`, `vgs`, `vr`, `vz` (V), `if`, `ir`, `ic`, `ib`, `id`, `iz`, `iout`, `il` (A), `f` (Hz), `rl` (Ω), `cl` (F), `bw` (Hz, noise bandwidth), `t` (s, pulse width), `duty` (0..1).
+6. `source.page` (integer ≥ 1) plus optional `table`, `row`, `figure` point to where the value was read. `source.datasheet` overrides the part-level datasheet when a value comes from a different document (an application note).
+7. `unverified: true` marks a value the author is not sure of (estimated, read from a curve by eye, taken from a similar part). The UI shows it with a dashed outline; the validator counts them.
+
+Temperatures are in °C (`"unit": "C"`), thermal resistance in `"C/W"`, gains in `"V/V"` or `"dB"` as the template says, percentages in `"%"`.
+
+## 7. Thermal
+
+Standard keys (every active template has them, group *Thermal*):
+
+| key | symbol | unit | meaning |
+|---|---|---|---|
+| `theta_ja` | θ_JA | C/W | junction to ambient, on the board stated in `conditions` / `note` |
+| `theta_jc` | θ_JC | C/W | junction to case (top or tab, say which in `note`) |
+| `tj_max` | T_J(max) | C | maximum junction temperature |
+| `pd_max` | P_D | W | maximum dissipation at `conditions.ta` (usually 25 °C) |
+
+The live engine reports dissipated power per part; with `theta_ja` and `tj_max` the UI shows the junction temperature and warns above `tj_max`.
+
+## 8. Curves
+
+Curves hold datasheet graphs as point lists, e.g. PSRR or CMRR vs frequency, V_F vs I_F, R_DS(on) vs V_GS, dropout vs load current.
+
+```json
+"curves": {
+  "psrr": {
+    "x": "f", "x_unit": "Hz", "y_unit": "dB",
+    "points": [[100, 70], [1000, 65], [10000, 55], [100000, 40]],
+    "conditions": { "vin": 4.3, "iout": 0.1 },
+    "source": { "page": 8, "figure": "PSRR vs Frequency" },
+    "unverified": true
+  }
+}
+```
+
+Points are `[x, y]` in SI units, sorted by strictly increasing `x`, at least one point. `x_unit` / `y_unit` must match the template's curve definition. Readers interpolate log-x for frequency curves and linear otherwise; one point is valid and means "flat" (the wizard previews this).
+
+## 9. Model
+
+```json
+"model": {
+  "live": {
+    "device": "reg",
+    "variant": null,
+    "p": { "kind": "ldo", "vset": 3.3, "vdo": 0.25 },
+    "pins": { "in": "1", "out": "5", "gnd": "2" }
+  },
+  "spice": {
+    "file": "vendor/AP2112.lib",
+    "sha256": "…64 hex…",
+    "name": "AP2112K-3.3",
+    "type": "subckt",
+    "dialect": "pspice",
+    "pins": ["1", "2", "3", "5"],
+    "encrypted": false
+  }
+}
+```
+
+- `live` is optional. When absent, `to_bsc_part()` derives the device and its parameters from the quantities (rules in §10). When present, `live.p` **overrides** derived values key by key (use it to tune a model to match a curve). `live.device` must be the template's device (or one of its allowed devices). `live.pins` maps each device pin name (DEVICES.md order) to a package pin number.
+- `spice` is optional and used only by **Simulate** (through ngspice). `file` is relative to the `.bspart` file. `pins` lists, in `.subckt` node order, the package pin number each subckt node connects to. `dialect` is `spice3`, `pspice`, `ltspice` or `hspice` (see docs/MODELS.md). `encrypted: true` means the file cannot be converted; Simulate falls back to the live model and says so.
+- Kinds with no live device (`passive.crystal`) make `to_bsc_part()` return an error that says so; they still validate and can be simulated through `model.spice`.
+
+## 10. Mapping to a `.bsc` part (`to_bsc_part`)
+
+Rules used when `model.live.p` does not set a key (typ value used; if only min/max exist, their midpoint):
+
+| kind | mapping |
+|---|---|
+| resistor | `r` = `resistance` |
+| capacitor | `c` = `capacitance`, `esr` = `esr` |
+| inductor | `l` = `inductance`, `dcr` = `dcr` |
+| diode, schottky | `n` = `n_ideality` or 1.0 (schottky), 1.8 (rectifier); `is` = `if_test / (exp(vf / (n·Vt)) − 1)` from `vf` at `conditions.if`; `rs` = `rs`; `bv` = `vrrm`; `cj0` = `cj`; `tt` = `trr` / 1.5 |
+| zener | as diode with `n` = 1.5, plus `bv` = `vz`, `ibv` = `vz.conditions.iz`, `rs` = `zzt` |
+| tvs | as diode, `bv` = `vbr`, `rs` = (`vc` − `vbr`) / `ipp` |
+| led | `is` from `vf` at `if` with `n` = 1.9 (or `n_ideality`), `rs` = `rs` (default 2), `color` from `identity.color` / `color` field |
+| npn / pnp | `bf` = `hfe`, `vaf` = `vaf`, `is` from `vbe` at `ic`, `cjc` = `cob`, `cje` = `cib` |
+| nmos / pmos | `vto` = `vgs_th` (sign by polarity), `kp` = 1 / (`rds_on` · (\|`rds_on.conditions.vgs`\| − \|`vto`\|)), `cgs` = `ciss` − `crss`, `cgd` = `crss`, `bodyDiode` = 1 when the package has 3 pins |
+| jfet | `vto` = `vgs_off`, `beta` = `idss` / `vgs_off`² |
+| igbt | `vth` = `vge_th`, `vce_sat` = `vce_sat`, `kp` = `ic_test` / (`vge_test` − `vth`)² / 2 |
+| opamp | variant `5pin`; `gain` = 10^(`avol`/20), `gbw`, `slew`, `vos`, `iq`, `rout`; `rail` = `vout_swing_headroom` |
+| comparator | `tpd`, `hyst`, `opendrain` = 1 when `output_type` field says open drain/collector |
+| reference | `v` = `vref`, `rout` = `zout` |
+| timer555 | no parameters (behavioural) |
+| ldo | `reg`, `kind` `ldo`: `vset` = `vout`, `vdo`, `iq`, `ilim`, `psrr_db` = `psrr`, `noise_vrms` = `noise` |
+| buck / boost | `reg`, `kind` `buck` / `boost`: `vset` = `vout`, `eff`, `fsw`, `ilim` = `iout_max`, `ripple` = `vripple` / `vout` |
+| chargepump | `reg`, `kind` `chargepump`: `rout`, `iq`, `ilim` |
+| transformer | `lp`, `ratio` = `turns_ratio`, `k` = `coupling` |
+| fuse | `r` = `cold_resistance`, `itrip` = `i_rated` × `trip_factor` (default 2) |
+| relay | `vswitch`: `von` = `v_pickup`, `voff` = `v_dropout`, `ron` = `contact_resistance` |
+| logic | gate from `identity.function`, `vdd` = `vcc`, `tpd` |
+
+## 11. Provenance
+
+```json
+"provenance": {
+  "datasheet": { "file": "datasheets/AP2112.pdf", "sha256": "…", "url": "https://…", "revision": "Rev. 2-2", "date": "2021-04" },
+  "author": "user@example.com",
+  "created": "2026-10-18T05:30:00Z",
+  "tool": "BetterSPICE Part Wizard 0.1",
+  "verified_by": [],
+  "notes": "Values from the 3.3 V option table."
+}
+```
+
+`sha256` (64 lowercase hex characters) pins the exact datasheet the numbers were read from, so a later datasheet revision is detectable. Per-value page references live in each quantity's `source`.
+
+## 12. Templates
+
+`parts/templates/<name>.json`:
+
+```json
+{
+  "template": 1,
+  "kind": "regulator.ldo",
+  "label": "Regulator · LDO",
+  "device": "reg",
+  "groups": ["Electrical", "Noise and ripple", "Stability", "Thermal", "Package"],
+  "pins": ["in", "out", "gnd", "en"],
+  "fields": [
+    { "key": "vout", "label": "Output voltage", "symbol": "V_OUT", "unit": "V",
+      "columns": ["min", "typ", "max"], "required": true, "group": "Electrical",
+      "range": [0, 60], "conditions": ["iout", "vin"],
+      "datasheet_hint": "Electrical Characteristics table, row \"Output Voltage\", at the nominal load current." }
+  ],
+  "curves": [
+    { "key": "psrr", "label": "PSRR vs frequency", "x": "f", "x_unit": "Hz", "y_unit": "dB", "group": "Noise and ripple",
+      "datasheet_hint": "Typical Characteristics graph \"PSRR vs Frequency\"; read 100 Hz, 1 kHz, 10 kHz, 100 kHz." }
+  ]
+}
+```
+
+- `columns`: which of min / typ / max the wizard shows for the field.
+- `required`: true only if the live model cannot run without it.
+- `group` → section: *Thermal* → `thermal`, *Noise and ripple* → `noise`, *Package* → `package.fields`, everything else (*Electrical*, *Stability*) → `electrical`.
+- `range`: `[lo, hi]` inclusive sanity range in the field's unit.
+- `datasheet_hint`: one sentence that tells the user exactly where in a typical datasheet the value is (table, row, conditions, graph).
+
+## 13. Validation messages
+
+Every message names the JSON path, the value and what is allowed. Examples (exact text produced by `bs-parts`):
+
+- `kind: "regulator.ld0" is not a known kind; expected one of passive.resistor, passive.capacitor, …`
+- `identity.mpn: missing; every part needs its manufacturer part number`
+- `electrical.vout: missing; required by regulator.ldo for simulation (Output voltage, V_OUT)`
+- `electrical.vdo.typ: 25 V is outside the allowed range 0 V to 10 V`
+- `electrical.vout: min 3.35 V is greater than typ 3.3 V; expected min ≤ typ ≤ max`
+- `electrical.vdo.unit: "mV" does not match the template unit "V"; store values in SI base units`
+- `curves.psrr.points[2]: x 1000 Hz is not greater than the previous x 1000 Hz; points must be sorted by strictly increasing x`
+- `package.pins[3].number: "4" is used twice`
+- `model.live.pins.out: package pin "6" does not exist; package pins are 1, 2, 3, 4, 5`
+- `provenance.datasheet.sha256: "abc" is not 64 lowercase hex characters`
+- warning `electrical.foo: unknown key for regulator.ldo; kept but ignored`

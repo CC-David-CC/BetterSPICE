@@ -1,0 +1,84 @@
+{
+  "bspart": "1.0",
+  "kind": "transistor.pmos",
+  "identity": {
+    "mpn": "AO3401A",
+    "manufacturer": "Alpha & Omega Semiconductor",
+    "family": "AO3401",
+    "description": "P-channel MOSFET, -30 V, -4 A, SOT-23",
+    "aliases": ["AO3401"]
+  },
+  "package": {
+    "name": "SOT-23",
+    "mounting": "smd",
+    "pins": [
+      {
+        "number": "1",
+        "name": "G",
+        "function": "g"
+      },
+      {
+        "number": "2",
+        "name": "S",
+        "function": "s"
+      },
+      {
+        "number": "3",
+        "name": "D",
+        "function": "d"
+      }
+    ],
+    "fields": {
+      "pin_count": { "typ": 3, "unit": "" }
+    }
+  },
+  "electrical": {
+    "vds_max": { "max": 30, "unit": "V" },
+    "id_max": { "max": 4.0, "unit": "A" },
+    "vgs_th": {
+      "min": 0.5,
+      "typ": 0.9,
+      "max": 1.3,
+      "unit": "V",
+      "conditions": {
+        "id": -0.00025
+      }
+    },
+    "rds_on": {
+      "typ": 0.044,
+      "max": 0.06,
+      "unit": "Ohm",
+      "conditions": {
+        "vgs": -4.5,
+        "id": -4.0
+      },
+      "unverified": true,
+      "note": "about 50 mΩ max at -10 V, 85 mΩ max at -2.5 V"
+    },
+    "vgs_max": { "max": 12, "unit": "V" },
+    "ciss": { "typ": 6.45e-10, "unit": "F", "unverified": true },
+    "coss": { "typ": 8e-11, "unit": "F", "unverified": true },
+    "crss": { "typ": 6e-11, "unit": "F", "unverified": true },
+    "qg": { "typ": 7e-09, "unit": "C", "unverified": true }
+  },
+  "thermal": {
+    "theta_ja": { "typ": 90, "unit": "C/W", "unverified": true },
+    "tj_max": { "max": 150, "unit": "C" },
+    "pd_max": {
+      "max": 1.4,
+      "unit": "W",
+      "conditions": {
+        "ta": 25
+      },
+      "unverified": true
+    }
+  },
+  "provenance": {
+    "author": "BetterSPICE AG5 (from published datasheet values)",
+    "created": "2026-10-18T06:00:00Z",
+    "tool": "parts/library/_src/build_library.py",
+    "datasheet": {
+      "url": "https://www.aosmd.com/res/datasheets/AO3401A.pdf"
+    }
+  }
+}

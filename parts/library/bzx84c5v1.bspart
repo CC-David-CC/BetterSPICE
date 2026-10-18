@@ -1,0 +1,95 @@
+{
+  "bspart": "1.0",
+  "kind": "diode.zener",
+  "identity": {
+    "mpn": "BZX84-C5V1",
+    "manufacturer": "Nexperia",
+    "description": "Zener diode 5.1 V, 250 mW, SOT-23",
+    "aliases": ["BZX84C5V1"]
+  },
+  "package": {
+    "name": "SOT-23",
+    "mounting": "smd",
+    "pins": [
+      {
+        "number": "1",
+        "name": "A",
+        "function": "anode"
+      },
+      {
+        "number": "2",
+        "name": "NC",
+        "function": "nc"
+      },
+      {
+        "number": "3",
+        "name": "K",
+        "function": "cathode"
+      }
+    ],
+    "fields": {
+      "pin_count": { "typ": 3, "unit": "" }
+    }
+  },
+  "electrical": {
+    "vz": {
+      "min": 4.8,
+      "typ": 5.1,
+      "max": 5.4,
+      "unit": "V",
+      "conditions": {
+        "iz": 0.005
+      }
+    },
+    "zzt": {
+      "max": 60,
+      "unit": "Ohm",
+      "conditions": {
+        "iz": 0.005
+      }
+    },
+    "zzk": {
+      "max": 480,
+      "unit": "Ohm",
+      "conditions": {
+        "iz": 0.001
+      },
+      "unverified": true
+    },
+    "ir": {
+      "max": 2e-06,
+      "unit": "A",
+      "conditions": {
+        "vr": 2.0
+      },
+      "unverified": true
+    },
+    "vf": {
+      "max": 0.9,
+      "unit": "V",
+      "conditions": {
+        "if": 0.01
+      }
+    },
+    "tc_vz": { "typ": -0.0008, "unit": "V/C", "unverified": true, "note": "crosses zero near 5.1 V; datasheet range about -2.7..+1.2 mV/K" }
+  },
+  "thermal": {
+    "theta_ja": { "typ": 500, "unit": "C/W", "unverified": true },
+    "tj_max": { "max": 150, "unit": "C" },
+    "pd_max": {
+      "max": 0.25,
+      "unit": "W",
+      "conditions": {
+        "ta": 25
+      }
+    }
+  },
+  "provenance": {
+    "author": "BetterSPICE AG5 (from published datasheet values)",
+    "created": "2026-10-18T06:00:00Z",
+    "tool": "parts/library/_src/build_library.py",
+    "datasheet": {
+      "url": "https://assets.nexperia.com/documents/data-sheet/BZX84_SER.pdf"
+    }
+  }
+}

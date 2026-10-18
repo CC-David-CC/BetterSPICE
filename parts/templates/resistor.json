@@ -1,0 +1,89 @@
+{
+  "template": 1,
+  "name": "resistor",
+  "kind": "passive.resistor",
+  "label": "Passive · Resistor",
+  "device": "res",
+  "groups": ["Electrical", "Package"],
+  "pins": ["a", "b"],
+  "fields": [
+    {
+      "key": "resistance",
+      "label": "Resistance",
+      "symbol": "R",
+      "unit": "Ohm",
+      "columns": ["typ"],
+      "required": true,
+      "group": "Electrical",
+      "range": [1e-06, 1000000000000000.0],
+      "datasheet_hint": "Ordering information or part-number decoder: the resistance code (e.g. 4K7 or 472 = 4.7 kΩ)."
+    },
+    {
+      "key": "tolerance",
+      "label": "Tolerance",
+      "symbol": "±tol",
+      "unit": "%",
+      "columns": ["typ"],
+      "required": false,
+      "group": "Electrical",
+      "range": [0.001, 50],
+      "datasheet_hint": "Ordering information, tolerance letter (F = 1 %, J = 5 %), or the Electrical Specifications table."
+    },
+    {
+      "key": "power_rating",
+      "label": "Power rating",
+      "symbol": "P_R",
+      "unit": "W",
+      "columns": ["max"],
+      "required": false,
+      "group": "Electrical",
+      "range": [0.0001, 5000],
+      "datasheet_hint": "Electrical Specifications table, row \"Power Rating at 70 °C\" (check the derating curve above that temperature)."
+    },
+    {
+      "key": "max_voltage",
+      "label": "Maximum working voltage",
+      "symbol": "V_max",
+      "unit": "V",
+      "columns": ["max"],
+      "required": false,
+      "group": "Electrical",
+      "range": [0.1, 100000],
+      "datasheet_hint": "Electrical Specifications table, row \"Maximum Working Voltage\" or \"Limiting Element Voltage\"."
+    },
+    {
+      "key": "tcr",
+      "label": "Temperature coefficient",
+      "symbol": "TCR",
+      "unit": "ppm/C",
+      "columns": ["min", "max"],
+      "required": false,
+      "group": "Electrical",
+      "range": [-10000, 10000],
+      "datasheet_hint": "Electrical Specifications table, row \"Temperature Coefficient\" (ppm/°C), per resistance range."
+    },
+    {
+      "key": "l_parasitic",
+      "label": "Parasitic inductance",
+      "symbol": "L_s",
+      "unit": "H",
+      "columns": ["typ"],
+      "required": false,
+      "group": "Electrical",
+      "range": [0, 1e-05],
+      "datasheet_hint": "Rarely in the table; look for \"High Frequency Performance\" or an impedance graph, else leave empty."
+    },
+    {
+      "key": "pin_count",
+      "label": "Pin count",
+      "symbol": "N_pins",
+      "unit": "",
+      "columns": ["typ"],
+      "required": false,
+      "group": "Package",
+      "range": [1, 2000],
+      "datasheet_hint": "Package / Pin Configuration drawing on page 1 or 2; count every terminal including the exposed pad."
+    }
+  ],
+  "curves": []
+}
