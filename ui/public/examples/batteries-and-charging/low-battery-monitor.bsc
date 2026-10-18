@@ -1,0 +1,32 @@
+{
+  "bsc": 1,
+  "name": "Low-battery monitor with a comparator",
+  "category": "Batteries and charging",
+  "description": "R1/R2 divide the battery voltage by 3; the comparator compares it with a 1.2 V reference and lights the warning LED when the battery falls below about 3.6 V. V1 imitates a discharging cell going from 4.2 V to 3.0 V.",
+  "sim": {"dt":0.0001,"speed":1,"vRange":4.5,"simulate":{"stop":10,"maxStep":0.001}},
+  "parts": [
+    {"id":"V1","type":"vpwl","pins":[[2,8],[2,12]],"p":{"points":[[0,4.2],[10,3]]}},
+    {"id":"R1","type":"res","pins":[[8,2],[8,8]],"p":{"r":20000}},
+    {"id":"R2","type":"res","pins":[[8,8],[8,14]],"p":{"r":10000}},
+    {"id":"U1","type":"comparator","pins":[[14,10],[14,8],[20,9],[17,7],[17,11]],"p":{"hyst":0.02,"tpd":0.000001}},
+    {"id":"VR","type":"vref","pins":[[12,12],[12,16]],"p":{"v":1.2,"rout":0.1}},
+    {"id":"R3","type":"res","pins":[[22,9],[26,9]],"p":{"r":1000}},
+    {"id":"D1","type":"led","pins":[[28,2],[28,6]],"p":{"color":"red"}},
+    {"id":"GND1","type":"gnd","pins":[[5,18]]}
+  ],
+  "wires": [
+    [2,2,2,8], [2,12,2,18], [2,2,8,2], [8,2,17,2], [17,2,28,2], [8,14,8,18],
+    [8,8,14,8], [12,10,14,10], [12,10,12,12], [12,16,12,18], [17,2,17,7], [17,11,17,18],
+    [20,9,22,9], [28,6,28,9], [26,9,28,9], [2,18,5,18], [5,18,8,18], [8,18,12,18],
+    [12,18,17,18]
+  ],
+  "labels": [
+    {"name":"VBAT","at":[2,2]},
+    {"name":"SENSE","at":[8,8]}
+  ],
+  "probes": [
+    {"label":"V battery","kind":"v","at":[2,2]},
+    {"label":"V sense","kind":"v","at":[8,8]},
+    {"label":"I LED","kind":"i","part":"D1"}
+  ]
+}

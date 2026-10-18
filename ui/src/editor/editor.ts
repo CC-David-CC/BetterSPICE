@@ -7,13 +7,15 @@ import { eng, engv, parseEng, TS } from '../engine/format';
 import { buildTopology, type Topology } from '../engine/topology';
 import * as C from '../state/circuit';
 import * as S from '../state/sim';
-import { openFile, saveFile } from './file';
+import { openFile, saveFile, isDesktop } from './file';
+import { readText } from '../agent/desktop';
 import { applyOp, wireId, labelId, isWireId, parseWireId } from './docops';
 import { layoutExtras, drawGraphics, drawConnectors, hitExtras, type ExtraTheme } from './extras';
+import { pathPrefix } from './flatten';
 import { CanvasPen, CATALOG, drawSymbol, ledRgb, placePins, type CanvasTheme } from './symbols/index';
 import { buildGeometry, partGeom, distSeg, G, LABEL_LINE, type Geometry, type PartGeom, type Rect } from './geometry';
 
-import { hotkeysEnabled, uiRequest } from './signals';
+import { hotkeysEnabled, uiRequest, reducedMotion } from './signals';
 import { showPartMenu, closeMenu, openModelDialog, MENU_STYLE } from './menu';
 export { hotkeysEnabled, uiRequest };
 
@@ -47,6 +49,12 @@ function readTheme(el: Element): Theme {
 }
 
 const STYLE = `
+.bs-editor .bs-crumbs { position: absolute; left: 10px; top: 10px; z-index: 6; display: flex; align-items: center; gap: 6px; padding: 4px 8px;
+  background: var(--surface); border: 1px solid var(--rule); border-radius: 2px; font: 500 12px var(--font-sans); color: var(--muted); white-space: nowrap; }
+.bs-editor .bs-crumbs b { color: var(--text); font-weight: 600; }
+.bs-editor .bs-crumbs button { background: none; border: 0; padding: 0; color: var(--muted); font: inherit; cursor: pointer; }
+.bs-editor .bs-crumbs button:hover { color: var(--text); }
+.bs-editor .bs-crumbs button.up { margin-left: 6px; padding: 1px 8px; border: 1px solid var(--rule); border-radius: 999px; }
 .bs-editor canvas { position: absolute; inset: 0; display: block; outline: none; }
 .bs-editor .bs-tip { position: absolute; left: 0; top: 0; z-index: 5; pointer-events: none; opacity: 0; transition: opacity var(--motion-micro, 150ms) linear;
   display: grid; grid-template-columns: auto auto; gap: 3px 14px; align-items: baseline; padding: 10px 12px; min-width: 150px;
@@ -67,8 +75,8 @@ type Drag =
 
 /** Draft-part hotkeys (docs/ARCHITECTURE.md "Draft parts"): key -> [type, type with Shift]. */
 const KEY_TYPES: Record<string, [string, string?]> = {
-  r: ['res'], c: ['cap'], l: ['ind'], d: ['diode'], q: ['npn', 'pnp'], m: ['nmos', 'pmos'], j: ['njf'], u: ['opamp'],
-  k: ['relay'], s: ['switch'], v: ['vdc'], a: ['vsin'], i: ['idc'], b: ['reg'], x: ['subckt'], g: ['gnd'],
+  r: ['res'], c: ['cap'], l: ['ind'], d: ['diode', 'led'], q: ['npn', 'pnp'], m: ['nmos', 'pmos'], j: ['njf'], u: ['opamp'],
+  k: ['relay', 'relay_latch'], s: ['switch'], v: ['vdc'], a: ['vsin'], i: ['idc'], b: ['reg'], x: ['subckt'], g: ['gnd'],
 };
 
 export class Editor {
@@ -141,7 +149,12 @@ export class Editor {
     this.disposers.push(() => mo.disconnect());
     this.bind();
     // react to state
-    this.disposers.push(effect(() => { C.annotations.value; this.markDirty(); }));
+    this.disposers.push(effect(() => { C.annotations.value; C.netHighlight.value; reducedMotion.value; this.markDirty(); }));
+    this.disposers.push(effect(() => { if (C.crossProbe.value) this.canvas.title = 'Click a net or part to add its trace'; else this.canvas.removeAttribute('title'); }));
+    this.crumbs = document.createElement('div');
+    this.crumbs.className = 'bs-crumbs';
+    host.appendChild(this.crumbs);
+    this.disposers.push(effect(() => this.renderCrumbs(C.sheetPath.value, C.root.value.name)));
     this.disposers.push(effect(() => { C.doc.value; C.selection.value; C.highlights.value; C.tool.value; S.diags.value; C.flash.value; this.markDirty(); }));
     this.disposers.push(effect(() => { const v = C.view.value; if (v !== this.lastView) this.onViewSignal(v); }));
     this.disposers.push(effect(() => { C.fitRequest.value; if (this.w) this.fit(true); }));
@@ -157,6 +170,17 @@ export class Editor {
     if ((document as any).fonts?.ready) (document as any).fonts.ready.then(() => { this.geoDoc = null; this.markDirty(); });
     this.resize();
     this.raf = requestAnimationFrame(t => this.loop(t));
+  }
+
+  crumbs!: HTMLDivElement;
+  renderCrumbs(path: { id: string; name: string }[], rootName: string) {
+    const el = this.crumbs;
+    if (!path.length) { el.style.display = 'none'; el.innerHTML = ''; return; }
+    el.style.display = '';
+    const esc = (x: string) => x.replace(/&/g, '&amp;').replace(/</g, '&lt;');
+    const items = [{ name: rootName || 'Top' }, ...path];
+    el.innerHTML = items.map((p, i) => i < items.length - 1 ? `<button data-l="${i}">${esc(p.name)}</button><span>›</span>` : `<b>${esc(p.name)}</b>`).join('') + `<button class="up" data-l="${path.length - 1}" title="Up one level (Backspace with nothing selected)">Up</button>`;
+    el.querySelectorAll('button').forEach(b => b.addEventListener('click', () => C.gotoSheetLevel(+(b as HTMLElement).dataset.l!)));
   }
 
   destroy() {
@@ -247,7 +271,7 @@ export class Editor {
     const f = S.frame.peek();
     const running = S.running.peek();
     if (f && f.seq !== this.lastSeq) { this.lastSeq = f.seq; this.needDraw = true; if (!running) this.baseDirty = true; }
-    if (running && f && !S.halted.peek()) { this.advanceDots(dtw); this.needDraw = true; }
+    if (running && f && !S.halted.peek() && !reducedMotion.peek()) { this.advanceDots(dtw); this.needDraw = true; }
     if (this.anim) {
       const k = Math.min(1, (now - this.anim.t0) / this.anim.dur), e = 1 - Math.pow(1 - k, 3);
       const a = this.anim.from, b = this.anim.to;
@@ -335,7 +359,8 @@ export class Editor {
     const visible = (r: Rect) => r[2] >= vx0 && r[0] <= vx1 && r[3] >= vy0 && r[1] <= vy1;
     ctx.setTransform(d * s, 0, 0, d * s, d * this.ox, d * this.oy);
     ctx.lineCap = 'square'; ctx.lineJoin = 'miter';
-    if (f && s > 0.3 && !pv) {
+    if (f && s > 0.3 && !pv && reducedMotion.peek()) this.drawArrows(ctx, doc, geo, f, visible, vx0, vx1, vy0, vy1);
+    else if (f && s > 0.3 && !pv) {
       ctx.fillStyle = T.dot; ctx.beginPath();
       const S2 = 16;
       const IMIN = 1e-9;
@@ -390,6 +415,79 @@ export class Editor {
     this.updateTip(doc, geo);
   }
 
+  exportOpts: { live: boolean; background?: string; diagnostics?: boolean } | null = null;
+  /** Render the whole open sheet into a target context (canvas or SvgContext) for export. Returns the size used. */
+  renderExport(target: any, opts: { scale?: number; margin?: number; live?: boolean; background?: string; diagnostics?: boolean; theme?: 'current' | 'light' | 'dark' } = {}, measureOnly = false): { w: number; h: number } {
+    const geo = this.ensureGeo();
+    const b = geo.bounds || [0, 0, 400, 300];
+    const sc = opts.scale ?? 1, m = (opts.margin ?? 20) * sc;
+    const w = Math.ceil((b[2] - b[0]) * sc + 2 * m), h = Math.ceil((b[3] - b[1]) * sc + 2 * m);
+    if (measureOnly) return { w, h };
+    const keep = { ctx: this.ctx, w: this.w, h: this.h, ox: this.ox, oy: this.oy, scale: this.scale, dpr: this.dpr, theme: this.theme, cache: this.colorCache };
+    if (opts.theme && opts.theme !== 'current') {
+      const el = document.documentElement, prev = el.getAttribute('data-ground');
+      el.setAttribute('data-ground', opts.theme);
+      this.theme = readTheme(this.host);
+      if (prev === null) el.removeAttribute('data-ground'); else el.setAttribute('data-ground', prev);
+      this.applyThemeToPen(); this.colorCache = [];
+    }
+    this.ctx = target; this.pen.ctx = target;
+    this.w = w; this.h = h; this.scale = sc; this.dpr = 1;
+    this.ox = m - b[0] * sc; this.oy = m - b[1] * sc;
+    this.exportOpts = { live: opts.live ?? true, background: opts.background, diagnostics: opts.diagnostics };
+    try { this.drawBase(performance.now()); }
+    finally {
+      this.exportOpts = null;
+      Object.assign(this, { ctx: keep.ctx, w: keep.w, h: keep.h, ox: keep.ox, oy: keep.oy, scale: keep.scale, dpr: keep.dpr, theme: keep.theme, colorCache: keep.cache });
+      this.pen.ctx = keep.ctx; this.applyThemeToPen(); this.markDirty();
+    }
+    return { w, h };
+  }
+
+  /** Reduced motion: one static arrowhead per wire / lead pointing along the current. */
+  drawArrows(ctx: CanvasRenderingContext2D, doc: BscDoc, geo: Geometry, f: any, visible: (r: Rect) => boolean, vx0: number, vx1: number, vy0: number, vy1: number) {
+    const IMIN = 1e-6;
+    ctx.fillStyle = this.theme.dot;
+    ctx.beginPath();
+    const arrow = (ax: number, ay: number, bx: number, by: number, i: number) => {
+      const len = Math.hypot(bx - ax, by - ay);
+      if (len < 24 || !(Math.abs(i) > IMIN)) return;
+      let ux = (bx - ax) / len, uy = (by - ay) / len;
+      if (i < 0) { ux = -ux; uy = -uy; }
+      const mx = (ax + bx) / 2, my = (ay + by) / 2, sz = 5;
+      ctx.moveTo(mx + ux * sz, my + uy * sz);
+      ctx.lineTo(mx - ux * sz - uy * sz * 0.8, my - uy * sz + ux * sz * 0.8);
+      ctx.lineTo(mx - ux * sz + uy * sz * 0.8, my - uy * sz - ux * sz * 0.8);
+      ctx.closePath();
+    };
+    doc.wires.forEach((w, i) => {
+      const ax = w[0] * G, ay = w[1] * G, bx = w[2] * G, by = w[3] * G;
+      if (Math.max(ax, bx) < vx0 || Math.min(ax, bx) > vx1 || Math.max(ay, by) < vy0 || Math.min(ay, by) > vy1) return;
+      arrow(ax, ay, bx, by, f.wireI[i]);
+    });
+    for (const g of geo.parts) {
+      if (!visible(g.hit)) continue;
+      const pi = f.pinI[g.idx];
+      if (!pi) continue;
+      for (const dp of g.dots) {
+        // the longest segment of the lead gets the arrow
+        let best = 0, bl = -1;
+        for (let k = 0; k + 3 < dp.pts.length; k += 2) { const l = Math.hypot(dp.pts[k + 2] - dp.pts[k], dp.pts[k + 3] - dp.pts[k + 1]); if (l > bl) { bl = l; best = k; } }
+        if (g.twoPin) {
+          // arrow on the first lead (between pin 1 and the body)
+          const lead = (dp.len - Math.min(g.def.body ?? 20, dp.len)) / 2;
+          if (lead < 16) continue;
+          const ux = (dp.pts[2] - dp.pts[0]) / dp.len, uy = (dp.pts[3] - dp.pts[1]) / dp.len;
+          const c0x = dp.pts[0] + ux * (lead / 2 - 12), c0y = dp.pts[1] + uy * (lead / 2 - 12);
+          arrow(c0x, c0y, c0x + ux * 24, c0y + uy * 24, pi[dp.pin]);
+          continue;
+        }
+        arrow(dp.pts[best], dp.pts[best + 1], dp.pts[best + 2], dp.pts[best + 3], pi[dp.pin]);
+      }
+    }
+    ctx.fill();
+  }
+
   /** Static layer: grid, wires, symbols, labels, probes, diagnostics, notes. Cached while only dots move. */
   drawBase(now: number) {
     const ctx = this.ctx, T = this.theme, d = this.dpr, s = this.scale;
@@ -399,17 +497,17 @@ export class Editor {
     const doc = pv ? pv.doc : main;
     const geo = pv ? pv.geo : mainGeo;
     const topo = pv ? pv.topo : C.topology.peek();
-    const f = S.frame.peek();
+    const ex = this.exportOpts; const f = ex && !ex.live ? null : S.frame.peek();
     const vAt = (k: string) => { if (!f) return NaN; const n = f.netOfPoint.get(k); return n === undefined ? NaN : f.nodeV[n]; };
 
     ctx.setTransform(d, 0, 0, d, 0, 0);
-    ctx.fillStyle = T.bg; ctx.fillRect(0, 0, this.w, this.h);
-    // grid
+    if (!ex || ex.background !== 'transparent') { ctx.fillStyle = ex && ex.background && ex.background !== 'theme' ? ex.background : T.bg; ctx.fillRect(0, 0, this.w, this.h); }
+    // grid (not exported)
     const px = G * s;
     const step = px >= 9 ? 1 : px >= 2.5 ? 5 : 25;
     const [gx0, gy0] = this.toWorld(0, 0), [gx1, gy1] = this.toWorld(this.w, this.h);
     ctx.fillStyle = T.grid; ctx.beginPath();
-    const sz = px >= 9 ? 1.5 : 1.2;
+    const sz = ex ? 0 : px >= 9 ? 1.5 : 1.2;
     for (let gx = Math.floor(gx0 / G / step) * step; gx * G <= gx1; gx += step)
       for (let gy = Math.floor(gy0 / G / step) * step; gy * G <= gy1; gy += step)
         ctx.rect(this.ox + gx * px - sz / 2, this.oy + gy * px - sz / 2, sz, sz);
@@ -419,7 +517,7 @@ export class Editor {
     ctx.lineCap = 'square'; ctx.lineJoin = 'miter';
     const vx0 = gx0 - 40, vy0 = gy0 - 40, vx1 = gx1 + 40, vy1 = gy1 + 40;
     const visible = (r: Rect) => r[2] >= vx0 && r[0] <= vx1 && r[3] >= vy0 && r[1] <= vy1;
-    const sel = new Set(C.selection.peek());
+    const sel = new Set(ex ? [] : C.selection.peek());
     const lw = 1 / s;
 
     // graphics (decorations, imported frames and notes) under everything
@@ -450,7 +548,35 @@ export class Editor {
       if (ex) markRect(ex.box, solid);
     };
     for (const id of sel) { mark(id, true); marked.add(id); }
-    if (this.hover && !marked.has(this.hover) && !this.drag) mark(this.hover, false);
+    if (!ex && this.hover && !marked.has(this.hover) && !this.drag) mark(this.hover, false);
+
+    // net / part emphasised from the waveform viewer (trace hover)
+    const nh = ex ? null : C.netHighlight.peek();
+    if (nh) {
+      let net: number | undefined;
+      if (nh.at) net = topo.netOf.get(pkey(nh.at[0], nh.at[1]));
+      if (net === undefined && nh.net) {
+        const prefix = pathPrefix(C.sheetPath.peek());
+        const local = nh.net.startsWith(prefix) ? nh.net.slice(prefix.length) : nh.net;
+        const pm = /^N@(-?\d+),(-?\d+)$/.exec(local);
+        if (pm) net = topo.netOf.get(pkey(+pm[1], +pm[2]));
+        else if (local === '0') net = 0;
+        else for (const [n, name] of topo.netNames) if (name === local) { net = n; break; }
+      }
+      ctx.strokeStyle = T.accent; ctx.globalAlpha = 0.45; ctx.lineWidth = 9; ctx.lineCap = 'round';
+      if (net !== undefined) {
+        ctx.beginPath();
+        doc.wires.forEach((w, i) => { if (topo.wireNet[i] === net) { ctx.moveTo(w[0] * G, w[1] * G); ctx.lineTo(w[2] * G, w[3] * G); } });
+        ctx.stroke();
+        for (const [k, n] of topo.netOf) if (n === net) { const [x, y] = k.split(',').map(Number); ctx.beginPath(); ctx.arc(x * G, y * G, 6, 0, 6.2832); ctx.fillStyle = T.accent; ctx.fill(); }
+      }
+      if (nh.part) {
+        const prefix = pathPrefix(C.sheetPath.peek());
+        const g = geo.byId.get(nh.part.startsWith(prefix) ? nh.part.slice(prefix.length) : nh.part);
+        if (g) { ctx.lineWidth = 3; ctx.strokeRect(g.hit[0] - 8, g.hit[1] - 8, g.hit[2] - g.hit[0] + 16, g.hit[3] - g.hit[1] + 16); }
+      }
+      ctx.globalAlpha = 1; ctx.lineCap = 'square';
+    }
 
     // wires, batched by colour
     const groups = new Map<string, number[]>();
@@ -536,7 +662,7 @@ export class Editor {
     this.drawProbes(doc, geo, mainGeo, sel);
 
     // diagnostics, highlights, flash
-    this.drawDiags(S.diags.peek(), geo, now);
+    if (!ex || ex.diagnostics) this.drawDiags(S.diags.peek(), geo, now);
 
     // pinned notes
     this.drawNotes(mainGeo);
@@ -986,6 +1112,8 @@ export class Editor {
       if (name) C.applyOps({ op: 'label', name, at });
       return;
     }
+    // Analysis view: clicks request traces (cross-probing) instead of selecting
+    if (C.crossProbe.peek()) { this.crossProbeAt(sx, sy); return; }
     // select tool: clicking a diagnostic marker highlights what it names
     if (this.hoverDiag) { const d = this.hoverDiag; C.highlight(d.parts, d.at, d.code); C.select(d.parts.filter(id => C.doc.peek().parts.some(p => p.id === id))); return; }
     // clicking a pinned note dismisses it
@@ -1177,7 +1305,46 @@ export class Editor {
       if (name && name !== m[1]) C.applyOps([{ op: 'del', ids: [hit] }, { op: 'label', name, at: [+m[2], +m[3]] }], 'user', { summary: `Renamed net ${m[1]} to ${name}` });
       return;
     }
-    if (hit && !isWireId(hit) && !hit.startsWith('p:')) openModelDialog(hit, 'library');
+    if (hit && hit.startsWith('sh:')) { openSheetById(hit.slice(3)); return; }
+    if (hit && !isWireId(hit) && !hit.startsWith('p:') && !hit.startsWith('gr:') && !/^(pw|g|po):/.test(hit)) openModelDialog(hit, 'library');
+  }
+
+  /** Flat net name of grid point p in the open sheet (see probeRequest). */
+  netNameAt(p: Pt): string {
+    const topo = C.topology.peek(), d = C.doc.peek();
+    const n = topo.netOf.get(pkey(p[0], p[1]));
+    const prefix = pathPrefix(C.sheetPath.peek());
+    const nm = n !== undefined ? topo.netNames.get(n) : undefined;
+    if (nm) return (d.power || []).some(x => x.net === nm) || (d.globals || []).some(x => x.name === nm) ? nm : prefix + nm;
+    if (n === 0 && topo.hasGround) return '0';
+    // unnamed net: its lexicographically smallest grid point (x, then y) in this sheet (same rule as the Rust netlister)
+    let bx = p[0], by = p[1];
+    if (n !== undefined) for (const [k, nn] of topo.netOf) {
+      if (nn !== n) continue;
+      const [x, y] = k.split(',').map(Number);
+      if (x < bx || (x === bx && y < by)) { bx = x; by = y; }
+    }
+    return `${prefix}N@${bx},${by}`;
+  }
+  crossProbeAt(sx: number, sy: number) {
+    const hit = this.hitTest(sx, sy, true);
+    if (!hit) return;
+    const [wx, wy] = this.toWorld(sx, sy);
+    const prefix = pathPrefix(C.sheetPath.peek());
+    const reqV = (at: Pt) => { const net = this.netNameAt(at); C.probeRequest.value = { kind: 'v', net, at, label: 'V ' + net.replace(/N@.*/, 'N(' + at.join(',') + ')'), t: Date.now() }; };
+    if (isWireId(hit)) {
+      // name the net by a wire endpoint (a real connection point of the netlist)
+      const w = parseWireId(hit)!;
+      reqV([w[0], w[1]]);
+      return;
+    }
+    const m = /^(l|pw|g|po):.*@(-?\d+),(-?\d+)$/.exec(hit);
+    if (m) { reqV([+m[2], +m[3]]); return; }
+    const part = C.doc.peek().parts.find(p => p.id === hit);
+    if (!part) return;
+    const near = part.pins.findIndex(q => Math.hypot(wx - q[0] * G, wy - q[1] * G) < 10);
+    if (near >= 0 || part.pins.length !== 2) { reqV(part.pins[Math.max(0, near)]); return; }
+    C.probeRequest.value = { kind: 'i', part: prefix + part.id, label: 'I ' + prefix + part.id, t: Date.now() };
   }
 
   probeAt(sx: number, sy: number) {
@@ -1251,13 +1418,14 @@ export class Editor {
       else { C.select([]); C.highlight([]); }
       return handled();
     }
+    if (k === 'Backspace' && !C.selection.peek().length && C.sheetPath.peek().length) { C.closeSheet(); return handled(); }
     if (k === 'Delete' || k === 'Backspace') { C.deleteSelection(); return handled(); }
     if (k === ' ') { if (!this.spaceDown) { this.spaceDown = true; this.spaceUsed = false; } return handled(); }
     if (t.kind === 'place' && (k === 'r' || k === 'x')) {
       C.tool.value = k === 'r' ? { ...t, rot: (t.rot + 1) & 3 } : { ...t, mirror: !t.mirror };
       return handled();
     }
-    if (k === 'f') { this.fit(true); return handled(); }
+    if (k === 'f' && !e.shiftKey) { this.fit(true); return handled(); }
     if ((k === 'ArrowLeft' || k === 'ArrowRight' || k === 'ArrowUp' || k === 'ArrowDown') && C.selection.peek().length && t.kind === 'select') {
       const step = e.shiftKey ? 5 : 1;
       const dx = k === 'ArrowLeft' ? -step : k === 'ArrowRight' ? step : 0, dy = k === 'ArrowUp' ? -step : k === 'ArrowDown' ? step : 0;
@@ -1267,6 +1435,7 @@ export class Editor {
       return handled();
     }
     if (k === '.') { S.step(); return handled(); }
+    if (e.shiftKey && k === 'f') { C.startPlacing('fuse'); return handled(); }
     if (e.shiftKey && k === 'g') { C.startPower('VCC', 'bar'); return handled(); }
     if (e.shiftKey && k === 'n') { C.startGlobal(''); return handled(); }
     if (e.shiftKey && k === 'l') { C.startGraphic('line'); return handled(); }
@@ -1307,3 +1476,13 @@ function buildGeometryLite(doc: BscDoc): Geometry {
 }
 
 export type { PartGeom };
+
+/** Open a sheet of the current view; file-based sheets are read next to the open file (desktop). */
+async function openSheetById(id: string) {
+  const fp = C.filePath.peek();
+  const loader = isDesktop() ? (file: string) => {
+    const dir = fp ? fp.replace(/[\\/][^\\/]*$/, '') : '';
+    return readText(/^([a-zA-Z]:|[\\/])/.test(file) || !dir ? file : dir + '/' + file);
+  } : undefined;
+  await C.openSheet(id, loader);
+}
