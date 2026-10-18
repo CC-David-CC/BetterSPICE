@@ -287,3 +287,129 @@ fn dump_synthetic_easyeda() {
     std::fs::write(std::env::temp_dir().join("bs_div.epro"), zip(&v2_entries())).unwrap();
     std::fs::write(std::env::temp_dir().join("bs_div.epro2"), zip(&v3_entries())).unwrap();
 }
+
+// ------------------------------------------------------------ malformed input (no panics)
+
+struct Lcg(u64);
+impl Lcg {
+    fn next(&mut self) -> u64 {
+        self.0 = self.0.wrapping_mul(6364136223846793005).wrapping_add(1442695040888963407);
+        self.0 >> 33
+    }
+    fn below(&mut self, n: usize) -> usize {
+        if n == 0 {
+            0
+        } else {
+            (self.next() as usize) % n
+        }
+    }
+}
+
+/// Truncate, delete a range, flip a byte, splice junk, replace a number, duplicate a chunk.
+fn mutate(src: &[u8], r: &mut Lcg) -> Vec<u8> {
+    let mut v = src.to_vec();
+    if v.is_empty() {
+        return v;
+    }
+    match r.below(6) {
+        0 => v.truncate(r.below(v.len() + 1)),
+        1 => {
+            let a = r.below(v.len());
+            let b = (a + 1 + r.below(40)).min(v.len());
+            v.drain(a..b);
+        }
+        2 => {
+            let a = r.below(v.len());
+            v[a] = r.next() as u8;
+        }
+        3 => {
+            let a = r.below(v.len());
+            let junk: &[&[u8]] = &[b"(", b")", b"\"", b"[", b"]", b"null", b"-1e999", b"99999999999999999999", b"NaN", b"\\", b"\0", b",,"];
+            let j = junk[r.below(junk.len())];
+            for (k, c) in j.iter().enumerate() {
+                v.insert(a + k, *c);
+            }
+        }
+        4 => {
+            let mut starts = Vec::new();
+            for (i, c) in v.iter().enumerate() {
+                if c.is_ascii_digit() && (i == 0 || !v[i - 1].is_ascii_digit()) {
+                    starts.push(i);
+                }
+            }
+            if !starts.is_empty() {
+                let s = starts[r.below(starts.len())];
+                let mut e = s;
+                while e < v.len() && v[e].is_ascii_digit() {
+                    e += 1;
+                }
+                let rep: &[&[u8]] = &[b"-1", b"0", b"4294967296", b"-2147483649", b"1e308", b"9223372036854775807"];
+                let rp = rep[r.below(rep.len())];
+                v.splice(s..e, rp.iter().copied());
+            }
+        }
+        _ => {
+            let a = r.below(v.len());
+            let b = (a + 1 + r.below(200)).min(v.len());
+            let chunk: Vec<u8> = v[a..b].to_vec();
+            let at = r.below(v.len());
+            for (k, c) in chunk.into_iter().enumerate() {
+                v.insert(at + k, c);
+            }
+        }
+    }
+    v
+}
+
+fn try_import(name: &str, bytes: &[u8], files: &MemFiles) -> Option<String> {
+    if std::env::var("BS_FUZZ_KEEP").is_ok() {
+        // keep the input in flight: an out-of-memory abort cannot be caught
+        std::fs::write(std::env::temp_dir().join(format!("bs_fuzz_last_{name}")), bytes).ok();
+    }
+    let r = std::panic::catch_unwind(std::panic::AssertUnwindSafe(|| {
+        let _ = import(name, bytes, files, &Options::default());
+    }));
+    r.err().map(|e| e.downcast_ref::<String>().cloned().or_else(|| e.downcast_ref::<&str>().map(|s| s.to_string())).unwrap_or_default())
+}
+
+#[test]
+fn malformed_inputs_do_not_panic() {
+    let hook = std::panic::take_hook();
+    std::panic::set_hook(Box::new(|_| {}));
+    let mut bad: Vec<String> = Vec::new();
+    let mut r = Lcg(12345);
+    let n: usize = std::env::var("BS_FUZZ_N").ok().and_then(|s| s.parse().ok()).unwrap_or(150);
+    for f in ["divider.kicad_sch", "load.kicad_sch"] {
+        let src = std::fs::read(fixture(f)).unwrap();
+        let mut mem = MemFiles::default();
+        mem.insert("load.kicad_sch", std::fs::read(fixture("load.kicad_sch")).unwrap());
+        for k in 0..n {
+            let m = mutate(&src, &mut r);
+            if let Some(e) = try_import(f, &m, &mem) {
+                std::fs::write(std::env::temp_dir().join(format!("bs_fuzz_{f}_{k}")), &m).ok();
+                bad.push(format!("{f} #{k}: {e}"));
+            }
+        }
+    }
+    for (label, entries) in [("v2", v2_entries()), ("v3", v3_entries())] {
+        for k in 0..n {
+            let mut e = entries.clone();
+            let i = r.below(e.len());
+            e[i].1 = mutate(&e[i].1, &mut r);
+            let z = zip(&e);
+            let name = if label == "v2" { "x.epro" } else { "x.epro2" };
+            if let Some(msg) = try_import(name, &z, &MemFiles::default()) {
+                bad.push(format!("{label} #{k} (entry {}): {msg}", e[i].0));
+            }
+        }
+    }
+    let z = zip(&v2_entries());
+    for k in 0..n {
+        let m = mutate(&z, &mut r);
+        if let Some(e) = try_import("x.epro", &m, &MemFiles::default()) {
+            bad.push(format!("zip #{k}: {e}"));
+        }
+    }
+    std::panic::set_hook(hook);
+    assert!(bad.is_empty(), "{} panics:\n{}", bad.len(), bad.join("\n"));
+}
