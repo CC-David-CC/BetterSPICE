@@ -1,0 +1,13 @@
+{
+ "note": "J176 (pjf) and J310 (njf) cards switched by 0/-10 V and 0/+10 V gate pulses: gate charge CGS/CGD and gate conduction.",
+ "analyses": [
+  {
+   "type": "op"
+  },
+  {
+   "type": "tran",
+   "stop": 3e-06,
+   "maxStep": 2e-09
+  }
+ ]
+}
