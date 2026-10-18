@@ -841,9 +841,19 @@ impl Device for Chip {
             if a.dc {
                 self.nq = 0;
                 ch |= self.apply(t, o, e, true);
-            } else if (o, e) != (self.out_now, self.oe_now) || !ok {
-                self.push(t + self.tpd, o, e);
-                ch = true;
+            } else {
+                // compare with the output state that is already scheduled, not just the present one: an input
+                // glitch shorter than tpd (one input falls, another rises a few ns later) must not leave the stale
+                // first event in the queue, or the output settles to the wrong value
+                let now = (self.out_now, self.oe_now);
+                let last = if self.nq > 0 { (self.q[self.nq - 1].1, self.q[self.nq - 1].2) } else { now };
+                if (o, e) == now && self.nq > 0 && ok {
+                    self.nq = 0; // inertial delay: the pulse never reaches the output
+                    ch = true;
+                } else if (o, e) != last || !ok {
+                    self.push(t + self.tpd, o, e);
+                    ch = true;
+                }
             }
         }
         // due output changes
