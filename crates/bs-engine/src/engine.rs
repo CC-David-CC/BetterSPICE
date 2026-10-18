@@ -2,7 +2,6 @@
 //! stepping) and the adaptive transient (trapezoidal with backward-Euler
 //! restarts, LTE control, breakpoints, event location, step halving).
 
-use crate::checks::join_and;
 use crate::circuit::Circuit;
 use crate::device::{Device, DigitalValue};
 use crate::diag::{codes, eng, Diag};
@@ -1081,18 +1080,19 @@ impl Engine {
     /// Jacobian at the accepted solution: (G, C) value arrays for AC.
     pub fn linearize(&mut self) -> Result<(Vec<f64>, Vec<f64>), Diag> {
         let x = self.x.clone();
-        // G: DC load at x
+        // G: transient-mode load with ag0 = 0 (h = inf): caps open, inductors
+        // short, initial conditions inactive
         self.xg.copy_from_slice(&x);
-        self.load_at(Mode::Dc, 1.0);
+        let saved = self.st.clone();
+        self.st.freeze();
+        self.load_at(Mode::Tran, f64::INFINITY);
         let g = self.vals.clone();
         // G + C: BE load with ag0 = 1 (h = 1) and history at x
-        let saved = self.st.clone();
         self.st.freeze();
         self.load_at(Mode::Tran, 1.0);
         let gc = self.vals.clone();
         self.st = saved;
         let c: Vec<f64> = gc.iter().zip(&g).map(|(a, b)| a - b).collect();
-        let _ = join_and(&[]);
         Ok((g, c))
     }
 

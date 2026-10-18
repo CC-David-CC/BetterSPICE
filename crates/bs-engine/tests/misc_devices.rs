@@ -76,3 +76,15 @@ fn power_is_conserved() {
     let total: f64 = op.power.iter().sum();
     assert!(total.abs() < 1e-9, "{total}");
 }
+
+#[test]
+fn ac_ignores_initial_conditions() {
+    let c = net(&[
+        ("V1", "vsin", &["in", "0"], r#"{"amp":1,"freq":1000}"#),
+        ("R1", "res", &["in", "out"], r#"{"r":1000}"#),
+        ("C1", "cap", &["out", "0"], r#"{"c":1e-6,"ic":3}"#),
+    ]);
+    let fc = 1.0 / (2.0 * std::f64::consts::PI * 1e-3);
+    let r = analysis::ac(&c, "V1", fc, fc, 1).unwrap();
+    assert!((r.get("V(out)").unwrap().mag_db[0] + 3.0103).abs() < 1e-3);
+}
