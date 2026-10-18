@@ -189,7 +189,16 @@ export function buildGeometry(doc: BscDoc, measure: Measure): Geometry {
     const x0 = Math.min(w[0], w[2]) * G, x1 = Math.max(w[0], w[2]) * G, y0 = Math.min(w[1], w[3]) * G, y1 = Math.max(w[1], w[3]) * G;
     soft.add([x0 - 2, y0 - 2, x1 + 2, y1 + 2]);
   }
-  for (const g of parts) for (const q of g.part.pins) soft.add([q[0] * G - 3, q[1] * G - 3, q[0] * G + 3, q[1] * G + 3]);
+  for (const g of parts) {
+    for (const q of g.part.pins) soft.add([q[0] * G - 3, q[1] * G - 3, q[0] * G + 3, q[1] * G + 3]);
+    if (g.twoPin) {
+      const [a, b] = g.part.pins;
+      const r: Rect = [Math.min(a[0], b[0]) * G - 3, Math.min(a[1], b[1]) * G - 3, Math.max(a[0], b[0]) * G + 3, Math.max(a[1], b[1]) * G + 3];
+      soft.add(r); soft.add(r); // leads weigh double
+    } else for (const d of g.dots) {
+      for (let k = 0; k + 3 < d.pts.length; k += 2) soft.add([Math.min(d.pts[k], d.pts[k + 2]) - 3, Math.min(d.pts[k + 1], d.pts[k + 3]) - 3, Math.max(d.pts[k], d.pts[k + 2]) + 3, Math.max(d.pts[k + 1], d.pts[k + 3]) + 3]);
+    }
+  }
   // net labels first (fixed positions)
   const netLabels: NetLabelBox[] = doc.labels.map(l => {
     const w = measure(l.name, 600, 11) + 12;
@@ -206,7 +215,7 @@ export function buildGeometry(doc: BscDoc, measure: Measure): Geometry {
     const h = value ? LABEL_LINE * 2 : LABEL_LINE;
     const [x0, y0, x1, y1] = g.box;
     const cx = (x0 + x1) / 2, cy = (y0 + y1) / 2;
-    const vertical = (y1 - y0) > (x1 - x0) * 1.15;
+    const vertical = g.twoPin ? Math.abs(g.part.pins[1][1] - g.part.pins[0][1]) > Math.abs(g.part.pins[1][0] - g.part.pins[0][0]) : (y1 - y0) > (x1 - x0) * 1.15;
     type Side = 'r' | 'l' | 't' | 'b';
     const sides: Side[] = vertical ? ['r', 'l', 't', 'b'] : ['t', 'b', 'r', 'l'];
     let best = null as { r: Rect; align: LabelBox['align']; cost: number } | null;
