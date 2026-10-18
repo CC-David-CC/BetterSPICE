@@ -1,0 +1,33 @@
+{
+  "bsc": 1,
+  "name": "Quarter-wave transformer: 50 Ω source to 100 Ω load at 100 MHz",
+  "category": "Transmission lines",
+  "description": "A line with Z0 = √(50 × 100) = 70.7 Ω and delay 2.5 ns (a quarter wavelength at 100 MHz) matches the 100 Ω load to the 50 Ω source: the load receives 1.41 V for a 2 V source (maximum power) and nothing is reflected at the input. At other frequencies the match degrades.",
+  "sim": {"dt":2e-11,"speed":2.6666666666666666e-9,"vRange":2.5,"simulate":{"stop":8e-8,"maxStep":2e-11},"ac":{"source":"V1","fStart":10000000,"fStop":300000000,"ppd":20}},
+  "parts": [
+    {"id":"V1","type":"vsin","pins":[[8,16],[8,20]],"p":{"amp":2,"freq":100000000}},
+    {"id":"GND1","type":"gnd","pins":[[8,20]]},
+    {"id":"RS","type":"res","pins":[[24,4],[28,4]],"p":{"r":50}},
+    {"id":"T1","type":"tline","variant":"ideal","pins":[[47,17],[47,19],[53,17],[53,19]],"p":{"len":1,"z0":70.7,"td":2.5e-9}},
+    {"id":"GND2","type":"gnd","pins":[[47,19]]},
+    {"id":"GND3","type":"gnd","pins":[[53,19]]},
+    {"id":"RL","type":"res","pins":[[68,27],[68,31]],"p":{"r":100}},
+    {"id":"GND4","type":"gnd","pins":[[68,31]]}
+  ],
+  "wires": [
+    [8,15,8,16], [23,4,24,4], [28,4,29,4], [46,17,47,17], [53,17,54,17], [68,26,68,27]
+  ],
+  "labels": [
+    {"name":"SRC","at":[8,15]},
+    {"name":"SRC","at":[23,4]},
+    {"name":"NEAR","at":[29,4]},
+    {"name":"NEAR","at":[46,17]},
+    {"name":"FAR","at":[54,17]},
+    {"name":"FAR","at":[68,26]}
+  ],
+  "probes": [
+    {"label":"V source","kind":"v","at":[8,15]},
+    {"label":"V line input","kind":"v","at":[29,4]},
+    {"label":"V load","kind":"v","at":[54,17]}
+  ]
+}

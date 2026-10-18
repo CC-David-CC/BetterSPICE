@@ -1,0 +1,39 @@
+{
+  "bsc": 1,
+  "name": "Impedance step between two lines (50 Ω to 75 Ω)",
+  "category": "Transmission lines",
+  "description": "A 50 Ω line (3 ns) feeds a 75 Ω line (3 ns) terminated in 75 Ω. At the junction Γ = (75 − 50)/(75 + 50) = +0.2, so the TDR at the source shows a 0.2 V step on the 1 V incident wave 6 ns after the edge, and the load receives 1 + Γ... the transmitted wave T = 1.2 times the incident.",
+  "sim": {"dt":2e-11,"speed":1.6666666666666665e-9,"vRange":2.5,"simulate":{"stop":5e-8,"maxStep":2e-11}},
+  "parts": [
+    {"id":"V1","type":"vpulse","pins":[[8,16],[8,20]],"p":{"v1":0,"v2":2,"delay":1e-9,"rise":1e-10,"fall":1e-10,"width":3e-8,"period":6e-8}},
+    {"id":"GND1","type":"gnd","pins":[[8,20]]},
+    {"id":"RS","type":"res","pins":[[24,4],[28,4]],"p":{"r":50}},
+    {"id":"T1","type":"tline","variant":"ideal","pins":[[44,17],[44,19],[50,17],[50,19]],"p":{"len":1,"z0":50,"td":3e-9}},
+    {"id":"GND2","type":"gnd","pins":[[44,19]]},
+    {"id":"GND3","type":"gnd","pins":[[50,19]]},
+    {"id":"T2","type":"tline","variant":"ideal","pins":[[75,17],[75,19],[81,17],[81,19]],"p":{"len":1,"z0":75,"td":3e-9}},
+    {"id":"GND4","type":"gnd","pins":[[75,19]]},
+    {"id":"GND5","type":"gnd","pins":[[81,19]]},
+    {"id":"RL","type":"res","pins":[[93,27],[93,31]],"p":{"r":75}},
+    {"id":"GND6","type":"gnd","pins":[[93,31]]}
+  ],
+  "wires": [
+    [8,15,8,16], [23,4,24,4], [28,4,29,4], [43,17,44,17], [50,17,51,17], [74,17,75,17],
+    [81,17,82,17], [93,26,93,27]
+  ],
+  "labels": [
+    {"name":"SRC","at":[8,15]},
+    {"name":"SRC","at":[23,4]},
+    {"name":"NEAR","at":[29,4]},
+    {"name":"NEAR","at":[43,17]},
+    {"name":"JN","at":[51,17]},
+    {"name":"JN","at":[74,17]},
+    {"name":"FAR","at":[82,17]},
+    {"name":"FAR","at":[93,26]}
+  ],
+  "probes": [
+    {"label":"V near (TDR)","kind":"v","at":[29,4]},
+    {"label":"V junction","kind":"v","at":[51,17]},
+    {"label":"V far","kind":"v","at":[82,17]}
+  ]
+}

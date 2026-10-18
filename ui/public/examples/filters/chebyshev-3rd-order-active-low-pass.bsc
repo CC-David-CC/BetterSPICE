@@ -1,0 +1,46 @@
+{
+  "bsc": 1,
+  "name": "Active 3rd-order Chebyshev low-pass, 0.5 dB ripple, 1 kHz",
+  "category": "Filters",
+  "description": "A unity-gain Sallen-Key stage (f0 = 1.07 kHz, Q = 1.71) followed by a passive RC pole at 626 Hz realise the 3rd-order 0.5 dB Chebyshev response with a ripple edge at 1 kHz: steeper than a Butterworth of the same order, with a small passband ripple and a visible overshoot on a square wave.",
+  "sim": {"dt":0.000002,"speed":0.0015,"vRange":1.3,"simulate":{"stop":0.015,"maxStep":0.000004},"ac":{"source":"V1","fStart":10,"fStop":100000,"ppd":20}},
+  "parts": [
+    {"id":"V1","type":"vsquare","pins":[[8,13],[8,17]],"p":{"vlo":-0.5,"vhi":0.5,"freq":200}},
+    {"id":"GND1","type":"gnd","pins":[[8,17]]},
+    {"id":"R1","type":"res","pins":[[24,8],[28,8]],"p":{"r":10000}},
+    {"id":"R2","type":"res","pins":[[41,8],[45,8]],"p":{"r":10000}},
+    {"id":"C1","type":"cap","pins":[[33,-12],[37,-12]],"p":{"c":5.080629589467352e-8}},
+    {"id":"C2","type":"cap","pins":[[43,28],[43,32]],"p":{"c":4.363636601946729e-9}},
+    {"id":"GND2","type":"gnd","pins":[[43,32]]},
+    {"id":"U1","type":"opamp","variant":"3pin","pins":[[62,9],[62,7],[68,8]],"p":{"gain":1000000,"gbw":10000000,"slew":10000000,"rail":0,"rout":10}},
+    {"id":"R3","type":"res","pins":[[83,8],[87,8]],"p":{"r":10000}},
+    {"id":"C3","type":"cap","pins":[[95,28],[95,32]],"p":{"c":2.540787724966401e-8}},
+    {"id":"GND3","type":"gnd","pins":[[95,32]]}
+  ],
+  "wires": [
+    [8,12,8,13], [23,8,24,8], [28,8,29,8], [40,8,41,8], [45,8,46,8], [32,-12,33,-12],
+    [37,-12,38,-12], [43,27,43,28], [61,9,62,9], [61,7,62,7], [68,8,69,8], [82,8,83,8],
+    [87,8,88,8], [95,27,95,28]
+  ],
+  "labels": [
+    {"name":"IN","at":[8,12]},
+    {"name":"IN","at":[23,8]},
+    {"name":"A","at":[29,8]},
+    {"name":"A","at":[40,8]},
+    {"name":"B","at":[46,8]},
+    {"name":"A","at":[32,-12]},
+    {"name":"SK","at":[38,-12]},
+    {"name":"B","at":[43,27]},
+    {"name":"B","at":[61,9]},
+    {"name":"SK","at":[61,7]},
+    {"name":"SK","at":[69,8]},
+    {"name":"SK","at":[82,8]},
+    {"name":"OUT","at":[88,8]},
+    {"name":"OUT","at":[95,27]}
+  ],
+  "probes": [
+    {"label":"V in","kind":"v","at":[8,12]},
+    {"label":"V sk","kind":"v","at":[38,-12]},
+    {"label":"V out","kind":"v","at":[88,8]}
+  ]
+}

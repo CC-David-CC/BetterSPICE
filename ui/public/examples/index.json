@@ -64,6 +64,54 @@
     "file": "basics/potentiometer-dimmer.bsc"
   },
   {
+    "category": "Basics",
+    "family": "passives",
+    "slug": "rlc-damping-comparison",
+    "name": "Series RLC step response: overdamped, critical, underdamped",
+    "description": "The same 1 mH / 1 µF series circuit (ω0 = 31.6 krad/s, Z0 = 31.6 Ω) with three resistors: 100 Ω (overdamped, slow creep), 63 Ω (critically damped, fastest without overshoot) and 10 Ω (underdamped, rings at about 5 kHz and overshoots toward 1.7 V).",
+    "file": "basics/rlc-damping-comparison.bsc"
+  },
+  {
+    "category": "Basics",
+    "family": "passives",
+    "slug": "rc-integrator-differentiator-square-wave",
+    "name": "RC integrator and differentiator on a square wave",
+    "description": "The same 1 kHz square wave through two RC networks with τ = 5 ms (top: output across C, an integrator giving a nearly triangular ramp) and τ = 20 µs (bottom: output across R, a differentiator giving sharp spikes at each edge). Changing τ moves each between its \"ideal\" limit and a plain filter.",
+    "file": "basics/rc-integrator-differentiator-square-wave.bsc"
+  },
+  {
+    "category": "Basics",
+    "family": "passives",
+    "slug": "capacitor-charge-sharing",
+    "name": "Charge sharing between two capacitors",
+    "description": "C1 = 10 µF charged to 10 V is connected through a switch to an empty C2 = 10 µF at 1 ms. The voltage settles to 5 V on both: charge is conserved but half the stored energy (0.25 mJ) is lost in the switch and resistance, whatever their value.",
+    "file": "basics/capacitor-charge-sharing.bsc"
+  },
+  {
+    "category": "Basics",
+    "family": "passives",
+    "slug": "power-factor-correction-capacitor",
+    "name": "Power factor correction with a parallel capacitor",
+    "description": "A 120 V, 60 Hz inductive load (R = 20 Ω in series with 40 mH) draws 5.5 A at a lagging power factor of about 0.8. Adding a 120 µF capacitor in parallel supplies the reactive current locally, so the current from the source drops to about 4.4 A, in phase with the voltage. Compare I(source) with and without the capacitor (open the switch).",
+    "file": "basics/power-factor-correction-capacitor.bsc"
+  },
+  {
+    "category": "Basics",
+    "family": "passives",
+    "slug": "transformer-impedance-reflection",
+    "name": "Transformer turns ratio and impedance reflection",
+    "description": "A 1:3 step-up transformer (high-inductance, tightly coupled) drives a 900 Ω load from a 10 V, 1 kHz source through 100 Ω: the load voltage is about 3 × 10 V × 900 / (900 + 9·100) ≈ 15 V and the load looks like 900 / 9 = 100 Ω at the primary, so the source and reflected load split the 10 V in half.",
+    "file": "basics/transformer-impedance-reflection.bsc"
+  },
+  {
+    "category": "Basics",
+    "family": "passives",
+    "slug": "wheatstone-bridge-null-detector",
+    "name": "Wheatstone bridge: balanced and unbalanced",
+    "description": "Two bridges on the same 5 V supply, each two dividers whose midpoints feed a detector. Left: all four resistors are 1 kΩ, so the detector reads zero. Right: R4 is 1.2 kΩ, which unbalances the bridge and gives +0.23 V (the output grows almost linearly for small changes, which is why strain gauges and RTDs use a bridge).",
+    "file": "basics/wheatstone-bridge-null-detector.bsc"
+  },
+  {
     "category": "Filters",
     "family": "analog",
     "slug": "rc-low-pass",
@@ -278,6 +326,54 @@
     "name": "Switched-capacitor \"resistor\" low-pass",
     "description": "Two switches (clocked by non-overlapping phases) shuttle C1 = 10 nF between IN and the integrating capacitor, emulating R = 1/(fclk·C1) = 10 kΩ at 10 kHz. With C2 = 100 nF the corner is 1/(2πRC2) ≈ 160 Hz and moves when you change the clock.",
     "file": "filters/switched-capacitor-resistor.bsc"
+  },
+  {
+    "category": "Filters",
+    "family": "analog",
+    "slug": "active-twin-t-notch-60hz",
+    "name": "Active twin-T notch filter, 60 Hz, adjustable Q",
+    "description": "A twin-T network (R = 2.65 kΩ, C = 1 µF, with 2C and R/2 legs) notches 60 Hz; returning the R/2 leg to a fraction k = 0.9 of the buffered output instead of ground raises the Q from 0.25 to 1/(4(1 − k)) = 2.5, making the notch narrow. A 60 Hz hum on a 1 kHz signal is removed while the signal passes undistorted.",
+    "file": "filters/active-twin-t-notch-60hz.bsc"
+  },
+  {
+    "category": "Filters",
+    "family": "analog",
+    "slug": "mfb-high-pass",
+    "name": "Multiple-feedback high-pass, 1 kHz Butterworth",
+    "description": "Inverting second-order high-pass (Deliyannis): three equal 10 nF capacitors (gain −C1/C2 = −1), R2 = 7.5 kΩ to ground and R1 = 33.8 kΩ in the feedback give f0 = 1 kHz, Q = 0.707. A 100 Hz hum on a 3 kHz signal is attenuated by about 40 dB; the output is inverted.",
+    "file": "filters/mfb-high-pass.bsc"
+  },
+  {
+    "category": "Filters",
+    "family": "analog",
+    "slug": "chebyshev-3rd-order-active-low-pass",
+    "name": "Active 3rd-order Chebyshev low-pass, 0.5 dB ripple, 1 kHz",
+    "description": "A unity-gain Sallen-Key stage (f0 = 1.07 kHz, Q = 1.71) followed by a passive RC pole at 626 Hz realise the 3rd-order 0.5 dB Chebyshev response with a ripple edge at 1 kHz: steeper than a Butterworth of the same order, with a small passband ripple and a visible overshoot on a square wave.",
+    "file": "filters/chebyshev-3rd-order-active-low-pass.bsc"
+  },
+  {
+    "category": "Filters",
+    "family": "analog",
+    "slug": "lc-rejector-trap",
+    "name": "Parallel LC rejector (trap) in the signal path",
+    "description": "A parallel L-C tank (10 µH, 2.53 nF) in series with the signal is a high impedance at its 1 MHz resonance and a low one elsewhere, so the 1 MHz interferer is blocked while the 100 kHz signal passes. It is the dual of the series wave trap, which shunts the interferer to ground.",
+    "file": "filters/lc-rejector-trap.bsc"
+  },
+  {
+    "category": "Filters",
+    "family": "analog",
+    "slug": "wien-network-frequency-response",
+    "name": "Wien network: band-pass with 1/3 peak gain and zero phase",
+    "description": "The series R-C feeding a parallel R-C (R = 10 kΩ, C = 16 nF) is the frequency-selective half of a Wien-bridge oscillator: at f = 1/(2πRC) = 1 kHz its gain is exactly 1/3 with zero phase shift, falling on both sides. Three tones show it: 100 Hz and 10 kHz are attenuated much more than 1 kHz.",
+    "file": "filters/wien-network-frequency-response.bsc"
+  },
+  {
+    "category": "Filters",
+    "family": "analog",
+    "slug": "fm-de-emphasis-network",
+    "name": "FM de-emphasis network (75 µs time constant)",
+    "description": "An RC low-pass with τ = 75 µs (75 kΩ and 1 nF) has its corner at 2.1 kHz and rolls off the pre-emphasised treble of an FM broadcast. Tones at 1 kHz, 5 kHz and 15 kHz are attenuated by about 1, 8 and 17 dB respectively.",
+    "file": "filters/fm-de-emphasis-network.bsc"
   },
   {
     "category": "Diode circuits",
@@ -1926,6 +2022,86 @@
     "name": "Quarter-wave stub: a notch at 100 MHz",
     "description": "An open 50 Ω stub with 2.5 ns delay hangs off a 50 Ω path. At 100 MHz it is a quarter wavelength long, so its open end shows up as a short at the junction and the 100 MHz sine almost vanishes there. Run AC (Bode) to see the notches at 100, 300 and 500 MHz. Set V1 to 200 MHz: the stub is then half a wavelength, its open end reappears as an open and the sine passes undisturbed.",
     "file": "transmission-lines/quarter-wave-stub.bsc"
+  },
+  {
+    "category": "Transmission lines",
+    "family": "rf",
+    "slug": "tline-low-impedance-driver-open-end",
+    "name": "Low-impedance driver into an open line: reflection staircase",
+    "description": "A 10 Ω driver sends a 2 V step into a 50 Ω, 5 ns line left open. The far end doubles each arriving wave, the near end re-reflects it with Γ = (10 − 50)/(10 + 50) = −0.67, and the far-end voltage climbs in steps of 10 ns round trips (3.3 V, then back down to 0.74 V, up again...) ringing toward the final 2 V.",
+    "file": "transmission-lines/tline-low-impedance-driver-open-end.bsc"
+  },
+  {
+    "category": "Transmission lines",
+    "family": "rf",
+    "slug": "tline-capacitive-discontinuity-tdr",
+    "name": "TDR of a capacitive discontinuity (shunt C in the line)",
+    "description": "A 50 Ω source launches a 2 ps-edge step onto two 3 ns lines in series with a 10 pF shunt capacitor at the junction (a via or connector pad) and a 50 Ω termination. At the source the dip appears 6 ns after the edge: the capacitance briefly looks like a short, and the dip recovers with the time constant (Z0/2)·C = 0.25 ns.",
+    "file": "transmission-lines/tline-capacitive-discontinuity-tdr.bsc"
+  },
+  {
+    "category": "Transmission lines",
+    "family": "rf",
+    "slug": "tline-inductive-discontinuity-tdr",
+    "name": "TDR of an inductive discontinuity (series L in the line)",
+    "description": "The same two-section line, but with 10 nH in series at the junction (a long via or a bond wire). The TDR trace at the source shows an upward bump 6 ns after the edge: the inductor first looks like an open circuit and then relaxes with time constant L/(2·Z0) = 0.1 ns.",
+    "file": "transmission-lines/tline-inductive-discontinuity-tdr.bsc"
+  },
+  {
+    "category": "Transmission lines",
+    "family": "rf",
+    "slug": "tline-impedance-step-50-to-75",
+    "name": "Impedance step between two lines (50 Ω to 75 Ω)",
+    "description": "A 50 Ω line (3 ns) feeds a 75 Ω line (3 ns) terminated in 75 Ω. At the junction Γ = (75 − 50)/(75 + 50) = +0.2, so the TDR at the source shows a 0.2 V step on the 1 V incident wave 6 ns after the edge, and the load receives 1 + Γ... the transmitted wave T = 1.2 times the incident.",
+    "file": "transmission-lines/tline-impedance-step-50-to-75.bsc"
+  },
+  {
+    "category": "Transmission lines",
+    "family": "rf",
+    "slug": "tline-quarter-wave-transformer",
+    "name": "Quarter-wave transformer: 50 Ω source to 100 Ω load at 100 MHz",
+    "description": "A line with Z0 = √(50 × 100) = 70.7 Ω and delay 2.5 ns (a quarter wavelength at 100 MHz) matches the 100 Ω load to the 50 Ω source: the load receives 1.41 V for a 2 V source (maximum power) and nothing is reflected at the input. At other frequencies the match degrades.",
+    "file": "transmission-lines/tline-quarter-wave-transformer.bsc"
+  },
+  {
+    "category": "Transmission lines",
+    "family": "rf",
+    "slug": "tline-lc-ladder-vs-ideal-delay-line",
+    "name": "Lumped LC delay line versus an ideal transmission line",
+    "description": "Eight LC sections (25 nH and 10 pF each, Z0 = 50 Ω, 0.5 ns per section) imitate a 4 ns line. The ladder (top) and the ideal line (bottom) both delay a 0.2 ns edge and are terminated in 50 Ω, but the ladder's bandwidth is limited: its edge rounds and rings (Gibbs-style) where the ideal line stays sharp.",
+    "file": "transmission-lines/tline-lc-ladder-vs-ideal-delay-line.bsc"
+  },
+  {
+    "category": "Transmission lines",
+    "family": "rf",
+    "slug": "tline-lossy-microstrip-edge-degradation",
+    "name": "Lossy FR4 microstrip: edge degradation over 1.5 m",
+    "description": "A 1.5 m microstrip on FR4 (tan δ = 0.02, 0.2 mm dielectric, 0.35 mm trace, Z0 about 55 Ω, about 9 ns delay) carries a 3.3 V, 0.1 ns edge to a 50 Ω load. Skin-effect and dielectric losses attenuate the high-frequency content, so the far-end step arrives lower (2.1 V creeping slowly toward 2.4 V) than the lossless line below it (2.47 V at once).",
+    "file": "transmission-lines/tline-lossy-microstrip-edge-degradation.bsc"
+  },
+  {
+    "category": "Transmission lines",
+    "family": "rf",
+    "slug": "tline-ac-termination",
+    "name": "AC (RC) termination of a clock line",
+    "description": "A 3.3 V clock on a 50 Ω, 3 ns line is terminated with 50 Ω in series with 470 pF at the far end. The capacitor blocks DC, so no static current flows (unlike a parallel termination to ground), while the edges see 50 Ω and are absorbed without reflection.",
+    "file": "transmission-lines/tline-ac-termination.bsc"
+  },
+  {
+    "category": "Transmission lines",
+    "family": "rf",
+    "slug": "tline-thevenin-termination",
+    "name": "Thevenin (split) termination to 3.3 V and ground",
+    "description": "Two 100 Ω resistors from the far end to 3.3 V and to ground present 50 Ω to the line and bias the idle level at 1.65 V. Edges are absorbed (no ringing at the receiver), at the cost of 33 mA of static current from the 3.3 V rail.",
+    "file": "transmission-lines/tline-thevenin-termination.bsc"
+  },
+  {
+    "category": "Transmission lines",
+    "family": "rf",
+    "slug": "tline-diode-clamp-termination",
+    "name": "Schottky diode clamp termination",
+    "description": "Instead of matching the line, two Schottky diodes at the receiver clamp the far end to the rails: the overshoot of an unterminated line is limited to one diode drop above 3.3 V (and below ground), the ringing dies in a couple of round trips, and no static current flows.",
+    "file": "transmission-lines/tline-diode-clamp-termination.bsc"
   },
   {
     "category": "Batteries and charging",

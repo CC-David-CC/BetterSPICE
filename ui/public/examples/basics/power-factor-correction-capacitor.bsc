@@ -1,0 +1,39 @@
+{
+  "bsc": 1,
+  "name": "Power factor correction with a parallel capacitor",
+  "category": "Basics",
+  "description": "A 120 V, 60 Hz inductive load (R = 20 Ω in series with 40 mH) draws 5.5 A at a lagging power factor of about 0.8. Adding a 120 µF capacitor in parallel supplies the reactive current locally, so the current from the source drops to about 4.4 A, in phase with the voltage. Compare I(source) with and without the capacitor (open the switch).",
+  "sim": {"dt":0.00005,"speed":0.01,"vRange":190,"simulate":{"stop":0.1,"maxStep":0.0001}},
+  "parts": [
+    {"id":"V1","type":"vsin","pins":[[8,17],[8,21]],"p":{"amp":170,"freq":60}},
+    {"id":"GND1","type":"gnd","pins":[[8,21]]},
+    {"id":"RS","type":"res","pins":[[24,2],[28,2]],"p":{"r":0.01}},
+    {"id":"R1","type":"res","pins":[[43,17],[43,21]],"p":{"r":20}},
+    {"id":"L1","type":"ind","pins":[[43,40],[43,44]],"p":{"l":0.04}},
+    {"id":"GND2","type":"gnd","pins":[[43,44]]},
+    {"id":"SW","type":"switch","pins":[[59,2],[63,2]],"p":{"closed":1,"ron":0.001}},
+    {"id":"CP","type":"cap","pins":[[72,20],[72,24]],"p":{"c":0.00012}},
+    {"id":"GND3","type":"gnd","pins":[[72,24]]}
+  ],
+  "wires": [
+    [8,16,8,17], [23,2,24,2], [28,2,29,2], [43,16,43,17], [43,21,43,22], [43,39,43,40],
+    [58,2,59,2], [63,2,64,2], [72,19,72,20]
+  ],
+  "labels": [
+    {"name":"LINE","at":[8,16]},
+    {"name":"LINE","at":[23,2]},
+    {"name":"L1N","at":[29,2]},
+    {"name":"L1N","at":[43,16]},
+    {"name":"M","at":[43,22]},
+    {"name":"M","at":[43,39]},
+    {"name":"L1N","at":[58,2]},
+    {"name":"CN","at":[64,2]},
+    {"name":"CN","at":[72,19]}
+  ],
+  "probes": [
+    {"label":"V line","kind":"v","at":[8,16]},
+    {"label":"I source","kind":"i","part":"RS"},
+    {"label":"I load","kind":"i","part":"R1"},
+    {"label":"I cap","kind":"i","part":"CP"}
+  ]
+}

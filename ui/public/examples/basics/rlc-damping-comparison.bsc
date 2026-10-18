@@ -1,0 +1,52 @@
+{
+  "bsc": 1,
+  "name": "Series RLC step response: overdamped, critical, underdamped",
+  "category": "Basics",
+  "description": "The same 1 mH / 1 µF series circuit (ω0 = 31.6 krad/s, Z0 = 31.6 Ω) with three resistors: 100 Ω (overdamped, slow creep), 63 Ω (critically damped, fastest without overshoot) and 10 Ω (underdamped, rings at about 5 kHz and overshoots toward 1.7 V).",
+  "sim": {"dt":2e-7,"speed":0.00015,"vRange":2,"simulate":{"stop":0.0015,"maxStep":4e-7}},
+  "parts": [
+    {"id":"V1","type":"vpulse","pins":[[8,24],[8,28]],"p":{"v1":0,"v2":1,"delay":0.0001,"width":0.0007,"period":0.0015,"rise":1e-8,"fall":1e-8}},
+    {"id":"GND1","type":"gnd","pins":[[8,28]]},
+    {"id":"R0","type":"res","pins":[[27,10],[31,10]],"p":{"r":100}},
+    {"id":"L0","type":"ind","pins":[[44,10],[48,10]],"p":{"l":0.001}},
+    {"id":"C0","type":"cap","pins":[[60,15],[60,19]],"p":{"c":0.000001}},
+    {"id":"GND2","type":"gnd","pins":[[60,19]]},
+    {"id":"R1","type":"res","pins":[[27,24],[31,24]],"p":{"r":63.2}},
+    {"id":"L1","type":"ind","pins":[[44,24],[48,24]],"p":{"l":0.001}},
+    {"id":"C1","type":"cap","pins":[[60,29],[60,33]],"p":{"c":0.000001}},
+    {"id":"GND3","type":"gnd","pins":[[60,33]]},
+    {"id":"R2","type":"res","pins":[[27,38],[31,38]],"p":{"r":10}},
+    {"id":"L2","type":"ind","pins":[[44,38],[48,38]],"p":{"l":0.001}},
+    {"id":"C2","type":"cap","pins":[[60,43],[60,47]],"p":{"c":0.000001}},
+    {"id":"GND4","type":"gnd","pins":[[60,47]]}
+  ],
+  "wires": [
+    [8,23,8,24], [26,10,27,10], [31,10,32,10], [43,10,44,10], [48,10,49,10], [60,14,60,15],
+    [26,24,27,24], [31,24,32,24], [43,24,44,24], [48,24,49,24], [60,28,60,29], [26,38,27,38],
+    [31,38,32,38], [43,38,44,38], [48,38,49,38], [60,42,60,43]
+  ],
+  "labels": [
+    {"name":"IN","at":[8,23]},
+    {"name":"IN","at":[26,10]},
+    {"name":"A0","at":[32,10]},
+    {"name":"A0","at":[43,10]},
+    {"name":"B0","at":[49,10]},
+    {"name":"B0","at":[60,14]},
+    {"name":"IN","at":[26,24]},
+    {"name":"A1","at":[32,24]},
+    {"name":"A1","at":[43,24]},
+    {"name":"B1","at":[49,24]},
+    {"name":"B1","at":[60,28]},
+    {"name":"IN","at":[26,38]},
+    {"name":"A2","at":[32,38]},
+    {"name":"A2","at":[43,38]},
+    {"name":"B2","at":[49,38]},
+    {"name":"B2","at":[60,42]}
+  ],
+  "probes": [
+    {"label":"V overdamped","kind":"v","at":[49,10]},
+    {"label":"V critdamped","kind":"v","at":[49,24]},
+    {"label":"V underdamped","kind":"v","at":[49,38]},
+    {"label":"V in","kind":"v","at":[8,23]}
+  ]
+}

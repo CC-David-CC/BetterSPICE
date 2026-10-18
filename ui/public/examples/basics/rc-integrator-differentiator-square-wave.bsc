@@ -1,0 +1,35 @@
+{
+  "bsc": 1,
+  "name": "RC integrator and differentiator on a square wave",
+  "category": "Basics",
+  "description": "The same 1 kHz square wave through two RC networks with τ = 5 ms (top: output across C, an integrator giving a nearly triangular ramp) and τ = 20 µs (bottom: output across R, a differentiator giving sharp spikes at each edge). Changing τ moves each between its \"ideal\" limit and a plain filter.",
+  "sim": {"dt":0.000002,"speed":0.0005,"vRange":6,"simulate":{"stop":0.005,"maxStep":0.000004}},
+  "parts": [
+    {"id":"V1","type":"vsquare","pins":[[8,20],[8,24]],"p":{"vlo":-2.5,"vhi":2.5,"freq":1000}},
+    {"id":"GND1","type":"gnd","pins":[[8,24]]},
+    {"id":"R1","type":"res","pins":[[26,1],[30,1]],"p":{"r":50000}},
+    {"id":"C1","type":"cap","pins":[[43,16],[43,20]],"p":{"c":1e-7}},
+    {"id":"GND2","type":"gnd","pins":[[43,20]]},
+    {"id":"C2","type":"cap","pins":[[26,40],[30,40]],"p":{"c":2e-8}},
+    {"id":"R2","type":"res","pins":[[43,55],[43,59]],"p":{"r":1000}},
+    {"id":"GND3","type":"gnd","pins":[[43,59]]}
+  ],
+  "wires": [
+    [8,19,8,20], [25,1,26,1], [30,1,31,1], [43,15,43,16], [25,40,26,40], [30,40,31,40],
+    [43,54,43,55]
+  ],
+  "labels": [
+    {"name":"IN","at":[8,19]},
+    {"name":"IN","at":[25,1]},
+    {"name":"INT","at":[31,1]},
+    {"name":"INT","at":[43,15]},
+    {"name":"IN","at":[25,40]},
+    {"name":"DIF","at":[31,40]},
+    {"name":"DIF","at":[43,54]}
+  ],
+  "probes": [
+    {"label":"V in","kind":"v","at":[8,19]},
+    {"label":"V integrated","kind":"v","at":[31,1]},
+    {"label":"V differentiated","kind":"v","at":[31,40]}
+  ]
+}

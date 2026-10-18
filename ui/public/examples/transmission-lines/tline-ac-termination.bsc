@@ -1,0 +1,39 @@
+{
+  "bsc": 1,
+  "name": "AC (RC) termination of a clock line",
+  "category": "Transmission lines",
+  "description": "A 3.3 V clock on a 50 Ω, 3 ns line is terminated with 50 Ω in series with 470 pF at the far end. The capacitor blocks DC, so no static current flows (unlike a parallel termination to ground), while the edges see 50 Ω and are absorbed without reflection.",
+  "sim": {"dt":2e-11,"speed":1.6666666666666665e-9,"vRange":4,"simulate":{"stop":5e-8,"maxStep":2e-11}},
+  "parts": [
+    {"id":"V1","type":"vpulse","pins":[[8,16],[8,20]],"p":{"v1":0,"v2":3.3,"delay":1e-9,"rise":3e-10,"fall":3e-10,"width":1.2e-8,"period":2.4e-8}},
+    {"id":"GND1","type":"gnd","pins":[[8,20]]},
+    {"id":"RS","type":"res","pins":[[24,4],[28,4]],"p":{"r":10}},
+    {"id":"T1","type":"tline","variant":"ideal","pins":[[44,17],[44,19],[50,17],[50,19]],"p":{"len":1,"z0":50,"td":3e-9}},
+    {"id":"GND2","type":"gnd","pins":[[44,19]]},
+    {"id":"GND3","type":"gnd","pins":[[50,19]]},
+    {"id":"RT","type":"res","pins":[[64,27],[64,31]],"p":{"r":50}},
+    {"id":"CT","type":"cap","pins":[[64,51],[64,55]],"p":{"c":4.7e-10}},
+    {"id":"GND4","type":"gnd","pins":[[64,55]]},
+    {"id":"CIN","type":"cap","pins":[[78,27],[78,31]],"p":{"c":4e-12}},
+    {"id":"GND5","type":"gnd","pins":[[78,31]]}
+  ],
+  "wires": [
+    [8,15,8,16], [23,4,24,4], [28,4,29,4], [43,17,44,17], [50,17,51,17], [64,26,64,27],
+    [64,31,64,32], [64,50,64,51], [78,26,78,27]
+  ],
+  "labels": [
+    {"name":"SRC","at":[8,15]},
+    {"name":"SRC","at":[23,4]},
+    {"name":"NEAR","at":[29,4]},
+    {"name":"NEAR","at":[43,17]},
+    {"name":"FAR","at":[51,17]},
+    {"name":"FAR","at":[64,26]},
+    {"name":"M","at":[64,32]},
+    {"name":"M","at":[64,50]},
+    {"name":"FAR","at":[78,26]}
+  ],
+  "probes": [
+    {"label":"V near","kind":"v","at":[29,4]},
+    {"label":"V far","kind":"v","at":[51,17]}
+  ]
+}
