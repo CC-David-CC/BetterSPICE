@@ -1,14 +1,14 @@
 {
-  "generated": "2026-10-18T10:02:19Z",
+  "generated": "2026-10-18T10:57:18Z",
   "kinds": {
     "comparator": {
       "counts": {
-        "broken": 162,
+        "broken": 161,
         "class:approx": 230,
         "converted": 23,
         "fit": 230,
         "total": 670,
-        "works": 485
+        "works": 486
       },
       "files": [
         "comparator.json"
@@ -82,7 +82,7 @@
     },
     "nmos": {
       "counts": {
-        "broken": 1262,
+        "broken": 1261,
         "class:accurate-only": 2125,
         "class:approx": 29407,
         "class:exact": 52,
@@ -92,7 +92,7 @@
         "exact:pass": 51,
         "fit": 28990,
         "total": 33696,
-        "works": 31664
+        "works": 31665
       },
       "files": [
         "nmos-1.json",
@@ -120,12 +120,12 @@
     },
     "opamp": {
       "counts": {
-        "broken": 1421,
+        "broken": 1418,
         "class:approx": 9097,
-        "converted": 317,
+        "converted": 319,
         "fit": 9097,
         "total": 12977,
-        "works": 11239
+        "works": 11240
       },
       "files": [
         "opamp.json"
@@ -194,12 +194,12 @@
     },
     "regulator": {
       "counts": {
-        "broken": 1012,
+        "broken": 1006,
         "class:approx": 298,
         "converted": 292,
         "fit": 298,
         "total": 3652,
-        "works": 2348
+        "works": 2354
       },
       "files": [
         "regulator.json"
