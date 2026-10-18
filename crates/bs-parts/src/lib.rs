@@ -13,6 +13,8 @@ use std::fmt;
 
 mod templates;
 pub mod quick;
+pub mod symbol;
+pub use symbol::{validate_symbol, SymPin, Symbol};
 pub use quick::{basic_defaults, quick_model, QuickDiag, QuickModel, QUICK_KINDS};
 pub use templates::{template_for_kind, template_names, templates, Curve as TemplateCurve, Field, Template};
 
@@ -254,6 +256,9 @@ pub struct Part {
     pub model: Option<Model>,
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub provenance: Option<Provenance>,
+    /// Custom schematic symbol (docs/SYMBOL_FORMAT.md §7); absent = the device's built-in symbol.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub symbol: Option<Symbol>,
     /// Unknown top-level keys, kept on save.
     #[serde(flatten)]
     pub extra: Map<String, Value>,
@@ -524,6 +529,10 @@ pub fn validate(part: &Part) -> Vec<Issue> {
             }
         }
     }
+    if let Some(sym) = &part.symbol {
+        let pk: Vec<String> = part.package.pins.iter().map(|p| p.number.clone()).collect();
+        out.extend(validate_symbol(sym, "symbol.", if pk.is_empty() { None } else { Some(&pk) }));
+    }
     for (k, _) in part.extra.iter() {
         out.push(Issue::warn(k.as_str(), "unknown top-level key; kept but ignored"));
     }
@@ -601,6 +610,8 @@ pub enum MapError {
     Missing { path: String, why: String },
     /// The part does not validate.
     Invalid(Vec<Issue>),
+    /// A device pin cannot be placed on the part's custom symbol (SYMBOL_FORMAT.md §7).
+    Symbol(String),
 }
 
 impl fmt::Display for MapError {
@@ -609,6 +620,7 @@ impl fmt::Display for MapError {
             MapError::NoLiveDevice { kind } => write!(f,
                 "{} has no live-view device yet; place it with a vendor SPICE model (model.spice) and use Simulate", kind),
             MapError::Missing { path, why } => write!(f, "{}: missing; {}", path, why),
+            MapError::Symbol(m) => write!(f, "{}", m),
             MapError::Invalid(v) => {
                 let msgs: Vec<String> = v.iter().filter(|i| i.is_error()).map(|i| i.message.clone()).collect();
                 write!(f, "part is invalid: {}", msgs.join("; "))
@@ -1013,6 +1025,17 @@ pub fn to_bsc_part(part: &Part) -> Result<BscPart, MapError> {
             });
             if let Some(pp) = found {
                 pin_map.insert(name.clone(), pp.number.clone());
+            }
+        }
+    }
+    // custom symbol: every device pin must reach a symbol pin through its package pin number
+    if let Some(sym) = &part.symbol {
+        for name in names.iter() {
+            let on_sym = pin_map.get(name).is_some_and(|num| sym.pins.iter().any(|sp| sp.number == *num && sp.role.as_deref() != Some("nc")));
+            if !on_sym {
+                return Err(MapError::Symbol(format!(
+                    "symbol: device pin \"{}\" of {}{} is not on the symbol; give a package pin the function \"{}\" or map it in model.live.pins",
+                    name, device, variant.as_deref().map(|v| format!(" ({})", v)).unwrap_or_default(), name)));
             }
         }
     }

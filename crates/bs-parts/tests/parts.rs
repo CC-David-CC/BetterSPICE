@@ -207,3 +207,75 @@ fn mosfet_kp_from_rds_on() {
     assert!((kp - 11.428).abs() < 0.01, "kp {kp}");
     assert_eq!(b.p["bodyDiode"], 1);
 }
+
+// ------------------------------------------------------------------ symbol section (docs/SYMBOL_FORMAT.md)
+
+const SYM: &str = r#""symbol": { "body": [-3, -2, 3, 2], "title": "TEST", "pins": [
+    { "name": "IN", "number": "1", "at": [-5, -1], "side": "l", "role": "power_in" },
+    { "name": "GND", "number": "2", "at": [0, 4], "side": "b", "role": "power_in" },
+    { "name": "OUT", "number": "3", "at": [5, -1], "side": "r", "role": "power_out" } ] },
+  "noise": { "psrr": 65 }"#;
+
+fn ldo_sym(sym: &str) -> String {
+    with(LDO, r#""noise": { "psrr": 65 }"#, sym)
+}
+
+#[test]
+fn symbol_valid_and_maps() {
+    let src = ldo_sym(SYM);
+    let (p, w) = load_with_warnings(&src).unwrap();
+    assert!(w.is_empty(), "{:?}", w);
+    let s = p.symbol.as_ref().unwrap();
+    assert_eq!(s.pins.len(), 3);
+    assert_eq!(s.pins[2].at, vec![5.0, -1.0]);
+    let b = to_bsc_part(&p).unwrap();
+    assert_eq!(b.device, "reg");
+    // round trip keeps the section
+    let back = serde_json::to_string(&p).unwrap();
+    assert!(back.contains("\"symbol\""));
+}
+
+#[test]
+fn symbol_missing_pins() {
+    let e = errors(&ldo_sym(r#""symbol": { "body": [-3, -2, 3, 2] }, "noise": { "psrr": 65 }"#));
+    assert_eq!(e, vec!["symbol.pins: missing; a symbol needs at least one pin"]);
+}
+
+#[test]
+fn symbol_duplicate_number_and_off_grid() {
+    let src = ldo_sym(&SYM.replace(r#""number": "2", "at": [0, 4]"#, r#""number": "1", "at": [0.5, 4]"#));
+    let e = errors(&src);
+    assert!(e.contains(&"symbol.pins[1] \"GND\".number: duplicate pin number \"1\" (also pins[0])".to_string()), "{:?}", e);
+    assert!(e.contains(&"symbol.pins[1] \"GND\".at: [0.5, 4] is off the 20 px grid; pin positions must be whole grid units".to_string()), "{:?}", e);
+}
+
+#[test]
+fn symbol_exact_messages() {
+    let src = ldo_sym(&SYM
+        .replace(r#""number": "3", "at": [5, -1], "side": "r""#, r#""number": "9", "at": [-5, -1], "side": "r""#)
+        .replace(r#""body": [-3, -2, 3, 2]"#, r#""id": "LM 5116", "body": [-3, -2, 3, 2], "graphics": [{ "kind": "rect", "at": [0, 0], "to": [1, 1], "fill": "solid" }, { "kind": "ellipse" }]"#));
+    let e = errors(&src);
+    for want in [
+        "symbol.id: \"LM 5116\" is not a valid symbol id; use lowercase letters, digits, \".\", \"_\" and \"-\" (e.g. \"lm5116\")",
+        "symbol.pins[2] \"OUT\".number: \"9\" is not a package pin; package pins are 1, 2, 3",
+        "symbol.pins[2] \"OUT\".at: [-5, -1] is already used by pins[0]; two pins cannot share a point",
+        "symbol.pins[2] \"OUT\".at: [-5, -1] is not on the right side of the body [-3,-2,3,2]; a right pin needs x ≥ 3 and -2 ≤ y ≤ 2",
+        "symbol.graphics[0].fill: \"solid\" is not allowed; symbols are outline only (fill \"none\")",
+        "symbol.graphics[1].kind: \"ellipse\" is not a graphic kind; use line, polyline, rect, circle, arc or text",
+    ] {
+        assert!(e.contains(&want.to_string()), "missing {want}\n got {:?}", e);
+    }
+    let e = errors(&ldo_sym(&SYM.replace(r#""body": [-3, -2, 3, 2]"#, r#""body": [2, 0, 1, 3]"#)));
+    assert!(e.contains(&"symbol.body: expected [x0, y0, x1, y1] in grid units with x1 > x0 and y1 > y0, got [2, 0, 1, 3]".to_string()), "{:?}", e);
+}
+
+#[test]
+fn symbol_device_pin_not_on_symbol() {
+    // GND (package pin 2) missing from the symbol
+    let src = ldo_sym(&SYM.replace(r#"
+    { "name": "GND", "number": "2", "at": [0, 4], "side": "b", "role": "power_in" },"#, ""));
+    let p = load(&src).unwrap();
+    let e = to_bsc_part(&p).unwrap_err().to_string();
+    assert!(e.starts_with("symbol: device pin \"gnd\" of reg"), "{e}");
+    assert!(e.ends_with("is not on the symbol; give a package pin the function \"gnd\" or map it in model.live.pins"), "{e}");
+}
