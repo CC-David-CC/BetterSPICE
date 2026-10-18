@@ -1,0 +1,211 @@
+{
+ "bsc": 1,
+ "name": "Quasi-saturation large signal",
+ "category": "Verification",
+ "description": "Kull card (QCO 0: ngspice-47 stops on the charge step its QCO term has where VRCI changes sign) driven into and out of saturation by a 100 kHz sine through 2.2 kOhm, 100 Ohm load to 10 V. (No AC: in quasi-saturation ngspice-47's small-signal Irci terms differ from the exact derivatives by up to 0.6 dB.)",
+ "parts": [
+  {
+   "id": "GND",
+   "type": "gnd",
+   "pins": [
+    [
+     4,
+     0
+    ]
+   ]
+  },
+  {
+   "id": "VCC",
+   "type": "vdc",
+   "pins": [
+    [
+     2,
+     0
+    ],
+    [
+     4,
+     0
+    ]
+   ],
+   "p": {
+    "v": 10
+   }
+  },
+  {
+   "id": "V1",
+   "type": "vsin",
+   "pins": [
+    [
+     6,
+     0
+    ],
+    [
+     8,
+     0
+    ]
+   ],
+   "p": {
+    "amp": 2.5,
+    "freq": 100000.0,
+    "offset": 2.5,
+    "phase": 90
+   }
+  },
+  {
+   "id": "RB",
+   "type": "res",
+   "pins": [
+    [
+     10,
+     0
+    ],
+    [
+     12,
+     0
+    ]
+   ],
+   "p": {
+    "r": 2200
+   }
+  },
+  {
+   "id": "RL",
+   "type": "res",
+   "pins": [
+    [
+     14,
+     0
+    ],
+    [
+     16,
+     0
+    ]
+   ],
+   "p": {
+    "r": 100
+   }
+  },
+  {
+   "id": "Q1",
+   "type": "npn",
+   "pins": [
+    [
+     18,
+     0
+    ],
+    [
+     20,
+     0
+    ],
+    [
+     22,
+     0
+    ]
+   ],
+   "p": {
+    "is": 1e-14,
+    "vaf": 100,
+    "bf": 300,
+    "ikf": 0.4,
+    "xtb": 1.5,
+    "br": 4,
+    "cjc": 4e-12,
+    "cje": 8e-12,
+    "rb": 20,
+    "rc": 0.1,
+    "re": 0.1,
+    "tr": 2.5e-07,
+    "tf": 3.5e-10,
+    "itf": 1,
+    "vtf": 2,
+    "xtf": 3,
+    "rco": 20,
+    "vo": 3,
+    "gamma": 1e-10,
+    "qco": 0,
+    "quasimod": 1,
+    "temp": 70
+   }
+  }
+ ],
+ "wires": [],
+ "labels": [
+  {
+   "name": "VCC",
+   "at": [
+    2,
+    0
+   ]
+  },
+  {
+   "name": "0",
+   "at": [
+    4,
+    0
+   ]
+  },
+  {
+   "name": "IN",
+   "at": [
+    6,
+    0
+   ]
+  },
+  {
+   "name": "0",
+   "at": [
+    8,
+    0
+   ]
+  },
+  {
+   "name": "IN",
+   "at": [
+    10,
+    0
+   ]
+  },
+  {
+   "name": "B",
+   "at": [
+    12,
+    0
+   ]
+  },
+  {
+   "name": "VCC",
+   "at": [
+    14,
+    0
+   ]
+  },
+  {
+   "name": "C",
+   "at": [
+    16,
+    0
+   ]
+  },
+  {
+   "name": "C",
+   "at": [
+    18,
+    0
+   ]
+  },
+  {
+   "name": "B",
+   "at": [
+    20,
+    0
+   ]
+  },
+  {
+   "name": "0",
+   "at": [
+    22,
+    0
+   ]
+  }
+ ]
+}

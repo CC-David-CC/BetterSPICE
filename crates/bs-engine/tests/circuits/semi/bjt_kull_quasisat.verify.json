@@ -1,0 +1,15 @@
+{
+ "note": "KULL card with Kull quasi-saturation (RCO/VO/GAMMA/QCO): output characteristic at fixed base current.",
+ "analyses": [
+  {
+   "type": "op"
+  },
+  {
+   "type": "dc",
+   "source": "VC",
+   "start": -0.5,
+   "stop": 10,
+   "step": 0.05
+  }
+ ]
+}

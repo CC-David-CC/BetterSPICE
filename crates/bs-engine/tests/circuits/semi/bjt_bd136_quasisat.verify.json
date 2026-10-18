@@ -1,0 +1,15 @@
+{
+ "note": "BD136 card with Kull quasi-saturation (RCO/VO/GAMMA/QCO): output characteristic at fixed base current.",
+ "analyses": [
+  {
+   "type": "op"
+  },
+  {
+   "type": "dc",
+   "source": "VC",
+   "start": -10,
+   "stop": 0.5,
+   "step": 0.05
+  }
+ ]
+}
