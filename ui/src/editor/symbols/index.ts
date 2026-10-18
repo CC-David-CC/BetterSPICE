@@ -198,3 +198,20 @@ export function registerDocSymbols(d: any) {
   if (s && typeof s === 'object' && !Array.isArray(s)) for (const [id, sym] of Object.entries(s)) if (sym && typeof sym === 'object') _reg({ ...(sym as any), id: (sym as any).id || id }, false);
   for (const sh of d?.sheets || []) if (sh?.doc) registerDocSymbols(sh.doc);
 }
+
+/** SVG markup of a custom symbol (library tiles, the symbol editor previews); same drawing as on the canvas. */
+export function symbolDocSvg(sym: import('./usersym').SymbolDoc, opts: { width?: number; height?: number; strokeScale?: number } = {}): string {
+  const { userSymDef: mk, symLayout: lay } = _us;
+  const map = { main: sym.pins.map((_, i) => i).filter(i => sym.pins[i].role !== 'nc'), aux: [] as [number, number][] };
+  const def = mk(sym, map);
+  const s: SymState = { type: 'subckt', p: {}, len: 0, pins: map.main.map(i => [sym.pins[i].at[0] * 20, sym.pins[i].at[1] * 20] as Pt) };
+  const pen = new SvgPen(opts.strokeScale ?? 0.7);
+  drawSymbol(pen, def, s);
+  const bb = lay(sym).bbox;
+  let x0 = bb[0], y0 = bb[1], x1 = bb[2], y1 = bb[3];
+  for (const p of sym.pins) { x0 = Math.min(x0, p.at[0] * 20); y0 = Math.min(y0, p.at[1] * 20); x1 = Math.max(x1, p.at[0] * 20); y1 = Math.max(y1, p.at[1] * 20); }
+  const pad = 3; x0 -= pad; y0 -= pad; x1 += pad; y1 += pad;
+  const size = (opts.width ? ` width="${opts.width}"` : '') + (opts.height ? ` height="${opts.height}"` : '');
+  return `<svg xmlns="http://www.w3.org/2000/svg" viewBox="${x0} ${y0} ${x1 - x0} ${y1 - y0}"${size} fill="none" stroke="currentColor" stroke-linecap="square" stroke-linejoin="miter" aria-hidden="true">${pen.out.join('')}</svg>`;
+}
+import * as _us from './usersym';
