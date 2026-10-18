@@ -7,7 +7,7 @@ export function Diagnostics() {
   const [sel, setSel] = useState(-1);
   const list = diags.value;
   if (!list.length) return <div class="empty pad">No problems. The circuit passed every pre-solve check.</div>;
-  const pick = (d: Diag, i: number) => { setSel(i); editor.highlight(d.parts, d.at); if (d.parts.length) selection.value = [d.parts[0]]; };
+  const pick = (d: Diag, i: number) => { setSel(i); editor.highlight(d.parts, d.at); if (d.parts.length) { selection.value = [d.parts[0]]; editor.focus(d.parts); } };
   return (
     <div class="diag-list" role="list">
       {list.map((d, i) => (

@@ -7,6 +7,8 @@ import type { BscDoc, BscPart, Diag as EDiag } from '@/engine/types';
 import { logActivity, docTitle, docSaved, highlight as uiHighlight, activeTool, type Author } from '@/state/ui';
 import type { AnalysisKind, AnalysisResult, Params } from '@/panels/analysis/types';
 import { synthesize } from '@/panels/analysis/synthetic';
+import { engineTran, engineOp, engineStep, engineFft } from '@/panels/analysis/engineRun';
+import { parseEng } from './format';
 
 // ---------- document ----------
 export type Part = BscPart;
@@ -159,7 +161,19 @@ export const editor = {
 effect(() => { activeTool.value = C.tool.value.kind; });
 
 // ---------- analyses (Simulate button; real call goes through Tauri / WASM, AG2) ----------
-export async function runAnalysis(kind: AnalysisKind, params: Params): Promise<AnalysisResult> {
+export async function runAnalysis(kind: AnalysisKind, params: Params, tran: Params = params): Promise<AnalysisResult> {
   await new Promise(r => setTimeout(r, 0));
-  return synthesize(kind, params);
+  const d = C.doc.peek();
+  const n = (s: string | undefined, def: number) => { const v = parseEng(s ?? ''); return isFinite(v) ? v : def; };
+  switch (kind) {
+    case 'tran': {
+      const t0 = performance.now();
+      const r = await engineTran(d, n(params.stop, 0.2), n(params.maxStep, 1e-6), n(params.start, 0));
+      return { kind, waves: { t: r.t, xUnit: 's', series: r.series }, elapsedMs: performance.now() - t0 };
+    }
+    case 'op': return engineOp(d);
+    case 'step': return engineStep(d, params, tran);
+    case 'fft': return engineFft(d, params, tran);
+    default: return { ...synthesize(kind, params), synthetic: true } as AnalysisResult;
+  }
 }

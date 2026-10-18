@@ -1,7 +1,7 @@
 // Activity panel: every edit and run with author (user / ai:<name>), time and summary. Click highlights parts.
 import { useEffect, useRef } from 'preact/hooks';
-import { activity, highlight } from '@/state/ui';
-import { selection } from '@/shell/adapters';
+import { activity } from '@/state/ui';
+import { selection, editor } from '@/shell/adapters';
 
 const fmt = (t: number) => new Date(t).toLocaleTimeString('en-GB', { hour12: false });
 
@@ -15,7 +15,7 @@ export function Activity() {
       {list.map(e => {
         const ai = e.author.startsWith('ai:');
         return (
-          <button key={e.id} class="act-row" onClick={() => { highlight.value = { parts: e.partIds, points: [] }; if (e.partIds.length) selection.value = e.partIds.slice(0, 1); }}>
+          <button key={e.id} class="act-row" onClick={() => { editor.highlight(e.partIds); if (e.partIds.length) { selection.value = e.partIds.slice(0, 1); editor.focus(e.partIds); } }}>
             <span class="atime">{fmt(e.time)}</span>
             <span class={'awho' + (ai ? ' ai' : '')}>{ai ? e.author.slice(3) : 'you'}</span>
             <span class="asum">{e.summary}</span>

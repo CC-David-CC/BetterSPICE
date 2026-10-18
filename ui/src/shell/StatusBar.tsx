@@ -13,7 +13,7 @@ export function StatusBar() {
       <span>Accurate <b>ngspice 47 ready</b></span>
       <span>Step <b>{eng(dt.value, 's')}</b></span><span>Cost <b>{usPerStep.value ? usPerStep.value.toFixed(1) + ' µs/step' : '–'}</b></span>
       <span>Nodes <b>{nodeCount.value}</b></span>
-      <span>Render <b>{fps.value} fps</b></span>
+      <span>Render <b>{fps.value ? `${fps.value} fps` : '–'}</b></span>
       <button class="diag" title="Show diagnostics (Alt+4)" onClick={() => runCommand('view.diagnostics')}>
         Diagnostics
         {errs.value > 0 && <span class="count" aria-label={`${errs.value} errors`}>{errs.value}</span>}

@@ -8,9 +8,10 @@ export interface Waves { t: Float32Array | Float64Array | number[]; xUnit?: stri
 export interface BodeResult { f: Float64Array; series: { name: string; magDb: Float64Array; phaseDeg: Float64Array }[] }
 export interface OpResult { rows: { name: string; value: number; unit: string }[] }
 
-export type AnalysisResult =
+export type AnalysisResult = (
   | { kind: 'tran' | 'dc' | 'step' | 'fft'; waves: Waves; elapsedMs: number }
   | { kind: 'ac'; bode: BodeResult; elapsedMs: number }
-  | { kind: 'op'; op: OpResult; elapsedMs: number };
+  | { kind: 'op'; op: OpResult; elapsedMs: number }
+) & { /** produced by the preview generator, not the engine */ synthetic?: boolean };
 
 export type Params = Record<string, string>;

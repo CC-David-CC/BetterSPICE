@@ -5,7 +5,8 @@ import '@/styles/shell.css';
 import '@/styles/panels.css';
 import { viewMode, dialog, theme, voltageColours, toast, openMenu } from '@/state/ui';
 import { installHotkeys } from './commands';
-import { hotkeysEnabled } from '@/editor';
+import { hotkeysEnabled, uiRequest } from '@/editor';
+import { openCats } from '@/panels/library/Library';
 import { registerCoreCommands } from './coreCommands';
 import { MenuBar } from './MenuBar';
 import { Toolbar } from './Toolbar';
@@ -52,6 +53,12 @@ export function App() {
     const mn = q.get('menu'); if (mn) openMenu.value = mn;
     return installHotkeys(() => dialog.value !== null || openMenu.value !== null);
   }, []);
+  // requests from the editor: double-click a part -> inspector; place a power block -> library section
+  useEffect(() => uiRequest.subscribe(r => {
+    if (!r) return;
+    if (r.kind === 'edit') requestAnimationFrame(() => document.querySelector<HTMLElement>('.insp-fields input, .insp-fields select')?.focus());
+    if (r.kind === 'power-blocks') { const s = new Set(openCats.value); s.add('power'); openCats.value = s; }
+  }), []);
   useEffect(() => { hotkeysEnabled.value = dialog.value === null && openMenu.value === null; }, [dialog.value, openMenu.value]);
   useEffect(() => {
     document.documentElement.dataset.ground = theme.value;
