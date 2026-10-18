@@ -117,6 +117,8 @@ pub struct DenseLu<T: Scalar> {
     perm: Vec<usize>,
     didx: Vec<usize>,
     work: Vec<T>,
+    /// per entry: |assembled value| + sum of |l u| subtracted from it: the singularity reference
+    mag: Vec<f64>,
 }
 
 impl<T: Scalar> DenseLu<T> {
@@ -126,7 +128,7 @@ impl<T: Scalar> DenseLu<T> {
             .iter()
             .map(|&(r, c)| if r == 0 || c == 0 { usize::MAX } else { (r - 1) * n + (c - 1) })
             .collect();
-        DenseLu { n, a: vec![T::zero(); n * n], perm: (0..n).collect(), didx, work: vec![T::zero(); n] }
+        DenseLu { n, a: vec![T::zero(); n * n], perm: (0..n).collect(), didx, work: vec![T::zero(); n], mag: vec![0.0; n * n] }
     }
     fn factor(&mut self, vals: &[T]) -> Result<(), Singular> {
         let n = self.n;
@@ -140,7 +142,13 @@ impl<T: Scalar> DenseLu<T> {
         for (i, p) in self.perm.iter_mut().enumerate() {
             *p = i;
         }
-        // column scaling reference for the singularity test
+        // singularity test: a pivot below 1e-14 of the magnitudes that formed it is the round-off of a
+        // cancelled row (an exact zero in exact arithmetic), not a value. Measured against what was
+        // subtracted, not against the row's largest entry: a gain row [1, -1, -1e14] has a true pivot 1
+        let mag = &mut self.mag;
+        for (m, v) in mag.iter_mut().zip(a.iter()) {
+            *m = v.mag();
+        }
         for k in 0..n {
             let mut piv = k;
             let mut max = a[k * n + k].mag();
@@ -151,12 +159,13 @@ impl<T: Scalar> DenseLu<T> {
                     piv = r;
                 }
             }
-            if max == 0.0 || !max.is_finite() {
+            if max == 0.0 || !max.is_finite() || max < 1e-14 * mag[piv * n + k] {
                 return Err(Singular { col: k + 1 });
             }
             if piv != k {
                 for c in 0..n {
                     a.swap(k * n + c, piv * n + c);
+                    mag.swap(k * n + c, piv * n + c);
                 }
                 self.perm.swap(k, piv);
             }
@@ -166,9 +175,11 @@ impl<T: Scalar> DenseLu<T> {
                 if f != T::zero() {
                     let f = f / d;
                     a[r * n + k] = f;
+                    let fm = f.mag();
                     for c in k + 1..n {
                         let u = a[k * n + c];
                         a[r * n + c] -= f * u;
+                        mag[r * n + c] += fm * u.mag();
                     }
                 }
             }
@@ -443,14 +454,13 @@ impl<T: Scalar> SparseLu<T> {
         }
         for i in 0..n {
             let (a, b, d) = (rowptr[i], rowptr[i + 1], diag[i]);
-            let mut rm = 0.0f64;
             for (&c, &v) in cols[a..b].iter().zip(&lu[a..b]) {
                 w[c] = v;
-                let m = v.mag();
-                if m > rm {
-                    rm = m;
-                }
             }
+            // singularity reference: |assembled pivot| + sum of |l u| subtracted from it. A pivot below
+            // 1e-14 of that is the round-off of a cancelled row (an island the LU cannot see). The row's
+            // largest entry is no reference: a gain row [1, -1, -1e15] has a true pivot 1
+            let mut pm = w[i].mag();
             for &k in &cols[a..d] {
                 let l = w[k] / lu[diag[k]];
                 w[k] = l;
@@ -459,6 +469,9 @@ impl<T: Scalar> SparseLu<T> {
                     for (&j, &u) in cols[ks..ke].iter().zip(&lu[ks..ke]) {
                         w[j] -= l * u;
                     }
+                    if let Ok(p) = cols[ks..ke].binary_search(&i) {
+                        pm += l.mag() * lu[ks + p].mag();
+                    }
                 }
             }
             for (&c, x) in cols[a..b].iter().zip(lu[a..b].iter_mut()) {
@@ -466,7 +479,7 @@ impl<T: Scalar> SparseLu<T> {
                 w[c] = T::zero();
             }
             let pv = lu[d].mag();
-            if pv == 0.0 || !pv.is_finite() || pv < 1e-14 * rm {
+            if pv == 0.0 || !pv.is_finite() || pv < 1e-14 * pm {
                 return Err(i);
             }
         }
@@ -610,5 +623,25 @@ mod tests {
         assert!(lu.factor(&v).is_err());
         let mut lu: Lu<f64> = Lu::new_dense(2, &p);
         assert!(lu.factor(&v).is_err());
+        // round-off leaves 1.1e-16 instead of an exact zero pivot: both solvers call it singular
+        let a: [&[f64]; 2] = [&[0.1, 0.3], &[0.3, 0.9]];
+        let (p, v) = build(&a);
+        let mut lu: Lu<f64> = Lu::new_sparse(2, &p);
+        assert!(lu.factor(&v).is_err());
+        let mut lu: Lu<f64> = Lu::new_dense(2, &p);
+        assert!(lu.factor(&v).is_err(), "dense must apply the same 1e-14 cancellation rule as sparse");
+        // a true pivot of 1 in a row with a 1e15 gain entry (op-amp macromodel) is not singular
+        // (the row-max rule called the open-loop AC bench of a one-pole op-amp singular at 17.8 kHz)
+        let a: [&[f64]; 3] = [&[1.0, 0.0, -1e15], &[0.0, 1.0, 1.0], &[1e-3, 0.0, 1.0]];
+        let (p, v) = build(&a);
+        let mut lu: Lu<f64> = Lu::new_dense(3, &p);
+        assert!(lu.factor(&v).is_ok());
+        let mut lu: Lu<f64> = Lu::new_sparse(3, &p);
+        assert!(lu.factor(&v).is_ok(), "sparse: a large entry in the row does not make a unit pivot round-off");
+        // a small but well-scaled matrix is not singular
+        let a: [&[f64]; 2] = [&[1e-20, 0.0], &[0.0, 1e-20]];
+        let (p, v) = build(&a);
+        let mut lu: Lu<f64> = Lu::new_dense(2, &p);
+        assert!(lu.factor(&v).is_ok());
     }
 }

@@ -391,7 +391,10 @@ pub fn dc_sweep_with(c: &Circuit, source: &str, start: f64, stop: f64, step: f64
         if !e.devs[si].set_dc(v) {
             return Err(vec![Diag::error(codes::E_PARAM, format!("{source} cannot be swept."), "Pick an independent source.").with_parts([source.to_string()])]);
         }
-        e.op_from(k > 0).map_err(|mut d| {
+        // the first point is a full operating point: with op()'s gmin-shunt retry for an island the
+        // LU calls singular (the shunt then stays for the rest of the sweep)
+        let r = if k == 0 { e.op() } else { e.op_from(true) };
+        r.map_err(|mut d| {
             d.message = format!("{} (sweep {} = {})", d.message.trim_end_matches('.'), source, v);
             vec![d]
         })?;

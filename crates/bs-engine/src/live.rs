@@ -219,24 +219,32 @@ impl Live {
             )
             .with_parts([part.to_string()]));
         }
-        let mut c = self.circuit.clone();
-        c.parts[pi].p.insert(key.to_string(), serde_json::json!(value));
-        if let Some(fp) = c.file.parts.get_mut(pi) {
-            fp.p.insert(key.to_string(), serde_json::json!(value));
-        }
+        // a slider sends this many times a second: touch the one part, not a copy of the circuit
+        let mut np = self.circuit.parts[pi].clone();
+        np.p.insert(key.to_string(), serde_json::json!(value));
         let mut ds = Vec::new();
-        crate::params::check_part(&c.parts[pi], &mut ds);
+        crate::params::check_part(&np, &mut ds);
         if let Some(d) = ds.into_iter().find(|d| d.is_error()) {
             return Err(d);
         }
-        match self.eng.devs[pi].update(&c.parts[pi]) {
+        match self.eng.devs[pi].update(&np) {
             Ok(true) => {
-                self.eng.refresh_part_refs(&c);
-                self.circuit = c;
+                self.eng.refresh_part_ref(pi, &np);
+                self.circuit.parts[pi] = np;
+                if let Some(fp) = self.circuit.file.parts.get_mut(pi) {
+                    fp.p.insert(key.to_string(), serde_json::json!(value));
+                }
                 self.eng.reset_order();
                 Ok(())
             }
-            Ok(false) => self.edit(&c).map_err(|mut v| v.remove(0)),
+            Ok(false) => {
+                let mut c = self.circuit.clone();
+                c.parts[pi] = np;
+                if let Some(fp) = c.file.parts.get_mut(pi) {
+                    fp.p.insert(key.to_string(), serde_json::json!(value));
+                }
+                self.edit(&c).map_err(|mut v| v.remove(0))
+            }
             Err(d) => Err(d),
         }
     }
