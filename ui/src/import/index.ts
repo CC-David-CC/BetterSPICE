@@ -1,0 +1,97 @@
+// In-app import (AG8): KiCad (.kicad_sch, .kicad_pro project .zip) and EasyEDA Pro (.epro, .epro2, .eprj) -> .bsc.
+// The converter is crates/bs-import: in the desktop app through the Tauri command `import_file`
+// (src-tauri/src/import.rs, native, finds sub-sheets next to the file when a path is known), in a plain browser
+// through the WASM export `importFile(bytes, name, options)` of crates/bs-wasm. Both return the same JSON.
+//
+// importFile(file: File | { name, bytes, path? }, options?) -> { doc, name, report, diags }
+//   doc     .bsc object (hierarchical sheets embedded; `flat: true` gives one flat document)
+//   report  { summary, matched: [{ref, symbol, type, variant, model?, confidence, pinmap, rule}],
+//             unmatched: [{ref, symbol, reason}], warnings: Diag[], nets: {...}, addedSupplies: [...] }
+// Throws an Error whose message names the file and what to do; `.diags` holds the importer's Diag[].
+import { isDesktop } from '../agent/desktop';
+import { loadWasmModule, wasmAvailable } from '../engine/wasm';
+
+export interface ImportOptions {
+  /** one flat document instead of embedded sheets (default false) */
+  flat?: boolean;
+  /** add DC sources for rails named like a voltage that nothing drives (default true) */
+  addSupplies?: boolean;
+}
+
+export interface ImportSource { name: string; bytes: Uint8Array | ArrayBuffer | number[]; path?: string }
+
+export interface ImportResult {
+  doc: any;
+  name: string;
+  report: {
+    summary?: string;
+    matched?: any[];
+    unmatched?: any[];
+    warnings?: any[];
+    [k: string]: unknown;
+  };
+  diags: any[];
+}
+
+/** File types the importer reads (for <input accept> / dialogs). */
+export const IMPORT_ACCEPT = '.kicad_sch,.kicad_pro,.zip,.epro,.epro2,.eprj';
+
+function fail(name: string, message: string, diags: any[] = []): Error {
+  const e = new Error(message.startsWith(name) ? message : `${name}: ${message}`);
+  (e as any).diags = diags;
+  return e;
+}
+
+async function bytesOf(src: File | ImportSource): Promise<Uint8Array> {
+  if (typeof File !== 'undefined' && src instanceof File) return new Uint8Array(await src.arrayBuffer());
+  const b = (src as ImportSource).bytes;
+  if (b instanceof Uint8Array) return b;
+  if (b instanceof ArrayBuffer) return new Uint8Array(b);
+  return Uint8Array.from(b as number[]);
+}
+
+function stem(name: string): string {
+  const base = name.split(/[\\/]/).pop() || name;
+  return base.replace(/\.[^.]+$/, '');
+}
+
+function diagsOf(e: any): any[] {
+  if (Array.isArray(e)) return e;
+  if (e && Array.isArray(e.diags)) return e.diags;
+  return [];
+}
+
+function messageOf(e: any, d: any[]): string {
+  if (d.length) return d.map(x => `${x.message}${x.fix ? ' ' + x.fix : ''}`).join(' ');
+  return e instanceof Error ? e.message : String(e);
+}
+
+export async function importFile(src: File | ImportSource, options: ImportOptions = {}): Promise<ImportResult> {
+  const name = (src as any).name || 'schematic';
+  const path: string | undefined = (src as any).path;
+  let raw: any;
+  if (isDesktop()) {
+    const { invoke } = await import('@tauri-apps/api/core');
+    try {
+      raw = path ? await invoke('import_file', { path, options }) : await invoke('import_file', { name, bytes: Array.from(await bytesOf(src)), options });
+    } catch (e) {
+      const d = diagsOf(e);
+      throw fail(name, messageOf(e, d), d);
+    }
+  } else {
+    if (!wasmAvailable()) throw fail(name, 'the importer needs the WebAssembly engine, which is not built in this page. Run scripts/build-wasm (or npm run dev, which builds it).');
+    const m = await loadWasmModule();
+    if (typeof m.importFile !== 'function') throw fail(name, 'this WebAssembly build has no importFile; rebuild it with scripts/build-wasm.');
+    const bytes = await bytesOf(src);
+    try {
+      raw = m.importFile(bytes, name, JSON.stringify(options));
+    } catch (e) {
+      const d = diagsOf(e);
+      throw fail(name, messageOf(e, d), d);
+    }
+  }
+  if (!raw || typeof raw !== 'object' || !raw.doc) throw fail(name, 'the importer returned no circuit.');
+  return { doc: raw.doc, name: raw.doc?.name || stem(name), report: raw.report || {}, diags: raw.diags || [] };
+}
+
+export default importFile;

@@ -82,14 +82,8 @@ fn flatten(b: &Built) -> Flat {
                     f.uf.union(i, gnd);
                 }
             }
-            if p.ty == "net_tie" {
-                // pass-through: the netlister merges all pins
-                let first = f.pt(si, p.pins[0]);
-                for &q in &p.pins[1..] {
-                    let i = f.pt(si, q);
-                    f.uf.union(first, i);
-                }
-            }
+            // net ties join their nets in the simulation on purpose; the check compares against the
+            // source netlist, where they stay separate nets, so they are not merged here
         }
         for (n, q) in &d.labels {
             let i = f.pt(si, *q);
@@ -223,6 +217,30 @@ pub fn check_and_repair(b: &mut Built, nl: &Netlist) -> (CheckResult, Vec<Diag>)
             for (r, set) in &by_root {
                 if set.len() > 1 {
                     res.merged += 1;
+                    if std::env::var("BSI_DBG3").is_ok() {
+                        // which emitted items carry each source net in this merged root
+                        for (si, d) in b.docs.iter().enumerate() {
+                            for (pi, p) in d.parts.iter().enumerate() {
+                                for (k, q) in p.pins.iter().enumerate() {
+                                    let i = *f.pts.get(&(si, *q)).unwrap();
+                                    if f.uf.find(i) == *r {
+                                        eprintln!("  merged root: s{si} part {} pin {k} at {:?} net {}", p.id, q, if p.nets[k] < nl.nets.len() { nl.nets[p.nets[k]].name.clone() } else { format!("{}", p.nets[k]) });
+                                    }
+                                }
+                            }
+                            let _ = pi_dummy();
+                            for w in &d.wires {
+                                let i = *f.pts.get(&(si, (w[0], w[1]))).unwrap();
+                                if f.uf.find(i) == *r {
+                                    let na = d.occ.get(&(w[0], w[1])).map(|&n| nl.nets[n].name.clone());
+                                    let nb = d.occ.get(&(w[2], w[3])).map(|&n| nl.nets[n].name.clone());
+                                    if na.is_some() && nb.is_some() && na != nb {
+                                        eprintln!("  BRIDGING wire s{si} {:?} ({:?} -> {:?})", w, na, nb);
+                                    }
+                                }
+                            }
+                        }
+                    }
                     let names: Vec<String> = set.iter().map(|&c| if c == GROUND { "ground".to_string() } else { nl.nets[c].name.clone() }).collect();
                     let sample: Vec<String> = pins
                         .iter()
@@ -261,3 +279,5 @@ pub fn check_and_repair(b: &mut Built, nl: &Netlist) -> (CheckResult, Vec<Diag>)
     }
     (res, diags)
 }
+
+fn pi_dummy() {}
