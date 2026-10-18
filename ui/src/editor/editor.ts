@@ -871,6 +871,13 @@ export class Editor {
     on(c, 'dblclick', e => this.onDbl(e, pos(e)));
     on(c, 'wheel', e => {
       e.preventDefault();
+      // trackpad two-finger scroll pans; mouse wheel and pinch (ctrlKey) zoom around the cursor
+      const trackpadPan = !e.ctrlKey && e.deltaMode === 0 && (e.deltaX !== 0 || (Math.abs(e.deltaY) < 40 && !Number.isInteger(e.deltaY)));
+      if (trackpadPan) {
+        this.ox -= e.deltaX; this.oy -= e.deltaY; this.anim = null;
+        this.writeView(); this.markDirty();
+        return;
+      }
       const [sx, sy] = pos(e), f = Math.exp(-e.deltaY * (e.ctrlKey ? 0.01 : 0.0015));
       const ns = Math.max(0.1, Math.min(5, this.scale * f));
       this.ox = sx - (sx - this.ox) * ns / this.scale; this.oy = sy - (sy - this.oy) * ns / this.scale;
@@ -1143,8 +1150,16 @@ export class Editor {
       if (k === 'd') { C.duplicateSelection(); return handled(); }
       if (k === 's') { saveFile(e.shiftKey); return handled(); }
       if (k === 'o') { openFile(); return handled(); }
-      if (k === 'r') { C.rotateSelection('user', e.shiftKey ? -1 : 1); return handled(); }
-      if (k === 'e') { C.mirrorSelection(); return handled(); }
+      if (k === 'r') {
+        if (t.kind === 'place') C.tool.value = { ...t, rot: (t.rot + (e.shiftKey ? 3 : 1)) & 3 };
+        else C.rotateSelection('user', e.shiftKey ? -1 : 1);
+        return handled();
+      }
+      if (k === 'e') {
+        if (t.kind === 'place') C.tool.value = { ...t, mirror: !t.mirror };
+        else C.mirrorSelection();
+        return handled();
+      }
       if (k === 'a') {
         const d = C.doc.peek();
         C.select([...d.parts.map(p => p.id), ...d.wires.map(wireId), ...d.labels.map(labelId)]);
