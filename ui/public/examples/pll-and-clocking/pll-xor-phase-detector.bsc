@@ -5,38 +5,33 @@
   "description": "A phase-locked loop in its simplest form: an XOR gate compares the 10 kHz reference with the VCO output and its average (an RC loop filter) steers the VCO. The VCO free-runs at 8 kHz plus 1 kHz per volt of control; the loop pulls it to exactly 10 kHz by settling at a control voltage of 2 V, with the VCO a fixed phase behind the reference.",
   "sim": {"dt":0.000002,"speed":0.004,"vRange":5,"simulate":{"stop":0.04,"maxStep":0.000004}},
   "parts": [
-    {"id":"VR","type":"vsquare","pins":[[3,4],[3,8]],"p":{"vlo":0,"vhi":5,"freq":10000}},
-    {"id":"X1","type":"gate","variant":"xor2","pins":[[21,15],[21,17],[27,16]]},
-    {"id":"R1","type":"res","pins":[[34,16],[40,16]],"p":{"r":10000}},
-    {"id":"C1","type":"cap","pins":[[40,16],[40,20]],"p":{"c":1e-7}},
-    {"id":"U1","type":"vco","pins":[[52,16],[60,16],[56,19]],"p":{"f0":8000,"kvco":1000,"vhi":5}},
-    {"id":"RD1","type":"res","pins":[[64,16],[67,16]],"p":{"r":330}},
-    {"id":"D1","type":"led","pins":[[67,16],[71,16]],"p":{"color":"green"}},
-    {"id":"GND1","type":"gnd","pins":[[3,9]]},
-    {"id":"GND2","type":"gnd","pins":[[40,21]]},
-    {"id":"GND3","type":"gnd","pins":[[56,20]]},
-    {"id":"GND4","type":"gnd","pins":[[72,17]]}
+    {"id":"VR","type":"vsquare","pins":[[11,14],[11,18]],"p":{"vlo":0,"vhi":5,"freq":10000}},
+    {"id":"X1","type":"gate","variant":"xor2","pins":[[17,15],[17,17],[23,16]]},
+    {"id":"R1","type":"res","pins":[[29,16],[35,16]],"p":{"r":10000}},
+    {"id":"C1","type":"cap","pins":[[35,16],[35,20]],"p":{"c":1e-7}},
+    {"id":"U1","type":"vco","pins":[[41,16],[49,16],[45,19]],"p":{"f0":8000,"kvco":1000,"vhi":5}},
+    {"id":"RD1","type":"res","pins":[[53,16],[56,16]],"p":{"r":330}},
+    {"id":"D1","type":"led","pins":[[56,16],[60,16]],"p":{"color":"green"}},
+    {"id":"GND1","type":"gnd","pins":[[11,19]]},
+    {"id":"GND2","type":"gnd","pins":[[35,21]]},
+    {"id":"GND3","type":"gnd","pins":[[45,20]]},
+    {"id":"GND4","type":"gnd","pins":[[61,17]]}
   ],
   "wires": [
-    [27,16,34,16], [3,2,3,4], [19,15,21,15], [3,8,3,9], [40,20,40,21], [56,19,56,20],
-    [71,16,72,16], [72,16,72,17], [19,17,21,17], [60,16,62,16], [62,16,64,16], [40,16,42,16],
-    [40,14,40,16], [50,16,52,16]
+    [11,18,11,19], [35,20,35,21], [45,19,45,20], [60,16,61,16], [61,16,61,17], [23,16,29,16],
+    [11,13,11,14], [11,13,12,13], [12,13,12,15], [12,15,17,15], [35,16,41,16], [16,17,17,17],
+    [16,17,16,22], [16,22,50,22], [50,16,50,22], [49,16,50,16], [50,16,53,16]
   ],
   "labels": [
-    {"name":"PD","at":[27,16]},
-    {"name":"REF","at":[3,2]},
-    {"name":"REF","at":[19,15]},
-    {"name":"VOUT","at":[19,17]},
-    {"name":"VOUT","at":[62,16]},
-    {"name":"VOUT","at":[62,16]},
-    {"name":"CTRL","at":[42,16]},
-    {"name":"CTRL","at":[40,14]},
-    {"name":"CTRL","at":[50,16]}
+    {"name":"PD","at":[23,16]},
+    {"name":"REF","at":[11,14]},
+    {"name":"CTRL","at":[35,16]},
+    {"name":"VOUT","at":[17,17]}
   ],
   "probes": [
-    {"label":"REF","kind":"v","at":[3,2]},
-    {"label":"VOUT","kind":"v","at":[19,17]},
-    {"label":"PD","kind":"v","at":[27,16]},
-    {"label":"CTRL","kind":"v","at":[42,16]}
+    {"label":"REF","kind":"v","at":[11,14]},
+    {"label":"VOUT","kind":"v","at":[17,17]},
+    {"label":"PD","kind":"v","at":[23,16]},
+    {"label":"CTRL","kind":"v","at":[35,16]}
   ]
 }

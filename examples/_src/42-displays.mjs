@@ -90,10 +90,9 @@ fn step(s, t, ain) {
 
   def({ slug: 'led-bar-graph-level-meter', category: cat, name: 'LED bar graph level meter (LM3914 style)',
     description: 'A ladder of nine equal resistors makes eight reference levels, eight comparators compare the input with each and drive one LED of a bar graph through a 330 Ω resistor: the bar grows with the input voltage, one more LED for every 0.56 V. The input sweeps from 0 to 5 V and back. This is the dot/bar principle of the LM3914 and of VU meters.',
-    sim: sim(20e-3, 2e-3, 2e-5) }, (L, c) => {
+    sim: sim(20e-3, 2e-3, 2e-5) }, L => {
     L.vpl('VI', 3, 4, 'VIN', [[0, 0], [10e-3, 5], [20e-3, 0]]); L.supply(9, 4);
-    for (let i = 0; i < 9; i++) L.two('RL' + i, 'res', [22, 10 + 4 * i], 'd', 4, { r: 1000 }, undefined, [i === 0 ? 'VCC' : '-', i === 8 ? 'GND' : '-']);
-    for (let k = 1; k <= 8; k++) { const y = 10 + 4 * (9 - k); c.wire([22, y], [25, y]); c.label('REF' + k, [25, y]); }
+    for (let i = 0; i < 9; i++) L.two('RL' + i, 'res', [22, 10 + 6 * i], 'd', 4, { r: 1000 }, undefined, [i === 0 ? 'VCC' : 'REF' + (9 - i), i === 8 ? 'GND' : 'REF' + (8 - i)]);
     for (let k = 1; k <= 8; k++) {
       L.sym('C' + k, 'comparator', [42, 10 + 9 * (k - 1)], 'r', {}, undefined, ['VIN', 'REF' + k, 'O' + k, 'VCC', 'GND']);
       L.two('RD' + k, 'res', [52, 10 + 9 * (k - 1)], 'r', 4, { r: 330 }, undefined, ['O' + k, 'A' + k]);

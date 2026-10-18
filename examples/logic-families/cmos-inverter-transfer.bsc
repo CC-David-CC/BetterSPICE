@@ -5,33 +5,30 @@
   "description": "A PMOS pulls the output to VDD and an NMOS pulls it to ground, never both at once, so the inverter only draws current while it switches. A slow triangle on IN sweeps the input from 0 to 5 V and back: the output flips near VDD/2 with a sharp, nearly rectangular transfer curve.",
   "sim": {"dt":0.00002,"speed":0.001,"vRange":5,"simulate":{"stop":0.01,"maxStep":0.00004}},
   "parts": [
-    {"id":"VI","type":"vpwl","pins":[[3,4],[3,8]],"p":{"points":[[0,0],[0.005,5],[0.01,0]]}},
-    {"id":"VS","type":"vdc","pins":[[9,4],[9,8]],"p":{"v":5}},
-    {"id":"MP","type":"pmos","pins":[[27,18],[24,16],[27,14]],"p":{"vto":-1,"kp":0.02,"lambda":0.01}},
-    {"id":"MN","type":"nmos","pins":[[27,24],[24,26],[27,28]],"p":{"vto":1,"kp":0.02,"lambda":0.01}},
-    {"id":"CL","type":"cap","pins":[[40,20],[40,24]],"p":{"c":1e-11}},
-    {"id":"GND1","type":"gnd","pins":[[3,9]]},
-    {"id":"GND2","type":"gnd","pins":[[9,9]]},
-    {"id":"GND3","type":"gnd","pins":[[28,29]]},
-    {"id":"GND4","type":"gnd","pins":[[40,25]]}
+    {"id":"VI","type":"vpwl","pins":[[14,14],[14,18]],"p":{"points":[[0,0],[0.005,5],[0.01,0]]}},
+    {"id":"VS","type":"vdc","pins":[[14,23],[14,27]],"p":{"v":5}},
+    {"id":"MP","type":"pmos","pins":[[23,18],[20,16],[23,14]],"p":{"vto":-1,"kp":0.02,"lambda":0.01}},
+    {"id":"MN","type":"nmos","pins":[[23,24],[20,26],[23,28]],"p":{"vto":1,"kp":0.02,"lambda":0.01}},
+    {"id":"CL","type":"cap","pins":[[29,20],[29,24]],"p":{"c":1e-11}},
+    {"id":"GND1","type":"gnd","pins":[[14,19]]},
+    {"id":"GND2","type":"gnd","pins":[[14,28]]},
+    {"id":"GND3","type":"gnd","pins":[[24,29]]},
+    {"id":"GND4","type":"gnd","pins":[[29,25]]}
   ],
   "wires": [
-    [3,2,3,4], [22,16,24,16], [22,26,24,26], [3,8,3,9], [9,8,9,9], [27,28,28,28],
-    [28,28,28,29], [40,24,40,25], [9,2,9,4], [27,14,29,14], [27,18,29,18], [27,24,29,24],
-    [40,18,40,20]
+    [14,18,14,19], [14,27,14,28], [23,28,24,28], [24,28,24,29], [29,24,29,25], [14,21,14,23],
+    [23,14,25,14], [23,18,24,18], [24,18,24,19], [24,19,24,24], [23,24,24,24], [24,19,29,19],
+    [29,19,29,20], [14,13,14,14], [14,13,15,13], [15,13,15,16], [15,16,19,16], [19,16,20,16],
+    [19,16,19,26], [19,26,20,26]
   ],
   "labels": [
-    {"name":"IN","at":[3,2]},
-    {"name":"IN","at":[22,16]},
-    {"name":"IN","at":[22,26]},
-    {"name":"VCC","at":[9,2]},
-    {"name":"VCC","at":[29,14]},
-    {"name":"OUT","at":[29,18]},
-    {"name":"OUT","at":[29,24]},
-    {"name":"OUT","at":[40,18]}
+    {"name":"VCC","at":[14,21]},
+    {"name":"VCC","at":[25,14]},
+    {"name":"OUT","at":[23,18]},
+    {"name":"IN","at":[14,14]}
   ],
   "probes": [
-    {"label":"IN","kind":"v","at":[3,2]},
-    {"label":"OUT","kind":"v","at":[29,18]}
+    {"label":"IN","kind":"v","at":[14,14]},
+    {"label":"OUT","kind":"v","at":[23,18]}
   ]
 }

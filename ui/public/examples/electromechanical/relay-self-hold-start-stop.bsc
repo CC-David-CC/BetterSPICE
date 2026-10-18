@@ -5,38 +5,34 @@
   "description": "The classic motor-starter circuit: a short START pulse energises the relay through a diode, its own contact then feeds the coil from the supply through the normally-closed STOP button, so it stays on after START is released. Opening STOP (the supply dips to 0 for a moment) drops it out, and it stays off until START is pressed again.",
   "sim": {"dt":0.00002,"speed":0.01,"vRange":12,"simulate":{"stop":0.1,"maxStep":0.00005}},
   "parts": [
-    {"id":"VSTART","type":"vpwl","pins":[[3,4],[3,8]],"p":{"points":[[0,0],[0.005,0],[0.005001,12],[0.008,12],[0.008001,0],[0.06,0],[0.060001,12],[0.063,12],[0.063001,0],[0.1,0]]}},
-    {"id":"VSTOP","type":"vpwl","pins":[[9,4],[9,8]],"p":{"points":[[0,12],[0.04,12],[0.040001,0],[0.044,0],[0.044001,12],[0.1,12]]}},
-    {"id":"D1","type":"diode","variant":"rectifier","pins":[[20,12],[26,12]]},
-    {"id":"K1","type":"relay","variant":"spst_no","pins":[[34,17],[34,23],[38,23],[38,17]],"p":{"vcoil":12,"rcoil":400,"t_op":0.003,"t_rel":0.002,"lcoil":0.02}},
-    {"id":"D2","type":"diode","variant":"rectifier","pins":[[28,30],[28,24]]},
-    {"id":"RD3","type":"res","pins":[[44,20],[47,20]],"p":{"r":470}},
-    {"id":"D3","type":"led","pins":[[47,20],[51,20]],"p":{"color":"green"}},
-    {"id":"GND1","type":"gnd","pins":[[3,9]]},
-    {"id":"GND2","type":"gnd","pins":[[9,9]]},
-    {"id":"GND3","type":"gnd","pins":[[34,24]]},
-    {"id":"GND4","type":"gnd","pins":[[28,31]]},
-    {"id":"GND5","type":"gnd","pins":[[52,21]]}
+    {"id":"VSTART","type":"vpwl","pins":[[10,12],[10,16]],"p":{"points":[[0,0],[0.005,0],[0.005001,12],[0.008,12],[0.008001,0],[0.06,0],[0.060001,12],[0.063,12],[0.063001,0],[0.1,0]]}},
+    {"id":"VSTOP","type":"vpwl","pins":[[10,21],[10,25]],"p":{"points":[[0,12],[0.04,12],[0.040001,0],[0.044,0],[0.044001,12],[0.1,12]]}},
+    {"id":"D1","type":"diode","variant":"rectifier","pins":[[16,12],[22,12]]},
+    {"id":"K1","type":"relay","variant":"spst_no","pins":[[30,17],[30,23],[34,23],[34,17]],"p":{"vcoil":12,"rcoil":400,"t_op":0.003,"t_rel":0.002,"lcoil":0.02}},
+    {"id":"D2","type":"diode","variant":"rectifier","pins":[[24,30],[24,24]]},
+    {"id":"RD3","type":"res","pins":[[40,20],[43,20]],"p":{"r":470}},
+    {"id":"D3","type":"led","pins":[[43,20],[47,20]],"p":{"color":"green"}},
+    {"id":"GND1","type":"gnd","pins":[[10,17]]},
+    {"id":"GND2","type":"gnd","pins":[[10,26]]},
+    {"id":"GND3","type":"gnd","pins":[[30,24]]},
+    {"id":"GND4","type":"gnd","pins":[[24,31]]},
+    {"id":"GND5","type":"gnd","pins":[[48,21]]}
   ],
   "wires": [
-    [3,2,3,4], [18,12,20,12], [3,8,3,9], [9,8,9,9], [34,23,34,24], [28,30,28,31],
-    [51,20,52,20], [52,20,52,21], [9,2,9,4], [38,23,38,25], [26,12,28,12], [34,15,34,17],
-    [38,15,38,17], [28,22,28,24], [42,20,44,20]
+    [10,16,10,17], [10,25,10,26], [30,23,30,24], [24,30,24,31], [47,20,48,20], [48,20,48,21],
+    [10,11,10,12], [10,11,11,11], [11,11,11,12], [11,12,16,12], [10,20,10,21], [10,20,25,20],
+    [25,20,25,25], [25,25,34,25], [34,23,34,25], [22,12,24,12], [24,12,30,12], [30,12,30,16],
+    [30,16,30,17], [30,16,34,16], [34,16,34,17], [34,16,36,16], [36,16,36,20], [36,20,40,20],
+    [24,12,24,24]
   ],
   "labels": [
-    {"name":"START","at":[3,2]},
-    {"name":"START","at":[18,12]},
-    {"name":"STOPV","at":[9,2]},
-    {"name":"STOPV","at":[38,25]},
-    {"name":"COILP","at":[28,12]},
-    {"name":"COILP","at":[34,15]},
-    {"name":"COILP","at":[38,15]},
-    {"name":"COILP","at":[28,22]},
-    {"name":"COILP","at":[42,20]}
+    {"name":"START","at":[10,12]},
+    {"name":"STOPV","at":[10,21]},
+    {"name":"COILP","at":[22,12]}
   ],
   "probes": [
-    {"label":"START","kind":"v","at":[3,2]},
-    {"label":"STOPV","kind":"v","at":[9,2]},
-    {"label":"COILP","kind":"v","at":[28,12]}
+    {"label":"START","kind":"v","at":[10,12]},
+    {"label":"STOPV","kind":"v","at":[10,21]},
+    {"label":"COILP","kind":"v","at":[22,12]}
   ]
 }

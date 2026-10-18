@@ -16,10 +16,9 @@ export default function (def0) {
 
   def({ slug: 'flash-adc-3bit', category: cat, name: '3-bit flash ADC',
     description: 'A resistor ladder makes seven reference voltages (k/8 of 5 V) and seven comparators compare the input with every one of them at once, giving a thermometer code T1..T7. A priority encoder turns it into the 3-bit result B2 B1 B0. The fastest ADC architecture, but it needs 2^N − 1 comparators. The input ramps from 0 to 5 V.',
-    sim: sim(8e-3, 1e-3, 2e-5) }, (L, c) => {
+    sim: sim(8e-3, 1e-3, 2e-5) }, L => {
     L.vpl('VI', 3, 4, 'VIN', [[0, 0], [8e-3, 5]]); L.supply(9, 4);
-    for (let i = 0; i < 8; i++) L.two('RL' + i, 'res', [24, 10 + 4 * i], 'd', 4, { r: 1000 }, undefined, [i === 0 ? 'VCC' : '-', i === 7 ? 'GND' : '-']);
-    for (let k = 1; k <= 7; k++) { const y = 10 + 4 * (8 - k); c.wire([24, y], [27, y]); c.label('REF' + k, [27, y]); }
+    for (let i = 0; i < 8; i++) L.two('RL' + i, 'res', [24, 10 + 6 * i], 'd', 4, { r: 1000 }, undefined, [i === 0 ? 'VCC' : 'REF' + (8 - i), i === 7 ? 'GND' : 'REF' + (7 - i)]);
     for (let k = 1; k <= 7; k++) cmp(L, 'C' + k, [46, 10 + 9 * (k - 1)], 'VIN', 'REF' + k, 'T' + k);
     const x0 = 66;
     L.gate('N4', 'inv', [x0, 12], ['T4', 'N4']); L.gate('N2', 'inv', [x0, 17], ['T2', 'N2']); L.gate('N6', 'inv', [x0, 22], ['T6', 'N6']);

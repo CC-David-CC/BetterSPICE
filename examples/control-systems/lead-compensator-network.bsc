@@ -5,27 +5,24 @@
   "description": "A resistor in parallel with a capacitor in series with a second resistor to ground gives a lead network: H(s) = R2/(R1+R2) · (1 + sR1C)/(1 + sC·R1R2/(R1+R2)), a zero at 1 kHz and a pole at 10 kHz. In the AC analysis the phase rises by up to 55° around 3 kHz while the gain climbs 20 dB, the phase boost a control loop uses to gain stability margin. Run the AC sweep to see the Bode plot.",
   "sim": {"dt":0.000001,"speed":0.0002,"vRange":5,"simulate":{"stop":0.002,"maxStep":0.0000024999999999999998},"ac":{"source":"V1","fStart":10,"fStop":1000000,"ppd":20}},
   "parts": [
-    {"id":"V1","type":"vsin","pins":[[3,4],[3,8]],"p":{"amp":1,"freq":3000,"offset":0}},
-    {"id":"R1","type":"res","pins":[[20,12],[26,12]],"p":{"r":1000}},
-    {"id":"C1","type":"cap","pins":[[20,18],[26,18]],"p":{"c":1.59e-7}},
-    {"id":"R2","type":"res","pins":[[30,12],[30,18]],"p":{"r":111}},
-    {"id":"GND1","type":"gnd","pins":[[3,9]]},
-    {"id":"GND2","type":"gnd","pins":[[30,19]]}
+    {"id":"V1","type":"vsin","pins":[[10,12],[10,16]],"p":{"amp":1,"freq":3000,"offset":0}},
+    {"id":"R1","type":"res","pins":[[16,12],[22,12]],"p":{"r":1000}},
+    {"id":"C1","type":"cap","pins":[[16,18],[22,18]],"p":{"c":1.59e-7}},
+    {"id":"R2","type":"res","pins":[[26,12],[26,18]],"p":{"r":111}},
+    {"id":"GND1","type":"gnd","pins":[[10,17]]},
+    {"id":"GND2","type":"gnd","pins":[[26,19]]}
   ],
   "wires": [
-    [3,2,3,4], [18,12,20,12], [18,18,20,18], [3,8,3,9], [30,18,30,19], [26,12,28,12],
-    [26,18,28,18], [30,10,30,12]
+    [10,16,10,17], [26,18,26,19], [22,12,23,12], [23,11,23,12], [23,11,26,11], [26,11,26,12],
+    [23,12,23,18], [22,18,23,18], [10,11,10,12], [10,11,11,11], [11,11,11,12], [11,12,15,12],
+    [15,12,16,12], [15,12,15,18], [15,18,16,18]
   ],
   "labels": [
-    {"name":"IN","at":[3,2]},
-    {"name":"IN","at":[18,12]},
-    {"name":"IN","at":[18,18]},
-    {"name":"OUT","at":[28,12]},
-    {"name":"OUT","at":[28,18]},
-    {"name":"OUT","at":[30,10]}
+    {"name":"OUT","at":[22,12]},
+    {"name":"IN","at":[10,12]}
   ],
   "probes": [
-    {"label":"IN","kind":"v","at":[3,2]},
-    {"label":"OUT","kind":"v","at":[28,12]}
+    {"label":"IN","kind":"v","at":[10,12]},
+    {"label":"OUT","kind":"v","at":[22,12]}
   ]
 }

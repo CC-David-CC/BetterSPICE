@@ -5,43 +5,36 @@
   "description": "An NMOS and a PMOS in parallel form an analog switch that passes the full 0 to 5 V range: the NMOS passes low voltages well and the PMOS high ones. EN switches the 1 kHz sine through to the load every 2.5 ms; an inverter makes the complementary gate drive.",
   "sim": {"dt":0.00001,"speed":0.0005,"vRange":5,"simulate":{"stop":0.005,"maxStep":0.00002}},
   "parts": [
-    {"id":"VIN","type":"vsin","pins":[[3,4],[3,8]],"p":{"amp":2.3,"freq":1000,"offset":2.5}},
-    {"id":"VE","type":"vsquare","pins":[[9,4],[9,8]],"p":{"vlo":0,"vhi":5,"freq":200}},
-    {"id":"VS","type":"vdc","pins":[[15,4],[15,8]],"p":{"v":5}},
-    {"id":"GI","type":"gate","variant":"inv","pins":[[19,22],[25,22]]},
-    {"id":"TN","type":"nmos","variant":"4pin","pins":[[41,14],[38,16],[41,18],[42,16]],"p":{"vto":1,"kp":0.02,"lambda":0.01}},
-    {"id":"TP","type":"pmos","variant":"4pin","pins":[[41,28],[38,26],[41,24],[42,26]],"p":{"vto":-1,"kp":0.02,"lambda":0.01}},
-    {"id":"RL","type":"res","pins":[[52,20],[52,24]],"p":{"r":100000}},
-    {"id":"GND1","type":"gnd","pins":[[3,9]]},
-    {"id":"GND2","type":"gnd","pins":[[9,9]]},
-    {"id":"GND3","type":"gnd","pins":[[15,9]]},
-    {"id":"GND4","type":"gnd","pins":[[43,17]]},
-    {"id":"GND5","type":"gnd","pins":[[52,25]]}
+    {"id":"VIN","type":"vsin","pins":[[9,14],[9,18]],"p":{"amp":2.3,"freq":1000,"offset":2.5}},
+    {"id":"VE","type":"vsquare","pins":[[9,23],[9,27]],"p":{"vlo":0,"vhi":5,"freq":200}},
+    {"id":"VS","type":"vdc","pins":[[9,32],[9,36]],"p":{"v":5}},
+    {"id":"GI","type":"gate","variant":"inv","pins":[[15,22],[21,22]]},
+    {"id":"TN","type":"nmos","variant":"4pin","pins":[[30,14],[27,16],[30,18],[31,16]],"p":{"vto":1,"kp":0.02,"lambda":0.01}},
+    {"id":"TP","type":"pmos","variant":"4pin","pins":[[30,28],[27,26],[30,24],[31,26]],"p":{"vto":-1,"kp":0.02,"lambda":0.01}},
+    {"id":"RL","type":"res","pins":[[37,20],[37,24]],"p":{"r":100000}},
+    {"id":"GND1","type":"gnd","pins":[[9,19]]},
+    {"id":"GND2","type":"gnd","pins":[[9,28]]},
+    {"id":"GND3","type":"gnd","pins":[[9,37]]},
+    {"id":"GND4","type":"gnd","pins":[[32,17]]},
+    {"id":"GND5","type":"gnd","pins":[[37,25]]}
   ],
   "wires": [
-    [3,2,3,4], [41,12,41,14], [41,22,41,24], [3,8,3,9], [9,8,9,9], [15,8,15,9],
-    [42,16,43,16], [43,16,43,17], [52,24,52,25], [9,2,9,4], [17,22,19,22], [36,16,38,16],
-    [15,2,15,4], [42,26,44,26], [25,22,27,22], [36,26,38,26], [41,18,41,20], [41,28,41,30],
-    [52,18,52,20]
+    [9,18,9,19], [9,27,9,28], [9,36,9,37], [31,16,32,16], [32,16,32,17], [37,24,37,25],
+    [9,30,9,32], [31,26,33,26], [21,22,22,22], [22,22,22,26], [22,26,27,26], [30,18,30,19],
+    [30,19,34,19], [34,19,37,19], [37,19,37,20], [34,19,34,29], [30,29,34,29], [30,28,30,29],
+    [9,22,9,23], [9,22,14,22], [14,22,15,22], [14,16,14,22], [14,16,27,16], [9,13,9,14],
+    [9,13,25,13], [25,13,30,13], [30,13,30,14], [25,13,25,20], [25,20,30,20], [30,20,30,24]
   ],
   "labels": [
-    {"name":"IN","at":[3,2]},
-    {"name":"IN","at":[41,12]},
-    {"name":"IN","at":[41,22]},
-    {"name":"EN","at":[9,2]},
-    {"name":"EN","at":[17,22]},
-    {"name":"EN","at":[36,16]},
-    {"name":"VCC","at":[15,2]},
-    {"name":"VCC","at":[44,26]},
-    {"name":"NEN","at":[27,22]},
-    {"name":"NEN","at":[36,26]},
-    {"name":"OUT","at":[41,20]},
-    {"name":"OUT","at":[41,30]},
-    {"name":"OUT","at":[52,18]}
+    {"name":"VCC","at":[9,30]},
+    {"name":"VCC","at":[33,26]},
+    {"name":"OUT","at":[30,18]},
+    {"name":"EN","at":[9,23]},
+    {"name":"IN","at":[9,14]}
   ],
   "probes": [
-    {"label":"IN","kind":"v","at":[3,2]},
-    {"label":"EN","kind":"v","at":[9,2]},
-    {"label":"OUT","kind":"v","at":[41,20]}
+    {"label":"IN","kind":"v","at":[9,14]},
+    {"label":"EN","kind":"v","at":[9,23]},
+    {"label":"OUT","kind":"v","at":[30,18]}
   ]
 }

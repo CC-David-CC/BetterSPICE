@@ -2488,6 +2488,62 @@
     "file": "control-systems/servo-position-loop.bsc"
   },
   {
+    "category": "Motors",
+    "family": "motors",
+    "slug": "discrete-mosfet-h-bridge-motor",
+    "name": "Discrete MOSFET H-bridge for a DC motor",
+    "description": "Two CMOS half-bridges (a PMOS above an NMOS, gates tied) drive the motor between OUTA and OUTB. A = 0, B = 1 puts the supply across the motor one way, A = 1, B = 0 the other way, and A = B shorts both motor terminals to the same rail for braking. The sequence is brake, forward, brake, reverse; the motor current changes sign with the direction.",
+    "file": "motors/discrete-mosfet-h-bridge-motor.bsc"
+  },
+  {
+    "category": "Motors",
+    "family": "motors",
+    "slug": "h-bridge-speed-direction-ramp",
+    "name": "H-bridge driver with PWM speed and direction",
+    "description": "A controller sweeps the motor speed sinusoidally through zero: while the demand is positive it puts PWM on IN1 and holds IN2 low, while negative it swaps them, so the H-bridge IC drives the motor forward with a growing duty cycle, slows it down, and reverses. The motor voltage is the difference OUT1 − OUT2 and its average follows the demand.",
+    "file": "motors/h-bridge-speed-direction-ramp.bsc"
+  },
+  {
+    "category": "Motors",
+    "family": "motors",
+    "slug": "stepper-full-step-drive",
+    "name": "Bipolar stepper in full-step mode",
+    "description": "A bipolar stepper has two coils, each driven by one H-bridge channel. The controller reverses coil A, then coil B, then A again, in the sequence (A+ B+), (A− B+), (A− B−), (A+ B−): the two winding currents are square waves 90° apart, and every state moves the rotor one full step (1.8°). 100 steps per second here.",
+    "file": "motors/stepper-full-step-drive.bsc"
+  },
+  {
+    "category": "Motors",
+    "family": "motors",
+    "slug": "stepper-half-step-drive",
+    "name": "Bipolar stepper in half-step mode",
+    "description": "Half-stepping inserts a state in which only one coil is energised (the other H-bridge is switched off, coasting), giving eight states per electrical cycle and 0.9° per step with smoother motion and less resonance. The winding currents are three-level waves (+, 0, −) shifted by two states.",
+    "file": "motors/stepper-half-step-drive.bsc"
+  },
+  {
+    "category": "Motors",
+    "family": "motors",
+    "slug": "stepper-driver-step-dir-a4988",
+    "name": "Stepper driver module (A4988 style) with STEP and DIR",
+    "description": "A step/direction driver turns each rising edge on STEP into one step of the motor and regulates the winding current itself with a chopper, so the controller only needs two pins. DIR is high for the first 12 steps (60 ms) and then reverses; the coil currents (chopped at the 1 A limit) show the rotation direction as the phase order of the two windings.",
+    "file": "motors/stepper-driver-step-dir-a4988.bsc"
+  },
+  {
+    "category": "Motors",
+    "family": "motors",
+    "slug": "motor-soft-start-rc-gate",
+    "name": "Motor soft start with an RC on the MOSFET gate",
+    "description": "Switching a motor on hard draws the full stall current while the rotor is still. A resistor and capacitor on the gate make the MOSFET turn on slowly (the gate rises over about 30 ms), so the voltage across the motor, and therefore its starting current, ramps up and the motor accelerates smoothly. The diode absorbs the turn-off spike.",
+    "file": "motors/motor-soft-start-rc-gate.bsc"
+  },
+  {
+    "category": "Motors",
+    "family": "motors",
+    "slug": "vibration-motor-pulse-driver",
+    "name": "Vibration motor driven in pulses",
+    "description": "A coin vibration motor (an off-centre weight on a small DC motor) is switched by a logic-level NMOS with a flyback diode. The controller pulses it 60 ms on, 140 ms off for a haptic buzz pattern; each turn-on shows the inrush peak of the motor current before it falls to the running value as the rotor speeds up.",
+    "file": "motors/vibration-motor-pulse-driver.bsc"
+  },
+  {
     "category": "LED drivers",
     "family": "displays",
     "slug": "constant-current-led-two-transistors",

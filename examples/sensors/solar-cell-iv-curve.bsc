@@ -5,20 +5,19 @@
   "description": "A single-diode solar cell model (Isc 100 mA, Voc 0.6 V) is swept from short circuit to open circuit by a voltage ramp: the current stays near 100 mA, then bends sharply down around 0.5 V (the knee) and reaches zero at Voc. The power peak (the maximum power point) sits just before the knee; MPPT converters track it.",
   "sim": {"dt":0.00002,"speed":0.001,"vRange":5,"simulate":{"stop":0.01,"maxStep":0.00005}},
   "parts": [
-    {"id":"VT","type":"vpwl","pins":[[3,4],[3,8]],"p":{"points":[[0,0],[0.01,0.65]]}},
-    {"id":"SC","type":"solar","pins":[[24,12],[24,18]],"p":{"isc":0.1,"voc":0.6,"cells":1,"g":1000}},
-    {"id":"GND1","type":"gnd","pins":[[3,9]]},
-    {"id":"GND2","type":"gnd","pins":[[24,19]]}
+    {"id":"VT","type":"vpwl","pins":[[14,12],[14,16]],"p":{"points":[[0,0],[0.01,0.65]]}},
+    {"id":"SC","type":"solar","pins":[[20,12],[20,18]],"p":{"isc":0.1,"voc":0.6,"cells":1,"g":1000}},
+    {"id":"GND1","type":"gnd","pins":[[14,17]]},
+    {"id":"GND2","type":"gnd","pins":[[20,19]]}
   ],
   "wires": [
-    [3,2,3,4], [24,10,24,12], [3,8,3,9], [24,18,24,19]
+    [14,16,14,17], [20,18,20,19], [14,11,14,12], [14,11,20,11], [20,11,20,12]
   ],
   "labels": [
-    {"name":"VT","at":[3,2]},
-    {"name":"VT","at":[24,10]}
+    {"name":"VT","at":[14,12]}
   ],
   "probes": [
     {"label":"I source","kind":"i","part":"VT"},
-    {"label":"VT","kind":"v","at":[3,2]}
+    {"label":"VT","kind":"v","at":[14,12]}
   ]
 }

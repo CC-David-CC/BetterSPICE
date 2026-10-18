@@ -5,25 +5,23 @@
   "description": "A 10 Hz signal is contaminated by 50 Hz mains hum of the same size. A biquad (second-order IIR) notch filter sampled at 1 kHz has zeros on the unit circle at 50 Hz and poles just inside: it removes the hum and leaves the 10 Hz signal almost untouched. The same structure with other coefficients makes low-pass, high-pass and band-pass sections.",
   "sim": {"dt":0.00005,"speed":0.02,"vRange":5,"simulate":{"stop":0.2,"maxStep":0.000125}},
   "parts": [
-    {"id":"V1","type":"vsin","pins":[[3,4],[3,8]],"p":{"amp":1,"freq":10,"offset":2.5}},
-    {"id":"V2","type":"vsin","pins":[[9,4],[9,8]],"p":{"amp":1,"freq":50,"offset":0}},
-    {"id":"RB","type":"res","pins":[[18,14],[24,14]],"p":{"r":1}},
-    {"id":"U1","type":"filter","pins":[[36,16],[44,16],[40,19]],"p":{"kind":"biquad","fs":1000,"coeffs":[0.9853815331024971,-1.8743070561880768,0.9853815331024971,-1.7499439899830826,0.8464]}},
-    {"id":"GND1","type":"gnd","pins":[[9,9]]},
-    {"id":"GND2","type":"gnd","pins":[[40,20]]}
+    {"id":"V1","type":"vsin","pins":[[8,14],[8,18]],"p":{"amp":1,"freq":10,"offset":2.5}},
+    {"id":"V2","type":"vsin","pins":[[8,23],[8,27]],"p":{"amp":1,"freq":50,"offset":0}},
+    {"id":"RB","type":"res","pins":[[14,14],[20,14]],"p":{"r":1}},
+    {"id":"U1","type":"filter","pins":[[26,16],[34,16],[30,19]],"p":{"kind":"biquad","fs":1000,"coeffs":[0.9853815331024971,-1.8743070561880768,0.9853815331024971,-1.7499439899830826,0.8464]}},
+    {"id":"GND1","type":"gnd","pins":[[8,28]]},
+    {"id":"GND2","type":"gnd","pins":[[30,20]]}
   ],
   "wires": [
-    [3,8,4,8], [4,4,4,8], [4,4,9,4], [24,14,36,14], [36,14,36,16], [3,2,3,4],
-    [16,14,18,14], [9,8,9,9], [40,19,40,20], [44,16,46,16]
+    [8,27,8,28], [30,19,30,20], [34,16,36,16], [8,18,8,23], [8,13,8,14], [8,13,9,13],
+    [9,13,9,14], [9,14,14,14], [20,14,21,14], [21,14,21,16], [21,16,26,16]
   ],
   "labels": [
-    {"name":"IN","at":[24,14]},
-    {"name":"SIG","at":[3,2]},
-    {"name":"SIG","at":[16,14]},
-    {"name":"OUT","at":[46,16]}
+    {"name":"OUT","at":[36,16]},
+    {"name":"IN","at":[20,14]}
   ],
   "probes": [
-    {"label":"IN","kind":"v","at":[24,14]},
-    {"label":"OUT","kind":"v","at":[46,16]}
+    {"label":"IN","kind":"v","at":[20,14]},
+    {"label":"OUT","kind":"v","at":[36,16]}
   ]
 }

@@ -5,32 +5,31 @@
   "description": "The 6N137 is a logic-output optocoupler built for fast serial links: a 11 mA LED current from the 330 Ω resistor switches its open-collector output, which the 1 kΩ pull-up turns into a logic level. OUT is the inverted, isolated copy of the 200 kHz input, delayed by the optocoupler (about half a microsecond in this model).",
   "sim": {"dt":2e-8,"speed":0.000006,"vRange":5,"simulate":{"stop":0.00006,"maxStep":5e-8}},
   "parts": [
-    {"id":"VS","type":"vdc","pins":[[3,4],[3,8]],"p":{"v":5}},
-    {"id":"VI","type":"vsquare","pins":[[9,4],[9,8]],"p":{"vlo":0,"vhi":5,"freq":200000}},
-    {"id":"R1","type":"res","pins":[[18,14],[24,14]],"p":{"r":330}},
-    {"id":"U1","type":"opto","variant":"logic","pins":[[35,17],[35,19],[39,15],[41,18],[39,21],[37,15]]},
-    {"id":"R2","type":"res","pins":[[48,8],[48,12]],"p":{"r":1000}},
-    {"id":"GND1","type":"gnd","pins":[[3,9]]},
-    {"id":"GND2","type":"gnd","pins":[[9,9]]},
-    {"id":"GND3","type":"gnd","pins":[[34,20]]},
-    {"id":"GND4","type":"gnd","pins":[[39,22]]}
+    {"id":"VS","type":"vdc","pins":[[8,8],[8,12]],"p":{"v":5}},
+    {"id":"VI","type":"vsquare","pins":[[8,17],[8,21]],"p":{"vlo":0,"vhi":5,"freq":200000}},
+    {"id":"R1","type":"res","pins":[[14,14],[20,14]],"p":{"r":330}},
+    {"id":"U1","type":"opto","variant":"logic","pins":[[26,17],[26,19],[30,15],[32,18],[30,21],[28,15]]},
+    {"id":"R2","type":"res","pins":[[38,8],[38,12]],"p":{"r":1000}},
+    {"id":"GND1","type":"gnd","pins":[[8,13]]},
+    {"id":"GND2","type":"gnd","pins":[[8,22]]},
+    {"id":"GND3","type":"gnd","pins":[[25,20]]},
+    {"id":"GND4","type":"gnd","pins":[[30,22]]}
   ],
   "wires": [
-    [24,14,35,14], [35,14,35,17], [41,18,48,18], [48,12,48,18], [3,2,3,4], [39,13,39,15],
-    [37,13,37,15], [48,6,48,8], [3,8,3,9], [9,8,9,9], [34,19,35,19], [34,19,34,20],
-    [39,21,39,22], [9,2,9,4], [16,14,18,14]
+    [8,12,8,13], [8,21,8,22], [25,19,26,19], [25,19,25,20], [30,21,30,22], [8,6,8,8],
+    [30,13,30,15], [28,13,28,15], [38,6,38,8], [8,14,8,17], [8,14,14,14], [20,14,21,14],
+    [21,14,21,17], [21,17,26,17], [32,18,38,18], [38,12,38,18]
   ],
   "labels": [
-    {"name":"OUT","at":[41,18]},
-    {"name":"VCC","at":[3,2]},
-    {"name":"VCC","at":[39,13]},
-    {"name":"VCC","at":[37,13]},
-    {"name":"VCC","at":[48,6]},
-    {"name":"IN","at":[9,2]},
-    {"name":"IN","at":[16,14]}
+    {"name":"VCC","at":[8,6]},
+    {"name":"VCC","at":[30,13]},
+    {"name":"VCC","at":[28,13]},
+    {"name":"VCC","at":[38,6]},
+    {"name":"IN","at":[8,17]},
+    {"name":"OUT","at":[32,18]}
   ],
   "probes": [
-    {"label":"IN","kind":"v","at":[9,2]},
-    {"label":"OUT","kind":"v","at":[41,18]}
+    {"label":"IN","kind":"v","at":[8,17]},
+    {"label":"OUT","kind":"v","at":[32,18]}
   ]
 }

@@ -5,36 +5,35 @@
   "description": "A coin unlocks the turnstile and a push locks it again. Pushing a locked turnstile or dropping more coins into an unlocked one changes nothing. Two states and two inputs: the classic first finite-state-machine example. The stimulus tries PUSH, COIN, COIN, PUSH, PUSH in turn.",
   "sim": {"dt":0.00002,"speed":0.003,"vRange":5,"simulate":{"stop":0.03,"maxStep":0.00004}},
   "parts": [
-    {"id":"VC","type":"vpwl","pins":[[3,4],[3,8]],"p":{"points":[[0,0],[0.008,0],[0.008002,5],[0.00805,5],[0.008052,0],[0.014,0],[0.014002,5],[0.01405,5],[0.014052,0],[0.03,0]]}},
-    {"id":"VP","type":"vpwl","pins":[[9,4],[9,8]],"p":{"points":[[0,0],[0.003,0],[0.003002,5],[0.00305,5],[0.003052,0],[0.02,0],[0.020002,5],[0.02005,5],[0.020051999999999997,0],[0.026,0],[0.026001999999999997,5],[0.02605,5],[0.026052,0],[0.03,0]]}},
-    {"id":"U1","type":"fsm","pins":[[23,15],[23,17],[29,15],[29,17],[26,20]],"p":{"vhi":5,"initial":"locked","clk":0,"states":[{"name":"locked","out":"10"},{"name":"unlocked","out":"01"}],"transitions":[{"from":"locked","to":"unlocked","when":"in0"},{"from":"unlocked","to":"locked","when":"in1"}],"inputs":2,"outputs":2}},
-    {"id":"RD1","type":"res","pins":[[40,14],[43,14]],"p":{"r":330}},
-    {"id":"D1","type":"led","pins":[[43,14],[47,14]],"p":{"color":"red"}},
-    {"id":"RD2","type":"res","pins":[[40,18],[43,18]],"p":{"r":330}},
-    {"id":"D2","type":"led","pins":[[43,18],[47,18]],"p":{"color":"green"}},
-    {"id":"GND1","type":"gnd","pins":[[3,9]]},
-    {"id":"GND2","type":"gnd","pins":[[9,9]]},
-    {"id":"GND3","type":"gnd","pins":[[26,21]]},
-    {"id":"GND4","type":"gnd","pins":[[48,15]]},
-    {"id":"GND5","type":"gnd","pins":[[48,19]]}
+    {"id":"VC","type":"vpwl","pins":[[13,13],[13,17]],"p":{"points":[[0,0],[0.008,0],[0.008002,5],[0.00805,5],[0.008052,0],[0.014,0],[0.014002,5],[0.01405,5],[0.014052,0],[0.03,0]]}},
+    {"id":"VP","type":"vpwl","pins":[[13,22],[13,26]],"p":{"points":[[0,0],[0.003,0],[0.003002,5],[0.00305,5],[0.003052,0],[0.02,0],[0.020002,5],[0.02005,5],[0.020051999999999997,0],[0.026,0],[0.026001999999999997,5],[0.02605,5],[0.026052,0],[0.03,0]]}},
+    {"id":"U1","type":"fsm","pins":[[19,15],[19,17],[25,15],[25,17],[22,20]],"p":{"vhi":5,"initial":"locked","clk":0,"states":[{"name":"locked","out":"10"},{"name":"unlocked","out":"01"}],"transitions":[{"from":"locked","to":"unlocked","when":"in0"},{"from":"unlocked","to":"locked","when":"in1"}],"inputs":2,"outputs":2}},
+    {"id":"RD1","type":"res","pins":[[31,14],[34,14]],"p":{"r":330}},
+    {"id":"D1","type":"led","pins":[[34,14],[38,14]],"p":{"color":"red"}},
+    {"id":"RD2","type":"res","pins":[[31,18],[34,18]],"p":{"r":330}},
+    {"id":"D2","type":"led","pins":[[34,18],[38,18]],"p":{"color":"green"}},
+    {"id":"GND1","type":"gnd","pins":[[13,18]]},
+    {"id":"GND2","type":"gnd","pins":[[13,27]]},
+    {"id":"GND3","type":"gnd","pins":[[22,21]]},
+    {"id":"GND4","type":"gnd","pins":[[39,15]]},
+    {"id":"GND5","type":"gnd","pins":[[39,19]]}
   ],
   "wires": [
-    [29,15,40,15], [40,14,40,15], [29,17,40,17], [40,17,40,18], [3,2,3,4], [21,15,23,15],
-    [3,8,3,9], [9,8,9,9], [26,20,26,21], [47,14,48,14], [48,14,48,15], [47,18,48,18],
-    [48,18,48,19], [9,2,9,4], [21,17,23,17]
+    [13,17,13,18], [13,26,13,27], [22,20,22,21], [38,14,39,14], [39,14,39,15], [38,18,39,18],
+    [39,18,39,19], [25,15,26,15], [26,14,26,15], [26,14,31,14], [25,17,26,17], [26,17,26,18],
+    [26,18,31,18], [13,12,13,13], [13,12,14,12], [14,12,14,15], [14,15,19,15], [13,21,13,22],
+    [13,21,14,21], [14,17,14,21], [14,17,19,17]
   ],
   "labels": [
-    {"name":"LOCKED","at":[29,15]},
-    {"name":"UNLOCKED","at":[29,17]},
-    {"name":"COIN","at":[3,2]},
-    {"name":"COIN","at":[21,15]},
-    {"name":"PUSH","at":[9,2]},
-    {"name":"PUSH","at":[21,17]}
+    {"name":"LOCKED","at":[25,15]},
+    {"name":"UNLOCKED","at":[25,17]},
+    {"name":"COIN","at":[13,13]},
+    {"name":"PUSH","at":[13,22]}
   ],
   "probes": [
-    {"label":"COIN","kind":"v","at":[3,2]},
-    {"label":"PUSH","kind":"v","at":[9,2]},
-    {"label":"LOCKED","kind":"v","at":[29,15]},
-    {"label":"UNLOCKED","kind":"v","at":[29,17]}
+    {"label":"COIN","kind":"v","at":[13,13]},
+    {"label":"PUSH","kind":"v","at":[13,22]},
+    {"label":"LOCKED","kind":"v","at":[25,15]},
+    {"label":"UNLOCKED","kind":"v","at":[25,17]}
   ]
 }

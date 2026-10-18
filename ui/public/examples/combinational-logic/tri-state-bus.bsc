@@ -5,46 +5,39 @@
   "description": "Two tri-state buffers drive one wire. The select line enables one buffer at a time (the other is switched to high impedance), so the shared bus carries D1 while SEL is low and D2 while SEL is high. Never enable both at once: they would fight.",
   "sim": {"dt":0.000002,"speed":0.0004,"vRange":5,"simulate":{"stop":0.008,"maxStep":0.000005}},
   "parts": [
-    {"id":"VD1","type":"vsquare","pins":[[3,4],[3,8]],"p":{"vlo":0,"vhi":5,"freq":4000}},
-    {"id":"VD2","type":"vsquare","pins":[[9,4],[9,8]],"p":{"vlo":0,"vhi":5,"freq":1000}},
-    {"id":"VS","type":"vsquare","pins":[[15,4],[15,8]],"p":{"vlo":0,"vhi":5,"freq":125}},
-    {"id":"N","type":"gate","variant":"inv","pins":[[21,14],[27,14]]},
-    {"id":"B1","type":"gate","variant":"tri_buf","pins":[[35,22],[38,20],[41,22]]},
-    {"id":"B2","type":"gate","variant":"tri_buf","pins":[[35,30],[38,28],[41,30]]},
-    {"id":"RP","type":"res","pins":[[50,22],[50,26]],"p":{"r":100000}},
-    {"id":"RDB","type":"res","pins":[[56,26],[59,26]],"p":{"r":330}},
-    {"id":"DB","type":"led","pins":[[59,26],[63,26]],"p":{"color":"green"}},
-    {"id":"GND1","type":"gnd","pins":[[3,9]]},
-    {"id":"GND2","type":"gnd","pins":[[9,9]]},
-    {"id":"GND3","type":"gnd","pins":[[15,9]]},
-    {"id":"GND4","type":"gnd","pins":[[50,27]]},
-    {"id":"GND5","type":"gnd","pins":[[64,27]]}
+    {"id":"VD1","type":"vsquare","pins":[[11,12],[11,16]],"p":{"vlo":0,"vhi":5,"freq":4000}},
+    {"id":"VD2","type":"vsquare","pins":[[11,21],[11,25]],"p":{"vlo":0,"vhi":5,"freq":1000}},
+    {"id":"VS","type":"vsquare","pins":[[11,30],[11,34]],"p":{"vlo":0,"vhi":5,"freq":125}},
+    {"id":"N","type":"gate","variant":"inv","pins":[[17,14],[23,14]]},
+    {"id":"B1","type":"gate","variant":"tri_buf","pins":[[29,22],[32,20],[35,22]]},
+    {"id":"B2","type":"gate","variant":"tri_buf","pins":[[29,30],[32,28],[35,30]]},
+    {"id":"RP","type":"res","pins":[[41,22],[41,26]],"p":{"r":100000}},
+    {"id":"RDB","type":"res","pins":[[47,26],[50,26]],"p":{"r":330}},
+    {"id":"DB","type":"led","pins":[[50,26],[54,26]],"p":{"color":"green"}},
+    {"id":"GND1","type":"gnd","pins":[[11,17]]},
+    {"id":"GND2","type":"gnd","pins":[[11,26]]},
+    {"id":"GND3","type":"gnd","pins":[[11,35]]},
+    {"id":"GND4","type":"gnd","pins":[[41,27]]},
+    {"id":"GND5","type":"gnd","pins":[[55,27]]}
   ],
   "wires": [
-    [3,2,3,4], [33,22,35,22], [3,8,3,9], [9,8,9,9], [15,8,15,9], [50,26,50,27],
-    [63,26,64,26], [64,26,64,27], [9,2,9,4], [33,30,35,30], [15,2,15,4], [19,14,21,14],
-    [38,18,38,20], [27,14,29,14], [38,26,38,28], [41,22,43,22], [41,30,43,30], [50,20,50,22],
-    [54,26,56,26]
+    [11,16,11,17], [11,25,11,26], [11,34,11,35], [41,26,41,27], [54,26,55,26], [55,26,55,27],
+    [23,14,24,14], [24,14,24,24], [24,24,32,24], [32,24,32,28], [11,20,11,21], [11,20,12,20],
+    [12,20,12,30], [12,30,29,30], [11,11,11,12], [11,11,25,11], [25,11,25,22], [25,22,29,22],
+    [11,29,11,30], [11,29,14,29], [14,14,14,19], [14,19,14,29], [14,14,17,14], [14,19,32,19],
+    [32,19,32,20], [35,22,36,22], [36,21,36,22], [36,21,41,21], [41,21,41,22], [36,22,36,30],
+    [35,30,36,30], [41,21,42,21], [42,21,42,26], [42,26,47,26]
   ],
   "labels": [
-    {"name":"D1","at":[3,2]},
-    {"name":"D1","at":[33,22]},
-    {"name":"D2","at":[9,2]},
-    {"name":"D2","at":[33,30]},
-    {"name":"SEL","at":[15,2]},
-    {"name":"SEL","at":[19,14]},
-    {"name":"SEL","at":[38,18]},
-    {"name":"NSEL","at":[29,14]},
-    {"name":"NSEL","at":[38,26]},
-    {"name":"BUS","at":[43,22]},
-    {"name":"BUS","at":[43,30]},
-    {"name":"BUS","at":[50,20]},
-    {"name":"BUS","at":[54,26]}
+    {"name":"D2","at":[11,21]},
+    {"name":"D1","at":[11,12]},
+    {"name":"SEL","at":[11,30]},
+    {"name":"BUS","at":[35,22]}
   ],
   "probes": [
-    {"label":"D1","kind":"v","at":[3,2]},
-    {"label":"D2","kind":"v","at":[9,2]},
-    {"label":"SEL","kind":"v","at":[15,2]},
-    {"label":"BUS","kind":"v","at":[43,22]}
+    {"label":"D1","kind":"v","at":[11,12]},
+    {"label":"D2","kind":"v","at":[11,21]},
+    {"label":"SEL","kind":"v","at":[11,30]},
+    {"label":"BUS","kind":"v","at":[35,22]}
   ]
 }

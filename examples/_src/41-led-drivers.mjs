@@ -16,7 +16,7 @@ export default function (def0) {
     L.sym('Q1', 'npn', [36, 20], 'r', {}, undefined, ['C1', 'B1', 'E1']);
     L.two('RB', 'res', [18, 6], 'd', 6, { r: 4700 }, undefined, ['VIN', 'B1']);
     L.sym('Q2', 'npn', [24, 30], 'r', {}, undefined, ['B1', 'E1', 'GND']);
-    L.two('RS', 'res', [37, 24], 'd', 6, { r: 33 }, undefined, ['-', 'GND']);
+    L.two('RS', 'res', [37, 22], 'd', 6, { r: 33 }, undefined, ['-', 'GND']);
     probes(L, 'VIN', 'C1');
     L.probeI('I LED', 'D1');
   });

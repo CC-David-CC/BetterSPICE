@@ -90,6 +90,14 @@ for (const n of readdirSync(join(root, 'examples'))) {
   if (n.startsWith('_') || n.endsWith('.mjs')) continue;
   cpSync(join(root, 'examples', n), join(ui, n), { recursive: true });
 }
+// net names -> pin points for the layout-generated circuits (tools/validate-examples/behave.mjs reads unlabelled nets from it)
+{
+  const nm = {}, rs = {};
+  for (const c of all) { if (c.netPins) nm[c.meta.slug] = c.netPins; if (c.routeStats) rs[c.meta.slug] = c.routeStats; }
+  mkdirSync(join(root, 'target'), { recursive: true });
+  writeFileSync(join(root, 'target/netmap.json'), JSON.stringify(nm));
+  writeFileSync(join(root, 'target/route-stats.json'), JSON.stringify(rs, null, 1));
+}
 const counts = {};
 for (const e of index) counts[e.category] = (counts[e.category] || 0) + 1;
 console.log(`${index.length} examples (${bad} with errors):`, counts);

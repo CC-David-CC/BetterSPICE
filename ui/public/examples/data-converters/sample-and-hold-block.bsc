@@ -5,27 +5,25 @@
   "description": "A sample-and-hold follows the input while its control pin is high and freezes the last value while it is low, so a 500 Hz sine becomes a staircase that an ADC could digitise at leisure. The 5 kHz sample pulse is high for 20 % of the time; the output holds in between with a small droop.",
   "sim": {"dt":0.000002,"speed":0.0005,"vRange":5,"simulate":{"stop":0.004,"maxStep":0.000004}},
   "parts": [
-    {"id":"VI","type":"vsin","pins":[[3,4],[3,8]],"p":{"amp":2,"freq":500,"offset":2.5}},
-    {"id":"VS","type":"vsquare","pins":[[9,4],[9,8]],"p":{"vlo":0,"vhi":5,"freq":5000,"duty":0.2}},
-    {"id":"U1","type":"sh","pins":[[25,17],[25,19],[31,18],[28,23]],"p":{"tacq":0.000001,"droop":100}},
-    {"id":"GND1","type":"gnd","pins":[[3,9]]},
-    {"id":"GND2","type":"gnd","pins":[[9,9]]},
-    {"id":"GND3","type":"gnd","pins":[[28,24]]}
+    {"id":"VI","type":"vsin","pins":[[15,14],[15,18]],"p":{"amp":2,"freq":500,"offset":2.5}},
+    {"id":"VS","type":"vsquare","pins":[[15,23],[15,27]],"p":{"vlo":0,"vhi":5,"freq":5000,"duty":0.2}},
+    {"id":"U1","type":"sh","pins":[[21,17],[21,19],[27,18],[24,23]],"p":{"tacq":0.000001,"droop":100}},
+    {"id":"GND1","type":"gnd","pins":[[15,19]]},
+    {"id":"GND2","type":"gnd","pins":[[15,28]]},
+    {"id":"GND3","type":"gnd","pins":[[24,24]]}
   ],
   "wires": [
-    [3,2,3,4], [23,17,25,17], [3,8,3,9], [9,8,9,9], [28,23,28,24], [9,2,9,4],
-    [23,19,25,19], [31,18,33,18]
+    [15,18,15,19], [15,27,15,28], [24,23,24,24], [27,18,29,18], [15,13,15,14], [15,13,16,13],
+    [16,13,16,17], [16,17,21,17], [15,22,15,23], [15,22,16,22], [16,19,16,22], [16,19,21,19]
   ],
   "labels": [
-    {"name":"VIN","at":[3,2]},
-    {"name":"VIN","at":[23,17]},
-    {"name":"SAMPLE","at":[9,2]},
-    {"name":"SAMPLE","at":[23,19]},
-    {"name":"OUT","at":[33,18]}
+    {"name":"OUT","at":[29,18]},
+    {"name":"VIN","at":[15,14]},
+    {"name":"SAMPLE","at":[15,23]}
   ],
   "probes": [
-    {"label":"VIN","kind":"v","at":[3,2]},
-    {"label":"SAMPLE","kind":"v","at":[9,2]},
-    {"label":"OUT","kind":"v","at":[33,18]}
+    {"label":"VIN","kind":"v","at":[15,14]},
+    {"label":"SAMPLE","kind":"v","at":[15,23]},
+    {"label":"OUT","kind":"v","at":[29,18]}
   ]
 }

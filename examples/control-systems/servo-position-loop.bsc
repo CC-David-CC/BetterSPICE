@@ -5,39 +5,36 @@
   "description": "A motor driving a load is a speed lag followed by an integrator (position is the integral of speed). A proportional position controller closes the loop: when the setpoint jumps from 1 V to 3 V the position follows in a slightly under-damped step and settles on the target without steady-state error, because the plant itself integrates.",
   "sim": {"dt":0.00005,"speed":0.015,"vRange":5,"simulate":{"stop":0.15,"maxStep":0.000125}},
   "parts": [
-    {"id":"VS","type":"vpwl","pins":[[3,4],[3,8]],"p":{"points":[[0,1],[0.05,1],[0.050001,3],[0.15,3]]}},
-    {"id":"U1","type":"pid","pins":[[23,17],[23,19],[29,18],[26,23]],"p":{"kd":0,"fs":4000,"out_min":-5,"out_max":5,"kp":1.5,"ki":0}},
-    {"id":"RS","type":"res","pins":[[38,18],[44,18]],"p":{"r":1000}},
-    {"id":"CS","type":"cap","pins":[[46,18],[46,22]],"p":{"c":0.000005}},
-    {"id":"G1","type":"vccs","pins":[[58,26],[58,30],[56,27],[56,29]],"p":{"gm":0.0001}},
-    {"id":"CP","type":"cap","pins":[[64,20],[64,24]],"p":{"c":0.000001,"ic":1}},
-    {"id":"GND1","type":"gnd","pins":[[3,9]]},
-    {"id":"GND2","type":"gnd","pins":[[26,24]]},
-    {"id":"GND3","type":"gnd","pins":[[46,23]]},
-    {"id":"GND4","type":"gnd","pins":[[58,25]]},
-    {"id":"GND5","type":"gnd","pins":[[55,30]]},
-    {"id":"GND6","type":"gnd","pins":[[64,25]]}
+    {"id":"VS","type":"vpwl","pins":[[13,14],[13,18]],"p":{"points":[[0,1],[0.05,1],[0.050001,3],[0.15,3]]}},
+    {"id":"U1","type":"pid","pins":[[19,17],[19,19],[25,18],[22,23]],"p":{"kd":0,"fs":4000,"out_min":-5,"out_max":5,"kp":1.5,"ki":0}},
+    {"id":"RS","type":"res","pins":[[31,18],[37,18]],"p":{"r":1000}},
+    {"id":"CS","type":"cap","pins":[[39,18],[39,22]],"p":{"c":0.000005}},
+    {"id":"G1","type":"vccs","pins":[[47,26],[47,30],[45,27],[45,29]],"p":{"gm":0.0001}},
+    {"id":"CP","type":"cap","pins":[[53,20],[53,24]],"p":{"c":0.000001,"ic":1}},
+    {"id":"GND1","type":"gnd","pins":[[13,19]]},
+    {"id":"GND2","type":"gnd","pins":[[22,24]]},
+    {"id":"GND3","type":"gnd","pins":[[39,23]]},
+    {"id":"GND4","type":"gnd","pins":[[47,25]]},
+    {"id":"GND5","type":"gnd","pins":[[44,30]]},
+    {"id":"GND6","type":"gnd","pins":[[53,25]]}
   ],
   "wires": [
-    [29,18,38,18], [3,2,3,4], [21,19,23,19], [3,8,3,9], [26,23,26,24], [46,22,46,23],
-    [58,25,58,26], [55,29,56,29], [55,29,55,30], [64,24,64,25], [21,17,23,17], [58,30,58,32],
-    [64,18,64,20], [44,18,46,18], [46,16,46,18], [54,27,56,27]
+    [13,18,13,19], [22,23,22,24], [39,22,39,23], [47,25,47,26], [44,29,45,29], [44,29,44,30],
+    [53,24,53,25], [25,18,31,18], [13,13,13,14], [13,13,14,13], [14,13,14,19], [14,19,19,19],
+    [37,18,38,18], [38,17,38,18], [38,17,39,17], [39,17,39,18], [39,17,40,17], [40,17,40,27],
+    [40,27,45,27], [18,17,19,17], [18,14,18,17], [18,14,53,14], [53,14,53,19], [53,19,53,20],
+    [52,19,53,19], [52,19,52,31], [47,31,52,31], [47,30,47,31]
   ],
   "labels": [
-    {"name":"U","at":[29,18]},
-    {"name":"SP","at":[3,2]},
-    {"name":"SP","at":[21,19]},
-    {"name":"POS","at":[21,17]},
-    {"name":"POS","at":[58,32]},
-    {"name":"POS","at":[64,18]},
-    {"name":"SPD","at":[46,18]},
-    {"name":"SPD","at":[46,16]},
-    {"name":"SPD","at":[54,27]}
+    {"name":"U","at":[25,18]},
+    {"name":"SP","at":[13,14]},
+    {"name":"SPD","at":[37,18]},
+    {"name":"POS","at":[19,17]}
   ],
   "probes": [
-    {"label":"SP","kind":"v","at":[3,2]},
-    {"label":"POS","kind":"v","at":[21,17]},
-    {"label":"SPD","kind":"v","at":[46,18]},
-    {"label":"U","kind":"v","at":[29,18]}
+    {"label":"SP","kind":"v","at":[13,14]},
+    {"label":"POS","kind":"v","at":[19,17]},
+    {"label":"SPD","kind":"v","at":[37,18]},
+    {"label":"U","kind":"v","at":[25,18]}
   ]
 }

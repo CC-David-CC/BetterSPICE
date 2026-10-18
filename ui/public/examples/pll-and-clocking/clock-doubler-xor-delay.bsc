@@ -5,28 +5,27 @@
   "description": "XOR-ing a clock with a copy of itself delayed by a quarter period gives a pulse at every edge, so the output runs at twice the input frequency (10 kHz in, 20 kHz out, 50 % duty). The delay is a pair of buffers set to 25 µs. Delay-based multipliers are cheap but only work over a narrow frequency range.",
   "sim": {"dt":5e-8,"speed":0.00005,"vRange":5,"simulate":{"stop":0.0004,"maxStep":1e-7}},
   "parts": [
-    {"id":"VC","type":"vsquare","pins":[[3,4],[3,8]],"p":{"vlo":0,"vhi":5,"freq":10000}},
-    {"id":"B1","type":"gate","variant":"buf","pins":[[17,16],[23,16]],"p":{"tpd":0.000025}},
-    {"id":"X1","type":"gate","variant":"xor2","pins":[[33,17],[33,19],[39,18]]},
-    {"id":"RD1","type":"res","pins":[[42,18],[45,18]],"p":{"r":330}},
-    {"id":"D1","type":"led","pins":[[45,18],[49,18]],"p":{"color":"green"}},
-    {"id":"GND1","type":"gnd","pins":[[3,9]]},
-    {"id":"GND2","type":"gnd","pins":[[50,19]]}
+    {"id":"VC","type":"vsquare","pins":[[7,14],[7,18]],"p":{"vlo":0,"vhi":5,"freq":10000}},
+    {"id":"B1","type":"gate","variant":"buf","pins":[[13,16],[19,16]],"p":{"tpd":0.000025}},
+    {"id":"X1","type":"gate","variant":"xor2","pins":[[25,17],[25,19],[31,18]]},
+    {"id":"RD1","type":"res","pins":[[34,18],[37,18]],"p":{"r":330}},
+    {"id":"D1","type":"led","pins":[[37,18],[41,18]],"p":{"color":"green"}},
+    {"id":"GND1","type":"gnd","pins":[[7,19]]},
+    {"id":"GND2","type":"gnd","pins":[[42,19]]}
   ],
   "wires": [
-    [23,16,23,19], [23,19,33,19], [39,18,42,18], [3,2,3,4], [15,16,17,16], [31,17,33,17],
-    [3,8,3,9], [49,18,50,18], [50,18,50,19]
+    [7,18,7,19], [41,18,42,18], [42,18,42,19], [31,18,34,18], [19,16,20,16], [20,16,20,19],
+    [20,19,25,19], [7,13,7,14], [7,13,8,13], [8,13,8,14], [8,14,8,16], [8,16,13,16],
+    [8,14,21,14], [21,14,21,17], [21,17,25,17]
   ],
   "labels": [
-    {"name":"CLKD","at":[23,16]},
-    {"name":"OUT2X","at":[39,18]},
-    {"name":"CLK","at":[3,2]},
-    {"name":"CLK","at":[15,16]},
-    {"name":"CLK","at":[31,17]}
+    {"name":"OUT2X","at":[31,18]},
+    {"name":"CLKD","at":[19,16]},
+    {"name":"CLK","at":[7,14]}
   ],
   "probes": [
-    {"label":"CLK","kind":"v","at":[3,2]},
-    {"label":"CLKD","kind":"v","at":[23,16]},
-    {"label":"OUT2X","kind":"v","at":[39,18]}
+    {"label":"CLK","kind":"v","at":[7,14]},
+    {"label":"CLKD","kind":"v","at":[19,16]},
+    {"label":"OUT2X","kind":"v","at":[31,18]}
   ]
 }

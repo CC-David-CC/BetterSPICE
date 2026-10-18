@@ -5,42 +5,39 @@
   "description": "A Wheatstone bridge of three 10 kΩ resistors and a 10 kΩ NTC thermistor is balanced at 25 degrees. At 40 degrees the NTC drops to about 5.3 kΩ, the bridge unbalances and an instrumentation amplifier with gain 3 turns the difference into a single-ended output of 2.3 V. The bridge makes the output zero at the reference temperature.",
   "sim": {"dt":0.00001,"speed":0.0002,"vRange":5,"simulate":{"stop":0.002,"maxStep":0.000025}},
   "parts": [
-    {"id":"VS","type":"vdc","pins":[[3,4],[3,8]],"p":{"v":5}},
-    {"id":"R1","type":"res","pins":[[20,12],[20,16]],"p":{"r":10000}},
-    {"id":"R2","type":"res","pins":[[20,20],[20,24]],"p":{"r":10000}},
-    {"id":"R3","type":"res","pins":[[30,12],[30,16]],"p":{"r":10000}},
-    {"id":"RT","type":"ntc","pins":[[30,20],[30,24]],"p":{"r25":10000,"beta":3950,"t_amb":40}},
-    {"id":"U1","type":"inamp","variant":"fixed","pins":[[45,21],[45,23],[47,27],[51,22],[48,17],[49,27]],"p":{"gain":3}},
-    {"id":"RD1","type":"res","pins":[[56,22],[59,22]],"p":{"r":4700}},
-    {"id":"D1","type":"led","pins":[[59,22],[63,22]],"p":{"color":"green"}},
-    {"id":"GND1","type":"gnd","pins":[[3,9]]},
-    {"id":"GND2","type":"gnd","pins":[[20,25]]},
-    {"id":"GND3","type":"gnd","pins":[[30,25]]},
-    {"id":"GND4","type":"gnd","pins":[[47,28]]},
-    {"id":"GND5","type":"gnd","pins":[[49,28]]},
-    {"id":"GND6","type":"gnd","pins":[[64,23]]}
+    {"id":"VS","type":"vdc","pins":[[10,12],[10,16]],"p":{"v":5}},
+    {"id":"R1","type":"res","pins":[[16,12],[16,16]],"p":{"r":10000}},
+    {"id":"R2","type":"res","pins":[[16,20],[16,24]],"p":{"r":10000}},
+    {"id":"R3","type":"res","pins":[[22,12],[22,16]],"p":{"r":10000}},
+    {"id":"RT","type":"ntc","pins":[[22,20],[22,24]],"p":{"r25":10000,"beta":3950,"t_amb":40}},
+    {"id":"U1","type":"inamp","variant":"fixed","pins":[[28,21],[28,23],[30,27],[34,22],[31,17],[32,27]],"p":{"gain":3}},
+    {"id":"RD1","type":"res","pins":[[39,22],[42,22]],"p":{"r":4700}},
+    {"id":"D1","type":"led","pins":[[42,22],[46,22]],"p":{"color":"green"}},
+    {"id":"GND1","type":"gnd","pins":[[10,17]]},
+    {"id":"GND2","type":"gnd","pins":[[16,25]]},
+    {"id":"GND3","type":"gnd","pins":[[22,25]]},
+    {"id":"GND4","type":"gnd","pins":[[30,28]]},
+    {"id":"GND5","type":"gnd","pins":[[32,28]]},
+    {"id":"GND6","type":"gnd","pins":[[47,23]]}
   ],
   "wires": [
-    [51,22,56,22], [3,2,3,4], [20,10,20,12], [30,10,30,12], [48,15,48,17], [3,8,3,9],
-    [20,24,20,25], [30,24,30,25], [47,27,47,28], [49,27,49,28], [63,22,64,22], [64,22,64,23],
-    [20,16,20,18], [20,18,20,20], [43,21,45,21], [30,16,30,18], [30,18,30,20], [43,23,45,23]
+    [10,16,10,17], [16,24,16,25], [22,24,22,25], [30,27,30,28], [32,27,32,28], [46,22,47,22],
+    [47,22,47,23], [10,10,10,12], [16,10,16,12], [22,10,22,12], [31,15,31,17], [34,22,39,22],
+    [22,16,22,19], [22,19,22,20], [22,19,23,19], [23,19,23,23], [23,23,28,23], [16,16,16,18],
+    [16,18,16,20], [16,18,24,18], [24,18,24,21], [24,21,28,21]
   ],
   "labels": [
-    {"name":"OUT","at":[51,22]},
-    {"name":"VCC","at":[3,2]},
-    {"name":"VCC","at":[20,10]},
-    {"name":"VCC","at":[30,10]},
-    {"name":"VCC","at":[48,15]},
-    {"name":"A","at":[20,18]},
-    {"name":"A","at":[20,18]},
-    {"name":"A","at":[43,21]},
-    {"name":"B","at":[30,18]},
-    {"name":"B","at":[30,18]},
-    {"name":"B","at":[43,23]}
+    {"name":"VCC","at":[10,10]},
+    {"name":"VCC","at":[16,10]},
+    {"name":"VCC","at":[22,10]},
+    {"name":"VCC","at":[31,15]},
+    {"name":"OUT","at":[34,22]},
+    {"name":"B","at":[22,16]},
+    {"name":"A","at":[16,16]}
   ],
   "probes": [
-    {"label":"A","kind":"v","at":[20,18]},
-    {"label":"B","kind":"v","at":[30,18]},
-    {"label":"OUT","kind":"v","at":[51,22]}
+    {"label":"A","kind":"v","at":[16,16]},
+    {"label":"B","kind":"v","at":[22,16]},
+    {"label":"OUT","kind":"v","at":[34,22]}
   ]
 }

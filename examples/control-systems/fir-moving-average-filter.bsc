@@ -5,25 +5,23 @@
   "description": "A 5-tap moving-average filter (each tap 0.2, sampled at 1 kHz) averages the last five samples: it smooths the 300 Hz interference riding on a 20 Hz square wave to about a quarter of its size while the square wave only gets slightly slower edges (five samples). The simplest digital low-pass filter.",
   "sim": {"dt":0.00002,"speed":0.01,"vRange":5,"simulate":{"stop":0.1,"maxStep":0.00005}},
   "parts": [
-    {"id":"V1","type":"vsquare","pins":[[3,4],[3,8]],"p":{"vlo":1,"vhi":3,"freq":20}},
-    {"id":"V2","type":"vsin","pins":[[9,4],[9,8]],"p":{"amp":0.5,"freq":300,"offset":0}},
-    {"id":"RB","type":"res","pins":[[18,14],[24,14]],"p":{"r":1}},
-    {"id":"U1","type":"filter","pins":[[36,16],[44,16],[40,19]],"p":{"kind":"fir","fs":1000,"coeffs":[0.2,0.2,0.2,0.2,0.2]}},
-    {"id":"GND1","type":"gnd","pins":[[9,9]]},
-    {"id":"GND2","type":"gnd","pins":[[40,20]]}
+    {"id":"V1","type":"vsquare","pins":[[8,14],[8,18]],"p":{"vlo":1,"vhi":3,"freq":20}},
+    {"id":"V2","type":"vsin","pins":[[8,23],[8,27]],"p":{"amp":0.5,"freq":300,"offset":0}},
+    {"id":"RB","type":"res","pins":[[14,14],[20,14]],"p":{"r":1}},
+    {"id":"U1","type":"filter","pins":[[26,16],[34,16],[30,19]],"p":{"kind":"fir","fs":1000,"coeffs":[0.2,0.2,0.2,0.2,0.2]}},
+    {"id":"GND1","type":"gnd","pins":[[8,28]]},
+    {"id":"GND2","type":"gnd","pins":[[30,20]]}
   ],
   "wires": [
-    [3,8,4,8], [4,4,4,8], [4,4,9,4], [24,14,36,14], [36,14,36,16], [3,2,3,4],
-    [16,14,18,14], [9,8,9,9], [40,19,40,20], [44,16,46,16]
+    [8,27,8,28], [30,19,30,20], [34,16,36,16], [8,18,8,23], [8,13,8,14], [8,13,9,13],
+    [9,13,9,14], [9,14,14,14], [20,14,21,14], [21,14,21,16], [21,16,26,16]
   ],
   "labels": [
-    {"name":"IN","at":[24,14]},
-    {"name":"SQ","at":[3,2]},
-    {"name":"SQ","at":[16,14]},
-    {"name":"OUT","at":[46,16]}
+    {"name":"OUT","at":[36,16]},
+    {"name":"IN","at":[20,14]}
   ],
   "probes": [
-    {"label":"IN","kind":"v","at":[24,14]},
-    {"label":"OUT","kind":"v","at":[46,16]}
+    {"label":"IN","kind":"v","at":[20,14]},
+    {"label":"OUT","kind":"v","at":[36,16]}
   ]
 }

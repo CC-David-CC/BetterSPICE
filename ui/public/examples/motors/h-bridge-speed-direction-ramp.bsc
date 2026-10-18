@@ -1,0 +1,37 @@
+{
+  "bsc": 1,
+  "name": "H-bridge driver with PWM speed and direction",
+  "category": "Motors",
+  "description": "A controller sweeps the motor speed sinusoidally through zero: while the demand is positive it puts PWM on IN1 and holds IN2 low, while negative it swaps them, so the H-bridge IC drives the motor forward with a growing duty cycle, slows it down, and reverses. The motor voltage is the difference OUT1 − OUT2 and its average follows the demand.",
+  "sim": {"dt":0.000002,"speed":0.01,"vRange":12,"simulate":{"stop":0.1,"maxStep":0.0000049999999999999996}},
+  "parts": [
+    {"id":"V12","type":"vdc","pins":[[9,14],[9,18]],"p":{"v":12}},
+    {"id":"U1","type":"ctrl","pins":[[15,22],[21,21],[21,23],[18,27]],"p":{"inputs":1,"outputs":2,"fs":5000,"vhi":5,"vref":5,"code":"fn init(s) { }\nfn step(s, t, ain) {\n  let d = sin(2.0 * pi() * t / 0.1);\n  if d >= 0.0 { pwm(0, 20000.0, d); dout(1, false); }\n  else { pwm(1, 20000.0, -d); dout(0, false); }\n}"}},
+    {"id":"U2","type":"hbridge","variant":"in1_in2","pins":[[30,17],[30,27],[27,21],[27,23],[33,21],[33,23]]},
+    {"id":"M1","type":"dcmotor","variant":"brushed","pins":[[39,14],[39,22]],"p":{"v_rated":12,"rpm_noload":3000,"i_stall":1,"tau_mech":0.02}},
+    {"id":"GND1","type":"gnd","pins":[[9,19]]},
+    {"id":"GND2","type":"gnd","pins":[[14,23]]},
+    {"id":"GND3","type":"gnd","pins":[[18,28]]},
+    {"id":"GND4","type":"gnd","pins":[[30,28]]}
+  ],
+  "wires": [
+    [9,18,9,19], [14,22,15,22], [14,22,14,23], [18,27,18,28], [30,27,30,28], [9,12,9,14],
+    [30,15,30,17], [21,21,27,21], [21,23,27,23], [33,23,39,23], [39,22,39,23], [33,21,34,21],
+    [34,13,34,21], [34,13,39,13], [39,13,39,14]
+  ],
+  "labels": [
+    {"name":"V12","at":[9,12]},
+    {"name":"V12","at":[30,15]},
+    {"name":"IN1","at":[21,21]},
+    {"name":"IN2","at":[21,23]},
+    {"name":"OUT2","at":[33,23]},
+    {"name":"OUT1","at":[33,21]}
+  ],
+  "probes": [
+    {"label":"I motor","kind":"i","part":"M1"},
+    {"label":"IN1","kind":"v","at":[21,21]},
+    {"label":"IN2","kind":"v","at":[21,23]},
+    {"label":"OUT1","kind":"v","at":[33,21]},
+    {"label":"OUT2","kind":"v","at":[33,23]}
+  ]
+}

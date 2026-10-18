@@ -1,7 +1,7 @@
 #!/usr/bin/env node
 // Runs `bspice validate` and a short `bspice tran` (the file's sim.simulate stop / maxStep) on examples and prints a
 // one-line summary per probe: min / max / final value and the number of mid-level crossings (edges).
-// Usage: node tools/validate-examples/behave.mjs <slug|category/slug>... | --cat "Combinational logic" | --all | --from list.txt
+// Usage: node tools/validate-examples/behave.mjs <slug|category/slug>... | --cat "Combinational logic" | --all | --checked (every example that has a behaviour check) | --from list.txt
 import { readFileSync } from 'node:fs';
 import { execFileSync } from 'node:child_process';
 import { readdirSync } from 'node:fs';
@@ -17,8 +17,12 @@ for (const f of readdirSync(join(root, 'examples/_src')).filter(n => n.endsWith(
   Object.assign(checks, mod.checks || {});
 }
 class Run {
-  constructor(r) { this.series = new Map(); for (const s of r.series || []) this.series.set(s.name, s.values); this.time = r.t || []; }
-  get(net) { const v = this.series.get(net.startsWith('V(') || net.startsWith('I(') ? net : `V(${net})`); if (!v) throw new Error('no trace ' + net); return v; }
+  constructor(r, nm = {}) { this.series = new Map(); for (const s of r.series || []) this.series.set(s.name, s.values); this.time = r.t || []; this.nm = nm; }
+  get(net) {
+    let v = this.series.get(net.startsWith('V(') || net.startsWith('I(') ? net : `V(${net})`);
+    if (!v) for (const q of this.nm[net] || []) { v = this.series.get(`V(N@${q[0]},${q[1]})`); if (v) break; } // unlabelled net of a generated layout
+    if (!v) throw new Error('no trace ' + net); return v;
+  }
   v(net, t) {
     const x = this.get(net), T = this.time; let lo = 0, hi = T.length - 1;
     if (t <= T[0]) return x[0]; if (t >= T[hi]) return x[hi];
@@ -104,6 +108,8 @@ class Run {
   near(net, t, want, tol, what = net) { const g = this.v(net, t); return Math.abs(g - want) <= tol ? [] : [`${what} at t=${t.toExponential(2)}: ${g.toFixed(3)}, expected ${want} +- ${tol}`]; }
 }
 
+let netmap = {};
+try { netmap = JSON.parse(readFileSync(join(root, 'target/netmap.json'), 'utf8')); } catch { /* run build-examples.mjs first */ }
 const index = JSON.parse(readFileSync(join(root, 'examples/index.json'), 'utf8'));
 const args = process.argv.slice(2);
 const list = [];
@@ -112,6 +118,7 @@ for (let i = 0; i < args.length; i++) {
   const a = args[i];
   if (a === '--quiet') continue;
   if (a === '--all') list.push(...index);
+  else if (a === '--checked') list.push(...index.filter(e => checks[e.slug]));
   else if (a === '--cat') { const c = args[++i]; list.push(...index.filter(e => e.category === c)); }
   else if (a === '--from') { const f = readFileSync(args[++i], 'utf8').split(/\s+/).filter(Boolean); for (const s of f) list.push(...index.filter(e => e.slug === s)); }
   else { const e = index.find(e => e.slug === a || e.file === a); if (e) list.push(e); else console.log('unknown', a); }
@@ -141,7 +148,7 @@ for (const e of list) {
   for (const d of (r.diags || []).filter(d => d.severity === 'error')) console.log('   tran:', d.code, d.message);
   if (checks[e.slug]) {
     let bad2 = [];
-    try { bad2 = checks[e.slug](new Run(r), doc) || []; } catch (err) { bad2 = ['check threw: ' + err.message]; }
+    try { bad2 = checks[e.slug](new Run(r, netmap[e.slug] || {}), doc) || []; } catch (err) { bad2 = ['check threw: ' + err.message]; }
     if (bad2.length) { fails++; console.log('   CHECK FAILED:'); for (const m of bad2.slice(0, 8)) console.log('     ' + m); } else console.log('   check passed');
   }
   for (const s of (quiet && checks[e.slug] ? [] : (r.series || []))) {
