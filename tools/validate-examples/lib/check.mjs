@@ -67,6 +67,9 @@ function crossing([a, b], [c, d]) {
 }
 /** Segment passes through the open interior of a rect. */
 function segInRect([a, b], r) {
+  // body extents in docs/SYMBOLS.md include the stroke (e.g. opamp -2.1 with v+ at -2): ignore that sliver
+  const t = 0.2;
+  r = [r[0] + t, r[1] + t, r[2] - t, r[3] - t];
   if (r[2] - r[0] <= 0 || r[3] - r[1] <= 0) return false;
   if (a[1] === b[1]) { // horizontal
     if (!(a[1] > r[1] && a[1] < r[3])) return false;
@@ -100,7 +103,7 @@ export function checkCircuit(c) {
       continue;
     }
     if (p.pins.some(q => !Number.isInteger(q[0]) || !Number.isInteger(q[1]))) { E(`part ${p.id}: pin coordinates must be integers`); continue; }
-    if (p.variant !== undefined && !(d.variants || []).includes(p.variant)) E(`part ${p.id} (${p.type}): unknown variant "${p.variant}"; allowed ${(d.variants || []).join(', ') || 'none'}`);
+    if (p.variant !== undefined && !d.anyVariant && !(d.variants || []).includes(p.variant)) E(`part ${p.id} (${p.type}): unknown variant "${p.variant}"; allowed ${(d.variants || []).join(', ') || 'none'}`);
     for (const [k, v] of Object.entries(p.p || {})) {
       const spec = d.p[k];
       if (!spec) { W(`part ${p.id} (${p.type}): unknown parameter "${k}" is ignored by the engine`); continue; }

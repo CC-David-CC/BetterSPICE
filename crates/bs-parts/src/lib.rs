@@ -707,7 +707,6 @@ pub fn to_bsc_part(part: &Part) -> Result<BscPart, MapError> {
             set(&mut p, "l", Some(need("inductance", "needed for L")?));
             set(&mut p, "dcr", n("dcr"));
         }
-        "passive.crystal" => return Err(MapError::NoLiveDevice { kind: part.kind.clone() }),
         "passive.transformer" => {
             device = "xfmr".into();
             set(&mut p, "lp", Some(need("lp", "needed for the primary inductance")?));
@@ -717,18 +716,6 @@ pub fn to_bsc_part(part: &Part) -> Result<BscPart, MapError> {
                 _ => None,
             });
             set(&mut p, "k", k);
-        }
-        "passive.fuse" => {
-            device = "fuse".into();
-            let ir = need("i_rated", "needed for the trip current")?;
-            set(&mut p, "r", n("cold_resistance"));
-            set(&mut p, "itrip", Some(ir * n("trip_factor").unwrap_or(2.0)));
-        }
-        "electromech.relay" => {
-            device = "vswitch".into();
-            set(&mut p, "von", Some(need("v_pickup", "needed for the pick-up threshold")?));
-            set(&mut p, "voff", Some(need("v_dropout", "needed for the drop-out threshold")?));
-            set(&mut p, "ron", n("contact_resistance"));
         }
         "diode.rectifier" | "diode.schottky" => {
             device = "diode".into();
@@ -984,7 +971,20 @@ pub fn to_bsc_part(part: &Part) -> Result<BscPart, MapError> {
             set(&mut p, "kvco", Some(need("kvco", "needed for the VCO gain")?));
             set(&mut p, "vhi", n("vhi"));
         }
-        other => return Err(MapError::NoLiveDevice { kind: other.to_string() }),
+        // extended templates (parts/templates/ext/, also relay / fuse / crystal): every field names the device
+        // parameter it fills, so the mapping is generic; a required field without a value is reported as missing
+        other => {
+            let dev = match &tpl.device {
+                Some(d) if tpl.fields.iter().any(|f| f.param.is_some()) => d.clone(),
+                _ => return Err(MapError::NoLiveDevice { kind: other.to_string() }),
+            };
+            device = dev;
+            for f in tpl.fields.iter() {
+                let Some(k) = &f.param else { continue };
+                let v = if f.required { Some(need(&f.key, &format!("needed for the {} parameter {}", device, k))?) } else { n(&f.key) };
+                set(&mut p, k, v);
+            }
+        }
     }
     // live overrides
     if let Some(live) = part.model.as_ref().and_then(|m| m.live.as_ref()) {
@@ -995,7 +995,11 @@ pub fn to_bsc_part(part: &Part) -> Result<BscPart, MapError> {
             variant = live.variant.clone();
         }
     }
-    let names: Vec<String> = pin_names(&device, variant.as_deref()).into_iter().map(String::from).collect();
+    let mut names: Vec<String> = pin_names(&device, variant.as_deref()).into_iter().map(String::from).collect();
+    if names.is_empty() {
+        let v = variant.clone().or_else(|| tpl.variants.first().cloned()).unwrap_or_default();
+        names = tpl.pins_by_variant.get(&v).unwrap_or(&tpl.pins).iter().map(|n| n.replace('−', "-").to_lowercase()).collect();
+    }
     let mut pin_map = BTreeMap::new();
     if let Some(live) = part.model.as_ref().and_then(|m| m.live.as_ref()) {
         pin_map = live.pins.clone();
@@ -1012,6 +1016,5 @@ pub fn to_bsc_part(part: &Part) -> Result<BscPart, MapError> {
             }
         }
     }
-    let _ = tpl;
     Ok(BscPart { device, variant, p, pin_names: names, pin_map })
 }

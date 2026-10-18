@@ -32,10 +32,10 @@ const P_ISOI2C: &[&str] = &["VCC1", "SDA1", "SCL1", "GND1", "GND2", "SCL2", "SDA
 
 pub fn pin_names(kind: &str, variant: Option<&str>) -> Option<&'static [&'static str]> {
     Some(match (kind, variant) {
+        ("lvlshift", Some("1t45")) => P_1T45,
         ("lvlshift", Some("2t45")) => P_2T45,
-        ("lvlshift", Some("txs2")) => P_TXS2,
         ("lvlshift", Some("txs8")) => P_TXS8,
-        ("lvlshift", _) => P_1T45,
+        ("lvlshift", _) => P_TXS2,
         ("rs485", _) => P_485,
         ("can", Some("3v3")) => P_CAN3,
         ("can", _) => P_CAN5,
@@ -186,7 +186,7 @@ pub struct LvlShift {
 
 impl LvlShift {
     pub fn build(p: &Part) -> Result<Box<dyn Device>, Diag> {
-        let v = p.variant.as_deref().unwrap_or("1t45");
+        let v = p.variant.as_deref().unwrap_or("txs2");
         if !LS_VARIANTS.contains(&v) {
             return Err(variant_err(p, LS_VARIANTS));
         }

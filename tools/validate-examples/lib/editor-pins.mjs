@@ -2,7 +2,7 @@
 // exactly the pin offsets the editor draws (docs/SYMBOLS.md is generated from the same table).
 // Node >= 23.6 strips TypeScript types natively; the two files are copied to a temp folder with explicit
 // .ts import specifiers because Node's ESM loader needs file extensions.
-import { readFileSync, writeFileSync, mkdirSync } from 'node:fs';
+import { readFileSync, writeFileSync, mkdirSync, existsSync } from 'node:fs';
 import { join, dirname } from 'node:path';
 import { tmpdir } from 'node:os';
 import { createHash } from 'node:crypto';
@@ -16,17 +16,22 @@ function load(name) {
     .replace(/^import type .*$/gm, '')
     .replace(/from '\.\/iclayout'/g, "from './iclayout.ts'");
 }
-const pinsSrc = load('pins.ts');
+// pins.ts pulls the extension table in with Vite's import.meta.glob; Node has no glob, so swap it for a static import.
+const pinsSrc = load('pins.ts').replace(/const EXT = import\.meta\.glob\([^;]*;/,
+  existsSync(join(symDir, 'ext-pins.ts')) ? "import * as __ext from './ext-pins.ts'; const EXT = { ext: __ext };" : 'const EXT = {};');
 const icSrc = load('iclayout.ts');
-const hash = createHash('sha1').update(pinsSrc).update(icSrc).digest('hex').slice(0, 12);
+const extSrc = existsSync(join(symDir, 'ext-pins.ts')) ? load('ext-pins.ts') : '';
+const hash = createHash('sha1').update(pinsSrc).update(icSrc).update(extSrc).digest('hex').slice(0, 12);
 const dir = join(tmpdir(), 'bs-editor-pins-' + hash);
 mkdirSync(dir, { recursive: true });
 writeFileSync(join(dir, 'pins.ts'), pinsSrc);
 writeFileSync(join(dir, 'iclayout.ts'), icSrc);
+if (extSrc) writeFileSync(join(dir, 'ext-pins.ts'), extSrc);
 const pins = await import(pathToFileURL(join(dir, 'pins.ts')).href);
 const ic = await import(pathToFileURL(join(dir, 'iclayout.ts')).href);
 
 export const PINS = pins.PINS;
+export const EXT_BASE = pins.EXT_BASE || {};
 export const pinOffsets = pins.pinOffsets;
 export const editorPinNames = pins.pinNames;
 
