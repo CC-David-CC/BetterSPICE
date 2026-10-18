@@ -75,6 +75,37 @@ export function showPartMenu(host: HTMLElement, x: number, y: number, partId: st
   open = m;
 }
 
+/** Context menu for a net (wire, label, flag): probe it on the scope or add it to the logic analyzer. */
+export function showNetMenu(host: HTMLElement, x: number, y: number, at: [number, number], netName: string) {
+  showMenu(host, x, y, netName, [
+    ['Add probe (scope)', '', () => S.addProbe({ label: `V ${netName}`, kind: 'v', at })],
+    ['Add to logic analyzer…', '', () => {
+      const t = window.prompt('Logic threshold in volts (5 V CMOS 2.5, 3.3 V CMOS 1.65, TTL 1.4)', '1.65');
+      if (t === null) return;
+      const thr = Number(t);
+      S.addLogicProbe(at, `D ${netName}`, isFinite(thr) ? thr : 1.65);
+    }],
+  ]);
+}
+
+function showMenu(host: HTMLElement, x: number, y: number, head: string, items: [string, string, () => void][]) {
+  closeMenu();
+  const m = document.createElement('div');
+  m.className = 'bs-menu';
+  m.setAttribute('role', 'menu');
+  const esc = (t: string) => t.replace(/&/g, '&amp;').replace(/</g, '&lt;');
+  m.innerHTML = `<div class="bs-menu-head">${esc(head)}</div>` + items.map(([l, k], i) => `<button role="menuitem" data-i="${i}"><span>${esc(l)}</span>${k ? `<kbd>${k}</kbd>` : ''}</button>`).join('');
+  host.appendChild(m);
+  const r = host.getBoundingClientRect();
+  m.style.left = Math.max(4, Math.min(x, r.width - m.offsetWidth - 4)) + 'px';
+  m.style.top = Math.max(4, Math.min(y, r.height - m.offsetHeight - 4)) + 'px';
+  m.addEventListener('mousedown', e => e.stopPropagation());
+  m.addEventListener('click', e => { const b = (e.target as HTMLElement).closest('button'); if (!b) return; const it = items[+b.dataset.i!]; closeMenu(); it[2](); });
+  const off = (e: Event) => { if (!m.contains(e.target as Node)) { closeMenu(); window.removeEventListener('mousedown', off, true); } };
+  setTimeout(() => window.addEventListener('mousedown', off, true));
+  open = m;
+}
+
 export const MENU_STYLE = `
 .bs-editor .bs-menu { position: absolute; z-index: 8; min-width: 190px; padding: 4px 0; background: var(--surface); border: 1px solid var(--rule);
   border-radius: 2px; font-family: var(--font-sans); color: var(--text); }

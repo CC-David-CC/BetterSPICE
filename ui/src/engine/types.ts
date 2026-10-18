@@ -134,6 +134,10 @@ export interface LiveEngine {
   /** True when the loaded circuit can be advanced. */
   runnable(): boolean;
   dispose?(): void;
+  /** Device digital output channels (logic analyzer); index = channel id. Stable until load/edit. */
+  digitalChannels?(): { name: string; width: number; part: string }[];
+  /** Digital edges since the last call (first call: initial values). value NaN = X/Z. */
+  takeDigital?(): { t: ArrayLike<number>; ch: ArrayLike<number>; value: ArrayLike<number> };
 }
 
 export const pkey = (x: number, y: number) => x + ',' + y;
