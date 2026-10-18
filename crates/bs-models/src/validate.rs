@@ -148,7 +148,7 @@ pub struct Worker {
 
 impl Worker {
     pub fn new(search: Vec<PathBuf>) -> Worker {
-        Worker { lib: None, last_plots: None, search, timeout: Duration::from_secs(20), dead: false }
+        Worker { lib: None, last_plots: None, search, timeout: Duration::from_secs(12), dead: false }
     }
 
     fn take_library(&mut self, path: &PathBuf) -> (PathBuf, Library) {
@@ -560,7 +560,12 @@ impl Worker {
 /// (class, role of each subckt pin as an index into the class bench node order).
 pub fn discrete_subckt_class(kind: &str, pins: &[String]) -> Option<(Class, Vec<Option<usize>>)> {
     let low: Vec<String> = pins.iter().map(|p| p.to_ascii_lowercase()).collect();
-    let find = |names: &[&str]| low.iter().position(|p| names.contains(&p.as_str()));
+    let find = |names: &[&str]| {
+        low.iter().position(|p| names.contains(&p.as_str())).or_else(|| {
+            // long names: drainin, gate_int, source1 ...
+            low.iter().position(|p| names.iter().any(|n| n.len() >= 4 && p.starts_with(n)))
+        })
+    };
     match kind {
         "diode" | "zener" | "schottky" | "led" if pins.len() == 2 => {
             let a = find(&["a", "anode", "an", "p", "+"]);
@@ -616,9 +621,10 @@ pub fn discrete_subckt_class(kind: &str, pins: &[String]) -> Option<(Class, Vec<
 
 /// Re-target a discrete bench at a subcircuit: the DUT node list follows the subckt pin order,
 /// unused pins get 1 MΩ to ground.
-pub fn remap_bench(b: &Bench, perm: &[Option<usize>]) -> Bench {
+pub fn remap_bench(b: &Bench, perm: &[Option<usize>], pins: &[String]) -> Bench {
     let mut out = b.clone();
     let mut extra = vec![];
+    let mut tcase = false;
     for e in out.els.iter_mut() {
         if let crate::bench::El::Dut { nodes } = e {
             let class_nodes = nodes.clone();
@@ -627,6 +633,16 @@ pub fn remap_bench(b: &Bench, perm: &[Option<usize>]) -> Bench {
                 match p.and_then(|k| class_nodes.get(k).cloned()) {
                     Some(n) => n2.push(n),
                     None => {
+                        let pn = pins.get(i).map(|s| s.to_ascii_lowercase()).unwrap_or_default();
+                        if matches!(pn.as_str(), "tcase" | "tc" | "tamb" | "ta" | "temp" | "tref" | "t_case" | "case") {
+                            // thermal pins of vendor power models (Infineon Tj/Tcase): case at 25 °C
+                            if !tcase {
+                                extra.push(crate::bench::El::V { name: "VTCASE".into(), p: "bstc".into(), n: "0".into(), src: crate::bench::Src::Dc(25.0) });
+                                tcase = true;
+                            }
+                            n2.push("bstc".into());
+                            continue;
+                        }
                         let n = format!("bsx{i}");
                         extra.push(crate::bench::El::R { name: format!("RX{i}"), a: n.clone(), b: "0".into(), r: 1e6 });
                         n2.push(n);
@@ -644,14 +660,17 @@ impl Worker {
     #[allow(clippy::too_many_arguments)]
     fn validate_discrete_subckt(&mut self, job: &Job, lib: &Library, deck: &Deck, conv: &crate::convert::Converted, xc: (Class, Vec<Option<usize>>), name: &str, pins: &[String]) -> Outcome {
         let (class, perm) = xc;
+        // the catalog kind can have the wrong polarity (P-channel parts filed under nmos): try both
         let try_classes: Vec<Class> = match class {
             Class::Jfet { .. } => vec![Class::Jfet { pch: false }, Class::Jfet { pch: true }],
+            Class::Mos { pch, vdmos } => vec![Class::Mos { pch, vdmos }, Class::Mos { pch: !pch, vdmos }],
+            Class::Bjt { pnp } => vec![Class::Bjt { pnp }, Class::Bjt { pnp: !pnp }],
             c => vec![c],
         };
         let mut first: Option<Outcome> = None;
         for cl in try_classes {
             let benches: Vec<Bench> = discrete(cl, None).iter().map(|b| {
-                let mut b = remap_bench(b, &perm);
+                let mut b = remap_bench(b, &perm, pins);
                 b.reltol = 1e-4;
                 b
             }).collect();
@@ -663,10 +682,14 @@ impl Worker {
             o.m = discrete_measures(cl, &plots);
             let plausible = match cl {
                 Class::Jfet { .. } => o.m.get("idss").map(|i| *i > 1e-7).unwrap_or(false),
+                Class::Mos { .. } => o.m.get("id_max_vgs").map(|i| *i > 1e-4).unwrap_or(false),
+                Class::Bjt { .. } => o.m.get("hfe_1m").map(|h| *h > 1.0).unwrap_or(false),
                 _ => true,
             };
-            if !plausible && first.is_none() {
-                first = Some(o);
+            if !plausible {
+                if first.is_none() {
+                    first = Some(o);
+                }
                 continue;
             }
             o.fit = crate::ic::fit_discrete(cl, &job.kind, &o.m, &benches, &perm);
@@ -675,6 +698,10 @@ impl Worker {
             }
             return o;
         }
-        first.unwrap_or_else(|| Outcome::broken(job, "No bench ran.", ""))
+        let mut o = first.unwrap_or_else(|| Outcome::broken(job, "No bench ran.", ""));
+        if o.status == "works" || o.status == "converted" {
+            o.reason = format!("Runs, but does not conduct like a {} with pins {} (no live-view fit).", job.kind, pins.join(" "));
+        }
+        o
     }
 }

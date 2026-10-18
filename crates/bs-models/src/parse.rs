@@ -240,8 +240,14 @@ pub fn logical_lines(text: &str) -> Vec<(usize, String)> {
         if body.trim().is_empty() {
             continue;
         }
-        // `.ENDS.SUBCKT X ...` (two cards glued by a vendor export)
+        // `.ENDS.SUBCKT X ...` (two cards glued by a vendor export), `.ENDS*////` (glued comment)
         let lb = body.to_ascii_lowercase();
+        if lb.starts_with(".ends") {
+            if let Some(p) = lb.find('*') {
+                out.push((ln, body[..p].trim().to_string()));
+                continue;
+            }
+        }
         if lb.starts_with(".ends") {
             if let Some(p) = lb[5..].find(".subckt") {
                 let p = p + 5;
@@ -497,7 +503,13 @@ pub fn parse_subckt_header(card: &str) -> Option<(String, Vec<String>, Vec<(Stri
 }
 
 fn first_word_lower(s: &str) -> String {
-    s.split_whitespace().next().unwrap_or("").to_ascii_lowercase()
+    let w = s.split_whitespace().next().unwrap_or("").to_ascii_lowercase();
+    if w.starts_with('.') {
+        // `.ENDS*////` (comment glued to the keyword)
+        let end = w[1..].find(|c: char| !(c.is_ascii_alphanumeric() || c == '_')).map(|p| p + 1).unwrap_or(w.len());
+        return w[..end].to_string();
+    }
+    w
 }
 
 /// Feature signals of one card (for the dialect vote).

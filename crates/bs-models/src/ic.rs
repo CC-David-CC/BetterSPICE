@@ -544,6 +544,9 @@ pub fn generic_bench(npins: usize) -> Vec<Bench> {
     for (i, n) in nodes.iter().enumerate() {
         e.push(res(&format!("RT{i}"), n, "0", 1e6));
     }
+    if npins == 0 {
+        e.push(res("RT0", "bsp0", "0", 1e6));
+    }
     e.push(El::Dut { nodes });
     vec![Bench { name: "op".into(), els: e, ana: Ana::Op, reltol: 1e-3 }]
 }
@@ -622,7 +625,7 @@ fn finish_fit(ty: &str, variant: Option<String>, params: BTreeMap<String, f64>, 
 #[allow(clippy::too_many_arguments)]
 pub fn validate_ic(w: &mut Worker, job: &Job, lib: &Library, deck: &Deck, conv: &Converted, class: Class, name: &str, pins: &[String], missing: Option<(String, usize, usize)>) -> Outcome {
     if class == Class::Generic || pins.is_empty() {
-        let b = generic_bench(pins.len().max(1));
+        let b = generic_bench(pins.len());
         let mut o = w.run_status(job, lib, deck, conv, &b, 'X', name, missing);
         let _ = w.take_plots();
         o.m.clear();

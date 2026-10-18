@@ -93,7 +93,7 @@ fn validate(opts: &[(String, String)], flags: &[String]) -> i32 {
     let params_dir = cat.dir.join("model-params");
     let limit: usize = opt(opts, &["limit", "n"]).and_then(|s| s.parse().ok()).unwrap_or(usize::MAX);
     let workers: usize = opt(opts, &["jobs", "j"]).and_then(|s| s.parse().ok()).unwrap_or(24);
-    let timeout: u64 = opt(opts, &["timeout"]).and_then(|s| s.parse().ok()).unwrap_or(90);
+    let timeout: u64 = opt(opts, &["timeout"]).and_then(|s| s.parse().ok()).unwrap_or(75);
     let force = flag(opts, flags, "force");
     let retry = flag(opts, flags, "retry-broken");
     let mpn = opt(opts, &["mpn"]).map(|s| s.to_ascii_lowercase());

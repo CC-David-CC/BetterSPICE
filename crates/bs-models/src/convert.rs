@@ -101,6 +101,9 @@ struct Ctx<'a> {
     /// substitutions for PSpice OPTIONAL: pins inside the current subckt
     subst: Vec<(String, String)>,
     cur_model: String,
+    /// Elements renamed in the current subcircuit (E1 -> BE1): `I(E1)` references are rewritten at `.ends`.
+    renames: Vec<(String, String)>,
+    sub_start: usize,
 }
 
 impl Ctx<'_> {
@@ -132,7 +135,7 @@ impl Ctx<'_> {
 /// Convert an extracted deck (see [`crate::deck::closure`]) to ngspice-native syntax.
 /// `dialect` is the source file's feature vote ("pspice", "ltspice", "hspice", "generic").
 pub fn convert(lib: &Library, src: &Deck, dialect: &str) -> Converted {
-    let mut cx = Ctx { lib, src, dialect, out: Converted::default(), models: HashMap::new(), env: HashMap::new(), subst: vec![], cur_model: String::new() };
+    let mut cx = Ctx { lib, src, dialect, out: Converted::default(), models: HashMap::new(), env: HashMap::new(), subst: vec![], cur_model: String::new(), renames: vec![], sub_start: 0 };
     cx.out.deck.missing = src.missing.clone();
     cx.out.deck.encrypted = src.encrypted.clone();
     // pass 1: models (AKO needs bases), numeric params
@@ -157,12 +160,15 @@ pub fn convert(lib: &Library, src: &Deck, dialect: &str) -> Converted {
         let line = src.lines[k].clone();
         let w = first_lower(&line);
         if w == ".subckt" {
+            apply_renames(&mut cx);
+            cx.sub_start = cx.out.deck.lines.len();
             cx.cur_model = line.split_whitespace().nth(1).unwrap_or("").to_string();
             let h = convert_subckt_header(&mut cx, k, &line);
             cx.emit(k, h);
             continue;
         }
         if w == ".ends" {
+            apply_renames(&mut cx);
             cx.subst.clear();
             cx.emit(k, ".ends".into());
             continue;
@@ -186,6 +192,8 @@ pub fn convert(lib: &Library, src: &Deck, dialect: &str) -> Converted {
             'a' => {
                 if line.contains('%') || line.contains('[') || is_xspice_a(&cx, &line) {
                     cx.emit(k, line);
+                } else if split_tokens(&line).get(9).map(|t| t.eq_ignore_ascii_case("ota")).unwrap_or(false) {
+                    convert_ota(&mut cx, k, &line);
                 } else {
                     let ty = split_tokens(&line).into_iter().find(|t| is_ltspice_a_type(t)).unwrap_or_else(|| "?".into());
                     cx.err(k, format!("LTspice A-device `{}` ({}) has no ngspice equivalent in the converter.", line.split_whitespace().next().unwrap_or("A"), ty), &line);
@@ -200,7 +208,50 @@ pub fn convert(lib: &Library, src: &Deck, dialect: &str) -> Converted {
         }
     }
     let _ = needs_prelude;
+    apply_renames(&mut cx);
     cx.out
+}
+
+/// Rewrite `I(old)` -> `I(new)` in the lines emitted since the current subcircuit started.
+fn apply_renames(cx: &mut Ctx) {
+    if cx.renames.is_empty() {
+        cx.sub_start = cx.out.deck.lines.len();
+        return;
+    }
+    let ren = std::mem::take(&mut cx.renames);
+    for l in cx.out.deck.lines[cx.sub_start..].iter_mut() {
+        if !l.to_ascii_lowercase().contains("i(") {
+            continue;
+        }
+        let mut s = l.clone();
+        for (old, new) in &ren {
+            let pat = format!("i({})", old.to_ascii_lowercase());
+            let mut out = String::new();
+            let mut rest = s.as_str();
+            loop {
+                match rest.to_ascii_lowercase().find(&pat) {
+                    Some(p) => {
+                        let ok_before = p == 0 || !rest.as_bytes()[p - 1].is_ascii_alphanumeric();
+                        out.push_str(&rest[..p]);
+                        if ok_before {
+                            out.push_str(&format!("I({new})"));
+                        } else {
+                            out.push_str(&rest[p..p + pat.len()]);
+                        }
+                        rest = &rest[p + pat.len()..];
+                    }
+                    None => {
+                        out.push_str(rest);
+                        break;
+                    }
+                }
+            }
+            s = out;
+        }
+        *l = s;
+    }
+    cx.rule("I(E..)->I(BE..) references");
+    cx.sub_start = cx.out.deck.lines.len();
 }
 
 fn first_lower(s: &str) -> String {
@@ -672,6 +723,7 @@ fn convert_eg(cx: &mut Ctx, k: usize, line: &str) {
             let Some((e, _)) = brace_group(rest) else { break };
             let ex = bexpr(cx, k, &e);
             cx.rule("E/G VALUE->B");
+            cx.renames.push((name.clone(), format!("B{name}")));
             cx.emit(k, format!("B{} {} {} {}={}", name, np, nm, if is_g { "I" } else { "V" }, ex));
             return;
         }
@@ -692,6 +744,7 @@ fn convert_eg(cx: &mut Ctx, k: usize, line: &str) {
         let x0 = &pts[0];
         let xn = &pts[pts.len() - 2];
         cx.rule("TABLE->pwl");
+        cx.renames.push((name.clone(), format!("B{name}")));
         cx.emit(k, format!("B{} {} {} {}=pwl(min(max({}, {}), {}), {})", name, np, nm, if is_g { "I" } else { "V" }, ex, x0, xn, pts.join(", ")));
         return;
     }
@@ -706,6 +759,7 @@ fn convert_eg(cx: &mut Ctx, k: usize, line: &str) {
             cx.emit(k, format!("* unsupported: {line}"));
             return;
         };
+        cx.renames.push((name.clone(), format!("B{name}")));
         laplace(cx, k, line, &name, &np, &nm, is_g, &input, &h);
         return;
     }
@@ -1006,6 +1060,76 @@ fn convert_passive(cx: &mut Ctx, k: usize, line: &str) {
     if let Some(c) = &cpar {
         cx.emit(k, format!("C{name}_par {a} {b} {}", fix_value(c)));
     }
+}
+
+/// LTspice OTA A-device (`A in1p in1n in2p in2n nc rail iout gnd OTA G= Iout= Vhigh= Vlow= Rout= Cout=
+/// linear ...`, pin order from the SIMetrix LTspice-device reference). LTspice does not document the
+/// equations; this is a best-effort transconductor: I(iout) = Iout·tanh(G·vd/Iout) (G·vd when
+/// `linear` or no Iout), vd = V(in1p,in1n) + V(in2p,in2n), output clamped to Vlow..Vhigh (vs gnd)
+/// by a 1 kS soft clamp, Rout / Cout to gnd. Noise parameters (en, enk, in, ink) are dropped.
+fn convert_ota(cx: &mut Ctx, k: usize, line: &str) {
+    let t = tokens(line);
+    let name = &t[0];
+    let (p1, n1, p2, n2, out, gnd) = (&t[1], &t[2], &t[3], &t[4], &t[7], &t[8]);
+    let mut g = 0.0f64;
+    let mut iout: Option<String> = None;
+    let mut vh: Option<String> = None;
+    let mut vl: Option<String> = None;
+    let mut rout: Option<String> = None;
+    let mut cout: Option<String> = None;
+    let mut linear = false;
+    let mut gtxt = "0".to_string();
+    for tok in &t[10..] {
+        let low = tok.to_ascii_lowercase();
+        if low == "linear" {
+            linear = true;
+            continue;
+        }
+        let Some((key, v)) = tok.split_once('=') else { continue };
+        let v = strip_braces(v);
+        match key.to_ascii_lowercase().as_str() {
+            "g" => {
+                gtxt = v.clone();
+                g = spice_num(&v).or_else(|| eval_const(&v, &cx.env).ok()).unwrap_or(1.0);
+            }
+            "iout" => iout = Some(v),
+            "vhigh" => vh = Some(v),
+            "vlow" => vl = Some(v),
+            "rout" => rout = Some(v),
+            "cout" => cout = Some(v),
+            _ => {}
+        }
+    }
+    let noise_only = (p1 == n1 && p2 == n2) || g == 0.0;
+    cx.rule("LTspice OTA->B-source (approximate)");
+    if noise_only {
+        // inputs shorted / G=0: only a noise generator; DC/AC/transient unaffected
+        if let Some(r) = &rout {
+            cx.emit(k, format!("R{name}_out {out} {gnd} {r}"));
+        }
+        cx.emit(k, format!("* noise-only OTA dropped: {}", super::parse::shorten(line, 100)));
+        return;
+    }
+    let vd = format!("(V({p1},{n1})+V({p2},{n2}))");
+    let core = match (&iout, linear) {
+        (Some(i), false) => format!("({i})*tanh(({gtxt})*{vd}/({i}))"),
+        _ => format!("({gtxt})*{vd}"),
+    };
+    let mut expr = core;
+    if let Some(h) = &vh {
+        expr = format!("{expr}-1e3*max(V({out},{gnd})-({h}),0)");
+    }
+    if let Some(l) = &vl {
+        expr = format!("{expr}+1e3*max(({l})-V({out},{gnd}),0)");
+    }
+    cx.emit(k, format!("B{name} {gnd} {out} I={expr}"));
+    if let Some(r) = &rout {
+        cx.emit(k, format!("R{name}_out {out} {gnd} {r}"));
+    }
+    if let Some(c) = &cout {
+        cx.emit(k, format!("C{name}_out {out} {gnd} {c}"));
+    }
+    cx.note(k, format!("{name}: LTspice OTA converted to a behavioural transconductor; LTspice's exact OTA equations are undocumented, so this conversion is approximate."), line);
 }
 
 fn convert_switch(cx: &mut Ctx, k: usize, line: &str) {
