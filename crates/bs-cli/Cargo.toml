@@ -2,10 +2,20 @@
 name = "bs-cli"
 version.workspace = true
 edition.workspace = true
+description = "bspice CLI, MCP server, agent hub and headless helpers shared with the desktop app"
+
+[lib]
+name = "bs_cli"
+path = "src/lib.rs"
 
 [[bin]]
 name = "bspice"
 path = "src/main.rs"
+
+[features]
+default = []
+# Link the real simulation engine (crates/bs-engine). Off until AG1's public API lands on main.
+engine = []
 
 [dependencies]
 bs-engine = { path = "../bs-engine" }
