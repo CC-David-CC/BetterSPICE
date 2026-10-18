@@ -159,6 +159,8 @@ export function checkCircuit(c) {
   }
   for (let x = 0; x < segs.length; x++) for (let y = x + 1; y < segs.length; y++) {
     if (collinearOverlap(segs[x].s, segs[y].s)) E(`wires ${segs[x].i} and ${segs[y].i}: overlap along ${fmt(segs[x].s[0])}-${fmt(segs[x].s[1])}`);
+    const q = crossing(segs[x].s, segs[y].s);
+    if (q) W(`wires ${segs[x].i} and ${segs[y].i}: cross at ${fmt(q)} without connecting (avoid crossings where possible)`);
   }
 
   // every pin touches something; dangling wire ends

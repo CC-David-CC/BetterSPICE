@@ -257,5 +257,40 @@
     "name": "Buck module block (MP1584-style), load step",
     "description": "A behavioural buck module (5 V set, 90 % efficient, 1 MHz ripple) feeds a load that steps from 0.5 A to 1.5 A every 5 ms. The input current follows P_out / (η·V_in); watch the output dip and recover with τ = 20 µs.",
     "file": "switching-converters/buck-module-block.bsc"
+  },
+  {
+    "category": "Linear regulators",
+    "slug": "zener-bjt-pass",
+    "name": "Zener reference with BJT pass transistor",
+    "description": "DZ holds Q1’s base at 5.6 V; the emitter follows one V_BE lower, so the 100 mA load sees about 5 V while the input ripples between 11 and 13 V. The zener only carries the base current, not the load current.",
+    "file": "linear-regulators/zener-bjt-pass.bsc"
+  },
+  {
+    "category": "Linear regulators",
+    "slug": "opamp-series-regulator",
+    "name": "Op-amp series regulator (LM317 principle)",
+    "description": "U1 compares the divided output (FB) with the 1.25 V reference and drives Q1 until they match: VOUT = 1.25 V × (1 + R1/R2) = 5 V. The ripple on V in barely reaches the output because the loop gain fights it.",
+    "file": "linear-regulators/opamp-series-regulator.bsc"
+  },
+  {
+    "category": "Linear regulators",
+    "slug": "ldo-ripple-and-dropout",
+    "name": "LDO block: ripple rejection and dropout",
+    "description": "An AP2112-style 3.3 V LDO (V_DO 250 mV, PSRR 65 dB) is fed 4.5 V ± 1 V. While V in stays above 3.55 V the output is flat; on the dips it drops out and follows V in − 0.25 V. Raise the offset of V1 to 5 V and the dips disappear.",
+    "file": "linear-regulators/ldo-ripple-and-dropout.bsc"
+  },
+  {
+    "category": "Linear regulators",
+    "slug": "bridge-7805",
+    "name": "Bridge rectifier into a 7805",
+    "description": "A 12 V AC source, bridge and 1000 µF reservoir feed a 7805-style regulator (2 V dropout). The reservoir (inside the bridge drawing, grounded at its foot) ripples by about 2 V at 100 Hz, the 5 V output stays flat as long as the valleys stay above 7 V.",
+    "file": "linear-regulators/bridge-7805.bsc"
+  },
+  {
+    "category": "Linear regulators",
+    "slug": "tl431-shunt",
+    "name": "TL431 adjustable shunt regulator",
+    "description": "The TL431 sinks whatever current keeps its REF pin at 2.495 V; with R2 = R3 the cathode sits at 2 × 2.495 ≈ 5 V. R1 drops the rest of the 12 V input. Change R2 to set other voltages: V = 2.495 V × (1 + R2/R3).",
+    "file": "linear-regulators/tl431-shunt.bsc"
   }
 ]

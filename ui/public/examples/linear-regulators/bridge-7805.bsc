@@ -1,0 +1,35 @@
+{
+  "bsc": 1,
+  "name": "Bridge rectifier into a 7805",
+  "category": "Linear regulators",
+  "description": "A 12 V AC source, bridge and 1000 µF reservoir feed a 7805-style regulator (2 V dropout). The reservoir (inside the bridge drawing, grounded at its foot) ripples by about 2 V at 100 Hz, the 5 V output stays flat as long as the valleys stay above 7 V.",
+  "sim": {"dt":0.00001,"speed":0.02,"vRange":18,"simulate":{"stop":0.2,"maxStep":0.00002}},
+  "parts": [
+    {"id":"V1","type":"vsin","pins":[[2,6],[2,10]],"p":{"amp":17,"freq":50}},
+    {"id":"D1","type":"diode","variant":"rectifier","pins":[[8,8],[8,2]],"p":{"is":7e-9,"n":1.98,"rs":0.042,"bv":1000,"cj0":2.6e-11}},
+    {"id":"D3","type":"diode","variant":"rectifier","pins":[[8,14],[8,8]],"p":{"is":7e-9,"n":1.98,"rs":0.042,"bv":1000,"cj0":2.6e-11}},
+    {"id":"D2","type":"diode","variant":"rectifier","pins":[[20,8],[20,2]],"p":{"is":7e-9,"n":1.98,"rs":0.042,"bv":1000,"cj0":2.6e-11}},
+    {"id":"D4","type":"diode","variant":"rectifier","pins":[[20,14],[20,8]],"p":{"is":7e-9,"n":1.98,"rs":0.042,"bv":1000,"cj0":2.6e-11}},
+    {"id":"C1","type":"cap","pins":[[14,6],[14,10]],"p":{"c":0.001}},
+    {"id":"GND1","type":"gnd","pins":[[14,14]]},
+    {"id":"U1","type":"reg","pins":[[24,2],[32,2],[28,6]],"p":{"kind":"ldo","vset":5,"vdo":2,"iq":0.005,"ilim":1.5,"psrr_db":70,"rout":0.03}},
+    {"id":"C2","type":"cap","pins":[[36,4],[36,8]],"p":{"c":0.00001}},
+    {"id":"RL","type":"res","pins":[[40,4],[40,8]],"p":{"r":50}},
+    {"id":"GND2","type":"gnd","pins":[[32,10]]}
+  ],
+  "wires": [
+    [2,6,4,6], [4,6,4,8], [4,8,8,8], [2,10,2,16], [2,16,22,16], [22,8,22,16],
+    [20,8,22,8], [8,2,14,2], [14,2,20,2], [20,2,24,2], [8,14,14,14], [14,14,20,14],
+    [14,2,14,6], [14,10,14,14], [32,2,36,2], [36,2,40,2], [36,2,36,4], [36,8,36,10],
+    [40,2,40,4], [40,8,40,10], [28,6,28,10], [28,10,32,10], [32,10,36,10], [36,10,40,10]
+  ],
+  "labels": [
+    {"name":"VRAW","at":[24,2]},
+    {"name":"VOUT","at":[40,2]}
+  ],
+  "probes": [
+    {"label":"V raw","kind":"v","at":[24,2]},
+    {"label":"V out","kind":"v","at":[40,2]},
+    {"label":"I C1","kind":"i","part":"C1"}
+  ]
+}

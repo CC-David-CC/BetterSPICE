@@ -1,0 +1,28 @@
+{
+  "bsc": 1,
+  "name": "LDO block: ripple rejection and dropout",
+  "category": "Linear regulators",
+  "description": "An AP2112-style 3.3 V LDO (V_DO 250 mV, PSRR 65 dB) is fed 4.5 V ± 1 V. While V in stays above 3.55 V the output is flat; on the dips it drops out and follows V in − 0.25 V. Raise the offset of V1 to 5 V and the dips disappear.",
+  "sim": {"dt":0.00001,"speed":0.02,"vRange":6,"simulate":{"stop":0.1,"maxStep":0.00002}},
+  "parts": [
+    {"id":"V1","type":"vsin","pins":[[2,5],[2,9]],"p":{"amp":1,"freq":100,"offset":4.5}},
+    {"id":"CI","type":"cap","pins":[[7,5],[7,9]],"p":{"c":0.000001}},
+    {"id":"U1","type":"reg","pins":[[10,2],[18,2],[14,6]],"p":{"kind":"ldo","vset":3.3,"vdo":0.25,"iq":0.000055,"ilim":0.75,"psrr_db":65,"rout":0.05}},
+    {"id":"CO","type":"cap","pins":[[22,5],[22,9]],"p":{"c":0.000001}},
+    {"id":"RL","type":"res","pins":[[26,5],[26,9]],"p":{"r":33}},
+    {"id":"GND1","type":"gnd","pins":[[10,12]]}
+  ],
+  "wires": [
+    [2,2,2,5], [2,9,2,12], [2,2,7,2], [7,2,10,2], [7,2,7,5], [7,9,7,12],
+    [18,2,22,2], [22,2,26,2], [22,2,22,5], [22,9,22,12], [26,2,26,5], [26,9,26,12],
+    [14,6,14,12], [2,12,7,12], [7,12,10,12], [10,12,14,12], [14,12,22,12], [22,12,26,12]
+  ],
+  "labels": [
+    {"name":"VOUT","at":[26,2]}
+  ],
+  "probes": [
+    {"label":"V in","kind":"v","at":[2,2]},
+    {"label":"V out","kind":"v","at":[26,2]},
+    {"label":"I load","kind":"i","part":"RL"}
+  ]
+}
