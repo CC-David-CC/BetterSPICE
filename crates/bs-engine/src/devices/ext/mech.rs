@@ -58,7 +58,7 @@ pub fn specs(kind: &str) -> Option<Vec<Spec>> {
             gt0("vth"),
             ge0("deadband"),
         ],
-        "encoder" => vec![range("ppr", 1.0, 1000.0), any("pos"), range("detents", 1.0, 1000.0), any("rpm"), gt0("ron"), gt0("roff"), ge0("bounce"), range("push", 0.0, 1.0)],
+        "encoder" => vec![range("ppr", 1.0, 1000.0), any("pos"), range("detents", 1.0, 1000.0), range("rpm", -1e5, 1e5), gt0("ron"), gt0("roff"), ge0("bounce"), range("push", 0.0, 1.0)],
         _ => return None,
     })
 }

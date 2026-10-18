@@ -123,4 +123,17 @@ fn encoder_quadrature_order_and_rpm() {
     let w = analysis::tran(&c, 1.0, 1e-3).unwrap();
     let falls = rising_crossings(&w, "V(a)", 2.5).len();
     assert!((falls as i32 - 20).abs() <= 1, "{falls}");
+    // a spin rate no shaft reaches is rejected: 1e12 rpm schedules billions of quadrature edges
+    // (a multi-gigabyte allocation)
+    let r = net_unchecked(&[
+        ("V1", "vdc", &["v", "0"], r#"{"v":5}"#),
+        ("RA", "res", &["v", "a"], r#"{"r":10e3}"#),
+        ("RB", "res", &["v", "b"], r#"{"r":10e3}"#),
+        ("E1", "encoder", &["a", "0", "b"], r#"{"rpm":1e12}"#),
+    ]);
+    let ds = match r {
+        Ok(c) => c.diags,
+        Err(d) => d,
+    };
+    assert!(ds.iter().any(|d| d.message.contains("rpm")), "rpm = 1e12 must be rejected: {ds:?}");
 }
