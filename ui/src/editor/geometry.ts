@@ -196,7 +196,7 @@ export function buildGeometry(doc: BscDoc, measure: Measure): Geometry {
       const r: Rect = [Math.min(a[0], b[0]) * G - 3, Math.min(a[1], b[1]) * G - 3, Math.max(a[0], b[0]) * G + 3, Math.max(a[1], b[1]) * G + 3];
       soft.add(r); soft.add(r); // leads weigh double
     } else for (const d of g.dots) {
-      for (let k = 0; k + 3 < d.pts.length; k += 2) soft.add([Math.min(d.pts[k], d.pts[k + 2]) - 3, Math.min(d.pts[k + 1], d.pts[k + 3]) - 3, Math.max(d.pts[k], d.pts[k + 2]) + 3, Math.max(d.pts[k + 1], d.pts[k + 3]) + 3]);
+      for (let k = 0; k + 3 < d.pts.length; k += 2) hard.add([Math.min(d.pts[k], d.pts[k + 2]) - 3, Math.min(d.pts[k + 1], d.pts[k + 3]) - 3, Math.max(d.pts[k], d.pts[k + 2]) + 3, Math.max(d.pts[k + 1], d.pts[k + 3]) + 3]);
     }
   }
   // net labels first (fixed positions)

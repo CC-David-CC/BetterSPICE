@@ -645,6 +645,8 @@ class Reg extends Dev {
     if (this.kind === 'ldo' || this.kind === 'ref') iin = Math.max(0, iout) + p.iq;
     else iin = Math.max(0, vout * iout) / (p.eff * Math.max(vin, 0.5)) + p.iq;
     if (this.kind === 'iso') iin = Math.max(0, vout * iout) / (p.eff * Math.max(vin, 0.5)) + p.iq;
+    // an unpowered block draws nothing (keeps an open input from being pulled negative)
+    iin *= Math.max(0, Math.min(1, vin / 0.5));
     stI(c, this.n[0], this.n[2], iin);
     this.iinN = iin;
   }

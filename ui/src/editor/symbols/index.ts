@@ -81,7 +81,7 @@ export function canonicalState(type: string, variant?: string, params?: Record<s
   const p = { ...(info?.params || {}), ...(params || {}) };
   if (info?.twoPin) {
     const def = symbolDef(type);
-    const len = Math.max(40, Math.ceil(((def.body || 20) + 24) / 40) * 40);
+    const len = (def.body || 20) + 16;
     return { type, variant, p, len, pins: [[-len / 2, 0], [len / 2, 0]] };
   }
   const pins = (info ? info.pins(variant, p) : [[-2, 0], [2, 0]]).map(q => [q[0] * 20, q[1] * 20] as Pt);
@@ -100,7 +100,7 @@ export function symbolSvg(type: string, variant?: string, opts: { params?: Recor
   const pad = 3;
   x0 -= pad; y0 -= pad; x1 += pad; y1 += pad;
   const w = x1 - x0, h = y1 - y0;
-  const size = opts.width || opts.height ? ` width="${opts.width ?? ''}" height="${opts.height ?? ''}"` : '';
+  const size = (opts.width ? ` width="${opts.width}"` : '') + (opts.height ? ` height="${opts.height}"` : '');
   return `<svg xmlns="http://www.w3.org/2000/svg" viewBox="${x0} ${y0} ${w} ${h}"${size} fill="none" stroke="currentColor" stroke-linecap="square" stroke-linejoin="miter" aria-hidden="true">${pen.out.join('')}</svg>`;
 }
 

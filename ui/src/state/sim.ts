@@ -5,7 +5,7 @@ import type { BscDoc, BscProbe, Diag, Frame, LiveEngine, Pt } from '../engine/ty
 import { pkey } from '../engine/types';
 import { wireCurrents } from '../engine/topology';
 import { JsEngine } from '../engine/js/JsEngine';
-import { createEngine, wasmAvailable } from '../engine/index';
+import { WasmEngine, wasmAvailable, loadWasmModule } from '../engine/wasm';
 import { doc, docDiags, topology, onChange, applyOps, type Author } from './circuit';
 
 export interface LiveFrame extends Frame {
@@ -79,9 +79,28 @@ function publishFrame(force = false) {
   });
 }
 
+/** 'wasm' when the WASM module loaded; each document load tries it first and falls back to JS per document. */
+let preferred: 'js' | 'wasm' = 'js';
+let wasmMod: any = null;
+
 function loadEngine(d: BscDoc) {
-  const ld = engine.load(d);
+  if (preferred === 'wasm' && wasmMod && engine.name !== 'wasm') { engine.dispose?.(); engine = new WasmEngine(wasmMod); }
+  let ld = engine.load(d);
+  let ed: Diag[] = [];
+  if (engine.name === 'wasm' && ld.some(x => x.severity === 'error')) {
+    // the WASM engine cannot run this circuit; if the JS engine can, use it and show why (never silently)
+    const js = new JsEngine();
+    const jd = js.load(d);
+    if (!jd.some(x => x.severity === 'error')) {
+      ed = ld.filter(x => x.severity === 'error').map(x => ({ ...x, severity: 'warning' as const, message: `WASM engine: ${x.message} Using the JS live engine for this circuit.` }));
+      engine.dispose?.();
+      engine = js;
+      ld = jd;
+    }
+  }
   batch(() => {
+    engineName.value = engine.name as 'js' | 'wasm';
+    engineDiags.value = ed;
     loadDiags.value = ld;
     runDiags.value = [];
     halted.value = !engine.runnable();
@@ -94,6 +113,8 @@ function loadEngine(d: BscDoc) {
 
 function editEngine(d: BscDoc) {
   const ld = engine.edit(d);
+  // while paused, one timestep refreshes pin currents so readouts are not stale
+  if (!running.peek() && engine.runnable()) { const r = engine.advance(engine.dt(), 50); if (r.diags.length) runDiags.value = [...runDiags.peek(), ...r.diags]; }
   batch(() => {
     loadDiags.value = ld;
     runDiags.value = runDiags.peek().filter(x => x.severity === 'warning');
@@ -105,11 +126,15 @@ function editEngine(d: BscDoc) {
 
 /** Switch engines (e.g. 'wasm' when the pkg is present). Reloads the document. */
 export async function useEngine(prefer?: 'js' | 'wasm') {
-  const { engine: e, diags: ed } = await createEngine(prefer);
-  engine.dispose?.();
-  engine = e;
-  engineName.value = e.name as 'js' | 'wasm';
-  engineDiags.value = ed;
+  if (prefer === 'js') { preferred = 'js'; engine.dispose?.(); engine = new JsEngine(); loadEngine(doc.peek()); return; }
+  try {
+    wasmMod = await loadWasmModule();
+    preferred = 'wasm';
+  } catch (e) {
+    preferred = 'js';
+    engineDiags.value = [{ severity: 'warning', code: 'E_ENGINE', message: `WASM engine failed to load: ${e instanceof Error ? e.message : e}. Using the JS live engine.`, fix: 'Rebuild ui/src/engine/wasm/pkg with scripts/build-wasm.ps1.', parts: [], at: [], time: null, source: 'editor' }];
+    return;
+  }
   loadEngine(doc.peek());
 }
 
@@ -227,7 +252,8 @@ function tick(now: number) {
     const sp = speed.peek();
     acc += sp * dtw;
     const tr = traces.peek();
-    const chunks = Math.max(1, Math.min(24, Math.ceil(acc / (tr.window / H))));
+    const edt = engine.dt();
+    const chunks = Math.max(1, Math.min(24, Math.ceil(acc / (tr.window / H)), Math.floor(acc / edt)));
     const budget = 10;
     const t0 = performance.now();
     let steps = 0, wall = 0, halt = false;
@@ -261,7 +287,7 @@ function tick(now: number) {
 // start
 loadEngine(doc.peek());
 if (typeof requestAnimationFrame === 'function') requestAnimationFrame(tick);
-if (wasmAvailable()) useEngine('wasm').catch(e => {
+if (wasmAvailable() && !(typeof location !== 'undefined' && /[?&]engine=js/.test(location.search))) useEngine('wasm').catch(e => {
   engineDiags.value = [{ severity: 'warning', code: 'E_ENGINE', message: `WASM engine failed: ${e instanceof Error ? e.message : e}`, fix: 'Using the JS live engine.', parts: [], at: [], time: null, source: 'editor' }];
 });
 
@@ -287,4 +313,35 @@ export function partReading(id: string, f: Frame | null = frame.peek()): { v: nu
   else if (part.pins.length === 2) { v = pinV[0] - pinV[1]; i = pinI[0]; p = v * i; }
   else { v = pinV[0] - pinV[pinV.length - 1]; i = pinI[0]; p = pinI.reduce((s, c, j) => s + c * (pinV[j] || 0), 0); }
   return { v, i, p, pinV, pinI };
+}
+
+/** V / I / P per part id, refreshed at 10 Hz (measurements table, inspector). */
+export const readings = computed<Record<string, { v: number; i: number; p: number }>>(() => {
+  const f = frameSlow.value;
+  const out: Record<string, { v: number; i: number; p: number }> = {};
+  if (!f) return out;
+  for (const part of doc.value.parts) {
+    if (part.type === 'gnd') continue;
+    const r = partReading(part.id, f);
+    if (r) out[part.id] = { v: r.v, i: r.i, p: r.p };
+  }
+  return out;
+});
+/** Number of nets (nodes) in the circuit. */
+export const nodeCount = computed(() => topology.value.nNets);
+
+/** Unit of a probe ('V' for v / vd, 'A' for i). */
+export const probeUnit = (p: BscProbe) => (p.kind === 'i' ? 'A' : 'V');
+
+/** Chronological copy of the trace ring buffer: one series per probe (for scope panels). `tr` index = colour --tr(k % 6 + 1). */
+export function traceSeries(): { label: string; unit: string; color: string; t: Float64Array; v: Float64Array }[] {
+  const tr = traces.peek(), s = tr.store, n = s.count;
+  const start = (s.head - n + s.H) % s.H;
+  const t = new Float64Array(n);
+  for (let k = 0; k < n; k++) t[k] = s.t[(start + k) % s.H];
+  return tr.probes.map((p, j) => {
+    const v = new Float64Array(n), src = s.v[j];
+    for (let k = 0; k < n; k++) v[k] = src ? src[(start + k) % s.H] : NaN;
+    return { label: p.label, unit: probeUnit(p), color: `var(--tr${(j % 6) + 1})`, t, v };
+  });
 }

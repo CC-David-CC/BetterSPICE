@@ -7,3 +7,5 @@ export {
 } from './symbols/index';
 export { valueText } from './geometry';
 export type { Op } from './docops';
+export { openFile, saveFile, saveFileAs, isDesktop } from './file';
+export { reloadDoc } from '../state/circuit';
