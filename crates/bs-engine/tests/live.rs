@@ -40,3 +40,22 @@ fn bench_bridge() {
     let us = t0.elapsed().as_secs_f64() * 1e6;
     println!("bridge: {steps} steps in {:.1} ms, {:.2} us/step ({it} advance calls)", us / 1e3, us / steps as f64);
 }
+
+#[test]
+fn verify_circuits_run() {
+    // the ngspice comparison circuits (checked locally against ngspice 4x: op 1e-6, tran < 0.1 %, ac < 1e-5 dB)
+    for (f, stop, step) in [
+        ("verify_diode_rect.bsc", 3e-3, 1e-6),
+        ("verify_zener.bsc", 4e-3, 1e-6),
+        ("verify_bjt_amp.bsc", 3e-3, 1e-6),
+        ("verify_mos_inverter.bsc", 1e-5, 1e-8),
+        ("verify_jfet.bsc", 2e-3, 1e-6),
+        ("verify_rlc_xfmr.bsc", 3e-3, 1e-6),
+        ("verify_sources.bsc", 4e-3, 1e-6),
+    ] {
+        let c = load_file(f);
+        bs_engine::analysis::op(&c).unwrap_or_else(|d| panic!("{f}: {d:?}"));
+        let w = bs_engine::analysis::tran(&c, stop, step).unwrap_or_else(|d| panic!("{f}: {d:?}"));
+        assert!((w.t.last().unwrap() - stop).abs() < 1e-12 * stop.max(1.0), "{f}");
+    }
+}
