@@ -44,6 +44,8 @@ pub fn pin_names(kind: &str, variant: Option<&str>) -> Option<&'static [&'static
         "and" | "or" | "nand" | "nor" | "xor" => &["in1", "in2", "out"],
         "dff" => &["d", "clk", "q", "qn"],
         "counter4" => &["clk", "q0", "q1", "q2", "q3"],
+        "pwmgen" => &["ctrl", "out", "gnd"],
+        "ctrl" => &[],
         _ => return None,
     })
 }
@@ -75,6 +77,9 @@ pub fn pin_counts(kind: &str, variant: Option<&str>) -> &'static [usize] {
 }
 
 pub fn pin_name(kind: &str, variant: Option<&str>, i: usize) -> String {
+    if kind == "ctrl" {
+        return format!("{i}");
+    }
     match pin_names(kind, variant) {
         Some(n) if i < n.len() => n[i].to_string(),
         _ => (i + 1).to_string(),
@@ -181,7 +186,9 @@ pub fn specs(kind: &str) -> Vec<Spec> {
             ge0("ripple"),
             gt0("tau"),
         ],
-        "not" | "and" | "or" | "nand" | "nor" | "xor" | "dff" | "counter4" => vec![gt0("vdd"), ge0("tpd")],
+        "not" | "and" | "or" | "nand" | "nor" | "xor" | "dff" | "counter4" => vec![gt0("vdd"), ge0("tpd"), gt0("rout")],
+        "pwmgen" => vec![gt0("freq"), any("vramp_lo"), any("vramp_hi"), any("vhi"), gt0("rout"), gt0("tr")],
+        "ctrl" => vec![range("inputs", 0.0, 64.0), range("outputs", 0.0, 64.0), gt0("fs"), range("bits", 1.0, 32.0), gt0("vref"), ge0("vhi"), gt0("rout"), gt0("tr")],
         _ => vec![],
     }
 }

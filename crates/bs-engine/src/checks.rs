@@ -38,9 +38,8 @@ pub fn dc_info(part: &crate::circuit::Part) -> DcInfo {
             }
         }
         "xfmr" => {
+            // windings carry a 1 µΩ resistance in the model
             d.groups = g(&[&[0, 1], &[2, 3]]);
-            d.vbranches.push((0, 1));
-            d.vbranches.push((2, 3));
         }
         "vswitch" => d.groups = g(&[&[0, 1], &[2, 3]]),
         "vdc" | "vsin" | "vpulse" | "vpwl" => {
@@ -100,6 +99,8 @@ pub fn dc_info(part: &crate::circuit::Part) -> DcInfo {
         "and" | "or" | "nand" | "nor" | "xor" => d.groups = g(&[&[2, GND]]),
         "dff" => d.groups = g(&[&[2, GND], &[3, GND]]),
         "counter4" => d.groups = g(&[&[1, GND], &[2, GND], &[3, GND], &[4, GND]]),
+        "pwmgen" => d.groups = g(&[&[1, 2]]),
+        "ctrl" => d.groups = vec![(0..n).collect()],
         _ => d.groups = vec![(0..n).collect()],
     }
     // drop groups that refer to pins the part does not have
@@ -151,6 +152,22 @@ fn check_structure(c: &Circuit, out: &mut Vec<Diag>) {
                 .with_parts([p.id.clone()])
                 .with_at(p.pins.first().copied()),
             );
+        }
+        if p.kind == "ctrl" {
+            let ni = p.num("inputs", 2.0).max(0.0) as usize;
+            let no = p.num("outputs", 2.0).max(0.0) as usize;
+            if p.pins.len() != ni + no + 1 {
+                out.push(
+                    Diag::error(
+                        codes::E_MODEL,
+                        format!("{} (ctrl) has {} pins; with inputs = {} and outputs = {} it needs {}.", p.id, p.pins.len(), ni, no, ni + no + 1),
+                        format!("Set inputs/outputs of {} to match its pins.", p.id),
+                    )
+                    .with_parts([p.id.clone()])
+                    .with_at(p.pins.iter().copied()),
+                );
+            }
+            continue;
         }
         if params::pin_names(&p.kind, p.variant.as_deref()).is_none() {
             out.push(
