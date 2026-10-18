@@ -1,7 +1,7 @@
 // Simulation setup fields: each with a one-line plain-English explanation.
 import type { AnalysisKind, Params } from './types';
 
-export interface Field { key: string; label: string; unit?: string; def: string; help: string; options?: string[] }
+export interface Field { key: string; label: string; unit?: string; def: string; help: string; options?: string[]; /** placeholder when empty */ ph?: string }
 
 export const KIND_LABEL: Record<AnalysisKind, string> = {
   tran: 'Transient', ac: 'AC sweep', dc: 'DC sweep', op: 'Operating point', step: 'Parameter step', fft: 'FFT',
@@ -42,7 +42,7 @@ export const FIELDS: Record<AnalysisKind, Field[]> = {
     { key: 'srcStep', label: 'Source stepping', def: 'auto', options: ['auto', 'off'], help: 'Ramps all sources up from zero if gmin stepping alone does not converge.' },
   ],
   step: [
-    { key: 'param', label: 'Parameter', def: 'RL.r', help: 'Which part value to vary, written as part.key, for example RL.r or C1.c.' },
+    { key: 'param', label: 'Parameter', def: '', ph: 'part.key, for example R1.r', help: 'Which part value to vary, written as part.key, for example R1.r or C1.c. Defaults to the first resistor of the circuit.' },
     { key: 'values', label: 'Values', def: '100, 220, 470, 1k, 2.2k', help: 'Comma-separated list of values, one run each.' },
     { key: 'base', label: 'Analysis to repeat', def: 'tran', options: ['tran', 'ac', 'dc'], help: 'The analysis that runs once per value with its own settings from its tab.' },
   ],

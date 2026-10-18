@@ -372,6 +372,28 @@ try {
     check('a part the engine does not simulate is symbol only: WASM keeps running the rest, the diag names it', r.engine === 'wasm' && Math.abs(r.i - 0.0025) < 1e-4 && r.so.length === 1 && /U9/.test(r.so[0]) && !r.errs.length, JSON.stringify(r).slice(0, 400));
   });
 
+  /* ---------------------------------------------------------- B-01: parameter step defaults to a part of the open circuit */
+  await run('param step', async () => {
+    await boot();
+    const json = fs.readFileSync(path.join(root, 'examples', 'filters', 'active-high-pass.bsc'), 'utf8');
+    const r = await ev(async json => {
+      const { C } = window.__bsState; C.openDoc(json, 'active-high-pass.bsc');
+      await new Promise(r => setTimeout(r, 200));
+      const a0 = window.__bs.analysis();
+      const param = a0.params.step.param;
+      const ok = C.doc.peek().parts.some(p => p.type === 'res' && param === p.id + '.r');
+      window.__bs.setAnalysisParam('step', 'values', '1k, 10k'); window.__bs.setAnalysisParam('tran', 'stop', '2m'); window.__bs.setAnalysisParam('tran', 'maxStep', '10u');
+      await window.__bs.runAnalysis('step');
+      const a1 = window.__bs.analysis();
+      window.__bs.setAnalysisParam('step', 'param', 'RL.r');
+      await window.__bs.runAnalysis('step');
+      const a2 = window.__bs.analysis();
+      return { param, ok, kind: a1.kind, err1: a1.error, err2: a2.error };
+    }, json);
+    check('Parameter step: default is the first resistor of the open circuit and runs', r.ok && r.kind === 'step' && !r.err1, JSON.stringify(r));
+    check('Parameter step: unknown part says "There is no part RL in this circuit."', r.err2 === 'There is no part RL in this circuit.', String(r.err2));
+  });
+
   /* ---------------------------------------------------------- .bspart kinds -> device types */
   await run('kinds', async () => {
     const idx = JSON.parse(fs.readFileSync(path.join(root, 'parts', 'templates', 'index.json'), 'utf8'));

@@ -34,7 +34,7 @@ export function SimSetup() {
                       {f.options.map(o => <option key={o} value={o}>{o}</option>)}
                     </select>
                   ) : (
-                    <input id={`s-${f.key}`} class={'input' + (invalid ? ' bad' : '')} value={v} spellcheck={false} onInput={e => setParam(kind, f.key, (e.currentTarget as HTMLInputElement).value)} />
+                    <input id={`s-${f.key}`} class={'input' + (invalid ? ' bad' : '')} value={v} placeholder={f.ph} spellcheck={false} onInput={e => setParam(kind, f.key, (e.currentTarget as HTMLInputElement).value)} />
                   )}
                   {f.unit && <span class="unit">{f.unit}</span>}
                 </div>
