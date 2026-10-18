@@ -116,6 +116,18 @@ fn part_lines(names: &[String], p: &Part, out: &mut String, models: &mut String,
             let ic = if p.has("ic") { format!(" IC={}", num(p.num("ic", 0.0))) } else { String::new() };
             out.push_str(&format!("{} {} {} {}{}\n", elem(id, 'C'), top, n(1), num(p.num("c", 1e-6)), ic));
         }
+        "wireseg" => match crate::devices::wireseg::as_ind(p) {
+            // a plain wire is its series resistance and self-inductance (devices/wireseg.rs)
+            Ok(q) => {
+                let mid = format!("{}_dcr", elem(id, 'L'));
+                out.push_str(&format!("{}_DCR {} {} {}
+", elem(id, 'R'), mid, n(1), num(q.num("dcr", 0.0))));
+                out.push_str(&format!("{} {} {} {}
+", elem(id, 'L'), n(0), mid, num(q.num("l", 1e-6))));
+            }
+            Err(d) => out.push_str(&format!("* {} (wireseg): {}
+", id, d.message)),
+        },
         "ind" => {
             let dcr = p.num("dcr", 0.0);
             let bot = if dcr > 0.0 {

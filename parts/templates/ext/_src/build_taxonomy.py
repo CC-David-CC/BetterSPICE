@@ -17,7 +17,7 @@ ROOT = os.path.abspath(os.path.join(os.path.dirname(__file__), "..", "..", "..",
 # ------------------------------------------------------------------ device status
 # Types the engine (crates/bs-engine on main) already simulates.
 ENGINE = set("""res cap ind pot xfmr switch vswitch fuse vdc vsin vpulse vpwl idc isin vcvs vccs gnd battery diode led npn pnp
-nmos pmos njf pjf igbt opamp comparator vref timer555 reg not and or nand nor xor dff counter4 pwmgen ctrl""".split())
+nmos pmos njf pjf igbt opamp comparator vref timer555 reg not and or nand nor xor dff counter4 pwmgen ctrl wireseg vsquare vfunc ifunc""".split())
 # Types specified in DEVICES.md (contract) but not yet in the engine.
 DEVICES_MD = set("""pwmctl gatedrv ledctl chgctl hbridge supervisor adc dac sh vco pfd divider pid filter fsm lut deadtime softstart uvlo
 ocp relay relay_latch ssr sw amux opto subckt probe label""".split())
@@ -84,6 +84,7 @@ fam("passives", "Passives", "resistors, capacitors, inductors, transformers, fer
     S("inductor", "Inductors", "ind ind:power ind:rf ind:adjustable", "L", ["inductor"], ["inductor"]),
     S("ferrite", "Ferrite beads", "ferrite"),
     S("cmc", "Common-mode chokes", "cmc"),
+    S("wire", "Wires and cables", "wireseg", note="a plain length of wire: resistance and self-inductance from length, size (mm², AWG or diameter), material and temperature"),
     S("transformer", "Transformers", "xfmr xfmr_multi:ct xfmr_multi:ct_pri xfmr_multi:dual xfmr_multi:flyback xfmr_multi:current", "~Alt+T", ["transformer"], ["transformer"]),
 ])
 fam("sources", "Sources", "voltage and current sources, batteries, solar cells, ground", [
@@ -257,6 +258,7 @@ fam("rf", "RF", "antennas, RF filters, baluns, amplifiers, RF switches", [
     S("ics", "RF transceivers, modules, RFID", "chip:generic mcu:generic"),
 ])
 fam("tlines", "Transmission lines", "controlled-impedance lines: PCB traces, wires, cables, differential pairs", [
+    S("wires", "Plain wire", "wireseg", note="no ground plane or return path: the wire's own R and L"),
     S("lines", "Lines, traces and cables", "tline:ideal tline:microstrip tline:stripline tline:cpwg tline:wire tline:pair tline:coax tline:twisted",
       note="Z0, delay and losses from the length and cross section; the inspector shows the computed impedance"),
     S("diffpairs", "Differential pairs", "tline_diff:microstrip tline_diff:stripline tline_diff:twisted tline_diff:wires tline_diff:ideal",

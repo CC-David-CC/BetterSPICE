@@ -14,6 +14,7 @@ function valueOf(part: { type: string; p?: Record<string, unknown> }): string {
     case 'res': return eng(n('r'), 'Ω');
     case 'cap': return eng(n('c'), 'F');
     case 'ind': return eng(n('l'), 'H');
+    case 'wireseg': return `${eng(n('len') || 1, 'm')} · ${p.p.mm2 !== undefined ? n('mm2') + ' mm²' : p.p.awg !== undefined ? 'AWG ' + n('awg') : eng(n('d'), 'm')}`;
     case 'vdc': return eng(n('v'), 'V');
     case 'vsin': return `${eng(n('amp'), 'V')} · ${eng(n('freq'), 'Hz')}`;
     case 'vpulse': return `${eng(n('v1') || 0, 'V')}–${eng(n('v2'), 'V')} · ${eng(1 / n('period'), 'Hz')}`;

@@ -101,6 +101,7 @@ export function valueText(part: BscPart): string {
     case 'res': return engv(p.r ?? 1000, 'Ω');
     case 'cap': return engv(p.c ?? 1e-6, 'F');
     case 'ind': return engv(p.l ?? 1e-3, 'H');
+    case 'wireseg': return engv(p.len ?? 1, 'm') + ' · ' + (p.mm2 !== undefined ? Number(p.mm2) + ' mm²' : p.awg !== undefined ? 'AWG ' + p.awg : engv(p.d ?? 8e-4, 'm'));
     case 'pot': return engv(p.r ?? 1e4, 'Ω') + ' · ' + Math.round((p.pos ?? 0.5) * 100) + '%';
     case 'xfmr': return '1:' + (p.ratio ?? 1);
     case 'vdc': return engv(p.v ?? 5, 'V');

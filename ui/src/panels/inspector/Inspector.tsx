@@ -23,6 +23,7 @@ import { frameSlow, pointV } from '@/state/sim';
 import { CATALOG } from '@/editor';
 import { SOURCE_TYPES, isSourceType } from '@/editor/retype';
 import { SourceFields } from './FuncGen';
+import { WireFields } from './WireFields';
 import { PREVIEW_TYPES } from '@/engine/sourcewave';
 
 /** Fields for types without a hand-written definition: numeric defaults from the editor catalog. */
@@ -155,7 +156,7 @@ export function Inspector() {
             </div>
           )}
           <TlineGeo part={part} />
-          {PREVIEW_TYPES.has(part.type) ? <SourceFields part={part} /> : (tl ?? basicDefs(part.type, part.variant, defs)).map(d => <Field key={d.key} part={part} d={d} />)}
+          {part.type === 'wireseg' ? <WireFields part={part} /> : PREVIEW_TYPES.has(part.type) ? <SourceFields part={part} /> : (tl ?? basicDefs(part.type, part.variant, defs)).map(d => <Field key={d.key} part={part} d={d} />)}
           <TlineExtra part={part} />
           <div class="insp-more">
             {kindOf(part) && <button class="linkbtn" onClick={() => openModelDialog(part.id, 'quick')}>Quick model from datasheet</button>}

@@ -142,6 +142,15 @@ export function TlineExtra({ part }: { part: Part }) {
           </select>
         </div>
       )}
+      {fields.has('d') && (
+        <div class="insp-field">
+          <label class="insp-lab" for="f-tl-mm2">Wire size</label>
+          <select id="f-tl-mm2" class="input" value="" onChange={e => { const a = Number((e.currentTarget as HTMLSelectElement).value); if (a > 0) set('d', Number((2 * Math.sqrt(a * 1e-6 / Math.PI)).toPrecision(4))); }}>
+            <option value="">Set from mm²</option>
+            {[0.14, 0.25, 0.34, 0.5, 0.75, 1, 1.5, 2.5, 4, 6, 10, 16].map(a => <option key={a} value={a}>{a} mm² (⌀ {(2 * Math.sqrt(a / Math.PI)).toFixed(2)} mm)</option>)}
+          </select>
+        </div>
+      )}
       <div class="tl-res" aria-label="Computed line parameters">
         <div class="insp-lab tl-head">Computed</div>
         {!m && <div class="insp-note">Calculator loads with the engine.</div>}

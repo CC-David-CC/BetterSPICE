@@ -95,6 +95,7 @@ pub fn specs(kind: &str) -> Option<Vec<Spec>> {
         ge0("r"),
         ge0("g"),
         gt0("w"),
+        gt0("mm2"),
         gt0("h"),
         gt0("s"),
         ge0("t"),

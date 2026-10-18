@@ -33,7 +33,7 @@ const extMod: any = Object.values(EXT)[0] || {};
 export const EXT_BASE: Record<string, any> = extMod.EXT_BASE || extMod.BASE || {};
 
 export const PINS: Record<string, PinDef> = {
-  res: two('a', 'b'), cap: two('a', 'b'), ind: two('a', 'b'), switch: two('a', 'b'), fuse: two('a', 'b'),
+  res: two('a', 'b'), cap: two('a', 'b'), ind: two('a', 'b'), wireseg: two('a', 'b'), switch: two('a', 'b'), fuse: two('a', 'b'),
   pot: fixed({ '*': [['a', -2, 0], ['b', 2, 0], ['wiper', 0, -2]] }),
   xfmr: fixed({ '*': [['p1', -2, -2], ['p2', -2, 2], ['s1', 2, -2], ['s2', 2, 2]] }),
   vswitch: fixed({ '*': [['a', -2, 0], ['b', 2, 0], ['c+', -1, 2], ['c−', 1, 2]] }),

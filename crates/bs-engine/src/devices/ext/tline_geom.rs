@@ -397,6 +397,13 @@ pub fn resolve(diff: bool, variant: Option<&str>, pm: &Map<String, Value>) -> Re
         }
     };
     let dia = |p: &P| -> Result<f64, String> {
+        // conductor size: mm2 (cross-section, mm²) wins, then awg, then d (diameter)
+        if let Some(a) = p.get("mm2") {
+            if a > 0.0 && a.is_finite() {
+                return Ok(2.0 * (a * 1e-6 / PI).sqrt());
+            }
+            return Err(format!("parameter mm2 = {a} must be greater than 0"));
+        }
         match p.get("awg") {
             Some(n) if n.is_finite() && (-3.0..=60.0).contains(&n) => Ok(awg_d(n)),
             Some(n) => Err(format!("parameter awg = {n} is out of range; allowed -3 (0000) to 60")),

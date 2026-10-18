@@ -62,6 +62,7 @@ const BASE: Record<string, Base> = {
     name: 'Capacitor', prefix: 'C', family: 'passive', params: { c: 10e-6 }, key: 'C',
     variants: [{ id: 'ideal', name: 'Ideal' }, ...vn('ceramic polarized tantalum polymer film supercap trimmer safety_x safety_y', { ceramic: 'Ceramic (MLCC)', polarized: 'Electrolytic (polarized)', tantalum: 'Tantalum', polymer: 'Polymer', film: 'Film', supercap: 'Supercapacitor', trimmer: 'Trimmer', safety_x: 'Safety X', safety_y: 'Safety Y' })],
   },
+  wireseg: { name: 'Wire (length, gauge)', prefix: 'W', family: 'passive', params: { len: 1, mm2: 0.5, material: 'cu', temp: 20 } },
   ind: { name: 'Inductor', prefix: 'L', family: 'passive', params: { l: 10e-3 }, key: 'L', variants: [{ id: 'ideal', name: 'Ideal' }, ...vn('power rf adjustable', { power: 'Power (DCR, saturation)', rf: 'RF', adjustable: 'Adjustable' })] },
   pot: { name: 'Potentiometer', prefix: 'RV', family: 'passive', params: { r: 10000, pos: 0.5 }, variants: vn('lin log rlog trimmer slide rheostat', { lin: 'Linear', log: 'Log (audio, A)', rlog: 'Reverse log (C)', trimmer: 'Trimmer', slide: 'Slide', rheostat: 'Rheostat' }) },
   xfmr: { name: 'Transformer', prefix: 'T', family: 'passive', params: { lp: 1e-3, ratio: 1, k: 0.999 } },

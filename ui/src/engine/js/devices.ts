@@ -4,6 +4,7 @@ import type { BscPart } from '../types';
 import { pnjlim } from './solver';
 import { funcShape, shapeValue, type FuncShape } from '../funcgen';
 import { squareShape } from '../sourcewave';
+import { wireGeom } from '../wiregeom';
 import { Script, ScriptError } from './rhai';
 
 export const VT = 0.025852;
@@ -267,6 +268,11 @@ const FUNC_SPEC = (current: boolean): ParamSpec => ({
   [current ? 'ipp' : 'vpp']: { def: current ? 2e-3 : 5 }, offset: { def: 0 }, duty: { def: 0.5, min: 0 },
   rise: { def: 1e-9, min: 0 }, fall: { def: 1e-9, min: 0 }, phase: { def: 0 }, delay: { def: 0, min: 0 },
 });
+// plain wire: an inductor with series resistance, both from the geometry (engine/wiregeom.ts = Rust wireseg.rs)
+class Wireseg extends Ind {
+  spec: ParamSpec = { len: { def: 1, gt: 0 }, mm2: { def: undefined }, awg: { def: undefined }, d: { def: undefined }, material: { def: 'cu', str: true }, temp: { def: 20 }, l: { def: 1e-6 }, dcr: { def: 0 }, ic: { def: undefined } };
+  setup() { const g = wireGeom(this.part.p ?? {}); if (g.ok) { this.p.l = g.l; this.p.dcr = g.r; } super.setup(); }
+}
 class Vfunc extends VSrc {
   spec = FUNC_SPEC(false);
   private sh: FuncShape | null = null; private shp: unknown = null;
@@ -936,7 +942,7 @@ class Logic extends Dev {
 /* ------------------------------------------------------------ registry */
 type DevCtor = new (part: BscPart, n: number[]) => Dev;
 export const DEVICES: Record<string, DevCtor> = {
-  res: Res, pot: Pot, cap: Cap, ind: Ind, xfmr: Xfmr, switch: Switch, fuse: Fuse, vswitch: VSwitch,
+  res: Res, pot: Pot, cap: Cap, ind: Ind, wireseg: Wireseg, xfmr: Xfmr, switch: Switch, fuse: Fuse, vswitch: VSwitch,
   vdc: Vdc, vsin: Vsin, vpulse: Vpulse, vpwl: Vpwl, vfunc: Vfunc, vsquare: Vsquare, battery: Battery, idc: Idc, isin: Isin, ifunc: Ifunc, vcvs: Vcvs, vccs: Vccs,
   diode: Diode, led: Led, npn: Bjt, pnp: Bjt, nmos: Mos, pmos: Mos,
   opamp: OpAmp, comparator: Comparator, vref: Vref, timer555: Timer555, reg: Reg, pwmgen: PwmGen, ctrl: Ctrl,

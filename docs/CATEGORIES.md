@@ -24,6 +24,7 @@ Resistors, capacitors, inductors, transformers, ferrites.
 | Inductors | `passives.inductor` | `ind`, `ind:power`, `ind:rf`, `ind:adjustable` | `L` | inductor, tpl:inductor |
 | Ferrite beads | `passives.ferrite` | `ferrite` |  |  |
 | Common-mode chokes | `passives.cmc` | `cmc` |  |  |
+| Wires and cables (a plain length of wire: resistance and self-inductance from length, size (mm², AWG or diameter), material and temperature) | `passives.wire` | `wireseg` |  |  |
 | Transformers | `passives.transformer` | `xfmr`, `xfmr_multi:ct`, `xfmr_multi:ct_pri`, `xfmr_multi:dual`, `xfmr_multi:flyback`, `xfmr_multi:current` | *Alt+T* | transformer, tpl:transformer |
 
 ## 2. Sources (`sources`)
@@ -282,6 +283,7 @@ Controlled-impedance lines: PCB traces, wires, cables, differential pairs.
 
 | subcategory | id | parts (draft first) | hotkey | models / templates |
 |---|---|---|---|---|
+| Plain wire (no ground plane or return path: the wire's own R and L) | `tlines.wires` | `wireseg` |  |  |
 | Lines, traces and cables (Z0, delay and losses from the length and cross section; the inspector shows the computed impedance) | `tlines.lines` | `tline:ideal`, `tline:microstrip`, `tline:stripline`, `tline:cpwg`, `tline:wire`, `tline:pair`, `tline:coax`, `tline:twisted` |  |  |
 | Differential pairs (even / odd modes: Zdiff = 2 Zodd, Zcm = Zeven / 2) | `tlines.diffpairs` | `tline_diff:microstrip`, `tline_diff:stripline`, `tline_diff:twisted`, `tline_diff:wires`, `tline_diff:ideal` |  |  |
 

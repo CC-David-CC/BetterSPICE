@@ -9,7 +9,7 @@ pub fn pin_names(kind: &str, variant: Option<&str>) -> Option<&'static [&'static
         return Some(n);
     }
     Some(match kind {
-        "res" | "cap" | "ind" | "switch" | "fuse" => &["1", "2"],
+        "res" | "cap" | "ind" | "switch" | "fuse" | "wireseg" => &["1", "2"],
         "pot" => &["1", "2", "wiper"],
         "xfmr" => &["p1", "p2", "s1", "s2"],
         "vswitch" => &["1", "2", "c+", "c-"],
@@ -237,6 +237,7 @@ pub fn specs(kind: &str) -> Vec<Spec> {
         "res" => vec![gt0("r")],
         "cap" => vec![gt0("c"), ge0("esr"), any("ic")],
         "ind" => vec![gt0("l"), ge0("dcr"), any("ic")],
+        "wireseg" => vec![gt0("len"), gt0("mm2"), any("awg"), gt0("d"), any("temp")],
         "pot" => vec![gt0("r"), range("pos", 0.0, 1.0)],
         "xfmr" => vec![gt0("lp"), gt0("ratio"), range("k", 0.0, 1.0)],
         "switch" => vec![gt0("ron"), gt0("roff")],

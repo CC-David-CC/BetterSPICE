@@ -18,12 +18,13 @@ pub mod passive;
 pub mod semi;
 pub mod sources;
 pub mod subckt;
+pub mod wireseg;
 
 /// True for parts whose stamps never depend on the solution.
 pub fn is_linear(kind: &str) -> bool {
     matches!(
         kind,
-        "res" | "cap" | "ind" | "pot" | "xfmr" | "switch" | "vdc" | "vsin" | "vpulse" | "vpwl" | "vfunc" | "vsquare" | "idc" | "isin" | "ifunc" | "vcvs" | "vccs" | "gnd" | "battery" | "tline" | "tline_diff"
+        "res" | "cap" | "ind" | "wireseg" | "pot" | "xfmr" | "switch" | "vdc" | "vsin" | "vpulse" | "vpwl" | "vfunc" | "vsquare" | "idc" | "isin" | "ifunc" | "vcvs" | "vccs" | "gnd" | "battery" | "tline" | "tline_diff"
     )
 }
 
@@ -36,6 +37,7 @@ pub fn capabilities() -> Vec<(&'static str, Vec<&'static str>)> {
         ("res", none()),
         ("cap", none()),
         ("ind", none()),
+        ("wireseg", none()),
         ("pot", none()),
         ("xfmr", none()),
         ("switch", none()),
@@ -122,6 +124,7 @@ pub fn build(p: &Part) -> Result<Box<dyn Device>, Diag> {
         "pot" => Box::new(passive::Pot::new(p)),
         "cap" => Box::new(passive::Cap::new(p)),
         "ind" => Box::new(passive::Ind::new(p)),
+        "wireseg" => Box::new(wireseg::WireSeg::new(p)?),
         "xfmr" => Box::new(passive::Xfmr::new(p)),
         "switch" => Box::new(passive::Switch::new(p)),
         "vswitch" => Box::new(passive::VSwitch::new(p)),

@@ -46,6 +46,15 @@ export const passive: Record<string, SymDef> = {
       if (s.variant === 'adjustable') { pen.begin(); pen.M(-12, 8); pen.L(12, -12); pen.M(12, -12); pen.L(6, -11); pen.M(12, -12); pen.L(11, -6); pen.stroke('body', 1.5); }
     },
   },
+  wireseg: {
+    // a thick conductor with an insulation sleeve: a real length of wire (R and L), not an ideal connection
+    body: 32, half: 6,
+    draw(pen) {
+      pen.begin(); pen.rect(-14, -4.5, 28, 9); pen.stroke('body', 1.4);
+      pen.begin(); pen.M(-16, 0); pen.L(16, 0); pen.stroke(grad(0, 1, -16, 0, 16, 0), 3.5);
+      pen.begin(); pen.M(-4, 6); pen.L(4, -6); pen.stroke('body', 1.2);
+    },
+  },
   fuse: {
     body: 30, half: 7,
     draw(pen) {
