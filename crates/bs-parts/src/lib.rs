@@ -12,6 +12,8 @@ use std::collections::BTreeMap;
 use std::fmt;
 
 mod templates;
+pub mod quick;
+pub use quick::{basic_defaults, quick_model, QuickDiag, QuickModel, QUICK_KINDS};
 pub use templates::{template_for_kind, template_names, templates, Curve as TemplateCurve, Field, Template};
 
 /// Thermal voltage at 27 °C, used to derive diode saturation currents.

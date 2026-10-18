@@ -252,6 +252,7 @@ name = "bs-wasm"
 version = "0.1.0"
 dependencies = [
  "bs-engine",
+ "bs-parts",
  "js-sys",
  "serde",
  "serde_json",
