@@ -275,6 +275,7 @@ name = "bs-wasm"
 version = "0.1.0"
 dependencies = [
  "bs-engine",
+ "bs-import",
  "bs-parts",
  "js-sys",
  "serde",
