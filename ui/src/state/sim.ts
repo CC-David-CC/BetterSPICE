@@ -9,7 +9,7 @@ import { WasmEngine, wasmAvailable, loadWasmModule } from '../engine/wasm';
 import { doc, root, sheetPath, docDiags, topology, onChange, applyOps, type Author } from './circuit';
 import { flatten, hasSheets, pathPrefix, withAuxLabels, type FlatResult } from '../editor/flatten';
 import { digitalReset, digitalRecord, digitalTick } from '../logic/digital';
-import { pushConsole } from './ui';
+import { pushConsole, showToast } from './ui';
 
 export interface LiveFrame extends Frame {
   /** wire currents, index = doc.wires index, positive from end a to end b */
@@ -327,8 +327,9 @@ function handleReport(nd: Diag[], halt?: boolean) {
     const at = engine.frame().t;
     lastEditT = null;
     loadEngine(root.peek());
-    runDiags.value = [{ severity: 'warning', code: 'W_EDIT_RESTART', message: `The engine could not continue from the state before your edit (${nd[0].code} at t = ${(at * 1e3).toFixed(3)} ms), so the simulation restarted at t = 0 with the edited circuit.`,
-      fix: 'Nothing to do; edit while paused to avoid the restart.', parts: nd[0].parts, at: [], time: at, source: 'editor' }];
+    // not a problem with the circuit: say what happened once, plainly, and keep the details in the console
+    showToast('Simulation restarted from t = 0 to apply your change.');
+    pushConsole('', `Restarted from t = 0 after an edit: the engine could not continue from the previous state (${nd[0].code} at t = ${(at * 1e3).toFixed(3)} ms). ${nd[0].message}`, 'log', at);
     return;
   }
   if (nd.length) runDiags.value = [...runDiags.peek(), ...nd].slice(-50);

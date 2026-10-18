@@ -57,7 +57,8 @@ export function modelParams(part: Pick<Part, 'type' | 'variant' | 'p'>, m: Model
     for (const p of j.package.pins) if (p.function && p.function !== 'nc' && !(p.function in map)) map[p.function] = String(p.number);
     params.pinmap = map;
   }
-  if (m.file && m.dialect !== 'BSPART') params.lib = m.file;
+  // lib is relative to the model's catalog source root (LTspice library, library/raw, KiCad); the simulator resolves it there
+  if (m.file && m.dialect !== 'BSPART') { params.lib = m.file; if ((m as any).source) params.libSource = (m as any).source; if ((m as any).id) params.modelId = (m as any).id; }
   return params;
 }
 
