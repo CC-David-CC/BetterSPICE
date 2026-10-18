@@ -336,7 +336,6 @@ fn ledctl_buck_cc_regulates_led_current() {
 /// Linear CC / CV charge controller with an external PMOS and 0.1 ohm sense resistor:
 /// precharge (0.1 A below 3 V), constant current 1 A, constant voltage 4.2 V.
 #[test]
-#[ignore = "chgctl op convergence in precharge still being fixed"]
 fn chgctl_cccv_phases() {
     for (vb, want) in [(2.5, 0.1), (3.6, 1.0), (4.17, 0.3)] {
         let sv = format!(r#"{{"v":{vb}}}"#);

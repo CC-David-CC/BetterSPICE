@@ -553,6 +553,8 @@ impl Device for PwmCtl {
 #[derive(Clone, Copy, Debug)]
 struct ChgP {
     iset: f64,
+    ipre: f64,
+    vpre: f64,
     vfloat: f64,
     rsense: f64,
     on: f64,
@@ -564,7 +566,9 @@ struct ChgP {
 /// (vfloat - V(BAT)); 100 k pull-up to VIN turns the pass element off.
 fn chg_i(p: &ChgP, v: &[f64], i: &mut [f64]) {
     let (vin, bat, cs, gate) = (v[0], v[1], v[3], v[4]);
-    let ei = p.iset * p.rsense - (cs - bat);
+    // precharge below vpre, blended smoothly (no discrete state: the op stays one smooth solve)
+    let iset = if p.vpre > 0.0 { p.ipre + (p.iset - p.ipre) * crate::num::sigmoid((bat - v[2] - p.vpre) / 0.02) } else { p.iset };
+    let ei = iset * p.rsense - (cs - bat);
     let ev = p.vfloat - (bat - v[2]);
     let e = smin(ei * 10.0, ev, 1e-4);
     let (k, _) = knee(e, 1e-3);
@@ -626,7 +630,7 @@ impl Chg {
         }))
     }
     fn pv(&self) -> ChgP {
-        ChgP { iset: if self.pre { self.ipre } else { self.ichg }, vfloat: self.vfloat, rsense: self.rsense, on: if self.done { 0.0 } else { 1.0 } }
+        ChgP { iset: self.ichg, ipre: self.ipre, vpre: self.vpre, vfloat: self.vfloat, rsense: self.rsense, on: if self.done { 0.0 } else { 1.0 } }
     }
     fn state(&self, x: &[f64]) -> (bool, bool) {
         let n = &self.nets;

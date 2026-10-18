@@ -259,6 +259,8 @@ pub struct Engine {
     rref: Vec<f64>,
     pub st: States,
     gmin_h: Vec<usize>,
+    /// pseudo-transient op: the stepping conductance pulls toward this solution instead of 0
+    ptran_ref: Option<Vec<f64>>,
     /// Nets without any DC path to ground: always shunted with gmin.
     weak_h: Vec<usize>,
     pub opts: Opts,
@@ -384,6 +386,7 @@ impl Engine {
             node_shunt: 0.0,
             st,
             gmin_h,
+            ptran_ref: None,
             weak_h,
             opts: Opts::default(),
             t: 0.0,
@@ -463,6 +466,11 @@ impl Engine {
             if diag != 0.0 {
                 for &hh in &self.gmin_h {
                     self.vals[hh] += diag;
+                }
+                if let Some(r) = &self.ptran_ref {
+                    for k in 1..=self.gmin_h.len() {
+                        self.rhs[k] += diag * r[k];
+                    }
                 }
             }
             for &hh in &self.weak_h {
@@ -778,13 +786,15 @@ impl Engine {
             Err(d) if d.code == codes::E_SINGULAR && self.node_shunt == 0.0 => {
                 // a net held only by open / no-model pins and capacitors: retry with gmin from
                 // every net to ground (ngspice rshunt) and say so
-                self.node_shunt = self.opts.gmin;
+                // 1 nS (1 GOhm, ngspice rshunt range): 1 pS sits below the LU pivot threshold next
+                // to a closed 1 mOhm link and the island stays singular
+                self.node_shunt = self.opts.gmin.max(1e-9);
                 let r = self.op_from(false);
                 if r.is_ok() {
                     self.diags.push(
                         Diag::warning(
                             "W_GMIN_SHUNT",
-                            format!("{} Solved with {} from every net to ground (like ngspice rshunt).", d.message, eng(self.opts.gmin, "S")),
+                            format!("{} Solved with {} from every net to ground (like ngspice rshunt).", d.message, eng(self.node_shunt, "S")),
                             d.fix.clone(),
                         )
                         .with_parts(d.parts.clone())
@@ -915,6 +925,41 @@ impl Engine {
             if ok {
                 method = "source";
             }
+        }
+        // 4. pseudo-transient continuation (ngspice optran-like): every node is tied to the
+        // previous solution through a conductance that shrinks as the solves get easy, so
+        // behavioural parts with flat saturated regions walk to the solution instead of
+        // bouncing between their clamps
+        if method.is_empty() {
+            self.xg.iter_mut().for_each(|v| *v = 0.0);
+            let mut g: f64 = 1.0;
+            let mut good = self.xg.clone();
+            let mut first = true;
+            for _ in 0..600 {
+                self.ptran_ref = Some(good.clone());
+                match self.newton(Mode::Dc, 0.0, 0.0, false, 1.0, g, itl, first) {
+                    Ok(it) => {
+                        first = false;
+                        good.copy_from_slice(&self.xg);
+                        if g < 1e-12 {
+                            self.ptran_ref = None;
+                            if self.newton(Mode::Dc, 0.0, 0.0, false, 1.0, 0.0, itl, false).is_ok() {
+                                method = "pseudo-transient";
+                            }
+                            break;
+                        }
+                        g *= if it < 6 { 0.2 } else { 0.7 };
+                    }
+                    Err(NewtonFail::Singular(_)) | Err(NewtonFail::NoConv) => {
+                        self.xg.copy_from_slice(&good);
+                        g *= 4.0;
+                        if g > 1e3 {
+                            break;
+                        }
+                    }
+                }
+            }
+            self.ptran_ref = None;
         }
         if method.is_empty() {
             return Err(self.newton_diag(None, None));

@@ -240,3 +240,25 @@ fn buckic_dropout_op_converges() {
     let vo = v(&op, "out");
     assert!(vo > 0.9 * 4.75 && vo < 5.0, "{vo}");
 }
+
+/// Board regression (HPM5300 ADC EVK S6/U9 TPS7A2033 as `ldo en5`): input through a ferrite
+/// and 10 ohm, output through a ferrite into an MCU analog supply (1 GOhm box pins) and caps.
+#[test]
+fn ldo_en5_ferrite_rc_input_board_topology() {
+    let op = op_v(
+        &[
+            ("V1", "vdc", &["sys", "0"], r#"{"v":5}"#),
+            ("L4", "ferrite", &["sys", "n74"], "{}"),
+            ("R37", "res", &["n74", "in"], r#"{"r":10}"#),
+            ("C35", "cap", &["in", "0"], r#"{"c":1e-5}"#),
+            ("R38", "res", &["en", "in"], r#"{"r":1e4}"#),
+            ("U9", "ldo", &["in", "0", "en", "nc", "out"], "{}"),
+            ("C38", "cap", &["out", "0"], r#"{"c":1e-5}"#),
+            ("L10", "ferrite", &["out", "vana"], "{}"),
+            ("C63", "cap", &["vana", "0"], r#"{"c":4.7e-6}"#),
+            ("RU", "res", &["vana", "0"], r#"{"r":1e9}"#),
+        ],
+        &[("U9", "en5")],
+    );
+    assert!((v(&op, "out") - 3.3).abs() < 5e-3, "{}", v(&op, "out"));
+}
