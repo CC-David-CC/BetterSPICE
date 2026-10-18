@@ -74,6 +74,8 @@ export function registerCoreCommands() {
     // Place (part and tool keys are handled by the editor first; these entries give them menus and palette rows)
     { id: 'tool.select', label: 'Select tool', hotkey: 'Esc', scope: 'editor', menuPath: 'Place/Select', group: 0, run: tool('select'), checked: () => activeTool.value === 'select' },
     { id: 'tool.wire', label: 'Wire', hotkey: 'W', scope: 'editor', menuPath: 'Place/Wire', group: 0, run: tool('wire'), checked: () => activeTool.value === 'wire' },
+    { id: 'tool.bus', label: 'Bus', hotkey: 'Shift+W', scope: 'editor', menuPath: 'Place/Bus', group: 0, run: () => C.startBus(), checked: () => activeTool.value === 'bus' },
+    { id: 'tool.busEntry', label: 'Bus entry', hotkey: 'Shift+E', scope: 'editor', menuPath: 'Place/Bus entry', group: 0, run: () => C.startBusEntry('ne'), checked: () => activeTool.value === 'busEntry' },
     { id: 'tool.label', label: 'Net label', hotkey: 'N', scope: 'editor', menuPath: 'Place/Net label', group: 0, run: () => { const n = prompt('Net label name', 'NET1'); if (n) C.setTool('label', n); }, checked: () => activeTool.value === 'label' },
     { id: 'tool.global', label: 'Global label', hotkey: 'Shift+N', scope: 'editor', menuPath: 'Place/Global label', group: 0, run: () => C.startGlobal('') },
     { id: 'tool.port', label: 'Sheet port', hotkey: 'Alt+P', menuPath: 'Place/Port', group: 0, run: () => C.startPort('') },
@@ -88,7 +90,7 @@ export function registerCoreCommands() {
     { id: 'place.cap', label: 'Capacitor', hotkey: 'C', scope: 'editor', menuPath: 'Place/Capacitor', group: 2, run: place('cap') },
     { id: 'place.ind', label: 'Inductor', hotkey: 'L', scope: 'editor', menuPath: 'Place/Inductor', group: 2, run: place('ind') },
     { id: 'place.diode', label: 'Diode', hotkey: 'D', scope: 'editor', menuPath: 'Place/Diode', group: 2, run: place('diode') },
-    { id: 'place.led', label: 'LED', hotkey: 'Alt+D', menuPath: 'Place/LED', group: 2, run: place('led') },
+    { id: 'place.led', label: 'LED', hotkey: 'Shift+D', scope: 'editor', menuPath: 'Place/LED', group: 2, run: place('led') },
     { id: 'place.npn', label: 'NPN transistor', hotkey: 'Q', scope: 'editor', menuPath: 'Place/NPN', group: 3, run: place('npn') },
     { id: 'place.pnp', label: 'PNP transistor', hotkey: 'Shift+Q', scope: 'editor', menuPath: 'Place/PNP', group: 3, run: place('pnp') },
     { id: 'place.nmos', label: 'N-channel MOSFET', hotkey: 'M', scope: 'editor', menuPath: 'Place/NMOS', group: 3, run: place('nmos') },
