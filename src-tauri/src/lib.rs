@@ -7,11 +7,13 @@
 //! - `simulate({ json, analysis, params }) -> result` (engine on a worker thread; rejects with Diag[])
 //! - `validate({ json }) -> Diag[]`
 //! - `list_examples() -> ExampleInfo[]`
+//! - `report({ json, path?, out?, fftProbe? }) -> html` (self-contained circuit report, see report.rs)
 //! - `watch_file({ path })` / `unwatch_file()`: emits `file://changed` `{ path, text }` on external writes
 //! - `agent_reply`, `agent_emit`, `agent_info`: the in-webview side of the control API (see agent_api.rs)
 
 mod agent_api;
 mod commands;
+mod report;
 mod watcher;
 
 pub fn run() {
@@ -29,6 +31,7 @@ pub fn run() {
             commands::write_text,
             commands::simulate,
             commands::validate,
+            report::report,
             commands::list_examples,
             watcher::watch_file,
             watcher::unwatch_file,

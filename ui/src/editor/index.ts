@@ -1,6 +1,6 @@
 // Editor public API (AG3 mounts EditorCanvas; panels read ui/src/state/circuit.ts and sim.ts).
 export { EditorCanvas } from './EditorCanvas';
-export { hotkeysEnabled, uiRequest } from './signals';
+export { hotkeysEnabled, uiRequest, reducedMotion, setReducedMotion } from './signals';
 export { openModelDialog, probePart, showPartMenu } from './menu';
 export {
   CATALOG, typeInfo, REG_KINDS, symbolSvg, allSymbols, canonicalState, symbolDef, drawSymbol, CanvasPen, SvgPen,
@@ -11,3 +11,4 @@ export type { Op } from './docops';
 export { openFile, saveFile, saveFileAs, isDesktop } from './file';
 export { reloadDoc } from '../state/circuit';
 export { EDITOR_KEYS, type EditorKey } from './keys';
+export { exportSvg, exportPng, exportPngDataUrl, type ExportOptions } from './export';

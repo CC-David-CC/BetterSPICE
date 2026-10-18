@@ -94,7 +94,7 @@ export const EXT_PINS: Record<string, PinDef> = {
 const V = (ids: string, names?: Record<string, string>) => ids.split(' ').map(id => ({ id, name: names?.[id] || id.replace(/_/g, ' ') }));
 
 /** Base info per extension type: name, reference prefix, CATEGORIES.md family id, Basic-tier defaults, variants, hotkey. */
-export const EXT_BASE: Record<string, { name: string; prefix: string; family: string; params: Record<string, any>; variants?: { id: string; name: string }[]; key?: string }> = {
+export const EXT_BASE: Record<string, { name: string; prefix: string; family: string; params: Record<string, any>; variants?: { id: string; name: string }[]; key?: string; suggestedKey?: string }> = {
   relay: {
     name: 'Relay', prefix: 'K', family: 'electromech', key: 'K',
     params: { vcoil: 5, rcoil: 70, ron: 0.05, t_op: 5e-3, t_rel: 3e-3 },
@@ -420,7 +420,7 @@ const BASE_B: typeof EXT_BASE = {
   speaker: { name: 'Speaker', prefix: 'LS', family: 'audio', params: { z: 8, fs: 150, p_rated: 1 } },
   solar: { name: 'Solar cell', prefix: 'SC', family: 'sources', params: { isc: 0.1, voc: 0.6, cells: 1, g: 1000 } },
   peltier: { name: 'Peltier (TEC)', prefix: 'TEC', family: 'motors', params: { r: 2 } },
-  xtal: { name: 'Crystal', prefix: 'Y', family: 'timing', params: { freq: 16e6, cl: 18e-12, esr: 40 }, variants: V('2pin 4pin', { '2pin': 'Crystal, 2 pin', '4pin': 'Crystal, 4 pad SMD' }), key: 'Y' },
+  xtal: { name: 'Crystal', prefix: 'Y', family: 'timing', params: { freq: 16e6, cl: 18e-12, esr: 40 }, variants: V('2pin 4pin', { '2pin': 'Crystal, 2 pin', '4pin': 'Crystal, 4 pad SMD' }), suggestedKey: 'Y' },
   resonator: { name: 'Ceramic resonator', prefix: 'Y', family: 'timing', params: { freq: 8e6, cl_int: 15e-12 }, variants: V('3pin 2pin', { '3pin': 'Resonator, built-in caps', '2pin': 'Resonator, 2 pin' }) },
   xo: { name: 'Oscillator module', prefix: 'X', family: 'timing', params: { freq: 25e6 }, variants: V('xo tcxo vcxo mems', { xo: 'XO (CMOS)', tcxo: 'TCXO', vcxo: 'VCXO', mems: 'MEMS oscillator' }) },
   stepper: { name: 'Stepper motor', prefix: 'M', family: 'motors', params: { steps: 200, r_phase: 2.8, i_rated: 1, t_load: 0 }, variants: V('bipolar unipolar6 unipolar5', { bipolar: 'Bipolar (4 wire)', unipolar6: 'Unipolar (6 wire)', unipolar5: 'Unipolar (5 wire, 28BYJ-48)' }) },
@@ -430,7 +430,7 @@ const BASE_B: typeof EXT_BASE = {
   rnet: { name: 'Resistor network', prefix: 'RN', family: 'passives', params: { r: 10e3 }, variants: V('iso4 iso2 iso8 bus4 bus8', { iso2: '2 isolated', iso4: '4 isolated', iso8: '8 isolated', bus4: '4 bussed', bus8: '8 bussed' }) },
   cmc: { name: 'Common-mode choke', prefix: 'L', family: 'passives', params: { l: 1e-3, dcr: 0.05 } },
   cap3: { name: 'Feed-through capacitor', prefix: 'C', family: 'passives', params: { c: 100e-9 } },
-  xfmr_multi: { name: 'Transformer, multi-winding', prefix: 'T', family: 'passives', params: { lp: 1e-3, ratio: 1 }, variants: V('ct ct_pri dual flyback current', { ct: 'Centre-tapped secondary', ct_pri: 'Centre-tapped primary', dual: 'Two secondaries', flyback: 'Flyback (with aux)', current: 'Current transformer' }), key: 'T' },
+  xfmr_multi: { name: 'Transformer, multi-winding', prefix: 'T', family: 'passives', params: { lp: 1e-3, ratio: 1 }, variants: V('ct ct_pri dual flyback current', { ct: 'Centre-tapped secondary', ct_pri: 'Centre-tapped primary', dual: 'Two secondaries', flyback: 'Flyback (with aux)', current: 'Current transformer' }) },
   jumper: { name: 'Jumper', prefix: 'JP', family: 'connectors', params: { state: 0 }, variants: V('open closed 3way link0', { open: 'Solder jumper (open)', closed: 'Solder jumper (closed)', '3way': '3-pad solder jumper', link0: '0 Ω link' }) },
   net_tie: { name: 'Net tie', prefix: 'NT', family: 'connectors', params: {}, variants: V('2 3', { '2': 'Net tie, 2 pads', '3': 'Net tie, 3 pads' }) },
   bridge: { name: 'Bridge rectifier', prefix: 'D', family: 'diodes', params: { vf: 1, irated: 2 } },
@@ -466,14 +466,14 @@ const BASE_B: typeof EXT_BASE = {
   irrx: { name: 'IR receiver module', prefix: 'U', family: 'opto', params: { f0: 38e3 } },
   display: { name: 'Display module', prefix: 'DS', family: 'displays', params: { idd: 1.5e-3 }, variants: V('hd44780 oled_i2c oled_spi tft_spi epaper', { hd44780: 'Character LCD (HD44780)', oled_i2c: 'OLED, I2C', oled_spi: 'OLED, SPI', tft_spi: 'TFT, SPI', epaper: 'E-paper' }) },
   hall: { name: 'Hall sensor', prefix: 'U', family: 'sensors', params: { b: 0, bop: 10, brp: 7 }, variants: V('switch latch omni linear', { switch: 'Unipolar switch', latch: 'Bipolar latch', omni: 'Omnipolar', linear: 'Linear (analog)' }) },
-  asensor: { name: 'Analog sensor', prefix: 'U', family: 'sensors', params: { x: 25, sens: 0.01, offset: 0 }, variants: V('temp pressure humidity light accel generic', { temp: 'Temperature IC (LM35)', pressure: 'Pressure', humidity: 'Humidity', light: 'Ambient light', accel: 'Accelerometer axis', generic: 'Generic' }), key: 'Z' },
+  asensor: { name: 'Analog sensor', prefix: 'U', family: 'sensors', params: { x: 25, sens: 0.01, offset: 0 }, variants: V('temp pressure humidity light accel generic', { temp: 'Temperature IC (LM35)', pressure: 'Pressure', humidity: 'Humidity', light: 'Ambient light', accel: 'Accelerometer axis', generic: 'Generic' }), suggestedKey: 'Z' },
   bridge_sensor: { name: 'Bridge sensor', prefix: 'U', family: 'sensors', params: { r_bridge: 350, sens: 2, x: 0 }, variants: V('loadcell pressure', { loadcell: 'Load cell', pressure: 'Pressure bridge' }) },
   gas: { name: 'Gas sensor', prefix: 'U', family: 'sensors', params: { r_h: 33, ppm: 100 }, variants: V('mq2 mq135 mq7', { mq2: 'MQ-2', mq135: 'MQ-135', mq7: 'MQ-7' }) },
   mic: { name: 'Microphone', prefix: 'MK', family: 'audio', params: { sens: -42, spl: 94, tone_f: 1e3 }, variants: V('electret mems_analog mems_pdm', { electret: 'Electret', mems_analog: 'MEMS, analog', mems_pdm: 'MEMS, PDM' }) },
   touch: { name: 'Touch sensor IC', prefix: 'U', family: 'sensors', params: { touch: 0 } },
   pir: { name: 'PIR motion module', prefix: 'U', family: 'sensors', params: { motion: 0, t_hold: 2 } },
   ultrasonic: { name: 'Ultrasonic ranger', prefix: 'U', family: 'sensors', params: { dist: 0.5 } },
-  gate: { name: 'Logic gate', prefix: 'U', family: 'logic', params: { family: 'hc', vcc: 5 }, variants: gateIds.map(id => ({ id, name: id.replace('_p', ' + supply pins').replace('_st', ' Schmitt').replace('tri_', 'tri-state ') })), key: 'N' },
+  gate: { name: 'Logic gate', prefix: 'U', family: 'logic', params: { family: 'hc', vcc: 5 }, variants: gateIds.map(id => ({ id, name: id.replace('_p', ' + supply pins').replace('_st', ' Schmitt').replace('tri_', 'tri-state ') })), suggestedKey: 'N' },
   logic: { name: 'Logic IC (74xx / 4000)', prefix: 'U', family: 'logic', params: { family: 'hc' }, variants: Object.entries(LOGIC).map(([id, d]) => ({ id, name: d.title })) },
   lvlshift: { name: 'Level translator', prefix: 'U', family: 'logic', params: {}, variants: V('txs2 txs8 1t45 2t45', { txs2: 'Auto-direction, 2 ch', txs8: 'TXS0108 (8 ch)', '1t45': 'LVC1T45 (DIR)', '2t45': 'LVC2T45 (DIR)' }) },
   rs485: { name: 'RS-485 transceiver', prefix: 'U', family: 'interface', params: {} },
@@ -485,7 +485,7 @@ const BASE_B: typeof EXT_BASE = {
   timer556: { name: '556 dual timer', prefix: 'U', family: 'timing', params: {} },
   digipot: { name: 'Digital potentiometer', prefix: 'U', family: 'mixed', params: { r: 10e3, steps: 100, code: 50 }, variants: V('updown spi i2c', { updown: 'Up/down (X9C)', spi: 'SPI (MCP41xx)', i2c: 'I2C' }) },
   conn: {
-    name: 'Connector', prefix: 'J', family: 'connectors', params: { n: 4 }, key: 'H',
+    name: 'Connector', prefix: 'J', family: 'connectors', params: { n: 4 }, suggestedKey: 'H',
     variants: V('1xN 2xN usb_c usb_micro usb_a barrel trs trs_sw rj45 sma microsd bat_holder banana', { '1xN': 'Header / terminal 1×N', '2xN': 'Header 2×N', usb_c: 'USB-C', usb_micro: 'Micro-USB', usb_a: 'USB-A', barrel: 'DC barrel jack', trs: 'Audio jack TRS', trs_sw: 'Audio jack + switches', rj45: 'RJ45', sma: 'SMA / U.FL', microsd: 'microSD socket', bat_holder: 'Battery holder', banana: 'Banana / test jack' }),
   },
   tp: { name: 'Test point', prefix: 'TP', family: 'connectors', params: {}, variants: V('pad loop', { pad: 'Pad', loop: 'Loop' }) },

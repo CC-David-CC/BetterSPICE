@@ -32,8 +32,83 @@ pub struct BscFile {
     pub labels: Vec<LabelDef>,
     #[serde(default)]
     pub probes: Vec<ProbeDef>,
+    /// Power flags: same net name = same net, globally; style `gnd` or net GND / 0 is ground.
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    pub power: Vec<PowerDef>,
+    /// Global labels (join across sheets).
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    pub globals: Vec<LabelDef>,
+    /// Decorations, no electrical meaning.
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    pub graphics: Vec<Value>,
+    /// Hierarchical sheet instances.
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    pub sheets: Vec<SheetDef>,
+    /// Ports of a child sheet (join the parent's sheet pin of the same name).
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    pub ports: Vec<LabelDef>,
     #[serde(flatten)]
     pub extra: Map<String, Value>,
+}
+
+#[derive(Clone, Debug, Default, Serialize, Deserialize)]
+pub struct PowerDef {
+    pub net: String,
+    pub at: [i32; 2],
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub style: Option<String>,
+    #[serde(flatten)]
+    pub extra: Map<String, Value>,
+}
+
+impl PowerDef {
+    /// Rule 3 of SYMBOLS.md "Connectivity rules".
+    pub fn is_ground(&self) -> bool {
+        self.style.as_deref() == Some("gnd") || self.net.eq_ignore_ascii_case("gnd") || self.net == "0"
+    }
+}
+
+#[derive(Clone, Debug, Default, Serialize, Deserialize)]
+pub struct SheetPinDef {
+    pub name: String,
+    #[serde(default)]
+    pub side: String,
+    #[serde(default)]
+    pub offset: i32,
+    #[serde(flatten)]
+    pub extra: Map<String, Value>,
+}
+
+#[derive(Clone, Debug, Default, Serialize, Deserialize)]
+pub struct SheetDef {
+    pub id: String,
+    #[serde(default)]
+    pub name: String,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub file: Option<String>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub doc: Option<Box<BscFile>>,
+    #[serde(default)]
+    pub at: [i32; 2],
+    #[serde(default)]
+    pub size: [i32; 2],
+    #[serde(default)]
+    pub pins: Vec<SheetPinDef>,
+    #[serde(flatten)]
+    pub extra: Map<String, Value>,
+}
+
+impl SheetDef {
+    /// Grid point of a sheet pin (rule 4).
+    pub fn pin_at(&self, p: &SheetPinDef) -> [i32; 2] {
+        let ([x, y], [w, h]) = (self.at, self.size);
+        match p.side.as_str() {
+            "r" => [x + w, y + p.offset],
+            "t" => [x + p.offset, y],
+            "b" => [x + p.offset, y + h],
+            _ => [x, y + p.offset],
+        }
+    }
 }
 
 fn one() -> u32 {
@@ -178,6 +253,9 @@ pub struct Circuit {
     pub diags: Vec<Diag>,
     /// True if at least one ground part exists.
     pub has_ground: bool,
+    /// Problems found while flattening sheets (missing child documents).
+    #[serde(default)]
+    pub load_diags: Vec<Diag>,
 }
 
 pub fn point_key(p: [i32; 2]) -> String {
@@ -271,8 +349,70 @@ pub fn parse_file(json: &str) -> Result<BscFile, Vec<Diag>> {
     })
 }
 
+/// Net names for analysis results, matching the editor's naming so
+/// cross-probing works: the net's name in the shallowest sheet instance where
+/// it is named (power flag > port > global label > local label, the last one
+/// of a kind wins, as in ui/src/engine/topology.ts); power and global names
+/// are unprefixed, local labels and ports carry the sheet path ("S1/VOUT").
+/// Ground without a name is "0"; any other unnamed net is "<prefix>N@x,y" with
+/// the smallest (x, y) grid point of the net in that instance, in the
+/// instance's own coordinates. Duplicate names get "#2", "#3"...
+fn net_names(file: &BscFile, blocks: &[String], nets: &[Net], label_pts: &[usize], net_of_pt: &[usize]) -> Vec<String> {
+    let nb = blocks.len().max(1);
+    let block_of = |p: [i32; 2]| -> usize {
+        if nb == 1 {
+            return 0;
+        }
+        let b = (p[0] as f64 / crate::hier::SHEET_BLOCK as f64).round();
+        if b >= 0.0 && (b as usize) < nb {
+            b as usize
+        } else {
+            0
+        }
+    };
+    let depth = |b: usize| blocks.get(b).map(|s| s.matches('/').count()).unwrap_or(0);
+    let prefix = |b: usize| blocks.get(b).cloned().unwrap_or_default();
+    // best label per net: (depth, block, -rank, -index)
+    let mut best: Vec<Option<((usize, usize, i64, i64), usize)>> = vec![None; nets.len()];
+    for (i, (l, &q)) in file.labels.iter().zip(label_pts).enumerate() {
+        let rank = l.extra.get("rank").and_then(|v| v.as_i64()).unwrap_or(0);
+        if rank < 0 {
+            continue;
+        }
+        let b = block_of(l.at);
+        let key = (depth(b), b, -rank, -(i as i64));
+        let id = net_of_pt[q];
+        if best[id].as_ref().is_none_or(|(k, _)| key < *k) {
+            best[id] = Some((key, i));
+        }
+    }
+    let mut used: std::collections::BTreeMap<String, usize> = std::collections::BTreeMap::new();
+    let mut out = Vec::with_capacity(nets.len());
+    for (id, net) in nets.iter().enumerate() {
+        let base = if let Some((_, i)) = best[id] {
+            file.labels[i].name.trim().to_string()
+        } else if id == 0 {
+            "0".to_string()
+        } else {
+            let pick = net.points.iter().map(|&p| {
+                let b = block_of(p);
+                (depth(b), b, [p[0] - b as i32 * crate::hier::SHEET_BLOCK, p[1]])
+            }).min();
+            match pick {
+                Some((_, b, q)) => format!("{}N@{},{}", prefix(b), q[0], q[1]),
+                None => format!("N{id}"),
+            }
+        };
+        let c = used.entry(base.clone()).or_insert(0);
+        *c += 1;
+        out.push(if *c == 1 { base } else { format!("{base}#{c}") });
+    }
+    out
+}
+
 /// Build nets from geometry. Never fails; problems become diags later.
 pub fn netlist(file: BscFile) -> Circuit {
+    let (file, flat_diags, blocks) = if crate::hier::is_hier(&file) { crate::hier::flatten(&file) } else { (file, Vec::new(), vec![String::new()]) };
     // Collect points.
     let mut idx: BTreeMap<[i32; 2], usize> = BTreeMap::new();
     let mut pts: Vec<[i32; 2]> = Vec::new();
@@ -312,19 +452,20 @@ pub fn netlist(file: BscFile) -> Circuit {
             }
         }
     }
-    // labels: same name joins; names "0", "gnd", "GND" join ground
-    let mut by_name: BTreeMap<String, usize> = BTreeMap::new();
+    // labels: equal join keys join; "GROUND" (gnd power flag, label 0 / GND) joins ground
+    let mut by_key: BTreeMap<String, usize> = BTreeMap::new();
     for (l, &q) in file.labels.iter().zip(&label_pts) {
-        let nm = l.name.trim();
-        if nm.eq_ignore_ascii_case("gnd") || nm == "0" {
-            dsu.union(q, gnd_v);
-            has_ground = true;
-            continue;
-        }
-        if let Some(&o) = by_name.get(nm) {
-            dsu.union(q, o);
-        } else {
-            by_name.insert(nm.to_string(), q);
+        for k in crate::hier::label_keys(l) {
+            if k == "GROUND" {
+                dsu.union(q, gnd_v);
+                has_ground = true;
+                continue;
+            }
+            if let Some(&o) = by_key.get(&k) {
+                dsu.union(q, o);
+            } else {
+                by_key.insert(k, q);
+            }
         }
     }
     // Assign net ids. Ground root = net 0. Others ordered by the smallest
@@ -347,29 +488,10 @@ pub fn netlist(file: BscFile) -> Circuit {
         net_of_pt[i] = id;
         nets[id].points.push(pts[i]);
     }
-    // names
-    let mut named = vec![false; nets.len()];
-    named[0] = true;
-    for (l, &q) in file.labels.iter().zip(&label_pts) {
-        let id = net_of_pt[q];
-        if !named[id] {
-            nets[id].name = l.name.trim().to_string();
-            named[id] = true;
-        }
-    }
-    let mut k = 0;
-    let used: Vec<String> = nets.iter().map(|n| n.name.clone()).collect();
-    for (id, net) in nets.iter_mut().enumerate() {
-        if !named[id] {
-            loop {
-                k += 1;
-                let nm = format!("N{k}");
-                if !used.contains(&nm) {
-                    net.name = nm;
-                    break;
-                }
-            }
-        }
+    // names, like the editor's flat netlist naming (see `net_names`)
+    let names = net_names(&file, &blocks, &nets, &label_pts, &net_of_pt);
+    for (net, nm) in nets.iter_mut().zip(names) {
+        net.name = nm;
     }
     let mut parts = Vec::new();
     for (pi, (p, pp)) in file.parts.iter().zip(&part_pts).enumerate() {
@@ -390,5 +512,5 @@ pub fn netlist(file: BscFile) -> Circuit {
     for (i, &p) in pts.iter().enumerate() {
         net_of_point.insert(point_key(p), net_of_pt[i]);
     }
-    Circuit { file, parts, nets, net_of_point, diags: Vec::new(), has_ground }
+    Circuit { file, parts, nets, net_of_point, diags: Vec::new(), has_ground, load_diags: flat_diags }
 }

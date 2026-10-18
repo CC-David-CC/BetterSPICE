@@ -268,7 +268,7 @@ def main():
     s.add("M1", "nmos", ["OUT", "IN", "0"], {"vto": 1, "kp": 1e-3, "lambda": 0.02})
     s.add("CL", "cap", ["OUT", "0"], {"c": 1e-11})
     s.probe("V out", "OUT")
-    s.write([op(), tran(4e-6, 2e-9), dc("V1", 0, 5, 0.02)], "MOS level 1: cutoff, saturation and triode regions with lambda.")
+    s.write([op(), tran(2.5e-6, 2e-10), dc("V1", 0, 5, 0.02)], "MOS level 1: cutoff, saturation and triode regions with lambda.")
 
     # 15. PMOS inverter
     s = Sch("pmos_inverter", "PMOS inverter, resistor load", "Level-1 PMOS (vto -1) with 10 kOhm pull-down.")

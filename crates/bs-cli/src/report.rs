@@ -1,5 +1,6 @@
 //! `bspice report` / Tauri `report`: schematic picture from `render` + `bs_verify::report`.
 use serde_json::Value;
+pub use bs_verify::report::ReportOptions;
 
 /// Build the self-contained HTML report of a circuit (JSON text). `file` names it in messages.
 pub fn generate(json: &str, file: &str, opts: &bs_verify::report::ReportOptions) -> Result<String, String> {

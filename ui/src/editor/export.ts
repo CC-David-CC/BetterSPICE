@@ -1,0 +1,64 @@
+// Schematic image export (reports, File → Export image): the same renderer as the screen, drawn into an
+// offscreen canvas (PNG) or the SVG recording context (SVG). Exports the open sheet, whole extent, no grid,
+// no selection / hover; live voltage colours unless `live: false`.
+import { Editor } from './editor';
+import { SvgContext } from './svgctx';
+
+export interface ExportOptions {
+  /** px per world px (1 = 20 px per grid unit). PNG default 2, SVG default 1 */
+  scale?: number;
+  /** margin around the drawing in world px (default 20) */
+  margin?: number;
+  /** keep live voltage colours (default true); false draws neutral colours */
+  live?: boolean;
+  /** 'theme' (default), 'transparent' or any CSS colour */
+  background?: string;
+  /** include diagnostic markers (default false) */
+  diagnostics?: boolean;
+  /** colour theme for the export: 'current' (default), 'light' (print) or 'dark' */
+  theme?: 'current' | 'light' | 'dark';
+}
+
+const live = new Set<Editor>();
+export function registerEditor(e: Editor) { live.add(e); return () => live.delete(e); }
+
+/** Use a mounted editor, or a hidden temporary one (when no canvas is on screen). */
+function withEditor<T>(fn: (e: Editor) => T): T {
+  const first = live.values().next().value as Editor | undefined;
+  if (first) return fn(first);
+  const host = document.createElement('div');
+  host.style.cssText = 'position:fixed;left:-20000px;top:0;width:800px;height:600px;';
+  document.body.appendChild(host);
+  const e = new Editor(host);
+  try { return fn(e); } finally { e.destroy(); host.remove(); }
+}
+
+/** SVG markup of the open sheet. */
+export function exportSvg(opts: ExportOptions = {}): string {
+  return withEditor(e => {
+    const o = { scale: 1, ...opts };
+    const size = e.renderExport(null, o, true);
+    const ctx = new SvgContext(size.w, size.h);
+    e.renderExport(ctx, o);
+    return ctx.toString();
+  });
+}
+
+/** PNG of the open sheet as a Blob. */
+export function exportPng(scale = 2, opts: ExportOptions = {}): Promise<Blob> {
+  const canvas = withEditor(e => {
+    const o = { ...opts, scale };
+    const size = e.renderExport(null, o, true);
+    const c = document.createElement('canvas');
+    c.width = size.w; c.height = size.h;
+    e.renderExport(c.getContext('2d')!, o);
+    return c;
+  });
+  return new Promise((res, rej) => canvas.toBlob(b => (b ? res(b) : rej(new Error('PNG encoding failed (canvas too large?).'))), 'image/png'));
+}
+
+/** PNG of the open sheet as a data URL (handy for HTML reports). */
+export async function exportPngDataUrl(scale = 2, opts: ExportOptions = {}): Promise<string> {
+  const b = await exportPng(scale, opts);
+  return new Promise((res, rej) => { const r = new FileReader(); r.onload = () => res(String(r.result)); r.onerror = () => rej(r.error); r.readAsDataURL(b); });
+}

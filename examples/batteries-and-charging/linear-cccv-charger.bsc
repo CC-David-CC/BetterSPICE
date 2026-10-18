@@ -1,0 +1,27 @@
+{
+  "bsc": 1,
+  "name": "Linear CC/CV charger for a Li-ion cell",
+  "category": "Batteries and charging",
+  "description": "A current-limited 4.2 V regulator is the simplest CC/CV charger: while the cell is low the 0.5 A limit sets the current (CC); as the cell voltage approaches 4.2 V the current tapers (CV). The cell is shown as a 3.6 V battery with 0.15 Ω internal resistance; raise its voltage to see the taper.",
+  "sim": {"dt":0.00001,"speed":0.05,"vRange":5.5,"simulate":{"stop":0.1,"maxStep":0.00002}},
+  "parts": [
+    {"id":"VUSB","type":"vdc","pins":[[2,5],[2,9]],"p":{"v":5}},
+    {"id":"U1","type":"reg","pins":[[6,2],[14,2],[10,5]],"p":{"kind":"ldo","vset":4.2,"vdo":0.3,"ilim":0.5,"iq":0.001,"rout":0.02}},
+    {"id":"RS","type":"res","pins":[[18,2],[22,2]],"p":{"r":0.1}},
+    {"id":"B1","type":"battery","pins":[[26,5],[26,9]],"p":{"v":3.6,"r":0.15,"capacity_ah":1}},
+    {"id":"GND1","type":"gnd","pins":[[16,12]]}
+  ],
+  "wires": [
+    [2,2,2,5], [2,9,2,12], [2,2,6,2], [10,5,10,12], [14,2,18,2], [22,2,26,2],
+    [26,2,26,5], [26,9,26,12], [2,12,10,12], [10,12,16,12], [16,12,26,12]
+  ],
+  "labels": [
+    {"name":"VCHG","at":[18,2]},
+    {"name":"VCELL","at":[26,2]}
+  ],
+  "probes": [
+    {"label":"V charger","kind":"v","at":[18,2]},
+    {"label":"V cell","kind":"v","at":[26,2]},
+    {"label":"I charge","kind":"i","part":"RS"}
+  ]
+}

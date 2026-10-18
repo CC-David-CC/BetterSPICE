@@ -48,6 +48,7 @@ export function showPartMenu(host: HTMLElement, x: number, y: number, partId: st
     ['Mirror', 'Ctrl E', () => C.mirrorSelection()],
     ['Delete', 'Del', () => C.deleteSelection()],
     ['Add probe', '', () => probePart(partId)],
+    ...(C.selection.peek().length > 1 || C.selection.peek().length === 1 ? [['Create subcircuit from selection', '', () => { const n = window.prompt('Sheet name', 'Subcircuit'); if (n) C.createSubcircuitFromSelection(n); }] as [string, string, () => void]] : []),
     ['Properties', '', () => { uiRequest.value = { kind: 'edit', id: partId, t: Date.now() }; }],
   ];
   const m = document.createElement('div');
