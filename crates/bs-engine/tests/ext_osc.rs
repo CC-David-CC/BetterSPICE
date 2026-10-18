@@ -119,7 +119,10 @@ fn vcxo_pull_and_tcxo_clipped_sine() {
     // VC = VDD: +pull ppm
     let c = xo_circuit("vcxo", r#"{"freq":10e6,"startup":1e-7,"pull":100}"#, 0.0, Some(3.3));
     let w = analysis::tran(&c, 20e-6, 1e-8).unwrap();
-    let ups = rising_crossings(&w, "V(out)", 1.65);
+    let mut ups = rising_crossings(&w, "V(out)", 1.65);
+    // the last rising edge straddles tstop (its end breakpoint lies past the stop time, so the
+    // final step is split and the ramp is sampled off its midpoint): measure on complete edges only
+    ups.retain(|&t| t < 20e-6 - 5e-8);
     let f = (ups.len() - 1) as f64 / (ups[ups.len() - 1] - ups[0]);
     assert!((f / (10e6 * (1.0 + 100e-6)) - 1.0).abs() < 2e-7, "{f}");
     // tcxo: sine of vpp around VDD/2 behind rout
@@ -147,3 +150,4 @@ fn xo_low_supply_warns() {
     let d = w.diags.iter().find(|d| d.code == "W_SUPPLY").expect("W_SUPPLY");
     assert!(d.message.starts_with("X1 supply is 1.") && d.message.ends_with("V, below its minimum 1.6 V."), "{}", d.message);
 }
+
