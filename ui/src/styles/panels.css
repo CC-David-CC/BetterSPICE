@@ -184,7 +184,7 @@ table.meas tr.sel td { color: var(--accent-text); }
 
 /* ---------- waveform viewer ---------- */
 .wave { position: absolute; inset: 0; display: grid; grid-template-columns: minmax(0, 1fr); }
-.wave.with-read { grid-template-columns: minmax(0, 1fr) 300px; }
+.wave.with-read { grid-template-columns: minmax(0, 1fr) var(--wave-read-w, 300px); }
 .wave-main { display: flex; flex-direction: column; min-width: 0; min-height: 0; }
 .wave-legend { display: flex; flex-wrap: wrap; gap: 6px 16px; padding: 8px 14px 0 56px; flex: none; }
 .wave-plot { flex: 1; position: relative; overflow: hidden; min-width: 0; min-height: 0; cursor: crosshair; }
@@ -371,7 +371,10 @@ table.meas.spec td { white-space: normal; overflow-wrap: anywhere; }
 
 /* side: inspector scrolls on its own, measurements fill the rest with a virtual list */
 .side { display: flex; flex-direction: column; overflow: hidden; }
-.side > .panel:first-child { flex: 0 1 auto; max-height: 64%; overflow: auto; }
+.side > .panel.insp-panel { flex: 0 1 auto; max-height: 64%; overflow: auto; position: relative; }
+:root[style*="--meas-h"] .side > .panel.insp-panel { flex: 1 1 0; max-height: none; }
+:root[style*="--meas-h"] .side > .meas-panel { flex: none; height: var(--meas-h); }
+.meas-panel { position: relative; }
 .meas-panel { flex: 1 1 0; min-height: 150px; display: flex; flex-direction: column; }
 .meas-v { flex: 1; min-height: 0; }
 .mrow2 { display: grid; grid-template-columns: 46px minmax(0, 1fr) 56px 58px 62px; gap: 6px; align-items: baseline; min-height: 31px; padding: 7px 0; border-bottom: 1px solid var(--rule); font-size: 12px; cursor: pointer; }
@@ -426,7 +429,7 @@ table.meas.spec td { white-space: normal; overflow-wrap: anywhere; }
 .ctx-trace > button:first-child span:nth-child(2) { overflow: hidden; text-overflow: clip; }
 .drop .ctx-trace button.mini { display: inline-flex; width: auto; height: 22px; padding: 0 8px; border: 1px solid var(--rule); border-radius: 2px; color: var(--muted); font-size: 11px; box-shadow: none; }
 .drop .ctx-trace button.mini:hover { color: var(--text); border-color: var(--muted); background: var(--raised); }
-.scope-flags { position: absolute; top: 6px; left: 62px; display: flex; gap: 6px; pointer-events: none; }
+.scope-flags { position: absolute; bottom: 30px; left: 62px; display: flex; gap: 6px; pointer-events: none; }
 .scope-flags span { height: 20px; padding: 0 8px; display: inline-flex; align-items: center; border: 1px solid var(--rule); border-radius: 999px; background: var(--surface); font-size: 11px; font-weight: 500; color: var(--accent-text); }
 .scope-stats { position: absolute; top: 6px; right: 18px; border-collapse: collapse; background: var(--surface); border: 1px solid var(--rule); font-size: 11px; font-variant-numeric: tabular-nums; }
 .scope-stats th { padding: 4px 8px; font-size: 10px; font-weight: 500; letter-spacing: .12em; text-transform: uppercase; color: var(--muted); text-align: right; border-bottom: 1px solid var(--rule); }

@@ -41,14 +41,15 @@ export function traceStats(x: ArrayLike<number>, v: ArrayLike<number>, i0 = 0, i
   for (let k = i0; k < i1; k++) { const y = v[k]; if (!isFinite(y)) continue; if (y < min) min = y; if (y > max) max = y; sum += y; sq += y * y; n++; }
   const avg = n ? sum / n : NaN, rms = n ? Math.sqrt(sq / n) : NaN;
   const mid = (min + max) / 2, pp = max - min;
-  let rises: number[] = [], highTime = 0, prev = NaN, prevT = NaN;
-  if (pp > 1e-12) {
+  const rises: number[] = [];
+  let prev = NaN, prevT = NaN;
+  // frequency / duty only for a real swing: ripple below 0.1 % of the level (a regulated rail) is not a waveform
+  if (pp > 1e-12 && pp > 1e-3 * Math.max(Math.abs(min), Math.abs(max))) {
     for (let k = i0; k < i1; k++) {
       const y = v[k], t = Number(x[k]);
       if (!isFinite(y)) continue;
       if (isFinite(prev)) {
         if (prev < mid && y >= mid) rises.push(prevT + (t - prevT) * (mid - prev) / (y - prev || 1));
-        if (prev >= mid) highTime += t - prevT;
       }
       prev = y; prevT = t;
     }
@@ -67,7 +68,6 @@ export function traceStats(x: ArrayLike<number>, v: ArrayLike<number>, i0 = 0, i
     }
     duty = span > 0 ? hi / span : NaN;
   }
-  void highTime;
   return { min, max, avg, rms, pp, freq, duty };
 }
 

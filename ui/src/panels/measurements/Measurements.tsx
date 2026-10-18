@@ -1,4 +1,5 @@
 // Measurements: live V / I / P for every part from the sim frame. Click selects the part.
+import { Resizer } from '@/shell/Resizer';
 import { Fragment } from 'preact';
 import { doc, readingOf, selection, sheetPrefix } from '@/shell/adapters';
 import { VirtualList } from '@/panels/library/VirtualList';
@@ -43,6 +44,7 @@ export function Measurements() {
   const sel = new Set(selection.value);
   return (
     <section class="panel meas-panel">
+      <Resizer v="--meas-h" edge="top" min={120} max={() => window.innerHeight - 260} label="measurements" />
       <h2>Measurements <span class="pill"><i class={running.value ? '' : 'off'} />{running.value ? 'Live' : 'Paused'}</span></h2>
       {parts.length === 0 ? <div class="empty">No parts yet.</div> : <>
         <div class="mrow2 mhd"><span>Part</span><span>Value</span><span>V</span><span>I</span><span>P</span></div>

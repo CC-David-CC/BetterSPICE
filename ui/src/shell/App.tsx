@@ -1,4 +1,5 @@
 // App frame: the approved grid (the design mockup): menu, toolbar, library, canvas, side, dock, status.
+import { Resizer } from '@/shell/Resizer';
 import { useEffect } from 'preact/hooks';
 import { lazyComponent } from './lazy';
 import { effect } from '@preact/signals';
@@ -42,7 +43,8 @@ loadStressDoc().catch(e => console.error('stress doc failed', e));
 function Side() {
   return (
     <aside class="side" aria-label="Inspector and measurements">
-      <section class="panel"><h2>Inspector</h2><Inspector /></section>
+      <Resizer v="--side-w" edge="left" min={260} max={() => window.innerWidth * 0.45} label="the inspector" />
+      <section class="panel insp-panel"><h2>Inspector</h2><Inspector /></section>
       <Measurements />
     </aside>
   );
@@ -80,7 +82,7 @@ export function App() {
       <Library />
       <Center />
       <Side />
-      {m === 'split' ? <div class="split-an"><AnalysisView /></div> : <Dock />}
+      {m === 'split' ? <div class="split-an"><Resizer v="--split-h" edge="top" min={120} max={() => window.innerHeight - 260} label="the split view" /><AnalysisView /></div> : <Dock />}
       <StatusBar />
       {dialog.value === 'palette' && <Palette />}
       {dialog.value === 'examples' && <Examples />}

@@ -23,7 +23,7 @@
         "title": "BetterSPICE",
         "width": 1600,
         "height": 1000,
-        "minWidth": 1280,
+        "minWidth": 1024,
         "minHeight": 800,
         "center": true,
         "resizable": true,

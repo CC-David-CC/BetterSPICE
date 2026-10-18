@@ -13,3 +13,14 @@ export const reducedMotion = signal(!!mq?.matches);
 let overridden = false;
 export function setReducedMotion(on: boolean | null) { overridden = on !== null; reducedMotion.value = on === null ? !!mq?.matches : on; }
 mq?.addEventListener?.('change', e => { if (!overridden) reducedMotion.value = e.matches; });
+
+/** Current-dot speed multiplier: 1 = default. Higher values make small currents visible
+ *  (large currents then saturate at the per-frame cap), lower values calm down high-current sections. Per viewer. */
+const CS_KEY = 'bs.currentSpeed';
+function loadCs(): number { try { const v = Number(localStorage.getItem(CS_KEY)); return v > 0 && isFinite(v) ? v : 1; } catch { return 1; } }
+export const currentSpeed = signal(loadCs());
+export function setCurrentSpeed(v: number) {
+  const x = Math.max(1e-3, Math.min(1e3, v));
+  currentSpeed.value = x;
+  try { localStorage.setItem(CS_KEY, String(x)); } catch { /* storage unavailable: session only */ }
+}

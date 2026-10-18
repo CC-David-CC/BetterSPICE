@@ -1,14 +1,14 @@
 /* App frame: menu bar, toolbar, library, canvas, side, scope, status. Grid from the design mockup */
 .app {
   display: grid; height: 100vh; width: 100vw;
-  grid-template-columns: 312px minmax(0, 1fr) 340px;
-  grid-template-rows: 34px 50px minmax(0, 1fr) 236px 26px;
+  grid-template-columns: var(--lib-w, 312px) minmax(0, 1fr) var(--side-w, 340px);
+  grid-template-rows: 34px 50px minmax(0, 1fr) var(--dock-h, 236px) 26px;
   grid-template-areas: "menu menu menu" "tool tool tool" "lib canvas side" "lib scope side" "status status status";
 }
 .app.m-analysis { grid-template-rows: 34px 50px minmax(0, 1fr) 0 26px; }
 .app.m-analysis .scope { display: none; }
-.app.m-split { grid-template-rows: 34px 50px minmax(0, 1fr) minmax(0, 1fr) 26px; }
-@media (max-width: 1600px) { .app { grid-template-columns: 280px minmax(0, 1fr) 320px; } }
+.app.m-split { grid-template-rows: 34px 50px minmax(0, 1fr) var(--split-h, minmax(0, 1fr)) 26px; }
+@media (max-width: 1600px) { .app { grid-template-columns: var(--lib-w, 280px) minmax(0, 1fr) var(--side-w, 320px); } }
 
 /* menu bar */
 .menu { grid-area: menu; display: flex; align-items: center; gap: 2px; padding: 0 10px; border-bottom: 1px solid var(--rule); background: var(--ground); position: relative; z-index: 30; min-width: 0; }
@@ -161,3 +161,26 @@
 .speed-range { width: 120px; accent-color: var(--accent); cursor: pointer; }
 .speedgrp .speed-in { width: 72px; text-align: right; font-variant-numeric: tabular-nums; }
 .speed-unit { font-size: 12px; color: var(--muted); }
+.speed-range.short { width: 90px; }
+.speed-val { min-width: 34px; font-size: 13px; font-weight: 600; font-variant-numeric: tabular-nums; text-align: right; }
+.mini-btn { height: 24px; padding: 0 8px; border: 1px solid var(--rule); border-radius: var(--radius-surface); background: none; color: var(--muted); font-size: 12px; font-weight: 600; }
+.mini-btn:hover { color: var(--text); border-color: var(--muted); }
+
+/* pane resize handles (shell/Resizer.tsx): an invisible 7px grab strip just inside the pane edge, accent line on hover/drag */
+.lib, .side, .scope, .split-an, .wave-read { position: relative; }
+.rsz { position: absolute; z-index: 26; touch-action: none; }
+.rsz-left, .rsz-right { top: 0; bottom: 0; width: 7px; cursor: col-resize; }
+.rsz-left { left: 0; } .rsz-right { right: 0; }
+.rsz-top, .rsz-bottom { left: 0; right: 0; height: 7px; cursor: row-resize; }
+.rsz-top { top: 0; } .rsz-bottom { bottom: 0; }
+.rsz::after { content: ''; position: absolute; background: var(--accent); opacity: 0; transition: opacity .12s; }
+.rsz-left::after, .rsz-right::after { top: 0; bottom: 0; width: 2px; }
+.rsz-left::after { left: 0; } .rsz-right::after { right: 0; }
+.rsz-top::after, .rsz-bottom::after { left: 0; right: 0; height: 2px; }
+.rsz-top::after { top: 0; } .rsz-bottom::after { bottom: 0; }
+.rsz:hover::after, .rsz.on::after, .rsz:focus-visible::after { opacity: 1; }
+.rsz:focus-visible { outline: none; }
+body.resizing-x, body.resizing-x * { cursor: col-resize !important; user-select: none !important; }
+body.resizing-y, body.resizing-y * { cursor: row-resize !important; user-select: none !important; }
+/* dialogs: drag the bottom-right corner to resize */
+.dlg { resize: both; overflow: hidden; min-width: 360px; min-height: 220px; }

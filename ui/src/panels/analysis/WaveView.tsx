@@ -1,5 +1,6 @@
 // Waveform viewer: Canvas2D, min/max decimation for millions of points, box zoom, wheel zoom, pan,
 // two cursors with Δ readouts, multiple panes, log x for Bode / FFT.
+import { Resizer } from '@/shell/Resizer';
 import { useEffect, useLayoutEffect, useRef, useState } from 'preact/hooks';
 import { eng } from '@/shell/format';
 import { theme, voltageColours } from '@/state/ui';
@@ -250,6 +251,7 @@ export function WaveView(props: WaveViewProps) {
       </div>
       {showRead && cur && (
         <div class="wave-read" aria-label="Cursor readout">
+          <Resizer v="--wave-read-w" edge="left" min={180} max={() => window.innerWidth * 0.5} label="the cursor readout" />
           <table>
             <thead><tr><th>Cursor</th><th>A</th><th>B</th><th>Δ</th></tr></thead>
             <tbody>

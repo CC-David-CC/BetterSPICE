@@ -7,6 +7,8 @@ import { activeTool, openMenu } from '@/state/ui';
 import { getCommand, runCommand, commandsVersion, type Command } from './commands';
 import { Icon } from './icons';
 import { running, speed, simTime, dt, sim } from './adapters';
+import { currentSpeed, setCurrentSpeed } from '@/editor/signals';
+import { fitCurrentSpeed } from './currentSpeed';
 import { eng, parseEng } from './format';
 import { EngInput } from './EngInput';
 import { haltReason } from './CanvasSlot';
@@ -73,6 +75,15 @@ const GROUPS: Group[] = [
         value={Math.log10(speed.value)} onInput={e => sim.setSpeed(snapSpeed(Number((e.currentTarget as HTMLInputElement).value)))} />
       <EngInput class="simfield speed-in" label="Simulated time per real second" unit="s" value={String(speed.value)} onChange={v => { const x = parseEng(v); if (x > 0) sim.setSpeed(x); }} />
       <span class="speed-unit">/s</span>
+    </div>) },
+  { id: 'dots', prio: 8.5, cls: 'wide', cmds: ['view.currentFaster', 'view.currentSlower', 'view.currentFit', 'view.currentReset'], render: () => (
+    <div class="speedgrp" role="group" aria-label="Current dot speed" title="How fast the current dots move (display only; the simulation is unchanged)">
+      <small>Current</small>
+      <input type="range" class="speed-range short" aria-label="Current dot speed slider" min={-2} max={2} step={0.02}
+        value={Math.log10(currentSpeed.value)} onInput={e => { const lg = Number((e.currentTarget as HTMLInputElement).value); setCurrentSpeed(Math.abs(lg) < 0.04 ? 1 : Number(Math.pow(10, lg).toPrecision(2))); }}
+        onDblClick={() => setCurrentSpeed(1)} />
+      <span class="speed-val">{currentSpeed.value >= 10 ? Math.round(currentSpeed.value) : currentSpeed.value.toPrecision(2)}×</span>
+      <button class="mini-btn" title="Fit the dot speed to the selected parts (or the whole circuit): pick a part to study its current" onClick={fitCurrentSpeed}>Fit</button>
     </div>) },
   { id: 'dt', prio: 2, cmds: [], render: () => <div class="read" style={{ minWidth: '76px' }}><small>Timestep</small><span class="figure">{dtText}</span></div> },
   { id: 'simulate', prio: 10, cmds: ['sim.simulate', 'sim.setup'], render: () => {

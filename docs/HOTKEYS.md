@@ -71,6 +71,8 @@ Scopes: **shell** keys work everywhere outside text fields; **editor** keys are 
 | `X` | Mirror the part being placed | editor · placing |  |
 | `Arrow keys` | Nudge selection 1 grid (Shift: 5) | editor · selection |  |
 | `?` | Keyboard shortcuts | shell | Help |
+| `[` | Current dots slower | shell | View |
+| `]` | Current dots faster | shell | View |
 | `/` | Search models and parts | shell | Tools |
 | `1` | Speed 1/1000 | shell | Simulate |
 | `2` | Speed 1/100 | shell | Simulate |
@@ -123,6 +125,7 @@ Scopes: **shell** keys work everywhere outside text fields; **editor** keys are 
 | `F8` | DC sweep… | shell | Analysis |
 | `F9` | Operating point | shell | Analysis |
 | `H` | Headers, terminals and board connectors | shell | Place |
+| `Shift+]` | Fit current dot speed to selection | shell | View |
 | `Shift+F5` | Transient… | shell | Analysis |
 | `Shift+F7` | Parameter step (.step)… | shell | Analysis |
 | `Shift+F8` | FFT… | shell | Analysis |

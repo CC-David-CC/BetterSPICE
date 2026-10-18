@@ -1,5 +1,6 @@
 // Left library: search, vendor / dialect chips, taxonomy tree (families -> subcategories -> symbol variants -> models),
 // flat virtualized results for search and "Show all".
+import { Resizer } from '@/shell/Resizer';
 import { signal, computed } from '@preact/signals';
 import { useEffect } from 'preact/hooks';
 import { editor } from '@/shell/adapters';
@@ -202,6 +203,7 @@ export function Library() {
   const total = totalModels.value;
   return (
     <aside class="lib" aria-label="Library">
+      <Resizer v="--lib-w" edge="right" min={200} max={() => window.innerWidth * 0.45} label="the library" />
       <div class="lib-h">
         <label class="srch">
           <Icon name="search" size={18} />

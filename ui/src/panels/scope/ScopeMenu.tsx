@@ -1,5 +1,6 @@
 // Right-click menu for the live scope (scope controls).
 import { useEffect, useRef } from 'preact/hooks';
+import { createPortal } from 'preact/compat';
 import { scopeOpts, setOpts, clearHeldRanges, type ScaleMode } from './scope-options';
 import { scopeCursors, scopeReset } from './scope-state';
 import { setWindow, traces } from '@/state/sim';
@@ -48,7 +49,8 @@ export function ScopeMenu({ at, traces: list, x, onClose }: { at: { x: number; y
   };
   const win = traces.peek().window;
 
-  return (
+  // portal to <body>: the dock is a CSS container (containment), which would make position: fixed relative to it
+  return createPortal(
     <div ref={ref} class="drop ctx-menu" role="menu" aria-label="Scope options" style={{ left: at.x + 'px', top: at.y + 'px' }}>
       <div class="ctx-h">Traces</div>
       {list.length === 0 && <div class="ctx-note">No probes yet.</div>}
@@ -84,6 +86,7 @@ export function ScopeMenu({ at, traces: list, x, onClose }: { at: { x: number; y
       <button onClick={act(() => setOpts({ hold: !o.hold }))}>{ck(o.hold)}Hold picture<span /></button>
       <hr />
       <button onClick={act(exportCsv)} disabled={!list.length || !x.length}><span />Export CSV<span /></button>
-    </div>
+    </div>,
+    document.body,
   );
 }

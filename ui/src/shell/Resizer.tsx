@@ -1,0 +1,74 @@
+// Drag handles between panes. Each handle drives one CSS variable on <html> (--lib-w, --side-w, --dock-h, ...);
+// sizes persist per viewer, double-click resets, arrow keys nudge (keyboard accessible separator).
+import { useRef } from 'preact/hooks';
+
+const KEY = 'bs.layout';
+type Sizes = Record<string, number>;
+
+function load(): Sizes { try { return JSON.parse(localStorage.getItem(KEY) || '{}') || {}; } catch { return {}; } }
+function save(s: Sizes) { try { localStorage.setItem(KEY, JSON.stringify(s)); } catch { /* storage unavailable: session only */ } }
+const sizes: Sizes = load();
+const root = () => document.documentElement;
+for (const [k, v] of Object.entries(sizes)) if (typeof document !== 'undefined' && isFinite(v)) root().style.setProperty(k, v + 'px');
+
+export function setPaneSize(v: string, px: number | null) {
+  if (px === null) { delete sizes[v]; root().style.removeProperty(v); }
+  else { sizes[v] = Math.round(px); root().style.setProperty(v, Math.round(px) + 'px'); }
+  save(sizes);
+  window.dispatchEvent(new Event('resize')); // canvases and the toolbar re-measure
+}
+/** Forget every custom pane size (View > Reset layout). */
+export function resetLayout() { for (const k of Object.keys(sizes)) setPaneSize(k, null); }
+
+interface Props {
+  /** CSS variable this handle sets */
+  v: string;
+  /** which edge of its (position: relative) parent the handle sits on */
+  edge: 'left' | 'right' | 'top' | 'bottom';
+  min: number;
+  /** maximum in px, or a function of the window size */
+  max: number | (() => number);
+  label: string;
+}
+
+export function Resizer({ v, edge, min, max, label }: Props) {
+  const ref = useRef<HTMLDivElement>(null);
+  const horiz = edge === 'left' || edge === 'right';
+  const sign = edge === 'right' || edge === 'bottom' ? 1 : -1;
+  const clamp = (x: number) => Math.max(min, Math.min(typeof max === 'function' ? max() : max, x));
+  const current = () => { const p = ref.current!.parentElement!.getBoundingClientRect(); return horiz ? p.width : p.height; };
+
+  const down = (e: PointerEvent) => {
+    if (e.button !== 0) return;
+    e.preventDefault();
+    const el = ref.current!;
+    el.setPointerCapture(e.pointerId);
+    el.classList.add('on');
+    document.body.classList.add(horiz ? 'resizing-x' : 'resizing-y');
+    const start = horiz ? e.clientX : e.clientY, s0 = current();
+    let raf = 0, last = s0;
+    const move = (ev: PointerEvent) => {
+      last = clamp(s0 + sign * ((horiz ? ev.clientX : ev.clientY) - start));
+      if (!raf) raf = requestAnimationFrame(() => { raf = 0; root().style.setProperty(v, Math.round(last) + 'px'); window.dispatchEvent(new Event('resize')); });
+    };
+    const up = () => {
+      el.removeEventListener('pointermove', move); el.removeEventListener('pointerup', up); el.removeEventListener('pointercancel', up);
+      el.classList.remove('on'); document.body.classList.remove('resizing-x', 'resizing-y');
+      if (raf) cancelAnimationFrame(raf);
+      setPaneSize(v, last);
+    };
+    el.addEventListener('pointermove', move); el.addEventListener('pointerup', up); el.addEventListener('pointercancel', up);
+  };
+  const key = (e: KeyboardEvent) => {
+    const k = e.key, step = e.shiftKey ? 64 : 16;
+    const d = horiz ? (k === 'ArrowRight' ? 1 : k === 'ArrowLeft' ? -1 : 0) : (k === 'ArrowDown' ? 1 : k === 'ArrowUp' ? -1 : 0);
+    if (!d) return;
+    e.preventDefault(); e.stopPropagation();
+    setPaneSize(v, clamp(current() + sign * d * step));
+  };
+  return (
+    <div ref={ref} class={`rsz rsz-${edge}`} role="separator" aria-orientation={horiz ? 'vertical' : 'horizontal'} aria-label={`Resize ${label}`}
+      title={`Drag to resize ${label} · double-click to reset`} tabIndex={0}
+      onPointerDown={down as any} onDblClick={() => setPaneSize(v, null)} onKeyDown={key as any} />
+  );
+}

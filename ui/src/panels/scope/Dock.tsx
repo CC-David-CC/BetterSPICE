@@ -1,4 +1,5 @@
 // Bottom dock: Scope / Bode / FFT / Console / Diagnostics / Activity.
+import { Resizer } from '@/shell/Resizer';
 import { computed } from '@preact/signals';
 import { useMemo, useRef, useState } from 'preact/hooks';
 import { scopeTab, consoleLog, activity } from '@/state/ui';
@@ -134,6 +135,7 @@ export function Dock() {
   );
   return (
     <section class="scope" aria-label="Scope and panels">
+      <Resizer v="--dock-h" edge="top" min={90} max={() => window.innerHeight - 260} label="the scope dock" />
       <div class="scope-h">
         <div class="stabs" role="tablist">
           {tabBtn('scope', 'Scope 1')}{tabBtn('bode', 'Bode')}{tabBtn('fft', 'FFT')}{extraBtn('logic', 'Logic', null)}

@@ -15,7 +15,7 @@ import { pathPrefix } from './flatten';
 import { CanvasPen, CATALOG, drawSymbol, ledRgb, placePartPins, useDocSymbols, type CanvasTheme } from './symbols/index';
 import { buildGeometry, partGeom, partGeomCached, obstacles, distSeg, partsInView, wiresNear, G, LABEL_LINE, type Geometry, type PartGeom, type Rect } from './geometry';
 
-import { hotkeysEnabled, uiRequest, reducedMotion } from './signals';
+import { hotkeysEnabled, uiRequest, reducedMotion, currentSpeed } from './signals';
 import { Minimap } from './minimap';
 import { showPartMenu, showNetMenu, closeMenu, openModelDialog, MENU_STYLE } from './menu';
 import { inlineEdit, validName, nextName, setInlineHost } from './inline';
@@ -329,7 +329,7 @@ export class Editor {
     const f = S.frame.peek();
     if (!f) return;
     const geo = this.ensureGeo();
-    const k = 260, cap = 11;
+    const k = 260 * currentSpeed.peek(), cap = 11;
     const mv = (i: number) => { if (!i || !isFinite(i)) return 0; const s = Math.sign(i) * Math.sqrt(Math.abs(i)) * k * dtw; return Math.max(-cap, Math.min(cap, s)); };
     const wi = f.wireI;
     for (let i = 0; i < this.wirePos.length && i < wi.length; i++) this.wirePos[i] += mv(wi[i]);

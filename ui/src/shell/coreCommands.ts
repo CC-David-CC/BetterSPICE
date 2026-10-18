@@ -1,4 +1,7 @@
 // Shell commands: every action gets a menu entry, a hotkey and a palette entry.
+import { currentSpeed, setCurrentSpeed } from '@/editor/signals';
+import { fitCurrentSpeed } from './currentSpeed';
+import { resetLayout } from './Resizer';
 import { registerAll, type Command } from './commands';
 import {
   viewMode, dialog, openMenu, openDialog, closeDialog, scopeTab, theme, voltageColours, followAI, agentPresence, takeOver,
@@ -97,6 +100,11 @@ export function registerCoreCommands() {
     { id: 'view.zoomIn', label: 'Zoom in', hotkey: 'Ctrl+=', menuPath: 'View/Zoom in', group: 1, run: () => editor.zoomIn() },
     { id: 'view.zoomOut', label: 'Zoom out', hotkey: 'Ctrl+-', menuPath: 'View/Zoom out', group: 1, run: () => editor.zoomOut() },
     { id: 'view.fit', label: 'Zoom to fit', hotkey: 'F', scope: 'editor', menuPath: 'View/Fit', group: 1, run: () => editor.zoomFit() },
+    { id: 'view.currentFaster', label: 'Current dots faster', hotkey: ']', menuPath: 'View/Current dots faster', group: 1.5, run: () => setCurrentSpeed(currentSpeed.peek() * 1.5) },
+    { id: 'view.currentSlower', label: 'Current dots slower', hotkey: '[', menuPath: 'View/Current dots slower', group: 1.5, run: () => setCurrentSpeed(currentSpeed.peek() / 1.5) },
+    { id: 'view.currentFit', label: 'Fit current dot speed to selection', hotkey: 'Shift+]', menuPath: 'View/Fit current dots to selection', group: 1.5, run: () => fitCurrentSpeed() },
+    { id: 'view.resetLayout', label: 'Reset pane sizes', menuPath: 'View/Reset pane sizes', group: 9, run: () => resetLayout() },
+    { id: 'view.currentReset', label: 'Reset current dot speed', menuPath: 'View/Reset current dot speed', group: 1.5, run: () => setCurrentSpeed(1) },
     { id: 'view.scope', label: 'Scope', hotkey: 'Alt+1', menuPath: 'View/Scope', group: 2, run: setDock('scope') },
     { id: 'view.bode', label: 'Bode plot', hotkey: 'Alt+2', menuPath: 'View/Bode', group: 2, run: setDock('bode') },
     { id: 'view.fft', label: 'FFT', hotkey: 'Alt+3', menuPath: 'View/FFT', group: 2, run: setDock('fft') },
