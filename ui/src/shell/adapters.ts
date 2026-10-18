@@ -75,10 +75,12 @@ effect(() => {
 export const tabs = C.docs;
 export const activeTab = C.activeDoc;
 export function switchTab(id: number) { C.switchTab(id); }
-export function closeTab(id: number) {
+/** Close a tab. A tab with unsaved changes closes only with force (the tab bar asks first); returns whether it closed. */
+export function closeTab(id: number, force = false): boolean {
   const t = C.docs.peek().find(x => x.id === id);
-  if (t?.dirty && !confirm(`${t.title} has unsaved changes. Close it anyway?`)) return;
+  if (t?.dirty && !force) return false;
   C.closeTab(id);
+  return true;
 }
 export function openDoc(d: Doc | object, fileName?: string, opts: { newTab?: boolean } = {}): boolean {
   if (opts.newTab) return C.openTab(d, fileName ?? null) !== null;

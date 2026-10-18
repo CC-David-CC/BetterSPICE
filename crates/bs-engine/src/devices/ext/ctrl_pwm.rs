@@ -59,8 +59,8 @@ struct Ea {
 fn ea_i(ea: &Ea, vref: f64, v: &[f64], i: &mut [f64]) {
     let (vc, vfb, vg) = (v[0] - v[2], v[1] - v[2], 0.0);
     let _ = vg;
-    let (hi, _) = knee(vc - 5.0, 0.02);
-    let (lo, _) = knee(0.1 - vc, 0.02);
+    let (hi, _) = knee(vc - 5.0, 1e-3);
+    let (lo, _) = knee(0.1 - vc, 1e-3);
     let ic = -ea.gm * (vref - vfb) + ea.go * vc + 0.05 * (hi - lo);
     i[0] = ic;
     i[1] = 0.0;
@@ -406,7 +406,8 @@ impl Device for PwmCtl {
         }
         if self.comp != usize::MAX {
             let ea = self.ea;
-            let vr = self.vref_at(cx.t);
+            // the operating point is the start-up state: soft start not begun, reference at 0
+            let vr = if cx.dc() { 0.0 } else { self.vref_at(cx.t) };
             self.fd.load(cx, |v, i| ea_i(&ea, vr, v, i));
         }
         supply(&self.sup, cx, self.iq);
@@ -430,8 +431,9 @@ impl Device for PwmCtl {
             if run != self.run || a.dc {
                 self.run = run;
                 if run {
-                    // enabled at the operating point: soft start already over, first tick now
-                    self.t_start = if a.dc { t - self.ss_time } else { t };
+                    // the operating point is the switch-off state at t = 0: start-up (soft start)
+                    // happens in the transient, as on the bench
+                    self.t_start = t;
                     self.t_next = t;
                     self.t_on = -1.0;
                     self.t_off = -1.0;
@@ -551,6 +553,8 @@ impl Device for PwmCtl {
 #[derive(Clone, Copy, Debug)]
 struct ChgP {
     iset: f64,
+    ipre: f64,
+    vpre: f64,
     vfloat: f64,
     rsense: f64,
     on: f64,
@@ -562,11 +566,15 @@ struct ChgP {
 /// (vfloat - V(BAT)); 100 k pull-up to VIN turns the pass element off.
 fn chg_i(p: &ChgP, v: &[f64], i: &mut [f64]) {
     let (vin, bat, cs, gate) = (v[0], v[1], v[3], v[4]);
-    let ei = p.iset * p.rsense - (cs - bat);
+    // precharge below vpre, blended smoothly (no discrete state: the op stays one smooth solve)
+    let iset = if p.vpre > 0.0 { p.ipre + (p.iset - p.ipre) * crate::num::sigmoid((bat - v[2] - p.vpre) / 0.02) } else { p.iset };
+    let ei = iset * p.rsense - (cs - bat);
     let ev = p.vfloat - (bat - v[2]);
     let e = smin(ei * 10.0, ev, 1e-4);
     let (k, _) = knee(e, 1e-3);
-    let isink = p.on * smin(1e-2 * k, 2e-3, 1e-5);
+    // the sink output stage saturates 0.3 V above GND (it cannot pull GATE below its ground)
+    let floor = crate::num::sigmoid((gate - v[2] - 0.3) / 0.05);
+    let isink = p.on * smin(2e-2 * k, 1e-3, 1e-5) * floor;
     // GATE: pull-up 100 k to VIN, controlled sink to GND
     let ig = (gate - vin) / 1e5 + isink;
     i[4] = ig;
@@ -622,7 +630,7 @@ impl Chg {
         }))
     }
     fn pv(&self) -> ChgP {
-        ChgP { iset: if self.pre { self.ipre } else { self.ichg }, vfloat: self.vfloat, rsense: self.rsense, on: if self.done { 0.0 } else { 1.0 } }
+        ChgP { iset: self.ichg, ipre: self.ipre, vpre: self.vpre, vfloat: self.vfloat, rsense: self.rsense, on: if self.done { 0.0 } else { 1.0 } }
     }
     fn state(&self, x: &[f64]) -> (bool, bool) {
         let n = &self.nets;
@@ -643,7 +651,7 @@ impl Device for Chg {
     fn setup(&mut self, s: &mut Setup) {
         let n = &self.nets;
         // GATE is step-limited: its sink saturates flat at 2 mA
-        self.fd = FdLim::new(s, &[n[0], n[1], n[2], n[3], n[4]], &[(4, 0)], 2.0);
+        self.fd = FdLim::new(s, &[n[0], n[1], n[2], n[3], n[4]], &[(4, 0)], 0.3);
         self.sup = G2::new(s, n[0], n[2]);
     }
     fn load(&mut self, cx: &mut LoadCtx) {

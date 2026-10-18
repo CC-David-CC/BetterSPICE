@@ -137,6 +137,43 @@ target/release/bspice models convert <file.lib> <name>     # ngspice-native deck
 - LTspice A-devices DFLOP, SRFLOP, VARISTOR, SAMPLEHOLD, MODULATE, PHASEDET and PSpice U-devices are still E_MODEL in the converter (raw text under ltpsa still tries U-devices).
 - LTspice's OTA / SCHMITT / gate equations are undocumented; their conversions are approximations and are marked as such in `rules`.
 
-## Numbers
+## Numbers (full catalog run, 2026-10-18, ngspice 47, 24 workers)
 
-See the end of this file (generated from the shards after the full run).
+Every one of the 199,768 catalog entries was located by the parser at its file:line (`examples/scan.rs`). Validation results:
+
+| kind | total | works | converted | encrypted | broken | exact (engine pass / fail) | approx (fitted) | accurate-only |
+|---|---|---|---|---|---|---|---|---|
+| comparator | 670 | 486 | 23 | 0 | 161 | 0 (0 / 0) | 230 (230) | 0 |
+| diode | 16524 | 14523 | 1222 | 0 | 779 | 4008 (3879 / 119) | 8032 (7803) | 15 |
+| jfet | 6119 | 6108 | 0 | 0 | 11 | 2 (2 / 0) | 6007 (1209) | 2 |
+| led | 1877 | 1867 | 0 | 0 | 10 | 1117 (1095 / 22) | 587 (567) | 4 |
+| logic | 5329 | 3056 | 359 | 27 | 1887 | 0 (0 / 0) | 0 (0) | 0 |
+| nmos | 33696 | 31665 | 770 | 0 | 1261 | 52 (51 / 0) | 29407 (28990) | 2125 |
+| npn | 14348 | 14203 | 90 | 0 | 55 | 99 (98 / 1) | 10294 (9726) | 36 |
+| opamp | 12977 | 11240 | 319 | 0 | 1418 | 0 (0 / 0) | 9097 (9097) | 0 |
+| other | 73505 | 52456 | 6366 | 69 | 14614 | 0 (0 / 0) | 0 (0) | 0 |
+| pmos | 5756 | 5558 | 42 | 0 | 156 | 8 (8 / 0) | 3668 (3529) | 1411 |
+| pnp | 7487 | 7478 | 0 | 0 | 9 | 81 (81 / 0) | 7017 (6348) | 9 |
+| reference | 403 | 366 | 10 | 0 | 27 | 0 (0 / 0) | 232 (232) | 0 |
+| regulator | 3652 | 2354 | 292 | 0 | 1006 | 0 (0 / 0) | 298 (298) | 0 |
+| schottky | 5028 | 5020 | 4 | 0 | 4 | 1084 (932 / 152) | 3879 (3604) | 17 |
+| timer | 137 | 81 | 5 | 0 | 51 | 0 (0 / 0) | 0 (0) | 0 |
+| zener | 12260 | 12196 | 4 | 0 | 60 | 3946 (3777 / 169) | 5494 (5246) | 23 |
+| **all** | 199768 | 168657 | 9506 | 96 | 21509 | 10397 (9923 / 463) | 84242 (76879) | 3642 |
+
+The "exact" column counts `.model` cards that map 1:1 onto engine devices; "engine pass / fail" is the measured deviation of the live engine against ngspice on the same benches, at the verification tolerances. "approx (fitted)" counts approximate live equivalents and, in parentheses, how many come from a behavioural fit to the vendor benches.
+
+Fit error (largest relative measurement error per model, our engine vs ngspice on the same benches), median / 90th percentile:
+
+| kind | fits | median | p90 |
+|---|---|---|---|
+| diode / zener / schottky / led | 7803 / 5246 / 3604 / 567 | 0.17 / 0.05 / 0.30 / 0.05 % | 1.0 / 0.2 / 0.5 / 0.0 % |
+| npn / pnp | 9726 / 6348 | 13 / 11 % | 51 / 43 % (the live BJT lacks ISE/IKF, so hFE(Ic) is not flat) |
+| jfet | 1209 | 10 % | 10 % |
+| nmos / pmos | 28990 / 3529 | 0.65 / 0.75 % | 1.2 / 5.2 % |
+| opamp | 9097 | 1.9 % | 46 % (mostly slew and swing of multi-stage macromodels) |
+| comparator | 230 | 1.4 % | 3.7 % |
+| reference | 232 | 0.0 % | 0.0 % |
+| regulator | 298 | 40 % | 280 % (switching parts and guessed pin orders; needs per-part bench data) |
+
+Most `broken` entries in `other`/`logic`/`timer` are fragments: building-block subcircuits that need their parent, digital PSpice U-device libraries, and SIMetrix/Micro-Cap syntax. The `reason` of each one gives ngspice's own message, file:line and the construct.

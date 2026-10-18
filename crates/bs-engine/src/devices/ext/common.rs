@@ -876,12 +876,15 @@ impl crate::device::Device for WithLeaks {
 
 // ------------------------------------------------- FD block with step limiting
 
-/// Like `FdBlock`, but the linearization point of selected nodes is
-/// step-limited against the previous iterate (pnjlim-style, bisecting on
-/// reversal). For behavioural parts whose output saturates flat on both
-/// sides (regulators in current limit / sink limit, controllers at the
-/// duty clamps): Newton's jump from a flat region is otherwise unbounded and
-/// can bounce between the two flat regions forever.
+/// Like `FdBlock`, but the linearization point of selected node voltages is
+/// step-limited against the previous iterate, with bracketing: while steps
+/// are being limited, each iterate that Newton leaves upwards is a lower
+/// bound and each one it leaves downwards an upper bound, and an iterate
+/// outside the bracket is replaced by its midpoint (bisection). For
+/// behavioural parts whose output saturates flat on both sides (regulators
+/// in current limit / sink limit, error amplifiers at their clamps):
+/// Newton's jump from a flat region is otherwise unbounded and bounces
+/// between the two flat regions forever.
 #[derive(Clone, Debug, Default)]
 pub struct FdLim {
     pub nodes: Vec<usize>,
@@ -889,8 +892,8 @@ pub struct FdLim {
     /// (block index, reference block index) of each limited voltage
     lim: Vec<(usize, usize)>,
     last: Vec<f64>,
-    dir: Vec<f64>,
-    dv: Vec<f64>,
+    lo: Vec<f64>,
+    hi: Vec<f64>,
     dv0: f64,
     v: Vec<f64>,
     i0: Vec<f64>,
@@ -899,7 +902,7 @@ pub struct FdLim {
 
 impl FdLim {
     /// `lim`: pairs (node index, reference node index) into `nodes` whose
-    /// difference is limited to steps of at most `dv0` (halved on reversal).
+    /// difference moves by at most `dv0` per Newton iteration.
     pub fn new(s: &mut Setup, nodes: &[usize], lim: &[(usize, usize)], dv0: f64) -> FdLim {
         let n = nodes.len();
         let mut h = Vec::with_capacity(n * n);
@@ -914,8 +917,8 @@ impl FdLim {
             h,
             lim: lim.to_vec(),
             last: vec![f64::NAN; m],
-            dir: vec![0.0; m],
-            dv: vec![dv0; m],
+            lo: vec![f64::NEG_INFINITY; m],
+            hi: vec![f64::INFINITY; m],
             dv0,
             v: vec![0.0; n],
             i0: vec![0.0; n],
@@ -930,8 +933,8 @@ impl FdLim {
         if cx.init {
             for k in 0..self.lim.len() {
                 self.last[k] = f64::NAN;
-                self.dv[k] = self.dv0;
-                self.dir[k] = 0.0;
+                self.lo[k] = f64::NEG_INFINITY;
+                self.hi[k] = f64::INFINITY;
             }
         }
         // linearization point: limited copies of the selected node voltages
@@ -942,17 +945,28 @@ impl FdLim {
             let mut dl = d;
             if last.is_finite() {
                 let step = d - last;
-                if step.abs() > self.dv[k] {
-                    let s = step.signum();
-                    if self.dir[k] != 0.0 && s != self.dir[k] {
-                        self.dv[k] = (0.5 * self.dv[k]).max(1e-4);
+                let inside = d > self.lo[k] && d < self.hi[k];
+                if step.abs() > self.dv0 || !inside {
+                    if step > 0.0 {
+                        self.lo[k] = self.lo[k].max(last);
+                    } else {
+                        self.hi[k] = self.hi[k].min(last);
                     }
-                    self.dir[k] = s;
-                    dl = last + s * self.dv[k];
+                    dl = if self.lo[k].is_finite() && self.hi[k].is_finite() {
+                        0.5 * (self.lo[k] + self.hi[k])
+                    } else {
+                        last + step.signum() * self.dv0
+                    };
+                    if self.hi[k] - self.lo[k] < 1e-9 {
+                        // collapsed bracket (the other nodes moved): start over from here
+                        self.lo[k] = f64::NEG_INFINITY;
+                        self.hi[k] = f64::INFINITY;
+                    }
                     cx.noncon = true;
-                } else if step.abs() < 0.1 * self.dv[k] {
-                    // settled: allow big moves again on the next excursion
-                    self.dv[k] = (2.0 * self.dv[k]).min(self.dv0);
+                } else {
+                    // an ordinary Newton step: the bracket has done its job
+                    self.lo[k] = f64::NEG_INFINITY;
+                    self.hi[k] = f64::INFINITY;
                 }
             }
             self.v[a] = self.v[r] + dl;
@@ -987,5 +1001,18 @@ impl FdLim {
         for r in 0..n {
             cx.rhs[self.nodes[r]] -= self.i0[r] - jv[r];
         }
+    }
+}
+
+/// C1 soft ramp: 0 below 0, x^2 / (2 w) on 0 .. w, x - w / 2 above (no tail
+/// below the knee, unlike the hyperbola). Returns (value, slope).
+#[inline]
+pub fn ramp2(x: f64, w: f64) -> (f64, f64) {
+    if x <= 0.0 {
+        (0.0, 0.0)
+    } else if x < w {
+        (x * x / (2.0 * w), x / w)
+    } else {
+        (x - 0.5 * w, 1.0)
     }
 }

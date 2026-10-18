@@ -226,6 +226,9 @@ pub struct PartRef {
     pub kind: String,
     /// Declared pin names (variant- and parameter-aware), for diagnostics.
     pub pin_names: Vec<String>,
+    /// Behaves like a voltage constraint between its first two pins (source, inductor,
+    /// 0-ohm link): used to name source loops in singular-matrix diagnostics.
+    pub vlike: bool,
     pub nets: Vec<usize>,
     pub pins: Vec<[i32; 2]>,
 }
@@ -256,6 +259,8 @@ pub struct Engine {
     rref: Vec<f64>,
     pub st: States,
     gmin_h: Vec<usize>,
+    /// pseudo-transient op: the stepping conductance pulls toward this solution instead of 0
+    ptran_ref: Option<Vec<f64>>,
     /// Nets without any DC path to ground: always shunted with gmin.
     weak_h: Vec<usize>,
     pub opts: Opts,
@@ -358,6 +363,9 @@ impl Engine {
                     id: p.id.clone(),
                     kind: p.kind.clone(),
                     pin_names: (0..p.nets.len()).map(|k| crate::params::pin_name_of(p, k)).collect(),
+                    vlike: matches!(p.kind.as_str(), "vdc" | "vsin" | "vpulse" | "vpwl" | "vcvs" | "ind" | "jumper" | "net_tie")
+                        || (p.kind == "battery" && p.num("r", 0.05) <= 1e-3)
+                        || (matches!(p.kind.as_str(), "res" | "fuse") && p.num("r", 1000.0) <= 1e-3),
                     nets: p.nets.clone(),
                     pins: p.pins.clone(),
                 })
@@ -378,6 +386,7 @@ impl Engine {
             node_shunt: 0.0,
             st,
             gmin_h,
+            ptran_ref: None,
             weak_h,
             opts: Opts::default(),
             t: 0.0,
@@ -458,6 +467,11 @@ impl Engine {
                 for &hh in &self.gmin_h {
                     self.vals[hh] += diag;
                 }
+                if let Some(r) = &self.ptran_ref {
+                    for k in 1..=self.gmin_h.len() {
+                        self.rhs[k] += diag * r[k];
+                    }
+                }
             }
             for &hh in &self.weak_h {
                 self.vals[hh] += self.opts.gmin;
@@ -506,19 +520,10 @@ impl Engine {
             let mut finite = true;
             // round-off floor of the branch currents: they come out of KCL rows whose terms
             // (C/h * v at tiny steps) can be many orders larger than the current itself
-            let mut cur_floor = 0.0;
-            if mode == Mode::Tran && conv {
-                let mut smax = 0.0f64;
-                self.rref.clear();
-                self.rref.resize(nu, 0.0);
-                for (k, &(r, c)) in self.pat.pos.iter().enumerate().skip(1) {
-                    self.rref[r] += (self.vals[k] * self.rhs[c]).abs();
-                }
-                for &v in &self.rref[1..] {
-                    smax = smax.max(v);
-                }
-                cur_floor = 64.0 * f64::EPSILON * smax;
-            }
+            // round-off floor of the branch currents (computed only when a current misses its
+            // tolerance): they come out of KCL rows whose terms (C/h * v at tiny steps) can be
+            // many orders larger than the current itself
+            let mut cur_floor = -1.0f64;
             for k in 1..nu {
                 let xn = self.rhs[k];
                 if !xn.is_finite() {
@@ -529,12 +534,19 @@ impl Engine {
                 if conv {
                     let xo = self.xg[k];
                     let cur = self.unk[k].is_current;
-                    let mut tol = self.opts.reltol * xn.abs().max(xo.abs()) + if cur { self.opts.abstol } else { self.opts.vntol };
-                    if cur {
-                        tol = tol.max(cur_floor);
-                    }
-                    if (xn - xo).abs() > tol {
-                        conv = false;
+                    let tol = self.opts.reltol * xn.abs().max(xo.abs()) + if cur { self.opts.abstol } else { self.opts.vntol };
+                    let d = (xn - xo).abs();
+                    if d > tol {
+                        if cur && mode == Mode::Tran {
+                            if cur_floor < 0.0 {
+                                cur_floor = self.kcl_floor(nu);
+                            }
+                            if d > cur_floor {
+                                conv = false;
+                            }
+                        } else {
+                            conv = false;
+                        }
                     }
                 }
             }
@@ -574,18 +586,40 @@ impl Engine {
                 return Ok(it + 1);
             }
             if conv {
-                // device current tests share the round-off floor of the KCL rows
-                if cur_floor > self.opts.abstol {
-                    crate::num::set_conv_tol(self.opts.reltol, cur_floor);
+                let mut ok = self.devs.iter().all(|d| d.converged(&self.xg));
+                if !ok && mode == Mode::Tran && it >= 2 {
+                    // device current tests share the round-off floor of the KCL rows
+                    if cur_floor < 0.0 {
+                        cur_floor = self.kcl_floor_at(nu, true);
+                    }
+                    if cur_floor > self.opts.abstol {
+                        crate::num::set_conv_tol(self.opts.reltol, cur_floor);
+                        ok = self.devs.iter().all(|d| d.converged(&self.xg));
+                        crate::num::set_conv_tol(self.opts.reltol, self.opts.abstol);
+                    }
                 }
-                let ok = self.devs.iter().all(|d| d.converged(&self.xg));
-                crate::num::set_conv_tol(self.opts.reltol, self.opts.abstol);
                 if ok {
                     return Ok(it + 1);
                 }
             }
         }
         Err(NewtonFail::NoConv)
+    }
+
+    /// 64 eps * the largest |A_rj x_j| row sum at the new solution (still in `rhs`).
+    fn kcl_floor(&mut self, nu: usize) -> f64 {
+        self.kcl_floor_at(nu, false)
+    }
+
+    /// Same; `in_xg`: the solution was already moved to `xg`.
+    fn kcl_floor_at(&mut self, nu: usize, in_xg: bool) -> f64 {
+        self.rref.clear();
+        self.rref.resize(nu, 0.0);
+        let x = if in_xg { &self.xg } else { &self.rhs };
+        for (k, &(r, c)) in self.pat.pos.iter().enumerate().skip(1) {
+            self.rref[r] += (self.vals[k] * x[c]).abs();
+        }
+        64.0 * f64::EPSILON * self.rref[1..].iter().cloned().fold(0.0, f64::max)
     }
 
     /// Devices sorted by their largest update in the last Newton iteration.
@@ -646,6 +680,20 @@ impl Engine {
                 format!("Connect net {} to ground through a resistor or a source.", self.net_names[net]),
             )
             .with_parts(self.parts.iter().filter(|p| p.nets.contains(&net)).map(|p| p.id.clone()))
+        } else if let Some(lp) = u.part.filter(|_| u.is_current).and_then(|p| self.source_loop(p)) {
+            // the branch closes a loop of sources / inductors / 0-ohm links
+            let ids: Vec<String> = lp.iter().map(|&i| self.parts[i].id.clone()).collect();
+            Diag::error(
+                codes::E_VSRC_LOOP,
+                format!(
+                    "{} form a loop of voltage sources, inductors and 0 Ω links; the current of {} is not determined.",
+                    crate::checks::join_and(&ids),
+                    ids[0]
+                ),
+                format!("Remove one of {} or put a resistor in the loop.", crate::checks::join_and(&ids)),
+            )
+            .with_parts(ids.clone())
+            .with_at(lp.iter().filter_map(|&i| self.parts[i].pins.first().copied()))
         } else {
             let pid = u.part.map(|p| self.parts[p].id.clone()).unwrap_or_default();
             Diag::error(
@@ -663,6 +711,45 @@ impl Engine {
             d = d.at_time(t);
         }
         d
+    }
+
+    /// Parts forming a loop with voltage-like part `p` (p first), if any: a path between its
+    /// two nets made only of other voltage-like parts.
+    fn source_loop(&self, p: usize) -> Option<Vec<usize>> {
+        let pr = &self.parts[p];
+        if !pr.vlike || pr.nets.len() < 2 {
+            return None;
+        }
+        let (a, b) = (pr.nets[0], pr.nets[1]);
+        let mut prev: std::collections::HashMap<usize, (usize, usize)> = std::collections::HashMap::new();
+        let mut q = std::collections::VecDeque::from([a]);
+        prev.insert(a, (usize::MAX, usize::MAX));
+        while let Some(n) = q.pop_front() {
+            if n == b {
+                let mut out = vec![p];
+                let mut k = b;
+                while let Some(&(pn, part)) = prev.get(&k) {
+                    if part == usize::MAX {
+                        break;
+                    }
+                    out.push(part);
+                    k = pn;
+                }
+                return Some(out);
+            }
+            for (i, o) in self.parts.iter().enumerate() {
+                if i == p || !o.vlike || o.nets.len() < 2 {
+                    continue;
+                }
+                let (x, y) = (o.nets[0], o.nets[1]);
+                let other = if x == n { y } else if y == n { x } else { continue };
+                if let std::collections::hash_map::Entry::Vacant(e) = prev.entry(other) {
+                    e.insert((n, i));
+                    q.push_back(other);
+                }
+            }
+        }
+        None
     }
 
     fn newton_diag(&self, t: Option<f64>, h: Option<f64>) -> Diag {
@@ -699,13 +786,15 @@ impl Engine {
             Err(d) if d.code == codes::E_SINGULAR && self.node_shunt == 0.0 => {
                 // a net held only by open / no-model pins and capacitors: retry with gmin from
                 // every net to ground (ngspice rshunt) and say so
-                self.node_shunt = self.opts.gmin;
+                // 1 nS (1 GOhm, ngspice rshunt range): 1 pS sits below the LU pivot threshold next
+                // to a closed 1 mOhm link and the island stays singular
+                self.node_shunt = self.opts.gmin.max(1e-9);
                 let r = self.op_from(false);
                 if r.is_ok() {
                     self.diags.push(
                         Diag::warning(
                             "W_GMIN_SHUNT",
-                            format!("{} Solved with {} from every net to ground (like ngspice rshunt).", d.message, eng(self.opts.gmin, "S")),
+                            format!("{} Solved with {} from every net to ground (like ngspice rshunt).", d.message, eng(self.node_shunt, "S")),
                             d.fix.clone(),
                         )
                         .with_parts(d.parts.clone())
@@ -836,6 +925,41 @@ impl Engine {
             if ok {
                 method = "source";
             }
+        }
+        // 4. pseudo-transient continuation (ngspice optran-like): every node is tied to the
+        // previous solution through a conductance that shrinks as the solves get easy, so
+        // behavioural parts with flat saturated regions walk to the solution instead of
+        // bouncing between their clamps
+        if method.is_empty() {
+            self.xg.iter_mut().for_each(|v| *v = 0.0);
+            let mut g: f64 = 1.0;
+            let mut good = self.xg.clone();
+            let mut first = true;
+            for _ in 0..600 {
+                self.ptran_ref = Some(good.clone());
+                match self.newton(Mode::Dc, 0.0, 0.0, false, 1.0, g, itl, first) {
+                    Ok(it) => {
+                        first = false;
+                        good.copy_from_slice(&self.xg);
+                        if g < 1e-12 {
+                            self.ptran_ref = None;
+                            if self.newton(Mode::Dc, 0.0, 0.0, false, 1.0, 0.0, itl, false).is_ok() {
+                                method = "pseudo-transient";
+                            }
+                            break;
+                        }
+                        g *= if it < 6 { 0.2 } else { 0.7 };
+                    }
+                    Err(NewtonFail::Singular(_)) | Err(NewtonFail::NoConv) => {
+                        self.xg.copy_from_slice(&good);
+                        g *= 4.0;
+                        if g > 1e3 {
+                            break;
+                        }
+                    }
+                }
+            }
+            self.ptran_ref = None;
         }
         if method.is_empty() {
             return Err(self.newton_diag(None, None));
@@ -1192,9 +1316,19 @@ impl Engine {
             eng(self.t, "s"),
             desc
         );
-        let fix = match names.first() {
-            Some(n) => format!("Check {n}: add a series resistance or slow its edges."),
-            None => "Increase rise and fall times of the sources.".into(),
+        // an ideal source straight on a transistor gate makes the gate charge current unbounded
+        let gate_src = who.iter().find_map(|&i| {
+            let p = &self.parts[i];
+            if !matches!(p.kind.as_str(), "nmos" | "pmos" | "igbt" | "njf" | "pjf") {
+                return None;
+            }
+            let g = *p.nets.get(1)?;
+            self.parts.iter().find(|q| matches!(q.kind.as_str(), "vcvs" | "vdc" | "vpulse" | "vsin" | "vpwl") && q.nets.iter().take(2).any(|&n| n == g && n != 0)).map(|q| (p.id.clone(), q.id.clone()))
+        });
+        let fix = match (gate_src, names.first()) {
+            (Some((m, src)), _) => format!("{src} drives the gate of {m} directly (ideal source): add a gate resistor (1-10 Ω) between them."),
+            (None, Some(n)) => format!("Check {n}: add a series resistance or slow its edges."),
+            (None, None) => "Increase rise and fall times of the sources.".into(),
         };
         let at: Vec<[i32; 2]> = who.iter().filter_map(|&i| self.parts[i].pins.first().copied()).collect();
         Diag::error(codes::E_TIMESTEP, msg, fix).with_parts(names).with_at(at).at_time(self.t)

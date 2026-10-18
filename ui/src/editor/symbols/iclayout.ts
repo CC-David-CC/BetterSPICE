@@ -24,7 +24,7 @@ export interface IcLayout {
   /** box in local px */
   box: [number, number, number, number];
   /** label anchor per pin (local px) and alignment */
-  labels: { x: number; y: number; align: 'left' | 'right' | 'center' }[];
+  labels: { x: number; y: number; align: 'left' | 'right' | 'center'; /** shown text (shortened with … when it cannot fit) */ text: string }[];
   title: { x: number; y: number; size: number };
 }
 
@@ -39,6 +39,14 @@ export function textW(s: string, size: number, bold = false): number {
   let w = 0;
   for (const ch of s) w += /[A-Z0-9]/.test(ch) ? 0.62 : /[mwMW]/.test(ch) ? 0.8 : /[il1.,:]/.test(ch) ? 0.3 : 0.52;
   return w * size * (bold ? 1.08 : 1);
+}
+
+/** The name, shortened with an ellipsis so it is at most `avail` px wide (textW estimate). */
+export function fitText(name: string, avail: number): string {
+  if (textW(name, IC_LABEL_SIZE) <= avail) return name;
+  const ch = [...name];
+  while (ch.length > 1 && textW(ch.join('') + '…', IC_LABEL_SIZE) > avail) ch.pop();
+  return ch.join('') + '…';
 }
 
 const cache = new Map<string, IcLayout>();
@@ -85,10 +93,23 @@ export function icLayout(spec: IcSpec): IcLayout {
   };
   const xg = W / 2 + 1;
   const yg = Math.ceil(hy / G) + 1;
-  place(by.l, (i, o) => { pins[i] = [-xg, o]; ends[i] = [-hx, o * G]; labels[i] = { x: -hx + pad, y: o * G, align: 'left' }; });
-  place(by.r, (i, o) => { pins[i] = [xg, o]; ends[i] = [hx, o * G]; labels[i] = { x: hx - pad, y: o * G, align: 'right' }; });
-  place(by.t, (i, o) => { pins[i] = [o, -yg]; ends[i] = [o * G, -hy]; labels[i] = { x: o * G, y: -hy + 9, align: 'center' }; });
-  place(by.b, (i, o) => { pins[i] = [o, yg]; ends[i] = [o * G, hy]; labels[i] = { x: o * G, y: hy - 9, align: 'center' }; });
+  place(by.l, (i, o) => { pins[i] = [-xg, o]; ends[i] = [-hx, o * G]; labels[i] = { x: -hx + pad, y: o * G, align: 'left', text: spec.pins[i].name }; });
+  place(by.r, (i, o) => { pins[i] = [xg, o]; ends[i] = [hx, o * G]; labels[i] = { x: hx - pad, y: o * G, align: 'right', text: spec.pins[i].name }; });
+  // top / bottom names sit between neighbours one pitch apart: when one is wider than that gap, the side's names
+  // alternate between two rows (twice the room); a name still too wide is shortened with an ellipsis
+  const fitSide = (list: number[], top: boolean) => {
+    const room = pitch * G - 4;
+    const stagger = list.length > 1 && list.some(i => textW(spec.pins[i].name, IC_LABEL_SIZE) > room);
+    place(list, (i, o) => {
+      const k = list.indexOf(i), inner = stagger && k % 2 === 1;
+      const avail = stagger ? 2 * pitch * G - 6 : (list.length > 1 ? room : 2 * hx - 2 * pad);
+      const y = top ? -hy + 9 + (inner ? 11 : 0) : hy - 9 - (inner ? 11 : 0);
+      pins[i] = [o, top ? -yg : yg]; ends[i] = [o * G, top ? -hy : hy];
+      labels[i] = { x: o * G, y, align: 'center', text: fitText(spec.pins[i].name, avail) };
+    });
+  };
+  fitSide(by.t, true);
+  fitSide(by.b, false);
   const out: IcLayout = {
     spec, pins, ends, labels,
     box: [-hx, -hy, hx, hy],

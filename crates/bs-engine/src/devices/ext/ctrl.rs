@@ -151,11 +151,10 @@ fn pidx(names: &[&str], s: &str) -> usize {
     names.iter().position(|x| *x == s).unwrap_or_else(|| panic!("no pin {s}"))
 }
 
-/// Hyperbolic knee 0.5 (x + sqrt(x^2 + w^2)) and its slope.
+/// Soft clamp knee without a tail below it (see `ramp2`).
 #[inline]
 fn knee(x: f64, w: f64) -> (f64, f64) {
-    let r = (x * x + w * w).sqrt();
-    (0.5 * (x + r), 0.5 * (1.0 + x / r))
+    ramp2(x, w)
 }
 
 /// Comparator with hysteresis: new state from the present one.
