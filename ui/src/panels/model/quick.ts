@@ -121,18 +121,37 @@ export function fitLocal(kind: QuickKind, f: Record<string, number>): Record<str
   }
 }
 
-/** WASM bs-parts quick_model when available, else the local fit. */
-export async function quickModel(kind: QuickKind, f: Record<string, number>): Promise<{ params: Record<string, number>; source: 'wasm' | 'local' }> {
+/** Our quick-field keys -> bs-parts quick_model keys (crates/bs-parts/src/quick.rs). */
+const WASM_KEYS: Record<string, string> = {
+  vf_if: 'if', vrrm: 'vbr', ir: 'ibr', vz_iz: 'iz', zzt: 'zz', vgs_th: 'vth', rds_vgs: 'vgs', vout_swing_headroom: 'rail',
+  v_pickup: 'v_pick', v_dropout: 'v_drop', contact_resistance: 'r_contact', inductance: 'l', capacitance: 'c', resistance: 'r',
+};
+/** bs-parts kind for a part (npn / pnp, nmos / pmos, schottky keep their own fit). */
+export function wasmKind(kind: QuickKind, p?: Pick<BscPart, 'type' | 'variant'>): string {
+  if ((kind === 'bjt' || kind === 'mosfet') && p) return p.type;
+  if (kind === 'diode' && p?.variant === 'schottky') return 'schottky';
+  return kind;
+}
+
+/** WASM bs-parts quickModel when the package exports it (same fit as the CLI and the AI tools), else the local fit. */
+export async function quickModel(kind: QuickKind, f: Record<string, number>, part?: Pick<BscPart, 'type' | 'variant'>):
+  Promise<{ params: Record<string, number>; source: 'wasm' | 'local'; notes?: string[]; error?: string }> {
   if (wasmAvailable()) {
     try {
       const m = await loadWasmModule();
       const fn = m.quickModel ?? m.quick_model;
       if (typeof fn === 'function') {
-        const r = fn(kind, JSON.stringify(f));
-        const params = typeof r === 'string' ? JSON.parse(r) : r;
-        if (params && typeof params === 'object') return { params: params.params ?? params, source: 'wasm' };
+        const fields: Record<string, number> = {};
+        for (const [k, v] of Object.entries(f)) fields[WASM_KEYS[k] ?? k] = v;
+        const r = fn(wasmKind(kind, part), JSON.stringify(fields));
+        const q = typeof r === 'string' ? JSON.parse(r) : r;
+        const params = (q?.p ?? q?.params ?? q) as Record<string, number>;
+        if (params && typeof params === 'object') return { params, source: 'wasm', notes: Array.isArray(q?.notes) ? q.notes.map(String) : undefined };
       }
-    } catch { /* fall back */ }
+    } catch (e) {
+      const err = e as { name?: string; message?: string };
+      if (err?.name === 'QuickModelError') return { params: fitLocal(kind, f), source: 'local', error: err.message };
+    }
   }
   return { params: fitLocal(kind, f), source: 'local' };
 }

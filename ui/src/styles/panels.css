@@ -186,15 +186,15 @@ table.meas tr.sel td { color: var(--accent-text); }
 .wave-hint { color: var(--faint); font-size: 11px; line-height: 1.4; padding-top: 8px; }
 
 /* ---------- analysis view ---------- */
-.analysis { flex: 1; display: grid; grid-template-rows: 38px 36px minmax(0, 1fr); min-width: 0; min-height: 0; background: var(--ground); }
-.an-bar { display: flex; align-items: center; gap: 10px; padding: 0 14px; border-bottom: 1px solid var(--rule); min-width: 0; }
+.analysis { flex: 1; display: flex; flex-direction: column; min-width: 0; min-height: 0; background: var(--ground); }
+.an-bar { flex: none; height: 38px; display: flex; align-items: center; gap: 10px; padding: 0 14px; border-bottom: 1px solid var(--rule); min-width: 0; }
 .an-bar .grow { flex: 1; min-width: 0; }
 .an-meta { color: var(--muted); font-size: 12px; white-space: nowrap; }
-.an-tools { display: flex; align-items: center; gap: 2px; padding: 0 10px; border-bottom: 1px solid var(--rule); min-width: 0; }
+.an-tools { flex: none; height: 36px; display: flex; align-items: center; gap: 2px; padding: 0 10px; border-bottom: 1px solid var(--rule); min-width: 0; }
 .an-tools .tb { width: 30px; height: 28px; }
 .an-hint { margin-left: 12px; color: var(--faint); font-size: 11px; white-space: nowrap; }
 @media (max-width: 1600px) { .an-hint, .an-meta { display: none; } }
-.an-body { position: relative; min-height: 0; min-width: 0; }
+.an-body { flex: 1; position: relative; min-height: 0; min-width: 0; }
 .an-empty { position: absolute; inset: 0; display: grid; place-content: center; gap: 6px; text-align: center; color: var(--muted); padding: 16px; }
 .an-empty b { color: var(--text); font-size: 15px; }
 .op-wrap { position: absolute; inset: 0; overflow: auto; padding: 14px 18px; }
@@ -382,3 +382,8 @@ table.meas.spec td { white-space: normal; overflow-wrap: anywhere; }
 .exp-prev img { max-width: 100%; max-height: 100%; border: 1px solid var(--rule); }
 .logic-host { position: absolute; inset: 0; }
 .prow .btn2 { justify-self: start; }
+
+.an-margins { display: flex; flex-wrap: wrap; gap: 6px 20px; padding: 8px 14px; border-bottom: 1px solid var(--rule); color: var(--muted); font-size: 12px; }
+.an-margins b { color: var(--text); font-weight: 600; font-variant-numeric: tabular-nums; }
+.an-margins b.warnfig { color: var(--warn); }
+.an-margins:empty { display: none; }

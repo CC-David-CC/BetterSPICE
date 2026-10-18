@@ -114,9 +114,9 @@ function QuickTab({ part, kind }: { part: Part; kind: QuickKind }) {
     const fromPart = j ? fieldsFromBspart(j, kind) : {};
     return Object.fromEntries(fields.map(f => [f.key, String(fromPart[f.key] ?? f.def)]));
   });
-  const [fit, setFit] = useState<{ params: Record<string, number>; source: 'wasm' | 'local' } | null>(null);
+  const [fit, setFit] = useState<{ params: Record<string, number>; source: 'wasm' | 'local'; notes?: string[]; error?: string } | null>(null);
   const nums = useMemo(() => Object.fromEntries(Object.entries(vals).map(([k, v]) => [k, parseEng(v)]).filter(([, v]) => isFinite(v as number))) as Record<string, number>, [vals]);
-  useEffect(() => { let live = true; quickModel(kind, nums).then(r => { if (live) setFit(r); }); return () => { live = false; }; }, [nums, kind]);
+  useEffect(() => { let live = true; quickModel(kind, nums, part).then(r => { if (live) setFit(r); }); return () => { live = false; }; }, [nums, kind]);
   const apply = () => {
     if (!fit) return;
     applyOps(Object.entries(fit.params).map(([key, value]) => ({ op: 'set' as const, id: part.id, key, value })), 'user', `Quick model for ${part.id} from datasheet values`);
@@ -148,8 +148,10 @@ function QuickTab({ part, kind }: { part: Part; kind: QuickKind }) {
       </div>
       <div class="md-prev">
         <h3>Fitted parameters</h3>
-        <p class="muted">{fit?.source === 'wasm' ? 'Fitted by bs-parts quick_model (same as the CLI and the AI tools).' : 'Local fit with the bs-parts rules; the WASM fitter replaces it when the engine package exports quick_model.'}</p>
-        <table class="meas spec"><tbody>{fit && Object.entries(fit.params).map(([k, v]) => <tr key={k}><td class="m-id">{k}</td><td class="fig">{Math.abs(v) < 1e-3 && v !== 0 ? v.toExponential(3) : eng(v, '', 4)}</td></tr>)}</tbody></table>
+        <p class="muted">{fit?.source === 'wasm' ? 'Fitted by bs-parts quick_model (same as the CLI and the AI tools).' : 'Local fit with the bs-parts rules (the engine package is not loaded).'}</p>
+        {fit?.error && <p class="badtxt">{fit.error}</p>}
+        {fit?.notes?.map((n, i) => <p key={i} class="muted">{n}</p>)}
+        <table class="meas spec"><tbody>{fit && Object.entries(fit.params).map(([k, v]) => <tr key={k}><td class="m-id">{k}</td><td class="fig">{typeof v !== 'number' ? String(v) : Math.abs(v) < 1e-3 && v !== 0 ? v.toExponential(3) : eng(v, '', 4)}</td></tr>)}</tbody></table>
         <div class="save-row">
           <button class="btn2 pri" disabled={!fit} onClick={apply}>Apply to {part.id}</button>
           <button class="btn2" disabled={!fit} onClick={saveBspart}>Save as .bspart</button>
