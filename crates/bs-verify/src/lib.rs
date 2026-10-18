@@ -9,6 +9,7 @@ pub mod approx;
 pub mod compare;
 pub mod html;
 pub mod measure;
+pub mod par;
 pub mod plot;
 pub mod report;
 pub mod vendor;
@@ -383,6 +384,11 @@ thread_local! {
 /// true = ngspice's own accepted points only.
 pub fn set_grid_ngspice(on: bool) {
     GRID_NGSPICE.with(|g| g.set(on));
+}
+
+/// The transient comparison grid of this thread (pass it on to worker threads with `set_grid_ngspice`).
+pub fn grid_ngspice() -> bool {
+    GRID_NGSPICE.with(|g| g.get())
 }
 
 thread_local! {

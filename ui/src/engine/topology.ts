@@ -145,26 +145,47 @@ export function buildTopology(doc: BscDoc): Topology {
 }
 
 /** Wire currents (positive = flowing from wire end a to end b) from pin currents, tree method. */
+/** Integer form of the tree method for one (doc, topology): built once per topology, so the per-frame pass
+ *  allocates nothing and does no string / Map work (it runs every animation frame on the UI thread). */
+interface WirePlan { doc: BscDoc; nPts: number; ptIndex: Map<string, number>; pinPt: Int32Array; partStart: Int32Array; child: Int32Array; parent: Int32Array; wire: Int32Array; sign: Float64Array; inj: Float64Array }
+const plans = new WeakMap<Topology, WirePlan>();
+function wirePlan(doc: BscDoc, topo: Topology): WirePlan {
+  const c = plans.get(topo);
+  if (c && c.doc === doc) return c;
+  const ptIndex = new Map<string, number>();
+  const idx = (k: string) => { let i = ptIndex.get(k); if (i === undefined) { i = ptIndex.size; ptIndex.set(k, i); } return i; };
+  const partStart = new Int32Array(doc.parts.length + 1);
+  for (let i = 0; i < doc.parts.length; i++) partStart[i + 1] = partStart[i] + doc.parts[i].pins.length;
+  const pinPt = new Int32Array(partStart[doc.parts.length]);
+  doc.parts.forEach((p, i) => p.pins.forEach((pin, j) => { pinPt[partStart[i] + j] = idx(pkey(pin[0], pin[1])); }));
+  const n = topo.tree.length;
+  const child = new Int32Array(n), parent = new Int32Array(n), wire = new Int32Array(n), sign = new Float64Array(n);
+  topo.tree.forEach((e, k) => { child[k] = idx(e.child); parent[k] = idx(e.parent); wire[k] = e.wire; sign[k] = e.aIsParent ? -1 : 1; });
+  const plan: WirePlan = { doc, nPts: ptIndex.size, ptIndex, pinPt, partStart, child, parent, wire, sign, inj: new Float64Array(ptIndex.size) };
+  plans.set(topo, plan);
+  return plan;
+}
+
 export function wireCurrents(doc: BscDoc, topo: Topology, pinI: ArrayLike<number>[], out?: Float64Array, extra?: Map<string, number>): Float64Array {
   const res = out && out.length === doc.wires.length ? out : new Float64Array(doc.wires.length);
   res.fill(0);
-  const inj = new Map<string, number>();
-  doc.parts.forEach((p, i) => {
+  const P = wirePlan(doc, topo);
+  const inj = P.inj;
+  inj.fill(0);
+  const np = Math.min(doc.parts.length, pinI.length);
+  for (let i = 0; i < np; i++) {
     const pi = pinI[i];
-    if (!pi) return;
-    p.pins.forEach((pin, j) => {
-      const c = pi[j];
-      if (!c) return;
-      const k = pkey(pin[0], pin[1]);
-      inj.set(k, (inj.get(k) || 0) - c);
-    });
-  });
+    if (!pi) continue;
+    const a = P.partStart[i], m = P.partStart[i + 1] - a;
+    for (let j = 0; j < m; j++) { const c = pi[j]; if (c) inj[P.pinPt[a + j]] -= c; }
+  }
   // extra: current INTO something else at a point (sheet pins), like a pin current
-  if (extra) for (const [k, c] of extra) inj.set(k, (inj.get(k) || 0) - c);
-  for (const e of topo.tree) {
-    const s = inj.get(e.child) || 0;
-    res[e.wire] = e.aIsParent ? -s : s;
-    inj.set(e.parent, (inj.get(e.parent) || 0) + s);
+  if (extra) for (const [k, c] of extra) { const i = P.ptIndex.get(k); if (i !== undefined) inj[i] -= c; }
+  const n = P.child.length;
+  for (let k = 0; k < n; k++) {
+    const s = inj[P.child[k]];
+    res[P.wire[k]] = P.sign[k] * s;
+    inj[P.parent[k]] += s;
   }
   return res;
 }

@@ -30,7 +30,8 @@
         "resizable": true,
         "backgroundColor": "#0D0D0D",
         "theme": "Dark",
-        "dragDropEnabled": false
+        "dragDropEnabled": false,
+        "additionalBrowserArgs": "--disable-features=msWebOOUI,msPdfOOUI,msSmartScreenProtection --force_high_performance_gpu"
       }
     ],
     "security": {

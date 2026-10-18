@@ -33,7 +33,7 @@ for (const ex of pick) {
       const d = C.doc.peek();
       const target = Math.max((d.sim?.speed || 1e-3) * 1.5, (d.sim?.dt || 1e-6) * 200);
       const w0 = performance.now(), t0 = S.time.peek();
-      while (S.time.peek() - t0 < target && performance.now() - w0 < 6000 && !S.halted.peek()) { S.step(200); await new Promise(r => setTimeout(r, 0)); }
+      while (S.time.peek() - t0 < target && performance.now() - w0 < 6000 && !S.halted.peek()) { await S.step(200); }
       const wall = performance.now() - w0;
       const series = S.traceSeries();
       const bad = series.filter(s => !s.v.length || ![...s.v.slice(-20)].every(Number.isFinite)).map(s => s.label);

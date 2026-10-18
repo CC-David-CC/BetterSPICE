@@ -10,6 +10,7 @@
 //! const f = eng.frame();                    // { t, dt, iters, nodeV: Float64Array, pinI: Float64Array[] per part,
 //!                                           //   pinIFlat + pinOffsets, power, state, internalI: Float64Array, netOfPoint }
 //!                                           // the same object is refilled in place on every call (new after edit)
+//! eng.sample(nets: Int32Array, parts: Uint32Array, out: Float64Array) // out = [t, V(nets)..., I(part pin 0)...]
 //! eng.digitalChannels(); eng.takeDigital(); // logic analyzer: [{name,width,part}], { t, ch: Uint32Array, value }
 //! eng.takeLogs();                           // [{ t, part, text }] from ctrl print/log
 //! // pin current of part k, pin j: f.pinI[k][j] == f.pinIFlat[f.pinOffsets[k] + j]  (part order = eng.partIds())
@@ -280,6 +281,27 @@ mod imp {
             j.obj.clone().into()
         }
 
+        /// Scope / logic-analyzer sample without building the frame object (the live worker calls it after
+        /// every advance chunk): `out[0]` = t, then the voltage of each net in `nets` (NaN for a negative id),
+        /// then the pin 0 current of each engine part in `parts` (NaN for an index out of range).
+        pub fn sample(&self, nets: &[i32], parts: &[u32], out: &mut [f64]) {
+            let f = self.live.frame();
+            if out.is_empty() {
+                return;
+            }
+            out[0] = f.t;
+            for (k, &n) in nets.iter().enumerate() {
+                if let Some(o) = out.get_mut(1 + k) {
+                    *o = if n >= 0 { f.node_v.get(n as usize).copied().unwrap_or(f64::NAN) } else { f64::NAN };
+                }
+            }
+            for (k, &p) in parts.iter().enumerate() {
+                if let Some(o) = out.get_mut(1 + nets.len() + k) {
+                    *o = f.pin_i.get(p as usize).and_then(|x| x.first()).copied().unwrap_or(f64::NAN);
+                }
+            }
+        }
+
         /// Logic-analyzer channels: `[{ name: "U3.q0", width: 1, part: "U3" }, ...]`, index = channel id.
         /// Stable until load / edit.
         #[wasm_bindgen(js_name = digitalChannels)]
@@ -434,6 +456,7 @@ mod imp {
         pub fn frame(&mut self) -> JsValue {
             JsValue::NULL
         }
+        pub fn sample(&self, _nets: &[i32], _parts: &[u32], _out: &mut [f64]) {}
         #[wasm_bindgen(js_name = digitalChannels)]
         pub fn digital_channels(&self) -> JsValue {
             JsValue::NULL

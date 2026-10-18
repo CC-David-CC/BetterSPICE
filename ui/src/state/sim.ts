@@ -1,14 +1,20 @@
 // Live engine state: running, speed, time, latest frame, traces, diagnostics. Owned by the editor agent (AG4).
 // The engine follows the document through circuit.onChange: params -> setParam (no restart), topology -> edit (state kept).
+// The engine itself runs in a Web Worker (engine/live: LiveCore in live.worker.ts; on the UI thread only when a worker
+// cannot start): it advances as fast as the requested speed needs (up to a whole core), samples the scope and logic
+// analyzer after every chunk and posts one frame per animation frame. This thread only renders: it copies each frame
+// into persistent arrays (no per-frame allocation), derives wire currents and publishes the signals below.
 import { signal, computed, batch } from '@preact/signals';
-import type { BscDoc, BscProbe, Diag, Frame, LiveEngine, Pt } from '../engine/types';
+import type { BscDoc, BscProbe, Diag, Frame, Pt } from '../engine/types';
 import { pkey, sheetPinAt } from '../engine/types';
 import { wireCurrents, buildTopology } from '../engine/topology';
-import { JsEngine } from '../engine/js/JsEngine';
-import { WasmEngine, wasmAvailable, loadWasmModule } from '../engine/wasm';
+import { probeValue as probeValueOf } from '../engine/probe';
+import { wasmAvailable, loadWasmModule } from '../engine/wasm';
+import { LiveClient } from '../engine/live/client';
+import type { CoreInfo, FrameMsg, FromCore, SamplerSpec, ToCore } from '../engine/live/protocol';
 import { doc, root, sheetPath, docDiags, topology, onChange, applyOps, type Author } from './circuit';
 import { flatten, hasSheets, pathPrefix, withAuxLabels, type FlatResult } from '../editor/flatten';
-import { digitalReset, digitalRecord, digitalTick } from '../logic/digital';
+import { digitalReset, digitalRow, digitalEdges, digitalPoints, digitalTick } from '../logic/digital';
 import { pushConsole } from './ui';
 
 export interface LiveFrame extends Frame {
@@ -35,10 +41,12 @@ export const running = signal(true);
 export const speed = signal(doc.peek().sim.speed || 0.01);
 export const time = signal(0);
 export const dt = signal(doc.peek().sim.dt || 20e-6);
-/** latest frame, updated every animation frame while running (canvas reads it with .peek()) */
+/** latest frame, updated every animation frame while running (canvas reads it with .peek()). Its typed arrays are
+ *  reused and refilled in place from frame to frame: copy values that must outlive the frame. */
 export const frame = signal<LiveFrame | null>(null);
-/** same frame, updated at most 10 times per second (for panels and tables) */
+/** same frame, updated at most 30 times per second (for panels and tables) */
 export const frameSlow = signal<LiveFrame | null>(null);
+/** engine steps since the previous published frame */
 export const stepsPerFrame = signal(0);
 export const usPerStep = signal(0);
 export const fps = signal(0);
@@ -47,8 +55,10 @@ export const engineName = signal<'js' | 'wasm'>('js');
 export const halted = signal(false);
 /** true when the engine cannot keep up with the requested speed */
 export const lagging = signal(false);
-/** Newton iterations in the last step (JS engine) */
+/** Newton iterations in the last step */
 export const iterations = signal(0);
+/** 'worker' when the engine runs in a Web Worker, 'inline' when it shares the UI thread */
+export const engineThread = signal<'worker' | 'inline'>('inline');
 
 const loadDiags = signal<Diag[]>([]);
 const runDiags = signal<Diag[]>([]);
@@ -60,14 +70,17 @@ const H = 2400;
 function newStore(n: number): TraceStore { return { H, t: new Float64Array(H), v: Array.from({ length: n }, () => new Float64Array(H).fill(NaN)), head: 0, count: 0 }; }
 export const traces = signal<Traces>({ probes: doc.peek().probes, store: newStore(doc.peek().probes.length), window: (doc.peek().sim.speed || 0.01) * 6, version: 0 });
 
-/* ------------------------------------------------------------ engine */
-let engine: LiveEngine = new JsEngine();
+/* ------------------------------------------------------------ engine (worker) */
 let seq = 0;
 let wireBuf: Float64Array = new Float64Array(0);
-let acc = 0;
 let nextSample = 0;
 let lastSlow = 0;
 let lastTraceSig = 0;
+let stepsTotal = 0, engineWallTotal = 0;
+/** Engine steps since start (benchmarks). */
+export function totalSteps() { return stepsTotal; }
+/** Wall ms the engine spent advancing since start (benchmarks: engine core load = delta / elapsed). */
+export function engineWallMs() { return engineWallTotal; }
 
 /** The document the engine runs: the root, flattened when it has sheets. */
 let engineDoc: BscDoc = root.peek();
@@ -80,6 +93,24 @@ function engineInput(r: BscDoc): BscDoc {
     engineDoc = flat.doc;
   } else { flat = null; engineDoc = withAuxLabels(r); }
   return engineDoc;
+}
+
+/** Mirror of the engine's latest frame (raw, engine doc order); arrays persist until the topology changes. */
+let info: CoreInfo | null = null;
+let raw: Frame & { pinFlat: Float64Array } = { t: 0, nodeV: new Float64Array(0), pinI: [], pinFlat: new Float64Array(0), netOfPoint: new Map() };
+let rawValid = false;
+let runnable = false;
+let curChannels: CoreInfo['channels'] = null;
+function applyInfo(i: CoreInfo) {
+  info = i;
+  runnable = i.runnable;
+  curChannels = i.channels;
+  const nPins = i.pinOff[i.pinOff.length - 1] || 0;
+  const pinFlat = new Float64Array(nPins);
+  const pinI: Float64Array[] = [];
+  for (let k = 0; k + 1 < i.pinOff.length; k++) pinI.push(pinFlat.subarray(i.pinOff[k], i.pinOff[k + 1]));
+  raw = { t: raw.t, nodeV: new Float64Array(i.nNodes), pinI, pinFlat, netOfPoint: new Map(i.netOfPoint), extra: undefined };
+  rawValid = false;
 }
 
 /** Engine frame mapped onto the sheet being viewed (identity for the root). */
@@ -132,7 +163,7 @@ function sheetPinCurrents(raw: Frame): Map<string, number> | undefined {
 }
 
 function publishFrame(force = false) {
-  const raw = engine.frame();
+  if (!rawValid) return;
   const f = viewFrame(raw);
   const d = doc.peek();
   wireBuf = wireCurrents(d, topology.peek(), f.pinI, wireBuf, sheetPinCurrents(raw));
@@ -147,102 +178,248 @@ function publishFrame(force = false) {
   });
 }
 
-/** 'wasm' when the WASM module loaded; each document load tries it first and falls back to JS per document. */
-let preferred: 'js' | 'wasm' = 'js';
-let wasmMod: any = null;
+/* ------------------------------------------------------------ worker protocol */
+let reqId = 0;
+const waiters = new Map<number, (m: any) => void>();
+const reqKind = new Map<number, string>();
+function send(m: ToCore, transfer: Transferable[] = []) { client.send(m, transfer); }
+function request<T = any>(m: ToCore & { id: number }, kind = m.t): Promise<T> {
+  reqKind.set(m.id, kind);
+  return new Promise<T>(res => { waiters.set(m.id, res); send(m); });
+}
+function settle(id: number | undefined, m: unknown) {
+  if (id === undefined) return;
+  reqKind.delete(id);
+  const w = waiters.get(id);
+  if (w) { waiters.delete(id); w(m); }
+}
+/** Resolves when every command sent so far has been answered (tests, scripts). */
+export async function settled(): Promise<void> {
+  flushEdit();
+  for (let k = 0; k < 2000 && (waiters.size || queuedEdit || editInflight || topoInflight > 0); k++) await new Promise(r => setTimeout(r, 5));
+}
 
-function loadEngine(r: BscDoc) {
-  const d = engineInput(r);
-  if (preferred === 'wasm' && wasmMod && engine.name !== 'wasm') { engine.dispose?.(); engine = new WasmEngine(wasmMod); }
-  let ld = engine.load(d);
-  let ed: Diag[] = [];
-  if (engine.name === 'wasm' && ld.some(x => x.severity === 'error')) {
-    // the WASM engine cannot run this circuit; if the JS engine can, use it and show why (never silently)
-    const js = new JsEngine();
-    const jd = js.load(d);
-    if (!jd.some(x => x.severity === 'error')) {
-      ed = ld.filter(x => x.severity === 'error').map(x => ({ ...x, severity: 'warning' as const, message: `WASM engine: ${x.message} Using the JS live engine for this circuit.` }));
-      engine.dispose?.();
-      engine = js;
-      ld = jd;
+/** doc version of the last load / edit sent; frames of older versions are dropped */
+let docV = 0;
+let sentV = 0;
+let topoInflight = 0;
+
+/* ------------------------------------------------------------ sampler layout (what the core samples per chunk) */
+interface Layout { sv: number; probes: BscProbe[]; cols: { kind: string; a: number; b: number }[]; ptCol: Map<string, number> }
+let svCounter = 0;
+let layout: Layout = { sv: 0, probes: [], cols: [], ptCol: new Map() };
+function buildSampler(d: BscDoc): SamplerSpec {
+  const pts: number[] = [], partList: number[] = [];
+  const ptIdx = new Map<string, number>(), partIdx = new Map<number, number>();
+  const pt = (at?: Pt) => { if (!at) return -1; const k = pkey(at[0], at[1]); let i = ptIdx.get(k); if (i === undefined) { i = ptIdx.size; ptIdx.set(k, i); pts.push(at[0], at[1]); } return i; };
+  const pr = d.probes.map(p => {
+    if (p.kind === 'v') return { kind: 'v', a: pt(p.at), b: -1 };
+    if (p.kind === 'vd') return { kind: 'vd', a: pt(p.at), b: pt(p.ref) };
+    if (p.kind === 'i') { const i = d.parts.findIndex(q => q.id === p.part); if (i < 0) return { kind: 'x', a: -1, b: -1 }; let j = partIdx.get(i); if (j === undefined) { j = partList.length; partIdx.set(i, j); partList.push(i); } return { kind: 'i', a: j, b: -1 }; }
+    return { kind: 'x', a: -1, b: -1 };
+  });
+  for (const at of digitalPoints(d)) pt(at);
+  const nP = ptIdx.size;
+  // row columns: 0 = t, 1.. = point voltages, 1 + nP.. = part currents
+  const cols = pr.map(c => c.kind === 'i' ? { ...c, a: 1 + nP + c.a } : { ...c, a: c.a >= 0 ? 1 + c.a : -1, b: c.b >= 0 ? 1 + c.b : -1 });
+  const ptCol = new Map<string, number>();
+  for (const [k, i] of ptIdx) ptCol.set(k, 1 + i);
+  layout = { sv: ++svCounter, probes: d.probes, cols, ptCol };
+  return { sv: layout.sv, pts, parts: partList };
+}
+const colOf = (at: Pt) => layout.ptCol.get(pkey(at[0], at[1])) ?? -1;
+
+function ingestRows(m: FrameMsg) {
+  if (m.sv !== layout.sv || !m.nRows) return;
+  const rows = m.rows, st = m.stride;
+  const tr = traces.peek(), s = tr.store;
+  const traceOk = tr.probes === layout.probes;
+  const iv = tr.window / H;
+  const cols = layout.cols;
+  for (let r = 0; r < m.nRows; r++) {
+    const off = r * st, t = rows[off];
+    digitalRow(rows, off);
+    if (!traceOk) continue;
+    if (t < nextSample && !(m.force && r === m.nRows - 1)) continue;
+    nextSample = t + iv;
+    const h = s.head;
+    s.t[h] = t;
+    for (let j = 0; j < cols.length; j++) {
+      const c = cols[j], dst = s.v[j];
+      if (!dst) continue;
+      dst[h] = c.kind === 'v' || c.kind === 'i' ? (c.a >= 0 ? rows[off + c.a] : NaN) : c.kind === 'vd' ? (c.a >= 0 && c.b >= 0 ? rows[off + c.a] - rows[off + c.b] : NaN) : NaN;
     }
+    s.head = (h + 1) % H;
+    s.count = Math.min(s.count + 1, H);
   }
-  batch(() => {
-    engineName.value = engine.name as 'js' | 'wasm';
-    engineDiags.value = ed;
-    loadDiags.value = ld;
-    scriptDiagsToConsole(ld);
-    runDiags.value = [];
-    halted.value = !engine.runnable();
-    dt.value = engine.dt();
-  });
-  acc = 0;
-  resetTraces();
-  digitalReset(engine, engineDoc, false);
-  digitalRecord(engine, engineDoc, engine.frame());
-  publishFrame(true);
 }
 
-/** Engine edits slower than this (ms) switch to coalesced edits. */
-const SLOW_EDIT_MS = 150;
-let lastEditMs = 0;
-let pendingEdit: { doc: BscDoc; timer: ReturnType<typeof setTimeout> } | null = null;
-/** True while a coalesced engine edit is waiting (the frame is cleared so stale currents are never drawn). */
-export const editPending = signal(false);
-function runEdit(d: BscDoc) {
-  const t0 = performance.now();
-  editEngine(d);
-  syncProbes(engineDoc);
-  lastEditMs = performance.now() - t0;
-}
-function scheduleEdit(d: BscDoc) {
-  if (pendingEdit) clearTimeout(pendingEdit.timer);
-  pendingEdit = { doc: d, timer: setTimeout(flushEdit, 250) };
-  if (!editPending.peek()) batch(() => { editPending.value = true; frame.value = null; });
-}
-/** Apply a coalesced engine edit now (also called before anything that needs the engine in step with the document). */
-export function flushEdit() {
-  if (!pendingEdit) return;
-  const { doc: d, timer } = pendingEdit;
-  clearTimeout(timer);
-  pendingEdit = null;
-  runEdit(root.peek() === d ? d : root.peek());
-  editPending.value = false;
+/* ------------------------------------------------------------ messages from the core */
+let pending: FrameMsg | null = null;
+let recycle: ArrayBuffer[] = [];
+let usAvg = 0;
+function ack() { const b = recycle; recycle = []; send({ t: 'ack', bufs: b }, b); }
+
+function onCore(m: FromCore) {
+  switch (m.t) {
+    case 'frame': onFrame(m); return;
+    case 'prefer': settle(m.id, m); return;
+    case 'loaded': {
+      const wasEdit = reqKind.get(m.id) === 'edit';
+      topoInflight--;
+      if (wasEdit) editDone(m.ms);
+      if (m.info.v === sentV) {
+        applyInfo(m.info);
+        batch(() => {
+          engineName.value = m.info.engine;
+          engineDiags.value = m.engineDiags;
+          loadDiags.value = m.diags;
+          scriptDiagsToConsole(m.diags);
+          runDiags.value = [];
+          halted.value = !m.info.runnable;
+          dt.value = m.info.dt;
+        });
+        // an edit that needed a reload starts over like a load
+        if (wasEdit) resetTraces();
+        digitalReset(curChannels, engineDoc, false, colOf);
+      }
+      settle(m.id, m);
+      return;
+    }
+    case 'edited': {
+      topoInflight--;
+      editDone(m.ms);
+      if (m.info.v === sentV) {
+        applyInfo(m.info);
+        // an edit may fix earlier runtime errors: keep only runtime warnings
+        scriptDiagsToConsole(m.stepDiags);
+        batch(() => {
+          runDiags.value = [...runDiags.peek().filter(x => x.severity === 'warning'), ...m.stepDiags];
+          loadDiags.value = m.diags;
+          scriptDiagsToConsole(m.diags);
+          halted.value = !m.info.runnable;
+          dt.value = m.info.dt;
+        });
+        digitalReset(curChannels, engineDoc, true, colOf);
+      }
+      settle(m.id, m);
+      return;
+    }
+    case 'params': case 'press': settle(m.id, m); return;
+  }
 }
 
-function editEngine(r: BscDoc) {
-  lastEditT = engine.frame().t;
-  // running on the JS fallback because WASM could not run an earlier version (e.g. no ground yet): try WASM again
-  if (preferred === 'wasm' && wasmMod && engine.name !== 'wasm') { loadEngine(r); return; }
-  const ld = engine.edit(engineInput(r));
-  // the edit made the circuit impossible for WASM: reload, which falls back to JS when JS can run it (and says why)
-  if (engine.name === 'wasm' && ld.some(x => x.severity === 'error')) { loadEngine(r); return; }
-  // an edit may fix earlier runtime errors: keep only runtime warnings
-  runDiags.value = runDiags.peek().filter(x => x.severity === 'warning');
-  // while paused, one timestep refreshes pin currents so readouts are not stale
-  if (!running.peek() && engine.runnable()) { const rr = engine.advance(engine.dt(), 50); drainConsole(); scriptDiagsToConsole(rr.diags); if (rr.diags.length) runDiags.value = [...runDiags.peek(), ...rr.diags]; }
-  batch(() => {
-    loadDiags.value = ld;
-    scriptDiagsToConsole(ld);
-    halted.value = !engine.runnable();
-    dt.value = engine.dt();
-  });
-  digitalReset(engine, engineDoc, true);
-  publishFrame(true);
-}
-
-/** Switch engines (e.g. 'wasm' when the pkg is present). Reloads the document. */
-export async function useEngine(prefer?: 'js' | 'wasm') {
-  if (prefer === 'js') { preferred = 'js'; engine.dispose?.(); engine = new JsEngine(); loadEngine(root.peek()); return; }
-  try {
-    wasmMod = await loadWasmModule();
-    preferred = 'wasm';
-  } catch (e) {
-    preferred = 'js';
-    engineDiags.value = [{ severity: 'warning', code: 'E_ENGINE', message: `WASM engine failed to load: ${e instanceof Error ? e.message : e}. Using the JS live engine.`, fix: 'Rebuild ui/src/engine/wasm/pkg with scripts/build-wasm.ps1.', parts: [], at: [], time: null, source: 'editor' }];
+function onFrame(m: FrameMsg) {
+  // frames of a document version that was replaced (or whose load reply is still on its way): drop, but ack
+  if (m.v !== sentV || !info || info.v !== m.v || topoInflight > 0) {
+    recycle.push(m.nodeV.buffer as ArrayBuffer, m.pinI.buffer as ArrayBuffer);
+    ack();
+    if (m.reply !== undefined && reqKind.get(m.reply) === 'step') settle(m.reply, m);
     return;
   }
-  loadEngine(root.peek());
+  const t0 = performance.now();
+  ingestRows(m);
+  if (m.dig) digitalEdges(m.dig);
+  if (m.logs.length) logsToConsole(m.logs);
+  stepsTotal += m.steps; engineWallTotal += m.wallMs;
+  if (m.steps) usAvg = usAvg ? usAvg * 0.8 + 0.2 * (m.wallMs * 1000 / m.steps) : m.wallMs * 1000 / m.steps;
+  batch(() => {
+    handleReport(m.diags, m.halted);
+    stepsPerFrame.value = m.steps;
+    if (m.steps) usPerStep.value = usAvg;
+    if (lagging.peek() !== m.lag && running.peek()) lagging.value = m.lag;
+    if (iterations.peek() !== m.iters) iterations.value = m.iters;
+  });
+  if (pending) recycle.push(pending.nodeV.buffer as ArrayBuffer, pending.pinI.buffer as ArrayBuffer);
+  pending = m;
+  procMs += performance.now() - t0;
+  if (m.force) { publishPending(); if (m.reply !== undefined) settle(m.reply, m); }
+}
+
+/** Copy the pending frame into the persistent mirror arrays and publish it; give the buffers back to the core. */
+function publishPending() {
+  const m = pending;
+  if (!m) return;
+  pending = null;
+  if (raw.nodeV.length !== m.nodeV.length) raw = { ...raw, nodeV: new Float64Array(m.nodeV.length) };
+  (raw.nodeV as Float64Array).set(m.nodeV);
+  if (raw.pinFlat.length === m.pinI.length) raw.pinFlat.set(m.pinI);
+  raw.t = m.time;
+  raw.extra = m.extra ?? undefined;
+  rawValid = true;
+  recycle.push(m.nodeV.buffer as ArrayBuffer, m.pinI.buffer as ArrayBuffer);
+  publishFrame(m.force);
+  ack();
+}
+
+const client = new LiveClient(onCore, () => { engineThread.value = 'inline'; startEngine(); },
+  !(typeof location !== 'undefined' && /[?&]worker=0/.test(location.search)));
+engineThread.value = client.mode;
+
+/* ------------------------------------------------------------ load / edit */
+/** 'wasm' when the WASM module loaded in the core; each document load tries it first and falls back to JS per document. */
+let preferred: 'js' | 'wasm' | null = null;
+
+function loadEngine(r: BscDoc): Promise<void> {
+  const d = engineInput(r);
+  const v = ++docV; sentV = v;
+  topoInflight++;
+  resetTraces();
+  // a load restarts at t = 0; the previous document's frame must not be drawn on the new one meanwhile
+  raw.t = 0; rawValid = false;
+  batch(() => { time.value = 0; frame.value = null; frameSlow.value = null; });
+  const sampler = buildSampler(d);
+  return request({ t: 'load', id: ++reqId, v, doc: d, sampler }).then(() => {});
+}
+
+/** Edits wait while one is in flight in the core; only the latest waiting document is sent (big documents: a drag
+ *  sends one edit per engine round trip instead of queueing one per mouse move). */
+let editInflight = false;
+let queuedEdit: BscDoc | null = null;
+let slowTimer: ReturnType<typeof setTimeout> | null = null;
+/** True while an engine edit has taken longer than 120 ms (the frame is cleared so stale currents are never drawn). */
+export const editPending = signal(false);
+function editEngine(r: BscDoc) {
+  if (editInflight) { queuedEdit = r; return; }
+  sendEdit(r);
+}
+function sendEdit(r: BscDoc) {
+  lastEditT = raw.t;
+  const d = engineInput(r);
+  const v = ++docV; sentV = v;
+  topoInflight++;
+  editInflight = true;
+  syncProbes(engineDoc);
+  const sampler = buildSampler(d);
+  if (!slowTimer) slowTimer = setTimeout(() => { slowTimer = null; if (editInflight && !editPending.peek()) batch(() => { editPending.value = true; frame.value = null; }); }, 120);
+  void request({ t: 'edit', id: ++reqId, v, doc: d, sampler }, 'edit');
+}
+function editDone(_ms: number) {
+  editInflight = false;
+  if (queuedEdit) { const q = queuedEdit; queuedEdit = null; sendEdit(root.peek() === q ? q : root.peek()); return; }
+  if (slowTimer) { clearTimeout(slowTimer); slowTimer = null; }
+  if (editPending.peek()) editPending.value = false;
+}
+/** Send a waiting engine edit now (call before anything that needs the engine in step with the document). */
+export function flushEdit() {
+  if (!queuedEdit) return;
+  const q = queuedEdit; queuedEdit = null;
+  sendEdit(root.peek() === q ? q : root.peek());
+}
+
+/** Switch engines (e.g. 'wasm' when the pkg is present). Reloads the document; resolves once it is loaded. */
+export async function useEngine(prefer?: 'js' | 'wasm') {
+  if (prefer === 'js') { preferred = 'js'; await request({ t: 'prefer', id: ++reqId, engine: 'js' }); await loadEngine(root.peek()); return; }
+  // the UI thread keeps its own copy of the module for capabilities, model fitting and netlist export
+  loadWasmModule().catch(() => { /* reported by the core's own load */ });
+  const r = await request<{ ok: boolean; error?: string }>({ t: 'prefer', id: ++reqId, engine: 'wasm' });
+  if (!r.ok) {
+    preferred = 'js';
+    engineDiags.value = [{ severity: 'warning', code: 'E_ENGINE', message: `WASM engine failed to load: ${r.error}. Using the JS live engine.`, fix: 'Rebuild ui/src/engine/wasm/pkg with scripts/build-wasm.ps1.', parts: [], at: [], time: null, source: 'editor' }];
+    return;
+  }
+  preferred = 'wasm';
+  await loadEngine(root.peek());
 }
 
 /* ------------------------------------------------------------ traces */
@@ -260,52 +437,30 @@ function syncProbes(d: BscDoc) {
 }
 
 /** Value of a probe in a frame (NaN when it cannot be resolved). */
-export function probeValue(p: BscProbe, f: Frame, d: BscDoc = engineDoc): number {
-  const v = (at?: Pt) => { if (!at) return NaN; const n = f.netOfPoint.get(pkey(at[0], at[1])); return n === undefined ? NaN : f.nodeV[n]; };
-  if (p.kind === 'v') return v(p.at);
-  if (p.kind === 'vd') return v(p.at) - v(p.ref);
-  if (p.kind === 'i') { const i = d.parts.findIndex(q => q.id === p.part); const pi = i >= 0 ? f.pinI[i] : undefined; return pi ? pi[0] : NaN; }
-  return NaN;
-}
-
-function sample(force = false) {
-  const tr = traces.peek();
-  const f = engine.frame();
-  if (!force && f.t < nextSample) return;
-  nextSample = f.t + tr.window / H;
-  const s = tr.store, h = s.head, d = engineDoc;
-  s.t[h] = f.t;
-  tr.probes.forEach((p, j) => { s.v[j][h] = probeValue(p, f, d); });
-  s.head = (h + 1) % H;
-  s.count = Math.min(s.count + 1, H);
-}
+export function probeValue(p: BscProbe, f: Frame, d: BscDoc = engineDoc): number { return probeValueOf(p, f, d); }
 
 /* ------------------------------------------------------------ controls */
 export function play() { running.value = true; }
 export function pause() { running.value = false; }
 export function toggle() { running.value = !running.peek(); }
-/** Advance n timesteps while paused. */
-export function step(n = 50) {
+running.subscribe(on => send({ t: 'run', on }));
+/** Advance n timesteps while paused; resolves when the stepped frame is published. */
+export function step(n = 50): Promise<void> {
   running.value = false;
   flushEdit();
-  if (!engine.runnable()) return;
-  const rep = engine.advance(n * engine.dt(), 200);
-  handleReport(rep.diags, rep.halted);
-  sample(true);
-  digitalRecord(engine, engineDoc, engine.frame());
-  digitalTick();
-  publishFrame(true);
-  bumpTraces();
+  if (!runnable && !topoInflight) return Promise.resolve();
+  return request({ t: 'step', id: ++reqId, n }).then(() => { bumpTraces(); digitalTick(); });
 }
 /** Restart from t = 0 with the current document. */
-export function reset() { loadEngine(root.peek()); }
+export function reset() { void loadEngine(root.peek()); }
 export function setSpeed(s: number) {
   speed.value = Math.max(1e-7, Math.min(10, s));
   const t = traces.peek();
   traces.value = { ...t, window: speed.peek() * 6, version: t.version + 1 };
-  acc = 0;
+  send({ t: 'speed', speed: speed.peek() });
+  send({ t: 'sampleDt', dt: traces.peek().window / H });
 }
-export function setWindow(w: number) { const t = traces.peek(); traces.value = { ...t, window: w, version: t.version + 1 }; }
+export function setWindow(w: number) { const t = traces.peek(); traces.value = { ...t, window: w, version: t.version + 1 }; send({ t: 'sampleDt', dt: w / H }); }
 /** Add a probe to the document (one undo step) and to the scope. */
 export function addProbe(p: BscProbe, author: Author = 'user') { applyOps({ op: 'probe', probe: p }, author); }
 /** Live parameter edit: goes through applyOps (undo + activity) and reaches the engine via setParam, no restart. */
@@ -318,21 +473,22 @@ export function reportFps(v: number) { fps.value = v; }
 /** Sim time of the last live edit; an engine that cannot continue from the edited state restarts once (see below). */
 let lastEditT: number | null = null;
 function handleReport(nd: Diag[], halt?: boolean) {
-  drainConsole();
   scriptDiagsToConsole(nd);
   // The engine sometimes cannot continue from the state carried over by Live::edit (e.g. a ctrl block's outputs
   // restart while a converter is switching) and fails with E_TIMESTEP / E_NEWTON right after the edit. Rather than
   // leaving the user halted, restart once from t = 0 with the edited circuit and say so.
-  if (halt && lastEditT !== null && engine.frame().t - lastEditT < 2e-3 && nd.some(d => d.code === 'E_TIMESTEP' || d.code === 'E_NEWTON')) {
-    const at = engine.frame().t;
+  if (halt && lastEditT !== null && raw.t - lastEditT < 2e-3 && nd.some(d => d.code === 'E_TIMESTEP' || d.code === 'E_NEWTON')) {
+    const at = raw.t;
     lastEditT = null;
-    loadEngine(root.peek());
-    runDiags.value = [{ severity: 'warning', code: 'W_EDIT_RESTART', message: `The engine could not continue from the state before your edit (${nd[0].code} at t = ${(at * 1e3).toFixed(3)} ms), so the simulation restarted at t = 0 with the edited circuit.`,
-      fix: 'Nothing to do; edit while paused to avoid the restart.', parts: nd[0].parts, at: [], time: at, source: 'editor' }];
+    void loadEngine(root.peek()).then(() => {
+      runDiags.value = [{ severity: 'warning', code: 'W_EDIT_RESTART', message: `The engine could not continue from the state before your edit (${nd[0].code} at t = ${(at * 1e3).toFixed(3)} ms), so the simulation restarted at t = 0 with the edited circuit.`,
+        fix: 'Nothing to do; edit while paused to avoid the restart.', parts: nd[0].parts, at: [], time: at, source: 'editor' }];
+    });
     return;
   }
   if (nd.length) runDiags.value = [...runDiags.peek(), ...nd].slice(-50);
-  if (halt) halted.value = true;
+  if (halt && !halted.peek()) halted.value = true;
+  if (halt) runnable = false;
 }
 function bumpTraces() {
   const t = traces.peek();
@@ -340,15 +496,9 @@ function bumpTraces() {
 }
 
 /* ------------------------------------------------------------ console (ctrl print / log, script errors) */
-/** Most lines pushed per drain; a chatty controller (log every step) would otherwise flood the Console panel. */
+/** Most lines pushed per frame; a chatty controller (log every step) would otherwise flood the Console panel. */
 const CONSOLE_MAX_PER_DRAIN = 200;
-/** Move the engine's ctrl log() / print lines to the Console panel (AG3, ui.ts pushConsole). */
-export function drainConsole() {
-  const take = (engine as any).takeLogs as (() => { t: number; part: string; text: string }[]) | undefined;
-  if (typeof take !== 'function') return;
-  let logs: { t: number; part: string; text: string }[];
-  try { logs = take.call(engine) || []; } catch (e) { console.error('takeLogs failed', e); return; }
-  if (!logs.length) return;
+function logsToConsole(logs: { t: number; part: string; text: string }[]) {
   if (logs.length > CONSOLE_MAX_PER_DRAIN) {
     const dropped = logs.length - CONSOLE_MAX_PER_DRAIN;
     pushConsole(String(logs[0].part), `… ${dropped} earlier console lines in this frame were dropped (more than ${CONSOLE_MAX_PER_DRAIN} per frame)`, 'log', logs[0].t);
@@ -356,6 +506,8 @@ export function drainConsole() {
   }
   for (const l of logs) pushConsole(String(l.part), String(l.text), 'log', typeof l.t === 'number' ? l.t : undefined);
 }
+/** Console lines arrive with every engine frame; kept for callers of the old API. */
+export function drainConsole() { /* the live engine core sends ctrl log() / print lines with each frame */ }
 /** Script errors (E_SCRIPT: ctrl compile / runtime errors) also go to the Console panel as errors. */
 function scriptDiagsToConsole(ds: Diag[]) {
   for (const d of ds) if (d.code === 'E_SCRIPT') pushConsole(d.parts[0] || 'ctrl', d.message, 'error', d.time ?? undefined);
@@ -365,101 +517,67 @@ function scriptDiagsToConsole(ds: Diag[]) {
 onChange(e => {
   const d = e.root;
   if (e.kind === 'load') {
-    if (pendingEdit) { clearTimeout(pendingEdit.timer); pendingEdit = null; editPending.value = false; }
-    lastEditMs = 0;
+    queuedEdit = null;
     batch(() => { if (d.sim.speed) setSpeed(d.sim.speed); });
-    loadEngine(d);
+    void loadEngine(d);
     return;
   }
-  if (e.kind === 'topology') {
-    // big documents: an engine edit can take a second; rapid edits (drags, nudges, AI batches) are coalesced into
-    // one edit after a short quiet time instead of freezing the canvas once per edit
-    if (lastEditMs > SLOW_EDIT_MS) { scheduleEdit(d); return; }
-    runEdit(d);
-    return;
-  }
+  if (e.kind === 'topology') { editEngine(d); return; }
   if (e.kind === 'params') {
-    let bad: Diag | null = null;
     const prefix = flat ? pathPrefix(e.path) : '';
     if (flat) engineInput(d); // keep the flat copy (ids, probes) in step with the root
     // non-numeric values (ctrl code, model names, kinds, colours) need the engine to rebuild the part: edit with the
     // whole document (state kept where nets and parts survive), so new code runs at once and its E_SCRIPT errors surface
     if (!e.ops.length || e.ops.some(op => op.op === 'set' && typeof op.value !== 'number' && typeof op.value !== 'boolean')) { editEngine(d); return; }
-    for (const op of e.ops) {
-      if (op.op !== 'set') continue;
-      const r = engine.setParam(prefix + op.id, op.key, op.value);
-      if (r) bad = r;
-    }
+    flushEdit();
+    const ops = e.ops.flatMap(op => (op.op === 'set' ? [{ id: prefix + op.id, key: op.key, value: op.value }] : []));
     // replace previous E_PARAM diags for these parts
     const ids = new Set(e.ops.map(o => (o.op === 'set' ? o.id : '')));
-    loadDiags.value = [...loadDiags.peek().filter(x => !(x.code === 'E_PARAM' && x.parts.some(p => ids.has(p)))), ...(bad ? [bad] : [])];
-    halted.value = !engine.runnable() || loadDiags.peek().some(x => x.severity === 'error');
-    if (!running.peek()) publishFrame(true);
+    void request<{ bad: Diag | null; runnable: boolean }>({ t: 'params', id: ++reqId, ops }).then(r => {
+      runnable = r.runnable;
+      loadDiags.value = [...loadDiags.peek().filter(x => !(x.code === 'E_PARAM' && x.parts.some(p => ids.has(p)))), ...(r.bad ? [r.bad] : [])];
+      halted.value = !r.runnable || loadDiags.peek().some(x => x.severity === 'error');
+    });
     return;
   }
   // meta: probes, sim settings, sheet navigation (view changed: remap the frame)
   if (flat || hasSheets(d)) engineInput(d); else engineDoc = d;
   syncProbes(engineDoc);
-  if (e.ops.some(o => o.op === 'probe' || o.op === 'del')) digitalReset(engine, engineDoc, true);
+  if (layout.probes !== engineDoc.probes || e.ops.some(o => o.op === 'probe' || o.op === 'del')) {
+    send({ t: 'sampler', sampler: buildSampler(engineDoc) });
+    if (e.ops.some(o => o.op === 'probe' || o.op === 'del')) digitalReset(curChannels, engineDoc, true, colOf);
+  }
   if (!e.ops.length) publishFrame(true);
   if (e.doc.sim !== e.prev.sim && e.doc.sim.speed && e.doc.sim.speed !== e.prev.sim.speed) setSpeed(e.doc.sim.speed);
 });
 
-/* ------------------------------------------------------------ loop */
-let last = performance.now();
-/** Wall time of the last simulation tick in ms (engine + frame publish + traces), smoothed. */
+/* ------------------------------------------------------------ loop (UI thread: publish, never simulate) */
+/** Wall time on the UI thread per animation frame for the simulation (frame copy, wire currents, traces), smoothed. */
 export const tickMs = signal(0);
-let tickAvg = 0, tickPub = 0;
+let tickAvg = 0, tickPub = 0, procMs = 0;
 function tick(now: number) {
   const tStart = performance.now();
-  if (pendingEdit) { last = now; requestAnimationFrame(tick); return; }
-  const dtw = Math.min(0.05, Math.max(0, (now - last) / 1000));
-  last = now;
-  if (running.peek() && engine.runnable()) {
-    const sp = speed.peek();
-    acc += sp * dtw;
-    const tr = traces.peek();
-    const edt = engine.dt();
-    const chunks = Math.max(1, Math.min(24, Math.ceil(acc / (tr.window / H)), Math.floor(acc / edt)));
-    const budget = 10;
-    const t0 = performance.now();
-    let steps = 0, wall = 0, halt = false;
-    const newDiags: Diag[] = [];
-    for (let c = 0; c < chunks; c++) {
-      const left = budget - (performance.now() - t0);
-      if (left <= 0.5) break;
-      const rep = engine.advance(acc / (chunks - c), left);
-      steps += rep.steps; wall += rep.wallMs;
-      acc -= rep.simTime;
-      if (rep.diags.length) newDiags.push(...rep.diags);
-      sample();
-      digitalRecord(engine, engineDoc, engine.frame());
-      if (rep.halted) { halt = true; break; }
-    }
-    const lag = acc > sp * 0.1;
-    if (lag) acc = 0;
-    batch(() => {
-      handleReport(newDiags, halt);
-      stepsPerFrame.value = steps;
-      if (steps) usPerStep.value = usPerStep.peek() * 0.8 + 0.2 * (wall * 1000 / steps);
-      if (lagging.peek() !== lag) lagging.value = lag;
-      const it = (engine as any).iters;
-      if (typeof it === 'number') iterations.value = it;
-    });
-    publishFrame();
-    if (now - lastTraceSig > 33) { lastTraceSig = now; bumpTraces(); digitalTick(); }
-  }
-  tickAvg = tickAvg * 0.9 + 0.1 * (performance.now() - tStart);
+  if (pending) publishPending();
+  if (running.peek() && now - lastTraceSig > 33) { lastTraceSig = now; bumpTraces(); digitalTick(); }
+  tickAvg = tickAvg * 0.9 + 0.1 * (performance.now() - tStart + procMs);
+  procMs = 0;
   if (now - tickPub > 500) { tickPub = now; tickMs.value = +tickAvg.toFixed(2); }
   requestAnimationFrame(tick);
 }
 
-// start
-loadEngine(root.peek());
+// start: engine preference first (the core loads the WASM module), then the document
+function startEngine() {
+  send({ t: 'run', on: running.peek() });
+  send({ t: 'speed', speed: speed.peek() });
+  send({ t: 'sampleDt', dt: traces.peek().window / H });
+  const js = typeof location !== 'undefined' && /[?&]engine=js/.test(location.search);
+  if (wasmAvailable() && !js && preferred !== 'js') useEngine('wasm').catch(e => {
+    engineDiags.value = [{ severity: 'warning', code: 'E_ENGINE', message: `WASM engine failed: ${e instanceof Error ? e.message : e}`, fix: 'Using the JS live engine.', parts: [], at: [], time: null, source: 'editor' }];
+  });
+  else void loadEngine(root.peek());
+}
+startEngine();
 if (typeof requestAnimationFrame === 'function') requestAnimationFrame(tick);
-if (wasmAvailable() && !(typeof location !== 'undefined' && /[?&]engine=js/.test(location.search))) useEngine('wasm').catch(e => {
-  engineDiags.value = [{ severity: 'warning', code: 'E_ENGINE', message: `WASM engine failed: ${e instanceof Error ? e.message : e}`, fix: 'Using the JS live engine.', parts: [], at: [], time: null, source: 'editor' }];
-});
 
 /* ------------------------------------------------------------ readouts */
 /** Voltage at a grid point (NaN if not on a net). */
@@ -485,7 +603,7 @@ export function partReading(id: string, f: Frame | null = frame.peek()): { v: nu
   return { v, i, p, pinV, pinI };
 }
 
-/** V / I / P per part id, refreshed at 10 Hz (measurements table, inspector). */
+/** V / I / P per part id, refreshed with frameSlow (measurements table, inspector). */
 export const readings = computed<Record<string, { v: number; i: number; p: number }>>(() => {
   const f = frameSlow.value;
   const out: Record<string, { v: number; i: number; p: number }> = {};
@@ -518,9 +636,9 @@ export function traceSeries(): { label: string; unit: string; color: string; t: 
 
 /** Transient parameter change straight to the engine, not recorded in the document (momentary push buttons). */
 export function pressParam(id: string, key: string, value: unknown) {
-  const d = engine.setParam(id, key, value);
-  if (d) runDiags.value = [...runDiags.peek(), d].slice(-50);
-  if (!running.peek()) publishFrame(true);
+  void request<{ diag: Diag | null }>({ t: 'press', id: ++reqId, part: id, key, value }).then(r => {
+    if (r.diag) runDiags.value = [...runDiags.peek(), r.diag].slice(-50);
+  });
 }
 
 /** Add a net to the logic analyzer (probe with logic: true), thresholded at `thr` volts (family threshold). */

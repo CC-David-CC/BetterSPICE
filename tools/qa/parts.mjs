@@ -84,7 +84,7 @@ for (const t of todo) {
       S.flushEdit?.();
       await new Promise(r => setTimeout(r, 120));
       const t0 = S.time.peek();
-      try { S.step(400); } catch (e) { return { thrown: String(e) }; }
+      try { await S.settled?.(); await S.step(400); } catch (e) { return { thrown: String(e) }; }
       await new Promise(r => setTimeout(r, 60));
       return { summary: err, engine: S.engineName.peek(), t: S.time.peek() - t0, halted: S.halted.peek(),
         errors: S.diags.peek().filter(d => d.severity === 'error').map(d => d.code + ': ' + d.message),

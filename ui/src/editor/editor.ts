@@ -18,6 +18,7 @@ import { buildGeometry, partGeom, partGeomCached, obstacles, distSeg, partsInVie
 import { hotkeysEnabled, uiRequest, reducedMotion, currentSpeed } from './signals';
 import { latinKey } from './keymap';
 import { Minimap } from './minimap';
+import { SchematicGL } from './gl';
 import { showPartMenu, showNetMenu, closeMenu, openModelDialog, MENU_STYLE } from './menu';
 import { inlineEdit, validName, nextName, setInlineHost } from './inline';
 export { hotkeysEnabled, uiRequest };
@@ -49,6 +50,17 @@ function readTheme(el: Element): Theme {
     danger: g('--danger', '#EF4444'), warn: g('--warn', '#F59E0B'), accent: g('--accent', '#FF6B00'), ai: g('--ai', '#8B5CF6'),
     font: g('--font-sans', 'Barlow, sans-serif'),
   };
+}
+
+/** grid point -> engine net, cached per netOfPoint map with numeric keys (no string building per lookup per frame) */
+const netCache = new WeakMap<Map<string, number>, Map<number, number>>();
+function netAt(nop: Map<string, number>, x: number, y: number): number {
+  let c = netCache.get(nop);
+  if (!c) { c = new Map(); netCache.set(nop, c); }
+  const k = x * 2097152 + y;
+  let n = c.get(k);
+  if (n === undefined) { n = nop.get(pkey(x, y)) ?? -1; c.set(k, n); }
+  return n;
 }
 
 const STYLE = `
@@ -144,6 +156,14 @@ export class Editor {
   baseMs = 0;
   pressed: string | null = null;
   hoverDiag: Diag | null = null;
+  /** WebGL2 layer under this canvas (background, grid, voltage-coloured wires, junctions); null = Canvas2D only */
+  gl: SchematicGL | null = null;
+  glVals = new Float32Array(0);
+  glJVals = new Float32Array(0);
+  glNets: { wires: unknown; nop: unknown; a: Int32Array; b: Int32Array } = { wires: null, nop: null, a: new Int32Array(0), b: new Int32Array(0) };
+  glJ: { key: unknown; nop: unknown; nets: Int32Array } = { key: null, nop: null, nets: new Int32Array(0) };
+  /** True when the GPU layer draws background, grid, wires and junctions (not for exports). */
+  get glOn() { return !!this.gl && !this.gl.lost && !this.exportOpts; }
 
   constructor(public host: HTMLElement) {
     if (!document.getElementById('bs-editor-style')) {
@@ -159,6 +179,7 @@ export class Editor {
     this.tip.className = 'bs-tip';
     host.appendChild(this.tip);
     this.ctx = this.canvas.getContext('2d')!;
+    this.gl = SchematicGL.create(host, this.canvas, () => { this.baseDirty = true; this.needDraw = true; });
     this.theme = readTheme(host);
     this.penTheme = { pin: () => '#888', body: '', label: '', value: '', accent: '', font: '', led: ledRgb };
     this.pen = new CanvasPen(this.ctx, this.penTheme);
@@ -212,6 +233,7 @@ export class Editor {
     cancelAnimationFrame(this.raf);
     this.disposers.forEach(d => d());
     this.minimap?.destroy();
+    this.gl?.destroy();
     this.canvas.remove(); this.tip.remove();
   }
 
@@ -223,6 +245,7 @@ export class Editor {
   applyThemeToPen() {
     const T = this.theme;
     Object.assign(this.penTheme, { body: T.body, label: T.label, value: T.value, accent: T.accent, font: T.font });
+    this.gl?.setColors({ bg: rgb(T.bg), grid: rgb(T.grid), vneg: T.vneg, vzero: T.vzero, vpos: T.vpos });
   }
 
   /* ------------------------------------------------------------ view */
@@ -233,6 +256,7 @@ export class Editor {
     this.w = Math.max(1, r.width); this.h = Math.max(1, r.height); this.dpr = d;
     this.canvas.width = Math.round(this.w * d); this.canvas.height = Math.round(this.h * d);
     this.canvas.style.width = this.w + 'px'; this.canvas.style.height = this.h + 'px';
+    if (this.gl) { this.gl.resize(this.canvas.width, this.canvas.height); this.gl.canvas.style.width = this.w + 'px'; this.gl.canvas.style.height = this.h + 'px'; }
     C.viewport.value = { w: this.w, h: this.h };
     if (had) { this.ox = this.w / 2 - cx * this.scale; this.oy = this.h / 2 - cy * this.scale; }
     if (!this.fitted && r.width > 10 && r.height > 10) {
@@ -337,12 +361,21 @@ export class Editor {
   advanceDots(dtw: number) {
     const f = S.frame.peek();
     if (!f) return;
+    // dots are drawn above 0.3 zoom and only in view: only those move (a dot out of view needs no continuity)
+    if (this.scale <= 0.3) return;
     const geo = this.ensureGeo();
     const k = 260 * currentSpeed.peek(), cap = 11;
     const mv = (i: number) => { if (!i || !isFinite(i)) return 0; const s = Math.sign(i) * Math.sqrt(Math.abs(i)) * k * dtw; return Math.max(-cap, Math.min(cap, s)); };
-    const wi = f.wireI;
-    for (let i = 0; i < this.wirePos.length && i < wi.length; i++) this.wirePos[i] += mv(wi[i]);
-    for (const g of geo.parts) {
+    const wi = f.wireI, wires = C.doc.peek().wires;
+    const [gx0, gy0] = this.toWorld(0, 0), [gx1, gy1] = this.toWorld(this.w, this.h);
+    const vx0 = gx0 - 40, vy0 = gy0 - 40, vx1 = gx1 + 40, vy1 = gy1 + 40;
+    const n = Math.min(this.wirePos.length, wi.length, wires.length);
+    for (let i = 0; i < n; i++) {
+      const w = wires[i];
+      if (Math.max(w[0], w[2]) * G < vx0 || Math.min(w[0], w[2]) * G > vx1 || Math.max(w[1], w[3]) * G < vy0 || Math.min(w[1], w[3]) * G > vy1) continue;
+      this.wirePos[i] += mv(wi[i]);
+    }
+    for (const g of partsInView(geo, [vx0, vy0, vx1, vy1])) {
       const pi = f.pinI[g.idx];
       if (!pi) continue;
       for (const d of g.dots) d.pos += mv(pi[d.pin]);
@@ -382,7 +415,10 @@ export class Editor {
     const viewMoved = (bv.scale !== this.scale && !zooming) || Math.abs(shiftX) > M - 2 || Math.abs(shiftY) > M - 2;
     // a pan that stopped on a fractional device pixel gets a crisp re-render once it is idle
     const blurry = (bv.scale !== this.scale || Math.abs(shiftX * d - Math.round(shiftX * d)) > 0.01 || Math.abs(shiftY * d - Math.round(shiftY * d)) > 0.01) && now - this.lastPan > 150;
-    if (this.baseDirty || viewMoved || blurry || (running && now - this.baseAt > 40) || C.highlights.peek() || C.flash.peek()) {
+    // while running, the cached layer re-renders for pin colours and live symbol states: 25 Hz, or 10 Hz when the
+    // GPU draws the wires and one re-render is expensive (big sheets)
+    const liveEvery = this.glOn && this.baseMs > 4 ? 100 : 40;
+    if (this.baseDirty || viewMoved || blurry || (running && now - this.baseAt > liveEvery) || C.highlights.peek() || C.flash.peek()) {
       const keep = { ctx: this.ctx, w: this.w, h: this.h, ox: this.ox, oy: this.oy };
       this.ctx = this.baseCtx; this.pen.ctx = this.baseCtx;
       this.w += 2 * M; this.h += 2 * M; this.ox += M; this.oy += M;
@@ -397,9 +433,11 @@ export class Editor {
     // copy only the visible window of the overscanned layer (same pixel count as the canvas)
     const sx = Math.round((M - (this.ox - this.baseView.ox)) * d), sy = Math.round((M - (this.oy - this.baseView.oy)) * d);
     const cw = this.canvas.width, chh = this.canvas.height;
+    const glOn = this.glOn;
+    if (glOn) ctx.clearRect(0, 0, cw, chh);
     if (this.scale !== this.baseView.scale) {
       const kk = this.scale / this.baseView.scale;
-      ctx.fillStyle = T.bg; ctx.fillRect(0, 0, cw, chh);
+      if (!glOn) { ctx.fillStyle = T.bg; ctx.fillRect(0, 0, cw, chh); }
       ctx.setTransform(kk, 0, 0, kk, d * this.ox - d * (this.baseView.ox + M) * kk, d * this.oy - d * (this.baseView.oy + M) * kk);
       ctx.drawImage(this.base, 0, 0);
       ctx.setTransform(1, 0, 0, 1, 0, 0);
@@ -410,6 +448,7 @@ export class Editor {
     const doc = pv ? pv.doc : main;
     const geo = pv ? pv.geo : mainGeo;
     const f = S.frame.peek();
+    if (glOn) this.drawGL(doc, pv ? pv.topo : C.topology.peek(), f);
     const [gx0, gy0] = this.toWorld(0, 0), [gx1, gy1] = this.toWorld(this.w, this.h);
     const vx0 = gx0 - 40, vy0 = gy0 - 40, vx1 = gx1 + 40, vy1 = gy1 + 40;
     const visible = (r: Rect) => r[2] >= vx0 && r[0] <= vx1 && r[3] >= vy0 && r[1] <= vy1;
@@ -470,6 +509,49 @@ export class Editor {
     }
     this.updateTip(doc, geo);
     this.minimap?.draw(mainGeo);
+  }
+
+  /** GPU layer: background, grid, wires coloured by the voltage of their net, junction dots (same colours and LOD as drawBase). */
+  drawGL(doc: BscDoc, topo: Topology, f: S.LiveFrame | null) {
+    const gl = this.gl!;
+    const wires = doc.wires;
+    gl.setWires(wires, () => { const a = new Float32Array(wires.length * 4); wires.forEach((w, i) => { a.set([w[0] * G, w[1] * G, w[2] * G, w[3] * G], i * 4); }); return a; });
+    if (this.glVals.length < wires.length) this.glVals = new Float32Array(wires.length);
+    const vals = this.glVals, vr = C.doc.peek().sim.vRange || 10;
+    const UNKNOWN = 1e9;
+    const nv = f ? f.nodeV : null, nop = f ? f.netOfPoint : null;
+    if (nop && (this.glNets.wires !== wires || this.glNets.nop !== nop)) {
+      const a = new Int32Array(wires.length), b = new Int32Array(wires.length);
+      wires.forEach((w, i) => { a[i] = netAt(nop, w[0], w[1]); b[i] = netAt(nop, w[2], w[3]); });
+      this.glNets = { wires, nop, a, b };
+    }
+    for (let i = 0; i < wires.length; i++) {
+      let v = NaN;
+      if (nv && nop) { const na = this.glNets.a[i], nb = this.glNets.b[i]; v = na >= 0 ? nv[na] : NaN; if (!isFinite(v) && nb >= 0) v = nv[nb]; }
+      vals[i] = isFinite(v) ? v / vr : UNKNOWN;
+    }
+    // junctions (skipped at the box level of detail, like drawBase)
+    const px = G * this.scale;
+    const js = px < LOD_BOX_PX ? [] : topo.junctions;
+    gl.setJunctions(js, () => { const a = new Float32Array(js.length * 2); js.forEach((j, i) => { a[2 * i] = j[0] * G; a[2 * i + 1] = j[1] * G; }); return a; });
+    if (this.glJVals.length < js.length) this.glJVals = new Float32Array(js.length);
+    if (nop && (this.glJ.key !== js || this.glJ.nop !== nop)) this.glJ = { key: js, nop, nets: Int32Array.from(js, j => netAt(nop, j[0], j[1])) };
+    for (let i = 0; i < js.length; i++) { const n = nv && nop ? this.glJ.nets[i] : -1; const v = n >= 0 ? nv![n] : NaN; this.glJVals[i] = isFinite(v) ? v / vr : UNKNOWN; }
+    const step = px >= 9 ? 1 : px >= 2.5 ? 5 : 25;
+    gl.draw({ scale: this.scale, ox: this.ox, oy: this.oy, dpr: this.dpr }, vals, this.glJVals, { pitch: px * step, size: px >= 9 ? 1.5 : 1.2 });
+  }
+
+  /** The user's view as one canvas (GPU layer under the Canvas2D layer), for screenshots. */
+  viewCanvas(): HTMLCanvasElement {
+    if (!this.glOn) return this.canvas;
+    // redraw now: the WebGL drawing buffer is only readable in the task that drew it
+    this.draw(performance.now());
+    const c = document.createElement('canvas');
+    c.width = this.canvas.width; c.height = this.canvas.height;
+    const x = c.getContext('2d')!;
+    x.drawImage(this.gl!.canvas, 0, 0);
+    x.drawImage(this.canvas, 0, 0);
+    return c;
   }
 
   exportOpts: { live: boolean; background?: string; diagnostics?: boolean } | null = null;
@@ -556,19 +638,25 @@ export class Editor {
     const topo = pv ? pv.topo : C.topology.peek();
     const ex = this.exportOpts; const f = ex && !ex.live ? null : S.frame.peek();
     const vAt = (k: string) => { if (!f) return NaN; const n = f.netOfPoint.get(k); return n === undefined ? NaN : f.nodeV[n]; };
+    const vXY = (x: number, y: number) => { if (!f) return NaN; const n = netAt(f.netOfPoint, x, y); return n < 0 ? NaN : f.nodeV[n]; };
+    // background, grid, wires and junctions are on the GPU layer below (live view only; exports draw everything)
+    const gpu = this.glOn;
 
     ctx.setTransform(d, 0, 0, d, 0, 0);
-    if (!ex || ex.background !== 'transparent') { ctx.fillStyle = ex && ex.background && ex.background !== 'theme' ? ex.background : T.bg; ctx.fillRect(0, 0, this.w, this.h); }
+    if (gpu) ctx.clearRect(0, 0, this.w, this.h);
+    else if (!ex || ex.background !== 'transparent') { ctx.fillStyle = ex && ex.background && ex.background !== 'theme' ? ex.background : T.bg; ctx.fillRect(0, 0, this.w, this.h); }
     // grid (not exported)
     const px = G * s;
     const step = px >= 9 ? 1 : px >= 2.5 ? 5 : 25;
     const [gx0, gy0] = this.toWorld(0, 0), [gx1, gy1] = this.toWorld(this.w, this.h);
-    ctx.fillStyle = T.grid; ctx.beginPath();
-    const sz = ex ? 0 : px >= 9 ? 1.5 : 1.2;
-    for (let gx = Math.floor(gx0 / G / step) * step; gx * G <= gx1; gx += step)
-      for (let gy = Math.floor(gy0 / G / step) * step; gy * G <= gy1; gy += step)
-        ctx.rect(this.ox + gx * px - sz / 2, this.oy + gy * px - sz / 2, sz, sz);
-    ctx.fill();
+    if (!gpu) {
+      ctx.fillStyle = T.grid; ctx.beginPath();
+      const sz = ex ? 0 : px >= 9 ? 1.5 : 1.2;
+      for (let gx = Math.floor(gx0 / G / step) * step; gx * G <= gx1; gx += step)
+        for (let gy = Math.floor(gy0 / G / step) * step; gy * G <= gy1; gy += step)
+          ctx.rect(this.ox + gx * px - sz / 2, this.oy + gy * px - sz / 2, sz, sz);
+      ctx.fill();
+    }
 
     ctx.setTransform(d * s, 0, 0, d * s, d * this.ox, d * this.oy);
     ctx.lineCap = 'square'; ctx.lineJoin = 'miter';
@@ -638,11 +726,11 @@ export class Editor {
     // buses under the wires
     if ((doc.buses && doc.buses.length) || (doc.busEntries && doc.busEntries.length)) drawBuses(ctx, doc, getComputedStyle(this.host).getPropertyValue('--info').trim() || '#3B82F6', sel, T.sel);
 
-    // wires, batched by colour
+    // wires, batched by colour (on the GPU layer in the live view)
     const groups = new Map<string, number[]>();
-    doc.wires.forEach((w, i) => {
+    if (!gpu) doc.wires.forEach((w, i) => {
       if (Math.max(w[0], w[2]) * G < vx0 || Math.min(w[0], w[2]) * G > vx1 || Math.max(w[1], w[3]) * G < vy0 || Math.min(w[1], w[3]) * G > vy1) return;
-      let v = vAt(pkey(w[0], w[1])); if (!isFinite(v)) v = vAt(pkey(w[2], w[3]));
+      let v = vXY(w[0], w[1]); if (!isFinite(v)) v = vXY(w[2], w[3]);
       const c = this.vcol(v);
       let l = groups.get(c); if (!l) groups.set(c, l = []); l.push(i);
     });
@@ -669,7 +757,7 @@ export class Editor {
       const src = main.parts[g.idx];
       const pins = src && src.id === g.part.id ? src.pins : g.part.pins;
       pinCols.length = 0;
-      for (let k = 0; k < pins.length; k++) pinCols.push(this.vcol(vAt(pkey(pins[k][0], pins[k][1]))));
+      for (let k = 0; k < pins.length; k++) pinCols.push(this.vcol(vXY(pins[k][0], pins[k][1])));
       if (f && g.idx < f.pinI.length) g.s.live = { i: f.pinI[g.idx]?.[0], pinI: f.pinI[g.idx], extra: f.extra?.[g.part.id] };
       ctx.save();
       ctx.transform(g.m[0], g.m[1], g.m[2], g.m[3], g.m[4], g.m[5]);
@@ -681,10 +769,10 @@ export class Editor {
     if (doc.power || doc.globals || doc.ports || doc.sheets) drawConnectors(ctx, doc, geo.extras, xth, k => this.vcol(vAt(k)), sel, lw);
 
     // junctions
-    for (const j of px < LOD_BOX_PX && !ex ? [] : topo.junctions) {
+    for (const j of (px < LOD_BOX_PX && !ex) || gpu ? [] : topo.junctions) {
       const x = j[0] * G, y = j[1] * G;
       if (x < vx0 || x > vx1 || y < vy0 || y > vy1) continue;
-      ctx.fillStyle = this.vcol(vAt(pkey(j[0], j[1])));
+      ctx.fillStyle = this.vcol(vXY(j[0], j[1]));
       ctx.beginPath(); ctx.arc(x, y, 3.5, 0, 6.2832); ctx.fill();
     }
 
@@ -717,7 +805,7 @@ export class Editor {
     for (const nl of geo.netLabels) {
       const x = nl.at[0] * G, y = nl.at[1] * G;
       if (nl.x > vx1 || nl.x + nl.w < vx0 || nl.y > vy1 || nl.y + nl.h < vy0) continue;
-      const c = this.vcol(vAt(pkey(nl.at[0], nl.at[1])));
+      const c = this.vcol(vXY(nl.at[0], nl.at[1]));
       // flag drawn along +x in a local frame: right as is, left mirrored (text stays upright), up / down rotated
       const L = nl.len, dir = nl.dir || 'r';
       ctx.save(); ctx.translate(x, y);

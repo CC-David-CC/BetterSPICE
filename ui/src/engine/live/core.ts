@@ -1,0 +1,375 @@
+// LiveCore: owns the live engine (WASM, with the JS engine as per-document fallback) and runs it free of the UI's
+// frame loop. In the Web Worker (live.worker.ts) it uses a whole core when the requested speed needs it: each slice
+// advances for up to SLICE_MS, samples the scope / logic-analyzer points after every chunk, then yields so commands
+// (setParam, edit, press, ...) are handled within a few ms. One frame is posted per UI animation frame (the UI acks
+// each one), so the core never floods the UI thread and the frame rate follows the display (60, 120, 144 Hz ...).
+import type { BscDoc, Diag, LiveEngine } from '../types';
+import { pkey } from '../types';
+import { JsEngine } from '../js/JsEngine';
+import { WasmEngine, wasmAvailable, loadWasmModule } from '../wasm';
+import type { CoreInfo, FrameMsg, FromCore, SamplerSpec, ToCore } from './protocol';
+
+/** Longest uninterrupted advance (ms); commands wait at most this long. */
+const SLICE_MS = 8;
+/** Rows kept between two frames before they are thinned (the UI is not drawing, e.g. hidden). */
+const MAX_ROWS = 1 << 15;
+/** No ack for this long: the UI is not drawing (hidden window); stop advancing like the old rAF loop did. */
+const STALE_MS = 600;
+/** Idle poll while keeping up (ms): small enough for smooth sim time, large enough to cost nothing. */
+const IDLE_MS = 2;
+
+type Post = (m: FromCore, transfer: Transferable[]) => void;
+
+export class LiveCore {
+  private engine: LiveEngine = new JsEngine();
+  private preferred: 'js' | 'wasm' = 'js';
+  private wasmMod: any = null;
+  private doc: BscDoc | null = null;
+  private v = 0;
+  private pinOff = new Int32Array(1);
+  private running = false;
+  private speed = 0.01;
+  private sampleDt = 1e-5;
+  private acc = 0;
+  private lastLoop = 0;
+  private halted = true;
+  // sampling
+  private spec: SamplerSpec = { sv: 0, pts: [], parts: [] };
+  private nets = new Int32Array(0);
+  private partsIdx = new Int32Array(0);
+  private eparts: Uint32Array<ArrayBufferLike> = new Uint32Array(0);
+  private stride = 1;
+  private rows = new Float64Array(256);
+  private nRows = 0;
+  // accumulated since the last frame
+  private dig: { t: number[]; ch: number[]; value: number[] } = { t: [], ch: [], value: [] };
+  private logs: { t: number; part: string; text: string }[] = [];
+  private diags: Diag[] = [];
+  private steps = 0;
+  private wallMs = 0;
+  private simAdv = 0;
+  private lag = false;
+  private dirty = false;
+  // flow control
+  private acked = true;
+  private lastAck = 0;
+  private lastPost = 0;
+  private pool: ArrayBuffer[] = [];
+  private scheduled: 'none' | 'now' | 'timer' = 'none';
+  private timer: ReturnType<typeof setTimeout> | null = null;
+  private chan: MessageChannel | null = null;
+
+  constructor(private post: Post) {
+    this.lastAck = performance.now();
+    if (typeof MessageChannel !== 'undefined') {
+      this.chan = new MessageChannel();
+      this.chan.port1.onmessage = () => { if (this.scheduled === 'now') this.loop(); };
+    }
+  }
+
+  /* ------------------------------------------------------------ commands */
+  async handle(m: ToCore) {
+    switch (m.t) {
+      case 'prefer': {
+        if (m.engine === 'js') { this.preferred = 'js'; this.post({ t: 'prefer', id: m.id, ok: true }, []); return; }
+        try {
+          if (!wasmAvailable()) throw new Error('WASM package not found in ui/src/engine/wasm/pkg');
+          this.wasmMod = await loadWasmModule();
+          this.preferred = 'wasm';
+          this.post({ t: 'prefer', id: m.id, ok: true }, []);
+        } catch (e) {
+          this.preferred = 'js';
+          this.post({ t: 'prefer', id: m.id, ok: false, error: e instanceof Error ? e.message : String(e) }, []);
+        }
+        return;
+      }
+      case 'load': {
+        const t0 = performance.now();
+        this.v = m.v;
+        const { diags, engineDiags } = this.load(m.doc, m.sampler);
+        this.post({ t: 'loaded', id: m.id, info: this.info(), diags, engineDiags, ms: performance.now() - t0 }, []);
+        this.record();
+        this.postFrame(true, m.id);
+        this.kick();
+        return;
+      }
+      case 'edit': {
+        const t0 = performance.now();
+        this.v = m.v;
+        const r = this.edit(m.doc, m.sampler);
+        if (r.reloaded) this.post({ t: 'loaded', id: m.id, info: this.info(), diags: r.diags, engineDiags: r.engineDiags, ms: performance.now() - t0 }, []);
+        else this.post({ t: 'edited', id: m.id, info: this.info(), diags: r.diags, stepDiags: r.stepDiags, ms: performance.now() - t0 }, []);
+        this.record();
+        this.postFrame(true, m.id);
+        this.kick();
+        return;
+      }
+      case 'params': {
+        let bad: Diag | null = null;
+        for (const op of m.ops) { const d = this.engine.setParam(op.id, op.key, op.value); if (d) bad = d; }
+        this.halted = !this.engine.runnable();
+        this.post({ t: 'params', id: m.id, bad, runnable: this.engine.runnable() }, []);
+        if (!this.running) { this.record(); this.postFrame(true, m.id); }
+        this.kick();
+        return;
+      }
+      case 'press': {
+        const d = this.engine.setParam(m.part, m.key, m.value);
+        this.post({ t: 'press', id: m.id, diag: d }, []);
+        if (!this.running) { this.record(); this.postFrame(true, m.id); }
+        return;
+      }
+      case 'step': {
+        if (this.engine.runnable()) {
+          const rep = this.engine.advance(m.n * this.engine.dt(), 200);
+          this.steps += rep.steps; this.wallMs += rep.wallMs; this.simAdv += rep.simTime;
+          if (rep.diags.length) this.diags.push(...rep.diags);
+          if (rep.halted) this.halted = true;
+          this.drain();
+          this.record();
+        }
+        this.postFrame(true, m.id);
+        return;
+      }
+      case 'run':
+        this.running = m.on;
+        this.lastLoop = performance.now();
+        if (m.on) this.kick();
+        return;
+      case 'speed': this.speed = m.speed; this.acc = 0; return;
+      case 'sampleDt': this.sampleDt = m.dt > 0 ? m.dt : 1e-5; return;
+      case 'sampler': this.setSampler(m.sampler); return;
+      case 'ack':
+        this.acked = true;
+        this.lastAck = performance.now();
+        for (const b of m.bufs) if (b && b.byteLength && this.pool.length < 8) this.pool.push(b);
+        if (this.dirty) this.postFrame(false);
+        this.kick();
+        return;
+    }
+  }
+
+  /* ------------------------------------------------------------ engine load / edit (fallback rules as before) */
+  private load(doc: BscDoc, sampler: SamplerSpec): { diags: Diag[]; engineDiags: Diag[] } {
+    this.doc = doc;
+    if (this.preferred === 'wasm' && this.wasmMod && this.engine.name !== 'wasm') { this.engine.dispose?.(); this.engine = this.newWasm(); }
+    if (this.preferred === 'js' && this.engine.name !== 'js') { this.engine.dispose?.(); this.engine = new JsEngine(); }
+    let ld = this.engine.load(doc);
+    let ed: Diag[] = [];
+    if (this.engine.name === 'wasm' && ld.some(x => x.severity === 'error')) {
+      // the WASM engine cannot run this circuit; if the JS engine can, use it and say why (never silently)
+      const js = new JsEngine();
+      const jd = js.load(doc);
+      if (!jd.some(x => x.severity === 'error')) {
+        ed = ld.filter(x => x.severity === 'error').map(x => ({ ...x, severity: 'warning' as const, message: `WASM engine: ${x.message} Using the JS live engine for this circuit.` }));
+        this.engine.dispose?.();
+        this.engine = js;
+        ld = jd;
+      }
+    }
+    this.afterTopology(doc, sampler);
+    this.acc = 0;
+    this.resetAccum();
+    return { diags: ld, engineDiags: ed };
+  }
+
+  private edit(doc: BscDoc, sampler: SamplerSpec): { reloaded: boolean; diags: Diag[]; engineDiags: Diag[]; stepDiags: Diag[] } {
+    // running on the JS fallback because WASM could not run an earlier version (e.g. no ground yet): try WASM again
+    if (this.preferred === 'wasm' && this.wasmMod && this.engine.name !== 'wasm') return { reloaded: true, stepDiags: [], ...this.load(doc, sampler) };
+    this.doc = doc;
+    const ld = this.engine.edit(doc);
+    // the edit made the circuit impossible for WASM: reload, which falls back to JS when JS can run it (and says why)
+    if (this.engine.name === 'wasm' && ld.some(x => x.severity === 'error')) return { reloaded: true, stepDiags: [], ...this.load(doc, sampler) };
+    this.afterTopology(doc, sampler);
+    let stepDiags: Diag[] = [];
+    // while paused, one timestep refreshes pin currents so readouts are not stale
+    if (!this.running && this.engine.runnable()) {
+      const rr = this.engine.advance(this.engine.dt(), 50);
+      stepDiags = rr.diags;
+      if (rr.halted) this.halted = true;
+    }
+    this.drain();
+    return { reloaded: false, diags: ld, engineDiags: [], stepDiags };
+  }
+
+  private newWasm(): LiveEngine {
+    const w = new WasmEngine(this.wasmMod);
+    w.lazy = true;
+    return w;
+  }
+
+  private afterTopology(doc: BscDoc, sampler: SamplerSpec) {
+    const off = new Int32Array(doc.parts.length + 1);
+    for (let i = 0; i < doc.parts.length; i++) off[i + 1] = off[i] + doc.parts[i].pins.length;
+    this.pinOff = off;
+    this.halted = !this.engine.runnable();
+    this.setSampler(sampler);
+  }
+
+  private info(): CoreInfo {
+    const f = this.engine.frame();
+    const e = this.engine;
+    const hasDig = typeof e.takeDigital === 'function' && (e as any).hasDigital?.() !== false;
+    const ch = hasDig && typeof e.digitalChannels === 'function' ? e.digitalChannels() : [];
+    return {
+      v: this.v, engine: e.name as 'js' | 'wasm', runnable: e.runnable(), dt: e.dt(), pinOff: this.pinOff,
+      netOfPoint: [...f.netOfPoint], nNodes: f.nodeV.length, channels: hasDig && ch.length ? ch : null,
+    };
+  }
+
+  /* ------------------------------------------------------------ sampling */
+  private setSampler(s: SamplerSpec) {
+    this.spec = s;
+    const nop = this.engine.frame().netOfPoint;
+    const np = s.pts.length >> 1;
+    this.nets = new Int32Array(np);
+    for (let k = 0; k < np; k++) { const n = nop.get(pkey(s.pts[2 * k], s.pts[2 * k + 1])); this.nets[k] = n === undefined ? -1 : n; }
+    this.partsIdx = Int32Array.from(s.parts);
+    this.eparts = this.engine instanceof WasmEngine ? this.engine.engineParts(this.partsIdx) : new Uint32Array(0);
+    this.stride = 1 + np + s.parts.length;
+    this.nRows = 0;
+    if (this.rows.length < this.stride * 64) this.rows = new Float64Array(this.stride * 64);
+  }
+
+  /** One row of samples at the current engine time. */
+  private record() {
+    const st = this.stride;
+    if ((this.nRows + 1) * st > this.rows.length) {
+      if (this.nRows >= MAX_ROWS) {
+        // nobody is reading (UI not drawing): keep every other row
+        const half = this.nRows >> 1;
+        for (let r = 0; r < half; r++) this.rows.copyWithin(r * st, (2 * r + 1) * st, (2 * r + 2) * st);
+        this.nRows = half;
+      } else {
+        const n = new Float64Array(this.rows.length * 2);
+        n.set(this.rows.subarray(0, this.nRows * st));
+        this.rows = n;
+      }
+    }
+    const off = this.nRows * st;
+    const e = this.engine;
+    if (e instanceof WasmEngine) e.sample(this.nets, this.eparts, this.rows, off);
+    else {
+      const f = e.frame();
+      this.rows[off] = f.t;
+      for (let k = 0; k < this.nets.length; k++) this.rows[off + 1 + k] = this.nets[k] >= 0 ? f.nodeV[this.nets[k]] : NaN;
+      for (let k = 0; k < this.partsIdx.length; k++) { const pi = f.pinI[this.partsIdx[k]]; this.rows[off + 1 + this.nets.length + k] = pi ? pi[0] : NaN; }
+    }
+    this.nRows++;
+    this.dirty = true;
+  }
+
+  /** Digital edges and console lines since the last call. */
+  private drain() {
+    const e = this.engine;
+    if (typeof e.takeDigital === 'function') {
+      try {
+        const r = e.takeDigital();
+        for (let k = 0; k < r.t.length; k++) { this.dig.t.push(r.t[k]); this.dig.ch.push(r.ch[k]); this.dig.value.push(r.value[k]); }
+      } catch { /* engine without digital channels */ }
+    }
+    if (typeof e.takeLogs === 'function') {
+      try { const l = e.takeLogs(); if (l.length) { this.logs.push(...l); if (this.logs.length > 4000) this.logs.splice(0, this.logs.length - 4000); } } catch (err) { console.error('takeLogs failed', err); }
+    }
+  }
+
+  private resetAccum() {
+    this.nRows = 0;
+    this.dig = { t: [], ch: [], value: [] };
+    this.logs = [];
+    this.diags = [];
+    this.steps = 0; this.wallMs = 0; this.simAdv = 0; this.lag = false;
+  }
+
+  /* ------------------------------------------------------------ frames */
+  private buf(n: number): Float64Array {
+    const bytes = n * 8;
+    const k = this.pool.findIndex(b => b.byteLength === bytes);
+    if (k >= 0) return new Float64Array(this.pool.splice(k, 1)[0]);
+    return new Float64Array(n);
+  }
+
+  private postFrame(force: boolean, reply?: number) {
+    const e = this.engine;
+    const nPins = this.pinOff[this.pinOff.length - 1];
+    let time: number, dt: number, iters: number, nodeV: Float64Array, pinI: Float64Array;
+    let extra: Record<string, Record<string, number>> | null = null;
+    if (e instanceof WasmEngine) {
+      pinI = this.buf(nPins);
+      const r = e.fillFrame(n => this.buf(n), pinI, this.pinOff);
+      time = r.t; dt = r.dt; iters = r.iters; nodeV = r.nodeV; extra = r.extra;
+    } else {
+      const f = e.frame();
+      time = f.t; dt = e.dt(); iters = (e as any).iters ?? 0;
+      nodeV = this.buf(f.nodeV.length);
+      for (let k = 0; k < nodeV.length; k++) nodeV[k] = f.nodeV[k];
+      pinI = this.buf(nPins);
+      const parts = this.doc ? this.doc.parts : [];
+      for (let i = 0; i < parts.length; i++) {
+        const pi = f.pinI[i], a = this.pinOff[i], b = this.pinOff[i + 1];
+        for (let j = 0; j < b - a; j++) pinI[a + j] = pi ? pi[j] ?? 0 : 0;
+      }
+      extra = f.extra && Object.keys(f.extra).length ? f.extra : null;
+    }
+    const rows = this.rows.slice(0, this.nRows * this.stride);
+    const msg: FrameMsg = {
+      t: 'frame', v: this.v, reply, force, time, dt, iters, nodeV, pinI, extra,
+      sv: this.spec.sv, stride: this.stride, nRows: this.nRows, rows,
+      dig: this.dig.t.length ? this.dig : null, logs: this.logs, diags: this.diags,
+      halted: this.halted || !e.runnable(), steps: this.steps, wallMs: this.wallMs, simAdv: this.simAdv, lag: this.lag,
+    };
+    this.resetAccum();
+    this.dirty = false;
+    this.acked = false;
+    this.lastPost = performance.now();
+    this.post(msg, [nodeV.buffer, pinI.buffer, rows.buffer]);
+  }
+
+  /* ------------------------------------------------------------ loop */
+  private kick() {
+    if (!this.running || this.scheduled === 'now') return;
+    if (this.timer) { clearTimeout(this.timer); this.timer = null; }
+    this.schedule(true);
+  }
+  private schedule(now: boolean) {
+    if (now && this.chan) { this.scheduled = 'now'; this.chan.port2.postMessage(0); return; }
+    this.scheduled = 'timer';
+    this.timer = setTimeout(() => { this.timer = null; this.loop(); }, now ? 0 : IDLE_MS);
+  }
+
+  private loop() {
+    this.scheduled = 'none';
+    const now = performance.now();
+    const dtw = Math.min(0.1, Math.max(0, (now - this.lastLoop) / 1000));
+    this.lastLoop = now;
+    const stale = !this.acked && now - this.lastAck > STALE_MS;
+    let busy = false;
+    if (this.running && !this.halted && this.engine.runnable() && !stale) {
+      const sp = this.speed;
+      this.acc += sp * dtw;
+      const e = this.engine, edt = e.dt();
+      const t0 = performance.now();
+      while (this.acc > 0) {
+        const left = SLICE_MS - (performance.now() - t0);
+        if (left <= 0.25) { busy = true; break; }
+        const want = Math.min(this.acc, Math.max(this.sampleDt, edt));
+        const rep = e.advance(want, left);
+        this.steps += rep.steps; this.wallMs += rep.wallMs; this.simAdv += rep.simTime;
+        this.acc -= rep.simTime;
+        if (rep.diags.length) this.diags.push(...rep.diags);
+        if (rep.steps || rep.simTime > 0) this.record();
+        if (rep.halted) { this.halted = true; break; }
+        if (rep.simTime <= 0) break;
+      }
+      this.drain();
+      // more than 0.1 s of wall time behind: drop the backlog (and say so) instead of spiralling
+      if (this.acc > sp * 0.1) { this.acc = 0; this.lag = true; }
+      this.dirty = true;
+    } else if (this.running) this.drain();
+    // one frame per UI animation frame (the UI acks each); if acks stop (UI busy), still deliver samples every 250 ms
+    if (this.dirty && (this.acked || now - this.lastPost > 250)) this.postFrame(false);
+    if (!this.running || this.halted) return;
+    if (stale) { this.schedule(false); return; }
+    this.schedule(busy);
+  }
+}
