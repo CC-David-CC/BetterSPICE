@@ -1,0 +1,81 @@
+// Messages between the UI thread (state/sim.ts, through LiveClient) and the live engine core (LiveCore), which
+// runs in a Web Worker (live.worker.ts) or, when workers are unavailable, on the UI thread behind the same protocol.
+import type { BscDoc, Diag } from '../types';
+
+/** What the core samples after every advance chunk, one row each: [t, V(point 0..), I(pin 0 of part 0..)]. */
+export interface SamplerSpec {
+  /** sampler version (rows carry it; the UI drops rows of an older layout) */
+  sv: number;
+  /** grid points, flat x0, y0, x1, y1, ... */
+  pts: number[];
+  /** doc part indexes (current into pin 0) */
+  parts: number[];
+}
+
+export type ToCore =
+  | { t: 'prefer'; id: number; engine: 'js' | 'wasm' }
+  | { t: 'load'; id: number; v: number; doc: BscDoc; sampler: SamplerSpec }
+  | { t: 'edit'; id: number; v: number; doc: BscDoc; sampler: SamplerSpec }
+  | { t: 'params'; id: number; ops: { id: string; key: string; value: unknown }[] }
+  | { t: 'press'; id: number; part: string; key: string; value: unknown }
+  | { t: 'step'; id: number; n: number }
+  | { t: 'run'; on: boolean }
+  | { t: 'speed'; speed: number }
+  | { t: 'sampleDt'; dt: number }
+  | { t: 'sampler'; sampler: SamplerSpec }
+  /** the UI published the last frame: the core may post the next one; buffers come back for reuse */
+  | { t: 'ack'; bufs: ArrayBuffer[] };
+
+/** Engine facts that change only on load / edit. */
+export interface CoreInfo {
+  v: number;
+  engine: 'js' | 'wasm';
+  runnable: boolean;
+  dt: number;
+  /** pins of doc part i are pinI[pinOff[i] .. pinOff[i + 1]) */
+  pinOff: Int32Array;
+  netOfPoint: [string, number][];
+  nNodes: number;
+  /** engine digital channels (null: the engine has no digital API, the UI thresholds pin voltages) */
+  channels: { name: string; width: number; part: string }[] | null;
+}
+
+export interface FrameMsg {
+  t: 'frame';
+  /** doc version the data belongs to */
+  v: number;
+  /** id of the command this frame answers (step, edit while paused, ...) */
+  reply?: number;
+  /** publish now (answers a command or the core is paused), not at the next animation frame */
+  force: boolean;
+  time: number;
+  dt: number;
+  iters: number;
+  nodeV: Float64Array;
+  pinI: Float64Array;
+  /** readouts per part id (null: none) */
+  extra: Record<string, Record<string, number>> | null;
+  sv: number;
+  stride: number;
+  nRows: number;
+  rows: Float64Array;
+  /** digital edges since the last frame (engine digital API) */
+  dig: { t: number[]; ch: number[]; value: number[] } | null;
+  logs: { t: number; part: string; text: string }[];
+  diags: Diag[];
+  halted: boolean;
+  /** accepted steps, wall ms spent advancing and simulated seconds since the last frame */
+  steps: number;
+  wallMs: number;
+  simAdv: number;
+  /** the engine could not keep up with the requested speed since the last frame */
+  lag: boolean;
+}
+
+export type FromCore =
+  | FrameMsg
+  | { t: 'prefer'; id: number; ok: boolean; error?: string }
+  | { t: 'loaded'; id: number; info: CoreInfo; diags: Diag[]; engineDiags: Diag[]; ms: number }
+  | { t: 'edited'; id: number; info: CoreInfo; diags: Diag[]; stepDiags: Diag[]; ms: number }
+  | { t: 'params'; id: number; bad: Diag | null; runnable: boolean }
+  | { t: 'press'; id: number; diag: Diag | null };

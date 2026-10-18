@@ -8,4 +8,7 @@ export default defineConfig({
   server: { port: 5173, strictPort: true, fs: { allow: ['..'] } },
   clearScreen: false,
   build: { target: 'es2022', outDir: 'dist' },
+  // the live engine worker (src/engine/live/live.worker.ts) is an ES module worker: it code-splits and loads the
+  // WASM package the same way as the page
+  worker: { format: 'es' },
 });

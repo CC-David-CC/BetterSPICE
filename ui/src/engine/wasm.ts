@@ -121,6 +121,10 @@ export class WasmEngine implements LiveEngine {
   private zero: number[][] = [];
   iters = 0;
   private usPerStep = 20;
+  /** Lazy mode (the live worker): advance() does not rebuild the JS frame; frame() does when it is stale. */
+  lazy = false;
+  private stale = false;
+  private tNow = 0;
 
   constructor(private mod: any) {}
 
@@ -226,18 +230,67 @@ export class WasmEngine implements LiveEngine {
     this._frame = { t: f.t ?? 0, nodeV: f.nodeV ? Float64Array.from(f.nodeV) : [], pinI, netOfPoint: this.net, extra: f.extra ? this.mapExtra(f.extra) : undefined };
     if (typeof f.dt === 'number' && f.dt > 0) this._dt = f.dt;
     if (typeof f.iters === 'number') this.iters = f.iters;
+    this.tNow = this._frame.t;
+    this.stale = false;
   }
+
+  /** Doc part indexes -> engine part indexes for sample() (0xFFFFFFFF where the engine has no such part). */
+  engineParts(parts: ArrayLike<number>): Uint32Array {
+    const out = new Uint32Array(parts.length);
+    for (let k = 0; k < parts.length; k++) { const e = this.map[parts[k]]; out[k] = e === undefined || e < 0 ? 0xFFFFFFFF : e; }
+    return out;
+  }
+  private sbuf = new Float64Array(1);
+  /** One scope sample without building the JS frame: out[off] = t, then V(nets), then I(pin 0) of `eparts`
+   *  (from engineParts). Falls back to the full frame on a pkg without Engine.sample. */
+  sample(nets: Int32Array, eparts: Uint32Array, out: Float64Array, off: number) {
+    const n = 1 + nets.length + eparts.length;
+    if (this.eng && typeof this.eng.sample === 'function') {
+      if (this.sbuf.length !== n) this.sbuf = new Float64Array(n);
+      this.eng.sample(nets, eparts, this.sbuf);
+      out.set(this.sbuf, off);
+      return;
+    }
+    const f = this.frame();
+    out[off] = f.t;
+    for (let k = 0; k < nets.length; k++) out[off + 1 + k] = nets[k] >= 0 ? f.nodeV[nets[k]] : NaN;
+    const back = new Map(this.map.map((e, i) => [e, i]));
+    for (let k = 0; k < eparts.length; k++) { const i = back.get(eparts[k]); const pi = i !== undefined ? f.pinI[i] : undefined; out[off + 1 + nets.length + k] = pi ? pi[0] : NaN; }
+  }
+  /** Copy the latest solution in doc part order (pins[pinOff[i] + j] = current into pin j of doc part i) without
+   *  building per-part arrays; nodeV comes from alloc(node count). One engine frame() call per UI frame. */
+  fillFrame(alloc: (n: number) => Float64Array, pins: Float64Array, pinOff: Int32Array): { t: number; dt: number; iters: number; nodeV: Float64Array; extra: Record<string, Record<string, number>> | null } {
+    if (!this.eng) { pins.fill(0); return { t: this.tNow, dt: this._dt, iters: this.iters, nodeV: alloc(0), extra: null }; }
+    const f = this.eng.frame();
+    const nv: Float64Array | undefined = f?.nodeV;
+    const nodeV = alloc(nv ? nv.length : 0);
+    if (nv) nodeV.set(nv);
+    const flat: Float64Array = f?.pinIFlat, off: Uint32Array = f?.pinOffsets;
+    for (let i = 0; i < this.map.length; i++) {
+      const k = this.map[i], a = pinOff[i], b = pinOff[i + 1];
+      if (k < 0 || !flat || !off) { pins.fill(0, a, b); continue; }
+      const s = off[k], e = off[k + 1] ?? s;
+      for (let j = 0; j < b - a; j++) pins[a + j] = s + j < e ? flat[s + j] : 0;
+    }
+    if (f && typeof f.dt === 'number' && f.dt > 0) this._dt = f.dt;
+    if (f && typeof f.iters === 'number') this.iters = f.iters;
+    let extra: Record<string, Record<string, number>> | null = null;
+    if (f && f.extra) { const x = this.mapExtra(f.extra); if (x && Object.keys(x).length) extra = x; }
+    return { t: f?.t ?? this.tNow, dt: this._dt, iters: this.iters, nodeV, extra };
+  }
+
 
   advance(simSec: number, maxMs: number): AdvanceReport {
     const rep: AdvanceReport = { steps: 0, simTime: 0, wallMs: 0, diags: [] };
     if (!this.eng || !this.ok) { rep.halted = true; return rep; }
-    const t0 = performance.now(), t1 = this._frame.t;
+    const t0 = performance.now(), t1 = this.tNow;
     // the engine takes a step budget: derive it from the measured cost per step
     const maxSteps = Math.max(1, Math.floor((maxMs * 1000) / Math.max(0.2, this.usPerStep)));
     try {
       const r = this.eng.advance(simSec, maxSteps);
       if (r && typeof r === 'object') {
         if (typeof r.steps === 'number') rep.steps = r.steps;
+        if (typeof r.t === 'number') this.tNow = r.t;
         if (Array.isArray(r.diags)) rep.diags.push(...r.diags.map(asDiag));
         if (r.stopped) rep.halted = true;
       }
@@ -245,15 +298,16 @@ export class WasmEngine implements LiveEngine {
       rep.diags.push(...toDiags(e));
       rep.halted = true;
     }
-    try { this.pull(); } catch (e) { rep.diags.push(...toDiags(e)); rep.halted = true; }
-    rep.simTime = this._frame.t - t1;
+    if (this.lazy) this.stale = true;
+    else try { this.pull(); } catch (e) { rep.diags.push(...toDiags(e)); rep.halted = true; }
+    rep.simTime = this.tNow - t1;
     rep.wallMs = performance.now() - t0;
     if (rep.steps > 0) this.usPerStep = 0.7 * this.usPerStep + 0.3 * ((rep.wallMs * 1000) / rep.steps);
     if (rep.halted || rep.diags.some(d => d.severity === 'error')) { rep.halted = true; this.ok = false; }
     return rep;
   }
 
-  frame(): Frame { return this._frame; }
+  frame(): Frame { if (this.stale) { try { this.pull(); } catch { this.stale = false; } } return this._frame; }
 
   setParam(id: string, key: string, value: unknown): Diag | null {
     if (!this.eng || !this.doc) return engDiag('The WASM engine is not loaded.');

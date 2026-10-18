@@ -3,10 +3,10 @@
 //     When the engine does not export them (JS fallback, older WASM), the same channels are derived by thresholding
 //     the device output pins at their logic threshold, with the same names.
 //  2. Probed nets: probes with `logic: true` (user-chosen nets) thresholded at `thr` (family threshold).
-// Owned by the editor agent (ui/src/logic). sim.ts calls `digitalReset` on load/edit and `digitalRecord` after every advance chunk.
+// Owned by the editor agent (ui/src/logic). sim.ts calls `digitalReset` on load/edit, then `digitalRow` for every sample
+// row and `digitalEdges` for the engine edges the live engine (worker) sends with each frame.
 import { signal } from '@preact/signals';
-import type { BscDoc, BscProbe, Frame, LiveEngine, Pt } from '../engine/types';
-import { pkey } from '../engine/types';
+import type { BscDoc, BscProbe, Pt } from '../engine/types';
 import { CATALOG } from '../editor/symbols/catalog';
 
 export interface DigitalTrace {
@@ -62,7 +62,7 @@ export function forEachEdge(tr: DigitalTrace, cb: (t: number, v: number) => void
 }
 
 /* ------------------------------------------------------------ threshold fallback for device channels */
-interface ThrChannel { trace: DigitalTrace; partIdx: number; pins: number[]; thr: (pinV: (k: number) => number) => number }
+interface ThrChannel { trace: DigitalTrace; partIdx: number; pins: number[]; thr: (pinV: (k: number) => number) => number; cols: number[] }
 const GATES = new Set(['not', 'and', 'or', 'nand', 'nor', 'xor']);
 function deviceSpecs(doc: BscDoc): { name: string; width: number; part: string; partIdx: number; pins: number[]; thr: ThrChannel['thr'] }[] {
   const out: ReturnType<typeof deviceSpecs> = [];
@@ -83,53 +83,60 @@ function deviceSpecs(doc: BscDoc): { name: string; width: number; part: string; 
 }
 
 let thrDevices: ThrChannel[] = [];
-let netTraces: { trace: DigitalTrace; probe: BscProbe }[] = [];
+let netTraces: { trace: DigitalTrace; probe: BscProbe; col: number }[] = [];
 let useEngine = false;
 let channelTraces: DigitalTrace[] = [];
 
-/** Rebuild the channel list after load / edit (keeps recordings of channels that survive). */
-export function digitalReset(engine: LiveEngine, doc: BscDoc, keepHistory: boolean) {
+/** Grid points whose voltage the live engine must sample for the threshold channels and the probed nets. */
+export function digitalPoints(doc: BscDoc): Pt[] {
+  const out: Pt[] = [];
+  for (const s of deviceSpecs(doc)) for (const pin of doc.parts[s.partIdx].pins) out.push(pin);
+  for (const p of doc.probes) if ((p as any).logic && p.kind === 'v' && p.at) out.push(p.at);
+  return out;
+}
+
+/** Rebuild the channel list after load / edit (keeps recordings of channels that survive).
+ *  chans: the engine's digital channels (null: the engine has none, threshold the device pins instead);
+ *  col: row column of a grid point's voltage in the live engine's samples (-1 when not sampled). */
+export function digitalReset(chans: { name: string; width: number; part: string }[] | null, doc: BscDoc, keepHistory: boolean, col: (at: Pt) => number) {
   const old = new Map(digital.peek().traces.map(t => [t.group + '|' + t.name, t]));
   const reuse = (name: string, width: number, group: 'device' | 'net', part?: string) => {
     const o = keepHistory ? old.get(group + '|' + name) : undefined;
     return o && o.width === width ? o : mk(name, width, group, part);
   };
-  const chans = typeof engine.digitalChannels === 'function' ? engine.digitalChannels() : [];
-  const hasApi = typeof engine.takeDigital === 'function' && (engine as any).hasDigital?.() !== false && chans.length > 0;
-  useEngine = hasApi;
-  if (hasApi) {
-    channelTraces = chans.map(c => reuse(c.name, c.width, 'device', c.part));
+  useEngine = !!chans && chans.length > 0;
+  if (useEngine) {
+    channelTraces = chans!.map(c => reuse(c.name, c.width, 'device', c.part));
     thrDevices = [];
   } else {
     channelTraces = [];
-    thrDevices = deviceSpecs(doc).map(s => ({ trace: reuse(s.name, s.width, 'device', s.part), partIdx: s.partIdx, pins: s.pins, thr: s.thr }));
+    thrDevices = deviceSpecs(doc).map(s => ({ trace: reuse(s.name, s.width, 'device', s.part), partIdx: s.partIdx, pins: s.pins, thr: s.thr, cols: doc.parts[s.partIdx].pins.map(col) }));
   }
-  netTraces = doc.probes.filter(p => (p as any).logic && p.kind === 'v' && p.at).map(p => ({ trace: reuse(p.label, 1, 'net'), probe: p }));
+  netTraces = doc.probes.filter(p => (p as any).logic && p.kind === 'v' && p.at).map(p => ({ trace: reuse(p.label, 1, 'net'), probe: p, col: col(p.at!) }));
   const traces = [...(useEngine ? channelTraces : thrDevices.map(d => d.trace)), ...netTraces.map(n => n.trace)];
   digital.value = { traces, source: traces.length ? (useEngine ? 'engine' : 'threshold') : 'none', version: digital.peek().version + 1 };
 }
 
-/** Record edges after an advance (raw engine frame of the flat document). */
-export function digitalRecord(engine: LiveEngine, doc: BscDoc, f: Frame) {
-  if (!digital.peek().traces.length) return;
-  const vAt = (at: Pt) => { const n = f.netOfPoint.get(pkey(at[0], at[1])); return n === undefined ? NaN : f.nodeV[n]; };
-  if (useEngine && engine.takeDigital) {
-    const r = engine.takeDigital();
-    for (let k = 0; k < r.t.length; k++) { const tr = channelTraces[r.ch[k]]; if (tr) push(tr, r.t[k], r.value[k]); }
-  } else {
-    for (const d of thrDevices) {
-      const part = doc.parts[d.partIdx];
-      if (!part) continue;
-      const pv = (k: number) => (part.pins[k] ? vAt(part.pins[k]) : NaN);
-      const thr = d.thr(pv);
-      let v = 0, unknown = false;
-      d.pins.forEach((pi, bit) => { const x = pv(pi); if (!isFinite(x)) unknown = true; else if (x > thr) v += 2 ** bit; });
-      push(d.trace, f.t, unknown ? NaN : v);
-    }
+/** Engine digital edges (device channels) since the last frame. */
+export function digitalEdges(r: { t: ArrayLike<number>; ch: ArrayLike<number>; value: ArrayLike<number> }) {
+  if (!useEngine) return;
+  for (let k = 0; k < r.t.length; k++) { const tr = channelTraces[r.ch[k]]; if (tr) push(tr, r.t[k], r.value[k]); }
+}
+
+/** Record edges from one sample row of the live engine (rows[off] = t, voltages at the columns given to digitalReset). */
+export function digitalRow(rows: ArrayLike<number>, off: number) {
+  if (!thrDevices.length && !netTraces.length) return;
+  const t = rows[off];
+  for (const d of thrDevices) {
+    const pv = (k: number) => { const c = d.cols[k]; return c !== undefined && c >= 0 ? rows[off + c] : NaN; };
+    const thr = d.thr(pv);
+    let v = 0, unknown = false;
+    d.pins.forEach((pi, bit) => { const x = pv(pi); if (!isFinite(x)) unknown = true; else if (x > thr) v += 2 ** bit; });
+    push(d.trace, t, unknown ? NaN : v);
   }
   for (const n of netTraces) {
-    const x = vAt(n.probe.at!), thr = typeof (n.probe as any).thr === 'number' ? (n.probe as any).thr : 1.65;
-    push(n.trace, f.t, isFinite(x) ? (x > thr ? 1 : 0) : NaN);
+    const x = n.col >= 0 ? rows[off + n.col] : NaN, thr = typeof (n.probe as any).thr === 'number' ? (n.probe as any).thr : 1.65;
+    push(n.trace, t, isFinite(x) ? (x > thr ? 1 : 0) : NaN);
   }
 }
 

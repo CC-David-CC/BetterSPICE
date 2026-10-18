@@ -139,7 +139,7 @@ try {
   /* ---------------------------------------------------------- switch */
   await run('switch', async () => {
     await boot();
-    const read = () => ev(async () => { const { S } = window.__bsState; S.pause(); S.step(400); return S.partReading('RL').i; });
+    const read = () => ev(async () => { const { S } = window.__bsState; S.pause(); await S.step(400); return S.partReading('RL').i; });
     const i0 = await read();
     const [x, y] = await scr(30.5, 4); await page.mouse.click(x, y);
     await sleep(100);
@@ -155,7 +155,7 @@ try {
       C.select(['U1', 'C2', 'R3', 'LED1', 'R2']);
       const id = C.createSubcircuitFromSelection('LDO stage');
       await new Promise(r => setTimeout(r, 200));
-      S.pause(); S.step(2000);
+      S.pause(); await S.step(2000);
       return { id, errs: S.diags.peek().filter(d => d.severity === 'error').map(d => d.message), sheet: C.root.peek().sheets?.[0] };
     });
     check('create subcircuit from selection', !!r.id && !r.errs.length && r.sheet?.doc?.parts?.length === 5, r.errs.join(' | ') || `sheet ${r.id}`);
