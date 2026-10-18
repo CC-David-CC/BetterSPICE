@@ -52,7 +52,7 @@ export default function (def) {
     S.v('V collector', 'CN').v('V emitter', 'X').v('V tank', 'T');
   });
 
-  const QMV = { is: 6.7e-15, bf: 200, br: 2, vaf: 74 };
+  const QMV = { ...Q3904, rb: 100 };
   def({ slug: 'bjt-astable-multivibrator', category: cat, name: 'Transistor astable multivibrator',
     description: 'Two cross-coupled NPN stages: each collector drives the other base through a 1 µF capacitor that recharges through 47 kΩ. The transistors take turns conducting for about 0.69·R·C ≈ 33 ms each, so the two collectors give complementary 15 Hz square waves.',
     sim: SIM(5e-5, 0.4, 6, 0.05) }, c => {
