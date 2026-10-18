@@ -307,7 +307,7 @@ fn ng_text(e: &bs_ngspice::NgError) -> String {
 }
 
 /// How many min/max buckets a stored plot keeps.
-const PLOT_BUCKETS: usize = 400;
+const PLOT_BUCKETS: usize = 250;
 
 /// Run one circuit file with its sidecar spec.
 pub fn verify_file(bsc: &Path) -> CircuitResult {
@@ -788,7 +788,29 @@ fn refine_tran(c: &Circuit, stop: f64, max_step: f64, reltol: f64, ar: &mut Anal
         let yn: Vec<f64> = g.iter().map(|&x| interp(&ng.x, &ns.values, x)).collect();
         let so = stats(&g, &yo, &yf);
         let sn = stats(&g, &yn, &yf);
+        // ours interpolated onto ngspice's own time points (ngspice values exact), and the error at
+        // time points both simulators computed (breakpoints): separates interpolation from the solution
+        let on_ng = ng.x.iter().zip(ns.values.iter()).map(|(&t, &v)| (interp(&ours.t, &os.values, t) - v).abs()).fold(0.0f64, f64::max);
+        let span = stop.max(f64::MIN_POSITIVE);
+        let mut shared = 0.0f64;
+        let mut nshared = 0usize;
+        let mut k = 0usize;
+        for (i, &t) in ng.x.iter().enumerate() {
+            while k + 1 < ours.t.len() && ours.t[k] < t - 1e-12 * span {
+                k += 1;
+            }
+            if (ours.t[k] - t).abs() <= 1e-12 * span {
+                shared = shared.max((os.values[k] - ns.values[i]).abs());
+                nshared += 1;
+            }
+        }
         let mut d = format!(
+            "on ngspice's own time points: {}; at the {} time points both computed: {}; ",
+            fmt(on_ng, &sg.unit),
+            nshared,
+            fmt(shared, &sg.unit)
+        );
+        d += &format!(
             "against ngspice with max step {} and reltol {:e}: ours max err {} at {}, ngspice max err {} at {}",
             bs_engine::diag::eng(fine_step, "s"),
             fine_rel,
