@@ -264,6 +264,13 @@ mod imp {
             out
         }
 
+        /// Change the live max step (s) without a reload, e.g. when the timebase drops below the circuit's dt.
+        /// `load` / `edit` restore the circuit's own `sim.dt`.
+        #[wasm_bindgen(js_name = setDt)]
+        pub fn set_dt(&mut self, dt: f64) {
+            self.live.set_dt(dt);
+        }
+
         /// Latest solution (cheap to call every animation frame):
         /// `{ t, dt, iters, nodeV: Float64Array, pinI: Float64Array[] (per part, views into pinIFlat),
         ///    pinIFlat: Float64Array, pinOffsets: Uint32Array, power, state, internalI: Float64Array, netOfPoint,
@@ -453,6 +460,8 @@ mod imp {
         pub fn advance(&mut self, _s: f64, _w: f64) -> JsValue {
             JsValue::NULL
         }
+        #[wasm_bindgen(js_name = setDt)]
+        pub fn set_dt(&mut self, _dt: f64) {}
         pub fn frame(&mut self) -> JsValue {
             JsValue::NULL
         }

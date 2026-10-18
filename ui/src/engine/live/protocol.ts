@@ -70,6 +70,8 @@ export interface FrameMsg {
   simAdv: number;
   /** the engine could not keep up with the requested speed since the last frame */
   lag: boolean;
+  /** live max step when the timebase caps it below the circuit's dt (core.ts applyDt), else 0 */
+  maxDt: number;
 }
 
 export type FromCore =

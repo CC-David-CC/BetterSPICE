@@ -135,6 +135,8 @@ export interface LiveEngine {
   edit(doc: BscDoc): Diag[];
   /** Current timestep in seconds. */
   dt(): number;
+  /** Change the live max step (s) without a reload; load / edit restore the circuit's own sim.dt. */
+  setDt?(dt: number): void;
   /** True when the loaded circuit can be advanced. */
   runnable(): boolean;
   dispose?(): void;

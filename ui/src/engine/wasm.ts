@@ -354,6 +354,8 @@ export class WasmEngine implements LiveEngine {
   /** True when the loaded pkg exports the digital channel API. */
   hasDigital() { return !!this.eng && typeof this.eng.digitalChannels === 'function' && typeof this.eng.takeDigital === 'function'; }
   dt() { return this._dt; }
+  /** Live max step (older pkg builds without setDt keep the circuit's dt). */
+  setDt(dt: number) { if (dt > 0 && this.eng && typeof this.eng.setDt === 'function') this.eng.setDt(dt); }
   runnable() { return this.ok; }
   dispose() { try { this.eng?.free?.(); } catch { /* already freed */ } this.eng = null; }
 }

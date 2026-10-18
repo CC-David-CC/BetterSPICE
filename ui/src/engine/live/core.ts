@@ -17,6 +17,17 @@ const MAX_ROWS = 1 << 15;
 const STALE_MS = 600;
 /** Idle poll while keeping up (ms): small enough for smooth sim time, large enough to cost nothing. */
 const IDLE_MS = 2;
+/** The live max step follows the timebase: at least this many engine steps per simulated second shown in one real
+ *  second, so a ns / ps timebase steps in ps / fs instead of overshooting by the circuit's own (µs) dt. */
+const STEPS_PER_TIMEBASE = 200;
+
+/** The circuit's own live max step, as each engine picks it when nothing overrides it (live.rs live_dt, JsEngine). */
+function circuitDt(doc: BscDoc, engine: string): number {
+  const dt = doc.sim?.dt, sp = doc.sim?.speed;
+  if (dt && dt > 0) return dt;
+  if (engine === 'js') return 20e-6;
+  return sp && sp > 0 ? Math.min(1e-2, Math.max(1e-12, sp / 600)) : 1e-5;
+}
 
 type Post = (m: FromCore, transfer: Transferable[]) => void;
 
@@ -29,6 +40,9 @@ export class LiveCore {
   private pinOff = new Int32Array(1);
   private running = false;
   private speed = 0.01;
+  /** max step last given to the engine (NaN: the circuit's own, after load / edit) */
+  private dtSet = NaN;
+  private capped = false;
   private sampleDt = 1e-5;
   private acc = 0;
   private lastLoop = 0;
@@ -140,7 +154,7 @@ export class LiveCore {
         this.lastLoop = performance.now();
         if (m.on) this.kick();
         return;
-      case 'speed': this.speed = m.speed; this.acc = 0; return;
+      case 'speed': this.speed = m.speed; this.acc = 0; this.applyDt(false); return;
       case 'sampleDt': this.sampleDt = m.dt > 0 ? m.dt : 1e-5; return;
       case 'sampler': this.setSampler(m.sampler); return;
       case 'ack':
@@ -172,6 +186,7 @@ export class LiveCore {
       }
     }
     this.afterTopology(doc, sampler);
+    this.applyDt(true);
     this.acc = 0;
     this.resetAccum();
     return { diags: ld, engineDiags: ed };
@@ -185,6 +200,7 @@ export class LiveCore {
     // the edit made the circuit impossible for WASM: reload, which falls back to JS when JS can run it (and says why)
     if (this.engine.name === 'wasm' && ld.some(x => x.severity === 'error')) return { reloaded: true, stepDiags: [], ...this.load(doc, sampler) };
     this.afterTopology(doc, sampler);
+    this.applyDt(true);
     let stepDiags: Diag[] = [];
     // while paused, one timestep refreshes pin currents so readouts are not stale
     if (!this.running && this.engine.runnable()) {
@@ -194,6 +210,17 @@ export class LiveCore {
     }
     this.drain();
     return { reloaded: false, diags: ld, engineDiags: [], stepDiags };
+  }
+
+  /** Max step = min(circuit dt, timebase / STEPS_PER_TIMEBASE). `reset`: a load / edit just restored the circuit's dt. */
+  private applyDt(reset: boolean) {
+    const e = this.engine;
+    if (!this.doc || typeof e.setDt !== 'function') return;
+    const base = circuitDt(this.doc, e.name);
+    if (reset) this.dtSet = base;
+    const want = Math.min(base, this.speed / STEPS_PER_TIMEBASE);
+    this.capped = want < base;
+    if (want > 0 && want !== this.dtSet) { e.setDt(want); this.dtSet = want; }
   }
 
   private newWasm(): LiveEngine {
@@ -384,6 +411,7 @@ export class LiveCore {
       sv: this.spec.sv, stride: this.stride, nRows: this.nRows, rows,
       dig: this.dig.t.length ? this.dig : null, logs: this.logs, diags: this.diags,
       halted: this.halted || !e.runnable(), steps: this.steps, wallMs: this.wallMs, simAdv: this.simAdv, lag: this.lag,
+      maxDt: this.capped ? this.dtSet : 0,
     };
     this.resetAccum();
     this.dirty = false;

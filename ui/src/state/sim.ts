@@ -258,6 +258,8 @@ function ingestRows(m: FrameMsg) {
 let pending: FrameMsg | null = null;
 let recycle: ArrayBuffer[] = [];
 let usAvg = 0;
+/** timestep the engine reported on its last load / edit (the readout shows the timebase cap instead while it applies) */
+let infoDt = dt.peek();
 function ack() { const b = recycle; recycle = []; send({ t: 'ack', bufs: b }, b); }
 
 function onCore(m: FromCore) {
@@ -277,7 +279,7 @@ function onCore(m: FromCore) {
           scriptDiagsToConsole(m.diags);
           runDiags.value = [];
           halted.value = !m.info.runnable;
-          dt.value = m.info.dt;
+          dt.value = infoDt = m.info.dt;
         });
         // an edit that needed a reload starts over like a load
         if (wasEdit) resetTraces();
@@ -298,7 +300,7 @@ function onCore(m: FromCore) {
           loadDiags.value = m.diags;
           scriptDiagsToConsole(m.diags);
           halted.value = !m.info.runnable;
-          dt.value = m.info.dt;
+          dt.value = infoDt = m.info.dt;
         });
         digitalReset(curChannels, engineDoc, true, colOf);
       }
@@ -329,6 +331,8 @@ function onFrame(m: FrameMsg) {
     if (m.steps) usPerStep.value = usAvg;
     if (lagging.peek() !== m.lag && running.peek()) lagging.value = m.lag;
     if (iterations.peek() !== m.iters) iterations.value = m.iters;
+    const sdt = m.maxDt > 0 ? m.maxDt : infoDt;
+    if (dt.peek() !== sdt) dt.value = sdt;
   });
   if (pending) recycle.push(pending.nodeV.buffer as ArrayBuffer, pending.pinI.buffer as ArrayBuffer);
   pending = m;
@@ -456,7 +460,8 @@ export function step(n = 50): Promise<void> {
 /** Restart from t = 0 with the current document. */
 export function reset() { void loadEngine(root.peek()); }
 export function setSpeed(s: number) {
-  speed.value = Math.max(1e-7, Math.min(10, s));
+  // 1 ps/s ... 10 s/s; the live core shrinks the engine's max step to follow (engine/live/core.ts applyDt)
+  speed.value = Math.max(1e-12, Math.min(10, s));
   const t = traces.peek();
   traces.value = { ...t, window: speed.peek() * 6, version: t.version + 1 };
   send({ t: 'speed', speed: speed.peek() });

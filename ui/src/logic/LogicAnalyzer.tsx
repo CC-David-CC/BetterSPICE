@@ -192,7 +192,7 @@ export function LogicAnalyzer(props: { class?: string }) {
     const wheel = (e: WheelEvent) => {
       e.preventDefault();
       const { span, end } = window_();
-      const t = tAt(e.clientX), f = Math.exp(e.deltaY * 0.0015), ns = Math.max(1e-9, span * f);
+      const t = tAt(e.clientX), f = Math.exp(e.deltaY * 0.0015), ns = Math.max(1e-15, span * f);
       const newEnd = t + (end - t) * (ns / span);
       logicView.value = { span: ns, end: logicView.peek().end === null && f < 1 && Math.abs(newEnd - S.time.peek()) < span * 0.02 ? null : newEnd };
     };

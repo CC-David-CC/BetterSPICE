@@ -55,6 +55,8 @@ export class JsEngine implements LiveEngine {
   }
 
   dt() { return this._dt; }
+  /** Fixed step of this engine (the linear matrix is rebuilt for the new step on the next advance). */
+  setDt(dt: number) { if (dt > 0) this._dt = dt; }
   runnable() { return this.ok; }
 
   private build(doc: BscDoc, prev: { pointV: Map<string, number>; state: Map<string, any> } | null): Diag[] {
