@@ -13,6 +13,7 @@
 
 mod agent_api;
 mod commands;
+mod models;
 mod report;
 mod watcher;
 
@@ -30,6 +31,7 @@ pub fn run() {
             commands::read_text,
             commands::write_text,
             commands::simulate,
+            models::simulate_accurate, models::needs_accurate,
             commands::validate,
             report::report,
             commands::list_examples,
