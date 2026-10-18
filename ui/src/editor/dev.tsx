@@ -22,7 +22,7 @@ if (qs.get('bboxaudit')) {
     const pen = new m.CanvasPen(ctx, { pin: () => '#fff', body: '#fff', label: '#fff', value: '#fff', accent: '#fff', font: 'Barlow, sans-serif', led: () => '255,255,255' });
     for (const sym of m.allSymbols()) {
       const s = m.canonicalState(sym.type, sym.variant);
-      s.live = { i: 0.02, pinI: [0.02, -0.02], extra: { out0_duty: 0.5, out_duty: 0.5 } };
+      s.live = { i: 0.02, pinI: [0.02, -0.02], extra: m.DUTY_TYPES.has(sym.type) ? { out0_duty: 0.5, out1_duty: 0.5, out_duty: 0.5 } : {} };
       const def = m.symbolDef(sym.type);
       const S = 2;
       ctx.setTransform(1, 0, 0, 1, 0, 0); ctx.clearRect(0, 0, 600, 600);

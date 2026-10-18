@@ -17,13 +17,22 @@ function codeGlyph(pen: Pen, x: number, y: number) {
   pen.stroke('accent', 1.4);
 }
 
+/** Types that report a live duty per output (extra.<pin>_duty). */
+export const DUTY_TYPES = new Set(['ctrl', 'pwmgen']);
+
 export const icSymbol: SymDef = {
   leads: s => {
     const L = layoutFor(s);
     if (!L) return [];
     return L.pins.map((_, k) => ({ pin: k, pts: [s.pins[k], L.ends[k]] }));
   },
-  bbox: s => layoutFor(s)?.box || [-20, -20, 20, 20],
+  bbox: s => {
+    const L = layoutFor(s);
+    if (!L) return [-20, -20, 20, 20];
+    // blocks with PWM outputs print a live duty readout over their right-side leads: the box covers it
+    if (DUTY_TYPES.has(s.type)) return [L.box[0], L.box[1], L.box[2] + 22, L.box[3]];
+    return L.box;
+  },
   draw(pen, s) {
     const L = layoutFor(s);
     if (!L) return;
