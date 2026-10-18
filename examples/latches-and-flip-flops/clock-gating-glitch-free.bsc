@@ -1,0 +1,55 @@
+{
+  "bsc": 1,
+  "name": "Glitch-free clock gating with a latch",
+  "category": "Latches and flip-flops",
+  "description": "Switching a clock off with a plain AND gate chops the clock into a runt pulse whenever EN changes while CLK is high (GCLK_BAD). Passing EN through a latch that is transparent only while CLK is low (GCLK_OK) keeps every gated pulse whole.",
+  "sim": {"dt":0.000001,"speed":0.0001,"vRange":5,"simulate":{"stop":0.001,"maxStep":0.000002}},
+  "parts": [
+    {"id":"VC","type":"vsquare","pins":[[3,4],[3,8]],"p":{"vlo":0,"vhi":5,"freq":10000}},
+    {"id":"VE","type":"vsquare","pins":[[9,4],[9,8]],"p":{"vlo":0,"vhi":5,"freq":1550}},
+    {"id":"GB","type":"gate","variant":"and2","pins":[[21,13],[21,15],[27,14]]},
+    {"id":"NC","type":"gate","variant":"inv","pins":[[19,24],[25,24]]},
+    {"id":"ND","type":"gate","variant":"inv","pins":[[31,24],[37,24]]},
+    {"id":"N1","type":"gate","variant":"nand2","pins":[[43,29],[43,31],[49,30]]},
+    {"id":"N2","type":"gate","variant":"nand2","pins":[[43,35],[43,37],[49,36]]},
+    {"id":"N3","type":"gate","variant":"nand2","pins":[[55,29],[55,31],[61,30]],"p":{"tpd":8e-9}},
+    {"id":"N4","type":"gate","variant":"nand2","pins":[[55,35],[55,37],[61,36]],"p":{"tpd":1.2e-8}},
+    {"id":"GO","type":"gate","variant":"and2","pins":[[69,29],[69,31],[75,30]]},
+    {"id":"GND1","type":"gnd","pins":[[3,9]]},
+    {"id":"GND2","type":"gnd","pins":[[9,9]]}
+  ],
+  "wires": [
+    [49,30,55,30], [55,29,55,30], [49,36,55,36], [55,35,55,36], [55,31,55,32], [55,32,61,32],
+    [61,32,61,36], [3,2,3,4], [19,13,21,13], [17,24,19,24], [67,29,69,29], [3,8,3,9],
+    [9,8,9,9], [9,2,9,4], [19,15,21,15], [29,24,31,24], [41,29,43,29], [27,14,29,14],
+    [25,24,27,24], [41,31,43,31], [41,37,43,37], [37,24,39,24], [41,35,43,35], [61,30,63,30],
+    [53,37,55,37], [67,31,69,31], [75,30,77,30]
+  ],
+  "labels": [
+    {"name":"CLK","at":[3,2]},
+    {"name":"CLK","at":[19,13]},
+    {"name":"CLK","at":[17,24]},
+    {"name":"CLK","at":[67,29]},
+    {"name":"EN","at":[9,2]},
+    {"name":"EN","at":[19,15]},
+    {"name":"EN","at":[29,24]},
+    {"name":"EN","at":[41,29]},
+    {"name":"GCLK_BAD","at":[29,14]},
+    {"name":"NCLK","at":[27,24]},
+    {"name":"NCLK","at":[41,31]},
+    {"name":"NCLK","at":[41,37]},
+    {"name":"NEN","at":[39,24]},
+    {"name":"NEN","at":[41,35]},
+    {"name":"LQ","at":[63,30]},
+    {"name":"LQ","at":[53,37]},
+    {"name":"LQ","at":[67,31]},
+    {"name":"GCLK_OK","at":[77,30]}
+  ],
+  "probes": [
+    {"label":"CLK","kind":"v","at":[3,2]},
+    {"label":"EN","kind":"v","at":[9,2]},
+    {"label":"LQ","kind":"v","at":[63,30]},
+    {"label":"GCLK_BAD","kind":"v","at":[29,14]},
+    {"label":"GCLK_OK","kind":"v","at":[77,30]}
+  ]
+}

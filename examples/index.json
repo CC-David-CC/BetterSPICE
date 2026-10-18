@@ -1462,5 +1462,293 @@
     "name": "2-bit by 2-bit multiplier",
     "description": "A1A0 times B1B0 gives a 4-bit product P3..P0. Four AND gates form the partial products and two half adders add them up, exactly like long multiplication on paper. All 16 operand pairs run in turn.",
     "file": "combinational-logic/multiplier-2x2.bsc"
+  },
+  {
+    "category": "Latches and flip-flops",
+    "family": "logic",
+    "slug": "sr-latch-nor",
+    "name": "SR latch from two NOR gates",
+    "description": "Two cross-coupled NOR gates remember one bit. A pulse on S sets Q high, a pulse on R resets it, and with both inputs low the latch holds its state. S = R = 1 is the forbidden input (both outputs low), left out of this run.",
+    "file": "latches-and-flip-flops/sr-latch-nor.bsc"
+  },
+  {
+    "category": "Latches and flip-flops",
+    "family": "logic",
+    "slug": "gated-d-latch",
+    "name": "Gated D latch from NAND gates",
+    "description": "While EN is high the latch is transparent and Q follows D; when EN goes low it holds the last value, however D wiggles. Four NAND gates and an inverter: the first pair steers D into the cross-coupled output pair.",
+    "file": "latches-and-flip-flops/gated-d-latch.bsc"
+  },
+  {
+    "category": "Latches and flip-flops",
+    "family": "logic",
+    "slug": "master-slave-d-flip-flop",
+    "name": "Master-slave D flip-flop from gates",
+    "description": "Two gated D latches on opposite clock phases make an edge-triggered flip-flop: the master follows D while CLK is low, the slave copies the master while CLK is high, so Q only changes on the rising clock edge and shows the value D had just before it.",
+    "file": "latches-and-flip-flops/master-slave-d-flip-flop.bsc"
+  },
+  {
+    "category": "Latches and flip-flops",
+    "family": "logic",
+    "slug": "dff-74hc74",
+    "name": "D flip-flop 74HC74 with preset and clear",
+    "description": "A 74HC74 dual D flip-flop. FF1 captures D on each rising clock edge and is forced low by a pulse on nCLR. FF2 has D tied low and a pulse on nPRE sets it high asynchronously, then the next clock edge returns it to 0. Asynchronous inputs override the clock.",
+    "file": "latches-and-flip-flops/dff-74hc74.bsc"
+  },
+  {
+    "category": "Latches and flip-flops",
+    "family": "logic",
+    "slug": "jk-flip-flop",
+    "name": "JK flip-flop from a D flip-flop and gates",
+    "description": "D = J·Q′ + K′·Q turns a D flip-flop into a JK: J=K=0 holds, J=1 K=0 sets, J=0 K=1 resets, J=K=1 toggles. J and K are slow square waves that step through all four combinations while the clock runs.",
+    "file": "latches-and-flip-flops/jk-flip-flop.bsc"
+  },
+  {
+    "category": "Latches and flip-flops",
+    "family": "logic",
+    "slug": "t-flip-flop-enable",
+    "name": "T flip-flop with enable",
+    "description": "An XOR gate feeds Q back to D: while T is high the flip-flop toggles on every clock edge (a divide-by-two), while T is low it holds. T is a slow square wave so you see bursts of toggling separated by held states.",
+    "file": "latches-and-flip-flops/t-flip-flop-enable.bsc"
+  },
+  {
+    "category": "Latches and flip-flops",
+    "family": "logic",
+    "slug": "divide-by-3-counter",
+    "name": "Divide-by-3 counter",
+    "description": "Two flip-flops with feedback form a three-state cycle 00, 01, 10: D0 = NOR(Q0, Q1) and D1 = Q0. Q1 is high for one clock in three, so a 3 kHz clock gives a 1 kHz output. Any divide-by-N is the same idea with a different feedback.",
+    "file": "latches-and-flip-flops/divide-by-3-counter.bsc"
+  },
+  {
+    "category": "Latches and flip-flops",
+    "family": "logic",
+    "slug": "synchronizer-two-flip-flops",
+    "name": "Two-flip-flop synchroniser",
+    "description": "An asynchronous input changes at arbitrary moments relative to the clock. Two flip-flops in series give the first one a full clock period to settle if it goes metastable, so the second output SYNC changes only on a clock edge, one to two cycles after ASYNC.",
+    "file": "latches-and-flip-flops/synchronizer-two-flip-flops.bsc"
+  },
+  {
+    "category": "Latches and flip-flops",
+    "family": "logic",
+    "slug": "monostable-74hc123",
+    "name": "One-shot with 74HC123",
+    "description": "The retriggerable monostable 74HC123 turns each rising edge on B into an output pulse of about 0.45·R·C = 1 ms (22 kΩ and 100 nF on the REXT/CEXT pins), independent of the trigger width. Q is high for the pulse, nQ low.",
+    "file": "latches-and-flip-flops/monostable-74hc123.bsc"
+  },
+  {
+    "category": "Latches and flip-flops",
+    "family": "logic",
+    "slug": "octal-register-74hc574",
+    "name": "Octal D register 74HC574",
+    "description": "On every rising edge of CLK the 74HC574 copies its eight inputs to the outputs and holds them. D1..D4 come from a fast free-running counter and D5..D8 are fixed at 0101: the outputs Q change only once per clock, a snapshot of the counter.",
+    "file": "latches-and-flip-flops/octal-register-74hc574.bsc"
+  },
+  {
+    "category": "Latches and flip-flops",
+    "family": "logic",
+    "slug": "octal-latch-74hc573",
+    "name": "Octal transparent latch 74HC573",
+    "description": "While LE is high the 74HC573 is transparent and Q1..Q4 follow the fast counter on D1..D4; when LE falls the outputs freeze. The outputs therefore update in bursts during each LE pulse and stay constant in between.",
+    "file": "latches-and-flip-flops/octal-latch-74hc573.bsc"
+  },
+  {
+    "category": "Latches and flip-flops",
+    "family": "logic",
+    "slug": "toggle-button-debounced",
+    "name": "Push-on push-off button with debounce",
+    "description": "A push button bounces for a couple of milliseconds, which would clock a toggle flip-flop several times. An RC filter and a Schmitt-trigger inverter clean the contact up, and a flip-flop with its inverted output fed back turns each press into a change of the lamp: press once on, press again off. The BTN source replays two presses with contact bounce.",
+    "file": "latches-and-flip-flops/toggle-button-debounced.bsc"
+  },
+  {
+    "category": "Latches and flip-flops",
+    "family": "logic",
+    "slug": "clock-gating-glitch-free",
+    "name": "Glitch-free clock gating with a latch",
+    "description": "Switching a clock off with a plain AND gate chops the clock into a runt pulse whenever EN changes while CLK is high (GCLK_BAD). Passing EN through a latch that is transparent only while CLK is low (GCLK_OK) keeps every gated pulse whole.",
+    "file": "latches-and-flip-flops/clock-gating-glitch-free.bsc"
+  },
+  {
+    "category": "Latches and flip-flops",
+    "family": "logic",
+    "slug": "ripple-counter-decode-glitch",
+    "name": "Ripple counter decode glitches",
+    "description": "In a ripple counter the bits change one after another, so the counter passes through wrong intermediate states and a decoder on its outputs glitches. The decode of count 0 (all outputs low) spikes at the 1 to 2 transition of the ripple counter (DEC_RIPPLE), because Q0 falls before Q1 rises; the same decode on a synchronous counter (DEC_SYNC) stays clean.",
+    "file": "latches-and-flip-flops/ripple-counter-decode-glitch.bsc"
+  },
+  {
+    "category": "Counters and registers",
+    "family": "logic",
+    "slug": "ripple-counter-4bit-up",
+    "name": "4-bit ripple up counter",
+    "description": "Four D flip-flops each divide by two (inverted output fed back to D). The inverted output of each stage clocks the next, so the stages ripple: Q0 toggles every clock, Q1 every second clock and so on, and the LEDs count 0 to 15 in binary.",
+    "file": "counters-and-registers/ripple-counter-4bit-up.bsc"
+  },
+  {
+    "category": "Counters and registers",
+    "family": "logic",
+    "slug": "ripple-counter-4bit-down",
+    "name": "4-bit ripple down counter",
+    "description": "The same four toggling flip-flops, but each stage is clocked by the true output Q of the previous one instead of the inverted output: the count goes down from 15 to 0 and wraps. Swapping Q and Q-bar is all it takes to change the counting direction.",
+    "file": "counters-and-registers/ripple-counter-4bit-down.bsc"
+  },
+  {
+    "category": "Counters and registers",
+    "family": "logic",
+    "slug": "sync-counter-3bit",
+    "name": "3-bit synchronous counter",
+    "description": "All flip-flops share the clock, so every output changes at the same moment and decoding the count never shows ripple glitches. Each stage toggles when all lower bits are 1: D0 = Q0′, D1 = Q1 ⊕ Q0, D2 = Q2 ⊕ (Q1·Q0).",
+    "file": "counters-and-registers/sync-counter-3bit.bsc"
+  },
+  {
+    "category": "Counters and registers",
+    "family": "logic",
+    "slug": "sync-up-down-counter",
+    "name": "Synchronous up/down counter",
+    "description": "A direction input steers the toggle logic of a 3-bit synchronous counter: T1 = Q0 ⊕ DOWN and T2 = T1 · (Q1 ⊕ DOWN). With DOWN low it counts up, with DOWN high it counts down. DOWN flips every 8 clocks so you see one full up count and one full down count.",
+    "file": "counters-and-registers/sync-up-down-counter.bsc"
+  },
+  {
+    "category": "Counters and registers",
+    "family": "logic",
+    "slug": "bcd-decade-counter-74hc161",
+    "name": "BCD decade counter (74HC161)",
+    "description": "A 74HC161 binary counter becomes a decade counter by loading 0000 on the clock edge that follows count 9: nLOAD = NAND(Q3, Q0) detects 9. The outputs run 0 to 9 and repeat; counts 10 to 15 never appear.",
+    "file": "counters-and-registers/bcd-decade-counter-74hc161.bsc"
+  },
+  {
+    "category": "Counters and registers",
+    "family": "logic",
+    "slug": "divide-by-n-preset-counter",
+    "name": "Programmable divide-by-N counter",
+    "description": "The carry output RCO of a 74HC161 reloads the counter with a preset value on the next clock. Preset 6 (0110) makes it count 6 to 15, ten states, so RCO pulses once every ten clocks: the input frequency divided by 10. Change the A..D tie-offs for another ratio N = 16 - preset.",
+    "file": "counters-and-registers/divide-by-n-preset-counter.bsc"
+  },
+  {
+    "category": "Counters and registers",
+    "family": "logic",
+    "slug": "gray-code-counter-3bit",
+    "name": "3-bit Gray code counter",
+    "description": "A synchronous counter whose output sequence 000, 001, 011, 010, 110, 111, 101, 100 changes exactly one bit per step, so a decoder or shaft encoder never sees a wrong intermediate value. Next-state logic: D0 = XNOR(Q1, Q2), D1 = Q0·Q2′ + Q1·Q0′, D2 = Q1·Q0′ + Q2·Q0.",
+    "file": "counters-and-registers/gray-code-counter-3bit.bsc"
+  },
+  {
+    "category": "Counters and registers",
+    "family": "logic",
+    "slug": "johnson-counter-4stage",
+    "name": "Johnson (twisted ring) counter, 4 stages",
+    "description": "A shift register whose last inverted output feeds the first input: 0000, 0001, 0011, 0111, 1111, 1110, 1100, 1000 and back, so four flip-flops make a mod-8 counter with only one bit changing per step.",
+    "file": "counters-and-registers/johnson-counter-4stage.bsc"
+  },
+  {
+    "category": "Counters and registers",
+    "family": "logic",
+    "slug": "johnson-counter-decoded",
+    "name": "Johnson counter with decoded outputs",
+    "description": "Each of the eight Johnson states is recognised by a two-input AND of adjacent bits, so eight LEDs light one at a time in a clean, glitch-free chaser: a \"walking\" LED sequence from just four flip-flops and eight AND gates.",
+    "file": "counters-and-registers/johnson-counter-decoded.bsc"
+  },
+  {
+    "category": "Counters and registers",
+    "family": "logic",
+    "slug": "ring-counter-self-start",
+    "name": "Self-starting ring counter",
+    "description": "A one-hot ring counter circulates a single 1 through four flip-flops. Feeding D0 from NOR(Q0, Q1, Q2) instead of Q3 makes it self-correcting: from 0000 or any illegal pattern it falls into the single-1 sequence within a few clocks.",
+    "file": "counters-and-registers/ring-counter-self-start.bsc"
+  },
+  {
+    "category": "Counters and registers",
+    "family": "logic",
+    "slug": "shift-register-74hc164",
+    "name": "Serial-in parallel-out shift register 74HC164",
+    "description": "A 74HC164 shifts the serial input one place to the right on every clock edge. A three-clock-wide pulse train on A walks through QA..QH, so the LEDs show a bar of three lit LEDs marching along the row. B is tied high so A alone gates the input.",
+    "file": "counters-and-registers/shift-register-74hc164.bsc"
+  },
+  {
+    "category": "Counters and registers",
+    "family": "logic",
+    "slug": "shift-register-74hc165",
+    "name": "Parallel-in serial-out shift register 74HC165",
+    "description": "Eight data bits A..H (here 10110010) are loaded in parallel while SH/nLD is low, then shifted out on QH, most significant bit first, one per clock. A low pulse on SH/nLD every 12 clocks reloads the word, so the same byte is sent over and over.",
+    "file": "counters-and-registers/shift-register-74hc165.bsc"
+  },
+  {
+    "category": "Counters and registers",
+    "family": "logic",
+    "slug": "lfsr-4bit",
+    "name": "4-bit LFSR pseudo-random generator",
+    "description": "A linear-feedback shift register: four flip-flops shift right and XNOR(Q3, Q2) is fed back into the first. It steps through 15 different states in a fixed pseudo-random order before repeating, a cheap noise or code generator. XNOR feedback makes the all-zero state legal, so it starts from reset.",
+    "file": "counters-and-registers/lfsr-4bit.bsc"
+  },
+  {
+    "category": "Counters and registers",
+    "family": "logic",
+    "slug": "lfsr-8bit-74hc164",
+    "name": "8-bit maximal-length LFSR noise source",
+    "description": "A 74HC164 shift register with XNOR feedback from taps 8, 6, 5 and 4 (polynomial x^8 + x^6 + x^5 + x^4 + 1) cycles through all 255 non-lock-up states before repeating. The serial output QH is a pseudo-random bit stream with a flat spectrum, the digital noise source used in test equipment and spread-spectrum links.",
+    "file": "counters-and-registers/lfsr-8bit-74hc164.bsc"
+  },
+  {
+    "category": "Counters and registers",
+    "family": "logic",
+    "slug": "counter-4040-divider-chain",
+    "name": "12-stage ripple counter CD4040 divider chain",
+    "description": "The CD4040 divides its clock by 2 at Q1, by 4 at Q2, up to 4096 at Q12. A 4 kHz clock gives 2 kHz, 1 kHz, 500 Hz, 250 Hz ... on the successive outputs; the LEDs on Q4 to Q7 blink at the slower rates. Reset (RST) is held low.",
+    "file": "counters-and-registers/counter-4040-divider-chain.bsc"
+  },
+  {
+    "category": "Counters and registers",
+    "family": "logic",
+    "slug": "shift-register-74hc595-leds",
+    "name": "8-LED display driver with 74HC595",
+    "description": "A 74HC595 shifts serial data in on SRCLK and copies it to the output latch on RCLK, so the LEDs only update once per byte and never show the data while it is shifting. SER carries one 1 in every four bits; RCLK strobes every eight clocks.",
+    "file": "counters-and-registers/shift-register-74hc595-leds.bsc"
+  },
+  {
+    "category": "Counters and registers",
+    "family": "logic",
+    "slug": "frequency-counter-gated",
+    "name": "Frequency counter with gate time",
+    "description": "A gate pulse G of 1 ms lets the unknown signal reach the 74HC161 counter, which is cleared just before each window. When G falls, an octal register captures the count: Q1..Q4 hold the number of SIG edges that arrived in the window (7.4 kHz gives 7 or 8 counts), the principle of every frequency counter.",
+    "file": "counters-and-registers/frequency-counter-gated.bsc"
+  },
+  {
+    "category": "Counters and registers",
+    "family": "logic",
+    "slug": "clock-divider-chain-74hc74",
+    "name": "Clock divider chain from two 74HC74",
+    "description": "Four D flip-flops (two 74HC74 packages) each wired as divide-by-two give f/2, f/4, f/8 and f/16 from a 16 kHz clock. LEDs on every stage and probes for the logic analyzer show the frequencies halving along the chain.",
+    "file": "counters-and-registers/clock-divider-chain-74hc74.bsc"
+  },
+  {
+    "category": "Counters and registers",
+    "family": "logic",
+    "slug": "digital-pwm-generator-counter",
+    "name": "Digital PWM generator from a counter",
+    "description": "A free-running 4-bit counter sets an SR latch when it wraps to 0 and a four-XNOR equality detector resets it when the count reaches the duty value N = 5. The output PWM is therefore high for 5 of every 16 clocks (31 % duty). Change the tie-offs on N for another duty cycle.",
+    "file": "counters-and-registers/digital-pwm-generator-counter.bsc"
+  },
+  {
+    "category": "Counters and registers",
+    "family": "logic",
+    "slug": "serial-adder",
+    "name": "Serial adder",
+    "description": "One full adder and a carry flip-flop add two numbers a bit at a time, least significant bit first. A = 0101 (5) and B = 0011 (3) arrive as serial streams, the sum bits shift into a 74HC164 register and after four clocks it holds 1000 (8). The carry flip-flop remembers the carry between bit times.",
+    "file": "counters-and-registers/serial-adder.bsc"
+  },
+  {
+    "category": "Counters and registers",
+    "family": "logic",
+    "slug": "shift-register-delay-line",
+    "name": "Shift register as an 8-clock delay line",
+    "description": "A 74HC164 delays a serial bit stream by one clock per stage: the QH output is the input pattern 8 clocks later. A short pulse pattern IN appears again on QH after exactly 8 clock periods, a digital delay line used for timing alignment and echo effects.",
+    "file": "counters-and-registers/shift-register-delay-line.bsc"
+  },
+  {
+    "category": "Counters and registers",
+    "family": "logic",
+    "slug": "digital-stopwatch-seconds",
+    "name": "Two-digit counter 00 to 59 on 7-segment displays",
+    "description": "Two cascaded 74HC161 counters: the units digit counts 0 to 9 (reset on 10), its carry clocks the tens digit that counts 0 to 5 (reset on 6), so the display runs 00 to 59 like the seconds of a clock. Two CD4511 decoders drive the two seven-segment digits. (Run at 1 kHz here, so 60 counts take 60 ms.)",
+    "file": "counters-and-registers/digital-stopwatch-seconds.bsc"
   }
 ]

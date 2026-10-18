@@ -43,12 +43,12 @@ Object.assign(FAMILY, { 'Combinational logic': 'logic', 'Latches and flip-flops'
   'State machines': 'logic', 'Logic families': 'logic', 'Data converters': 'mixed', 'PLL and clocking': 'mixed',
   'Control systems': 'mcu', 'Motors': 'motors', 'LED drivers': 'displays', 'Hobby circuits': 'timing' });
 const all = [];
+let genErrors = 0;
 const define = (meta, fn) => {
   const ac = meta.ac || AC[meta.slug];
   if (ac && !meta.sim.ac) meta.sim = { ...meta.sim, ac: { source: ac[0], fStart: ac[1], fStop: ac[2], ppd: 20 } };
   const c = new Circuit(meta);
-  fn(c);
-  all.push(c);
+  try { fn(c); all.push(c); } catch (e) { console.log(`${meta.slug}: BUILD ERROR: ${e.message.replace(/^.*?: layout: /, 'layout: ')}`); genErrors++; }
 };
 for (const f of readdirSync(src).filter(n => n.endsWith('.mjs') && !n.startsWith('_')).sort()) {
   const mod = await import(pathToFileURL(join(src, f)).href);
@@ -93,4 +93,4 @@ for (const n of readdirSync(join(root, 'examples'))) {
 const counts = {};
 for (const e of index) counts[e.category] = (counts[e.category] || 0) + 1;
 console.log(`${index.length} examples (${bad} with errors):`, counts);
-process.exit(bad ? 1 : 0);
+process.exit(bad || genErrors ? 1 : 0);

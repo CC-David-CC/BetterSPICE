@@ -1,0 +1,53 @@
+{
+  "bsc": 1,
+  "name": "Gated D latch from NAND gates",
+  "category": "Latches and flip-flops",
+  "description": "While EN is high the latch is transparent and Q follows D; when EN goes low it holds the last value, however D wiggles. Four NAND gates and an inverter: the first pair steers D into the cross-coupled output pair.",
+  "sim": {"dt":0.000002,"speed":0.0005,"vRange":5,"simulate":{"stop":0.006,"maxStep":0.000004}},
+  "parts": [
+    {"id":"VD","type":"vsquare","pins":[[3,4],[3,8]],"p":{"vlo":0,"vhi":5,"freq":1700}},
+    {"id":"VE","type":"vsquare","pins":[[9,4],[9,8]],"p":{"vlo":0,"vhi":5,"freq":500,"duty":0.3}},
+    {"id":"NI","type":"gate","variant":"inv","pins":[[19,12],[25,12]]},
+    {"id":"N1","type":"gate","variant":"nand2","pins":[[31,17],[31,19],[37,18]]},
+    {"id":"N2","type":"gate","variant":"nand2","pins":[[31,23],[31,25],[37,24]]},
+    {"id":"N3","type":"gate","variant":"nand2","pins":[[45,17],[45,19],[51,18]],"p":{"tpd":8e-9}},
+    {"id":"N4","type":"gate","variant":"nand2","pins":[[45,23],[45,25],[51,24]],"p":{"tpd":1.2e-8}},
+    {"id":"RD1","type":"res","pins":[[54,18],[57,18]],"p":{"r":330}},
+    {"id":"D1","type":"led","pins":[[57,18],[61,18]],"p":{"color":"green"}},
+    {"id":"RD2","type":"res","pins":[[54,24],[57,24]],"p":{"r":330}},
+    {"id":"D2","type":"led","pins":[[57,24],[61,24]],"p":{"color":"red"}},
+    {"id":"GND1","type":"gnd","pins":[[3,9]]},
+    {"id":"GND2","type":"gnd","pins":[[9,9]]},
+    {"id":"GND3","type":"gnd","pins":[[62,19]]},
+    {"id":"GND4","type":"gnd","pins":[[62,25]]}
+  ],
+  "wires": [
+    [37,18,45,18], [45,17,45,18], [37,24,45,24], [45,23,45,24], [3,2,3,4], [17,12,19,12],
+    [29,17,31,17], [3,8,3,9], [9,8,9,9], [61,18,62,18], [62,18,62,19], [61,24,62,24],
+    [62,24,62,25], [9,2,9,4], [29,19,31,19], [29,25,31,25], [25,12,27,12], [29,23,31,23],
+    [43,19,45,19], [51,24,52,24], [52,24,53,24], [53,24,54,24], [51,18,52,18], [52,18,53,18],
+    [43,25,45,25], [53,18,54,18]
+  ],
+  "labels": [
+    {"name":"D","at":[3,2]},
+    {"name":"D","at":[17,12]},
+    {"name":"D","at":[29,17]},
+    {"name":"EN","at":[9,2]},
+    {"name":"EN","at":[29,19]},
+    {"name":"EN","at":[29,25]},
+    {"name":"ND","at":[27,12]},
+    {"name":"ND","at":[29,23]},
+    {"name":"QN","at":[43,19]},
+    {"name":"QN","at":[53,24]},
+    {"name":"QN","at":[52,24]},
+    {"name":"Q","at":[53,18]},
+    {"name":"Q","at":[43,25]},
+    {"name":"Q","at":[52,18]}
+  ],
+  "probes": [
+    {"label":"D","kind":"v","at":[3,2]},
+    {"label":"EN","kind":"v","at":[9,2]},
+    {"label":"Q","kind":"v","at":[53,18]},
+    {"label":"QN","kind":"v","at":[43,19]}
+  ]
+}

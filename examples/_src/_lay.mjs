@@ -90,7 +90,7 @@ export class Lay {
     // outward direction of every pin
     const bodies = c.parts.map(p => ({ p, b: bodyOf(p) })).filter(x => x.b);
     const rects = [], segsBody = [];
-    for (const { p, b } of bodies) { if (b.rect) rects.push(b.rect); else if (b.seg) segsBody.push(b.seg); }
+    for (const { p, b } of bodies) { if (b.rect) rects.push(b.rect); else if (b.seg) segsBody.push({ seg: b.seg, part: p }); }
     for (const q of this.pins) {
       const g = DEVICES[q.part.type];
       const body = bodies.find(x => x.p === q.part)?.b;
@@ -152,7 +152,17 @@ export class Lay {
         const a = path[i], b = path[i + 1];
         if (a[0] === b[0] && a[1] === b[1]) return false;
         if (inRect(a, b)) return false;
-        for (const s of segsBody) if (segHitsSeg(a, b, s[0], s[1])) return false;
+        for (const { seg: s, part } of segsBody) {
+          if (!segHitsSeg(a, b, s[0], s[1])) continue;
+          // the body of a part the net ends on may touch the path at that part's own pin, nowhere else
+          const own = part === qa.part ? qa.pt : part === qb.part ? qb.pt : null;
+          if (own) {
+            const ha = a[1] === b[1], hs = s[0][1] === s[1][1];
+            if (ha === hs) { const ov = ha ? Math.min(Math.max(a[0], b[0]), Math.max(s[0][0], s[1][0])) - Math.max(Math.min(a[0], b[0]), Math.min(s[0][0], s[1][0])) : Math.min(Math.max(a[1], b[1]), Math.max(s[0][1], s[1][1])) - Math.max(Math.min(a[1], b[1]), Math.min(s[0][1], s[1][1])); if (ov <= 0) continue; }
+            else { const ix = ha ? s[0][0] : a[0], iy = ha ? a[1] : s[0][1]; if (ix === own[0] && iy === own[1]) continue; }
+          }
+          return false;
+        }
         for (const d of drawn) if (segHitsSeg(a, b, d[0], d[1])) return false;
         // points along the segment (excluding own endpoints) must not be foreign pins / stub cells
         const n = Math.abs(b[0] - a[0]) + Math.abs(b[1] - a[1]);
@@ -249,7 +259,7 @@ Lay.prototype.checkOverlap = function (bodies) {
   // pin stubs (to the label) must not run into another part's body
   for (const q of this.pins) {
     if (q.net === null || q.net === undefined) continue;
-    const e = [q.pt[0] + q.dir[0] * this.stubLen, q.pt[1] + q.dir[1] * this.stubLen];
+    const sl = GND.has(q.net) ? 1 : this.stubLen, e = [q.pt[0] + q.dir[0] * sl, q.pt[1] + q.dir[1] * sl];
     for (const { p, b } of bodies) {
       if (p === q.part) continue;
       const r = box(b);

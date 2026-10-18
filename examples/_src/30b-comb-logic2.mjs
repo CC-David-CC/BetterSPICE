@@ -164,9 +164,9 @@ export default function (def0) {
     L.gate('N0', 'inv', [58, 14], ['S0', 'NS0']);
     L.gate('N1', 'inv', [58, 19], ['S1', 'NS1']);
     const sel = [['RA', 'NS1', 'NS0'], ['RO', 'NS1', 'S0'], ['RX', 'S1', 'NS0'], ['RS', 'S1', 'S0']];
-    sel.forEach((s, i) => L.gate('M' + i, 'and3', [72, 14 + i * 7], [...s, 'Z' + i]));
-    L.gate('OF', 'or4', [86, 24], ['Z0', 'Z1', 'Z2', 'Z3', 'F']);
-    L.ledh('DF', 92, 24, 'F', 'green'); L.ledh('DC', 56, 36, 'COUT', 'red');
+    sel.forEach((s, i) => L.gate('M' + i, 'and3', [78, 14 + i * 7], [...s, 'Z' + i]));
+    L.gate('OF', 'or4', [92, 24], ['Z0', 'Z1', 'Z2', 'Z3', 'F']);
+    L.ledh('DF', 98, 24, 'F', 'green'); L.ledh('DC', 56, 36, 'COUT', 'red');
     ['A', 'B', 'CIN', 'S0', 'S1', 'F', 'COUT'].forEach(k => L.probe(k, k));
   });
 

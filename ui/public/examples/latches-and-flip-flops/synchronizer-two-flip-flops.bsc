@@ -1,0 +1,40 @@
+{
+  "bsc": 1,
+  "name": "Two-flip-flop synchroniser",
+  "category": "Latches and flip-flops",
+  "description": "An asynchronous input changes at arbitrary moments relative to the clock. Two flip-flops in series give the first one a full clock period to settle if it goes metastable, so the second output SYNC changes only on a clock edge, one to two cycles after ASYNC.",
+  "sim": {"dt":0.000002,"speed":0.001,"vRange":5,"simulate":{"stop":0.01,"maxStep":0.000004}},
+  "parts": [
+    {"id":"VA","type":"vsquare","pins":[[3,4],[3,8]],"p":{"vlo":0,"vhi":5,"freq":270,"duty":0.37}},
+    {"id":"VC","type":"vsquare","pins":[[9,4],[9,8]],"p":{"vlo":0,"vhi":5,"freq":1000}},
+    {"id":"F1","type":"dff","pins":[[23,15],[23,17],[29,15],[29,17]]},
+    {"id":"F2","type":"dff","pins":[[39,15],[39,17],[45,15],[45,17]]},
+    {"id":"RD1","type":"res","pins":[[48,15],[51,15]],"p":{"r":330}},
+    {"id":"D1","type":"led","pins":[[51,15],[55,15]],"p":{"color":"green"}},
+    {"id":"GND1","type":"gnd","pins":[[3,9]]},
+    {"id":"GND2","type":"gnd","pins":[[9,9]]},
+    {"id":"GND3","type":"gnd","pins":[[56,16]]}
+  ],
+  "wires": [
+    [29,15,39,15], [45,15,48,15], [3,2,3,4], [21,15,23,15], [3,8,3,9], [9,8,9,9],
+    [55,15,56,15], [56,15,56,16], [9,2,9,4], [21,17,23,17], [37,17,39,17], [29,17,31,17],
+    [45,17,47,17]
+  ],
+  "labels": [
+    {"name":"S1","at":[29,15]},
+    {"name":"SYNC","at":[45,15]},
+    {"name":"ASYNC","at":[3,2]},
+    {"name":"ASYNC","at":[21,15]},
+    {"name":"CLK","at":[9,2]},
+    {"name":"CLK","at":[21,17]},
+    {"name":"CLK","at":[37,17]},
+    {"name":"NC_F1_qn","at":[31,17]},
+    {"name":"NC_F2_qn","at":[47,17]}
+  ],
+  "probes": [
+    {"label":"ASYNC","kind":"v","at":[3,2]},
+    {"label":"CLK","kind":"v","at":[9,2]},
+    {"label":"S1","kind":"v","at":[29,15]},
+    {"label":"SYNC","kind":"v","at":[45,15]}
+  ]
+}

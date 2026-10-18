@@ -1,0 +1,38 @@
+{
+  "bsc": 1,
+  "name": "T flip-flop with enable",
+  "category": "Latches and flip-flops",
+  "description": "An XOR gate feeds Q back to D: while T is high the flip-flop toggles on every clock edge (a divide-by-two), while T is low it holds. T is a slow square wave so you see bursts of toggling separated by held states.",
+  "sim": {"dt":0.000002,"speed":0.001,"vRange":5,"simulate":{"stop":0.008,"maxStep":0.000004}},
+  "parts": [
+    {"id":"VT","type":"vsquare","pins":[[3,4],[3,8]],"p":{"vlo":0,"vhi":5,"freq":125,"duty":0.6}},
+    {"id":"VC","type":"vsquare","pins":[[9,4],[9,8]],"p":{"vlo":0,"vhi":5,"freq":2000}},
+    {"id":"X1","type":"gate","variant":"xor2","pins":[[21,13],[21,15],[27,14]]},
+    {"id":"FF","type":"dff","pins":[[35,13],[35,15],[41,13],[41,15]]},
+    {"id":"RD1","type":"res","pins":[[44,13],[47,13]],"p":{"r":330}},
+    {"id":"D1","type":"led","pins":[[47,13],[51,13]],"p":{"color":"green"}},
+    {"id":"GND1","type":"gnd","pins":[[3,9]]},
+    {"id":"GND2","type":"gnd","pins":[[9,9]]},
+    {"id":"GND3","type":"gnd","pins":[[52,14]]}
+  ],
+  "wires": [
+    [27,14,35,14], [35,13,35,14], [3,2,3,4], [19,15,21,15], [3,8,3,9], [9,8,9,9],
+    [51,13,52,13], [52,13,52,14], [9,2,9,4], [33,15,35,15], [19,13,21,13], [41,13,42,13],
+    [42,13,43,13], [43,13,44,13], [41,15,43,15]
+  ],
+  "labels": [
+    {"name":"T","at":[3,2]},
+    {"name":"T","at":[19,15]},
+    {"name":"CLK","at":[9,2]},
+    {"name":"CLK","at":[33,15]},
+    {"name":"Q","at":[19,13]},
+    {"name":"Q","at":[43,13]},
+    {"name":"Q","at":[42,13]},
+    {"name":"QN","at":[43,15]}
+  ],
+  "probes": [
+    {"label":"T","kind":"v","at":[3,2]},
+    {"label":"CLK","kind":"v","at":[9,2]},
+    {"label":"Q","kind":"v","at":[19,13]}
+  ]
+}
