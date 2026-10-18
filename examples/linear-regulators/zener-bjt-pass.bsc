@@ -1,0 +1,30 @@
+{
+  "bsc": 1,
+  "name": "Zener reference with BJT pass transistor",
+  "category": "Linear regulators",
+  "description": "DZ holds Q1’s base at 5.6 V; the emitter follows one V_BE lower, so the 100 mA load sees about 5 V while the input ripples between 11 and 13 V. The zener only carries the base current, not the load current.",
+  "sim": {"dt":0.00001,"speed":0.02,"vRange":13,"simulate":{"stop":0.1,"maxStep":0.00002}},
+  "parts": [
+    {"id":"V1","type":"vsin","pins":[[2,6],[2,10]],"p":{"amp":1,"freq":100,"offset":12}},
+    {"id":"R1","type":"res","pins":[[8,2],[8,6]],"p":{"r":680}},
+    {"id":"DZ","type":"diode","variant":"zener","pins":[[8,10],[8,6]],"p":{"is":1e-14,"n":1.5,"rs":8,"bv":5.6,"ibv":0.005}},
+    {"id":"Q1","type":"npn","pins":[[14,4],[11,6],[14,8]],"p":{"is":6.734e-15,"bf":150,"br":0.7371,"vaf":74,"cje":4.5e-12,"cjc":3.6e-12}},
+    {"id":"C1","type":"cap","pins":[[18,9],[18,13]],"p":{"c":0.00001}},
+    {"id":"RL","type":"res","pins":[[22,9],[22,13]],"p":{"r":50}},
+    {"id":"GND1","type":"gnd","pins":[[12,14]]}
+  ],
+  "wires": [
+    [2,2,2,6], [2,10,2,14], [2,2,8,2], [8,2,14,2], [8,10,8,14], [8,6,11,6],
+    [14,2,14,4], [14,8,18,8], [18,8,22,8], [18,8,18,9], [18,13,18,14], [22,8,22,9],
+    [22,13,22,14], [2,14,8,14], [8,14,12,14], [12,14,18,14], [18,14,22,14]
+  ],
+  "labels": [
+    {"name":"VOUT","at":[22,8]}
+  ],
+  "probes": [
+    {"label":"V in","kind":"v","at":[2,2]},
+    {"label":"V base","kind":"v","at":[8,6]},
+    {"label":"V out","kind":"v","at":[22,8]},
+    {"label":"I zener","kind":"i","part":"DZ"}
+  ]
+}

@@ -1,0 +1,27 @@
+{
+  "bsc": 1,
+  "name": "Half-wave rectifier with reservoir cap",
+  "category": "Diode circuits",
+  "description": "D1 conducts only on the positive peaks and tops up C1; between peaks RL drains it, giving a 50 Hz sawtooth ripple of about I/(f·C) ≈ 2.7 V. Watch the short, tall diode current pulses.",
+  "sim": {"dt":0.00001,"speed":0.02,"vRange":15,"simulate":{"stop":0.2,"maxStep":0.00002}},
+  "parts": [
+    {"id":"V1","type":"vsin","pins":[[4,4],[4,8]],"p":{"amp":15,"freq":50}},
+    {"id":"D1","type":"diode","variant":"rectifier","pins":[[7,2],[11,2]],"p":{"is":7e-9,"n":1.98,"rs":0.042,"bv":1000,"cj0":2.6e-11}},
+    {"id":"C1","type":"cap","pins":[[14,4],[14,8]],"p":{"c":0.0001}},
+    {"id":"RL","type":"res","pins":[[20,4],[20,8]],"p":{"r":1000}},
+    {"id":"GND1","type":"gnd","pins":[[9,10]]}
+  ],
+  "wires": [
+    [4,10,9,10], [9,10,14,10], [14,10,20,10], [4,2,4,4], [4,8,4,10], [4,2,6,2],
+    [6,2,7,2], [11,2,12,2], [12,2,14,2], [14,2,20,2], [14,2,14,4], [14,8,14,10],
+    [20,2,20,4], [20,8,20,10]
+  ],
+  "labels": [
+    {"name":"VOUT","at":[20,2]}
+  ],
+  "probes": [
+    {"label":"V in","kind":"v","at":[4,2]},
+    {"label":"V out","kind":"v","at":[20,2]},
+    {"label":"I D1","kind":"i","part":"D1"}
+  ]
+}

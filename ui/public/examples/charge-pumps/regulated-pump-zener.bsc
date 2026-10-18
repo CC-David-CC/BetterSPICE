@@ -1,0 +1,35 @@
+{
+  "bsc": 1,
+  "name": "Charge-pump doubler with zener regulation",
+  "category": "Charge pumps",
+  "description": "The doubler makes about 9 V with clock-rate ripple; R1 and the 6.2 V zener D3 clean it into a steady 6.2 V rail. Compare the ripple on V pump and V reg.",
+  "sim": {"dt":2e-8,"speed":0.0002,"vRange":10,"simulate":{"stop":0.003,"maxStep":5e-8}},
+  "parts": [
+    {"id":"V1","type":"vdc","pins":[[2,4],[2,8]],"p":{"v":5}},
+    {"id":"D1","type":"diode","variant":"schottky","pins":[[5,2],[9,2]],"p":{"is":0.00001,"n":1.1,"rs":0.05,"bv":40,"cj0":1.1e-10}},
+    {"id":"D2","type":"diode","variant":"schottky","pins":[[11,2],[15,2]],"p":{"is":0.00001,"n":1.1,"rs":0.05,"bv":40,"cj0":1.1e-10}},
+    {"id":"C1","type":"cap","pins":[[10,2],[10,6]],"p":{"c":0.000001}},
+    {"id":"V2","type":"vpulse","pins":[[10,8],[10,12]],"p":{"v1":0,"v2":5,"width":0.0000049,"period":0.00001,"rise":2e-8,"fall":2e-8}},
+    {"id":"C2","type":"cap","pins":[[16,6],[16,10]],"p":{"c":0.00001}},
+    {"id":"R1","type":"res","pins":[[19,2],[23,2]],"p":{"r":220}},
+    {"id":"D3","type":"diode","variant":"zener","pins":[[24,10],[24,6]],"p":{"is":1e-14,"n":1.5,"rs":4,"bv":6.2,"ibv":0.005}},
+    {"id":"C3","type":"cap","pins":[[27,6],[27,10]],"p":{"c":0.0000047}},
+    {"id":"RL","type":"res","pins":[[30,6],[30,10]],"p":{"r":1000}},
+    {"id":"GND1","type":"gnd","pins":[[6,14]]}
+  ],
+  "wires": [
+    [2,8,2,14], [2,2,2,4], [2,2,4,2], [4,2,5,2], [9,2,10,2], [10,2,11,2],
+    [15,2,16,2], [10,6,10,8], [10,12,10,14], [16,2,18,2], [16,2,16,6], [16,10,16,14],
+    [18,2,19,2], [23,2,24,2], [24,2,24,6], [24,10,24,14], [24,2,27,2], [27,2,30,2],
+    [27,2,27,6], [27,10,27,14], [30,2,30,6], [30,10,30,14], [2,14,6,14], [6,14,10,14],
+    [10,14,16,14], [16,14,24,14], [24,14,27,14], [27,14,30,14]
+  ],
+  "labels": [
+    {"name":"VREG","at":[30,2]}
+  ],
+  "probes": [
+    {"label":"V pump","kind":"v","at":[16,2]},
+    {"label":"V reg","kind":"v","at":[30,2]},
+    {"label":"I zener","kind":"i","part":"D3"}
+  ]
+}

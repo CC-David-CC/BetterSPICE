@@ -1,0 +1,27 @@
+{
+  "bsc": 1,
+  "name": "Integrator: square in, triangle out",
+  "category": "Op-amp circuits",
+  "description": "The capacitor current equals V in / RIN, so the output ramps at −V in/(RIN·C1): a ±1 V, 1 kHz square becomes a 5 V peak-to-peak triangle. RP (1 MΩ) stops the output drifting into the rail from tiny offsets.",
+  "sim": {"dt":0.000001,"speed":0.002,"vRange":4,"simulate":{"stop":0.01,"maxStep":0.000001}},
+  "parts": [
+    {"id":"V1","type":"vpulse","pins":[[2,8],[2,12]],"p":{"v1":-1,"v2":1,"width":0.0005,"period":0.001,"rise":0.000001,"fall":0.000001}},
+    {"id":"RIN","type":"res","pins":[[5,7],[9,7]],"p":{"r":10000}},
+    {"id":"U1","type":"opamp","variant":"3pin","pins":[[14,9],[14,7],[20,8]],"p":{"gain":200000,"gbw":3000000,"slew":13000000,"rail":1.5,"rout":50}},
+    {"id":"C1","type":"cap","pins":[[14,4],[18,4]],"p":{"c":1e-8}},
+    {"id":"RP","type":"res","pins":[[14,1],[18,1]],"p":{"r":1000000}},
+    {"id":"GND1","type":"gnd","pins":[[8,13]]}
+  ],
+  "wires": [
+    [2,7,2,8], [2,12,2,13], [2,7,5,7], [9,7,12,7], [12,7,14,7], [12,4,12,7],
+    [12,1,12,4], [12,4,14,4], [18,4,20,4], [12,1,14,1], [18,1,20,1], [20,1,20,4],
+    [20,4,20,8], [20,8,24,8], [14,9,14,13], [2,13,8,13], [8,13,14,13]
+  ],
+  "labels": [
+    {"name":"VOUT","at":[24,8]}
+  ],
+  "probes": [
+    {"label":"V in","kind":"v","at":[2,7]},
+    {"label":"V out","kind":"v","at":[24,8]}
+  ]
+}

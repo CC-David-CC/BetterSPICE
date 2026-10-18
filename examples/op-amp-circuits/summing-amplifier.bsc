@@ -1,0 +1,32 @@
+{
+  "bsc": 1,
+  "name": "Inverting summing amplifier",
+  "category": "Op-amp circuits",
+  "description": "Three inputs (a 1 kHz sine, a 200 Hz square and 0.5 V DC) meet at the virtual ground; with all resistors 10 kΩ the output is −(V1 + V2 + V3). Change one input resistor to weight that input.",
+  "sim": {"dt":0.000001,"speed":0.005,"vRange":4,"simulate":{"stop":0.02,"maxStep":0.000001}},
+  "parts": [
+    {"id":"V1","type":"vsin","pins":[[2,4],[2,8]],"p":{"amp":1,"freq":1000}},
+    {"id":"V2","type":"vpulse","pins":[[6,6],[6,10]],"p":{"v1":0,"v2":1,"width":0.0025,"period":0.005,"rise":0.000001,"fall":0.000001}},
+    {"id":"V3","type":"vdc","pins":[[10,8],[10,12]],"p":{"v":0.5}},
+    {"id":"R1","type":"res","pins":[[7,4],[11,4]],"p":{"r":10000}},
+    {"id":"R2","type":"res","pins":[[9,6],[13,6]],"p":{"r":10000}},
+    {"id":"R3","type":"res","pins":[[11,8],[15,8]],"p":{"r":10000}},
+    {"id":"U1","type":"opamp","variant":"3pin","pins":[[18,8],[18,6],[24,7]],"p":{"gain":200000,"gbw":3000000,"slew":13000000,"rail":1.5,"rout":50}},
+    {"id":"RF","type":"res","pins":[[18,2],[22,2]],"p":{"r":10000}},
+    {"id":"GND1","type":"gnd","pins":[[14,14]]}
+  ],
+  "wires": [
+    [2,4,7,4], [11,4,16,4], [6,6,9,6], [13,6,16,6], [10,8,11,8], [15,8,16,8],
+    [16,4,16,6], [16,6,16,8], [16,6,18,6], [18,8,18,14], [16,2,16,4], [16,2,18,2],
+    [22,2,24,2], [24,2,24,7], [24,7,26,7], [2,8,2,14], [6,10,6,14], [10,12,10,14],
+    [2,14,6,14], [6,14,10,14], [10,14,14,14], [14,14,18,14]
+  ],
+  "labels": [
+    {"name":"VOUT","at":[26,7]}
+  ],
+  "probes": [
+    {"label":"V1","kind":"v","at":[2,4]},
+    {"label":"V2","kind":"v","at":[6,6]},
+    {"label":"V out","kind":"v","at":[26,7]}
+  ]
+}

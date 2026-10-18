@@ -1,0 +1,46 @@
+{
+  "bsc": 1,
+  "name": "Dickson charge pump, 4 stages",
+  "category": "Charge pumps",
+  "description": "Two opposite 100 kHz clocks (PHI1, PHI2) push charge along the diode chain; each stage adds about 5 V minus a Schottky drop, so 5 V in becomes about 21 V. Watch the node voltages step up from left to right.",
+  "sim": {"dt":2e-8,"speed":0.0002,"vRange":22,"simulate":{"stop":0.002,"maxStep":5e-8}},
+  "parts": [
+    {"id":"V1","type":"vdc","pins":[[2,6],[2,10]],"p":{"v":5}},
+    {"id":"GND1","type":"gnd","pins":[[2,12]]},
+    {"id":"D1","type":"diode","variant":"schottky","pins":[[4,4],[8,4]],"p":{"is":0.00001,"n":1.1,"rs":0.05,"bv":40,"cj0":1.1e-10}},
+    {"id":"D2","type":"diode","variant":"schottky","pins":[[8,4],[12,4]],"p":{"is":0.00001,"n":1.1,"rs":0.05,"bv":40,"cj0":1.1e-10}},
+    {"id":"D3","type":"diode","variant":"schottky","pins":[[12,4],[16,4]],"p":{"is":0.00001,"n":1.1,"rs":0.05,"bv":40,"cj0":1.1e-10}},
+    {"id":"D4","type":"diode","variant":"schottky","pins":[[16,4],[20,4]],"p":{"is":0.00001,"n":1.1,"rs":0.05,"bv":40,"cj0":1.1e-10}},
+    {"id":"D5","type":"diode","variant":"schottky","pins":[[20,4],[24,4]],"p":{"is":0.00001,"n":1.1,"rs":0.05,"bv":40,"cj0":1.1e-10}},
+    {"id":"C1","type":"cap","pins":[[8,4],[8,8]],"p":{"c":1e-7}},
+    {"id":"C2","type":"cap","pins":[[12,4],[12,8]],"p":{"c":1e-7}},
+    {"id":"C3","type":"cap","pins":[[16,4],[16,8]],"p":{"c":1e-7}},
+    {"id":"C4","type":"cap","pins":[[20,4],[20,8]],"p":{"c":1e-7}},
+    {"id":"CO","type":"cap","pins":[[28,6],[28,10]],"p":{"c":0.000001}},
+    {"id":"RL","type":"res","pins":[[32,6],[32,10]],"p":{"r":100000}},
+    {"id":"GND2","type":"gnd","pins":[[30,12]]},
+    {"id":"V2","type":"vpulse","pins":[[8,14],[8,18]],"p":{"v1":0,"v2":5,"width":0.0000049,"period":0.00001,"rise":5e-8,"fall":5e-8}},
+    {"id":"V3","type":"vpulse","pins":[[16,14],[16,18]],"p":{"v1":0,"v2":5,"delay":0.000005,"width":0.0000049,"period":0.00001,"rise":5e-8,"fall":5e-8}},
+    {"id":"GND3","type":"gnd","pins":[[12,18]]}
+  ],
+  "wires": [
+    [2,10,2,12], [2,4,2,6], [2,4,4,4], [8,8,8,9], [12,8,12,9], [16,8,16,9],
+    [20,8,20,9], [24,4,28,4], [28,4,28,6], [28,10,28,12], [28,4,32,4], [32,4,32,6],
+    [32,10,32,12], [28,12,30,12], [30,12,32,12], [8,13,8,14], [16,13,16,14], [8,18,12,18],
+    [12,18,16,18]
+  ],
+  "labels": [
+    {"name":"PHI1","at":[8,9]},
+    {"name":"PHI2","at":[12,9]},
+    {"name":"PHI1","at":[16,9]},
+    {"name":"PHI2","at":[20,9]},
+    {"name":"PHI1","at":[8,13]},
+    {"name":"PHI2","at":[16,13]},
+    {"name":"VOUT","at":[32,4]}
+  ],
+  "probes": [
+    {"label":"V stage 2","kind":"v","at":[12,4]},
+    {"label":"V out","kind":"v","at":[32,4]},
+    {"label":"PHI1","kind":"v","at":[8,14]}
+  ]
+}
