@@ -79,7 +79,17 @@ export class Circuit {
   label(name, at) { this.labels.push({ name, at: [at[0], at[1]] }); return this; }
   v(label, at) { this.probes.push({ label, kind: 'v', at: [at[0], at[1]] }); return this; }
   vd(label, at, ref) { this.probes.push({ label, kind: 'vd', at: [at[0], at[1]], ref: [ref[0], ref[1]] }); return this; }
-  i(label, part, pin) { const pr = { label, kind: 'i', part }; if (pin) pr.pin = pin; this.probes.push(pr); return this; }
+  /** Current probe into `part`; `pin` (name or index) picks the pin for multi-pin parts (stored as the pin index). */
+  i(label, part, pin) {
+    const pr = { label, kind: 'i', part };
+    if (pin !== undefined) {
+      const names = pinNames(this.byId.get(part)) || [];
+      pr.pin = typeof pin === 'number' ? pin : names.indexOf(pin);
+      if (pr.pin < 0) throw new Error(`${this.meta.slug}: probe ${label}: ${part} has no pin ${pin}`);
+    }
+    this.probes.push(pr);
+    return this;
+  }
 
   build() {
     // split wires at significant points lying on their interior

@@ -12,7 +12,16 @@ const root = join(dirname(fileURLToPath(import.meta.url)), '..', '..');
 const src = join(root, 'examples/_src');
 export const CATEGORY_ORDER = ['Basics', 'Filters', 'Diode circuits', 'Charge pumps', 'Switching converters', 'Linear regulators',
   'Op-amp circuits', 'Oscillators', 'Transistor amplifiers', 'Power and drives', 'Digital and mixed', 'Digital control', 'Sensors',
-  'Transmission lines', 'Batteries and charging'];
+  'Transmission lines', 'Batteries and charging', 'Electromechanical', 'Mixed-signal', 'Power management', 'Protection',
+  'Interface', 'Timing', 'Displays'];
+// docs/CATEGORIES.md family id of every example category (index.json "family")
+export const FAMILY = {
+  'Basics': 'passives', 'Filters': 'analog', 'Diode circuits': 'diodes', 'Charge pumps': 'power', 'Switching converters': 'power',
+  'Linear regulators': 'power', 'Op-amp circuits': 'analog', 'Oscillators': 'timing', 'Transistor amplifiers': 'transistors',
+  'Power and drives': 'motors', 'Digital and mixed': 'logic', 'Digital control': 'mcu', 'Sensors': 'sensors',
+  'Transmission lines': 'rf', 'Batteries and charging': 'power', 'Electromechanical': 'electromech', 'Mixed-signal': 'mixed',
+  'Power management': 'power', 'Protection': 'protection', 'Interface': 'interface', 'Timing': 'timing', 'Displays': 'displays',
+};
 
 const all = [];
 const define = (meta, fn) => {
@@ -46,7 +55,7 @@ for (const c of all) {
   mkdirSync(join(root, 'examples', dir), { recursive: true });
   const file = `${dir}/${m.slug}.bsc`;
   writeFileSync(join(root, 'examples', file), dumpBsc(doc));
-  index.push({ category: m.category, slug: m.slug, name: m.name, description: m.description, file });
+  index.push({ category: m.category, family: FAMILY[m.category], slug: m.slug, name: m.name, description: m.description, file });
 }
 index.sort((a, b) => CATEGORY_ORDER.indexOf(a.category) - CATEGORY_ORDER.indexOf(b.category));
 writeFileSync(join(root, 'examples/index.json'), JSON.stringify(index, null, 2) + '\n');
