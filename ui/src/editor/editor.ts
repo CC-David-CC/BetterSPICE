@@ -7,6 +7,7 @@ import { eng, TS } from '../engine/format';
 import { buildTopology, type Topology } from '../engine/topology';
 import * as C from '../state/circuit';
 import * as S from '../state/sim';
+import { openFile, saveFile } from './file';
 import { applyOp, wireId, labelId, isWireId, parseWireId } from './docops';
 import { CanvasPen, CATALOG, drawSymbol, ledRgb, placePins, type CanvasTheme } from './symbols/index';
 import { buildGeometry, partGeom, distSeg, G, LABEL_LINE, type Geometry, type PartGeom, type Rect } from './geometry';
@@ -850,6 +851,8 @@ export class Editor {
       if (k === 'x') { C.cutSelection(); return handled(); }
       if (k === 'v') { C.paste(this.mouse ? this.snap(this.mouse[0], this.mouse[1]) : undefined); return handled(); }
       if (k === 'd') { C.duplicateSelection(); return handled(); }
+      if (k === 's') { saveFile(e.shiftKey); return handled(); }
+      if (k === 'o') { openFile(); return handled(); }
       if (k === 'r') { C.rotateSelection('user', e.shiftKey ? -1 : 1); return handled(); }
       if (k === 'e') { C.mirrorSelection(); return handled(); }
       if (k === 'a') {
