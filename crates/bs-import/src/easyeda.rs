@@ -218,6 +218,7 @@ pub fn to_ir(p: &Project, file: &str, format: &str, which: Option<usize>) -> Res
     // one IR sheet; pages side by side (EasyEDA net names join across pages)
     ir.sheets.push(SheetInst { path: "/".into(), file: file.into(), name: sch_name.clone(), parent: None, bbox: None });
     let mut x_off: i64 = 0;
+    let mut short_k = 0;
     for (page_name, text) in pages {
         let ls = lines(text);
         // group by parent
@@ -321,7 +322,11 @@ pub fn to_ir(p: &Project, file: &str, format: &str, which: Option<usize>) -> Res
             let resolved: BTreeMap<String, String> = fields.iter().map(|(k, v)| (k.clone(), resolve(v, &fields))).collect();
             let fields = resolved;
             let unit = sym.units.get(&unit_name).copied().unwrap_or(1);
-            let reference = fields.get("Designator").cloned().unwrap_or_default();
+            let mut reference = fields.get("Designator").cloned().unwrap_or_default();
+            if sym.stype == 22 && reference.is_empty() {
+                short_k += 1;
+                reference = format!("SH{short_k}");
+            }
             let mut pins = Vec::new();
             let mut lib_pins = Vec::new();
             for ep in &sym.pins {
