@@ -354,3 +354,40 @@ fn chgctl_cccv_phases() {
         assert!(close(i, want, 0.03), "{vb}: {i} (bat {})", v(&op, "bat"));
     }
 }
+
+fn ripple_buck(variant: &str, params: &str) -> Waves {
+    tran(
+        &[
+            ("V1", "vdc", &["in", "0"], r#"{"v":12}"#),
+            ("U1", "pwmctl", &["in", "0", "fb", "comp", "0", "gate", "", "", ""], params),
+            ("S1", "vswitch", &["in", "sw", "gate", "0"], r#"{"ron":0.05,"roff":1e7,"von":6,"voff":5}"#),
+            ("D1", "diode", &["0", "sw"], r#"{"is":1e-8,"n":1.2}"#),
+            ("L1", "ind", &["sw", "out"], r#"{"l":22e-6}"#),
+            ("C1", "cap", &["out", "esr"], r#"{"c":22e-6}"#),
+            ("RE", "res", &["esr", "0"], r#"{"r":0.05}"#),
+            ("RL", "res", &["out", "0"], r#"{"r":5}"#),
+            ("R1", "res", &["out", "fb"], r#"{"r":52500}"#),
+            ("R2", "res", &["fb", "0"], r#"{"r":10000}"#),
+        ],
+        &[("U1", variant)],
+        3e-3,
+        1e-6,
+    )
+}
+
+/// Ripple-based control: hysteretic (FB window 10 mV) and constant on-time (1 us, valley at
+/// vref) bucks regulate 12 V -> 5 V on the ESR ripple of the output capacitor.
+#[test]
+fn pwmctl_hyst_and_cot_bucks() {
+    let w = ripple_buck("hyst", r#"{"vref":0.8,"vhys":0.01,"ss_time":5e-4}"#);
+    let vo = avg_between(&w, "V(out)", 2.5e-3, 3e-3);
+    assert!(close(vo, 5.0, 2e-2), "hyst {vo}");
+    let n = rising_crossings(&w, "V(gate)", 6.0).iter().filter(|&&t| t > 2.5e-3).count();
+    assert!(n > 20, "hyst {n} pulses");
+    let w = ripple_buck("cot", r#"{"vref":0.8,"ton":1e-6,"ss_time":5e-4}"#);
+    let vo = avg_between(&w, "V(out)", 2.5e-3, 3e-3);
+    assert!(close(vo, 5.0, 2e-2), "cot {vo}");
+    // f = D / ton = (5 + Vd) / 12 / 1 us ~ 450 kHz
+    let n = rising_crossings(&w, "V(gate)", 6.0).iter().filter(|&&t| t > 2.5e-3).count() as f64 / 0.5e-3;
+    assert!(n > 3e5 && n < 6e5, "cot {n} Hz");
+}
