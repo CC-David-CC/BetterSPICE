@@ -86,7 +86,7 @@ export function registerCoreCommands() {
     { id: 'place.cap', label: 'Capacitor', hotkey: 'C', scope: 'editor', menuPath: 'Place/Capacitor', group: 2, run: place('cap') },
     { id: 'place.ind', label: 'Inductor', hotkey: 'L', scope: 'editor', menuPath: 'Place/Inductor', group: 2, run: place('ind') },
     { id: 'place.diode', label: 'Diode', hotkey: 'D', scope: 'editor', menuPath: 'Place/Diode', group: 2, run: place('diode') },
-    { id: 'place.led', label: 'LED', hotkey: 'Shift+D', scope: 'editor', menuPath: 'Place/LED', group: 2, run: place('led') },
+    { id: 'place.led', label: 'LED', hotkey: 'Alt+D', menuPath: 'Place/LED', group: 2, run: place('led') },
     { id: 'place.npn', label: 'NPN transistor', hotkey: 'Q', scope: 'editor', menuPath: 'Place/NPN', group: 3, run: place('npn') },
     { id: 'place.pnp', label: 'PNP transistor', hotkey: 'Shift+Q', scope: 'editor', menuPath: 'Place/PNP', group: 3, run: place('pnp') },
     { id: 'place.nmos', label: 'N-channel MOSFET', hotkey: 'M', scope: 'editor', menuPath: 'Place/NMOS', group: 3, run: place('nmos') },
@@ -99,7 +99,7 @@ export function registerCoreCommands() {
     { id: 'place.switch', label: 'Switch', hotkey: 'S', scope: 'editor', menuPath: 'Place/Switch', group: 4, run: place('switch') },
     { id: 'place.vdc', label: 'DC voltage source', hotkey: 'V', scope: 'editor', menuPath: 'Place/DC source', group: 4, run: place('vdc') },
     { id: 'place.vsin', label: 'AC (sine) source', hotkey: 'A', scope: 'editor', menuPath: 'Place/Sine source', group: 4, run: place('vsin') },
-    { id: 'place.vpulse', label: 'Pulse source', hotkey: 'Shift+A', menuPath: 'Place/Pulse source', group: 4, run: place('vpulse') },
+    { id: 'place.vpulse', label: 'Pulse source', hotkey: 'Alt+A', menuPath: 'Place/Pulse source', group: 4, run: place('vpulse') },
     { id: 'place.idc', label: 'Current source', hotkey: 'I', scope: 'editor', menuPath: 'Place/Current source', group: 4, run: place('idc') },
     // Simulate
     { id: 'sim.toggle', label: 'Run / pause live simulation', hotkey: 'Space', scope: 'editor', menuPath: 'Simulate/Run', group: 0, run: () => { sim.toggle(); }, checked: () => running.value },

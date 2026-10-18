@@ -1,5 +1,6 @@
 // Hooks used by tools/ui-audit (and handy in the dev console): window.__bs.
-import { runCommand } from './commands';
+import { runCommand, allCommands } from './commands';
+import { EDITOR_KEYS } from '@/editor/keys';
 import { selection, applyOps, doc, sim } from './adapters';
 import { docDiags, openDoc as openStress } from '@/state/circuit';
 import { normalizeWires } from '@/editor/docops';
@@ -21,6 +22,8 @@ function addCtrl() {
 export function installTestHooks() {
   (window as unknown as { __bs: unknown }).__bs = {
     run: runCommand,
+    commands: () => allCommands().map(c => ({ id: c.id, label: c.label, hotkey: c.hotkey ?? '', scope: c.scope ?? 'shell', menu: c.menuPath?.split('/')[0] ?? '' })),
+    editorKeys: () => EDITOR_KEYS,
     pause: () => sim.pause(),
     select: (ids: string[]) => { selection.value = ids; },
     openAllCategories,
