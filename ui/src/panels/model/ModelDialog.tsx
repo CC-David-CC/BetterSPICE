@@ -10,7 +10,7 @@ import { Icon } from '@/shell/icons';
 import { downloadText } from '@/shell/files';
 import * as D from '@/agent/desktop';
 import { CATALOG } from '@/editor';
-import { models, partDocs, loadCatalog, type Model } from '@/panels/library/catalog';
+import { models, partDocs, loadCatalog, ensureKinds, ensureAll, kindsForType, type Model } from '@/panels/library/catalog';
 import { VirtualList } from '@/panels/library/VirtualList';
 import { PARAMS, TYPE_NAME, type ParamDef } from '@/panels/inspector/params';
 import { QUICK, kindOf, quickModel, fieldsFromBspart, fitLocal, bspartElectrical, BSPART_KIND, type QuickKind } from './quick';
@@ -195,9 +195,11 @@ function AdvancedTab({ part }: { part: Part }) {
 }
 
 export function ModelDialog() {
-  useEffect(() => { loadCatalog(); }, []);
   const t = modelTarget.value;
   const part = t ? doc.value.parts.find(p => p.id === t.partId) : undefined;
+  useEffect(() => {
+    loadCatalog().then(() => { if (!part) return; if (part.type === 'subckt' || !CATALOG[part.type]) ensureAll(); else ensureKinds(kindsForType(part.type)); });
+  }, [part?.id, part?.type]);
   const [tab, setTab] = useState<ModelTab>(t?.tab ?? 'library');
   useEffect(() => { if (t) setTab(t.tab); }, [t?.partId, t?.tab]);
   if (!part) return null;

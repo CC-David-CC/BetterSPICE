@@ -96,6 +96,9 @@ export const CATEGORIES: Category[] = [
       { label: 'Transformer', sym: 'xfmr', type: 'xfmr' }, { label: 'Centre tap', sym: 'xfmrCt', type: 'xfmr', variant: 'ct' },
       { label: 'Coupled L', sym: 'ind', type: 'xfmr', variant: 'coupled' },
     ] },
+  { id: 'other', label: 'Other subcircuits', sym: 'ic', summary: 'vendor .subckt', modelCats: ['other'],
+    note: 'Vendor subcircuits the indexer could not classify (sensors, drivers, modules). Place a generic IC and assign one of these models.',
+    variants: [{ label: 'Generic IC (.subckt)', sym: 'ic', type: 'subckt' }] },
   { id: 'probes', label: 'Probes', sym: 'probeV', modelCats: [],
     variants: [
       { label: 'Voltage', sym: 'probeV', type: 'probe', variant: 'v' }, { label: 'Current', sym: 'probeI', type: 'probe', variant: 'i' },
