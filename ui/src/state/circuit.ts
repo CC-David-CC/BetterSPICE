@@ -1,0 +1,371 @@
+// The open circuit (.bsc document), selection, undo, and the ONE edit API shared by the UI, hotkeys and AI agents.
+// Owned by the editor agent (AG4). Every mutation goes through applyOps() and is recorded in the activity log.
+import { signal, computed, batch } from '@preact/signals';
+import type { BscDoc, BscLabel, BscPart, BscWire, Diag, Pt } from '../engine/types';
+import { buildTopology } from '../engine/topology';
+import { applyOp, cloneOps, normalizeDoc, selectionPoints, wireId, labelId, type ChangeKind, type Op } from '../editor/docops';
+import { bridgeLdoDoc } from '../editor/demo';
+import { defaultVariant } from '../editor/symbols/catalog';
+
+export type { Op, ChangeKind } from '../editor/docops';
+export { wireId, labelId, probeId, isWireId, isLabelId, isProbeId, parseWireId, describeIds } from '../editor/docops';
+
+/** 'user' | 'ai:<name>' | 'file' */
+export type Author = string;
+
+export interface Activity {
+  id: number;
+  time: number;
+  author: Author;
+  summary: string;
+  partIds: string[];
+  ops: Op[];
+}
+
+export interface ChangeEvent {
+  ops: Op[];
+  author: Author;
+  kind: ChangeKind;
+  doc: BscDoc;
+  prev: BscDoc;
+  /** true when produced by undo / redo */
+  history?: boolean;
+}
+
+/* ------------------------------------------------------------ signals */
+export const doc = signal<BscDoc>(bridgeLdoDoc());
+/** Selected element ids: part ids, 'w:x1,y1,x2,y2' wires, 'l:name@x,y' labels, 'p:label' probes. */
+export const selection = signal<string[]>([]);
+/** Derived geometric netlist (nets, junctions, wire trees). */
+export const topology = computed(() => buildTopology(doc.value));
+/** File name / path of the open document, and whether it has unsaved edits. */
+export const filePath = signal<string | null>(null);
+export const dirty = signal(false);
+export const canUndo = signal(false);
+export const canRedo = signal(false);
+/** Last N activity entries (newest last). AG3's activity panel can read this or subscribe with onActivity. */
+export const activity = signal<Activity[]>([]);
+/** Diagnostics from the editor side (file parse errors, invalid ops). sim.diags merges these. */
+export const docDiags = signal<Diag[]>([]);
+/** Parts/points to highlight (diagnostics panel click, activity click). */
+export const highlights = signal<{ parts: string[]; points: Pt[]; code?: string } | null>(null);
+/** Parts that just changed through reloadDoc (drawn with a fading outline). */
+export const flash = signal<{ ids: string[]; until: number } | null>(null);
+/** AI pointer drawn on the canvas. `at` in grid units. */
+export const aiCursor = signal<{ name: string; at: Pt; action?: string } | null>(null);
+
+/** Shared view: zoom 1 = 20 px per grid unit; center in grid units. The canvas reads and writes it. */
+export const view = signal<{ zoom: number; cx: number; cy: number; animate?: boolean }>({ zoom: 1, cx: 30, cy: 10 });
+/** Canvas size in CSS px, written by the canvas. */
+export const viewport = signal<{ w: number; h: number }>({ w: 0, h: 0 });
+/** Bumped by viewFit() so the canvas fits the whole document. */
+export const fitRequest = signal(0);
+
+/** Active tool. */
+export type Tool =
+  | { kind: 'select' }
+  | { kind: 'wire' }
+  | { kind: 'probe' }
+  | { kind: 'label'; name: string }
+  | { kind: 'place'; type: string; variant?: string; params?: Record<string, any>; rot: number; mirror: boolean };
+export const tool = signal<Tool>({ kind: 'select' });
+
+/* ------------------------------------------------------------ listeners */
+type ActivityCb = (a: Activity) => void;
+type ChangeCb = (e: ChangeEvent) => void;
+const activityCbs = new Set<ActivityCb>();
+const changeCbs = new Set<ChangeCb>();
+/** Subscribe to the activity log. Returns an unsubscribe function. */
+export function onActivity(cb: ActivityCb): () => void { activityCbs.add(cb); return () => activityCbs.delete(cb); }
+/** Subscribe to every document change (op list + author). Used by the live engine and the agent bridge. */
+export function onChange(cb: ChangeCb): () => void { changeCbs.add(cb); return () => changeCbs.delete(cb); }
+
+let actSeq = 0;
+function record(author: Author, summary: string, partIds: string[], ops: Op[]) {
+  const a: Activity = { id: ++actSeq, time: Date.now(), author, summary, partIds, ops };
+  const list = activity.peek();
+  activity.value = list.length >= 500 ? [...list.slice(-499), a] : [...list, a];
+  for (const cb of activityCbs) { try { cb(a); } catch (e) { console.error('onActivity listener failed', e); } }
+}
+function emit(e: ChangeEvent) {
+  for (const cb of changeCbs) { try { cb(e); } catch (err) { console.error('onChange listener failed', err); } }
+}
+
+/* ------------------------------------------------------------ undo */
+interface Step { before: BscDoc; after: BscDoc; summary: string; merge?: string; time: number }
+const undoStack: Step[] = [];
+const redoStack: Step[] = [];
+function syncHist() { canUndo.value = undoStack.length > 0; canRedo.value = redoStack.length > 0; }
+
+/** Last author per part id (AG3: AI badge in the inspector). */
+export const lastAuthor = signal<Record<string, Author>>({});
+
+export interface ApplyOptions {
+  /** consecutive applies with the same merge key within 1.5 s become one undo step (slider drags) */
+  merge?: string;
+  /** do not record in activity (e.g. live drag previews) */
+  silent?: boolean;
+  /** custom activity summary */
+  summary?: string;
+}
+
+/**
+ * Apply a batch of ops as ONE undo step. Throws nothing: an invalid op produces an E_OP Diag in docDiags
+ * and the whole batch is rejected. Returns the summary, or null when rejected.
+ */
+export function applyOps(ops: Op[] | Op, author: Author = 'user', opts: ApplyOptions = {}): string | null {
+  const list = Array.isArray(ops) ? ops : [ops];
+  if (!list.length) return null;
+  const prev = doc.peek();
+  let d = prev;
+  let kind: ChangeKind | null = null;
+  const summaries: string[] = [], partIds = new Set<string>(), added: string[] = [];
+  try {
+    for (const op of list) {
+      const r = applyOp(d, op);
+      d = r.doc;
+      summaries.push(r.summary);
+      r.partIds.forEach(id => partIds.add(id));
+      if (r.added) added.push(...r.added);
+      kind = mergeKind(kind, r.kind);
+    }
+  } catch (e) {
+    const msg = e instanceof Error ? e.message : String(e);
+    pushDocDiag({ severity: 'error', code: 'E_OP', message: `Edit rejected (${author}): ${msg}`, fix: 'Check the op and try again.', parts: [], at: [], time: null, source: 'editor' });
+    return null;
+  }
+  if (d === prev) return null;
+  const summary = opts.summary || (summaries.length > 3 ? summaries.slice(0, 3).join('; ') + ` (+${summaries.length - 3})` : summaries.join('; '));
+  const now = Date.now();
+  const top = undoStack[undoStack.length - 1];
+  if (opts.merge && top && top.merge === opts.merge && now - top.time < 1500) { top.after = d; top.time = now; top.summary = summary; }
+  else { undoStack.push({ before: prev, after: d, summary, merge: opts.merge, time: now }); if (undoStack.length > 300) undoStack.shift(); }
+  redoStack.length = 0;
+  batch(() => {
+    doc.value = d;
+    dirty.value = true;
+    // drop selection entries that no longer exist
+    pruneSelection(d);
+    if (partIds.size) { const la = { ...lastAuthor.peek() }; partIds.forEach(id => { la[id] = author; }); lastAuthor.value = la; }
+    syncHist();
+  });
+  if (!opts.silent) record(author, summary, [...partIds], list);
+  emit({ ops: list, author, kind: kind || 'meta', doc: d, prev });
+  return summary;
+}
+
+function mergeKind(a: ChangeKind | null, b: ChangeKind): ChangeKind {
+  const rank: Record<ChangeKind, number> = { meta: 0, params: 1, topology: 2, load: 3 };
+  return !a || rank[b] > rank[a] ? b : a;
+}
+
+function pruneSelection(d: BscDoc) {
+  const sel = selection.peek();
+  if (!sel.length) return;
+  const ids = new Set<string>();
+  d.parts.forEach(p => ids.add(p.id));
+  d.wires.forEach(w => ids.add(wireId(w)));
+  d.labels.forEach(l => ids.add(labelId(l)));
+  d.probes.forEach(p => ids.add('p:' + p.label));
+  const keep = sel.filter(s => ids.has(s));
+  if (keep.length !== sel.length) selection.value = keep;
+}
+
+function pushDocDiag(d: Diag) {
+  docDiags.value = [...docDiags.peek().filter(x => x.code !== d.code || x.message !== d.message), d].slice(-20);
+}
+export function clearDocDiags(code?: string) { docDiags.value = code ? docDiags.peek().filter(d => d.code !== code) : []; }
+
+function restore(d: BscDoc, author: Author, summary: string, prev: BscDoc) {
+  batch(() => { doc.value = d; dirty.value = true; pruneSelection(d); syncHist(); });
+  record(author, summary, [], []);
+  emit({ ops: [], author, kind: 'topology', doc: d, prev, history: true });
+}
+export function undo(author: Author = 'user'): boolean {
+  const s = undoStack.pop();
+  if (!s) return false;
+  redoStack.push(s);
+  restore(s.before, author, `Undo: ${s.summary}`, s.after);
+  return true;
+}
+export function redo(author: Author = 'user'): boolean {
+  const s = redoStack.pop();
+  if (!s) return false;
+  undoStack.push(s);
+  restore(s.after, author, `Redo: ${s.summary}`, s.before);
+  return true;
+}
+
+/* ------------------------------------------------------------ documents */
+function parse(json: string | object): BscDoc {
+  let raw: any = json;
+  if (typeof json === 'string') {
+    try { raw = JSON.parse(json); } catch (e) { throw new Error(`The file is not valid JSON: ${e instanceof Error ? e.message : e}`); }
+  }
+  return normalizeDoc(raw);
+}
+
+/** Open a document (replaces the current one, clears undo). Returns false and sets an E_FILE Diag on failure. */
+export function openDoc(json: string | object, path: string | null = null, author: Author = 'user'): boolean {
+  let d: BscDoc;
+  try { d = parse(json); } catch (e) {
+    pushDocDiag({ severity: 'error', code: 'E_FILE', message: `Cannot open ${path || 'the circuit'}: ${e instanceof Error ? e.message : e}`, fix: 'Fix the file or open another one.', parts: [], at: [], time: null, source: 'editor' });
+    return false;
+  }
+  const prev = doc.peek();
+  undoStack.length = 0; redoStack.length = 0;
+  batch(() => {
+    clearDocDiags('E_FILE');
+    doc.value = d;
+    selection.value = [];
+    highlights.value = null;
+    filePath.value = path;
+    dirty.value = false;
+    syncHist();
+    fitRequest.value++;
+  });
+  record(author, `Opened ${path || d.name}`, [], []);
+  emit({ ops: [], author, kind: 'load', doc: d, prev });
+  return true;
+}
+
+/** New empty document. */
+export function newDoc() { openDoc({ bsc: 1, name: 'untitled', sim: { dt: 1e-6, speed: 1e-3, vRange: 10 }, parts: [], wires: [], labels: [], probes: [] }); }
+
+/** Reload in place (file changed on disk / pushed by the bridge): keeps the view, is one undo step, flashes changed parts. */
+export function reloadDoc(json: string | object, author: Author = 'file'): string[] | null {
+  let d: BscDoc;
+  try { d = parse(json); } catch (e) {
+    pushDocDiag({ severity: 'error', code: 'E_FILE', message: `Reload failed: ${e instanceof Error ? e.message : e}`, fix: 'The file on disk is invalid; fix it and save again.', parts: [], at: [], time: null, source: 'editor' });
+    return null;
+  }
+  const prev = doc.peek();
+  const old = new Map(prev.parts.map(p => [p.id, JSON.stringify(p)]));
+  const changed = d.parts.filter(p => old.get(p.id) !== JSON.stringify(p)).map(p => p.id);
+  const topo = JSON.stringify([prev.wires, prev.labels, prev.parts.map(p => [p.id, p.type, p.pins, p.variant])]) !==
+    JSON.stringify([d.wires, d.labels, d.parts.map(p => [p.id, p.type, p.pins, p.variant])]);
+  undoStack.push({ before: prev, after: d, summary: 'Reloaded from file', time: Date.now() });
+  redoStack.length = 0;
+  batch(() => {
+    clearDocDiags('E_FILE');
+    doc.value = d;
+    pruneSelection(d);
+    flash.value = { ids: changed, until: performance.now() + 1600 };
+    syncHist();
+  });
+  record(author, `Reloaded: ${changed.length ? changed.slice(0, 6).join(', ') + (changed.length > 6 ? '…' : '') + ' changed' : 'no part changes'}`, changed, []);
+  emit({ ops: [], author, kind: topo ? 'topology' : 'params', doc: d, prev });
+  return changed;
+}
+
+/** The document as pretty .bsc JSON. */
+export function serialize(d: BscDoc = doc.peek()): string {
+  // compact arrays of numbers on one line for readable diffs
+  const s = JSON.stringify(d, null, 2);
+  return s.replace(/\[\s+(-?[\d.e+-]+),\s+(-?[\d.e+-]+)\s+\]/g, '[$1, $2]')
+    .replace(/\[\s+(-?\d+),\s+(-?\d+),\s+(-?\d+),\s+(-?\d+)\s+\]/g, '[$1, $2, $3, $4]') + '\n';
+}
+export function markSaved(path?: string) { if (path) filePath.value = path; dirty.value = false; }
+
+/* ------------------------------------------------------------ selection, tools, view */
+export function select(ids: string[], author: Author = 'user') {
+  selection.value = [...new Set(ids)];
+  if (author.startsWith('ai:')) { const p = selectionPoints(doc.peek(), ids); if (p.length) moveAiCursor(author.slice(3), p[0]); }
+}
+
+export function startPlacing(type: string, variant?: string, params?: Record<string, any>) {
+  tool.value = { kind: 'place', type, variant: variant ?? defaultVariant(type), params, rot: 0, mirror: false };
+}
+export function setTool(kind: 'select' | 'wire' | 'probe' | 'label', labelName = 'NET1') {
+  tool.value = kind === 'label' ? { kind, name: labelName } : ({ kind } as Tool);
+}
+
+export function highlight(parts: string[], points: Pt[] = [], code?: string) {
+  highlights.value = parts.length || points.length ? { parts, points, code } : null;
+}
+
+function bboxOf(pts: Pt[]): [number, number, number, number] | null {
+  if (!pts.length) return null;
+  let x0 = Infinity, y0 = Infinity, x1 = -Infinity, y1 = -Infinity;
+  for (const p of pts) { x0 = Math.min(x0, p[0]); y0 = Math.min(y0, p[1]); x1 = Math.max(x1, p[0]); y1 = Math.max(y1, p[1]); }
+  return [x0, y0, x1, y1];
+}
+
+/** Bring parts (ids) or grid points into view, animated. */
+export function viewFocus(target: string[] | Pt[], author: Author = 'user') {
+  const d = doc.peek();
+  let pts: Pt[];
+  if (target.length && typeof target[0] === 'string') pts = selectionPoints(d, target as string[]);
+  else pts = target as Pt[];
+  const bb = bboxOf(pts);
+  if (!bb) return;
+  const vp = viewport.peek();
+  const w = Math.max(6, bb[2] - bb[0] + 8), h = Math.max(6, bb[3] - bb[1] + 8);
+  const zoom = vp.w ? Math.min(2.4, Math.max(0.2, Math.min(vp.w / (w * 20), vp.h / (h * 20)))) : 1;
+  view.value = { zoom, cx: (bb[0] + bb[2]) / 2, cy: (bb[1] + bb[3]) / 2, animate: true };
+  if (author.startsWith('ai:')) moveAiCursor(author.slice(3), [(bb[0] + bb[2]) / 2, (bb[1] + bb[3]) / 2]);
+}
+export function viewSet(zoom: number, center: Pt, animate = true) {
+  view.value = { zoom: Math.min(5, Math.max(0.1, zoom)), cx: center[0], cy: center[1], animate };
+}
+export function viewFit() { fitRequest.value++; }
+
+export function moveAiCursor(name: string, at: Pt, action?: string) { aiCursor.value = { name, at, action }; }
+export function hideAiCursor() { aiCursor.value = null; }
+
+/* ------------------------------------------------------------ convenience edits on the selection */
+export function deleteSelection(author: Author = 'user') {
+  const s = selection.peek();
+  if (s.length) applyOps({ op: 'del', ids: s }, author);
+}
+export function rotateSelection(author: Author = 'user', dir: 1 | -1 = 1) {
+  const s = selection.peek();
+  if (s.length) applyOps({ op: 'rotate', ids: s, dir }, author);
+}
+export function mirrorSelection(author: Author = 'user') {
+  const s = selection.peek();
+  if (s.length) applyOps({ op: 'mirror', ids: s }, author);
+}
+
+interface Clip { parts: BscPart[]; wires: BscWire[]; labels: BscLabel[]; origin: Pt }
+let clip: Clip | null = null;
+function gather(ids: string[]): Clip | null {
+  const d = doc.peek(), sel = new Set(ids);
+  const parts = d.parts.filter(p => sel.has(p.id));
+  const wires = d.wires.filter(w => sel.has(wireId(w)));
+  const labels = d.labels.filter(l => sel.has(labelId(l)));
+  const pts = selectionPoints(d, ids);
+  const bb = bboxOf(pts);
+  if (!bb) return null;
+  return { parts, wires, labels, origin: [bb[0], bb[1]] };
+}
+export function copySelection(): boolean {
+  const c = gather(selection.peek());
+  if (!c) return false;
+  clip = JSON.parse(JSON.stringify(c));
+  try { navigator.clipboard?.writeText(JSON.stringify({ bscClip: 1, ...c })).catch(() => { /* clipboard permission denied: internal clipboard still works */ }); } catch { /* not available */ }
+  return true;
+}
+export function cutSelection(author: Author = 'user') { if (copySelection()) deleteSelection(author); }
+/** Paste the clipboard with its top-left corner at `at` (grid), or offset by 2 from the original. */
+export function paste(at?: Pt, author: Author = 'user'): string[] {
+  if (!clip) return [];
+  const dx = at ? at[0] - clip.origin[0] : 2, dy = at ? at[1] - clip.origin[1] : 2;
+  const { ops, ids } = cloneOps(doc.peek(), clip, dx, dy);
+  if (applyOps(ops, author, { summary: `Pasted ${clip.parts.map(p => p.id).join(', ') || 'wires'}` })) {
+    selection.value = ids;
+    if (!at) clip = { ...clip, origin: [clip.origin[0] + 2, clip.origin[1] + 2] };
+  }
+  return ids;
+}
+export function hasClipboard() { return !!clip; }
+export function duplicateSelection(author: Author = 'user'): string[] {
+  const c = gather(selection.peek());
+  if (!c) return [];
+  const { ops, ids } = cloneOps(doc.peek(), c, 2, 2);
+  if (applyOps(ops, author, { summary: `Duplicated ${c.parts.map(p => p.id).join(', ') || 'wires'}` })) selection.value = ids;
+  return ids;
+}
+
+/** Find a part by id in the current document. */
+export function partById(id: string): BscPart | undefined { return doc.peek().parts.find(p => p.id === id); }

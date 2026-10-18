@@ -1,0 +1,84 @@
+// UI state owned by the ui-shell agent: view mode, dialogs, menus, panels, activity log, agent presence.
+import { signal, computed } from '@preact/signals';
+
+export type ViewMode = 'schematic' | 'analysis' | 'split';
+export type DialogId = 'examples' | 'palette' | 'wizard' | 'simsetup' | 'about' | 'shortcuts' | null;
+export type ScopeTab = 'scope' | 'bode' | 'fft';
+export type SidePanel = 'inspector' | 'diagnostics' | 'activity';
+export type Author = 'user' | `ai:${string}`;
+
+export interface ActivityEntry {
+  id: number;
+  time: number; // epoch ms
+  author: Author;
+  summary: string;
+  partIds: string[];
+}
+
+export interface AgentPresence {
+  name: string;
+  action: string;
+}
+
+export const viewMode = signal<ViewMode>('schematic');
+export const dialog = signal<DialogId>(null);
+export const openMenu = signal<string | null>(null);
+export const scopeTab = signal<ScopeTab>('scope');
+export const sidePanel = signal<SidePanel>('inspector');
+export const theme = signal<'dark' | 'light'>('dark');
+export const voltageColours = signal<'standard' | 'design'>('standard');
+export const activeTool = signal<string>('select');
+export const docTitle = signal('rectifier_ldo.bsc');
+export const docSaved = signal(true);
+
+/** Last edit author per part id; drives the AI badge in the inspector. */
+export const lastAuthor = signal<Record<string, Author>>({});
+
+export const activity = signal<ActivityEntry[]>([]);
+export const agentPresence = signal<AgentPresence | null>(null);
+export const followAI = signal(true);
+/** Part ids highlighted by clicking an activity entry or diagnostic. */
+export const highlight = signal<{ parts: string[]; points: [number, number][] }>({ parts: [], points: [] });
+
+export const toast = signal<{ text: string; at: number } | null>(null);
+
+let nextId = 1;
+export function logActivity(author: Author, summary: string, partIds: string[] = []): ActivityEntry {
+  const e: ActivityEntry = { id: nextId++, time: Date.now(), author, summary, partIds };
+  const list = activity.value;
+  activity.value = list.length >= 2000 ? [...list.slice(-1999), e] : [...list, e];
+  if (partIds.length) {
+    const la = { ...lastAuthor.value };
+    for (const p of partIds) la[p] = author;
+    lastAuthor.value = la;
+  }
+  return e;
+}
+
+export function showToast(text: string) {
+  toast.value = { text, at: Date.now() };
+  const at = toast.value.at;
+  setTimeout(() => { if (toast.value?.at === at) toast.value = null; }, 2400);
+}
+
+export function openDialog(d: DialogId) { openMenu.value = null; dialog.value = d; }
+export function closeDialog() { dialog.value = null; }
+
+export const isAIActing = computed(() => agentPresence.value !== null);
+
+export function takeOver() {
+  const p = agentPresence.value;
+  if (!p) return;
+  agentPresence.value = null;
+  logActivity('user', `Took over from ${p.name}`);
+}
+
+// ---------- Console (ctrl block log() output and script errors) ----------
+export interface ConsoleEntry { id: number; time: number; simTime?: number; part: string; level: 'log' | 'error'; text: string }
+export const consoleLog = signal<ConsoleEntry[]>([]);
+let consoleId = 1;
+export function pushConsole(part: string, text: string, level: 'log' | 'error' = 'log', simTime?: number) {
+  const e: ConsoleEntry = { id: consoleId++, time: Date.now(), simTime, part, level, text };
+  const l = consoleLog.value;
+  consoleLog.value = l.length >= 5000 ? [...l.slice(-4999), e] : [...l, e];
+}

@@ -1,0 +1,654 @@
+[
+{
+"mpn": "IRFZ44N",
+"desc": "55 V 49 A",
+"mfr": "Infineon",
+"dialect": "PSpice",
+"status": "ok",
+"cat": "mosfet",
+"type": "nmos",
+"variant": "power"
+},
+{
+"mpn": "BSS138",
+"desc": "50 V 0.2 A",
+"mfr": "onsemi",
+"dialect": "LTspice",
+"status": "ok",
+"cat": "mosfet",
+"type": "nmos",
+"variant": "enh"
+},
+{
+"mpn": "CSD18540Q5B",
+"desc": "60 V 100 A",
+"mfr": "TI",
+"dialect": "TI",
+"status": "ok",
+"cat": "mosfet",
+"type": "nmos",
+"variant": "power"
+},
+{
+"mpn": "2N7002",
+"desc": "60 V 0.3 A",
+"mfr": "Nexperia",
+"dialect": "LTspice",
+"status": "ok",
+"cat": "mosfet",
+"type": "nmos",
+"variant": "enh"
+},
+{
+"mpn": "IRF540N",
+"desc": "100 V 33 A",
+"mfr": "Infineon",
+"dialect": "PSpice",
+"status": "ok",
+"cat": "mosfet",
+"type": "nmos",
+"variant": "power"
+},
+{
+"mpn": "AO3400A",
+"desc": "30 V 5.7 A",
+"mfr": "Alpha & Omega",
+"dialect": "LTspice",
+"status": "ok",
+"cat": "mosfet",
+"type": "nmos",
+"variant": "enh"
+},
+{
+"mpn": "IRF9540N",
+"desc": "-100 V -23 A",
+"mfr": "Infineon",
+"dialect": "PSpice",
+"status": "ok",
+"cat": "mosfet",
+"type": "pmos",
+"variant": "power"
+},
+{
+"mpn": "AO3401A",
+"desc": "-30 V -4 A",
+"mfr": "Alpha & Omega",
+"dialect": "LTspice",
+"status": "ok",
+"cat": "mosfet",
+"type": "pmos",
+"variant": "enh"
+},
+{
+"mpn": "SI2301",
+"desc": "-20 V -2.3 A",
+"mfr": "Vishay",
+"dialect": "PSpice",
+"status": "cv",
+"cat": "mosfet",
+"type": "pmos",
+"variant": "enh"
+},
+{
+"mpn": "BSS84",
+"desc": "-50 V -0.13 A",
+"mfr": "Nexperia",
+"dialect": "LTspice",
+"status": "ok",
+"cat": "mosfet",
+"type": "pmos",
+"variant": "enh"
+},
+{
+"mpn": "DN2540",
+"desc": "400 V depletion",
+"mfr": "Microchip",
+"dialect": "PSpice",
+"status": "ok",
+"cat": "mosfet",
+"type": "nmos",
+"variant": "dep"
+},
+{
+"mpn": "LM358",
+"desc": "Dual, 1 MHz",
+"mfr": "TI",
+"dialect": "PSpice",
+"status": "ok",
+"cat": "opamp",
+"type": "opamp",
+"variant": "5pin"
+},
+{
+"mpn": "OPA2192",
+"desc": "36 V precision",
+"mfr": "TI",
+"dialect": "TI",
+"status": "ok",
+"cat": "opamp",
+"type": "opamp",
+"variant": "5pin"
+},
+{
+"mpn": "LT1028",
+"desc": "Ultra low noise",
+"mfr": "ADI",
+"dialect": "LTspice",
+"status": "enc",
+"cat": "opamp",
+"type": "opamp",
+"variant": "5pin"
+},
+{
+"mpn": "TL072",
+"desc": "JFET input, 3 MHz",
+"mfr": "TI",
+"dialect": "PSpice",
+"status": "ok",
+"cat": "opamp",
+"type": "opamp",
+"variant": "5pin"
+},
+{
+"mpn": "NE5532",
+"desc": "Low noise audio",
+"mfr": "TI",
+"dialect": "PSpice",
+"status": "ok",
+"cat": "opamp",
+"type": "opamp",
+"variant": "5pin"
+},
+{
+"mpn": "AD8605",
+"desc": "Rail-to-rail CMOS",
+"mfr": "ADI",
+"dialect": "PSpice",
+"status": "ok",
+"cat": "opamp",
+"type": "opamp",
+"variant": "5pin"
+},
+{
+"mpn": "OPA1612",
+"desc": "Audio, 40 MHz",
+"mfr": "TI",
+"dialect": "TI",
+"status": "ok",
+"cat": "opamp",
+"type": "opamp",
+"variant": "5pin"
+},
+{
+"mpn": "LT6202",
+"desc": "100 MHz rail-to-rail",
+"mfr": "ADI",
+"dialect": "LTspice",
+"status": "enc",
+"cat": "opamp",
+"type": "opamp",
+"variant": "5pin"
+},
+{
+"mpn": "MCP6002",
+"desc": "1 MHz, 1.8 V",
+"mfr": "Microchip",
+"dialect": "PSpice",
+"status": "ok",
+"cat": "opamp",
+"type": "opamp",
+"variant": "5pin"
+},
+{
+"mpn": "LM393",
+"desc": "Dual comparator",
+"mfr": "TI",
+"dialect": "PSpice",
+"status": "ok",
+"cat": "comparator",
+"type": "comparator"
+},
+{
+"mpn": "LM339",
+"desc": "Quad comparator",
+"mfr": "TI",
+"dialect": "PSpice",
+"status": "ok",
+"cat": "comparator",
+"type": "comparator"
+},
+{
+"mpn": "LT1011",
+"desc": "Precision comparator",
+"mfr": "ADI",
+"dialect": "LTspice",
+"status": "enc",
+"cat": "comparator",
+"type": "comparator"
+},
+{
+"mpn": "1N4007",
+"desc": "1000 V 1 A rectifier",
+"mfr": "onsemi",
+"dialect": "LTspice",
+"status": "ok",
+"cat": "diode",
+"type": "diode",
+"variant": "rectifier"
+},
+{
+"mpn": "1N4148",
+"desc": "Small signal, 4 ns",
+"mfr": "onsemi",
+"dialect": "LTspice",
+"status": "ok",
+"cat": "diode",
+"type": "diode",
+"variant": "signal"
+},
+{
+"mpn": "1N5819",
+"desc": "40 V 1 A Schottky",
+"mfr": "onsemi",
+"dialect": "PSpice",
+"status": "ok",
+"cat": "diode",
+"type": "diode",
+"variant": "schottky"
+},
+{
+"mpn": "BAT54",
+"desc": "30 V Schottky",
+"mfr": "Nexperia",
+"dialect": "LTspice",
+"status": "ok",
+"cat": "diode",
+"type": "diode",
+"variant": "schottky"
+},
+{
+"mpn": "1N4733A",
+"desc": "5.1 V zener",
+"mfr": "Vishay",
+"dialect": "PSpice",
+"status": "ok",
+"cat": "diode",
+"type": "diode",
+"variant": "zener"
+},
+{
+"mpn": "BZX84C3V3",
+"desc": "3.3 V zener",
+"mfr": "Nexperia",
+"dialect": "LTspice",
+"status": "ok",
+"cat": "diode",
+"type": "diode",
+"variant": "zener"
+},
+{
+"mpn": "SMBJ15A",
+"desc": "15 V TVS",
+"mfr": "Littelfuse",
+"dialect": "PSpice",
+"status": "cv",
+"cat": "diode",
+"type": "diode",
+"variant": "tvs"
+},
+{
+"mpn": "LED red",
+"desc": "2 V 20 mA",
+"mfr": "Generic",
+"dialect": "LTspice",
+"status": "ok",
+"cat": "diode",
+"type": "led"
+},
+{
+"mpn": "LED green",
+"desc": "2.2 V 20 mA",
+"mfr": "Generic",
+"dialect": "LTspice",
+"status": "ok",
+"cat": "diode",
+"type": "led"
+},
+{
+"mpn": "2N3904",
+"desc": "40 V 0.2 A NPN",
+"mfr": "onsemi",
+"dialect": "LTspice",
+"status": "ok",
+"cat": "bjt",
+"type": "npn"
+},
+{
+"mpn": "2N3906",
+"desc": "-40 V -0.2 A PNP",
+"mfr": "onsemi",
+"dialect": "LTspice",
+"status": "ok",
+"cat": "bjt",
+"type": "pnp"
+},
+{
+"mpn": "BC547B",
+"desc": "45 V 0.1 A NPN",
+"mfr": "Nexperia",
+"dialect": "PSpice",
+"status": "ok",
+"cat": "bjt",
+"type": "npn"
+},
+{
+"mpn": "BC557B",
+"desc": "-45 V PNP",
+"mfr": "Nexperia",
+"dialect": "PSpice",
+"status": "ok",
+"cat": "bjt",
+"type": "pnp"
+},
+{
+"mpn": "TIP120",
+"desc": "Darlington 5 A",
+"mfr": "onsemi",
+"dialect": "PSpice",
+"status": "ok",
+"cat": "bjt",
+"type": "npn",
+"variant": "darlington"
+},
+{
+"mpn": "2N2222A",
+"desc": "40 V 0.8 A NPN",
+"mfr": "onsemi",
+"dialect": "LTspice",
+"status": "ok",
+"cat": "bjt",
+"type": "npn"
+},
+{
+"mpn": "MJE3055T",
+"desc": "60 V 10 A NPN",
+"mfr": "onsemi",
+"dialect": "PSpice",
+"status": "cv",
+"cat": "bjt",
+"type": "npn"
+},
+{
+"mpn": "J310",
+"desc": "N-JFET RF",
+"mfr": "onsemi",
+"dialect": "LTspice",
+"status": "ok",
+"cat": "jfet",
+"type": "njf"
+},
+{
+"mpn": "2N5457",
+"desc": "N-JFET general",
+"mfr": "onsemi",
+"dialect": "PSpice",
+"status": "ok",
+"cat": "jfet",
+"type": "njf"
+},
+{
+"mpn": "J175",
+"desc": "P-JFET switch",
+"mfr": "onsemi",
+"dialect": "PSpice",
+"status": "ok",
+"cat": "jfet",
+"type": "pjf"
+},
+{
+"mpn": "IRG4PC40UD",
+"desc": "600 V 40 A IGBT",
+"mfr": "Infineon",
+"dialect": "PSpice",
+"status": "ok",
+"cat": "igbt",
+"type": "igbt"
+},
+{
+"mpn": "LM317",
+"desc": "Adjustable 1.5 A",
+"mfr": "TI",
+"dialect": "PSpice",
+"status": "ok",
+"cat": "regulator",
+"type": "reg",
+"variant": "ldo"
+},
+{
+"mpn": "AMS1117-3.3",
+"desc": "1 A LDO",
+"mfr": "AMS",
+"dialect": "PSpice",
+"status": "cv",
+"cat": "regulator",
+"type": "reg",
+"variant": "ldo"
+},
+{
+"mpn": "AP2112K-3.3",
+"desc": "600 mA LDO",
+"mfr": "Diodes Inc.",
+"dialect": "PSpice",
+"status": "ok",
+"cat": "regulator",
+"type": "reg",
+"variant": "ldo"
+},
+{
+"mpn": "LT3045",
+"desc": "Ultra low noise LDO",
+"mfr": "ADI",
+"dialect": "LTspice",
+"status": "enc",
+"cat": "regulator",
+"type": "reg",
+"variant": "ldo"
+},
+{
+"mpn": "TPS54331",
+"desc": "28 V 3 A buck",
+"mfr": "TI",
+"dialect": "TI",
+"status": "ok",
+"cat": "regulator",
+"type": "reg",
+"variant": "buck"
+},
+{
+"mpn": "LM2596",
+"desc": "3 A buck",
+"mfr": "TI",
+"dialect": "PSpice",
+"status": "ok",
+"cat": "regulator",
+"type": "reg",
+"variant": "buck"
+},
+{
+"mpn": "MT3608",
+"desc": "2 A boost",
+"mfr": "Aerosemi",
+"dialect": "LTspice",
+"status": "cv",
+"cat": "regulator",
+"type": "reg",
+"variant": "boost"
+},
+{
+"mpn": "TL431",
+"desc": "Shunt reference",
+"mfr": "TI",
+"dialect": "PSpice",
+"status": "ok",
+"cat": "reference",
+"type": "vref",
+"variant": "shunt"
+},
+{
+"mpn": "REF5025",
+"desc": "2.5 V precision",
+"mfr": "TI",
+"dialect": "TI",
+"status": "ok",
+"cat": "reference",
+"type": "vref"
+},
+{
+"mpn": "LM4040-2.5",
+"desc": "2.5 V shunt",
+"mfr": "TI",
+"dialect": "PSpice",
+"status": "ok",
+"cat": "reference",
+"type": "vref",
+"variant": "shunt"
+},
+{
+"mpn": "NE555",
+"desc": "Bipolar timer",
+"mfr": "TI",
+"dialect": "PSpice",
+"status": "ok",
+"cat": "timer",
+"type": "timer555"
+},
+{
+"mpn": "TLC555",
+"desc": "CMOS timer",
+"mfr": "TI",
+"dialect": "PSpice",
+"status": "ok",
+"cat": "timer",
+"type": "timer555"
+},
+{
+"mpn": "74HC00",
+"desc": "Quad NAND",
+"mfr": "Nexperia",
+"dialect": "HSPICE",
+"status": "ok",
+"cat": "logic",
+"type": "nand"
+},
+{
+"mpn": "74HC04",
+"desc": "Hex inverter",
+"mfr": "Nexperia",
+"dialect": "HSPICE",
+"status": "ok",
+"cat": "logic",
+"type": "not"
+},
+{
+"mpn": "74HC74",
+"desc": "Dual D flip-flop",
+"mfr": "Nexperia",
+"dialect": "HSPICE",
+"status": "ok",
+"cat": "logic",
+"type": "dff"
+},
+{
+"mpn": "CD4013",
+"desc": "Dual D flip-flop",
+"mfr": "TI",
+"dialect": "PSpice",
+"status": "ok",
+"cat": "logic",
+"type": "dff"
+},
+{
+"mpn": "G5V-1",
+"desc": "5 V signal relay",
+"mfr": "Omron",
+"dialect": "PSpice",
+"status": "ok",
+"cat": "relay",
+"type": "vswitch",
+"variant": "relay"
+},
+{
+"mpn": "750311486",
+"desc": "Flyback transformer",
+"mfr": "Würth",
+"dialect": "LTspice",
+"status": "ok",
+"cat": "transformer",
+"type": "xfmr"
+},
+{
+"mpn": "B82721K",
+"desc": "Common-mode choke",
+"mfr": "TDK",
+"dialect": "PSpice",
+"status": "ok",
+"cat": "transformer",
+"type": "xfmr",
+"variant": "coupled"
+},
+{
+"mpn": "GRM188R61A106",
+"desc": "10 µF 10 V X5R",
+"mfr": "Murata",
+"dialect": "LTspice",
+"status": "ok",
+"cat": "capacitor",
+"type": "cap"
+},
+{
+"mpn": "EEU-FR1C471",
+"desc": "470 µF 16 V electrolytic",
+"mfr": "Panasonic",
+"dialect": "LTspice",
+"status": "ok",
+"cat": "capacitor",
+"type": "cap",
+"variant": "polarized"
+},
+{
+"mpn": "XAL4020-472",
+"desc": "4.7 µH 5.5 A",
+"mfr": "Coilcraft",
+"dialect": "LTspice",
+"status": "ok",
+"cat": "inductor",
+"type": "ind"
+},
+{
+"mpn": "744771147",
+"desc": "47 µH 2 A",
+"mfr": "Würth",
+"dialect": "LTspice",
+"status": "ok",
+"cat": "inductor",
+"type": "ind"
+},
+{
+"mpn": "CR2032",
+"desc": "3 V lithium coin cell",
+"mfr": "Generic",
+"dialect": "LTspice",
+"status": "ok",
+"cat": "battery",
+"type": "battery"
+},
+{
+"mpn": "18650 NMC",
+"desc": "3.7 V 2.5 Ah",
+"mfr": "Generic",
+"dialect": "LTspice",
+"status": "ok",
+"cat": "battery",
+"type": "battery"
+}
+]
