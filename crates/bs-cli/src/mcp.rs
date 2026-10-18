@@ -490,7 +490,7 @@ impl Headless {
                 self.call("open_circuit", &json!({ "path": p }))
             }
             "import_file" => {
-                let o = bs_import::Options { add_supplies: a.get("addSupplies").and_then(|v| v.as_bool()).unwrap_or(true), flat: a.get("flat").and_then(|v| v.as_bool()).unwrap_or(false) };
+                let o = bs_import::Options { add_supplies: a.get("addSupplies").and_then(|v| v.as_bool()).unwrap_or(true), flat: a.get("flat").and_then(|v| v.as_bool()).unwrap_or(false), schematic: a.get("schematic").and_then(|v| v.as_str()).map(String::from) };
                 let res = if let Some(p) = s("path") {
                     let pb = PathBuf::from(&p);
                     let data = std::fs::read(&pb).map_err(|e| tool_err(format!("Cannot read {p}: {e}. Pass an absolute path to a .kicad_sch, .kicad_pro, .zip or .epro file.")))?;
