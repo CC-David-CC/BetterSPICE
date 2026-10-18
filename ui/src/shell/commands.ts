@@ -1,6 +1,7 @@
 // Command registry: one source for menus, toolbar, palette and global hotkeys.
 // The editor (AG4) registers its own commands here via `register`.
 import { signal } from '@preact/signals';
+import { latinKey } from '@/editor/keymap';
 
 export interface Command {
   id: string;
@@ -64,7 +65,7 @@ export function eventToHotkey(e: KeyboardEvent): string {
   const parts: string[] = [];
   if (e.ctrlKey || e.metaKey) parts.push('Ctrl');
   if (e.altKey) parts.push('Alt');
-  let k = e.key;
+  let k = latinKey(e);
   if (k === ' ') k = 'Space';
   else if (k === 'Escape') k = 'Esc';
   else if (k === 'Delete') k = 'Del';

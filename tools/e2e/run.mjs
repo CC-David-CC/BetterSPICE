@@ -525,6 +525,88 @@ try {
     check('export PNG', r.png === 'data:image/png;base64,' && r.plen > 5000, `${r.plen} chars`);
   });
 
+  /* ---------------------------------------------------------- bug review regressions */
+  await run('hotkeys in text fields', async () => {
+    await boot();
+    await ev(() => { const { C } = window.__bsState; C.newDoc(); C.applyOps([{ op: 'add', part: { type: 'res', at: [10, 10] } }, { op: 'add', part: { type: 'cap', at: [20, 10] } }]); C.select(['R1']); });
+    await page.focus('#lib-search'); await page.keyboard.type('abc');
+    await ev(() => { window.__prevented = []; window.addEventListener('keydown', e => { if (e.ctrlKey && e.key.length === 1) window.__prevented.push(e.key + ':' + e.defaultPrevented); }); });
+    for (const k of ['a', 'c', 'x', 'v', 'z', 'd', 'r']) await key(k, ['Control']);
+    const r = await ev(() => ({ prevented: window.__prevented.filter(x => x.endsWith(':true')), parts: window.__bsState.C.doc.peek().parts.map(p => p.id).join(','), sel: window.__bsState.C.selection.peek().join(',') }));
+    check('Ctrl+A / C / X / V / Z / D / R in a text field leave the canvas, the selection and the text editing alone', !r.prevented.length && r.parts === 'R1,C1' && r.sel === 'R1', JSON.stringify(r));
+  });
+
+  await run('non-Latin layouts', async () => {
+    await boot();
+    await ev(() => { const { C } = window.__bsState; C.newDoc(); C.applyOps({ op: 'add', part: { type: 'res', at: [10, 10] } }); });
+    const fire = (key, code, ctrl) => ev((key, code, ctrl) => { window.dispatchEvent(new KeyboardEvent('keydown', { key, code, ctrlKey: ctrl, bubbles: true, cancelable: true })); }, key, code, ctrl);
+    await fire('я', 'KeyZ', true);
+    const n = await ev(() => window.__bsState.C.doc.peek().parts.length);
+    await fire('к', 'KeyR', false);
+    const tool = await ev(() => window.__bsState.C.tool.peek().kind);
+    check('with a Russian layout active Ctrl+Z undoes and R still starts a resistor (keys follow their position)', n === 0 && tool === 'place', `parts ${n} · tool ${tool}`);
+  });
+
+  await run('engineering values', async () => {
+    await boot();
+    await ev(() => { const { C } = window.__bsState; C.newDoc(); C.applyOps({ op: 'add', part: { type: 'res', at: [10, 10] } }); C.select(['R1']); });
+    await sleep(200);
+    const set = async text => { await page.focus('#f-r'); await page.keyboard.down('Control'); await page.keyboard.press('a'); await page.keyboard.up('Control'); await page.keyboard.type(text); await page.keyboard.press('Enter'); await sleep(120); return ev(() => window.__bsState.C.doc.peek().parts[0].p.r); };
+    const r1 = await set('4k7'), r2 = await set('1meg'), r3 = await set('2.2U');
+    check('"4k7" is 4.7 k, "1meg" is 1 M, "2.2U" is 2.2 micro', r1 === 4700 && r2 === 1e6 && r3 === 2.2e-6, [r1, r2, r3].join(' '));
+    const undoDepth = await ev(() => window.__bsState.C.activity.peek().length);
+    await page.focus('#f-r'); await page.evaluate(() => document.activeElement.blur()); await sleep(100);
+    const undoDepth2 = await ev(() => window.__bsState.C.activity.peek().length);
+    await page.focus('#f-r'); await page.keyboard.down('Control'); await page.keyboard.press('a'); await page.keyboard.up('Control'); await page.keyboard.type('999'); await page.keyboard.press('Escape'); await sleep(100);
+    const r4 = await ev(() => window.__bsState.C.doc.peek().parts[0].p.r);
+    check('leaving a field unchanged records nothing, Esc cancels the typed text', undoDepth2 === undoDepth && r4 === 2.2e-6, `activity ${undoDepth} → ${undoDepth2} · value ${r4}`);
+  });
+
+  await run('moves keep nets apart', async () => {
+    await boot();
+    const nets = () => ev(() => { const { C } = window.__bsState; const t = C.topology.peek(); return C.doc.peek().parts.map((p, i) => p.id + ':' + t.pinNets[i].join('/')).join(' '); });
+    // an op-amp with both inputs wired from the left, dragged straight down
+    await ev(() => { const { C } = window.__bsState; C.newDoc(); C.applyOps({ op: 'add', part: { type: 'opamp', at: [20, 20] } }); const p = C.doc.peek().parts[0].pins; C.applyOps([{ op: 'wire', a: [p[0][0] - 6, p[0][1]], b: p[0] }, { op: 'wire', a: [p[1][0] - 6, p[1][1]], b: p[1] }, { op: 'wire', a: p[2], b: [p[2][0] + 6, p[2][1]] }]); C.select(['U1']); });
+    const distinct = n => new Set(n.split(':')[1].split('/')).size === 3;
+    const n0 = await nets();
+    await ev(() => window.__bsState.C.moveElements(['U1'], 0, 6));
+    const n1 = await nets();
+    await ev(() => window.__bsState.C.moveElements(['U1'], 3, -9));
+    const n2 = await nets();
+    check('dragging an op-amp keeps its three wired pins on three different nets', distinct(n0) && distinct(n1) && distinct(n2), [n0, n1, n2].join(' | '));
+    // a resistor in a straight wire, rotated twice (90 and 180 degrees)
+    await ev(() => { const { C } = window.__bsState; C.newDoc(); C.applyOps([{ op: 'wire', a: [0, 10], b: [30, 10] }, { op: 'add', part: { type: 'res', at: [15, 10] } }]); C.select(['R1']); });
+    const a0 = await nets();
+    await ev(() => window.__bsState.C.rotateSelection());
+    const a1 = await nets();
+    await ev(() => window.__bsState.C.rotateSelection());
+    const a2 = await nets();
+    const two = n => new Set(n.split(':')[1].split('/')).size === 2;
+    check('a resistor spliced into a wire is not shorted by rotating it', two(a0) && two(a1) && two(a2), [a0, a1, a2].join(' | '));
+  });
+
+  await run('rotate and mirror are exact', async () => {
+    await boot();
+    const r = await ev(() => {
+      const { C } = window.__bsState; C.newDoc();
+      const bad = [];
+      for (const type of ['npn', 'nmos', 'opamp', 'xfmr', 'reg', 'phototr']) {
+        C.newDoc(); C.applyOps({ op: 'add', part: { type, at: [20, 20] } });
+        const id = C.doc.peek().parts[0].id, before = JSON.stringify(C.doc.peek().parts[0].pins);
+        C.select([id]);
+        for (let i = 0; i < 4; i++) C.rotateSelection();
+        const rot = JSON.stringify(C.doc.peek().parts[0].pins);
+        C.mirrorSelection(); C.mirrorSelection();
+        const mir = JSON.stringify(C.doc.peek().parts[0].pins);
+        if (rot !== before || mir !== before) bad.push(type);
+      }
+      return bad;
+    });
+    check('four quarter turns and two mirrors put every part back where it was', !r.length, r.join(', '));
+    const sel = await ev(() => { const { C } = window.__bsState; C.newDoc(); C.applyOps([{ op: 'add', part: { type: 'res', at: [10, 10] } }, { op: 'add', part: { type: 'cap', at: [20, 10] } }, { op: 'wire', a: [12, 10], b: [18, 10] }]); C.select(['R1', 'C1', 'w:12,10,18,10']); C.rotateSelection(); return C.selection.peek().length; });
+    check('rotating keeps the wires selected', sel === 3, 'selected ' + sel);
+  });
+
   /* ---------------------------------------------------------- AI ops via the bridge */
   await run('ai', async () => {
     await page.waitForFunction(() => !!window.__bsBridge, { timeout: 10000 });

@@ -16,6 +16,7 @@ import { CanvasPen, CATALOG, drawSymbol, ledRgb, placePartPins, useDocSymbols, t
 import { buildGeometry, partGeom, partGeomCached, obstacles, distSeg, partsInView, wiresNear, G, LABEL_LINE, type Geometry, type PartGeom, type Rect } from './geometry';
 
 import { hotkeysEnabled, uiRequest, reducedMotion } from './signals';
+import { latinKey } from './keymap';
 import { Minimap } from './minimap';
 import { showPartMenu, showNetMenu, closeMenu, openModelDialog, MENU_STYLE } from './menu';
 import { inlineEdit, validName, nextName, setInlineHost } from './inline';
@@ -1144,6 +1145,12 @@ export class Editor {
       this.scale = ns; this.anim = null;
       this.writeView(); this.viewChanged();
     }, { passive: false });
+    // the window lost focus (Alt+Tab, a dialog of the OS): a held Space or a drag would never see its key / mouse release
+    on(window, 'blur', () => {
+      this.spaceDown = false;
+      if (this.pressed) { const id = this.pressed; this.pressed = null; S.pressParam(id, 'state', 0); }
+      if (this.drag) { this.drag = null; this.preview = null; this.markDirty(); }
+    });
     on(window, 'keydown', e => this.onKey(e));
     on(window, 'keyup', e => {
       if (e.key === ' ' && this.spaceDown) {
@@ -1512,7 +1519,7 @@ export class Editor {
 
   onKey(e: KeyboardEvent) {
     if (isTyping(e) || !hotkeysEnabled.peek() || e.defaultPrevented) return;
-    const k = e.key.length === 1 ? e.key.toLowerCase() : e.key;
+    const lk = latinKey(e), k = lk.length === 1 ? lk.toLowerCase() : lk;
     const mod = e.ctrlKey || e.metaKey;
     const t = C.tool.peek();
     const handled = () => { e.preventDefault(); this.markDirty(); };
