@@ -419,12 +419,20 @@ fn source_from_sim(ty: &str, params: &str, current: bool) -> Option<(String, Map
     }
 }
 
+/// "-5.2", "12V", "10k": a value, not a model name ("2N3904" is a name).
+fn looks_numeric(n: &str) -> bool {
+    let t = n.trim().trim_start_matches(['-', '+']);
+    let num: String = t.chars().take_while(|c| c.is_ascii_digit() || *c == '.').collect();
+    let rest = &t[num.len()..];
+    !num.is_empty() && rest.len() <= 3 && rest.chars().all(|c| c.is_ascii_alphabetic())
+}
+
 /// Model reference from the project (KiCad Sim.Library/Sim.Name, legacy Spice_Lib_File/Spice_Model).
 fn model_ref(s: &Sym) -> Option<(String, Option<String>)> {
     let lib = field(s, &["Sim.Library", "Spice_Lib_File", "SpiceLibFile"]).map(|x| x.to_string());
     let name = field(s, &["Sim.Name", "Spice_Model"]).map(|x| x.to_string());
     match (name, lib) {
-        (Some(n), l) if !n.contains('(') && !n.contains(' ') && values::parse(&n, Kind::Other).map(|_| !n.trim_start_matches(['-', '+']).starts_with(|c: char| c.is_ascii_digit() || c == '.')).unwrap_or(true) => Some((n, l)),
+        (Some(n), l) if !n.contains('(') && !n.contains(' ') && !looks_numeric(&n) => Some((n, l)),
         (None, Some(l)) => Some((String::new(), Some(l))),
         _ => None,
     }
@@ -1800,7 +1808,10 @@ fn esd_dev(c: &Comp, idx: &[usize]) -> Option<Dev> {
     Some(dev(&c.reference, "esd", Some(variant), &nm, map, c.syms[0], 0.85, "ESD / TVS array; pins by name".into()))
 }
 
-fn relay_dev(c: &Comp, idx: &[usize]) -> Option<Dev> {
+fn relay_dev(c: &Comp, _active: &[usize]) -> Option<Dev> {
+    // NC means "normally closed" here, not "no connect": use every pin
+    let all = all_idx(c);
+    let idx = &all[..];
     let coil_p = pins_named(c, idx, &["A1", "COIL+", "COIL1", "+", "COIL_A", "A", "1"]);
     let coil_n = pins_named(c, idx, &["A2", "COIL-", "COIL2", "-", "COIL_B", "B", "2", "16"]);
     let com = pins_named(c, idx, &["COM", "C", "11", "COM1", "P", "COMMON"]);
