@@ -55,7 +55,12 @@ export async function saveFile(saveAs = false): Promise<string | null> {
   try {
     if (isDesktop()) {
       const path = await D.saveFile(text, saveAs ? undefined : C.filePath.peek(), name, FILTERS);
-      if (path) C.markSaved(path);
+      if (path) {
+        // file-based child sheets that were opened are saved next to the root file
+        const dir = path.replace(/[\\/][^\\/]*$/, '');
+        for (const sf of C.sheetFilesToSave()) await D.writeText(/^([a-zA-Z]:|[\\/])/.test(sf.file) ? sf.file : dir + '/' + sf.file, sf.text);
+        C.markSaved(path);
+      }
       return path;
     }
     download(/\.bsc$/i.test(name) ? name : name + '.bsc', text);

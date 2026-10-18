@@ -137,7 +137,7 @@ export function buildTopology(doc: BscDoc): Topology {
 }
 
 /** Wire currents (positive = flowing from wire end a to end b) from pin currents, tree method. */
-export function wireCurrents(doc: BscDoc, topo: Topology, pinI: ArrayLike<number>[], out?: Float64Array): Float64Array {
+export function wireCurrents(doc: BscDoc, topo: Topology, pinI: ArrayLike<number>[], out?: Float64Array, extra?: Map<string, number>): Float64Array {
   const res = out && out.length === doc.wires.length ? out : new Float64Array(doc.wires.length);
   res.fill(0);
   const inj = new Map<string, number>();
@@ -151,6 +151,8 @@ export function wireCurrents(doc: BscDoc, topo: Topology, pinI: ArrayLike<number
       inj.set(k, (inj.get(k) || 0) - c);
     });
   });
+  // extra: current INTO something else at a point (sheet pins), like a pin current
+  if (extra) for (const [k, c] of extra) inj.set(k, (inj.get(k) || 0) - c);
   for (const e of topo.tree) {
     const s = inj.get(e.child) || 0;
     res[e.wire] = e.aIsParent ? -s : s;

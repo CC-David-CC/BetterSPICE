@@ -7,7 +7,8 @@ import { eng, engv, parseEng, TS } from '../engine/format';
 import { buildTopology, type Topology } from '../engine/topology';
 import * as C from '../state/circuit';
 import * as S from '../state/sim';
-import { openFile, saveFile } from './file';
+import { openFile, saveFile, isDesktop } from './file';
+import { readText } from '../agent/desktop';
 import { applyOp, wireId, labelId, isWireId, parseWireId } from './docops';
 import { layoutExtras, drawGraphics, drawConnectors, hitExtras, type ExtraTheme } from './extras';
 import { CanvasPen, CATALOG, drawSymbol, ledRgb, placePins, type CanvasTheme } from './symbols/index';
@@ -47,6 +48,12 @@ function readTheme(el: Element): Theme {
 }
 
 const STYLE = `
+.bs-editor .bs-crumbs { position: absolute; left: 10px; top: 10px; z-index: 6; display: flex; align-items: center; gap: 6px; padding: 4px 8px;
+  background: var(--surface); border: 1px solid var(--rule); border-radius: 2px; font: 500 12px var(--font-sans); color: var(--muted); white-space: nowrap; }
+.bs-editor .bs-crumbs b { color: var(--text); font-weight: 600; }
+.bs-editor .bs-crumbs button { background: none; border: 0; padding: 0; color: var(--muted); font: inherit; cursor: pointer; }
+.bs-editor .bs-crumbs button:hover { color: var(--text); }
+.bs-editor .bs-crumbs button.up { margin-left: 6px; padding: 1px 8px; border: 1px solid var(--rule); border-radius: 999px; }
 .bs-editor canvas { position: absolute; inset: 0; display: block; outline: none; }
 .bs-editor .bs-tip { position: absolute; left: 0; top: 0; z-index: 5; pointer-events: none; opacity: 0; transition: opacity var(--motion-micro, 150ms) linear;
   display: grid; grid-template-columns: auto auto; gap: 3px 14px; align-items: baseline; padding: 10px 12px; min-width: 150px;
@@ -67,7 +74,7 @@ type Drag =
 
 /** Draft-part hotkeys (docs/ARCHITECTURE.md "Draft parts"): key -> [type, type with Shift]. */
 const KEY_TYPES: Record<string, [string, string?]> = {
-  r: ['res'], c: ['cap'], l: ['ind'], d: ['diode'], q: ['npn', 'pnp'], m: ['nmos', 'pmos'], j: ['njf'], u: ['opamp'],
+  r: ['res'], c: ['cap'], l: ['ind'], d: ['diode', 'led'], q: ['npn', 'pnp'], m: ['nmos', 'pmos'], j: ['njf'], u: ['opamp'],
   k: ['relay'], s: ['switch'], v: ['vdc'], a: ['vsin'], i: ['idc'], b: ['reg'], x: ['subckt'], g: ['gnd'],
 };
 
@@ -142,6 +149,10 @@ export class Editor {
     this.bind();
     // react to state
     this.disposers.push(effect(() => { C.annotations.value; this.markDirty(); }));
+    this.crumbs = document.createElement('div');
+    this.crumbs.className = 'bs-crumbs';
+    host.appendChild(this.crumbs);
+    this.disposers.push(effect(() => this.renderCrumbs(C.sheetPath.value, C.root.value.name)));
     this.disposers.push(effect(() => { C.doc.value; C.selection.value; C.highlights.value; C.tool.value; S.diags.value; C.flash.value; this.markDirty(); }));
     this.disposers.push(effect(() => { const v = C.view.value; if (v !== this.lastView) this.onViewSignal(v); }));
     this.disposers.push(effect(() => { C.fitRequest.value; if (this.w) this.fit(true); }));
@@ -157,6 +168,17 @@ export class Editor {
     if ((document as any).fonts?.ready) (document as any).fonts.ready.then(() => { this.geoDoc = null; this.markDirty(); });
     this.resize();
     this.raf = requestAnimationFrame(t => this.loop(t));
+  }
+
+  crumbs!: HTMLDivElement;
+  renderCrumbs(path: { id: string; name: string }[], rootName: string) {
+    const el = this.crumbs;
+    if (!path.length) { el.style.display = 'none'; el.innerHTML = ''; return; }
+    el.style.display = '';
+    const esc = (x: string) => x.replace(/&/g, '&amp;').replace(/</g, '&lt;');
+    const items = [{ name: rootName || 'Top' }, ...path];
+    el.innerHTML = items.map((p, i) => i < items.length - 1 ? `<button data-l="${i}">${esc(p.name)}</button><span>›</span>` : `<b>${esc(p.name)}</b>`).join('') + `<button class="up" data-l="${path.length - 1}" title="Up one level (Backspace with nothing selected)">Up</button>`;
+    el.querySelectorAll('button').forEach(b => b.addEventListener('click', () => C.gotoSheetLevel(+(b as HTMLElement).dataset.l!)));
   }
 
   destroy() {
@@ -1177,7 +1199,8 @@ export class Editor {
       if (name && name !== m[1]) C.applyOps([{ op: 'del', ids: [hit] }, { op: 'label', name, at: [+m[2], +m[3]] }], 'user', { summary: `Renamed net ${m[1]} to ${name}` });
       return;
     }
-    if (hit && !isWireId(hit) && !hit.startsWith('p:')) openModelDialog(hit, 'library');
+    if (hit && hit.startsWith('sh:')) { openSheetById(hit.slice(3)); return; }
+    if (hit && !isWireId(hit) && !hit.startsWith('p:') && !hit.startsWith('gr:') && !/^(pw|g|po):/.test(hit)) openModelDialog(hit, 'library');
   }
 
   probeAt(sx: number, sy: number) {
@@ -1251,6 +1274,7 @@ export class Editor {
       else { C.select([]); C.highlight([]); }
       return handled();
     }
+    if (k === 'Backspace' && !C.selection.peek().length && C.sheetPath.peek().length) { C.closeSheet(); return handled(); }
     if (k === 'Delete' || k === 'Backspace') { C.deleteSelection(); return handled(); }
     if (k === ' ') { if (!this.spaceDown) { this.spaceDown = true; this.spaceUsed = false; } return handled(); }
     if (t.kind === 'place' && (k === 'r' || k === 'x')) {
@@ -1307,3 +1331,13 @@ function buildGeometryLite(doc: BscDoc): Geometry {
 }
 
 export type { PartGeom };
+
+/** Open a sheet of the current view; file-based sheets are read next to the open file (desktop). */
+async function openSheetById(id: string) {
+  const fp = C.filePath.peek();
+  const loader = isDesktop() ? (file: string) => {
+    const dir = fp ? fp.replace(/[\\/][^\\/]*$/, '') : '';
+    return readText(/^([a-zA-Z]:|[\\/])/.test(file) || !dir ? file : dir + '/' + file);
+  } : undefined;
+  await C.openSheet(id, loader);
+}
