@@ -26,6 +26,7 @@ import { SimSetup } from '@/panels/analysis/SimSetup';
 import { PartWizard } from '@/panels/wizard/PartWizard';
 import { ModelDialog, openModelDialog } from '@/panels/model/ModelDialog';
 import { ImportReport } from '@/panels/import/ImportReport';
+import { ExportImage } from '@/panels/export/ExportImage';
 import { loadExamples } from '@/panels/examples/data';
 import { installTestHooks, loadStressDoc } from './testHooks';
 
@@ -84,6 +85,7 @@ export function App() {
       {dialog.value === 'wizard' && <PartWizard />}
       {dialog.value === 'model' && <ModelDialog />}
       {dialog.value === 'import' && <ImportReport />}
+      {dialog.value === 'export' && <ExportImage />}
       <HelpDialogs />
       {toast.value && <div id="toast" role="status">{toast.value.text}</div>}
     </div>

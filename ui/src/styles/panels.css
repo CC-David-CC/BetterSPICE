@@ -373,3 +373,10 @@ table.meas.spec td { white-space: normal; overflow-wrap: anywhere; }
 .lvl.behavioural { color: var(--info); border-color: color-mix(in srgb, var(--info) 50%, var(--rule)); }
 .lvl.placeholder { color: var(--warn); border-color: color-mix(in srgb, var(--warn) 50%, var(--rule)); }
 .var.planned { opacity: .55; }
+.dlg.expimg { width: 1000px; height: 640px; }
+.exp-b { flex: 1; min-height: 0; display: grid; grid-template-columns: 380px minmax(0, 1fr); }
+.exp-opts { padding: 14px 22px; border-right: 1px solid var(--rule); display: grid; gap: 14px; align-content: start; }
+.exp-row { display: grid; gap: 6px; font-weight: 600; }
+.exp-row .seg { justify-self: start; }
+.exp-prev { padding: 14px; display: grid; place-items: center; min-height: 0; overflow: auto; background: var(--ground); }
+.exp-prev img { max-width: 100%; max-height: 100%; border: 1px solid var(--rule); }
