@@ -17,3 +17,4 @@ dist/
 Thumbs.db
 *.log
 *.stackdump
+.claude/worktrees/
