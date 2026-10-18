@@ -7,6 +7,12 @@ import { vert, horz } from './_h.mjs';
 const STEP = { v1: 0, v2: 2, delay: 1e-9, rise: 2e-10, fall: 2e-10, width: 3e-8, period: 6e-8 };
 const FAST = { dt: 2e-11, speed: 2e-9, vRange: 2.5, simulate: { stop: 6e-8, maxStep: 2e-11 } };
 
+/** Net label on a 2-unit stub above a point that lies on a through wire (keeps the label clear of the wire). */
+function tag(c, name, at) {
+  c.wire(at, [at[0], at[1] - 2]);
+  c.label(name, [at[0], at[1] - 2]);
+}
+
 /** One row: source at x = 2, series resistor, line from x = 13 to 19, ground row at y + 8. Returns the far-end point. */
 function row(c, k, y, src, rs, line, variant) {
   vert(c, 'V' + k, 'vpulse', 2, y, y + 8, src);
@@ -25,15 +31,15 @@ export default function (def) {
     description: 'Four 50 Ω lines (5 ns) driven through 50 Ω. The 1 V incident wave reflects with Γ = (ZL − Z0)/(ZL + Z0): open +1 (far end 2 V), short −1, 25 Ω −1/3 (0.67 V), 100 Ω +1/3 (1.33 V). The near ends show the reflection after the 10 ns round trip. Edit RL2 / RL3 or the line Z0 and watch Γ change.',
     sim: FAST }, c => {
     const loads = [['OPEN', null], ['SHORT', 0], ['R25', 25], ['R100', 100]];
-    loads.forEach(([tag, rl], k) => {
+    loads.forEach(([nm, rl], k) => {
       const y = 4 + 12 * k;
       const far = row(c, k, y, STEP, 50, { z0: 50, td: 5e-9, len: 1 }, 'ideal');
       if (rl === null) { c.wire(far, [21, y]); c.wire([2, y + 8], [6, y + 8], [13, y + 8], [19, y + 8]); }
       else if (rl === 0) { c.wire(far, [23, y], [23, y + 8]); c.wire([2, y + 8], [6, y + 8], [13, y + 8], [19, y + 8], [23, y + 8]); }
       else { c.wire(far, [23, y]); vert(c, 'RL' + k, 'res', 23, y, y + 8, { r: rl }); c.wire([2, y + 8], [6, y + 8], [13, y + 8], [19, y + 8], [23, y + 8]); }
       c.gnd([6, y + 8]);
-      c.label('NEAR_' + tag, [10, y]).label('FAR_' + tag, rl === null ? [21, y] : far);
-      c.v('Near ' + tag.toLowerCase(), [10, y]).v('Far ' + tag.toLowerCase(), rl === null ? [21, y] : far);
+      tag(c, 'NEAR_' + nm, [10, y]); c.label('FAR_' + nm, rl === null ? [21, y] : far);
+      c.v('Near ' + nm.toLowerCase(), [10, y]).v('Far ' + nm.toLowerCase(), rl === null ? [21, y] : far);
     });
   });
 
@@ -42,7 +48,7 @@ export default function (def) {
     sim: { ...FAST, vRange: 5, simulate: { stop: 4e-8, maxStep: 2e-11 } } }, c => {
     const src = { v1: 0, v2: 3.3, delay: 1e-9, rise: 3e-10, fall: 3e-10, width: 1.5e-8, period: 3e-8 };
     const line = { z0: 50, td: 3e-9, len: 0.5 };
-    [['NONE', 10, false], ['SERIES', 49, false], ['PARALLEL', 10, true]].forEach(([tag, rs, par], k) => {
+    [['NONE', 10, false], ['SERIES', 49, false], ['PARALLEL', 10, true]].forEach(([nm, rs, par], k) => {
       const y = 4 + 12 * k;
       const far = row(c, k, y, src, rs, line, 'ideal');
       c.wire(far, [23, y]);
@@ -50,8 +56,8 @@ export default function (def) {
       if (par) { c.wire([23, y], [27, y]); vert(c, 'RT' + k, 'res', 27, y, y + 8, { r: 50 }); c.wire([2, y + 8], [6, y + 8], [13, y + 8], [19, y + 8], [23, y + 8], [27, y + 8]); }
       else c.wire([2, y + 8], [6, y + 8], [13, y + 8], [19, y + 8], [23, y + 8]);
       c.gnd([6, y + 8]);
-      c.label('IN_' + tag, [23, y]);
-      c.v('Input ' + tag.toLowerCase(), [23, y]);
+      tag(c, 'IN_' + nm, [23, y]);
+      c.v('Input ' + nm.toLowerCase(), [23, y]);
     });
   });
 
@@ -74,7 +80,7 @@ export default function (def) {
     c.wire([27, 4], [27, 8]);
     c.wire([2, 12], [6, 12], [13, 12], [19, 12], [23, 12], [27, 12], [31, 12]);
     c.gnd([6, 12]);
-    c.label('DRV', [10, 4]).label('CMOS_IN', [23, 4]);
+    tag(c, 'DRV', [10, 4]); tag(c, 'CMOS_IN', [23, 4]);
     c.v('Driver', [10, 4]).v('CMOS input', [23, 4]);
   });
 
@@ -82,26 +88,26 @@ export default function (def) {
     description: '50 m of RG-58 (0.81 mm core, 2.95 mm PE dielectric: Z0 ≈ 52 Ω, velocity factor 0.67, 250 ns delay). A 5 V, 2 ns edge through 50 Ω: matched at the far end (top) the step arrives 250 ns later, smaller and rounded by the skin-effect loss; open (bottom) it doubles and comes back after 500 ns. The DC level at the end is exact (conductor resistance).',
     sim: { dt: 1e-9, speed: 2e-7, vRange: 6, simulate: { stop: 1.2e-6, maxStep: 1e-9 } } }, c => {
     const src = { v1: 0, v2: 5, delay: 1e-8, rise: 2e-9, fall: 2e-9, width: 1e-6, period: 2e-6 };
-    [['MATCHED', 52], ['OPEN', null]].forEach(([tag, rl], k) => {
+    [['MATCHED', 52], ['OPEN', null]].forEach(([nm, rl], k) => {
       const y = 4 + 12 * k;
       const far = row(c, k, y, src, 50, { len: 50 }, 'coax');
       if (rl === null) { c.wire(far, [21, y]); c.wire([2, y + 8], [6, y + 8], [13, y + 8], [19, y + 8]); }
       else { c.wire(far, [23, y]); vert(c, 'RL' + k, 'res', 23, y, y + 8, { r: rl }); c.wire([2, y + 8], [6, y + 8], [13, y + 8], [19, y + 8], [23, y + 8]); }
       c.gnd([6, y + 8]);
       const end = rl === null ? [21, y] : far;
-      c.label('SEND_' + tag, [10, y]).label('END_' + tag, end);
-      c.v('Send ' + tag.toLowerCase(), [10, y]).v('End ' + tag.toLowerCase(), end);
+      tag(c, 'SEND_' + nm, [10, y]); c.label('END_' + nm, end);
+      c.v('Send ' + nm.toLowerCase(), [10, y]).v('End ' + nm.toLowerCase(), end);
     });
   });
 
   def({ slug: 'lvds-diff-pair', category: cat, name: 'LVDS 100 Ω pair: right and wrong termination',
-    description: 'A differential driver (20 Ω per side, ±0.35 V around 1.2 V) runs 15 cm of edge-coupled microstrip (0.15 mm traces, 0.2 mm gap on 0.1 mm FR4: Zdiff ≈ 100 Ω, Zcm ≈ 29 Ω). Top: 100 Ω across the receiver, the differential edge arrives once and stays clean. Bottom: no termination (10 kΩ input), the wave doubles at the receiver and bounces between the open end and the low-impedance driver. Probe the differential voltage (V diff) at both receivers.',
+    description: 'A differential driver (20 Ω per side, ±0.2 V around 1.2 V, about ±0.29 V across 100 Ω) runs 15 cm of edge-coupled microstrip (0.15 mm traces, 0.2 mm gap on 0.1 mm FR4: Zdiff ≈ 100 Ω, Zcm ≈ 29 Ω). Top: 100 Ω across the receiver, the differential edge arrives once and stays clean. Bottom: no termination (10 kΩ input), the wave doubles at the receiver and bounces between the open end and the low-impedance driver. Probe the differential voltage (V diff) at both receivers.',
     sim: { dt: 2e-11, speed: 2e-9, vRange: 2, simulate: { stop: 3e-8, maxStep: 2e-11 } } }, c => {
-    [['OK', 100], ['OPEN', 10e3]].forEach(([tag, rt], k) => {
+    [['OK', 100], ['OPEN', 10e3]].forEach(([nm, rt], k) => {
       const y = 4 + 16 * k;
       const s = k ? '2' : '';
-      vert(c, 'VP' + s, 'vpulse', 2, y, y + 10, { v1: 0.85, v2: 1.55, delay: 1e-9, rise: 3e-10, fall: 3e-10, width: 5e-9, period: 1e-8 });
-      vert(c, 'VN' + s, 'vpulse', 6, y + 2, y + 10, { v1: 1.55, v2: 0.85, delay: 1e-9, rise: 3e-10, fall: 3e-10, width: 5e-9, period: 1e-8 });
+      vert(c, 'VP' + s, 'vpulse', 2, y, y + 10, { v1: 1, v2: 1.4, delay: 1e-9, rise: 3e-10, fall: 3e-10, width: 5e-9, period: 1e-8 });
+      vert(c, 'VN' + s, 'vpulse', 6, y + 2, y + 10, { v1: 1.4, v2: 1, delay: 1e-9, rise: 3e-10, fall: 3e-10, width: 5e-9, period: 1e-8 });
       horz(c, 'RP' + s, 'res', y, 2, 10, { r: 20 });
       horz(c, 'RN' + s, 'res', y + 2, 6, 10, { r: 20 });
       c.sym('T' + (k + 1), 'tline_diff', [16, y + 1], 'r', { len: 0.15 }, 'microstrip');
@@ -114,8 +120,8 @@ export default function (def) {
       c.wire([19, y + 2], [21, y + 2], [21, y + 4], [23, y + 4]);
       c.wire([2, y + 10], [6, y + 10], [10, y + 10], [14, y + 10], [18, y + 10]);
       c.gnd([10, y + 10]);
-      c.label('RXP_' + tag, [23, y]).label('RXN_' + tag, [23, y + 4]);
-      c.vd('V diff ' + tag.toLowerCase(), [23, y], [23, y + 4]);
+      c.label('RXP_' + nm, [23, y]).label('RXN_' + nm, [23, y + 4]);
+      c.vd('V diff ' + nm.toLowerCase(), [23, y], [23, y + 4]);
     });
   });
 
@@ -133,7 +139,7 @@ export default function (def) {
     c.wire([23, 4], [25, 4]);
     c.wire([2, 12], [6, 12], [13, 12], [17, 12], [23, 12]);
     c.gnd([6, 12]);
-    c.label('JUNCTION', [13, 4]).label('STUB_END', [25, 4]);
+    tag(c, 'JUNCTION', [13, 4]); c.label('STUB_END', [25, 4]);
     c.v('Junction', [13, 4]).v('Stub end', [25, 4]);
   });
 }

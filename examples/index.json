@@ -868,7 +868,7 @@
     "family": "rf",
     "slug": "lvds-diff-pair",
     "name": "LVDS 100 Ω pair: right and wrong termination",
-    "description": "A differential driver (20 Ω per side, ±0.35 V around 1.2 V) runs 15 cm of edge-coupled microstrip (0.15 mm traces, 0.2 mm gap on 0.1 mm FR4: Zdiff ≈ 100 Ω, Zcm ≈ 29 Ω). Top: 100 Ω across the receiver, the differential edge arrives once and stays clean. Bottom: no termination (10 kΩ input), the wave doubles at the receiver and bounces between the open end and the low-impedance driver. Probe the differential voltage (V diff) at both receivers.",
+    "description": "A differential driver (20 Ω per side, ±0.2 V around 1.2 V, about ±0.29 V across 100 Ω) runs 15 cm of edge-coupled microstrip (0.15 mm traces, 0.2 mm gap on 0.1 mm FR4: Zdiff ≈ 100 Ω, Zcm ≈ 29 Ω). Top: 100 Ω across the receiver, the differential edge arrives once and stays clean. Bottom: no termination (10 kΩ input), the wave doubles at the receiver and bounces between the open end and the low-impedance driver. Probe the differential voltage (V diff) at both receivers.",
     "file": "transmission-lines/lvds-diff-pair.bsc"
   },
   {
