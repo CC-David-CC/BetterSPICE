@@ -22,6 +22,17 @@ use tungstenite::{Message, WebSocket};
 
 pub const DEFAULT_PORT: u16 = 47800;
 pub const UI_TIMEOUT: Duration = Duration::from_secs(30);
+/// Analyses run in the window can take minutes (`bspice mcp` waits up to 600 s for them): a 30 s cap made
+/// `simulate` / `run_analysis` fail with -32003 while the window was still computing.
+pub const UI_TIMEOUT_LONG: Duration = Duration::from_secs(600);
+
+/// How long the hub waits for the window's answer to `method`.
+pub fn ui_timeout(method: &str) -> Duration {
+    match method {
+        "simulate" | "run_analysis" => UI_TIMEOUT_LONG,
+        _ => UI_TIMEOUT,
+    }
+}
 
 pub const EVENTS: &[&str] = &["circuit.changed", "selection.changed", "view.changed", "sim.state", "sim.diags", "sim.frame", "file.changed", "activity"];
 
@@ -152,11 +163,41 @@ pub fn read_token() -> Option<String> {
     std::fs::read_to_string(token_path()).ok().map(|s| s.trim().to_string()).filter(|s| !s.is_empty())
 }
 
+/// Percent-encode everything but RFC 3986 unreserved characters (UTF-8 bytes), for a URL query value.
+pub fn pct_encode(s: &str) -> String {
+    let mut out = String::with_capacity(s.len());
+    for b in s.bytes() {
+        if b.is_ascii_alphanumeric() || matches!(b, b'-' | b'_' | b'.' | b'~') {
+            out.push(b as char);
+        } else {
+            out.push_str(&format!("%{b:02X}"));
+        }
+    }
+    out
+}
+
+/// Inverse of [`pct_encode`] (`%XX` escapes; `+` stays `+`). Malformed escapes are kept as typed.
+pub fn pct_decode(s: &str) -> String {
+    let b = s.as_bytes();
+    let mut out = Vec::with_capacity(b.len());
+    let mut i = 0;
+    while i < b.len() {
+        if b[i] == b'%' && i + 2 < b.len() && b[i + 1].is_ascii_hexdigit() && b[i + 2].is_ascii_hexdigit() {
+            out.push(u8::from_str_radix(&s[i + 1..i + 3], 16).unwrap_or(b'%'));
+            i += 3;
+        } else {
+            out.push(b[i]);
+            i += 1;
+        }
+    }
+    String::from_utf8_lossy(&out).into_owned()
+}
+
 fn parse_query(q: &str) -> HashMap<String, String> {
     q.split('&')
         .filter_map(|kv| {
             let (k, v) = kv.split_once('=')?;
-            Some((k.to_string(), v.replace("%20", " ")))
+            Some((pct_decode(k), pct_decode(v)))
         })
         .collect()
 }
@@ -315,7 +356,7 @@ impl Hub {
             _ => {
                 let author = format!("ai:{agent}");
                 let p = if params.is_null() { json!({}) } else { params };
-                match self.request_ui(method, p.clone(), &author, UI_TIMEOUT) {
+                match self.request_ui(method, p.clone(), &author, ui_timeout(method)) {
                     Err(e) if e.code == E_NO_UI || e.code == E_METHOD => match native(method, &p) {
                         Some(r) => r,
                         None if e.code == E_METHOD => Err(RpcError::new(E_METHOD, format!("Unknown method `{method}`. Methods: {}.", METHODS.join(", ")))),

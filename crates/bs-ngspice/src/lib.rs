@@ -241,7 +241,10 @@ pub struct NgSpice {
 unsafe impl Send for NgSpice {}
 unsafe impl Sync for NgSpice {}
 
-static INSTANCE: OnceLock<Result<NgSpice, NgError>> = OnceLock::new();
+/// The loaded library. Only a successful load is kept: a failure (DLL not installed yet, wrong path passed once)
+/// is retried by the next call, so installing ngspice while the app runs works without a restart.
+static INSTANCE: OnceLock<NgSpice> = OnceLock::new();
+static LOAD_LOCK: Mutex<()> = Mutex::new(());
 
 #[cfg(windows)]
 const DLL_NAME: &str = "ngspice.dll";
@@ -288,12 +291,16 @@ pub fn find_library() -> Option<PathBuf> {
     None
 }
 
-/// `\\?\C:\x` -> `C:\x` (canonicalize on Windows returns verbatim paths, which some loaders dislike).
+/// `\\?\C:\x` -> `C:\x` and `\\?\UNC\srv\share\x` -> `\\srv\share\x` (canonicalize on Windows returns verbatim
+/// paths, which LOAD_WITH_ALTERED_SEARCH_PATH and some loaders dislike; a DLL on a network share kept the prefix).
 fn strip_verbatim(p: PathBuf) -> PathBuf {
     let s = p.to_string_lossy();
+    if let Some(rest) = s.strip_prefix(r"\\?\UNC\") {
+        return PathBuf::from(format!(r"\\{rest}"));
+    }
     match s.strip_prefix(r"\\?\") {
-        Some(rest) if !rest.starts_with("UNC") => PathBuf::from(rest),
-        _ => p,
+        Some(rest) => PathBuf::from(rest),
+        None => p,
     }
 }
 
@@ -301,20 +308,26 @@ impl NgSpice {
     /// Load and initialise ngspice once per process. `dll`: explicit path, else [`find_library`].
     /// Later calls return the same instance (the `dll` argument is then ignored).
     pub fn get(dll: Option<&Path>) -> Result<&'static NgSpice, NgError> {
-        let r = INSTANCE.get_or_init(|| {
-            let path = match dll.map(|p| p.to_path_buf()).or_else(find_library) {
-                Some(p) => p,
-                None => {
-                    return Err(err(
-                        "NG_DLL_MISSING",
-                        format!("{DLL_NAME} was not found (looked in $BSPICE_NGSPICE and vendor/ngspice/bin above the working directory and the executable)."),
-                        "Run `powershell -ExecutionPolicy Bypass -File scripts/fetch-ngspice.ps1`, or set BSPICE_NGSPICE to the DLL path.",
-                    ))
-                }
-            };
-            unsafe { Self::load(path) }
-        });
-        r.as_ref().map_err(|e| e.clone())
+        if let Some(ng) = INSTANCE.get() {
+            return Ok(ng);
+        }
+        // one thread loads and initialises (ngSpice_Init must run once per process); the others wait here
+        let _guard = LOAD_LOCK.lock().unwrap_or_else(|p| p.into_inner());
+        if let Some(ng) = INSTANCE.get() {
+            return Ok(ng);
+        }
+        let path = match dll.map(|p| p.to_path_buf()).or_else(find_library) {
+            Some(p) => p,
+            None => {
+                return Err(err(
+                    "NG_DLL_MISSING",
+                    format!("{DLL_NAME} was not found (looked in $BSPICE_NGSPICE and vendor/ngspice/bin above the working directory and the executable)."),
+                    "Run `powershell -ExecutionPolicy Bypass -File scripts/fetch-ngspice.ps1`, or set BSPICE_NGSPICE to the DLL path.",
+                ))
+            }
+        };
+        let ng = unsafe { Self::load(path) }?;
+        Ok(INSTANCE.get_or_init(|| ng))
     }
 
     unsafe fn load(path: PathBuf) -> Result<NgSpice, NgError> {
@@ -834,6 +847,28 @@ mod tests {
         }
         let last = *v.last().unwrap();
         assert!((last - (1.0 - (-5.0f64).exp())).abs() < 0.01, "final {last}");
+    }
+
+    #[test]
+    fn verbatim_prefix_is_stripped_for_drives_and_shares() {
+        assert_eq!(strip_verbatim(PathBuf::from(r"\\?\C:\a b\ngspice.dll")), PathBuf::from(r"C:\a b\ngspice.dll"));
+        assert_eq!(strip_verbatim(PathBuf::from(r"\\?\UNC\srv\share\ngspice.dll")), PathBuf::from(r"\\srv\share\ngspice.dll"));
+        assert_eq!(strip_verbatim(PathBuf::from(r"C:\plain\ngspice.dll")), PathBuf::from(r"C:\plain\ngspice.dll"));
+    }
+
+    /// A failed load (wrong path, DLL not installed yet) used to be cached for the life of the process: after
+    /// `get(Some(bad))` every later `get(None)` returned the same error although the DLL was found.
+    #[test]
+    fn a_failed_load_is_not_cached() {
+        if !available() {
+            return;
+        }
+        let bad = NgSpice::get(Some(Path::new("no-such-folder/ngspice.dll")));
+        // another test may have loaded the library already (then the argument is ignored, as documented)
+        if INSTANCE.get().is_none() {
+            assert_eq!(bad.err().map(|e| e.code), Some("NG_DLL_LOAD"));
+        }
+        NgSpice::get(None).unwrap_or_else(|e| panic!("the retry must find the DLL: {e}"));
     }
 
     const DIVIDER: &str = "* divider + rc\nV1 in 0 DC 10 AC 1\nR1 in out 1k\nR2 out 0 3k\nC1 out 0 1u\n.end";

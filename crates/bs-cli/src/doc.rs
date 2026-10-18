@@ -68,7 +68,12 @@ pub fn pt(v: &Value) -> Option<Pt> {
     if a.len() != 2 {
         return None;
     }
-    Some([a[0].as_i64()?, a[1].as_i64()?])
+    Some([whole(&a[0])?, whole(&a[1])?])
+}
+
+/// An integer, or a float with no fraction (JSON from Python / JS may spell 10 as 10.0).
+fn whole(v: &Value) -> Option<i64> {
+    v.as_i64().or_else(|| v.as_f64().filter(|f| f.fract() == 0.0 && f.abs() < 1e12).map(|f| f as i64))
 }
 
 fn wire(v: &Value) -> Option<[i64; 4]> {
@@ -76,7 +81,7 @@ fn wire(v: &Value) -> Option<[i64; 4]> {
     if a.len() != 4 {
         return None;
     }
-    Some([a[0].as_i64()?, a[1].as_i64()?, a[2].as_i64()?, a[3].as_i64()?])
+    Some([whole(&a[0])?, whole(&a[1])?, whole(&a[2])?, whole(&a[3])?])
 }
 
 pub fn wire_id(w: [i64; 4]) -> String {
@@ -323,7 +328,11 @@ pub fn apply_op(doc: &mut Value, op: &Value) -> Result<OpOutcome, String> {
             let pins: Vec<Pt> = if let Some(p) = src.get("pins").and_then(|v| v.as_array()) {
                 p.iter().map(|q| pt(q).ok_or_else(|| format!("Op add {id}: pins must be [x, y] integer grid points."))).collect::<Result<_, _>>()?
             } else {
-                let at = src.get("at").and_then(pt).unwrap_or([0, 0]);
+                // a missing `at` means the origin; a malformed one used to be taken for the origin too (part silently misplaced)
+                let at = match src.get("at") {
+                    None | Some(Value::Null) => [0, 0],
+                    Some(v) => pt(v).ok_or_else(|| format!("Op add {id}: `at` must be an [x, y] pair of whole grid units, got {v}."))?,
+                };
                 if ty == "gnd" {
                     vec![at]
                 } else if two_pin(&ty) {
@@ -594,6 +603,20 @@ mod tests {
         assert!(err.contains("R9"), "{err}");
         apply_ops(&mut d, &[json!({"op": "set", "id": "R1", "key": "r", "value": 2200})]).unwrap();
         assert_eq!(d["parts"][0]["p"]["r"], 2200);
+    }
+
+    #[test]
+    fn a_malformed_at_is_an_error_not_the_origin() {
+        let mut d = empty_doc("t");
+        for bad in [json!([1.5, 2]), json!(["4", "5"]), json!([1]), json!("4,5"), json!({"x": 1})] {
+            let e = apply_ops(&mut d, &[json!({"op": "add", "part": {"type": "res", "at": bad}})]).unwrap_err();
+            assert!(e.contains("`at` must be an [x, y] pair"), "{bad}: {e}");
+        }
+        assert!(d["parts"].as_array().unwrap().is_empty(), "nothing was added");
+        // whole numbers spelled as floats (Python's 10.0) are fine, and a missing `at` is still the origin
+        apply_ops(&mut d, &[json!({"op": "add", "part": {"type": "res", "at": [10.0, 4.0]}}), json!({"op": "add", "part": {"type": "res"}})]).unwrap();
+        assert_eq!(d["parts"][0]["pins"], json!([[10, 4], [10, 8]]));
+        assert_eq!(d["parts"][1]["pins"], json!([[0, 0], [0, 4]]));
     }
 
     #[test]

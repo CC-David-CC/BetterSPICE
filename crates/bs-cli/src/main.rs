@@ -69,7 +69,8 @@ impl Args {
 }
 
 fn is_flag(name: &str) -> bool {
-    matches!(name, "quiet" | "q" | "pretty" | "help" | "h" | "warnings" | "failures" | "all")
+    // boolean switches: they never take the next word as their value (`bspice import --flat x.zip`)
+    matches!(name, "quiet" | "q" | "pretty" | "help" | "h" | "warnings" | "failures" | "all" | "flat" | "no-supplies" | "force" | "retry-broken" | "models-only")
 }
 
 fn usage_err(msg: &str) -> ExitCode {
@@ -155,7 +156,12 @@ fn cmd_validate(args: &Args) -> ExitCode {
         return ExitCode::from(1);
     }
     let mut files = vec![];
-    collect_bsc(p, &mut files);
+    if p.is_file() {
+        // a file named on the command line is always validated, whatever its extension
+        files.push(p.to_path_buf());
+    } else {
+        collect_bsc(p, &mut files);
+    }
     if files.is_empty() {
         print_diags(Some(target), &[DiagJson::warning("E_FILE", format!("No .bsc files found in {target}."), "Point validate at a folder containing .bsc circuits.")]);
         return ExitCode::SUCCESS;
@@ -430,7 +436,10 @@ fn cmd_verify(args: &Args) -> ExitCode {
         // the per-device status that `bspice report` shows comes from the curated suite only
         if !all {
             let st = Path::new(h).with_file_name("status.json");
-            if std::fs::write(&st, bs_verify::report::status_json(&results, &approx)).is_ok() {
+            // merged, not replaced: a run of one circuit or a sub-folder must not drop the other devices' status
+            let old = std::fs::read_to_string(&st).ok();
+            let fresh = bs_verify::report::status_json(&results, &approx);
+            if std::fs::write(&st, bs_verify::report::merge_status_json(old.as_deref(), &fresh)).is_ok() {
                 eprintln!("wrote {}", st.display());
             }
         }
@@ -529,4 +538,31 @@ fn cmd_verify_approx(args: &Args) -> ExitCode {
         }
     }
     ExitCode::SUCCESS
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    fn args(v: &[&str]) -> Args {
+        Args::parse(&v.iter().map(|s| s.to_string()).collect::<Vec<_>>())
+    }
+
+    #[test]
+    fn boolean_switches_do_not_swallow_the_file() {
+        for sw in ["--flat", "--no-supplies", "--force", "--models-only", "--quiet"] {
+            let a = args(&[sw, "board.zip", "--out", "x.bsc"]);
+            assert_eq!(a.pos, vec!["board.zip".to_string()], "{sw} swallowed the file");
+            assert!(a.flags.iter().any(|f| format!("--{f}") == sw), "{sw} should be a flag");
+            assert_eq!(a.opt(&["out"]), Some("x.bsc"));
+        }
+    }
+
+    #[test]
+    fn options_take_their_value_including_negative_numbers() {
+        let a = args(&["f.bsc", "--source", "V1", "--start", "-5", "-o", "out.csv"]);
+        assert_eq!(a.pos, vec!["f.bsc".to_string()]);
+        assert_eq!(a.opt(&["start"]), Some("-5"));
+        assert_eq!(a.opt(&["o", "out"]), Some("out.csv"));
+    }
 }

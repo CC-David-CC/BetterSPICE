@@ -21,7 +21,8 @@ if [ "$have" != "$want" ]; then
 fi
 rustup target list --installed | grep -q wasm32-unknown-unknown || rustup target add wasm32-unknown-unknown
 
-cargo build -p bs-wasm --target wasm32-unknown-unknown "${prof_args[@]}" "${feat_args[@]}"
+# ${arr[@]+...}: an empty array is an unbound variable under `set -u` in bash < 4.4 (macOS ships 3.2)
+cargo build -p bs-wasm --target wasm32-unknown-unknown ${prof_args[@]+"${prof_args[@]}"} ${feat_args[@]+"${feat_args[@]}"}
 out=ui/src/engine/wasm/pkg
 mkdir -p "$out"
 wasm-bindgen "target/wasm32-unknown-unknown/$profile/bs_wasm.wasm" --out-dir "$out" --target web --typescript

@@ -262,10 +262,10 @@ mod imp {
                     bad("stop", "transient", "Pass a stop time (for example --stop 10m) or set sim.simulate.stop in the .bsc file.")
                 })?;
                 let max_step = num(params, &["maxStep", "max_step", "tstep"]).or(sim.max_step).unwrap_or(stop / 1000.0);
-                if !(stop > 0.0) || !(max_step > 0.0) {
+                if !(stop > 0.0 && stop.is_finite()) || !(max_step > 0.0 && max_step.is_finite()) {
                     return Err(vec![DiagJson::error(
                         "E_PARAM",
-                        format!("Transient stop ({stop} s) and max step ({max_step} s) must both be positive."),
+                        format!("Transient stop ({stop} s) and max step ({max_step} s) must both be positive and finite."),
                         "Use a positive stop time and max step, for example stop 10m, max step 1u.",
                     )]);
                 }
@@ -282,10 +282,10 @@ mod imp {
                 let f_start = num(params, &["fStart", "f_start", "fstart"]).unwrap_or(1.0);
                 let f_stop = num(params, &["fStop", "f_stop", "fstop"]).unwrap_or(1e6);
                 let ppd = num(params, &["ptsPerDec", "pts_per_dec", "points"]).unwrap_or(20.0).max(1.0) as u32;
-                if !(f_start > 0.0 && f_stop > f_start) {
+                if !(f_start > 0.0 && f_stop > f_start && f_stop.is_finite()) {
                     return Err(vec![DiagJson::error(
                         "E_PARAM",
-                        format!("AC sweep needs 0 < fStart < fStop, got fStart {f_start} Hz, fStop {f_stop} Hz."),
+                        format!("AC sweep needs 0 < fStart < fStop (both finite), got fStart {f_start} Hz, fStop {f_stop} Hz."),
                         "Use for example --fstart 1 --fstop 1meg.",
                     )]);
                 }
@@ -300,10 +300,10 @@ mod imp {
                 let start = num(params, &["start"]).ok_or_else(|| bad("start", "DC sweep", "Pass --start <value>."))?;
                 let stop = num(params, &["stop"]).ok_or_else(|| bad("stop", "DC sweep", "Pass --stop <value>."))?;
                 let step = num(params, &["step"]).unwrap_or((stop - start) / 100.0);
-                if step == 0.0 || (stop - start) / step < 0.0 {
+                if !(start.is_finite() && stop.is_finite() && step.is_finite()) || step == 0.0 || (stop - start) / step < 0.0 {
                     return Err(vec![DiagJson::error(
                         "E_PARAM",
-                        format!("DC sweep step {step} does not move from {start} to {stop}."),
+                        format!("DC sweep step {step} does not move from {start} to {stop} (all three must be finite numbers)."),
                         "Use a non-zero step with the same sign as stop - start.",
                     )]);
                 }
@@ -346,6 +346,24 @@ mod tests {
         assert_eq!(parse_si("5ms"), Some(5e-3));
         assert_eq!(parse_si("100"), Some(100.0));
         assert_eq!(parse_si("abc"), None);
+    }
+
+    const RC: &str = include_str!("../tests/fixtures/rc.bsc");
+
+    /// `--fstop inf` used to reach bs-engine, which overflowed (`attempt to add with overflow`) and panicked.
+    #[test]
+    fn non_finite_sweep_limits_are_rejected_not_passed_to_the_engine() {
+        use serde_json::json;
+        for (an, p) in [
+            ("ac", json!({"source": "V1", "fStart": "1", "fStop": "inf"})),
+            ("tran", json!({"stop": "inf", "maxStep": "1u"})),
+            ("tran", json!({"stop": "1m", "maxStep": "inf"})),
+            ("dc", json!({"source": "V1", "start": "0", "stop": "inf", "step": "1"})),
+            ("dc", json!({"source": "V1", "start": "nan", "stop": "1", "step": "0.1"})),
+        ] {
+            let e = super::simulate(RC, an, &p).expect_err(&format!("{an} {p} must be rejected"));
+            assert_eq!(e[0].code, "E_PARAM", "{an} {p}: {:?}", e[0]);
+        }
     }
 }
 

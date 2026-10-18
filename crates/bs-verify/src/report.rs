@@ -120,6 +120,21 @@ pub fn status_json(rs: &[crate::CircuitResult], approx: &[crate::approx::ApproxR
     serde_json::to_string_pretty(&v).unwrap_or_default()
 }
 
+/// `fresh` (from [`status_json`]) merged into the status file already on disk: a run that measured only some
+/// devices (one circuit, a sub-folder) replaces just those entries and keeps the rest. Writing `fresh` as it was
+/// replaced the committed `verification/status.json` (59 devices) by the few devices of a one-circuit run.
+pub fn merge_status_json(existing: Option<&str>, fresh: &str) -> String {
+    let Ok(new) = serde_json::from_str::<Vec<DeviceStatus>>(fresh) else { return fresh.to_string() };
+    let mut all: Vec<DeviceStatus> = existing.and_then(|t| serde_json::from_str(t).ok()).unwrap_or_default();
+    for n in new {
+        match all.iter_mut().find(|d| d.device == n.device) {
+            Some(slot) => *slot = n,
+            None => all.push(n),
+        }
+    }
+    serde_json::to_string_pretty(&all).unwrap_or_else(|_| fresh.to_string())
+}
+
 const BUILTIN_STATUS: &str = include_str!("../../../verification/status.json");
 
 pub fn load_status(o: &ReportOptions) -> Vec<DeviceStatus> {
@@ -151,6 +166,9 @@ pub fn load_status(o: &ReportOptions) -> Vec<DeviceStatus> {
 fn safe_svg(s: &str) -> Option<String> {
     let start = s.find("<svg")?;
     let end = s.rfind("</svg>")? + 6;
+    if end <= start {
+        return None; // "</svg>" before "<svg": not one element (the slice below would panic)
+    }
     let mut v = s[start..end].to_string();
     while let Some(a) = v.to_ascii_lowercase().find("<script") {
         let b = v.to_ascii_lowercase()[a..].find("</script>").map(|k| a + k + 9).unwrap_or(v.len());
@@ -661,6 +679,28 @@ mod tests {
     fn svg_is_sanitised() {
         let s = super::safe_svg(r#"<?xml?><svg onload="x()" width="10"><script>alert(1)</script><rect onclick='y' x="1"/></svg>"#).unwrap();
         assert!(!s.contains("script") && !s.contains("onload") && !s.contains("onclick") && s.contains("<rect"), "{s}");
+    }
+
+    #[test]
+    fn a_malformed_svg_file_is_refused_not_a_panic() {
+        assert!(super::safe_svg("</svg> text <svg").is_none());
+        assert!(super::safe_svg("<svg></svg>").is_some());
+    }
+
+    #[test]
+    fn a_partial_run_keeps_the_other_devices_in_status_json() {
+        let old = r#"[{"device":"res","class":"exact","circuits":3,"analyses":4,"analyses_pass":4,"worst":"op 1e-9 V","date":"d1"},
+                      {"device":"npn","class":"exact","circuits":2,"analyses":3,"analyses_pass":3,"worst":"tran 0.01 %","date":"d1"}]"#;
+        let fresh = r#"[{"device":"res","class":"exact","circuits":1,"analyses":2,"analyses_pass":2,"worst":"op 2e-9 V","date":"d2"},
+                        {"device":"cap","class":"exact","circuits":1,"analyses":1,"analyses_pass":1,"worst":"","date":"d2"}]"#;
+        let merged: Vec<super::DeviceStatus> = serde_json::from_str(&super::merge_status_json(Some(old), fresh)).unwrap();
+        let names: Vec<&str> = merged.iter().map(|d| d.device.as_str()).collect();
+        assert_eq!(names, ["res", "npn", "cap"], "kept npn, refreshed res, added cap");
+        assert_eq!(merged[0].date, "d2");
+        assert_eq!(merged[1].date, "d1");
+        // no file yet: the fresh status as it is
+        let first: Vec<super::DeviceStatus> = serde_json::from_str(&super::merge_status_json(None, fresh)).unwrap();
+        assert_eq!(first.len(), 2);
     }
 
     #[test]

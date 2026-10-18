@@ -13,8 +13,10 @@ $file = "ngspice-${version}_dll_64.7z"
 $url = "https://downloads.sourceforge.net/project/ngspice/ng-spice-rework/$version/$file"
 $sevenZip = 'C:\Program Files\7-Zip\7z.exe'
 
-if ((Test-Path (Join-Path $dest 'ngspice.dll')) -and -not $Force) {
-  Write-Host "ngspice.dll already present in $dest (use -Force to download again)."
+# all three DLLs: a run whose second download failed leaves ngspice.dll without sndfile / samplerate, which must not count as installed
+$have = @('ngspice.dll', 'sndfile.dll', 'samplerate.dll') | Where-Object { Test-Path (Join-Path $dest $_) }
+if (($have.Count -eq 3) -and -not $Force) {
+  Write-Host "ngspice.dll, sndfile.dll and samplerate.dll already present in $dest (use -Force to download again)."
   exit 0
 }
 if (-not (Test-Path $sevenZip)) {

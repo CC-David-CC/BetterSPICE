@@ -262,3 +262,58 @@ fn parts_validate_reports_exact_errors() {
     assert_eq!(missing.status.code(), Some(1));
     let _ = std::fs::remove_dir_all(&dir);
 }
+
+/// A non-ASCII agent name travels percent-encoded in the connect URL and comes back intact; long analyses get
+/// a long window timeout (the hub used to give up on `simulate` after 30 s although `bspice mcp` waits 600 s).
+#[test]
+fn hub_decodes_agent_names_and_waits_long_for_analyses() {
+    use bs_cli::hub::{pct_encode, ui_timeout, Hub, UI_TIMEOUT};
+    let hub = Hub::new("secret-token-abcdef".into(), None, false, "test");
+    hub.listen(47812).unwrap();
+    let url = format!("ws://127.0.0.1:47812/?token=secret-token-abcdef&agent={}", pct_encode("Claud\u{e9} \u{65e5}"));
+    let (mut ws, _) = tungstenite::connect(url).unwrap();
+    ws.send(tungstenite::Message::text(json!({"jsonrpc":"2.0","id":1,"method":"hello","params":{}}).to_string())).unwrap();
+    let r: Value = serde_json::from_str(&ws.read().unwrap().into_text().unwrap()).unwrap();
+    assert_eq!(r["result"]["agent"], "Claud\u{e9} \u{65e5}", "{r}");
+    assert_eq!(ui_timeout("simulate"), Duration::from_secs(600));
+    assert_eq!(ui_timeout("run_analysis"), Duration::from_secs(600));
+    assert_eq!(ui_timeout("apply"), UI_TIMEOUT);
+}
+
+/// A file named on the command line is validated whatever its extension (it used to be skipped with a warning
+/// and exit 0, so a broken circuit saved as `.json` looked fine).
+#[test]
+fn validate_checks_an_explicitly_named_file_with_any_extension() {
+    let dir = std::env::temp_dir().join(format!("bspice-validate-ext-{}", std::process::id()));
+    std::fs::create_dir_all(&dir).unwrap();
+    let f = dir.join("circuit.json");
+    std::fs::write(&f, r#"{"bsc":1,"name":"no ground","parts":[{"id":"R1","type":"res","pins":[[0,0],[4,0]],"p":{"r":1000}}],"wires":[],"labels":[]}"#).unwrap();
+    let out = Command::new(bin()).args(["validate", &f.to_string_lossy()]).output().unwrap();
+    assert_eq!(out.status.code(), Some(1), "{}", String::from_utf8_lossy(&out.stdout));
+    assert!(String::from_utf8_lossy(&out.stdout).contains("E_NO_GROUND"));
+    let _ = std::fs::remove_dir_all(&dir);
+}
+
+/// `bspice import --flat <file>`: a boolean switch before the file used to swallow it as its value.
+#[test]
+fn import_switch_before_the_file_keeps_the_file() {
+    let out = Command::new(bin()).args(["import", "--flat", "no/such/board.kicad_sch"]).output().unwrap();
+    let err = String::from_utf8_lossy(&out.stderr);
+    assert!(err.contains("cannot read") && err.contains("board.kicad_sch"), "the file argument was lost: {err}");
+}
+
+/// `bspice parts list <missing folder>` answered "0 part(s)" with exit 0, which looks like an empty library.
+#[test]
+fn parts_list_of_a_missing_folder_fails() {
+    let out = Command::new(bin()).args(["parts", "list", "no/such/folder"]).output().unwrap();
+    assert_eq!(out.status.code(), Some(1), "{}", String::from_utf8_lossy(&out.stderr));
+    assert!(String::from_utf8_lossy(&out.stderr).contains("not a folder"));
+}
+
+/// `--fstop inf` reached bs-engine and panicked (exit 101); it is a usage error now.
+#[test]
+fn ac_with_an_infinite_limit_is_a_diag_not_a_panic() {
+    let out = Command::new(bin()).args(["ac", &fixture("rc.bsc"), "--source", "V1", "--fstop", "inf"]).output().unwrap();
+    assert_eq!(out.status.code(), Some(1), "{}{}", String::from_utf8_lossy(&out.stdout), String::from_utf8_lossy(&out.stderr));
+    assert!(String::from_utf8_lossy(&out.stdout).contains("E_PARAM"));
+}

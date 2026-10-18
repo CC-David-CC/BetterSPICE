@@ -74,13 +74,15 @@ function pointsOf(ids: string[]): Pt[] {
 function applyAs(ops: Json[], author: string) {
   if (!Array.isArray(ops) || !ops.length) throw new RpcError(E_PARAMS, 'apply needs ops: a non-empty array of op objects (see docs/AGENT_API.md).');
   const before = new Set(C.doc.peek().parts.map(p => p.id));
-  const nDiags = C.docDiags.peek().length;
+  // A rejected batch pushes a new Diag object at the END of docDiags. Do not compare list lengths: the list is
+  // capped at 20 and drops an identical earlier message, so a repeated bad batch left the length unchanged and
+  // was reported as "No change".
+  const lastBefore = C.docDiags.peek().slice(-1)[0];
   const clean = ops.map(o => withoutAuthor(o));
   const summary = C.applyOps(clean as any, author);
   if (summary === null) {
-    const nd = C.docDiags.peek();
-    if (nd.length > nDiags) {
-      const d = nd[nd.length - 1];
+    const d = C.docDiags.peek().slice(-1)[0];
+    if (d && d !== lastBefore) {
       throw new RpcError(E_TOOL, d.message, { diags: [d] });
     }
     return { applied: false, summary: 'No change (the ops left the circuit as it was).' };
@@ -358,7 +360,18 @@ const methods: Record<string, (p: Json, author: string) => Json | Promise<Json>>
     const e = list.find(x => x.path.toLowerCase() === want) || list.find(x => x.path.replace(/\\/g, '/').toLowerCase().endsWith('/' + want.replace(/\\/g, '/')))
       || list.find(x => x.name.toLowerCase() === want) || list.find(x => x.path.toLowerCase().endsWith('/' + want + '.bsc'));
     if (!e) throw new RpcError(E_TOOL, `No example "${p.path ?? p.name}". Call list_examples for the names and paths (${list.length} examples).`);
-    if (D.isDesktop()) return methods.open_circuit({ path: e.path }, author);
+    if (D.isDesktop()) {
+      // An unsaved copy (no file path): binding the shipped example as the document's file made Save / save_circuit
+      // and the file watcher write to the example itself.
+      const text = await D.readText(e.path).catch((err: any) => { throw new RpcError(E_TOOL, String(err)); });
+      if (!C.openDoc(text, null, author)) {
+        const dg = C.docDiags.peek().slice(-1)[0];
+        throw new RpcError(E_TOOL, dg ? dg.message : 'The example could not be opened.', { diags: dg ? [dg] : [] });
+      }
+      presence(author, `Opened example ${e.name}`);
+      fn(C, 'viewFit')?.();
+      return methods.get_circuit({}, author);
+    }
     const d = await import('../panels/examples/data');
     await d.openExample(e as any, true);
     presence(author, `Opened example ${e.name}`);
@@ -477,7 +490,8 @@ function htmlText(html: string, max: number): string {
 }
 
 async function handle(req: AgentRequest): Promise<{ result?: Json; error?: Json }> {
-  const m = methods[req.method];
+  // own keys only: `constructor` / `toString` / `__proto__` are not methods
+  const m = Object.prototype.hasOwnProperty.call(methods, req.method) ? methods[req.method] : undefined;
   // list_examples, list_parts, create_part and unknown methods: the hub answers natively.
   if (!m) return { error: { code: E_METHOD, message: `The window does not implement ${req.method}.` } };
   // The user pressed Take over: refuse AI requests until the block expires (read-only queries still answer).
@@ -501,7 +515,12 @@ async function handle(req: AgentRequest): Promise<{ result?: Json; error?: Json 
 let emitFn: (event: string, data: Json) => void = () => {};
 
 function wireEvents() {
-  C.onChange(e => emitFn('circuit.changed', { ops: e.ops, author: e.author, kind: e.kind, history: !!e.history }));
+  C.onChange(e => {
+    // a different document: the last run belongs to the old one (get_measurements / get_waveform would answer with its data;
+    // the headless server drops its results in open_circuit the same way)
+    if (e.kind === 'load') lastSimulation.value = null;
+    emitFn('circuit.changed', { ops: e.ops, author: e.author, kind: e.kind, history: !!e.history });
+  });
   fn(C, 'onActivity')?.((a: any) => emitFn('activity', { author: a.author, summary: a.summary, partIds: a.partIds, time: a.time }));
   let first = true;
   effect(() => { const ids = C.selection.value; if (!first) emitFn('selection.changed', { ids }); });
@@ -538,12 +557,15 @@ async function startTauri() {
   });
   // External writes to the open file (an agent editing the .bsc, a text editor, git) reload in place.
   let unwatch: (() => void) | null = null;
+  let watchSeq = 0;
   effect(() => {
     const path = C.filePath.value;
     unwatch?.(); unwatch = null;
+    const mine = ++watchSeq;
     if (!path) return;
     // The watcher follows exactly this file (one watch at a time), and our own saves are filtered out in Rust.
-    D.watchFile(path, text => { if (text !== C.serialize()) C.reloadDoc(text, 'file'); }).then(u => { unwatch = u; }).catch(e => console.warn(`File watch for ${path} not started: ${e}`));
+    // `mine`: a watch that finished starting after the file changed again must not replace the newer one's handle.
+    D.watchFile(path, text => { if (text !== C.serialize()) C.reloadDoc(text, 'file'); }).then(u => { if (mine === watchSeq) unwatch = u; else u(); }).catch(e => console.warn(`File watch for ${path} not started: ${e}`));
   });
   window.addEventListener('beforeunload', () => emitFn('bridge.closed', {}));
   bridgeState.value = { ...bridgeState.peek(), transport: 'tauri', connected: true };

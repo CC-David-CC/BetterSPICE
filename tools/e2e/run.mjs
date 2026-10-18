@@ -539,6 +539,36 @@ try {
     check('AI presence bar shows the agent', !!r.bar && /test/.test(r.bar), r.bar || 'no .presence element');
   });
 
+  /* ---------------------------------------------------------- AI: rejected batches are always reported */
+  await run('ai rejects', async () => {
+    await page.waitForFunction(() => !!window.__bsBridge, { timeout: 10000 });
+    const r = await ev(async () => {
+      const { C } = window.__bsState; const B = window.__bsBridge;
+      C.clearDocDiags();
+      const code = x => (x.error ? String(x.error.code) : 'ok:' + JSON.stringify(x.result).slice(0, 60));
+      // the same invalid batch three times: every answer is the error (the 2nd and 3rd used to say "No change")
+      const same = [];
+      for (let k = 0; k < 3; k++) same.push(code(await B.callAsAgent('apply', { ops: [{ op: 'frobnicate' }] }, 'test')));
+      // a full diagnostics list (capped at 20) must not hide the next rejection either
+      for (let k = 0; k < 25; k++) C.applyOps({ op: 'frob' + k }, 'user');
+      const full = code(await B.callAsAgent('apply', { ops: [{ op: 'frobnicate-last' }] }, 'test'));
+      const proto = [];
+      for (const m of ['constructor', 'toString', '__proto__', 'hasOwnProperty']) proto.push(code(await B.callAsAgent(m, {}, 'test')));
+      C.clearDocDiags();
+      // results of a run belong to the document they were made on
+      B.lastSimulation.value = { analysis: 'tran', result: { t: [0, 1], series: [{ name: 'V(A)', unit: 'V', values: [0, 1] }] }, author: 'ai:test', time: 0 };
+      const before = code(await B.callAsAgent('get_waveform', { name: 'V(A)' }, 'test'));
+      C.openDoc({ bsc: 1, name: 'other', sim: { dt: 1e-6, speed: 1e-3, vRange: 10 }, parts: [], wires: [], labels: [], probes: [] });
+      const after = code(await B.callAsAgent('get_waveform', { name: 'V(A)' }, 'test'));
+      const meas = await B.callAsAgent('get_measurements', {}, 'test');
+      return { same, full, proto, stale: { before, after, last: meas.result?.last ?? null } };
+    });
+    check('AI results are dropped when another document is opened', r.stale.before.startsWith('ok:') && r.stale.after === '-32010' && r.stale.last === null, JSON.stringify(r.stale));
+    check('AI apply: a repeated invalid batch is rejected every time', r.same.every(c => c === '-32010'), r.same.join(', '));
+    check('AI apply: rejection is reported even when the diagnostics list is full', r.full === '-32010', r.full);
+    check('AI bridge: Object.prototype names are not methods', r.proto.every(c => c === '-32601'), r.proto.join(', '));
+  });
+
   check('no page errors', !pageErrors.length, pageErrors.slice(0, 5).join(' | '));
 } catch (e) {
   check('suite', false, 'exception: ' + (e && e.stack ? e.stack : String(e)));

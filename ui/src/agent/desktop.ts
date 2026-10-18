@@ -55,11 +55,17 @@ export async function engineInputJson(json: string): Promise<string> {
 export const validate = (json: string) => call<Diag[]>('validate', { json }).then(d => normalizeDiags(d));
 
 /** Watch the open file; `cb` runs with the new text on every external write (agent, editor, git). */
+let watchGen = 0;
 export async function watchFile(path: string, cb: (text: string, path: string) => void): Promise<() => void> {
-  await call<void>('watch_file', { path });
+  // The Rust side watches one file at a time (a new watch_file replaces the old one). Switching files quickly used
+  // to leave the earlier listener registered (its unlisten function was overwritten) and its late unwatch_file could
+  // cancel the newer watch: `gen` makes only the newest call live. The listener goes first so no write is missed.
+  const gen = ++watchGen;
   const { listen } = await import('@tauri-apps/api/event');
-  const un = await listen<{ path: string; text: string }>('file://changed', ev => cb(ev.payload.text, ev.payload.path));
-  return () => { un(); call('unwatch_file').catch(() => {}); };
+  const un = await listen<{ path: string; text: string }>('file://changed', ev => { if (gen === watchGen) cb(ev.payload.text, ev.payload.path); });
+  try { await call<void>('watch_file', { path }); } catch (e) { un(); throw e; }
+  if (gen !== watchGen) { un(); return () => {}; } // superseded while the watch was starting
+  return () => { un(); if (gen === watchGen) call('unwatch_file').catch(() => {}); };
 }
 
 /** Engine Diag JSON (severity "Error" | "Warning") -> UI Diag. Accepts a thrown string / array / object. */
