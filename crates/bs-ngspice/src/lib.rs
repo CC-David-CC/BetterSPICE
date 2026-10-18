@@ -1,1 +1,684 @@
-//! bs-ngspice (scaffold). See docs/ARCHITECTURE.md.
+//! bs-ngspice: ngspice shared library loaded at runtime (no link-time dependency).
+//!
+//! ```no_run
+//! let ng = bs_ngspice::NgSpice::get(None)?;            // finds vendor/ngspice/bin/ngspice.dll
+//! let mut s = ng.session();                            // exclusive use of the (process-global) simulator
+//! s.load_netlist(&["* rc", "V1 in 0 DC 1", "R1 in out 1k", "C1 out 0 1u", ".tran 10u 5m", ".end"])?;
+//! s.run()?;                                            // blocking; or s.bg_run() + s.wait()
+//! let t = s.vector("time")?; let v = s.vector("v(out)")?;
+//! # Ok::<(), bs_ngspice::NgError>(())
+//! ```
+//!
+//! ngspice keeps global state and can be initialised only once per process, so [`NgSpice::get`]
+//! returns a process-wide instance and [`NgSpice::session`] serialises users with a mutex.
+//! Vendor models are run with `ngbehavior=ltpsa` (LTspice + PSpice compatibility).
+#![allow(clippy::missing_safety_doc)]
+
+use libloading::Library;
+use std::ffi::{c_char, c_int, c_void, CStr, CString};
+use std::path::{Path, PathBuf};
+use std::sync::mpsc::{channel, Receiver, Sender};
+use std::sync::{Condvar, Mutex, MutexGuard, OnceLock};
+use std::time::{Duration, Instant};
+
+// ---------- errors ----------
+
+#[derive(Debug, Clone)]
+pub struct NgError {
+    /// Short machine code: NG_DLL_MISSING, NG_DLL_LOAD, NG_SYMBOL, NG_INIT, NG_NETLIST, NG_COMMAND,
+    /// NG_RUN, NG_TIMEOUT, NG_NO_VECTOR.
+    pub code: &'static str,
+    /// One direct sentence naming the thing.
+    pub message: String,
+    /// One short action.
+    pub fix: String,
+    /// ngspice stderr lines that explain the failure (may be empty).
+    pub log: Vec<String>,
+}
+
+impl std::fmt::Display for NgError {
+    fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+        write!(f, "{}: {} {}", self.code, self.message, self.fix)?;
+        for l in self.log.iter().take(8) {
+            write!(f, "\n  ngspice: {l}")?;
+        }
+        Ok(())
+    }
+}
+impl std::error::Error for NgError {}
+
+fn err(code: &'static str, message: impl Into<String>, fix: impl Into<String>) -> NgError {
+    NgError { code, message: message.into(), fix: fix.into(), log: vec![] }
+}
+
+// ---------- FFI types (sharedspice.h) ----------
+
+#[repr(C)]
+struct NgComplex {
+    re: f64,
+    im: f64,
+}
+
+#[repr(C)]
+struct VectorInfo {
+    v_name: *mut c_char,
+    v_type: c_int,
+    v_flags: i16,
+    v_realdata: *mut f64,
+    v_compdata: *mut NgComplex,
+    v_length: c_int,
+}
+
+#[repr(C)]
+struct VecValues {
+    name: *mut c_char,
+    creal: f64,
+    cimag: f64,
+    is_scale: bool,
+    is_complex: bool,
+}
+
+#[repr(C)]
+struct VecValuesAll {
+    veccount: c_int,
+    vecindex: c_int,
+    vecsa: *mut *mut VecValues,
+}
+
+#[repr(C)]
+struct VecInfo {
+    number: c_int,
+    vecname: *mut c_char,
+    is_real: bool,
+    pdvec: *mut c_void,
+    pdvecscale: *mut c_void,
+}
+
+#[repr(C)]
+struct VecInfoAll {
+    name: *mut c_char,
+    title: *mut c_char,
+    date: *mut c_char,
+    type_: *mut c_char,
+    veccount: c_int,
+    vecs: *mut *mut VecInfo,
+}
+
+type SendChar = unsafe extern "C" fn(*mut c_char, c_int, *mut c_void) -> c_int;
+type SendStat = unsafe extern "C" fn(*mut c_char, c_int, *mut c_void) -> c_int;
+type ControlledExit = unsafe extern "C" fn(c_int, bool, bool, c_int, *mut c_void) -> c_int;
+type SendData = unsafe extern "C" fn(*mut VecValuesAll, c_int, c_int, *mut c_void) -> c_int;
+type SendInitData = unsafe extern "C" fn(*mut VecInfoAll, c_int, *mut c_void) -> c_int;
+type BgThreadRunning = unsafe extern "C" fn(bool, c_int, *mut c_void) -> c_int;
+
+type FnInit = unsafe extern "C" fn(
+    Option<SendChar>,
+    Option<SendStat>,
+    Option<ControlledExit>,
+    Option<SendData>,
+    Option<SendInitData>,
+    Option<BgThreadRunning>,
+    *mut c_void,
+) -> c_int;
+type FnCommand = unsafe extern "C" fn(*mut c_char) -> c_int;
+type FnCirc = unsafe extern "C" fn(*mut *mut c_char) -> c_int;
+type FnRunning = unsafe extern "C" fn() -> bool;
+type FnGetVecInfo = unsafe extern "C" fn(*mut c_char) -> *mut VectorInfo;
+type FnCurPlot = unsafe extern "C" fn() -> *mut c_char;
+type FnAllVecs = unsafe extern "C" fn(*mut c_char) -> *mut *mut c_char;
+
+// ---------- shared callback state ----------
+
+/// One streamed simulation point from ngspice's SendData callback (`bg_run` and `run`).
+#[derive(Debug, Clone)]
+pub struct DataPoint {
+    /// Index of the point in the current plot.
+    pub index: usize,
+    /// (vector name, real, imag) for every vector of the plot.
+    pub values: Vec<(String, f64, f64)>,
+}
+
+#[derive(Default)]
+struct Shared {
+    out: Mutex<Vec<String>>,
+    status: Mutex<String>,
+    running: Mutex<bool>,
+    cv: Condvar,
+    data_tx: Mutex<Option<Sender<DataPoint>>>,
+    exited: Mutex<Option<i32>>,
+}
+
+fn shared() -> &'static Shared {
+    static S: OnceLock<Shared> = OnceLock::new();
+    S.get_or_init(Shared::default)
+}
+
+unsafe fn cstr(p: *const c_char) -> String {
+    if p.is_null() {
+        String::new()
+    } else {
+        CStr::from_ptr(p).to_string_lossy().into_owned()
+    }
+}
+
+unsafe extern "C" fn cb_send_char(s: *mut c_char, _id: c_int, _u: *mut c_void) -> c_int {
+    let line = cstr(s);
+    if std::env::var_os("BSPICE_NGSPICE_ECHO").is_some() {
+        eprintln!("[ngspice] {line}");
+    }
+    if let Ok(mut o) = shared().out.lock() {
+        if o.len() > 20000 {
+            o.drain(..10000);
+        }
+        o.push(line);
+    }
+    0
+}
+
+unsafe extern "C" fn cb_send_stat(s: *mut c_char, _id: c_int, _u: *mut c_void) -> c_int {
+    if let Ok(mut st) = shared().status.lock() {
+        *st = cstr(s);
+    }
+    0
+}
+
+unsafe extern "C" fn cb_exit(status: c_int, _imm: bool, _quit: bool, _id: c_int, _u: *mut c_void) -> c_int {
+    if let Ok(mut e) = shared().exited.lock() {
+        *e = Some(status);
+    }
+    0
+}
+
+unsafe extern "C" fn cb_send_data(all: *mut VecValuesAll, _count: c_int, _id: c_int, _u: *mut c_void) -> c_int {
+    let Ok(guard) = shared().data_tx.lock() else { return 0 };
+    let Some(tx) = guard.as_ref() else { return 0 };
+    if all.is_null() {
+        return 0;
+    }
+    let a = &*all;
+    let mut values = Vec::with_capacity(a.veccount.max(0) as usize);
+    for i in 0..a.veccount.max(0) as usize {
+        let v = *a.vecsa.add(i);
+        if v.is_null() {
+            continue;
+        }
+        let v = &*v;
+        values.push((cstr(v.name), v.creal, v.cimag));
+    }
+    let _ = tx.send(DataPoint { index: a.vecindex.max(0) as usize, values });
+    0
+}
+
+unsafe extern "C" fn cb_init_data(_all: *mut VecInfoAll, _id: c_int, _u: *mut c_void) -> c_int {
+    0
+}
+
+unsafe extern "C" fn cb_bg_running(noruns: bool, _id: c_int, _u: *mut c_void) -> c_int {
+    // noruns == true: background thread stopped
+    let s = shared();
+    if let Ok(mut r) = s.running.lock() {
+        *r = !noruns;
+    }
+    s.cv.notify_all();
+    0
+}
+
+// ---------- library ----------
+
+pub struct NgSpice {
+    _lib: Library,
+    path: PathBuf,
+    command: FnCommand,
+    circ: FnCirc,
+    running: FnRunning,
+    get_vec: FnGetVecInfo,
+    cur_plot: FnCurPlot,
+    all_vecs: FnAllVecs,
+    lock: Mutex<()>,
+}
+
+// The function pointers are plain C entry points; ngspice's own calls are serialised by `lock`.
+unsafe impl Send for NgSpice {}
+unsafe impl Sync for NgSpice {}
+
+static INSTANCE: OnceLock<Result<NgSpice, NgError>> = OnceLock::new();
+
+#[cfg(windows)]
+const DLL_NAME: &str = "ngspice.dll";
+#[cfg(target_os = "macos")]
+const DLL_NAME: &str = "libngspice.dylib";
+#[cfg(all(unix, not(target_os = "macos")))]
+const DLL_NAME: &str = "libngspice.so";
+
+/// Where the DLL is looked for: `$BSPICE_NGSPICE` (file or folder), then `vendor/ngspice/bin`
+/// in the current directory or any ancestor, then any ancestor of the executable, then the
+/// executable's folder (bundled app).
+pub fn find_library() -> Option<PathBuf> {
+    if let Some(p) = std::env::var_os("BSPICE_NGSPICE") {
+        let p = PathBuf::from(p);
+        if p.is_file() {
+            return Some(p);
+        }
+        if p.join(DLL_NAME).is_file() {
+            return Some(p.join(DLL_NAME));
+        }
+    }
+    let mut starts = vec![];
+    if let Ok(c) = std::env::current_dir() {
+        starts.push(c);
+    }
+    if let Ok(e) = std::env::current_exe() {
+        if let Some(d) = e.parent() {
+            if d.join(DLL_NAME).is_file() {
+                return Some(d.join(DLL_NAME));
+            }
+            starts.push(d.to_path_buf());
+        }
+    }
+    for s in starts {
+        let mut cur: Option<&Path> = Some(&s);
+        while let Some(d) = cur {
+            let cand = d.join("vendor").join("ngspice").join("bin").join(DLL_NAME);
+            if cand.is_file() {
+                return Some(cand);
+            }
+            cur = d.parent();
+        }
+    }
+    None
+}
+
+/// `\\?\C:\x` -> `C:\x` (canonicalize on Windows returns verbatim paths, which some loaders dislike).
+fn strip_verbatim(p: PathBuf) -> PathBuf {
+    let s = p.to_string_lossy();
+    match s.strip_prefix(r"\\?\") {
+        Some(rest) if !rest.starts_with("UNC") => PathBuf::from(rest),
+        _ => p,
+    }
+}
+
+impl NgSpice {
+    /// Load and initialise ngspice once per process. `dll`: explicit path, else [`find_library`].
+    /// Later calls return the same instance (the `dll` argument is then ignored).
+    pub fn get(dll: Option<&Path>) -> Result<&'static NgSpice, NgError> {
+        let r = INSTANCE.get_or_init(|| {
+            let path = match dll.map(|p| p.to_path_buf()).or_else(find_library) {
+                Some(p) => p,
+                None => {
+                    return Err(err(
+                        "NG_DLL_MISSING",
+                        format!("{DLL_NAME} was not found (looked in $BSPICE_NGSPICE and vendor/ngspice/bin above the working directory and the executable)."),
+                        "Run `powershell -ExecutionPolicy Bypass -File scripts/fetch-ngspice.ps1`, or set BSPICE_NGSPICE to the DLL path.",
+                    ))
+                }
+            };
+            unsafe { Self::load(path) }
+        });
+        r.as_ref().map_err(|e| e.clone())
+    }
+
+    unsafe fn load(path: PathBuf) -> Result<NgSpice, NgError> {
+        // Code models and spinit: SPICE_LIB_DIR = <dll dir>/share/ngspice when present.
+        if std::env::var_os("SPICE_LIB_DIR").is_none() {
+            if let Some(dir) = path.parent() {
+                let share = dir.join("share").join("ngspice");
+                if share.is_dir() {
+                    std::env::set_var("SPICE_LIB_DIR", &share);
+                }
+            }
+        }
+        let path = std::fs::canonicalize(&path).map(strip_verbatim).unwrap_or(path);
+        // Windows: resolve libomp140.x86_64.dll etc. from the DLL's own folder.
+        #[cfg(windows)]
+        let loaded = libloading::os::windows::Library::load_with_flags(&path, libloading::os::windows::LOAD_WITH_ALTERED_SEARCH_PATH).map(Library::from);
+        #[cfg(not(windows))]
+        let loaded = Library::new(&path);
+        let lib = loaded.map_err(|e| {
+            err(
+                "NG_DLL_LOAD",
+                format!("Cannot load {}: {e}.", path.display()),
+                "Check it is the 64-bit ngspice shared library and that libomp140.x86_64.dll sits next to it (rerun scripts/fetch-ngspice.ps1 -Force).",
+            )
+        })?;
+        macro_rules! sym {
+            ($t:ty, $name:literal) => {{
+                let s: libloading::Symbol<$t> = lib.get(concat!($name, "\0").as_bytes()).map_err(|e| {
+                    err(
+                        "NG_SYMBOL",
+                        format!("{} has no entry point {}: {e}.", path.display(), $name),
+                        "Use the ngspice shared-library package (ngspice-47_dll_64.7z), not the console ngspice.exe build.",
+                    )
+                })?;
+                *s
+            }};
+        }
+        let init: FnInit = sym!(FnInit, "ngSpice_Init");
+        let command: FnCommand = sym!(FnCommand, "ngSpice_Command");
+        let circ: FnCirc = sym!(FnCirc, "ngSpice_Circ");
+        let running: FnRunning = sym!(FnRunning, "ngSpice_running");
+        let get_vec: FnGetVecInfo = sym!(FnGetVecInfo, "ngGet_Vec_Info");
+        let cur_plot: FnCurPlot = sym!(FnCurPlot, "ngSpice_CurPlot");
+        let all_vecs: FnAllVecs = sym!(FnAllVecs, "ngSpice_AllVecs");
+        let _ = shared();
+        let rc = init(
+            Some(cb_send_char),
+            Some(cb_send_stat),
+            Some(cb_exit),
+            Some(cb_send_data),
+            Some(cb_init_data),
+            Some(cb_bg_running),
+            std::ptr::null_mut(),
+        );
+        if rc != 0 {
+            return Err(err("NG_INIT", format!("ngSpice_Init in {} returned {rc}.", path.display()), "Reinstall ngspice with scripts/fetch-ngspice.ps1 -Force."));
+        }
+        let ng = NgSpice { _lib: lib, path, command, circ, running, get_vec, cur_plot, all_vecs, lock: Mutex::new(()) };
+        // LTspice + PSpice compatibility for vendor models.
+        let _ = ng.raw_command("set ngbehavior=ltpsa");
+        Ok(ng)
+    }
+
+    pub fn path(&self) -> &Path {
+        &self.path
+    }
+
+    /// Exclusive access to the simulator until the session is dropped.
+    pub fn session(&'static self) -> Session {
+        let guard = self.lock.lock().unwrap_or_else(|p| p.into_inner());
+        Session { ng: self, _guard: guard }
+    }
+
+    fn raw_command(&self, cmd: &str) -> Result<(), NgError> {
+        let c = CString::new(cmd).map_err(|_| err("NG_COMMAND", format!("ngspice command contains a NUL byte: {cmd:?}."), "Remove the NUL character."))?;
+        let rc = unsafe { (self.command)(c.as_ptr() as *mut c_char) };
+        if rc != 0 {
+            return Err(err("NG_COMMAND", format!("ngspice command `{cmd}` failed (code {rc})."), "Check the command syntax in the ngspice manual."));
+        }
+        Ok(())
+    }
+}
+
+/// Exclusive handle on the simulator (see [`NgSpice::session`]).
+pub struct Session {
+    ng: &'static NgSpice,
+    _guard: MutexGuard<'static, ()>,
+}
+
+/// Lines of ngspice output that indicate a real error.
+fn error_lines(lines: &[String]) -> Vec<String> {
+    lines
+        .iter()
+        .map(|l| l.trim_start_matches("stderr ").trim_start_matches("stdout ").to_string())
+        .filter(|l| {
+            let lower = l.to_ascii_lowercase();
+            (lower.starts_with("error") || lower.contains(" error") || lower.contains("fatal") || lower.contains("unknown model") || lower.contains("could not find"))
+                && !lower.contains("no error")
+        })
+        .collect()
+}
+
+impl Session {
+    /// Drain the captured ngspice stdout/stderr lines (prefixed "stdout " / "stderr ").
+    pub fn take_output(&mut self) -> Vec<String> {
+        std::mem::take(&mut *shared().out.lock().unwrap())
+    }
+
+    /// Last status string ("tran 45%"...).
+    pub fn status(&self) -> String {
+        shared().status.lock().unwrap().clone()
+    }
+
+    /// Run an interpreter command (`run`, `bg_halt`, `alter R1=2k`, `set ...`).
+    pub fn command(&mut self, cmd: &str) -> Result<(), NgError> {
+        self.take_output();
+        self.ng.raw_command(cmd)?;
+        let out = self.take_output();
+        let errs = error_lines(&out);
+        if !errs.is_empty() {
+            return Err(NgError {
+                code: "NG_COMMAND",
+                message: format!("ngspice reported an error for `{cmd}`: {}", errs[0]),
+                fix: "Check the command and the circuit (see the ngspice log lines).".into(),
+                log: errs,
+            });
+        }
+        Ok(())
+    }
+
+    /// Clear previous circuits and plots, then load a netlist (title line first, `.end` last).
+    /// Errors name the failing netlist line where ngspice reports one.
+    pub fn load_netlist<S: AsRef<str>>(&mut self, lines: &[S]) -> Result<(), NgError> {
+        let _ = self.ng.raw_command("destroy all");
+        let _ = self.ng.raw_command("remcirc");
+        self.take_output();
+        let mut owned: Vec<CString> = Vec::with_capacity(lines.len() + 1);
+        for (i, l) in lines.iter().enumerate() {
+            owned.push(CString::new(l.as_ref()).map_err(|_| {
+                err("NG_NETLIST", format!("Netlist line {} contains a NUL byte.", i + 1), "Remove the NUL character from that line.")
+            })?);
+        }
+        let has_end = lines.iter().any(|l| l.as_ref().trim().eq_ignore_ascii_case(".end"));
+        if !has_end {
+            owned.push(CString::new(".end").unwrap());
+        }
+        let mut ptrs: Vec<*mut c_char> = owned.iter().map(|c| c.as_ptr() as *mut c_char).collect();
+        ptrs.push(std::ptr::null_mut());
+        let rc = unsafe { (self.ng.circ)(ptrs.as_mut_ptr()) };
+        let out = self.take_output();
+        let errs = error_lines(&out);
+        if rc != 0 || !errs.is_empty() {
+            return Err(NgError {
+                code: "NG_NETLIST",
+                message: format!(
+                    "ngspice rejected the netlist ({} lines): {}",
+                    lines.len(),
+                    errs.first().cloned().unwrap_or_else(|| format!("ngSpice_Circ returned {rc}"))
+                ),
+                fix: "Fix the netlist line or model named in the message (vendor models run with ngbehavior=ltpsa).".into(),
+                log: errs,
+            });
+        }
+        Ok(())
+    }
+
+    /// Run the loaded analysis to completion in the foreground.
+    pub fn run(&mut self) -> Result<(), NgError> {
+        self.take_output();
+        self.ng.raw_command("run")?;
+        self.check_run_output()
+    }
+
+    fn check_run_output(&mut self) -> Result<(), NgError> {
+        let out = self.take_output();
+        let errs = error_lines(&out);
+        if !errs.is_empty() {
+            return Err(NgError {
+                code: "NG_RUN",
+                message: format!("ngspice simulation failed: {}", errs[0]),
+                fix: "Check the device or node named in the message; try a smaller max step or .options gmin / reltol.".into(),
+                log: errs,
+            });
+        }
+        Ok(())
+    }
+
+    /// Start the analysis in ngspice's background thread. Use [`Session::subscribe`] to stream points.
+    pub fn bg_run(&mut self) -> Result<(), NgError> {
+        self.take_output();
+        *shared().running.lock().unwrap() = true;
+        self.ng.raw_command("bg_run")
+    }
+
+    pub fn halt(&mut self) -> Result<(), NgError> {
+        self.ng.raw_command("bg_halt")
+    }
+
+    pub fn resume(&mut self) -> Result<(), NgError> {
+        *shared().running.lock().unwrap() = true;
+        self.ng.raw_command("bg_resume")
+    }
+
+    pub fn is_running(&self) -> bool {
+        unsafe { (self.ng.running)() }
+    }
+
+    /// Wait until the background run ends. `Err(NG_TIMEOUT)` after `timeout`, `Err(NG_RUN)` on simulation errors.
+    pub fn wait(&mut self, timeout: Duration) -> Result<(), NgError> {
+        let t0 = Instant::now();
+        let s = shared();
+        let mut r = s.running.lock().unwrap();
+        while *r || unsafe { (self.ng.running)() } {
+            let left = timeout.checked_sub(t0.elapsed()).ok_or_else(|| {
+                err("NG_TIMEOUT", format!("ngspice background run still going after {:.1} s.", timeout.as_secs_f64()), "Halt it with halt(), or reduce the stop time.")
+            })?;
+            r = s.cv.wait_timeout(r, left.min(Duration::from_millis(50))).unwrap().0;
+        }
+        drop(r);
+        self.check_run_output()
+    }
+
+    /// Stream every accepted point from now on (SendData callback). Replaces a previous subscriber.
+    pub fn subscribe(&mut self) -> Receiver<DataPoint> {
+        let (tx, rx) = channel();
+        *shared().data_tx.lock().unwrap() = Some(tx);
+        rx
+    }
+
+    pub fn unsubscribe(&mut self) {
+        *shared().data_tx.lock().unwrap() = None;
+    }
+
+    /// Name of the current plot ("tran1", "ac1", "op1").
+    pub fn current_plot(&self) -> String {
+        unsafe { cstr((self.ng.cur_plot)()) }
+    }
+
+    /// Vector names of a plot (current plot if `None`).
+    pub fn vector_names(&self, plot: Option<&str>) -> Vec<String> {
+        let p = CString::new(plot.map(|s| s.to_string()).unwrap_or_else(|| self.current_plot())).unwrap_or_default();
+        let mut out = vec![];
+        unsafe {
+            let arr = (self.ng.all_vecs)(p.as_ptr() as *mut c_char);
+            if arr.is_null() {
+                return out;
+            }
+            let mut i = 0;
+            loop {
+                let s = *arr.add(i);
+                if s.is_null() {
+                    break;
+                }
+                out.push(cstr(s));
+                i += 1;
+            }
+        }
+        out
+    }
+
+    /// Real data of a vector (`time`, `v(out)`, `i(v1)`, `tran1.v(out)`). Complex vectors return magnitude.
+    pub fn vector(&self, name: &str) -> Result<Vec<f64>, NgError> {
+        self.vector_complex(name).map(|v| v.into_iter().map(|(re, im)| if im == 0.0 { re } else { (re * re + im * im).sqrt() }).collect())
+    }
+
+    /// (re, im) pairs of a vector; real vectors have im = 0.
+    pub fn vector_complex(&self, name: &str) -> Result<Vec<(f64, f64)>, NgError> {
+        let c = CString::new(name).map_err(|_| err("NG_NO_VECTOR", "Vector name contains a NUL byte.", "Use a plain vector name like v(out)."))?;
+        unsafe {
+            let vi = (self.ng.get_vec)(c.as_ptr() as *mut c_char);
+            if vi.is_null() {
+                let names = self.vector_names(None);
+                return Err(err(
+                    "NG_NO_VECTOR",
+                    format!("ngspice has no vector `{name}` in plot {} (vectors: {}).", self.current_plot(), names.join(", ")),
+                    "Use one of the listed names; node voltages are v(<node>), source currents i(<vsource>).",
+                ));
+            }
+            let v = &*vi;
+            let n = v.v_length.max(0) as usize;
+            let mut out = Vec::with_capacity(n);
+            if !v.v_realdata.is_null() {
+                for i in 0..n {
+                    out.push((*v.v_realdata.add(i), 0.0));
+                }
+            } else if !v.v_compdata.is_null() {
+                for i in 0..n {
+                    let z = &*v.v_compdata.add(i);
+                    out.push((z.re, z.im));
+                }
+            }
+            Ok(out)
+        }
+    }
+}
+
+/// Convenience: load a netlist, run it in the foreground, return the requested vectors
+/// (all vectors of the result plot when `vectors` is empty).
+pub fn run_netlist(netlist: &str, vectors: &[&str]) -> Result<Vec<(String, Vec<f64>)>, NgError> {
+    let ng = NgSpice::get(None)?;
+    let mut s = ng.session();
+    let lines: Vec<&str> = netlist.lines().collect();
+    s.load_netlist(&lines)?;
+    s.run()?;
+    let names: Vec<String> = if vectors.is_empty() { s.vector_names(None) } else { vectors.iter().map(|s| s.to_string()).collect() };
+    names.into_iter().map(|n| s.vector(&n).map(|v| (n, v))).collect()
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    fn available() -> bool {
+        if find_library().is_none() {
+            eprintln!("skipping: ngspice DLL not found (run scripts/fetch-ngspice.ps1)");
+            return false;
+        }
+        true
+    }
+
+    /// RC low-pass step response: v(out)(t) = 1 - exp(-t / RC), RC = 1 ms.
+    #[test]
+    fn rc_step_response() {
+        if !available() {
+            return;
+        }
+        let net = "* rc step\nV1 in 0 PULSE(0 1 0 1n 1n 1 2)\nR1 in out 1k\nC1 out 0 1u\n.tran 10u 5m\n.end";
+        let r = run_netlist(net, &["time", "v(out)"]).unwrap_or_else(|e| panic!("{e}"));
+        let t = &r[0].1;
+        let v = &r[1].1;
+        assert!(t.len() > 50, "too few points: {}", t.len());
+        for (ti, vi) in t.iter().zip(v.iter()) {
+            if *ti > 1e-4 {
+                let exact = 1.0 - (-ti / 1e-3).exp();
+                assert!((vi - exact).abs() < 0.01, "v(out)({ti}) = {vi}, expected {exact}");
+            }
+        }
+        let last = *v.last().unwrap();
+        assert!((last - (1.0 - (-5.0f64).exp())).abs() < 0.01, "final {last}");
+    }
+
+    #[test]
+    fn background_run_streams_and_reports_errors() {
+        if !available() {
+            return;
+        }
+        let ng = NgSpice::get(None).unwrap();
+        {
+            let mut s = ng.session();
+            s.load_netlist(&["* rc bg", "V1 in 0 DC 2", "R1 in out 1k", "C1 out 0 1u", ".tran 5u 2m", ".end"]).unwrap();
+            let rx = s.subscribe();
+            s.bg_run().unwrap();
+            s.wait(Duration::from_secs(20)).unwrap();
+            s.unsubscribe();
+            let pts: Vec<DataPoint> = rx.try_iter().collect();
+            assert!(pts.len() > 10, "streamed {} points", pts.len());
+            let v = s.vector("v(out)").unwrap();
+            assert!((v.last().unwrap() - 2.0).abs() < 0.01);
+            assert!(s.vector("v(nope)").is_err());
+        }
+        {
+            let mut s = ng.session();
+            let e = s.load_netlist(&["* bad", "R1 a 0", ".op", ".end"]);
+            assert!(e.is_err(), "bad netlist should fail");
+        }
+    }
+}

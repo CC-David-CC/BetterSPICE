@@ -1,0 +1,113 @@
+{
+  "bspart": "1.0",
+  "kind": "analog.opamp",
+  "identity": {
+    "mpn": "TL072",
+    "manufacturer": "Texas Instruments",
+    "description": "Dual low-noise JFET-input op-amp",
+    "aliases": ["TL072CP", "TL072CDR"]
+  },
+  "package": {
+    "name": "SOIC-8",
+    "mounting": "smd",
+    "pins": [
+      {
+        "number": "1",
+        "name": "OUT1",
+        "function": "out"
+      },
+      {
+        "number": "2",
+        "name": "IN1-",
+        "function": "in-"
+      },
+      {
+        "number": "3",
+        "name": "IN1+",
+        "function": "in+"
+      },
+      {
+        "number": "4",
+        "name": "V-",
+        "function": "v-"
+      },
+      {
+        "number": "5",
+        "name": "IN2+",
+        "function": "other"
+      },
+      {
+        "number": "6",
+        "name": "IN2-",
+        "function": "other"
+      },
+      {
+        "number": "7",
+        "name": "OUT2",
+        "function": "other"
+      },
+      {
+        "number": "8",
+        "name": "V+",
+        "function": "v+"
+      }
+    ],
+    "fields": {
+      "pin_count": { "typ": 8, "unit": "" }
+    }
+  },
+  "electrical": {
+    "vs": { "min": 10, "max": 36, "unit": "V" },
+    "avol": {
+      "min": 88,
+      "typ": 106,
+      "unit": "dB",
+      "conditions": {
+        "rl": 2000,
+        "vs": 30
+      },
+      "note": "25 V/mV min, 200 V/mV typ"
+    },
+    "gbw": { "typ": 3000000.0, "unit": "Hz" },
+    "slew": { "min": 8000000.0, "typ": 13000000.0, "unit": "V/s" },
+    "vos": { "typ": 0.003, "max": 0.01, "unit": "V" },
+    "ib": { "typ": 6.5e-11, "max": 2e-10, "unit": "A" },
+    "ios": { "typ": 5e-12, "max": 1e-10, "unit": "A" },
+    "iq": { "typ": 0.0014, "max": 0.0025, "unit": "A" },
+    "vout_swing_headroom": {
+      "typ": 1.5,
+      "unit": "V",
+      "conditions": {
+        "rl": 10000
+      }
+    },
+    "vicm_headroom": { "typ": 0.5, "unit": "V", "unverified": true },
+    "rout": { "typ": 100, "unit": "Ohm", "unverified": true },
+    "isc": { "typ": 0.04, "unit": "A", "unverified": true },
+    "phase_margin": { "typ": 56, "unit": "deg", "unverified": true }
+  },
+  "noise": {
+    "en": {
+      "typ": 1.8e-08,
+      "unit": "V/rtHz",
+      "conditions": {
+        "f": 1000
+      }
+    },
+    "in_noise": { "typ": 1e-14, "unit": "A/rtHz" },
+    "cmrr": { "min": 70, "typ": 86, "unit": "dB" },
+    "psrr": { "min": 70, "typ": 86, "unit": "dB" }
+  },
+  "thermal": {
+    "theta_ja": { "typ": 120, "unit": "C/W", "unverified": true },
+    "tj_max": { "max": 150, "unit": "C" }
+  },
+  "provenance": {
+    "author": "BetterSPICE AG5 (from published datasheet values)",
+    "created": "2026-10-18T06:00:00Z",
+    "tool": "parts/library/_src/build_library.py",
+    "datasheet": {
+      "url": "https://www.ti.com/lit/ds/symlink/tl072.pdf"
+    }
+  }
+}

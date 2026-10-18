@@ -1,0 +1,132 @@
+use serde::{Deserialize, Serialize};
+use serde_json::Value;
+use tauri_plugin_dialog::DialogExt;
+
+#[derive(Deserialize, Default)]
+pub struct Filter {
+    pub name: String,
+    pub extensions: Vec<String>,
+}
+
+fn default_filters() -> Vec<Filter> {
+    vec![
+        Filter { name: "BetterSPICE circuit".into(), extensions: vec!["bsc".into()] },
+        Filter { name: "BetterSPICE part".into(), extensions: vec!["bspart".into()] },
+        Filter { name: "All files".into(), extensions: vec!["*".into()] },
+    ]
+}
+
+#[derive(Serialize)]
+pub struct OpenedFile {
+    pub path: String,
+    pub text: String,
+}
+
+fn norm(p: &std::path::Path) -> String {
+    p.to_string_lossy().to_string()
+}
+
+/// Show the native Open dialog and read the chosen file. `null` when the user cancels.
+#[tauri::command]
+pub async fn open_file(app: tauri::AppHandle, title: Option<String>, filters: Option<Vec<Filter>>) -> Result<Option<OpenedFile>, String> {
+    let mut d = app.dialog().file().set_title(title.unwrap_or_else(|| "Open circuit".into()));
+    for f in filters.unwrap_or_else(default_filters) {
+        let ext: Vec<&str> = f.extensions.iter().map(|s| s.as_str()).collect();
+        d = d.add_filter(f.name, &ext);
+    }
+    let Some(fp) = d.blocking_pick_file() else { return Ok(None) };
+    let path = fp
+        .into_path()
+        .map_err(|e| format!("The chosen file is not a local path ({e}); pick a file on a local or mapped drive."))?;
+    let text = std::fs::read_to_string(&path)
+        .map_err(|e| format!("Cannot read {}: {e}. Check the file exists and is not locked by another program.", path.display()))?;
+    Ok(Some(OpenedFile { path: norm(&path), text }))
+}
+
+/// Write `text` to `path`, or (no path) show the Save dialog first. Returns the written path, `null` on cancel.
+#[tauri::command]
+pub async fn save_file(
+    app: tauri::AppHandle,
+    text: String,
+    path: Option<String>,
+    suggested_name: Option<String>,
+    filters: Option<Vec<Filter>>,
+) -> Result<Option<String>, String> {
+    let target = match path {
+        Some(p) => std::path::PathBuf::from(p),
+        None => {
+            let mut d = app.dialog().file().set_title("Save circuit");
+            if let Some(n) = suggested_name {
+                d = d.set_file_name(n);
+            }
+            for f in filters.unwrap_or_else(default_filters) {
+                let ext: Vec<&str> = f.extensions.iter().map(|s| s.as_str()).collect();
+                d = d.add_filter(f.name, &ext);
+            }
+            let Some(fp) = d.blocking_save_file() else { return Ok(None) };
+            fp.into_path()
+                .map_err(|e| format!("The chosen location is not a local path ({e}); save to a local or mapped drive."))?
+        }
+    };
+    crate::watcher::note_own_write(&app, &target, &text);
+    std::fs::write(&target, text)
+        .map_err(|e| format!("Cannot write {}: {e}. Check the folder exists and you have write permission.", target.display()))?;
+    Ok(Some(norm(&target)))
+}
+
+#[tauri::command]
+pub async fn read_text(path: String) -> Result<String, String> {
+    std::fs::read_to_string(&path).map_err(|e| format!("Cannot read {path}: {e}. Check the path is correct and the file is not locked."))
+}
+
+#[tauri::command]
+pub async fn write_text(app: tauri::AppHandle, path: String, text: String) -> Result<(), String> {
+    let p = std::path::PathBuf::from(&path);
+    if let Some(dir) = p.parent() {
+        if !dir.as_os_str().is_empty() && !dir.is_dir() {
+            return Err(format!(
+                "Cannot write {path}: folder {} does not exist. Create it first or choose another folder.",
+                dir.display()
+            ));
+        }
+    }
+    crate::watcher::note_own_write(&app, &p, &text);
+    std::fs::write(&p, text).map_err(|e| format!("Cannot write {path}: {e}. Check you have write permission and the file is not open read-only."))
+}
+
+/// Run `bs-engine` analysis `analysis` (`op` | `tran` | `ac` | `dc`) on a worker thread.
+/// Rejects with an array of Diags (JSON objects) so the Diagnostics panel can show them.
+#[tauri::command]
+pub async fn simulate(json: String, analysis: String, params: Option<Value>) -> Result<Value, Value> {
+    let params = params.unwrap_or(Value::Null);
+    let res = tauri::async_runtime::spawn_blocking(move || bs_cli::sim::simulate(&json, &analysis, &params)).await;
+    match res {
+        Ok(Ok(v)) => Ok(v),
+        Ok(Err(diags)) => Err(serde_json::to_value(diags).unwrap_or(Value::Null)),
+        Err(e) => Err(serde_json::to_value(vec![bs_cli::diag::DiagJson::error(
+            "E_INTERNAL",
+            format!("The simulation worker thread crashed: {e}."),
+            "Save the circuit and report it with the file attached; try a smaller stop time meanwhile.",
+        )])
+        .unwrap_or(Value::Null)),
+    }
+}
+
+/// Validate a circuit: every Diag (errors and warnings) as JSON.
+#[tauri::command]
+pub async fn validate(json: String) -> Result<Value, String> {
+    let d = tauri::async_runtime::spawn_blocking(move || bs_cli::sim::validate(&json))
+        .await
+        .map_err(|e| format!("The validation worker thread crashed: {e}."))?;
+    Ok(serde_json::to_value(d).unwrap_or(Value::Null))
+}
+
+/// Example circuits from `../examples` (or `$BSPICE_EXAMPLES`).
+#[tauri::command]
+pub async fn list_examples() -> Result<Vec<bs_cli::examples::ExampleInfo>, String> {
+    let dir = bs_cli::examples::find_examples_dir().ok_or_else(|| {
+        "No examples folder found next to the app or in any parent of the working directory. Set BSPICE_EXAMPLES to the folder that holds the .bsc examples."
+            .to_string()
+    })?;
+    Ok(bs_cli::examples::list_examples(&dir))
+}

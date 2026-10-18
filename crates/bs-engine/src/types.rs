@@ -1,0 +1,124 @@
+//! Result types shared by the live view and the analyses.
+
+use std::collections::BTreeMap;
+
+use serde::{Deserialize, Serialize};
+
+use crate::diag::Diag;
+
+/// Latest solution, cheap to read every UI frame.
+#[derive(Clone, Debug, Default, Serialize, Deserialize)]
+pub struct Frame {
+    /// Simulation time (s).
+    pub t: f64,
+    /// Last accepted time step (s).
+    pub dt: f64,
+    /// Node voltage per net id (net 0 = ground = 0 V).
+    pub node_v: Vec<f64>,
+    /// Per part (same order as `Circuit::parts`), per pin: current INTO the part (A).
+    pub pin_i: Vec<Vec<f64>>,
+    /// Per part: dissipated / delivered power (W, positive = absorbed).
+    pub power: Vec<f64>,
+    /// Per part: extra state shown in the UI (LED glow 0..1, switch state, regulator output target...).
+    pub state: Vec<f64>,
+    /// "x,y" -> net id for every connected grid point.
+    pub net_of_point: BTreeMap<String, usize>,
+    /// Net names by id.
+    pub net_names: Vec<String>,
+    /// Newton iterations used by the last step.
+    pub iters: u32,
+}
+
+impl Frame {
+    /// Voltage at a grid point, if the point is connected.
+    pub fn v_at(&self, p: [i32; 2]) -> Option<f64> {
+        self.net_of_point.get(&crate::circuit::point_key(p)).map(|&n| self.node_v[n])
+    }
+}
+
+/// What one `Live::advance` call did.
+#[derive(Clone, Debug, Default, Serialize, Deserialize)]
+pub struct Report {
+    /// Accepted steps.
+    pub steps: u32,
+    /// Rejected (retried) steps.
+    pub rejected: u32,
+    /// Simulation time reached.
+    pub t: f64,
+    /// Simulated seconds advanced in this call.
+    pub advanced: f64,
+    /// True if the call stopped because of the wall-time or step budget.
+    pub budget_hit: bool,
+    /// Wall time used (ms), 0 where no clock is available.
+    pub wall_ms: f64,
+    /// Errors stop the simulation (later calls do nothing until edit/reset).
+    pub diags: Vec<Diag>,
+    /// True if the simulation is stopped by an error.
+    pub stopped: bool,
+}
+
+/// DC operating point.
+#[derive(Clone, Debug, Default, Serialize, Deserialize)]
+pub struct OpResult {
+    pub node_v: Vec<f64>,
+    pub net_names: Vec<String>,
+    pub part_ids: Vec<String>,
+    pub pin_i: Vec<Vec<f64>>,
+    pub power: Vec<f64>,
+    /// Newton iterations in total.
+    pub iters: u32,
+    /// How the point was found: "newton", "gmin", "source".
+    pub method: String,
+    /// Warnings.
+    pub diags: Vec<Diag>,
+}
+
+#[derive(Clone, Debug, Default, Serialize, Deserialize)]
+pub struct Series {
+    /// "V(VOUT)", "I(R1)", "I(Q1.b)".
+    pub name: String,
+    /// "V" or "A".
+    pub unit: String,
+    pub values: Vec<f64>,
+}
+
+/// Waveforms: one x axis (`t`: time for tran, swept value for dc_sweep).
+#[derive(Clone, Debug, Default, Serialize, Deserialize)]
+pub struct Waves {
+    pub t: Vec<f64>,
+    pub series: Vec<Series>,
+    /// Name of the x axis: "time" or the swept source id.
+    #[serde(default)]
+    pub x_name: String,
+    /// Warnings.
+    #[serde(default)]
+    pub diags: Vec<Diag>,
+}
+
+impl Waves {
+    pub fn get(&self, name: &str) -> Option<&Series> {
+        self.series.iter().find(|s| s.name == name)
+    }
+}
+
+#[derive(Clone, Debug, Default, Serialize, Deserialize)]
+pub struct AcSeries {
+    /// "V(VOUT)".
+    pub name: String,
+    pub mag_db: Vec<f64>,
+    pub phase_deg: Vec<f64>,
+}
+
+#[derive(Clone, Debug, Default, Serialize, Deserialize)]
+pub struct AcResult {
+    pub f: Vec<f64>,
+    pub series: Vec<AcSeries>,
+    #[serde(default)]
+    pub diags: Vec<Diag>,
+}
+
+impl AcResult {
+    pub fn get(&self, name: &str) -> Option<&AcSeries> {
+        self.series.iter().find(|s| s.name == name)
+    }
+}

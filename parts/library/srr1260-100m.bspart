@@ -1,0 +1,54 @@
+{
+  "bspart": "1.0",
+  "kind": "passive.inductor",
+  "identity": {
+    "mpn": "SRR1260-100M",
+    "manufacturer": "Bourns",
+    "family": "SRR1260",
+    "description": "Shielded SMD power inductor 10 µH"
+  },
+  "package": {
+    "name": "12.5 x 12.5 x 6 mm",
+    "mounting": "smd",
+    "pins": [
+      {
+        "number": "1",
+        "name": "1",
+        "function": "a"
+      },
+      {
+        "number": "2",
+        "name": "2",
+        "function": "b"
+      }
+    ],
+    "fields": {
+      "shielded": { "typ": 1, "unit": "" },
+      "pin_count": { "typ": 2, "unit": "" }
+    }
+  },
+  "electrical": {
+    "inductance": {
+      "min": 8e-06,
+      "typ": 1e-05,
+      "max": 1.2e-05,
+      "unit": "H",
+      "conditions": {
+        "f": 100000.0
+      }
+    },
+    "tolerance": { "typ": 20, "unit": "%" },
+    "dcr": { "max": 0.02, "unit": "Ohm", "unverified": true },
+    "isat": { "typ": 6.5, "unit": "A", "unverified": true },
+    "irms": { "max": 5.5, "unit": "A", "unverified": true },
+    "srf": { "typ": 25000000.0, "unit": "Hz", "unverified": true }
+  },
+  "provenance": {
+    "author": "BetterSPICE AG5 (from published datasheet values)",
+    "created": "2026-10-18T06:00:00Z",
+    "tool": "parts/library/_src/build_library.py",
+    "datasheet": {
+      "url": "https://www.bourns.com/docs/Product-Datasheets/SRR1260.pdf"
+    }
+  }
+}

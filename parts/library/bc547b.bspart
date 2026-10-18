@@ -1,0 +1,91 @@
+{
+  "bspart": "1.0",
+  "kind": "transistor.npn",
+  "identity": {
+    "mpn": "BC547B",
+    "manufacturer": "onsemi",
+    "description": "Low-noise NPN, 45 V, 100 mA, gain group B",
+    "aliases": ["BC547BTA"]
+  },
+  "package": {
+    "name": "TO-92",
+    "mounting": "tht",
+    "pins": [
+      {
+        "number": "1",
+        "name": "C",
+        "function": "c"
+      },
+      {
+        "number": "2",
+        "name": "B",
+        "function": "b"
+      },
+      {
+        "number": "3",
+        "name": "E",
+        "function": "e"
+      }
+    ],
+    "fields": {
+      "pin_count": { "typ": 3, "unit": "" }
+    }
+  },
+  "electrical": {
+    "hfe": {
+      "min": 200,
+      "typ": 290,
+      "max": 450,
+      "unit": "",
+      "conditions": {
+        "ic": 0.002,
+        "vce": 5.0
+      }
+    },
+    "vceo": { "max": 45, "unit": "V" },
+    "ic_max": { "max": 0.1, "unit": "A" },
+    "vce_sat": {
+      "typ": 0.09,
+      "max": 0.25,
+      "unit": "V",
+      "conditions": {
+        "ic": 0.01,
+        "ib": 0.0005
+      }
+    },
+    "vbe": {
+      "min": 0.58,
+      "typ": 0.66,
+      "max": 0.7,
+      "unit": "V",
+      "conditions": {
+        "ic": 0.002,
+        "vce": 5.0
+      }
+    },
+    "ft": { "typ": 300000000.0, "unit": "Hz" },
+    "cob": { "typ": 3.5e-12, "unit": "F", "unverified": true },
+    "cib": { "typ": 9e-12, "unit": "F", "unverified": true },
+    "vaf": { "typ": 63, "unit": "V", "unverified": true }
+  },
+  "thermal": {
+    "theta_ja": { "typ": 200, "unit": "C/W", "unverified": true },
+    "tj_max": { "max": 150, "unit": "C" },
+    "pd_max": {
+      "max": 0.625,
+      "unit": "W",
+      "conditions": {
+        "ta": 25
+      },
+      "unverified": true
+    }
+  },
+  "provenance": {
+    "author": "BetterSPICE AG5 (from published datasheet values)",
+    "created": "2026-10-18T06:00:00Z",
+    "tool": "parts/library/_src/build_library.py",
+    "datasheet": {
+      "url": "https://www.onsemi.com/pdf/datasheet/bc546-d.pdf"
+    }
+  }
+}

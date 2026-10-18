@@ -1,0 +1,179 @@
+{
+  "template": 1,
+  "name": "timer555",
+  "kind": "analog.timer555",
+  "label": "Analog · 555 timer",
+  "device": "timer555",
+  "groups": ["Electrical", "Thermal", "Package"],
+  "pins": ["gnd", "trig", "out", "reset", "ctrl", "thr", "dis", "vcc"],
+  "fields": [
+    {
+      "key": "vcc",
+      "label": "Supply voltage range",
+      "symbol": "V_CC",
+      "unit": "V",
+      "columns": ["min", "max"],
+      "required": true,
+      "group": "Electrical",
+      "range": [1, 30],
+      "datasheet_hint": "Recommended Operating Conditions, row \"Supply Voltage\" (V_CC)."
+    },
+    {
+      "key": "icc",
+      "label": "Supply current",
+      "symbol": "I_CC",
+      "unit": "A",
+      "columns": ["typ", "max"],
+      "required": false,
+      "group": "Electrical",
+      "range": [0, 0.1],
+      "datasheet_hint": "Electrical Characteristics, row \"Supply Current\" with output low, no load, at V_CC = 5 V and 15 V."
+    },
+    {
+      "key": "vth_frac",
+      "label": "Threshold voltage (fraction of V_CC)",
+      "symbol": "V_TH/V_CC",
+      "unit": "",
+      "columns": ["typ"],
+      "required": false,
+      "group": "Electrical",
+      "range": [0.5, 0.8],
+      "datasheet_hint": "Electrical Characteristics, row \"Threshold Voltage Level\" divided by V_CC (nominally 2/3)."
+    },
+    {
+      "key": "vtrig_frac",
+      "label": "Trigger voltage (fraction of V_CC)",
+      "symbol": "V_TRIG/V_CC",
+      "unit": "",
+      "columns": ["typ"],
+      "required": false,
+      "group": "Electrical",
+      "range": [0.2, 0.5],
+      "datasheet_hint": "Electrical Characteristics, row \"Trigger Voltage Level\" divided by V_CC (nominally 1/3)."
+    },
+    {
+      "key": "voh_drop",
+      "label": "Output high drop below V_CC",
+      "symbol": "V_CC − V_OH",
+      "unit": "V",
+      "columns": ["typ", "max"],
+      "required": false,
+      "group": "Electrical",
+      "range": [0, 5],
+      "datasheet_hint": "Electrical Characteristics, row \"High-Level Output Voltage\" at I_OH = −100 mA: V_CC minus that value (≈1.7 V for bipolar, ≈0 for CMOS)."
+    },
+    {
+      "key": "vol",
+      "label": "Output low voltage",
+      "symbol": "V_OL",
+      "unit": "V",
+      "columns": ["typ", "max"],
+      "required": false,
+      "group": "Electrical",
+      "range": [0, 5],
+      "conditions": ["iout"],
+      "datasheet_hint": "Electrical Characteristics, row \"Low-Level Output Voltage\" at I_OL = 10 mA..100 mA."
+    },
+    {
+      "key": "io_max",
+      "label": "Output current",
+      "symbol": "I_O",
+      "unit": "A",
+      "columns": ["max"],
+      "required": false,
+      "group": "Electrical",
+      "range": [0, 1],
+      "datasheet_hint": "Absolute Maximum Ratings, row \"Output Current\" (±200 mA for NE555)."
+    },
+    {
+      "key": "tr",
+      "label": "Output rise time",
+      "symbol": "t_r",
+      "unit": "s",
+      "columns": ["typ"],
+      "required": false,
+      "group": "Electrical",
+      "range": [0, 1e-05],
+      "datasheet_hint": "Switching Characteristics, row \"Output Pulse Rise Time\"."
+    },
+    {
+      "key": "fmax",
+      "label": "Maximum astable frequency",
+      "symbol": "f_max",
+      "unit": "Hz",
+      "columns": ["typ"],
+      "required": false,
+      "group": "Electrical",
+      "range": [0, 100000000.0],
+      "datasheet_hint": "Electrical Characteristics, row \"Maximum Frequency\" in astable mode (typ)."
+    },
+    {
+      "key": "timing_error",
+      "label": "Initial timing error",
+      "symbol": "Δt/t",
+      "unit": "%",
+      "columns": ["typ", "max"],
+      "required": false,
+      "group": "Electrical",
+      "range": [0, 50],
+      "datasheet_hint": "Electrical Characteristics, row \"Timing Error, Initial Accuracy\" (monostable and astable rows)."
+    },
+    {
+      "key": "theta_ja",
+      "label": "Thermal resistance, junction to ambient",
+      "symbol": "θ_JA",
+      "unit": "C/W",
+      "columns": ["typ", "max"],
+      "required": false,
+      "group": "Thermal",
+      "range": [0.1, 2000],
+      "datasheet_hint": "Thermal Characteristics / Thermal Information table, row \"Junction-to-Ambient\" (R_θJA); note the PCB it is quoted on (JEDEC 1s or 2s2p)."
+    },
+    {
+      "key": "theta_jc",
+      "label": "Thermal resistance, junction to case",
+      "symbol": "θ_JC",
+      "unit": "C/W",
+      "columns": ["typ", "max"],
+      "required": false,
+      "group": "Thermal",
+      "range": [0.01, 500],
+      "datasheet_hint": "Thermal Characteristics table, row \"Junction-to-Case\" (R_θJC); for power packages use the tab / bottom value."
+    },
+    {
+      "key": "tj_max",
+      "label": "Maximum junction temperature",
+      "symbol": "T_J(max)",
+      "unit": "C",
+      "columns": ["max"],
+      "required": false,
+      "group": "Thermal",
+      "range": [50, 250],
+      "datasheet_hint": "Absolute Maximum Ratings table, row \"Junction Temperature\" or \"Operating Junction Temperature\" (T_J)."
+    },
+    {
+      "key": "pd_max",
+      "label": "Power dissipation",
+      "symbol": "P_D",
+      "unit": "W",
+      "columns": ["max"],
+      "required": false,
+      "group": "Thermal",
+      "range": [0.001, 5000],
+      "conditions": ["ta"],
+      "datasheet_hint": "Absolute Maximum Ratings, row \"Power Dissipation\" (P_D or P_tot) at T_A = 25 °C; if only a derating curve exists read its 25 °C value."
+    },
+    {
+      "key": "pin_count",
+      "label": "Pin count",
+      "symbol": "N_pins",
+      "unit": "",
+      "columns": ["typ"],
+      "required": false,
+      "group": "Package",
+      "range": [1, 2000],
+      "datasheet_hint": "Package / Pin Configuration drawing on page 1 or 2; count every terminal including the exposed pad."
+    }
+  ],
+  "curves": []
+}

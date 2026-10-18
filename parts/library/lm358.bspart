@@ -1,0 +1,127 @@
+{
+  "bspart": "1.0",
+  "kind": "analog.opamp",
+  "identity": {
+    "mpn": "LM358",
+    "manufacturer": "Texas Instruments",
+    "description": "Dual low-power op-amp, single supply 3 V to 32 V",
+    "aliases": ["LM358DR", "LM358P"]
+  },
+  "package": {
+    "name": "SOIC-8",
+    "mounting": "smd",
+    "pins": [
+      {
+        "number": "1",
+        "name": "OUT1",
+        "function": "out"
+      },
+      {
+        "number": "2",
+        "name": "IN1-",
+        "function": "in-"
+      },
+      {
+        "number": "3",
+        "name": "IN1+",
+        "function": "in+"
+      },
+      {
+        "number": "4",
+        "name": "GND",
+        "function": "v-"
+      },
+      {
+        "number": "5",
+        "name": "IN2+",
+        "function": "other"
+      },
+      {
+        "number": "6",
+        "name": "IN2-",
+        "function": "other"
+      },
+      {
+        "number": "7",
+        "name": "OUT2",
+        "function": "other"
+      },
+      {
+        "number": "8",
+        "name": "V+",
+        "function": "v+"
+      }
+    ],
+    "fields": {
+      "pin_count": { "typ": 8, "unit": "" }
+    }
+  },
+  "electrical": {
+    "vs": { "min": 3, "max": 32, "unit": "V" },
+    "avol": {
+      "min": 88,
+      "typ": 100,
+      "unit": "dB",
+      "conditions": {
+        "rl": 2000,
+        "vs": 15
+      },
+      "note": "25 V/mV min, 100 V/mV typ"
+    },
+    "gbw": { "typ": 700000.0, "unit": "Hz", "unverified": true, "note": "0.7 MHz (LM358), 1.2 MHz for LM358B" },
+    "slew": { "typ": 300000.0, "unit": "V/s" },
+    "vos": { "typ": 0.002, "max": 0.007, "unit": "V" },
+    "ib": { "typ": 2e-08, "max": 2.5e-07, "unit": "A" },
+    "ios": { "typ": 2e-09, "max": 5e-08, "unit": "A" },
+    "iq": { "typ": 0.00035, "max": 0.0006, "unit": "A", "note": "0.7 mA typ for both amplifiers at V+ = 5 V" },
+    "vout_swing_headroom": { "typ": 1.5, "unit": "V", "note": "V_OH ≈ V+ − 1.5 V; output swings to ground" },
+    "vicm_headroom": { "typ": 1.5, "unit": "V" },
+    "rout": { "typ": 50, "unit": "Ohm", "unverified": true },
+    "isc": { "typ": 0.04, "unit": "A" }
+  },
+  "noise": {
+    "en": {
+      "typ": 4e-08,
+      "unit": "V/rtHz",
+      "conditions": {
+        "f": 1000
+      }
+    },
+    "cmrr": { "min": 65, "typ": 80, "unit": "dB" },
+    "psrr": { "min": 65, "typ": 100, "unit": "dB" }
+  },
+  "thermal": {
+    "theta_ja": { "typ": 120, "unit": "C/W", "unverified": true },
+    "tj_max": { "max": 150, "unit": "C" }
+  },
+  "model": {
+    "live": {
+      "device": "opamp",
+      "variant": "5pin",
+      "p": {
+        "gain": 100000.0,
+        "gbw": 700000.0,
+        "slew": 300000.0,
+        "vos": 0.002,
+        "rail": 1.5,
+        "iq": 0.00035,
+        "rout": 50
+      },
+      "pins": {
+        "in+": "3",
+        "in-": "2",
+        "out": "1",
+        "v+": "8",
+        "v-": "4"
+      }
+    }
+  },
+  "provenance": {
+    "author": "BetterSPICE AG5 (from published datasheet values)",
+    "created": "2026-10-18T06:00:00Z",
+    "tool": "parts/library/_src/build_library.py",
+    "datasheet": {
+      "url": "https://www.ti.com/lit/ds/symlink/lm358.pdf"
+    }
+  }
+}

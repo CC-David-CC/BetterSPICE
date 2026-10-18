@@ -1,0 +1,96 @@
+{
+  "bspart": "1.0",
+  "kind": "analog.comparator",
+  "identity": {
+    "mpn": "LM393",
+    "manufacturer": "Texas Instruments",
+    "description": "Dual open-collector comparator, 2 V to 36 V",
+    "aliases": ["LM393DR", "LM393P"]
+  },
+  "package": {
+    "name": "SOIC-8",
+    "mounting": "smd",
+    "pins": [
+      {
+        "number": "1",
+        "name": "OUT1",
+        "function": "out"
+      },
+      {
+        "number": "2",
+        "name": "IN1-",
+        "function": "in-"
+      },
+      {
+        "number": "3",
+        "name": "IN1+",
+        "function": "in+"
+      },
+      {
+        "number": "4",
+        "name": "GND",
+        "function": "v-"
+      },
+      {
+        "number": "5",
+        "name": "IN2+",
+        "function": "other"
+      },
+      {
+        "number": "6",
+        "name": "IN2-",
+        "function": "other"
+      },
+      {
+        "number": "7",
+        "name": "OUT2",
+        "function": "other"
+      },
+      {
+        "number": "8",
+        "name": "VCC",
+        "function": "v+"
+      }
+    ],
+    "fields": {
+      "pin_count": { "typ": 8, "unit": "" }
+    }
+  },
+  "electrical": {
+    "vs": { "min": 2, "max": 36, "unit": "V" },
+    "tpd": {
+      "typ": 1.3e-06,
+      "unit": "s",
+      "conditions": {
+        "rl": 5100
+      },
+      "note": "100 mV step, 5 mV overdrive; 0.3 µs with TTL-level drive"
+    },
+    "hyst": { "typ": 0, "unit": "V" },
+    "output_type": { "typ": 1, "unit": "" },
+    "vos": { "typ": 0.002, "max": 0.005, "unit": "V" },
+    "ib": { "typ": 2.5e-08, "max": 2.5e-07, "unit": "A" },
+    "iq": { "typ": 0.000225, "max": 0.0005, "unit": "A", "note": "0.45 mA typ for both comparators" },
+    "isink": { "min": 0.006, "unit": "A", "unverified": true },
+    "vol": {
+      "typ": 0.15,
+      "max": 0.4,
+      "unit": "V",
+      "conditions": {
+        "iout": 0.004
+      }
+    }
+  },
+  "thermal": {
+    "theta_ja": { "typ": 120, "unit": "C/W", "unverified": true },
+    "tj_max": { "max": 150, "unit": "C" }
+  },
+  "provenance": {
+    "author": "BetterSPICE AG5 (from published datasheet values)",
+    "created": "2026-10-18T06:00:00Z",
+    "tool": "parts/library/_src/build_library.py",
+    "datasheet": {
+      "url": "https://www.ti.com/lit/ds/symlink/lm393.pdf"
+    }
+  }
+}

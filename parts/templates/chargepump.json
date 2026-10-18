@@ -1,0 +1,157 @@
+{
+  "template": 1,
+  "name": "chargepump",
+  "kind": "regulator.chargepump",
+  "label": "Regulator · Charge pump",
+  "device": "reg",
+  "reg_kind": "chargepump",
+  "groups": ["Electrical", "Stability", "Thermal", "Package"],
+  "pins": ["in", "out", "gnd"],
+  "fields": [
+    {
+      "key": "mode",
+      "label": "Mode (−1 = inverter, 2 = doubler)",
+      "symbol": "mode",
+      "unit": "",
+      "columns": ["typ"],
+      "required": true,
+      "group": "Electrical",
+      "range": [-2, 3],
+      "datasheet_hint": "Title and Typical Application drawing: \"voltage inverter\" (−1) or \"voltage doubler\" (2)."
+    },
+    {
+      "key": "vin",
+      "label": "Input voltage range",
+      "symbol": "V_IN",
+      "unit": "V",
+      "columns": ["min", "max"],
+      "required": true,
+      "group": "Electrical",
+      "range": [0, 100],
+      "datasheet_hint": "Recommended Operating Conditions, row \"Supply Voltage\"."
+    },
+    {
+      "key": "rout",
+      "label": "Output resistance",
+      "symbol": "R_OUT",
+      "unit": "Ohm",
+      "columns": ["typ", "max"],
+      "required": true,
+      "group": "Electrical",
+      "range": [0, 10000],
+      "datasheet_hint": "Electrical Characteristics, row \"Output Resistance\" (R_O) with the recommended pump capacitors (e.g. 10 µF)."
+    },
+    {
+      "key": "fsw",
+      "label": "Oscillator frequency",
+      "symbol": "f_OSC",
+      "unit": "Hz",
+      "columns": ["typ"],
+      "required": false,
+      "group": "Electrical",
+      "range": [10, 100000000.0],
+      "datasheet_hint": "Electrical Characteristics, row \"Oscillator Frequency\" (the pump runs at half of it on some parts)."
+    },
+    {
+      "key": "iq",
+      "label": "Supply current",
+      "symbol": "I_Q",
+      "unit": "A",
+      "columns": ["typ", "max"],
+      "required": false,
+      "group": "Electrical",
+      "range": [0, 0.1],
+      "datasheet_hint": "Electrical Characteristics, row \"Supply Current\" with no load."
+    },
+    {
+      "key": "ilim",
+      "label": "Maximum output current",
+      "symbol": "I_OUT",
+      "unit": "A",
+      "columns": ["max"],
+      "required": false,
+      "group": "Electrical",
+      "range": [0, 10],
+      "datasheet_hint": "Recommended Operating Conditions, or Electrical Characteristics, row \"Output Current\"."
+    },
+    {
+      "key": "eff_power",
+      "label": "Power efficiency",
+      "symbol": "η_P",
+      "unit": "",
+      "columns": ["typ"],
+      "required": false,
+      "group": "Electrical",
+      "range": [0, 1],
+      "datasheet_hint": "Electrical Characteristics, row \"Power Efficiency\" at the stated load."
+    },
+    {
+      "key": "c_pump",
+      "label": "Recommended pump capacitor",
+      "symbol": "C_1, C_2",
+      "unit": "F",
+      "columns": ["typ"],
+      "required": false,
+      "group": "Stability",
+      "range": [0, 0.01],
+      "datasheet_hint": "Typical Application drawing, values of C1 (flying) and C2 (reservoir)."
+    },
+    {
+      "key": "theta_ja",
+      "label": "Thermal resistance, junction to ambient",
+      "symbol": "θ_JA",
+      "unit": "C/W",
+      "columns": ["typ", "max"],
+      "required": false,
+      "group": "Thermal",
+      "range": [0.1, 2000],
+      "datasheet_hint": "Thermal Characteristics / Thermal Information table, row \"Junction-to-Ambient\" (R_θJA); note the PCB it is quoted on (JEDEC 1s or 2s2p)."
+    },
+    {
+      "key": "theta_jc",
+      "label": "Thermal resistance, junction to case",
+      "symbol": "θ_JC",
+      "unit": "C/W",
+      "columns": ["typ", "max"],
+      "required": false,
+      "group": "Thermal",
+      "range": [0.01, 500],
+      "datasheet_hint": "Thermal Characteristics table, row \"Junction-to-Case\" (R_θJC); for power packages use the tab / bottom value."
+    },
+    {
+      "key": "tj_max",
+      "label": "Maximum junction temperature",
+      "symbol": "T_J(max)",
+      "unit": "C",
+      "columns": ["max"],
+      "required": false,
+      "group": "Thermal",
+      "range": [50, 250],
+      "datasheet_hint": "Absolute Maximum Ratings table, row \"Junction Temperature\" or \"Operating Junction Temperature\" (T_J)."
+    },
+    {
+      "key": "pd_max",
+      "label": "Power dissipation",
+      "symbol": "P_D",
+      "unit": "W",
+      "columns": ["max"],
+      "required": false,
+      "group": "Thermal",
+      "range": [0.001, 5000],
+      "conditions": ["ta"],
+      "datasheet_hint": "Absolute Maximum Ratings, row \"Power Dissipation\" (P_D or P_tot) at T_A = 25 °C; if only a derating curve exists read its 25 °C value."
+    },
+    {
+      "key": "pin_count",
+      "label": "Pin count",
+      "symbol": "N_pins",
+      "unit": "",
+      "columns": ["typ"],
+      "required": false,
+      "group": "Package",
+      "range": [1, 2000],
+      "datasheet_hint": "Package / Pin Configuration drawing on page 1 or 2; count every terminal including the exposed pad."
+    }
+  ],
+  "curves": []
+}

@@ -1,0 +1,62 @@
+// Code tab for the `ctrl` block: Rhai editor (JetBrains Mono), line numbers, colouring, E_SCRIPT error markers.
+import { useRef, useState } from 'preact/hooks';
+import { applyOps, diags, type Part } from '@/shell/adapters';
+import { parseEng } from '@/shell/format';
+import { EngInput } from '@/shell/EngInput';
+import { tokenize, DEFAULT_CODE, parseScriptPos } from './rhai';
+
+const QUICK: [string, string, string][] = [['fs', 'Update rate', 'Hz'], ['bits', 'ADC bits', ''], ['vref', 'ADC ref', 'V'], ['inputs', 'Inputs', ''], ['outputs', 'Outputs', '']];
+const QDEF: Record<string, number> = { fs: 1e5, bits: 12, vref: 3.3, inputs: 2, outputs: 2 };
+
+export function CodeTab({ part }: { part: Part }) {
+  const saved = typeof part.p.code === 'string' && part.p.code ? (part.p.code as string) : DEFAULT_CODE;
+  const [text, setText] = useState(saved);
+  const [lastPart, setLastPart] = useState(part.id);
+  if (lastPart !== part.id) { setLastPart(part.id); setText(saved); }
+  const hl = useRef<HTMLPreElement>(null);
+  const gut = useRef<HTMLDivElement>(null);
+  const errs = diags.value.filter(d => d.code === 'E_SCRIPT' && d.parts.includes(part.id))
+    .map(d => ({ d, pos: parseScriptPos(d.message) }));
+  const errLines = new Set(errs.map(e => e.pos?.line).filter(Boolean) as number[]);
+  const lines = text.split('\n');
+  const dirty = text !== saved;
+  const commit = () => { if (dirty) applyOps([{ op: 'set_param', id: part.id, key: 'code', value: text }], 'user', `Edited ${part.id} code`); };
+
+  return (
+    <div class="code-tab">
+      <div class="code-quick">
+        {QUICK.map(([k, l, u]) => (
+          <label key={k} class="cq"><span>{l}</span>
+            <EngInput class="input" label={l} unit={u} value={String(part.p[k] ?? QDEF[k])} onChange={s => applyOps([{ op: 'set_param', id: part.id, key: k, value: parseEng(s) }])} />
+          </label>
+        ))}
+      </div>
+      <div class="code-ed">
+        <div class="code-gutter" ref={gut} aria-hidden="true">
+          {lines.map((_, i) => <div key={i} class={errLines.has(i + 1) ? 'err' : ''}>{i + 1}</div>)}
+        </div>
+        <div class="code-area">
+          <pre class="code-hl" ref={hl} aria-hidden="true">
+            {lines.map((ln, i) => (
+              <div key={i} class={errLines.has(i + 1) ? 'err' : ''}>{tokenize(ln).map((t, j) => <span key={j} class={'tk-' + t.t}>{t.s}</span>)}{'\n'}</div>
+            ))}
+          </pre>
+          <textarea class="code-in" spellcheck={false} value={text} aria-label={`${part.id} Rhai code`} wrap="off"
+            onInput={e => setText((e.currentTarget as HTMLTextAreaElement).value)}
+            onBlur={commit}
+            onScroll={e => { const el = e.currentTarget as HTMLTextAreaElement; if (hl.current) { hl.current.scrollTop = el.scrollTop; hl.current.scrollLeft = el.scrollLeft; } if (gut.current) gut.current.scrollTop = el.scrollTop; }}
+            onKeyDown={e => {
+              e.stopPropagation();
+              const el = e.currentTarget as HTMLTextAreaElement;
+              if (e.key === 'Tab') { e.preventDefault(); const s = el.selectionStart; setText(text.slice(0, s) + '    ' + text.slice(el.selectionEnd)); requestAnimationFrame(() => { el.selectionStart = el.selectionEnd = s + 4; }); }
+              if (e.key === 's' && (e.ctrlKey || e.metaKey)) { e.preventDefault(); commit(); }
+            }} />
+        </div>
+      </div>
+      <div class="code-status">
+        {errs.length === 0 ? <span class="ok">{dirty ? 'Edited · applies when you leave the editor or press Ctrl+S' : 'No script errors'}</span> :
+          errs.map(({ d, pos }, i) => <span key={i} class="bad">{pos ? `Line ${pos.line}, col ${pos.col}: ` : ''}{d.message}</span>)}
+      </div>
+    </div>
+  );
+}

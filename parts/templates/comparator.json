@@ -1,0 +1,168 @@
+{
+  "template": 1,
+  "name": "comparator",
+  "kind": "analog.comparator",
+  "label": "Analog · Comparator",
+  "device": "comparator",
+  "groups": ["Electrical", "Thermal", "Package"],
+  "pins": ["in+", "in-", "out", "v+", "v-"],
+  "fields": [
+    {
+      "key": "vs",
+      "label": "Supply voltage range (total)",
+      "symbol": "V_S",
+      "unit": "V",
+      "columns": ["min", "max"],
+      "required": false,
+      "group": "Electrical",
+      "range": [0.5, 100],
+      "datasheet_hint": "Recommended Operating Conditions, row \"Supply Voltage\"."
+    },
+    {
+      "key": "tpd",
+      "label": "Propagation delay",
+      "symbol": "t_PD",
+      "unit": "s",
+      "columns": ["typ", "max"],
+      "required": true,
+      "group": "Electrical",
+      "range": [1e-11, 0.01],
+      "conditions": ["rl", "cl"],
+      "datasheet_hint": "Switching Characteristics, row \"Response Time\" or \"Propagation Delay\" with the stated overdrive (e.g. 5 mV or 100 mV) and pull-up."
+    },
+    {
+      "key": "hyst",
+      "label": "Input hysteresis",
+      "symbol": "V_HYST",
+      "unit": "V",
+      "columns": ["typ"],
+      "required": false,
+      "group": "Electrical",
+      "range": [0, 1],
+      "datasheet_hint": "Electrical Characteristics, row \"Input Hysteresis\"; 0 when the part has none (most LM393-class parts)."
+    },
+    {
+      "key": "output_type",
+      "label": "Open-drain / open-collector output (1 = yes)",
+      "symbol": "OD",
+      "unit": "",
+      "columns": ["typ"],
+      "required": true,
+      "group": "Electrical",
+      "range": [0, 1],
+      "datasheet_hint": "Block diagram or pin description: an output transistor with no internal pull-up means open collector / drain (1); push-pull is 0."
+    },
+    {
+      "key": "vos",
+      "label": "Input offset voltage",
+      "symbol": "V_OS",
+      "unit": "V",
+      "columns": ["typ", "max"],
+      "required": false,
+      "group": "Electrical",
+      "range": [0, 0.1],
+      "datasheet_hint": "Electrical Characteristics, row \"Input Offset Voltage\" at 25 °C."
+    },
+    {
+      "key": "ib",
+      "label": "Input bias current",
+      "symbol": "I_B",
+      "unit": "A",
+      "columns": ["typ", "max"],
+      "required": false,
+      "group": "Electrical",
+      "range": [0, 0.001],
+      "datasheet_hint": "Electrical Characteristics, row \"Input Bias Current\"."
+    },
+    {
+      "key": "iq",
+      "label": "Supply current",
+      "symbol": "I_Q",
+      "unit": "A",
+      "columns": ["typ", "max"],
+      "required": false,
+      "group": "Electrical",
+      "range": [0, 0.1],
+      "datasheet_hint": "Electrical Characteristics, row \"Supply Current\" (per comparator)."
+    },
+    {
+      "key": "isink",
+      "label": "Output sink current",
+      "symbol": "I_SINK",
+      "unit": "A",
+      "columns": ["min"],
+      "required": false,
+      "group": "Electrical",
+      "range": [0, 1],
+      "datasheet_hint": "Electrical Characteristics, row \"Output Sink Current\" at V_O = 1.5 V."
+    },
+    {
+      "key": "vol",
+      "label": "Output low voltage",
+      "symbol": "V_OL",
+      "unit": "V",
+      "columns": ["typ", "max"],
+      "required": false,
+      "group": "Electrical",
+      "range": [0, 5],
+      "datasheet_hint": "Electrical Characteristics, row \"Low-Level Output Voltage\" at the stated sink current."
+    },
+    {
+      "key": "theta_ja",
+      "label": "Thermal resistance, junction to ambient",
+      "symbol": "θ_JA",
+      "unit": "C/W",
+      "columns": ["typ", "max"],
+      "required": false,
+      "group": "Thermal",
+      "range": [0.1, 2000],
+      "datasheet_hint": "Thermal Characteristics / Thermal Information table, row \"Junction-to-Ambient\" (R_θJA); note the PCB it is quoted on (JEDEC 1s or 2s2p)."
+    },
+    {
+      "key": "theta_jc",
+      "label": "Thermal resistance, junction to case",
+      "symbol": "θ_JC",
+      "unit": "C/W",
+      "columns": ["typ", "max"],
+      "required": false,
+      "group": "Thermal",
+      "range": [0.01, 500],
+      "datasheet_hint": "Thermal Characteristics table, row \"Junction-to-Case\" (R_θJC); for power packages use the tab / bottom value."
+    },
+    {
+      "key": "tj_max",
+      "label": "Maximum junction temperature",
+      "symbol": "T_J(max)",
+      "unit": "C",
+      "columns": ["max"],
+      "required": false,
+      "group": "Thermal",
+      "range": [50, 250],
+      "datasheet_hint": "Absolute Maximum Ratings table, row \"Junction Temperature\" or \"Operating Junction Temperature\" (T_J)."
+    },
+    {
+      "key": "pd_max",
+      "label": "Power dissipation",
+      "symbol": "P_D",
+      "unit": "W",
+      "columns": ["max"],
+      "required": false,
+      "group": "Thermal",
+      "range": [0.001, 5000],
+      "conditions": ["ta"],
+      "datasheet_hint": "Absolute Maximum Ratings, row \"Power Dissipation\" (P_D or P_tot) at T_A = 25 °C; if only a derating curve exists read its 25 °C value."
+    },
+    {
+      "key": "pin_count",
+      "label": "Pin count",
+      "symbol": "N_pins",
+      "unit": "",
+      "columns": ["typ"],
+      "required": false,
+      "group": "Package",
+      "range": [1, 2000],
+      "datasheet_hint": "Package / Pin Configuration drawing on page 1 or 2; count every terminal including the exposed pad."
+    }
+  ],
+  "curves": []
+}
