@@ -40,7 +40,7 @@ export const icSymbol: SymDef = {
     pen.begin(); pen.rect(x0, y0, x1 - x0, y1 - y0); pen.stroke('body', 2);
     L.spec.pins.forEach((p, k) => {
       const lb = L.labels[k];
-      pen.text(p.name, lb.x, lb.y, { size: IC_LABEL_SIZE, weight: 500, align: lb.align, style: 'label' });
+      pen.text(lb.text ?? p.name, lb.x, lb.y, { size: IC_LABEL_SIZE, weight: 500, align: lb.align, style: 'label' });
     });
     pen.text(L.spec.title, L.title.x, L.title.y, { size: L.title.size, weight: 700, style: 'value' });
     if (L.spec.glyph === 'code') codeGlyph(pen, x1 - 14, y0 + 10);

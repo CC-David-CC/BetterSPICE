@@ -41,6 +41,8 @@ pub const AC_FLOOR_REL: f64 = 1e-8;
 /// Device types of the "exact" class (ARCHITECTURE.md).
 pub const EXACT_TYPES: &[&str] = &[
     "res", "cap", "ind", "vdc", "vsin", "vpulse", "vpwl", "idc", "isin", "switch", "diode", "npn", "pnp", "nmos", "pmos", "njf", "pjf", "vcvs", "vccs", "xfmr",
+    // exported with exact device equations too: led = diode with LED defaults, pot = two resistors
+    "led", "pot",
 ];
 
 /// Verification class of a device type: "exact", "approximate" or "none" (ground, labels).
@@ -939,10 +941,10 @@ fn refine_static(c: &Circuit, a: &AnalysisSpec, reltol: f64, sig: &[String], ar:
 fn refine_tran(c: &Circuit, stop: f64, max_step: f64, reltol: f64, ar: &mut AnalysisResult) {
     let fine_step = max_step / 20.0;
     let fine_rel = (reltol / 100.0).max(1e-12);
-    if stop / fine_step > 4e6 {
+    if stop / fine_step > 1e6 {
         for sg in ar.signals.iter_mut().filter(|s| !s.pass) {
             sg.diagnosis = format!(
-                "no fine-reference diagnosis: a 20x finer run would need {:.1e} points (limit 4e6); rerun this circuit with a shorter stop time to diagnose",
+                "no fine-reference diagnosis: a 20x finer run would need {:.1e} points (limit 1e6); rerun this circuit with a shorter stop time to diagnose",
                 stop / fine_step
             );
         }

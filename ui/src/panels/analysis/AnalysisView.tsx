@@ -6,7 +6,7 @@ import { eng } from '@/shell/format';
 import { downloadText } from '@/shell/files';
 import { WaveView, type Pane } from './WaveView';
 import { analysisKind, analysisResult, analysisBusy, runCurrentAnalysis, hoverTrace, extraProbes, clearExtraTraces } from './state';
-import { KIND_LABEL } from './fields';
+import { KIND_LABEL, kindInText } from './fields';
 import { analysisProgress } from './engineRun';
 import type { AnalysisKind, BodeResult, Waves } from './types';
 
@@ -18,10 +18,19 @@ export function bodePanes(b: BodeResult): Pane[] {
 }
 
 /** Loop margins of a Bode result: gain crossover (|H| = 0 dB, phase margin) and phase crossover (-180°, gain margin). */
-export function bodeMargins(b: BodeResult): { fc?: number; pm?: number; f180?: number; gm?: number } | null {
-  const s = b.series[0];
+export function bodeMargins(b: BodeResult): { fc?: number; pm?: number; f180?: number; gm?: number; corners?: number[] } | null {
+  // the output's response: a series named like OUT, else the last one (the input is usually first and flat)
+  const s = b.series.find(x => /out/i.test(x.name)) ?? b.series[b.series.length - 1];
   if (!s || b.f.length < 2) return null;
-  const out: { fc?: number; pm?: number; f180?: number; gm?: number } = {};
+  const out: { fc?: number; pm?: number; f180?: number; gm?: number; corners?: number[] } = {};
+  // -3 dB corners relative to the peak (filters)
+  let peak = -Infinity; for (const v of s.magDb) if (v > peak) peak = v;
+  const lvl = peak - 3, corners: number[] = [];
+  for (let i = 1; i < b.f.length; i++) {
+    const a = s.magDb[i - 1] - lvl, c = s.magDb[i] - lvl;
+    if (a * c < 0) { const t = a / (a - c); corners.push(b.f[i - 1] * Math.pow(b.f[i] / b.f[i - 1], t)); }
+  }
+  out.corners = corners.slice(0, 2);
   const lerp = (i: number, a: ArrayLike<number>, v: number) => { const t = (v - a[i - 1]) / ((a[i] - a[i - 1]) || 1); return t; };
   for (let i = 1; i < b.f.length; i++) {
     if (out.fc === undefined && s.magDb[i - 1] >= 0 && s.magDb[i] < 0) {
@@ -80,7 +89,7 @@ export function AnalysisView() {
         {analysisProgress.value !== null && <span class="an-meta">Running · {(analysisProgress.value * 100).toFixed(0)} %</span>}
         {r && analysisProgress.value === null && <span class="an-meta">{KIND_LABEL[r.kind]}{r.synthetic ? ' (preview data, engine AC / DC arrive with the native build)' : ''} · {points ? `${points.toLocaleString('en-US')} points · ` : ''}{r.elapsedMs.toFixed(0)} ms</span>}
         <button class="btn2 sm" onClick={() => openDialog('simsetup')}><Icon name="setup" size={16} />Setup <kbd>F6</kbd></button>
-        <button class="btn2 sm pri" disabled={analysisBusy.value} onClick={runCurrentAnalysis}><Icon name="simgo" size={16} />{analysisBusy.value ? 'Running…' : `Run ${KIND_LABEL[analysisKind.value].toLowerCase()}`}</button>
+        <button class="btn2 sm pri" disabled={analysisBusy.value} onClick={runCurrentAnalysis}><Icon name="simgo" size={16} />{analysisBusy.value ? 'Running…' : `Run ${kindInText(analysisKind.value)}`}</button>
       </div>
       <div class="an-tools">
         <button class={'tb' + (cursors ? ' on' : '')} title="Cursors" aria-label="Cursors" aria-pressed={cursors} onClick={() => setCursors(!cursors)}><Icon name="cursor" /></button>
@@ -92,8 +101,9 @@ export function AnalysisView() {
       </div>
       {r?.kind === 'ac' && (() => { const m = bodeMargins(r.bode); if (!m) return null; return (
         <div class="an-margins">
-          <span>{r.bode.series[0]?.name}</span>
-          <span>Gain crossover <b>{m.fc !== undefined ? eng(m.fc, 'Hz') : 'none (|H| stays on one side of 0 dB)'}</b></span>
+          <span>{(r.bode.series.find(x => /out/i.test(x.name)) ?? r.bode.series[r.bode.series.length - 1])?.name}</span>
+          {m.corners && m.corners.length > 0 && <span>−3 dB at <b>{m.corners.map(f => eng(f, 'Hz')).join(' and ')}</b></span>}
+          <span>Gain crossover <b>{m.fc !== undefined ? eng(m.fc, 'Hz') : 'none'}</b></span>
           {m.pm !== undefined && <span>Phase margin <b class={m.pm < 45 ? 'warnfig' : ''}>{m.pm.toFixed(1)}°</b></span>}
           <span>Phase crossover <b>{m.f180 !== undefined ? eng(m.f180, 'Hz') : 'none'}</b></span>
           {m.gm !== undefined && <span>Gain margin <b class={m.gm < 6 ? 'warnfig' : ''}>{m.gm.toFixed(1)} dB</b></span>}

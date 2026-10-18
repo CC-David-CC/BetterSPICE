@@ -1,0 +1,1 @@
+{"note":"High-Q LC tank (Q = 1e4, f0 = 5.03 MHz) ringing from C1 ic = 1 V (uic) for 1000 cycles: integration accuracy and phase drift of the trapezoidal rule with LTE control (AG10 check: amplitude after 1000 cycles 0.729780 vs ngspice 0.729776).","analyses":[{"type":"tran","stop":2e-4,"maxStep":5e-9}]}

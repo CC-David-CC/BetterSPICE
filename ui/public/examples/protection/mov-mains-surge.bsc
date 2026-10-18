@@ -1,0 +1,29 @@
+{
+  "bsc": 1,
+  "name": "Varistor clamping a mains surge",
+  "category": "Protection",
+  "description": "A 2 kV, 1.2/50 µs-shaped surge (VS) is added to the 230 V mains peak at 5 ms through 10 Ω of line impedance. The MOV (430 V at 1 mA, S14K275 class) is invisible at 325 V peak but conducts tens of amps during the surge, holding the load voltage near 700 V instead of 2.3 kV. The absorbed energy is integrated (W_RATING above its rating).",
+  "sim": {"dt":1e-7,"speed":0.002,"vRange":800,"simulate":{"stop":0.02,"maxStep":2e-7}},
+  "parts": [
+    {"id":"VS","type":"vpwl","pins":[[2,4],[2,9]],"p":{"points":[[0,0],[0.005,0],[0.0050012,2000],[0.00502,1000],[0.0051,100],[0.0052,0],[0.02,0]]}},
+    {"id":"VAC","type":"vsin","pins":[[2,9],[2,14]],"p":{"amp":325,"freq":50}},
+    {"id":"RLINE","type":"res","pins":[[5,4],[9,4]],"p":{"r":10}},
+    {"id":"RV1","type":"mov","pins":[[12,9],[12,13]],"p":{"v1ma":430,"alpha":30,"c":1e-9,"r_bulk":0.5,"e_max":70}},
+    {"id":"RL","type":"res","pins":[[18,9],[18,13]],"p":{"r":1000}},
+    {"id":"GND1","type":"gnd","pins":[[8,18]]}
+  ],
+  "wires": [
+    [2,14,2,18], [2,4,4,4], [4,4,5,4], [9,4,10,4], [10,4,12,4], [12,4,18,4],
+    [12,4,12,9], [12,13,12,18], [18,4,18,9], [18,13,18,18], [2,18,8,18], [8,18,12,18],
+    [12,18,18,18]
+  ],
+  "labels": [
+    {"name":"VLINE","at":[2,4]},
+    {"name":"VLOAD","at":[18,4]}
+  ],
+  "probes": [
+    {"label":"Line","kind":"v","at":[2,4]},
+    {"label":"V load","kind":"v","at":[18,4]},
+    {"label":"I MOV","kind":"i","part":"RV1"}
+  ]
+}

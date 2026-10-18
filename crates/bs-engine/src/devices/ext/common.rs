@@ -873,3 +873,132 @@ impl crate::device::Device for WithLeaks {
         self.inner.restore(s)
     }
 }
+
+// ------------------------------------------------- FD block with step limiting
+
+/// Like `FdBlock`, but the linearization point of selected nodes is
+/// step-limited against the previous iterate (pnjlim-style, bisecting on
+/// reversal). For behavioural parts whose output saturates flat on both
+/// sides (regulators in current limit / sink limit, controllers at the
+/// duty clamps): Newton's jump from a flat region is otherwise unbounded and
+/// can bounce between the two flat regions forever.
+#[derive(Clone, Debug, Default)]
+pub struct FdLim {
+    pub nodes: Vec<usize>,
+    h: Vec<usize>,
+    /// (block index, reference block index) of each limited voltage
+    lim: Vec<(usize, usize)>,
+    last: Vec<f64>,
+    dir: Vec<f64>,
+    dv: Vec<f64>,
+    dv0: f64,
+    v: Vec<f64>,
+    i0: Vec<f64>,
+    i1: Vec<f64>,
+}
+
+impl FdLim {
+    /// `lim`: pairs (node index, reference node index) into `nodes` whose
+    /// difference is limited to steps of at most `dv0` (halved on reversal).
+    pub fn new(s: &mut Setup, nodes: &[usize], lim: &[(usize, usize)], dv0: f64) -> FdLim {
+        let n = nodes.len();
+        let mut h = Vec::with_capacity(n * n);
+        for &r in nodes {
+            for &c in nodes {
+                h.push(s.entry(r, c));
+            }
+        }
+        let m = lim.len();
+        FdLim {
+            nodes: nodes.to_vec(),
+            h,
+            lim: lim.to_vec(),
+            last: vec![f64::NAN; m],
+            dir: vec![0.0; m],
+            dv: vec![dv0; m],
+            dv0,
+            v: vec![0.0; n],
+            i0: vec![0.0; n],
+            i1: vec![0.0; n],
+        }
+    }
+    pub fn load<F: FnMut(&[f64], &mut [f64])>(&mut self, cx: &mut LoadCtx, mut f: F) {
+        let n = self.nodes.len();
+        for (k, &node) in self.nodes.iter().enumerate() {
+            self.v[k] = cx.x[node];
+        }
+        if cx.init {
+            for k in 0..self.lim.len() {
+                self.last[k] = f64::NAN;
+                self.dv[k] = self.dv0;
+                self.dir[k] = 0.0;
+            }
+        }
+        // linearization point: limited copies of the selected node voltages
+        for k in 0..self.lim.len() {
+            let (a, r) = self.lim[k];
+            let d = self.v[a] - self.v[r];
+            let last = self.last[k];
+            let mut dl = d;
+            if last.is_finite() {
+                let step = d - last;
+                if step.abs() > self.dv[k] {
+                    let s = step.signum();
+                    if self.dir[k] != 0.0 && s != self.dir[k] {
+                        self.dv[k] = (0.5 * self.dv[k]).max(1e-4);
+                    }
+                    self.dir[k] = s;
+                    dl = last + s * self.dv[k];
+                    cx.noncon = true;
+                } else if step.abs() < 0.1 * self.dv[k] {
+                    // settled: allow big moves again on the next excursion
+                    self.dv[k] = (2.0 * self.dv[k]).min(self.dv0);
+                }
+            }
+            self.v[a] = self.v[r] + dl;
+            self.last[k] = dl;
+        }
+        for x in self.i0.iter_mut() {
+            *x = 0.0;
+        }
+        f(&self.v, &mut self.i0);
+        // stamp i(v_lin) + J (x - v_lin)
+        let mut jv = vec![0.0; n];
+        for c in 0..n {
+            if self.nodes[c] == 0 {
+                continue;
+            }
+            let vc = self.v[c];
+            let d = 1e-6 * vc.abs().max(1.0);
+            self.v[c] = vc + d;
+            for x in self.i1.iter_mut() {
+                *x = 0.0;
+            }
+            f(&self.v, &mut self.i1);
+            self.v[c] = vc;
+            for r in 0..n {
+                let j = (self.i1[r] - self.i0[r]) / d;
+                if j != 0.0 {
+                    cx.m[self.h[r * n + c]] += j;
+                    jv[r] += j * vc;
+                }
+            }
+        }
+        for r in 0..n {
+            cx.rhs[self.nodes[r]] -= self.i0[r] - jv[r];
+        }
+    }
+}
+
+/// C1 soft ramp: 0 below 0, x^2 / (2 w) on 0 .. w, x - w / 2 above (no tail
+/// below the knee, unlike the hyperbola). Returns (value, slope).
+#[inline]
+pub fn ramp2(x: f64, w: f64) -> (f64, f64) {
+    if x <= 0.0 {
+        (0.0, 0.0)
+    } else if x < w {
+        (x * x / (2.0 * w), x / w)
+    } else {
+        (x - 0.5 * w, 1.0)
+    }
+}

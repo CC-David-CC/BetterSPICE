@@ -11,7 +11,7 @@ const newest = dir => readdirSync(dir, { withFileTypes: true }).reduce((m, e) =>
   const p = join(dir, e.name);
   return Math.max(m, e.isDirectory() ? newest(p) : statSync(p).mtimeMs);
 }, 0);
-const srcTime = Math.max(newest(join(root, 'crates', 'bs-engine', 'src')), newest(join(root, 'crates', 'bs-wasm', 'src')));
+const srcTime = Math.max(...['bs-engine', 'bs-wasm', 'bs-parts', 'bs-import'].map(c => join(root, 'crates', c, 'src')).filter(existsSync).map(newest));
 if (existsSync(pkg) && statSync(pkg).mtimeMs >= srcTime) process.exit(0);
 console.log('[ensure-wasm] building the WASM engine (crates/bs-engine changed or package missing)...');
 const isWin = process.platform === 'win32';

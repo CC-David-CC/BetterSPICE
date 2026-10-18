@@ -125,8 +125,9 @@ fn singular_names_branch() {
     let c = parse(json).unwrap();
     let mut e = bs_engine::engine::Engine::new(&c).unwrap();
     let d = e.op().unwrap_err();
-    assert_eq!(d.code, codes::E_SINGULAR);
-    assert!(d.message.contains("current of V") || d.message.contains("net"), "{}", d.message);
+    // the singular branch is named as the loop it closes
+    assert_eq!(d.code, codes::E_VSRC_LOOP, "{}", d.message);
+    assert!(d.message.starts_with("V2 and V1 form a loop") || d.message.starts_with("V1 and V2 form a loop"), "{}", d.message);
 }
 
 #[test]

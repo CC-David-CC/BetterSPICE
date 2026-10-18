@@ -6,6 +6,9 @@ use crate::circuit::Circuit;
 use crate::diag::{codes, Diag};
 use crate::params;
 
+/// Warning: a floating island that is normal on real boards (isolated ground, open connector).
+pub const W_FLOATING_NET: &str = "W_FLOATING_NET";
+
 /// Pin index meaning "internally tied to ground" in DC groups.
 pub const GND: usize = usize::MAX;
 
@@ -104,6 +107,7 @@ pub fn dc_info(part: &crate::circuit::Part) -> DcInfo {
         "counter4" => d.groups = g(&[&[1, GND], &[2, GND], &[3, GND], &[4, GND]]),
         "pwmgen" => d.groups = g(&[&[1, 2]]),
         "ctrl" => d.groups = vec![(0..n).collect()],
+        "probe" | "label" => d.optional = (0..n).collect(),
         "subckt" => match crate::devices::subckt::equiv_part(part) {
             Some(Ok((inner, map))) => {
                 let di = dc_info(&inner);
@@ -113,9 +117,12 @@ pub fn dc_info(part: &crate::circuit::Part) -> DcInfo {
                 d.ibranches = di.ibranches.iter().map(|&(a, b)| (m(a), m(b))).collect();
                 d.optional = (0..n).filter(|k| !map.contains(k)).collect();
             }
-            // open pins: tied to ground by 1e-12 S in the model, never "floating"; unconnected pins are normal
+            // open pins: 1 GΩ to the box's GND pin (else to ground) in the model; unconnected pins are normal
             _ => {
-                d.groups = (0..n).map(|k| vec![k, GND]).collect();
+                d.groups = match crate::devices::subckt::ground_pin(part) {
+                    Some(g) => vec![(0..n).collect(), vec![g, GND]],
+                    None => (0..n).map(|k| vec![k, GND]).collect(),
+                };
                 d.optional = (0..n).collect();
             }
         },
@@ -160,9 +167,11 @@ pub fn check(c: &Circuit) -> Vec<Diag> {
     for p in c.parts.iter().filter(|p| p.kind == "subckt") {
         crate::devices::subckt::diags(p, &mut out);
     }
-    check_unconnected(c, &mut out);
-    check_vsrc(c, &mut out);
-    check_floating(c, &mut out);
+    // DC connectivity per part, computed once (the checks below are linear in pins)
+    let infos: Vec<DcInfo> = c.parts.iter().map(dc_info).collect();
+    check_unconnected(c, &infos, &mut out);
+    check_vsrc(c, &infos, &mut out);
+    check_floating(c, &infos, &mut out);
     out
 }
 
@@ -238,20 +247,28 @@ fn net_pin_count(c: &Circuit, n: usize) -> usize {
     c.nets[n].pins.iter().filter(|r| c.parts[r.part].kind != "gnd").count()
 }
 
-fn check_unconnected(c: &Circuit, out: &mut Vec<Diag>) {
+fn check_unconnected(c: &Circuit, infos: &[DcInfo], out: &mut Vec<Diag>) {
+    // nets that carry a (non-bus) label count as connected
+    let mut labeled = vec![false; c.nets.len()];
+    for l in &c.file.labels {
+        if !crate::hier::is_bus_name(&l.name) {
+            if let Some(n) = c.net_at(l.at) {
+                labeled[n] = true;
+            }
+        }
+    }
     for (pi, p) in c.parts.iter().enumerate() {
         if p.kind == "gnd" {
             continue;
         }
-        let info = dc_info(p);
+        let info = &infos[pi];
         for (k, &n) in p.nets.iter().enumerate() {
             if n == 0 || info.optional.contains(&k) {
                 continue;
             }
             let net = &c.nets[n];
             let alone = net.pins.len() == 1 && net.pins[0].part == pi;
-            let labeled = c.file.labels.iter().any(|l| !crate::hier::is_bus_name(&l.name) && c.net_at(l.at) == Some(n));
-            if alone && !labeled {
+            if alone && !labeled[n] {
                 out.push(
                     Diag::warning(
                         codes::E_UNCONNECTED_PIN,
@@ -266,11 +283,11 @@ fn check_unconnected(c: &Circuit, out: &mut Vec<Diag>) {
     }
 }
 
-fn check_vsrc(c: &Circuit, out: &mut Vec<Diag>) {
+fn check_vsrc(c: &Circuit, infos: &[DcInfo], out: &mut Vec<Diag>) {
     // Edges: (net a, net b, part index)
     let mut edges = Vec::new();
     for (pi, p) in c.parts.iter().enumerate() {
-        for (a, b) in dc_info(p).vbranches {
+        for &(a, b) in &infos[pi].vbranches {
             let (na, nb) = (p.nets[a], p.nets[b]);
             if na == nb {
                 if p.kind == "ind" || p.kind == "xfmr" {
@@ -374,7 +391,7 @@ pub(crate) fn join_and(v: &[String]) -> String {
     }
 }
 
-fn check_floating(c: &Circuit, out: &mut Vec<Diag>) {
+fn check_floating(c: &Circuit, infos: &[DcInfo], out: &mut Vec<Diag>) {
     let nn = c.nets.len();
     let mut parent: Vec<usize> = (0..nn).collect();
     fn find(p: &mut [usize], mut k: usize) -> usize {
@@ -393,7 +410,7 @@ fn check_floating(c: &Circuit, out: &mut Vec<Diag>) {
     };
     let mut isrcs = Vec::new();
     for (pi, p) in c.parts.iter().enumerate() {
-        let info = dc_info(p);
+        let info = &infos[pi];
         for gr in &info.groups {
             let nets: Vec<usize> = gr.iter().map(|&k| if k == GND { 0 } else { p.nets[k] }).collect();
             for w in nets.windows(2) {
@@ -457,11 +474,11 @@ fn check_floating(c: &Circuit, out: &mut Vec<Diag>) {
             .pins
             .iter()
             .filter(|pr| {
-                let p = &c.parts[pr.part];
-                !dc_info(p).optional.contains(&pr.pin)
+                !infos[pr.part].optional.contains(&pr.pin)
             })
             .collect();
-        if real.len() <= 1 {
+        // (a net with one real pin plus open connector / optional pins still floats: report it, as a warning below)
+        if real.len() <= 1 && (real.is_empty() || c.nets[n].pins.len() <= 1) {
             continue;
         }
         comps.entry(r).or_default().push(n);
@@ -481,7 +498,18 @@ fn check_floating(c: &Circuit, out: &mut Vec<Diag>) {
             format!("{} and nets {} have no DC path to ground.", c.net_desc(first), others.join(", "))
         };
         let fix = fix_for_floating(c, first);
-        out.push(Diag::error(codes::E_FLOATING_NET, msg, fix).with_parts(parts).with_at(at));
+        // isolated grounds / shields and nets held only by open or no-model pins (connectors,
+        // placeholder ICs) are normal on imported boards: warn, the engine ties them to ground
+        // with gmin and the rest simulates
+        let benign = nets.iter().any(|&n| {
+            let nm = c.net_name(n).to_ascii_uppercase();
+            nm.contains("GND") || nm.contains("SHIELD") || nm.contains("EARTH") || c.nets[n].pins.iter().any(|r| crate::devices::is_passthrough(&c.parts[r.part].kind))
+        });
+        if benign {
+            out.push(Diag::warning(W_FLOATING_NET, format!("{msg} It is held at 0 V by gmin (1e-12 S)."), fix).with_parts(parts).with_at(at));
+        } else {
+            out.push(Diag::error(codes::E_FLOATING_NET, msg, fix).with_parts(parts).with_at(at));
+        }
     }
 }
 

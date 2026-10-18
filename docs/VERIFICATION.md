@@ -97,7 +97,11 @@ a wire stub ending in a net label or a ground symbol.
 3 periods of the slowest periodic source) and AC on the first sine source. Circuits with approximate-class
 parts are listed as SKIP with the parts named.
 
-## Current results (2026-10-18, main with the merged engine)
+## Current results
+
+Latest (main after the AG10 step-control fixes): suite 28 / 28 circuits, 61 / 61 analyses, 409 / 409 signals pass (lc_highq added); examples 34 / 50 (see FINDINGS.md); vendor 12 / 12.
+
+### First run (2026-10-18, main with the merged engine, before the fixes)
 
 Suite: 22 / 26 circuits, 53 / 57 analyses, 381 / 388 signals pass. Worst error per device type:
 
@@ -155,7 +159,11 @@ model, transistor-level circuit) or a closed form, and measures gain, -3 dB freq
 output voltage, dropout, ripple, delay, frequency or duty. The worst error per device type is stored in
 `verification/status.json` and shown by `bspice report` as "approximate ±x %". Current: opamp ±21.7 %
 (bandwidth vs LM358/NS), comparator ±85 % (delay, F10), reg:buck ±98 % (ripple, F11), reg:ldo ±1.3 %, ldo:adj3 ±0.8 %, buckic:async ±100 % (averaged, F12),
-vref ±0.0 %, timer555 ±1.2 %. Controller ICs (`pwmctl`) have no engine model yet and no reference here.
+vref ±0.0 %, timer555 ±1.2 %. EXT_MODELS.md reference checks (closed forms or ngspice reference circuits): within 0.1 %: ntc, rtd,
+tcouple, xtal, bridge, mov, inamp, mult, dcmotor, relay (coil current and contact time), solar,
+photodiode, led_rgb, lamp, digipot, charger; opto 0.33 %; timer556 1.2 %; audioamp 2.5 %; fuse 3.3 %
+(hot-resistance effect); boostic:async 8.8 %; darr:uln2003 14 % (F14); ota 78 % (F15). The full list with
+values is in verification/FINDINGS.md ("Approximate class"). Controllers: pwmctl:vmode (fsw, dmax) and supervisor:reset (delay) exact to 0.01 %, gatedrv:low 6.3 % (tpd plus the output edge).
 
 ## Reports
 

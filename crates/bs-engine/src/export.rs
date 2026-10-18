@@ -65,8 +65,13 @@ pub fn to_spice_ac(c: &Circuit, ac_source: Option<&str>) -> String {
 /// Netlist with analysis lines and `.end`, e.g. `to_spice_deck(c, &[".op"])`.
 pub fn to_spice_deck(c: &Circuit, analyses: &[&str]) -> String {
     let mut s = to_spice(c);
+    let uic = crate::analysis::needs_uic(c);
     for a in analyses {
         s.push_str(a);
+        // the engine starts a transient with ic like ngspice's uic
+        if uic && a.trim_start().to_ascii_lowercase().starts_with(".tran") && !a.to_ascii_lowercase().contains("uic") {
+            s.push_str(" uic");
+        }
         s.push('\n');
     }
     s.push_str(".end\n");
@@ -114,8 +119,12 @@ fn part_lines(c: &Circuit, p: &Part, out: &mut String, models: &mut String, ac: 
             let ratio = p.num("ratio", 1.0);
             let k = p.num("k", 0.999).clamp(0.0, 0.999999);
             let (l1, l2) = (format!("{}_P", elem(id, 'L')), format!("{}_S", elem(id, 'L')));
-            out.push_str(&format!("{} {} {} {}\n", l1, n(0), n(1), num(lp)));
-            out.push_str(&format!("{} {} {} {}\n", l2, n(2), n(3), num(lp * ratio * ratio)));
+            // the engine's windings carry 1 uOhm (keeps a source across a winding well posed): export it
+            let (m1, m2) = (format!("{}_p", elem(id, 'X')), format!("{}_s", elem(id, 'X')));
+            out.push_str(&format!("{}_RP {} {} 1e-6\n", elem(id, 'R'), n(0), m1));
+            out.push_str(&format!("{}_RS {} {} 1e-6\n", elem(id, 'R'), n(2), m2));
+            out.push_str(&format!("{} {} {} {}\n", l1, m1, n(1), num(lp)));
+            out.push_str(&format!("{} {} {} {}\n", l2, m2, n(3), num(lp * ratio * ratio)));
             out.push_str(&format!("{} {} {} {}\n", elem(id, 'K'), l1, l2, num(k)));
         }
         "switch" => {

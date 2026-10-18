@@ -178,6 +178,14 @@ pub trait Device {
         Vec::new()
     }
     fn restore(&mut self, _s: &[f64]) {}
+
+    /// Opaque state that `save` cannot express as numbers (script state,
+    /// timers): moved from the old device to the new one by `Live::edit`
+    /// when a part keeps its id and type. Default: nothing to move.
+    fn take_state(&mut self) -> Option<Box<dyn std::any::Any>> {
+        None
+    }
+    fn give_state(&mut self, _s: Box<dyn std::any::Any>) {}
 }
 
 /// Smooth digital transition: value goes from `from` to `target` over `tr`

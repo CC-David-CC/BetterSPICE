@@ -27,12 +27,30 @@ export const writeText = (path: string, text: string) => call<void>('write_text'
 export const listExamples = () => call<ExampleInfo[]>('list_examples');
 
 /** Native engine on a worker thread. analysis: op | tran | ac | dc. Rejects with Diag[] (engine diagnostics). */
-export async function simulate(json: string, analysis: string, params: Record<string, unknown> = {}): Promise<any> {
+/** Circuits with vendor models (p.model + p.lib / p.modelId, subckt parts) run in ngspice with the same result shape
+ *  (`engine: "ngspice"`, `netlist`); `path` (default: the open file) resolves relative model files. */
+export async function simulate(json: string, analysis: string, params: Record<string, unknown> = {}, path?: string | null): Promise<any> {
   try {
-    return await call<any>('simulate', { json, analysis, params });
+    const file = path === undefined ? (await import('../state/circuit')).filePath.peek() : path;
+    return await call<any>('simulate', { json: await engineInputJson(json), analysis, params, path: file ?? undefined });
   } catch (e) {
     throw normalizeDiags(e);
   }
+}
+/**
+ * The document as the engines must see it (same as the live engine, state/sim.ts engineInput): hierarchical
+ * documents flattened, the extra package pins of custom symbols (symPins: several GND pins, exposed pad) tied to
+ * their device pin by labels. Idempotent: an already flattened document (no sheets, aux labels present) is kept.
+ */
+export async function engineInputJson(json: string): Promise<string> {
+  let d: any;
+  try { d = JSON.parse(json); } catch { return json; } // the engine reports the JSON error itself
+  if (!d || !Array.isArray(d.parts)) return json;
+  const needsAux = d.parts.some((p: any) => typeof p?.symbol === 'string') && !(d.labels || []).some((l: any) => String(l?.name).startsWith('~aux:'));
+  const needsFlat = Array.isArray(d.sheets) && d.sheets.length > 0 && d.sheets.every((s: any) => s && typeof s.doc === 'object');
+  if (!needsAux && !needsFlat) return json;
+  const f = await import('../editor/flatten');
+  return JSON.stringify(needsFlat ? f.flatten(d).doc : f.withAuxLabels(d));
 }
 export const validate = (json: string) => call<Diag[]>('validate', { json }).then(d => normalizeDiags(d));
 
@@ -62,4 +80,35 @@ export function normalizeDiags(e: unknown): Diag[] {
     time: typeof x.time === 'number' ? x.time : null,
     source: 'native',
   }));
+}
+
+/* ------------------------------------------------------------ user parts library (files) */
+/** %APPDATA%/BetterSPICE/parts (created on first call). Desktop only. */
+export const userPartsDir = () => call<string>('user_parts_dir');
+/** File names in a folder (sorted, folders skipped). */
+export const listDir = (path: string) => call<string[]>('list_dir', { path });
+/** Delete one file (a missing file is not an error). */
+export const removeFile = (path: string) => call<void>('remove_file', { path });
+
+/**
+ * File-backed store for the user parts library (editor/userlib.ts uses the same commands): .bspart / .bssym
+ * files in %APPDATA%/BetterSPICE/parts. Resolves null in the browser (IndexedDB is used there).
+ */
+export async function desktopUserLib(): Promise<{ where: string; list(): Promise<{ file: string; text: string }[]>; write(file: string, text: string): Promise<void>; remove(file: string): Promise<void> } | null> {
+  if (!isDesktop()) return null;
+  const dir = await userPartsDir();
+  const sep = dir.includes('\\') ? '\\' : '/';
+  const safe = (file: string) => {
+    if (!/^[^\\/:*?"<>|]+\.(bspart|bssym)$/i.test(file)) throw new Error(`"${file}" is not a plain .bspart / .bssym file name; the parts folder holds only those.`);
+    return dir + sep + file;
+  };
+  return {
+    where: dir,
+    async list() {
+      const names = (await listDir(dir)).filter(n => /\.(bspart|bssym)$/i.test(n));
+      return Promise.all(names.map(async file => ({ file, text: await readText(dir + sep + file) })));
+    },
+    write: (file, text) => writeText(safe(file), text),
+    remove: file => removeFile(safe(file)),
+  };
 }

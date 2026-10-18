@@ -2,9 +2,9 @@
 import { signal, effect } from '@preact/signals';
 import { runAnalysis, analysisDoc } from '@/shell/adapters';
 import { showToast, logActivity, viewMode } from '@/state/ui';
-import { crossProbe, probeRequest, netHighlight } from '@/state/circuit';
+import { crossProbe, probeRequest, netHighlight, onChange, root } from '@/state/circuit';
 import type { BscProbe, Pt } from '@/engine/types';
-import { defaults, KIND_LABEL } from './fields';
+import { defaults, KIND_LABEL, kindInText } from './fields';
 import type { AnalysisKind, AnalysisResult, Params } from './types';
 
 export const analysisKind = signal<AnalysisKind>('tran');
@@ -13,6 +13,8 @@ export const analysisParams = signal<Record<AnalysisKind, Params>>({
 });
 export const analysisResult = signal<AnalysisResult | null>(null);
 export const analysisBusy = signal(false);
+/** Message of the last failed run (null after a successful one). */
+export const analysisError = signal<string | null>(null);
 
 /** Traces added by clicking nets / parts on the canvas while the Analysis view is shown (flat coordinates). */
 export const extraProbes = signal<BscProbe[]>([]);
@@ -29,8 +31,10 @@ export async function runCurrentAnalysis() {
   try {
     const r = await runAnalysis(kind, analysisParams.value[kind], analysisParams.value.tran, extraProbes.value);
     analysisResult.value = r;
-    logActivity('user', `Ran ${KIND_LABEL[kind].toLowerCase()} in ${r.elapsedMs.toFixed(0)} ms`);
+    analysisError.value = null;
+    logActivity('user', `Ran ${kindInText(kind)} in ${r.elapsedMs.toFixed(0)} ms`);
   } catch (e) {
+    analysisError.value = (e as Error).message;
     showToast(`${KIND_LABEL[kind]} failed: ${(e as Error).message}`);
   } finally {
     analysisBusy.value = false;
@@ -77,3 +81,27 @@ export function hoverTrace(name: string | null) {
 }
 
 export function clearExtraTraces() { extraProbes.value = []; traceTargets.clear(); }
+
+/** Per-circuit defaults: doc.sim.simulate (transient) and doc.sim.ac (AC sweep) fill the setup when a circuit opens. */
+function applyDocDefaults(d: { sim?: { simulate?: { stop?: number; maxStep?: number }; ac?: { source?: string; fStart?: number; fStop?: number; ppd?: number; out?: string } } }) {
+  const p = { ...analysisParams.peek() };
+  const s = d.sim?.simulate, a = d.sim?.ac;
+  const num = (v: unknown) => (typeof v === 'number' && isFinite(v) ? String(v) : typeof v === 'string' && v ? v : undefined);
+  p.tran = { ...defaults('tran'), ...(num(s?.stop) ? { stop: num(s?.stop)! } : {}), ...(num(s?.maxStep) ? { maxStep: num(s?.maxStep)! } : {}) };
+  p.ac = { ...defaults('ac'), ...(a?.source ? { source: a.source } : {}), ...(num(a?.fStart) ? { fStart: num(a?.fStart)! } : {}), ...(num(a?.fStop) ? { fStop: num(a?.fStop)! } : {}),
+    ...(num(a?.ppd) ? { ppd: num(a?.ppd)! } : {}), ...(a?.out ? { out: a.out } : {}) };
+  // parameter step / sweeps / FFT name parts and probes of the open circuit, never a fixed example id
+  const parts: { id: string; type: string }[] = (d as any).parts ?? [];
+  const res = parts.find(x => x.type === 'res');
+  p.step = { ...defaults('step'), param: res ? `${res.id}.r` : '' };
+  const src = (types: string[]) => parts.find(x => types.includes(x.type))?.id;
+  if (!a?.source && !parts.some(x => x.id === p.ac.source)) p.ac.source = src(['vsin', 'vdc', 'vpulse', 'isin', 'idc', 'battery']) ?? '';
+  p.dc = { ...defaults('dc') };
+  if (!parts.some(x => x.id === p.dc.source)) p.dc.source = src(['vdc', 'battery', 'idc', 'vsin', 'vpulse']) ?? '';
+  const probes: { label: string }[] = (d as any).probes ?? [];
+  p.fft = { ...defaults('fft') };
+  if (!probes.some(x => x.label === p.fft.signal)) p.fft.signal = probes[0]?.label ?? '';
+  analysisParams.value = p;
+}
+onChange(e => { if (e.kind === 'load') { applyDocDefaults(e.root ?? e.doc); analysisResult.value = null; clearExtraTraces(); } });
+applyDocDefaults(root.peek());

@@ -63,11 +63,13 @@ pub struct Options {
     pub add_supplies: bool,
     /// Write one flat document (instance prefixes, labels only) instead of embedded sheets.
     pub flat: bool,
+    /// EasyEDA projects with several schematics: the one to import (name or uuid); default the largest.
+    pub schematic: Option<String>,
 }
 
 impl Default for Options {
     fn default() -> Self {
-        Options { add_supplies: true, flat: false }
+        Options { add_supplies: true, flat: false, schematic: None }
     }
 }
 
@@ -100,7 +102,15 @@ fn choose_grid(ir: &Ir, nl: &Netlist) -> (i64, usize) {
                 _ => {}
             }
         }
-        if off == 0 && conflicts == 0 {
+        // exact, or nearly so: a few off-grid points round onto neighbours of the same net (the import check
+        // re-joins anything that comes apart); a finer grid would shrink our symbols against the drawing
+        if std::env::var("BSI_GRID").is_ok() {
+            eprintln!("try grid {g}: off {off} conflicts {conflicts} of {}", nl.point_net.len());
+        }
+        if conflicts == 0 && (off == 0 || (off as f64) <= 0.1 * nl.point_net.len() as f64) {
+            if std::env::var("BSI_GRID").is_ok() {
+                eprintln!("grid {g}: {off} of {} points off-grid", nl.point_net.len());
+            }
             return (g, 0);
         }
         if conflicts < best.1 {
@@ -512,7 +522,7 @@ fn place_two(pl: &mut Placer, src: &[Option<Gp>], nets: &[usize], center: Gp, ve
 
 fn place_fixed(pl: &mut Placer, offs: &[Gp], src: &[Option<Gp>], nets: &[usize], center: Gp, expect: (i32, bool)) -> Vec<Gp> {
     let mut best: Option<((i32, i32, i32, i32), Vec<Gp>)> = None;
-    let mut consider = |pins: Vec<Gp>, o: (i32, bool), best: &mut Option<((i32, i32, i32, i32), Vec<Gp>)>, pl: &Placer| {
+    let consider = |pins: Vec<Gp>, o: (i32, bool), best: &mut Option<((i32, i32, i32, i32), Vec<Gp>)>, pl: &Placer| {
         // distinct points
         let mut seen = HashSet::new();
         if !pins.iter().all(|p| seen.insert(*p)) {
@@ -648,6 +658,39 @@ fn add_supplies(ir: &Ir, nl: &Netlist, docs: &mut [EDoc], diags: &mut Vec<Diag>)
             }
         }
     }
+    // nets joined at DC by inductors, ferrites, fuses, links and net ties are one rail for this purpose:
+    // two sources on such a pair would form a source-inductor loop
+    let mut adj: HashMap<usize, Vec<usize>> = HashMap::new();
+    for d in docs.iter() {
+        for p in &d.parts {
+            let low_z = matches!(p.ty.as_str(), "ind" | "ferrite" | "fuse" | "pptc" | "jumper" | "net_tie" | "cmc") || (p.ty == "res" && p.p.get("r").and_then(|v| v.as_f64()).map(|r| r < 1.0).unwrap_or(false));
+            if !low_z {
+                continue;
+            }
+            let pairs: Vec<(usize, usize)> = if p.ty == "cmc" && p.nets.len() == 4 { vec![(p.nets[0], p.nets[1]), (p.nets[2], p.nets[3])] } else { p.nets.windows(2).map(|w| (w[0], w[1])).collect() };
+            for (a, b) in pairs {
+                if a != NO_NET && b != NO_NET {
+                    adj.entry(a).or_default().push(b);
+                    adj.entry(b).or_default().push(a);
+                }
+            }
+        }
+    }
+    let spread = |driven: &mut HashSet<usize>, start: usize| {
+        let mut stack = vec![start];
+        while let Some(n) = stack.pop() {
+            if driven.insert(n) || n == start {
+                for &m in adj.get(&n).map(|v| v.as_slice()).unwrap_or(&[]) {
+                    if !driven.contains(&m) {
+                        stack.push(m);
+                    }
+                }
+            }
+        }
+    };
+    for n in driven.clone() {
+        spread(&mut driven, n);
+    }
     let mut names: BTreeMap<String, usize> = BTreeMap::new();
     for s in &ir.syms {
         if s.power.is_none() {
@@ -699,6 +742,7 @@ fn add_supplies(ir: &Ir, nl: &Netlist, docs: &mut [EDoc], diags: &mut Vec<Diag>)
         let (top, bot) = ((x, y), (x, y + 4));
         root.parts.push(EPart { id: id.clone(), ty: "vdc".into(), variant: None, pins: vec![top, bot], nets: vec![net, GND_NET], p: [("v".to_string(), json!(v))].into_iter().collect(), src: [("added".to_string(), json!(format!("rail {nm} has no source in the schematic")))].into_iter().collect() });
         root.power.push((nm.clone(), top, "bar".into()));
+        spread(&mut driven, net);
         root.parts.push(EPart { id: format!("#GND_{id}"), ty: "gnd".into(), variant: None, pins: vec![bot], nets: vec![GND_NET], p: Map::new(), src: Map::new() });
         out.push(format!("{id} = {v} V on {nm}"));
         diags.push(Diag::warning(codes::W_NET, format!("Added {id}: {v} V on rail {nm}, because nothing in the schematic drives it (in the real board it comes from a connector or another board)."), "Delete it, or replace it with your real supply, if the rail is driven some other way.").part(&id));

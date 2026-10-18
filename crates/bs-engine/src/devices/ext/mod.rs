@@ -22,10 +22,12 @@ pub mod analog;
 pub mod board;
 pub mod audio;
 pub mod common;
+pub mod ctrl;
 pub mod digital;
 pub mod iface;
 pub mod leds;
 pub mod ic;
+pub mod mcu;
 pub mod mech;
 pub mod modules;
 pub mod motors;
@@ -86,6 +88,8 @@ pub fn build(p: &Part) -> Option<Result<Box<dyn Device>, Diag>> {
         k if analog::owns(k) => analog::build(p),
         k if power2::owns(k) => power2::build(p),
         k if modules::owns(k) => modules::build(p),
+        "mcu" => mcu::Mcu::build(p),
+        k if ctrl::owns(k) => ctrl::build(p),
         k if placeholder::owns(k) => placeholder::build(p),
         _ => return None,
     })
@@ -93,17 +97,17 @@ pub fn build(p: &Part) -> Option<Result<Box<dyn Device>, Diag>> {
 
 /// Pin names of an ext type in DEVICES_EXT.md order.
 pub fn pin_names(kind: &str, variant: Option<&str>) -> Option<&'static [&'static str]> {
-    relay::pin_names(kind, variant).or_else(|| switch::pin_names(kind, variant)).or_else(|| ssr::pin_names(kind, variant)).or_else(|| opto::pin_names(kind, variant)).or_else(|| amux::pin_names(kind, variant)).or_else(|| thermal::pin_names(kind, variant)).or_else(|| osc::pin_names(kind, variant)).or_else(|| motors::pin_names(kind, variant)).or_else(|| mech::pin_names(kind, variant)).or_else(|| audio::pin_names(kind, variant)).or_else(|| sensors::pin_names(kind, variant)).or_else(|| digital::pin_names(kind, variant)).or_else(|| iface::pin_names(kind, variant)).or_else(|| board::pin_names(kind, variant)).or_else(|| power::pin_names(kind, variant)).or_else(|| prot::pin_names(kind, variant)).or_else(|| ic::pin_names(kind, variant)).or_else(|| leds::pin_names(kind, variant)).or_else(|| placeholder::pin_names(kind, variant))
+    relay::pin_names(kind, variant).or_else(|| switch::pin_names(kind, variant)).or_else(|| ssr::pin_names(kind, variant)).or_else(|| opto::pin_names(kind, variant)).or_else(|| amux::pin_names(kind, variant)).or_else(|| thermal::pin_names(kind, variant)).or_else(|| osc::pin_names(kind, variant)).or_else(|| motors::pin_names(kind, variant)).or_else(|| mech::pin_names(kind, variant)).or_else(|| audio::pin_names(kind, variant)).or_else(|| sensors::pin_names(kind, variant)).or_else(|| digital::pin_names(kind, variant)).or_else(|| iface::pin_names(kind, variant)).or_else(|| board::pin_names(kind, variant)).or_else(|| power::pin_names(kind, variant)).or_else(|| prot::pin_names(kind, variant)).or_else(|| ic::pin_names(kind, variant)).or_else(|| leds::pin_names(kind, variant)).or_else(|| ctrl::pin_names(kind, variant)).or_else(|| placeholder::pin_names(kind, variant))
 }
 
 /// Allowed pin counts of an ext type.
 pub fn pin_counts(kind: &str, variant: Option<&str>) -> Option<&'static [usize]> {
-    relay::pin_counts(kind, variant).or_else(|| switch::pin_counts(kind, variant)).or_else(|| ssr::pin_counts(kind, variant)).or_else(|| opto::pin_counts(kind, variant)).or_else(|| amux::pin_counts(kind, variant)).or_else(|| thermal::pin_counts(kind, variant)).or_else(|| osc::pin_counts(kind, variant)).or_else(|| motors::pin_counts(kind, variant)).or_else(|| mech::pin_counts(kind, variant)).or_else(|| audio::pin_counts(kind, variant)).or_else(|| sensors::pin_counts(kind, variant)).or_else(|| digital::pin_counts(kind, variant)).or_else(|| iface::pin_counts(kind, variant)).or_else(|| board::pin_counts(kind, variant)).or_else(|| power::pin_counts(kind, variant)).or_else(|| prot::pin_counts(kind, variant)).or_else(|| ic::pin_counts(kind, variant)).or_else(|| leds::pin_counts(kind, variant)).or_else(|| placeholder::pin_counts(kind, variant))
+    relay::pin_counts(kind, variant).or_else(|| switch::pin_counts(kind, variant)).or_else(|| ssr::pin_counts(kind, variant)).or_else(|| opto::pin_counts(kind, variant)).or_else(|| amux::pin_counts(kind, variant)).or_else(|| thermal::pin_counts(kind, variant)).or_else(|| osc::pin_counts(kind, variant)).or_else(|| motors::pin_counts(kind, variant)).or_else(|| mech::pin_counts(kind, variant)).or_else(|| audio::pin_counts(kind, variant)).or_else(|| sensors::pin_counts(kind, variant)).or_else(|| digital::pin_counts(kind, variant)).or_else(|| iface::pin_counts(kind, variant)).or_else(|| board::pin_counts(kind, variant)).or_else(|| power::pin_counts(kind, variant)).or_else(|| prot::pin_counts(kind, variant)).or_else(|| ic::pin_counts(kind, variant)).or_else(|| leds::pin_counts(kind, variant)).or_else(|| ctrl::pin_counts(kind, variant)).or_else(|| placeholder::pin_counts(kind, variant))
 }
 
 /// Parameter ranges of an ext type.
 pub fn specs(kind: &str) -> Option<Vec<Spec>> {
-    relay::specs(kind).or_else(|| switch::specs(kind)).or_else(|| ssr::specs(kind)).or_else(|| opto::specs(kind)).or_else(|| amux::specs(kind)).or_else(|| thermal::specs(kind)).or_else(|| osc::specs(kind)).or_else(|| motors::specs(kind)).or_else(|| mech::specs(kind)).or_else(|| audio::specs(kind)).or_else(|| sensors::specs(kind)).or_else(|| digital::specs(kind)).or_else(|| iface::specs(kind)).or_else(|| board::specs(kind)).or_else(|| power::specs(kind)).or_else(|| prot::specs(kind)).or_else(|| ic::specs(kind)).or_else(|| leds::specs(kind)).or_else(|| analog::specs(kind)).or_else(|| power2::specs(kind)).or_else(|| modules::specs(kind)).or_else(|| placeholder::specs(kind))
+    relay::specs(kind).or_else(|| switch::specs(kind)).or_else(|| ssr::specs(kind)).or_else(|| opto::specs(kind)).or_else(|| amux::specs(kind)).or_else(|| thermal::specs(kind)).or_else(|| osc::specs(kind)).or_else(|| motors::specs(kind)).or_else(|| mech::specs(kind)).or_else(|| audio::specs(kind)).or_else(|| sensors::specs(kind)).or_else(|| digital::specs(kind)).or_else(|| iface::specs(kind)).or_else(|| board::specs(kind)).or_else(|| power::specs(kind)).or_else(|| prot::specs(kind)).or_else(|| ic::specs(kind)).or_else(|| leds::specs(kind)).or_else(|| analog::specs(kind)).or_else(|| power2::specs(kind)).or_else(|| modules::specs(kind)).or_else(|| ctrl::specs(kind)).or_else(|| placeholder::specs(kind))
 }
 
 /// Extra checks (variants, cross-parameter rules) for ext types.
@@ -127,6 +131,7 @@ pub fn check_part(p: &Part, out: &mut Vec<Diag>) {
         "led_rgb" | "led_bar" | "seg7" | "seg7x4" | "ledmatrix" | "lamp" => leds::check_part(p, out),
         _ if board::owns(p) => board::check_part(p, out),
         _ if prot::owns(p) => prot::check_part(p, out),
+        k if ctrl::owns(k) => ctrl::check_part(p, out),
         k if placeholder::owns(k) => placeholder::check_part(p, out),
         _ => {}
     }
@@ -156,7 +161,107 @@ pub fn dc_info(p: &Part) -> Option<DcInfo> {
         k if analog::owns(k) => return analog::dc_info(p),
         k if power2::owns(k) => return power2::dc_info(p),
         k if modules::owns(k) => return modules::dc_info(p),
+        k if ctrl::owns(k) => return ctrl::dc_info(p),
         k if placeholder::owns(k) => return placeholder::dc_info(p),
         _ => return None,
     })
+}
+
+/// Ext types and the variants that have real physics (not the supply-only
+/// placeholder), for the UI's "symbol only" marking. An empty variant list
+/// means the type has no variants (or every variant is modelled the same).
+/// `mcu` is listed: it is a placeholder until it has `code` + `pinmap`.
+pub fn capabilities() -> Vec<(&'static str, Vec<&'static str>)> {
+    let tv = |kind: &str| -> Vec<&'static str> {
+        let mut v: Vec<&'static str> = tables::TABLES.iter().filter(|t| t.0 == kind && t.1 != "*").map(|t| t.1).collect();
+        v.dedup();
+        v
+    };
+    let l = |s: &[&'static str]| s.to_vec();
+    let mut out: Vec<(&'static str, Vec<&'static str>)> = vec![
+        ("relay", l(relay::RELAY_VARIANTS)),
+        ("relay_latch", l(relay::LATCH_VARIANTS)),
+        ("sw", l(switch::VARIANTS)),
+        ("ssr", l(ssr::VARIANTS)),
+        ("opto", l(opto::VARIANTS)),
+        ("amux", l(amux::VARIANTS)),
+        ("fuse", l(thermal::FUSE_VARIANTS)),
+        ("pptc", vec![]),
+        ("ntc", l(thermal::NTC_VARIANTS)),
+        ("ptc", l(thermal::PTC_VARIANTS)),
+        ("rtd", l(thermal::RTD_VARIANTS)),
+        ("tcouple", l(thermal::TC_VARIANTS)),
+        ("xtal", l(osc::XTAL_VARIANTS)),
+        ("resonator", l(osc::RES_VARIANTS)),
+        ("xo", l(osc::XO_VARIANTS)),
+        ("dcmotor", l(motors::DC_VARIANTS)),
+        ("stepper", l(motors::STEP_VARIANTS)),
+        ("bldc", l(motors::BLDC_VARIANTS)),
+        ("solenoid", l(mech::SOL_VARIANTS)),
+        ("servo", l(mech::SERVO_VARIANTS)),
+        ("encoder", l(mech::ENC_VARIANTS)),
+        ("buzzer", l(audio::BUZ_VARIANTS)),
+        ("speaker", vec![]),
+        ("photodiode", l(sensors::PD_VARIANTS)),
+        ("phototr", l(sensors::PT_VARIANTS)),
+        ("ldr", vec![]),
+        ("solar", vec![]),
+        ("hall", l(sensors::HALL_VARIANTS)),
+        ("logic", l(digital::LOGIC_VARIANTS)),
+        ("gate", l(digital::GATE_BASE)),
+        ("lvlshift", l(iface::LS_VARIANTS)),
+        ("rs485", vec![]),
+        ("can", l(iface::CAN_VARIANTS)),
+        ("rs232", l(iface::RS232_VARIANTS)),
+        ("isolator", l(iface::ISO_VARIANTS)),
+        ("ldo", l(power::LDO_VARIANTS)),
+        ("buckic", l(power::BUCK_VARIANTS)),
+        ("loadsw", l(power::LSW_VARIANTS)),
+        ("ws2812", l(power::WS_VARIANTS)),
+        ("csa", l(ic::CSA_VARIANTS)),
+        ("led_rgb", l(leds::RGB_VARIANTS)),
+        ("led_bar", l(leds::BAR_VARIANTS)),
+        ("seg7", vec![]),
+        ("seg7x4", vec![]),
+        ("ledmatrix", l(leds::MATRIX_VARIANTS)),
+        ("lamp", l(leds::LAMP_VARIANTS)),
+        ("battery", l(board::BAT_VARIANTS)),
+        ("cap", vec!["supercap"]),
+        ("conn", l(board::CONN_VARIANTS)),
+        ("jumper", l(board::JUMPER_VARIANTS)),
+        ("rnet", l(board::RNET_VARIANTS)),
+        ("net_tie", vec![]),
+        ("strain", vec![]),
+        ("ferrite", vec![]),
+        ("cap3", vec![]),
+        ("cmc", vec![]),
+        ("diode", vec!["tvs_bi"]),
+        ("bridge", vec![]),
+        ("diode2", vec![]),
+        ("esd", l(prot::ESD_VARIANTS)),
+        ("crd", vec![]),
+        ("scr", vec![]),
+        ("triac", vec![]),
+        ("diac", l(prot::DIAC_VARIANTS)),
+        ("mov", vec![]),
+        ("gdt", l(prot::GDT_VARIANTS)),
+        ("mcu", tv("mcu")),
+        ("gatedrv", l(ctrl::GATEDRV_VARIANTS)),
+        ("hbridge", l(ctrl::HBRIDGE_VARIANTS)),
+        ("supervisor", l(ctrl::SUP_VARIANTS)),
+        ("pwmctl", l(ctrl::PWM_VARIANTS)),
+        ("ledctl", l(ctrl::LED_VARIANTS)),
+        ("chgctl", l(ctrl::CHG_VARIANTS)),
+    ];
+    for &k in analog::ANALOG_TYPES.iter().chain(power2::TYPES).chain(modules::TYPES) {
+        let mut v = tv(k);
+        if k == "mic" {
+            v.retain(|x| *x != "mems_pdm");
+        }
+        if k == "display" {
+            continue; // placeholder plus a backlight LED
+        }
+        out.push((k, v));
+    }
+    out
 }

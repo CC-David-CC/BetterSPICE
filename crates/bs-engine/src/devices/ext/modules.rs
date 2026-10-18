@@ -260,11 +260,8 @@ impl Device for Module {
     }
     fn next_breakpoint(&self, t: f64) -> f64 {
         let mut b = self.lvl.next_breakpoint(t);
-        let mut cand = vec![self.t_off, self.echo.0, self.echo.1];
-        if let Some((tp, _)) = self.pend {
-            cand.push(tp);
-        }
-        for c in cand {
+        let tp = self.pend.map_or(f64::INFINITY, |p| p.0);
+        for c in [self.t_off, self.echo.0, self.echo.1, tp] {
             if c > t && c < b {
                 b = c;
             }
@@ -859,7 +856,10 @@ impl Device for Ota {
         self.fd.load(cx, |v, i| ota_i(r, v, i));
     }
     fn pin_currents(&self, x: &[f64], _st: &States, out: &mut [f64]) {
-        let v: Vec<f64> = self.nets.iter().map(|&n| x[n]).collect();
+        let mut v = [0.0; 6];
+        for (k, &n) in self.nets.iter().enumerate().take(6) {
+            v[k] = x[n];
+        }
         ota_i(self.rout, &v, out);
     }
 }

@@ -123,6 +123,9 @@
 .status .diag { border: 0; background: none; padding: 0; color: var(--muted); display: inline-flex; gap: 6px; align-items: center; font-size: 11px; }
 .status .diag:hover { color: var(--text); }
 @media (max-width: 1600px) { .status .hint-keys { display: none; } }
+/* an active placing / drawing tool says what it does and how to leave it; the cost readouts make room for it */
+.status.tooling .opt { display: none; }
+.status .hint-keys.tool-on { display: inline; color: var(--text); font-weight: 500; }
 
 /* command palette */
 .pal-back { align-items: flex-start; padding-top: 14vh; }
@@ -147,3 +150,7 @@
 .drop.cols3 button, .drop.cols3 hr { break-inside: avoid; }
 .drop button { height: auto; min-height: 30px; padding-top: 4px; padding-bottom: 4px; }
 .drop button > span:nth-child(2) { white-space: normal; overflow-wrap: anywhere; }
+.pill.halt { color: var(--danger); border-color: var(--danger); font-weight: 600; cursor: pointer; }
+.pill.halt:hover { background: var(--raised); }
+.run.halt { background: transparent; color: var(--danger); box-shadow: inset 0 0 0 1px var(--danger); }
+.run.halt:hover { background: var(--raised); }

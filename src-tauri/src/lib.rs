@@ -4,16 +4,23 @@
 //! - `open_file({ title?, filters? }) -> { path, text } | null`
 //! - `save_file({ text, path?, suggestedName?, filters? }) -> path | null` (no `path`: shows Save dialog)
 //! - `read_text({ path }) -> string`, `write_text({ path, text })`
-//! - `simulate({ json, analysis, params }) -> result` (engine on a worker thread; rejects with Diag[])
+//! - `simulate({ json | doc, analysis, params, path? }) -> result` (bs-engine, or ngspice with vendor models via
+//!   accurate.rs, same result shape; worker thread; rejects with Diag[])
 //! - `validate({ json }) -> Diag[]`
 //! - `list_examples() -> ExampleInfo[]`
+//! - `verify_circuit({ json, path? }) -> CircuitResult` (bs-engine vs ngspice, MCP verify_circuit)
+//! - `user_parts_dir() -> path` (creates %APPDATA%/BetterSPICE/parts), `list_dir({ path }) -> name[]`, `remove_file({ path })`
 //! - `report({ json, path?, out?, fftProbe?, schematicSvg? }) -> html`
 //! - `verification_status() -> [{device, class, analyses, analyses_pass, worst, approx_pct?}]` (self-contained circuit report, see report.rs)
 //! - `watch_file({ path })` / `unwatch_file()`: emits `file://changed` `{ path, text }` on external writes
+//! - desktop.rs: `recent_files`, `add_recent`, `clear_recent`, `take_open_requests`, `set_dirty`, `close_now`, `app_info`
+//!   (events `app://recent`, `app://open-files`, `app://save-and-close`); window state and single instance
 //! - `agent_reply`, `agent_emit`, `agent_info`: the in-webview side of the control API (see agent_api.rs)
 
+mod accurate;
 mod agent_api;
 mod commands;
+mod desktop;
 mod import; // AG8: import_file
 mod models;
 mod report;
@@ -21,12 +28,18 @@ mod watcher;
 
 pub fn run() {
     tauri::Builder::default()
+        // first: a second launch (double-clicked .bsc while the app runs) hands its files to this window and exits
+        .plugin(tauri_plugin_single_instance::init(|app, argv, cwd| desktop::on_second_instance(app, argv, cwd)))
         .plugin(tauri_plugin_dialog::init())
         .manage(watcher::WatchState::default())
+        .manage(desktop::DesktopState::default())
         .setup(|app| {
+            desktop::restore_window(app.handle());
+            desktop::queue_startup_files(app.handle());
             agent_api::start(app.handle().clone());
             Ok(())
         })
+        .on_window_event(desktop::on_window_event)
         .invoke_handler(tauri::generate_handler![
             commands::open_file,
             commands::save_file,
@@ -39,6 +52,17 @@ pub fn run() {
             report::report,
             report::verification_status,
             commands::list_examples,
+            commands::user_parts_dir,
+            commands::list_dir,
+            commands::remove_file,
+            commands::verify_circuit,
+            desktop::recent_files,
+            desktop::add_recent,
+            desktop::clear_recent,
+            desktop::take_open_requests,
+            desktop::set_dirty,
+            desktop::close_now,
+            desktop::app_info,
             watcher::watch_file,
             watcher::unwatch_file,
             agent_api::agent_reply,

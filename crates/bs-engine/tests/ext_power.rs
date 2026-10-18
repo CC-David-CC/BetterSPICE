@@ -193,3 +193,50 @@ fn ws2812_decodes_and_forwards() {
     assert_eq!(ups.len(), 24, "{}", ups.len());
     assert!(ups[0] > 1e-6 + 24.0 * 1.25e-6);
 }
+
+/// Board regression (HPM6880 DDR2 core, S15/S2/U5 LP5907-3.3 as `ldo en5`): IN on +5 V, EN
+/// pulled up through 10 k, NC on a stub net, OUT loaded only by ceramic caps and a jumper to
+/// a high-impedance MCU analog supply pin. The op used to be singular at OUT (a source-only pass element has
+/// no conductance at zero load); enabled it regulates, disabled the output discharges.
+#[test]
+fn ldo_en5_unloaded_output_board_topology() {
+    for (en_pull, want) in [("in", 3.3), ("0", 0.0)] {
+        let op = op_v(
+            &[
+                ("V1", "vdc", &["in", "0"], r#"{"v":5}"#),
+                ("R57", "res", &[en_pull, "en"], r#"{"r":1e4}"#),
+                ("U5", "ldo", &["in", "0", "en", "nc", "out"], r#"{"vset":3.3}"#),
+                ("C126", "cap", &["out", "0"], r#"{"c":4.7e-6}"#),
+                ("C7", "cap", &["out", "0"], r#"{"c":1e-7}"#),
+                ("R2", "jumper", &["out", "stub"], "{}"),
+                ("JP2", "jumper", &["out", "stub"], "{}"),
+                ("C25", "cap", &["stub", "0"], r#"{"c":1e-7}"#),
+                ("RU1", "res", &["stub", "0"], r#"{"r":1e9}"#),
+            ],
+            &[("U5", "en5")],
+        );
+        assert!((v(&op, "out") - want).abs() < 5e-3, "EN via {en_pull}: {}", v(&op, "out"));
+    }
+}
+
+/// Board regression (HSLink Pro S3/U10): the FB divider asks for more than dmax VIN (the
+/// target-voltage DAC is unpowered at the op), so the buck sits in dropout. The duty
+/// integrator used to wind up against its 1 nS leak and the op did not converge.
+#[test]
+fn buckic_dropout_op_converges() {
+    let op = op_v(
+        &[
+            ("V1", "vdc", &["in", "0"], r#"{"v":5}"#),
+            ("U1", "buckic", &["in", "sw", "0", "fb", "in", "bst"], "{}"),
+            ("L1", "ind", &["sw", "out"], r#"{"l":2.2e-6}"#),
+            ("C1", "cap", &["out", "0"], r#"{"c":44e-6}"#),
+            ("R4", "res", &["out", "fb"], r#"{"r":1e5}"#),
+            ("R6", "res", &["fb", "0"], r#"{"r":15.8e3}"#),
+            ("R5", "res", &["fb", "0"], r#"{"r":1e5}"#),
+            ("RL", "res", &["out", "0"], r#"{"r":1e5}"#),
+        ],
+        &[("U1", "async")],
+    );
+    let vo = v(&op, "out");
+    assert!(vo > 0.9 * 4.75 && vo < 5.0, "{vo}");
+}

@@ -34,7 +34,11 @@ impl Live {
     /// Build the simulator and solve the DC operating point.
     pub fn new(c: &Circuit) -> Result<Live, Vec<Diag>> {
         let mut eng = Engine::new(c)?;
-        eng.op().map_err(|d| vec![d])?;
+        if crate::analysis::needs_uic(c) {
+            eng.uic_start();
+        } else {
+            eng.op().map_err(|d| vec![d])?;
+        }
         eng.start_tran(live_dt(c));
         let mut l = Live { circuit: c.clone(), eng, frame: Frame::default(), stopped: None, clock: None, steps_per_ms: STEPS_PER_MS, explicit_budget: false, ro_buf: Vec::new() };
         l.init_readouts();
@@ -148,7 +152,7 @@ impl Live {
             let s: f64 = pi.iter().sum();
             // round-off of balanced parts is not an internal supply
             let scale = pi.iter().fold(0.0f64, |m, &x| m.max(x.abs()));
-            f.internal_i[k] = if s.abs() <= 1e-9 * scale + 1e-15 { 0.0 } else { -s };
+            f.internal_i[k] = if s.abs() <= 1e-9 * scale + 1e-10 { 0.0 } else { -s };
         }
     }
 
@@ -221,12 +225,47 @@ impl Live {
         }
     }
 
+    /// Same part ids, types and pin nets in the same order, same net count.
+    fn same_topology(&self, c: &Circuit) -> bool {
+        let o = &self.circuit;
+        o.nets.len() == c.nets.len()
+            && o.parts.len() == c.parts.len()
+            && o.parts.iter().zip(&c.parts).all(|(a, b)| a.id == b.id && a.kind == b.kind && a.nets == b.nets)
+    }
+
     /// Topology edit: keeps node voltages where grid points survive,
     /// inductor currents and discrete states by part id.
     pub fn edit(&mut self, c: &Circuit) -> Result<(), Vec<Diag>> {
         let d = crate::checks::check(c);
         if crate::diag::has_errors(&d) {
             return Err(d);
+        }
+        // fast path: same parts on the same nets (moves, parameter edits): update devices in place
+        if self.same_topology(c) {
+            let mut ok = true;
+            for (i, p) in c.parts.iter().enumerate() {
+                let o = &self.circuit.parts[i];
+                if o.p != p.p || o.variant != p.variant {
+                    match self.eng.devs[i].update(p) {
+                        Ok(true) => {}
+                        Ok(false) => {
+                            ok = false;
+                            break;
+                        }
+                        Err(e) => return Err(vec![e]),
+                    }
+                }
+            }
+            if ok {
+                self.eng.reset_order();
+                self.circuit = c.clone();
+                self.circuit.diags = d;
+                self.stopped = None;
+                self.frame.net_of_point = c.net_of_point.clone();
+                self.frame.net_names = c.nets.iter().map(|n| n.name.clone()).collect();
+                self.refresh();
+                return Ok(());
+            }
         }
         let mut ne = Engine::new(c)?;
         let old = &self.eng;
@@ -263,17 +302,23 @@ impl Live {
                 *c += 1;
             }
         }
-        // discrete device state
-        for (i, p) in ne.parts.iter().enumerate() {
-            if let Some(oi) = old.parts.iter().position(|q| q.id == p.id && q.kind == p.kind) {
-                let s = old.devs[oi].save();
-                if !s.is_empty() {
-                    ne.devs[i].restore(&s);
-                }
+        // discrete device state, by part id and type
+        let old_idx: std::collections::HashMap<(&str, &str), usize> = old.parts.iter().enumerate().map(|(k, q)| ((q.id.as_str(), q.kind.as_str()), k)).collect();
+        let pairs: Vec<(usize, usize)> = ne.parts.iter().enumerate().filter_map(|(i, p)| old_idx.get(&(p.id.as_str(), p.kind.as_str())).map(|&oi| (i, oi))).collect();
+        for &(i, oi) in &pairs {
+            let s = old.devs[oi].save();
+            if !s.is_empty() {
+                ne.devs[i].restore(&s);
             }
         }
         ne.t = old.t;
         ne.opts = old.opts.clone();
+        drop(old_idx);
+        for &(i, oi) in &pairs {
+            if let Some(st) = self.eng.devs[oi].take_state() {
+                ne.devs[i].give_state(st);
+            }
+        }
         ne.init_from(&x);
         ne.start_tran(live_dt(c));
         self.eng = ne;

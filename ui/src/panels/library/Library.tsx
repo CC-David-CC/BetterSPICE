@@ -5,20 +5,39 @@ import { useEffect } from 'preact/hooks';
 import { editor } from '@/shell/adapters';
 import { activeTool } from '@/state/ui';
 import { Icon } from '@/shell/icons';
-import { getCommand, commandsVersion } from '@/shell/commands';
+import { getCommand, commandsVersion, runCommand } from '@/shell/commands';
 import { PartSym } from './symbols';
 import { chips, CHIPS, toggleChip, filterModels, loadCatalog, ensureKinds, ensureAll, totalModels, catalogLoading, countForKinds, type Model } from './catalog';
 import { families, loadTaxonomy, shardKinds, partInfo, LEVEL_LABEL, type Family, type Subcategory, type TaxPart } from './taxonomy';
 import { VirtualList } from './VirtualList';
 import { examples, openExample, type ExampleEntry } from '@/panels/examples/data';
+import { MyPartsBody, placeLibraryItem } from './MyParts';
+import { onEngineCaps, probeSimulates } from '@/engine/wasm';
+import { placePartPins, CATALOG } from '@/editor/symbols/index';
+import { userParts, userPartSvg, type UserPart } from '@/editor/userlib';
 
 const query = signal('');
+/** Engine capability list (type -> variants with physics); null until the WASM engine loaded. */
+const caps = signal<Record<string, string[]> | null>(null);
+onEngineCaps(c => { caps.value = c; });
+function symbolOnly(p: TaxPart): boolean {
+  if (!caps.value || TOOL_ITEMS[p.type]) return false;
+  let pins: [number, number][];
+  try { pins = placePartPins({ type: p.type, variant: p.variant }, [0, 0]); } catch { return false; }
+  return probeSimulates(p.type, p.variant, pins, { ...(CATALOG[p.type]?.params || {}) }) === false;
+}
 export const openCats = signal<Set<string>>(new Set(['power', 'transistors', 'analog']));
 export function openAllCategories() { openCats.value = new Set(families.value.map(f => f.id)); }
 const chosen = signal<Record<string, number>>({});
 const showAll = signal<{ label: string; kinds: string[] } | null>(null);
 
-function placePart(p: TaxPart) { activeTool.value = 'place'; editor.place(p.type, p.variant); }
+/** Schematic-only items start their tool (same as the P / N hotkeys) instead of placing a part. */
+const TOOL_ITEMS: Record<string, string> = { probe: 'tool.probe', label: 'tool.label' };
+function placePart(p: TaxPart) {
+  const cmd = TOOL_ITEMS[p.type];
+  if (cmd) { runCommand(cmd); return; }
+  activeTool.value = 'place'; editor.place(p.type, p.variant);
+}
 function placeModel(m: Model) { activeTool.value = 'place'; editor.place(m.type, m.variant, m.mpn); }
 const fmtCount = (n: number) => n.toLocaleString('en-US');
 
@@ -27,7 +46,7 @@ function activeKey(type: string): string | undefined {
   commandsVersion.value;
   const id = { res: 'place.res', cap: 'place.cap', ind: 'place.ind', diode: 'place.diode', led: 'place.led', npn: 'place.npn', pnp: 'place.pnp', nmos: 'place.nmos', pmos: 'place.pmos',
     njf: 'place.njf', opamp: 'place.opamp', subckt: 'place.subckt', reg: 'place.reg', relay: 'place.relay', switch: 'place.switch', vdc: 'place.vdc', vsin: 'place.vsin',
-    vpulse: 'place.vpulse', idc: 'place.idc', gnd: 'tool.gnd' }[type];
+    vpulse: 'place.vpulse', idc: 'place.idc', gnd: 'tool.gnd', probe: 'tool.probe', label: 'tool.label' }[type];
   return id ? getCommand(id)?.hotkey?.split(' / ')[0] : undefined;
 }
 
@@ -37,11 +56,12 @@ function VariantGrid({ sub }: { sub: Subcategory }) {
     <div class="variants">
       {sub.parts.map((p, i) => {
         const info = partInfo(p);
+        const so = info.known && symbolOnly(p);
         return (
-          <button key={p.type + (p.variant ?? '') + i} class={'var' + (i === sel ? ' on' : '') + (info.known ? '' : ' planned')}
-            title={info.known ? `Place ${info.label} (${p.type}${p.variant ? ', ' + p.variant : ''})` : `${info.label}: planned, not in the editor yet`}
+          <button key={p.type + (p.variant ?? '') + i} class={'var' + (i === sel ? ' on' : '') + (info.known || TOOL_ITEMS[p.type] ? '' : ' planned') + (so ? ' symonly' : '')}
+            title={so ? `${info.label}: symbol only. The engine has no simulation model for ${p.type}${p.variant ? ' ' + p.variant : ''} yet; it is drawn and exported but left out of the live simulation.` : TOOL_ITEMS[p.type] ? (p.type === 'probe' ? `${info.label}: starts the probe tool (P). Click a net for its voltage or a two-pin part for its current.` : 'Starts the net label tool (N)') : info.known ? `Place ${info.label} (${p.type}${p.variant ? ', ' + p.variant : ''})` : `${info.label}: planned, not in the editor yet`}
             onClick={() => { chosen.value = { ...chosen.value, [sub.id]: i }; placePart(p); }}>
-            <PartSym type={p.type} variant={p.variant} fallback={info.sym} /><span>{info.label}</span>
+            <PartSym type={p.type} variant={p.variant} fallback={info.sym} /><span>{info.label}</span>{so && <em class="so">symbol only</em>}
           </button>
         );
       })}
@@ -91,8 +111,18 @@ const FAMILY_SYM: Record<string, [string, string?]> = {
 };
 
 function Tree() {
+  const mineOpen = openCats.value.has('myparts');
+  const nMine = userParts.value.filter(i => i.source === 'user').length;
   return (
     <div class="tree">
+      <div>
+        <button class={'cat' + (mineOpen ? ' open' : '')} aria-expanded={mineOpen} title="Parts and symbols you or an AI saved, and the shared part library" onClick={() => {
+          const s = new Set(openCats.value); mineOpen ? s.delete('myparts') : s.add('myparts'); openCats.value = s;
+        }}>
+          <span class="car">{mineOpen ? '▾' : '▸'}</span><PartSym type="subckt" fallback="ic" w={22} h={16} /><span class="cl">My parts</span><em>{nMine ? fmtCount(nMine) : 'empty'}</em>
+        </button>
+        {mineOpen && <MyPartsBody />}
+      </div>
       {families.value.map(f => {
         const open = openCats.value.has(f.id);
         const kinds = [...new Set(f.subcategories.flatMap(s => shardKinds(s.models)))];
@@ -118,7 +148,8 @@ type Row =
   | { k: 'h'; text: string }
   | { k: 'v'; p: TaxPart; label: string; cat: string; sym: string }
   | { k: 'm'; m: Model }
-  | { k: 'e'; e: ExampleEntry };
+  | { k: 'e'; e: ExampleEntry }
+  | { k: 'u'; u: UserPart };
 
 const results = computed<Row[]>(() => {
   const q = query.value.trim();
@@ -134,6 +165,8 @@ const results = computed<Row[]>(() => {
       if (seen.has(k)) continue;
       if (`${info.label} ${s.label} ${f.label} ${p.type}`.toLowerCase().includes(ql)) { seen.add(k); vs.push({ k: 'v', p, label: info.label, cat: s.label, sym: info.sym }); }
     }
+    const us = userParts.value.filter(u => `${u.name} ${u.description ?? ''} ${u.file} ${u.type ?? ''}`.toLowerCase().includes(ql));
+    if (us.length) rows.push({ k: 'h', text: `My parts · ${us.length}` }, ...us.slice(0, 12).map(u => ({ k: 'u' as const, u })));
     if (vs.length) rows.push({ k: 'h', text: `Symbols · ${vs.length}` }, ...vs.slice(0, 12));
     const ex = examples.value.filter(e => `${e.name} ${e.description} ${e.category}`.toLowerCase().includes(ql));
     if (ex.length) rows.push({ k: 'h', text: `Examples · ${ex.length}` }, ...ex.slice(0, 6).map(e => ({ k: 'e' as const, e })));
@@ -154,6 +187,7 @@ function Results() {
       <VirtualList items={results.value} resetOn={sa ?? query.value} rowHeight={44} label="Search results" class="tree-v" render={r => {
         if (r.k === 'h') return <div class="rh">{r.text}</div>;
         if (r.k === 'm') return <ModelRow m={r.m} />;
+        if (r.k === 'u') return <button class="mrow vres" title={r.u.error ?? `Place ${r.u.name}`} onClick={() => placeLibraryItem(r.u)}><span class="usym" aria-hidden="true" dangerouslySetInnerHTML={{ __html: userPartSvg(r.u.id, { width: 34, height: 24 }) }} /><b>{r.u.name}</b><span class="d">{r.u.source === 'user' ? 'My parts' : 'Part library'}{r.u.description ? ' · ' + r.u.description : ''}</span></button>;
         if (r.k === 'v') return <button class="mrow vres" onClick={() => placePart(r.p)}><PartSym type={r.p.type} variant={r.p.variant} fallback={r.sym} w={34} h={24} /><b>{r.label}</b><span class="d">{r.cat}</span></button>;
         return <button class="mrow vres" onClick={() => openExample(r.e, false)}><span class="exi">EX</span><b>{r.e.name}</b><span class="d">{r.e.category}</span></button>;
       }} />

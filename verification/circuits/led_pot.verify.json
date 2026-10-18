@@ -1,0 +1,20 @@
+{
+ "note": "LED (is 1e-18, n 1.9, rs 2) and pot (two resistors split at pos).",
+ "analyses": [
+  {
+   "type": "op"
+  },
+  {
+   "type": "dc",
+   "source": "V1",
+   "start": 0,
+   "stop": 5,
+   "step": 0.05
+  },
+  {
+   "type": "tran",
+   "stop": 0.001,
+   "maxStep": 1e-06
+  }
+ ]
+}

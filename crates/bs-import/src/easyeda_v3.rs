@@ -68,7 +68,7 @@ pub fn parse_epru(text: &str) -> Result<Vec<Doc>, String> {
     let mut cur: Option<(Doc, HashMap<String, usize>)> = None;
     let flush = |cur: &mut Option<(Doc, HashMap<String, usize>)>, docs: &mut Vec<Doc>| {
         if let Some((mut d, _)) = cur.take() {
-            d.rows.retain(|r| !r.inner.is_null() && r.inner.as_object().map(|o| !o.is_empty()).unwrap_or(true));
+            d.rows.retain(|r| !r.inner.is_null());
             docs.push(d);
         }
     };

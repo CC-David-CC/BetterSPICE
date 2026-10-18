@@ -178,7 +178,7 @@ impl Chip {
             leak: Vec::new(),
             pulls: Vec::new(),
             clamps: Vec::new(),
-            idd: p.num("idd", 1e-3),
+            idd: p.num("idd", match p.kind.as_str() { "mcu" => 10e-3, "display" => 1.5e-3, _ => 1e-3 }),
             gnd_pin: gnds.first().copied(),
             warned: false,
             diags: Vec::new(),

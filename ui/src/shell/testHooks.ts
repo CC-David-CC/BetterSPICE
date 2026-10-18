@@ -11,7 +11,7 @@ import { normalizeWires } from '@/editor/docops';
 import { agentPresence, logActivity, pushConsole, dialog, viewMode } from '@/state/ui';
 import { dockExtra } from '@/panels/dock-state';
 import { openAllCategories } from '@/panels/library/Library';
-import { analysisKind, runCurrentAnalysis, setParam as setAnalysisParam } from '@/panels/analysis/state';
+import { analysisKind, runCurrentAnalysis, setParam as setAnalysisParam, analysisParams, analysisResult, analysisError } from '@/panels/analysis/state';
 import type { AnalysisKind } from '@/panels/analysis/types';
 import { wiz, patch } from '@/panels/wizard/state';
 import { openModelDialog } from '@/panels/model/ModelDialog';
@@ -115,6 +115,8 @@ export function installTestHooks() {
     presence: () => { agentPresence.value = { name: 'claude', action: 'Raising C1 to 1000 µF to cut the ripple on V rect' }; },
     runAnalysis: async (k: AnalysisKind) => { analysisKind.value = k; await runCurrentAnalysis(); viewMode.value = 'analysis'; },
     setup: (k: AnalysisKind) => { analysisKind.value = k; dialog.value = 'simsetup'; },
+    wizState: () => wiz.value,
+    analysis: () => ({ params: analysisParams.value, kind: analysisResult.value?.kind ?? null, error: analysisError.value }),
     wizard: (step: number) => {
       patch({ template: 'ldo', step, identity: { ...wiz.value.identity, mpn: 'AP2112K-3.3TRG1', manufacturer: 'Diodes Incorporated', datasheetFile: 'AP2112.pdf' },
         values: { vout: { min: '3.25', typ: '3.3', max: '3.35', page: '4' }, vdo: { typ: '250m', max: '400m', page: '4' }, iout_max: { max: '600m' }, iq: { typ: '55u', max: '80u' }, vin: { min: '2.5', max: '6' } },

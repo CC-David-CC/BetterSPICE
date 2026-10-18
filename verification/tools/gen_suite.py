@@ -26,6 +26,7 @@ PINS = {
     "npn": TRI, "pnp": TRI, "nmos": TRI, "pmos": TRI, "njf": TRI, "pjf": TRI,
     "nmos4": [(1, -2), (-2, 0), (1, 2), (2, 0)], "pmos4": [(1, -2), (-2, 0), (1, 2), (2, 0)],
     "opamp3": [(-3, 1), (-3, -1), (3, 0)],
+    "pot": [(-2, 0), (2, 0), (0, -2)],
 }
 
 
@@ -391,6 +392,17 @@ def main():
     s.add("RL", "res", ["OUT", "0"], {"r": 1000})
     s.probe("V out", "OUT")
     s.write([op(), tran(1e-5, 5e-9)], "Saturation, cutoff and charge storage in junction capacitances (cje, cjc).")
+
+    # 26. LED (exported as a diode with the LED defaults) and a potentiometer divider
+    s = Sch("led_pot", "LED drive and potentiometer", "Pulse into 220 Ohm and a red LED; a 10 k pot at 30 % feeding a load.")
+    s.add("V1", "vpulse", ["IN", "0"], {"v1": 0, "v2": 5, "delay": 1e-4, "rise": 1e-6, "fall": 1e-6, "width": 4e-4, "period": 1e-3})
+    s.add("R1", "res", ["IN", "A"], {"r": 220})
+    s.add("D1", "led", ["A", "0"], {"color": "red"})
+    s.add("V2", "vdc", ["S", "0"], {"v": 10})
+    s.add("P1", "pot", ["S", "0", "W"], {"r": 10000, "pos": 0.3})
+    s.add("RL", "res", ["W", "0"], {"r": 4700})
+    s.probe("V led", "A")
+    s.write([op(), dc("V1", 0, 5, 0.05), tran(1e-3, 1e-6)], "LED (is 1e-18, n 1.9, rs 2) and pot (two resistors split at pos).")
 
     print("wrote", len([f for f in os.listdir(OUT) if f.endswith(".bsc")]), "circuits to", OUT)
 

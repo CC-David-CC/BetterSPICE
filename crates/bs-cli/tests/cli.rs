@@ -243,3 +243,22 @@ fn engine_op_matches_ngspice() {
         assert!((v - s.values[0]).abs() < 1e-6, "node {n}: engine {v}, ngspice {}", s.values[0]);
     }
 }
+
+/// B-14: `bspice parts validate` (docs/BSPART.md) exits 1 with exact errors naming the JSON path.
+#[test]
+fn parts_validate_reports_exact_errors() {
+    let dir = std::env::temp_dir().join(format!("bspice-parts-{}", std::process::id()));
+    std::fs::create_dir_all(&dir).unwrap();
+    let bad = dir.join("bad.bspart");
+    std::fs::write(&bad, r#"{"bspart":"1.0","kind":"passive.resistor"}"#).unwrap();
+    let out = Command::new(bin()).args(["parts", "validate", &bad.to_string_lossy()]).output().unwrap();
+    assert_eq!(out.status.code(), Some(1), "{}", String::from_utf8_lossy(&out.stdout));
+    let text = String::from_utf8_lossy(&out.stdout);
+    let first: Value = serde_json::from_str(text.lines().next().unwrap()).unwrap();
+    assert_eq!(first["code"], "E_PART");
+    assert!(first["message"].as_str().unwrap().starts_with("identity.mpn"), "{first}");
+    assert!(first["file"].as_str().unwrap().ends_with("bad.bspart"));
+    let missing = Command::new(bin()).args(["parts", "validate", "no/such.bspart"]).output().unwrap();
+    assert_eq!(missing.status.code(), Some(1));
+    let _ = std::fs::remove_dir_all(&dir);
+}

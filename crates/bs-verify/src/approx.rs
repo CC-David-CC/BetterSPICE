@@ -33,6 +33,10 @@ pub enum Metric {
     Freq { sig: &'static str, t0: f64, t1: f64 },
     /// Duty cycle (fraction high) between two times.
     Duty { sig: &'static str, t0: f64, t1: f64 },
+    /// Frequency of the largest AC magnitude (parabolic interpolation in log f).
+    AcPeakF { sig: &'static str },
+    /// Value of a signal at a time (linear interpolation).
+    At { sig: &'static str, t: f64 },
 }
 
 impl Metric {
@@ -48,11 +52,13 @@ impl Metric {
             Metric::DcAt { sig, x } => format!("{sig} at sweep value {x}"),
             Metric::Freq { sig, .. } => format!("frequency of {sig}"),
             Metric::Duty { sig, .. } => format!("duty cycle of {sig}"),
+            Metric::AcPeakF { sig } => format!("frequency of the |{sig}| peak"),
+            Metric::At { sig, t } => format!("{sig} at {}", eng(*t, "s")),
         }
     }
     pub fn unit(&self) -> &'static str {
         let current = match self {
-            Metric::Mean { sig, .. } | Metric::Pp { sig, .. } | Metric::DcAt { sig, .. } => sig.starts_with("I("),
+            Metric::Mean { sig, .. } | Metric::Pp { sig, .. } | Metric::DcAt { sig, .. } | Metric::At { sig, .. } => sig.starts_with("I("),
             _ => false,
         };
         if current {
@@ -60,7 +66,7 @@ impl Metric {
         }
         match self {
             Metric::AcDb { .. } => "dB",
-            Metric::F3db { .. } | Metric::Freq { .. } => "Hz",
+            Metric::F3db { .. } | Metric::Freq { .. } | Metric::AcPeakF { .. } => "Hz",
             Metric::Slew { .. } => "V/s",
             Metric::Delay { .. } => "s",
             Metric::Duty { .. } => "",
@@ -157,6 +163,20 @@ pub fn eval(m: &Metric, d: &Data) -> Result<f64, String> {
         Metric::Freq { sig, t0, t1 } => {
             let (x, y) = window(&d.x, need(sig)?, *t0, *t1);
             measure(&x, &y).freq.ok_or_else(|| format!("{sig} does not oscillate between {t0} and {t1} s"))
+        }
+        Metric::At { sig, t } => Ok(crate::compare::interp(&d.x, need(sig)?, *t)),
+        Metric::AcPeakF { sig } => {
+            let db = d.get_db(sig).ok_or_else(|| format!("no AC signal {sig}"))?;
+            let k = (0..db.len()).max_by(|&i, &j| db[i].partial_cmp(&db[j]).unwrap_or(std::cmp::Ordering::Equal)).ok_or("empty AC data")?;
+            if k == 0 || k + 1 >= db.len() {
+                return Ok(d.x[k]);
+            }
+            let (x0, x1, x2) = (d.x[k - 1].log10(), d.x[k].log10(), d.x[k + 1].log10());
+            let (y0, y1, y2) = (db[k - 1], db[k], db[k + 1]);
+            let den = (x0 - x1) * (x0 - x2) * (x1 - x2);
+            let a = (x2 * (y1 - y0) + x1 * (y0 - y2) + x0 * (y2 - y1)) / den;
+            let b = (x2 * x2 * (y0 - y1) + x1 * x1 * (y2 - y0) + x0 * x0 * (y1 - y2)) / den;
+            Ok(if a < 0.0 { 10f64.powf(-b / (2.0 * a)) } else { d.x[k] })
         }
         Metric::Duty { sig, t0, t1 } => {
             let (x, y) = window(&d.x, need(sig)?, *t0, *t1);
@@ -564,6 +584,447 @@ pub fn fixtures() -> Vec<Fixture> {
             note: "Closed-loop buck IC model against an open-loop switching stage set to the same output (duty 0.435 at 150 kHz).",
         },
         Fixture {
+            name: "NTC 10 k / B 3950 at 50 °C in a 10 k divider (1 V, negligible self-heating)",
+            device: "ntc",
+            parts: &[
+                ("V1", "vdc", &["IN", "0"], r#"{"v":1}"#),
+                ("R1", "res", &["IN", "M"], r#"{"r":10000}"#),
+                ("T1", "ntc", &["M", "0"], r#"{"r25":10000,"beta":3950,"t_amb":50}"#),
+            ],
+            block: "T1",
+            reference: Reference::Analytic(&[0.2640664091974305], "R(T) = r25 exp(B (1/T - 1/T25)) = 3588.18 Ohm; V = 1 V R / (R + 10 k)"),
+            analysis: ".dc V1 0.5 1.5 0.5",
+            ac_source: "",
+            metrics: vec![DcAt { sig: "V(M)", x: 1.0 }],
+            note: "EXT_MODELS: R(T) tables. 1 V across about 13.6 k dissipates 20 uW: 0.01 K self-heating.",
+        },
+        Fixture {
+            name: "PT100 at 100 °C (Callendar-Van Dusen) in a 1 k divider",
+            device: "rtd",
+            parts: &[
+                ("V1", "vdc", &["IN", "0"], r#"{"v":1}"#),
+                ("R1", "res", &["IN", "M"], r#"{"r":1000}"#),
+                ("T1", "rtd", &["M", "0"], r#"{"t_amb":100}"#),
+            ],
+            block: "T1",
+            reference: Reference::Analytic(&[0.12165553877429665], "R = r0 (1 + A T + B T^2) = 138.5055 Ohm (IEC 60751: 138.5055 Ohm)"),
+            analysis: ".dc V1 0.5 1.5 0.5",
+            ac_source: "",
+            metrics: vec![DcAt { sig: "V(M)", x: 1.0 }],
+            note: "EXT_MODELS: R(T) tables. 0.72 mW in the RTD gives 0.36 K self-heating (dissipation 2 mW/K), part of the error.",
+        },
+        Fixture {
+            name: "type K thermocouple, hot 100 °C, cold 25 °C, into 1 MOhm",
+            device: "tcouple",
+            parts: &[
+                ("TC1", "tcouple", &["P", "0"], r#"{"t_hot":100,"t_cold":25}"#),
+                ("RL", "res", &["P", "0"], r#"{"r":1000000}"#),
+                ("V1", "vdc", &["X", "0"], r#"{"v":1}"#),
+                ("RX", "res", &["X", "0"], r#"{"r":1000}"#),
+            ],
+            block: "TC1",
+            reference: Reference::Analytic(&[3.096e-3 * 1e6 / (1e6 + 10.0)], "NIST ITS-90 type K: E(100 °C) - E(25 °C) = 4.096 - 1.000 mV, 10 Ohm loop into 1 MOhm"),
+            analysis: ".dc V1 0 1 1",
+            ac_source: "",
+            metrics: vec![DcAt { sig: "V(P)", x: 1.0 }],
+            note: "EXT_MODELS: NIST tables.",
+        },
+        Fixture {
+            name: "16 MHz crystal (BVD): series resonance seen through 50 Ohm",
+            device: "xtal",
+            parts: &[
+                ("V1", "vsin", &["IN", "0"], r#"{"amp":1,"freq":16000000}"#),
+                ("RS", "res", &["IN", "A"], r#"{"r":50}"#),
+                ("X1", "xtal", &["A", "B"], r#"{"freq":16000000,"cl":18e-12,"esr":40,"c0":3e-12,"cm":7e-15}"#),
+                ("RM", "res", &["B", "0"], r#"{"r":1}"#),
+            ],
+            block: "X1",
+            reference: Reference::Analytic(&[15997333.777703715], "fs = freq / (1 + cm / (2 (c0 + cl)))"),
+            analysis: ".ac dec 20000 15.99e6 16.01e6",
+            ac_source: "V1",
+            metrics: vec![AcPeakF { sig: "V(B)" }],
+            note: "EXT_MODELS: AC series resonance and the fs formula (the current through the 1 Ohm sense peaks at fs).",
+        },
+        Fixture {
+            name: "556 astable (first half, 1 k / 10 k / 10 nF) vs closed form",
+            device: "timer556",
+            parts: &[
+                ("VCC", "vdc", &["VCC", "0"], r#"{"v":9}"#),
+                ("U1", "timer556", &["DIS", "TH", "CV", "VCC", "OUT", "TH", "0", "TR2", "OUT2", "VCC", "CV2", "TH2", "DIS2", "VCC"], "{}"),
+                ("RA", "res", &["VCC", "DIS"], r#"{"r":1000}"#),
+                ("RB", "res", &["DIS", "TH"], r#"{"r":10000}"#),
+                ("CT", "cap", &["TH", "0"], r#"{"c":1e-8}"#),
+                ("CC", "cap", &["CV", "0"], r#"{"c":1e-8}"#),
+                ("RO", "res", &["OUT", "0"], r#"{"r":10000}"#),
+                ("RT2", "res", &["TR2", "VCC"], r#"{"r":10000}"#),
+                ("RH2", "res", &["TH2", "0"], r#"{"r":10000}"#),
+                ("RD2", "res", &["DIS2", "VCC"], r#"{"r":10000}"#),
+                ("CC2", "cap", &["CV2", "0"], r#"{"c":1e-8}"#),
+                ("RO2", "res", &["OUT2", "0"], r#"{"r":10000}"#),
+            ],
+            block: "U1",
+            reference: Reference::Analytic(&[6871.4354428640145], "f = 1 / (ln2 (RA + 2 RB) C)"),
+            analysis: ".tran 100n 3m",
+            ac_source: "",
+            metrics: vec![Freq { sig: "V(OUT)", t0: 1e-3, t1: 3e-3 }],
+            note: "EXT_MODELS: astable frequency (as the core 555).",
+        },
+        Fixture {
+            name: "PC817-class opto: CTR 100 % at IF 10 mA, Vce held at 5 V",
+            device: "opto",
+            parts: &[
+                ("V1", "vdc", &["IN", "0"], r#"{"v":5}"#),
+                ("RF", "res", &["IN", "A"], r#"{"r":380}"#),
+                ("U1", "opto", &["A", "0", "C", "0"], r#"{"ctr":1.0,"vf":1.2,"if_test":0.01,"bf":300}"#),
+                ("VC", "vdc", &["C", "0"], r#"{"v":5}"#),
+            ],
+            block: "U1",
+            reference: Reference::Analytic(&[1.2, -0.01], "LED drop vf at if_test; collector current ctr x if (IF = (5 - 1.2) / 380 = 10 mA)"),
+            analysis: ".dc V1 0 6 0.05",
+            ac_source: "",
+            metrics: vec![DcAt { sig: "V(A)", x: 5.0 }, DcAt { sig: "I(VC)", x: 5.0 }],
+            note: "EXT_MODELS: CTR vs IF and VF.",
+        },
+        Fixture {
+            name: "bridge rectifier: two diode drops at if_test 1 A",
+            device: "bridge",
+            parts: &[
+                ("I1", "idc", &["AC1", "0"], r#"{"i":1.0}"#),
+                ("B1", "bridge", &["AC1", "0", "P", "0"], r#"{"vf":1.0,"if_test":1.0}"#),
+                ("RS", "res", &["P", "0"], r#"{"r":1e-6}"#),
+                ("V1", "vdc", &["X", "0"], r#"{"v":1}"#),
+                ("RX", "res", &["X", "0"], r#"{"r":1000}"#),
+            ],
+            block: "B1",
+            reference: Reference::Analytic(&[1.0], "the + output is shorted to - : 1 A flows ac1 -> + (one forward diode, vf = 1.0 V at 1 A)"),
+            analysis: ".dc V1 0 1 1",
+            ac_source: "",
+            metrics: vec![DcAt { sig: "V(AC1)", x: 1.0 }],
+            note: "EXT_MODELS: V-I curve (is, n fitted to vf at if_test).",
+        },
+        Fixture {
+            name: "MOV 470 V: voltage at 1 mA",
+            device: "mov",
+            parts: &[
+                ("I1", "idc", &["A", "0"], r#"{"i":0.001}"#),
+                ("M1", "mov", &["A", "0"], r#"{"v1ma":470,"alpha":30,"r_bulk":1}"#),
+                ("V1", "vdc", &["X", "0"], r#"{"v":1}"#),
+                ("RX", "res", &["X", "0"], r#"{"r":1000}"#),
+            ],
+            block: "M1",
+            reference: Reference::Analytic(&[470.001], "V = v1ma + r_bulk x 1 mA"),
+            analysis: ".dc V1 0 1 1",
+            ac_source: "",
+            metrics: vec![DcAt { sig: "V(A)", x: 1.0 }],
+            note: "EXT_MODELS: V at 1 mA.",
+        },
+        Fixture {
+            name: "instrumentation amp (rf 24.7 k, Rg 494 Ohm: gain 101), 10 mV differential",
+            device: "inamp",
+            parts: &[
+                ("VCC", "vdc", &["VCC", "0"], r#"{"v":15}"#),
+                ("VEE", "vdc", &["0", "VEE"], r#"{"v":15}"#),
+                ("VP", "vdc", &["INP", "0"], r#"{"v":2.01}"#),
+                ("VN", "vdc", &["INN", "0"], r#"{"v":2.0}"#),
+                ("U1", "inamp:rg", &["INP", "INN", "RG1", "RG2", "0", "OUT", "VCC", "VEE"], r#"{"rf":24700,"vos":0}"#),
+                ("RG", "res", &["RG1", "RG2"], r#"{"r":494}"#),
+                ("RL", "res", &["OUT", "0"], r#"{"r":10000}"#),
+            ],
+            block: "U1",
+            reference: Reference::Analytic(&[1.01], "out = ref + (1 + 2 rf / Rg) (V+ - V-) = 101 x 10 mV"),
+            analysis: ".dc VP 2.0 2.02 0.01",
+            ac_source: "",
+            metrics: vec![DcAt { sig: "V(OUT)", x: 2.01 }],
+            note: "EXT_MODELS: gain equation (vos 0; cmrr 100 dB adds 2 V / 1e5 = 20 uV at the input).",
+        },
+        Fixture {
+            name: "brushed DC motor 12 V / 3000 rpm / 1 A stall / 50 mA no-load: no-load current",
+            device: "dcmotor",
+            parts: &[
+                ("V1", "vdc", &["P", "0"], r#"{"v":12}"#),
+                ("M1", "dcmotor", &["P", "0"], r#"{"v_rated":12,"rpm_noload":3000,"i_stall":1.0,"i_noload":0.05}"#),
+            ],
+            block: "M1",
+            reference: Reference::Analytic(&[-0.05], "steady state at rated voltage draws i_noload (derived ke, b reproduce it exactly)"),
+            analysis: ".dc V1 6 12 6",
+            ac_source: "",
+            metrics: vec![DcAt { sig: "I(V1)", x: 12.0 }],
+            note: "EXT_MODELS: no-load speed / current (DC operating point = steady state).",
+        },
+        Fixture {
+            name: "ULN2003 channel: Vce(sat) at 200 mA, 5 V input",
+            device: "darr",
+            parts: &[
+                ("VIN", "vdc", &["IN", "0"], r#"{"v":5}"#),
+                ("VCC", "vdc", &["VCC", "0"], r#"{"v":12}"#),
+                ("U1", "darr:uln2003", &["IN", "0", "0", "0", "0", "0", "0", "0", "VCC", "O7", "O6", "O5", "O4", "O3", "O2", "OUT"], "{}"),
+                ("RL", "res", &["VCC", "OUT"], r#"{"r":55.5}"#),
+            ],
+            block: "U1",
+            reference: Reference::Analytic(&[0.9], "datasheet / model parameter vce_sat = 0.9 V at 200 mA (load 55.5 Ohm from 12 V: (12 - 0.9) / 55.5 = 200 mA)"),
+            analysis: ".dc VIN 0 5 0.05",
+            ac_source: "",
+            metrics: vec![DcAt { sig: "V(OUT)", x: 5.0 }],
+            note: "EXT_MODELS: Vce(sat) at 200 mA from the exact Darlington network (bf 150, 7.2 k / 3 k base-emitter resistors).",
+        },
+        Fixture {
+            name: "boost IC (boostic async, 1.2 MHz) 5 V to 12 V, 100 mA vs switching boost",
+            device: "boostic:async",
+            parts: &[
+                ("V1", "vdc", &["IN", "0"], r#"{"v":5}"#),
+                ("U1", "boostic:async", &["SW", "0", "FB", "IN", "IN"], r#"{"vref":0.6,"fsw":1200000,"ss_time":3e-4}"#),
+                ("L1", "ind", &["IN", "SW"], r#"{"l":4.7e-6,"dcr":0.05}"#),
+                ("D1", "diode", &["SW", "VOUT"], r#"{"is":3e-5,"n":1.1,"rs":0.05}"#),
+                ("C1", "cap", &["VOUT", "0"], r#"{"c":2.2e-5}"#),
+                ("RL", "res", &["VOUT", "0"], r#"{"r":120}"#),
+                ("R1", "res", &["VOUT", "FB"], r#"{"r":190000}"#),
+                ("R2", "res", &["FB", "0"], r#"{"r":10000}"#),
+            ],
+            block: "U1",
+            reference: Reference::Circuit(&[
+                ("V1", "vdc", &["IN", "0"], r#"{"v":5}"#),
+                ("VG", "vpulse", &["G", "0"], r#"{"v1":0,"v2":5,"delay":0,"rise":5e-9,"fall":5e-9,"width":4.5e-7,"period":8.3333e-7}"#),
+                ("L1", "ind", &["IN", "SW"], r#"{"l":4.7e-6,"dcr":0.05}"#),
+                ("M1", "nmos", &["SW", "G", "0"], r#"{"vto":1.0,"kp":20,"lambda":0.01}"#),
+                ("D1", "diode", &["SW", "VOUT"], r#"{"is":3e-5,"n":1.1,"rs":0.05}"#),
+                ("C1", "cap", &["VOUT", "0"], r#"{"c":2.2e-5}"#),
+                ("RL", "res", &["VOUT", "0"], r#"{"r":120}"#),
+            ]),
+            analysis: ".tran 10n 5m",
+            ac_source: "",
+            metrics: vec![Mean { sig: "V(VOUT)", t0: 4.5e-3, t1: 5e-3 }, Pp { sig: "V(VOUT)", t0: 4.8e-3, t1: 5e-3 }, Mean { sig: "I(V1)", t0: 4.5e-3, t1: 5e-3 }],
+            note: "EXT_MODELS: Vout and ripple. The reference is an open-loop switching stage with its duty (0.54) set for the same output; at 100 mA it runs in discontinuous conduction.",
+        },
+        Fixture {
+            name: "relay spst_no: coil current rise and contact close time (5 V, 70 Ohm, 50 mH, t_op 5 ms)",
+            device: "relay",
+            parts: &[
+                ("V1", "vpulse", &["C", "0"], r#"{"v1":0,"v2":5,"delay":0,"rise":1e-9,"fall":1e-9,"width":1,"period":2}"#),
+                ("K1", "relay:spst_no", &["C", "0", "VS", "OUT"], r#"{"vcoil":5,"rcoil":70,"lcoil":0.05,"t_op":5e-3}"#),
+                ("VS", "vdc", &["VS", "0"], r#"{"v":5}"#),
+                ("RL", "res", &["OUT", "0"], r#"{"r":1000}"#),
+            ],
+            block: "K1",
+            reference: Reference::Analytic(&[-0.035958192586327896, 0.005740210257942779], "i = V/R (1 - exp(-t R/L)); pick at i = vpick/R (t = 0.9902 ms), NO closes 0.95 t_op later (EXT_MODELS rate rule)"),
+            analysis: ".tran 1u 8m",
+            ac_source: "",
+            metrics: vec![At { sig: "I(V1)", t: 5e-4 }, Delay { sig: "V(OUT)", t0: 0.0, level: 2.5, falling: false }],
+            note: "EXT_MODELS: coil i(t) vs RL step; contact time = pick + 0.95 t_op. Source current sign: into the + pin (negative = delivering), so the coil current is -I(V1).",
+        },
+        Fixture {
+            name: "fast fuse 1 A (i2t 0.7 A2s): blow time at about 4.95 A",
+            device: "fuse",
+            parts: &[
+                ("V1", "vpulse", &["A", "0"], r#"{"v1":0,"v2":50,"delay":1e-3,"rise":1e-6,"fall":1e-6,"width":10,"period":20}"#),
+                ("F1", "fuse:fast", &["A", "B"], r#"{"irated":1}"#),
+                ("RL", "res", &["B", "0"], r#"{"r":10}"#),
+            ],
+            block: "F1",
+            reference: Reference::Analytic(&[0.029960177357881597], "t = -tau ln(1 - i2t / (i^2 tau)), tau = i2t / itrip^2, i = 50 V / 10.1 Ohm (cold r 0.1 Ohm)"),
+            analysis: ".tran 10u 60m",
+            ac_source: "",
+            metrics: vec![Delay { sig: "V(B)", t0: 1e-3, level: 25.0, falling: true }],
+            note: "EXT_MODELS: blow time, 50 V switched on at 1 ms (a DC operating point above itrip starts blown: the steady state of I2t heating). The rising hot resistance lowers the current a little, so ours blows later than the cold-current formula.",
+        },
+        Fixture {
+            name: "solar cell (isc 0.1 A, voc 0.6 V, 1000 W/m2): open-circuit voltage and short-circuit current",
+            device: "solar",
+            parts: &[
+                ("S1", "solar", &["P", "0"], r#"{"isc":0.1,"voc":0.6,"cells":1,"g":1000}"#),
+                ("RO", "res", &["P", "0"], r#"{"r":1e9}"#),
+                ("S2", "solar", &["P2", "0"], r#"{"isc":0.1,"voc":0.6,"cells":1,"g":1000}"#),
+                ("VS", "vdc", &["P2", "0"], r#"{"v":0}"#),
+                ("V1", "vdc", &["X", "0"], r#"{"v":1}"#),
+                ("RX", "res", &["X", "0"], r#"{"r":1000}"#),
+            ],
+            block: "S1",
+            reference: Reference::Analytic(&[0.6, 0.1], "datasheet Voc and Isc the single-diode model is fitted to (rsh 1 kOhm takes 0.6 mA at Voc)"),
+            analysis: ".dc V1 0 1 1",
+            ac_source: "",
+            metrics: vec![DcAt { sig: "V(P)", x: 1.0 }, DcAt { sig: "I(VS)", x: 1.0 }],
+            note: "EXT_MODELS: Isc / Voc.",
+        },
+        Fixture {
+            name: "photodiode BPW34-class at 100 lx, 5 V reverse bias",
+            device: "photodiode",
+            parts: &[
+                ("V1", "vdc", &["K", "0"], r#"{"v":5}"#),
+                ("D1", "photodiode", &["0", "K"], r#"{"s_lux":5e-8,"lux":100,"i_dark":2e-9}"#),
+            ],
+            block: "D1",
+            reference: Reference::Analytic(&[-(5e-8 * 100.0 + 2e-9)], "light current s_lux x lux plus dark current, flowing cathode -> anode (out of V1's + pin: negative)"),
+            analysis: ".dc V1 4 5 1",
+            ac_source: "",
+            metrics: vec![DcAt { sig: "I(V1)", x: 5.0 }],
+            note: "EXT_MODELS: light current.",
+        },
+        Fixture {
+            name: "RGB LED (common cathode): red VF at 20 mA",
+            device: "led_rgb",
+            parts: &[
+                ("I1", "idc", &["R", "0"], r#"{"i":0.02}"#),
+                ("D1", "led_rgb", &["R", "G", "B", "0"], r#"{"vf_r":2.0,"vf_g":3.1,"vf_b":3.1,"if_test":0.02}"#),
+                ("RG", "res", &["G", "0"], r#"{"r":1e6}"#),
+                ("RB", "res", &["B", "0"], r#"{"r":1e6}"#),
+                ("V1", "vdc", &["X", "0"], r#"{"v":1}"#),
+                ("RX", "res", &["X", "0"], r#"{"r":1000}"#),
+            ],
+            block: "D1",
+            reference: Reference::Analytic(&[2.0], "vf_r at if_test (is fitted to it)"),
+            analysis: ".dc V1 0 1 1",
+            ac_source: "",
+            metrics: vec![DcAt { sig: "V(R)", x: 1.0 }],
+            note: "EXT_MODELS: VF at IF.",
+        },
+        Fixture {
+            name: "incandescent lamp 12 V / 5 W: steady current and inrush",
+            device: "lamp",
+            parts: &[
+                ("V1", "vpulse", &["A", "0"], r#"{"v1":0,"v2":12,"delay":1e-3,"rise":1e-6,"fall":1e-6,"width":10,"period":20}"#),
+                ("L1", "lamp", &["A", "0"], r#"{"v_rated":12,"p_rated":5,"tau":0.05}"#),
+            ],
+            block: "L1",
+            reference: Reference::Analytic(&[-5.0 / 12.0], "steady current P / V at rated voltage"),
+            analysis: ".tran 100u 0.6",
+            ac_source: "",
+            metrics: vec![Mean { sig: "I(V1)", t0: 0.5, t1: 0.6 }],
+            note: "EXT_MODELS: inrush, steady current (R_cold about R_hot / 10 gives the inrush, not scored).",
+        },
+        Fixture {
+            name: "analog multiplier (AD633): (2 V)(3 V)/10",
+            device: "mult",
+            parts: &[
+                ("VCC", "vdc", &["VCC", "0"], r#"{"v":15}"#),
+                ("VEE", "vdc", &["0", "VEE"], r#"{"v":15}"#),
+                ("VX", "vdc", &["X1", "0"], r#"{"v":2}"#),
+                ("VY", "vdc", &["Y1", "0"], r#"{"v":3}"#),
+                ("U1", "mult", &["X1", "0", "Y1", "0", "0", "W", "VCC", "VEE"], "{}"),
+                ("RL", "res", &["W", "0"], r#"{"r":10000}"#),
+            ],
+            block: "U1",
+            reference: Reference::Analytic(&[0.6], "W = (X1 - X2)(Y1 - Y2) / 10 + Z"),
+            analysis: ".dc VX 1 2 1",
+            ac_source: "",
+            metrics: vec![DcAt { sig: "V(W)", x: 2.0 }],
+            note: "EXT_MODELS: scale factor.",
+        },
+        Fixture {
+            name: "audio amp (single-ended, gain 20): small-signal gain at 1 kHz",
+            device: "audioamp",
+            parts: &[
+                ("VDD", "vdc", &["VDD", "0"], r#"{"v":12}"#),
+                ("V1", "vsin", &["IN", "0"], r#"{"amp":0.01,"freq":1000,"offset":0}"#),
+                ("U1", "audioamp:se", &["IN", "OUT", "VDD", "0", "VDD"], r#"{"gain":20}"#),
+                ("RL", "res", &["OUT", "0"], r#"{"r":8}"#),
+            ],
+            block: "U1",
+            reference: Reference::Analytic(&[26.020599913279625], "20 log10(20) dB"),
+            analysis: ".ac dec 10 100 10000",
+            ac_source: "V1",
+            metrics: vec![AcDb { sig: "V(OUT)", f: 1000.0 }],
+            note: "EXT_MODELS: gain (SD tied high).",
+        },
+        Fixture {
+            name: "digital pot (X9C103-class 10 k, code 50 of 100): wiper divider",
+            device: "digipot",
+            parts: &[
+                ("VCC", "vdc", &["VCC", "0"], r#"{"v":5}"#),
+                ("U1", "digipot:updown", &["VCC", "VCC", "VCC", "0", "W", "0", "VCC", "VCC"], r#"{"r":10000,"steps":100,"code":50}"#),
+                ("RL", "res", &["W", "0"], r#"{"r":1e9}"#),
+            ],
+            block: "U1",
+            reference: Reference::Analytic(&[5.0 * 50.0 / 99.0], "100 taps = 99 segments (X9C103 datasheet): wiper at code / (steps - 1) of the track, 5 V x 50 / 99"),
+            analysis: ".dc VCC 4 5 1",
+            ac_source: "",
+            metrics: vec![DcAt { sig: "V(W)", x: 5.0 }],
+            note: "EXT_MODELS: wiper ratio.",
+        },
+        Fixture {
+            name: "Li-ion charger (TP4056, R_PROG 1.2 k): constant-current phase into 3.7 V",
+            device: "charger",
+            parts: &[
+                ("VIN", "vdc", &["VCC", "0"], r#"{"v":5}"#),
+                ("U1", "charger:tp4056", &["0", "PROG", "0", "VCC", "BAT", "STB", "CHG", "VCC"], "{}"),
+                ("RP", "res", &["PROG", "0"], r#"{"r":1200}"#),
+                ("VB", "vdc", &["BAT", "0"], r#"{"v":3.7}"#),
+                ("R1", "res", &["STB", "VCC"], r#"{"r":10000}"#),
+                ("R2", "res", &["CHG", "VCC"], r#"{"r":10000}"#),
+            ],
+            block: "U1",
+            reference: Reference::Analytic(&[1.0], "Ichg = k_prog / R_PROG = 1200 V / 1200 Ohm, flowing into the battery's + pin (pin currents are into the part: I(VB) = +1 A)"),
+            analysis: ".dc VB 3.6 3.7 0.1",
+            ac_source: "",
+            metrics: vec![DcAt { sig: "I(VB)", x: 3.7 }],
+            note: "EXT_MODELS: charge-current formula (CC phase).",
+        },
+        Fixture {
+            name: "OTA (LM13700): Iout at Iabc 100 uA, 1 mV differential",
+            device: "ota",
+            parts: &[
+                ("VCC", "vdc", &["VCC", "0"], r#"{"v":15}"#),
+                ("VEE", "vdc", &["0", "VEE"], r#"{"v":15}"#),
+                ("VP", "vdc", &["INP", "0"], r#"{"v":0.001}"#),
+                ("IA", "idc", &["IABC", "0"], r#"{"i":1e-4}"#),
+                ("U1", "ota", &["INP", "0", "IABC", "OUT", "VCC", "VEE"], "{}"),
+                ("RL", "res", &["OUT", "0"], r#"{"r":1000}"#),
+            ],
+            block: "U1",
+            reference: Reference::Analytic(&[0.0019328790304788037], "Iout = Iabc tanh(dV / 2VT) into 1 k (VT at 27 °C)"),
+            analysis: ".dc VP 0 0.001 0.001",
+            ac_source: "",
+            metrics: vec![DcAt { sig: "V(OUT)", x: 0.001 }],
+            note: "EXT_MODELS: transconductance vs Iabc (idc pushes 100 uA into the iabc pin).",
+        },
+        Fixture {
+            name: "supervisor (reset): release delay after VIN rises past vth",
+            device: "supervisor",
+            parts: &[
+                ("V1", "vpulse", &["VIN", "0"], r#"{"v1":0,"v2":5,"delay":1e-3,"rise":1e-6,"fall":1e-6,"width":1,"period":2}"#),
+                ("U1", "supervisor:reset", &["VIN", "0", "OUT"], r#"{"vth":4.2,"hys":0.05,"delay":2e-3,"open_drain":0}"#),
+                ("RL", "res", &["OUT", "0"], r#"{"r":100000}"#),
+            ],
+            block: "U1",
+            reference: Reference::Analytic(&[1e-3 + 0.84e-6 + 2e-3], "VIN crosses vth 4.2 V at 1 ms + 0.84 us, OUT releases `delay` = 2 ms later"),
+            analysis: ".tran 1u 5m",
+            ac_source: "",
+            metrics: vec![Delay { sig: "V(OUT)", t0: 0.0, level: 2.5, falling: false }],
+            note: "DEVICES.md supervisor: thresholds, hysteresis, delay.",
+        },
+        Fixture {
+            name: "gate driver (low side): propagation delay into 1 k",
+            device: "gatedrv",
+            parts: &[
+                ("VDD", "vdc", &["VDD", "0"], r#"{"v":12}"#),
+                ("V1", "vpulse", &["IN", "0"], r#"{"v1":0,"v2":5,"delay":1e-5,"rise":1e-9,"fall":1e-9,"width":1e-5,"period":2e-5}"#),
+                ("U1", "gatedrv:low", &["IN", "VDD", "0", "OUT"], r#"{"tpd":5e-8}"#),
+                ("RL", "res", &["OUT", "0"], r#"{"r":1000}"#),
+            ],
+            block: "U1",
+            reference: Reference::Analytic(&[5e-8], "output crosses VDD / 2 tpd after the input edge (edge time not included)"),
+            analysis: ".tran 1n 3e-5",
+            ac_source: "",
+            metrics: vec![Delay { sig: "V(OUT)", t0: 1e-5, level: 6.0, falling: false }],
+            note: "DEVICES.md gatedrv: tpd.",
+        },
+        Fixture {
+            name: "PWM controller (pwmctl vmode) open loop at max duty: frequency and dmax",
+            device: "pwmctl",
+            parts: &[
+                ("VIN", "vdc", &["VIN", "0"], r#"{"v":12}"#),
+                ("U1", "pwmctl:vmode", &["VIN", "0", "0", "COMP", "0", "GATE", "SS", "VIN", "RT"], r#"{"fsw":200000,"dmax":0.9,"ss_time":0}"#),
+                ("RG", "res", &["GATE", "0"], r#"{"r":1000}"#),
+                ("RC", "res", &["COMP", "0"], r#"{"r":1e9}"#),
+                ("CS", "cap", &["SS", "0"], r#"{"c":1e-9}"#),
+                ("RT", "res", &["RT", "0"], r#"{"r":10000}"#),
+            ],
+            block: "U1",
+            reference: Reference::Analytic(&[200000.0, 0.9], "FB at 0 V: the error amplifier saturates and the duty clamps at dmax; frequency fsw"),
+            analysis: ".tran 10n 1e-4",
+            ac_source: "",
+            metrics: vec![Freq { sig: "V(GATE)", t0: 5e-5, t1: 1e-4 }, Duty { sig: "V(GATE)", t0: 5e-5, t1: 1e-4 }],
+            note: "DEVICES.md pwmctl: fsw, dmax.",
+        },
+        Fixture {
             name: "555 astable vs closed form (1 k, 10 k, 10 nF)",
             device: "timer555",
             parts: &[
@@ -633,5 +1094,16 @@ pub fn fmt_metric(v: f64, unit: &str) -> String {
         "dB" => format!("{v:.3} dB"),
         "" => format!("{:.2} %", 100.0 * v),
         u => crate::fmt(v, u),
+    }
+}
+
+/// Percent with sensible precision: "0.03", "1.2", "85".
+pub fn pct(v: f64) -> String {
+    if v < 1.0 {
+        format!("{v:.2}")
+    } else if v < 10.0 {
+        format!("{v:.1}")
+    } else {
+        format!("{v:.0}")
     }
 }

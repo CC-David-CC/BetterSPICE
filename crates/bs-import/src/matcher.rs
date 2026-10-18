@@ -50,6 +50,8 @@ pub struct Dev {
     pub anchor: usize,
     pub confidence: f32,
     pub rule: String,
+    /// Import warnings about this part (W_IMPORT_VALUE ...), one sentence each.
+    pub warnings: Vec<String>,
 }
 
 #[derive(Clone, Debug)]
@@ -118,6 +120,7 @@ pub fn components(ir: &Ir) -> Vec<Comp> {
 }
 
 /// Text features used by the rules.
+#[allow(dead_code)]
 struct Feat<'a> {
     s: &'a Sym,
     prefix: String,
@@ -236,7 +239,7 @@ const IN_N: &[&str] = &["-", "IN-", "-IN", "INN", "IN_N", "INV", "I", "VIN-", "-
 const OUTS: &[&str] = &["OUT", "~", "VOUT", "O", "OUTPUT", "VO", "Q"];
 
 fn dev(id: &str, ty: &str, variant: Option<&str>, names: &[&str], map: Vec<Vec<usize>>, anchor: usize, conf: f32, rule: String) -> Dev {
-    Dev { id: id.to_string(), ty: ty.to_string(), variant: variant.map(|s| s.to_string()), p: Map::new(), map, names: names.iter().map(|s| s.to_string()).collect(), anchor, confidence: conf, rule }
+    Dev { id: id.to_string(), ty: ty.to_string(), variant: variant.map(|s| s.to_string()), p: Map::new(), map, names: names.iter().map(|s| s.to_string()).collect(), anchor, confidence: conf, rule, warnings: vec![] }
 }
 
 fn roles_dev(c: &Comp, idx: &[usize], roles: &[Role], ty: &str, variant: Option<&str>, rule: &str) -> Option<Dev> {
@@ -419,18 +422,72 @@ fn source_from_sim(ty: &str, params: &str, current: bool) -> Option<(String, Map
     }
 }
 
+/// "-5.2", "12V", "10k": a value, not a model name ("2N3904" is a name).
+fn looks_numeric(n: &str) -> bool {
+    let t = n.trim().trim_start_matches(['-', '+']);
+    let num: String = t.chars().take_while(|c| c.is_ascii_digit() || *c == '.').collect();
+    let rest = &t[num.len()..];
+    !num.is_empty() && rest.len() <= 3 && rest.chars().all(|c| c.is_ascii_alphabetic())
+}
+
 /// Model reference from the project (KiCad Sim.Library/Sim.Name, legacy Spice_Lib_File/Spice_Model).
 fn model_ref(s: &Sym) -> Option<(String, Option<String>)> {
-    let lib = field(s, &["Sim.Library", "Spice_Lib_File", "SpiceLibFile"]).map(|x| x.to_string());
-    let name = field(s, &["Sim.Name", "Spice_Model"]).map(|x| x.to_string());
+    let lib = field(s, &["Sim.Library", "Spice_Lib_File", "SpiceLibFile", "Spice Library", "SPICE Library", "SpiceLib"]).map(|x| x.to_string());
+    let name = field(s, &["Sim.Name", "Spice_Model", "Spice Model", "SPICEMODEL", "SPICE Model"]).map(|x| x.to_string());
     match (name, lib) {
-        (Some(n), l) if !n.contains('(') && !n.contains(' ') && values::parse(&n, Kind::Other).map(|_| !n.trim_start_matches(['-', '+']).starts_with(|c: char| c.is_ascii_digit() || c == '.')).unwrap_or(true) => Some((n, l)),
+        (Some(n), l) if !n.contains('(') && !n.contains(' ') && !looks_numeric(&n) => Some((n, l)),
         (None, Some(l)) => Some((String::new(), Some(l))),
         _ => None,
     }
 }
 
 // ------------------------------------------------------------------------------------------------ rules
+
+/// "0", "0R", "0Ω", "0 ohm", "0R_0402": a 0 Ω link.
+fn is_zero_ohm(v: &str) -> bool {
+    let t = v.trim().to_lowercase();
+    let head: String = t.chars().take_while(|c| !matches!(c, ',' | '_' | ' ' | '/')).collect();
+    matches!(head.as_str(), "0" | "0r" | "0ω" | "0ohm" | "0.0" | "0r0" | "0e")
+}
+
+/// Why a Value field cannot be the part's value (B-16): a bare integer of 9 or more digits is a part
+/// number (Wurth "865080545012"), and C > 1 F (unless a supercap), R > 1 TOhm, L > 1 kH are not
+/// physical. None = plausible.
+pub fn implausible_value(text: &str, kind: Kind, v: Option<f64>, supercap: bool) -> Option<String> {
+    let t = text.trim();
+    if t.len() >= 9 && t.chars().all(|c| c.is_ascii_digit()) {
+        return Some(format!("a bare {}-digit number, which reads as a part number", t.len()));
+    }
+    let v = v?;
+    match kind {
+        Kind::Cap if v > 1.0 && !supercap => Some(format!("{v:e} F is not a plausible capacitance (over 1 F and the part is not a supercap)")),
+        Kind::Res if v > 1e12 => Some(format!("{v:e} Ohm is not a plausible resistance (over 1 TOhm)")),
+        Kind::Ind if v > 1e3 => Some(format!("{v:e} H is not a plausible inductance (over 1 kH)")),
+        _ => None,
+    }
+}
+
+/// `value_param` with the B-16 plausibility rule: an implausible value keeps the default, the text is
+/// stored as `mpn` and the part gets an import warning naming the ref and the text.
+fn checked_value(f: &Feat, kind: Kind, d: &mut Dev) -> Option<f64> {
+    let v = value_param(f, kind);
+    let supercap = has_any(&f.all, &["supercap", "super cap", "ultracap", "edlc", "超级电容", "gold cap", "goldcap"]);
+    match implausible_value(&f.value, kind, v, supercap) {
+        None => v,
+        Some(why) => {
+            if !d.p.contains_key("mpn") {
+                d.p.insert("mpn".into(), Value::String(f.value.trim().to_string()));
+            }
+            d.warnings.push(format!(
+                "{}: Value \"{}\" is {why}; kept the default value and stored the text as mpn",
+                d.id,
+                f.value.trim()
+            ));
+            d.rule.push_str("; value field read as a part number");
+            None
+        }
+    }
+}
 
 fn value_param(f: &Feat, kind: Kind) -> Option<f64> {
     let s = f.s;
@@ -711,7 +768,7 @@ fn gates(f: &Feat, c: &Comp) -> Option<Vec<Dev>> {
         map.push(vcc.clone());
         map.push(gnd.clone());
         let id = if n_groups > 1 && !tag.is_empty() { format!("{}{}", c.reference, tag) } else { c.reference.clone() };
-        let mut d = Dev { id, ty: "gate".into(), variant: Some(variant.clone()), p: Map::new(), map, names, anchor: si, confidence: 0.85, rule: format!("logic {fam} gate (part number); pins by name") };
+        let mut d = Dev { id, ty: "gate".into(), variant: Some(variant.clone()), p: Map::new(), map, names, anchor: si, confidence: 0.85, rule: format!("logic {fam} gate (part number); pins by name"), warnings: vec![] };
         if let Some(fm) = logic_family(f) {
             d.p.insert("family".into(), json!(fm));
         }
@@ -799,11 +856,63 @@ pub fn box_dev(ir: &Ir, c: &Comp, ty: &str, title: &str, per_unit: Option<usize>
         })
         .collect();
     v.sort_by_key(|x| (match x.0 { 'l' => 0, 't' => 1, 'r' => 2, _ => 3 }, x.1, x.2));
+    // Keep the source spacing: KiCad / EasyEDA pin pitch (2.54 mm) equals our box pitch (2 grid units), so filler
+    // pins ("·", left open) in the gaps make our box pins land on the source pins row by row, and both sides of a
+    // pair share one range so left and right rows line up.
+    let items: Vec<(char, Option<usize>)> = {
+        let g = ir.iu_per_grid.max(1) as f64;
+        let plain: Vec<(char, Option<usize>)> = v.iter().map(|x| (x.0, Some(x.2))).collect();
+        let mut ok = true;
+        let mut pos: BTreeMap<char, Vec<(i64, usize)>> = BTreeMap::new();
+        for &(side, along, i) in &v {
+            let a = along as f64 / g;
+            if (a - a.round()).abs() > 0.05 {
+                ok = false;
+            }
+            pos.entry(side).or_default().push((a.round() as i64, i));
+        }
+        let mut out: Vec<(char, Option<usize>)> = Vec::new();
+        for pair in [['l', 'r'], ['t', 'b']] {
+            let all: Vec<i64> = pair.iter().flat_map(|s| pos.get(s).map(|v| v.iter().map(|x| x.0).collect::<Vec<_>>()).unwrap_or_default()).collect();
+            if all.is_empty() {
+                continue;
+            }
+            let both = pair.iter().all(|s| pos.get(s).map(|v| !v.is_empty()).unwrap_or(false));
+            for s in pair {
+                let Some(list) = pos.get(&s) else { continue };
+                let (lo, hi) = if both { (*all.iter().min().unwrap(), *all.iter().max().unwrap()) } else { (list.iter().map(|x| x.0).min().unwrap(), list.iter().map(|x| x.0).max().unwrap()) };
+                let mut seen = HashSet::new();
+                for &(p, _) in list {
+                    if (p - lo).rem_euclid(2) != 0 || !seen.insert(p) {
+                        ok = false;
+                    }
+                }
+                let mut y = lo;
+                while y <= hi {
+                    out.push((s, list.iter().find(|x| x.0 == y).map(|x| x.1)));
+                    y += 2;
+                }
+            }
+        }
+        let fillers = out.iter().filter(|x| x.1.is_none()).count();
+        if ok && fillers <= 2 * plain.len() + 4 {
+            // order like the editor: l, r, t, b (each side top-to-bottom / left-to-right)
+            out
+        } else {
+            plain
+        }
+    };
     let mut used: HashSet<String> = HashSet::new();
     let mut names = Vec::new();
     let mut pinout = Vec::new();
     let mut map = Vec::new();
-    for (side, _, i) in v {
+    for (side, slot) in items {
+        let Some(i) = slot else {
+            pinout.push(format!("\u{b7}:{side}"));
+            names.push("\u{b7}".to_string());
+            map.push(vec![]);
+            continue;
+        };
         let p = &c.pins[i];
         let base0 = clean_name(&p.name);
         let base0 = if base0.is_empty() || base0 == "~" { p.number.clone() } else { base0 };
@@ -820,7 +929,7 @@ pub fn box_dev(ir: &Ir, c: &Comp, ty: &str, title: &str, per_unit: Option<usize>
         names.push(nm);
         map.push(vec![i]);
     }
-    let mut d = Dev { id: c.reference.clone(), ty: ty.to_string(), variant: None, p: Map::new(), map, names, anchor, confidence: 0.0, rule: "generic box".into() };
+    let mut d = Dev { id: c.reference.clone(), ty: ty.to_string(), variant: None, p: Map::new(), map, names, anchor, confidence: 0.0, rule: "generic box".into(), warnings: vec![] };
     if ty == "chip" {
         d.variant = Some("generic".into());
     }
@@ -943,8 +1052,8 @@ fn classify(ctx: &MatchCtx, c: &Comp, f: &Feat, notes: &mut Vec<String>) -> Outc
     let sim_type = field(s, &["Sim.Type"]).unwrap_or("").to_string();
     let sim_params = field(s, &["Sim.Params"]).unwrap_or("").to_string();
     let sim_pin_map = field(s, &["Sim.Pins"]).map(sim_pins);
-    let legacy_prim = field(s, &["Spice_Primitive"]).map(|x| x.to_ascii_uppercase());
-    let legacy_model = field(s, &["Spice_Model"]).map(|x| x.to_string());
+    let legacy_prim = field(s, &["Spice_Primitive", "SPICEPREFIX", "Spice Prefix", "SPICE Prefix"]).map(|x| x.to_ascii_uppercase());
+    let legacy_model = field(s, &["Spice_Model", "Spice Model", "SPICEMODEL", "SPICE Model"]).map(|x| x.to_string());
     let model = model_ref(s);
     if let Some(sd) = sim_dev.clone().or_else(|| legacy_prim.clone().map(|p| match p.as_str() {
         "Q" => if pnp(f) { "PNP".into() } else { "NPN".into() },
@@ -962,7 +1071,7 @@ fn classify(ctx: &MatchCtx, c: &Comp, f: &Feat, notes: &mut Vec<String>) -> Outc
                     }
                 }
             }
-            if let Some(seq) = field(s, &["Spice_Node_Sequence"]) {
+            if let Some(seq) = field(s, &["Spice_Node_Sequence", "Spice Pin Order", "SPICEPINORDER", "spicePinOrder", "Spice Node Sequence"]) {
                 let order: Vec<&str> = seq.split(|ch: char| ch.is_whitespace() || ch == ',').filter(|x| !x.is_empty()).collect();
                 if let Ok(k) = fallback_num.parse::<usize>() {
                     if let Some(sp) = order.get(k - 1) {
@@ -978,7 +1087,7 @@ fn classify(ctx: &MatchCtx, c: &Comp, f: &Feat, notes: &mut Vec<String>) -> Outc
         };
         let conf = if sim_pin_map.is_some() { 1.0 } else { 0.9 };
         let rule = |what: &str| format!("{what} from the project's simulation fields{}", if sim_pin_map.is_some() { " (Sim.Pins)" } else { "" });
-        let mut mk = |ty: &str, variant: Option<&str>, names: &[&str], map: Vec<Vec<usize>>, what: &str| -> Dev {
+        let mk = |ty: &str, variant: Option<&str>, names: &[&str], map: Vec<Vec<usize>>, what: &str| -> Dev {
             let mut d = dev(&c.reference, ty, variant, names, map, c.syms[0], conf, rule(what));
             if let Some((n, l)) = &model {
                 if !n.is_empty() {
@@ -1173,7 +1282,8 @@ fn classify(ctx: &MatchCtx, c: &Comp, f: &Feat, notes: &mut Vec<String>) -> Outc
                 }
                 let nm: Vec<&str> = names.iter().map(|s| s.as_str()).collect();
                 let mut d = dev(&c.reference, "rnet", Some(variant), &nm, map, c.syms[0], 0.8, "resistor array (pin j to pin 2n+1-j)".into());
-                num_param(&mut d.p, "r", value_param(f, Kind::Res));
+                let v = checked_value(f, Kind::Res, &mut d);
+                num_param(&mut d.p, "r", v);
                 return Outcome::Devices(vec![d]);
             }
         }
@@ -1182,14 +1292,22 @@ fn classify(ctx: &MatchCtx, c: &Comp, f: &Feat, notes: &mut Vec<String>) -> Outc
     if is_pot && idx.len() == 3 {
         let roles = [r("a", &["1", "A", "CW"], &["1"]), r("b", &["3", "B", "CCW"], &["3"]), r("wiper", &["2", "W", "WIPER", "S"], &["2"])];
         if let Some(mut d) = roles_dev(c, &idx, &roles, "pot", None, "potentiometer") {
-            num_param(&mut d.p, "r", value_param(f, Kind::Res));
+            let v = checked_value(f, Kind::Res, &mut d);
+            num_param(&mut d.p, "r", v);
             return Outcome::Devices(vec![d]);
         }
     }
     let res_like = (pre == "R" && !has_any(&f.all, &["thermistor", "ntc", "ptc", "varistor", "ldr", "photo"])) || lib_is(&["r", "r_small", "r_us", "resistor"]);
     if res_like && two_pin {
         if let Some(mut d) = roles_dev(c, &idx, TWO, "res", None, "resistor") {
-            let v = value_param(f, Kind::Res);
+            let v = checked_value(f, Kind::Res, &mut d);
+            if v == Some(0.0) || (v.is_none() && is_zero_ohm(&f.value)) {
+                // 0 Ω link (docs/CATEGORIES: res with r = 0 is a jumper:link0)
+                d.ty = "jumper".into();
+                d.variant = Some("link0".into());
+                d.rule.push_str("; 0 Ω link");
+                return Outcome::Devices(vec![d]);
+            }
             num_param(&mut d.p, "r", v);
             if v.is_none() {
                 d.confidence = 0.7;
@@ -1202,7 +1320,7 @@ fn classify(ctx: &MatchCtx, c: &Comp, f: &Feat, notes: &mut Vec<String>) -> Outc
         let pol = is_polarized_cap(f);
         let roles = if pol { [r("a", &["+", "1", "A", "P"], &["1"]), r("b", &["-", "2", "B", "N"], &["2"])] } else { [TWO[0], TWO[1]] };
         if let Some(mut d) = roles_dev(c, &idx, &roles, "cap", if pol { Some("polarized") } else { None }, if pol { "polarized capacitor (pin 1 / '+' = a)" } else { "capacitor" }) {
-            let v = value_param(f, Kind::Cap);
+            let v = checked_value(f, Kind::Cap, &mut d);
             num_param(&mut d.p, "c", v);
             if v.is_none() {
                 d.confidence = 0.7;
@@ -1216,7 +1334,7 @@ fn classify(ctx: &MatchCtx, c: &Comp, f: &Feat, notes: &mut Vec<String>) -> Outc
     }
     if (pre == "L" || lib_is(&["l", "l_small", "inductor", "l_core"])) && two_pin && !has_any(&f.all, &["ferrite", "磁珠", "bead"]) {
         if let Some(mut d) = roles_dev(c, &idx, TWO, "ind", None, "inductor") {
-            let v = value_param(f, Kind::Ind);
+            let v = checked_value(f, Kind::Ind, &mut d);
             num_param(&mut d.p, "l", v);
             return Outcome::Devices(vec![d]);
         }
@@ -1800,7 +1918,10 @@ fn esd_dev(c: &Comp, idx: &[usize]) -> Option<Dev> {
     Some(dev(&c.reference, "esd", Some(variant), &nm, map, c.syms[0], 0.85, "ESD / TVS array; pins by name".into()))
 }
 
-fn relay_dev(c: &Comp, idx: &[usize]) -> Option<Dev> {
+fn relay_dev(c: &Comp, _active: &[usize]) -> Option<Dev> {
+    // NC means "normally closed" here, not "no connect": use every pin
+    let all = all_idx(c);
+    let idx = &all[..];
     let coil_p = pins_named(c, idx, &["A1", "COIL+", "COIL1", "+", "COIL_A", "A", "1"]);
     let coil_n = pins_named(c, idx, &["A2", "COIL-", "COIL2", "-", "COIL_B", "B", "2", "16"]);
     let com = pins_named(c, idx, &["COM", "C", "11", "COM1", "P", "COMMON"]);
@@ -1875,7 +1996,7 @@ fn switch_dev(ctx: &MatchCtx, f: &Feat, c: &Comp, idx: &[usize]) -> Option<Dev> 
     None
 }
 
-fn conn_dev(ir: &Ir, f: &Feat, c: &Comp) -> Option<Dev> {
+fn conn_dev(ir: &Ir, _f: &Feat, c: &Comp) -> Option<Dev> {
     let idx = all_idx(c);
     let n = idx.len();
     let names: HashSet<&str> = idx.iter().map(|&i| c.pins[i].norm.as_str()).collect();
@@ -1897,9 +2018,38 @@ fn conn_dev(ir: &Ir, f: &Feat, c: &Comp) -> Option<Dev> {
     let mut sorted = nums.clone();
     sorted.sort();
     let contiguous = sorted.len() == n && sorted.iter().enumerate().all(|(k, &v)| v == k + 1);
-    if contiguous && (1..=40).contains(&n) {
+    // our 1xN / 2xN layouts only fit a source drawn the same way: one row in pin order, or two facing rows with
+    // odd pins on one side and even on the other; anything else keeps the source shape as a pass-through box
+    let geom_fits = {
+        let sp = |i: usize| &ir.syms[c.pins[i].sym].pins[c.pins[i].pin];
+        let num = |i: usize| c.pins[i].number.parse::<i64>().unwrap_or(0);
+        let mut by_num: Vec<usize> = idx.clone();
+        by_num.sort_by_key(|&i| num(i));
+        let sides: HashSet<char> = idx.iter().map(|&i| sp(i).side).collect();
+        let along = |i: usize| -> i64 {
+            let s = sp(i);
+            if s.side == 'l' || s.side == 'r' {
+                s.at.1
+            } else {
+                s.at.0
+            }
+        };
+        let monotonic = |v: &[usize]| v.windows(2).all(|w| along(w[1]) > along(w[0])) || v.windows(2).all(|w| along(w[1]) < along(w[0]));
+        if sides.len() == 1 {
+            monotonic(&by_num)
+        } else if sides.len() == 2 && n % 2 == 0 {
+            let odd: Vec<usize> = by_num.iter().copied().filter(|&i| num(i) % 2 == 1).collect();
+            let even: Vec<usize> = by_num.iter().copied().filter(|&i| num(i) % 2 == 0).collect();
+            let s_odd: HashSet<char> = odd.iter().map(|&i| sp(i).side).collect();
+            let s_even: HashSet<char> = even.iter().map(|&i| sp(i).side).collect();
+            s_odd.len() == 1 && s_even.len() == 1 && s_odd != s_even && monotonic(&odd) && monotonic(&even)
+        } else {
+            false
+        }
+    };
+    if contiguous && (1..=40).contains(&n) && geom_fits {
         let sides: HashSet<char> = idx.iter().map(|&i| ir.syms[c.pins[i].sym].pins[c.pins[i].pin].side).collect();
-        let two_rows = sides.len() == 2 && n % 2 == 0 && (has_any(&f.all, &["2x", "02x", "odd_even", "double", "dual"]) || sides.contains(&'l') && sides.contains(&'r'));
+        let two_rows = sides.len() == 2 && n % 2 == 0;
         let (variant, cnt) = if two_rows && n / 2 <= 40 { ("2xN", n / 2) } else { ("1xN", n) };
         let mut names = Vec::new();
         let mut map = Vec::new();
@@ -2093,15 +2243,24 @@ fn apply_row(f: &Feat, c: &Comp, hit: &crate::pinouts::Hit, ty_hint: Option<&str
         }
         let first = map.iter().flatten().next().copied()?;
         let id = if tag.is_empty() { c.reference.clone() } else { format!("{}{}", c.reference, tag) };
-        let mut d = Dev { id, ty: ty.clone(), variant: variant.clone(), p: p.clone(), map, names: layout.names.clone(), anchor: c.pins[first].sym, confidence: conf, rule: rule.clone() };
+        let mut d = Dev { id, ty: ty.clone(), variant: variant.clone(), p: p.clone(), map, names: layout.names.clone(), anchor: c.pins[first].sym, confidence: conf, rule: rule.clone(), warnings: vec![] };
         if ty == "res" {
-            num_param(&mut d.p, "r", value_param(f, Kind::Res));
+            let v = checked_value(f, Kind::Res, &mut d);
+            if v.is_none() && is_zero_ohm(&f.value) {
+                d.ty = "jumper".into();
+                d.variant = Some("link0".into());
+                d.rule.push_str("; 0 ohm link");
+            } else {
+                num_param(&mut d.p, "r", v);
+            }
         }
         if ty == "cap" {
-            num_param(&mut d.p, "c", value_param(f, Kind::Cap));
+            let v = checked_value(f, Kind::Cap, &mut d);
+            num_param(&mut d.p, "c", v);
         }
         if ty == "ind" {
-            num_param(&mut d.p, "l", value_param(f, Kind::Ind));
+            let v = checked_value(f, Kind::Ind, &mut d);
+            num_param(&mut d.p, "l", v);
         }
         Some(d)
     };

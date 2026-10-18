@@ -162,6 +162,8 @@ impl Device for Bvd {
         self.c0.load(cx, self.c0v);
         for (c, v, _, _) in &self.extra {
             c.load(cx, *v);
+            // case pins: 1 nS leakage to the crystal pins, so an unconnected case pin is defined
+            c.g.conductance(cx, 1e-9);
         }
     }
     fn max_step(&self) -> f64 {
@@ -214,7 +216,7 @@ impl Device for Bvd {
         out[0] += im + i0;
         out[bpin] -= im + i0;
         for (c, _, p, q) in &self.extra {
-            let i = c.current(st);
+            let i = c.current(st) + 1e-9 * c.g.v(x);
             out[*p] += i;
             out[*q] -= i;
         }
