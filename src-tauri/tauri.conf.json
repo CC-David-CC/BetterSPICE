@@ -85,6 +85,10 @@
         "installMode": "currentUser",
         "displayLanguageSelector": false
       }
+    },
+    "resources": {
+      "../examples/": "examples/",
+      "../parts/library/": "parts/library/"
     }
   }
 }
