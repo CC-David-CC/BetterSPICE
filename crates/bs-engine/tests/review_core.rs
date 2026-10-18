@@ -192,6 +192,25 @@ fn comparator_pin_currents_follow_the_output_edge() {
 }
 
 #[test]
+fn reg_pin_currents_match_the_solved_currents() {
+    // reg pins: in, out, gnd. The input steps (PSRR term follows it) and the switcher ripple is on (small max step):
+    // the current reported at the out pin must be the one the load drew
+    let c = net(&[
+        ("V1", "vpulse", &["vin", "0"], r#"{"v1":8,"v2":12,"delay":1e-4,"rise":1e-5,"fall":1e-5,"width":2e-4,"period":1e-3}"#),
+        ("U1", "reg", &["vin", "o", "0"], r#"{"kind":"buck","vset":5,"fsw":1e5,"ripple":0.02}"#),
+        ("RL", "res", &["o", "0"], r#"{"r":10}"#),
+        ("U2", "reg", &["vin", "o2", "0"], r#"{"kind":"ldo","vset":5}"#),
+        ("RL2", "res", &["o2", "0"], r#"{"r":10}"#),
+    ]);
+    let w = analysis::tran(&c, 6e-4, 1e-7).unwrap();
+    for (u, r) in [("U1", "RL"), ("U2", "RL2")] {
+        let (ig, il) = (wave(&w, &format!("I({u}.out)")), wave(&w, &format!("I({r})")));
+        let worst = ig.iter().zip(il).map(|(a, b)| (a + b).abs()).fold(0.0, f64::max);
+        assert!(worst < 1e-4, "{u}: out pin current and load current differ by {worst} A");
+    }
+}
+
+#[test]
 fn long_pwl_table_matches_linear_interpolation_and_is_fast() {
     let n = 40_000;
     let pts: Vec<[f64; 2]> = (0..n).map(|k| [k as f64 * 1e-6, (k % 7) as f64]).collect();

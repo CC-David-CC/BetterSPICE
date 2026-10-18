@@ -364,6 +364,11 @@ pub struct Reg {
     /// Input voltage above which the block is fully on (below uvlo - 0.5 V: off, no current).
     uvlo: f64,
     vin_lp: f64,
+    /// what the last solve used, for the pin currents: the input low-pass before `accept` moved it,
+    /// the accepted time and the max step (ripple on/off)
+    lp_solve: f64,
+    t_acc: f64,
+    ms_last: f64,
     fd: FdBlock,
     cap: Cap2,
 }
@@ -397,6 +402,9 @@ impl Reg {
             mult: p.num("mult", mult_default),
             uvlo: p.num("uvlo", 1.0).max(0.5),
             vin_lp: f64::NAN,
+            lp_solve: f64::NAN,
+            t_acc: 0.0,
+            ms_last: f64::INFINITY,
             fd: FdBlock::default(),
             cap: Cap2::default(),
         }
@@ -427,7 +435,7 @@ impl Reg {
 
     /// Currents into [in, out, gnd, nt]. The lag node current returns
     /// through the gnd pin (KCL holds at the part's own pins).
-    fn currents(&self, t: f64, max_step: f64, v: &[f64], i: &mut [f64]) {
+    fn currents(&self, t: f64, max_step: f64, lp: f64, v: &[f64], i: &mut [f64]) {
         let (vi, vo, vg, vt) = (v[0], v[1], v[2], v[3]);
         let vin = vi - vg;
         let vout = vo - vg;
@@ -440,8 +448,8 @@ impl Reg {
             let tri = 2.0 * (2.0 * ph - 1.0).abs() - 1.0;
             tgt += self.ripple * tri * on;
         }
-        if self.kind == RegKind::Ldo && self.vin_lp.is_finite() {
-            tgt += self.psrr * (vin - self.vin_lp) * on;
+        if self.kind == RegKind::Ldo && lp.is_finite() {
+            tgt += self.psrr * (vin - lp) * on;
         }
         let x = (tgt - vout) / self.rout;
         let r = x / self.ilim;
@@ -470,15 +478,18 @@ impl Device for Reg {
         self.cap = Cap2::new(s, self.nt, self.n[2]);
     }
     fn load(&mut self, cx: &mut LoadCtx) {
-        let (t, ms) = (cx.t, cx.max_step);
+        let (t, ms, lp) = (cx.t, cx.max_step, self.vin_lp);
+        self.ms_last = ms;
         let mut fd = std::mem::take(&mut self.fd);
         let me = &*self;
-        fd.load(cx, |v, i| me.currents(t, ms, v, i));
+        fd.load(cx, |v, i| me.currents(t, ms, lp, v, i));
         self.fd = fd;
         self.cap.load(cx, self.tau);
     }
     fn accept(&mut self, a: &AcceptCtx) -> bool {
         let vin = a.x[self.n[0]] - a.x[self.n[2]];
+        self.lp_solve = self.vin_lp;
+        self.t_acc = a.t;
         if a.dc || !self.vin_lp.is_finite() {
             self.vin_lp = vin;
         } else {
@@ -490,7 +501,7 @@ impl Device for Reg {
     fn pin_currents(&self, x: &[f64], _st: &States, out: &mut [f64]) {
         let v = [x[self.n[0]], x[self.n[1]], x[self.n[2]], x[self.nt]];
         let mut i = [0.0; 4];
-        self.currents(0.0, f64::INFINITY, &v, &mut i);
+        self.currents(self.t_acc, self.ms_last, self.lp_solve, &v, &mut i);
         // the lag node (fd current + cap) nets to zero inside the part
         out[0] = i[0];
         out[1] = i[1];
@@ -501,7 +512,7 @@ impl Device for Reg {
     }
     fn update(&mut self, p: &Part) -> Result<bool, Diag> {
         let n = Reg::new(p);
-        *self = Reg { nt: self.nt, fd: std::mem::take(&mut self.fd), cap: self.cap, vin_lp: self.vin_lp, ..n };
+        *self = Reg { nt: self.nt, fd: std::mem::take(&mut self.fd), cap: self.cap, vin_lp: self.vin_lp, lp_solve: self.lp_solve, t_acc: self.t_acc, ms_last: self.ms_last, ..n };
         Ok(true)
     }
 }
