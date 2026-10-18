@@ -77,21 +77,21 @@ impl Logic {
     }
 
     /// Desired outputs at solution x (clocked parts: given a rising edge flag).
-    fn want(&self, x: &[f64], rising: bool) -> Vec<bool> {
+    fn want(&self, x: &[f64], rising: bool) -> [bool; 4] {
         match self.kind {
-            Kind::Not => vec![!self.bit(x, 0)],
-            Kind::And => vec![self.bit(x, 0) && self.bit(x, 1)],
-            Kind::Or => vec![self.bit(x, 0) || self.bit(x, 1)],
-            Kind::Nand => vec![!(self.bit(x, 0) && self.bit(x, 1))],
-            Kind::Nor => vec![!(self.bit(x, 0) || self.bit(x, 1))],
-            Kind::Xor => vec![self.bit(x, 0) ^ self.bit(x, 1)],
+            Kind::Not => [!self.bit(x, 0), false, false, false],
+            Kind::And => [self.bit(x, 0) && self.bit(x, 1), false, false, false],
+            Kind::Or => [self.bit(x, 0) || self.bit(x, 1), false, false, false],
+            Kind::Nand => [!(self.bit(x, 0) && self.bit(x, 1)), false, false, false],
+            Kind::Nor => [!(self.bit(x, 0) || self.bit(x, 1)), false, false, false],
+            Kind::Xor => [self.bit(x, 0) ^ self.bit(x, 1), false, false, false],
             Kind::Dff => {
                 let q = if rising { self.bit(x, 0) } else { self.state[0] };
-                vec![q, !q]
+                [q, !q, false, false]
             }
             Kind::Counter4 => {
                 let c = if rising { self.count.wrapping_add(1) & 15 } else { self.count };
-                (0..4).map(|b| c >> b & 1 == 1).collect()
+                [c & 1 == 1, c >> 1 & 1 == 1, c >> 2 & 1 == 1, c >> 3 & 1 == 1]
             }
         }
     }
@@ -124,7 +124,7 @@ impl Device for Logic {
         if self.clocked() {
             !self.clk && self.clk_now(a.x)
         } else {
-            self.want(a.x, false) != self.state
+            self.want(a.x, false)[..self.state.len()] != self.state[..]
         }
     }
     fn accept(&mut self, a: &AcceptCtx) -> bool {
@@ -138,7 +138,7 @@ impl Device for Logic {
             }
         }
         let mut changed = false;
-        for k in 0..w.len() {
+        for k in 0..self.state.len() {
             if a.dc {
                 changed |= self.state[k] != w[k];
                 self.state[k] = w[k];
@@ -200,6 +200,10 @@ impl Device for Logic {
     fn update(&mut self, p: &Part) -> Result<bool, Diag> {
         self.vdd = p.num("vdd", 5.0);
         self.tpd = p.num("tpd", 1e-8).max(1e-11);
+        // the output edges last tpd: a changed tpd must reach the edges already built
+        for e in self.edges.iter_mut() {
+            e.tr = self.tpd;
+        }
         self.rout = p.num("rout", 50.0).max(1e-3);
         Ok(true)
     }

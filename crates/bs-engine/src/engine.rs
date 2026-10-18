@@ -149,6 +149,9 @@ pub struct LoadCtx<'a> {
     pub pred: bool,
     /// Live/tran max step (for models that adapt detail, e.g. ripple).
     pub max_step: f64,
+    /// Loading the initial state of `.tran ... uic`: parts with `ic` record it as their charge / flux
+    /// (any other DC load records the state of the solution it sees).
+    pub uic: bool,
 }
 
 impl LoadCtx<'_> {
@@ -358,20 +361,7 @@ impl Engine {
         let nu = unk.len();
         let all_linear = c.parts.iter().all(|p| crate::devices::is_linear(&p.kind));
         Ok(Engine {
-            parts: c
-                .parts
-                .iter()
-                .map(|p| PartRef {
-                    id: p.id.clone(),
-                    kind: p.kind.clone(),
-                    pin_names: (0..p.nets.len()).map(|k| crate::params::pin_name_of(p, k)).collect(),
-                    vlike: matches!(p.kind.as_str(), "vdc" | "vsin" | "vpulse" | "vpwl" | "vfunc" | "vsquare" | "vcvs" | "ind" | "jumper" | "net_tie")
-                        || (p.kind == "battery" && p.num("r", 0.05) <= 1e-3)
-                        || (matches!(p.kind.as_str(), "res" | "fuse") && p.num("r", 1000.0) <= 1e-3),
-                    nets: p.nets.clone(),
-                    pins: p.pins.clone(),
-                })
-                .collect(),
+            parts: c.parts.iter().map(part_ref).collect(),
             net_names: c.nets.iter().map(|n| n.name.clone()).collect(),
             devs,
             nnodes,
@@ -422,6 +412,15 @@ impl Engine {
         })
     }
 
+    /// Re-read pin positions, pin names and the voltage-like flag of every part from `c`
+    /// (same parts on the same nets, e.g. after a move or a parameter edit), so diagnostics
+    /// highlight where the parts are now.
+    pub fn refresh_part_refs(&mut self, c: &Circuit) {
+        if c.parts.len() == self.parts.len() {
+            self.parts = c.parts.iter().map(part_ref).collect();
+        }
+    }
+
     pub fn n_unknowns(&self) -> usize {
         self.unk.len() - 1
     }
@@ -459,6 +458,7 @@ impl Engine {
                 noncon: false,
                 init: init && it == 0,
                 pred: mode == Mode::Tran && it == 0,
+                uic: false,
                 max_step: self.max_step,
             };
             for d in self.devs.iter_mut() {
@@ -580,6 +580,7 @@ impl Engine {
                     noncon: false,
                     init: false,
             pred: false,
+            uic: false,
                     max_step: self.max_step,
                 };
                 for d in self.devs.iter_mut() {
@@ -1025,7 +1026,7 @@ impl Engine {
     pub fn uic_start(&mut self) {
         let zero = vec![0.0; self.x.len()];
         self.t = 0.0;
-        self.init_from(&zero);
+        self.init_from_mode(&zero, true);
         self.times = [0.0; 4];
         let a = AcceptCtx { x: &self.x, x_prev: &self.x_prev, st: &self.st, t: 0.0, t_prev: 0.0, dc: true };
         for d in self.devs.iter_mut() {
@@ -1036,6 +1037,12 @@ impl Engine {
 
     /// Initialize from a given guess without solving (Live::edit).
     pub fn init_from(&mut self, x: &[f64]) {
+        self.init_from_mode(x, false)
+    }
+
+    /// `uic`: capacitors / inductors with `ic` record that initial condition (`.tran ... uic`);
+    /// otherwise every state records the charge / flux of the given solution.
+    fn init_from_mode(&mut self, x: &[f64], uic: bool) {
         self.x.copy_from_slice(x);
         self.xg.copy_from_slice(x);
         self.x_prev.copy_from_slice(x);
@@ -1057,6 +1064,7 @@ impl Engine {
             noncon: false,
             init: false,
             pred: false,
+            uic,
             max_step: self.max_step,
         };
         for d in self.devs.iter_mut() {
@@ -1115,6 +1123,37 @@ impl Engine {
             }
         }
         b
+    }
+
+    /// Smallest `max_step` any device asks for, and the id of that part.
+    pub fn device_max_step(&self) -> (f64, Option<&str>) {
+        let mut best = (f64::INFINITY, None);
+        for (i, d) in self.devs.iter().enumerate() {
+            let m = d.max_step();
+            if m < best.0 {
+                best = (m, Some(self.parts[i].id.as_str()));
+            }
+        }
+        best
+    }
+
+    /// The part with the nearest future breakpoint (or smallest max step): the one that keeps the steps short.
+    pub fn stepping_limiter(&self) -> Option<&str> {
+        let t = self.t;
+        let mut best: Option<(f64, usize)> = None;
+        for &i in &self.bp_devs {
+            let b = self.devs[i].next_breakpoint(t + 1e-15 + t.abs() * 1e-13) - t;
+            if best.is_none_or(|(m, _)| b < m) {
+                best = Some((b, i));
+            }
+        }
+        for (i, d) in self.devs.iter().enumerate() {
+            let m = d.max_step();
+            if m.is_finite() && best.is_none_or(|(b, _)| m < b) {
+                best = Some((m, i));
+            }
+        }
+        best.map(|(_, i)| self.parts[i].id.as_str())
     }
 
     fn effective_max(&self) -> f64 {
@@ -1471,6 +1510,7 @@ impl Engine {
             noncon: false,
             init: false,
             pred: false,
+            uic: false,
             max_step: self.max_step,
         };
         for d in self.devs.iter_mut() {
@@ -1505,6 +1545,19 @@ impl Engine {
 
     pub fn pattern(&self) -> &Pattern {
         &self.pat
+    }
+}
+
+fn part_ref(p: &crate::circuit::Part) -> PartRef {
+    PartRef {
+        id: p.id.clone(),
+        kind: p.kind.clone(),
+        pin_names: (0..p.nets.len()).map(|k| crate::params::pin_name_of(p, k)).collect(),
+        vlike: matches!(p.kind.as_str(), "vdc" | "vsin" | "vpulse" | "vpwl" | "vfunc" | "vsquare" | "vcvs" | "ind" | "jumper" | "net_tie")
+            || (p.kind == "battery" && p.num("r", 0.05) <= 1e-3)
+            || (matches!(p.kind.as_str(), "res" | "fuse") && p.num("r", 1000.0) <= 1e-3),
+        nets: p.nets.clone(),
+        pins: p.pins.clone(),
     }
 }
 

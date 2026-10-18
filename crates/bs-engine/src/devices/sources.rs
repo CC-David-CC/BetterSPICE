@@ -58,6 +58,8 @@ impl Wave {
                 if pts.is_empty() {
                     pts.push((0.0, 0.0));
                 }
+                // lookups bisect: keep the table in time order (stable, so equal times keep their order)
+                pts.sort_by(|a, b| a.0.partial_cmp(&b.0).unwrap_or(std::cmp::Ordering::Equal));
                 Wave::Pwl(pts)
             }
             _ => Wave::Dc(0.0),
@@ -133,16 +135,17 @@ impl Wave {
                 if t <= p[0].0 {
                     return p[0].1;
                 }
-                for w in p.windows(2) {
-                    if t <= w[1].0 {
-                        let dt = w[1].0 - w[0].0;
-                        if dt <= 0.0 {
-                            return w[1].1;
-                        }
-                        return w[0].1 + (w[1].1 - w[0].1) * (t - w[0].0) / dt;
-                    }
+                // first point at or after t (bisection: a long table is read at every Newton iteration)
+                let i = p.partition_point(|q| q.0 < t);
+                if i >= p.len() {
+                    return p[p.len() - 1].1;
                 }
-                p[p.len() - 1].1
+                let (a, b) = (p[i - 1], p[i]);
+                let dt = b.0 - a.0;
+                if dt <= 0.0 {
+                    return b.1;
+                }
+                a.1 + (b.1 - a.1) * (t - a.0) / dt
             }
         }
     }
@@ -167,7 +170,7 @@ impl Wave {
                 }
                 base + 2.0 * period
             }
-            Wave::Pwl(p) => p.iter().map(|q| q.0).find(|&b| b > t).unwrap_or(f64::INFINITY),
+            Wave::Pwl(p) => p.get(p.partition_point(|q| q.0 <= t)).map(|q| q.0).unwrap_or(f64::INFINITY),
             _ => f64::INFINITY,
         }
     }

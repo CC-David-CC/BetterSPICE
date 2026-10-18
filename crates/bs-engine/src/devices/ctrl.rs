@@ -276,9 +276,9 @@ fn make_rhai(cmds: &Rc<RefCell<Vec<Cmd>>>, logs: &Rc<RefCell<Vec<String>>>) -> R
     // Q15: integers in -32768..32767 meaning -1..1-2^-15, saturating like DSP firmware
     e.register_fn("q15", |x: Dynamic| q15_sat((num_of(&x) * Q15_ONE).round() as i64));
     e.register_fn("q15_to_f", |q: i64| q as f64 / Q15_ONE);
-    e.register_fn("q15_mul", |a: i64, b: i64| q15_sat((a * b) >> 15));
-    e.register_fn("q15_add", |a: i64, b: i64| q15_sat(a + b));
-    e.register_fn("q15_sub", |a: i64, b: i64| q15_sat(a - b));
+    e.register_fn("q15_mul", |a: i64, b: i64| q15_sat(a.saturating_mul(b) >> 15));
+    e.register_fn("q15_add", |a: i64, b: i64| q15_sat(a.saturating_add(b)));
+    e.register_fn("q15_sub", |a: i64, b: i64| q15_sat(a.saturating_sub(b)));
     e.register_fn("min", |a: f64, b: f64| a.min(b));
     e.register_fn("min", |a: i64, b: f64| (a as f64).min(b));
     e.register_fn("min", |a: f64, b: i64| a.min(b as f64));

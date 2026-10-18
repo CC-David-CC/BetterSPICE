@@ -112,9 +112,19 @@ impl Device for PwmGen {
     fn ui_state(&self, _x: &[f64]) -> f64 {
         self.high as u8 as f64
     }
+    fn save(&self) -> Vec<f64> {
+        vec![self.high as u8 as f64]
+    }
+    fn restore(&mut self, s: &[f64]) {
+        // mid-period a rebuilt generator would read "not high" and drop its output until the next period
+        if let [h] = s {
+            self.high = *h != 0.0;
+            self.edge = Edge::new(self.high as u8 as f64, self.tr);
+        }
+    }
     fn update(&mut self, p: &Part) -> Result<bool, Diag> {
         let n = PwmGen::new(p);
-        *self = PwmGen { high: self.high, edge: self.edge, g: self.g, t: self.t, ..n };
+        *self = PwmGen { high: self.high, edge: Edge { tr: n.tr, ..self.edge }, g: self.g, t: self.t, ..n };
         Ok(true)
     }
 }

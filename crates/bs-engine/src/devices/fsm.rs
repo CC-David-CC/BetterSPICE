@@ -238,7 +238,11 @@ impl Fsm {
                     let mut b = 0u64;
                     for (j, c) in s.chars().enumerate() {
                         match c {
-                            '1' => b |= 1 << j,
+                            '1' => {
+                                if j < 64 {
+                                    b |= 1u64 << j
+                                }
+                            }
                             '0' => {}
                             _ => return Err(err(format!("state {name} out \"{s}\" must be a string of 0 and 1"))),
                         }
@@ -249,8 +253,8 @@ impl Fsm {
                     let mut b = 0u64;
                     for (j, v) in a.iter().enumerate() {
                         let on = v.as_f64().map(|x| x != 0.0).or(v.as_bool()).unwrap_or(false);
-                        if on {
-                            b |= 1 << j;
+                        if on && j < 64 {
+                            b |= 1u64 << j;
                         }
                     }
                     b
@@ -451,12 +455,15 @@ impl Device for Fsm {
         self.state as f64
     }
     fn save(&self) -> Vec<f64> {
-        vec![self.state as f64, self.t_enter]
+        vec![self.state as f64, self.t_enter, self.next_tick]
     }
     fn restore(&mut self, s: &[f64]) {
-        if s.len() == 2 && (s[0] as usize) < self.names.len() {
+        if s.len() == 3 && (s[0] as usize) < self.names.len() {
             self.state = s[0] as usize;
             self.t_enter = s[1];
+            self.next_tick = s[2];
+            // the outputs of the restored state (a rebuilt block would sit at 0 V until its next transition)
+            self.drive(0.0, true);
         }
     }
 }

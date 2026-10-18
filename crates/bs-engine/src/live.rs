@@ -33,6 +33,12 @@ fn live_dt(c: &Circuit) -> f64 {
 impl Live {
     /// Build the simulator and solve the DC operating point.
     pub fn new(c: &Circuit) -> Result<Live, Vec<Diag>> {
+        // like every analysis and `edit`: a circuit that was only parsed (not `load`ed) must give
+        // diagnostics, not an out-of-range pin index in a device constructor
+        let d = crate::checks::check(c);
+        if crate::diag::has_errors(&d) {
+            return Err(d);
+        }
         let mut eng = Engine::new(c)?;
         if crate::analysis::needs_uic(c) {
             eng.uic_start();
@@ -204,6 +210,15 @@ impl Live {
         let Some(pi) = self.circuit.part_index(part) else {
             return Err(Diag::error(codes::E_PARAM, format!("There is no part {part}."), "Pick an existing part id."));
         };
+        if !value.is_finite() {
+            // serde_json stores NaN / inf as null, which the part would read as "not given" (its default)
+            return Err(Diag::error(
+                codes::E_PARAM,
+                format!("{part} parameter {key} = {value} is not a finite number."),
+                format!("Set {part} {key} to a finite number."),
+            )
+            .with_parts([part.to_string()]));
+        }
         let mut c = self.circuit.clone();
         c.parts[pi].p.insert(key.to_string(), serde_json::json!(value));
         if let Some(fp) = c.file.parts.get_mut(pi) {
@@ -216,6 +231,7 @@ impl Live {
         }
         match self.eng.devs[pi].update(&c.parts[pi]) {
             Ok(true) => {
+                self.eng.refresh_part_refs(&c);
                 self.circuit = c;
                 self.eng.reset_order();
                 Ok(())
@@ -258,6 +274,7 @@ impl Live {
             }
             if ok {
                 self.eng.reset_order();
+                self.eng.refresh_part_refs(c);
                 self.circuit = c.clone();
                 self.circuit.diags = d;
                 self.stopped = None;
@@ -331,6 +348,33 @@ impl Live {
         self.eng.record_digital();
         self.refresh();
         Ok(())
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    fn circuit(rx: i32) -> Circuit {
+        let json = format!(
+            r#"{{"bsc":1,"parts":[
+              {{"id":"V1","type":"vdc","pins":[[0,0],[0,4]],"p":{{"v":5}}}},
+              {{"id":"R1","type":"res","pins":[[{rx},0],[{rx},4]],"p":{{"r":1000}}}},
+              {{"id":"G","type":"gnd","pins":[[0,4]]}}],
+              "wires":[],"labels":[{{"name":"A","at":[0,0]}},{{"name":"A","at":[{rx},0]}},{{"name":"0","at":[{rx},4]}}]}}"#
+        );
+        crate::load(&json).unwrap()
+    }
+
+    /// A moved part keeps its nets: the fast edit path must still tell diagnostics where it is now.
+    #[test]
+    fn edit_moves_part_refs() {
+        let mut l = Live::new(&circuit(10)).unwrap();
+        assert_eq!(l.eng.parts[1].pins, vec![[10, 0], [10, 4]]);
+        l.edit(&circuit(20)).unwrap();
+        assert_eq!(l.eng.parts[1].pins, vec![[20, 0], [20, 4]]);
+        l.set_param("R1", "r", 2000.0).unwrap();
+        assert_eq!(l.eng.parts[1].pins, vec![[20, 0], [20, 4]]);
     }
 }
 

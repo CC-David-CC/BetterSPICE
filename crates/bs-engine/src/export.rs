@@ -8,22 +8,36 @@ use crate::circuit::{Circuit, Part};
 
 /// SPICE node name of a net: "0" for ground, else a sanitized net name.
 pub fn spice_net_name(c: &Circuit, n: usize) -> String {
-    if n == 0 {
-        return "0".into();
+    spice_net_names(c).swap_remove(n)
+}
+
+/// `spice_net_name` of every net at once (linear time; a board has thousands of nets and
+/// tens of thousands of pins, so a scan per pin would be quadratic). Nets are unique by
+/// construction, but names can collide after sanitizing, and ngspice node names are
+/// case-insensitive ("Out" and "OUT" would silently be one node): colliding nets get `_<id>`.
+pub fn spice_net_names(c: &Circuit) -> Vec<String> {
+    use std::collections::HashMap;
+    let clean = |raw: &str| -> String { raw.chars().map(|ch| if ch.is_ascii_alphanumeric() || ch == '_' { ch } else { '_' }).collect() };
+    let cleaned: Vec<String> = c.nets.iter().map(|n| clean(&n.name)).collect();
+    let mut count: HashMap<String, usize> = HashMap::new();
+    for s in cleaned.iter().skip(1) {
+        *count.entry(s.to_ascii_lowercase()).or_insert(0) += 1;
     }
-    let raw = &c.nets[n].name;
-    let mut s: String = raw.chars().map(|ch| if ch.is_ascii_alphanumeric() || ch == '_' { ch } else { '_' }).collect();
-    if s.is_empty() || s == "0" || s.eq_ignore_ascii_case("gnd") {
-        s = format!("n{n}");
-    }
-    // nets are unique by construction; names could collide after sanitizing
-    let dup = c.nets.iter().enumerate().any(|(k, o)| {
-        k != n && k != 0 && o.name.chars().map(|ch| if ch.is_ascii_alphanumeric() || ch == '_' { ch } else { '_' }).collect::<String>() == s
-    });
-    if dup {
-        s = format!("{s}_{n}");
-    }
-    s
+    (0..c.nets.len())
+        .map(|n| {
+            if n == 0 {
+                return "0".to_string();
+            }
+            let mut s = cleaned[n].clone();
+            if s.is_empty() || s == "0" || s.eq_ignore_ascii_case("gnd") {
+                s = format!("n{n}");
+            }
+            if count.get(&cleaned[n].to_ascii_lowercase()).copied().unwrap_or(0) > 1 {
+                s = format!("{s}_{n}");
+            }
+            s
+        })
+        .collect()
 }
 
 pub(crate) fn num(x: f64) -> String {
@@ -55,8 +69,9 @@ pub fn to_spice_ac(c: &Circuit, ac_source: Option<&str>) -> String {
     let title = if c.file.name.is_empty() { "BetterSPICE export".to_string() } else { c.file.name.clone() };
     out.push_str(&format!("* {title}\n* exported by bs-engine for ngspice\n"));
     let mut models = String::new();
+    let names = spice_net_names(c);
     for p in &c.parts {
-        part_lines(c, p, &mut out, &mut models, ac_source == Some(p.id.as_str()));
+        part_lines(&names, p, &mut out, &mut models, ac_source == Some(p.id.as_str()));
     }
     out.push_str(&models);
     out
@@ -78,8 +93,8 @@ pub fn to_spice_deck(c: &Circuit, analyses: &[&str]) -> String {
     s
 }
 
-fn part_lines(c: &Circuit, p: &Part, out: &mut String, models: &mut String, ac: bool) {
-    let n = |k: usize| spice_net_name(c, p.nets[k]);
+fn part_lines(names: &[String], p: &Part, out: &mut String, models: &mut String, ac: bool) {
+    let n = |k: usize| names[p.nets[k]].clone();
     let id = &p.id;
     match p.kind.as_str() {
         "gnd" => {}
