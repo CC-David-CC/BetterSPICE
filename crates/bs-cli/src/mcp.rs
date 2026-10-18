@@ -118,6 +118,12 @@ const LOCAL_WITH_DOC: &[&str] = &["get_report", "verify_circuit"];
 
 // ---------------------------------------------------------------- app connection
 
+/// `ws://127.0.0.1:<port>/?token=..&agent=..` with the agent name percent-encoded (a name with `&`, `#`, `%` or a
+/// non-ASCII letter used to break the URL, so the connection silently fell back to headless mode).
+fn agent_url(port: u16, token: &str, agent: &str) -> String {
+    format!("ws://127.0.0.1:{port}/?token={token}&agent={}", hub::pct_encode(agent))
+}
+
 struct AppConn {
     ws: WebSocket<MaybeTlsStream<TcpStream>>,
     next: u64,
@@ -130,7 +136,7 @@ impl AppConn {
         let addr = std::net::SocketAddr::from(([127, 0, 0, 1], port));
         let tcp = TcpStream::connect_timeout(&addr, Duration::from_millis(300)).ok()?;
         let _ = tcp.set_nodelay(true);
-        let url = format!("ws://127.0.0.1:{port}/?token={token}&agent={}", agent.replace(' ', "%20"));
+        let url = agent_url(port, &token, agent);
         let (ws, _) = tungstenite::client(url.as_str(), MaybeTlsStream::Plain(tcp)).ok()?;
         let mut c = AppConn { ws, next: 1, events: vec![] };
         let hello = c.call("hello", json!({"agent": agent}), Duration::from_secs(3)).ok()?;
@@ -207,6 +213,10 @@ pub struct Headless {
     pub path: Option<PathBuf>,
     pub doc: Option<Value>,
     pub last: Option<Value>,
+    /// The document came from a shipped example: `path` is only used to resolve sheet / model files, edits are
+    /// not written back to it (they used to overwrite the example in the repository). `save_circuit` with a
+    /// `path` writes a copy and clears this.
+    pub no_save: bool,
 }
 
 fn tool_err(msg: impl Into<String>) -> hub::RpcError {
@@ -265,6 +275,9 @@ impl Headless {
 
     fn persist(&self) -> Result<Option<String>, hub::RpcError> {
         let (Some(p), Some(d)) = (&self.path, &self.doc) else { return Ok(None) };
+        if self.no_save {
+            return Ok(None);
+        }
         let text = serde_json::to_string_pretty(d).unwrap_or_default();
         std::fs::write(p, text).map_err(|e| tool_err(format!("Cannot write {}: {e}. Check the file is not read-only.", p.display())))?;
         Ok(Some(p.to_string_lossy().to_string()))
@@ -299,6 +312,7 @@ impl Headless {
                 self.doc = Some(doc);
                 self.path = path;
                 self.last = None;
+                self.no_save = false;
                 Ok(json!({"opened": self.path.as_ref().map(|p| p.to_string_lossy().to_string()), "circuit": crate::doc::summary(self.doc.as_ref().unwrap()), "mode": "headless"}))
             }
             "get_circuit" => {
@@ -308,6 +322,7 @@ impl Headless {
             "save_circuit" => {
                 if let Some(p) = s("path") {
                     self.path = Some(PathBuf::from(p));
+                    self.no_save = false;
                 }
                 if self.path.is_none() {
                     return Err(tool_err("save_circuit needs `path`: this circuit has never been saved."));
@@ -487,7 +502,10 @@ impl Headless {
                     .or_else(|| list.iter().find(|e| e.name.to_ascii_lowercase() == w || e.file.to_ascii_lowercase() == w || e.file.to_ascii_lowercase() == format!("{w}.bsc")))
                     .ok_or_else(|| tool_err(format!("No example \"{want}\" among the {} in {}. Call list_examples for the names and paths.", list.len(), dir.display())))?;
                 let p = e.path.clone();
-                self.call("open_circuit", &json!({ "path": p }))
+                let r = self.call("open_circuit", &json!({ "path": p }));
+                // edits go to the in-memory copy; the example file itself stays as shipped
+                self.no_save = r.is_ok();
+                r
             }
             "import_file" => {
                 let o = bs_import::Options { add_supplies: a.get("addSupplies").and_then(|v| v.as_bool()).unwrap_or(true), flat: a.get("flat").and_then(|v| v.as_bool()).unwrap_or(false), schematic: a.get("schematic").and_then(|v| v.as_str()).map(String::from) };
@@ -1002,7 +1020,12 @@ fn content_for(name: &str, v: &Value, mode: &str) -> Value {
     }
     let mut text = serde_json::to_string(v).unwrap_or_default();
     if text.len() > 200_000 {
-        text.truncate(200_000);
+        // never cut inside a multi-byte character (part names, units like "Ω" or "µ" are not ASCII)
+        let mut cut = 200_000;
+        while !text.is_char_boundary(cut) {
+            cut -= 1;
+        }
+        text.truncate(cut);
         text.push_str(" ... (truncated; use get_waveform with maxPoints)");
     }
     json!({"content": [{"type": "text", "text": text}]})
@@ -1010,7 +1033,10 @@ fn content_for(name: &str, v: &Value, mode: &str) -> Value {
 
 fn handle(srv: &mut Server, msg: &Value) -> Option<Value> {
     let id = msg.get("id").cloned();
-    let method = msg.get("method").and_then(|m| m.as_str()).unwrap_or("");
+    let Some(method) = msg.get("method").and_then(|m| m.as_str()) else {
+        // a JSON-RPC response from the client (we send no requests) or a malformed message: never answer a response
+        return if msg.get("result").is_some() || msg.get("error").is_some() { None } else { id.map(|id| hub::rpc_response(&id, Err(hub::RpcError::new(-32600, "Invalid Request: the message has no `method`.")))) };
+    };
     let params = msg.get("params").cloned().unwrap_or(Value::Null);
     let result: Result<Value, hub::RpcError> = match method {
         "initialize" => {
@@ -1118,6 +1144,64 @@ mod platform_tests {
         assert!(t.contains("V(OUT) & 3.3 V"), "{t}");
         assert!(t.contains("[image]") && t.contains("[schematic]") && !t.contains("p{}"), "{t}");
         assert!(html_text(&"x".repeat(50), 10).starts_with("xxxxxxxxxx ...(truncated"));
+    }
+
+    #[test]
+    fn big_results_are_cut_on_a_char_boundary() {
+        // the euro sign is 3 bytes: byte 200000 of the JSON text falls inside a character
+        let v = json!({"s": "\u{20ac}".repeat(90_000)});
+        let c = content_for("get_waveform", &v, "app");
+        let t = c["content"][0]["text"].as_str().unwrap();
+        assert!(t.ends_with("(truncated; use get_waveform with maxPoints)"), "{}", &t[t.len().saturating_sub(60)..]);
+        assert!(t.len() < 200_100);
+    }
+
+    #[test]
+    fn agent_names_survive_the_connect_url() {
+        use tungstenite::client::IntoClientRequest;
+        for raw in ["Claude Code", "Claud\u{e9}", "\u{65e5}\u{672c}\u{8a9e} agent", "a&b=c#d%e", "x.y_z-1"] {
+            let name = hub::sanitize_agent(raw); // what `initialize` stores
+            let u = agent_url(47800, "tok", &name);
+            let req = u.as_str().into_client_request().unwrap_or_else(|e| panic!("{u} is not a valid URL: {e}"));
+            let q = req.uri().query().unwrap().to_string();
+            let back = hub::pct_decode(q.split_once("agent=").unwrap().1);
+            assert_eq!(back, name, "{u}");
+        }
+    }
+
+    #[test]
+    fn json_rpc_responses_from_the_client_get_no_reply() {
+        let mut srv = Server { agent: "t".into(), port: 1, app: None, last_try: None, headless: Headless::default() };
+        assert!(handle(&mut srv, &json!({"jsonrpc": "2.0", "id": 7, "result": {}})).is_none());
+        assert!(handle(&mut srv, &json!({"jsonrpc": "2.0", "id": 7, "error": {"code": -1, "message": "x"}})).is_none());
+        let bad = handle(&mut srv, &json!({"jsonrpc": "2.0", "id": 8})).unwrap();
+        assert_eq!(bad["error"]["code"], -32600);
+        assert_eq!(handle(&mut srv, &json!({"jsonrpc": "2.0", "id": 9, "method": "nope"})).unwrap()["error"]["code"], -32601);
+    }
+
+    /// `open_example` used to bind the shipped example as the document's file, so the next edit overwrote it.
+    #[test]
+    fn open_example_edits_never_overwrite_the_shipped_file() {
+        let dir = std::env::temp_dir().join(format!("bs-open-example-{}", std::process::id()));
+        std::fs::create_dir_all(&dir).unwrap();
+        let original = include_str!("../tests/fixtures/rc.bsc");
+        let ex = dir.join("ex.bsc");
+        std::fs::write(&ex, original).unwrap();
+        std::env::set_var("BSPICE_EXAMPLES", &dir);
+        let mut h = Headless::default();
+        h.call("open_example", &json!({"name": "ex"})).unwrap();
+        let r = h.call("add_part", &json!({"type": "res", "at": [20, 0], "p": {"r": 47}})).unwrap();
+        assert!(r["added"].as_array().unwrap().iter().any(|x| x == "R2"), "{r}");
+        assert!(r["savedTo"].is_null(), "an example must not be written back: {r}");
+        assert_eq!(std::fs::read_to_string(&ex).unwrap(), original);
+        // saving a copy works and rebinds the document to the copy
+        let copy = dir.join("copy.bsc");
+        h.call("save_circuit", &json!({"path": copy.to_string_lossy()})).unwrap();
+        assert!(std::fs::read_to_string(&copy).unwrap().contains("\"R2\""));
+        h.call("add_part", &json!({"type": "res", "at": [30, 0]})).unwrap();
+        assert!(std::fs::read_to_string(&copy).unwrap().contains("\"R3\""), "after save_circuit(path) edits are saved again");
+        assert_eq!(std::fs::read_to_string(&ex).unwrap(), original);
+        let _ = std::fs::remove_dir_all(&dir);
     }
 
     #[test]
