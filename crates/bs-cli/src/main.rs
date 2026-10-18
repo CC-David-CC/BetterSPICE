@@ -3,6 +3,7 @@ use bs_cli::diag::{any_error, DiagJson};
 use serde_json::{json, Value};
 use std::path::{Path, PathBuf};
 use std::process::ExitCode;
+mod import_cmd; // AG8: bspice import (crates/bs-import)
 
 const USAGE: &str = "bspice: BetterSPICE command line
 
@@ -22,6 +23,7 @@ USAGE
                                              vendor models: converted + pin-mapped vs direct ngspice
   bspice report <file.bsc> [--html out.html] [--fft <probe label>] [--svg schematic.svg]
                                              circuit report (self-contained HTML, prints to PDF)
+  bspice import <file.kicad_sch|.zip|.epro|.epro2|.eprj> [--out x.bsc] [--report r.json] [--no-supplies]
   bspice parts list [dir] | show <file.bspart|name> | new --template <kind> [-o file]
   bspice mcp                                 MCP server on stdio (for AI agents)
   bspice serve [--port 47800]                control-API relay for the browser UI (dev mode)
@@ -114,6 +116,7 @@ fn main() -> ExitCode {
         "verify-vendor" => cmd_verify_vendor(&args),
         "report" => cmd_report(&args),
         "parts" => bs_cli::parts_cmd::run(&args.pos, &args.opts),
+        "import" => import_cmd::run(&args.pos, &args.opts, &args.flags),
         "mcp" => bs_cli::mcp::run_stdio(),
         "serve" => {
             let port = args.opt(&["port", "p"]).and_then(|s| s.parse().ok()).unwrap_or(bs_cli::hub::DEFAULT_PORT);
