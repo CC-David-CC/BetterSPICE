@@ -1,0 +1,13 @@
+[package]
+name = "bs-import"
+version.workspace = true
+edition.workspace = true
+description = "Import KiCad (.kicad_sch v6-v10) and EasyEDA Pro (.epro / .epro2 / .eprj) schematics into BetterSPICE .bsc circuits"
+
+[dependencies]
+serde.workspace = true
+serde_json.workspace = true
+miniz_oxide = "0.8"
+
+[dev-dependencies]
+bs-engine = { path = "../bs-engine" }

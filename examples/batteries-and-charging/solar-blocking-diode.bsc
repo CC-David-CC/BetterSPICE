@@ -1,0 +1,27 @@
+{
+  "bsc": 1,
+  "name": "Solar panel charging through a blocking diode",
+  "category": "Batteries and charging",
+  "description": "The \"panel\" is a 20 V source behind 15 Ω whose output follows a day: 0 V at night, full in the middle. D1 lets it charge the 12.6 V battery only while the panel is above battery voltage plus one diode drop, and stops the battery from discharging back into the panel at night.",
+  "sim": {"dt":0.0001,"speed":1,"vRange":20,"simulate":{"stop":10,"maxStep":0.001}},
+  "parts": [
+    {"id":"VPV","type":"vpwl","pins":[[2,6],[2,10]],"p":{"points":[[0,0],[2,0],[5,20],[8,0],[10,0]]}},
+    {"id":"RPV","type":"res","pins":[[3,2],[7,2]],"p":{"r":15}},
+    {"id":"D1","type":"diode","variant":"schottky","pins":[[9,2],[13,2]],"p":{"is":0.00003,"n":1.1,"rs":0.03,"bv":40,"cj0":1.1e-10}},
+    {"id":"B1","type":"battery","pins":[[18,6],[18,10]],"p":{"v":12.6,"r":0.05,"capacity_ah":7}},
+    {"id":"GND1","type":"gnd","pins":[[10,14]]}
+  ],
+  "wires": [
+    [2,2,2,6], [2,10,2,14], [2,2,3,2], [7,2,8,2], [8,2,9,2], [13,2,14,2],
+    [14,2,18,2], [18,2,18,6], [18,10,18,14], [2,14,10,14], [10,14,18,14]
+  ],
+  "labels": [
+    {"name":"VPANEL","at":[8,2]},
+    {"name":"VBAT","at":[18,2]}
+  ],
+  "probes": [
+    {"label":"V panel","kind":"v","at":[8,2]},
+    {"label":"V battery","kind":"v","at":[18,2]},
+    {"label":"I charge","kind":"i","part":"D1"}
+  ]
+}

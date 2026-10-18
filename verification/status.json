@@ -1,0 +1,182 @@
+[
+  {
+    "device": "cap",
+    "class": "exact",
+    "circuits": 13,
+    "analyses": 31,
+    "analyses_pass": 30,
+    "worst": "op 12.8583 nV, tran 11.661 %, ac 9.5e-8 dB, dc 1.4135 uV",
+    "date": "2026-10-18 03:57 UTC"
+  },
+  {
+    "device": "diode",
+    "class": "exact",
+    "circuits": 5,
+    "analyses": 8,
+    "analyses_pass": 7,
+    "worst": "op 131.1840 pV, tran 0.328 %, ac 8.2e-9 dB, dc 6.0925 uV",
+    "date": "2026-10-18 03:57 UTC"
+  },
+  {
+    "device": "idc",
+    "class": "exact",
+    "circuits": 3,
+    "analyses": 8,
+    "analyses_pass": 7,
+    "worst": "op 1.2391 uV, tran 0.001 %, ac 4.1e-7 dB, dc 7.2157 uV",
+    "date": "2026-10-18 03:57 UTC"
+  },
+  {
+    "device": "ind",
+    "class": "exact",
+    "circuits": 3,
+    "analyses": 5,
+    "analyses_pass": 5,
+    "worst": "tran 0.028 %, ac 5.6e-9 dB",
+    "date": "2026-10-18 03:57 UTC"
+  },
+  {
+    "device": "isin",
+    "class": "exact",
+    "circuits": 1,
+    "analyses": 3,
+    "analyses_pass": 3,
+    "worst": "tran 0.001 %, ac 4.9e-12 dB",
+    "date": "2026-10-18 03:57 UTC"
+  },
+  {
+    "device": "njf",
+    "class": "exact",
+    "circuits": 1,
+    "analyses": 3,
+    "analyses_pass": 3,
+    "worst": "op 1.7764 fV, tran 0.001 %, ac 5.3e-15 dB",
+    "date": "2026-10-18 03:57 UTC"
+  },
+  {
+    "device": "nmos",
+    "class": "exact",
+    "circuits": 3,
+    "analyses": 9,
+    "analyses_pass": 8,
+    "worst": "op 5.3291 fV, tran 11.661 %, ac 3.4e-8 dB, dc 1.4135 uV",
+    "date": "2026-10-18 03:57 UTC"
+  },
+  {
+    "device": "npn",
+    "class": "exact",
+    "circuits": 2,
+    "analyses": 6,
+    "analyses_pass": 5,
+    "worst": "op 1.2391 uV, tran 0.092 %, ac 4.1e-7 dB, dc 7.2157 uV",
+    "date": "2026-10-18 03:57 UTC"
+  },
+  {
+    "device": "pjf",
+    "class": "exact",
+    "circuits": 1,
+    "analyses": 3,
+    "analyses_pass": 3,
+    "worst": "op 1.7764 fV, tran 0.001 %, ac 5.3e-15 dB",
+    "date": "2026-10-18 03:57 UTC"
+  },
+  {
+    "device": "pmos",
+    "class": "exact",
+    "circuits": 2,
+    "analyses": 5,
+    "analyses_pass": 5,
+    "worst": "op 8.882e-16 V, tran 0.098 %, dc 1.4135 uV",
+    "date": "2026-10-18 03:57 UTC"
+  },
+  {
+    "device": "pnp",
+    "class": "exact",
+    "circuits": 2,
+    "analyses": 5,
+    "analyses_pass": 3,
+    "worst": "op 1.2391 uV, tran 0.333 %, ac 4.1e-7 dB, dc 7.2157 uV",
+    "date": "2026-10-18 03:57 UTC"
+  },
+  {
+    "device": "res",
+    "class": "exact",
+    "circuits": 24,
+    "analyses": 52,
+    "analyses_pass": 48,
+    "worst": "op 1.2391 uV, tran 11.661 %, ac 6.3e-6 dB, dc 7.2157 uV",
+    "date": "2026-10-18 03:57 UTC"
+  },
+  {
+    "device": "switch",
+    "class": "exact",
+    "circuits": 1,
+    "analyses": 2,
+    "analyses_pass": 2,
+    "worst": "op 103.0287 fV, dc 103.0287 fV",
+    "date": "2026-10-18 03:57 UTC"
+  },
+  {
+    "device": "vccs",
+    "class": "exact",
+    "circuits": 1,
+    "analyses": 3,
+    "analyses_pass": 3,
+    "worst": "tran 0.001 %, ac 4.5e-12 dB",
+    "date": "2026-10-18 03:57 UTC"
+  },
+  {
+    "device": "vcvs",
+    "class": "exact",
+    "circuits": 1,
+    "analyses": 3,
+    "analyses_pass": 3,
+    "worst": "tran 0.001 %, ac 4.5e-12 dB",
+    "date": "2026-10-18 03:57 UTC"
+  },
+  {
+    "device": "vdc",
+    "class": "exact",
+    "circuits": 13,
+    "analyses": 32,
+    "analyses_pass": 29,
+    "worst": "op 1.2391 uV, tran 11.661 %, ac 4.1e-7 dB, dc 7.2157 uV",
+    "date": "2026-10-18 03:57 UTC"
+  },
+  {
+    "device": "vpulse",
+    "class": "exact",
+    "circuits": 8,
+    "analyses": 17,
+    "analyses_pass": 15,
+    "worst": "op 23.4998 nV, tran 0.333 %, ac 1.4e-11 dB, dc 1.4135 uV",
+    "date": "2026-10-18 03:57 UTC"
+  },
+  {
+    "device": "vpwl",
+    "class": "exact",
+    "circuits": 1,
+    "analyses": 1,
+    "analyses_pass": 1,
+    "worst": "tran 0.046 %",
+    "date": "2026-10-18 03:57 UTC"
+  },
+  {
+    "device": "vsin",
+    "class": "exact",
+    "circuits": 9,
+    "analyses": 20,
+    "analyses_pass": 19,
+    "worst": "op 12.8583 nV, tran 11.661 %, ac 6.3e-6 dB",
+    "date": "2026-10-18 03:57 UTC"
+  },
+  {
+    "device": "xfmr",
+    "class": "exact",
+    "circuits": 1,
+    "analyses": 2,
+    "analyses_pass": 2,
+    "worst": "tran 0.010 %, ac 6.3e-6 dB",
+    "date": "2026-10-18 03:57 UTC"
+  }
+]

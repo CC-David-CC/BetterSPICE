@@ -1,10 +1,12 @@
 // The open circuit (.bsc document), selection, undo, and the ONE edit API shared by the UI, hotkeys and AI agents.
 // Owned by the editor agent (AG4). Every mutation goes through applyOps() and is recorded in the activity log.
-import { signal, computed, batch } from '@preact/signals';
+import { signal, computed, batch, effect } from '@preact/signals';
 import type { BscDoc, BscLabel, BscPart, BscWire, Diag, Pt } from '../engine/types';
 import { buildTopology } from '../engine/topology';
 import { applyOp, cloneOps, normalizeDoc, selectionPoints, wireId, labelId, powerId, globalId, portId, graphicId, sheetId, type ChangeKind, type Op, type ClipSrc } from '../editor/docops';
 import { bridgeLdoDoc } from '../editor/demo';
+import { resolvePath, replaceAtPath, type SheetRef } from '../editor/flatten';
+export type { SheetRef } from '../editor/flatten';
 import { defaultVariant } from '../editor/symbols/catalog';
 
 export type { Op, ChangeKind } from '../editor/docops';
@@ -26,14 +28,23 @@ export interface ChangeEvent {
   ops: Op[];
   author: Author;
   kind: ChangeKind;
+  /** the document being viewed (root or a child sheet) */
   doc: BscDoc;
   prev: BscDoc;
+  /** the whole hierarchy (root .bsc) after the change */
+  root: BscDoc;
+  /** sheet path of `doc` ([] = root) */
+  path: SheetRef[];
   /** true when produced by undo / redo */
   history?: boolean;
 }
 
 /* ------------------------------------------------------------ signals */
 export const doc = signal<BscDoc>(bridgeLdoDoc());
+/** Root of the hierarchy (what is saved and simulated). Equals `doc` unless a child sheet is open. */
+export const root = signal<BscDoc>(doc.peek());
+/** Open sheet path: [] = root, [{id: 'S1', name: 'Power'}] = inside sheet S1 (breadcrumb). */
+export const sheetPath = signal<SheetRef[]>([]);
 /** Selected element ids: part ids, 'w:x1,y1,x2,y2' wires, 'l:name@x,y' labels, 'p:label' probes. */
 export const selection = signal<string[]>([]);
 /** Derived geometric netlist (nets, junctions, wire trees). */
@@ -98,7 +109,7 @@ function emit(e: ChangeEvent) {
 }
 
 /* ------------------------------------------------------------ undo */
-interface Step { before: BscDoc; after: BscDoc; summary: string; merge?: string; time: number }
+interface Step { before: BscDoc; after: BscDoc; path: SheetRef[]; summary: string; merge?: string; time: number }
 const undoStack: Step[] = [];
 const redoStack: Step[] = [];
 function syncHist() { canUndo.value = undoStack.length > 0; canRedo.value = redoStack.length > 0; }
@@ -143,11 +154,15 @@ export function applyOps(ops: Op[] | Op | any[], author: Author = 'user', opts: 
   if (d === prev) return null;
   const summary = opts.summary || (summaries.length > 3 ? summaries.slice(0, 3).join('; ') + ` (+${summaries.length - 3})` : summaries.join('; '));
   const now = Date.now();
+  const path = sheetPath.peek();
+  const prevRoot = root.peek();
+  const newRoot = replaceAtPath(prevRoot, path, d);
   const top = undoStack[undoStack.length - 1];
-  if (opts.merge && top && top.merge === opts.merge && now - top.time < 1500) { top.after = d; top.time = now; top.summary = summary; }
-  else { undoStack.push({ before: prev, after: d, summary, merge: opts.merge, time: now }); if (undoStack.length > 300) undoStack.shift(); }
+  if (opts.merge && top && top.merge === opts.merge && now - top.time < 1500) { top.after = newRoot; top.time = now; top.summary = summary; }
+  else { undoStack.push({ before: prevRoot, after: newRoot, path, summary, merge: opts.merge, time: now }); if (undoStack.length > 300) undoStack.shift(); }
   redoStack.length = 0;
   batch(() => {
+    root.value = newRoot;
     doc.value = d;
     dirty.value = true;
     // drop selection entries that no longer exist
@@ -163,7 +178,7 @@ export function applyOps(ops: Op[] | Op | any[], author: Author = 'user', opts: 
     const at: Pt | undefined = pts.length ? centerOf(pts) : last?.b || last?.at || last?.probe?.at;
     if (at) moveAiCursor(author.slice(3), at, summary.length > 60 ? summary.slice(0, 57) + '…' : summary);
   }
-  emit({ ops: list, author, kind: kind || 'meta', doc: d, prev });
+  emit({ ops: list, author, kind: kind || 'meta', doc: d, prev, root: newRoot, path });
   return summary;
 }
 
@@ -220,23 +235,28 @@ function pushDocDiag(d: Diag) {
 }
 export function clearDocDiags(code?: string) { docDiags.value = code ? docDiags.peek().filter(d => d.code !== code) : []; }
 
-function restore(d: BscDoc, author: Author, summary: string, prev: BscDoc) {
-  batch(() => { doc.value = d; dirty.value = true; pruneSelection(d); syncHist(); });
+function restore(r: BscDoc, path: SheetRef[], author: Author, summary: string) {
+  const prev = doc.peek();
+  let p = path, d = resolvePath(r, p);
+  if (!d) { p = []; d = r; }
+  const view = d;
+  const moved = JSON.stringify(p) !== JSON.stringify(sheetPath.peek());
+  batch(() => { root.value = r; sheetPath.value = p; doc.value = view; dirty.value = true; pruneSelection(view); syncHist(); if (moved) fitRequest.value++; });
   record(author, summary, [], []);
-  emit({ ops: [], author, kind: 'topology', doc: d, prev, history: true });
+  emit({ ops: [], author, kind: 'topology', doc: view, prev, history: true, root: r, path: p });
 }
 export function undo(author: Author = 'user'): boolean {
   const s = undoStack.pop();
   if (!s) return false;
   redoStack.push(s);
-  restore(s.before, author, `Undo: ${s.summary}`, s.after);
+  restore(s.before, s.path, author, `Undo: ${s.summary}`);
   return true;
 }
 export function redo(author: Author = 'user'): boolean {
   const s = redoStack.pop();
   if (!s) return false;
   undoStack.push(s);
-  restore(s.after, author, `Redo: ${s.summary}`, s.before);
+  restore(s.after, s.path, author, `Redo: ${s.summary}`);
   return true;
 }
 
@@ -260,6 +280,8 @@ export function openDoc(json: string | object, path: string | null = null, autho
   undoStack.length = 0; redoStack.length = 0;
   batch(() => {
     clearDocDiags('E_FILE');
+    root.value = d;
+    sheetPath.value = [];
     doc.value = d;
     selection.value = [];
     highlights.value = null;
@@ -269,7 +291,7 @@ export function openDoc(json: string | object, path: string | null = null, autho
     fitRequest.value++;
   });
   record(author, `Opened ${path || d.name}`, [], []);
-  emit({ ops: [], author, kind: 'load', doc: d, prev });
+  emit({ ops: [], author, kind: 'load', doc: d, prev, root: d, path: [] });
   return true;
 }
 
@@ -283,27 +305,33 @@ export function reloadDoc(json: string | object, author: Author = 'file'): strin
     pushDocDiag({ severity: 'error', code: 'E_FILE', message: `Reload failed: ${e instanceof Error ? e.message : e}`, fix: 'The file on disk is invalid; fix it and save again.', parts: [], at: [], time: null, source: 'editor' });
     return null;
   }
-  const prev = doc.peek();
+  const prev = root.peek();
   const old = new Map(prev.parts.map(p => [p.id, JSON.stringify(p)]));
   const changed = d.parts.filter(p => old.get(p.id) !== JSON.stringify(p)).map(p => p.id);
   const topo = JSON.stringify([prev.wires, prev.labels, prev.parts.map(p => [p.id, p.type, p.pins, p.variant])]) !==
     JSON.stringify([d.wires, d.labels, d.parts.map(p => [p.id, p.type, p.pins, p.variant])]);
-  undoStack.push({ before: prev, after: d, summary: 'Reloaded from file', time: Date.now() });
+  undoStack.push({ before: prev, after: d, path: sheetPath.peek(), summary: 'Reloaded from file', time: Date.now() });
   redoStack.length = 0;
+  let vp = sheetPath.peek(), view = resolvePath(d, vp);
+  if (!view) { vp = []; view = d; }
+  const v = view;
   batch(() => {
     clearDocDiags('E_FILE');
-    doc.value = d;
-    pruneSelection(d);
+    root.value = d;
+    sheetPath.value = vp;
+    doc.value = v;
+    pruneSelection(v);
     flash.value = { ids: changed, until: performance.now() + 1600 };
     syncHist();
   });
   record(author, `Reloaded: ${changed.length ? changed.slice(0, 6).join(', ') + (changed.length > 6 ? '…' : '') + ' changed' : 'no part changes'}`, changed, []);
-  emit({ ops: [], author, kind: topo ? 'topology' : 'params', doc: d, prev });
+  emit({ ops: [], author, kind: topo ? 'topology' : 'params', doc: v, prev: doc.peek(), root: d, path: vp });
   return changed;
 }
 
 /** The document as pretty .bsc JSON. */
-export function serialize(d: BscDoc = doc.peek()): string {
+export function serialize(d: BscDoc = root.peek()): string {
+  if (d.sheets && d.sheets.some(sh => sh.file && sh.doc)) d = { ...d, sheets: d.sheets.map(sh => (sh.file && sh.doc ? (({ doc: _drop, ...rest }) => rest)(sh) as typeof sh : sh)) };
   // compact arrays of numbers on one line for readable diffs
   const s = JSON.stringify(d, null, 2);
   return s.replace(/\[\s+(-?[\d.e+-]+),\s+(-?[\d.e+-]+)\s+\]/g, '[$1, $2]')
@@ -465,4 +493,152 @@ export function assignModel(id: string, model: string, opts: { variant?: string;
   if (opts.variant !== undefined) ops.push({ op: 'set', id, key: 'variant', value: opts.variant });
   for (const [k, v] of Object.entries(opts.params || {})) ops.push({ op: 'set', id, key: k, value: v });
   return applyOps(ops, author, { summary: `Assigned model ${model} to ${id}` });
+}
+
+/* ------------------------------------------------------------ hierarchy navigation */
+/** Child sheets loaded from files: sheet file name -> document (to save them back). */
+export const loadedSheetFiles = new Map<string, BscDoc>();
+
+function goTo(path: SheetRef[], view: BscDoc, r: BscDoc = root.peek()) {
+  const prev = doc.peek();
+  batch(() => { root.value = r; sheetPath.value = path; doc.value = view; selection.value = []; highlights.value = null; fitRequest.value++; });
+  emit({ ops: [], author: 'user', kind: 'meta', doc: view, prev, root: r, path });
+}
+
+/** Open (descend into) a sheet of the current view. Loads file-based sheets through `loader` when needed. */
+export async function openSheet(sheetId: string, loader?: (file: string) => Promise<string>): Promise<boolean> {
+  const cur = doc.peek();
+  const sh = (cur.sheets || []).find(s => s.id === sheetId);
+  if (!sh) return false;
+  const path = [...sheetPath.peek(), { id: sh.id, name: sh.name }];
+  let child = sh.doc as BscDoc | undefined;
+  let r = root.peek();
+  if (!child) {
+    if (!sh.file || !loader) {
+      pushDocDiag({ severity: 'error', code: 'E_FILE', message: `Sheet ${sh.id} (${sh.name}) has no embedded circuit${sh.file ? ` and ${sh.file} cannot be read here` : ''}.`, fix: sh.file ? 'Open the design in the desktop app, or embed the sheet.' : 'Create the sheet contents with "Create subcircuit from selection".', parts: [], at: [], time: null, source: 'editor' });
+      return false;
+    }
+    try {
+      child = normalizeDoc(JSON.parse(await loader(sh.file)));
+    } catch (e) {
+      pushDocDiag({ severity: 'error', code: 'E_FILE', message: `Cannot open sheet file ${sh.file}: ${e instanceof Error ? e.message : e}`, fix: 'Check that the file exists next to the design.', parts: [], at: [], time: null, source: 'editor' });
+      return false;
+    }
+    loadedSheetFiles.set(sh.file, child);
+    // keep the loaded child in memory (not an edit); serialize() leaves file-backed sheets as references
+    const withChild: BscDoc = { ...cur, sheets: (cur.sheets || []).map(s => (s.id === sh.id ? { ...s, doc: child } : s)) };
+    r = replaceAtPath(r, sheetPath.peek(), withChild);
+  }
+  goTo(path, child!, r);
+  return true;
+}
+/** Go up `levels` sheets (default 1). */
+export function closeSheet(levels = 1) { gotoSheetLevel(Math.max(0, sheetPath.peek().length - levels)); }
+/** Go to breadcrumb level (0 = root). */
+export function gotoSheetLevel(level: number) {
+  const path = sheetPath.peek().slice(0, Math.max(0, level));
+  const view = resolvePath(root.peek(), path);
+  if (view) goTo(path, view);
+}
+/** Child sheet files edited in this session (file name -> .bsc text), for saving next to the root file. */
+export function sheetFilesToSave(): { file: string; text: string }[] {
+  const out: { file: string; text: string }[] = [];
+  const walk = (d: BscDoc) => { for (const sh of d.sheets || []) { if (sh.doc) { if (sh.file) out.push({ file: sh.file, text: serialize(sh.doc as BscDoc) }); walk(sh.doc as BscDoc); } } };
+  walk(root.peek());
+  return out;
+}
+
+/** Move the selection into a new child sheet (one undo step). Returns the new sheet id or null. */
+export function createSubcircuitFromSelection(name = 'Subcircuit', author: Author = 'user'): string | null {
+  const ids = selection.peek();
+  const before = new Set((doc.peek().sheets || []).map(s => s.id));
+  if (!applyOps({ op: 'subcircuit', ids, name }, author)) return null;
+  const sh = (doc.peek().sheets || []).find(s => !before.has(s.id));
+  if (sh) selection.value = ['sh:' + sh.id];
+  return sh ? sh.id : null;
+}
+
+/* ------------------------------------------------------------ document tabs */
+export interface DocTab { id: number; title: string; path: string | null; dirty: boolean }
+interface TabState { root: BscDoc; path: SheetRef[]; file: string | null; dirty: boolean; undo: Step[]; redo: Step[]; view: { zoom: number; cx: number; cy: number }; selection: string[] }
+const tabStates = new Map<number, TabState>();
+let tabSeq = 1;
+const titleOf = (path: string | null, d: BscDoc) => (path ? path.split(/[\/]/).pop()! : (d.name || 'untitled').replace(/[^\w.-]+/g, '_').toLowerCase() + '.bsc');
+/** Open documents (tab strip). The active one is `activeDoc`. */
+export const docs = signal<DocTab[]>([{ id: 0, title: titleOf(null, root.peek()), path: null, dirty: false }]);
+export const activeDoc = signal(0);
+
+function refreshTabInfo() {
+  const id = activeDoc.peek(), t = titleOf(filePath.peek(), root.peek()), d = dirty.peek(), p = filePath.peek();
+  const list = docs.peek();
+  const cur = list.find(x => x.id === id);
+  if (cur && cur.title === t && cur.dirty === d && cur.path === p) return;
+  docs.value = list.map(x => (x.id === id ? { ...x, title: t, dirty: d, path: p } : x));
+}
+onChange(() => refreshTabInfo());
+effect(() => { filePath.value; dirty.value; refreshTabInfo(); });
+
+function stashActive() {
+  tabStates.set(activeDoc.peek(), {
+    root: root.peek(), path: sheetPath.peek(), file: filePath.peek(), dirty: dirty.peek(),
+    undo: undoStack.splice(0), redo: redoStack.splice(0), view: { ...view.peek() }, selection: selection.peek(),
+  });
+  refreshTabInfo();
+}
+function restoreTab(id: number) {
+  const st = tabStates.get(id);
+  if (!st) return;
+  tabStates.delete(id);
+  activeDoc.value = id;
+  const prev = doc.peek();
+  const v = resolvePath(st.root, st.path) || st.root;
+  undoStack.length = 0; redoStack.length = 0;
+  undoStack.push(...st.undo); redoStack.push(...st.redo);
+  batch(() => {
+    root.value = st.root; sheetPath.value = resolvePath(st.root, st.path) ? st.path : []; doc.value = v;
+    filePath.value = st.file; dirty.value = st.dirty; selection.value = st.selection; highlights.value = null;
+    view.value = { ...st.view, animate: false };
+    syncHist();
+  });
+  emit({ ops: [], author: 'user', kind: 'load', doc: v, prev, root: st.root, path: sheetPath.peek() });
+  refreshTabInfo();
+}
+
+/** Open a document in a new tab (examples, imports). Returns the tab id, or null when the document is invalid. */
+export function openTab(json: string | object, path: string | null = null, author: Author = 'user'): number | null {
+  const prevId = activeDoc.peek();
+  stashActive();
+  const id = tabSeq++;
+  docs.value = [...docs.peek(), { id, title: 'untitled.bsc', path, dirty: false }];
+  activeDoc.value = id;
+  if (!openDoc(json, path, author)) {
+    // invalid document: drop the tab, go back
+    docs.value = docs.peek().filter(t => t.id !== id);
+    restoreTab(prevId);
+    return null;
+  }
+  refreshTabInfo();
+  return id;
+}
+/** Switch to another open document (keeps each tab's undo history, view and selection). */
+export function switchTab(id: number) {
+  if (id === activeDoc.peek() || !docs.peek().some(t => t.id === id)) return;
+  stashActive();
+  restoreTab(id);
+}
+/** Close a tab (the shell asks about unsaved changes first; `dirty` is in `docs`). The last tab becomes an empty document. */
+export function closeTab(id: number) {
+  const list = docs.peek();
+  const i = list.findIndex(t => t.id === id);
+  if (i < 0) return;
+  if (list.length === 1) { newDoc(); refreshTabInfo(); return; }
+  const rest = list.filter(t => t.id !== id);
+  if (id === activeDoc.peek()) {
+    const next = rest[Math.max(0, i - 1)];
+    docs.value = rest;
+    restoreTab(next.id);
+  } else {
+    tabStates.delete(id);
+    docs.value = rest;
+  }
 }

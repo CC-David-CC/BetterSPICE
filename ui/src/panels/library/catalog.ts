@@ -64,18 +64,93 @@ async function loadParts(): Promise<Model[]> {
   return out;
 }
 
-let catalogLoaded = false;
-export async function loadCatalog() {
-  if (catalogLoaded) return; catalogLoaded = true;
+// ---------- sharded catalog (ui/public/catalog: categories.json + models-<kind>[-n].json, AG5 indexer) ----------
+interface CatalogIndex { total: number; kinds: Record<string, number>; files: Record<string, string[]>; dialects?: Record<string, number>; manufacturers?: Record<string, number> }
+export const catalogIndex = signal<CatalogIndex | null>(null);
+/** Kinds whose shard files are loaded, and a progress counter for "loading all" (search). */
+const loadedKinds = new Set<string>();
+const loadingKinds = new Map<string, Promise<void>>();
+export const catalogLoading = signal<{ done: number; total: number } | null>(null);
+
+/** catalog kind -> [library model category, device type, variant] */
+const KIND_TO: Record<string, [string, string, string?]> = {
+  nmos: ['mosfet', 'nmos', 'enh'], pmos: ['mosfet', 'pmos', 'enh'], diode: ['diode', 'diode', 'rectifier'], zener: ['diode', 'diode', 'zener'],
+  schottky: ['diode', 'diode', 'schottky'], led: ['diode', 'led'], npn: ['bjt', 'npn'], pnp: ['bjt', 'pnp'], jfet: ['jfet', 'njf'],
+  opamp: ['opamp', 'opamp', '5pin'], comparator: ['comparator', 'comparator'], regulator: ['regulator', 'reg', 'ldo'], reference: ['reference', 'vref'],
+  timer: ['timer', 'timer555'], logic: ['logic', 'subckt'], other: ['other', 'subckt'],
+};
+const DIALECT: Record<string, string> = { ltspice: 'LTspice', pspice: 'PSpice', hspice: 'HSPICE', generic: 'SPICE' };
+const base = () => (import.meta.env.BASE_URL || '/').replace(/\/?$/, '/');
+
+function fromCatalog(r: Raw, kind: string): Model {
+  const k = KIND_TO[kind] ?? ['other', 'subckt'];
+  const d = str(r.dialect).toLowerCase();
+  const pins = Array.isArray(r.pins) && r.pins.length ? ` · ${r.pins.length} pins` : '';
+  let d0 = str(r.description).replace(/SYM=\S+/g, '').replace(/[|*=_#~]{2,}/g, ' ').trim();
+  if (!/[a-z]{3}/i.test(d0)) d0 = '';
+  return normalise({ mpn: r.mpn, desc: (d0 || (str(r.type).startsWith('model:') ? `${str(r.type).slice(6)} model` : 'Subcircuit')) + pins, mfr: r.manufacturer ?? '',
+    dialect: DIALECT[d] ?? (d || 'SPICE'), status: r.encrypted ? 'enc' : d === 'generic' ? 'ok' : 'cv', cat: k[0], type: k[1], variant: k[2], file: r.file });
+}
+
+/** Load the shard files of these catalog kinds (no-op when already loaded or no catalog). */
+export function ensureKinds(kinds: string[]): Promise<void> {
+  const idx = catalogIndex.peek();
+  if (!idx) return Promise.resolve();
+  return Promise.all(kinds.filter(k => idx.files[k] && !loadedKinds.has(k)).map(k => {
+    let p = loadingKinds.get(k);
+    if (!p) {
+      p = (async () => {
+        const out: Model[] = [];
+        for (const f of idx.files[k]) {
+          const r = await fetch(base() + 'catalog/' + f);
+          if (!r.ok) continue;
+          const arr = (await r.json()) as Raw[];
+          for (const x of arr) out.push(fromCatalog(x, k));
+        }
+        loadedKinds.add(k);
+        models.value = [...models.value, ...out];
+      })();
+      loadingKinds.set(k, p);
+    }
+    return p;
+  })).then(() => {});
+}
+
+/** Load every shard (search across everything), reporting progress. */
+export async function ensureAll() {
+  const idx = catalogIndex.peek();
+  if (!idx) return;
+  const kinds = Object.keys(idx.files).filter(k => !loadedKinds.has(k));
+  if (!kinds.length) return;
+  catalogLoading.value = { done: 0, total: kinds.length };
+  for (const k of kinds) { await ensureKinds([k]); catalogLoading.value = { done: (catalogLoading.peek()?.done ?? 0) + 1, total: kinds.length }; }
+  catalogLoading.value = null;
+}
+
+/** Catalog kinds that feed a library category id. */
+export const CATEGORY_KINDS: Record<string, string[]> = {
+  diodes: ['diode', 'zener', 'schottky', 'led'], bjt: ['npn', 'pnp'], mosfet: ['nmos', 'pmos'], jfet: ['jfet'], opamp: ['opamp', 'comparator'],
+  regs: ['regulator', 'reference'], logic: ['timer', 'logic'], other: ['other'],
+};
+/** Catalog kinds compatible with a device type (model dialog). */
+export function kindsForType(type: string): string[] {
+  return Object.entries(KIND_TO).filter(([, v]) => v[1] === type).map(([k]) => k);
+}
+
+let catalogPromise: Promise<void> | null = null;
+export function loadCatalog(): Promise<void> { return (catalogPromise ??= loadCatalogOnce()); }
+async function loadCatalogOnce() {
   loadParts().then(ps => { if (ps.length) models.value = [...ps, ...models.value.filter(m => m.dialect !== 'BSPART')]; });
   const big = new URLSearchParams(location.search).get('bigcatalog');
   if (big) { models.value = synthBig(Number(big) || 50000); return; }
   try {
-    const r = await fetch('/catalog/models.json');
+    const r = await fetch(base() + 'catalog/categories.json');
     if (!r.ok || !(r.headers.get('content-type') ?? '').includes('json')) return;
-    const j = await r.json();
-    const arr: Raw[] = Array.isArray(j) ? j : Array.isArray(j.models) ? j.models : [];
-    if (arr.length) { models.value = [...models.value.filter(m => m.dialect === 'BSPART'), ...arr.map(normalise)]; catalogSource.value = 'catalog'; }
+    const j = (await r.json()) as CatalogIndex;
+    if (!j.files || !j.kinds) return;
+    catalogIndex.value = j;
+    catalogSource.value = 'catalog';
+    models.value = models.value.filter(m => m.dialect === 'BSPART'); // drop the bundled sample
   } catch { /* keep sample */ }
 }
 
@@ -92,9 +167,13 @@ function synthBig(n: number): Model[] {
 
 export const countsByCat = computed(() => {
   const c = new Array(CATEGORIES.length).fill(0);
-  for (const m of models.value) if (m.ci >= 0) c[m.ci]++;
+  const idx = catalogIndex.value;
+  for (const m of models.value) if (m.ci >= 0 && (!idx || m.dialect === 'BSPART')) c[m.ci]++;
+  if (idx) for (const [k, n] of Object.entries(idx.kinds)) { const ci = catIndex.get(KIND_TO[k]?.[0] ?? ''); if (ci !== undefined) c[ci] += n; }
   return c as number[];
 });
+/** Total models for the search placeholder. */
+export const totalModels = computed(() => (catalogIndex.value?.total ?? 0) + (catalogIndex.value ? models.value.filter(m => m.dialect === 'BSPART').length : models.value.length));
 
 // ---------- filters ----------
 export const CHIPS = ['All', 'BSPART', 'LTspice', 'PSpice', 'TI', 'ADI', 'HSPICE', 'Verified only'] as const;

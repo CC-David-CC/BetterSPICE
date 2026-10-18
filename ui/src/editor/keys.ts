@@ -5,9 +5,9 @@ export interface EditorKey { keys: string; action: string; when?: string }
 export const EDITOR_KEYS: EditorKey[] = [
   // draft parts (docs/ARCHITECTURE.md "Draft parts")
   { keys: 'R', action: 'Place resistor' }, { keys: 'C', action: 'Place capacitor' }, { keys: 'L', action: 'Place inductor' },
-  { keys: 'D', action: 'Place diode' }, { keys: 'Q', action: 'Place NPN transistor' }, { keys: 'Shift+Q', action: 'Place PNP transistor' },
+  { keys: 'D', action: 'Place diode' }, { keys: 'Shift+D', action: 'Place LED' }, { keys: 'Q', action: 'Place NPN transistor' }, { keys: 'Shift+Q', action: 'Place PNP transistor' },
   { keys: 'M', action: 'Place N-channel MOSFET' }, { keys: 'Shift+M', action: 'Place P-channel MOSFET' }, { keys: 'J', action: 'Place JFET' },
-  { keys: 'U', action: 'Place op-amp' }, { keys: 'K', action: 'Place relay' }, { keys: 'S', action: 'Place switch' },
+  { keys: 'U', action: 'Place op-amp' }, { keys: 'K', action: 'Place relay' }, { keys: 'Shift+K', action: 'Place latching relay' }, { keys: 'S', action: 'Place switch' },
   { keys: 'V', action: 'Place DC voltage source' }, { keys: 'A', action: 'Place AC (sine) source' }, { keys: 'I', action: 'Place current source' },
   { keys: 'B', action: 'Place power block (opens Power blocks)' }, { keys: 'X', action: 'Place subcircuit / IC' }, { keys: 'G', action: 'Place ground' },
   // tools
