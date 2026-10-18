@@ -578,13 +578,37 @@ fn route(pl: &Placer, s: Gp, p: Gp, net: usize) -> Option<Vec<Gp>> {
 
 fn add_supplies(ir: &Ir, nl: &Netlist, docs: &mut [EDoc], diags: &mut Vec<Diag>) -> Vec<String> {
     // power nets with a voltage in the name and no source part on them
+    // nets something in the circuit already drives: sources, regulator outputs, switcher outputs behind an inductor
     let mut driven: HashSet<usize> = HashSet::new();
+    let mut sw_nets: HashSet<usize> = HashSet::new();
     for d in docs.iter() {
         for p in &d.parts {
-            if matches!(p.ty.as_str(), "vdc" | "vsin" | "vpulse" | "vpwl" | "battery" | "ldo" | "reg" | "buckic" | "boostic" | "psu_module") {
-                // regulator outputs count as driven
-                for &n in &p.nets {
-                    driven.insert(n);
+            let names = symbols::layout(&p.ty, p.variant.as_deref(), &p.p).map(|l| l.names).unwrap_or_default();
+            for (k, &n) in p.nets.iter().enumerate() {
+                let nm = names.get(k).map(|s| s.to_ascii_uppercase()).unwrap_or_default();
+                match p.ty.as_str() {
+                    "vdc" | "vsin" | "vpulse" | "vpwl" | "battery" | "psu_module" if k == 0 => {
+                        driven.insert(n);
+                    }
+                    "ldo" | "reg" | "loadsw" | "boostic" | "chgctl" | "charger" if nm == "OUT" || nm == "VOUT" || nm == "BAT" => {
+                        driven.insert(n);
+                    }
+                    "buckic" | "boostic" if nm == "SW" => {
+                        sw_nets.insert(n);
+                    }
+                    _ => {}
+                }
+            }
+        }
+    }
+    for d in docs.iter() {
+        for p in d.parts.iter().filter(|p| p.ty == "ind" || p.ty == "diode") {
+            if p.nets.len() == 2 {
+                if sw_nets.contains(&p.nets[0]) {
+                    driven.insert(p.nets[1]);
+                }
+                if sw_nets.contains(&p.nets[1]) {
+                    driven.insert(p.nets[0]);
                 }
             }
         }
@@ -627,7 +651,9 @@ fn add_supplies(ir: &Ir, nl: &Netlist, docs: &mut [EDoc], diags: &mut Vec<Diag>)
         if driven.contains(&net) {
             continue;
         }
-        let Some(v) = crate::values::voltage_in(&nm) else { continue };
+        let up = nm.to_ascii_uppercase();
+        let known = if matches!(up.as_str(), "VBUS" | "VUSB" | "USB_VBUS" | "VBUS_IN" | "USB_5V") { Some(5.0) } else { None };
+        let Some(v) = crate::values::voltage_in(&nm).or(known) else { continue };
         if v.abs() < 0.3 || v.abs() > 1000.0 {
             continue;
         }
