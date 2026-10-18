@@ -29,6 +29,10 @@ pub struct Job {
     pub line: usize,
     #[serde(default)]
     pub pins: Vec<String>,
+    /// Set by the pool when the raw text killed ngspice in a previous worker: (reason, at, construct).
+    /// The new worker then runs only the converted deck.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub raw_failed: Option<(String, String, String)>,
 }
 
 /// Engine vs ngspice on the same benches.
@@ -76,6 +80,10 @@ pub struct Outcome {
     /// The worker's ngspice cannot recover after this model: the pool restarts the process.
     #[serde(default, skip_serializing_if = "std::ops::Not::not")]
     pub dead: bool,
+    /// The raw text killed ngspice before the converted deck could run: rerun the job in a fresh
+    /// worker with `Job::raw_failed`.
+    #[serde(default, skip_serializing_if = "std::ops::Not::not")]
+    pub retry: bool,
 }
 
 impl Outcome {
@@ -172,6 +180,14 @@ impl Worker {
                 Err(f) => {
                     if f.fatal {
                         self.dead = true;
+                    }
+                    // BSPICE_MODELS_DEBUG=<dir>: keep failing decks for inspection
+                    if let Some(d) = std::env::var_os("BSPICE_MODELS_DEBUG") {
+                        let safe: String = model.chars().map(|c| if c.is_ascii_alphanumeric() { c } else { '_' }).collect();
+                        let _ = std::fs::write(PathBuf::from(d).join(format!("{safe}-{}-{:?}.cir", b.name, mode)), format!("{}
+* ngspice: {}
+", a.lines.join("
+"), f.message));
                     }
                     return Err((b.name.clone(), f, a));
                 }
@@ -298,6 +314,29 @@ impl Worker {
                         }
                         o.engine = Some(e);
                     }
+                    // approx: the mapped card drops parameters that matter; a quick_model fit to the
+                    // vendor curves can be the better live equivalent (kept when its error is lower)
+                    if mapped.class == "approx" {
+                        let ident: Vec<Option<usize>> = (0..engine_pins(class).len()).map(Some).collect();
+                        if let Some(mut f) = crate::ic::fit_discrete(class, &job.kind, &o.m, &benches, &ident) {
+                            let var = mapped.variant.as_deref().filter(|v| *v != "4pin");
+                            let mapped_err = crate::ic::discrete_error(class, &o.m, &mapped.ty, var, &mapped.params).unwrap_or(f64::MAX);
+                            // keep the vendor's dynamic / breakdown parameters the DC fit does not set
+                            let mut merged = mapped.params.clone();
+                            for (k, v) in &f.params {
+                                merged.insert(k.clone(), *v);
+                            }
+                            let fvar = f.variant.clone();
+                            let merged_err = crate::ic::discrete_error(class, &o.m, &f.ty, fvar.as_deref().filter(|v| *v != "4pin" && *v != "enh"), &merged).unwrap_or(f64::MAX);
+                            if merged_err <= f.max_err.max(1e-3) * 2.0 {
+                                f.params = merged;
+                                f.max_err = f.max_err.max(merged_err);
+                            }
+                            if f.max_err < mapped_err {
+                                o.fit = Some(f);
+                            }
+                        }
+                    }
                 }
             }
             o.mapped = Some(mapped);
@@ -313,15 +352,33 @@ impl Worker {
     #[allow(clippy::too_many_arguments)]
     pub(crate) fn run_status(&mut self, job: &Job, lib: &Library, deck: &Deck, conv: &crate::convert::Converted, benches: &[Bench], prefix: char, name: &str, missing: Option<(String, usize, usize)>) -> Outcome {
         let mut o = Outcome { id: job.id.clone(), mpn: job.mpn.clone(), ..Default::default() };
+        if let Some((reason, at, construct)) = &job.raw_failed {
+            // second attempt: the raw text already killed ngspice, run only the converted deck
+            if conv.unsupported().is_none() {
+                if let Ok(plots) = self.run_benches(&conv.deck, benches, prefix, name, Mode::Native) {
+                    o.status = "converted".into();
+                    o.rules = conv.rules.keys().cloned().collect();
+                    self.last_plots = Some(plots);
+                    return o;
+                }
+            }
+            o.status = "broken".into();
+            o.reason = reason.clone();
+            o.at = at.clone();
+            o.construct = construct.clone();
+            return o;
+        }
         let raw = self.run_benches(deck, benches, prefix, name, Mode::Ltpsa);
         if self.dead {
-            // ngspice died on the raw text: report it, the worker restarts
+            // ngspice died on the raw text: report it, the worker restarts (and the pool reruns the
+            // job with only the converted deck)
             if let Err((b, f, a)) = &raw {
                 let (at, text) = locate(lib, a, f);
                 o.status = "broken".into();
                 o.reason = format!("ngspice ({b} bench, raw text) failed fatally: {}", f.message);
                 o.at = at;
                 o.construct = crate::parse::shorten(&text, 160);
+                o.retry = conv.unsupported().is_none() && !conv.rules.is_empty();
                 return o;
             }
         }
@@ -510,7 +567,7 @@ pub fn engine_compare(class: Class, benches: &[Bench], plots: &[Plot], mp: &Mapp
         let circ = match bs_engine::load(&json.to_string()) {
             Ok(c) => c,
             Err(d) => {
-                c.worst = f64::INFINITY;
+                c.worst = f64::MAX;
                 c.at = format!("{}: engine rejected the bench: {}", b.name, d.first().map(|x| x.message.clone()).unwrap_or_default());
                 return c;
             }
@@ -520,7 +577,7 @@ pub fn engine_compare(class: Class, benches: &[Bench], plots: &[Plot], mp: &Mapp
         let w = match bs_engine::analysis::dc_sweep_with(&circ, src, *start, *stop, *step, &o) {
             Ok(w) => w,
             Err(d) => {
-                c.worst = f64::INFINITY;
+                c.worst = f64::MAX;
                 c.at = format!("{}: engine failed: {}", b.name, d.first().map(|x| x.message.clone()).unwrap_or_default());
                 return c;
             }

@@ -85,7 +85,7 @@ pub fn run(jobs: Vec<Job>, o: PoolOpts, mut on_result: impl FnMut(Outcome, usize
     let mut chunks: VecDeque<Vec<Job>> = VecDeque::new();
     for j in jobs {
         match chunks.back_mut() {
-            Some(c) if c[0].path == j.path && c.len() < 64 => c.push(j),
+            Some(c) if c[0].path == j.path && c.len() < 8 => c.push(j),
             _ => chunks.push_back(vec![j]),
         }
     }
@@ -135,7 +135,14 @@ pub fn run(jobs: Vec<Job>, o: PoolOpts, mut on_result: impl FnMut(Outcome, usize
                             }
                             c.done += 1;
                             let dead = out.dead;
-                            let _ = tx.send(out);
+                            if out.retry && job.raw_failed.is_none() {
+                                // rerun with only the converted deck in a fresh worker
+                                let mut j2 = job.clone();
+                                j2.raw_failed = Some((out.reason.clone(), out.at.clone(), out.construct.clone()));
+                                q.lock().unwrap().push_front(vec![j2]);
+                            } else {
+                                let _ = tx.send(out);
+                            }
                             if dead {
                                 let _ = c.child.wait();
                                 cur = None;

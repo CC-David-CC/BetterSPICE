@@ -430,13 +430,17 @@ fn model_param_text(rest: &str) -> String {
 /// Parse `.model NAME [AKO:base] TYPE(params)` (the card text). Returns (name, type, ako, params).
 pub fn parse_model_card(card: &str) -> Option<(String, String, Option<String>, Vec<Param>)> {
     let t = card.trim();
-    let mut it = t.splitn(3, char::is_whitespace);
-    let kw = it.next()?;
-    if !kw.eq_ignore_ascii_case(".model") {
+    let kw_end = t.find(char::is_whitespace)?;
+    if !t[..kw_end].eq_ignore_ascii_case(".model") {
         return None;
     }
-    let name = it.next()?.trim().to_string();
-    let mut rest = it.next().unwrap_or("").trim().to_string();
+    let after = t[kw_end..].trim_start();
+    let name_end = after.find(|c: char| c.is_whitespace() || c == '(').unwrap_or(after.len());
+    let name = after[..name_end].to_string();
+    if name.is_empty() {
+        return None;
+    }
+    let mut rest = after[name_end..].trim().to_string();
     let mut ako = None;
     if rest.len() >= 4 && rest[..4].eq_ignore_ascii_case("ako:") {
         let r = rest[4..].trim_start();
@@ -466,6 +470,14 @@ pub fn parse_subckt_header(card: &str) -> Option<(String, Vec<String>, Vec<(Stri
     let mut params = Vec::new();
     let mut mode = 0; // 0 pins, 1 optional, 2 params
     for t in &toks[2..] {
+        // SIMetrix / Micro-Cap `{RES=1K}` parameter groups
+        let unbr;
+        let t = if t.starts_with('{') && t.ends_with('}') && t.contains('=') && t[1..t.len() - 1].split_once('=').map(|(k, _)| !k.contains(['{', '('])).unwrap_or(false) {
+            unbr = t[1..t.len() - 1].to_string();
+            &unbr
+        } else {
+            t
+        };
         let lower = t.to_ascii_lowercase();
         if lower == "params:" || lower == "param:" {
             mode = 2;
@@ -618,6 +630,11 @@ impl Library {
                         Diag::new(Severity::Info, "E_ENCRYPTED", format!("Encrypted block ({marker}) outside any .subckt in {display}."), &display, line).construct(&marker),
                     );
                 }
+                continue;
+            }
+            let c0 = t.chars().next().unwrap_or(' ');
+            if !(c0.is_ascii_alphabetic() || c0 == '.' || c0 == '_') {
+                self.diags.push(Diag::new(Severity::Warning, "E_PARSE", format!("Line is not a SPICE card (starts with `{c0}`); ignored."), &display, line).construct(&t));
                 continue;
             }
             match w.as_str() {
@@ -897,6 +914,8 @@ R1 1 2 1k
         assert_eq!((n.as_str(), t.as_str()), ("M1", "VDMOS"));
         assert_eq!(p[0], Param { key: "pchan".into(), value: None });
         assert_eq!(p[2].value.as_deref(), Some("-2.5"));
+        let (n, t, _, p) = parse_model_card(".MODEL  PMBFJ110   NJF VTO = -2.7 BETA = 1m").unwrap();
+        assert_eq!((n.as_str(), t.as_str(), p.len()), ("PMBFJ110", "NJF", 2));
         let (_, t, _, p) = parse_model_card(".model Z D IS=1n N=2").unwrap();
         assert_eq!(t, "D");
         assert_eq!(p.len(), 2);
