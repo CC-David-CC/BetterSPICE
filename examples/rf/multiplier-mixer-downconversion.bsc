@@ -1,0 +1,47 @@
+{
+  "bsc": 1,
+  "name": "Mixer: multiplier down-conversion (110 kHz RF with 100 kHz LO)",
+  "category": "RF",
+  "description": "An analog multiplier forms the product of the RF input (110 kHz) and the local oscillator (100 kHz), producing the difference frequency (10 kHz) and the sum (210 kHz). The RC low-pass after it (corner 16 kHz) passes the 10 kHz intermediate frequency and attenuates the sum by about 22 dB.",
+  "sim": {"dt":1e-7,"speed":0.0001,"vRange":1.2,"simulate":{"stop":0.001,"maxStep":2e-7}},
+  "parts": [
+    {"id":"VP","type":"vdc","pins":[[8,0],[8,4]],"p":{"v":15}},
+    {"id":"GND1","type":"gnd","pins":[[8,4]]},
+    {"id":"VN","type":"vdc","pins":[[8,19],[8,23]],"p":{"v":15}},
+    {"id":"GND2","type":"gnd","pins":[[8,19]]},
+    {"id":"VR","type":"vsin","pins":[[8,42],[8,46]],"p":{"amp":1,"freq":110000}},
+    {"id":"GND3","type":"gnd","pins":[[8,46]]},
+    {"id":"VL","type":"vsin","pins":[[22,42],[22,46]],"p":{"amp":10,"freq":100000}},
+    {"id":"GND4","type":"gnd","pins":[[22,46]]},
+    {"id":"U1","type":"mult","pins":[[40,16],[40,18],[40,20],[40,22],[46,18],[46,20],[43,12],[43,26]],"p":{"scale":10}},
+    {"id":"GND5","type":"gnd","pins":[[40,18]]},
+    {"id":"GND6","type":"gnd","pins":[[40,22]]},
+    {"id":"GND7","type":"gnd","pins":[[46,18]]},
+    {"id":"R1","type":"res","pins":[[59,19],[63,19]],"p":{"r":1000}},
+    {"id":"C1","type":"cap","pins":[[72,33],[72,37]],"p":{"c":1e-8}},
+    {"id":"GND8","type":"gnd","pins":[[72,37]]}
+  ],
+  "wires": [
+    [8,-1,8,0], [8,23,8,24], [8,41,8,42], [22,41,22,42], [39,16,40,16], [39,20,40,20],
+    [46,20,47,20], [43,11,43,12], [43,26,43,27], [58,19,59,19], [63,19,64,19], [72,32,72,33]
+  ],
+  "labels": [
+    {"name":"VCC","at":[8,-1]},
+    {"name":"VEE","at":[8,24]},
+    {"name":"RF","at":[8,41]},
+    {"name":"LO","at":[22,41]},
+    {"name":"RF","at":[39,16]},
+    {"name":"LO","at":[39,20]},
+    {"name":"MIX","at":[47,20]},
+    {"name":"VCC","at":[43,11]},
+    {"name":"VEE","at":[43,27]},
+    {"name":"MIX","at":[58,19]},
+    {"name":"IF","at":[64,19]},
+    {"name":"IF","at":[72,32]}
+  ],
+  "probes": [
+    {"label":"V RF","kind":"v","at":[8,41]},
+    {"label":"V mixer out","kind":"v","at":[47,20]},
+    {"label":"V IF","kind":"v","at":[64,19]}
+  ]
+}

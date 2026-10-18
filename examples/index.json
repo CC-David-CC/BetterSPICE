@@ -1592,6 +1592,62 @@
     "file": "power-and-drives/stepper-uln2003.bsc"
   },
   {
+    "category": "Power and drives",
+    "family": "motors",
+    "slug": "spwm-full-bridge-inverter",
+    "name": "Sine-PWM full-bridge inverter with LC output filter",
+    "description": "Two comparators compare a 1 kHz sine (and its inverse) with a 200 kHz triangle and drive two complementary P/N MOSFET legs from 12 V. The legs' averages differ by 9.6 V peak at 1 kHz; the two 100 µH inductors and the 1 µF capacitor remove the switching, leaving a sine across the 16 Ω load that swings both polarities from a single 12 V rail.",
+    "file": "power-and-drives/spwm-full-bridge-inverter.bsc"
+  },
+  {
+    "category": "Power and drives",
+    "family": "motors",
+    "slug": "three-phase-inverter-six-step",
+    "name": "Three-phase inverter, six-step (180° conduction)",
+    "description": "Three complementary P/N MOSFET legs from 24 V are driven by 50 % square waves 120° apart (1 kHz here). The star-connected R-L load sees line-to-line voltages of 24 V in the familiar six-step pattern, and the phase currents lag the voltages by the L/R time constant.",
+    "file": "power-and-drives/three-phase-inverter-six-step.bsc"
+  },
+  {
+    "category": "Power and drives",
+    "family": "motors",
+    "slug": "push-pull-inverter-12v-to-120v",
+    "name": "Push-pull inverter: 12 V DC to a 120 V-class AC square wave",
+    "description": "Two low-side MOSFETs alternately pull the ends of a centre-tapped primary to ground at 60 Hz (47 % duty each, with a gap). The 60 Hz iron-core transformer (2 H magnetising inductance) steps the ±12 V up by about 10 to a square-ish wave across a 1 kΩ load; a modified-sine inverter works on the same principle.",
+    "file": "power-and-drives/push-pull-inverter-12v-to-120v.bsc"
+  },
+  {
+    "category": "Power and drives",
+    "family": "motors",
+    "slug": "triac-lamp-dimmer",
+    "name": "Triac phase-control lamp dimmer",
+    "description": "On each half cycle of the 120 V, 60 Hz line, C1 charges through the 100 kΩ resistor until the diac breaks over (32 V) and fires the triac, which then conducts until the current falls to zero. The lamp (144 Ω, 100 W) therefore receives only the end of each half cycle; a smaller resistor triggers earlier and the lamp is brighter.",
+    "file": "power-and-drives/triac-lamp-dimmer.bsc"
+  },
+  {
+    "category": "Power and drives",
+    "family": "motors",
+    "slug": "scr-half-wave-phase-control",
+    "name": "SCR half-wave phase control",
+    "description": "The SCR fires when the gate current (set through R1 and D1 from the line) reaches its trigger value, about 100 V into the positive half cycle, and stays on until the anode current falls to zero. The load receives the tail of each positive half cycle; lower R1 to fire earlier. The negative half cycle is blocked.",
+    "file": "power-and-drives/scr-half-wave-phase-control.bsc"
+  },
+  {
+    "category": "Power and drives",
+    "family": "motors",
+    "slug": "high-side-pmos-switch-level-shifter",
+    "name": "High-side P-MOSFET load switch driven from 3.3 V logic",
+    "description": "A 3.3 V logic signal cannot turn off a P-MOSFET whose source is at 12 V. Q1 (NPN) pulls the gate down through R2 when the input is high, switching the load on; R3 holds the gate at 12 V (off) otherwise. R1 limits the base current.",
+    "file": "power-and-drives/high-side-pmos-switch-level-shifter.bsc"
+  },
+  {
+    "category": "Power and drives",
+    "family": "motors",
+    "slug": "mosfet-gate-resistor-switching-speed",
+    "name": "Gate resistor and switching speed (Miller plateau)",
+    "description": "The same MOSFET switching a 12 Ω load from 12 V with a 10 Ω (top) and a 220 Ω (bottom) gate resistor. The gate voltage stalls on the Miller plateau while the drain falls; the large resistor stretches the transition from tens of nanoseconds to hundreds, reducing dV/dt and EMI at the price of switching loss.",
+    "file": "power-and-drives/mosfet-gate-resistor-switching-speed.bsc"
+  },
+  {
     "category": "Digital and mixed",
     "family": "logic",
     "slug": "binary-counter-leds",
@@ -2398,5 +2454,101 @@
     "name": "Active buzzer switched by a transistor",
     "description": "An active buzzer has its own oscillator: it only needs DC. A 5 V logic pin cannot supply its 30 mA, so Q1 switches it from the 12 V rail when BEEP goes high (three 100 ms beeps). D1 protects Q1 from the buzzer coil’s turn-off spike. Watch the buzzer current switch on and off with BEEP.",
     "file": "audio/active-buzzer-driver.bsc"
+  },
+  {
+    "category": "RF",
+    "family": "rf",
+    "slug": "l-match-50-to-200-ohm",
+    "name": "L-network impedance match, 50 Ω to 200 Ω at 10 MHz",
+    "description": "A series inductor (1.38 µH) and a shunt capacitor (138 pF) transform the 200 Ω load to look like 50 Ω to the source (Q = 1.73). The upper circuit connects source and load directly and delivers 1.6 V peak to the load; the matched network delivers 2 V: the load receives the maximum available power (a 25 % gain over the mismatch).",
+    "file": "rf/l-match-50-to-200-ohm.bsc"
+  },
+  {
+    "category": "RF",
+    "family": "rf",
+    "slug": "pi-and-t-attenuator-10db",
+    "name": "Pi and T resistive attenuators, 10 dB in 50 Ω",
+    "description": "The classic 10 dB pads between 50 Ω source and load: the pi pad (96 Ω, 71 Ω, 96 Ω) and the T pad (26 Ω, 35 Ω, 26 Ω). Both keep a 50 Ω match at input and output and attenuate by exactly 3.16, 1 V in giving 0.316 V out at every frequency up to where parasitics matter.",
+    "file": "rf/pi-and-t-attenuator-10db.bsc"
+  },
+  {
+    "category": "RF",
+    "family": "rf",
+    "slug": "am-modulator-multiplier-with-detector",
+    "name": "AM generation with an analog multiplier and diode detection",
+    "description": "W = X·Y/10 + Z: with the 100 kHz carrier on Y and Z and a 2 kHz, 5 V message on X, the output is the carrier × (1 + X/10), 50 % amplitude modulation. A diode, a 1 nF capacitor and a 20 kΩ resistor (τ = 20 µs, between carrier and message periods) recover the 2 kHz envelope.",
+    "file": "rf/am-modulator-multiplier-with-detector.bsc"
+  },
+  {
+    "category": "RF",
+    "family": "rf",
+    "slug": "crystal-radio-am-receiver",
+    "name": "Crystal-radio style AM receiver (tuned LC, diode detector)",
+    "description": "The \"antenna\" is a 200 kHz carrier with two 5 kHz sidebands (together an AM wave with 50 % modulation, built from three series sources). L1 = 1 mH and C1 = 586 pF (plus the 47 pF antenna capacitor) tune to 200 kHz; D1 and C2 rectify and filter the carrier away, leaving the 5 kHz audio across R2, which a coupling capacitor passes to the earphone resistance.",
+    "file": "rf/crystal-radio-am-receiver.bsc"
+  },
+  {
+    "category": "RF",
+    "family": "rf",
+    "slug": "multiplier-mixer-downconversion",
+    "name": "Mixer: multiplier down-conversion (110 kHz RF with 100 kHz LO)",
+    "description": "An analog multiplier forms the product of the RF input (110 kHz) and the local oscillator (100 kHz), producing the difference frequency (10 kHz) and the sum (210 kHz). The RC low-pass after it (corner 16 kHz) passes the 10 kHz intermediate frequency and attenuates the sum by about 22 dB.",
+    "file": "rf/multiplier-mixer-downconversion.bsc"
+  },
+  {
+    "category": "RF",
+    "family": "rf",
+    "slug": "single-diode-mixer",
+    "name": "Single-diode mixer",
+    "description": "A 1 MHz local oscillator (2 V) and a 1.1 MHz signal (0.5 V) are added and applied to a diode; its non-linearity creates the sum and difference frequencies (and harmonics). The RC low-pass on the output keeps the 100 kHz difference.",
+    "file": "rf/single-diode-mixer.bsc"
+  },
+  {
+    "category": "RF",
+    "family": "rf",
+    "slug": "tuned-if-amplifier-10p7mhz",
+    "name": "Tuned IF amplifier at 10.7 MHz",
+    "description": "A common-emitter stage with a parallel LC tank load (2.2 µH, 100 pF) resonating at 10.7 MHz: the gain peaks there and falls on both sides (the frequency-response plot shows the 1 MHz-wide band). A 10.7 MHz input of 5 mV amplitude gives about 1.3 V at the output (gain of roughly 270).",
+    "file": "rf/tuned-if-amplifier-10p7mhz.bsc"
+  },
+  {
+    "category": "RF",
+    "family": "rf",
+    "slug": "bias-tee",
+    "name": "Bias tee: combining DC and RF",
+    "description": "An RF choke (100 µH) feeds 5 V DC onto the line while a 1 nF capacitor passes the 10 MHz signal and blocks the DC from the source. The 50 Ω load sees both: 5 V DC with the 1 V RF riding on top, and neither source disturbs the other.",
+    "file": "rf/bias-tee.bsc"
+  },
+  {
+    "category": "RF",
+    "family": "rf",
+    "slug": "crystal-resonance-sweep",
+    "name": "Quartz crystal: series and parallel resonance",
+    "description": "A 10 MHz crystal (Butterworth-Van Dyke model: motional branch plus shunt capacitance) in series with 50 Ω and a 50 Ω load. The frequency response shows a very narrow pass at the series resonance and a notch just above it at the parallel resonance; the Q is tens of thousands.",
+    "file": "rf/crystal-resonance-sweep.bsc"
+  },
+  {
+    "category": "RF",
+    "family": "rf",
+    "slug": "lumped-wilkinson-power-divider",
+    "name": "Lumped-element Wilkinson power divider, 10 MHz",
+    "description": "Each λ/4 section is replaced by its pi equivalent (1.13 µH with 225 pF at both ends) and the two outputs are tied through a 100 Ω isolation resistor. The input splits equally: 0.707 of the input voltage reaches each 50 Ω port, and the isolation resistor carries no current when both ports are loaded equally.",
+    "file": "rf/lumped-wilkinson-power-divider.bsc"
+  },
+  {
+    "category": "RF",
+    "family": "rf",
+    "slug": "lumped-quarter-wave-transformer",
+    "name": "Lumped quarter-wave impedance transformer, 50 Ω to 100 Ω",
+    "description": "A λ/4 line of Z = 70.7 Ω (√(50 × 100)) matches a 100 Ω load to a 50 Ω source. Here it is replaced by its lumped pi equivalent (1.125 µH with 225 pF at each end) at 10 MHz: the voltage on the load rises to 1.41 V for a 2 V source, the matched value, instead of 1.33 V when connected directly.",
+    "file": "rf/lumped-quarter-wave-transformer.bsc"
+  },
+  {
+    "category": "RF",
+    "family": "rf",
+    "slug": "fm-vco-and-frequency-to-voltage",
+    "name": "FM generation with a VCO and diode-pump frequency demodulation",
+    "description": "A 1 kHz message (2.5 V ± 1 V) tunes a VCO block (100 kHz centre, 20 kHz per volt, so ±20 kHz deviation). A capacitor-diode pump turns every cycle into a fixed charge packet, so the filtered average voltage is proportional to the instantaneous frequency and recovers the message.",
+    "file": "rf/fm-vco-and-frequency-to-voltage.bsc"
   }
 ]

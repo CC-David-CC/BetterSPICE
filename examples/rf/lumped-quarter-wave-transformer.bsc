@@ -1,0 +1,38 @@
+{
+  "bsc": 1,
+  "name": "Lumped quarter-wave impedance transformer, 50 Ω to 100 Ω",
+  "category": "RF",
+  "description": "A λ/4 line of Z = 70.7 Ω (√(50 × 100)) matches a 100 Ω load to a 50 Ω source. Here it is replaced by its lumped pi equivalent (1.125 µH with 225 pF at each end) at 10 MHz: the voltage on the load rises to 1.41 V for a 2 V source, the matched value, instead of 1.33 V when connected directly.",
+  "sim": {"dt":2e-9,"speed":1e-7,"vRange":2.5,"simulate":{"stop":0.0000012,"maxStep":4e-9},"ac":{"source":"V1","fStart":2000000,"fStop":50000000,"ppd":20}},
+  "parts": [
+    {"id":"V1","type":"vsin","pins":[[8,17],[8,21]],"p":{"amp":2,"freq":10000000}},
+    {"id":"GND1","type":"gnd","pins":[[8,21]]},
+    {"id":"RS","type":"res","pins":[[24,8],[28,8]],"p":{"r":50}},
+    {"id":"CA","type":"cap","pins":[[40,21],[40,25]],"p":{"c":2.25e-10}},
+    {"id":"GND2","type":"gnd","pins":[[40,25]]},
+    {"id":"L1","type":"ind","pins":[[52,8],[56,8]],"p":{"l":0.000001125}},
+    {"id":"CB","type":"cap","pins":[[68,21],[68,25]],"p":{"c":2.25e-10}},
+    {"id":"GND3","type":"gnd","pins":[[68,25]]},
+    {"id":"RL","type":"res","pins":[[78,21],[78,25]],"p":{"r":100}},
+    {"id":"GND4","type":"gnd","pins":[[78,25]]}
+  ],
+  "wires": [
+    [8,16,8,17], [23,8,24,8], [28,8,29,8], [40,20,40,21], [51,8,52,8], [56,8,57,8],
+    [68,20,68,21], [78,20,78,21]
+  ],
+  "labels": [
+    {"name":"SRC","at":[8,16]},
+    {"name":"SRC","at":[23,8]},
+    {"name":"IN","at":[29,8]},
+    {"name":"IN","at":[40,20]},
+    {"name":"IN","at":[51,8]},
+    {"name":"OUT","at":[57,8]},
+    {"name":"OUT","at":[68,20]},
+    {"name":"OUT","at":[78,20]}
+  ],
+  "probes": [
+    {"label":"V source","kind":"v","at":[8,16]},
+    {"label":"V in","kind":"v","at":[29,8]},
+    {"label":"V load","kind":"v","at":[57,8]}
+  ]
+}

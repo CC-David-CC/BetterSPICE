@@ -1,0 +1,52 @@
+{
+  "bsc": 1,
+  "name": "Lumped-element Wilkinson power divider, 10 MHz",
+  "category": "RF",
+  "description": "Each λ/4 section is replaced by its pi equivalent (1.13 µH with 225 pF at both ends) and the two outputs are tied through a 100 Ω isolation resistor. The input splits equally: 0.707 of the input voltage reaches each 50 Ω port, and the isolation resistor carries no current when both ports are loaded equally.",
+  "sim": {"dt":2e-9,"speed":1e-7,"vRange":1.2,"simulate":{"stop":0.0000012,"maxStep":4e-9},"ac":{"source":"V1","fStart":1000000,"fStop":50000000,"ppd":20}},
+  "parts": [
+    {"id":"V1","type":"vsin","pins":[[8,26],[8,30]],"p":{"amp":2,"freq":10000000}},
+    {"id":"GND1","type":"gnd","pins":[[8,30]]},
+    {"id":"RS","type":"res","pins":[[24,19],[28,19]],"p":{"r":50}},
+    {"id":"CI1","type":"cap","pins":[[39,34],[39,38]],"p":{"c":4.5e-10}},
+    {"id":"GND2","type":"gnd","pins":[[39,38]]},
+    {"id":"LA","type":"ind","pins":[[54,5],[58,5]],"p":{"l":0.000001125}},
+    {"id":"LB","type":"ind","pins":[[54,33],[58,33]],"p":{"l":0.000001125}},
+    {"id":"CA","type":"cap","pins":[[71,17],[71,21]],"p":{"c":2.25e-10}},
+    {"id":"GND3","type":"gnd","pins":[[71,21]]},
+    {"id":"CB","type":"cap","pins":[[71,48],[71,52]],"p":{"c":2.25e-10}},
+    {"id":"GND4","type":"gnd","pins":[[71,52]]},
+    {"id":"RI","type":"res","pins":[[81,17],[81,21]],"p":{"r":100}},
+    {"id":"R1","type":"res","pins":[[92,3],[92,7]],"p":{"r":50}},
+    {"id":"GND5","type":"gnd","pins":[[92,7]]},
+    {"id":"R2","type":"res","pins":[[92,31],[92,35]],"p":{"r":50}},
+    {"id":"GND6","type":"gnd","pins":[[92,35]]}
+  ],
+  "wires": [
+    [8,25,8,26], [23,19,24,19], [28,19,29,19], [39,33,39,34], [53,5,54,5], [58,5,59,5],
+    [53,33,54,33], [58,33,59,33], [71,16,71,17], [71,47,71,48], [81,16,81,17], [81,21,81,22],
+    [92,2,92,3], [92,30,92,31]
+  ],
+  "labels": [
+    {"name":"SRC","at":[8,25]},
+    {"name":"SRC","at":[23,19]},
+    {"name":"IN","at":[29,19]},
+    {"name":"IN","at":[39,33]},
+    {"name":"IN","at":[53,5]},
+    {"name":"O1","at":[59,5]},
+    {"name":"IN","at":[53,33]},
+    {"name":"O2","at":[59,33]},
+    {"name":"O1","at":[71,16]},
+    {"name":"O2","at":[71,47]},
+    {"name":"O1","at":[81,16]},
+    {"name":"O2","at":[81,22]},
+    {"name":"O1","at":[92,2]},
+    {"name":"O2","at":[92,30]}
+  ],
+  "probes": [
+    {"label":"V source","kind":"v","at":[8,25]},
+    {"label":"V in","kind":"v","at":[29,19]},
+    {"label":"V port 1","kind":"v","at":[59,5]},
+    {"label":"V port 2","kind":"v","at":[59,33]}
+  ]
+}

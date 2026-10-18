@@ -1,0 +1,40 @@
+{
+  "bsc": 1,
+  "name": "Triac phase-control lamp dimmer",
+  "category": "Power and drives",
+  "description": "On each half cycle of the 120 V, 60 Hz line, C1 charges through the 100 kΩ resistor until the diac breaks over (32 V) and fires the triac, which then conducts until the current falls to zero. The lamp (144 Ω, 100 W) therefore receives only the end of each half cycle; a smaller resistor triggers earlier and the lamp is brighter.",
+  "sim": {"dt":0.00002,"speed":0.008,"vRange":190,"simulate":{"stop":0.1,"maxStep":0.00004}},
+  "parts": [
+    {"id":"V1","type":"vsin","pins":[[8,13],[8,17]],"p":{"amp":170,"freq":60}},
+    {"id":"GND1","type":"gnd","pins":[[8,17]]},
+    {"id":"Q1","type":"triac","pins":[[46,12],[42,12],[45,14]],"p":{"igt":0.005,"ih":0.015}},
+    {"id":"RV","type":"res","pins":[[28,-13],[32,-13]],"p":{"r":100000}},
+    {"id":"C1","type":"cap","pins":[[45,-13],[49,-13]],"p":{"c":1e-7}},
+    {"id":"D1","type":"diac","pins":[[59,29],[63,29]]},
+    {"id":"RLAMP","type":"res","pins":[[78,20],[78,24]],"p":{"r":144}},
+    {"id":"GND2","type":"gnd","pins":[[78,24]]}
+  ],
+  "wires": [
+    [8,12,8,13], [46,12,47,12], [41,12,42,12], [45,14,45,15], [27,-13,28,-13], [32,-13,33,-13],
+    [44,-13,45,-13], [49,-13,50,-13], [58,29,59,29], [63,29,64,29], [78,19,78,20]
+  ],
+  "labels": [
+    {"name":"LINE","at":[8,12]},
+    {"name":"LD","at":[47,12]},
+    {"name":"LINE","at":[41,12]},
+    {"name":"G","at":[45,15]},
+    {"name":"LINE","at":[27,-13]},
+    {"name":"NT","at":[33,-13]},
+    {"name":"NT","at":[44,-13]},
+    {"name":"LD","at":[50,-13]},
+    {"name":"NT","at":[58,29]},
+    {"name":"G","at":[64,29]},
+    {"name":"LD","at":[78,19]}
+  ],
+  "probes": [
+    {"label":"V line","kind":"v","at":[8,12]},
+    {"label":"V lamp","kind":"v","at":[47,12]},
+    {"label":"V cap","kind":"v","at":[33,-13]},
+    {"label":"I lamp","kind":"i","part":"RLAMP"}
+  ]
+}

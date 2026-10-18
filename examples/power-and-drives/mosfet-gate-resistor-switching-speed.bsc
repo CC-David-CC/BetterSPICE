@@ -1,0 +1,51 @@
+{
+  "bsc": 1,
+  "name": "Gate resistor and switching speed (Miller plateau)",
+  "category": "Power and drives",
+  "description": "The same MOSFET switching a 12 Ω load from 12 V with a 10 Ω (top) and a 220 Ω (bottom) gate resistor. The gate voltage stalls on the Miller plateau while the drain falls; the large resistor stretches the transition from tens of nanoseconds to hundreds, reducing dV/dt and EMI at the price of switching loss.",
+  "sim": {"dt":1e-9,"speed":2e-7,"vRange":14,"simulate":{"stop":0.0000012,"maxStep":2e-9}},
+  "parts": [
+    {"id":"V1","type":"vdc","pins":[[8,23],[8,27]],"p":{"v":12}},
+    {"id":"GND1","type":"gnd","pins":[[8,27]]},
+    {"id":"VGA","type":"vpulse","pins":[[22,6],[22,10]],"p":{"v1":0,"v2":10,"delay":1e-7,"width":5e-7,"period":0.000002,"rise":2e-9,"fall":2e-9}},
+    {"id":"GND2","type":"gnd","pins":[[22,10]]},
+    {"id":"RGA","type":"res","pins":[[37,0],[41,0]],"p":{"r":10}},
+    {"id":"MA","type":"nmos","variant":"power","pins":[[58,10],[55,12],[58,14]],"p":{"vto":3,"kp":8,"lambda":0.01,"cgs":1.5e-9,"cgd":3e-10,"bodyDiode":1}},
+    {"id":"GND3","type":"gnd","pins":[[58,14]]},
+    {"id":"RLA","type":"res","pins":[[70,-5],[70,-1]],"p":{"r":12}},
+    {"id":"VGB","type":"vpulse","pins":[[22,40],[22,44]],"p":{"v1":0,"v2":10,"delay":1e-7,"width":5e-7,"period":0.000002,"rise":2e-9,"fall":2e-9}},
+    {"id":"GND4","type":"gnd","pins":[[22,44]]},
+    {"id":"RGB","type":"res","pins":[[37,33],[41,33]],"p":{"r":220}},
+    {"id":"MB","type":"nmos","variant":"power","pins":[[58,44],[55,46],[58,48]],"p":{"vto":3,"kp":8,"lambda":0.01,"cgs":1.5e-9,"cgd":3e-10,"bodyDiode":1}},
+    {"id":"GND5","type":"gnd","pins":[[58,48]]},
+    {"id":"RLB","type":"res","pins":[[70,28],[70,32]],"p":{"r":12}}
+  ],
+  "wires": [
+    [8,22,8,23], [22,5,22,6], [36,0,37,0], [41,0,42,0], [58,9,58,10], [54,12,55,12],
+    [70,-6,70,-5], [70,-1,70,0], [22,39,22,40], [36,33,37,33], [41,33,42,33], [58,43,58,44],
+    [54,46,55,46], [70,27,70,28], [70,32,70,33]
+  ],
+  "labels": [
+    {"name":"VCC","at":[8,22]},
+    {"name":"DA","at":[22,5]},
+    {"name":"DA","at":[36,0]},
+    {"name":"GA","at":[42,0]},
+    {"name":"XA","at":[58,9]},
+    {"name":"GA","at":[54,12]},
+    {"name":"VCC","at":[70,-6]},
+    {"name":"XA","at":[70,0]},
+    {"name":"DB","at":[22,39]},
+    {"name":"DB","at":[36,33]},
+    {"name":"GB","at":[42,33]},
+    {"name":"XB","at":[58,43]},
+    {"name":"GB","at":[54,46]},
+    {"name":"VCC","at":[70,27]},
+    {"name":"XB","at":[70,33]}
+  ],
+  "probes": [
+    {"label":"V gate Rg=10","kind":"v","at":[42,0]},
+    {"label":"V drain Rg=10","kind":"v","at":[58,9]},
+    {"label":"V gate Rg=220","kind":"v","at":[42,33]},
+    {"label":"V drain Rg=220","kind":"v","at":[58,43]}
+  ]
+}

@@ -1,0 +1,42 @@
+{
+  "bsc": 1,
+  "name": "FM generation with a VCO and diode-pump frequency demodulation",
+  "category": "RF",
+  "description": "A 1 kHz message (2.5 V ± 1 V) tunes a VCO block (100 kHz centre, 20 kHz per volt, so ±20 kHz deviation). A capacitor-diode pump turns every cycle into a fixed charge packet, so the filtered average voltage is proportional to the instantaneous frequency and recovers the message.",
+  "sim": {"dt":5e-8,"speed":0.0003,"vRange":6,"simulate":{"stop":0.003,"maxStep":1e-7}},
+  "parts": [
+    {"id":"V1","type":"vsin","pins":[[8,20],[8,24]],"p":{"amp":1,"freq":1000,"offset":2.5}},
+    {"id":"GND1","type":"gnd","pins":[[8,24]]},
+    {"id":"X1","type":"vco","pins":[[36,19],[44,19],[40,22]],"p":{"f0":50000,"kvco":20000,"vhi":5,"tr":1e-8}},
+    {"id":"GND2","type":"gnd","pins":[[40,22]]},
+    {"id":"C1","type":"cap","pins":[[61,8],[65,8]],"p":{"c":1e-10}},
+    {"id":"D1","type":"diode","pins":[[71,24],[71,28]],"p":{"is":2.52e-9,"n":1.752,"rs":0.568,"bv":100,"cj0":4e-12}},
+    {"id":"GND3","type":"gnd","pins":[[71,24]]},
+    {"id":"D2","type":"diode","pins":[[77,8],[81,8]],"p":{"is":2.52e-9,"n":1.752,"rs":0.568,"bv":100,"cj0":4e-12}},
+    {"id":"C2","type":"cap","pins":[[91,24],[91,28]],"p":{"c":1e-8}},
+    {"id":"GND4","type":"gnd","pins":[[91,28]]},
+    {"id":"R2","type":"res","pins":[[100,24],[100,28]],"p":{"r":22000}},
+    {"id":"GND5","type":"gnd","pins":[[100,28]]}
+  ],
+  "wires": [
+    [8,19,8,20], [35,19,36,19], [44,19,45,19], [60,8,61,8], [65,8,66,8], [71,28,71,29],
+    [76,8,77,8], [81,8,82,8], [91,23,91,24], [100,23,100,24]
+  ],
+  "labels": [
+    {"name":"MSG","at":[8,19]},
+    {"name":"MSG","at":[35,19]},
+    {"name":"FM","at":[45,19]},
+    {"name":"FM","at":[60,8]},
+    {"name":"P","at":[66,8]},
+    {"name":"P","at":[71,29]},
+    {"name":"P","at":[76,8]},
+    {"name":"AV","at":[82,8]},
+    {"name":"AV","at":[91,23]},
+    {"name":"AV","at":[100,23]}
+  ],
+  "probes": [
+    {"label":"V message","kind":"v","at":[8,19]},
+    {"label":"V FM","kind":"v","at":[45,19]},
+    {"label":"V demod","kind":"v","at":[82,8]}
+  ]
+}
