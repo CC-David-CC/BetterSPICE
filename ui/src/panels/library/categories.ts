@@ -1,0 +1,83 @@
+// Library categories and symbol variants (types / variants from docs/DEVICES.md).
+export interface Variant { label: string; sym: string; type: string; variant?: string }
+export interface Category {
+  id: string; label: string; sym: string; note?: string; summary?: string;
+  /** model catalog categories that belong here */
+  modelCats: string[];
+  variants: Variant[];
+  /** sub-headings for model rows keyed by model `sub` field */
+  modelHeading?: string;
+}
+
+export const CATEGORIES: Category[] = [
+  { id: 'power', label: 'Power blocks', sym: 'blk_ldo', summary: 'fast behavioural', modelCats: [],
+    note: 'Averaged models with switching ripple, dropout, PSRR, efficiency and load transients. Fast enough for the live view.',
+    variants: [
+      { label: 'LDO', sym: 'blk_ldo', type: 'reg', variant: 'ldo' }, { label: 'Buck module', sym: 'blk_buck', type: 'reg', variant: 'buck' },
+      { label: 'Boost module', sym: 'blk_boost', type: 'reg', variant: 'boost' }, { label: 'Buck-boost', sym: 'blk_bb', type: 'reg', variant: 'buckboost' },
+      { label: 'Charge pump', sym: 'blk_qp', type: 'reg', variant: 'chargepump' }, { label: 'Isolated DC/DC', sym: 'blk_iso', type: 'reg', variant: 'iso' },
+    ] },
+  { id: 'passives', label: 'Passives', sym: 'res', summary: 'R C L, fuses', modelCats: ['passive', 'capacitor', 'inductor', 'resistor'],
+    variants: [
+      { label: 'Resistor', sym: 'res', type: 'res' }, { label: 'Capacitor', sym: 'cap', type: 'cap' }, { label: 'Electrolytic', sym: 'capPol', type: 'cap', variant: 'polarized' },
+      { label: 'Inductor', sym: 'ind', type: 'ind' }, { label: 'Potentiometer', sym: 'pot', type: 'pot' }, { label: 'Fuse', sym: 'fuse', type: 'fuse' },
+    ] },
+  { id: 'sources', label: 'Sources', sym: 'vac', modelCats: ['source', 'battery'],
+    variants: [
+      { label: 'DC voltage', sym: 'vdc', type: 'vdc' }, { label: 'Sine', sym: 'vac', type: 'vsin' }, { label: 'Pulse / PWM', sym: 'vpulse', type: 'vpulse' },
+      { label: 'Piecewise linear', sym: 'vpwl', type: 'vpwl' }, { label: 'DC current', sym: 'idc', type: 'idc' }, { label: 'Battery', sym: 'battery', type: 'battery' },
+      { label: 'VCVS (E)', sym: 'vcvs', type: 'vcvs' }, { label: 'VCCS (G)', sym: 'vccs', type: 'vccs' }, { label: 'Ground', sym: 'gnd', type: 'gnd' },
+    ] },
+  { id: 'diodes', label: 'Diodes', sym: 'diode', modelCats: ['diode', 'zener', 'schottky', 'led', 'tvs'],
+    variants: [
+      { label: 'Rectifier', sym: 'diode', type: 'diode', variant: 'rectifier' }, { label: 'Schottky', sym: 'schottky', type: 'diode', variant: 'schottky' },
+      { label: 'Zener', sym: 'zener', type: 'diode', variant: 'zener' }, { label: 'LED', sym: 'led', type: 'led' },
+      { label: 'TVS', sym: 'tvs', type: 'diode', variant: 'tvs' }, { label: 'Varactor', sym: 'varactor', type: 'diode', variant: 'varactor' },
+    ] },
+  { id: 'bjt', label: 'BJTs', sym: 'npn', modelCats: ['bjt', 'npn', 'pnp'],
+    variants: [
+      { label: 'NPN', sym: 'npn', type: 'npn' }, { label: 'PNP', sym: 'pnp', type: 'pnp' }, { label: 'Darlington', sym: 'darl', type: 'npn', variant: 'darlington' },
+    ] },
+  { id: 'mosfet', label: 'MOSFETs', sym: 'nmos', modelCats: ['mosfet', 'nmos', 'pmos'], modelHeading: 'Models',
+    variants: [
+      { label: 'N-ch enh.', sym: 'nmos', type: 'nmos', variant: 'enh' }, { label: 'P-ch enh.', sym: 'pmos', type: 'pmos', variant: 'enh' },
+      { label: 'N-ch depl.', sym: 'ndep', type: 'nmos', variant: 'dep' }, { label: 'N-ch 4-pin', sym: 'nmos4', type: 'nmos', variant: '4pin' },
+      { label: 'Power N + diode', sym: 'npwr', type: 'nmos', variant: 'power' }, { label: 'Power P + diode', sym: 'ppwr', type: 'pmos', variant: 'power' },
+    ] },
+  { id: 'jfet', label: 'JFETs / IGBTs', sym: 'njf', modelCats: ['jfet', 'igbt', 'njf', 'pjf'],
+    variants: [
+      { label: 'N-JFET', sym: 'njf', type: 'njf' }, { label: 'P-JFET', sym: 'pjf', type: 'pjf' }, { label: 'IGBT', sym: 'igbt', type: 'igbt' },
+    ] },
+  { id: 'opamp', label: 'Op-amps & comparators', sym: 'op3', modelCats: ['opamp', 'comparator'],
+    variants: [
+      { label: 'Ideal, 3 pin', sym: 'op3', type: 'opamp', variant: '3pin' }, { label: 'Supplies, 5 pin', sym: 'op5', type: 'opamp', variant: '5pin' },
+      { label: 'Offset null, 8 pin', sym: 'op8', type: 'opamp', variant: '8pin' }, { label: 'With shutdown', sym: 'opsd', type: 'opamp', variant: 'sd' },
+      { label: 'Comparator', sym: 'comp', type: 'comparator' }, { label: 'Fully diff.', sym: 'opfd', type: 'opamp', variant: 'fd' },
+    ] },
+  { id: 'regs', label: 'Regulators & references', sym: 'reg', modelCats: ['regulator', 'reference', 'ldo', 'switcher'],
+    variants: [
+      { label: 'Regulator IC', sym: 'reg', type: 'reg', variant: 'ldo' }, { label: 'Reference', sym: 'vref', type: 'vref' },
+      { label: 'Shunt (TL431)', sym: 'shunt', type: 'vref', variant: 'shunt' },
+    ] },
+  { id: 'logic', label: 'Timers & logic', sym: 'timer', modelCats: ['timer', 'logic'],
+    variants: [
+      { label: '555 timer', sym: 'timer', type: 'timer555' }, { label: 'NOT', sym: 'not', type: 'not' }, { label: 'AND', sym: 'and', type: 'and' },
+      { label: 'NAND', sym: 'nand', type: 'nand' }, { label: 'OR', sym: 'or', type: 'or' }, { label: 'NOR', sym: 'nor', type: 'nor' },
+      { label: 'XOR', sym: 'xor', type: 'xor' }, { label: 'D flip-flop', sym: 'dff', type: 'dff' }, { label: '4-bit counter', sym: 'counter', type: 'counter4' },
+    ] },
+  { id: 'switches', label: 'Switches & relays', sym: 'sw', modelCats: ['switch', 'relay'],
+    variants: [
+      { label: 'Switch', sym: 'sw', type: 'switch' }, { label: 'Voltage switch', sym: 'vsw', type: 'vswitch' },
+      { label: 'Push button', sym: 'pushbtn', type: 'switch', variant: 'push' }, { label: 'Relay', sym: 'relay', type: 'vswitch', variant: 'relay' },
+    ] },
+  { id: 'xfmr', label: 'Transformers', sym: 'xfmr', modelCats: ['transformer'],
+    variants: [
+      { label: 'Transformer', sym: 'xfmr', type: 'xfmr' }, { label: 'Centre tap', sym: 'xfmrCt', type: 'xfmr', variant: 'ct' },
+      { label: 'Coupled L', sym: 'ind', type: 'xfmr', variant: 'coupled' },
+    ] },
+  { id: 'probes', label: 'Probes', sym: 'probeV', modelCats: [],
+    variants: [
+      { label: 'Voltage', sym: 'probeV', type: 'probe', variant: 'v' }, { label: 'Current', sym: 'probeI', type: 'probe', variant: 'i' },
+      { label: 'Differential', sym: 'probeVd', type: 'probe', variant: 'vd' }, { label: 'Net label', sym: 'label', type: 'label' },
+    ] },
+];
