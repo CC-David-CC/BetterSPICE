@@ -90,6 +90,7 @@ export class LiveCore {
         this.post({ t: 'loaded', id: m.id, info: this.info(), diags, engineDiags, ms: performance.now() - t0 }, []);
         this.record();
         this.postFrame(true, m.id);
+        this.kick();
         return;
       }
       case 'edit': {
@@ -100,6 +101,7 @@ export class LiveCore {
         else this.post({ t: 'edited', id: m.id, info: this.info(), diags: r.diags, stepDiags: r.stepDiags, ms: performance.now() - t0 }, []);
         this.record();
         this.postFrame(true, m.id);
+        this.kick();
         return;
       }
       case 'params': {
