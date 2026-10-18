@@ -1,0 +1,110 @@
+{
+  "bspart": "1.0",
+  "kind": "transistor.npn",
+  "identity": {
+    "mpn": "2N3904",
+    "manufacturer": "onsemi",
+    "description": "General-purpose NPN, 40 V, 200 mA",
+    "aliases": ["2N3904BU", "MMBT3904"]
+  },
+  "package": {
+    "name": "TO-92",
+    "mounting": "tht",
+    "pins": [
+      {
+        "number": "1",
+        "name": "E",
+        "function": "e"
+      },
+      {
+        "number": "2",
+        "name": "B",
+        "function": "b"
+      },
+      {
+        "number": "3",
+        "name": "C",
+        "function": "c"
+      }
+    ],
+    "fields": {
+      "pin_count": { "typ": 3, "unit": "" }
+    }
+  },
+  "electrical": {
+    "hfe": {
+      "min": 100,
+      "max": 300,
+      "unit": "",
+      "conditions": {
+        "ic": 0.01,
+        "vce": 1.0
+      },
+      "source": { "table": "ON Characteristics", "row": "DC Current Gain" }
+    },
+    "vceo": { "max": 40, "unit": "V" },
+    "ic_max": { "max": 0.2, "unit": "A" },
+    "vce_sat": {
+      "max": 0.2,
+      "unit": "V",
+      "conditions": {
+        "ic": 0.01,
+        "ib": 0.001
+      }
+    },
+    "vbe": {
+      "min": 0.65,
+      "max": 0.85,
+      "unit": "V",
+      "conditions": {
+        "ic": 0.01,
+        "vce": 1.0
+      },
+      "note": "V_BE(sat) at I_B = 1 mA"
+    },
+    "ft": { "min": 300000000.0, "unit": "Hz" },
+    "cob": { "max": 4e-12, "unit": "F" },
+    "cib": { "max": 8e-12, "unit": "F" },
+    "vaf": { "typ": 74, "unit": "V", "unverified": true, "note": "common SPICE model value" },
+    "t_on": { "max": 7e-08, "unit": "s" },
+    "t_off": { "max": 2.5e-07, "unit": "s" }
+  },
+  "thermal": {
+    "theta_ja": { "typ": 200, "unit": "C/W" },
+    "theta_jc": { "typ": 83.3, "unit": "C/W" },
+    "tj_max": { "max": 150, "unit": "C" },
+    "pd_max": {
+      "max": 0.625,
+      "unit": "W",
+      "conditions": {
+        "ta": 25
+      }
+    }
+  },
+  "model": {
+    "live": {
+      "device": "npn",
+      "p": {
+        "is": 6.734e-15,
+        "bf": 200,
+        "br": 0.7371,
+        "vaf": 74,
+        "cje": 4.5e-12,
+        "cjc": 3.6e-12
+      },
+      "pins": {
+        "c": "3",
+        "b": "2",
+        "e": "1"
+      }
+    }
+  },
+  "provenance": {
+    "author": "BetterSPICE AG5 (from published datasheet values)",
+    "created": "2026-10-18T06:00:00Z",
+    "tool": "parts/library/_src/build_library.py",
+    "datasheet": {
+      "url": "https://www.onsemi.com/pdf/datasheet/2n3903-d.pdf"
+    }
+  }
+}

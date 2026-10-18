@@ -1,0 +1,358 @@
+// JsEngine: TypeScript live engine (port and extension of the design mockup Sim).
+// Dense MNA, backward Euler, Newton with junction limiting, step halving, exact diagnostics.
+import type { AdvanceReport, BscDoc, Diag, Frame, LiveEngine, Pt } from '../types';
+import { pkey } from '../types';
+import { buildTopology, describeNet, type Topology } from '../topology';
+import { DEVICES, VSRC_TYPES, ISRC_TYPES, dcGroups, type Ctx, type Dev } from './devices';
+import { Lu } from './solver';
+
+const GMIN = 1e-9;
+const MAX_ITER = 60;
+
+function diag(code: string, message: string, fix: string, parts: string[] = [], at: Pt[] = [], severity: 'error' | 'warning' = 'error', time: number | null = null): Diag {
+  return { severity, code, message, fix, parts, at, time, source: 'js' };
+}
+
+export class JsEngine implements LiveEngine {
+  readonly name = 'js';
+  private doc!: BscDoc;
+  private topo!: Topology;
+  private devs: Dev[] = [];
+  private devOfPart: (Dev | null)[] = [];
+  private N = 1;
+  private S = 0;
+  private Alin = new Float64Array(0);
+  private A = new Float64Array(0);
+  private z = new Float64Array(0);
+  private x = new Float64Array(0);
+  private xPrev = new Float64Array(0);
+  private lu = new Lu();
+  private linDirty = true;
+  private factorValid = false;
+  private hasPerStep = false;
+  private hasNL = false;
+  private hasIter = false;
+  private t = 0;
+  private _dt = 20e-6;
+  private ok = false;
+  private v = new Float64Array(1);
+  private pinZero: number[][] = [];
+  iters = 0;
+
+  load(doc: BscDoc): Diag[] {
+    this.t = 0;
+    return this.build(doc, null);
+  }
+
+  edit(doc: BscDoc): Diag[] {
+    // keep node voltages by grid point and device state by part id
+    const pointV = new Map<string, number>();
+    if (this.topo) for (const [k, n] of this.topo.netOf) pointV.set(k, n < this.N ? this.v[n] : 0);
+    const state = new Map<string, any>();
+    for (const d of this.devs) state.set(d.id + '|' + d.part.type, d.save());
+    return this.build(doc, { pointV, state });
+  }
+
+  dt() { return this._dt; }
+  runnable() { return this.ok; }
+
+  private build(doc: BscDoc, prev: { pointV: Map<string, number>; state: Map<string, any> } | null): Diag[] {
+    this.doc = doc;
+    this._dt = doc.sim && doc.sim.dt && doc.sim.dt > 0 ? doc.sim.dt : 20e-6;
+    const topo = this.topo = buildTopology(doc);
+    const diags: Diag[] = [];
+    const parts = doc.parts;
+
+    // devices
+    this.devs = [];
+    this.devOfPart = [];
+    let N = topo.nNets;
+    const unsupported = new Map<string, string[]>();
+    parts.forEach((p, i) => {
+      const C = DEVICES[p.type];
+      if (!C) {
+        this.devOfPart.push(null);
+        if (p.type !== 'gnd') { const l = unsupported.get(p.type) || []; l.push(p.id); unsupported.set(p.type, l); }
+        return;
+      }
+      const d = new C(p, topo.pinNets[i]);
+      const errs = d.init();
+      for (const e of errs) diags.push(diag('E_PARAM', e, `Set a valid value for ${p.id} in the inspector.`, [p.id], p.pins.slice(0, 1)));
+      this.devs.push(d);
+      this.devOfPart.push(d);
+    });
+    for (const [type, ids] of unsupported) {
+      diags.push(diag('E_MODEL', `The JS live engine has no model for type "${type}" (${ids.join(', ')}); ${ids.length > 1 ? 'they are' : 'it is'} left open.`,
+        'Use the WASM engine or Simulate for this part type.', ids, [], 'warning'));
+    }
+    // internal nodes then branch rows
+    for (const d of this.devs) { d.internal = []; for (let k = 0; k < d.nInternal; k++) d.internal.push(N++); }
+    this.N = N;
+    let br = N - 1;
+    for (const d of this.devs) { if (d.nBranch) { d.br = br; br += d.nBranch; } }
+    this.S = br;
+
+    this.precheck(diags);
+
+    const S = this.S;
+    this.Alin = new Float64Array(S * S);
+    this.A = new Float64Array(S * S);
+    this.z = new Float64Array(S);
+    this.x = new Float64Array(S);
+    this.xPrev = new Float64Array(S);
+    this.v = new Float64Array(N);
+    this.hasPerStep = this.devs.some(d => d.perStep);
+    this.hasNL = this.devs.some(d => d.nl);
+    this.hasIter = this.devs.some(d => d.iter || d.nl);
+    this.linDirty = true;
+    this.factorValid = false;
+    this.pinZero = parts.map(p => p.pins.map(() => 0));
+
+    if (prev) {
+      for (const [k, n] of topo.netOf) { const pv = prev.pointV.get(k); if (pv !== undefined && n > 0) this.x[n - 1] = pv; }
+      for (const d of this.devs) { const s = prev.state.get(d.id + '|' + d.part.type); if (s !== undefined) d.restore(s); }
+      for (let i = 1; i < N; i++) this.v[i] = this.x[i - 1];
+    }
+    this.ok = !diags.some(d => d.severity === 'error');
+    return diags;
+  }
+
+  private precheck(diags: Diag[]) {
+    const { doc, topo } = this;
+    const parts = doc.parts;
+    const nonGnd = parts.filter(p => p.type !== 'gnd');
+    if (nonGnd.length && !topo.hasGround) {
+      diags.push(diag('E_NO_GROUND', 'The circuit has no ground part, so no voltage has a reference.', 'Place a ground (G) on the negative side of the main supply.'));
+    }
+    // unconnected pins (grouped per part)
+    const open = new Map<string, { pins: number[]; at: Pt[] }>();
+    for (const o of topo.openPins) {
+      const e = open.get(o.part) || { pins: [], at: [] };
+      e.pins.push(o.pin + 1); e.at.push(o.at); open.set(o.part, e);
+    }
+    for (const [id, e] of open) {
+      diags.push(diag('E_UNCONNECTED_PIN', `${id} pin${e.pins.length > 1 ? 's' : ''} ${e.pins.join(', ')} touch${e.pins.length > 1 ? '' : 'es'} nothing.`,
+        `Draw a wire from ${id} pin ${e.pins[0]} to the circuit, or delete ${id}.`, [id], e.at, 'warning'));
+    }
+    // voltage source short / loop (sources and inductors)
+    const par = new Map<number, number>();
+    const f = (a: number): number => { while ((par.get(a) ?? a) !== a) a = par.get(a)!; return a; };
+    const loopMembers: string[] = [];
+    parts.forEach((p, i) => {
+      const isV = VSRC_TYPES.has(p.type), isL = p.type === 'ind' || p.type === 'battery';
+      if (!isV && !isL) return;
+      const [a, b] = topo.pinNets[i];
+      if (a === undefined || b === undefined) return;
+      if (a === b && isV) {
+        diags.push(diag('E_VSRC_SHORT', `${p.id} has both pins on the same net (${describeNet(topo, a)}), so its voltage is shorted.`,
+          `Move one end of ${p.id} or remove the wire that shorts it.`, [p.id], p.pins.slice(0, 2)));
+        return;
+      }
+      const ra = f(a), rb = f(b);
+      loopMembers.push(p.id);
+      if (ra === rb) {
+        const others = loopMembers.filter(x => x !== p.id);
+        diags.push(diag('E_VSRC_LOOP', `${p.id} closes a loop made only of voltage sources and inductors (with ${others.slice(0, 4).join(', ') || 'itself'}).`,
+          `Add a small series resistance (e.g. 10 mΩ) in the loop, or remove ${p.id}.`, [p.id, ...others.slice(0, 4)], p.pins.slice(0, 2)));
+      } else par.set(ra, rb);
+    });
+    // floating nets: union over DC-conducting pin groups
+    const fp = new Map<number, number>();
+    const ff = (a: number): number => { while ((fp.get(a) ?? a) !== a) a = fp.get(a)!; return a; };
+    const fu = (a: number, b: number) => { const ra = ff(a), rb = ff(b); if (ra !== rb) fp.set(ra, rb); };
+    const pinCount = new Array(topo.nNets).fill(0);
+    parts.forEach((p, i) => {
+      topo.pinNets[i].forEach(n => { if (p.type !== 'gnd') pinCount[n]++; });
+      for (const g of dcGroups(p)) {
+        const nets = g.map(k => (k < 0 ? 0 : topo.pinNets[i][k])).filter(n => n !== undefined);
+        for (let k = 1; k < nets.length; k++) fu(nets[0], nets[k]);
+      }
+    });
+    if (topo.hasGround) {
+      const reported = new Set<number>();
+      const g0 = ff(0);
+      for (let n = 1; n < topo.nNets; n++) {
+        if (pinCount[n] < 2) continue; // a lone pin is E_UNCONNECTED_PIN
+        const r = ff(n);
+        if (r === g0 || reported.has(r)) continue;
+        reported.add(r);
+        const ids = new Set<string>(), at: Pt[] = [];
+        parts.forEach((p, i) => topo.pinNets[i].forEach((pn, j) => { if (pn === n) { ids.add(p.id); at.push(p.pins[j]); } }));
+        const first = [...ids][0];
+        diags.push(diag('E_FLOATING_NET', `${describeNet(topo, n)} has no DC path to ground.`,
+          `Add a resistor from this net to ground${first ? ' or connect ' + first + ' to the circuit' : ''}.`, [...ids], at.slice(0, 6)));
+      }
+    }
+    // current source with an open path
+    parts.forEach((p, i) => {
+      if (!ISRC_TYPES.has(p.type) || p.type === 'vccs') return;
+      const [a, b] = topo.pinNets[i];
+      if (a === b) return;
+      for (const n of [a, b]) {
+        if (n !== undefined && pinCount[n] < 2 && n !== 0) {
+          diags.push(diag('E_ISRC_OPEN', `${p.id} has no path for its current: pin ${n === a ? 1 : 2} connects to nothing.`,
+            `Connect both pins of ${p.id} to the circuit.`, [p.id], p.pins.slice(0, 2)));
+          break;
+        }
+      }
+    });
+  }
+
+  setParam(id: string, key: string, value: unknown): Diag | null {
+    const idx = this.doc.parts.findIndex(p => p.id === id);
+    if (idx < 0) return diag('E_PARAM', `No part named ${id} in the circuit.`, 'Check the part id.', [], []);
+    const part = this.doc.parts[idx];
+    const d = this.devOfPart[idx];
+    // keep our doc copy in sync (the editor sends a new doc on topology edits only)
+    const np = { ...(part.p || {}), [key]: value };
+    const newPart = { ...part, p: np };
+    if (key === 'variant') { delete np.variant; (newPart as any).variant = value; }
+    this.doc = { ...this.doc, parts: this.doc.parts.map((p, i) => (i === idx ? newPart : p)) };
+    if (!d) return null;
+    d.part = newPart;
+    const errs = d.init();
+    this.linDirty = true;
+    this.factorValid = false;
+    if (errs.length) return diag('E_PARAM', errs[0], `Set a valid value for ${id}.${key}.`, [id], part.pins.slice(0, 1));
+    return null;
+  }
+
+  private ctx(): Ctx { return { S: this.S, A: this.A, z: this.z, x: this.x, t: this.t, dt: this._dt }; }
+
+  private buildLinear(c: Ctx, dt: number) {
+    const S = this.S, A = this.Alin;
+    A.fill(0);
+    const cc: Ctx = { ...c, A, dt };
+    for (let r = 0; r < this.N - 1; r++) A[r * S + r] += GMIN;
+    for (const d of this.devs) if (!d.perStep) d.stampA(cc);
+    this.linDirty = false;
+  }
+
+  /** One step of size dt. Returns null on success or the worst device on Newton failure. */
+  private stepOnce(dt: number): { dev: Dev | null; singular: number } | null {
+    const S = this.S;
+    if (S === 0) { this.t += dt; return null; }
+    const t = this.t + dt;
+    const c: Ctx = { S, A: this.A, z: this.z, x: this.x, t, dt };
+    if (this.linDirty || dt !== (this as any)._linDt) { this.buildLinear(c, dt); (this as any)._linDt = dt; this.factorValid = false; }
+    this.xPrev.set(this.x);
+    const buildA = () => {
+      this.A.set(this.Alin);
+      if (this.hasPerStep) for (const d of this.devs) if (d.perStep) d.stampA(c);
+    };
+    let baseA: Float64Array | null = null;
+    if (!this.hasNL) {
+      if (!this.factorValid || this.hasPerStep) {
+        buildA();
+        if (!this.lu.factor(this.A, S)) return { dev: null, singular: this.lu.failCol };
+        this.factorValid = !this.hasPerStep;
+      }
+    } else {
+      buildA();
+      baseA = this.A.slice();
+    }
+    let iter = 0, conv = false, worst: Dev | null = null;
+    for (; iter < MAX_ITER; iter++) {
+      this.z.fill(0);
+      if (baseA) {
+        this.A.set(baseA);
+        for (const d of this.devs) if (d.nl) d.stampNL(c);
+        if (!this.lu.factor(this.A, S)) return { dev: null, singular: this.lu.failCol };
+      }
+      for (const d of this.devs) d.stampZ(c);
+      if (baseA) { /* stampNL may add to z before stampZ; both accumulate */ }
+      this.lu.solve(this.z, this.x);
+      if (!this.hasIter) { conv = true; break; }
+      let maxd = 0;
+      conv = true;
+      for (const d of this.devs) {
+        if (!d.iter && !d.nl) continue;
+        const ch = d.update(c);
+        if (ch > 0) { conv = false; if (ch > maxd) { maxd = ch; worst = d; } }
+      }
+      if (conv) break;
+    }
+    this.iters = iter + 1;
+    if (!conv) { this.x.set(this.xPrev); return { dev: worst, singular: -1 }; }
+    for (let k = 0; k < S; k++) if (!isFinite(this.x[k])) { this.x.set(this.xPrev); return { dev: worst, singular: -1 }; }
+    this.t = t;
+    for (const d of this.devs) {
+      d.accept(c);
+      if (d.matrixChanged) { d.matrixChanged = false; if (!d.perStep) this.linDirty = true; this.factorValid = false; }
+    }
+    for (let i = 1; i < this.N; i++) this.v[i] = this.x[i - 1];
+    return null;
+  }
+
+  advance(simSec: number, maxMs: number): AdvanceReport {
+    const t0 = performance.now();
+    const rep: AdvanceReport = { steps: 0, simTime: 0, wallMs: 0, diags: [] };
+    if (!this.ok) { rep.halted = true; return rep; }
+    const dt = this._dt;
+    const n = Math.floor(simSec / dt + 1e-9);
+    const tStart = this.t;
+    // NB: stampNL writes z before stampZ in the loop above? No: z is cleared, then stampNL (matrix + z), then stampZ.
+    for (let k = 0; k < n; k++) {
+      const fail = this.stepOnce(dt);
+      if (fail) {
+        // step halving down to dt / 2^12 (or 1e-15 s)
+        let ok = false, sub = dt / 2, f2 = fail;
+        while (!ok && sub >= Math.max(1e-15, dt / 4096)) {
+          const save = this.t;
+          let good = true;
+          for (let j = 0; j < 2; j++) { const r = this.stepOnce(sub); if (r) { f2 = r; good = false; break; } }
+          if (good) { ok = true; break; }
+          this.t = save;
+          sub /= 2;
+        }
+        if (!ok) {
+          rep.diags.push(this.failDiag(f2, dt));
+          this.ok = false;
+          rep.halted = true;
+          break;
+        }
+        this.linDirty = true; // dt changed during halving
+      }
+      rep.steps++;
+      for (const d of this.devs) if (d.events.length) {
+        for (const e of d.events) rep.diags.push(diag('W_EVENT', e, `Replace ${d.id} or reduce the current.`, [d.id], d.part.pins.slice(0, 1), 'warning', this.t));
+        d.events.length = 0;
+      }
+      if ((k & 15) === 15 && performance.now() - t0 > maxMs) break;
+    }
+    rep.simTime = this.t - tStart;
+    rep.wallMs = performance.now() - t0;
+    return rep;
+  }
+
+  private failDiag(f: { dev: Dev | null; singular: number }, dt: number): Diag {
+    const tt = this.t;
+    if (f.singular >= 0) {
+      const c = f.singular;
+      if (c < this.topo.nNets - 1) {
+        const net = c + 1;
+        const ids = new Set<string>(), at: Pt[] = [];
+        this.doc.parts.forEach((p, i) => this.topo.pinNets[i].forEach((pn, j) => { if (pn === net) { ids.add(p.id); at.push(p.pins[j]); } }));
+        return diag('E_SINGULAR', `The matrix is singular at ${describeNet(this.topo, net)}: its voltage is not defined.`,
+          'Give this net a DC path to ground, or remove the loop of ideal sources around it.', [...ids], at, 'error', tt);
+      }
+      const d = this.devs.find(d => d.br >= 0 && c >= d.br && c < d.br + d.nBranch) || null;
+      return diag('E_SINGULAR', `The matrix is singular at the branch of ${d ? d.id : 'a source'}: its current is not defined.`,
+        `Check ${d ? d.id : 'the source'} for a loop of voltage sources or inductors.`, d ? [d.id] : [], d ? d.part.pins.slice(0, 2) : [], 'error', tt);
+    }
+    const d = f.dev;
+    const c = this.ctx();
+    const fmt = (s: number) => (s >= 1e-3 ? (s * 1e3).toPrecision(3) + ' ms' : s >= 1e-6 ? (s * 1e6).toPrecision(3) + ' µs' : (s * 1e9).toPrecision(3) + ' ns');
+    return diag('E_NEWTON', `Newton did not converge at t = ${fmt(tt)} (step ${fmt(dt)}, halved to ${fmt(dt / 4096)}): ${d ? d.id + ' changed most (' + d.nlDesc(c) + ')' : 'no device settled'}.`,
+      d ? `Add series resistance to ${d.id}, check its parameters, or reduce the timestep.` : 'Reduce the timestep.', d ? [d.id] : [], d ? d.part.pins.slice() : [], 'error', tt);
+  }
+
+  frame(): Frame {
+    const pinI = this.devOfPart.map((d, i) => (d ? d.pinI : this.pinZero[i]));
+    const extra: Record<string, Record<string, number>> = {};
+    for (const d of this.devs) { const e = d.extra(); if (e) extra[d.id] = e; }
+    return { t: this.t, nodeV: this.v, pinI, netOfPoint: this.topo ? this.topo.netOf : new Map(), extra };
+  }
+}
+
+export { pkey };

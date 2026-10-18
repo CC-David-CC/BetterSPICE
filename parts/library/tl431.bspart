@@ -1,0 +1,64 @@
+{
+  "bspart": "1.0",
+  "kind": "analog.reference",
+  "identity": {
+    "mpn": "TL431",
+    "manufacturer": "Texas Instruments",
+    "description": "Adjustable precision shunt regulator, 2.495 V reference",
+    "topology": "shunt",
+    "aliases": ["TL431CLP", "TL431ACLP"]
+  },
+  "package": {
+    "name": "TO-92",
+    "mounting": "tht",
+    "pins": [
+      {
+        "number": "1",
+        "name": "REF",
+        "function": "ref"
+      },
+      {
+        "number": "2",
+        "name": "ANODE",
+        "function": "anode"
+      },
+      {
+        "number": "3",
+        "name": "CATHODE",
+        "function": "cathode"
+      }
+    ],
+    "fields": {
+      "pin_count": { "typ": 3, "unit": "" }
+    }
+  },
+  "electrical": {
+    "vref": {
+      "min": 2.44,
+      "typ": 2.495,
+      "max": 2.55,
+      "unit": "V",
+      "conditions": {
+        "iz": 0.01
+      }
+    },
+    "zout": { "typ": 0.2, "max": 0.5, "unit": "Ohm" },
+    "ik_min": { "max": 0.001, "unit": "A", "note": "0.4 mA typ" },
+    "ik_max": { "max": 0.1, "unit": "A" },
+    "vka_max": { "max": 36, "unit": "V" },
+    "iref": { "typ": 2e-06, "max": 4e-06, "unit": "A" },
+    "tc": { "typ": 30, "unit": "ppm/C", "unverified": true, "note": "from 4.5 mV typ deviation over 0..70 °C" }
+  },
+  "thermal": {
+    "theta_ja": { "typ": 140, "unit": "C/W", "unverified": true },
+    "tj_max": { "max": 150, "unit": "C" }
+  },
+  "provenance": {
+    "author": "BetterSPICE AG5 (from published datasheet values)",
+    "created": "2026-10-18T06:00:00Z",
+    "tool": "parts/library/_src/build_library.py",
+    "datasheet": {
+      "url": "https://www.ti.com/lit/ds/symlink/tl431.pdf"
+    }
+  }
+}

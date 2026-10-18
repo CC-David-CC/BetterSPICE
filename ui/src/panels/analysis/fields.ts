@@ -1,0 +1,59 @@
+// Simulation setup fields: each with a one-line plain-English explanation.
+import type { AnalysisKind, Params } from './types';
+
+export interface Field { key: string; label: string; unit?: string; def: string; help: string; options?: string[] }
+
+export const KIND_LABEL: Record<AnalysisKind, string> = {
+  tran: 'Transient', ac: 'AC sweep', dc: 'DC sweep', op: 'Operating point', step: 'Parameter step', fft: 'FFT',
+};
+
+export const KIND_HELP: Record<AnalysisKind, string> = {
+  tran: 'Runs the circuit through time, like a scope capture: voltages and currents from t = 0 to the stop time.',
+  ac: 'Finds the small-signal frequency response (gain and phase) around the operating point. Use it for filters and loop stability.',
+  dc: 'Slowly sweeps one source and records the steady-state result at each value. Use it for transfer curves and I-V curves.',
+  op: 'Solves the DC steady state once: every node voltage and branch current with capacitors open and inductors shorted.',
+  step: 'Repeats the chosen analysis once per parameter value, so you can compare, for example, five load resistors on one plot.',
+  fft: 'Turns a transient result into a spectrum, showing which frequencies are present and how strong they are.',
+};
+
+export const FIELDS: Record<AnalysisKind, Field[]> = {
+  tran: [
+    { key: 'stop', label: 'Stop time', unit: 's', def: '200m', help: 'How long the simulated capture lasts.' },
+    { key: 'start', label: 'Start saving at', unit: 's', def: '0', help: 'Results before this time are computed but not kept, useful to skip start-up.' },
+    { key: 'maxStep', label: 'Maximum timestep', unit: 's', def: '1u', help: 'The solver never takes a step longer than this. Smaller is more accurate and slower.' },
+    { key: 'method', label: 'Integration method', def: 'trap', options: ['trap', 'gear', 'be'], help: 'Trapezoidal is accurate; Gear damps ringing in stiff circuits; backward Euler is the most robust.' },
+    { key: 'uic', label: 'Start from initial conditions', def: 'no', options: ['no', 'yes'], help: 'Yes skips the DC operating point and starts capacitors and inductors at their ic values.' },
+  ],
+  ac: [
+    { key: 'source', label: 'Input source', def: 'V1', help: 'The source that gets the 1 V small-signal stimulus; the plot is relative to it.' },
+    { key: 'fStart', label: 'Start frequency', unit: 'Hz', def: '1', help: 'Lowest frequency in the sweep.' },
+    { key: 'fStop', label: 'Stop frequency', unit: 'Hz', def: '1Meg', help: 'Highest frequency in the sweep.' },
+    { key: 'ppd', label: 'Points per decade', def: '50', help: 'How many frequencies are computed per factor of ten. More points give smoother curves.' },
+    { key: 'out', label: 'Output node', def: 'V(out)', help: 'The node or probe whose response is plotted.' },
+  ],
+  dc: [
+    { key: 'source', label: 'Swept source', def: 'V1', help: 'The voltage or current source whose value is stepped.' },
+    { key: 'start', label: 'Start value', unit: 'V', def: '0', help: 'First value of the sweep.' },
+    { key: 'stop', label: 'Stop value', unit: 'V', def: '12', help: 'Last value of the sweep.' },
+    { key: 'step', label: 'Increment', unit: 'V', def: '10m', help: 'Distance between two sweep points. Smaller gives finer curves.' },
+  ],
+  op: [
+    { key: 'gmin', label: 'Gmin stepping', def: 'auto', options: ['auto', 'off'], help: 'Adds tiny conductances to ground and removes them gradually if the first attempt does not converge.' },
+    { key: 'srcStep', label: 'Source stepping', def: 'auto', options: ['auto', 'off'], help: 'Ramps all sources up from zero if gmin stepping alone does not converge.' },
+  ],
+  step: [
+    { key: 'param', label: 'Parameter', def: 'RL.r', help: 'Which part value to vary, written as part.key, for example RL.r or C1.c.' },
+    { key: 'values', label: 'Values', def: '100, 220, 470, 1k, 2.2k', help: 'Comma-separated list of values, one run each.' },
+    { key: 'base', label: 'Analysis to repeat', def: 'tran', options: ['tran', 'ac', 'dc'], help: 'The analysis that runs once per value with its own settings from its tab.' },
+  ],
+  fft: [
+    { key: 'signal', label: 'Signal', def: 'V rect', help: 'The transient waveform to analyse.' },
+    { key: 'window', label: 'Window', def: 'hann', options: ['hann', 'blackman', 'rect'], help: 'Tapers the capture edges to reduce leakage. Hann is a good default; rect keeps exact amplitudes for periodic signals.' },
+    { key: 'points', label: 'Points', def: '65536', options: ['4096', '16384', '65536', '262144'], help: 'Number of samples resampled from the waveform. More points give finer frequency resolution.' },
+    { key: 'from', label: 'Use data from', unit: 's', def: '100m', help: 'Skips start-up transients: only data after this time is analysed.' },
+  ],
+};
+
+export function defaults(kind: AnalysisKind): Params {
+  return Object.fromEntries(FIELDS[kind].map(f => [f.key, f.def]));
+}

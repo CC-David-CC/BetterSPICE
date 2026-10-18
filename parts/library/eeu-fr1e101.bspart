@@ -1,0 +1,72 @@
+{
+  "bspart": "1.0",
+  "kind": "passive.capacitor",
+  "identity": {
+    "mpn": "EEU-FR1E101",
+    "manufacturer": "Panasonic",
+    "family": "FR",
+    "description": "Aluminium electrolytic 100 µF 25 V, low ESR, 105 °C"
+  },
+  "package": {
+    "name": "Radial 6.3 x 11.2 mm",
+    "mounting": "tht",
+    "pins": [
+      {
+        "number": "1",
+        "name": "+",
+        "function": "a"
+      },
+      {
+        "number": "2",
+        "name": "-",
+        "function": "b"
+      }
+    ],
+    "fields": {
+      "pin_count": { "typ": 2, "unit": "" }
+    }
+  },
+  "electrical": {
+    "capacitance": {
+      "min": 8e-05,
+      "typ": 0.0001,
+      "max": 0.00012,
+      "unit": "F",
+      "conditions": {
+        "f": 120
+      }
+    },
+    "tolerance": { "typ": 20, "unit": "%" },
+    "rated_voltage": { "max": 25, "unit": "V" },
+    "esr": {
+      "max": 0.3,
+      "unit": "Ohm",
+      "conditions": {
+        "f": 100000.0,
+        "ta": 20
+      },
+      "unverified": true,
+      "note": "impedance at 100 kHz, 20 °C"
+    },
+    "ripple_current": {
+      "max": 0.455,
+      "unit": "A",
+      "conditions": {
+        "f": 100000.0,
+        "ta": 105
+      },
+      "unverified": true
+    },
+    "leakage": { "max": 3e-06, "unit": "A", "note": "0.01 CV or 3 µA after 2 min" },
+    "dissipation_factor": { "max": 0.14, "unit": "" },
+    "lifetime": { "min": 2000, "unit": "h", "unverified": true }
+  },
+  "provenance": {
+    "author": "BetterSPICE AG5 (from published datasheet values)",
+    "created": "2026-10-18T06:00:00Z",
+    "tool": "parts/library/_src/build_library.py",
+    "datasheet": {
+      "url": "https://industrial.panasonic.com/cdbs/www-data/pdf/RDF0000/ABA0000C1209.pdf"
+    }
+  }
+}

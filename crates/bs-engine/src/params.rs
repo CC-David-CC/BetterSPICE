@@ -1,0 +1,302 @@
+//! Device type table: pin names and parameter ranges (docs/DEVICES.md).
+
+use crate::circuit::Part;
+use crate::diag::{codes, eng, Diag};
+
+/// Pin names of a type in DEVICES.md order. `None` for unknown types.
+pub fn pin_names(kind: &str, variant: Option<&str>) -> Option<&'static [&'static str]> {
+    Some(match kind {
+        "res" | "cap" | "ind" | "switch" | "fuse" => &["1", "2"],
+        "pot" => &["1", "2", "wiper"],
+        "xfmr" => &["p1", "p2", "s1", "s2"],
+        "vswitch" => &["1", "2", "c+", "c-"],
+        "vdc" | "vsin" | "vpulse" | "vpwl" | "idc" | "isin" | "battery" => &["+", "-"],
+        "vcvs" | "vccs" => &["+", "-", "c+", "c-"],
+        "gnd" => &["a"],
+        "diode" | "led" => &["anode", "cathode"],
+        "npn" | "pnp" | "igbt" => {
+            if kind == "igbt" {
+                &["c", "g", "e"]
+            } else {
+                &["c", "b", "e"]
+            }
+        }
+        "nmos" | "pmos" => &["d", "g", "s", "b"],
+        "njf" | "pjf" => &["d", "g", "s"],
+        "opamp" => {
+            if variant == Some("sd") {
+                &["in+", "in-", "out", "v+", "v-", "en"]
+            } else {
+                &["in+", "in-", "out", "v+", "v-", "null1", "null2", "nc"]
+            }
+        }
+        "comparator" => &["in+", "in-", "out", "v+", "v-"],
+        "vref" => {
+            if variant == Some("shunt") {
+                &["cathode", "anode", "ref"]
+            } else {
+                &["out", "gnd"]
+            }
+        }
+        "timer555" => &["gnd", "trig", "out", "reset", "ctrl", "thr", "dis", "vcc"],
+        "reg" => &["in", "out", "gnd"],
+        "not" => &["in", "out"],
+        "and" | "or" | "nand" | "nor" | "xor" => &["in1", "in2", "out"],
+        "dff" => &["d", "clk", "q", "qn"],
+        "counter4" => &["clk", "q0", "q1", "q2", "q3"],
+        _ => return None,
+    })
+}
+
+/// Allowed pin counts.
+pub fn pin_counts(kind: &str, variant: Option<&str>) -> &'static [usize] {
+    match kind {
+        "nmos" | "pmos" => &[3, 4],
+        "opamp" => {
+            if variant == Some("sd") {
+                &[6]
+            } else {
+                &[3, 5, 7, 8]
+            }
+        }
+        _ => match pin_names(kind, variant) {
+            Some(n) => match n.len() {
+                1 => &[1],
+                2 => &[2],
+                3 => &[3],
+                4 => &[4],
+                5 => &[5],
+                8 => &[8],
+                _ => &[],
+            },
+            None => &[],
+        },
+    }
+}
+
+pub fn pin_name(kind: &str, variant: Option<&str>, i: usize) -> String {
+    match pin_names(kind, variant) {
+        Some(n) if i < n.len() => n[i].to_string(),
+        _ => (i + 1).to_string(),
+    }
+}
+
+/// Parse "4.7k", "10u", "1meg", "2.2e-6" style values.
+pub fn parse_value(s: &str) -> Option<f64> {
+    let s = s.trim();
+    if let Ok(v) = s.parse::<f64>() {
+        return Some(v);
+    }
+    let lower = s.to_ascii_lowercase();
+    let end = lower
+        .char_indices()
+        .find(|&(_, c)| !(c.is_ascii_digit() || c == '.' || c == '-' || c == '+' || c == 'e'))
+        .map(|(i, _)| i)
+        .unwrap_or(lower.len());
+    // careful: 'e' could be an exponent; the numeric prefix must parse
+    let (num, suf) = lower.split_at(end);
+    let v: f64 = num.parse().ok()?;
+    let m = if suf.starts_with("meg") {
+        1e6
+    } else if suf.starts_with("mil") {
+        25.4e-6
+    } else {
+        match suf.chars().next() {
+            Some('t') => 1e12,
+            Some('g') => 1e9,
+            Some('k') => 1e3,
+            Some('m') => 1e-3,
+            Some('u') | Some('µ') => 1e-6,
+            Some('n') => 1e-9,
+            Some('p') => 1e-12,
+            Some('f') => 1e-15,
+            _ => 1.0,
+        }
+    };
+    Some(v * m)
+}
+
+#[derive(Clone, Copy, Debug)]
+pub struct Spec {
+    pub key: &'static str,
+    pub min: f64,
+    pub max: f64,
+    /// true: value must be strictly greater than min.
+    pub open_min: bool,
+}
+
+const INF: f64 = f64::INFINITY;
+
+const fn gt0(key: &'static str) -> Spec {
+    Spec { key, min: 0.0, max: INF, open_min: true }
+}
+const fn ge0(key: &'static str) -> Spec {
+    Spec { key, min: 0.0, max: INF, open_min: false }
+}
+const fn any(key: &'static str) -> Spec {
+    Spec { key, min: -INF, max: INF, open_min: false }
+}
+const fn range(key: &'static str, min: f64, max: f64) -> Spec {
+    Spec { key, min, max, open_min: false }
+}
+
+/// Parameter ranges per type (only numeric keys that have limits).
+pub fn specs(kind: &str) -> Vec<Spec> {
+    match kind {
+        "res" => vec![gt0("r")],
+        "cap" => vec![gt0("c"), ge0("esr"), any("ic")],
+        "ind" => vec![gt0("l"), ge0("dcr"), any("ic")],
+        "pot" => vec![gt0("r"), range("pos", 0.0, 1.0)],
+        "xfmr" => vec![gt0("lp"), gt0("ratio"), range("k", 0.0, 1.0)],
+        "switch" => vec![gt0("ron"), gt0("roff")],
+        "vswitch" => vec![gt0("ron"), gt0("roff"), any("von"), any("voff")],
+        "fuse" => vec![gt0("r"), gt0("itrip")],
+        "vdc" => vec![any("v")],
+        "vsin" => vec![any("amp"), ge0("freq"), any("offset"), any("phase")],
+        "vpulse" => vec![any("v1"), any("v2"), ge0("delay"), ge0("rise"), ge0("fall"), ge0("width"), gt0("period")],
+        "idc" => vec![any("i")],
+        "isin" => vec![any("amp"), ge0("freq"), any("offset")],
+        "vcvs" => vec![any("gain")],
+        "vccs" => vec![any("gm")],
+        "battery" => vec![any("v"), ge0("r"), gt0("capacity_ah")],
+        "diode" => vec![gt0("is"), gt0("n"), ge0("rs"), gt0("bv"), gt0("ibv"), ge0("cj0"), ge0("tt")],
+        "led" => vec![gt0("is"), gt0("n"), ge0("rs")],
+        "npn" | "pnp" => vec![gt0("is"), gt0("bf"), gt0("br"), gt0("vaf"), ge0("rb"), ge0("cje"), ge0("cjc")],
+        "nmos" | "pmos" => vec![any("vto"), gt0("kp"), ge0("lambda"), ge0("cgs"), ge0("cgd"), gt0("rds_on")],
+        "njf" | "pjf" => vec![any("vto"), gt0("beta"), ge0("lambda")],
+        "igbt" => vec![any("vth"), gt0("kp"), ge0("vce_sat")],
+        "opamp" => vec![gt0("gain"), gt0("gbw"), gt0("slew"), any("vos"), ge0("rail"), ge0("iq"), gt0("rout")],
+        "comparator" => vec![ge0("hyst"), ge0("tpd")],
+        "vref" => vec![any("v"), gt0("rout")],
+        "reg" => vec![
+            any("vset"),
+            ge0("vdo"),
+            gt0("rout"),
+            ge0("iq"),
+            gt0("ilim"),
+            ge0("psrr_db"),
+            ge0("noise_vrms"),
+            range("eff", 0.01, 1.0),
+            gt0("fsw"),
+            ge0("ripple"),
+            gt0("tau"),
+        ],
+        "not" | "and" | "or" | "nand" | "nor" | "xor" | "dff" | "counter4" => vec![gt0("vdd"), ge0("tpd")],
+        _ => vec![],
+    }
+}
+
+/// Check every parameter of a part against its range.
+pub fn check_part(part: &Part, out: &mut Vec<Diag>) {
+    for s in specs(&part.kind) {
+        let Some(v) = part.p.get(s.key) else { continue };
+        let x = match v {
+            serde_json::Value::Number(n) => n.as_f64(),
+            serde_json::Value::Bool(b) => Some(if *b { 1.0 } else { 0.0 }),
+            serde_json::Value::String(t) => parse_value(t),
+            serde_json::Value::Null => continue,
+            _ => None,
+        };
+        let range_txt = range_text(&s);
+        let at = part.pins.first().copied();
+        match x {
+            None => out.push(
+                Diag::error(
+                    codes::E_PARAM,
+                    format!("{} parameter {} = {} is not a number; allowed {}.", part.id, s.key, v, range_txt),
+                    format!("Set {} {} to a number.", part.id, s.key),
+                )
+                .with_parts([part.id.clone()])
+                .with_at(at),
+            ),
+            Some(x) => {
+                let bad = !x.is_finite() && !(x == INF && s.max == INF)
+                    || x < s.min
+                    || (s.open_min && x <= s.min)
+                    || x > s.max;
+                if bad {
+                    out.push(
+                        Diag::error(
+                            codes::E_PARAM,
+                            format!("{} parameter {} = {} is out of range; allowed {}.", part.id, s.key, fmt_num(x), range_txt),
+                            format!("Set {} {} to a value {}.", part.id, s.key, range_txt),
+                        )
+                        .with_parts([part.id.clone()])
+                        .with_at(at),
+                    );
+                }
+            }
+        }
+    }
+    // special shapes
+    if part.kind == "vpwl" {
+        if let Some(v) = part.p.get("points") {
+            let ok = v.as_array().is_some_and(|a| {
+                let mut last = f64::NEG_INFINITY;
+                a.iter().all(|pt| {
+                    pt.as_array().is_some_and(|q| {
+                        q.len() == 2
+                            && q[0].as_f64().is_some_and(|t| {
+                                let r = t >= last && t >= 0.0;
+                                last = t;
+                                r
+                            })
+                            && q[1].as_f64().is_some()
+                    })
+                })
+            });
+            if !ok {
+                out.push(
+                    Diag::error(
+                        codes::E_PARAM,
+                        format!("{} parameter points must be a list of [t, v] pairs with t rising from 0.", part.id),
+                        format!("Fix {} points, e.g. [[0,0],[1e-3,5]].", part.id),
+                    )
+                    .with_parts([part.id.clone()])
+                    .with_at(part.pins.first().copied()),
+                );
+            }
+        }
+    }
+    if part.kind == "reg" {
+        if let Some(k) = part.p.get("kind") {
+            let ok = matches!(
+                k.as_str(),
+                Some("ldo" | "buck" | "boost" | "buckboost" | "chargepump" | "iso" | "ref" | "inverter" | "doubler")
+            );
+            if !ok {
+                out.push(
+                    Diag::error(
+                        codes::E_PARAM,
+                        format!("{} parameter kind = {} is unknown; allowed ldo, buck, boost, buckboost, chargepump, iso, ref.", part.id, k),
+                        format!("Set {} kind to one of ldo, buck, boost, buckboost, chargepump, iso, ref.", part.id),
+                    )
+                    .with_parts([part.id.clone()]),
+                );
+            }
+        }
+    }
+}
+
+fn fmt_num(x: f64) -> String {
+    if x == 0.0 || (x.abs() >= 1e-3 && x.abs() < 1e6) {
+        let s = format!("{x}");
+        s
+    } else {
+        format!("{x:e}")
+    }
+}
+
+fn range_text(s: &Spec) -> String {
+    match (s.min, s.max, s.open_min) {
+        (a, b, _) if a == -INF && b == INF => "any number".into(),
+        (a, b, true) if b == INF => format!("> {}", fmt_num(a)),
+        (a, b, false) if b == INF => format!(">= {}", fmt_num(a)),
+        (a, b, _) => format!("{} to {}", fmt_num(a), fmt_num(b)),
+    }
+}
+
+#[allow(dead_code)]
+pub(crate) fn eng_v(v: f64) -> String {
+    eng(v, "V")
+}

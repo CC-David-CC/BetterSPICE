@@ -1,0 +1,169 @@
+{
+  "template": 1,
+  "name": "logic",
+  "kind": "logic.gate",
+  "label": "Logic · Gate",
+  "device": "nand",
+  "devices": ["not", "and", "or", "nand", "nor", "xor"],
+  "groups": ["Electrical", "Thermal", "Package"],
+  "pins": ["in1", "in2", "out"],
+  "fields": [
+    {
+      "key": "vcc",
+      "label": "Supply voltage",
+      "symbol": "V_CC",
+      "unit": "V",
+      "columns": ["min", "typ", "max"],
+      "required": true,
+      "group": "Electrical",
+      "range": [0.5, 20],
+      "datasheet_hint": "Recommended Operating Conditions, row \"Supply Voltage\" (V_CC); the live model uses typ as the logic high level."
+    },
+    {
+      "key": "tpd",
+      "label": "Propagation delay",
+      "symbol": "t_PD",
+      "unit": "s",
+      "columns": ["typ", "max"],
+      "required": true,
+      "group": "Electrical",
+      "range": [1e-12, 0.001],
+      "conditions": ["vcc", "cl"],
+      "datasheet_hint": "Switching Characteristics, rows t_PLH / t_PHL at your V_CC and C_L = 15 or 50 pF; use the larger."
+    },
+    {
+      "key": "vih",
+      "label": "High-level input voltage",
+      "symbol": "V_IH",
+      "unit": "V",
+      "columns": ["min"],
+      "required": false,
+      "group": "Electrical",
+      "range": [0, 20],
+      "datasheet_hint": "Recommended Operating Conditions / DC Characteristics, row \"High-Level Input Voltage\" at your V_CC."
+    },
+    {
+      "key": "vil",
+      "label": "Low-level input voltage",
+      "symbol": "V_IL",
+      "unit": "V",
+      "columns": ["max"],
+      "required": false,
+      "group": "Electrical",
+      "range": [0, 20],
+      "datasheet_hint": "Same table, row \"Low-Level Input Voltage\"."
+    },
+    {
+      "key": "ioh",
+      "label": "High-level output current",
+      "symbol": "I_OH",
+      "unit": "A",
+      "columns": ["max"],
+      "required": false,
+      "group": "Electrical",
+      "range": [0, 1],
+      "datasheet_hint": "Recommended Operating Conditions, row \"High-Level Output Current\" (magnitude)."
+    },
+    {
+      "key": "iol",
+      "label": "Low-level output current",
+      "symbol": "I_OL",
+      "unit": "A",
+      "columns": ["max"],
+      "required": false,
+      "group": "Electrical",
+      "range": [0, 1],
+      "datasheet_hint": "Recommended Operating Conditions, row \"Low-Level Output Current\"."
+    },
+    {
+      "key": "icc",
+      "label": "Quiescent supply current",
+      "symbol": "I_CC",
+      "unit": "A",
+      "columns": ["max"],
+      "required": false,
+      "group": "Electrical",
+      "range": [0, 0.1],
+      "datasheet_hint": "DC Characteristics, row \"Supply Current\" (static, inputs at a rail)."
+    },
+    {
+      "key": "cin",
+      "label": "Input capacitance",
+      "symbol": "C_I",
+      "unit": "F",
+      "columns": ["typ"],
+      "required": false,
+      "group": "Electrical",
+      "range": [0, 1e-10],
+      "datasheet_hint": "DC / Switching Characteristics, row \"Input Capacitance\" (C_I)."
+    },
+    {
+      "key": "gates",
+      "label": "Gates per package",
+      "symbol": "n",
+      "unit": "",
+      "columns": ["typ"],
+      "required": false,
+      "group": "Package",
+      "range": [1, 16],
+      "datasheet_hint": "Title and pinout: \"quad 2-input\" = 4."
+    },
+    {
+      "key": "theta_ja",
+      "label": "Thermal resistance, junction to ambient",
+      "symbol": "θ_JA",
+      "unit": "C/W",
+      "columns": ["typ", "max"],
+      "required": false,
+      "group": "Thermal",
+      "range": [0.1, 2000],
+      "datasheet_hint": "Thermal Characteristics / Thermal Information table, row \"Junction-to-Ambient\" (R_θJA); note the PCB it is quoted on (JEDEC 1s or 2s2p)."
+    },
+    {
+      "key": "theta_jc",
+      "label": "Thermal resistance, junction to case",
+      "symbol": "θ_JC",
+      "unit": "C/W",
+      "columns": ["typ", "max"],
+      "required": false,
+      "group": "Thermal",
+      "range": [0.01, 500],
+      "datasheet_hint": "Thermal Characteristics table, row \"Junction-to-Case\" (R_θJC); for power packages use the tab / bottom value."
+    },
+    {
+      "key": "tj_max",
+      "label": "Maximum junction temperature",
+      "symbol": "T_J(max)",
+      "unit": "C",
+      "columns": ["max"],
+      "required": false,
+      "group": "Thermal",
+      "range": [50, 250],
+      "datasheet_hint": "Absolute Maximum Ratings table, row \"Junction Temperature\" or \"Operating Junction Temperature\" (T_J)."
+    },
+    {
+      "key": "pd_max",
+      "label": "Power dissipation",
+      "symbol": "P_D",
+      "unit": "W",
+      "columns": ["max"],
+      "required": false,
+      "group": "Thermal",
+      "range": [0.001, 5000],
+      "conditions": ["ta"],
+      "datasheet_hint": "Absolute Maximum Ratings, row \"Power Dissipation\" (P_D or P_tot) at T_A = 25 °C; if only a derating curve exists read its 25 °C value."
+    },
+    {
+      "key": "pin_count",
+      "label": "Pin count",
+      "symbol": "N_pins",
+      "unit": "",
+      "columns": ["typ"],
+      "required": false,
+      "group": "Package",
+      "range": [1, 2000],
+      "datasheet_hint": "Package / Pin Configuration drawing on page 1 or 2; count every terminal including the exposed pad."
+    }
+  ],
+  "curves": []
+}

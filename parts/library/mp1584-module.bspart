@@ -1,0 +1,74 @@
+{
+  "bspart": "1.0",
+  "kind": "regulator.buck",
+  "identity": {
+    "mpn": "MP1584EN module (3 A mini buck)",
+    "manufacturer": "generic (MPS MP1584EN inside)",
+    "family": "MP1584",
+    "description": "Adjustable step-down module, 4.5 V to 28 V in, set to 5 V",
+    "tags": ["module", "buck"]
+  },
+  "package": {
+    "name": "22 x 17 mm module",
+    "mounting": "module",
+    "pins": [
+      {
+        "number": "1",
+        "name": "IN+",
+        "function": "in"
+      },
+      {
+        "number": "2",
+        "name": "IN-",
+        "function": "gnd"
+      },
+      {
+        "number": "3",
+        "name": "OUT+",
+        "function": "out"
+      },
+      {
+        "number": "4",
+        "name": "OUT-",
+        "function": "gnd"
+      }
+    ],
+    "fields": {
+      "pin_count": { "typ": 4, "unit": "" }
+    }
+  },
+  "electrical": {
+    "vin": { "min": 4.5, "max": 28, "unit": "V" },
+    "vout": { "min": 4.9, "typ": 5.0, "max": 5.1, "unit": "V", "note": "trimmer setting; V_FB = 0.8 V" },
+    "iout_max": { "max": 3.0, "unit": "A", "unverified": true, "note": "IC rating; small modules overheat above about 1.8 A continuous" },
+    "eff": {
+      "typ": 0.9,
+      "unit": "",
+      "conditions": {
+        "vin": 12,
+        "iout": 1.0
+      },
+      "unverified": true
+    },
+    "fsw": { "typ": 1000000.0, "unit": "Hz", "unverified": true, "note": "set by the module's R_FREQ; MP1584 range 100 kHz to 1.5 MHz" },
+    "ilim": { "typ": 4.0, "unit": "A", "unverified": true },
+    "iq": { "typ": 0.0001, "unit": "A" },
+    "t_ss": { "typ": 0.001, "unit": "s", "unverified": true },
+    "l_value": { "typ": 4.7e-06, "unit": "H", "unverified": true }
+  },
+  "noise": {
+    "vripple": { "typ": 0.03, "unit": "V", "unverified": true }
+  },
+  "thermal": {
+    "theta_ja": { "typ": 90, "unit": "C/W", "unverified": true },
+    "tj_max": { "max": 150, "unit": "C" }
+  },
+  "provenance": {
+    "author": "BetterSPICE AG5 (from published datasheet values)",
+    "created": "2026-10-18T06:00:00Z",
+    "tool": "parts/library/_src/build_library.py",
+    "datasheet": {
+      "url": "https://www.monolithicpower.com/en/documents/download/productDocument/MP1584.pdf"
+    }
+  }
+}

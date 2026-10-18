@@ -1,0 +1,44 @@
+{
+  "bspart": "1.0",
+  "kind": "passive.resistor",
+  "identity": {
+    "mpn": "RC0603FR-0710KL",
+    "manufacturer": "YAGEO",
+    "family": "RC_L",
+    "description": "Thick-film chip resistor 10 kΩ 1 % 0603"
+  },
+  "package": {
+    "name": "0603 (1608 metric)",
+    "mounting": "smd",
+    "pins": [
+      {
+        "number": "1",
+        "name": "1",
+        "function": "a"
+      },
+      {
+        "number": "2",
+        "name": "2",
+        "function": "b"
+      }
+    ],
+    "fields": {
+      "pin_count": { "typ": 2, "unit": "" }
+    }
+  },
+  "electrical": {
+    "resistance": { "typ": 10000, "unit": "Ohm" },
+    "tolerance": { "typ": 1, "unit": "%" },
+    "power_rating": { "max": 0.1, "unit": "W" },
+    "max_voltage": { "max": 75, "unit": "V" },
+    "tcr": { "min": -100, "max": 100, "unit": "ppm/C" }
+  },
+  "provenance": {
+    "author": "BetterSPICE AG5 (from published datasheet values)",
+    "created": "2026-10-18T06:00:00Z",
+    "tool": "parts/library/_src/build_library.py",
+    "datasheet": {
+      "url": "https://www.yageo.com/upload/media/product/products/datasheet/rchip/PYu-RC_Group_51_RoHS_L_12.pdf"
+    }
+  }
+}
