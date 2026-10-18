@@ -14,6 +14,8 @@ export interface Command {
   group?: number;
   enabled?: () => boolean;
   checked?: () => boolean;
+  /** handled before the editor's own key handling (capture phase) */
+  priority?: boolean | (() => boolean);
 }
 
 const registry = new Map<string, Command>();
@@ -85,30 +87,43 @@ function isTyping(t: EventTarget | null): boolean {
   return el.tagName === 'INPUT' || el.tagName === 'TEXTAREA' || el.tagName === 'SELECT' || el.isContentEditable;
 }
 
-/** Install the global hotkey handler. Returns an uninstall function. */
+function findCommand(n: string): Command | undefined {
+  for (const c of registry.values()) {
+    if (!c.hotkey) continue;
+    for (const alt of c.hotkey.split(' / ')) if (normalise(alt) === n) return c;
+  }
+  return undefined;
+}
+
+/**
+ * Install the global hotkey handler. Two phases: priority commands (and everything while a dialog / menu is open)
+ * run in the capture phase before the editor; the rest run after it and skip keys the editor already handled.
+ */
 export function installHotkeys(isBlocked: () => boolean): () => void {
-  const onKey = (e: KeyboardEvent) => {
+  const handle = (e: KeyboardEvent, capture: boolean) => {
     const hk = eventToHotkey(e);
     if (!hk) return;
     const typing = isTyping(e.target);
-    // While typing, only Ctrl/F-key combos act globally.
     if (typing && !hk.startsWith('Ctrl') && !/^F\d+$/.test(hk) && hk !== 'Esc') return;
-    if (isBlocked() && hk !== 'Esc' && hk !== 'Ctrl+K') return;
-    const n = normalise(hk);
-    for (const c of registry.values()) {
-      if (!c.hotkey) continue;
-      for (const alt of c.hotkey.split(' / ')) {
-        if (normalise(alt) === n) {
-          if (c.enabled && !c.enabled()) return;
-          e.preventDefault();
-          c.run();
-          return;
-        }
-      }
+    const blocked = isBlocked();
+    const c = findCommand(normalise(hk));
+    if (!c) return;
+    const prio = typeof c.priority === 'function' ? c.priority() : !!c.priority;
+    if (capture) {
+      if (!prio && !blocked) return;
+      if (blocked && !prio && hk !== 'Ctrl+K') return; // dialog open: swallow nothing else
+    } else {
+      if (prio || blocked || e.defaultPrevented) return;
     }
+    if (c.enabled && !c.enabled()) return;
+    e.preventDefault();
+    c.run();
   };
-  window.addEventListener('keydown', onKey);
-  return () => window.removeEventListener('keydown', onKey);
+  const onCap = (e: KeyboardEvent) => handle(e, true);
+  const onBub = (e: KeyboardEvent) => handle(e, false);
+  window.addEventListener('keydown', onCap, true);
+  window.addEventListener('keydown', onBub);
+  return () => { window.removeEventListener('keydown', onCap, true); window.removeEventListener('keydown', onBub); };
 }
 
 // ---------- fuzzy search ----------

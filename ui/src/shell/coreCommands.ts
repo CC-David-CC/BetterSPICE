@@ -8,12 +8,12 @@ import { applyOps, undo, redo, canUndo, canRedo, newDoc, openDoc, saveDocJson, s
 import { analysisKind, runCurrentAnalysis } from '@/panels/analysis/state';
 import { downloadText, pickFile } from './files';
 import { dockExtra } from '@/panels/dock-state';
+import { select } from '@/state/circuit';
 
 const place = (type: string, variant?: string) => () => { activeTool.value = 'place'; editor.place(type, variant); };
 const tool = (t: string) => () => { activeTool.value = t; editor.setTool(t); };
 const setDock = (t: typeof scopeTab.value) => () => { if (viewMode.value === 'analysis') viewMode.value = 'schematic'; scopeTab.value = t; dockExtra.value = 'none'; };
 const hasSel = () => selection.value.length > 0;
-let clipboard: Doc['parts'] = [];
 
 async function openFile() {
   const f = await pickFile('.bsc,.json');
@@ -43,14 +43,14 @@ export function registerCoreCommands() {
     // Edit
     { id: 'edit.undo', label: 'Undo', hotkey: 'Ctrl+Z', menuPath: 'Edit/Undo', group: 0, run: undo, enabled: () => canUndo.value },
     { id: 'edit.redo', label: 'Redo', hotkey: 'Ctrl+Y / Ctrl+Shift+Z', menuPath: 'Edit/Redo', group: 0, run: redo, enabled: () => canRedo.value },
-    { id: 'edit.cut', label: 'Cut', hotkey: 'Ctrl+X', menuPath: 'Edit/Cut', group: 1, enabled: hasSel, run: () => { clipboard = doc.value.parts.filter(p => selection.value.includes(p.id)); editor.deleteSelection(); } },
-    { id: 'edit.copy', label: 'Copy', hotkey: 'Ctrl+C', menuPath: 'Edit/Copy', group: 1, enabled: hasSel, run: () => { clipboard = doc.value.parts.filter(p => selection.value.includes(p.id)); showToast(`Copied ${clipboard.length} part(s)`); } },
-    { id: 'edit.paste', label: 'Paste', hotkey: 'Ctrl+V', menuPath: 'Edit/Paste', group: 1, enabled: () => clipboard.length > 0, run: () => applyOps(clipboard.map(p => ({ op: 'add_part' as const, part: { ...structuredClone(p), id: p.id + '_' + Math.floor(Math.random() * 1000) } }))) },
+    { id: 'edit.cut', label: 'Cut', hotkey: 'Ctrl+X', menuPath: 'Edit/Cut', group: 1, enabled: hasSel, run: () => editor.cut() },
+    { id: 'edit.copy', label: 'Copy', hotkey: 'Ctrl+C', menuPath: 'Edit/Copy', group: 1, enabled: hasSel, run: () => { if (editor.copy()) showToast(`Copied ${selection.value.length} item(s)`); } },
+    { id: 'edit.paste', label: 'Paste', hotkey: 'Ctrl+V', menuPath: 'Edit/Paste', group: 1, enabled: () => editor.hasClipboard(), run: () => editor.paste() },
     { id: 'edit.delete', label: 'Delete', hotkey: 'Del', menuPath: 'Edit/Delete', group: 1, enabled: hasSel, run: () => editor.deleteSelection() },
     { id: 'edit.selectAll', label: 'Select all', hotkey: 'Ctrl+A', menuPath: 'Edit/Select all', group: 2, run: () => { selection.value = doc.value.parts.map(p => p.id); } },
     { id: 'edit.rotate', label: 'Rotate', hotkey: 'Ctrl+R', menuPath: 'Edit/Rotate', group: 3, enabled: hasSel, run: () => editor.rotate() },
     { id: 'edit.mirror', label: 'Mirror', hotkey: 'Ctrl+E', menuPath: 'Edit/Mirror', group: 3, enabled: hasSel, run: () => editor.mirror() },
-    { id: 'escape', label: 'Close dialog / take over / select tool', hotkey: 'Esc', run: escape },
+    { id: 'escape', label: 'Close dialog / take over / select tool', hotkey: 'Esc', run: escape, priority: () => !!(dialog.value || openMenu.value || agentPresence.value) },
     // View
     { id: 'view.schematic', label: 'Schematic view', hotkey: 'Ctrl+1', menuPath: 'View/Schematic', group: 0, run: () => { viewMode.value = 'schematic'; }, checked: () => viewMode.value === 'schematic' },
     { id: 'view.analysis', label: 'Analysis view', hotkey: 'Ctrl+2', menuPath: 'View/Analysis', group: 0, run: () => { viewMode.value = 'analysis'; }, checked: () => viewMode.value === 'analysis' },
@@ -66,7 +66,7 @@ export function registerCoreCommands() {
     { id: 'view.followAI', label: 'Follow AI', hotkey: 'Ctrl+Shift+F', menuPath: 'View/Follow AI', group: 3, run: () => { followAI.value = !followAI.value; }, checked: () => followAI.value },
     { id: 'view.theme', label: 'Light theme', hotkey: 'Ctrl+Shift+L', menuPath: 'View/Light theme', group: 3, run: () => { theme.value = theme.value === 'dark' ? 'light' : 'dark'; }, checked: () => theme.value === 'light' },
     { id: 'view.vcolor', label: 'Design voltage colours', hotkey: 'Ctrl+Shift+V', menuPath: 'View/Voltage colours', group: 3, run: () => { voltageColours.value = voltageColours.value === 'standard' ? 'design' : 'standard'; }, checked: () => voltageColours.value === 'design' },
-    { id: 'palette', label: 'Command palette', hotkey: 'Ctrl+K', menuPath: 'View/Command palette', group: 4, run: () => { dialog.value === 'palette' ? closeDialog() : openDialog('palette'); } },
+    { id: 'palette', label: 'Command palette', hotkey: 'Ctrl+K', menuPath: 'View/Command palette', group: 4, priority: true, run: () => { dialog.value === 'palette' ? closeDialog() : openDialog('palette'); } },
     // Place
     { id: 'tool.select', label: 'Select tool', hotkey: 'S', menuPath: 'Place/Select', group: 0, run: tool('select'), checked: () => activeTool.value === 'select' },
     { id: 'tool.wire', label: 'Wire', hotkey: 'W', menuPath: 'Place/Wire', group: 0, run: tool('wire'), checked: () => activeTool.value === 'wire' },
@@ -111,7 +111,7 @@ export function registerCoreCommands() {
     { id: 'tools.aiDemo', label: 'Simulate an AI agent session (demo)', hotkey: 'Ctrl+Alt+A', menuPath: 'Tools/AI demo', group: 1, run: aiDemo },
     { id: 'tools.clearActivity', label: 'Clear activity log', hotkey: 'Ctrl+Alt+L', menuPath: 'Tools/Clear activity', group: 1, run: () => { activity.value = []; } },
     // Examples
-    { id: 'examples.open', label: 'Browse examples…', hotkey: 'E', menuPath: 'Examples/Browse', group: 0, run: () => { dialog.value === 'examples' ? closeDialog() : openDialog('examples'); } },
+    { id: 'examples.open', label: 'Browse examples…', hotkey: 'E', menuPath: 'Examples/Browse', group: 0, priority: true, run: () => { dialog.value === 'examples' ? closeDialog() : openDialog('examples'); } },
     // Help
     { id: 'help.shortcuts', label: 'Keyboard shortcuts', hotkey: '?', menuPath: 'Help/Shortcuts', group: 0, run: () => openDialog('shortcuts') },
     { id: 'help.about', label: 'About BetterSPICE', hotkey: 'Ctrl+Alt+H', menuPath: 'Help/About', group: 1, run: () => openDialog('about') },
@@ -125,9 +125,9 @@ function aiDemo() {
   const name = 'claude';
   const steps: [string, () => void][] = [
     ['Reading the circuit', () => {}],
-    ['Changing RL to 330 Ω', () => applyOps([{ op: 'set_param', id: 'RL', key: 'r', value: 330 }], `ai:${name}`, 'Set RL to 330 Ω to reduce load current')],
-    ['Selecting C1', () => { selection.value = ['C1']; editor.highlight(['C1']); }],
-    ['Raising C1 to 1000 µF', () => applyOps([{ op: 'set_param', id: 'C1', key: 'c', value: 0.001 }], `ai:${name}`, 'Raised C1 to 1000 µF to cut ripple')],
+    ['Changing RL to 330 Ω', () => applyOps([{ op: 'set', id: 'RL', key: 'r', value: 330 }], `ai:${name}`, 'Set RL to 330 Ω to reduce load current')],
+    ['Selecting C1', () => { select(['C1'], `ai:${name}`); editor.focus(['C1']); }],
+    ['Raising C1 to 1000 µF', () => applyOps([{ op: 'set', id: 'C1', key: 'c', value: 0.001 }], `ai:${name}`, 'Raised C1 to 1000 µF to cut ripple')],
     ['Running a transient', () => { logActivity(`ai:${name}`, 'Ran transient 200 ms, max step 1 µs'); }],
   ];
   let i = 0;

@@ -1,6 +1,6 @@
 // Inspector: selected part header, live V / I / P, parameters with units and sliders, model picker, AI badge.
 import { useState } from 'preact/hooks';
-import { selection, doc, readings, applyOps, editor, type Part } from '@/shell/adapters';
+import { selection, doc, readings, setParam, editor, lastAuthor as docAuthor, type Part } from '@/shell/adapters';
 import { lastAuthor } from '@/state/ui';
 import { eng, parseEng } from '@/shell/format';
 import { EngInput } from '@/shell/EngInput';
@@ -8,6 +8,14 @@ import { Sym } from '@/panels/library/symbols';
 import { models } from '@/panels/library/catalog';
 import { PARAMS, TYPE_NAME, TYPE_SYM, type ParamDef } from './params';
 import { CodeTab } from './CodeTab';
+import { CATALOG } from '@/editor';
+
+/** Fields for types without a hand-written definition: numeric defaults from the editor catalog. */
+function catalogDefs(type: string): ParamDef[] {
+  const p = CATALOG[type]?.params ?? {};
+  return Object.entries(p).filter(([, v]) => typeof v === 'number' || typeof v === 'string' && v.length < 40)
+    .map(([key, v]) => ({ key, label: key.replace(/_/g, ' ').replace(/^./, c => c.toUpperCase()), def: v as number | string, ...(typeof v === 'string' ? { text: true } : {}) }));
+}
 import { addToScope } from '@/panels/scope/scope-state';
 
 function sliderPos(d: ParamDef, v: number): number {
@@ -22,8 +30,8 @@ function sliderVal(d: ParamDef, x: number): number {
 }
 
 function Field({ part, d }: { part: Part; d: ParamDef }) {
-  const raw = part.p[d.key] ?? d.def;
-  const set = (value: unknown) => applyOps([{ op: 'set_param', id: part.id, key: d.key, value }]);
+  const raw = part.p?.[d.key] ?? d.def;
+  const set = (value: unknown) => setParam(part.id, d.key, value);
   if (d.options) {
     return (
       <div class="insp-field">
@@ -32,6 +40,14 @@ function Field({ part, d }: { part: Part; d: ParamDef }) {
           {d.options.map(o => <option key={o} value={o}>{o === '0' ? 'No' : o === '1' ? 'Yes' : o}</option>)}
         </select>
         {d.note && <span class="insp-note">{d.note}</span>}
+      </div>
+    );
+  }
+  if (d.text || (typeof raw === 'string' && !isFinite(parseEng(raw)))) {
+    return (
+      <div class="insp-field">
+        <label class="insp-lab" for={`f-${d.key}`}>{d.label}</label>
+        <input id={`f-${d.key}`} class="input insp-in" value={String(raw)} onChange={e => set((e.currentTarget as HTMLInputElement).value)} />
       </div>
     );
   }
@@ -53,13 +69,14 @@ function Field({ part, d }: { part: Part; d: ParamDef }) {
 
 function ModelPicker({ part }: { part: Part }) {
   const list = models.value.filter(m => m.type === part.type).slice(0, 400);
-  if (!list.length && !part.model) return null;
+  const model = typeof part.p?.model === 'string' ? (part.p.model as string) : '';
+  if (!list.length && !model) return null;
   return (
     <div class="insp-field">
       <label class="insp-lab" for="f-model">Model</label>
-      <select id="f-model" class="input" value={part.model ?? ''} onChange={e => applyOps([{ op: 'set_model', id: part.id, model: (e.currentTarget as HTMLSelectElement).value }])}>
+      <select id="f-model" class="input" value={model} onChange={e => setParam(part.id, 'model', (e.currentTarget as HTMLSelectElement).value || undefined)}>
         <option value="">Ideal / parameters below</option>
-        {part.model && !list.some(m => m.mpn === part.model) && <option value={part.model}>{part.model}</option>}
+        {model && !list.some(m => m.mpn === model) && <option value={model}>{model}</option>}
         {list.map(m => <option key={m.mpn} value={m.mpn}>{m.mpn} · {m.desc}</option>)}
       </select>
     </div>
@@ -72,8 +89,8 @@ export function Inspector() {
   const part = id ? doc.value.parts.find(p => p.id === id) : undefined;
   if (!part) return <div class="empty">Select a part to edit it while the simulation runs.</div>;
   const r = readings.value[part.id];
-  const who = lastAuthor.value[part.id];
-  const defs = PARAMS[part.type] ?? [];
+  const who = docAuthor.value[part.id] ?? lastAuthor.value[part.id];
+  const defs = PARAMS[part.type] ?? catalogDefs(part.type);
   const isCtrl = part.type === 'ctrl';
   return (
     <div class="insp">
@@ -81,7 +98,7 @@ export function Inspector() {
         <span class="insp-icon"><Sym name={TYPE_SYM[part.type] ?? 'reg'} w={30} h={22} /></span>
         <div class="insp-t">
           <div class="insp-title">{part.id}{who && who.startsWith('ai:') && <span class="ai-badge" title={`Last edited by ${who.slice(3)}`}>AI · {who.slice(3)}</span>}</div>
-          <div class="insp-type">{TYPE_NAME[part.type] ?? part.type}{part.variant ? ` · ${part.variant}` : ''}{part.model ? ` · ${part.model}` : ''}</div>
+          <div class="insp-type">{TYPE_NAME[part.type] ?? CATALOG[part.type]?.name ?? part.type}{part.variant ? ` · ${part.variant}` : ''}{typeof part.p?.model === 'string' ? ` · ${part.p.model}` : ''}</div>
         </div>
       </div>
       {selection.value.length > 1 && <div class="insp-note multi">{selection.value.length} parts selected; showing {part.id}.</div>}
@@ -104,7 +121,7 @@ export function Inspector() {
         </div>
       )}
       <div class="insp-actions">
-        <button class="insp-btn" onClick={() => addToScope(part.id)}>Add to scope</button>
+        <button class="insp-btn" onClick={() => { editor.addProbe(part.id); addToScope(part.id); }}>Add to scope</button>
         <button class="insp-btn ghost" onClick={() => editor.deleteSelection()}>Delete <kbd>Del</kbd></button>
       </div>
     </div>

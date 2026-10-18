@@ -2,7 +2,7 @@
 import { computed } from '@preact/signals';
 import { useMemo } from 'preact/hooks';
 import { scopeTab, consoleLog, activity } from '@/state/ui';
-import { traces, diags } from '@/shell/adapters';
+import { scope, diags } from '@/shell/adapters';
 import { Icon } from '@/shell/icons';
 import { eng } from '@/shell/format';
 import { WaveView } from '@/panels/analysis/WaveView';
@@ -16,28 +16,24 @@ import { Console } from '@/panels/console/Console';
 import { scopeCursors, scopeZoom, scopeReset } from './scope-state';
 import { bodePanes } from '@/panels/analysis/AnalysisView';
 
-const liveX = computed(() => {
-  const t = traces.value[0];
-  if (!t) return new Float64Array(0);
-  const n = t.values.length, x = new Float64Array(n);
-  for (let i = 0; i < n; i++) x[i] = (i - (n - 1)) * t.dt;
-  return x;
-});
+function lastFinite(v: ArrayLike<number>) { for (let i = v.length - 1; i >= 0; i--) if (isFinite(v[i])) return v[i]; return NaN; }
 
 function Legend({ float }: { float?: boolean }) {
+  const sc = scope.value;
   return (
     <div class={float ? 'legend-float' : 'legend'} aria-hidden={float ? 'true' : undefined}>
-      {traces.value.map(t => (
-        <span key={t.name} class="lg"><i style={{ background: t.color }} />{t.name}<b>{eng(t.values[t.values.length - 1], t.unit)}</b></span>
+      {sc.series.map(t => (
+        <span key={t.name} class="lg"><i style={{ background: t.color }} />{t.name}<b>{eng(lastFinite(t.values), t.unit)}</b></span>
       ))}
+      {sc.series.length === 0 && <span class="lg">No probes. Select a part and press Add to scope, or use the probe tool (P).</span>}
     </div>
   );
 }
 
 function ScopeBody() {
-  const tr = traces.value;
-  const panes = useMemo(() => [{ series: tr.map(t => ({ name: t.name, unit: t.unit, values: t.values, color: t.color })) }], [tr]);
-  return <WaveView x={liveX.value} xUnit="s" live panes={panes} cursors={scopeCursors.value} readout={scopeCursors.value} resetKey={scopeReset.value} zoomCmd={scopeZoom.value} />;
+  const sc = scope.value;
+  const panes = useMemo(() => [{ series: sc.series.map(t => ({ name: t.name, unit: t.unit, values: t.values, color: t.color })) }], [sc]);
+  return <WaveView x={sc.x} xUnit="s" live panes={panes} cursors={scopeCursors.value} readout={scopeCursors.value} resetKey={scopeReset.value} zoomCmd={scopeZoom.value} />;
 }
 
 function BodeBody() {
@@ -50,9 +46,14 @@ function BodeBody() {
 }
 
 function FftBody() {
-  const tr = traces.value;
-  const w = useMemo(() => (tr[0] ? fftMag(tr[1]?.values ?? tr[0].values, tr[0].dt, 'hann', 4096) : null), [tr]);
-  if (!w) return <div class="empty pad">No live traces.</div>;
+  const sc = scope.value;
+  const w = useMemo(() => {
+    const s0 = sc.series[0], n = sc.x.length;
+    if (!s0 || n < 64) return null;
+    const vals = Array.from(s0.values, v => (isFinite(v) ? v : 0));
+    return fftMag(vals, (sc.x[n - 1] - sc.x[0]) / (n - 1), 'hann', 4096);
+  }, [sc]);
+  if (!w) return <div class="empty pad">No live traces yet. Add a probe to see its spectrum.</div>;
   return <WaveView x={w.t} xUnit="Hz" xLog panes={[{ series: w.series }]} cursors={scopeCursors.value} readout={scopeCursors.value} resetKey={scopeReset.value} zoomCmd={scopeZoom.value} />;
 }
 
