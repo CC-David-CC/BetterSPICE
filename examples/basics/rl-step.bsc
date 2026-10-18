@@ -1,0 +1,21 @@
+{
+  "bsc": 1,
+  "name": "RL current rise",
+  "category": "Basics",
+  "description": "A 10 V step drives L1 through R1; the current rises to V/R = 100 mA with τ = L/R = 1 ms, and the inductor voltage swings negative when the source switches off.",
+  "sim": {"dt":0.000001,"speed":0.005,"vRange":10,"simulate":{"stop":0.02,"maxStep":0.00001}},
+  "parts": [
+    {"id":"V1","type":"vpulse","pins":[[4,4],[4,8]],"p":{"v1":0,"v2":10,"width":0.005,"period":0.01,"rise":0.000001,"fall":0.000001}},
+    {"id":"R1","type":"res","pins":[[8,2],[12,2]],"p":{"r":100}},
+    {"id":"L1","type":"ind","pins":[[16,4],[16,8]],"p":{"l":0.1}},
+    {"id":"GND1","type":"gnd","pins":[[10,10]]}
+  ],
+  "wires": [
+    [4,10,10,10], [10,10,16,10], [4,2,4,4], [4,8,4,10], [4,2,6,2], [6,2,8,2],
+    [12,2,14,2], [14,2,16,2], [16,2,16,4], [16,8,16,10]
+  ],
+  "probes": [
+    {"label":"V L1","kind":"v","at":[16,2]},
+    {"label":"I L1","kind":"i","part":"L1"}
+  ]
+}

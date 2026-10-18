@@ -1,0 +1,282 @@
+//! Numeric helpers: a scalar trait shared by the real and complex solvers,
+//! a small complex type and smooth (C1/C-inf) helper functions used by the
+//! behavioural models so Newton never sees a kink.
+
+use std::ops::{Add, AddAssign, Div, Mul, Neg, Sub, SubAssign};
+
+pub trait Scalar:
+    Copy
+    + Default
+    + PartialEq
+    + std::fmt::Debug
+    + Add<Output = Self>
+    + Sub<Output = Self>
+    + Mul<Output = Self>
+    + Div<Output = Self>
+    + Neg<Output = Self>
+    + AddAssign
+    + SubAssign
+{
+    fn zero() -> Self;
+    fn mag(self) -> f64;
+    fn is_finite_s(self) -> bool;
+}
+
+impl Scalar for f64 {
+    #[inline]
+    fn zero() -> Self {
+        0.0
+    }
+    #[inline]
+    fn mag(self) -> f64 {
+        self.abs()
+    }
+    #[inline]
+    fn is_finite_s(self) -> bool {
+        self.is_finite()
+    }
+}
+
+#[derive(Clone, Copy, Debug, Default, PartialEq)]
+pub struct C64 {
+    pub re: f64,
+    pub im: f64,
+}
+
+impl C64 {
+    pub const fn new(re: f64, im: f64) -> C64 {
+        C64 { re, im }
+    }
+    pub fn norm(self) -> f64 {
+        self.re.hypot(self.im)
+    }
+    pub fn arg(self) -> f64 {
+        self.im.atan2(self.re)
+    }
+}
+
+impl Add for C64 {
+    type Output = C64;
+    #[inline]
+    fn add(self, o: C64) -> C64 {
+        C64::new(self.re + o.re, self.im + o.im)
+    }
+}
+impl Sub for C64 {
+    type Output = C64;
+    #[inline]
+    fn sub(self, o: C64) -> C64 {
+        C64::new(self.re - o.re, self.im - o.im)
+    }
+}
+impl Mul for C64 {
+    type Output = C64;
+    #[inline]
+    fn mul(self, o: C64) -> C64 {
+        C64::new(self.re * o.re - self.im * o.im, self.re * o.im + self.im * o.re)
+    }
+}
+impl Div for C64 {
+    type Output = C64;
+    #[inline]
+    fn div(self, o: C64) -> C64 {
+        // Smith's algorithm
+        if o.re.abs() >= o.im.abs() {
+            let r = o.im / o.re;
+            let d = o.re + o.im * r;
+            C64::new((self.re + self.im * r) / d, (self.im - self.re * r) / d)
+        } else {
+            let r = o.re / o.im;
+            let d = o.re * r + o.im;
+            C64::new((self.re * r + self.im) / d, (self.im * r - self.re) / d)
+        }
+    }
+}
+impl Neg for C64 {
+    type Output = C64;
+    #[inline]
+    fn neg(self) -> C64 {
+        C64::new(-self.re, -self.im)
+    }
+}
+impl AddAssign for C64 {
+    #[inline]
+    fn add_assign(&mut self, o: C64) {
+        self.re += o.re;
+        self.im += o.im;
+    }
+}
+impl SubAssign for C64 {
+    #[inline]
+    fn sub_assign(&mut self, o: C64) {
+        self.re -= o.re;
+        self.im -= o.im;
+    }
+}
+impl Scalar for C64 {
+    fn zero() -> Self {
+        C64::new(0.0, 0.0)
+    }
+    #[inline]
+    fn mag(self) -> f64 {
+        self.re.abs() + self.im.abs()
+    }
+    fn is_finite_s(self) -> bool {
+        self.re.is_finite() && self.im.is_finite()
+    }
+}
+
+/// Logistic sigmoid 0..1.
+#[inline]
+pub fn sigmoid(x: f64) -> f64 {
+    if x >= 0.0 {
+        1.0 / (1.0 + (-x).exp())
+    } else {
+        let e = x.exp();
+        e / (1.0 + e)
+    }
+}
+
+/// ln(1 + e^x) without overflow.
+#[inline]
+pub fn softplus(x: f64) -> f64 {
+    if x > 30.0 {
+        x
+    } else if x < -30.0 {
+        x.exp()
+    } else {
+        x.exp().ln_1p()
+    }
+}
+
+/// Smooth max(a, b) with corner width w.
+#[inline]
+pub fn smax(a: f64, b: f64, w: f64) -> f64 {
+    let d = a - b;
+    0.5 * (a + b + (d * d + w * w).sqrt())
+}
+
+/// Smooth min(a, b) with corner width w.
+#[inline]
+pub fn smin(a: f64, b: f64, w: f64) -> f64 {
+    let d = a - b;
+    0.5 * (a + b - (d * d + w * w).sqrt())
+}
+
+/// Smooth clamp of x into [lo, hi] with corner width w (hi > lo).
+#[inline]
+pub fn sclamp(x: f64, lo: f64, hi: f64, w: f64) -> f64 {
+    if hi <= lo {
+        return 0.5 * (lo + hi);
+    }
+    let w = w.min(0.25 * (hi - lo));
+    smin(smax(x, lo, w), hi, w)
+}
+
+/// C1 smoothstep 0..1 for x in 0..1.
+#[inline]
+pub fn smoothstep(x: f64) -> f64 {
+    let x = x.clamp(0.0, 1.0);
+    x * x * (3.0 - 2.0 * x)
+}
+
+/// Safe exponential (linear continuation above `lim`).
+#[inline]
+pub fn exp_lim(x: f64) -> (f64, f64) {
+    const LIM: f64 = 80.0;
+    if x > LIM {
+        let e = LIM.exp();
+        (e * (1.0 + x - LIM), e)
+    } else {
+        let e = x.exp();
+        (e, e)
+    }
+}
+
+/// kT/q at 27 °C with ngspice constants (CONSTboltz / CHARGE * REFTEMP).
+pub const VT: f64 = 1.38064852e-23 / 1.6021766208e-19 * 300.15;
+
+/// SPICE junction voltage limiting (after ngspice DEVpnjlim, BSD-3).
+pub fn pnjlim(vnew: f64, vold: f64, vt: f64, vcrit: f64) -> (f64, bool) {
+    if vnew > vcrit && (vnew - vold).abs() > vt + vt {
+        if vold > 0.0 {
+            let arg = 1.0 + (vnew - vold) / vt;
+            if arg > 0.0 {
+                (vold + vt * arg.ln(), true)
+            } else {
+                (vcrit, true)
+            }
+        } else {
+            (vt * (vnew / vt).ln(), true)
+        }
+    } else if vnew < 0.0 {
+        // ngspice 3f5 reverse limiting
+        let arg = if vold > 0.0 { -vold - 1.0 } else { 2.0 * vold - 1.0 };
+        if vnew < arg {
+            (arg, true)
+        } else {
+            (vnew, false)
+        }
+    } else {
+        (vnew, false)
+    }
+}
+
+/// SPICE FET gate voltage limiting (after ngspice DEVfetlim, BSD-3).
+pub fn fetlim(vnew: f64, vold: f64, vto: f64) -> f64 {
+    let vtsthi = (2.0 * (vold - vto)).abs() + 2.0;
+    let vtstlo = 0.5 * vtsthi + 2.0;
+    let vtox = vto + 3.5;
+    let delv = vnew - vold;
+    let mut v = vnew;
+    if vold >= vto {
+        if vold >= vtox {
+            if delv <= 0.0 {
+                if vnew >= vtox {
+                    if -delv > vtstlo {
+                        v = vold - vtstlo;
+                    }
+                } else {
+                    v = vnew.max(vto + 2.0);
+                }
+            } else if delv >= vtsthi {
+                v = vold + vtsthi;
+            }
+        } else if delv <= 0.0 {
+            v = vnew.max(vto - 0.5);
+        } else {
+            v = vnew.min(vto + 4.0);
+        }
+    } else if delv <= 0.0 {
+        if -delv > vtsthi {
+            v = vold - vtsthi;
+        }
+    } else {
+        let vtemp = vto + 0.5;
+        if vnew <= vtemp {
+            if delv > vtstlo {
+                v = vold + vtstlo;
+            }
+        } else {
+            v = vtemp;
+        }
+    }
+    v
+}
+
+/// SPICE drain-source limiting (after ngspice DEVlimvds, BSD-3).
+pub fn limvds(vnew: f64, vold: f64) -> f64 {
+    if vold >= 3.5 {
+        if vnew > vold {
+            vnew.min(3.0 * vold + 2.0)
+        } else if vnew < 3.5 {
+            vnew.max(2.0)
+        } else {
+            vnew
+        }
+    } else if vnew > vold {
+        vnew.min(4.0)
+    } else {
+        vnew.max(-0.5)
+    }
+}

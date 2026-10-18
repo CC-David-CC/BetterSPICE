@@ -1,0 +1,26 @@
+{
+  "bsc": 1,
+  "name": "Voltage divider with load",
+  "category": "Basics",
+  "description": "R1 and R2 halve 10 V; the 10 kΩ load RL pulls VOUT down to 3.3 V. Change RL or make R1 and R2 smaller to see how a stiff divider holds its voltage.",
+  "sim": {"dt":0.00001,"speed":0.001,"vRange":10,"simulate":{"stop":0.001,"maxStep":0.00001}},
+  "parts": [
+    {"id":"V1","type":"vdc","pins":[[4,6],[4,10]],"p":{"v":10}},
+    {"id":"R1","type":"res","pins":[[10,2],[10,6]],"p":{"r":10000}},
+    {"id":"R2","type":"res","pins":[[10,10],[10,14]],"p":{"r":10000}},
+    {"id":"RL","type":"res","pins":[[16,9],[16,13]],"p":{"r":10000}},
+    {"id":"GND1","type":"gnd","pins":[[7,14]]}
+  ],
+  "wires": [
+    [4,2,10,2], [4,14,7,14], [7,14,10,14], [10,14,16,14], [4,2,4,6], [4,10,4,14],
+    [10,6,10,8], [10,8,10,10], [10,8,16,8], [16,8,16,9], [16,13,16,14]
+  ],
+  "labels": [
+    {"name":"VOUT","at":[16,8]}
+  ],
+  "probes": [
+    {"label":"V out","kind":"v","at":[16,8]},
+    {"label":"I R1","kind":"i","part":"R1"},
+    {"label":"I load","kind":"i","part":"RL"}
+  ]
+}

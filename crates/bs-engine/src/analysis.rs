@@ -1,29 +1,300 @@
 //! Batch analyses used by Simulate (native) and the WASM build.
 
+use serde::{Deserialize, Serialize};
+
 use crate::circuit::Circuit;
 use crate::diag::{codes, Diag};
-use crate::types::{AcResult, OpResult, Waves};
+use crate::engine::{Engine, Opts};
+use crate::matrix::Lu;
+use crate::num::C64;
+use crate::types::{AcResult, AcSeries, OpResult, Series, Waves};
 
-fn not_impl(what: &str) -> Vec<Diag> {
-    vec![Diag::error(codes::E_MODEL, format!("The {what} analysis is not implemented yet."), "Wait for the next engine build.")]
+/// Integration method for the transient.
+#[derive(Clone, Copy, Debug, Default, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(rename_all = "lowercase")]
+pub enum Method {
+    /// Trapezoidal with backward-Euler restarts (ngspice default).
+    #[default]
+    Trap,
+    /// Backward Euler only (heavily damped, first order).
+    Euler,
+}
+
+/// Solver settings (defaults match ngspice).
+#[derive(Clone, Debug, Serialize, Deserialize)]
+#[serde(default)]
+pub struct SimOptions {
+    pub reltol: f64,
+    pub vntol: f64,
+    pub abstol: f64,
+    pub chgtol: f64,
+    pub trtol: f64,
+    pub gmin: f64,
+    /// DC Newton iteration limit (itl1).
+    pub itl_dc: u32,
+    /// Transient Newton iteration limit per step (itl4).
+    pub itl_tran: u32,
+    pub method: Method,
+    /// Record every accepted point (true) or only points spaced >= max_step/... (false = all anyway).
+    pub hmin: f64,
+}
+
+impl Default for SimOptions {
+    fn default() -> SimOptions {
+        let o = Opts::default();
+        SimOptions {
+            reltol: o.reltol,
+            vntol: o.vntol,
+            abstol: o.abstol,
+            chgtol: o.chgtol,
+            trtol: o.trtol,
+            gmin: o.gmin,
+            itl_dc: o.itl_dc,
+            itl_tran: o.itl_tran,
+            method: Method::Trap,
+            hmin: o.hmin,
+        }
+    }
+}
+
+impl SimOptions {
+    fn apply(&self, e: &mut Engine) {
+        e.opts = Opts {
+            reltol: self.reltol,
+            vntol: self.vntol,
+            abstol: self.abstol,
+            chgtol: self.chgtol,
+            trtol: self.trtol,
+            gmin: self.gmin,
+            itl_dc: self.itl_dc,
+            itl_tran: self.itl_tran,
+            hmin: self.hmin,
+        };
+        e.force_be = self.method == Method::Euler;
+    }
+}
+
+fn engine(c: &Circuit, o: &SimOptions) -> Result<Engine, Vec<Diag>> {
+    let d = crate::checks::check(c);
+    if crate::diag::has_errors(&d) {
+        return Err(d);
+    }
+    let mut e = Engine::new(c)?;
+    o.apply(&mut e);
+    Ok(e)
+}
+
+/// Current series names per part pin: "I(R1)" for two-pin parts (into pin 1), else "I(Q1.c)".
+fn current_names(c: &Circuit) -> Vec<(usize, usize, String)> {
+    let mut v = Vec::new();
+    for (i, p) in c.parts.iter().enumerate() {
+        if p.kind == "gnd" {
+            continue;
+        }
+        if p.pins.len() == 2 {
+            v.push((i, 0, format!("I({})", p.id)));
+        } else {
+            for k in 0..p.pins.len() {
+                v.push((i, k, format!("I({}.{})", p.id, crate::params::pin_name(&p.kind, p.variant.as_deref(), k))));
+            }
+        }
+    }
+    v
 }
 
 /// DC operating point.
-pub fn op(_c: &Circuit) -> Result<OpResult, Vec<Diag>> {
-    Err(not_impl("operating point"))
+pub fn op(c: &Circuit) -> Result<OpResult, Vec<Diag>> {
+    op_with(c, &SimOptions::default())
+}
+
+pub fn op_with(c: &Circuit, o: &SimOptions) -> Result<OpResult, Vec<Diag>> {
+    let mut e = engine(c, o)?;
+    let method = e.op().map_err(|d| vec![d])?;
+    let pin_i = e.pin_currents();
+    Ok(OpResult {
+        node_v: e.node_v(),
+        net_names: c.nets.iter().map(|n| n.name.clone()).collect(),
+        part_ids: c.parts.iter().map(|p| p.id.clone()).collect(),
+        power: e.powers(&pin_i),
+        pin_i,
+        iters: e.total_iters as u32,
+        method: method.to_string(),
+        diags: std::mem::take(&mut e.diags),
+    })
 }
 
 /// Transient from 0 to `stop` with steps no larger than `max_step`.
-pub fn tran(_c: &Circuit, _stop: f64, _max_step: f64) -> Result<Waves, Vec<Diag>> {
-    Err(not_impl("transient"))
+pub fn tran(c: &Circuit, stop: f64, max_step: f64) -> Result<Waves, Vec<Diag>> {
+    tran_with(c, stop, max_step, &SimOptions::default())
+}
+
+pub fn tran_with(c: &Circuit, stop: f64, max_step: f64, o: &SimOptions) -> Result<Waves, Vec<Diag>> {
+    if stop.is_nan() || stop <= 0.0 {
+        return Err(vec![Diag::error(codes::E_PARAM, format!("Transient stop time {stop} must be > 0."), "Set a positive stop time.")]);
+    }
+    let mut e = engine(c, o)?;
+    e.op().map_err(|d| vec![d])?;
+    let ms = if max_step > 0.0 { max_step } else { stop / 50.0 };
+    e.start_tran(ms.min(stop / 10.0).max(stop * 1e-9).min(ms));
+    e.max_step = ms;
+    e.stop_bp = stop;
+    let cur = current_names(c);
+    let nn = c.nets.len();
+    let mut w = Waves { x_name: "time".into(), ..Waves::default() };
+    for n in 1..nn {
+        w.series.push(Series { name: format!("V({})", c.nets[n].name), unit: "V".into(), values: vec![] });
+    }
+    for (_, _, name) in &cur {
+        w.series.push(Series { name: name.clone(), unit: "A".into(), values: vec![] });
+    }
+    let mut pin_i: Vec<Vec<f64>> = Vec::new();
+    let record = |e: &Engine, w: &mut Waves, pin_i: &mut Vec<Vec<f64>>| {
+        w.t.push(e.t);
+        for n in 1..nn {
+            w.series[n - 1].values.push(e.x[n]);
+        }
+        e.pin_currents_into(pin_i);
+        for (k, (pi, pin, _)) in cur.iter().enumerate() {
+            w.series[nn - 1 + k].values.push(pin_i[*pi][*pin]);
+        }
+    };
+    record(&e, &mut w, &mut pin_i);
+    let tol = stop * 1e-12;
+    while e.t < stop - tol {
+        if let Err(d) = e.step() {
+            let mut ds = vec![d];
+            ds.extend(std::mem::take(&mut e.diags));
+            return Err(ds);
+        }
+        record(&e, &mut w, &mut pin_i);
+        if e.diags.iter().any(|d| d.is_error()) {
+            return Err(std::mem::take(&mut e.diags));
+        }
+    }
+    w.diags = std::mem::take(&mut e.diags);
+    Ok(w)
 }
 
 /// Small-signal AC: `source` is the id of a vsin/vdc used as the 1 V AC source.
-pub fn ac(_c: &Circuit, _source: &str, _f_start: f64, _f_stop: f64, _pts_per_dec: u32) -> Result<AcResult, Vec<Diag>> {
-    Err(not_impl("AC"))
+pub fn ac(c: &Circuit, source: &str, f_start: f64, f_stop: f64, pts_per_dec: u32) -> Result<AcResult, Vec<Diag>> {
+    ac_with(c, source, f_start, f_stop, pts_per_dec, &SimOptions::default())
+}
+
+pub fn ac_with(c: &Circuit, source: &str, f_start: f64, f_stop: f64, pts_per_dec: u32, o: &SimOptions) -> Result<AcResult, Vec<Diag>> {
+    let Some(si) = c.part_index(source) else {
+        return Err(vec![Diag::error(codes::E_PARAM, format!("AC source {source} is not in the circuit."), "Pick a voltage or current source id.")]);
+    };
+    let kind = c.parts[si].kind.as_str();
+    if !matches!(kind, "vdc" | "vsin" | "vpulse" | "vpwl" | "idc" | "isin" | "battery") {
+        return Err(vec![Diag::error(
+            codes::E_PARAM,
+            format!("AC source {source} is a {kind}, not an independent source."),
+            "Pick a vdc, vsin, idc or isin part as the AC source.",
+        )
+        .with_parts([source.to_string()])]);
+    }
+    if !(f_start > 0.0 && f_stop >= f_start) {
+        return Err(vec![Diag::error(codes::E_PARAM, "AC needs 0 < f_start <= f_stop.", "Set a positive frequency range.")]);
+    }
+    let mut e = engine(c, o)?;
+    e.op().map_err(|d| vec![d])?;
+    let (g, cmat) = e.linearize().map_err(|d| vec![d])?;
+    let n = e.n_unknowns();
+    let mut lu: Lu<C64> = Lu::new(n, e.pattern());
+    let ppd = pts_per_dec.max(1) as f64;
+    let mut freqs = Vec::new();
+    let dec = (f_stop / f_start).log10();
+    let npts = (dec * ppd).round() as usize + 1;
+    for k in 0..npts {
+        let f = if npts == 1 { f_start } else { f_start * 10f64.powf(k as f64 / ppd) };
+        freqs.push(f.min(f_stop));
+    }
+    let nn = c.nets.len();
+    let mut out = AcResult { f: freqs.clone(), ..AcResult::default() };
+    for net in 1..nn {
+        out.series.push(AcSeries { name: format!("V({})", c.nets[net].name), mag_db: vec![], phase_deg: vec![] });
+    }
+    let br = e.devs[si].branch();
+    let (pa, pb) = (c.parts[si].nets[0], c.parts[si].nets[1]);
+    let mut vals = vec![C64::default(); g.len()];
+    let mut rhs = vec![C64::default(); n + 1];
+    for &f in &freqs {
+        let w = 2.0 * std::f64::consts::PI * f;
+        for k in 0..g.len() {
+            vals[k] = C64::new(g[k], w * cmat[k]);
+        }
+        vals[0] = C64::default();
+        lu.factor(&vals).map_err(|_| {
+            vec![Diag::error(codes::E_SINGULAR, format!("The AC equations are singular at {}.", crate::diag::eng(f, "Hz")), "Check for floating nets or loops of sources.")]
+        })?;
+        rhs.iter_mut().for_each(|v| *v = C64::default());
+        match br {
+            Some(b) => rhs[b] = C64::new(1.0, 0.0),
+            None => {
+                // current source: 1 A leaving + into the circuit
+                rhs[pa] += C64::new(1.0, 0.0);
+                rhs[pb] -= C64::new(1.0, 0.0);
+            }
+        }
+        rhs[0] = C64::default();
+        lu.solve(&mut rhs);
+        for net in 1..nn {
+            let v = rhs[net];
+            let s = &mut out.series[net - 1];
+            s.mag_db.push(20.0 * v.norm().max(1e-300).log10());
+            s.phase_deg.push(v.arg().to_degrees());
+        }
+    }
+    out.diags = std::mem::take(&mut e.diags);
+    Ok(out)
 }
 
 /// DC sweep of a source value (`v` of a voltage source, `i` of a current source).
-pub fn dc_sweep(_c: &Circuit, _source: &str, _start: f64, _stop: f64, _step: f64) -> Result<Waves, Vec<Diag>> {
-    Err(not_impl("DC sweep"))
+pub fn dc_sweep(c: &Circuit, source: &str, start: f64, stop: f64, step: f64) -> Result<Waves, Vec<Diag>> {
+    dc_sweep_with(c, source, start, stop, step, &SimOptions::default())
+}
+
+pub fn dc_sweep_with(c: &Circuit, source: &str, start: f64, stop: f64, step: f64, o: &SimOptions) -> Result<Waves, Vec<Diag>> {
+    let Some(si) = c.part_index(source) else {
+        return Err(vec![Diag::error(codes::E_PARAM, format!("Sweep source {source} is not in the circuit."), "Pick a voltage or current source id.")]);
+    };
+    if step == 0.0 || ((stop - start) / step) < 0.0 || ((stop - start) / step) > 1e6 {
+        return Err(vec![Diag::error(
+            codes::E_PARAM,
+            format!("DC sweep from {start} to {stop} with step {step} has no valid points."),
+            "Use a non-zero step with the sign of stop - start.",
+        )]);
+    }
+    let mut e = engine(c, o)?;
+    let cur = current_names(c);
+    let nn = c.nets.len();
+    let mut w = Waves { x_name: source.to_string(), ..Waves::default() };
+    for n in 1..nn {
+        w.series.push(Series { name: format!("V({})", c.nets[n].name), unit: "V".into(), values: vec![] });
+    }
+    for (_, _, name) in &cur {
+        w.series.push(Series { name: name.clone(), unit: "A".into(), values: vec![] });
+    }
+    let npts = ((stop - start) / step + 1e-9).floor() as usize + 1;
+    let mut pin_i = Vec::new();
+    for k in 0..npts {
+        let v = start + step * k as f64;
+        if !e.devs[si].set_dc(v) {
+            return Err(vec![Diag::error(codes::E_PARAM, format!("{source} cannot be swept."), "Pick an independent source.").with_parts([source.to_string()])]);
+        }
+        e.op_from(k > 0).map_err(|mut d| {
+            d.message = format!("{} (sweep {} = {})", d.message.trim_end_matches('.'), source, v);
+            vec![d]
+        })?;
+        w.t.push(v);
+        for n in 1..nn {
+            w.series[n - 1].values.push(e.x[n]);
+        }
+        e.pin_currents_into(&mut pin_i);
+        for (k2, (pi, pin, _)) in cur.iter().enumerate() {
+            w.series[nn - 1 + k2].values.push(pin_i[*pi][*pin]);
+        }
+    }
+    w.diags = std::mem::take(&mut e.diags);
+    Ok(w)
 }
