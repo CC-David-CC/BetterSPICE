@@ -871,6 +871,13 @@ export class Editor {
     on(c, 'dblclick', e => this.onDbl(e, pos(e)));
     on(c, 'wheel', e => {
       e.preventDefault();
+      // trackpad two-finger scroll pans; mouse wheel and pinch (ctrlKey) zoom around the cursor
+      const trackpadPan = !e.ctrlKey && e.deltaMode === 0 && (e.deltaX !== 0 || (Math.abs(e.deltaY) < 40 && !Number.isInteger(e.deltaY)));
+      if (trackpadPan) {
+        this.ox -= e.deltaX; this.oy -= e.deltaY; this.anim = null;
+        this.writeView(); this.markDirty();
+        return;
+      }
       const [sx, sy] = pos(e), f = Math.exp(-e.deltaY * (e.ctrlKey ? 0.01 : 0.0015));
       const ns = Math.max(0.1, Math.min(5, this.scale * f));
       this.ox = sx - (sx - this.ox) * ns / this.scale; this.oy = sy - (sy - this.oy) * ns / this.scale;
