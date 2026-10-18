@@ -1,11 +1,161 @@
 {
   "version": "2.0.0",
   "tasks": [
-    { "label": "UI: dev server (browser)", "type": "shell", "command": "npm run dev", "options": { "cwd": "${workspaceFolder}/ui" }, "isBackground": true, "problemMatcher": [] },
-    { "label": "App: run desktop (tauri dev)", "type": "shell", "command": "npm run tauri dev", "options": { "cwd": "${workspaceFolder}/ui" }, "isBackground": true, "problemMatcher": [] },
-    { "label": "Engine: build WASM", "type": "shell", "command": "pwsh -File scripts/build-wasm.ps1", "problemMatcher": [] },
-    { "label": "Rust: test all", "type": "shell", "command": "cargo test --workspace", "group": "test", "problemMatcher": ["$rustc"] },
-    { "label": "Examples: validate all", "type": "shell", "command": "cargo run -p bs-cli --release -- validate examples", "problemMatcher": [] },
-    { "label": "UI: audit (clipped text)", "type": "shell", "command": "node tools/ui-audit/audit.mjs", "problemMatcher": [] }
+    {
+      "label": "UI: dev server (browser)",
+      "type": "shell",
+      "command": "npm run dev",
+      "options": {
+        "cwd": "${workspaceFolder}/ui"
+      },
+      "isBackground": true,
+      "problemMatcher": {
+        "owner": "vite",
+        "pattern": {
+          "regexp": "^__never_matches__$"
+        },
+        "background": {
+          "activesBegin": true,
+          "beginsPattern": "VITE",
+          "endsPattern": "ready in|Local:"
+        }
+      }
+    },
+    {
+      "label": "App: run desktop (tauri dev)",
+      "type": "shell",
+      "command": "npm run tauri dev",
+      "options": {
+        "cwd": "${workspaceFolder}/ui",
+        "env": {
+          "TAURI_APP_PATH": "${workspaceFolder}/src-tauri"
+        }
+      },
+      "isBackground": true,
+      "problemMatcher": {
+        "owner": "tauri",
+        "pattern": {
+          "regexp": "^__never_matches__$"
+        },
+        "background": {
+          "activesBegin": true,
+          "beginsPattern": "Running BeforeDevCommand",
+          "endsPattern": "Running `.*betterspice(\\.exe)?`"
+        }
+      }
+    },
+    {
+      "label": "App: build desktop installer (tauri build)",
+      "type": "shell",
+      "command": "npm run tauri build",
+      "options": {
+        "cwd": "${workspaceFolder}/ui",
+        "env": {
+          "TAURI_APP_PATH": "${workspaceFolder}/src-tauri"
+        }
+      },
+      "problemMatcher": [
+        "$rustc"
+      ]
+    },
+    {
+      "label": "App: build desktop debug exe (tauri build --debug)",
+      "type": "shell",
+      "command": "npm run tauri build -- --debug --no-bundle",
+      "options": {
+        "cwd": "${workspaceFolder}/ui",
+        "env": {
+          "TAURI_APP_PATH": "${workspaceFolder}/src-tauri"
+        }
+      },
+      "problemMatcher": [
+        "$rustc"
+      ]
+    },
+    {
+      "label": "Rust: build desktop (cargo, dev URL)",
+      "type": "shell",
+      "command": "cargo build -p betterspice",
+      "problemMatcher": [
+        "$rustc"
+      ]
+    },
+    {
+      "label": "Desktop: prepare native debug",
+      "dependsOn": [
+        "UI: dev server (browser)",
+        "Rust: build desktop (cargo, dev URL)"
+      ],
+      "dependsOrder": "parallel",
+      "problemMatcher": []
+    },
+    {
+      "label": "Rust: build bspice CLI (debug)",
+      "type": "shell",
+      "command": "cargo build -p bs-cli",
+      "problemMatcher": [
+        "$rustc"
+      ]
+    },
+    {
+      "label": "Rust: build bspice CLI",
+      "type": "shell",
+      "command": "cargo build -p bs-cli --release",
+      "problemMatcher": [
+        "$rustc"
+      ]
+    },
+    {
+      "label": "Engine: build WASM",
+      "type": "shell",
+      "command": "powershell -NoProfile -ExecutionPolicy Bypass -File scripts/build-wasm.ps1",
+      "problemMatcher": [
+        "$rustc"
+      ]
+    },
+    {
+      "label": "ngspice: fetch DLL",
+      "type": "shell",
+      "command": "powershell -NoProfile -ExecutionPolicy Bypass -File scripts/fetch-ngspice.ps1",
+      "problemMatcher": []
+    },
+    {
+      "label": "Agent: browser relay (bspice serve)",
+      "type": "shell",
+      "command": "cargo run -p bs-cli --release -- serve",
+      "isBackground": true,
+      "problemMatcher": {
+        "owner": "bspice",
+        "pattern": {
+          "regexp": "^__never_matches__$"
+        },
+        "background": {
+          "activesBegin": true,
+          "beginsPattern": "Compiling|Finished|Running",
+          "endsPattern": "listening on"
+        }
+      }
+    },
+    {
+      "label": "Rust: test all",
+      "type": "shell",
+      "command": "cargo test --workspace",
+      "group": "test",
+      "problemMatcher": [
+        "$rustc"
+      ]
+    },
+    {
+      "label": "Examples: validate all",
+      "type": "shell",
+      "command": "cargo run -p bs-cli --release -- validate examples",
+      "problemMatcher": []
+    },
+    {
+      "label": "UI: audit (clipped text)",
+      "type": "shell",
+      "command": "node tools/ui-audit/audit.mjs",
+      "problemMatcher": []
+    }
   ]
 }

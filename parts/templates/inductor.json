@@ -1,0 +1,111 @@
+{
+  "template": 1,
+  "name": "inductor",
+  "kind": "passive.inductor",
+  "label": "Passive · Inductor",
+  "device": "ind",
+  "groups": ["Electrical", "Package"],
+  "pins": ["a", "b"],
+  "fields": [
+    {
+      "key": "inductance",
+      "label": "Inductance",
+      "symbol": "L",
+      "unit": "H",
+      "columns": ["min", "typ", "max"],
+      "required": true,
+      "group": "Electrical",
+      "range": [1e-12, 10000.0],
+      "conditions": ["f"],
+      "datasheet_hint": "Electrical Specifications table, column \"Inductance\" (L0 at 0 A, test frequency 100 kHz or 1 MHz)."
+    },
+    {
+      "key": "tolerance",
+      "label": "Tolerance",
+      "symbol": "±tol",
+      "unit": "%",
+      "columns": ["typ"],
+      "required": false,
+      "group": "Electrical",
+      "range": [0.1, 100],
+      "datasheet_hint": "Table header or footnote, \"Inductance tolerance\" (typically ±20 %)."
+    },
+    {
+      "key": "dcr",
+      "label": "DC resistance",
+      "symbol": "DCR",
+      "unit": "Ohm",
+      "columns": ["typ", "max"],
+      "required": false,
+      "group": "Electrical",
+      "range": [0, 1000],
+      "datasheet_hint": "Electrical Specifications table, column \"DCR\" (typ and max, mΩ, at 20 °C)."
+    },
+    {
+      "key": "isat",
+      "label": "Saturation current",
+      "symbol": "I_sat",
+      "unit": "A",
+      "columns": ["typ", "max"],
+      "required": false,
+      "group": "Electrical",
+      "range": [0, 10000],
+      "datasheet_hint": "Electrical Specifications table, column \"I_sat\": the current where L drops by 10 %, 20 % or 30 % (read the footnote for which)."
+    },
+    {
+      "key": "irms",
+      "label": "Rated (heating) current",
+      "symbol": "I_rms",
+      "unit": "A",
+      "columns": ["max"],
+      "required": false,
+      "group": "Electrical",
+      "range": [0, 10000],
+      "datasheet_hint": "Electrical Specifications table, column \"I_rms\" or \"I_rated\": current for a 40 K temperature rise."
+    },
+    {
+      "key": "srf",
+      "label": "Self-resonant frequency",
+      "symbol": "SRF",
+      "unit": "Hz",
+      "columns": ["min", "typ"],
+      "required": false,
+      "group": "Electrical",
+      "range": [1000.0, 100000000000.0],
+      "datasheet_hint": "Electrical Specifications table, column \"SRF\" (MHz); stay well below it."
+    },
+    {
+      "key": "shielded",
+      "label": "Shielded (1 = yes)",
+      "symbol": "shield",
+      "unit": "",
+      "columns": ["typ"],
+      "required": false,
+      "group": "Package",
+      "range": [0, 1],
+      "datasheet_hint": "Product title or construction drawing: \"shielded\", \"semi-shielded\" or \"unshielded\"."
+    },
+    {
+      "key": "pin_count",
+      "label": "Pin count",
+      "symbol": "N_pins",
+      "unit": "",
+      "columns": ["typ"],
+      "required": false,
+      "group": "Package",
+      "range": [1, 2000],
+      "datasheet_hint": "Package / Pin Configuration drawing on page 1 or 2; count every terminal including the exposed pad."
+    }
+  ],
+  "curves": [
+    {
+      "key": "l_vs_i",
+      "label": "Inductance vs DC current",
+      "x": "i",
+      "x_unit": "A",
+      "y_unit": "H",
+      "group": "Electrical",
+      "datasheet_hint": "Graph \"Inductance vs DC Current\" (or \"L vs I_DC\"); read 4 to 6 points up to the saturation knee."
+    }
+  ]
+}

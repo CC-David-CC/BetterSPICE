@@ -1,1 +1,361 @@
-fn main() { println!("bspice (scaffold)"); }
+//! `bspice`: BetterSPICE command line. Run `bspice help` for usage.
+use bs_cli::diag::{any_error, DiagJson};
+use serde_json::{json, Value};
+use std::path::{Path, PathBuf};
+use std::process::ExitCode;
+
+const USAGE: &str = "bspice: BetterSPICE command line
+
+USAGE
+  bspice validate <file.bsc|dir>            Diags as JSON lines (exit 1 if any error)
+  bspice op <file.bsc>                      DC operating point (JSON)
+  bspice tran <file.bsc> [--stop 10m] [--max-step 1u] [--out csv|json|<path.csv|.json>]
+  bspice ac <file.bsc> [--source V1] [--fstart 1] [--fstop 1meg] [--ppd 20] [--out ...]
+  bspice dc <file.bsc> --source V1 --start 0 --stop 5 [--step 0.05] [--out ...]
+  bspice render <file.bsc> --png <out.png> [--scale 20]
+  bspice export-spice <file.bsc> [-o out.cir]   ngspice netlist of the circuit
+  bspice ngspice <netlist.cir> [--analysis \".tran 1u 1m\"] [--out csv|json|<path>]
+  bspice parts list [dir] | show <file.bspart|name> | new --template <kind> [-o file]
+  bspice mcp                                 MCP server on stdio (for AI agents)
+  bspice serve [--port 47800]                control-API relay for the browser UI (dev mode)
+  bspice help
+
+Numbers accept SI suffixes: 10m, 1u, 4.7k, 1meg. Exit codes: 0 ok, 1 diagnostics with errors, 2 usage error.";
+
+struct Args {
+    pos: Vec<String>,
+    opts: Vec<(String, String)>,
+    #[allow(dead_code)]
+    flags: Vec<String>,
+}
+
+impl Args {
+    fn parse(v: &[String]) -> Args {
+        let mut a = Args { pos: vec![], opts: vec![], flags: vec![] };
+        let mut i = 0;
+        while i < v.len() {
+            let s = &v[i];
+            if let Some(name) = s.strip_prefix("--").or_else(|| if s.len() == 2 && s.starts_with('-') { Some(&s[1..]) } else { None }) {
+                if let Some((k, val)) = name.split_once('=') {
+                    a.opts.push((k.to_string(), val.to_string()));
+                } else if i + 1 < v.len() && !(v[i + 1].starts_with("--")) && !is_flag(name) {
+                    a.opts.push((name.to_string(), v[i + 1].clone()));
+                    i += 1;
+                } else {
+                    a.flags.push(name.to_string());
+                }
+            } else {
+                a.pos.push(s.clone());
+            }
+            i += 1;
+        }
+        a
+    }
+    fn opt(&self, names: &[&str]) -> Option<&str> {
+        self.opts.iter().rev().find(|(k, _)| names.contains(&k.as_str())).map(|(_, v)| v.as_str())
+    }
+}
+
+fn is_flag(name: &str) -> bool {
+    matches!(name, "json" | "quiet" | "q" | "pretty" | "help" | "h" | "warnings")
+}
+
+fn usage_err(msg: &str) -> ExitCode {
+    eprintln!("bspice: {msg}\nRun `bspice help` for usage.");
+    ExitCode::from(2)
+}
+
+fn read(path: &str) -> Result<String, ExitCode> {
+    std::fs::read_to_string(path).map_err(|e| {
+        print_diags(Some(path), &[DiagJson::error("E_FILE", format!("Cannot read {path}: {e}."), "Check the path; run from the repository root or pass an absolute path.")]);
+        ExitCode::from(1)
+    })
+}
+
+fn print_diags(file: Option<&str>, d: &[DiagJson]) {
+    for x in d {
+        let mut v = x.to_value();
+        if let (Some(f), Value::Object(m)) = (file, &mut v) {
+            m.insert("file".into(), json!(f.replace('\\', "/")));
+        }
+        println!("{v}");
+    }
+}
+
+fn main() -> ExitCode {
+    let argv: Vec<String> = std::env::args().skip(1).collect();
+    let Some(cmd) = argv.first().cloned() else {
+        println!("{USAGE}");
+        return ExitCode::from(2);
+    };
+    let args = Args::parse(&argv[1..]);
+    match cmd.as_str() {
+        "help" | "--help" | "-h" => {
+            println!("{USAGE}");
+            ExitCode::SUCCESS
+        }
+        "--version" | "version" => {
+            println!("bspice {} (engine: {})", env!("CARGO_PKG_VERSION"), if bs_cli::sim::engine_available() { "linked" } else { "missing" });
+            ExitCode::SUCCESS
+        }
+        "validate" => cmd_validate(&args),
+        "op" | "tran" | "ac" | "dc" => cmd_sim(&cmd, &args),
+        "render" => cmd_render(&args),
+        "export-spice" => cmd_export_spice(&args),
+        "ngspice" => cmd_ngspice(&args),
+        "parts" => bs_cli::parts_cmd::run(&args.pos, &args.opts),
+        "mcp" => bs_cli::mcp::run_stdio(),
+        "serve" => {
+            let port = args.opt(&["port", "p"]).and_then(|s| s.parse().ok()).unwrap_or(bs_cli::hub::DEFAULT_PORT);
+            bs_cli::relay::serve(port)
+        }
+        other => usage_err(&format!("unknown command `{other}`")),
+    }
+}
+
+fn collect_bsc(p: &Path, out: &mut Vec<PathBuf>) {
+    if p.is_dir() {
+        let mut entries: Vec<PathBuf> = std::fs::read_dir(p).map(|rd| rd.flatten().map(|e| e.path()).collect()).unwrap_or_default();
+        entries.sort();
+        for e in entries {
+            collect_bsc(&e, out);
+        }
+    } else if p.extension().map(|x| x == "bsc").unwrap_or(false) {
+        out.push(p.to_path_buf());
+    }
+}
+
+fn cmd_validate(args: &Args) -> ExitCode {
+    let Some(target) = args.pos.first() else { return usage_err("validate needs a .bsc file or a folder") };
+    let p = Path::new(target);
+    if !p.exists() {
+        print_diags(Some(target), &[DiagJson::error("E_FILE", format!("{target} does not exist."), "Pass an existing .bsc file or folder (paths are relative to the current directory).")]);
+        return ExitCode::from(1);
+    }
+    let mut files = vec![];
+    collect_bsc(p, &mut files);
+    if files.is_empty() {
+        print_diags(Some(target), &[DiagJson::warning("E_FILE", format!("No .bsc files found in {target}."), "Point validate at a folder containing .bsc circuits.")]);
+        return ExitCode::SUCCESS;
+    }
+    let (mut n_err, mut n_warn, mut bad_files) = (0, 0, 0);
+    for f in &files {
+        let fs = f.to_string_lossy().to_string();
+        let d = match std::fs::read_to_string(f) {
+            Ok(t) => bs_cli::sim::validate(&t),
+            Err(e) => vec![DiagJson::error("E_FILE", format!("Cannot read {fs}: {e}."), "Check file permissions.")],
+        };
+        let errs = d.iter().filter(|x| x.is_error()).count();
+        n_err += errs;
+        n_warn += d.len() - errs;
+        if errs > 0 {
+            bad_files += 1;
+        }
+        print_diags(Some(&fs), &d);
+    }
+    eprintln!("validated {} file(s): {} with errors, {} error(s), {} warning(s)", files.len(), bad_files, n_err, n_warn);
+    if n_err > 0 {
+        ExitCode::from(1)
+    } else {
+        ExitCode::SUCCESS
+    }
+}
+
+fn sim_params(cmd: &str, a: &Args) -> Value {
+    let mut m = serde_json::Map::new();
+    let pairs: &[(&str, &[&str])] = match cmd {
+        "tran" => &[("stop", &["stop", "tstop"]), ("maxStep", &["max-step", "maxstep", "step"])],
+        "ac" => &[("source", &["source", "src"]), ("fStart", &["fstart", "f-start"]), ("fStop", &["fstop", "f-stop"]), ("ptsPerDec", &["ppd", "pts-per-dec", "points"])],
+        "dc" => &[("source", &["source", "src"]), ("start", &["start"]), ("stop", &["stop"]), ("step", &["step"])],
+        _ => &[],
+    };
+    for (key, names) in pairs {
+        if let Some(v) = a.opt(names) {
+            m.insert(key.to_string(), json!(v));
+        }
+    }
+    Value::Object(m)
+}
+
+fn cmd_sim(cmd: &str, args: &Args) -> ExitCode {
+    let Some(file) = args.pos.first() else { return usage_err(&format!("{cmd} needs a .bsc file")) };
+    let text = match read(file) {
+        Ok(t) => t,
+        Err(c) => return c,
+    };
+    match bs_cli::sim::simulate(&text, cmd, &sim_params(cmd, args)) {
+        Ok(v) => {
+            for d in v.get("diags").and_then(|d| d.as_array()).into_iter().flatten() {
+                eprintln!("{d}");
+            }
+            write_result(&v, args.opt(&["out", "o"]), file)
+        }
+        Err(d) => {
+            print_diags(Some(file), &d);
+            if any_error(&d) {
+                ExitCode::from(1)
+            } else {
+                ExitCode::SUCCESS
+            }
+        }
+    }
+}
+
+/// Waves (`t` + `series`) or AcResult (`f` + `series` mag/phase) -> CSV.
+fn to_csv(v: &Value) -> Option<String> {
+    let series = v.get("series")?.as_array()?;
+    let mut out = String::new();
+    if let Some(f) = v.get("f").and_then(|x| x.as_array()) {
+        out.push_str("frequency");
+        for s in series {
+            let n = s["name"].as_str().unwrap_or("?");
+            out.push_str(&format!(",{n} dB,{n} deg"));
+        }
+        out.push('\n');
+        for (i, fi) in f.iter().enumerate() {
+            out.push_str(&fi.to_string());
+            for s in series {
+                out.push_str(&format!(",{},{}", s["mag_db"][i], s["phase_deg"][i]));
+            }
+            out.push('\n');
+        }
+        return Some(out);
+    }
+    let t = v.get("t")?.as_array()?;
+    let xname = v.get("x_name").and_then(|x| x.as_str()).filter(|s| !s.is_empty()).unwrap_or("time");
+    out.push_str(xname);
+    for s in series {
+        out.push(',');
+        out.push_str(s["name"].as_str().unwrap_or("?"));
+    }
+    out.push('\n');
+    for (i, ti) in t.iter().enumerate() {
+        out.push_str(&ti.to_string());
+        for s in series {
+            out.push(',');
+            out.push_str(&s["values"][i].to_string());
+        }
+        out.push('\n');
+    }
+    Some(out)
+}
+
+fn write_result(v: &Value, out: Option<&str>, src: &str) -> ExitCode {
+    let (fmt, path) = match out {
+        None | Some("json") => ("json", None),
+        Some("csv") => ("csv", None),
+        Some(p) => (if p.to_ascii_lowercase().ends_with(".csv") { "csv" } else { "json" }, Some(p)),
+    };
+    let text = if fmt == "csv" {
+        match to_csv(v) {
+            Some(t) => t,
+            None => {
+                print_diags(Some(src), &[DiagJson::error("E_FORMAT", "This result has no waveform table, so it cannot be written as CSV.", "Use --out json for operating points.")]);
+                return ExitCode::from(1);
+            }
+        }
+    } else {
+        serde_json::to_string_pretty(v).unwrap_or_default()
+    };
+    match path {
+        None => {
+            println!("{text}");
+            ExitCode::SUCCESS
+        }
+        Some(p) => match std::fs::write(p, text) {
+            Ok(()) => {
+                eprintln!("wrote {p}");
+                ExitCode::SUCCESS
+            }
+            Err(e) => {
+                print_diags(Some(src), &[DiagJson::error("E_FILE", format!("Cannot write {p}: {e}."), "Check the folder exists and is writable.")]);
+                ExitCode::from(1)
+            }
+        },
+    }
+}
+
+fn cmd_render(args: &Args) -> ExitCode {
+    let Some(file) = args.pos.first() else { return usage_err("render needs a .bsc file") };
+    let Some(png) = args.opt(&["png", "o", "out"]) else { return usage_err("render needs --png <out.png>") };
+    let text = match read(file) {
+        Ok(t) => t,
+        Err(c) => return c,
+    };
+    let doc: Value = match serde_json::from_str(&text) {
+        Ok(v) => v,
+        Err(e) => {
+            print_diags(Some(file), &[DiagJson::error("E_PARSE", format!("{file} is not valid JSON: {e}."), "Fix the JSON at that line and column.")]);
+            return ExitCode::from(1);
+        }
+    };
+    let opt = bs_cli::render::RenderOptions { scale: args.opt(&["scale"]).and_then(|s| s.parse().ok()).unwrap_or(20.0), ..Default::default() };
+    match bs_cli::render::render_png(&doc, &opt).and_then(|b| std::fs::write(png, b).map_err(|e| format!("Cannot write {png}: {e}."))) {
+        Ok(()) => {
+            eprintln!("wrote {png}");
+            ExitCode::SUCCESS
+        }
+        Err(m) => {
+            print_diags(Some(file), &[DiagJson::error("E_RENDER", m, "Check the output path and the circuit's pins/wires.")]);
+            ExitCode::from(1)
+        }
+    }
+}
+
+fn cmd_export_spice(args: &Args) -> ExitCode {
+    let Some(file) = args.pos.first() else { return usage_err("export-spice needs a .bsc file") };
+    let text = match read(file) {
+        Ok(t) => t,
+        Err(c) => return c,
+    };
+    match bs_cli::sim::export_spice(&text) {
+        Ok(net) => match args.opt(&["o", "out"]) {
+            Some(p) => match std::fs::write(p, net) {
+                Ok(()) => {
+                    eprintln!("wrote {p}");
+                    ExitCode::SUCCESS
+                }
+                Err(e) => {
+                    print_diags(Some(file), &[DiagJson::error("E_FILE", format!("Cannot write {p}: {e}."), "Check the folder exists and is writable.")]);
+                    ExitCode::from(1)
+                }
+            },
+            None => {
+                print!("{net}");
+                ExitCode::SUCCESS
+            }
+        },
+        Err(d) => {
+            print_diags(Some(file), &d);
+            ExitCode::from(1)
+        }
+    }
+}
+
+fn cmd_ngspice(args: &Args) -> ExitCode {
+    let Some(file) = args.pos.first() else { return usage_err("ngspice needs a netlist file (.cir / .sp)") };
+    let text = match read(file) {
+        Ok(t) => t,
+        Err(c) => return c,
+    };
+    match bs_cli::ngspice::run_ngspice(&text, args.opt(&["analysis", "a"])) {
+        Ok(w) => {
+            for l in &w.warnings {
+                eprintln!("ngspice warning: {l}");
+            }
+            let v = serde_json::to_value(&w).unwrap_or(Value::Null);
+            let csvable = json!({
+                "t": w.x, "x_name": w.x_name,
+                "series": w.series.iter().map(|s| json!({"name": s.name, "values": s.values})).collect::<Vec<_>>()
+            });
+            match args.opt(&["out", "o"]) {
+                Some(o) if o == "csv" || o.to_ascii_lowercase().ends_with(".csv") => write_result(&csvable, Some(o), file),
+                o => write_result(&v, o, file),
+            }
+        }
+        Err(d) => {
+            print_diags(Some(file), &d);
+            ExitCode::from(1)
+        }
+    }
+}

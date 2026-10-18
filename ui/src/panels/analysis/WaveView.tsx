@@ -1,0 +1,250 @@
+// Waveform viewer: Canvas2D, min/max decimation for millions of points, box zoom, wheel zoom, pan,
+// two cursors with Δ readouts, multiple panes, log x for Bode / FFT.
+import { useEffect, useLayoutEffect, useRef, useState } from 'preact/hooks';
+import { eng } from '@/shell/format';
+import { theme, voltageColours } from '@/state/ui';
+import { rangeMinMax, lowerBound, interpAt, niceTicks, logTicks } from './decimate';
+import type { Series } from './types';
+
+export interface Pane { series: Series[]; yLabel?: string; yRange?: [number, number] }
+export interface WaveViewProps {
+  x: ArrayLike<number>; xUnit: string; xLog?: boolean; panes: Pane[];
+  /** live scope: x axis labels relative to the last sample ("−10 ms … now") */
+  live?: boolean;
+  cursors?: boolean;
+  onCursorsChange?: (on: boolean) => void;
+  readout?: boolean;
+  /** bump to reset zoom */
+  resetKey?: number;
+  zoomCmd?: { n: number; dir: 1 | -1 };
+  /** show a legend strip above the plot */
+  legend?: boolean;
+}
+
+const PAD_L = 56, PAD_R = 14, PAD_T = 10, PAD_B = 24, GAP = 18;
+type Range = [number, number];
+
+function css(el: Element, name: string) { return getComputedStyle(el).getPropertyValue(name).trim() || '#888'; }
+const TRVARS = ['--tr1', '--tr2', '--tr3', '--tr4', '--tr5', '--tr6'];
+export const seriesColor = (el: Element, s: Series, i: number) => {
+  const c = s.color ?? `var(${TRVARS[i % TRVARS.length]})`;
+  return c.startsWith('var(') ? css(el, c.slice(4, -1)) : c;
+};
+
+export function WaveView(props: WaveViewProps) {
+  theme.value; voltageColours.value; // redraw on theme change
+  const { x, xUnit, xLog = false, panes, live = false, cursors = false, readout = true } = props;
+  const host = useRef<HTMLDivElement>(null);
+  const cv = useRef<HTMLCanvasElement>(null);
+  const [size, setSize] = useState({ w: 600, h: 300 });
+  const [xr, setXr] = useState<Range | null>(null);
+  const [yr, setYr] = useState<(Range | null)[]>([]);
+  const [cur, setCur] = useState<[number, number] | null>(null);
+  const [box, setBox] = useState<{ x0: number; y0: number; x1: number; y1: number; pane: number } | null>(null);
+  const drag = useRef<{ kind: 'box' | 'pan' | 'cur'; which?: 0 | 1; sx: number; sy: number; xr: Range; pane: number } | null>(null);
+
+  const n = x.length;
+  const fullX: Range = n ? [Number(x[0]), Number(x[n - 1])] : [0, 1];
+  const vx: Range = xr ?? fullX;
+  const fx = (v: number) => (xLog ? Math.log10(Math.max(v, 1e-30)) : v);
+  const ifx = (v: number) => (xLog ? Math.pow(10, v) : v);
+  const plotW = Math.max(10, size.w - PAD_L - PAD_R);
+  const paneH = Math.max(20, (size.h - PAD_T - PAD_B - GAP * (panes.length - 1)) / Math.max(1, panes.length));
+  const toPx = (v: number) => PAD_L + ((fx(v) - fx(vx[0])) / (fx(vx[1]) - fx(vx[0]) || 1)) * plotW;
+  const toX = (px: number) => ifx(fx(vx[0]) + ((px - PAD_L) / plotW) * (fx(vx[1]) - fx(vx[0])));
+  const paneTop = (i: number) => PAD_T + i * (paneH + GAP);
+  const paneAt = (py: number) => Math.max(0, Math.min(panes.length - 1, Math.floor((py - PAD_T) / (paneH + GAP))));
+
+  useLayoutEffect(() => {
+    const el = host.current!;
+    const ro = new ResizeObserver(() => setSize({ w: el.clientWidth, h: el.clientHeight }));
+    ro.observe(el); setSize({ w: el.clientWidth, h: el.clientHeight });
+    return () => ro.disconnect();
+  }, []);
+  useEffect(() => { setXr(null); setYr([]); }, [props.resetKey]);
+  useEffect(() => { if (cursors && !cur) { const a = fx(vx[0]), b = fx(vx[1]); setCur([ifx(a + (b - a) * 0.3), ifx(a + (b - a) * 0.7)]); } if (!cursors) setCur(null); }, [cursors]);
+  const lastZoom = useRef(props.zoomCmd?.n ?? 0);
+  useEffect(() => {
+    const z = props.zoomCmd;
+    if (z && z.n !== lastZoom.current) { lastZoom.current = z.n; zoomBy(z.dir > 0 ? 0.5 : 2, PAD_L + plotW / 2); }
+  }, [props.zoomCmd?.n]);
+
+  function visibleIdx(): [number, number] {
+    return [Math.max(0, lowerBound(x, vx[0]) - 1), Math.min(n, lowerBound(x, vx[1]) + 1)];
+  }
+  function yRangeFor(i: number): Range {
+    if (yr[i]) return yr[i]!;
+    const p = panes[i];
+    if (p.yRange) return p.yRange;
+    const [i0, i1] = visibleIdx();
+    let lo = Infinity, hi = -Infinity;
+    for (const s of p.series) { const [a, b] = rangeMinMax(s.values, i0, i1); if (a < lo) lo = a; if (b > hi) hi = b; }
+    if (!isFinite(lo)) return [-1, 1];
+    if (hi - lo < 1e-12) { const m = Math.abs(hi) * 0.1 || 1; return [lo - m, hi + m]; }
+    const pad = (hi - lo) * 0.08;
+    return [lo - pad, hi + pad];
+  }
+
+  // ---------- draw ----------
+  useEffect(() => {
+    const c = cv.current; if (!c) return;
+    const dpr = window.devicePixelRatio || 1;
+    c.width = Math.round(size.w * dpr); c.height = Math.round(size.h * dpr);
+    const g = c.getContext('2d')!;
+    g.setTransform(dpr, 0, 0, dpr, 0, 0);
+    const el = host.current!;
+    const cRule = css(el, '--rule'), cMuted = css(el, '--muted'), cText = css(el, '--text'), cBg = css(el, '--scope-bg');
+    g.fillStyle = cBg; g.fillRect(0, 0, size.w, size.h);
+    g.font = '500 10px Barlow, sans-serif'; g.textBaseline = 'middle';
+    const [i0, i1] = visibleIdx();
+    // x ticks
+    const xt = xLog ? logTicks(vx[0], vx[1]) : niceTicks(vx[0], vx[1], Math.max(2, Math.floor(plotW / 110)));
+    panes.forEach((p, pi) => {
+      const top = paneTop(pi), [y0, y1] = yRangeFor(pi);
+      const toPy = (v: number) => top + paneH - ((v - y0) / (y1 - y0)) * paneH;
+      g.strokeStyle = cRule; g.lineWidth = 1;
+      g.beginPath();
+      for (const t of xt) { const px = Math.round(toPx(t)) + 0.5; g.moveTo(px, top); g.lineTo(px, top + paneH); }
+      const yt = niceTicks(y0, y1, Math.max(2, Math.floor(paneH / 36)));
+      for (const t of yt) { const py = Math.round(toPy(t)) + 0.5; g.moveTo(PAD_L, py); g.lineTo(PAD_L + plotW, py); }
+      g.stroke();
+      g.strokeRect(PAD_L + 0.5, top + 0.5, plotW - 1, paneH - 1);
+      g.fillStyle = cMuted; g.textAlign = 'right';
+      const unit = p.yLabel ?? p.series[0]?.unit ?? '';
+      for (const t of yt) { const py = toPy(t); if (py > top + 5 && py < top + paneH - 5) g.fillText(eng(t, unit), PAD_L - 6, py); }
+      // series
+      g.save(); g.beginPath(); g.rect(PAD_L, top, plotW, paneH); g.clip();
+      p.series.forEach((s, si) => {
+        g.strokeStyle = seriesColor(el, s, si + pi * 3); g.lineWidth = 1.5; g.beginPath();
+        const count = i1 - i0;
+        if (count <= plotW * 2) {
+          for (let k = i0; k < i1; k++) { const px = toPx(Number(x[k])), py = toPy(s.values[k]); k === i0 ? g.moveTo(px, py) : g.lineTo(px, py); }
+        } else {
+          let first = true;
+          for (let col = 0; col < plotW; col++) {
+            const a = lowerBound(x, toX(PAD_L + col)), b = Math.min(n, lowerBound(x, toX(PAD_L + col + 1)));
+            if (b <= a) continue;
+            const [lo, hi] = rangeMinMax(s.values, a, b);
+            const px = PAD_L + col + 0.5;
+            if (first) { g.moveTo(px, toPy(hi)); first = false; } else g.lineTo(px, toPy(hi));
+            g.lineTo(px, toPy(lo));
+          }
+        }
+        g.stroke();
+      });
+      g.restore();
+    });
+    // x labels
+    g.fillStyle = cMuted; g.textAlign = 'center';
+    const by = size.h - PAD_B / 2;
+    let lastRight = -Infinity;
+    for (const t of xt) {
+      const px = toPx(t);
+      const label = live ? (Math.abs(t - fullX[1]) < (vx[1] - vx[0]) * 1e-6 ? 'now' : eng(t - fullX[1], xUnit)) : eng(t, xUnit);
+      const w = g.measureText(label).width;
+      const lx = Math.min(Math.max(px, PAD_L + w / 2), PAD_L + plotW - w / 2);
+      if (lx - w / 2 < lastRight + 8) continue;
+      g.fillText(label, lx, by); lastRight = lx + w / 2;
+    }
+    // cursors
+    if (cur) {
+      cur.forEach((cx, k) => {
+        const px = Math.round(toPx(cx)) + 0.5;
+        g.strokeStyle = cText; g.setLineDash(k ? [4, 3] : []); g.beginPath(); g.moveTo(px, PAD_T); g.lineTo(px, size.h - PAD_B); g.stroke(); g.setLineDash([]);
+        g.fillStyle = cText; g.textAlign = 'left'; g.fillText(k ? 'B' : 'A', px + 4, PAD_T + 8);
+      });
+    }
+    if (box) {
+      g.strokeStyle = css(el, '--accent'); g.setLineDash([3, 3]);
+      g.strokeRect(Math.min(box.x0, box.x1) + 0.5, Math.min(box.y0, box.y1) + 0.5, Math.abs(box.x1 - box.x0), Math.abs(box.y1 - box.y0));
+      g.setLineDash([]);
+    }
+  });
+
+  // ---------- interaction ----------
+  function zoomBy(f: number, px: number) {
+    const c = fx(toX(px)), a = fx(vx[0]), b = fx(vx[1]);
+    let na = c - (c - a) * f, nb = c + (b - c) * f;
+    const fa = fx(fullX[0]), fb = fx(fullX[1]);
+    if (nb - na >= fb - fa) { setXr(null); return; }
+    if (na < fa) { nb += fa - na; na = fa; } if (nb > fb) { na -= nb - fb; nb = fb; }
+    setXr([ifx(na), ifx(nb)]);
+  }
+  const local = (e: MouseEvent) => { const r = host.current!.getBoundingClientRect(); return [e.clientX - r.left, e.clientY - r.top]; };
+  const onDown = (e: MouseEvent) => {
+    const [mx, my] = local(e);
+    if (mx < PAD_L || mx > PAD_L + plotW) return;
+    const pane = paneAt(my);
+    if (cur) {
+      for (const k of [0, 1] as const) if (Math.abs(toPx(cur[k]) - mx) < 6) { drag.current = { kind: 'cur', which: k, sx: mx, sy: my, xr: vx, pane }; return; }
+    }
+    const pan = e.button === 1 || e.button === 2 || e.ctrlKey || e.shiftKey;
+    drag.current = { kind: pan ? 'pan' : 'box', sx: mx, sy: my, xr: vx, pane };
+    e.preventDefault();
+  };
+  const onMove = (e: MouseEvent) => {
+    const d = drag.current; if (!d) return;
+    const [mx, my] = local(e);
+    if (d.kind === 'cur' && cur) { const nc: [number, number] = [...cur]; nc[d.which!] = Math.max(vx[0], Math.min(vx[1], toX(mx))); setCur(nc); }
+    else if (d.kind === 'pan') {
+      const span = fx(d.xr[1]) - fx(d.xr[0]), dx = ((mx - d.sx) / plotW) * span;
+      setXr([ifx(fx(d.xr[0]) - dx), ifx(fx(d.xr[1]) - dx)]);
+    } else setBox({ x0: d.sx, y0: d.sy, x1: mx, y1: my, pane: d.pane });
+  };
+  const onUp = () => {
+    const d = drag.current; drag.current = null;
+    if (d?.kind === 'box' && box) {
+      const w = Math.abs(box.x1 - box.x0), h = Math.abs(box.y1 - box.y0);
+      if (w > 6) {
+        setXr([toX(Math.min(box.x0, box.x1)), toX(Math.max(box.x0, box.x1))]);
+        if (h > 12) {
+          const top = paneTop(box.pane), [y0, y1] = yRangeFor(box.pane);
+          const toV = (py: number) => y0 + ((top + paneH - py) / paneH) * (y1 - y0);
+          const ny = [...yr]; ny[box.pane] = [toV(Math.max(box.y0, box.y1)), toV(Math.min(box.y0, box.y1))]; setYr(ny);
+        }
+      }
+    }
+    setBox(null);
+  };
+  useEffect(() => {
+    window.addEventListener('mousemove', onMove); window.addEventListener('mouseup', onUp);
+    return () => { window.removeEventListener('mousemove', onMove); window.removeEventListener('mouseup', onUp); };
+  });
+
+  const allSeries = panes.flatMap((p, pi) => p.series.map((s, si) => ({ s, ci: si + pi * 3 })));
+  const showRead = readout && cur;
+  return (
+    <div class={'wave' + (showRead ? ' with-read' : '')}>
+      <div class="wave-main">
+      {props.legend && allSeries.length > 0 && (
+        <div class="wave-legend">
+          {allSeries.map(({ s, ci }) => <span key={s.name + ci} class="lg"><i style={{ background: s.color ?? `var(${TRVARS[ci % 6]})` }} />{s.name}</span>)}
+        </div>
+      )}
+      <div class="wave-plot" ref={host}
+        onMouseDown={onDown} onContextMenu={e => e.preventDefault()}
+        onWheel={e => { e.preventDefault(); const [mx] = local(e); zoomBy(e.deltaY > 0 ? 1.25 : 0.8, mx); }}
+        onDblClick={() => { setXr(null); setYr([]); }}>
+        <canvas ref={cv} style={{ width: `${size.w}px`, height: `${size.h}px` }} aria-label="Waveform plot" role="img" />
+        {n === 0 && <div class="wave-empty">No data yet. Run an analysis to see waveforms.</div>}
+      </div>
+      </div>
+      {showRead && cur && (
+        <div class="wave-read" aria-label="Cursor readout">
+          <table>
+            <thead><tr><th>Cursor</th><th>A</th><th>B</th><th>Δ</th></tr></thead>
+            <tbody>
+              <tr><td>{xUnit === 's' ? 'Time' : xUnit === 'Hz' ? 'Freq' : 'X'}</td><td>{eng(cur[0], xUnit, 4)}</td><td>{eng(cur[1], xUnit, 4)}</td><td>{eng(cur[1] - cur[0], xUnit, 4)}</td></tr>
+              {xUnit === 's' && <tr><td>1/Δ</td><td /><td /><td>{eng(1 / Math.abs(cur[1] - cur[0] || 1e-30), 'Hz')}</td></tr>}
+              {allSeries.map(({ s, ci }) => {
+                const a = interpAt(x, s.values, cur[0]), b = interpAt(x, s.values, cur[1]);
+                return <tr key={s.name + ci}><td><i class="sw" style={{ background: `var(${TRVARS[ci % 6]})` }} />{s.name}</td><td>{eng(a, s.unit)}</td><td>{eng(b, s.unit)}</td><td>{eng(b - a, s.unit)}</td></tr>;
+              })}
+            </tbody>
+          </table>
+          <div class="wave-hint">Drag A / B to move · drag to box-zoom · Ctrl drag or right drag to pan · wheel zooms · double-click resets</div>
+        </div>
+      )}
+    </div>
+  );
+}

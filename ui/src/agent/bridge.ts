@@ -1,0 +1,448 @@
+// In-webview side of the AI control API (docs/AGENT_API.md). Owned by AG2.
+//
+// Agents speak JSON-RPC to the desktop app on ws://127.0.0.1:47800 (or to `bspice serve` in dev). Each
+// request reaches this bridge, which runs it through the SAME editor API the user's clicks use
+// (ui/src/state/circuit.ts applyOps / select / viewFocus ..., ui/src/state/sim.ts), and replies.
+// Editor events (circuit.changed, selection.changed, view.changed, sim.*) are pushed back to agents.
+//
+// Transports:
+//  - desktop (Tauri): event `agent://request` in, commands `agent_reply` / `agent_emit` out;
+//  - browser (dev):   WebSocket to ws://127.0.0.1:47800/ui served by `bspice serve`.
+// Importing this module starts the bridge once (main.tsx: `import './agent/bridge';`).
+import { effect, signal } from '@preact/signals';
+import * as C from '../state/circuit';
+import * as S from '../state/sim';
+import * as U from '../state/ui';
+import * as D from './desktop';
+import type { Pt } from '../engine/types';
+
+type Json = any;
+export interface AgentRequest { rid: number; method: string; params: Json; author: string }
+
+class RpcError extends Error {
+  constructor(public code: number, message: string, public data?: Json) { super(message); }
+}
+const E_METHOD = -32601, E_PARAMS = -32602, E_TOOL = -32010;
+
+/** Pinned notes placed by agents (`annotate`). The canvas can draw these (AG4); the bridge also toasts them. */
+export const annotations = signal<{ id: number; at: Pt; text: string; author: string; time: number }[]>([]);
+/** Result of the last `simulate` run requested through the bridge (the analysis view may show it). */
+export const lastSimulation = signal<{ analysis: string; result: Json; author: string; time: number } | null>(null);
+/** Bridge status for the UI: transport and whether an agent spoke recently. */
+export const bridgeState = signal<{ transport: 'tauri' | 'relay' | 'none'; connected: boolean; lastAgent: string | null }>({ transport: 'none', connected: false, lastAgent: null });
+
+const fn = (mod: any, name: string): ((...a: any[]) => any) | null => (typeof mod?.[name] === 'function' ? mod[name] : null);
+
+function need<T>(v: T | undefined | null, what: string): T {
+  if (v === undefined || v === null) throw new RpcError(E_PARAMS, `Missing parameter ${what}.`);
+  return v;
+}
+function isPt(v: any): v is Pt { return Array.isArray(v) && v.length === 2 && v.every(n => Number.isInteger(n)); }
+function needPt(v: any, what: string): Pt {
+  if (!isPt(v)) throw new RpcError(E_PARAMS, `Parameter ${what} must be an [x, y] integer grid point, got ${JSON.stringify(v)}.`);
+  return v;
+}
+function agentName(author: string) { return author.startsWith('ai:') ? author.slice(3) : author; }
+function withoutAuthor(p: Json) { const { author, ...rest } = p || {}; return rest; }
+
+/* ------------------------------------------------------------ presence */
+let presenceTimer: ReturnType<typeof setTimeout> | null = null;
+function presence(author: string, action: string, at?: Pt | null) {
+  if (!author.startsWith('ai:')) return;
+  const name = agentName(author);
+  bridgeState.value = { ...bridgeState.peek(), lastAgent: name };
+  try { U.agentPresence.value = { name, action }; } catch { /* ui.ts not loaded */ }
+  if (at) fn(C, 'moveAiCursor')?.(name, at, action);
+  if (presenceTimer) clearTimeout(presenceTimer);
+  presenceTimer = setTimeout(() => {
+    try { if (U.agentPresence.peek()?.name === name) U.agentPresence.value = null; } catch { /* */ }
+    fn(C, 'hideAiCursor')?.();
+  }, 4000);
+}
+const following = () => { try { return U.followAI.peek() !== false; } catch { return true; } };
+
+function pointsOf(ids: string[]): Pt[] {
+  const d = C.doc.peek(), pts: Pt[] = [];
+  const set = new Set(ids);
+  for (const p of d.parts) if (set.has(p.id)) pts.push(...(p.pins as Pt[]));
+  return pts;
+}
+
+/* ------------------------------------------------------------ edits */
+function applyAs(ops: Json[], author: string) {
+  if (!Array.isArray(ops) || !ops.length) throw new RpcError(E_PARAMS, 'apply needs ops: a non-empty array of op objects (see docs/AGENT_API.md).');
+  const before = new Set(C.doc.peek().parts.map(p => p.id));
+  const nDiags = C.docDiags.peek().length;
+  const clean = ops.map(o => withoutAuthor(o));
+  const summary = C.applyOps(clean as any, author);
+  if (summary === null) {
+    const nd = C.docDiags.peek();
+    if (nd.length > nDiags) {
+      const d = nd[nd.length - 1];
+      throw new RpcError(E_TOOL, d.message, { diags: [d] });
+    }
+    return { applied: false, summary: 'No change (the ops left the circuit as it was).' };
+  }
+  const added = C.doc.peek().parts.map(p => p.id).filter(id => !before.has(id));
+  const touched = added.length ? added : clean.flatMap((o: any) => o.ids || (o.id ? [o.id] : []));
+  const pts = pointsOf(touched);
+  const at: Pt | null = pts[0] || (isPt(clean[0]?.a) ? clean[0].a : isPt(clean[0]?.at) ? clean[0].at : null);
+  presence(author, summary, at);
+  if (following() && pts.length) fn(C, 'viewFocus')?.(touched, author);
+  return { applied: true, summary, added };
+}
+
+/* ------------------------------------------------------------ simulation helpers */
+const WASM = import.meta.glob('../engine/wasm/pkg/bs_wasm.js');
+let wasmMod: any = null;
+async function wasmEngine(): Promise<any> {
+  if (wasmMod) return wasmMod;
+  const load = Object.values(WASM)[0];
+  if (!load) throw new RpcError(E_TOOL, 'simulate in the browser needs the WASM engine: run scripts/build-wasm.ps1, then reload the page.');
+  const m: any = await load();
+  await m.default();
+  wasmMod = m;
+  return m;
+}
+const num = (v: any, d?: number): number | undefined => {
+  if (typeof v === 'number') return v;
+  if (typeof v === 'string') {
+    const m = /^\s*([-+]?[0-9.]+(?:e[-+]?\d+)?)\s*(meg|[fpnumkgt])?/i.exec(v);
+    if (m) {
+      const mult: Record<string, number> = { f: 1e-15, p: 1e-12, n: 1e-9, u: 1e-6, m: 1e-3, k: 1e3, meg: 1e6, g: 1e9, t: 1e12 };
+      return parseFloat(m[1]) * (m[2] ? mult[m[2].toLowerCase()] : 1);
+    }
+  }
+  return d;
+};
+
+async function runAnalysis(analysis: string, p: Json): Promise<Json> {
+  const json = C.serialize();
+  if (D.isDesktop()) {
+    try { return await D.simulate(json, analysis, p); } catch (diags: any) { throw new RpcError(E_TOOL, diags?.[0] ? `${diags[0].message} ${diags[0].fix}` : String(diags), { diags }); }
+  }
+  const m = await wasmEngine();
+  const d = C.doc.peek();
+  try {
+    switch (analysis) {
+      case 'op': return { analysis, ...m.op(json) };
+      case 'tran': {
+        const stop = num(p.stop, d.sim.simulate?.stop as number | undefined);
+        if (!stop) throw new RpcError(E_PARAMS, 'tran needs stop (seconds, e.g. "10m"), or sim.simulate.stop in the circuit.');
+        return { analysis, ...m.tran(json, stop, num(p.maxStep, (d.sim.simulate?.maxStep as number) || stop / 1000)) };
+      }
+      case 'ac': return { analysis, ...m.ac(json, need(p.source, 'source'), num(p.fStart, 1), num(p.fStop, 1e6), Math.round(num(p.ptsPerDec, 20)!)) };
+      case 'dc': return { analysis, ...m.dcSweep(json, need(p.source, 'source'), need(num(p.start), 'start'), need(num(p.stop), 'stop'), num(p.step, 0.01)) };
+    }
+  } catch (e: any) {
+    if (e instanceof RpcError) throw e;
+    throw new RpcError(E_TOOL, e?.message || String(e), { diags: e?.diags });
+  }
+  throw new RpcError(E_PARAMS, `Unknown analysis "${analysis}". Use op, tran, ac or dc.`);
+}
+
+function stats(v: number[]) {
+  if (!v.length) return null;
+  let mn = Infinity, mx = -Infinity, s = 0, q = 0;
+  for (const x of v) { mn = Math.min(mn, x); mx = Math.max(mx, x); s += x; q += x * x; }
+  return { min: mn, max: mx, mean: s / v.length, rms: Math.sqrt(q / v.length), pp: mx - mn, final: v[v.length - 1], points: v.length };
+}
+function measure(r: Json, names?: string[]) {
+  const want = names?.map(n => n.toLowerCase());
+  const out: Record<string, Json> = {};
+  if (Array.isArray(r?.series)) {
+    for (const s of r.series) {
+      if (want && !want.includes(String(s.name).toLowerCase())) continue;
+      out[s.name] = stats(s.values ?? s.mag_db ?? []);
+    }
+  } else if (Array.isArray(r?.net_names)) {
+    r.net_names.forEach((n: string, i: number) => { out[`V(${n})`] = r.node_v[i]; });
+  }
+  return out;
+}
+
+function liveProbes(): Record<string, number> {
+  const f = S.frame.peek();
+  const out: Record<string, number> = {};
+  if (!f) return out;
+  for (const p of C.doc.peek().probes) {
+    try { out[p.label] = S.probeValue(p, f); } catch { /* probe not resolvable */ }
+  }
+  return out;
+}
+
+function screenshot(): Json {
+  const canvases = Array.from(document.querySelectorAll('canvas')) as HTMLCanvasElement[];
+  if (!canvases.length) throw new RpcError(E_TOOL, 'No schematic canvas is on screen to capture; switch to the schematic or split view.');
+  const c = canvases.reduce((a, b) => (b.width * b.height > a.width * a.height ? b : a));
+  return { png: c.toDataURL('image/png'), width: c.width, height: c.height, source: 'canvas' };
+}
+
+/* ------------------------------------------------------------ methods */
+let annId = 0;
+const PANELS_SIDE = ['inspector', 'diagnostics', 'activity'];
+const PANELS_SCOPE = ['scope', 'bode', 'fft'];
+const DIALOGS = ['examples', 'palette', 'wizard', 'simsetup', 'about', 'shortcuts'];
+
+const methods: Record<string, (p: Json, author: string) => Json | Promise<Json>> = {
+  async open_circuit(p, author) {
+    let ok: boolean;
+    if (p.json !== undefined) ok = C.openDoc(p.json, null, author);
+    else if (p.path) {
+      const text = await D.readText(String(p.path)).catch((e: any) => { throw new RpcError(E_TOOL, String(e)); });
+      ok = C.openDoc(text, String(p.path), author);
+    } else throw new RpcError(E_PARAMS, 'open_circuit needs path (a .bsc file) or json (a .bsc document).');
+    if (!ok) {
+      const d = C.docDiags.peek().slice(-1)[0];
+      throw new RpcError(E_TOOL, d ? d.message : 'The circuit could not be opened.', { diags: d ? [d] : [] });
+    }
+    presence(author, `Opened ${p.path || 'a circuit'}`);
+    fn(C, 'viewFit')?.();
+    return methods.get_circuit({}, author);
+  },
+  get_circuit() {
+    const v = C.view.peek();
+    return { path: C.filePath.peek(), dirty: C.dirty.peek(), doc: C.doc.peek(), selection: C.selection.peek(), view: { zoom: v.zoom, center: [v.cx, v.cy] } };
+  },
+  async save_circuit(p, author) {
+    const path = await D.saveFile(C.serialize(), p.path || C.filePath.peek(), `${C.doc.peek().name || 'circuit'}.bsc`).catch((e: any) => { throw new RpcError(E_TOOL, String(e)); });
+    if (!path) return { saved: false, reason: 'The user cancelled the Save dialog.' };
+    C.markSaved(path);
+    presence(author, `Saved ${path}`);
+    return { saved: true, path };
+  },
+  apply: (p, a) => applyAs(p.ops, a),
+  add_part: (p, a) => applyAs([{ op: 'add', part: withoutAuthor(p) }], a),
+  add_wire: (p, a) => applyAs([{ op: 'wire', a: needPt(p.a, 'a'), b: needPt(p.b, 'b'), via: p.via }], a),
+  set_param: (p, a) => applyAs([{ op: 'set', id: need(p.id, 'id'), key: need(p.key, 'key'), value: p.value }], a),
+  delete: (p, a) => applyAs([{ op: 'del', ids: need(p.ids, 'ids') }], a),
+  move: (p, a) => applyAs([{ op: 'move', ids: need(p.ids, 'ids'), dx: p.dx || 0, dy: p.dy || 0 }], a),
+  select(p, author) {
+    const ids: string[] = need(p.ids, 'ids');
+    C.select(ids, author);
+    presence(author, `Selected ${ids.join(', ')}`, pointsOf(ids)[0]);
+    return { selection: C.selection.peek() };
+  },
+  view_focus(p, author) {
+    if (!following()) return { applied: false, reason: 'The user turned off Follow AI; their view stays where it is.' };
+    const target = p.ids?.length ? p.ids : p.points;
+    if (!target?.length) throw new RpcError(E_PARAMS, 'view_focus needs ids (element ids) or points ([x, y] grid points).');
+    C.viewFocus(target, author);
+    presence(author, 'Looking at ' + (p.ids?.join(', ') || 'points'));
+    return { applied: true };
+  },
+  view_set(p, author) {
+    if (!following()) return { applied: false, reason: 'The user turned off Follow AI; their view stays where it is.' };
+    const v = C.view.peek();
+    C.viewSet(typeof p.zoom === 'number' ? p.zoom : v.zoom, isPt(p.center) || Array.isArray(p.center) ? p.center : [v.cx, v.cy]);
+    presence(author, 'Moved the view');
+    return { applied: true };
+  },
+  open_panel(p, author) {
+    const name = String(need(p.name, 'name')).toLowerCase();
+    if (PANELS_SIDE.includes(name)) U.sidePanel.value = name as any;
+    else if (PANELS_SCOPE.includes(name)) U.scopeTab.value = name as any;
+    else if (DIALOGS.includes(name)) U.openDialog(name as any);
+    else throw new RpcError(E_PARAMS, `Unknown panel "${name}". Panels: ${[...PANELS_SIDE, ...PANELS_SCOPE, ...DIALOGS].join(', ')}.`);
+    presence(author, `Opened ${name}`);
+    return { opened: name };
+  },
+  set_mode(p, author) {
+    const mode = String(need(p.mode, 'mode'));
+    if (!['schematic', 'analysis', 'split'].includes(mode)) throw new RpcError(E_PARAMS, `Unknown mode "${mode}". Use schematic, analysis or split.`);
+    U.viewMode.value = mode as any;
+    presence(author, `Switched to ${mode} view`);
+    return { mode };
+  },
+  show_trace(p, author) {
+    const label = String(need(p.probe, 'probe'));
+    const pr = C.doc.peek().probes.find(x => x.label === label);
+    if (!pr) throw new RpcError(E_TOOL, `No probe labelled "${label}". Probes: ${C.doc.peek().probes.map(x => x.label).join(', ') || 'none (add one with apply {op:"probe"})'}.`);
+    const custom = fn(U, 'showTrace') || fn(S, 'showTrace');
+    if (custom) custom(label);
+    U.scopeTab.value = 'scope';
+    presence(author, `Showing ${label}`, (pr as any).at || null);
+    return { shown: label };
+  },
+  annotate(p, author) {
+    const at = needPt(p.at, 'at');
+    const text = String(need(p.text, 'text'));
+    const custom = fn(C, 'annotate');
+    if (custom) custom(at, text, author);
+    const a = { id: ++annId, at, text, author, time: Date.now() };
+    annotations.value = [...annotations.peek(), a];
+    try { U.showToast(`${agentName(author)}: ${text}`); } catch { /* */ }
+    presence(author, `Note: ${text}`, at);
+    return { id: a.id };
+  },
+  run_live(p, author) {
+    if (typeof p.speed === 'number') S.setSpeed(p.speed);
+    S.play();
+    presence(author, 'Started the live simulation');
+    return { running: true, speed: S.speed.peek() };
+  },
+  pause(_p, author) {
+    S.pause();
+    presence(author, 'Paused the live simulation');
+    return { running: false, t: S.time.peek() };
+  },
+  async simulate(p, author) {
+    const analysis = String(p.analysis || 'op').toLowerCase();
+    presence(author, `Running ${analysis}`);
+    const params = withoutAuthor(p);
+    delete params.analysis;
+    const result = await runAnalysis(analysis, params);
+    lastSimulation.value = { analysis, result, author, time: Date.now() };
+    const series = Array.isArray(result?.series) ? result.series.map((s: any) => s.name) : undefined;
+    return { analysis, signals: series, points: (result?.t || result?.f || []).length, measurements: measure(result), diags: result?.diags || [] };
+  },
+  get_measurements(p) {
+    const last = lastSimulation.peek();
+    return { live: { t: S.time.peek(), probes: liveProbes() }, last: last ? { analysis: last.analysis, measurements: measure(last.result, p.names) } : null };
+  },
+  get_waveform(p) {
+    const last = lastSimulation.peek();
+    if (!last) throw new RpcError(E_TOOL, 'No simulation results yet: call simulate first.');
+    const name = String(need(p.name, 'name'));
+    const series: any[] = last.result?.series || [];
+    const s = series.find(x => String(x.name).toLowerCase() === name.toLowerCase());
+    if (!s) throw new RpcError(E_TOOL, `No signal "${name}" in the last ${last.analysis} run. Signals: ${series.map(x => x.name).join(', ')}.`);
+    const x: number[] = last.result.t || last.result.f || [];
+    const max = Math.max(2, p.maxPoints || 500);
+    const idx = x.map((_, i) => i).filter(i => (p.from === undefined || x[i] >= p.from) && (p.to === undefined || x[i] <= p.to));
+    const step = Math.max(1, idx.length / max);
+    const pick: number[] = [];
+    for (let k = 0; k < idx.length; k += step) pick.push(idx[Math.floor(k)]);
+    if (idx.length && pick[pick.length - 1] !== idx[idx.length - 1]) pick.push(idx[idx.length - 1]);
+    if (s.values) return { name: s.name, unit: s.unit, x: pick.map(i => x[i]), y: pick.map(i => s.values[i]) };
+    return { name: s.name, f: pick.map(i => x[i]), magDb: pick.map(i => s.mag_db[i]), phaseDeg: pick.map(i => s.phase_deg[i]) };
+  },
+  get_diags: () => ({ diags: S.diags.peek() }),
+  screenshot: () => screenshot(),
+};
+
+async function handle(req: AgentRequest): Promise<{ result?: Json; error?: Json }> {
+  const m = methods[req.method];
+  // list_examples, list_parts, create_part and unknown methods: the hub answers natively.
+  if (!m) return { error: { code: E_METHOD, message: `The window does not implement ${req.method}.` } };
+  // The user pressed Take over: refuse AI requests until the block expires (read-only queries still answer).
+  const blocked = (U as any).isAIBlocked?.() as boolean | undefined;
+  const readOnly = /^(get_|list_|screenshot)/.test(req.method);
+  if (blocked && !readOnly) {
+    const until = Number((U as any).aiBlockedUntil?.peek?.() || 0);
+    const secs = Math.max(1, Math.ceil((until - Date.now()) / 1000));
+    return { error: { code: -32001, message: `user took over: ${req.method} refused, retry in ${secs} s or ask the user.` } };
+  }
+  try {
+    return { result: (await m(req.params || {}, req.author || 'ai:agent')) ?? null };
+  } catch (e: any) {
+    if (e instanceof RpcError) return { error: { code: e.code, message: e.message, data: e.data } };
+    console.error(`agent bridge: ${req.method} failed`, e);
+    return { error: { code: -32603, message: `${req.method} failed in the window: ${e?.message || e}` } };
+  }
+}
+
+/* ------------------------------------------------------------ transports */
+let emitFn: (event: string, data: Json) => void = () => {};
+
+function wireEvents() {
+  C.onChange(e => emitFn('circuit.changed', { ops: e.ops, author: e.author, kind: e.kind, history: !!e.history }));
+  fn(C, 'onActivity')?.((a: any) => emitFn('activity', { author: a.author, summary: a.summary, partIds: a.partIds, time: a.time }));
+  let first = true;
+  effect(() => { const ids = C.selection.value; if (!first) emitFn('selection.changed', { ids }); });
+  let viewTimer: ReturnType<typeof setTimeout> | null = null;
+  effect(() => {
+    const v = C.view.value;
+    if (first) return;
+    if (viewTimer) clearTimeout(viewTimer);
+    viewTimer = setTimeout(() => emitFn('view.changed', { zoom: v.zoom, center: [v.cx, v.cy] }), 150);
+  });
+  effect(() => {
+    const running = S.running.value, halted = S.halted.value;
+    if (!first) emitFn('sim.state', { running, halted, t: S.time.peek(), speed: S.speed.peek(), engine: S.engineName.peek() });
+  });
+  effect(() => { const d = S.diags.value; if (!first) emitFn('sim.diags', { diags: d }); });
+  let lastFrame = 0;
+  effect(() => {
+    const f = S.frame.value;
+    const now = performance.now();
+    if (!f || first || now - lastFrame < 100) return; // 10 Hz
+    lastFrame = now;
+    emitFn('sim.frame', { t: f.t, probes: liveProbes() });
+  });
+  first = false;
+}
+
+async function startTauri() {
+  const { listen } = await import('@tauri-apps/api/event');
+  const { invoke } = await import('@tauri-apps/api/core');
+  emitFn = (event, data) => { invoke('agent_emit', { event, data }).catch(() => {}); };
+  await listen<AgentRequest>('agent://request', async ev => {
+    const r = await handle(ev.payload);
+    invoke('agent_reply', { rid: ev.payload.rid, result: r.result ?? null, error: r.error ?? null }).catch(err => console.error('agent_reply failed', err));
+  });
+  // External writes to the open file (an agent editing the .bsc, a text editor, git) reload in place.
+  let unwatch: (() => void) | null = null;
+  effect(() => {
+    const path = C.filePath.value;
+    unwatch?.(); unwatch = null;
+    if (!path) return;
+    // The watcher follows exactly this file (one watch at a time), and our own saves are filtered out in Rust.
+    D.watchFile(path, text => { if (text !== C.serialize()) C.reloadDoc(text, 'file'); }).then(u => { unwatch = u; }).catch(e => console.warn(`File watch for ${path} not started: ${e}`));
+  });
+  window.addEventListener('beforeunload', () => emitFn('bridge.closed', {}));
+  bridgeState.value = { ...bridgeState.peek(), transport: 'tauri', connected: true };
+  emitFn('bridge.ready', { title: document.title });
+}
+
+function startRelay() {
+  const host = location.hostname;
+  if (host !== 'localhost' && host !== '127.0.0.1') return;
+  let off = false;
+  try { off = localStorage.getItem('bspice.agentRelay') === 'off'; } catch { /* storage blocked */ }
+  if (off) return;
+  const port = (() => { try { return Number(localStorage.getItem('bspice.agentPort')) || 47800; } catch { return 47800; } })();
+  let delay = 3000;
+  let ws: WebSocket | null = null;
+  const connect = () => {
+    try { ws = new WebSocket(`ws://127.0.0.1:${port}/ui`); } catch { return; }
+    ws.onopen = () => {
+      delay = 3000;
+      bridgeState.value = { ...bridgeState.peek(), transport: 'relay', connected: true };
+      emitFn('bridge.ready', { title: document.title });
+    };
+    ws.onmessage = async m => {
+      let msg: Json;
+      try { msg = JSON.parse(String(m.data)); } catch { return; }
+      if (msg.method && msg.id !== undefined) {
+        const r = await handle({ rid: msg.id, method: msg.method, params: msg.params, author: msg.author || 'ai:agent' });
+        ws?.send(JSON.stringify({ jsonrpc: '2.0', id: msg.id, ...(r.error ? { error: r.error } : { result: r.result ?? null }) }));
+      }
+    };
+    ws.onclose = () => {
+      bridgeState.value = { ...bridgeState.peek(), connected: false };
+      ws = null;
+      setTimeout(connect, delay);
+      delay = Math.min(delay * 2, 60000); // relay not running: back off quietly
+    };
+  };
+  emitFn = (event, data) => { if (ws?.readyState === WebSocket.OPEN) ws.send(JSON.stringify({ jsonrpc: '2.0', method: event, params: data })); };
+  connect();
+}
+
+let started = false;
+/** Start the bridge (idempotent). Called on import. */
+export function startBridge() {
+  if (started || typeof window === 'undefined') return;
+  started = true;
+  wireEvents();
+  if (D.isDesktop()) startTauri().catch(e => console.error('agent bridge (desktop) failed to start', e));
+  else startRelay();
+}
+
+/** For tests and the console: run a control-API method as an agent would. */
+export function callAsAgent(method: string, params: Json = {}, agent = 'console') {
+  return handle({ rid: 0, method, params, author: `ai:${agent}` });
+}
+
+startBridge();

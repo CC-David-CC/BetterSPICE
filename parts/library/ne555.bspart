@@ -1,0 +1,96 @@
+{
+  "bspart": "1.0",
+  "kind": "analog.timer555",
+  "identity": {
+    "mpn": "NE555",
+    "manufacturer": "Texas Instruments",
+    "description": "Bipolar precision timer",
+    "aliases": ["NE555P", "NE555DR", "LM555"]
+  },
+  "package": {
+    "name": "PDIP-8",
+    "mounting": "tht",
+    "pins": [
+      {
+        "number": "1",
+        "name": "GND",
+        "function": "gnd"
+      },
+      {
+        "number": "2",
+        "name": "TRIG",
+        "function": "trig"
+      },
+      {
+        "number": "3",
+        "name": "OUT",
+        "function": "out"
+      },
+      {
+        "number": "4",
+        "name": "RESET",
+        "function": "reset"
+      },
+      {
+        "number": "5",
+        "name": "CONT",
+        "function": "ctrl"
+      },
+      {
+        "number": "6",
+        "name": "THRES",
+        "function": "thr"
+      },
+      {
+        "number": "7",
+        "name": "DISCH",
+        "function": "dis"
+      },
+      {
+        "number": "8",
+        "name": "VCC",
+        "function": "vcc"
+      }
+    ],
+    "fields": {
+      "pin_count": { "typ": 8, "unit": "" }
+    }
+  },
+  "electrical": {
+    "vcc": { "min": 4.5, "max": 16, "unit": "V" },
+    "icc": { "typ": 0.003, "max": 0.006, "unit": "A", "note": "V_CC = 5 V, output low; 10 mA typ at 15 V" },
+    "vth_frac": { "typ": 0.667, "unit": "" },
+    "vtrig_frac": { "typ": 0.333, "unit": "" },
+    "voh_drop": {
+      "typ": 1.7,
+      "unit": "V",
+      "conditions": {
+        "iout": -0.1
+      }
+    },
+    "vol": {
+      "typ": 0.1,
+      "max": 0.25,
+      "unit": "V",
+      "conditions": {
+        "iout": 0.01
+      }
+    },
+    "io_max": { "max": 0.2, "unit": "A" },
+    "tr": { "typ": 1e-07, "unit": "s" },
+    "fmax": { "typ": 500000.0, "unit": "Hz", "unverified": true },
+    "timing_error": { "typ": 1.0, "max": 3.0, "unit": "%", "note": "monostable, R_A = 2 kΩ..100 kΩ" }
+  },
+  "thermal": {
+    "theta_ja": { "typ": 85, "unit": "C/W", "unverified": true },
+    "tj_max": { "max": 150, "unit": "C" }
+  },
+  "provenance": {
+    "author": "BetterSPICE AG5 (from published datasheet values)",
+    "created": "2026-10-18T06:00:00Z",
+    "tool": "parts/library/_src/build_library.py",
+    "datasheet": {
+      "url": "https://www.ti.com/lit/ds/symlink/ne555.pdf"
+    }
+  }
+}

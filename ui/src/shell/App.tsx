@@ -1,4 +1,85 @@
-// Scaffold. Owned by the ui-shell agent: replace with the full layout from the design mockup
+// App frame: the approved grid (the design mockup): menu, toolbar, library, canvas, side, dock, status.
+import { useEffect } from 'preact/hooks';
+import { effect } from '@preact/signals';
+import '@/styles/base.css';
+import '@/styles/shell.css';
+import '@/styles/panels.css';
+import { viewMode, dialog, theme, voltageColours, toast, openMenu } from '@/state/ui';
+import { installHotkeys } from './commands';
+import { hotkeysEnabled, uiRequest } from '@/editor';
+import { openCats } from '@/panels/library/Library';
+import { registerCoreCommands } from './coreCommands';
+import { MenuBar } from './MenuBar';
+import { Toolbar } from './Toolbar';
+import { StatusBar } from './StatusBar';
+import { Palette } from './Palette';
+import { CanvasSlot } from './CanvasSlot';
+import { DocTabs } from './DocTabs';
+import { HelpDialogs } from './HelpDialogs';
+import { Library } from '@/panels/library/Library';
+import { Inspector } from '@/panels/inspector/Inspector';
+import { Measurements } from '@/panels/measurements/Measurements';
+import { Dock } from '@/panels/scope/Dock';
+import { Examples } from '@/panels/examples/Examples';
+import { AnalysisView } from '@/panels/analysis/AnalysisView';
+import { SimSetup } from '@/panels/analysis/SimSetup';
+import { PartWizard } from '@/panels/wizard/PartWizard';
+import { loadExamples } from '@/panels/examples/data';
+import { installTestHooks } from './testHooks';
+
+registerCoreCommands();
+// theme attributes change synchronously, before any canvas redraws
+effect(() => { document.documentElement.dataset.ground = theme.value; document.documentElement.dataset.vcolor = voltageColours.value; });
+installTestHooks();
+
+function Side() {
+  return (
+    <aside class="side" aria-label="Inspector and measurements">
+      <section class="panel"><h2>Inspector</h2><Inspector /></section>
+      <Measurements />
+    </aside>
+  );
+}
+
+function Center() {
+  const m = viewMode.value;
+  if (m === 'analysis') return <div class="center-an"><AnalysisView /></div>;
+  return <div class="center-sch"><DocTabs /><CanvasSlot /></div>;
+}
+
 export function App() {
-  return <div style={{ padding: 24, fontFamily: 'var(--font-sans)', color: 'var(--text)', background: 'var(--ground)', height: '100vh' }}>BetterSPICE scaffold</div>;
+  useEffect(() => {
+    loadExamples();
+    const q = new URLSearchParams(location.search);
+    const d = q.get('dialog'); if (d) dialog.value = d as typeof dialog.value;
+    const m = q.get('mode'); if (m) viewMode.value = m as typeof viewMode.value;
+    const mn = q.get('menu'); if (mn) openMenu.value = mn;
+    return installHotkeys(() => dialog.value !== null || openMenu.value !== null);
+  }, []);
+  // requests from the editor: double-click a part -> inspector; place a power block -> library section
+  useEffect(() => uiRequest.subscribe(r => {
+    if (!r) return;
+    if (r.kind === 'edit') requestAnimationFrame(() => document.querySelector<HTMLElement>('.insp-fields input, .insp-fields select')?.focus());
+    if (r.kind === 'power-blocks') { const s = new Set(openCats.value); s.add('power'); openCats.value = s; }
+  }), []);
+  useEffect(() => { hotkeysEnabled.value = dialog.value === null && openMenu.value === null; }, [dialog.value, openMenu.value]);
+
+  const m = viewMode.value;
+  return (
+    <div class={`app m-${m}`}>
+      <MenuBar />
+      <Toolbar />
+      <Library />
+      <Center />
+      <Side />
+      {m === 'split' ? <div class="split-an"><AnalysisView /></div> : <Dock />}
+      <StatusBar />
+      {dialog.value === 'palette' && <Palette />}
+      {dialog.value === 'examples' && <Examples />}
+      {dialog.value === 'simsetup' && <SimSetup />}
+      {dialog.value === 'wizard' && <PartWizard />}
+      <HelpDialogs />
+      {toast.value && <div id="toast" role="status">{toast.value.text}</div>}
+    </div>
+  );
 }

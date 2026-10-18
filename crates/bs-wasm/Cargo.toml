@@ -2,11 +2,21 @@
 name = "bs-wasm"
 version.workspace = true
 edition.workspace = true
+description = "wasm-bindgen wrapper around bs-engine for the live view in the webview / browser"
 
 [lib]
 crate-type = ["cdylib", "rlib"]
+
+[features]
+default = ["engine"]
+# Link the real engine. Without it the crate builds an API-compatible stub that throws E_ENGINE_MISSING.
+engine = []
+# Exact step budget in advance() via bs_engine::Live::set_steps_per_ms (turn on once that API is on main).
+live-steps = ["engine"]
 
 [dependencies]
 bs-engine = { path = "../bs-engine" }
 serde.workspace = true
 serde_json.workspace = true
+wasm-bindgen = "=0.2.129"
+js-sys = "0.3"

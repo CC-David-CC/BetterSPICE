@@ -1,0 +1,125 @@
+{
+  "template": 1,
+  "name": "capacitor",
+  "kind": "passive.capacitor",
+  "label": "Passive · Capacitor",
+  "device": "cap",
+  "groups": ["Electrical", "Package"],
+  "pins": ["a", "b"],
+  "fields": [
+    {
+      "key": "capacitance",
+      "label": "Capacitance",
+      "symbol": "C",
+      "unit": "F",
+      "columns": ["min", "typ", "max"],
+      "required": true,
+      "group": "Electrical",
+      "range": [1e-15, 10000.0],
+      "conditions": ["f", "vr"],
+      "datasheet_hint": "Part-number decoder or Ratings table, \"Capacitance\" (code 106 = 10 µF); for MLCCs check the DC-bias curve at your working voltage."
+    },
+    {
+      "key": "tolerance",
+      "label": "Tolerance",
+      "symbol": "±tol",
+      "unit": "%",
+      "columns": ["typ"],
+      "required": false,
+      "group": "Electrical",
+      "range": [0.01, 100],
+      "datasheet_hint": "Ordering code tolerance letter (K = 10 %, M = 20 %) or the Specifications table."
+    },
+    {
+      "key": "rated_voltage",
+      "label": "Rated voltage",
+      "symbol": "V_R",
+      "unit": "V",
+      "columns": ["max"],
+      "required": false,
+      "group": "Electrical",
+      "range": [0.5, 100000],
+      "datasheet_hint": "Ratings table, column \"Rated Voltage\" (WV or V_R); do not use the surge voltage."
+    },
+    {
+      "key": "esr",
+      "label": "Equivalent series resistance",
+      "symbol": "ESR",
+      "unit": "Ohm",
+      "columns": ["typ", "max"],
+      "required": false,
+      "group": "Electrical",
+      "range": [0, 1000],
+      "conditions": ["f", "ta"],
+      "datasheet_hint": "Electrolytics: Standard Ratings table, column \"ESR\" or \"Impedance\" at 100 kHz, 20 °C; MLCC: the ESR vs frequency graph at the switching frequency."
+    },
+    {
+      "key": "ripple_current",
+      "label": "Rated ripple current",
+      "symbol": "I_ripple",
+      "unit": "A",
+      "columns": ["max"],
+      "required": false,
+      "group": "Electrical",
+      "range": [0, 1000],
+      "conditions": ["f", "ta"],
+      "datasheet_hint": "Standard Ratings table, column \"Rated Ripple Current\" (mA rms) at 105 °C, 100 kHz; apply the frequency multiplier table for other frequencies."
+    },
+    {
+      "key": "leakage",
+      "label": "Leakage current",
+      "symbol": "I_leak",
+      "unit": "A",
+      "columns": ["max"],
+      "required": false,
+      "group": "Electrical",
+      "range": [0, 1],
+      "datasheet_hint": "Specifications table, row \"Leakage Current\" (often a formula like 0.01CV or 3 µA, after 2 minutes at rated voltage)."
+    },
+    {
+      "key": "esl",
+      "label": "Equivalent series inductance",
+      "symbol": "ESL",
+      "unit": "H",
+      "columns": ["typ"],
+      "required": false,
+      "group": "Electrical",
+      "range": [0, 1e-06],
+      "datasheet_hint": "Impedance vs frequency graph: ESL = 1 / ((2π f_res)² C) from the self-resonant dip, or a stated ESL row."
+    },
+    {
+      "key": "dissipation_factor",
+      "label": "Dissipation factor",
+      "symbol": "tan δ",
+      "unit": "",
+      "columns": ["max"],
+      "required": false,
+      "group": "Electrical",
+      "range": [0, 10],
+      "datasheet_hint": "Specifications table, row \"Dissipation Factor (tan δ)\" at 120 Hz."
+    },
+    {
+      "key": "lifetime",
+      "label": "Endurance (load life)",
+      "symbol": "L_life",
+      "unit": "h",
+      "columns": ["min"],
+      "required": false,
+      "group": "Electrical",
+      "range": [0, 10000000.0],
+      "datasheet_hint": "Specifications, row \"Endurance\" or \"Load Life\": hours at the maximum category temperature."
+    },
+    {
+      "key": "pin_count",
+      "label": "Pin count",
+      "symbol": "N_pins",
+      "unit": "",
+      "columns": ["typ"],
+      "required": false,
+      "group": "Package",
+      "range": [1, 2000],
+      "datasheet_hint": "Package / Pin Configuration drawing on page 1 or 2; count every terminal including the exposed pad."
+    }
+  ],
+  "curves": []
+}

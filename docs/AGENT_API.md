@@ -1,0 +1,144 @@
+# BetterSPICE agent API
+
+AI agents are first-class users: they read and edit the same document, drive the same view and run the same simulations as the person at the keyboard, and the person watches every step. Three ways in, one method set:
+
+| Way in | Transport | When |
+|---|---|---|
+| **MCP** (`bspice mcp`) | stdio, newline-delimited JSON-RPC 2.0 | Claude Code / any MCP client. Forwards to the running app when it is reachable, else edits `.bsc` files headlessly. |
+| **Control API** | WebSocket JSON-RPC 2.0 on `ws://127.0.0.1:47800` | Custom agents and scripts talking to the desktop app (or to `bspice serve` + a browser tab). |
+| **Files + CLI** | `.bsc` / `.bspart` JSON, `bspice validate/op/tran/ac/dc/render` | Batch work, CI. The app reloads an open file in place when it changes on disk. |
+
+## Setup
+
+### Claude Code
+
+```
+cargo build -p bs-cli --release
+claude mcp add bspice -- C:\path\to\BetterSPICE\target\release\bspice.exe mcp
+```
+
+or in `.mcp.json` / `claude_desktop_config.json`:
+
+```json
+{
+  "mcpServers": {
+    "bspice": {
+      "command": "C:\\path\\to\\BetterSPICE\\target\\release\\bspice.exe",
+      "args": ["mcp"],
+      "env": { "BSPICE_AGENT_NAME": "claude" }
+    }
+  }
+}
+```
+
+The agent name (shown to the user as `ai:<name>` in the presence bar, activity log and AI badges) is the MCP client's `clientInfo.name`, or `BSPICE_AGENT_NAME`. `BSPICE_PORT` overrides 47800.
+
+### Raw WebSocket
+
+1. Read the token from `%APPDATA%\BetterSPICE\agent-token` (created by the app or `bspice serve` on first run; `~/.config/BetterSPICE/agent-token` elsewhere).
+2. Connect to `ws://127.0.0.1:47800/?token=<token>&agent=<name>` (or send `{"jsonrpc":"2.0","id":1,"method":"auth","params":{"token":"…","agent":"…"}}` first, or pass `Authorization: Bearer <token>`).
+3. Call `hello`, then `subscribe` to receive events.
+
+Only 127.0.0.1 is bound. Browser pages from non-local origins are refused.
+
+### Browser UI (dev mode)
+
+`bspice serve` runs the same server without a window. A UI tab on `http://localhost:5173` connects its agent bridge to `ws://127.0.0.1:47800/ui`, and agents connect as usual. Turn the tab's relay off with `localStorage.setItem('bspice.agentRelay', 'off')`.
+
+## Coordinates, ids and ops
+
+- Integer **grid units** (1 unit = 20 px at zoom 1). Pins are listed in the order given in `docs/DEVICES.md`.
+- Element ids: part ids (`R1`), wires `w:x1,y1,x2,y2`, labels `l:<name>@x,y`, probes `p:<label>`.
+- Every edit is an **op**; a batch (`apply`) is one undo step. Ops are the same ones the editor uses for the user's own clicks (`ui/src/editor/docops.ts`), so user and AI edits are indistinguishable except for the author.
+
+| Op | Fields | Effect |
+|---|---|---|
+| `add` | `part: {type, id?, variant?, p?, pins? \| at, rot?, mirror?}` | Add a part. With `at`, the editor places the symbol (rotation in quarter turns); with `pins`, exact pin points. Missing `id` gets the next free one (`R4`). |
+| `wire` | `a: [x,y], b: [x,y], via?: 'hv' \| 'vh'` | Add a wire; a diagonal request becomes two segments. T-junctions split automatically. |
+| `move` | `ids, dx, dy` | Move elements; attached wires follow. |
+| `rotate` | `ids, dir?: 1 \| -1` | Rotate 90° about the selection centre. |
+| `mirror` | `ids` | Mirror horizontally. |
+| `set` | `id, key, value` | Parameter (SI units, plain numbers), or `variant`, `id` (rename), `pins`. `id: "$doc"` sets document keys. |
+| `del` | `ids` | Delete elements (probes of deleted parts go too). |
+| `label` | `name, at` | Net label: same name = same net. |
+| `probe` | `probe: {label, kind: 'v'\|'i'\|'vd', at? \| part?}` | Scope probe. |
+| `doc` | `key, value` | `name`, `description`, `category`, `sim.<key>`. |
+
+Every op carries its author: `user` or `ai:<name>`. The server sets it from the connection; agents do not need to send it.
+
+## Methods
+
+Requests are JSON-RPC 2.0. Params are objects. MCP tools have the same names and arguments (plus `get_events`).
+
+| Method | Params | Result |
+|---|---|---|
+| `hello` | `{agent?}` | `{app, version, agent, author, ui, methods, events}`; `ui` tells whether a window is connected. |
+| `auth` | `{token, agent?}` | as `hello` |
+| `subscribe` | `{events?: string[]}` (default all) | `{subscribed}` |
+| `unsubscribe` | | |
+| `ping` | | `"pong"` |
+| `open_circuit` | `{path}` or `{json}` | the circuit (as `get_circuit`) |
+| `get_circuit` | | `{path, dirty, doc, selection, view: {zoom, center}}` (headless: `{path, circuit: {counts, parts, wires (with ids), labels, probes, sim}}`) |
+| `save_circuit` | `{path?}` | `{saved, path}` |
+| `apply` | `{ops: Op[]}` | `{applied, summary, added: ids}`; an invalid op rejects the whole batch with a message naming it |
+| `add_part` | the `add` op's `part` fields | as `apply` |
+| `add_wire` | `{a, b, via?}` | as `apply` |
+| `set_param` | `{id, key, value}` | as `apply` |
+| `delete` | `{ids}` | as `apply` |
+| `move` | `{ids, dx, dy}` | as `apply` |
+| `select` | `{ids}` | `{selection}` |
+| `view_focus` | `{ids}` or `{points}` | `{applied}` (false when the user turned off Follow AI) |
+| `view_set` | `{zoom, center: [x,y]}` | `{applied}` |
+| `open_panel` | `{name}`: inspector, diagnostics, activity, scope, bode, fft, examples, palette, wizard, simsetup | `{opened}` |
+| `set_mode` | `{mode}`: schematic, analysis, split | `{mode}` |
+| `show_trace` | `{probe}` (probe label) | `{shown}` |
+| `annotate` | `{at, text}` | `{id}`: a pinned note on the canvas |
+| `run_live` | `{speed?}` (sim seconds per wall second) | `{running, speed}` |
+| `pause` | | `{running: false, t}` |
+| `simulate` | `{analysis: op\|tran\|ac\|dc, stop?, maxStep?, source?, fStart?, fStop?, ptsPerDec?, start?, step?}`; numbers may be SI strings (`"10m"`) | `{analysis, signals, points, measurements, diags}`; data via `get_waveform` |
+| `get_measurements` | `{names?}` | `{live: {t, probes}, last: {analysis, measurements: {<signal>: {min, max, mean, rms, pp, final, points}}}}` |
+| `get_waveform` | `{name, maxPoints? (500), from?, to?}` | tran/dc `{name, unit, x, y}`, ac `{name, f, magDb, phaseDeg}` |
+| `get_diags` | | `{diags: Diag[]}` (code, message, fix, parts, at, time) |
+| `screenshot` | | `{png: <data URL or base64>, width, height, source}` |
+| `list_parts` | `{query?}` | `{parts: [{path, mpn, manufacturer, kind, description}]}` |
+| `create_part` | `{path, part}` | `{written, diags}` |
+| `list_examples` | | `[{path, file, name, category, description}]` |
+| `get_events` (MCP only) | | events received since the last call |
+
+View methods (`select`, `view_*`, `open_panel`, `set_mode`, `show_trace`, `annotate`, `run_live`, `pause`) need a window; headless MCP explains that in the error. `list_examples`, `list_parts`, `create_part` and (with `json`) `validate` / `simulate` are answered by the server itself when no window is connected.
+
+## Events
+
+Notifications `{"jsonrpc":"2.0","method":"<event>","params":{…}}` after `subscribe`:
+
+| Event | Params |
+|---|---|
+| `circuit.changed` | `{ops, author, kind: params\|topology\|meta\|load, history}`: every edit, by the user or any agent; undo/redo has `history: true` |
+| `selection.changed` | `{ids}` |
+| `view.changed` | `{zoom, center}` (debounced 150 ms) |
+| `sim.state` | `{running, halted, t, speed, engine}` |
+| `sim.diags` | `{diags}` |
+| `sim.frame` | `{t, probes: {<label>: value}}`, at most 10 per second per agent |
+| `activity` | `{author, summary, partIds, time}` |
+| `file.changed` | `{path}`: the open file was written by someone else and reloaded |
+
+## Errors
+
+JSON-RPC errors carry a full sentence naming the element and what to do. Codes: `-32601` unknown method, `-32602` bad params, `-32001` not authenticated (message gives the token path), `-32002` no window connected, `-32003` the window did not answer within 30 s, `-32010` the tool ran and failed (`data.diags` holds the Diags). MCP returns tool failures as results with `isError: true` and the same text.
+
+## The user's side
+
+- While an agent acts, the top bar reads **Following AI: <name> · <action>** with **Take over** (Esc); the agent's cursor moves to whatever it touches.
+- With **Follow AI** off, the user's view stays put; edits still appear.
+- The activity panel lists every edit and run with author and time; parts last edited by an agent carry an **AI** badge.
+
+## Implementation map
+
+| Piece | File |
+|---|---|
+| Hub: auth, routing, events, throttling, headless fallbacks | `crates/bs-cli/src/hub.rs` |
+| Desktop wiring (Tauri events / commands) | `src-tauri/src/agent_api.rs` |
+| Browser relay | `crates/bs-cli/src/relay.rs` (`bspice serve`) |
+| In-webview bridge | `ui/src/agent/bridge.ts` (import it once from `ui/src/main.tsx`) |
+| MCP server and headless tools | `crates/bs-cli/src/mcp.rs`, `crates/bs-cli/src/doc.rs` |
+| File watcher (reload in place) | `src-tauri/src/watcher.rs` |

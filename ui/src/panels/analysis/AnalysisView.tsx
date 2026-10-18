@@ -1,0 +1,85 @@
+// Analysis view (mode switch): analysis kind bar, run / setup, waveform viewer with panes, cursors, Bode, FFT, OP table.
+import { useMemo, useState } from 'preact/hooks';
+import { openDialog } from '@/state/ui';
+import { Icon } from '@/shell/icons';
+import { eng } from '@/shell/format';
+import { downloadText } from '@/shell/files';
+import { WaveView, type Pane } from './WaveView';
+import { analysisKind, analysisResult, analysisBusy, runCurrentAnalysis } from './state';
+import { KIND_LABEL } from './fields';
+import { analysisProgress } from './engineRun';
+import type { AnalysisKind, BodeResult, Waves } from './types';
+
+export function bodePanes(b: BodeResult): Pane[] {
+  return [
+    { series: b.series.map(s => ({ name: `|${s.name}|`, unit: 'dB', values: s.magDb })), yLabel: 'dB' },
+    { series: b.series.map(s => ({ name: `∠${s.name}`, unit: '°', values: s.phaseDeg })), yLabel: '°' },
+  ];
+}
+
+function panesByUnit(w: Waves): Pane[] {
+  const map = new Map<string, Pane>();
+  for (const s of w.series) { const p = map.get(s.unit) ?? { series: [] }; p.series.push(s); map.set(s.unit, p); }
+  return [...map.values()];
+}
+
+function toCsv(x: ArrayLike<number>, xName: string, cols: { name: string; values: ArrayLike<number> }[]): string {
+  const lines = [[xName, ...cols.map(c => c.name)].join(',')];
+  const step = Math.max(1, Math.floor(x.length / 200000));
+  for (let i = 0; i < x.length; i += step) lines.push([x[i], ...cols.map(c => c.values[i])].join(','));
+  return lines.join('\n');
+}
+
+const KINDS: AnalysisKind[] = ['tran', 'ac', 'dc', 'op', 'step', 'fft'];
+
+export function AnalysisView() {
+  const r = analysisResult.value;
+  const [cursors, setCursors] = useState(false);
+  const [reset, setReset] = useState(0);
+  const [split, setSplit] = useState(true);
+  const view = useMemo(() => {
+    if (!r || r.kind === 'op') return null;
+    if (r.kind === 'ac') return { x: r.bode.f, xUnit: 'Hz', xLog: true, panes: bodePanes(r.bode) };
+    const panes = split ? panesByUnit(r.waves) : [{ series: r.waves.series }];
+    return { x: r.waves.t, xUnit: r.waves.xUnit ?? 's', xLog: !!r.waves.xLog, panes };
+  }, [r, split]);
+
+  const exportCsv = () => {
+    if (!r || r.kind === 'op') return;
+    if (r.kind === 'ac') downloadText('bode.csv', toCsv(r.bode.f, 'f', r.bode.series.flatMap(s => [{ name: s.name + ' dB', values: s.magDb }, { name: s.name + ' deg', values: s.phaseDeg }])), 'text/csv');
+    else downloadText(`${r.kind}.csv`, toCsv(r.waves.t, r.waves.xUnit ?? 'x', r.waves.series), 'text/csv');
+  };
+
+  const points = r && r.kind !== 'op' ? (r.kind === 'ac' ? r.bode.f.length : r.waves.t.length) : 0;
+  return (
+    <main class="analysis" aria-label="Analysis">
+      <div class="an-bar">
+        <div class="stabs" role="tablist" aria-label="Analysis kind">
+          {KINDS.map(k => <button key={k} role="tab" aria-selected={analysisKind.value === k} class={analysisKind.value === k ? 'on' : ''} onClick={() => { analysisKind.value = k; }}>{KIND_LABEL[k]}</button>)}
+        </div>
+        <span class="grow" />
+        {analysisProgress.value !== null && <span class="an-meta">Running · {(analysisProgress.value * 100).toFixed(0)} %</span>}
+        {r && analysisProgress.value === null && <span class="an-meta">{KIND_LABEL[r.kind]}{r.synthetic ? ' (preview data, engine AC / DC arrive with the native build)' : ''} · {points ? `${points.toLocaleString('en-US')} points · ` : ''}{r.elapsedMs.toFixed(0)} ms</span>}
+        <button class="btn2 sm" onClick={() => openDialog('simsetup')}><Icon name="setup" size={16} />Setup <kbd>F6</kbd></button>
+        <button class="btn2 sm pri" disabled={analysisBusy.value} onClick={runCurrentAnalysis}><Icon name="simgo" size={16} />{analysisBusy.value ? 'Running…' : `Run ${KIND_LABEL[analysisKind.value].toLowerCase()}`}</button>
+      </div>
+      <div class="an-tools">
+        <button class={'tb' + (cursors ? ' on' : '')} title="Cursors" aria-label="Cursors" aria-pressed={cursors} onClick={() => setCursors(!cursors)}><Icon name="cursor" /></button>
+        <button class={'tb' + (split ? ' on' : '')} title="One pane per unit" aria-label="One pane per unit" aria-pressed={split} onClick={() => setSplit(!split)}><Icon name="pane" /></button>
+        <button class="tb" title="Fit" aria-label="Fit" onClick={() => setReset(reset + 1)}><Icon name="fit" /></button>
+        <button class="tb" title="Export CSV" aria-label="Export CSV" disabled={!view} onClick={exportCsv}><Icon name="download" /></button>
+        <span class="an-hint">Drag to zoom a box · wheel zooms time · Ctrl drag pans · double-click resets</span>
+      </div>
+      <div class="an-body">
+        {!r && <div class="an-empty"><b>No results yet</b><span>Press Simulate (F5) for a transient, or pick an analysis above and press Run.</span></div>}
+        {r?.kind === 'op' && (
+          <div class="op-wrap">
+            <table class="meas op"><thead><tr><th>Quantity</th><th>Value</th></tr></thead>
+              <tbody>{r.op.rows.map(row => <tr key={row.name}><td class="m-id">{row.name}</td><td class="fig">{eng(row.value, row.unit, 4)}</td></tr>)}</tbody></table>
+          </div>
+        )}
+        {view && <WaveView x={view.x} xUnit={view.xUnit} xLog={view.xLog} panes={view.panes} cursors={cursors} resetKey={reset} legend />}
+      </div>
+    </main>
+  );
+}

@@ -1,0 +1,95 @@
+// Pin layouts: the single source of truth for where every pin of every type sits (local grid units, rotation 0,
+// pin order per docs/DEVICES.md). docs/SYMBOLS.md is generated from this table (dev.html?symdoc=1).
+import type { Pt } from '../../engine/types';
+import { icLayout, type IcPin, type IcSpec, type Side } from './iclayout';
+
+export type PinDef =
+  /** two-pin stretchable part: pins anywhere on one grid axis, >= 2 units apart; body centred between them */
+  | { kind: 'two'; names: [string, string]; vertical: boolean }
+  /** fixed layout per variant ('*' = any variant without its own entry) */
+  | { kind: 'fixed'; variants: Record<string, [string, number, number][]> }
+  /** generic IC box built from a pin table (see iclayout.ts) */
+  | { kind: 'ic'; spec: (variant?: string, params?: Record<string, any>) => IcSpec; note?: string };
+
+const two = (a: string, b: string, vertical = false): PinDef => ({ kind: 'two', names: [a, b], vertical });
+const fixed = (variants: Record<string, [string, number, number][]>): PinDef => ({ kind: 'fixed', variants });
+const ic = (spec: (variant?: string, params?: Record<string, any>) => IcSpec, note?: string): PinDef => ({ kind: 'ic', spec, note });
+/** "VIN:l GND:b FB:l" -> pin table */
+export function pt(s: string): IcPin[] { return s.trim().split(/\s+/).map(t => { const [name, side] = t.split(':'); return { name, side: side as Side }; }); }
+export const intP = (p: Record<string, any> | undefined, k: string, d: number) => Math.max(0, Math.min(16, Math.round(Number(p?.[k] ?? d)) || 0));
+const nPins = (n: number, name: string, side: Side): IcPin[] => Array.from({ length: n }, (_, k) => ({ name: name + k, side }));
+
+const OP3: [string, number, number][] = [['in+', -3, 1], ['in−', -3, -1], ['out', 3, 0]];
+const OP5: [string, number, number][] = [...OP3, ['v+', 0, -2], ['v−', 0, 2]];
+const CBE = (c: string, b: string, e: string): [string, number, number][] => [[c, 1, -2], [b, -2, 0], [e, 1, 2]];
+const GATE2 = fixed({ '*': [['in1', -3, -1], ['in2', -3, 1], ['out', 3, 0]] });
+
+export const REG_TITLE: Record<string, string> = { ldo: 'LDO', buck: 'BUCK', boost: 'BOOST', buckboost: 'BUCK-BOOST', chargepump: 'Q-PUMP', iso: 'ISO', ref: 'REF' };
+
+export const PINS: Record<string, PinDef> = {
+  res: two('a', 'b'), cap: two('a', 'b'), ind: two('a', 'b'), switch: two('a', 'b'), fuse: two('a', 'b'),
+  pot: fixed({ '*': [['a', -2, 0], ['b', 2, 0], ['wiper', 0, -2]] }),
+  xfmr: fixed({ '*': [['p1', -2, -2], ['p2', -2, 2], ['s1', 2, -2], ['s2', 2, 2]] }),
+  vswitch: fixed({ '*': [['a', -2, 0], ['b', 2, 0], ['c+', -1, 2], ['c−', 1, 2]] }),
+  vdc: two('+', '−', true), vsin: two('+', '−', true), vpulse: two('+', '−', true), vpwl: two('+', '−', true),
+  idc: two('+', '−', true), isin: two('+', '−', true), battery: two('+', '−', true),
+  vcvs: fixed({ '*': [['+', 0, -2], ['−', 0, 2], ['c+', -2, -1], ['c−', -2, 1]] }),
+  vccs: fixed({ '*': [['+', 0, -2], ['−', 0, 2], ['c+', -2, -1], ['c−', -2, 1]] }),
+  gnd: fixed({ '*': [['a', 0, 0]] }),
+  diode: two('anode', 'cathode'), led: two('anode', 'cathode'),
+  npn: fixed({ '*': CBE('c', 'b', 'e') }), pnp: fixed({ '*': CBE('c', 'b', 'e') }),
+  nmos: fixed({ '*': CBE('d', 'g', 's'), '4pin': [...CBE('d', 'g', 's'), ['b', 2, 0]] }),
+  pmos: fixed({ '*': CBE('d', 'g', 's'), '4pin': [...CBE('d', 'g', 's'), ['b', 2, 0]] }),
+  njf: fixed({ '*': CBE('d', 'g', 's') }), pjf: fixed({ '*': CBE('d', 'g', 's') }),
+  igbt: fixed({ '*': CBE('c', 'g', 'e') }),
+  opamp: fixed({ '*': OP3, '3pin': OP3, '5pin': OP5, '8pin': [...OP5, ['null1', -1, 3], ['null2', 1, 2]], sd: [...OP5, ['en', 1, 2]] }),
+  comparator: fixed({ '*': OP5 }),
+  vref: fixed({ '*': [['out', 0, -2], ['gnd', 0, 2]], shunt: [['cathode', 0, -2], ['anode', 0, 2], ['ref', -2, 0]] }),
+  timer555: ic(() => ({ title: '555', pins: pt('GND:b TRIG:l OUT:r RESET:t CTRL:b THR:l DIS:l VCC:t') })),
+  reg: ic(v => ({ title: REG_TITLE[v || 'ldo'] || 'REG', pins: pt('IN:l OUT:r GND:b'), minW: 6 }), 'title = variant (LDO, BUCK, BOOST, BUCK-BOOST, Q-PUMP, ISO, REF); BUCK-BOOST widens the box to 8'),
+  pwmgen: ic(() => ({ title: 'PWM', pins: pt('ctrl:l out:r gnd:b') })),
+  ctrl: ic((_v, p) => ({ title: 'CTRL', glyph: 'code', pins: [...nPins(intP(p, 'inputs', 2), 'ain', 'l'), ...nPins(intP(p, 'outputs', 2), 'out', 'r'), { name: 'gnd', side: 'b' }] }), 'N = p.inputs, M = p.outputs'),
+  pwmctl: ic((v, p) => ({ title: (v || 'vmode').toUpperCase().replace('_', ' '), pins: pt('VIN:l GND:b FB:l COMP:l CS:r GATE:r SS:l EN:l RT:l' + (p?.sync ? ' SW:r BOOT:r HO:r LO:r' : '')) }), 'p.sync = 1 appends SW, BOOT, HO, LO on the right'),
+  gatedrv: ic(v => ({ title: 'DRV', pins: pt(v === 'half_bridge' ? 'HIN:l LIN:l VDD:t GND:b HO:r HS:r LO:r VB:t' : v === 'high_boot' ? 'IN:l VDD:t GND:b HO:r HS:r VB:t' : 'IN:l VDD:t GND:b OUT:r') }), 'pins depend on the variant: low / isolated, high_boot, half_bridge'),
+  ledctl: ic(() => ({ title: 'LED', pins: pt('VIN:l GND:b CS:r GATE:r DIM:l') })),
+  chgctl: ic(() => ({ title: 'CHG', pins: pt('VIN:l BAT:r GND:b CS:r GATE:r') })),
+  hbridge: ic(() => ({ title: 'H-BRIDGE', pins: pt('VM:t GND:b IN1:l IN2:l OUT1:r OUT2:r') })),
+  supervisor: ic(() => ({ title: 'SUP', pins: pt('VIN:l GND:b OUT:r') })),
+  adc: ic((_v, p) => ({ title: 'ADC', pins: [...pt('ain:l clk:l'), ...nPins(intP(p, 'bits', 8), 'd', 'r'), { name: 'gnd', side: 'b' }] }), 'n = p.bits data pins d0..d(n-1)'),
+  dac: ic((_v, p) => ({ title: 'DAC', pins: [...nPins(intP(p, 'bits', 8), 'd', 'l'), ...pt('out:r gnd:b')] }), 'n = p.bits data pins d0..d(n-1)'),
+  sh: ic(() => ({ title: 'S/H', pins: pt('in:l ctrl:l out:r gnd:b') })),
+  vco: ic(() => ({ title: 'VCO', pins: pt('ctrl:l out:r gnd:b') })),
+  pfd: ic(() => ({ title: 'PFD', pins: pt('ref:l fb:l up:r dn:r gnd:b') })),
+  divider: ic(() => ({ title: '÷N', pins: pt('in:l out:r gnd:b') })),
+  pid: ic(() => ({ title: 'PID', pins: pt('in:l sp:l out:r gnd:b') })),
+  filter: ic(() => ({ title: 'FILTER', pins: pt('in:l out:r gnd:b') })),
+  fsm: ic((_v, p) => ({ title: 'FSM', pins: [...nPins(intP(p, 'inputs', 2), 'in', 'l'), ...nPins(intP(p, 'outputs', 2), 'out', 'r'), { name: 'gnd', side: 'b' }] }), 'N = p.inputs, M = p.outputs'),
+  lut: ic(() => ({ title: 'LUT', pins: pt('in:l out:r gnd:b') })),
+  deadtime: ic(() => ({ title: 'DT', pins: pt('in:l outA:r outB:r gnd:b') })),
+  softstart: ic(() => ({ title: 'SS', pins: pt('en:l out:r gnd:b') })),
+  uvlo: ic(() => ({ title: 'UVLO', pins: pt('in:l out:r gnd:b') })),
+  ocp: ic(() => ({ title: 'OCP', pins: pt('cs:l out:r gnd:b') })),
+  not: fixed({ '*': [['in', -3, 0], ['out', 3, 0]] }),
+  and: GATE2, or: GATE2, nand: GATE2, nor: GATE2, xor: GATE2,
+  dff: ic(() => ({ title: 'D FF', pins: pt('D:l CLK:l Q:r QN:r') })),
+  counter4: ic(() => ({ title: 'CTR4', pins: pt('CLK:l Q0:r Q1:r Q2:r Q3:r') })),
+};
+
+const H2: Pt[] = [[-2, 0], [2, 0]];
+const V2: Pt[] = [[0, -2], [0, 2]];
+
+/** Local pin offsets (grid, rotation 0) for a type / variant / params. */
+export function pinOffsets(type: string, variant?: string, params?: Record<string, any>): Pt[] {
+  const d = PINS[type];
+  if (!d) return H2;
+  if (d.kind === 'two') return d.vertical ? V2 : H2;
+  if (d.kind === 'fixed') return (d.variants[variant || '*'] || d.variants['*']).map(([, x, y]) => [x, y] as Pt);
+  return icLayout(d.spec(variant, params)).pins;
+}
+export function pinNames(type: string, variant?: string, params?: Record<string, any>): string[] {
+  const d = PINS[type];
+  if (!d) return ['a', 'b'];
+  if (d.kind === 'two') return d.names.slice();
+  if (d.kind === 'fixed') return (d.variants[variant || '*'] || d.variants['*']).map(([n]) => n);
+  return d.spec(variant, params).pins.map(p => p.name);
+}

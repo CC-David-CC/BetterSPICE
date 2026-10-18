@@ -1,0 +1,122 @@
+{
+  "template": 1,
+  "name": "relay",
+  "kind": "electromech.relay",
+  "label": "Electromechanical · Relay",
+  "device": "vswitch",
+  "groups": ["Electrical", "Package"],
+  "pins": ["no", "com", "coil+", "coil-"],
+  "fields": [
+    {
+      "key": "v_coil",
+      "label": "Nominal coil voltage",
+      "symbol": "V_coil",
+      "unit": "V",
+      "columns": ["typ"],
+      "required": true,
+      "group": "Electrical",
+      "range": [0.5, 1000],
+      "datasheet_hint": "Coil Data table, column \"Nominal Voltage\" for your coil variant."
+    },
+    {
+      "key": "r_coil",
+      "label": "Coil resistance",
+      "symbol": "R_coil",
+      "unit": "Ohm",
+      "columns": ["typ"],
+      "required": false,
+      "group": "Electrical",
+      "range": [1, 1000000.0],
+      "datasheet_hint": "Coil Data table, column \"Coil Resistance\" (±10 %)."
+    },
+    {
+      "key": "v_pickup",
+      "label": "Must-operate (pick-up) voltage",
+      "symbol": "V_op",
+      "unit": "V",
+      "columns": ["max"],
+      "required": true,
+      "group": "Electrical",
+      "range": [0.1, 1000],
+      "datasheet_hint": "Coil Data table, column \"Must Operate Voltage\" or \"Pick-up Voltage\" (max, often 75 % of nominal)."
+    },
+    {
+      "key": "v_dropout",
+      "label": "Must-release (drop-out) voltage",
+      "symbol": "V_rel",
+      "unit": "V",
+      "columns": ["min"],
+      "required": true,
+      "group": "Electrical",
+      "range": [0, 1000],
+      "datasheet_hint": "Coil Data table, column \"Must Release Voltage\" or \"Drop-out Voltage\" (min, often 10 % of nominal)."
+    },
+    {
+      "key": "contact_resistance",
+      "label": "Contact resistance",
+      "symbol": "R_contact",
+      "unit": "Ohm",
+      "columns": ["max"],
+      "required": false,
+      "group": "Electrical",
+      "range": [0, 10],
+      "datasheet_hint": "Contact Data table, row \"Initial Contact Resistance\" (max, mΩ at 6 V 1 A)."
+    },
+    {
+      "key": "contact_current",
+      "label": "Contact current rating",
+      "symbol": "I_contact",
+      "unit": "A",
+      "columns": ["max"],
+      "required": false,
+      "group": "Electrical",
+      "range": [0, 1000],
+      "datasheet_hint": "Contact Data table, row \"Rated Load\" or \"Max Switching Current\"."
+    },
+    {
+      "key": "contact_voltage",
+      "label": "Contact voltage rating",
+      "symbol": "V_contact",
+      "unit": "V",
+      "columns": ["max"],
+      "required": false,
+      "group": "Electrical",
+      "range": [0, 100000],
+      "datasheet_hint": "Contact Data table, row \"Max Switching Voltage\"."
+    },
+    {
+      "key": "t_operate",
+      "label": "Operate time",
+      "symbol": "t_op",
+      "unit": "s",
+      "columns": ["max"],
+      "required": false,
+      "group": "Electrical",
+      "range": [0, 1],
+      "datasheet_hint": "Characteristics table, row \"Operate Time\" (ms, at nominal voltage, without bounce)."
+    },
+    {
+      "key": "t_release",
+      "label": "Release time",
+      "symbol": "t_rel",
+      "unit": "s",
+      "columns": ["max"],
+      "required": false,
+      "group": "Electrical",
+      "range": [0, 1],
+      "datasheet_hint": "Characteristics table, row \"Release Time\" (ms, without a coil suppression diode)."
+    },
+    {
+      "key": "pin_count",
+      "label": "Pin count",
+      "symbol": "N_pins",
+      "unit": "",
+      "columns": ["typ"],
+      "required": false,
+      "group": "Package",
+      "range": [1, 2000],
+      "datasheet_hint": "Package / Pin Configuration drawing on page 1 or 2; count every terminal including the exposed pad."
+    }
+  ],
+  "curves": []
+}

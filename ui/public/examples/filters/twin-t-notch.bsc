@@ -1,0 +1,41 @@
+{
+  "bsc": 1,
+  "name": "Twin-T notch, 50 Hz hum filter",
+  "category": "Filters",
+  "description": "The twin-T (R = 10 kΩ, C = 318 nF) cancels 50 Hz: watch the hum on V in vanish at V out while the 1 kHz tone passes. U1 buffers the notch so the load does not detune it.",
+  "sim": {"dt":0.000005,"speed":0.01,"vRange":1.5,"simulate":{"stop":0.2,"maxStep":0.00001}},
+  "parts": [
+    {"id":"V1","type":"vsin","pins":[[2,6],[2,10]],"p":{"amp":1,"freq":50}},
+    {"id":"V2","type":"vsin","pins":[[2,10],[2,14]],"p":{"amp":0.2,"freq":1000}},
+    {"id":"R1","type":"res","pins":[[6,2],[10,2]],"p":{"r":10000}},
+    {"id":"R2","type":"res","pins":[[15,2],[19,2]],"p":{"r":10000}},
+    {"id":"C3","type":"cap","pins":[[12,2],[12,6]],"p":{"c":6.36e-7}},
+    {"id":"GND1","type":"gnd","pins":[[12,6]]},
+    {"id":"C1","type":"cap","pins":[[8,10],[12,10]],"p":{"c":3.18e-7}},
+    {"id":"C2","type":"cap","pins":[[17,10],[21,10]],"p":{"c":3.18e-7}},
+    {"id":"R3","type":"res","pins":[[16,11],[16,15]],"p":{"r":5000}},
+    {"id":"U1","type":"opamp","variant":"5pin","pins":[[26,6],[26,4],[32,5],[29,3],[29,7]],"p":{"gain":100000,"gbw":1000000,"slew":500000,"rail":0.1}},
+    {"id":"GND2","type":"gnd","pins":[[9,16]]},
+    {"id":"VP","type":"vdc","pins":[[38,4],[38,8]],"p":{"v":12}},
+    {"id":"VN","type":"vdc","pins":[[38,8],[38,12]],"p":{"v":12}},
+    {"id":"GND3","type":"gnd","pins":[[40,8]]}
+  ],
+  "wires": [
+    [2,6,4,6], [4,2,4,6], [4,6,4,10], [4,2,6,2], [10,2,12,2], [12,2,15,2],
+    [19,2,22,2], [4,10,8,10], [12,10,16,10], [16,10,17,10], [21,10,22,10], [16,10,16,11],
+    [16,15,16,16], [22,2,22,6], [22,6,22,10], [22,6,26,6], [26,0,26,4], [26,0,32,0],
+    [32,0,32,5], [32,5,34,5], [29,2,29,3], [29,7,29,8], [2,14,2,16], [2,16,9,16],
+    [9,16,16,16], [38,8,40,8]
+  ],
+  "labels": [
+    {"name":"VCC","at":[29,2]},
+    {"name":"VEE","at":[29,8]},
+    {"name":"VCC","at":[38,4]},
+    {"name":"VEE","at":[38,12]},
+    {"name":"VOUT","at":[34,5]}
+  ],
+  "probes": [
+    {"label":"V in","kind":"v","at":[4,6]},
+    {"label":"V out","kind":"v","at":[34,5]}
+  ]
+}

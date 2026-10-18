@@ -1,0 +1,129 @@
+// Inspector: selected part header, live V / I / P, parameters with units and sliders, model picker, AI badge.
+import { useState } from 'preact/hooks';
+import { selection, doc, readings, setParam, editor, lastAuthor as docAuthor, type Part } from '@/shell/adapters';
+import { lastAuthor } from '@/state/ui';
+import { eng, parseEng } from '@/shell/format';
+import { EngInput } from '@/shell/EngInput';
+import { Sym } from '@/panels/library/symbols';
+import { models } from '@/panels/library/catalog';
+import { PARAMS, TYPE_NAME, TYPE_SYM, type ParamDef } from './params';
+import { CodeTab } from './CodeTab';
+import { CATALOG } from '@/editor';
+
+/** Fields for types without a hand-written definition: numeric defaults from the editor catalog. */
+function catalogDefs(type: string): ParamDef[] {
+  const p = CATALOG[type]?.params ?? {};
+  return Object.entries(p).filter(([, v]) => typeof v === 'number' || typeof v === 'string' && v.length < 40)
+    .map(([key, v]) => ({ key, label: key.replace(/_/g, ' ').replace(/^./, c => c.toUpperCase()), def: v as number | string, ...(typeof v === 'string' ? { text: true } : {}) }));
+}
+import { addToScope } from '@/panels/scope/scope-state';
+
+function sliderPos(d: ParamDef, v: number): number {
+  const lo = d.min ?? 0, hi = d.max ?? 1;
+  if (lo > 0 && hi / lo >= 100) return (Math.log10(Math.max(lo, v)) - Math.log10(lo)) / (Math.log10(hi) - Math.log10(lo));
+  return (v - lo) / (hi - lo);
+}
+function sliderVal(d: ParamDef, x: number): number {
+  const lo = d.min ?? 0, hi = d.max ?? 1;
+  const v = lo > 0 && hi / lo >= 100 ? Math.pow(10, Math.log10(lo) + x * (Math.log10(hi) - Math.log10(lo))) : lo + x * (hi - lo);
+  return Number(v.toPrecision(3));
+}
+
+function Field({ part, d }: { part: Part; d: ParamDef }) {
+  const raw = part.p?.[d.key] ?? d.def;
+  const set = (value: unknown) => setParam(part.id, d.key, value);
+  if (d.options) {
+    return (
+      <div class="insp-field">
+        <label class="insp-lab" for={`f-${d.key}`}>{d.label}</label>
+        <select id={`f-${d.key}`} class="input" value={String(raw)} onChange={e => { const v = (e.currentTarget as HTMLSelectElement).value; set(isFinite(Number(v)) ? Number(v) : v); }}>
+          {d.options.map(o => <option key={o} value={o}>{o === '0' ? 'No' : o === '1' ? 'Yes' : o}</option>)}
+        </select>
+        {d.note && <span class="insp-note">{d.note}</span>}
+      </div>
+    );
+  }
+  if (d.text || (typeof raw === 'string' && !isFinite(parseEng(raw)))) {
+    return (
+      <div class="insp-field">
+        <label class="insp-lab" for={`f-${d.key}`}>{d.label}</label>
+        <input id={`f-${d.key}`} class="input insp-in" value={String(raw)} onChange={e => set((e.currentTarget as HTMLInputElement).value)} />
+      </div>
+    );
+  }
+  const v = typeof raw === 'number' ? raw : parseEng(String(raw));
+  return (
+    <div class={'insp-field' + (d.main ? ' main' : '')}>
+      <label class="insp-lab" for={`f-${d.key}`}>{d.label}</label>
+      <EngInput id={`f-${d.key}`} class="input insp-in" label={d.label} unit={d.unit} value={isFinite(v) ? String(v) : '∞'} onChange={s => set(parseEng(s))} />
+      {d.main && d.min !== undefined && d.max !== undefined && (
+        <input type="range" min={0} max={1000} step={1} aria-label={`${d.label} slider`} value={Math.round(sliderPos(d, v) * 1000)}
+          onInput={e => set(sliderVal(d, Number((e.currentTarget as HTMLInputElement).value) / 1000))} />
+      )}
+      {d.main && d.min !== undefined && d.max !== undefined && (
+        <span class="insp-range"><span>{eng(d.min, d.unit ?? '')}</span><span>{eng(d.max, d.unit ?? '')}</span></span>
+      )}
+    </div>
+  );
+}
+
+function ModelPicker({ part }: { part: Part }) {
+  const list = models.value.filter(m => m.type === part.type).slice(0, 400);
+  const model = typeof part.p?.model === 'string' ? (part.p.model as string) : '';
+  if (!list.length && !model) return null;
+  return (
+    <div class="insp-field">
+      <label class="insp-lab" for="f-model">Model</label>
+      <select id="f-model" class="input" value={model} onChange={e => setParam(part.id, 'model', (e.currentTarget as HTMLSelectElement).value || undefined)}>
+        <option value="">Ideal / parameters below</option>
+        {model && !list.some(m => m.mpn === model) && <option value={model}>{model}</option>}
+        {list.map(m => <option key={m.mpn} value={m.mpn}>{m.mpn} · {m.desc}</option>)}
+      </select>
+    </div>
+  );
+}
+
+export function Inspector() {
+  const [tab, setTab] = useState<'params' | 'code'>('params');
+  const id = selection.value[0];
+  const part = id ? doc.value.parts.find(p => p.id === id) : undefined;
+  if (!part) return <div class="empty">Select a part to edit it while the simulation runs.</div>;
+  const r = readings.value[part.id];
+  const who = docAuthor.value[part.id] ?? lastAuthor.value[part.id];
+  const defs = PARAMS[part.type] ?? catalogDefs(part.type);
+  const isCtrl = part.type === 'ctrl';
+  return (
+    <div class="insp">
+      <div class="insp-head">
+        <span class="insp-icon"><Sym name={TYPE_SYM[part.type] ?? 'reg'} w={30} h={22} /></span>
+        <div class="insp-t">
+          <div class="insp-title">{part.id}{who && who.startsWith('ai:') && <span class="ai-badge" title={`Last edited by ${who.slice(3)}`}>AI · {who.slice(3)}</span>}</div>
+          <div class="insp-type">{TYPE_NAME[part.type] ?? CATALOG[part.type]?.name ?? part.type}{part.variant ? ` · ${part.variant}` : ''}{typeof part.p?.model === 'string' ? ` · ${part.p.model}` : ''}</div>
+        </div>
+      </div>
+      {selection.value.length > 1 && <div class="insp-note multi">{selection.value.length} parts selected; showing {part.id}.</div>}
+      <div class="insp-read">
+        <div class="stat"><div class="stat-lab">Voltage</div><div class="stat-fig">{r ? eng(r.v, 'V') : '–'}</div></div>
+        <div class="stat"><div class="stat-lab">Current</div><div class="stat-fig">{r ? eng(r.i, 'A') : '–'}</div></div>
+        <div class="stat"><div class="stat-lab">Power</div><div class="stat-fig">{r ? eng(r.p, 'W') : '–'}</div></div>
+      </div>
+      {isCtrl && (
+        <div class="insp-tabs" role="tablist">
+          <button role="tab" aria-selected={tab === 'params'} class={tab === 'params' ? 'on' : ''} onClick={() => setTab('params')}>Parameters</button>
+          <button role="tab" aria-selected={tab === 'code'} class={tab === 'code' ? 'on' : ''} onClick={() => setTab('code')}>Code</button>
+        </div>
+      )}
+      {isCtrl && tab === 'code' ? <CodeTab part={part} /> : (
+        <div class="insp-fields">
+          <ModelPicker part={part} />
+          {defs.map(d => <Field key={d.key} part={part} d={d} />)}
+          {defs.length === 0 && <div class="insp-note">No editable parameters.</div>}
+        </div>
+      )}
+      <div class="insp-actions">
+        <button class="insp-btn" onClick={() => { editor.addProbe(part.id); addToScope(part.id); }}>Add to scope</button>
+        <button class="insp-btn ghost" onClick={() => editor.deleteSelection()}>Delete <kbd>Del</kbd></button>
+      </div>
+    </div>
+  );
+}

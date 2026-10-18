@@ -1,0 +1,66 @@
+// Examples mega-menu (menu Examples / key E): categories with counts, search, thumbnails, Enter opens in a new tab.
+import { useEffect, useMemo, useRef, useState } from 'preact/hooks';
+import { closeDialog } from '@/state/ui';
+import { Icon } from '@/shell/icons';
+import { examples, categories, loadExamples, openExample, type ExampleEntry } from './data';
+import { exCategory, exQuery } from './state';
+import { Thumb } from './thumbs';
+
+export function Examples() {
+  useEffect(() => { loadExamples(); }, []);
+  const input = useRef<HTMLInputElement>(null);
+  const listRef = useRef<HTMLDivElement>(null);
+  const [sel, setSel] = useState(0);
+  useEffect(() => { input.current?.focus(); }, []);
+
+  const cats = categories.value;
+  const cat = exCategory.value ?? cats[0]?.name ?? null;
+  const q = exQuery.value.trim().toLowerCase();
+  const list = useMemo<ExampleEntry[]>(() => {
+    if (q) return examples.value.filter(e => `${e.name} ${e.description} ${e.category}`.toLowerCase().includes(q));
+    return examples.value.filter(e => e.category === cat);
+  }, [q, cat, examples.value]);
+  useEffect(() => { setSel(0); }, [q, cat]);
+  useEffect(() => { listRef.current?.querySelector('.ex-item.on')?.scrollIntoView({ block: 'nearest' }); }, [sel]);
+
+  const onKey = (e: KeyboardEvent) => {
+    if (e.key === 'ArrowDown') { e.preventDefault(); setSel(s => Math.min(list.length - 1, s + 1)); }
+    else if (e.key === 'ArrowUp') { e.preventDefault(); setSel(s => Math.max(0, s - 1)); }
+    else if (e.key === 'ArrowRight' && !q) { e.preventDefault(); const i = cats.findIndex(c => c.name === cat); exCategory.value = cats[Math.min(cats.length - 1, i + 1)]?.name ?? cat; }
+    else if (e.key === 'ArrowLeft' && !q) { e.preventDefault(); const i = cats.findIndex(c => c.name === cat); exCategory.value = cats[Math.max(0, i - 1)]?.name ?? cat; }
+    else if (e.key === 'Enter' && list[sel]) { e.preventDefault(); openExample(list[sel], e.shiftKey); }
+    else if (e.key === 'Escape') { e.preventDefault(); e.stopPropagation(); closeDialog(); }
+  };
+
+  return (
+    <div class="ex-back" onMouseDown={e => { if (e.target === e.currentTarget) closeDialog(); }}>
+      <div class="ex" role="dialog" aria-label="Examples" onKeyDown={onKey}>
+        <div class="ex-h">
+          <b>Examples</b>
+          <label class="srch"><Icon name="search" size={18} />
+            <input ref={input} placeholder={`Search ${examples.value.length} example circuits`} aria-label="Search examples" value={exQuery.value}
+              onInput={e => { exQuery.value = (e.currentTarget as HTMLInputElement).value; }} />
+          </label>
+        </div>
+        <div class="ex-cats" role="tablist" aria-label="Example categories">
+          {cats.map(c => (
+            <button key={c.name} role="tab" aria-selected={!q && c.name === cat} class={!q && c.name === cat ? 'on' : ''}
+              onClick={() => { exCategory.value = c.name; exQuery.value = ''; input.current?.focus(); }}>
+              <span>{c.name}</span><em>{c.count}</em>
+            </button>
+          ))}
+        </div>
+        <div class="ex-list" ref={listRef} role="listbox" aria-label="Examples">
+          {list.map((e, i) => (
+            <button key={e.path} role="option" aria-selected={i === sel} class={'ex-item' + (i === sel ? ' on' : '')}
+              onMouseMove={() => setSel(i)} onClick={ev => openExample(e, ev.shiftKey)} title={e.path}>
+              <Thumb e={e} /><b>{e.name}</b><span>{e.description}</span>
+            </button>
+          ))}
+          {list.length === 0 && <div class="ex-none">No example matches “{exQuery.value}”.</div>}
+        </div>
+        <div class="ex-f"><span>↑ ↓ to browse · ← → category · Enter opens in a new tab · Shift Enter replaces</span><span>Every example is verified to converge</span></div>
+      </div>
+    </div>
+  );
+}

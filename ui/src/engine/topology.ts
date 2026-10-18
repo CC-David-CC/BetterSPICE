@@ -1,0 +1,152 @@
+// Geometric netlist shared by the JS engine and the renderer.
+// Rules (docs/ARCHITECTURE.md): pins and wire endpoints on the same grid point are one net;
+// labels with the same name join nets; gnd parts join net 0. Wires join only at endpoints.
+import type { BscDoc, Pt } from './types';
+import { pkey } from './types';
+
+export interface TreeEdge { child: string; parent: string; wire: number; aIsParent: boolean }
+
+export interface Topology {
+  /** grid point key -> net id (0 = ground when a gnd part exists). */
+  netOf: Map<string, number>;
+  nNets: number;
+  hasGround: boolean;
+  /** per part, per pin: net id */
+  pinNets: number[][];
+  /** per wire: net id */
+  wireNet: number[];
+  /** points where 3 or more connections meet */
+  junctions: Pt[];
+  /** pins touching nothing else */
+  openPins: { part: string; pin: number; at: Pt }[];
+  /** connection count per point (wire ends + pins + labels) */
+  degree: Map<string, number>;
+  /** spanning-forest edges in leaves-first order for the tree current method */
+  tree: TreeEdge[];
+  /** net id -> human description "C1 pin 2, R3 pin 1" */
+  netMembers: string[][];
+  /** net id -> label names */
+  netNames: Map<number, string>;
+}
+
+export function buildTopology(doc: BscDoc): Topology {
+  const parent = new Map<string, string>();
+  const add = (k: string) => { if (!parent.has(k)) parent.set(k, k); };
+  const find = (k: string): string => {
+    let r = k;
+    while (parent.get(r) !== r) r = parent.get(r)!;
+    let c = k;
+    while (parent.get(c) !== r) { const n = parent.get(c)!; parent.set(c, r); c = n; }
+    return r;
+  };
+  const uni = (a: string, b: string) => { add(a); add(b); const ra = find(a), rb = find(b); if (ra !== rb) parent.set(ra, rb); };
+  const degree = new Map<string, number>();
+  const inc = (k: string) => degree.set(k, (degree.get(k) || 0) + 1);
+
+  const wk: [string, string][] = [];
+  for (const w of doc.wires) {
+    const a = pkey(w[0], w[1]), b = pkey(w[2], w[3]);
+    wk.push([a, b]);
+    uni(a, b); inc(a); inc(b);
+  }
+  let gk: string | null = null;
+  for (const p of doc.parts) {
+    for (const pin of p.pins) { const k = pkey(pin[0], pin[1]); add(k); inc(k); }
+    if (p.type === 'gnd' && p.pins.length) {
+      const k = pkey(p.pins[0][0], p.pins[0][1]);
+      if (gk) uni(gk, k); else gk = k;
+    }
+  }
+  const byName = new Map<string, string>();
+  for (const l of doc.labels) {
+    const k = pkey(l.at[0], l.at[1]); add(k); inc(k);
+    const prev = byName.get(l.name);
+    if (prev) uni(prev, k); else byName.set(l.name, k);
+  }
+
+  const idx = new Map<string, number>();
+  let n = 0;
+  if (gk) idx.set(find(gk), n++);
+  const netOf = new Map<string, number>();
+  for (const k of parent.keys()) {
+    const r = find(k);
+    let id = idx.get(r);
+    if (id === undefined) { id = n++; idx.set(r, id); }
+    netOf.set(k, id);
+  }
+  if (!gk && n === 0) n = 1;
+
+  const pinNets = doc.parts.map(p => p.pins.map(pin => netOf.get(pkey(pin[0], pin[1]))!));
+  const wireNet = wk.map(([a]) => netOf.get(a)!);
+  const netMembers: string[][] = Array.from({ length: n }, () => []);
+  doc.parts.forEach((p, i) => p.pins.forEach((_, j) => {
+    const nn = pinNets[i][j];
+    if (p.type !== 'gnd' && netMembers[nn].length < 6) netMembers[nn].push(p.pins.length > 1 ? `${p.id} pin ${j + 1}` : p.id);
+  }));
+  const netNames = new Map<number, string>();
+  for (const l of doc.labels) netNames.set(netOf.get(pkey(l.at[0], l.at[1]))!, l.name);
+
+  const junctions: Pt[] = [];
+  for (const [k, d] of degree) if (d >= 3) junctions.push(k.split(',').map(Number) as Pt);
+
+  const openPins: Topology['openPins'] = [];
+  doc.parts.forEach(p => {
+    if (p.type === 'gnd') return;
+    p.pins.forEach((pin, j) => {
+      if ((degree.get(pkey(pin[0], pin[1])) || 0) <= 1) openPins.push({ part: p.id, pin: j, at: [pin[0], pin[1]] });
+    });
+  });
+
+  // spanning forest over wires (BFS), stored leaves first
+  const adj = new Map<string, { w: number; o: string }[]>();
+  const link = (k: string, w: number, o: string) => { let l = adj.get(k); if (!l) adj.set(k, l = []); l.push({ w, o }); };
+  wk.forEach(([a, b], i) => { if (a !== b) { link(a, i, b); link(b, i, a); } });
+  const seen = new Set<string>();
+  const order: TreeEdge[] = [];
+  for (const start of adj.keys()) {
+    if (seen.has(start)) continue;
+    seen.add(start);
+    const q = [start];
+    for (let qi = 0; qi < q.length; qi++) {
+      const k = q[qi];
+      for (const e of adj.get(k)!) {
+        if (seen.has(e.o)) continue;
+        seen.add(e.o);
+        order.push({ child: e.o, parent: k, wire: e.w, aIsParent: wk[e.w][0] === k });
+        q.push(e.o);
+      }
+    }
+  }
+  order.reverse();
+
+  return { netOf, nNets: n, hasGround: !!gk, pinNets, wireNet, junctions, openPins, degree, tree: order, netMembers, netNames };
+}
+
+/** Wire currents (positive = flowing from wire end a to end b) from pin currents, tree method. */
+export function wireCurrents(doc: BscDoc, topo: Topology, pinI: ArrayLike<number>[], out?: Float64Array): Float64Array {
+  const res = out && out.length === doc.wires.length ? out : new Float64Array(doc.wires.length);
+  res.fill(0);
+  const inj = new Map<string, number>();
+  doc.parts.forEach((p, i) => {
+    const pi = pinI[i];
+    if (!pi) return;
+    p.pins.forEach((pin, j) => {
+      const c = pi[j];
+      if (!c) return;
+      const k = pkey(pin[0], pin[1]);
+      inj.set(k, (inj.get(k) || 0) - c);
+    });
+  });
+  for (const e of topo.tree) {
+    const s = inj.get(e.child) || 0;
+    res[e.wire] = e.aIsParent ? -s : s;
+    inj.set(e.parent, (inj.get(e.parent) || 0) + s);
+  }
+  return res;
+}
+
+export function describeNet(topo: Topology, net: number): string {
+  const name = topo.netNames.get(net);
+  const mem = topo.netMembers[net] || [];
+  return `Net ${name ? name : 'N' + net}${mem.length ? ' (' + mem.join(', ') + ')' : ''}`;
+}

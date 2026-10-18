@@ -1,0 +1,34 @@
+{
+  "bsc": 1,
+  "name": "Synchronous buck with dead time",
+  "category": "Switching converters",
+  "description": "M2 replaces the diode: it turns on 100 ns after M1 turns off and off 200 ns before M1 turns on again. During the dead time the body diode of M2 carries the current; look for the short dips below 0 V on SW.",
+  "sim": {"dt":5e-8,"speed":0.0002,"vRange":12,"simulate":{"stop":0.01,"maxStep":5e-8}},
+  "parts": [
+    {"id":"V1","type":"vdc","pins":[[2,6],[2,10]],"p":{"v":12}},
+    {"id":"M1","type":"nmos","variant":"power","pins":[[6,2],[8,-1],[10,2]],"p":{"vto":1.5,"kp":11.4,"lambda":0.01,"bodyDiode":1,"cgs":1.5e-9,"cgd":1.5e-10}},
+    {"id":"VG1","type":"vpulse","pins":[[8,-1],[8,-5]],"p":{"v1":0,"v2":10,"delay":0,"width":0.0000043,"period":0.00001,"rise":2e-8,"fall":2e-8}},
+    {"id":"M2","type":"nmos","variant":"power","pins":[[14,4],[11,6],[14,8]],"p":{"vto":1.5,"kp":11.4,"lambda":0.01,"bodyDiode":1,"cgs":1.5e-9,"cgd":1.5e-10}},
+    {"id":"VG2","type":"vpulse","pins":[[8,6],[8,10]],"p":{"v1":0,"v2":10,"delay":0.0000044,"width":0.000005400000000000001,"period":0.00001,"rise":2e-8,"fall":2e-8}},
+    {"id":"L1","type":"ind","pins":[[16,2],[20,2]],"p":{"l":0.000047,"dcr":0.03}},
+    {"id":"C1","type":"cap","pins":[[22,6],[22,10]],"p":{"c":0.0001,"esr":0.03}},
+    {"id":"RL","type":"res","pins":[[26,6],[26,10]],"p":{"r":5}},
+    {"id":"GND1","type":"gnd","pins":[[18,14]]}
+  ],
+  "wires": [
+    [2,2,2,6], [2,10,2,14], [2,2,6,2], [8,-5,11,-5], [11,-5,11,2], [10,2,11,2],
+    [11,2,12,2], [12,2,14,2], [14,2,14,4], [14,8,14,14], [8,6,11,6], [8,10,8,14],
+    [14,2,16,2], [20,2,22,2], [22,2,22,6], [22,10,22,14], [22,2,26,2], [26,2,26,6],
+    [26,10,26,14], [2,14,8,14], [8,14,14,14], [14,14,18,14], [18,14,22,14], [22,14,26,14]
+  ],
+  "labels": [
+    {"name":"SW","at":[12,2]},
+    {"name":"VOUT","at":[26,2]}
+  ],
+  "probes": [
+    {"label":"V SW","kind":"v","at":[12,2]},
+    {"label":"V out","kind":"v","at":[26,2]},
+    {"label":"I L1","kind":"i","part":"L1"},
+    {"label":"I M2","kind":"i","part":"M2"}
+  ]
+}

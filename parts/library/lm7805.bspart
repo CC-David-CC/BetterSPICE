@@ -1,0 +1,97 @@
+{
+  "bspart": "1.0",
+  "kind": "regulator.ldo",
+  "identity": {
+    "mpn": "L7805CV",
+    "manufacturer": "STMicroelectronics",
+    "family": "L78",
+    "description": "Fixed 5 V linear regulator, 1.5 A, TO-220 (standard, not low-dropout)",
+    "aliases": ["LM7805", "MC7805", "LM340T-5.0"]
+  },
+  "package": {
+    "name": "TO-220",
+    "mounting": "tht",
+    "pins": [
+      {
+        "number": "1",
+        "name": "IN",
+        "function": "in"
+      },
+      {
+        "number": "2",
+        "name": "GND",
+        "function": "gnd"
+      },
+      {
+        "number": "3",
+        "name": "OUT",
+        "function": "out"
+      },
+      {
+        "number": "tab",
+        "name": "GND",
+        "function": "gnd"
+      }
+    ],
+    "fields": {
+      "pin_count": { "typ": 3, "unit": "" }
+    }
+  },
+  "electrical": {
+    "vout": {
+      "min": 4.8,
+      "typ": 5.0,
+      "max": 5.2,
+      "unit": "V",
+      "conditions": {
+        "iout": 0.5,
+        "vin": 10
+      }
+    },
+    "vdo": {
+      "typ": 2.0,
+      "unit": "V",
+      "conditions": {
+        "iout": 1.0
+      }
+    },
+    "iout_max": { "max": 1.5, "unit": "A" },
+    "ilim": { "typ": 2.2, "unit": "A", "note": "peak output current" },
+    "iq": { "typ": 0.0043, "max": 0.008, "unit": "A", "unverified": true },
+    "vin": { "min": 7, "max": 35, "unit": "V" },
+    "line_reg": { "typ": 0.0033, "max": 0.11, "unit": "%/V", "unverified": true, "note": "3 mV typ over 7 to 25 V" },
+    "load_reg": { "typ": 0.3, "max": 2.0, "unit": "%", "unverified": true },
+    "cout_min": { "min": 0.0, "unit": "F", "note": "0.1 µF recommended for transient response, not required for stability" }
+  },
+  "noise": {
+    "psrr": {
+      "min": 62,
+      "typ": 73,
+      "unit": "dB",
+      "conditions": {
+        "f": 120
+      },
+      "unverified": true
+    },
+    "noise": {
+      "typ": 4e-05,
+      "unit": "V",
+      "conditions": {
+        "bw": 100000.0
+      }
+    }
+  },
+  "thermal": {
+    "theta_ja": { "typ": 50, "unit": "C/W" },
+    "theta_jc": { "typ": 5, "unit": "C/W" },
+    "tj_max": { "max": 150, "unit": "C" }
+  },
+  "provenance": {
+    "author": "BetterSPICE AG5 (from published datasheet values)",
+    "created": "2026-10-18T06:00:00Z",
+    "tool": "parts/library/_src/build_library.py",
+    "datasheet": {
+      "url": "https://www.st.com/resource/en/datasheet/l78.pdf"
+    }
+  }
+}

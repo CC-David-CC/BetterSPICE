@@ -1,0 +1,13 @@
+{
+  "bsc": 1,
+  "name": "RC step",
+  "sim": { "simulate": { "stop": 0.005, "maxStep": 1e-5 } },
+  "parts": [
+    { "id": "V1", "type": "vdc", "pins": [[0, 0], [0, 6]], "p": { "v": 1 } },
+    { "id": "R1", "type": "res", "pins": [[0, 0], [6, 0]], "p": { "r": 1000 } },
+    { "id": "C1", "type": "cap", "pins": [[6, 0], [6, 6]], "p": { "c": 1e-6 } },
+    { "id": "GND", "type": "gnd", "pins": [[3, 6]] }
+  ],
+  "wires": [[0, 6, 3, 6], [3, 6, 6, 6]],
+  "labels": [{ "name": "OUT", "at": [6, 0] }]
+}

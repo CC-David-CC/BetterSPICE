@@ -1,0 +1,114 @@
+// Generates docs/SYMBOLS.md from pins.ts + the symbol drawings (dev.html?symdoc=1 prints it; see dev.tsx).
+import { CATALOG } from './catalog';
+import { PINS } from './pins';
+import { icLayout, LABEL_CH, TITLE_CH } from './iclayout';
+import { symbolDef, symbolBBox, canonicalState } from './index';
+
+const G = 20;
+const r1 = (v: number) => Math.round(v * 100) / 100;
+const pt = (x: number, y: number) => `(${r1(x)}, ${r1(y)})`;
+
+function variantsOf(type: string): (string | undefined)[] {
+  const d = PINS[type], info = CATALOG[type];
+  if (!info?.variants) return [undefined];
+  // only list variants that change pins or the body; others share the default row
+  if (d.kind === 'fixed') return info.variants.map(v => v.id).filter((v, i) => i === 0 || !!d.variants[v]);
+  if (d.kind === 'ic') return info.variants.map(v => v.id);
+  return [info.variants[0].id];
+}
+
+function bodyText(type: string, variant?: string): string {
+  const s = canonicalState(type, variant);
+  const def = symbolDef(type);
+  if (CATALOG[type]?.twoPin) return `centred, ${r1((def.body ?? 20) / G)} long × ${r1(2 * (def.half ?? 10) / G)} wide`;
+  const b = symbolBBox(def, s);
+  return `${pt(b[0] / G, b[1] / G)} – ${pt(b[2] / G, b[3] / G)}`;
+}
+
+export function symbolsMarkdown(): string {
+  const L: string[] = [];
+  L.push('# Symbols and pin positions (contract)');
+  L.push('');
+  L.push('Generated from `ui/src/editor/symbols/pins.ts` and the symbol drawings (`ui/src/editor/symbols/`). Do not edit by hand: change the table, then regenerate with `npm run dev` → `/src/editor/dev.html?symdoc=1` (owned by the editor agent).');
+  L.push('');
+  L.push('## Coordinates');
+  L.push('');
+  L.push('- Grid units, x to the right, **y down** (screen), 1 unit = 20 world px. Pin offsets below are relative to the part origin at rotation 0, listed in the pin order of `docs/DEVICES.md`. A `.bsc` part stores absolute pins: `pin = origin + T(offset)`.');
+  L.push('- Orientation `T` = optional mirror, then `r` quarter turns clockwise: mirror `(x, y) → (−x, y)`; one clockwise quarter turn `(x, y) → (−y, x)`. So r=1: `(−y, x)`, r=2: `(−x, −y)`, r=3: `(y, −x)`. The editor recovers origin and orientation from the stored pins (tries the 8 combinations, unmirrored first); pins that match none are drawn as a dashed fallback box.');
+  L.push('- **Two-pin parts** (marked *two-pin*) are stretchable: the two pins may be any distance ≥ 2 apart along one grid axis (or even diagonal); the body is drawn centred between them and the rest is lead. Default placement length is 4.');
+  L.push('- **Body extent** is the box (rotation 0, grid units, relative to the origin) covered by the drawing excluding the leads. Route wires around it; a wire must only touch a part at its pin points. Wires join only at endpoints (pins, wire ends, labels on the same point).');
+  L.push('');
+  L.push('## Fixed and two-pin layouts');
+  L.push('');
+  L.push('| type | variant | pins (name (x, y)) in DEVICES.md order | body extent |');
+  L.push('|---|---|---|---|');
+  for (const type of Object.keys(CATALOG)) {
+    const d = PINS[type];
+    if (!d || d.kind === 'ic') continue;
+    const info = CATALOG[type];
+    // one row per distinct (pins, body); variants that share it are listed together
+    const rows = new Map<string, { vs: string[]; pins: string; body: string }>();
+    for (const v of info.variants ? info.variants.map(x => x.id) : [undefined]) {
+      const names = info.pinNames(v), offs = info.pins(v);
+      const pins = names.map((n, k) => `${n} ${pt(offs[k][0], offs[k][1])}`).join(', ');
+      const body = bodyText(type, v);
+      const key = pins + '|' + body;
+      const r = rows.get(key);
+      if (r) { if (v) r.vs.push(v); } else rows.set(key, { vs: v ? [v] : [], pins, body });
+    }
+    for (const r of rows.values()) L.push(`| \`${type}\` | ${r.vs.join(', ') || '–'} | ${d.kind === 'two' ? `*two-pin*, default ${r.pins}` : r.pins} | ${r.body} |`);
+  }
+  L.push('');
+  L.push('## Generic IC boxes');
+  L.push('');
+  L.push('Types drawn as a labelled box (timer555, reg, pwmgen, ctrl, pwmctl, gatedrv, ledctl, chgctl, hbridge, supervisor, adc, dac, sh, vco, pfd, divider, pid, filter, fsm, lut, deadtime, softstart, uvlo, ocp, dff, counter4) are laid out by one formula from a pin table (`name:side`, side = l / r / t / b, in DEVICES.md pin order):');
+  L.push('');
+  L.push('1. Group the pins by side, keeping table order within each side. Left and right pins run top to bottom, top and bottom pins run left to right.');
+  L.push('2. Pitch is 2. A side with n pins puts pin k (0-based) at offset `2k − (n − 1)` along that side (so n odd has a pin at 0; n = 2 gives −1, +1).');
+  L.push(`3. Width W (grid, even, ≥ 4, or the type's minimum: reg uses 6). With Ll, Lr = the longest pin name (characters) on the left / right side, cl, cr = the same but only when that side has an odd pin count (else 0), Lt = title length, and px widths \`ℓ = ${LABEL_CH}·chars\` for names, \`τ = ${TITLE_CH}·Lt\` for the title:`);
+  L.push('   - title shares the centre row when cl or cr > 0 and the box has top pins or only one row; it gets its own top row when cl or cr > 0, there are no top pins and rows > 1; otherwise it sits at the centre alone.');
+  L.push(`   - need = max(6 + ℓ(Ll) + 10 + ℓ(Lr) + 6, shared ? 6 + ℓ(cl) + 10 + τ + 10 + ℓ(cr) + 6 : τ + 12)`);
+  L.push('   - W = max(minW, 2·ceil(need / 40), top/bottom present ? 2·(max(nt, nb) − 1) + 2 : 0, top/bottom present ? 2·ceil(max(nt, nb)·(ℓ(longest top/bottom name) + 6) / 40) : 0)');
+  L.push('4. Left pins at x = −(W/2 + 1), right pins at x = W/2 + 1 (one unit of lead outside the box edge x = ±W/2).');
+  L.push('5. Box half height in px: hy = rows·20 with rows = max(nl, nr, 1), plus 12 if there are top pins, plus 12 if bottom pins, plus 16 when the title has its own top row; if no side has a centre pin and rows is even and > 1, hy = max(hy, (rows − 1)·20 + 22); then round hy up to an even number. Top pins at y = −(ceil(hy / 20) + 1), bottom pins at y = ceil(hy / 20) + 1.');
+  L.push('6. Body extent = the box, x ∈ [−W/2, W/2], y ∈ [−hy/20, hy/20].');
+  L.push('');
+  const worked = (title: string, type: string, variant?: string, params?: Record<string, any>) => {
+    const d = PINS[type];
+    if (d.kind !== 'ic') return;
+    const spec = d.spec(variant, { ...CATALOG[type].params, ...(params || {}) });
+    const lay = icLayout(spec);
+    L.push(`### Worked example: ${title}`);
+    L.push('');
+    L.push(`Pin table: \`${spec.pins.map(p => p.name + ':' + p.side).join(' ')}\`, title "${spec.title}".`);
+    L.push('');
+    L.push(`Result: box x ∈ [${r1(lay.box[0] / G)}, ${r1(lay.box[2] / G)}], y ∈ [${r1(lay.box[1] / G)}, ${r1(lay.box[3] / G)}]; pins:`);
+    L.push('');
+    L.push('| # | pin | side | offset |');
+    L.push('|---|---|---|---|');
+    spec.pins.forEach((p, k) => L.push(`| ${k + 1} | ${p.name} | ${p.side} | ${pt(lay.pins[k][0], lay.pins[k][1])} |`));
+    L.push('');
+  };
+  worked('timer555', 'timer555');
+  worked('ctrl with inputs = 2, outputs = 2', 'ctrl', undefined, { inputs: 2, outputs: 2 });
+  L.push('### All IC types (default parameters)');
+  L.push('');
+  L.push('| type | variant | pin table | pins (offsets) | box |');
+  L.push('|---|---|---|---|---|');
+  for (const type of Object.keys(CATALOG)) {
+    const d = PINS[type];
+    if (!d || d.kind !== 'ic') continue;
+    const seen = new Set<string>();
+    for (const v of variantsOf(type)) {
+      const spec = d.spec(v, CATALOG[type].params);
+      const lay = icLayout(spec);
+      const key = JSON.stringify(lay.pins) + spec.title;
+      if (seen.has(key) && type !== 'reg') continue;
+      seen.add(key);
+      L.push(`| \`${type}\` | ${v || '–'} | \`${spec.pins.map(p => p.name + ':' + p.side).join(' ')}\` | ${spec.pins.map((p, k) => `${p.name} ${pt(lay.pins[k][0], lay.pins[k][1])}`).join(', ')} | x ±${r1(lay.box[2] / G)}, y ±${r1(lay.box[3] / G)} |`);
+    }
+    if (d.note) L.push(`| | | *${d.note}* | | |`);
+  }
+  L.push('');
+  return L.join('\n');
+}

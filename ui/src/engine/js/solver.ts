@@ -1,0 +1,68 @@
+// Dense LU with partial pivoting on a flat row-major matrix. Skips zero multipliers, which makes
+// the typical sparse MNA matrix much cheaper than a full O(n^3).
+
+export class Lu {
+  S = 0;
+  M = new Float64Array(0);
+  perm = new Int32Array(0);
+  /** Column index where factoring failed (singular), or -1. */
+  failCol = -1;
+
+  /** Factor a copy of A (S x S). Returns false when singular. */
+  factor(A: Float64Array, S: number): boolean {
+    if (this.S !== S) { this.S = S; this.M = new Float64Array(S * S); this.perm = new Int32Array(S); }
+    const M = this.M, perm = this.perm;
+    M.set(A.subarray(0, S * S));
+    for (let i = 0; i < S; i++) perm[i] = i;
+    this.failCol = -1;
+    for (let c = 0; c < S; c++) {
+      let piv = c, max = Math.abs(M[c * S + c]);
+      for (let r = c + 1; r < S; r++) { const v = Math.abs(M[r * S + c]); if (v > max) { max = v; piv = r; } }
+      if (max < 1e-18) { this.failCol = c; return false; }
+      if (piv !== c) {
+        const o1 = c * S, o2 = piv * S;
+        for (let k = 0; k < S; k++) { const t = M[o1 + k]; M[o1 + k] = M[o2 + k]; M[o2 + k] = t; }
+        const tp = perm[c]; perm[c] = perm[piv]; perm[piv] = tp;
+      }
+      const oc = c * S, d = M[oc + c];
+      for (let r = c + 1; r < S; r++) {
+        const or = r * S;
+        const f = M[or + c];
+        if (f === 0) continue;
+        const m = f / d;
+        M[or + c] = m;
+        for (let k = c + 1; k < S; k++) { const v = M[oc + k]; if (v !== 0) M[or + k] -= m * v; }
+      }
+    }
+    return true;
+  }
+
+  /** Solve with the last factorization: x = A^-1 z. */
+  solve(z: Float64Array, x: Float64Array) {
+    const S = this.S, M = this.M, perm = this.perm;
+    for (let i = 0; i < S; i++) x[i] = z[perm[i]];
+    for (let r = 1; r < S; r++) {
+      const or = r * S;
+      let s = x[r];
+      for (let k = 0; k < r; k++) { const m = M[or + k]; if (m !== 0) s -= m * x[k]; }
+      x[r] = s;
+    }
+    for (let r = S - 1; r >= 0; r--) {
+      const or = r * S;
+      let s = x[r];
+      for (let k = r + 1; k < S; k++) { const m = M[or + k]; if (m !== 0) s -= m * x[k]; }
+      x[r] = s / M[or + r];
+    }
+  }
+}
+
+export function pnjlim(vnew: number, vold: number, nvt: number, vcrit: number): number {
+  if (vnew > vcrit && Math.abs(vnew - vold) > 2 * nvt) {
+    if (vold > 0) {
+      const arg = 1 + (vnew - vold) / nvt;
+      return arg > 0 ? vold + nvt * Math.log(arg) : vcrit;
+    }
+    return nvt * Math.log(vnew / nvt);
+  }
+  return vnew;
+}

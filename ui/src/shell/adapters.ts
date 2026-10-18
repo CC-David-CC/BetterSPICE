@@ -1,0 +1,193 @@
+// Adapter between the shell and the editor / engine modules (AG4: '@/state/circuit', '@/state/sim', '@/editor').
+// Panels import from here only, so engine or API changes stay a one-file change.
+import { signal, computed, effect, type Signal } from '@preact/signals';
+import * as C from '@/state/circuit';
+import * as S from '@/state/sim';
+import type { BscDoc, BscPart, Diag as EDiag } from '@/engine/types';
+import { logActivity, docTitle, docSaved, highlight as uiHighlight, activeTool, agentPresence, followAI, type Author } from '@/state/ui';
+import type { AnalysisKind, AnalysisResult, Params } from '@/panels/analysis/types';
+import { synthesize } from '@/panels/analysis/synthetic';
+import { engineTran, engineOp, engineStep, engineFft } from '@/panels/analysis/engineRun';
+import { parseEng } from './format';
+
+// ---------- document ----------
+export type Part = BscPart;
+export type Doc = BscDoc;
+export type Op = C.Op;
+export type Diag = EDiag;
+export interface Reading { v: number; i: number; p: number }
+export interface Trace { name: string; unit: string; color: string; values: Float64Array; dt: number }
+
+export const doc: Signal<Doc> = C.doc;
+export const selection: Signal<string[]> = C.selection;
+export const canUndo = C.canUndo;
+export const canRedo = C.canRedo;
+export const lastAuthor = C.lastAuthor;
+
+export function applyOps(ops: Op[] | Op, author: Author = 'user', summary?: string) {
+  return C.applyOps(ops, author, summary ? { summary } : {});
+}
+/** Parameter edit from a field or slider: consecutive edits of one key merge into one undo step. */
+export function setParam(id: string, key: string, value: unknown, author: Author = 'user') { S.setParam(id, key, value, author); }
+export function undo() { C.undo(); }
+export function redo() { C.redo(); }
+export function saveDocJson(): string { const s = C.serialize(); C.markSaved(docTitle.value); return s; }
+
+// Mirror the editor's activity log into the shell's (which also holds runs, take-overs and AI presence events).
+// AI-authored edits also drive the presence bar ("Following AI: <name> · <action>") until the agent goes quiet.
+let presenceTimer: ReturnType<typeof setTimeout> | undefined;
+function aiActive(name: string, action: string) {
+  agentPresence.value = { name, action };
+  clearTimeout(presenceTimer);
+  presenceTimer = setTimeout(() => { if (agentPresence.peek()?.name === name) agentPresence.value = null; }, 4000);
+}
+C.onActivity(a => {
+  logActivity(a.author as Author, a.summary, a.partIds);
+  if (a.author.startsWith('ai:')) {
+    aiActive(a.author.slice(3), a.summary);
+    if (followAI.peek() && a.partIds.length) C.viewFocus(a.partIds);
+  }
+});
+effect(() => { const c = C.aiCursor.value; if (c?.action) aiActive(c.name, c.action); });
+
+effect(() => {
+  const p = C.filePath.value;
+  docTitle.value = p ? p.split(/[\\/]/).pop()! : (C.doc.value.name || 'untitled').replace(/[^\w.-]+/g, '_').toLowerCase() + '.bsc';
+  docSaved.value = !C.dirty.value;
+});
+
+// ---------- document tabs (each tab keeps its own document) ----------
+export interface DocTab { id: number; title: string; doc: Doc; path: string | null }
+let tabSeq = 1;
+export const tabs = signal<DocTab[]>([{ id: 0, title: docTitle.peek(), doc: C.doc.peek(), path: C.filePath.peek() }]);
+export const activeTab = signal(0);
+
+function stashActive() {
+  tabs.value = tabs.value.map(t => (t.id === activeTab.value ? { ...t, title: docTitle.peek(), doc: C.doc.peek(), path: C.filePath.peek() } : t));
+}
+export function switchTab(id: number) {
+  if (id === activeTab.value) return;
+  const t = tabs.value.find(x => x.id === id); if (!t) return;
+  stashActive();
+  activeTab.value = id;
+  C.openDoc(t.doc, t.path);
+}
+export function closeTab(id: number) {
+  const list = tabs.value;
+  if (list.length <= 1) return;
+  const i = list.findIndex(t => t.id === id);
+  tabs.value = list.filter(t => t.id !== id);
+  if (id === activeTab.value) { const t = tabs.value[Math.max(0, i - 1)]; activeTab.value = t.id; C.openDoc(t.doc, t.path); }
+}
+export function openDoc(d: Doc | object, fileName?: string, opts: { newTab?: boolean } = {}): boolean {
+  if (opts.newTab) {
+    stashActive();
+    const id = tabSeq++;
+    if (!C.openDoc(d, fileName ?? null)) return false;
+    tabs.value = [...tabs.value, { id, title: docTitle.peek(), doc: C.doc.peek(), path: fileName ?? null }];
+    activeTab.value = id;
+    return true;
+  }
+  const ok = C.openDoc(d, fileName ?? null);
+  if (ok) stashActive();
+  return ok;
+}
+export function newDoc() {
+  openDoc({ bsc: 1, name: 'untitled', sim: { dt: 1e-6, speed: 1e-3, vRange: 10 }, parts: [], wires: [], labels: [], probes: [] }, undefined, { newTab: true });
+}
+
+// ---------- simulation ----------
+export const running = S.running;
+export const speed = S.speed;
+export const simTime = S.time;
+export const dt = S.dt;
+export const diags = S.diags;
+export const fps = S.fps;
+export const usPerStep = S.usPerStep;
+export const engineName = S.engineName;
+export const halted = S.halted;
+export const nodeCount = computed(() => C.topology.value.nNets);
+export const sim = {
+  play: S.play, pause: S.pause, toggle: S.toggle,
+  step: () => S.step(1), reset: S.reset, setSpeed: S.setSpeed,
+};
+export const isError = (d: Diag) => d.severity === 'error';
+
+/** Live V / I / P per part, refreshed at most 10 times per second. */
+export const readings = computed<Record<string, Reading>>(() => {
+  const f = S.frameSlow.value;
+  const out: Record<string, Reading> = {};
+  if (!f) return out;
+  for (const p of C.doc.value.parts) {
+    if (p.type === 'gnd') continue;
+    const r = S.partReading(p.id, f);
+    if (r && isFinite(r.v)) out[p.id] = { v: r.v, i: r.i, p: r.p };
+  }
+  return out;
+});
+
+const TRV = ['var(--tr1)', 'var(--tr2)', 'var(--tr3)', 'var(--tr4)', 'var(--tr5)', 'var(--tr6)'];
+/** Scope traces in time order, x relative to the newest sample (0 = now). */
+export const scope = computed(() => {
+  const tr = S.traces.value;
+  const st = tr.store, n = st.count, H = st.H;
+  const x = new Float64Array(n);
+  const start = (st.head - n + H) % H;
+  const tEnd = n ? st.t[(st.head - 1 + H) % H] : 0;
+  for (let k = 0; k < n; k++) x[k] = st.t[(start + k) % H] - tEnd;
+  const series: Trace[] = tr.probes.map((p, j) => {
+    const v = new Float64Array(n), src = st.v[j];
+    for (let k = 0; k < n; k++) v[k] = src ? src[(start + k) % H] : NaN;
+    return { name: p.label, unit: p.kind === 'i' ? 'A' : 'V', color: TRV[j % TRV.length], values: v, dt: tr.window / H };
+  });
+  return { x, series, window: tr.window };
+});
+
+// ---------- editor ----------
+export const editorReady = true;
+export const editor = {
+  place(type: string, variant?: string, model?: string): boolean {
+    activeTool.value = 'place';
+    C.startPlacing(type, variant, model ? { model } : undefined);
+    return true;
+  },
+  highlight(parts: string[], points: [number, number][] = []) { C.highlight(parts, points); uiHighlight.value = { parts, points }; },
+  focus(parts: string[]) { if (parts.length) C.viewFocus(parts); },
+  zoomIn() { const v = C.view.peek(); C.viewSet(v.zoom * 1.25, [v.cx, v.cy]); },
+  zoomOut() { const v = C.view.peek(); C.viewSet(v.zoom / 1.25, [v.cx, v.cy]); },
+  zoomFit() { C.viewFit(); },
+  rotate() { C.rotateSelection(); },
+  mirror() { C.mirrorSelection(); },
+  deleteSelection() { C.deleteSelection(); },
+  cut() { C.cutSelection(); },
+  copy() { return C.copySelection(); },
+  paste() { C.paste(); },
+  hasClipboard() { return C.hasClipboard(); },
+  setTool(t: string) { if (t === 'select' || t === 'wire' || t === 'probe' || t === 'label') C.setTool(t); },
+  addProbe(partId: string) {
+    const p = C.partById(partId);
+    if (!p || !p.pins.length) return;
+    if (C.doc.peek().probes.some(q => q.label === `V ${partId}`)) return;
+    S.addProbe(p.pins.length >= 2 ? { label: `V ${partId}`, kind: 'vd', at: p.pins[0], ref: p.pins[1] } : { label: `V ${partId}`, kind: 'v', at: p.pins[0] });
+  },
+};
+// keep the toolbar's active tool in sync with the editor's
+effect(() => { activeTool.value = C.tool.value.kind; });
+
+// ---------- analyses (Simulate button; real call goes through Tauri / WASM, AG2) ----------
+export async function runAnalysis(kind: AnalysisKind, params: Params, tran: Params = params): Promise<AnalysisResult> {
+  await new Promise(r => setTimeout(r, 0));
+  const d = C.doc.peek();
+  const n = (s: string | undefined, def: number) => { const v = parseEng(s ?? ''); return isFinite(v) ? v : def; };
+  switch (kind) {
+    case 'tran': {
+      const t0 = performance.now();
+      const r = await engineTran(d, n(params.stop, 0.2), n(params.maxStep, 1e-6), n(params.start, 0));
+      return { kind, waves: { t: r.t, xUnit: 's', series: r.series }, elapsedMs: performance.now() - t0 };
+    }
+    case 'op': return engineOp(d);
+    case 'step': return engineStep(d, params, tran);
+    case 'fft': return engineFft(d, params, tran);
+    default: return { ...synthesize(kind, params), synthetic: true } as AnalysisResult;
+  }
+}

@@ -1,0 +1,89 @@
+{
+  "template": 1,
+  "name": "fuse",
+  "kind": "passive.fuse",
+  "label": "Passive · Fuse",
+  "device": "fuse",
+  "groups": ["Electrical", "Package"],
+  "pins": ["a", "b"],
+  "fields": [
+    {
+      "key": "i_rated",
+      "label": "Rated current",
+      "symbol": "I_N",
+      "unit": "A",
+      "columns": ["typ"],
+      "required": true,
+      "group": "Electrical",
+      "range": [0.001, 10000],
+      "datasheet_hint": "Part-number decoder or the Ratings table, column \"Ampere Rating\"."
+    },
+    {
+      "key": "cold_resistance",
+      "label": "Cold resistance",
+      "symbol": "R_cold",
+      "unit": "Ohm",
+      "columns": ["typ"],
+      "required": false,
+      "group": "Electrical",
+      "range": [0, 1000],
+      "datasheet_hint": "Electrical Characteristics table, column \"Nominal Cold Resistance\" (Ω) for your current rating."
+    },
+    {
+      "key": "trip_factor",
+      "label": "Trip multiple (live model)",
+      "symbol": "I_trip/I_N",
+      "unit": "",
+      "columns": ["typ"],
+      "required": false,
+      "group": "Electrical",
+      "range": [1, 10],
+      "datasheet_hint": "Time-Current Curve: the multiple of I_N that opens the fuse in about 1 s (typically 2 for fast-acting, 3 to 5 for slow-blow)."
+    },
+    {
+      "key": "voltage_rating",
+      "label": "Voltage rating",
+      "symbol": "V_R",
+      "unit": "V",
+      "columns": ["max"],
+      "required": false,
+      "group": "Electrical",
+      "range": [1, 100000],
+      "datasheet_hint": "Ratings table, column \"Voltage Rating\" (AC and DC are often different)."
+    },
+    {
+      "key": "breaking_capacity",
+      "label": "Breaking capacity",
+      "symbol": "I_break",
+      "unit": "A",
+      "columns": ["max"],
+      "required": false,
+      "group": "Electrical",
+      "range": [0, 1000000.0],
+      "datasheet_hint": "Ratings table, column \"Interrupting Rating\" or \"Breaking Capacity\" at rated voltage."
+    },
+    {
+      "key": "i2t",
+      "label": "Melting I²t",
+      "symbol": "I²t",
+      "unit": "A2s",
+      "columns": ["typ"],
+      "required": false,
+      "group": "Electrical",
+      "range": [0, 1000000000.0],
+      "datasheet_hint": "Electrical Characteristics, column \"Nominal Melting I²t\" (A² s)."
+    },
+    {
+      "key": "pin_count",
+      "label": "Pin count",
+      "symbol": "N_pins",
+      "unit": "",
+      "columns": ["typ"],
+      "required": false,
+      "group": "Package",
+      "range": [1, 2000],
+      "datasheet_hint": "Package / Pin Configuration drawing on page 1 or 2; count every terminal including the exposed pad."
+    }
+  ],
+  "curves": []
+}

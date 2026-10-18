@@ -1,0 +1,23 @@
+{
+  "bsc": 1,
+  "name": "Positive clamper (DC restorer)",
+  "category": "Diode circuits",
+  "description": "C1 charges on the negative half-cycles through D1, so the output sine is lifted to swing from about −0.6 V to +9.4 V: same shape, new DC level.",
+  "sim": {"dt":0.000001,"speed":0.002,"vRange":10,"simulate":{"stop":0.01,"maxStep":0.000002}},
+  "parts": [
+    {"id":"V1","type":"vsin","pins":[[4,4],[4,8]],"p":{"amp":5,"freq":1000}},
+    {"id":"C1","type":"cap","pins":[[7,2],[11,2]],"p":{"c":0.00001}},
+    {"id":"D1","type":"diode","variant":"signal","pins":[[14,8],[14,4]],"p":{"is":2.52e-9,"n":1.752,"rs":0.568,"bv":100,"cj0":4e-12}},
+    {"id":"RL","type":"res","pins":[[20,4],[20,8]],"p":{"r":100000}},
+    {"id":"GND1","type":"gnd","pins":[[9,10]]}
+  ],
+  "wires": [
+    [4,10,9,10], [9,10,14,10], [14,10,20,10], [4,2,4,4], [4,8,4,10], [4,2,6,2],
+    [6,2,7,2], [11,2,12,2], [12,2,14,2], [14,2,20,2], [14,2,14,4], [14,8,14,10],
+    [20,2,20,4], [20,8,20,10]
+  ],
+  "probes": [
+    {"label":"V in","kind":"v","at":[4,2]},
+    {"label":"V out","kind":"v","at":[20,2]}
+  ]
+}

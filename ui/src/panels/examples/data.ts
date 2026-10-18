@@ -1,0 +1,69 @@
+// Examples index: examples/index.json + examples/*.bsc from the repo (AG5), bundled sample as fallback.
+import { signal, computed } from '@preact/signals';
+import sample from '@/shell/samples/examples.json';
+import sampleCircuit from '@/shell/samples/rectifier_ldo.json';
+import { openDoc, type Doc } from '@/shell/adapters';
+import { showToast, closeDialog } from '@/state/ui';
+
+export interface ExampleEntry { path: string; name: string; category: string; description: string; thumb?: string }
+
+const indexFiles = import.meta.glob('../../../../examples/index.json', { import: 'default' });
+const bscFiles = import.meta.glob('../../../../examples/**/*.bsc', { query: '?raw', import: 'default' });
+
+type RawIndex = { examples?: unknown[]; categories?: unknown[] } | unknown[];
+
+function norm(r: Record<string, unknown>): ExampleEntry {
+  const s = (v: unknown) => (typeof v === 'string' ? v : '');
+  let path = s(r.path ?? r.file);
+  if (path && !path.startsWith('examples/')) path = 'examples/' + path;
+  return { path, name: s(r.name ?? r.title) || path, category: s(r.category) || 'Other', description: s(r.description ?? r.summary), thumb: s(r.thumb) || undefined };
+}
+
+export const examples = signal<ExampleEntry[]>((sample.examples as Record<string, unknown>[]).map(norm));
+export const examplesSource = signal<'sample' | 'repo'>('sample');
+/** Preferred category order from the index (counts are always computed from the entries). */
+const order = signal<string[]>(sample.categories.map(c => c.name));
+
+export const categories = computed(() => {
+  const counts = new Map<string, number>();
+  for (const e of examples.value) counts.set(e.category, (counts.get(e.category) ?? 0) + 1);
+  const names = [...order.value.filter(n => counts.has(n)), ...[...counts.keys()].filter(n => !order.value.includes(n))];
+  return names.map(name => ({ name, count: counts.get(name) ?? 0 }));
+});
+
+let loaded = false;
+export async function loadExamples() {
+  if (loaded) return; loaded = true;
+  const key = Object.keys(indexFiles)[0];
+  if (!key) return;
+  try {
+    const raw = (await indexFiles[key]()) as RawIndex;
+    const list = Array.isArray(raw) ? raw : raw.examples ?? [];
+    if (list.length) {
+      examples.value = (list as Record<string, unknown>[]).map(norm);
+      examplesSource.value = 'repo';
+      if (!Array.isArray(raw) && Array.isArray(raw.categories))
+        order.value = (raw.categories as unknown[]).map(c => (typeof c === 'string' ? c : String((c as { name?: string }).name ?? '')));
+    }
+  } catch { /* keep sample */ }
+}
+
+async function loadBsc(path: string): Promise<Doc | null> {
+  const key = Object.keys(bscFiles).find(k => k.endsWith('/' + path));
+  if (key) return JSON.parse((await bscFiles[key]()) as string) as Doc;
+  try {
+    const r = await fetch('/' + path);
+    if (r.ok && (r.headers.get('content-type') ?? '').includes('json')) return (await r.json()) as Doc;
+  } catch { /* fall through */ }
+  return null;
+}
+
+export async function openExample(e: ExampleEntry, replace: boolean) {
+  closeDialog();
+  let d = await loadBsc(e.path);
+  if (!d) {
+    if (examplesSource.value === 'repo') { showToast(`Could not load ${e.path}`); return; }
+    d = { ...(structuredClone(sampleCircuit) as unknown as Doc), name: e.name, category: e.category, description: e.description };
+  }
+  openDoc(d, e.path.split('/').pop(), { newTab: !replace });
+}
