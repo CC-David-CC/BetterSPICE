@@ -8,7 +8,7 @@ import * as S from '@/state/sim';
 import { openExample } from '@/panels/examples/data';
 import { openDoc } from './adapters';
 import { normalizeWires } from '@/editor/docops';
-import { agentPresence, logActivity, pushConsole, dialog, viewMode } from '@/state/ui';
+import { agentPresence, logActivity, pushConsole, dialog, viewMode, scopeTab, theme, voltageColours, activity, followAI } from '@/state/ui';
 import { dockExtra } from '@/panels/dock-state';
 import { openAllCategories } from '@/panels/library/Library';
 import { analysisKind, runCurrentAnalysis, setParam as setAnalysisParam, analysisParams, analysisResult, analysisError } from '@/panels/analysis/state';
@@ -116,6 +116,8 @@ export function installTestHooks() {
     runAnalysis: async (k: AnalysisKind) => { analysisKind.value = k; await runCurrentAnalysis(); viewMode.value = 'analysis'; },
     setup: (k: AnalysisKind) => { analysisKind.value = k; dialog.value = 'simsetup'; },
     wizState: () => wiz.value,
+    /** UI state a QA sweep compares before / after a command (tool, theme, toggles, dock tab, activity count, speed) */
+    uiState: () => ({ tool: C.tool.peek(), theme: theme.value, vcolor: voltageColours.value, followAI: followAI.value, scopeTab: scopeTab.value, dock: dockExtra.value, activity: activity.value.length, speed: S.speed.peek() }),
     analysis: () => ({ params: analysisParams.value, kind: analysisResult.value?.kind ?? null, error: analysisError.value }),
     wizard: (step: number) => {
       patch({ template: 'ldo', step, identity: { ...wiz.value.identity, mpn: 'AP2112K-3.3TRG1', manufacturer: 'Diodes Incorporated', datasheetFile: 'AP2112.pdf' },
