@@ -447,7 +447,7 @@ pub fn fixtures() -> Vec<Fixture> {
         },
         Fixture {
             name: "LDO block vs LM7805: output at 0.5 A and dropout region",
-            device: "reg",
+            device: "reg:ldo",
             parts: &[
                 ("VIN", "vdc", &["IN", "0"], r#"{"v":12}"#),
                 ("U1", "reg:ldo", &["IN", "OUT", "0"], r#"{"kind":"ldo","vset":5,"vdo":2,"rout":0.01,"iq":0.005,"ilim":2.2}"#),
@@ -462,7 +462,7 @@ pub fn fixtures() -> Vec<Fixture> {
         },
         Fixture {
             name: "adjustable LDO (ldo adj3) vs LM317 transistor-level model: 240 / 720 Ohm, 100 mA",
-            device: "ldo",
+            device: "ldo:adj3",
             parts: &[
                 ("VIN", "vdc", &["IN", "0"], r#"{"v":12}"#),
                 ("U1", "ldo:adj3", &["ADJ", "OUT", "IN"], r#"{"vref":1.25,"iadj":5e-5,"vdo":2.0,"ilim":1.5,"iq":0.005}"#),
@@ -513,7 +513,7 @@ pub fn fixtures() -> Vec<Fixture> {
         },
         Fixture {
             name: "buck power block vs switching buck (12 V to 5 V, 1 A)",
-            device: "reg",
+            device: "reg:buck",
             parts: &[
                 ("V1", "vdc", &["IN", "0"], r#"{"v":12}"#),
                 ("U1", "reg:buck", &["IN", "VOUT", "0"], r#"{"kind":"buck","vset":5,"fsw":100000,"ripple":0.01,"tau":2e-4,"eff":0.9}"#),
@@ -537,7 +537,7 @@ pub fn fixtures() -> Vec<Fixture> {
         },
         Fixture {
             name: "buck IC (buckic async, 150 kHz) vs switching buck: 12 V to 5 V, 1 A",
-            device: "buckic",
+            device: "buckic:async",
             parts: &[
                 ("V1", "vdc", &["IN", "0"], r#"{"v":12}"#),
                 ("U1", "buckic:async", &["IN", "SW", "0", "FB", "IN", "BST"], r#"{"fsw":150000,"vref":0.8,"ss_time":5e-4,"ron_hs":0.08}"#),

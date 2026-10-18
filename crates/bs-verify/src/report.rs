@@ -603,7 +603,18 @@ pub fn build_circuit(c: Circuit, file: &str, o: &ReportOptions) -> Result<String
 
     // verification status of device classes used
     let status = load_status(o);
-    let mut kinds: Vec<String> = c.parts.iter().map(|p| p.kind.clone()).filter(|k| k != "gnd").collect();
+    // status key per part: "type:variant" (reg: "reg:<kind>") when the status has one, else the type
+    let key = |p: &bs_engine::Part| -> String {
+        let sub = if p.kind == "reg" { p.str("kind").map(str::to_string).or_else(|| Some("ldo".into())) } else { p.variant.clone() };
+        if let Some(v) = sub {
+            let k = format!("{}:{v}", p.kind);
+            if status.iter().any(|s| s.device == k) {
+                return k;
+            }
+        }
+        p.kind.clone()
+    };
+    let mut kinds: Vec<String> = c.parts.iter().filter(|p| p.kind != "gnd").map(key).collect();
     kinds.sort();
     kinds.dedup();
     h.push_str("<h2>Verification status of the devices used</h2><table><tr><th>device</th><th>class</th><th>status against ngspice</th><th>worst error in the suite</th><th>suite run</th></tr>");

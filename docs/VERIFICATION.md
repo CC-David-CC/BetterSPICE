@@ -154,7 +154,7 @@ behavioural block in a small circuit in bs-engine and the same circuit with a re
 model, transistor-level circuit) or a closed form, and measures gain, -3 dB frequency, slew rate,
 output voltage, dropout, ripple, delay, frequency or duty. The worst error per device type is stored in
 `verification/status.json` and shown by `bspice report` as "approximate ±x %". Current: opamp ±21.7 %
-(bandwidth vs LM358/NS), comparator ±85 % (delay, F10), reg ±98 % (buck ripple, F11; LDO ±1.3 %),
+(bandwidth vs LM358/NS), comparator ±85 % (delay, F10), reg:buck ±98 % (ripple, F11), reg:ldo ±1.3 %, ldo:adj3 ±0.8 %, buckic:async ±100 % (averaged, F12),
 vref ±0.0 %, timer555 ±1.2 %. Controller ICs (`pwmctl`) have no engine model yet and no reference here.
 
 ## Reports

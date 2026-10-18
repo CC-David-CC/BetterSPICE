@@ -6,7 +6,7 @@
     "analyses": 31,
     "analyses_pass": 30,
     "worst": "op 12.8583 nV, tran 11.661 %, ac 9.5e-8 dB, dc 1.4135 uV",
-    "date": "2026-10-18 05:32 UTC"
+    "date": "2026-10-18 05:40 UTC"
   },
   {
     "device": "diode",
@@ -15,7 +15,7 @@
     "analyses": 8,
     "analyses_pass": 7,
     "worst": "op 131.1840 pV, tran 0.328 %, ac 8.2e-9 dB, dc 6.0925 uV",
-    "date": "2026-10-18 05:32 UTC"
+    "date": "2026-10-18 05:40 UTC"
   },
   {
     "device": "idc",
@@ -24,7 +24,7 @@
     "analyses": 8,
     "analyses_pass": 7,
     "worst": "op 1.2391 uV, tran 0.001 %, ac 4.1e-7 dB, dc 7.2157 uV",
-    "date": "2026-10-18 05:32 UTC"
+    "date": "2026-10-18 05:40 UTC"
   },
   {
     "device": "ind",
@@ -33,7 +33,7 @@
     "analyses": 5,
     "analyses_pass": 5,
     "worst": "tran 0.028 %, ac 5.6e-9 dB",
-    "date": "2026-10-18 05:32 UTC"
+    "date": "2026-10-18 05:40 UTC"
   },
   {
     "device": "isin",
@@ -42,7 +42,7 @@
     "analyses": 3,
     "analyses_pass": 3,
     "worst": "tran 0.001 %, ac 4.9e-12 dB",
-    "date": "2026-10-18 05:32 UTC"
+    "date": "2026-10-18 05:40 UTC"
   },
   {
     "device": "njf",
@@ -51,7 +51,7 @@
     "analyses": 3,
     "analyses_pass": 3,
     "worst": "op 1.7764 fV, tran 0.001 %, ac 5.3e-15 dB",
-    "date": "2026-10-18 05:32 UTC"
+    "date": "2026-10-18 05:40 UTC"
   },
   {
     "device": "nmos",
@@ -60,7 +60,7 @@
     "analyses": 9,
     "analyses_pass": 8,
     "worst": "op 5.3291 fV, tran 11.661 %, ac 3.4e-8 dB, dc 1.4135 uV",
-    "date": "2026-10-18 05:32 UTC"
+    "date": "2026-10-18 05:40 UTC"
   },
   {
     "device": "npn",
@@ -69,7 +69,7 @@
     "analyses": 6,
     "analyses_pass": 5,
     "worst": "op 1.2391 uV, tran 0.092 %, ac 4.1e-7 dB, dc 7.2157 uV",
-    "date": "2026-10-18 05:32 UTC"
+    "date": "2026-10-18 05:40 UTC"
   },
   {
     "device": "pjf",
@@ -78,7 +78,7 @@
     "analyses": 3,
     "analyses_pass": 3,
     "worst": "op 1.7764 fV, tran 0.001 %, ac 5.3e-15 dB",
-    "date": "2026-10-18 05:32 UTC"
+    "date": "2026-10-18 05:40 UTC"
   },
   {
     "device": "pmos",
@@ -87,7 +87,7 @@
     "analyses": 5,
     "analyses_pass": 5,
     "worst": "op 8.882e-16 V, tran 0.098 %, dc 1.4135 uV",
-    "date": "2026-10-18 05:32 UTC"
+    "date": "2026-10-18 05:40 UTC"
   },
   {
     "device": "pnp",
@@ -96,7 +96,7 @@
     "analyses": 5,
     "analyses_pass": 3,
     "worst": "op 1.2391 uV, tran 0.333 %, ac 4.1e-7 dB, dc 7.2157 uV",
-    "date": "2026-10-18 05:32 UTC"
+    "date": "2026-10-18 05:40 UTC"
   },
   {
     "device": "res",
@@ -105,7 +105,7 @@
     "analyses": 54,
     "analyses_pass": 50,
     "worst": "op 1.2391 uV, tran 11.661 %, ac 6.3e-6 dB, dc 7.2157 uV",
-    "date": "2026-10-18 05:32 UTC"
+    "date": "2026-10-18 05:40 UTC"
   },
   {
     "device": "switch",
@@ -114,7 +114,7 @@
     "analyses": 2,
     "analyses_pass": 2,
     "worst": "op 103.0287 fV, dc 103.0287 fV",
-    "date": "2026-10-18 05:32 UTC"
+    "date": "2026-10-18 05:40 UTC"
   },
   {
     "device": "vccs",
@@ -123,7 +123,7 @@
     "analyses": 3,
     "analyses_pass": 3,
     "worst": "tran 0.001 %, ac 4.5e-12 dB",
-    "date": "2026-10-18 05:32 UTC"
+    "date": "2026-10-18 05:40 UTC"
   },
   {
     "device": "vcvs",
@@ -132,7 +132,7 @@
     "analyses": 3,
     "analyses_pass": 3,
     "worst": "tran 0.001 %, ac 4.5e-12 dB",
-    "date": "2026-10-18 05:32 UTC"
+    "date": "2026-10-18 05:40 UTC"
   },
   {
     "device": "vdc",
@@ -141,7 +141,7 @@
     "analyses": 34,
     "analyses_pass": 31,
     "worst": "op 1.2391 uV, tran 11.661 %, ac 4.1e-7 dB, dc 7.2157 uV",
-    "date": "2026-10-18 05:32 UTC"
+    "date": "2026-10-18 05:40 UTC"
   },
   {
     "device": "vpulse",
@@ -150,7 +150,7 @@
     "analyses": 17,
     "analyses_pass": 15,
     "worst": "op 23.4998 nV, tran 0.333 %, ac 1.4e-11 dB, dc 1.4135 uV",
-    "date": "2026-10-18 05:32 UTC"
+    "date": "2026-10-18 05:40 UTC"
   },
   {
     "device": "vpwl",
@@ -159,7 +159,7 @@
     "analyses": 1,
     "analyses_pass": 1,
     "worst": "tran 0.046 %",
-    "date": "2026-10-18 05:32 UTC"
+    "date": "2026-10-18 05:40 UTC"
   },
   {
     "device": "vsin",
@@ -168,7 +168,7 @@
     "analyses": 20,
     "analyses_pass": 19,
     "worst": "op 12.8583 nV, tran 11.661 %, ac 6.3e-6 dB",
-    "date": "2026-10-18 05:32 UTC"
+    "date": "2026-10-18 05:40 UTC"
   },
   {
     "device": "xfmr",
@@ -177,16 +177,16 @@
     "analyses": 2,
     "analyses_pass": 2,
     "worst": "tran 0.010 %, ac 6.3e-6 dB",
-    "date": "2026-10-18 05:32 UTC"
+    "date": "2026-10-18 05:40 UTC"
   },
   {
-    "device": "buckic",
+    "device": "buckic:async",
     "class": "approximate",
     "circuits": 1,
     "analyses": 1,
     "analyses_pass": 1,
     "worst": "approximate ±100.0 %",
-    "date": "2026-10-18 05:32 UTC",
+    "date": "2026-10-18 05:40 UTC",
     "approx_pct": 99.999999999949,
     "approx_note": "1 / 1 fixtures measured; references: transistor-level circuit (exact-class parts), run in ngspice"
   },
@@ -197,18 +197,18 @@
     "analyses": 1,
     "analyses_pass": 1,
     "worst": "approximate ±85.1 %",
-    "date": "2026-10-18 05:32 UTC",
+    "date": "2026-10-18 05:40 UTC",
     "approx_pct": 85.09588228025815,
     "approx_note": "1 / 1 fixtures measured; references: vendor model LM393 (uncategorized/Bordodynovs Electronics Lib/sub/Occomp.lib), run in ngspice"
   },
   {
-    "device": "ldo",
+    "device": "ldo:adj3",
     "class": "approximate",
     "circuits": 1,
     "analyses": 1,
     "analyses_pass": 1,
     "worst": "approximate ±0.8 %",
-    "date": "2026-10-18 05:32 UTC",
+    "date": "2026-10-18 05:40 UTC",
     "approx_pct": 0.7630724924598651,
     "approx_note": "1 / 1 fixtures measured; references: vendor model LM317 (uncategorized/Bordodynovs Electronics Lib/sub/regulators.lib), run in ngspice"
   },
@@ -219,20 +219,31 @@
     "analyses": 3,
     "analyses_pass": 3,
     "worst": "approximate ±21.7 %",
-    "date": "2026-10-18 05:32 UTC",
+    "date": "2026-10-18 05:40 UTC",
     "approx_pct": 21.658057357956263,
     "approx_note": "3 / 3 fixtures measured; references: vendor model LM358/NS (Operational Amplifier/Lm358.mod), run in ngspice; vendor model LM358/NS (Operational Amplifier/Lm358.mod), run in ngspice; vendor model TL072 (Operational Amplifier/Tl072.mod), run in ngspice"
   },
   {
-    "device": "reg",
+    "device": "reg:buck",
     "class": "approximate",
-    "circuits": 2,
-    "analyses": 2,
-    "analyses_pass": 2,
+    "circuits": 1,
+    "analyses": 1,
+    "analyses_pass": 1,
     "worst": "approximate ±98.5 %",
-    "date": "2026-10-18 05:32 UTC",
+    "date": "2026-10-18 05:40 UTC",
     "approx_pct": 98.48478898662655,
-    "approx_note": "2 / 2 fixtures measured; references: vendor model LM7805 (uncategorized/Bordodynovs Electronics Lib/sub/LM78xx.txt), run in ngspice; transistor-level circuit (exact-class parts), run in ngspice"
+    "approx_note": "1 / 1 fixtures measured; references: transistor-level circuit (exact-class parts), run in ngspice"
+  },
+  {
+    "device": "reg:ldo",
+    "class": "approximate",
+    "circuits": 1,
+    "analyses": 1,
+    "analyses_pass": 1,
+    "worst": "approximate ±1.3 %",
+    "date": "2026-10-18 05:40 UTC",
+    "approx_pct": 1.3234193360077007,
+    "approx_note": "1 / 1 fixtures measured; references: vendor model LM7805 (uncategorized/Bordodynovs Electronics Lib/sub/LM78xx.txt), run in ngspice"
   },
   {
     "device": "timer555",
@@ -241,7 +252,7 @@
     "analyses": 1,
     "analyses_pass": 1,
     "worst": "approximate ±1.2 %",
-    "date": "2026-10-18 05:32 UTC",
+    "date": "2026-10-18 05:40 UTC",
     "approx_pct": 1.194222852119317,
     "approx_note": "1 / 1 fixtures measured; references: closed form: f = 1 / (ln2 (RA + 2 RB) C), duty = (RA + RB) / (RA + 2 RB)"
   },
@@ -252,7 +263,7 @@
     "analyses": 2,
     "analyses_pass": 1,
     "worst": "approximate ±0.0 %",
-    "date": "2026-10-18 05:32 UTC",
+    "date": "2026-10-18 05:40 UTC",
     "approx_pct": 0.0,
     "approx_note": "1 / 2 fixtures measured; references: closed form: Vout = v * RL / (RL + rout)"
   }
