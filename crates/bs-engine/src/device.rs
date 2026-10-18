@@ -130,6 +130,17 @@ pub trait Device {
         f64::INFINITY
     }
 
+    /// Does this device have a dynamic step limit (`step_limit`)?
+    fn has_step_limit(&self) -> bool {
+        false
+    }
+
+    /// Largest next step from the accepted point `t`, asked before every step: a limit that
+    /// holds only while something happens (a transmission line while waves travel).
+    fn step_limit(&self, _t: f64) -> f64 {
+        f64::INFINITY
+    }
+
     /// Currents into each pin at solution `x` (one entry per pin).
     fn pin_currents(&self, x: &[f64], st: &States, out: &mut [f64]);
 

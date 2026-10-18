@@ -299,3 +299,43 @@ fn bad_parameters_are_named() {
     let d = r.err().expect("must fail");
     assert!(d.iter().any(|d| d.code == "E_PARAM" && d.message.contains("len")), "{d:#?}");
 }
+
+#[test]
+fn an_idle_short_line_does_not_slow_a_slow_circuit() {
+    // 10 cm PCB trace in a 1 kHz RC circuit: the line is a wire at these time scales, so the step
+    // is not held at its 0.6 ns delay and the result equals the circuit without the line
+    let mk = |with_line: bool| {
+        let mut parts: Vec<(&str, &str, &[&str], &str)> = vec![
+            ("V1", "vsin", &["S", "0"], r#"{"amp":1,"freq":1000}"#),
+            ("R1", "res", &["S", "A"], r#"{"r":1000}"#),
+            ("C1", "cap", &["B", "0"], r#"{"c":1e-7}"#),
+        ];
+        if with_line {
+            parts.push(("T1", "tline", &["A", "0", "B", "0"], r#"{"z0":50,"td":0.6e-9,"len":0.1}"#));
+        } else {
+            parts.push(("RW", "res", &["A", "B"], r#"{"r":1e-6}"#));
+        }
+        net(&parts)
+    };
+    let a = analysis::tran(&mk(true), 3e-3, 1e-5).unwrap();
+    let b = analysis::tran(&mk(false), 3e-3, 1e-5).unwrap();
+    assert!(a.t.len() < 3 * b.t.len() + 50, "{} points with the line vs {} without", a.t.len(), b.t.len());
+    for k in 1..30 {
+        let t = k as f64 * 1e-4;
+        let (va, vb) = (wave_at(&a, "V(B)", t), wave_at(&b, "V(B)", t));
+        assert!((va - vb).abs() < 2e-3, "t {t}: {va} vs {vb}");
+    }
+    // an edge after a long idle time still travels at the line's speed: the limit returns while waves move
+    let c = net(&[
+        ("V1", "vpulse", &["S", "0"], r#"{"v1":0,"v2":1,"delay":1e-3,"rise":1e-10,"fall":1e-10,"width":1,"period":2}"#),
+        ("RS", "res", &["S", "A"], r#"{"r":50}"#),
+        ("T1", "tline", &["A", "0", "B", "0"], r#"{"z0":50,"td":5e-9,"len":1}"#),
+        ("RL", "res", &["B", "0"], r#"{"r":1e9}"#),
+    ]);
+    let w = analysis::tran(&c, 1e-3 + 40e-9, 1e-4).unwrap();
+    assert!(w.t.len() < 400, "{} points", w.t.len());
+    for (t, want, n) in [(5e-9, 0.5, "V(A)"), (8e-9, 1.0, "V(B)"), (15e-9, 1.0, "V(A)")] {
+        let got = wave_at(&w, n, 1e-3 + t);
+        assert!((got - want).abs() < 0.02, "{n} at +{t}: {got}");
+    }
+}

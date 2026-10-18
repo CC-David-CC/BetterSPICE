@@ -1,5 +1,5 @@
 //! `tline` (A+, A-, B+, B-) and `tline_diff` (A1, A2, B1, B2, refA, refB):
-//! transmission lines with controlled impedance (DEVICES_EXT.md B14).
+//! transmission lines with controlled impedance (DEVICES_EXT.md B16).
 //!
 //! # Transient model
 //!
@@ -117,7 +117,7 @@ fn line_of(p: &Part) -> Result<Line, Diag> {
             p,
             "",
             format!("{} ({} {}): {}.", p.id, p.kind, p.variant.as_deref().unwrap_or("ideal"), e),
-            format!("Fix the {} parameters (see DEVICES_EXT.md B14).", p.id),
+            format!("Fix the {} parameters (see DEVICES_EXT.md B16).", p.id),
         )
     })
 }
@@ -164,13 +164,25 @@ pub struct Hist {
     pub td: f64,
     buf: VecDeque<(f64, [f64; 2])>,
     bps: VecDeque<f64>,
+    /// Delay of the whole line (activity scale).
+    scale: f64,
+    /// Last accepted time at which a wave changed noticeably within one line delay.
+    t_active: f64,
 }
 
 const MAX_BPS: usize = 20_000;
 
 impl Hist {
-    fn new(td: f64) -> Hist {
-        Hist { td, buf: VecDeque::new(), bps: VecDeque::new() }
+    fn new(td: f64, scale: f64) -> Hist {
+        Hist { td, buf: VecDeque::new(), bps: VecDeque::new(), scale, t_active: f64::NEG_INFINITY }
+    }
+    /// Last accepted point (for steps longer than the delay).
+    fn tail(&self) -> Option<(f64, [f64; 2])> {
+        self.buf.back().copied()
+    }
+    /// Waves are travelling: some changed noticeably within the last few line delays.
+    fn active(&self, t: f64) -> bool {
+        t - self.t_active < 4.0 * self.scale
     }
     fn is_empty(&self) -> bool {
         self.buf.is_empty()
@@ -179,6 +191,7 @@ impl Hist {
         self.buf.clear();
         self.bps.clear();
         self.buf.push_back((t, w));
+        self.t_active = f64::NEG_INFINITY;
     }
     /// Waves at time t (linear interpolation; constant before the first point).
     fn at(&self, t: f64) -> [f64; 2] {
@@ -207,6 +220,13 @@ impl Hist {
         }
         self.buf.push_back((t, w));
         let n = self.buf.len();
+        if n >= 2 {
+            // activity: the change over one line delay at the present rate is above 0.1 %
+            let (t1, w1) = self.buf[n - 2];
+            if (0..2).any(|k| (w[k] - w1[k]).abs() / (t - t1) * self.scale > 1e-3 * (w[k].abs().max(w1[k].abs()) + 1e-3)) {
+                self.t_active = t;
+            }
+        }
         if n >= 3 {
             let (t0, w0) = self.buf[n - 3];
             let (t1, w1) = self.buf[n - 2];
@@ -279,6 +299,8 @@ struct Sec {
     /// Handles: tran rows, dc rows.
     tran: Vec<St>,
     dc: Vec<St>,
+    /// Steps longer than the delay: (b1,p2), (b1,r2), (b1,b2), (b2,p1), (b2,r1), (b2,b1).
+    imp: [usize; 6],
 }
 
 pub struct TLine {
@@ -414,7 +436,7 @@ impl TLine {
             let r2 = if last { bm } else { am };
             let p2 = if last && !ser { bp } else { self.node() };
             let (b1, b2) = (self.branch(), self.branch());
-            self.secs.push(Sec { p1, r1: am, p2, r2, b1, b2, hist: Hist::new(td), tran: vec![], dc: vec![] });
+            self.secs.push(Sec { p1, r1: am, p2, r2, b1, b2, hist: Hist::new(td, td * n as f64), tran: vec![], dc: vec![], imp: [0; 6] });
             if shunt {
                 self.shunt(p2, r2, 0.5 * f);
             }
@@ -516,6 +538,7 @@ impl Device for TLine {
             }
             sec.tran = tr;
             sec.dc = dc;
+            sec.imp = [s.entry(b1, p2), s.entry(b1, r2), s.entry(b1, b2), s.entry(b2, p1), s.entry(b2, r1), s.entry(b2, b1)];
         }
         // exact AC two-port on the first section's b1 (port A) and the last section's b2 (port B)
         let ba = brs[self.secs[0].b1];
@@ -598,10 +621,26 @@ impl Device for TLine {
                 cx.m[e.h] += e.s;
             }
             if !dc {
-                let w = sec.hist.at(cx.t - sec.hist.td);
-                // E1 = w2(t - td), E2 = w1(t - td)
-                cx.rhs[self.brs[sec.b1]] += w[1];
-                cx.rhs[self.brs[sec.b2]] += w[0];
+                let tq = cx.t - sec.hist.td;
+                match sec.hist.tail() {
+                    // step longer than the delay (an idle line, see step_limit): the delayed
+                    // wave lies inside this step, interpolate towards the unknown present one
+                    Some((tl, wl)) if tq > tl && cx.t > tl => {
+                        let a = ((tq - tl) / (cx.t - tl)).clamp(0.0, 1.0);
+                        cx.rhs[self.brs[sec.b1]] += (1.0 - a) * wl[1];
+                        cx.rhs[self.brs[sec.b2]] += (1.0 - a) * wl[0];
+                        let z = self.z0;
+                        for (k, v) in [-a, a, -a * z, -a, a, -a * z].into_iter().enumerate() {
+                            cx.m[sec.imp[k]] += v;
+                        }
+                    }
+                    _ => {
+                        let w = sec.hist.at(tq);
+                        // E1 = w2(t - td), E2 = w1(t - td)
+                        cx.rhs[self.brs[sec.b1]] += w[1];
+                        cx.rhs[self.brs[sec.b2]] += w[0];
+                    }
+                }
             }
         }
     }
@@ -626,8 +665,18 @@ impl Device for TLine {
         self.secs.iter().map(|s| s.hist.next_bp(t)).fold(f64::INFINITY, f64::min)
     }
 
-    fn max_step(&self) -> f64 {
-        self.secs[0].hist.td
+    fn has_step_limit(&self) -> bool {
+        true
+    }
+
+    /// The section delay while waves travel; an idle line lets the step grow (steps longer
+    /// than the delay interpolate implicitly, the line then acts as the wire it is at DC).
+    fn step_limit(&self, t: f64) -> f64 {
+        if self.secs.iter().any(|s| s.hist.active(t)) {
+            self.secs[0].hist.td
+        } else {
+            f64::INFINITY
+        }
     }
 
     fn pin_currents(&self, x: &[f64], st: &States, out: &mut [f64]) {
@@ -763,7 +812,7 @@ impl TLineDiff {
             r,
             rref: p.num("rref", 1e-3).max(0.0),
             even,
-            hist: [Hist::new(te), Hist::new(to)],
+            hist: [Hist::new(te, te.max(to)), Hist::new(to, te.max(to))],
             ln,
             br: [0; 4],
             tran: vec![],
@@ -880,10 +929,32 @@ impl Device for TLineDiff {
         }
         if !dc {
             for m in 0..2 {
-                let w = self.hist[m].at(cx.t - self.hist[m].td);
-                // end A sees the wave that left end B one delay ago, and vice versa
-                cx.rhs[self.br[m]] += w[1];
-                cx.rhs[self.br[2 + m]] += w[0];
+                let tq = cx.t - self.hist[m].td;
+                match self.hist[m].tail() {
+                    Some((tl, wl)) if tq > tl && cx.t > tl => {
+                        // step longer than the delay: interpolate towards the present wave of the other end
+                        let a = ((tq - tl) / (cx.t - tl)).clamp(0.0, 1.0);
+                        let z = self.zm(m);
+                        for e in 0..2 {
+                            let row = 2 * e + m;
+                            cx.rhs[self.br[row]] += (1.0 - a) * wl[1 - e];
+                            let (cv, ci) = modal(m, 1 - e);
+                            let base = (2 * e + m) * 10;
+                            for c in 0..6 {
+                                cx.m[self.ac_h[base + c]] -= a * cv[c];
+                            }
+                            for c in 0..4 {
+                                cx.m[self.ac_h[base + 6 + c]] -= a * (z - self.r) * ci[c];
+                            }
+                        }
+                    }
+                    _ => {
+                        let w = self.hist[m].at(tq);
+                        // end A sees the wave that left end B one delay ago, and vice versa
+                        cx.rhs[self.br[m]] += w[1];
+                        cx.rhs[self.br[2 + m]] += w[0];
+                    }
+                }
             }
         }
     }
@@ -908,8 +979,16 @@ impl Device for TLineDiff {
         self.hist[0].next_bp(t).min(self.hist[1].next_bp(t))
     }
 
-    fn max_step(&self) -> f64 {
-        self.hist[0].td.min(self.hist[1].td)
+    fn has_step_limit(&self) -> bool {
+        true
+    }
+
+    fn step_limit(&self, t: f64) -> f64 {
+        if self.hist.iter().any(|h| h.active(t)) {
+            self.hist[0].td.min(self.hist[1].td)
+        } else {
+            f64::INFINITY
+        }
     }
 
     fn pin_currents(&self, x: &[f64], _st: &States, out: &mut [f64]) {

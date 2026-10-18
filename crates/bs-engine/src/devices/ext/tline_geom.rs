@@ -1,6 +1,6 @@
 //! Transmission-line geometry calculator: characteristic impedance, effective
 //! permittivity, delay and per-length R, L, C, G from the physical cross
-//! section (DEVICES_EXT.md "B14 Transmission lines").
+//! section (DEVICES_EXT.md "B16 Transmission lines").
 //!
 //! Every formula is a published closed form (quasi-TEM, frequency-independent
 //! Z0 and eps_eff; conductor and dielectric losses frequency dependent):
