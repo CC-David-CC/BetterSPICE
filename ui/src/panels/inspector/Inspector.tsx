@@ -8,6 +8,14 @@ import { Sym } from '@/panels/library/symbols';
 import { models } from '@/panels/library/catalog';
 import { PARAMS, TYPE_NAME, TYPE_SYM, type ParamDef } from './params';
 import { CodeTab } from './CodeTab';
+import { CATALOG } from '@/editor';
+
+/** Fields for types without a hand-written definition: numeric defaults from the editor catalog. */
+function catalogDefs(type: string): ParamDef[] {
+  const p = CATALOG[type]?.params ?? {};
+  return Object.entries(p).filter(([, v]) => typeof v === 'number' || typeof v === 'string' && v.length < 40)
+    .map(([key, v]) => ({ key, label: key.replace(/_/g, ' ').replace(/^./, c => c.toUpperCase()), def: v as number | string, ...(typeof v === 'string' ? { text: true } : {}) }));
+}
 import { addToScope } from '@/panels/scope/scope-state';
 
 function sliderPos(d: ParamDef, v: number): number {
@@ -32,6 +40,14 @@ function Field({ part, d }: { part: Part; d: ParamDef }) {
           {d.options.map(o => <option key={o} value={o}>{o === '0' ? 'No' : o === '1' ? 'Yes' : o}</option>)}
         </select>
         {d.note && <span class="insp-note">{d.note}</span>}
+      </div>
+    );
+  }
+  if (d.text || (typeof raw === 'string' && !isFinite(parseEng(raw)))) {
+    return (
+      <div class="insp-field">
+        <label class="insp-lab" for={`f-${d.key}`}>{d.label}</label>
+        <input id={`f-${d.key}`} class="input insp-in" value={String(raw)} onChange={e => set((e.currentTarget as HTMLInputElement).value)} />
       </div>
     );
   }
@@ -74,7 +90,7 @@ export function Inspector() {
   if (!part) return <div class="empty">Select a part to edit it while the simulation runs.</div>;
   const r = readings.value[part.id];
   const who = docAuthor.value[part.id] ?? lastAuthor.value[part.id];
-  const defs = PARAMS[part.type] ?? [];
+  const defs = PARAMS[part.type] ?? catalogDefs(part.type);
   const isCtrl = part.type === 'ctrl';
   return (
     <div class="insp">
@@ -82,7 +98,7 @@ export function Inspector() {
         <span class="insp-icon"><Sym name={TYPE_SYM[part.type] ?? 'reg'} w={30} h={22} /></span>
         <div class="insp-t">
           <div class="insp-title">{part.id}{who && who.startsWith('ai:') && <span class="ai-badge" title={`Last edited by ${who.slice(3)}`}>AI · {who.slice(3)}</span>}</div>
-          <div class="insp-type">{TYPE_NAME[part.type] ?? part.type}{part.variant ? ` · ${part.variant}` : ''}{typeof part.p?.model === 'string' ? ` · ${part.p.model}` : ''}</div>
+          <div class="insp-type">{TYPE_NAME[part.type] ?? CATALOG[part.type]?.name ?? part.type}{part.variant ? ` · ${part.variant}` : ''}{typeof part.p?.model === 'string' ? ` · ${part.p.model}` : ''}</div>
         </div>
       </div>
       {selection.value.length > 1 && <div class="insp-note multi">{selection.value.length} parts selected; showing {part.id}.</div>}

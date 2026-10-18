@@ -50,7 +50,7 @@ export function registerCoreCommands() {
     { id: 'edit.selectAll', label: 'Select all', hotkey: 'Ctrl+A', menuPath: 'Edit/Select all', group: 2, run: () => { selection.value = doc.value.parts.map(p => p.id); } },
     { id: 'edit.rotate', label: 'Rotate', hotkey: 'Ctrl+R', menuPath: 'Edit/Rotate', group: 3, enabled: hasSel, run: () => editor.rotate() },
     { id: 'edit.mirror', label: 'Mirror', hotkey: 'Ctrl+E', menuPath: 'Edit/Mirror', group: 3, enabled: hasSel, run: () => editor.mirror() },
-    { id: 'escape', label: 'Close dialog / take over / select tool', hotkey: 'Esc', run: escape },
+    { id: 'escape', label: 'Close dialog / take over / select tool', hotkey: 'Esc', run: escape, priority: () => !!(dialog.value || openMenu.value || agentPresence.value) },
     // View
     { id: 'view.schematic', label: 'Schematic view', hotkey: 'Ctrl+1', menuPath: 'View/Schematic', group: 0, run: () => { viewMode.value = 'schematic'; }, checked: () => viewMode.value === 'schematic' },
     { id: 'view.analysis', label: 'Analysis view', hotkey: 'Ctrl+2', menuPath: 'View/Analysis', group: 0, run: () => { viewMode.value = 'analysis'; }, checked: () => viewMode.value === 'analysis' },
@@ -66,7 +66,7 @@ export function registerCoreCommands() {
     { id: 'view.followAI', label: 'Follow AI', hotkey: 'Ctrl+Shift+F', menuPath: 'View/Follow AI', group: 3, run: () => { followAI.value = !followAI.value; }, checked: () => followAI.value },
     { id: 'view.theme', label: 'Light theme', hotkey: 'Ctrl+Shift+L', menuPath: 'View/Light theme', group: 3, run: () => { theme.value = theme.value === 'dark' ? 'light' : 'dark'; }, checked: () => theme.value === 'light' },
     { id: 'view.vcolor', label: 'Design voltage colours', hotkey: 'Ctrl+Shift+V', menuPath: 'View/Voltage colours', group: 3, run: () => { voltageColours.value = voltageColours.value === 'standard' ? 'design' : 'standard'; }, checked: () => voltageColours.value === 'design' },
-    { id: 'palette', label: 'Command palette', hotkey: 'Ctrl+K', menuPath: 'View/Command palette', group: 4, run: () => { dialog.value === 'palette' ? closeDialog() : openDialog('palette'); } },
+    { id: 'palette', label: 'Command palette', hotkey: 'Ctrl+K', menuPath: 'View/Command palette', group: 4, priority: true, run: () => { dialog.value === 'palette' ? closeDialog() : openDialog('palette'); } },
     // Place
     { id: 'tool.select', label: 'Select tool', hotkey: 'S', menuPath: 'Place/Select', group: 0, run: tool('select'), checked: () => activeTool.value === 'select' },
     { id: 'tool.wire', label: 'Wire', hotkey: 'W', menuPath: 'Place/Wire', group: 0, run: tool('wire'), checked: () => activeTool.value === 'wire' },
@@ -111,7 +111,7 @@ export function registerCoreCommands() {
     { id: 'tools.aiDemo', label: 'Simulate an AI agent session (demo)', hotkey: 'Ctrl+Alt+A', menuPath: 'Tools/AI demo', group: 1, run: aiDemo },
     { id: 'tools.clearActivity', label: 'Clear activity log', hotkey: 'Ctrl+Alt+L', menuPath: 'Tools/Clear activity', group: 1, run: () => { activity.value = []; } },
     // Examples
-    { id: 'examples.open', label: 'Browse examples…', hotkey: 'E', menuPath: 'Examples/Browse', group: 0, run: () => { dialog.value === 'examples' ? closeDialog() : openDialog('examples'); } },
+    { id: 'examples.open', label: 'Browse examples…', hotkey: 'E', menuPath: 'Examples/Browse', group: 0, priority: true, run: () => { dialog.value === 'examples' ? closeDialog() : openDialog('examples'); } },
     // Help
     { id: 'help.shortcuts', label: 'Keyboard shortcuts', hotkey: '?', menuPath: 'Help/Shortcuts', group: 0, run: () => openDialog('shortcuts') },
     { id: 'help.about', label: 'About BetterSPICE', hotkey: 'Ctrl+Alt+H', menuPath: 'Help/About', group: 1, run: () => openDialog('about') },

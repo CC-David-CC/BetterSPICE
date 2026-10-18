@@ -309,3 +309,5 @@ table.meas.op { max-width: 420px; }
 .check i.w { background: var(--warn); } .check i.e { background: var(--danger); }
 .check .link { cursor: pointer; } .check .link:hover { color: var(--accent-text); }
 .wiz-f { min-height: 56px; }
+.psym { display: inline-block; flex: none; color: var(--text); }
+.psym svg { display: block; stroke-width: 0.09; }

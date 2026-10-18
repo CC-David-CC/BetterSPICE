@@ -5,6 +5,7 @@ import '@/styles/shell.css';
 import '@/styles/panels.css';
 import { viewMode, dialog, theme, voltageColours, toast, openMenu } from '@/state/ui';
 import { installHotkeys } from './commands';
+import { hotkeysEnabled } from '@/editor';
 import { registerCoreCommands } from './coreCommands';
 import { MenuBar } from './MenuBar';
 import { Toolbar } from './Toolbar';
@@ -49,8 +50,9 @@ export function App() {
     const d = q.get('dialog'); if (d) dialog.value = d as typeof dialog.value;
     const m = q.get('mode'); if (m) viewMode.value = m as typeof viewMode.value;
     const mn = q.get('menu'); if (mn) openMenu.value = mn;
-    return installHotkeys(() => dialog.value !== null && dialog.value !== 'palette');
+    return installHotkeys(() => dialog.value !== null || openMenu.value !== null);
   }, []);
+  useEffect(() => { hotkeysEnabled.value = dialog.value === null && openMenu.value === null; }, [dialog.value, openMenu.value]);
   useEffect(() => {
     document.documentElement.dataset.ground = theme.value;
     document.documentElement.dataset.vcolor = voltageColours.value;

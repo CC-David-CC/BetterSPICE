@@ -93,3 +93,21 @@ export function Sym({ name, w = 46, h = 32 }: { name: string; w?: number; h?: nu
       aria-hidden="true" dangerouslySetInnerHTML={{ __html: SYM[name] ?? SYM.reg }} />
   );
 }
+
+import { CATALOG, symbolSvg } from '@/editor';
+const symCache = new Map<string, string | null>();
+function editorSvg(type: string, variant?: string): string | null {
+  const k = type + '|' + (variant ?? '');
+  if (symCache.has(k)) return symCache.get(k)!;
+  let out: string | null = null;
+  try { if (CATALOG[type]) out = symbolSvg(type, variant).replace(/<svg /, '<svg width="100%" height="100%" preserveAspectRatio="xMidYMid meet" '); } catch { out = null; }
+  symCache.set(k, out);
+  return out;
+}
+
+/** Library tile symbol: the editor's own drawing (same as on the canvas) when available, else the design drawing. */
+export function PartSym({ type, variant, fallback, w = 46, h = 32 }: { type: string; variant?: string; fallback: string; w?: number; h?: number }) {
+  const svg = SYM[fallback] ? null : editorSvg(type, variant);
+  if (!svg) return <Sym name={fallback} w={w} h={h} />;
+  return <span class="psym" style={{ width: `${w}px`, height: `${h}px` }} aria-hidden="true" dangerouslySetInnerHTML={{ __html: svg }} />;
+}
