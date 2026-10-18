@@ -8,7 +8,8 @@ const EXT_TYPES: &[&str] = &[
     "isolator", "conn", "tp", "mhole", "fiducial", "net_tie", "jumper", "rnet", "strain", "ferrite", "cap3", "cmc", "ldo", "buckic", "loadsw", "ws2812", "bridge",
     "diode2", "esd", "crd", "scr", "triac", "diac", "mov", "gdt", "chip", "csa", "led_rgb", "led_bar", "seg7", "seg7x4", "ledmatrix", "lamp", "mcu", "display", "darr", "boostic", "charger", "batprot", "timer556",
     "digipot", "asensor", "bridge_sensor", "mic", "touch", "pir", "ultrasonic", "irrx", "inamp", "mult", "ota", "audioamp", "isense_hall", "hbridge2", "stepdrv",
-    "psu_module", "offline", "antenna", "saw", "balun", "rfamp", "attenuator", "pot_dual", "xfmr_multi", "peltier", "gas",
+    "psu_module", "offline", "antenna", "saw", "balun", "rfamp", "attenuator", "pot_dual", "xfmr_multi", "peltier", "gas", "gatedrv", "hbridge", "supervisor",
+    "pwmctl", "ledctl", "chgctl",
 ];
 
 fn norm(s: &str) -> String {
@@ -50,7 +51,7 @@ fn pin_tables_match_the_editor() {
             }
             let got: Vec<String> = got.iter().map(|s| s.to_string()).collect();
             // variable-length types (conn 1xN, dip, rotary...) only need the editor's names as a prefix
-            let ok = got.len() >= want.len() && got[..want.len()] == want[..] && (got.len() == want.len() || matches!(*t, "conn" | "sw" | "logic" | "gate" | "chip" | "mcu"));
+            let ok = got.len() >= want.len() && got[..want.len()] == want[..] && (got.len() == want.len() || matches!(*t, "conn" | "sw" | "logic" | "gate" | "chip" | "mcu" | "pwmctl"));
             if !ok {
                 bad.push(format!("{t} {v:?}: engine {got:?} editor {want:?}"));
             }

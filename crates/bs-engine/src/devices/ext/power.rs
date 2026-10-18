@@ -105,7 +105,8 @@ pub fn check_part(p: &Part, out: &mut Vec<Diag>) {
 pub fn dc_info(p: &Part) -> Option<DcInfo> {
     let names = pin_names(&p.kind, p.variant.as_deref())?;
     let n = p.pins.len().min(names.len());
-    let optional = (0..n).filter(|&k| matches!(names[k], "NC" | "BST" | "PG")).collect::<Vec<_>>();
+    // BST is tied to SW inside the buck model (1 Mohm), so a bootstrap cap on it has a DC path
+    let optional = (0..n).filter(|&k| matches!(names[k], "NC" | "PG") || names[k] == "BST" && p.kind != "buckic").collect::<Vec<_>>();
     let groups = vec![(0..n).filter(|k| !optional.contains(k)).collect()];
     Some(DcInfo { groups, vbranches: vec![], ibranches: vec![], optional })
 }
@@ -309,7 +310,8 @@ fn buck_i(p: &BuckP, en: f64, vr: f64, v: &[f64], i: &mut [f64]) {
     let (isrc, _) = buck_core(p, en, vr, v);
     let vin = (v[0] - v[2]).max(0.1);
     let vsw = v[1] - v[2];
-    i[1] = -isrc + 1e-9 * vsw;
+    // 1 uS SW -> GND (switch-node leakage): a disabled buck still defines SW and its output
+    i[1] = -isrc + 1e-6 * vsw;
     i[0] = isrc * vsw.max(0.0) / vin + isrc * isrc * p.ron / vin;
     i[2] = -(i[0] + i[1]);
     // anti-windup: the integrator state (amps) is held within -0.1 .. 1.1 ilim by 10 S beyond
@@ -336,6 +338,8 @@ pub struct BuckIc {
     ven_on: f64,
     iq: f64,
     sup: G2,
+    /// BST -> SW 1 Mohm (bootstrap pin defined)
+    bst: Option<G2>,
     en_on: bool,
     t_en: f64,
     en_e: Edge,
@@ -363,6 +367,7 @@ impl BuckIc {
             ven_on: p.num("ven_on", 1.2),
             iq: p.num("iq", 0.5e-3),
             sup: G2::default(),
+            bst: None,
             en_on: false,
             t_en: 0.0,
             en_e: Edge::new(0.0, 1e-6),
@@ -394,8 +399,14 @@ impl Device for BuckIc {
             *g = G2::new(s, *pg, n[2]);
         }
         self.sup = G2::new(s, n[0], n[2]);
+        if n.len() > 5 && n[5] != n[1] {
+            self.bst = Some(G2::new(s, n[5], n[1]));
+        }
     }
     fn load(&mut self, cx: &mut LoadCtx) {
+        if let Some(b) = &self.bst {
+            b.conductance(cx, 1e-6);
+        }
         let en = self.en_e.value(cx.t);
         let p = self.pv;
         let vr = self.vref_at(cx.t, cx.dc());
@@ -472,6 +483,11 @@ impl Device for BuckIc {
         let iq = self.iq * (self.sup.v(x) / 0.2).tanh();
         out[0] += iq;
         out[2] -= iq;
+        if let Some(b) = &self.bst {
+            let i = b.v(x) * 1e-6;
+            out[5] += i;
+            out[1] -= i;
+        }
         if let Some((_, g)) = &self.pg {
             let vfb = x[n[3]] - x[n[2]];
             let good = vfb > 0.92 * self.vref && self.en_on;
