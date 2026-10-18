@@ -11,7 +11,7 @@ import type { BscDoc, BscPart } from '../engine/types';
 import { normalizeWires } from './docops';
 
 const qs = new URLSearchParams(location.search);
-(window as any).C = C; (window as any).S = S;
+(window as any).C = C; (window as any).S = S; (window as any).CAT = { placePins, CATALOG };
 
 if (qs.get('lib')) {
   // symbol sheet: every type + variant placed on a grid (canvas) and the SVG tiles below
