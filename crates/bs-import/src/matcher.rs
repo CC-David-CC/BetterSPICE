@@ -424,7 +424,7 @@ fn model_ref(s: &Sym) -> Option<(String, Option<String>)> {
     let lib = field(s, &["Sim.Library", "Spice_Lib_File", "SpiceLibFile"]).map(|x| x.to_string());
     let name = field(s, &["Sim.Name", "Spice_Model"]).map(|x| x.to_string());
     match (name, lib) {
-        (Some(n), l) if !n.contains('(') && !n.contains(' ') => Some((n, l)),
+        (Some(n), l) if !n.contains('(') && !n.contains(' ') && values::parse(&n, Kind::Other).map(|_| !n.trim_start_matches(['-', '+']).starts_with(|c: char| c.is_ascii_digit() || c == '.')).unwrap_or(true) => Some((n, l)),
         (None, Some(l)) => Some((String::new(), Some(l))),
         _ => None,
     }
@@ -525,17 +525,28 @@ fn darlington(f: &Feat) -> bool {
 /// Op-amp / comparator channels from a single-unit symbol: group by channel tag left after removing the role.
 fn opamp_channels(c: &Comp, idx: &[usize]) -> Option<Vec<(String, usize, usize, usize)>> {
     // returns (tag, in+ pin, in- pin, out pin) per channel
+    // role + channel tag: "1IN+", "IN1+", "+INA", "INA-", "OUTB", "1OUT", "A_OUT"
     let role_of = |n: &str| -> Option<(u8, String)> {
-        let pats: &[(&str, u8)] = &[("IN+", 0), ("+IN", 0), ("INP", 0), ("IN-", 1), ("-IN", 1), ("INN", 1), ("OUT", 2)];
-        for (p, rl) in pats {
-            if let Some(pos) = n.find(p) {
-                let tag = format!("{}{}", &n[..pos], &n[pos + p.len()..]);
-                if tag.len() <= 2 {
-                    return Some((*rl, tag));
-                }
-            }
+        let n = n.replace('_', "");
+        if let Some(pos) = n.find("OUT") {
+            let tag = format!("{}{}", &n[..pos], &n[pos + 3..]);
+            return if tag.len() <= 2 && !tag.contains(['+', '-']) { Some((2, tag)) } else { None };
         }
-        None
+        let pos = n.find("IN")?;
+        let rest = format!("{}{}", &n[..pos], &n[pos + 2..]);
+        let sign = if rest.contains('+') {
+            0
+        } else if rest.contains('-') {
+            1
+        } else {
+            return None;
+        };
+        let tag: String = rest.chars().filter(|c| *c != '+' && *c != '-').collect();
+        if tag.len() <= 2 {
+            Some((sign, tag))
+        } else {
+            None
+        }
     };
     let mut ch: BTreeMap<String, [Option<usize>; 3]> = BTreeMap::new();
     for &i in idx {
@@ -663,8 +674,9 @@ fn gates(f: &Feat, c: &Comp) -> Option<Vec<Dev>> {
     let n_groups = groups.len();
     for (tag, gi, si) in groups {
         let strip = |i: usize| -> String { c.pins[i].norm.trim_start_matches(|ch: char| ch.is_ascii_digit()).to_string() };
-        let mut ins: Vec<usize> = gi.iter().copied().filter(|&i| matches!(strip(i).as_str(), "A" | "B" | "C" | "D" | "IN" | "I" | "IN1" | "IN2" | "IN3" | "IN4")).collect();
-        let mut outs: Vec<usize> = gi.iter().copied().filter(|&i| matches!(strip(i).as_str(), "Y" | "Q" | "OUT" | "O" | "~{Y}")).collect();
+        let mut ins: Vec<usize> = gi.iter().copied().filter(|&i| matches!(strip(i).as_str(), "A" | "B" | "C" | "D" | "IN" | "I" | "IN1" | "IN2" | "IN3" | "IN4" | "INA" | "INB" | "INC" | "IND")).collect();
+        let oe: Vec<usize> = gi.iter().copied().filter(|&i| matches!(strip(i).as_str(), "OE" | "~OE" | "OE#" | "#OE" | "NOE" | "/OE" | "G" | "~G")).collect();
+        let mut outs: Vec<usize> = gi.iter().copied().filter(|&i| matches!(strip(i).as_str(), "Y" | "Q" | "OUT" | "O" | "~{Y}" | "OUTY" | "YOUT")).collect();
         if ins.is_empty() || outs.is_empty() {
             // unnamed pins (KiCad 74xGxx): electrical type decides, inputs in pin-number order
             let unnamed = |i: usize| c.pins[i].norm.is_empty() || c.pins[i].norm == "~";
@@ -682,12 +694,19 @@ fn gates(f: &Feat, c: &Comp) -> Option<Vec<Dev>> {
         if single && ins.len() != 1 {
             continue;
         }
-        let variant = format!("{base}_p");
+        let variant = if single && oe.len() == 1 { format!("tri_{base}_p") } else { format!("{base}_p") };
+        let tri = variant.starts_with("tri_");
         let mut names: Vec<String> = if single { vec!["in".into()] } else { (1..=ins.len()).map(|k| format!("in{k}")).collect() };
+        if tri {
+            names.push("oe".into());
+        }
         names.push("out".into());
         names.push("VCC".into());
         names.push("GND".into());
         let mut map: Vec<Vec<usize>> = ins.iter().map(|&i| vec![i]).collect();
+        if tri {
+            map.push(oe.clone());
+        }
         map.push(outs.clone());
         map.push(vcc.clone());
         map.push(gnd.clone());
@@ -714,7 +733,7 @@ fn logic_function(f: &Feat) -> Option<&'static str> {
         let t = c.trim_start_matches("sn").trim_start_matches("mc").trim_start_matches("nc7s").trim_start_matches("nl17s");
         let code = if let Some(r) = t.strip_prefix("74") {
             let r = r.trim_start_matches(|ch: char| ch.is_ascii_alphabetic());
-            r.trim_start_matches("1g").trim_start_matches("2g").to_string()
+            r.trim_start_matches("1g").trim_start_matches("2g").trim_start_matches("1t").to_string()
         } else if let Some(r) = t.strip_prefix("cd40").or(t.strip_prefix("hef40")).or(t.strip_prefix("cd45")) {
             format!("40{}", r)
         } else {
@@ -1078,12 +1097,12 @@ fn classify(ctx: &MatchCtx, c: &Comp, f: &Feat, notes: &mut Vec<String>) -> Outc
 
     // ground / pass-through board items ----------------------------------------------------------------------
     let name = f.name.as_str();
-    if pre == "TP" || has_any(name, &["testpoint", "test_point", "test point"]) || has_any(&f.all, &["testpoint"]) {
+    if pre == "TP" || has_any(name, &["testpoint", "test_point", "test point", "测试点"]) || has_any(&f.all, &["testpoint", "测试点"]) {
         if idx.len() == 1 {
             return Outcome::Devices(vec![dev(&c.reference, "tp", None, &["tp"], vec![vec![idx[0]]], c.syms[0], 1.0, "test point".into())]);
         }
     }
-    if pre == "H" && has_any(&f.all, &["mountinghole", "mounting hole", "mounting_hole"]) || has_any(name, &["mountinghole"]) {
+    if pre == "H" && has_any(&f.all, &["mountinghole", "mounting hole", "mounting_hole"]) || has_any(name, &["mountinghole", "screw-hole", "screw hole", "screwhole", "mounting-hole"]) || pre == "SCREW" || pre == "MH" || (idx.len() == 1 && (pre == "ST" || family(f, &["smtso", "smtsom", "standoff"]))) {
         if let Some(&i) = idx.first() {
             return Outcome::Devices(vec![dev(&c.reference, "mhole", Some("pad"), &["mh"], vec![vec![i]], c.syms[0], 1.0, "mounting hole".into())]);
         }
@@ -1092,7 +1111,7 @@ fn classify(ctx: &MatchCtx, c: &Comp, f: &Feat, notes: &mut Vec<String>) -> Outc
     if pre == "FID" || has_any(name, &["fiducial"]) {
         return Outcome::Skip("fiducial".into());
     }
-    if has_any(name, &["net_tie", "nettie"]) || pre == "NT" {
+    if has_any(name, &["net_tie", "nettie"]) || pre == "NT" || f.s.fields.contains_key("BS.Short") || f.s.lib_id.starts_with("NetTie:") {
         let v = if idx.len() >= 3 { "3" } else { "2" };
         let names: &[&str] = if v == "3" { &["a", "b", "c"] } else { &["a", "b"] };
         let map: Vec<Vec<usize>> = idx.iter().take(names.len()).map(|&i| vec![i]).collect();
@@ -1130,7 +1149,7 @@ fn classify(ctx: &MatchCtx, c: &Comp, f: &Feat, notes: &mut Vec<String>) -> Outc
             }
         }
     }
-    if pre == "RN" || pre == "RA" || has_any(name, &["r_pack", "r_array", "r_network", "rnet"]) {
+    if pre == "RN" || pre == "RA" || has_any(name, &["r_pack", "r_array", "r_network", "rnet"]) || (pre == "R" && idx.len() >= 4 && idx.len() % 2 == 0) {
         let n = idx.len();
         if n % 2 == 0 && (4..=16).contains(&n) && !has_any(name, &["network"]) {
             let k = n / 2;
@@ -1159,7 +1178,7 @@ fn classify(ctx: &MatchCtx, c: &Comp, f: &Feat, notes: &mut Vec<String>) -> Outc
             }
         }
     }
-    let is_pot = pre == "RV" || pre == "VR" || pre == "POT" || has_any(name, &["potentiometer", "r_pot", "trim"]) && idx.len() == 3;
+    let is_pot = pre == "RV" || pre == "VR" || pre == "POT" || has_any(name, &["potentiometer", "r_pot", "trim"]) && idx.len() == 3 || (pre == "R" && idx.len() == 3);
     if is_pot && idx.len() == 3 {
         let roles = [r("a", &["1", "A", "CW"], &["1"]), r("b", &["3", "B", "CCW"], &["3"]), r("wiper", &["2", "W", "WIPER", "S"], &["2"])];
         if let Some(mut d) = roles_dev(c, &idx, &roles, "pot", None, "potentiometer") {
@@ -1299,7 +1318,7 @@ fn classify(ctx: &MatchCtx, c: &Comp, f: &Feat, notes: &mut Vec<String>) -> Outc
     }
     let q_like = pre == "Q" || pre == "T" && !has_any(&f.all, &["transformer", "xfmr"]) || pre == "M" || pre == "VT" || has_any(name, &["q_npn", "q_pnp", "q_nmos", "q_pmos", "mosfet", "transistor"]);
     if q_like || has_any(&f.lib, &["transistor_fet", "transistor_bjt"]) {
-        let fet = !pins_named(c, &idx, &["G", "GATE"]).is_empty() || has_any(&f.all, &["mosfet", "fet", "mos"]);
+        let fet = !pins_named(c, &idx, &["G", "GATE", "G1"]).is_empty() || has_any(&f.all, &["mosfet", "fet", "mos"]);
         let bjt = !pins_named(c, &idx, &["B", "BASE"]).is_empty();
         if fet && !bjt {
             // dual MOSFET with suffixed pins (G1 D1 S1 / G2 D2 S2)
@@ -1377,7 +1396,7 @@ fn classify(ctx: &MatchCtx, c: &Comp, f: &Feat, notes: &mut Vec<String>) -> Outc
     let opamp_like = has_any(&f.all, &["amplifier_operational", "operational amplifier", "op-amp", "opamp", "op amp", "运放", "运算放大"])
         || family(f, &["lm358", "lm324", "lm741", "ua741", "tl07", "tl08", "ne5532", "opa", "lmv3", "tlv9", "tlv2", "tlv4", "mcp60", "mcp61", "ad86", "ad85", "ada48", "lt16", "lt60", "lm2904", "lm2902", "lm833", "rc4558", "njm", "sgm8", "gs8", "tsv9", "ts91", "lmx", "rs62", "rs72"]);
     if comparator || opamp_like {
-        let has_inputs = !pins_named(c, &idx, IN_P).is_empty() || c.pins.iter().any(|p| p.norm.contains("IN+") || p.norm.contains("+IN") || p.norm.contains("INP"));
+        let has_inputs = !pins_named(c, &idx, IN_P).is_empty() || c.pins.iter().any(|p| p.norm.contains("IN") && (p.norm.contains('+') || p.norm.ends_with("INP")));
         if has_inputs {
             if let Some(devs) = opamps(f, c, comparator && !opamp_like || comparator && has_any(&f.all, &["comparator"])) {
                 return Outcome::Devices(devs);
@@ -1407,14 +1426,14 @@ fn classify(ctx: &MatchCtx, c: &Comp, f: &Feat, notes: &mut Vec<String>) -> Outc
             return Outcome::Devices(vec![d]);
         }
     }
-    if family(f, &["tl431", "tlv431", "atl431", "az431", "lmv431", "ka431", "ap431"]) || has_any(&f.all, &["shunt regulator", "shunt reference"]) && idx.len() >= 3 {
+    if family(f, &["tl431", "tlv431", "atl431", "az431", "lmv431", "ka431", "ap431", "cj431", "ht431", "tl432", "az432"]) || has_any(&f.all, &["shunt regulator", "shunt reference"]) && idx.len() >= 3 {
         let roles = [r("cathode", &["K", "CATHODE", "C"], &[]), r("anode", &["A", "ANODE"], &[]), r("ref", &["REF", "R", "FB"], &[])];
         if let Some(d) = roles_dev(c, &idx, &roles, "vref", Some("shunt"), "shunt reference (TL431)") {
             return Outcome::Devices(vec![d]);
         }
     }
-    if has_any(&f.all, &["optocoupler", "opto", "photocoupler", "光耦"]) || family(f, &["pc817", "el357", "ltv817", "tlp", "4n2", "4n3", "moc30", "hcpl", "6n13", "ps2501", "el817", "fod817", "ltv357"]) {
-        let roles = [r("anode", &["A", "ANODE", "1"], &["1"]), r("cathode", &["K", "C", "CATHODE", "2"], &["2"]), r("collector", &["C", "COLLECTOR", "4"], &["4"]), r("emitter", &["E", "EMITTER", "3"], &["3"])];
+    if has_any(&f.all, &["optocoupler", "opto", "photocoupler", "光耦"]) || family(f, &["pc817", "el357", "ltv817", "tlp", "4n2", "4n3", "moc30", "hcpl", "6n13", "ps2501", "el817", "fod817", "ltv357", "el3h", "el1018", "ltv217", "ltv247", "kl817", "tlp181", "tlp291"]) {
+        let roles = [r("anode", &["A", "ANODE", "AN", "1", "A1"], &["1"]), r("cathode", &["K", "C", "CATHODE", "CAT", "KA", "2"], &["2"]), r("collector", &["C", "COLLECTOR", "COL", "4"], &["4"]), r("emitter", &["E", "EMITTER", "EM", "EMI", "3"], &["3"])];
         if idx.len() == 4 {
             if let Some(d) = roles_dev(c, &idx, &roles, "opto", Some("transistor"), "optocoupler (PC817 pin order)") {
                 return Outcome::Devices(vec![d]);
@@ -1508,6 +1527,49 @@ fn classify(ctx: &MatchCtx, c: &Comp, f: &Feat, notes: &mut Vec<String>) -> Outc
         }
     }
 
+    // ideal-diode style 3-pin parts named VI+/VO- (WCH CH213K): a Schottky between them
+    if family(f, &["ch213"]) {
+        let roles = [r("anode", &["VI+", "VIN", "IN", "A"], &[]), r("cathode", &["VO-", "VOUT", "OUT", "K"], &[])];
+        if let Some(d) = roles_dev(c, &idx, &roles, "diode", Some("schottky"), "ideal diode IC as a Schottky (VI+ -> VO-)") {
+            return Outcome::Devices(vec![d]);
+        }
+    }
+    // dual-line TVS / CAN ESD in SOT-23: 1, 2 lines, 3 common
+    if family(f, &["pesd2can", "pesd1can", "sm712", "psm712", "mmbz", "nup2105", "pesd2usb", "bav756"]) && idx.len() == 3 {
+        if let Some(d) = by_numbers(c, "esd", Some("2ch"), &[("io1", &["1"]), ("io2", &["2"]), ("gnd", &["3"])], "dual-line TVS (SOT-23: 1, 2 lines, 3 common)", 0.8) {
+            if d.map.iter().all(|m| !m.is_empty()) {
+                return Outcome::Devices(vec![d]);
+            }
+        }
+    }
+    // half-bridge gate drivers by pin names
+    if !pins_named(c, &idx, &["HIN", "HI", "IN_H"]).is_empty() && !pins_named(c, &idx, &["HO"]).is_empty() && !pins_named(c, &idx, &["LO"]).is_empty() {
+        let roles = [r("HIN", &["HIN", "HI", "IN_H"], &[]), r("LIN", &["LIN", "LI", "LIN#", "~LIN", "IN_L"], &[]), r("VDD", &["VCC", "VDD"], &[]), r("GND", &["VSS", "GND", "COM"], &[]), r("HO", &["HO"], &[]), r("HS", &["VS", "HS", "SW"], &[]), r("LO", &["LO"], &[]), r("VB", &["VB", "HB", "BOOT"], &[])];
+        if let Some(d) = roles_dev(c, &idx, &roles, "gatedrv", Some("half_bridge"), "half-bridge gate driver") {
+            return Outcome::Devices(vec![d]);
+        }
+    }
+    // two pins and a value with a unit: the unit decides (EasyEDA often uses U for everything)
+    if two_pin {
+        let v = f.value.trim().to_lowercase();
+        let unit_kind = if v.ends_with("uh") || v.ends_with("nh") || v.ends_with("mh") || v.ends_with("\u{b5}h") {
+            Some(("ind", Kind::Ind, "l"))
+        } else if v.ends_with("uf") || v.ends_with("nf") || v.ends_with("pf") || v.ends_with("\u{b5}f") || v.ends_with("mf") {
+            Some(("cap", Kind::Cap, "c"))
+        } else if v.ends_with('\u{3c9}') || v.ends_with("ohm") {
+            Some(("res", Kind::Res, "r"))
+        } else {
+            None
+        };
+        if let Some((ty, kind, key)) = unit_kind {
+            if let Some(mut d) = roles_dev(c, &idx, TWO, ty, None, &format!("two pins with value '{}'", f.value)) {
+                num_param(&mut d.p, key, values::parse(&f.value, kind));
+                d.confidence = d.confidence.min(0.8);
+                return Outcome::Devices(vec![d]);
+            }
+        }
+    }
+
     // switches --------------------------------------------------------------------------------------------
     if pre == "SW" || pre == "S" || pre == "K" || pre == "BTN" || has_any(&f.lib, &["switch:"]) || has_any(&f.all, &["switch", "开关", "button", "tact"]) {
         if let Some(d) = switch_dev(ctx, f, c, &idx) {
@@ -1516,7 +1578,11 @@ fn classify(ctx: &MatchCtx, c: &Comp, f: &Feat, notes: &mut Vec<String>) -> Outc
     }
 
     // connectors -----------------------------------------------------------------------------------------
-    if matches!(pre, "J" | "P" | "CN" | "CON" | "X" | "USB" | "RJ" | "SMA" | "H" | "JST") || has_any(&f.lib, &["connector"]) || has_any(&f.all, &["connector", "header", "连接器", "座子", "插座", "排针"]) {
+    let conn_name = {
+        let n = format!("{} {}", f.name, f.value.to_ascii_lowercase());
+        has_any(&n, &["hx", "xh", "ph2", "ph-", "jst", "pin header", "pinheader", "hdr", "kf2", "kf3", "dc-005", "terminal", "socket", "-2p", "-3p", "-4p", "-5p", "-6p", "2.54-", "1.25-", "zh1.5", "sh1.0", "gh1.25", "molex", "usb", "type-c", "fpc", "ffc"])
+    };
+    if matches!(pre, "J" | "P" | "CN" | "CON" | "X" | "USB" | "RJ" | "SMA" | "H" | "JST") || conn_name || has_any(&f.lib, &["connector"]) || has_any(&f.all, &["connector", "header", "连接器", "座子", "插座", "排针"]) {
         if let Some(d) = conn_dev(ir, f, c) {
             return Outcome::Devices(vec![d]);
         }
@@ -1698,7 +1764,7 @@ fn diode_pair(f: &Feat, c: &Comp, idx: &[usize]) -> Option<Dev> {
 fn esd_dev(c: &Comp, idx: &[usize]) -> Option<Dev> {
     let ios: Vec<usize> = idx.iter().copied().filter(|&i| {
         let n = &c.pins[i].norm;
-        n.starts_with("IO") || n.starts_with("I/O") || n.starts_with("CH") || n.starts_with("L") && n.len() <= 3 && n[1..].chars().all(|c| c.is_ascii_digit())
+        n.starts_with("IO") || n.starts_with("I/O") || n.starts_with("CH") || n == "IN" || n == "LINE" || n.starts_with("L") && n.len() <= 3 && n[1..].chars().all(|c| c.is_ascii_digit())
     }).collect();
     let gnd = pins_named(c, idx, &["GND", "VN", "VSS", "-"]);
     let vbus = pins_named(c, idx, &["VBUS", "VCC", "VP", "VDD", "+"]);
@@ -1710,7 +1776,11 @@ fn esd_dev(c: &Comp, idx: &[usize]) -> Option<Dev> {
     for &i in &ios {
         uniq.entry(c.pins[i].norm.clone()).or_default().push(i);
     }
-    let chans: Vec<Vec<usize>> = uniq.into_values().collect();
+    let mut chans: Vec<Vec<usize>> = uniq.into_values().collect();
+    if chans.len() == 1 && chans[0].len() > 1 {
+        // every line pin carries the same name ("IN" x4): each pin is its own channel
+        chans = chans[0].iter().map(|&i| vec![i]).collect();
+    }
     let n = chans.len();
     let (variant, mut names): (&str, Vec<String>) = match (n, vbus.is_empty()) {
         (1, _) => ("1ch", vec!["io".into()]),

@@ -12,10 +12,11 @@ import { readText } from '../agent/desktop';
 import { applyOp, wireId, labelId, isWireId, parseWireId } from './docops';
 import { layoutExtras, drawGraphics, drawConnectors, drawBuses, hitExtras, type ExtraTheme } from './extras';
 import { pathPrefix } from './flatten';
-import { CanvasPen, CATALOG, drawSymbol, ledRgb, placePins, type CanvasTheme } from './symbols/index';
-import { buildGeometry, partGeom, distSeg, G, LABEL_LINE, type Geometry, type PartGeom, type Rect } from './geometry';
+import { CanvasPen, CATALOG, drawSymbol, ledRgb, placePartPins, useDocSymbols, type CanvasTheme } from './symbols/index';
+import { buildGeometry, partGeom, partGeomCached, obstacles, distSeg, partsInView, wiresNear, G, LABEL_LINE, type Geometry, type PartGeom, type Rect } from './geometry';
 
 import { hotkeysEnabled, uiRequest, reducedMotion } from './signals';
+import { Minimap } from './minimap';
 import { showPartMenu, showNetMenu, closeMenu, openModelDialog, MENU_STYLE } from './menu';
 export { hotkeysEnabled, uiRequest };
 
@@ -74,6 +75,15 @@ type Drag =
   | { kind: 'gfx'; g: 'line' | 'rect' | 'circle'; start: Pt };
 
 /** Draft-part hotkeys (docs/ARCHITECTURE.md "Draft parts"): key -> [type, type with Shift]. */
+/** Static-layer overscan in css px (pan without re-rendering), lowest zoom (whole 5,000-part sheets fit),
+ *  and the level-of-detail thresholds in screen px per grid unit. */
+const OVERSCAN = 256;
+export const MIN_ZOOM = 0.02;
+/** below: parts are drawn as plain boxes, junction dots and pin colours are skipped */
+const LOD_BOX_PX = 5;
+/** below: net label text is skipped (the tag outline stays) */
+const LOD_TEXT_PX = 7;
+
 const KEY_TYPES: Record<string, [string, string?]> = {
   r: ['res'], c: ['cap'], l: ['ind'], d: ['diode', 'led'], q: ['npn', 'pnp'], m: ['nmos', 'pmos'], j: ['njf'], u: ['opamp'],
   k: ['relay', 'relay_latch'], s: ['switch'], v: ['vdc'], a: ['vsin'], i: ['idc'], b: ['reg'], x: ['subckt'], g: ['gnd'],
@@ -119,6 +129,11 @@ export class Editor {
   baseCtx: CanvasRenderingContext2D = this.base.getContext('2d')!;
   baseDirty = true;
   baseAt = 0;
+  /** view the cached static layer was rendered for */
+  baseView = { ox: NaN, oy: NaN, scale: NaN };
+  /** time of the last pan / zoom input (idle detection for the crisp re-render) */
+  lastPan = 0;
+  minimap: Minimap | null = null;
   baseMs = 0;
   pressed: string | null = null;
   hoverDiag: Diag | null = null;
@@ -168,6 +183,7 @@ export class Editor {
     }));
     this.disposers.push(effect(() => { const t = C.tool.value; this.canvas.style.cursor = t.kind === 'select' ? 'default' : 'crosshair'; if (t.kind !== 'wire' && t.kind !== 'bus') this.wireStart = null; }));
     if ((document as any).fonts?.ready) (document as any).fonts.ready.then(() => { this.geoDoc = null; this.markDirty(); });
+    this.minimap = new Minimap(this);
     this.resize();
     this.raf = requestAnimationFrame(t => this.loop(t));
   }
@@ -187,11 +203,14 @@ export class Editor {
     closeMenu();
     cancelAnimationFrame(this.raf);
     this.disposers.forEach(d => d());
+    this.minimap?.destroy();
     this.canvas.remove(); this.tip.remove();
   }
 
   /** Something in the static layer changed: redraw it on the next frame. */
-  markDirty() { this.needDraw = true; this.baseDirty = true; }
+  markDirty() { this.needDraw = true; this.baseDirty = true; this.minimap?.mark(); }
+  /** Pan / zoom only: the frame decides whether the cached static layer can be shifted or must be re-rendered. */
+  viewChanged() { this.needDraw = true; this.lastPan = performance.now(); this.minimap?.mark(); }
 
   applyThemeToPen() {
     const T = this.theme;
@@ -237,7 +256,7 @@ export class Editor {
     const b = geo.bounds;
     if (!b || !this.w) { this.setView(1, 20, 10); this.writeView(); return; }
     const pad = 40;
-    const zoom = Math.max(0.1, Math.min(2.4, (this.w - pad * 2) / Math.max(40, b[2] - b[0]), (this.h - pad * 2) / Math.max(40, b[3] - b[1])));
+    const zoom = Math.max(MIN_ZOOM, Math.min(2.4, (this.w - pad * 2) / Math.max(40, b[2] - b[0]), (this.h - pad * 2) / Math.max(40, b[3] - b[1])));
     const cx = (b[0] + b[2]) / 2 / G, cy = (b[1] + b[3]) / 2 / G;
     if (animate) { C.view.value = { zoom, cx, cy, animate: true }; }
     else { this.setView(zoom, cx, cy); this.writeView(); }
@@ -254,7 +273,7 @@ export class Editor {
     const d = C.doc.peek();
     if (this.geoDoc !== d || !this.geo) {
       this.ctx.save(); this.ctx.setTransform(1, 0, 0, 1, 0, 0);
-      this.geo = buildGeometry(d, this.measure);
+      this.geo = buildGeometry(d, this.measure, this.geo);
       this.ctx.restore();
       this.geoDoc = d;
       if (this.wirePos.length !== d.wires.length) this.wirePos = new Float64Array(d.wires.length);
@@ -277,7 +296,7 @@ export class Editor {
       const a = this.anim.from, b = this.anim.to;
       this.setView(a.zoom * Math.pow(b.zoom / a.zoom, e), a.cx + (b.cx - a.cx) * e, a.cy + (b.cy - a.cy) * e);
       if (k >= 1) { this.anim = null; this.writeView(); }
-      this.markDirty();
+      this.viewChanged();
     }
     const fl = C.flash.peek();
     if (fl) { if (now > fl.until) C.flash.value = null; this.markDirty(); }
@@ -288,6 +307,8 @@ export class Editor {
       const dx = tx - this.aiPos[0], dy = ty - this.aiPos[1];
       if (Math.abs(dx) + Math.abs(dy) > 0.3) { const k = 1 - Math.exp(-dtw * 10); this.aiPos[0] += dx * k; this.aiPos[1] += dy * k; this.needDraw = true; }
     } else this.aiPos = null;
+    // a pan / zoom just paused: one more frame re-renders the cached layer crisp at the final view
+    if (this.lastPan && now - this.lastPan > 160 && (this.baseView.scale !== this.scale || this.baseView.ox !== this.ox || this.baseView.oy !== this.oy)) { this.lastPan = 0; this.needDraw = true; this.baseDirty = true; }
     if (C.highlights.peek()) this.needDraw = true; // pulsing (the base layer redraws while a highlight exists)
     if (this.needDraw) {
       this.needDraw = false;
@@ -334,20 +355,42 @@ export class Editor {
   draw(now: number) {
     const T = this.theme, d = this.dpr, s = this.scale;
     const running = S.running.peek() && !S.halted.peek();
-    const W = this.canvas.width, H = this.canvas.height;
+    // the static layer is rendered with an overscan margin (OVERSCAN css px on every side): panning inside the
+    // margin only shifts the cached bitmap; a zoom, an edit or leaving the margin re-renders it
+    const M = OVERSCAN;
+    const W = this.canvas.width + Math.round(2 * M * d), H = this.canvas.height + Math.round(2 * M * d);
     if (this.base.width !== W || this.base.height !== H) { this.base.width = W; this.base.height = H; this.baseDirty = true; }
-    // voltages change every frame while running; colours are refreshed ~25 times per second, dots every frame
-    if (this.baseDirty || (running && now - this.baseAt > 40) || C.highlights.peek() || C.flash.peek()) {
-      const keep = this.ctx;
+    const bv = this.baseView;
+    const shiftX = this.ox - bv.ox, shiftY = this.oy - bv.oy;
+    const k = this.scale / bv.scale;
+    // during a zoom gesture the cached layer is drawn scaled while it stays within 0.8x to 1.25x of its zoom
+    // (re-rendered when the gesture leaves that range or pauses), so wheel / pinch zoom stays smooth on big sheets
+    const zooming = k !== 1 && now - this.lastPan < 150 && k > 0.8 && k < 1.25 && !this.baseDirty && this.preview === null;
+    const viewMoved = (bv.scale !== this.scale && !zooming) || Math.abs(shiftX) > M - 2 || Math.abs(shiftY) > M - 2;
+    // a pan that stopped on a fractional device pixel gets a crisp re-render once it is idle
+    const blurry = (bv.scale !== this.scale || Math.abs(shiftX * d - Math.round(shiftX * d)) > 0.01 || Math.abs(shiftY * d - Math.round(shiftY * d)) > 0.01) && now - this.lastPan > 150;
+    if (this.baseDirty || viewMoved || blurry || (running && now - this.baseAt > 40) || C.highlights.peek() || C.flash.peek()) {
+      const keep = { ctx: this.ctx, w: this.w, h: this.h, ox: this.ox, oy: this.oy };
       this.ctx = this.baseCtx; this.pen.ctx = this.baseCtx;
+      this.w += 2 * M; this.h += 2 * M; this.ox += M; this.oy += M;
       const tb = performance.now();
-      try { this.drawBase(now); } finally { this.ctx = keep; this.pen.ctx = keep; }
+      try { this.drawBase(now); } finally { Object.assign(this, keep); this.pen.ctx = keep.ctx; }
       this.baseMs = this.baseMs * 0.9 + 0.1 * (performance.now() - tb);
       this.baseDirty = false; this.baseAt = now;
+      this.baseView = { ox: this.ox, oy: this.oy, scale: this.scale };
     }
     const ctx = this.ctx;
     ctx.setTransform(1, 0, 0, 1, 0, 0);
-    ctx.drawImage(this.base, 0, 0);
+    // copy only the visible window of the overscanned layer (same pixel count as the canvas)
+    const sx = Math.round((M - (this.ox - this.baseView.ox)) * d), sy = Math.round((M - (this.oy - this.baseView.oy)) * d);
+    const cw = this.canvas.width, chh = this.canvas.height;
+    if (this.scale !== this.baseView.scale) {
+      const kk = this.scale / this.baseView.scale;
+      ctx.fillStyle = T.bg; ctx.fillRect(0, 0, cw, chh);
+      ctx.setTransform(kk, 0, 0, kk, d * this.ox - d * (this.baseView.ox + M) * kk, d * this.oy - d * (this.baseView.oy + M) * kk);
+      ctx.drawImage(this.base, 0, 0);
+      ctx.setTransform(1, 0, 0, 1, 0, 0);
+    } else ctx.drawImage(this.base, sx, sy, cw, chh, 0, 0, cw, chh);
     const main = C.doc.peek();
     const mainGeo = this.ensureGeo();
     const pv = this.preview;
@@ -413,6 +456,7 @@ export class Editor {
       ctx.fillText(text, bx + 7, by + 9.5);
     }
     this.updateTip(doc, geo);
+    this.minimap?.draw(mainGeo);
   }
 
   exportOpts: { live: boolean; background?: string; diagnostics?: boolean } | null = null;
@@ -600,8 +644,15 @@ export class Editor {
     const pinCols: string[] = [];
     this.penTheme.pin = k => pinCols[k] || T.vzeroStr;
     this.penTheme.ghost = undefined;
-    for (const g of geo.parts) {
-      if (!visible(g.hit)) continue;
+    const lodBox = px < LOD_BOX_PX && !ex;
+    const visParts = partsInView(geo, [vx0, vy0, vx1, vy1]);
+    if (lodBox) {
+      // level of detail: every visible part is one outline in a single path (symbols are a few px wide here)
+      ctx.strokeStyle = T.body; ctx.lineWidth = 1.2 / s; ctx.beginPath();
+      for (const g of visParts) { const b = g.box; ctx.rect(b[0], b[1], Math.max(b[2] - b[0], 2 / s), Math.max(b[3] - b[1], 2 / s)); }
+      ctx.stroke();
+    }
+    for (const g of lodBox ? [] : visParts) {
       const src = main.parts[g.idx];
       const pins = src && src.id === g.part.id ? src.pins : g.part.pins;
       pinCols.length = 0;
@@ -617,7 +668,7 @@ export class Editor {
     if (doc.power || doc.globals || doc.ports || doc.sheets) drawConnectors(ctx, doc, geo.extras, xth, k => this.vcol(vAt(k)), sel, lw);
 
     // junctions
-    for (const j of topo.junctions) {
+    for (const j of px < LOD_BOX_PX && !ex ? [] : topo.junctions) {
       const x = j[0] * G, y = j[1] * G;
       if (x < vx0 || x > vx1 || y < vy0 || y > vy1) continue;
       ctx.fillStyle = this.vcol(vAt(pkey(j[0], j[1])));
@@ -656,8 +707,10 @@ export class Editor {
       const c = this.vcol(vAt(pkey(nl.at[0], nl.at[1])));
       ctx.beginPath(); ctx.moveTo(x, y); ctx.lineTo(x + 6, y - 9); ctx.lineTo(x + nl.w + 4, y - 9); ctx.lineTo(x + nl.w + 4, y + 9); ctx.lineTo(x + 6, y + 9); ctx.closePath();
       ctx.fillStyle = T.bg; ctx.fill(); ctx.strokeStyle = c; ctx.lineWidth = 1.5; ctx.stroke();
-      ctx.font = `600 11px ${T.font}`; ctx.fillStyle = T.value; ctx.textAlign = 'left'; ctx.textBaseline = 'middle';
-      ctx.fillText(nl.name, x + 10, y + 0.5);
+      if (px >= LOD_TEXT_PX || ex) {
+        ctx.font = `600 11px ${T.font}`; ctx.fillStyle = T.value; ctx.textAlign = 'left'; ctx.textBaseline = 'middle';
+        ctx.fillText(nl.name, x + 10, y + 0.5);
+      }
       ctx.fillStyle = c; ctx.beginPath(); ctx.arc(x, y, 3, 0, 6.2832); ctx.fill();
     }
 
@@ -677,11 +730,10 @@ export class Editor {
     const ctx = this.ctx, T = this.theme;
     this.probeHits = [];
     if (!doc.probes.length) return;
+    // fixed obstacles come from a cached spatial hash; tags placed in this pass are few and checked directly
+    const fixedObst = obstacles(geo === mainGeo ? mainGeo : geo);
     const obst: Rect[] = [];
-    for (const g of geo.parts) obst.push(g.box);
-    for (const l of mainGeo.labels.values()) obst.push([l.x, l.y, l.x + l.w, l.y + l.h]);
-    for (const n of geo.netLabels) obst.push([n.x, n.y, n.x + n.w, n.y + n.h]);
-    const free = (r: Rect) => !obst.some(o => o[0] < r[2] && o[2] > r[0] && o[1] < r[3] && o[3] > r[1]);
+    const free = (r: Rect) => !fixedObst.hits(r) && !obst.some(o => o[0] < r[2] && o[2] > r[0] && o[1] < r[3] && o[3] > r[1]);
     ctx.font = `600 10px ${T.font}`;
     doc.probes.forEach((p, j) => {
       const col = T.tr[j % T.tr.length];
@@ -723,12 +775,8 @@ export class Editor {
     this.diagHits = [];
     // obstacles for code tags: part bodies, labels, net labels, earlier tags
     const obst: Rect[] = [];
-    if (diags.length || C.highlights.peek()) {
-      for (const g of geo.parts) obst.push(g.box);
-      for (const l of this.ensureGeo().labels.values()) obst.push([l.x, l.y, l.x + l.w, l.y + l.h]);
-      for (const n of geo.netLabels) obst.push([n.x, n.y, n.x + n.w, n.y + n.h]);
-    }
-    const free = (r: Rect) => !obst.some(o => o[0] < r[2] && o[2] > r[0] && o[1] < r[3] && o[3] > r[1]);
+    const fixedObst = diags.length || C.highlights.peek() ? obstacles(geo) : null;
+    const free = (r: Rect) => !(fixedObst && fixedObst.hits(r)) && !obst.some(o => o[0] < r[2] && o[2] > r[0] && o[1] < r[3] && o[3] > r[1]);
     const tag = (u: Rect, code: string, col: string, dg: Diag | null) => {
       ctx.font = `700 9px ${T.font}`;
       const tw = Math.ceil(ctx.measureText(code).width) + 8, th = 13;
@@ -792,11 +840,9 @@ export class Editor {
     const ctx = this.ctx;
     ctx.save(); ctx.setTransform(1, 0, 0, 1, 0, 0);
     ctx.font = `500 11px ${this.theme.font}`;
-    const obstacles: Rect[] = [];
-    for (const g of geo.parts) obstacles.push(g.hit);
-    for (const l of geo.labels.values()) obstacles.push([l.x, l.y, l.x + l.w, l.y + l.h]);
-    for (const n of geo.netLabels) obstacles.push([n.x, n.y, n.x + n.w, n.y + n.h]);
-    const hits = (r: Rect) => obstacles.some(o => o[0] < r[2] + 4 && o[2] > r[0] - 4 && o[1] < r[3] + 4 && o[3] > r[1] - 4);
+    const fixedObst = obstacles(geo, 'hit');
+    const placed: Rect[] = [];
+    const hits = (r: Rect) => fixedObst.hits([r[0] - 4, r[1] - 4, r[2] + 4, r[3] + 4]) || placed.some(o => o[0] < r[2] + 4 && o[2] > r[0] - 4 && o[1] < r[3] + 4 && o[3] > r[1] - 4);
     this.notes = anns.map(a => {
       // wrap to 200 px
       const words = a.text.split(/\s+/), lines: string[] = [];
@@ -814,7 +860,7 @@ export class Editor {
         }
       }
       if (!best) { let y = ay - 20 - h; let r: Rect = [ax + 14, y, ax + 14 + w, y + h]; for (let i = 0; i < 40 && hits(r); i++) { y -= 12; r = [ax + 14, y, ax + 14 + w, y + h]; } best = r; }
-      obstacles.push(best);
+      placed.push(best);
       return { id: a.id, x: best[0], y: best[1], w, h, lines, ax, ay, ai: a.author.startsWith('ai:') };
     });
     ctx.restore();
@@ -849,7 +895,10 @@ export class Editor {
     const m = this.mouse;
     if (m && t.kind === 'place' && !this.drag) {
       const at = this.snap(m[0], m[1]);
-      const part: BscPart = { id: '', type: t.type, variant: t.variant, pins: placePins(t.type, t.variant, at, { r: t.rot, m: t.mirror }, t.params), p: { ...(CATALOG[t.type]?.params || {}), ...(t.params || {}) } };
+      const proto = { type: t.type, variant: t.variant, p: { ...(CATALOG[t.type]?.params || {}), ...(t.params || {}) }, ...(t.extra || {}) };
+      let pins: Pt[] = [];
+      try { pins = placePartPins(proto, at, { r: t.rot, m: t.mirror }); } catch { /* unusable symbol: the click reports the reason */ }
+      const part: BscPart = { id: '', ...proto, pins };
       const g = partGeom(part, -1);
       ctx.globalAlpha = 0.65;
       this.penTheme.ghost = T.sel;
@@ -988,7 +1037,7 @@ export class Editor {
     if (!skipProbes) for (const ph of this.probeHits) if (wx >= ph.r[0] && wx <= ph.r[2] && wy >= ph.r[1] && wy <= ph.r[3]) return ph.id;
     for (const nl of geo.netLabels) if (wx >= nl.x - 6 && wx <= nl.x + nl.w && wy >= nl.y && wy <= nl.y + nl.h) return nl.id;
     let best: string | null = null, bestArea = Infinity;
-    for (const g of geo.parts) {
+    for (const g of partsInView(geo, [wx - tol - 1, wy - tol - 1, wx + tol + 1, wy + tol + 1])) {
       const r = g.hit;
       if (wx < r[0] - tol || wx > r[2] + tol || wy < r[1] - tol || wy > r[3] + tol) continue;
       let ok = false;
@@ -1006,7 +1055,7 @@ export class Editor {
     if (best) return best;
     const doc = C.doc.peek();
     let bw: string | null = null, bd = tol;
-    for (const w of doc.wires) {
+    for (const w of wiresNear(geo, doc, [wx - tol, wy - tol, wx + tol, wy + tol])) {
       const dd = distSeg(wx, wy, w[0] * G, w[1] * G, w[2] * G, w[3] * G);
       if (dd <= bd) { bd = dd; bw = wireId(w); }
     }
@@ -1046,14 +1095,14 @@ export class Editor {
       const trackpadPan = !e.ctrlKey && e.deltaMode === 0 && (e.deltaX !== 0 || (Math.abs(e.deltaY) < 40 && !Number.isInteger(e.deltaY)));
       if (trackpadPan) {
         this.ox -= e.deltaX; this.oy -= e.deltaY; this.anim = null;
-        this.writeView(); this.markDirty();
+        this.writeView(); this.viewChanged();
         return;
       }
       const [sx, sy] = pos(e), f = Math.exp(-e.deltaY * (e.ctrlKey ? 0.01 : 0.0015));
-      const ns = Math.max(0.1, Math.min(5, this.scale * f));
+      const ns = Math.max(MIN_ZOOM, Math.min(5, this.scale * f));
       this.ox = sx - (sx - this.ox) * ns / this.scale; this.oy = sy - (sy - this.oy) * ns / this.scale;
       this.scale = ns; this.anim = null;
-      this.writeView(); this.markDirty();
+      this.writeView(); this.viewChanged();
     }, { passive: false });
     on(window, 'keydown', e => this.onKey(e));
     on(window, 'keyup', e => {
@@ -1075,9 +1124,8 @@ export class Editor {
     const t = C.tool.peek();
     if (t.kind === 'place') {
       const at = this.snap(sx, sy);
-      const pins = placePins(t.type, t.variant, at, { r: t.rot, m: t.mirror }, t.params);
       const before = new Set(C.doc.peek().parts.map(p => p.id));
-      C.applyOps({ op: 'add', part: { type: t.type, variant: t.variant, p: { ...(CATALOG[t.type]?.params || {}), ...(t.params || {}) }, pins } });
+      C.applyOps({ op: 'add', part: { type: t.type, variant: t.variant, p: { ...(CATALOG[t.type]?.params || {}), ...(t.params || {}) }, ...(t.extra || {}), at, rot: t.rot, mirror: t.mirror } });
       const added = C.doc.peek().parts.filter(p => !before.has(p.id)).map(p => p.id);
       if (added.length) C.select(added);
       return;
@@ -1193,7 +1241,7 @@ export class Editor {
         else if (!this.wireVia) this.wireVia = Math.abs(p[0] - a[0]) >= Math.abs(p[1] - a[1]) ? 'hv' : 'vh';
       }
       this.mouse = [sx, sy];
-      this.markDirty();
+      if (dr.kind === 'pan') this.viewChanged(); else if (dr.kind === 'move') this.markDirty(); else this.needDraw = true;
       return;
     }
     if (!inside) { if (this.mouse) { this.mouse = null; this.hover = null; this.markDirty(); } return; }
@@ -1494,7 +1542,8 @@ function shiftLabelId(id: string, dx: number, dy: number): string {
 
 /** Geometry without label placement (fast, for drag previews). */
 function buildGeometryLite(doc: BscDoc): Geometry {
-  const parts = doc.parts.map((p, i) => partGeom(p, i));
+  useDocSymbols(doc);
+  const parts = doc.parts.map((p, i) => partGeomCached(p, i));
   return { parts, byId: new Map(parts.map(g => [g.part.id, g])), labels: new Map(), netLabels: doc.labels.map(l => ({ id: labelId(l), name: l.name, at: l.at, x: l.at[0] * G + 4, y: l.at[1] * G - 9, w: l.name.length * 7 + 18, h: 18 })), extras: layoutExtras(doc, (t, _w, sz) => t.length * sz * 0.6), bounds: null };
 }
 

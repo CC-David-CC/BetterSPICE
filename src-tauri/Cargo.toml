@@ -20,6 +20,7 @@ serde_json.workspace = true
 # engine always on: `tauri dev` builds with --no-default-features
 bs-cli = { path = "../crates/bs-cli", features = ["engine"] }
 notify = "6"
+bs-import = { path = "../crates/bs-import" }
 
 [features]
 # Turned on by `tauri build` / `tauri dev` (production custom protocol for frontendDist).

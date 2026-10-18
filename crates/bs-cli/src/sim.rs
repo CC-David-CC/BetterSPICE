@@ -94,6 +94,11 @@ pub fn export_spice_path(path: &std::path::Path) -> Result<String, Vec<DiagJson>
     #[cfg(feature = "spice-export")]
     {
         let c = bs_engine::load_path(path).map_err(imp::conv)?;
+        if c.parts.iter().any(|p| p.kind == "subckt" && p.str("model").map(|m| !m.is_empty()).unwrap_or(false)) {
+            let lib = bs_verify::vendor::default_library();
+            return bs_verify::vendor::export_with_vendor(&c, path.parent(), lib.as_deref(), None)
+                .map_err(|m| vec![DiagJson::error("E_MODEL", m, "Check the part's model / lib / pinmap, or convert the model file by hand.")]);
+        }
         Ok(bs_engine::export::to_spice(&c))
     }
     #[cfg(not(feature = "spice-export"))]

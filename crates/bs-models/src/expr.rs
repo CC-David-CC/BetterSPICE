@@ -1,0 +1,491 @@
+//! Expression rewriting between dialects and a small evaluator for constant / rational-in-s
+//! expressions (LAPLACE transfer functions, numeric `.param` values).
+
+use std::collections::HashMap;
+
+/// Dialect function mapping applied to an expression (text inside `{}` or a B-source right side).
+/// Returns the rewritten text and the rule ids applied; unsupported functions are reported in `bad`.
+pub fn rewrite_functions(s: &str, rules: &mut Vec<&'static str>, bad: &mut Vec<String>) -> String {
+    let chars: Vec<char> = s.chars().collect();
+    let mut out = String::with_capacity(s.len() + 16);
+    let mut i = 0;
+    while i < chars.len() {
+        let c = chars[i];
+        if c.is_ascii_alphabetic() || c == '_' {
+            let st = i;
+            while i < chars.len() && (chars[i].is_ascii_alphanumeric() || chars[i] == '_' || chars[i] == '.') {
+                i += 1;
+            }
+            let name: String = chars[st..i].iter().collect();
+            // previous char must not make this part of a longer token (e.g. a node name `a.if`)
+            let mut j = i;
+            while j < chars.len() && chars[j] == ' ' {
+                j += 1;
+            }
+            if j < chars.len() && chars[j] == '(' {
+                if let Some((args, end)) = call_args(&chars, j) {
+                    let lname = name.to_ascii_lowercase();
+                    let args: Vec<String> = args.iter().map(|a| rewrite_functions(a, rules, bad)).collect();
+                    if let Some(r) = map_call(&lname, &args, rules, bad) {
+                        out.push_str(&r);
+                    } else {
+                        out.push_str(&name);
+                        out.push('(');
+                        out.push_str(&args.join(","));
+                        out.push(')');
+                    }
+                    i = end + 1;
+                    continue;
+                }
+            }
+            out.push_str(&name);
+            continue;
+        }
+        out.push(c);
+        i += 1;
+    }
+    out
+}
+
+/// Split the arguments of a call whose '(' is at `open`. Returns (args, index of ')').
+fn call_args(chars: &[char], open: usize) -> Option<(Vec<String>, usize)> {
+    let mut depth = 0i32;
+    let mut args = Vec::new();
+    let mut cur = String::new();
+    for k in open..chars.len() {
+        let c = chars[k];
+        match c {
+            '(' | '{' | '[' => {
+                depth += 1;
+                if depth > 1 {
+                    cur.push(c);
+                }
+            }
+            ')' | '}' | ']' => {
+                depth -= 1;
+                if depth == 0 {
+                    args.push(cur.trim().to_string());
+                    return Some((args, k));
+                }
+                cur.push(c);
+            }
+            ',' if depth == 1 => args.push(std::mem::take(&mut cur).trim().to_string()),
+            _ => cur.push(c),
+        }
+    }
+    None
+}
+
+fn map_call(name: &str, a: &[String], rules: &mut Vec<&'static str>, bad: &mut Vec<String>) -> Option<String> {
+    let r = match (name, a.len()) {
+        ("if", 3) => {
+            rules.push("if->ternary");
+            format!("(({}) ? ({}) : ({}))", a[0], a[1], a[2])
+        }
+        ("limit", 3) => {
+            rules.push("limit->min/max");
+            format!("min(max({}, min({}, {})), max({}, {}))", a[0], a[1], a[2], a[1], a[2])
+        }
+        ("pwr", 2) => {
+            rules.push("pwr->pow(abs)");
+            format!("pow(abs({}), {})", a[0], a[1])
+        }
+        ("pwrs", 2) => {
+            rules.push("pwrs->sgn*pow");
+            format!("(sgn({0})*pow(abs({0}), {1}))", a[0], a[1])
+        }
+        ("stp", 1) => {
+            rules.push("stp->ternary");
+            format!("(({}) >= 0 ? 1 : 0)", a[0])
+        }
+        ("buf", 1) => {
+            rules.push("buf->ternary");
+            format!("(({}) > 0.5 ? 1 : 0)", a[0])
+        }
+        ("inv", 1) => {
+            rules.push("inv->ternary");
+            format!("(({}) > 0.5 ? 0 : 1)", a[0])
+        }
+        ("table", n) if n >= 3 => {
+            rules.push("table()->pwl()");
+            format!("pwl({})", a.join(", "))
+        }
+        ("uplim", 3) => {
+            // LTspice soft upper limit (formula of ngspice's ltspice_compat, BSD-3)
+            rules.push("uplim->expression");
+            let (x, p, z) = (&a[0], &a[1], &a[2]);
+            format!("(min({x}, {p} - {z}) + (1 - pow(min(max(0, {x} - {p} + {z}) / (2 * {z}), 1) - 1, 2)) * {z})")
+        }
+        ("dnlim", 3) => {
+            rules.push("dnlim->expression");
+            let (x, n, z) = (&a[0], &a[1], &a[2]);
+            format!("(max({x}, {n} + {z}) - (1 - pow(min(max(0, -({x}) + {n} + {z}) / (2 * {z}), 1) - 1, 2)) * {z})")
+        }
+        ("uramp", 1) => {
+            rules.push("uramp->max");
+            format!("max({}, 0)", a[0])
+        }
+        ("delay" | "absdelay" | "idt" | "sdt" | "idtmod" | "white" | "rand" | "random" | "flat" | "gauss" | "mc" | "unif" | "aunif", _) => {
+            bad.push(format!("{name}()"));
+            return None;
+        }
+        _ => return None,
+    };
+    Some(r)
+}
+
+/// PSpice boolean `&` / `|` (single) -> `&&` / `||`.
+pub fn fix_booleans(s: &str, rules: &mut Vec<&'static str>) -> String {
+    let b: Vec<char> = s.chars().collect();
+    let mut out = String::with_capacity(s.len());
+    let mut changed = false;
+    for i in 0..b.len() {
+        let c = b[i];
+        if (c == '&' || c == '|') && (i == 0 || b[i - 1] != c) && (i + 1 >= b.len() || b[i + 1] != c) {
+            out.push(c);
+            out.push(c);
+            changed = true;
+        } else {
+            out.push(c);
+        }
+    }
+    if changed {
+        rules.push("&/|->&&/||");
+    }
+    out
+}
+
+// ---------------------------------------------------------------- evaluator
+
+/// Polynomial in s, ascending coefficients.
+#[derive(Clone, Debug, PartialEq)]
+pub struct Poly(pub Vec<f64>);
+
+impl Poly {
+    fn c(x: f64) -> Poly {
+        Poly(vec![x])
+    }
+    fn trim(mut self) -> Poly {
+        while self.0.len() > 1 && *self.0.last().unwrap() == 0.0 {
+            self.0.pop();
+        }
+        self
+    }
+    fn add(&self, o: &Poly) -> Poly {
+        let n = self.0.len().max(o.0.len());
+        Poly((0..n).map(|i| self.0.get(i).unwrap_or(&0.0) + o.0.get(i).unwrap_or(&0.0)).collect()).trim()
+    }
+    fn mul(&self, o: &Poly) -> Poly {
+        let mut v = vec![0.0; self.0.len() + o.0.len() - 1];
+        for (i, a) in self.0.iter().enumerate() {
+            for (j, b) in o.0.iter().enumerate() {
+                v[i + j] += a * b;
+            }
+        }
+        Poly(v).trim()
+    }
+    fn scale(&self, k: f64) -> Poly {
+        Poly(self.0.iter().map(|x| x * k).collect()).trim()
+    }
+    pub fn degree(&self) -> usize {
+        self.0.len() - 1
+    }
+    pub fn is_const(&self) -> bool {
+        self.0.len() == 1
+    }
+}
+
+/// num(s) / den(s).
+#[derive(Clone, Debug, PartialEq)]
+pub struct Rational {
+    pub num: Poly,
+    pub den: Poly,
+}
+
+impl Rational {
+    fn c(x: f64) -> Rational {
+        Rational { num: Poly::c(x), den: Poly::c(1.0) }
+    }
+    fn s() -> Rational {
+        Rational { num: Poly(vec![0.0, 1.0]), den: Poly::c(1.0) }
+    }
+    pub fn constant(&self) -> Option<f64> {
+        if self.num.is_const() && self.den.is_const() {
+            Some(self.num.0[0] / self.den.0[0])
+        } else {
+            None
+        }
+    }
+    fn add(&self, o: &Rational) -> Rational {
+        if self.den == o.den {
+            return Rational { num: self.num.add(&o.num), den: self.den.clone() };
+        }
+        Rational { num: self.num.mul(&o.den).add(&o.num.mul(&self.den)), den: self.den.mul(&o.den) }
+    }
+    fn neg(&self) -> Rational {
+        Rational { num: self.num.scale(-1.0), den: self.den.clone() }
+    }
+    fn mul(&self, o: &Rational) -> Rational {
+        Rational { num: self.num.mul(&o.num), den: self.den.mul(&o.den) }
+    }
+    fn div(&self, o: &Rational) -> Option<Rational> {
+        if o.num.0.iter().all(|x| *x == 0.0) {
+            return None;
+        }
+        Some(Rational { num: self.num.mul(&o.den), den: self.den.mul(&o.num) })
+    }
+}
+
+/// Evaluate an expression to a rational function of `s` (with `allow_s`) or a constant, using the
+/// numeric parameters in `env` (lower-case names). Errors name the offending token.
+pub fn eval_rational(src: &str, env: &HashMap<String, f64>, allow_s: bool) -> Result<Rational, String> {
+    let toks = lex(src)?;
+    let mut p = Parser { t: toks, i: 0, env, allow_s };
+    let r = p.expr()?;
+    if p.i < p.t.len() {
+        return Err(format!("unexpected `{}`", p.t[p.i].text()));
+    }
+    Ok(r)
+}
+
+/// Evaluate a constant expression.
+pub fn eval_const(src: &str, env: &HashMap<String, f64>) -> Result<f64, String> {
+    let r = eval_rational(src.trim().trim_matches(|c| c == '{' || c == '}' || c == '\''), env, false)?;
+    r.constant().ok_or_else(|| "not a constant".to_string())
+}
+
+#[derive(Clone, Debug, PartialEq)]
+enum Tok {
+    Num(f64),
+    Id(String),
+    Op(char),
+    Pow,
+    LP,
+    RP,
+    Comma,
+}
+
+impl Tok {
+    fn text(&self) -> String {
+        match self {
+            Tok::Num(x) => x.to_string(),
+            Tok::Id(s) => s.clone(),
+            Tok::Op(c) => c.to_string(),
+            Tok::Pow => "**".into(),
+            Tok::LP => "(".into(),
+            Tok::RP => ")".into(),
+            Tok::Comma => ",".into(),
+        }
+    }
+}
+
+fn lex(s: &str) -> Result<Vec<Tok>, String> {
+    let c: Vec<char> = s.chars().collect();
+    let mut v = Vec::new();
+    let mut i = 0;
+    while i < c.len() {
+        let ch = c[i];
+        if ch.is_whitespace() {
+            i += 1;
+            continue;
+        }
+        if ch.is_ascii_digit() || (ch == '.' && i + 1 < c.len() && c[i + 1].is_ascii_digit()) {
+            let st = i;
+            while i < c.len() && (c[i].is_ascii_alphanumeric() || c[i] == '.' || c[i] == 'µ' || ((c[i] == '+' || c[i] == '-') && (c[i - 1] == 'e' || c[i - 1] == 'E') && c[st..i].iter().all(|x| x.is_ascii_digit() || *x == '.' || *x == 'e' || *x == 'E'))) {
+                i += 1;
+            }
+            let t: String = c[st..i].iter().collect();
+            v.push(Tok::Num(crate::text::spice_num(&t).ok_or_else(|| format!("bad number `{t}`"))?));
+            continue;
+        }
+        if ch.is_ascii_alphabetic() || ch == '_' {
+            let st = i;
+            while i < c.len() && (c[i].is_ascii_alphanumeric() || c[i] == '_') {
+                i += 1;
+            }
+            v.push(Tok::Id(c[st..i].iter().collect::<String>().to_ascii_lowercase()));
+            continue;
+        }
+        match ch {
+            '*' if i + 1 < c.len() && c[i + 1] == '*' => {
+                v.push(Tok::Pow);
+                i += 2;
+                continue;
+            }
+            '^' => v.push(Tok::Pow),
+            '+' | '-' | '*' | '/' => v.push(Tok::Op(ch)),
+            '(' | '{' => v.push(Tok::LP),
+            ')' | '}' => v.push(Tok::RP),
+            ',' => v.push(Tok::Comma),
+            _ => return Err(format!("unsupported character `{ch}`")),
+        }
+        i += 1;
+    }
+    Ok(v)
+}
+
+struct Parser<'a> {
+    t: Vec<Tok>,
+    i: usize,
+    env: &'a HashMap<String, f64>,
+    allow_s: bool,
+}
+
+impl Parser<'_> {
+    fn peek(&self) -> Option<&Tok> {
+        self.t.get(self.i)
+    }
+    fn expr(&mut self) -> Result<Rational, String> {
+        let mut a = self.term()?;
+        while let Some(Tok::Op(c)) = self.peek().cloned() {
+            if c != '+' && c != '-' {
+                break;
+            }
+            self.i += 1;
+            let b = self.term()?;
+            a = if c == '+' { a.add(&b) } else { a.add(&b.neg()) };
+        }
+        Ok(a)
+    }
+    fn term(&mut self) -> Result<Rational, String> {
+        let mut a = self.unary()?;
+        while let Some(Tok::Op(c)) = self.peek().cloned() {
+            if c != '*' && c != '/' {
+                break;
+            }
+            self.i += 1;
+            let b = self.unary()?;
+            a = if c == '*' { a.mul(&b) } else { a.div(&b).ok_or("division by zero")? };
+        }
+        Ok(a)
+    }
+    fn unary(&mut self) -> Result<Rational, String> {
+        if let Some(Tok::Op('-')) = self.peek() {
+            self.i += 1;
+            return Ok(self.unary()?.neg());
+        }
+        if let Some(Tok::Op('+')) = self.peek() {
+            self.i += 1;
+            return self.unary();
+        }
+        self.power()
+    }
+    fn power(&mut self) -> Result<Rational, String> {
+        let base = self.primary()?;
+        if let Some(Tok::Pow) = self.peek() {
+            self.i += 1;
+            let e = self.unary()?;
+            let e = e.constant().ok_or("exponent depends on s")?;
+            if let Some(b) = base.constant() {
+                return Ok(Rational::c(b.powf(e)));
+            }
+            if e.fract() != 0.0 || e.abs() > 32.0 {
+                return Err(format!("s raised to the non-integer power {e}"));
+            }
+            let mut r = Rational::c(1.0);
+            for _ in 0..(e.abs() as i32) {
+                r = r.mul(&base);
+            }
+            if e < 0.0 {
+                r = Rational::c(1.0).div(&r).ok_or("division by zero")?;
+            }
+            return Ok(r);
+        }
+        Ok(base)
+    }
+    fn primary(&mut self) -> Result<Rational, String> {
+        let t = self.peek().cloned().ok_or("expression ends early")?;
+        self.i += 1;
+        match t {
+            Tok::Num(x) => Ok(Rational::c(x)),
+            Tok::LP => {
+                let r = self.expr()?;
+                match self.peek() {
+                    Some(Tok::RP) => {
+                        self.i += 1;
+                        Ok(r)
+                    }
+                    _ => Err("missing `)`".into()),
+                }
+            }
+            Tok::Id(name) => {
+                if let Some(Tok::LP) = self.peek() {
+                    self.i += 1;
+                    let mut args = vec![];
+                    loop {
+                        args.push(self.expr()?);
+                        match self.peek() {
+                            Some(Tok::Comma) => self.i += 1,
+                            Some(Tok::RP) => {
+                                self.i += 1;
+                                break;
+                            }
+                            _ => return Err(format!("bad arguments of {name}()")),
+                        }
+                    }
+                    let c: Option<Vec<f64>> = args.iter().map(|a| a.constant()).collect();
+                    let c = c.ok_or_else(|| format!("{name}() of s is not rational"))?;
+                    let v = match (name.as_str(), c.len()) {
+                        ("sqrt", 1) => c[0].sqrt(),
+                        ("exp", 1) => c[0].exp(),
+                        ("log" | "ln", 1) => c[0].ln(),
+                        ("log10", 1) => c[0].log10(),
+                        ("abs", 1) => c[0].abs(),
+                        ("pow" | "pwr", 2) => c[0].powf(c[1]),
+                        ("min", 2) => c[0].min(c[1]),
+                        ("max", 2) => c[0].max(c[1]),
+                        ("sin", 1) => c[0].sin(),
+                        ("cos", 1) => c[0].cos(),
+                        ("tan", 1) => c[0].tan(),
+                        ("atan", 1) => c[0].atan(),
+                        _ => return Err(format!("function {name}() is not supported here")),
+                    };
+                    return Ok(Rational::c(v));
+                }
+                if name == "s" && self.allow_s {
+                    return Ok(Rational::s());
+                }
+                if name == "pi" {
+                    return Ok(Rational::c(std::f64::consts::PI));
+                }
+                self.env.get(&name).map(|v| Rational::c(*v)).ok_or_else(|| format!("unknown parameter `{name}`"))
+            }
+            other => Err(format!("unexpected `{}`", other.text())),
+        }
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn rewrites_dialect_functions() {
+        let mut r = vec![];
+        let mut bad = vec![];
+        let s = rewrite_functions("IF(V(a)>1, LIMIT(x, 0, 5), 2)", &mut r, &mut bad);
+        assert_eq!(s, "((V(a)>1) ? (min(max(x, min(0, 5)), max(0, 5))) : (2))");
+        assert!(r.contains(&"if->ternary"));
+        let s = rewrite_functions("table(V(in), 0, 0, 1, 2)", &mut r, &mut bad);
+        assert_eq!(s, "pwl(V(in), 0, 0, 1, 2)");
+        rewrite_functions("delay(V(a), 1n)", &mut r, &mut bad);
+        assert_eq!(bad, vec!["delay()"]);
+        assert_eq!(fix_booleans("a & b | c && d", &mut r), "a && b || c && d");
+    }
+
+    #[test]
+    fn rational_laplace() {
+        let mut env = HashMap::new();
+        env.insert("wp".to_string(), 1e3);
+        let r = eval_rational("10/(1+s/wp)", &env, true).unwrap();
+        // 10 / ((wp + s)/wp) = 10 wp / (wp + s)
+        let k = r.den.0[0];
+        assert!((r.num.0[0] / k - 10.0).abs() < 1e-12);
+        assert!((r.den.0[1] / k - 1e-3).abs() < 1e-15);
+        let r = eval_rational("1/(s**2 + 2*s + 1)", &env, true).unwrap();
+        assert_eq!(r.den.degree(), 2);
+        assert!(eval_rational("exp(-s*1n)", &env, true).is_err());
+        assert_eq!(eval_const("{2*wp}", &env).unwrap(), 2e3);
+        assert!(eval_rational("q+1", &env, false).unwrap_err().contains("`q`"));
+    }
+}

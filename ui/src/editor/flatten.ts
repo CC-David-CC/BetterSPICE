@@ -8,6 +8,26 @@
 //  - a child port "VIN" and the parent's sheet pin "VIN" become the same label "S1:VIN".
 import type { BscDoc, BscPart, BscSheet, Pt } from '../engine/types';
 import { pkey, sheetPinAt, busMembers } from '../engine/types';
+import type { BscLabel } from '../engine/types';
+import { auxPinPoints, useDocSymbols } from './symbols/index';
+
+/** Labels that tie the extra package pins of custom symbols (several GND pins, exposed pad) to their device pin, for
+ *  engines that only read pins, wires and labels. Names are unique per part and device pin ("~aux:U3:2"). */
+export function auxLabels(d: BscDoc, prefix = '', off: Pt = [0, 0]): BscLabel[] {
+  const out: BscLabel[] = [];
+  useDocSymbols(d);
+  for (const p of d.parts) {
+    if (typeof (p as any).symbol !== 'string') continue;
+    for (const [q, k] of auxPinPoints(p as any)) {
+      const name = `~aux:${prefix}${p.id}:${k}`, m = p.pins[k];
+      if (!m) continue;
+      out.push({ name, at: [m[0] + off[0], m[1] + off[1]] }, { name, at: [q[0] + off[0], q[1] + off[1]] });
+    }
+  }
+  return out;
+}
+/** The document as the live engine should see it: aux pins of custom symbols joined by labels. */
+export function withAuxLabels(d: BscDoc): BscDoc { const l = auxLabels(d); return l.length ? { ...d, labels: [...d.labels, ...l] } : d; }
 
 export interface SheetRef { id: string; name: string }
 
@@ -59,6 +79,7 @@ export function flatten(root: BscDoc): FlatResult {
     const P = (q: Pt): Pt => [q[0] + off[0], q[1] + off[1]];
     for (const p of d.parts) out.parts.push({ ...p, id: prefix + p.id, pins: p.pins.map(P) } as BscPart);
     for (const w of d.wires) out.wires.push([w[0] + off[0], w[1] + off[1], w[2] + off[0], w[3] + off[1]]);
+    out.labels.push(...auxLabels(d, prefix, off));
     // rule 2: inside one sheet, labels, globals, power flags and ports share one namespace.
     //  - a local label named like a global / power net of the same sheet joins that global net
     //  - a local label named like a port of the same (child) sheet joins the port ("S1:X")

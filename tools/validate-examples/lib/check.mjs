@@ -67,6 +67,9 @@ function crossing([a, b], [c, d]) {
 }
 /** Segment passes through the open interior of a rect. */
 function segInRect([a, b], r) {
+  // body extents in docs/SYMBOLS.md include the stroke (e.g. opamp -2.1 with v+ at -2): ignore that sliver
+  const t = 0.2;
+  r = [r[0] + t, r[1] + t, r[2] - t, r[3] - t];
   if (r[2] - r[0] <= 0 || r[3] - r[1] <= 0) return false;
   if (a[1] === b[1]) { // horizontal
     if (!(a[1] > r[1] && a[1] < r[3])) return false;
@@ -100,7 +103,7 @@ export function checkCircuit(c) {
       continue;
     }
     if (p.pins.some(q => !Number.isInteger(q[0]) || !Number.isInteger(q[1]))) { E(`part ${p.id}: pin coordinates must be integers`); continue; }
-    if (p.variant !== undefined && !(d.variants || []).includes(p.variant)) E(`part ${p.id} (${p.type}): unknown variant "${p.variant}"; allowed ${(d.variants || []).join(', ') || 'none'}`);
+    if (p.variant !== undefined && !d.anyVariant && !(d.variants || []).includes(p.variant)) E(`part ${p.id} (${p.type}): unknown variant "${p.variant}"; allowed ${(d.variants || []).join(', ') || 'none'}`);
     for (const [k, v] of Object.entries(p.p || {})) {
       const spec = d.p[k];
       if (!spec) { W(`part ${p.id} (${p.type}): unknown parameter "${k}" is ignored by the engine`); continue; }
@@ -168,7 +171,10 @@ export function checkCircuit(c) {
     const touches = e.pins.length + e.wireEnds.length + e.labels.length;
     if (e.pins.length && touches < 2) {
       const x = e.pins[0];
-      E(`part ${x.id} pin ${x.name} at ${fmt(e.p)}: touches nothing (E_UNCONNECTED_PIN)`);
+      // unused outputs / optional pins of extended ICs (logic packages, muxes...) are fine left open, as in the engine
+      const xp = ids.get(x.id), xd = xp && DEVICES[xp.type];
+      if (xd && xd.ext && !xd.two) W(`part ${x.id} pin ${x.name} at ${fmt(e.p)}: left open (E_UNCONNECTED_PIN warning)`);
+      else E(`part ${x.id} pin ${x.name} at ${fmt(e.p)}: touches nothing (E_UNCONNECTED_PIN)`);
     }
     if (!e.pins.length && e.wireEnds.length === 1 && !e.labels.length) E(`wire ${e.wireEnds[0]}: end at ${fmt(e.p)} is dangling (no pin, wire or label there)`);
   }

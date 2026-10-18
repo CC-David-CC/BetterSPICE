@@ -1,0 +1,12 @@
+[package]
+name = "bs-models"
+version.workspace = true
+edition.workspace = true
+description = "Vendor SPICE model pipeline: tolerant parser, dialect converter to ngspice, direct mapping onto the exact-class engine devices, validation harness, behavioural fits, accurate-mode decks"
+
+[dependencies]
+serde.workspace = true
+serde_json.workspace = true
+bs-engine = { path = "../bs-engine" }
+bs-ngspice = { path = "../bs-ngspice" }
+bs-parts = { path = "../bs-parts" }

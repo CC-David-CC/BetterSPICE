@@ -103,7 +103,7 @@ export function runChecks(st: WizState, t: Template | undefined): Check[] {
     if (dup) out.push({ level: 'error', text: `package.pins: pin "${dup}" is used twice.`, step: 3 });
     const unassigned = st.pkg.pins.filter(p => !p.function);
     if (unassigned.length) out.push({ level: 'warn', text: `Package pin ${unassigned.map(p => p.number).join(', ')} unassigned: fill it in on step 4.`, step: 3 });
-    const missing = t.pins.filter(fn => !['en'].includes(fn) && !st.pkg.pins.some(p => p.function === fn));
+    const missing = (t.pins ?? []).filter(fn => !['en'].includes(fn) && !st.pkg.pins.some(p => p.function === fn));
     if (missing.length) out.push({ level: 'error', text: `No package pin is mapped to ${missing.join(', ')}.`, step: 3 });
   } else out.push({ level: 'warn', text: 'No package pins yet: add them on step 4.', step: 3 });
   return out;

@@ -29,7 +29,7 @@ export const FIELDS: Record<AnalysisKind, Field[]> = {
     { key: 'fStart', label: 'Start frequency', unit: 'Hz', def: '1', help: 'Lowest frequency in the sweep.' },
     { key: 'fStop', label: 'Stop frequency', unit: 'Hz', def: '1Meg', help: 'Highest frequency in the sweep.' },
     { key: 'ppd', label: 'Points per decade', def: '50', help: 'How many frequencies are computed per factor of ten. More points give smoother curves.' },
-    { key: 'out', label: 'Output node', def: 'V(out)', help: 'The node or probe whose response is plotted.' },
+    { key: 'out', label: 'Output node', def: '', help: 'Net name to plot, e.g. VOUT or V(VOUT). Empty plots every named net.' },
   ],
   dc: [
     { key: 'source', label: 'Swept source', def: 'V1', help: 'The voltage or current source whose value is stepped.' },
