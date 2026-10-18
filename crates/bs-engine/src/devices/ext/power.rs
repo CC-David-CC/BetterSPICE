@@ -293,8 +293,10 @@ fn buck_core(p: &BuckP, en: f64, vr: f64, v: &[f64]) -> (f64, f64) {
     let e = vr - vfb;
     let w = 1e-4 * p.ilim;
     let ic = smin(smax(p.kp * e + c, 0.0, w), p.ilim, w);
-    let comp = sigmoid((p.dmax * vin - vsw) / 0.05);
-    let i = en * ic * comp;
+    // compliance: V(SW) cannot exceed dmax V(IN): the headroom acts as a 10 S source
+    // impedance (the old sigmoid let a lightly loaded output in dropout rise above VIN)
+    let head = 10.0 * (p.dmax * vin - vsw);
+    let i = en * smax(smin(ic, head, w), 0.0, w);
     (i, (vsw / vin.max(0.1)).clamp(0.0, 1.0))
 }
 
@@ -305,7 +307,13 @@ fn buck_i(p: &BuckP, en: f64, vr: f64, v: &[f64], i: &mut [f64]) {
     i[1] = -isrc + 1e-9 * vsw;
     i[0] = isrc * vsw.max(0.0) / vin + isrc * isrc * p.ron / vin;
     i[2] = -(i[0] + i[1]);
-    i[3] = 0.0;
+    // anti-windup: the integrator state (amps) is held within -0.1 .. 1.1 ilim by 10 S beyond
+    // a hyperbolic knee; in dropout (Vout setpoint above dmax VIN) or with no load it used to
+    // wind up against the 1 nS leak to ~1e8 and the op did not converge
+    let c = v[3];
+    let w = 1e-3 * p.ilim;
+    let knee = |x: f64| 0.5 * (x + (x * x + w * w).sqrt());
+    i[3] = 10.0 * (knee(c - 1.1 * p.ilim) - knee(-0.1 * p.ilim - c));
     i[4] = 0.0;
 }
 
@@ -313,7 +321,7 @@ pub struct BuckIc {
     id: String,
     nets: Vec<usize>,
     pv: BuckP,
-    fd: FdBlock,
+    fd: FdLim,
     dnode: usize,
     st: usize,
     h: [usize; 3],
@@ -340,7 +348,7 @@ impl BuckIc {
             id: p.id.clone(),
             nets: p.nets.clone(),
             pv: BuckP { ron: p.num("ron_hs", 0.1), dmax: p.num("dmax", 0.95), kp: 2.0, ilim: p.num("ilim", 3.0) },
-            fd: FdBlock::default(),
+            fd: FdLim::default(),
             dnode: 0,
             st: 0,
             h: [0; 3],
@@ -372,7 +380,9 @@ impl Device for BuckIc {
     fn setup(&mut self, s: &mut Setup) {
         self.dnode = s.internal("duty");
         let n = &self.nets;
-        self.fd = FdBlock::new(s, &[n[0], n[1], n[2], self.dnode, n[3]]);
+        // SW and the integrator state are step-limited: the switch current is flat at 0 and at
+        // ilim, and Newton otherwise jumps the output by kV from either clamp (board op failures)
+        self.fd = FdLim::new(s, &[n[0], n[1], n[2], self.dnode, n[3]], &[(1, 2), (3, 2)], 1.0);
         self.st = s.state_charge();
         self.h = [s.entry(self.dnode, self.dnode), s.entry(self.dnode, n[3]), s.entry(self.dnode, n[2])];
         if let Some((pg, g)) = self.pg.as_mut() {

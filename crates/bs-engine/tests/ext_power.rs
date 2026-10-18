@@ -218,3 +218,25 @@ fn ldo_en5_unloaded_output_board_topology() {
         assert!((v(&op, "out") - want).abs() < 5e-3, "EN via {en_pull}: {}", v(&op, "out"));
     }
 }
+
+/// Board regression (HSLink Pro S3/U10): the FB divider asks for more than dmax VIN (the
+/// target-voltage DAC is unpowered at the op), so the buck sits in dropout. The duty
+/// integrator used to wind up against its 1 nS leak and the op did not converge.
+#[test]
+fn buckic_dropout_op_converges() {
+    let op = op_v(
+        &[
+            ("V1", "vdc", &["in", "0"], r#"{"v":5}"#),
+            ("U1", "buckic", &["in", "sw", "0", "fb", "in", "bst"], "{}"),
+            ("L1", "ind", &["sw", "out"], r#"{"l":2.2e-6}"#),
+            ("C1", "cap", &["out", "0"], r#"{"c":44e-6}"#),
+            ("R4", "res", &["out", "fb"], r#"{"r":1e5}"#),
+            ("R6", "res", &["fb", "0"], r#"{"r":15.8e3}"#),
+            ("R5", "res", &["fb", "0"], r#"{"r":1e5}"#),
+            ("RL", "res", &["out", "0"], r#"{"r":1e5}"#),
+        ],
+        &[("U1", "async")],
+    );
+    let vo = v(&op, "out");
+    assert!(vo > 0.9 * 4.75 && vo < 5.0, "{vo}");
+}
