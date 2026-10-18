@@ -6,7 +6,7 @@
     "analyses": 43,
     "analyses_pass": 43,
     "worst": "op 25.6883 nV, tran 11.499 %, ac 4.7e-3 dB, dc 2.0914 uV",
-    "date": "2026-10-18 11:24 UTC"
+    "date": "2026-10-18 11:27 UTC"
   },
   {
     "device": "diode",
@@ -15,7 +15,7 @@
     "analyses": 38,
     "analyses_pass": 38,
     "worst": "op 346.7449 pV, tran 0.062 %, ac 9.4e-6 dB, dc 79.7976 uV",
-    "date": "2026-10-18 11:24 UTC"
+    "date": "2026-10-18 11:27 UTC"
   },
   {
     "device": "idc",
@@ -24,7 +24,7 @@
     "analyses": 18,
     "analyses_pass": 18,
     "worst": "op 3.8041 pV, tran 0.000 %, ac 3.6e-7 dB, dc 7.2150 uV",
-    "date": "2026-10-18 11:24 UTC"
+    "date": "2026-10-18 11:27 UTC"
   },
   {
     "device": "ind",
@@ -33,7 +33,7 @@
     "analyses": 6,
     "analyses_pass": 6,
     "worst": "tran 0.032 %, ac 5.6e-9 dB",
-    "date": "2026-10-18 11:24 UTC"
+    "date": "2026-10-18 11:27 UTC"
   },
   {
     "device": "isin",
@@ -42,7 +42,7 @@
     "analyses": 3,
     "analyses_pass": 3,
     "worst": "tran 0.000 %, ac 4.9e-12 dB",
-    "date": "2026-10-18 11:24 UTC"
+    "date": "2026-10-18 11:27 UTC"
   },
   {
     "device": "led",
@@ -51,7 +51,7 @@
     "analyses": 3,
     "analyses_pass": 3,
     "worst": "op 8.882e-16 V, tran 0.000 %, dc 361.4084 nV",
-    "date": "2026-10-18 11:24 UTC"
+    "date": "2026-10-18 11:27 UTC"
   },
   {
     "device": "njf",
@@ -60,7 +60,7 @@
     "analyses": 3,
     "analyses_pass": 3,
     "worst": "op 1.7764 fV, tran 0.000 %, ac 5.3e-15 dB",
-    "date": "2026-10-18 11:24 UTC"
+    "date": "2026-10-18 11:27 UTC"
   },
   {
     "device": "nmos",
@@ -69,7 +69,7 @@
     "analyses": 120,
     "analyses_pass": 120,
     "worst": "op 34.4834 nV, tran 11.499 %, ac 3.2e-3 dB, dc 9.0555 uV",
-    "date": "2026-10-18 11:24 UTC"
+    "date": "2026-10-18 11:27 UTC"
   },
   {
     "device": "npn",
@@ -78,7 +78,7 @@
     "analyses": 45,
     "analyses_pass": 45,
     "worst": "op 66.4526 pV, tran 0.065 %, ac 5.7e-3 dB, dc 7.2150 uV",
-    "date": "2026-10-18 11:24 UTC"
+    "date": "2026-10-18 11:27 UTC"
   },
   {
     "device": "pjf",
@@ -87,7 +87,7 @@
     "analyses": 3,
     "analyses_pass": 3,
     "worst": "op 1.7764 fV, tran 0.000 %, ac 5.3e-15 dB",
-    "date": "2026-10-18 11:24 UTC"
+    "date": "2026-10-18 11:27 UTC"
   },
   {
     "device": "pmos",
@@ -96,7 +96,7 @@
     "analyses": 21,
     "analyses_pass": 21,
     "worst": "op 25.6883 nV, tran 11.499 %, ac 1.6e-5 dB, dc 3.5499 uV",
-    "date": "2026-10-18 11:24 UTC"
+    "date": "2026-10-18 11:27 UTC"
   },
   {
     "device": "pnp",
@@ -105,7 +105,7 @@
     "analyses": 20,
     "analyses_pass": 20,
     "worst": "op 66.4526 pV, tran 0.029 %, ac 5.7e-3 dB, dc 7.2150 uV",
-    "date": "2026-10-18 11:24 UTC"
+    "date": "2026-10-18 11:27 UTC"
   },
   {
     "device": "pot",
@@ -114,7 +114,7 @@
     "analyses": 3,
     "analyses_pass": 3,
     "worst": "op 8.882e-16 V, tran 0.000 %, dc 361.4084 nV",
-    "date": "2026-10-18 11:24 UTC"
+    "date": "2026-10-18 11:27 UTC"
   },
   {
     "device": "res",
@@ -123,7 +123,7 @@
     "analyses": 229,
     "analyses_pass": 229,
     "worst": "op 34.4834 nV, tran 1.080 %, ac 5.7e-3 dB, dc 79.7976 uV",
-    "date": "2026-10-18 11:24 UTC"
+    "date": "2026-10-18 11:27 UTC"
   },
   {
     "device": "switch",
@@ -132,7 +132,7 @@
     "analyses": 2,
     "analyses_pass": 2,
     "worst": "op 103.0287 fV, dc 103.0287 fV",
-    "date": "2026-10-18 11:24 UTC"
+    "date": "2026-10-18 11:27 UTC"
   },
   {
     "device": "vccs",
@@ -141,7 +141,7 @@
     "analyses": 3,
     "analyses_pass": 3,
     "worst": "tran 0.000 %, ac 4.5e-12 dB",
-    "date": "2026-10-18 11:24 UTC"
+    "date": "2026-10-18 11:27 UTC"
   },
   {
     "device": "vcvs",
@@ -150,7 +150,7 @@
     "analyses": 3,
     "analyses_pass": 3,
     "worst": "tran 0.000 %, ac 4.5e-12 dB",
-    "date": "2026-10-18 11:24 UTC"
+    "date": "2026-10-18 11:27 UTC"
   },
   {
     "device": "vdc",
@@ -159,7 +159,7 @@
     "analyses": 226,
     "analyses_pass": 226,
     "worst": "op 34.4834 nV, tran 11.499 %, ac 5.7e-3 dB, dc 79.7976 uV",
-    "date": "2026-10-18 11:24 UTC"
+    "date": "2026-10-18 11:27 UTC"
   },
   {
     "device": "vpulse",
@@ -168,7 +168,7 @@
     "analyses": 38,
     "analyses_pass": 38,
     "worst": "op 57.6303 pV, tran 11.499 %, ac 1.4e-11 dB, dc 1.4135 uV",
-    "date": "2026-10-18 11:24 UTC"
+    "date": "2026-10-18 11:27 UTC"
   },
   {
     "device": "vpwl",
@@ -177,7 +177,7 @@
     "analyses": 1,
     "analyses_pass": 1,
     "worst": "tran 0.000 %",
-    "date": "2026-10-18 11:24 UTC"
+    "date": "2026-10-18 11:27 UTC"
   },
   {
     "device": "vsin",
@@ -186,7 +186,7 @@
     "analyses": 36,
     "analyses_pass": 36,
     "worst": "op 18.0505 pV, tran 0.023 %, ac 4.7e-3 dB",
-    "date": "2026-10-18 11:24 UTC"
+    "date": "2026-10-18 11:27 UTC"
   },
   {
     "device": "xfmr",
@@ -195,7 +195,7 @@
     "analyses": 2,
     "analyses_pass": 2,
     "worst": "tran 0.000 %, ac 9.8e-8 dB",
-    "date": "2026-10-18 11:24 UTC"
+    "date": "2026-10-18 11:27 UTC"
   },
   {
     "device": "audioamp",
@@ -204,7 +204,7 @@
     "analyses": 1,
     "analyses_pass": 1,
     "worst": "approximate ±2.5 %",
-    "date": "2026-10-18 11:24 UTC",
+    "date": "2026-10-18 11:27 UTC",
     "approx_pct": 2.50575586159667,
     "approx_note": "1 / 1 fixtures measured; references: closed form: 20 log10(20) dB"
   },
@@ -215,7 +215,7 @@
     "analyses": 1,
     "analyses_pass": 1,
     "worst": "approximate ±8.8 %",
-    "date": "2026-10-18 11:24 UTC",
+    "date": "2026-10-18 11:27 UTC",
     "approx_pct": 8.761918385041637,
     "approx_note": "1 / 1 fixtures measured; references: transistor-level circuit (exact-class parts), run in ngspice"
   },
@@ -226,7 +226,7 @@
     "analyses": 1,
     "analyses_pass": 1,
     "worst": "approximate ±0.00 %",
-    "date": "2026-10-18 11:24 UTC",
+    "date": "2026-10-18 11:27 UTC",
     "approx_pct": 0.00009999997203635758,
     "approx_note": "1 / 1 fixtures measured; references: closed form: the + output is shorted to - : 1 A flows ac1 -> + (one forward diode, vf = 1.0 V at 1 A)"
   },
@@ -237,7 +237,7 @@
     "analyses": 1,
     "analyses_pass": 1,
     "worst": "approximate ±100 %",
-    "date": "2026-10-18 11:24 UTC",
+    "date": "2026-10-18 11:27 UTC",
     "approx_pct": 99.9999999999082,
     "approx_note": "1 / 1 fixtures measured; references: transistor-level circuit (exact-class parts), run in ngspice"
   },
@@ -248,7 +248,7 @@
     "analyses": 1,
     "analyses_pass": 1,
     "worst": "approximate ±0.08 %",
-    "date": "2026-10-18 11:24 UTC",
+    "date": "2026-10-18 11:27 UTC",
     "approx_pct": 0.083246132032333,
     "approx_note": "1 / 1 fixtures measured; references: closed form: Ichg = k_prog / R_PROG = 1200 V / 1200 Ohm, flowing into the battery's + pin (pin currents are into the part: I(VB) = +1 A)"
   },
@@ -259,7 +259,7 @@
     "analyses": 1,
     "analyses_pass": 1,
     "worst": "approximate ±85 %",
-    "date": "2026-10-18 11:24 UTC",
+    "date": "2026-10-18 11:27 UTC",
     "approx_pct": 85.03382304406152,
     "approx_note": "1 / 1 fixtures measured; references: vendor model LM393 (uncategorized/Bordodynovs Electronics Lib/sub/Occomp.lib), run in ngspice"
   },
@@ -270,7 +270,7 @@
     "analyses": 1,
     "analyses_pass": 1,
     "worst": "approximate ±14 %",
-    "date": "2026-10-18 11:24 UTC",
+    "date": "2026-10-18 11:27 UTC",
     "approx_pct": 14.276441475939576,
     "approx_note": "1 / 1 fixtures measured; references: closed form: datasheet / model parameter vce_sat = 0.9 V at 200 mA (load 55.5 Ohm from 12 V: (12 - 0.9) / 55.5 = 200 mA)"
   },
@@ -281,7 +281,7 @@
     "analyses": 1,
     "analyses_pass": 1,
     "worst": "approximate ±0.00 %",
-    "date": "2026-10-18 11:24 UTC",
+    "date": "2026-10-18 11:27 UTC",
     "approx_pct": 6.938893903907228e-14,
     "approx_note": "1 / 1 fixtures measured; references: closed form: steady state at rated voltage draws i_noload (derived ke, b reproduce it exactly)"
   },
@@ -292,7 +292,7 @@
     "analyses": 1,
     "analyses_pass": 1,
     "worst": "approximate ±0.02 %",
-    "date": "2026-10-18 11:24 UTC",
+    "date": "2026-10-18 11:27 UTC",
     "approx_pct": 0.015032011852534312,
     "approx_note": "1 / 1 fixtures measured; references: closed form: 100 taps = 99 segments (X9C103 datasheet): wiper at code / (steps - 1) of the track, 5 V x 50 / 99"
   },
@@ -303,7 +303,7 @@
     "analyses": 1,
     "analyses_pass": 1,
     "worst": "approximate ±3.3 %",
-    "date": "2026-10-18 11:24 UTC",
+    "date": "2026-10-18 11:27 UTC",
     "approx_pct": 3.2613564714283942,
     "approx_note": "1 / 1 fixtures measured; references: closed form: t = -tau ln(1 - i2t / (i^2 tau)), tau = i2t / itrip^2, i = 50 V / 10.1 Ohm (cold r 0.1 Ohm)"
   },
@@ -314,7 +314,7 @@
     "analyses": 1,
     "analyses_pass": 1,
     "worst": "approximate ±6.3 %",
-    "date": "2026-10-18 11:24 UTC",
+    "date": "2026-10-18 11:27 UTC",
     "approx_pct": 6.314104377357062,
     "approx_note": "1 / 1 fixtures measured; references: closed form: output crosses VDD / 2 tpd after the input edge (edge time not included)"
   },
@@ -325,7 +325,7 @@
     "analyses": 1,
     "analyses_pass": 1,
     "worst": "approximate ±0.01 %",
-    "date": "2026-10-18 11:24 UTC",
+    "date": "2026-10-18 11:27 UTC",
     "approx_pct": 0.01415266738262601,
     "approx_note": "1 / 1 fixtures measured; references: closed form: out = ref + (1 + 2 rf / Rg) (V+ - V-) = 101 x 10 mV"
   },
@@ -336,7 +336,7 @@
     "analyses": 1,
     "analyses_pass": 1,
     "worst": "approximate ±0.00 %",
-    "date": "2026-10-18 11:24 UTC",
+    "date": "2026-10-18 11:27 UTC",
     "approx_pct": 0.00011135022528030447,
     "approx_note": "1 / 1 fixtures measured; references: closed form: steady current P / V at rated voltage"
   },
@@ -347,7 +347,7 @@
     "analyses": 1,
     "analyses_pass": 1,
     "worst": "approximate ±0.76 %",
-    "date": "2026-10-18 11:24 UTC",
+    "date": "2026-10-18 11:27 UTC",
     "approx_pct": 0.7630631288207503,
     "approx_note": "1 / 1 fixtures measured; references: vendor model LM317 (uncategorized/Bordodynovs Electronics Lib/sub/regulators.lib), run in ngspice"
   },
@@ -358,7 +358,7 @@
     "analyses": 1,
     "analyses_pass": 1,
     "worst": "approximate ±0.00 %",
-    "date": "2026-10-18 11:24 UTC",
+    "date": "2026-10-18 11:27 UTC",
     "approx_pct": 5.172973160938454e-10,
     "approx_note": "1 / 1 fixtures measured; references: closed form: vf_r at if_test (is fitted to it)"
   },
@@ -369,7 +369,7 @@
     "analyses": 1,
     "analyses_pass": 1,
     "worst": "approximate ±0.00 %",
-    "date": "2026-10-18 11:24 UTC",
+    "date": "2026-10-18 11:27 UTC",
     "approx_pct": 1.566762749764357e-6,
     "approx_note": "1 / 1 fixtures measured; references: closed form: V = v1ma + r_bulk x 1 mA"
   },
@@ -380,7 +380,7 @@
     "analyses": 1,
     "analyses_pass": 1,
     "worst": "approximate ±0.01 %",
-    "date": "2026-10-18 11:24 UTC",
+    "date": "2026-10-18 11:27 UTC",
     "approx_pct": 0.010101218939961853,
     "approx_note": "1 / 1 fixtures measured; references: closed form: W = (X1 - X2)(Y1 - Y2) / 10 + Z"
   },
@@ -391,7 +391,7 @@
     "analyses": 1,
     "analyses_pass": 1,
     "worst": "approximate ±0.03 %",
-    "date": "2026-10-18 11:24 UTC",
+    "date": "2026-10-18 11:27 UTC",
     "approx_pct": 0.027041025811886343,
     "approx_note": "1 / 1 fixtures measured; references: closed form: R(T) = r25 exp(B (1/T - 1/T25)) = 3588.18 Ohm; V = 1 V R / (R + 10 k)"
   },
@@ -402,7 +402,7 @@
     "analyses": 3,
     "analyses_pass": 3,
     "worst": "approximate ±22 %",
-    "date": "2026-10-18 11:24 UTC",
+    "date": "2026-10-18 11:27 UTC",
     "approx_pct": 21.658057357956263,
     "approx_note": "3 / 3 fixtures measured; references: vendor model LM358/NS (Operational Amplifier/Lm358.mod), run in ngspice; vendor model LM358/NS (Operational Amplifier/Lm358.mod), run in ngspice; vendor model TL072 (Operational Amplifier/Tl072.mod), run in ngspice"
   },
@@ -413,7 +413,7 @@
     "analyses": 1,
     "analyses_pass": 1,
     "worst": "approximate ±0.33 %",
-    "date": "2026-10-18 11:24 UTC",
+    "date": "2026-10-18 11:27 UTC",
     "approx_pct": 0.3313004264453301,
     "approx_note": "1 / 1 fixtures measured; references: closed form: LED drop vf at if_test; collector current ctr x if (IF = (5 - 1.2) / 380 = 10 mA)"
   },
@@ -424,7 +424,7 @@
     "analyses": 1,
     "analyses_pass": 1,
     "worst": "approximate ±78 %",
-    "date": "2026-10-18 11:24 UTC",
+    "date": "2026-10-18 11:27 UTC",
     "approx_pct": 77.6066481184152,
     "approx_note": "1 / 1 fixtures measured; references: closed form: Iout = Iabc tanh(dV / 2VT) into 1 k (VT at 27 °C)"
   },
@@ -435,7 +435,7 @@
     "analyses": 1,
     "analyses_pass": 1,
     "worst": "approximate ±0.00 %",
-    "date": "2026-10-18 11:24 UTC",
+    "date": "2026-10-18 11:27 UTC",
     "approx_pct": 0.0001999200319842567,
     "approx_note": "1 / 1 fixtures measured; references: closed form: light current s_lux x lux plus dark current, flowing cathode -> anode (out of V1's + pin: negative)"
   },
@@ -446,7 +446,7 @@
     "analyses": 1,
     "analyses_pass": 1,
     "worst": "approximate ±0.42 %",
-    "date": "2026-10-18 11:24 UTC",
+    "date": "2026-10-18 11:27 UTC",
     "approx_pct": 0.415659642124148,
     "approx_note": "1 / 1 fixtures measured; references: closed form: design targets: Vout = 2.5 V x (1 + 86.4 k / 10 k), fsw"
   },
@@ -457,7 +457,7 @@
     "analyses": 1,
     "analyses_pass": 1,
     "worst": "approximate ±7.9 %",
-    "date": "2026-10-18 11:24 UTC",
+    "date": "2026-10-18 11:27 UTC",
     "approx_pct": 7.9265914226911764,
     "approx_note": "1 / 1 fixtures measured; references: closed form: f0 = 1 / (2 pi sqrt(Lr Cr)); first-harmonic load amplitude 2 Vbus / pi"
   },
@@ -468,7 +468,7 @@
     "analyses": 1,
     "analyses_pass": 1,
     "worst": "approximate ±7.1 %",
-    "date": "2026-10-18 11:24 UTC",
+    "date": "2026-10-18 11:27 UTC",
     "approx_pct": 7.129515823412573,
     "approx_note": "1 / 1 fixtures measured; references: closed form: the example's design: COMP held at 1.5 V gives a 5 us on-time"
   },
@@ -479,7 +479,7 @@
     "analyses": 3,
     "analyses_pass": 3,
     "worst": "approximate ±0.04 %",
-    "date": "2026-10-18 11:24 UTC",
+    "date": "2026-10-18 11:27 UTC",
     "approx_pct": 0.035933315209824034,
     "approx_note": "3 / 3 fixtures measured; references: closed form: FB at 0 V: the error amplifier saturates and the duty clamps at dmax; frequency fsw; closed form: design targets: Vout = 0.8 V x (1 + 52.5 k / 10 k), fsw; closed form: design targets: Vout = 0.7 V x (1 + 37.4 k / 10 k), fsw"
   },
@@ -490,7 +490,7 @@
     "analyses": 1,
     "analyses_pass": 1,
     "worst": "approximate ±98 %",
-    "date": "2026-10-18 11:24 UTC",
+    "date": "2026-10-18 11:27 UTC",
     "approx_pct": 98.48476090321232,
     "approx_note": "1 / 1 fixtures measured; references: transistor-level circuit (exact-class parts), run in ngspice"
   },
@@ -501,7 +501,7 @@
     "analyses": 1,
     "analyses_pass": 1,
     "worst": "approximate ±1.3 %",
-    "date": "2026-10-18 11:24 UTC",
+    "date": "2026-10-18 11:27 UTC",
     "approx_pct": 1.3234193360077007,
     "approx_note": "1 / 1 fixtures measured; references: vendor model LM7805 (uncategorized/Bordodynovs Electronics Lib/sub/LM78xx.txt), run in ngspice"
   },
@@ -512,7 +512,7 @@
     "analyses": 1,
     "analyses_pass": 1,
     "worst": "approximate ±0.01 %",
-    "date": "2026-10-18 11:24 UTC",
+    "date": "2026-10-18 11:27 UTC",
     "approx_pct": 0.009617090130960357,
     "approx_note": "1 / 1 fixtures measured; references: closed form: i = V/R (1 - exp(-t R/L)); pick at i = vpick/R (t = 0.9902 ms), NO closes 0.95 t_op later (EXT_MODELS rate rule)"
   },
@@ -523,7 +523,7 @@
     "analyses": 1,
     "analyses_pass": 1,
     "worst": "approximate ±0.01 %",
-    "date": "2026-10-18 11:24 UTC",
+    "date": "2026-10-18 11:27 UTC",
     "approx_pct": 0.012851723216119026,
     "approx_note": "1 / 1 fixtures measured; references: closed form: R = r0 (1 + A T + B T^2) = 138.5055 Ohm (IEC 60751: 138.5055 Ohm)"
   },
@@ -534,7 +534,7 @@
     "analyses": 1,
     "analyses_pass": 1,
     "worst": "approximate ±0.03 %",
-    "date": "2026-10-18 11:24 UTC",
+    "date": "2026-10-18 11:27 UTC",
     "approx_pct": 0.033714309236580295,
     "approx_note": "1 / 1 fixtures measured; references: closed form: datasheet Voc and Isc the single-diode model is fitted to (rsh 1 kOhm takes 0.6 mA at Voc)"
   },
@@ -545,7 +545,7 @@
     "analyses": 1,
     "analyses_pass": 1,
     "worst": "approximate ±0.00 %",
-    "date": "2026-10-18 11:24 UTC",
+    "date": "2026-10-18 11:27 UTC",
     "approx_pct": 0.0006775863558144761,
     "approx_note": "1 / 1 fixtures measured; references: closed form: VIN crosses vth 4.2 V at 1 ms + 0.84 us, OUT releases `delay` = 2 ms later"
   },
@@ -556,7 +556,7 @@
     "analyses": 1,
     "analyses_pass": 1,
     "worst": "approximate ±0.00 %",
-    "date": "2026-10-18 11:24 UTC",
+    "date": "2026-10-18 11:27 UTC",
     "approx_pct": 0.00039198463528829095,
     "approx_note": "1 / 1 fixtures measured; references: closed form: NIST ITS-90 type K: E(100 °C) - E(25 °C) = 4.096 - 1.000 mV, 10 Ohm loop into 1 MOhm"
   },
@@ -567,7 +567,7 @@
     "analyses": 1,
     "analyses_pass": 1,
     "worst": "approximate ±1.2 %",
-    "date": "2026-10-18 11:24 UTC",
+    "date": "2026-10-18 11:27 UTC",
     "approx_pct": 1.1946495064209997,
     "approx_note": "1 / 1 fixtures measured; references: closed form: f = 1 / (ln2 (RA + 2 RB) C), duty = (RA + RB) / (RA + 2 RB)"
   },
@@ -578,7 +578,7 @@
     "analyses": 1,
     "analyses_pass": 1,
     "worst": "approximate ±1.2 %",
-    "date": "2026-10-18 11:24 UTC",
+    "date": "2026-10-18 11:27 UTC",
     "approx_pct": 1.1946495064209997,
     "approx_note": "1 / 1 fixtures measured; references: closed form: f = 1 / (ln2 (RA + 2 RB) C)"
   },
@@ -589,7 +589,7 @@
     "analyses": 2,
     "analyses_pass": 1,
     "worst": "approximate ±0.00 %",
-    "date": "2026-10-18 11:24 UTC",
+    "date": "2026-10-18 11:27 UTC",
     "approx_pct": 0.0,
     "approx_note": "1 / 2 fixtures measured; references: closed form: Vout = v * RL / (RL + rout)"
   },
@@ -600,7 +600,7 @@
     "analyses": 1,
     "analyses_pass": 1,
     "worst": "approximate ±0.00 %",
-    "date": "2026-10-18 11:24 UTC",
+    "date": "2026-10-18 11:27 UTC",
     "approx_pct": 0.0002944881816216667,
     "approx_note": "1 / 1 fixtures measured; references: closed form: fs = freq / (1 + cm / (2 (c0 + cl)))"
   }
