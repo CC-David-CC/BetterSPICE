@@ -1,1 +1,3 @@
-fn main() { println!("bspice (scaffold)"); }
+fn main() {
+    println!("bspice (scaffold)");
+}
