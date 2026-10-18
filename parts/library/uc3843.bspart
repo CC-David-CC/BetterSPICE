@@ -1,0 +1,88 @@
+{
+  "bspart": "1.0",
+  "kind": "controller.pwm",
+  "identity": {
+    "mpn": "UC3843",
+    "manufacturer": "Texas Instruments",
+    "family": "UC384x",
+    "variant": "cmode",
+    "description": "Current-mode PWM controller, 8.4 V / 7.6 V UVLO, up to 100 % duty",
+    "aliases": ["UC3843BN", "UC3843AN", "UC2843"]
+  },
+  "package": {
+    "name": "PDIP-8",
+    "mounting": "tht",
+    "pins": [
+      {
+        "number": "1",
+        "name": "COMP",
+        "function": "comp"
+      },
+      {
+        "number": "2",
+        "name": "VFB",
+        "function": "fb"
+      },
+      {
+        "number": "3",
+        "name": "ISENSE",
+        "function": "cs"
+      },
+      {
+        "number": "4",
+        "name": "RT/CT",
+        "function": "rt"
+      },
+      {
+        "number": "5",
+        "name": "GND",
+        "function": "gnd"
+      },
+      {
+        "number": "6",
+        "name": "OUTPUT",
+        "function": "gate"
+      },
+      {
+        "number": "7",
+        "name": "VCC",
+        "function": "vin"
+      },
+      {
+        "number": "8",
+        "name": "VREF",
+        "function": "other"
+      }
+    ],
+    "fields": {
+      "pin_count": { "typ": 8, "unit": "" }
+    }
+  },
+  "electrical": {
+    "vref": { "min": 2.45, "typ": 2.5, "max": 2.55, "unit": "V", "note": "error-amp reference at VFB" },
+    "fsw": { "typ": 100000.0, "unit": "Hz", "unverified": true, "note": "set by RT/CT; f ≈ 1.72 / (RT·CT)" },
+    "dmax": { "min": 0.94, "typ": 0.96, "unit": "", "unverified": true },
+    "ea_gain": { "min": 65, "typ": 90, "unit": "dB" },
+    "ea_gbw": { "min": 700000.0, "typ": 1000000.0, "unit": "Hz" },
+    "cs_limit": { "min": 0.9, "typ": 1.0, "max": 1.1, "unit": "V" },
+    "cs_gain": { "min": 2.85, "typ": 3.0, "max": 3.15, "unit": "V/V" },
+    "uvlo_on": { "min": 7.8, "typ": 8.4, "max": 9.0, "unit": "V" },
+    "uvlo_off": { "min": 7.0, "typ": 7.6, "max": 8.2, "unit": "V" },
+    "gate_source": { "typ": 1.0, "unit": "A", "note": "±1 A peak totem-pole output" },
+    "gate_sink": { "typ": 1.0, "unit": "A" },
+    "vin": { "max": 30, "unit": "V" },
+    "iq": { "typ": 0.011, "max": 0.017, "unit": "A" },
+    "blanking": { "typ": 0, "unit": "s", "unverified": true, "note": "no internal LEB; add an RC filter on ISENSE" }
+  },
+  "thermal": {
+    "tj_max": { "max": 150, "unit": "C" }
+  },
+  "provenance": {
+    "author": "BetterSPICE AG5 (from published datasheet values)",
+    "created": "2026-10-18T06:00:00Z",
+    "tool": "parts/library/_src/build_library.py",
+    "datasheet": {
+      "url": "https://www.ti.com/lit/ds/symlink/uc3843.pdf"
+    }
+  }
+}

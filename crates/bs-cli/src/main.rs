@@ -15,6 +15,11 @@ USAGE
   bspice render <file.bsc> --png <out.png> [--scale 20]
   bspice export-spice <file.bsc> [-o out.cir]   ngspice netlist of the circuit
   bspice ngspice <netlist.cir> [--analysis \".tran 1u 1m\"] [--out csv|json|<path>]
+  bspice verify <dir|file.bsc> [--html verification/report.html] [--json out.json] [--failures]
+                                             engine vs ngspice (exit 1 on any FAIL)
+  bspice verify-vendor [--models <KiCad-Spice-Library dir>] [--html out.html]
+                                             vendor models: converted + pin-mapped vs direct ngspice
+  bspice report <file.bsc> [--html out.html] [--fft <probe label>]  circuit report (self-contained HTML)
   bspice parts list [dir] | show <file.bspart|name> | new --template <kind> [-o file]
   bspice mcp                                 MCP server on stdio (for AI agents)
   bspice serve [--port 47800]                control-API relay for the browser UI (dev mode)
@@ -57,7 +62,7 @@ impl Args {
 }
 
 fn is_flag(name: &str) -> bool {
-    matches!(name, "json" | "quiet" | "q" | "pretty" | "help" | "h" | "warnings")
+    matches!(name, "quiet" | "q" | "pretty" | "help" | "h" | "warnings" | "failures")
 }
 
 fn usage_err(msg: &str) -> ExitCode {
@@ -103,6 +108,9 @@ fn main() -> ExitCode {
         "render" => cmd_render(&args),
         "export-spice" => cmd_export_spice(&args),
         "ngspice" => cmd_ngspice(&args),
+        "verify" => cmd_verify(&args),
+        "verify-vendor" => cmd_verify_vendor(&args),
+        "report" => cmd_report(&args),
         "parts" => bs_cli::parts_cmd::run(&args.pos, &args.opts),
         "mcp" => bs_cli::mcp::run_stdio(),
         "serve" => {
@@ -355,6 +363,107 @@ fn cmd_ngspice(args: &Args) -> ExitCode {
         }
         Err(d) => {
             print_diags(Some(file), &d);
+            ExitCode::from(1)
+        }
+    }
+}
+
+fn cmd_verify(args: &Args) -> ExitCode {
+    let Some(target) = args.pos.first() else { return usage_err("verify needs a folder of .bsc + .verify.json files, or one .bsc file") };
+    let p = Path::new(target);
+    if !p.exists() {
+        print_diags(Some(target), &[DiagJson::error("E_FILE", format!("{target} does not exist."), "Pass verification/circuits or a .bsc file (paths are relative to the current directory).")]);
+        return ExitCode::from(1);
+    }
+    let files = bs_verify::collect(p);
+    if files.is_empty() {
+        print_diags(Some(target), &[DiagJson::error("E_FILE", format!("No .bsc file with a .verify.json sidecar found in {target}."), "Add <name>.verify.json next to each circuit (see docs/VERIFICATION.md).")]);
+        return ExitCode::from(1);
+    }
+    let mut results = vec![];
+    for f in &files {
+        eprintln!("verify {}", f.display());
+        results.push(bs_verify::verify_file(f));
+    }
+    print!("{}", bs_verify::text_table(&results, args.flags.iter().any(|f| f == "failures")));
+    let sm = bs_verify::summarize(&results);
+    println!(
+        "
+{} / {} circuits, {} / {} analyses, {} / {} signals pass",
+        sm.circuits_pass, sm.circuits, sm.analyses_pass, sm.analyses, sm.signals_pass, sm.signals
+    );
+    if let Some(h) = args.opt(&["html"]) {
+        let page = bs_verify::html::verify_report(&results, "BetterSPICE verification against ngspice");
+        if let Err(e) = std::fs::write(h, page) {
+            print_diags(Some(h), &[DiagJson::error("E_FILE", format!("Cannot write {h}: {e}."), "Check the folder exists and is writable.")]);
+            return ExitCode::from(1);
+        }
+        eprintln!("wrote {h}");
+    }
+    if let Some(j) = args.opt(&["json"]) {
+        let v = json!({ "summary": sm, "results": results });
+        if let Err(e) = std::fs::write(j, serde_json::to_string_pretty(&v).unwrap_or_default()) {
+            print_diags(Some(j), &[DiagJson::error("E_FILE", format!("Cannot write {j}: {e}."), "Check the folder exists and is writable.")]);
+            return ExitCode::from(1);
+        }
+        eprintln!("wrote {j}");
+    }
+    if sm.circuits_pass == sm.circuits {
+        ExitCode::SUCCESS
+    } else {
+        ExitCode::from(1)
+    }
+}
+
+fn cmd_verify_vendor(args: &Args) -> ExitCode {
+    let dir = args.opt(&["models"]).map(PathBuf::from).or_else(bs_verify::vendor::default_library);
+    let Some(dir) = dir else {
+        print_diags(None, &[DiagJson::error("E_FILE", "KiCad-Spice-Library not found (looked for sources/models/KiCad-Spice-Library here and in the parent repositories).", "Pass --models <path to KiCad-Spice-Library>.")]);
+        return ExitCode::from(1);
+    };
+    let results = bs_verify::vendor::run_all(&dir);
+    print!("{}", bs_verify::vendor::text_table(&results));
+    let pass = results.iter().filter(|r| r.pass).count();
+    println!("
+{pass} / {} vendor models pass", results.len());
+    if let Some(h) = args.opt(&["html"]) {
+        if let Err(e) = std::fs::write(h, bs_verify::vendor::html(&results)) {
+            print_diags(Some(h), &[DiagJson::error("E_FILE", format!("Cannot write {h}: {e}."), "Check the folder exists and is writable.")]);
+            return ExitCode::from(1);
+        }
+        eprintln!("wrote {h}");
+    }
+    if pass == results.len() && !results.is_empty() {
+        ExitCode::SUCCESS
+    } else {
+        ExitCode::from(1)
+    }
+}
+
+fn cmd_report(args: &Args) -> ExitCode {
+    let Some(file) = args.pos.first() else { return usage_err("report needs a .bsc file") };
+    let text = match read(file) {
+        Ok(t) => t,
+        Err(c) => return c,
+    };
+    let out = args.opt(&["html", "o", "out"]).map(|s| s.to_string()).unwrap_or_else(|| {
+        let p = Path::new(file);
+        p.with_extension("report.html").to_string_lossy().to_string()
+    });
+    let opts = bs_verify::report::ReportOptions { fft_probe: args.opt(&["fft"]).map(|s| s.to_string()), ..Default::default() };
+    match bs_cli::report::generate(&text, file, &opts) {
+        Ok(page) => match std::fs::write(&out, page) {
+            Ok(()) => {
+                eprintln!("wrote {out}");
+                ExitCode::SUCCESS
+            }
+            Err(e) => {
+                print_diags(Some(file), &[DiagJson::error("E_FILE", format!("Cannot write {out}: {e}."), "Check the folder exists and is writable.")]);
+                ExitCode::from(1)
+            }
+        },
+        Err(m) => {
+            print_diags(Some(file), &[DiagJson::error("E_REPORT", m, "Fix the circuit diagnostics first (bspice validate).")]);
             ExitCode::from(1)
         }
     }

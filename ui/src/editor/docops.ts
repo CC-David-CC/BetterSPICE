@@ -165,6 +165,17 @@ function transformSelection(doc: BscDoc, ids: string[], f: PtMap): BscDoc {
     const corner: Pt = horiz ? [mov[0], fixed[1]] : [fixed[0], mov[1]];
     wires.push([fixed[0], fixed[1], corner[0], corner[1]], [corner[0], corner[1], mov[0], mov[1]]);
   });
+  // pins of parts / labels that stay put but touched a moved point keep their connection through a new wire
+  const stay = new Set<string>();
+  for (const p of doc.parts) if (!sel.has(p.id)) for (const q of p.pins) stay.add(pkey(q[0], q[1]));
+  for (const l of doc.labels) if (!sel.has(labelId(l))) stay.add(pkey(l.at[0], l.at[1]));
+  for (const [k, np] of moved) {
+    if (!stay.has(k)) continue;
+    const [ox, oy] = k.split(',').map(Number);
+    if (ox === np[0] && oy === np[1]) continue;
+    if (ox === np[0] || oy === np[1]) wires.push([ox, oy, np[0], np[1]]);
+    else wires.push([ox, oy, np[0], oy], [np[0], oy, np[0], np[1]]);
+  }
   const probes = doc.probes.map(pr => {
     const out = { ...pr };
     if (pr.at) { const m = moved.get(pkey(pr.at[0], pr.at[1])); if (m) out.at = m; }
@@ -288,7 +299,14 @@ export function applyOp(doc: BscDoc, op: Op): OpResult {
           if (pins) { np.pins = pins; kind = 'topology'; }
         }
       }
-      const nd = { ...doc, parts: doc.parts.map((p, i) => (i === idx ? np : p)) };
+      let nd = { ...doc, parts: doc.parts.map((p, i) => (i === idx ? np : p)) };
+      if (np.pins !== part.pins && op.key !== 'pins') {
+        // pins moved (variant / pin-count change): wires on the old pin points follow pin by pin (rubber band)
+        const map = new Map<string, Pt>();
+        part.pins.forEach((q, k) => { if (np.pins[k]) map.set(pkey(q[0], q[1]), np.pins[k]); });
+        const moved = transformSelection(doc, [part.id], q => map.get(pkey(q[0], q[1])) || q);
+        nd = { ...moved, parts: moved.parts.map(p => (p.id === part.id ? np : p)) };
+      }
       if (kind === 'topology') nd.wires = normalizeWires(nd);
       return { doc: nd, summary: `Set ${part.id}.${op.key} = ${fmtParam(part.type, op.key, op.value)}`, partIds: [part.id], kind };
     }

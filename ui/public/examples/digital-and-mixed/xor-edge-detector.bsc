@@ -1,0 +1,29 @@
+{
+  "bsc": 1,
+  "name": "XOR edge detector (frequency doubler)",
+  "category": "Digital and mixed",
+  "description": "R1-C1 delay a copy of the 1 kHz square wave by about 0.7·R·C ≈ 7 µs. The XOR outputs high only while the original and the delayed copy differ, i.e. for a short pulse after every rising and falling edge: twice the input frequency.",
+  "sim": {"dt":1e-7,"speed":0.0005,"vRange":5,"simulate":{"stop":0.004,"maxStep":2e-7}},
+  "parts": [
+    {"id":"U1","type":"xor","pins":[[15,7],[15,9],[21,8]],"p":{"vdd":5,"tpd":1e-8}},
+    {"id":"V1","type":"vpulse","pins":[[4,10],[4,14]],"p":{"v1":0,"v2":5,"width":0.0005,"period":0.001,"rise":1e-7,"fall":1e-7}},
+    {"id":"R1","type":"res","pins":[[7,11],[11,11]],"p":{"r":10000}},
+    {"id":"C1","type":"cap","pins":[[12,12],[12,15]],"p":{"c":1e-9}},
+    {"id":"GND1","type":"gnd","pins":[[8,16]]}
+  ],
+  "wires": [
+    [4,7,4,10], [4,14,4,16], [4,7,6,7], [6,7,15,7], [6,7,6,11], [6,11,7,11],
+    [11,11,12,11], [12,11,12,12], [12,15,12,16], [12,11,13,11], [13,9,13,11], [13,9,15,9],
+    [21,8,24,8], [4,16,8,16], [8,16,12,16]
+  ],
+  "labels": [
+    {"name":"IN","at":[4,7]},
+    {"name":"DELAYED","at":[12,11]},
+    {"name":"EDGES","at":[24,8]}
+  ],
+  "probes": [
+    {"label":"In","kind":"v","at":[4,7]},
+    {"label":"Delayed","kind":"v","at":[12,11]},
+    {"label":"Edges","kind":"v","at":[24,8]}
+  ]
+}

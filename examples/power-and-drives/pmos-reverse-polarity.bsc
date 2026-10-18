@@ -1,0 +1,28 @@
+{
+  "bsc": 1,
+  "name": "P-MOSFET reverse-polarity protection",
+  "category": "Power and drives",
+  "description": "M1 sits in the supply line with its body diode pointing forward. With correct polarity the gate is pulled 12 V below the source, the channel shorts the diode and the load sees almost the full supply (I·R_DS(on) drop only). When V1 reverses, the gate is above the source and the body diode blocks: the load stays at 0 V.",
+  "sim": {"dt":0.00001,"speed":0.5,"vRange":12,"simulate":{"stop":4,"maxStep":0.001}},
+  "parts": [
+    {"id":"V1","type":"vpwl","pins":[[2,10],[2,14]],"p":{"points":[[0,0],[0.2,12],[1.8,12],[2.2,-12],[3.8,-12],[4,0]]}},
+    {"id":"M1","type":"pmos","variant":"power","pins":[[6,6],[8,9],[10,6]],"p":{"vto":-2,"kp":6,"lambda":0.01,"bodyDiode":1,"cgs":1e-9,"cgd":1e-10}},
+    {"id":"RG","type":"res","pins":[[8,11],[8,15]],"p":{"r":100000}},
+    {"id":"DZ","type":"diode","variant":"zener","pins":[[12,11],[12,6]],"p":{"is":1e-14,"n":1.5,"rs":5,"bv":15,"ibv":0.005}},
+    {"id":"RL","type":"res","pins":[[16,10],[16,14]],"p":{"r":24}},
+    {"id":"GND1","type":"gnd","pins":[[5,18]]}
+  ],
+  "wires": [
+    [2,6,2,10], [2,14,2,18], [2,6,6,6], [10,6,12,6], [12,6,16,6], [8,9,8,11],
+    [8,15,8,18], [8,11,12,11], [16,6,16,10], [16,14,16,18], [2,18,5,18], [5,18,8,18],
+    [8,18,16,18]
+  ],
+  "labels": [
+    {"name":"VLOAD","at":[16,6]}
+  ],
+  "probes": [
+    {"label":"V supply","kind":"v","at":[2,6]},
+    {"label":"V load","kind":"v","at":[16,6]},
+    {"label":"I load","kind":"i","part":"RL"}
+  ]
+}

@@ -1,0 +1,15 @@
+{
+ "note": "Large sparse AC solve: 50 nodes, attenuation reaches far below -100 dB.",
+ "analyses": [
+  {
+   "type": "op"
+  },
+  {
+   "type": "ac",
+   "source": "V1",
+   "fstart": 1000.0,
+   "fstop": 100000000.0,
+   "ppd": 20
+  }
+ ]
+}

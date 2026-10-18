@@ -17,7 +17,10 @@ export { CanvasPen, SvgPen, type Pen, type Style, type CanvasTheme } from './pen
 export { ledRgb } from './semis';
 export { icLayout, textW, type IcSpec, type IcPin } from './iclayout';
 
-const DEFS: Record<string, SymDef> = { ...passive, ...sources, ...semis, ...analog, ...digital };
+/** Optional drawings for extension types (AG7: ui/src/editor/symbols/ext-draw.ts exporting EXT_DRAW). Missing file = empty. */
+const EXT_DRAW_MOD = import.meta.glob('./ext-draw.ts', { eager: true }) as Record<string, any>;
+const EXT_DRAW: Record<string, SymDef> = (Object.values(EXT_DRAW_MOD)[0] as any)?.EXT_DRAW || {};
+const DEFS: Record<string, SymDef> = { ...passive, ...sources, ...semis, ...analog, ...digital, ...EXT_DRAW };
 
 /** Fallback for unknown types: a box spanning the pins with the type name. */
 export const fallbackSymbol: SymDef = {
@@ -45,15 +48,57 @@ export function symbolDef(type: string): SymDef {
   const d = DEFS[type];
   if (d) return d;
   if (CATALOG[type]?.ic) return icSymbol;
+  if (CATALOG[type]?.twoPin) return twoPinBox;
+  if (CATALOG[type]) return fixedBox;
   return fallbackSymbol;
 }
+
+/** Two-pin type without its own drawing: a small labelled box. */
+export const twoPinBox: SymDef = {
+  body: 36, half: 9,
+  draw(pen, s) {
+    pen.begin(); pen.rect(-18, -9, 36, 18); pen.stroke('body', 2);
+    pen.text(s.type.slice(0, 6).toUpperCase(), 0, 0, { size: 8, weight: 700, style: 'value' });
+  },
+};
+/** Fixed-pin type without its own drawing: a box inside the pin ring with orthogonal leads.
+ * Pins on the top / bottom rows get vertical leads, pins on the left / right columns horizontal ones. */
+function fixedBoxLayout(s: SymState): { box: [number, number, number, number]; ends: Pt[] } {
+  const P = s.pins;
+  if (!P.length) return { box: [-20, -20, 20, 20], ends: [] };
+  const xs = P.map(p => p[0]), ys = P.map(p => p[1]);
+  const minX = Math.min(...xs), maxX = Math.max(...xs), minY = Math.min(...ys), maxY = Math.max(...ys);
+  const side = P.map(p => (p[1] === minY && maxY - minY >= 40 ? 't' : p[1] === maxY && maxY - minY >= 40 ? 'b' : p[0] === minX ? 'l' : p[0] === maxX ? 'r' : 'i'));
+  let x0 = minX + 20, x1 = maxX - 20, y0 = minY + 20, y1 = maxY - 20;
+  P.forEach((p, k) => { if (side[k] === 't' || side[k] === 'b') { x0 = Math.min(x0, p[0] - 10); x1 = Math.max(x1, p[0] + 10); } else if (side[k] !== 'i') { y0 = Math.min(y0, p[1] - 10); y1 = Math.max(y1, p[1] + 10); } });
+  const cx = (minX + maxX) / 2, cy = (minY + maxY) / 2;
+  if (x1 - x0 < 30) { x0 = Math.min(x0, cx - 15); x1 = Math.max(x1, cx + 15); }
+  if (y1 - y0 < 24) { y0 = Math.min(y0, cy - 12); y1 = Math.max(y1, cy + 12); }
+  const ends = P.map((p, k) => (side[k] === 't' ? [p[0], y0] : side[k] === 'b' ? [p[0], y1] : side[k] === 'l' ? [x0, p[1]] : side[k] === 'r' ? [x1, p[1]] : [p[0], p[1]]) as Pt);
+  return { box: [x0, y0, x1, y1], ends };
+}
+export const fixedBox: SymDef = {
+  leads: s => { const L = fixedBoxLayout(s); return s.pins.map((p, k) => ({ pin: k, pts: [p, L.ends[k]] })); },
+  bbox: s => fixedBoxLayout(s).box,
+  draw(pen, s) {
+    const [x0, y0, x1, y1] = fixedBoxLayout(s).box;
+    pen.begin(); pen.rect(x0, y0, x1 - x0, y1 - y0); pen.stroke('body', 2);
+    pen.text(s.type.toUpperCase().slice(0, 10), (x0 + x1) / 2, (y0 + y1) / 2, { size: 10, weight: 700, style: 'value' });
+  },
+};
 
 export function isTwoPin(type: string): boolean { return !!CATALOG[type]?.twoPin; }
 
 /** Local bounding box (px) of the body; two-pin parts use body/half. */
 export function symbolBBox(def: SymDef, s: SymState): [number, number, number, number] {
-  if (def.body !== undefined) { const h = def.half ?? 10, b = Math.min(def.body, s.len) / 2; return [-b, -h, b, h]; }
-  return def.bbox ? def.bbox(s) : [-20, -20, 20, 20];
+  // +2 px: half of the widest stroke, so the box covers every painted pixel (checked by dev.html?bboxaudit=1)
+  const m = 2;
+  let r: [number, number, number, number];
+  if (def.body !== undefined) {
+    if (def.box) r = def.box(s);
+    else { const h = def.half ?? 10, b = Math.min(def.body, s.len) / 2; r = [-b, -h, b, h]; }
+  } else r = def.bbox ? def.bbox(s) : [-20, -20, 20, 20];
+  return [r[0] - m, r[1] - m, r[2] + m, r[3] + m];
 }
 
 /** Draw leads + body with any pen. Leads use the pin colour styles 0..n-1. */

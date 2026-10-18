@@ -245,7 +245,11 @@ onChange(e => {
 
 /* ------------------------------------------------------------ loop */
 let last = performance.now();
+/** Wall time of the last simulation tick in ms (engine + frame publish + traces), smoothed. */
+export const tickMs = signal(0);
+let tickAvg = 0, tickPub = 0;
 function tick(now: number) {
+  const tStart = performance.now();
   const dtw = Math.min(0.05, Math.max(0, (now - last) / 1000));
   last = now;
   if (running.peek() && engine.runnable()) {
@@ -281,6 +285,8 @@ function tick(now: number) {
     publishFrame();
     if (now - lastTraceSig > 33) { lastTraceSig = now; bumpTraces(); }
   }
+  tickAvg = tickAvg * 0.9 + 0.1 * (performance.now() - tStart);
+  if (now - tickPub > 500) { tickPub = now; tickMs.value = +tickAvg.toFixed(2); }
   requestAnimationFrame(tick);
 }
 
@@ -344,4 +350,11 @@ export function traceSeries(): { label: string; unit: string; color: string; t: 
     for (let k = 0; k < n; k++) v[k] = src ? src[(start + k) % s.H] : NaN;
     return { label: p.label, unit: probeUnit(p), color: `var(--tr${(j % 6) + 1})`, t, v };
   });
+}
+
+/** Transient parameter change straight to the engine, not recorded in the document (momentary push buttons). */
+export function pressParam(id: string, key: string, value: unknown) {
+  const d = engine.setParam(id, key, value);
+  if (d) runDiags.value = [...runDiags.peek(), d].slice(-50);
+  if (!running.peek()) publishFrame(true);
 }

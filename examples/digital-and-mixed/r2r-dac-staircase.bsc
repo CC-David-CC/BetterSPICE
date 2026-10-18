@@ -1,0 +1,35 @@
+{
+  "bsc": 1,
+  "name": "R-2R ladder DAC driven by a counter",
+  "category": "Digital and mixed",
+  "description": "The counter outputs (0 or 5 V) drive a 10 k / 20 k R-2R ladder; each bit contributes half the weight of the one above, so the buffered output steps up in 16 equal steps of 5/16 V and then wraps: a 4-bit staircase.",
+  "sim": {"dt":0.000001,"speed":0.005,"vRange":5,"simulate":{"stop":0.04,"maxStep":0.000002}},
+  "parts": [
+    {"id":"U1","type":"counter4","pins":[[9,10],[15,13],[15,11],[15,9],[15,7]],"p":{"vdd":5}},
+    {"id":"V1","type":"vpulse","pins":[[4,13],[4,17]],"p":{"v1":0,"v2":5,"width":0.0005,"period":0.001,"rise":1e-7,"fall":1e-7}},
+    {"id":"R2_3","type":"res","pins":[[18,7],[22,7]],"p":{"r":20000}},
+    {"id":"R2_2","type":"res","pins":[[18,9],[22,9]],"p":{"r":20000}},
+    {"id":"R2_1","type":"res","pins":[[18,11],[22,11]],"p":{"r":20000}},
+    {"id":"R2_0","type":"res","pins":[[18,13],[22,13]],"p":{"r":20000}},
+    {"id":"R_32","type":"res","pins":[[24,7],[24,9]],"p":{"r":10000}},
+    {"id":"R_21","type":"res","pins":[[24,9],[24,11]],"p":{"r":10000}},
+    {"id":"R_10","type":"res","pins":[[24,11],[24,13]],"p":{"r":10000}},
+    {"id":"RT","type":"res","pins":[[24,13],[24,17]],"p":{"r":20000}},
+    {"id":"U2","type":"opamp","variant":"3pin","pins":[[28,5],[28,7],[34,6]],"p":{"gain":100000,"gbw":1000000,"slew":500000,"rail":0.1}},
+    {"id":"GND1","type":"gnd","pins":[[14,20]]}
+  ],
+  "wires": [
+    [4,10,4,13], [4,17,4,20], [4,10,9,10], [15,7,18,7], [22,7,24,7], [15,9,18,9],
+    [22,9,24,9], [15,11,18,11], [22,11,24,11], [15,13,18,13], [22,13,24,13], [24,17,24,20],
+    [24,5,24,7], [24,5,28,5], [28,7,28,9], [28,9,35,9], [35,6,35,9], [34,6,35,6],
+    [35,6,37,6], [4,20,14,20], [14,20,24,20]
+  ],
+  "labels": [
+    {"name":"VDAC","at":[37,6]}
+  ],
+  "probes": [
+    {"label":"V DAC","kind":"v","at":[37,6]},
+    {"label":"MSB (Q3)","kind":"v","at":[15,7]},
+    {"label":"LSB (Q0)","kind":"v","at":[15,13]}
+  ]
+}

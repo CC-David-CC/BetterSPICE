@@ -1,0 +1,200 @@
+{
+  "template": 1,
+  "name": "mcu",
+  "kind": "digital.mcu",
+  "label": "Digital · Microcontroller (ctrl block)",
+  "device": "ctrl",
+  "groups": ["Electrical", "Thermal", "Package"],
+  "pins": ["ain", "out", "gnd"],
+  "fields": [
+    {
+      "key": "vdd",
+      "label": "Supply / output high voltage",
+      "symbol": "V_DD",
+      "unit": "V",
+      "columns": ["min", "typ", "max"],
+      "required": true,
+      "group": "Electrical",
+      "range": [0.5, 20],
+      "datasheet_hint": "Recommended Operating Conditions, row \"Supply Voltage\" (V_DD); outputs swing to this level (vhi in the ctrl block)."
+    },
+    {
+      "key": "adc_bits",
+      "label": "ADC resolution",
+      "symbol": "N",
+      "unit": "bit",
+      "columns": ["typ"],
+      "required": true,
+      "group": "Electrical",
+      "range": [1, 32],
+      "datasheet_hint": "ADC Characteristics table, row \"Resolution\" (bits); use the effective value if you will oversample."
+    },
+    {
+      "key": "adc_rate",
+      "label": "Sample / control-loop rate",
+      "symbol": "f_S",
+      "unit": "Hz",
+      "columns": ["max"],
+      "required": true,
+      "group": "Electrical",
+      "range": [1, 1000000000.0],
+      "datasheet_hint": "ADC Characteristics, row \"Sampling Rate\" or \"Conversion Time\" (f_S = 1 / t_CONV); the ctrl block runs step() at this rate."
+    },
+    {
+      "key": "vref",
+      "label": "ADC reference voltage",
+      "symbol": "V_REF",
+      "unit": "V",
+      "columns": ["min", "typ", "max"],
+      "required": true,
+      "group": "Electrical",
+      "range": [0.1, 20],
+      "datasheet_hint": "ADC Characteristics, row \"Reference Voltage\" (V_REF+, internal reference or V_DDA): full-scale input."
+    },
+    {
+      "key": "adc_channels",
+      "label": "ADC input channels",
+      "symbol": "n_ch",
+      "unit": "",
+      "columns": ["typ"],
+      "required": false,
+      "group": "Electrical",
+      "range": [1, 64],
+      "datasheet_hint": "Pinout / ADC overview: number of analog input channels."
+    },
+    {
+      "key": "adc_inl",
+      "label": "ADC integral non-linearity",
+      "symbol": "INL",
+      "unit": "LSB",
+      "columns": ["typ", "max"],
+      "required": false,
+      "group": "Electrical",
+      "range": [0, 100],
+      "datasheet_hint": "ADC Characteristics, row \"Integral Linearity Error\" (±LSB)."
+    },
+    {
+      "key": "adc_rin",
+      "label": "ADC input impedance (sampling)",
+      "symbol": "R_AIN",
+      "unit": "Ohm",
+      "columns": ["min"],
+      "required": false,
+      "group": "Electrical",
+      "range": [0, 1000000000000.0],
+      "datasheet_hint": "ADC Characteristics, rows \"R_AIN\" / \"C_ADC\" (or the max source impedance table); the ctrl block models 1 MΩ."
+    },
+    {
+      "key": "io_drive",
+      "label": "Output drive current",
+      "symbol": "I_OH / I_OL",
+      "unit": "A",
+      "columns": ["max"],
+      "required": false,
+      "group": "Electrical",
+      "range": [0, 1],
+      "datasheet_hint": "I/O Port Characteristics, rows I_OH / I_OL at the V_OH / V_OL limits."
+    },
+    {
+      "key": "io_rout",
+      "label": "Output resistance",
+      "symbol": "R_OUT",
+      "unit": "Ohm",
+      "columns": ["typ"],
+      "required": false,
+      "group": "Electrical",
+      "range": [0, 10000],
+      "datasheet_hint": "Not listed directly: R_OUT ≈ (V_DD − V_OH) / I_OH from the I/O Port Characteristics table."
+    },
+    {
+      "key": "pwm_bits",
+      "label": "PWM resolution",
+      "symbol": "N_PWM",
+      "unit": "bit",
+      "columns": ["typ"],
+      "required": false,
+      "group": "Electrical",
+      "range": [1, 32],
+      "datasheet_hint": "Timer / PWM chapter: counter width (16-bit timer) or the high-resolution PWM step."
+    },
+    {
+      "key": "pwm_fmax",
+      "label": "Timer clock",
+      "symbol": "f_TIM",
+      "unit": "Hz",
+      "columns": ["max"],
+      "required": false,
+      "group": "Electrical",
+      "range": [1000.0, 10000000000.0],
+      "datasheet_hint": "Clock tree / Timer characteristics: timer input clock; PWM resolution = log2(f_TIM / f_PWM)."
+    },
+    {
+      "key": "t_rise",
+      "label": "Output edge time",
+      "symbol": "t_r",
+      "unit": "s",
+      "columns": ["typ", "max"],
+      "required": false,
+      "group": "Electrical",
+      "range": [0, 0.001],
+      "datasheet_hint": "I/O AC Characteristics, rows t_r / t_f at the selected speed setting and load."
+    },
+    {
+      "key": "theta_ja",
+      "label": "Thermal resistance, junction to ambient",
+      "symbol": "θ_JA",
+      "unit": "C/W",
+      "columns": ["typ", "max"],
+      "required": false,
+      "group": "Thermal",
+      "range": [0.1, 2000],
+      "datasheet_hint": "Thermal Characteristics / Thermal Information table, row \"Junction-to-Ambient\" (R_θJA); note the PCB it is quoted on (JEDEC 1s or 2s2p)."
+    },
+    {
+      "key": "theta_jc",
+      "label": "Thermal resistance, junction to case",
+      "symbol": "θ_JC",
+      "unit": "C/W",
+      "columns": ["typ", "max"],
+      "required": false,
+      "group": "Thermal",
+      "range": [0.01, 500],
+      "datasheet_hint": "Thermal Characteristics table, row \"Junction-to-Case\" (R_θJC); for power packages use the tab / bottom value."
+    },
+    {
+      "key": "tj_max",
+      "label": "Maximum junction temperature",
+      "symbol": "T_J(max)",
+      "unit": "C",
+      "columns": ["max"],
+      "required": false,
+      "group": "Thermal",
+      "range": [50, 250],
+      "datasheet_hint": "Absolute Maximum Ratings table, row \"Junction Temperature\" or \"Operating Junction Temperature\" (T_J)."
+    },
+    {
+      "key": "pd_max",
+      "label": "Power dissipation",
+      "symbol": "P_D",
+      "unit": "W",
+      "columns": ["max"],
+      "required": false,
+      "group": "Thermal",
+      "range": [0.001, 5000],
+      "conditions": ["ta"],
+      "datasheet_hint": "Absolute Maximum Ratings, row \"Power Dissipation\" (P_D or P_tot) at T_A = 25 °C; if only a derating curve exists read its 25 °C value."
+    },
+    {
+      "key": "pin_count",
+      "label": "Pin count",
+      "symbol": "N_pins",
+      "unit": "",
+      "columns": ["typ"],
+      "required": false,
+      "group": "Package",
+      "range": [1, 2000],
+      "datasheet_hint": "Package / Pin Configuration drawing on page 1 or 2; count every terminal including the exposed pad."
+    }
+  ],
+  "curves": []
+}

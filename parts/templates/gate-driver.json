@@ -1,0 +1,190 @@
+{
+  "template": 1,
+  "name": "gate-driver",
+  "kind": "driver.gate",
+  "label": "Driver · Gate driver",
+  "device": "gatedrv",
+  "variants": ["low", "high_boot", "half_bridge", "isolated"],
+  "groups": ["Electrical", "Thermal", "Package"],
+  "pins": ["hin", "lin", "vdd", "gnd", "ho", "hs", "lo", "vb"],
+  "fields": [
+    {
+      "key": "vdd",
+      "label": "Supply voltage range",
+      "symbol": "V_DD",
+      "unit": "V",
+      "columns": ["min", "max"],
+      "required": true,
+      "group": "Electrical",
+      "range": [0, 100],
+      "datasheet_hint": "Recommended Operating Conditions, row \"V_DD\" / \"V_CC\" (low-side supply)."
+    },
+    {
+      "key": "vdd_uvlo",
+      "label": "Supply UVLO threshold (rising)",
+      "symbol": "V_DD(on)",
+      "unit": "V",
+      "columns": ["min", "typ", "max"],
+      "required": false,
+      "group": "Electrical",
+      "range": [0, 50],
+      "datasheet_hint": "Electrical Characteristics, row \"V_DD Under-Voltage Lockout, rising\"."
+    },
+    {
+      "key": "src_a",
+      "label": "Peak source current",
+      "symbol": "I_OH",
+      "unit": "A",
+      "columns": ["min", "typ"],
+      "required": true,
+      "group": "Electrical",
+      "range": [0, 100],
+      "datasheet_hint": "Electrical Characteristics, row \"Peak Output Current, Source\" (or 'Output High Short-Circuit Pulsed Current')."
+    },
+    {
+      "key": "snk_a",
+      "label": "Peak sink current",
+      "symbol": "I_OL",
+      "unit": "A",
+      "columns": ["min", "typ"],
+      "required": true,
+      "group": "Electrical",
+      "range": [0, 100],
+      "datasheet_hint": "Electrical Characteristics, row \"Peak Output Current, Sink\"."
+    },
+    {
+      "key": "tpd",
+      "label": "Propagation delay",
+      "symbol": "t_PD",
+      "unit": "s",
+      "columns": ["typ", "max"],
+      "required": true,
+      "group": "Electrical",
+      "range": [0, 0.0001],
+      "datasheet_hint": "Switching Characteristics, rows t_ON / t_OFF (input to output); use the larger."
+    },
+    {
+      "key": "t_rise",
+      "label": "Output rise time",
+      "symbol": "t_r",
+      "unit": "s",
+      "columns": ["typ", "max"],
+      "required": false,
+      "group": "Electrical",
+      "range": [0, 1e-05],
+      "datasheet_hint": "Switching Characteristics, row \"Rise Time\" at C_L = 1 nF."
+    },
+    {
+      "key": "t_fall",
+      "label": "Output fall time",
+      "symbol": "t_f",
+      "unit": "s",
+      "columns": ["typ", "max"],
+      "required": false,
+      "group": "Electrical",
+      "range": [0, 1e-05],
+      "datasheet_hint": "Switching Characteristics, row \"Fall Time\" at C_L = 1 nF."
+    },
+    {
+      "key": "deadtime",
+      "label": "Built-in dead time",
+      "symbol": "t_DT",
+      "unit": "s",
+      "columns": ["min", "typ", "max"],
+      "required": false,
+      "group": "Electrical",
+      "range": [0, 0.0001],
+      "datasheet_hint": "Half-bridge drivers: row \"Dead Time\"; 0 for drivers that pass HIN / LIN straight through."
+    },
+    {
+      "key": "delay_match",
+      "label": "Delay matching",
+      "symbol": "t_MT",
+      "unit": "s",
+      "columns": ["max"],
+      "required": false,
+      "group": "Electrical",
+      "range": [0, 1e-05],
+      "datasheet_hint": "Switching Characteristics, row \"Delay Matching\" (high vs low side)."
+    },
+    {
+      "key": "vb_max",
+      "label": "Bootstrap / high-side offset voltage",
+      "symbol": "V_HB / V_S",
+      "unit": "V",
+      "columns": ["max"],
+      "required": false,
+      "group": "Electrical",
+      "range": [0, 2000],
+      "datasheet_hint": "Absolute Maximum Ratings, row \"High-Side Floating Offset Voltage\" (V_S) or \"V_HB\"."
+    },
+    {
+      "key": "iq",
+      "label": "Quiescent supply current",
+      "symbol": "I_QDD",
+      "unit": "A",
+      "columns": ["typ", "max"],
+      "required": false,
+      "group": "Electrical",
+      "range": [0, 0.1],
+      "datasheet_hint": "Electrical Characteristics, row \"Quiescent V_DD Supply Current\"."
+    },
+    {
+      "key": "theta_ja",
+      "label": "Thermal resistance, junction to ambient",
+      "symbol": "θ_JA",
+      "unit": "C/W",
+      "columns": ["typ", "max"],
+      "required": false,
+      "group": "Thermal",
+      "range": [0.1, 2000],
+      "datasheet_hint": "Thermal Characteristics / Thermal Information table, row \"Junction-to-Ambient\" (R_θJA); note the PCB it is quoted on (JEDEC 1s or 2s2p)."
+    },
+    {
+      "key": "theta_jc",
+      "label": "Thermal resistance, junction to case",
+      "symbol": "θ_JC",
+      "unit": "C/W",
+      "columns": ["typ", "max"],
+      "required": false,
+      "group": "Thermal",
+      "range": [0.01, 500],
+      "datasheet_hint": "Thermal Characteristics table, row \"Junction-to-Case\" (R_θJC); for power packages use the tab / bottom value."
+    },
+    {
+      "key": "tj_max",
+      "label": "Maximum junction temperature",
+      "symbol": "T_J(max)",
+      "unit": "C",
+      "columns": ["max"],
+      "required": false,
+      "group": "Thermal",
+      "range": [50, 250],
+      "datasheet_hint": "Absolute Maximum Ratings table, row \"Junction Temperature\" or \"Operating Junction Temperature\" (T_J)."
+    },
+    {
+      "key": "pd_max",
+      "label": "Power dissipation",
+      "symbol": "P_D",
+      "unit": "W",
+      "columns": ["max"],
+      "required": false,
+      "group": "Thermal",
+      "range": [0.001, 5000],
+      "conditions": ["ta"],
+      "datasheet_hint": "Absolute Maximum Ratings, row \"Power Dissipation\" (P_D or P_tot) at T_A = 25 °C; if only a derating curve exists read its 25 °C value."
+    },
+    {
+      "key": "pin_count",
+      "label": "Pin count",
+      "symbol": "N_pins",
+      "unit": "",
+      "columns": ["typ"],
+      "required": false,
+      "group": "Package",
+      "range": [1, 2000],
+      "datasheet_hint": "Package / Pin Configuration drawing on page 1 or 2; count every terminal including the exposed pad."
+    }
+  ],
+  "curves": []
+}

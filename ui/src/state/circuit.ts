@@ -394,6 +394,20 @@ export function paste(at?: Pt, author: Author = 'user'): string[] {
   return ids;
 }
 export function hasClipboard() { return !!clip; }
+/** Paste from the system clipboard: an editor copy ({ bscClip: 1, ... }) or a whole .bsc document (its parts are added). */
+export async function pasteFromSystem(at?: Pt, author: Author = 'user'): Promise<string[]> {
+  let text = '';
+  try { text = await navigator.clipboard.readText(); } catch { return []; }
+  let o: any;
+  try { o = JSON.parse(text); } catch { return []; }
+  if (!o || typeof o !== 'object' || (!o.bscClip && o.bsc !== 1)) return [];
+  const parts = Array.isArray(o.parts) ? o.parts : [], wires = Array.isArray(o.wires) ? o.wires : [], labels = Array.isArray(o.labels) ? o.labels : [];
+  const pts: Pt[] = [...parts.flatMap((p: any) => p.pins || []), ...wires.flatMap((w: any) => [[w[0], w[1]], [w[2], w[3]]]), ...labels.map((l: any) => l.at)];
+  const bb = bboxOf(pts);
+  if (!bb) return [];
+  clip = { parts, wires, labels, origin: o.origin || [bb[0], bb[1]] };
+  return paste(at, author);
+}
 export function duplicateSelection(author: Author = 'user'): string[] {
   const c = gather(selection.peek());
   if (!c) return [];
@@ -424,3 +438,11 @@ export function annotate(at: Pt, text: string, author: Author = 'user'): number 
 }
 export function removeAnnotation(id: number) { annotations.value = annotations.peek().filter(a => a.id !== id); }
 export function clearAnnotations() { annotations.value = []; }
+
+/** Assign a model to a part as one undo step: sets p.model, optionally the symbol variant (wires follow the pins) and params. */
+export function assignModel(id: string, model: string, opts: { variant?: string; params?: Record<string, unknown> } = {}, author: Author = 'user'): string | null {
+  const ops: Op[] = [{ op: 'set', id, key: 'model', value: model }];
+  if (opts.variant !== undefined) ops.push({ op: 'set', id, key: 'variant', value: opts.variant });
+  for (const [k, v] of Object.entries(opts.params || {})) ops.push({ op: 'set', id, key: k, value: v });
+  return applyOps(ops, author, { summary: `Assigned model ${model} to ${id}` });
+}

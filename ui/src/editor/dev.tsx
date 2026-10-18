@@ -9,8 +9,37 @@ import { effect } from '@preact/signals';
 import { allSymbols, symbolSvg, placePins, CATALOG } from './symbols/index';
 import type { BscDoc, BscPart } from '../engine/types';
 import { normalizeWires } from './docops';
+import { wasmAvailable } from '../engine/wasm';
 
 const qs = new URLSearchParams(location.search);
+if (qs.get('bboxaudit')) {
+  // draws each symbol body alone and compares its painted pixels with the declared body box
+  (window as any).bboxAudit = async () => {
+    const m = await import('./symbols/index');
+    const out: string[] = [];
+    const cv = document.createElement('canvas'); cv.width = 600; cv.height = 600;
+    const ctx = cv.getContext('2d', { willReadFrequently: true })!;
+    const pen = new m.CanvasPen(ctx, { pin: () => '#fff', body: '#fff', label: '#fff', value: '#fff', accent: '#fff', font: 'Barlow, sans-serif', led: () => '255,255,255' });
+    for (const sym of m.allSymbols()) {
+      const s = m.canonicalState(sym.type, sym.variant);
+      s.live = { i: 0.02, pinI: [0.02, -0.02], extra: { out0_duty: 0.5, out_duty: 0.5 } };
+      const def = m.symbolDef(sym.type);
+      const S = 2;
+      ctx.setTransform(1, 0, 0, 1, 0, 0); ctx.clearRect(0, 0, 600, 600);
+      ctx.setTransform(S, 0, 0, S, 300, 300);
+      ctx.lineCap = 'square'; ctx.lineJoin = 'miter';
+      def.draw(pen, s);
+      const d = ctx.getImageData(0, 0, 600, 600).data;
+      let x0 = 1e9, y0 = 1e9, x1 = -1e9, y1 = -1e9;
+      for (let y = 0; y < 600; y++) for (let x = 0; x < 600; x++) if (d[(y * 600 + x) * 4 + 3] > 40) { x0 = Math.min(x0, x); x1 = Math.max(x1, x); y0 = Math.min(y0, y); y1 = Math.max(y1, y); }
+      const got = [(x0 - 300) / S, (y0 - 300) / S, (x1 + 1 - 300) / S, (y1 + 1 - 300) / S];
+      const bb = m.symbolBBox(def, s);
+      const over = [bb[0] - got[0], bb[1] - got[1], got[2] - bb[2], got[3] - bb[3]].map(v => Math.round(v * 10) / 10);
+      if (over.some(v => v > 0.6)) out.push(`${sym.type}${sym.variant ? '/' + sym.variant : ''}: painted ${got.map(v => v.toFixed(1)).join(',')} declared ${bb.join(',')} overflow L${over[0]} T${over[1]} R${over[2]} B${over[3]}`);
+    }
+    return out;
+  };
+}
 if (qs.get('symdoc')) {
   import('./symbols/symdoc').then(m => { const pre = document.createElement('pre'); pre.id = 'symdoc'; pre.textContent = m.symbolsMarkdown(); pre.style.cssText = 'position:absolute;inset:0;z-index:20;background:#fff;color:#000;overflow:auto;margin:0;padding:8px;font:12px monospace'; document.body.appendChild(pre); });
 }
@@ -54,13 +83,17 @@ if (qs.get('stress')) {
   d.wires = normalizeWires(d);
   C.openDoc(d);
 }
-if (qs.get('warm')) {
+async function warm() {
+  if (!qs.get('warm')) return;
+  if (wasmAvailable() && qs.get('engine') !== 'js') await S.useEngine('wasm');
   const T = +qs.get('warm')!;
   S.pause();
   const t0 = performance.now();
   while (S.time.peek() < T && performance.now() - t0 < 8000) S.step(500);
   if (qs.get('run')) S.play();
+  (window as any).__warm = true;
 }
+warm();
 if (qs.get('sel')) C.select([qs.get('sel')!]);
 
 function App() {

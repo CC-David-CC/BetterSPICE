@@ -1,0 +1,10 @@
+{
+ "note": "Diode exponential, junction limiting and the sharp conduction-angle edges.",
+ "analyses": [
+  {
+   "type": "tran",
+   "stop": 0.005,
+   "maxStep": 2e-06
+  }
+ ]
+}

@@ -1,0 +1,167 @@
+{
+ "bsc": 1,
+ "name": "Diode reverse recovery",
+ "category": "Verification",
+ "description": "+5 / -5 V square wave into 1 kOhm and a diode with rs, cj0 and tt.",
+ "parts": [
+  {
+   "id": "GND1",
+   "type": "gnd",
+   "pins": [
+    [
+     0,
+     4
+    ]
+   ]
+  },
+  {
+   "id": "V1",
+   "type": "vpulse",
+   "pins": [
+    [
+     0,
+     -2
+    ],
+    [
+     0,
+     2
+    ]
+   ],
+   "p": {
+    "v1": 5,
+    "v2": -5,
+    "delay": 1e-06,
+    "rise": 1e-09,
+    "fall": 1e-09,
+    "width": 1e-06,
+    "period": 2e-06
+   }
+  },
+  {
+   "id": "R1",
+   "type": "res",
+   "pins": [
+    [
+     10,
+     0
+    ],
+    [
+     14,
+     0
+    ]
+   ],
+   "p": {
+    "r": 1000
+   }
+  },
+  {
+   "id": "GND2",
+   "type": "gnd",
+   "pins": [
+    [
+     28,
+     0
+    ]
+   ]
+  },
+  {
+   "id": "D1",
+   "type": "diode",
+   "pins": [
+    [
+     22,
+     0
+    ],
+    [
+     26,
+     0
+    ]
+   ],
+   "p": {
+    "is": 1e-14,
+    "n": 1.2,
+    "rs": 10,
+    "cj0": 1e-11,
+    "tt": 1e-08
+   }
+  }
+ ],
+ "wires": [
+  [
+   0,
+   -2,
+   0,
+   -4
+  ],
+  [
+   0,
+   2,
+   0,
+   4
+  ],
+  [
+   10,
+   0,
+   8,
+   0
+  ],
+  [
+   14,
+   0,
+   16,
+   0
+  ],
+  [
+   22,
+   0,
+   20,
+   0
+  ],
+  [
+   26,
+   0,
+   28,
+   0
+  ]
+ ],
+ "labels": [
+  {
+   "name": "IN",
+   "at": [
+    0,
+    -4
+   ]
+  },
+  {
+   "name": "IN",
+   "at": [
+    8,
+    0
+   ]
+  },
+  {
+   "name": "A",
+   "at": [
+    16,
+    0
+   ]
+  },
+  {
+   "name": "A",
+   "at": [
+    20,
+    0
+   ]
+  }
+ ],
+ "probes": [
+  {
+   "label": "V diode",
+   "kind": "v",
+   "at": [
+    16,
+    0
+   ]
+  }
+ ]
+}

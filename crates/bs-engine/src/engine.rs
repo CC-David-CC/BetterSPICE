@@ -2,7 +2,6 @@
 //! stepping) and the adaptive transient (trapezoidal with backward-Euler
 //! restarts, LTE control, breakpoints, event location, step halving).
 
-use crate::checks::join_and;
 use crate::circuit::Circuit;
 use crate::device::{Device, DigitalValue};
 use crate::diag::{codes, eng, Diag};
@@ -281,6 +280,8 @@ pub struct Engine {
     pub force_be: bool,
     /// Extra breakpoint (tran stop time).
     pub stop_bp: f64,
+    /// Linear circuits: key of the matrix the LU currently holds.
+    lu_key: Option<(bool, u64, u64)>,
 }
 
 impl Engine {
@@ -381,6 +382,7 @@ impl Engine {
             lte_dev: None,
             force_be: false,
             stop_bp: f64::INFINITY,
+            lu_key: None,
         })
     }
 
@@ -435,8 +437,15 @@ impl Engine {
             }
             self.vals[0] = 0.0;
             self.rhs[0] = 0.0;
-            if let Err(s) = self.lu.factor(&self.vals) {
-                return Err(NewtonFail::Singular(s));
+            let key = (mode == Mode::Dc, ag0.to_bits(), diag.to_bits());
+            if !(self.all_linear && self.lu_key == Some(key)) {
+                self.lu_key = None;
+                if let Err(s) = self.lu.factor(&self.vals) {
+                    return Err(NewtonFail::Singular(s));
+                }
+                if self.all_linear {
+                    self.lu_key = Some(key);
+                }
             }
             self.lu.solve(&mut self.rhs);
             self.iters = it + 1;
@@ -467,6 +476,32 @@ impl Engine {
                 // restart from the old guess, cannot recover in this solve
                 self.xg.copy_from_slice(&self.xold);
                 return Err(NewtonFail::NoConv);
+            }
+            if self.all_linear && !noncon {
+                // a linear system is solved exactly by one solve; reload once
+                // at the solution so the integration states hold its charges
+                self.vals.iter_mut().for_each(|v| *v = 0.0);
+                self.rhs.iter_mut().for_each(|v| *v = 0.0);
+                let mut cx = LoadCtx {
+                    x: &self.xg,
+                    m: &mut self.vals,
+                    rhs: &mut self.rhs,
+                    st: &mut self.st,
+                    mode,
+                    t,
+                    h,
+                    ag0,
+                    trap,
+                    srcfact,
+                    gmin: self.opts.gmin,
+                    noncon: false,
+                    init: false,
+                    max_step: self.max_step,
+                };
+                for d in self.devs.iter_mut() {
+                    d.load(&mut cx);
+                }
+                return Ok(it + 1);
             }
             if conv && self.devs.iter().all(|d| d.converged(&self.xg)) {
                 return Ok(it + 1);
@@ -1022,6 +1057,22 @@ impl Engine {
             .collect()
     }
 
+    /// Power per part into `out` (no allocation once sized).
+    pub fn powers_into(&self, pin_i: &[Vec<f64>], out: &mut Vec<f64>) {
+        out.resize(self.parts.len(), 0.0);
+        for (k, (p, i)) in self.parts.iter().zip(pin_i).enumerate() {
+            out[k] = p.nets.iter().zip(i).map(|(&n, &c)| self.x[n] * c).sum();
+        }
+    }
+
+    /// UI state per part into `out`.
+    pub fn states_into(&self, out: &mut Vec<f64>) {
+        out.resize(self.devs.len(), 0.0);
+        for (k, d) in self.devs.iter().enumerate() {
+            out[k] = d.ui_state(&self.x);
+        }
+    }
+
     pub fn node_v(&self) -> Vec<f64> {
         self.x[..self.nnodes].to_vec()
     }
@@ -1029,18 +1080,19 @@ impl Engine {
     /// Jacobian at the accepted solution: (G, C) value arrays for AC.
     pub fn linearize(&mut self) -> Result<(Vec<f64>, Vec<f64>), Diag> {
         let x = self.x.clone();
-        // G: DC load at x
+        // G: transient-mode load with ag0 = 0 (h = inf): caps open, inductors
+        // short, initial conditions inactive
         self.xg.copy_from_slice(&x);
-        self.load_at(Mode::Dc, 1.0);
+        let saved = self.st.clone();
+        self.st.freeze();
+        self.load_at(Mode::Tran, f64::INFINITY);
         let g = self.vals.clone();
         // G + C: BE load with ag0 = 1 (h = 1) and history at x
-        let saved = self.st.clone();
         self.st.freeze();
         self.load_at(Mode::Tran, 1.0);
         let gc = self.vals.clone();
         self.st = saved;
         let c: Vec<f64> = gc.iter().zip(&g).map(|(a, b)| a - b).collect();
-        let _ = join_and(&[]);
         Ok((g, c))
     }
 
@@ -1074,8 +1126,23 @@ impl Engine {
 
     /// Restart integration order (after an in-place parameter change).
     pub fn reset_order(&mut self) {
+        self.lu_key = None;
         self.order1 = true;
         self.npts = 0;
+    }
+
+    /// Time `n` refactorizations + solves of the present matrix (dev profiling).
+    pub fn bench_lu(&mut self, n: usize) -> (u32, usize) {
+        for _ in 0..n {
+            let _ = self.lu.factor(&self.vals);
+            self.lu.solve(&mut self.rhs);
+        }
+        (self.lu.reorders(), self.lu.lu_nnz())
+    }
+
+    /// Sparse re-orderings so far (performance diagnostics).
+    pub fn lu_reorders(&self) -> u32 {
+        self.lu.reorders()
     }
 
     pub fn pattern(&self) -> &Pattern {

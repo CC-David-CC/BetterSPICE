@@ -1,0 +1,13 @@
+{
+ "note": "Series resistance, depletion capacitance and transit-time charge (diffusion capacitance).",
+ "analyses": [
+  {
+   "type": "op"
+  },
+  {
+   "type": "tran",
+   "stop": 4e-06,
+   "maxStep": 2e-09
+  }
+ ]
+}

@@ -58,8 +58,11 @@ const SCENARIOS = [
   { name: 'palette', steps: [key('Control+k')] },
   { name: 'palette-query', steps: [key('Control+k'), page => page.keyboard.type('mos')] },
   { name: 'examples', steps: [key('e')] },
+  { name: 'example-open', steps: [key('e'), async page => { await sleep(300); await page.keyboard.press('ArrowDown'); await page.keyboard.press('Enter'); await sleep(800); }] },
   { name: 'examples-search', steps: [key('e'), page => page.keyboard.type('buck')] },
   { name: 'library-search', steps: [click('#lib-search'), page => page.keyboard.type('lm')] },
+  { name: 'library-50k-idle', query: 'bigcatalog=50000', steps: [] },
+  { name: 'library-50k', query: 'bigcatalog=50000', steps: [click('#lib-search'), page => page.keyboard.type('lm')] },
   { name: 'library-showall', steps: [click('.sub .more')] },
   { name: 'library-all-open', steps: [bs(() => window.__bs.openAllCategories())] },
   { name: 'inspector-res', steps: [bs(() => window.__bs.select(['RL']))] },
@@ -83,6 +86,8 @@ const SCENARIOS = [
   { name: 'split', steps: [bs(() => window.__bs.runAnalysis('tran')), bs(() => window.__bs.run('view.split'))] },
   ...['tran', 'ac', 'dc', 'op', 'step', 'fft'].map(k => ({ name: `setup-${k}`, steps: [bs(k2 => window.__bs.setup(k2), k)] })),
   ...[0, 1, 2, 3, 4, 5, 6].map(i => ({ name: `wizard-step${i + 1}`, steps: [bs(n => window.__bs.wizard(n), i)] })),
+  ...[['D1', 'library'], ['D1', 'quick'], ['U1', 'advanced'], ['RL', 'quick'], ['C1', 'library']].map(([id, tab]) => ({ name: `model-${id}-${tab}`, steps: [bs((i, t) => window.__bs.model(i, t), id, tab)] })),
+  { name: 'import-report', steps: [bs(() => window.__bs.importDemo())] },
   { name: 'shortcuts', steps: [bs(() => window.__bs.run('help.shortcuts'))] },
   { name: 'about', steps: [bs(() => window.__bs.run('help.about'))] },
   { name: 'tabs', steps: [bs(() => window.__bs.run('file.new')), bs(() => window.__bs.run('file.new'))] },
@@ -104,7 +109,7 @@ async function main() {
       await page.setViewport({ width: w, height: h, deviceScaleFactor: 1 });
       for (const sc of SCENARIOS) {
         if (only && !sc.name.includes(only)) continue;
-        await page.goto(server.url + '?audit=1', { waitUntil: 'networkidle0' });
+        await page.goto(server.url + '?audit=1' + (sc.query ? '&' + sc.query : ''), { waitUntil: 'networkidle0' });
         await page.evaluate(() => document.fonts.ready);
         await page.waitForFunction(() => !!window.__bs, { timeout: 5000 });
         await page.evaluate(() => window.__bs.pause());

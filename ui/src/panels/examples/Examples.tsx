@@ -6,6 +6,8 @@ import { examples, categories, loadExamples, openExample, type ExampleEntry } fr
 import { exCategory, exQuery } from './state';
 import { Thumb } from './thumbs';
 
+const firstSentence = (s: string) => { const m = /^(.+?[.;:])(\s|$)/.exec(s); return m ? m[1].replace(/[;:]$/, '') : s; };
+
 export function Examples() {
   useEffect(() => { loadExamples(); }, []);
   const input = useRef<HTMLInputElement>(null);
@@ -53,8 +55,8 @@ export function Examples() {
         <div class="ex-list" ref={listRef} role="listbox" aria-label="Examples">
           {list.map((e, i) => (
             <button key={e.path} role="option" aria-selected={i === sel} class={'ex-item' + (i === sel ? ' on' : '')}
-              onMouseMove={() => setSel(i)} onClick={ev => openExample(e, ev.shiftKey)} title={e.path}>
-              <Thumb e={e} /><b>{e.name}</b><span>{e.description}</span>
+              onMouseMove={() => setSel(i)} onClick={ev => openExample(e, ev.shiftKey)} title={e.description}>
+              <Thumb e={e} /><b>{e.name}</b><span>{firstSentence(e.description)}</span>
             </button>
           ))}
           {list.length === 0 && <div class="ex-none">No example matches “{exQuery.value}”.</div>}

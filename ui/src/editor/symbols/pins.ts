@@ -26,6 +26,12 @@ const GATE2 = fixed({ '*': [['in1', -3, -1], ['in2', -3, 1], ['out', 3, 0]] });
 
 export const REG_TITLE: Record<string, string> = { ldo: 'LDO', buck: 'BUCK', boost: 'BOOST', buckboost: 'BUCK-BOOST', chargepump: 'Q-PUMP', iso: 'ISO', ref: 'REF' };
 
+/** Optional extension table written by AG7 (ui/src/editor/symbols/ext-pins.ts, same format). Missing file = empty. */
+const EXT = import.meta.glob('./ext-pins.ts', { eager: true }) as Record<string, any>;
+const extMod: any = Object.values(EXT)[0] || {};
+/** Base info (name, prefix, family, params, variants) for extension types, if the extension provides it. */
+export const EXT_BASE: Record<string, any> = extMod.EXT_BASE || extMod.BASE || {};
+
 export const PINS: Record<string, PinDef> = {
   res: two('a', 'b'), cap: two('a', 'b'), ind: two('a', 'b'), switch: two('a', 'b'), fuse: two('a', 'b'),
   pot: fixed({ '*': [['a', -2, 0], ['b', 2, 0], ['wiper', 0, -2]] }),
@@ -73,6 +79,9 @@ export const PINS: Record<string, PinDef> = {
   and: GATE2, or: GATE2, nand: GATE2, nor: GATE2, xor: GATE2,
   dff: ic(() => ({ title: 'D FF', pins: pt('D:l CLK:l Q:r QN:r') })),
   counter4: ic(() => ({ title: 'CTR4', pins: pt('CLK:l Q0:r Q1:r Q2:r Q3:r') })),
+  // X: generic subcircuit / IC (pins from p.pinout "name:side ...", physics from the assigned model)
+  subckt: ic((_v, p) => ({ title: String(p?.title || p?.model || 'X').slice(0, 12), pins: pt(String(p?.pinout || '1:l 2:l 3:r 4:r')) }), 'pins from p.pinout ("name:side ..."), title = p.title or p.model'),
+  ...(extMod.EXT_PINS || extMod.PINS || {}),
 };
 
 const H2: Pt[] = [[-2, 0], [2, 0]];
