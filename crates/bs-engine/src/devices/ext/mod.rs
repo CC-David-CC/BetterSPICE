@@ -3,6 +3,13 @@
 //!
 //! The engine core asks this module first: every hook returns `None` for a
 //! type it does not own, so the core tables stay untouched.
+//!
+//! Conventions shared by every ext device:
+//! - discrete state (armature, switch position, mux channel, triac latch)
+//!   changes only in `accept`; threshold crossings are located with `event`;
+//! - contacts and analog switches move exponentially in resistance over
+//!   `tsw` (see [`common::Contact`]) with exact breakpoints at both ends;
+//! - nothing allocates after `setup`.
 
 use crate::checks::DcInfo;
 use crate::circuit::Part;
@@ -10,30 +17,44 @@ use crate::device::Device;
 use crate::diag::Diag;
 use crate::params::Spec;
 
+pub mod common;
+pub mod relay;
+
 /// Build the model for an ext type (`None` = not an ext type).
-pub fn build(_p: &Part) -> Option<Result<Box<dyn Device>, Diag>> {
-    None
+pub fn build(p: &Part) -> Option<Result<Box<dyn Device>, Diag>> {
+    Some(match p.kind.as_str() {
+        "relay" | "relay_latch" => relay::Relay::build(p),
+        _ => return None,
+    })
 }
 
 /// Pin names of an ext type in DEVICES.md order.
-pub fn pin_names(_kind: &str, _variant: Option<&str>) -> Option<&'static [&'static str]> {
-    None
+pub fn pin_names(kind: &str, variant: Option<&str>) -> Option<&'static [&'static str]> {
+    relay::pin_names(kind, variant)
 }
 
 /// Allowed pin counts of an ext type.
-pub fn pin_counts(_kind: &str, _variant: Option<&str>) -> Option<&'static [usize]> {
-    None
+pub fn pin_counts(kind: &str, variant: Option<&str>) -> Option<&'static [usize]> {
+    relay::pin_counts(kind, variant)
 }
 
 /// Parameter ranges of an ext type.
-pub fn specs(_kind: &str) -> Option<Vec<Spec>> {
-    None
+pub fn specs(kind: &str) -> Option<Vec<Spec>> {
+    relay::specs(kind)
 }
 
 /// Extra checks (variants, cross-parameter rules) for ext types.
-pub fn check_part(_part: &Part, _out: &mut Vec<Diag>) {}
+pub fn check_part(p: &Part, out: &mut Vec<Diag>) {
+    match p.kind.as_str() {
+        "relay" | "relay_latch" => relay::check_part(p, out),
+        _ => {}
+    }
+}
 
 /// DC connectivity of an ext type for the pre-solve graph checks.
-pub fn dc_info(_part: &Part) -> Option<DcInfo> {
-    None
+pub fn dc_info(p: &Part) -> Option<DcInfo> {
+    Some(match p.kind.as_str() {
+        "relay" | "relay_latch" => relay::dc_info(p),
+        _ => return None,
+    })
 }
