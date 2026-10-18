@@ -1,0 +1,598 @@
+//! MNA matrix pattern and LU solvers.
+//!
+//! Devices get *handles* into a flat value array during setup (index 0 is a
+//! trash slot used for every ground row/column, so stamping is branchless).
+//! The solver keeps the pattern: the sparse LU orders pivots once
+//! (Markowitz with a threshold, on the first numeric values) and computes the
+//! fill pattern; every later factorization reuses ordering and pattern and
+//! only re-orders when a pivot becomes too small.
+
+use std::collections::{BTreeMap, BTreeSet, HashMap};
+
+use crate::num::Scalar;
+
+/// Builds the sparsity pattern. Rows/cols are unknown indices 1..=n; 0 = ground.
+#[derive(Default, Clone)]
+pub struct Pattern {
+    map: HashMap<(usize, usize), usize>,
+    /// (row, col) of each handle, 1-based; handle 0 = trash.
+    pub pos: Vec<(usize, usize)>,
+}
+
+impl Pattern {
+    pub fn new() -> Pattern {
+        Pattern { map: HashMap::new(), pos: vec![(0, 0)] }
+    }
+    /// Handle for entry (r, c). Ground rows/cols map to the trash slot.
+    pub fn entry(&mut self, r: usize, c: usize) -> usize {
+        if r == 0 || c == 0 {
+            return 0;
+        }
+        if let Some(&h) = self.map.get(&(r, c)) {
+            return h;
+        }
+        let h = self.pos.len();
+        self.pos.push((r, c));
+        self.map.insert((r, c), h);
+        h
+    }
+    pub fn len(&self) -> usize {
+        self.pos.len()
+    }
+    pub fn is_empty(&self) -> bool {
+        self.pos.len() <= 1
+    }
+}
+
+/// Factorization failure: the pivot for unknown `col` (1-based) vanished.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub struct Singular {
+    pub col: usize,
+}
+
+/// LU solver for a fixed pattern.
+pub enum Lu<T: Scalar> {
+    Dense(DenseLu<T>),
+    Sparse(SparseLu<T>),
+}
+
+/// Size at which the sparse solver takes over.
+pub const SPARSE_MIN: usize = 40;
+
+impl<T: Scalar> Lu<T> {
+    pub fn new(n: usize, pat: &Pattern) -> Lu<T> {
+        if n < SPARSE_MIN {
+            Lu::Dense(DenseLu::new(n, pat))
+        } else {
+            Lu::Sparse(SparseLu::new(n, pat))
+        }
+    }
+    pub fn new_sparse(n: usize, pat: &Pattern) -> Lu<T> {
+        Lu::Sparse(SparseLu::new(n, pat))
+    }
+    pub fn new_dense(n: usize, pat: &Pattern) -> Lu<T> {
+        Lu::Dense(DenseLu::new(n, pat))
+    }
+    /// Factor the matrix given by `vals` (indexed by handle).
+    pub fn factor(&mut self, vals: &[T]) -> Result<(), Singular> {
+        match self {
+            Lu::Dense(d) => d.factor(vals),
+            Lu::Sparse(s) => s.factor(vals),
+        }
+    }
+    /// Solve in place: `b[1..=n]` holds the rhs on entry and x on exit; b[0] = 0.
+    pub fn solve(&mut self, b: &mut [T]) {
+        match self {
+            Lu::Dense(d) => d.solve(b),
+            Lu::Sparse(s) => s.solve(b),
+        }
+        b[0] = T::zero();
+    }
+    pub fn n(&self) -> usize {
+        match self {
+            Lu::Dense(d) => d.n,
+            Lu::Sparse(s) => s.n,
+        }
+    }
+    /// Number of re-orderings done so far (sparse only).
+    pub fn reorders(&self) -> u32 {
+        match self {
+            Lu::Dense(_) => 0,
+            Lu::Sparse(s) => s.reorders,
+        }
+    }
+}
+
+/// Dense LU with partial pivoting (small circuits).
+pub struct DenseLu<T: Scalar> {
+    n: usize,
+    a: Vec<T>,
+    perm: Vec<usize>,
+    didx: Vec<usize>,
+    work: Vec<T>,
+}
+
+impl<T: Scalar> DenseLu<T> {
+    fn new(n: usize, pat: &Pattern) -> DenseLu<T> {
+        let didx = pat
+            .pos
+            .iter()
+            .map(|&(r, c)| if r == 0 || c == 0 { usize::MAX } else { (r - 1) * n + (c - 1) })
+            .collect();
+        DenseLu { n, a: vec![T::zero(); n * n], perm: (0..n).collect(), didx, work: vec![T::zero(); n] }
+    }
+    fn factor(&mut self, vals: &[T]) -> Result<(), Singular> {
+        let n = self.n;
+        let a = &mut self.a;
+        for x in a.iter_mut() {
+            *x = T::zero();
+        }
+        for (h, &d) in self.didx.iter().enumerate().skip(1) {
+            a[d] += vals[h];
+        }
+        for (i, p) in self.perm.iter_mut().enumerate() {
+            *p = i;
+        }
+        // column scaling reference for the singularity test
+        for k in 0..n {
+            let mut piv = k;
+            let mut max = a[k * n + k].mag();
+            for r in k + 1..n {
+                let v = a[r * n + k].mag();
+                if v > max {
+                    max = v;
+                    piv = r;
+                }
+            }
+            if max == 0.0 || !max.is_finite() {
+                return Err(Singular { col: k + 1 });
+            }
+            if piv != k {
+                for c in 0..n {
+                    a.swap(k * n + c, piv * n + c);
+                }
+                self.perm.swap(k, piv);
+            }
+            let d = a[k * n + k];
+            for r in k + 1..n {
+                let f = a[r * n + k];
+                if f != T::zero() {
+                    let f = f / d;
+                    a[r * n + k] = f;
+                    for c in k + 1..n {
+                        let u = a[k * n + c];
+                        a[r * n + c] -= f * u;
+                    }
+                }
+            }
+        }
+        Ok(())
+    }
+    fn solve(&mut self, b: &mut [T]) {
+        let n = self.n;
+        let a = &self.a;
+        let w = &mut self.work;
+        for i in 0..n {
+            w[i] = b[self.perm[i] + 1];
+        }
+        for i in 0..n {
+            let mut s = w[i];
+            for k in 0..i {
+                s -= a[i * n + k] * w[k];
+            }
+            w[i] = s;
+        }
+        for i in (0..n).rev() {
+            let mut s = w[i];
+            for k in i + 1..n {
+                s -= a[i * n + k] * w[k];
+            }
+            w[i] = s / a[i * n + i];
+        }
+        b[1..=n].copy_from_slice(&w[..n]);
+    }
+}
+
+/// Sparse LU with static pivoting, Markowitz ordering and pattern reuse.
+pub struct SparseLu<T: Scalar> {
+    n: usize,
+    /// Input entries (row, col), 0-based, per handle (usize::MAX for trash).
+    inp: Vec<(usize, usize)>,
+    ordered: bool,
+    /// step -> original row / col (0-based)
+    rperm: Vec<usize>,
+    cperm: Vec<usize>,
+    rowptr: Vec<usize>,
+    cols: Vec<usize>,
+    diag: Vec<usize>,
+    lu: Vec<T>,
+    /// handle -> index into lu
+    scat: Vec<usize>,
+    work: Vec<T>,
+    rowmax: Vec<f64>,
+    pub reorders: u32,
+}
+
+impl<T: Scalar> SparseLu<T> {
+    fn new(n: usize, pat: &Pattern) -> SparseLu<T> {
+        let inp = pat
+            .pos
+            .iter()
+            .map(|&(r, c)| if r == 0 || c == 0 { (usize::MAX, usize::MAX) } else { (r - 1, c - 1) })
+            .collect();
+        SparseLu {
+            n,
+            inp,
+            ordered: false,
+            rperm: vec![],
+            cperm: vec![],
+            rowptr: vec![],
+            cols: vec![],
+            diag: vec![],
+            lu: vec![],
+            scat: vec![],
+            work: vec![T::zero(); n],
+            rowmax: vec![0.0; n],
+            reorders: 0,
+        }
+    }
+
+    fn factor(&mut self, vals: &[T]) -> Result<(), Singular> {
+        if !self.ordered {
+            self.order(vals)?;
+        }
+        match self.numeric(vals) {
+            Ok(()) => Ok(()),
+            Err(_) => {
+                self.order(vals)?;
+                self.numeric(vals).map_err(|step| Singular { col: self.cperm[step] + 1 })
+            }
+        }
+    }
+
+    /// Markowitz pivot selection on the current values, then symbolic fill.
+    fn order(&mut self, vals: &[T]) -> Result<(), Singular> {
+        let n = self.n;
+        self.reorders += 1;
+        let mut rows: Vec<BTreeMap<usize, T>> = vec![BTreeMap::new(); n];
+        for (h, &(r, c)) in self.inp.iter().enumerate() {
+            if r == usize::MAX {
+                continue;
+            }
+            *rows[r].entry(c).or_insert(T::zero()) += vals[h];
+        }
+        let mut colset: Vec<BTreeSet<usize>> = vec![BTreeSet::new(); n];
+        for (r, row) in rows.iter().enumerate() {
+            for &c in row.keys() {
+                colset[c].insert(r);
+            }
+        }
+        let mut row_done = vec![false; n];
+        let mut col_done = vec![false; n];
+        let mut rperm = Vec::with_capacity(n);
+        let mut cperm = Vec::with_capacity(n);
+        let mut colmax = vec![0.0f64; n];
+        for _step in 0..n {
+            // column maxima of the active submatrix
+            for c in 0..n {
+                if col_done[c] {
+                    continue;
+                }
+                let mut m = 0.0f64;
+                for &r in &colset[c] {
+                    m = m.max(rows[r][&c].mag());
+                }
+                colmax[c] = m;
+            }
+            let mut best: Option<(usize, usize)> = None;
+            let mut best_cost = usize::MAX;
+            let mut best_rel = 0.0f64;
+            'search: for r in 0..n {
+                if row_done[r] {
+                    continue;
+                }
+                let rc = rows[r].len() - 1;
+                for (&c, v) in &rows[r] {
+                    let m = v.mag();
+                    if m == 0.0 || colmax[c] == 0.0 {
+                        continue;
+                    }
+                    let rel = m / colmax[c];
+                    if rel < 1e-3 {
+                        continue;
+                    }
+                    let cost = rc * (colset[c].len() - 1);
+                    if cost < best_cost || (cost == best_cost && rel > best_rel) {
+                        best_cost = cost;
+                        best_rel = rel;
+                        best = Some((r, c));
+                        if cost == 0 && rel >= 0.999 {
+                            break 'search;
+                        }
+                    }
+                }
+            }
+            let Some((pr, pc)) = best else {
+                let c = (0..n).find(|&c| !col_done[c]).unwrap_or(0);
+                return Err(Singular { col: c + 1 });
+            };
+            // eliminate
+            let prow: Vec<(usize, T)> = rows[pr].iter().map(|(&c, &v)| (c, v)).collect();
+            let piv = rows[pr][&pc];
+            let others: Vec<usize> = colset[pc].iter().copied().filter(|&r| r != pr).collect();
+            for r in others {
+                let f = rows[r].remove(&pc).unwrap_or(T::zero()) / piv;
+                for &(c, v) in &prow {
+                    if c == pc {
+                        continue;
+                    }
+                    let e = rows[r].entry(c).or_insert_with(|| {
+                        colset[c].insert(r);
+                        T::zero()
+                    });
+                    *e -= f * v;
+                }
+            }
+            for &(c, _) in &prow {
+                colset[c].remove(&pr);
+            }
+            colset[pc].clear();
+            rows[pr].clear();
+            row_done[pr] = true;
+            col_done[pc] = true;
+            rperm.push(pr);
+            cperm.push(pc);
+        }
+        let mut rinv = vec![0; n];
+        let mut cinv = vec![0; n];
+        for k in 0..n {
+            rinv[rperm[k]] = k;
+            cinv[cperm[k]] = k;
+        }
+        // symbolic fill in pivot order
+        let mut pat: Vec<BTreeSet<usize>> = vec![BTreeSet::new(); n];
+        for &(r, c) in &self.inp {
+            if r != usize::MAX {
+                pat[rinv[r]].insert(cinv[c]);
+            }
+        }
+        let mut upper: Vec<Vec<usize>> = vec![Vec::new(); n];
+        for i in 0..n {
+            let mut s = std::mem::take(&mut pat[i]);
+            s.insert(i);
+            let mut k = 0;
+            while let Some(&kk) = s.range(k..i).next() {
+                for &j in &upper[kk] {
+                    s.insert(j);
+                }
+                k = kk + 1;
+            }
+            upper[i] = s.range(i + 1..).copied().collect();
+            pat[i] = s;
+        }
+        let mut rowptr = Vec::with_capacity(n + 1);
+        let mut cols = Vec::new();
+        let mut diag = Vec::with_capacity(n);
+        rowptr.push(0);
+        for (i, s) in pat.iter().enumerate() {
+            for &c in s {
+                if c == i {
+                    diag.push(cols.len());
+                }
+                cols.push(c);
+            }
+            rowptr.push(cols.len());
+        }
+        // scatter map
+        let mut scat = Vec::with_capacity(self.inp.len());
+        for &(r, c) in &self.inp {
+            if r == usize::MAX {
+                scat.push(usize::MAX);
+                continue;
+            }
+            let (i, j) = (rinv[r], cinv[c]);
+            let row = &cols[rowptr[i]..rowptr[i + 1]];
+            let k = row.binary_search(&j).expect("pattern entry");
+            scat.push(rowptr[i] + k);
+        }
+        self.lu = vec![T::zero(); cols.len()];
+        self.rperm = rperm;
+        self.cperm = cperm;
+        self.rowptr = rowptr;
+        self.cols = cols;
+        self.diag = diag;
+        self.scat = scat;
+        self.ordered = true;
+        Ok(())
+    }
+
+    /// Numeric factorization with the stored order. Err(step) on a bad pivot.
+    fn numeric(&mut self, vals: &[T]) -> Result<(), usize> {
+        let n = self.n;
+        for x in self.lu.iter_mut() {
+            *x = T::zero();
+        }
+        for x in self.rowmax.iter_mut() {
+            *x = 0.0;
+        }
+        for (h, &k) in self.scat.iter().enumerate() {
+            if k != usize::MAX {
+                self.lu[k] += vals[h];
+            }
+        }
+        for i in 0..n {
+            let (a, b) = (self.rowptr[i], self.rowptr[i + 1]);
+            let mut rm = 0.0f64;
+            for p in a..b {
+                rm = rm.max(self.lu[p].mag());
+            }
+            self.rowmax[i] = rm;
+        }
+        let w = &mut self.work;
+        for i in 0..n {
+            let (a, b, d) = (self.rowptr[i], self.rowptr[i + 1], self.diag[i]);
+            for p in a..b {
+                w[self.cols[p]] = self.lu[p];
+            }
+            for p in a..d {
+                let k = self.cols[p];
+                let l = w[k] / self.lu[self.diag[k]];
+                w[k] = l;
+                if l != T::zero() {
+                    for q in self.diag[k] + 1..self.rowptr[k + 1] {
+                        let j = self.cols[q];
+                        let u = self.lu[q];
+                        w[j] -= l * u;
+                    }
+                }
+            }
+            for p in a..b {
+                let c = self.cols[p];
+                self.lu[p] = w[c];
+                w[c] = T::zero();
+            }
+            let pv = self.lu[d].mag();
+            if pv == 0.0 || !pv.is_finite() || pv < 1e-14 * self.rowmax[i] {
+                return Err(i);
+            }
+        }
+        Ok(())
+    }
+
+    fn solve(&mut self, b: &mut [T]) {
+        let n = self.n;
+        let w = &mut self.work;
+        for i in 0..n {
+            w[i] = b[self.rperm[i] + 1];
+        }
+        for i in 0..n {
+            let mut s = w[i];
+            for p in self.rowptr[i]..self.diag[i] {
+                s -= self.lu[p] * w[self.cols[p]];
+            }
+            w[i] = s;
+        }
+        for i in (0..n).rev() {
+            let d = self.diag[i];
+            let mut s = w[i];
+            for p in d + 1..self.rowptr[i + 1] {
+                s -= self.lu[p] * w[self.cols[p]];
+            }
+            w[i] = s / self.lu[d];
+        }
+        for i in 0..n {
+            b[self.cperm[i] + 1] = w[i];
+        }
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use crate::num::C64;
+
+    fn build(a: &[&[f64]]) -> (Pattern, Vec<f64>) {
+        let mut p = Pattern::new();
+        let mut v = vec![0.0];
+        for (r, row) in a.iter().enumerate() {
+            for (c, &x) in row.iter().enumerate() {
+                if x != 0.0 {
+                    let h = p.entry(r + 1, c + 1);
+                    if h >= v.len() {
+                        v.resize(h + 1, 0.0);
+                    }
+                    v[h] += x;
+                }
+            }
+        }
+        (p, v)
+    }
+
+    #[test]
+    fn pattern_handles_unique() {
+        let mut p = Pattern::new();
+        let a = p.entry(1, 1);
+        let b = p.entry(1, 2);
+        let a2 = p.entry(1, 1);
+        assert_eq!(a, a2);
+        assert_ne!(a, b);
+        assert_eq!(p.entry(0, 3), 0);
+        assert_eq!(p.len(), 3);
+    }
+
+    #[test]
+    fn dense_and_sparse_agree() {
+        // MNA-like matrix with a zero diagonal (voltage source branch)
+        let a: [&[f64]; 4] = [&[2.0, -1.0, 0.0, 1.0], &[-1.0, 2.0, -1.0, 0.0], &[0.0, -1.0, 1.5, 0.0], &[1.0, 0.0, 0.0, 0.0]];
+        let (p, v) = build(&a);
+        let rhs = [0.0, 0.0, 1.0, 0.5, 5.0];
+        for sparse in [false, true] {
+            let mut lu: Lu<f64> = if sparse { Lu::new_sparse(4, &p) } else { Lu::new_dense(4, &p) };
+            lu.factor(&v).unwrap();
+            let mut b = rhs;
+            lu.solve(&mut b);
+            // check A x = rhs
+            for (r, row) in a.iter().enumerate() {
+                let s: f64 = row.iter().enumerate().map(|(c, &x)| x * b[c + 1]).sum();
+                assert!((s - rhs[r + 1]).abs() < 1e-12, "row {r}: {s}");
+            }
+            // refactor with same pattern
+            lu.factor(&v).unwrap();
+        }
+    }
+
+    #[test]
+    fn sparse_ladder_and_complex() {
+        let n = 300;
+        let mut p = Pattern::new();
+        let mut v = vec![0.0];
+        let mut add = |p: &mut Pattern, r, c, x: f64| {
+            let h = p.entry(r, c);
+            if h >= v.len() {
+                v.resize(h + 1, 0.0);
+            }
+            v[h] += x;
+        };
+        for i in 1..=n {
+            add(&mut p, i, i, 2.0 + 1e-3);
+            if i > 1 {
+                add(&mut p, i, i - 1, -1.0);
+                add(&mut p, i - 1, i, -1.0);
+            }
+        }
+        let mut lu: Lu<f64> = Lu::new(n, &p);
+        assert!(matches!(lu, Lu::Sparse(_)));
+        lu.factor(&v).unwrap();
+        let mut b = vec![1.0; n + 1];
+        b[0] = 0.0;
+        let rhs = b.clone();
+        lu.solve(&mut b);
+        for i in 1..=n {
+            let mut s = (2.0 + 1e-3) * b[i];
+            if i > 1 {
+                s -= b[i - 1];
+            }
+            if i < n {
+                s -= b[i + 1];
+            }
+            assert!((s - rhs[i]).abs() < 1e-9);
+        }
+        // complex
+        let cv: Vec<C64> = v.iter().map(|&x| C64::new(x, 0.1 * x)).collect();
+        let mut clu: Lu<C64> = Lu::new(n, &p);
+        clu.factor(&cv).unwrap();
+        let mut cb = vec![C64::new(1.0, 0.0); n + 1];
+        clu.solve(&mut cb);
+        assert!(cb[5].norm() > 0.0);
+    }
+
+    #[test]
+    fn singular_reported() {
+        let a: [&[f64]; 2] = [&[1.0, 1.0], &[1.0, 1.0]];
+        let (p, v) = build(&a);
+        let mut lu: Lu<f64> = Lu::new_sparse(2, &p);
+        assert!(lu.factor(&v).is_err());
+        let mut lu: Lu<f64> = Lu::new_dense(2, &p);
+        assert!(lu.factor(&v).is_err());
+    }
+}
