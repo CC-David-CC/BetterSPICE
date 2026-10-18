@@ -115,8 +115,8 @@ export interface ApplyOptions {
  * Apply a batch of ops as ONE undo step. Throws nothing: an invalid op produces an E_OP Diag in docDiags
  * and the whole batch is rejected. Returns the summary, or null when rejected.
  */
-export function applyOps(ops: Op[] | Op, author: Author = 'user', opts: ApplyOptions = {}): string | null {
-  const list = Array.isArray(ops) ? ops : [ops];
+export function applyOps(ops: Op[] | Op | any[], author: Author = 'user', opts: ApplyOptions = {}): string | null {
+  const list = (Array.isArray(ops) ? ops : [ops]).map(normalizeOp);
   if (!list.length) return null;
   const prev = doc.peek();
   let d = prev;
@@ -167,6 +167,26 @@ function centerOf(pts: Pt[]): Pt {
   let x0 = Infinity, y0 = Infinity, x1 = -Infinity, y1 = -Infinity;
   for (const p of pts) { x0 = Math.min(x0, p[0]); y0 = Math.min(y0, p[1]); x1 = Math.max(x1, p[0]); y1 = Math.max(y1, p[1]); }
   return [(x0 + x1) / 2, (y0 + y1) / 2];
+}
+
+/** Accept MCP / control-API spellings too: add_part, set_param, set_model, delete, add_wire, move_parts. */
+function normalizeOp(o: any): Op {
+  if (!o || typeof o !== 'object') return o;
+  let op: any = o;
+  switch (o.op) {
+    case 'add_part': op = { ...o, op: 'add' }; break;
+    case 'set_param': op = { ...o, op: 'set' }; break;
+    case 'set_model': op = { op: 'set', id: o.id, key: 'model', value: o.model }; break;
+    case 'delete': op = { ...o, op: 'del' }; break;
+    case 'add_wire': op = { ...o, op: 'wire' }; break;
+    case 'move_parts': op = { ...o, op: 'move' }; break;
+  }
+  if (op.op === 'add' && op.part && (!Array.isArray(op.part.pins) || !op.part.pins.length) && !op.part.at) {
+    const v = view.peek();
+    op = { ...op, part: { ...op.part, pins: undefined, at: [Math.round(v.cx), Math.round(v.cy)] } };
+  }
+  if (op.op === 'add' && op.part && Array.isArray(op.part.pins) && !op.part.pins.length) op = { ...op, part: { ...op.part, pins: undefined } };
+  return op as Op;
 }
 
 function mergeKind(a: ChangeKind | null, b: ChangeKind): ChangeKind {
