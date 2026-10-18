@@ -237,6 +237,7 @@ version = "0.1.0"
 dependencies = [
  "bs-engine",
  "miniz_oxide 0.8.9",
+ "regex",
  "serde",
  "serde_json",
 ]

@@ -28,8 +28,45 @@ pub enum Kind {
     Other,
 }
 
-/// Parse the first engineering number in `s`. Returns the value in SI units.
+/// Parse a component value, skipping ratings: "100V 100uF" -> 100 µF, "4.7uH_1.4A" -> 4.7 µH, "10k 1%" -> 10 kΩ.
 pub fn parse(s: &str, kind: Kind) -> Option<f64> {
+    let toks: Vec<&str> = s.split(|c: char| c.is_whitespace() || c == ',' || c == '/' || c == '_' || c == ';' || c == '，' || c == '@' || c == '(' || c == ')').filter(|t| !t.is_empty()).collect();
+    if toks.len() <= 1 {
+        return parse_one(s, kind);
+    }
+    let mut first: Option<f64> = None;
+    for t in &toks {
+        let low = t.to_ascii_lowercase();
+        let unit: String = low.trim_start_matches(|c: char| c.is_ascii_digit() || c == '.' || c == '+' || c == '-').to_string();
+        let rating = |u: &str| -> bool {
+            let u = u.trim_start_matches(|c: char| "fpnuµμmkgt".contains(c));
+            (u.starts_with('v') && kind != Kind::Volt) || (u.starts_with('a') && !u.starts_with("ad")) || u.starts_with('%') || u.starts_with('w') || u.starts_with("hz") || u.starts_with("ppm") || u.starts_with('°') || u.starts_with("deg")
+        };
+        if unit.is_empty() && !t.chars().next().map(|c| c.is_ascii_digit() || c == '.').unwrap_or(false) {
+            continue;
+        }
+        if rating(&unit) {
+            continue;
+        }
+        let Some(v) = parse_one(t, kind) else { continue };
+        let matches_kind = match kind {
+            Kind::Cap => unit.contains('f'),
+            Kind::Ind => unit.contains('h'),
+            Kind::Res => unit.contains('Ω') || unit.contains("ohm") || unit.contains('r') || unit.ends_with('k') || unit.ends_with('m'),
+            _ => false,
+        };
+        if matches_kind {
+            return Some(v);
+        }
+        if first.is_none() {
+            first = Some(v);
+        }
+    }
+    first.or_else(|| parse_one(s, kind))
+}
+
+/// Parse the first engineering number in `s`. Returns the value in SI units.
+fn parse_one(s: &str, kind: Kind) -> Option<f64> {
     let s = s.trim();
     if s.is_empty() {
         return None;
@@ -249,6 +286,10 @@ mod tests {
         assert!(close(parse("4.7uH_1.4A", Kind::Ind), 4.7e-6));
         assert!(close(parse("33R", Kind::Res), 33.0));
         assert!(close(parse("2u2", Kind::Cap), 2.2e-6));
+        assert!(close(parse("100V 100uF", Kind::Cap), 100e-6));
+        assert!(close(parse("10k 1%", Kind::Res), 10e3));
+        assert!(close(parse("4.7uH，1.6A", Kind::Ind), 4.7e-6));
+        assert!(close(parse("600Ω@100MHz", Kind::Res), 600.0));
     }
     #[test]
     fn mpns() {

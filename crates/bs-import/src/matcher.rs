@@ -244,6 +244,34 @@ fn roles_dev(c: &Comp, idx: &[usize], roles: &[Role], ty: &str, variant: Option<
     Some(dev(&c.reference, ty, variant, &names, m, anchor, conf, format!("{rule}; pins by {how}")))
 }
 
+/// Names first; then the package table for this type (footprint rows); then conventional numbers.
+fn roles_dev_f(f: &Feat, c: &Comp, idx: &[usize], roles: &[Role], ty: &str, variant: Option<&str>, rule: &str) -> Option<Dev> {
+    let names_ok = {
+        let mut used = HashSet::new();
+        roles.iter().all(|ro| {
+            let hit: Vec<usize> = idx.iter().copied().filter(|&i| !used.contains(&i) && ro.names.iter().any(|n| *n == c.pins[i].norm)).collect();
+            for &h in &hit {
+                used.insert(h);
+            }
+            !hit.is_empty() || !ro.req
+        })
+    };
+    if !names_ok {
+        if let Some((mut devs, _)) = pkg_lookup(f, c, Some(ty)) {
+            if devs.len() == 1 && devs[0].map.len() == roles.len() {
+                let mut d = devs.remove(0);
+                d.ty = ty.to_string();
+                if variant.is_some() {
+                    d.variant = variant.map(|s| s.to_string());
+                }
+                d.rule = format!("{rule}; {}", d.rule);
+                return Some(d);
+            }
+        }
+    }
+    roles_dev(c, idx, roles, ty, variant, rule)
+}
+
 fn all_idx(c: &Comp) -> Vec<usize> {
     // de-duplicate pins repeated in several units (KiCad unit-0 pins): keep the first per number
     let mut seen = HashSet::new();
@@ -427,6 +455,9 @@ fn value_param(f: &Feat, kind: Kind) -> Option<f64> {
 }
 
 fn is_polarized_cap(f: &Feat) -> bool {
+    if has_any(&f.all, &["unpolarized", "non-polarized", "nonpolarized", "non polarized", "unpolarised", "bipolar"]) {
+        return f.names.contains("+");
+    }
     has_any(&f.all, &["polarized", "polarised", "electrolytic", "tantal", "电解", "c_pol", "cp_", "supercap", "超级电容", "elko"]) || f.names.contains("+")
 }
 
@@ -630,8 +661,15 @@ fn gates(f: &Feat, c: &Comp) -> Option<Vec<Dev>> {
     let n_groups = groups.len();
     for (tag, gi, si) in groups {
         let strip = |i: usize| -> String { c.pins[i].norm.trim_start_matches(|ch: char| ch.is_ascii_digit()).to_string() };
-        let ins: Vec<usize> = gi.iter().copied().filter(|&i| matches!(strip(i).as_str(), "A" | "B" | "C" | "D" | "IN" | "I" | "IN1" | "IN2" | "IN3" | "IN4")).collect();
-        let outs: Vec<usize> = gi.iter().copied().filter(|&i| matches!(strip(i).as_str(), "Y" | "Q" | "OUT" | "O" | "~{Y}")).collect();
+        let mut ins: Vec<usize> = gi.iter().copied().filter(|&i| matches!(strip(i).as_str(), "A" | "B" | "C" | "D" | "IN" | "I" | "IN1" | "IN2" | "IN3" | "IN4")).collect();
+        let mut outs: Vec<usize> = gi.iter().copied().filter(|&i| matches!(strip(i).as_str(), "Y" | "Q" | "OUT" | "O" | "~{Y}")).collect();
+        if ins.is_empty() || outs.is_empty() {
+            // unnamed pins (KiCad 74xGxx): electrical type decides, inputs in pin-number order
+            let unnamed = |i: usize| c.pins[i].norm.is_empty() || c.pins[i].norm == "~";
+            ins = gi.iter().copied().filter(|&i| unnamed(i) && c.pins[i].etype == "input").collect();
+            ins.sort_by_key(|&i| c.pins[i].number.parse::<u32>().unwrap_or(0));
+            outs = gi.iter().copied().filter(|&i| unnamed(i) && (c.pins[i].etype == "output" || c.pins[i].etype == "tri_state")).collect();
+        }
         if outs.len() != 1 || ins.is_empty() {
             continue;
         }
@@ -974,7 +1012,7 @@ fn classify(ctx: &MatchCtx, c: &Comp, f: &Feat, notes: &mut Vec<String>) -> Outc
                 let mut d = mk(ty, if led { None } else { Some(v) }, &["anode", "cathode"], by_model_pins(&["anode", "cathode"], &["A", "K"], &["2", "1"]), "diode");
                 if d.map.iter().any(|m| m.is_empty()) {
                     // Sim.Pins absent and numbering unknown: fall back to names
-                    if let Some(x) = roles_dev(c, &idx, D_ROLES, ty, if led { None } else { Some(v) }, "diode") {
+                    if let Some(x) = roles_dev_f(f, c, &idx, D_ROLES, ty, if led { None } else { Some(v) }, "diode") {
                         d.map = x.map;
                     }
                 }
@@ -983,7 +1021,7 @@ fn classify(ctx: &MatchCtx, c: &Comp, f: &Feat, notes: &mut Vec<String>) -> Outc
             "NPN" | "PNP" => {
                 let mut d = mk(if sd == "PNP" { "pnp" } else { "npn" }, None, &["c", "b", "e"], by_model_pins(&[], &["C", "B", "E"], &["3", "1", "2"]), "BJT");
                 if d.map.iter().any(|m| m.is_empty()) {
-                    if let Some(x) = roles_dev(c, &idx, BJT, "npn", None, "") {
+                    if let Some(x) = roles_dev_f(f, c, &idx, BJT, "npn", None, "") {
                         d.map = x.map;
                     }
                 }
@@ -993,7 +1031,7 @@ fn classify(ctx: &MatchCtx, c: &Comp, f: &Feat, notes: &mut Vec<String>) -> Outc
                 let p = sd == "PMOS" || (sd == "VDMOS" && (sim_type.to_ascii_uppercase().contains("P") || pchannel(f)));
                 let mut d = mk(if p { "pmos" } else { "nmos" }, Some(if sim_type.eq_ignore_ascii_case("VDMOS") { "power" } else { "enh" }), &["d", "g", "s"], by_model_pins(&[], &["D", "G", "S"], &["3", "1", "2"]), "MOSFET");
                 if d.map.iter().any(|m| m.is_empty()) {
-                    if let Some(x) = roles_dev(c, &idx, FET, "nmos", None, "") {
+                    if let Some(x) = roles_dev_f(f, c, &idx, FET, "nmos", None, "") {
                         d.map = x.map;
                     }
                 }
@@ -1002,7 +1040,7 @@ fn classify(ctx: &MatchCtx, c: &Comp, f: &Feat, notes: &mut Vec<String>) -> Outc
             "NJFET" | "PJFET" | "NJF" | "PJF" => {
                 let mut d = mk(if sd.starts_with('P') { "pjf" } else { "njf" }, None, &["d", "g", "s"], by_model_pins(&[], &["D", "G", "S"], &["3", "1", "2"]), "JFET");
                 if d.map.iter().any(|m| m.is_empty()) {
-                    if let Some(x) = roles_dev(c, &idx, FET, "njf", None, "") {
+                    if let Some(x) = roles_dev_f(f, c, &idx, FET, "njf", None, "") {
                         d.map = x.map;
                     }
                 }
@@ -1024,6 +1062,15 @@ fn classify(ctx: &MatchCtx, c: &Comp, f: &Feat, notes: &mut Vec<String>) -> Outc
             }
             notes.push(format!("simulation fields say {sd} but its pins could not be matched; using library rules"));
         }
+    }
+
+    // (b) package tables (docs/PINOUTS.md): strong rows by symbol / value; `verify` rows wait for the name rules
+    let mut verify_row: Option<Vec<Dev>> = None;
+    if let Some((devs, verify)) = pkg_lookup(f, c, None) {
+        if !verify {
+            return Outcome::Devices(devs);
+        }
+        verify_row = Some(devs);
     }
 
     // ground / pass-through board items ----------------------------------------------------------------------
@@ -1187,14 +1234,14 @@ fn classify(ctx: &MatchCtx, c: &Comp, f: &Feat, notes: &mut Vec<String>) -> Outc
         }
         if idx.len() == 2 {
             let roles = [r("x1", &["1", "X1", "OSC1", "XIN", "XI", "IN"], &["1"]), r("x2", &["2", "X2", "OSC2", "XOUT", "XO", "OUT"], &["2"])];
-            if let Some(mut d) = roles_dev(c, &idx, &roles, "xtal", Some("2pin"), "crystal") {
+            if let Some(mut d) = roles_dev_f(f, c, &idx, &roles, "xtal", Some("2pin"), "crystal") {
                 num_param(&mut d.p, "f", freq_in(&f.value).or_else(|| freq_in(name)));
                 return Outcome::Devices(vec![d]);
             }
         }
         if idx.len() == 4 || idx.len() == 3 {
             let roles = [r("x1", &["X1", "OSC1", "XIN", "1"], &["1"]), r("x2", &["X2", "OSC2", "XOUT", "3"], &["3"]), o("case1", &["GND", "2", "CASE"], &["2"]), o("case2", &["GND", "4", "CASE"], &["4"])];
-            if let Some(mut d) = roles_dev(c, &idx, &roles, "xtal", Some("4pin"), "crystal with case pins (1-3 crystal, 2/4 case)") {
+            if let Some(mut d) = roles_dev_f(f, c, &idx, &roles, "xtal", Some("4pin"), "crystal with case pins (1-3 crystal, 2/4 case)") {
                 num_param(&mut d.p, "f", freq_in(&f.value).or_else(|| freq_in(name)));
                 return Outcome::Devices(vec![d]);
             }
@@ -1210,7 +1257,7 @@ fn classify(ctx: &MatchCtx, c: &Comp, f: &Feat, notes: &mut Vec<String>) -> Outc
         }
     }
     if led_like && two_pin {
-        if let Some(mut d) = roles_dev(c, &idx, D_ROLES, "led", None, "LED") {
+        if let Some(mut d) = roles_dev_f(f, c, &idx, D_ROLES, "led", None, "LED") {
             if let Some(col) = led_color(f) {
                 d.p.insert("color".into(), json!(col));
             }
@@ -1235,7 +1282,7 @@ fn classify(ctx: &MatchCtx, c: &Comp, f: &Feat, notes: &mut Vec<String>) -> Outc
                 }
             }
         }
-        if let Some(mut d) = roles_dev(c, &idx, D_ROLES, "diode", Some(v), &format!("{v} diode")) {
+        if let Some(mut d) = roles_dev_f(f, c, &idx, D_ROLES, "diode", Some(v), &format!("{v} diode")) {
             if v == "zener" {
                 num_param(&mut d.p, "bv", zener_voltage(f));
             }
@@ -1281,7 +1328,7 @@ fn classify(ctx: &MatchCtx, c: &Comp, f: &Feat, notes: &mut Vec<String>) -> Outc
                 let mut devs = Vec::new();
                 for &si in &c.syms {
                     let ui: Vec<usize> = idx.iter().copied().filter(|&i| c.pins[i].sym == si).collect();
-                    if let Some(mut d) = roles_dev(c, &ui, FET, ty, variant, "MOSFET unit") {
+                    if let Some(mut d) = roles_dev_f(f, c, &ui, FET, ty, variant, "MOSFET unit") {
                         d.id = format!("{}{}", c.reference, unit_letter(c.pins[ui[0]].unit));
                         devs.push(d);
                     }
@@ -1290,7 +1337,7 @@ fn classify(ctx: &MatchCtx, c: &Comp, f: &Feat, notes: &mut Vec<String>) -> Outc
                     return Outcome::Devices(devs);
                 }
             }
-            if let Some(d) = roles_dev(c, &idx, FET, ty, variant, if jfet { "JFET" } else if ty == "pmos" { "P-channel MOSFET" } else { "N-channel MOSFET" }) {
+            if let Some(d) = roles_dev_f(f, c, &idx, FET, ty, variant, if jfet { "JFET" } else if ty == "pmos" { "P-channel MOSFET" } else { "N-channel MOSFET" }) {
                 return Outcome::Devices(vec![d]);
             }
         }
@@ -1302,7 +1349,7 @@ fn classify(ctx: &MatchCtx, c: &Comp, f: &Feat, notes: &mut Vec<String>) -> Outc
                 let mut devs = Vec::new();
                 for &si in &c.syms {
                     let ui: Vec<usize> = idx.iter().copied().filter(|&i| c.pins[i].sym == si).collect();
-                    if let Some(mut d) = roles_dev(c, &ui, BJT, ty, variant, "BJT unit") {
+                    if let Some(mut d) = roles_dev_f(f, c, &ui, BJT, ty, variant, "BJT unit") {
                         d.id = format!("{}{}", c.reference, unit_letter(c.pins[ui[0]].unit));
                         devs.push(d);
                     }
@@ -1311,7 +1358,7 @@ fn classify(ctx: &MatchCtx, c: &Comp, f: &Feat, notes: &mut Vec<String>) -> Outc
                     return Outcome::Devices(devs);
                 }
             }
-            if let Some(d) = roles_dev(c, &idx, BJT, ty, variant, if ty == "pnp" { "PNP transistor" } else { "NPN transistor" }) {
+            if let Some(d) = roles_dev_f(f, c, &idx, BJT, ty, variant, if ty == "pnp" { "PNP transistor" } else { "NPN transistor" }) {
                 return Outcome::Devices(vec![d]);
             }
         }
@@ -1474,14 +1521,14 @@ fn classify(ctx: &MatchCtx, c: &Comp, f: &Feat, notes: &mut Vec<String>) -> Outc
 
     // (d) generic pin-name heuristics for small parts with clear pins ---------------------------------------
     if two_pin {
-        if let Some(d) = roles_dev(c, &idx, D_ROLES, "diode", Some("rectifier"), "two pins named A / K") {
+        if let Some(d) = roles_dev_f(f, c, &idx, D_ROLES, "diode", Some("rectifier"), "two pins named A / K") {
             if d.confidence >= 0.9 {
                 return Outcome::Devices(vec![d]);
             }
         }
     }
     if idx.len() == 3 {
-        if let Some(d) = roles_dev(c, &idx, BJT, "npn", None, "pins named B / C / E") {
+        if let Some(d) = roles_dev_f(f, c, &idx, BJT, "npn", None, "pins named B / C / E") {
             if d.confidence >= 0.9 {
                 let mut d = d;
                 if pnp(f) {
@@ -1490,7 +1537,7 @@ fn classify(ctx: &MatchCtx, c: &Comp, f: &Feat, notes: &mut Vec<String>) -> Outc
                 return Outcome::Devices(vec![d]);
             }
         }
-        if let Some(d) = roles_dev(c, &idx, FET, "nmos", Some("power"), "pins named G / D / S") {
+        if let Some(d) = roles_dev_f(f, c, &idx, FET, "nmos", Some("power"), "pins named G / D / S") {
             if d.confidence >= 0.9 {
                 let mut d = d;
                 if pchannel(f) {
@@ -1499,6 +1546,10 @@ fn classify(ctx: &MatchCtx, c: &Comp, f: &Feat, notes: &mut Vec<String>) -> Outc
                 return Outcome::Devices(vec![d]);
             }
         }
+    }
+
+    if let Some(devs) = verify_row {
+        return Outcome::Devices(devs);
     }
 
     // vendor subcircuit model in the project: subckt with the model
@@ -1799,4 +1850,184 @@ pub fn summary(ms: &[Matched]) -> HashMap<String, usize> {
         }
     }
     h
+}
+
+// ------------------------------------------------------------------------------------------------ package tables
+
+fn pkg_values<'a>(f: &'a Feat) -> Vec<&'a str> {
+    let mut v = vec![f.value.as_str(), f.mpn.as_str()];
+    if let Some(x) = field(f.s, &["LCSC Part Name", "Supplier Part Name", "Manufacturer Part"]) {
+        v.push(x);
+    }
+    v.push(f.s.lib_id.rsplit(':').next().unwrap_or(""));
+    v
+}
+
+/// Devices from a pinouts.json row. `None` when the row does not fit (unknown layout, names contradict it).
+fn apply_row(f: &Feat, c: &Comp, hit: &crate::pinouts::Hit, ty_hint: Option<&str>) -> Option<Vec<Dev>> {
+    let row = hit.row;
+    let mut ty = row.ty.clone();
+    let mut variant = row.variant.clone();
+    let mut p = Map::new();
+    match ty.as_str() {
+        "nmos" | "pmos" | "njf" | "pjf" => {
+            let cap = hit.caps.first().map(|s| s.to_ascii_uppercase()).unwrap_or_default();
+            ty = if cap == "PMOS" || (cap.is_empty() && pchannel(f)) {
+                "pmos".into()
+            } else if cap == "NJFET" {
+                "njf".into()
+            } else if cap == "PJFET" {
+                "pjf".into()
+            } else {
+                "nmos".into()
+            };
+            if ty == "nmos" || ty == "pmos" {
+                let small = family(f, &["2n7002", "bss138", "bss84", "2n7000", "bsn20", "dmg1012", "ntr4003", "bss123"]);
+                variant = Some(if small { "enh" } else { "power" }.into());
+            }
+        }
+        "npn" | "pnp" => {
+            let cap = hit.caps.first().map(|s| s.to_ascii_uppercase()).unwrap_or_default();
+            ty = if cap == "PNP" || (cap != "NPN" && pnp(f)) { "pnp".into() } else { "npn".into() };
+        }
+        "diode" => {
+            if ty_hint == Some("led") {
+                ty = "led".into();
+                variant = None;
+            } else {
+                let (v, bi) = diode_variant(f);
+                variant = Some(if bi && crate::symbols::known_variant("diode", "tvs_bi") { "tvs_bi".to_string() } else { v.to_string() });
+            }
+        }
+        "opamp" => {
+            if has_any(&f.all, &["comparator"]) || family(f, &["lm393", "lm339", "lm2903", "lm2901", "lm311", "tlv3202"]) {
+                ty = "comparator".into();
+                variant = None;
+            }
+        }
+        "logic" => {
+            if c.syms.len() > 1 {
+                return None; // multi-unit KiCad symbol: per-unit gates instead
+            }
+            if let Some(fm) = logic_family(f) {
+                p.insert("family".into(), json!(fm));
+            }
+        }
+        "conn" => {
+            if variant.as_deref() == Some("1xN") || variant.as_deref() == Some("2xN") {
+                let n_cap: Option<usize> = hit.caps.iter().rev().find_map(|s| s.parse().ok());
+                let pins = all_idx(c).len();
+                let n = if variant.as_deref() == Some("2xN") { n_cap.unwrap_or(pins / 2) } else { n_cap.unwrap_or(pins) };
+                if n == 0 || n > 40 {
+                    return None;
+                }
+                p.insert("n".into(), json!(n));
+                p.insert("title".into(), json!(c.reference.chars().take(10).collect::<String>()));
+            }
+        }
+        "sw" if variant.as_deref() == Some("dip4") => return None,
+        "ldo" => {
+            let vset = values::voltage_in(&f.value).or_else(|| values::voltage_in(&f.mpn)).filter(|v| *v > 0.5 && *v < 60.0);
+            if let Some(v) = vset {
+                p.insert("vset".into(), json!(v));
+            }
+            if f.value.to_ascii_uppercase().contains("ADJ") && variant.as_deref() == Some("ams1117") {
+                variant = Some("adj3".into());
+            }
+        }
+        _ => {}
+    }
+    let layout = crate::symbols::layout(&ty, variant.as_deref(), &p)?;
+    if row.pins.is_empty() {
+        return None;
+    }
+    let idx = all_idx(c);
+    let mut assign: Vec<(String, String, usize)> = Vec::new();
+    for &i in &idx {
+        let num = &c.pins[i].number;
+        let expr = row.pins.iter().find(|(k, _)| k == num).or_else(|| row.pins.iter().find(|(k, _)| k == "*")).map(|x| x.1.clone());
+        let Some(expr) = expr else { continue };
+        let target: Option<(String, String)> = if expr.contains("(left)") {
+            None
+        } else if expr.starts_with("pin k") {
+            let k: usize = num.parse().ok()?;
+            layout.names.get(k.wrapping_sub(1)).map(|n| (String::new(), n.clone()))
+        } else if let Some(k) = expr.strip_prefix('$') {
+            let k: usize = k.parse().ok()?;
+            let letters = hit.caps.iter().rev().find(|s| s.len() >= 2 && s.len() <= 4 && s.chars().all(|ch| "BCEGDSbcegds".contains(ch)))?;
+            letters.chars().nth(k - 1).map(|ch| (String::new(), ch.to_ascii_lowercase().to_string()))
+        } else if expr == "nc" {
+            None
+        } else if let Some((tag, role)) = expr.split_once(':') {
+            Some((tag.to_string(), role.to_string()))
+        } else {
+            Some((String::new(), expr.clone()))
+        };
+        if let Some((tag, ours)) = target {
+            if layout.names.contains(&ours) {
+                assign.push((tag, ours, i));
+            }
+        }
+    }
+    if assign.len() < 2 {
+        return None;
+    }
+    // names must not contradict the table (docs/PINOUTS.md: names win)
+    for (_, ours, i) in &assign {
+        let nm = &c.pins[*i].name;
+        if nm.is_empty() || nm == "~" || nm.chars().all(|ch| ch.is_ascii_digit()) {
+            continue;
+        }
+        if let Some(rl) = crate::pinouts::role_of(&ty, nm) {
+            if &rl != ours {
+                return None;
+            }
+        }
+    }
+    let mut tags: Vec<String> = assign.iter().map(|a| a.0.clone()).filter(|t| !t.is_empty()).collect();
+    tags.sort();
+    tags.dedup();
+    let conf = if row.verify { 0.7 } else { 0.9 };
+    let rule = format!("package table {} ({}); pins by number", row.id, if row.verify { "verify" } else { "high" });
+    let mk = |tag: &str| -> Option<Dev> {
+        let mut map = vec![Vec::new(); layout.names.len()];
+        for (t, ours, i) in &assign {
+            if t.is_empty() || t == tag {
+                let k = layout.names.iter().position(|n| n == ours)?;
+                map[k].push(*i);
+            }
+        }
+        if map.iter().filter(|m| !m.is_empty()).count() < 2 {
+            return None;
+        }
+        let first = map.iter().flatten().next().copied()?;
+        let id = if tag.is_empty() { c.reference.clone() } else { format!("{}{}", c.reference, tag) };
+        let mut d = Dev { id, ty: ty.clone(), variant: variant.clone(), p: p.clone(), map, names: layout.names.clone(), anchor: c.pins[first].sym, confidence: conf, rule: rule.clone() };
+        if ty == "res" {
+            num_param(&mut d.p, "r", value_param(f, Kind::Res));
+        }
+        if ty == "cap" {
+            num_param(&mut d.p, "c", value_param(f, Kind::Cap));
+        }
+        if ty == "ind" {
+            num_param(&mut d.p, "l", value_param(f, Kind::Ind));
+        }
+        Some(d)
+    };
+    let devs: Vec<Dev> = if tags.is_empty() { mk("").into_iter().collect() } else { tags.iter().filter_map(|t| mk(t)).collect() };
+    if devs.is_empty() {
+        None
+    } else {
+        Some(devs)
+    }
+}
+
+/// Table row for this component (strong rows: symbol / value) - and package-only rows when a type is known.
+fn pkg_lookup(f: &Feat, c: &Comp, ty_hint: Option<&str>) -> Option<(Vec<Dev>, bool)> {
+    let vals = pkg_values(f);
+    let units = f.s.unit_count.max(1) as i64;
+    let fp = if f.s.footprint.is_empty() { field(f.s, &["Package", "Supplier Footprint"]).unwrap_or("").to_string() } else { f.s.footprint.clone() };
+    let hit = crate::pinouts::find(&f.s.lib_id, &vals, &fp, units, ty_hint)?;
+    let verify = hit.row.verify;
+    apply_row(f, c, &hit, ty_hint).map(|d| (d, verify))
 }

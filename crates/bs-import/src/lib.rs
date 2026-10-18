@@ -9,6 +9,7 @@ pub mod ir;
 pub mod kicad;
 pub mod matcher;
 pub mod netlist;
+pub mod pinouts;
 pub mod oracle;
 pub mod sexpr;
 pub mod symbols;
