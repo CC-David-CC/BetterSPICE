@@ -329,6 +329,9 @@ pub fn ac_with(c: &Circuit, source: &str, f_start: f64, f_stop: f64, pts_per_dec
         for k in 0..g.len() {
             vals[k] = C64::new(g[k], w * cmat[k]);
         }
+        for d in &e.devs {
+            d.ac_load(w, &mut vals);
+        }
         vals[0] = C64::default();
         lu.factor(&vals).map_err(|_| {
             vec![Diag::error(codes::E_SINGULAR, format!("The AC equations are singular at {}.", crate::diag::eng(f, "Hz")), "Check for floating nets or loops of sources.")]

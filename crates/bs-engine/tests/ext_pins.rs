@@ -9,7 +9,7 @@ const EXT_TYPES: &[&str] = &[
     "diode2", "esd", "crd", "scr", "triac", "diac", "mov", "gdt", "chip", "csa", "led_rgb", "led_bar", "seg7", "seg7x4", "ledmatrix", "lamp", "mcu", "display", "darr", "boostic", "charger", "batprot", "timer556",
     "digipot", "asensor", "bridge_sensor", "mic", "touch", "pir", "ultrasonic", "irrx", "inamp", "mult", "ota", "audioamp", "isense_hall", "hbridge2", "stepdrv",
     "psu_module", "offline", "antenna", "saw", "balun", "rfamp", "attenuator", "pot_dual", "xfmr_multi", "peltier", "gas", "gatedrv", "hbridge", "supervisor",
-    "pwmctl", "ledctl", "chgctl",
+    "pwmctl", "ledctl", "chgctl", "tline", "tline_diff",
 ];
 
 fn norm(s: &str) -> String {

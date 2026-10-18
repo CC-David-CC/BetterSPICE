@@ -23,7 +23,7 @@ pub mod subckt;
 pub fn is_linear(kind: &str) -> bool {
     matches!(
         kind,
-        "res" | "cap" | "ind" | "pot" | "xfmr" | "switch" | "vdc" | "vsin" | "vpulse" | "vpwl" | "vfunc" | "vsquare" | "idc" | "isin" | "ifunc" | "vcvs" | "vccs" | "gnd" | "battery"
+        "res" | "cap" | "ind" | "pot" | "xfmr" | "switch" | "vdc" | "vsin" | "vpulse" | "vpwl" | "vfunc" | "vsquare" | "idc" | "isin" | "ifunc" | "vcvs" | "vccs" | "gnd" | "battery" | "tline" | "tline_diff"
     )
 }
 

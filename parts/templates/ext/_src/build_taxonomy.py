@@ -27,11 +27,11 @@ buzzer speaker pot_dual rnet ferrite cmc cap3 xfmr_multi jumper net_tie strain p
 darr loadsw hbridge2 stepdrv inamp csa isense_hall mult ota audioamp ldo buckic boostic charger batprot psu_module offline led_rgb
 led_bar seg7 seg7x4 ledmatrix ws2812 photodiode phototr ldr solar irrx lamp display hall asensor bridge_sensor gas mic touch pir
 ultrasonic gate logic lvlshift rs485 can rs232 isolator chip mcu timer556 digipot conn tp mhole fiducial antenna saw balun rfamp
-attenuator""".split())
+attenuator tline tline_diff""".split())
 
 EXACT = set("""res cap ind pot xfmr switch vdc vsin vpulse vpwl idc isin vcvs vccs gnd diode led npn pnp nmos pmos njf pjf rnet ferrite
 cmc cap3 xfmr_multi bridge diode2 esd darr pot_dual strain xtal resonator speaker antenna saw balun attenuator bridge_sensor led_rgb
-led_bar seg7 seg7x4 ledmatrix photodiode solar jumper""".split())
+led_bar seg7 seg7x4 ledmatrix photodiode solar jumper tline tline_diff""".split())
 PASS = set("conn tp mhole fiducial net_tie probe label".split())
 PLACEHOLDER = set("chip subckt".split())
 
@@ -255,6 +255,12 @@ fam("rf", "RF", "antennas, RF filters, baluns, amplifiers, RF switches", [
     S("switch", "RF switches", "amux:spdt"),
     S("passive", "Couplers, splitters, circulators", "chip:generic xfmr_multi:ct"),
     S("ics", "RF transceivers, modules, RFID", "chip:generic mcu:generic"),
+])
+fam("tlines", "Transmission lines", "controlled-impedance lines: PCB traces, wires, cables, differential pairs", [
+    S("lines", "Lines, traces and cables", "tline:ideal tline:microstrip tline:stripline tline:cpwg tline:wire tline:pair tline:coax tline:twisted",
+      note="Z0, delay and losses from the length and cross section; the inspector shows the computed impedance"),
+    S("diffpairs", "Differential pairs", "tline_diff:microstrip tline_diff:stripline tline_diff:twisted tline_diff:wires tline_diff:ideal",
+      note="even / odd modes: Zdiff = 2 Zodd, Zcm = Zeven / 2"),
 ])
 fam("audio", "Audio", "buzzers, speakers, microphones, audio amplifiers", [
     S("buzzer", "Buzzers and piezo elements", "buzzer:magnetic buzzer:piezo buzzer:active buzzer:active_piezo", "~Shift+E"),

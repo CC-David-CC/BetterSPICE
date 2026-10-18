@@ -1,0 +1,15 @@
+{
+ "note": "Exact modal two-ports in AC: near- and far-end coupling of a pair with unequal mode velocities.",
+ "analyses": [
+  {
+   "type": "op"
+  },
+  {
+   "type": "ac",
+   "source": "VP",
+   "fstart": 1000000.0,
+   "fstop": 1000000000.0,
+   "ppd": 20
+  }
+ ]
+}

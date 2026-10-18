@@ -23,6 +23,13 @@ function addCtrl() {
   selection.value = ['U3'];
 }
 
+/** A transmission line (tline / tline_diff) with the given cross section, selected (inspector audit). */
+function addTline(type = 'tline', variant = 'microstrip') {
+  const id = type === 'tline' ? 'T9' : 'T8';
+  if (!doc.value.parts.some(p => p.id === id)) applyOps([{ op: 'add', part: { id, type, variant, at: [30, 30], p: {} } }]);
+  selection.value = [id];
+}
+
 export function installTestHooks() {
   (window as unknown as { __bs: unknown }).__bs = {
     run: runCommand,
@@ -32,6 +39,7 @@ export function installTestHooks() {
     select: (ids: string[]) => { selection.value = ids; },
     openAllCategories,
     addCtrl,
+    addTline,
     demoConsole: () => {
       addCtrl();
       for (let i = 0; i < 6; i++) pushConsole('U3', `duty = ${(0.42 + i * 0.01).toFixed(3)}, err = ${(0.31 - i * 0.05).toFixed(3)} V`, 'log', 1e-3 * i);

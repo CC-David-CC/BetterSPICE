@@ -1,0 +1,13 @@
+{
+ "note": "Geometry-mode line: Hammerstad-Jensen Z0 / delay with the conductor (R || L) and dielectric (R - C) loss cells, exported as the same ladder of T sections.",
+ "analyses": [
+  {
+   "type": "op"
+  },
+  {
+   "type": "tran",
+   "stop": 3e-08,
+   "maxStep": 2e-11
+  }
+ ]
+}

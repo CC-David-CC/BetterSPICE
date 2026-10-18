@@ -206,7 +206,7 @@
           "minLength": 1
         },
         "type": {
-          "enum": ["res", "cap", "ind", "pot", "xfmr", "switch", "vswitch", "fuse", "vdc", "vsin", "vpulse", "vpwl", "idc", "isin", "vcvs", "vccs", "gnd", "battery", "diode", "led", "npn", "pnp", "nmos", "pmos", "njf", "pjf", "igbt", "opamp", "comparator", "vref", "timer555", "reg", "not", "and", "or", "nand", "nor", "xor", "dff", "counter4", "pwmgen", "ctrl", "pwmctl", "gatedrv", "ledctl", "chgctl", "hbridge", "supervisor", "adc", "dac", "sh", "vco", "pfd", "divider", "pid", "filter", "fsm", "lut", "deadtime", "softstart", "uvlo", "ocp", "subckt", "relay", "relay_latch", "ssr", "sw", "encoder", "amux", "opto", "pptc", "ntc", "ptc", "rtd", "ldr", "ferrite", "mov", "diac", "crd", "strain", "photodiode", "lamp", "tcouple", "dcmotor", "solenoid", "buzzer", "speaker", "solar", "peltier", "xtal", "resonator", "xo", "stepper", "servo", "bldc", "pot_dual", "rnet", "cmc", "cap3", "xfmr_multi", "jumper", "net_tie", "bridge", "diode2", "esd", "scr", "triac", "gdt", "darr", "loadsw", "hbridge2", "stepdrv", "inamp", "csa", "isense_hall", "mult", "ota", "audioamp", "ldo", "buckic", "boostic", "charger", "batprot", "psu_module", "offline", "led_rgb", "led_bar", "seg7", "seg7x4", "ledmatrix", "ws2812", "phototr", "irrx", "display", "hall", "asensor", "bridge_sensor", "gas", "mic", "touch", "pir", "ultrasonic", "gate", "logic", "lvlshift", "rs485", "can", "rs232", "isolator", "chip", "mcu", "timer556", "digipot", "conn", "tp", "mhole", "fiducial", "antenna", "saw", "balun", "rfamp", "attenuator"]
+          "enum": ["res", "cap", "ind", "pot", "xfmr", "switch", "vswitch", "fuse", "vdc", "vsin", "vpulse", "vpwl", "idc", "isin", "vcvs", "vccs", "gnd", "battery", "diode", "led", "npn", "pnp", "nmos", "pmos", "njf", "pjf", "igbt", "opamp", "comparator", "vref", "timer555", "reg", "not", "and", "or", "nand", "nor", "xor", "dff", "counter4", "pwmgen", "ctrl", "pwmctl", "gatedrv", "ledctl", "chgctl", "hbridge", "supervisor", "adc", "dac", "sh", "vco", "pfd", "divider", "pid", "filter", "fsm", "lut", "deadtime", "softstart", "uvlo", "ocp", "subckt", "relay", "relay_latch", "ssr", "sw", "encoder", "amux", "opto", "pptc", "ntc", "ptc", "rtd", "ldr", "ferrite", "mov", "diac", "crd", "strain", "photodiode", "lamp", "tcouple", "dcmotor", "solenoid", "buzzer", "speaker", "solar", "peltier", "xtal", "resonator", "xo", "stepper", "servo", "bldc", "pot_dual", "rnet", "cmc", "cap3", "xfmr_multi", "jumper", "net_tie", "bridge", "diode2", "esd", "scr", "triac", "gdt", "darr", "loadsw", "hbridge2", "stepdrv", "inamp", "csa", "isense_hall", "mult", "ota", "audioamp", "ldo", "buckic", "boostic", "charger", "batprot", "psu_module", "offline", "led_rgb", "led_bar", "seg7", "seg7x4", "ledmatrix", "ws2812", "phototr", "irrx", "display", "hall", "asensor", "bridge_sensor", "gas", "mic", "touch", "pir", "ultrasonic", "gate", "logic", "lvlshift", "rs485", "can", "rs232", "isolator", "chip", "mcu", "timer556", "digipot", "conn", "tp", "mhole", "fiducial", "antenna", "saw", "balun", "rfamp", "attenuator", "tline", "tline_diff"]
         },
         "variant": {
           "type": "string"
@@ -5805,10 +5805,6 @@
               "p": {
                 "type": "object",
                 "properties": {
-                  "ac": {
-                    "type": "number",
-                    "description": "default none"
-                  },
                   "if_on": {
                     "type": "number",
                     "description": "default 0.005"
@@ -5898,6 +5894,18 @@
                     "description": "default none"
                   },
                   "bounce": {
+                    "type": "number",
+                    "description": "default none"
+                  },
+                  "positions": {
+                    "type": "number",
+                    "description": "default none"
+                  },
+                  "b_close": {
+                    "type": "number",
+                    "description": "default none"
+                  },
+                  "b_field": {
                     "type": "number",
                     "description": "default none"
                   },
@@ -6120,6 +6128,38 @@
                   "ctr_exp": {
                     "type": "number",
                     "description": "default none"
+                  },
+                  "blocked": {
+                    "type": "number",
+                    "description": "default none"
+                  },
+                  "reflect": {
+                    "type": "number",
+                    "description": "default none"
+                  },
+                  "ift": {
+                    "type": "number",
+                    "description": "default none"
+                  },
+                  "ih": {
+                    "type": "number",
+                    "description": "default none"
+                  },
+                  "vtm": {
+                    "type": "number",
+                    "description": "default none"
+                  },
+                  "vinh": {
+                    "type": "number",
+                    "description": "default none"
+                  },
+                  "if_th": {
+                    "type": "number",
+                    "description": "default none"
+                  },
+                  "tp": {
+                    "type": "number",
+                    "description": "default none"
                   }
                 },
                 "description": "Parameters in SI units. Unknown keys are kept and ignored (validator warns)."
@@ -6298,6 +6338,26 @@
                     "type": "number",
                     "description": "default 25"
                   },
+                  "t_c": {
+                    "type": "number",
+                    "description": "default 80"
+                  },
+                  "slope": {
+                    "type": "number",
+                    "description": "default none"
+                  },
+                  "r_max_ratio": {
+                    "type": "number",
+                    "description": "default none"
+                  },
+                  "alpha": {
+                    "type": "number",
+                    "description": "default none"
+                  },
+                  "beta2": {
+                    "type": "number",
+                    "description": "default none"
+                  },
                   "dissipation": {
                     "type": "number",
                     "description": "default none"
@@ -6305,10 +6365,6 @@
                   "tau": {
                     "type": "number",
                     "description": "default none"
-                  },
-                  "t_c": {
-                    "type": "number",
-                    "description": "default 80"
                   }
                 },
                 "description": "Parameters in SI units. Unknown keys are kept and ignored (validator warns)."
@@ -6863,6 +6919,10 @@
                     "type": "number",
                     "description": "default 0"
                   },
+                  "gear": {
+                    "type": "number",
+                    "description": "default none"
+                  },
                   "ripple": {
                     "type": "number",
                     "description": "default none"
@@ -7274,13 +7334,13 @@
                     "type": "number",
                     "description": "default none"
                   },
-                  "tol": {
-                    "type": "number",
-                    "description": "default none"
-                  },
                   "cl_int": {
                     "type": "number",
                     "description": "default 1.5e-11"
+                  },
+                  "tol": {
+                    "type": "number",
+                    "description": "default none"
                   }
                 },
                 "description": "Parameters in SI units. Unknown keys are kept and ignored (validator warns)."
@@ -7347,6 +7407,14 @@
                     "description": "default none"
                   },
                   "en_mode": {
+                    "type": "number",
+                    "description": "default none"
+                  },
+                  "vpp": {
+                    "type": "number",
+                    "description": "default none"
+                  },
+                  "pull": {
                     "type": "number",
                     "description": "default none"
                   },
@@ -9515,10 +9583,6 @@
               "p": {
                 "type": "object",
                 "properties": {
-                  "linear": {
-                    "type": "number",
-                    "description": "default none"
-                  },
                   "b": {
                     "type": "number",
                     "description": "default 0"
@@ -9530,6 +9594,18 @@
                   "brp": {
                     "type": "number",
                     "description": "default 7"
+                  },
+                  "sens": {
+                    "type": "number",
+                    "description": "default none"
+                  },
+                  "icc": {
+                    "type": "number",
+                    "description": "default none"
+                  },
+                  "od": {
+                    "type": "number",
+                    "description": "default none"
                   }
                 },
                 "description": "Parameters in SI units. Unknown keys are kept and ignored (validator warns)."
@@ -10402,22 +10478,6 @@
                   "n": {
                     "type": "number",
                     "description": "default 4"
-                  },
-                  "mate": {
-                    "type": "string",
-                    "description": "default none"
-                  },
-                  "mate_map": {
-                    "type": "number",
-                    "description": "default none"
-                  },
-                  "r_contact": {
-                    "type": "number",
-                    "description": "default none"
-                  },
-                  "title": {
-                    "type": "number",
-                    "description": "default none"
                   }
                 },
                 "description": "Parameters in SI units. Unknown keys are kept and ignored (validator warns)."
@@ -10450,12 +10510,7 @@
             "properties": {
               "p": {
                 "type": "object",
-                "properties": {
-                  "label": {
-                    "type": "number",
-                    "description": "default none"
-                  }
-                },
+                "properties": {},
                 "description": "Parameters in SI units. Unknown keys are kept and ignored (validator warns)."
               },
               "variant": {
@@ -10752,6 +10807,246 @@
               }
             },
             "description": "attenuator (extended type, docs/DEVICES_EXT.md)"
+          }
+        },
+        {
+          "if": {
+            "properties": {
+              "type": {
+                "const": "tline"
+              }
+            },
+            "required": ["type"]
+          },
+          "then": {
+            "properties": {
+              "p": {
+                "type": "object",
+                "properties": {
+                  "len": {
+                    "type": "number",
+                    "description": "default none"
+                  },
+                  "z0": {
+                    "type": "number",
+                    "description": "default none"
+                  },
+                  "vf": {
+                    "type": "number",
+                    "description": "default none"
+                  },
+                  "td": {
+                    "type": "number",
+                    "description": "default none"
+                  },
+                  "r": {
+                    "type": "number",
+                    "description": "default none"
+                  },
+                  "g": {
+                    "type": "number",
+                    "description": "default none"
+                  },
+                  "w": {
+                    "type": "number",
+                    "description": "default none"
+                  },
+                  "h": {
+                    "type": "number",
+                    "description": "default none"
+                  },
+                  "t": {
+                    "type": "number",
+                    "description": "default none"
+                  },
+                  "oz": {
+                    "type": "number",
+                    "description": "default none"
+                  },
+                  "s": {
+                    "type": "number",
+                    "description": "default none"
+                  },
+                  "er": {
+                    "type": "number",
+                    "description": "default none"
+                  },
+                  "tand": {
+                    "type": "number",
+                    "description": "default none"
+                  },
+                  "d": {
+                    "type": "number",
+                    "description": "default none"
+                  },
+                  "awg": {
+                    "type": "number",
+                    "description": "default none"
+                  },
+                  "ins": {
+                    "type": "number",
+                    "description": "default none"
+                  },
+                  "dout": {
+                    "type": "number",
+                    "description": "default none"
+                  },
+                  "tsh": {
+                    "type": "number",
+                    "description": "default none"
+                  },
+                  "twist": {
+                    "type": "number",
+                    "description": "default none"
+                  },
+                  "ereff": {
+                    "type": "number",
+                    "description": "default none"
+                  },
+                  "rho": {
+                    "type": "number",
+                    "description": "default none"
+                  },
+                  "floss": {
+                    "type": "number",
+                    "description": "default none"
+                  },
+                  "nseg": {
+                    "type": "number",
+                    "description": "default none"
+                  },
+                  "rref": {
+                    "type": "number",
+                    "description": "default none"
+                  }
+                },
+                "description": "Parameters in SI units. Unknown keys are kept and ignored (validator warns)."
+              },
+              "variant": {
+                "enum": ["ideal", "microstrip", "stripline", "cpwg", "wire", "pair", "coax", "twisted"]
+              },
+              "pins": {
+                "type": "array",
+                "items": {
+                  "$ref": "#/$defs/point"
+                },
+                "minItems": 1,
+                "description": "pin order per variant: docs/DEVICES_EXT.md"
+              }
+            },
+            "description": "tline (extended type, docs/DEVICES_EXT.md)"
+          }
+        },
+        {
+          "if": {
+            "properties": {
+              "type": {
+                "const": "tline_diff"
+              }
+            },
+            "required": ["type"]
+          },
+          "then": {
+            "properties": {
+              "p": {
+                "type": "object",
+                "properties": {
+                  "len": {
+                    "type": "number",
+                    "description": "default none"
+                  },
+                  "z0o": {
+                    "type": "number",
+                    "description": "default none"
+                  },
+                  "z0e": {
+                    "type": "number",
+                    "description": "default none"
+                  },
+                  "vf": {
+                    "type": "number",
+                    "description": "default none"
+                  },
+                  "vfo": {
+                    "type": "number",
+                    "description": "default none"
+                  },
+                  "vfe": {
+                    "type": "number",
+                    "description": "default none"
+                  },
+                  "r": {
+                    "type": "number",
+                    "description": "default none"
+                  },
+                  "w": {
+                    "type": "number",
+                    "description": "default none"
+                  },
+                  "s": {
+                    "type": "number",
+                    "description": "default none"
+                  },
+                  "h": {
+                    "type": "number",
+                    "description": "default none"
+                  },
+                  "t": {
+                    "type": "number",
+                    "description": "default none"
+                  },
+                  "er": {
+                    "type": "number",
+                    "description": "default none"
+                  },
+                  "tand": {
+                    "type": "number",
+                    "description": "default none"
+                  },
+                  "d": {
+                    "type": "number",
+                    "description": "default none"
+                  },
+                  "ins": {
+                    "type": "number",
+                    "description": "default none"
+                  },
+                  "twist": {
+                    "type": "number",
+                    "description": "default none"
+                  },
+                  "ereff": {
+                    "type": "number",
+                    "description": "default none"
+                  },
+                  "rho": {
+                    "type": "number",
+                    "description": "default none"
+                  },
+                  "floss": {
+                    "type": "number",
+                    "description": "default none"
+                  },
+                  "rref": {
+                    "type": "number",
+                    "description": "default none"
+                  }
+                },
+                "description": "Parameters in SI units. Unknown keys are kept and ignored (validator warns)."
+              },
+              "variant": {
+                "enum": ["microstrip", "stripline", "twisted", "wires", "ideal"]
+              },
+              "pins": {
+                "type": "array",
+                "items": {
+                  "$ref": "#/$defs/point"
+                },
+                "minItems": 1,
+                "description": "pin order per variant: docs/DEVICES_EXT.md"
+              }
+            },
+            "description": "tline_diff (extended type, docs/DEVICES_EXT.md)"
           }
         }
       ]

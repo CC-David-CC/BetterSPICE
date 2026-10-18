@@ -591,7 +591,7 @@ export function applyOp(doc: BscDoc, op: Op): OpResult {
         np = { ...part, variant: v, p };
         const pins = relayout(part, v, p);
         if (pins && (pins.length !== part.pins.length || pins.some((q, k) => !eqPt(q, part.pins[k])))) { np.pins = pins; kind = 'topology'; }
-        else kind = 'params'; // some variants change the physics (body diode, pin function): the live engine must rebuild the part
+        else kind = 'params'; // some variants change the physics (body diode, pin function, transmission-line cross section): the live engine must rebuild the part
       } else if (op.key === 'pins') {
         np = { ...part, pins: (op.value as Pt[]).map(q => [q[0], q[1]] as Pt) };
         kind = 'topology';

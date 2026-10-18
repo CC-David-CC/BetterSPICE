@@ -104,6 +104,15 @@
 .insp-note { grid-column: 1 / -1; color: var(--muted); font-size: 11px; }
 .insp-note.multi { padding-top: 8px; }
 .insp-field input[type=range] { grid-column: 1 / -1; width: 100%; accent-color: var(--accent); height: 18px; margin: 0; }
+/* transmission lines: cross-section picker on its own row, computed results (panels/inspector/tline.tsx) */
+.insp-field.tl-geo > select.input { grid-column: 1 / -1; }
+.tl { display: grid; gap: 12px; }
+.tl-res { display: grid; gap: 6px; padding-top: 10px; border-top: 1px solid var(--rule); }
+.tl-head { font-size: 10px; letter-spacing: .14em; text-transform: uppercase; }
+.tl-row { min-height: 18px; }
+.insp-read.tl-sum { border-top: 1px solid var(--rule); }
+.tl-val { text-align: right; font-weight: 600; font-variant-numeric: tabular-nums; white-space: nowrap; }
+.tl-err { color: var(--danger); }
 .insp-range { grid-column: 1 / -1; display: flex; justify-content: space-between; color: var(--faint); font-size: 10px; font-variant-numeric: tabular-nums; margin-top: -4px; }
 .insp-actions { display: flex; gap: 8px; padding-top: 12px; flex-wrap: wrap; }
 .insp-btn {

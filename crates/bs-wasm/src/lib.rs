@@ -593,6 +593,23 @@ pub fn quick_model(kind: &str, fields_json: &str) -> Result<JsValue, JsValue> {
     }
 }
 
+/// Transmission-line calculator (`tlineCalc("tline", "microstrip", '{"w":3e-3,"h":1.6e-3,"er":4.5}')`):
+/// `{ ok, error?, z0, epsEff, vf, delayPerM, td, l, c, rDc, rF, gF, fLoss, rTotal, lossDb, z0e?, z0o?,
+/// zdiff?, zcm?, epsE?, epsO?, tdE?, tdO?, warnings }` in SI units. Parameters are the part's `p`.
+#[wasm_bindgen(js_name = tlineCalc)]
+pub fn tline_calc(kind: &str, variant: Option<String>, params_json: &str) -> JsValue {
+    let m: serde_json::Map<String, serde_json::Value> = serde_json::from_str(params_json).unwrap_or_default();
+    to_js(&bs_engine::devices::ext::tline_geom::calc(kind, variant.as_deref(), &m))
+}
+
+/// Default parameters of a transmission-line geometry (what the engine assumes for missing keys).
+#[wasm_bindgen(js_name = tlineDefaults)]
+pub fn tline_defaults(kind: &str, variant: Option<String>) -> JsValue {
+    let d = bs_engine::devices::ext::tline_geom::defaults(kind == "tline_diff", variant.as_deref().unwrap_or("ideal"));
+    let m: serde_json::Map<String, serde_json::Value> = d.iter().map(|(k, v)| (k.to_string(), serde_json::json!(v))).collect();
+    to_js(&m)
+}
+
 /// Typical parameters for a basic variant (`basicDefaults("diode", "zener")`), or null when unknown.
 #[wasm_bindgen(js_name = basicDefaults)]
 pub fn basic_defaults(device: &str, variant: Option<String>) -> JsValue {

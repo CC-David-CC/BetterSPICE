@@ -43,6 +43,10 @@ Regenerate the suite after editing `verification/tools/gen_suite.py`:
 
 ## Tolerances (exact class)
 
+A sidecar may set `"tranTol"` (fraction of the signal range) for a model that approximates the ngspice one by
+design; only `tline_lossy` does (2 %).
+
+
 | analysis | pass when |
 |---|---|
 | op | every node within 1 uV or 1e-6 relative; currents within 1 nA or 1e-6 relative |
@@ -105,6 +109,11 @@ a wire stub ending in a net label or a ground symbol.
 | rc_ladder50 | 50-node RC ladder: op, ac |
 | hier/hier_flags | hierarchical sheets, power flags, globals (net-name mapping): op, dc |
 | semi/ (110, AG18) | full ngspice diode, Gummel-Poon BJT, MOSFET level 1 / 2 / 3, VDMOS and JFET cards: 1N4007, 1N4148, 1N5819, zeners, 2N3904, 2N3906, BC547B, 2N3055, MJE3055, TIP31C, 2SA1576A, full card, temperature -40 / 100 °C: op, dc, ac, tran |
+| tline_step | lossless line (ngspice `T`): 50 Ohm step into open, short, 25 Ohm and 100 Ohm loads: op, tran |
+| tline_lossy | constant R line against ngspice LTRA (exact convolution) with the engine's lumped-loss sections: op, tran (`tranTol` 2 %; 32 sections agree with LTRA to 0.3 %) |
+| tline_stub_ac | open and shorted quarter-wave stubs, exact two-port in AC: op, ac |
+| tline_diff, tline_diff_ac | coupled pair by modes (ngspice: one `T` per mode + B / F sources): op, tran with lumped conductor R; lossless ac |
+| tline_microstrip | microstrip from geometry with skin / dielectric cells (ngspice runs the same ladder): op, tran |
 
 `bspice verify <dir> --all` also runs circuits without a sidecar: op, a transient from `sim.simulate` (or
 3 periods of the slowest periodic source) and AC on the first sine source. Circuits with approximate-class
@@ -112,7 +121,7 @@ parts are listed as SKIP with the parts named.
 
 ## Current results
 
-Latest (main after the AG10 step-control fixes): suite 138 / 138 circuits pass (28 + 110 AG18 semi circuits: diode, BJT incl. Kull quasi-saturation, MOSFET level 1-3, VDMOS, JFET; lc_highq included); examples 43 / 44 exact-class circuits pass (12 signals as PASS~, the one FAIL is ngspice stopping on h-bridge-motor); vendor 12 / 12.
+Latest (transmission lines added): suite 144 / 144 circuits pass (28 + 6 transmission-line + 110 AG18 semi circuits: diode, BJT incl. Kull quasi-saturation, MOSFET level 1-3, VDMOS, JFET; lc_highq included); transmission-line examples (`bspice verify examples/transmission-lines --all`) 10 / 10 circuits, edges as PASS~ (ngspice's `T` does not land arriving edges); examples 43 / 44 exact-class circuits pass (12 signals as PASS~, the one FAIL is ngspice stopping on h-bridge-motor); vendor 12 / 12.
 
 ### First run (2026-10-18, main with the merged engine, before the fixes)
 

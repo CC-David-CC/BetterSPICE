@@ -845,6 +845,65 @@ RF switches map to `amux` `spdt`; RF transceivers and modules map to `chip` / `m
 
 Supercapacitors are a `cap` variant (B1).
 
+## B16. Transmission lines (`tline`, `tline_diff`)
+
+Controlled-impedance lines: PCB traces, wires and cables with a length, so unmatched terminations reflect
+(Γ = (ZL − Z0)/(ZL + Z0)) and long lines delay and attenuate. The **variant is the cross section** and changes the
+physics (the exception to the variant rule): `ideal` takes Z0 and the delay directly, every other variant computes
+Z0, the effective permittivity, the delay and the per-length R, L, C, G from the geometry the user types. All
+lengths in metres (the inspector accepts `3m` = 3 mm, `35u` = 35 µm, `10mil`).
+
+| type | variants | pins | params (default, tier) | physics |
+|---|---|---|---|---|
+| `tline` (single line) | `ideal` (default), `microstrip`, `stripline`, `cpwg`, `wire`, `pair`, `coax`, `twisted` | A+, A−, B+, B− (A−, B−: the reference conductor) | `len` (1, B; 0.1 for PCB variants), `z0` (50, B, ideal), `vf` (0.66, B, ideal), `td` (0, B, ideal: delay, overrides len / vf), `r` (0, A, ideal: Ω/m), `g` (0, A, ideal: S/m), `w` (3e-3, B), `h` (1.6e-3, B), `t` (35e-6, B), `oz` (none, A: copper weight, overrides t), `s` (0.2e-3, B), `er` (4.5, B), `tand` (0.02, B), `d` (1e-3, B), `awg` (none, A: overrides d), `ins` (0, B), `dout` (2.95e-3, B), `tsh` (0.15e-3, A), `twist` (30, A), `ereff` (none, A), `rho` (1.72e-8, A), `floss` (1e8, A), `nseg` (0, A), `rref` (1e-3, A) | exact Branin delay sections (ngspice `T`); losses as lumped sections with skin and dielectric cells; exact lossy AC two-port |
+| `tline_diff` (coupled pair) | `microstrip` (default, edge coupled), `stripline` (edge coupled), `twisted` (over ground), `wires` (parallel, over ground), `ideal` | A1, A2, B1, B2, refA, refB | `len` (0.1, B), `z0o` (50, B, ideal), `z0e` (70, B, ideal), `vf` (0.5, B, ideal), `vfo` (none, A), `vfe` (none, A), `r` (0, A: Ω/m per conductor), `w` (0.15e-3, B), `s` (0.2e-3, B: edge-to-edge gap; wires: centre spacing), `h` (0.1e-3, B), `t` (35e-6, B), `er` (4.2, B), `tand` (0.02, B), `d` (0.511e-3, B), `ins` (0.2e-3, B), `twist` (30, A), `ereff` (none, A), `rho` (1.72e-8, A), `floss` (1e8, A), `rref` (1e-3, A) | even / odd modes, each an exact delay line with its own Z0 and velocity: Zdiff = 2 Zodd, Zcm = Zeven / 2 |
+
+### Geometry parameters per variant
+
+| variant | parameters | formulas (crates/bs-engine/src/devices/ext/tline_geom.rs) |
+|---|---|---|
+| `ideal` | `z0`, `len` + `vf` or `td`, `r`, `g` | constant R and G per metre |
+| `microstrip` | `w` trace width, `h` dielectric height, `t` (or `oz`) copper, `er`, `tand` | Hammerstad–Jensen 1980 with the thickness correction; R: ρ/(w t) + skin effect (strip + ground plane after Pucel 1968) |
+| `stripline` | `w`, `h` height from the trace to **each** plane (b = 2h + t), `t`, `er`, `tand` | Wheeler 1978 (with thickness); Cohn's exact elliptic form for t = 0 as the check |
+| `cpwg` | `w`, `s` gap to the side grounds, `h`, `t`, `er`, `tand` | conductor-backed CPW by conformal mapping (Wadell 3.4.3), zero thickness |
+| `wire` | `d` (or `awg`) diameter, `h` height of the centre above the plane, `ins` insulation thickness, `er` insulation, `tand` | Z0 = η0/(2π √εeff) acosh(2h/d) |
+| `pair` | `d`, `s` centre spacing, `ins`, `er`, `tand` | Z0 = η0/(π √εeff) acosh(s/d); proximity-effect skin loss |
+| `coax` | `d` inner, `dout` dielectric diameter, `er`, `tand`, `tsh` shield thickness (DC) | Z0 = η0/(2π √er) ln(dout/d) (default RG-58: 52 Ω, VF 0.67) |
+| `twisted` | `d`, `ins`, `er`, `ereff` (default 2.0, PE data cable), `twist` per metre, `s` (default d + 2 ins) | `pair` with the helix lengthening 1/cos θ, tan θ = π s twist (Lefferson 1971) |
+| pair `microstrip` | `w`, `s` gap, `h`, `t`, `er`, `tand` | Kirschning–Jansen 1984 static even / odd Z0 and εeff (Garg–Bahl 1979 as the check) |
+| pair `stripline` | `w`, `s`, `h`, `t`, `er`, `tand` | Cohn 1955 exact even / odd, thickness by the single-line Wheeler / Cohn ratio |
+| pair `wires`, `twisted` | `d`, `s`, `h` height over ground, `ins`, `er`, `ereff`, `twist` | images: Zodd/even = v (L11 ∓ L12), L11 = μ0/2π acosh(2h/d), L12 = μ0/4π ln(1 + (2h/s)²) |
+
+Insulated wires without `ereff` use a sleeve estimate of εeff (the log term of the insulation sees `er`, the rest
+air); set `ereff` when the cable's velocity factor is known (εeff = 1/VF²).
+
+### Model
+
+- **Transient**: each lossless section is the method-of-characteristics (Branin) model of ngspice's `T`:
+  v1(t) − Z0 i1(t) = v2(t − Td) + Z0 i2(t − Td) and the same with the ports swapped, with two branch-current
+  unknowns, so the stamps are constant (linear device, the LU is reused). The incoming waves come from a history
+  of accepted points, linearly interpolated; a slope change of an outgoing wave (a source corner, an arriving
+  reflection) puts a breakpoint one delay later so edges land on time points; the step is limited to the section
+  delay.
+- **Losses**: N lossless sections (N = attenuation at `floss` / 0.0125 Np, 1…16; `nseg` overrides) with the
+  series resistance and shunt conductance lumped between them (half at each end). Electrical mode: constant `r`,
+  `g` (as LTRA). Geometry mode: conductor loss Rdc + (Rx ∥ Lx) with Rx = Rskin(floss)/0.9 and the corner at
+  floss/3 (DC resistance exact, R at floss exact); dielectric loss as a series Rd–Cd shunt with the same corner (no
+  DC leakage). `tline_diff` lumps the conductors' DC resistance at both ends.
+- **DC**: the line is a wire: v1 = v2 + R_loop i1, i1 = −i2 per section. A− and B− (refA / refB) are tied by
+  `rref` (1 mΩ; 0 = isolated ports as in SPICE), so a far-end reference without its own ground still has one.
+- **AC**: the exact uniform-line two-port (v1 − P v2)/Zc = i1 + P i2 (and swapped), P = exp(−γ len),
+  γ = √((R + jωL)(G + jωC)), Zc = √((R + jωL)/(G + jωC)), with R(f) = √(Rdc² + (ks √f)²) plus the skin
+  reactance and G(f) = ωC tan δ_eff; per mode for the pair (`Device::ac_load`).
+- **ngspice export** (`bspice export-spice`): lossless → `T … Z0= TD=`; constant `r` / `g` → `O … LTRA`
+  with a `.model`; geometry losses → the same ladder of `T`, R, L, C; `tline_diff` → one `T` per mode with B
+  sources forming the modal voltages and F sources returning the modal currents.
+- **Calculator**: `bspice tline-calc <variant> [--diff] key=value …` / bs-wasm `tlineCalc(type, variant,
+  paramsJson)` return Z0 (or Zdiff, Zodd, Zeven, Zcm), εeff, VF, delay per metre and total, L, C, R (DC and at
+  floss), G and the loss in dB at floss; the inspector shows them live.
+- Diagnostics: E_PARAM names the bad key (`dout = … must be more than the inner diameter d`, an unknown variant,
+  `len` ≤ 0); warnings when a geometry is outside a formula's fitted range.
+
 ## B15. Type index
 
 | group | types |
@@ -863,5 +922,6 @@ Supercapacitors are a `cap` variant (B1).
 | B12 connectors | conn, tp, mhole, fiducial |
 | B13 RF | antenna, saw, balun, rfamp, attenuator |
 | B14 | battery\* |
+| B16 transmission lines | tline, tline_diff |
 
 \* = an existing DEVICES.md type, extended here with variants or params (its pin order is unchanged).

@@ -1,0 +1,13 @@
+{
+ "note": "Even / odd modes with their own impedance and delay, mode conversion at the unbalanced far end, lumped conductor resistance (ngspice: modal T lines + B / F sources).",
+ "analyses": [
+  {
+   "type": "op"
+  },
+  {
+   "type": "tran",
+   "stop": 4e-08,
+   "maxStep": 2e-11
+  }
+ ]
+}

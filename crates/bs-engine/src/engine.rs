@@ -284,6 +284,8 @@ pub struct Engine {
     npts: usize,
     times: [f64; 4],
     bp_devs: Vec<usize>,
+    /// Devices with a dynamic step limit (`Device::step_limit`).
+    limit_devs: Vec<usize>,
     pub iters: u32,
     pub total_iters: u64,
     pub steps: u64,
@@ -344,6 +346,7 @@ impl Engine {
         let lu = Lu::new(n, &pat);
         let vals = vec![0.0; pat.len()];
         let bp_devs = (0..devs.len()).filter(|&i| devs[i].has_breakpoints()).collect();
+        let limit_devs = (0..devs.len()).filter(|&i| devs[i].has_step_limit()).collect();
         let dev_max_step = devs.iter().map(|d| d.max_step()).fold(f64::INFINITY, f64::min);
         let mut has_digital = Vec::new();
         let mut digital_names = Vec::new();
@@ -392,6 +395,7 @@ impl Engine {
             npts: 0,
             times: [0.0; 4],
             bp_devs,
+            limit_devs,
             iters: 0,
             total_iters: 0,
             steps: 0,
@@ -1160,6 +1164,11 @@ impl Engine {
         self.max_step.min(self.dev_max_step)
     }
 
+    /// Smallest dynamic step limit of the devices that have one, from the present point.
+    fn step_limit(&self) -> f64 {
+        self.limit_devs.iter().map(|&i| self.devs[i].step_limit(self.t)).fold(f64::INFINITY, f64::min)
+    }
+
     /// Prepare the first transient step after `op`/`init_from` (no stop time known: live view).
     pub fn start_tran(&mut self, max_step: f64) {
         self.start_tran_until(max_step, f64::INFINITY);
@@ -1250,7 +1259,7 @@ impl Engine {
     /// allows a longer step, after a breakpoint order 1 and
     /// delta = min(delta, 0.1 min(saveDelta, gap to the next break)).
     pub fn step(&mut self) -> Result<(), Diag> {
-        let ms = self.effective_max();
+        let ms = self.effective_max().min(self.step_limit());
         let mut h = self.h.min(ms);
         let bp = self.next_breakpoint();
         let mut hit_bp = false;

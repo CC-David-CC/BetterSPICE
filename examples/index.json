@@ -832,6 +832,54 @@
     "file": "transmission-lines/tline-series-termination.bsc"
   },
   {
+    "category": "Transmission lines",
+    "family": "rf",
+    "slug": "tline-unmatched-loads",
+    "name": "Unmatched loads: open, short, 25 Ω and 100 Ω",
+    "description": "Four 50 Ω lines (5 ns) driven through 50 Ω. The 1 V incident wave reflects with Γ = (ZL − Z0)/(ZL + Z0): open +1 (far end 2 V), short −1, 25 Ω −1/3 (0.67 V), 100 Ω +1/3 (1.33 V). The near ends show the reflection after the 10 ns round trip. Edit RL2 / RL3 or the line Z0 and watch Γ change.",
+    "file": "transmission-lines/tline-unmatched-loads.bsc"
+  },
+  {
+    "category": "Transmission lines",
+    "family": "rf",
+    "slug": "tline-terminations",
+    "name": "Series and parallel termination",
+    "description": "A 10 Ω driver sends a 3.3 V, 0.5 ns edge down a 50 Ω, 3 ns line into a 5 pF input. Unterminated (top) the input overshoots to about 5 V and rings; series-terminated (middle: RS1 = 49 Ω is the 10 Ω driver plus a 39 Ω resistor) the half-amplitude wave doubles at the open end to a clean 3.3 V; parallel-terminated (50 Ω at the load, bottom) the edge arrives clean at once but the driver supplies DC current and the level is only 2.75 V.",
+    "file": "transmission-lines/tline-terminations.bsc"
+  },
+  {
+    "category": "Transmission lines",
+    "family": "rf",
+    "slug": "pcb-trace-cmos-ringing",
+    "name": "PCB trace into a CMOS input: ringing",
+    "description": "A 3.3 V logic output (15 Ω, 0.5 ns edges) drives 15 cm of microstrip: 0.3 mm trace on 0.2 mm FR4 prepreg (Z0 ≈ 55 Ω, 0.9 ns delay from the geometry) into a 4 pF CMOS input with ESD clamp diodes. The far end overshoots and rings at the round-trip frequency until the clamps catch it. Select T1 to see Z0 and the delay, then change the length or width while it runs, or add a 39 Ω series resistor at the driver.",
+    "file": "transmission-lines/pcb-trace-cmos-ringing.bsc"
+  },
+  {
+    "category": "Transmission lines",
+    "family": "rf",
+    "slug": "long-coax-cable",
+    "name": "Long cable: 50 m of RG-58 coax",
+    "description": "50 m of RG-58 (0.81 mm core, 2.95 mm PE dielectric: Z0 ≈ 52 Ω, velocity factor 0.67, 250 ns delay). A 5 V, 2 ns edge through 50 Ω: matched at the far end (top) the step arrives 250 ns later, smaller and rounded by the skin-effect loss; open (bottom) it doubles and comes back after 500 ns. The DC level at the end is exact (conductor resistance).",
+    "file": "transmission-lines/long-coax-cable.bsc"
+  },
+  {
+    "category": "Transmission lines",
+    "family": "rf",
+    "slug": "lvds-diff-pair",
+    "name": "LVDS 100 Ω pair: right and wrong termination",
+    "description": "A differential driver (20 Ω per side, ±0.2 V around 1.2 V, about ±0.29 V across 100 Ω) runs 15 cm of edge-coupled microstrip (0.15 mm traces, 0.2 mm gap on 0.1 mm FR4: Zdiff ≈ 100 Ω, Zcm ≈ 29 Ω). Top: 100 Ω across the receiver, the differential edge arrives once and stays clean. Bottom: no termination (10 kΩ input), the wave doubles at the receiver and bounces between the open end and the low-impedance driver. Probe the differential voltage (V diff) at both receivers.",
+    "file": "transmission-lines/lvds-diff-pair.bsc"
+  },
+  {
+    "category": "Transmission lines",
+    "family": "rf",
+    "slug": "quarter-wave-stub",
+    "name": "Quarter-wave stub: a notch at 100 MHz",
+    "description": "An open 50 Ω stub with 2.5 ns delay hangs off a 50 Ω path. At 100 MHz it is a quarter wavelength long, so its open end shows up as a short at the junction and the 100 MHz sine almost vanishes there. Run AC (Bode) to see the notches at 100, 300 and 500 MHz. Set V1 to 200 MHz: the stub is then half a wavelength, its open end reappears as an open and the sine passes undisturbed.",
+    "file": "transmission-lines/quarter-wave-stub.bsc"
+  },
+  {
     "category": "Batteries and charging",
     "family": "power",
     "slug": "battery-internal-resistance",

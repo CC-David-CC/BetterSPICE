@@ -4364,6 +4364,93 @@
    ]
   },
   {
+   "id": "tlines",
+   "label": "Transmission lines",
+   "summary": "controlled-impedance lines: PCB traces, wires, cables, differential pairs",
+   "subcategories": [
+    {
+     "id": "lines",
+     "label": "Lines, traces and cables",
+     "parts": [
+      {
+       "type": "tline",
+       "variant": "ideal"
+      },
+      {
+       "type": "tline",
+       "variant": "microstrip"
+      },
+      {
+       "type": "tline",
+       "variant": "stripline"
+      },
+      {
+       "type": "tline",
+       "variant": "cpwg"
+      },
+      {
+       "type": "tline",
+       "variant": "wire"
+      },
+      {
+       "type": "tline",
+       "variant": "pair"
+      },
+      {
+       "type": "tline",
+       "variant": "coax"
+      },
+      {
+       "type": "tline",
+       "variant": "twisted"
+      }
+     ],
+     "hotkey": null,
+     "hotkey_suggested": null,
+     "models": [],
+     "templates": [],
+     "lcsc": [],
+     "level": "exact",
+     "status": "spec",
+     "note": "Z0, delay and losses from the length and cross section; the inspector shows the computed impedance"
+    },
+    {
+     "id": "diffpairs",
+     "label": "Differential pairs",
+     "parts": [
+      {
+       "type": "tline_diff",
+       "variant": "microstrip"
+      },
+      {
+       "type": "tline_diff",
+       "variant": "stripline"
+      },
+      {
+       "type": "tline_diff",
+       "variant": "twisted"
+      },
+      {
+       "type": "tline_diff",
+       "variant": "wires"
+      },
+      {
+       "type": "tline_diff",
+       "variant": "ideal"
+      }
+     ],
+     "hotkey": null,
+     "hotkey_suggested": null,
+     "models": [],
+     "templates": [],
+     "lcsc": [],
+     "level": "exact",
+     "status": "spec",
+     "note": "even / odd modes: Zdiff = 2 Zodd, Zcm = Zeven / 2"
+    }
+   ]
+  },
+  {
    "id": "audio",
    "label": "Audio",
    "summary": "buzzers, speakers, microphones, audio amplifiers",
