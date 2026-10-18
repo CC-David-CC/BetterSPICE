@@ -82,8 +82,10 @@ export async function generateReport() {
   const tran = analysisParams.peek().tran;
   let op: { name: string; value: number; unit: string }[] = [], wave: { t: ArrayLike<number>; series: Series[] } | null = null;
   const errors: string[] = [];
-  try { const r = await runAnalysis('op', {}, tran); if (r.kind === 'op') op = r.op.rows; } catch (e) { errors.push(`Operating point: ${(e as Error).message}`); }
-  try { const r = await runAnalysis('tran', tran, tran); if (r.kind === 'tran') wave = { t: r.waves.t, series: r.waves.series }; } catch (e) { errors.push(`Transient: ${(e as Error).message}`); }
+  // operating point and transient side by side (native: two engine threads; browser: the analysis worker pool)
+  const [ro, rt] = await Promise.allSettled([runAnalysis('op', {}, tran), runAnalysis('tran', tran, tran)]);
+  if (ro.status === 'fulfilled') { if (ro.value.kind === 'op') op = ro.value.op.rows; } else errors.push(`Operating point: ${(ro.reason as Error).message}`);
+  if (rt.status === 'fulfilled') { if (rt.value.kind === 'tran') wave = { t: rt.value.waves.t, series: rt.value.waves.series }; } else errors.push(`Transient: ${(rt.reason as Error).message}`);
   const colours = ['#C9A400', '#15803D', '#BA4E00', '#1D4ED8', '#6D28D9', '#B91C1C'];
   const svg = schematicSvg();
   const partRows = d.parts.filter(p => p.type !== 'gnd').map(p => {

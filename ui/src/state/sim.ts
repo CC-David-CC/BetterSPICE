@@ -8,6 +8,7 @@ import { signal, computed, batch } from '@preact/signals';
 import type { BscDoc, BscProbe, Diag, Frame, Pt } from '../engine/types';
 import { pkey, sheetPinAt } from '../engine/types';
 import { wireCurrents, buildTopology } from '../engine/topology';
+import { probeValue as probeValueOf } from '../engine/probe';
 import { wasmAvailable, loadWasmModule } from '../engine/wasm';
 import { LiveClient } from '../engine/live/client';
 import type { CoreInfo, FrameMsg, FromCore, SamplerSpec, ToCore } from '../engine/live/protocol';
@@ -436,13 +437,7 @@ function syncProbes(d: BscDoc) {
 }
 
 /** Value of a probe in a frame (NaN when it cannot be resolved). */
-export function probeValue(p: BscProbe, f: Frame, d: BscDoc = engineDoc): number {
-  const v = (at?: Pt) => { if (!at) return NaN; const n = f.netOfPoint.get(pkey(at[0], at[1])); return n === undefined ? NaN : f.nodeV[n]; };
-  if (p.kind === 'v') return v(p.at);
-  if (p.kind === 'vd') return v(p.at) - v(p.ref);
-  if (p.kind === 'i') { const i = d.parts.findIndex(q => q.id === p.part); const pi = i >= 0 ? f.pinI[i] : undefined; return pi ? pi[0] : NaN; }
-  return NaN;
-}
+export function probeValue(p: BscProbe, f: Frame, d: BscDoc = engineDoc): number { return probeValueOf(p, f, d); }
 
 /* ------------------------------------------------------------ controls */
 export function play() { running.value = true; }

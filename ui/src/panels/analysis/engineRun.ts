@@ -1,53 +1,29 @@
-// Offline analyses on the real live engine (a separate JsEngine instance, so the live view keeps running).
+// Offline analyses on the real live engine (separate JsEngine instances in the analysis worker pool, so the live view
+// keeps running and a parameter step uses one core per value).
 // Transient, operating point, parameter step and FFT are real; AC and DC sweep use the preview generator until
 // the engine exposes small-signal analysis (bs-engine analysis::ac / dc_sweep via WASM or Tauri).
 import { signal } from '@preact/signals';
 import { JsEngine, type BscDoc, type BscProbe } from '@/engine';
-import { probeValue } from '@/state/sim';
+import { probeValue } from '@/engine/probe';
+import { probesOf, TranError } from './tranCore';
+import { runTrans } from './pool';
 import { parseEng } from '@/shell/format';
 import type { AnalysisResult, Params, Series } from './types';
 import { fftMag } from './synthetic';
 
 export const analysisProgress = signal<number | null>(null);
 const num = (s: string | undefined, d: number) => { const v = parseEng(s ?? ''); return isFinite(v) ? v : d; };
-const yieldUi = () => new Promise(r => setTimeout(r, 0));
 
 class AnalysisError extends Error {}
 
-function probesOf(d: BscDoc): BscProbe[] {
-  if (d.probes.length) return d.probes;
-  // no probes: every labelled net, else the first pins of up to six parts
-  const out: BscProbe[] = d.labels.map(l => ({ label: `V(${l.name})`, kind: 'v' as const, at: l.at }));
-  if (!out.length) for (const p of d.parts.slice(0, 6)) if (p.type !== 'gnd' && p.pins[0]) out.push({ label: `V ${p.id}`, kind: 'v', at: p.pins[0] });
-  return out;
-}
-
-/** Runs a transient on a copy of the document. */
+/** Runs a transient on a copy of the document (in the analysis worker pool, off the UI thread). */
 export async function engineTran(src: BscDoc, stop: number, maxStep: number, start = 0, extra: BscProbe[] = [], only = false): Promise<{ t: Float64Array; series: Series[] }> {
-  const d: BscDoc = structuredClone(src);
-  d.sim = { ...d.sim, dt: Math.min(d.sim.dt && d.sim.dt > 0 ? d.sim.dt : 20e-6, maxStep) };
-  const eng = new JsEngine();
-  const ld = eng.load(d);
-  const errs = ld.filter(x => x.severity === 'error');
-  if (errs.length || !eng.runnable()) throw new AnalysisError(errs[0]?.message ?? 'The circuit cannot be simulated; see Diagnostics.');
-  const probes = only ? extra : [...probesOf(d), ...extra.filter(x => !d.probes.some(p => p.label === x.label))];
-  const n = Math.min(4_000_000, Math.ceil((stop - start) / eng.dt()) + 2);
-  const t = new Float64Array(n);
-  const vals = probes.map(() => new Float64Array(n));
-  let k = 0;
-  const rec = () => { const f = eng.frame(); if (f.t + 1e-15 < start || k >= n) return; t[k] = f.t; probes.forEach((p, j) => { vals[j][k] = probeValue(p, f, d); }); k++; };
-  rec();
-  let last = performance.now();
-  while (eng.frame().t < stop - eng.dt() * 0.5) {
-    const rep = eng.advance(eng.dt(), 50);
-    const bad = rep.diags.find(x => x.severity === 'error');
-    if (bad) throw new AnalysisError(bad.message);
-    if (rep.halted) throw new AnalysisError('The engine halted; see Diagnostics.');
-    rec();
-    if (performance.now() - last > 30) { analysisProgress.value = eng.frame().t / stop; await yieldUi(); last = performance.now(); }
-  }
-  analysisProgress.value = null;
-  return { t: t.subarray(0, k), series: probes.map((p, j) => ({ name: p.label, unit: p.kind === 'i' ? 'A' : 'V', values: vals[j].subarray(0, k) })) };
+  try {
+    const [r] = await runTrans([{ doc: src, stop, maxStep, start, extra, only }], p => { analysisProgress.value = p; });
+    return r;
+  } catch (e) {
+    throw e instanceof TranError ? new AnalysisError(e.message) : e;
+  } finally { analysisProgress.value = null; }
 }
 
 export async function engineOp(src: BscDoc): Promise<AnalysisResult> {
@@ -80,17 +56,23 @@ export async function engineStep(src: BscDoc, p: Params, tran: Params): Promise<
   const values = (p.values || '').split(',').map(s => parseEng(s)).filter(v => isFinite(v)).slice(0, 12);
   if (!values.length) throw new AnalysisError('Give at least one value, for example 100, 220, 470.');
   const stop = num(tran.stop, 0.2), maxStep = num(tran.maxStep, 1e-6);
-  let tRef: Float64Array | null = null;
-  const series: Series[] = [];
-  for (const v of values) {
+  const jobs = values.map(v => {
     const d: BscDoc = structuredClone(src);
     const q = d.parts.find(x => x.id === id)!;
     q.p = { ...(q.p || {}), [key]: v };
-    const r = await engineTran(d, stop, maxStep);
+    return { doc: d, stop, maxStep, start: 0, extra: [] as BscProbe[], only: false };
+  });
+  let runs: Awaited<ReturnType<typeof runTrans>>;
+  try { runs = await runTrans(jobs, p => { analysisProgress.value = p; }); }
+  catch (e) { throw e instanceof TranError ? new AnalysisError(e.message) : e; }
+  finally { analysisProgress.value = null; }
+  let tRef: Float64Array | null = null;
+  const series: Series[] = [];
+  runs.forEach((r, k) => {
     if (!tRef) tRef = r.t;
     const s0 = r.series[Math.min(1, r.series.length - 1)];
-    if (s0) series.push({ name: `${s0.name} · ${p.param} = ${v}`, unit: s0.unit, values: s0.values.length === tRef.length ? s0.values : resample(r.t, s0.values, tRef) });
-  }
+    if (s0) series.push({ name: `${s0.name} · ${p.param} = ${values[k]}`, unit: s0.unit, values: s0.values.length === tRef.length ? s0.values : resample(r.t, s0.values, tRef) });
+  });
   return { kind: 'step', waves: { t: tRef ?? new Float64Array(0), xUnit: 's', series }, elapsedMs: performance.now() - t0 };
 }
 
