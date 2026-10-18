@@ -83,6 +83,50 @@ fn step(s, t, ain) {                          // every 1/fs; ain = array of samp
 
 Built-ins: `pwm(ch, freq, duty)`, `dout(ch, bool)`, `dac(ch, volts)` (0..vhi), `clamp`, `min`, `max`, `abs`, `sqrt`, `exp`, `ln`, `sin`, `cos`, `pi()`, `log(msg)` (to the Console panel, rate-limited). Limits: 100 000 operations per `step` call. Compile and runtime errors are `E_SCRIPT` Diags with the part id, line, column and the exact Rhai message ("U3 line 4 col 18: variable 'erro' not found"). An over-budget `step` is `E_SCRIPT` "U3: step() exceeded 100 000 operations at t = 1.23 ms".
 
+### `ctrl` peripherals (MCU-class block)
+
+Beyond `step`, the `ctrl` block exposes MCU-style peripherals so real firmware patterns work:
+
+- **Timers / PWM:** `timer_pwm(ch, freq, duty, opts)` with `opts = #{ complementary: ch2, deadtime: 100e-9, center_aligned: false, phase: 0.0 }`; `timer_every(period, "fn_name")` periodic callback.
+- **ADC:** `adc_config(ch, #{ bits: 12, fs: 1e6, trigger: "pwm0_mid" })`, callback `fn on_adc(s, ch, v)`; sampling can be triggered mid-PWM like real current-sense ADCs.
+- **Comparators:** `comp_config(ch, #{ ain: 1, threshold: 1.0, hyst: 0.05 })`, callback `fn on_comp(s, ch, high)` for cycle-by-cycle current limit.
+- **GPIO edges:** `fn on_edge(s, pin, rising)` on any input treated digitally.
+- **DAC:** `dac(ch, volts)`; **UART text:** `print(msg)` goes to the Console.
+- Fixed-point option: `#{ q: 15 }` in `init` makes arithmetic helpers saturate like Q15 firmware.
+
+## Controller and driver ICs (behavioural, parametrised from datasheets)
+
+One engine model per control architecture; real parts are `.bspart` presets that fill the params (see `parts/library/`).
+
+| type | variants (`variant`) | pins | key params |
+|---|---|---|---|
+| `pwmctl` | `vmode` (voltage mode, error amp + ramp), `cmode` (peak current mode + slope compensation), `hyst` (hysteretic), `cot` (constant on-time), `pfc_tm` (transition-mode PFC), `llc` (resonant, 50 % duty, frequency control), `qr` (quasi-resonant flyback) | VIN, GND, FB, COMP, CS, GATE, SS, EN, RT (sync variants add SW, BOOT, HO, LO) | `vref` (0.8), `fsw` (2e5), `ea_gm` (1e-3) or `ea_gain` (1e4), `ea_gbw` (1e6), `dmax` (0.9), `dmin` (0), `slope` (V/s), `cs_gain`, `cs_limit` (1.0 V), `ss_time` (1e-3), `uvlo_on` / `uvlo_off`, `deadtime` (5e-8), `gate_drive` (source/sink A), `ton` (for cot), `blanking` (1e-7) |
+| `gatedrv` | `low`, `high_boot` (bootstrap), `half_bridge` (HO/LO with dead time), `isolated` | IN (or HIN, LIN), VDD, GND, OUT (or HO, HS, LO, VB) | `vdd_uvlo`, `src_a` / `snk_a` (peak currents), `tpd`, `deadtime` |
+| `ledctl` | `buck_cc`, `boost_cc` | VIN, GND, CS, GATE, DIM | `vcs` (0.2), `fsw`, PWM/analog dimming |
+| `chgctl` | `cccv` (Li-ion), `float` (lead-acid) | VIN, BAT, GND, CS, GATE | `ichg`, `vfloat`, `iterm`, `precharge` |
+| `hbridge` | `pwm_dir`, `in1_in2` | VM, GND, IN1, IN2, OUT1, OUT2 | `rds_on`, `deadtime`, `ilim` |
+| `supervisor` | `uvlo`, `reset`, `window` | VIN, GND, OUT | thresholds, hysteresis, delay |
+
+## Mixed-signal building blocks
+
+| type | pins | key params | notes |
+|---|---|---|---|
+| `adc` | ain, clk (optional), d0…d(n−1) or `bus` output, gnd | `bits`, `fs`, `vref`, `arch` (sar / sigma_delta) | digital bus shown in the logic analyzer |
+| `dac` | d0…d(n−1) or `bus`, out, gnd | `bits`, `vref`, `tsettle` | |
+| `sh` | in, ctrl, out, gnd | `tacq`, `droop` | sample and hold |
+| `vco` | ctrl, out, gnd | `f0`, `kvco` (Hz/V), `vhi` | |
+| `pfd` | ref, fb, up, dn, gnd | | phase-frequency detector for PLLs |
+| `divider` | in, out, gnd | `n` | frequency divider |
+| `pid` | in, sp, out, gnd | `kp`, `ki`, `kd`, `fs`, `out_min`, `out_max` | no-code discrete PID |
+| `filter` | in, out, gnd | `kind` (fir / iir / biquad), `coeffs`, `fs` | digital filter block |
+| `fsm` | inputs…, outputs…, gnd | `states`, `transitions` (JSON), `clk` | state machine, like LTspice `.machine` |
+| `lut` | in, out, gnd | `table` ([[x, y]…]), `interp` | lookup table / nonlinear map |
+| `deadtime` | in, outA, outB, gnd | `td` | complementary PWM with dead time |
+| `softstart`, `uvlo`, `ocp` | per block | thresholds, times | protection building blocks |
+| `hdl` | per module ports | `source` (Verilog subset), `clk` | phase 2: Verilog-subset interpreter for logic; accurate mode via ngspice XSPICE / GHDL |
+
+All digital outputs are sources with finite edge time; digital buses and states are recorded for the **logic analyzer** view next to the analog scope. Every block reports exact Diags (e.g. `E_PARAM` "U2 pwmctl: dmax 1.2 out of range 0..1").
+
 ## Measurement (no physics)
 
 `probe` (kind v / i / vd), `label` (net name). Both live in `.bsc` under `probes` / `labels`, not `parts`.
