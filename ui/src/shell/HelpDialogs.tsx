@@ -2,6 +2,7 @@
 import { dialog, closeDialog } from '@/state/ui';
 import { allCommands, commandsVersion } from './commands';
 import { MENUS } from './MenuBar';
+import { EDITOR_KEYS } from '@/editor/keys';
 
 export function HelpDialogs() {
   commandsVersion.value;
@@ -22,6 +23,7 @@ export function HelpDialogs() {
   if (dialog.value !== 'shortcuts') return null;
   const cmds = allCommands().filter(c => c.hotkey);
   const groups = [...MENUS, 'Other'].map(m => ({ m, list: cmds.filter(c => (c.menuPath?.split('/')[0] ?? 'Other') === m) })).filter(g => g.list.length);
+  const canvas = EDITOR_KEYS.filter(k => k.when || /(wheel|drag|click|pinch|scroll|arrow)/i.test(k.keys));
   return (
     <div class="backdrop" onMouseDown={e => { if (e.target === e.currentTarget) closeDialog(); }}>
       <div class="dlg keys" role="dialog" aria-label="Keyboard shortcuts">
@@ -33,6 +35,10 @@ export function HelpDialogs() {
               {g.list.map(c => <div key={c.id} class="keys-r"><span>{c.label}</span><kbd>{c.hotkey!.split(' / ')[0]}</kbd></div>)}
             </div>
           ))}
+          <div class="keys-g">
+            <h4>Canvas</h4>
+            {canvas.map(k => <div key={k.keys + k.action} class="keys-r"><span>{k.action}{k.when ? ` (while ${k.when === 'placing' ? 'placing' : 'something is selected'})` : ''}</span><kbd>{k.keys}</kbd></div>)}
+          </div>
         </div>
       </div>
     </div>

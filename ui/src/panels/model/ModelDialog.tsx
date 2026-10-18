@@ -10,7 +10,7 @@ import { Icon } from '@/shell/icons';
 import { downloadText } from '@/shell/files';
 import * as D from '@/agent/desktop';
 import { CATALOG } from '@/editor';
-import { models, partDocs, loadCatalog, type Model } from '@/panels/library/catalog';
+import { models, partDocs, loadCatalog, ensureKinds, ensureAll, kindsForType, type Model } from '@/panels/library/catalog';
 import { VirtualList } from '@/panels/library/VirtualList';
 import { PARAMS, TYPE_NAME, type ParamDef } from '@/panels/inspector/params';
 import { QUICK, kindOf, quickModel, fieldsFromBspart, fitLocal, bspartElectrical, BSPART_KIND, type QuickKind } from './quick';
@@ -109,7 +109,11 @@ function LibraryTab({ part }: { part: Part }) {
 
 function QuickTab({ part, kind }: { part: Part; kind: QuickKind }) {
   const fields = QUICK[kind];
-  const [vals, setVals] = useState<Record<string, string>>(() => Object.fromEntries(fields.map(f => [f.key, String(f.def)])));
+  const [vals, setVals] = useState<Record<string, string>>(() => {
+    const j = typeof part.p?.model === 'string' ? partDocs.get(part.p.model) : undefined;
+    const fromPart = j ? fieldsFromBspart(j, kind) : {};
+    return Object.fromEntries(fields.map(f => [f.key, String(fromPart[f.key] ?? f.def)]));
+  });
   const [fit, setFit] = useState<{ params: Record<string, number>; source: 'wasm' | 'local' } | null>(null);
   const nums = useMemo(() => Object.fromEntries(Object.entries(vals).map(([k, v]) => [k, parseEng(v)]).filter(([, v]) => isFinite(v as number))) as Record<string, number>, [vals]);
   useEffect(() => { let live = true; quickModel(kind, nums).then(r => { if (live) setFit(r); }); return () => { live = false; }; }, [nums, kind]);
@@ -195,9 +199,11 @@ function AdvancedTab({ part }: { part: Part }) {
 }
 
 export function ModelDialog() {
-  useEffect(() => { loadCatalog(); }, []);
   const t = modelTarget.value;
   const part = t ? doc.value.parts.find(p => p.id === t.partId) : undefined;
+  useEffect(() => {
+    loadCatalog().then(() => { if (!part) return; if (part.type === 'subckt' || !CATALOG[part.type]) ensureAll(); else ensureKinds(kindsForType(part.type)); });
+  }, [part?.id, part?.type]);
   const [tab, setTab] = useState<ModelTab>(t?.tab ?? 'library');
   useEffect(() => { if (t) setTab(t.tab); }, [t?.partId, t?.tab]);
   if (!part) return null;
