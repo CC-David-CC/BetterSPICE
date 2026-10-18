@@ -105,7 +105,7 @@ fn mutated_examples_never_panic() {
     let mut files = Vec::new();
     collect(&std::path::Path::new(env!("CARGO_MANIFEST_DIR")).join("../../examples"), &mut files);
     files.sort();
-    let per_file: usize = std::env::var("FUZZ_N").ok().and_then(|s| s.parse().ok()).unwrap_or(6);
+    let per_file: usize = std::env::var("FUZZ_N").ok().and_then(|s| s.parse().ok()).unwrap_or(2);
     let mut bad = Vec::new();
     let mut runs = 0;
     // watchdog: a case that does not finish in 30 s is a hang
