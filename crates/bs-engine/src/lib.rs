@@ -13,6 +13,7 @@ pub mod device;
 pub mod devices;
 pub mod diag;
 pub mod engine;
+pub mod export;
 pub mod matrix;
 pub mod num;
 pub mod params;
@@ -22,6 +23,7 @@ mod live;
 
 pub use circuit::{BscFile, Circuit, LabelDef, Net, Part, PartDef, PinRef, ProbeDef, SimSettings};
 pub use diag::{codes, Diag, Severity};
+pub use export::to_spice;
 pub use live::Live;
 pub use types::{AcResult, AcSeries, Frame, OpResult, Report, Series, Waves};
 
