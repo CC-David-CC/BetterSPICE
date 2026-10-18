@@ -178,3 +178,20 @@ fn bus_names() {
     assert_eq!(bus_members("ADDR[2:0]").unwrap(), vec!["ADDR0", "ADDR1", "ADDR2"]);
     assert!(bus_members("D3").is_none() && bus_members("X[a..b]").is_none());
 }
+
+#[test]
+fn net_tie_and_mated_connectors_join() {
+    // J1 and J2 mated (same mate id) join pin for pin; NT1 merges its two pins into one net
+    let json = r#"{"bsc":1,"parts":[
+      {"id":"V1","type":"vdc","pins":[[0,0],[0,4]],"p":{"v":5}},{"id":"G","type":"gnd","pins":[[0,4]]},
+      {"id":"J1","type":"conn","pins":[[0,0],[0,4]],"p":{"n":2,"mate":"cable1"}},
+      {"id":"J2","type":"conn","pins":[[20,0],[20,4]],"p":{"n":2,"mate":"cable1"}},
+      {"id":"R1","type":"res","pins":[[20,0],[30,0]]},
+      {"id":"NT1","type":"net_tie","pins":[[30,0],[34,0]]},
+      {"id":"R2","type":"res","pins":[[34,0],[20,4]]}]}"#;
+    let c = match bs_engine::parse(json) { Ok(c) => c, Err(d) => panic!("{d:#?}") };
+    let n = |id: &str, k: usize| c.part(id).unwrap().nets[k];
+    assert_eq!(n("J2", 0), n("V1", 0));
+    assert_eq!(n("J2", 1), 0);
+    assert_eq!(n("R1", 1), n("R2", 0));
+}

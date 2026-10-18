@@ -140,10 +140,11 @@ pub fn pin_names_of(p: &Part) -> Option<Vec<String>> {
             v.push("gnd".into());
             v
         }
-        "subckt" => {
-            let po = p.str("pinout").unwrap_or("1:l 2:l 3:r 4:r");
-            po.split_whitespace().map(|t| t.split(':').next().unwrap_or(t).to_string()).collect()
-        }
+        "subckt" => match p.str("pinout") {
+            Some(po) if !po.trim().is_empty() => po.split_whitespace().map(|t| t.split(':').next().unwrap_or(t).to_string()).collect(),
+            // importers' fallback: any number of pins, named by number
+            _ => (1..=p.pins.len()).map(|i| i.to_string()).collect(),
+        },
         _ => pin_names(&p.kind, p.variant.as_deref())?.iter().take(p.pins.len().max(1)).map(|s| s.to_string()).collect(),
     })
 }

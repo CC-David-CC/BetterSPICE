@@ -459,6 +459,50 @@ pub fn netlist(file: BscFile) -> Circuit {
             }
         }
     }
+    // pass-through joins (DEVICES_EXT.md): net_tie merges its pins; mated connectors join pin by pin
+    for (p, pp) in file.parts.iter().zip(&part_pts) {
+        if p.kind == "net_tie" {
+            for w in pp.windows(2) {
+                dsu.union(w[0], w[1]);
+            }
+        }
+    }
+    let mut mates: BTreeMap<String, Vec<usize>> = BTreeMap::new();
+    for (i, p) in file.parts.iter().enumerate() {
+        if p.kind == "conn" {
+            let m = p.p.get("mate").and_then(|v| v.as_str()).unwrap_or("").trim();
+            let rc = p.p.get("r_contact").and_then(|v| v.as_f64()).unwrap_or(0.0);
+            if !m.is_empty() && rc == 0.0 {
+                mates.entry(m.to_string()).or_default().push(i);
+            }
+        }
+    }
+    let parse_map = |p: &PartDef| -> Option<Vec<(usize, usize)>> {
+        let s = p.p.get("mate_map")?.as_str()?;
+        s.split_whitespace()
+            .map(|t| {
+                let (a, b) = t.split_once(':')?;
+                Some((a.trim().parse::<usize>().ok()?.checked_sub(1)?, b.trim().parse::<usize>().ok()?.checked_sub(1)?))
+            })
+            .collect()
+    };
+    for group in mates.values() {
+        let c0 = group[0];
+        for &ci in &group[1..] {
+            let pairs: Vec<(usize, usize)> = if let Some(m) = parse_map(&file.parts[ci]) {
+                m.into_iter().map(|(a, b)| (b, a)).collect()
+            } else if let Some(m) = parse_map(&file.parts[c0]) {
+                m
+            } else {
+                (0..part_pts[c0].len().min(part_pts[ci].len())).map(|k| (k, k)).collect()
+            };
+            for (k0, k1) in pairs {
+                if let (Some(&a), Some(&b)) = (part_pts[c0].get(k0), part_pts[ci].get(k1)) {
+                    dsu.union(a, b);
+                }
+            }
+        }
+    }
     // labels: equal join keys join; "GROUND" (gnd power flag, label 0 / GND) joins ground
     let mut by_key: BTreeMap<String, usize> = BTreeMap::new();
     for (l, &q) in file.labels.iter().zip(&label_pts) {

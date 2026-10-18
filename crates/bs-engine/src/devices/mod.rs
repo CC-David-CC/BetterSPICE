@@ -14,6 +14,7 @@ pub mod mixed;
 pub mod passive;
 pub mod semi;
 pub mod sources;
+pub mod subckt;
 
 /// True for parts whose stamps never depend on the solution.
 pub fn is_linear(kind: &str) -> bool {
@@ -69,6 +70,11 @@ pub fn build(p: &Part) -> Result<Box<dyn Device>, Diag> {
         "uvlo" => Box::new(blocks::Uvlo::new(p)),
         "ocp" => Box::new(blocks::Ocp::new(p)),
         "fsm" => Box::new(fsm::Fsm::new(p)?),
+        "subckt" => match subckt::equiv_part(p) {
+            Some(Ok((inner, map))) => Box::new(subckt::Equiv::new(build(&inner)?, map)),
+            Some(Err(d)) => return Err(d),
+            None => Box::new(subckt::OpenPins::new(p)),
+        },
         #[cfg(feature = "script")]
         "ctrl" => Box::new(mixed::Ctrl::new(p)?),
         #[cfg(not(feature = "script"))]

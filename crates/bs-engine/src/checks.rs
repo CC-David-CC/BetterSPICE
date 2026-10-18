@@ -104,6 +104,21 @@ pub fn dc_info(part: &crate::circuit::Part) -> DcInfo {
         "counter4" => d.groups = g(&[&[1, GND], &[2, GND], &[3, GND], &[4, GND]]),
         "pwmgen" => d.groups = g(&[&[1, 2]]),
         "ctrl" => d.groups = vec![(0..n).collect()],
+        "subckt" => match crate::devices::subckt::equiv_part(part) {
+            Some(Ok((inner, map))) => {
+                let di = dc_info(&inner);
+                let m = |k: usize| if k == GND { GND } else { map.get(k).copied().unwrap_or(GND) };
+                d.groups = di.groups.iter().map(|g| g.iter().map(|&k| m(k)).collect()).collect();
+                d.vbranches = di.vbranches.iter().map(|&(a, b)| (m(a), m(b))).collect();
+                d.ibranches = di.ibranches.iter().map(|&(a, b)| (m(a), m(b))).collect();
+                d.optional = (0..n).filter(|k| !map.contains(k)).collect();
+            }
+            // open pins: tied to ground by 1e-12 S in the model, never "floating"; unconnected pins are normal
+            _ => {
+                d.groups = (0..n).map(|k| vec![k, GND]).collect();
+                d.optional = (0..n).collect();
+            }
+        },
         // behavioural blocks: every pin has a path (input leak / output source) to the block's gnd pin
         "adc" => {
             d.groups = vec![(0..n).collect()];
@@ -141,6 +156,9 @@ pub fn check(c: &Circuit) -> Vec<Diag> {
         }
         out.push(d);
         return out;
+    }
+    for p in c.parts.iter().filter(|p| p.kind == "subckt") {
+        crate::devices::subckt::diags(p, &mut out);
     }
     check_unconnected(c, &mut out);
     check_vsrc(c, &mut out);
