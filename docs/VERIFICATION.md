@@ -140,6 +140,13 @@ model file is found next to the circuit or in KiCad-Spice-Library, decoded, the 
 becomes `X<id> <nets in pinmap order> <model>`. Constructs ngspice cannot run (LTspice ideal-diode models,
 A-devices, encrypted files) are refused with the file, line and construct named.
 
+`bspice verify <dir> --all` also handles circuits with vendor `subckt` parts: when every vendor part has a
+behavioural equivalent (`equiv`), ngspice runs the vendor models (default reltol 1e-3, as Simulate) and
+bs-engine the equivalents, and the circuit is reported as APPROX ±x % (worst transient voltage error in %
+of range), never PASS / FAIL. Without an equivalent the circuit is SKIP ("accurate-only"). Example:
+`verification/circuits/vendor/lm358_equiv.bsc` (LM358/NS vs the op-amp macromodel: APPROX ±26.8 %, on the
+virtual-ground node; the output is within 0.36 % of range).
+
 ## Approximate class
 
 `bspice verify-approx` (and the "Approximate class" section of verification/report.html) runs each

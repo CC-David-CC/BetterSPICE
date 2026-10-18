@@ -363,6 +363,12 @@ pub fn check_supported(lines: &[String], file: &str) -> Result<(), String> {
 /// Find a `subckt` part's model file: as given (absolute), relative to the circuit's folder, or inside
 /// the KiCad-Spice-Library `Models` tree (by relative path, then by file name).
 pub fn find_model_file(lib: &str, base: Option<&Path>, library: Option<&Path>) -> Option<PathBuf> {
+    find_model_file_for(lib, "", base, library)
+}
+
+/// Like `find_model_file`; when the library holds several files of that name, the first one that
+/// defines `model` wins.
+pub fn find_model_file_for(lib: &str, model: &str, base: Option<&Path>, library: Option<&Path>) -> Option<PathBuf> {
     let p = Path::new(lib);
     if p.is_absolute() && p.is_file() {
         return Some(p.to_path_buf());
@@ -380,27 +386,33 @@ pub fn find_model_file(lib: &str, base: Option<&Path>, library: Option<&Path>) -
             return Some(c);
         }
         let want = p.file_name()?.to_string_lossy().to_ascii_lowercase();
-        fn walk(d: &Path, want: &str, depth: usize) -> Option<PathBuf> {
+        fn walk(d: &Path, want: &str, depth: usize, out: &mut Vec<PathBuf>) {
             if depth > 6 {
-                return None;
+                return;
             }
-            let mut v: Vec<PathBuf> = std::fs::read_dir(d).ok()?.flatten().map(|e| e.path()).collect();
+            let Ok(rd) = std::fs::read_dir(d) else { return };
+            let mut v: Vec<PathBuf> = rd.flatten().map(|e| e.path()).collect();
             v.sort();
             for e in &v {
                 if e.is_file() && e.file_name().map(|n| n.to_string_lossy().to_ascii_lowercase() == want).unwrap_or(false) {
-                    return Some(e.clone());
+                    out.push(e.clone());
                 }
             }
             for e in &v {
                 if e.is_dir() {
-                    if let Some(f) = walk(e, want, depth + 1) {
-                        return Some(f);
-                    }
+                    walk(e, want, depth + 1, out);
                 }
             }
-            None
         }
-        return walk(&models, &want, 0);
+        let mut found = vec![];
+        walk(&models, &want, 0, &mut found);
+        if !model.is_empty() {
+            let m = model.to_ascii_lowercase();
+            if let Some(f) = found.iter().find(|f| read_model_file(f).map(|t| logical_lines(&t).iter().any(|(_, l)| matches!(first_word_lower(l).as_str(), ".subckt" | ".model") && card_name(l) == m)).unwrap_or(false)) {
+                return Some(f.clone());
+            }
+        }
+        return found.into_iter().next();
     }
     None
 }
@@ -418,7 +430,7 @@ pub fn export_with_vendor(c: &bs_engine::Circuit, base: Option<&Path>, library: 
     for p in c.parts.iter().filter(|p| p.kind == "subckt") {
         let Some(model) = p.str("model").filter(|m| !m.is_empty()) else { continue };
         let lib = p.str("lib").unwrap_or("");
-        let file = find_model_file(lib, base, library).ok_or_else(|| format!("{}: model file `{lib}` for {model} not found (looked next to the circuit and in KiCad-Spice-Library).", p.id))?;
+        let file = find_model_file_for(lib, model, base, library).ok_or_else(|| format!("{}: model file `{lib}` for {model} not found (looked next to the circuit and in KiCad-Spice-Library).", p.id))?;
         let fname = file.to_string_lossy().replace('\\', "/");
         if !models.iter().any(|(m, _)| m.eq_ignore_ascii_case(model)) {
             let text = read_model_file(&file)?;

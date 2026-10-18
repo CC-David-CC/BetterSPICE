@@ -264,6 +264,13 @@ pub fn verify_report_with(rs: &[CircuitResult], approx: &[crate::approx::ApproxR
     h.push_str("<h3>Results</h3><table><tr><th>circuit</th><th>analysis</th><th>worst signal</th><th class=\"n\">max err</th><th class=\"n\">tolerance</th><th class=\"n\">signals</th><th>result</th></tr>");
     for r in rs.iter().filter(|r| r.skipped.is_none()) {
         let a_id = anchor(&r.file);
+        if let Some(a) = r.approximate {
+            h.push_str(&format!(
+                "<tr><td><a href=\"#{a_id}\">{}</a></td><td>all</td><td colspan=\"4\">vendor model (ngspice) vs behavioural equivalent</td><td><span class=\"warn\">APPROX ±{a:.1} %</span></td></tr>",
+                esc(&stem(&r.file))
+            ));
+            continue;
+        }
         if let Some(e) = &r.error {
             h.push_str(&format!("<tr><td><a href=\"#{a_id}\">{}</a></td><td>–</td><td colspan=\"4\">{}</td><td>{}</td></tr>", esc(&stem(&r.file)), esc(e), pf(false)));
             continue;
@@ -313,7 +320,14 @@ pub fn verify_report_with(rs: &[CircuitResult], approx: &[crate::approx::ApproxR
         h.push_str("</table>");
     }
     for r in rs.iter().filter(|r| r.skipped.is_none()) {
-        h.push_str(&format!("<h2 id=\"{}\">{} <span class=\"sub\">{}</span> {}</h2>", anchor(&r.file), esc(&r.name), esc(&stem(&r.file)), pf(r.pass)));
+        let badge = match r.approximate {
+            Some(a) => format!("<span class=\"warn\">APPROX ±{a:.1} %</span>"),
+            None => pf(r.pass).to_string(),
+        };
+        h.push_str(&format!("<h2 id=\"{}\">{} <span class=\"sub\">{}</span> {}</h2>", anchor(&r.file), esc(&r.name), esc(&stem(&r.file)), badge));
+        if r.approximate.is_some() {
+            h.push_str("<p class=\"sub\">Vendor subcircuit: ngspice runs the vendor model, bs-engine runs its behavioural equivalent (equiv). The tables below show how far the equivalent is from the vendor model; this is not a pass / fail comparison.</p>");
+        }
         if !r.note.is_empty() {
             h.push_str(&format!("<p>{}</p>", esc(&r.note)));
         }
