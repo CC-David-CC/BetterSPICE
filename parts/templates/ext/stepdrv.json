@@ -1,0 +1,183 @@
+{
+  "template": 1,
+  "name": "stepdrv",
+  "kind": "motors.stepdrv",
+  "label": "Motors · Stepper driver",
+  "device": "stepdrv",
+  "variants": [
+    "a4988",
+    "drv8825"
+  ],
+  "groups": [
+    "Electrical",
+    "Package",
+    "Thermal"
+  ],
+  "pins": [
+    "EN",
+    "MS1",
+    "MS2",
+    "MS3",
+    "RST",
+    "SLP",
+    "STEP",
+    "DIR",
+    "VMOT",
+    "GND",
+    "1A",
+    "1B",
+    "2A",
+    "2B",
+    "VDD",
+    "VREF"
+  ],
+  "pins_by_variant": {
+    "a4988": [
+      "EN",
+      "MS1",
+      "MS2",
+      "MS3",
+      "RST",
+      "SLP",
+      "STEP",
+      "DIR",
+      "VMOT",
+      "GND",
+      "1A",
+      "1B",
+      "2A",
+      "2B",
+      "VDD",
+      "VREF"
+    ],
+    "drv8825": [
+      "EN",
+      "MS1",
+      "MS2",
+      "MS3",
+      "RST",
+      "SLP",
+      "STEP",
+      "DIR",
+      "VMOT",
+      "GND",
+      "1A",
+      "1B",
+      "2A",
+      "2B",
+      "VDD",
+      "VREF"
+    ]
+  },
+  "fields": [
+    {
+      "key": "rsense",
+      "label": "Sense resistor",
+      "symbol": "R_S",
+      "unit": "Ohm",
+      "columns": [
+        "typ"
+      ],
+      "required": true,
+      "group": "Electrical",
+      "range": [
+        0.01,
+        2
+      ],
+      "datasheet_hint": "Module / board: the sense resistors (R100 = 0.1 Ω, R068 = 0.068 Ω).",
+      "param": "rsense",
+      "tier": "B"
+    },
+    {
+      "key": "ilim",
+      "label": "Current limit",
+      "symbol": "I_TRIP",
+      "unit": "A",
+      "columns": [
+        "typ"
+      ],
+      "required": false,
+      "group": "Electrical",
+      "range": [
+        0.05,
+        5
+      ],
+      "datasheet_hint": "From VREF: A4988 I = VREF / (8 · R_S), DRV8825 I = VREF / (5 · R_S).",
+      "param": "ilim",
+      "tier": "B"
+    },
+    {
+      "key": "ron",
+      "label": "Output on resistance",
+      "symbol": "R_DS(on)",
+      "unit": "Ohm",
+      "columns": [
+        "typ",
+        "max"
+      ],
+      "required": false,
+      "group": "Electrical",
+      "range": [
+        0.05,
+        5
+      ],
+      "datasheet_hint": "\"Output on resistance\" (source + sink).",
+      "param": "ron",
+      "tier": "Q"
+    },
+    {
+      "key": "toff",
+      "label": "Fixed off time",
+      "symbol": "t_OFF",
+      "unit": "s",
+      "columns": [
+        "typ"
+      ],
+      "required": false,
+      "group": "Electrical",
+      "range": [
+        1e-06,
+        0.0001
+      ],
+      "datasheet_hint": "\"Fixed off-time\" (A4988 ~20 µs).",
+      "param": "toff",
+      "tier": "A"
+    },
+    {
+      "key": "pin_count",
+      "label": "Pin count",
+      "symbol": "N_pins",
+      "unit": "",
+      "columns": [
+        "typ"
+      ],
+      "required": false,
+      "group": "Package",
+      "range": [
+        1,
+        2000
+      ],
+      "datasheet_hint": "Package / Pin Configuration drawing on page 1 or 2; count every terminal including the exposed pad.",
+      "tier": "A"
+    },
+    {
+      "key": "theta_ja",
+      "label": "Thermal resistance, junction to ambient",
+      "symbol": "θ_JA",
+      "unit": "C/W",
+      "columns": [
+        "typ",
+        "max"
+      ],
+      "required": false,
+      "group": "Thermal",
+      "range": [
+        0.1,
+        2000
+      ],
+      "datasheet_hint": "Thermal characteristics table, \"Thermal resistance junction to ambient\".",
+      "tier": "A"
+    }
+  ],
+  "curves": []
+}

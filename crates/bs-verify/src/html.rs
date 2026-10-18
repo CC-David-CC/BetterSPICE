@@ -50,6 +50,7 @@ pre{background:var(--surface);border:1px solid var(--rule);border-radius:2px;pad
 font-family:"JetBrains Mono",Consolas,monospace;color:var(--text)}
 details summary{cursor:pointer;color:var(--muted)}
 a{color:var(--accent-text)}
+div.schsvg svg{max-width:100%;height:auto;border:1px solid var(--rule);border-radius:2px}
 img.sch{max-width:100%;border:1px solid var(--rule);border-radius:2px;background:#0D0D0D}
 .kv{display:grid;grid-template-columns:max-content 1fr;gap:2px 18px}
 .kv div:nth-child(odd){color:var(--muted)}
@@ -224,7 +225,7 @@ pub fn verify_report(rs: &[CircuitResult], title: &str) -> String {
     h.push_str("</table>");
 
     h.push_str("<h3>Results</h3><table><tr><th>circuit</th><th>analysis</th><th>worst signal</th><th class=\"n\">max err</th><th class=\"n\">tolerance</th><th class=\"n\">signals</th><th>result</th></tr>");
-    for r in rs {
+    for r in rs.iter().filter(|r| r.skipped.is_none()) {
         let a_id = anchor(&r.file);
         if let Some(e) = &r.error {
             h.push_str(&format!("<tr><td><a href=\"#{a_id}\">{}</a></td><td>–</td><td colspan=\"4\">{}</td><td>{}</td></tr>", esc(&stem(&r.file)), esc(e), pf(false)));
@@ -263,7 +264,15 @@ pub fn verify_report(rs: &[CircuitResult], title: &str) -> String {
     }
     h.push_str("</table>");
 
-    for r in rs {
+    let skipped: Vec<&CircuitResult> = rs.iter().filter(|r| r.skipped.is_some()).collect();
+    if !skipped.is_empty() {
+        h.push_str("<h3>Skipped</h3><table><tr><th>circuit</th><th>reason</th></tr>");
+        for r in &skipped {
+            h.push_str(&format!("<tr><td>{}</td><td class=\"sub\">{}</td></tr>", esc(&stem(&r.file)), esc(r.skipped.as_deref().unwrap_or(""))));
+        }
+        h.push_str("</table>");
+    }
+    for r in rs.iter().filter(|r| r.skipped.is_none()) {
         h.push_str(&format!("<h2 id=\"{}\">{} <span class=\"sub\">{}</span> {}</h2>", anchor(&r.file), esc(&r.name), esc(&stem(&r.file)), pf(r.pass)));
         if !r.note.is_empty() {
             h.push_str(&format!("<p>{}</p>", esc(&r.note)));

@@ -1,0 +1,49 @@
+{
+  "template": 1,
+  "name": "net_tie",
+  "kind": "connectors.net_tie",
+  "label": "Connectors · Net tie",
+  "device": "net_tie",
+  "variants": [
+    "2",
+    "3"
+  ],
+  "groups": [
+    "Package"
+  ],
+  "pins": [
+    "a",
+    "b"
+  ],
+  "pins_by_variant": {
+    "2": [
+      "a",
+      "b"
+    ],
+    "3": [
+      "a",
+      "b",
+      "c"
+    ]
+  },
+  "fields": [
+    {
+      "key": "pin_count",
+      "label": "Pin count",
+      "symbol": "N_pins",
+      "unit": "",
+      "columns": [
+        "typ"
+      ],
+      "required": false,
+      "group": "Package",
+      "range": [
+        1,
+        2000
+      ],
+      "datasheet_hint": "Package / Pin Configuration drawing on page 1 or 2; count every terminal including the exposed pad.",
+      "tier": "A"
+    }
+  ],
+  "curves": []
+}

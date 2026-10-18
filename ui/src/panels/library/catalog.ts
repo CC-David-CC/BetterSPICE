@@ -12,6 +12,8 @@ export interface Model {
   hay: string;
   /** index of the library category */
   ci: number;
+  /** catalog kind (nmos, diode, zener, regulator, …) used by the taxonomy */
+  kind: string;
 }
 
 type Raw = Record<string, unknown>;
@@ -20,6 +22,12 @@ const str = (v: unknown) => (typeof v === 'string' ? v : v == null ? '' : String
 const catIndex = new Map<string, number>();
 CATEGORIES.forEach((c, i) => c.modelCats.forEach(m => catIndex.set(m, i)));
 const typeToCat: Record<string, string> = { nmos: 'mosfet', pmos: 'mosfet', npn: 'bjt', pnp: 'bjt', njf: 'jfet', pjf: 'jfet', led: 'diode', reg: 'regulator', vref: 'reference', timer555: 'timer', opamp: 'opamp', comparator: 'comparator', cap: 'capacitor', ind: 'inductor', res: 'resistor', xfmr: 'transformer' };
+
+const TYPE_KIND: Record<string, string> = {
+  nmos: 'nmos', pmos: 'pmos', npn: 'npn', pnp: 'pnp', njf: 'jfet', pjf: 'jfet', led: 'led', diode: 'diode', 'diode|zener': 'zener', 'diode|schottky': 'schottky',
+  'diode|tvs': 'tvs', reg: 'regulator', vref: 'reference', timer555: 'timer', opamp: 'opamp', comparator: 'comparator', cap: 'capacitor', ind: 'inductor',
+  res: 'resistor', xfmr: 'transformer', igbt: 'igbt', vswitch: 'relay', relay: 'relay', battery: 'battery',
+};
 
 export function normalise(r: Raw): Model {
   const mpn = str(r.mpn ?? r.name ?? r.model);
@@ -31,7 +39,8 @@ export function normalise(r: Raw): Model {
   const s = str(r.status ?? (r.verified === true ? 'ok' : r.encrypted ? 'enc' : 'ok'));
   const status = (s === 'enc' || s === 'encrypted' ? 'enc' : s === 'cv' || s === 'converted' ? 'cv' : 'ok') as Model['status'];
   const ci = catIndex.get(cat) ?? catIndex.get(typeToCat[type] ?? '') ?? -1;
-  return { mpn, desc, mfr, dialect, status, cat, type, variant: str(r.variant) || undefined, file: str(r.file) || undefined, ci, hay: `${mpn} ${desc} ${mfr} ${dialect} ${cat}`.toLowerCase() };
+  const kind = str(r.kind) || TYPE_KIND[`${type}|${str(r.variant)}`] || TYPE_KIND[type] || cat;
+  return { mpn, desc, mfr, dialect, status, cat, type, kind, variant: str(r.variant) || undefined, file: str(r.file) || undefined, ci, hay: `${mpn} ${desc} ${mfr} ${dialect} ${cat}`.toLowerCase() };
 }
 
 export const models = signal<Model[]>((sample as Raw[]).map(normalise));
@@ -88,7 +97,7 @@ function fromCatalog(r: Raw, kind: string): Model {
   const pins = Array.isArray(r.pins) && r.pins.length ? ` · ${r.pins.length} pins` : '';
   let d0 = str(r.description).replace(/SYM=\S+/g, '').replace(/[|*=_#~]{2,}/g, ' ').trim();
   if (!/[a-z]{3}/i.test(d0)) d0 = '';
-  return normalise({ mpn: r.mpn, desc: (d0 || (str(r.type).startsWith('model:') ? `${str(r.type).slice(6)} model` : 'Subcircuit')) + pins, mfr: r.manufacturer ?? '',
+  return normalise({ kind, mpn: r.mpn, desc: (d0 || (str(r.type).startsWith('model:') ? `${str(r.type).slice(6)} model` : 'Subcircuit')) + pins, mfr: r.manufacturer ?? '',
     dialect: DIALECT[d] ?? (d || 'SPICE'), status: r.encrypted ? 'enc' : d === 'generic' ? 'ok' : 'cv', cat: k[0], type: k[1], variant: k[2], file: r.file });
 }
 
@@ -173,6 +182,14 @@ export const countsByCat = computed(() => {
   return c as number[];
 });
 /** Total models for the search placeholder. */
+/** Number of models for a set of catalog kinds (index counts + .bspart parts) without loading shards. */
+export function countForKinds(kinds: string[]): number {
+  const idx = catalogIndex.value, ks = new Set(kinds);
+  let n = 0;
+  if (idx) for (const k of kinds) n += idx.kinds[k] ?? 0;
+  for (const m of models.value) if (ks.has(m.kind) && (!idx || m.dialect === 'BSPART')) n++;
+  return n;
+}
 export const totalModels = computed(() => (catalogIndex.value?.total ?? 0) + (catalogIndex.value ? models.value.filter(m => m.dialect === 'BSPART').length : models.value.length));
 
 // ---------- filters ----------
@@ -197,11 +214,14 @@ export function passesChips(m: Model, active: string[]): boolean {
   return src.some(a => VENDOR_CHIPS[a] ? VENDOR_CHIPS[a].some(v => f === v || f.startsWith(v) || d === a.toLowerCase()) : d === a.toLowerCase());
 }
 
-export function filterModels(q: string, ci: number | null, active: string[]): Model[] {
+/** Models matching a query, optionally limited to a library category index or a set of catalog kinds. */
+export function filterModels(q: string, scope: number | string[] | null, active: string[]): Model[] {
   const terms = q.toLowerCase().split(/\s+/).filter(Boolean);
   const out: Model[] = [];
+  const kinds = Array.isArray(scope) ? new Set(scope) : null;
   for (const m of models.value) {
-    if (ci !== null && m.ci !== ci) continue;
+    if (typeof scope === 'number' && m.ci !== scope) continue;
+    if (kinds && !kinds.has(m.kind)) continue;
     if (!passesChips(m, active)) continue;
     let ok = true;
     for (const t of terms) if (!m.hay.includes(t)) { ok = false; break; }

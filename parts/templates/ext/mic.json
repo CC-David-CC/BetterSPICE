@@ -1,0 +1,130 @@
+{
+  "template": 1,
+  "name": "mic",
+  "kind": "audio.mic",
+  "label": "Audio · Microphone",
+  "device": "mic",
+  "variants": [
+    "electret",
+    "mems_analog",
+    "mems_pdm"
+  ],
+  "groups": [
+    "Electrical",
+    "Package"
+  ],
+  "pins": [
+    "out",
+    "gnd"
+  ],
+  "pins_by_variant": {
+    "electret": [
+      "out",
+      "gnd"
+    ],
+    "mems_analog": [
+      "VDD",
+      "GND",
+      "OUT"
+    ],
+    "mems_pdm": [
+      "VDD",
+      "GND",
+      "CLK",
+      "DATA",
+      "LR"
+    ]
+  },
+  "fields": [
+    {
+      "key": "sens",
+      "label": "Sensitivity",
+      "symbol": "S",
+      "unit": "dBV/Pa",
+      "columns": [
+        "typ"
+      ],
+      "required": true,
+      "group": "Electrical",
+      "range": [
+        -80,
+        -10
+      ],
+      "datasheet_hint": "Specification, \"Sensitivity\" at 1 kHz, 94 dB SPL (dBV/Pa; dBFS for PDM).",
+      "param": "sens",
+      "tier": "B"
+    },
+    {
+      "key": "i_d",
+      "label": "Current consumption",
+      "symbol": "I_D",
+      "unit": "A",
+      "columns": [
+        "max"
+      ],
+      "required": false,
+      "group": "Electrical",
+      "range": [
+        1e-06,
+        0.01
+      ],
+      "datasheet_hint": "\"Current consumption\" (electret: at the standard load).",
+      "param": "i_d",
+      "tier": "Q"
+    },
+    {
+      "key": "vdd",
+      "label": "Supply / operating voltage",
+      "symbol": "V_S",
+      "unit": "V",
+      "columns": [
+        "min",
+        "typ",
+        "max"
+      ],
+      "required": false,
+      "group": "Electrical",
+      "range": [
+        0.5,
+        12
+      ],
+      "datasheet_hint": "\"Standard operating voltage\".",
+      "tier": "A"
+    },
+    {
+      "key": "snr",
+      "label": "Signal-to-noise ratio",
+      "symbol": "SNR",
+      "unit": "dB",
+      "columns": [
+        "typ"
+      ],
+      "required": false,
+      "group": "Electrical",
+      "range": [
+        30,
+        90
+      ],
+      "datasheet_hint": "\"S/N ratio\" (informational).",
+      "tier": "A"
+    },
+    {
+      "key": "pin_count",
+      "label": "Pin count",
+      "symbol": "N_pins",
+      "unit": "",
+      "columns": [
+        "typ"
+      ],
+      "required": false,
+      "group": "Package",
+      "range": [
+        1,
+        2000
+      ],
+      "datasheet_hint": "Package / Pin Configuration drawing on page 1 or 2; count every terminal including the exposed pad.",
+      "tier": "A"
+    }
+  ],
+  "curves": []
+}

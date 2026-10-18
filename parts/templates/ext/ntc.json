@@ -1,0 +1,167 @@
+{
+  "template": 1,
+  "name": "ntc",
+  "kind": "sensors.ntc",
+  "label": "Sensors · NTC thermistor",
+  "device": "ntc",
+  "variants": [
+    "sensor",
+    "icl"
+  ],
+  "groups": [
+    "Electrical",
+    "Thermal",
+    "Package"
+  ],
+  "pins": [
+    "a",
+    "b"
+  ],
+  "pins_by_variant": {
+    "sensor": [
+      "a",
+      "b"
+    ],
+    "icl": [
+      "a",
+      "b"
+    ]
+  },
+  "fields": [
+    {
+      "key": "r25",
+      "label": "Resistance at 25 °C",
+      "symbol": "R25",
+      "unit": "Ohm",
+      "columns": [
+        "typ"
+      ],
+      "required": true,
+      "group": "Electrical",
+      "range": [
+        0.1,
+        100000000.0
+      ],
+      "datasheet_hint": "Part-number table, column \"R25\" (e.g. 103 = 10 kΩ).",
+      "param": "r25",
+      "tier": "B"
+    },
+    {
+      "key": "beta",
+      "label": "B-constant",
+      "symbol": "B25/50",
+      "unit": "K",
+      "columns": [
+        "typ"
+      ],
+      "required": true,
+      "group": "Electrical",
+      "range": [
+        500,
+        10000
+      ],
+      "datasheet_hint": "Column \"B25/50\" or \"B25/85\" (state which pair in the notes).",
+      "param": "beta",
+      "tier": "B"
+    },
+    {
+      "key": "dissipation",
+      "label": "Dissipation constant",
+      "symbol": "δ",
+      "unit": "W/K",
+      "columns": [
+        "typ"
+      ],
+      "required": false,
+      "group": "Thermal",
+      "range": [
+        0.0001,
+        1
+      ],
+      "datasheet_hint": "Characteristics, row \"Dissipation factor\" (mW/°C in still air).",
+      "param": "dissipation",
+      "tier": "Q"
+    },
+    {
+      "key": "tau",
+      "label": "Thermal time constant",
+      "symbol": "τ",
+      "unit": "s",
+      "columns": [
+        "typ"
+      ],
+      "required": false,
+      "group": "Thermal",
+      "range": [
+        0.01,
+        1000
+      ],
+      "datasheet_hint": "Characteristics, row \"Thermal time constant\" (s in still air).",
+      "param": "tau",
+      "tier": "Q"
+    },
+    {
+      "key": "pmax",
+      "label": "Max power",
+      "symbol": "P_max",
+      "unit": "W",
+      "columns": [
+        "max"
+      ],
+      "required": false,
+      "group": "Thermal",
+      "range": [
+        0.001,
+        50
+      ],
+      "datasheet_hint": "Absolute maximum, \"Rated power\" / \"Max power at 25 °C\".",
+      "param": "pmax",
+      "tier": "A"
+    },
+    {
+      "key": "imax_icl",
+      "label": "Max steady current (ICL)",
+      "symbol": "I_max",
+      "unit": "A",
+      "columns": [
+        "max"
+      ],
+      "required": false,
+      "group": "Electrical",
+      "range": [
+        0.01,
+        100
+      ],
+      "datasheet_hint": "Inrush limiters: \"Max. steady state current\" (informational).",
+      "tier": "A"
+    },
+    {
+      "key": "pin_count",
+      "label": "Pin count",
+      "symbol": "N_pins",
+      "unit": "",
+      "columns": [
+        "typ"
+      ],
+      "required": false,
+      "group": "Package",
+      "range": [
+        1,
+        2000
+      ],
+      "datasheet_hint": "Package / Pin Configuration drawing on page 1 or 2; count every terminal including the exposed pad.",
+      "tier": "A"
+    }
+  ],
+  "curves": [
+    {
+      "key": "rt",
+      "label": "R/T table",
+      "x": "t",
+      "x_unit": "C",
+      "y_unit": "Ohm",
+      "group": "Electrical",
+      "datasheet_hint": "R/T characteristic table; three points (0, 25, 100 °C) give the Steinhart–Hart coefficients sh_a, sh_b, sh_c."
+    }
+  ]
+}

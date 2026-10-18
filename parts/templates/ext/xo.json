@@ -1,0 +1,196 @@
+{
+  "template": 1,
+  "name": "xo",
+  "kind": "timing.xo",
+  "label": "Timing · Oscillator module",
+  "device": "xo",
+  "variants": [
+    "xo",
+    "tcxo",
+    "vcxo",
+    "mems"
+  ],
+  "groups": [
+    "Electrical",
+    "Package"
+  ],
+  "pins": [
+    "EN",
+    "GND",
+    "OUT",
+    "VDD"
+  ],
+  "pins_by_variant": {
+    "xo": [
+      "EN",
+      "GND",
+      "OUT",
+      "VDD"
+    ],
+    "tcxo": [
+      "EN",
+      "GND",
+      "OUT",
+      "VDD"
+    ],
+    "vcxo": [
+      "VC",
+      "GND",
+      "OUT",
+      "VDD"
+    ],
+    "mems": [
+      "EN",
+      "GND",
+      "OUT",
+      "VDD"
+    ]
+  },
+  "fields": [
+    {
+      "key": "freq",
+      "label": "Output frequency",
+      "symbol": "f_out",
+      "unit": "Hz",
+      "columns": [
+        "typ"
+      ],
+      "required": true,
+      "group": "Electrical",
+      "range": [
+        1000.0,
+        2000000000.0
+      ],
+      "datasheet_hint": "Ordering code, \"Frequency\".",
+      "param": "freq",
+      "tier": "B"
+    },
+    {
+      "key": "vdd",
+      "label": "Supply voltage",
+      "symbol": "V_DD",
+      "unit": "V",
+      "columns": [
+        "min",
+        "typ",
+        "max"
+      ],
+      "required": false,
+      "group": "Electrical",
+      "range": [
+        1,
+        6
+      ],
+      "datasheet_hint": "Electrical specifications, \"Supply voltage\".",
+      "param": "vdd_min",
+      "tier": "Q"
+    },
+    {
+      "key": "idd",
+      "label": "Supply current",
+      "symbol": "I_DD",
+      "unit": "A",
+      "columns": [
+        "max"
+      ],
+      "required": false,
+      "group": "Electrical",
+      "range": [
+        1e-06,
+        0.1
+      ],
+      "datasheet_hint": "Electrical specifications, \"Supply current\" at your frequency, no load.",
+      "param": "idd",
+      "tier": "Q"
+    },
+    {
+      "key": "tr",
+      "label": "Rise / fall time",
+      "symbol": "t_r",
+      "unit": "s",
+      "columns": [
+        "max"
+      ],
+      "required": false,
+      "group": "Electrical",
+      "range": [
+        1e-10,
+        1e-07
+      ],
+      "datasheet_hint": "\"Rise / fall time\" (10–90 %).",
+      "param": "tr",
+      "tier": "Q"
+    },
+    {
+      "key": "startup",
+      "label": "Start-up time",
+      "symbol": "t_start",
+      "unit": "s",
+      "columns": [
+        "max"
+      ],
+      "required": false,
+      "group": "Electrical",
+      "range": [
+        1e-05,
+        0.1
+      ],
+      "datasheet_hint": "\"Start-up time\".",
+      "param": "startup",
+      "tier": "Q"
+    },
+    {
+      "key": "stability",
+      "label": "Frequency stability",
+      "symbol": "Δf/f",
+      "unit": "ppm",
+      "columns": [
+        "max"
+      ],
+      "required": false,
+      "group": "Electrical",
+      "range": [
+        0,
+        1000
+      ],
+      "datasheet_hint": "\"Frequency stability\" over temperature (informational).",
+      "tier": "A"
+    },
+    {
+      "key": "pull",
+      "label": "Pull range (VCXO)",
+      "symbol": "APR",
+      "unit": "ppm",
+      "columns": [
+        "typ"
+      ],
+      "required": false,
+      "group": "Electrical",
+      "range": [
+        0,
+        1000
+      ],
+      "datasheet_hint": "VCXO: \"Absolute pull range\".",
+      "param": "pull",
+      "tier": "A"
+    },
+    {
+      "key": "pin_count",
+      "label": "Pin count",
+      "symbol": "N_pins",
+      "unit": "",
+      "columns": [
+        "typ"
+      ],
+      "required": false,
+      "group": "Package",
+      "range": [
+        1,
+        2000
+      ],
+      "datasheet_hint": "Package / Pin Configuration drawing on page 1 or 2; count every terminal including the exposed pad.",
+      "tier": "A"
+    }
+  ],
+  "curves": []
+}

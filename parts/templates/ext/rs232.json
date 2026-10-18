@@ -1,0 +1,127 @@
+{
+  "template": 1,
+  "name": "rs232",
+  "kind": "interface.rs232",
+  "label": "Interface · RS-232 transceiver",
+  "device": "rs232",
+  "variants": [
+    "max232",
+    "max3232"
+  ],
+  "groups": [
+    "Electrical",
+    "Package"
+  ],
+  "pins": [
+    "C1+",
+    "V+",
+    "C1−",
+    "C2+",
+    "C2−",
+    "V−",
+    "T2OUT",
+    "R2IN",
+    "R2OUT",
+    "T2IN",
+    "T1IN",
+    "R1OUT",
+    "R1IN",
+    "T1OUT",
+    "GND",
+    "VCC"
+  ],
+  "pins_by_variant": {
+    "max232": [
+      "C1+",
+      "V+",
+      "C1−",
+      "C2+",
+      "C2−",
+      "V−",
+      "T2OUT",
+      "R2IN",
+      "R2OUT",
+      "T2IN",
+      "T1IN",
+      "R1OUT",
+      "R1IN",
+      "T1OUT",
+      "GND",
+      "VCC"
+    ],
+    "max3232": [
+      "C1+",
+      "V+",
+      "C1−",
+      "C2+",
+      "C2−",
+      "V−",
+      "T2OUT",
+      "R2IN",
+      "R2OUT",
+      "T2IN",
+      "T1IN",
+      "R1OUT",
+      "R1IN",
+      "T1OUT",
+      "GND",
+      "VCC"
+    ]
+  },
+  "fields": [
+    {
+      "key": "v_out",
+      "label": "Driver output swing",
+      "symbol": "V_O",
+      "unit": "V",
+      "columns": [
+        "min"
+      ],
+      "required": false,
+      "group": "Electrical",
+      "range": [
+        3,
+        15
+      ],
+      "datasheet_hint": "Driver characteristics, \"Output voltage swing\" (±).",
+      "param": "v_pump",
+      "tier": "B"
+    },
+    {
+      "key": "vth",
+      "label": "Receiver threshold",
+      "symbol": "V_TH",
+      "unit": "V",
+      "columns": [
+        "typ"
+      ],
+      "required": false,
+      "group": "Electrical",
+      "range": [
+        0.5,
+        3
+      ],
+      "datasheet_hint": "Receiver, \"Input threshold low / high\".",
+      "param": "vth",
+      "tier": "Q"
+    },
+    {
+      "key": "pin_count",
+      "label": "Pin count",
+      "symbol": "N_pins",
+      "unit": "",
+      "columns": [
+        "typ"
+      ],
+      "required": false,
+      "group": "Package",
+      "range": [
+        1,
+        2000
+      ],
+      "datasheet_hint": "Package / Pin Configuration drawing on page 1 or 2; count every terminal including the exposed pad.",
+      "tier": "A"
+    }
+  ],
+  "curves": []
+}

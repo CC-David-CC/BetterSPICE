@@ -1,0 +1,136 @@
+{
+  "template": 1,
+  "name": "cmc",
+  "kind": "passives.cmc",
+  "label": "Passive · Common-mode choke",
+  "device": "cmc",
+  "variants": [],
+  "groups": [
+    "Electrical",
+    "Package"
+  ],
+  "pins": [
+    "a1",
+    "b1",
+    "a2",
+    "b2"
+  ],
+  "pins_by_variant": {
+    "*": [
+      "a1",
+      "b1",
+      "a2",
+      "b2"
+    ]
+  },
+  "fields": [
+    {
+      "key": "l",
+      "label": "Inductance per winding",
+      "symbol": "L",
+      "unit": "H",
+      "columns": [
+        "min",
+        "typ"
+      ],
+      "required": true,
+      "group": "Electrical",
+      "range": [
+        1e-07,
+        1
+      ],
+      "datasheet_hint": "Ordering table, \"Inductance\" (per line, at 10 kHz / 100 kHz).",
+      "param": "l",
+      "tier": "B"
+    },
+    {
+      "key": "dcr",
+      "label": "DC resistance per line",
+      "symbol": "R_DC",
+      "unit": "Ohm",
+      "columns": [
+        "max"
+      ],
+      "required": false,
+      "group": "Electrical",
+      "range": [
+        0.0001,
+        50
+      ],
+      "datasheet_hint": "Ordering table, \"DC Resistance\".",
+      "param": "dcr",
+      "tier": "B"
+    },
+    {
+      "key": "irated",
+      "label": "Rated current",
+      "symbol": "I_R",
+      "unit": "A",
+      "columns": [
+        "max"
+      ],
+      "required": false,
+      "group": "Electrical",
+      "range": [
+        0.01,
+        100
+      ],
+      "datasheet_hint": "Ordering table, \"Rated Current\".",
+      "param": "irated",
+      "tier": "Q"
+    },
+    {
+      "key": "l_leak",
+      "label": "Leakage inductance",
+      "symbol": "L_leak",
+      "unit": "H",
+      "columns": [
+        "typ"
+      ],
+      "required": false,
+      "group": "Electrical",
+      "range": [
+        0,
+        0.01
+      ],
+      "datasheet_hint": "\"Leakage inductance\" (→ k = 1 − L_leak / L).",
+      "param": "k",
+      "tier": "A"
+    },
+    {
+      "key": "z100",
+      "label": "Common-mode impedance at 100 MHz",
+      "symbol": "Z_CM",
+      "unit": "Ohm",
+      "columns": [
+        "typ"
+      ],
+      "required": false,
+      "group": "Electrical",
+      "range": [
+        1,
+        100000
+      ],
+      "datasheet_hint": "Impedance graph or table (informational for USB / CAN chokes).",
+      "tier": "A"
+    },
+    {
+      "key": "pin_count",
+      "label": "Pin count",
+      "symbol": "N_pins",
+      "unit": "",
+      "columns": [
+        "typ"
+      ],
+      "required": false,
+      "group": "Package",
+      "range": [
+        1,
+        2000
+      ],
+      "datasheet_hint": "Package / Pin Configuration drawing on page 1 or 2; count every terminal including the exposed pad.",
+      "tier": "A"
+    }
+  ],
+  "curves": []
+}

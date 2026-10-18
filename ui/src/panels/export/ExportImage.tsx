@@ -1,0 +1,78 @@
+// File -> Export image: SVG or PNG of the schematic, light / dark / current theme, with or without live colours.
+import { useEffect, useMemo, useState } from 'preact/hooks';
+import { closeDialog, showToast, logActivity } from '@/state/ui';
+import { exportSvg, exportPng, type ExportOptions } from '@/editor';
+import { downloadText } from '@/shell/files';
+import { doc } from '@/shell/adapters';
+import * as D from '@/agent/desktop';
+
+type Fmt = 'svg' | 'png';
+
+function downloadBlob(name: string, b: Blob) {
+  const url = URL.createObjectURL(b);
+  const a = document.createElement('a'); a.href = url; a.download = name;
+  document.body.appendChild(a); a.click(); a.remove();
+  setTimeout(() => URL.revokeObjectURL(url), 1000);
+}
+
+function Seg<T extends string>({ value, options, onChange, label }: { value: T; options: [T, string][]; onChange: (v: T) => void; label: string }) {
+  return (
+    <div class="seg" role="group" aria-label={label}>
+      {options.map(([v, l]) => <button key={v} aria-pressed={value === v} onClick={() => onChange(v)}>{l}</button>)}
+    </div>
+  );
+}
+
+export function ExportImage() {
+  const [fmt, setFmt] = useState<Fmt>('svg');
+  const [theme, setTheme] = useState<'light' | 'dark' | 'current'>('light');
+  const [live, setLive] = useState<'on' | 'off'>('off');
+  const [bg, setBg] = useState<'theme' | 'transparent'>('theme');
+  const [scale, setScale] = useState<'1' | '2' | '4'>('2');
+  const [diag, setDiag] = useState<'off' | 'on'>('off');
+  const opts: ExportOptions = { theme, live: live === 'on', background: bg, diagnostics: diag === 'on' };
+  const [svg, setSvg] = useState('');
+  const [err, setErr] = useState('');
+  useEffect(() => { try { setSvg(exportSvg(opts)); setErr(''); } catch (e) { setErr((e as Error).message); setSvg(''); } }, [theme, live, bg, diag]);
+  const previewUrl = useMemo(() => (svg ? URL.createObjectURL(new Blob([svg], { type: 'image/svg+xml' })) : ''), [svg]);
+  useEffect(() => () => { if (previewUrl) URL.revokeObjectURL(previewUrl); }, [previewUrl]);
+  const base = (doc.peek().name || 'schematic').replace(/[^\w.-]+/g, '_').toLowerCase();
+
+  const save = async () => {
+    try {
+      if (fmt === 'svg') {
+        const name = base + '.svg';
+        if (D.isDesktop()) { const p = await D.saveFile(svg, null, name, [{ name: 'SVG image', extensions: ['svg'] }]); if (!p) return; }
+        else downloadText(name, svg, 'image/svg+xml');
+        showToast(`Exported ${name}`); logActivity('user', `Exported ${name}`);
+      } else {
+        const name = `${base}@${scale}x.png`;
+        downloadBlob(name, await exportPng(Number(scale), opts));
+        showToast(`Exported ${name}`); logActivity('user', `Exported ${name}`);
+      }
+      closeDialog();
+    } catch (e) { showToast(`Export failed: ${(e as Error).message}`); }
+  };
+
+  return (
+    <div class="backdrop" onMouseDown={e => { if (e.target === e.currentTarget) closeDialog(); }}>
+      <div class="dlg expimg" role="dialog" aria-label="Export image">
+        <div class="dlg-h"><h2>Export image</h2><span class="x">Esc to close</span></div>
+        <div class="exp-b">
+          <div class="exp-opts">
+            <label class="exp-row"><span>Format</span><Seg label="Format" value={fmt} onChange={setFmt} options={[['svg', 'SVG'], ['png', 'PNG']]} /></label>
+            <label class="exp-row"><span>Colours</span><Seg label="Theme" value={theme} onChange={setTheme} options={[['light', 'Light (print)'], ['dark', 'Dark'], ['current', 'As on screen']]} /></label>
+            <label class="exp-row"><span>Live voltage colours</span><Seg label="Live colours" value={live} onChange={setLive} options={[['off', 'Off'], ['on', 'On']]} /></label>
+            <label class="exp-row"><span>Background</span><Seg label="Background" value={bg} onChange={setBg} options={[['theme', 'Filled'], ['transparent', 'Transparent']]} /></label>
+            <label class="exp-row"><span>Diagnostic markers</span><Seg label="Diagnostics" value={diag} onChange={setDiag} options={[['off', 'Hide'], ['on', 'Show']]} /></label>
+            {fmt === 'png' && <label class="exp-row"><span>Resolution</span><Seg label="Scale" value={scale} onChange={setScale} options={[['1', '1×'], ['2', '2×'], ['4', '4×']]} /></label>}
+          </div>
+          <div class={'exp-prev' + (theme === 'light' ? ' light' : '')}>
+            {err ? <p class="badtxt">Preview failed: {err}</p> : previewUrl ? <img src={previewUrl} alt="Export preview" /> : <p class="muted">Rendering…</p>}
+          </div>
+        </div>
+        <div class="dlg-f"><span>SVG stays sharp at any size; PNG is for chat and slides.</span><span class="grow" /><button class="btn2" onClick={closeDialog}>Cancel</button><button class="btn2 pri" disabled={!!err} onClick={save}>Export {fmt.toUpperCase()}</button></div>
+      </div>
+    </div>
+  );
+}

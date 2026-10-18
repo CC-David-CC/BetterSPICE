@@ -115,7 +115,7 @@ pub fn dc_info(part: &crate::circuit::Part) -> DcInfo {
 
 /// Every check. Errors and warnings, ordered by severity of cause.
 pub fn check(c: &Circuit) -> Vec<Diag> {
-    let mut out = Vec::new();
+    let mut out = c.load_diags.clone();
     check_structure(c, &mut out);
     if out.iter().any(|d| d.code == codes::E_MODEL) {
         return out;
@@ -216,7 +216,7 @@ fn check_unconnected(c: &Circuit, out: &mut Vec<Diag>) {
             }
             let net = &c.nets[n];
             let alone = net.pins.len() == 1 && net.pins[0].part == pi;
-            let labeled = c.file.labels.iter().any(|l| c.net_at(l.at) == Some(n));
+            let labeled = c.file.labels.iter().any(|l| !crate::hier::is_bus_name(&l.name) && c.net_at(l.at) == Some(n));
             if alone && !labeled {
                 out.push(
                     Diag::warning(

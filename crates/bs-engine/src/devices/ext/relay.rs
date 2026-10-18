@@ -570,6 +570,12 @@ impl Device for Relay {
         }
     }
 
+    fn readouts(&self, x: &[f64], out: &mut Vec<(&'static str, f64)>) {
+        let _ = x;
+        out.push(("state", self.ui_state(x)));
+        out.push(("a", self.arm.value(self.poles.first().map_or(0.0, |p| p.c.t_acc()))));
+        out.push(("i_coil", self.coils[0].i(x)));
+    }
     fn ui_state(&self, _x: &[f64]) -> f64 {
         self.poles.iter().find(|p| p.is_no).map(|p| p.c.closed()).unwrap_or_else(|| !self.poles[0].c.closed()) as u8 as f64
     }

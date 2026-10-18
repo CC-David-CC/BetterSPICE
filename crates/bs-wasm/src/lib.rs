@@ -8,7 +8,10 @@
 //! const eng = new Engine(bscJson);          // throws EngineError { message, diags: Diag[] }
 //! const rep = eng.advance(1e-3, 2000);      // sim seconds, max steps -> Report
 //! const f = eng.frame();                    // { t, dt, iters, nodeV: Float64Array, pinI: Float64Array[] per part,
-//!                                           //   pinIFlat + pinOffsets, power, state: Float64Array, netOfPoint }
+//!                                           //   pinIFlat + pinOffsets, power, state, internalI: Float64Array, netOfPoint }
+//!                                           // the same object is refilled in place on every call (new after edit)
+//! eng.digitalChannels(); eng.takeDigital(); // logic analyzer: [{name,width,part}], { t, ch: Uint32Array, value }
+//! eng.takeLogs();                           // [{ t, part, text }] from ctrl print/log
 //! // pin current of part k, pin j: f.pinI[k][j] == f.pinIFlat[f.pinOffsets[k] + j]  (part order = eng.partIds())
 //! eng.setParam('R1', 'r', 2200);            // throws EngineError
 //! eng.edit(newBscJson);                     // topology edit, keeps state where nets survive
@@ -68,6 +71,155 @@ mod imp {
         e::load(json).map_err(|d| throw(&d))
     }
 
+    /// Persistent frame object: typed arrays allocated once per topology, refilled in place by `frame()`.
+    struct FrameJs {
+        obj: Object,
+        node_v: Float64Array,
+        pin_flat: Float64Array,
+        power: Float64Array,
+        state: Float64Array,
+        internal: Float64Array,
+        /// flattened pin currents (Rust side), reused
+        flat: Vec<f64>,
+        /// device readouts: per part (object, keys) for `extra[id][name]`, plus a flat typed array
+        extra_objs: Vec<(Object, Vec<JsValue>)>,
+        extra_flat: Float64Array,
+        extra_buf: Vec<f64>,
+        k_t: JsValue,
+        k_dt: JsValue,
+        k_iters: JsValue,
+    }
+
+    impl FrameJs {
+        fn new(f: &e::Frame, nop: &JsValue, ids: &[String]) -> FrameJs {
+            let o = Object::new();
+            // readouts: fixed slots per part, allocated once per topology
+            let extra = Object::new();
+            let names = Array::new();
+            let mut extra_objs = Vec::new();
+            let mut eoffs = vec![0u32];
+            for (k, nm) in f.extra_names.iter().enumerate() {
+                let po = Object::new();
+                let keys: Vec<JsValue> = nm.iter().map(|n| JsValue::from_str(n)).collect();
+                names.push(&nm.iter().map(|n| JsValue::from_str(n)).collect::<Array>());
+                if !nm.is_empty() {
+                    if let Some(id) = ids.get(k) {
+                        set(&extra, id, &po);
+                    }
+                }
+                eoffs.push(eoffs[k] + nm.len() as u32);
+                extra_objs.push((po, keys));
+            }
+            let extra_flat = Float64Array::new_with_length(*eoffs.last().unwrap_or(&0));
+            set(&o, "extra", &extra);
+            set(&o, "extraNames", &names);
+            set(&o, "extraFlat", &extra_flat);
+            set(&o, "extraOffsets", &Uint32Array::from(&eoffs[..]));
+            let node_v = Float64Array::new_with_length(f.node_v.len() as u32);
+            let total: usize = f.pin_i.iter().map(|p| p.len()).sum();
+            let pin_flat = Float64Array::new_with_length(total as u32);
+            let mut offs = Vec::with_capacity(f.pin_i.len() + 1);
+            let mut acc = 0u32;
+            for p in &f.pin_i {
+                offs.push(acc);
+                acc += p.len() as u32;
+            }
+            offs.push(acc);
+            let per_part = Array::new();
+            for k in 0..f.pin_i.len() {
+                per_part.push(&pin_flat.subarray(offs[k], offs[k + 1]));
+            }
+            let power = Float64Array::new_with_length(f.power.len() as u32);
+            let state = Float64Array::new_with_length(f.state.len() as u32);
+            let internal = Float64Array::new_with_length(f.pin_i.len() as u32);
+            set(&o, "nodeV", &node_v);
+            set(&o, "pinI", &per_part);
+            set(&o, "pinIFlat", &pin_flat);
+            set(&o, "pinOffsets", &Uint32Array::from(&offs[..]));
+            set(&o, "power", &power);
+            set(&o, "state", &state);
+            set(&o, "internalI", &internal);
+            set(&o, "netOfPoint", nop);
+            FrameJs {
+                obj: o,
+                node_v,
+                pin_flat,
+                power,
+                state,
+                internal,
+                flat: Vec::with_capacity(total),
+                extra_objs,
+                extra_buf: Vec::with_capacity(extra_flat.length() as usize),
+                extra_flat,
+                k_t: JsValue::from_str("t"),
+                k_dt: JsValue::from_str("dt"),
+                k_iters: JsValue::from_str("iters"),
+            }
+        }
+        fn fits(&self, f: &e::Frame) -> bool {
+            self.node_v.length() as usize == f.node_v.len()
+                && self.pin_flat.length() as usize == f.pin_i.iter().map(|p| p.len()).sum::<usize>()
+                && self.power.length() as usize == f.power.len()
+                && self.state.length() as usize == f.state.len()
+                && self.internal.length() as usize == f.pin_i.len()
+                && self.extra_objs.len() == f.extra.len()
+                && self.extra_objs.iter().zip(&f.extra).all(|(o, v)| o.1.len() == v.len())
+        }
+        fn fill(&mut self, f: &e::Frame) {
+            let _ = Reflect::set(&self.obj, &self.k_t, &JsValue::from_f64(f.t));
+            let _ = Reflect::set(&self.obj, &self.k_dt, &JsValue::from_f64(f.dt));
+            let _ = Reflect::set(&self.obj, &self.k_iters, &JsValue::from_f64(f.iters as f64));
+            self.node_v.copy_from(&f.node_v);
+            self.flat.clear();
+            for p in &f.pin_i {
+                self.flat.extend_from_slice(p);
+            }
+            self.pin_flat.copy_from(&self.flat);
+            self.power.copy_from(&f.power);
+            self.state.copy_from(&f.state);
+            if f.internal_i.len() == f.pin_i.len() {
+                self.internal.copy_from(&f.internal_i);
+            }
+            if self.extra_flat.length() > 0 {
+                self.extra_buf.clear();
+                for ((po, keys), vals) in self.extra_objs.iter().zip(&f.extra) {
+                    for (k, &v) in keys.iter().zip(vals) {
+                        let _ = Reflect::set(po, k, &JsValue::from_f64(v));
+                        self.extra_buf.push(v);
+                    }
+                }
+                self.extra_flat.copy_from(&self.extra_buf);
+            }
+        }
+    }
+
+    /// Reused advance report object (plain numbers; `diags` is a fresh array, empty on the hot path).
+    struct ReportJs {
+        obj: Object,
+        keys: [JsValue; 8],
+    }
+
+    impl ReportJs {
+        fn new() -> ReportJs {
+            let k = |s: &str| JsValue::from_str(s);
+            ReportJs { obj: Object::new(), keys: [k("steps"), k("rejected"), k("t"), k("advanced"), k("budget_hit"), k("wall_ms"), k("stopped"), k("diags")] }
+        }
+        fn fill(&self, r: &e::Report) -> JsValue {
+            let o = &self.obj;
+            let k = &self.keys;
+            let _ = Reflect::set(o, &k[0], &JsValue::from_f64(r.steps as f64));
+            let _ = Reflect::set(o, &k[1], &JsValue::from_f64(r.rejected as f64));
+            let _ = Reflect::set(o, &k[2], &JsValue::from_f64(r.t));
+            let _ = Reflect::set(o, &k[3], &JsValue::from_f64(r.advanced));
+            let _ = Reflect::set(o, &k[4], &JsValue::from_bool(r.budget_hit));
+            let _ = Reflect::set(o, &k[5], &JsValue::from_f64(r.wall_ms));
+            let _ = Reflect::set(o, &k[6], &JsValue::from_bool(r.stopped));
+            let d: JsValue = if r.diags.is_empty() { Array::new().into() } else { to_js(&r.diags) };
+            let _ = Reflect::set(o, &k[7], &d);
+            o.clone().into()
+        }
+    }
+
     #[wasm_bindgen]
     pub struct Engine {
         live: e::Live,
@@ -75,6 +227,8 @@ mod imp {
         last_diags: Vec<e::Diag>,
         /// `{ "x,y": netId }` as a JS object, rebuilt only on load / edit and attached to every frame.
         nop: JsValue,
+        fjs: Option<FrameJs>,
+        rjs: ReportJs,
     }
 
     fn make_live(c: &e::Circuit) -> Result<e::Live, JsValue> {
@@ -96,46 +250,85 @@ mod imp {
             let load_diags = c.diags.clone();
             let live = make_live(&c)?;
             let nop = to_js(&c.net_of_point);
-            Ok(Engine { live, load_diags, last_diags: vec![], nop })
+            Ok(Engine { live, load_diags, last_diags: vec![], nop, fjs: None, rjs: ReportJs::new() })
         }
 
         /// Step until `sim_seconds` of simulated time passed or `max_steps` accepted steps were taken.
-        /// Returns the engine Report `{ steps, rejected, t, advanced, budget_hit, wall_ms, diags, stopped }`.
+        /// Returns `{ steps, rejected, t, advanced, budget_hit, wall_ms, diags, stopped }`. The object is
+        /// reused between calls (read it before the next call); no JSON on this path unless diags exist.
         pub fn advance(&mut self, sim_seconds: f64, max_steps: f64) -> JsValue {
             let r = self.live.advance(sim_seconds, max_steps.max(1.0));
-            self.last_diags = r.diags.clone();
-            to_js(&r)
+            let out = self.rjs.fill(&r);
+            self.last_diags = r.diags;
+            out
         }
 
         /// Latest solution (cheap to call every animation frame):
         /// `{ t, dt, iters, nodeV: Float64Array, pinI: Float64Array[] (per part, views into pinIFlat),
-        ///    pinIFlat: Float64Array, pinOffsets: Uint32Array, power, state: Float64Array, netOfPoint }`.
-        pub fn frame(&self) -> JsValue {
-            let f = self.live.frame();
+        ///    pinIFlat: Float64Array, pinOffsets: Uint32Array, power, state, internalI: Float64Array, netOfPoint,
+        ///    extra: { [partId]: { [readout]: number } }, extraNames: string[][] (per part), extraFlat, extraOffsets }`.
+        /// The same object and typed arrays are refilled in place on every call (new ones only after a
+        /// topology edit): copy values you want to keep.
+        pub fn frame(&mut self) -> JsValue {
+            if !self.fjs.as_ref().is_some_and(|j| j.fits(self.live.frame())) {
+                let ids: Vec<String> = self.live.circuit().parts.iter().map(|p| p.id.clone()).collect();
+                let f = self.live.frame();
+                self.fjs = Some(FrameJs::new(f, &self.nop, &ids));
+            }
+            let j = self.fjs.as_mut().unwrap();
+            j.fill(self.live.frame());
+            j.obj.clone().into()
+        }
+
+        /// Logic-analyzer channels: `[{ name: "U3.q0", width: 1, part: "U3" }, ...]`, index = channel id.
+        /// Stable until load / edit.
+        #[wasm_bindgen(js_name = digitalChannels)]
+        pub fn digital_channels(&self) -> JsValue {
+            let a = Array::new();
+            for (n, w, part) in self.live.digital_channels() {
+                let o = Object::new();
+                set(&o, "name", &JsValue::from_str(&n));
+                set(&o, "width", &JsValue::from_f64(w as f64));
+                set(&o, "part", &JsValue::from_str(&part));
+                a.push(&o);
+            }
+            a.into()
+        }
+
+        /// Digital edges since the last call (drains; the first call after load / edit includes every
+        /// channel's value at t = 0): `{ t: Float64Array, ch: Uint32Array, value: Float64Array }`.
+        /// Values are exact up to 2^53; NaN = unknown (X / Z).
+        #[wasm_bindgen(js_name = takeDigital)]
+        pub fn take_digital(&mut self) -> JsValue {
+            let d = self.live.take_digital();
+            let n = d.len() as u32;
+            let t = Float64Array::new_with_length(n);
+            let ch = Uint32Array::new_with_length(n);
+            let v = Float64Array::new_with_length(n);
+            for (k, x) in d.iter().enumerate() {
+                t.set_index(k as u32, x.0);
+                ch.set_index(k as u32, x.1 as u32);
+                v.set_index(k as u32, if x.2 == u64::MAX { f64::NAN } else { x.2 as f64 });
+            }
             let o = Object::new();
-            set(&o, "t", &JsValue::from_f64(f.t));
-            set(&o, "dt", &JsValue::from_f64(f.dt));
-            set(&o, "iters", &JsValue::from_f64(f.iters as f64));
-            set(&o, "nodeV", &Float64Array::from(&f.node_v[..]).into());
-            let mut flat = Vec::with_capacity(f.pin_i.iter().map(|p| p.len()).sum());
-            let mut offs = Vec::with_capacity(f.pin_i.len() + 1);
-            for p in &f.pin_i {
-                offs.push(flat.len() as u32);
-                flat.extend_from_slice(p);
-            }
-            offs.push(flat.len() as u32);
-            let flat_js = Float64Array::from(&flat[..]);
-            let per_part = Array::new();
-            for k in 0..f.pin_i.len() {
-                per_part.push(&flat_js.subarray(offs[k], offs[k + 1]));
-            }
-            set(&o, "pinI", &per_part.into());
-            set(&o, "pinIFlat", &flat_js.into());
-            set(&o, "pinOffsets", &Uint32Array::from(&offs[..]).into());
-            set(&o, "power", &Float64Array::from(&f.power[..]).into());
-            set(&o, "state", &Float64Array::from(&f.state[..]).into());
-            set(&o, "netOfPoint", &self.nop);
+            set(&o, "t", &t);
+            set(&o, "ch", &ch);
+            set(&o, "value", &v);
             o.into()
+        }
+
+        /// Console lines from parts since the last call (drains): `[{ t, part, text }]`.
+        #[wasm_bindgen(js_name = takeLogs)]
+        pub fn take_logs(&mut self) -> JsValue {
+            let a = Array::new();
+            for (t, part, text) in self.live.take_logs() {
+                let o = Object::new();
+                set(&o, "t", &JsValue::from_f64(t));
+                set(&o, "part", &JsValue::from_str(&part));
+                set(&o, "text", &JsValue::from_str(&text));
+                a.push(&o);
+            }
+            a.into()
         }
 
         /// `{ "x,y": netId }` for every connected grid point. Changes only after `edit`.
@@ -166,6 +359,7 @@ mod imp {
             let c = load(bsc_json)?;
             self.load_diags = c.diags.clone();
             self.nop = to_js(&c.net_of_point);
+            self.fjs = None;
             self.live.edit(&c).map_err(|d| throw(&d))
         }
 
@@ -224,7 +418,19 @@ mod imp {
         pub fn advance(&mut self, _s: f64, _w: f64) -> JsValue {
             JsValue::NULL
         }
-        pub fn frame(&self) -> JsValue {
+        pub fn frame(&mut self) -> JsValue {
+            JsValue::NULL
+        }
+        #[wasm_bindgen(js_name = digitalChannels)]
+        pub fn digital_channels(&self) -> JsValue {
+            JsValue::NULL
+        }
+        #[wasm_bindgen(js_name = takeDigital)]
+        pub fn take_digital(&mut self) -> JsValue {
+            JsValue::NULL
+        }
+        #[wasm_bindgen(js_name = takeLogs)]
+        pub fn take_logs(&mut self) -> JsValue {
             JsValue::NULL
         }
         #[wasm_bindgen(js_name = netOfPoint)]

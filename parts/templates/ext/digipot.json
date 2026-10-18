@@ -1,0 +1,131 @@
+{
+  "template": 1,
+  "name": "digipot",
+  "kind": "mixed.digipot",
+  "label": "Mixed-signal · Digital potentiometer",
+  "device": "digipot",
+  "variants": [
+    "updown",
+    "spi",
+    "i2c"
+  ],
+  "groups": [
+    "Electrical",
+    "Package"
+  ],
+  "pins": [
+    "nINC",
+    "U_nD",
+    "VH",
+    "VSS",
+    "VW",
+    "VL",
+    "nCS",
+    "VCC"
+  ],
+  "pins_by_variant": {
+    "updown": [
+      "nINC",
+      "U_nD",
+      "VH",
+      "VSS",
+      "VW",
+      "VL",
+      "nCS",
+      "VCC"
+    ],
+    "spi": [
+      "nCS",
+      "SCK",
+      "SDI_SDO",
+      "VSS",
+      "P0A",
+      "P0W",
+      "P0B",
+      "VDD"
+    ],
+    "i2c": [
+      "VDD",
+      "VSS",
+      "SCL",
+      "SDA",
+      "W",
+      "B"
+    ]
+  },
+  "fields": [
+    {
+      "key": "r",
+      "label": "End-to-end resistance",
+      "symbol": "R_AB",
+      "unit": "Ohm",
+      "columns": [
+        "typ"
+      ],
+      "required": true,
+      "group": "Electrical",
+      "range": [
+        1000.0,
+        1000000.0
+      ],
+      "datasheet_hint": "Ordering option, \"Resistance\" (X9C103 = 10 kΩ).",
+      "param": "r",
+      "tier": "B"
+    },
+    {
+      "key": "steps",
+      "label": "Number of taps",
+      "symbol": "N",
+      "unit": "",
+      "columns": [
+        "typ"
+      ],
+      "required": true,
+      "group": "Electrical",
+      "range": [
+        2,
+        1024
+      ],
+      "datasheet_hint": "\"Resolution\" / \"Taps\" (X9C: 100, MCP4131: 129).",
+      "param": "steps",
+      "tier": "B"
+    },
+    {
+      "key": "r_w",
+      "label": "Wiper resistance",
+      "symbol": "R_W",
+      "unit": "Ohm",
+      "columns": [
+        "typ",
+        "max"
+      ],
+      "required": false,
+      "group": "Electrical",
+      "range": [
+        1,
+        1000
+      ],
+      "datasheet_hint": "\"Wiper resistance\".",
+      "param": "r_w",
+      "tier": "A"
+    },
+    {
+      "key": "pin_count",
+      "label": "Pin count",
+      "symbol": "N_pins",
+      "unit": "",
+      "columns": [
+        "typ"
+      ],
+      "required": false,
+      "group": "Package",
+      "range": [
+        1,
+        2000
+      ],
+      "datasheet_hint": "Package / Pin Configuration drawing on page 1 or 2; count every terminal including the exposed pad.",
+      "tier": "A"
+    }
+  ],
+  "curves": []
+}

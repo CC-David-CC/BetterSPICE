@@ -247,6 +247,10 @@ impl Contact {
         }
         b
     }
+    /// Last accepted time seen by this contact.
+    pub fn t_acc(&self) -> f64 {
+        self.t_acc
+    }
     /// Fraction 0..1 of closure at the last accepted time (UI).
     pub fn closure(&self) -> f64 {
         self.edge.value(self.t_acc)
@@ -301,6 +305,10 @@ impl Coil {
     #[inline]
     pub fn i(&self, x: &[f64]) -> f64 {
         x[self.br]
+    }
+    /// Matrix handle of the (branch, branch) entry.
+    pub fn h_br_br(&self) -> usize {
+        self.h[4]
     }
 }
 
@@ -519,12 +527,15 @@ pub struct Npn {
     pub is: f64,
     pub bf: f64,
     pub br: f64,
+    /// Base-emitter leakage conductance (keeps internal base nodes well posed).
+    pub gbe: f64,
     vcrit: f64,
     h: [usize; 9],
     vbe: f64,
     vbc: f64,
     ic: f64,
     ib: f64,
+    gmin: f64,
 }
 
 impl Npn {
@@ -549,14 +560,14 @@ impl Npn {
         let gf = self.is * dbe / VT;
         let gr = self.is * dbc / VT;
         let ic = self.is * (ebe - ebc) - self.is / self.br * (ebc - 1.0) - gmin * vbc;
-        let ib = self.is / self.bf * (ebe - 1.0) + self.is / self.br * (ebc - 1.0) + gmin * (vbe + vbc);
-        (ic, ib, gf, -gr * (1.0 + 1.0 / self.br) - gmin, gf / self.bf + gmin, gr / self.br + gmin)
+        let ib = self.is / self.bf * (ebe - 1.0) + self.is / self.br * (ebc - 1.0) + gmin * (vbe + vbc) + self.gbe * vbe;
+        (ic, ib, gf, -gr * (1.0 + 1.0 / self.br) - gmin, gf / self.bf + gmin + self.gbe, gr / self.br + gmin)
     }
     pub fn load(&mut self, cx: &mut LoadCtx) {
         let x = cx.x;
         let (mut vbe, mut vbc) = (x[self.b] - x[self.e], x[self.b] - x[self.c]);
         if cx.init {
-            vbe = self.vcrit.min(0.7);
+            vbe = 0.0;
             vbc = 0.0;
         } else {
             let (v1, l1) = pnjlim(vbe, self.vbe, VT, self.vcrit);
@@ -570,6 +581,7 @@ impl Npn {
         self.vbc = vbc;
         self.ic = ic;
         self.ib = ib;
+        self.gmin = cx.gmin;
         // d/d(vc, vb, ve): vbe = vb - ve, vbc = vb - vc
         let jc = [-b, a + b, -a];
         let jb = [-d, c + d, -c];
@@ -592,7 +604,7 @@ impl Npn {
     pub fn converged(&self, x: &[f64]) -> bool {
         let vbe = x[self.b] - x[self.e];
         let vbc = x[self.b] - x[self.c];
-        let (ic, _, a, b, _, _) = self.eval(self.vbe, self.vbc, 0.0);
+        let (ic, _, a, b, _, _) = self.eval(self.vbe, self.vbc, self.gmin);
         let ihat = ic + a * (vbe - self.vbe) + b * (vbc - self.vbc);
         let _ = self.ib;
         (ihat - self.ic).abs() <= 1e-3 * ihat.abs().max(self.ic.abs()) + 1e-12
@@ -646,6 +658,52 @@ impl Family {
     pub fn vth(self, vcc: f64) -> f64 {
         let (l, h) = self.levels(vcc);
         0.5 * (l + h)
+    }
+    /// Output resistances (high side, low side) at supply vcc.
+    pub fn rout(self, vcc: f64) -> (f64, f64) {
+        match self {
+            Family::Hc | Family::Hct => (50.0, 40.0),
+            Family::Ahc => (25.0, 20.0),
+            Family::Lvc => (15.0, 12.0),
+            Family::Cd4000 => {
+                let r = 500.0 * 5.0 / vcc.max(1.0);
+                (r, r)
+            }
+            Family::Ls => (100.0, 25.0),
+        }
+    }
+    /// Edge time at supply vcc.
+    pub fn tr(self, vcc: f64) -> f64 {
+        match self {
+            Family::Hc | Family::Hct => 6e-9,
+            Family::Ahc => 3e-9,
+            Family::Lvc => 2e-9,
+            Family::Cd4000 => 50e-9 * 5.0 / vcc.max(1.0),
+            Family::Ls => 8e-9,
+        }
+    }
+    /// Typical propagation delay at supply vcc.
+    pub fn tpd(self, vcc: f64) -> f64 {
+        match self {
+            Family::Hc => 9e-9,
+            Family::Hct => 12e-9,
+            Family::Ahc => 5e-9,
+            Family::Lvc => 4e-9,
+            Family::Cd4000 => 100e-9 * 5.0 / vcc.max(1.0),
+            Family::Ls => 10e-9,
+        }
+    }
+    /// Quiescent supply current.
+    pub fn icc(self) -> f64 {
+        match self {
+            Family::Hc | Family::Hct | Family::Ahc => 2e-6,
+            Family::Lvc | Family::Cd4000 => 1e-6,
+            Family::Ls => 4e-3,
+        }
+    }
+    /// 5 V tolerant inputs (no clamp to VCC).
+    pub fn tolerant(self) -> bool {
+        matches!(self, Family::Lvc | Family::Ls)
     }
     /// Supply range (min, max).
     pub fn vrange(self) -> (f64, f64) {

@@ -31,3 +31,20 @@ fn html_and_report_build() {
     let rep = bs_verify::report::build(&json, &f, &Default::default()).unwrap();
     assert!(rep.contains("Operating point") && rep.contains("AC analysis") && rep.contains("FFT of V out"), "report misses sections");
 }
+
+#[test]
+fn vendor_path_catches_a_wrong_pin_map() {
+    if bs_ngspice::find_library().is_none() {
+        return;
+    }
+    let Some(lib) = bs_verify::vendor::default_library() else {
+        eprintln!("skipping: KiCad-Spice-Library not found");
+        return;
+    };
+    let mut fx = bs_verify::vendor::fixtures();
+    let ok = bs_verify::vendor::run_fixture(&lib, &fx[4]); // 2N2222
+    assert!(ok.pass, "{:?}", ok.error);
+    fx[4].node_order = &["b", "c", "e"]; // swapped collector / base
+    let bad = bs_verify::vendor::run_fixture(&lib, &fx[4]);
+    assert!(!bad.pass, "a swapped pin map must not match the direct run");
+}

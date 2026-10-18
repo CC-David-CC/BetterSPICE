@@ -1,0 +1,122 @@
+{
+  "template": 1,
+  "name": "ptc",
+  "kind": "sensors.ptc",
+  "label": "Sensors · PTC thermistor",
+  "device": "ptc",
+  "variants": [
+    "switching",
+    "linear"
+  ],
+  "groups": [
+    "Electrical",
+    "Thermal",
+    "Package"
+  ],
+  "pins": [
+    "a",
+    "b"
+  ],
+  "pins_by_variant": {
+    "switching": [
+      "a",
+      "b"
+    ],
+    "linear": [
+      "a",
+      "b"
+    ]
+  },
+  "fields": [
+    {
+      "key": "r25",
+      "label": "Resistance at 25 °C",
+      "symbol": "R25",
+      "unit": "Ohm",
+      "columns": [
+        "typ"
+      ],
+      "required": true,
+      "group": "Electrical",
+      "range": [
+        0.1,
+        1000000.0
+      ],
+      "datasheet_hint": "Ordering table, column \"R25\" / \"R_N\".",
+      "param": "r25",
+      "tier": "B"
+    },
+    {
+      "key": "t_c",
+      "label": "Reference (switching) temperature",
+      "symbol": "T_ref",
+      "unit": "C",
+      "columns": [
+        "typ"
+      ],
+      "required": false,
+      "group": "Electrical",
+      "range": [
+        0,
+        300
+      ],
+      "datasheet_hint": "Ceramic PTC: \"Reference temperature T_ref\" / \"Curie temperature\".",
+      "param": "t_c",
+      "tier": "B"
+    },
+    {
+      "key": "alpha",
+      "label": "Temperature coefficient",
+      "symbol": "α",
+      "unit": "1/K",
+      "columns": [
+        "typ"
+      ],
+      "required": false,
+      "group": "Electrical",
+      "range": [
+        -0.1,
+        0.5
+      ],
+      "datasheet_hint": "Silicon KTY: \"Temperature coefficient α\" (%/K → /100).",
+      "param": "alpha",
+      "tier": "Q"
+    },
+    {
+      "key": "dissipation",
+      "label": "Dissipation constant",
+      "symbol": "δ",
+      "unit": "W/K",
+      "columns": [
+        "typ"
+      ],
+      "required": false,
+      "group": "Thermal",
+      "range": [
+        0.0001,
+        1
+      ],
+      "datasheet_hint": "Characteristics, \"Dissipation factor\".",
+      "param": "dissipation",
+      "tier": "Q"
+    },
+    {
+      "key": "pin_count",
+      "label": "Pin count",
+      "symbol": "N_pins",
+      "unit": "",
+      "columns": [
+        "typ"
+      ],
+      "required": false,
+      "group": "Package",
+      "range": [
+        1,
+        2000
+      ],
+      "datasheet_hint": "Package / Pin Configuration drawing on page 1 or 2; count every terminal including the exposed pad.",
+      "tier": "A"
+    }
+  ],
+  "curves": []
+}

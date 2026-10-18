@@ -8,6 +8,7 @@ import { JsEngine } from '../engine/js/JsEngine';
 import { WasmEngine, wasmAvailable, loadWasmModule } from '../engine/wasm';
 import { doc, root, sheetPath, docDiags, topology, onChange, applyOps, type Author } from './circuit';
 import { flatten, hasSheets, pathPrefix, type FlatResult } from '../editor/flatten';
+import { digitalReset, digitalRecord, digitalTick } from '../logic/digital';
 
 export interface LiveFrame extends Frame {
   /** wire currents, index = doc.wires index, positive from end a to end b */
@@ -173,6 +174,8 @@ function loadEngine(r: BscDoc) {
   });
   acc = 0;
   resetTraces();
+  digitalReset(engine, engineDoc, false);
+  digitalRecord(engine, engineDoc, engine.frame());
   publishFrame(true);
 }
 
@@ -187,6 +190,7 @@ function editEngine(r: BscDoc) {
     halted.value = !engine.runnable();
     dt.value = engine.dt();
   });
+  digitalReset(engine, engineDoc, true);
   publishFrame(true);
 }
 
@@ -250,6 +254,8 @@ export function step(n = 50) {
   const rep = engine.advance(n * engine.dt(), 200);
   handleReport(rep.diags, rep.halted);
   sample(true);
+  digitalRecord(engine, engineDoc, engine.frame());
+  digitalTick();
   publishFrame(true);
   bumpTraces();
 }
@@ -309,6 +315,7 @@ onChange(e => {
   // meta: probes, sim settings, sheet navigation (view changed: remap the frame)
   if (flat || hasSheets(d)) engineInput(d); else engineDoc = d;
   syncProbes(engineDoc);
+  if (e.ops.some(o => o.op === 'probe' || o.op === 'del')) digitalReset(engine, engineDoc, true);
   if (!e.ops.length) publishFrame(true);
   if (e.doc.sim !== e.prev.sim && e.doc.sim.speed && e.doc.sim.speed !== e.prev.sim.speed) setSpeed(e.doc.sim.speed);
 });
@@ -340,6 +347,7 @@ function tick(now: number) {
       acc -= rep.simTime;
       if (rep.diags.length) newDiags.push(...rep.diags);
       sample();
+      digitalRecord(engine, engineDoc, engine.frame());
       if (rep.halted) { halt = true; break; }
     }
     const lag = acc > sp * 0.1;
@@ -353,7 +361,7 @@ function tick(now: number) {
       if (typeof it === 'number') iterations.value = it;
     });
     publishFrame();
-    if (now - lastTraceSig > 33) { lastTraceSig = now; bumpTraces(); }
+    if (now - lastTraceSig > 33) { lastTraceSig = now; bumpTraces(); digitalTick(); }
   }
   tickAvg = tickAvg * 0.9 + 0.1 * (performance.now() - tStart);
   if (now - tickPub > 500) { tickPub = now; tickMs.value = +tickAvg.toFixed(2); }
@@ -428,3 +436,9 @@ export function pressParam(id: string, key: string, value: unknown) {
   if (d) runDiags.value = [...runDiags.peek(), d].slice(-50);
   if (!running.peek()) publishFrame(true);
 }
+
+/** Add a net to the logic analyzer (probe with logic: true), thresholded at `thr` volts (family threshold). */
+export function addLogicProbe(at: Pt, label: string, thr = 1.65, author: Author = 'user') {
+  applyOps({ op: 'probe', probe: { label, kind: 'v', at, logic: true, thr } as any }, author);
+}
+export { digital } from '../logic/digital';

@@ -41,10 +41,15 @@ const GROUPS: Group[] = [
   { id: 'clip', prio: 4, cmds: ['edit.cut', 'edit.copy', 'edit.paste'], render: () => <><TB cmd="edit.cut" icon="cut" /><TB cmd="edit.copy" icon="copy" /><TB cmd="edit.paste" icon="paste" /></> },
   { id: 'xform', prio: 5, cmds: ['edit.rotate', 'edit.mirror', 'edit.delete'], render: () => <><TB cmd="edit.rotate" icon="rotate" /><TB cmd="edit.mirror" icon="mirror" /><TB cmd="edit.delete" icon="del" /></> },
   { id: 'zoom', prio: 3, cmds: ['view.zoomIn', 'view.zoomOut', 'view.fit'], render: () => <><TB cmd="view.zoomIn" icon="zin" /><TB cmd="view.zoomOut" icon="zout" /><TB cmd="view.fit" icon="fit" /></> },
-  { id: 'draw', prio: 9, cmds: ['tool.select', 'tool.wire', 'tool.label', 'tool.gnd', 'tool.power', 'tool.probe', 'tool.text'], render: () => <>
+  { id: 'draw', prio: 9, cmds: ['tool.select', 'tool.wire', 'tool.bus', 'tool.gnd', 'tool.power', 'tool.probe'], render: () => <>
     <TB cmd="tool.select" icon="select" on={activeTool.value === 'select'} /><TB cmd="tool.wire" icon="wire" on={activeTool.value === 'wire'} />
-    <TB cmd="tool.label" icon="label" on={activeTool.value === 'label'} /><TB cmd="tool.gnd" icon="gnd" /><TB cmd="tool.power" icon="power" on={activeTool.value === 'power'} />
-    <TB cmd="tool.probe" icon="probe" on={activeTool.value === 'probe'} /><TB cmd="tool.text" icon="text" on={activeTool.value === 'graphic'} /></> },
+    <TB cmd="tool.bus" icon="bus" on={activeTool.value === 'bus'} /><TB cmd="tool.gnd" icon="gnd" />
+    <TB cmd="tool.power" icon="power" on={activeTool.value === 'power'} /><TB cmd="tool.probe" icon="probe" on={activeTool.value === 'probe'} /></> },
+  { id: 'nets', prio: 3.5, cmds: ['tool.label', 'tool.global', 'tool.port', 'tool.busEntry'], render: () => <>
+    <TB cmd="tool.label" icon="label" on={activeTool.value === 'label'} /><TB cmd="tool.global" icon="global" on={activeTool.value === 'global'} />
+    <TB cmd="tool.port" icon="port" on={activeTool.value === 'port'} /><TB cmd="tool.busEntry" icon="busEntry" on={activeTool.value === 'busEntry'} /></> },
+  { id: 'graphics', prio: 2.5, cmds: ['tool.text', 'tool.line', 'tool.rect', 'tool.circle'], render: () => <>
+    <TB cmd="tool.text" icon="text" /><TB cmd="tool.line" icon="line" /><TB cmd="tool.rect" icon="rect" /><TB cmd="tool.circle" icon="circle" /></> },
   { id: 'run', prio: 11, cls: 'wide', cmds: ['sim.toggle', 'sim.step', 'sim.reset'], render: () => <>
     <button class="run" aria-label="Run or pause (Space)" title="Run or pause (Space)" onClick={() => runCommand('sim.toggle')}>
       <Icon name={running.value ? 'pause' : 'play'} size={16} />{running.value ? 'Pause' : 'Run'}</button>

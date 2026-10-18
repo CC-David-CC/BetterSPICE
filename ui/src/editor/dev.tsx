@@ -3,6 +3,7 @@
 import { render } from 'preact';
 import '../styles/tokens.css';
 import { EditorCanvas } from './index';
+import { LogicAnalyzer } from '../logic';
 import * as C from '../state/circuit';
 import * as S from '../state/sim';
 import { effect } from '@preact/signals';
@@ -97,6 +98,10 @@ warm();
 if (qs.get('sel')) C.select([qs.get('sel')!]);
 
 function App() {
+  if (qs.get('logic')) return <div style={{ position: 'absolute', inset: 0, display: 'grid', gridTemplateRows: '60% 40%' }}>
+    <div style={{ position: 'relative' }}><EditorCanvas /></div>
+    <div style={{ position: 'relative', borderTop: '1px solid var(--rule)' }}><LogicAnalyzer /></div>
+  </div>;
   return <div style={{ position: 'absolute', inset: 0 }}>
     <EditorCanvas />
   </div>;

@@ -1,0 +1,168 @@
+{
+  "template": 1,
+  "name": "speaker",
+  "kind": "audio.speaker",
+  "label": "Audio · Speaker",
+  "device": "speaker",
+  "variants": [],
+  "groups": [
+    "Electrical",
+    "Package"
+  ],
+  "pins": [
+    "+",
+    "−"
+  ],
+  "pins_by_variant": {
+    "*": [
+      "+",
+      "−"
+    ]
+  },
+  "fields": [
+    {
+      "key": "z",
+      "label": "Nominal impedance",
+      "symbol": "Z",
+      "unit": "Ohm",
+      "columns": [
+        "typ"
+      ],
+      "required": true,
+      "group": "Electrical",
+      "range": [
+        1,
+        100
+      ],
+      "datasheet_hint": "Specification, \"Impedance\".",
+      "param": "z",
+      "tier": "B"
+    },
+    {
+      "key": "re",
+      "label": "DC resistance",
+      "symbol": "R_e",
+      "unit": "Ohm",
+      "columns": [
+        "typ"
+      ],
+      "required": false,
+      "group": "Electrical",
+      "range": [
+        0.5,
+        100
+      ],
+      "datasheet_hint": "Thiele–Small table, \"Re\".",
+      "param": "re",
+      "tier": "Q"
+    },
+    {
+      "key": "fs",
+      "label": "Resonance frequency",
+      "symbol": "f_s",
+      "unit": "Hz",
+      "columns": [
+        "typ"
+      ],
+      "required": false,
+      "group": "Electrical",
+      "range": [
+        10,
+        10000
+      ],
+      "datasheet_hint": "Specification, \"Resonance frequency F0 / Fs\".",
+      "param": "fs",
+      "tier": "B"
+    },
+    {
+      "key": "le",
+      "label": "Voice-coil inductance",
+      "symbol": "L_e",
+      "unit": "H",
+      "columns": [
+        "typ"
+      ],
+      "required": false,
+      "group": "Electrical",
+      "range": [
+        1e-06,
+        0.01
+      ],
+      "datasheet_hint": "Thiele–Small table, \"Le\".",
+      "param": "le",
+      "tier": "A"
+    },
+    {
+      "key": "qms",
+      "label": "Mechanical Q",
+      "symbol": "Q_ms",
+      "unit": "",
+      "columns": [
+        "typ"
+      ],
+      "required": false,
+      "group": "Electrical",
+      "range": [
+        0.5,
+        20
+      ],
+      "datasheet_hint": "Thiele–Small table, \"Qms\".",
+      "param": "qms",
+      "tier": "A"
+    },
+    {
+      "key": "qes",
+      "label": "Electrical Q",
+      "symbol": "Q_es",
+      "unit": "",
+      "columns": [
+        "typ"
+      ],
+      "required": false,
+      "group": "Electrical",
+      "range": [
+        0.1,
+        10
+      ],
+      "datasheet_hint": "Thiele–Small table, \"Qes\".",
+      "param": "qes",
+      "tier": "A"
+    },
+    {
+      "key": "p_rated",
+      "label": "Rated power",
+      "symbol": "P",
+      "unit": "W",
+      "columns": [
+        "max"
+      ],
+      "required": false,
+      "group": "Electrical",
+      "range": [
+        0.01,
+        1000
+      ],
+      "datasheet_hint": "\"Rated input power\".",
+      "param": "p_rated",
+      "tier": "B"
+    },
+    {
+      "key": "pin_count",
+      "label": "Pin count",
+      "symbol": "N_pins",
+      "unit": "",
+      "columns": [
+        "typ"
+      ],
+      "required": false,
+      "group": "Package",
+      "range": [
+        1,
+        2000
+      ],
+      "datasheet_hint": "Package / Pin Configuration drawing on page 1 or 2; count every terminal including the exposed pad.",
+      "tier": "A"
+    }
+  ],
+  "curves": []
+}

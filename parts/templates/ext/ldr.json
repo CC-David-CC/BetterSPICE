@@ -1,0 +1,133 @@
+{
+  "template": 1,
+  "name": "ldr",
+  "kind": "sensors.ldr",
+  "label": "Sensors · Photoresistor (LDR)",
+  "device": "ldr",
+  "variants": [],
+  "groups": [
+    "Optical",
+    "Package"
+  ],
+  "pins": [
+    "a",
+    "b"
+  ],
+  "pins_by_variant": {
+    "*": [
+      "a",
+      "b"
+    ]
+  },
+  "fields": [
+    {
+      "key": "r10",
+      "label": "Light resistance at 10 lx",
+      "symbol": "R10",
+      "unit": "Ohm",
+      "columns": [
+        "min",
+        "max"
+      ],
+      "required": true,
+      "group": "Optical",
+      "range": [
+        10,
+        10000000.0
+      ],
+      "datasheet_hint": "Characteristics table, column \"Light resistance (10 lux)\" (often a min–max range).",
+      "param": "r10",
+      "tier": "B"
+    },
+    {
+      "key": "gamma",
+      "label": "Gamma",
+      "symbol": "γ",
+      "unit": "",
+      "columns": [
+        "typ"
+      ],
+      "required": false,
+      "group": "Optical",
+      "range": [
+        0.3,
+        1.2
+      ],
+      "datasheet_hint": "Column \"γ (100/10)\" or \"γ\".",
+      "param": "gamma",
+      "tier": "B"
+    },
+    {
+      "key": "r_dark",
+      "label": "Dark resistance",
+      "symbol": "R_dark",
+      "unit": "Ohm",
+      "columns": [
+        "min"
+      ],
+      "required": false,
+      "group": "Optical",
+      "range": [
+        1000.0,
+        1000000000.0
+      ],
+      "datasheet_hint": "Column \"Dark resistance\" (min, after 10 s).",
+      "param": "r_dark",
+      "tier": "Q"
+    },
+    {
+      "key": "t_rise",
+      "label": "Response time, rise",
+      "symbol": "t_r",
+      "unit": "s",
+      "columns": [
+        "typ"
+      ],
+      "required": false,
+      "group": "Optical",
+      "range": [
+        0.0001,
+        1
+      ],
+      "datasheet_hint": "Column \"Response time rise / decay\" (ms).",
+      "param": "t_rise",
+      "tier": "A"
+    },
+    {
+      "key": "t_fall",
+      "label": "Response time, decay",
+      "symbol": "t_f",
+      "unit": "s",
+      "columns": [
+        "typ"
+      ],
+      "required": false,
+      "group": "Optical",
+      "range": [
+        0.0001,
+        1
+      ],
+      "datasheet_hint": "Same column, decay value.",
+      "param": "t_fall",
+      "tier": "A"
+    },
+    {
+      "key": "pin_count",
+      "label": "Pin count",
+      "symbol": "N_pins",
+      "unit": "",
+      "columns": [
+        "typ"
+      ],
+      "required": false,
+      "group": "Package",
+      "range": [
+        1,
+        2000
+      ],
+      "datasheet_hint": "Package / Pin Configuration drawing on page 1 or 2; count every terminal including the exposed pad.",
+      "tier": "A"
+    }
+  ],
+  "curves": []
+}

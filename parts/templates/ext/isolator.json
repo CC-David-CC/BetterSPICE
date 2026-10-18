@@ -1,0 +1,138 @@
+{
+  "template": 1,
+  "name": "isolator",
+  "kind": "interface.isolator",
+  "label": "Interface · Digital isolator",
+  "device": "isolator",
+  "variants": [
+    "2ch",
+    "4ch",
+    "i2c"
+  ],
+  "groups": [
+    "Electrical",
+    "Package"
+  ],
+  "pins": [
+    "VCC1",
+    "INA",
+    "INB",
+    "GND1",
+    "GND2",
+    "OUTB",
+    "OUTA",
+    "VCC2"
+  ],
+  "pins_by_variant": {
+    "2ch": [
+      "VCC1",
+      "INA",
+      "INB",
+      "GND1",
+      "GND2",
+      "OUTB",
+      "OUTA",
+      "VCC2"
+    ],
+    "4ch": [
+      "VCC1",
+      "GND1",
+      "INA",
+      "INB",
+      "INC",
+      "IND",
+      "EN2",
+      "GND2",
+      "OUTD",
+      "OUTC",
+      "OUTB",
+      "OUTA",
+      "VCC2"
+    ],
+    "i2c": [
+      "VCC1",
+      "SDA1",
+      "SCL1",
+      "GND1",
+      "GND2",
+      "SCL2",
+      "SDA2",
+      "VCC2"
+    ]
+  },
+  "fields": [
+    {
+      "key": "tpd",
+      "label": "Propagation delay",
+      "symbol": "t_PD",
+      "unit": "s",
+      "columns": [
+        "typ",
+        "max"
+      ],
+      "required": false,
+      "group": "Electrical",
+      "range": [
+        1e-09,
+        1e-05
+      ],
+      "datasheet_hint": "Switching characteristics, \"Propagation delay\".",
+      "param": "tpd",
+      "tier": "B"
+    },
+    {
+      "key": "icc",
+      "label": "Supply current per side",
+      "symbol": "I_CC",
+      "unit": "A",
+      "columns": [
+        "typ",
+        "max"
+      ],
+      "required": false,
+      "group": "Electrical",
+      "range": [
+        1e-05,
+        0.05
+      ],
+      "datasheet_hint": "\"Supply current\" (side 1 / side 2, DC).",
+      "param": "icc",
+      "tier": "A"
+    },
+    {
+      "key": "viso",
+      "label": "Isolation rating",
+      "symbol": "V_ISO",
+      "unit": "V",
+      "columns": [
+        "min"
+      ],
+      "required": false,
+      "group": "Electrical",
+      "range": [
+        100,
+        10000
+      ],
+      "datasheet_hint": "\"Isolation voltage\" (informational).",
+      "tier": "A"
+    },
+    {
+      "key": "pin_count",
+      "label": "Pin count",
+      "symbol": "N_pins",
+      "unit": "",
+      "columns": [
+        "typ"
+      ],
+      "required": false,
+      "group": "Package",
+      "range": [
+        1,
+        2000
+      ],
+      "datasheet_hint": "Package / Pin Configuration drawing on page 1 or 2; count every terminal including the exposed pad.",
+      "tier": "A"
+    }
+  ],
+  "curves": []
+}

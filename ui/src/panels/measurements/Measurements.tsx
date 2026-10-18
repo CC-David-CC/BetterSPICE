@@ -1,5 +1,5 @@
 // Measurements: live V / I / P for every part from the sim frame. Click selects the part.
-import { doc, readingOf, selection } from '@/shell/adapters';
+import { doc, readingOf, selection, sheetPrefix } from '@/shell/adapters';
 import { VirtualList } from '@/panels/library/VirtualList';
 import { useMemo } from 'preact/hooks';
 import { eng } from '@/shell/format';
@@ -26,11 +26,11 @@ function valueOf(part: { type: string; p?: Record<string, unknown> }): string {
   }
 }
 
-function MeasRow({ part, sel }: { part: { id: string; type: string; p?: Record<string, unknown> }; sel: boolean }) {
+function MeasRow({ part, sel, prefix }: { part: { id: string; type: string; p?: Record<string, unknown> }; sel: boolean; prefix: string }) {
   const x = readingOf(part.id); // subscribes this row to the 10 Hz frame only
   return (
     <div class={'mrow2' + (sel ? ' sel' : '')} onClick={() => { selection.value = [part.id]; }}>
-      <span class="m-id">{part.id}</span><span class="m-val">{valueOf(part)}</span>
+      <span class="m-id">{prefix}{part.id}</span><span class="m-val">{valueOf(part)}</span>
       <span class="fig">{x ? eng(x.v, 'V') : '–'}</span><span class="fig">{x ? eng(x.i, 'A') : '–'}</span><span class="fig">{x ? eng(x.p, 'W') : '–'}</span>
     </div>
   );
@@ -45,7 +45,7 @@ export function Measurements() {
       <h2>Measurements <span class="pill"><i class={running.value ? '' : 'off'} />{running.value ? 'Live' : 'Paused'}</span></h2>
       {parts.length === 0 ? <div class="empty">No parts yet.</div> : <>
         <div class="mrow2 mhd"><span>Part</span><span>Value</span><span>V</span><span>I</span><span>P</span></div>
-        <VirtualList items={parts} rowHeight={31} label="Measurements" class="meas-v" render={p => <MeasRow part={p} sel={sel.has(p.id)} />} />
+        <VirtualList items={parts} rowHeight={31} label="Measurements" class="meas-v" render={p => <MeasRow part={p} sel={sel.has(p.id)} prefix={sheetPrefix.value} />} />
       </>}
     </section>
   );

@@ -1,0 +1,183 @@
+{
+  "template": 1,
+  "name": "darr",
+  "kind": "transistors.darr",
+  "label": "Transistors · Darlington array",
+  "device": "darr",
+  "variants": [
+    "uln2003",
+    "uln2803"
+  ],
+  "groups": [
+    "Electrical",
+    "Package",
+    "Thermal"
+  ],
+  "pins": [
+    "in1",
+    "in2",
+    "in3",
+    "in4",
+    "in5",
+    "in6",
+    "in7",
+    "gnd",
+    "com",
+    "out7",
+    "out6",
+    "out5",
+    "out4",
+    "out3",
+    "out2",
+    "out1"
+  ],
+  "pins_by_variant": {
+    "uln2003": [
+      "in1",
+      "in2",
+      "in3",
+      "in4",
+      "in5",
+      "in6",
+      "in7",
+      "gnd",
+      "com",
+      "out7",
+      "out6",
+      "out5",
+      "out4",
+      "out3",
+      "out2",
+      "out1"
+    ],
+    "uln2803": [
+      "in1",
+      "in2",
+      "in3",
+      "in4",
+      "in5",
+      "in6",
+      "in7",
+      "in8",
+      "gnd",
+      "com",
+      "out8",
+      "out7",
+      "out6",
+      "out5",
+      "out4",
+      "out3",
+      "out2",
+      "out1"
+    ]
+  },
+  "fields": [
+    {
+      "key": "vce_sat",
+      "label": "Collector-emitter saturation",
+      "symbol": "V_CE(sat)",
+      "unit": "V",
+      "columns": [
+        "max"
+      ],
+      "required": true,
+      "group": "Electrical",
+      "range": [
+        0.3,
+        3
+      ],
+      "datasheet_hint": "Electrical characteristics, \"V_CE(sat)\" at I_C = 200 mA (or 350 mA).",
+      "param": "vce_sat",
+      "tier": "B"
+    },
+    {
+      "key": "imax",
+      "label": "Output current per channel",
+      "symbol": "I_C",
+      "unit": "A",
+      "columns": [
+        "max"
+      ],
+      "required": false,
+      "group": "Electrical",
+      "range": [
+        0.01,
+        2
+      ],
+      "datasheet_hint": "Absolute maximum, \"Output current\".",
+      "param": "imax",
+      "tier": "B"
+    },
+    {
+      "key": "rin",
+      "label": "Input resistance",
+      "symbol": "R_IN",
+      "unit": "Ohm",
+      "columns": [
+        "typ"
+      ],
+      "required": false,
+      "group": "Electrical",
+      "range": [
+        100,
+        100000.0
+      ],
+      "datasheet_hint": "Equivalent schematic: series input resistor (2.7 kΩ for ULN2003).",
+      "param": "rin",
+      "tier": "Q"
+    },
+    {
+      "key": "vce_max",
+      "label": "Output voltage",
+      "symbol": "V_CE",
+      "unit": "V",
+      "columns": [
+        "max"
+      ],
+      "required": false,
+      "group": "Electrical",
+      "range": [
+        5,
+        100
+      ],
+      "datasheet_hint": "Absolute maximum, \"Output voltage\" (informational).",
+      "tier": "A"
+    },
+    {
+      "key": "pin_count",
+      "label": "Pin count",
+      "symbol": "N_pins",
+      "unit": "",
+      "columns": [
+        "typ"
+      ],
+      "required": false,
+      "group": "Package",
+      "range": [
+        1,
+        2000
+      ],
+      "datasheet_hint": "Package / Pin Configuration drawing on page 1 or 2; count every terminal including the exposed pad.",
+      "tier": "A"
+    },
+    {
+      "key": "theta_ja",
+      "label": "Thermal resistance, junction to ambient",
+      "symbol": "θ_JA",
+      "unit": "C/W",
+      "columns": [
+        "typ",
+        "max"
+      ],
+      "required": false,
+      "group": "Thermal",
+      "range": [
+        0.1,
+        2000
+      ],
+      "datasheet_hint": "Thermal characteristics table, \"Thermal resistance junction to ambient\".",
+      "tier": "A"
+    }
+  ],
+  "curves": []
+}

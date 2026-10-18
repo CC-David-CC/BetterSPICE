@@ -1,0 +1,215 @@
+//! Hierarchy and global names: flattening per docs/SYMBOLS.md
+//! "Connectivity rules" (rules 1-6).
+//!
+//! The flat file has no `power`, `globals`, `ports` or `sheets`: every named
+//! point (local label, global label, power flag, child port, sheet pin)
+//! becomes a label whose `extra.keys` lists its join keys:
+//!
+//! - `L|<prefix><name>`: the sheet-local namespace (rule 2),
+//! - `G|<name>`: global labels and power flags (rule 4),
+//! - `P|<instance>:<name>`: a child port and the parent's sheet pin (rule 4/5),
+//! - `GROUND`: ground power flags (rule 3) and the legacy labels `0` / `GND`.
+//!
+//! Instances are flattened depth-first in file order; the n-th instance is
+//! moved to the coordinate block `[n * SHEET_BLOCK, 0]` (same order and
+//! offsets as `ui/src/editor/flatten.ts`), so grid keys match the editor's
+//! flat document. Ids, local labels and probes get the instance prefix
+//! (`S1/R3`, `S1/S2/VOUT`).
+
+use std::collections::BTreeSet;
+
+use serde_json::{Map, Value};
+
+use crate::circuit::{parse_file, BscFile, LabelDef, PartDef};
+use crate::diag::{codes, Diag};
+
+/// Grid units between sheet-instance coordinate blocks.
+pub const SHEET_BLOCK: i32 = 4000;
+
+/// Join keys of a flat label (`extra.keys`), else the legacy local-name key.
+pub fn label_keys(l: &LabelDef) -> Vec<String> {
+    if let Some(Value::Array(a)) = l.extra.get("keys") {
+        return a.iter().filter_map(|v| v.as_str().map(str::to_string)).collect();
+    }
+    let nm = l.name.trim();
+    if nm.eq_ignore_ascii_case("gnd") || nm == "0" {
+        vec!["GROUND".into()]
+    } else {
+        vec![format!("L|{nm}")]
+    }
+}
+
+/// Members of a vector (bus) name: `D[0..7]` / `D[7:0]` -> D0..D7 (rule 8). `None` for a plain name.
+pub fn bus_members(name: &str) -> Option<Vec<String>> {
+    let n = name.trim();
+    let open = n.rfind('[')?;
+    let inner = n.strip_suffix(']')?.get(open + 1..)?;
+    let (a, b) = inner.split_once("..").or_else(|| inner.split_once(':'))?;
+    let (a, b): (u32, u32) = (a.parse().ok()?, b.parse().ok()?);
+    let base = &n[..open];
+    Some((a.min(b)..=a.max(b)).map(|k| format!("{base}{k}")).collect())
+}
+
+/// A vector label names a bus, never a net (rule 8).
+pub fn is_bus_name(name: &str) -> bool {
+    bus_members(name).is_some()
+}
+
+/// Does the file use any hierarchy / global-name feature?
+pub fn is_hier(f: &BscFile) -> bool {
+    !(f.power.is_empty() && f.globals.is_empty() && f.sheets.is_empty() && f.ports.is_empty())
+}
+
+/// Flatten a hierarchical file into one flat file (see module docs).
+/// Returns the flat file, diags and the prefix of every coordinate block.
+pub fn flatten(root: &BscFile) -> (BscFile, Vec<Diag>, Vec<String>) {
+    let mut out = BscFile {
+        parts: vec![],
+        wires: vec![],
+        labels: vec![],
+        probes: vec![],
+        power: vec![],
+        globals: vec![],
+        graphics: vec![],
+        sheets: vec![],
+        ports: vec![],
+        ..root.clone()
+    };
+    let mut diags = Vec::new();
+    let mut block = 0;
+    let mut blocks = vec![String::new()];
+    walk(root, "", [0, 0], &mut out, &mut block, &mut blocks, &mut diags, 0);
+    (out, diags, blocks)
+}
+
+#[allow(clippy::too_many_arguments)]
+fn walk(d: &BscFile, prefix: &str, off: [i32; 2], out: &mut BscFile, block: &mut i32, blocks: &mut Vec<String>, diags: &mut Vec<Diag>, depth: usize) {
+    let mv = |q: [i32; 2]| [q[0] + off[0], q[1] + off[1]];
+    for p in &d.parts {
+        out.parts.push(PartDef { id: format!("{prefix}{}", p.id), pins: p.pins.iter().map(|&q| mv(q)).collect(), ..p.clone() });
+    }
+    for w in &d.wires {
+        out.wires.push([w[0] + off[0], w[1] + off[1], w[2] + off[0], w[3] + off[1]]);
+    }
+    // one name namespace per sheet (rule 2); globals and power flags are global (rule 4)
+    let global: BTreeSet<&str> = d.globals.iter().map(|g| g.name.trim()).chain(d.power.iter().map(|p| p.net.trim())).collect();
+    let ports: BTreeSet<&str> = if prefix.is_empty() { BTreeSet::new() } else { d.ports.iter().map(|p| p.name.trim()).collect() };
+    let inst = prefix.trim_end_matches('/');
+    let named = |name: &str, at: [i32; 2], ground: bool, rank: i64, out: &mut BscFile| {
+        let nm = name.trim();
+        let mut keys = vec![Value::String(format!("L|{prefix}{nm}"))];
+        let is_g = global.contains(nm);
+        if is_g {
+            keys.push(Value::String(format!("G|{nm}")));
+        }
+        if ports.contains(nm) {
+            keys.push(Value::String(format!("P|{inst}:{nm}")));
+        }
+        if ground || nm.eq_ignore_ascii_case("gnd") || nm == "0" {
+            keys.push(Value::String("GROUND".into()));
+        }
+        let display = if is_g { nm.to_string() } else { format!("{prefix}{nm}") };
+        let mut extra = Map::new();
+        extra.insert("keys".into(), Value::Array(keys));
+        extra.insert("rank".into(), Value::from(rank));
+        out.labels.push(LabelDef { name: display, at: mv(at), extra });
+    };
+    for l in &d.labels {
+        if is_bus_name(&l.name) {
+            continue; // bus labels never join nets (rule 8)
+        }
+        named(&l.name, l.at, false, 0, out);
+    }
+    for g in &d.globals {
+        named(&g.name, g.at, false, 1, out);
+    }
+    for pw in &d.power {
+        named(&pw.net, pw.at, pw.is_ground(), 3, out);
+    }
+    if !prefix.is_empty() {
+        for po in &d.ports {
+            named(&po.name, po.at, false, 2, out);
+        }
+    }
+    for pr in &d.probes {
+        let mut q = pr.clone();
+        q.label = format!("{prefix}{}", pr.label);
+        q.at = pr.at.map(mv);
+        q.part = pr.part.as_ref().map(|s| format!("{prefix}{s}"));
+        if let Some(Value::Array(r)) = pr.extra.get("ref") {
+            if let (Some(x), Some(y)) = (r.first().and_then(|v| v.as_i64()), r.get(1).and_then(|v| v.as_i64())) {
+                q.extra.insert("ref".into(), serde_json::json!([x as i32 + off[0], y as i32 + off[1]]));
+            }
+        }
+        out.probes.push(q);
+    }
+    for sh in &d.sheets {
+        let cp = format!("{prefix}{}/", sh.id);
+        let cinst = cp.trim_end_matches('/').to_string();
+        for sp in &sh.pins {
+            let mut extra = Map::new();
+            extra.insert("keys".into(), serde_json::json!([format!("P|{cinst}:{}", sp.name.trim())]));
+            // a sheet pin is a connection point, not a name of the parent's net
+            extra.insert("rank".into(), Value::from(-1));
+            out.labels.push(LabelDef { name: format!("{cp}{}", sp.name.trim()), at: mv(sh.pin_at(sp)), extra });
+        }
+        let Some(child) = sh.doc.as_deref() else {
+            diags.push(
+                Diag::error(
+                    codes::E_MODEL,
+                    match &sh.file {
+                        Some(f) => format!("Sheet {cinst} ({}) refers to {f}, which is not loaded.", sh.name),
+                        None => format!("Sheet {cinst} ({}) has no document.", sh.name),
+                    },
+                    format!("Embed the child document in sheet {cinst} or put its file next to the parent."),
+                )
+                .with_at([mv(sh.at)]),
+            );
+            continue;
+        };
+        if depth >= 16 {
+            diags.push(Diag::error(
+                codes::E_MODEL,
+                format!("Sheet {cinst} is nested more than 16 levels deep (a sheet that contains itself?)."),
+                format!("Remove the recursive sheet {cinst}."),
+            ));
+            continue;
+        }
+        *block += 1;
+        blocks.push(cp.clone());
+        walk(child, &cp, [*block * SHEET_BLOCK, 0], out, block, blocks, diags, depth + 1);
+    }
+}
+
+/// Load every sheet `file` (relative to `base`) into its `doc`, recursively.
+pub fn resolve_sheet_files(f: &mut BscFile, base: &std::path::Path, depth: usize) -> Vec<Diag> {
+    let mut diags = Vec::new();
+    for sh in f.sheets.iter_mut() {
+        let mut child_base = base.to_path_buf();
+        if let Some(file) = sh.file.clone() {
+            let path = base.join(&file);
+            if let Some(p) = path.parent() {
+                child_base = p.to_path_buf();
+            }
+            if sh.doc.is_none() {
+                match std::fs::read_to_string(&path) {
+                    Ok(txt) => match parse_file(&txt) {
+                        Ok(child) => sh.doc = Some(Box::new(child)),
+                        Err(mut d) => diags.append(&mut d),
+                    },
+                    Err(e) => diags.push(Diag::error(
+                        codes::E_MODEL,
+                        format!("Sheet {} ({}) refers to {}, which cannot be read: {e}.", sh.id, sh.name, path.display()),
+                        format!("Put {file} next to the parent file or fix the path of sheet {}.", sh.id),
+                    )),
+                }
+            }
+        }
+        if depth < 16 {
+            if let Some(doc) = sh.doc.as_deref_mut() {
+                diags.extend(resolve_sheet_files(doc, &child_base, depth + 1));
+            }
+        }
+    }
+    diags
+}

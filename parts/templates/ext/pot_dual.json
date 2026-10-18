@@ -1,0 +1,131 @@
+{
+  "template": 1,
+  "name": "pot_dual",
+  "kind": "passives.pot_dual",
+  "label": "Passive · Dual potentiometer",
+  "device": "pot_dual",
+  "variants": [
+    "lin",
+    "log"
+  ],
+  "groups": [
+    "Electrical",
+    "Thermal",
+    "Package"
+  ],
+  "pins": [
+    "a1",
+    "b1",
+    "w1",
+    "a2",
+    "b2",
+    "w2"
+  ],
+  "pins_by_variant": {
+    "lin": [
+      "a1",
+      "b1",
+      "w1",
+      "a2",
+      "b2",
+      "w2"
+    ],
+    "log": [
+      "a1",
+      "b1",
+      "w1",
+      "a2",
+      "b2",
+      "w2"
+    ]
+  },
+  "fields": [
+    {
+      "key": "r",
+      "label": "Total resistance",
+      "symbol": "R",
+      "unit": "Ohm",
+      "columns": [
+        "typ"
+      ],
+      "required": true,
+      "group": "Electrical",
+      "range": [
+        10,
+        10000000.0
+      ],
+      "datasheet_hint": "Ordering code, \"Resistance\" (B103 = 10 kΩ linear, A = log).",
+      "param": "r",
+      "tier": "B"
+    },
+    {
+      "key": "taper",
+      "label": "Taper",
+      "symbol": "taper",
+      "unit": "",
+      "columns": [
+        "typ"
+      ],
+      "required": false,
+      "group": "Electrical",
+      "range": [
+        0,
+        2
+      ],
+      "datasheet_hint": "Ordering code taper letter: B linear, A audio (log), C reverse log → variant.",
+      "tier": "B"
+    },
+    {
+      "key": "tol",
+      "label": "Tolerance",
+      "symbol": "±tol",
+      "unit": "%",
+      "columns": [
+        "typ"
+      ],
+      "required": false,
+      "group": "Electrical",
+      "range": [
+        1,
+        30
+      ],
+      "datasheet_hint": "\"Total resistance tolerance\".",
+      "tier": "A"
+    },
+    {
+      "key": "pmax",
+      "label": "Power rating",
+      "symbol": "P",
+      "unit": "W",
+      "columns": [
+        "max"
+      ],
+      "required": false,
+      "group": "Thermal",
+      "range": [
+        0.01,
+        5
+      ],
+      "datasheet_hint": "\"Rated power\".",
+      "tier": "A"
+    },
+    {
+      "key": "pin_count",
+      "label": "Pin count",
+      "symbol": "N_pins",
+      "unit": "",
+      "columns": [
+        "typ"
+      ],
+      "required": false,
+      "group": "Package",
+      "range": [
+        1,
+        2000
+      ],
+      "datasheet_hint": "Package / Pin Configuration drawing on page 1 or 2; count every terminal including the exposed pad.",
+      "tier": "A"
+    }
+  ],
+  "curves": []
+}

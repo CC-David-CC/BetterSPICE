@@ -295,6 +295,11 @@ impl Device for Fuse {
         out[0] = i;
         out[1] = -i;
     }
+    fn readouts(&self, x: &[f64], out: &mut Vec<(&'static str, f64)>) {
+        let _ = x;
+        out.push(("w", (self.w / self.i2t).min(1.0)));
+        out.push(("blown", self.blown as u8 as f64));
+    }
     fn ui_state(&self, _x: &[f64]) -> f64 {
         self.blown as u8 as f64
     }
@@ -574,6 +579,15 @@ impl Device for ThermR {
         out[0] = i;
         out[1] = -i;
     }
+    fn readouts(&self, x: &[f64], out: &mut Vec<(&'static str, f64)>) {
+        let t = self.th.t(x);
+        out.push(("T", t));
+        let r = self.law.r(Self::tclamp(t)).0;
+        out.push(("r", r));
+        if let Some(rref) = self.pptc {
+            out.push(("tripped", (r > 100.0 * rref) as u8 as f64));
+        }
+    }
     fn ui_state(&self, x: &[f64]) -> f64 {
         self.th.t(x)
     }
@@ -764,6 +778,10 @@ impl Device for Tcouple {
         let i = (self.g2.v(x) - self.e) / self.r;
         out[0] = i;
         out[1] = -i;
+    }
+    fn readouts(&self, x: &[f64], out: &mut Vec<(&'static str, f64)>) {
+        let _ = x;
+        out.push(("emf", self.e));
     }
     fn ui_state(&self, _x: &[f64]) -> f64 {
         self.e

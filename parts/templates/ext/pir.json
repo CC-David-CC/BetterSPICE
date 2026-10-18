@@ -1,0 +1,62 @@
+{
+  "template": 1,
+  "name": "pir",
+  "kind": "sensors.pir",
+  "label": "Sensors · PIR motion module",
+  "device": "pir",
+  "variants": [],
+  "groups": [
+    "Electrical"
+  ],
+  "pins": [
+    "VCC",
+    "OUT",
+    "GND"
+  ],
+  "pins_by_variant": {
+    "*": [
+      "VCC",
+      "OUT",
+      "GND"
+    ]
+  },
+  "fields": [
+    {
+      "key": "t_hold",
+      "label": "Output hold time",
+      "symbol": "t_hold",
+      "unit": "s",
+      "columns": [
+        "typ"
+      ],
+      "required": false,
+      "group": "Electrical",
+      "range": [
+        0.5,
+        600
+      ],
+      "datasheet_hint": "Module spec, \"Delay time\" (trimmer range).",
+      "param": "t_hold",
+      "tier": "B"
+    },
+    {
+      "key": "icc",
+      "label": "Quiescent current",
+      "symbol": "I_Q",
+      "unit": "A",
+      "columns": [
+        "typ"
+      ],
+      "required": false,
+      "group": "Electrical",
+      "range": [
+        1e-06,
+        0.01
+      ],
+      "datasheet_hint": "\"Static current\".",
+      "param": "icc",
+      "tier": "A"
+    }
+  ],
+  "curves": []
+}
