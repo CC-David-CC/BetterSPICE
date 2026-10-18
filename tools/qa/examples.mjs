@@ -42,7 +42,8 @@ for (const ex of pick) {
       const boxes = [];
       if (geo) {
         for (const [id, lb] of geo.labels) boxes.push({ k: 'label ' + id, owner: id, r: [lb.x, lb.y, lb.x + lb.w, lb.y + lb.h] });
-        for (const nl of geo.netLabels) boxes.push({ k: 'net ' + nl.name, owner: null, r: [nl.at[0] * 20, nl.at[1] * 20 - 9, nl.at[0] * 20 + nl.w + 4, nl.at[1] * 20 + 9] });
+        // the editor's own flag box (net labels point right, left, up or down since B-05)
+        for (const nl of geo.netLabels) boxes.push({ k: 'net ' + nl.name, owner: null, r: nl.dir ? [nl.x, nl.y, nl.x + nl.w, nl.y + nl.h] : [nl.at[0] * 20, nl.at[1] * 20 - 9, nl.at[0] * 20 + nl.w + 4, nl.at[1] * 20 + 9] });
       }
       const inter = (a, b) => Math.min(a[2], b[2]) - Math.max(a[0], b[0]) > 1 && Math.min(a[3], b[3]) - Math.max(a[1], b[1]) > 1;
       const overlaps = [];
