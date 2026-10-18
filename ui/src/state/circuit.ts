@@ -1,6 +1,6 @@
 // The open circuit (.bsc document), selection, undo, and the ONE edit API shared by the UI, hotkeys and AI agents.
 // Owned by the editor agent (AG4). Every mutation goes through applyOps() and is recorded in the activity log.
-import { signal, computed, batch } from '@preact/signals';
+import { signal, computed, batch, effect } from '@preact/signals';
 import type { BscDoc, BscLabel, BscPart, BscWire, Diag, Pt } from '../engine/types';
 import { buildTopology } from '../engine/topology';
 import { applyOp, cloneOps, normalizeDoc, selectionPoints, wireId, labelId, powerId, globalId, portId, graphicId, sheetId, type ChangeKind, type Op, type ClipSrc } from '../editor/docops';
@@ -557,3 +557,100 @@ export function createSubcircuitFromSelection(name = 'Subcircuit', author: Autho
   if (sh) selection.value = ['sh:' + sh.id];
   return sh ? sh.id : null;
 }
+
+/* ------------------------------------------------------------ document tabs */
+export interface DocTab { id: number; title: string; path: string | null; dirty: boolean }
+interface TabState { root: BscDoc; path: SheetRef[]; file: string | null; dirty: boolean; undo: Step[]; redo: Step[]; view: { zoom: number; cx: number; cy: number }; selection: string[] }
+const tabStates = new Map<number, TabState>();
+let tabSeq = 1;
+const titleOf = (path: string | null, d: BscDoc) => (path ? path.split(/[\/]/).pop()! : (d.name || 'untitled').replace(/[^\w.-]+/g, '_').toLowerCase() + '.bsc');
+/** Open documents (tab strip). The active one is `activeDoc`. */
+export const docs = signal<DocTab[]>([{ id: 0, title: titleOf(null, root.peek()), path: null, dirty: false }]);
+export const activeDoc = signal(0);
+
+function refreshTabInfo() {
+  const id = activeDoc.peek(), t = titleOf(filePath.peek(), root.peek()), d = dirty.peek(), p = filePath.peek();
+  const list = docs.peek();
+  const cur = list.find(x => x.id === id);
+  if (cur && cur.title === t && cur.dirty === d && cur.path === p) return;
+  docs.value = list.map(x => (x.id === id ? { ...x, title: t, dirty: d, path: p } : x));
+}
+onChange(() => refreshTabInfo());
+effect(() => { filePath.value; dirty.value; refreshTabInfo(); });
+
+function stashActive() {
+  tabStates.set(activeDoc.peek(), {
+    root: root.peek(), path: sheetPath.peek(), file: filePath.peek(), dirty: dirty.peek(),
+    undo: undoStack.splice(0), redo: redoStack.splice(0), view: { ...view.peek() }, selection: selection.peek(),
+  });
+  refreshTabInfo();
+}
+function restoreTab(id: number) {
+  const st = tabStates.get(id);
+  if (!st) return;
+  tabStates.delete(id);
+  activeDoc.value = id;
+  const prev = doc.peek();
+  const v = resolvePath(st.root, st.path) || st.root;
+  undoStack.length = 0; redoStack.length = 0;
+  undoStack.push(...st.undo); redoStack.push(...st.redo);
+  batch(() => {
+    root.value = st.root; sheetPath.value = resolvePath(st.root, st.path) ? st.path : []; doc.value = v;
+    filePath.value = st.file; dirty.value = st.dirty; selection.value = st.selection; highlights.value = null;
+    view.value = { ...st.view, animate: false };
+    syncHist();
+  });
+  emit({ ops: [], author: 'user', kind: 'load', doc: v, prev, root: st.root, path: sheetPath.peek() });
+  refreshTabInfo();
+}
+
+/** Open a document in a new tab (examples, imports). Returns the tab id, or null when the document is invalid. */
+export function openTab(json: string | object, path: string | null = null, author: Author = 'user'): number | null {
+  const prevId = activeDoc.peek();
+  stashActive();
+  const id = tabSeq++;
+  docs.value = [...docs.peek(), { id, title: 'untitled.bsc', path, dirty: false }];
+  activeDoc.value = id;
+  if (!openDoc(json, path, author)) {
+    // invalid document: drop the tab, go back
+    docs.value = docs.peek().filter(t => t.id !== id);
+    restoreTab(prevId);
+    return null;
+  }
+  refreshTabInfo();
+  return id;
+}
+/** Switch to another open document (keeps each tab's undo history, view and selection). */
+export function switchTab(id: number) {
+  if (id === activeDoc.peek() || !docs.peek().some(t => t.id === id)) return;
+  stashActive();
+  restoreTab(id);
+}
+/** Close a tab (the shell asks about unsaved changes first; `dirty` is in `docs`). The last tab becomes an empty document. */
+export function closeTab(id: number) {
+  const list = docs.peek();
+  const i = list.findIndex(t => t.id === id);
+  if (i < 0) return;
+  if (list.length === 1) { newDoc(); refreshTabInfo(); return; }
+  const rest = list.filter(t => t.id !== id);
+  if (id === activeDoc.peek()) {
+    const next = rest[Math.max(0, i - 1)];
+    docs.value = rest;
+    restoreTab(next.id);
+  } else {
+    tabStates.delete(id);
+    docs.value = rest;
+  }
+}
+
+/* ------------------------------------------------------------ cross-probing (Analysis view) */
+/** Set true by the shell while the Analysis view is shown: canvas clicks then request traces instead of selecting. */
+export const crossProbe = signal(false);
+/**
+ * A trace request from the canvas: kind 'v' with `net` (flat net name: label/power/global name with sheet prefix,
+ * or "N@x,y" for unnamed nets, x,y = a grid point of the net in the open sheet) and `at`; or kind 'i' with `part`
+ * (flat part id, e.g. "S1/R3"). `label` is a ready-made trace name.
+ */
+export const probeRequest = signal<{ kind: 'v' | 'i'; net?: string; at?: Pt; part?: string; label: string; t: number } | null>(null);
+/** Net or part to emphasise on the canvas while its trace is hovered in the waveform viewer (same naming as probeRequest). */
+export const netHighlight = signal<{ net?: string; at?: Pt; part?: string } | null>(null);
