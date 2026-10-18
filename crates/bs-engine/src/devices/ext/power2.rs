@@ -24,12 +24,12 @@ fn idx(p: &Part, n: &str) -> usize {
 
 pub fn specs(kind: &str) -> Option<Vec<Spec>> {
     Some(match kind {
-        "boostic" => vec![gt0("vref"), gt0("fsw"), gt0("ilim"), gt0("ron"), range("dmax", 0.05, 0.98), ge0("ss_time")],
+        "boostic" => vec![gt0("vref"), gt0("fsw"), gt0("ilim"), gt0("ron"), range("dmax", 0.05, 0.98), ge0("ss_time"), ge0("slope")],
         "charger" => vec![gt0("vfloat"), gt0("k_prog"), range("i_term", 0.0, 1.0), gt0("v_trickle"), gt0("vin_min"), gt0("t_reg")],
         "batprot" => vec![gt0("v_oc"), gt0("v_od"), gt0("v_ocp"), ge0("t_oc"), ge0("t_od"), ge0("t_ocp"), gt0("v_sc")],
         "psu_module" => vec![any("vout"), gt0("pout"), range("eff", 0.05, 1.0), ge0("vin_min"), gt0("vin_max"), gt0("rout"), ge0("ripple"), gt0("fsw")],
         "hbridge2" => vec![gt0("ron"), gt0("ilim"), ge0("deadtime")],
-        "stepdrv" => vec![gt0("rsense"), gt0("ilim"), gt0("ron"), gt0("toff")],
+        "stepdrv" => vec![gt0("rsense"), gt0("ilim"), gt0("ron"), gt0("toff"), range("ripple", 0.0, 1.0)],
         "offline" => vec![gt0("ilim"), gt0("fsw"), gt0("vfb"), gt0("rds_on"), gt0("vdss")],
         _ => return None,
     })
@@ -85,6 +85,10 @@ pub struct BoostIc {
     integ: f64,
     duty: f64,
     sw_on: bool,
+    /// peak current command (A) of this cycle, slope compensation (A/s), switch-on time
+    icmd: f64,
+    slope: f64,
+    t_on: f64,
 }
 
 impl BoostIc {
@@ -118,10 +122,19 @@ impl BoostIc {
             integ: 0.0,
             duty: 0.0,
             sw_on: false,
+            icmd: 0.0,
+            slope: p.num("slope", 0.3 * p.num("ilim", 4.0) * p.num("fsw", 1.2e6)),
+            t_on: 0.0,
         }))
     }
     fn v(&self, x: &[f64], pin: usize) -> f64 {
         x[self.nets[pin]] - x[self.nets[self.gnd]]
+    }
+    /// Peak current comparator: switch current against the command minus the slope ramp,
+    /// after 60 ns of leading-edge blanking.
+    fn peak(&self, x: &[f64], t: f64) -> bool {
+        let i = self.lo.current_at(x, t);
+        i > self.ilim || t > self.t_on + 6e-8 && i > self.icmd - self.slope * (t - self.t_on)
     }
     fn enabled(&self, x: &[f64]) -> bool {
         self.v(x, self.en) > 1.2 && self.v(x, self.vin) > 2.0
@@ -162,8 +175,8 @@ impl Device for BoostIc {
         if a.dc {
             return false;
         }
-        // peak current limit while the switch is on
-        (self.sw_on && self.lo.current_at(a.x, a.t) > self.ilim) || self.enabled(a.x) != self.on
+        // peak current mode: the switch opens when its current reaches the command
+        (self.sw_on && self.peak(a.x, a.t)) || self.enabled(a.x) != self.on
     }
     fn accept(&mut self, a: &AcceptCtx) -> bool {
         let t = a.t;
@@ -190,21 +203,24 @@ impl Device for BoostIc {
         }
         let eps = 1e-15 + t * 1e-13;
         if self.on && t >= self.t_cycle - eps {
-            // new cycle: duty from a PI loop on FB (sampled once per cycle)
+            // new cycle: peak current command from a PI loop on FB (sampled once per cycle),
+            // the switch opens at the command (peak current mode) or at dmax
             let vr = self.vref * ((t - self.t_en) / self.ss.max(1e-12)).clamp(0.0, 1.0);
             let e = vr - self.v(a.x, self.fb);
-            self.integ = (self.integ + e * self.period / 2e-4).clamp(0.0, self.dmax);
-            self.duty = (0.3 * e + self.integ).clamp(0.0, self.dmax);
+            self.integ = (self.integ + e * self.ilim * self.period / 1e-4).clamp(0.0, self.ilim);
+            self.icmd = (2.0 * self.ilim * e + self.integ).clamp(0.0, self.ilim);
             self.t_cycle = t + self.period;
-            if self.duty > 1e-3 {
-                self.t_off = t + self.duty * self.period;
+            if self.icmd > 1e-3 * self.ilim {
+                self.t_off = t + self.dmax * self.period;
+                self.t_on = t;
                 self.set_sw(t, true);
             } else {
                 self.t_off = f64::INFINITY;
             }
             ch = true;
         }
-        if self.sw_on && (t >= self.t_off - eps || self.lo.current_at(a.x, t) > self.ilim) {
+        if self.sw_on && (t >= self.t_off - eps || self.peak(a.x, t)) {
+            self.duty = ((t - self.t_on) / self.period).clamp(0.0, 1.0);
             self.t_off = f64::INFINITY;
             self.set_sw(t, false);
             ch = true;
@@ -223,7 +239,7 @@ impl Device for BoostIc {
         if let Some(h) = &self.hi {
             b = b.min(h.next_breakpoint(t));
         }
-        for x in [self.t_cycle, self.t_off] {
+        for x in [self.t_cycle, self.t_off, self.t_on + 6e-8] {
             if x > t {
                 b = b.min(x);
             }
@@ -982,7 +998,42 @@ fn step_i(p: &StepP, v: &[f64], i: &mut [f64]) {
     i[5] = -i[4] - (i[0] + i[1] + i[2] + i[3]);
 }
 
+/// Chopper (ripple) form, transient only: each bridge drives its winding with `drive`
+/// (+1 / -1: +-VMOT, 0: slow decay, both low sides on) behind 2 ron; body-diode clamps and
+/// the common-mode reference as in `step_i`.
+fn step_sw_i(drive: [f64; 2], ron: f64, en: f64, v: &[f64], i: &mut [f64]) {
+    let vm = (v[4] - v[5]).max(0.1);
+    let mut pw = 0.0;
+    for (k, d) in [(0usize, drive[0]), (2, drive[1])] {
+        let vw = v[k] - v[k + 1];
+        let w = 0.1;
+        let knee = |x: f64| 0.5 * (x + (x * x + w * w).sqrt());
+        let (cp, cn) = (knee(vw - vm - 0.7), knee(-vw - vm - 0.7));
+        let iw = en * (d * vm - vw) / (2.0 * ron) - (cp - cn) / 0.5 - 1e-4 * vw;
+        i[k] = -iw;
+        i[k + 1] = iw;
+        pw += vw * iw;
+        let icm = 0.1 * (0.5 * (v[k] + v[k + 1]) - 0.5 * (v[4] + v[5]));
+        i[k] += 0.5 * icm;
+        i[k + 1] += 0.5 * icm;
+        i[4] -= 0.5 * icm;
+        i[5] -= 0.5 * icm;
+    }
+    let isup = smax(pw, 0.0, 1e-6) / vm;
+    i[4] += isup;
+    i[5] = -i[4] - (i[0] + i[1] + i[2] + i[3]);
+}
+
 pub struct Stepdrv {
+    /// chopper form (`ripple` = 1): fixed off-time `toff` slow decay when a phase current
+    /// reaches its target
+    ripple: bool,
+    tran: bool,
+    ron: f64,
+    toff: f64,
+    drive: [f64; 2],
+    off_until: [f64; 2],
+    t_onp: [f64; 2],
     nets: Vec<usize>,
     fd: FdBlock,
     sup: G2,
@@ -1009,6 +1060,13 @@ impl Stepdrv {
     pub fn build(p: &Part) -> Result<Box<dyn Device>, Diag> {
         let a4988 = p.variant.as_deref() != Some("drv8825");
         Ok(Box::new(Stepdrv {
+            ripple: p.num("ripple", 0.0) > 0.5,
+            tran: false,
+            ron: p.num("ron", 0.32),
+            toff: p.num("toff", 20e-6),
+            drive: [0.0; 2],
+            off_until: [0.0; 2],
+            t_onp: [0.0; 2],
             nets: p.nets.clone(),
             fd: FdBlock::default(),
             sup: G2::default(),
@@ -1074,6 +1132,41 @@ impl Stepdrv {
     fn pv_at(&self, t: f64) -> StepP {
         StepP { ia: self.ea.value(t), ib: self.eb.value(t), en: self.pv.en }
     }
+    /// Winding currents (out of xA) of the chopper form at x.
+    fn iw_sw(&self, x: &[f64]) -> [f64; 2] {
+        let n = &self.nets;
+        let v = [x[n[10]], x[n[11]], x[n[12]], x[n[13]], x[n[8]], x[n[9]]];
+        let mut i = [0.0; 6];
+        step_sw_i(self.drive, self.ron, self.pv.en, &v, &mut i);
+        [-i[0] + 0.5 * 0.1 * (0.5 * (v[0] + v[1]) - 0.5 * (v[4] + v[5])), -i[2] + 0.5 * 0.1 * (0.5 * (v[2] + v[3]) - 0.5 * (v[4] + v[5]))]
+    }
+    /// Phase targets now (signed, A).
+    fn targets_now(&self) -> [f64; 2] {
+        [self.ea.target, self.eb.target]
+    }
+    /// Chopper decisions at an accepted point.
+    fn chop(&mut self, x: &[f64], t: f64) -> bool {
+        let iw = self.iw_sw(x);
+        let tg = self.targets_now();
+        let mut ch = false;
+        for k in 0..2 {
+            let want = if tg[k].abs() < 1e-6 { 0.0 } else { tg[k].signum() };
+            if self.drive[k] != 0.0 {
+                // on: off-time once the current reaches the target (after 1 us blanking), or the
+                // target changed sign
+                if want != self.drive[k] || t > self.t_onp[k] + 1e-6 && iw[k] * want >= tg[k].abs() {
+                    self.drive[k] = 0.0;
+                    self.off_until[k] = t + self.toff;
+                    ch = true;
+                }
+            } else if want != 0.0 && t >= self.off_until[k] - 1e-12 && iw[k] * want < tg[k].abs() {
+                self.drive[k] = want;
+                self.t_onp[k] = t;
+                ch = true;
+            }
+        }
+        ch
+    }
 }
 
 impl Device for Stepdrv {
@@ -1084,17 +1177,47 @@ impl Device for Stepdrv {
     }
     fn load(&mut self, cx: &mut LoadCtx) {
         let p = self.pv_at(cx.t);
-        self.fd.load(cx, |v, i| step_i(&p, v, i));
+        if self.ripple && !cx.dc() {
+            let (d, r, en) = (self.drive, self.ron, self.pv.en);
+            self.fd.load(cx, |v, i| step_sw_i(d, r, en, v, i));
+        } else {
+            self.fd.load(cx, |v, i| step_i(&p, v, i));
+        }
         supply(&self.sup, cx, 5e-3);
     }
     fn has_breakpoints(&self) -> bool {
         true
     }
     fn next_breakpoint(&self, t: f64) -> f64 {
-        self.ea.next_breakpoint(t).min(self.eb.next_breakpoint(t))
+        let mut b = self.ea.next_breakpoint(t).min(self.eb.next_breakpoint(t));
+        if self.ripple {
+            for k in 0..2 {
+                for x in [self.off_until[k], self.t_onp[k] + 1e-6] {
+                    if x > t + 1e-15 {
+                        b = b.min(x);
+                    }
+                }
+            }
+        }
+        b
     }
     fn event(&self, a: &AcceptCtx) -> bool {
-        !a.dc && self.read(a.x) != self.lv
+        if a.dc {
+            return false;
+        }
+        if self.read(a.x) != self.lv {
+            return true;
+        }
+        if self.ripple {
+            let iw = self.iw_sw(a.x);
+            let tg = self.targets_now();
+            for k in 0..2 {
+                if self.drive[k] != 0.0 && a.t > self.t_onp[k] + 1e-6 && iw[k] * self.drive[k] >= tg[k].abs() * 1.001 {
+                    return true;
+                }
+            }
+        }
+        false
     }
     fn accept(&mut self, a: &AcceptCtx) -> bool {
         self.t_acc = a.t;
@@ -1116,6 +1239,24 @@ impl Device for Stepdrv {
         }
         self.lv = b;
         self.targets(b, a.t, a.dc);
+        let mut ch = ch;
+        if self.ripple {
+            if a.dc {
+                self.drive = [0.0; 2];
+                self.off_until = [a.t; 2];
+            } else {
+                // the chopper switches the target instantly (no averaged slew)
+                for e in [&mut self.ea, &mut self.eb] {
+                    *e = crate::device::Edge { from: e.target, target: e.target, t0: -1.0, tr: e.tr };
+                }
+                if !self.tran {
+                    // first transient point: start from the averaged op state, phases on
+                    self.tran = true;
+                    self.off_until = [a.t; 2];
+                }
+                ch |= self.chop(a.x, a.t);
+            }
+        }
         ch
     }
     fn pin_currents(&self, x: &[f64], _st: &States, out: &mut [f64]) {
@@ -1125,7 +1266,11 @@ impl Device for Stepdrv {
         let n = &self.nets;
         let v = [x[n[10]], x[n[11]], x[n[12]], x[n[13]], x[n[8]], x[n[9]]];
         let mut i = [0.0; 6];
-        step_i(&self.pv_at(self.t_acc), &v, &mut i);
+        if self.ripple && self.tran {
+            step_sw_i(self.drive, self.ron, self.pv.en, &v, &mut i);
+        } else {
+            step_i(&self.pv_at(self.t_acc), &v, &mut i);
+        }
         for (k, pin) in [10, 11, 12, 13, 8, 9].iter().enumerate() {
             out[*pin] += i[k];
         }

@@ -382,6 +382,11 @@ impl Device for Supercap {
         out[0] = i;
         out[1] = -i;
     }
+    fn readouts(&self, x: &[f64], out: &mut Vec<(&'static str, f64)>) {
+        let v = x[self.a] - x[self.b];
+        out.push(("v", v));
+        out.push(("energy", 0.5 * self.c * v * v));
+    }
 }
 
 // ------------------------------------------------------- pass-through etc.
@@ -625,6 +630,11 @@ impl Device for Ferrite {
         out[0] = i;
         out[1] = -i;
     }
+    fn readouts(&self, x: &[f64], out: &mut Vec<(&'static str, f64)>) {
+        let i = self.gdcr.v(x) / self.dcr;
+        out.push(("i", i));
+        out.push(("load", i.abs() / self.irated));
+    }
 }
 
 /// Feed-through capacitor: in - out through rdc + l_thru (split in halves), c from the midpoint to gnd.
@@ -721,6 +731,11 @@ impl Device for Cmc {
         out[1] = -i1;
         out[2] = i2;
         out[3] = -i2;
+    }
+    fn readouts(&self, x: &[f64], out: &mut Vec<(&'static str, f64)>) {
+        let (i1, i2) = (self.w[0].i(x), self.w[1].i(x));
+        out.push(("i_cm", 0.5 * (i1 + i2)));
+        out.push(("i_dm", 0.5 * (i1 - i2)));
     }
 }
 

@@ -18,10 +18,10 @@ All ext devices obey KCL at their pins (`tests/ext_kcl.rs`, live). Every editor 
 | ssr | behavioural (LED exact) | ext_ssr | LED V–I; zero-cross turn-on; turn-off at the current zero | triac on-state is a smooth knee (vtm) + ron |
 | opto | exact LED + Ebers–Moll NPN, filtered photocurrent | ext_opto | CTR vs IF, Vce(sat), rise time τ = tr/2.2 | NPN without Early effect or charge storage; triac/logic outputs behavioural |
 | amux | behavioural switches, exact caps and clamps | ext_amux | Ron(V, VDD), ton, charge injection | ron(v) uses V(common); one qinj event per change |
-| fuse | behavioural I²t | ext_thermal | blow time −τ ln(1 − i2t/(i²τ)) | heating term is i² (the hot resistance changes R only) |
+| fuse | behavioural I²t; `thermostat`: bimetal contact on a first-order contact temperature (t_amb + rth·I²R, tau_th) | ext_thermal | blow time −τ ln(1 − i2t/(i²τ)); thermostat open > t_open, reclose < t_close | heating term is i² (the hot resistance changes R only) |
 | pptc, ntc, ptc, rtd | exact R(T) + thermal node | ext_thermal | R(T) tables; self-heating steady state | single-node thermal model |
 | tcouple | exact (NIST ITS-90 polynomials) | ext_thermal | NIST tables | type E and N below 0 °C use the positive-range polynomial |
-| xtal, resonator | exact BVD | ext_osc | AC series resonance; fs formula | start-up kick 1 µA unless i0 is set |
+| xtal, resonator | exact BVD | ext_osc | AC series resonance; fs formula | start-up kick 1 µA unless i0 is set; 4-pin case pins leak 1 nS to the crystal pins |
 | xo | behavioural square / clipped sine | ext_osc | frequency, edges | no jitter |
 | dcmotor, stepper, bldc | exact windings + rotor ODE nodes | ext_motors | no-load speed, stall current, τ_mech, back-EMF | unipolar steppers: half windings uncoupled; BLDC EMF is a smoothed trapezoid |
 | solenoid | exact coil with L(x), explicit mechanics | ext_mech | current dip at pull-in, hold/release | inelastic end stops; spring per DEVICES_EXT (negative stiffness) |
@@ -33,33 +33,49 @@ All ext devices obey KCL at their pins (`tests/ext_kcl.rs`, live). Every editor 
 | type | class | tests | compare against | approximations |
 |---|---|---|---|---|
 | bridge, diode2, esd, diode tvs_bi | exact diodes (n, is fitted to vf) + smooth breakdown | ext_prot | V–I curves | breakdown is a softplus clamp with rdyn |
-| crd | behavioural | ext_prot | I–V | tanh knee |
-| scr, triac, diac, gdt | behavioural latch (triac core) | ext_prot | trigger, hold, breakover | on-state = knee + ron; gdt has no glow region |
+| crd | behavioural | ext_prot | I–V | tanh knee; readouts i, in_reg |
+| scr, triac, diac, gdt | behavioural latch (triac core) | ext_prot | trigger, hold, breakover; gdt glow (v_glow below i_glow) and arc | on-state = knee + ron; gdt glow/arc switch is discrete (arc above i_glow, glow again below i_glow / 2) |
 | mov | behavioural power law + c | ext_prot | V at 1 mA / 10 mA | — |
 | led_rgb, led_bar, seg7, seg7x4, ledmatrix | exact LEDs (n 2, no rs) | ext_leds | VF at IF | no series resistance |
 | lamp | exact R(T) tungsten + radiative node; neon behavioural | ext_leds | inrush, steady current | R ∝ T^1.215 |
-| photodiode, phototr, ldr, solar | exact diode / NPN + photocurrent; LDR behavioural | ext_sensors | Isc/Voc, light current, R(lux) | `link` coupling not implemented |
+| photodiode, phototr, ldr, solar | exact diode / NPN + photocurrent; LDR behavioural | ext_sensors | Isc/Voc, light current, R(lux); `link`: light current vs LED current | `link` (photodiode, phototr): lux += link_gain·I(LED), I from the linked LED's junction model (is, n, rs) at its terminal voltage; ldr / solar have no link |
 | hall | behavioural | ext_sensors | thresholds, linear output | — |
 
 ## ICs
 
 | type | class | tests | compare against | approximations |
 |---|---|---|---|---|
-| gate, logic (74xx/4000) | behavioural din/dout on own supply pins | ext_logic | truth tables, VOH/VOL into loads, tpd | one tpd per chip; no input current except clamps; 123 uses the real RC |
+| gate, logic (74xx/4000) | behavioural din/dout on own supply pins; `u04` (74HCU04) continuous single-stage inverter | ext_logic, ext_osc | truth tables, VOH/VOL into loads, tpd; u04: gain 20 at VDD/2, Pierce oscillation | one tpd per chip; no input current except clamps; 123 uses the real RC; u04 has no tpd (rout 300 Ω only) |
 | lvlshift, rs485, can, rs232, isolator | behavioural drivers on supply pins | ext_iface | levels into termination | no slew-rate limits beyond tpd / edge time |
-| ldo | behavioural (smooth reg/dropout/ilim) | ext_power, ext_ic | line/load regulation, dropout | no PSRR or noise |
-| buckic | averaged current-mode | ext_power | Vout via divider, soft start, power balance | no ripple, no switching losses beyond I²R |
-| boostic | switching (fixed fsw, PI duty, peak ilim) | ext_power2 | Vout, ripple | voltage-mode PI, not true current mode |
+| ldo | behavioural (smooth reg/dropout/ilim, 1 mA sink to REF, 1 MΩ internal divider, 100 Ω overvoltage sink above target + 50 mV) | ext_power, ext_ic | line/load regulation, dropout, board topologies (unloaded OUT, series-R input) | no PSRR or noise; step-limited bracketing linearization (FdLim) |
+| buckic | averaged current-mode; `ripple` = 1: switching peak current mode at fsw in the transient (op averaged) | ext_power | Vout via divider, soft start, power balance; ripple: SW swing, 1 pulse per period | averaged: no ripple; anti-windup on the duty integrator; high-side body diode; EN 1 MΩ pull-up; BST 1 MΩ to SW |
+| boostic | switching peak current mode (PI sets the peak command, slope compensation, 60 ns blanking, dmax, ilim) | ext_power2 | Vout, ripple, peak vs load | PI sampled once per cycle |
 | loadsw, charger, batprot, psu_module, offline | behavioural / averaged | ext_power, ext_power2 | turn-on slew, CC/CV, thresholds and delays | psu acdc uses resistive emulation; offline is averaged |
-| hbridge2, stepdrv | behavioural switches / averaged current drive | ext_power2 | truth table, phase currents | stepdrv forces the chopper average (no ripple) |
-| darr | exact Darlington pairs (Ebers–Moll) + resistors + clamp | ext_analog | Vce(sat) at 200 mA, input current | bf 150, no Early effect |
+| hbridge2, stepdrv | behavioural switches / averaged current drive; stepdrv `ripple` = 1: fixed-off-time chopper (slow decay) | ext_power2 | truth table, phase currents, chopper saw-tooth | averaged stepdrv: 0.1 mS Norton output, hyperbolic body-diode knee, common-mode reference |
+| darr | exact Darlington pairs (Ebers–Moll) + resistors + clamp, lumped input / stored-charge / Miller capacitances | ext_analog | Vce(sat) at 200 mA, input current, t_on / t_off | bf 150, no Early effect; switching times from fixed capacitances (t_on 0.12 µs, t_off 0.85 µs at 100 mA) |
 | timer556 | two core timer555 | ext_analog | astable frequency | as core 555 |
 | inamp, isense_hall, mult, audioamp, asensor, csa, ota, rfamp | behavioural amplifiers (target → pole → output stage on supply pins) | ext_analog, ext_ic, ext_modules | gain, rails, bandwidth | single pole; no slew limit; lm386 gain from the real gain-pin network |
 | digipot | exact resistors, behavioural interface | ext_analog | wiper ratio, step decode | i2c variant: code param only |
-| chip, display | placeholder (+ exact backlight LED) | ext_ic, ext_analog | supply current | no function |
+| chip, display | placeholder (+ exact backlight LED) | ext_ic, ext_analog | supply current (readouts idd, vdd) | no function |
 | mcu | ctrl engine on mapped pins + placeholder pins | ext_mcu | program behaviour | outputs return current through GND, not VDD |
 | ws2812 | behavioural protocol | ext_power | decoded colour, supply current | DOUT repeats DIN (no reshaping) |
-| pir, ultrasonic, touch, irrx, mic | behavioural modules | ext_modules | timing | irrx only replays `code` (no link) |
+| pir, ultrasonic, touch, irrx, mic | behavioural modules; mic `mems_pdm`: first-order sigma-delta on the clock edges, LR channel, tri-state DATA | ext_modules | timing; PDM density vs tone | irrx only replays `code` (no link) |
 | antenna, attenuator, balun, saw, cap3, cmc, ferrite, xfmr_multi, pot_dual, rnet, strain, bridge_sensor, supercap, battery chemistries | exact networks (battery: OCV table + R1C1) | ext_modules, ext_board, ext_analog | S21 / impedance / OCV | battery OCV tables are typical curves |
 | peltier, gas | behavioural thermal | ext_modules | dT, Rs(ppm) | single thermal node, fixed cth |
 | conn, tp, mhole, fiducial, net_tie | pass-through | ext_board | — | mating and net merging are done by the netlister |
+
+## Controllers and drivers (`ctrl.rs`, `ctrl_pwm.rs`)
+
+| type | class | tests | compare against | approximations |
+|---|---|---|---|---|
+| gatedrv | behavioural: hysteretic inputs, UVLO (VDD and VB-HS), tpd, dead time, optional interlock, Norton outputs on their own supply pins (src_a / snk_a), exponential bootstrap diode VDD → VB | ext_ctrl | bootstrap voltage, edges into gate charge, UVLO | one output resistance per direction (10 V / src_a, 10 V / snk_a); no Miller plateau model inside |
+| hbridge | behavioural switches (rds_on) + body diodes, break-before-make, cycle-by-cycle chopping above ilim (25 µs off) | ext_ctrl | truth tables, current limit | slow-decay chopping only |
+| supervisor | behavioural comparator + delay, push-pull or open drain | ext_ctrl | thresholds, reset delay, window | output high level = VIN |
+| pwmctl | switching: clock on breakpoints, OTA error amplifier (ea_gm, ea_gain) with tail-free COMP clamps, comparator events; vmode, cmode (UC3843 threshold (COMP − 1.4) / cs_gain, slope, blanking), hyst, cot, pfc_tm (on-time from COMP, ZCD on RT), qr, llc (50 % HO / LO, frequency from COMP) | ext_ctrl, examples/power-management | closed loops: buck 12 → 5 V, boost 12 → 24 V, PFC line current, LLC gain vs FHA | op = start-up state (reference 0, gate low); internal soft start on the reference (SS / RT pins only leak) |
+| ledctl | pwmctl core in fixed-threshold peak current mode (vcs), DIM as enable | ext_ctrl | peak and average LED current | no analog dimming |
+| chgctl | linear CC / CV controller driving an external PMOS gate (sink with a 0.3 V floor, 100 kΩ pull-up), smooth precharge blend, termination in CV below iterm | ext_ctrl | CC, CV, precharge currents | termination only in the transient |
+
+## Engine-side helpers used here
+
+- `FdLim` (common.rs): finite-difference block whose selected voltages are step-limited with bracketing / bisection while Newton jumps out of flat saturated regions; used by ldo, buckic, pwmctl COMP, chgctl GATE.
+- DC operating point (engine.rs): after source stepping, a pseudo-transient continuation (conductance to the previous solution, shrinking) is the last fallback, and the discrete-state settle pass uses the same ladder when a switch turning on defeats plain Newton. The singular fallback shunt is 1 nS.

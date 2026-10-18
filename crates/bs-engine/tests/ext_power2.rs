@@ -29,6 +29,11 @@ fn boost_3v7_to_5v() {
     let w = analysis::tran(&c, 4e-3, 1e-6).unwrap();
     let avg = avg_between(&w, "V(out)", 3.5e-3, 4e-3);
     assert!(close(avg, 5.0, 3e-2), "{avg}");
+    // peak current mode: the switch current at turn-off equals the cycle's peak, about the
+    // average inductor current (0.1 A x 5 / 3.7) plus half the ripple; never near ilim (4 A)
+    let ipk = w.t.iter().zip(wave(&w, "I(L1)")).filter(|(t, _)| **t > 3.5e-3).map(|(_, i)| *i).fold(0.0, f64::max);
+    let iavg = avg_between(&w, "I(L1)", 3.5e-3, 4e-3);
+    assert!(iavg > 0.12 && iavg < 0.16 && ipk > iavg && ipk < 0.6, "{iavg} {ipk}");
 }
 
 fn tp4056(vbat: f64, rprog: f64) -> OpResult {
@@ -154,4 +159,36 @@ fn offline_switch_current_and_feedback() {
         // BP regulated at 5.85 V from the drain
         assert!(close(v(&op, "bp") - v(&op, "s"), 5.85, 1e-2), "{}", v(&op, "bp") - v(&op, "s"));
     }
+}
+
+/// Chopper form (`ripple` = 1): each phase is driven with +-VMOT until its current reaches the
+/// target, then slow decay for toff: the winding current saw-tooths just below the target.
+#[test]
+fn stepdrv_chopper_ripple() {
+    let c = net_var(
+        &[
+            ("VM", "vdc", &["vm", "0"], r#"{"v":12}"#),
+            ("VD", "vdc", &["vdd", "0"], r#"{"v":3.3}"#),
+            ("VS", "vpulse", &["step", "0"], r#"{"v1":0,"v2":3.3,"delay":1e-3,"rise":1e-7,"fall":1e-7,"width":1e-4,"period":2e-3}"#),
+            ("U1", "stepdrv", &["0", "0", "0", "0", "vdd", "vdd", "step", "vdd", "vm", "0", "a1", "b1", "a2", "b2", "vdd", ""], r#"{"ripple":1}"#),
+            ("L1", "ind", &["a1", "m1"], r#"{"l":3e-3}"#),
+            ("R1", "res", &["m1", "b1"], r#"{"r":2.8}"#),
+            ("L2", "ind", &["a2", "m2"], r#"{"l":3e-3}"#),
+            ("R2", "res", &["m2", "b2"], r#"{"r":2.8}"#),
+        ],
+        &[("U1", "a4988")],
+    );
+    let w = analysis::tran(&c, 2.9e-3, 1e-5).unwrap();
+    let r = std::f64::consts::FRAC_1_SQRT_2;
+    let win = |name: &str, t0: f64, t1: f64| {
+        let s: Vec<f64> = w.t.iter().zip(wave(&w, name)).filter(|(t, _)| **t > t0 && **t < t1).map(|(_, i)| *i).collect();
+        (s.iter().cloned().fold(f64::MAX, f64::min), s.iter().cloned().fold(f64::MIN, f64::max))
+    };
+    let (lo, hi) = win("I(L1)", 0.6e-3, 0.95e-3);
+    assert!(hi < r * 1.03 && hi > r * 0.97 && lo < hi - 0.005 && lo > r * 0.8, "A {lo}..{hi}");
+    // after the step: phase A reversed
+    let (lo, hi) = win("I(L1)", 2.4e-3, 2.85e-3);
+    assert!(lo > -r * 1.03 && lo < -r * 0.97 && hi < -r * 0.8, "A' {lo}..{hi}");
+    let (lo, hi) = win("I(L2)", 2.4e-3, 2.85e-3);
+    assert!(hi < r * 1.03 && lo > r * 0.8, "B {lo}..{hi}");
 }

@@ -116,3 +116,21 @@ fn diac_breakover_and_mov_and_gdt() {
     // arc: 15 V + 0.5 ohm * (200 - 15) / 100.5 A
     assert!(close(vend, 15.0 + 0.5 * 185.0 / 100.5, 1e-2), "{vend}");
 }
+
+/// GDT glow mode: after sparking the gap glows at v_glow (0.7 v_spark = 63 V) while the
+/// current stays below i_glow (0.5 A) and goes to the 15 V arc above it.
+#[test]
+fn gdt_glow_then_arc() {
+    for (vend, glow) in [(200.0, true), (400.0, false)] {
+        let pts = format!(r#"{{"points":[[0,0],[0.2,{vend}]]}}"#);
+        let c = net(&[("V1", "vpwl", &["v", "0"], &pts), ("R1", "res", &["v", "a"], r#"{"r":400}"#), ("G1", "gdt", &["a", "0"], "{}")]);
+        let w = analysis::tran(&c, 0.2, 1e-4).unwrap();
+        let va = wave_at(&w, "V(a)", 0.2);
+        if glow {
+            let i = (vend - 63.0) / 400.5;
+            assert!(close(va, 63.0 + 0.5 * i, 1e-2), "glow {va}");
+        } else {
+            assert!(va < 17.0, "arc {va}");
+        }
+    }
+}

@@ -861,6 +861,17 @@ impl Device for Ota {
         }
         ota_i(self.rout, &v, out);
     }
+    fn readouts(&self, x: &[f64], out: &mut Vec<(&'static str, f64)>) {
+        let mut v = [0.0; 6];
+        for (k, &n) in self.nets.iter().enumerate().take(6) {
+            v[k] = x[n];
+        }
+        let mut i = vec![0.0; self.nets.len().max(6)];
+        ota_i(self.rout, &v, &mut i);
+        // output current sourced out of OUT (pin 3) and the bias current into IABC (pin 2)
+        out.push(("i_out", -i[3]));
+        out.push(("i_abc", i[2]));
+    }
 }
 
 pub fn build(p: &Part) -> Result<Box<dyn Device>, Diag> {

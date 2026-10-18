@@ -110,6 +110,10 @@ pub struct Darr {
     q: Vec<(Npn, Npn)>,
     res: Vec<(G2, f64, usize, usize)>,
     clamp: Vec<Led>,
+    /// input capacitance (b1), stored base charge of the output transistor (b2, lumped 35 nF)
+    /// and Miller capacitance (out - b1): datasheet
+    /// switching times (ULN2003A: t_on ~ 0.25 us, t_off ~ 1 us)
+    caps: Vec<(Cap2, f64)>,
     rin: f64,
     imax: f64,
     warned: bool,
@@ -129,6 +133,7 @@ impl Darr {
             q: Vec::new(),
             res: Vec::new(),
             clamp: Vec::new(),
+            caps: Vec::new(),
             rin: p.num("rin", 2.7e3),
             imax: p.num("imax", 0.5),
             warned: false,
@@ -157,6 +162,9 @@ impl Device for Darr {
             let mut d = Led::new(out, n[self.com], 0.8, 0.1, 1.8);
             d.setup(s);
             self.clamp.push(d);
+            self.caps.push((Cap2::new(s, b1, g), 200e-12));
+            self.caps.push((Cap2::new(s, b2, g), 3.5e-8));
+            self.caps.push((Cap2::new(s, out, b1), 3e-12));
         }
     }
     fn load(&mut self, cx: &mut LoadCtx) {
@@ -169,6 +177,9 @@ impl Device for Darr {
         }
         for d in self.clamp.iter_mut() {
             d.load(cx);
+        }
+        for (c, v) in &self.caps {
+            c.load(cx, *v);
         }
     }
     fn converged(&self, x: &[f64]) -> bool {

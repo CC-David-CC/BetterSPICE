@@ -210,3 +210,35 @@ fn digipot_updown_steps_and_display_backlight() {
     let i = (5.0 - v(&op, "a")) / 100.0;
     assert!(i > 15e-3 && i < 22e-3, "{i}");
 }
+
+/// ULN2003 switching times: 5 V input step, 120 ohm to 12 V (100 mA): the output falls about
+/// 0.25 us after the input rises (t_on) and rises about 1 us after it falls (t_off, stored
+/// base charge), as in the datasheet (0.25 / 1 us typical).
+#[test]
+fn uln2003_switching_times() {
+    let c = net_var(
+        &[
+            ("VCC", "vdc", &["v12", "0"], r#"{"v":12}"#),
+            ("VI", "vpulse", &["in", "0"], r#"{"v1":0,"v2":5,"delay":1e-6,"rise":1e-8,"fall":1e-8,"width":5e-6,"period":2e-5}"#),
+            ("U1", "darr", &["in", "0", "0", "0", "0", "0", "0", "0", "v12", "", "", "", "", "", "", "out"], "{}"),
+            ("RL", "res", &["v12", "out"], r#"{"r":120}"#),
+        ],
+        &[("U1", "uln2003")],
+    );
+    let w = analysis::tran(&c, 1.2e-5, 2e-9).unwrap();
+    let s = wave(&w, "V(out)");
+    let cross = |from: usize, up: bool| -> f64 {
+        for k in from.max(1)..s.len() {
+            if (s[k - 1] < 6.0) == up && (s[k] >= 6.0) == up {
+                return w.t[k];
+            }
+        }
+        f64::NAN
+    };
+    let k1 = w.t.iter().position(|&t| t > 1e-6).unwrap();
+    let ton = cross(k1, false) - 1e-6;
+    let k2 = w.t.iter().position(|&t| t > 6e-6).unwrap();
+    let toff = cross(k2, true) - 6e-6;
+    assert!(ton > 0.1e-6 && ton < 0.5e-6, "t_on {ton}");
+    assert!(toff > 0.5e-6 && toff < 2e-6, "t_off {toff}");
+}

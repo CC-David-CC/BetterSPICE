@@ -5,18 +5,96 @@
 //! live parameter. Changes apply at the next accepted point and the
 //! response follows an exact first-order lag in time (phototransistor `tr`,
 //! LDR `t_rise` / `t_fall` on log R), so the stamps stay pure functions of
-//! time. The `link` coupling to an emitter part is not modelled yet (the
-//! engine has no cross-part coupling); use `opto` for LED-driven sensors.
+//! time. Optical `link` (photodiode, phototr): the engine appends the nets
+//! of the linked `led` / `diode` part (anode, cathode) to the sensor part and
+//! copies its junction model (`with_link`); the sensor computes the emitter
+//! current from those node voltages and adds link_gain * I to its lux
+//! (DEVICES_EXT 0.3), with the Jacobian on the emitter nodes.
 
 use super::common::*;
 use crate::checks::DcInfo;
 use crate::circuit::Part;
-use crate::device::{Cap2, Device, DigitalValue, G2};
+use crate::device::{Cap2, Device, DigitalValue, G2, Vccs};
 use crate::diag::Diag;
 use crate::engine::{AcceptCtx, LoadCtx, Setup, States};
 use crate::num::VT;
 
 pub const PD_VARIANTS: &[&str] = &["pin", "ir", "uv"];
+
+/// Sensor part with the nets and junction model of its `link` emitter appended (None when the
+/// part has no link, or the link names no `led` / `diode` part).
+pub fn with_link(c: &crate::circuit::Circuit, p: &Part) -> Option<Part> {
+    if !matches!(p.kind.as_str(), "photodiode" | "phototr") {
+        return None;
+    }
+    let id = p.str("link")?;
+    let q = c.parts.iter().find(|q| q.id == id && matches!(q.kind.as_str(), "led" | "diode") && q.nets.len() >= 2)?;
+    let md = crate::devices::semi::DiodeModel::from_part(q, q.kind == "led");
+    let mut p2 = p.clone();
+    p2.nets.push(q.nets[0]);
+    p2.nets.push(q.nets[1]);
+    p2.p.insert("link_nets".into(), 2.into());
+    p2.p.insert("link_is".into(), serde_json::json!(md.is));
+    p2.p.insert("link_n".into(), serde_json::json!(md.n));
+    p2.p.insert("link_rs".into(), serde_json::json!(md.rs));
+    Some(p2)
+}
+
+/// Linked emitter: diode current from its terminal voltage (series rs solved inline).
+#[derive(Clone, Copy, Debug, Default)]
+struct OptLink {
+    a: usize,
+    k: usize,
+    is: f64,
+    vte: f64,
+    rs: f64,
+    gain: f64,
+    vm: Vccs,
+}
+
+impl OptLink {
+    fn from(p: &Part) -> Option<OptLink> {
+        if p.num("link_nets", 0.0) < 1.5 {
+            return None;
+        }
+        let n = p.nets.len();
+        Some(OptLink {
+            a: p.nets[n - 2],
+            k: p.nets[n - 1],
+            is: p.num("link_is", 1e-18),
+            vte: p.num("link_n", 2.0) * VT,
+            rs: p.num("link_rs", 0.0),
+            gain: p.num("link_gain", 1e5),
+            vm: Vccs::default(),
+        })
+    }
+    /// (I, dI/dV) of the emitter at terminal voltage v.
+    fn iv(&self, v: f64) -> (f64, f64) {
+        if v <= 0.0 {
+            return (0.0, 0.0);
+        }
+        // I = is (exp((v - I rs) / vte) - 1): Newton on vj from the diode-only guess
+        let mut vj = v.min(self.vte * (1.0 / self.is).ln());
+        for _ in 0..30 {
+            let e = (vj / self.vte).min(80.0).exp();
+            let i = self.is * (e - 1.0);
+            let f = vj + i * self.rs - v;
+            let df = 1.0 + self.rs * self.is * e / self.vte;
+            let dv = f / df;
+            vj -= dv;
+            if dv.abs() < 1e-12 {
+                break;
+            }
+        }
+        let e = (vj / self.vte).min(80.0).exp();
+        let i = self.is * (e - 1.0);
+        let gj = self.is * e / self.vte;
+        (i.max(0.0), gj / (1.0 + self.rs * gj))
+    }
+    fn v(&self, x: &[f64]) -> f64 {
+        x[self.a] - x[self.k]
+    }
+}
 pub const PT_VARIANTS: &[&str] = &["2pin", "3pin"];
 pub const HALL_VARIANTS: &[&str] = &["switch", "latch", "omni", "linear"];
 
@@ -48,8 +126,8 @@ pub fn pin_counts(kind: &str, variant: Option<&str>) -> Option<&'static [usize]>
 
 pub fn specs(kind: &str) -> Option<Vec<Spec>> {
     Some(match kind {
-        "photodiode" => vec![gt0("s_lux"), ge0("lux"), gt0("i_dark"), ge0("cj0")],
-        "phototr" => vec![gt0("s_lux"), ge0("lux"), gt0("bf"), ge0("i_dark"), gt0("tr")],
+        "photodiode" => vec![gt0("s_lux"), ge0("lux"), gt0("i_dark"), ge0("cj0"), ge0("link_gain")],
+        "phototr" => vec![gt0("s_lux"), ge0("lux"), gt0("bf"), ge0("i_dark"), gt0("tr"), ge0("link_gain")],
         "ldr" => vec![gt0("r10"), gt0("gamma"), gt0("r_dark"), ge0("lux"), gt0("t_rise"), gt0("t_fall")],
         "solar" => vec![gt0("isc"), gt0("voc"), range("cells", 1.0, 1000.0), ge0("g"), ge0("rs"), gt0("rsh"), gt0("n")],
         "hall" => vec![any("b"), any("bop"), any("brp"), any("sens"), ge0("icc"), range("od", 0.0, 1.0)],
@@ -113,6 +191,7 @@ impl Lag {
 // --------------------------------------------------------------- photodiode
 
 pub struct Photodiode {
+    link: Option<OptLink>,
     d: Led,
     cj: Cap2,
     cj0: f64,
@@ -127,6 +206,7 @@ impl Photodiode {
             return Err(variant_err(p, PD_VARIANTS));
         }
         Ok(Box::new(Photodiode {
+            link: OptLink::from(p),
             d: Led::with_is(p.nets[0], p.nets[1], p.num("i_dark", 2e-9), 1.0),
             cj: Cap2::default(),
             cj0: p.num("cj0", 70e-12),
@@ -138,6 +218,17 @@ impl Photodiode {
     fn iph(&self) -> f64 {
         self.s_lux * self.lux
     }
+    /// Linked photocurrent and its slope w.r.t. the emitter voltage.
+    fn iph_link(&self, x: &[f64]) -> (f64, f64, f64) {
+        match &self.link {
+            Some(l) => {
+                let v = l.v(x);
+                let (i, g) = l.iv(v);
+                (self.s_lux * l.gain * i, self.s_lux * l.gain * g, v)
+            }
+            None => (0.0, 0.0, 0.0),
+        }
+    }
 }
 
 impl Device for Photodiode {
@@ -145,24 +236,34 @@ impl Device for Photodiode {
         self.d.setup(s);
         self.cj = Cap2::new(s, self.d.a, self.d.k);
         self.g2 = G2::new(s, self.d.a, self.d.k);
+        if let Some(l) = self.link.as_mut() {
+            l.vm = Vccs::new(s, self.d.a, self.d.k, l.a, l.k);
+        }
     }
     fn load(&mut self, cx: &mut LoadCtx) {
         self.d.load(cx);
         self.cj.load(cx, self.cj0);
         // photocurrent flows cathode -> anode inside the part
         self.g2.current(cx, -self.iph());
+        if let Some(l) = &self.link {
+            let (i, g, v) = self.iph_link(cx.x);
+            // i(v) ~ i0 + g (v - v0), cathode -> anode: -(...) from anode to cathode
+            l.vm.stamp(cx, -g);
+            self.g2.current(cx, -(i - g * v));
+        }
     }
     fn converged(&self, x: &[f64]) -> bool {
         self.d.converged(x)
     }
     fn pin_currents(&self, x: &[f64], st: &States, out: &mut [f64]) {
-        let i = self.d.current(x) + self.cj.current(st) - self.iph();
+        let i = self.d.current(x) + self.cj.current(st) - self.iph() - self.iph_link(x).0;
         out[0] = i;
         out[1] = -i;
     }
     fn readouts(&self, _x: &[f64], out: &mut Vec<(&'static str, f64)>) {
-        out.push(("lux", self.lux));
-        out.push(("i_ph", self.iph()));
+        let li = self.link.as_ref().map_or(0.0, |l| l.gain * l.iv(l.v(_x)).0);
+        out.push(("lux", self.lux + li));
+        out.push(("i_ph", self.iph() + self.iph_link(_x).0));
     }
     fn update(&mut self, p: &Part) -> Result<bool, Diag> {
         self.lux = p.num("lux", 100.0);
@@ -173,6 +274,7 @@ impl Device for Photodiode {
 // ----------------------------------------------------------------- phototr
 
 pub struct Phototr {
+    link: Option<OptLink>,
     q: Npn,
     c: usize,
     b: usize,
@@ -192,10 +294,12 @@ impl Phototr {
             return Err(variant_err(p, PT_VARIANTS));
         }
         let bf = p.num("bf", 500.0);
-        let b = if p.nets.len() > 2 { p.nets[2] } else { usize::MAX };
+        let own = p.nets.len() - p.num("link_nets", 0.0) as usize;
+        let b = if own > 2 { p.nets[2] } else { usize::MAX };
         let mut q = Npn::new(p.nets[0], b, p.nets[1], 1e-14, bf, 1.0);
         q.gbe = 1e-9;
         Ok(Box::new(Phototr {
+            link: OptLink::from(p),
             q,
             c: p.nets[0],
             b,
@@ -212,6 +316,18 @@ impl Phototr {
     fn ib(&self, t: f64) -> f64 {
         (self.s_lux * self.lux.value(t) + self.i_dark) / self.bf
     }
+    /// Linked base photocurrent (c -> b), its slope and the emitter voltage.
+    fn ib_link(&self, x: &[f64]) -> (f64, f64, f64) {
+        match &self.link {
+            Some(l) => {
+                let v = l.v(x);
+                let (i, g) = l.iv(v);
+                let k = self.s_lux * l.gain / self.bf;
+                (k * i, k * g, v)
+            }
+            None => (0.0, 0.0, 0.0),
+        }
+    }
 }
 
 impl Device for Phototr {
@@ -222,11 +338,19 @@ impl Device for Phototr {
         self.q.b = self.b;
         self.q.setup(s);
         self.g2 = G2::new(s, self.c, self.b);
+        if let Some(l) = self.link.as_mut() {
+            l.vm = Vccs::new(s, self.c, self.b, l.a, l.k);
+        }
     }
     fn load(&mut self, cx: &mut LoadCtx) {
         self.q.load(cx);
         // photocurrent c -> b
         self.g2.current(cx, self.ib(cx.t));
+        if let Some(l) = &self.link {
+            let (i, g, v) = self.ib_link(cx.x);
+            l.vm.stamp(cx, g);
+            self.g2.current(cx, i - g * v);
+        }
     }
     fn converged(&self, x: &[f64]) -> bool {
         self.q.converged(x)
@@ -248,7 +372,7 @@ impl Device for Phototr {
     }
     fn pin_currents(&self, x: &[f64], _st: &States, out: &mut [f64]) {
         let (ic, ib) = self.q.currents(x);
-        let ip = self.ib(self.t_acc);
+        let ip = self.ib(self.t_acc) + self.ib_link(x).0;
         out[0] = ic + ip;
         out[1] = -(ic + ib);
         if out.len() > 2 {
