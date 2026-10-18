@@ -65,6 +65,11 @@ export const CATEGORIES: Category[] = [
       { label: 'NAND', sym: 'nand', type: 'nand' }, { label: 'OR', sym: 'or', type: 'or' }, { label: 'NOR', sym: 'nor', type: 'nor' },
       { label: 'XOR', sym: 'xor', type: 'xor' }, { label: 'D flip-flop', sym: 'dff', type: 'dff' }, { label: '4-bit counter', sym: 'counter', type: 'counter4' },
     ] },
+  { id: 'digital', label: 'Digital control', sym: 'ctrl', summary: 'code drives the circuit', modelCats: ['controller', 'ctrl', 'pwm'],
+    note: 'A programmable controller runs your Rhai code every 1/fs: it samples analog inputs and drives PWM, digital and DAC outputs.',
+    variants: [
+      { label: 'Controller', sym: 'ctrl', type: 'ctrl' }, { label: 'PWM generator', sym: 'pwmgen', type: 'pwmgen' },
+    ] },
   { id: 'switches', label: 'Switches & relays', sym: 'sw', modelCats: ['switch', 'relay'],
     variants: [
       { label: 'Switch', sym: 'sw', type: 'switch' }, { label: 'Voltage switch', sym: 'vsw', type: 'vswitch' },

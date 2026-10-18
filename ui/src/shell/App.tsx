@@ -23,8 +23,10 @@ import { AnalysisView } from '@/panels/analysis/AnalysisView';
 import { SimSetup } from '@/panels/analysis/SimSetup';
 import { PartWizard } from '@/panels/wizard/PartWizard';
 import { loadExamples } from '@/panels/examples/data';
+import { installTestHooks } from './testHooks';
 
 registerCoreCommands();
+installTestHooks();
 
 function Side() {
   return (

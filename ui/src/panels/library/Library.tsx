@@ -12,7 +12,8 @@ import { VirtualList } from './VirtualList';
 import { examples, openExample, type ExampleEntry } from '@/panels/examples/data';
 
 const query = signal('');
-const openCats = signal<Set<string>>(new Set(['power', 'mosfet', 'opamp']));
+export const openCats = signal<Set<string>>(new Set(['power', 'mosfet', 'opamp']));
+export function openAllCategories() { openCats.value = new Set(CATEGORIES.map(c => c.id)); }
 const chosen = signal<Record<string, number>>({ power: 0, mosfet: 0, opamp: 1 });
 const showAll = signal<number | null>(null);
 
