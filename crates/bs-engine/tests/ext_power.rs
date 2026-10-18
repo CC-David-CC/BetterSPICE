@@ -1,0 +1,195 @@
+//! ldo, buckic, loadsw, ws2812 (DEVICES_EXT B3, B5, B6).
+mod common;
+use bs_engine::analysis;
+use bs_engine::*;
+use common::*;
+
+type P<'a> = (&'a str, &'a str, &'a [&'a str], &'a str);
+
+fn op_v(parts: &[P], var: &[(&str, &str)]) -> OpResult {
+    analysis::op(&net_var(parts, var)).unwrap_or_else(|d| panic!("{d:#?}"))
+}
+
+fn ldo3(vin: f64, rl: f64) -> OpResult {
+    let (vi, r) = (format!(r#"{{"v":{vin}}}"#), format!(r#"{{"r":{rl}}}"#));
+    op_v(&[("V1", "vdc", &["in", "0"], &vi), ("U1", "ldo", &["in", "0", "out"], "{}"), ("RL", "res", &["out", "0"], &r)], &[("U1", "fixed3")])
+}
+
+#[test]
+fn ldo_regulation_dropout_current_limit() {
+    // regulation: 3.3 V minus 100 mA * rout 0.02
+    let op = ldo3(5.0, 33.0);
+    assert!(close(v(&op, "out"), 3.3 - 0.02 * 3.3 / 33.0, 2e-4), "{}", v(&op, "out"));
+    // input current = load + iq
+    let k = op.part_ids.iter().position(|p| p == "U1").unwrap();
+    assert!(close(op.pin_i[k][0], v(&op, "out") / 33.0 + 50e-6, 1e-3), "{}", op.pin_i[k][0]);
+    // dropout: vout = vin - i rdo (rdo = 0.3 / 0.6)
+    let op = ldo3(3.3, 33.0);
+    assert!(close(v(&op, "out"), 3.3 * 33.0 / 33.5, 2e-3), "{}", v(&op, "out"));
+    // current limit 0.6 A into 1 ohm
+    let op = ldo3(5.0, 1.0);
+    assert!(close(v(&op, "out"), 0.6, 1e-2), "{}", v(&op, "out"));
+}
+
+#[test]
+fn ldo_adj_en_neg_pg() {
+    // LM317: Vout = 1.25 (1 + R2/R1) + iadj R2
+    let op = op_v(
+        &[("V1", "vdc", &["in", "0"], r#"{"v":12}"#), ("U1", "ldo", &["adj", "out", "in"], "{}"), ("R1", "res", &["out", "adj"], r#"{"r":240}"#), ("R2", "res", &["adj", "0"], r#"{"r":720}"#)],
+        &[("U1", "adj3")],
+    );
+    let want = 1.25 * 4.0 + 50e-6 * 720.0;
+    assert!(close(v(&op, "out"), want, 2e-3), "{} {want}", v(&op, "out"));
+    // EN low: off; EN high: on
+    for (en, on) in [(0.0, false), (3.3, true)] {
+        let e = format!(r#"{{"v":{en}}}"#);
+        let op = op_v(
+            &[("V1", "vdc", &["in", "0"], r#"{"v":5}"#), ("VE", "vdc", &["en", "0"], &e), ("U1", "ldo", &["in", "0", "en", "", "out"], "{}"), ("RL", "res", &["out", "0"], r#"{"r":100}"#)],
+            &[("U1", "en5")],
+        );
+        assert_eq!(v(&op, "out") > 3.0, on, "{}", v(&op, "out"));
+    }
+    // 7905
+    let op = op_v(&[("V1", "vdc", &["in", "0"], r#"{"v":-9}"#), ("U1", "ldo", &["0", "in", "out"], "{}"), ("RL", "res", &["out", "0"], r#"{"r":100}"#)], &[("U1", "neg3")]);
+    assert!(close(v(&op, "out"), -5.0, 2e-3), "{}", v(&op, "out"));
+    // PG released when OUT is up (pull-up 10 k)
+    let op = op_v(
+        &[
+            ("V1", "vdc", &["in", "0"], r#"{"v":5}"#),
+            ("U1", "ldo", &["in", "out", "in", "pg", "0"], "{}"),
+            ("RL", "res", &["out", "0"], r#"{"r":100}"#),
+            ("RP", "res", &["in", "pg"], r#"{"r":1e4}"#),
+        ],
+        &[("U1", "en_pg")],
+    );
+    assert!(v(&op, "pg") > 4.9, "{}", v(&op, "pg"));
+}
+
+#[test]
+fn buck_regulates_with_the_external_divider() {
+    // 12 V -> 3.3 V: FB divider 31.25 k / 10 k (vref 0.8), 22 uH, 47 uF, 10 ohm load
+    let c = net_var(
+        &[
+            ("V1", "vdc", &["in", "0"], r#"{"v":12}"#),
+            ("U1", "buckic", &["in", "sw", "0", "fb", "in", ""], r#"{"ss_time":1e-3}"#),
+            ("L1", "ind", &["sw", "out"], r#"{"l":22e-6}"#),
+            ("C1", "cap", &["out", "0"], r#"{"c":47e-6}"#),
+            ("RL", "res", &["out", "0"], r#"{"r":10}"#),
+            ("R1", "res", &["out", "fb"], r#"{"r":31250}"#),
+            ("R2", "res", &["fb", "0"], r#"{"r":10000}"#),
+        ],
+        &[("U1", "async")],
+    );
+    let op = analysis::op(&c).unwrap();
+    assert!(close(v(&op, "out"), 3.3, 1e-3), "{}", v(&op, "out"));
+    // averaged power balance: input power = output power + ron losses + iq
+    let k = op.part_ids.iter().position(|p| p == "U1").unwrap();
+    let pin = 12.0 * op.pin_i[k][0];
+    let pout = 3.3f64.powi(2) / 10.0 + 3.3f64.powi(2) / 41250.0;
+    assert!(pin > pout && pin < pout * 1.05 + 12.0 * 0.6e-3, "{pin} {pout}");
+    // start-up from EN at t = 0: soft start, no large overshoot, settles
+    let c2 = net_var(
+        &[
+            ("V1", "vdc", &["in", "0"], r#"{"v":12}"#),
+            ("VE", "vpulse", &["en", "0"], r#"{"v1":0,"v2":5,"delay":1e-4,"rise":1e-6,"width":1,"period":2}"#),
+            ("U1", "buckic", &["in", "sw", "0", "fb", "en", ""], r#"{"ss_time":1e-3}"#),
+            ("L1", "ind", &["sw", "out"], r#"{"l":22e-6}"#),
+            ("C1", "cap", &["out", "0"], r#"{"c":47e-6}"#),
+            ("RL", "res", &["out", "0"], r#"{"r":10}"#),
+            ("R1", "res", &["out", "fb"], r#"{"r":31250}"#),
+            ("R2", "res", &["fb", "0"], r#"{"r":10000}"#),
+        ],
+        &[("U1", "async")],
+    );
+    let w = analysis::tran(&c2, 5e-3, 1e-5).unwrap();
+    let vmax = wave(&w, "V(out)").iter().cloned().fold(0.0, f64::max);
+    assert!(vmax < 3.3 * 1.1, "overshoot {vmax}");
+    assert!(close(wave_at(&w, "V(out)", 5e-3), 3.3, 5e-3), "{}", wave_at(&w, "V(out)", 5e-3));
+    assert!(wave_at(&w, "V(out)", 0.5e-3) < 2.5, "soft start {}", wave_at(&w, "V(out)", 0.5e-3));
+}
+
+#[test]
+fn load_switch_efuse_ideal_diode() {
+    let c = net_var(
+        &[
+            ("V1", "vdc", &["in", "0"], r#"{"v":5}"#),
+            ("VO", "vpulse", &["on", "0"], r#"{"v1":0,"v2":3.3,"delay":1e-3,"rise":1e-6,"width":3e-3,"period":10}"#),
+            ("U1", "loadsw", &["in", "out", "on", "0"], "{}"),
+            ("RL", "res", &["out", "0"], r#"{"r":10}"#),
+            ("CL", "cap", &["out", "0"], r#"{"c":1e-6}"#),
+        ],
+        &[("U1", "loadsw")],
+    );
+    let w = analysis::tran(&c, 6e-3, 2e-5).unwrap();
+    assert!(wave_at(&w, "V(out)", 0.9e-3).abs() < 1e-3);
+    assert!(close(wave_at(&w, "V(out)", 3e-3), 5.0 * 10.0 / 10.03, 1e-4), "{}", wave_at(&w, "V(out)", 3e-3));
+    // ramps over t_rise (1 ms, smoothstep): half way at 1.5 ms
+    let mid = wave_at(&w, "V(out)", 1.5e-3);
+    assert!((mid - 2.5).abs() < 0.1, "{mid}");
+    // off at 4 ms: quick output discharge (100 ohm || 10 ohm)
+    assert!(wave_at(&w, "V(out)", 5.5e-3) < 0.05, "{}", wave_at(&w, "V(out)", 5.5e-3));
+    // efuse: R_ILIM 100 k -> 1 A limit into a 0.5 ohm short, trips after t_flt
+    let c = net_var(
+        &[
+            ("V1", "vdc", &["in", "0"], r#"{"v":5}"#),
+            ("VO", "vpulse", &["en", "0"], r#"{"v1":0,"v2":3.3,"delay":1e-4,"rise":1e-6,"width":1,"period":10}"#),
+            ("U1", "loadsw", &["in", "out", "en", "il", "0"], r#"{"t_rise":1e-4}"#),
+            ("RI", "res", &["il", "0"], r#"{"r":1e5}"#),
+            ("RL", "res", &["out", "0"], r#"{"r":0.5}"#),
+        ],
+        &[("U1", "efuse")],
+    );
+    let w = analysis::tran(&c, 3e-3, 1e-5).unwrap();
+    let i = wave_at(&w, "I(RL)", 0.6e-3);
+    assert!(close(i, 1.0, 2e-2), "{i}");
+    assert!(wave_at(&w, "I(RL)", 2.5e-3).abs() < 1e-3, "{}", wave_at(&w, "I(RL)", 2.5e-3));
+    // ideal diode blocks reverse current
+    let op = op_v(
+        &[("V1", "vdc", &["in", "0"], r#"{"v":3}"#), ("V2", "vdc", &["out", "0"], r#"{"v":5}"#), ("U1", "loadsw", &["in", "out", "in", "0"], "{}")],
+        &[("U1", "ideal_diode")],
+    );
+    let k = op.part_ids.iter().position(|p| p == "U1").unwrap();
+    assert!(op.pin_i[k][1].abs() < 1e-6, "{}", op.pin_i[k][1]);
+}
+
+#[test]
+fn ws2812_decodes_and_forwards() {
+    // GRB 0x10, 0xff, 0x00 then 24 more bits for the next LED, then reset
+    let bits: Vec<u8> = {
+        let w: u32 = 0x10ff00;
+        let mut v: Vec<u8> = (0..24).rev().map(|k| ((w >> k) & 1) as u8).collect();
+        v.extend((0..24).map(|k| (k % 2) as u8));
+        v
+    };
+    let mut pts = vec!["[0,0]".to_string()];
+    let mut t = 1e-6;
+    for b in &bits {
+        let th = if *b == 1 { 0.8e-6 } else { 0.4e-6 };
+        pts.push(format!("[{t},0]"));
+        pts.push(format!("[{},5]", t + 10e-9));
+        pts.push(format!("[{},5]", t + th));
+        pts.push(format!("[{},0]", t + th + 10e-9));
+        t += 1.25e-6;
+    }
+    let src = format!(r#"{{"points":[{}]}}"#, pts.join(","));
+    let c = net_var(
+        &[("V5", "vdc", &["v5", "0"], r#"{"v":5}"#), ("VD", "vpwl", &["din", "0"], &src), ("U1", "ws2812", &["v5", "dout", "0", "din"], "{}"), ("RL", "res", &["dout", "0"], r#"{"r":1e5}"#)],
+        &[("U1", "ws2812b")],
+    );
+    let mut l = Live::new(&c).unwrap();
+    l.set_dt(5e-8);
+    l.advance(t + 60e-6, 1e9);
+    let k = l.circuit().part_index("U1").unwrap();
+    let f = l.frame();
+    let get = |n: &str| f.extra[k][f.extra_names[k].iter().position(|x| x == n).unwrap()];
+    assert_eq!((get("r"), get("g"), get("b")), (255.0, 16.0, 0.0));
+    // supply current: idd + (255 + 16) * 12 mA / 255
+    let ivdd = f.pin_i[k][0];
+    assert!(close(ivdd, 1e-3 + 271.0 * 12e-3 / 255.0, 1e-3), "{ivdd}");
+    // the second 24 bits came out on DOUT
+    let c2 = c.clone();
+    let w = analysis::tran(&c2, t, 5e-8).unwrap();
+    let ups = rising_crossings(&w, "V(dout)", 2.5);
+    assert_eq!(ups.len(), 24, "{}", ups.len());
+    assert!(ups[0] > 1e-6 + 24.0 * 1.25e-6);
+}
