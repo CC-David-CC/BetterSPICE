@@ -1,0 +1,44 @@
+{
+  "bsc": 1,
+  "name": "LED colours: forward voltage and current",
+  "category": "Diode circuits",
+  "description": "Red, green and blue LEDs from the same 5 V rail with 220 Ω resistors. Higher-energy colours drop more voltage (roughly 1.9, 2.3 and 3.0 V), so the blue one gets the least current for the same resistor.",
+  "sim": {"dt":0.0001,"speed":0.001,"vRange":5,"simulate":{"stop":0.005,"maxStep":0.0002}},
+  "parts": [
+    {"id":"V1","type":"vdc","pins":[[8,6],[8,10]],"p":{"v":5}},
+    {"id":"GND1","type":"gnd","pins":[[8,10]]},
+    {"id":"RR","type":"res","pins":[[18,2],[22,2]],"p":{"r":220}},
+    {"id":"LEDR","type":"led","pins":[[20,16],[20,20]],"p":{"color":"red"}},
+    {"id":"GND2","type":"gnd","pins":[[20,20]]},
+    {"id":"RG","type":"res","pins":[[34,2],[38,2]],"p":{"r":220}},
+    {"id":"LEDG","type":"led","pins":[[36,16],[36,20]],"p":{"color":"green"}},
+    {"id":"GND3","type":"gnd","pins":[[36,20]]},
+    {"id":"RB","type":"res","pins":[[49,2],[53,2]],"p":{"r":220}},
+    {"id":"LEDB","type":"led","pins":[[51,16],[51,20]],"p":{"color":"blue"}},
+    {"id":"GND4","type":"gnd","pins":[[51,20]]}
+  ],
+  "wires": [
+    [8,5,8,6], [17,2,18,2], [22,2,23,2], [20,15,20,16], [33,2,34,2], [38,2,39,2],
+    [36,15,36,16], [48,2,49,2], [53,2,54,2], [51,15,51,16]
+  ],
+  "labels": [
+    {"name":"VCC","at":[8,5]},
+    {"name":"VCC","at":[17,2]},
+    {"name":"Ar","at":[23,2]},
+    {"name":"Ar","at":[20,15]},
+    {"name":"VCC","at":[33,2]},
+    {"name":"Ag","at":[39,2]},
+    {"name":"Ag","at":[36,15]},
+    {"name":"VCC","at":[48,2]},
+    {"name":"Ab","at":[54,2]},
+    {"name":"Ab","at":[51,15]}
+  ],
+  "probes": [
+    {"label":"V red","kind":"v","at":[23,2]},
+    {"label":"V green","kind":"v","at":[39,2]},
+    {"label":"V blue","kind":"v","at":[54,2]},
+    {"label":"I red","kind":"i","part":"LEDR"},
+    {"label":"I green","kind":"i","part":"LEDG"},
+    {"label":"I blue","kind":"i","part":"LEDB"}
+  ]
+}

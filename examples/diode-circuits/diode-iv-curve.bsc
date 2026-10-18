@@ -1,0 +1,28 @@
+{
+  "bsc": 1,
+  "name": "Diode I-V curve (triangle sweep)",
+  "category": "Diode circuits",
+  "description": "A ±1 V, 100 Hz triangle drives a 1N4148 through 10 Ω. The current probe against the diode voltage traces the exponential knee near 0.6 V and the flat reverse region; use the XY view with V(D) on X.",
+  "sim": {"dt":0.000001,"speed":0.002,"vRange":1.2,"simulate":{"stop":0.02,"maxStep":0.000002}},
+  "parts": [
+    {"id":"V1","type":"vfunc","pins":[[8,6],[8,10]],"p":{"wave":"triangle","freq":100,"vpp":2,"levels":"centred"}},
+    {"id":"GND1","type":"gnd","pins":[[8,10]]},
+    {"id":"R1","type":"res","pins":[[20,8],[24,8]],"p":{"r":10}},
+    {"id":"D1","type":"diode","pins":[[36,18],[36,22]],"p":{"is":2.52e-9,"n":1.752,"rs":0.568,"bv":100,"cj0":4e-12}},
+    {"id":"GND2","type":"gnd","pins":[[36,22]]}
+  ],
+  "wires": [
+    [8,5,8,6], [19,8,20,8], [24,8,25,8], [36,17,36,18]
+  ],
+  "labels": [
+    {"name":"IN","at":[8,5]},
+    {"name":"IN","at":[19,8]},
+    {"name":"D","at":[25,8]},
+    {"name":"D","at":[36,17]}
+  ],
+  "probes": [
+    {"label":"V in","kind":"v","at":[8,5]},
+    {"label":"V diode","kind":"v","at":[25,8]},
+    {"label":"I diode","kind":"i","part":"D1"}
+  ]
+}

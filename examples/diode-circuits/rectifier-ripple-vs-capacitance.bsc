@@ -1,0 +1,51 @@
+{
+  "bsc": 1,
+  "name": "Ripple versus reservoir capacitance",
+  "category": "Diode circuits",
+  "description": "Three identical half-wave rectifiers (12 V, 50 Hz, 220 Ω load) with 100 µF, 470 µF and 2200 µF reservoirs. Ripple is ΔV ≈ I/(f·C): about 5 V, 1 V and 0.2 V.",
+  "sim": {"dt":0.0001,"speed":0.012499999999999999,"vRange":14,"simulate":{"stop":0.15,"maxStep":0.0002}},
+  "parts": [
+    {"id":"V1","type":"vsin","pins":[[8,18],[8,22]],"p":{"amp":12,"freq":50}},
+    {"id":"GND1","type":"gnd","pins":[[8,22]]},
+    {"id":"DA","type":"diode","pins":[[20,8],[24,8]],"p":{"is":7e-9,"n":1.98,"rs":0.042,"bv":1000,"cj0":2.6e-11}},
+    {"id":"CA","type":"cap","pins":[[36,12],[36,16]],"p":{"c":0.0001}},
+    {"id":"GND2","type":"gnd","pins":[[36,16]]},
+    {"id":"RA","type":"res","pins":[[50,12],[50,16]],"p":{"r":220}},
+    {"id":"GND3","type":"gnd","pins":[[50,16]]},
+    {"id":"DB","type":"diode","pins":[[20,26],[24,26]],"p":{"is":7e-9,"n":1.98,"rs":0.042,"bv":1000,"cj0":2.6e-11}},
+    {"id":"CB","type":"cap","pins":[[36,30],[36,34]],"p":{"c":0.00047}},
+    {"id":"GND4","type":"gnd","pins":[[36,34]]},
+    {"id":"RB","type":"res","pins":[[50,30],[50,34]],"p":{"r":220}},
+    {"id":"GND5","type":"gnd","pins":[[50,34]]},
+    {"id":"DC","type":"diode","pins":[[20,44],[24,44]],"p":{"is":7e-9,"n":1.98,"rs":0.042,"bv":1000,"cj0":2.6e-11}},
+    {"id":"CC","type":"cap","pins":[[36,48],[36,52]],"p":{"c":0.0022}},
+    {"id":"GND6","type":"gnd","pins":[[36,52]]},
+    {"id":"RC","type":"res","pins":[[50,48],[50,52]],"p":{"r":220}},
+    {"id":"GND7","type":"gnd","pins":[[50,52]]}
+  ],
+  "wires": [
+    [8,17,8,18], [19,8,20,8], [24,8,25,8], [36,11,36,12], [50,11,50,12], [19,26,20,26],
+    [24,26,25,26], [36,29,36,30], [50,29,50,30], [19,44,20,44], [24,44,25,44], [36,47,36,48],
+    [50,47,50,48]
+  ],
+  "labels": [
+    {"name":"IN","at":[8,17]},
+    {"name":"IN","at":[19,8]},
+    {"name":"OA","at":[25,8]},
+    {"name":"OA","at":[36,11]},
+    {"name":"OA","at":[50,11]},
+    {"name":"IN","at":[19,26]},
+    {"name":"OB","at":[25,26]},
+    {"name":"OB","at":[36,29]},
+    {"name":"OB","at":[50,29]},
+    {"name":"IN","at":[19,44]},
+    {"name":"OC","at":[25,44]},
+    {"name":"OC","at":[36,47]},
+    {"name":"OC","at":[50,47]}
+  ],
+  "probes": [
+    {"label":"V 100µF","kind":"v","at":[25,8]},
+    {"label":"V 470µF","kind":"v","at":[25,26]},
+    {"label":"V 2.2mF","kind":"v","at":[25,44]}
+  ]
+}

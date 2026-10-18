@@ -1,0 +1,35 @@
+{
+  "bsc": 1,
+  "name": "Back-to-back diode input limiter",
+  "category": "Diode circuits",
+  "description": "Two antiparallel 1N4148 diodes across a follower input clamp the node at about ±0.65 V however large the source is. R1 limits the diode current to about 10 mA at 10 V. This is the standard protection for op-amp and ADC inputs.",
+  "sim": {"dt":0.000002,"speed":0.0003333333333333333,"vRange":12,"simulate":{"stop":0.004,"maxStep":0.000004}},
+  "parts": [
+    {"id":"V1","type":"vsin","pins":[[8,6],[8,10]],"p":{"amp":10,"freq":1000}},
+    {"id":"GND1","type":"gnd","pins":[[8,10]]},
+    {"id":"R1","type":"res","pins":[[20,8],[24,8]],"p":{"r":1000}},
+    {"id":"D1","type":"diode","pins":[[36,8],[36,12]],"p":{"is":2.52e-9,"n":1.752,"rs":0.568,"bv":100,"cj0":4e-12}},
+    {"id":"GND2","type":"gnd","pins":[[36,12]]},
+    {"id":"D2","type":"diode","pins":[[36,-8],[36,-4]],"p":{"is":2.52e-9,"n":1.752,"rs":0.568,"bv":100,"cj0":4e-12}},
+    {"id":"GND3","type":"gnd","pins":[[36,-8]]},
+    {"id":"U1","type":"opamp","variant":"3pin","pins":[[55,9],[55,7],[61,8]],"p":{"gain":1000000,"gbw":10000000,"slew":10000000,"rail":0,"rout":10}}
+  ],
+  "wires": [
+    [8,5,8,6], [19,8,20,8], [24,8,25,8], [36,7,36,8], [36,-4,36,-3], [54,9,55,9],
+    [54,7,55,7], [61,8,62,8]
+  ],
+  "labels": [
+    {"name":"IN","at":[8,5]},
+    {"name":"IN","at":[19,8]},
+    {"name":"X","at":[25,8]},
+    {"name":"X","at":[36,7]},
+    {"name":"X","at":[36,-3]},
+    {"name":"X","at":[54,9]},
+    {"name":"OUT","at":[54,7]},
+    {"name":"OUT","at":[62,8]}
+  ],
+  "probes": [
+    {"label":"V in","kind":"v","at":[8,5]},
+    {"label":"V limited","kind":"v","at":[25,8]}
+  ]
+}

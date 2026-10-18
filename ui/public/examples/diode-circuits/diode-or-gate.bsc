@@ -1,0 +1,35 @@
+{
+  "bsc": 1,
+  "name": "Diode OR gate",
+  "category": "Diode circuits",
+  "description": "Two diodes into a pull-down resistor: the output is the higher of the two 0/5 V inputs minus one diode drop (about 4.4 V). Inputs run at 1 kHz and 2 kHz so all four input combinations appear.",
+  "sim": {"dt":0.000002,"speed":0.0003333333333333333,"vRange":6,"simulate":{"stop":0.004,"maxStep":0.000004}},
+  "parts": [
+    {"id":"VA","type":"vsquare","pins":[[8,6],[8,10]],"p":{"vlo":0,"vhi":5,"freq":1000}},
+    {"id":"GND1","type":"gnd","pins":[[8,10]]},
+    {"id":"VB","type":"vsquare","pins":[[8,20],[8,24]],"p":{"vlo":0,"vhi":5,"freq":2000}},
+    {"id":"GND2","type":"gnd","pins":[[8,24]]},
+    {"id":"D1","type":"diode","pins":[[20,2],[24,2]],"p":{"is":2.52e-9,"n":1.752,"rs":0.568,"bv":100,"cj0":4e-12}},
+    {"id":"D2","type":"diode","pins":[[20,28],[24,28]],"p":{"is":2.52e-9,"n":1.752,"rs":0.568,"bv":100,"cj0":4e-12}},
+    {"id":"RL","type":"res","pins":[[36,13],[36,17]],"p":{"r":10000}},
+    {"id":"GND3","type":"gnd","pins":[[36,17]]}
+  ],
+  "wires": [
+    [8,5,8,6], [8,19,8,20], [19,2,20,2], [24,2,25,2], [19,28,20,28], [24,28,25,28],
+    [36,12,36,13]
+  ],
+  "labels": [
+    {"name":"A","at":[8,5]},
+    {"name":"B","at":[8,19]},
+    {"name":"A","at":[19,2]},
+    {"name":"Y","at":[25,2]},
+    {"name":"B","at":[19,28]},
+    {"name":"Y","at":[25,28]},
+    {"name":"Y","at":[36,12]}
+  ],
+  "probes": [
+    {"label":"A","kind":"v","at":[8,5]},
+    {"label":"B","kind":"v","at":[8,19]},
+    {"label":"Y","kind":"v","at":[25,2]}
+  ]
+}

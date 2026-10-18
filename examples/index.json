@@ -344,6 +344,166 @@
     "file": "diode-circuits/cockcroft-walton-x4.bsc"
   },
   {
+    "category": "Diode circuits",
+    "family": "diodes",
+    "slug": "half-wave-rectifier-filtered",
+    "name": "Half-wave rectifier with reservoir capacitor",
+    "description": "12 V peak, 50 Hz through D1 into C1 = 470 µF and a 220 Ω load. C1 charges on the peaks and carries the load in between: the output sits near 11 V with a ripple of about 2 V and one charging pulse per cycle.",
+    "file": "diode-circuits/half-wave-rectifier-filtered.bsc"
+  },
+  {
+    "category": "Diode circuits",
+    "family": "diodes",
+    "slug": "bridge-rectifier-filtered",
+    "name": "Bridge rectifier with reservoir capacitor",
+    "description": "Four 1N4007 diodes turn the 17 V peak, 50 Hz source into two charging pulses per cycle. C1 = 1000 µF and a 330 Ω load: about 15 V DC with half the ripple of a half-wave circuit. The source floats; D3 and D4 tie the negative rail to ground.",
+    "file": "diode-circuits/bridge-rectifier-filtered.bsc"
+  },
+  {
+    "category": "Diode circuits",
+    "family": "diodes",
+    "slug": "rectifier-ripple-vs-capacitance",
+    "name": "Ripple versus reservoir capacitance",
+    "description": "Three identical half-wave rectifiers (12 V, 50 Hz, 220 Ω load) with 100 µF, 470 µF and 2200 µF reservoirs. Ripple is ΔV ≈ I/(f·C): about 5 V, 1 V and 0.2 V.",
+    "file": "diode-circuits/rectifier-ripple-vs-capacitance.bsc"
+  },
+  {
+    "category": "Diode circuits",
+    "family": "diodes",
+    "slug": "center-tap-dual-rail-supply",
+    "name": "Center-tap transformer, dual-rail supply",
+    "description": "A center-tapped transformer with two diodes per rail gives a positive and a negative rail (about ±15.5 V) around the grounded tap, each filtered by 1000 µF into a 470 Ω load. The two secondary halves conduct alternately for each polarity.",
+    "file": "diode-circuits/center-tap-dual-rail-supply.bsc"
+  },
+  {
+    "category": "Diode circuits",
+    "family": "diodes",
+    "slug": "cockcroft-walton-x6",
+    "name": "Cockcroft-Walton multiplier, six stages",
+    "description": "Six diodes and six capacitors in the classic ladder: at no load the output approaches 6 × 5 V = 30 V, minus the diode drops, taking about 25 cycles to climb. Each extra stage adds 2 Vpeak but also adds output resistance and ripple.",
+    "file": "diode-circuits/cockcroft-walton-x6.bsc"
+  },
+  {
+    "category": "Diode circuits",
+    "family": "diodes",
+    "slug": "diode-biased-clipper",
+    "name": "Biased diode clipper (+3 V / -2 V)",
+    "description": "D1 conducts above 3.7 V (bias battery plus a diode drop) and D2 below −2.7 V, so a 10 V-peak sine is flattened asymmetrically at the two levels. Change the bias sources to move the clip points.",
+    "file": "diode-circuits/diode-biased-clipper.bsc"
+  },
+  {
+    "category": "Diode circuits",
+    "family": "diodes",
+    "slug": "zener-double-clipper",
+    "name": "Zener clipper, 5.1 V both ways",
+    "description": "Two back-to-back 5.1 V Zeners across the output: one conducts as a Zener and the other as an ordinary diode, so the signal is limited at about ±6 V. A 12 V-peak 1 kHz sine becomes a trapezoid.",
+    "file": "diode-circuits/zener-double-clipper.bsc"
+  },
+  {
+    "category": "Diode circuits",
+    "family": "diodes",
+    "slug": "diode-limiter-opamp-input",
+    "name": "Back-to-back diode input limiter",
+    "description": "Two antiparallel 1N4148 diodes across a follower input clamp the node at about ±0.65 V however large the source is. R1 limits the diode current to about 10 mA at 10 V. This is the standard protection for op-amp and ADC inputs.",
+    "file": "diode-circuits/diode-limiter-opamp-input.bsc"
+  },
+  {
+    "category": "Diode circuits",
+    "family": "diodes",
+    "slug": "peak-detector-diode",
+    "name": "Diode peak detector",
+    "description": "A 10 kHz carrier of 2 V amplitude rides on a 500 Hz, 2 V sine so its envelope swings 0-4 V. D1 charges C1 = 100 nF to each new peak; R1 = 100 kΩ lets it droop slowly (τ = 10 ms), so the output tracks the highest peak, less the 0.5 V diode drop.",
+    "file": "diode-circuits/peak-detector-diode.bsc"
+  },
+  {
+    "category": "Diode circuits",
+    "family": "diodes",
+    "slug": "diode-or-gate",
+    "name": "Diode OR gate",
+    "description": "Two diodes into a pull-down resistor: the output is the higher of the two 0/5 V inputs minus one diode drop (about 4.4 V). Inputs run at 1 kHz and 2 kHz so all four input combinations appear.",
+    "file": "diode-circuits/diode-or-gate.bsc"
+  },
+  {
+    "category": "Diode circuits",
+    "family": "diodes",
+    "slug": "diode-and-gate",
+    "name": "Diode AND gate",
+    "description": "R1 pulls the output to 5 V; either input at 0 V pulls it down through its diode to about 0.6 V. Only when both inputs are high does the output rise to 5 V. The low level is a diode drop above 0 V, so logic levels degrade stage by stage.",
+    "file": "diode-circuits/diode-and-gate.bsc"
+  },
+  {
+    "category": "Diode circuits",
+    "family": "diodes",
+    "slug": "schottky-vs-silicon-drop",
+    "name": "Schottky versus silicon forward drop",
+    "description": "About 10 mA flows through a 1N4007, a 1N4148 and a Schottky from a 5 V supply through 470 Ω. The Schottky drops about 0.3 V against 0.65-0.75 V for silicon; that is why it is used in low-voltage rectifiers and OR-ing.",
+    "file": "diode-circuits/schottky-vs-silicon-drop.bsc"
+  },
+  {
+    "category": "Diode circuits",
+    "family": "diodes",
+    "slug": "led-colors-forward-voltage",
+    "name": "LED colours: forward voltage and current",
+    "description": "Red, green and blue LEDs from the same 5 V rail with 220 Ω resistors. Higher-energy colours drop more voltage (roughly 1.9, 2.3 and 3.0 V), so the blue one gets the least current for the same resistor.",
+    "file": "diode-circuits/led-colors-forward-voltage.bsc"
+  },
+  {
+    "category": "Diode circuits",
+    "family": "diodes",
+    "slug": "diode-iv-curve",
+    "name": "Diode I-V curve (triangle sweep)",
+    "description": "A ±1 V, 100 Hz triangle drives a 1N4148 through 10 Ω. The current probe against the diode voltage traces the exponential knee near 0.6 V and the flat reverse region; use the XY view with V(D) on X.",
+    "file": "diode-circuits/diode-iv-curve.bsc"
+  },
+  {
+    "category": "Diode circuits",
+    "family": "diodes",
+    "slug": "zener-iv-curve",
+    "name": "Zener I-V curve (triangle sweep)",
+    "description": "A ±10 V, 100 Hz triangle through 100 Ω drives a 5.1 V Zener: forward knee at +0.7 V, reverse breakdown at −5.1 V. The current probe shows almost no current between the knees, then rapid growth at each.",
+    "file": "diode-circuits/zener-iv-curve.bsc"
+  },
+  {
+    "category": "Diode circuits",
+    "family": "diodes",
+    "slug": "zener-regulator-load-step",
+    "name": "Zener regulator with load step",
+    "description": "A 12 V supply through 330 Ω feeds a 5.1 V Zener; a switch adds a second load (2 kΩ to 500 Ω total) every 5 ms. The output sags slightly (Zener impedance) but holds, since the Zener current drops to make up for the extra load current.",
+    "file": "diode-circuits/zener-regulator-load-step.bsc"
+  },
+  {
+    "category": "Diode circuits",
+    "family": "diodes",
+    "slug": "dc-restorer-biased",
+    "name": "Clamper (DC restorer) with positive bias",
+    "description": "C1 and D1 shift a ±3 V square wave so its negative peaks sit at +2 V plus a diode drop: the bias source B1 sets the clamped level instead of ground. The full 6 V swing rides between about +1.4 V and +7.4 V.",
+    "file": "diode-circuits/dc-restorer-biased.bsc"
+  },
+  {
+    "category": "Diode circuits",
+    "family": "diodes",
+    "slug": "diode-reverse-recovery",
+    "name": "Diode reverse recovery",
+    "description": "A ±5 V square wave switches a rectifier diode with transit time tt = 200 ns from forward conduction to reverse bias. The stored charge makes the current reverse for about tt before it turns off; the Schottky shows only a small junction-capacitance spike.",
+    "file": "diode-circuits/diode-reverse-recovery.bsc"
+  },
+  {
+    "category": "Diode circuits",
+    "family": "diodes",
+    "slug": "bridge-lc-choke-input-filter",
+    "name": "Full-wave rectifier with LC (choke-input) filter",
+    "description": "A full-wave rectified 50 Hz source into L1 = 100 mH and C1 = 470 µF. The inductor smooths the current so the diodes conduct for nearly the whole cycle and the output is close to the average (about 0.64 Vpeak) with little ripple, unlike a capacitor-input filter.",
+    "file": "diode-circuits/bridge-lc-choke-input-filter.bsc"
+  },
+  {
+    "category": "Diode circuits",
+    "family": "diodes",
+    "slug": "polarity-guard-bridge",
+    "name": "Polarity-guard diode bridge",
+    "description": "A bridge between the connector and the circuit makes it work either way round. The supply polarity flips every 10 ms; the load always sees the positive voltage, two diode drops below the input.",
+    "file": "diode-circuits/polarity-guard-bridge.bsc"
+  },
+  {
     "category": "Charge pumps",
     "family": "power",
     "slug": "dickson-4-stage",

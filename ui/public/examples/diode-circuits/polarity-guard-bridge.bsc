@@ -1,0 +1,37 @@
+{
+  "bsc": 1,
+  "name": "Polarity-guard diode bridge",
+  "category": "Diode circuits",
+  "description": "A bridge between the connector and the circuit makes it work either way round. The supply polarity flips every 10 ms; the load always sees the positive voltage, two diode drops below the input.",
+  "sim": {"dt":0.000005,"speed":0.0033333333333333335,"vRange":14,"simulate":{"stop":0.04,"maxStep":0.00001}},
+  "parts": [
+    {"id":"V1","type":"vsquare","pins":[[8,6],[8,10]],"p":{"vlo":-9,"vhi":9,"freq":50}},
+    {"id":"D1","type":"diode","pins":[[20,0],[24,0]],"p":{"is":7e-9,"n":1.98,"rs":0.042,"bv":1000,"cj0":2.6e-11}},
+    {"id":"D2","type":"diode","pins":[[34,0],[38,0]],"p":{"is":7e-9,"n":1.98,"rs":0.042,"bv":1000,"cj0":2.6e-11}},
+    {"id":"D3","type":"diode","pins":[[20,16],[24,16]],"p":{"is":7e-9,"n":1.98,"rs":0.042,"bv":1000,"cj0":2.6e-11}},
+    {"id":"GND1","type":"gnd","pins":[[20,16]]},
+    {"id":"D4","type":"diode","pins":[[34,16],[38,16]],"p":{"is":7e-9,"n":1.98,"rs":0.042,"bv":1000,"cj0":2.6e-11}},
+    {"id":"GND2","type":"gnd","pins":[[34,16]]},
+    {"id":"RL","type":"res","pins":[[50,6],[50,10]],"p":{"r":470}},
+    {"id":"GND3","type":"gnd","pins":[[50,10]]}
+  ],
+  "wires": [
+    [8,5,8,6], [8,10,8,11], [19,0,20,0], [24,0,25,0], [33,0,34,0], [38,0,39,0],
+    [24,16,25,16], [38,16,39,16], [50,5,50,6]
+  ],
+  "labels": [
+    {"name":"AC1","at":[8,5]},
+    {"name":"AC2","at":[8,11]},
+    {"name":"AC1","at":[19,0]},
+    {"name":"P","at":[25,0]},
+    {"name":"AC2","at":[33,0]},
+    {"name":"P","at":[39,0]},
+    {"name":"AC1","at":[25,16]},
+    {"name":"AC2","at":[39,16]},
+    {"name":"P","at":[50,5]}
+  ],
+  "probes": [
+    {"label":"V in","kind":"v","at":[8,5]},
+    {"label":"V load","kind":"v","at":[25,0]}
+  ]
+}

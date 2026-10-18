@@ -1,0 +1,37 @@
+{
+  "bsc": 1,
+  "name": "Diode reverse recovery",
+  "category": "Diode circuits",
+  "description": "A ±5 V square wave switches a rectifier diode with transit time tt = 200 ns from forward conduction to reverse bias. The stored charge makes the current reverse for about tt before it turns off; the Schottky shows only a small junction-capacitance spike.",
+  "sim": {"dt":2e-9,"speed":0.000001,"vRange":12,"simulate":{"stop":0.000004,"maxStep":4e-9}},
+  "parts": [
+    {"id":"V1","type":"vpulse","pins":[[8,6],[8,10]],"p":{"v1":-5,"v2":5,"width":0.000001,"period":0.000002,"rise":1e-9,"fall":1e-9}},
+    {"id":"GND1","type":"gnd","pins":[[8,10]]},
+    {"id":"R1","type":"res","pins":[[18,8],[22,8]],"p":{"r":500}},
+    {"id":"D1","type":"diode","variant":"rectifier","pins":[[32,18],[32,22]],"p":{"is":7e-9,"n":1.98,"rs":0.042,"bv":1000,"cj0":2.6e-11,"tt":2e-7}},
+    {"id":"GND2","type":"gnd","pins":[[32,22]]},
+    {"id":"R2","type":"res","pins":[[18,32],[22,32]],"p":{"r":500}},
+    {"id":"D2","type":"diode","variant":"schottky","pins":[[32,42],[32,46]],"p":{"is":2e-7,"n":1.05,"rs":0.03,"bv":40,"cj0":1e-10,"tt":0}},
+    {"id":"GND3","type":"gnd","pins":[[32,46]]}
+  ],
+  "wires": [
+    [8,5,8,6], [17,8,18,8], [22,8,23,8], [32,17,32,18], [17,32,18,32], [22,32,23,32],
+    [32,41,32,42]
+  ],
+  "labels": [
+    {"name":"IN","at":[8,5]},
+    {"name":"IN","at":[17,8]},
+    {"name":"A","at":[23,8]},
+    {"name":"A","at":[32,17]},
+    {"name":"IN","at":[17,32]},
+    {"name":"B","at":[23,32]},
+    {"name":"B","at":[32,41]}
+  ],
+  "probes": [
+    {"label":"V in","kind":"v","at":[8,5]},
+    {"label":"V rectifier","kind":"v","at":[23,8]},
+    {"label":"V schottky","kind":"v","at":[23,32]},
+    {"label":"I rect","kind":"i","part":"D1"},
+    {"label":"I schottky","kind":"i","part":"D2"}
+  ]
+}
