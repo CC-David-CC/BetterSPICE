@@ -941,10 +941,10 @@ fn refine_static(c: &Circuit, a: &AnalysisSpec, reltol: f64, sig: &[String], ar:
 fn refine_tran(c: &Circuit, stop: f64, max_step: f64, reltol: f64, ar: &mut AnalysisResult) {
     let fine_step = max_step / 20.0;
     let fine_rel = (reltol / 100.0).max(1e-12);
-    if stop / fine_step > 4e6 {
+    if stop / fine_step > 1e6 {
         for sg in ar.signals.iter_mut().filter(|s| !s.pass) {
             sg.diagnosis = format!(
-                "no fine-reference diagnosis: a 20x finer run would need {:.1e} points (limit 4e6); rerun this circuit with a shorter stop time to diagnose",
+                "no fine-reference diagnosis: a 20x finer run would need {:.1e} points (limit 1e6); rerun this circuit with a shorter stop time to diagnose",
                 stop / fine_step
             );
         }
