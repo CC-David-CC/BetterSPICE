@@ -11,3 +11,4 @@ export type { Op } from './docops';
 export { openFile, saveFile, saveFileAs, isDesktop } from './file';
 export { reloadDoc } from '../state/circuit';
 export { EDITOR_KEYS, type EditorKey } from './keys';
+export { exportSvg, exportPng, exportPngDataUrl, type ExportOptions } from './export';
