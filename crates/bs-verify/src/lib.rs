@@ -564,7 +564,7 @@ fn run_analysis(c: &Circuit, a: &AnalysisSpec, reltol: f64, ng_reltol: f64, defa
                     let letter = if p.kind.starts_with('i') { 'I' } else { 'V' };
                     format!(".dc {} {:e} {:e} {:e}", spice_elem(source, letter), start, stop, step)
                 }
-                _ => format!(".tran {:e} {:e} 0 {:e}", max_step, stop, max_step),
+                _ => format!(".tran {:e} {:e} 0 {:e}{}", max_step, stop, max_step, uic(c)),
             };
             let deck = bs_engine::export::to_spice_deck(c, &[&opt_line, &card]);
             let t1 = Instant::now();
@@ -618,12 +618,12 @@ fn run_analysis(c: &Circuit, a: &AnalysisSpec, reltol: f64, ng_reltol: f64, defa
                     tol = (TRAN_FRAC * st.range).max(abs_floor.max(OP_REL * st.max_ref));
                     pass = st.max_abs <= tol;
                     detail = format!(
-                        "max |err| {} at t = {} (ours {}, ngspice {}), {:.4} % of range {}; tolerance 0.1 % of range = {}",
+                        "max |err| {} at t = {} (ours {}, ngspice {}), {:.4} % of range {} (flat signals: of the op-tolerance floor / 0.1 %); tolerance {}",
                         fmt(st.max_abs, unit),
                         bs_engine::diag::eng(st.at, "s"),
                         fmt(st.ours_at, unit),
                         fmt(st.ref_at, unit),
-                        100.0 * st.max_abs / st.range.max(f64::MIN_POSITIVE),
+                        100.0 * st.max_abs * TRAN_FRAC / tol,
                         fmt(st.range, unit),
                         fmt(tol, unit)
                     );
@@ -859,7 +859,7 @@ fn refine_static(c: &Circuit, a: &AnalysisSpec, reltol: f64, sig: &[String], ar:
 fn refine_tran(c: &Circuit, stop: f64, max_step: f64, reltol: f64, ar: &mut AnalysisResult) {
     let fine_step = max_step / 20.0;
     let fine_rel = (reltol / 100.0).max(1e-12);
-    let deck = |ms: f64, rt: f64| bs_engine::export::to_spice_deck(c, &[&options_line(rt), &format!(".tran {:e} {:e} 0 {:e}", ms, stop, ms)]);
+    let deck = |ms: f64, rt: f64| bs_engine::export::to_spice_deck(c, &[&options_line(rt), &format!(".tran {:e} {:e} 0 {:e}{}", ms, stop, ms, uic(c))]);
     let (Ok(fine), Ok(ng), Ok(ours)) = (
         bs_ngspice::run_ngspice(&deck(fine_step, fine_rel), None),
         bs_ngspice::run_ngspice(&deck(max_step, reltol), None),
@@ -923,6 +923,16 @@ fn refine_tran(c: &Circuit, stop: f64, max_step: f64, reltol: f64, ar: &mut Anal
             " -> both are similarly far from the reference"
         });
         sg.diagnosis = d;
+    }
+}
+
+/// ` uic` when a capacitor or inductor has an initial condition: without it ngspice ignores `IC=`.
+/// (bs-engine's own `ic` semantics are reported in verification/FINDINGS.md, F9.)
+fn uic(c: &Circuit) -> &'static str {
+    if c.parts.iter().any(|p| matches!(p.kind.as_str(), "cap" | "ind") && p.has("ic")) {
+        " uic"
+    } else {
+        ""
     }
 }
 
