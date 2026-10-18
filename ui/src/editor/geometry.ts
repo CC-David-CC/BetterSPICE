@@ -1,0 +1,255 @@
+// Document geometry for rendering and hit testing: per-part transforms, body boxes, current-dot paths,
+// collision-free label placement (id + value never overlap symbols or each other).
+import type { BscDoc, BscPart, Pt } from '../engine/types';
+import { engv } from '../engine/format';
+import { CATALOG, REG_KINDS, symbolDef, symbolBBox, xform, type SymDef, type SymState } from './symbols/index';
+import { partOrient, labelId } from './docops';
+
+export const G = 20;
+export type Rect = [number, number, number, number];
+export type Mat = [number, number, number, number, number, number];
+
+export interface DotPath {
+  pin: number;
+  /** flat world px polyline */
+  pts: number[];
+  len: number;
+  /** distance range along the path without dots */
+  skip: [number, number] | null;
+  pos: number;
+}
+
+export interface PartGeom {
+  idx: number;
+  part: BscPart;
+  def: SymDef;
+  s: SymState;
+  m: Mat;
+  /** body box, world px */
+  box: Rect;
+  /** body + pins, world px */
+  hit: Rect;
+  twoPin: boolean;
+  dots: DotPath[];
+  value: string;
+  /** fallback drawing (pins match no orientation of the symbol) */
+  fallback: boolean;
+}
+
+export interface LabelBox { owner: string; x: number; y: number; w: number; h: number; id: string; value: string; align: 'left' | 'center' | 'right' }
+export interface NetLabelBox { id: string; name: string; at: Pt; x: number; y: number; w: number; h: number }
+
+export interface Geometry {
+  parts: PartGeom[];
+  byId: Map<string, PartGeom>;
+  labels: Map<string, LabelBox>;
+  netLabels: NetLabelBox[];
+  bounds: Rect | null;
+}
+
+export type Measure = (text: string, weight: number, size: number) => number;
+
+/* ------------------------------------------------------------ value text */
+function kindName(k?: string) { return REG_KINDS.find(r => r.id === k)?.name.replace(' module', '') || (k || 'REG').toUpperCase(); }
+export function valueText(part: BscPart): string {
+  const p = part.p || {};
+  if (typeof p.model === 'string' && p.model) return p.model;
+  switch (part.type) {
+    case 'res': return engv(p.r ?? 1000, 'Ω');
+    case 'cap': return engv(p.c ?? 1e-6, 'F');
+    case 'ind': return engv(p.l ?? 1e-3, 'H');
+    case 'pot': return engv(p.r ?? 1e4, 'Ω') + ' · ' + Math.round((p.pos ?? 0.5) * 100) + '%';
+    case 'xfmr': return '1:' + (p.ratio ?? 1);
+    case 'vdc': return engv(p.v ?? 5, 'V');
+    case 'battery': return engv(p.v ?? 3.7, 'V');
+    case 'vsin': return engv(p.amp ?? 5, 'V') + ' · ' + engv(p.freq ?? 50, 'Hz');
+    case 'vpulse': return engv(p.v1 ?? 0, 'V') + '–' + engv(p.v2 ?? 5, 'V') + ' · ' + engv(1 / (p.period ?? 1e-5), 'Hz');
+    case 'vpwl': return 'PWL';
+    case 'idc': return engv(p.i ?? 1e-3, 'A');
+    case 'isin': return engv(p.amp ?? 1e-3, 'A') + ' · ' + engv(p.freq ?? 50, 'Hz');
+    case 'vcvs': return '×' + (p.gain ?? 1);
+    case 'vccs': return engv(p.gm ?? 1e-3, 'S');
+    case 'switch': return p.closed === 0 || p.closed === false ? 'Open' : 'Closed';
+    case 'fuse': return engv(p.itrip ?? 1, 'A');
+    case 'diode': return part.variant ? part.variant[0].toUpperCase() + part.variant.slice(1) : 'Diode';
+    case 'led': { const c = String(p.color || 'red'); return c[0].toUpperCase() + c.slice(1); }
+    case 'nmos': case 'pmos': return 'Vth ' + engv(p.vto ?? (part.type === 'nmos' ? 2 : -2), 'V');
+    case 'reg': return kindName(part.variant || p.kind) + ' ' + engv(p.vset ?? 5, 'V');
+    case 'vref': return engv(p.v ?? 2.5, 'V');
+    case 'opamp': return engv(p.gbw ?? 1e6, 'Hz');
+    case 'pwmgen': return engv(p.freq ?? 1e5, 'Hz');
+    case 'ctrl': return 'fs ' + engv(p.fs ?? 1e5, 'Hz');
+    case 'gnd': return '';
+    default: return '';
+  }
+}
+
+/* ------------------------------------------------------------ transforms */
+const apply = (m: Mat, x: number, y: number): Pt => [m[0] * x + m[2] * y + m[4], m[1] * x + m[3] * y + m[5]];
+function rectOf(m: Mat, r: Rect): Rect {
+  const c = [apply(m, r[0], r[1]), apply(m, r[2], r[1]), apply(m, r[0], r[3]), apply(m, r[2], r[3])];
+  return [Math.min(...c.map(p => p[0])), Math.min(...c.map(p => p[1])), Math.max(...c.map(p => p[0])), Math.max(...c.map(p => p[1]))];
+}
+
+export function partGeom(part: BscPart, idx: number): PartGeom {
+  const info = CATALOG[part.type];
+  const def = symbolDef(part.type);
+  const p = { ...(info?.params || {}), ...(part.p || {}) };
+  let s: SymState, m: Mat, fallback = false;
+  const twoPin = !!info?.twoPin && part.pins.length === 2;
+  if (twoPin) {
+    const [a, b] = part.pins;
+    const ax = a[0] * G, ay = a[1] * G, bx = b[0] * G, by = b[1] * G;
+    const len = Math.hypot(bx - ax, by - ay) || 1;
+    const c = (bx - ax) / len, sn = (by - ay) / len;
+    m = [c, sn, -sn, c, (ax + bx) / 2, (ay + by) / 2];
+    s = { type: part.type, variant: part.variant, p, len, pins: [[-len / 2, 0], [len / 2, 0]] };
+  } else {
+    const fit = partOrient(part);
+    if (fit && info) {
+      const ex = xform(fit.o, [1, 0]), ey = xform(fit.o, [0, 1]);
+      m = [ex[0], ex[1], ey[0], ey[1], fit.off[0] * G, fit.off[1] * G];
+      const local = info.pins(part.variant, p).map(q => [q[0] * G, q[1] * G] as Pt);
+      s = { type: part.type, variant: part.variant, p, len: 0, pins: local };
+    } else {
+      fallback = true;
+      m = [1, 0, 0, 1, 0, 0];
+      s = { type: part.type, variant: part.variant, p, len: 0, pins: part.pins.map(q => [q[0] * G, q[1] * G] as Pt) };
+    }
+  }
+  const useDef = fallback ? symbolDefFallback() : def;
+  const box = rectOf(m, symbolBBox(useDef, s));
+  const hit: Rect = [box[0], box[1], box[2], box[3]];
+  for (const q of part.pins) { hit[0] = Math.min(hit[0], q[0] * G); hit[1] = Math.min(hit[1], q[1] * G); hit[2] = Math.max(hit[2], q[0] * G); hit[3] = Math.max(hit[3], q[1] * G); }
+  // dot paths (world px)
+  const dots: DotPath[] = [];
+  if (twoPin) {
+    const sk = useDef.dotSkip ? useDef.dotSkip(s) : null;
+    if (sk !== 'all') {
+      const a = apply(m, -s.len / 2, 0), b = apply(m, s.len / 2, 0);
+      dots.push({ pin: 0, pts: [a[0], a[1], b[0], b[1]], len: s.len, skip: sk ? [sk[0] + s.len / 2, sk[1] + s.len / 2] : null, pos: 0 });
+    }
+  } else if (useDef.leads && part.type !== 'gnd') {
+    for (const l of useDef.leads(s)) {
+      if (!l.pts[0]) continue;
+      const pts: number[] = [];
+      let len = 0;
+      l.pts.forEach((q, k) => {
+        const w = apply(m, q[0], q[1]);
+        if (k) len += Math.hypot(w[0] - pts[pts.length - 2], w[1] - pts[pts.length - 1]);
+        pts.push(w[0], w[1]);
+      });
+      if (len > 1) dots.push({ pin: l.pin, pts, len, skip: null, pos: 0 });
+    }
+  }
+  return { idx, part, def: useDef, s, m, box, hit, twoPin, dots, value: valueText(part), fallback };
+}
+
+let fb: SymDef | null = null;
+function symbolDefFallback(): SymDef { return fb || (fb = symbolDef('__unknown__')); }
+
+/* ------------------------------------------------------------ spatial hash */
+class Hash {
+  cell = 40;
+  m = new Map<number, Rect[]>();
+  key(i: number, j: number) { return i * 100003 + j; }
+  add(r: Rect) {
+    const c = this.cell;
+    for (let i = Math.floor(r[0] / c); i <= Math.floor(r[2] / c); i++)
+      for (let j = Math.floor(r[1] / c); j <= Math.floor(r[3] / c); j++) {
+        const k = this.key(i, j); let l = this.m.get(k); if (!l) this.m.set(k, l = []); l.push(r);
+      }
+  }
+  count(r: Rect, stopAt = Infinity): number {
+    const c = this.cell, seen = new Set<Rect>();
+    let n = 0;
+    for (let i = Math.floor(r[0] / c); i <= Math.floor(r[2] / c); i++)
+      for (let j = Math.floor(r[1] / c); j <= Math.floor(r[3] / c); j++) {
+        const l = this.m.get(this.key(i, j));
+        if (!l) continue;
+        for (const o of l) {
+          if (seen.has(o)) continue;
+          seen.add(o);
+          if (o[0] < r[2] && o[2] > r[0] && o[1] < r[3] && o[3] > r[1]) { n++; if (n >= stopAt) return n; }
+        }
+      }
+    return n;
+  }
+}
+
+export const LABEL_LINE = 13;
+
+/** Build geometry and place labels. */
+export function buildGeometry(doc: BscDoc, measure: Measure): Geometry {
+  const parts = doc.parts.map((p, i) => partGeom(p, i));
+  const byId = new Map(parts.map(g => [g.part.id, g]));
+  const hard = new Hash(), soft = new Hash();
+  for (const g of parts) hard.add([g.box[0] - 2, g.box[1] - 2, g.box[2] + 2, g.box[3] + 2]);
+  for (const w of doc.wires) {
+    const x0 = Math.min(w[0], w[2]) * G, x1 = Math.max(w[0], w[2]) * G, y0 = Math.min(w[1], w[3]) * G, y1 = Math.max(w[1], w[3]) * G;
+    soft.add([x0 - 2, y0 - 2, x1 + 2, y1 + 2]);
+  }
+  for (const g of parts) for (const q of g.part.pins) soft.add([q[0] * G - 3, q[1] * G - 3, q[0] * G + 3, q[1] * G + 3]);
+  // net labels first (fixed positions)
+  const netLabels: NetLabelBox[] = doc.labels.map(l => {
+    const w = measure(l.name, 600, 11) + 12;
+    const nb: NetLabelBox = { id: labelId(l), name: l.name, at: l.at, x: l.at[0] * G + 4, y: l.at[1] * G - 9, w: w + 6, h: 18 };
+    hard.add([nb.x, nb.y, nb.x + nb.w, nb.y + nb.h]);
+    return nb;
+  });
+  const labels = new Map<string, LabelBox>();
+  // big parts first: they have fewer good spots
+  const order = parts.filter(g => g.part.type !== 'gnd').sort((a, b) => (b.box[2] - b.box[0]) * (b.box[3] - b.box[1]) - (a.box[2] - a.box[0]) * (a.box[3] - a.box[1]));
+  for (const g of order) {
+    const id = g.part.id, value = g.value;
+    const w = Math.ceil(Math.max(measure(id, 500, 11), value ? measure(value, 600, 11) : 0)) + 2;
+    const h = value ? LABEL_LINE * 2 : LABEL_LINE;
+    const [x0, y0, x1, y1] = g.box;
+    const cx = (x0 + x1) / 2, cy = (y0 + y1) / 2;
+    const vertical = (y1 - y0) > (x1 - x0) * 1.15;
+    type Side = 'r' | 'l' | 't' | 'b';
+    const sides: Side[] = vertical ? ['r', 'l', 't', 'b'] : ['t', 'b', 'r', 'l'];
+    let best = null as { r: Rect; align: LabelBox['align']; cost: number } | null;
+    for (let gi = 0; gi < 4 && !(best && best.cost < 100); gi++) {
+      const gap = 6 + gi * 10;
+      for (let si = 0; si < sides.length; si++) {
+        const side = sides[si];
+        for (const sh of [0, -10, 10, -20, 20, -30, 30, -45, 45]) {
+          let r: Rect, align: LabelBox['align'];
+          if (side === 'r') { r = [x1 + gap, cy - h / 2 + sh, x1 + gap + w, cy + h / 2 + sh]; align = 'left'; }
+          else if (side === 'l') { r = [x0 - gap - w, cy - h / 2 + sh, x0 - gap, cy + h / 2 + sh]; align = 'right'; }
+          else if (side === 't') { r = [cx - w / 2 + sh, y0 - gap - h, cx + w / 2 + sh, y0 - gap]; align = 'center'; }
+          else { r = [cx - w / 2 + sh, y1 + gap, cx + w / 2 + sh, y1 + gap + h]; align = 'center'; }
+          if (hard.count(r, 1)) continue;
+          const cost = si * 3 + Math.abs(sh) * 0.08 + gi * 4 + soft.count(r) * 6;
+          if (!best || cost < best.cost) best = { r, align, cost };
+        }
+      }
+    }
+    if (!best) { // no free spot nearby: put it above, further out, guaranteed clear by stepping up
+      let yy = y0 - 6 - h;
+      let r: Rect = [cx - w / 2, yy, cx + w / 2, yy + h];
+      for (let k = 0; k < 40 && hard.count(r, 1); k++) { yy -= 10; r = [cx - w / 2, yy, cx + w / 2, yy + h]; }
+      best = { r, align: 'center', cost: 999 };
+    }
+    const b = best as { r: Rect; align: LabelBox['align']; cost: number };
+    hard.add(b.r);
+    labels.set(id, { owner: id, x: b.r[0], y: b.r[1], w: b.r[2] - b.r[0], h: b.r[3] - b.r[1], id, value, align: b.align });
+  }
+  // bounds
+  let bounds: Rect | null = null;
+  const grow = (r: Rect) => { bounds = bounds ? [Math.min(bounds[0], r[0]), Math.min(bounds[1], r[1]), Math.max(bounds[2], r[2]), Math.max(bounds[3], r[3])] : [...r] as Rect; };
+  for (const g of parts) grow(g.hit);
+  for (const l of labels.values()) grow([l.x, l.y, l.x + l.w, l.y + l.h]);
+  for (const w of doc.wires) grow([Math.min(w[0], w[2]) * G, Math.min(w[1], w[3]) * G, Math.max(w[0], w[2]) * G, Math.max(w[1], w[3]) * G]);
+  for (const n of netLabels) grow([n.x, n.y, n.x + n.w, n.y + n.h]);
+  return { parts, byId, labels, netLabels, bounds };
+}
+
+/** Distance from point to segment. */
+export function distSeg(px: number, py: number, ax: number, ay: number, bx: number, by: number): number {
+  const dx = bx - ax, dy = by - ay, L = dx * dx + dy * dy || 1;
+  let t = ((px - ax) * dx + (py - ay) * dy) / L;
+  t = Math.max(0, Math.min(1, t));
+  return Math.hypot(px - ax - t * dx, py - ay - t * dy);
+}

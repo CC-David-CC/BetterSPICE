@@ -1,6 +1,7 @@
 // Part catalog: names, id prefixes, default parameters and pin layouts (local grid units) for every type
 // and variant in docs/DEVICES.md. Pure data, no drawing; used by the state API and the symbol library.
 import type { Pt } from '../../engine/types';
+import { icLayout, type IcPin, type IcSpec, type Side } from './iclayout';
 
 export interface VariantInfo { id: string; name: string }
 export interface TypeInfo {
@@ -18,7 +19,22 @@ export interface TypeInfo {
   pinNames: (variant?: string, params?: Record<string, any>) => string[];
   /** Hotkey to place (single letter) */
   key?: string;
+  /** IC-style box: pin table, drawn by the generic IC symbol generator */
+  ic?: (variant?: string, params?: Record<string, any>) => IcSpec;
 }
+
+/** Build an IC entry from a pin table: pins / pinNames come from the generic layout. */
+function icType(ic: (variant?: string, params?: Record<string, any>) => IcSpec) {
+  return {
+    ic,
+    pins: (v?: string, p?: Record<string, any>) => icLayout(ic(v, p)).pins,
+    pinNames: (v?: string, p?: Record<string, any>) => ic(v, p).pins.map(x => x.name),
+  };
+}
+/** "VIN:l GND:b FB:l" -> pin table */
+function pt(s: string): IcPin[] { return s.trim().split(/\s+/).map(t => { const [name, side] = t.split(':'); return { name, side: side as Side }; }); }
+const intP = (p: Record<string, any> | undefined, k: string, d: number) => Math.max(0, Math.min(16, Math.round(Number(p?.[k] ?? d)) || 0));
+const nPins = (n: number, name: string, side: Side) => Array.from({ length: n }, (_, k) => ({ name: name + k, side }));
 
 const H2: Pt[] = [[-2, 0], [2, 0]];      // horizontal two-pin
 const V2: Pt[] = [[0, -2], [0, 2]];      // vertical two-pin, pin 1 on top
@@ -60,17 +76,8 @@ fn step(s, t, ain) {
 }
 `;
 
-/** ctrl pin layout: ain0..N-1 on the left, out0..M-1 on the right (2 grid apart), gnd at the bottom. */
-export function ctrlLayout(p?: Record<string, any>): { pins: Pt[]; names: string[]; hh: number } {
-  const N = Math.max(0, Math.min(16, Math.round(Number(p?.inputs ?? 2)) || 0));
-  const M = Math.max(0, Math.min(16, Math.round(Number(p?.outputs ?? 2)) || 0));
-  const hh = Math.max(N, M, 1) + 1;
-  const pins: Pt[] = [], names: string[] = [];
-  for (let k = 0; k < N; k++) { pins.push([-5, 2 * k - (N - 1)]); names.push('ain' + k); }
-  for (let k = 0; k < M; k++) { pins.push([5, 2 * k - (M - 1)]); names.push('out' + k); }
-  pins.push([0, hh + 1]); names.push('gnd');
-  return { pins, names, hh };
-}
+const REG_TITLE: Record<string, string> = { ldo: 'LDO', buck: 'BUCK', boost: 'BOOST', buckboost: 'BUCK-BOOST', chargepump: 'Q-PUMP', iso: 'ISO', ref: 'REF' };
+const vars = (ids: string) => ids.split(' ').map(id => ({ id, name: id.replace(/_/g, ' ') }));
 
 export const CATALOG: Record<string, TypeInfo> = {
   res: { type: 'res', name: 'Resistor', prefix: 'R', family: 'passive', params: { r: 1000 }, key: 'R', ...two(['a', 'b']) },
@@ -121,19 +128,57 @@ export const CATALOG: Record<string, TypeInfo> = {
   },
   timer555: {
     type: 'timer555', name: '555 timer', prefix: 'U', family: 'analog', params: {},
-    ...fixed([[-1, 5], [-4, 1], [4, 0], [-1, -5], [1, 5], [-4, -1], [-4, -3], [1, -5]], ['gnd', 'trig', 'out', 'reset', 'ctrl', 'thr', 'dis', 'vcc']),
+    ...icType(() => ({ title: '555', pins: pt('GND:b TRIG:l OUT:r RESET:t CTRL:b THR:l DIS:l VCC:t') })),
   },
   reg: {
     type: 'reg', name: 'Power block', prefix: 'U', family: 'power', params: { kind: 'ldo', vset: 5, vdo: 0.3, rout: 0.05, iq: 1e-3 }, variants: REG_KINDS, key: 'B',
-    ...fixed([[-4, 0], [4, 0], [0, 4]], ['in', 'out', 'gnd']),
+    ...icType(vv => ({ title: REG_TITLE[vv || 'ldo'] || 'REG', pins: pt('IN:l OUT:r GND:b'), minW: 6 })),
   },
 
-  pwmgen: { type: 'pwmgen', name: 'PWM generator', prefix: 'U', family: 'power', params: { freq: 1e5, vramp_lo: 0, vramp_hi: 1, vhi: 5, rout: 10 }, ...fixed([[-3, 0], [3, 0], [0, 2]], ['ctrl', 'out', 'gnd']) },
+  pwmgen: { type: 'pwmgen', name: 'PWM generator', prefix: 'U', family: 'power', params: { freq: 1e5, vramp_lo: 0, vramp_hi: 1, vhi: 5, rout: 10 }, ...icType(() => ({ title: 'PWM', pins: pt('ctrl:l out:r gnd:b') })) },
   ctrl: {
     type: 'ctrl', name: 'Controller (code)', prefix: 'U', family: 'power',
     params: { inputs: 2, outputs: 2, fs: 1e5, bits: 12, vref: 3.3, vhi: 3.3, rout: 50, code: CTRL_SAMPLE },
-    pins: (_v, p) => ctrlLayout(p).pins, pinNames: (_v, p) => ctrlLayout(p).names,
+    ...icType((_v, p) => ({ title: 'CTRL', glyph: 'code', pins: [...nPins(intP(p, 'inputs', 2), 'ain', 'l'), ...nPins(intP(p, 'outputs', 2), 'out', 'r'), { name: 'gnd', side: 'b' }] })),
   },
+
+  // controller and driver ICs (pin tables, generic IC symbol)
+  pwmctl: {
+    type: 'pwmctl', name: 'PWM controller', prefix: 'U', family: 'power', params: { vref: 0.8, fsw: 2e5, dmax: 0.9 }, variants: vars('vmode cmode hyst cot pfc_tm llc qr'),
+    ...icType((vv, p) => ({ title: (vv || 'vmode').toUpperCase().replace('_', ' '), pins: pt('VIN:l GND:b FB:l COMP:l CS:r GATE:r SS:l EN:l RT:l' + (p?.sync ? ' SW:r BOOT:r HO:r LO:r' : '')) })),
+  },
+  gatedrv: {
+    type: 'gatedrv', name: 'Gate driver', prefix: 'U', family: 'power', params: { tpd: 5e-8 }, variants: vars('low high_boot half_bridge isolated'),
+    ...icType(vv => ({ title: 'DRV', pins: pt(vv === 'half_bridge' ? 'HIN:l LIN:l VDD:t GND:b HO:r HS:r LO:r VB:t' : vv === 'high_boot' ? 'IN:l VDD:t GND:b HO:r HS:r VB:t' : 'IN:l VDD:t GND:b OUT:r') })),
+  },
+  ledctl: { type: 'ledctl', name: 'LED driver controller', prefix: 'U', family: 'power', params: { vcs: 0.2, fsw: 2e5 }, variants: vars('buck_cc boost_cc'), ...icType(() => ({ title: 'LED', pins: pt('VIN:l GND:b CS:r GATE:r DIM:l') })) },
+  chgctl: { type: 'chgctl', name: 'Charger controller', prefix: 'U', family: 'power', params: { ichg: 1, vfloat: 4.2 }, variants: vars('cccv float'), ...icType(() => ({ title: 'CHG', pins: pt('VIN:l BAT:r GND:b CS:r GATE:r') })) },
+  hbridge: { type: 'hbridge', name: 'H-bridge driver', prefix: 'U', family: 'power', params: { rds_on: 0.1 }, variants: vars('pwm_dir in1_in2'), ...icType(() => ({ title: 'H-BRIDGE', pins: pt('VM:t GND:b IN1:l IN2:l OUT1:r OUT2:r') })) },
+  supervisor: { type: 'supervisor', name: 'Supervisor', prefix: 'U', family: 'power', params: {}, variants: vars('uvlo reset window'), ...icType(() => ({ title: 'SUP', pins: pt('VIN:l GND:b OUT:r') })) },
+  // mixed-signal building blocks
+  adc: {
+    type: 'adc', name: 'ADC', prefix: 'U', family: 'digital', params: { bits: 8, fs: 1e6, vref: 3.3 },
+    ...icType((_v, p) => ({ title: 'ADC', pins: [...pt('ain:l clk:l'), ...nPins(intP(p, 'bits', 8), 'd', 'r'), { name: 'gnd', side: 'b' }] })),
+  },
+  dac: {
+    type: 'dac', name: 'DAC', prefix: 'U', family: 'digital', params: { bits: 8, vref: 3.3 },
+    ...icType((_v, p) => ({ title: 'DAC', pins: [...nPins(intP(p, 'bits', 8), 'd', 'l'), ...pt('out:r gnd:b')] })),
+  },
+  sh: { type: 'sh', name: 'Sample and hold', prefix: 'U', family: 'digital', params: { tacq: 1e-6 }, ...icType(() => ({ title: 'S/H', pins: pt('in:l ctrl:l out:r gnd:b') })) },
+  vco: { type: 'vco', name: 'VCO', prefix: 'U', family: 'digital', params: { f0: 1e5, kvco: 1e4, vhi: 5 }, ...icType(() => ({ title: 'VCO', pins: pt('ctrl:l out:r gnd:b') })) },
+  pfd: { type: 'pfd', name: 'Phase-frequency detector', prefix: 'U', family: 'digital', params: {}, ...icType(() => ({ title: 'PFD', pins: pt('ref:l fb:l up:r dn:r gnd:b') })) },
+  divider: { type: 'divider', name: 'Frequency divider', prefix: 'U', family: 'digital', params: { n: 2 }, ...icType(() => ({ title: '÷N', pins: pt('in:l out:r gnd:b') })) },
+  pid: { type: 'pid', name: 'PID controller', prefix: 'U', family: 'digital', params: { kp: 1, ki: 0, kd: 0, fs: 1e5, out_min: 0, out_max: 1 }, ...icType(() => ({ title: 'PID', pins: pt('in:l sp:l out:r gnd:b') })) },
+  filter: { type: 'filter', name: 'Digital filter', prefix: 'U', family: 'digital', params: { kind: 'iir', fs: 1e5 }, ...icType(() => ({ title: 'FILTER', pins: pt('in:l out:r gnd:b') })) },
+  fsm: {
+    type: 'fsm', name: 'State machine', prefix: 'U', family: 'digital', params: { inputs: 2, outputs: 2 },
+    ...icType((_v, p) => ({ title: 'FSM', pins: [...nPins(intP(p, 'inputs', 2), 'in', 'l'), ...nPins(intP(p, 'outputs', 2), 'out', 'r'), { name: 'gnd', side: 'b' }] })),
+  },
+  lut: { type: 'lut', name: 'Lookup table', prefix: 'U', family: 'digital', params: { table: [[0, 0], [1, 1]] }, ...icType(() => ({ title: 'LUT', pins: pt('in:l out:r gnd:b') })) },
+  deadtime: { type: 'deadtime', name: 'Dead-time generator', prefix: 'U', family: 'digital', params: { td: 1e-7 }, ...icType(() => ({ title: 'DT', pins: pt('in:l outA:r outB:r gnd:b') })) },
+  softstart: { type: 'softstart', name: 'Soft-start', prefix: 'U', family: 'power', params: { ss_time: 1e-3 }, ...icType(() => ({ title: 'SS', pins: pt('en:l out:r gnd:b') })) },
+  uvlo: { type: 'uvlo', name: 'UVLO', prefix: 'U', family: 'power', params: { on: 4.5, off: 4 }, ...icType(() => ({ title: 'UVLO', pins: pt('in:l out:r gnd:b') })) },
+  ocp: { type: 'ocp', name: 'Over-current protection', prefix: 'U', family: 'power', params: { limit: 1 }, ...icType(() => ({ title: 'OCP', pins: pt('cs:l out:r gnd:b') })) },
 
   not: { type: 'not', name: 'NOT gate', prefix: 'U', family: 'digital', params: { vdd: 5 }, ...fixed([[-3, 0], [3, 0]], ['in', 'out']) },
   and: { type: 'and', name: 'AND gate', prefix: 'U', family: 'digital', params: { vdd: 5 }, ...GATE2 },
@@ -141,8 +186,8 @@ export const CATALOG: Record<string, TypeInfo> = {
   nand: { type: 'nand', name: 'NAND gate', prefix: 'U', family: 'digital', params: { vdd: 5 }, ...GATE2 },
   nor: { type: 'nor', name: 'NOR gate', prefix: 'U', family: 'digital', params: { vdd: 5 }, ...GATE2 },
   xor: { type: 'xor', name: 'XOR gate', prefix: 'U', family: 'digital', params: { vdd: 5 }, ...GATE2 },
-  dff: { type: 'dff', name: 'D flip-flop', prefix: 'U', family: 'digital', params: { vdd: 5 }, ...fixed([[-3, -1], [-3, 1], [3, -1], [3, 1]], ['d', 'clk', 'q', 'qn']) },
-  counter4: { type: 'counter4', name: '4-bit counter', prefix: 'U', family: 'digital', params: { vdd: 5 }, ...fixed([[-3, 0], [3, -3], [3, -1], [3, 1], [3, 3]], ['clk', 'q0', 'q1', 'q2', 'q3']) },
+  dff: { type: 'dff', name: 'D flip-flop', prefix: 'U', family: 'digital', params: { vdd: 5 }, ...icType(() => ({ title: 'D FF', pins: pt('D:l CLK:l Q:r QN:r') })) },
+  counter4: { type: 'counter4', name: '4-bit counter', prefix: 'U', family: 'digital', params: { vdd: 5 }, ...icType(() => ({ title: 'CTR4', pins: pt('CLK:l Q0:r Q1:r Q2:r Q3:r') })) },
 };
 
 export function typeInfo(type: string): TypeInfo | undefined { return CATALOG[type]; }

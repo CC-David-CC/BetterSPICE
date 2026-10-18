@@ -696,7 +696,7 @@ class PwmGen extends Dev {
   }
   save() { return this.high; }
   restore(s: any) { this.high = !!s; }
-  extra() { return { duty: this.duty, out0_duty: this.duty }; }
+  extra() { return { duty: this.duty, out_duty: this.duty }; }
 }
 
 /* ------------------------------------------------------------ digital (behavioural, step-lagged) */
