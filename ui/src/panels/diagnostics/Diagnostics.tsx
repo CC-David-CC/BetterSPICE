@@ -1,13 +1,15 @@
 // Diagnostics: every Diag with code, message and fix; click highlights parts / points via the editor API.
 import { useState } from 'preact/hooks';
-import { diags, editor, selection, type Diag } from '@/shell/adapters';
+import { diags, doc, editor, selection, type Diag } from '@/shell/adapters';
 import { eng } from '@/shell/format';
 
 export function Diagnostics() {
   const [sel, setSel] = useState(-1);
   const list = diags.value;
   if (!list.length) return <div class="empty pad">No problems. The circuit passed every pre-solve check.</div>;
-  const pick = (d: Diag, i: number) => { setSel(i); editor.highlight(d.parts, d.at); if (d.parts.length) { selection.value = [d.parts[0]]; editor.focus(d.parts); } };
+  const pick = (d: Diag, i: number) => { setSel(i); editor.highlight(d.parts, d.at); // ids of another sheet or an older document may not exist here: select only what does
+    const here = d.parts.filter(id => doc.value.parts.some(p => p.id === id));
+    if (here.length) { selection.value = [here[0]]; editor.focus(here); } };
   return (
     <div class="diag-list" role="list">
       {list.map((d, i) => (

@@ -1,6 +1,7 @@
 // Scope display options (the right-click menu): visibility, scale, trigger, stacking, stats, hold.
 // For the shared live scope.
 import { signal } from '@preact/signals';
+import { onChange } from '@/state/circuit';
 
 export type ScaleMode = 'auto' | 'max' | 'fixed';
 export type TriggerEdge = 'rise' | 'fall';
@@ -32,6 +33,8 @@ export function setOpts(patch: Partial<ScopeOptions>) { scopeOpts.value = { ...s
 /** Per-pane y ranges remembered for "max" (grow only) and "fixed" (frozen) scale modes. */
 export const heldRanges = new Map<string, [number, number]>();
 export function clearHeldRanges() { heldRanges.clear(); }
+// another document (open, tab switch): the remembered ranges belong to the old traces
+onChange(e => { if (e.kind === 'load') heldRanges.clear(); });
 
 export interface TraceStats { min: number; max: number; avg: number; rms: number; pp: number; freq: number; duty: number }
 
