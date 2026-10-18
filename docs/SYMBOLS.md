@@ -182,6 +182,8 @@ The editor (`ui/src/engine/topology.ts`, `ui/src/editor/flatten.ts`) and the Rus
 | `antenna` | mono | feed (0, 2) | (-0.9, -1.6) – (0.9, 0.2) |
 | `antenna` | dipole | feed+ (-1, 2), feed− (1, 2) | (-1.8, -0.3) – (1.8, 0.3) |
 | `antenna` | chip, pcb | feed (0, 2), gnd (2, 2) | (-0.4, -1.6) – (2.3, 0.3) |
+| `tline` | ideal, microstrip, stripline, cpwg, wire, pair, coax, twisted | A+ (-3, -1), A− (-3, 1), B+ (3, -1), B− (3, 1) | (-2.6, -1.3) – (2.6, 1.3) |
+| `tline_diff` | microstrip, stripline, twisted, wires, ideal | A1 (-3, -1), A2 (-3, 1), B1 (3, -1), B2 (3, 1), refA (-2, 2), refB (2, 2) | (-2.6, -1.3) – (2.6, 1.8) |
 
 ## Generic IC boxes
 

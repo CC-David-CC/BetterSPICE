@@ -417,7 +417,8 @@ export function applyOp(doc: BscDoc, op: Op): OpResult {
         np = { ...part, variant: v, p };
         const pins = relayout(part, v, p);
         if (pins && (pins.length !== part.pins.length || pins.some((q, k) => !eqPt(q, part.pins[k])))) { np.pins = pins; kind = 'topology'; }
-        else kind = part.type === 'reg' ? 'params' : 'meta';
+        // reg kinds and transmission-line cross sections change the physics: rebuild the part in the engine
+        else kind = part.type === 'reg' || part.type === 'tline' || part.type === 'tline_diff' ? 'params' : 'meta';
       } else if (op.key === 'pins') {
         np = { ...part, pins: (op.value as Pt[]).map(q => [q[0], q[1]] as Pt) };
         kind = 'topology';

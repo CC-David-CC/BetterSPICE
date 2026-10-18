@@ -398,6 +398,9 @@ const PINS_B: Record<string, PinDef> = {
   balun: ic(() => ({ title: 'BALUN', pins: pt('UNBAL:l GND:b BAL+:r BAL−:r') })),
   rfamp: ic(() => ({ title: 'RF AMP', pins: pt('IN:l OUT:r VCC:t GND:b') })),
   attenuator: ic(() => ({ title: 'ATT', pins: pt('IN:l OUT:r GND:b') })),
+  // transmission lines (DEVICES_EXT.md B16): reference conductor at A− / B− (pair: refA / refB)
+  tline: fixed({ '*': [['A+', -3, -1], ['A−', -3, 1], ['B+', 3, -1], ['B−', 3, 1]] }),
+  tline_diff: fixed({ '*': [['A1', -3, -1], ['A2', -3, 1], ['B1', 3, -1], ['B2', 3, 1], ['refA', -2, 2], ['refB', 2, 2]] }),
 };
 
 const BASE_B: typeof EXT_BASE = {
@@ -496,6 +499,14 @@ const BASE_B: typeof EXT_BASE = {
   balun: { name: 'Balun', prefix: 'T', family: 'rf', params: {}, variants: V('1:1 1:2 1:4') },
   rfamp: { name: 'RF amplifier', prefix: 'U', family: 'rf', params: { gain_db: 15, f3db: 3e9 } },
   attenuator: { name: 'RF attenuator', prefix: 'AT', family: 'rf', params: { atten_db: 10 } },
+  tline: {
+    name: 'Transmission line', prefix: 'T', family: 'rf', params: {},
+    variants: V('ideal microstrip stripline cpwg wire pair coax twisted', { ideal: 'Ideal line (Z0, delay)', microstrip: 'PCB trace (microstrip)', stripline: 'PCB trace (stripline)', cpwg: 'PCB coplanar waveguide', wire: 'Wire over ground', pair: 'Wire pair', coax: 'Coax cable', twisted: 'Twisted pair' }),
+  },
+  tline_diff: {
+    name: 'Differential pair', prefix: 'T', family: 'rf', params: {},
+    variants: V('microstrip stripline twisted wires ideal', { microstrip: 'Differential pair PCB (microstrip)', stripline: 'Differential pair PCB (stripline)', twisted: 'Twisted pair over ground', wires: 'Parallel wires over ground', ideal: 'Ideal coupled pair (Zodd, Zeven)' }),
+  },
 };
 Object.assign(EXT_PINS, PINS_B);
 Object.assign(EXT_BASE, BASE_B);

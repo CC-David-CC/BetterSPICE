@@ -67,6 +67,8 @@ const SCENARIOS = [
   { name: 'library-all-open', steps: [bs(() => window.__bs.openAllCategories())] },
   { name: 'inspector-res', steps: [bs(() => window.__bs.select(['RL']))] },
   { name: 'inspector-reg', steps: [bs(() => window.__bs.select(['U1']))] },
+  { name: 'inspector-tline', steps: [bs(() => window.__bs.addTline('tline', 'microstrip')), async () => sleep(600)] },
+  { name: 'inspector-tline-diff', steps: [bs(() => window.__bs.addTline('tline_diff', 'microstrip')), async () => sleep(600)] },
   { name: 'inspector-ctrl-params', steps: [bs(() => window.__bs.addCtrl())] },
   { name: 'inspector-ctrl-code', steps: [bs(() => window.__bs.addCtrl()), click('.insp-tabs button:nth-child(2)')] },
   { name: 'dock-bode', steps: [bs(() => window.__bs.run('view.bode'))] },

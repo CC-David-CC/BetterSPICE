@@ -6,7 +6,7 @@ One taxonomy for the library tree, examples, `.bspart` templates, the LCSC mappi
 - Every subcategory names the device **type** and **variant** (`type:variant`, see `docs/DEVICES.md` / `docs/DEVICES_EXT.md`) its parts use. The first entry is the subcategory's **draft part**: the one placed by the hotkey or by clicking the subcategory, simulating with Basic-tier defaults.
 - **Hotkey**: draft-part keys already in `docs/HOTKEYS.md` are shown plain; *italic* keys are only suggestions (AG3 owns the global key map and assigns the final keys).
 - **Models** lists the model-catalog kinds (`ui/public/catalog/categories.json`) shown under the subcategory; **Templates** the `parts/templates` wizard templates.
-- Families with ids: `passives`, `sources`, `diodes`, `transistors`, `analog`, `power`, `electromech`, `protection`, `opto`, `sensors`, `logic`, `interface`, `timing`, `mixed`, `mcu`, `connectors`, `rf`, `audio`, `motors`, `displays`, `measure`. The `family` field of `EXT_BASE` in `ui/src/editor/symbols/ext-pins.ts` uses these ids.
+- Families with ids: `passives`, `sources`, `diodes`, `transistors`, `analog`, `power`, `electromech`, `protection`, `opto`, `sensors`, `logic`, `interface`, `timing`, `mixed`, `mcu`, `connectors`, `rf`, `tlines`, `audio`, `motors`, `displays`, `measure`. The `family` field of `EXT_BASE` in `ui/src/editor/symbols/ext-pins.ts` uses these ids.
 
 ## 1. Passives (`passives`)
 
@@ -276,7 +276,16 @@ Antennas, RF filters, baluns, amplifiers, RF switches.
 | Couplers, splitters, circulators | `rf.passive` | `chip:generic`, `xfmr_multi:ct` |  |  |
 | RF transceivers, modules, RFID | `rf.ics` | `chip:generic`, `mcu:generic` |  |  |
 
-## 18. Audio (`audio`)
+## 18. Transmission lines (`tlines`)
+
+Controlled-impedance lines: PCB traces, wires, cables, differential pairs.
+
+| subcategory | id | parts (draft first) | hotkey | models / templates |
+|---|---|---|---|---|
+| Lines, traces and cables (Z0, delay and losses from the length and cross section; the inspector shows the computed impedance) | `tlines.lines` | `tline:ideal`, `tline:microstrip`, `tline:stripline`, `tline:cpwg`, `tline:wire`, `tline:pair`, `tline:coax`, `tline:twisted` |  |  |
+| Differential pairs (even / odd modes: Zdiff = 2 Zodd, Zcm = Zeven / 2) | `tlines.diffpairs` | `tline_diff:microstrip`, `tline_diff:stripline`, `tline_diff:twisted`, `tline_diff:wires`, `tline_diff:ideal` |  |  |
+
+## 19. Audio (`audio`)
 
 Buzzers, speakers, microphones, audio amplifiers.
 
@@ -288,7 +297,7 @@ Buzzers, speakers, microphones, audio amplifiers.
 | Audio amplifiers | `audio.amp` | `audioamp:btl`, `audioamp:se`, `audioamp:lm386` |  |  |
 | Codecs and voice ICs | `audio.codec` | `chip:generic` |  |  |
 
-## 19. Motors and actuators (`motors`)
+## 20. Motors and actuators (`motors`)
 
 DC, stepper, servo, BLDC motors, solenoids, motor drivers.
 
@@ -302,7 +311,7 @@ DC, stepper, servo, BLDC motors, solenoids, motor drivers.
 | Motor drivers | `motors.drivers` | `hbridge:pwm_dir`, `hbridge:in1_in2`, `hbridge2:in_in`, `hbridge2:pwm_dir`, `stepdrv:a4988`, `stepdrv:drv8825` |  |  |
 | Peltier modules | `motors.thermal` | `peltier` |  |  |
 
-## 20. Displays (`displays`)
+## 21. Displays (`displays`)
 
 7-segment, LED matrix, character and graphic displays.
 
@@ -314,7 +323,7 @@ DC, stepper, servo, BLDC motors, solenoids, motor drivers.
 | Graphic displays (OLED, TFT, e-paper) | `displays.graphic` | `display:oled_i2c`, `display:oled_spi`, `display:tft_spi`, `display:epaper` |  |  |
 | Display drivers | `displays.drivers` | `logic:4511`, `chip:generic` |  |  |
 
-## 21. Measurement (`measure`)
+## 22. Measurement (`measure`)
 
 Probes and net labels (no physics).
 

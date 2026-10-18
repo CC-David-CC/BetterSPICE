@@ -9,6 +9,7 @@ import { models } from '@/panels/library/catalog';
 import { PARAMS, TYPE_NAME, TYPE_SYM, basicDefs, type ParamDef } from './params';
 import { openModelDialog } from '@/panels/model/ModelDialog';
 import { kindOf } from '@/panels/model/quick';
+import { TlineExtra, TlineGeo, tlineDefs } from './tline';
 
 function advancedCount(part: Part, defs: ParamDef[]) {
   const keys = new Set([...defs.map(d => d.key), ...Object.keys(CATALOG[part.type]?.params ?? {}), ...Object.keys(part.p ?? {})]);
@@ -115,7 +116,8 @@ export function Inspector() {
   if (!part && sel.length) return <OtherSelection ids={sel} />;
   if (!part) return <div class="empty">Select a part to edit it while the simulation runs.</div>;
   const who = docAuthor.value[part.id] ?? lastAuthor.value[part.id];
-  const defs = PARAMS[part.type] ?? catalogDefs(part.type);
+  const tl = tlineDefs(part);
+  const defs = tl ?? PARAMS[part.type] ?? catalogDefs(part.type);
   const isCtrl = part.type === 'ctrl';
   return (
     <div class="insp">
@@ -141,7 +143,9 @@ export function Inspector() {
             <span class="mname">{typeof part.p?.model === 'string' && part.p.model ? part.p.model : 'Draft · typical values'}</span>
             <button class="insp-btn" onClick={() => openModelDialog(part.id, 'library')}>Assign model…</button>
           </div>
-          {basicDefs(part.type, part.variant, defs).map(d => <Field key={d.key} part={part} d={d} />)}
+          <TlineGeo part={part} />
+          {(tl ?? basicDefs(part.type, part.variant, defs)).map(d => <Field key={d.key} part={part} d={d} />)}
+          <TlineExtra part={part} />
           <div class="insp-more">
             {kindOf(part) && <button class="linkbtn" onClick={() => openModelDialog(part.id, 'quick')}>Quick model from datasheet</button>}
             <button class="linkbtn" onClick={() => openModelDialog(part.id, 'advanced')}>All {advancedCount(part, defs)} parameters</button>

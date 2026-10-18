@@ -3,6 +3,7 @@
 // Local px (20 px = 1 grid unit), rotation 0, y down; pin positions come from s.pins (same order as ext-pins.ts).
 import type { Pen, Style } from './pen';
 import { grad, type Lead, type SymDef, type SymState } from './types';
+import { TLINE_DRAW } from './tline-draw';
 
 type Pt = [number, number];
 const L = (pin: number, ...pts: Pt[]): Lead => ({ pin, pts });
@@ -671,4 +672,5 @@ export const EXT_DRAW: Record<string, SymDef> = {
   jumper: JUMPER, net_tie: NET_TIE, bridge: BRIDGE, diode2: DIODE2, scr: SCR, triac: TRIAC, gdt: GDT,
   led_rgb: LED_RGB, led_bar: LED_BAR, phototr: PHOTOTR, gate: GATE, tp: TP, mhole: MHOLE, fiducial: FIDUCIAL, antenna: ANTENNA,
   ...TWO,
+  ...TLINE_DRAW,
 };
