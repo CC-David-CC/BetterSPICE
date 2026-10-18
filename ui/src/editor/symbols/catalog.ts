@@ -9,7 +9,8 @@ export interface TypeInfo {
   type: string;
   name: string;
   prefix: string;
-  family: 'passive' | 'source' | 'semi' | 'analog' | 'power' | 'digital';
+  /** editor family for built-in types; extension types carry a taxonomy id from docs/CATEGORIES.md (electromech, interface, opto, ...) */
+  family: 'passive' | 'source' | 'semi' | 'analog' | 'power' | 'digital' | (string & {});
   /** Default parameters for a newly placed part. */
   params: Record<string, any>;
   variants?: VariantInfo[];

@@ -110,6 +110,7 @@ export class Editor {
   baseDirty = true;
   baseAt = 0;
   baseMs = 0;
+  pressed: string | null = null;
   hoverDiag: Diag | null = null;
 
   constructor(public host: HTMLElement) {
@@ -811,11 +812,11 @@ export class Editor {
   }
 
   /* ------------------------------------------------------------ hit testing */
-  hitTest(sx: number, sy: number): string | null {
+  hitTest(sx: number, sy: number, skipProbes = false): string | null {
     const [wx, wy] = this.toWorld(sx, sy);
     const geo = this.ensureGeo();
     const tol = Math.max(4, 7 / this.scale);
-    for (const ph of this.probeHits) if (wx >= ph.r[0] && wx <= ph.r[2] && wy >= ph.r[1] && wy <= ph.r[3]) return ph.id;
+    if (!skipProbes) for (const ph of this.probeHits) if (wx >= ph.r[0] && wx <= ph.r[2] && wy >= ph.r[1] && wy <= ph.r[3]) return ph.id;
     for (const nl of geo.netLabels) if (wx >= nl.x - 6 && wx <= nl.x + nl.w && wy >= nl.y && wy <= nl.y + nl.h) return nl.id;
     let best: string | null = null, bestArea = Infinity;
     for (const g of geo.parts) {
@@ -938,6 +939,12 @@ export class Editor {
       }
     }
     const hit = this.hitTest(sx, sy);
+    const hp = hit ? C.doc.peek().parts.find(p => p.id === hit) : undefined;
+    if (hp && hp.type === 'sw' && /^push_/.test(hp.variant || '')) {
+      // momentary: pressed while the mouse is down (engine only, not an edit)
+      S.pressParam(hp.id, 'state', 1);
+      this.pressed = hp.id;
+    }
     if (hit) {
       let ids = C.selection.peek();
       if (additive) {
@@ -1014,6 +1021,7 @@ export class Editor {
   }
 
   onUp(e: MouseEvent, [sx, sy]: [number, number]) {
+    if (this.pressed) { const id = this.pressed; this.pressed = null; S.pressParam(id, 'state', 0); }
     const dr = this.drag;
     if (!dr) return;
     this.drag = null;
@@ -1039,6 +1047,11 @@ export class Editor {
         if (part && part.type === 'switch') {
           const closed = part.p?.closed === 0 || part.p?.closed === false ? 1 : 0;
           C.applyOps({ op: 'set', id: part.id, key: 'closed', value: closed }, 'user', { summary: `${part.id} ${closed ? 'closed' : 'opened'}` });
+        } else if (part && part.type === 'sw' && !/^(push_|dip)/.test(part.variant || '')) {
+          // click toggles / cycles the switch position
+          const n = part.variant === 'rotary' ? Math.max(2, Math.round(Number(part.p?.positions ?? (part.pins.length - 1)))) : 2;
+          const st = (Math.round(Number(part.p?.state ?? 0)) + 1) % n;
+          C.applyOps({ op: 'set', id: part.id, key: 'state', value: st }, 'user', { summary: `${part.id} → position ${st}` });
         }
         C.select([dr.clickId]);
       }
@@ -1073,11 +1086,19 @@ export class Editor {
     const t = C.tool.peek();
     if (t.kind === 'wire') { this.wireStart = null; this.markDirty(); return; }
     const hit = this.hitTest(sx, sy);
-    if (hit && !isWireId(hit) && !hit.startsWith('l:')) openModelDialog(hit, 'library');
+    if (hit && hit.startsWith('l:')) {
+      // rename a net label
+      const m = /^l:(.*)@(-?\d+),(-?\d+)$/.exec(hit);
+      if (!m) return;
+      const name = window.prompt('Net label name', m[1]);
+      if (name && name !== m[1]) C.applyOps([{ op: 'del', ids: [hit] }, { op: 'label', name, at: [+m[2], +m[3]] }], 'user', { summary: `Renamed net ${m[1]} to ${name}` });
+      return;
+    }
+    if (hit && !isWireId(hit) && !hit.startsWith('p:')) openModelDialog(hit, 'library');
   }
 
   probeAt(sx: number, sy: number) {
-    const hit = this.hitTest(sx, sy);
+    const hit = this.hitTest(sx, sy, true);
     const [wx, wy] = this.toWorld(sx, sy);
     const doc = C.doc.peek();
     if (!hit) return;
@@ -1114,7 +1135,11 @@ export class Editor {
       if ((k === 'z' && e.shiftKey) || k === 'y') { C.redo(); return handled(); }
       if (k === 'c') { C.copySelection(); return handled(); }
       if (k === 'x') { C.cutSelection(); return handled(); }
-      if (k === 'v') { C.paste(this.mouse ? this.snap(this.mouse[0], this.mouse[1]) : undefined); return handled(); }
+      if (k === 'v') {
+        const at = this.mouse ? this.snap(this.mouse[0], this.mouse[1]) : undefined;
+        if (!C.paste(at).length) C.pasteFromSystem(at);
+        return handled();
+      }
       if (k === 'd') { C.duplicateSelection(); return handled(); }
       if (k === 's') { saveFile(e.shiftKey); return handled(); }
       if (k === 'o') { openFile(); return handled(); }
