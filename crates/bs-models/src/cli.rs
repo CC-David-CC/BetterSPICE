@@ -267,6 +267,27 @@ fn stats(opts: &[(String, String)]) -> i32 {
             all.insert(k, counts(&s));
         }
     }
+    if opts.iter().any(|(k, _)| k == "md") || std::env::args().any(|a| a == "--md") {
+        println!("| kind | total | works | converted | encrypted | broken | exact (engine pass / fail) | approx (fitted) | accurate-only |");
+        println!("|---|---|---|---|---|---|---|---|---|");
+        let mut tot: BTreeMap<String, usize> = BTreeMap::new();
+        for (k, c) in &all {
+            let g = |n: &str| c.get(n).copied().unwrap_or(0);
+            for (kk, v) in c {
+                *tot.entry(kk.clone()).or_insert(0) += v;
+            }
+            println!(
+                "| {k} | {} | {} | {} | {} | {} | {} ({} / {}) | {} ({}) | {} |",
+                g("total"), g("works"), g("converted"), g("encrypted"), g("broken"), g("class:exact"), g("exact:pass"), g("exact:fail"), g("class:approx"), g("fit"), g("class:accurate-only")
+            );
+        }
+        let g = |n: &str| tot.get(n).copied().unwrap_or(0);
+        println!(
+            "| **all** | {} | {} | {} | {} | {} | {} ({} / {}) | {} ({}) | {} |",
+            g("total"), g("works"), g("converted"), g("encrypted"), g("broken"), g("class:exact"), g("exact:pass"), g("exact:fail"), g("class:approx"), g("fit"), g("class:accurate-only")
+        );
+        return 0;
+    }
     println!("{}", serde_json::to_string_pretty(&all).unwrap_or_default());
     0
 }
