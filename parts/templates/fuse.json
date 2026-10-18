@@ -1,11 +1,19 @@
 {
   "template": 1,
   "name": "fuse",
-  "kind": "passive.fuse",
-  "label": "Passive · Fuse",
+  "kind": "protection.fuse",
+  "label": "Protection · Fuse (fast / slow / breaker)",
   "device": "fuse",
+  "variants": ["fast", "slow", "breaker", "thermal", "thermostat"],
   "groups": ["Electrical", "Package"],
   "pins": ["a", "b"],
+  "pins_by_variant": {
+    "fast": ["a", "b"],
+    "slow": ["a", "b"],
+    "breaker": ["a", "b"],
+    "thermal": ["a", "b"],
+    "thermostat": ["a", "b"]
+  },
   "fields": [
     {
       "key": "i_rated",
@@ -15,63 +23,61 @@
       "columns": ["typ"],
       "required": true,
       "group": "Electrical",
-      "range": [0.001, 10000],
-      "datasheet_hint": "Part-number decoder or the Ratings table, column \"Ampere Rating\"."
+      "range": [0.001, 1000],
+      "datasheet_hint": "Ordering table, column \"Current Rating\" (I_N).",
+      "param": "irated",
+      "tier": "B"
     },
     {
-      "key": "cold_resistance",
+      "key": "v_rated",
+      "label": "Voltage rating",
+      "symbol": "V_N",
+      "unit": "V",
+      "columns": ["max"],
+      "required": false,
+      "group": "Electrical",
+      "range": [1, 100000],
+      "datasheet_hint": "Ordering table, column \"Voltage Rating\".",
+      "param": "vrated",
+      "tier": "Q"
+    },
+    {
+      "key": "r_cold",
       "label": "Cold resistance",
       "symbol": "R_cold",
       "unit": "Ohm",
       "columns": ["typ"],
       "required": false,
       "group": "Electrical",
-      "range": [0, 1000],
-      "datasheet_hint": "Electrical Characteristics table, column \"Nominal Cold Resistance\" (Ω) for your current rating."
-    },
-    {
-      "key": "trip_factor",
-      "label": "Trip multiple (live model)",
-      "symbol": "I_trip/I_N",
-      "unit": "",
-      "columns": ["typ"],
-      "required": false,
-      "group": "Electrical",
-      "range": [1, 10],
-      "datasheet_hint": "Time-Current Curve: the multiple of I_N that opens the fuse in about 1 s (typically 2 for fast-acting, 3 to 5 for slow-blow)."
-    },
-    {
-      "key": "voltage_rating",
-      "label": "Voltage rating",
-      "symbol": "V_R",
-      "unit": "V",
-      "columns": ["max"],
-      "required": false,
-      "group": "Electrical",
-      "range": [1, 100000],
-      "datasheet_hint": "Ratings table, column \"Voltage Rating\" (AC and DC are often different)."
-    },
-    {
-      "key": "breaking_capacity",
-      "label": "Breaking capacity",
-      "symbol": "I_break",
-      "unit": "A",
-      "columns": ["max"],
-      "required": false,
-      "group": "Electrical",
-      "range": [0, 1000000.0],
-      "datasheet_hint": "Ratings table, column \"Interrupting Rating\" or \"Breaking Capacity\" at rated voltage."
+      "range": [1e-05, 100],
+      "datasheet_hint": "Ordering table, column \"Cold Resistance\" / \"Typical DC resistance\"; or voltage drop / I_N.",
+      "param": "r",
+      "tier": "Q"
     },
     {
       "key": "i2t",
-      "label": "Melting I²t",
+      "label": "Nominal melting I²t",
       "symbol": "I²t",
       "unit": "A2s",
       "columns": ["typ"],
       "required": false,
       "group": "Electrical",
-      "range": [0, 1000000000.0],
-      "datasheet_hint": "Electrical Characteristics, column \"Nominal Melting I²t\" (A² s)."
+      "range": [1e-06, 1000000.0],
+      "datasheet_hint": "Ordering table, column \"Nominal Melting I²t\" (A²s).",
+      "param": "i2t",
+      "tier": "Q"
+    },
+    {
+      "key": "i_break",
+      "label": "Breaking capacity",
+      "symbol": "I_break",
+      "unit": "A",
+      "columns": ["min"],
+      "required": false,
+      "group": "Electrical",
+      "range": [1, 1000000.0],
+      "datasheet_hint": "Ordering table, column \"Interrupting Rating\" (informational).",
+      "tier": "A"
     },
     {
       "key": "pin_count",
@@ -82,8 +88,19 @@
       "required": false,
       "group": "Package",
       "range": [1, 2000],
-      "datasheet_hint": "Package / Pin Configuration drawing on page 1 or 2; count every terminal including the exposed pad."
+      "datasheet_hint": "Package / Pin Configuration drawing on page 1 or 2; count every terminal including the exposed pad.",
+      "tier": "A"
     }
   ],
-  "curves": []
+  "curves": [
+    {
+      "key": "tcc",
+      "label": "Time-current curve",
+      "x": "i",
+      "x_unit": "A",
+      "y_unit": "s",
+      "group": "Electrical",
+      "datasheet_hint": "Average Time Current Curves graph; read the opening time at 2×, 5×, 10× I_N to check i2t."
+    }
+  ]
 }
