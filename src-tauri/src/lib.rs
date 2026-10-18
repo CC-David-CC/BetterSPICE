@@ -45,6 +45,7 @@ fn create_main_window(app: &tauri::AppHandle) -> tauri::Result<()> {
                 .window_features(features)
                 .title("BetterSPICE")
                 .background_color(tauri::window::Color(13, 13, 13, 255))
+                .theme(Some(tauri::Theme::Dark))
                 .on_document_title_changed(|w, title| {
                     let _ = w.set_title(&title);
                 })

@@ -29,6 +29,7 @@
         "center": true,
         "resizable": true,
         "backgroundColor": "#0D0D0D",
+        "theme": "Dark",
         "dragDropEnabled": false
       }
     ],

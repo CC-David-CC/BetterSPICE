@@ -453,7 +453,7 @@ table.meas.spec td { white-space: normal; overflow-wrap: anywhere; }
 .sp-btn { flex: none; width: 24px; height: 22px; display: grid; place-items: center; border: 0; border-radius: var(--radius-surface); background: none; color: var(--muted); }
 .sp-btn:hover { color: var(--text); background: var(--raised); }
 .sp-plot.scope-live { flex: 1; min-height: 0; height: auto; }
-.tb.wide-tb { width: auto; padding: 0 8px; gap: 4px; display: inline-flex; align-items: center; font-size: 12px; font-weight: 600; }
+.tb.wide-tb, .scope-h .r .tb.wide-tb { width: auto; padding: 0 9px; gap: 5px; display: inline-flex; align-items: center; font-size: 12px; font-weight: 600; white-space: nowrap; }
 
 /* waveform hover readout: value of every trace under the pointer */
 .wave-tip { position: absolute; z-index: 3; pointer-events: none; min-width: 150px; max-width: 320px; padding: 5px 9px 6px; background: var(--surface); border: 1px solid var(--rule); border-radius: var(--radius-surface); font-size: 12px; }
