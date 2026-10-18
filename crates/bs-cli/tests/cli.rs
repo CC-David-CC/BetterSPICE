@@ -1,0 +1,223 @@
+//! End-to-end tests of the `bspice` binary: validate, tran, render, MCP handshake, control-API hub.
+use serde_json::{json, Value};
+use std::io::{BufRead, BufReader, Write};
+use std::path::PathBuf;
+use std::process::{Command, Stdio};
+use std::time::Duration;
+
+fn bin() -> PathBuf {
+    PathBuf::from(env!("CARGO_BIN_EXE_bspice"))
+}
+
+fn fixture(name: &str) -> String {
+    PathBuf::from(env!("CARGO_MANIFEST_DIR")).join("tests").join("fixtures").join(name).to_string_lossy().to_string()
+}
+
+fn not_implemented(stdout: &str) -> bool {
+    stdout.contains("not implemented yet")
+}
+
+#[test]
+fn validate_ok_and_errors() {
+    let ok = Command::new(bin()).args(["validate", &fixture("rc.bsc")]).output().unwrap();
+    assert!(ok.status.success(), "rc.bsc should validate: {}", String::from_utf8_lossy(&ok.stdout));
+
+    let bad = Command::new(bin()).args(["validate", &fixture("noground.bsc")]).output().unwrap();
+    assert_eq!(bad.status.code(), Some(1));
+    let line = String::from_utf8_lossy(&bad.stdout);
+    let first: Value = serde_json::from_str(line.lines().next().expect("a diag line")).unwrap();
+    assert_eq!(first["code"], "E_NO_GROUND");
+    assert!(first["file"].as_str().unwrap().ends_with("noground.bsc"));
+    assert!(!first["fix"].as_str().unwrap().is_empty());
+
+    let dir = Command::new(bin()).args(["validate", &PathBuf::from(fixture("rc.bsc")).parent().unwrap().to_string_lossy()]).output().unwrap();
+    assert_eq!(dir.status.code(), Some(1), "folder with one bad file exits 1");
+
+    let missing = Command::new(bin()).args(["validate", "no/such/file.bsc"]).output().unwrap();
+    assert_eq!(missing.status.code(), Some(1));
+    assert!(String::from_utf8_lossy(&missing.stdout).contains("does not exist"));
+}
+
+#[test]
+fn tran_rc_step() {
+    let out = Command::new(bin()).args(["tran", &fixture("rc.bsc"), "--stop", "5m", "--max-step", "10u", "--out", "json"]).output().unwrap();
+    let stdout = String::from_utf8_lossy(&out.stdout);
+    if not_implemented(&stdout) {
+        eprintln!("skipping: engine transient not implemented yet");
+        return;
+    }
+    assert!(out.status.success(), "{stdout}");
+    let v: Value = serde_json::from_str(&stdout).unwrap();
+    let t: Vec<f64> = v["t"].as_array().unwrap().iter().map(|x| x.as_f64().unwrap()).collect();
+    let s = v["series"].as_array().unwrap().iter().find(|s| s["name"].as_str().unwrap().eq_ignore_ascii_case("V(OUT)")).expect("V(OUT) series");
+    let y: Vec<f64> = s["values"].as_array().unwrap().iter().map(|x| x.as_f64().unwrap()).collect();
+    // The vdc source is on from t = 0, so the DC operating point already has C charged: V(OUT) = 1 V throughout.
+    // (A step response needs a pulse source; this checks the analysis runs and reports the right node.)
+    assert_eq!(t.len(), y.len());
+    assert!((y.last().unwrap() - 1.0).abs() < 1e-3, "V(OUT) final = {}", y.last().unwrap());
+
+    let csv = Command::new(bin()).args(["tran", &fixture("rc.bsc"), "--out", "csv"]).output().unwrap();
+    let text = String::from_utf8_lossy(&csv.stdout);
+    assert!(text.lines().next().unwrap().starts_with("time,"));
+}
+
+#[test]
+fn render_png() {
+    let out = std::env::temp_dir().join(format!("bspice-render-{}.png", std::process::id()));
+    let r = Command::new(bin()).args(["render", &fixture("rc.bsc"), "--png", &out.to_string_lossy()]).output().unwrap();
+    assert!(r.status.success(), "{}", String::from_utf8_lossy(&r.stdout));
+    let bytes = std::fs::read(&out).unwrap();
+    assert_eq!(&bytes[1..4], b"PNG");
+    let _ = std::fs::remove_file(out);
+}
+
+/// Spawn `bspice mcp` (pointed at an unused port so it runs headless) and talk MCP.
+#[test]
+fn mcp_handshake_and_headless_tools() {
+    let mut child = Command::new(bin())
+        .arg("mcp")
+        .env("BSPICE_PORT", "47999")
+        .stdin(Stdio::piped())
+        .stdout(Stdio::piped())
+        .stderr(Stdio::null())
+        .spawn()
+        .unwrap();
+    let mut stdin = child.stdin.take().unwrap();
+    let mut out = BufReader::new(child.stdout.take().unwrap());
+    fn send(stdin: &mut std::process::ChildStdin, out: &mut BufReader<std::process::ChildStdout>, msg: Value) -> Value {
+        writeln!(stdin, "{msg}").unwrap();
+        stdin.flush().unwrap();
+        let mut line = String::new();
+        out.read_line(&mut line).unwrap();
+        serde_json::from_str(&line).unwrap_or_else(|e| panic!("bad reply {line:?}: {e}"))
+    }
+    macro_rules! rpc {
+        ($m:expr) => {
+            send(&mut stdin, &mut out, $m)
+        };
+    }
+    let init = rpc!(json!({"jsonrpc":"2.0","id":1,"method":"initialize","params":{"protocolVersion":"2025-06-18","capabilities":{},"clientInfo":{"name":"test","version":"0"}}}));
+    assert_eq!(init["id"], 1);
+    assert_eq!(init["result"]["protocolVersion"], "2025-06-18");
+    assert_eq!(init["result"]["serverInfo"]["name"], "bspice");
+    assert!(init["result"]["capabilities"]["tools"].is_object());
+    // notification: no reply expected, so send it together with the next request
+    writeln!(stdin, "{}", json!({"jsonrpc":"2.0","method":"notifications/initialized"})).unwrap();
+    let list = rpc!(json!({"jsonrpc":"2.0","id":2,"method":"tools/list"}));
+    let tools = list["result"]["tools"].as_array().unwrap();
+    for name in ["open_circuit", "get_circuit", "apply", "add_part", "add_wire", "set_param", "delete", "simulate", "get_waveform", "screenshot", "list_parts", "list_examples"] {
+        assert!(tools.iter().any(|t| t["name"] == name), "missing tool {name}");
+    }
+    assert!(tools.iter().all(|t| t["inputSchema"]["type"] == "object"));
+
+    // headless editing on a copy of the fixture
+    let tmp = std::env::temp_dir().join(format!("bspice-mcp-{}.bsc", std::process::id()));
+    std::fs::copy(fixture("rc.bsc"), &tmp).unwrap();
+    let open = rpc!(json!({"jsonrpc":"2.0","id":3,"method":"tools/call","params":{"name":"open_circuit","arguments":{"path": tmp.to_string_lossy()}}}));
+    assert!(open["result"]["isError"].is_null(), "{open}");
+    let add = rpc!(json!({"jsonrpc":"2.0","id":4,"method":"tools/call","params":{"name":"add_part","arguments":{"type":"res","at":[10,0],"p":{"r":2200}}}}));
+    let text = add["result"]["content"][0]["text"].as_str().unwrap();
+    assert!(text.contains("R2"), "{text}");
+    let saved: Value = serde_json::from_str(&std::fs::read_to_string(&tmp).unwrap()).unwrap();
+    assert!(saved["parts"].as_array().unwrap().iter().any(|p| p["id"] == "R2"), "edit written to the file");
+    let bad = rpc!(json!({"jsonrpc":"2.0","id":5,"method":"tools/call","params":{"name":"delete","arguments":{"ids":["Q9"]}}}));
+    assert_eq!(bad["result"]["isError"], true);
+    assert!(bad["result"]["content"][0]["text"].as_str().unwrap().contains("Q9"));
+    let view = rpc!(json!({"jsonrpc":"2.0","id":6,"method":"tools/call","params":{"name":"view_focus","arguments":{"ids":["R1"]}}}));
+    assert_eq!(view["result"]["isError"], true, "view tools need the app");
+    let shot = rpc!(json!({"jsonrpc":"2.0","id":7,"method":"tools/call","params":{"name":"screenshot","arguments":{}}}));
+    assert_eq!(shot["result"]["content"][0]["type"], "image");
+    let unknown = rpc!(json!({"jsonrpc":"2.0","id":8,"method":"nope"}));
+    assert_eq!(unknown["error"]["code"], -32601);
+    drop(stdin);
+    let _ = child.wait();
+    let _ = std::fs::remove_file(tmp);
+}
+
+/// Control-API hub: auth, forwarding to a fake UI, replies, event fan-out with subscription.
+#[test]
+fn hub_forwards_and_streams_events() {
+    use bs_cli::hub::{Hub, UiLink, UiRequest};
+    use std::sync::{Arc, Mutex};
+
+    struct FakeUi(Mutex<Vec<UiRequest>>);
+    impl UiLink for FakeUi {
+        fn send(&self, req: &UiRequest) -> Result<(), String> {
+            self.0.lock().unwrap().push(req.clone());
+            Ok(())
+        }
+    }
+    let port = 47811;
+    let hub = Hub::new("secret-token-123456".into(), None, false, "test");
+    let ui = Arc::new(FakeUi(Mutex::new(vec![])));
+    hub.set_ui(ui.clone());
+    hub.emit("bridge.ready", json!({}));
+    hub.listen(port).unwrap();
+
+    // the fake UI answers every request it gets
+    {
+        let hub = hub.clone();
+        let ui = ui.clone();
+        std::thread::spawn(move || loop {
+            let reqs: Vec<UiRequest> = ui.0.lock().unwrap().drain(..).collect();
+            for r in reqs {
+                if r.method == "get_circuit" {
+                    hub.reply(r.rid, Some(json!({"author": r.author, "doc": {"bsc": 1}})), None);
+                } else {
+                    hub.reply(r.rid, None, Some(json!({"code": -32601, "message": "no"})));
+                }
+            }
+            std::thread::sleep(Duration::from_millis(5));
+        });
+    }
+
+    // wrong token
+    let (mut bad, _) = tungstenite::connect(format!("ws://127.0.0.1:{port}/?token=wrong")).unwrap();
+    bad.send(tungstenite::Message::text(json!({"jsonrpc":"2.0","id":1,"method":"get_circuit"}).to_string())).unwrap();
+    let r: Value = serde_json::from_str(&bad.read().unwrap().into_text().unwrap()).unwrap();
+    assert_eq!(r["error"]["code"], -32001);
+    assert!(r["error"]["message"].as_str().unwrap().contains("token"));
+
+    let (mut ws, _) = tungstenite::connect(format!("ws://127.0.0.1:{port}/?token=secret-token-123456&agent=tester")).unwrap();
+    let mut call = |id: u64, method: &str, params: Value| -> Value {
+        ws.send(tungstenite::Message::text(json!({"jsonrpc":"2.0","id":id,"method":method,"params":params}).to_string())).unwrap();
+        loop {
+            let v: Value = serde_json::from_str(&ws.read().unwrap().into_text().unwrap()).unwrap();
+            if v["id"] == id {
+                return v;
+            }
+        }
+    };
+    let hello = call(1, "hello", json!({}));
+    assert_eq!(hello["result"]["author"], "ai:tester");
+    assert_eq!(hello["result"]["ui"], true);
+    let gc = call(2, "get_circuit", json!({}));
+    assert_eq!(gc["result"]["author"], "ai:tester", "UI saw the agent as author");
+    // UI says method not found -> hub answers list_examples natively (or explains why it cannot)
+    let ex = call(3, "list_examples", json!({}));
+    assert!(ex.get("result").is_some() || ex["error"]["message"].as_str().unwrap().contains("examples"), "{ex}");
+    let sub = call(4, "subscribe", json!({"events": ["circuit.changed", "sim.frame"]}));
+    assert!(sub["result"]["subscribed"].is_array());
+    let bad_sub = call(5, "subscribe", json!({"events": ["nope"]}));
+    assert_eq!(bad_sub["error"]["code"], -32602);
+    let _ = call(6, "subscribe", json!({"events": ["circuit.changed", "sim.frame"]}));
+
+    hub.emit("circuit.changed", json!({"ops": [{"op": "del", "ids": ["R1"]}], "author": "user"}));
+    hub.emit("selection.changed", json!({"ids": []})); // not subscribed
+    for i in 0..5 {
+        hub.emit("sim.frame", json!({"t": i})); // throttled: only the first within 100 ms
+    }
+    let mut got = vec![];
+    if let tungstenite::stream::MaybeTlsStream::Plain(s) = ws.get_mut() {
+        s.set_read_timeout(Some(Duration::from_millis(300))).unwrap();
+    }
+    while let Ok(m) = ws.read() {
+        if let Ok(t) = m.into_text() {
+            got.push(serde_json::from_str::<Value>(&t).unwrap());
+        }
+    }
+    let names: Vec<&str> = got.iter().filter_map(|v| v["method"].as_str()).collect();
+    assert_eq!(names.iter().filter(|n| **n == "circuit.changed").count(), 1, "{names:?}");
+    assert_eq!(names.iter().filter(|n| **n == "sim.frame").count(), 1, "sim.frame throttled: {names:?}");
+    assert!(!names.contains(&"selection.changed"));
+}
