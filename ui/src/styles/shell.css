@@ -143,3 +143,7 @@
 .follow-ai.on i { background: var(--ai); }
 .drop.cols2 { width: 600px; column-count: 2; column-gap: 0; }
 .drop.cols2 button, .drop.cols2 hr { break-inside: avoid; }
+.drop.cols3 { width: 900px; column-count: 3; column-gap: 0; }
+.drop.cols3 button, .drop.cols3 hr { break-inside: avoid; }
+.drop button { height: auto; min-height: 30px; padding-top: 4px; padding-bottom: 4px; }
+.drop button > span:nth-child(2) { white-space: normal; overflow-wrap: anywhere; }

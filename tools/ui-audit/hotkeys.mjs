@@ -18,6 +18,7 @@ const browser = await puppeteer.launch({ executablePath: process.env.CHROME ?? '
 const page = await browser.newPage();
 await page.goto(url, { waitUntil: 'load' });
 await page.waitForFunction(() => !!window.__bs, { timeout: 15000 });
+await new Promise(r => setTimeout(r, 2000)); // taxonomy hotkeys register after taxonomy.json loads
 const { cmds, ekeys } = await page.evaluate(() => ({ cmds: window.__bs.commands(), ekeys: window.__bs.editorKeys() }));
 await browser.close();
 

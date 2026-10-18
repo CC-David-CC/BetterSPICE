@@ -63,6 +63,7 @@ export function registerCoreCommands() {
     { id: 'view.scope', label: 'Scope', hotkey: 'Alt+1', menuPath: 'View/Scope', group: 2, run: setDock('scope') },
     { id: 'view.bode', label: 'Bode plot', hotkey: 'Alt+2', menuPath: 'View/Bode', group: 2, run: setDock('bode') },
     { id: 'view.fft', label: 'FFT', hotkey: 'Alt+3', menuPath: 'View/FFT', group: 2, run: setDock('fft') },
+    { id: 'view.logic', label: 'Logic analyzer', hotkey: 'Alt+6', menuPath: 'View/Logic', group: 2, run: () => { if (viewMode.value === 'analysis') viewMode.value = 'schematic'; dockExtra.value = 'logic'; } },
     { id: 'view.diagnostics', label: 'Diagnostics', hotkey: 'Alt+4', menuPath: 'View/Diagnostics', group: 2, run: () => { if (viewMode.value === 'analysis') viewMode.value = 'schematic'; dockExtra.value = 'diagnostics'; } },
     { id: 'view.activity', label: 'Activity', hotkey: 'Alt+5', menuPath: 'View/Activity', group: 2, run: () => { if (viewMode.value === 'analysis') viewMode.value = 'schematic'; dockExtra.value = 'activity'; } },
     { id: 'view.followAI', label: 'Follow AI', hotkey: 'Ctrl+Shift+F', menuPath: 'View/Follow AI', group: 3, run: () => { followAI.value = !followAI.value; }, checked: () => followAI.value },

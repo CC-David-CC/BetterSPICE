@@ -37,7 +37,7 @@ function Menu({ name }: { name: string }) {
         {name}
       </button>
       {open && (
-        <div class={'drop' + (cmds.length + extras.length > 18 ? ' cols2' : '')} role="menu" aria-label={name}>
+        <div class={'drop' + (cmds.length + extras.length > 36 ? ' cols3' : cmds.length + extras.length > 18 ? ' cols2' : '')} role="menu" aria-label={name}>
           <MenuItems cmds={[...cmds, ...extras]} onDone={() => { openMenu.value = null; }} />
         </div>
       )}

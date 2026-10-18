@@ -72,6 +72,7 @@ const SCENARIOS = [
   { name: 'dock-bode', steps: [bs(() => window.__bs.run('view.bode'))] },
   { name: 'dock-fft', steps: [bs(() => window.__bs.run('view.fft'))] },
   { name: 'dock-cursors', steps: [click('.scope-h .r .tb:nth-child(3)')] },
+  { name: 'dock-logic', steps: [bs(() => window.__bs.run('view.logic'))] },
   { name: 'dock-console', steps: [bs(() => window.__bs.demoConsole())] },
   { name: 'dock-diagnostics', steps: [bs(() => window.__bs.demoDiags())] },
   { name: 'dock-activity', steps: [bs(() => window.__bs.demoActivity())] },

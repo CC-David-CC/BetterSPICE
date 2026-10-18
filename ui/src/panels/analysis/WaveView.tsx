@@ -20,6 +20,8 @@ export interface WaveViewProps {
   zoomCmd?: { n: number; dir: 1 | -1 };
   /** show a legend strip above the plot */
   legend?: boolean;
+  /** the visible x range changed (null = full range / following) */
+  onRangeChange?: (r: [number, number] | null) => void;
   /** a legend entry is hovered (null when the pointer leaves) */
   onSeriesHover?: (name: string | null) => void;
 }
@@ -72,6 +74,7 @@ export function WaveView(props: WaveViewProps) {
     return () => ro.disconnect();
   }, []);
   useEffect(() => { setXr(null); setYr([]); }, [props.resetKey]);
+  useEffect(() => { props.onRangeChange?.(xr); }, [xr]);
   useEffect(() => { if (cursors && !cur) { const a = fx(vx[0]), b = fx(vx[1]); setCur([ifx(a + (b - a) * 0.3), ifx(a + (b - a) * 0.7)]); } if (!cursors) setCur(null); }, [cursors]);
   const lastZoom = useRef(props.zoomCmd?.n ?? 0);
   useEffect(() => {

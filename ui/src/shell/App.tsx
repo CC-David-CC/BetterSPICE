@@ -29,11 +29,13 @@ import { ImportReport } from '@/panels/import/ImportReport';
 import { ExportImage } from '@/panels/export/ExportImage';
 import { loadExamples } from '@/panels/examples/data';
 import { installTestHooks, loadStressDoc } from './testHooks';
+import { registerTaxonomyHotkeys } from '@/panels/library/taxkeys';
 
 registerCoreCommands();
 // theme attributes change synchronously, before any canvas redraws
 effect(() => { document.documentElement.dataset.ground = theme.value; document.documentElement.dataset.vcolor = voltageColours.value; });
 installTestHooks();
+registerTaxonomyHotkeys();
 loadStressDoc().catch(e => console.error('stress doc failed', e));
 
 function Side() {
