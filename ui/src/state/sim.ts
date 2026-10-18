@@ -9,6 +9,7 @@ import { WasmEngine, wasmAvailable, loadWasmModule } from '../engine/wasm';
 import { doc, root, sheetPath, docDiags, topology, onChange, applyOps, type Author } from './circuit';
 import { flatten, hasSheets, pathPrefix, type FlatResult } from '../editor/flatten';
 import { digitalReset, digitalRecord, digitalTick } from '../logic/digital';
+import { pushConsole } from './ui';
 
 export interface LiveFrame extends Frame {
   /** wire currents, index = doc.wires index, positive from end a to end b */
@@ -168,6 +169,7 @@ function loadEngine(r: BscDoc) {
     engineName.value = engine.name as 'js' | 'wasm';
     engineDiags.value = ed;
     loadDiags.value = ld;
+    scriptDiagsToConsole(ld);
     runDiags.value = [];
     halted.value = !engine.runnable();
     dt.value = engine.dt();
@@ -184,9 +186,10 @@ function editEngine(r: BscDoc) {
   // an edit may fix earlier runtime errors: keep only runtime warnings
   runDiags.value = runDiags.peek().filter(x => x.severity === 'warning');
   // while paused, one timestep refreshes pin currents so readouts are not stale
-  if (!running.peek() && engine.runnable()) { const rr = engine.advance(engine.dt(), 50); if (rr.diags.length) runDiags.value = [...runDiags.peek(), ...rr.diags]; }
+  if (!running.peek() && engine.runnable()) { const rr = engine.advance(engine.dt(), 50); drainConsole(); scriptDiagsToConsole(rr.diags); if (rr.diags.length) runDiags.value = [...runDiags.peek(), ...rr.diags]; }
   batch(() => {
     loadDiags.value = ld;
+    scriptDiagsToConsole(ld);
     halted.value = !engine.runnable();
     dt.value = engine.dt();
   });
@@ -278,12 +281,36 @@ export function setParam(id: string, key: string, value: unknown, author: Author
 export function reportFps(v: number) { fps.value = v; }
 
 function handleReport(nd: Diag[], halt?: boolean) {
+  drainConsole();
+  scriptDiagsToConsole(nd);
   if (nd.length) runDiags.value = [...runDiags.peek(), ...nd].slice(-50);
   if (halt) halted.value = true;
 }
 function bumpTraces() {
   const t = traces.peek();
   traces.value = { ...t, version: t.version + 1 };
+}
+
+/* ------------------------------------------------------------ console (ctrl print / log, script errors) */
+/** Most lines pushed per drain; a chatty controller (log every step) would otherwise flood the Console panel. */
+const CONSOLE_MAX_PER_DRAIN = 200;
+/** Move the engine's ctrl log() / print lines to the Console panel (AG3, ui.ts pushConsole). */
+export function drainConsole() {
+  const take = (engine as any).takeLogs as (() => { t: number; part: string; text: string }[]) | undefined;
+  if (typeof take !== 'function') return;
+  let logs: { t: number; part: string; text: string }[];
+  try { logs = take.call(engine) || []; } catch (e) { console.error('takeLogs failed', e); return; }
+  if (!logs.length) return;
+  if (logs.length > CONSOLE_MAX_PER_DRAIN) {
+    const dropped = logs.length - CONSOLE_MAX_PER_DRAIN;
+    pushConsole(String(logs[0].part), `… ${dropped} earlier console lines in this frame were dropped (more than ${CONSOLE_MAX_PER_DRAIN} per frame)`, 'log', logs[0].t);
+    logs = logs.slice(-CONSOLE_MAX_PER_DRAIN);
+  }
+  for (const l of logs) pushConsole(String(l.part), String(l.text), 'log', typeof l.t === 'number' ? l.t : undefined);
+}
+/** Script errors (E_SCRIPT: ctrl compile / runtime errors) also go to the Console panel as errors. */
+function scriptDiagsToConsole(ds: Diag[]) {
+  for (const d of ds) if (d.code === 'E_SCRIPT') pushConsole(d.parts[0] || 'ctrl', d.message, 'error', d.time ?? undefined);
 }
 
 /* ------------------------------------------------------------ document follow */

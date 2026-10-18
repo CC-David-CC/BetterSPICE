@@ -142,6 +142,8 @@ export interface LiveEngine {
   digitalChannels?(): { name: string; width: number; part: string }[];
   /** Digital edges since the last call (first call: initial values). value NaN = X/Z. */
   takeDigital?(): { t: ArrayLike<number>; ch: ArrayLike<number>; value: ArrayLike<number> };
+  /** Console lines from ctrl log() / print since the last call (drains). */
+  takeLogs?(): { t: number; part: string; text: string }[];
 }
 
 export const pkey = (x: number, y: number) => x + ',' + y;

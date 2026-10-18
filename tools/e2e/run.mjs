@@ -188,6 +188,28 @@ try {
     check('logic analyzer records the counter bus', r.traces.length > 0 && n >= 4, `${r.source}: ${r.traces.join(', ')}`);
   });
 
+  /* ---------------------------------------------------------- ctrl console (log() -> Console panel) */
+  await run('console', async () => {
+    const f = path.join(root, 'examples', 'digital-control', 'digital-pi-buck.bsc');
+    if (!fs.existsSync(f)) { check('ctrl log() lines reach the Console panel', false, 'example missing: ' + f); return; }
+    // the example's controller with a log() in init and one in step (once, on the first sample)
+    const d = JSON.parse(fs.readFileSync(f, 'utf8'));
+    const u = d.parts.find(p => p.type === 'ctrl');
+    u.p.code = u.p.code.replace('fn init(s) {', 'fn init(s) {\n    log("e2e init");\n    s.said = false;')
+      .replace('fn step(s, t, ain) {', 'fn step(s, t, ain) {\n    if !s.said { log("e2e step at t = " + t); s.said = true; }');
+    const r = await ev(async json => {
+      const { C, S } = window.__bsState;
+      if (S.engineName.peek() !== 'wasm' && S.useEngine) { try { await S.useEngine('wasm'); } catch { /* JS fallback */ } }
+      C.openDoc(json); S.play();
+      await new Promise(r => setTimeout(r, 2500));
+      S.pause();
+      const lines = (window.__bsState.consoleLog?.peek?.() || []).map(e => `${e.part}:${e.level}:${e.text}`);
+      return { engine: S.engineName.peek(), lines: lines.slice(-6), n: lines.length, errs: S.diags.peek().filter(x => x.severity === 'error').map(x => x.code + ' ' + x.message) };
+    }, JSON.stringify(d));
+    const ok = r.lines.some(l => /e2e init/.test(l)) && r.lines.some(l => /e2e step/.test(l));
+    check('ctrl log() lines reach the Console panel', ok, `${r.engine}: ${r.lines.join(' | ') || 'no console lines'}${r.errs.length ? ' · ' + r.errs.join(' | ') : ''}`);
+  });
+
   /* ---------------------------------------------------------- export */
   await run('export', async () => {
     const r = await ev(async () => { const s = window.__bsState.exportSvg({ theme: 'light' }); const p = await window.__bsState.exportPngDataUrl(1); return { svg: s.slice(0, 5), len: s.length, png: p.slice(0, 22), plen: p.length }; });
