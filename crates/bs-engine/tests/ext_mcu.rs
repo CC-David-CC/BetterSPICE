@@ -1,7 +1,6 @@
 //! mcu: ctrl programs on MCU pins (DEVICES_EXT B9).
 mod common;
 use bs_engine::analysis;
-use bs_engine::*;
 use common::*;
 
 #[test]
