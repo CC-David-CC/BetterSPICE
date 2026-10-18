@@ -1,0 +1,1025 @@
+//! Real models replacing placeholders: `darr` (ULN2003 / ULN2803), `timer556`
+//! (two core 555 cores), `pot_dual`, `xfmr_multi`, `bridge_sensor`,
+//! `asensor`, `inamp`, `isense_hall`, `mult`, `audioamp`, `digipot`,
+//! `display` (placeholder plus an exact backlight LED).
+//!
+//! Amplifier-like blocks share one structure: a target function of the pin
+//! voltages (clamped to the rails) drives an internal node through a single
+//! pole, and an output stage follows that node through rout, sourcing from
+//! the positive supply pin and sinking to the negative one (exact KCL).
+
+use super::common::*;
+use super::{ic, tables};
+use crate::checks::DcInfo;
+use crate::circuit::Part;
+use crate::device::{Cap2, Device, FdBlock, G2};
+use crate::diag::Diag;
+use crate::engine::{AcceptCtx, LoadCtx, Setup, States};
+use crate::num::{sclamp, smax};
+use std::f64::consts::PI;
+
+pub const ANALOG_TYPES: &[&str] = &["darr", "timer556", "pot_dual", "xfmr_multi", "bridge_sensor", "asensor", "inamp", "isense_hall", "mult", "audioamp", "digipot", "display"];
+
+pub fn owns(kind: &str) -> bool {
+    ANALOG_TYPES.contains(&kind)
+}
+
+fn names(p: &Part) -> &'static [&'static str] {
+    tables::names(&p.kind, p.variant.as_deref()).unwrap_or(&[])
+}
+
+fn idx(p: &Part, n: &str) -> usize {
+    names(p).iter().position(|x| *x == n).unwrap_or_else(|| panic!("{} has no pin {n}", p.kind))
+}
+
+pub fn specs(kind: &str) -> Option<Vec<Spec>> {
+    Some(match kind {
+        "darr" => vec![gt0("rin"), gt0("vce_sat"), gt0("imax")],
+        "timer556" => vec![],
+        "pot_dual" => vec![gt0("r"), range("pos", 0.0, 1.0), ge0("r_end")],
+        "xfmr_multi" => vec![gt0("lp"), gt0("ratio"), gt0("ratio2"), gt0("ratio_aux"), range("k", 0.0, 1.0), ge0("rp"), ge0("rs"), gt0("n")],
+        "bridge_sensor" => vec![gt0("r_bridge"), any("sens"), any("x"), any("zero")],
+        "asensor" => vec![any("x"), any("sens"), any("offset"), range("ratiometric", 0.0, 1.0), gt0("vcc_ref"), gt0("rout"), ge0("icc"), ge0("tau")],
+        "inamp" => vec![gt0("rf"), any("gain"), gt0("gbw"), gt0("slew"), any("vos"), any("cmrr_db"), ge0("rail"), ge0("iq")],
+        "isense_hall" => vec![any("sens"), gt0("r_ip"), gt0("bw")],
+        "mult" => vec![gt0("scale"), gt0("bw")],
+        "audioamp" => vec![any("gain"), gt0("pout"), ge0("iq"), range("eff", 0.05, 1.0), ge0("rail"), ge0("fsw")],
+        "digipot" => vec![gt0("r"), range("steps", 2.0, 1024.0), ge0("code"), ge0("r_w")],
+        "display" => vec![ge0("idd"), gt0("vf_bl")],
+        _ => return None,
+    })
+}
+
+pub fn dc_info(p: &Part) -> Option<DcInfo> {
+    if !owns(&p.kind) {
+        return None;
+    }
+    let n = p.pins.len();
+    let all: Vec<usize> = (0..n).collect();
+    let d = |groups: Vec<Vec<usize>>, optional: Vec<usize>| Some(DcInfo { groups, vbranches: vec![], ibranches: vec![], optional });
+    match p.kind.as_str() {
+        "xfmr_multi" => {
+            let w = windings(p);
+            d(w.iter().map(|x| vec![x.0, x.1]).collect(), vec![])
+        }
+        "display" => {
+            let nm: Vec<String> = names(p).iter().map(|s| s.to_string()).collect();
+            Some(ic::placeholder_dc(p, &nm))
+        }
+        "audioamp" if p.variant.as_deref() == Some("lm386") => d(vec![all], vec![idx(p, "BYP")]),
+        _ => d(vec![all], vec![]),
+    }
+}
+
+// ------------------------------------------------------------ shared amp
+
+/// Output stage: nodes OUT, VP, VN, Y; out follows Y through r.
+fn out_stage(r: f64, v: &[f64], i: &mut [f64]) {
+    let io = (v[0] - v[3]) / r;
+    let w = 1e-7;
+    i[0] = io;
+    i[1] = smax(-io, 0.0, w);
+    i[2] = -smax(io, 0.0, w);
+    i[3] = 0.0;
+}
+
+/// Pole node: tau dY/dt + Y = target (target computed by the caller's FdBlock row).
+struct Pole {
+    y: usize,
+    c: Cap2,
+    tau: f64,
+}
+
+impl Pole {
+    fn setup(s: &mut Setup, tau: f64, what: &str) -> Pole {
+        let y = s.internal(what);
+        Pole { y, c: Cap2::new(s, y, 0), tau }
+    }
+    fn load(&self, cx: &mut LoadCtx) {
+        self.c.load(cx, self.tau);
+    }
+}
+
+// -------------------------------------------------------------------- darr
+
+pub struct Darr {
+    nets: Vec<usize>,
+    ch: Vec<(usize, usize, usize, usize)>, // (in pin, out pin, b1 node, b2 node)
+    gnd: usize,
+    com: usize,
+    q: Vec<(Npn, Npn)>,
+    res: Vec<(G2, f64, usize, usize)>,
+    clamp: Vec<Led>,
+    rin: f64,
+    imax: f64,
+    warned: bool,
+    diags: Vec<Diag>,
+    id: String,
+}
+
+impl Darr {
+    pub fn build(p: &Part) -> Result<Box<dyn Device>, Diag> {
+        let nch = if p.variant.as_deref() == Some("uln2803") { 8 } else { 7 };
+        let ch = (1..=nch).map(|k| (idx(p, &format!("in{k}")), idx(p, &format!("out{k}")), 0, 0)).collect();
+        Ok(Box::new(Darr {
+            nets: p.nets.clone(),
+            ch,
+            gnd: idx(p, "gnd"),
+            com: idx(p, "com"),
+            q: Vec::new(),
+            res: Vec::new(),
+            clamp: Vec::new(),
+            rin: p.num("rin", 2.7e3),
+            imax: p.num("imax", 0.5),
+            warned: false,
+            diags: Vec::new(),
+            id: p.id.clone(),
+        }))
+    }
+}
+
+impl Device for Darr {
+    fn setup(&mut self, s: &mut Setup) {
+        let n = self.nets.clone();
+        let g = n[self.gnd];
+        for c in self.ch.iter_mut() {
+            c.2 = s.internal("darlington base");
+            c.3 = s.internal("darlington emitter");
+            let (inp, out, b1, b2) = (n[c.0], n[c.1], c.2, c.3);
+            let mut q1 = Npn::new(out, b1, b2, 1e-14, 150.0, 1.0);
+            let mut q2 = Npn::new(out, b2, g, 5e-14, 150.0, 1.0);
+            q1.setup(s);
+            q2.setup(s);
+            self.q.push((q1, q2));
+            self.res.push((G2::new(s, inp, b1), self.rin, c.0, usize::MAX));
+            self.res.push((G2::new(s, b1, b2), 7.2e3, usize::MAX, usize::MAX));
+            self.res.push((G2::new(s, b2, g), 3e3, usize::MAX, self.gnd));
+            let mut d = Led::new(out, n[self.com], 0.8, 0.1, 1.8);
+            d.setup(s);
+            self.clamp.push(d);
+        }
+    }
+    fn load(&mut self, cx: &mut LoadCtx) {
+        for (a, b) in self.q.iter_mut() {
+            a.load(cx);
+            b.load(cx);
+        }
+        for (g, r, _, _) in &self.res {
+            g.conductance(cx, 1.0 / r);
+        }
+        for d in self.clamp.iter_mut() {
+            d.load(cx);
+        }
+    }
+    fn converged(&self, x: &[f64]) -> bool {
+        self.q.iter().all(|(a, b)| a.converged(x) && b.converged(x)) && self.clamp.iter().all(|d| d.converged(x))
+    }
+    fn accept(&mut self, a: &AcceptCtx) -> bool {
+        if !self.warned {
+            for (k, (q1, q2)) in self.q.iter().enumerate() {
+                let i = q1.currents(a.x).0 + q2.currents(a.x).0;
+                if i > self.imax {
+                    self.warned = true;
+                    let _ = k;
+                    self.diags.push(rating(&self.id, "output current", i, "A", "imax", self.imax, a.t));
+                    break;
+                }
+            }
+        }
+        false
+    }
+    fn pin_currents(&self, x: &[f64], _st: &States, out: &mut [f64]) {
+        for v in out.iter_mut() {
+            *v = 0.0;
+        }
+        for (k, c) in self.ch.iter().enumerate() {
+            let (q1, q2) = &self.q[k];
+            let (ic1, _) = q1.currents(x);
+            let (ic2, ib2) = q2.currents(x);
+            let iin = self.res[3 * k].0.v(x) / self.rin;
+            let i3k = self.res[3 * k + 2].0.v(x) / 3e3;
+            let id = self.clamp[k].current(x);
+            out[c.0] += iin;
+            out[c.1] += ic1 + ic2 + id;
+            out[self.com] -= id;
+            // emitter of Q2 and the 3 k return to gnd
+            out[self.gnd] -= ic2 + ib2 + i3k;
+            let _ = ic1;
+        }
+        // remaining imbalance (Q1 emitter current goes into Q2's base) is internal: fix up exactly
+        let s: f64 = out.iter().sum();
+        out[self.gnd] -= s;
+    }
+    fn take_diags(&mut self) -> Vec<Diag> {
+        std::mem::take(&mut self.diags)
+    }
+}
+
+// ---------------------------------------------------------------- timer556
+
+pub struct Timer556 {
+    a: crate::devices::ics::Timer555,
+    b: crate::devices::ics::Timer555,
+    map: [[usize; 8]; 2],
+}
+
+impl Timer556 {
+    pub fn build(p: &Part) -> Result<Box<dyn Device>, Diag> {
+        // core 555 pin order: gnd, trig, out, reset, ctrl, thr, dis, vcc
+        let side = |k: &str| [idx(p, "GND"), idx(p, &format!("TRIG{k}")), idx(p, &format!("OUT{k}")), idx(p, &format!("RST{k}")), idx(p, &format!("CTRL{k}")), idx(p, &format!("THR{k}")), idx(p, &format!("DIS{k}")), idx(p, "VCC")];
+        let map = [side("1"), side("2")];
+        let mk = |m: &[usize; 8]| {
+            let mut q = p.clone();
+            q.kind = "timer555".into();
+            q.variant = None;
+            q.nets = m.iter().map(|&k| p.nets[k]).collect();
+            q.pins = m.iter().map(|&k| p.pins[k]).collect();
+            crate::devices::ics::Timer555::new(&q)
+        };
+        Ok(Box::new(Timer556 { a: mk(&map[0]), b: mk(&map[1]), map }))
+    }
+}
+
+impl Device for Timer556 {
+    fn setup(&mut self, s: &mut Setup) {
+        self.a.setup(s);
+        self.b.setup(s);
+    }
+    fn load(&mut self, cx: &mut LoadCtx) {
+        self.a.load(cx);
+        self.b.load(cx);
+    }
+    fn converged(&self, x: &[f64]) -> bool {
+        self.a.converged(x) && self.b.converged(x)
+    }
+    fn event(&self, a: &AcceptCtx) -> bool {
+        self.a.event(a) || self.b.event(a)
+    }
+    fn accept(&mut self, a: &AcceptCtx) -> bool {
+        let x = self.a.accept(a);
+        self.b.accept(a) | x
+    }
+    fn has_breakpoints(&self) -> bool {
+        self.a.has_breakpoints() || self.b.has_breakpoints()
+    }
+    fn next_breakpoint(&self, t: f64) -> f64 {
+        self.a.next_breakpoint(t).min(self.b.next_breakpoint(t))
+    }
+    fn max_step(&self) -> f64 {
+        self.a.max_step().min(self.b.max_step())
+    }
+    fn pin_currents(&self, x: &[f64], st: &States, out: &mut [f64]) {
+        for v in out.iter_mut() {
+            *v = 0.0;
+        }
+        let mut buf = [0.0; 8];
+        for (t, m) in [(&self.a, &self.map[0]), (&self.b, &self.map[1])] {
+            t.pin_currents(x, st, &mut buf);
+            for k in 0..8 {
+                out[m[k]] += buf[k];
+            }
+        }
+    }
+    fn digital(&self, out: &mut Vec<crate::device::DigitalValue>) {
+        self.a.digital(out);
+        self.b.digital(out);
+    }
+}
+
+// ------------------------------------------------------- pot_dual, bridge
+
+pub struct Resistors {
+    nets: Vec<usize>,
+    r: Vec<(G2, f64, usize, usize)>,
+    kind: u8,
+    rr: f64,
+    r_end: f64,
+    log: bool,
+}
+
+fn taper(pos: f64, log: bool) -> f64 {
+    let pos = pos.clamp(0.0, 1.0);
+    if log {
+        (10f64.powf(2.0 * pos) - 1.0) / 99.0
+    } else {
+        pos
+    }
+}
+
+impl Resistors {
+    pub fn build(p: &Part) -> Result<Box<dyn Device>, Diag> {
+        let mut d = Resistors { nets: p.nets.clone(), r: Vec::new(), kind: 0, rr: 0.0, r_end: 0.0, log: false };
+        if p.kind == "pot_dual" {
+            d.kind = 1;
+            d.rr = p.num("r", 10e3);
+            d.r_end = p.num("r_end", 0.005 * d.rr);
+            d.log = p.variant.as_deref() == Some("log");
+            for g in 0..2 {
+                d.r.push((G2::default(), 0.0, 3 * g, 3 * g + 2));
+                d.r.push((G2::default(), 0.0, 3 * g + 2, 3 * g + 1));
+            }
+            d.set_pos(p.num("pos", 0.5));
+        } else {
+            // bridge_sensor: exc+, exc-, out+, out-
+            d.kind = 2;
+            let r = p.num("r_bridge", 350.0);
+            let delta = (p.num("sens", 2.0) * p.num("x", 0.0) + p.num("zero", 0.0)) * 1e-3;
+            d.r.push((G2::default(), r * (1.0 - delta), 0, 2));
+            d.r.push((G2::default(), r * (1.0 + delta), 2, 1));
+            d.r.push((G2::default(), r * (1.0 + delta), 0, 3));
+            d.r.push((G2::default(), r * (1.0 - delta), 3, 1));
+        }
+        Ok(Box::new(d))
+    }
+    fn set_pos(&mut self, pos: f64) {
+        let f = taper(pos, self.log);
+        for g in 0..2 {
+            self.r[2 * g].1 = self.rr * f + self.r_end;
+            self.r[2 * g + 1].1 = self.rr * (1.0 - f) + self.r_end;
+        }
+    }
+}
+
+impl Device for Resistors {
+    fn setup(&mut self, s: &mut Setup) {
+        for (g, _, a, b) in self.r.iter_mut() {
+            *g = G2::new(s, self.nets[*a], self.nets[*b]);
+        }
+    }
+    fn load(&mut self, cx: &mut LoadCtx) {
+        for (g, r, _, _) in &self.r {
+            g.conductance(cx, 1.0 / r);
+        }
+    }
+    fn pin_currents(&self, x: &[f64], _st: &States, out: &mut [f64]) {
+        for v in out.iter_mut() {
+            *v = 0.0;
+        }
+        for (g, r, a, b) in &self.r {
+            let i = g.v(x) / r;
+            out[*a] += i;
+            out[*b] -= i;
+        }
+    }
+    fn update(&mut self, p: &Part) -> Result<bool, Diag> {
+        if self.kind == 1 {
+            self.set_pos(p.num("pos", 0.5));
+        } else {
+            let r = p.num("r_bridge", 350.0);
+            let delta = (p.num("sens", 2.0) * p.num("x", 0.0) + p.num("zero", 0.0)) * 1e-3;
+            let v = [r * (1.0 - delta), r * (1.0 + delta), r * (1.0 + delta), r * (1.0 - delta)];
+            for (k, e) in self.r.iter_mut().enumerate() {
+                e.1 = v[k];
+            }
+        }
+        Ok(true)
+    }
+}
+
+// --------------------------------------------------------------- xfmr_multi
+
+/// (a pin, b pin, turns relative to the primary)
+fn windings(p: &Part) -> Vec<(usize, usize, f64)> {
+    let r = p.num("ratio", 1.0);
+    match p.variant.as_deref() {
+        Some("ct_pri") => vec![(0, 1, 0.5), (1, 2, 0.5), (3, 4, r)],
+        Some("dual") => vec![(0, 1, 1.0), (2, 3, r), (4, 5, p.num("ratio2", r))],
+        Some("flyback") => vec![(0, 1, 1.0), (2, 3, p.num("ratio_aux", 0.2)), (4, 5, r)],
+        Some("current") => vec![(0, 1, 1.0), (2, 3, p.num("n", 100.0))],
+        _ => vec![(0, 1, 1.0), (2, 3, 0.5 * r), (3, 4, 0.5 * r)],
+    }
+}
+
+pub struct XfmrMulti {
+    w: Vec<(Coil, usize, usize)>,
+    l: Vec<f64>,
+    m: Vec<Vec<f64>>,
+    h: Vec<Vec<usize>>,
+    st: Vec<usize>,
+}
+
+impl XfmrMulti {
+    pub fn build(p: &Part) -> Result<Box<dyn Device>, Diag> {
+        let lp = p.num("lp", 1e-3);
+        let k = p.num("k", if p.variant.as_deref() == Some("flyback") { 0.98 } else { 0.999 });
+        let ws = windings(p);
+        let l: Vec<f64> = ws.iter().map(|w| lp * w.2 * w.2).collect();
+        let n = ws.len();
+        let mut m = vec![vec![0.0; n]; n];
+        for i in 0..n {
+            for j in 0..n {
+                m[i][j] = if i == j { l[i] } else { k * (l[i] * l[j]).sqrt() };
+            }
+        }
+        let (rp, rs) = (p.num("rp", 0.0), p.num("rs", 0.0));
+        let w = ws.iter().enumerate().map(|(i, x)| (Coil::new(p.nets[x.0], p.nets[x.1], if i == 0 { rp } else { rs }, 0.0), x.0, x.1)).collect();
+        Ok(Box::new(XfmrMulti { w, l, m, h: Vec::new(), st: Vec::new() }))
+    }
+}
+
+impl Device for XfmrMulti {
+    fn setup(&mut self, s: &mut Setup) {
+        for (c, _, _) in self.w.iter_mut() {
+            c.setup(s, "winding");
+        }
+        let n = self.w.len();
+        self.h = (0..n).map(|i| (0..n).map(|j| s.entry(self.w[i].0.br, self.w[j].0.br)).collect()).collect();
+        self.st = (0..n).map(|_| s.state_flux()).collect();
+    }
+    fn load(&mut self, cx: &mut LoadCtx) {
+        let n = self.w.len();
+        for (c, _, _) in &self.w {
+            c.load(cx);
+        }
+        let _ = &self.l;
+        for i in 0..n {
+            let f: f64 = (0..n).map(|j| self.m[i][j] * cx.x[self.w[j].0.br]).sum();
+            let (cq, ag0) = cx.integrate(self.st[i], f);
+            for j in 0..n {
+                cx.m[self.h[i][j]] -= ag0 * self.m[i][j];
+            }
+            cx.rhs[self.w[i].0.br] += cq - ag0 * f;
+        }
+    }
+    fn pin_currents(&self, x: &[f64], _st: &States, out: &mut [f64]) {
+        for v in out.iter_mut() {
+            *v = 0.0;
+        }
+        for (c, a, b) in &self.w {
+            let i = c.i(x);
+            out[*a] += i;
+            out[*b] -= i;
+        }
+    }
+}
+
+// ------------------------------------------------------- amplifier blocks
+
+#[derive(Clone, Copy, Debug, PartialEq)]
+enum AmpKind {
+    /// inamp rg: target = ref + (v(rg1) - v(rg2)) + rf (i1 - i2)
+    InampRg { rf: f64, rbuf: f64 },
+    /// out = ref + gain (in+ - in- - vos)
+    Diff { gain: f64 },
+    /// AD633: (x1 - x2)(y1 - y2)/scale + z
+    Mult { scale: f64 },
+    /// ACS712: vq + sens i (vcc / 5)
+    Hall { sens: f64, rip: f64 },
+    /// asensor: offset + sens x (ratiometric optional)
+    Sensor { x: f64, sens: f64, offset: f64, ratio: bool, vref: f64 },
+    /// audio: VDD/2 +- gain/2 vin (btl), VDD/2 + gain vin (se)
+    Audio { gain: f64, sign: f64 },
+    /// LM386: VS/2 + 30 k i(gain network)
+    Lm386,
+}
+
+/// Target function. Node order: Y, then the pins listed in `tnodes`.
+#[derive(Clone, Copy, Debug)]
+struct AmpP {
+    kind: AmpKind,
+    rail: f64,
+    vos: f64,
+}
+
+/// v: [Y, n1 .. n7]; nodes per kind:
+/// InampRg: in+, in-, rg1, rg2, ref, v+, v-
+/// Diff:    in+, in-, ref, v+, v-, -, -
+/// Mult:    x1, x2, y1, y2, z, v+, v-
+/// Hall:    ip+, ip-, vcc, gnd, -, -, -
+/// Sensor:  vcc, gnd, -, ...
+/// Audio:   in+, in-, vdd, gnd, -, -, -
+/// Lm386:   g1, g8, vs, gnd, -, -, -
+fn amp_target(p: &AmpP, v: &[f64], i: &mut [f64]) {
+    for x in i.iter_mut() {
+        *x = 0.0;
+    }
+    let (t, lo, hi) = match p.kind {
+        AmpKind::InampRg { rf, rbuf } => {
+            let (ip, im, r1, r2, rf_, vp, vn) = (v[1], v[2], v[3], v[4], v[5], v[6], v[7]);
+            let i1 = (ip - r1) / rbuf;
+            let i2 = (im - r2) / rbuf;
+            (rf_ + (r1 - r2) + rf * (i1 - i2) + p.vos, vn, vp)
+        }
+        AmpKind::Diff { gain } => (v[3] + gain * (v[1] - v[2] - p.vos), v[5], v[4]),
+        AmpKind::Mult { scale } => ((v[1] - v[2]) * (v[3] - v[4]) / scale + v[5], v[7], v[6]),
+        AmpKind::Hall { sens, rip } => {
+            let i_ip = (v[1] - v[2]) / rip;
+            let vcc = v[3] - v[4];
+            (v[4] + 0.5 * vcc + sens * i_ip * vcc / 5.0, v[4], v[3])
+        }
+        AmpKind::Sensor { x, sens, offset, ratio, vref } => {
+            let vcc = v[1] - v[2];
+            let o = offset + sens * x;
+            (v[2] + if ratio { o * vcc / vref } else { o }, v[2], v[1])
+        }
+        AmpKind::Audio { gain, sign } => {
+            let vdd = v[3] - v[4];
+            (v[4] + 0.5 * vdd + sign * gain * (v[1] - v[2]), v[4], v[3])
+        }
+        AmpKind::Lm386 => {
+            // current through the internal 150 ohm emitter resistor of the gain network
+            let ig = ((v[5] - v[6]) - (v[1] - v[2])) / 150.0;
+            let vs = v[3] - v[4];
+            (v[4] + 0.5 * vs + 30e3 * ig, v[4], v[3])
+        }
+    };
+    let rail = p.rail.min(0.25 * (hi - lo).abs().max(1e-3));
+    let tc = sclamp(t, lo + rail, hi - rail, 0.02);
+    i[0] = v[0] - tc;
+}
+
+struct OutDef {
+    pin: usize,
+    vp: usize,
+    vn: usize,
+    r: f64,
+    fd: FdBlock,
+    pole: Option<Pole>,
+    tgt: FdBlock,
+    p: AmpP,
+    tnodes: [usize; 7],
+}
+
+pub struct Amp {
+    nets: Vec<usize>,
+    outs: Vec<OutDef>,
+    taus: Vec<f64>,
+    /// Extra linear elements: (G2, conductance, pin a, pin b) with pin usize::MAX = internal/none.
+    lin: Vec<(G2, f64, usize, usize)>,
+    /// Bias / supply currents: (G2, current, pin a, pin b) a -> b, smooth at low voltage.
+    isrc: Vec<(G2, f64, usize, usize)>,
+    /// Input buffers of the rg inamp: nodes [rg pin, in pin, v+, v-] through rbuf.
+    bufs: Vec<(FdBlock, usize, usize, f64)>,
+    /// LM386: in+/in- drive a Norton into the gain pins (VCCS): handles and pins.
+    vccs: Option<([usize; 4], [usize; 4])>,
+    readout: &'static str,
+}
+
+impl Amp {
+    pub fn build(p: &Part) -> Result<Box<dyn Device>, Diag> {
+        let i = |n: &str| idx(p, n);
+        let mut a = Amp { nets: p.nets.clone(), outs: Vec::new(), taus: Vec::new(), lin: Vec::new(), isrc: Vec::new(), bufs: Vec::new(), vccs: None, readout: "out" };
+        let none = usize::MAX;
+        let mk = |pin: usize, vp: usize, vn: usize, r: f64, kind: AmpKind, tn: [usize; 7], rail: f64, vos: f64| OutDef {
+            pin,
+            vp,
+            vn,
+            r,
+            fd: FdBlock::default(),
+            pole: None,
+            tgt: FdBlock::default(),
+            p: AmpP { kind, rail, vos },
+            tnodes: tn,
+        };
+        match p.kind.as_str() {
+            "inamp" => {
+                let var = p.variant.as_deref().unwrap_or("rg");
+                let (vp, vn) = (i("v+"), i("v-"));
+                if var == "rg" {
+                    let rf = p.num("rf", 24.7e3);
+                    let rbuf = 0.01;
+                    let tn = [i("in+"), i("in-"), i("rg1"), i("rg2"), i("ref"), vp, vn];
+                    a.outs.push(mk(i("out"), vp, vn, 1.0, AmpKind::InampRg { rf, rbuf }, tn, p.num("rail", 1.2), p.num("vos", 50e-6)));
+                    a.bufs.push((FdBlock::default(), i("rg1"), i("in+"), rbuf));
+                    a.bufs.push((FdBlock::default(), i("rg2"), i("in-"), rbuf));
+                } else {
+                    let tn = [i("in+"), i("in-"), i("ref"), vp, vn, none, none];
+                    a.outs.push(mk(i("out"), vp, vn, 1.0, AmpKind::Diff { gain: p.num("gain", 1.0) }, tn, p.num("rail", 1.2), p.num("vos", 50e-6)));
+                }
+                // pole at gbw / gain (closed loop)
+                let g = if var == "rg" { 10.0 } else { p.num("gain", 1.0).abs().max(1.0) };
+                a.taus.push(g / (2.0 * PI * p.num("gbw", 1e6)));
+                a.isrc.push((G2::default(), p.num("iq", 1.3e-3), vp, vn));
+            }
+            "mult" => {
+                let (vp, vn) = (i("v+"), i("v-"));
+                let tn = [i("x1"), i("x2"), i("y1"), i("y2"), i("z"), vp, vn];
+                a.outs.push(mk(i("w"), vp, vn, 1.0, AmpKind::Mult { scale: p.num("scale", 10.0) }, tn, 1.0, 0.0));
+                a.taus.push(1.0 / (2.0 * PI * p.num("bw", 1e6)));
+                a.isrc.push((G2::default(), 4e-3, vp, vn));
+            }
+            "isense_hall" => {
+                let rip = p.num("r_ip", 1.2e-3);
+                let (vcc, gnd) = (i("vcc"), i("gnd"));
+                let tn = [i("ip+"), i("ip-"), vcc, gnd, none, none, none];
+                // the internal signal (Y) drives FILT through 1.7 k; OUT buffers FILT
+                let mut o = mk(i("out"), vcc, gnd, 10.0, AmpKind::Hall { sens: p.num("sens", 0.185), rip }, tn, 0.03, 0.0);
+                o.pin = i("filt");
+                o.r = 1.7e3;
+                a.outs.push(o);
+                a.taus.push(1.0 / (2.0 * PI * p.num("bw", 80e3)));
+                a.lin.push((G2::default(), 1.0 / rip, i("ip+"), i("ip-")));
+                a.bufs.push((FdBlock::default(), i("out"), i("filt"), 10.0));
+                a.isrc.push((G2::default(), 10e-3, vcc, gnd));
+                a.readout = "out";
+            }
+            "asensor" => {
+                let (vcc, gnd) = (i("VCC"), i("GND"));
+                let tn = [vcc, gnd, none, none, none, none, none];
+                let kind = AmpKind::Sensor {
+                    x: p.num("x", 25.0),
+                    sens: p.num("sens", 0.01),
+                    offset: p.num("offset", if p.variant.as_deref() == Some("temp") || p.variant.is_none() { 0.0 } else { 0.0 }),
+                    ratio: p.num("ratiometric", 0.0) >= 0.5,
+                    vref: p.num("vcc_ref", 5.0),
+                };
+                a.outs.push(mk(i("OUT"), vcc, gnd, p.num("rout", 100.0), kind, tn, 0.02, 0.0));
+                a.taus.push(p.num("tau", 0.0).max(1e-6));
+                a.isrc.push((G2::default(), p.num("icc", 60e-6), vcc, gnd));
+            }
+            _ => {
+                // audioamp
+                let var = p.variant.as_deref().unwrap_or("btl");
+                let gain = p.num("gain", 20.0);
+                match var {
+                    "lm386" => {
+                        let (vs, gnd) = (i("VS"), i("GND"));
+                        let tn = [i("GAIN1"), i("GAIN8"), vs, gnd, i("IN+"), i("IN-"), none];
+                        a.outs.push(mk(i("OUT"), vs, gnd, 0.5, AmpKind::Lm386, tn, p.num("rail", 0.3), 0.0));
+                        a.lin.push((G2::default(), 1.0 / 1.35e3, i("GAIN1"), i("GAIN8")));
+                        a.lin.push((G2::default(), 1.0 / 150.0, i("GAIN1"), i("GAIN8")));
+                        a.lin.push((G2::default(), 1.0 / 50e3, i("IN+"), gnd));
+                        a.lin.push((G2::default(), 1.0 / 50e3, i("IN-"), gnd));
+                        a.vccs = Some(([0; 4], [i("GAIN1"), i("GAIN8"), i("IN+"), i("IN-")]));
+                        // BYP: bias divider tap, 15 k to ground (open BYP is defined)
+                        a.lin.push((G2::default(), 1.0 / 15e3, i("BYP"), gnd));
+                        // the gain pins sit on the emitters of the input stage: bias them weakly
+                        a.lin.push((G2::default(), 1e-6, i("GAIN1"), gnd));
+                        a.lin.push((G2::default(), 1e-6, i("GAIN8"), gnd));
+                        a.isrc.push((G2::default(), p.num("iq", 4e-3), vs, gnd));
+                    }
+                    "se" => {
+                        let (vdd, gnd) = (i("VDD"), i("GND"));
+                        let tn = [i("IN"), gnd, vdd, gnd, none, none, none];
+                        a.outs.push(mk(i("OUT"), vdd, gnd, 0.2, AmpKind::Audio { gain, sign: 1.0 }, tn, p.num("rail", 0.3), 0.0));
+                        a.lin.push((G2::default(), 1.0 / 20e3, i("IN"), gnd));
+                        a.lin.push((G2::default(), 1e-9, i("SD"), gnd));
+                        a.isrc.push((G2::default(), p.num("iq", 4e-3), vdd, gnd));
+                    }
+                    _ => {
+                        let (vdd, gnd) = (i("VDD"), i("GND"));
+                        let tn = [i("IN+"), i("IN-"), vdd, gnd, none, none, none];
+                        a.outs.push(mk(i("OUT+"), vdd, gnd, 0.2, AmpKind::Audio { gain: 0.5 * gain, sign: 1.0 }, tn, p.num("rail", 0.3), 0.0));
+                        a.outs.push(mk(i("OUT-"), vdd, gnd, 0.2, AmpKind::Audio { gain: 0.5 * gain, sign: -1.0 }, tn, p.num("rail", 0.3), 0.0));
+                        a.lin.push((G2::default(), 1.0 / 20e3, i("IN+"), gnd));
+                        a.lin.push((G2::default(), 1.0 / 20e3, i("IN-"), gnd));
+                        a.lin.push((G2::default(), 1e-9, i("SD"), gnd));
+                        a.isrc.push((G2::default(), p.num("iq", 4e-3), vdd, gnd));
+                    }
+                }
+                let tau = 1.0 / (2.0 * PI * 100e3);
+                while a.taus.len() < a.outs.len() {
+                    a.taus.push(tau);
+                }
+            }
+        }
+        while a.taus.len() < a.outs.len() {
+            let t = a.taus[0];
+            a.taus.push(t);
+        }
+        Ok(Box::new(a))
+    }
+    fn node(&self, pin: usize) -> usize {
+        if pin == usize::MAX {
+            0
+        } else {
+            self.nets[pin]
+        }
+    }
+}
+
+impl Device for Amp {
+    fn setup(&mut self, s: &mut Setup) {
+        for k in 0..self.outs.len() {
+            let pole = Pole::setup(s, self.taus[k], "amplifier pole");
+            let o = &self.outs[k];
+            let tn: Vec<usize> = std::iter::once(pole.y).chain(o.tnodes.iter().map(|&p| self.node(p))).collect();
+            let fd_t = FdBlock::new(s, &tn);
+            let fd_o = FdBlock::new(s, &[self.node(o.pin), self.node(o.vp), self.node(o.vn), pole.y]);
+            let o = &mut self.outs[k];
+            o.tgt = fd_t;
+            o.fd = fd_o;
+            o.pole = Some(pole);
+        }
+        let nets = self.nets.clone();
+        for (g, _, a, b) in self.lin.iter_mut().chain(self.isrc.iter_mut()) {
+            *g = G2::new(s, nets[*a], nets[*b]);
+        }
+        let n = |p: usize| nets[p];
+        for (fd, rg, inp, _) in self.bufs.iter_mut() {
+            // buffer: nodes [rg, v+, v-, in]
+            let (vp, vn) = (self.outs[0].vp, self.outs[0].vn);
+            *fd = FdBlock::new(s, &[n(*rg), n(vp), n(vn), n(*inp)]);
+        }
+        if let Some((h, pins)) = self.vccs.as_mut() {
+            // current (v(in+) - v(in-)) / 150 into GAIN1, out of GAIN8
+            *h = [s.entry(n(pins[0]), n(pins[2])), s.entry(n(pins[0]), n(pins[3])), s.entry(n(pins[1]), n(pins[2])), s.entry(n(pins[1]), n(pins[3]))];
+        }
+    }
+    fn load(&mut self, cx: &mut LoadCtx) {
+        for o in self.outs.iter_mut() {
+            let p = o.p;
+            o.tgt.load(cx, |v, i| amp_target(&p, v, i));
+            if let Some(pl) = &o.pole {
+                pl.load(cx);
+            }
+            let r = o.r;
+            o.fd.load(cx, |v, i| out_stage(r, v, i));
+        }
+        for (g, c, _, _) in &self.lin {
+            g.conductance(cx, *c);
+        }
+        for (g, i0, _, _) in &self.isrc {
+            let v = g.v(cx.x);
+            let th = (v / 0.3).tanh();
+            let gg = i0 * (1.0 - th * th) / 0.3;
+            g.conductance(cx, gg);
+            g.current(cx, i0 * th - gg * v);
+        }
+        for (fd, _, _, r) in self.bufs.iter_mut() {
+            let r = *r;
+            fd.load(cx, |v, i| out_stage(r, v, i));
+        }
+        if let Some((h, _)) = &self.vccs {
+            let g = 1.0 / 150.0;
+            // current leaving the part at GAIN1 = -g vd: stamp as source into GAIN1
+            cx.m[h[0]] -= g;
+            cx.m[h[1]] += g;
+            cx.m[h[2]] += g;
+            cx.m[h[3]] -= g;
+        }
+    }
+    fn pin_currents(&self, x: &[f64], _st: &States, out: &mut [f64]) {
+        for v in out.iter_mut() {
+            *v = 0.0;
+        }
+        let nn = |p: usize| if p == usize::MAX { 0 } else { self.nets[p] };
+        let mut i4 = [0.0; 4];
+        for o in &self.outs {
+            let y = o.pole.as_ref().map_or(0, |p| p.y);
+            out_stage(o.r, &[x[nn(o.pin)], x[nn(o.vp)], x[nn(o.vn)], x[y]], &mut i4);
+            out[o.pin] += i4[0];
+            out[o.vp] += i4[1];
+            out[o.vn] += i4[2];
+        }
+        for (g, c, a, b) in &self.lin {
+            let i = g.v(x) * c;
+            out[*a] += i;
+            out[*b] -= i;
+        }
+        for (g, i0, a, b) in &self.isrc {
+            let i = i0 * (g.v(x) / 0.3).tanh();
+            out[*a] += i;
+            out[*b] -= i;
+        }
+        for (_, rg, inp, r) in &self.bufs {
+            let (vp, vn) = (self.outs[0].vp, self.outs[0].vn);
+            out_stage(*r, &[x[nn(*rg)], x[nn(vp)], x[nn(vn)], x[nn(*inp)]], &mut i4);
+            out[*rg] += i4[0];
+            out[vp] += i4[1];
+            out[vn] += i4[2];
+        }
+        if let Some((_, pins)) = &self.vccs {
+            let i = (x[nn(pins[2])] - x[nn(pins[3])]) / 150.0;
+            out[pins[0]] -= i;
+            out[pins[1]] += i;
+        }
+    }
+    fn readouts(&self, x: &[f64], out: &mut Vec<(&'static str, f64)>) {
+        if let Some(p) = self.outs.first().and_then(|o| o.pole.as_ref()) {
+            out.push((self.readout, x[p.y]));
+        }
+    }
+    fn update(&mut self, p: &Part) -> Result<bool, Diag> {
+        // asensor: live measurand
+        for o in self.outs.iter_mut() {
+            if let AmpKind::Sensor { x, .. } = &mut o.p.kind {
+                *x = p.num("x", *x);
+                return Ok(true);
+            }
+        }
+        Ok(false)
+    }
+}
+
+// ----------------------------------------------------------------- digipot
+
+pub struct Digipot {
+    nets: Vec<usize>,
+    pins: [usize; 3], // H (A), W, L (B)
+    ctl: Vec<usize>,
+    vss: usize,
+    vdd: usize,
+    gh: G2,
+    gl: G2,
+    r: f64,
+    rw: f64,
+    steps: f64,
+    code: f64,
+    mode: u8,
+    lv: u8,
+    shift: u32,
+    nbits: u32,
+}
+
+impl Digipot {
+    pub fn build(p: &Part) -> Result<Box<dyn Device>, Diag> {
+        let var = p.variant.as_deref().unwrap_or("updown");
+        let i = |n: &str| idx(p, n);
+        let (pins, ctl, vss, vdd, mode) = match var {
+            "spi" => ([i("P0A"), i("P0W"), i("P0B")], vec![i("nCS"), i("SCK"), i("SDI_SDO")], i("VSS"), i("VDD"), 1),
+            "i2c" => ([i("W"), i("W"), i("B")], vec![], i("VSS"), i("VDD"), 2),
+            _ => ([i("VH"), i("VW"), i("VL")], vec![i("nINC"), i("U_nD"), i("nCS")], i("VSS"), i("VCC"), 0),
+        };
+        let steps = p.num("steps", if var == "spi" { 129.0 } else { 100.0 });
+        Ok(Box::new(Digipot {
+            nets: p.nets.clone(),
+            pins,
+            ctl,
+            vss,
+            vdd,
+            gh: G2::default(),
+            gl: G2::default(),
+            r: p.num("r", 10e3),
+            rw: p.num("r_w", 75.0),
+            steps,
+            code: p.num("code", 50.0).clamp(0.0, steps - 1.0),
+            mode,
+            lv: 0,
+            shift: 0,
+            nbits: 0,
+        }))
+    }
+    fn f(&self) -> f64 {
+        self.code / (self.steps - 1.0)
+    }
+    fn read(&self, x: &[f64]) -> u8 {
+        let g = x[self.nets[self.vss]];
+        let th = 0.5 * (x[self.nets[self.vdd]] - g);
+        let mut b = 0;
+        for (k, &pin) in self.ctl.iter().enumerate() {
+            if x[self.nets[pin]] - g > th {
+                b |= 1 << k;
+            }
+        }
+        b
+    }
+    fn rs(&self) -> (f64, f64) {
+        // (H - W, W - L); the wiper resistance is in series with W
+        let f = self.f();
+        (self.r * (1.0 - f) + self.rw, self.r * f + self.rw)
+    }
+}
+
+impl Device for Digipot {
+    fn setup(&mut self, s: &mut Setup) {
+        let n = &self.nets;
+        self.gh = G2::new(s, n[self.pins[0]], n[self.pins[1]]);
+        self.gl = G2::new(s, n[self.pins[1]], n[self.pins[2]]);
+    }
+    fn load(&mut self, cx: &mut LoadCtx) {
+        let (rh, rl) = self.rs();
+        if self.mode != 2 {
+            self.gh.conductance(cx, 1.0 / rh);
+        }
+        self.gl.conductance(cx, 1.0 / rl);
+    }
+    fn event(&self, a: &AcceptCtx) -> bool {
+        !a.dc && !self.ctl.is_empty() && self.read(a.x) != self.lv
+    }
+    fn accept(&mut self, a: &AcceptCtx) -> bool {
+        if self.ctl.is_empty() {
+            return false;
+        }
+        let b = self.read(a.x);
+        let prev = self.lv;
+        self.lv = b;
+        if a.dc || b == prev {
+            return false;
+        }
+        let fell = |k: u8| prev >> k & 1 == 1 && b >> k & 1 == 0;
+        let rose = |k: u8| prev >> k & 1 == 0 && b >> k & 1 == 1;
+        let old = self.code;
+        if self.mode == 0 {
+            // X9C: nINC falling while nCS low moves the wiper (U/nD high = up)
+            if fell(0) && b >> 2 & 1 == 0 {
+                let up = b >> 1 & 1 == 1;
+                self.code = (self.code + if up { 1.0 } else { -1.0 }).clamp(0.0, self.steps - 1.0);
+            }
+        } else {
+            // MCP41x1: 16-bit command on SCK rising while nCS low; 0000 00 dddddddddd = write wiper 0
+            if rose(0) {
+                self.shift = 0;
+                self.nbits = 0;
+            }
+            if fell(0) {
+                self.shift = 0;
+                self.nbits = 0;
+            }
+            if b & 1 == 0 && rose(1) {
+                self.shift = (self.shift << 1) | ((b >> 2) & 1) as u32;
+                self.nbits += 1;
+                if self.nbits == 16 {
+                    let cmd = self.shift >> 10;
+                    if cmd == 0 {
+                        self.code = ((self.shift & 0x3ff) as f64).clamp(0.0, self.steps - 1.0);
+                    }
+                    self.nbits = 0;
+                    self.shift = 0;
+                }
+            }
+        }
+        self.code != old
+    }
+    fn pin_currents(&self, x: &[f64], _st: &States, out: &mut [f64]) {
+        for v in out.iter_mut() {
+            *v = 0.0;
+        }
+        let (rh, rl) = self.rs();
+        let ih = if self.mode != 2 { self.gh.v(x) / rh } else { 0.0 };
+        let il = self.gl.v(x) / rl;
+        out[self.pins[0]] += ih;
+        out[self.pins[1]] += il - ih;
+        out[self.pins[2]] -= il;
+    }
+    fn readouts(&self, _x: &[f64], out: &mut Vec<(&'static str, f64)>) {
+        out.push(("code", self.code));
+    }
+    fn update(&mut self, p: &Part) -> Result<bool, Diag> {
+        if p.has("code") {
+            self.code = p.num("code", self.code).clamp(0.0, self.steps - 1.0);
+        }
+        Ok(true)
+    }
+}
+
+// ----------------------------------------------------------------- display
+
+pub struct Display {
+    inner: Box<dyn Device>,
+    bl: Option<(Led, usize, usize)>,
+}
+
+impl Display {
+    pub fn build(p: &Part) -> Result<Box<dyn Device>, Diag> {
+        let nm: Vec<String> = names(p).iter().map(|s| s.to_string()).collect();
+        let pos = |n: &str| nm.iter().position(|x| x == n);
+        let vf = p.num("vf_bl", 3.1);
+        let bl = match (pos("A"), pos("K"), pos("LED"), pos("GND")) {
+            (Some(a), Some(k), _, _) => Some((Led::new(p.nets[a], p.nets[k], vf, 20e-3, 2.0), a, k)),
+            (_, _, Some(l), Some(g)) => Some((Led::new(p.nets[l], p.nets[g], vf, 20e-3, 2.0), l, g)),
+            _ => None,
+        };
+        Ok(Box::new(Display { inner: ic::Chip::build_with(p, nm)?, bl }))
+    }
+}
+
+impl Device for Display {
+    fn setup(&mut self, s: &mut Setup) {
+        self.inner.setup(s);
+        if let Some((l, _, _)) = self.bl.as_mut() {
+            l.setup(s);
+        }
+    }
+    fn load(&mut self, cx: &mut LoadCtx) {
+        self.inner.load(cx);
+        if let Some((l, _, _)) = self.bl.as_mut() {
+            l.load(cx);
+        }
+    }
+    fn converged(&self, x: &[f64]) -> bool {
+        self.inner.converged(x) && self.bl.as_ref().is_none_or(|b| b.0.converged(x))
+    }
+    fn accept(&mut self, a: &AcceptCtx) -> bool {
+        self.inner.accept(a)
+    }
+    fn pin_currents(&self, x: &[f64], st: &States, out: &mut [f64]) {
+        self.inner.pin_currents(x, st, out);
+        if let Some((l, a, k)) = &self.bl {
+            let i = l.current(x);
+            out[*a] += i;
+            out[*k] -= i;
+        }
+    }
+    fn take_diags(&mut self) -> Vec<Diag> {
+        self.inner.take_diags()
+    }
+    fn readouts(&self, x: &[f64], out: &mut Vec<(&'static str, f64)>) {
+        if let Some((l, _, _)) = &self.bl {
+            out.push(("backlight", (l.current(x) / 20e-3).clamp(0.0, 1.0)));
+        }
+    }
+}
+
+/// Builds every type this module owns.
+pub fn build(p: &Part) -> Result<Box<dyn Device>, Diag> {
+    match p.kind.as_str() {
+        "darr" => Darr::build(p),
+        "timer556" => Timer556::build(p),
+        "pot_dual" | "bridge_sensor" => Resistors::build(p),
+        "xfmr_multi" => XfmrMulti::build(p),
+        "digipot" => Digipot::build(p),
+        "display" => Display::build(p),
+        _ => Amp::build(p),
+    }
+}
