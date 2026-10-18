@@ -18,6 +18,7 @@ use crate::diag::Diag;
 use crate::params::Spec;
 
 pub mod common;
+pub mod opto;
 pub mod relay;
 pub mod ssr;
 pub mod switch;
@@ -28,23 +29,24 @@ pub fn build(p: &Part) -> Option<Result<Box<dyn Device>, Diag>> {
         "relay" | "relay_latch" => relay::Relay::build(p),
         "sw" => switch::Sw::build(p),
         "ssr" => ssr::Ssr::build(p),
+        "opto" => opto::Opto::build(p),
         _ => return None,
     })
 }
 
 /// Pin names of an ext type in DEVICES_EXT.md order.
 pub fn pin_names(kind: &str, variant: Option<&str>) -> Option<&'static [&'static str]> {
-    relay::pin_names(kind, variant).or_else(|| switch::pin_names(kind, variant)).or_else(|| ssr::pin_names(kind, variant))
+    relay::pin_names(kind, variant).or_else(|| switch::pin_names(kind, variant)).or_else(|| ssr::pin_names(kind, variant)).or_else(|| opto::pin_names(kind, variant))
 }
 
 /// Allowed pin counts of an ext type.
 pub fn pin_counts(kind: &str, variant: Option<&str>) -> Option<&'static [usize]> {
-    relay::pin_counts(kind, variant).or_else(|| switch::pin_counts(kind, variant)).or_else(|| ssr::pin_counts(kind, variant))
+    relay::pin_counts(kind, variant).or_else(|| switch::pin_counts(kind, variant)).or_else(|| ssr::pin_counts(kind, variant)).or_else(|| opto::pin_counts(kind, variant))
 }
 
 /// Parameter ranges of an ext type.
 pub fn specs(kind: &str) -> Option<Vec<Spec>> {
-    relay::specs(kind).or_else(|| switch::specs(kind)).or_else(|| ssr::specs(kind))
+    relay::specs(kind).or_else(|| switch::specs(kind)).or_else(|| ssr::specs(kind)).or_else(|| opto::specs(kind))
 }
 
 /// Extra checks (variants, cross-parameter rules) for ext types.
@@ -53,6 +55,7 @@ pub fn check_part(p: &Part, out: &mut Vec<Diag>) {
         "relay" | "relay_latch" => relay::check_part(p, out),
         "sw" => switch::check_part(p, out),
         "ssr" => ssr::check_part(p, out),
+        "opto" => opto::check_part(p, out),
         _ => {}
     }
 }
@@ -63,6 +66,7 @@ pub fn dc_info(p: &Part) -> Option<DcInfo> {
         "relay" | "relay_latch" => relay::dc_info(p),
         "sw" => switch::dc_info(p),
         "ssr" => ssr::dc_info(p),
+        "opto" => opto::dc_info(p),
         _ => return None,
     })
 }

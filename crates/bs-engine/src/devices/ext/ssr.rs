@@ -84,6 +84,8 @@ pub struct Triac {
     pub ih: f64,
     /// Zero-cross window: fires only while |v| < vzc.
     pub vzc: Option<f64>,
+    /// Conducts only a -> b (open-collector use).
+    pub unidirectional: bool,
     lratio: f64,
     t_acc: f64,
 }
@@ -96,7 +98,7 @@ fn srelu(x: f64) -> (f64, f64) {
 
 impl Triac {
     pub fn new(a: usize, b: usize, ron: f64, roff: f64, vtm: f64, ih: f64, vzc: Option<f64>) -> Triac {
-        Triac { na: a, nb: b, g2: G2::default(), edge: Edge::new(0.0, T_EDGE), ron, roff, vtm, ih, vzc, lratio: (ron / roff).ln(), t_acc: 0.0 }
+        Triac { na: a, nb: b, g2: G2::default(), edge: Edge::new(0.0, T_EDGE), ron, roff, vtm, ih, vzc, unidirectional: false, lratio: (ron / roff).ln(), t_acc: 0.0 }
     }
     pub fn setup(&mut self, s: &mut Setup) {
         self.g2 = G2::new(s, self.na, self.nb);
@@ -105,7 +107,7 @@ impl Triac {
         let s = self.edge.value(t);
         let w = ((1.0 - s) * self.lratio).exp();
         let (p, dp) = srelu(v - self.vtm);
-        let (n, dn) = srelu(-v - self.vtm);
+        let (n, dn) = if self.unidirectional { (0.0, 0.0) } else { srelu(-v - self.vtm) };
         let f = (p - n) / self.ron;
         let df = (dp + dn) / self.ron;
         (v / self.roff + w * f, 1.0 / self.roff + w * df)

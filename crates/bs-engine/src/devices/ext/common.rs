@@ -470,3 +470,100 @@ impl Thermal {
         x[self.n]
     }
 }
+
+// --------------------------------------------------------------------- NPN
+
+/// Ebers-Moll transport NPN (is, bf, br; no Early, no charge) with SPICE
+/// junction limiting. Nodes c, b, e (b may be an internal node).
+#[derive(Clone, Debug, Default)]
+pub struct Npn {
+    pub c: usize,
+    pub b: usize,
+    pub e: usize,
+    pub is: f64,
+    pub bf: f64,
+    pub br: f64,
+    vcrit: f64,
+    h: [usize; 9],
+    vbe: f64,
+    vbc: f64,
+    ic: f64,
+    ib: f64,
+}
+
+impl Npn {
+    pub fn new(c: usize, b: usize, e: usize, is: f64, bf: f64, br: f64) -> Npn {
+        let vcrit = VT * (VT / (std::f64::consts::SQRT_2 * is)).ln();
+        Npn { c, b, e, is, bf, br, vcrit, ..Npn::default() }
+    }
+    pub fn setup(&mut self, s: &mut Setup) {
+        let n = [self.c, self.b, self.e];
+        let mut k = 0;
+        for &r in &n {
+            for &c in &n {
+                self.h[k] = s.entry(r, c);
+                k += 1;
+            }
+        }
+    }
+    /// (ic, ib, dic/dvbe, dic/dvbc, dib/dvbe, dib/dvbc)
+    fn eval(&self, vbe: f64, vbc: f64, gmin: f64) -> (f64, f64, f64, f64, f64, f64) {
+        let (ebe, dbe) = exp_lim(vbe / VT);
+        let (ebc, dbc) = exp_lim(vbc / VT);
+        let gf = self.is * dbe / VT;
+        let gr = self.is * dbc / VT;
+        let ic = self.is * (ebe - ebc) - self.is / self.br * (ebc - 1.0) - gmin * vbc;
+        let ib = self.is / self.bf * (ebe - 1.0) + self.is / self.br * (ebc - 1.0) + gmin * (vbe + vbc);
+        (ic, ib, gf, -gr * (1.0 + 1.0 / self.br) - gmin, gf / self.bf + gmin, gr / self.br + gmin)
+    }
+    pub fn load(&mut self, cx: &mut LoadCtx) {
+        let x = cx.x;
+        let (mut vbe, mut vbc) = (x[self.b] - x[self.e], x[self.b] - x[self.c]);
+        if cx.init {
+            vbe = self.vcrit.min(0.7);
+            vbc = 0.0;
+        } else {
+            let (v1, l1) = pnjlim(vbe, self.vbe, VT, self.vcrit);
+            let (v2, l2) = pnjlim(vbc, self.vbc, VT, self.vcrit);
+            vbe = v1;
+            vbc = v2;
+            cx.noncon |= l1 || l2;
+        }
+        let (ic, ib, a, b, c, d) = self.eval(vbe, vbc, cx.gmin);
+        self.vbe = vbe;
+        self.vbc = vbc;
+        self.ic = ic;
+        self.ib = ib;
+        // d/d(vc, vb, ve): vbe = vb - ve, vbc = vb - vc
+        let jc = [-b, a + b, -a];
+        let jb = [-d, c + d, -c];
+        let je = [-(jc[0] + jb[0]), -(jc[1] + jb[1]), -(jc[2] + jb[2])];
+        let ie = -(ic + ib);
+        let rows = [(self.c, jc, ic), (self.b, jb, ib), (self.e, je, ie)];
+        let v = [x[self.c], x[self.b], x[self.e]];
+        // the linearization point uses the limited voltages: v_lin = (vb - vbc, vb, vb - vbe)
+        let vb = v[1];
+        let vl = [vb - vbc, vb, vb - vbe];
+        for (r, (node, j, i)) in rows.iter().enumerate() {
+            let mut jv = 0.0;
+            for k in 0..3 {
+                cx.m[self.h[3 * r + k]] += j[k];
+                jv += j[k] * vl[k];
+            }
+            cx.rhs[*node] -= i - jv;
+        }
+    }
+    pub fn converged(&self, x: &[f64]) -> bool {
+        let vbe = x[self.b] - x[self.e];
+        let vbc = x[self.b] - x[self.c];
+        let (ic, _, a, b, _, _) = self.eval(self.vbe, self.vbc, 0.0);
+        let ihat = ic + a * (vbe - self.vbe) + b * (vbc - self.vbc);
+        let _ = self.ib;
+        (ihat - self.ic).abs() <= 1e-3 * ihat.abs().max(self.ic.abs()) + 1e-12
+    }
+    /// (ic, ib) into c and b at solution x.
+    pub fn currents(&self, x: &[f64]) -> (f64, f64) {
+        let (ic, ib, ..) = self.eval(x[self.b] - x[self.e], x[self.b] - x[self.c], 1e-12);
+        (ic, ib)
+    }
+}
