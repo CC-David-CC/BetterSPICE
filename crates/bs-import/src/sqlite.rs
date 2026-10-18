@@ -75,7 +75,8 @@ fn varint(b: &[u8], i: usize) -> Option<(u64, usize)> {
 /// Column names from a CREATE TABLE statement (good enough for EasyEDA's schema).
 fn columns(sql: &str) -> Vec<String> {
     let Some(a) = sql.find('(') else { return vec![] };
-    let body = &sql[a + 1..sql.rfind(')').unwrap_or(sql.len())];
+    let end = sql.rfind(')').unwrap_or(sql.len()).max(a + 1);
+    let body = &sql[a + 1..end];
     let mut out = Vec::new();
     let mut depth = 0;
     let mut cur = String::new();
@@ -117,6 +118,10 @@ impl<'a> Db<'a> {
         let ps = be16(b, 16).ok_or("truncated header")?;
         let page_size = if ps == 1 { 65536 } else { ps };
         let reserved = *b.get(20).ok_or("truncated header")? as usize;
+        // SQLite: a power of two from 512 to 65536, and at least 480 usable bytes per page
+        if !(512..=65536).contains(&page_size) || !page_size.is_power_of_two() || page_size - reserved < 480 {
+            return Err(format!("not an SQLite database (page size {page_size}, {reserved} reserved bytes)"));
+        }
         let mut db = Db { b, page_size, usable: page_size - reserved, tables: HashMap::new() };
         // sqlite_master: type, name, tbl_name, rootpage, sql
         let rows = db.scan(1)?;
@@ -133,23 +138,28 @@ impl<'a> Db<'a> {
     }
 
     fn page(&self, n: u32) -> Result<&'a [u8], String> {
-        let st = (n as usize - 1) * self.page_size;
-        self.b.get(st..st + self.page_size).ok_or_else(|| format!("page {n} is past the end of the file"))
+        if n == 0 {
+            return Err("page 0 does not exist".into());
+        }
+        let past = || format!("page {n} is past the end of the file");
+        let st = (n as usize - 1).checked_mul(self.page_size).ok_or_else(past)?;
+        self.b.get(st..st.checked_add(self.page_size).ok_or_else(past)?).ok_or_else(past)
     }
 
     /// All rows of the table b-tree rooted at `root` (rowid alias columns come back as Null; see `rows`).
     fn scan(&self, root: u32) -> Result<Vec<Vec<Val>>, String> {
         let mut out = Vec::new();
         let mut stack = vec![root];
-        let mut guard = 0usize;
+        // every page is visited once: a corrupt interior page pointing back at an ancestor must not
+        // loop (and duplicate rows until memory runs out)
+        let mut seen: std::collections::HashSet<u32> = std::collections::HashSet::new();
         while let Some(pn) = stack.pop() {
-            guard += 1;
-            if guard > 10_000_000 {
-                return Err("b-tree loop".into());
+            if !seen.insert(pn) {
+                return Err(format!("b-tree page {pn} is reached twice (corrupt database)"));
             }
             let p = self.page(pn)?;
             let hdr = if pn == 1 { 100 } else { 0 };
-            let kind = p[hdr];
+            let kind = *p.get(hdr).ok_or("bad page")?;
             let ncell = be16(p, hdr + 3).ok_or("bad page")?;
             match kind {
                 0x05 => {
@@ -196,7 +206,13 @@ impl<'a> Db<'a> {
         }
         let mut v = p.get(at..at + k).ok_or("bad payload")?.to_vec();
         let mut next = be32(p, at + k).ok_or("bad overflow pointer")?;
+        // an overflow chain cannot be longer than the file; a page pointing at itself would grow v forever
+        let mut hops = 0usize;
         while v.len() < len && next != 0 {
+            hops += 1;
+            if hops > self.b.len() / self.page_size + 1 {
+                return Err("overflow chain loops (corrupt database)".into());
+            }
             let op = self.page(next)?;
             next = be32(op, 0).ok_or("bad overflow page")?;
             let take = (len - v.len()).min(u - 4);
@@ -233,6 +249,9 @@ fn record(b: &[u8]) -> Result<Vec<Val>, String> {
         let (t, n) = varint(b, i).ok_or("bad record header")?;
         types.push(t);
         i += n;
+    }
+    if hlen as usize > b.len() {
+        return Err("bad record".into());
     }
     let mut pos = hlen as usize;
     let mut out = Vec::new();
@@ -278,6 +297,60 @@ mod tests {
         assert_eq!(varint(&[0x7f], 0), Some((127, 1)));
         assert_eq!(varint(&[0x81, 0x00], 0), Some((128, 2)));
     }
+    fn header(page_size: u16, reserved: u8) -> Vec<u8> {
+        let mut h = b"SQLite format 3\0".to_vec();
+        h.extend(page_size.to_be_bytes());
+        h.extend([1, 1, reserved]);
+        h.resize(100, 0);
+        h
+    }
+
+    #[test]
+    fn damaged_headers_are_errors_not_panics() {
+        for (ps, res) in [(0u16, 0u8), (16, 0), (511, 0), (1000, 0), (512, 200), (4096, 255)] {
+            let mut db = header(ps, res);
+            db.resize(8192, 0);
+            assert!(Db::open(&db).is_err(), "page size {ps}, reserved {res}");
+        }
+        // a table whose root page is 0 / far past the end of the file
+        let mut db = header(1024, 0);
+        db.resize(1024, 0);
+        db[100] = 0x0d;
+        let _ = Db::open(&db);
+        assert!(Db::open(&header(1024, 0)).is_err());
+    }
+
+    #[test]
+    fn create_table_with_a_misplaced_paren() {
+        let _ = columns("x) (");
+        assert_eq!(columns(") (a int)").len(), 1);
+    }
+
+    #[test]
+    fn a_self_referencing_overflow_chain_is_an_error() {
+        // page 1 = header + one leaf cell of 3 MB payload whose overflow page points at itself
+        let (u, len) = (1024usize, 3_000_000usize);
+        let m = ((u - 12) * 32 / 255) - 23;
+        let k = m + (len - m) % (u - 4);
+        assert!(k <= u - 35);
+        let mut db = header(1024, 0);
+        db.resize(2048, 0);
+        // leaf b-tree header at 100: type, first free block, 1 cell, content start
+        db[100] = 0x0d;
+        db[103..105].copy_from_slice(&1u16.to_be_bytes());
+        let off = 800usize;
+        db[105..107].copy_from_slice(&(off as u16).to_be_bytes());
+        db[108..110].copy_from_slice(&(off as u16).to_be_bytes());
+        // cell: payload length varint (4 bytes), rowid 1, k payload bytes, overflow page number 2
+        db[off..off + 4].copy_from_slice(&[0x81, 0xB7, 0x8D, 0x40]);
+        db[off + 4] = 1;
+        db[off + 5 + k..off + 9 + k].copy_from_slice(&2u32.to_be_bytes());
+        // page 2: next overflow page = 2
+        db[1024..1028].copy_from_slice(&2u32.to_be_bytes());
+        let e = Db::open(&db).err().expect("the chain loops");
+        assert!(e.contains("loops"), "{e}");
+    }
+
     #[test]
     fn create_table_columns() {
         let c = columns("CREATE TABLE \"documents\" (\n \"uuid\" varchar PRIMARY KEY NOT NULL,\n \"title\" varchar NOT NULL, \"dataStr\" text DEFAULT (''), PRIMARY KEY (a, b))");
