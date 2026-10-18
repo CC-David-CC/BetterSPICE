@@ -19,6 +19,7 @@ Default sources: the KiCad-Spice-Library and VA-Models clones, library/raw, and 
 import argparse
 import hashlib
 import json
+import multiprocessing
 import os
 import re
 import sys
@@ -38,9 +39,14 @@ DEFAULT_SOURCES = [
 SPICE_EXT = {".lib", ".mod", ".sub", ".spi", ".cir", ".txt", ".fam", ".model", ".ckt", ".inc", ".sp", ".dio", ".bjt",
              ".mos", ".jft", ".lb", ".mdl", ".pspice", ".spice", ".ltspice", ".net", ".subckt", ".l", ".m", ".s", ".bead",
              ".cap", ".ind", ".res", ".sbckt", ".models", ".plb", ".olb_spice", ".prm", ".cmp", ".spx", ".ibs_spice"}
-SKIP_EXT = {".asc", ".asy", ".pdf", ".png", ".jpg", ".gif", ".zip", ".7z", ".exe", ".dll", ".olb", ".dsn", ".kicad_sym",
-            ".lib_sym", ".pdsprj", ".raw", ".html", ".htm", ".md", ".py", ".js", ".json", ".xml", ".csv", ".va", ".vams",
-            ".osdi", ".c", ".h", ".cpp", ".o", ".so", ".log", ".gitignore", ".yml", ".yaml", ".toml"}
+SKIP_EXT = {".asc", ".asy", ".pdf", ".png", ".jpg", ".jpeg", ".gif", ".bmp", ".ico", ".svg", ".zip", ".7z", ".rar", ".gz", ".tar",
+            ".exe", ".dll", ".msi", ".olb", ".dsn", ".kicad_sym", ".lib_sym", ".pdsprj", ".raw", ".html", ".htm", ".md",
+            ".py", ".js", ".json", ".xml", ".csv", ".va", ".vams", ".osdi", ".c", ".h", ".cpp", ".o", ".so", ".log",
+            ".gitignore", ".yml", ".yaml", ".toml", ".doc", ".docx", ".xls", ".xlsx", ".ppt", ".pptx", ".sym", ".bsy",
+            ".sch", ".schdoc", ".pcbdoc", ".brd", ".gbr", ".step", ".stp", ".dxf", ".sxsch", ".sxslb", ".tsc", ".tsm",
+            ".cdr", ".mp3", ".wav", ".mp4", ".avi", ".ttf", ".otf", ".woff", ".pyc", ".class", ".jar", ".db", ".sqlite",
+            ".mdb", ".bak", ".tmp", ".lnk", ".url", ".rtf", ".odt", ".ods", ".tex", ".bib", ".ps", ".eps"}
+SNIFF_MAX = 20 * 1024 * 1024  # files with an unknown extension are read only below this size
 MAX_BYTES = 60 * 1024 * 1024
 MAX_FILE_JSON = 7_500_000
 
@@ -63,7 +69,13 @@ VENDOR_ALIASES = {"onsemi": "ON Semiconductor", "Diodes Inc": "Diodes Incorporat
                   "National Semiconductor": "Texas Instruments (National)", "Linear Technology": "Analog Devices (Linear Technology)"}
 PATH_VENDORS = {"ti": "Texas Instruments", "wurth-ltspice": "Wurth Elektronik", "wurth-pspice": "Wurth Elektronik",
                 "wurth-qspice": "Wurth Elektronik", "wurth-web-zips": "Wurth Elektronik", "nichicon": "Nichicon",
-                "coilcraft": "Coilcraft", "gh-metacollin-LTspiceInfineonNMOSLibrary": "Infineon"}
+                "coilcraft": "Coilcraft", "gh-metacollin-LTspiceInfineonNMOSLibrary": "Infineon",
+                "ti-regulators": "Texas Instruments", "infineon": "Infineon", "wolfspeed": "Wolfspeed", "murata": "Murata",
+                "murata-lib": "Murata", "adi-web": "Analog Devices", "apex-analog": "Apex Microtechnology",
+                "onsemi-reg": "ON Semiconductor", "kyocera-avx": "Kyocera AVX", "panjit": "Panjit",
+                "that-corp": "THAT Corporation", "ti-pspice": "Texas Instruments", "vishay": "Vishay",
+                "smc-diodes": "SMC Diode Solutions", "diotec": "Diotec", "central-semi": "Central Semiconductor",
+                "torex": "Torex"}
 
 MODEL_KIND = {"D": "diode", "NPN": "npn", "PNP": "pnp", "LPNP": "pnp", "NMOS": "nmos", "PMOS": "pmos",
               "NJF": "jfet", "PJF": "jfet", "NMF": "jfet", "PMF": "jfet"}
@@ -111,6 +123,21 @@ def logical_lines(text):
         cur, start = ln, i
     if cur is not None:
         yield start, cur
+
+
+def norm_text(parts):
+    """Canonical text of a definition for duplicate detection: comments, blank lines and spacing do not matter."""
+    out = []
+    for p in parts:
+        t = strip_inline_comment(p).strip()
+        if not t or t[0] in "*$;" or t.startswith("//"):
+            continue
+        out.append(re.sub(r"\s+", " ", t).upper())
+    return "\n".join(out)
+
+
+def text_hash(parts):
+    return hashlib.sha1(norm_text(parts).encode("utf-8", "replace")).hexdigest()[:20]
 
 
 def strip_inline_comment(s):
@@ -166,6 +193,8 @@ def detect_dialect(text, path):
     return best if val >= 2 else "generic"
 
 
+NL = chr(10)
+PROTECT_RE = re.compile(r"\.protect(?![A-Za-z])", re.I)
 ENC_RE = re.compile(r"LTspice Encrypted|\$CDNENCSTART|\.protect\b|Begin Encrypted|ENCRYPTED BLOCK|\*\s*encrypted", re.I)
 
 
@@ -275,7 +304,8 @@ def scan_file(src_name, root, path, out, stats):
     rel = os.path.relpath(path, root).replace("\\", "/")
     try:
         size = os.path.getsize(path)
-        if size > MAX_BYTES or size == 0:
+        ext = os.path.splitext(path)[1].lower()
+        if size > MAX_BYTES or size == 0 or (ext not in SPICE_EXT and size > SNIFF_MAX):
             stats["skipped_size"] += 1
             return
         with open(path, "rb") as fh:
@@ -292,13 +322,15 @@ def scan_file(src_name, root, path, out, stats):
     stats["files"] += 1
     stats["enc_" + enc] += 1
     dialect = detect_dialect(text, path)
-    file_encrypted = bool(ENC_RE.search(text[:20000]))
+    # file-level flag only when the marker sits in the header (first lines); inside a file the marker flags just the
+    # definition that contains it, so plain models next to encrypted ones in a shared library stay usable
+    file_encrypted = bool(ENC_RE.search(NL.join(text[:4000].split(NL)[:12])))
     vendor_file = find_vendor(text[:4000], rel if src_name != "kicad" else rel)
     last_comment = ""
     header_lines = []
     stack = []  # open subckts: dict
     lines = list(logical_lines(text))
-    for ln, s in lines:
+    for li, (ln, s) in enumerate(lines):
         st = s.strip()
         if not st:
             continue
@@ -328,10 +360,13 @@ def scan_file(src_name, root, path, out, stats):
                     if kind is None:
                         stats["models_ignored"] += 1
                         continue
-                    mfg = re.search(r"\bmfg\s*=\s*\"?([^\"\s)]+(?:\s+[A-Z][\w&.]*)*)\"?", params, re.I)
-                    vendor = (VENDOR_ALIASES.get(mfg.group(1).strip(), mfg.group(1).strip()) if mfg else None) or vendor_file
-                    out.append(entry(src_name, rel, ln, name, kind, vendor, dialect, file_encrypted, [], last_comment,
-                                     "model:" + mtype.upper()))
+                    mfg = re.search(r"\bmfg\s*=\s*(?:\"([^\"]+)\"|([^\s)]+))", params, re.I)
+                    mfg_name = (mfg.group(1) or mfg.group(2)).strip() if mfg else None
+                    vendor = (VENDOR_ALIASES.get(mfg_name, mfg_name) if mfg_name else None) or vendor_file
+                    e = entry(src_name, rel, ln, name, kind, vendor, dialect, file_encrypted, [], last_comment,
+                              "model:" + mtype.upper())
+                    e["_h"] = text_hash([s])
+                    out.append(e)
             else:
                 toks = rest.split()
                 pins = []
@@ -341,25 +376,31 @@ def scan_file(src_name, root, path, out, stats):
                         break
                     pins.append(tok)
                 stack.append({"name": name, "pins": pins, "line": ln, "inner": set(), "comment": last_comment,
-                              "encrypted": False})
+                              "encrypted": False, "li": li})
             last_comment = ""
             continue
+        if stack and PROTECT_RE.match(st):
+            stack[-1]["encrypted"] = True
         if ENDS_RE.match(st):
             if stack:
                 sc = stack.pop()
                 if not stack:
                     header = " ".join(header_lines) + " " + sc["comment"]
                     kind = classify_subckt(sc["name"], sc["pins"], sc["inner"], header)
-                    out.append(entry(src_name, rel, sc["line"], sc["name"], kind, vendor_file, dialect,
-                                     file_encrypted or sc["encrypted"], sc["pins"], sc["comment"], "subckt"))
+                    e = entry(src_name, rel, sc["line"], sc["name"], kind, vendor_file, dialect,
+                              file_encrypted or sc["encrypted"], sc["pins"], sc["comment"], "subckt")
+                    e["_h"] = text_hash([x[1] for x in lines[sc["li"]:li + 1]])
+                    out.append(e)
             continue
         if stack and not stack[-1]["encrypted"] and len(st) > 60 and re.fullmatch(r"[0-9A-Fa-f ]+", st):
             stack[-1]["encrypted"] = True  # hex payload = encrypted body
     for sc in stack:  # unterminated subckts (common in encrypted files)
         header = " ".join(header_lines) + " " + sc["comment"]
         kind = classify_subckt(sc["name"], sc["pins"], sc["inner"], header)
-        out.append(entry(src_name, rel, sc["line"], sc["name"], kind, vendor_file, dialect, True if file_encrypted else sc["encrypted"],
-                         sc["pins"], sc["comment"], "subckt"))
+        e = entry(src_name, rel, sc["line"], sc["name"], kind, vendor_file, dialect, file_encrypted or sc["encrypted"],
+                  sc["pins"], sc["comment"], "subckt")
+        e["_h"] = text_hash([x[1] for x in lines[sc["li"]:]][:20000])
+        out.append(e)
 
 
 def entry(src, rel, line, name, kind, vendor, dialect, encrypted, pins, comment, typ):
@@ -381,13 +422,62 @@ def walk(root):
             ext = os.path.splitext(fn)[1].lower()
             if ext in SKIP_EXT:
                 continue
-            if ext in SPICE_EXT or ext == "" or (os.path.basename(dp) == "cmp" and fn.startswith("standard.")):
-                yield os.path.join(dp, fn)
+            # known SPICE extensions, extension-less files, standard.* and (new) any other text-like extension
+            yield os.path.join(dp, fn)
+
+
+COMMUNITY_FOLDERS = {"community-reg", "ltspice-yahoo-group", "bordodynov", "kraus-spice-model-cd", "funet-spice",
+                     "cordell-audio", "duncanamps-tubes", "koren-tubes"}
+
+
+def priority(e):
+    """Lower wins when two sources hold the identical definition: vendor originals first, then LTspice/KiCad/Micro-Cap,
+    then curated community mirrors, then GitHub/GitLab/Codeberg copies."""
+    top = e["file"].split("/")[0].lower() if e["source"] == "raw" else ""
+    if e["source"] == "ltspice":
+        return 0
+    if e["source"] == "kicad" or top.startswith("microcap"):
+        return 1
+    if top.startswith(("gh-", "gl-", "cb-")):
+        return 3
+    if top in COMMUNITY_FOLDERS:
+        return 2
+    return 0  # every other folder under library/raw is a vendor download (ti-*, adi-*, murata, wurth-*, vishay, ...)
+
+
+def dedupe(entries, stats):
+    """Drops definitions whose normalised text and name are identical to a better-ranked one (kept entry gets copies=n)."""
+    groups = defaultdict(list)
+    for i, e in enumerate(entries):
+        groups[(e["mpn"].upper(), e.pop("_h", ""), e["type"])].append(i)
+    drop = set()
+    for key, idxs in groups.items():
+        if len(idxs) < 2 or not key[1]:
+            continue
+        idxs.sort(key=lambda i: (priority(entries[i]), len(entries[i]["file"]), entries[i]["file"], entries[i]["line"]))
+        keep = entries[idxs[0]]
+        keep["copies"] = len(idxs)
+        drop.update(idxs[1:])
+    stats["deduped"] = len(drop)
+    return [e for i, e in enumerate(entries) if i not in drop]
+
+
+def _scan_job(job):
+    """Worker: one file -> (entries, stats). Top level so multiprocessing can pickle it."""
+    name, root, path = job
+    out, st = [], Counter()
+    try:
+        scan_file(name, root, path, out, st)
+    except Exception as e:  # keep going; report
+        st["errors"] += 1
+        print(f"  error in {path}: {e}", file=sys.stderr)
+    return out, st
 
 
 def main():
     ap = argparse.ArgumentParser()
     ap.add_argument("--out", default=os.path.join(REPO, "ui", "public", "catalog"))
+    ap.add_argument("--jobs", type=int, default=max(1, min(16, (os.cpu_count() or 2) - 2)), help="worker processes for scanning")
     ap.add_argument("--source", action="append", default=[], help="NAME=PATH (replaces the defaults)")
     a = ap.parse_args()
     sources = [tuple(s.split("=", 1)) for s in a.source] if a.source else DEFAULT_SOURCES
@@ -401,13 +491,22 @@ def main():
             continue
         used_sources[name] = root
         n0 = len(entries)
-        for path in walk(root):
-            try:
-                scan_file(name, root, path, entries, stats)
-            except Exception as e:  # keep going; report
-                stats["errors"] += 1
-                print(f"  error in {path}: {e}", file=sys.stderr)
+        jobs = ((name, root, path) for path in walk(root))
+        if a.jobs > 1:
+            with multiprocessing.Pool(a.jobs) as pool:
+                for k, (out, st) in enumerate(pool.imap(_scan_job, jobs, chunksize=32)):
+                    entries.extend(out)
+                    stats.update(st)
+                    if k and k % 20000 == 0:
+                        print(f"  {name}: {k} files, {len(entries) - n0} definitions", flush=True)
+        else:
+            for job in jobs:
+                out, st = _scan_job(job)
+                entries.extend(out)
+                stats.update(st)
         print(f"source {name}: {len(entries) - n0} definitions")
+    entries = dedupe(entries, stats)
+    print(f"deduplicated {stats['deduped']} identical definitions")
     # unique ids
     seen = Counter()
     for e in entries:
@@ -452,6 +551,7 @@ def main():
         "by_kind_dialect": {k: dict(Counter(e["dialect"] for e in v)) for k, v in sorted(by_kind.items())},
         "files": files,
         "fields": ["id", "mpn", "kind", "manufacturer", "dialect", "encrypted", "pins", "file", "line", "description", "source", "type"],
+        "optional_fields": {"copies": "number of identical definitions across sources (only the best-ranked copy is listed)"},
         "scan": {k: v for k, v in sorted(stats.items())},
     }
     with open(os.path.join(a.out, "categories.json"), "w", encoding="utf-8", newline="\n") as fh:

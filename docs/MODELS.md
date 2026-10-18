@@ -2,7 +2,7 @@
 
 Owner: AG11, `crates/bs-models`. Design background: docs/MODELS.md.
 
-BetterSPICE uses the model catalog (`ui/public/catalog/models-*.json`, about 200 k models from KiCad-Spice-Library, library/raw and the local LTspice install, indexed by `tools/model-index`) in three ways:
+BetterSPICE uses the model catalog (`ui/public/catalog/models-*.json`, deduplicated models from KiCad-Spice-Library, `library/raw` (vendor downloads and community collections) and the local LTspice install, indexed by `tools/model-index`; see "Catalog sources and coverage") in three ways:
 
 1. **Live view, SPICE-identical.** Discrete `.model` cards (D, NPN/PNP Gummel-Poon, NMOS/PMOS levels 1-3, VDMOS, NJF/PJF) map 1:1 onto our exact-class devices. They simulate live with ngspice's equations.
 2. **Live view, behavioural.** Subcircuits (op-amps, comparators, regulators, references, and discretes modelled as subcircuits) get our macromodel parameters fitted from ngspice benches, with the fit error recorded.
@@ -113,6 +113,52 @@ Fits use `bs-parts quick_model` (the same code as the Quick tab): op-amp (gbw, s
 The vendor definitions are inlined as extracted closures rather than `.include`d whole files, so a broken neighbour cannot break the run. Missing, encrypted or unresolvable models are E_MODEL errors naming the part, model and file. `simulate_accurate(json, analysis, params, base_dir)` adds the analysis card and runs ngspice (`ngbehavior=ltpsa`).
 
 Tauri: `simulate_accurate({ json, analysis, params?, baseDir? })` and `needs_accurate({ json })` (`src-tauri/src/models.rs`). The UI's Simulate should call `needs_accurate` first and use `simulate_accurate` when it returns true. The response is `{ engine: "ngspice", analysis, netlist, waves (NgWaves), diags }`.
+
+## Catalog sources and coverage
+
+`python -I tools/model-index/index.py` rebuilds `ui/public/catalog/{categories.json, models-<kind>[-n].json}` in about three minutes (scanning uses a process pool, `--jobs N`). Sources: the KiCad-Spice-Library clone, the local LTspice `lib`, and **every folder under `library/raw`** (new folders are picked up automatically; `library/raw` is git-ignored, each folder carries a `SOURCE.md` with URLs and dates). Any file that is not an image, document or archive is read (extension-less and unknown extensions included; UTF-16 with or without BOM, Latin-1, `standard.bjt/.dio/.mos/.jft`, PSpice `.lib`/`.mod`/`.sub`, Micro-Cap `.lib`/`.mdl`).
+
+- **Deduplication.** Definitions with the same name, type and normalised text (comments, blank lines and spacing ignored) are listed once; the best-ranked copy wins: vendor downloads and the LTspice install first, then KiCad and Micro-Cap, then curated community mirrors (`bordodynov`, `kraus-spice-model-cd`, `ltspice-yahoo-group`, ...), then `gh-*` / `gl-*` clones. The kept entry carries `copies` (how many identical definitions exist). Ids (`sha1(source/file#name@line)`) of kept entries do not change, so `model-status` / `model-params` records stay valid.
+- **Encrypted models.** `encrypted: true` when the definition itself contains `$CDNENCSTART`, `.protect`, "LTspice Encrypted" or a hex payload, or when the file header (first 12 lines) says the whole file is encrypted. Plain models that share a file with encrypted ones are not flagged.
+- **Shards** stay below 7.5 MB (`models-nmos-1/2`, `models-other-1..n`); the UI loads them lazily per kind from the `files` map in `categories.json`.
+- **Manufacturer** comes from the `mfg=` parameter, the folder (`PATH_VENDORS` in `index.py`), the path or the file header.
+
+### Jelly-bean coverage
+
+`tools/model-index/jellybeans.json` lists the commonly used parts per category (`core`: iconic parts, the first `headline_n[category]` of each category form the `headline` tier; `extended`: full families and second sources). `python -I tools/model-index/coverage.py` matches them against the catalog by name (exact, package/grade/vendor-prefix variant, or same family) and writes `docs/MODEL_COVERAGE.md` (per-category table, history of runs in `tools/model-index/coverage-history.json`, list of parts with no model anywhere). Names were written from memory: a part without a model that is also not a KiCad symbol name is reported as *unverified* instead of as a gap.
+
+Run it after every catalog rebuild; add folders to `library/raw`, re-index, re-validate (`bspice models validate` is resumable and only runs ids without a stored result).
+
+### Numbers after the source expansion (2026-10-18)
+
+351,718 catalog entries from 104 source folders (about 972 k identical definitions removed by deduplication; 199,768 entries before). Every entry has a validation result (`bspice models validate --kind all`, ngspice 47, 20 workers, a debug build of `bspice`). Counts per catalog entry (the `model-status` shards still hold records for about 112 k ids that are no longer in the catalog, because they were deduplicated or re-ranked, so `bspice models stats` and `model-status/index.json` count more than the table below):
+
+| kind | total | works | converted | encrypted | broken |
+|---|---|---|---|---|---|
+| other | 194226 | 104898 | 33061 | 40799 | 15468 |
+| nmos | 30364 | 26462 | 677 | 357 | 2868 |
+| diode | 26363 | 21654 | 1492 | 0 | 3217 |
+| npn | 20240 | 19950 | 76 | 0 | 214 |
+| opamp | 18208 | 15367 | 292 | 567 | 1982 |
+| zener | 14013 | 13831 | 8 | 12 | 162 |
+| pnp | 11655 | 11583 | 0 | 0 | 72 |
+| regulator | 10027 | 6022 | 226 | 2143 | 1636 |
+| logic | 6006 | 4100 | 199 | 29 | 1678 |
+| pmos | 5556 | 5142 | 20 | 61 | 333 |
+| schottky | 5128 | 5112 | 9 | 0 | 7 |
+| jfet | 5089 | 5059 | 0 | 0 | 30 |
+| comparator | 2181 | 1227 | 38 | 684 | 232 |
+| led | 1565 | 1560 | 0 | 0 | 5 |
+| reference | 678 | 544 | 7 | 66 | 61 |
+| timer | 419 | 199 | 5 | 168 | 47 |
+| **all** | 351718 | 242710 | 36110 | 44886 | 28012 |
+
+Largest sources: `ti-pspice` (TI PSpice/TINA zips, about half encrypted), `microcap-12` (Micro-Cap 12 vendor libraries: ti, analog, linear, nation, maxim, On_Semi, irf, vishay, rohm, nxp, ...), `kicad`, `murata-lib`, `murata`, `ltspice-yahoo-group`, `wurth-pspice`, `kraus-spice-model-cd`. Community additions this round: Bordodynov's LTspice collection (`bordodynov`), the LTspice Yahoo group file archive (`ltspice-yahoo-group`, from archive.org), Gunthard Kraus' Spice Model CD (`kraus-spice-model-cd`), Cordell Audio, Micro-Cap 12, and about 100 GitHub / GitLab repositories (`gh-*`, `gl-*`: LTspice libraries, eSim, Qucs-S, tube and guitar-pedal models, KiCad library forks, Sky130 model cards). Each folder has a `SOURCE.md`.
+
+### Not fetched (needs a login, a form, or was unreachable)
+
+- Christophe Basso's PWM-switch and SMPS models: https://pages.perso.orange.fr/cbasso/Spice.htm (host unreachable during the run; `gh-kanedahiroshi-LTspiceControlLibrary` carries the Control library).
+- Vendor sites that gate model downloads behind an account, a licence form or an interactive selector (ST ecad models and symbols, onsemi / Fairchild model search, Cadence PSpice model library): files must be saved by hand into `library/raw/<vendor>/` (folder name = vendor, add a `SOURCE.md`), then `python -I tools/model-index/index.py` picks them up. The parts still without any model are listed in `docs/MODEL_COVERAGE.md` (section "Gaps"), the ones with no vendor model at all (AMS1117, HER10x, TDA20xx, ...) are candidates for behavioural `.bspart` models.
 
 ## How to run
 
