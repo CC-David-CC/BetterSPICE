@@ -1950,5 +1950,165 @@
     "name": "CMOS ring oscillator (3 inverters)",
     "description": "An odd number of inverters in a loop cannot settle and oscillates at a frequency set by the total propagation delay: the delay of each stage here comes from the transistors charging a 100 pF load. Ring oscillators are used to measure process speed and as the heart of on-chip clocks and VCOs.",
     "file": "logic-families/cmos-ring-oscillator.bsc"
+  },
+  {
+    "category": "Data converters",
+    "family": "mixed",
+    "slug": "flash-adc-3bit",
+    "name": "3-bit flash ADC",
+    "description": "A resistor ladder makes seven reference voltages (k/8 of 5 V) and seven comparators compare the input with every one of them at once, giving a thermometer code T1..T7. A priority encoder turns it into the 3-bit result B2 B1 B0. The fastest ADC architecture, but it needs 2^N − 1 comparators. The input ramps from 0 to 5 V.",
+    "file": "data-converters/flash-adc-3bit.bsc"
+  },
+  {
+    "category": "Data converters",
+    "family": "mixed",
+    "slug": "sar-adc-4bit-ctrl",
+    "name": "4-bit successive-approximation ADC",
+    "description": "A SAR ADC finds the code by binary search: the controller (a ctrl block) tries the MSB, a DAC turns the trial code into a voltage and a comparator says whether the input is higher. The bit is kept or dropped and the next one is tried: 4 comparisons for 4 bits. The result R3..R0 updates after every conversion; the input slowly ramps.",
+    "file": "data-converters/sar-adc-4bit-ctrl.bsc"
+  },
+  {
+    "category": "Data converters",
+    "family": "mixed",
+    "slug": "dual-slope-adc",
+    "name": "Dual-slope integrating ADC",
+    "description": "Phase 1 integrates the unknown input for a fixed 2 ms, phase 2 integrates a −2.5 V reference until the integrator output returns to zero: the time that takes is proportional to the input, and the controller counts it. Component values drop out of the result, which is why bench multimeters use this. VIN steps from 0.5 V to 1.5 V to 2.4 V; the DAC shows the digital result.",
+    "file": "data-converters/dual-slope-adc.bsc"
+  },
+  {
+    "category": "Data converters",
+    "family": "mixed",
+    "slug": "sigma-delta-modulator-discrete",
+    "name": "First-order sigma-delta modulator (discrete)",
+    "description": "An op-amp integrator sums the input and the fed-back output bit, a comparator checks its sign and a D flip-flop samples it at 100 kHz: the feedback forces the average of the bit stream to equal the input. Density of ones follows the 1 kHz sine; the RC low-pass on the right averages the 1-bit stream back into an analog signal.",
+    "file": "data-converters/sigma-delta-modulator-discrete.bsc"
+  },
+  {
+    "category": "Data converters",
+    "family": "mixed",
+    "slug": "ramp-adc-counter",
+    "name": "Counter (ramp) ADC",
+    "description": "A 4-bit counter drives a DAC that makes a staircase ramp; a comparator compares it with the input and the counter clock is gated off when the staircase reaches the input. The count then equals the input voltage in steps of 5/16 V. The counter is cleared every 5 ms to start the next conversion; the input is 3.1 V.",
+    "file": "data-converters/ramp-adc-counter.bsc"
+  },
+  {
+    "category": "Data converters",
+    "family": "mixed",
+    "slug": "weighted-resistor-dac",
+    "name": "Binary-weighted resistor DAC",
+    "description": "Four resistors 10 k, 20 k, 40 k and 80 k carry the four counter bits into the summing node of an inverting op-amp, so each bit adds a current half the size of the bit above it. The output is −(5 V)(b3 + b2/2 + b1/4 + b0/8): a 16-step staircase going negative. Precision resistors limit this design beyond about 8 bits, which is why R-2R ladders replace it.",
+    "file": "data-converters/weighted-resistor-dac.bsc"
+  },
+  {
+    "category": "Data converters",
+    "family": "mixed",
+    "slug": "pwm-dac-rc-filter",
+    "name": "PWM DAC with RC filtering",
+    "description": "A PWM block turns a control voltage into a 20 kHz square wave whose duty cycle equals that voltage (0 to 1 V = 0 to 100 %). Two cascaded RC low-pass stages average it into a DC output of 5 V × duty. The control steps through 0.2, 0.5 and 0.8 V so OUT settles to about 1, 2.5 and 4 V; more filtering means less ripple but a slower response.",
+    "file": "data-converters/pwm-dac-rc-filter.bsc"
+  },
+  {
+    "category": "Data converters",
+    "family": "mixed",
+    "slug": "dac-sine-generator-lut",
+    "name": "Sine generator from a counter, DAC and look-up table",
+    "description": "A 4-bit counter steps a DAC through a 16-level staircase ramp; a look-up table maps that ramp voltage onto one period of a sine and an RC filter smooths the 16 steps. A 16 kHz clock gives a 1 kHz sine, the direct-digital-synthesis idea in miniature: change the table and you change the waveform.",
+    "file": "data-converters/dac-sine-generator-lut.bsc"
+  },
+  {
+    "category": "Data converters",
+    "family": "mixed",
+    "slug": "sample-and-hold-block",
+    "name": "Sample and hold",
+    "description": "A sample-and-hold follows the input while its control pin is high and freezes the last value while it is low, so a 500 Hz sine becomes a staircase that an ADC could digitise at leisure. The 5 kHz sample pulse is high for 20 % of the time; the output holds in between with a small droop.",
+    "file": "data-converters/sample-and-hold-block.bsc"
+  },
+  {
+    "category": "Data converters",
+    "family": "mixed",
+    "slug": "sample-and-hold-switch-opamp",
+    "name": "Sample and hold from a switch, capacitor and buffer",
+    "description": "The textbook circuit: a switch connects the input to a 1 nF hold capacitor while SAMPLE is high, and a voltage-follower op-amp reads the capacitor without loading it so the held voltage barely droops. When SAMPLE falls the capacitor keeps the value the input had at that moment.",
+    "file": "data-converters/sample-and-hold-switch-opamp.bsc"
+  },
+  {
+    "category": "Data converters",
+    "family": "mixed",
+    "slug": "delta-modulator",
+    "name": "Delta modulator",
+    "description": "A comparator checks whether the input is above the staircase approximation, a flip-flop samples that bit at 50 kHz and an op-amp integrator steps the approximation up or down by a fixed amount: the 1-bit stream D is the whole digital output. The approximation follows the sine as long as its slope stays below the step size over the sample time (slope overload otherwise).",
+    "file": "data-converters/delta-modulator.bsc"
+  },
+  {
+    "category": "Data converters",
+    "family": "mixed",
+    "slug": "adc-oversampling-moving-average",
+    "name": "ADC with oversampling and a moving-average filter",
+    "description": "An 8-bit ADC samples a 200 Hz sine that carries a strong 7 kHz interferer at 40 kHz, a DAC reconstructs the samples and a digital moving-average filter block (FIR, 8 taps) averages eight consecutive samples. The 7 kHz component is attenuated to about a quarter and the 200 Hz signal passes: FILT is the clean signal, DACOUT the raw converted one.",
+    "file": "data-converters/adc-oversampling-moving-average.bsc"
+  },
+  {
+    "category": "PLL and clocking",
+    "family": "mixed",
+    "slug": "pll-xor-phase-detector",
+    "name": "PLL with an XOR phase detector",
+    "description": "A phase-locked loop in its simplest form: an XOR gate compares the 10 kHz reference with the VCO output and its average (an RC loop filter) steers the VCO. The VCO free-runs at 8 kHz plus 1 kHz per volt of control; the loop pulls it to exactly 10 kHz by settling at a control voltage of 2 V, with the VCO a fixed phase behind the reference.",
+    "file": "pll-and-clocking/pll-xor-phase-detector.bsc"
+  },
+  {
+    "category": "PLL and clocking",
+    "family": "mixed",
+    "slug": "pll-frequency-multiplier-x4",
+    "name": "PLL frequency multiplier (x4)",
+    "description": "A divide-by-4 block in the feedback path forces the VCO to run at four times the reference: the XOR phase detector locks the divided VCO to the 10 kHz reference, so the VCO output settles at 40 kHz. This is how a clock synthesiser makes a fast, stable clock from a slow reference.",
+    "file": "pll-and-clocking/pll-frequency-multiplier-x4.bsc"
+  },
+  {
+    "category": "PLL and clocking",
+    "family": "mixed",
+    "slug": "phase-detector-xor-vs-pfd",
+    "name": "Phase detectors compared: XOR and PFD",
+    "description": "The same two 10 kHz signals, SIG lagging REF by 60 degrees, go into an XOR gate and into a phase-frequency detector. The XOR output is high for a third of each cycle (average 1.67 V = 60/180 of 5 V); the PFD produces UP pulses 60/360 of each cycle (average 0.83 V) and, unlike the XOR, would also tell the loop which signal is faster when the frequencies differ.",
+    "file": "pll-and-clocking/phase-detector-xor-vs-pfd.bsc"
+  },
+  {
+    "category": "PLL and clocking",
+    "family": "mixed",
+    "slug": "non-overlapping-two-phase-clock",
+    "name": "Two-phase non-overlapping clock generator",
+    "description": "Switched-capacitor and dynamic-logic circuits need two clocks that are never high together. Two cross-coupled NOR gates with delay inverters in the feedback paths make PHI1 and PHI2: each can only rise after the other has fallen and its delay has elapsed, leaving a dead time between the phases.",
+    "file": "pll-and-clocking/non-overlapping-two-phase-clock.bsc"
+  },
+  {
+    "category": "PLL and clocking",
+    "family": "mixed",
+    "slug": "clock-doubler-xor-delay",
+    "name": "Clock doubler from an XOR and a delay",
+    "description": "XOR-ing a clock with a copy of itself delayed by a quarter period gives a pulse at every edge, so the output runs at twice the input frequency (10 kHz in, 20 kHz out, 50 % duty). The delay is a pair of buffers set to 25 µs. Delay-based multipliers are cheap but only work over a narrow frequency range.",
+    "file": "pll-and-clocking/clock-doubler-xor-delay.bsc"
+  },
+  {
+    "category": "PLL and clocking",
+    "family": "mixed",
+    "slug": "quadrature-clock-generator",
+    "name": "Quadrature (I/Q) clock from two flip-flops",
+    "description": "Two flip-flops in a twisted ring (Q1 feeds Q0 inverted) divide the 40 kHz master clock by four and give two 10 kHz square waves exactly 90 degrees apart: I and Q. Quadrature clocks drive mixers, phase detectors and image-reject receivers.",
+    "file": "pll-and-clocking/quadrature-clock-generator.bsc"
+  },
+  {
+    "category": "PLL and clocking",
+    "family": "mixed",
+    "slug": "duty-cycle-restorer-divide-by-2",
+    "name": "Duty-cycle corrector (divide by two)",
+    "description": "A toggle flip-flop divides by two and, because it only reacts to rising edges, its output is always a 50 % duty square wave whatever the duty cycle of the input: here a 20 kHz clock with 20 % duty becomes a 10 kHz clock with exactly 50 %. Used wherever a clean 50 % clock is required.",
+    "file": "pll-and-clocking/duty-cycle-restorer-divide-by-2.bsc"
+  },
+  {
+    "category": "PLL and clocking",
+    "family": "mixed",
+    "slug": "edge-detector-xor-delay",
+    "name": "Edge detectors (rising, falling, both)",
+    "description": "Comparing a signal with a slightly delayed copy of itself finds its edges: AND with the inverted delayed copy pulses on rising edges, AND of the inverted signal with the delayed copy pulses on falling edges, XOR pulses on both. The 1 µs delay sets the pulse width. A 5 kHz square wave is the input.",
+    "file": "pll-and-clocking/edge-detector-xor-delay.bsc"
   }
 ]

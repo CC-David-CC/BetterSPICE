@@ -1,0 +1,30 @@
+{
+  "bsc": 1,
+  "name": "Duty-cycle corrector (divide by two)",
+  "category": "PLL and clocking",
+  "description": "A toggle flip-flop divides by two and, because it only reacts to rising edges, its output is always a 50 % duty square wave whatever the duty cycle of the input: here a 20 kHz clock with 20 % duty becomes a 10 kHz clock with exactly 50 %. Used wherever a clean 50 % clock is required.",
+  "sim": {"dt":5e-8,"speed":0.00005,"vRange":5,"simulate":{"stop":0.0004,"maxStep":1e-7}},
+  "parts": [
+    {"id":"VC","type":"vsquare","pins":[[3,4],[3,8]],"p":{"vlo":0,"vhi":5,"freq":20000,"duty":0.2}},
+    {"id":"F0","type":"dff","pins":[[23,15],[23,17],[29,15],[29,17]]},
+    {"id":"RD1","type":"res","pins":[[34,15],[37,15]],"p":{"r":330}},
+    {"id":"D1","type":"led","pins":[[37,15],[41,15]],"p":{"color":"green"}},
+    {"id":"GND1","type":"gnd","pins":[[3,9]]},
+    {"id":"GND2","type":"gnd","pins":[[42,16]]}
+  ],
+  "wires": [
+    [29,15,34,15], [3,2,3,4], [21,17,23,17], [3,8,3,9], [41,15,42,15], [42,15,42,16],
+    [21,15,23,15], [29,17,31,17]
+  ],
+  "labels": [
+    {"name":"Q","at":[29,15]},
+    {"name":"CLK","at":[3,2]},
+    {"name":"CLK","at":[21,17]},
+    {"name":"NQ","at":[21,15]},
+    {"name":"NQ","at":[31,17]}
+  ],
+  "probes": [
+    {"label":"CLK","kind":"v","at":[3,2]},
+    {"label":"Q","kind":"v","at":[29,15]}
+  ]
+}

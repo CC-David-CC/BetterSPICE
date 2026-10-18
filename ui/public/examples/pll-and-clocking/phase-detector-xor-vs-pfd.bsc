@@ -1,0 +1,52 @@
+{
+  "bsc": 1,
+  "name": "Phase detectors compared: XOR and PFD",
+  "category": "PLL and clocking",
+  "description": "The same two 10 kHz signals, SIG lagging REF by 60 degrees, go into an XOR gate and into a phase-frequency detector. The XOR output is high for a third of each cycle (average 1.67 V = 60/180 of 5 V); the PFD produces UP pulses 60/360 of each cycle (average 0.83 V) and, unlike the XOR, would also tell the loop which signal is faster when the frequencies differ.",
+  "sim": {"dt":0.000001,"speed":0.0005,"vRange":5,"simulate":{"stop":0.003,"maxStep":0.000002}},
+  "parts": [
+    {"id":"VR","type":"vfunc","pins":[[3,4],[3,8]],"p":{"wave":"square","freq":10000,"vpp":5,"levels":"from0","phase":0}},
+    {"id":"VS","type":"vfunc","pins":[[9,4],[9,8]],"p":{"wave":"square","freq":10000,"vpp":5,"levels":"from0","phase":-60}},
+    {"id":"X1","type":"gate","variant":"xor2","pins":[[21,17],[21,19],[27,18]]},
+    {"id":"R1","type":"res","pins":[[34,18],[40,18]],"p":{"r":10000}},
+    {"id":"C1","type":"cap","pins":[[40,18],[40,22]],"p":{"c":1e-7}},
+    {"id":"U1","type":"pfd","pins":[[21,31],[21,33],[27,31],[27,33],[24,36]],"p":{"vhi":5}},
+    {"id":"R2","type":"res","pins":[[34,30],[40,30]],"p":{"r":10000}},
+    {"id":"C2","type":"cap","pins":[[40,30],[40,34]],"p":{"c":1e-7}},
+    {"id":"GND1","type":"gnd","pins":[[3,9]]},
+    {"id":"GND2","type":"gnd","pins":[[9,9]]},
+    {"id":"GND3","type":"gnd","pins":[[40,23]]},
+    {"id":"GND4","type":"gnd","pins":[[24,37]]},
+    {"id":"GND5","type":"gnd","pins":[[40,35]]}
+  ],
+  "wires": [
+    [27,18,34,18], [27,31,34,31], [34,30,34,31], [3,2,3,4], [19,17,21,17], [19,31,21,31],
+    [3,8,3,9], [9,8,9,9], [40,22,40,23], [24,36,24,37], [40,34,40,35], [9,2,9,4],
+    [19,19,21,19], [19,33,21,33], [40,18,42,18], [40,16,40,18], [27,33,29,33], [40,30,42,30],
+    [40,28,40,30]
+  ],
+  "labels": [
+    {"name":"XOR","at":[27,18]},
+    {"name":"UP","at":[27,31]},
+    {"name":"REF","at":[3,2]},
+    {"name":"REF","at":[19,17]},
+    {"name":"REF","at":[19,31]},
+    {"name":"SIG","at":[9,2]},
+    {"name":"SIG","at":[19,19]},
+    {"name":"SIG","at":[19,33]},
+    {"name":"XAVG","at":[42,18]},
+    {"name":"XAVG","at":[40,16]},
+    {"name":"DN","at":[29,33]},
+    {"name":"UAVG","at":[42,30]},
+    {"name":"UAVG","at":[40,28]}
+  ],
+  "probes": [
+    {"label":"REF","kind":"v","at":[3,2]},
+    {"label":"SIG","kind":"v","at":[9,2]},
+    {"label":"XOR","kind":"v","at":[27,18]},
+    {"label":"UP","kind":"v","at":[27,31]},
+    {"label":"DN","kind":"v","at":[29,33]},
+    {"label":"XAVG","kind":"v","at":[42,18]},
+    {"label":"UAVG","kind":"v","at":[42,30]}
+  ]
+}

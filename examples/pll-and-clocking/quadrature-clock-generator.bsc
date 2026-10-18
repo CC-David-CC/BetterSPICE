@@ -1,0 +1,41 @@
+{
+  "bsc": 1,
+  "name": "Quadrature (I/Q) clock from two flip-flops",
+  "category": "PLL and clocking",
+  "description": "Two flip-flops in a twisted ring (Q1 feeds Q0 inverted) divide the 40 kHz master clock by four and give two 10 kHz square waves exactly 90 degrees apart: I and Q. Quadrature clocks drive mixers, phase detectors and image-reject receivers.",
+  "sim": {"dt":5e-8,"speed":0.00006,"vRange":5,"simulate":{"stop":0.0006,"maxStep":1e-7}},
+  "parts": [
+    {"id":"VC","type":"vsquare","pins":[[3,4],[3,8]],"p":{"vlo":0,"vhi":5,"freq":40000}},
+    {"id":"F0","type":"dff","pins":[[23,15],[23,17],[29,15],[29,17]]},
+    {"id":"F1","type":"dff","pins":[[41,15],[41,17],[47,15],[47,17]]},
+    {"id":"RD1","type":"res","pins":[[52,15],[55,15]],"p":{"r":330}},
+    {"id":"D1","type":"led","pins":[[55,15],[59,15]],"p":{"color":"green"}},
+    {"id":"RD2","type":"res","pins":[[52,19],[55,19]],"p":{"r":330}},
+    {"id":"D2","type":"led","pins":[[55,19],[59,19]],"p":{"color":"yellow"}},
+    {"id":"GND1","type":"gnd","pins":[[3,9]]},
+    {"id":"GND2","type":"gnd","pins":[[60,16]]},
+    {"id":"GND3","type":"gnd","pins":[[60,20]]}
+  ],
+  "wires": [
+    [47,15,47,16], [47,16,52,16], [52,16,52,19], [3,2,3,4], [21,17,23,17], [39,17,41,17],
+    [3,8,3,9], [59,15,60,15], [60,15,60,16], [59,19,60,19], [60,19,60,20], [21,15,23,15],
+    [47,17,49,17], [29,15,31,15], [39,15,41,15], [50,15,52,15], [29,17,31,17]
+  ],
+  "labels": [
+    {"name":"Q","at":[47,15]},
+    {"name":"CLK","at":[3,2]},
+    {"name":"CLK","at":[21,17]},
+    {"name":"CLK","at":[39,17]},
+    {"name":"NQ","at":[21,15]},
+    {"name":"NQ","at":[49,17]},
+    {"name":"I","at":[31,15]},
+    {"name":"I","at":[39,15]},
+    {"name":"I","at":[50,15]},
+    {"name":"NC_F0_qn","at":[31,17]}
+  ],
+  "probes": [
+    {"label":"CLK","kind":"v","at":[3,2]},
+    {"label":"I","kind":"v","at":[31,15]},
+    {"label":"Q","kind":"v","at":[47,15]}
+  ]
+}
