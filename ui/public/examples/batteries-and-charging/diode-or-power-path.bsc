@@ -1,0 +1,35 @@
+{
+  "bsc": 1,
+  "name": "Diode-OR power path: USB or battery",
+  "category": "Batteries and charging",
+  "description": "D1 and D2 pass whichever source is higher to the 3.3 V LDO. When USB (5 V) is present the battery supplies nothing; when USB disappears at 20 ms the battery (3.9 V) takes over seamlessly and the 3.3 V rail never drops.",
+  "sim": {"dt":0.00001,"speed":0.02,"vRange":5.5,"simulate":{"stop":0.06,"maxStep":0.00002}},
+  "parts": [
+    {"id":"VUSB","type":"vpwl","pins":[[2,7],[2,11]],"p":{"points":[[0,5],[0.02,5],[0.0201,0],[0.04,0],[0.0401,5],[0.06,5]]}},
+    {"id":"B1","type":"battery","pins":[[6,10],[6,14]],"p":{"v":3.9,"r":0.08,"capacity_ah":2}},
+    {"id":"D1","type":"diode","variant":"schottky","pins":[[6,2],[10,2]],"p":{"is":0.00003,"n":1.1,"rs":0.03,"bv":40,"cj0":1.1e-10}},
+    {"id":"D2","type":"diode","variant":"schottky","pins":[[8,6],[12,6]],"p":{"is":0.00003,"n":1.1,"rs":0.03,"bv":40,"cj0":1.1e-10}},
+    {"id":"C1","type":"cap","pins":[[14,7],[14,11]],"p":{"c":0.00001}},
+    {"id":"U1","type":"reg","pins":[[16,2],[24,2],[20,5]],"p":{"kind":"ldo","vset":3.3,"vdo":0.25,"iq":0.000055,"ilim":0.6,"rout":0.05}},
+    {"id":"C2","type":"cap","pins":[[27,7],[27,11]],"p":{"c":0.00001}},
+    {"id":"RL","type":"res","pins":[[30,7],[30,11]],"p":{"r":33}},
+    {"id":"GND1","type":"gnd","pins":[[10,16]]}
+  ],
+  "wires": [
+    [2,2,2,7], [2,11,2,16], [6,8,6,10], [6,14,6,16], [2,2,4,2], [4,2,6,2],
+    [10,2,12,2], [6,6,6,8], [6,6,8,6], [12,2,12,6], [12,2,14,2], [14,2,16,2],
+    [14,2,14,7], [14,11,14,16], [20,5,20,16], [24,2,27,2], [27,2,30,2], [27,2,27,7],
+    [27,11,27,16], [30,2,30,7], [30,11,30,16], [2,16,6,16], [6,16,10,16], [10,16,14,16],
+    [14,16,20,16], [20,16,27,16], [27,16,30,16]
+  ],
+  "labels": [
+    {"name":"VSYS","at":[16,2]},
+    {"name":"V3V3","at":[30,2]}
+  ],
+  "probes": [
+    {"label":"USB","kind":"v","at":[2,2]},
+    {"label":"V sys","kind":"v","at":[16,2]},
+    {"label":"3.3 V rail","kind":"v","at":[30,2]},
+    {"label":"I battery","kind":"i","part":"B1"}
+  ]
+}

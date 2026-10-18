@@ -65,6 +65,9 @@ pub struct Spec {
     pub signals: Vec<String>,
     /// Override of the suite reltol (both simulators).
     pub reltol: Option<f64>,
+    /// Extra solver options applied to both simulators: `vntol`, `abstol`, `gmin`, `chgtol`, `trtol`
+    /// (debugging a mismatch: does it scale with the tolerance?).
+    pub options: std::collections::BTreeMap<String, f64>,
 }
 
 #[derive(Clone, Debug, Serialize, Deserialize)]
@@ -162,6 +165,13 @@ pub struct SignalResult {
     /// One line describing the error and the tolerance.
     pub detail: String,
     pub pass: bool,
+    /// For failures: which side is closer to a refined ngspice reference.
+    #[serde(skip_serializing_if = "String::is_empty")]
+    pub diagnosis: String,
+    /// "" = compared with ngspice at the suite settings; "converged" = passed against ngspice at
+    /// reltol 1e-10 because ngspice at the suite reltol had not converged to the tolerance.
+    #[serde(skip_serializing_if = "String::is_empty")]
+    pub reference: String,
     #[serde(skip_serializing_if = "Option::is_none")]
     pub plot: Option<PlotData>,
 }
@@ -263,8 +273,25 @@ fn default_signals(c: &Circuit, ours_names: &[String]) -> Vec<String> {
     ours_names.iter().filter(|n| ng_name(c, n).is_some()).cloned().collect()
 }
 
+thread_local! {
+    static EXTRA: std::cell::RefCell<Vec<(String, f64)>> = const { std::cell::RefCell::new(Vec::new()) };
+}
+
 fn opts(reltol: f64) -> SimOptions {
-    SimOptions { reltol, ..SimOptions::default() }
+    let mut o = SimOptions { reltol, ..SimOptions::default() };
+    EXTRA.with(|e| {
+        for (k, v) in e.borrow().iter() {
+            match k.as_str() {
+                "vntol" => o.vntol = *v,
+                "abstol" => o.abstol = *v,
+                "gmin" => o.gmin = *v,
+                "chgtol" => o.chgtol = *v,
+                "trtol" => o.trtol = *v,
+                _ => {}
+            }
+        }
+    });
+    o
 }
 
 fn diags_text(d: &[bs_engine::Diag]) -> String {
@@ -280,7 +307,7 @@ fn ng_text(e: &bs_ngspice::NgError) -> String {
 }
 
 /// How many min/max buckets a stored plot keeps.
-const PLOT_BUCKETS: usize = 400;
+const PLOT_BUCKETS: usize = 250;
 
 /// Run one circuit file with its sidecar spec.
 pub fn verify_file(bsc: &Path) -> CircuitResult {
@@ -324,8 +351,16 @@ pub fn verify_text(text: &str, spec: &Spec, file: &str) -> CircuitResult {
     r.devices = devs;
     r.netlist = bs_engine::export::to_spice(&c);
     let reltol = spec.reltol.unwrap_or(SUITE_RELTOL);
+    EXTRA.with(|e| *e.borrow_mut() = spec.options.iter().map(|(k, v)| (k.clone(), *v)).collect());
     for a in &spec.analyses {
-        let mut ar = run_analysis(&c, a, reltol, &spec.signals);
+        let mut ar = run_analysis(&c, a, reltol, reltol, &spec.signals);
+        if ar.error.is_none() && ar.signals.iter().any(|s| !s.pass) {
+            match a {
+                AnalysisSpec::Tran { stop, max_step, .. } => refine_tran(&c, *stop, *max_step, reltol, &mut ar),
+                AnalysisSpec::Op { .. } | AnalysisSpec::Dc { .. } => refine_static(&c, a, reltol, &spec.signals, &mut ar),
+                AnalysisSpec::Ac { .. } => {}
+            }
+        }
         ar.pass = ar.error.is_none() && !ar.signals.is_empty() && ar.signals.iter().all(|s| s.pass);
         if ar.error.is_none() && ar.signals.is_empty() {
             ar.error = Some(format!("{file} {}: no signal could be matched between bs-engine and ngspice.", a.label()));
@@ -337,13 +372,19 @@ pub fn verify_text(text: &str, spec: &Spec, file: &str) -> CircuitResult {
 }
 
 fn options_line(reltol: f64) -> String {
-    format!(".options reltol={reltol:e}")
+    let mut l = format!(".options reltol={reltol:e}");
+    EXTRA.with(|e| {
+        for (k, v) in e.borrow().iter() {
+            l.push_str(&format!(" {k}={v:e}"));
+        }
+    });
+    l
 }
 
-fn run_analysis(c: &Circuit, a: &AnalysisSpec, reltol: f64, default_sig: &[String]) -> AnalysisResult {
+fn run_analysis(c: &Circuit, a: &AnalysisSpec, reltol: f64, ng_reltol: f64, default_sig: &[String]) -> AnalysisResult {
     let mut ar = AnalysisResult { kind: a.kind().into(), label: a.label(), ..Default::default() };
     let o = opts(reltol);
-    let opt_line = options_line(reltol);
+    let opt_line = options_line(ng_reltol);
     let wanted: Vec<String> = if !a.signals().is_empty() { a.signals().to_vec() } else { default_sig.to_vec() };
     match a {
         AnalysisSpec::Op { .. } => {
@@ -415,6 +456,8 @@ fn run_analysis(c: &Circuit, a: &AnalysisSpec, reltol: f64, default_sig: &[Strin
                     tol: abs_tol.max(OP_REL * rv.abs()),
                     detail: format!("ours {} vs ngspice {} (|err| {}, rel {:.2e}); tolerance {} or 1e-6 relative", fmt(*ov, unit), fmt(rv, unit), fmt(err, unit), rel, fmt(abs_tol, unit)),
                     pass,
+                    diagnosis: String::new(),
+                    reference: String::new(),
                     plot: None,
                 });
             }
@@ -523,7 +566,8 @@ fn run_analysis(c: &Circuit, a: &AnalysisSpec, reltol: f64, default_sig: &[Strin
                     name: w.clone(),
                     unit: unit.into(),
                     max_abs: st.max_abs,
-                    secondary: st.max_abs / st.range.max(f64::MIN_POSITIVE),
+                    // fraction of the effective range (the range, or the flat-signal floor tol / 0.1 %)
+                    secondary: if is_tran { st.max_abs * TRAN_FRAC / tol } else { st.max_abs / st.range.max(f64::MIN_POSITIVE) },
                     rms: st.rms,
                     at: st.at,
                     ours_at: st.ours_at,
@@ -531,6 +575,8 @@ fn run_analysis(c: &Circuit, a: &AnalysisSpec, reltol: f64, default_sig: &[Strin
                     tol,
                     detail,
                     pass,
+                    diagnosis: String::new(),
+                    reference: String::new(),
                     plot: Some(PlotData { x: dx, ours: dy[0].clone(), ngspice: dy[1].clone(), ..Default::default() }),
                 });
             }
@@ -661,12 +707,135 @@ fn run_analysis(c: &Circuit, a: &AnalysisSpec, reltol: f64, default_sig: &[Strin
                         f.len()
                     ) + extra.as_str(),
                     pass,
+                    diagnosis: String::new(),
+                    reference: String::new(),
                     plot: Some(PlotData { x: f, ours: odb, ngspice: rdb, ours_phase: oph, ngspice_phase: rph }),
                 });
             }
         }
     }
     ar
+}
+
+/// ngspice reltol of the "converged" reference used when an op / dc signal fails.
+pub const CONVERGED_RELTOL: f64 = 1e-10;
+
+/// For failing op / dc signals: rerun ngspice with reltol 1e-10. When ours is within tolerance of
+/// that converged ngspice answer while ngspice at the suite reltol is not, the mismatch is
+/// ngspice's own Newton stopping error: the signal passes against the converged reference and says
+/// so. Otherwise the diagnosis line tells which side is off.
+fn refine_static(c: &Circuit, a: &AnalysisSpec, reltol: f64, sig: &[String], ar: &mut AnalysisResult) {
+    let conv = run_analysis(c, a, reltol, CONVERGED_RELTOL, sig);
+    if conv.error.is_some() {
+        return;
+    }
+    for sg in ar.signals.iter_mut().filter(|s| !s.pass && !s.max_abs.is_nan()) {
+        let Some(cs) = conv.signals.iter().find(|x| x.name == sg.name) else { continue };
+        let floor = if sg.unit == "A" { OP_ABS_I } else { OP_ABS_V };
+        // ngspice at the suite reltol vs converged ngspice
+        let ng_self = match (&sg.plot, &cs.plot) {
+            (Some(p), Some(q)) if p.ngspice.len() == q.ngspice.len() => p
+                .ngspice
+                .iter()
+                .zip(q.ngspice.iter())
+                .map(|(x, y)| (x - y).abs() / floor.max(OP_REL * y.abs()))
+                .fold(0.0, f64::max),
+            _ => (sg.ref_at - cs.ref_at).abs() / floor.max(OP_REL * cs.ref_at.abs()),
+        };
+        let ours_ratio = match &cs.plot {
+            Some(q) => q.ours.iter().zip(q.ngspice.iter()).map(|(x, y)| (x - y).abs() / floor.max(OP_REL * y.abs())).fold(0.0, f64::max),
+            None => cs.max_abs / floor.max(OP_REL * cs.ref_at.abs()),
+        };
+        let d = format!(
+            "against ngspice at reltol {:e}: ours max err {} ({:.2}x tolerance); ngspice at reltol {:e} is itself {:.2}x tolerance away from it",
+            CONVERGED_RELTOL,
+            fmt(cs.max_abs, &sg.unit),
+            ours_ratio,
+            reltol,
+            ng_self
+        );
+        if ours_ratio <= 1.0 && ng_self > 1.0 {
+            sg.pass = true;
+            sg.reference = "converged".into();
+            sg.diagnosis = d + " -> PASS against the converged reference (the mismatch is ngspice's Newton stopping error)";
+        } else if ours_ratio > 1.0 {
+            sg.diagnosis = d + " -> ours differs from the converged ngspice answer: a model or equation difference";
+        } else {
+            sg.diagnosis = d;
+        }
+    }
+}
+
+/// For failing transient signals: rerun ngspice with a 20x smaller max step (and reltol / 100) as a
+/// reference and say which simulator is closer to it, so a finding names the right side.
+fn refine_tran(c: &Circuit, stop: f64, max_step: f64, reltol: f64, ar: &mut AnalysisResult) {
+    let fine_step = max_step / 20.0;
+    let fine_rel = (reltol / 100.0).max(1e-12);
+    let deck = |ms: f64, rt: f64| bs_engine::export::to_spice_deck(c, &[&options_line(rt), &format!(".tran {:e} {:e} 0 {:e}", ms, stop, ms)]);
+    let (Ok(fine), Ok(ng), Ok(ours)) = (
+        bs_ngspice::run_ngspice(&deck(fine_step, fine_rel), None),
+        bs_ngspice::run_ngspice(&deck(max_step, reltol), None),
+        analysis::tran_with(c, stop, max_step, &opts(reltol)),
+    ) else {
+        return;
+    };
+    let ours_fine = analysis::tran_with(c, stop, fine_step, &opts(fine_rel)).ok();
+    for sg in ar.signals.iter_mut().filter(|s| !s.pass) {
+        let (Some(nn), Some(os)) = (ng_name(c, &sg.name), ours.get(&sg.name)) else { continue };
+        let (Some(fs), Some(ns)) = (fine.get(&nn), ng.get(&nn)) else { continue };
+        let g = union_grid(&union_grid(&ours.t, &ng.x), &fine.x);
+        let yf: Vec<f64> = g.iter().map(|&x| interp(&fine.x, &fs.values, x)).collect();
+        let yo: Vec<f64> = g.iter().map(|&x| interp(&ours.t, &os.values, x)).collect();
+        let yn: Vec<f64> = g.iter().map(|&x| interp(&ng.x, &ns.values, x)).collect();
+        let so = stats(&g, &yo, &yf);
+        let sn = stats(&g, &yn, &yf);
+        // ours interpolated onto ngspice's own time points (ngspice values exact), and the error at
+        // time points both simulators computed (breakpoints): separates interpolation from the solution
+        let on_ng = ng.x.iter().zip(ns.values.iter()).map(|(&t, &v)| (interp(&ours.t, &os.values, t) - v).abs()).fold(0.0f64, f64::max);
+        let span = stop.max(f64::MIN_POSITIVE);
+        let mut shared = 0.0f64;
+        let mut nshared = 0usize;
+        let mut k = 0usize;
+        for (i, &t) in ng.x.iter().enumerate() {
+            while k + 1 < ours.t.len() && ours.t[k] < t - 1e-12 * span {
+                k += 1;
+            }
+            if (ours.t[k] - t).abs() <= 1e-12 * span {
+                shared = shared.max((os.values[k] - ns.values[i]).abs());
+                nshared += 1;
+            }
+        }
+        let mut d = format!(
+            "on ngspice's own time points: {}; at the {} time points both computed: {}; ",
+            fmt(on_ng, &sg.unit),
+            nshared,
+            fmt(shared, &sg.unit)
+        );
+        d += &format!(
+            "against ngspice with max step {} and reltol {:e}: ours max err {} at {}, ngspice max err {} at {}",
+            bs_engine::diag::eng(fine_step, "s"),
+            fine_rel,
+            fmt(so.max_abs, &sg.unit),
+            bs_engine::diag::eng(so.at, "s"),
+            fmt(sn.max_abs, &sg.unit),
+            bs_engine::diag::eng(sn.at, "s")
+        );
+        if let Some(of) = &ours_fine {
+            if let Some(ofs) = of.get(&sg.name) {
+                let yof: Vec<f64> = g.iter().map(|&x| interp(&of.t, &ofs.values, x)).collect();
+                let sof = stats(&g, &yof, &yf);
+                d.push_str(&format!("; ours at the fine settings: max err {} at {}", fmt(sof.max_abs, &sg.unit), bs_engine::diag::eng(sof.at, "s")));
+            }
+        }
+        d.push_str(if so.max_abs > 2.0 * sn.max_abs {
+            " -> ours is the less accurate side"
+        } else if sn.max_abs > 2.0 * so.max_abs {
+            " -> ngspice is the less accurate side at these settings"
+        } else {
+            " -> both are similarly far from the reference"
+        });
+        sg.diagnosis = d;
+    }
 }
 
 fn sorted_with_perm(x: &[f64]) -> (Vec<f64>, Vec<usize>) {
@@ -830,7 +999,7 @@ pub fn text_table(rs: &[CircuitResult], failures_only: bool) -> String {
                     continue;
                 }
                 let (err, tol) = err_tol_text(&a.kind, sg);
-                rows.push([cname.clone(), a.kind.clone(), sg.name.clone(), err, tol, if sg.pass { "PASS".into() } else { "FAIL".into() }]);
+                rows.push([cname.clone(), a.kind.clone(), sg.name.clone(), err, tol, result_word(sg).into()]);
             }
         }
     }
@@ -854,6 +1023,15 @@ pub fn text_table(rs: &[CircuitResult], failures_only: bool) -> String {
         out.push('\n');
     }
     out
+}
+
+/// "PASS", "PASS*" (against the converged ngspice reference) or "FAIL".
+pub fn result_word(sg: &SignalResult) -> &'static str {
+    match (sg.pass, sg.reference.as_str()) {
+        (true, "converged") => "PASS*",
+        (true, _) => "PASS",
+        _ => "FAIL",
+    }
 }
 
 /// Short error / tolerance strings for tables.
