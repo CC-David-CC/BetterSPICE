@@ -281,6 +281,7 @@ export function openDoc(json: string | object, path: string | null = null, autho
     doc.value = d;
     selection.value = [];
     highlights.value = null;
+    lastAuthor.value = {}; annotations.value = []; // belong to the document that was open
     filePath.value = path;
     dirty.value = false;
     syncHist();
@@ -620,6 +621,7 @@ function restoreTab(id: number) {
   batch(() => {
     root.value = st.root; sheetPath.value = resolvePath(st.root, st.path) ? st.path : []; doc.value = v;
     filePath.value = st.file; dirty.value = st.dirty; selection.value = st.selection; highlights.value = null;
+    lastAuthor.value = {}; annotations.value = [];
     view.value = { ...st.view, animate: false };
     syncHist();
   });
