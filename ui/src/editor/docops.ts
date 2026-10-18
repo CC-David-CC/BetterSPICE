@@ -634,11 +634,13 @@ export function subcircuitFromSelection(doc: BscDoc, ids: string[], name = 'Subc
     parts: inParts.map(p => ({ ...p, pins: p.pins.map(C) })),
     wires: inWires.map(w => [w[0] + cdx, w[1] + cdy, w[2] + cdx, w[3] + cdy] as BscWire),
     labels: inLabels.map(l => ({ ...l, at: C(l.at) })),
-    probes: doc.probes.filter(pr => pr.part && inPartIds.has(pr.part)),
+    probes: doc.probes.filter(pr => (pr.part && inPartIds.has(pr.part)) || (pr.at && own.has(pkey(pr.at[0], pr.at[1])) && (!pr.ref || own.has(pkey(pr.ref[0], pr.ref[1])))))
+      .map(pr => ({ ...pr, ...(pr.at ? { at: C(pr.at) } : {}), ...(pr.ref ? { ref: C(pr.ref) } : {}) })),
     power: inPower.map(p => ({ ...p, at: C(p.at) })),
     globals: inGlobals.map(g => ({ ...g, at: C(g.at) })),
     graphics: inGraphics.map(g => ({ ...g, at: [g.at[0] + cdx, g.at[1] + cdy] as [number, number], ...(g.to ? { to: [g.to[0] + cdx, g.to[1] + cdy] as [number, number] } : {}), ...(g.pts ? { pts: g.pts.map(q => [q[0] + cdx, q[1] + cdy] as [number, number]) } : {}) })),
-    ports: ports.map(p => ({ name: p.name, at: C(p.inner) })),
+    // a port at every point where the outside touched this net (same-name ports join inside the sheet)
+    ports: ports.flatMap(p => (p.outer.length ? p.outer : [p.inner]).map(q => ({ name: p.name, at: C(q) }))),
   };
   child.wires = normalizeWires(child);
 
@@ -671,7 +673,7 @@ export function subcircuitFromSelection(doc: BscDoc, ids: string[], name = 'Subc
     parts: doc.parts.filter(p => !inPartIds.has(p.id)),
     wires: keepWires,
     labels: doc.labels.filter(l => !sel.has(labelId(l))),
-    probes: doc.probes.filter(pr => !(pr.part && inPartIds.has(pr.part))),
+    probes: doc.probes.filter(pr => !((pr.part && inPartIds.has(pr.part)) || (pr.at && own.has(pkey(pr.at[0], pr.at[1])) && (!pr.ref || own.has(pkey(pr.ref[0], pr.ref[1])))))),
     sheets: [...(doc.sheets || []), { id: sid, name, at: [sx, sy] as Pt, size: [W, H] as [number, number], pins: sheetPins, doc: child }],
   };
   if (doc.power) parent.power = doc.power.filter(p => !sel.has(powerId(p)));

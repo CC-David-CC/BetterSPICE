@@ -2,8 +2,8 @@
 // The engine follows the document through circuit.onChange: params -> setParam (no restart), topology -> edit (state kept).
 import { signal, computed, batch } from '@preact/signals';
 import type { BscDoc, BscProbe, Diag, Frame, LiveEngine, Pt } from '../engine/types';
-import { pkey } from '../engine/types';
-import { wireCurrents } from '../engine/topology';
+import { pkey, sheetPinAt } from '../engine/types';
+import { wireCurrents, buildTopology } from '../engine/topology';
 import { JsEngine } from '../engine/js/JsEngine';
 import { WasmEngine, wasmAvailable, loadWasmModule } from '../engine/wasm';
 import { doc, root, sheetPath, docDiags, topology, onChange, applyOps, type Author } from './circuit';
@@ -98,10 +98,42 @@ function viewFrame(f: Frame): Frame {
   return { ...f, netOfPoint: net, pinI, extra };
 }
 
-function publishFrame(force = false) {
-  const f = viewFrame(engine.frame());
+const topoCache = new WeakMap<BscDoc, ReturnType<typeof buildTopology>>();
+/** Current into each sheet pin of the viewed doc (sum of the child's pin currents on the port's net). */
+function sheetPinCurrents(raw: Frame): Map<string, number> | undefined {
   const d = doc.peek();
-  wireBuf = wireCurrents(d, topology.peek(), f.pinI, wireBuf);
+  if (!flat || !d.sheets || !d.sheets.length) return undefined;
+  const prefix = pathPrefix(sheetPath.peek());
+  const out = new Map<string, number>();
+  for (const sh of d.sheets) {
+    const child = sh.doc as BscDoc | undefined;
+    if (!child) continue;
+    let ct = topoCache.get(child);
+    if (!ct) { ct = buildTopology(child); topoCache.set(child, ct); }
+    const cp = prefix + sh.id + '/';
+    const sum = new Map<number, number>();
+    child.parts.forEach((p, i) => {
+      const fi = flatIndex.get(cp + p.id);
+      const pi = fi !== undefined ? raw.pinI[fi] : undefined;
+      if (!pi) return;
+      ct.pinNets[i].forEach((n, j) => sum.set(n, (sum.get(n) || 0) + (pi[j] || 0)));
+    });
+    for (const sp of sh.pins || []) {
+      const port = (child.ports || []).find(po => po.name === sp.name);
+      if (!port) continue;
+      const n = ct.netOf.get(pkey(port.at[0], port.at[1]));
+      const at = sheetPinAt(sh, sp);
+      if (n !== undefined) out.set(pkey(at[0], at[1]), sum.get(n) || 0);
+    }
+  }
+  return out;
+}
+
+function publishFrame(force = false) {
+  const raw = engine.frame();
+  const f = viewFrame(raw);
+  const d = doc.peek();
+  wireBuf = wireCurrents(d, topology.peek(), f.pinI, wireBuf, sheetPinCurrents(raw));
   const lf: LiveFrame = { ...f, wireI: wireBuf, seq: ++seq };
   const now = performance.now();
   batch(() => {
@@ -146,11 +178,12 @@ function loadEngine(r: BscDoc) {
 
 function editEngine(r: BscDoc) {
   const ld = engine.edit(engineInput(r));
+  // an edit may fix earlier runtime errors: keep only runtime warnings
+  runDiags.value = runDiags.peek().filter(x => x.severity === 'warning');
   // while paused, one timestep refreshes pin currents so readouts are not stale
-  if (!running.peek() && engine.runnable()) { const r = engine.advance(engine.dt(), 50); if (r.diags.length) runDiags.value = [...runDiags.peek(), ...r.diags]; }
+  if (!running.peek() && engine.runnable()) { const rr = engine.advance(engine.dt(), 50); if (rr.diags.length) runDiags.value = [...runDiags.peek(), ...rr.diags]; }
   batch(() => {
     loadDiags.value = ld;
-    runDiags.value = runDiags.peek().filter(x => x.severity === 'warning');
     halted.value = !engine.runnable();
     dt.value = engine.dt();
   });
