@@ -128,6 +128,15 @@ target/release/bspice models convert <file.lib> <name>     # ngspice-native deck
 
 `cargo run --release -p bs-models --example scan` checks parser coverage: every catalog entry must be found at its file:line.
 
+## Known gaps (measured) and requests
+
+- **Diode breakdown vs ngspice at reltol 1e-6** (≈ 3 % of exact-class zener/schottky models fail the 1e-6 tolerance in the reverse bench by 1e-6 V class errors): `bs-engine` `DiodeModel::tbv` matches the breakdown current with a fixed `1e-3·IBV` tolerance; ngspice `DIOtemp` uses `reltol·IBV`. Using the solver reltol there makes them pass.
+- **Live diode lacks ISR/NR, IKF, NBV, IBVL/NBVL**: most `approx` diodes (≈ 9 k zener/schottky/rectifier cards) only need these. Adding them (ngspice `dioload.c`) turns them exact.
+- **Live BJT lacks the full Gummel-Poon** (NF, NR, ISE/NE, ISC/NC, IKF, IKR, RC, RE, RBM/IRB, TF/TR/XTF, CJS): ≈ 17 k BJT cards are `approx` for this alone; only ~180 cards fit the current subset.
+- **VDMOS**: the live power MOSFET is level 1 + a fixed body diode; ngspice VDMOS adds subthreshold (KSUBTHRES), RD/RS/RG, body-diode IS/N/RB/BV/CJO. A VDMOS device in the engine would make the LTspice power-MOSFET library exact.
+- LTspice A-devices DFLOP, SRFLOP, VARISTOR, SAMPLEHOLD, MODULATE, PHASEDET and PSpice U-devices are still E_MODEL in the converter (raw text under ltpsa still tries U-devices).
+- LTspice's OTA / SCHMITT / gate equations are undocumented; their conversions are approximations and are marked as such in `rules`.
+
 ## Numbers
 
 See the end of this file (generated from the shards after the full run).
