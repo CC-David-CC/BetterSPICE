@@ -102,7 +102,7 @@ Scopes: **shell** keys work everywhere outside text fields; **editor** keys are 
 | `Ctrl+Alt+N` | Export SPICE netlist… | shell | File |
 | `Ctrl+F5` | Run last analysis again | shell | Analysis |
 | `Ctrl+G` | Create subcircuit from selection | shell | Edit |
-| `Ctrl+I` | Import KiCad / EasyEDA Pro / LTspice… | shell | File |
+| `Ctrl+I` | Import KiCad / EasyEDA Pro… | shell | File |
 | `Ctrl+K` | Command palette | shell | View |
 | `Ctrl+M` | Assign model… | shell | Edit |
 | `Ctrl+N` | New circuit | shell | File |

@@ -394,6 +394,19 @@ try {
     check('Parameter step: unknown part says "There is no part RL in this circuit."', r.err2 === 'There is no part RL in this circuit.', String(r.err2));
   });
 
+  /* ---------------------------------------------------------- B-12: quick model renames the vendor model "(fitted)" */
+  await run('quick model', async () => {
+    await boot();
+    await ev(() => { const { C } = window.__bsState; C.openDoc({ bsc: 1, name: 'qm', sim: { dt: 1e-6, speed: 1e-3, vRange: 10 }, parts: [{ id: 'GND1', type: 'gnd', pins: [[2, 16]] }, { id: 'V1', type: 'vdc', pins: [[2, 10], [2, 16]], p: { v: 5 } }, { id: 'R1', type: 'res', pins: [[2, 10], [8, 10]], p: { r: 1000 } }, { id: 'D1', type: 'diode', variant: 'signal', pins: [[8, 10], [8, 16]], p: { model: '1N4148', lib: 'vendor/1n4148.lib', is: 2.5e-9, n: 1.75 } }], wires: [[2, 16, 8, 16]], labels: [], probes: [] }); });
+    await ev(() => window.__bs.model('D1', 'quick'));
+    await page.waitForFunction(() => [...document.querySelectorAll('.dlg button')].some(b => /^Apply to D1/.test(b.textContent) && !b.disabled), { timeout: 10000 });
+    await page.evaluate(() => [...document.querySelectorAll('.dlg button')].find(b => /^Apply to D1/.test(b.textContent)).click());
+    await sleep(200);
+    const p = await ev(() => window.__bsState.C.doc.peek().parts.find(x => x.id === 'D1').p);
+    check('Quick model on a vendor part: model becomes "1N4148 (fitted)" and the vendor lib is dropped', p.model === '1N4148 (fitted)' && p.lib === undefined, JSON.stringify(p));
+    await key('Escape');
+  });
+
   /* ---------------------------------------------------------- .bspart kinds -> device types */
   await run('kinds', async () => {
     const idx = JSON.parse(fs.readFileSync(path.join(root, 'parts', 'templates', 'index.json'), 'utf8'));
