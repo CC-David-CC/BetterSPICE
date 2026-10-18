@@ -76,7 +76,8 @@ export function WaveView(props: WaveViewProps) {
 
   useLayoutEffect(() => {
     const el = host.current!;
-    const ro = new ResizeObserver(() => setSize({ w: el.clientWidth, h: el.clientHeight }));
+    const RO = ((el.ownerDocument.defaultView as any)?.ResizeObserver ?? ResizeObserver) as typeof ResizeObserver;
+    const ro = new RO(() => setSize({ w: el.clientWidth, h: el.clientHeight }));
     ro.observe(el); setSize({ w: el.clientWidth, h: el.clientHeight });
     return () => ro.disconnect();
   }, []);
@@ -108,7 +109,7 @@ export function WaveView(props: WaveViewProps) {
   // ---------- draw ----------
   useEffect(() => {
     const c = cv.current; if (!c) return;
-    const dpr = window.devicePixelRatio || 1;
+    const dpr = (c.ownerDocument.defaultView ?? window).devicePixelRatio || 1;
     // Resizing the canvas reallocates its backing store: only do it when the size actually changed.
     const cw = Math.round(size.w * dpr), ch = Math.round(size.h * dpr);
     if (c.width !== cw || c.height !== ch) { c.width = cw; c.height = ch; }
@@ -245,8 +246,9 @@ export function WaveView(props: WaveViewProps) {
     setBox(null);
   };
   useEffect(() => {
-    window.addEventListener('mousemove', onMove); window.addEventListener('mouseup', onUp);
-    return () => { window.removeEventListener('mousemove', onMove); window.removeEventListener('mouseup', onUp); };
+    const win = host.current?.ownerDocument.defaultView ?? window; // a pop-out window when the scope is detached
+    win.addEventListener('mousemove', onMove); win.addEventListener('mouseup', onUp);
+    return () => { win.removeEventListener('mousemove', onMove); win.removeEventListener('mouseup', onUp); };
   });
 
   const allSeries = panes.flatMap((p, pi) => p.series.map((s, si) => ({ s, ci: si + pi * 3 })));

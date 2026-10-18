@@ -3,7 +3,8 @@ import { useEffect, useRef } from 'preact/hooks';
 import { createPortal } from 'preact/compat';
 import { optsOf, setOpts, clearHeldRanges, fftTrace, activeScope, type ScaleMode } from './scope-options';
 import { scopeCursors, scopeReset } from './scope-state';
-import { addScope, removeScope, moveTrace } from './scopes';
+import { addScope, removeScope, moveTrace, scopesShown } from './scopes';
+import { popouts, popOut, sendScope, homeOf } from './popout';
 import { setWindow, traces } from '@/state/sim';
 import * as C from '@/state/circuit';
 import { scopeTab } from '@/state/ui';
@@ -11,9 +12,10 @@ import { downloadText } from '@/shell/files';
 
 export interface MenuTrace { name: string; unit: string; values: ArrayLike<number> }
 
-interface Props { at: { x: number; y: number }; scope: number; count: number; traces: MenuTrace[]; x: ArrayLike<number>; onClose: () => void }
+interface Props { at: { x: number; y: number }; doc: Document; home: number; scope: number; count: number; traces: MenuTrace[]; x: ArrayLike<number>; onClose: () => void }
 
-export function ScopeMenu({ at, scope, count, traces: list, x, onClose }: Props) {
+export function ScopeMenu({ at, doc, home, scope, count, traces: list, x, onClose }: Props) {
+  const view = doc.defaultView ?? window;
   const o = optsOf(scope);
   const set = (patch: Parameters<typeof setOpts>[1]) => setOpts(scope, patch);
   const ref = useRef<HTMLDivElement>(null);
@@ -22,14 +24,14 @@ export function ScopeMenu({ at, scope, count, traces: list, x, onClose }: Props)
   useEffect(() => {
     const down = (e: MouseEvent) => { if (ref.current && !ref.current.contains(e.target as Node)) onClose(); };
     const key = (e: KeyboardEvent) => { if (e.key === 'Escape') { e.preventDefault(); onClose(); } };
-    window.addEventListener('mousedown', down, true); window.addEventListener('keydown', key, true);
-    return () => { window.removeEventListener('mousedown', down, true); window.removeEventListener('keydown', key, true); };
+    view.addEventListener('mousedown', down, true); view.addEventListener('keydown', key, true);
+    return () => { view.removeEventListener('mousedown', down, true); view.removeEventListener('keydown', key, true); };
   }, []);
   useEffect(() => {
     const el = ref.current; if (!el) return;
     const r = el.getBoundingClientRect();
-    if (r.right > window.innerWidth - 8) el.style.left = Math.max(8, window.innerWidth - 8 - r.width) + 'px';
-    if (r.bottom > window.innerHeight - 8) el.style.top = Math.max(8, window.innerHeight - 8 - r.height) + 'px';
+    if (r.right > view.innerWidth - 8) el.style.left = Math.max(8, view.innerWidth - 8 - r.width) + 'px';
+    if (r.bottom > view.innerHeight - 8) el.style.top = Math.max(8, view.innerHeight - 8 - r.height) + 'px';
   });
 
   const act = (f: () => void) => () => { f(); onClose(); };
@@ -69,9 +71,19 @@ export function ScopeMenu({ at, scope, count, traces: list, x, onClose }: Props)
       ))}
       <button onClick={act(() => { activeScope.value = scope; C.setTool('probe'); })}><span />Add probe to this scope<kbd>P</kbd></button>
       <hr />
+      <div class="ctx-h">Windows</div>
+      {home === 0
+        ? <button onClick={act(() => sendScope(scope, 'new'))}><span />Pop scope {scope + 1} out into its own window<span /></button>
+        : <button onClick={act(() => sendScope(scope, 0))}><span />Put scope {scope + 1} back in the main window<span /></button>}
+      {popouts.value.filter(p => p.kind === 'scopes' && p.id !== home).map((p, k) => (
+        <button key={p.id} onClick={act(() => sendScope(scope, p.id))}><span />Move scope {scope + 1} to scope window {k + 1}<span /></button>
+      ))}
+      {home === 0 && scopesShown.value > 1 && <button onClick={act(() => popOut('scopes', Array.from({ length: scopesShown.peek() }, (_, k) => k).filter(k => homeOf(k) === 0)))}><span />Pop all scopes out into one window<span /></button>}
+      {home === 0 && <button onClick={act(() => popOut('dock'))}><span />Pop the whole dock out (scopes, Bode, FFT...)<span /></button>}
+      <hr />
       <div class="ctx-h">Scopes</div>
-      <button onClick={act(() => { activeScope.value = addScope(); })}><span />New scope<span /></button>
-      {list.length > 1 && <button onClick={act(() => { const n = addScope(); moveTrace(list[list.length - 1].name, n); })}><span />Move {list[list.length - 1].name} to a new scope<span /></button>}
+      <button onClick={act(() => { const k = addScope(); if (home) sendScope(k, home); activeScope.value = k; })}><span />New scope{home ? ' in this window' : ''}<span /></button>
+      {list.length > 1 && <button onClick={act(() => { const n = addScope(); if (home) sendScope(n, home); moveTrace(list[list.length - 1].name, n); })}><span />Move {list[list.length - 1].name} to a new scope<span /></button>}
       {count > 1 && <button onClick={act(() => removeScope(scope))}><span />Remove scope {scope + 1}{list.length ? ` (traces move to scope ${scope === 0 ? 1 : scope})` : ''}<span /></button>}
       <hr />
       <div class="ctx-h">Scale</div>
@@ -98,6 +110,6 @@ export function ScopeMenu({ at, scope, count, traces: list, x, onClose }: Props)
       <hr />
       <button onClick={act(exportCsv)} disabled={!list.length || !x.length}><span />Export CSV<span /></button>
     </div>,
-    document.body,
+    doc.body,
   );
 }

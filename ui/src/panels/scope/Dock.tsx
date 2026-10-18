@@ -2,6 +2,7 @@
 import { Resizer } from '@/shell/Resizer';
 import { computed } from '@preact/signals';
 import { useMemo, useRef, useState } from 'preact/hooks';
+import { createPortal } from 'preact/compat';
 import { scopeTab, consoleLog, activity } from '@/state/ui';
 import { scope, diags, frameSlow } from '@/shell/adapters';
 import { LogicAnalyzer, logicView } from '@/logic';
@@ -21,6 +22,7 @@ import { ScopeMenu } from './ScopeMenu';
 import { scopeOptsAll, optsOf, setOpts, heldRanges, traceStats, findTrigger, fftTrace, activeScope } from './scope-options';
 import { scopesShown, addScope, removeScope, moveTrace } from './scopes';
 import * as C from '@/state/circuit';
+import { popouts, homeOf, popOut, dockBack, sendScope, dockOut } from './popout';
 
 function lastFinite(v: ArrayLike<number>) { for (let i = v.length - 1; i >= 0; i--) if (isFinite(v[i])) return v[i]; return NaN; }
 
@@ -39,17 +41,25 @@ function rangeOf(series: { values: ArrayLike<number> }[]): [number, number] | nu
 }
 
 /** All scope panes stacked vertically; each shows the probes whose `scope` is its index. */
-function ScopeStack() {
+/** The scope panes that live in one place: `home` 0 = the dock (main window or whole-dock pop-out), else a pop-out id. */
+function ScopeStack({ home = 0 }: { home?: number }) {
   const n = scopesShown.value;
-  return <div class="scope-stack">{Array.from({ length: n }, (_, i) => <ScopePane key={i} i={i} n={n} />)}</div>;
+  popouts.value; // re-render when windows open / close
+  const here = Array.from({ length: n }, (_, i) => i).filter(i => homeOf(i) === home);
+  if (!here.length) {
+    return home === 0
+      ? <div class="empty pad">All scopes are in their own windows. <button class="linkbtn" onClick={() => { for (const p of popouts.peek()) if (p.kind === 'scopes') dockBack(p.id); }}>Bring them back</button> or <button class="linkbtn" onClick={() => { activeScope.value = addScope(); }}>add a scope here</button>.</div>
+      : <div class="empty pad">No scopes in this window. <button class="linkbtn" onClick={() => { const k = addScope(); sendScope(k, home); activeScope.value = k; }}>Add a scope</button></div>;
+  }
+  return <div class="scope-stack">{here.map(i => <ScopePane key={i} i={i} n={n} home={home} />)}</div>;
 }
 
-function ScopePane({ i, n }: { i: number; n: number }) {
+function ScopePane({ i, n, home }: { i: number; n: number; home: number }) {
   const sc = scope.value;
   scopeOptsAll.value; // re-render on option changes
   const o = optsOf(i);
   const active = activeScope.value === i;
-  const [menu, setMenu] = useState<{ x: number; y: number } | null>(null);
+  const [menu, setMenu] = useState<{ x: number; y: number; doc: Document } | null>(null);
   const [dropOver, setDropOver] = useState(false);
   const mine: ScopeData = { x: sc.x, window: sc.window, series: sc.series.filter(t => t.scope === i) };
   const held = useRef<ScopeData | null>(null);
@@ -100,10 +110,13 @@ function ScopePane({ i, n }: { i: number; n: number }) {
           {data.series.length === 0 && <span class="lg">{i === 0 && n === 1 ? 'No probes. Select a part and press Add to scope, or use the probe tool (P).' : 'Empty: click here, then add probes (P or Add to scope), or drag a trace name here.'}</span>}
         </div>
         <button class="sp-btn" title={`Add a probe to scope ${i + 1} (probe tool)`} aria-label={`Add a probe to scope ${i + 1}`} onClick={() => { activeScope.value = i; C.setTool('probe'); }}><Icon name="probe" size={14} /></button>
+        {home === 0
+          ? <button class="sp-btn" title={`Pop scope ${i + 1} out into its own window`} aria-label={`Pop out scope ${i + 1}`} onClick={() => sendScope(i, 'new')}><Icon name="popout" size={14} /></button>
+          : <button class="sp-btn" title={`Put scope ${i + 1} back in the main window`} aria-label={`Dock scope ${i + 1}`} onClick={() => sendScope(i, 0)}><Icon name="dockin" size={14} /></button>}
         {n > 1 && <button class="sp-btn" title={`Remove scope ${i + 1}`} aria-label={`Remove scope ${i + 1}`} onClick={() => removeScope(i)}><Icon name="close" size={14} /></button>}
       </div>
       <div class="sp-plot scope-live">
-        <WaveView x={data.x} xUnit="s" live panes={panes} cursors={scopeCursors.value} readout={scopeCursors.value} resetKey={scopeReset.value} zoomCmd={scopeZoom.value} onRangeChange={onRange} xRange={xRange} onContextMenu={e => setMenu({ x: e.clientX, y: e.clientY })} />
+        <WaveView x={data.x} xUnit="s" live panes={panes} cursors={scopeCursors.value} readout={scopeCursors.value} resetKey={scopeReset.value} zoomCmd={scopeZoom.value} onRangeChange={onRange} xRange={xRange} onContextMenu={e => setMenu({ x: e.clientX, y: e.clientY, doc: (e.target as Node).ownerDocument ?? document })} />
         {(o.hold || o.trigger.on || o.scale !== 'auto') && (
           <div class="scope-flags">{o.hold && <span>Hold</span>}{o.trigger.on && <span>Trig {o.trigger.edge === 'rise' ? '↑' : '↓'}</span>}{o.scale === 'max' && <span>Max</span>}{o.scale === 'fixed' && <span>Fixed</span>}</div>
         )}
@@ -116,7 +129,7 @@ function ScopePane({ i, n }: { i: number; n: number }) {
           </table>
         )}
       </div>
-      {menu && <ScopeMenu at={menu} scope={i} count={n} traces={data.series} x={data.x} onClose={() => setMenu(null)} />}
+      {menu && <ScopeMenu at={menu} doc={menu.doc} home={home} scope={i} count={n} traces={data.series} x={data.x} onClose={() => setMenu(null)} />}
     </div>
   );
 }
@@ -142,7 +155,36 @@ function FftBody() {
 
 const errCount = computed(() => diags.value.length);
 
-export function Dock() {
+/** Pop-out windows: their content is rendered from here into the other window's document (same state). */
+export function Popouts() {
+  return <>{popouts.value.map(p => createPortal(
+    p.kind === 'dock' ? <Dock popout={p.id} /> : <PopScopes id={p.id} />, p.root))}</>;
+}
+
+function PopScopes({ id }: { id: number }) {
+  const count = scopesShown.value;
+  const mine = Array.from({ length: count }, (_, i) => i).filter(i => homeOf(i) === id);
+  return (
+    <section class="scope pop-scopes" aria-label="Scopes window">
+      <div class="scope-h">
+        <div class="stabs"><button class="on" role="tab" aria-selected>{mine.length > 1 ? `Scopes ${mine.map(s => s + 1).join(', ')}` : mine.length ? `Scope ${mine[0] + 1}` : 'Scopes'}</button></div>
+        <span class="legend" />
+        <div class="r">
+          <button class="tb wide-tb" title="Add another scope to this window" aria-label="Add scope" onClick={() => { const k = addScope(); sendScope(k, id); activeScope.value = k; }}><Icon name="new" size={14} />Scope</button>
+          <button class="tb" title="Zoom in" aria-label="Zoom in" onClick={() => { scopeZoom.value = { n: scopeZoom.value.n + 1, dir: 1 }; }}><Icon name="zin" /></button>
+          <button class="tb" title="Zoom out" aria-label="Zoom out" onClick={() => { scopeZoom.value = { n: scopeZoom.value.n + 1, dir: -1 }; }}><Icon name="zout" /></button>
+          <button class={'tb' + (scopeCursors.value ? ' on' : '')} title="Cursors" aria-label="Cursors" aria-pressed={scopeCursors.value} onClick={() => { scopeCursors.value = !scopeCursors.value; }}><Icon name="cursor" /></button>
+          <button class="tb" title="Fit" aria-label="Fit" onClick={() => { scopeReset.value++; }}><Icon name="fit" /></button>
+          <button class="tb wide-tb" title="Put these scopes back in the main window and close this window" aria-label="Dock back" onClick={() => dockBack(id)}><Icon name="dockin" size={14} />Dock back</button>
+        </div>
+      </div>
+      <div class="dock-body"><ScopeStack home={id} /></div>
+    </section>
+  );
+}
+
+export function Dock({ popout }: { popout?: number } = {}) {
+  if (!popout && dockOut.value) return null;
   const extra = dockExtra.value;
   const tab = scopeTab.value;
   const isWave = extra === 'none';
@@ -154,7 +196,7 @@ export function Dock() {
   );
   return (
     <section class="scope" aria-label="Scope and panels">
-      <Resizer v="--dock-h" edge="top" min={90} max={() => window.innerHeight - 260} label="the scope dock" />
+      {!popout && <Resizer v="--dock-h" edge="top" min={90} max={() => window.innerHeight - 260} label="the scope dock" />}
       <div class="scope-h">
         <div class="stabs" role="tablist">
           {tabBtn('scope', scopesShown.value > 1 ? `Scopes (${scopesShown.value})` : 'Scope')}{tabBtn('bode', 'Bode')}{tabBtn('fft', 'FFT')}{extraBtn('logic', 'Logic', null)}
@@ -173,6 +215,11 @@ export function Dock() {
             <button class="tb" title="Fit" aria-label="Fit" onClick={() => { scopeReset.value++; }}><Icon name="fit" /></button>
           </div>
         )}
+        <div class="r pop-r">
+          {popout
+            ? <button class="tb wide-tb" title="Put the dock back in the main window and close this window" aria-label="Dock back" onClick={() => dockBack(popout)}><Icon name="dockin" size={14} />Dock back</button>
+            : <button class="tb" title="Pop the whole dock (scopes, Bode, FFT, logic, console...) out into its own window" aria-label="Pop out the dock" onClick={() => popOut('dock')}><Icon name="popout" /></button>}
+        </div>
         {extra === 'activity' && <span class="r dock-meta">{activity.value.length} entries</span>}
       </div>
       <div class="dock-body">

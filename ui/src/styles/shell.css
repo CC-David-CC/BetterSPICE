@@ -184,3 +184,11 @@ body.resizing-x, body.resizing-x * { cursor: col-resize !important; user-select:
 body.resizing-y, body.resizing-y * { cursor: row-resize !important; user-select: none !important; }
 /* dialogs: drag the bottom-right corner to resize */
 .dlg { resize: both; overflow: hidden; min-width: 360px; min-height: 220px; }
+
+/* pop-out windows (panels/scope/popout.ts): the dock or some scopes in their own OS window */
+.app.dock-out { grid-template-rows: 34px 50px minmax(0, 1fr) 0 26px; }
+.app.dock-out > .scope { display: none; }
+body.popout-body { margin: 0; height: 100vh; overflow: hidden; background: var(--ground); color: var(--text); }
+.popout-root { height: 100vh; display: flex; flex-direction: column; }
+.popout-root > .scope { flex: 1; min-height: 0; border-top: 0; }
+.scope-h .pop-r { margin-left: 4px; }

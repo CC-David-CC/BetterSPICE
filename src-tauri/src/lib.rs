@@ -26,6 +26,41 @@ mod models;
 mod report;
 mod watcher;
 
+/// The main window is built here (not from tauri.conf.json, where it has `create: false`) so it can allow
+/// `window.open("about:blank")`: the UI pops scopes out into such windows and renders into them itself (same
+/// origin, same JS state). Any other new-window request (a link with target=_blank, a script) is denied.
+fn create_main_window(app: &tauri::AppHandle) -> tauri::Result<()> {
+    use std::sync::atomic::{AtomicU32, Ordering};
+    use tauri::webview::NewWindowResponse;
+    let cfg = app.config().app.windows.iter().find(|w| w.label == "main").cloned().ok_or_else(|| tauri::Error::WindowNotFound)?;
+    let app_ = app.clone();
+    let next = AtomicU32::new(1);
+    tauri::WebviewWindowBuilder::from_config(app, &cfg)?
+        .on_new_window(move |url, features| {
+            if url.as_str() != "about:blank" {
+                return NewWindowResponse::Deny;
+            }
+            let label = format!("popout-{}", next.fetch_add(1, Ordering::Relaxed));
+            match tauri::WebviewWindowBuilder::new(&app_, label, tauri::WebviewUrl::External(url))
+                .window_features(features)
+                .title("BetterSPICE")
+                .background_color(tauri::window::Color(13, 13, 13, 255))
+                .on_document_title_changed(|w, title| {
+                    let _ = w.set_title(&title);
+                })
+                .build()
+            {
+                Ok(window) => NewWindowResponse::Create { window },
+                Err(e) => {
+                    eprintln!("BetterSPICE could not open a pop-out window: {e}");
+                    NewWindowResponse::Deny
+                }
+            }
+        })
+        .build()?;
+    Ok(())
+}
+
 pub fn run() {
     tauri::Builder::default()
         // first: a second launch (double-clicked .bsc while the app runs) hands its files to this window and exits
@@ -34,6 +69,7 @@ pub fn run() {
         .manage(watcher::WatchState::default())
         .manage(desktop::DesktopState::default())
         .setup(|app| {
+            create_main_window(app.handle())?;
             desktop::restore_window(app.handle());
             desktop::queue_startup_files(app.handle());
             agent_api::start(app.handle().clone());

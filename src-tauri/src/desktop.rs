@@ -210,6 +210,18 @@ pub fn close_now(app: tauri::AppHandle, state: tauri::State<'_, DesktopState>) {
 
 /// Window event hook: remembers the window rectangle and asks before discarding unsaved work.
 pub fn on_window_event(w: &tauri::Window, ev: &tauri::WindowEvent) {
+    // pop-out windows (detached scopes) close on their own; when the main window goes, they go with it
+    if w.label() != "main" {
+        return;
+    }
+    if let tauri::WindowEvent::Destroyed = ev {
+        for (label, pw) in w.app_handle().webview_windows() {
+            if label != "main" {
+                let _ = pw.destroy();
+            }
+        }
+        return;
+    }
     let tauri::WindowEvent::CloseRequested { api, .. } = ev else { return };
     save_window(w);
     let app = w.app_handle().clone();
