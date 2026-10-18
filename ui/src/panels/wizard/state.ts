@@ -29,7 +29,14 @@ const empty = (): WizState => ({
 
 const KEY = 'bs.partWizard.v1';
 function load(): WizState {
-  try { const s = localStorage.getItem(KEY); if (s) return { ...empty(), ...JSON.parse(s) }; } catch { /* storage unavailable */ }
+  try {
+    const s = localStorage.getItem(KEY);
+    if (s) {
+      // saved by an older version: fill the nested sections it does not have (a missing field would crash the dialog)
+      const j = JSON.parse(s), e = empty();
+      return { ...e, ...j, identity: { ...e.identity, ...j.identity }, pkg: { ...e.pkg, ...j.pkg }, spice: { ...e.spice, ...j.spice }, values: j.values ?? {}, curves: j.curves ?? {} };
+    }
+  } catch { /* storage unavailable or not JSON */ }
   return empty();
 }
 export const wiz = signal<WizState>(load());
