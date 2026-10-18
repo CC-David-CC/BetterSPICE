@@ -1,0 +1,85 @@
+// Part context menu (right-click) and the model dialog hand-off to the shell.
+// The model dialog belongs to the shell (AG3): `openModelDialog(partId, tab)` exported from @/shell. Until it exists
+// the request is published on `uiRequest` so the shell can still react.
+import * as C from '../state/circuit';
+import * as S from '../state/sim';
+import { uiRequest } from './signals';
+import { CATALOG } from './symbols/index';
+
+const SHELL = import.meta.glob(['../shell/index.ts', '../shell/index.tsx']);
+
+export type ModelTab = 'library' | 'quick' | 'advanced';
+
+/** Ask the shell to open the model picker for a part. */
+export async function openModelDialog(partId: string, tab: ModelTab = 'library'): Promise<void> {
+  for (const load of Object.values(SHELL)) {
+    try {
+      const m: any = await load();
+      if (typeof m.openModelDialog === 'function') { m.openModelDialog(partId, tab); return; }
+    } catch (e) {
+      console.error('Loading @/shell for openModelDialog failed', e);
+    }
+  }
+  uiRequest.value = { kind: 'model', id: partId, tab, t: Date.now() };
+}
+
+/** Add a scope probe for a part: current for two-pin parts, else the voltage at its first pin. */
+export function probePart(id: string) {
+  const part = C.doc.peek().parts.find(p => p.id === id);
+  if (!part || !part.pins.length) return;
+  if (part.pins.length === 2 && part.type !== 'gnd') S.addProbe({ label: `I ${part.id}`, kind: 'i', part: part.id });
+  else {
+    const pn = CATALOG[part.type]?.pinNames(part.variant, part.p)[0] || '1';
+    S.addProbe({ label: `V ${part.id}.${pn}`, kind: 'v', at: [part.pins[0][0], part.pins[0][1]] });
+  }
+}
+
+let open: HTMLDivElement | null = null;
+export function closeMenu() { if (open) { open.remove(); open = null; } }
+
+/** Show the part context menu at host-relative CSS px. */
+export function showPartMenu(host: HTMLElement, x: number, y: number, partId: string) {
+  closeMenu();
+  if (!C.selection.peek().includes(partId)) C.select([partId]);
+  const items: [string, string, () => void][] = [
+    ['Assign model…', 'Dbl-click', () => openModelDialog(partId, 'library')],
+    ['Quick model…', '', () => openModelDialog(partId, 'quick')],
+    ['Rotate', 'Ctrl R', () => C.rotateSelection()],
+    ['Mirror', 'Ctrl E', () => C.mirrorSelection()],
+    ['Delete', 'Del', () => C.deleteSelection()],
+    ['Add probe', '', () => probePart(partId)],
+    ['Properties', '', () => { uiRequest.value = { kind: 'edit', id: partId, t: Date.now() }; }],
+  ];
+  const m = document.createElement('div');
+  m.className = 'bs-menu';
+  m.setAttribute('role', 'menu');
+  m.innerHTML = `<div class="bs-menu-head">${partId}</div>` + items.map(([l, k], i) => `<button role="menuitem" data-i="${i}"><span>${l}</span>${k ? `<kbd>${k}</kbd>` : ''}</button>`).join('');
+  host.appendChild(m);
+  const r = host.getBoundingClientRect();
+  const w = m.offsetWidth, h = m.offsetHeight;
+  m.style.left = Math.max(4, Math.min(x, r.width - w - 4)) + 'px';
+  m.style.top = Math.max(4, Math.min(y, r.height - h - 4)) + 'px';
+  m.addEventListener('mousedown', e => e.stopPropagation());
+  m.addEventListener('click', e => {
+    const b = (e.target as HTMLElement).closest('button');
+    if (!b) return;
+    const it = items[+b.dataset.i!];
+    closeMenu();
+    it[2]();
+  });
+  const off = (e: Event) => { if (!m.contains(e.target as Node)) { closeMenu(); window.removeEventListener('mousedown', off, true); window.removeEventListener('keydown', esc, true); } };
+  const esc = (e: KeyboardEvent) => { if (e.key === 'Escape') { e.preventDefault(); e.stopPropagation(); closeMenu(); window.removeEventListener('mousedown', off, true); window.removeEventListener('keydown', esc, true); } };
+  setTimeout(() => { window.addEventListener('mousedown', off, true); window.addEventListener('keydown', esc, true); });
+  (m.querySelector('button') as HTMLButtonElement | null)?.focus();
+  open = m;
+}
+
+export const MENU_STYLE = `
+.bs-editor .bs-menu { position: absolute; z-index: 8; min-width: 190px; padding: 4px 0; background: var(--surface); border: 1px solid var(--rule);
+  border-radius: 2px; font-family: var(--font-sans); color: var(--text); }
+.bs-editor .bs-menu-head { padding: 6px 12px 4px; font-size: 11px; font-weight: 600; color: var(--muted); letter-spacing: .06em; }
+.bs-editor .bs-menu button { display: flex; width: 100%; align-items: center; justify-content: space-between; gap: 16px; padding: 6px 12px;
+  background: none; border: 0; color: inherit; font: 500 13px var(--font-sans); text-align: left; cursor: pointer; white-space: nowrap; }
+.bs-editor .bs-menu button:hover, .bs-editor .bs-menu button:focus { background: var(--raised); outline: none; }
+.bs-editor .bs-menu kbd { font: 500 11px var(--font-sans); color: var(--muted); }
+`;

@@ -45,8 +45,39 @@ export function symbolDef(type: string): SymDef {
   const d = DEFS[type];
   if (d) return d;
   if (CATALOG[type]?.ic) return icSymbol;
+  if (CATALOG[type]?.twoPin) return twoPinBox;
+  if (CATALOG[type]) return fixedBox;
   return fallbackSymbol;
 }
+
+/** Two-pin type without its own drawing: a small labelled box. */
+export const twoPinBox: SymDef = {
+  body: 36, half: 9,
+  draw(pen, s) {
+    pen.begin(); pen.rect(-18, -9, 36, 18); pen.stroke('body', 2);
+    pen.text(s.type.slice(0, 6).toUpperCase(), 0, 0, { size: 8, weight: 700, style: 'value' });
+  },
+};
+/** Fixed-pin type without its own drawing: IC-style box inside the pin ring, pin names inside. */
+function fixedBoxRect(s: SymState): [number, number, number, number] {
+  let x0 = Infinity, y0 = Infinity, x1 = -Infinity, y1 = -Infinity;
+  for (const p of s.pins) { x0 = Math.min(x0, p[0]); y0 = Math.min(y0, p[1]); x1 = Math.max(x1, p[0]); y1 = Math.max(y1, p[1]); }
+  if (!isFinite(x0)) return [-20, -20, 20, 20];
+  const bx0 = x0 + 20, bx1 = x1 - 20, by0 = y0 + (y1 - y0 > 40 ? 20 : -10), by1 = y1 - (y1 - y0 > 40 ? 20 : -10);
+  return [Math.min(bx0, -20), Math.min(by0, -20), Math.max(bx1, 20), Math.max(by1, 20)];
+}
+export const fixedBox: SymDef = {
+  leads: s => {
+    const [x0, y0, x1, y1] = fixedBoxRect(s);
+    return s.pins.map((p, k) => ({ pin: k, pts: [p, [Math.max(x0, Math.min(x1, p[0])), Math.max(y0, Math.min(y1, p[1]))] as Pt] }));
+  },
+  bbox: s => fixedBoxRect(s),
+  draw(pen, s) {
+    const [x0, y0, x1, y1] = fixedBoxRect(s);
+    pen.begin(); pen.rect(x0, y0, x1 - x0, y1 - y0); pen.stroke('body', 2);
+    pen.text(s.type.toUpperCase().slice(0, 10), (x0 + x1) / 2, (y0 + y1) / 2, { size: 10, weight: 700, style: 'value' });
+  },
+};
 
 export function isTwoPin(type: string): boolean { return !!CATALOG[type]?.twoPin; }
 

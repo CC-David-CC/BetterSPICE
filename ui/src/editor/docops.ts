@@ -299,7 +299,14 @@ export function applyOp(doc: BscDoc, op: Op): OpResult {
           if (pins) { np.pins = pins; kind = 'topology'; }
         }
       }
-      const nd = { ...doc, parts: doc.parts.map((p, i) => (i === idx ? np : p)) };
+      let nd = { ...doc, parts: doc.parts.map((p, i) => (i === idx ? np : p)) };
+      if (np.pins !== part.pins && op.key !== 'pins') {
+        // pins moved (variant / pin-count change): wires on the old pin points follow pin by pin (rubber band)
+        const map = new Map<string, Pt>();
+        part.pins.forEach((q, k) => { if (np.pins[k]) map.set(pkey(q[0], q[1]), np.pins[k]); });
+        const moved = transformSelection(doc, [part.id], q => map.get(pkey(q[0], q[1])) || q);
+        nd = { ...moved, parts: moved.parts.map(p => (p.id === part.id ? np : p)) };
+      }
       if (kind === 'topology') nd.wires = normalizeWires(nd);
       return { doc: nd, summary: `Set ${part.id}.${op.key} = ${fmtParam(part.type, op.key, op.value)}`, partIds: [part.id], kind };
     }

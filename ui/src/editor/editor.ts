@@ -12,10 +12,9 @@ import { applyOp, wireId, labelId, isWireId, parseWireId } from './docops';
 import { CanvasPen, CATALOG, drawSymbol, ledRgb, placePins, type CanvasTheme } from './symbols/index';
 import { buildGeometry, partGeom, distSeg, G, LABEL_LINE, type Geometry, type PartGeom, type Rect } from './geometry';
 
-/** Set false when the shell handles hotkeys itself. */
-export const hotkeysEnabled = signal(true);
-/** Requests from the canvas to the shell (e.g. 'power-blocks' when B is pressed, 'edit' on double-click). */
-export const uiRequest = signal<{ kind: 'power-blocks' | 'edit' | 'label-name'; id?: string; t: number } | null>(null);
+import { hotkeysEnabled, uiRequest } from './signals';
+import { showPartMenu, closeMenu, openModelDialog, MENU_STYLE } from './menu';
+export { hotkeysEnabled, uiRequest };
 
 interface Theme {
   bg: string; grid: string; dot: string; sel: string; label: string; value: string; body: string;
@@ -63,7 +62,11 @@ type Drag =
   | { kind: 'move'; sx: number; sy: number; start: Pt; ids: string[]; dx: number; dy: number; moved: boolean; clickId: string | null; additive: boolean }
   | { kind: 'box'; sx: number; sy: number; x2: number; y2: number; additive: boolean };
 
-const KEY_TYPES: Record<string, string> = { r: 'res', c: 'cap', l: 'ind', d: 'diode', e: 'led', s: 'switch', v: 'vdc', a: 'vsin', g: 'gnd', o: 'opamp', b: 'reg' };
+/** Draft-part hotkeys (docs/ARCHITECTURE.md "Draft parts"): key -> [type, type with Shift]. */
+const KEY_TYPES: Record<string, [string, string?]> = {
+  r: ['res'], c: ['cap'], l: ['ind'], d: ['diode'], q: ['npn', 'pnp'], m: ['nmos', 'pmos'], j: ['njf'], u: ['opamp'],
+  k: ['relay'], s: ['switch'], v: ['vdc'], a: ['vsin'], i: ['idc'], b: ['reg'], x: ['subckt'], g: ['gnd'],
+};
 
 export class Editor {
   canvas: HTMLCanvasElement;
@@ -105,7 +108,7 @@ export class Editor {
 
   constructor(public host: HTMLElement) {
     if (!document.getElementById('bs-editor-style')) {
-      const st = document.createElement('style'); st.id = 'bs-editor-style'; st.textContent = STYLE; document.head.appendChild(st);
+      const st = document.createElement('style'); st.id = 'bs-editor-style'; st.textContent = STYLE + MENU_STYLE; document.head.appendChild(st);
     }
     host.classList.add('bs-editor');
     this.canvas = document.createElement('canvas');
@@ -148,6 +151,7 @@ export class Editor {
   }
 
   destroy() {
+    closeMenu();
     cancelAnimationFrame(this.raf);
     this.disposers.forEach(d => d());
     this.canvas.remove(); this.tip.remove();
@@ -900,9 +904,13 @@ export class Editor {
     this.drag = null;
     if (dr.kind === 'pan') {
       if (!dr.moved && dr.button === 2) {
-        // right click without drag: finish wire chain / leave placing
+        // right click without drag: finish wire chain / leave placing / part context menu
         if (this.wireStart) this.wireStart = null;
         else if (C.tool.peek().kind !== 'select') C.setTool('select');
+        else {
+          const hit = this.hitTest(sx, sy);
+          if (hit && !isWireId(hit) && !hit.startsWith('l:')) showPartMenu(this.host, sx, sy, hit);
+        }
       }
     } else if (dr.kind === 'move') {
       this.preview = null;
@@ -939,7 +947,7 @@ export class Editor {
     const t = C.tool.peek();
     if (t.kind === 'wire') { this.wireStart = null; this.needDraw = true; return; }
     const hit = this.hitTest(sx, sy);
-    if (hit && !isWireId(hit)) uiRequest.value = { kind: 'edit', id: hit, t: Date.now() };
+    if (hit && !isWireId(hit) && !hit.startsWith('l:')) openModelDialog(hit, 'library');
   }
 
   probeAt(sx: number, sy: number) {
@@ -1020,8 +1028,10 @@ export class Editor {
     if (k === 'w') { C.setTool('wire'); return handled(); }
     if (k === 'p') { C.setTool('probe'); return handled(); }
     if (k === 'n') { const name = window.prompt('Net label name', 'NET1'); if (name) C.setTool('label', name); return handled(); }
-    const type = KEY_TYPES[k];
+    const kt = KEY_TYPES[k];
+    const type = kt ? (e.shiftKey && kt[1] ? kt[1] : kt[0]) : undefined;
     if (type) {
+      if (!CATALOG[type]) { console.warn(`No part type "${type}" in the catalog yet.`); return handled(); }
       C.startPlacing(type);
       if (type === 'reg') uiRequest.value = { kind: 'power-blocks', t: Date.now() };
       return handled();

@@ -424,3 +424,11 @@ export function annotate(at: Pt, text: string, author: Author = 'user'): number 
 }
 export function removeAnnotation(id: number) { annotations.value = annotations.peek().filter(a => a.id !== id); }
 export function clearAnnotations() { annotations.value = []; }
+
+/** Assign a model to a part as one undo step: sets p.model, optionally the symbol variant (wires follow the pins) and params. */
+export function assignModel(id: string, model: string, opts: { variant?: string; params?: Record<string, unknown> } = {}, author: Author = 'user'): string | null {
+  const ops: Op[] = [{ op: 'set', id, key: 'model', value: model }];
+  if (opts.variant !== undefined) ops.push({ op: 'set', id, key: 'variant', value: opts.variant });
+  for (const [k, v] of Object.entries(opts.params || {})) ops.push({ op: 'set', id, key: k, value: v });
+  return applyOps(ops, author, { summary: `Assigned model ${model} to ${id}` });
+}
