@@ -2,6 +2,7 @@
 // two cursors with Δ readouts, multiple panes, log x for Bode / FFT.
 import { useEffect, useLayoutEffect, useRef, useState } from 'preact/hooks';
 import { eng } from '@/shell/format';
+import { theme, voltageColours } from '@/state/ui';
 import { rangeMinMax, lowerBound, interpAt, niceTicks, logTicks } from './decimate';
 import type { Series } from './types';
 
@@ -16,6 +17,8 @@ export interface WaveViewProps {
   /** bump to reset zoom */
   resetKey?: number;
   zoomCmd?: { n: number; dir: 1 | -1 };
+  /** show a legend strip above the plot */
+  legend?: boolean;
 }
 
 const PAD_L = 56, PAD_R = 14, PAD_T = 10, PAD_B = 24, GAP = 18;
@@ -29,6 +32,7 @@ export const seriesColor = (el: Element, s: Series, i: number) => {
 };
 
 export function WaveView(props: WaveViewProps) {
+  theme.value; voltageColours.value; // redraw on theme change
   const { x, xUnit, xLog = false, panes, live = false, cursors = false, readout = true } = props;
   const host = useRef<HTMLDivElement>(null);
   const cv = useRef<HTMLCanvasElement>(null);
@@ -211,12 +215,19 @@ export function WaveView(props: WaveViewProps) {
   const showRead = readout && cur;
   return (
     <div class={'wave' + (showRead ? ' with-read' : '')}>
+      <div class="wave-main">
+      {props.legend && allSeries.length > 0 && (
+        <div class="wave-legend">
+          {allSeries.map(({ s, ci }) => <span key={s.name + ci} class="lg"><i style={{ background: s.color ?? `var(${TRVARS[ci % 6]})` }} />{s.name}</span>)}
+        </div>
+      )}
       <div class="wave-plot" ref={host}
         onMouseDown={onDown} onContextMenu={e => e.preventDefault()}
         onWheel={e => { e.preventDefault(); const [mx] = local(e); zoomBy(e.deltaY > 0 ? 1.25 : 0.8, mx); }}
         onDblClick={() => { setXr(null); setYr([]); }}>
         <canvas ref={cv} style={{ width: `${size.w}px`, height: `${size.h}px` }} aria-label="Waveform plot" role="img" />
         {n === 0 && <div class="wave-empty">No data yet. Run an analysis to see waveforms.</div>}
+      </div>
       </div>
       {showRead && cur && (
         <div class="wave-read" aria-label="Cursor readout">

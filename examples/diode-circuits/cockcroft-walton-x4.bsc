@@ -1,0 +1,33 @@
+{
+  "bsc": 1,
+  "name": "Cockcroft-Walton multiplier, ×4",
+  "category": "Diode circuits",
+  "description": "Four diode-capacitor stages pump a 10 V peak, 10 kHz sine up to about 4 × 10 V minus the diode drops. Each stage adds 2 × V peak; watch the stage voltages ramp up one after another.",
+  "sim": {"dt":2e-7,"speed":0.002,"vRange":40,"simulate":{"stop":0.02,"maxStep":5e-7}},
+  "parts": [
+    {"id":"V1","type":"vsin","pins":[[2,2],[2,6]],"p":{"amp":10,"freq":10000}},
+    {"id":"GND1","type":"gnd","pins":[[4,10]]},
+    {"id":"C1","type":"cap","pins":[[2,2],[6,2]],"p":{"c":0.000001}},
+    {"id":"C3","type":"cap","pins":[[10,2],[14,2]],"p":{"c":0.000001}},
+    {"id":"C2","type":"cap","pins":[[6,10],[10,10]],"p":{"c":0.000001}},
+    {"id":"C4","type":"cap","pins":[[14,10],[18,10]],"p":{"c":0.000001}},
+    {"id":"D1","type":"diode","variant":"signal","pins":[[6,10],[6,2]],"p":{"is":2.52e-9,"n":1.752,"rs":0.568,"bv":100,"cj0":4e-12}},
+    {"id":"D2","type":"diode","variant":"signal","pins":[[10,2],[10,10]],"p":{"is":2.52e-9,"n":1.752,"rs":0.568,"bv":100,"cj0":4e-12}},
+    {"id":"D3","type":"diode","variant":"signal","pins":[[14,10],[14,2]],"p":{"is":2.52e-9,"n":1.752,"rs":0.568,"bv":100,"cj0":4e-12}},
+    {"id":"D4","type":"diode","variant":"signal","pins":[[18,2],[18,10]],"p":{"is":2.52e-9,"n":1.752,"rs":0.568,"bv":100,"cj0":4e-12}},
+    {"id":"RL","type":"res","pins":[[22,12],[22,16]],"p":{"r":1000000}},
+    {"id":"GND2","type":"gnd","pins":[[26,18]]}
+  ],
+  "wires": [
+    [2,6,2,10], [2,10,4,10], [4,10,6,10], [6,2,10,2], [14,2,18,2], [10,10,14,10],
+    [18,10,22,10], [22,10,22,12], [22,16,22,18], [22,18,26,18]
+  ],
+  "labels": [
+    {"name":"VOUT","at":[22,10]}
+  ],
+  "probes": [
+    {"label":"V in","kind":"v","at":[2,2]},
+    {"label":"V stage 2","kind":"v","at":[14,10]},
+    {"label":"V out","kind":"v","at":[22,10]}
+  ]
+}

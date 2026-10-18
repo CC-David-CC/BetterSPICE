@@ -115,8 +115,8 @@ export interface ApplyOptions {
  * Apply a batch of ops as ONE undo step. Throws nothing: an invalid op produces an E_OP Diag in docDiags
  * and the whole batch is rejected. Returns the summary, or null when rejected.
  */
-export function applyOps(ops: Op[] | Op, author: Author = 'user', opts: ApplyOptions = {}): string | null {
-  const list = Array.isArray(ops) ? ops : [ops];
+export function applyOps(ops: Op[] | Op | any[], author: Author = 'user', opts: ApplyOptions = {}): string | null {
+  const list = (Array.isArray(ops) ? ops : [ops]).map(normalizeOp);
   if (!list.length) return null;
   const prev = doc.peek();
   let d = prev;
@@ -167,6 +167,26 @@ function centerOf(pts: Pt[]): Pt {
   let x0 = Infinity, y0 = Infinity, x1 = -Infinity, y1 = -Infinity;
   for (const p of pts) { x0 = Math.min(x0, p[0]); y0 = Math.min(y0, p[1]); x1 = Math.max(x1, p[0]); y1 = Math.max(y1, p[1]); }
   return [(x0 + x1) / 2, (y0 + y1) / 2];
+}
+
+/** Accept MCP / control-API spellings too: add_part, set_param, set_model, delete, add_wire, move_parts. */
+function normalizeOp(o: any): Op {
+  if (!o || typeof o !== 'object') return o;
+  let op: any = o;
+  switch (o.op) {
+    case 'add_part': op = { ...o, op: 'add' }; break;
+    case 'set_param': op = { ...o, op: 'set' }; break;
+    case 'set_model': op = { op: 'set', id: o.id, key: 'model', value: o.model }; break;
+    case 'delete': op = { ...o, op: 'del' }; break;
+    case 'add_wire': op = { ...o, op: 'wire' }; break;
+    case 'move_parts': op = { ...o, op: 'move' }; break;
+  }
+  if (op.op === 'add' && op.part && (!Array.isArray(op.part.pins) || !op.part.pins.length) && !op.part.at) {
+    const v = view.peek();
+    op = { ...op, part: { ...op.part, pins: undefined, at: [Math.round(v.cx), Math.round(v.cy)] } };
+  }
+  if (op.op === 'add' && op.part && Array.isArray(op.part.pins) && !op.part.pins.length) op = { ...op, part: { ...op.part, pins: undefined } };
+  return op as Op;
 }
 
 function mergeKind(a: ChangeKind | null, b: ChangeKind): ChangeKind {
@@ -374,6 +394,20 @@ export function paste(at?: Pt, author: Author = 'user'): string[] {
   return ids;
 }
 export function hasClipboard() { return !!clip; }
+/** Paste from the system clipboard: an editor copy ({ bscClip: 1, ... }) or a whole .bsc document (its parts are added). */
+export async function pasteFromSystem(at?: Pt, author: Author = 'user'): Promise<string[]> {
+  let text = '';
+  try { text = await navigator.clipboard.readText(); } catch { return []; }
+  let o: any;
+  try { o = JSON.parse(text); } catch { return []; }
+  if (!o || typeof o !== 'object' || (!o.bscClip && o.bsc !== 1)) return [];
+  const parts = Array.isArray(o.parts) ? o.parts : [], wires = Array.isArray(o.wires) ? o.wires : [], labels = Array.isArray(o.labels) ? o.labels : [];
+  const pts: Pt[] = [...parts.flatMap((p: any) => p.pins || []), ...wires.flatMap((w: any) => [[w[0], w[1]], [w[2], w[3]]]), ...labels.map((l: any) => l.at)];
+  const bb = bboxOf(pts);
+  if (!bb) return [];
+  clip = { parts, wires, labels, origin: o.origin || [bb[0], bb[1]] };
+  return paste(at, author);
+}
 export function duplicateSelection(author: Author = 'user'): string[] {
   const c = gather(selection.peek());
   if (!c) return [];
@@ -404,3 +438,11 @@ export function annotate(at: Pt, text: string, author: Author = 'user'): number 
 }
 export function removeAnnotation(id: number) { annotations.value = annotations.peek().filter(a => a.id !== id); }
 export function clearAnnotations() { annotations.value = []; }
+
+/** Assign a model to a part as one undo step: sets p.model, optionally the symbol variant (wires follow the pins) and params. */
+export function assignModel(id: string, model: string, opts: { variant?: string; params?: Record<string, unknown> } = {}, author: Author = 'user'): string | null {
+  const ops: Op[] = [{ op: 'set', id, key: 'model', value: model }];
+  if (opts.variant !== undefined) ops.push({ op: 'set', id, key: 'variant', value: opts.variant });
+  for (const [k, v] of Object.entries(opts.params || {})) ops.push({ op: 'set', id, key: k, value: v });
+  return applyOps(ops, author, { summary: `Assigned model ${model} to ${id}` });
+}

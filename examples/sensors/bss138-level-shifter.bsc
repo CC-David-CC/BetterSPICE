@@ -1,0 +1,38 @@
+{
+  "bsc": 1,
+  "name": "BSS138 bidirectional 3.3 V ↔ 5 V level shifter",
+  "category": "Sensors",
+  "description": "The I²C-style shifter: M2 (an open-drain output on the 3.3 V side) pulls LV low; M1’s source follows, V_GS rises above threshold and the channel pulls HV low too. When M2 releases, both pull-ups take their sides high. The 3.3 V signal appears on the 5 V side with full 5 V swing.",
+  "sim": {"dt":1e-8,"speed":0.00002,"vRange":5,"simulate":{"stop":0.0001,"maxStep":2e-8}},
+  "parts": [
+    {"id":"V33","type":"vdc","pins":[[2,2],[2,6]],"p":{"v":3.3}},
+    {"id":"GND1","type":"gnd","pins":[[2,8]]},
+    {"id":"V5","type":"vdc","pins":[[28,2],[28,6]],"p":{"v":5}},
+    {"id":"GND2","type":"gnd","pins":[[28,8]]},
+    {"id":"R1","type":"res","pins":[[10,2],[10,7]],"p":{"r":10000}},
+    {"id":"M1","type":"nmos","variant":"enh","pins":[[18,7],[16,10],[14,7]],"p":{"vto":1.3,"kp":0.2,"lambda":0.02,"cgs":2.1e-11,"cgd":6e-12}},
+    {"id":"R2","type":"res","pins":[[22,2],[22,7]],"p":{"r":10000}},
+    {"id":"CL","type":"cap","pins":[[24,7],[24,11]],"p":{"c":2e-11}},
+    {"id":"GND3","type":"gnd","pins":[[24,13]]},
+    {"id":"M2","type":"nmos","variant":"enh","pins":[[10,10],[7,12],[10,14]],"p":{"vto":1.3,"kp":0.2,"lambda":0.02,"cgs":2.1e-11,"cgd":6e-12}},
+    {"id":"GND4","type":"gnd","pins":[[10,16]]},
+    {"id":"VIN","type":"vpulse","pins":[[4,12],[4,16]],"p":{"v1":0,"v2":3.3,"width":0.000025,"period":0.00005,"rise":1e-8,"fall":1e-8}},
+    {"id":"GND5","type":"gnd","pins":[[4,18]]}
+  ],
+  "wires": [
+    [2,6,2,8], [28,6,28,8], [2,2,10,2], [10,7,14,7], [16,10,16,12], [22,2,28,2],
+    [18,7,22,7], [22,7,24,7], [24,11,24,13], [10,7,10,10], [10,14,10,16], [4,12,7,12],
+    [4,16,4,18]
+  ],
+  "labels": [
+    {"name":"V3V3","at":[16,12]},
+    {"name":"V3V3","at":[2,2]},
+    {"name":"LV","at":[14,7]},
+    {"name":"HV","at":[24,7]}
+  ],
+  "probes": [
+    {"label":"LV (3.3 V side)","kind":"v","at":[14,7]},
+    {"label":"HV (5 V side)","kind":"v","at":[24,7]},
+    {"label":"Drive","kind":"v","at":[4,12]}
+  ]
+}

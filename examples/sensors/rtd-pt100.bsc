@@ -1,0 +1,29 @@
+{
+  "bsc": 1,
+  "name": "PT100 RTD with current excitation",
+  "category": "Sensors",
+  "description": "A 1 mA current source excites the PT100 (138.5 Ω at 100 °C), giving 138.5 mV. The amplifier computes 26·V_RTD − 25·V_OFS; VOFS = 104 mV cancels the 100 Ω a PT100 has at 0 °C, leaving 10 mV/°C, so V out ≈ 1.0 V at 100 °C.",
+  "sim": {"dt":0.00001,"speed":0.01,"vRange":2},
+  "parts": [
+    {"id":"I1","type":"idc","pins":[[4,2],[4,6]],"p":{"i":0.001}},
+    {"id":"RTD","type":"res","pins":[[10,2],[10,6]],"p":{"r":138.5}},
+    {"id":"U1","type":"opamp","variant":"3pin","pins":[[18,6],[18,8],[24,7]],"p":{"gain":200000,"gbw":3000000,"slew":13000000,"rail":1.5,"rout":50}},
+    {"id":"VOFS","type":"vdc","pins":[[12,10],[12,14]],"p":{"v":0.104}},
+    {"id":"RG","type":"res","pins":[[13,10],[17,10]],"p":{"r":1000}},
+    {"id":"RF","type":"res","pins":[[20,12],[24,12]],"p":{"r":25000}},
+    {"id":"GND1","type":"gnd","pins":[[8,14]]}
+  ],
+  "wires": [
+    [4,6,4,14], [4,2,10,2], [10,6,10,14], [10,2,14,2], [14,2,14,6], [14,6,18,6],
+    [12,10,13,10], [17,10,18,10], [18,8,18,10], [18,10,18,12], [18,12,20,12], [24,12,26,12],
+    [26,7,26,12], [24,7,26,7], [26,7,28,7], [4,14,8,14], [8,14,10,14], [10,14,12,14]
+  ],
+  "labels": [
+    {"name":"VRTD","at":[14,6]},
+    {"name":"VOUT","at":[28,7]}
+  ],
+  "probes": [
+    {"label":"V RTD","kind":"v","at":[14,6]},
+    {"label":"V out","kind":"v","at":[28,7]}
+  ]
+}

@@ -1,0 +1,37 @@
+{
+  "bsc": 1,
+  "name": "Relay coil: flyback diode vs diode + zener",
+  "category": "Power and drives",
+  "description": "Two 100 mH relay coils are switched off together. D1 alone clamps coil 1 at about 12.7 V but lets its current decay slowly (τ = L/R = 1 ms); adding the 24 V zener D3 to coil 2 lets the drain rise to about 37 V and kills the current about three times faster, so the relay releases sooner.",
+  "sim": {"dt":0.000001,"speed":0.005,"vRange":40,"simulate":{"stop":0.02,"maxStep":0.000002}},
+  "parts": [
+    {"id":"VCC","type":"vdc","pins":[[2,9],[2,13]],"p":{"v":12}},
+    {"id":"L1","type":"ind","pins":[[12,2],[12,6]],"p":{"l":0.1}},
+    {"id":"R1","type":"res","pins":[[12,6],[12,10]],"p":{"r":100}},
+    {"id":"D1","type":"diode","variant":"signal","pins":[[8,10],[8,2]],"p":{"is":2.52e-9,"n":1.752,"rs":0.568,"bv":100,"cj0":4e-12}},
+    {"id":"M1","type":"nmos","variant":"power","pins":[[12,12],[9,14],[12,16]],"p":{"vto":1.5,"kp":11.4,"lambda":0.01,"bodyDiode":1,"cgs":1.5e-9,"cgd":1.5e-10}},
+    {"id":"L2","type":"ind","pins":[[22,2],[22,6]],"p":{"l":0.1}},
+    {"id":"R2","type":"res","pins":[[22,6],[22,10]],"p":{"r":100}},
+    {"id":"D2","type":"diode","variant":"signal","pins":[[18,10],[18,6]],"p":{"is":2.52e-9,"n":1.752,"rs":0.568,"bv":100,"cj0":4e-12}},
+    {"id":"D3","type":"diode","variant":"zener","pins":[[18,2],[18,6]],"p":{"is":1e-14,"n":1.5,"rs":2,"bv":24,"ibv":0.005}},
+    {"id":"M2","type":"nmos","variant":"power","pins":[[22,12],[19,14],[22,16]],"p":{"vto":1.5,"kp":11.4,"lambda":0.01,"bodyDiode":1,"cgs":1.5e-9,"cgd":1.5e-10}},
+    {"id":"VG","type":"vpulse","pins":[[5,14],[5,18]],"p":{"v1":0,"v2":5,"delay":0.001,"width":0.005,"period":0.01,"rise":0.000001,"fall":0.000001}},
+    {"id":"GND1","type":"gnd","pins":[[14,20]]}
+  ],
+  "wires": [
+    [2,2,2,9], [2,13,2,20], [2,2,8,2], [8,2,12,2], [12,2,18,2], [18,2,22,2],
+    [2,20,5,20], [5,20,12,20], [12,20,14,20], [14,20,22,20], [8,10,12,10], [12,10,12,12],
+    [12,16,12,20], [18,10,22,10], [22,10,22,12], [22,16,22,20], [5,12,5,14], [5,18,5,20],
+    [5,14,9,14], [5,11,5,12], [5,11,16,11], [16,11,16,14], [16,14,19,14]
+  ],
+  "labels": [
+    {"name":"DRAIN1","at":[12,10]},
+    {"name":"DRAIN2","at":[22,10]}
+  ],
+  "probes": [
+    {"label":"Drain 1","kind":"v","at":[12,10]},
+    {"label":"Drain 2","kind":"v","at":[22,10]},
+    {"label":"I coil 1","kind":"i","part":"L1"},
+    {"label":"I coil 2","kind":"i","part":"L2"}
+  ]
+}

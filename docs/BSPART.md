@@ -62,6 +62,14 @@ Required: `bspart`, `kind`, `identity.mpn`, and every field the template marks `
 | `regulator.boost` | `boost.json` | `reg` kind `boost` |
 | `regulator.chargepump` | `chargepump.json` | `reg` kind `chargepump` |
 | `logic.gate` | `logic.json` | `not` / `and` / `or` / `nand` / `nor` / `xor` (from `identity.function`) |
+| `digital.mcu` | `mcu.json` | `ctrl` (bits, fs, vref, vhi, rout, tr; you write the code) |
+| `controller.pwm` | `pwm-controller.json` | `pwmctl`, variant from `identity.variant` (vmode, cmode, hyst, cot, pfc_tm, llc, qr) |
+| `driver.gate` | `gate-driver.json` | `gatedrv`, variant from `identity.variant` (low, high_boot, half_bridge, isolated) |
+| `controller.led` | `led-driver.json` | `ledctl` (buck_cc, boost_cc) |
+| `controller.charger` | `charger.json` | `chgctl` (cccv, float) |
+| `converter.adc` | `adc.json` | `adc` |
+| `converter.dac` | `dac.json` | `dac` |
+| `timing.pll` | `pll.json` | `vco` (the PFD and divider are separate blocks) |
 
 ## 4. `identity`
 
@@ -75,6 +83,7 @@ Required: `bspart`, `kind`, `identity.mpn`, and every field the template marks `
 | `polarity` | `"n"` / `"p"` | JFET only |
 | `topology` | `"series"` / `"shunt"` | references only |
 | `function` | `"not"`, `"and"`, `"or"`, `"nand"`, `"nor"`, `"xor"` | logic gates only |
+| `variant` | string | device variant for controllers and drivers (see §3) |
 | `lifecycle` | `"active"`, `"nrnd"`, `"obsolete"` | |
 | `tags` | string[] | free search keywords |
 
@@ -207,6 +216,11 @@ Rules used when `model.live.p` does not set a key (typ value used; if only min/m
 | fuse | `r` = `cold_resistance`, `itrip` = `i_rated` × `trip_factor` (default 2) |
 | relay | `vswitch`: `von` = `v_pickup`, `voff` = `v_dropout`, `ron` = `contact_resistance` |
 | logic | gate from `identity.function`, `vdd` = `vcc`, `tpd` |
+| mcu | `ctrl` with 1 input / 1 output: `bits` = `adc_bits`, `fs` = `adc_rate`, `vref`, `vhi` = `vdd`, `rout` = `io_rout`, `tr` = `t_rise`, empty `code` |
+| pwm controller | `pwmctl`: `vref`, `fsw`, `dmax`, `dmin`, `ea_gain` = 10^(dB/20), `ea_gm`, `ea_gbw`, `cs_limit`, `cs_gain`, `slope`, `ss_time`, `uvlo_on`, `uvlo_off`, `deadtime`, `gate_drive` = `gate_source`, `ton`, `blanking` |
+| gate driver | `gatedrv`: `src_a`, `snk_a`, `tpd`, `vdd_uvlo`, `deadtime` |
+| led driver / charger | `ledctl`: `vcs`, `fsw`; `chgctl`: `vfloat`, `ichg`, `iterm`, `precharge` |
+| adc / dac / pll | `adc`: `bits`, `fs`, `vref`, `arch` (sar / sigma_delta from `arch_sd`); `dac`: `bits`, `vref`, `tsettle`; `vco`: `f0`, `kvco`, `vhi` |
 
 ## 11. Provenance
 

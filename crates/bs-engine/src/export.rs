@@ -229,7 +229,8 @@ fn part_lines(c: &Circuit, p: &Part, out: &mut String, models: &mut String, ac: 
                 ".model {} {}(VTO={} BETA={} LAMBDA={} IS={})\n",
                 mname,
                 if pj { "PJF" } else { "NJF" },
-                num(p.num("vto", if pj { 2.0 } else { -2.0 })),
+                // ngspice JFET VTO is in n-channel convention (negative for depletion PJF too)
+                num(if pj { -p.num("vto", 2.0) } else { p.num("vto", -2.0) }),
                 num(p.num("beta", 1e-3)),
                 num(p.num("lambda", 0.0)),
                 num(p.num("is", 1e-14))

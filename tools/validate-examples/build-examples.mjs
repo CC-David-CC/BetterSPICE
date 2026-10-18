@@ -1,0 +1,64 @@
+#!/usr/bin/env node
+// Builds examples/<category>/<slug>.bsc and examples/index.json from examples/_src/*.mjs,
+// validates every circuit, and mirrors the result to ui/public/examples/.
+// Usage: node tools/validate-examples/build-examples.mjs
+import { readdirSync, writeFileSync, mkdirSync, rmSync, existsSync, cpSync } from 'node:fs';
+import { join, dirname } from 'node:path';
+import { fileURLToPath, pathToFileURL } from 'node:url';
+import { Circuit, dumpBsc, slugify } from './lib/build.mjs';
+import { checkCircuit } from './lib/check.mjs';
+
+const root = join(dirname(fileURLToPath(import.meta.url)), '..', '..');
+const src = join(root, 'examples/_src');
+export const CATEGORY_ORDER = ['Basics', 'Filters', 'Diode circuits', 'Charge pumps', 'Switching converters', 'Linear regulators',
+  'Op-amp circuits', 'Oscillators', 'Transistor amplifiers', 'Power and drives', 'Digital and mixed', 'Digital control', 'Sensors',
+  'Transmission lines', 'Batteries and charging'];
+
+const all = [];
+const define = (meta, fn) => {
+  const c = new Circuit(meta);
+  fn(c);
+  all.push(c);
+};
+for (const f of readdirSync(src).filter(n => n.endsWith('.mjs') && !n.startsWith('_')).sort()) {
+  const mod = await import(pathToFileURL(join(src, f)).href);
+  mod.default(define);
+}
+// wipe generated category folders (keep _src, _drafts)
+for (const n of readdirSync(join(root, 'examples'))) {
+  const p = join(root, 'examples', n);
+  if (!n.startsWith('_') && !n.includes('.')) rmSync(p, { recursive: true, force: true });
+}
+const index = [];
+let bad = 0;
+const slugs = new Set();
+for (const c of all) {
+  const m = c.meta;
+  if (!CATEGORY_ORDER.includes(m.category)) throw new Error(`${m.slug}: unknown category ${m.category}`);
+  if (slugs.has(m.slug)) throw new Error(`duplicate slug ${m.slug}`);
+  slugs.add(m.slug);
+  const doc = c.build();
+  const r = checkCircuit(doc);
+  r.errors.push(...(c.throughPins || []));
+  for (const e of r.errors) console.log(`${m.slug}: error: ${e}`);
+  if (r.errors.length) bad++;
+  const dir = slugify(m.category);
+  mkdirSync(join(root, 'examples', dir), { recursive: true });
+  const file = `${dir}/${m.slug}.bsc`;
+  writeFileSync(join(root, 'examples', file), dumpBsc(doc));
+  index.push({ category: m.category, slug: m.slug, name: m.name, description: m.description, file });
+}
+index.sort((a, b) => CATEGORY_ORDER.indexOf(a.category) - CATEGORY_ORDER.indexOf(b.category));
+writeFileSync(join(root, 'examples/index.json'), JSON.stringify(index, null, 2) + '\n');
+// mirror for the UI (served as /examples/...)
+const ui = join(root, 'ui/public/examples');
+if (existsSync(ui)) rmSync(ui, { recursive: true, force: true });
+mkdirSync(ui, { recursive: true });
+for (const n of readdirSync(join(root, 'examples'))) {
+  if (n.startsWith('_') || n.endsWith('.mjs')) continue;
+  cpSync(join(root, 'examples', n), join(ui, n), { recursive: true });
+}
+const counts = {};
+for (const e of index) counts[e.category] = (counts[e.category] || 0) + 1;
+console.log(`${index.length} examples (${bad} with errors):`, counts);
+process.exit(bad ? 1 : 0);

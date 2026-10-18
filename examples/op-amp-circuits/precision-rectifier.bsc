@@ -1,0 +1,31 @@
+{
+  "bsc": 1,
+  "name": "Precision half-wave rectifier",
+  "category": "Op-amp circuits",
+  "description": "The diodes sit inside the feedback loop, so the 0.6 V diode drop is divided by the loop gain: even a 200 mV input is rectified cleanly. VOUT = −V in for negative half-cycles and 0 for positive ones.",
+  "sim": {"dt":0.000001,"speed":0.002,"vRange":3,"simulate":{"stop":0.01,"maxStep":0.000001}},
+  "parts": [
+    {"id":"V1","type":"vsin","pins":[[2,9],[2,13]],"p":{"amp":2,"freq":1000}},
+    {"id":"R1","type":"res","pins":[[5,8],[9,8]],"p":{"r":10000}},
+    {"id":"U1","type":"opamp","variant":"3pin","pins":[[14,10],[14,8],[20,9]],"p":{"gain":200000,"gbw":3000000,"slew":13000000,"rail":1.5,"rout":50}},
+    {"id":"D1","type":"diode","variant":"signal","pins":[[14,5],[18,5]],"p":{"is":2.52e-9,"n":1.752,"rs":0.568,"bv":100,"cj0":4e-12}},
+    {"id":"D2","type":"diode","variant":"signal","pins":[[22,9],[26,9]],"p":{"is":2.52e-9,"n":1.752,"rs":0.568,"bv":100,"cj0":4e-12}},
+    {"id":"RF","type":"res","pins":[[18,2],[22,2]],"p":{"r":10000}},
+    {"id":"RL","type":"res","pins":[[32,10],[32,14]],"p":{"r":10000}},
+    {"id":"GND1","type":"gnd","pins":[[8,14]]}
+  ],
+  "wires": [
+    [2,8,2,9], [2,13,2,14], [2,8,5,8], [9,8,12,8], [12,8,14,8], [12,5,12,8],
+    [12,2,12,5], [12,5,14,5], [18,5,20,5], [20,5,20,9], [20,9,22,9], [26,9,28,9],
+    [12,2,18,2], [22,2,28,2], [28,2,28,9], [28,9,32,9], [32,9,32,10], [14,10,14,14],
+    [2,14,8,14], [8,14,14,14], [14,14,32,14]
+  ],
+  "labels": [
+    {"name":"VOUT","at":[32,9]}
+  ],
+  "probes": [
+    {"label":"V in","kind":"v","at":[2,8]},
+    {"label":"V out","kind":"v","at":[32,9]},
+    {"label":"V op-amp out","kind":"v","at":[20,9]}
+  ]
+}

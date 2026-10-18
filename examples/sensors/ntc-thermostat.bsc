@@ -1,0 +1,35 @@
+{
+  "bsc": 1,
+  "name": "NTC thermistor thermostat with hysteresis",
+  "category": "Sensors",
+  "description": "RNTC (10 kΩ at 25 °C, about 3.6 kΩ at 50 °C, top) and R1 (bottom) divide the supply. When the sensor warms up its resistance falls, V sense rises past 2.6 V and the comparator turns the fan LED on; it only turns off again below 2.4 V. VT’s slow ramp of the divider supply stands in for the temperature sweep; edit RNTC to see the same effect.",
+  "sim": {"dt":0.0001,"speed":1,"vRange":5,"simulate":{"stop":10,"maxStep":0.001}},
+  "parts": [
+    {"id":"VT","type":"vpwl","pins":[[2,10],[2,14]],"p":{"points":[[0,3.5],[5,6.5],[10,3.5]]}},
+    {"id":"RNTC","type":"res","pins":[[8,6],[8,10]],"p":{"r":10000}},
+    {"id":"R1","type":"res","pins":[[8,10],[8,14]],"p":{"r":10000}},
+    {"id":"U1","type":"comparator","pins":[[14,10],[14,12],[20,11],[17,13],[17,9]],"p":{"hyst":0.2,"tpd":0.000001}},
+    {"id":"VREF","type":"vref","pins":[[12,14],[12,18]],"p":{"v":2.5,"rout":0.1}},
+    {"id":"GND1","type":"gnd","pins":[[17,7]]},
+    {"id":"R2","type":"res","pins":[[23,11],[27,11]],"p":{"r":330}},
+    {"id":"D1","type":"led","pins":[[28,13],[28,17]],"p":{"color":"blue"}},
+    {"id":"V5","type":"vdc","pins":[[32,13],[32,17]],"p":{"v":5}},
+    {"id":"GND2","type":"gnd","pins":[[24,18]]}
+  ],
+  "wires": [
+    [2,6,2,10], [2,14,2,18], [2,6,8,6], [8,14,8,18], [8,10,14,10], [12,12,14,12],
+    [12,12,12,14], [17,13,17,14], [17,7,17,9], [20,11,22,11], [22,11,23,11], [27,11,28,11],
+    [28,11,28,13], [28,17,28,18], [32,11,32,13], [32,17,32,18], [2,18,8,18], [8,18,12,18],
+    [12,18,24,18], [24,18,28,18], [28,18,32,18]
+  ],
+  "labels": [
+    {"name":"V5","at":[17,14]},
+    {"name":"V5","at":[32,11]},
+    {"name":"SENSE","at":[8,10]}
+  ],
+  "probes": [
+    {"label":"V sense","kind":"v","at":[8,10]},
+    {"label":"Comparator out","kind":"v","at":[20,11]},
+    {"label":"I fan LED","kind":"i","part":"D1"}
+  ]
+}

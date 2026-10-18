@@ -6,13 +6,14 @@ import { editor } from '@/shell/adapters';
 import { activeTool } from '@/state/ui';
 import { Icon } from '@/shell/icons';
 import { CATEGORIES, type Category, type Variant } from './categories';
-import { Sym } from './symbols';
+import { Sym, PartSym } from './symbols';
 import { models, countsByCat, chips, CHIPS, toggleChip, filterModels, loadCatalog, type Model } from './catalog';
 import { VirtualList } from './VirtualList';
 import { examples, openExample, type ExampleEntry } from '@/panels/examples/data';
 
 const query = signal('');
-const openCats = signal<Set<string>>(new Set(['power', 'mosfet', 'opamp']));
+export const openCats = signal<Set<string>>(new Set(['power', 'mosfet', 'opamp']));
+export function openAllCategories() { openCats.value = new Set(CATEGORIES.map(c => c.id)); }
 const chosen = signal<Record<string, number>>({ power: 0, mosfet: 0, opamp: 1 });
 const showAll = signal<number | null>(null);
 
@@ -28,7 +29,7 @@ function VariantGrid({ cat }: { cat: Category }) {
       {cat.variants.map((v, i) => (
         <button key={v.label} class={'var' + (i === sel ? ' on' : '')} title={`Place ${v.label} (${v.type}${v.variant ? ', ' + v.variant : ''})`}
           onClick={() => { chosen.value = { ...chosen.value, [cat.id]: i }; placeVariant(v); }}>
-          <Sym name={v.sym} /><span>{v.label}</span>
+          <PartSym type={v.type} variant={v.variant} fallback={v.sym} /><span>{v.label}</span>
         </button>
       ))}
     </div>
@@ -123,7 +124,7 @@ function Results() {
       <VirtualList items={results.value} rowHeight={44} label="Search results" class="tree-v" render={r => {
         if (r.k === 'h') return <div class="rh">{r.text}</div>;
         if (r.k === 'm') return <ModelRow m={r.m} />;
-        if (r.k === 'v') return <button class="mrow vres" onClick={() => placeVariant(r.v)}><Sym name={r.v.sym} w={34} h={24} /><b>{r.v.label}</b><span class="d">{r.cat} symbol</span></button>;
+        if (r.k === 'v') return <button class="mrow vres" onClick={() => placeVariant(r.v)}><PartSym type={r.v.type} variant={r.v.variant} fallback={r.v.sym} w={34} h={24} /><b>{r.v.label}</b><span class="d">{r.cat} symbol</span></button>;
         return <button class="mrow vres" onClick={() => openExample(r.e, false)}><span class="exi">EX</span><b>{r.e.name}</b><span class="d">{r.e.category}</span></button>;
       }} />
     </div>
@@ -139,7 +140,7 @@ export function Library() {
       <div class="lib-h">
         <label class="srch">
           <Icon name="search" size={18} />
-          <input id="lib-search" placeholder={`Search ${fmtCount(total)} models and parts`} value={query.value}
+          <input id="lib-search" placeholder={`Search ${fmtCount(total)} models, parts`} value={query.value}
             aria-label="Search models, parts and examples"
             onInput={e => { query.value = (e.currentTarget as HTMLInputElement).value; }}
             onKeyDown={e => { if (e.key === 'Escape') { query.value = ''; (e.currentTarget as HTMLInputElement).blur(); e.stopPropagation(); } }} />

@@ -1,0 +1,298 @@
+{
+ "generated": "2026-10-18T03:23:26Z",
+ "total": 199768,
+ "kinds": {
+  "other": 73505,
+  "nmos": 33696,
+  "diode": 16524,
+  "npn": 14348,
+  "opamp": 12977,
+  "zener": 12260,
+  "pnp": 7487,
+  "jfet": 6119,
+  "pmos": 5756,
+  "logic": 5329,
+  "schottky": 5028,
+  "regulator": 3652,
+  "led": 1877,
+  "comparator": 670,
+  "reference": 403,
+  "timer": 137
+ },
+ "dialects": {
+  "ltspice": 90115,
+  "pspice": 71043,
+  "generic": 38127,
+  "hspice": 483
+ },
+ "sources": {
+  "kicad": {
+   "count": 65905,
+   "root": ".\\sources\\models\\KiCad-Spice-Library\\Models"
+  },
+  "va-models": {
+   "count": 0,
+   "root": ".\\sources\\models\\VA-Models"
+  },
+  "raw": {
+   "count": 125626,
+   "root": ".\\library\\raw"
+  },
+  "ltspice": {
+   "count": 8237,
+   "root": "C:\\Users\\user\\AppData\\Local\\LTspice\\lib"
+  }
+ },
+ "encrypted": 96,
+ "manufacturers": {
+  "unknown": 45287,
+  "Wurth Elektronik": 39207,
+  "Infineon": 13180,
+  "Philips": 7549,
+  "Diodes Incorporated": 6912,
+  "STMicroelectronics": 6132,
+  "Rohm type": 5860,
+  "Analog Devices": 5532,
+  "Analog Devices (Linear Technology)": 5277,
+  "Motorola": 4598,
+  "Siemens": 4186,
+  "NXP": 3950,
+  "Infineon Vds": 3677,
+  "Littelfuse": 2940,
+  "Texas Instruments": 2364,
+  "Fairchild": 1891,
+  "Zetex": 1750,
+  "International_Rectifier Vds": 1739,
+  "Texas Instruments (Burr-Brown)": 1587,
+  "Siliconix Vds": 1374,
+  "Rohm": 1277,
+  "Vishay": 1272,
+  "Philips type": 1263,
+  "rohm type": 1247,
+  "NEC": 1207,
+  "Texas Instruments (National)": 1205,
+  "AVX": 1184,
+  "International Rectifier": 1113,
+  "USSR": 1098,
+  "Harris": 921,
+  "Linear_Systems": 882,
+  "Fairchild Vds": 835,
+  "infineon vds": 817,
+  "NSC": 764,
+  "Rohm Vds": 708,
+  "Lumileds type": 689,
+  "PHILIPS": 655,
+  "SIEMENS": 628,
+  "ON Semiconductor": 604,
+  "Toshiba": 556,
+  "EPC": 537,
+  "Infineon Technologies": 445,
+  "NXP Vds": 421,
+  "Linear Technology Corporation": 415,
+  "Siliconix": 374,
+  "Coilcraft": 353,
+  "Elantec": 351,
+  "Nexperia": 340,
+  "VMI type": 322,
+  "Wolfspeed": 314,
+  "USSR type": 310,
+  "OnSemi type": 306,
+  "nxp": 303,
+  "AOS Vds": 299,
+  "Fuji": 293,
+  "international_rectifier vds": 292,
+  "Zetex Semiconductors": 281,
+  "siliconix vds": 269,
+  "rohm": 266,
+  "Maxim": 265,
+  "siemens": 264,
+  "nxp type": 253,
+  "Vishay Vds": 223,
+  "Intersil": 214,
+  "Alpha_&_Omega Vds": 200,
+  "NXP type": 193,
+  "ussr": 193,
+  "RCA": 185,
+  "Maxim Integrated": 178,
+  "TDK": 178,
+  "DiodesInc type": 176,
+  "rohm vds": 169,
+  "fairchild vds": 165,
+  "Renesas Vds": 163,
+  "GaN Systems": 160,
+  "Supertex": 150,
+  "NXP Type": 148,
+  "linear_systems": 146,
+  "Cree": 140,
+  "Vishay type": 133
+ },
+ "by_kind_dialect": {
+  "comparator": {
+   "pspice": 382,
+   "ltspice": 118,
+   "generic": 170
+  },
+  "diode": {
+   "generic": 5969,
+   "pspice": 1956,
+   "ltspice": 8571,
+   "hspice": 28
+  },
+  "jfet": {
+   "ltspice": 3172,
+   "generic": 2908,
+   "pspice": 39
+  },
+  "led": {
+   "generic": 397,
+   "ltspice": 1220,
+   "pspice": 260
+  },
+  "logic": {
+   "ltspice": 2639,
+   "pspice": 2189,
+   "generic": 501
+  },
+  "nmos": {
+   "ltspice": 17441,
+   "generic": 4058,
+   "pspice": 12009,
+   "hspice": 188
+  },
+  "npn": {
+   "pspice": 3949,
+   "ltspice": 5629,
+   "generic": 4763,
+   "hspice": 7
+  },
+  "opamp": {
+   "pspice": 4982,
+   "ltspice": 4363,
+   "generic": 3630,
+   "hspice": 2
+  },
+  "other": {
+   "ltspice": 32908,
+   "pspice": 33540,
+   "generic": 7045,
+   "hspice": 12
+  },
+  "pmos": {
+   "ltspice": 2788,
+   "generic": 1497,
+   "pspice": 1317,
+   "hspice": 154
+  },
+  "pnp": {
+   "pspice": 3432,
+   "ltspice": 2572,
+   "generic": 1481,
+   "hspice": 2
+  },
+  "reference": {
+   "pspice": 159,
+   "generic": 142,
+   "ltspice": 102
+  },
+  "regulator": {
+   "pspice": 1903,
+   "ltspice": 1572,
+   "generic": 177
+  },
+  "schottky": {
+   "pspice": 223,
+   "generic": 2227,
+   "ltspice": 2577,
+   "hspice": 1
+  },
+  "timer": {
+   "generic": 36,
+   "ltspice": 81,
+   "pspice": 20
+  },
+  "zener": {
+   "ltspice": 4362,
+   "pspice": 4683,
+   "generic": 3126,
+   "hspice": 89
+  }
+ },
+ "files": {
+  "comparator": [
+   "models-comparator.json"
+  ],
+  "diode": [
+   "models-diode.json"
+  ],
+  "jfet": [
+   "models-jfet.json"
+  ],
+  "led": [
+   "models-led.json"
+  ],
+  "logic": [
+   "models-logic.json"
+  ],
+  "nmos": [
+   "models-nmos-1.json",
+   "models-nmos-2.json"
+  ],
+  "npn": [
+   "models-npn.json"
+  ],
+  "opamp": [
+   "models-opamp.json"
+  ],
+  "other": [
+   "models-other-1.json",
+   "models-other-2.json",
+   "models-other-3.json"
+  ],
+  "pmos": [
+   "models-pmos.json"
+  ],
+  "pnp": [
+   "models-pnp.json"
+  ],
+  "reference": [
+   "models-reference.json"
+  ],
+  "regulator": [
+   "models-regulator.json"
+  ],
+  "schottky": [
+   "models-schottky.json"
+  ],
+  "timer": [
+   "models-timer.json"
+  ],
+  "zener": [
+   "models-zener.json"
+  ]
+ },
+ "fields": [
+  "id",
+  "mpn",
+  "kind",
+  "manufacturer",
+  "dialect",
+  "encrypted",
+  "pins",
+  "file",
+  "line",
+  "description",
+  "source",
+  "type"
+ ],
+ "scan": {
+  "binary": 7066,
+  "enc_latin-1": 969,
+  "enc_utf-16": 1,
+  "enc_utf-16-le": 13,
+  "enc_utf-8": 12245,
+  "enc_utf-8-sig": 9,
+  "files": 13237,
+  "models_ignored": 745,
+  "skipped_size": 32
+ }
+}

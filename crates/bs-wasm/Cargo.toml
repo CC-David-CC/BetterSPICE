@@ -16,6 +16,7 @@ live-steps = ["engine"]
 
 [dependencies]
 bs-engine = { path = "../bs-engine" }
+bs-parts = { path = "../bs-parts" }
 serde.workspace = true
 serde_json.workspace = true
 wasm-bindgen = "=0.2.129"

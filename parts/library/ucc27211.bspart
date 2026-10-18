@@ -1,0 +1,84 @@
+{
+  "bspart": "1.0",
+  "kind": "driver.gate",
+  "identity": {
+    "mpn": "UCC27211",
+    "manufacturer": "Texas Instruments",
+    "family": "UCC2721x",
+    "variant": "half_bridge",
+    "description": "120 V boot, 4 A / 4 A half-bridge driver with 18 ns delay"
+  },
+  "package": {
+    "name": "SOIC-8",
+    "mounting": "smd",
+    "pins": [
+      {
+        "number": "1",
+        "name": "VDD",
+        "function": "vdd"
+      },
+      {
+        "number": "2",
+        "name": "HB",
+        "function": "vb"
+      },
+      {
+        "number": "3",
+        "name": "HO",
+        "function": "ho"
+      },
+      {
+        "number": "4",
+        "name": "HS",
+        "function": "hs"
+      },
+      {
+        "number": "5",
+        "name": "HI",
+        "function": "hin"
+      },
+      {
+        "number": "6",
+        "name": "LI",
+        "function": "lin"
+      },
+      {
+        "number": "7",
+        "name": "VSS",
+        "function": "gnd"
+      },
+      {
+        "number": "8",
+        "name": "LO",
+        "function": "lo"
+      }
+    ],
+    "fields": {
+      "pin_count": { "typ": 8, "unit": "" }
+    }
+  },
+  "electrical": {
+    "vdd": { "min": 8, "max": 17, "unit": "V" },
+    "vdd_uvlo": { "typ": 7.1, "unit": "V", "unverified": true },
+    "src_a": { "typ": 3.7, "unit": "A" },
+    "snk_a": { "typ": 4.5, "unit": "A" },
+    "tpd": { "typ": 1.8e-08, "max": 3e-08, "unit": "s" },
+    "t_rise": { "typ": 7.8e-09, "unit": "s", "unverified": true },
+    "t_fall": { "typ": 6e-09, "unit": "s", "unverified": true },
+    "deadtime": { "typ": 0, "unit": "s" },
+    "delay_match": { "typ": 2e-09, "max": 7e-09, "unit": "s" },
+    "vb_max": { "max": 120, "unit": "V" },
+    "iq": { "typ": 8e-05, "unit": "A", "unverified": true }
+  },
+  "thermal": {
+    "tj_max": { "max": 150, "unit": "C" }
+  },
+  "provenance": {
+    "author": "BetterSPICE AG5 (from published datasheet values)",
+    "created": "2026-10-18T06:00:00Z",
+    "tool": "parts/library/_src/build_library.py",
+    "datasheet": {
+      "url": "https://www.ti.com/lit/ds/symlink/ucc27211.pdf"
+    }
+  }
+}

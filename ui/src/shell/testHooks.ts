@@ -1,0 +1,64 @@
+// Hooks used by tools/ui-audit (and handy in the dev console): window.__bs.
+import { runCommand } from './commands';
+import { selection, applyOps, doc, sim } from './adapters';
+import { docDiags } from '@/state/circuit';
+import { agentPresence, logActivity, pushConsole, dialog, viewMode } from '@/state/ui';
+import { dockExtra } from '@/panels/dock-state';
+import { openAllCategories } from '@/panels/library/Library';
+import { analysisKind, runCurrentAnalysis } from '@/panels/analysis/state';
+import type { AnalysisKind } from '@/panels/analysis/types';
+import { wiz, patch } from '@/panels/wizard/state';
+import { openModelDialog } from '@/panels/model/ModelDialog';
+import { importReport } from '@/panels/import/importer';
+
+function addCtrl() {
+  if (!doc.value.parts.some(p => p.id === 'U3'))
+    applyOps([{ op: 'add', part: { id: 'U3', type: 'ctrl', at: [30, 24], p: { inputs: 2, outputs: 2, fs: 1e5, bits: 12, vref: 3.3 } } }]);
+  selection.value = ['U3'];
+}
+
+export function installTestHooks() {
+  (window as unknown as { __bs: unknown }).__bs = {
+    run: runCommand,
+    pause: () => sim.pause(),
+    select: (ids: string[]) => { selection.value = ids; },
+    openAllCategories,
+    addCtrl,
+    demoConsole: () => {
+      addCtrl();
+      for (let i = 0; i < 6; i++) pushConsole('U3', `duty = ${(0.42 + i * 0.01).toFixed(3)}, err = ${(0.31 - i * 0.05).toFixed(3)} V`, 'log', 1e-3 * i);
+      pushConsole('U3', "U3 line 4 col 18: variable 'erro' not found", 'error', 6e-3);
+      dockExtra.value = 'console';
+    },
+    demoDiags: () => {
+      docDiags.value = [
+        { severity: 'error', code: 'E_FLOATING_NET', message: 'Net N4 (C1 pin 2, R3 pin 1) has no DC path to ground.', fix: 'Add a resistor to ground or connect C1.', parts: ['C1', 'R3'], at: [[26, 16]] },
+        { severity: 'error', code: 'E_SCRIPT', message: "U3 line 4 col 18: variable 'erro' not found", fix: 'Fix the name in the U3 code tab.', parts: ['U3'], at: [] },
+        { severity: 'warning', code: 'E_UNCONNECTED_PIN', message: 'LED1 pin 2 (cathode) touches nothing.', fix: 'Draw a wire from LED1 pin 2 or delete the part.', parts: ['LED1'], at: [[61, 9]] },
+        { severity: 'error', code: 'E_NEWTON', message: 'Newton did not converge at t = 1.23 ms, dt = 1 ns: D2 had the largest update (V_AK 0.71 V → 3.9 V), then Q1.', fix: 'Add series resistance to D2 or reduce the maximum step.', parts: ['D2'], at: [], time: 1.23e-3 },
+      ];
+      dockExtra.value = 'diagnostics';
+    },
+    demoActivity: () => {
+      logActivity('user', 'Placed R4 (res)', ['R4']);
+      logActivity('ai:claude', 'Set RL to 330 Ω to reduce load current', ['RL']);
+      logActivity('ai:claude', 'Raised C1 to 1000 µF to cut ripple on V rect from 1.2 V to 0.6 V peak to peak', ['C1']);
+      logActivity('user', 'Ran transient in 42 ms');
+      dockExtra.value = 'activity';
+    },
+    model: (id: string, tab: 'library' | 'quick' | 'advanced') => { selection.value = [id]; openModelDialog(id, tab); },
+    importDemo: () => {
+      importReport.value = { file: 'power-board.kicad_sch', report: { parts: 14, matched: [{ ref: 'U1', model: 'AP2112K-3.3', pins: '1→in, 2→gnd, 3→en, 5→out' }, { ref: 'D1', model: '1N4007' }], unmatched: [{ ref: 'J1', reason: 'connector: no simulation model, kept as a net label' }], warnings: ['Hierarchical sheet "MCU" flattened into the root sheet.'] } };
+      dialog.value = 'import';
+    },
+    presence: () => { agentPresence.value = { name: 'claude', action: 'Raising C1 to 1000 µF to cut the ripple on V rect' }; },
+    runAnalysis: async (k: AnalysisKind) => { analysisKind.value = k; await runCurrentAnalysis(); viewMode.value = 'analysis'; },
+    setup: (k: AnalysisKind) => { analysisKind.value = k; dialog.value = 'simsetup'; },
+    wizard: (step: number) => {
+      patch({ template: 'ldo', step, identity: { ...wiz.value.identity, mpn: 'AP2112K-3.3TRG1', manufacturer: 'Diodes Incorporated', datasheetFile: 'AP2112.pdf' },
+        values: { vout: { min: '3.25', typ: '3.3', max: '3.35', page: '4' }, vdo: { typ: '250m', max: '400m', page: '4' }, iout_max: { max: '600m' }, iq: { typ: '55u', max: '80u' }, vin: { min: '2.5', max: '6' } },
+        pkg: { name: 'SOT-23-5', mounting: 'smd', pins: [{ number: '1', name: 'VIN', function: 'in' }, { number: '2', name: 'GND', function: 'gnd' }, { number: '3', name: 'EN', function: 'en' }, { number: '4', name: 'NC', function: '' }, { number: '5', name: 'VOUT', function: 'out' }] } });
+      dialog.value = 'wizard';
+    },
+  };
+}

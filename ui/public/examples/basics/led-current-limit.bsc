@@ -1,0 +1,21 @@
+{
+  "bsc": 1,
+  "name": "LED with series resistor",
+  "category": "Basics",
+  "description": "R1 sets the LED current to (5 V − V_F) / R1 ≈ 14 mA. Change the source voltage or R1 and watch the LED brightness and current follow.",
+  "sim": {"dt":0.00001,"speed":0.001,"vRange":5},
+  "parts": [
+    {"id":"V1","type":"vdc","pins":[[4,4],[4,8]],"p":{"v":5}},
+    {"id":"R1","type":"res","pins":[[8,2],[12,2]],"p":{"r":220}},
+    {"id":"D1","type":"led","pins":[[14,4],[14,8]],"p":{"color":"red"}},
+    {"id":"GND1","type":"gnd","pins":[[9,10]]}
+  ],
+  "wires": [
+    [4,10,9,10], [9,10,14,10], [4,2,4,4], [4,8,4,10], [4,2,6,2], [6,2,8,2],
+    [12,2,14,2], [14,2,14,4], [14,8,14,10]
+  ],
+  "probes": [
+    {"label":"V LED","kind":"v","at":[14,2]},
+    {"label":"I LED","kind":"i","part":"D1"}
+  ]
+}

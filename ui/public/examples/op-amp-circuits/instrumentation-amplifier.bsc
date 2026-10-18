@@ -1,0 +1,42 @@
+{
+  "bsc": 1,
+  "name": "Three-op-amp instrumentation amplifier, gain 21",
+  "category": "Op-amp circuits",
+  "description": "U1 and U2 amplify only the difference (gain 1 + 2·R5/RG = 21) and pass the 1 V common-mode hum at unity; U3 then subtracts it. A 50 mV differential signal comes out at about 1.05 V with the hum removed.",
+  "sim": {"dt":0.000001,"speed":0.01,"vRange":2,"simulate":{"stop":0.1,"maxStep":0.000001}},
+  "parts": [
+    {"id":"VD","type":"vsin","pins":[[2,6],[2,10]],"p":{"amp":0.05,"freq":1000}},
+    {"id":"VCM","type":"vsin","pins":[[2,10],[2,14]],"p":{"amp":1,"freq":50}},
+    {"id":"GND1","type":"gnd","pins":[[2,16]]},
+    {"id":"U1","type":"opamp","variant":"3pin","pins":[[10,3],[10,5],[16,4]],"p":{"gain":200000,"gbw":3000000,"slew":13000000,"rail":1.5,"rout":50}},
+    {"id":"U2","type":"opamp","variant":"3pin","pins":[[10,15],[10,13],[16,14]],"p":{"gain":200000,"gbw":3000000,"slew":13000000,"rail":1.5,"rout":50}},
+    {"id":"R5","type":"res","pins":[[16,4],[16,7]],"p":{"r":10000}},
+    {"id":"RG","type":"res","pins":[[16,7],[16,11]],"p":{"r":1000}},
+    {"id":"R6","type":"res","pins":[[16,11],[16,14]],"p":{"r":10000}},
+    {"id":"U3","type":"opamp","variant":"3pin","pins":[[26,10],[26,8],[32,9]],"p":{"gain":200000,"gbw":3000000,"slew":13000000,"rail":1.5,"rout":50}},
+    {"id":"R1","type":"res","pins":[[19,4],[23,4]],"p":{"r":10000}},
+    {"id":"R3","type":"res","pins":[[26,2],[30,2]],"p":{"r":10000}},
+    {"id":"R2","type":"res","pins":[[19,14],[23,14]],"p":{"r":10000}},
+    {"id":"R4","type":"res","pins":[[24,14],[24,18]],"p":{"r":10000}},
+    {"id":"GND2","type":"gnd","pins":[[24,18]]}
+  ],
+  "wires": [
+    [2,14,2,16], [2,6,4,6], [2,10,4,10], [8,3,10,3], [8,15,10,15], [9,7,16,7],
+    [9,5,9,7], [9,5,10,5], [9,11,16,11], [9,11,9,13], [9,13,10,13], [16,4,18,4],
+    [18,4,19,4], [23,4,24,4], [24,4,24,8], [24,8,26,8], [24,2,24,4], [24,2,26,2],
+    [30,2,32,2], [32,2,32,9], [32,9,34,9], [16,14,18,14], [18,14,19,14], [23,14,24,14],
+    [24,10,24,14], [24,10,26,10]
+  ],
+  "labels": [
+    {"name":"VA","at":[4,6]},
+    {"name":"VB","at":[4,10]},
+    {"name":"VA","at":[8,3]},
+    {"name":"VB","at":[8,15]},
+    {"name":"VOUT","at":[34,9]}
+  ],
+  "probes": [
+    {"label":"V A","kind":"v","at":[2,6]},
+    {"label":"V U1 out","kind":"v","at":[16,4]},
+    {"label":"V out","kind":"v","at":[34,9]}
+  ]
+}

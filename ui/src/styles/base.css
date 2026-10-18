@@ -53,7 +53,7 @@ select.input { padding-right: 4px; }
 .srch { position: relative; display: block; }
 .srch input {
   width: 100%; height: 34px; border: 1px solid var(--rule); border-radius: var(--radius-surface); background: var(--surface);
-  padding: 0 40px 0 32px; outline: none;
+  padding: 0 32px 0 31px; outline: none;
 }
 .srch input:focus { border-color: var(--accent); }
 .srch > svg { position: absolute; left: 9px; top: 50%; transform: translateY(-50%); color: var(--muted); }

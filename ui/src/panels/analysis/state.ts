@@ -20,7 +20,7 @@ export async function runCurrentAnalysis() {
   const kind = analysisKind.value;
   analysisBusy.value = true;
   try {
-    const r = await runAnalysis(kind, analysisParams.value[kind]);
+    const r = await runAnalysis(kind, analysisParams.value[kind], analysisParams.value.tran);
     analysisResult.value = r;
     logActivity('user', `Ran ${KIND_LABEL[kind].toLowerCase()} in ${r.elapsedMs.toFixed(0)} ms`);
   } catch (e) {

@@ -1,0 +1,168 @@
+{
+  "template": 1,
+  "name": "charger",
+  "kind": "controller.charger",
+  "label": "Controller · Battery charger",
+  "device": "chgctl",
+  "variants": ["cccv", "float"],
+  "groups": ["Electrical", "Thermal", "Package"],
+  "pins": ["vin", "bat", "gnd", "cs", "gate"],
+  "fields": [
+    {
+      "key": "vfloat",
+      "label": "Float / regulation voltage",
+      "symbol": "V_FLOAT",
+      "unit": "V",
+      "columns": ["min", "typ", "max"],
+      "required": true,
+      "group": "Electrical",
+      "range": [0.5, 100],
+      "datasheet_hint": "Electrical Characteristics, row \"Regulated Output (Float) Voltage\" / \"V_BAT(REG)\" for your cell count option."
+    },
+    {
+      "key": "ichg",
+      "label": "Fast-charge current (as programmed)",
+      "symbol": "I_CHG",
+      "unit": "A",
+      "columns": ["min", "typ", "max"],
+      "required": true,
+      "group": "Electrical",
+      "range": [0, 100],
+      "datasheet_hint": "Programming section: I_CHG formula with your R_PROG / R_SENSE (e.g. I = V_CS / R_SENSE or 1000 V / R_PROG)."
+    },
+    {
+      "key": "iterm",
+      "label": "Termination current",
+      "symbol": "I_TERM",
+      "unit": "A",
+      "columns": ["min", "typ", "max"],
+      "required": false,
+      "group": "Electrical",
+      "range": [0, 10],
+      "datasheet_hint": "Electrical Characteristics, row \"Termination Current Threshold\" (often C/10 of I_CHG)."
+    },
+    {
+      "key": "precharge",
+      "label": "Pre-charge current",
+      "symbol": "I_PRE",
+      "unit": "A",
+      "columns": ["min", "typ", "max"],
+      "required": false,
+      "group": "Electrical",
+      "range": [0, 10],
+      "datasheet_hint": "Electrical Characteristics, row \"Pre-charge / Trickle Current\"."
+    },
+    {
+      "key": "vprecharge",
+      "label": "Pre-charge threshold",
+      "symbol": "V_PRE",
+      "unit": "V",
+      "columns": ["min", "typ", "max"],
+      "required": false,
+      "group": "Electrical",
+      "range": [0, 100],
+      "datasheet_hint": "Electrical Characteristics, row \"Pre-charge Threshold Voltage\"."
+    },
+    {
+      "key": "vin",
+      "label": "Input voltage range",
+      "symbol": "V_IN",
+      "unit": "V",
+      "columns": ["min", "max"],
+      "required": false,
+      "group": "Electrical",
+      "range": [0, 100],
+      "datasheet_hint": "Recommended Operating Conditions, row \"Input Voltage\"."
+    },
+    {
+      "key": "vcs",
+      "label": "Current-sense threshold",
+      "symbol": "V_CS",
+      "unit": "V",
+      "columns": ["min", "typ", "max"],
+      "required": false,
+      "group": "Electrical",
+      "range": [0, 2],
+      "datasheet_hint": "Electrical Characteristics, row \"Current Sense Voltage\" (switching chargers with an external shunt)."
+    },
+    {
+      "key": "fsw",
+      "label": "Switching frequency",
+      "symbol": "f_SW",
+      "unit": "Hz",
+      "columns": ["typ"],
+      "required": false,
+      "group": "Electrical",
+      "range": [0, 100000000.0],
+      "datasheet_hint": "Switching chargers: row \"Oscillator Frequency\"; empty for linear chargers."
+    },
+    {
+      "key": "t_safety",
+      "label": "Safety timer",
+      "symbol": "t_TIMER",
+      "unit": "s",
+      "columns": ["typ"],
+      "required": false,
+      "group": "Electrical",
+      "range": [0, 1000000.0],
+      "datasheet_hint": "Timer section, row \"Charge Safety Timer\"."
+    },
+    {
+      "key": "theta_ja",
+      "label": "Thermal resistance, junction to ambient",
+      "symbol": "θ_JA",
+      "unit": "C/W",
+      "columns": ["typ", "max"],
+      "required": false,
+      "group": "Thermal",
+      "range": [0.1, 2000],
+      "datasheet_hint": "Thermal Characteristics / Thermal Information table, row \"Junction-to-Ambient\" (R_θJA); note the PCB it is quoted on (JEDEC 1s or 2s2p)."
+    },
+    {
+      "key": "theta_jc",
+      "label": "Thermal resistance, junction to case",
+      "symbol": "θ_JC",
+      "unit": "C/W",
+      "columns": ["typ", "max"],
+      "required": false,
+      "group": "Thermal",
+      "range": [0.01, 500],
+      "datasheet_hint": "Thermal Characteristics table, row \"Junction-to-Case\" (R_θJC); for power packages use the tab / bottom value."
+    },
+    {
+      "key": "tj_max",
+      "label": "Maximum junction temperature",
+      "symbol": "T_J(max)",
+      "unit": "C",
+      "columns": ["max"],
+      "required": false,
+      "group": "Thermal",
+      "range": [50, 250],
+      "datasheet_hint": "Absolute Maximum Ratings table, row \"Junction Temperature\" or \"Operating Junction Temperature\" (T_J)."
+    },
+    {
+      "key": "pd_max",
+      "label": "Power dissipation",
+      "symbol": "P_D",
+      "unit": "W",
+      "columns": ["max"],
+      "required": false,
+      "group": "Thermal",
+      "range": [0.001, 5000],
+      "conditions": ["ta"],
+      "datasheet_hint": "Absolute Maximum Ratings, row \"Power Dissipation\" (P_D or P_tot) at T_A = 25 °C; if only a derating curve exists read its 25 °C value."
+    },
+    {
+      "key": "pin_count",
+      "label": "Pin count",
+      "symbol": "N_pins",
+      "unit": "",
+      "columns": ["typ"],
+      "required": false,
+      "group": "Package",
+      "range": [1, 2000],
+      "datasheet_hint": "Package / Pin Configuration drawing on page 1 or 2; count every terminal including the exposed pad."
+    }
+  ],
+  "curves": []
+}

@@ -1,0 +1,35 @@
+{
+  "bsc": 1,
+  "name": "Op-amp series regulator (LM317 principle)",
+  "category": "Linear regulators",
+  "description": "U1 compares the divided output (FB) with the 1.25 V reference and drives Q1 until they match: VOUT = 1.25 V × (1 + R1/R2) = 5 V. The ripple on V in barely reaches the output because the loop gain fights it.",
+  "sim": {"dt":0.00001,"speed":0.02,"vRange":13,"simulate":{"stop":0.1,"maxStep":0.00002}},
+  "parts": [
+    {"id":"V1","type":"vsin","pins":[[2,7],[2,11]],"p":{"amp":1,"freq":100,"offset":12}},
+    {"id":"U1","type":"opamp","variant":"5pin","pins":[[8,8],[8,6],[14,7],[11,5],[11,9]],"p":{"gain":100000,"gbw":1000000,"slew":500000,"rail":0.1}},
+    {"id":"VR","type":"vref","pins":[[6,8],[6,12]],"p":{"v":1.25,"rout":0.1}},
+    {"id":"Q1","type":"npn","pins":[[18,4],[15,6],[18,8]],"p":{"is":6.734e-15,"bf":150,"br":0.7371,"vaf":74,"cje":4.5e-12,"cjc":3.6e-12}},
+    {"id":"R1","type":"res","pins":[[24,8],[24,12]],"p":{"r":3000}},
+    {"id":"R2","type":"res","pins":[[24,12],[24,16]],"p":{"r":1000}},
+    {"id":"C1","type":"cap","pins":[[28,10],[28,14]],"p":{"c":0.00001}},
+    {"id":"RL","type":"res","pins":[[32,10],[32,14]],"p":{"r":50}},
+    {"id":"GND1","type":"gnd","pins":[[16,16]]}
+  ],
+  "wires": [
+    [2,2,2,7], [2,11,2,16], [2,2,11,2], [11,2,18,2], [11,2,11,5], [11,9,11,16],
+    [6,6,8,6], [6,8,8,8], [6,12,6,16], [14,6,14,7], [14,6,15,6], [18,2,18,4],
+    [18,8,24,8], [24,8,28,8], [28,8,32,8], [28,8,28,10], [28,14,28,16], [32,8,32,10],
+    [32,14,32,16], [2,16,6,16], [6,16,11,16], [11,16,16,16], [16,16,24,16], [24,16,28,16],
+    [28,16,32,16]
+  ],
+  "labels": [
+    {"name":"FB","at":[6,6]},
+    {"name":"FB","at":[24,12]},
+    {"name":"VOUT","at":[32,8]}
+  ],
+  "probes": [
+    {"label":"V in","kind":"v","at":[2,2]},
+    {"label":"V out","kind":"v","at":[32,8]},
+    {"label":"V FB","kind":"v","at":[24,12]}
+  ]
+}
