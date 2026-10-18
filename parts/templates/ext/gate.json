@@ -1,0 +1,531 @@
+{
+  "template": 1,
+  "name": "gate",
+  "kind": "logic.gate",
+  "label": "Logic · Gate",
+  "device": "gate",
+  "variants": [
+    "and2",
+    "and2_p",
+    "and3",
+    "and3_p",
+    "and4",
+    "and4_p",
+    "and8",
+    "and8_p",
+    "nand2",
+    "nand2_p",
+    "nand3",
+    "nand3_p",
+    "nand4",
+    "nand4_p",
+    "nand8",
+    "nand8_p",
+    "or2",
+    "or2_p",
+    "or3",
+    "or3_p",
+    "or4",
+    "or4_p",
+    "or8",
+    "or8_p",
+    "nor2",
+    "nor2_p",
+    "nor3",
+    "nor3_p",
+    "nor4",
+    "nor4_p",
+    "nor8",
+    "nor8_p",
+    "xor2",
+    "xor2_p",
+    "xnor2",
+    "xnor2_p",
+    "buf",
+    "buf_p",
+    "inv",
+    "inv_p",
+    "buf_st",
+    "buf_st_p",
+    "inv_st",
+    "inv_st_p",
+    "tri_buf",
+    "tri_buf_p",
+    "tri_inv",
+    "tri_inv_p"
+  ],
+  "groups": [
+    "Electrical",
+    "Package"
+  ],
+  "pins": [
+    "in1",
+    "in2",
+    "out"
+  ],
+  "pins_by_variant": {
+    "and2": [
+      "in1",
+      "in2",
+      "out"
+    ],
+    "and2_p": [
+      "in1",
+      "in2",
+      "out",
+      "VCC",
+      "GND"
+    ],
+    "and3": [
+      "in1",
+      "in2",
+      "in3",
+      "out"
+    ],
+    "and3_p": [
+      "in1",
+      "in2",
+      "in3",
+      "out",
+      "VCC",
+      "GND"
+    ],
+    "and4": [
+      "in1",
+      "in2",
+      "in3",
+      "in4",
+      "out"
+    ],
+    "and4_p": [
+      "in1",
+      "in2",
+      "in3",
+      "in4",
+      "out",
+      "VCC",
+      "GND"
+    ],
+    "and8": [
+      "in1",
+      "in2",
+      "in3",
+      "in4",
+      "in5",
+      "in6",
+      "in7",
+      "in8",
+      "out"
+    ],
+    "and8_p": [
+      "in1",
+      "in2",
+      "in3",
+      "in4",
+      "in5",
+      "in6",
+      "in7",
+      "in8",
+      "out",
+      "VCC",
+      "GND"
+    ],
+    "nand2": [
+      "in1",
+      "in2",
+      "out"
+    ],
+    "nand2_p": [
+      "in1",
+      "in2",
+      "out",
+      "VCC",
+      "GND"
+    ],
+    "nand3": [
+      "in1",
+      "in2",
+      "in3",
+      "out"
+    ],
+    "nand3_p": [
+      "in1",
+      "in2",
+      "in3",
+      "out",
+      "VCC",
+      "GND"
+    ],
+    "nand4": [
+      "in1",
+      "in2",
+      "in3",
+      "in4",
+      "out"
+    ],
+    "nand4_p": [
+      "in1",
+      "in2",
+      "in3",
+      "in4",
+      "out",
+      "VCC",
+      "GND"
+    ],
+    "nand8": [
+      "in1",
+      "in2",
+      "in3",
+      "in4",
+      "in5",
+      "in6",
+      "in7",
+      "in8",
+      "out"
+    ],
+    "nand8_p": [
+      "in1",
+      "in2",
+      "in3",
+      "in4",
+      "in5",
+      "in6",
+      "in7",
+      "in8",
+      "out",
+      "VCC",
+      "GND"
+    ],
+    "or2": [
+      "in1",
+      "in2",
+      "out"
+    ],
+    "or2_p": [
+      "in1",
+      "in2",
+      "out",
+      "VCC",
+      "GND"
+    ],
+    "or3": [
+      "in1",
+      "in2",
+      "in3",
+      "out"
+    ],
+    "or3_p": [
+      "in1",
+      "in2",
+      "in3",
+      "out",
+      "VCC",
+      "GND"
+    ],
+    "or4": [
+      "in1",
+      "in2",
+      "in3",
+      "in4",
+      "out"
+    ],
+    "or4_p": [
+      "in1",
+      "in2",
+      "in3",
+      "in4",
+      "out",
+      "VCC",
+      "GND"
+    ],
+    "or8": [
+      "in1",
+      "in2",
+      "in3",
+      "in4",
+      "in5",
+      "in6",
+      "in7",
+      "in8",
+      "out"
+    ],
+    "or8_p": [
+      "in1",
+      "in2",
+      "in3",
+      "in4",
+      "in5",
+      "in6",
+      "in7",
+      "in8",
+      "out",
+      "VCC",
+      "GND"
+    ],
+    "nor2": [
+      "in1",
+      "in2",
+      "out"
+    ],
+    "nor2_p": [
+      "in1",
+      "in2",
+      "out",
+      "VCC",
+      "GND"
+    ],
+    "nor3": [
+      "in1",
+      "in2",
+      "in3",
+      "out"
+    ],
+    "nor3_p": [
+      "in1",
+      "in2",
+      "in3",
+      "out",
+      "VCC",
+      "GND"
+    ],
+    "nor4": [
+      "in1",
+      "in2",
+      "in3",
+      "in4",
+      "out"
+    ],
+    "nor4_p": [
+      "in1",
+      "in2",
+      "in3",
+      "in4",
+      "out",
+      "VCC",
+      "GND"
+    ],
+    "nor8": [
+      "in1",
+      "in2",
+      "in3",
+      "in4",
+      "in5",
+      "in6",
+      "in7",
+      "in8",
+      "out"
+    ],
+    "nor8_p": [
+      "in1",
+      "in2",
+      "in3",
+      "in4",
+      "in5",
+      "in6",
+      "in7",
+      "in8",
+      "out",
+      "VCC",
+      "GND"
+    ],
+    "xor2": [
+      "in1",
+      "in2",
+      "out"
+    ],
+    "xor2_p": [
+      "in1",
+      "in2",
+      "out",
+      "VCC",
+      "GND"
+    ],
+    "xnor2": [
+      "in1",
+      "in2",
+      "out"
+    ],
+    "xnor2_p": [
+      "in1",
+      "in2",
+      "out",
+      "VCC",
+      "GND"
+    ],
+    "buf": [
+      "in",
+      "out"
+    ],
+    "buf_p": [
+      "in",
+      "out",
+      "VCC",
+      "GND"
+    ],
+    "inv": [
+      "in",
+      "out"
+    ],
+    "inv_p": [
+      "in",
+      "out",
+      "VCC",
+      "GND"
+    ],
+    "buf_st": [
+      "in",
+      "out"
+    ],
+    "buf_st_p": [
+      "in",
+      "out",
+      "VCC",
+      "GND"
+    ],
+    "inv_st": [
+      "in",
+      "out"
+    ],
+    "inv_st_p": [
+      "in",
+      "out",
+      "VCC",
+      "GND"
+    ],
+    "tri_buf": [
+      "in",
+      "oe",
+      "out"
+    ],
+    "tri_buf_p": [
+      "in",
+      "oe",
+      "out",
+      "VCC",
+      "GND"
+    ],
+    "tri_inv": [
+      "in",
+      "oe",
+      "out"
+    ],
+    "tri_inv_p": [
+      "in",
+      "oe",
+      "out",
+      "VCC",
+      "GND"
+    ]
+  },
+  "fields": [
+    {
+      "key": "family",
+      "label": "Logic family",
+      "symbol": "family",
+      "unit": "",
+      "columns": [
+        "typ"
+      ],
+      "required": true,
+      "group": "Electrical",
+      "range": [
+        0,
+        10
+      ],
+      "datasheet_hint": "Part-number letters: HC, HCT, AHC, LVC, LS, CD4000 → family (sets thresholds, drive, tpd).",
+      "param": "family",
+      "tier": "B"
+    },
+    {
+      "key": "vcc",
+      "label": "Supply voltage",
+      "symbol": "V_CC",
+      "unit": "V",
+      "columns": [
+        "min",
+        "typ",
+        "max"
+      ],
+      "required": false,
+      "group": "Electrical",
+      "range": [
+        1,
+        18
+      ],
+      "datasheet_hint": "Recommended operating conditions, \"Supply voltage\".",
+      "param": "vcc",
+      "tier": "Q"
+    },
+    {
+      "key": "tpd",
+      "label": "Propagation delay",
+      "symbol": "t_PD",
+      "unit": "s",
+      "columns": [
+        "typ",
+        "max"
+      ],
+      "required": false,
+      "group": "Electrical",
+      "range": [
+        1e-10,
+        1e-06
+      ],
+      "datasheet_hint": "Switching characteristics, \"t_PLH / t_PHL\" at your V_CC and C_L.",
+      "param": "tpd",
+      "tier": "Q"
+    },
+    {
+      "key": "ioh",
+      "label": "Output drive current",
+      "symbol": "I_OH / I_OL",
+      "unit": "A",
+      "columns": [
+        "typ"
+      ],
+      "required": false,
+      "group": "Electrical",
+      "range": [
+        0.0001,
+        0.1
+      ],
+      "datasheet_hint": "\"High / low-level output current\" (fits rout_h / rout_l).",
+      "tier": "A"
+    },
+    {
+      "key": "icc",
+      "label": "Quiescent current",
+      "symbol": "I_CC",
+      "unit": "A",
+      "columns": [
+        "max"
+      ],
+      "required": false,
+      "group": "Electrical",
+      "range": [
+        1e-09,
+        0.05
+      ],
+      "datasheet_hint": "\"Quiescent supply current\".",
+      "tier": "A"
+    },
+    {
+      "key": "pin_count",
+      "label": "Pin count",
+      "symbol": "N_pins",
+      "unit": "",
+      "columns": [
+        "typ"
+      ],
+      "required": false,
+      "group": "Package",
+      "range": [
+        1,
+        2000
+      ],
+      "datasheet_hint": "Package / Pin Configuration drawing on page 1 or 2; count every terminal including the exposed pad.",
+      "tier": "A"
+    }
+  ],
+  "curves": []
+}

@@ -1,0 +1,98 @@
+{
+  "template": 1,
+  "name": "crd",
+  "kind": "diodes.crd",
+  "label": "Diodes · Current-regulating diode",
+  "device": "crd",
+  "variants": [],
+  "groups": [
+    "Electrical",
+    "Package"
+  ],
+  "pins": [
+    "anode",
+    "cathode"
+  ],
+  "pins_by_variant": {
+    "*": [
+      "anode",
+      "cathode"
+    ]
+  },
+  "fields": [
+    {
+      "key": "ip",
+      "label": "Regulated current",
+      "symbol": "I_P",
+      "unit": "A",
+      "columns": [
+        "min",
+        "typ",
+        "max"
+      ],
+      "required": true,
+      "group": "Electrical",
+      "range": [
+        1e-05,
+        0.1
+      ],
+      "datasheet_hint": "Electrical characteristics, \"Pinch-off current I_P\" at V_T.",
+      "param": "ip",
+      "tier": "B"
+    },
+    {
+      "key": "vk",
+      "label": "Knee (limiting) voltage",
+      "symbol": "V_K",
+      "unit": "V",
+      "columns": [
+        "max"
+      ],
+      "required": false,
+      "group": "Electrical",
+      "range": [
+        0.5,
+        10
+      ],
+      "datasheet_hint": "Row \"Limiting voltage V_L\" / \"knee voltage\".",
+      "param": "vk",
+      "tier": "Q"
+    },
+    {
+      "key": "pov",
+      "label": "Peak operating voltage",
+      "symbol": "POV",
+      "unit": "V",
+      "columns": [
+        "max"
+      ],
+      "required": false,
+      "group": "Electrical",
+      "range": [
+        5,
+        200
+      ],
+      "datasheet_hint": "Absolute maximum, \"Peak operating voltage\".",
+      "param": "vmax",
+      "tier": "A"
+    },
+    {
+      "key": "pin_count",
+      "label": "Pin count",
+      "symbol": "N_pins",
+      "unit": "",
+      "columns": [
+        "typ"
+      ],
+      "required": false,
+      "group": "Package",
+      "range": [
+        1,
+        2000
+      ],
+      "datasheet_hint": "Package / Pin Configuration drawing on page 1 or 2; count every terminal including the exposed pad.",
+      "tier": "A"
+    }
+  ],
+  "curves": []
+}

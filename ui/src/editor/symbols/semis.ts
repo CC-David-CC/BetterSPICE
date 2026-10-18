@@ -35,6 +35,7 @@ export const semis: Record<string, SymDef> = {
   },
   led: {
     body: 16, half: 22,
+    box: s => [-8, -22, s.variant === 'laser' ? 11.5 : 9.5, 22],
     draw(pen, s: SymState) {
       const i = s.live?.i ?? 0;
       const k = Math.max(0, Math.min(1, i / 0.015));

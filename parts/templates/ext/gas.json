@@ -1,0 +1,117 @@
+{
+  "template": 1,
+  "name": "gas",
+  "kind": "sensors.gas",
+  "label": "Sensors · Gas sensor (MQ series)",
+  "device": "gas",
+  "variants": [
+    "mq2",
+    "mq135",
+    "mq7"
+  ],
+  "groups": [
+    "Electrical",
+    "Package"
+  ],
+  "pins": [
+    "h1",
+    "h2",
+    "a",
+    "b"
+  ],
+  "pins_by_variant": {
+    "mq2": [
+      "h1",
+      "h2",
+      "a",
+      "b"
+    ],
+    "mq135": [
+      "h1",
+      "h2",
+      "a",
+      "b"
+    ],
+    "mq7": [
+      "h1",
+      "h2",
+      "a",
+      "b"
+    ]
+  },
+  "fields": [
+    {
+      "key": "r_h",
+      "label": "Heater resistance",
+      "symbol": "R_H",
+      "unit": "Ohm",
+      "columns": [
+        "typ"
+      ],
+      "required": true,
+      "group": "Electrical",
+      "range": [
+        1,
+        1000
+      ],
+      "datasheet_hint": "Standard work condition table, \"Heater resistance R_H\".",
+      "param": "r_h",
+      "tier": "B"
+    },
+    {
+      "key": "r0",
+      "label": "Sensing resistance in reference gas",
+      "symbol": "R_S",
+      "unit": "Ohm",
+      "columns": [
+        "min",
+        "max"
+      ],
+      "required": false,
+      "group": "Electrical",
+      "range": [
+        100,
+        10000000.0
+      ],
+      "datasheet_hint": "Characteristics, \"Sensing resistance\" in the stated gas / concentration.",
+      "param": "r0",
+      "tier": "Q"
+    },
+    {
+      "key": "k",
+      "label": "Concentration slope",
+      "symbol": "α",
+      "unit": "",
+      "columns": [
+        "typ"
+      ],
+      "required": false,
+      "group": "Electrical",
+      "range": [
+        0.1,
+        2
+      ],
+      "datasheet_hint": "Sensitivity graph log(Rs/R0) vs log(ppm): the slope.",
+      "param": "k",
+      "tier": "A"
+    },
+    {
+      "key": "pin_count",
+      "label": "Pin count",
+      "symbol": "N_pins",
+      "unit": "",
+      "columns": [
+        "typ"
+      ],
+      "required": false,
+      "group": "Package",
+      "range": [
+        1,
+        2000
+      ],
+      "datasheet_hint": "Package / Pin Configuration drawing on page 1 or 2; count every terminal including the exposed pad.",
+      "tier": "A"
+    }
+  ],
+  "curves": []
+}

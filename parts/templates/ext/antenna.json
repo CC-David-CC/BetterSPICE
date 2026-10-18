@@ -1,0 +1,109 @@
+{
+  "template": 1,
+  "name": "antenna",
+  "kind": "rf.antenna",
+  "label": "RF · Antenna",
+  "device": "antenna",
+  "variants": [
+    "mono",
+    "dipole",
+    "chip",
+    "pcb"
+  ],
+  "groups": [
+    "Electrical"
+  ],
+  "pins": [
+    "feed"
+  ],
+  "pins_by_variant": {
+    "mono": [
+      "feed"
+    ],
+    "dipole": [
+      "feed+",
+      "feed−"
+    ],
+    "chip": [
+      "feed",
+      "gnd"
+    ],
+    "pcb": [
+      "feed",
+      "gnd"
+    ]
+  },
+  "fields": [
+    {
+      "key": "f0",
+      "label": "Centre frequency",
+      "symbol": "f_0",
+      "unit": "Hz",
+      "columns": [
+        "typ"
+      ],
+      "required": true,
+      "group": "Electrical",
+      "range": [
+        100000.0,
+        100000000000.0
+      ],
+      "datasheet_hint": "Electrical specifications, \"Frequency range\" (centre).",
+      "param": "f0",
+      "tier": "B"
+    },
+    {
+      "key": "z",
+      "label": "Impedance",
+      "symbol": "Z",
+      "unit": "Ohm",
+      "columns": [
+        "typ"
+      ],
+      "required": false,
+      "group": "Electrical",
+      "range": [
+        1,
+        600
+      ],
+      "datasheet_hint": "\"Impedance\" (50 Ω).",
+      "param": "r_rad",
+      "tier": "B"
+    },
+    {
+      "key": "vswr",
+      "label": "VSWR",
+      "symbol": "VSWR",
+      "unit": "",
+      "columns": [
+        "max"
+      ],
+      "required": false,
+      "group": "Electrical",
+      "range": [
+        1,
+        10
+      ],
+      "datasheet_hint": "\"VSWR\" (informational).",
+      "tier": "A"
+    },
+    {
+      "key": "gain",
+      "label": "Peak gain",
+      "symbol": "G",
+      "unit": "dBi",
+      "columns": [
+        "typ"
+      ],
+      "required": false,
+      "group": "Electrical",
+      "range": [
+        -20,
+        30
+      ],
+      "datasheet_hint": "\"Peak gain\" (informational).",
+      "tier": "A"
+    }
+  ],
+  "curves": []
+}

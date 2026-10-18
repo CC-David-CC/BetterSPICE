@@ -1,0 +1,169 @@
+{
+  "template": 1,
+  "name": "offline",
+  "kind": "power.offline",
+  "label": "Power · Off-line switcher IC",
+  "device": "offline",
+  "variants": [
+    "buck",
+    "flyback"
+  ],
+  "groups": [
+    "Electrical",
+    "Package",
+    "Thermal"
+  ],
+  "pins": [
+    "D",
+    "S",
+    "FB",
+    "BP"
+  ],
+  "pins_by_variant": {
+    "buck": [
+      "D",
+      "S",
+      "FB",
+      "BP"
+    ],
+    "flyback": [
+      "D",
+      "S",
+      "FB",
+      "VDD"
+    ]
+  },
+  "fields": [
+    {
+      "key": "ilim",
+      "label": "Current limit",
+      "symbol": "I_LIMIT",
+      "unit": "A",
+      "columns": [
+        "min",
+        "typ",
+        "max"
+      ],
+      "required": true,
+      "group": "Electrical",
+      "range": [
+        0.05,
+        5
+      ],
+      "datasheet_hint": "Electrical characteristics, \"Current limit\".",
+      "param": "ilim",
+      "tier": "B"
+    },
+    {
+      "key": "fsw",
+      "label": "Switching frequency",
+      "symbol": "f_OSC",
+      "unit": "Hz",
+      "columns": [
+        "min",
+        "typ",
+        "max"
+      ],
+      "required": true,
+      "group": "Electrical",
+      "range": [
+        10000.0,
+        500000.0
+      ],
+      "datasheet_hint": "\"Output frequency\".",
+      "param": "fsw",
+      "tier": "B"
+    },
+    {
+      "key": "vfb",
+      "label": "Feedback threshold",
+      "symbol": "V_FB",
+      "unit": "V",
+      "columns": [
+        "typ"
+      ],
+      "required": false,
+      "group": "Electrical",
+      "range": [
+        0.5,
+        5
+      ],
+      "datasheet_hint": "\"Feedback pin voltage\" / \"FB threshold\".",
+      "param": "vfb",
+      "tier": "Q"
+    },
+    {
+      "key": "rds_on",
+      "label": "MOSFET on resistance",
+      "symbol": "R_DS(on)",
+      "unit": "Ohm",
+      "columns": [
+        "typ",
+        "max"
+      ],
+      "required": false,
+      "group": "Electrical",
+      "range": [
+        0.1,
+        200
+      ],
+      "datasheet_hint": "\"ON-state resistance\" at 25 °C.",
+      "param": "rds_on",
+      "tier": "Q"
+    },
+    {
+      "key": "vdss",
+      "label": "Breakdown voltage",
+      "symbol": "BV_DSS",
+      "unit": "V",
+      "columns": [
+        "min"
+      ],
+      "required": false,
+      "group": "Electrical",
+      "range": [
+        100,
+        1500
+      ],
+      "datasheet_hint": "Absolute maximum, \"Drain voltage\".",
+      "param": "vdss",
+      "tier": "A"
+    },
+    {
+      "key": "pin_count",
+      "label": "Pin count",
+      "symbol": "N_pins",
+      "unit": "",
+      "columns": [
+        "typ"
+      ],
+      "required": false,
+      "group": "Package",
+      "range": [
+        1,
+        2000
+      ],
+      "datasheet_hint": "Package / Pin Configuration drawing on page 1 or 2; count every terminal including the exposed pad.",
+      "tier": "A"
+    },
+    {
+      "key": "theta_ja",
+      "label": "Thermal resistance, junction to ambient",
+      "symbol": "θ_JA",
+      "unit": "C/W",
+      "columns": [
+        "typ",
+        "max"
+      ],
+      "required": false,
+      "group": "Thermal",
+      "range": [
+        0.1,
+        2000
+      ],
+      "datasheet_hint": "Thermal characteristics table, \"Thermal resistance junction to ambient\".",
+      "tier": "A"
+    }
+  ],
+  "curves": []
+}

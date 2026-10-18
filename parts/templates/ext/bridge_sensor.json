@@ -1,0 +1,126 @@
+{
+  "template": 1,
+  "name": "bridge_sensor",
+  "kind": "sensors.bridge_sensor",
+  "label": "Sensors · Bridge sensor / load cell",
+  "device": "bridge_sensor",
+  "variants": [
+    "loadcell",
+    "pressure"
+  ],
+  "groups": [
+    "Electrical",
+    "Package"
+  ],
+  "pins": [
+    "exc+",
+    "exc−",
+    "out+",
+    "out−"
+  ],
+  "pins_by_variant": {
+    "loadcell": [
+      "exc+",
+      "exc−",
+      "out+",
+      "out−"
+    ],
+    "pressure": [
+      "exc+",
+      "exc−",
+      "out+",
+      "out−"
+    ]
+  },
+  "fields": [
+    {
+      "key": "sens",
+      "label": "Rated output",
+      "symbol": "RO",
+      "unit": "mV/V",
+      "columns": [
+        "typ"
+      ],
+      "required": true,
+      "group": "Electrical",
+      "range": [
+        0.1,
+        50
+      ],
+      "datasheet_hint": "Specifications, \"Rated output\" / \"Sensitivity\" at full scale.",
+      "param": "sens",
+      "tier": "B"
+    },
+    {
+      "key": "r_bridge",
+      "label": "Bridge resistance",
+      "symbol": "R_in",
+      "unit": "Ohm",
+      "columns": [
+        "typ"
+      ],
+      "required": false,
+      "group": "Electrical",
+      "range": [
+        50,
+        10000
+      ],
+      "datasheet_hint": "\"Input resistance\" / \"Output resistance\".",
+      "param": "r_bridge",
+      "tier": "B"
+    },
+    {
+      "key": "zero",
+      "label": "Zero balance",
+      "symbol": "ZB",
+      "unit": "mV/V",
+      "columns": [
+        "typ"
+      ],
+      "required": false,
+      "group": "Electrical",
+      "range": [
+        -5,
+        5
+      ],
+      "datasheet_hint": "\"Zero balance\" / \"Zero output\".",
+      "param": "zero",
+      "tier": "A"
+    },
+    {
+      "key": "capacity",
+      "label": "Capacity",
+      "symbol": "FS",
+      "unit": "unit",
+      "columns": [
+        "typ"
+      ],
+      "required": false,
+      "group": "Electrical",
+      "range": [
+        0,
+        1000000.0
+      ],
+      "datasheet_hint": "\"Rated capacity\" (informational: x = load / capacity).",
+      "tier": "A"
+    },
+    {
+      "key": "pin_count",
+      "label": "Pin count",
+      "symbol": "N_pins",
+      "unit": "",
+      "columns": [
+        "typ"
+      ],
+      "required": false,
+      "group": "Package",
+      "range": [
+        1,
+        2000
+      ],
+      "datasheet_hint": "Package / Pin Configuration drawing on page 1 or 2; count every terminal including the exposed pad.",
+      "tier": "A"
+    }
+  ],
+  "curves": []
+}

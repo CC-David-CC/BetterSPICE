@@ -275,8 +275,8 @@ mod tests {
           "wires":[[0,4,4,4]],"labels":[{"name":"OUT","at":[4,0]}]}"#;
         let c = crate::parse(json).unwrap();
         let s = crate::export::to_spice_deck(&c, &[".op"]);
-        assert!(s.contains("R1 N1 OUT 1e3") || s.contains("R1 N1 OUT 1e3\n"), "{s}");
-        assert!(s.contains("V1 N1 0 DC 0 SIN(0 1e0 1e3 0 0 0)"), "{s}");
+        assert!(s.contains("R1 N_0_0 OUT 1e3"), "{s}");
+        assert!(s.contains("V1 N_0_0 0 DC 0 SIN(0 1e0 1e3 0 0 0)"), "{s}");
         assert!(s.contains("D1 OUT 0 DM_D1"), "{s}");
         assert!(s.contains("BV=5.1e0"), "{s}");
         assert!(s.contains("I1 0 OUT DC 1e-3"), "{s}");

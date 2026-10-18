@@ -1,0 +1,125 @@
+{
+  "template": 1,
+  "name": "can",
+  "kind": "interface.can",
+  "label": "Interface · CAN transceiver",
+  "device": "can",
+  "variants": [
+    "5v",
+    "3v3"
+  ],
+  "groups": [
+    "Electrical",
+    "Package"
+  ],
+  "pins": [
+    "TXD",
+    "GND",
+    "VCC",
+    "RXD",
+    "VREF",
+    "CANL",
+    "CANH",
+    "S"
+  ],
+  "pins_by_variant": {
+    "5v": [
+      "TXD",
+      "GND",
+      "VCC",
+      "RXD",
+      "VREF",
+      "CANL",
+      "CANH",
+      "S"
+    ],
+    "3v3": [
+      "D",
+      "GND",
+      "VCC",
+      "R",
+      "VREF",
+      "CANL",
+      "CANH",
+      "RS"
+    ]
+  },
+  "fields": [
+    {
+      "key": "v_dom",
+      "label": "Dominant differential voltage",
+      "symbol": "V_OD(D)",
+      "unit": "V",
+      "columns": [
+        "min",
+        "typ",
+        "max"
+      ],
+      "required": false,
+      "group": "Electrical",
+      "range": [
+        1,
+        4
+      ],
+      "datasheet_hint": "Driver characteristics, \"Differential output voltage, dominant\".",
+      "param": "v_dom",
+      "tier": "B"
+    },
+    {
+      "key": "vth",
+      "label": "Receiver threshold",
+      "symbol": "V_TH",
+      "unit": "V",
+      "columns": [
+        "min",
+        "typ",
+        "max"
+      ],
+      "required": false,
+      "group": "Electrical",
+      "range": [
+        0.3,
+        1.2
+      ],
+      "datasheet_hint": "Receiver, \"Differential input threshold\".",
+      "param": "vth",
+      "tier": "Q"
+    },
+    {
+      "key": "tpd",
+      "label": "Loop delay",
+      "symbol": "t_LOOP",
+      "unit": "s",
+      "columns": [
+        "max"
+      ],
+      "required": false,
+      "group": "Electrical",
+      "range": [
+        1e-08,
+        1e-06
+      ],
+      "datasheet_hint": "\"Loop delay TXD to RXD\".",
+      "param": "tpd",
+      "tier": "Q"
+    },
+    {
+      "key": "pin_count",
+      "label": "Pin count",
+      "symbol": "N_pins",
+      "unit": "",
+      "columns": [
+        "typ"
+      ],
+      "required": false,
+      "group": "Package",
+      "range": [
+        1,
+        2000
+      ],
+      "datasheet_hint": "Package / Pin Configuration drawing on page 1 or 2; count every terminal including the exposed pad.",
+      "tier": "A"
+    }
+  ],
+  "curves": []
+}

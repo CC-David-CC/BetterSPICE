@@ -1,0 +1,98 @@
+{
+  "template": 1,
+  "name": "balun",
+  "kind": "rf.balun",
+  "label": "RF · Balun",
+  "device": "balun",
+  "variants": [
+    "1:1",
+    "1:2",
+    "1:4"
+  ],
+  "groups": [
+    "Electrical",
+    "Package"
+  ],
+  "pins": [
+    "UNBAL",
+    "GND",
+    "BAL+",
+    "BAL−"
+  ],
+  "pins_by_variant": {
+    "1:1": [
+      "UNBAL",
+      "GND",
+      "BAL+",
+      "BAL−"
+    ],
+    "1:2": [
+      "UNBAL",
+      "GND",
+      "BAL+",
+      "BAL−"
+    ],
+    "1:4": [
+      "UNBAL",
+      "GND",
+      "BAL+",
+      "BAL−"
+    ]
+  },
+  "fields": [
+    {
+      "key": "ratio",
+      "label": "Impedance ratio",
+      "symbol": "Z ratio",
+      "unit": "",
+      "columns": [
+        "typ"
+      ],
+      "required": true,
+      "group": "Electrical",
+      "range": [
+        0.1,
+        16
+      ],
+      "datasheet_hint": "\"Impedance ratio\" (1:1, 1:2, 1:4) → variant.",
+      "param": "ratio",
+      "tier": "B"
+    },
+    {
+      "key": "f_range",
+      "label": "Frequency range",
+      "symbol": "f",
+      "unit": "Hz",
+      "columns": [
+        "min",
+        "max"
+      ],
+      "required": false,
+      "group": "Electrical",
+      "range": [
+        10000.0,
+        10000000000.0
+      ],
+      "datasheet_hint": "\"Frequency range\" (informational).",
+      "tier": "A"
+    },
+    {
+      "key": "pin_count",
+      "label": "Pin count",
+      "symbol": "N_pins",
+      "unit": "",
+      "columns": [
+        "typ"
+      ],
+      "required": false,
+      "group": "Package",
+      "range": [
+        1,
+        2000
+      ],
+      "datasheet_hint": "Package / Pin Configuration drawing on page 1 or 2; count every terminal including the exposed pad.",
+      "tier": "A"
+    }
+  ],
+  "curves": []
+}

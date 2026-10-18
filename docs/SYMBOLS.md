@@ -19,6 +19,7 @@ The editor (`ui/src/engine/topology.ts`, `ui/src/editor/flatten.ts`) and the Rus
 4. **Across sheets.** Global labels and power flags are global: the same name is the same net in every sheet. Local labels and ports are local to their sheet instance. A child port named `X` connects to the parent sheet symbol pin named `X` (pin position: left `[x, y + offset]`, right `[x + w, y + offset]`, top `[x + offset, y]`, bottom `[x + offset, y + h]` with sheet `at = [x, y]`, `size = [w, h]`).
 5. **Flattening.** Each sheet instance gets the prefix of its path (`S1/`, `S1/S2/`). Part ids, local label names and probe labels / part references are prefixed (`S1/R3`, `S1/VOUT`); globals, power flags and `gnd` keep their meaning. Child port `X` of instance `S1` and the parent pin `X` of sheet `S1` both become the local name `S1:X`. The live editor flattens this way before handing the circuit to the engine (each instance in its own coordinate block), so engine results map back by prefix.
 6. **Graphics** (`graphics`) never connect.
+8. **Buses.** `buses` (bus wire segments) and `busEntries` are drawing aids: they never connect anything by geometry. A label whose name is a vector (`D[0..7]`, `D[7:0]`) is a bus label: it names the bus it sits on and is **not** a net name. Bus members join by their ordinary net labels (`D3` on a wire joins every other `D3` in the same name namespace, rule 2); a bus label `D[0..7]` declares the members `D0`…`D7` for grouping (logic analyzer).
 7. **Net names** (results, cross-probing): a net with a label / power / global name uses that name (local names with the sheet prefix, e.g. `S1/VOUT`); the ground net is `0`; any other net is `N@x,y` (with the sheet prefix) where `x,y` is its lexicographically smallest connection point in that sheet (smallest x, then smallest y). Parts use their flat id (`S1/R3`).
 
 ## Fixed and two-pin layouts
@@ -75,21 +76,22 @@ The editor (`ui/src/engine/topology.ts`, `ui/src/editor/flatten.ts`) and the Rus
 | `nand` | – | in1 (-3, -1), in2 (-3, 1), out (3, 0) | (-1.5, -1.45) – (1.8, 1.45) |
 | `nor` | – | in1 (-3, -1), in2 (-3, 1), out (3, 0) | (-1.5, -1.45) – (2, 1.45) |
 | `xor` | – | in1 (-3, -1), in2 (-3, 1), out (3, 0) | (-1.9, -1.45) – (1.6, 1.45) |
-| `relay` | spdt | coil+ (-2, -3), coil− (-2, 3), com (2, 3), no (3, -3), nc (1, -3) | (-2.8, -1.4) – (3.6, 1.4) |
-| `relay` | spst_no, reed | coil+ (-2, -3), coil− (-2, 3), com (2, 3), no (2, -3) | (-2.8, -1.4) – (2.6, 1.4) |
-| `relay` | spst_nc | coil+ (-2, -3), coil− (-2, 3), com (2, 3), nc (2, -3) | (-2.8, -1.4) – (2.6, 1.4) |
-| `relay` | dpst_no | coil+ (-2, -3), coil− (-2, 3), com1 (2, 3), no1 (2, -3), com2 (6, 3), no2 (6, -3) | (-2.8, -1.4) – (6.6, 1.4) |
-| `relay` | dpdt | coil+ (-2, -3), coil− (-2, 3), com1 (2, 3), no1 (3, -3), nc1 (1, -3), com2 (6, 3), no2 (7, -3), nc2 (5, -3) | (-2.8, -1.4) – (7.6, 1.4) |
-| `relay` | 4pdt | coil+ (-2, -3), coil− (-2, 3), com1 (2, 3), no1 (3, -3), nc1 (1, -3), com2 (6, 3), no2 (7, -3), nc2 (5, -3), com3 (10, 3), no3 (11, -3), nc3 (9, -3), com4 (14, 3), no4 (15, -3), nc4 (13, -3) | (-2.8, -1.4) – (15.6, 1.4) |
-| `relay_latch` | single_coil | coil+ (-2, -3), coil− (-2, 3), com (2, 3), no (3, -3), nc (1, -3) | (-2.8, -1.4) – (3.6, 1.4) |
-| `relay_latch` | single_coil_2p | coil+ (-2, -3), coil− (-2, 3), com1 (2, 3), no1 (3, -3), nc1 (1, -3), com2 (6, 3), no2 (7, -3), nc2 (5, -3) | (-2.8, -1.4) – (7.6, 1.4) |
-| `relay_latch` | dual_coil | set+ (-4, -3), set− (-4, 3), reset+ (-2, -3), reset− (-2, 3), com (2, 3), no (3, -3), nc (1, -3) | (-4.8, -1.4) – (3.6, 1.4) |
-| `relay_latch` | dual_coil_2p | set+ (-4, -3), set− (-4, 3), reset+ (-2, -3), reset− (-2, 3), com1 (2, 3), no1 (3, -3), nc1 (1, -3), com2 (6, 3), no2 (7, -3), nc2 (5, -3) | (-4.8, -1.4) – (7.6, 1.4) |
+| `relay` | spdt | coil+ (-2, -3), coil− (-2, 3), com (2, 3), no (3, -3), nc (1, -3) | (-2.8, -1.4) – (4, 1.4) |
+| `relay` | spst_no, reed | coil+ (-2, -3), coil− (-2, 3), com (2, 3), no (2, -3) | (-2.8, -1.4) – (3, 1.4) |
+| `relay` | spst_nc | coil+ (-2, -3), coil− (-2, 3), com (2, 3), nc (2, -3) | (-2.8, -1.4) – (3, 1.4) |
+| `relay` | dpst_no | coil+ (-2, -3), coil− (-2, 3), com1 (2, 3), no1 (2, -3), com2 (6, 3), no2 (6, -3) | (-2.8, -1.4) – (7, 1.4) |
+| `relay` | dpdt | coil+ (-2, -3), coil− (-2, 3), com1 (2, 3), no1 (3, -3), nc1 (1, -3), com2 (6, 3), no2 (7, -3), nc2 (5, -3) | (-2.8, -1.4) – (8, 1.4) |
+| `relay` | 4pdt | coil+ (-2, -3), coil− (-2, 3), com1 (2, 3), no1 (3, -3), nc1 (1, -3), com2 (6, 3), no2 (7, -3), nc2 (5, -3), com3 (10, 3), no3 (11, -3), nc3 (9, -3), com4 (14, 3), no4 (15, -3), nc4 (13, -3) | (-2.8, -1.4) – (16, 1.4) |
+| `relay_latch` | single_coil | coil+ (-2, -3), coil− (-2, 3), com (2, 3), no (3, -3), nc (1, -3) | (-2.8, -1.4) – (4, 1.4) |
+| `relay_latch` | single_coil_2p | coil+ (-2, -3), coil− (-2, 3), com1 (2, 3), no1 (3, -3), nc1 (1, -3), com2 (6, 3), no2 (7, -3), nc2 (5, -3) | (-2.8, -1.4) – (8, 1.4) |
+| `relay_latch` | dual_coil | set+ (-4, -3), set− (-4, 3), reset+ (-2, -3), reset− (-2, 3), com (2, 3), no (3, -3), nc (1, -3) | (-4.8, -1.4) – (4, 2) |
+| `relay_latch` | dual_coil_2p | set+ (-4, -3), set− (-4, 3), reset+ (-2, -3), reset− (-2, 3), com1 (2, 3), no1 (3, -3), nc1 (1, -3), com2 (6, 3), no2 (7, -3), nc2 (5, -3) | (-4.8, -1.4) – (8, 2) |
 | `ssr` | dc, ac, photomos | in+ (-3, -1), in− (-3, 1), out1 (3, -1), out2 (3, 1) | (-2.1, -1.7) – (2.1, 1.7) |
-| `sw` | spst, push_no, push_nc, reed | com (-2, 0), a (2, 0) | (-1.9, -1.1) – (1.9, 0.8) |
+| `sw` | spst, reed | com (-2, 0), a (2, 0) | (-1.9, -1.1) – (1.9, 0.8) |
 | `sw` | spdt, toggle, slide | com (-2, 0), a (2, -1), b (2, 1) | (-1.9, -2.1) – (1.9, 1.8) |
 | `sw` | dpst | com1 (-2, -2), a1 (2, -2), com2 (-2, 2), a2 (2, 2) | (-1.9, -3.1) – (1.9, 2.8) |
 | `sw` | dpdt | com1 (-2, -2), a1 (2, -3), b1 (2, -1), com2 (-2, 2), a2 (2, 1), b2 (2, 3) | (-1.9, -4.1) – (1.9, 3.8) |
+| `sw` | push_no, push_nc | com (-2, 0), a (2, 0) | (-1.9, -1.7) – (1.9, 0.8) |
 | `sw` | tact4 | a1 (-2, -1), a2 (-2, 1), b1 (2, -1), b2 (2, 1) | (-1.9, -2.1) – (1.9, 1.8) |
 | `sw` | micro | com (-2, 0), nc (2, -1), no (2, 1) | (-1.9, -2.1) – (1.9, 1.8) |
 | `sw` | dip1 | com1 (-2, 0), a1 (2, 0) | (-1.9, -1.1) – (1.9, 0.8) |
@@ -145,7 +147,7 @@ The editor (`ui/src/engine/topology.ts`, `ui/src/editor/flatten.ts`) and the Rus
 | `jumper` | 3way | a (-2, 0), b (2, 0), c (0, 2) | (-1, -0.6) – (1, 0.6) |
 | `net_tie` | 2 | a (-1, 0), b (1, 0) | (-0.7, -0.4) – (0.7, 0.5) |
 | `net_tie` | 3 | a (-1, 0), b (1, 0), c (0, 1) | (-0.7, -0.4) – (0.7, 0.5) |
-| `bridge` | – | ac1 (-2, 0), ac2 (2, 0), + (0, -2), − (0, 2) | (-1.4, -1.4) – (1.4, 1.4) |
+| `bridge` | – | ac1 (-2, 0), ac2 (2, 0), + (0, -2), − (0, 2) | (-1.5, -1.9) – (1.5, 1.9) |
 | `diode2` | cc | a1 (-2, -1), a2 (-2, 1), k (2, 0) | (-1.4, -1.5) – (1.4, 1.5) |
 | `diode2` | ca | k1 (-2, -1), k2 (-2, 1), a (2, 0) | (-1.4, -1.5) – (1.4, 1.5) |
 | `diode2` | series | a (-2, 0), mid (0, 2), k (2, 0) | (-1.4, -1.5) – (1.4, 1.5) |
@@ -160,30 +162,18 @@ The editor (`ui/src/engine/topology.ts`, `ui/src/editor/flatten.ts`) and the Rus
 | `led_bar` | 4 | a1 (-2, -3), k1 (2, -3), a2 (-2, -1), k2 (2, -1), a3 (-2, 1), k3 (2, 1), a4 (-2, 3), k4 (2, 3) | (-1.1, -3.7) – (1.1, 3.7) |
 | `phototr` | 2pin | collector (1, -2), emitter (1, 2) | (-1.3, -1.4) – (1.6, 1.4) |
 | `phototr` | 3pin | collector (1, -2), emitter (1, 2), base (-2, 0) | (-1.3, -1.4) – (1.6, 1.4) |
-| `gate` | and2, or2, xor2 | in1 (-3, -1), in2 (-3, 1), out (3, 0) | (-1.8, -1.8) – (1.5, 1.8) |
-| `gate` | and2_p, or2_p, xor2_p | in1 (-3, -1), in2 (-3, 1), out (3, 0), VCC (-1, -3), GND (-1, 3) | (-1.8, -1.8) – (1.5, 1.8) |
-| `gate` | and3, or3 | in1 (-3, -2), in2 (-3, 0), in3 (-3, 2), out (3, 0) | (-1.8, -2.8) – (1.5, 2.8) |
-| `gate` | and3_p, or3_p | in1 (-3, -2), in2 (-3, 0), in3 (-3, 2), out (3, 0), VCC (-1, -4), GND (-1, 4) | (-1.8, -2.8) – (1.5, 2.8) |
-| `gate` | and4, or4 | in1 (-3, -3), in2 (-3, -1), in3 (-3, 1), in4 (-3, 3), out (3, 0) | (-1.8, -3.8) – (1.5, 3.8) |
-| `gate` | and4_p, or4_p | in1 (-3, -3), in2 (-3, -1), in3 (-3, 1), in4 (-3, 3), out (3, 0), VCC (-1, -5), GND (-1, 5) | (-1.8, -3.8) – (1.5, 3.8) |
-| `gate` | and8, or8 | in1 (-3, -7), in2 (-3, -5), in3 (-3, -3), in4 (-3, -1), in5 (-3, 1), in6 (-3, 3), in7 (-3, 5), in8 (-3, 7), out (3, 0) | (-1.8, -7.8) – (1.5, 7.8) |
-| `gate` | and8_p, or8_p | in1 (-3, -7), in2 (-3, -5), in3 (-3, -3), in4 (-3, -1), in5 (-3, 1), in6 (-3, 3), in7 (-3, 5), in8 (-3, 7), out (3, 0), VCC (-1, -9), GND (-1, 9) | (-1.8, -7.8) – (1.5, 7.8) |
-| `gate` | nand2, nor2, xnor2 | in1 (-3, -1), in2 (-3, 1), out (3, 0) | (-1.8, -1.8) – (1.8, 1.8) |
-| `gate` | nand2_p, nor2_p, xnor2_p | in1 (-3, -1), in2 (-3, 1), out (3, 0), VCC (-1, -3), GND (-1, 3) | (-1.8, -1.8) – (1.8, 1.8) |
-| `gate` | nand3, nor3 | in1 (-3, -2), in2 (-3, 0), in3 (-3, 2), out (3, 0) | (-1.8, -2.8) – (1.8, 2.8) |
-| `gate` | nand3_p, nor3_p | in1 (-3, -2), in2 (-3, 0), in3 (-3, 2), out (3, 0), VCC (-1, -4), GND (-1, 4) | (-1.8, -2.8) – (1.8, 2.8) |
-| `gate` | nand4, nor4 | in1 (-3, -3), in2 (-3, -1), in3 (-3, 1), in4 (-3, 3), out (3, 0) | (-1.8, -3.8) – (1.8, 3.8) |
-| `gate` | nand4_p, nor4_p | in1 (-3, -3), in2 (-3, -1), in3 (-3, 1), in4 (-3, 3), out (3, 0), VCC (-1, -5), GND (-1, 5) | (-1.8, -3.8) – (1.8, 3.8) |
-| `gate` | nand8, nor8 | in1 (-3, -7), in2 (-3, -5), in3 (-3, -3), in4 (-3, -1), in5 (-3, 1), in6 (-3, 3), in7 (-3, 5), in8 (-3, 7), out (3, 0) | (-1.8, -7.8) – (1.8, 7.8) |
-| `gate` | nand8_p, nor8_p | in1 (-3, -7), in2 (-3, -5), in3 (-3, -3), in4 (-3, -1), in5 (-3, 1), in6 (-3, 3), in7 (-3, 5), in8 (-3, 7), out (3, 0), VCC (-1, -9), GND (-1, 9) | (-1.8, -7.8) – (1.8, 7.8) |
-| `gate` | buf, buf_st | in (-3, 0), out (3, 0) | (-1.8, -1.2) – (1.5, 1.2) |
-| `gate` | buf_p, buf_st_p | in (-3, 0), out (3, 0), VCC (-1, -3), GND (-1, 3) | (-1.8, -1.2) – (1.5, 1.2) |
-| `gate` | inv, inv_st | in (-3, 0), out (3, 0) | (-1.8, -1.2) – (1.8, 1.2) |
-| `gate` | inv_p, inv_st_p | in (-3, 0), out (3, 0), VCC (-1, -3), GND (-1, 3) | (-1.8, -1.2) – (1.8, 1.2) |
-| `gate` | tri_buf | in (-3, 0), oe (0, -2), out (3, 0) | (-1.8, -1.2) – (1.5, 1.2) |
-| `gate` | tri_buf_p | in (-3, 0), oe (0, -2), out (3, 0), VCC (-1, -3), GND (-1, 3) | (-1.8, -1.2) – (1.5, 1.2) |
-| `gate` | tri_inv | in (-3, 0), oe (0, -2), out (3, 0) | (-1.8, -1.2) – (1.8, 1.2) |
-| `gate` | tri_inv_p | in (-3, 0), oe (0, -2), out (3, 0), VCC (-1, -3), GND (-1, 3) | (-1.8, -1.2) – (1.8, 1.2) |
+| `gate` | and2, nand2, or2, nor2, xor2, xnor2 | in1 (-3, -1), in2 (-3, 1), out (3, 0) | (-1.8, -1.8) – (1.85, 1.8) |
+| `gate` | and2_p, nand2_p, or2_p, nor2_p, xor2_p, xnor2_p | in1 (-3, -1), in2 (-3, 1), out (3, 0), VCC (-1, -3), GND (-1, 3) | (-1.8, -1.8) – (1.85, 1.8) |
+| `gate` | and3, nand3, or3, nor3 | in1 (-3, -2), in2 (-3, 0), in3 (-3, 2), out (3, 0) | (-1.8, -2.8) – (1.85, 2.8) |
+| `gate` | and3_p, nand3_p, or3_p, nor3_p | in1 (-3, -2), in2 (-3, 0), in3 (-3, 2), out (3, 0), VCC (-1, -4), GND (-1, 4) | (-1.8, -2.8) – (1.85, 2.8) |
+| `gate` | and4, nand4, or4, nor4 | in1 (-3, -3), in2 (-3, -1), in3 (-3, 1), in4 (-3, 3), out (3, 0) | (-1.8, -3.8) – (1.85, 3.8) |
+| `gate` | and4_p, nand4_p, or4_p, nor4_p | in1 (-3, -3), in2 (-3, -1), in3 (-3, 1), in4 (-3, 3), out (3, 0), VCC (-1, -5), GND (-1, 5) | (-1.8, -3.8) – (1.85, 3.8) |
+| `gate` | and8, nand8, or8, nor8 | in1 (-3, -7), in2 (-3, -5), in3 (-3, -3), in4 (-3, -1), in5 (-3, 1), in6 (-3, 3), in7 (-3, 5), in8 (-3, 7), out (3, 0) | (-1.8, -7.8) – (1.85, 7.8) |
+| `gate` | and8_p, nand8_p, or8_p, nor8_p | in1 (-3, -7), in2 (-3, -5), in3 (-3, -3), in4 (-3, -1), in5 (-3, 1), in6 (-3, 3), in7 (-3, 5), in8 (-3, 7), out (3, 0), VCC (-1, -9), GND (-1, 9) | (-1.8, -7.8) – (1.85, 7.8) |
+| `gate` | buf, inv, buf_st, inv_st | in (-3, 0), out (3, 0) | (-1.8, -1.2) – (1.85, 1.2) |
+| `gate` | buf_p, inv_p, buf_st_p, inv_st_p | in (-3, 0), out (3, 0), VCC (-1, -3), GND (-1, 3) | (-1.8, -1.2) – (1.85, 1.2) |
+| `gate` | tri_buf, tri_inv | in (-3, 0), oe (0, -2), out (3, 0) | (-1.8, -1.2) – (1.85, 1.2) |
+| `gate` | tri_buf_p, tri_inv_p | in (-3, 0), oe (0, -2), out (3, 0), VCC (-1, -3), GND (-1, 3) | (-1.8, -1.2) – (1.85, 1.2) |
 | `tp` | pad, loop | tp (0, 0) | (-0.5, -1.3) – (0.5, -0.2) |
 | `mhole` | pad | mh (0, 0) | (-0.7, -1.7) – (0.7, -0.2) |
 | `mhole` | np | anchor (0, 0) | (-0.7, -0.7) – (0.7, 0.7) |

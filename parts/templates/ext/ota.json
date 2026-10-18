@@ -1,0 +1,84 @@
+{
+  "template": 1,
+  "name": "ota",
+  "kind": "analog.ota",
+  "label": "Analog · OTA",
+  "device": "ota",
+  "variants": [],
+  "groups": [
+    "Electrical",
+    "Package"
+  ],
+  "pins": [
+    "in+",
+    "in−",
+    "iabc",
+    "out",
+    "v+",
+    "v−"
+  ],
+  "pins_by_variant": {
+    "*": [
+      "in+",
+      "in−",
+      "iabc",
+      "out",
+      "v+",
+      "v−"
+    ]
+  },
+  "fields": [
+    {
+      "key": "gm_per_iabc",
+      "label": "Transconductance per I_ABC",
+      "symbol": "g_m/I_ABC",
+      "unit": "1/V",
+      "columns": [
+        "typ"
+      ],
+      "required": false,
+      "group": "Electrical",
+      "range": [
+        1,
+        50
+      ],
+      "datasheet_hint": "\"Forward transconductance\" vs I_ABC graph (≈ 19.2 /V at 25 °C).",
+      "tier": "B"
+    },
+    {
+      "key": "iabc_max",
+      "label": "Max amplifier bias current",
+      "symbol": "I_ABC",
+      "unit": "A",
+      "columns": [
+        "max"
+      ],
+      "required": false,
+      "group": "Electrical",
+      "range": [
+        1e-06,
+        0.01
+      ],
+      "datasheet_hint": "Absolute maximum, \"Amplifier bias current\" (informational).",
+      "tier": "A"
+    },
+    {
+      "key": "pin_count",
+      "label": "Pin count",
+      "symbol": "N_pins",
+      "unit": "",
+      "columns": [
+        "typ"
+      ],
+      "required": false,
+      "group": "Package",
+      "range": [
+        1,
+        2000
+      ],
+      "datasheet_hint": "Package / Pin Configuration drawing on page 1 or 2; count every terminal including the exposed pad.",
+      "tier": "A"
+    }
+  ],
+  "curves": []
+}

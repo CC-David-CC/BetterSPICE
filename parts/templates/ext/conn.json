@@ -1,0 +1,200 @@
+{
+  "template": 1,
+  "name": "conn",
+  "kind": "connectors.conn",
+  "label": "Connectors · Connector",
+  "device": "conn",
+  "variants": [
+    "1xN",
+    "2xN",
+    "usb_c",
+    "usb_micro",
+    "usb_a",
+    "barrel",
+    "trs",
+    "trs_sw",
+    "rj45",
+    "sma",
+    "microsd",
+    "bat_holder",
+    "banana"
+  ],
+  "groups": [
+    "Package",
+    "Electrical"
+  ],
+  "pins": [
+    "1",
+    "2",
+    "3",
+    "4"
+  ],
+  "pins_by_variant": {
+    "1xN": [
+      "1",
+      "2",
+      "3",
+      "4"
+    ],
+    "2xN": [
+      "1",
+      "2",
+      "3",
+      "4",
+      "5",
+      "6",
+      "7",
+      "8"
+    ],
+    "usb_c": [
+      "VBUS",
+      "GND",
+      "CC1",
+      "CC2",
+      "D+",
+      "D-",
+      "SBU1",
+      "SBU2",
+      "SHIELD"
+    ],
+    "usb_micro": [
+      "VBUS",
+      "D-",
+      "D+",
+      "ID",
+      "GND",
+      "SHIELD"
+    ],
+    "usb_a": [
+      "VBUS",
+      "D-",
+      "D+",
+      "GND",
+      "SHIELD"
+    ],
+    "barrel": [
+      "TIP",
+      "SLEEVE",
+      "SW"
+    ],
+    "trs": [
+      "T",
+      "R",
+      "S"
+    ],
+    "trs_sw": [
+      "T",
+      "R",
+      "S",
+      "TN",
+      "RN"
+    ],
+    "rj45": [
+      "1",
+      "2",
+      "3",
+      "4",
+      "5",
+      "6",
+      "7",
+      "8",
+      "SHIELD"
+    ],
+    "sma": [
+      "SIG",
+      "GND"
+    ],
+    "microsd": [
+      "DAT2",
+      "DAT3",
+      "CMD",
+      "VDD",
+      "CLK",
+      "VSS",
+      "DAT0",
+      "DAT1",
+      "CD",
+      "SHIELD"
+    ],
+    "bat_holder": [
+      "+",
+      "−"
+    ],
+    "banana": [
+      "P"
+    ]
+  },
+  "fields": [
+    {
+      "key": "n",
+      "label": "Number of positions",
+      "symbol": "N",
+      "unit": "",
+      "columns": [
+        "typ"
+      ],
+      "required": true,
+      "group": "Package",
+      "range": [
+        1,
+        200
+      ],
+      "datasheet_hint": "Part number / drawing, \"Number of positions / contacts\".",
+      "param": "n",
+      "tier": "B"
+    },
+    {
+      "key": "pitch",
+      "label": "Pitch",
+      "symbol": "p",
+      "unit": "m",
+      "columns": [
+        "typ"
+      ],
+      "required": false,
+      "group": "Package",
+      "range": [
+        0.0001,
+        0.02
+      ],
+      "datasheet_hint": "Drawing, \"Pitch\" (informational).",
+      "tier": "A"
+    },
+    {
+      "key": "i_rating",
+      "label": "Current rating per contact",
+      "symbol": "I",
+      "unit": "A",
+      "columns": [
+        "max"
+      ],
+      "required": false,
+      "group": "Electrical",
+      "range": [
+        0.01,
+        100
+      ],
+      "datasheet_hint": "Electrical, \"Current rating\" (informational).",
+      "tier": "A"
+    },
+    {
+      "key": "r_contact",
+      "label": "Contact resistance",
+      "symbol": "R_C",
+      "unit": "Ohm",
+      "columns": [
+        "max"
+      ],
+      "required": false,
+      "group": "Electrical",
+      "range": [
+        0,
+        1
+      ],
+      "datasheet_hint": "Electrical, \"Contact resistance\" (used only when mated with r_contact > 0).",
+      "param": "r_contact",
+      "tier": "A"
+    }
+  ],
+  "curves": []
+}

@@ -1,0 +1,137 @@
+{
+  "template": 1,
+  "name": "rfamp",
+  "kind": "rf.rfamp",
+  "label": "RF · RF amplifier",
+  "device": "rfamp",
+  "variants": [],
+  "groups": [
+    "Electrical",
+    "Noise and ripple",
+    "Package"
+  ],
+  "pins": [
+    "IN",
+    "OUT",
+    "VCC",
+    "GND"
+  ],
+  "pins_by_variant": {
+    "*": [
+      "IN",
+      "OUT",
+      "VCC",
+      "GND"
+    ]
+  },
+  "fields": [
+    {
+      "key": "gain_db",
+      "label": "Gain",
+      "symbol": "G",
+      "unit": "dB",
+      "columns": [
+        "typ"
+      ],
+      "required": true,
+      "group": "Electrical",
+      "range": [
+        -10,
+        60
+      ],
+      "datasheet_hint": "Electrical characteristics, \"Small-signal gain\" at your frequency.",
+      "param": "gain_db",
+      "tier": "B"
+    },
+    {
+      "key": "f3db",
+      "label": "Bandwidth",
+      "symbol": "f_3dB",
+      "unit": "Hz",
+      "columns": [
+        "typ"
+      ],
+      "required": false,
+      "group": "Electrical",
+      "range": [
+        100000.0,
+        100000000000.0
+      ],
+      "datasheet_hint": "\"Frequency range\" upper limit.",
+      "param": "f3db",
+      "tier": "B"
+    },
+    {
+      "key": "p1db",
+      "label": "Output P1dB",
+      "symbol": "P1dB",
+      "unit": "dBm",
+      "columns": [
+        "typ"
+      ],
+      "required": false,
+      "group": "Electrical",
+      "range": [
+        -20,
+        40
+      ],
+      "datasheet_hint": "\"Output power at 1 dB compression\".",
+      "param": "p1db",
+      "tier": "Q"
+    },
+    {
+      "key": "nf",
+      "label": "Noise figure",
+      "symbol": "NF",
+      "unit": "dB",
+      "columns": [
+        "typ"
+      ],
+      "required": false,
+      "group": "Noise and ripple",
+      "range": [
+        0,
+        20
+      ],
+      "datasheet_hint": "\"Noise figure\".",
+      "param": "nf_db",
+      "tier": "A"
+    },
+    {
+      "key": "icc",
+      "label": "Supply current",
+      "symbol": "I_CC",
+      "unit": "A",
+      "columns": [
+        "typ"
+      ],
+      "required": false,
+      "group": "Electrical",
+      "range": [
+        0.0001,
+        1
+      ],
+      "datasheet_hint": "\"Device current\".",
+      "param": "icc",
+      "tier": "Q"
+    },
+    {
+      "key": "pin_count",
+      "label": "Pin count",
+      "symbol": "N_pins",
+      "unit": "",
+      "columns": [
+        "typ"
+      ],
+      "required": false,
+      "group": "Package",
+      "range": [
+        1,
+        2000
+      ],
+      "datasheet_hint": "Package / Pin Configuration drawing on page 1 or 2; count every terminal including the exposed pad.",
+      "tier": "A"
+    }
+  ],
+  "curves": []
+}

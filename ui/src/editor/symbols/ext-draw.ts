@@ -85,7 +85,7 @@ function relayDef(latch: boolean): SymDef {
       }
       return out;
     },
-    bbox: s => { const xs = s.pins.map(p => p[0]); return [Math.min(...xs) - 14, -26, Math.max(...xs) + 10, 26]; },
+    bbox: s => { const xs = s.pins.map(p => p[0]); const dual = latch && /dual/.test(s.variant || ''); return [Math.min(...xs) - 14, -26, Math.max(...xs) + 18, dual ? 38 : 26]; },
     draw(pen, s) {
       const { nCoil, poles } = parts(s);
       const on = live(s, 'state') > 0.5;
@@ -125,7 +125,7 @@ const SW: SymDef = {
     if (v === 'tact4') return [L(0, s.pins[0], [-20, -20]), L(1, s.pins[1], [-20, 20]), L(2, s.pins[2], [20, -20]), L(3, s.pins[3], [20, 20])];
     return s.pins.map((p, k) => L(k, p, [p[0] < 0 ? -20 : 20, p[1]]));
   },
-  bbox: s => { const b = bboxOf(s.pins.map(p => [Math.sign(p[0]) * 20, p[1]] as Pt), 14); return [b[0] - 2, b[1] - 6, b[2] + 2, b[3]]; },
+  bbox: s => { const b = bboxOf(s.pins.map(p => [Math.sign(p[0]) * 20, p[1]] as Pt), 14); const plunger = /push|micro|tact/.test(s.variant || ''); return [b[0] - 2, Math.min(b[1] - 6, plunger ? -32 : 0), b[2] + 2, b[3]]; },
   draw(pen, s) {
     const v = s.variant || 'spst', st = Math.round(live(s, 'state'));
     const pressed = st > 0;
@@ -375,7 +375,7 @@ const NET_TIE: SymDef = {
 /* ------------------------------------------------------------ diodes, thyristors, GDT */
 const BRIDGE: SymDef = {
   leads: s => [L(0, s.pins[0], [-24, 0]), L(1, s.pins[1], [24, 0]), L(2, s.pins[2], [0, -24]), L(3, s.pins[3], [0, 24])],
-  bbox: () => [-26, -26, 26, 26],
+  bbox: () => [-28, -36, 28, 36],
   draw(pen) {
     diodeGlyph(pen, [-24, 0], [0, -24], 'body', 5); diodeGlyph(pen, [24, 0], [0, -24], 'body', 5);
     diodeGlyph(pen, [0, 24], [-24, 0], 'body', 5); diodeGlyph(pen, [0, 24], [24, 0], 'body', 5);
@@ -492,7 +492,7 @@ const GATE: SymDef = {
       return L(k, p, [x, p[1]]);
     });
   },
-  bbox: s => { const g = gateGeom(s); return [-34, -g.H - 2, g.neg ? 34 : 28, g.H + 2]; },
+  bbox: s => { const g = gateGeom(s); return [-34, -g.H - 2, 35, g.H + 2]; },
   draw(pen, s) {
     const g = gateGeom(s), H = g.H, st = 'body' as Style;
     if (/buf|inv/.test(g.fn)) {
@@ -541,16 +541,18 @@ const ANTENNA: SymDef = {
 };
 
 /* ------------------------------------------------------------ two-pin bodies */
-const rectBody = (mark: (pen: Pen, s: SymState) => void, body = 32, half = 10): SymDef => ({
+const rectBody = (mark: (pen: Pen, s: SymState) => void, body = 32, half = 10, box?: () => [number, number, number, number]): SymDef => ({
   body, half,
+  box,
   draw(pen, s) { pen.begin(); pen.rect(-14, -6, 28, 12); pen.stroke(grad(0, 1, -14, 0, 14, 0), 2); mark(pen, s); },
 });
 const thermo = (label: string) => rectBody(pen => {
   line(pen, 'body', 1.4, [-18, 10], [-10, 10], [12, -12]);
   pen.text(label, 18, -12, { size: 8, weight: 600, align: 'left' });
-}, 32, 14);
+}, 32, 14, () => [-20, -18, 30, 12]);
 const motorLike = (glyph: string, extra?: (pen: Pen, s: SymState) => void): SymDef => ({
   body: 36, half: 18,
+  box: () => [-27, -19, 19, 19],
   draw(pen, s) {
     pen.begin(); pen.circle(0, 0, 16); pen.stroke('body', 2.5);
     pen.upright(0, 0, () => pen.text(glyph, 0, 1, { size: 12, weight: 700, style: 'value' }));
@@ -590,6 +592,7 @@ const TWO: Record<string, SymDef> = {
   },
   photodiode: {
     body: 16, half: 22,
+    box: () => [-13, -28, 10, 10],
     draw(pen) {
       pen.begin(); pen.M(-8, -8); pen.L(8, 0); pen.L(-8, 8); pen.Z(); pen.stroke(grad(0, 1, -8, 0, 8, 0), 2);
       line(pen, 1, 2, [8, -8], [8, 8]);
@@ -636,6 +639,7 @@ const TWO: Record<string, SymDef> = {
   },
   speaker: {
     body: 24, half: 18,
+    box: () => [-17, -20, 17, 20],
     draw(pen) {
       pen.begin(); pen.rect(-6, -12, 12, 8); pen.stroke('body', 2);
       pen.begin(); pen.M(-6, -4); pen.L(-14, 8); pen.L(14, 8); pen.L(6, -4); pen.stroke('body', 2);
@@ -644,6 +648,7 @@ const TWO: Record<string, SymDef> = {
   },
   solar: {
     body: 16, half: 22,
+    box: () => [-15, -34, 10, 18],
     draw(pen) {
       line(pen, 0, 2.5, [-4, -12], [-4, 12]); line(pen, 1, 2.5, [4, -6], [4, 6]);
       pen.begin(); pen.rect(-8, -16, 16, 32); pen.stroke('body', 1);

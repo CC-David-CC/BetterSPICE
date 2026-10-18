@@ -1,0 +1,99 @@
+{
+  "template": 1,
+  "name": "tcouple",
+  "kind": "sensors.tcouple",
+  "label": "Sensors · Thermocouple",
+  "device": "tcouple",
+  "variants": [
+    "K",
+    "J",
+    "T",
+    "E",
+    "N"
+  ],
+  "groups": [
+    "Electrical",
+    "Thermal"
+  ],
+  "pins": [
+    "+",
+    "−"
+  ],
+  "pins_by_variant": {
+    "K": [
+      "+",
+      "−"
+    ],
+    "J": [
+      "+",
+      "−"
+    ],
+    "T": [
+      "+",
+      "−"
+    ],
+    "E": [
+      "+",
+      "−"
+    ],
+    "N": [
+      "+",
+      "−"
+    ]
+  },
+  "fields": [
+    {
+      "key": "type",
+      "label": "Thermocouple type",
+      "symbol": "type",
+      "unit": "",
+      "columns": [
+        "typ"
+      ],
+      "required": true,
+      "group": "Electrical",
+      "range": [
+        0,
+        10
+      ],
+      "datasheet_hint": "Type letter (K, J, T, E, N) → variant.",
+      "tier": "B"
+    },
+    {
+      "key": "r_loop",
+      "label": "Loop resistance",
+      "symbol": "R_loop",
+      "unit": "Ohm",
+      "columns": [
+        "typ"
+      ],
+      "required": false,
+      "group": "Electrical",
+      "range": [
+        0.1,
+        1000
+      ],
+      "datasheet_hint": "Wire table: Ω/m × length (both legs).",
+      "param": "r",
+      "tier": "A"
+    },
+    {
+      "key": "t_max",
+      "label": "Max temperature",
+      "symbol": "T_max",
+      "unit": "C",
+      "columns": [
+        "max"
+      ],
+      "required": false,
+      "group": "Thermal",
+      "range": [
+        0,
+        2000
+      ],
+      "datasheet_hint": "Specifications: \"Temperature range\" (informational).",
+      "tier": "A"
+    }
+  ],
+  "curves": []
+}

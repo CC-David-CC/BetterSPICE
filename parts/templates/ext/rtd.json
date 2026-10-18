@@ -1,0 +1,126 @@
+{
+  "template": 1,
+  "name": "rtd",
+  "kind": "sensors.rtd",
+  "label": "Sensors · RTD (Pt100 / Pt1000)",
+  "device": "rtd",
+  "variants": [
+    "pt100",
+    "pt1000",
+    "ni1000"
+  ],
+  "groups": [
+    "Electrical",
+    "Thermal",
+    "Package"
+  ],
+  "pins": [
+    "a",
+    "b"
+  ],
+  "pins_by_variant": {
+    "pt100": [
+      "a",
+      "b"
+    ],
+    "pt1000": [
+      "a",
+      "b"
+    ],
+    "ni1000": [
+      "a",
+      "b"
+    ]
+  },
+  "fields": [
+    {
+      "key": "r0",
+      "label": "Resistance at 0 °C",
+      "symbol": "R0",
+      "unit": "Ohm",
+      "columns": [
+        "typ"
+      ],
+      "required": true,
+      "group": "Electrical",
+      "range": [
+        10,
+        10000
+      ],
+      "datasheet_hint": "Ordering table: Pt100 / Pt1000 (R0).",
+      "param": "r0",
+      "tier": "B"
+    },
+    {
+      "key": "tcr",
+      "label": "Temperature coefficient",
+      "symbol": "α",
+      "unit": "1/K",
+      "columns": [
+        "typ"
+      ],
+      "required": false,
+      "group": "Electrical",
+      "range": [
+        0.003,
+        0.007
+      ],
+      "datasheet_hint": "Specification: α = 0.00385 (IEC 60751) or 0.00392; converted to the CVD coefficients.",
+      "param": "cvd_a",
+      "tier": "Q"
+    },
+    {
+      "key": "class",
+      "label": "Tolerance class",
+      "symbol": "class",
+      "unit": "",
+      "columns": [
+        "typ"
+      ],
+      "required": false,
+      "group": "Electrical",
+      "range": [
+        0,
+        3
+      ],
+      "datasheet_hint": "Class B / A / AA (informational).",
+      "tier": "A"
+    },
+    {
+      "key": "dissipation",
+      "label": "Self-heating coefficient",
+      "symbol": "δ",
+      "unit": "W/K",
+      "columns": [
+        "typ"
+      ],
+      "required": false,
+      "group": "Thermal",
+      "range": [
+        0.0001,
+        1
+      ],
+      "datasheet_hint": "Row \"Self-heating\" (mK/mW → 1/value).",
+      "param": "dissipation",
+      "tier": "A"
+    },
+    {
+      "key": "pin_count",
+      "label": "Pin count",
+      "symbol": "N_pins",
+      "unit": "",
+      "columns": [
+        "typ"
+      ],
+      "required": false,
+      "group": "Package",
+      "range": [
+        1,
+        2000
+      ],
+      "datasheet_hint": "Package / Pin Configuration drawing on page 1 or 2; count every terminal including the exposed pad.",
+      "tier": "A"
+    }
+  ],
+  "curves": []
+}
