@@ -1,0 +1,29 @@
+{
+  "bsc": 1,
+  "name": "JFET source follower (high-impedance buffer)",
+  "category": "Transistor amplifiers",
+  "description": "The JFET gate draws practically nothing, so a source with 1 MΩ output impedance is buffered without loss. RS self-biases the JFET; the output follows the input with a gain of about 0.8 and a DC shift of about +1.4 V.",
+  "sim": {"dt":0.000001,"speed":0.002,"vRange":12,"simulate":{"stop":0.01,"maxStep":0.000001}},
+  "parts": [
+    {"id":"VDD","type":"vdc","pins":[[2,8],[2,12]],"p":{"v":12}},
+    {"id":"V1","type":"vsin","pins":[[6,12],[6,16]],"p":{"amp":1,"freq":1000}},
+    {"id":"RSRC","type":"res","pins":[[9,10],[13,10]],"p":{"r":1000000}},
+    {"id":"J1","type":"njf","pins":[[18,8],[15,10],[18,12]],"p":{"vto":-2,"beta":0.0015,"lambda":0.005}},
+    {"id":"RS","type":"res","pins":[[18,12],[18,18]],"p":{"r":2200}},
+    {"id":"RL","type":"res","pins":[[22,12],[22,18]],"p":{"r":100000}},
+    {"id":"GND1","type":"gnd","pins":[[9,18]]}
+  ],
+  "wires": [
+    [2,2,18,2], [2,18,6,18], [6,18,9,18], [9,18,18,18], [18,18,22,18], [2,2,2,8],
+    [2,12,2,18], [6,10,6,12], [6,16,6,18], [6,10,9,10], [13,10,15,10], [18,2,18,8],
+    [18,12,22,12]
+  ],
+  "labels": [
+    {"name":"VOUT","at":[22,12]}
+  ],
+  "probes": [
+    {"label":"V in","kind":"v","at":[6,10]},
+    {"label":"V gate","kind":"v","at":[15,10]},
+    {"label":"V out","kind":"v","at":[22,12]}
+  ]
+}

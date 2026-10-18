@@ -564,6 +564,138 @@ T["logic"] = dict(kind="logic.gate", label="Logic · Gate", device="nand", devic
     F("gates", "Gates per package", "n", "", "t", False, "P", [1, 16], "Title and pinout: \"quad 2-input\" = 4."),
 ] + thermal() + pkg())
 
+# ---------------------------------------------------------------- mixed-signal and controller ICs
+T["mcu"] = dict(kind="digital.mcu", label="Digital · Microcontroller (ctrl block)", device="ctrl", pins=["ain", "out", "gnd"], fields=[
+    F("vdd", "Supply / output high voltage", "V_DD", "V", "mtx", True, "E", [0.5, 20],
+      "Recommended Operating Conditions, row \"Supply Voltage\" (V_DD); outputs swing to this level (vhi in the ctrl block)."),
+    F("adc_bits", "ADC resolution", "N", "bit", "t", True, "E", [1, 32],
+      "ADC Characteristics table, row \"Resolution\" (bits); use the effective value if you will oversample."),
+    F("adc_rate", "Sample / control-loop rate", "f_S", "Hz", "x", True, "W", [1, 1e9],
+      "ADC Characteristics, row \"Sampling Rate\" or \"Conversion Time\" (f_S = 1 / t_CONV); the ctrl block runs step() at this rate."),
+    F("vref", "ADC reference voltage", "V_REF", "V", "mtx", True, "E", [0.1, 20],
+      "ADC Characteristics, row \"Reference Voltage\" (V_REF+, internal reference or V_DDA): full-scale input."),
+    F("adc_channels", "ADC input channels", "n_ch", "", "t", False, "E", [1, 64], "Pinout / ADC overview: number of analog input channels."),
+    F("adc_inl", "ADC integral non-linearity", "INL", "LSB", "tx", False, "E", [0, 100], "ADC Characteristics, row \"Integral Linearity Error\" (±LSB)."),
+    F("adc_rin", "ADC input impedance (sampling)", "R_AIN", "Ohm", "m", False, "E", [0, 1e12],
+      "ADC Characteristics, rows \"R_AIN\" / \"C_ADC\" (or the max source impedance table); the ctrl block models 1 MΩ."),
+    F("io_drive", "Output drive current", "I_OH / I_OL", "A", "x", False, "R", [0, 1], "I/O Port Characteristics, rows I_OH / I_OL at the V_OH / V_OL limits."),
+    F("io_rout", "Output resistance", "R_OUT", "Ohm", "t", False, "E", [0, 10000],
+      "Not listed directly: R_OUT ≈ (V_DD − V_OH) / I_OH from the I/O Port Characteristics table."),
+    F("pwm_bits", "PWM resolution", "N_PWM", "bit", "t", False, "W", [1, 32], "Timer / PWM chapter: counter width (16-bit timer) or the high-resolution PWM step."),
+    F("pwm_fmax", "Timer clock", "f_TIM", "Hz", "x", False, "W", [1e3, 1e10],
+      "Clock tree / Timer characteristics: timer input clock; PWM resolution = log2(f_TIM / f_PWM)."),
+    F("t_rise", "Output edge time", "t_r", "s", "tx", False, "W", [0, 1e-3], "I/O AC Characteristics, rows t_r / t_f at the selected speed setting and load."),
+] + thermal() + pkg())
+
+T["pwm-controller"] = dict(kind="controller.pwm", label="Controller · PWM (DC-DC / PFC)", device="pwmctl",
+                           variants=["vmode", "cmode", "hyst", "cot", "pfc_tm", "llc", "qr"],
+                           pins=["vin", "gnd", "fb", "comp", "cs", "gate", "ss", "en", "rt"], fields=[
+    F("vref", "Feedback reference voltage", "V_FB", "V", "mtx", True, "E", [0.1, 10],
+      "Electrical Characteristics, row \"Feedback Voltage\" / \"Reference Voltage\" / \"Error Amplifier Reference\" (the FB pin regulation point)."),
+    F("fsw", "Switching frequency", "f_SW", "Hz", "mtx", True, "W", [100, 1e8],
+      "Oscillator section: row \"Frequency\" at your RT / CT values, or the f_SW vs R_T graph."),
+    F("dmax", "Maximum duty cycle", "D_MAX", "", "mt", True, "W", [0, 1],
+      "Oscillator / PWM section, row \"Maximum Duty Cycle\" (store 0.95 for 95 %; 0.5 for single-output push-pull parts)."),
+    F("dmin", "Minimum duty cycle", "D_MIN", "", "x", False, "W", [0, 1], "PWM section, row \"Minimum Duty Cycle\" or minimum on-time × f_SW."),
+    F("ea_gain", "Error amplifier open-loop gain", "A_VOL", "dB", "mt", False, "E", [0, 160], "Error Amplifier section, row \"Open-Loop Voltage Gain\" (voltage-output error amps)."),
+    F("ea_gm", "Error amplifier transconductance", "g_m", "S", "mtx", False, "E", [0, 1], "Error Amplifier section, row \"Transconductance\" (gm-type error amps, µmho = µS)."),
+    F("ea_gbw", "Error amplifier bandwidth", "GBW", "Hz", "t", False, "E", [0, 1e9], "Error Amplifier section, row \"Unity Gain Bandwidth\"."),
+    F("cs_limit", "Current-sense limit threshold", "V_CS(max)", "V", "mtx", False, "E", [0, 10],
+      "Current Sense section, row \"Maximum Input Signal\" / \"Current Limit Threshold\" (V at the CS pin)."),
+    F("cs_gain", "Current-sense gain", "A_CS", "V/V", "t", False, "E", [0, 100], "Current Sense section, row \"Gain\" (e.g. 3 V/V on UC3843: COMP-to-CS ratio)."),
+    F("slope", "Slope compensation", "S_e", "V/s", "t", False, "S", [0, 1e9], "Current-mode parts: row \"Slope Compensation\" (mV/µs or µA through R_SLOPE); store V/s."),
+    F("ss_time", "Soft-start time", "t_SS", "s", "t", False, "W", [0, 10], "Soft-Start section: internal t_SS, or t_SS = C_SS · V / I_SS with the stated charge current."),
+    F("uvlo_on", "UVLO start threshold", "V_ON", "V", "mtx", False, "E", [0, 100], "Under-Voltage Lockout section, row \"Start Threshold\" (rising V_CC / V_IN)."),
+    F("uvlo_off", "UVLO stop threshold", "V_OFF", "V", "mtx", False, "E", [0, 100], "Under-Voltage Lockout section, row \"Minimum Operating Voltage\" (falling)."),
+    F("gate_source", "Gate drive source current", "I_SOURCE", "A", "t", False, "W", [0, 100], "Output section, row \"Peak Source Current\" (or output resistance R_OH: I ≈ V_CC / R_OH)."),
+    F("gate_sink", "Gate drive sink current", "I_SINK", "A", "t", False, "W", [0, 100], "Output section, row \"Peak Sink Current\"."),
+    F("deadtime", "Dead time", "t_D", "s", "t", False, "W", [0, 1e-3], "Synchronous / push-pull parts: row \"Dead Time\" or \"Shoot-Through Delay\"."),
+    F("blanking", "Leading-edge blanking", "t_LEB", "s", "t", False, "W", [0, 1e-5], "Current Sense section, row \"Leading Edge Blanking Time\"."),
+    F("ton", "On-time (COT parts)", "t_ON", "s", "t", False, "W", [0, 1e-3], "Constant-on-time parts: row \"On-Time\" at your R_ON / V_IN."),
+    F("vin", "Supply / input voltage range", "V_IN", "V", "mx", False, "E", [0, 1000], "Recommended Operating Conditions, row \"V_CC\" / \"V_IN\"."),
+    F("iq", "Operating supply current", "I_CC", "A", "tx", False, "E", [0, 1], "Supply section, row \"Operating Supply Current\" (not switching, or with the stated load)."),
+] + thermal() + pkg())
+
+T["gate-driver"] = dict(kind="driver.gate", label="Driver · Gate driver", device="gatedrv", variants=["low", "high_boot", "half_bridge", "isolated"],
+                        pins=["hin", "lin", "vdd", "gnd", "ho", "hs", "lo", "vb"], fields=[
+    F("vdd", "Supply voltage range", "V_DD", "V", "mx", True, "E", [0, 100], "Recommended Operating Conditions, row \"V_DD\" / \"V_CC\" (low-side supply)."),
+    F("vdd_uvlo", "Supply UVLO threshold (rising)", "V_DD(on)", "V", "mtx", False, "E", [0, 50], "Electrical Characteristics, row \"V_DD Under-Voltage Lockout, rising\"."),
+    F("src_a", "Peak source current", "I_OH", "A", "mt", True, "W", [0, 100], "Electrical Characteristics, row \"Peak Output Current, Source\" (or 'Output High Short-Circuit Pulsed Current')."),
+    F("snk_a", "Peak sink current", "I_OL", "A", "mt", True, "W", [0, 100], "Electrical Characteristics, row \"Peak Output Current, Sink\"."),
+    F("tpd", "Propagation delay", "t_PD", "s", "tx", True, "W", [0, 1e-4], "Switching Characteristics, rows t_ON / t_OFF (input to output); use the larger."),
+    F("t_rise", "Output rise time", "t_r", "s", "tx", False, "W", [0, 1e-5], "Switching Characteristics, row \"Rise Time\" at C_L = 1 nF."),
+    F("t_fall", "Output fall time", "t_f", "s", "tx", False, "W", [0, 1e-5], "Switching Characteristics, row \"Fall Time\" at C_L = 1 nF."),
+    F("deadtime", "Built-in dead time", "t_DT", "s", "mtx", False, "W", [0, 1e-4], "Half-bridge drivers: row \"Dead Time\"; 0 for drivers that pass HIN / LIN straight through."),
+    F("delay_match", "Delay matching", "t_MT", "s", "x", False, "W", [0, 1e-5], "Switching Characteristics, row \"Delay Matching\" (high vs low side)."),
+    F("vb_max", "Bootstrap / high-side offset voltage", "V_HB / V_S", "V", "x", False, "R", [0, 2000], "Absolute Maximum Ratings, row \"High-Side Floating Offset Voltage\" (V_S) or \"V_HB\"."),
+    F("iq", "Quiescent supply current", "I_QDD", "A", "tx", False, "E", [0, 0.1], "Electrical Characteristics, row \"Quiescent V_DD Supply Current\"."),
+] + thermal() + pkg())
+
+T["led-driver"] = dict(kind="controller.led", label="Controller · LED driver", device="ledctl", variants=["buck_cc", "boost_cc"],
+                       pins=["vin", "gnd", "cs", "gate", "dim"], fields=[
+    F("vcs", "Current-sense regulation voltage", "V_CS", "V", "mtx", True, "E", [0, 5],
+      "Electrical Characteristics, row \"Current Sense Threshold\" / \"V_CS\": I_LED = V_CS / R_SENSE (average or peak, say which in the note)."),
+    F("fsw", "Switching frequency", "f_SW", "Hz", "mtx", True, "W", [100, 1e8], "Oscillator section, row \"Switching Frequency\" (or the hysteretic frequency formula)."),
+    F("vin", "Input voltage range", "V_IN", "V", "mx", False, "E", [0, 1000], "Recommended Operating Conditions, row \"Input Voltage\"."),
+    F("dim_fmax", "Maximum PWM dimming frequency", "f_DIM", "Hz", "x", False, "W", [0, 1e7], "Dimming section, row \"PWM Dimming Frequency\" or minimum DIM pulse width."),
+    F("dim_threshold", "DIM pin threshold", "V_DIM", "V", "t", False, "E", [0, 20], "Dimming section, row \"DIM High / Low Threshold\"."),
+    F("iq", "Operating supply current", "I_Q", "A", "tx", False, "E", [0, 0.1], "Electrical Characteristics, row \"Quiescent Current\"."),
+    F("gate_source", "Gate drive source current", "I_SOURCE", "A", "t", False, "W", [0, 10], "Gate Driver section, row \"Source Current\"."),
+    F("gate_sink", "Gate drive sink current", "I_SINK", "A", "t", False, "W", [0, 10], "Gate Driver section, row \"Sink Current\"."),
+] + thermal() + pkg())
+
+T["charger"] = dict(kind="controller.charger", label="Controller · Battery charger", device="chgctl", variants=["cccv", "float"],
+                    pins=["vin", "bat", "gnd", "cs", "gate"], fields=[
+    F("vfloat", "Float / regulation voltage", "V_FLOAT", "V", "mtx", True, "E", [0.5, 100],
+      "Electrical Characteristics, row \"Regulated Output (Float) Voltage\" / \"V_BAT(REG)\" for your cell count option."),
+    F("ichg", "Fast-charge current (as programmed)", "I_CHG", "A", "mtx", True, "E", [0, 100],
+      "Programming section: I_CHG formula with your R_PROG / R_SENSE (e.g. I = V_CS / R_SENSE or 1000 V / R_PROG)."),
+    F("iterm", "Termination current", "I_TERM", "A", "mtx", False, "E", [0, 10], "Electrical Characteristics, row \"Termination Current Threshold\" (often C/10 of I_CHG)."),
+    F("precharge", "Pre-charge current", "I_PRE", "A", "mtx", False, "E", [0, 10], "Electrical Characteristics, row \"Pre-charge / Trickle Current\"."),
+    F("vprecharge", "Pre-charge threshold", "V_PRE", "V", "mtx", False, "E", [0, 100], "Electrical Characteristics, row \"Pre-charge Threshold Voltage\"."),
+    F("vin", "Input voltage range", "V_IN", "V", "mx", False, "E", [0, 100], "Recommended Operating Conditions, row \"Input Voltage\"."),
+    F("vcs", "Current-sense threshold", "V_CS", "V", "mtx", False, "E", [0, 2], "Electrical Characteristics, row \"Current Sense Voltage\" (switching chargers with an external shunt)."),
+    F("fsw", "Switching frequency", "f_SW", "Hz", "t", False, "W", [0, 1e8], "Switching chargers: row \"Oscillator Frequency\"; empty for linear chargers."),
+    F("t_safety", "Safety timer", "t_TIMER", "s", "t", False, "W", [0, 1e6], "Timer section, row \"Charge Safety Timer\"."),
+] + thermal() + pkg())
+
+T["adc"] = dict(kind="converter.adc", label="Converter · ADC", device="adc", pins=["ain", "clk", "d", "gnd"], fields=[
+    F("bits", "Resolution", "N", "bit", "t", True, "E", [1, 32], "Electrical Characteristics, row \"Resolution\" (bits, no missing codes)."),
+    F("fs", "Sample rate", "f_S", "Hz", "x", True, "W", [1, 1e11], "Electrical Characteristics, row \"Throughput Rate\" / \"Sample Rate\" (max)."),
+    F("vref", "Reference / full-scale voltage", "V_REF", "V", "mtx", True, "E", [0.1, 20], "Electrical Characteristics, row \"Reference Input Voltage\" or \"Full-Scale Input Range\"."),
+    F("arch_sd", "Sigma-delta architecture (1 = yes)", "ΣΔ", "", "t", False, "E", [0, 1], "Title / functional description: SAR, pipeline (0) or sigma-delta (1)."),
+    F("inl", "Integral non-linearity", "INL", "LSB", "tx", False, "E", [0, 1000], "Electrical Characteristics, row \"Integral Nonlinearity\"."),
+    F("dnl", "Differential non-linearity", "DNL", "LSB", "tx", False, "E", [0, 100], "Electrical Characteristics, row \"Differential Nonlinearity\"."),
+    F("snr", "Signal-to-noise ratio", "SNR", "dB", "mt", False, "N", [0, 200], "AC Characteristics, row \"SNR\" at the stated input frequency."),
+    F("enob", "Effective number of bits", "ENOB", "bit", "mt", False, "N", [0, 32], "AC Characteristics, row \"ENOB\" (or (SINAD − 1.76) / 6.02)."),
+    F("latency", "Conversion latency", "t_LAT", "s", "t", False, "W", [0, 1], "Timing: conversion time (SAR) or digital filter latency (sigma-delta)."),
+    F("iq", "Supply current", "I_DD", "A", "tx", False, "E", [0, 1], "Electrical Characteristics, row \"Supply Current\" at full rate."),
+] + thermal() + pkg())
+
+T["dac"] = dict(kind="converter.dac", label="Converter · DAC", device="dac", pins=["d", "out", "gnd"], fields=[
+    F("bits", "Resolution", "N", "bit", "t", True, "E", [1, 32], "Electrical Characteristics, row \"Resolution\"."),
+    F("vref", "Reference / full-scale voltage", "V_REF", "V", "mtx", True, "E", [0.1, 50], "Electrical Characteristics, row \"Reference Voltage\" or \"Full-Scale Output\"."),
+    F("tsettle", "Settling time", "t_S", "s", "tx", True, "W", [0, 1], "AC Characteristics, row \"Settling Time\" (to ±0.5 LSB, full-scale step)."),
+    F("inl", "Integral non-linearity", "INL", "LSB", "tx", False, "E", [0, 1000], "Electrical Characteristics, row \"Relative Accuracy\" / \"INL\"."),
+    F("dnl", "Differential non-linearity", "DNL", "LSB", "tx", False, "E", [0, 100], "Electrical Characteristics, row \"DNL\" (guaranteed monotonic if < 1 LSB)."),
+    F("glitch", "Glitch impulse", "Q_G", "Vs", "t", False, "N", [0, 1e-6], "AC Characteristics, row \"Digital-to-Analog Glitch Impulse\" (nV·s)."),
+    F("rout", "Output resistance", "R_OUT", "Ohm", "t", False, "E", [0, 1e6], "Electrical Characteristics, row \"Output Impedance\" (buffered DACs: DC output resistance)."),
+    F("slew", "Output slew rate", "SR", "V/s", "t", False, "W", [0, 1e10], "AC Characteristics, row \"Slew Rate\" (V/µs → V/s)."),
+] + thermal() + pkg())
+
+T["pll"] = dict(kind="timing.pll", label="Timing · PLL / VCO", device="vco", devices=["vco", "pfd", "divider"], pins=["ref", "fb", "out", "gnd"], fields=[
+    F("f0", "VCO centre frequency", "f_0", "Hz", "mtx", True, "E", [1, 1e12], "VCO section, row \"Center Frequency\" or the f vs V_TUNE graph at mid-scale."),
+    F("kvco", "VCO gain", "K_VCO", "Hz/V", "mtx", True, "E", [0, 1e12], "VCO section, row \"Tuning Sensitivity\" / \"K_VCO\" (MHz/V → Hz/V), or the slope of f vs V_TUNE."),
+    F("fvco_min", "VCO minimum frequency", "f_MIN", "Hz", "m", False, "E", [0, 1e12], "VCO section, row \"Frequency Range\" (low end)."),
+    F("fvco_max", "VCO maximum frequency", "f_MAX", "Hz", "x", False, "E", [0, 1e12], "VCO section, row \"Frequency Range\" (high end)."),
+    F("fref_max", "Maximum reference frequency", "f_REF", "Hz", "x", False, "W", [0, 1e11], "Phase Detector section, row \"PFD Frequency\" (max)."),
+    F("icp", "Charge-pump current", "I_CP", "A", "mtx", False, "E", [0, 1], "Charge Pump section, row \"Charge Pump Current\" (sink / source, per setting)."),
+    F("n_max", "Feedback divider range (max N)", "N", "", "x", False, "E", [1, 1e9], "Divider section, row \"N Counter Range\"."),
+    F("lock_time", "Lock time", "t_LOCK", "s", "t", False, "W", [0, 10], "Typical Characteristics or loop-filter application section, \"Lock Time\" with the stated loop bandwidth."),
+    F("phase_noise", "Phase noise at 10 kHz offset", "L(10k)", "dBc/Hz", "t", False, "N", [-250, 0], "Phase Noise graph or table: value at 10 kHz offset for the stated carrier."),
+    F("vhi", "Output high level", "V_OH", "V", "t", False, "E", [0, 20], "Output section, row \"Output High Voltage\" (CMOS outputs: V_DD)."),
+] + thermal() + pkg())
+
 
 def dumps(obj):
     """indent=2 JSON with arrays of scalars kept on one line."""

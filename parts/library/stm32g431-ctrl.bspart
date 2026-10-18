@@ -1,0 +1,59 @@
+{
+  "bspart": "1.0",
+  "kind": "digital.mcu",
+  "identity": {
+    "mpn": "STM32G431KB",
+    "manufacturer": "STMicroelectronics",
+    "family": "STM32G4",
+    "description": "Cortex-M4 MCU with 12-bit 4 Msps ADC and 184 ps high-resolution timer, as a ctrl block"
+  },
+  "package": {
+    "name": "LQFP-32",
+    "mounting": "smd",
+    "pins": [
+      {
+        "number": "1",
+        "name": "PA0 (ADC1_IN1)",
+        "function": "ain"
+      },
+      {
+        "number": "2",
+        "name": "PA8 (TIM1_CH1)",
+        "function": "out"
+      },
+      {
+        "number": "3",
+        "name": "VSS",
+        "function": "gnd"
+      }
+    ],
+    "fields": {
+      "pin_count": { "typ": 32, "unit": "" }
+    }
+  },
+  "electrical": {
+    "vdd": { "min": 1.71, "typ": 3.3, "max": 3.6, "unit": "V" },
+    "adc_bits": { "typ": 12, "unit": "bit" },
+    "adc_rate": { "max": 4000000.0, "unit": "Hz", "note": "ADC max; the ctrl block step rate is your control-loop rate" },
+    "vref": { "typ": 3.3, "unit": "V" },
+    "adc_channels": { "typ": 16, "unit": "", "unverified": true },
+    "adc_inl": { "typ": 1.5, "unit": "LSB", "unverified": true },
+    "io_drive": { "max": 0.02, "unit": "A" },
+    "io_rout": { "typ": 40, "unit": "Ohm", "unverified": true },
+    "pwm_bits": { "typ": 16, "unit": "bit" },
+    "pwm_fmax": { "max": 170000000.0, "unit": "Hz" },
+    "t_rise": { "typ": 5e-09, "unit": "s", "unverified": true }
+  },
+  "thermal": {
+    "tj_max": { "max": 130, "unit": "C", "unverified": true }
+  },
+  "provenance": {
+    "author": "BetterSPICE AG5 (from published datasheet values)",
+    "created": "2026-10-18T06:00:00Z",
+    "tool": "parts/library/_src/build_library.py",
+    "datasheet": {
+      "url": "https://www.st.com/resource/en/datasheet/stm32g431kb.pdf"
+    },
+    "notes": "Only three of the 32 pins are mapped (one ADC input, one PWM output, ground) for the ctrl block."
+  }
+}

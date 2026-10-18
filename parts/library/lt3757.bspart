@@ -1,0 +1,100 @@
+{
+  "bspart": "1.0",
+  "kind": "controller.pwm",
+  "identity": {
+    "mpn": "LT3757",
+    "manufacturer": "Analog Devices (Linear Technology)",
+    "family": "LT3757",
+    "variant": "cmode",
+    "description": "Boost / flyback / SEPIC / inverting current-mode controller, 2.9 V to 40 V input"
+  },
+  "package": {
+    "name": "MSOP-10E",
+    "mounting": "smd",
+    "pins": [
+      {
+        "number": "1",
+        "name": "VC",
+        "function": "comp"
+      },
+      {
+        "number": "2",
+        "name": "FBX",
+        "function": "fb"
+      },
+      {
+        "number": "3",
+        "name": "SS",
+        "function": "ss"
+      },
+      {
+        "number": "4",
+        "name": "RT",
+        "function": "rt"
+      },
+      {
+        "number": "5",
+        "name": "SYNC",
+        "function": "other"
+      },
+      {
+        "number": "6",
+        "name": "SENSE",
+        "function": "cs"
+      },
+      {
+        "number": "7",
+        "name": "GATE",
+        "function": "gate"
+      },
+      {
+        "number": "8",
+        "name": "INTVCC",
+        "function": "other"
+      },
+      {
+        "number": "9",
+        "name": "VIN",
+        "function": "vin"
+      },
+      {
+        "number": "10",
+        "name": "SHDN/UVLO",
+        "function": "en"
+      },
+      {
+        "number": "11",
+        "name": "GND (EP)",
+        "function": "gnd"
+      }
+    ],
+    "fields": {
+      "pin_count": { "typ": 11, "unit": "" }
+    }
+  },
+  "electrical": {
+    "vref": { "min": 1.569, "typ": 1.6, "max": 1.631, "unit": "V", "note": "FBX regulates at +1.6 V (boost) or −0.8 V (inverting)" },
+    "fsw": { "min": 100000.0, "max": 1000000.0, "unit": "Hz" },
+    "dmax": { "typ": 0.94, "unit": "", "unverified": true },
+    "ea_gm": { "typ": 0.00023, "unit": "S", "unverified": true },
+    "cs_limit": { "min": 0.1, "typ": 0.11, "max": 0.12, "unit": "V" },
+    "ss_time": { "typ": 0.005, "unit": "s", "unverified": true },
+    "uvlo_on": { "typ": 1.22, "unit": "V", "unverified": true, "note": "SHDN/UVLO pin threshold" },
+    "gate_source": { "typ": 1.0, "unit": "A", "unverified": true },
+    "gate_sink": { "typ": 1.0, "unit": "A", "unverified": true },
+    "vin": { "min": 2.9, "max": 40, "unit": "V" },
+    "iq": { "typ": 0.0018, "unit": "A", "unverified": true }
+  },
+  "thermal": {
+    "theta_ja": { "typ": 40, "unit": "C/W", "unverified": true },
+    "tj_max": { "max": 125, "unit": "C" }
+  },
+  "provenance": {
+    "author": "BetterSPICE AG5 (from published datasheet values)",
+    "created": "2026-10-18T06:00:00Z",
+    "tool": "parts/library/_src/build_library.py",
+    "datasheet": {
+      "url": "https://www.analog.com/media/en/technical-documentation/data-sheets/3757fe.pdf"
+    }
+  }
+}

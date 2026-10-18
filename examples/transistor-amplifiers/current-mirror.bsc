@@ -1,0 +1,26 @@
+{
+  "bsc": 1,
+  "name": "BJT current mirror",
+  "category": "Transistor amplifiers",
+  "description": "Q1 is diode-connected: R1 sets about 1.1 mA through it, and Q2, with the same V_BE, copies that current into its collector. Sweep the load voltage V2 from 1 V to 11 V: I out stays near 1.1 mA (rising slightly with the Early effect) until Q2 saturates.",
+  "sim": {"dt":0.000001,"speed":0.2,"vRange":12,"simulate":{"stop":1,"maxStep":0.000001}},
+  "parts": [
+    {"id":"VCC","type":"vdc","pins":[[2,7],[2,11]],"p":{"v":12}},
+    {"id":"R1","type":"res","pins":[[8,2],[8,6]],"p":{"r":10000}},
+    {"id":"Q1","type":"npn","pins":[[8,8],[11,10],[8,12]],"p":{"is":6.734e-15,"bf":200,"br":0.7371,"vaf":74,"cje":4.5e-12,"cjc":3.6e-12}},
+    {"id":"Q2","type":"npn","pins":[[16,8],[13,10],[16,12]],"p":{"is":6.734e-15,"bf":200,"br":0.7371,"vaf":74,"cje":4.5e-12,"cjc":3.6e-12}},
+    {"id":"RL","type":"res","pins":[[20,6],[24,6]],"p":{"r":100}},
+    {"id":"V2","type":"vpwl","pins":[[24,6],[24,16]],"p":{"points":[[0,1],[1,11]]}},
+    {"id":"GND1","type":"gnd","pins":[[13,16]]}
+  ],
+  "wires": [
+    [2,2,8,2], [2,2,2,7], [2,11,2,16], [8,6,8,8], [8,6,12,6], [12,6,12,10],
+    [11,10,12,10], [12,10,13,10], [8,12,8,16], [16,12,16,16], [16,6,16,8], [16,6,20,6],
+    [2,16,8,16], [8,16,13,16], [13,16,16,16], [16,16,24,16]
+  ],
+  "probes": [
+    {"label":"V out","kind":"v","at":[16,8]},
+    {"label":"I ref","kind":"i","part":"R1"},
+    {"label":"I out","kind":"i","part":"RL"}
+  ]
+}

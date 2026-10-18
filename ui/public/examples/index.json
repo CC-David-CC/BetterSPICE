@@ -406,6 +406,69 @@
     "file": "oscillators/ring-oscillator.bsc"
   },
   {
+    "category": "Transistor amplifiers",
+    "slug": "common-emitter",
+    "name": "Common-emitter amplifier (2N3904)",
+    "description": "R1/R2 bias the base at 2.1 V, RE sets about 1.4 mA, and CE bypasses RE for AC, so the gain is about −RC‖RL / r_e ≈ −150. A 10 mV input comes out inverted at about 1.5 V; remove CE and the gain drops to RC/RE ≈ 4.7.",
+    "file": "transistor-amplifiers/common-emitter.bsc"
+  },
+  {
+    "category": "Transistor amplifiers",
+    "slug": "emitter-follower",
+    "name": "Emitter follower (common collector)",
+    "description": "The emitter follows the base one V_BE lower with a gain just under 1, but the source now only supplies the base current: the 1 kΩ load is driven from a 47 kΩ-impedance source with almost no loss.",
+    "file": "transistor-amplifiers/emitter-follower.bsc"
+  },
+  {
+    "category": "Transistor amplifiers",
+    "slug": "differential-pair",
+    "name": "Long-tailed differential pair",
+    "description": "Q1 and Q2 share the 1 mA tail current set by RT. A 20 mV difference between the bases steers current from one collector to the other: each collector swings by about ±1 V around 7 V, in opposite directions (gain ≈ g_m·RC/2 ≈ 95). Common-mode signals barely move the outputs.",
+    "file": "transistor-amplifiers/differential-pair.bsc"
+  },
+  {
+    "category": "Transistor amplifiers",
+    "slug": "current-mirror",
+    "name": "BJT current mirror",
+    "description": "Q1 is diode-connected: R1 sets about 1.1 mA through it, and Q2, with the same V_BE, copies that current into its collector. Sweep the load voltage V2 from 1 V to 11 V: I out stays near 1.1 mA (rising slightly with the Early effect) until Q2 saturates.",
+    "file": "transistor-amplifiers/current-mirror.bsc"
+  },
+  {
+    "category": "Transistor amplifiers",
+    "slug": "class-ab-push-pull",
+    "name": "Class-AB push-pull output stage",
+    "description": "Q1 sources and Q2 sinks current into the 8 Ω load. D1 and D2 hold the bases about 1.2 V apart so both transistors conduct a little at zero crossing: no crossover notch. Short D1 and D2 to see class-B crossover distortion appear.",
+    "file": "transistor-amplifiers/class-ab-push-pull.bsc"
+  },
+  {
+    "category": "Transistor amplifiers",
+    "slug": "mosfet-common-source",
+    "name": "MOSFET common-source amplifier",
+    "description": "RG1/RG2 bias the gate at 2.4 V, just above threshold, so a 50 mV gate signal modulates the drain current and the 4.7 kΩ drain resistor turns it into a larger, inverted output. The gate draws no DC current, so the bias resistors can be large.",
+    "file": "transistor-amplifiers/mosfet-common-source.bsc"
+  },
+  {
+    "category": "Transistor amplifiers",
+    "slug": "jfet-source-follower",
+    "name": "JFET source follower (high-impedance buffer)",
+    "description": "The JFET gate draws practically nothing, so a source with 1 MΩ output impedance is buffered without loss. RS self-biases the JFET; the output follows the input with a gain of about 0.8 and a DC shift of about +1.4 V.",
+    "file": "transistor-amplifiers/jfet-source-follower.bsc"
+  },
+  {
+    "category": "Transistor amplifiers",
+    "slug": "transistor-switch-led",
+    "name": "Transistor as a switch (saturated NPN)",
+    "description": "A 3.3 V logic signal drives Q1 hard into saturation through RB (I_B ≈ 0.5 mA, ten times more than needed for 20 mA), so V_CE drops to about 0.1 V and the LED gets the full supply. The base never sees more than one V_BE.",
+    "file": "transistor-amplifiers/transistor-switch-led.bsc"
+  },
+  {
+    "category": "Transistor amplifiers",
+    "slug": "cascode-amplifier",
+    "name": "Cascode amplifier",
+    "description": "Q1 (common emitter) drives Q2 (common base, base held at 6 V). Q1’s collector barely moves, so the Miller capacitance of Q1 is not multiplied and the stage keeps its gain to much higher frequencies. Gain ≈ −RC / (RE + r_e) ≈ −10.",
+    "file": "transistor-amplifiers/cascode-amplifier.bsc"
+  },
+  {
     "category": "Digital control",
     "slug": "digital-pi-buck",
     "name": "Digital PI voltage loop for a buck converter",

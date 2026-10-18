@@ -1,0 +1,157 @@
+{
+  "template": 1,
+  "name": "led-driver",
+  "kind": "controller.led",
+  "label": "Controller · LED driver",
+  "device": "ledctl",
+  "variants": ["buck_cc", "boost_cc"],
+  "groups": ["Electrical", "Thermal", "Package"],
+  "pins": ["vin", "gnd", "cs", "gate", "dim"],
+  "fields": [
+    {
+      "key": "vcs",
+      "label": "Current-sense regulation voltage",
+      "symbol": "V_CS",
+      "unit": "V",
+      "columns": ["min", "typ", "max"],
+      "required": true,
+      "group": "Electrical",
+      "range": [0, 5],
+      "datasheet_hint": "Electrical Characteristics, row \"Current Sense Threshold\" / \"V_CS\": I_LED = V_CS / R_SENSE (average or peak, say which in the note)."
+    },
+    {
+      "key": "fsw",
+      "label": "Switching frequency",
+      "symbol": "f_SW",
+      "unit": "Hz",
+      "columns": ["min", "typ", "max"],
+      "required": true,
+      "group": "Electrical",
+      "range": [100, 100000000.0],
+      "datasheet_hint": "Oscillator section, row \"Switching Frequency\" (or the hysteretic frequency formula)."
+    },
+    {
+      "key": "vin",
+      "label": "Input voltage range",
+      "symbol": "V_IN",
+      "unit": "V",
+      "columns": ["min", "max"],
+      "required": false,
+      "group": "Electrical",
+      "range": [0, 1000],
+      "datasheet_hint": "Recommended Operating Conditions, row \"Input Voltage\"."
+    },
+    {
+      "key": "dim_fmax",
+      "label": "Maximum PWM dimming frequency",
+      "symbol": "f_DIM",
+      "unit": "Hz",
+      "columns": ["max"],
+      "required": false,
+      "group": "Electrical",
+      "range": [0, 10000000.0],
+      "datasheet_hint": "Dimming section, row \"PWM Dimming Frequency\" or minimum DIM pulse width."
+    },
+    {
+      "key": "dim_threshold",
+      "label": "DIM pin threshold",
+      "symbol": "V_DIM",
+      "unit": "V",
+      "columns": ["typ"],
+      "required": false,
+      "group": "Electrical",
+      "range": [0, 20],
+      "datasheet_hint": "Dimming section, row \"DIM High / Low Threshold\"."
+    },
+    {
+      "key": "iq",
+      "label": "Operating supply current",
+      "symbol": "I_Q",
+      "unit": "A",
+      "columns": ["typ", "max"],
+      "required": false,
+      "group": "Electrical",
+      "range": [0, 0.1],
+      "datasheet_hint": "Electrical Characteristics, row \"Quiescent Current\"."
+    },
+    {
+      "key": "gate_source",
+      "label": "Gate drive source current",
+      "symbol": "I_SOURCE",
+      "unit": "A",
+      "columns": ["typ"],
+      "required": false,
+      "group": "Electrical",
+      "range": [0, 10],
+      "datasheet_hint": "Gate Driver section, row \"Source Current\"."
+    },
+    {
+      "key": "gate_sink",
+      "label": "Gate drive sink current",
+      "symbol": "I_SINK",
+      "unit": "A",
+      "columns": ["typ"],
+      "required": false,
+      "group": "Electrical",
+      "range": [0, 10],
+      "datasheet_hint": "Gate Driver section, row \"Sink Current\"."
+    },
+    {
+      "key": "theta_ja",
+      "label": "Thermal resistance, junction to ambient",
+      "symbol": "θ_JA",
+      "unit": "C/W",
+      "columns": ["typ", "max"],
+      "required": false,
+      "group": "Thermal",
+      "range": [0.1, 2000],
+      "datasheet_hint": "Thermal Characteristics / Thermal Information table, row \"Junction-to-Ambient\" (R_θJA); note the PCB it is quoted on (JEDEC 1s or 2s2p)."
+    },
+    {
+      "key": "theta_jc",
+      "label": "Thermal resistance, junction to case",
+      "symbol": "θ_JC",
+      "unit": "C/W",
+      "columns": ["typ", "max"],
+      "required": false,
+      "group": "Thermal",
+      "range": [0.01, 500],
+      "datasheet_hint": "Thermal Characteristics table, row \"Junction-to-Case\" (R_θJC); for power packages use the tab / bottom value."
+    },
+    {
+      "key": "tj_max",
+      "label": "Maximum junction temperature",
+      "symbol": "T_J(max)",
+      "unit": "C",
+      "columns": ["max"],
+      "required": false,
+      "group": "Thermal",
+      "range": [50, 250],
+      "datasheet_hint": "Absolute Maximum Ratings table, row \"Junction Temperature\" or \"Operating Junction Temperature\" (T_J)."
+    },
+    {
+      "key": "pd_max",
+      "label": "Power dissipation",
+      "symbol": "P_D",
+      "unit": "W",
+      "columns": ["max"],
+      "required": false,
+      "group": "Thermal",
+      "range": [0.001, 5000],
+      "conditions": ["ta"],
+      "datasheet_hint": "Absolute Maximum Ratings, row \"Power Dissipation\" (P_D or P_tot) at T_A = 25 °C; if only a derating curve exists read its 25 °C value."
+    },
+    {
+      "key": "pin_count",
+      "label": "Pin count",
+      "symbol": "N_pins",
+      "unit": "",
+      "columns": ["typ"],
+      "required": false,
+      "group": "Package",
+      "range": [1, 2000],
+      "datasheet_hint": "Package / Pin Configuration drawing on page 1 or 2; count every terminal including the exposed pad."
+    }
+  ],
+  "curves": []
+}

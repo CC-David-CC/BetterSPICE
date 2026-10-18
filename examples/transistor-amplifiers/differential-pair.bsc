@@ -1,0 +1,36 @@
+{
+  "bsc": 1,
+  "name": "Long-tailed differential pair",
+  "category": "Transistor amplifiers",
+  "description": "Q1 and Q2 share the 1 mA tail current set by RT. A 20 mV difference between the bases steers current from one collector to the other: each collector swings by about ±1 V around 7 V, in opposite directions (gain ≈ g_m·RC/2 ≈ 95). Common-mode signals barely move the outputs.",
+  "sim": {"dt":0.000001,"speed":0.002,"vRange":12,"simulate":{"stop":0.01,"maxStep":0.000001}},
+  "parts": [
+    {"id":"VCC","type":"vdc","pins":[[2,2],[2,6]],"p":{"v":12}},
+    {"id":"VEE","type":"vdc","pins":[[2,6],[2,10]],"p":{"v":12}},
+    {"id":"GND1","type":"gnd","pins":[[4,6]]},
+    {"id":"RC1","type":"res","pins":[[12,4],[12,8]],"p":{"r":10000}},
+    {"id":"RC2","type":"res","pins":[[20,4],[20,8]],"p":{"r":10000}},
+    {"id":"Q1","type":"npn","pins":[[12,10],[9,12],[12,14]],"p":{"is":6.734e-15,"bf":200,"br":0.7371,"vaf":74,"cje":4.5e-12,"cjc":3.6e-12}},
+    {"id":"Q2","type":"npn","pins":[[20,10],[23,12],[20,14]],"p":{"is":6.734e-15,"bf":200,"br":0.7371,"vaf":74,"cje":4.5e-12,"cjc":3.6e-12}},
+    {"id":"RT","type":"res","pins":[[16,16],[16,22]],"p":{"r":11300}},
+    {"id":"V1","type":"vsin","pins":[[6,12],[6,16]],"p":{"amp":0.01,"freq":1000}},
+    {"id":"GND2","type":"gnd","pins":[[6,18]]},
+    {"id":"GND3","type":"gnd","pins":[[26,14]]}
+  ],
+  "wires": [
+    [2,2,12,2], [12,2,20,2], [2,6,4,6], [2,10,2,22], [2,22,16,22], [12,2,12,4],
+    [12,8,12,10], [20,2,20,4], [20,8,20,10], [12,14,12,16], [12,16,16,16], [16,16,20,16],
+    [20,14,20,16], [6,12,9,12], [6,16,6,18], [23,12,26,12], [26,12,26,14]
+  ],
+  "labels": [
+    {"name":"OUT1","at":[12,10]},
+    {"name":"OUT2","at":[20,10]},
+    {"name":"VNEG","at":[2,22]}
+  ],
+  "probes": [
+    {"label":"V in","kind":"v","at":[6,12]},
+    {"label":"OUT1","kind":"v","at":[12,10]},
+    {"label":"OUT2","kind":"v","at":[20,10]},
+    {"label":"V tail","kind":"v","at":[16,16]}
+  ]
+}
