@@ -1,0 +1,129 @@
+{
+  "template": 1,
+  "name": "rs485",
+  "kind": "interface.rs485",
+  "label": "Interface · RS-485 transceiver",
+  "device": "rs485",
+  "variants": [],
+  "groups": [
+    "Electrical",
+    "Package"
+  ],
+  "pins": [
+    "RO",
+    "nRE",
+    "DE",
+    "DI",
+    "GND",
+    "A",
+    "B",
+    "VCC"
+  ],
+  "pins_by_variant": {
+    "*": [
+      "RO",
+      "nRE",
+      "DE",
+      "DI",
+      "GND",
+      "A",
+      "B",
+      "VCC"
+    ]
+  },
+  "fields": [
+    {
+      "key": "vod",
+      "label": "Differential output voltage",
+      "symbol": "V_OD",
+      "unit": "V",
+      "columns": [
+        "min",
+        "typ"
+      ],
+      "required": false,
+      "group": "Electrical",
+      "range": [
+        1,
+        5
+      ],
+      "datasheet_hint": "Driver characteristics, \"Differential output voltage\" with R_L = 54 Ω.",
+      "param": "vod",
+      "tier": "B"
+    },
+    {
+      "key": "vth",
+      "label": "Receiver threshold",
+      "symbol": "V_TH",
+      "unit": "V",
+      "columns": [
+        "min",
+        "max"
+      ],
+      "required": false,
+      "group": "Electrical",
+      "range": [
+        0,
+        0.5
+      ],
+      "datasheet_hint": "Receiver characteristics, \"Differential input threshold\".",
+      "param": "vth",
+      "tier": "Q"
+    },
+    {
+      "key": "rin",
+      "label": "Receiver input resistance",
+      "symbol": "R_IN",
+      "unit": "Ohm",
+      "columns": [
+        "min"
+      ],
+      "required": false,
+      "group": "Electrical",
+      "range": [
+        1000.0,
+        1000000.0
+      ],
+      "datasheet_hint": "\"Receiver input resistance\" (12 kΩ = 1 unit load).",
+      "param": "rin",
+      "tier": "A"
+    },
+    {
+      "key": "tpd",
+      "label": "Propagation delay",
+      "symbol": "t_PD",
+      "unit": "s",
+      "columns": [
+        "typ",
+        "max"
+      ],
+      "required": false,
+      "group": "Electrical",
+      "range": [
+        1e-09,
+        1e-05
+      ],
+      "datasheet_hint": "\"Driver / receiver propagation delay\".",
+      "param": "tpd",
+      "tier": "Q"
+    },
+    {
+      "key": "pin_count",
+      "label": "Pin count",
+      "symbol": "N_pins",
+      "unit": "",
+      "columns": [
+        "typ"
+      ],
+      "required": false,
+      "group": "Package",
+      "range": [
+        1,
+        2000
+      ],
+      "datasheet_hint": "Package / Pin Configuration drawing on page 1 or 2; count every terminal including the exposed pad.",
+      "tier": "A"
+    }
+  ],
+  "curves": []
+}

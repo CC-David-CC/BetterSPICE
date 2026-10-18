@@ -1,0 +1,173 @@
+{
+  "template": 1,
+  "name": "boostic",
+  "kind": "power.boostic",
+  "label": "Power · Boost converter IC",
+  "device": "boostic",
+  "variants": [
+    "async",
+    "sync"
+  ],
+  "groups": [
+    "Electrical",
+    "Package",
+    "Thermal"
+  ],
+  "pins": [
+    "SW",
+    "GND",
+    "FB",
+    "EN",
+    "VIN"
+  ],
+  "pins_by_variant": {
+    "async": [
+      "SW",
+      "GND",
+      "FB",
+      "EN",
+      "VIN"
+    ],
+    "sync": [
+      "SW",
+      "GND",
+      "FB",
+      "EN",
+      "VIN",
+      "VOUT"
+    ]
+  },
+  "fields": [
+    {
+      "key": "vref",
+      "label": "Feedback voltage",
+      "symbol": "V_FB",
+      "unit": "V",
+      "columns": [
+        "min",
+        "typ",
+        "max"
+      ],
+      "required": true,
+      "group": "Electrical",
+      "range": [
+        0.1,
+        5
+      ],
+      "datasheet_hint": "Electrical characteristics, \"Feedback voltage\" (MT3608: 0.6 V).",
+      "param": "vref",
+      "tier": "B"
+    },
+    {
+      "key": "fsw",
+      "label": "Switching frequency",
+      "symbol": "f_SW",
+      "unit": "Hz",
+      "columns": [
+        "min",
+        "typ",
+        "max"
+      ],
+      "required": true,
+      "group": "Electrical",
+      "range": [
+        10000.0,
+        10000000.0
+      ],
+      "datasheet_hint": "\"Switching frequency\".",
+      "param": "fsw",
+      "tier": "B"
+    },
+    {
+      "key": "ilim",
+      "label": "Switch current limit",
+      "symbol": "I_LIM",
+      "unit": "A",
+      "columns": [
+        "min",
+        "typ"
+      ],
+      "required": false,
+      "group": "Electrical",
+      "range": [
+        0.1,
+        30
+      ],
+      "datasheet_hint": "\"Switch current limit\".",
+      "param": "ilim",
+      "tier": "B"
+    },
+    {
+      "key": "ron",
+      "label": "Switch on resistance",
+      "symbol": "R_DS(on)",
+      "unit": "Ohm",
+      "columns": [
+        "typ"
+      ],
+      "required": false,
+      "group": "Electrical",
+      "range": [
+        0.001,
+        5
+      ],
+      "datasheet_hint": "\"Switch on resistance\".",
+      "param": "ron",
+      "tier": "Q"
+    },
+    {
+      "key": "dmax",
+      "label": "Maximum duty cycle",
+      "symbol": "D_max",
+      "unit": "",
+      "columns": [
+        "min"
+      ],
+      "required": false,
+      "group": "Electrical",
+      "range": [
+        0.5,
+        0.99
+      ],
+      "datasheet_hint": "\"Maximum duty cycle\".",
+      "param": "dmax",
+      "tier": "A"
+    },
+    {
+      "key": "pin_count",
+      "label": "Pin count",
+      "symbol": "N_pins",
+      "unit": "",
+      "columns": [
+        "typ"
+      ],
+      "required": false,
+      "group": "Package",
+      "range": [
+        1,
+        2000
+      ],
+      "datasheet_hint": "Package / Pin Configuration drawing on page 1 or 2; count every terminal including the exposed pad.",
+      "tier": "A"
+    },
+    {
+      "key": "theta_ja",
+      "label": "Thermal resistance, junction to ambient",
+      "symbol": "θ_JA",
+      "unit": "C/W",
+      "columns": [
+        "typ",
+        "max"
+      ],
+      "required": false,
+      "group": "Thermal",
+      "range": [
+        0.1,
+        2000
+      ],
+      "datasheet_hint": "Thermal characteristics table, \"Thermal resistance junction to ambient\".",
+      "tier": "A"
+    }
+  ],
+  "curves": []
+}

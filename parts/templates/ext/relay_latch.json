@@ -1,0 +1,211 @@
+{
+  "template": 1,
+  "name": "relay_latch",
+  "kind": "electromech.relay_latch",
+  "label": "Electromechanical · Latching relay",
+  "device": "relay_latch",
+  "variants": [
+    "single_coil",
+    "single_coil_2p",
+    "dual_coil",
+    "dual_coil_2p"
+  ],
+  "groups": [
+    "Electrical",
+    "Package"
+  ],
+  "pins": [
+    "coil+",
+    "coil−",
+    "com",
+    "no",
+    "nc"
+  ],
+  "pins_by_variant": {
+    "single_coil": [
+      "coil+",
+      "coil−",
+      "com",
+      "no",
+      "nc"
+    ],
+    "single_coil_2p": [
+      "coil+",
+      "coil−",
+      "com1",
+      "no1",
+      "nc1",
+      "com2",
+      "no2",
+      "nc2"
+    ],
+    "dual_coil": [
+      "set+",
+      "set−",
+      "reset+",
+      "reset−",
+      "com",
+      "no",
+      "nc"
+    ],
+    "dual_coil_2p": [
+      "set+",
+      "set−",
+      "reset+",
+      "reset−",
+      "com1",
+      "no1",
+      "nc1",
+      "com2",
+      "no2",
+      "nc2"
+    ]
+  },
+  "fields": [
+    {
+      "key": "v_coil",
+      "label": "Nominal coil voltage",
+      "symbol": "V_coil",
+      "unit": "V",
+      "columns": [
+        "typ"
+      ],
+      "required": true,
+      "group": "Electrical",
+      "range": [
+        0.5,
+        400
+      ],
+      "datasheet_hint": "Coil Data table, column \"Nominal Voltage\" (or \"Rated Voltage\") for your coil code.",
+      "param": "vcoil",
+      "tier": "B"
+    },
+    {
+      "key": "r_coil",
+      "label": "Coil resistance",
+      "symbol": "R_coil",
+      "unit": "Ohm",
+      "columns": [
+        "typ"
+      ],
+      "required": true,
+      "group": "Electrical",
+      "range": [
+        1,
+        1000000.0
+      ],
+      "datasheet_hint": "Coil Data table, column \"Coil Resistance\" (±10 %); or nominal power P → R = V²/P.",
+      "param": "rcoil",
+      "tier": "B"
+    },
+    {
+      "key": "v_set",
+      "label": "Set / reset voltage",
+      "symbol": "V_set",
+      "unit": "V",
+      "columns": [
+        "max"
+      ],
+      "required": false,
+      "group": "Electrical",
+      "range": [
+        0.1,
+        400
+      ],
+      "datasheet_hint": "Coil Data table, column \"Set Voltage\" / \"Must Set\" (max).",
+      "param": "vpick",
+      "tier": "Q"
+    },
+    {
+      "key": "t_set",
+      "label": "Set time",
+      "symbol": "t_set",
+      "unit": "s",
+      "columns": [
+        "typ",
+        "max"
+      ],
+      "required": false,
+      "group": "Electrical",
+      "range": [
+        1e-05,
+        1
+      ],
+      "datasheet_hint": "Characteristics table, row \"Set Time\" (or Operate Time).",
+      "param": "t_op",
+      "tier": "B"
+    },
+    {
+      "key": "pulse_min",
+      "label": "Minimum pulse width",
+      "symbol": "t_pulse",
+      "unit": "s",
+      "columns": [
+        "min"
+      ],
+      "required": false,
+      "group": "Electrical",
+      "range": [
+        0.0001,
+        1
+      ],
+      "datasheet_hint": "Coil Data notes: \"Minimum pulse width\" / \"recommended set pulse\" (often 10 ms or 3 × set time).",
+      "param": "pulse_min",
+      "tier": "B"
+    },
+    {
+      "key": "r_contact",
+      "label": "Contact resistance",
+      "symbol": "R_contact",
+      "unit": "Ohm",
+      "columns": [
+        "max"
+      ],
+      "required": false,
+      "group": "Electrical",
+      "range": [
+        0,
+        10
+      ],
+      "datasheet_hint": "Contact Data, row \"Contact Resistance\".",
+      "param": "ron",
+      "tier": "Q"
+    },
+    {
+      "key": "i_contact",
+      "label": "Rated contact current",
+      "symbol": "I_contact",
+      "unit": "A",
+      "columns": [
+        "max"
+      ],
+      "required": false,
+      "group": "Electrical",
+      "range": [
+        0,
+        1000
+      ],
+      "datasheet_hint": "Contact Data, row \"Rated Load\".",
+      "param": "imax",
+      "tier": "Q"
+    },
+    {
+      "key": "pin_count",
+      "label": "Pin count",
+      "symbol": "N_pins",
+      "unit": "",
+      "columns": [
+        "typ"
+      ],
+      "required": false,
+      "group": "Package",
+      "range": [
+        1,
+        2000
+      ],
+      "datasheet_hint": "Package / Pin Configuration drawing on page 1 or 2; count every terminal including the exposed pad.",
+      "tier": "A"
+    }
+  ],
+  "curves": []
+}

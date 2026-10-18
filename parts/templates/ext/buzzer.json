@@ -1,0 +1,168 @@
+{
+  "template": 1,
+  "name": "buzzer",
+  "kind": "audio.buzzer",
+  "label": "Audio · Buzzer",
+  "device": "buzzer",
+  "variants": [
+    "magnetic",
+    "piezo",
+    "active",
+    "active_piezo"
+  ],
+  "groups": [
+    "Electrical",
+    "Package"
+  ],
+  "pins": [
+    "+",
+    "−"
+  ],
+  "pins_by_variant": {
+    "magnetic": [
+      "+",
+      "−"
+    ],
+    "piezo": [
+      "+",
+      "−"
+    ],
+    "active": [
+      "+",
+      "−"
+    ],
+    "active_piezo": [
+      "+",
+      "−"
+    ]
+  },
+  "fields": [
+    {
+      "key": "f0",
+      "label": "Resonant / rated frequency",
+      "symbol": "f_0",
+      "unit": "Hz",
+      "columns": [
+        "typ"
+      ],
+      "required": true,
+      "group": "Electrical",
+      "range": [
+        100,
+        20000
+      ],
+      "datasheet_hint": "Specification, \"Resonant frequency\" / \"Oscillation frequency\".",
+      "param": "f0",
+      "tier": "B"
+    },
+    {
+      "key": "v_rated",
+      "label": "Rated voltage",
+      "symbol": "V_N",
+      "unit": "V",
+      "columns": [
+        "min",
+        "typ",
+        "max"
+      ],
+      "required": false,
+      "group": "Electrical",
+      "range": [
+        1,
+        50
+      ],
+      "datasheet_hint": "Specification, \"Rated voltage\" / \"Operating voltage\".",
+      "param": "v_rated",
+      "tier": "B"
+    },
+    {
+      "key": "i_rated",
+      "label": "Rated current",
+      "symbol": "I_N",
+      "unit": "A",
+      "columns": [
+        "max"
+      ],
+      "required": false,
+      "group": "Electrical",
+      "range": [
+        0.0001,
+        0.5
+      ],
+      "datasheet_hint": "Specification, \"Current consumption\" at rated voltage.",
+      "param": "i_rated",
+      "tier": "B"
+    },
+    {
+      "key": "r",
+      "label": "Coil resistance (magnetic)",
+      "symbol": "R",
+      "unit": "Ohm",
+      "columns": [
+        "typ"
+      ],
+      "required": false,
+      "group": "Electrical",
+      "range": [
+        1,
+        1000
+      ],
+      "datasheet_hint": "Magnetic transducers: \"Coil resistance\".",
+      "param": "r",
+      "tier": "Q"
+    },
+    {
+      "key": "c",
+      "label": "Capacitance (piezo)",
+      "symbol": "C",
+      "unit": "F",
+      "columns": [
+        "typ"
+      ],
+      "required": false,
+      "group": "Electrical",
+      "range": [
+        1e-10,
+        1e-06
+      ],
+      "datasheet_hint": "Piezo elements: \"Capacitance at 1 kHz\".",
+      "param": "c",
+      "tier": "Q"
+    },
+    {
+      "key": "spl",
+      "label": "Sound pressure level",
+      "symbol": "SPL",
+      "unit": "dB",
+      "columns": [
+        "min"
+      ],
+      "required": false,
+      "group": "Electrical",
+      "range": [
+        40,
+        130
+      ],
+      "datasheet_hint": "\"Sound output at 10 cm\" (informational).",
+      "tier": "A"
+    },
+    {
+      "key": "pin_count",
+      "label": "Pin count",
+      "symbol": "N_pins",
+      "unit": "",
+      "columns": [
+        "typ"
+      ],
+      "required": false,
+      "group": "Package",
+      "range": [
+        1,
+        2000
+      ],
+      "datasheet_hint": "Package / Pin Configuration drawing on page 1 or 2; count every terminal including the exposed pad.",
+      "tier": "A"
+    }
+  ],
+  "curves": []
+}

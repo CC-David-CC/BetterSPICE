@@ -1,0 +1,172 @@
+{
+  "template": 1,
+  "name": "lvlshift",
+  "kind": "logic.lvlshift",
+  "label": "Logic · Level translator",
+  "device": "lvlshift",
+  "variants": [
+    "txs2",
+    "txs8",
+    "1t45",
+    "2t45"
+  ],
+  "groups": [
+    "Electrical",
+    "Package"
+  ],
+  "pins": [
+    "VCCA",
+    "VCCB",
+    "OE",
+    "GND",
+    "A1",
+    "A2",
+    "B1",
+    "B2"
+  ],
+  "pins_by_variant": {
+    "txs2": [
+      "VCCA",
+      "VCCB",
+      "OE",
+      "GND",
+      "A1",
+      "A2",
+      "B1",
+      "B2"
+    ],
+    "txs8": [
+      "VCCA",
+      "VCCB",
+      "OE",
+      "GND",
+      "A1",
+      "A2",
+      "A3",
+      "A4",
+      "A5",
+      "A6",
+      "A7",
+      "A8",
+      "B1",
+      "B2",
+      "B3",
+      "B4",
+      "B5",
+      "B6",
+      "B7",
+      "B8"
+    ],
+    "1t45": [
+      "VCCA",
+      "GND",
+      "A",
+      "B",
+      "DIR",
+      "VCCB"
+    ],
+    "2t45": [
+      "VCCA",
+      "A1",
+      "A2",
+      "GND",
+      "DIR",
+      "B2",
+      "B1",
+      "VCCB"
+    ]
+  },
+  "fields": [
+    {
+      "key": "tpd",
+      "label": "Propagation delay",
+      "symbol": "t_PD",
+      "unit": "s",
+      "columns": [
+        "typ",
+        "max"
+      ],
+      "required": false,
+      "group": "Electrical",
+      "range": [
+        1e-10,
+        1e-06
+      ],
+      "datasheet_hint": "Switching characteristics at your VCCA / VCCB pair.",
+      "param": "tpd",
+      "tier": "B"
+    },
+    {
+      "key": "r_pu",
+      "label": "Internal pull-up (TXS)",
+      "symbol": "R_PU",
+      "unit": "Ohm",
+      "columns": [
+        "typ"
+      ],
+      "required": false,
+      "group": "Electrical",
+      "range": [
+        1000.0,
+        100000.0
+      ],
+      "datasheet_hint": "Auto-direction parts: \"Integrated pull-up resistors\" (TXS0108: 10 kΩ / 4 kΩ).",
+      "param": "r_pu",
+      "tier": "A"
+    },
+    {
+      "key": "vcca",
+      "label": "VCCA range",
+      "symbol": "V_CCA",
+      "unit": "V",
+      "columns": [
+        "min",
+        "max"
+      ],
+      "required": false,
+      "group": "Electrical",
+      "range": [
+        0.6,
+        6
+      ],
+      "datasheet_hint": "Recommended operating conditions.",
+      "tier": "A"
+    },
+    {
+      "key": "vccb",
+      "label": "VCCB range",
+      "symbol": "V_CCB",
+      "unit": "V",
+      "columns": [
+        "min",
+        "max"
+      ],
+      "required": false,
+      "group": "Electrical",
+      "range": [
+        0.6,
+        6
+      ],
+      "datasheet_hint": "Recommended operating conditions.",
+      "tier": "A"
+    },
+    {
+      "key": "pin_count",
+      "label": "Pin count",
+      "symbol": "N_pins",
+      "unit": "",
+      "columns": [
+        "typ"
+      ],
+      "required": false,
+      "group": "Package",
+      "range": [
+        1,
+        2000
+      ],
+      "datasheet_hint": "Package / Pin Configuration drawing on page 1 or 2; count every terminal including the exposed pad.",
+      "tier": "A"
+    }
+  ],
+  "curves": []
+}

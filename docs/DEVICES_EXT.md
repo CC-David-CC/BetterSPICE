@@ -181,7 +181,7 @@ Quick fields: input trigger current, input forward voltage, load voltage, load c
 | `tact4` | a1, a2, b1, b2 | tactile 6×6 / 12×12: a1–a2 always joined, b1–b2 always joined; pressed joins a to b |
 | `micro` | com, nc, no | momentary SPDT (micro / limit switch): released com–nc, pressed com–no |
 | `reed` | com, a | normally open, closed while "magnet present" (click toggles; `b_field` param optional) |
-| `dip1`…`dip10` | com1, a1, com2, a2, … | n independent SPST; `state` is a bit mask (bit k = switch k+1 on) |
+| `dip1`, `dip2`, `dip3`, `dip4`, `dip5`, `dip6`, `dip8`, `dip10` | com1, a1, com2, a2, … | n independent SPST; `state` is a bit mask (bit k = switch k+1 on) |
 | `rotary` | com, p1 … p8 | single pole, `positions` (2–8) used; state 0…positions−1 joins com–p(state+1); break-before-make |
 
 | param | default | unit | tier | meaning |

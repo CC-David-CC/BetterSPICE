@@ -1,0 +1,121 @@
+{
+  "template": 1,
+  "name": "lamp",
+  "kind": "opto.lamp",
+  "label": "Optoelectronics · Lamp",
+  "device": "lamp",
+  "variants": [
+    "lamp",
+    "neon"
+  ],
+  "groups": [
+    "Electrical",
+    "Package"
+  ],
+  "pins": [
+    "a",
+    "b"
+  ],
+  "pins_by_variant": {
+    "lamp": [
+      "a",
+      "b"
+    ],
+    "neon": [
+      "a",
+      "b"
+    ]
+  },
+  "fields": [
+    {
+      "key": "v_rated",
+      "label": "Rated voltage",
+      "symbol": "V_N",
+      "unit": "V",
+      "columns": [
+        "typ"
+      ],
+      "required": true,
+      "group": "Electrical",
+      "range": [
+        0.5,
+        400
+      ],
+      "datasheet_hint": "Lamp data, \"Voltage\".",
+      "param": "v_rated",
+      "tier": "B"
+    },
+    {
+      "key": "p_rated",
+      "label": "Rated power",
+      "symbol": "P_N",
+      "unit": "W",
+      "columns": [
+        "typ"
+      ],
+      "required": false,
+      "group": "Electrical",
+      "range": [
+        0.001,
+        1000
+      ],
+      "datasheet_hint": "Lamp data, \"Wattage\" (or I × V).",
+      "param": "p_rated",
+      "tier": "B"
+    },
+    {
+      "key": "v_strike",
+      "label": "Striking voltage (neon)",
+      "symbol": "V_S",
+      "unit": "V",
+      "columns": [
+        "max"
+      ],
+      "required": false,
+      "group": "Electrical",
+      "range": [
+        50,
+        300
+      ],
+      "datasheet_hint": "Neon lamps: \"Striking voltage\".",
+      "param": "v_strike",
+      "tier": "Q"
+    },
+    {
+      "key": "v_maint",
+      "label": "Maintaining voltage (neon)",
+      "symbol": "V_M",
+      "unit": "V",
+      "columns": [
+        "typ"
+      ],
+      "required": false,
+      "group": "Electrical",
+      "range": [
+        40,
+        200
+      ],
+      "datasheet_hint": "Neon lamps: \"Maintaining voltage\".",
+      "param": "v_maint",
+      "tier": "Q"
+    },
+    {
+      "key": "pin_count",
+      "label": "Pin count",
+      "symbol": "N_pins",
+      "unit": "",
+      "columns": [
+        "typ"
+      ],
+      "required": false,
+      "group": "Package",
+      "range": [
+        1,
+        2000
+      ],
+      "datasheet_hint": "Package / Pin Configuration drawing on page 1 or 2; count every terminal including the exposed pad.",
+      "tier": "A"
+    }
+  ],
+  "curves": []
+}

@@ -1,0 +1,201 @@
+{
+  "template": 1,
+  "name": "loadsw",
+  "kind": "power.loadsw",
+  "label": "Power · Load switch / eFuse / ideal diode",
+  "device": "loadsw",
+  "variants": [
+    "loadsw",
+    "efuse",
+    "ideal_diode",
+    "hiside"
+  ],
+  "groups": [
+    "Electrical",
+    "Package",
+    "Thermal"
+  ],
+  "pins": [
+    "VIN",
+    "VOUT",
+    "ON",
+    "GND"
+  ],
+  "pins_by_variant": {
+    "loadsw": [
+      "VIN",
+      "VOUT",
+      "ON",
+      "GND"
+    ],
+    "efuse": [
+      "VIN",
+      "VOUT",
+      "EN",
+      "ILIM",
+      "GND"
+    ],
+    "ideal_diode": [
+      "IN",
+      "OUT",
+      "CE",
+      "GND"
+    ],
+    "hiside": [
+      "IN",
+      "OUT",
+      "ON",
+      "GND"
+    ]
+  },
+  "fields": [
+    {
+      "key": "ron",
+      "label": "On resistance",
+      "symbol": "R_ON",
+      "unit": "Ohm",
+      "columns": [
+        "typ",
+        "max"
+      ],
+      "required": true,
+      "group": "Electrical",
+      "range": [
+        0.0001,
+        10
+      ],
+      "datasheet_hint": "Electrical characteristics, \"ON-state resistance\" at your V_IN.",
+      "param": "ron",
+      "tier": "B"
+    },
+    {
+      "key": "t_rise",
+      "label": "Output rise time",
+      "symbol": "t_R",
+      "unit": "s",
+      "columns": [
+        "typ"
+      ],
+      "required": false,
+      "group": "Electrical",
+      "range": [
+        1e-07,
+        0.1
+      ],
+      "datasheet_hint": "Switching characteristics, \"V_OUT rise time\" (often set by CT).",
+      "param": "t_rise",
+      "tier": "B"
+    },
+    {
+      "key": "ilim",
+      "label": "Current limit",
+      "symbol": "I_LIM",
+      "unit": "A",
+      "columns": [
+        "min",
+        "typ",
+        "max"
+      ],
+      "required": false,
+      "group": "Electrical",
+      "range": [
+        0.01,
+        30
+      ],
+      "datasheet_hint": "\"Current limit\" (eFuse: formula with R_ILIM → k_ilim).",
+      "param": "ilim",
+      "tier": "Q"
+    },
+    {
+      "key": "von",
+      "label": "ON threshold",
+      "symbol": "V_IH",
+      "unit": "V",
+      "columns": [
+        "max"
+      ],
+      "required": false,
+      "group": "Electrical",
+      "range": [
+        0.3,
+        5
+      ],
+      "datasheet_hint": "\"ON pin high-level input voltage\".",
+      "param": "von",
+      "tier": "Q"
+    },
+    {
+      "key": "iq",
+      "label": "Quiescent current",
+      "symbol": "I_Q",
+      "unit": "A",
+      "columns": [
+        "typ",
+        "max"
+      ],
+      "required": false,
+      "group": "Electrical",
+      "range": [
+        1e-08,
+        0.01
+      ],
+      "datasheet_hint": "\"Quiescent current\".",
+      "param": "iq",
+      "tier": "A"
+    },
+    {
+      "key": "vin",
+      "label": "Input voltage range",
+      "symbol": "V_IN",
+      "unit": "V",
+      "columns": [
+        "min",
+        "max"
+      ],
+      "required": false,
+      "group": "Electrical",
+      "range": [
+        0.5,
+        80
+      ],
+      "datasheet_hint": "Recommended operating conditions.",
+      "tier": "A"
+    },
+    {
+      "key": "pin_count",
+      "label": "Pin count",
+      "symbol": "N_pins",
+      "unit": "",
+      "columns": [
+        "typ"
+      ],
+      "required": false,
+      "group": "Package",
+      "range": [
+        1,
+        2000
+      ],
+      "datasheet_hint": "Package / Pin Configuration drawing on page 1 or 2; count every terminal including the exposed pad.",
+      "tier": "A"
+    },
+    {
+      "key": "theta_ja",
+      "label": "Thermal resistance, junction to ambient",
+      "symbol": "θ_JA",
+      "unit": "C/W",
+      "columns": [
+        "typ",
+        "max"
+      ],
+      "required": false,
+      "group": "Thermal",
+      "range": [
+        0.1,
+        2000
+      ],
+      "datasheet_hint": "Thermal characteristics table, \"Thermal resistance junction to ambient\".",
+      "tier": "A"
+    }
+  ],
+  "curves": []
+}

@@ -1,0 +1,153 @@
+{
+  "template": 1,
+  "name": "diode2",
+  "kind": "diodes.diode2",
+  "label": "Diodes · Dual diode",
+  "device": "diode2",
+  "variants": [
+    "cc",
+    "ca",
+    "series",
+    "dual"
+  ],
+  "groups": [
+    "Electrical",
+    "Package"
+  ],
+  "pins": [
+    "a1",
+    "a2",
+    "k"
+  ],
+  "pins_by_variant": {
+    "cc": [
+      "a1",
+      "a2",
+      "k"
+    ],
+    "ca": [
+      "k1",
+      "k2",
+      "a"
+    ],
+    "series": [
+      "a",
+      "mid",
+      "k"
+    ],
+    "dual": [
+      "a1",
+      "k1",
+      "a2",
+      "k2"
+    ]
+  },
+  "fields": [
+    {
+      "key": "vf",
+      "label": "Forward voltage",
+      "symbol": "V_F",
+      "unit": "V",
+      "columns": [
+        "max"
+      ],
+      "required": true,
+      "group": "Electrical",
+      "range": [
+        0.1,
+        2
+      ],
+      "datasheet_hint": "Electrical characteristics, \"Forward voltage\" at I_F (per diode).",
+      "tier": "B"
+    },
+    {
+      "key": "if_test",
+      "label": "VF test current",
+      "symbol": "I_F",
+      "unit": "A",
+      "columns": [
+        "typ"
+      ],
+      "required": false,
+      "group": "Electrical",
+      "range": [
+        1e-05,
+        1
+      ],
+      "datasheet_hint": "Condition of the V_F row.",
+      "tier": "Q"
+    },
+    {
+      "key": "vr",
+      "label": "Reverse voltage",
+      "symbol": "V_R",
+      "unit": "V",
+      "columns": [
+        "max"
+      ],
+      "required": false,
+      "group": "Electrical",
+      "range": [
+        1,
+        1000
+      ],
+      "datasheet_hint": "Maximum ratings, \"V_RRM\" / \"V_R\".",
+      "param": "bv",
+      "tier": "Q"
+    },
+    {
+      "key": "trr",
+      "label": "Reverse recovery time",
+      "symbol": "t_rr",
+      "unit": "s",
+      "columns": [
+        "max"
+      ],
+      "required": false,
+      "group": "Electrical",
+      "range": [
+        1e-10,
+        1e-05
+      ],
+      "datasheet_hint": "Row \"t_rr\".",
+      "param": "tt",
+      "tier": "A"
+    },
+    {
+      "key": "cj",
+      "label": "Junction capacitance",
+      "symbol": "C_J",
+      "unit": "F",
+      "columns": [
+        "max"
+      ],
+      "required": false,
+      "group": "Electrical",
+      "range": [
+        1e-13,
+        1e-09
+      ],
+      "datasheet_hint": "Row \"C_T / C_D\" at V_R.",
+      "param": "cj0",
+      "tier": "A"
+    },
+    {
+      "key": "pin_count",
+      "label": "Pin count",
+      "symbol": "N_pins",
+      "unit": "",
+      "columns": [
+        "typ"
+      ],
+      "required": false,
+      "group": "Package",
+      "range": [
+        1,
+        2000
+      ],
+      "datasheet_hint": "Package / Pin Configuration drawing on page 1 or 2; count every terminal including the exposed pad.",
+      "tier": "A"
+    }
+  ],
+  "curves": []
+}

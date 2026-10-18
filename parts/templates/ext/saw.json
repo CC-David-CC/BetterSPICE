@@ -1,0 +1,99 @@
+{
+  "template": 1,
+  "name": "saw",
+  "kind": "rf.saw",
+  "label": "RF · SAW / band-pass filter",
+  "device": "saw",
+  "variants": [],
+  "groups": [
+    "Electrical",
+    "Package"
+  ],
+  "pins": [
+    "IN",
+    "OUT",
+    "GND"
+  ],
+  "pins_by_variant": {
+    "*": [
+      "IN",
+      "OUT",
+      "GND"
+    ]
+  },
+  "fields": [
+    {
+      "key": "f0",
+      "label": "Centre frequency",
+      "symbol": "f_C",
+      "unit": "Hz",
+      "columns": [
+        "typ"
+      ],
+      "required": true,
+      "group": "Electrical",
+      "range": [
+        100000.0,
+        10000000000.0
+      ],
+      "datasheet_hint": "Electrical characteristics, \"Center frequency\".",
+      "param": "f0",
+      "tier": "B"
+    },
+    {
+      "key": "bw",
+      "label": "Bandwidth",
+      "symbol": "BW",
+      "unit": "Hz",
+      "columns": [
+        "typ"
+      ],
+      "required": true,
+      "group": "Electrical",
+      "range": [
+        1000.0,
+        1000000000.0
+      ],
+      "datasheet_hint": "\"Pass bandwidth\" (−3 dB).",
+      "param": "bw",
+      "tier": "B"
+    },
+    {
+      "key": "il",
+      "label": "Insertion loss",
+      "symbol": "IL",
+      "unit": "dB",
+      "columns": [
+        "typ",
+        "max"
+      ],
+      "required": false,
+      "group": "Electrical",
+      "range": [
+        0,
+        20
+      ],
+      "datasheet_hint": "\"Insertion loss\".",
+      "param": "il_db",
+      "tier": "Q"
+    },
+    {
+      "key": "pin_count",
+      "label": "Pin count",
+      "symbol": "N_pins",
+      "unit": "",
+      "columns": [
+        "typ"
+      ],
+      "required": false,
+      "group": "Package",
+      "range": [
+        1,
+        2000
+      ],
+      "datasheet_hint": "Package / Pin Configuration drawing on page 1 or 2; count every terminal including the exposed pad.",
+      "tier": "A"
+    }
+  ],
+  "curves": []
+}

@@ -1,0 +1,143 @@
+{
+  "template": 1,
+  "name": "csa",
+  "kind": "analog.csa",
+  "label": "Analog · Current-sense amplifier",
+  "device": "csa",
+  "variants": [
+    "uni",
+    "bidir",
+    "hs"
+  ],
+  "groups": [
+    "Electrical",
+    "Package"
+  ],
+  "pins": [
+    "IN+",
+    "IN−",
+    "OUT",
+    "VS",
+    "GND"
+  ],
+  "pins_by_variant": {
+    "uni": [
+      "IN+",
+      "IN−",
+      "OUT",
+      "VS",
+      "GND"
+    ],
+    "bidir": [
+      "IN+",
+      "IN−",
+      "OUT",
+      "VS",
+      "GND",
+      "REF"
+    ],
+    "hs": [
+      "IN+",
+      "IN−",
+      "OUT",
+      "VS",
+      "GND",
+      "REF1",
+      "REF2"
+    ]
+  },
+  "fields": [
+    {
+      "key": "gain",
+      "label": "Gain",
+      "symbol": "G",
+      "unit": "V/V",
+      "columns": [
+        "typ"
+      ],
+      "required": true,
+      "group": "Electrical",
+      "range": [
+        1,
+        1000
+      ],
+      "datasheet_hint": "Gain option of the part number (INA180A1 = 20, A2 = 50, A3 = 100, A4 = 200).",
+      "param": "gain",
+      "tier": "B"
+    },
+    {
+      "key": "bw",
+      "label": "Bandwidth",
+      "symbol": "BW",
+      "unit": "Hz",
+      "columns": [
+        "typ"
+      ],
+      "required": false,
+      "group": "Electrical",
+      "range": [
+        1000.0,
+        100000000.0
+      ],
+      "datasheet_hint": "\"Bandwidth\" (−3 dB) at your gain.",
+      "param": "bw",
+      "tier": "Q"
+    },
+    {
+      "key": "vos",
+      "label": "Offset voltage",
+      "symbol": "V_OS",
+      "unit": "V",
+      "columns": [
+        "typ",
+        "max"
+      ],
+      "required": false,
+      "group": "Electrical",
+      "range": [
+        0,
+        0.01
+      ],
+      "datasheet_hint": "\"Offset voltage, RTI\".",
+      "param": "vos",
+      "tier": "Q"
+    },
+    {
+      "key": "vcm",
+      "label": "Common-mode range",
+      "symbol": "V_CM",
+      "unit": "V",
+      "columns": [
+        "min",
+        "max"
+      ],
+      "required": false,
+      "group": "Electrical",
+      "range": [
+        -20,
+        120
+      ],
+      "datasheet_hint": "\"Common-mode input range\".",
+      "param": "vcm_max",
+      "tier": "Q"
+    },
+    {
+      "key": "pin_count",
+      "label": "Pin count",
+      "symbol": "N_pins",
+      "unit": "",
+      "columns": [
+        "typ"
+      ],
+      "required": false,
+      "group": "Package",
+      "range": [
+        1,
+        2000
+      ],
+      "datasheet_hint": "Package / Pin Configuration drawing on page 1 or 2; count every terminal including the exposed pad.",
+      "tier": "A"
+    }
+  ],
+  "curves": []
+}
