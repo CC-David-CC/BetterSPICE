@@ -514,46 +514,63 @@ class Mos extends Dev {
 /* ------------------------------------------------------------ analog ICs (behavioural) */
 class OpAmp extends Dev {
   spec: ParamSpec = { gain: { def: 1e5, gt: 0 }, gbw: { def: 1e6, gt: 0 }, slew: { def: 1e6, gt: 0 }, vos: { def: 0 }, rail: { def: 0, min: 0 }, iq: { def: 1e-3, min: 0 }, rout: { def: 50, gt: 0 } };
-  iter = true;
-  vint = 0;   // internal (pre-clamp) output state
-  vout = 0;   // clamped target this iteration
+  // Single-pole behavioural op-amp. Linear region is stamped as a VCCS (true Newton, so high-gain feedback
+  // converges in a few iterations); slew limit, rail clamp and shutdown switch the stamp to a fixed target.
+  nl = true; iter = true;
+  vint = 0;            // internal (pre-clamp) output state at the last accepted step
+  region = 0;          // 0 linear, 1 clamped / slewing (fixed target), 2 shutdown (output open)
+  fixedV = 0;
   supplies = false;
   setup() { this.supplies = this.n.length >= 5; }
   rails(c: Ctx): [number, number] {
     if (!this.supplies) return [-15, 15];
     return [nv(c, this.n[4]) + this.p.rail, nv(c, this.n[3]) - this.p.rail];
   }
-  target(c: Ctx) {
-    const vd = nv(c, this.n[0]) - nv(c, this.n[1]) + this.p.vos;
-    const tau = this.p.gain / (2 * Math.PI * this.p.gbw);
-    let v = (this.vint + c.dt / tau * this.p.gain * vd) / (1 + c.dt / tau);
+  coef(c: Ctx) {
+    const tau = this.p.gain / (2 * Math.PI * this.p.gbw), a = c.dt / tau;
+    return { alpha: 1 / (1 + a), beta: (a * this.p.gain) / (1 + a) };
+  }
+  /** linear target and the region it implies for the solution in c.x */
+  classify(c: Ctx): { region: number; v: number; lin: number } {
+    if (this.n.length === 6 && nv(c, this.n[5]) < nv(c, this.n[4]) + 0.8) return { region: 2, v: 0, lin: 0 };
+    const { alpha, beta } = this.coef(c);
+    const lin = alpha * this.vint + beta * (nv(c, this.n[0]) - nv(c, this.n[1]) + this.p.vos);
     const maxd = this.p.slew * c.dt;
-    v = Math.max(this.vint - maxd, Math.min(this.vint + maxd, v));
+    let v = Math.max(this.vint - maxd, Math.min(this.vint + maxd, lin));
     const [lo, hi] = this.rails(c);
-    let out = Math.max(lo, Math.min(hi, v));
-    if (this.n.length === 6 && nv(c, this.n[5]) < nv(c, this.n[4]) + 0.8) out = NaN; // shutdown
-    return { v, out };
+    v = Math.max(lo, Math.min(hi, v));
+    return { region: Math.abs(v - lin) > 1e-12 ? 1 : 0, v, lin };
   }
-  stampA(c: Ctx) { stG(c, this.n[2], 0, 1 / this.p.rout); }
-  stampZ(c: Ctx) {
-    const { out } = this.target(c);
-    this.vout = out;
-    if (!isNaN(out)) stI(c, 0, this.n[2], out / this.p.rout);
-    else stI(c, 0, this.n[2], nv(c, this.n[2]) / this.p.rout); // high impedance: cancel the conductance
+  stampNL(c: Ctx) {
+    const out = this.n[2], g = 1 / this.p.rout;
+    if (this.region === 2) return;
+    stG(c, out, 0, g);
+    if (this.region === 1) { stI(c, 0, out, this.fixedV * g); return; }
+    const { alpha, beta } = this.coef(c);
+    stGm(c, 0, out, this.n[0], this.n[1], beta * g);
+    stI(c, 0, out, (alpha * this.vint + beta * this.p.vos) * g);
   }
-  update(c: Ctx) { const { out } = this.target(c); const d = isNaN(out) ? 0 : Math.abs(out - this.vout); return d > 1e-6 ? d : 0; }
+  update(c: Ctx) {
+    const k = this.classify(c);
+    const changed = k.region !== this.region || (k.region === 1 && Math.abs(k.v - this.fixedV) > 1e-6);
+    this.region = k.region; this.fixedV = k.v;
+    return changed ? 1 : 0;
+  }
   accept(c: Ctx) {
-    const t = this.target(c);
-    this.vint = Math.max(this.rails(c)[0] - 1, Math.min(this.rails(c)[1] + 1, t.v));
+    const k = this.classify(c);
+    const [lo, hi] = this.rails(c);
+    this.vint = k.region === 2 ? this.vint : Math.max(lo - 1, Math.min(hi + 1, k.region === 0 ? k.lin : k.v));
     const vo = nv(c, this.n[2]);
-    const iout = isNaN(t.out) ? 0 : (t.out - vo) / this.p.rout; // current out of the out pin
+    const target = this.region === 0 ? k.lin : this.fixedV;
+    const iout = this.region === 2 ? 0 : (target - vo) / this.p.rout; // current out of the out pin
     const pin = this.n.map(() => 0);
     pin[2] = -iout;
     if (this.supplies) { pin[3] = this.p.iq + Math.max(0, iout); pin[4] = -this.p.iq + Math.min(0, iout); }
     this.pinI = pin;
   }
-  save() { return this.vint; }
-  restore(s: any) { if (typeof s === 'number') this.vint = s; }
+  save() { return [this.vint, this.region, this.fixedV]; }
+  restore(s: any) { if (Array.isArray(s)) { this.vint = s[0]; this.region = s[1]; this.fixedV = s[2]; } else if (typeof s === 'number') this.vint = s; }
+  nlDesc(c: Ctx) { return `in+ ${nv(c, this.n[0]).toFixed(3)} V, in− ${nv(c, this.n[1]).toFixed(3)} V, out ${nv(c, this.n[2]).toFixed(3)} V`; }
 }
 class Comparator extends Dev {
   spec: ParamSpec = { hyst: { def: 0, min: 0 }, tpd: { def: 1e-7, min: 0 }, opendrain: { def: 0 } };
