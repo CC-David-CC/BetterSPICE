@@ -1,0 +1,145 @@
+//! Hierarchy, power flags and global labels (docs/SYMBOLS.md "Connectivity rules").
+mod common;
+use bs_engine::*;
+
+fn path(name: &str) -> std::path::PathBuf {
+    std::path::PathBuf::from(format!("{}/tests/circuits/hier/{}", env!("CARGO_MANIFEST_DIR"), name))
+}
+
+/// Net membership as sorted "part.pin" sets (pin index 1-based), sorted.
+fn membership(c: &Circuit) -> Vec<Vec<String>> {
+    let mut v: Vec<Vec<String>> = c
+        .nets
+        .iter()
+        .map(|n| {
+            let mut m: Vec<String> = n.pins.iter().map(|r| format!("{}.{}", c.parts[r.part].id, r.pin + 1)).collect();
+            m.sort();
+            m
+        })
+        .filter(|m| !m.is_empty())
+        .collect();
+    v.sort();
+    v
+}
+
+fn set(items: &[&str]) -> Vec<String> {
+    let mut v: Vec<String> = items.iter().map(|s| s.to_string()).collect();
+    v.sort();
+    v
+}
+
+#[test]
+fn fixture_nets_follow_the_rules() {
+    let c = load_path(&path("hier_flags.bsc")).unwrap_or_else(|d| panic!("{d:#?}"));
+    let m = membership(&c);
+    let want = vec![
+        // rule 3: gnd parts, the gnd-style flag and flags named GND are ground, in every sheet
+        set(&["G1.1", "R2.2", "RL.2", "S1/G1.1", "S1/R4.2", "S1/R5.2", "S2/G1.1", "S2/R4.2", "S2/R5.2", "V1.2"]),
+        // rule 4: power flags are global
+        set(&["R7.1", "S1/R4.1", "S2/R4.1", "V1.1"]),
+        set(&["R7.2", "S1/R8.2", "S2/R8.2"]),
+        // root local label A (twice) joins sheet S2's pin VIN, i.e. S2's port VIN; the child's own label A stays local
+        set(&["R1.1", "S2/R3.1"]),
+        // sheet pin S1:VIN <-> child port VIN
+        set(&["R1.2", "S1/R3.1"]),
+        set(&["RL.1", "S1/R3.2"]),
+        set(&["S2/R3.2"]),
+        set(&["S1/R8.1"]),
+        set(&["S2/R8.1"]),
+        // global label SDA
+        set(&["R2.1", "S1/R5.1", "S2/R5.1"]),
+    ];
+    let mut want = want;
+    want.sort();
+    assert_eq!(m, want);
+    // ids and probes carry the instance prefix (rule 5)
+    assert!(c.part("S2/R3").is_some());
+    let pr: Vec<&str> = c.file.probes.iter().map(|p| p.label.as_str()).collect();
+    assert!(pr.contains(&"S1/I R3") && pr.contains(&"S2/I R3") && pr.contains(&"V out"), "{pr:?}");
+    assert_eq!(c.file.probes.iter().find(|p| p.label == "S1/I R3").unwrap().part.as_deref(), Some("S1/R3"));
+    // instance blocks: S1 at x + 4000, S2 at x + 8000 (same as the editor's flatten.ts)
+    assert_eq!(c.part("S1/R3").unwrap().pins[0], [4000, 0]);
+    assert_eq!(c.part("S2/R3").unwrap().pins[0], [8000, 0]);
+    // net names: global names unprefixed, locals prefixed
+    let names: Vec<&str> = c.nets.iter().map(|n| n.name.as_str()).collect();
+    assert!(names.contains(&"VCC") && names.contains(&"SDA") && names.contains(&"VSS") && names.contains(&"A"), "{names:?}");
+    // it simulates: VCC = 5 V everywhere
+    let op = analysis::op(&c).unwrap();
+    let k = c.part("S2/R4").unwrap().nets[0];
+    assert!((op.node_v[k] - 5.0).abs() < 1e-9);
+}
+
+#[test]
+fn diags_name_prefixed_parts() {
+    let c = load_path(&path("hier_flags.bsc")).unwrap();
+    // S1/R8 pin 1 touches nothing: the warning names the prefixed id
+    let w: Vec<&Diag> = c.diags.iter().filter(|d| d.code == codes::E_UNCONNECTED_PIN).collect();
+    assert!(w.iter().any(|d| d.parts.contains(&"S1/R8".to_string()) && d.message.contains("S1/R8")), "{w:#?}");
+}
+
+#[test]
+fn missing_sheet_file_is_an_exact_error() {
+    let txt = std::fs::read_to_string(path("hier_flags.bsc")).unwrap();
+    match load(&txt) {
+        Ok(_) => panic!("S2 has no loaded document"),
+        Err(d) => {
+            let e = d.iter().find(|d| d.code == codes::E_MODEL).unwrap();
+            assert_eq!(e.message, "Sheet S2 (Stage) refers to stage.bsc, which is not loaded.");
+        }
+    }
+}
+
+#[test]
+fn local_label_shares_the_sheet_namespace_with_flags_and_ports() {
+    // rule 2 inside a child: a local label named like a power flag of that sheet is that global net,
+    // a local label named like a port is that port
+    let json = r#"{"bsc":1,"parts":[{"id":"V1","type":"vdc","pins":[[0,0],[0,4]]},{"id":"G","type":"gnd","pins":[[0,4]]}],
+      "power":[{"net":"VCC","at":[0,0]}],
+      "sheets":[{"id":"S1","name":"x","at":[10,0],"size":[4,4],"pins":[{"name":"IN","side":"l","offset":2}],
+        "doc":{"bsc":1,"parts":[{"id":"R1","type":"res","pins":[[0,0],[4,0]]},{"id":"R2","type":"res","pins":[[0,6],[4,6]]},{"id":"G","type":"gnd","pins":[[4,0]]}],
+          "labels":[{"name":"VCC","at":[0,0]},{"name":"IN","at":[4,6]}],
+          "power":[{"net":"VCC","at":[20,20]}],
+          "ports":[{"name":"IN","at":[0,6]}]}}],
+      "wires":[[0,0,10,2]]}"#;
+    let c = load(json).unwrap_or_else(|d| panic!("{d:#?}"));
+    let m = membership(&c);
+    assert!(m.contains(&set(&["S1/R1.1", "S1/R2.1", "S1/R2.2", "V1.1"])), "{m:?}");
+    // V1+ is also wired to sheet pin IN -> port IN -> R2 both ends (label IN = port IN)
+    let k = c.part("S1/R2").unwrap();
+    assert_eq!(k.nets[0], k.nets[1]);
+    assert_eq!(k.nets[0], c.part("V1").unwrap().nets[0]);
+}
+
+#[test]
+fn root_local_label_does_not_join_a_child_global() {
+    // rule 4: plain labels are local to their sheet
+    let json = r#"{"bsc":1,"parts":[{"id":"R1","type":"res","pins":[[0,0],[0,4]]},{"id":"G","type":"gnd","pins":[[0,4]]}],
+      "labels":[{"name":"SDA","at":[0,0]}],
+      "sheets":[{"id":"S1","name":"x","at":[10,0],"size":[4,4],"pins":[],
+        "doc":{"bsc":1,"parts":[{"id":"R2","type":"res","pins":[[0,0],[4,0]]},{"id":"G","type":"gnd","pins":[[4,0]]}],"globals":[{"name":"SDA","at":[0,0]}]}}]}"#;
+    let c = load(json).unwrap_or_else(|d| panic!("{d:#?}"));
+    assert_ne!(c.part("R1").unwrap().nets[0], c.part("S1/R2").unwrap().nets[0]);
+}
+
+#[test]
+fn flat_files_are_unchanged() {
+    // legacy: labels 0 / GND are ground, equal labels join
+    let c = common::net(&[("V1", "vdc", &["a", "0"], "{}"), ("R1", "res", &["a", "0"], "{}")]);
+    let op = analysis::op(&c).unwrap();
+    assert!((common::v(&op, "a") - 5.0).abs() < 1e-9);
+    // re-netlisting the flat file of a hierarchical circuit gives the same nets
+    let h = load_path(&path("hier_flags.bsc")).unwrap();
+    let again = bs_engine::parse(&serde_json::to_string(&h.file).unwrap()).unwrap();
+    assert_eq!(membership(&h), membership(&again));
+}
+
+#[test]
+fn fixture_matches_the_editor_topology() {
+    // hier_flags.editor-nets.json = membership computed by ui/src/editor/flatten.ts + ui/src/engine/topology.ts
+    // (node, type stripping) on the same fixture; regenerate when the editor's rules change
+    let want: Vec<Vec<String>> = serde_json::from_str(&std::fs::read_to_string(path("hier_flags.editor-nets.json")).unwrap()).unwrap();
+    let mut want = want;
+    want.sort();
+    let c = load_path(&path("hier_flags.bsc")).unwrap();
+    assert_eq!(membership(&c), want);
+}

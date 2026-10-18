@@ -32,8 +32,83 @@ pub struct BscFile {
     pub labels: Vec<LabelDef>,
     #[serde(default)]
     pub probes: Vec<ProbeDef>,
+    /// Power flags: same net name = same net, globally; style `gnd` or net GND / 0 is ground.
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    pub power: Vec<PowerDef>,
+    /// Global labels (join across sheets).
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    pub globals: Vec<LabelDef>,
+    /// Decorations, no electrical meaning.
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    pub graphics: Vec<Value>,
+    /// Hierarchical sheet instances.
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    pub sheets: Vec<SheetDef>,
+    /// Ports of a child sheet (join the parent's sheet pin of the same name).
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    pub ports: Vec<LabelDef>,
     #[serde(flatten)]
     pub extra: Map<String, Value>,
+}
+
+#[derive(Clone, Debug, Default, Serialize, Deserialize)]
+pub struct PowerDef {
+    pub net: String,
+    pub at: [i32; 2],
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub style: Option<String>,
+    #[serde(flatten)]
+    pub extra: Map<String, Value>,
+}
+
+impl PowerDef {
+    /// Rule 3 of SYMBOLS.md "Connectivity rules".
+    pub fn is_ground(&self) -> bool {
+        self.style.as_deref() == Some("gnd") || self.net.eq_ignore_ascii_case("gnd") || self.net == "0"
+    }
+}
+
+#[derive(Clone, Debug, Default, Serialize, Deserialize)]
+pub struct SheetPinDef {
+    pub name: String,
+    #[serde(default)]
+    pub side: String,
+    #[serde(default)]
+    pub offset: i32,
+    #[serde(flatten)]
+    pub extra: Map<String, Value>,
+}
+
+#[derive(Clone, Debug, Default, Serialize, Deserialize)]
+pub struct SheetDef {
+    pub id: String,
+    #[serde(default)]
+    pub name: String,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub file: Option<String>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub doc: Option<Box<BscFile>>,
+    #[serde(default)]
+    pub at: [i32; 2],
+    #[serde(default)]
+    pub size: [i32; 2],
+    #[serde(default)]
+    pub pins: Vec<SheetPinDef>,
+    #[serde(flatten)]
+    pub extra: Map<String, Value>,
+}
+
+impl SheetDef {
+    /// Grid point of a sheet pin (rule 4).
+    pub fn pin_at(&self, p: &SheetPinDef) -> [i32; 2] {
+        let ([x, y], [w, h]) = (self.at, self.size);
+        match p.side.as_str() {
+            "r" => [x + w, y + p.offset],
+            "t" => [x + p.offset, y],
+            "b" => [x + p.offset, y + h],
+            _ => [x, y + p.offset],
+        }
+    }
 }
 
 fn one() -> u32 {
@@ -178,6 +253,9 @@ pub struct Circuit {
     pub diags: Vec<Diag>,
     /// True if at least one ground part exists.
     pub has_ground: bool,
+    /// Problems found while flattening sheets (missing child documents).
+    #[serde(default)]
+    pub load_diags: Vec<Diag>,
 }
 
 pub fn point_key(p: [i32; 2]) -> String {
@@ -273,6 +351,7 @@ pub fn parse_file(json: &str) -> Result<BscFile, Vec<Diag>> {
 
 /// Build nets from geometry. Never fails; problems become diags later.
 pub fn netlist(file: BscFile) -> Circuit {
+    let (file, flat_diags) = if crate::hier::is_hier(&file) { crate::hier::flatten(&file) } else { (file, Vec::new()) };
     // Collect points.
     let mut idx: BTreeMap<[i32; 2], usize> = BTreeMap::new();
     let mut pts: Vec<[i32; 2]> = Vec::new();
@@ -312,19 +391,20 @@ pub fn netlist(file: BscFile) -> Circuit {
             }
         }
     }
-    // labels: same name joins; names "0", "gnd", "GND" join ground
-    let mut by_name: BTreeMap<String, usize> = BTreeMap::new();
+    // labels: equal join keys join; "GROUND" (gnd power flag, label 0 / GND) joins ground
+    let mut by_key: BTreeMap<String, usize> = BTreeMap::new();
     for (l, &q) in file.labels.iter().zip(&label_pts) {
-        let nm = l.name.trim();
-        if nm.eq_ignore_ascii_case("gnd") || nm == "0" {
-            dsu.union(q, gnd_v);
-            has_ground = true;
-            continue;
-        }
-        if let Some(&o) = by_name.get(nm) {
-            dsu.union(q, o);
-        } else {
-            by_name.insert(nm.to_string(), q);
+        for k in crate::hier::label_keys(l) {
+            if k == "GROUND" {
+                dsu.union(q, gnd_v);
+                has_ground = true;
+                continue;
+            }
+            if let Some(&o) = by_key.get(&k) {
+                dsu.union(q, o);
+            } else {
+                by_key.insert(k, q);
+            }
         }
     }
     // Assign net ids. Ground root = net 0. Others ordered by the smallest
@@ -390,5 +470,5 @@ pub fn netlist(file: BscFile) -> Circuit {
     for (i, &p) in pts.iter().enumerate() {
         net_of_point.insert(point_key(p), net_of_pt[i]);
     }
-    Circuit { file, parts, nets, net_of_point, diags: Vec::new(), has_ground }
+    Circuit { file, parts, nets, net_of_point, diags: Vec::new(), has_ground, load_diags: flat_diags }
 }
