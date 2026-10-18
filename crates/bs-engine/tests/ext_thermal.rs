@@ -163,6 +163,12 @@ fn thermocouple_emf_nist() {
     assert!((thermocouple_emf("E", 100.0, 0.0) - 6.319e-3).abs() < 2e-6);
     assert!((thermocouple_emf("N", 100.0, 0.0) - 2.774e-3).abs() < 2e-6);
     assert!((thermocouple_emf("K", 1000.0, 0.0) - 41.276e-3).abs() < 5e-6);
+    // ranges with their own ITS-90 coefficient sets: E and N below 0 degC, J above 760 degC
+    assert!((thermocouple_emf("E", -100.0, 0.0) + 5.237e-3).abs() < 3e-6);
+    assert!((thermocouple_emf("E", -200.0, 0.0) + 8.825e-3).abs() < 3e-6);
+    assert!((thermocouple_emf("N", -100.0, 0.0) + 2.407e-3).abs() < 3e-6);
+    assert!((thermocouple_emf("N", -200.0, 0.0) + 3.990e-3).abs() < 3e-6);
+    assert!((thermocouple_emf("J", 1000.0, 0.0) - 57.953e-3).abs() < 5e-6);
     // in a circuit: + pin open-circuit voltage E(t_hot) - E(t_cold)
     let c = net(&[("X1", "tcouple", &["a", "0"], r#"{"t_hot":100,"t_cold":25}"#), ("R1", "res", &["a", "0"], r#"{"r":1e9}"#)]);
     let op = analysis::op(&c).unwrap();
