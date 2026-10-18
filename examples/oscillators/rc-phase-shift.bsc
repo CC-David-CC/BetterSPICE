@@ -1,0 +1,32 @@
+{
+  "bsc": 1,
+  "name": "RC phase-shift oscillator",
+  "category": "Oscillators",
+  "description": "Three RC high-pass sections shift the phase by 180° at f = 1/(2πRC√6) ≈ 650 Hz and attenuate by 29; the inverting amplifier (gain −33) adds the other 180° and makes up the loss. The output grows until the op-amp limits it.",
+  "sim": {"dt":5e-7,"speed":0.002,"vRange":15,"simulate":{"stop":0.05,"maxStep":0.000001}},
+  "parts": [
+    {"id":"C1","type":"cap","pins":[[6,5],[10,5]],"p":{"c":1e-8,"ic":0.1}},
+    {"id":"C2","type":"cap","pins":[[10,5],[14,5]],"p":{"c":1e-8}},
+    {"id":"C3","type":"cap","pins":[[14,5],[18,5]],"p":{"c":1e-8}},
+    {"id":"R3","type":"res","pins":[[18,5],[22,5]],"p":{"r":10000}},
+    {"id":"R1","type":"res","pins":[[10,7],[10,11]],"p":{"r":10000}},
+    {"id":"R2","type":"res","pins":[[14,7],[14,11]],"p":{"r":10000}},
+    {"id":"U1","type":"opamp","variant":"3pin","pins":[[24,7],[24,5],[28,6]],"p":{"gain":200000,"gbw":3000000,"slew":13000000,"rail":1.5,"rout":50}},
+    {"id":"RF","type":"res","pins":[[24,2],[28,2]],"p":{"r":330000}},
+    {"id":"GND1","type":"gnd","pins":[[18,12]]}
+  ],
+  "wires": [
+    [6,0,6,5], [6,0,30,0], [30,0,30,6], [10,5,10,7], [10,11,10,12], [14,5,14,7],
+    [14,11,14,12], [22,5,23,5], [23,5,24,5], [23,2,23,5], [23,2,24,2], [28,2,29,2],
+    [29,2,29,6], [28,6,29,6], [29,6,30,6], [30,6,33,6], [24,7,24,12], [10,12,14,12],
+    [14,12,18,12], [18,12,24,12]
+  ],
+  "labels": [
+    {"name":"VOUT","at":[33,6]}
+  ],
+  "probes": [
+    {"label":"V out","kind":"v","at":[33,6]},
+    {"label":"V after 1st RC","kind":"v","at":[10,5]},
+    {"label":"V after 2nd RC","kind":"v","at":[14,5]}
+  ]
+}

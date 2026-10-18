@@ -1,0 +1,30 @@
+{
+  "bsc": 1,
+  "name": "Two-inverter RC oscillator",
+  "category": "Oscillators",
+  "description": "The classic CMOS-gate oscillator: N1 and N2 form a loop that C1 keeps flipping through R1, f ≈ 1/(2.2·R1·C1) ≈ 4.5 kHz. R2 protects N1’s input from the over-swing at node X.",
+  "sim": {"dt":2e-8,"speed":0.0005,"vRange":5,"simulate":{"stop":0.002,"maxStep":5e-8}},
+  "parts": [
+    {"id":"N1","type":"not","pins":[[8,6],[12,6]],"p":{"vdd":5,"tpd":2e-8}},
+    {"id":"N2","type":"not","pins":[[16,6],[20,6]],"p":{"vdd":5,"tpd":2e-8}},
+    {"id":"R2","type":"res","pins":[[4,6],[8,6]],"p":{"r":100000}},
+    {"id":"R1","type":"res","pins":[[7,10],[11,10]],"p":{"r":100000}},
+    {"id":"C1","type":"cap","pins":[[11,2],[15,2]],"p":{"c":1e-9,"ic":0}},
+    {"id":"RL","type":"res","pins":[[26,8],[26,12]],"p":{"r":100000}},
+    {"id":"GND1","type":"gnd","pins":[[26,14]]}
+  ],
+  "wires": [
+    [12,6,14,6], [14,6,16,6], [14,6,14,10], [4,10,7,10], [11,10,14,10], [4,6,4,10],
+    [4,2,4,6], [20,6,22,6], [22,2,22,6], [4,2,11,2], [15,2,22,2], [22,6,26,6],
+    [26,6,26,8], [26,12,26,14]
+  ],
+  "labels": [
+    {"name":"X","at":[4,2]},
+    {"name":"OUT","at":[26,6]}
+  ],
+  "probes": [
+    {"label":"V X","kind":"v","at":[4,2]},
+    {"label":"V out","kind":"v","at":[26,6]},
+    {"label":"V N1 out","kind":"v","at":[14,6]}
+  ]
+}
