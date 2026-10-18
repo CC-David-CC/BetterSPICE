@@ -514,7 +514,7 @@ fn cmd_verify_approx(args: &Args) -> ExitCode {
     print!("{}", bs_verify::approx::text_table(&results));
     println!();
     for (d, w, ok, n) in bs_verify::approx::by_device(&results) {
-        println!("{d}: approximate ±{w:.1} % ({ok} / {n} fixtures measured)");
+        println!("{d}: approximate ±{} % ({ok} / {n} fixtures measured)", bs_verify::approx::pct(w));
     }
     if let Some(j) = args.opt(&["json"]) {
         if let Err(e) = std::fs::write(j, serde_json::to_string_pretty(&results).unwrap_or_default()) {

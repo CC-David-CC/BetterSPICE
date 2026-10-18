@@ -342,8 +342,12 @@ impl Worker {
             o.mapped = Some(mapped);
             return o;
         }
-        // subcircuits
-        crate::ic::validate_ic(self, job, lib, &deck, &conv, class, &name, &pins, missing)
+        // subcircuits (macromodels with many behavioural sources need more time per sweep)
+        let saved = self.timeout;
+        self.timeout = self.timeout.max(Duration::from_secs(20));
+        let o = crate::ic::validate_ic(self, job, lib, &deck, &conv, class, &name, &pins, missing);
+        self.timeout = saved;
+        o
     }
 }
 
