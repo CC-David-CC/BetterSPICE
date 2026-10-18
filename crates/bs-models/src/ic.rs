@@ -261,7 +261,7 @@ pub fn opamp_benches(roles: &[&str], vs: f64, t_step: f64) -> Vec<Bench> {
     zo.push(El::Dut { nodes: on });
     zo.extend(ox);
     let mut st = sup();
-    st.push(vsrc("VIN", "bsinp", "0", Src::Pulse { v1: -1.0, v2: 1.0, td: t_step * 0.1, tr: 1e-9, pw: t_step, per: 3.0 * t_step }));
+    st.push(vsrc("VIN", "bsinp", "0", Src::Pulse { v1: -1.0, v2: 1.0, td: t_step * 0.1, tr: 1e-9, pw: 3.0 * t_step, per: 6.0 * t_step }));
     st.push(res("RL", "bsout", "0", 10e3));
     st.push(El::Dut { nodes: bn });
     st.extend(bx);
@@ -324,12 +324,21 @@ pub fn opamp_measures(plots: &[Plot], vs: f64) -> BTreeMap<String, f64> {
     }
     if let Some(p) = plots.get(3) {
         if let Some(vo) = p.get("v(bsout)") {
-            // rising edge after the pulse delay: 10 % -> 90 % of the final step (-1 -> 1)
-            let t10 = x_at(&p.x, vo, -0.6);
-            let t90 = x_at(&p.x, vo, 0.6);
-            if let (Some(a), Some(b)) = (t10, t90) {
-                if b > a {
-                    put(&mut m, "slew", Some(1.2 / (b - a)));
+            // rising edge after the input step: 20 % -> 80 % of the actual output change
+            let tend = p.x.last().copied().unwrap_or(0.0);
+            let td = tend / 12.0; // pulse delay = 0.1 t_step, stop = 1.2 t_step
+            let k0 = p.x.iter().position(|t| *t >= td * 0.999).unwrap_or(0);
+            let v0 = vo[k0.saturating_sub(1).min(vo.len() - 1)];
+            let v1 = *vo.last().unwrap();
+            if (v1 - v0).abs() > 0.5 && k0 < vo.len() {
+                let xs = &p.x[k0..];
+                let ys = &vo[k0..];
+                let t20 = x_at(xs, ys, v0 + 0.2 * (v1 - v0));
+                let t80 = x_at(xs, ys, v0 + 0.8 * (v1 - v0));
+                if let (Some(a), Some(b)) = (t20, t80) {
+                    if b > a {
+                        put(&mut m, "slew", Some(0.6 * (v1 - v0).abs() / (b - a)));
+                    }
                 }
             }
         }
@@ -841,7 +850,28 @@ pub fn fit_opamp(m: &BTreeMap<String, f64>, roles: &[&str], vs: f64, t_step: f64
     let pinmap = pinmap_for(roles, &["inp", "inn", "out", "vp", "vn"])?;
     // engine check on the same benches (our part pins: in+, in-, out, v+, v-)
     let benches = opamp_benches(&["inp", "inn", "out", "vp", "vn"], vs, t_step);
-    let ours = engine_measures(&benches, &ty, Some("5pin"), &params, &[0, 1, 2, 3, 4], &|p| opamp_measures(p, vs)).unwrap_or_default();
+    let mut params = params;
+    let mut ours = engine_measures(&benches, &ty, Some("5pin"), &params, &[0, 1, 2, 3, 4], &|p| opamp_measures(p, vs)).unwrap_or_default();
+    // one correction pass: our macromodel's measured GBW / slew / swing differ from the parameter
+    // values by its own pole and clamp shapes; rescale towards the vendor measurements
+    let worst = |o: &BTreeMap<String, f64>| ["gbw", "slew"].iter().filter_map(|k| Some(rel_err(*o.get(*k)?, *m.get(*k)?, 1.0))).fold(0.0, f64::max);
+    let mut p2 = params.clone();
+    for k in ["gbw", "slew"] {
+        if let (Some(a), Some(b), Some(v)) = (ours.get(k), m.get(k), params.get(k).copied()) {
+            if *a > 0.0 && b.is_finite() && *b > 0.0 {
+                p2.insert(k.to_string(), v * (b / a).clamp(0.2, 5.0));
+            }
+        }
+    }
+    if let (Some(h_ours), Some(h_vendor), Some(r)) = (ours.get("headroom"), m.get("headroom"), params.get("rail").copied()) {
+        p2.insert("rail".to_string(), (r + (h_vendor - h_ours)).max(0.0));
+    }
+    if let Ok(o2) = engine_measures(&benches, &ty, Some("5pin"), &p2, &[0, 1, 2, 3, 4], &|p| opamp_measures(p, vs)) {
+        if worst(&o2) < worst(&ours) {
+            params = p2;
+            ours = o2;
+        }
+    }
     let mut at = BTreeMap::new();
     at.insert("vs".into(), vs);
     let mut f = finish_fit(&ty, Some("5pin".into()), params, pinmap, at, m, &ours, &[("vos", 1e-3), ("gbw", 1.0), ("slew", 1.0), ("a0_db", 1.0), ("iq", 1e-6)]);
