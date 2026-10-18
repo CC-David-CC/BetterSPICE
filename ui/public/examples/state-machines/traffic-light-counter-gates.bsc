@@ -1,0 +1,55 @@
+{
+  "bsc": 1,
+  "name": "Traffic light from a counter and gates",
+  "category": "State machines",
+  "description": "A two-bit counter steps through four states and three gates decode the lamps: green for states 0 and 1, yellow for state 2, red for state 3 (G = Q1′, Y = Q1·Q0′, R = Q1·Q0). The simplest sequencer: a counter plus decoding logic, with no state-machine block at all.",
+  "sim": {"dt":0.00001,"speed":0.002,"vRange":5,"simulate":{"stop":0.016,"maxStep":0.00002}},
+  "parts": [
+    {"id":"VC","type":"vsquare","pins":[[3,4],[3,8]],"p":{"vlo":0,"vhi":5,"freq":1000}},
+    {"id":"UC","type":"counter4","pins":[[17,20],[23,17],[23,19],[23,21],[23,23]]},
+    {"id":"NG","type":"gate","variant":"inv","pins":[[33,14],[39,14]]},
+    {"id":"NQ","type":"gate","variant":"inv","pins":[[33,22],[39,22]]},
+    {"id":"AY","type":"gate","variant":"and2","pins":[[45,21],[45,23],[51,22]]},
+    {"id":"AR","type":"gate","variant":"and2","pins":[[45,29],[45,31],[51,30]]},
+    {"id":"RDG","type":"res","pins":[[54,14],[57,14]],"p":{"r":330}},
+    {"id":"DG","type":"led","pins":[[57,14],[61,14]],"p":{"color":"green"}},
+    {"id":"RDY","type":"res","pins":[[54,22],[57,22]],"p":{"r":330}},
+    {"id":"DY","type":"led","pins":[[57,22],[61,22]],"p":{"color":"yellow"}},
+    {"id":"RDR","type":"res","pins":[[54,30],[57,30]],"p":{"r":330}},
+    {"id":"DR","type":"led","pins":[[57,30],[61,30]],"p":{"color":"red"}},
+    {"id":"GND1","type":"gnd","pins":[[3,9]]},
+    {"id":"GND2","type":"gnd","pins":[[62,15]]},
+    {"id":"GND3","type":"gnd","pins":[[62,23]]},
+    {"id":"GND4","type":"gnd","pins":[[62,31]]}
+  ],
+  "wires": [
+    [39,14,54,14], [39,22,45,22], [45,22,45,23], [51,22,54,22], [51,30,54,30], [3,2,3,4],
+    [15,20,17,20], [3,8,3,9], [61,14,62,14], [62,14,62,15], [61,22,62,22], [62,22,62,23],
+    [61,30,62,30], [62,30,62,31], [23,17,25,17], [31,22,33,22], [43,31,45,31], [23,19,25,19],
+    [31,14,33,14], [43,21,45,21], [43,29,45,29], [23,21,25,21], [23,23,25,23]
+  ],
+  "labels": [
+    {"name":"G","at":[39,14]},
+    {"name":"Y","at":[51,22]},
+    {"name":"R","at":[51,30]},
+    {"name":"CLK","at":[3,2]},
+    {"name":"CLK","at":[15,20]},
+    {"name":"Q0","at":[25,17]},
+    {"name":"Q0","at":[31,22]},
+    {"name":"Q0","at":[43,31]},
+    {"name":"Q1","at":[25,19]},
+    {"name":"Q1","at":[31,14]},
+    {"name":"Q1","at":[43,21]},
+    {"name":"Q1","at":[43,29]},
+    {"name":"NC_UC_q2","at":[25,21]},
+    {"name":"NC_UC_q3","at":[25,23]}
+  ],
+  "probes": [
+    {"label":"CLK","kind":"v","at":[3,2]},
+    {"label":"Q0","kind":"v","at":[25,17]},
+    {"label":"Q1","kind":"v","at":[25,19]},
+    {"label":"G","kind":"v","at":[39,14]},
+    {"label":"Y","kind":"v","at":[51,22]},
+    {"label":"R","kind":"v","at":[51,30]}
+  ]
+}

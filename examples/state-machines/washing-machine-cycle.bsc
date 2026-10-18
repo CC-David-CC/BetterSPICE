@@ -1,0 +1,46 @@
+{
+  "bsc": 1,
+  "name": "Washing machine cycle controller",
+  "category": "State machines",
+  "description": "A START pulse runs the timed programme fill, wash, drain, spin and done. Each state switches a different output: the inlet valve, the drum motor, the drain pump and the DONE lamp. The step times are scaled to milliseconds so the whole cycle fits in the simulation.",
+  "sim": {"dt":0.00002,"speed":0.004,"vRange":5,"simulate":{"stop":0.04,"maxStep":0.00004}},
+  "parts": [
+    {"id":"VS","type":"vpwl","pins":[[3,4],[3,8]],"p":{"points":[[0,0],[0.002,0],[0.002002,5],[0.0025,5],[0.002502,0],[0.04,0]]}},
+    {"id":"U1","type":"fsm","pins":[[21,18],[27,15],[27,17],[27,19],[27,21],[24,25]],"p":{"vhi":5,"initial":"idle","clk":0,"states":[{"name":"idle","out":"0000"},{"name":"fill","out":"1000"},{"name":"wash","out":"0100"},{"name":"drain","out":"0010"},{"name":"spin","out":"0110"},{"name":"done","out":"0001"}],"transitions":[{"from":"idle","to":"fill","when":"in0"},{"from":"fill","to":"wash","after":0.004},{"from":"wash","to":"drain","after":0.008},{"from":"drain","to":"spin","after":0.004},{"from":"spin","to":"done","after":0.006},{"from":"done","to":"idle","after":0.005}],"inputs":1,"outputs":4}},
+    {"id":"RD1","type":"res","pins":[[38,12],[41,12]],"p":{"r":330}},
+    {"id":"D1","type":"led","pins":[[41,12],[45,12]],"p":{"color":"blue"}},
+    {"id":"RD2","type":"res","pins":[[38,16],[41,16]],"p":{"r":330}},
+    {"id":"D2","type":"led","pins":[[41,16],[45,16]],"p":{"color":"green"}},
+    {"id":"RD3","type":"res","pins":[[38,20],[41,20]],"p":{"r":330}},
+    {"id":"D3","type":"led","pins":[[41,20],[45,20]],"p":{"color":"yellow"}},
+    {"id":"RD4","type":"res","pins":[[38,24],[41,24]],"p":{"r":330}},
+    {"id":"D4","type":"led","pins":[[41,24],[45,24]],"p":{"color":"white"}},
+    {"id":"GND1","type":"gnd","pins":[[3,9]]},
+    {"id":"GND2","type":"gnd","pins":[[24,26]]},
+    {"id":"GND3","type":"gnd","pins":[[46,13]]},
+    {"id":"GND4","type":"gnd","pins":[[46,17]]},
+    {"id":"GND5","type":"gnd","pins":[[46,21]]},
+    {"id":"GND6","type":"gnd","pins":[[46,25]]}
+  ],
+  "wires": [
+    [27,15,38,15], [38,12,38,15], [27,17,38,17], [38,16,38,17], [27,19,38,19], [38,19,38,20],
+    [27,21,38,21], [38,21,38,24], [3,2,3,4], [19,18,21,18], [3,8,3,9], [24,25,24,26],
+    [45,12,46,12], [46,12,46,13], [45,16,46,16], [46,16,46,17], [45,20,46,20], [46,20,46,21],
+    [45,24,46,24], [46,24,46,25]
+  ],
+  "labels": [
+    {"name":"VALVE","at":[27,15]},
+    {"name":"MOTOR","at":[27,17]},
+    {"name":"PUMP","at":[27,19]},
+    {"name":"DONE","at":[27,21]},
+    {"name":"START","at":[3,2]},
+    {"name":"START","at":[19,18]}
+  ],
+  "probes": [
+    {"label":"START","kind":"v","at":[3,2]},
+    {"label":"VALVE","kind":"v","at":[27,15]},
+    {"label":"MOTOR","kind":"v","at":[27,17]},
+    {"label":"PUMP","kind":"v","at":[27,19]},
+    {"label":"DONE","kind":"v","at":[27,21]}
+  ]
+}

@@ -1750,5 +1750,205 @@
     "name": "Two-digit counter 00 to 59 on 7-segment displays",
     "description": "Two cascaded 74HC161 counters: the units digit counts 0 to 9 (reset on 10), its carry clocks the tens digit that counts 0 to 5 (reset on 6), so the display runs 00 to 59 like the seconds of a clock. Two CD4511 decoders drive the two seven-segment digits. (Run at 1 kHz here, so 60 counts take 60 ms.)",
     "file": "counters-and-registers/digital-stopwatch-seconds.bsc"
+  },
+  {
+    "category": "State machines",
+    "family": "logic",
+    "slug": "traffic-light-counter-gates",
+    "name": "Traffic light from a counter and gates",
+    "description": "A two-bit counter steps through four states and three gates decode the lamps: green for states 0 and 1, yellow for state 2, red for state 3 (G = Q1′, Y = Q1·Q0′, R = Q1·Q0). The simplest sequencer: a counter plus decoding logic, with no state-machine block at all.",
+    "file": "state-machines/traffic-light-counter-gates.bsc"
+  },
+  {
+    "category": "State machines",
+    "family": "logic",
+    "slug": "pedestrian-crossing-controller",
+    "name": "Pedestrian crossing controller",
+    "description": "Cars have green until a pedestrian presses REQ. The light then goes yellow, red with WALK for the pedestrians, and back to green; the machine only reacts to a request after the cars have had a minimum green time. State-machine block with five outputs: car red, yellow, green and pedestrian WALK / DONT WALK.",
+    "file": "state-machines/pedestrian-crossing-controller.bsc"
+  },
+  {
+    "category": "State machines",
+    "family": "logic",
+    "slug": "sequence-detector-1011",
+    "name": "Sequence detector for 1011",
+    "description": "A synchronous state machine watches a serial bit stream and raises DET for one clock after each 1011, including overlapping occurrences (1011011 contains two). Five states remember how much of the pattern has been seen: the textbook Moore-machine example.",
+    "file": "state-machines/sequence-detector-1011.bsc"
+  },
+  {
+    "category": "State machines",
+    "family": "logic",
+    "slug": "vending-machine-controller",
+    "name": "Vending machine controller",
+    "description": "A snack costs 15 cents. The machine accepts nickels (5) and dimes (10), keeps the credit in its state, dispenses when 15 cents are reached and also returns a nickel in change when a dime takes the credit to 20. Outputs: DISPENSE, CHANGE and a CREDIT lamp.",
+    "file": "state-machines/vending-machine-controller.bsc"
+  },
+  {
+    "category": "State machines",
+    "family": "logic",
+    "slug": "turnstile-controller",
+    "name": "Turnstile controller",
+    "description": "A coin unlocks the turnstile and a push locks it again. Pushing a locked turnstile or dropping more coins into an unlocked one changes nothing. Two states and two inputs: the classic first finite-state-machine example. The stimulus tries PUSH, COIN, COIN, PUSH, PUSH in turn.",
+    "file": "state-machines/turnstile-controller.bsc"
+  },
+  {
+    "category": "State machines",
+    "family": "logic",
+    "slug": "combination-lock-fsm",
+    "name": "Combination lock (2-1-3)",
+    "description": "Three keys K1, K2, K3 must be pressed in the order 2, 1, 3 to open the lock; any wrong key sends the machine back to the start. When the code is right, UNLOCK stays on for 4 ms (the solenoid) and the lock re-arms. The stimulus tries a wrong code first (2, 3) and then the right one.",
+    "file": "state-machines/combination-lock-fsm.bsc"
+  },
+  {
+    "category": "State machines",
+    "family": "logic",
+    "slug": "led-dice-fsm",
+    "name": "Electronic dice",
+    "description": "Hold the ROLL button and a six-state machine cycles through the faces 1 to 6 at 5 kHz, far too fast to follow; release it and the dice stops on a random-looking face. Seven LEDs in the pattern of a die show the pips (corners, sides, centre). Two rolls are played in the run.",
+    "file": "state-machines/led-dice-fsm.bsc"
+  },
+  {
+    "category": "State machines",
+    "family": "logic",
+    "slug": "knight-rider-scanner",
+    "name": "Knight Rider scanner",
+    "description": "A ten-state machine moves one lit LED along a row of six and back again, bouncing at the ends like the scanner on KITT: 1, 2, 3, 4, 5, 6, 5, 4, 3, 2 and round again. One state per clock; the logic analyzer shows the six outputs as a back-and-forth staircase.",
+    "file": "state-machines/knight-rider-scanner.bsc"
+  },
+  {
+    "category": "State machines",
+    "family": "logic",
+    "slug": "two-way-traffic-light",
+    "name": "Two-way intersection traffic lights",
+    "description": "Six timed states run a crossing: north-south green, yellow, all red, then east-west green, yellow, all red. The all-red gaps clear the junction so the two directions are never green together. Outputs are the six lamps NS red / yellow / green and EW red / yellow / green.",
+    "file": "state-machines/two-way-traffic-light.bsc"
+  },
+  {
+    "category": "State machines",
+    "family": "logic",
+    "slug": "elevator-door-controller",
+    "name": "Elevator door controller",
+    "description": "The OPEN button starts the door motor opening; the door stays open for 4 ms and then closes. If the light-curtain SENSOR is interrupted while the door is closing, the controller reverses and opens it again. Outputs drive the open and close motor windings.",
+    "file": "state-machines/elevator-door-controller.bsc"
+  },
+  {
+    "category": "State machines",
+    "family": "logic",
+    "slug": "washing-machine-cycle",
+    "name": "Washing machine cycle controller",
+    "description": "A START pulse runs the timed programme fill, wash, drain, spin and done. Each state switches a different output: the inlet valve, the drum motor, the drain pump and the DONE lamp. The step times are scaled to milliseconds so the whole cycle fits in the simulation.",
+    "file": "state-machines/washing-machine-cycle.bsc"
+  },
+  {
+    "category": "Logic families",
+    "family": "logic",
+    "slug": "cmos-inverter-transfer",
+    "name": "CMOS inverter and its transfer curve",
+    "description": "A PMOS pulls the output to VDD and an NMOS pulls it to ground, never both at once, so the inverter only draws current while it switches. A slow triangle on IN sweeps the input from 0 to 5 V and back: the output flips near VDD/2 with a sharp, nearly rectangular transfer curve.",
+    "file": "logic-families/cmos-inverter-transfer.bsc"
+  },
+  {
+    "category": "Logic families",
+    "family": "logic",
+    "slug": "cmos-nand-gate",
+    "name": "CMOS NAND gate (4 transistors)",
+    "description": "Two parallel PMOS transistors pull the output up when either input is low; two series NMOS transistors pull it down only when both inputs are high. A and B step through all four combinations and OUT follows the NAND truth table at full rail-to-rail levels.",
+    "file": "logic-families/cmos-nand-gate.bsc"
+  },
+  {
+    "category": "Logic families",
+    "family": "logic",
+    "slug": "cmos-nor-gate",
+    "name": "CMOS NOR gate (4 transistors)",
+    "description": "The dual of the NAND: two series PMOS pull the output up only when both inputs are low, and two parallel NMOS pull it down when either input is high. With A and B stepping through all combinations OUT is high only for A = B = 0.",
+    "file": "logic-families/cmos-nor-gate.bsc"
+  },
+  {
+    "category": "Logic families",
+    "family": "logic",
+    "slug": "cmos-transmission-gate",
+    "name": "CMOS transmission gate",
+    "description": "An NMOS and a PMOS in parallel form an analog switch that passes the full 0 to 5 V range: the NMOS passes low voltages well and the PMOS high ones. EN switches the 1 kHz sine through to the load every 2.5 ms; an inverter makes the complementary gate drive.",
+    "file": "logic-families/cmos-transmission-gate.bsc"
+  },
+  {
+    "category": "Logic families",
+    "family": "logic",
+    "slug": "cmos-xor-transmission-gates",
+    "name": "CMOS XOR from transmission gates",
+    "description": "Two transmission gates select between B and its complement: when A = 0 the first gate passes B, when A = 1 the second gate passes B inverted, which is exactly A XOR B. Eight transistors (plus two inverters) instead of a dozen gate-level ones.",
+    "file": "logic-families/cmos-xor-transmission-gates.bsc"
+  },
+  {
+    "category": "Logic families",
+    "family": "logic",
+    "slug": "cmos-schmitt-trigger-6t",
+    "name": "CMOS Schmitt trigger (6 transistors)",
+    "description": "Positive feedback through two extra transistors moves the switching threshold: once the output has gone low the NMOS stack needs a higher input to flip it back, and once high a lower one. A slow triangle on IN shows the output falling at a higher voltage than it rises: the hysteresis that cleans up slow or noisy edges.",
+    "file": "logic-families/cmos-schmitt-trigger-6t.bsc"
+  },
+  {
+    "category": "Logic families",
+    "family": "logic",
+    "slug": "ttl-nand-gate-discrete",
+    "name": "TTL NAND gate (7400 style) from discrete parts",
+    "description": "Input diodes AND the inputs on the 4 k base resistor, a phase splitter Q2 drives the totem-pole output (Q3 pulls up through a diode, Q4 pulls down). With both inputs high Q2 saturates and OUT goes low; if either input is low OUT is about 3.4 V. The output swing is the classic 0.2 V / 3.4 V of TTL.",
+    "file": "logic-families/ttl-nand-gate-discrete.bsc"
+  },
+  {
+    "category": "Logic families",
+    "family": "logic",
+    "slug": "rtl-nor-gate",
+    "name": "RTL NOR gate",
+    "description": "Resistor-transistor logic, the first integrated logic family: each input drives a transistor base through a resistor, and the collectors share one pull-up. If either input is high a transistor saturates and pulls OUT low, so OUT = NOT(A OR B). Simple, but it burns current whenever the output is low.",
+    "file": "logic-families/rtl-nor-gate.bsc"
+  },
+  {
+    "category": "Logic families",
+    "family": "logic",
+    "slug": "dtl-nand-gate",
+    "name": "DTL NAND gate",
+    "description": "Diode-transistor logic: two input diodes and a pull-up form an AND of the inputs, two level-shifting diodes keep the transistor off until the AND node is high, and the transistor inverts. OUT is low only when A and B are both high.",
+    "file": "logic-families/dtl-nand-gate.bsc"
+  },
+  {
+    "category": "Logic families",
+    "family": "logic",
+    "slug": "open-collector-wired-and",
+    "name": "Open-collector outputs and wired-AND",
+    "description": "Two open-drain NAND gates share one output line with a single 1 kΩ pull-up. Either gate can pull the line low but neither can pull it high, so the line is the AND of the two gate outputs: the wired-AND used on buses such as I²C and for shared interrupt lines.",
+    "file": "logic-families/open-collector-wired-and.bsc"
+  },
+  {
+    "category": "Logic families",
+    "family": "logic",
+    "slug": "cmos-tri-state-inverter",
+    "name": "CMOS tri-state inverter",
+    "description": "Two extra series transistors turn the inverter into a tri-state output: with EN high it inverts IN, with EN low both the PMOS and NMOS stacks are open and the output floats (here held near mid-rail by two 1 MΩ resistors so you can see it is neither high nor low).",
+    "file": "logic-families/cmos-tri-state-inverter.bsc"
+  },
+  {
+    "category": "Logic families",
+    "family": "logic",
+    "slug": "mosfet-level-shifter-3v3-5v",
+    "name": "Bidirectional MOSFET level shifter (3.3 V / 5 V)",
+    "description": "A single small N-channel MOSFET (BSS138 style) with its gate at 3.3 V and a pull-up on each side translates logic levels in both directions. Pulled low on the 3.3 V side the MOSFET conducts and pulls the 5 V side low; pulled low on the 5 V side the body diode and channel pull the 3.3 V side low. Here the 3.3 V side is driven and the 5 V side follows.",
+    "file": "logic-families/mosfet-level-shifter-3v3-5v.bsc"
+  },
+  {
+    "category": "Logic families",
+    "family": "logic",
+    "slug": "cmos-d-latch-transmission-gates",
+    "name": "CMOS D latch from transmission gates",
+    "description": "A latch as it is built inside CMOS chips: one transmission gate lets D into the storage loop while EN is high, two inverters hold it, and a second transmission gate closes the feedback loop when EN is low. Q follows D while EN is high and freezes when EN falls.",
+    "file": "logic-families/cmos-d-latch-transmission-gates.bsc"
+  },
+  {
+    "category": "Logic families",
+    "family": "logic",
+    "slug": "cmos-ring-oscillator",
+    "name": "CMOS ring oscillator (3 inverters)",
+    "description": "An odd number of inverters in a loop cannot settle and oscillates at a frequency set by the total propagation delay: the delay of each stage here comes from the transistors charging a 100 pF load. Ring oscillators are used to measure process speed and as the heart of on-chip clocks and VCOs.",
+    "file": "logic-families/cmos-ring-oscillator.bsc"
   }
 ]

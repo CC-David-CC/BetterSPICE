@@ -1,0 +1,59 @@
+{
+  "bsc": 1,
+  "name": "CMOS ring oscillator (3 inverters)",
+  "category": "Logic families",
+  "description": "An odd number of inverters in a loop cannot settle and oscillates at a frequency set by the total propagation delay: the delay of each stage here comes from the transistors charging a 100 pF load. Ring oscillators are used to measure process speed and as the heart of on-chip clocks and VCOs.",
+  "sim": {"dt":2e-9,"speed":2e-7,"vRange":5,"simulate":{"stop":0.0000015,"maxStep":4e-9}},
+  "parts": [
+    {"id":"VS","type":"vdc","pins":[[3,4],[3,8]],"p":{"v":5}},
+    {"id":"P1","type":"pmos","pins":[[23,16],[20,14],[23,12]],"p":{"vto":-1,"kp":0.001,"lambda":0.01}},
+    {"id":"N1","type":"nmos","pins":[[23,22],[20,24],[23,26]],"p":{"vto":1,"kp":0.001,"lambda":0.01}},
+    {"id":"C1","type":"cap","pins":[[30,18],[30,22]],"p":{"c":1e-10,"ic":0}},
+    {"id":"P2","type":"pmos","pins":[[41,16],[38,14],[41,12]],"p":{"vto":-1,"kp":0.001,"lambda":0.01}},
+    {"id":"N2","type":"nmos","pins":[[41,22],[38,24],[41,26]],"p":{"vto":1,"kp":0.001,"lambda":0.01}},
+    {"id":"C2","type":"cap","pins":[[48,18],[48,22]],"p":{"c":1e-10,"ic":5}},
+    {"id":"P3","type":"pmos","pins":[[59,16],[56,14],[59,12]],"p":{"vto":-1,"kp":0.001,"lambda":0.01}},
+    {"id":"N3","type":"nmos","pins":[[59,22],[56,24],[59,26]],"p":{"vto":1,"kp":0.001,"lambda":0.01}},
+    {"id":"C3","type":"cap","pins":[[66,18],[66,22]],"p":{"c":1e-10,"ic":0}},
+    {"id":"GND1","type":"gnd","pins":[[3,9]]},
+    {"id":"GND2","type":"gnd","pins":[[24,27]]},
+    {"id":"GND3","type":"gnd","pins":[[30,23]]},
+    {"id":"GND4","type":"gnd","pins":[[42,27]]},
+    {"id":"GND5","type":"gnd","pins":[[48,23]]},
+    {"id":"GND6","type":"gnd","pins":[[60,27]]},
+    {"id":"GND7","type":"gnd","pins":[[66,23]]}
+  ],
+  "wires": [
+    [3,2,3,4], [23,12,25,12], [41,12,43,12], [59,12,61,12], [3,8,3,9], [23,26,24,26],
+    [24,26,24,27], [30,22,30,23], [41,26,42,26], [42,26,42,27], [48,22,48,23], [59,26,60,26],
+    [60,26,60,27], [66,22,66,23], [23,16,25,16], [23,22,25,22], [30,16,30,18], [36,14,38,14],
+    [36,24,38,24], [18,14,20,14], [18,24,20,24], [59,16,61,16], [59,22,61,22], [66,16,66,18],
+    [41,16,43,16], [41,22,43,22], [48,16,48,18], [54,14,56,14], [54,24,56,24]
+  ],
+  "labels": [
+    {"name":"VCC","at":[3,2]},
+    {"name":"VCC","at":[25,12]},
+    {"name":"VCC","at":[43,12]},
+    {"name":"VCC","at":[61,12]},
+    {"name":"S2","at":[25,16]},
+    {"name":"S2","at":[25,22]},
+    {"name":"S2","at":[30,16]},
+    {"name":"S2","at":[36,14]},
+    {"name":"S2","at":[36,24]},
+    {"name":"S1","at":[18,14]},
+    {"name":"S1","at":[18,24]},
+    {"name":"S1","at":[61,16]},
+    {"name":"S1","at":[61,22]},
+    {"name":"S1","at":[66,16]},
+    {"name":"S3","at":[43,16]},
+    {"name":"S3","at":[43,22]},
+    {"name":"S3","at":[48,16]},
+    {"name":"S3","at":[54,14]},
+    {"name":"S3","at":[54,24]}
+  ],
+  "probes": [
+    {"label":"S1","kind":"v","at":[18,14]},
+    {"label":"S2","kind":"v","at":[25,16]},
+    {"label":"S3","kind":"v","at":[43,16]}
+  ]
+}

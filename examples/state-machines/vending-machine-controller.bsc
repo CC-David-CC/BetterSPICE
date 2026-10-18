@@ -1,0 +1,45 @@
+{
+  "bsc": 1,
+  "name": "Vending machine controller",
+  "category": "State machines",
+  "description": "A snack costs 15 cents. The machine accepts nickels (5) and dimes (10), keeps the credit in its state, dispenses when 15 cents are reached and also returns a nickel in change when a dime takes the credit to 20. Outputs: DISPENSE, CHANGE and a CREDIT lamp.",
+  "sim": {"dt":0.00002,"speed":0.003,"vRange":5,"simulate":{"stop":0.03,"maxStep":0.00004}},
+  "parts": [
+    {"id":"VN","type":"vpwl","pins":[[3,4],[3,8]],"p":{"points":[[0,0],[0.002,0],[0.002002,5],[0.00205,5],[0.002052,0],[0.005,0],[0.005002,5],[0.00505,5],[0.005052,0],[0.008,0],[0.008002,5],[0.00805,5],[0.008052,0],[0.022,0],[0.022001999999999997,5],[0.02205,5],[0.022052,0],[0.03,0]]}},
+    {"id":"VD","type":"vpwl","pins":[[9,4],[9,8]],"p":{"points":[[0,0],[0.012,0],[0.012002,5],[0.01205,5],[0.012052,0],[0.016,0],[0.016002,5],[0.01605,5],[0.016051999999999997,0],[0.03,0]]}},
+    {"id":"U1","type":"fsm","pins":[[23,15],[23,17],[29,14],[29,16],[29,18],[26,22]],"p":{"vhi":5,"initial":"s0","clk":0,"states":[{"name":"s0","out":"000"},{"name":"s5","out":"001"},{"name":"s10","out":"001"},{"name":"dis","out":"100"},{"name":"disc","out":"110"}],"transitions":[{"after":0.0001,"from":"s0","to":"s5","when":"in0"},{"after":0.0001,"from":"s0","to":"s10","when":"in1"},{"after":0.0001,"from":"s5","to":"s10","when":"in0"},{"after":0.0001,"from":"s5","to":"dis","when":"in1"},{"after":0.0001,"from":"s10","to":"dis","when":"in0"},{"after":0.0001,"from":"s10","to":"disc","when":"in1"},{"after":0.002,"from":"dis","to":"s0"},{"after":0.002,"from":"disc","to":"s0"}],"inputs":2,"outputs":3}},
+    {"id":"RD1","type":"res","pins":[[40,12],[43,12]],"p":{"r":330}},
+    {"id":"D1","type":"led","pins":[[43,12],[47,12]],"p":{"color":"green"}},
+    {"id":"RD2","type":"res","pins":[[40,16],[43,16]],"p":{"r":330}},
+    {"id":"D2","type":"led","pins":[[43,16],[47,16]],"p":{"color":"yellow"}},
+    {"id":"RD3","type":"res","pins":[[40,20],[43,20]],"p":{"r":330}},
+    {"id":"D3","type":"led","pins":[[43,20],[47,20]],"p":{"color":"orange"}},
+    {"id":"GND1","type":"gnd","pins":[[3,9]]},
+    {"id":"GND2","type":"gnd","pins":[[9,9]]},
+    {"id":"GND3","type":"gnd","pins":[[26,23]]},
+    {"id":"GND4","type":"gnd","pins":[[48,13]]},
+    {"id":"GND5","type":"gnd","pins":[[48,17]]},
+    {"id":"GND6","type":"gnd","pins":[[48,21]]}
+  ],
+  "wires": [
+    [29,14,40,14], [40,12,40,14], [29,16,40,16], [29,18,40,18], [40,18,40,20], [3,2,3,4],
+    [21,15,23,15], [3,8,3,9], [9,8,9,9], [26,22,26,23], [47,12,48,12], [48,12,48,13],
+    [47,16,48,16], [48,16,48,17], [47,20,48,20], [48,20,48,21], [9,2,9,4], [21,17,23,17]
+  ],
+  "labels": [
+    {"name":"DISPENSE","at":[29,14]},
+    {"name":"CHANGE","at":[29,16]},
+    {"name":"CREDIT","at":[29,18]},
+    {"name":"NICKEL","at":[3,2]},
+    {"name":"NICKEL","at":[21,15]},
+    {"name":"DIME","at":[9,2]},
+    {"name":"DIME","at":[21,17]}
+  ],
+  "probes": [
+    {"label":"NICKEL","kind":"v","at":[3,2]},
+    {"label":"DIME","kind":"v","at":[9,2]},
+    {"label":"DISPENSE","kind":"v","at":[29,14]},
+    {"label":"CHANGE","kind":"v","at":[29,16]},
+    {"label":"CREDIT","kind":"v","at":[29,18]}
+  ]
+}

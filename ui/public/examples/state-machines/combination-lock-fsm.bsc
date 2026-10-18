@@ -1,0 +1,45 @@
+{
+  "bsc": 1,
+  "name": "Combination lock (2-1-3)",
+  "category": "State machines",
+  "description": "Three keys K1, K2, K3 must be pressed in the order 2, 1, 3 to open the lock; any wrong key sends the machine back to the start. When the code is right, UNLOCK stays on for 4 ms (the solenoid) and the lock re-arms. The stimulus tries a wrong code first (2, 3) and then the right one.",
+  "sim": {"dt":0.00002,"speed":0.004,"vRange":5,"simulate":{"stop":0.04,"maxStep":0.00004}},
+  "parts": [
+    {"id":"V1","type":"vpwl","pins":[[3,4],[3,8]],"p":{"points":[[0,0],[0.018,0],[0.018001999999999997,5],[0.01805,5],[0.018052,0],[0.04,0]]}},
+    {"id":"V2","type":"vpwl","pins":[[9,4],[9,8]],"p":{"points":[[0,0],[0.003,0],[0.003002,5],[0.00305,5],[0.003052,0],[0.014,0],[0.014002,5],[0.01405,5],[0.014052,0],[0.04,0]]}},
+    {"id":"V3","type":"vpwl","pins":[[15,4],[15,8]],"p":{"points":[[0,0],[0.008,0],[0.008002,5],[0.00805,5],[0.008052,0],[0.022,0],[0.022001999999999997,5],[0.02205,5],[0.022052,0],[0.04,0]]}},
+    {"id":"U1","type":"fsm","pins":[[29,16],[29,18],[29,20],[35,17],[35,19],[32,24]],"p":{"vhi":5,"initial":"start","clk":0,"states":[{"name":"start","out":"00"},{"name":"s1","out":"10"},{"name":"s2","out":"10"},{"name":"open","out":"01"}],"transitions":[{"after":0.0001,"from":"start","to":"s1","when":"in1"},{"after":0.0001,"from":"s1","to":"s2","when":"in0"},{"after":0.0001,"from":"s1","to":"start","when":"in1 || in2"},{"after":0.0001,"from":"s2","to":"open","when":"in2"},{"after":0.0001,"from":"s2","to":"start","when":"in0 || in1"},{"after":0.004,"from":"open","to":"start"}],"inputs":3,"outputs":2}},
+    {"id":"RD1","type":"res","pins":[[46,16],[49,16]],"p":{"r":330}},
+    {"id":"D1","type":"led","pins":[[49,16],[53,16]],"p":{"color":"yellow"}},
+    {"id":"RD2","type":"res","pins":[[46,20],[49,20]],"p":{"r":330}},
+    {"id":"D2","type":"led","pins":[[49,20],[53,20]],"p":{"color":"green"}},
+    {"id":"GND1","type":"gnd","pins":[[3,9]]},
+    {"id":"GND2","type":"gnd","pins":[[9,9]]},
+    {"id":"GND3","type":"gnd","pins":[[15,9]]},
+    {"id":"GND4","type":"gnd","pins":[[32,25]]},
+    {"id":"GND5","type":"gnd","pins":[[54,17]]},
+    {"id":"GND6","type":"gnd","pins":[[54,21]]}
+  ],
+  "wires": [
+    [35,17,46,17], [46,16,46,17], [35,19,46,19], [46,19,46,20], [3,2,3,4], [27,16,29,16],
+    [3,8,3,9], [9,8,9,9], [15,8,15,9], [32,24,32,25], [53,16,54,16], [54,16,54,17],
+    [53,20,54,20], [54,20,54,21], [9,2,9,4], [27,18,29,18], [15,2,15,4], [27,20,29,20]
+  ],
+  "labels": [
+    {"name":"PROGRESS","at":[35,17]},
+    {"name":"UNLOCK","at":[35,19]},
+    {"name":"K1","at":[3,2]},
+    {"name":"K1","at":[27,16]},
+    {"name":"K2","at":[9,2]},
+    {"name":"K2","at":[27,18]},
+    {"name":"K3","at":[15,2]},
+    {"name":"K3","at":[27,20]}
+  ],
+  "probes": [
+    {"label":"K1","kind":"v","at":[3,2]},
+    {"label":"K2","kind":"v","at":[9,2]},
+    {"label":"K3","kind":"v","at":[15,2]},
+    {"label":"PROGRESS","kind":"v","at":[35,17]},
+    {"label":"UNLOCK","kind":"v","at":[35,19]}
+  ]
+}

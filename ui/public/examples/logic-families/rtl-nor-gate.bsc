@@ -1,0 +1,50 @@
+{
+  "bsc": 1,
+  "name": "RTL NOR gate",
+  "category": "Logic families",
+  "description": "Resistor-transistor logic, the first integrated logic family: each input drives a transistor base through a resistor, and the collectors share one pull-up. If either input is high a transistor saturates and pulls OUT low, so OUT = NOT(A OR B). Simple, but it burns current whenever the output is low.",
+  "sim": {"dt":0.000005,"speed":0.0005,"vRange":5,"simulate":{"stop":0.002,"maxStep":0.00001}},
+  "parts": [
+    {"id":"VA","type":"vsquare","pins":[[3,4],[3,8]],"p":{"vlo":0,"vhi":5,"freq":1000}},
+    {"id":"VB","type":"vsquare","pins":[[9,4],[9,8]],"p":{"vlo":0,"vhi":5,"freq":500}},
+    {"id":"VS","type":"vdc","pins":[[15,4],[15,8]],"p":{"v":5}},
+    {"id":"RA","type":"res","pins":[[24,20],[28,20]],"p":{"r":450}},
+    {"id":"RB","type":"res","pins":[[24,30],[28,30]],"p":{"r":450}},
+    {"id":"QA","type":"npn","pins":[[35,20],[32,22],[35,24]]},
+    {"id":"QB","type":"npn","pins":[[45,20],[42,22],[45,24]]},
+    {"id":"RC","type":"res","pins":[[39,10],[39,14]],"p":{"r":640}},
+    {"id":"RD1","type":"res","pins":[[52,18],[55,18]],"p":{"r":330}},
+    {"id":"D1","type":"led","pins":[[55,18],[59,18]],"p":{"color":"green"}},
+    {"id":"GND1","type":"gnd","pins":[[3,9]]},
+    {"id":"GND2","type":"gnd","pins":[[9,9]]},
+    {"id":"GND3","type":"gnd","pins":[[15,9]]},
+    {"id":"GND4","type":"gnd","pins":[[35,25]]},
+    {"id":"GND5","type":"gnd","pins":[[45,25]]},
+    {"id":"GND6","type":"gnd","pins":[[60,19]]}
+  ],
+  "wires": [
+    [28,20,32,20], [32,20,32,22], [3,2,3,4], [22,20,24,20], [3,8,3,9], [9,8,9,9],
+    [15,8,15,9], [35,24,35,25], [45,24,45,25], [59,18,60,18], [60,18,60,19], [9,2,9,4],
+    [22,30,24,30], [15,2,15,4], [39,8,39,10], [28,30,30,30], [40,22,42,22], [35,18,35,20],
+    [45,18,45,20], [39,14,39,16], [50,18,52,18]
+  ],
+  "labels": [
+    {"name":"A","at":[3,2]},
+    {"name":"A","at":[22,20]},
+    {"name":"B","at":[9,2]},
+    {"name":"B","at":[22,30]},
+    {"name":"VCC","at":[15,2]},
+    {"name":"VCC","at":[39,8]},
+    {"name":"BB","at":[30,30]},
+    {"name":"BB","at":[40,22]},
+    {"name":"Y","at":[35,18]},
+    {"name":"Y","at":[45,18]},
+    {"name":"Y","at":[39,16]},
+    {"name":"Y","at":[50,18]}
+  ],
+  "probes": [
+    {"label":"A","kind":"v","at":[3,2]},
+    {"label":"B","kind":"v","at":[9,2]},
+    {"label":"Y","kind":"v","at":[35,18]}
+  ]
+}

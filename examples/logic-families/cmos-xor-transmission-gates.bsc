@@ -1,0 +1,61 @@
+{
+  "bsc": 1,
+  "name": "CMOS XOR from transmission gates",
+  "category": "Logic families",
+  "description": "Two transmission gates select between B and its complement: when A = 0 the first gate passes B, when A = 1 the second gate passes B inverted, which is exactly A XOR B. Eight transistors (plus two inverters) instead of a dozen gate-level ones.",
+  "sim": {"dt":0.000005,"speed":0.0005,"vRange":5,"simulate":{"stop":0.002,"maxStep":0.00001}},
+  "parts": [
+    {"id":"VA","type":"vsquare","pins":[[3,4],[3,8]],"p":{"vlo":0,"vhi":5,"freq":1000}},
+    {"id":"VB","type":"vsquare","pins":[[9,4],[9,8]],"p":{"vlo":0,"vhi":5,"freq":500}},
+    {"id":"VS","type":"vdc","pins":[[15,4],[15,8]],"p":{"v":5}},
+    {"id":"IA","type":"gate","variant":"inv","pins":[[19,16],[25,16]]},
+    {"id":"IB","type":"gate","variant":"inv","pins":[[19,22],[25,22]]},
+    {"id":"T1N","type":"nmos","variant":"4pin","pins":[[43,12],[40,14],[43,16],[44,14]],"p":{"vto":1,"kp":0.02,"lambda":0.01}},
+    {"id":"T1P","type":"pmos","variant":"4pin","pins":[[43,26],[40,24],[43,22],[44,24]],"p":{"vto":-1,"kp":0.02,"lambda":0.01}},
+    {"id":"T2N","type":"nmos","variant":"4pin","pins":[[43,34],[40,36],[43,38],[44,36]],"p":{"vto":1,"kp":0.02,"lambda":0.01}},
+    {"id":"T2P","type":"pmos","variant":"4pin","pins":[[43,48],[40,46],[43,44],[44,46]],"p":{"vto":-1,"kp":0.02,"lambda":0.01}},
+    {"id":"RL","type":"res","pins":[[56,24],[56,28]],"p":{"r":1000000}},
+    {"id":"GND1","type":"gnd","pins":[[3,9]]},
+    {"id":"GND2","type":"gnd","pins":[[9,9]]},
+    {"id":"GND3","type":"gnd","pins":[[15,9]]},
+    {"id":"GND4","type":"gnd","pins":[[45,15]]},
+    {"id":"GND5","type":"gnd","pins":[[45,37]]},
+    {"id":"GND6","type":"gnd","pins":[[56,29]]}
+  ],
+  "wires": [
+    [3,2,3,4], [17,16,19,16], [38,24,40,24], [38,36,40,36], [3,8,3,9], [9,8,9,9],
+    [15,8,15,9], [44,14,45,14], [45,14,45,15], [44,36,45,36], [45,36,45,37], [56,28,56,29],
+    [9,2,9,4], [17,22,19,22], [43,10,43,12], [43,20,43,22], [15,2,15,4], [44,24,46,24],
+    [44,46,46,46], [25,16,27,16], [38,14,40,14], [38,46,40,46], [25,22,27,22], [43,32,43,34],
+    [43,42,43,44], [43,16,43,18], [43,26,43,28], [43,38,43,40], [43,48,43,50], [56,22,56,24]
+  ],
+  "labels": [
+    {"name":"A","at":[3,2]},
+    {"name":"A","at":[17,16]},
+    {"name":"A","at":[38,24]},
+    {"name":"A","at":[38,36]},
+    {"name":"B","at":[9,2]},
+    {"name":"B","at":[17,22]},
+    {"name":"B","at":[43,10]},
+    {"name":"B","at":[43,20]},
+    {"name":"VCC","at":[15,2]},
+    {"name":"VCC","at":[46,24]},
+    {"name":"VCC","at":[46,46]},
+    {"name":"NA","at":[27,16]},
+    {"name":"NA","at":[38,14]},
+    {"name":"NA","at":[38,46]},
+    {"name":"NB","at":[27,22]},
+    {"name":"NB","at":[43,32]},
+    {"name":"NB","at":[43,42]},
+    {"name":"Y","at":[43,18]},
+    {"name":"Y","at":[43,28]},
+    {"name":"Y","at":[43,40]},
+    {"name":"Y","at":[43,50]},
+    {"name":"Y","at":[56,22]}
+  ],
+  "probes": [
+    {"label":"A","kind":"v","at":[3,2]},
+    {"label":"B","kind":"v","at":[9,2]},
+    {"label":"Y","kind":"v","at":[43,18]}
+  ]
+}
