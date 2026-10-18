@@ -492,13 +492,16 @@ export class Editor {
       ctx.strokeStyle = col; ctx.lineWidth = Math.max(1.5, 1.5 / s);
       for (const pt of dg.at) { ctx.beginPath(); ctx.arc(pt[0] * G, pt[1] * G, 9, 0, 6.2832); ctx.stroke(); }
       if (ringOnly) continue;
+      let u: Rect | null = null;
       for (const id of dg.parts) {
         const g = geo.byId.get(id); if (!g) continue;
         const r = g.box;
         ctx.setLineDash([5, 3]); ctx.strokeStyle = col; ctx.lineWidth = 1.5;
         ctx.strokeRect(r[0] - 5, r[1] - 5, r[2] - r[0] + 10, r[3] - r[1] + 10); ctx.setLineDash([]);
-        tag(r, dg.code, col);
+        u = u ? [Math.min(u[0], r[0]), Math.min(u[1], r[1]), Math.max(u[2], r[2]), Math.max(u[3], r[3])] : [r[0], r[1], r[2], r[3]];
       }
+      if (!u && dg.at.length) { const p = dg.at[0]; u = [p[0] * G - 6, p[1] * G - 6, p[0] * G + 6, p[1] * G + 6]; }
+      if (u) tag(u, dg.code, col); // one code tag per diagnostic
     }
     const hl = C.highlights.peek();
     if (hl) {

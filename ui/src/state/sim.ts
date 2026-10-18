@@ -329,3 +329,19 @@ export const readings = computed<Record<string, { v: number; i: number; p: numbe
 });
 /** Number of nets (nodes) in the circuit. */
 export const nodeCount = computed(() => topology.value.nNets);
+
+/** Unit of a probe ('V' for v / vd, 'A' for i). */
+export const probeUnit = (p: BscProbe) => (p.kind === 'i' ? 'A' : 'V');
+
+/** Chronological copy of the trace ring buffer: one series per probe (for scope panels). `tr` index = colour --tr(k % 6 + 1). */
+export function traceSeries(): { label: string; unit: string; color: string; t: Float64Array; v: Float64Array }[] {
+  const tr = traces.peek(), s = tr.store, n = s.count;
+  const start = (s.head - n + s.H) % s.H;
+  const t = new Float64Array(n);
+  for (let k = 0; k < n; k++) t[k] = s.t[(start + k) % s.H];
+  return tr.probes.map((p, j) => {
+    const v = new Float64Array(n), src = s.v[j];
+    for (let k = 0; k < n; k++) v[k] = src ? src[(start + k) % s.H] : NaN;
+    return { label: p.label, unit: probeUnit(p), color: `var(--tr${(j % 6) + 1})`, t, v };
+  });
+}
