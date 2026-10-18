@@ -5,26 +5,22 @@
   "description": "L1 in series, R1 across the output: fc = R/(2πL) = 10 kHz. The 100 kHz hash on the 1 kHz signal drops to a tenth while the signal passes; the inductor current stays smooth.",
   "sim": {"dt":1e-7,"speed":0.00020833333333333335,"vRange":2,"simulate":{"stop":0.0025,"maxStep":2e-7},"ac":{"source":"V1","fStart":100,"fStop":10000000,"ppd":20}},
   "parts": [
-    {"id":"V1","type":"vsin","pins":[[8,6],[8,10]],"p":{"amp":1,"freq":1000}},
-    {"id":"GND1","type":"gnd","pins":[[8,10]]},
-    {"id":"V2","type":"vsin","pins":[[8,-6],[8,-2]],"p":{"amp":0.5,"freq":100000}},
-    {"id":"L1","type":"ind","pins":[[20,8],[24,8]],"p":{"l":0.015915494309189534}},
-    {"id":"R1","type":"res","pins":[[36,6],[36,10]],"p":{"r":1000}},
-    {"id":"GND2","type":"gnd","pins":[[36,10]]}
+    {"id":"V1","type":"vsin","pins":[[8,19],[8,23]],"p":{"amp":1,"freq":1000}},
+    {"id":"V2","type":"vsin","pins":[[8,9],[8,13]],"p":{"amp":0.5,"freq":100000}},
+    {"id":"L1","type":"ind","pins":[[12,21],[16,21]],"p":{"l":0.015915494309189534}},
+    {"id":"R1","type":"res","pins":[[20,19],[20,23]],"p":{"r":1000}},
+    {"id":"GND1","type":"gnd","pins":[[8,23]]},
+    {"id":"GND2","type":"gnd","pins":[[20,23]]}
   ],
   "wires": [
-    [8,5,8,6], [8,-7,8,-6], [8,-2,8,-1], [19,8,20,8], [24,8,25,8], [36,5,36,6]
+    [8,13,8,19], [16,19,16,21], [16,19,20,19], [8,9,12,9], [12,9,12,21]
   ],
   "labels": [
-    {"name":"MIDT","at":[8,5]},
-    {"name":"IN","at":[8,-7]},
-    {"name":"MIDT","at":[8,-1]},
-    {"name":"IN","at":[19,8]},
-    {"name":"OUT","at":[25,8]},
-    {"name":"OUT","at":[36,5]}
+    {"name":"IN","at":[8,9]},
+    {"name":"OUT","at":[16,21]}
   ],
   "probes": [
-    {"label":"V in","kind":"v","at":[8,-7]},
-    {"label":"V out","kind":"v","at":[25,8]}
+    {"label":"V in","kind":"v","at":[8,9]},
+    {"label":"V out","kind":"v","at":[16,21]}
   ]
 }

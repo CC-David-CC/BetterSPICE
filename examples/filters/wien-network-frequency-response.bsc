@@ -5,36 +5,27 @@
   "description": "The series R-C feeding a parallel R-C (R = 10 kΩ, C = 16 nF) is the frequency-selective half of a Wien-bridge oscillator: at f = 1/(2πRC) = 1 kHz its gain is exactly 1/3 with zero phase shift, falling on both sides. Three tones show it: 100 Hz and 10 kHz are attenuated much more than 1 kHz.",
   "sim": {"dt":0.00001,"speed":0.003,"vRange":2.5,"simulate":{"stop":0.03,"maxStep":0.00002},"ac":{"source":"V1","fStart":10,"fStop":100000,"ppd":20}},
   "parts": [
-    {"id":"V1","type":"vsin","pins":[[8,26],[8,30]],"p":{"amp":0.5,"freq":100}},
-    {"id":"GND1","type":"gnd","pins":[[8,30]]},
-    {"id":"V2","type":"vsin","pins":[[8,9],[8,13]],"p":{"amp":0.5,"freq":1000}},
-    {"id":"V3","type":"vsin","pins":[[8,-8],[8,-4]],"p":{"amp":0.5,"freq":10000}},
-    {"id":"R1","type":"res","pins":[[26,-2],[30,-2]],"p":{"r":10000}},
-    {"id":"C1","type":"cap","pins":[[42,-2],[46,-2]],"p":{"c":1.6e-8}},
-    {"id":"R2","type":"res","pins":[[50,20],[50,24]],"p":{"r":10000}},
-    {"id":"GND2","type":"gnd","pins":[[50,24]]},
-    {"id":"C2","type":"cap","pins":[[60,20],[60,24]],"p":{"c":1.6e-8}},
-    {"id":"GND3","type":"gnd","pins":[[60,24]]}
+    {"id":"V1","type":"vsin","pins":[[8,29],[8,33]],"p":{"amp":0.5,"freq":100}},
+    {"id":"V2","type":"vsin","pins":[[8,19],[8,23]],"p":{"amp":0.5,"freq":1000}},
+    {"id":"V3","type":"vsin","pins":[[8,9],[8,13]],"p":{"amp":0.5,"freq":10000}},
+    {"id":"R1","type":"res","pins":[[12,11],[16,11]],"p":{"r":10000}},
+    {"id":"C1","type":"cap","pins":[[20,11],[24,11]],"p":{"c":1.6e-8}},
+    {"id":"R2","type":"res","pins":[[22,19],[22,23]],"p":{"r":10000}},
+    {"id":"C2","type":"cap","pins":[[26,19],[26,23]],"p":{"c":1.6e-8}},
+    {"id":"GND1","type":"gnd","pins":[[8,33]]},
+    {"id":"GND2","type":"gnd","pins":[[22,23]]},
+    {"id":"GND3","type":"gnd","pins":[[26,23]]}
   ],
   "wires": [
-    [8,25,8,26], [8,8,8,9], [8,13,8,14], [8,-9,8,-8], [8,-4,8,-3], [25,-2,26,-2],
-    [30,-2,31,-2], [41,-2,42,-2], [46,-2,47,-2], [50,19,50,20], [60,19,60,20]
+    [16,11,20,11], [8,23,8,29], [8,13,8,19], [8,9,12,9], [12,9,12,11], [24,11,24,19],
+    [22,19,24,19], [24,19,26,19]
   ],
   "labels": [
-    {"name":"M","at":[8,25]},
-    {"name":"M2","at":[8,8]},
-    {"name":"M","at":[8,14]},
-    {"name":"IN","at":[8,-9]},
-    {"name":"M2","at":[8,-3]},
-    {"name":"IN","at":[25,-2]},
-    {"name":"A","at":[31,-2]},
-    {"name":"A","at":[41,-2]},
-    {"name":"OUT","at":[47,-2]},
-    {"name":"OUT","at":[50,19]},
-    {"name":"OUT","at":[60,19]}
+    {"name":"IN","at":[8,9]},
+    {"name":"OUT","at":[24,11]}
   ],
   "probes": [
-    {"label":"V in","kind":"v","at":[8,-9]},
-    {"label":"V out","kind":"v","at":[47,-2]}
+    {"label":"V in","kind":"v","at":[8,9]},
+    {"label":"V out","kind":"v","at":[24,11]}
   ]
 }

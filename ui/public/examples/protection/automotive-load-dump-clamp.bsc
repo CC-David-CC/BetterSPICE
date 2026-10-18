@@ -5,27 +5,25 @@
   "description": "A 12 V automotive supply suffers a load dump: the alternator output jumps to 80 V and decays over 200 ms with 0.5 Ω of source resistance. The 33 V TVS (SM8S33-class) clamps the module supply at about 46 V (the TVS dynamic resistance plus the 0.5 Ω source) so downstream 60 V-rated converters survive.",
   "sim": {"dt":0.00001,"speed":0.04,"vRange":100,"simulate":{"stop":0.4,"maxStep":0.00002}},
   "parts": [
-    {"id":"V1","type":"vpwl","pins":[[8,13],[8,17]],"p":{"points":[[0,12],[0.05,12],[0.0501,80],[0.25,80],[0.4,12]]}},
-    {"id":"GND1","type":"gnd","pins":[[8,17]]},
-    {"id":"RS","type":"res","pins":[[26,2],[30,2]],"p":{"r":0.5}},
-    {"id":"D1","type":"diode","variant":"tvs","pins":[[44,23],[44,27]],"p":{"is":1e-12,"n":1.5,"rs":0.2,"bv":33,"ibv":0.005}},
-    {"id":"GND2","type":"gnd","pins":[[44,23]]},
-    {"id":"RL","type":"res","pins":[[56,23],[56,27]],"p":{"r":12}},
-    {"id":"GND3","type":"gnd","pins":[[56,27]]}
+    {"id":"V1","type":"vpwl","pins":[[10,15],[10,19]],"p":{"points":[[0,12],[0.05,12],[0.0501,80],[0.25,80],[0.4,12]]}},
+    {"id":"RS","type":"res","pins":[[8,9],[12,9]],"p":{"r":0.5}},
+    {"id":"D1","type":"diode","variant":"tvs","pins":[[10,25],[10,29]],"p":{"is":1e-12,"n":1.5,"rs":0.2,"bv":33,"ibv":0.005}},
+    {"id":"RL","type":"res","pins":[[14,25],[14,29]],"p":{"r":12}},
+    {"id":"GND1","type":"gnd","pins":[[10,19]]},
+    {"id":"GND2","type":"gnd","pins":[[10,25]]},
+    {"id":"GND3","type":"gnd","pins":[[14,29]]}
   ],
   "wires": [
-    [8,12,8,13], [25,2,26,2], [30,2,31,2], [44,27,44,28], [56,22,56,23]
+    [8,15,10,15], [8,9,8,15], [12,9,14,9], [14,9,14,25], [12,25,14,25], [12,25,12,29],
+    [10,29,12,29]
   ],
   "labels": [
-    {"name":"SRC","at":[8,12]},
-    {"name":"SRC","at":[25,2]},
-    {"name":"VBAT","at":[31,2]},
-    {"name":"VBAT","at":[44,28]},
-    {"name":"VBAT","at":[56,22]}
+    {"name":"SOURCE","at":[10,15]},
+    {"name":"MODULE","at":[12,9]}
   ],
   "probes": [
-    {"label":"V source","kind":"v","at":[8,12]},
-    {"label":"V module","kind":"v","at":[31,2]},
+    {"label":"V source","kind":"v","at":[10,15]},
+    {"label":"V module","kind":"v","at":[12,9]},
     {"label":"I tvs","kind":"i","part":"D1"}
   ]
 }

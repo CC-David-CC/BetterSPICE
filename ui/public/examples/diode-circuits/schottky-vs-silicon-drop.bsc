@@ -5,37 +5,34 @@
   "description": "About 10 mA flows through a 1N4007, a 1N4148 and a Schottky from a 5 V supply through 470 Ω. The Schottky drops about 0.3 V against 0.65-0.75 V for silicon; that is why it is used in low-voltage rectifiers and OR-ing.",
   "sim": {"dt":0.0001,"speed":0.001,"vRange":1.2,"simulate":{"stop":0.005,"maxStep":0.0002}},
   "parts": [
-    {"id":"V1","type":"vdc","pins":[[8,6],[8,10]],"p":{"v":5}},
-    {"id":"GND1","type":"gnd","pins":[[8,10]]},
-    {"id":"RA","type":"res","pins":[[18,2],[22,2]],"p":{"r":470}},
-    {"id":"DA","type":"diode","variant":"rectifier","pins":[[20,16],[20,20]],"p":{"is":7e-9,"n":1.98,"rs":0.042,"bv":1000,"cj0":2.6e-11}},
-    {"id":"GND2","type":"gnd","pins":[[20,20]]},
-    {"id":"RB","type":"res","pins":[[34,2],[38,2]],"p":{"r":470}},
-    {"id":"DB","type":"diode","variant":"signal","pins":[[36,16],[36,20]],"p":{"is":2.52e-9,"n":1.752,"rs":0.568,"bv":100,"cj0":4e-12}},
-    {"id":"GND3","type":"gnd","pins":[[36,20]]},
-    {"id":"RC","type":"res","pins":[[49,2],[53,2]],"p":{"r":470}},
-    {"id":"DC","type":"diode","variant":"schottky","pins":[[51,16],[51,20]],"p":{"is":2e-7,"n":1.05,"rs":0.03,"bv":40,"cj0":1e-10}},
-    {"id":"GND4","type":"gnd","pins":[[51,20]]}
+    {"id":"V1","type":"vdc","pins":[[8,9],[8,13]],"p":{"v":5}},
+    {"id":"RA","type":"res","pins":[[12,11],[16,11]],"p":{"r":470}},
+    {"id":"DA","type":"diode","variant":"rectifier","pins":[[14,17],[14,21]],"p":{"is":7e-9,"n":1.98,"rs":0.042,"bv":1000,"cj0":2.6e-11}},
+    {"id":"RB","type":"res","pins":[[20,11],[24,11]],"p":{"r":470}},
+    {"id":"DB","type":"diode","variant":"signal","pins":[[22,17],[22,21]],"p":{"is":2.52e-9,"n":1.752,"rs":0.568,"bv":100,"cj0":4e-12}},
+    {"id":"RC","type":"res","pins":[[28,11],[32,11]],"p":{"r":470}},
+    {"id":"DC","type":"diode","variant":"schottky","pins":[[30,17],[30,21]],"p":{"is":2e-7,"n":1.05,"rs":0.03,"bv":40,"cj0":1e-10}},
+    {"id":"GND1","type":"gnd","pins":[[8,13]]},
+    {"id":"GND2","type":"gnd","pins":[[14,21]]},
+    {"id":"GND3","type":"gnd","pins":[[22,21]]},
+    {"id":"GND4","type":"gnd","pins":[[30,21]]}
   ],
   "wires": [
-    [8,5,8,6], [17,2,18,2], [22,2,23,2], [20,15,20,16], [33,2,34,2], [38,2,39,2],
-    [36,15,36,16], [48,2,49,2], [53,2,54,2], [51,15,51,16]
+    [8,8,8,9], [11,11,12,11], [19,11,20,11], [27,11,28,11], [16,11,16,17], [14,17,16,17],
+    [24,11,24,17], [22,17,24,17], [32,11,32,17], [30,17,32,17]
   ],
   "labels": [
-    {"name":"VCC","at":[8,5]},
-    {"name":"VCC","at":[17,2]},
-    {"name":"AA","at":[23,2]},
-    {"name":"AA","at":[20,15]},
-    {"name":"VCC","at":[33,2]},
-    {"name":"AB","at":[39,2]},
-    {"name":"AB","at":[36,15]},
-    {"name":"VCC","at":[48,2]},
-    {"name":"AC","at":[54,2]},
-    {"name":"AC","at":[51,15]}
+    {"name":"VCC","at":[8,8]},
+    {"name":"VCC","at":[11,11]},
+    {"name":"VCC","at":[19,11]},
+    {"name":"VCC","at":[27,11]},
+    {"name":"RECTIFIER","at":[16,11]},
+    {"name":"SIGNAL","at":[24,11]},
+    {"name":"SCHOTTKY","at":[32,11]}
   ],
   "probes": [
-    {"label":"V rectifier","kind":"v","at":[23,2]},
-    {"label":"V signal","kind":"v","at":[39,2]},
-    {"label":"V schottky","kind":"v","at":[54,2]}
+    {"label":"V rectifier","kind":"v","at":[16,11]},
+    {"label":"V signal","kind":"v","at":[24,11]},
+    {"label":"V schottky","kind":"v","at":[32,11]}
   ]
 }

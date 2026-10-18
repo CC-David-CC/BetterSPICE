@@ -5,41 +5,33 @@
   "description": "Three NPNs: Q3 is the diode, Q2 mirrors it, and Q1 sits in the output with its base on the reference node. The feedback holds the output current within a fraction of a percent of 1 mA at a much higher output resistance than the simple mirror, for any collector voltage from 2 to 14 V.",
   "sim": {"dt":0.0001,"speed":0.002,"vRange":15,"simulate":{"stop":0.02,"maxStep":0.0002}},
   "parts": [
-    {"id":"VCC","type":"vdc","pins":[[8,6],[8,10]],"p":{"v":15}},
-    {"id":"GND1","type":"gnd","pins":[[8,10]]},
-    {"id":"RREF","type":"res","pins":[[22,6],[22,10]],"p":{"r":13600}},
-    {"id":"Q1","type":"npn","pins":[[43,10],[40,12],[43,14]],"p":{"is":6.734e-15,"bf":200,"br":0.7371,"vaf":74,"cje":4.5e-12,"cjc":3.6e-12}},
-    {"id":"Q2","type":"npn","pins":[[26,24],[23,26],[26,28]],"p":{"is":6.734e-15,"bf":200,"br":0.7371,"vaf":74,"cje":4.5e-12,"cjc":3.6e-12}},
-    {"id":"GND2","type":"gnd","pins":[[26,28]]},
-    {"id":"Q3","type":"npn","pins":[[43,24],[40,26],[43,28]],"p":{"is":6.734e-15,"bf":200,"br":0.7371,"vaf":74,"cje":4.5e-12,"cjc":3.6e-12}},
-    {"id":"GND3","type":"gnd","pins":[[43,28]]},
-    {"id":"V2","type":"vfunc","pins":[[57,19],[57,23]],"p":{"wave":"triangle","freq":100,"vpp":12,"levels":"custom","offset":8}},
-    {"id":"GND4","type":"gnd","pins":[[57,23]]},
-    {"id":"RL","type":"res","pins":[[57,0],[57,4]],"p":{"r":100}}
+    {"id":"VCC","type":"vdc","pins":[[8,9],[8,13]],"p":{"v":15}},
+    {"id":"RREF","type":"res","pins":[[12,9],[12,13]],"p":{"r":13600}},
+    {"id":"Q1","type":"npn","pins":[[21,9],[18,11],[21,13]],"p":{"is":6.734e-15,"bf":200,"br":0.7371,"vaf":74,"cje":4.5e-12,"cjc":3.6e-12}},
+    {"id":"Q2","type":"npn","pins":[[13,19],[10,21],[13,23]],"p":{"is":6.734e-15,"bf":200,"br":0.7371,"vaf":74,"cje":4.5e-12,"cjc":3.6e-12}},
+    {"id":"Q3","type":"npn","pins":[[21,19],[18,21],[21,23]],"p":{"is":6.734e-15,"bf":200,"br":0.7371,"vaf":74,"cje":4.5e-12,"cjc":3.6e-12}},
+    {"id":"V2","type":"vfunc","pins":[[26,19],[26,23]],"p":{"wave":"triangle","freq":100,"vpp":12,"levels":"custom","offset":8}},
+    {"id":"RL","type":"res","pins":[[26,9],[26,13]],"p":{"r":100}},
+    {"id":"GND1","type":"gnd","pins":[[8,13]]},
+    {"id":"GND2","type":"gnd","pins":[[13,23]]},
+    {"id":"GND3","type":"gnd","pins":[[21,23]]},
+    {"id":"GND4","type":"gnd","pins":[[26,23]]}
   ],
   "wires": [
-    [8,5,8,6], [22,5,22,6], [22,10,22,11], [43,9,43,10], [39,12,40,12], [43,14,43,15],
-    [26,23,26,24], [22,26,23,26], [43,23,43,24], [39,26,40,26], [57,18,57,19], [57,-1,57,0],
-    [57,4,57,5]
+    [8,8,8,9], [12,8,12,9], [21,9,22,9], [22,9,22,13], [22,13,26,13], [26,19,28,19],
+    [28,9,28,19], [26,9,28,9], [12,13,13,13], [13,13,13,19], [13,13,14,13], [14,11,14,13],
+    [14,11,18,11], [21,13,21,18], [21,18,21,19], [17,18,21,18], [17,18,17,21], [17,21,18,21],
+    [17,21,17,26], [9,26,17,26], [9,21,9,26], [9,21,10,21]
   ],
   "labels": [
-    {"name":"VCC","at":[8,5]},
-    {"name":"VCC","at":[22,5]},
-    {"name":"A","at":[22,11]},
-    {"name":"OUT","at":[43,9]},
-    {"name":"A","at":[39,12]},
-    {"name":"C","at":[43,15]},
-    {"name":"A","at":[26,23]},
-    {"name":"C","at":[22,26]},
-    {"name":"C","at":[43,23]},
-    {"name":"C","at":[39,26]},
-    {"name":"VT","at":[57,18]},
-    {"name":"VT","at":[57,-1]},
-    {"name":"OUT","at":[57,5]}
+    {"name":"VCC","at":[8,8]},
+    {"name":"VCC","at":[12,8]},
+    {"name":"OUT_NODE","at":[21,9]},
+    {"name":"REF_NODE","at":[12,13]}
   ],
   "probes": [
-    {"label":"V out node","kind":"v","at":[43,9]},
-    {"label":"V ref node","kind":"v","at":[22,11]},
+    {"label":"V out node","kind":"v","at":[21,9]},
+    {"label":"V ref node","kind":"v","at":[12,13]},
     {"label":"I out","kind":"i","part":"RL"},
     {"label":"I ref","kind":"i","part":"RREF"}
   ]

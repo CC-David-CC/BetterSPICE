@@ -5,43 +5,36 @@
   "description": "A 3.3 V logic signal cannot turn off a P-MOSFET whose source is at 12 V. Q1 (NPN) pulls the gate down through R2 when the input is high, switching the load on; R3 holds the gate at 12 V (off) otherwise. R1 limits the base current.",
   "sim": {"dt":0.000001,"speed":0.0002,"vRange":14,"simulate":{"stop":0.002,"maxStep":0.000002}},
   "parts": [
-    {"id":"V1","type":"vdc","pins":[[8,13],[8,17]],"p":{"v":12}},
-    {"id":"GND1","type":"gnd","pins":[[8,17]]},
-    {"id":"VL","type":"vsquare","pins":[[8,38],[8,42]],"p":{"vlo":0,"vhi":3.3,"freq":1000}},
-    {"id":"GND2","type":"gnd","pins":[[8,42]]},
-    {"id":"R1","type":"res","pins":[[26,36],[30,36]],"p":{"r":1000}},
-    {"id":"Q1","type":"npn","pins":[[45,34],[42,36],[45,38]],"p":{"is":6.734e-15,"bf":200,"br":0.7371,"vaf":74,"cje":4.5e-12,"cjc":3.6e-12}},
-    {"id":"GND3","type":"gnd","pins":[[45,38]]},
-    {"id":"R2","type":"res","pins":[[58,19],[58,23]],"p":{"r":4700}},
-    {"id":"R3","type":"res","pins":[[58,0],[58,4]],"p":{"r":10000}},
-    {"id":"M1","type":"pmos","variant":"power","pins":[[78,10],[75,12],[78,14]],"p":{"vto":-2,"kp":0.5,"lambda":0.01,"bodyDiode":1}},
-    {"id":"RL","type":"res","pins":[[91,24],[91,28]],"p":{"r":24}},
-    {"id":"GND4","type":"gnd","pins":[[91,28]]}
+    {"id":"V1","type":"vdc","pins":[[8,9],[8,13]],"p":{"v":12}},
+    {"id":"VL","type":"vsquare","pins":[[8,29],[8,33]],"p":{"vlo":0,"vhi":3.3,"freq":1000}},
+    {"id":"R1","type":"res","pins":[[12,31],[16,31]],"p":{"r":1000}},
+    {"id":"Q1","type":"npn","pins":[[23,29],[20,31],[23,33]],"p":{"is":6.734e-15,"bf":200,"br":0.7371,"vaf":74,"cje":4.5e-12,"cjc":3.6e-12}},
+    {"id":"R2","type":"res","pins":[[22,19],[22,23]],"p":{"r":4700}},
+    {"id":"R3","type":"res","pins":[[22,9],[22,13]],"p":{"r":10000}},
+    {"id":"M1","type":"pmos","variant":"power","pins":[[29,9],[26,11],[29,13]],"p":{"vto":-2,"kp":0.5,"lambda":0.01,"bodyDiode":1}},
+    {"id":"RL","type":"res","pins":[[28,19],[28,23]],"p":{"r":24}},
+    {"id":"GND1","type":"gnd","pins":[[8,13]]},
+    {"id":"GND2","type":"gnd","pins":[[8,33]]},
+    {"id":"GND3","type":"gnd","pins":[[23,33]]},
+    {"id":"GND4","type":"gnd","pins":[[28,23]]}
   ],
   "wires": [
-    [8,12,8,13], [8,37,8,38], [25,36,26,36], [30,36,31,36], [45,33,45,34], [41,36,42,36],
-    [58,18,58,19], [58,23,58,24], [58,-1,58,0], [58,4,58,5], [78,9,78,10], [74,12,75,12],
-    [78,14,78,15], [91,23,91,24]
+    [8,8,8,9], [22,8,22,9], [29,13,29,14], [16,31,20,31], [8,29,12,29], [12,29,12,31],
+    [23,29,24,29], [24,19,24,29], [22,19,24,19], [29,8,29,9], [29,8,34,8], [34,8,34,19],
+    [28,19,34,19], [20,23,22,23], [20,13,20,23], [20,13,22,13], [22,13,24,13], [24,11,24,13],
+    [24,11,26,11]
   ],
   "labels": [
-    {"name":"VCC","at":[8,12]},
-    {"name":"IN","at":[8,37]},
-    {"name":"IN","at":[25,36]},
-    {"name":"B","at":[31,36]},
-    {"name":"GC","at":[45,33]},
-    {"name":"B","at":[41,36]},
-    {"name":"GC","at":[58,18]},
-    {"name":"G","at":[58,24]},
-    {"name":"VCC","at":[58,-1]},
-    {"name":"G","at":[58,5]},
-    {"name":"OUT","at":[78,9]},
-    {"name":"G","at":[74,12]},
-    {"name":"VCC","at":[78,15]},
-    {"name":"OUT","at":[91,23]}
+    {"name":"VCC","at":[8,8]},
+    {"name":"VCC","at":[22,8]},
+    {"name":"VCC","at":[29,14]},
+    {"name":"LOGIC","at":[8,29]},
+    {"name":"GATE","at":[22,23]},
+    {"name":"LOAD","at":[29,9]}
   ],
   "probes": [
-    {"label":"V logic","kind":"v","at":[8,37]},
-    {"label":"V gate","kind":"v","at":[58,24]},
-    {"label":"V load","kind":"v","at":[78,9]}
+    {"label":"V logic","kind":"v","at":[8,29]},
+    {"label":"V gate","kind":"v","at":[22,23]},
+    {"label":"V load","kind":"v","at":[29,9]}
   ]
 }

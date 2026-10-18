@@ -5,47 +5,37 @@
   "description": "Two bridges on the same 5 V supply, each two dividers whose midpoints feed a detector. Left: all four resistors are 1 kΩ, so the detector reads zero. Right: R4 is 1.2 kΩ, which unbalances the bridge and gives +0.23 V (the output grows almost linearly for small changes, which is why strain gauges and RTDs use a bridge).",
   "sim": {"dt":0.0001,"speed":0.001,"vRange":6,"simulate":{"stop":0.01,"maxStep":0.0002}},
   "parts": [
-    {"id":"V1","type":"vdc","pins":[[8,20],[8,24]],"p":{"v":5}},
-    {"id":"GND1","type":"gnd","pins":[[8,24]]},
-    {"id":"R1","type":"res","pins":[[28,3],[28,7]],"p":{"r":1000}},
-    {"id":"R3","type":"res","pins":[[28,37],[28,41]],"p":{"r":1000}},
-    {"id":"GND2","type":"gnd","pins":[[28,41]]},
-    {"id":"R2","type":"res","pins":[[44,3],[44,7]],"p":{"r":1000}},
-    {"id":"R4","type":"res","pins":[[44,37],[44,41]],"p":{"r":1000}},
-    {"id":"GND3","type":"gnd","pins":[[44,41]]},
-    {"id":"R5","type":"res","pins":[[67,3],[67,7]],"p":{"r":1000}},
-    {"id":"R7","type":"res","pins":[[67,37],[67,41]],"p":{"r":1000}},
-    {"id":"GND4","type":"gnd","pins":[[67,41]]},
-    {"id":"R6","type":"res","pins":[[84,3],[84,7]],"p":{"r":1000}},
-    {"id":"R8","type":"res","pins":[[84,37],[84,41]],"p":{"r":1200}},
-    {"id":"GND5","type":"gnd","pins":[[84,41]]}
+    {"id":"V1","type":"vdc","pins":[[8,19],[8,23]],"p":{"v":5}},
+    {"id":"R1","type":"res","pins":[[8,9],[8,13]],"p":{"r":1000}},
+    {"id":"R3","type":"res","pins":[[8,29],[8,33]],"p":{"r":1000}},
+    {"id":"R2","type":"res","pins":[[12,9],[12,13]],"p":{"r":1000}},
+    {"id":"R4","type":"res","pins":[[12,29],[12,33]],"p":{"r":1000}},
+    {"id":"R5","type":"res","pins":[[16,9],[16,13]],"p":{"r":1000}},
+    {"id":"R7","type":"res","pins":[[16,29],[16,33]],"p":{"r":1000}},
+    {"id":"R6","type":"res","pins":[[20,9],[20,13]],"p":{"r":1000}},
+    {"id":"R8","type":"res","pins":[[20,29],[20,33]],"p":{"r":1200}},
+    {"id":"GND1","type":"gnd","pins":[[8,23]]},
+    {"id":"GND2","type":"gnd","pins":[[8,33]]},
+    {"id":"GND3","type":"gnd","pins":[[12,33]]},
+    {"id":"GND4","type":"gnd","pins":[[16,33]]},
+    {"id":"GND5","type":"gnd","pins":[[20,33]]}
   ],
   "wires": [
-    [8,19,8,20], [28,2,28,3], [28,7,28,8], [28,36,28,37], [44,2,44,3], [44,7,44,8],
-    [44,36,44,37], [67,2,67,3], [67,7,67,8], [67,36,67,37], [84,2,84,3], [84,7,84,8],
-    [84,36,84,37]
+    [6,13,8,13], [6,13,6,29], [6,29,8,29], [12,13,12,29], [16,13,16,29], [20,13,20,29],
+    [8,19,10,19], [10,9,10,19], [8,9,10,9], [10,9,12,9], [12,9,16,9], [16,9,20,9]
   ],
   "labels": [
-    {"name":"VS","at":[8,19]},
-    {"name":"VS","at":[28,2]},
-    {"name":"A","at":[28,8]},
-    {"name":"A","at":[28,36]},
-    {"name":"VS","at":[44,2]},
-    {"name":"B","at":[44,8]},
-    {"name":"B","at":[44,36]},
-    {"name":"VS","at":[67,2]},
-    {"name":"C","at":[67,8]},
-    {"name":"C","at":[67,36]},
-    {"name":"VS","at":[84,2]},
-    {"name":"D","at":[84,8]},
-    {"name":"D","at":[84,36]}
+    {"name":"A","at":[8,13]},
+    {"name":"B","at":[12,13]},
+    {"name":"C","at":[16,13]},
+    {"name":"D","at":[20,13]}
   ],
   "probes": [
-    {"label":"V A","kind":"v","at":[28,8]},
-    {"label":"V B","kind":"v","at":[44,8]},
-    {"label":"V C","kind":"v","at":[67,8]},
-    {"label":"V D","kind":"v","at":[84,8]},
-    {"label":"V balanced (A-B)","kind":"vd","at":[28,8],"ref":[44,8]},
-    {"label":"V unbalanced (C-D)","kind":"vd","at":[67,8],"ref":[84,8]}
+    {"label":"V A","kind":"v","at":[8,13]},
+    {"label":"V B","kind":"v","at":[12,13]},
+    {"label":"V C","kind":"v","at":[16,13]},
+    {"label":"V D","kind":"v","at":[20,13]},
+    {"label":"V balanced (A-B)","kind":"vd","at":[8,13],"ref":[12,13]},
+    {"label":"V unbalanced (C-D)","kind":"vd","at":[16,13],"ref":[20,13]}
   ]
 }

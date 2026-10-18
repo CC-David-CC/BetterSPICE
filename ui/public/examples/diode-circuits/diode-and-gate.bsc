@@ -5,34 +5,31 @@
   "description": "R1 pulls the output to 5 V; either input at 0 V pulls it down through its diode to about 0.6 V. Only when both inputs are high does the output rise to 5 V. The low level is a diode drop above 0 V, so logic levels degrade stage by stage.",
   "sim": {"dt":0.000002,"speed":0.0003333333333333333,"vRange":6,"simulate":{"stop":0.004,"maxStep":0.000004}},
   "parts": [
-    {"id":"VA","type":"vsquare","pins":[[8,6],[8,10]],"p":{"vlo":0,"vhi":5,"freq":1000}},
-    {"id":"GND1","type":"gnd","pins":[[8,10]]},
-    {"id":"VB","type":"vsquare","pins":[[8,20],[8,24]],"p":{"vlo":0,"vhi":5,"freq":2000}},
-    {"id":"GND2","type":"gnd","pins":[[8,24]]},
-    {"id":"VCC","type":"vdc","pins":[[8,37],[8,41]],"p":{"v":5}},
-    {"id":"GND3","type":"gnd","pins":[[8,41]]},
-    {"id":"R1","type":"res","pins":[[36,13],[36,17]],"p":{"r":4700}},
-    {"id":"D1","type":"diode","pins":[[20,2],[24,2]],"p":{"is":2.52e-9,"n":1.752,"rs":0.568,"bv":100,"cj0":4e-12}},
-    {"id":"D2","type":"diode","pins":[[20,28],[24,28]],"p":{"is":2.52e-9,"n":1.752,"rs":0.568,"bv":100,"cj0":4e-12}}
+    {"id":"VA","type":"vsquare","pins":[[8,9],[8,13]],"p":{"vlo":0,"vhi":5,"freq":1000}},
+    {"id":"VB","type":"vsquare","pins":[[8,19],[8,23]],"p":{"vlo":0,"vhi":5,"freq":2000}},
+    {"id":"VCC","type":"vdc","pins":[[8,29],[8,33]],"p":{"v":5}},
+    {"id":"R1","type":"res","pins":[[14,17],[14,21]],"p":{"r":4700}},
+    {"id":"D1","type":"diode","pins":[[12,11],[16,11]],"p":{"is":2.52e-9,"n":1.752,"rs":0.568,"bv":100,"cj0":4e-12}},
+    {"id":"D2","type":"diode","pins":[[12,27],[16,27]],"p":{"is":2.52e-9,"n":1.752,"rs":0.568,"bv":100,"cj0":4e-12}},
+    {"id":"GND1","type":"gnd","pins":[[8,13]]},
+    {"id":"GND2","type":"gnd","pins":[[8,23]]},
+    {"id":"GND3","type":"gnd","pins":[[8,33]]}
   ],
   "wires": [
-    [8,5,8,6], [8,19,8,20], [8,36,8,37], [36,12,36,13], [36,17,36,18], [19,2,20,2],
-    [24,2,25,2], [19,28,20,28], [24,28,25,28]
+    [8,28,8,29], [14,16,14,17], [8,9,16,9], [16,9,16,11], [8,19,10,19], [10,19,10,23],
+    [10,23,16,23], [16,23,16,27], [12,21,14,21], [12,17,12,21], [6,17,12,17], [6,17,6,27],
+    [6,27,12,27], [12,11,12,17]
   ],
   "labels": [
-    {"name":"A","at":[8,5]},
+    {"name":"VCC","at":[8,28]},
+    {"name":"VCC","at":[14,16]},
+    {"name":"A","at":[8,9]},
     {"name":"B","at":[8,19]},
-    {"name":"VCC","at":[8,36]},
-    {"name":"VCC","at":[36,12]},
-    {"name":"Y","at":[36,18]},
-    {"name":"Y","at":[19,2]},
-    {"name":"A","at":[25,2]},
-    {"name":"Y","at":[19,28]},
-    {"name":"B","at":[25,28]}
+    {"name":"Y","at":[14,21]}
   ],
   "probes": [
-    {"label":"A","kind":"v","at":[8,5]},
+    {"label":"A","kind":"v","at":[8,9]},
     {"label":"B","kind":"v","at":[8,19]},
-    {"label":"Y","kind":"v","at":[36,18]}
+    {"label":"Y","kind":"v","at":[14,21]}
   ]
 }

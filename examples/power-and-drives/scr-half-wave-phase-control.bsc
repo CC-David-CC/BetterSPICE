@@ -5,36 +5,29 @@
   "description": "The SCR fires when the gate current (set through R1 and D1 from the line) reaches its trigger value, about 100 V into the positive half cycle, and stays on until the anode current falls to zero. The load receives the tail of each positive half cycle; lower R1 to fire earlier. The negative half cycle is blocked.",
   "sim": {"dt":0.00002,"speed":0.008,"vRange":190,"simulate":{"stop":0.1,"maxStep":0.00004}},
   "parts": [
-    {"id":"V1","type":"vsin","pins":[[8,13],[8,17]],"p":{"amp":170,"freq":60}},
-    {"id":"GND1","type":"gnd","pins":[[8,17]]},
-    {"id":"Q1","type":"scr","pins":[[42,12],[46,12],[45,14]]},
-    {"id":"R1","type":"res","pins":[[27,-13],[31,-13]],"p":{"r":470000}},
-    {"id":"D1","type":"diode","pins":[[45,33],[49,33]],"p":{"is":7e-9,"n":1.98,"rs":0.042,"bv":1000,"cj0":2.6e-11}},
-    {"id":"R2","type":"res","pins":[[58,31],[58,35]],"p":{"r":22000}},
-    {"id":"RL","type":"res","pins":[[72,20],[72,24]],"p":{"r":100}},
-    {"id":"GND2","type":"gnd","pins":[[72,24]]}
+    {"id":"V1","type":"vsin","pins":[[10,15],[10,19]],"p":{"amp":170,"freq":60}},
+    {"id":"Q1","type":"scr","pins":[[14,17],[18,17],[17,19]]},
+    {"id":"R1","type":"res","pins":[[8,9],[12,9]],"p":{"r":470000}},
+    {"id":"D1","type":"diode","pins":[[14,27],[18,27]],"p":{"is":7e-9,"n":1.98,"rs":0.042,"bv":1000,"cj0":2.6e-11}},
+    {"id":"R2","type":"res","pins":[[22,25],[22,29]],"p":{"r":22000}},
+    {"id":"RL","type":"res","pins":[[22,15],[22,19]],"p":{"r":100}},
+    {"id":"GND1","type":"gnd","pins":[[10,19]]},
+    {"id":"GND2","type":"gnd","pins":[[22,19]]}
   ],
   "wires": [
-    [8,12,8,13], [41,12,42,12], [46,12,47,12], [45,14,45,15], [26,-13,27,-13], [31,-13,32,-13],
-    [44,33,45,33], [49,33,50,33], [58,30,58,31], [58,35,58,36], [72,19,72,20]
+    [17,19,17,20], [17,20,18,20], [18,20,18,25], [18,25,18,27], [18,25,22,25], [10,15,14,15],
+    [14,15,14,17], [8,15,10,15], [8,9,8,15], [18,15,18,17], [18,15,22,15], [22,15,24,15],
+    [24,15,24,29], [22,29,24,29], [12,7,12,9], [6,7,12,7], [6,7,6,27], [6,27,14,27]
   ],
   "labels": [
-    {"name":"LINE","at":[8,12]},
-    {"name":"LINE","at":[41,12]},
-    {"name":"LD","at":[47,12]},
-    {"name":"G","at":[45,15]},
-    {"name":"LINE","at":[26,-13]},
-    {"name":"GA","at":[32,-13]},
-    {"name":"GA","at":[44,33]},
-    {"name":"G","at":[50,33]},
-    {"name":"G","at":[58,30]},
-    {"name":"LD","at":[58,36]},
-    {"name":"LD","at":[72,19]}
+    {"name":"LINE","at":[10,15]},
+    {"name":"GATE","at":[17,19]},
+    {"name":"LOAD","at":[18,17]}
   ],
   "probes": [
-    {"label":"V line","kind":"v","at":[8,12]},
-    {"label":"V gate","kind":"v","at":[45,15]},
-    {"label":"V load","kind":"v","at":[47,12]},
+    {"label":"V line","kind":"v","at":[10,15]},
+    {"label":"V gate","kind":"v","at":[17,19]},
+    {"label":"V load","kind":"v","at":[18,17]},
     {"label":"I load","kind":"i","part":"RL"}
   ]
 }

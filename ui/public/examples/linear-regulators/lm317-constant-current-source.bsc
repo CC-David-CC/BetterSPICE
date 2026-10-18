@@ -5,30 +5,26 @@
   "description": "Wire R1 = 125 Ω between OUT and ADJ and connect the load from ADJ to ground: the regulator holds 1.25 V across R1, so the current is 1.25 V / 125 Ω = 10 mA whatever the load. A swept voltage source (0-8 V) stands in for the load: the current stays flat at about 10 mA until the input headroom runs out.",
   "sim": {"dt":0.0001,"speed":0.004,"vRange":14,"simulate":{"stop":0.04,"maxStep":0.0002}},
   "parts": [
-    {"id":"V1","type":"vdc","pins":[[8,13],[8,17]],"p":{"v":12}},
-    {"id":"GND1","type":"gnd","pins":[[8,17]]},
-    {"id":"U1","type":"ldo","variant":"adj3","pins":[[43,18],[48,15],[38,15]],"p":{"vset":5,"vdo":2,"ilim":1.5,"vref":1.25,"iadj":0.00005}},
-    {"id":"R1","type":"res","pins":[[55,-6],[59,-6]],"p":{"r":125}},
-    {"id":"V2","type":"vfunc","pins":[[53,33],[53,37]],"p":{"wave":"triangle","freq":50,"vpp":8,"levels":"from0"}},
-    {"id":"GND2","type":"gnd","pins":[[53,37]]}
+    {"id":"V1","type":"vdc","pins":[[8,15],[8,19]],"p":{"v":12}},
+    {"id":"U1","type":"ldo","variant":"adj3","pins":[[17,20],[22,17],[12,17]],"p":{"vset":5,"vdo":2,"ilim":1.5,"vref":1.25,"iadj":0.00005}},
+    {"id":"R1","type":"res","pins":[[15,9],[19,9]],"p":{"r":125}},
+    {"id":"V2","type":"vfunc","pins":[[17,26],[17,30]],"p":{"wave":"triangle","freq":50,"vpp":8,"levels":"from0"}},
+    {"id":"GND1","type":"gnd","pins":[[8,19]]},
+    {"id":"GND2","type":"gnd","pins":[[17,30]]}
   ],
   "wires": [
-    [8,12,8,13], [43,18,43,19], [48,15,49,15], [37,15,38,15], [54,-6,55,-6], [59,-6,60,-6],
-    [53,32,53,33]
+    [8,15,10,15], [10,15,10,17], [10,17,12,17], [22,17,23,17], [23,15,23,17], [15,15,23,15],
+    [15,9,15,15], [17,20,17,21], [17,21,17,26], [17,21,24,21], [24,9,24,21], [19,9,24,9]
   ],
   "labels": [
-    {"name":"VIN","at":[8,12]},
-    {"name":"ADJ","at":[43,19]},
-    {"name":"OUT","at":[49,15]},
-    {"name":"VIN","at":[37,15]},
-    {"name":"OUT","at":[54,-6]},
-    {"name":"ADJ","at":[60,-6]},
-    {"name":"ADJ","at":[53,32]}
+    {"name":"IN","at":[8,15]},
+    {"name":"OUT","at":[22,17]},
+    {"name":"LOAD","at":[17,20]}
   ],
   "probes": [
-    {"label":"V in","kind":"v","at":[8,12]},
-    {"label":"V out","kind":"v","at":[49,15]},
-    {"label":"V load","kind":"v","at":[43,19]},
+    {"label":"V in","kind":"v","at":[8,15]},
+    {"label":"V out","kind":"v","at":[22,17]},
+    {"label":"V load","kind":"v","at":[17,20]},
     {"label":"I load","kind":"i","part":"R1"}
   ]
 }

@@ -5,40 +5,32 @@
   "description": "A 1.5 m microstrip on FR4 (tan δ = 0.02, 0.2 mm dielectric, 0.35 mm trace, Z0 about 55 Ω, about 9 ns delay) carries a 3.3 V, 0.1 ns edge to a 50 Ω load. Skin-effect and dielectric losses attenuate the high-frequency content, so the far-end step arrives lower (2.1 V creeping slowly toward 2.4 V) than the lossless line below it (2.47 V at once).",
   "sim": {"dt":2e-11,"speed":1.3333333333333333e-9,"vRange":4,"simulate":{"stop":4e-8,"maxStep":2e-11}},
   "parts": [
-    {"id":"V1","type":"vpulse","pins":[[8,23],[8,27]],"p":{"v1":0,"v2":3.3,"delay":1e-9,"rise":1e-10,"fall":1e-10,"width":2e-8,"period":4e-8}},
-    {"id":"GND1","type":"gnd","pins":[[8,27]]},
-    {"id":"RS1","type":"res","pins":[[24,8],[28,8]],"p":{"r":15}},
-    {"id":"T1","type":"tline","variant":"microstrip","pins":[[47,8],[47,10],[53,8],[53,10]],"p":{"len":1.5,"w":0.00035,"h":0.0002,"t":0.000035,"er":4.3,"tand":0.02}},
-    {"id":"GND2","type":"gnd","pins":[[47,10]]},
-    {"id":"GND3","type":"gnd","pins":[[53,10]]},
-    {"id":"RT1","type":"res","pins":[[70,20],[70,24]],"p":{"r":50}},
-    {"id":"GND4","type":"gnd","pins":[[70,24]]},
-    {"id":"RS2","type":"res","pins":[[24,44],[28,44]],"p":{"r":15}},
-    {"id":"T2","type":"tline","variant":"ideal","pins":[[47,45],[47,47],[53,45],[53,47]],"p":{"len":1,"z0":55,"td":8.8e-9}},
-    {"id":"GND5","type":"gnd","pins":[[47,47]]},
-    {"id":"GND6","type":"gnd","pins":[[53,47]]},
-    {"id":"RT2","type":"res","pins":[[70,55],[70,59]],"p":{"r":50}},
-    {"id":"GND7","type":"gnd","pins":[[70,59]]}
+    {"id":"V1","type":"vpulse","pins":[[10,19],[10,23]],"p":{"v1":0,"v2":3.3,"delay":1e-9,"rise":1e-10,"fall":1e-10,"width":2e-8,"period":4e-8}},
+    {"id":"RS1","type":"res","pins":[[8,11],[12,11]],"p":{"r":15}},
+    {"id":"T1","type":"tline","variant":"microstrip","pins":[[16,10],[16,12],[22,10],[22,12]],"p":{"len":1.5,"w":0.00035,"h":0.0002,"t":0.000035,"er":4.3,"tand":0.02}},
+    {"id":"RT1","type":"res","pins":[[19,19],[19,23]],"p":{"r":50}},
+    {"id":"RS2","type":"res","pins":[[8,29],[12,29]],"p":{"r":15}},
+    {"id":"T2","type":"tline","variant":"ideal","pins":[[16,30],[16,32],[22,30],[22,32]],"p":{"len":1,"z0":55,"td":8.8e-9}},
+    {"id":"RT2","type":"res","pins":[[19,39],[19,43]],"p":{"r":50}},
+    {"id":"GND1","type":"gnd","pins":[[10,23]]},
+    {"id":"GND2","type":"gnd","pins":[[16,12]]},
+    {"id":"GND3","type":"gnd","pins":[[22,12]]},
+    {"id":"GND4","type":"gnd","pins":[[19,23]]},
+    {"id":"GND5","type":"gnd","pins":[[16,32]]},
+    {"id":"GND6","type":"gnd","pins":[[22,32]]},
+    {"id":"GND7","type":"gnd","pins":[[19,43]]}
   ],
   "wires": [
-    [8,22,8,23], [23,8,24,8], [28,8,29,8], [46,8,47,8], [53,8,54,8], [70,19,70,20],
-    [23,44,24,44], [28,44,29,44], [46,45,47,45], [53,45,54,45], [70,54,70,55]
+    [12,10,12,11], [12,10,16,10], [12,29,12,30], [12,30,16,30], [22,10,23,10], [23,10,23,19],
+    [19,19,23,19], [22,30,23,30], [23,30,23,39], [19,39,23,39], [8,19,10,19], [8,11,8,19],
+    [8,19,8,29]
   ],
   "labels": [
-    {"name":"SRC","at":[8,22]},
-    {"name":"SRC","at":[23,8]},
-    {"name":"IN1","at":[29,8]},
-    {"name":"IN1","at":[46,8]},
-    {"name":"OUT1","at":[54,8]},
-    {"name":"OUT1","at":[70,19]},
-    {"name":"SRC","at":[23,44]},
-    {"name":"IN2","at":[29,44]},
-    {"name":"IN2","at":[46,45]},
-    {"name":"OUT2","at":[54,45]},
-    {"name":"OUT2","at":[70,54]}
+    {"name":"LOSSY_FAR","at":[22,10]},
+    {"name":"IDEAL_FAR","at":[22,30]}
   ],
   "probes": [
-    {"label":"V lossy far","kind":"v","at":[54,8]},
-    {"label":"V ideal far","kind":"v","at":[54,45]}
+    {"label":"V lossy far","kind":"v","at":[22,10]},
+    {"label":"V ideal far","kind":"v","at":[22,30]}
   ]
 }

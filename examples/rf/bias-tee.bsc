@@ -5,33 +5,26 @@
   "description": "An RF choke (100 µH) feeds 5 V DC onto the line while a 1 nF capacitor passes the 10 MHz signal and blocks the DC from the source. The 50 Ω load sees both: 5 V DC with the 1 V RF riding on top, and neither source disturbs the other.",
   "sim": {"dt":5e-9,"speed":1e-7,"vRange":7,"simulate":{"stop":0.0000012,"maxStep":1e-8},"ac":{"source":"V1","fStart":100000,"fStop":1000000000,"ppd":20}},
   "parts": [
-    {"id":"V1","type":"vsin","pins":[[8,23],[8,27]],"p":{"amp":1,"freq":10000000}},
-    {"id":"GND1","type":"gnd","pins":[[8,27]]},
-    {"id":"RS","type":"res","pins":[[24,8],[28,8]],"p":{"r":50}},
-    {"id":"C1","type":"cap","pins":[[40,8],[44,8]],"p":{"c":1e-9}},
-    {"id":"VDC","type":"vdc","pins":[[42,-16],[42,-12]],"p":{"v":5}},
-    {"id":"GND2","type":"gnd","pins":[[42,-12]]},
-    {"id":"L1","type":"ind","pins":[[55,-14],[59,-14]],"p":{"l":0.0001}},
-    {"id":"RL","type":"res","pins":[[70,23],[70,27]],"p":{"r":50}},
-    {"id":"GND3","type":"gnd","pins":[[70,27]]}
+    {"id":"V1","type":"vsin","pins":[[10,25],[10,29]],"p":{"amp":1,"freq":10000000}},
+    {"id":"RS","type":"res","pins":[[8,19],[12,19]],"p":{"r":50}},
+    {"id":"C1","type":"cap","pins":[[16,19],[20,19]],"p":{"c":1e-9}},
+    {"id":"VDC","type":"vdc","pins":[[18,9],[18,13]],"p":{"v":5}},
+    {"id":"L1","type":"ind","pins":[[22,11],[26,11]],"p":{"l":0.0001}},
+    {"id":"RL","type":"res","pins":[[24,25],[24,29]],"p":{"r":50}},
+    {"id":"GND1","type":"gnd","pins":[[10,29]]},
+    {"id":"GND2","type":"gnd","pins":[[18,13]]},
+    {"id":"GND3","type":"gnd","pins":[[24,29]]}
   ],
   "wires": [
-    [8,22,8,23], [23,8,24,8], [28,8,29,8], [39,8,40,8], [44,8,45,8], [42,-17,42,-16],
-    [54,-14,55,-14], [59,-14,60,-14], [70,22,70,23]
+    [12,19,16,19], [18,9,22,9], [22,9,22,11], [8,25,10,25], [8,19,8,25], [20,19,24,19],
+    [24,19,24,25], [24,19,26,19], [26,11,26,19]
   ],
   "labels": [
-    {"name":"SRC","at":[8,22]},
-    {"name":"SRC","at":[23,8]},
-    {"name":"IN","at":[29,8]},
-    {"name":"IN","at":[39,8]},
-    {"name":"OUT","at":[45,8]},
-    {"name":"VB","at":[42,-17]},
-    {"name":"VB","at":[54,-14]},
-    {"name":"OUT","at":[60,-14]},
-    {"name":"OUT","at":[70,22]}
+    {"name":"SOURCE","at":[10,25]},
+    {"name":"LINE","at":[20,19]}
   ],
   "probes": [
-    {"label":"V source","kind":"v","at":[8,22]},
-    {"label":"V line","kind":"v","at":[45,8]}
+    {"label":"V source","kind":"v","at":[10,25]},
+    {"label":"V line","kind":"v","at":[20,19]}
   ]
 }

@@ -5,39 +5,31 @@
   "description": "A 12 V supply through 330 Ω feeds a 5.1 V Zener; a switch adds a second load (2 kΩ to 500 Ω total) every 5 ms. The output sags slightly (Zener impedance) but holds, since the Zener current drops to make up for the extra load current.",
   "sim": {"dt":0.000005,"speed":0.0016666666666666668,"vRange":14,"simulate":{"stop":0.02,"maxStep":0.00001}},
   "parts": [
-    {"id":"V1","type":"vdc","pins":[[8,6],[8,10]],"p":{"v":12}},
-    {"id":"GND1","type":"gnd","pins":[[8,10]]},
-    {"id":"RS","type":"res","pins":[[20,8],[24,8]],"p":{"r":330}},
-    {"id":"Z1","type":"diode","variant":"zener","pins":[[36,18],[36,22]],"p":{"is":1e-14,"n":1.5,"rs":6,"bv":5.1,"ibv":0.005}},
-    {"id":"GND2","type":"gnd","pins":[[36,18]]},
-    {"id":"RL1","type":"res","pins":[[50,18],[50,22]],"p":{"r":2000}},
-    {"id":"GND3","type":"gnd","pins":[[50,22]]},
-    {"id":"SW","type":"vswitch","pins":[[62,8],[66,8],[63,10],[65,10]],"p":{"von":2.5,"voff":1.5,"ron":0.1,"roff":1000000000}},
-    {"id":"GND4","type":"gnd","pins":[[65,10]]},
-    {"id":"RL2","type":"res","pins":[[74,18],[74,22]],"p":{"r":667}},
-    {"id":"GND5","type":"gnd","pins":[[74,22]]},
-    {"id":"VP","type":"vpulse","pins":[[64,26],[64,30]],"p":{"v1":0,"v2":5,"width":0.005,"period":0.01,"rise":0.000001,"fall":0.000001}},
-    {"id":"GND6","type":"gnd","pins":[[64,30]]}
+    {"id":"V1","type":"vdc","pins":[[8,9],[8,13]],"p":{"v":12}},
+    {"id":"RS","type":"res","pins":[[12,11],[16,11]],"p":{"r":330}},
+    {"id":"Z1","type":"diode","variant":"zener","pins":[[14,19],[14,23]],"p":{"is":1e-14,"n":1.5,"rs":6,"bv":5.1,"ibv":0.005}},
+    {"id":"RL1","type":"res","pins":[[18,19],[18,23]],"p":{"r":2000}},
+    {"id":"SW","type":"vswitch","pins":[[20,11],[24,11],[21,13],[23,13]],"p":{"von":2.5,"voff":1.5,"ron":0.1,"roff":1000000000}},
+    {"id":"RL2","type":"res","pins":[[26,19],[26,23]],"p":{"r":667}},
+    {"id":"VP","type":"vpulse","pins":[[22,19],[22,23]],"p":{"v1":0,"v2":5,"width":0.005,"period":0.01,"rise":0.000001,"fall":0.000001}},
+    {"id":"GND1","type":"gnd","pins":[[8,13]]},
+    {"id":"GND2","type":"gnd","pins":[[14,19]]},
+    {"id":"GND3","type":"gnd","pins":[[18,23]]},
+    {"id":"GND4","type":"gnd","pins":[[23,13]]},
+    {"id":"GND5","type":"gnd","pins":[[26,23]]},
+    {"id":"GND6","type":"gnd","pins":[[22,23]]}
   ],
   "wires": [
-    [8,5,8,6], [19,8,20,8], [24,8,25,8], [36,22,36,23], [50,17,50,18], [61,8,62,8],
-    [66,8,67,8], [63,10,63,11], [74,17,74,18], [64,25,64,26]
+    [8,9,12,9], [12,9,12,11], [21,13,21,19], [21,19,22,19], [24,11,26,11], [26,11,26,19],
+    [16,11,18,11], [18,11,20,11], [18,11,18,19], [16,19,18,19], [16,19,16,23], [14,23,16,23]
   ],
   "labels": [
-    {"name":"VIN","at":[8,5]},
-    {"name":"VIN","at":[19,8]},
-    {"name":"OUT","at":[25,8]},
-    {"name":"OUT","at":[36,23]},
-    {"name":"OUT","at":[50,17]},
-    {"name":"OUT","at":[61,8]},
-    {"name":"LD","at":[67,8]},
-    {"name":"CK","at":[63,11]},
-    {"name":"LD","at":[74,17]},
-    {"name":"CK","at":[64,25]}
+    {"name":"OUT","at":[16,11]},
+    {"name":"LOAD_CTL","at":[21,13]}
   ],
   "probes": [
-    {"label":"V out","kind":"v","at":[25,8]},
-    {"label":"Load ctl","kind":"v","at":[63,11]},
+    {"label":"V out","kind":"v","at":[16,11]},
+    {"label":"Load ctl","kind":"v","at":[21,13]},
     {"label":"I Z1","kind":"i","part":"Z1"}
   ]
 }

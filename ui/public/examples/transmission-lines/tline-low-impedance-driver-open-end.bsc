@@ -5,25 +5,22 @@
   "description": "A 10 Ω driver sends a 2 V step into a 50 Ω, 5 ns line left open. The far end doubles each arriving wave, the near end re-reflects it with Γ = (10 − 50)/(10 + 50) = −0.67, and the far-end voltage climbs in steps of 10 ns round trips (3.3 V, then back down to 0.74 V, up again...) ringing toward the final 2 V.",
   "sim": {"dt":2e-11,"speed":3.9999999999999994e-9,"vRange":4,"simulate":{"stop":1.2e-7,"maxStep":2e-11}},
   "parts": [
-    {"id":"V1","type":"vpulse","pins":[[8,16],[8,20]],"p":{"v1":0,"v2":2,"delay":1e-9,"rise":2e-10,"fall":2e-10,"width":1.1e-7,"period":2.4e-7}},
-    {"id":"GND1","type":"gnd","pins":[[8,20]]},
-    {"id":"RS","type":"res","pins":[[24,4],[28,4]],"p":{"r":10}},
-    {"id":"T1","type":"tline","variant":"ideal","pins":[[44,17],[44,19],[50,17],[50,19]],"p":{"len":1,"z0":50,"td":5e-9}},
-    {"id":"GND2","type":"gnd","pins":[[44,19]]},
-    {"id":"GND3","type":"gnd","pins":[[50,19]]}
+    {"id":"V1","type":"vpulse","pins":[[10,15],[10,19]],"p":{"v1":0,"v2":2,"delay":1e-9,"rise":2e-10,"fall":2e-10,"width":1.1e-7,"period":2.4e-7}},
+    {"id":"RS","type":"res","pins":[[8,9],[12,9]],"p":{"r":10}},
+    {"id":"T1","type":"tline","variant":"ideal","pins":[[14,16],[14,18],[20,16],[20,18]],"p":{"len":1,"z0":50,"td":5e-9}},
+    {"id":"GND1","type":"gnd","pins":[[10,19]]},
+    {"id":"GND2","type":"gnd","pins":[[14,18]]},
+    {"id":"GND3","type":"gnd","pins":[[20,18]]}
   ],
   "wires": [
-    [8,15,8,16], [23,4,24,4], [28,4,29,4], [43,17,44,17], [50,17,51,17]
+    [20,16,21,16], [8,15,10,15], [8,9,8,15], [12,9,14,9], [14,9,14,16]
   ],
   "labels": [
-    {"name":"SRC","at":[8,15]},
-    {"name":"SRC","at":[23,4]},
-    {"name":"NEAR","at":[29,4]},
-    {"name":"NEAR","at":[43,17]},
-    {"name":"FAR","at":[51,17]}
+    {"name":"FAR","at":[21,16]},
+    {"name":"NEAR","at":[12,9]}
   ],
   "probes": [
-    {"label":"V near","kind":"v","at":[29,4]},
-    {"label":"V far (open)","kind":"v","at":[51,17]}
+    {"label":"V near","kind":"v","at":[12,9]},
+    {"label":"V far (open)","kind":"v","at":[20,16]}
   ]
 }

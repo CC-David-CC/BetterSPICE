@@ -5,36 +5,31 @@
   "description": "Two 100 Ω resistors from the far end to 3.3 V and to ground present 50 Ω to the line and bias the idle level at 1.65 V. Edges are absorbed (no ringing at the receiver), at the cost of 33 mA of static current from the 3.3 V rail.",
   "sim": {"dt":2e-11,"speed":1.6666666666666665e-9,"vRange":4,"simulate":{"stop":5e-8,"maxStep":2e-11}},
   "parts": [
-    {"id":"VCC","type":"vdc","pins":[[8,37],[8,41]],"p":{"v":3.3}},
-    {"id":"GND1","type":"gnd","pins":[[8,41]]},
-    {"id":"V1","type":"vpulse","pins":[[8,16],[8,20]],"p":{"v1":0,"v2":3.3,"delay":1e-9,"rise":3e-10,"fall":3e-10,"width":1.2e-8,"period":2.4e-8}},
-    {"id":"GND2","type":"gnd","pins":[[8,20]]},
-    {"id":"RS","type":"res","pins":[[24,4],[28,4]],"p":{"r":10}},
-    {"id":"T1","type":"tline","variant":"ideal","pins":[[44,17],[44,19],[50,17],[50,19]],"p":{"len":1,"z0":50,"td":3e-9}},
-    {"id":"GND3","type":"gnd","pins":[[44,19]]},
-    {"id":"GND4","type":"gnd","pins":[[50,19]]},
-    {"id":"RT1","type":"res","pins":[[67,-4],[67,0]],"p":{"r":100}},
-    {"id":"RT2","type":"res","pins":[[67,33],[67,37]],"p":{"r":100}},
-    {"id":"GND5","type":"gnd","pins":[[67,37]]}
+    {"id":"VCC","type":"vdc","pins":[[10,29],[10,33]],"p":{"v":3.3}},
+    {"id":"V1","type":"vpulse","pins":[[10,19],[10,23]],"p":{"v1":0,"v2":3.3,"delay":1e-9,"rise":3e-10,"fall":3e-10,"width":1.2e-8,"period":2.4e-8}},
+    {"id":"RS","type":"res","pins":[[8,11],[12,11]],"p":{"r":10}},
+    {"id":"T1","type":"tline","variant":"ideal","pins":[[14,20],[14,22],[20,20],[20,22]],"p":{"len":1,"z0":50,"td":3e-9}},
+    {"id":"RT1","type":"res","pins":[[17,9],[17,13]],"p":{"r":100}},
+    {"id":"RT2","type":"res","pins":[[17,29],[17,33]],"p":{"r":100}},
+    {"id":"GND1","type":"gnd","pins":[[10,33]]},
+    {"id":"GND2","type":"gnd","pins":[[10,23]]},
+    {"id":"GND3","type":"gnd","pins":[[14,22]]},
+    {"id":"GND4","type":"gnd","pins":[[20,22]]},
+    {"id":"GND5","type":"gnd","pins":[[17,33]]}
   ],
   "wires": [
-    [8,36,8,37], [8,15,8,16], [23,4,24,4], [28,4,29,4], [43,17,44,17], [50,17,51,17],
-    [67,-5,67,-4], [67,0,67,1], [67,32,67,33]
+    [10,28,10,29], [17,8,17,9], [8,19,10,19], [8,11,8,19], [12,11,14,11], [14,11,14,20],
+    [20,13,20,20], [17,13,20,13], [20,20,21,20], [21,20,21,29], [17,29,21,29]
   ],
   "labels": [
-    {"name":"VCC","at":[8,36]},
-    {"name":"SRC","at":[8,15]},
-    {"name":"SRC","at":[23,4]},
-    {"name":"NEAR","at":[29,4]},
-    {"name":"NEAR","at":[43,17]},
-    {"name":"FAR","at":[51,17]},
-    {"name":"VCC","at":[67,-5]},
-    {"name":"FAR","at":[67,1]},
-    {"name":"FAR","at":[67,32]}
+    {"name":"VCC","at":[10,28]},
+    {"name":"VCC","at":[17,8]},
+    {"name":"NEAR","at":[12,11]},
+    {"name":"FAR","at":[20,20]}
   ],
   "probes": [
-    {"label":"V near","kind":"v","at":[29,4]},
-    {"label":"V far","kind":"v","at":[51,17]},
+    {"label":"V near","kind":"v","at":[12,11]},
+    {"label":"V far","kind":"v","at":[20,20]},
     {"label":"I rail","kind":"i","part":"RT1"}
   ]
 }

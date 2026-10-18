@@ -92,6 +92,9 @@ export class Circuit {
   }
 
   build() {
+    // layout helpers (examples/_src/_n.mjs) place parts and route wires lazily, once the whole circuit is known
+    const fz = this.finalizers; this.finalizers = null;
+    if (fz) for (const f of fz) f();
     // split wires at significant points lying on their interior
     const sig = new Set();
     for (const p of this.parts) for (const q of p.pins) sig.add(K(q));

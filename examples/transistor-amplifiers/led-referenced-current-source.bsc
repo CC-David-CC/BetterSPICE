@@ -5,36 +5,31 @@
   "description": "A red LED holds the base at about 1.9 V; V_BE drops 0.65 V so RE = 1 kΩ carries about 1.05 mA and the collector current follows. The supply ramps 5 V to 15 V and the load current stays flat (the LED also acts as a temperature-compensation junction).",
   "sim": {"dt":0.0001,"speed":0.002,"vRange":15,"simulate":{"stop":0.02,"maxStep":0.0002}},
   "parts": [
-    {"id":"V1","type":"vfunc","pins":[[8,6],[8,10]],"p":{"wave":"triangle","freq":100,"vpp":10,"levels":"custom","offset":10}},
-    {"id":"GND1","type":"gnd","pins":[[8,10]]},
-    {"id":"R1","type":"res","pins":[[22,6],[22,10]],"p":{"r":4700}},
-    {"id":"LED1","type":"led","pins":[[22,21],[22,25]],"p":{"color":"red"}},
-    {"id":"GND2","type":"gnd","pins":[[22,25]]},
-    {"id":"Q1","type":"npn","pins":[[41,10],[38,12],[41,14]],"p":{"is":6.734e-15,"bf":200,"br":0.7371,"vaf":74,"cje":4.5e-12,"cjc":3.6e-12}},
-    {"id":"RE","type":"res","pins":[[50,23],[50,27]],"p":{"r":1000}},
-    {"id":"GND3","type":"gnd","pins":[[50,27]]},
-    {"id":"RL","type":"res","pins":[[50,-5],[50,-1]],"p":{"r":2200}}
+    {"id":"V1","type":"vfunc","pins":[[8,9],[8,13]],"p":{"wave":"triangle","freq":100,"vpp":10,"levels":"custom","offset":10}},
+    {"id":"R1","type":"res","pins":[[12,9],[12,13]],"p":{"r":4700}},
+    {"id":"LED1","type":"led","pins":[[12,19],[12,23]],"p":{"color":"red"}},
+    {"id":"Q1","type":"npn","pins":[[19,19],[16,21],[19,23]],"p":{"is":6.734e-15,"bf":200,"br":0.7371,"vaf":74,"cje":4.5e-12,"cjc":3.6e-12}},
+    {"id":"RE","type":"res","pins":[[18,29],[18,33]],"p":{"r":1000}},
+    {"id":"RL","type":"res","pins":[[18,9],[18,13]],"p":{"r":2200}},
+    {"id":"GND1","type":"gnd","pins":[[8,13]]},
+    {"id":"GND2","type":"gnd","pins":[[12,23]]},
+    {"id":"GND3","type":"gnd","pins":[[18,33]]}
   ],
   "wires": [
-    [8,5,8,6], [22,5,22,6], [22,10,22,11], [22,20,22,21], [41,9,41,10], [37,12,38,12],
-    [41,14,41,15], [50,22,50,23], [50,-6,50,-5], [50,-1,50,0]
+    [8,8,8,9], [12,8,12,9], [18,8,18,9], [19,13,19,19], [18,13,19,13], [19,23,19,29],
+    [18,29,19,29], [12,13,12,19], [12,19,14,19], [14,19,14,21], [14,21,16,21]
   ],
   "labels": [
-    {"name":"VCC","at":[8,5]},
-    {"name":"VCC","at":[22,5]},
-    {"name":"B","at":[22,11]},
-    {"name":"B","at":[22,20]},
-    {"name":"C","at":[41,9]},
-    {"name":"B","at":[37,12]},
-    {"name":"E","at":[41,15]},
-    {"name":"E","at":[50,22]},
-    {"name":"VCC","at":[50,-6]},
-    {"name":"C","at":[50,0]}
+    {"name":"VCC","at":[8,8]},
+    {"name":"VCC","at":[12,8]},
+    {"name":"VCC","at":[18,8]},
+    {"name":"BASE","at":[12,13]},
+    {"name":"COLLECTOR","at":[19,19]}
   ],
   "probes": [
-    {"label":"V supply","kind":"v","at":[8,5]},
-    {"label":"V base","kind":"v","at":[22,11]},
-    {"label":"V collector","kind":"v","at":[41,9]},
+    {"label":"V supply","kind":"v","at":[8,9]},
+    {"label":"V base","kind":"v","at":[12,13]},
+    {"label":"V collector","kind":"v","at":[19,19]},
     {"label":"I load","kind":"i","part":"RL"}
   ]
 }

@@ -5,30 +5,26 @@
   "description": "A 3.3 V LDO with a 10 µF output capacitor (0.1 Ω ESR) sees the load jump between 20 mA and 500 mA every 100 µs at fast edges. The output dips by about 10 mV and recovers with the loop time constant: the classic output-capacitor selection test.",
   "sim": {"dt":1e-7,"speed":0.00004,"vRange":4,"simulate":{"stop":0.0004,"maxStep":2e-7}},
   "parts": [
-    {"id":"V1","type":"vdc","pins":[[8,13],[8,17]],"p":{"v":5}},
-    {"id":"GND1","type":"gnd","pins":[[8,17]]},
-    {"id":"U1","type":"ldo","variant":"fixed3","pins":[[39,15],[43,18],[47,15]],"p":{"vset":3.3,"vdo":0.3,"ilim":1}},
-    {"id":"GND2","type":"gnd","pins":[[43,18]]},
-    {"id":"C1","type":"cap","pins":[[30,31],[30,35]],"p":{"c":0.0000047}},
-    {"id":"GND3","type":"gnd","pins":[[30,35]]},
-    {"id":"C2","type":"cap","pins":[[56,31],[56,35]],"p":{"c":0.00001,"esr":0.1}},
-    {"id":"GND4","type":"gnd","pins":[[56,35]]},
-    {"id":"IL","type":"ifunc","pins":[[70,31],[70,35]],"p":{"wave":"square","freq":5000,"ipp":0.48,"levels":"custom","offset":0.26,"rise":2e-7,"fall":2e-7}},
-    {"id":"GND5","type":"gnd","pins":[[70,31]]}
+    {"id":"V1","type":"vdc","pins":[[8,9],[8,13]],"p":{"v":5}},
+    {"id":"U1","type":"ldo","variant":"fixed3","pins":[[12,11],[16,14],[20,11]],"p":{"vset":3.3,"vdo":0.3,"ilim":1}},
+    {"id":"C1","type":"cap","pins":[[8,20],[8,24]],"p":{"c":0.0000047}},
+    {"id":"C2","type":"cap","pins":[[16,20],[16,24]],"p":{"c":0.00001,"esr":0.1}},
+    {"id":"IL","type":"ifunc","pins":[[20,20],[20,24]],"p":{"wave":"square","freq":5000,"ipp":0.48,"levels":"custom","offset":0.26,"rise":2e-7,"fall":2e-7}},
+    {"id":"GND1","type":"gnd","pins":[[8,13]]},
+    {"id":"GND2","type":"gnd","pins":[[16,14]]},
+    {"id":"GND3","type":"gnd","pins":[[8,24]]},
+    {"id":"GND4","type":"gnd","pins":[[16,24]]},
+    {"id":"GND5","type":"gnd","pins":[[20,20]]}
   ],
   "wires": [
-    [8,12,8,13], [38,15,39,15], [47,15,48,15], [30,30,30,31], [56,30,56,31], [70,35,70,36]
+    [8,9,10,9], [10,9,10,11], [10,11,12,11], [10,11,10,20], [8,20,10,20], [20,11,21,11],
+    [21,11,21,17], [16,17,18,17], [18,17,21,17], [16,17,16,20], [18,17,18,24], [18,24,20,24]
   ],
   "labels": [
-    {"name":"VIN","at":[8,12]},
-    {"name":"VIN","at":[38,15]},
-    {"name":"OUT","at":[48,15]},
-    {"name":"VIN","at":[30,30]},
-    {"name":"OUT","at":[56,30]},
-    {"name":"OUT","at":[70,36]}
+    {"name":"OUT","at":[20,11]}
   ],
   "probes": [
-    {"label":"V out","kind":"v","at":[48,15]},
+    {"label":"V out","kind":"v","at":[20,11]},
     {"label":"I load","kind":"i","part":"IL"}
   ]
 }

@@ -5,30 +5,25 @@
   "description": "Two back-to-back 5.1 V Zeners across the output: one conducts as a Zener and the other as an ordinary diode, so the signal is limited at about ±6 V. A 12 V-peak 1 kHz sine becomes a trapezoid.",
   "sim": {"dt":0.000002,"speed":0.0003333333333333333,"vRange":14,"simulate":{"stop":0.004,"maxStep":0.000004}},
   "parts": [
-    {"id":"V1","type":"vsin","pins":[[8,6],[8,10]],"p":{"amp":12,"freq":1000}},
-    {"id":"GND1","type":"gnd","pins":[[8,10]]},
-    {"id":"R1","type":"res","pins":[[20,8],[24,8]],"p":{"r":1000}},
-    {"id":"Z1","type":"diode","variant":"zener","pins":[[36,5],[36,9]],"p":{"is":1e-14,"n":1.5,"rs":8,"bv":5.1,"ibv":0.005}},
-    {"id":"Z2","type":"diode","variant":"zener","pins":[[36,19],[36,23]],"p":{"is":1e-14,"n":1.5,"rs":8,"bv":5.1,"ibv":0.005}},
-    {"id":"GND2","type":"gnd","pins":[[36,23]]},
-    {"id":"RL","type":"res","pins":[[50,6],[50,10]],"p":{"r":10000}},
-    {"id":"GND3","type":"gnd","pins":[[50,10]]}
+    {"id":"V1","type":"vsin","pins":[[8,9],[8,13]],"p":{"amp":12,"freq":1000}},
+    {"id":"R1","type":"res","pins":[[12,11],[16,11]],"p":{"r":1000}},
+    {"id":"Z1","type":"diode","variant":"zener","pins":[[20,9],[20,13]],"p":{"is":1e-14,"n":1.5,"rs":8,"bv":5.1,"ibv":0.005}},
+    {"id":"Z2","type":"diode","variant":"zener","pins":[[20,19],[20,23]],"p":{"is":1e-14,"n":1.5,"rs":8,"bv":5.1,"ibv":0.005}},
+    {"id":"RL","type":"res","pins":[[24,9],[24,13]],"p":{"r":10000}},
+    {"id":"GND1","type":"gnd","pins":[[8,13]]},
+    {"id":"GND2","type":"gnd","pins":[[20,23]]},
+    {"id":"GND3","type":"gnd","pins":[[24,13]]}
   ],
   "wires": [
-    [8,5,8,6], [19,8,20,8], [24,8,25,8], [36,4,36,5], [36,9,36,10], [36,18,36,19],
-    [50,5,50,6]
+    [8,9,12,9], [12,9,12,11], [20,9,22,9], [22,9,22,19], [20,19,22,19], [16,11,16,13],
+    [16,13,20,13], [16,7,16,11], [16,7,24,7], [24,7,24,9]
   ],
   "labels": [
-    {"name":"IN","at":[8,5]},
-    {"name":"IN","at":[19,8]},
-    {"name":"OUT","at":[25,8]},
-    {"name":"MID","at":[36,4]},
-    {"name":"OUT","at":[36,10]},
-    {"name":"MID","at":[36,18]},
-    {"name":"OUT","at":[50,5]}
+    {"name":"IN","at":[8,9]},
+    {"name":"OUT","at":[16,11]}
   ],
   "probes": [
-    {"label":"V in","kind":"v","at":[8,5]},
-    {"label":"V out","kind":"v","at":[25,8]}
+    {"label":"V in","kind":"v","at":[8,9]},
+    {"label":"V out","kind":"v","at":[16,11]}
   ]
 }

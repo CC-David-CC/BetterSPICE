@@ -5,38 +5,32 @@
   "description": "A 50 Ω source launches a 2 ps-edge step onto two 3 ns lines in series with a 10 pF shunt capacitor at the junction (a via or connector pad) and a 50 Ω termination. At the source the dip appears 6 ns after the edge: the capacitance briefly looks like a short, and the dip recovers with the time constant (Z0/2)·C = 0.25 ns.",
   "sim": {"dt":2e-11,"speed":1.6666666666666665e-9,"vRange":2.5,"simulate":{"stop":5e-8,"maxStep":2e-11}},
   "parts": [
-    {"id":"V1","type":"vpulse","pins":[[8,16],[8,20]],"p":{"v1":0,"v2":2,"delay":1e-9,"rise":1e-10,"fall":1e-10,"width":3e-8,"period":6e-8}},
-    {"id":"GND1","type":"gnd","pins":[[8,20]]},
-    {"id":"RS","type":"res","pins":[[24,4],[28,4]],"p":{"r":50}},
-    {"id":"T1","type":"tline","variant":"ideal","pins":[[44,17],[44,19],[50,17],[50,19]],"p":{"len":1,"z0":50,"td":3e-9}},
-    {"id":"GND2","type":"gnd","pins":[[44,19]]},
-    {"id":"GND3","type":"gnd","pins":[[50,19]]},
-    {"id":"CD","type":"cap","pins":[[63,31],[63,35]],"p":{"c":1e-11}},
-    {"id":"GND4","type":"gnd","pins":[[63,35]]},
-    {"id":"T2","type":"tline","variant":"ideal","pins":[[75,17],[75,19],[81,17],[81,19]],"p":{"len":1,"z0":50,"td":3e-9}},
-    {"id":"GND5","type":"gnd","pins":[[75,19]]},
-    {"id":"GND6","type":"gnd","pins":[[81,19]]},
-    {"id":"RL","type":"res","pins":[[93,27],[93,31]],"p":{"r":50}},
-    {"id":"GND7","type":"gnd","pins":[[93,31]]}
+    {"id":"V1","type":"vpulse","pins":[[10,15],[10,19]],"p":{"v1":0,"v2":2,"delay":1e-9,"rise":1e-10,"fall":1e-10,"width":3e-8,"period":6e-8}},
+    {"id":"RS","type":"res","pins":[[8,9],[12,9]],"p":{"r":50}},
+    {"id":"T1","type":"tline","variant":"ideal","pins":[[14,16],[14,18],[20,16],[20,18]],"p":{"len":1,"z0":50,"td":3e-9}},
+    {"id":"CD","type":"cap","pins":[[17,25],[17,29]],"p":{"c":1e-11}},
+    {"id":"T2","type":"tline","variant":"ideal","pins":[[24,16],[24,18],[30,16],[30,18]],"p":{"len":1,"z0":50,"td":3e-9}},
+    {"id":"RL","type":"res","pins":[[27,25],[27,29]],"p":{"r":50}},
+    {"id":"GND1","type":"gnd","pins":[[10,19]]},
+    {"id":"GND2","type":"gnd","pins":[[14,18]]},
+    {"id":"GND3","type":"gnd","pins":[[20,18]]},
+    {"id":"GND4","type":"gnd","pins":[[17,29]]},
+    {"id":"GND5","type":"gnd","pins":[[24,18]]},
+    {"id":"GND6","type":"gnd","pins":[[30,18]]},
+    {"id":"GND7","type":"gnd","pins":[[27,29]]}
   ],
   "wires": [
-    [8,15,8,16], [23,4,24,4], [28,4,29,4], [43,17,44,17], [50,17,51,17], [63,30,63,31],
-    [74,17,75,17], [81,17,82,17], [93,26,93,27]
+    [8,15,10,15], [8,9,8,15], [12,9,14,9], [14,9,14,16], [30,16,31,16], [31,16,31,25],
+    [27,25,31,25], [20,16,21,16], [21,16,24,16], [21,16,21,25], [17,25,21,25]
   ],
   "labels": [
-    {"name":"SRC","at":[8,15]},
-    {"name":"SRC","at":[23,4]},
-    {"name":"NEAR","at":[29,4]},
-    {"name":"NEAR","at":[43,17]},
-    {"name":"JN","at":[51,17]},
-    {"name":"JN","at":[63,30]},
-    {"name":"JN","at":[74,17]},
-    {"name":"FAR","at":[82,17]},
-    {"name":"FAR","at":[93,26]}
+    {"name":"NEAR_TDR","at":[12,9]},
+    {"name":"JUNCTION","at":[20,16]},
+    {"name":"FAR","at":[30,16]}
   ],
   "probes": [
-    {"label":"V near (TDR)","kind":"v","at":[29,4]},
-    {"label":"V junction","kind":"v","at":[51,17]},
-    {"label":"V far","kind":"v","at":[82,17]}
+    {"label":"V near (TDR)","kind":"v","at":[12,9]},
+    {"label":"V junction","kind":"v","at":[20,16]},
+    {"label":"V far","kind":"v","at":[30,16]}
   ]
 }

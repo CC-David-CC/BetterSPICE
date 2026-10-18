@@ -22,7 +22,7 @@ export default function (def) {
     S.L('L1', 'LA', 'OA', 100e-6, 5.1, -0.0, 'h'); S.L('L2', 'LB', 'OB', 100e-6, 5.1, 3.1, 'h');
     S.C('C1', 'OA', 'OB', 1e-6, 5.9, 1.5, 'v'); S.R('RL', 'OA', 'OB', 16, 6.6, 1.5, 'v');
     S.v('V sine ref', 'SA').v('V leg A', 'LA').v('V leg B', 'LB');
-    c.vd('V out (A-B)', S.netPt.get('OA'), S.netPt.get('OB'));
+    S.vd('V out (A-B)', 'OA', 'OB');
   });
 
   def({ slug: 'three-phase-inverter-six-step', category: cat, name: 'Three-phase inverter, six-step (180° conduction)',
@@ -41,7 +41,7 @@ export default function (def) {
     });
     S.R('RN', 'NX', 0, 1e6, 10.2, 0.6, 'v');
     S.v('V leg A', 'PA').v('V leg B', 'PB').v('V star', 'NX').i('I A', 'LA').i('I B', 'LB').i('I C', 'LC');
-    c.vd('V AB', S.netPt.get('PA'), S.netPt.get('PB'));
+    S.vd('V AB', 'PA', 'PB');
   });
 
   def({ slug: 'push-pull-inverter-12v-to-120v', category: cat, name: 'Push-pull inverter: 12 V DC to a 120 V-class AC square wave',

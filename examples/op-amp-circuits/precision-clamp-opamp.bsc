@@ -5,34 +5,26 @@
   "description": "Zeners in the feedback loop of an inverting amplifier (gain −2) limit the output to ±(Vz + 0.7) sharply, with no soft knee and low output impedance. A 3 V-peak sine becomes a flat-topped wave at about ±3.5 V.",
   "sim": {"dt":0.000002,"speed":0.0003333333333333333,"vRange":7,"simulate":{"stop":0.004,"maxStep":0.000004}},
   "parts": [
-    {"id":"V1","type":"vsin","pins":[[8,6],[8,10]],"p":{"amp":3,"freq":1000}},
-    {"id":"GND1","type":"gnd","pins":[[8,10]]},
-    {"id":"R1","type":"res","pins":[[19,8],[23,8]],"p":{"r":5000}},
-    {"id":"U1","type":"opamp","variant":"3pin","pins":[[40,9],[40,7],[46,8]],"p":{"gain":1000000,"gbw":10000000,"slew":10000000,"rail":0,"rout":10}},
-    {"id":"GND2","type":"gnd","pins":[[40,9]]},
-    {"id":"RF","type":"res","pins":[[41,-14],[45,-14]],"p":{"r":10000}},
-    {"id":"Z1","type":"diode","variant":"zener","pins":[[41,-34],[45,-34]],"p":{"is":1e-14,"n":1.5,"rs":3,"bv":2.7,"ibv":0.005}},
-    {"id":"Z2","type":"diode","variant":"zener","pins":[[26,-34],[30,-34]],"p":{"is":1e-14,"n":1.5,"rs":3,"bv":2.7,"ibv":0.005}}
+    {"id":"V1","type":"vsin","pins":[[8,22],[8,26]],"p":{"amp":3,"freq":1000}},
+    {"id":"R1","type":"res","pins":[[12,24],[16,24]],"p":{"r":5000}},
+    {"id":"U1","type":"opamp","variant":"3pin","pins":[[20,25],[20,23],[26,24]],"p":{"gain":1000000,"gbw":10000000,"slew":10000000,"rail":0,"rout":10}},
+    {"id":"RF","type":"res","pins":[[21,15],[25,15]],"p":{"r":10000}},
+    {"id":"Z1","type":"diode","variant":"zener","pins":[[21,9],[25,9]],"p":{"is":1e-14,"n":1.5,"rs":3,"bv":2.7,"ibv":0.005}},
+    {"id":"Z2","type":"diode","variant":"zener","pins":[[12,9],[16,9]],"p":{"is":1e-14,"n":1.5,"rs":3,"bv":2.7,"ibv":0.005}},
+    {"id":"GND1","type":"gnd","pins":[[8,26]]},
+    {"id":"GND2","type":"gnd","pins":[[20,25]]}
   ],
   "wires": [
-    [8,5,8,6], [18,8,19,8], [23,8,24,8], [39,7,40,7], [46,8,47,8], [40,-14,41,-14],
-    [45,-14,46,-14], [40,-34,41,-34], [45,-34,46,-34], [25,-34,26,-34], [30,-34,31,-34]
+    [8,22,12,22], [12,22,12,24], [21,9,21,11], [12,11,21,11], [12,9,12,11], [26,24,27,24],
+    [27,15,27,24], [25,15,27,15], [25,9,25,15], [16,23,16,24], [16,23,19,23], [19,23,20,23],
+    [19,15,19,23], [19,15,21,15], [10,15,19,15], [10,7,10,15], [10,7,16,7], [16,7,16,9]
   ],
   "labels": [
-    {"name":"IN","at":[8,5]},
-    {"name":"IN","at":[18,8]},
-    {"name":"N","at":[24,8]},
-    {"name":"N","at":[39,7]},
-    {"name":"OUT","at":[47,8]},
-    {"name":"N","at":[40,-14]},
-    {"name":"OUT","at":[46,-14]},
-    {"name":"MID","at":[40,-34]},
-    {"name":"OUT","at":[46,-34]},
-    {"name":"MID","at":[25,-34]},
-    {"name":"N","at":[31,-34]}
+    {"name":"IN","at":[8,22]},
+    {"name":"OUT","at":[26,24]}
   ],
   "probes": [
-    {"label":"V in","kind":"v","at":[8,5]},
-    {"label":"V out","kind":"v","at":[47,8]}
+    {"label":"V in","kind":"v","at":[8,22]},
+    {"label":"V out","kind":"v","at":[26,24]}
   ]
 }

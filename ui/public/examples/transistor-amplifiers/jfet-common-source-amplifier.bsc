@@ -5,49 +5,40 @@
   "description": "The 1 MΩ gate resistor holds the gate at 0 V; the source resistor makes V_GS negative by the drain-current drop (self-bias). With the source bypassed the gain is gm·RD, here about 10: 0.1 V in, about 1 V out inverted, with very high input resistance.",
   "sim": {"dt":0.000002,"speed":0.0003333333333333333,"vRange":16,"simulate":{"stop":0.004,"maxStep":0.000004},"ac":{"source":"V1","fStart":10,"fStop":100000000,"ppd":20}},
   "parts": [
-    {"id":"VCC","type":"vdc","pins":[[8,20],[8,24]],"p":{"v":15}},
-    {"id":"GND1","type":"gnd","pins":[[8,24]]},
-    {"id":"V1","type":"vsin","pins":[[8,5],[8,9]],"p":{"amp":0.1,"freq":1000}},
-    {"id":"GND2","type":"gnd","pins":[[8,9]]},
-    {"id":"CIN","type":"cap","pins":[[20,8],[24,8]],"p":{"c":1e-7}},
-    {"id":"RG","type":"res","pins":[[32,23],[32,27]],"p":{"r":1000000}},
-    {"id":"GND3","type":"gnd","pins":[[32,27]]},
-    {"id":"J1","type":"njf","pins":[[48,10],[45,12],[48,14]],"p":{"vto":-2,"beta":0.0013,"lambda":0.002}},
-    {"id":"RD","type":"res","pins":[[60,-5],[60,-1]],"p":{"r":4700}},
-    {"id":"RS","type":"res","pins":[[60,23],[60,27]],"p":{"r":1000}},
-    {"id":"GND4","type":"gnd","pins":[[60,27]]},
-    {"id":"CS","type":"cap","pins":[[70,23],[70,27]],"p":{"c":0.0001}},
-    {"id":"GND5","type":"gnd","pins":[[70,27]]},
-    {"id":"COUT","type":"cap","pins":[[68,5],[72,5]],"p":{"c":0.000001}},
-    {"id":"RL","type":"res","pins":[[79,16],[79,20]],"p":{"r":100000}},
-    {"id":"GND6","type":"gnd","pins":[[79,20]]}
+    {"id":"VCC","type":"vdc","pins":[[8,19],[8,23]],"p":{"v":15}},
+    {"id":"V1","type":"vsin","pins":[[8,9],[8,13]],"p":{"amp":0.1,"freq":1000}},
+    {"id":"CIN","type":"cap","pins":[[12,11],[16,11]],"p":{"c":1e-7}},
+    {"id":"RG","type":"res","pins":[[14,29],[14,33]],"p":{"r":1000000}},
+    {"id":"J1","type":"njf","pins":[[21,19],[18,21],[21,23]],"p":{"vto":-2,"beta":0.0013,"lambda":0.002}},
+    {"id":"RD","type":"res","pins":[[20,9],[20,13]],"p":{"r":4700}},
+    {"id":"RS","type":"res","pins":[[20,29],[20,33]],"p":{"r":1000}},
+    {"id":"CS","type":"cap","pins":[[26,29],[26,33]],"p":{"c":0.0001}},
+    {"id":"COUT","type":"cap","pins":[[24,11],[28,11]],"p":{"c":0.000001}},
+    {"id":"RL","type":"res","pins":[[26,19],[26,23]],"p":{"r":100000}},
+    {"id":"GND1","type":"gnd","pins":[[8,23]]},
+    {"id":"GND2","type":"gnd","pins":[[8,13]]},
+    {"id":"GND3","type":"gnd","pins":[[14,33]]},
+    {"id":"GND4","type":"gnd","pins":[[20,33]]},
+    {"id":"GND5","type":"gnd","pins":[[26,33]]},
+    {"id":"GND6","type":"gnd","pins":[[26,23]]}
   ],
   "wires": [
-    [8,19,8,20], [8,4,8,5], [19,8,20,8], [24,8,25,8], [32,22,32,23], [48,9,48,10],
-    [44,12,45,12], [48,14,48,15], [60,-6,60,-5], [60,-1,60,0], [60,22,60,23], [70,22,70,23],
-    [67,5,68,5], [72,5,73,5], [79,15,79,16]
+    [8,18,8,19], [20,8,20,9], [8,9,12,9], [12,9,12,11], [28,11,28,19], [26,19,28,19],
+    [21,13,21,19], [20,13,21,13], [21,13,24,13], [24,11,24,13], [21,23,21,29], [20,29,21,29],
+    [21,29,26,29], [16,11,16,21], [16,21,18,21], [14,21,16,21], [14,21,14,29]
   ],
   "labels": [
-    {"name":"VCC","at":[8,19]},
-    {"name":"SRC","at":[8,4]},
-    {"name":"SRC","at":[19,8]},
-    {"name":"G","at":[25,8]},
-    {"name":"G","at":[32,22]},
-    {"name":"D","at":[48,9]},
-    {"name":"G","at":[44,12]},
-    {"name":"S","at":[48,15]},
-    {"name":"VCC","at":[60,-6]},
-    {"name":"D","at":[60,0]},
-    {"name":"S","at":[60,22]},
-    {"name":"S","at":[70,22]},
-    {"name":"D","at":[67,5]},
-    {"name":"OUT","at":[73,5]},
-    {"name":"OUT","at":[79,15]}
+    {"name":"VCC","at":[8,18]},
+    {"name":"VCC","at":[20,8]},
+    {"name":"IN","at":[8,9]},
+    {"name":"DRAIN","at":[21,19]},
+    {"name":"SOURCE","at":[21,23]},
+    {"name":"OUT","at":[28,11]}
   ],
   "probes": [
-    {"label":"V in","kind":"v","at":[8,4]},
-    {"label":"V drain","kind":"v","at":[48,9]},
-    {"label":"V source","kind":"v","at":[48,15]},
-    {"label":"V out","kind":"v","at":[73,5]}
+    {"label":"V in","kind":"v","at":[8,9]},
+    {"label":"V drain","kind":"v","at":[21,19]},
+    {"label":"V source","kind":"v","at":[21,23]},
+    {"label":"V out","kind":"v","at":[28,11]}
   ]
 }

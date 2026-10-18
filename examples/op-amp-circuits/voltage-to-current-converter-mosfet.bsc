@@ -5,37 +5,32 @@
   "description": "The op-amp drives a MOSFET until the voltage across Rs equals Vin, so the load current is Vin/Rs = 1 mA per volt no matter how the 1 kΩ load, 12 V rail and transistor vary. A 0-5 V ramp gives 0-5 mA.",
   "sim": {"dt":0.00001,"speed":0.0008333333333333334,"vRange":12,"simulate":{"stop":0.01,"maxStep":0.00002}},
   "parts": [
-    {"id":"VCC","type":"vdc","pins":[[8,23],[8,27]],"p":{"v":12}},
-    {"id":"GND1","type":"gnd","pins":[[8,27]]},
-    {"id":"V1","type":"vfunc","pins":[[8,6],[8,10]],"p":{"wave":"triangle","freq":200,"vpp":5,"levels":"from0"}},
-    {"id":"GND2","type":"gnd","pins":[[8,10]]},
-    {"id":"U1","type":"opamp","variant":"3pin","pins":[[28,9],[28,7],[34,8]],"p":{"gain":1000000,"gbw":10000000,"slew":10000000,"rail":0,"rout":10}},
-    {"id":"M1","type":"nmos","pins":[[55,6],[52,8],[55,10]],"p":{"vto":2,"kp":0.1,"lambda":0.01}},
-    {"id":"RL","type":"res","pins":[[54,-14],[54,-10]],"p":{"r":1000}},
-    {"id":"RS","type":"res","pins":[[54,26],[54,30]],"p":{"r":1000}},
-    {"id":"GND3","type":"gnd","pins":[[54,30]]}
+    {"id":"VCC","type":"vdc","pins":[[8,29],[8,33]],"p":{"v":12}},
+    {"id":"V1","type":"vfunc","pins":[[8,19],[8,23]],"p":{"wave":"triangle","freq":200,"vpp":5,"levels":"from0"}},
+    {"id":"U1","type":"opamp","variant":"3pin","pins":[[12,22],[12,20],[18,21]],"p":{"gain":1000000,"gbw":10000000,"slew":10000000,"rail":0,"rout":10}},
+    {"id":"M1","type":"nmos","pins":[[25,19],[22,21],[25,23]],"p":{"vto":2,"kp":0.1,"lambda":0.01}},
+    {"id":"RL","type":"res","pins":[[24,9],[24,13]],"p":{"r":1000}},
+    {"id":"RS","type":"res","pins":[[24,29],[24,33]],"p":{"r":1000}},
+    {"id":"GND1","type":"gnd","pins":[[8,33]]},
+    {"id":"GND2","type":"gnd","pins":[[8,23]]},
+    {"id":"GND3","type":"gnd","pins":[[24,33]]}
   ],
   "wires": [
-    [8,22,8,23], [8,5,8,6], [27,9,28,9], [27,7,28,7], [34,8,35,8], [55,5,55,6],
-    [51,8,52,8], [55,10,55,11], [54,-15,54,-14], [54,-10,54,-9], [54,25,54,26]
+    [8,28,8,29], [24,8,24,9], [18,21,22,21], [8,19,10,19], [10,19,10,22], [10,22,12,22],
+    [25,13,25,19], [24,13,25,13], [11,20,12,20], [11,17,11,20], [6,17,11,17], [6,17,6,26],
+    [6,26,24,26], [24,26,25,26], [25,23,25,26], [24,26,24,29]
   ],
   "labels": [
-    {"name":"VCC","at":[8,22]},
-    {"name":"IN","at":[8,5]},
-    {"name":"IN","at":[27,9]},
-    {"name":"S","at":[27,7]},
-    {"name":"G","at":[35,8]},
-    {"name":"D","at":[55,5]},
-    {"name":"G","at":[51,8]},
-    {"name":"S","at":[55,11]},
-    {"name":"VCC","at":[54,-15]},
-    {"name":"D","at":[54,-9]},
-    {"name":"S","at":[54,25]}
+    {"name":"VCC","at":[8,28]},
+    {"name":"VCC","at":[24,8]},
+    {"name":"IN","at":[8,19]},
+    {"name":"SOURCE","at":[12,20]},
+    {"name":"DRAIN","at":[25,19]}
   ],
   "probes": [
-    {"label":"V in","kind":"v","at":[8,5]},
-    {"label":"V source","kind":"v","at":[27,7]},
-    {"label":"V drain","kind":"v","at":[55,5]},
+    {"label":"V in","kind":"v","at":[8,19]},
+    {"label":"V source","kind":"v","at":[12,20]},
+    {"label":"V drain","kind":"v","at":[25,19]},
     {"label":"I load","kind":"i","part":"RL"}
   ]
 }

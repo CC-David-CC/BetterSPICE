@@ -5,38 +5,33 @@
   "description": "Instead of matching the line, two Schottky diodes at the receiver clamp the far end to the rails: the overshoot of an unterminated line is limited to one diode drop above 3.3 V (and below ground), the ringing dies in a couple of round trips, and no static current flows.",
   "sim": {"dt":2e-11,"speed":1.9999999999999997e-9,"vRange":5,"simulate":{"stop":6e-8,"maxStep":2e-11}},
   "parts": [
-    {"id":"VCC","type":"vdc","pins":[[8,37],[8,41]],"p":{"v":3.3}},
-    {"id":"GND1","type":"gnd","pins":[[8,41]]},
-    {"id":"V1","type":"vpulse","pins":[[8,16],[8,20]],"p":{"v1":0,"v2":3.3,"delay":1e-9,"rise":3e-10,"fall":3e-10,"width":2.5e-8,"period":5e-8}},
-    {"id":"GND2","type":"gnd","pins":[[8,20]]},
-    {"id":"RS","type":"res","pins":[[24,4],[28,4]],"p":{"r":10}},
-    {"id":"T1","type":"tline","variant":"ideal","pins":[[44,17],[44,19],[50,17],[50,19]],"p":{"len":1,"z0":50,"td":3e-9}},
-    {"id":"GND3","type":"gnd","pins":[[44,19]]},
-    {"id":"GND4","type":"gnd","pins":[[50,19]]},
-    {"id":"D1","type":"diode","pins":[[67,-1],[67,3]],"p":{"is":0.00003,"n":1.1,"rs":0.03,"bv":40,"cj0":1e-11}},
-    {"id":"D2","type":"diode","pins":[[67,33],[67,37]],"p":{"is":0.00003,"n":1.1,"rs":0.03,"bv":40,"cj0":1e-11}},
-    {"id":"GND5","type":"gnd","pins":[[67,33]]},
-    {"id":"CIN","type":"cap","pins":[[78,16],[78,20]],"p":{"c":4e-12}},
-    {"id":"GND6","type":"gnd","pins":[[78,20]]}
+    {"id":"VCC","type":"vdc","pins":[[10,29],[10,33]],"p":{"v":3.3}},
+    {"id":"V1","type":"vpulse","pins":[[10,19],[10,23]],"p":{"v1":0,"v2":3.3,"delay":1e-9,"rise":3e-10,"fall":3e-10,"width":2.5e-8,"period":5e-8}},
+    {"id":"RS","type":"res","pins":[[8,11],[12,11]],"p":{"r":10}},
+    {"id":"T1","type":"tline","variant":"ideal","pins":[[14,20],[14,22],[20,20],[20,22]],"p":{"len":1,"z0":50,"td":3e-9}},
+    {"id":"D1","type":"diode","pins":[[17,9],[17,13]],"p":{"is":0.00003,"n":1.1,"rs":0.03,"bv":40,"cj0":1e-11}},
+    {"id":"D2","type":"diode","pins":[[17,29],[17,33]],"p":{"is":0.00003,"n":1.1,"rs":0.03,"bv":40,"cj0":1e-11}},
+    {"id":"CIN","type":"cap","pins":[[24,19],[24,23]],"p":{"c":4e-12}},
+    {"id":"GND1","type":"gnd","pins":[[10,33]]},
+    {"id":"GND2","type":"gnd","pins":[[10,23]]},
+    {"id":"GND3","type":"gnd","pins":[[14,22]]},
+    {"id":"GND4","type":"gnd","pins":[[20,22]]},
+    {"id":"GND5","type":"gnd","pins":[[17,29]]},
+    {"id":"GND6","type":"gnd","pins":[[24,23]]}
   ],
   "wires": [
-    [8,36,8,37], [8,15,8,16], [23,4,24,4], [28,4,29,4], [43,17,44,17], [50,17,51,17],
-    [67,-2,67,-1], [67,3,67,4], [67,37,67,38], [78,15,78,16]
+    [10,28,10,29], [17,13,17,14], [8,19,10,19], [8,11,8,19], [12,11,14,11], [14,11,14,20],
+    [20,19,20,20], [20,19,21,19], [21,19,22,19], [22,19,24,19], [22,9,22,19], [17,9,22,9],
+    [21,19,21,33], [17,33,21,33]
   ],
   "labels": [
-    {"name":"VCC","at":[8,36]},
-    {"name":"SRC","at":[8,15]},
-    {"name":"SRC","at":[23,4]},
-    {"name":"NEAR","at":[29,4]},
-    {"name":"NEAR","at":[43,17]},
-    {"name":"FAR","at":[51,17]},
-    {"name":"FAR","at":[67,-2]},
-    {"name":"VCC","at":[67,4]},
-    {"name":"FAR","at":[67,38]},
-    {"name":"FAR","at":[78,15]}
+    {"name":"VCC","at":[10,28]},
+    {"name":"VCC","at":[17,14]},
+    {"name":"NEAR","at":[12,11]},
+    {"name":"FAR","at":[20,20]}
   ],
   "probes": [
-    {"label":"V near","kind":"v","at":[29,4]},
-    {"label":"V far","kind":"v","at":[51,17]}
+    {"label":"V near","kind":"v","at":[12,11]},
+    {"label":"V far","kind":"v","at":[20,20]}
   ]
 }

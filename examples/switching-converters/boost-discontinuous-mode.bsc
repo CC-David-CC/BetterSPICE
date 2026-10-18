@@ -5,38 +5,30 @@
   "description": "With only 4.7 µH and a 50 Ω load the boost inductor current reaches zero each cycle and the drain rings freely until M1 switches again. The output rises well above Vin/(1 − D) (here about 5 V → 16 V) because energy per cycle is fixed and has nowhere else to go.",
   "sim": {"dt":5e-8,"speed":0.00008,"vRange":22,"simulate":{"stop":0.0008,"maxStep":1e-7}},
   "parts": [
-    {"id":"V1","type":"vdc","pins":[[8,13],[8,17]],"p":{"v":5}},
-    {"id":"GND1","type":"gnd","pins":[[8,17]]},
-    {"id":"L1","type":"ind","pins":[[27,0],[31,0]],"p":{"l":0.0000047,"dcr":0.02}},
-    {"id":"M1","type":"nmos","variant":"power","pins":[[43,19],[40,21],[43,23]],"p":{"vto":3,"kp":8,"lambda":0.01,"bodyDiode":1,"cgs":1.5e-9,"cgd":1.5e-10}},
-    {"id":"GND2","type":"gnd","pins":[[43,23]]},
-    {"id":"VG","type":"vpulse","pins":[[25,28],[25,32]],"p":{"v1":0,"v2":10,"delay":0,"width":0.000005,"period":0.00001,"rise":2e-8,"fall":2e-8}},
-    {"id":"GND3","type":"gnd","pins":[[25,32]]},
-    {"id":"D1","type":"diode","pins":[[52,0],[56,0]],"p":{"is":0.00003,"n":1.1,"rs":0.03,"bv":100,"cj0":1e-10}},
-    {"id":"C1","type":"cap","pins":[[68,19],[68,23]],"p":{"c":0.000047,"esr":0.03}},
-    {"id":"GND4","type":"gnd","pins":[[68,23]]},
-    {"id":"RL","type":"res","pins":[[78,19],[78,23]],"p":{"r":50}},
-    {"id":"GND5","type":"gnd","pins":[[78,23]]}
+    {"id":"V1","type":"vdc","pins":[[10,15],[10,19]],"p":{"v":5}},
+    {"id":"L1","type":"ind","pins":[[8,9],[12,9]],"p":{"l":0.0000047,"dcr":0.02}},
+    {"id":"M1","type":"nmos","variant":"power","pins":[[17,15],[14,17],[17,19]],"p":{"vto":3,"kp":8,"lambda":0.01,"bodyDiode":1,"cgs":1.5e-9,"cgd":1.5e-10}},
+    {"id":"VG","type":"vpulse","pins":[[10,25],[10,29]],"p":{"v1":0,"v2":10,"delay":0,"width":0.000005,"period":0.00001,"rise":2e-8,"fall":2e-8}},
+    {"id":"D1","type":"diode","pins":[[16,9],[20,9]],"p":{"is":0.00003,"n":1.1,"rs":0.03,"bv":100,"cj0":1e-10}},
+    {"id":"C1","type":"cap","pins":[[23,15],[23,19]],"p":{"c":0.000047,"esr":0.03}},
+    {"id":"RL","type":"res","pins":[[27,15],[27,19]],"p":{"r":50}},
+    {"id":"GND1","type":"gnd","pins":[[10,19]]},
+    {"id":"GND2","type":"gnd","pins":[[17,19]]},
+    {"id":"GND3","type":"gnd","pins":[[10,29]]},
+    {"id":"GND4","type":"gnd","pins":[[23,19]]},
+    {"id":"GND5","type":"gnd","pins":[[27,19]]}
   ],
   "wires": [
-    [8,12,8,13], [26,0,27,0], [31,0,32,0], [43,18,43,19], [39,21,40,21], [25,27,25,28],
-    [51,0,52,0], [56,0,57,0], [68,18,68,19], [78,18,78,19]
+    [8,15,10,15], [8,9,8,15], [12,9,16,9], [16,9,16,11], [16,11,17,11], [17,11,17,15],
+    [13,17,14,17], [13,17,13,25], [10,25,13,25], [20,9,20,15], [20,15,23,15], [23,15,27,15]
   ],
   "labels": [
-    {"name":"VIN","at":[8,12]},
-    {"name":"VIN","at":[26,0]},
-    {"name":"DR","at":[32,0]},
-    {"name":"DR","at":[43,18]},
-    {"name":"G","at":[39,21]},
-    {"name":"G","at":[25,27]},
-    {"name":"DR","at":[51,0]},
-    {"name":"OUT","at":[57,0]},
-    {"name":"OUT","at":[68,18]},
-    {"name":"OUT","at":[78,18]}
+    {"name":"DRAIN","at":[12,9]},
+    {"name":"OUT","at":[20,9]}
   ],
   "probes": [
-    {"label":"V drain","kind":"v","at":[32,0]},
-    {"label":"V out","kind":"v","at":[57,0]},
+    {"label":"V drain","kind":"v","at":[12,9]},
+    {"label":"V out","kind":"v","at":[20,9]},
     {"label":"I L1","kind":"i","part":"L1"}
   ]
 }

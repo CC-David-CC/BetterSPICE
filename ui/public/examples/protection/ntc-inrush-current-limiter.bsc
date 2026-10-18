@@ -5,38 +5,32 @@
   "description": "A 170 V DC bus is switched onto a 470 µF reservoir. Top branch: a 10 Ω NTC in series limits the peak current to about 17 A, (over the following seconds the thermistor self-heats and its resistance falls to a fraction of an ohm, which this short run does not reach). Bottom branch: only 0.1 Ω of wiring, so the peak current is in the hundreds of amps.",
   "sim": {"dt":0.000002,"speed":0.003,"vRange":180,"simulate":{"stop":0.03,"maxStep":0.000004}},
   "parts": [
-    {"id":"V1","type":"vpulse","pins":[[8,13],[8,17]],"p":{"v1":0,"v2":170,"delay":0.001,"rise":0.00001,"fall":0.00001,"width":1,"period":2}},
-    {"id":"GND1","type":"gnd","pins":[[8,17]]},
-    {"id":"RT","type":"ntc","variant":"icl","pins":[[27,-2],[31,-2]],"p":{"r25":10,"beta":2800,"pmax":5000}},
-    {"id":"C1","type":"cap","pins":[[43,16],[43,20]],"p":{"c":0.00047}},
-    {"id":"GND2","type":"gnd","pins":[[43,20]]},
-    {"id":"RL1","type":"res","pins":[[53,16],[53,20]],"p":{"r":100}},
-    {"id":"GND3","type":"gnd","pins":[[53,20]]},
-    {"id":"RW","type":"res","pins":[[27,40],[31,40]],"p":{"r":0.1}},
-    {"id":"C2","type":"cap","pins":[[43,58],[43,62]],"p":{"c":0.00047}},
-    {"id":"GND4","type":"gnd","pins":[[43,62]]},
-    {"id":"RL2","type":"res","pins":[[53,58],[53,62]],"p":{"r":100}},
-    {"id":"GND5","type":"gnd","pins":[[53,62]]}
+    {"id":"V1","type":"vpulse","pins":[[10,15],[10,19]],"p":{"v1":0,"v2":170,"delay":0.001,"rise":0.00001,"fall":0.00001,"width":1,"period":2}},
+    {"id":"RT","type":"ntc","variant":"icl","pins":[[8,9],[12,9]],"p":{"r25":10,"beta":2800,"pmax":5000}},
+    {"id":"C1","type":"cap","pins":[[14,15],[14,19]],"p":{"c":0.00047}},
+    {"id":"RL1","type":"res","pins":[[18,15],[18,19]],"p":{"r":100}},
+    {"id":"RW","type":"res","pins":[[8,25],[12,25]],"p":{"r":0.1}},
+    {"id":"C2","type":"cap","pins":[[14,31],[14,35]],"p":{"c":0.00047}},
+    {"id":"RL2","type":"res","pins":[[18,31],[18,35]],"p":{"r":100}},
+    {"id":"GND1","type":"gnd","pins":[[10,19]]},
+    {"id":"GND2","type":"gnd","pins":[[14,19]]},
+    {"id":"GND3","type":"gnd","pins":[[18,19]]},
+    {"id":"GND4","type":"gnd","pins":[[14,35]]},
+    {"id":"GND5","type":"gnd","pins":[[18,35]]}
   ],
   "wires": [
-    [8,12,8,13], [26,-2,27,-2], [31,-2,32,-2], [43,15,43,16], [53,15,53,16], [26,40,27,40],
-    [31,40,32,40], [43,57,43,58], [53,57,53,58]
+    [12,9,14,9], [14,9,14,15], [14,15,18,15], [12,25,12,31], [12,31,14,31], [14,31,18,31],
+    [8,15,10,15], [8,9,8,15], [8,15,8,25]
   ],
   "labels": [
-    {"name":"BUS","at":[8,12]},
-    {"name":"BUS","at":[26,-2]},
-    {"name":"A","at":[32,-2]},
-    {"name":"A","at":[43,15]},
-    {"name":"A","at":[53,15]},
-    {"name":"BUS","at":[26,40]},
-    {"name":"B","at":[32,40]},
-    {"name":"B","at":[43,57]},
-    {"name":"B","at":[53,57]}
+    {"name":"BUS","at":[10,15]},
+    {"name":"WITH_NTC","at":[12,9]},
+    {"name":"WITHOUT","at":[12,25]}
   ],
   "probes": [
-    {"label":"V bus","kind":"v","at":[8,12]},
-    {"label":"V with NTC","kind":"v","at":[32,-2]},
-    {"label":"V without","kind":"v","at":[32,40]},
+    {"label":"V bus","kind":"v","at":[10,15]},
+    {"label":"V with NTC","kind":"v","at":[12,9]},
+    {"label":"V without","kind":"v","at":[12,25]},
     {"label":"I ntc","kind":"i","part":"RT"},
     {"label":"I wire","kind":"i","part":"RW"}
   ]

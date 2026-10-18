@@ -5,45 +5,35 @@
   "description": "A TPS2595-class eFuse passes 12 V to a 10 Ω load (1.2 A) with R_ILIM = 50 kΩ setting a 2 A limit. At 6 ms a 1 Ω fault is switched in: the output current is clamped at 2 A, the voltage collapses, and after the fault timer (1 ms) the device latches off. Unlike a fuse it can be re-enabled.",
   "sim": {"dt":0.000005,"speed":0.001,"vRange":14,"simulate":{"stop":0.016,"maxStep":0.00001}},
   "parts": [
-    {"id":"V1","type":"vdc","pins":[[8,13],[8,17]],"p":{"v":12}},
-    {"id":"GND1","type":"gnd","pins":[[8,17]]},
-    {"id":"U1","type":"loadsw","variant":"efuse","pins":[[39,14],[45,14],[39,16],[45,16],[42,19]],"p":{"ron":0.03,"k_ilim":100000,"t_flt":0.001,"t_rise":0.0002}},
-    {"id":"GND2","type":"gnd","pins":[[42,19]]},
-    {"id":"RIL","type":"res","pins":[[44,40],[44,44]],"p":{"r":50000}},
-    {"id":"GND3","type":"gnd","pins":[[44,44]]},
-    {"id":"C1","type":"cap","pins":[[61,27],[61,31]],"p":{"c":0.000022}},
-    {"id":"GND4","type":"gnd","pins":[[61,31]]},
-    {"id":"RL","type":"res","pins":[[71,27],[71,31]],"p":{"r":10}},
-    {"id":"GND5","type":"gnd","pins":[[71,31]]},
-    {"id":"SW","type":"vswitch","pins":[[82,12],[86,12],[83,14],[85,14]],"p":{"von":2.5,"voff":2,"ron":0.01,"roff":1000000000}},
-    {"id":"GND6","type":"gnd","pins":[[85,14]]},
-    {"id":"RF","type":"res","pins":[[88,27],[88,31]],"p":{"r":1}},
-    {"id":"GND7","type":"gnd","pins":[[88,31]]},
-    {"id":"VF","type":"vpulse","pins":[[99,27],[99,31]],"p":{"v1":0,"v2":5,"delay":0.006,"width":0.008,"period":1,"rise":1e-7,"fall":1e-7}},
-    {"id":"GND8","type":"gnd","pins":[[99,31]]}
+    {"id":"V1","type":"vdc","pins":[[8,10],[8,14]],"p":{"v":12}},
+    {"id":"U1","type":"loadsw","variant":"efuse","pins":[[12,11],[18,11],[12,13],[18,13],[15,16]],"p":{"ron":0.03,"k_ilim":100000,"t_flt":0.001,"t_rise":0.0002}},
+    {"id":"RIL","type":"res","pins":[[15,32],[15,36]],"p":{"r":50000}},
+    {"id":"C1","type":"cap","pins":[[15,22],[15,26]],"p":{"c":0.000022}},
+    {"id":"RL","type":"res","pins":[[19,22],[19,26]],"p":{"r":10}},
+    {"id":"SW","type":"vswitch","pins":[[22,12],[26,12],[23,14],[25,14]],"p":{"von":2.5,"voff":2,"ron":0.01,"roff":1000000000}},
+    {"id":"RF","type":"res","pins":[[24,22],[24,26]],"p":{"r":1}},
+    {"id":"VF","type":"vpulse","pins":[[28,22],[28,26]],"p":{"v1":0,"v2":5,"delay":0.006,"width":0.008,"period":1,"rise":1e-7,"fall":1e-7}},
+    {"id":"GND1","type":"gnd","pins":[[8,14]]},
+    {"id":"GND2","type":"gnd","pins":[[15,16]]},
+    {"id":"GND3","type":"gnd","pins":[[15,36]]},
+    {"id":"GND4","type":"gnd","pins":[[15,26]]},
+    {"id":"GND5","type":"gnd","pins":[[19,26]]},
+    {"id":"GND6","type":"gnd","pins":[[25,14]]},
+    {"id":"GND7","type":"gnd","pins":[[24,26]]},
+    {"id":"GND8","type":"gnd","pins":[[28,26]]}
   ],
   "wires": [
-    [8,12,8,13], [38,14,39,14], [45,14,46,14], [38,16,39,16], [45,16,46,16], [44,39,44,40],
-    [61,26,61,27], [71,26,71,27], [81,12,82,12], [86,12,87,12], [83,14,83,15], [88,26,88,27],
-    [99,26,99,27]
+    [8,10,10,10], [10,10,10,11], [10,11,11,11], [11,11,12,11], [11,11,11,13], [11,13,12,13],
+    [26,12,27,12], [27,12,27,22], [24,22,27,22], [23,14,23,15], [20,15,23,15], [20,10,20,15],
+    [20,10,28,10], [28,10,28,22], [18,11,19,11], [19,11,19,12], [19,12,21,12], [21,12,22,12],
+    [21,12,21,22], [19,22,21,22], [15,22,19,22], [18,13,19,13], [19,13,19,19], [13,19,19,19],
+    [13,19,13,32], [13,32,15,32]
   ],
   "labels": [
-    {"name":"VIN","at":[8,12]},
-    {"name":"VIN","at":[38,14]},
-    {"name":"OUT","at":[46,14]},
-    {"name":"VIN","at":[38,16]},
-    {"name":"IL","at":[46,16]},
-    {"name":"IL","at":[44,39]},
-    {"name":"OUT","at":[61,26]},
-    {"name":"OUT","at":[71,26]},
-    {"name":"OUT","at":[81,12]},
-    {"name":"F","at":[87,12]},
-    {"name":"CK","at":[83,15]},
-    {"name":"F","at":[88,26]},
-    {"name":"CK","at":[99,26]}
+    {"name":"OUT","at":[18,11]}
   ],
   "probes": [
-    {"label":"V out","kind":"v","at":[46,14]},
+    {"label":"V out","kind":"v","at":[18,11]},
     {"label":"I load","kind":"i","part":"RL"},
     {"label":"I fault","kind":"i","part":"RF"}
   ]

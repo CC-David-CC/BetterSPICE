@@ -5,24 +5,22 @@
   "description": "A ±10 V, 100 Hz triangle through 100 Ω drives a 5.1 V Zener: forward knee at +0.7 V, reverse breakdown at −5.1 V. The current probe shows almost no current between the knees, then rapid growth at each.",
   "sim": {"dt":0.000001,"speed":0.002,"vRange":12,"simulate":{"stop":0.02,"maxStep":0.000002}},
   "parts": [
-    {"id":"V1","type":"vfunc","pins":[[8,6],[8,10]],"p":{"wave":"triangle","freq":100,"vpp":20,"levels":"centred"}},
-    {"id":"GND1","type":"gnd","pins":[[8,10]]},
-    {"id":"R1","type":"res","pins":[[20,8],[24,8]],"p":{"r":100}},
-    {"id":"Z1","type":"diode","variant":"zener","pins":[[36,18],[36,22]],"p":{"is":1e-14,"n":1.5,"rs":8,"bv":5.1,"ibv":0.005}},
-    {"id":"GND2","type":"gnd","pins":[[36,22]]}
+    {"id":"V1","type":"vfunc","pins":[[8,9],[8,13]],"p":{"wave":"triangle","freq":100,"vpp":20,"levels":"centred"}},
+    {"id":"R1","type":"res","pins":[[12,11],[16,11]],"p":{"r":100}},
+    {"id":"Z1","type":"diode","variant":"zener","pins":[[14,17],[14,21]],"p":{"is":1e-14,"n":1.5,"rs":8,"bv":5.1,"ibv":0.005}},
+    {"id":"GND1","type":"gnd","pins":[[8,13]]},
+    {"id":"GND2","type":"gnd","pins":[[14,21]]}
   ],
   "wires": [
-    [8,5,8,6], [19,8,20,8], [24,8,25,8], [36,17,36,18]
+    [8,9,12,9], [12,9,12,11], [16,11,16,17], [14,17,16,17]
   ],
   "labels": [
-    {"name":"IN","at":[8,5]},
-    {"name":"IN","at":[19,8]},
-    {"name":"D","at":[25,8]},
-    {"name":"D","at":[36,17]}
+    {"name":"IN","at":[8,9]},
+    {"name":"ZENER","at":[16,11]}
   ],
   "probes": [
-    {"label":"V in","kind":"v","at":[8,5]},
-    {"label":"V zener","kind":"v","at":[25,8]},
+    {"label":"V in","kind":"v","at":[8,9]},
+    {"label":"V zener","kind":"v","at":[16,11]},
     {"label":"I zener","kind":"i","part":"Z1"}
   ]
 }

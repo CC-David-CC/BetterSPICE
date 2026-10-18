@@ -5,42 +5,35 @@
   "description": "Two low-side MOSFETs alternately pull the ends of a centre-tapped primary to ground at 60 Hz (47 % duty each, with a gap). The 60 Hz iron-core transformer (2 H magnetising inductance) steps the ±12 V up by about 10 to a square-ish wave across a 1 kΩ load; a modified-sine inverter works on the same principle.",
   "sim": {"dt":0.00002,"speed":0.005,"vRange":150,"simulate":{"stop":0.05,"maxStep":0.00004}},
   "parts": [
-    {"id":"V1","type":"vdc","pins":[[8,13],[8,17]],"p":{"v":12}},
-    {"id":"GND1","type":"gnd","pins":[[8,17]]},
-    {"id":"T1","type":"xfmr_multi","variant":"ct_pri","pins":[[40,13],[40,15],[40,17],[44,13],[44,17]],"p":{"lp":2,"ratio":5,"k":0.9999}},
-    {"id":"GND2","type":"gnd","pins":[[44,17]]},
-    {"id":"M1","type":"nmos","variant":"power","pins":[[26,41],[23,43],[26,45]],"p":{"vto":3,"kp":8,"lambda":0.01,"bodyDiode":1,"cgs":1.5e-9,"cgd":1.5e-10}},
-    {"id":"GND3","type":"gnd","pins":[[26,45]]},
-    {"id":"M2","type":"nmos","variant":"power","pins":[[45,41],[42,43],[45,45]],"p":{"vto":3,"kp":8,"lambda":0.01,"bodyDiode":1,"cgs":1.5e-9,"cgd":1.5e-10}},
-    {"id":"GND4","type":"gnd","pins":[[45,45]]},
-    {"id":"VGA","type":"vpulse","pins":[[11,41],[11,45]],"p":{"v1":0,"v2":10,"delay":0,"width":0.007833333333333333,"period":0.016666666666666666,"rise":0.00001,"fall":0.00001}},
-    {"id":"GND5","type":"gnd","pins":[[11,45]]},
-    {"id":"VGB","type":"vpulse","pins":[[58,41],[58,45]],"p":{"v1":0,"v2":10,"delay":0.008333333333333333,"width":0.007833333333333333,"period":0.016666666666666666,"rise":0.00001,"fall":0.00001}},
-    {"id":"GND6","type":"gnd","pins":[[58,45]]},
-    {"id":"RL","type":"res","pins":[[64,13],[64,17]],"p":{"r":1000}},
-    {"id":"GND7","type":"gnd","pins":[[64,17]]}
+    {"id":"V1","type":"vdc","pins":[[8,9],[8,13]],"p":{"v":12}},
+    {"id":"T1","type":"xfmr_multi","variant":"ct_pri","pins":[[12,9],[12,11],[12,13],[16,9],[16,13]],"p":{"lp":2,"ratio":5,"k":0.9999}},
+    {"id":"M1","type":"nmos","variant":"power","pins":[[15,19],[12,21],[15,23]],"p":{"vto":3,"kp":8,"lambda":0.01,"bodyDiode":1,"cgs":1.5e-9,"cgd":1.5e-10}},
+    {"id":"M2","type":"nmos","variant":"power","pins":[[24,19],[21,21],[24,23]],"p":{"vto":3,"kp":8,"lambda":0.01,"bodyDiode":1,"cgs":1.5e-9,"cgd":1.5e-10}},
+    {"id":"VGA","type":"vpulse","pins":[[8,19],[8,23]],"p":{"v1":0,"v2":10,"delay":0,"width":0.007833333333333333,"period":0.016666666666666666,"rise":0.00001,"fall":0.00001}},
+    {"id":"VGB","type":"vpulse","pins":[[30,19],[30,23]],"p":{"v1":0,"v2":10,"delay":0.008333333333333333,"width":0.007833333333333333,"period":0.016666666666666666,"rise":0.00001,"fall":0.00001}},
+    {"id":"RL","type":"res","pins":[[30,9],[30,13]],"p":{"r":1000}},
+    {"id":"GND1","type":"gnd","pins":[[8,13]]},
+    {"id":"GND2","type":"gnd","pins":[[16,13]]},
+    {"id":"GND3","type":"gnd","pins":[[15,23]]},
+    {"id":"GND4","type":"gnd","pins":[[24,23]]},
+    {"id":"GND5","type":"gnd","pins":[[8,23]]},
+    {"id":"GND6","type":"gnd","pins":[[30,23]]},
+    {"id":"GND7","type":"gnd","pins":[[30,13]]}
   ],
   "wires": [
-    [8,12,8,13], [39,13,40,13], [39,15,40,15], [39,17,40,17], [44,13,45,13], [26,40,26,41],
-    [22,43,23,43], [45,40,45,41], [41,43,42,43], [11,40,11,41], [58,40,58,41], [64,12,64,13]
+    [8,9,10,9], [10,9,10,11], [10,11,12,11], [11,21,12,21], [11,19,11,21], [8,19,11,19],
+    [20,21,21,21], [20,17,20,21], [20,17,30,17], [30,17,30,19], [12,8,12,9], [12,8,18,8],
+    [18,8,18,16], [15,16,18,16], [15,16,15,19], [16,9,30,9], [12,13,12,16], [6,16,12,16],
+    [6,16,6,26], [6,26,26,26], [26,18,26,26], [24,18,26,18], [24,18,24,19]
   ],
   "labels": [
-    {"name":"VCT","at":[8,12]},
-    {"name":"DA","at":[39,13]},
-    {"name":"VCT","at":[39,15]},
-    {"name":"DB","at":[39,17]},
-    {"name":"OUT","at":[45,13]},
-    {"name":"DA","at":[26,40]},
-    {"name":"GA","at":[22,43]},
-    {"name":"DB","at":[45,40]},
-    {"name":"GB","at":[41,43]},
-    {"name":"GA","at":[11,40]},
-    {"name":"GB","at":[58,40]},
-    {"name":"OUT","at":[64,12]}
+    {"name":"DRAIN_A","at":[12,9]},
+    {"name":"DRAIN_B","at":[12,13]},
+    {"name":"OUT","at":[16,9]}
   ],
   "probes": [
-    {"label":"V drain A","kind":"v","at":[39,13]},
-    {"label":"V drain B","kind":"v","at":[39,17]},
-    {"label":"V out","kind":"v","at":[45,13]}
+    {"label":"V drain A","kind":"v","at":[12,9]},
+    {"label":"V drain B","kind":"v","at":[12,13]},
+    {"label":"V out","kind":"v","at":[16,9]}
   ]
 }

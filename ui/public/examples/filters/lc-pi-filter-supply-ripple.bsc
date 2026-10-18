@@ -5,36 +5,28 @@
   "description": "C1 = 100 µF, L1 = 100 µH and C2 = 100 µF clean a 12 V rail carrying 1 V of 20 kHz switching ripple (resonance near 1.6 kHz, far below the ripple). R1 damps the inductor; watch the ripple fall by roughly 50 dB.",
   "sim": {"dt":2e-7,"speed":0.00016666666666666666,"vRange":14,"simulate":{"stop":0.002,"maxStep":4e-7},"ac":{"source":"V2","fStart":100,"fStop":1000000,"ppd":20}},
   "parts": [
-    {"id":"V1","type":"vdc","pins":[[8,6],[8,10]],"p":{"v":12}},
-    {"id":"GND1","type":"gnd","pins":[[8,10]]},
-    {"id":"V2","type":"vsin","pins":[[8,-6],[8,-2]],"p":{"amp":0.5,"freq":20000}},
-    {"id":"C1","type":"cap","pins":[[24,18],[24,22]],"p":{"c":0.0001,"esr":0.1}},
-    {"id":"GND2","type":"gnd","pins":[[24,22]]},
-    {"id":"L1","type":"ind","pins":[[32,8],[36,8]],"p":{"l":0.0001,"dcr":0.05}},
-    {"id":"RD","type":"res","pins":[[32,-6],[36,-6]],"p":{"r":100}},
-    {"id":"C2","type":"cap","pins":[[47,18],[47,22]],"p":{"c":0.0001,"esr":0.1}},
-    {"id":"GND3","type":"gnd","pins":[[47,22]]},
-    {"id":"RL","type":"res","pins":[[60,18],[60,22]],"p":{"r":24}},
-    {"id":"GND4","type":"gnd","pins":[[60,22]]}
+    {"id":"V1","type":"vdc","pins":[[8,19],[8,23]],"p":{"v":12}},
+    {"id":"V2","type":"vsin","pins":[[8,9],[8,13]],"p":{"amp":0.5,"freq":20000}},
+    {"id":"C1","type":"cap","pins":[[8,29],[8,33]],"p":{"c":0.0001,"esr":0.1}},
+    {"id":"L1","type":"ind","pins":[[12,21],[16,21]],"p":{"l":0.0001,"dcr":0.05}},
+    {"id":"RD","type":"res","pins":[[12,11],[16,11]],"p":{"r":100}},
+    {"id":"C2","type":"cap","pins":[[14,29],[14,33]],"p":{"c":0.0001,"esr":0.1}},
+    {"id":"RL","type":"res","pins":[[18,29],[18,33]],"p":{"r":24}},
+    {"id":"GND1","type":"gnd","pins":[[8,23]]},
+    {"id":"GND2","type":"gnd","pins":[[8,33]]},
+    {"id":"GND3","type":"gnd","pins":[[14,33]]},
+    {"id":"GND4","type":"gnd","pins":[[18,33]]}
   ],
   "wires": [
-    [8,5,8,6], [8,-7,8,-6], [8,-2,8,-1], [24,17,24,18], [31,8,32,8], [36,8,37,8],
-    [31,-6,32,-6], [36,-6,37,-6], [47,17,47,18], [60,17,60,18]
+    [8,13,8,19], [16,11,16,21], [16,21,16,29], [14,29,16,29], [16,29,18,29], [8,9,12,9],
+    [12,9,12,11], [12,11,12,21], [12,21,12,29], [8,29,12,29]
   ],
   "labels": [
-    {"name":"RAW0","at":[8,5]},
-    {"name":"RAW","at":[8,-7]},
-    {"name":"RAW0","at":[8,-1]},
-    {"name":"RAW","at":[24,17]},
-    {"name":"RAW","at":[31,8]},
-    {"name":"X","at":[37,8]},
-    {"name":"RAW","at":[31,-6]},
-    {"name":"X","at":[37,-6]},
-    {"name":"X","at":[47,17]},
-    {"name":"X","at":[60,17]}
+    {"name":"RAW","at":[8,9]},
+    {"name":"FILTERED","at":[16,21]}
   ],
   "probes": [
-    {"label":"V raw","kind":"v","at":[8,-7]},
-    {"label":"V filtered","kind":"v","at":[37,8]}
+    {"label":"V raw","kind":"v","at":[8,9]},
+    {"label":"V filtered","kind":"v","at":[16,21]}
   ]
 }

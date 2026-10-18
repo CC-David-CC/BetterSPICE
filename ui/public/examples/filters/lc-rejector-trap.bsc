@@ -5,33 +5,25 @@
   "description": "A parallel L-C tank (10 µH, 2.53 nF) in series with the signal is a high impedance at its 1 MHz resonance and a low one elsewhere, so the 1 MHz interferer is blocked while the 100 kHz signal passes. It is the dual of the series wave trap, which shunts the interferer to ground.",
   "sim": {"dt":2e-9,"speed":0.000003,"vRange":1.2,"simulate":{"stop":0.00003,"maxStep":4e-9},"ac":{"source":"V1","fStart":100000,"fStop":10000000,"ppd":20}},
   "parts": [
-    {"id":"V1","type":"vsin","pins":[[8,20],[8,24]],"p":{"amp":1,"freq":100000}},
-    {"id":"GND1","type":"gnd","pins":[[8,24]]},
-    {"id":"V2","type":"vsin","pins":[[8,3],[8,7]],"p":{"amp":1,"freq":1000000}},
-    {"id":"R1","type":"res","pins":[[24,-6],[28,-6]],"p":{"r":100}},
-    {"id":"L1","type":"ind","pins":[[41,-17],[45,-17]],"p":{"l":0.00001}},
-    {"id":"C1","type":"cap","pins":[[41,2],[45,2]],"p":{"c":2.533e-9}},
-    {"id":"RL","type":"res","pins":[[60,13],[60,17]],"p":{"r":1000}},
-    {"id":"GND2","type":"gnd","pins":[[60,17]]}
+    {"id":"V1","type":"vsin","pins":[[10,31],[10,35]],"p":{"amp":1,"freq":100000}},
+    {"id":"V2","type":"vsin","pins":[[10,21],[10,25]],"p":{"amp":1,"freq":1000000}},
+    {"id":"R1","type":"res","pins":[[8,15],[12,15]],"p":{"r":100}},
+    {"id":"L1","type":"ind","pins":[[14,9],[18,9]],"p":{"l":0.00001}},
+    {"id":"C1","type":"cap","pins":[[14,21],[18,21]],"p":{"c":2.533e-9}},
+    {"id":"RL","type":"res","pins":[[16,27],[16,31]],"p":{"r":1000}},
+    {"id":"GND1","type":"gnd","pins":[[10,35]]},
+    {"id":"GND2","type":"gnd","pins":[[16,31]]}
   ],
   "wires": [
-    [8,19,8,20], [8,2,8,3], [8,7,8,8], [23,-6,24,-6], [28,-6,29,-6], [40,-17,41,-17],
-    [45,-17,46,-17], [40,2,41,2], [45,2,46,2], [60,12,60,13]
+    [10,25,10,31], [8,21,10,21], [8,15,8,21], [12,15,14,15], [14,9,14,15], [14,15,14,21],
+    [18,9,18,21], [18,21,18,27], [16,27,18,27]
   ],
   "labels": [
-    {"name":"SRC","at":[8,19]},
-    {"name":"IN","at":[8,2]},
-    {"name":"SRC","at":[8,8]},
-    {"name":"IN","at":[23,-6]},
-    {"name":"X","at":[29,-6]},
-    {"name":"X","at":[40,-17]},
-    {"name":"OUT","at":[46,-17]},
-    {"name":"X","at":[40,2]},
-    {"name":"OUT","at":[46,2]},
-    {"name":"OUT","at":[60,12]}
+    {"name":"IN","at":[10,21]},
+    {"name":"OUT","at":[18,9]}
   ],
   "probes": [
-    {"label":"V in","kind":"v","at":[8,2]},
-    {"label":"V out","kind":"v","at":[46,-17]}
+    {"label":"V in","kind":"v","at":[10,21]},
+    {"label":"V out","kind":"v","at":[18,9]}
   ]
 }

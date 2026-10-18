@@ -5,30 +5,25 @@
   "description": "C1 and D1 shift a ±3 V square wave so its negative peaks sit at +2 V plus a diode drop: the bias source B1 sets the clamped level instead of ground. The full 6 V swing rides between about +1.4 V and +7.4 V.",
   "sim": {"dt":0.000001,"speed":0.0003333333333333333,"vRange":9,"simulate":{"stop":0.004,"maxStep":0.000002}},
   "parts": [
-    {"id":"V1","type":"vsquare","pins":[[8,6],[8,10]],"p":{"vlo":-3,"vhi":3,"freq":1000}},
-    {"id":"GND1","type":"gnd","pins":[[8,10]]},
-    {"id":"C1","type":"cap","pins":[[20,8],[24,8]],"p":{"c":0.000001}},
-    {"id":"D1","type":"diode","pins":[[36,18],[36,22]],"p":{"is":2.52e-9,"n":1.752,"rs":0.568,"bv":100,"cj0":4e-12}},
-    {"id":"B1","type":"vdc","pins":[[50,18],[50,22]],"p":{"v":2}},
-    {"id":"GND2","type":"gnd","pins":[[50,22]]},
-    {"id":"RL","type":"res","pins":[[64,6],[64,10]],"p":{"r":100000}},
-    {"id":"GND3","type":"gnd","pins":[[64,10]]}
+    {"id":"V1","type":"vsquare","pins":[[8,9],[8,13]],"p":{"vlo":-3,"vhi":3,"freq":1000}},
+    {"id":"C1","type":"cap","pins":[[12,11],[16,11]],"p":{"c":0.000001}},
+    {"id":"D1","type":"diode","pins":[[14,19],[14,23]],"p":{"is":2.52e-9,"n":1.752,"rs":0.568,"bv":100,"cj0":4e-12}},
+    {"id":"B1","type":"vdc","pins":[[18,19],[18,23]],"p":{"v":2}},
+    {"id":"RL","type":"res","pins":[[20,9],[20,13]],"p":{"r":100000}},
+    {"id":"GND1","type":"gnd","pins":[[8,13]]},
+    {"id":"GND2","type":"gnd","pins":[[18,23]]},
+    {"id":"GND3","type":"gnd","pins":[[20,13]]}
   ],
   "wires": [
-    [8,5,8,6], [19,8,20,8], [24,8,25,8], [36,17,36,18], [36,22,36,23], [50,17,50,18],
-    [64,5,64,6]
+    [14,19,18,19], [8,9,12,9], [12,9,12,11], [16,9,16,11], [16,9,20,9], [16,11,16,13],
+    [12,13,16,13], [12,13,12,23], [12,23,14,23]
   ],
   "labels": [
-    {"name":"IN","at":[8,5]},
-    {"name":"IN","at":[19,8]},
-    {"name":"OUT","at":[25,8]},
-    {"name":"BIAS","at":[36,17]},
-    {"name":"OUT","at":[36,23]},
-    {"name":"BIAS","at":[50,17]},
-    {"name":"OUT","at":[64,5]}
+    {"name":"IN","at":[8,9]},
+    {"name":"OUT","at":[16,11]}
   ],
   "probes": [
-    {"label":"V in","kind":"v","at":[8,5]},
-    {"label":"V out","kind":"v","at":[25,8]}
+    {"label":"V in","kind":"v","at":[8,9]},
+    {"label":"V out","kind":"v","at":[16,11]}
   ]
 }

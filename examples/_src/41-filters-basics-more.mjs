@@ -149,7 +149,7 @@ export default function (def) {
     S.R('R5', 'VS', 'C', 1000, 4.2, -0.2, 'v'); S.R('R7', 'C', 0, 1000, 4.2, 2.2, 'v');
     S.R('R6', 'VS', 'D', 1000, 5.4, -0.2, 'v'); S.R('R8', 'D', 0, 1200, 5.4, 2.2, 'v');
     S.v('V A', 'A').v('V B', 'B').v('V C', 'C').v('V D', 'D');
-    c.vd('V balanced (A-B)', S.netPt.get('A'), S.netPt.get('B'));
-    c.vd('V unbalanced (C-D)', S.netPt.get('C'), S.netPt.get('D'));
+    S.vd('V balanced (A-B)', 'A', 'B');
+    S.vd('V unbalanced (C-D)', 'C', 'D');
   });
 }
