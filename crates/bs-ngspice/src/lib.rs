@@ -241,7 +241,10 @@ pub struct NgSpice {
 unsafe impl Send for NgSpice {}
 unsafe impl Sync for NgSpice {}
 
-static INSTANCE: OnceLock<Result<NgSpice, NgError>> = OnceLock::new();
+/// The loaded library. Only a successful load is kept: a failure (DLL not installed yet, wrong path passed once)
+/// is retried by the next call, so installing ngspice while the app runs works without a restart.
+static INSTANCE: OnceLock<NgSpice> = OnceLock::new();
+static LOAD_LOCK: Mutex<()> = Mutex::new(());
 
 #[cfg(windows)]
 const DLL_NAME: &str = "ngspice.dll";
@@ -301,20 +304,26 @@ impl NgSpice {
     /// Load and initialise ngspice once per process. `dll`: explicit path, else [`find_library`].
     /// Later calls return the same instance (the `dll` argument is then ignored).
     pub fn get(dll: Option<&Path>) -> Result<&'static NgSpice, NgError> {
-        let r = INSTANCE.get_or_init(|| {
-            let path = match dll.map(|p| p.to_path_buf()).or_else(find_library) {
-                Some(p) => p,
-                None => {
-                    return Err(err(
-                        "NG_DLL_MISSING",
-                        format!("{DLL_NAME} was not found (looked in $BSPICE_NGSPICE and vendor/ngspice/bin above the working directory and the executable)."),
-                        "Run `powershell -ExecutionPolicy Bypass -File scripts/fetch-ngspice.ps1`, or set BSPICE_NGSPICE to the DLL path.",
-                    ))
-                }
-            };
-            unsafe { Self::load(path) }
-        });
-        r.as_ref().map_err(|e| e.clone())
+        if let Some(ng) = INSTANCE.get() {
+            return Ok(ng);
+        }
+        // one thread loads and initialises (ngSpice_Init must run once per process); the others wait here
+        let _guard = LOAD_LOCK.lock().unwrap_or_else(|p| p.into_inner());
+        if let Some(ng) = INSTANCE.get() {
+            return Ok(ng);
+        }
+        let path = match dll.map(|p| p.to_path_buf()).or_else(find_library) {
+            Some(p) => p,
+            None => {
+                return Err(err(
+                    "NG_DLL_MISSING",
+                    format!("{DLL_NAME} was not found (looked in $BSPICE_NGSPICE and vendor/ngspice/bin above the working directory and the executable)."),
+                    "Run `powershell -ExecutionPolicy Bypass -File scripts/fetch-ngspice.ps1`, or set BSPICE_NGSPICE to the DLL path.",
+                ))
+            }
+        };
+        let ng = unsafe { Self::load(path) }?;
+        Ok(INSTANCE.get_or_init(|| ng))
     }
 
     unsafe fn load(path: PathBuf) -> Result<NgSpice, NgError> {
@@ -834,6 +843,21 @@ mod tests {
         }
         let last = *v.last().unwrap();
         assert!((last - (1.0 - (-5.0f64).exp())).abs() < 0.01, "final {last}");
+    }
+
+    /// A failed load (wrong path, DLL not installed yet) used to be cached for the life of the process: after
+    /// `get(Some(bad))` every later `get(None)` returned the same error although the DLL was found.
+    #[test]
+    fn a_failed_load_is_not_cached() {
+        if !available() {
+            return;
+        }
+        let bad = NgSpice::get(Some(Path::new("no-such-folder/ngspice.dll")));
+        // another test may have loaded the library already (then the argument is ignored, as documented)
+        if INSTANCE.get().is_none() {
+            assert_eq!(bad.err().map(|e| e.code), Some("NG_DLL_LOAD"));
+        }
+        NgSpice::get(None).unwrap_or_else(|e| panic!("the retry must find the DLL: {e}"));
     }
 
     const DIVIDER: &str = "* divider + rc\nV1 in 0 DC 10 AC 1\nR1 in out 1k\nR2 out 0 3k\nC1 out 0 1u\n.end";
