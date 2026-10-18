@@ -102,7 +102,15 @@ fn choose_grid(ir: &Ir, nl: &Netlist) -> (i64, usize) {
                 _ => {}
             }
         }
-        if off == 0 && conflicts == 0 {
+        // exact, or nearly so: a few off-grid points round onto neighbours of the same net (the import check
+        // re-joins anything that comes apart); a finer grid would shrink our symbols against the drawing
+        if std::env::var("BSI_GRID").is_ok() {
+            eprintln!("try grid {g}: off {off} conflicts {conflicts} of {}", nl.point_net.len());
+        }
+        if conflicts == 0 && (off == 0 || (off as f64) <= 0.1 * nl.point_net.len() as f64) {
+            if std::env::var("BSI_GRID").is_ok() {
+                eprintln!("grid {g}: {off} of {} points off-grid", nl.point_net.len());
+            }
             return (g, 0);
         }
         if conflicts < best.1 {
