@@ -77,7 +77,7 @@ export function valueText(part: BscPart): string {
     case 'nmos': case 'pmos': return 'Vth ' + engv(p.vto ?? (part.type === 'nmos' ? 2 : -2), 'V');
     case 'reg': return kindName(part.variant || p.kind) + ' ' + engv(p.vset ?? 5, 'V');
     case 'vref': return engv(p.v ?? 2.5, 'V');
-    case 'opamp': return engv(p.gbw ?? 1e6, 'Hz');
+    case 'opamp': return 'GBW ' + engv(p.gbw ?? 1e6, 'Hz');
     case 'pwmgen': return engv(p.freq ?? 1e5, 'Hz');
     case 'ctrl': return 'fs ' + engv(p.fs ?? 1e5, 'Hz');
     case 'gnd': return '';
