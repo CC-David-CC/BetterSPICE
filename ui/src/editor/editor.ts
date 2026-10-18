@@ -991,9 +991,10 @@ export class Editor {
   updateTip(doc: BscDoc, geo: Geometry) {
     const h = this.hover, tip = this.tip, m = this.mouse;
     const f = S.frame.peek();
+    // names come from the document (imports, AI): never markup
+    const esc = (x: string) => String(x).replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;');
     if (this.hoverDiag && m && !this.drag) {
       const d = this.hoverDiag;
-      const esc = (x: string) => x.replace(/&/g, '&amp;').replace(/</g, '&lt;');
       const html = `<b style="color:var(${d.severity === 'error' ? '--danger' : '--warn'})">${esc(d.code)}</b><span style="white-space:normal;max-width:320px;color:var(--text)">${esc(d.message)}</span>${d.fix ? `<span style="white-space:normal;max-width:320px">${esc(d.fix)}</span>` : ''}`;
       if (html !== this.tipHtml) { tip.innerHTML = html; this.tipHtml = html; }
       this.placeTip(m);
@@ -1005,42 +1006,42 @@ export class Editor {
       const m = /^(pw|g|po):(.*)@(-?\d+),(-?\d+)$/.exec(h);
       const n = m ? f.netOfPoint.get(pkey(+m[3], +m[4])) : undefined;
       const kind = m?.[1] === 'pw' ? 'Power flag' : m?.[1] === 'g' ? 'Global label' : 'Sheet port';
-      html = `<b>Net ${m ? m[2] : ''}</b><span>${kind}</span><i>V</i><em>${eng(n === undefined ? NaN : f.nodeV[n], 'V')}</em>`;
+      html = `<b>Net ${m ? esc(m[2]) : ''}</b><span>${kind}</span><i>V</i><em>${eng(n === undefined ? NaN : f.nodeV[n], 'V')}</em>`;
     } else if (h.startsWith('sh:')) {
       const sh = (doc.sheets || []).find(x => 'sh:' + x.id === h);
-      html = `<b>${sh ? sh.name : h.slice(3)}</b><span>Sheet ${h.slice(3)}${sh?.file ? ' · ' + sh.file : ''} · double-click to open</span>`;
-      for (const sp of sh?.pins || []) { const q = sheetPinAt(sh!, sp); const n = f.netOfPoint.get(pkey(q[0], q[1])); html += `<i>${sp.name}</i><em>${eng(n === undefined ? NaN : f.nodeV[n], 'V')}</em>`; }
+      html = `<b>${esc(sh ? sh.name : h.slice(3))}</b><span>Sheet ${esc(h.slice(3))}${sh?.file ? ' · ' + esc(sh.file) : ''} · double-click to open</span>`;
+      for (const sp of sh?.pins || []) { const q = sheetPinAt(sh!, sp); const n = f.netOfPoint.get(pkey(q[0], q[1])); html += `<i>${esc(sp.name)}</i><em>${eng(n === undefined ? NaN : f.nodeV[n], 'V')}</em>`; }
     } else if (h.startsWith('gr:')) {
       if (tip.classList.contains('on')) tip.classList.remove('on');
       return;
     } else if (h.startsWith('p:')) {
       const pr = doc.probes.find(q => 'p:' + q.label === h);
       const v = pr ? S.probeValue(pr, f, doc) : NaN;
-      html = `<b>${h.slice(2)}</b><span>Probe · ${pr?.kind === 'i' ? 'current into ' + pr.part : pr?.kind === 'vd' ? 'differential voltage' : 'node voltage'} · Del removes</span><i>${pr?.kind === 'i' ? 'I' : 'V'}</i><em>${eng(v, pr?.kind === 'i' ? 'A' : 'V')}</em>`;
+      html = `<b>${esc(h.slice(2))}</b><span>Probe · ${pr?.kind === 'i' ? 'current into ' + esc(String(pr.part)) : pr?.kind === 'vd' ? 'differential voltage' : 'node voltage'} · Del removes</span><i>${pr?.kind === 'i' ? 'I' : 'V'}</i><em>${eng(v, pr?.kind === 'i' ? 'A' : 'V')}</em>`;
     } else if (h.startsWith('l:')) {
       const m = /^l:(.*)@(-?\d+),(-?\d+)$/.exec(h);
       const n = m ? f.netOfPoint.get(pkey(+m[2], +m[3])) : undefined;
-      html = `<b>Net ${m ? m[1] : ''}</b><span>Net label</span><i>V</i><em>${eng(n === undefined ? NaN : f.nodeV[n], 'V')}</em>`;
+      html = `<b>Net ${m ? esc(m[1]) : ''}</b><span>Net label</span><i>V</i><em>${eng(n === undefined ? NaN : f.nodeV[n], 'V')}</em>`;
     } else if (isWireId(h)) {
       const i = this.wireIndex.get(h);
       const w = parseWireId(h)!;
       const n = f.netOfPoint.get(pkey(w[0], w[1]));
       const name = n !== undefined ? (C.topology.peek().netNames.get(n) || 'N' + n) : 'net';
-      html = `<b>Net ${name}</b><span>Wire</span><i>V</i><em>${eng(n === undefined ? NaN : f.nodeV[n], 'V')}</em><i>I</i><em>${eng(i !== undefined ? f.wireI[i] : NaN, 'A')}</em>`;
+      html = `<b>Net ${esc(name)}</b><span>Wire</span><i>V</i><em>${eng(n === undefined ? NaN : f.nodeV[n], 'V')}</em><i>I</i><em>${eng(i !== undefined ? f.wireI[i] : NaN, 'A')}</em>`;
     } else {
       const g = geo.byId.get(h);
       if (!g) { tip.classList.remove('on'); return; }
       const r = S.partReading(h, f);
       if (!r) { tip.classList.remove('on'); return; }
       const name = CATALOG[g.part.type]?.name || g.part.type;
-      html = `<b>${h}</b><span>${name}${g.value ? ' · ' + g.value : ''}</span>`;
+      html = `<b>${esc(h)}</b><span>${esc(name)}${g.value ? ' · ' + esc(g.value) : ''}</span>`;
       if (g.part.type === 'gnd') html += `<i>V</i><em>${eng(r.pinV[0], 'V')}</em><i>I</i><em>${eng(-r.pinI[0], 'A')}</em>`;
       else html += `<i>V</i><em>${eng(r.v, 'V')}</em><i>I</i><em>${eng(r.i, 'A')}</em><i>P</i><em>${eng(r.p, 'W')}</em>`;
       const ex = f.extra?.[h];
       if (ex && typeof ex.duty === 'number') html += `<i>DUTY</i><em>${(ex.duty * 100).toFixed(1)}${TS}%</em>`;
       if (g.part.pins.length > 2 && g.part.pins.length <= 10) {
         const names = CATALOG[g.part.type]?.pinNames(g.part.variant, g.part.p) || [];
-        g.part.pins.forEach((_, k) => { html += `<i>${(names[k] || String(k + 1)).toUpperCase()}</i><em>${eng(r.pinV[k], 'V')} · ${eng(r.pinI[k] ?? NaN, 'A')}</em>`; });
+        g.part.pins.forEach((_, k) => { html += `<i>${esc((names[k] || String(k + 1)).toUpperCase())}</i><em>${eng(r.pinV[k], 'V')} · ${eng(r.pinI[k] ?? NaN, 'A')}</em>`; });
       }
     }
     if (html !== this.tipHtml) { tip.innerHTML = html; this.tipHtml = html; }
