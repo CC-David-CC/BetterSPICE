@@ -1,0 +1,15 @@
+{
+ "note": "ZLLS350 card: ISR/NR recombination, IKF, BV 56 V, TRS1; sweep -60..2 V through 10 Ohm.",
+ "analyses": [
+  {
+   "type": "op"
+  },
+  {
+   "type": "dc",
+   "source": "V1",
+   "start": -60,
+   "stop": 2,
+   "step": 0.1
+  }
+ ]
+}

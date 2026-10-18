@@ -1,0 +1,120 @@
+{
+ "bsc": 1,
+ "name": "Diode 1N5819 forward",
+ "category": "Verification",
+ "description": "1N5819 vendor card: forward sweep through 1 Ohm, op at 0.7 V.",
+ "parts": [
+  {
+   "id": "GND",
+   "type": "gnd",
+   "pins": [
+    [
+     4,
+     0
+    ]
+   ]
+  },
+  {
+   "id": "V1",
+   "type": "vdc",
+   "pins": [
+    [
+     2,
+     0
+    ],
+    [
+     4,
+     0
+    ]
+   ],
+   "p": {
+    "v": 0.7
+   }
+  },
+  {
+   "id": "R1",
+   "type": "res",
+   "pins": [
+    [
+     6,
+     0
+    ],
+    [
+     8,
+     0
+    ]
+   ],
+   "p": {
+    "r": 1
+   }
+  },
+  {
+   "id": "D1",
+   "type": "diode",
+   "pins": [
+    [
+     10,
+     0
+    ],
+    [
+     12,
+     0
+    ]
+   ],
+   "p": {
+    "is": 3.17e-05,
+    "rs": 0.051,
+    "n": 1.373,
+    "cjo": 1.1e-10,
+    "m": 0.35,
+    "eg": 0.69,
+    "xti": 2
+   }
+  }
+ ],
+ "wires": [],
+ "labels": [
+  {
+   "name": "IN",
+   "at": [
+    2,
+    0
+   ]
+  },
+  {
+   "name": "0",
+   "at": [
+    4,
+    0
+   ]
+  },
+  {
+   "name": "IN",
+   "at": [
+    6,
+    0
+   ]
+  },
+  {
+   "name": "A",
+   "at": [
+    8,
+    0
+   ]
+  },
+  {
+   "name": "A",
+   "at": [
+    10,
+    0
+   ]
+  },
+  {
+   "name": "0",
+   "at": [
+    12,
+    0
+   ]
+  }
+ ]
+}

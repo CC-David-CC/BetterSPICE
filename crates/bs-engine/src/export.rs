@@ -26,7 +26,7 @@ pub fn spice_net_name(c: &Circuit, n: usize) -> String {
     s
 }
 
-fn num(x: f64) -> String {
+pub(crate) fn num(x: f64) -> String {
     if x == 0.0 {
         "0".into()
     } else {
@@ -151,24 +151,10 @@ fn part_lines(c: &Circuit, p: &Part, out: &mut String, models: &mut String, ac: 
         "diode" | "led" => {
             let md = crate::devices::semi::DiodeModel::from_part(p, p.kind == "led");
             let mname = format!("DM_{}", elem(id, 'D'));
-            out.push_str(&format!("{} {} {} {}\n", elem(id, 'D'), n(0), n(1), mname));
-            let bv = match md.bv {
-                Some(b) => format!(" BV={} IBV={}", num(b), num(md.ibv)),
-                None => String::new(),
-            };
-            models.push_str(&format!(
-                ".model {} D(IS={} N={} RS={} CJO={} VJ={} M={} FC={} TT={}{})\n",
-                mname,
-                num(md.is),
-                num(md.n),
-                num(md.rs),
-                num(md.cj0),
-                num(md.vj),
-                num(md.m),
-                num(md.fc),
-                num(md.tt),
-                bv
-            ));
+            out.push_str(&format!("{} {} {} {}{}
+", elem(id, 'D'), n(0), n(1), mname, md.spice_instance()));
+            models.push_str(&format!(".model {} D({})
+", mname, md.spice_params()));
         }
         "npn" | "pnp" => {
             let mname = format!("QM_{}", elem(id, 'Q'));
