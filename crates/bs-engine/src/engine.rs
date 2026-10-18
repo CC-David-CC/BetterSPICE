@@ -358,20 +358,7 @@ impl Engine {
         let nu = unk.len();
         let all_linear = c.parts.iter().all(|p| crate::devices::is_linear(&p.kind));
         Ok(Engine {
-            parts: c
-                .parts
-                .iter()
-                .map(|p| PartRef {
-                    id: p.id.clone(),
-                    kind: p.kind.clone(),
-                    pin_names: (0..p.nets.len()).map(|k| crate::params::pin_name_of(p, k)).collect(),
-                    vlike: matches!(p.kind.as_str(), "vdc" | "vsin" | "vpulse" | "vpwl" | "vcvs" | "ind" | "jumper" | "net_tie")
-                        || (p.kind == "battery" && p.num("r", 0.05) <= 1e-3)
-                        || (matches!(p.kind.as_str(), "res" | "fuse") && p.num("r", 1000.0) <= 1e-3),
-                    nets: p.nets.clone(),
-                    pins: p.pins.clone(),
-                })
-                .collect(),
+            parts: c.parts.iter().map(part_ref).collect(),
             net_names: c.nets.iter().map(|n| n.name.clone()).collect(),
             devs,
             nnodes,
@@ -420,6 +407,15 @@ impl Engine {
             stop_bp: f64::INFINITY,
             lu_key: None,
         })
+    }
+
+    /// Re-read pin positions, pin names and the voltage-like flag of every part from `c`
+    /// (same parts on the same nets, e.g. after a move or a parameter edit), so diagnostics
+    /// highlight where the parts are now.
+    pub fn refresh_part_refs(&mut self, c: &Circuit) {
+        if c.parts.len() == self.parts.len() {
+            self.parts = c.parts.iter().map(part_ref).collect();
+        }
     }
 
     pub fn n_unknowns(&self) -> usize {
@@ -1505,6 +1501,19 @@ impl Engine {
 
     pub fn pattern(&self) -> &Pattern {
         &self.pat
+    }
+}
+
+fn part_ref(p: &crate::circuit::Part) -> PartRef {
+    PartRef {
+        id: p.id.clone(),
+        kind: p.kind.clone(),
+        pin_names: (0..p.nets.len()).map(|k| crate::params::pin_name_of(p, k)).collect(),
+        vlike: matches!(p.kind.as_str(), "vdc" | "vsin" | "vpulse" | "vpwl" | "vcvs" | "ind" | "jumper" | "net_tie")
+            || (p.kind == "battery" && p.num("r", 0.05) <= 1e-3)
+            || (matches!(p.kind.as_str(), "res" | "fuse") && p.num("r", 1000.0) <= 1e-3),
+        nets: p.nets.clone(),
+        pins: p.pins.clone(),
     }
 }
 

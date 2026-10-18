@@ -138,8 +138,8 @@ pub fn tran(c: &Circuit, stop: f64, max_step: f64) -> Result<Waves, Vec<Diag>> {
 }
 
 pub fn tran_with(c: &Circuit, stop: f64, max_step: f64, o: &SimOptions) -> Result<Waves, Vec<Diag>> {
-    if stop.is_nan() || stop <= 0.0 {
-        return Err(vec![Diag::error(codes::E_PARAM, format!("Transient stop time {stop} must be > 0."), "Set a positive stop time.")]);
+    if !stop.is_finite() || stop <= 0.0 {
+        return Err(vec![Diag::error(codes::E_PARAM, format!("Transient stop time {stop} must be a finite number > 0."), "Set a positive, finite stop time.")]);
     }
     let mut e = engine(c, o)?;
     if needs_uic(c) {
@@ -216,6 +216,9 @@ pub fn ac_default(c: &Circuit) -> Result<AcResult, Vec<Diag>> {
     ac(c, &source, s.f_start.unwrap_or(10.0), s.f_stop.unwrap_or(1e7), s.ppd.unwrap_or(20))
 }
 
+/// Most frequency points one AC analysis may produce (memory guard).
+pub const MAX_AC_POINTS: usize = 200_000;
+
 /// Small-signal AC: `source` is the id of a vsin/vdc used as the 1 V AC source.
 pub fn ac(c: &Circuit, source: &str, f_start: f64, f_stop: f64, pts_per_dec: u32) -> Result<AcResult, Vec<Diag>> {
     ac_with(c, source, f_start, f_stop, pts_per_dec, &SimOptions::default())
@@ -234,8 +237,20 @@ pub fn ac_with(c: &Circuit, source: &str, f_start: f64, f_stop: f64, pts_per_dec
         )
         .with_parts([source.to_string()])]);
     }
-    if !(f_start > 0.0 && f_stop >= f_start) {
-        return Err(vec![Diag::error(codes::E_PARAM, "AC needs 0 < f_start <= f_stop.", "Set a positive frequency range.")]);
+    if !(f_start > 0.0 && f_stop >= f_start && f_stop.is_finite()) {
+        return Err(vec![Diag::error(
+            codes::E_PARAM,
+            format!("AC needs 0 < f_start <= f_stop with finite values (got {f_start} to {f_stop} Hz)."),
+            "Set a positive, finite frequency range.",
+        )]);
+    }
+    let want_pts = (f_stop / f_start).log10() * pts_per_dec.max(1) as f64;
+    if !(want_pts <= MAX_AC_POINTS as f64) {
+        return Err(vec![Diag::error(
+            codes::E_PARAM,
+            format!("AC sweep from {f_start} to {f_stop} Hz at {pts_per_dec} points per decade has about {want_pts:.0} points; the limit is {MAX_AC_POINTS}."),
+            "Narrow the frequency range or lower the points per decade.",
+        )]);
     }
     let mut e = engine(c, o)?;
     e.op().map_err(|d| vec![d])?;
@@ -299,7 +314,7 @@ pub fn dc_sweep_with(c: &Circuit, source: &str, start: f64, stop: f64, step: f64
     let Some(si) = c.part_index(source) else {
         return Err(vec![Diag::error(codes::E_PARAM, format!("Sweep source {source} is not in the circuit."), "Pick a voltage or current source id.")]);
     };
-    if step == 0.0 || ((stop - start) / step) < 0.0 || ((stop - start) / step) > 1e6 {
+    if !(start.is_finite() && stop.is_finite() && step.is_finite()) || step == 0.0 || ((stop - start) / step) < 0.0 || ((stop - start) / step) > 1e6 {
         return Err(vec![Diag::error(
             codes::E_PARAM,
             format!("DC sweep from {start} to {stop} with step {step} has no valid points."),
