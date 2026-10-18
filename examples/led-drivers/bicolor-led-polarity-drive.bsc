@@ -1,0 +1,39 @@
+{
+  "bsc": 1,
+  "name": "Bicolor LED driven by polarity reversal",
+  "category": "LED drivers",
+  "description": "A two-lead bicolor LED holds a red and a green LED back to back, so the colour depends on the polarity of the voltage across it. Two gate outputs driven in opposite phase swing the voltage across the 330 Ω and the pair both ways: red while OUT1 is high, green while OUT2 is, and an alternating 2 Hz-style flash if the clock is slow.",
+  "sim": {"dt":0.00001,"speed":0.001,"vRange":5,"simulate":{"stop":0.01,"maxStep":0.000025}},
+  "parts": [
+    {"id":"VC","type":"vsquare","pins":[[3,4],[3,8]],"p":{"vlo":0,"vhi":5,"freq":200}},
+    {"id":"G1","type":"gate","variant":"buf","pins":[[17,16],[23,16]]},
+    {"id":"G2","type":"gate","variant":"inv","pins":[[17,26],[23,26]]},
+    {"id":"R1","type":"res","pins":[[32,14],[38,14]],"p":{"r":330}},
+    {"id":"D1","type":"led","pins":[[40,12],[46,12]],"p":{"color":"red"}},
+    {"id":"D2","type":"led","pins":[[40,20],[46,20]],"p":{"color":"green"}},
+    {"id":"GND1","type":"gnd","pins":[[3,9]]}
+  ],
+  "wires": [
+    [23,16,32,16], [32,14,32,16], [3,2,3,4], [15,16,17,16], [15,26,17,26], [3,8,3,9],
+    [23,26,25,26], [46,12,48,12], [38,20,40,20], [38,14,40,14], [38,12,40,12], [46,20,48,20]
+  ],
+  "labels": [
+    {"name":"P1","at":[23,16]},
+    {"name":"CLK","at":[3,2]},
+    {"name":"CLK","at":[15,16]},
+    {"name":"CLK","at":[15,26]},
+    {"name":"P2","at":[25,26]},
+    {"name":"P2","at":[48,12]},
+    {"name":"P2","at":[38,20]},
+    {"name":"M","at":[40,14]},
+    {"name":"M","at":[38,12]},
+    {"name":"M","at":[48,20]}
+  ],
+  "probes": [
+    {"label":"I red","kind":"i","part":"D1"},
+    {"label":"I green","kind":"i","part":"D2"},
+    {"label":"CLK","kind":"v","at":[3,2]},
+    {"label":"P1","kind":"v","at":[23,16]},
+    {"label":"P2","kind":"v","at":[25,26]}
+  ]
+}

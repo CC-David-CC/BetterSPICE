@@ -2438,5 +2438,53 @@
     "name": "Position servo loop (integrator plant)",
     "description": "A motor driving a load is a speed lag followed by an integrator (position is the integral of speed). A proportional position controller closes the loop: when the setpoint jumps from 1 V to 3 V the position follows in a slightly under-damped step and settles on the target without steady-state error, because the plant itself integrates.",
     "file": "control-systems/servo-position-loop.bsc"
+  },
+  {
+    "category": "LED drivers",
+    "family": "displays",
+    "slug": "constant-current-led-two-transistors",
+    "name": "Constant-current LED driver from two transistors",
+    "description": "Q2 senses the voltage across the 33 Ω resistor and steals base drive from the pass transistor Q1 as soon as it reaches 0.6 V, so the current settles at 0.6 V / 33 Ω ≈ 18 mA whatever the supply does. The supply ramps from 6 V to 15 V: a plain resistor would change the LED current by a factor of three, this circuit by a few percent.",
+    "file": "led-drivers/constant-current-led-two-transistors.bsc"
+  },
+  {
+    "category": "LED drivers",
+    "family": "displays",
+    "slug": "lm317-constant-current-led-source",
+    "name": "LM317 as a constant-current LED source",
+    "description": "An adjustable regulator keeps 1.25 V between its OUT and ADJ pins, so a resistor between them sets a constant current of 1.25 V / 62 Ω = 20 mA that flows on into the load (the ADJ pin current is negligible). Three red LEDs in series run from a 9 V supply, and the current stays 20 mA if you swap them for different LEDs or change the supply.",
+    "file": "led-drivers/lm317-constant-current-led-source.bsc"
+  },
+  {
+    "category": "LED drivers",
+    "family": "displays",
+    "slug": "led-pwm-dimmer-comparator-triangle",
+    "name": "LED PWM dimmer from a comparator and a triangle wave",
+    "description": "A comparator compares a 1 kHz triangle with a control voltage; its output is a PWM signal whose duty cycle follows the control voltage. A MOSFET switches the LED, so brightness (the average current) is proportional to the duty cycle without the colour shift and heat of analog dimming. The control sweeps from 0.5 V to 4.5 V.",
+    "file": "led-drivers/led-pwm-dimmer-comparator-triangle.bsc"
+  },
+  {
+    "category": "LED drivers",
+    "family": "displays",
+    "slug": "bicolor-led-polarity-drive",
+    "name": "Bicolor LED driven by polarity reversal",
+    "description": "A two-lead bicolor LED holds a red and a green LED back to back, so the colour depends on the polarity of the voltage across it. Two gate outputs driven in opposite phase swing the voltage across the 330 Ω and the pair both ways: red while OUT1 is high, green while OUT2 is, and an alternating 2 Hz-style flash if the clock is slow.",
+    "file": "led-drivers/bicolor-led-polarity-drive.bsc"
+  },
+  {
+    "category": "LED drivers",
+    "family": "displays",
+    "slug": "rgb-led-colour-cycle-ctrl",
+    "name": "RGB LED colour cycle with PWM channels",
+    "description": "A controller drives the three colours of a common-cathode RGB LED with three PWM channels whose duty cycles are sine waves 120° apart, so the mixed colour glides around the colour wheel (red, yellow, green, cyan, blue, magenta) once every 50 ms (compressed; a real fade takes seconds). Three 330 Ω resistors set the currents.",
+    "file": "led-drivers/rgb-led-colour-cycle-ctrl.bsc"
+  },
+  {
+    "category": "LED drivers",
+    "family": "displays",
+    "slug": "led-strip-series-parallel-12v",
+    "name": "LED strip: series strings in parallel from 12 V",
+    "description": "A 12 V strip is built from identical strings of three white LEDs (about 3.1 V each) with one 47 Ω resistor per string: (12 V − 9.3 V) / 47 Ω ≈ 57 mA per string. Because every string has its own resistor the strings do not steal current from each other the way directly paralleled LEDs would.",
+    "file": "led-drivers/led-strip-series-parallel-12v.bsc"
   }
 ]
