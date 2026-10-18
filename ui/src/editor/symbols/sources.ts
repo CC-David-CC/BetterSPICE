@@ -1,11 +1,12 @@
 // Sources: vdc, vsin, vpulse, vpwl, idc, isin, battery, vcvs, vccs, gnd.
 import type { Pen } from './pen';
 import { grad, type SymDef, type SymState } from './types';
-import { funcShape, shapePoints } from '../../engine/funcgen';
+import { funcShape, shapePoints, type FuncShape } from '../../engine/funcgen';
+import { squareShape } from '../../engine/sourcewave';
 
 /** Waveform glyph: 1.5 periods of the part's actual waveform squeezed into x -10..10, y -6..6. */
-function funcGlyph(pen: Pen, s: SymState, current: boolean) {
-  const sh = funcShape(s.p ?? {}, s.variant, current);
+function funcGlyph(pen: Pen, s: SymState, current: boolean, shape?: FuncShape) {
+  const sh = shape ?? funcShape(s.p ?? {}, s.variant, current);
   const T = sh.kind === 'sin' ? 1 / sh.freq : sh.period;
   const pts = shapePoints(sh, 0, 1.5, 60);
   let lo = Infinity, hi = -Infinity;
@@ -59,6 +60,14 @@ export const sources: Record<string, SymDef> = {
     pen.begin(); pen.M(-10, 5); pen.L(-5, 5); pen.L(-5, -5); pen.L(3, -5); pen.L(3, 5); pen.L(10, 5); pen.stroke('body', 2);
   }),
   vfunc: funcBody(false),
+  vsquare: {
+    body: 32, half: 17, box: () => [-26, -17, 16, 17],
+    draw(pen, s) {
+      pen.begin(); pen.circle(0, 0, 16); pen.stroke('body', 2.5);
+      pen.upright(0, 0, () => funcGlyph(pen, s, false, squareShape(s.p)));
+      pen.begin(); pen.M(-25, -10); pen.L(-19, -10); pen.M(-22, -13); pen.L(-22, -7); pen.stroke(0, 1.6);
+    },
+  },
   ifunc: funcBody(true),
   vpwl: circleBody(pen => {
     pen.begin(); pen.M(-10, 6); pen.L(-4, -5); pen.L(2, 1); pen.L(10, -6); pen.stroke('body', 2);

@@ -95,9 +95,9 @@ function applyDocDefaults(d: { sim?: { simulate?: { stop?: number; maxStep?: num
   const res = parts.find(x => x.type === 'res');
   p.step = { ...defaults('step'), param: res ? `${res.id}.r` : '' };
   const src = (types: string[]) => parts.find(x => types.includes(x.type))?.id;
-  if (!a?.source && !parts.some(x => x.id === p.ac.source)) p.ac.source = src(['vsin', 'vfunc', 'vdc', 'vpulse', 'isin', 'ifunc', 'idc', 'battery']) ?? '';
+  if (!a?.source && !parts.some(x => x.id === p.ac.source)) p.ac.source = src(['vsin', 'vfunc', 'vsquare', 'vdc', 'vpulse', 'isin', 'ifunc', 'idc', 'battery']) ?? '';
   p.dc = { ...defaults('dc') };
-  if (!parts.some(x => x.id === p.dc.source)) p.dc.source = src(['vdc', 'battery', 'idc', 'vsin', 'vfunc', 'vpulse']) ?? '';
+  if (!parts.some(x => x.id === p.dc.source)) p.dc.source = src(['vdc', 'battery', 'idc', 'vsin', 'vfunc', 'vsquare', 'vpulse']) ?? '';
   const probes: { label: string }[] = (d as any).probes ?? [];
   p.fft = { ...defaults('fft') };
   if (!probes.some(x => x.label === p.fft.signal)) p.fft.signal = probes[0]?.label ?? '';

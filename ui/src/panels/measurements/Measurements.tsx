@@ -18,6 +18,7 @@ function valueOf(part: { type: string; p?: Record<string, unknown> }): string {
     case 'vsin': return `${eng(n('amp'), 'V')} · ${eng(n('freq'), 'Hz')}`;
     case 'vpulse': return `${eng(n('v1') || 0, 'V')}–${eng(n('v2'), 'V')} · ${eng(1 / n('period'), 'Hz')}`;
     case 'idc': return eng(n('i'), 'A');
+    case 'vsquare': return `${eng(n('vlo') || 0, 'V')}–${eng(n('vhi'), 'V')} · ${eng(n('freq'), 'Hz')}`;
     case 'vfunc': return `${eng(n('vpp'), 'V')}pp · ${eng(n('freq'), 'Hz')}`;
     case 'ifunc': return `${eng(n('ipp'), 'A')}pp · ${eng(n('freq'), 'Hz')}`;
     case 'battery': return eng(n('v'), 'V');

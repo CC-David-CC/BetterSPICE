@@ -9,12 +9,12 @@ export const TYPE_NAME: Record<string, string> = {
   vcvs: 'VCVS (E)', vccs: 'VCCS (G)', gnd: 'Ground', battery: 'Battery', diode: 'Diode', led: 'LED', npn: 'NPN transistor', pnp: 'PNP transistor',
   nmos: 'N-channel MOSFET', pmos: 'P-channel MOSFET', njf: 'N-channel JFET', pjf: 'P-channel JFET', igbt: 'IGBT', opamp: 'Op-amp', comparator: 'Comparator',
   vref: 'Voltage reference', timer555: '555 timer', reg: 'Power block', not: 'Inverter', and: 'AND gate', or: 'OR gate', nand: 'NAND gate', nor: 'NOR gate',
-  vfunc: 'Function generator', ifunc: 'Function generator (current)', xor: 'XOR gate', dff: 'D flip-flop', counter4: '4-bit counter', ctrl: 'Programmable controller', pwmgen: 'PWM generator', probe: 'Probe', label: 'Net label', subckt: 'Subcircuit / IC',
+  vsquare: 'Square wave source', vfunc: 'Function generator', ifunc: 'Function generator (current)', xor: 'XOR gate', dff: 'D flip-flop', counter4: '4-bit counter', ctrl: 'Programmable controller', pwmgen: 'PWM generator', probe: 'Probe', label: 'Net label', subckt: 'Subcircuit / IC',
 };
 
 export const TYPE_SYM: Record<string, string> = {
   res: 'res', cap: 'cap', ind: 'ind', pot: 'pot', xfmr: 'xfmr', switch: 'sw', vswitch: 'vsw', fuse: 'fuse', vdc: 'vdc', vsin: 'vac', vpulse: 'vpulse', vpwl: 'vpwl',
-  idc: 'idc', isin: 'idc', vfunc: 'vsq', ifunc: 'ifn', vcvs: 'vcvs', vccs: 'vccs', gnd: 'gnd', battery: 'battery', diode: 'diode', led: 'led', npn: 'npn', pnp: 'pnp', nmos: 'nmos', pmos: 'pmos',
+  idc: 'idc', isin: 'idc', vfunc: 'vac', vsquare: 'vsq', ifunc: 'ifn', vcvs: 'vcvs', vccs: 'vccs', gnd: 'gnd', battery: 'battery', diode: 'diode', led: 'led', npn: 'npn', pnp: 'pnp', nmos: 'nmos', pmos: 'pmos',
   njf: 'njf', pjf: 'pjf', igbt: 'igbt', opamp: 'op5', comparator: 'comp', vref: 'vref', timer555: 'timer', reg: 'blk_ldo', not: 'not', and: 'and', or: 'or', nand: 'nand',
   nor: 'nor', xor: 'xor', dff: 'dff', counter4: 'counter', ctrl: 'ctrl', pwmgen: 'pwmgen', probe: 'probeV', label: 'label',
 };

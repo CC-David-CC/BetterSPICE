@@ -39,7 +39,7 @@ export const PINS: Record<string, PinDef> = {
   vswitch: fixed({ '*': [['a', -2, 0], ['b', 2, 0], ['c+', -1, 2], ['c−', 1, 2]] }),
   vdc: two('+', '−', true), vsin: two('+', '−', true), vpulse: two('+', '−', true), vpwl: two('+', '−', true),
   idc: two('+', '−', true), isin: two('+', '−', true), battery: two('+', '−', true),
-  vfunc: two('+', '−', true), ifunc: two('+', '−', true),
+  vfunc: two('+', '−', true), ifunc: two('+', '−', true), vsquare: two('+', '−', true),
   vcvs: fixed({ '*': [['+', 0, -2], ['−', 0, 2], ['c+', -2, -1], ['c−', -2, 1]] }),
   vccs: fixed({ '*': [['+', 0, -2], ['−', 0, 2], ['c+', -2, -1], ['c−', -2, 1]] }),
   gnd: fixed({ '*': [['a', 0, 0]] }),

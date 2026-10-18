@@ -480,3 +480,5 @@ table.meas.spec td { white-space: normal; overflow-wrap: anywhere; }
 .fg-prev .fg-t.r { text-anchor: end; } .fg-prev .fg-t.c { text-anchor: middle; }
 .fg-sum { font-size: 12px; color: var(--muted); font-variant-numeric: tabular-nums; margin-top: -4px; }
 .insp-field.wide { grid-template-columns: minmax(0, 1fr) minmax(150px, 1.3fr); }
+.insp-field.wide-col { grid-template-columns: minmax(0, 1fr); }
+.pwl-ta { width: 100%; resize: vertical; font: 500 12px 'JetBrains Mono', monospace; line-height: 1.5; padding: 6px 8px; }

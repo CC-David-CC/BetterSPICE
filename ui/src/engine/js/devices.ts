@@ -3,6 +3,7 @@
 import type { BscPart } from '../types';
 import { pnjlim } from './solver';
 import { funcShape, shapeValue, type FuncShape } from '../funcgen';
+import { squareShape } from '../sourcewave';
 import { Script, ScriptError } from './rhai';
 
 export const VT = 0.025852;
@@ -305,6 +306,11 @@ class Idc extends ISrc { spec: ParamSpec = { i: { def: 1e-3 } }; value() { retur
 class Isin extends ISrc {
   spec: ParamSpec = { amp: { def: 1e-3 }, freq: { def: 50, min: 0 }, offset: { def: 0 }, phase: { def: 0 } };
   value(t: number) { return this.p.offset + this.p.amp * Math.sin(2 * Math.PI * this.p.freq * t + this.p.phase * Math.PI / 180); }
+}
+class Vsquare extends VSrc {
+  spec: ParamSpec = { vlo: { def: 0 }, vhi: { def: 5 }, freq: { def: 1e3, gt: 0 }, duty: { def: 0.5, min: 0 } };
+  private sh: FuncShape | null = null; private shp: unknown = null;
+  value(t: number) { if (this.shp !== this.p) { this.shp = this.p; this.sh = squareShape(this.p); } return shapeValue(this.sh!, t); }
 }
 class Ifunc extends ISrc {
   spec = FUNC_SPEC(true);
@@ -931,14 +937,14 @@ class Logic extends Dev {
 type DevCtor = new (part: BscPart, n: number[]) => Dev;
 export const DEVICES: Record<string, DevCtor> = {
   res: Res, pot: Pot, cap: Cap, ind: Ind, xfmr: Xfmr, switch: Switch, fuse: Fuse, vswitch: VSwitch,
-  vdc: Vdc, vsin: Vsin, vpulse: Vpulse, vpwl: Vpwl, vfunc: Vfunc, battery: Battery, idc: Idc, isin: Isin, ifunc: Ifunc, vcvs: Vcvs, vccs: Vccs,
+  vdc: Vdc, vsin: Vsin, vpulse: Vpulse, vpwl: Vpwl, vfunc: Vfunc, vsquare: Vsquare, battery: Battery, idc: Idc, isin: Isin, ifunc: Ifunc, vcvs: Vcvs, vccs: Vccs,
   diode: Diode, led: Led, npn: Bjt, pnp: Bjt, nmos: Mos, pmos: Mos,
   opamp: OpAmp, comparator: Comparator, vref: Vref, timer555: Timer555, reg: Reg, pwmgen: PwmGen, ctrl: Ctrl,
   not: Logic, and: Logic, or: Logic, nand: Logic, nor: Logic, xor: Logic, dff: Logic, counter4: Logic,
 };
 
 /** Types whose two pins act as an ideal voltage source (for E_VSRC_LOOP / E_VSRC_SHORT). */
-export const VSRC_TYPES = new Set(['vdc', 'vsin', 'vpulse', 'vpwl', 'vfunc', 'vcvs']);
+export const VSRC_TYPES = new Set(['vdc', 'vsin', 'vpulse', 'vpwl', 'vfunc', 'vsquare', 'vcvs']);
 export const ISRC_TYPES = new Set(['idc', 'isin', 'ifunc', 'vccs']);
 
 /** Pin groups that conduct at DC (for E_FLOATING_NET). -1 in a group means "ground". */

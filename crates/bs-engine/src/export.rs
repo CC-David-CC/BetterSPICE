@@ -131,7 +131,7 @@ fn part_lines(c: &Circuit, p: &Part, out: &mut String, models: &mut String, ac: 
             let r = if p.num("closed", 1.0) != 0.0 { p.num("ron", 0.01) } else { p.num("roff", 1e9) };
             out.push_str(&format!("{} {} {} {}\n", elem(id, 'R'), n(0), n(1), num(r)));
         }
-        "vdc" | "vsin" | "vpulse" | "vpwl" | "vfunc" | "battery" => {
+        "vdc" | "vsin" | "vpulse" | "vpwl" | "vfunc" | "vsquare" | "battery" => {
             let spec = source_spec(p, ac);
             let name = elem(id, 'V');
             if p.kind == "battery" && p.num("r", 0.05) > 0.0 {

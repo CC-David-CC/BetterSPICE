@@ -22,7 +22,7 @@ pub mod subckt;
 pub fn is_linear(kind: &str) -> bool {
     matches!(
         kind,
-        "res" | "cap" | "ind" | "pot" | "xfmr" | "switch" | "vdc" | "vsin" | "vpulse" | "vpwl" | "vfunc" | "idc" | "isin" | "ifunc" | "vcvs" | "vccs" | "gnd" | "battery"
+        "res" | "cap" | "ind" | "pot" | "xfmr" | "switch" | "vdc" | "vsin" | "vpulse" | "vpwl" | "vfunc" | "vsquare" | "idc" | "isin" | "ifunc" | "vcvs" | "vccs" | "gnd" | "battery"
     )
 }
 
@@ -43,6 +43,7 @@ pub fn capabilities() -> Vec<(&'static str, Vec<&'static str>)> {
         ("vsin", none()),
         ("vpulse", none()),
         ("vfunc", vec!["square", "sine", "triangle", "sawtooth"]),
+        ("vsquare", none()),
         ("ifunc", vec!["square", "sine", "triangle", "sawtooth"]),
         ("vpwl", none()),
         ("idc", none()),
@@ -124,7 +125,7 @@ pub fn build(p: &Part) -> Result<Box<dyn Device>, Diag> {
         "switch" => Box::new(passive::Switch::new(p)),
         "vswitch" => Box::new(passive::VSwitch::new(p)),
         "fuse" => Box::new(passive::Fuse::new(p)),
-        "vdc" | "vsin" | "vpulse" | "vpwl" | "vfunc" | "battery" => Box::new(sources::VSource::new(p)),
+        "vdc" | "vsin" | "vpulse" | "vpwl" | "vfunc" | "vsquare" | "battery" => Box::new(sources::VSource::new(p)),
         "idc" | "isin" | "ifunc" => Box::new(sources::ISource::new(p)),
         "vcvs" => Box::new(sources::Vcvs::new(p)),
         "vccs" => Box::new(sources::VccsDev::new(p)),
