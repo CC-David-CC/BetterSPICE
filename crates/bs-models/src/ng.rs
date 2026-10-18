@@ -92,7 +92,9 @@ pub fn run(lines: &[String], mode: Mode, timeout: Duration) -> Result<Plot, NgFa
         if e.code == "NG_TIMEOUT" {
             let _ = s.halt();
             let _ = s.wait(Duration::from_secs(5));
-            return Err(NgFail { kind: "timeout", message: format!("ngspice did not finish within {:.0} s.", timeout.as_secs_f64()), deck_line: None, fatal: false });
+            // a halted background run leaves ngspice's bg thread in a state where later runs can hang:
+            // treat it as fatal so the worker process restarts
+            return Err(NgFail { kind: "timeout", message: format!("ngspice did not finish within {:.0} s.", timeout.as_secs_f64()), deck_line: None, fatal: true });
         }
         return Err(fail_from("run", &e));
     }
