@@ -105,3 +105,29 @@ export const CATEGORIES: Category[] = [
       { label: 'Differential', sym: 'probeVd', type: 'probe', variant: 'vd' }, { label: 'Net label', sym: 'label', type: 'label' },
     ] },
 ];
+
+// Every type the editor knows (docs/DEVICES.md + DEVICES_EXT.md) appears in the library: types not listed above are
+// added to the category of their family, or to a new category per family, so new device types show up without edits here.
+import { CATALOG } from '@/editor';
+const FAMILY_CAT: Record<string, string> = {
+  passive: 'passives', source: 'sources', semi: 'diodes', analog: 'opamp', power: 'drivers', digital: 'logic', electromech: 'switches', interface: 'logic',
+};
+const FAMILY_LABEL: Record<string, string> = {
+  opto: 'Optoelectronics', sensor: 'Sensors', connector: 'Connectors', rf: 'RF and wireless', display: 'Displays', memory: 'Memory', mcu: 'Microcontrollers',
+  protection: 'Protection', audio: 'Audio', thermal: 'Thermal', mechanical: 'Mechanical',
+};
+(function addCatalogTypes() {
+  const have = new Set(CATEGORIES.flatMap(c => c.variants.map(v => v.type)));
+  const probes = CATEGORIES.findIndex(c => c.id === 'probes');
+  for (const t of Object.values(CATALOG)) {
+    if (have.has(t.type) || t.type === 'gnd') continue;
+    const catId = FAMILY_CAT[t.family] ?? `fam-${t.family}`;
+    let cat = CATEGORIES.find(c => c.id === catId);
+    if (!cat) {
+      cat = { id: catId, label: FAMILY_LABEL[t.family] ?? t.family.replace(/^./, ch => ch.toUpperCase()), sym: 'ic', modelCats: [], variants: [] };
+      CATEGORIES.splice(probes >= 0 ? CATEGORIES.findIndex(c => c.id === 'probes') : CATEGORIES.length, 0, cat);
+    }
+    cat.variants.push({ label: t.name, sym: 'ic', type: t.type });
+    have.add(t.type);
+  }
+})();
