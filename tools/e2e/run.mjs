@@ -539,6 +539,29 @@ try {
     check('AI presence bar shows the agent', !!r.bar && /test/.test(r.bar), r.bar || 'no .presence element');
   });
 
+  /* ---------------------------------------------------------- AI: rejected batches are always reported */
+  await run('ai rejects', async () => {
+    await page.waitForFunction(() => !!window.__bsBridge, { timeout: 10000 });
+    const r = await ev(async () => {
+      const { C } = window.__bsState; const B = window.__bsBridge;
+      C.clearDocDiags();
+      const code = x => (x.error ? String(x.error.code) : 'ok:' + JSON.stringify(x.result).slice(0, 60));
+      // the same invalid batch three times: every answer is the error (the 2nd and 3rd used to say "No change")
+      const same = [];
+      for (let k = 0; k < 3; k++) same.push(code(await B.callAsAgent('apply', { ops: [{ op: 'frobnicate' }] }, 'test')));
+      // a full diagnostics list (capped at 20) must not hide the next rejection either
+      for (let k = 0; k < 25; k++) C.applyOps({ op: 'frob' + k }, 'user');
+      const full = code(await B.callAsAgent('apply', { ops: [{ op: 'frobnicate-last' }] }, 'test'));
+      const proto = [];
+      for (const m of ['constructor', 'toString', '__proto__', 'hasOwnProperty']) proto.push(code(await B.callAsAgent(m, {}, 'test')));
+      C.clearDocDiags();
+      return { same, full, proto };
+    });
+    check('AI apply: a repeated invalid batch is rejected every time', r.same.every(c => c === '-32010'), r.same.join(', '));
+    check('AI apply: rejection is reported even when the diagnostics list is full', r.full === '-32010', r.full);
+    check('AI bridge: Object.prototype names are not methods', r.proto.every(c => c === '-32601'), r.proto.join(', '));
+  });
+
   check('no page errors', !pageErrors.length, pageErrors.slice(0, 5).join(' | '));
 } catch (e) {
   check('suite', false, 'exception: ' + (e && e.stack ? e.stack : String(e)));
