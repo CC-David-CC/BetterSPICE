@@ -1086,7 +1086,15 @@ export class Editor {
     const t = C.tool.peek();
     if (t.kind === 'wire') { this.wireStart = null; this.markDirty(); return; }
     const hit = this.hitTest(sx, sy);
-    if (hit && !isWireId(hit) && !hit.startsWith('l:')) openModelDialog(hit, 'library');
+    if (hit && hit.startsWith('l:')) {
+      // rename a net label
+      const m = /^l:(.*)@(-?\d+),(-?\d+)$/.exec(hit);
+      if (!m) return;
+      const name = window.prompt('Net label name', m[1]);
+      if (name && name !== m[1]) C.applyOps([{ op: 'del', ids: [hit] }, { op: 'label', name, at: [+m[2], +m[3]] }], 'user', { summary: `Renamed net ${m[1]} to ${name}` });
+      return;
+    }
+    if (hit && !isWireId(hit) && !hit.startsWith('p:')) openModelDialog(hit, 'library');
   }
 
   probeAt(sx: number, sy: number) {
