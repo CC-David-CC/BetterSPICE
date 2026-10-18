@@ -7,6 +7,7 @@
 //! - `simulate({ json, analysis, params }) -> result` (engine on a worker thread; rejects with Diag[])
 //! - `validate({ json }) -> Diag[]`
 //! - `list_examples() -> ExampleInfo[]`
+//! - `verify_circuit({ json, path? }) -> CircuitResult` (bs-engine vs ngspice, MCP verify_circuit)
 //! - `user_parts_dir() -> path` (creates %APPDATA%/BetterSPICE/parts), `list_dir({ path }) -> name[]`, `remove_file({ path })`
 //! - `report({ json, path?, out?, fftProbe?, schematicSvg? }) -> html`
 //! - `verification_status() -> [{device, class, analyses, analyses_pass, worst, approx_pct?}]` (self-contained circuit report, see report.rs)
@@ -41,6 +42,7 @@ pub fn run() {
             commands::user_parts_dir,
             commands::list_dir,
             commands::remove_file,
+            commands::verify_circuit,
             watcher::watch_file,
             watcher::unwatch_file,
             agent_api::agent_reply,

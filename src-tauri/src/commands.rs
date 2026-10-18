@@ -173,3 +173,12 @@ pub async fn remove_file(path: String) -> Result<(), String> {
         Err(e) => Err(format!("Cannot delete {path}: {e}. Close any program that has the file open and try again.")),
     }
 }
+
+/// `verify_circuit({ json, path? })`: the circuit in bs-engine and in ngspice, compared per analysis and signal
+/// (the `.verify.json` next to `path`, else automatic settings). Same result as the MCP tool.
+#[tauri::command]
+pub async fn verify_circuit(json: String, path: Option<String>) -> Result<Value, String> {
+    tauri::async_runtime::spawn_blocking(move || bs_cli::mcp::verify_doc(&json, path.as_deref().map(std::path::Path::new)))
+        .await
+        .map_err(|e| format!("The verification worker stopped unexpectedly: {e}."))
+}
