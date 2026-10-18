@@ -117,9 +117,12 @@ pub fn dc_info(part: &crate::circuit::Part) -> DcInfo {
                 d.ibranches = di.ibranches.iter().map(|&(a, b)| (m(a), m(b))).collect();
                 d.optional = (0..n).filter(|k| !map.contains(k)).collect();
             }
-            // open pins: tied to ground by 1e-12 S in the model, never "floating"; unconnected pins are normal
+            // open pins: 1 GΩ to the box's GND pin (else to ground) in the model; unconnected pins are normal
             _ => {
-                d.groups = (0..n).map(|k| vec![k, GND]).collect();
+                d.groups = match crate::devices::subckt::ground_pin(part) {
+                    Some(g) => vec![(0..n).collect(), vec![g, GND]],
+                    None => (0..n).map(|k| vec![k, GND]).collect(),
+                };
                 d.optional = (0..n).collect();
             }
         },
