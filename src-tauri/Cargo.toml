@@ -21,6 +21,8 @@ serde_json.workspace = true
 bs-cli = { path = "../crates/bs-cli", features = ["engine"] }
 notify = "6"
 bs-import = { path = "../crates/bs-import" }
+bs-verify = { path = "../crates/bs-verify" }
+tauri-plugin-single-instance = "2"
 
 [features]
 # Turned on by `tauri build` / `tauri dev` (production custom protocol for frontendDist).

@@ -15,6 +15,7 @@ import * as S from '../state/sim';
 import * as U from '../state/ui';
 import * as D from './desktop';
 import { flatten, hasSheets, withAuxLabels } from '../editor/flatten';
+import './desktop-shell'; // recent files, Explorer opens, close prompt, About versions (desktop)
 import type { Pt } from '../engine/types';
 
 type Json = any;

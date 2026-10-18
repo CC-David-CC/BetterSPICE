@@ -40,6 +40,7 @@ pub async fn open_file(app: tauri::AppHandle, title: Option<String>, filters: Op
         .map_err(|e| format!("The chosen file is not a local path ({e}); pick a file on a local or mapped drive."))?;
     let text = std::fs::read_to_string(&path)
         .map_err(|e| format!("Cannot read {}: {e}. Check the file exists and is not locked by another program.", path.display()))?;
+    crate::desktop::note_recent(&app, &path);
     Ok(Some(OpenedFile { path: norm(&path), text }))
 }
 
@@ -71,6 +72,9 @@ pub async fn save_file(
     crate::watcher::note_own_write(&app, &target, &text);
     std::fs::write(&target, text)
         .map_err(|e| format!("Cannot write {}: {e}. Check the folder exists and you have write permission.", target.display()))?;
+    if target.extension().map(|e| e == "bsc").unwrap_or(false) {
+        crate::desktop::note_recent(&app, &target);
+    }
     Ok(Some(norm(&target)))
 }
 

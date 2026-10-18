@@ -1,0 +1,104 @@
+// Desktop-only shell glue (src-tauri/src/desktop.rs): recent files in the File menu, files opened from Explorer /
+// the command line (file associations, single instance), the unsaved-changes prompt on close, About versions.
+// In the browser only `appInfo` is filled (engine names); everything else is a no-op.
+import { effect, signal } from '@preact/signals';
+import * as C from '../state/circuit';
+import * as D from './desktop';
+
+export interface RecentFile { path: string; name: string; time: number }
+export interface AppInfo { app: string; version: string; engine: string; ngspice: string; webview?: string; tauri?: string; os?: string; configDir?: string; mode: 'desktop' | 'browser' }
+
+/** Most recently opened / saved circuits (desktop), newest first. */
+export const recentFiles = signal<RecentFile[]>([]);
+/** Versions for the About dialog. */
+export const appInfo = signal<AppInfo>({ app: 'BetterSPICE', version: '0.1.0', engine: 'bs-engine (WebAssembly)', ngspice: 'not available in the browser (desktop app only)', mode: 'browser' });
+
+async function invoke<T>(cmd: string, args?: Record<string, unknown>): Promise<T> {
+  const { invoke } = await import('@tauri-apps/api/core');
+  return invoke<T>(cmd, args);
+}
+async function toast(msg: string) { try { (await import('../state/ui')).showToast(msg); } catch { console.info(msg); } }
+function fileDiag(message: string, fix: string) {
+  C.docDiags.value = [...C.docDiags.peek().filter(d => d.message !== message), { severity: 'error', code: 'E_FILE', message, fix, parts: [], at: [], time: null, source: 'editor' }];
+}
+
+/** Open a file by path: .bsc in a new tab (or the empty start tab), .bspart / .bssym into the user parts library. */
+export async function openPath(path: string): Promise<boolean> {
+  let text: string;
+  try { text = await D.readText(path); } catch (e) { fileDiag(`Cannot open ${path}: ${e}`, 'Check that the file still exists; it is removed from the recent list.'); return false; }
+  if (/\.(bspart|bssym)$/i.test(path)) {
+    try {
+      const L = await import('../editor/userlib');
+      const j = JSON.parse(text);
+      const it = /\.bssym$/i.test(path) ? await L.saveUserSymbol(j) : await L.saveUserPart(j);
+      await toast(`Added ${it.name} to My parts`);
+      return true;
+    } catch (e) { fileDiag(`${path} cannot be added to the parts library: ${e instanceof Error ? e.message : e}`, 'Open it in the Part Wizard / Symbol editor and fix the reported field.'); return false; }
+  }
+  const already = C.docs.peek().find(t => t.path && t.path.toLowerCase() === path.toLowerCase());
+  if (already) { C.switchTab(already.id); return true; }
+  const fresh = C.docs.peek().length === 1 && !C.dirty.peek() && !C.filePath.peek() && C.activity.peek().length === 0;
+  const ok = fresh ? C.openDoc(text, path) : C.openTab(text, path) !== null;
+  if (ok) invoke('add_recent', { path }).catch(() => {});
+  return ok;
+}
+
+/* ------------------------------------------------------------ File menu: recent files */
+let registered: string[] = [];
+async function syncRecentMenu(list: RecentFile[]) {
+  const cmds = await import('../shell/commands');
+  for (const id of registered) cmds.unregister(id);
+  registered = [];
+  list.slice(0, 8).forEach((r, i) => {
+    const id = `file.recent.${i}`;
+    cmds.register(id, `Recent: ${r.name}`, undefined, () => { openPath(r.path); }, `File/Recent ${i + 1}`, { group: 8 });
+    registered.push(id);
+  });
+  if (list.length) {
+    cmds.register('file.recent.clear', 'Clear recent files', undefined, () => { invoke('clear_recent').catch(e => toast(`Cannot clear the recent list: ${e}`)); }, 'File/Clear recent', { group: 8 });
+    registered.push('file.recent.clear');
+  }
+}
+
+/* ------------------------------------------------------------ close with unsaved changes */
+function dirtyTitles(): string[] {
+  const tabs = C.docs.value.filter(t => t.dirty).map(t => t.title);
+  return tabs;
+}
+
+async function saveAllAndClose() {
+  const FILE = await import('../editor/file');
+  const start = C.activeDoc.peek();
+  for (const t of C.docs.peek().filter(x => x.dirty)) {
+    C.switchTab(t.id);
+    const p = await FILE.saveFile();
+    if (!p) { await toast(`Close cancelled: ${t.title} was not saved.`); return; } // user cancelled Save As
+  }
+  if (C.docs.peek().some(t => t.id === start)) C.switchTab(start);
+  await invoke('close_now');
+}
+
+/* ------------------------------------------------------------ start */
+let started = false;
+export async function startDesktopShell() {
+  if (started || typeof window === 'undefined') return;
+  started = true;
+  if (!D.isDesktop()) return;
+  const { listen } = await import('@tauri-apps/api/event');
+  try { appInfo.value = { ...(await invoke<any>('app_info')), mode: 'desktop' }; } catch (e) { console.warn('app_info failed', e); }
+
+  // recent files
+  await listen<RecentFile[]>('app://recent', ev => { recentFiles.value = ev.payload; });
+  effect(() => { syncRecentMenu(recentFiles.value).catch(e => console.warn('recent menu', e)); });
+  invoke<RecentFile[]>('recent_files').then(l => { recentFiles.value = l; }).catch(e => console.warn('recent_files failed', e));
+
+  // files from Explorer / the command line
+  await listen<{ paths: string[] }>('app://open-files', async ev => { for (const p of ev.payload.paths) await openPath(p); });
+  for (const p of await invoke<string[]>('take_open_requests').catch(() => [] as string[])) await openPath(p);
+
+  // unsaved changes: the Rust close handler asks, then tells us to save
+  effect(() => { const t = dirtyTitles(); invoke('set_dirty', { dirty: t.length > 0, titles: t }).catch(() => {}); });
+  await listen('app://save-and-close', () => { saveAllAndClose().catch(e => toast(`Saving before close failed: ${e}`)); });
+}
+
+startDesktopShell().catch(e => console.error('desktop shell glue failed to start', e));
