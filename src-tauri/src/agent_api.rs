@@ -1,15 +1,82 @@
-//! Control API placeholder (filled in by the agent hub task).
-use serde_json::Value;
+//! Control API for AI agents: WebSocket JSON-RPC 2.0 on 127.0.0.1:47800 (docs/AGENT_API.md).
+//!
+//! The protocol core is `bs_cli::hub::Hub` (shared with the `bspice serve` browser relay). Here it is
+//! wired to the webview:
+//! - agent request -> Tauri event `agent://request` `{ rid, method, params, author }` to the window;
+//! - the in-webview bridge (ui/src/agent/bridge.ts) answers with the `agent_reply` command;
+//! - the bridge pushes editor events with `agent_emit(event, data)`; the hub fans them out to agents.
+//! The token lives in `%APPDATA%/BetterSPICE/agent-token` (created on first run).
+use bs_cli::hub::{Hub, UiLink, UiRequest};
+use serde_json::{json, Value};
+use std::sync::{Arc, OnceLock};
+use tauri::{Emitter, Manager};
 
-pub fn start(_app: tauri::AppHandle) {}
+static HUB: OnceLock<Arc<Hub>> = OnceLock::new();
+static START_ERROR: OnceLock<String> = OnceLock::new();
 
+pub fn hub() -> Option<&'static Arc<Hub>> {
+    HUB.get()
+}
+
+struct WebviewLink(tauri::AppHandle);
+
+impl UiLink for WebviewLink {
+    fn send(&self, req: &UiRequest) -> Result<(), String> {
+        let w = self.0.get_webview_window("main").ok_or("the main window is closed")?;
+        w.emit("agent://request", json!({"rid": req.rid, "method": req.method, "params": req.params, "author": req.author}))
+            .map_err(|e| e.to_string())
+    }
+}
+
+pub fn start(app: tauri::AppHandle) {
+    let port = std::env::var("BSPICE_PORT").ok().and_then(|s| s.parse().ok()).unwrap_or(bs_cli::hub::DEFAULT_PORT);
+    let (token, path) = match bs_cli::hub::load_or_create_token() {
+        Ok(t) => t,
+        Err(e) => {
+            eprintln!("BetterSPICE control API disabled: {e}");
+            let _ = START_ERROR.set(e);
+            return;
+        }
+    };
+    let hub = Hub::new(token, Some(path), false, "BetterSPICE desktop");
+    hub.set_ui(Arc::new(WebviewLink(app.clone())));
+    if let Err(e) = hub.listen(port) {
+        eprintln!("BetterSPICE control API disabled: {e}");
+        let _ = START_ERROR.set(e);
+    } else {
+        eprintln!("BetterSPICE control API listening on ws://127.0.0.1:{port}");
+    }
+    let _ = HUB.set(hub);
+}
+
+/// Bridge -> hub: reply to request `rid` (exactly one of `result` / `error`).
 #[tauri::command]
-pub fn agent_reply(_rid: u64, _result: Option<Value>, _error: Option<Value>) {}
+pub fn agent_reply(rid: u64, result: Option<Value>, error: Option<Value>) {
+    if let Some(h) = hub() {
+        h.reply(rid, result, error);
+    }
+}
 
+/// Bridge -> hub: an editor event (`circuit.changed`, `sim.frame`, ...). `bridge.ready` marks the UI as connected.
 #[tauri::command]
-pub fn agent_emit(_event: String, _data: Value) {}
+pub fn agent_emit(event: String, data: Value) {
+    if let Some(h) = hub() {
+        h.emit(&event, data);
+    }
+}
 
+/// Status for the UI (agent presence, settings): port, token file, connected agents, start error.
 #[tauri::command]
 pub fn agent_info() -> Value {
-    Value::Null
+    match hub() {
+        Some(h) => json!({
+            "listening": START_ERROR.get().is_none(),
+            "port": std::env::var("BSPICE_PORT").ok().and_then(|s| s.parse::<u16>().ok()).unwrap_or(bs_cli::hub::DEFAULT_PORT),
+            "tokenPath": h.token_path.as_ref().map(|p| p.to_string_lossy().to_string()),
+            "agents": h.agent_count(),
+            "uiReady": h.ui_connected(),
+            "error": START_ERROR.get(),
+        }),
+        None => json!({"listening": false, "error": START_ERROR.get()}),
+    }
 }

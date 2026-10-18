@@ -1,0 +1,605 @@
+//! Headless `.bsc` document ops: the same op format the editor uses (`ui/src/editor/docops.ts`),
+//! applied to a `serde_json::Value` document. Used by `bspice mcp` when no app is running.
+//!
+//! Op format (every op may carry `author`):
+//! `{op:'add', part}` · `{op:'wire', a, b, via?}` · `{op:'move', ids, dx, dy}` · `{op:'rotate', ids, dir?}` ·
+//! `{op:'mirror', ids}` · `{op:'set', id, key, value}` · `{op:'del', ids}` · `{op:'label', name, at}` ·
+//! `{op:'probe', probe}` · `{op:'doc', key, value}`.
+//! Element ids: part ids, wires `w:x1,y1,x2,y2`, labels `l:name@x,y`, probes `p:label`.
+//!
+//! Headless limits: `add` without `pins` places 2-pin parts vertically (`at`, `at + [0, 4]`, rotated by
+//! `rot` quarter turns); multi-pin parts need explicit `pins` (the app's symbol catalog places them).
+use serde_json::{json, Map, Value};
+use std::collections::{BTreeMap, HashMap, HashSet};
+
+pub type Pt = [i64; 2];
+
+#[derive(Debug, Clone)]
+pub struct OpOutcome {
+    pub summary: String,
+    pub part_ids: Vec<String>,
+    pub added: Vec<String>,
+}
+
+fn e(msg: impl Into<String>) -> String {
+    msg.into()
+}
+
+pub fn empty_doc(name: &str) -> Value {
+    json!({ "bsc": 1, "name": name, "sim": { "dt": 1e-6, "speed": 1e-3, "vRange": 10 }, "parts": [], "wires": [], "labels": [], "probes": [] })
+}
+
+/// Fill in missing arrays and check ids/pins/wires. Errors name the element.
+pub fn normalize(doc: &mut Value) -> Result<(), String> {
+    let Some(o) = doc.as_object_mut() else { return Err(e("The circuit is not a JSON object.")) };
+    match o.get("bsc") {
+        Some(v) if v.as_i64() == Some(1) => {}
+        other => return Err(format!("Unsupported .bsc version: \"bsc\" is {}, expected 1.", other.map(|v| v.to_string()).unwrap_or("missing".into()))),
+    }
+    for k in ["parts", "wires", "labels", "probes"] {
+        if !o.get(k).map(|v| v.is_array()).unwrap_or(false) {
+            o.insert(k.into(), Value::Array(vec![]));
+        }
+    }
+    let mut ids = HashSet::new();
+    for (i, p) in o["parts"].as_array().unwrap().iter().enumerate() {
+        let id = p.get("id").and_then(|v| v.as_str()).ok_or_else(|| format!("parts[{i}] has no \"id\"."))?;
+        if p.get("type").and_then(|v| v.as_str()).is_none() {
+            return Err(format!("Part {id} has no \"type\"."));
+        }
+        let ok = p.get("pins").and_then(|v| v.as_array()).map(|a| a.iter().all(|q| pt(q).is_some())).unwrap_or(false);
+        if !ok {
+            return Err(format!("Part {id} has invalid \"pins\": expected an array of [x, y] integer grid points."));
+        }
+        if !ids.insert(id.to_string()) {
+            return Err(format!("Part id {id} is used twice."));
+        }
+    }
+    for (i, w) in o["wires"].as_array().unwrap().iter().enumerate() {
+        if wire(w).is_none() {
+            return Err(format!("wires[{i}] must be [x1, y1, x2, y2] integers."));
+        }
+    }
+    Ok(())
+}
+
+pub fn pt(v: &Value) -> Option<Pt> {
+    let a = v.as_array()?;
+    if a.len() != 2 {
+        return None;
+    }
+    Some([a[0].as_i64()?, a[1].as_i64()?])
+}
+
+fn wire(v: &Value) -> Option<[i64; 4]> {
+    let a = v.as_array()?;
+    if a.len() != 4 {
+        return None;
+    }
+    Some([a[0].as_i64()?, a[1].as_i64()?, a[2].as_i64()?, a[3].as_i64()?])
+}
+
+pub fn wire_id(w: [i64; 4]) -> String {
+    format!("w:{},{},{},{}", w[0], w[1], w[2], w[3])
+}
+
+pub fn label_id(name: &str, at: Pt) -> String {
+    format!("l:{name}@{},{}", at[0], at[1])
+}
+
+fn pts_json(p: &[Pt]) -> Value {
+    Value::Array(p.iter().map(|q| json!([q[0], q[1]])).collect())
+}
+
+fn part_pins(p: &Value) -> Vec<Pt> {
+    p.get("pins").and_then(|v| v.as_array()).map(|a| a.iter().filter_map(pt).collect()).unwrap_or_default()
+}
+
+fn wires_of(doc: &Value) -> Vec<[i64; 4]> {
+    doc["wires"].as_array().map(|a| a.iter().filter_map(wire).collect()).unwrap_or_default()
+}
+
+fn set_wires(doc: &mut Value, w: Vec<[i64; 4]>) {
+    doc["wires"] = Value::Array(w.into_iter().map(|w| json!(w)).collect());
+}
+
+fn prefix_for(kind: &str) -> String {
+    let m: &[(&str, &str)] = &[
+        ("res", "R"), ("cap", "C"), ("ind", "L"), ("pot", "RV"), ("xfmr", "T"), ("switch", "S"), ("vswitch", "S"), ("fuse", "F"),
+        ("vdc", "V"), ("vsin", "V"), ("vpulse", "V"), ("vpwl", "V"), ("idc", "I"), ("isin", "I"), ("vcvs", "E"), ("vccs", "G"),
+        ("gnd", "GND"), ("battery", "BT"), ("diode", "D"), ("led", "LED"), ("npn", "Q"), ("pnp", "Q"), ("nmos", "M"), ("pmos", "M"),
+        ("njf", "J"), ("pjf", "J"), ("igbt", "Q"), ("opamp", "U"), ("comparator", "U"), ("vref", "U"), ("timer555", "U"), ("reg", "U"),
+    ];
+    m.iter().find(|(k, _)| *k == kind).map(|(_, p)| p.to_string()).unwrap_or_else(|| kind.to_uppercase().chars().take(2).collect())
+}
+
+pub fn next_id(doc: &Value, kind: &str) -> String {
+    let pre = prefix_for(kind);
+    let mut max = 0u64;
+    for p in doc["parts"].as_array().into_iter().flatten() {
+        if let Some(id) = p.get("id").and_then(|v| v.as_str()) {
+            if let Some(rest) = id.strip_prefix(&pre) {
+                if let Ok(n) = rest.parse::<u64>() {
+                    max = max.max(n);
+                }
+            }
+        }
+    }
+    format!("{pre}{}", max + 1)
+}
+
+fn on_seg_inside(p: Pt, w: [i64; 4]) -> bool {
+    let [x1, y1, x2, y2] = w;
+    if x1 == x2 && p[0] == x1 {
+        return p[1] > y1.min(y2) && p[1] < y1.max(y2);
+    }
+    if y1 == y2 && p[1] == y1 {
+        return p[0] > x1.min(x2) && p[0] < x1.max(x2);
+    }
+    false
+}
+
+/// Split wires at connection points strictly inside them (T-junctions); drop zero-length and duplicate wires.
+pub fn normalize_wires(doc: &mut Value) {
+    let wires = wires_of(doc);
+    let mut pts: Vec<Pt> = vec![];
+    for w in &wires {
+        pts.push([w[0], w[1]]);
+        pts.push([w[2], w[3]]);
+    }
+    for p in doc["parts"].as_array().into_iter().flatten() {
+        pts.extend(part_pins(p));
+    }
+    for l in doc["labels"].as_array().into_iter().flatten() {
+        if let Some(a) = l.get("at").and_then(pt) {
+            pts.push(a);
+        }
+    }
+    pts.sort();
+    pts.dedup();
+    let mut out = vec![];
+    let mut seen = HashSet::new();
+    let mut push = |w: [i64; 4], out: &mut Vec<[i64; 4]>| {
+        if w[0] == w[2] && w[1] == w[3] {
+            return;
+        }
+        let k2 = [w[2], w[3], w[0], w[1]];
+        if seen.contains(&w) || seen.contains(&k2) {
+            return;
+        }
+        seen.insert(w);
+        out.push(w);
+    };
+    for w in wires {
+        let mut inner: Vec<Pt> = pts.iter().copied().filter(|p| on_seg_inside(*p, w)).collect();
+        if inner.is_empty() {
+            push(w, &mut out);
+            continue;
+        }
+        inner.sort_by_key(|p| (p[0] - w[0]).abs() + (p[1] - w[1]).abs());
+        let mut prev = [w[0], w[1]];
+        for p in inner {
+            push([prev[0], prev[1], p[0], p[1]], &mut out);
+            prev = p;
+        }
+        push([prev[0], prev[1], w[2], w[3]], &mut out);
+    }
+    set_wires(doc, out);
+}
+
+fn selection_points(doc: &Value, ids: &HashSet<String>) -> Vec<Pt> {
+    let mut v = vec![];
+    for p in doc["parts"].as_array().into_iter().flatten() {
+        if ids.contains(p["id"].as_str().unwrap_or("")) {
+            v.extend(part_pins(p));
+        }
+    }
+    for w in wires_of(doc) {
+        if ids.contains(&wire_id(w)) {
+            v.push([w[0], w[1]]);
+            v.push([w[2], w[3]]);
+        }
+    }
+    for l in doc["labels"].as_array().into_iter().flatten() {
+        if let (Some(n), Some(a)) = (l["name"].as_str(), l.get("at").and_then(pt)) {
+            if ids.contains(&label_id(n, a)) {
+                v.push(a);
+            }
+        }
+    }
+    v
+}
+
+fn center(pts: &[Pt]) -> Pt {
+    let (mut x0, mut y0, mut x1, mut y1) = (i64::MAX, i64::MAX, i64::MIN, i64::MIN);
+    for p in pts {
+        x0 = x0.min(p[0]);
+        y0 = y0.min(p[1]);
+        x1 = x1.max(p[0]);
+        y1 = y1.max(p[1]);
+    }
+    [((x0 + x1) as f64 / 2.0).round() as i64, ((y0 + y1) as f64 / 2.0).round() as i64]
+}
+
+/// Move/rotate/mirror the selected elements; wires attached to moved points follow (rubber band, with an L bend).
+fn transform(doc: &mut Value, ids: &HashSet<String>, f: &dyn Fn(Pt) -> Pt) {
+    let mut moved: HashMap<Pt, Pt> = HashMap::new();
+    if let Some(parts) = doc["parts"].as_array_mut() {
+        for p in parts.iter_mut() {
+            if ids.contains(p["id"].as_str().unwrap_or("")) {
+                let pins: Vec<Pt> = part_pins(p);
+                let np: Vec<Pt> = pins.iter().map(|q| {
+                    let n = f(*q);
+                    moved.insert(*q, n);
+                    n
+                }).collect();
+                p["pins"] = pts_json(&np);
+            }
+        }
+    }
+    let wires = wires_of(doc);
+    for w in &wires {
+        if ids.contains(&wire_id(*w)) {
+            moved.insert([w[0], w[1]], f([w[0], w[1]]));
+            moved.insert([w[2], w[3]], f([w[2], w[3]]));
+        }
+    }
+    if let Some(labels) = doc["labels"].as_array_mut() {
+        for l in labels.iter_mut() {
+            if let (Some(n), Some(a)) = (l["name"].as_str().map(|s| s.to_string()), l.get("at").and_then(pt)) {
+                if ids.contains(&label_id(&n, a)) {
+                    let na = f(a);
+                    moved.insert(a, na);
+                    l["at"] = json!(na);
+                }
+            }
+        }
+    }
+    let mut out = vec![];
+    for w in wires {
+        if ids.contains(&wire_id(w)) {
+            let a = f([w[0], w[1]]);
+            let b = f([w[2], w[3]]);
+            out.push([a[0], a[1], b[0], b[1]]);
+            continue;
+        }
+        let ma = moved.get(&[w[0], w[1]]).copied();
+        let mb = moved.get(&[w[2], w[3]]).copied();
+        if ma.is_none() && mb.is_none() {
+            out.push(w);
+            continue;
+        }
+        let a = ma.unwrap_or([w[0], w[1]]);
+        let b = mb.unwrap_or([w[2], w[3]]);
+        if a[0] == b[0] || a[1] == b[1] {
+            out.push([a[0], a[1], b[0], b[1]]);
+            continue;
+        }
+        let horiz = w[1] == w[3];
+        let (fixed, mov) = if ma.is_some() { (b, a) } else { (a, b) };
+        let corner = if horiz { [mov[0], fixed[1]] } else { [fixed[0], mov[1]] };
+        out.push([fixed[0], fixed[1], corner[0], corner[1]]);
+        out.push([corner[0], corner[1], mov[0], mov[1]]);
+    }
+    set_wires(doc, out);
+    if let Some(probes) = doc["probes"].as_array_mut() {
+        for pr in probes.iter_mut() {
+            for k in ["at", "ref"] {
+                if let Some(a) = pr.get(k).and_then(pt) {
+                    if let Some(n) = moved.get(&a) {
+                        pr[k] = json!(n);
+                    }
+                }
+            }
+        }
+    }
+    normalize_wires(doc);
+}
+
+fn ids_of(op: &Value) -> Result<HashSet<String>, String> {
+    op.get("ids")
+        .and_then(|v| v.as_array())
+        .map(|a| a.iter().filter_map(|x| x.as_str().map(|s| s.to_string())).collect())
+        .ok_or_else(|| e("This op needs \"ids\": an array of element ids (part ids, w:x1,y1,x2,y2, l:name@x,y, p:label)."))
+}
+
+fn need_pt(op: &Value, k: &str) -> Result<Pt, String> {
+    op.get(k).and_then(pt).ok_or_else(|| format!("Op {} needs \"{k}\": an [x, y] integer grid point.", op["op"]))
+}
+
+/// Apply one op in place. Errors are full sentences naming the element.
+pub fn apply_op(doc: &mut Value, op: &Value) -> Result<OpOutcome, String> {
+    let kind = op.get("op").and_then(|v| v.as_str()).ok_or_else(|| e("Op has no \"op\" field (add, wire, move, rotate, mirror, set, del, label, probe, doc)."))?;
+    let out = |summary: String, ids: Vec<String>| OpOutcome { summary, part_ids: ids, added: vec![] };
+    match kind {
+        "add" => {
+            let src = op.get("part").and_then(|v| v.as_object()).ok_or_else(|| e("Op add needs \"part\": {type, id?, pins? | at?, rot?, variant?, p?}."))?;
+            let ty = src.get("type").and_then(|v| v.as_str()).ok_or_else(|| e("Op add: part has no \"type\" (see docs/DEVICES.md)."))?.to_string();
+            let taken: HashSet<String> = doc["parts"].as_array().into_iter().flatten().filter_map(|p| p["id"].as_str().map(|s| s.to_string())).collect();
+            let id = match src.get("id").and_then(|v| v.as_str()) {
+                Some(s) if !s.is_empty() && !taken.contains(s) => s.to_string(),
+                _ => next_id(doc, &ty),
+            };
+            let pins: Vec<Pt> = if let Some(p) = src.get("pins").and_then(|v| v.as_array()) {
+                p.iter().map(|q| pt(q).ok_or_else(|| format!("Op add {id}: pins must be [x, y] integer grid points."))).collect::<Result<_, _>>()?
+            } else {
+                let at = src.get("at").and_then(pt).unwrap_or([0, 0]);
+                if ty == "gnd" {
+                    vec![at]
+                } else if two_pin(&ty) {
+                    let rot = src.get("rot").and_then(|v| v.as_i64()).unwrap_or(0).rem_euclid(4);
+                    let d = [[0, 4], [-4, 0], [0, -4], [4, 0]][rot as usize];
+                    vec![at, [at[0] + d[0], at[1] + d[1]]]
+                } else {
+                    return Err(format!(
+                        "Op add {id}: type {ty} has more than two pins, so headless mode needs explicit \"pins\" in DEVICES.md order (or run the BetterSPICE app, which places symbols)."
+                    ));
+                }
+            };
+            let mut part = Map::new();
+            part.insert("id".into(), json!(id));
+            part.insert("type".into(), json!(ty));
+            if let Some(v) = src.get("variant") {
+                part.insert("variant".into(), v.clone());
+            }
+            part.insert("pins".into(), pts_json(&pins));
+            part.insert("p".into(), src.get("p").cloned().unwrap_or_else(|| json!({})));
+            for (k, v) in src {
+                if !["id", "type", "variant", "pins", "p", "at", "rot", "mirror"].contains(&k.as_str()) {
+                    part.insert(k.clone(), v.clone());
+                }
+            }
+            doc["parts"].as_array_mut().unwrap().push(Value::Object(part));
+            normalize_wires(doc);
+            Ok(OpOutcome { summary: format!("Added {id}"), part_ids: vec![id.clone()], added: vec![id] })
+        }
+        "wire" => {
+            let a = need_pt(op, "a")?;
+            let b = need_pt(op, "b")?;
+            let mut w = wires_of(doc);
+            if a[0] == b[0] || a[1] == b[1] {
+                w.push([a[0], a[1], b[0], b[1]]);
+            } else {
+                let c = if op.get("via").and_then(|v| v.as_str()) == Some("vh") { [a[0], b[1]] } else { [b[0], a[1]] };
+                w.push([a[0], a[1], c[0], c[1]]);
+                w.push([c[0], c[1], b[0], b[1]]);
+            }
+            set_wires(doc, w);
+            normalize_wires(doc);
+            Ok(out(format!("Wired ({}, {}) to ({}, {})", a[0], a[1], b[0], b[1]), vec![]))
+        }
+        "move" => {
+            let ids = ids_of(op)?;
+            let dx = op.get("dx").and_then(|v| v.as_i64()).unwrap_or(0);
+            let dy = op.get("dy").and_then(|v| v.as_i64()).unwrap_or(0);
+            check_ids(doc, &ids)?;
+            transform(doc, &ids, &|q| [q[0] + dx, q[1] + dy]);
+            Ok(out(format!("Moved {}", describe(&ids)), ids.into_iter().filter(|i| !i.contains(':')).collect()))
+        }
+        "rotate" | "mirror" => {
+            let ids = ids_of(op)?;
+            check_ids(doc, &ids)?;
+            let pts = selection_points(doc, &ids);
+            if pts.is_empty() {
+                return Ok(out(format!("Nothing to {kind}"), vec![]));
+            }
+            let [cx, cy] = center(&pts);
+            let dir = op.get("dir").and_then(|v| v.as_i64()).unwrap_or(1);
+            if kind == "rotate" {
+                transform(doc, &ids, &|q| if dir > 0 { [cx - (q[1] - cy), cy + (q[0] - cx)] } else { [cx + (q[1] - cy), cy - (q[0] - cx)] });
+            } else {
+                transform(doc, &ids, &|q| [2 * cx - q[0], q[1]]);
+            }
+            let verb = if kind == "rotate" { "Rotated" } else { "Mirrored" };
+            Ok(out(format!("{verb} {}", describe(&ids)), ids.into_iter().filter(|i| !i.contains(':')).collect()))
+        }
+        "set" => {
+            let id = op.get("id").and_then(|v| v.as_str()).ok_or_else(|| e("Op set needs \"id\" (a part id, or \"$doc\")."))?.to_string();
+            let key = op.get("key").and_then(|v| v.as_str()).ok_or_else(|| format!("Op set on {id} needs \"key\"."))?.to_string();
+            let value = op.get("value").cloned().unwrap_or(Value::Null);
+            if id == "$doc" || id.is_empty() {
+                return apply_op(doc, &json!({"op": "doc", "key": key, "value": value}));
+            }
+            let parts = doc["parts"].as_array_mut().unwrap();
+            let idx = parts.iter().position(|p| p["id"].as_str() == Some(&id)).ok_or_else(|| {
+                format!("No part named {id}. Existing parts: {}.", parts.iter().filter_map(|p| p["id"].as_str()).collect::<Vec<_>>().join(", "))
+            })?;
+            match key.as_str() {
+                "id" => {
+                    let nid = value.as_str().unwrap_or("").to_string();
+                    if nid.is_empty() || parts.iter().any(|p| p["id"].as_str() == Some(&nid)) {
+                        return Err(format!("Cannot rename {id} to \"{nid}\": the id is empty or already used."));
+                    }
+                    parts[idx]["id"] = json!(nid);
+                    for pr in doc["probes"].as_array_mut().unwrap() {
+                        if pr.get("part").and_then(|v| v.as_str()) == Some(&id) {
+                            pr["part"] = json!(nid);
+                        }
+                    }
+                    return Ok(out(format!("Renamed {id} to {nid}"), vec![nid]));
+                }
+                "variant" => parts[idx]["variant"] = value.clone(),
+                "pins" => {
+                    let ok = value.as_array().map(|a| a.iter().all(|q| pt(q).is_some())).unwrap_or(false);
+                    if !ok {
+                        return Err(format!("Op set {id}.pins: value must be an array of [x, y] integer grid points."));
+                    }
+                    parts[idx]["pins"] = value.clone();
+                    normalize_wires(doc);
+                }
+                _ => {
+                    let p = &mut parts[idx];
+                    if !p.get("p").map(|v| v.is_object()).unwrap_or(false) {
+                        p["p"] = json!({});
+                    }
+                    if value.is_null() {
+                        p["p"].as_object_mut().unwrap().remove(&key);
+                    } else {
+                        p["p"][&key] = value.clone();
+                    }
+                }
+            }
+            Ok(out(format!("Set {id}.{key} = {value}"), vec![id]))
+        }
+        "del" => {
+            let ids = ids_of(op)?;
+            check_ids(doc, &ids)?;
+            doc["parts"].as_array_mut().unwrap().retain(|p| !ids.contains(p["id"].as_str().unwrap_or("")));
+            let w: Vec<[i64; 4]> = wires_of(doc).into_iter().filter(|w| !ids.contains(&wire_id(*w))).collect();
+            set_wires(doc, w);
+            doc["labels"].as_array_mut().unwrap().retain(|l| {
+                let (Some(n), Some(a)) = (l["name"].as_str(), l.get("at").and_then(pt)) else { return true };
+                !ids.contains(&label_id(n, a))
+            });
+            doc["probes"].as_array_mut().unwrap().retain(|p| {
+                let lab = format!("p:{}", p["label"].as_str().unwrap_or(""));
+                let part = p.get("part").and_then(|v| v.as_str()).unwrap_or("");
+                !ids.contains(&lab) && !ids.contains(part)
+            });
+            Ok(out(format!("Deleted {}", describe(&ids)), ids.into_iter().filter(|i| !i.contains(':')).collect()))
+        }
+        "label" => {
+            let name = op.get("name").and_then(|v| v.as_str()).ok_or_else(|| e("Op label needs \"name\"."))?.to_string();
+            let at = need_pt(op, "at")?;
+            doc["labels"].as_array_mut().unwrap().push(json!({"name": name, "at": at}));
+            normalize_wires(doc);
+            Ok(out(format!("Label {name} at ({}, {})", at[0], at[1]), vec![]))
+        }
+        "probe" => {
+            let mut pr = op.get("probe").cloned().filter(|v| v.is_object()).ok_or_else(|| e("Op probe needs \"probe\": {label, kind: v|i|vd, at? | part?}."))?;
+            let mut label = pr.get("label").and_then(|v| v.as_str()).unwrap_or("probe").to_string();
+            let used: HashSet<String> = doc["probes"].as_array().into_iter().flatten().filter_map(|p| p["label"].as_str().map(|s| s.to_string())).collect();
+            if used.contains(&label) {
+                let mut k = 2;
+                while used.contains(&format!("{label} {k}")) {
+                    k += 1;
+                }
+                label = format!("{label} {k}");
+            }
+            pr["label"] = json!(label);
+            let ids = pr.get("part").and_then(|v| v.as_str()).map(|s| vec![s.to_string()]).unwrap_or_default();
+            doc["probes"].as_array_mut().unwrap().push(pr);
+            Ok(out(format!("Probe {label}"), ids))
+        }
+        "doc" => {
+            let key = op.get("key").and_then(|v| v.as_str()).ok_or_else(|| e("Op doc needs \"key\" (name, description, category, sim.<key>)."))?.to_string();
+            let value = op.get("value").cloned().unwrap_or(Value::Null);
+            if let Some(k) = key.strip_prefix("sim.") {
+                if !doc.get("sim").map(|v| v.is_object()).unwrap_or(false) {
+                    doc["sim"] = json!({});
+                }
+                doc["sim"][k] = value.clone();
+            } else {
+                doc[&key] = value.clone();
+            }
+            Ok(out(format!("Set {key} = {value}"), vec![]))
+        }
+        other => Err(format!("Unknown op \"{other}\". Use add, wire, move, rotate, mirror, set, del, label, probe or doc.")),
+    }
+}
+
+fn two_pin(ty: &str) -> bool {
+    matches!(ty, "res" | "cap" | "ind" | "switch" | "fuse" | "vdc" | "vsin" | "vpulse" | "vpwl" | "idc" | "isin" | "battery" | "diode" | "led")
+}
+
+fn check_ids(doc: &Value, ids: &HashSet<String>) -> Result<(), String> {
+    let mut known: HashSet<String> = HashSet::new();
+    for p in doc["parts"].as_array().into_iter().flatten() {
+        if let Some(s) = p["id"].as_str() {
+            known.insert(s.to_string());
+        }
+    }
+    for w in wires_of(doc) {
+        known.insert(wire_id(w));
+    }
+    for l in doc["labels"].as_array().into_iter().flatten() {
+        if let (Some(n), Some(a)) = (l["name"].as_str(), l.get("at").and_then(pt)) {
+            known.insert(label_id(n, a));
+        }
+    }
+    for p in doc["probes"].as_array().into_iter().flatten() {
+        known.insert(format!("p:{}", p["label"].as_str().unwrap_or("")));
+    }
+    let missing: Vec<&String> = ids.iter().filter(|i| !known.contains(*i)).collect();
+    if !missing.is_empty() {
+        let mut m: Vec<String> = missing.into_iter().cloned().collect();
+        m.sort();
+        return Err(format!(
+            "Unknown element id(s): {}. Use part ids, w:x1,y1,x2,y2 for wires, l:name@x,y for labels, p:label for probes (get_circuit lists them).",
+            m.join(", ")
+        ));
+    }
+    Ok(())
+}
+
+fn describe(ids: &HashSet<String>) -> String {
+    let mut v: Vec<&String> = ids.iter().collect();
+    v.sort();
+    let names: Vec<String> = v.iter().map(|s| s.to_string()).collect();
+    if names.len() > 5 {
+        format!("{} and {} more", names[..4].join(", "), names.len() - 4)
+    } else {
+        names.join(", ")
+    }
+}
+
+/// Apply a batch atomically: on any error the document is unchanged and the error names the op index.
+pub fn apply_ops(doc: &mut Value, ops: &[Value]) -> Result<Vec<OpOutcome>, String> {
+    let mut work = doc.clone();
+    normalize(&mut work)?;
+    let mut outs = vec![];
+    for (i, op) in ops.iter().enumerate() {
+        match apply_op(&mut work, op) {
+            Ok(o) => outs.push(o),
+            Err(m) => return Err(format!("ops[{i}] ({}) rejected, nothing was changed: {m}", op.get("op").and_then(|v| v.as_str()).unwrap_or("?"))),
+        }
+    }
+    *doc = work;
+    Ok(outs)
+}
+
+/// A compact listing of the document for agents: parts with pins, wires and labels with ids.
+pub fn summary(doc: &Value) -> Value {
+    let parts: Vec<Value> = doc["parts"].as_array().into_iter().flatten().cloned().collect();
+    let wires: Vec<Value> = wires_of(doc).into_iter().map(|w| json!({"id": wire_id(w), "a": [w[0], w[1]], "b": [w[2], w[3]]})).collect();
+    let labels: Vec<Value> = doc["labels"].as_array().into_iter().flatten().filter_map(|l| {
+        let n = l["name"].as_str()?;
+        let a = l.get("at").and_then(pt)?;
+        Some(json!({"id": label_id(n, a), "name": n, "at": a}))
+    }).collect();
+    let mut by_type: BTreeMap<String, usize> = BTreeMap::new();
+    for p in &parts {
+        *by_type.entry(p["type"].as_str().unwrap_or("?").to_string()).or_default() += 1;
+    }
+    json!({ "name": doc["name"], "counts": { "parts": parts.len(), "wires": wires.len(), "labels": labels.len(), "byType": by_type }, "parts": parts, "wires": wires, "labels": labels, "probes": doc["probes"], "sim": doc["sim"] })
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn add_wire_move_delete() {
+        let mut d = empty_doc("t");
+        apply_ops(&mut d, &[
+            json!({"op": "add", "part": {"type": "res", "at": [0, 0]}}),
+            json!({"op": "add", "part": {"type": "res", "at": [4, 0]}}),
+            json!({"op": "wire", "a": [0, 4], "b": [4, 4]}),
+        ]).unwrap();
+        assert_eq!(d["parts"][1]["id"], "R2");
+        apply_ops(&mut d, &[json!({"op": "move", "ids": ["R2"], "dx": 2, "dy": 0})]).unwrap();
+        // the wire followed R2's lower pin to (6, 4)
+        assert!(wires_of(&d).iter().any(|w| (w[2], w[3]) == (6, 4) || (w[0], w[1]) == (6, 4)), "{:?}", wires_of(&d));
+        let err = apply_ops(&mut d, &[json!({"op": "del", "ids": ["R9"]})]).unwrap_err();
+        assert!(err.contains("R9"), "{err}");
+        apply_ops(&mut d, &[json!({"op": "set", "id": "R1", "key": "r", "value": 2200})]).unwrap();
+        assert_eq!(d["parts"][0]["p"]["r"], 2200);
+    }
+
+    #[test]
+    fn t_junction_split() {
+        let mut d = empty_doc("t");
+        apply_ops(&mut d, &[json!({"op": "wire", "a": [0, 0], "b": [10, 0]}), json!({"op": "wire", "a": [5, 0], "b": [5, 5]})]).unwrap();
+        assert_eq!(wires_of(&d).len(), 3);
+    }
+}

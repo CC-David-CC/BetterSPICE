@@ -34,7 +34,8 @@ pub fn find_examples_dir() -> Option<PathBuf> {
         let mut cur: Option<&Path> = Some(s.as_path());
         while let Some(dir) = cur {
             let cand = dir.join("examples");
-            if cand.is_dir() {
+            // target/debug/examples (cargo) is not ours: require at least one .bsc below it.
+            if cand.is_dir() && has_bsc(&cand) {
                 return Some(cand);
             }
             cur = dir.parent();
@@ -93,4 +94,10 @@ fn collect(dir: &Path, out: &mut Vec<PathBuf>) {
             out.push(p);
         }
     }
+}
+
+fn has_bsc(dir: &Path) -> bool {
+    let mut v = vec![];
+    collect(dir, &mut v);
+    !v.is_empty()
 }

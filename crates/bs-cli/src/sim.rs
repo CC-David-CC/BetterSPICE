@@ -237,3 +237,22 @@ mod tests {
         assert_eq!(parse_si("abc"), None);
     }
 }
+
+/// ngspice netlist of a `.bsc` circuit (`bspice export-spice`). Uses `bs_engine::export::to_spice`
+/// (cargo feature `spice-export`, on once AG1 lands the exporter).
+pub fn export_spice(json: &str) -> Result<String, Vec<DiagJson>> {
+    #[cfg(feature = "spice-export")]
+    {
+        let c = bs_engine::load(json).map_err(imp::conv)?;
+        Ok(bs_engine::export::to_spice(&c))
+    }
+    #[cfg(not(feature = "spice-export"))]
+    {
+        let _ = json;
+        Err(vec![DiagJson::error(
+            "E_ENGINE_MISSING",
+            "export-spice needs bs_engine::export::to_spice, which this build does not include (cargo feature `spice-export` of bs-cli is off).",
+            "Rebuild with `cargo build -p bs-cli --features spice-export` once the engine's SPICE exporter is merged.",
+        )])
+    }
+}
