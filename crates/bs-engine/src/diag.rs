@@ -110,8 +110,12 @@ pub fn eng(v: f64, unit: &str) -> String {
         return format!("{v} {unit}");
     }
     let a = v.abs();
-    if a < 1e-15 {
+    if a == 0.0 {
         return format!("0 {unit}");
+    }
+    if a < 1e-15 {
+        // below femto: plain exponent (time steps of 1e-19 s must not read as "0 s")
+        return format!("{v:.2e} {unit}");
     }
     const P: [(f64, &str); 10] = [
         (1e12, "T"),
