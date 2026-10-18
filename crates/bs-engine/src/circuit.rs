@@ -282,6 +282,9 @@ pub struct Circuit {
     /// Problems found while flattening sheets (missing child documents).
     #[serde(default)]
     pub load_diags: Vec<Diag>,
+    /// True once `checks::check` ran on this circuit (its warnings are in `diags`).
+    #[serde(default)]
+    pub checked: bool,
 }
 
 pub fn point_key(p: [i32; 2]) -> String {
@@ -596,5 +599,5 @@ pub fn netlist(file: BscFile) -> Circuit {
     for (i, &p) in pts.iter().enumerate() {
         net_of_point.insert(point_key(p), net_of_pt[i]);
     }
-    Circuit { file, parts, nets, net_of_point, diags: Vec::new(), has_ground, load_diags: flat_diags }
+    Circuit { file, parts, nets, net_of_point, diags: Vec::new(), has_ground, load_diags: flat_diags, checked: false }
 }
