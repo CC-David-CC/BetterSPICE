@@ -325,6 +325,14 @@ async function handle(req: AgentRequest): Promise<{ result?: Json; error?: Json 
   const m = methods[req.method];
   // list_examples, list_parts, create_part and unknown methods: the hub answers natively.
   if (!m) return { error: { code: E_METHOD, message: `The window does not implement ${req.method}.` } };
+  // The user pressed Take over: refuse AI requests until the block expires (read-only queries still answer).
+  const blocked = (U as any).isAIBlocked?.() as boolean | undefined;
+  const readOnly = /^(get_|list_|screenshot)/.test(req.method);
+  if (blocked && !readOnly) {
+    const until = Number((U as any).aiBlockedUntil?.peek?.() || 0);
+    const secs = Math.max(1, Math.ceil((until - Date.now()) / 1000));
+    return { error: { code: -32001, message: `user took over: ${req.method} refused, retry in ${secs} s or ask the user.` } };
+  }
   try {
     return { result: (await m(req.params || {}, req.author || 'ai:agent')) ?? null };
   } catch (e: any) {

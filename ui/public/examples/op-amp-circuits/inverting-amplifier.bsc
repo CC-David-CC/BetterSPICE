@@ -1,0 +1,28 @@
+{
+  "bsc": 1,
+  "name": "Inverting amplifier, gain −10",
+  "category": "Op-amp circuits",
+  "description": "Gain = −RF/RIN = −10: a 0.5 V sine comes out as a 5 V sine, upside down. The inverting input sits at 0 V (virtual ground); probe it to see.",
+  "sim": {"dt":0.000001,"speed":0.002,"vRange":6,"simulate":{"stop":0.005,"maxStep":0.000001}},
+  "parts": [
+    {"id":"V1","type":"vsin","pins":[[2,7],[2,11]],"p":{"amp":0.5,"freq":1000}},
+    {"id":"RIN","type":"res","pins":[[5,6],[9,6]],"p":{"r":1000}},
+    {"id":"U1","type":"opamp","variant":"3pin","pins":[[14,8],[14,6],[20,7]],"p":{"gain":200000,"gbw":3000000,"slew":13000000,"rail":1.5,"rout":50}},
+    {"id":"RF","type":"res","pins":[[14,3],[18,3]],"p":{"r":10000}},
+    {"id":"RL","type":"res","pins":[[24,8],[24,12]],"p":{"r":10000}},
+    {"id":"GND1","type":"gnd","pins":[[8,12]]}
+  ],
+  "wires": [
+    [2,6,2,7], [2,11,2,12], [2,6,5,6], [9,6,12,6], [12,6,14,6], [12,3,12,6],
+    [12,3,14,3], [18,3,20,3], [20,3,20,7], [20,7,24,7], [24,7,24,8], [14,8,14,12],
+    [2,12,8,12], [8,12,14,12], [14,12,24,12]
+  ],
+  "labels": [
+    {"name":"VOUT","at":[24,7]}
+  ],
+  "probes": [
+    {"label":"V in","kind":"v","at":[2,6]},
+    {"label":"V out","kind":"v","at":[24,7]},
+    {"label":"V in−","kind":"v","at":[14,6]}
+  ]
+}

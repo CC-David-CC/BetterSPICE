@@ -1,0 +1,24 @@
+{
+  "bsc": 1,
+  "name": "Two sources, superposition",
+  "category": "Basics",
+  "description": "A 10 V source and a 1 mA current source both feed the middle node. V mid is the sum of each source acting alone: 5 V from V1 plus 2.5 V from I1 = 7.5 V.",
+  "sim": {"dt":0.00001,"speed":0.001,"vRange":10},
+  "parts": [
+    {"id":"V1","type":"vdc","pins":[[4,5],[4,9]],"p":{"v":10}},
+    {"id":"R1","type":"res","pins":[[7,2],[11,2]],"p":{"r":5000}},
+    {"id":"R2","type":"res","pins":[[12,5],[12,9]],"p":{"r":5000}},
+    {"id":"R3","type":"res","pins":[[15,2],[19,2]],"p":{"r":1000}},
+    {"id":"I1","type":"idc","pins":[[20,5],[20,9]],"p":{"i":0.001}},
+    {"id":"GND1","type":"gnd","pins":[[16,12]]}
+  ],
+  "wires": [
+    [4,12,12,12], [12,12,16,12], [16,12,20,12], [4,2,4,5], [4,9,4,12], [4,2,6,2],
+    [6,2,7,2], [11,2,12,2], [12,2,12,5], [12,9,12,12], [12,2,14,2], [14,2,15,2],
+    [19,2,20,2], [20,2,20,5], [20,9,20,12]
+  ],
+  "probes": [
+    {"label":"V mid","kind":"v","at":[12,2]},
+    {"label":"I R2","kind":"i","part":"R2"}
+  ]
+}

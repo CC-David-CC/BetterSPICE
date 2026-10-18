@@ -53,7 +53,8 @@ export type Measure = (text: string, weight: number, size: number) => number;
 function kindName(k?: string) { return REG_KINDS.find(r => r.id === k)?.name.replace(' module', '') || (k || 'REG').toUpperCase(); }
 export function valueText(part: BscPart): string {
   const p = part.p || {};
-  if (typeof p.model === 'string' && p.model) return p.model;
+  const model = p.model ?? (part as any).model;
+  if (typeof model === 'string' && model) return model;
   switch (part.type) {
     case 'res': return engv(p.r ?? 1000, 'Ω');
     case 'cap': return engv(p.c ?? 1e-6, 'F');

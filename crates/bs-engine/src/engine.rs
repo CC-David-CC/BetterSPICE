@@ -1,0 +1,1112 @@
+//! MNA core: unknowns, Newton-Raphson, DC operating point (gmin and source
+//! stepping) and the adaptive transient (trapezoidal with backward-Euler
+//! restarts, LTE control, breakpoints, event location, step halving).
+
+use crate::checks::join_and;
+use crate::circuit::Circuit;
+use crate::device::{Device, DigitalValue};
+use crate::diag::{codes, eng, Diag};
+use crate::matrix::{Lu, Pattern, Singular};
+
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum Mode {
+    Dc,
+    Tran,
+}
+
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum StKind {
+    /// Charge (C), its derivative is a current.
+    Charge,
+    /// Flux (Wb), its derivative is a voltage.
+    Flux,
+}
+
+/// Integration states: q[0] = present iterate, q[1] = t_n, q[2] = t_{n-1},
+/// q[3] = t_{n-2}; c[0] = dq/dt now, c[1] = dq/dt at t_n.
+#[derive(Clone, Debug, Default)]
+pub struct States {
+    pub q: [Vec<f64>; 4],
+    pub c: [Vec<f64>; 2],
+    pub kind: Vec<StKind>,
+    pub owner: Vec<usize>,
+}
+
+impl States {
+    #[inline]
+    pub fn cq(&self, i: usize) -> f64 {
+        self.c[0][i]
+    }
+    #[inline]
+    pub fn q(&self, i: usize) -> f64 {
+        self.q[0][i]
+    }
+    /// Charge at the last accepted time point.
+    #[inline]
+    pub fn q_prev(&self, i: usize) -> f64 {
+        self.q[1][i]
+    }
+    fn alloc(&mut self, k: StKind, owner: usize) -> usize {
+        for v in self.q.iter_mut() {
+            v.push(0.0);
+        }
+        for v in self.c.iter_mut() {
+            v.push(0.0);
+        }
+        self.kind.push(k);
+        self.owner.push(owner);
+        self.kind.len() - 1
+    }
+    /// Make the present values the whole history (after OP or edit).
+    pub fn freeze(&mut self) {
+        let q0 = self.q[0].clone();
+        for k in 1..4 {
+            self.q[k].copy_from_slice(&q0);
+        }
+        for v in self.c.iter_mut() {
+            for x in v.iter_mut() {
+                *x = 0.0;
+            }
+        }
+    }
+    fn rotate(&mut self) {
+        self.q.rotate_right(1);
+        let (a, b) = self.q.split_at_mut(1);
+        a[0].copy_from_slice(&b[0]);
+        self.c.swap(0, 1);
+        let (a, b) = self.c.split_at_mut(1);
+        a[0].copy_from_slice(&b[0]);
+    }
+}
+
+#[derive(Clone, Debug)]
+pub struct UnkInfo {
+    pub name: String,
+    pub is_current: bool,
+    /// Owning part for internal unknowns.
+    pub part: Option<usize>,
+}
+
+/// Given to `Device::setup`.
+pub struct Setup<'a> {
+    pat: &'a mut Pattern,
+    unk: &'a mut Vec<UnkInfo>,
+    st: &'a mut States,
+    part: usize,
+    id: &'a str,
+}
+
+impl Setup<'_> {
+    pub fn entry(&mut self, r: usize, c: usize) -> usize {
+        self.pat.entry(r, c)
+    }
+    /// New internal node unknown.
+    pub fn internal(&mut self, what: &str) -> usize {
+        self.unk.push(UnkInfo { name: format!("{} internal node {}", self.id, what), is_current: false, part: Some(self.part) });
+        self.unk.len() - 1
+    }
+    /// New branch-current unknown.
+    pub fn branch(&mut self, what: &str) -> usize {
+        let name = if what.is_empty() { format!("the current of {}", self.id) } else { format!("the {} current of {}", what, self.id) };
+        self.unk.push(UnkInfo { name, is_current: true, part: Some(self.part) });
+        self.unk.len() - 1
+    }
+    pub fn state_charge(&mut self) -> usize {
+        self.st.alloc(StKind::Charge, self.part)
+    }
+    pub fn state_flux(&mut self) -> usize {
+        self.st.alloc(StKind::Flux, self.part)
+    }
+    pub fn part_index(&self) -> usize {
+        self.part
+    }
+}
+
+/// Given to `Device::load`.
+pub struct LoadCtx<'a> {
+    /// Present guess, indexed by unknown (0 = ground = 0 V).
+    pub x: &'a [f64],
+    pub m: &'a mut [f64],
+    pub rhs: &'a mut [f64],
+    pub st: &'a mut States,
+    pub mode: Mode,
+    /// Time of the point being solved.
+    pub t: f64,
+    /// Step (0 in DC).
+    pub h: f64,
+    /// Integration coefficient (2/h trap, 1/h BE, 0 DC).
+    pub ag0: f64,
+    pub trap: bool,
+    /// Source stepping factor 0..1 (independent sources multiply by it).
+    pub srcfact: f64,
+    pub gmin: f64,
+    /// Set by devices that limited a junction this iteration.
+    pub noncon: bool,
+    /// First iteration of a cold DC solve: junctions start near conduction.
+    pub init: bool,
+    /// Live/tran max step (for models that adapt detail, e.g. ripple).
+    pub max_step: f64,
+}
+
+impl LoadCtx<'_> {
+    /// Record charge/flux `q` of state `i`; returns (dq/dt, ag0).
+    #[inline]
+    pub fn integrate(&mut self, i: usize, q: f64) -> (f64, f64) {
+        self.st.q[0][i] = q;
+        if self.mode == Mode::Dc {
+            self.st.c[0][i] = 0.0;
+            return (0.0, 0.0);
+        }
+        let mut cq = self.ag0 * (q - self.st.q[1][i]);
+        if self.trap {
+            cq -= self.st.c[1][i];
+        }
+        self.st.c[0][i] = cq;
+        (cq, self.ag0)
+    }
+    #[inline]
+    pub fn v(&self, n: usize) -> f64 {
+        self.x[n]
+    }
+    #[inline]
+    pub fn dc(&self) -> bool {
+        self.mode == Mode::Dc
+    }
+}
+
+/// Given to `Device::event` / `Device::accept`.
+pub struct AcceptCtx<'a> {
+    pub x: &'a [f64],
+    /// Solution at the previous accepted point.
+    pub x_prev: &'a [f64],
+    pub st: &'a States,
+    pub t: f64,
+    pub t_prev: f64,
+    pub dc: bool,
+}
+
+#[derive(Clone, Debug)]
+pub struct Opts {
+    pub reltol: f64,
+    pub vntol: f64,
+    pub abstol: f64,
+    pub chgtol: f64,
+    pub trtol: f64,
+    pub gmin: f64,
+    pub itl_dc: u32,
+    pub itl_tran: u32,
+    pub hmin: f64,
+}
+
+impl Default for Opts {
+    fn default() -> Opts {
+        Opts {
+            reltol: 1e-3,
+            vntol: 1e-6,
+            abstol: 1e-12,
+            chgtol: 1e-14,
+            trtol: 7.0,
+            gmin: 1e-12,
+            itl_dc: 100,
+            itl_tran: 20,
+            hmin: 1e-15,
+        }
+    }
+}
+
+/// Event location tolerance (s): steps that see an event are cut to this.
+pub const EVENT_TOL: f64 = 1e-9;
+
+pub struct PartRef {
+    pub id: String,
+    pub kind: String,
+    pub nets: Vec<usize>,
+    pub pins: Vec<[i32; 2]>,
+}
+
+pub enum NewtonFail {
+    Singular(Singular),
+    NoConv,
+}
+
+pub struct Engine {
+    pub parts: Vec<PartRef>,
+    pub net_names: Vec<String>,
+    pub devs: Vec<Box<dyn Device>>,
+    pub nnodes: usize,
+    pub unk: Vec<UnkInfo>,
+    pat: Pattern,
+    lu: Lu<f64>,
+    vals: Vec<f64>,
+    rhs: Vec<f64>,
+    /// Accepted solution.
+    pub x: Vec<f64>,
+    pub x_prev: Vec<f64>,
+    xg: Vec<f64>,
+    xold: Vec<f64>,
+    pub st: States,
+    gmin_h: Vec<usize>,
+    /// Nets without any DC path to ground: always shunted with gmin.
+    weak_h: Vec<usize>,
+    pub opts: Opts,
+    pub t: f64,
+    /// Next step to try.
+    pub h: f64,
+    /// Last accepted step.
+    pub h_last: f64,
+    /// User max step.
+    pub max_step: f64,
+    dev_max_step: f64,
+    order1: bool,
+    /// Accepted points since the last integration restart.
+    npts: usize,
+    times: [f64; 4],
+    bp_devs: Vec<usize>,
+    pub iters: u32,
+    pub total_iters: u64,
+    pub steps: u64,
+    pub rejected: u64,
+    pub last_fail_devs: Vec<usize>,
+    pub diags: Vec<Diag>,
+    /// Console lines: (time, part id, text).
+    pub logs: Vec<(f64, String, String)>,
+    pub digital_names: Vec<(usize, String, u8)>,
+    pub digital_log: Vec<(f64, usize, u64)>,
+    dig_last: Vec<u64>,
+    dig_buf: Vec<DigitalValue>,
+    has_digital: Vec<usize>,
+    all_linear: bool,
+    pub lte_dev: Option<usize>,
+    /// Use backward Euler only (no trapezoidal).
+    pub force_be: bool,
+    /// Extra breakpoint (tran stop time).
+    pub stop_bp: f64,
+}
+
+impl Engine {
+    pub fn new(c: &Circuit) -> Result<Engine, Vec<Diag>> {
+        let mut devs: Vec<Box<dyn Device>> = Vec::with_capacity(c.parts.len());
+        let mut diags = Vec::new();
+        for p in &c.parts {
+            match crate::devices::build(p) {
+                Ok(d) => devs.push(d),
+                Err(d) => diags.push(d),
+            }
+        }
+        if !diags.is_empty() {
+            return Err(diags);
+        }
+        let nnodes = c.nets.len();
+        let mut unk: Vec<UnkInfo> = c
+            .nets
+            .iter()
+            .map(|n| UnkInfo { name: format!("net {}", n.name), is_current: false, part: None })
+            .collect();
+        let mut pat = Pattern::new();
+        let mut st = States::default();
+        for (i, d) in devs.iter_mut().enumerate() {
+            let mut s = Setup { pat: &mut pat, unk: &mut unk, st: &mut st, part: i, id: &c.parts[i].id };
+            d.setup(&mut s);
+        }
+        let mut gmin_h = Vec::new();
+        for k in 1..nnodes {
+            gmin_h.push(pat.entry(k, k));
+        }
+        let weak_h: Vec<usize> = weak_nets(c).into_iter().map(|k| pat.entry(k, k)).collect();
+        // every unknown needs a diagonal entry for the pattern (pivoting may still pick off-diagonals)
+        let n = unk.len() - 1;
+        let lu = Lu::new(n, &pat);
+        let vals = vec![0.0; pat.len()];
+        let bp_devs = (0..devs.len()).filter(|&i| devs[i].has_breakpoints()).collect();
+        let dev_max_step = devs.iter().map(|d| d.max_step()).fold(f64::INFINITY, f64::min);
+        let mut has_digital = Vec::new();
+        let mut digital_names = Vec::new();
+        let mut buf = Vec::new();
+        for (i, d) in devs.iter().enumerate() {
+            buf.clear();
+            d.digital(&mut buf);
+            if !buf.is_empty() {
+                has_digital.push(i);
+                for v in &buf {
+                    digital_names.push((i, format!("{}.{}", c.parts[i].id, v.name), v.width));
+                }
+            }
+        }
+        let nu = unk.len();
+        let all_linear = c.parts.iter().all(|p| crate::devices::is_linear(&p.kind));
+        Ok(Engine {
+            parts: c
+                .parts
+                .iter()
+                .map(|p| PartRef { id: p.id.clone(), kind: p.kind.clone(), nets: p.nets.clone(), pins: p.pins.clone() })
+                .collect(),
+            net_names: c.nets.iter().map(|n| n.name.clone()).collect(),
+            devs,
+            nnodes,
+            unk,
+            pat,
+            lu,
+            vals,
+            rhs: vec![0.0; nu],
+            x: vec![0.0; nu],
+            x_prev: vec![0.0; nu],
+            xg: vec![0.0; nu],
+            xold: vec![0.0; nu],
+            st,
+            gmin_h,
+            weak_h,
+            opts: Opts::default(),
+            t: 0.0,
+            h: 0.0,
+            h_last: 0.0,
+            max_step: f64::INFINITY,
+            dev_max_step,
+            order1: true,
+            npts: 0,
+            times: [0.0; 4],
+            bp_devs,
+            iters: 0,
+            total_iters: 0,
+            steps: 0,
+            rejected: 0,
+            last_fail_devs: Vec::new(),
+            diags: Vec::new(),
+            logs: Vec::new(),
+            digital_names,
+            digital_log: Vec::new(),
+            dig_last: Vec::new(),
+            dig_buf: Vec::new(),
+            has_digital,
+            all_linear,
+            lte_dev: None,
+            force_be: false,
+            stop_bp: f64::INFINITY,
+        })
+    }
+
+    pub fn n_unknowns(&self) -> usize {
+        self.unk.len() - 1
+    }
+
+    /// One Newton solve at the present settings. Starts from `self.xg`.
+    #[allow(clippy::too_many_arguments)]
+    fn newton(&mut self, mode: Mode, t: f64, h: f64, trap: bool, srcfact: f64, diag: f64, maxit: u32, init: bool) -> Result<u32, NewtonFail> {
+        let ag0 = match mode {
+            Mode::Dc => 0.0,
+            Mode::Tran => {
+                if trap {
+                    2.0 / h
+                } else {
+                    1.0 / h
+                }
+            }
+        };
+        let nu = self.unk.len();
+        for it in 0..maxit {
+            self.vals.iter_mut().for_each(|v| *v = 0.0);
+            self.rhs.iter_mut().for_each(|v| *v = 0.0);
+            let mut cx = LoadCtx {
+                x: &self.xg,
+                m: &mut self.vals,
+                rhs: &mut self.rhs,
+                st: &mut self.st,
+                mode,
+                t,
+                h,
+                ag0,
+                trap,
+                srcfact,
+                gmin: self.opts.gmin,
+                noncon: false,
+                init: init && it == 0,
+                max_step: self.max_step,
+            };
+            for d in self.devs.iter_mut() {
+                d.load(&mut cx);
+            }
+            let noncon = cx.noncon;
+            if diag != 0.0 {
+                for &hh in &self.gmin_h {
+                    self.vals[hh] += diag;
+                }
+            }
+            for &hh in &self.weak_h {
+                self.vals[hh] += self.opts.gmin;
+            }
+            self.vals[0] = 0.0;
+            self.rhs[0] = 0.0;
+            if let Err(s) = self.lu.factor(&self.vals) {
+                return Err(NewtonFail::Singular(s));
+            }
+            self.lu.solve(&mut self.rhs);
+            self.iters = it + 1;
+            self.total_iters += 1;
+            // rhs now holds the new solution
+            let mut conv = !noncon && (it > 0 || self.all_linear);
+            let mut finite = true;
+            for k in 1..nu {
+                let xn = self.rhs[k];
+                if !xn.is_finite() {
+                    finite = false;
+                    conv = false;
+                    break;
+                }
+                if conv {
+                    let xo = self.xg[k];
+                    let tol = self.opts.reltol * xn.abs().max(xo.abs())
+                        + if self.unk[k].is_current { self.opts.abstol } else { self.opts.vntol };
+                    if (xn - xo).abs() > tol {
+                        conv = false;
+                    }
+                }
+            }
+            std::mem::swap(&mut self.xold, &mut self.xg);
+            self.xg.copy_from_slice(&self.rhs);
+            self.xg[0] = 0.0;
+            if !finite {
+                // restart from the old guess, cannot recover in this solve
+                self.xg.copy_from_slice(&self.xold);
+                return Err(NewtonFail::NoConv);
+            }
+            if conv && self.devs.iter().all(|d| d.converged(&self.xg)) {
+                return Ok(it + 1);
+            }
+        }
+        Err(NewtonFail::NoConv)
+    }
+
+    /// Devices sorted by their largest update in the last Newton iteration.
+    fn worst_devices(&self) -> Vec<usize> {
+        let mut score: Vec<(f64, usize)> = Vec::new();
+        for (i, p) in self.parts.iter().enumerate() {
+            if p.kind == "gnd" {
+                continue;
+            }
+            let mut m = 0.0f64;
+            for &n in &p.nets {
+                if n != 0 {
+                    m = m.max((self.xg[n] - self.xold[n]).abs());
+                }
+            }
+            for (k, u) in self.unk.iter().enumerate() {
+                if u.part == Some(i) && !u.is_current {
+                    m = m.max((self.xg[k] - self.xold[k]).abs());
+                }
+            }
+            if m.is_nan() {
+                m = f64::INFINITY;
+            }
+            score.push((m, i));
+        }
+        // nonlinear devices cause Newton trouble; linear ones only follow
+        if score.iter().any(|s| s.0 > 0.0 && !crate::devices::is_linear(&self.parts[s.1].kind)) {
+            score.retain(|s| !crate::devices::is_linear(&self.parts[s.1].kind));
+        }
+        score.sort_by(|a, b| b.0.partial_cmp(&a.0).unwrap_or(std::cmp::Ordering::Equal));
+        score.into_iter().take(3).filter(|s| s.0 > 0.0).map(|s| s.1).collect()
+    }
+
+    fn describe_dev(&self, i: usize, x: &[f64]) -> String {
+        let p = &self.parts[i];
+        let mut s = Vec::new();
+        for (k, &n) in p.nets.iter().enumerate() {
+            let pin = crate::params::pin_name(&p.kind, None, k);
+            s.push(format!("{} {} on {}", pin, eng(x[n], "V"), self.net_names[n]));
+        }
+        format!("{} ({})", p.id, s.join(", "))
+    }
+
+    fn singular_diag(&self, s: Singular, t: Option<f64>) -> Diag {
+        let u = &self.unk[s.col.min(self.unk.len() - 1)];
+        let mut d = if s.col < self.nnodes {
+            let net = s.col;
+            let pins: Vec<String> = self
+                .parts
+                .iter()
+                .flat_map(|p| p.nets.iter().enumerate().filter(move |(_, &n)| n == net).map(move |(k, _)| format!("{} pin {}", p.id, crate::params::pin_name(&p.kind, None, k))))
+                .take(4)
+                .collect();
+            Diag::error(
+                codes::E_SINGULAR,
+                format!("The circuit equations are singular at net {} ({}): its voltage is not determined.", self.net_names[net], pins.join(", ")),
+                format!("Connect net {} to ground through a resistor or a source.", self.net_names[net]),
+            )
+            .with_parts(self.parts.iter().filter(|p| p.nets.contains(&net)).map(|p| p.id.clone()))
+        } else {
+            let pid = u.part.map(|p| self.parts[p].id.clone()).unwrap_or_default();
+            Diag::error(
+                codes::E_SINGULAR,
+                format!("The circuit equations are singular at {}: it is not determined.", u.name),
+                if u.is_current {
+                    format!("Check that {} is not in a loop of sources or inductors, or across an open.", pid)
+                } else {
+                    format!("Check the connections of {}.", pid)
+                },
+            )
+            .with_parts([pid])
+        };
+        if let Some(t) = t {
+            d = d.at_time(t);
+        }
+        d
+    }
+
+    fn newton_diag(&self, t: Option<f64>, h: Option<f64>) -> Diag {
+        let worst = self.worst_devices();
+        let names: Vec<String> = worst.iter().map(|&i| self.parts[i].id.clone()).collect();
+        let desc: Vec<String> = worst.iter().take(2).map(|&i| self.describe_dev(i, &self.xg)).collect();
+        let when = match (t, h) {
+            (Some(t), Some(h)) => format!(" at t = {} (step {})", eng(t, "s"), eng(h, "s")),
+            (Some(t), None) => format!(" at t = {}", eng(t, "s")),
+            _ => " for the DC operating point".to_string(),
+        };
+        let msg = if desc.is_empty() {
+            format!("Newton iteration did not converge{when}.")
+        } else {
+            format!("Newton iteration did not converge{when}; largest update in {}.", desc.join("; "))
+        };
+        let fix = if let Some(n) = names.first() {
+            format!("Check the values and connections of {n}, or add a series resistor to it.")
+        } else {
+            "Check the circuit for unrealistic values.".to_string()
+        };
+        let mut at = Vec::new();
+        for &i in &worst {
+            at.extend(self.parts[i].pins.first().copied());
+        }
+        let mut d = Diag::error(codes::E_NEWTON, msg, fix).with_parts(names).with_at(at);
+        d.time = t;
+        d
+    }
+
+    /// DC operating point. On success `x` holds the solution and states are frozen.
+    pub fn op(&mut self) -> Result<&'static str, Diag> {
+        self.op_from(false)
+    }
+
+    /// DC operating point; `warm` starts from the present `x`.
+    pub fn op_from(&mut self, warm: bool) -> Result<&'static str, Diag> {
+        let g0 = self.opts.gmin;
+        let itl = self.opts.itl_dc;
+        let start: Vec<f64> = if warm { self.x.clone() } else { vec![0.0; self.x.len()] };
+        let mut method = "";
+        // 1. plain Newton
+        self.xg.copy_from_slice(&start);
+        match self.newton(Mode::Dc, 0.0, 0.0, false, 1.0, 0.0, itl, !warm) {
+            Ok(_) => method = "newton",
+            Err(NewtonFail::Singular(s)) => return Err(self.singular_diag(s, None)),
+            Err(NewtonFail::NoConv) => {}
+        }
+        // 2. gmin stepping
+        if method.is_empty() {
+            self.xg.copy_from_slice(&start);
+            let mut gmin: f64 = 1e-2;
+            let mut ok = true;
+            let mut first = true;
+            let mut factor = 10.0;
+            let mut good = self.xg.clone();
+            let mut tries = 0;
+            loop {
+                tries += 1;
+                if tries > 200 {
+                    ok = false;
+                    break;
+                }
+                match self.newton(Mode::Dc, 0.0, 0.0, false, 1.0, gmin.max(g0), itl, first) {
+                    Ok(_) => {
+                        first = false;
+                        good.copy_from_slice(&self.xg);
+                        if gmin <= g0 {
+                            // final solve without the stepping conductance
+                            if self.newton(Mode::Dc, 0.0, 0.0, false, 1.0, 0.0, itl, false).is_err() {
+                                ok = false;
+                            }
+                            break;
+                        }
+                        gmin /= factor;
+                        factor = (factor * 1.5).min(10.0);
+                    }
+                    Err(NewtonFail::Singular(s)) => return Err(self.singular_diag(s, None)),
+                    Err(NewtonFail::NoConv) => {
+                        if first {
+                            gmin *= 10.0;
+                            if gmin > 1.0 {
+                                ok = false;
+                                break;
+                            }
+                            self.xg.copy_from_slice(&start);
+                            continue;
+                        }
+                        self.xg.copy_from_slice(&good);
+                        gmin *= factor;
+                        factor = factor.sqrt();
+                        if factor < 1.0001 {
+                            ok = false;
+                            break;
+                        }
+                        gmin /= factor;
+                    }
+                }
+            }
+            if ok {
+                method = "gmin";
+            }
+        }
+        // 3. source stepping
+        if method.is_empty() {
+            self.xg.iter_mut().for_each(|v| *v = 0.0);
+            let mut ok = false;
+            if self.newton(Mode::Dc, 0.0, 0.0, false, 0.0, 0.0, itl, true).is_ok() {
+                let mut f: f64 = 0.0;
+                let mut df: f64 = 0.1;
+                let mut good = self.xg.clone();
+                let mut tries = 0;
+                loop {
+                    tries += 1;
+                    if tries > 400 || df < 1e-5 {
+                        break;
+                    }
+                    let fn_ = (f + df).min(1.0);
+                    match self.newton(Mode::Dc, 0.0, 0.0, false, fn_, 0.0, itl, false) {
+                        Ok(_) => {
+                            f = fn_;
+                            good.copy_from_slice(&self.xg);
+                            if f >= 1.0 {
+                                ok = true;
+                                break;
+                            }
+                            df *= 1.5;
+                        }
+                        Err(NewtonFail::Singular(s)) => return Err(self.singular_diag(s, None)),
+                        Err(NewtonFail::NoConv) => {
+                            self.xg.copy_from_slice(&good);
+                            df *= 0.25;
+                        }
+                    }
+                }
+            }
+            if ok {
+                method = "source";
+            }
+        }
+        if method.is_empty() {
+            return Err(self.newton_diag(None, None));
+        }
+        self.x.copy_from_slice(&self.xg);
+        self.x_prev.copy_from_slice(&self.xg);
+        self.st.freeze();
+        self.t = 0.0;
+        self.order1 = true;
+        self.npts = 0;
+        self.times = [0.0; 4];
+        // discrete devices settle: accept, re-solve while any state changes
+        for _round in 0..20 {
+            let a = AcceptCtx { x: &self.x, x_prev: &self.x_prev, st: &self.st, t: 0.0, t_prev: 0.0, dc: true };
+            let mut changed = false;
+            for d in self.devs.iter_mut() {
+                changed |= d.accept(&a);
+            }
+            if !changed {
+                break;
+            }
+            self.xg.copy_from_slice(&self.x);
+            match self.newton(Mode::Dc, 0.0, 0.0, false, 1.0, 0.0, itl, false) {
+                Ok(_) => {}
+                Err(NewtonFail::Singular(s)) => return Err(self.singular_diag(s, None)),
+                Err(NewtonFail::NoConv) => return Err(self.newton_diag(None, None)),
+            }
+            self.x.copy_from_slice(&self.xg);
+            self.x_prev.copy_from_slice(&self.xg);
+            self.st.freeze();
+        }
+        self.collect_dev_diags();
+        self.record_digital();
+        Ok(method)
+    }
+
+    /// Initialize from a given guess without solving (Live::edit).
+    pub fn init_from(&mut self, x: &[f64]) {
+        self.x.copy_from_slice(x);
+        self.xg.copy_from_slice(x);
+        self.x_prev.copy_from_slice(x);
+        // one load in DC mode records charges for the given voltages
+        self.vals.iter_mut().for_each(|v| *v = 0.0);
+        self.rhs.iter_mut().for_each(|v| *v = 0.0);
+        let mut cx = LoadCtx {
+            x: &self.xg,
+            m: &mut self.vals,
+            rhs: &mut self.rhs,
+            st: &mut self.st,
+            mode: Mode::Dc,
+            t: self.t,
+            h: 0.0,
+            ag0: 0.0,
+            trap: false,
+            srcfact: 1.0,
+            gmin: self.opts.gmin,
+            noncon: false,
+            init: false,
+            max_step: self.max_step,
+        };
+        for d in self.devs.iter_mut() {
+            d.load(&mut cx);
+        }
+        self.st.freeze();
+        self.order1 = true;
+        self.npts = 0;
+        self.times = [self.t; 4];
+    }
+
+    fn collect_dev_diags(&mut self) {
+        for (i, d) in self.devs.iter_mut().enumerate() {
+            let v = d.take_diags();
+            if !v.is_empty() {
+                self.diags.extend(v);
+            }
+            for line in d.take_log() {
+                if self.logs.len() < 10_000 {
+                    self.logs.push((self.t, self.parts[i].id.clone(), line));
+                }
+            }
+        }
+    }
+
+    fn record_digital(&mut self) {
+        if self.has_digital.is_empty() {
+            return;
+        }
+        let mut k = 0;
+        let first = self.dig_last.is_empty();
+        for &i in &self.has_digital {
+            self.dig_buf.clear();
+            self.devs[i].digital(&mut self.dig_buf);
+            for v in &self.dig_buf {
+                if first {
+                    self.dig_last.push(v.value);
+                    self.digital_log.push((self.t, k, v.value));
+                } else if k < self.dig_last.len() && self.dig_last[k] != v.value {
+                    self.dig_last[k] = v.value;
+                    self.digital_log.push((self.t, k, v.value));
+                }
+                k += 1;
+            }
+        }
+    }
+
+    fn next_breakpoint(&self) -> f64 {
+        let t = self.t;
+        let mut b = if self.stop_bp > t + 1e-15 + t.abs() * 1e-13 { self.stop_bp } else { f64::INFINITY };
+        for &i in &self.bp_devs {
+            let x = self.devs[i].next_breakpoint(t + 1e-15 + t.abs() * 1e-13);
+            if x < b {
+                b = x;
+            }
+        }
+        b
+    }
+
+    fn effective_max(&self) -> f64 {
+        self.max_step.min(self.dev_max_step)
+    }
+
+    /// Prepare the first transient step after `op`/`init_from`.
+    pub fn start_tran(&mut self, max_step: f64) {
+        self.max_step = if max_step > 0.0 { max_step } else { f64::INFINITY };
+        let ms = self.effective_max();
+        let bp = self.next_breakpoint() - self.t;
+        let mut h = if ms.is_finite() { ms * 0.1 } else { 1e-6 };
+        if bp.is_finite() {
+            h = h.min(0.1 * bp);
+        }
+        self.h = h.max(1e-12);
+        self.order1 = true;
+        self.npts = 0;
+    }
+
+    /// Change the max step (live dt edit).
+    pub fn set_max_step(&mut self, max_step: f64) {
+        self.max_step = if max_step > 0.0 { max_step } else { f64::INFINITY };
+        self.h = self.h.min(self.effective_max());
+    }
+
+    /// LTE-based step proposal for the step just solved (h).
+    fn lte_step(&mut self, h: f64) -> f64 {
+        let ns = self.st.kind.len();
+        if ns == 0 || self.npts < 2 {
+            self.lte_dev = None;
+            return f64::INFINITY;
+        }
+        let o = &self.opts;
+        let tn = self.t + h;
+        let ts = [tn, self.times[0], self.times[1], self.times[2]];
+        let mut best = f64::INFINITY;
+        let mut who = None;
+        let use_trap = !self.order1 && !self.force_be && self.npts >= 3;
+        for i in 0..ns {
+            let q = [self.st.q[0][i], self.st.q[1][i], self.st.q[2][i], self.st.q[3][i]];
+            let c0 = self.st.c[0][i];
+            let c1 = self.st.c[1][i];
+            let atol = match self.st.kind[i] {
+                StKind::Charge => o.abstol,
+                StKind::Flux => o.vntol,
+            };
+            let tol = (atol + o.reltol * c0.abs().max(c1.abs())).max(o.reltol * q[0].abs().max(q[1].abs()).max(o.chgtol) / h);
+            // divided differences
+            let d1 = [(q[0] - q[1]) / (ts[0] - ts[1]), (q[1] - q[2]) / (ts[1] - ts[2]), (q[2] - q[3]) / (ts[2] - ts[3])];
+            let d2a = (d1[0] - d1[1]) / (ts[0] - ts[2]);
+            let hn = if use_trap {
+                let d2b = (d1[1] - d1[2]) / (ts[1] - ts[3]);
+                let d3 = (d2a - d2b) / (ts[0] - ts[3]);
+                // ngspice CKTterr: trapCoeff[1] = 1/12, del = sqrt(trtol tol / max(abstol, f |dd3|))
+                let e = (d3.abs() / 12.0).max(o.abstol);
+                if !e.is_finite() {
+                    continue;
+                }
+                (o.trtol * tol / e).sqrt()
+            } else {
+                let e = (0.5 * d2a.abs()).max(o.abstol);
+                if !e.is_finite() {
+                    continue;
+                }
+                o.trtol * tol / e
+            };
+            if hn < best {
+                best = hn;
+                who = Some(self.st.owner[i]);
+            }
+        }
+        self.lte_dev = who;
+        best
+    }
+
+    /// Advance one accepted step (with internal retries). Returns false and
+    /// pushes a diag when the step size collapsed.
+    pub fn step(&mut self) -> Result<(), Diag> {
+        let mut h = self.h.min(self.effective_max());
+        let bp = self.next_breakpoint();
+        let mut hit_bp = false;
+        if bp.is_finite() && self.t + h >= bp - 1e-15 * (1.0 + bp.abs()) {
+            h = bp - self.t;
+            hit_bp = true;
+        } else if bp.is_finite() && self.t + 2.0 * h > bp {
+            // avoid a tiny leftover step before a breakpoint
+            h = 0.5 * (bp - self.t);
+        }
+        let mut fails = 0;
+        loop {
+            if h < self.opts.hmin {
+                return Err(self.timestep_diag(h));
+            }
+            let tn = self.t + h;
+            let trap = !self.order1 && !self.force_be;
+            self.xg.copy_from_slice(&self.x);
+            match self.newton(Mode::Tran, tn, h, trap, 1.0, 0.0, self.opts.itl_tran, false) {
+                Err(NewtonFail::Singular(s)) => return Err(self.singular_diag(s, Some(tn))),
+                Err(NewtonFail::NoConv) => {
+                    fails += 1;
+                    self.rejected += 1;
+                    self.last_fail_devs = self.worst_devices();
+                    h *= 0.25;
+                    hit_bp = false;
+                    self.order1 = true;
+                    let _ = fails;
+                    continue;
+                }
+                Ok(_) => {}
+            }
+            // events
+            let ev = {
+                let a = AcceptCtx { x: &self.xg, x_prev: &self.x, st: &self.st, t: tn, t_prev: self.t, dc: false };
+                self.devs.iter().any(|d| d.event(&a))
+            };
+            if ev && h > EVENT_TOL {
+                self.rejected += 1;
+                h = (h * 0.3).max(EVENT_TOL * 0.5);
+                hit_bp = false;
+                continue;
+            }
+            let hl = self.lte_step(h);
+            if hl < 0.9 * h && !ev && h > 4.0 * self.opts.hmin {
+                self.rejected += 1;
+                h = (0.9 * hl).max(h * 0.1);
+                hit_bp = false;
+                continue;
+            }
+            // accept
+            self.st.rotate();
+            std::mem::swap(&mut self.x_prev, &mut self.x);
+            self.x.copy_from_slice(&self.xg);
+            let tp = self.t;
+            self.t = if hit_bp { bp } else { tn };
+            self.times = [self.t, self.times[0], self.times[1], self.times[2]];
+            self.npts += 1;
+            self.h_last = h;
+            self.steps += 1;
+            let changed = {
+                let a = AcceptCtx { x: &self.x, x_prev: &self.x_prev, st: &self.st, t: self.t, t_prev: tp, dc: false };
+                let mut ch = false;
+                for d in self.devs.iter_mut() {
+                    ch |= d.accept(&a);
+                }
+                ch
+            };
+            self.collect_dev_diags();
+            self.record_digital();
+            let mut hn = if hl.is_finite() { (0.9 * hl).min(2.0 * h) } else { 2.0 * h };
+            hn = hn.min(self.effective_max());
+            if hit_bp || changed {
+                self.order1 = true;
+                self.npts = 1;
+                let nb = self.next_breakpoint();
+                let span = if nb.is_finite() { nb - self.t } else { f64::INFINITY };
+                hn = hn.min(0.1 * span).min(if changed { h.max(EVENT_TOL) } else { f64::INFINITY });
+                if hit_bp {
+                    hn = hn.min(h.max(1e-12) * 2.0).max(1e-14);
+                }
+            } else {
+                self.order1 = false;
+            }
+            self.h = hn.max(self.opts.hmin * 10.0);
+            return Ok(());
+        }
+    }
+
+    fn timestep_diag(&self, h: f64) -> Diag {
+        let who: Vec<usize> = if !self.last_fail_devs.is_empty() {
+            self.last_fail_devs.clone()
+        } else {
+            self.lte_dev.into_iter().collect()
+        };
+        let names: Vec<String> = who.iter().map(|&i| self.parts[i].id.clone()).collect();
+        let desc = who.first().map(|&i| self.describe_dev(i, &self.xg)).unwrap_or_else(|| "no single device".into());
+        let msg = format!(
+            "The time step fell below {} at t = {}; Newton fails at {}.",
+            eng(self.opts.hmin.max(h), "s"),
+            eng(self.t, "s"),
+            desc
+        );
+        let fix = match names.first() {
+            Some(n) => format!("Check {n}: add a series resistance or slow its edges."),
+            None => "Increase rise and fall times of the sources.".into(),
+        };
+        let at: Vec<[i32; 2]> = who.iter().filter_map(|&i| self.parts[i].pins.first().copied()).collect();
+        Diag::error(codes::E_TIMESTEP, msg, fix).with_parts(names).with_at(at).at_time(self.t)
+    }
+
+    /// Pin currents of every part at the accepted solution.
+    pub fn pin_currents(&self) -> Vec<Vec<f64>> {
+        let mut out = Vec::with_capacity(self.devs.len());
+        for (i, d) in self.devs.iter().enumerate() {
+            let mut v = vec![0.0; self.parts[i].nets.len()];
+            d.pin_currents(&self.x, &self.st, &mut v);
+            out.push(v);
+        }
+        out
+    }
+
+    pub fn pin_currents_into(&self, out: &mut Vec<Vec<f64>>) {
+        out.resize(self.devs.len(), Vec::new());
+        for (i, d) in self.devs.iter().enumerate() {
+            let n = self.parts[i].nets.len();
+            out[i].resize(n, 0.0);
+            d.pin_currents(&self.x, &self.st, &mut out[i]);
+        }
+    }
+
+    /// Power absorbed per part from pin currents.
+    pub fn powers(&self, pin_i: &[Vec<f64>]) -> Vec<f64> {
+        self.parts
+            .iter()
+            .zip(pin_i)
+            .map(|(p, i)| p.nets.iter().zip(i).map(|(&n, &c)| self.x[n] * c).sum())
+            .collect()
+    }
+
+    pub fn node_v(&self) -> Vec<f64> {
+        self.x[..self.nnodes].to_vec()
+    }
+
+    /// Jacobian at the accepted solution: (G, C) value arrays for AC.
+    pub fn linearize(&mut self) -> Result<(Vec<f64>, Vec<f64>), Diag> {
+        let x = self.x.clone();
+        // G: DC load at x
+        self.xg.copy_from_slice(&x);
+        self.load_at(Mode::Dc, 1.0);
+        let g = self.vals.clone();
+        // G + C: BE load with ag0 = 1 (h = 1) and history at x
+        let saved = self.st.clone();
+        self.st.freeze();
+        self.load_at(Mode::Tran, 1.0);
+        let gc = self.vals.clone();
+        self.st = saved;
+        let c: Vec<f64> = gc.iter().zip(&g).map(|(a, b)| a - b).collect();
+        let _ = join_and(&[]);
+        Ok((g, c))
+    }
+
+    fn load_at(&mut self, mode: Mode, h: f64) {
+        self.vals.iter_mut().for_each(|v| *v = 0.0);
+        self.rhs.iter_mut().for_each(|v| *v = 0.0);
+        let mut cx = LoadCtx {
+            x: &self.xg,
+            m: &mut self.vals,
+            rhs: &mut self.rhs,
+            st: &mut self.st,
+            mode,
+            t: self.t,
+            h,
+            ag0: if mode == Mode::Dc { 0.0 } else { 1.0 / h },
+            trap: false,
+            srcfact: 1.0,
+            gmin: self.opts.gmin,
+            noncon: false,
+            init: false,
+            max_step: self.max_step,
+        };
+        for d in self.devs.iter_mut() {
+            d.load(&mut cx);
+        }
+        for &hh in &self.weak_h {
+            self.vals[hh] += self.opts.gmin;
+        }
+        self.vals[0] = 0.0;
+    }
+
+    /// Restart integration order (after an in-place parameter change).
+    pub fn reset_order(&mut self) {
+        self.order1 = true;
+        self.npts = 0;
+    }
+
+    pub fn pattern(&self) -> &Pattern {
+        &self.pat
+    }
+}
+
+/// Nets with no DC path to ground through conductive elements (they get a
+/// gmin shunt so the matrix stays regular; the pre-checks report them).
+fn weak_nets(c: &Circuit) -> Vec<usize> {
+    use crate::checks::{dc_info, GND};
+    let nn = c.nets.len();
+    let mut parent: Vec<usize> = (0..nn).collect();
+    fn find(p: &mut [usize], mut k: usize) -> usize {
+        while p[k] != k {
+            p[k] = p[p[k]];
+            k = p[k];
+        }
+        k
+    }
+    for p in &c.parts {
+        for gr in dc_info(p).groups {
+            let nets: Vec<usize> = gr.iter().map(|&k| if k == GND { 0 } else { p.nets[k] }).collect();
+            for w in nets.windows(2) {
+                let (a, b) = (find(&mut parent, w[0]), find(&mut parent, w[1]));
+                if a != b {
+                    parent[a.max(b)] = a.min(b);
+                }
+            }
+        }
+    }
+    let r0 = find(&mut parent, 0);
+    (1..nn).filter(|&n| find(&mut parent, n) != r0).collect()
+}

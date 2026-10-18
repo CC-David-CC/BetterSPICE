@@ -1,0 +1,55 @@
+{
+  "bsc": 1,
+  "name": "Perturb-and-observe MPPT boost into a 24 V battery",
+  "category": "Digital control",
+  "description": "The \"solar panel\" is 20 V behind 10 Ω, so it delivers most power (10 W) at 10 V. U1 measures panel voltage and current, nudges the boost duty every millisecond and reverses when the power drops. Watch V panel walk from 17 V down to about 10 V and the power settle near 10 W.",
+  "sim": {"dt":5e-8,"speed":0.002,"vRange":26,"simulate":{"stop":0.1,"maxStep":1e-7}},
+  "parts": [
+    {"id":"VPV","type":"vdc","pins":[[2,4],[2,8]],"p":{"v":20}},
+    {"id":"RPV","type":"res","pins":[[3,2],[7,2]],"p":{"r":10}},
+    {"id":"CIN","type":"cap","pins":[[10,6],[10,10]],"p":{"c":0.0001}},
+    {"id":"L1","type":"ind","pins":[[13,2],[17,2]],"p":{"l":0.000047,"dcr":0.03}},
+    {"id":"M1","type":"nmos","variant":"power","pins":[[18,4],[15,6],[18,8]],"p":{"vto":1.5,"kp":11.4,"lambda":0.01,"bodyDiode":1,"cgs":1.5e-9,"cgd":1.5e-10}},
+    {"id":"D1","type":"diode","variant":"schottky","pins":[[19,2],[23,2]],"p":{"is":0.00003,"n":1.1,"rs":0.03,"bv":60,"cj0":1.1e-10}},
+    {"id":"COUT","type":"cap","pins":[[26,6],[26,10]],"p":{"c":0.000047}},
+    {"id":"VB","type":"vdc","pins":[[30,6],[30,10]],"p":{"v":24}},
+    {"id":"RBAT","type":"res","pins":[[30,2],[30,6]],"p":{"r":0.1}},
+    {"id":"RS","type":"res","pins":[[2,10],[2,14]],"p":{"r":0.05}},
+    {"id":"GND1","type":"gnd","pins":[[20,14]]},
+    {"id":"RA","type":"res","pins":[[36,2],[36,6]],"p":{"r":90000}},
+    {"id":"RB","type":"res","pins":[[36,6],[36,10]],"p":{"r":10000}},
+    {"id":"GND2","type":"gnd","pins":[[36,12]]},
+    {"id":"E1","type":"vcvs","pins":[[46,14],[46,18],[44,15],[44,17]],"p":{"gain":20}},
+    {"id":"GND3","type":"gnd","pins":[[42,15]]},
+    {"id":"GND4","type":"gnd","pins":[[46,20]]},
+    {"id":"U1","type":"ctrl","pins":[[44,2],[44,4],[50,3],[47,7]],"p":{"inputs":2,"outputs":1,"fs":10000,"bits":12,"vref":3.3,"vhi":5,"code":"// Perturb-and-observe maximum power point tracking.\n// ain[0] = V_PV / 10 (RA 90 k, RB 10 k); ain[1] = 20 * I_PV * 0.05 ohm (E1 sense amplifier).\n// out0 = PWM to the boost switch M1. Boost: V_PV = V_BAT * (1 - duty), so more duty = lower panel voltage.\nfn init(s) {\n    s.duty = 0.30;            // start with the panel near open circuit\n    s.p_last = 0.0;\n    s.dir = 1.0;              // +1 = increase duty\n    s.n = 0;\n}\nfn step(s, t, ain) {\n    let v = ain[0] * 10.0;\n    let i = ain[1] / (20.0 * 0.05);\n    let p = v * i;\n    s.n += 1;\n    if s.n >= 10 {                              // perturb every 1 ms so the converter settles first\n        s.n = 0;\n        if p < s.p_last { s.dir = -s.dir; }     // power fell: go the other way\n        s.p_last = p;\n        s.duty = clamp(s.duty + 0.01 * s.dir, 0.05, 0.90);\n    }\n    pwm(0, 100000.0, s.duty);\n}"}},
+    {"id":"GND5","type":"gnd","pins":[[47,7]]}
+  ],
+  "wires": [
+    [2,2,2,4], [2,8,2,10], [2,2,3,2], [7,2,8,2], [8,2,10,2], [10,2,12,2],
+    [10,2,10,6], [10,10,10,14], [12,2,13,2], [17,2,18,2], [18,2,18,4], [18,8,18,14],
+    [13,6,15,6], [18,2,19,2], [23,2,24,2], [24,2,26,2], [26,2,30,2], [26,2,26,6],
+    [26,10,26,14], [30,10,30,14], [2,10,4,10], [2,14,10,14], [10,14,18,14], [18,14,20,14],
+    [20,14,26,14], [26,14,30,14], [34,2,36,2], [36,10,36,12], [36,6,38,6], [42,15,44,15],
+    [42,17,44,17], [42,17,42,19], [46,18,46,20], [46,14,48,14], [42,2,44,2], [42,4,44,4],
+    [50,3,52,3]
+  ],
+  "labels": [
+    {"name":"PWM","at":[13,6]},
+    {"name":"PVN","at":[4,10]},
+    {"name":"PV","at":[34,2]},
+    {"name":"VSENSE","at":[38,6]},
+    {"name":"PVN","at":[42,19]},
+    {"name":"ISENSE","at":[48,14]},
+    {"name":"PV","at":[10,2]},
+    {"name":"VSENSE","at":[42,2]},
+    {"name":"ISENSE","at":[42,4]},
+    {"name":"PWM","at":[52,3]}
+  ],
+  "probes": [
+    {"label":"V panel","kind":"v","at":[10,2]},
+    {"label":"I panel (sense)","kind":"v","at":[48,14]},
+    {"label":"I battery","kind":"i","part":"VB"},
+    {"label":"I L1","kind":"i","part":"L1"}
+  ]
+}

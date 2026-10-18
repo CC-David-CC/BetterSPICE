@@ -1,0 +1,31 @@
+{
+  "bsc": 1,
+  "name": "Full-wave rectifier, centre-tapped winding",
+  "category": "Diode circuits",
+  "description": "V1 and V2 are the two halves of a centre-tapped 2 × 12 V secondary with the centre grounded. D1 and D2 take turns, so C1 is recharged at 100 Hz and the ripple is half that of a half-wave rectifier.",
+  "sim": {"dt":0.00001,"speed":0.02,"vRange":18,"simulate":{"stop":0.2,"maxStep":0.00002}},
+  "parts": [
+    {"id":"V1","type":"vsin","pins":[[4,2],[4,6]],"p":{"amp":17,"freq":50}},
+    {"id":"V2","type":"vsin","pins":[[4,6],[4,10]],"p":{"amp":17,"freq":50}},
+    {"id":"GND1","type":"gnd","pins":[[8,6]]},
+    {"id":"D1","type":"diode","variant":"rectifier","pins":[[7,2],[11,2]],"p":{"is":7e-9,"n":1.98,"rs":0.042,"bv":1000,"cj0":2.6e-11}},
+    {"id":"D2","type":"diode","variant":"rectifier","pins":[[7,10],[11,10]],"p":{"is":7e-9,"n":1.98,"rs":0.042,"bv":1000,"cj0":2.6e-11}},
+    {"id":"C1","type":"cap","pins":[[18,3],[18,7]],"p":{"c":0.00047}},
+    {"id":"RL","type":"res","pins":[[22,3],[22,7]],"p":{"r":220}},
+    {"id":"GND2","type":"gnd","pins":[[20,8]]}
+  ],
+  "wires": [
+    [4,6,8,6], [4,2,6,2], [6,2,7,2], [11,2,12,2], [4,10,6,10], [6,10,7,10],
+    [11,10,12,10], [12,10,14,10], [14,2,14,10], [12,2,14,2], [14,2,18,2], [18,2,22,2],
+    [18,2,18,3], [18,7,18,8], [22,2,22,3], [22,7,22,8], [18,8,20,8], [20,8,22,8]
+  ],
+  "labels": [
+    {"name":"VOUT","at":[22,2]}
+  ],
+  "probes": [
+    {"label":"V top","kind":"v","at":[4,2]},
+    {"label":"V out","kind":"v","at":[22,2]},
+    {"label":"I D1","kind":"i","part":"D1"},
+    {"label":"I D2","kind":"i","part":"D2"}
+  ]
+}

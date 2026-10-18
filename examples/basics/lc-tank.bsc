@@ -1,0 +1,20 @@
+{
+  "bsc": 1,
+  "name": "LC tank ringing",
+  "category": "Basics",
+  "description": "C1 starts charged to 5 V (ic) and trades its energy with L1 at f = 1/(2π√LC) ≈ 5 kHz; R1, the coil resistance, makes the ringing decay. Raise R1 to damp it faster.",
+  "sim": {"dt":2e-7,"speed":0.0002,"vRange":5,"simulate":{"stop":0.005,"maxStep":0.000001}},
+  "parts": [
+    {"id":"C1","type":"cap","pins":[[6,4],[6,8]],"p":{"c":0.000001,"ic":5}},
+    {"id":"L1","type":"ind","pins":[[18,2],[18,6]],"p":{"l":0.001}},
+    {"id":"R1","type":"res","pins":[[18,6],[18,10]],"p":{"r":1}},
+    {"id":"GND1","type":"gnd","pins":[[12,10]]}
+  ],
+  "wires": [
+    [6,10,12,10], [12,10,18,10], [6,2,18,2], [6,2,6,4], [6,8,6,10]
+  ],
+  "probes": [
+    {"label":"V tank","kind":"v","at":[6,2]},
+    {"label":"I L1","kind":"i","part":"L1"}
+  ]
+}

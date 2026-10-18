@@ -1,40 +1,271 @@
 //! Live transient for the interactive view.
 
-use crate::circuit::Circuit;
+use crate::circuit::{point_key, Circuit};
 use crate::diag::{codes, Diag};
+use crate::engine::Engine;
 use crate::types::{Frame, Report};
 
-fn not_impl() -> Diag {
-    Diag::error(codes::E_MODEL, "The live engine is not implemented yet.", "Wait for the next engine build.")
-}
+/// Default live max step when the circuit gives none (s).
+pub const DEFAULT_DT: f64 = 1e-5;
+/// Steps per wall millisecond assumed when no clock is available (wasm).
+pub const STEPS_PER_MS: f64 = 200.0;
 
 /// Live transient simulation. Call `advance` every UI frame.
 pub struct Live {
     circuit: Circuit,
+    eng: Engine,
     frame: Frame,
+    stopped: Option<Diag>,
+    clock: Option<Box<dyn FnMut() -> f64>>,
+    steps_per_ms: f64,
+}
+
+fn live_dt(c: &Circuit) -> f64 {
+    match (c.file.sim.dt, c.file.sim.speed) {
+        (Some(dt), _) if dt > 0.0 => dt,
+        (None, Some(sp)) if sp > 0.0 => (sp / 600.0).clamp(1e-12, 1e-2),
+        _ => DEFAULT_DT,
+    }
 }
 
 impl Live {
     /// Build the simulator and solve the DC operating point.
     pub fn new(c: &Circuit) -> Result<Live, Vec<Diag>> {
-        let _ = (&c.parts, Live { circuit: c.clone(), frame: Frame::default() });
-        Err(vec![not_impl()])
+        let mut eng = Engine::new(c)?;
+        eng.op().map_err(|d| vec![d])?;
+        eng.start_tran(live_dt(c));
+        let mut l = Live { circuit: c.clone(), eng, frame: Frame::default(), stopped: None, clock: None, steps_per_ms: STEPS_PER_MS };
+        l.frame.net_of_point = c.net_of_point.clone();
+        l.frame.net_names = c.nets.iter().map(|n| n.name.clone()).collect();
+        l.refresh();
+        Ok(l)
     }
+
+    /// Provide a millisecond clock (e.g. `performance.now()` in wasm).
+    pub fn set_clock(&mut self, clock: Box<dyn FnMut() -> f64>) {
+        self.clock = Some(clock);
+    }
+
+    /// Step budget per wall millisecond when no clock exists.
+    pub fn set_steps_per_ms(&mut self, n: f64) {
+        self.steps_per_ms = n.max(1.0);
+    }
+
+    /// Change the live max step.
+    pub fn set_dt(&mut self, dt: f64) {
+        self.eng.set_max_step(dt);
+    }
+
+    fn now_ms(&mut self) -> Option<f64> {
+        if let Some(c) = self.clock.as_mut() {
+            return Some(c());
+        }
+        native_ms()
+    }
+
     /// Step until `sim_seconds` of simulated time passed or `max_wall_ms` elapsed.
-    pub fn advance(&mut self, _sim_seconds: f64, _max_wall_ms: f64) -> Report {
-        Report { diags: vec![not_impl()], stopped: true, ..Report::default() }
+    pub fn advance(&mut self, sim_seconds: f64, max_wall_ms: f64) -> Report {
+        let mut rep = Report { t: self.eng.t, ..Report::default() };
+        if let Some(d) = &self.stopped {
+            rep.stopped = true;
+            rep.diags.push(d.clone());
+            return rep;
+        }
+        let t0 = self.eng.t;
+        let target = t0 + sim_seconds.max(0.0);
+        let start = self.now_ms();
+        let budget = if start.is_none() { (max_wall_ms * self.steps_per_ms).max(1.0) as u64 } else { u64::MAX };
+        let rej0 = self.eng.rejected;
+        let mut n: u64 = 0;
+        while self.eng.t < target - 1e-15 * target.abs().max(1e-30) {
+            if let Err(d) = self.eng.step() {
+                self.stopped = Some(d.clone());
+                rep.diags.push(d);
+                rep.stopped = true;
+                break;
+            }
+            n += 1;
+            if n >= budget {
+                rep.budget_hit = true;
+                break;
+            }
+            if n.is_multiple_of(16) {
+                if let (Some(s), Some(now)) = (start, self.now_ms()) {
+                    if now - s >= max_wall_ms {
+                        rep.budget_hit = true;
+                        break;
+                    }
+                }
+            }
+        }
+        if !self.eng.diags.is_empty() {
+            let ds: Vec<Diag> = std::mem::take(&mut self.eng.diags);
+            for d in ds {
+                if d.is_error() && self.stopped.is_none() {
+                    self.stopped = Some(d.clone());
+                    rep.stopped = true;
+                }
+                rep.diags.push(d);
+            }
+        }
+        rep.steps = n as u32;
+        rep.rejected = (self.eng.rejected - rej0) as u32;
+        rep.t = self.eng.t;
+        rep.advanced = self.eng.t - t0;
+        if let (Some(s), Some(now)) = (start, self.now_ms()) {
+            rep.wall_ms = now - s;
+        }
+        self.refresh();
+        rep
     }
+
+    fn refresh(&mut self) {
+        let e = &self.eng;
+        let f = &mut self.frame;
+        f.t = e.t;
+        f.dt = e.h_last;
+        f.iters = e.iters;
+        f.node_v.clear();
+        f.node_v.extend_from_slice(&e.x[..e.nnodes]);
+        e.pin_currents_into(&mut f.pin_i);
+        f.power = e.powers(&f.pin_i);
+        f.state = e.devs.iter().map(|d| d.ui_state(&e.x)).collect();
+    }
+
     pub fn frame(&self) -> &Frame {
         &self.frame
     }
+
     pub fn circuit(&self) -> &Circuit {
         &self.circuit
     }
-    pub fn set_param(&mut self, _part: &str, _key: &str, _value: f64) -> Result<(), Diag> {
-        Err(not_impl())
+
+    /// Digital trace names (part.signal, width) for the logic analyzer.
+    pub fn digital_names(&self) -> Vec<(String, u8)> {
+        self.eng.digital_names.iter().map(|(_, n, w)| (n.clone(), *w)).collect()
     }
+
+    /// Digital changes recorded so far: (t, signal index, value). Drains the log.
+    pub fn take_digital(&mut self) -> Vec<(f64, usize, u64)> {
+        std::mem::take(&mut self.eng.digital_log)
+    }
+
+    /// True if an error stopped the simulation.
+    pub fn is_stopped(&self) -> bool {
+        self.stopped.is_some()
+    }
+
+    /// Restart from the DC operating point at t = 0.
+    pub fn reset(&mut self) -> Result<(), Vec<Diag>> {
+        let c = self.circuit.clone();
+        let n = Live::new(&c)?;
+        let clock = self.clock.take();
+        *self = Live { clock, ..n };
+        Ok(())
+    }
+
+    /// Change one parameter while running.
+    pub fn set_param(&mut self, part: &str, key: &str, value: f64) -> Result<(), Diag> {
+        let Some(pi) = self.circuit.part_index(part) else {
+            return Err(Diag::error(codes::E_PARAM, format!("There is no part {part}."), "Pick an existing part id."));
+        };
+        let mut c = self.circuit.clone();
+        c.parts[pi].p.insert(key.to_string(), serde_json::json!(value));
+        if let Some(fp) = c.file.parts.get_mut(pi) {
+            fp.p.insert(key.to_string(), serde_json::json!(value));
+        }
+        let mut ds = Vec::new();
+        crate::params::check_part(&c.parts[pi], &mut ds);
+        if let Some(d) = ds.into_iter().find(|d| d.is_error()) {
+            return Err(d);
+        }
+        match self.eng.devs[pi].update(&c.parts[pi]) {
+            Ok(true) => {
+                self.circuit = c;
+                self.eng.reset_order();
+                Ok(())
+            }
+            Ok(false) => self.edit(&c).map_err(|mut v| v.remove(0)),
+            Err(d) => Err(d),
+        }
+    }
+
+    /// Topology edit: keeps node voltages where grid points survive,
+    /// inductor currents and discrete states by part id.
     pub fn edit(&mut self, c: &Circuit) -> Result<(), Vec<Diag>> {
+        let d = crate::checks::check(c);
+        if crate::diag::has_errors(&d) {
+            return Err(d);
+        }
+        let mut ne = Engine::new(c)?;
+        let old = &self.eng;
+        let mut x = vec![0.0; ne.x.len()];
+        // node voltages through shared grid points
+        for (k, &n) in &c.net_of_point {
+            if n == 0 || x[n] != 0.0 {
+                continue;
+            }
+            if let Some(&on) = self.circuit.net_of_point.get(k) {
+                x[n] = old.x[on];
+            }
+        }
+        let _ = point_key;
+        // internal unknowns and branch currents by owner part id and order
+        let mut old_by: std::collections::HashMap<(String, usize), f64> = std::collections::HashMap::new();
+        let mut cnt: std::collections::HashMap<String, usize> = std::collections::HashMap::new();
+        for (k, u) in old.unk.iter().enumerate() {
+            if let Some(p) = u.part {
+                let id = old.parts[p].id.clone();
+                let c = cnt.entry(id.clone()).or_insert(0);
+                old_by.insert((id, *c), old.x[k]);
+                *c += 1;
+            }
+        }
+        cnt.clear();
+        for k in 0..ne.unk.len() {
+            if let Some(p) = ne.unk[k].part {
+                let id = ne.parts[p].id.clone();
+                let c = cnt.entry(id.clone()).or_insert(0);
+                if let Some(v) = old_by.get(&(id, *c)) {
+                    x[k] = *v;
+                }
+                *c += 1;
+            }
+        }
+        // discrete device state
+        for (i, p) in ne.parts.iter().enumerate() {
+            if let Some(oi) = old.parts.iter().position(|q| q.id == p.id && q.kind == p.kind) {
+                let s = old.devs[oi].save();
+                if !s.is_empty() {
+                    ne.devs[i].restore(&s);
+                }
+            }
+        }
+        ne.t = old.t;
+        ne.opts = old.opts.clone();
+        ne.init_from(&x);
+        ne.start_tran(live_dt(c));
+        self.eng = ne;
         self.circuit = c.clone();
-        Err(vec![not_impl()])
+        self.circuit.diags = d;
+        self.stopped = None;
+        self.frame.net_of_point = c.net_of_point.clone();
+        self.frame.net_names = c.nets.iter().map(|n| n.name.clone()).collect();
+        self.refresh();
+        Ok(())
     }
+}
+
+#[cfg(not(target_arch = "wasm32"))]
+fn native_ms() -> Option<f64> {
+    use std::sync::OnceLock;
+    use std::time::Instant;
+    static T0: OnceLock<Instant> = OnceLock::new();
+    let t0 = T0.get_or_init(Instant::now);
+    Some(t0.elapsed().as_secs_f64() * 1e3)
+}
+
+#[cfg(target_arch = "wasm32")]
+fn native_ms() -> Option<f64> {
+    None
 }
