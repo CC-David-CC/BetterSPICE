@@ -267,17 +267,23 @@ impl Live {
                 *c += 1;
             }
         }
-        // discrete device state
-        for (i, p) in ne.parts.iter().enumerate() {
-            if let Some(oi) = old.parts.iter().position(|q| q.id == p.id && q.kind == p.kind) {
-                let s = old.devs[oi].save();
-                if !s.is_empty() {
-                    ne.devs[i].restore(&s);
-                }
+        // discrete device state, by part id and type
+        let old_idx: std::collections::HashMap<(&str, &str), usize> = old.parts.iter().enumerate().map(|(k, q)| ((q.id.as_str(), q.kind.as_str()), k)).collect();
+        let pairs: Vec<(usize, usize)> = ne.parts.iter().enumerate().filter_map(|(i, p)| old_idx.get(&(p.id.as_str(), p.kind.as_str())).map(|&oi| (i, oi))).collect();
+        for &(i, oi) in &pairs {
+            let s = old.devs[oi].save();
+            if !s.is_empty() {
+                ne.devs[i].restore(&s);
             }
         }
         ne.t = old.t;
         ne.opts = old.opts.clone();
+        drop(old_idx);
+        for &(i, oi) in &pairs {
+            if let Some(st) = self.eng.devs[oi].take_state() {
+                ne.devs[i].give_state(st);
+            }
+        }
         ne.init_from(&x);
         ne.start_tran(live_dt(c));
         self.eng = ne;
