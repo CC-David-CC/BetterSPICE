@@ -1,5 +1,7 @@
 // Measurements: live V / I / P for every part from the sim frame. Click selects the part.
-import { doc, readings, selection } from '@/shell/adapters';
+import { doc, readingOf, selection } from '@/shell/adapters';
+import { VirtualList } from '@/panels/library/VirtualList';
+import { useMemo } from 'preact/hooks';
 import { eng } from '@/shell/format';
 import { running } from '@/shell/adapters';
 
@@ -24,28 +26,27 @@ function valueOf(part: { type: string; p?: Record<string, unknown> }): string {
   }
 }
 
-export function Measurements() {
-  const parts = doc.value.parts.filter(p => p.type !== 'gnd');
-  const r = readings.value;
+function MeasRow({ part, sel }: { part: { id: string; type: string; p?: Record<string, unknown> }; sel: boolean }) {
+  const x = readingOf(part.id); // subscribes this row to the 10 Hz frame only
   return (
-    <section class="panel">
+    <div class={'mrow2' + (sel ? ' sel' : '')} onClick={() => { selection.value = [part.id]; }}>
+      <span class="m-id">{part.id}</span><span class="m-val">{valueOf(part)}</span>
+      <span class="fig">{x ? eng(x.v, 'V') : '–'}</span><span class="fig">{x ? eng(x.i, 'A') : '–'}</span><span class="fig">{x ? eng(x.p, 'W') : '–'}</span>
+    </div>
+  );
+}
+
+export function Measurements() {
+  const d = doc.value;
+  const parts = useMemo(() => d.parts.filter(p => p.type !== 'gnd'), [d]);
+  const sel = new Set(selection.value);
+  return (
+    <section class="panel meas-panel">
       <h2>Measurements <span class="pill"><i class={running.value ? '' : 'off'} />{running.value ? 'Live' : 'Paused'}</span></h2>
-      {parts.length === 0 ? <div class="empty">No parts yet.</div> : (
-        <table class="meas">
-          <thead><tr><th>Part</th><th>Value</th><th>V</th><th>I</th><th>P</th></tr></thead>
-          <tbody>
-            {parts.map(p => {
-              const x = r[p.id];
-              return (
-                <tr key={p.id} class={selection.value.includes(p.id) ? 'sel' : ''} onClick={() => { selection.value = [p.id]; }}>
-                  <td class="m-id">{p.id}</td><td class="m-val">{valueOf(p)}</td>
-                  <td class="fig">{x ? eng(x.v, 'V') : '–'}</td><td class="fig">{x ? eng(x.i, 'A') : '–'}</td><td class="fig">{x ? eng(x.p, 'W') : '–'}</td>
-                </tr>
-              );
-            })}
-          </tbody>
-        </table>
-      )}
+      {parts.length === 0 ? <div class="empty">No parts yet.</div> : <>
+        <div class="mrow2 mhd"><span>Part</span><span>Value</span><span>V</span><span>I</span><span>P</span></div>
+        <VirtualList items={parts} rowHeight={31} label="Measurements" class="meas-v" render={p => <MeasRow part={p} sel={sel.has(p.id)} />} />
+      </>}
     </section>
   );
 }

@@ -350,3 +350,17 @@ table.meas.spec td { white-space: normal; overflow-wrap: anywhere; }
 .dlg.imp { width: 820px; max-height: 760px; }
 .imp-b { padding: 8px 22px 16px; overflow: auto; }
 .imp-row { padding: 6px 0; border-bottom: 1px solid var(--rule); overflow-wrap: anywhere; font-size: 12px; }
+
+/* side: inspector scrolls on its own, measurements fill the rest with a virtual list */
+.side { display: flex; flex-direction: column; overflow: hidden; }
+.side > .panel:first-child { flex: 0 1 auto; max-height: 64%; overflow: auto; }
+.meas-panel { flex: 1 1 0; min-height: 150px; display: flex; flex-direction: column; }
+.meas-v { flex: 1; min-height: 0; }
+.mrow2 { display: grid; grid-template-columns: 46px minmax(0, 1fr) 56px 58px 62px; gap: 6px; align-items: baseline; min-height: 31px; padding: 7px 0; border-bottom: 1px solid var(--rule); font-size: 12px; cursor: pointer; }
+.mrow2 > span { text-align: right; white-space: nowrap; }
+.mrow2 > span:first-child { text-align: left; white-space: normal; overflow-wrap: anywhere; }
+.mrow2 .m-val { color: var(--muted); font-weight: 500; white-space: normal; overflow-wrap: normal; }
+.mrow2:hover { background: var(--surface); }
+.mrow2.sel span { color: var(--accent-text); }
+.mrow2.mhd { min-height: 0; padding: 0 0 8px; font-size: 10px; font-weight: 500; letter-spacing: .14em; text-transform: uppercase; color: var(--muted); cursor: default; flex: none; }
+.mrow2.mhd:hover { background: none; }

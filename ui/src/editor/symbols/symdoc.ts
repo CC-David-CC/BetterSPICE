@@ -38,6 +38,17 @@ export function symbolsMarkdown(): string {
   L.push('- **Two-pin parts** (marked *two-pin*) are stretchable: the two pins may be any distance ≥ 2 apart along one grid axis (or even diagonal); the body is drawn centred between them and the rest is lead. Default placement length is 4.');
   L.push('- **Body extent** is the box (rotation 0, grid units, relative to the origin) covered by the drawing excluding the leads. Route wires around it; a wire must only touch a part at its pin points. Wires join only at endpoints (pins, wire ends, labels on the same point).');
   L.push('');
+  L.push('## Connectivity rules');
+  L.push('');
+  L.push('The editor (`ui/src/engine/topology.ts`, `ui/src/editor/flatten.ts`) and the Rust netlister implement exactly these rules.');
+  L.push('');
+  L.push('1. **Points.** Part pins, wire endpoints, local labels, global labels, power flags, sheet ports and sheet pins are connection points. Everything on the same grid point is one net. Wires join only at their endpoints (a point lying inside a wire does not connect; the editor splits wires at such T-junctions when editing).');
+  L.push('2. **Names (per sheet).** Local labels (`labels`), global labels (`globals`), power flags (`power`, by `net`) and sheet ports (`ports`) share **one name namespace inside a sheet**: equal names join their nets.');
+  L.push('3. **Ground.** Every `gnd` part joins net 0. A power flag is ground when its `style` is `gnd` or its `net` is `GND` or `0` (case-insensitive); `chassis` and other names (VSS, AGND, …) are ordinary named nets.');
+  L.push('4. **Across sheets.** Global labels and power flags are global: the same name is the same net in every sheet. Local labels and ports are local to their sheet instance. A child port named `X` connects to the parent sheet symbol pin named `X` (pin position: left `[x, y + offset]`, right `[x + w, y + offset]`, top `[x + offset, y]`, bottom `[x + offset, y + h]` with sheet `at = [x, y]`, `size = [w, h]`).');
+  L.push('5. **Flattening.** Each sheet instance gets the prefix of its path (`S1/`, `S1/S2/`). Part ids, local label names and probe labels / part references are prefixed (`S1/R3`, `S1/VOUT`); globals, power flags and `gnd` keep their meaning. Child port `X` of instance `S1` and the parent pin `X` of sheet `S1` both become the local name `S1:X`. The live editor flattens this way before handing the circuit to the engine (each instance in its own coordinate block), so engine results map back by prefix.');
+  L.push('6. **Graphics** (`graphics`) never connect.');
+  L.push('');
   L.push('## Fixed and two-pin layouts');
   L.push('');
   L.push('| type | variant | pins (name (x, y)) in DEVICES.md order | body extent |');
