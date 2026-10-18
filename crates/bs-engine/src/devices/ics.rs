@@ -158,6 +158,8 @@ pub struct Comparator {
     od: bool,
     high: bool,
     edge: Edge,
+    /// last accepted time (the output edge is evaluated there for the pin currents)
+    t: f64,
     fd: FdBlock,
 }
 
@@ -171,6 +173,7 @@ impl Comparator {
             od: p.num("opendrain", 0.0) != 0.0,
             high: false,
             edge: Edge::new(0.0, tpd),
+            t: 0.0,
             fd: FdBlock::default(),
         }
     }
@@ -218,6 +221,7 @@ impl Device for Comparator {
         self.want(a.x) != self.high
     }
     fn accept(&mut self, a: &AcceptCtx) -> bool {
+        self.t = a.t;
         let w = self.want(a.x);
         if w != self.high {
             self.high = w;
@@ -238,7 +242,7 @@ impl Device for Comparator {
     }
     fn pin_currents(&self, x: &[f64], _st: &States, out: &mut [f64]) {
         let v = [x[self.n[0]], x[self.n[1]], x[self.n[2]], x[self.n[3]], x[self.n[4]]];
-        self.currents(self.edge.target, &v, out);
+        self.currents(self.edge.value(self.t), &v, out);
     }
     fn digital(&self, out: &mut Vec<DigitalValue>) {
         out.push(DigitalValue::bit("out", self.high));
@@ -510,6 +514,8 @@ pub struct Timer555 {
     mid: usize,
     q: bool,
     edge: Edge,
+    /// last accepted time (the output edge is evaluated there for the pin currents)
+    t: f64,
     r1: G2,
     r2: G2,
     r3: G2,
@@ -520,7 +526,7 @@ impl Timer555 {
     pub fn new(p: &Part) -> Timer555 {
         let mut n = [0; 8];
         n.copy_from_slice(&p.nets[..8]);
-        Timer555 { n, mid: 0, q: false, edge: Edge::new(0.0, 1e-7), r1: G2::default(), r2: G2::default(), r3: G2::default(), fd: FdBlock::default() }
+        Timer555 { n, mid: 0, q: false, edge: Edge::new(0.0, 1e-7), t: 0.0, r1: G2::default(), r2: G2::default(), r3: G2::default(), fd: FdBlock::default() }
     }
     fn want(&self, x: &[f64]) -> bool {
         let g = x[self.n[0]];
@@ -584,6 +590,7 @@ impl Device for Timer555 {
         self.want(a.x) != self.q
     }
     fn accept(&mut self, a: &AcceptCtx) -> bool {
+        self.t = a.t;
         let w = self.want(a.x);
         if w != self.q {
             self.q = w;
@@ -606,7 +613,7 @@ impl Device for Timer555 {
         let nodes = self.fd_nodes();
         let v = [x[nodes[0]], x[nodes[1]], x[nodes[2]], x[nodes[3]]];
         let mut i = [0.0; 4];
-        self.currents(self.edge.target, &v, &mut i);
+        self.currents(self.edge.value(self.t), &v, &mut i);
         for o in out.iter_mut() {
             *o = 0.0;
         }
