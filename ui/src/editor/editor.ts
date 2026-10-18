@@ -811,11 +811,11 @@ export class Editor {
   }
 
   /* ------------------------------------------------------------ hit testing */
-  hitTest(sx: number, sy: number): string | null {
+  hitTest(sx: number, sy: number, skipProbes = false): string | null {
     const [wx, wy] = this.toWorld(sx, sy);
     const geo = this.ensureGeo();
     const tol = Math.max(4, 7 / this.scale);
-    for (const ph of this.probeHits) if (wx >= ph.r[0] && wx <= ph.r[2] && wy >= ph.r[1] && wy <= ph.r[3]) return ph.id;
+    if (!skipProbes) for (const ph of this.probeHits) if (wx >= ph.r[0] && wx <= ph.r[2] && wy >= ph.r[1] && wy <= ph.r[3]) return ph.id;
     for (const nl of geo.netLabels) if (wx >= nl.x - 6 && wx <= nl.x + nl.w && wy >= nl.y && wy <= nl.y + nl.h) return nl.id;
     let best: string | null = null, bestArea = Infinity;
     for (const g of geo.parts) {
@@ -1077,7 +1077,7 @@ export class Editor {
   }
 
   probeAt(sx: number, sy: number) {
-    const hit = this.hitTest(sx, sy);
+    const hit = this.hitTest(sx, sy, true);
     const [wx, wy] = this.toWorld(sx, sy);
     const doc = C.doc.peek();
     if (!hit) return;
