@@ -1,0 +1,202 @@
+{
+  "template": 1,
+  "name": "pnp",
+  "kind": "transistor.pnp",
+  "label": "Transistor · PNP BJT",
+  "device": "pnp",
+  "groups": ["Electrical", "Thermal", "Package"],
+  "pins": ["c", "b", "e"],
+  "fields": [
+    {
+      "key": "hfe",
+      "label": "DC current gain",
+      "symbol": "h_FE",
+      "unit": "",
+      "columns": ["min", "typ", "max"],
+      "required": true,
+      "group": "Electrical",
+      "range": [1, 100000],
+      "conditions": ["ic", "vce"],
+      "datasheet_hint": "Electrical Characteristics, \"ON Characteristics\", row \"DC Current Gain\" (h_FE) at the I_C / V_CE closest to your circuit (e.g. I_C = −10 mA, V_CE = −1 V)."
+    },
+    {
+      "key": "vceo",
+      "label": "Collector-emitter voltage",
+      "symbol": "V_CEO",
+      "unit": "V",
+      "columns": ["max"],
+      "required": false,
+      "group": "Electrical",
+      "range": [1, 10000],
+      "datasheet_hint": "Absolute Maximum Ratings, row \"Collector-Emitter Voltage\" (V_CEO, base open). Store as a positive number."
+    },
+    {
+      "key": "ic_max",
+      "label": "Continuous collector current",
+      "symbol": "I_C",
+      "unit": "A",
+      "columns": ["max"],
+      "required": false,
+      "group": "Electrical",
+      "range": [0.0001, 10000],
+      "datasheet_hint": "Absolute Maximum Ratings, row \"Collector Current - Continuous\" (I_C). Store as a positive number."
+    },
+    {
+      "key": "vce_sat",
+      "label": "Collector-emitter saturation voltage",
+      "symbol": "V_CE(sat)",
+      "unit": "V",
+      "columns": ["typ", "max"],
+      "required": false,
+      "group": "Electrical",
+      "range": [0, 20],
+      "conditions": ["ic", "ib"],
+      "datasheet_hint": "ON Characteristics, row \"Collector-Emitter Saturation Voltage\" at I_C / I_B = 10. Store as a positive number."
+    },
+    {
+      "key": "vbe",
+      "label": "Base-emitter voltage",
+      "symbol": "V_BE(on)",
+      "unit": "V",
+      "columns": ["min", "typ", "max"],
+      "required": false,
+      "group": "Electrical",
+      "range": [0.1, 5],
+      "conditions": ["ic", "vce"],
+      "datasheet_hint": "ON Characteristics, row \"Base-Emitter On Voltage\" V_BE(on) (or V_BE(sat)) at the stated I_C. Store as a positive number."
+    },
+    {
+      "key": "ft",
+      "label": "Transition frequency",
+      "symbol": "f_T",
+      "unit": "Hz",
+      "columns": ["min", "typ"],
+      "required": false,
+      "group": "Electrical",
+      "range": [1000.0, 1000000000000.0],
+      "datasheet_hint": "Small-Signal Characteristics, row \"Current-Gain-Bandwidth Product\" (f_T)."
+    },
+    {
+      "key": "cob",
+      "label": "Output capacitance",
+      "symbol": "C_obo",
+      "unit": "F",
+      "columns": ["max"],
+      "required": false,
+      "group": "Electrical",
+      "range": [0, 1e-08],
+      "datasheet_hint": "Small-Signal Characteristics, row \"Output Capacitance\" (C_obo, C_CB at V_CB = 5 V, 1 MHz)."
+    },
+    {
+      "key": "cib",
+      "label": "Input capacitance",
+      "symbol": "C_ibo",
+      "unit": "F",
+      "columns": ["max"],
+      "required": false,
+      "group": "Electrical",
+      "range": [0, 1e-07],
+      "datasheet_hint": "Small-Signal Characteristics, row \"Input Capacitance\" (C_ibo, C_EB at V_EB = 0.5 V, 1 MHz)."
+    },
+    {
+      "key": "vaf",
+      "label": "Early voltage (model)",
+      "symbol": "V_AF",
+      "unit": "V",
+      "columns": ["typ"],
+      "required": false,
+      "group": "Electrical",
+      "range": [1, 10000],
+      "datasheet_hint": "Rarely listed: extrapolate the I_C vs V_CE output curves back to I_C = 0; typical 50 to 150 V for small-signal parts."
+    },
+    {
+      "key": "t_on",
+      "label": "Turn-on time (delay + rise)",
+      "symbol": "t_d + t_r",
+      "unit": "s",
+      "columns": ["max"],
+      "required": false,
+      "group": "Electrical",
+      "range": [0, 0.001],
+      "datasheet_hint": "Switching Characteristics, rows \"Delay Time\" and \"Rise Time\"; add them."
+    },
+    {
+      "key": "t_off",
+      "label": "Turn-off time (storage + fall)",
+      "symbol": "t_s + t_f",
+      "unit": "s",
+      "columns": ["max"],
+      "required": false,
+      "group": "Electrical",
+      "range": [0, 0.001],
+      "datasheet_hint": "Switching Characteristics, rows \"Storage Time\" and \"Fall Time\"; add them."
+    },
+    {
+      "key": "theta_ja",
+      "label": "Thermal resistance, junction to ambient",
+      "symbol": "θ_JA",
+      "unit": "C/W",
+      "columns": ["typ", "max"],
+      "required": false,
+      "group": "Thermal",
+      "range": [0.1, 2000],
+      "datasheet_hint": "Thermal Characteristics / Thermal Information table, row \"Junction-to-Ambient\" (R_θJA); note the PCB it is quoted on (JEDEC 1s or 2s2p)."
+    },
+    {
+      "key": "theta_jc",
+      "label": "Thermal resistance, junction to case",
+      "symbol": "θ_JC",
+      "unit": "C/W",
+      "columns": ["typ", "max"],
+      "required": false,
+      "group": "Thermal",
+      "range": [0.01, 500],
+      "datasheet_hint": "Thermal Characteristics table, row \"Junction-to-Case\" (R_θJC); for power packages use the tab / bottom value."
+    },
+    {
+      "key": "tj_max",
+      "label": "Maximum junction temperature",
+      "symbol": "T_J(max)",
+      "unit": "C",
+      "columns": ["max"],
+      "required": false,
+      "group": "Thermal",
+      "range": [50, 250],
+      "datasheet_hint": "Absolute Maximum Ratings table, row \"Junction Temperature\" or \"Operating Junction Temperature\" (T_J)."
+    },
+    {
+      "key": "pd_max",
+      "label": "Power dissipation",
+      "symbol": "P_D",
+      "unit": "W",
+      "columns": ["max"],
+      "required": false,
+      "group": "Thermal",
+      "range": [0.001, 5000],
+      "conditions": ["ta"],
+      "datasheet_hint": "Absolute Maximum Ratings, row \"Power Dissipation\" (P_D or P_tot) at T_A = 25 °C; if only a derating curve exists read its 25 °C value."
+    },
+    {
+      "key": "pin_count",
+      "label": "Pin count",
+      "symbol": "N_pins",
+      "unit": "",
+      "columns": ["typ"],
+      "required": false,
+      "group": "Package",
+      "range": [1, 2000],
+      "datasheet_hint": "Package / Pin Configuration drawing on page 1 or 2; count every terminal including the exposed pad."
+    }
+  ],
+  "curves": [
+    {
+      "key": "hfe_vs_ic",
+      "label": "DC current gain vs collector current",
+      "x": "i",
+      "x_unit": "A",
+      "y_unit": "",
+      "group": "Electrical",
+      "datasheet_hint": "Graph \"DC Current Gain vs Collector Current\" at V_CE = −1 V, 25 °C (use magnitudes)."
+    }
+  ]
+}

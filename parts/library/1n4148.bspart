@@ -1,0 +1,116 @@
+{
+  "bspart": "1.0",
+  "kind": "diode.rectifier",
+  "identity": {
+    "mpn": "1N4148",
+    "manufacturer": "onsemi",
+    "description": "Small-signal fast switching diode, 100 V, 200 mA",
+    "aliases": ["1N4148TR", "1N914"],
+    "tags": ["signal", "switching"]
+  },
+  "package": {
+    "name": "DO-35",
+    "mounting": "tht",
+    "pins": [
+      {
+        "number": "1",
+        "name": "A",
+        "function": "anode"
+      },
+      {
+        "number": "2",
+        "name": "K",
+        "function": "cathode"
+      }
+    ],
+    "fields": {
+      "pin_count": { "typ": 2, "unit": "" }
+    }
+  },
+  "electrical": {
+    "vf": {
+      "typ": 0.72,
+      "max": 1.0,
+      "unit": "V",
+      "conditions": {
+        "if": 0.01,
+        "ta": 25
+      },
+      "source": { "table": "Electrical Characteristics", "row": "Forward Voltage" }
+    },
+    "vrrm": { "max": 100, "unit": "V" },
+    "if_avg": { "max": 0.2, "unit": "A" },
+    "ifsm": {
+      "max": 4.0,
+      "unit": "A",
+      "conditions": {
+        "t": 1e-06
+      },
+      "note": "1 µs pulse; 1 A for 1 s"
+    },
+    "ir": {
+      "max": 2.5e-08,
+      "unit": "A",
+      "conditions": {
+        "vr": 20,
+        "ta": 25
+      }
+    },
+    "cj": {
+      "typ": 4e-12,
+      "unit": "F",
+      "conditions": {
+        "vr": 0,
+        "f": 1000000.0
+      },
+      "note": "datasheet gives 4 pF max"
+    },
+    "trr": {
+      "max": 4e-09,
+      "unit": "s",
+      "conditions": {
+        "if": 0.01,
+        "ir": 0.01
+      }
+    },
+    "n_ideality": { "typ": 1.752, "unit": "", "unverified": true, "note": "LTspice standard.dio fit" },
+    "rs": { "typ": 0.568, "unit": "Ohm", "unverified": true, "note": "LTspice standard.dio fit" }
+  },
+  "thermal": {
+    "theta_ja": { "typ": 350, "unit": "C/W", "unverified": true },
+    "tj_max": { "max": 200, "unit": "C" },
+    "pd_max": {
+      "max": 0.5,
+      "unit": "W",
+      "conditions": {
+        "ta": 25
+      }
+    }
+  },
+  "model": {
+    "live": {
+      "device": "diode",
+      "variant": "signal",
+      "p": {
+        "is": 2.52e-09,
+        "n": 1.752,
+        "rs": 0.568,
+        "bv": 100,
+        "cj0": 4e-12,
+        "tt": 2e-08
+      },
+      "pins": {
+        "anode": "1",
+        "cathode": "2"
+      }
+    }
+  },
+  "provenance": {
+    "author": "BetterSPICE AG5 (from published datasheet values)",
+    "created": "2026-10-18T06:00:00Z",
+    "tool": "parts/library/_src/build_library.py",
+    "datasheet": {
+      "url": "https://www.onsemi.com/pdf/datasheet/1n914-d.pdf"
+    }
+  }
+}

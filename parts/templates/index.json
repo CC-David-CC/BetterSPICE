@@ -1,0 +1,191 @@
+[
+  {
+    "name": "boost",
+    "kind": "regulator.boost",
+    "label": "Regulator · Boost module",
+    "device": "reg",
+    "fields": 16
+  },
+  {
+    "name": "buck",
+    "kind": "regulator.buck",
+    "label": "Regulator · Buck module",
+    "device": "reg",
+    "fields": 16
+  },
+  {
+    "name": "capacitor",
+    "kind": "passive.capacitor",
+    "label": "Passive · Capacitor",
+    "device": "cap",
+    "fields": 10
+  },
+  {
+    "name": "chargepump",
+    "kind": "regulator.chargepump",
+    "label": "Regulator · Charge pump",
+    "device": "reg",
+    "fields": 13
+  },
+  {
+    "name": "comparator",
+    "kind": "analog.comparator",
+    "label": "Analog · Comparator",
+    "device": "comparator",
+    "fields": 14
+  },
+  {
+    "name": "crystal",
+    "kind": "passive.crystal",
+    "label": "Passive · Crystal",
+    "device": null,
+    "fields": 9
+  },
+  {
+    "name": "diode",
+    "kind": "diode.rectifier",
+    "label": "Diode · Rectifier / signal",
+    "device": "diode",
+    "fields": 14
+  },
+  {
+    "name": "fuse",
+    "kind": "passive.fuse",
+    "label": "Passive · Fuse",
+    "device": "fuse",
+    "fields": 7
+  },
+  {
+    "name": "igbt",
+    "kind": "transistor.igbt",
+    "label": "Transistor · IGBT",
+    "device": "igbt",
+    "fields": 14
+  },
+  {
+    "name": "inductor",
+    "kind": "passive.inductor",
+    "label": "Passive · Inductor",
+    "device": "ind",
+    "fields": 8
+  },
+  {
+    "name": "jfet",
+    "kind": "transistor.jfet",
+    "label": "Transistor · JFET",
+    "device": "njf",
+    "fields": 13
+  },
+  {
+    "name": "ldo",
+    "kind": "regulator.ldo",
+    "label": "Regulator · LDO",
+    "device": "reg",
+    "fields": 18
+  },
+  {
+    "name": "led",
+    "kind": "diode.led",
+    "label": "Diode · LED",
+    "device": "led",
+    "fields": 14
+  },
+  {
+    "name": "logic",
+    "kind": "logic.gate",
+    "label": "Logic · Gate",
+    "device": "nand",
+    "fields": 14
+  },
+  {
+    "name": "nmos",
+    "kind": "transistor.nmos",
+    "label": "Transistor · N-channel MOSFET",
+    "device": "nmos",
+    "fields": 17
+  },
+  {
+    "name": "npn",
+    "kind": "transistor.npn",
+    "label": "Transistor · NPN BJT",
+    "device": "npn",
+    "fields": 16
+  },
+  {
+    "name": "opamp",
+    "kind": "analog.opamp",
+    "label": "Analog · Op-amp",
+    "device": "opamp",
+    "fields": 22
+  },
+  {
+    "name": "pmos",
+    "kind": "transistor.pmos",
+    "label": "Transistor · P-channel MOSFET",
+    "device": "pmos",
+    "fields": 17
+  },
+  {
+    "name": "pnp",
+    "kind": "transistor.pnp",
+    "label": "Transistor · PNP BJT",
+    "device": "pnp",
+    "fields": 16
+  },
+  {
+    "name": "relay",
+    "kind": "electromech.relay",
+    "label": "Electromechanical · Relay",
+    "device": "vswitch",
+    "fields": 10
+  },
+  {
+    "name": "resistor",
+    "kind": "passive.resistor",
+    "label": "Passive · Resistor",
+    "device": "res",
+    "fields": 7
+  },
+  {
+    "name": "schottky",
+    "kind": "diode.schottky",
+    "label": "Diode · Schottky",
+    "device": "diode",
+    "fields": 13
+  },
+  {
+    "name": "timer555",
+    "kind": "analog.timer555",
+    "label": "Analog · 555 timer",
+    "device": "timer555",
+    "fields": 15
+  },
+  {
+    "name": "transformer",
+    "kind": "passive.transformer",
+    "label": "Passive · Transformer",
+    "device": "xfmr",
+    "fields": 9
+  },
+  {
+    "name": "tvs",
+    "kind": "diode.tvs",
+    "label": "Diode · TVS",
+    "device": "diode",
+    "fields": 13
+  },
+  {
+    "name": "vref",
+    "kind": "analog.reference",
+    "label": "Analog · Voltage reference",
+    "device": "vref",
+    "fields": 13
+  },
+  {
+    "name": "zener",
+    "kind": "diode.zener",
+    "label": "Diode · Zener",
+    "device": "diode",
+    "fields": 12
+  }
+]

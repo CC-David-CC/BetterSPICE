@@ -1,0 +1,2476 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://betterspice.dev/schema/bspart.schema.json",
+  "title": "BetterSPICE part (.bspart) v1",
+  "description": "One real component. Spec: docs/BSPART.md. Generated from parts/templates by parts/templates/_src/build_templates.py; do not edit by hand.",
+  "type": "object",
+  "required": ["bspart", "kind", "identity"],
+  "properties": {
+    "bspart": {
+      "type": "string",
+      "pattern": "^1\\.[0-9]+$"
+    },
+    "kind": {
+      "enum": ["analog.comparator", "analog.opamp", "analog.reference", "analog.timer555", "diode.led", "diode.rectifier", "diode.schottky", "diode.tvs", "diode.zener", "electromech.relay", "logic.gate", "passive.capacitor", "passive.crystal", "passive.fuse", "passive.inductor", "passive.resistor", "passive.transformer", "regulator.boost", "regulator.buck", "regulator.chargepump", "regulator.ldo", "transistor.igbt", "transistor.jfet", "transistor.nmos", "transistor.npn", "transistor.pmos", "transistor.pnp"]
+    },
+    "identity": {
+      "type": "object",
+      "required": ["mpn"],
+      "properties": {
+        "mpn": {
+          "type": "string",
+          "minLength": 1
+        },
+        "manufacturer": {
+          "type": "string"
+        },
+        "family": {
+          "type": "string"
+        },
+        "description": {
+          "type": "string"
+        },
+        "aliases": {
+          "type": "array",
+          "items": {
+            "type": "string"
+          }
+        },
+        "polarity": {
+          "enum": ["n", "p"]
+        },
+        "topology": {
+          "enum": ["series", "shunt"]
+        },
+        "function": {
+          "enum": ["not", "and", "or", "nand", "nor", "xor"]
+        },
+        "color": {
+          "type": "string"
+        },
+        "lifecycle": {
+          "enum": ["active", "nrnd", "obsolete"]
+        },
+        "tags": {
+          "type": "array",
+          "items": {
+            "type": "string"
+          }
+        }
+      }
+    },
+    "package": {
+      "type": "object",
+      "properties": {
+        "name": {
+          "type": "string"
+        },
+        "mounting": {
+          "enum": ["smd", "tht", "chassis", "module"]
+        },
+        "pins": {
+          "type": "array",
+          "items": {
+            "$ref": "#/$defs/pin"
+          }
+        },
+        "fields": {
+          "type": "object",
+          "additionalProperties": {
+            "$ref": "#/$defs/quantity"
+          }
+        }
+      }
+    },
+    "electrical": {
+      "type": "object",
+      "additionalProperties": {
+        "$ref": "#/$defs/quantity"
+      }
+    },
+    "noise": {
+      "type": "object",
+      "additionalProperties": {
+        "$ref": "#/$defs/quantity"
+      }
+    },
+    "thermal": {
+      "type": "object",
+      "additionalProperties": {
+        "$ref": "#/$defs/quantity"
+      }
+    },
+    "curves": {
+      "type": "object",
+      "additionalProperties": {
+        "$ref": "#/$defs/curve"
+      }
+    },
+    "model": {
+      "type": "object",
+      "properties": {
+        "live": {
+          "type": "object",
+          "properties": {
+            "device": {
+              "type": "string"
+            },
+            "variant": {
+              "type": ["string", "null"]
+            },
+            "p": {
+              "type": "object"
+            },
+            "pins": {
+              "type": "object",
+              "additionalProperties": {
+                "type": "string"
+              }
+            }
+          }
+        },
+        "spice": {
+          "type": "object",
+          "required": ["file"],
+          "properties": {
+            "file": {
+              "type": "string"
+            },
+            "sha256": {
+              "type": "string",
+              "pattern": "^[0-9a-f]{64}$"
+            },
+            "name": {
+              "type": "string"
+            },
+            "type": {
+              "enum": ["subckt", "model"]
+            },
+            "dialect": {
+              "enum": ["spice3", "pspice", "ltspice", "hspice"]
+            },
+            "pins": {
+              "type": "array",
+              "items": {
+                "type": "string"
+              }
+            },
+            "encrypted": {
+              "type": "boolean"
+            }
+          }
+        }
+      }
+    },
+    "provenance": {
+      "type": "object",
+      "properties": {
+        "datasheet": {
+          "type": "object",
+          "properties": {
+            "file": {
+              "type": "string"
+            },
+            "sha256": {
+              "type": "string",
+              "pattern": "^[0-9a-f]{64}$"
+            },
+            "url": {
+              "type": "string"
+            },
+            "revision": {
+              "type": "string"
+            },
+            "date": {
+              "type": "string"
+            }
+          }
+        },
+        "author": {
+          "type": "string"
+        },
+        "created": {
+          "type": "string"
+        },
+        "tool": {
+          "type": "string"
+        },
+        "verified_by": {
+          "type": "array",
+          "items": {
+            "type": "string"
+          }
+        },
+        "notes": {
+          "type": "string"
+        }
+      }
+    }
+  },
+  "allOf": [
+    {
+      "if": {
+        "properties": {
+          "kind": {
+            "const": "regulator.boost"
+          }
+        },
+        "required": ["kind"]
+      },
+      "then": {
+        "properties": {
+          "electrical": {
+            "type": "object",
+            "properties": {
+              "vin": {
+                "$ref": "#/$defs/quantity",
+                "description": "Input voltage range (V_IN), unit V, range 0..1000. Module: product table \"Input Voltage\"; IC: Recommended Operating Conditions, row \"Input Voltage\"."
+              },
+              "vout": {
+                "$ref": "#/$defs/quantity",
+                "description": "Output voltage (as set) (V_OUT), unit V, range -1000..1000. Module: the set output (or the feedback divider formula, V_OUT = V_FB·(1 + R1/R2)); IC: \"Feedback Voltage\" row and your divider."
+              },
+              "iout_max": {
+                "$ref": "#/$defs/quantity",
+                "description": "Maximum output current (I_OUT(max)), unit A, range 0.0001..1000. Product table \"Output Current\" (continuous; module ratings often need airflow, read the derating curve)."
+              },
+              "eff": {
+                "$ref": "#/$defs/quantity",
+                "description": "Efficiency at typical load (η), unit 1, range 0.05..1. Graph \"Efficiency vs Output Current\" at your V_IN / V_OUT, read at your load; store 0.9 for 90 %."
+              },
+              "fsw": {
+                "$ref": "#/$defs/quantity",
+                "description": "Switching frequency (f_SW), unit Hz, range 1000.0..100000000.0. Electrical Characteristics, row \"Switching Frequency\" (f_SW or f_OSC)."
+              },
+              "ilim": {
+                "$ref": "#/$defs/quantity",
+                "description": "Switch current limit (I_LIM), unit A, range 0..1000. Electrical Characteristics, row \"Switch Current Limit\" or \"Peak Current Limit\"."
+              },
+              "iq": {
+                "$ref": "#/$defs/quantity",
+                "description": "Quiescent / no-load input current (I_Q), unit A, range 0..1. Electrical Characteristics, row \"Quiescent Current\" (switching, no load) or module no-load input current."
+              },
+              "t_ss": {
+                "$ref": "#/$defs/quantity",
+                "description": "Soft-start time (t_SS), unit s, range 0..1. Electrical Characteristics, row \"Soft-Start Time\"; sets the live model response time constant."
+              },
+              "rdson_high": {
+                "$ref": "#/$defs/quantity",
+                "description": "High-side switch on-resistance (R_DS(on),HS), unit Ohm, range 0..100. Electrical Characteristics, row \"High-Side Switch On Resistance\" (integrated-switch ICs)."
+              },
+              "vout_min_over_vin": {
+                "$ref": "#/$defs/quantity",
+                "description": "Minimum V_OUT above V_IN (V_OUT − V_IN), unit V, range 0..100. Application Information: a boost cannot regulate when V_IN approaches V_OUT; note the stated margin (output then follows V_IN − V_F)."
+              }
+            },
+            "required": ["vin", "vout", "iout_max", "eff", "fsw"]
+          },
+          "noise": {
+            "type": "object",
+            "properties": {
+              "vripple": {
+                "$ref": "#/$defs/quantity",
+                "description": "Output ripple (peak-to-peak) (V_RIPPLE), unit V, range 0..100. Module: specification \"Output Ripple\" (mVpp, 20 MHz bandwidth); IC: the steady-state switching waveform in Typical Characteristics."
+              }
+            }
+          },
+          "thermal": {
+            "type": "object",
+            "properties": {
+              "theta_ja": {
+                "$ref": "#/$defs/quantity",
+                "description": "Thermal resistance, junction to ambient (θ_JA), unit C/W, range 0.1..2000. Thermal Characteristics / Thermal Information table, row \"Junction-to-Ambient\" (R_θJA); note the PCB it is quoted on (JEDEC 1s or 2s2p)."
+              },
+              "theta_jc": {
+                "$ref": "#/$defs/quantity",
+                "description": "Thermal resistance, junction to case (θ_JC), unit C/W, range 0.01..500. Thermal Characteristics table, row \"Junction-to-Case\" (R_θJC); for power packages use the tab / bottom value."
+              },
+              "tj_max": {
+                "$ref": "#/$defs/quantity",
+                "description": "Maximum junction temperature (T_J(max)), unit C, range 50..250. Absolute Maximum Ratings table, row \"Junction Temperature\" or \"Operating Junction Temperature\" (T_J)."
+              },
+              "pd_max": {
+                "$ref": "#/$defs/quantity",
+                "description": "Power dissipation (P_D), unit W, range 0.001..5000. Absolute Maximum Ratings, row \"Power Dissipation\" (P_D or P_tot) at T_A = 25 °C; if only a derating curve exists read its 25 °C value."
+              }
+            }
+          }
+        },
+        "required": ["electrical"]
+      }
+    },
+    {
+      "if": {
+        "properties": {
+          "kind": {
+            "const": "regulator.buck"
+          }
+        },
+        "required": ["kind"]
+      },
+      "then": {
+        "properties": {
+          "electrical": {
+            "type": "object",
+            "properties": {
+              "vin": {
+                "$ref": "#/$defs/quantity",
+                "description": "Input voltage range (V_IN), unit V, range 0..1000. Module: product table \"Input Voltage\"; IC: Recommended Operating Conditions, row \"Input Voltage\"."
+              },
+              "vout": {
+                "$ref": "#/$defs/quantity",
+                "description": "Output voltage (as set) (V_OUT), unit V, range -1000..1000. Module: the set output (or the feedback divider formula, V_OUT = V_FB·(1 + R1/R2)); IC: \"Feedback Voltage\" row and your divider."
+              },
+              "iout_max": {
+                "$ref": "#/$defs/quantity",
+                "description": "Maximum output current (I_OUT(max)), unit A, range 0.0001..1000. Product table \"Output Current\" (continuous; module ratings often need airflow, read the derating curve)."
+              },
+              "eff": {
+                "$ref": "#/$defs/quantity",
+                "description": "Efficiency at typical load (η), unit 1, range 0.05..1. Graph \"Efficiency vs Output Current\" at your V_IN / V_OUT, read at your load; store 0.9 for 90 %."
+              },
+              "fsw": {
+                "$ref": "#/$defs/quantity",
+                "description": "Switching frequency (f_SW), unit Hz, range 1000.0..100000000.0. Electrical Characteristics, row \"Switching Frequency\" (f_SW or f_OSC)."
+              },
+              "ilim": {
+                "$ref": "#/$defs/quantity",
+                "description": "Switch current limit (I_LIM), unit A, range 0..1000. Electrical Characteristics, row \"Switch Current Limit\" or \"Peak Current Limit\"."
+              },
+              "iq": {
+                "$ref": "#/$defs/quantity",
+                "description": "Quiescent / no-load input current (I_Q), unit A, range 0..1. Electrical Characteristics, row \"Quiescent Current\" (switching, no load) or module no-load input current."
+              },
+              "t_ss": {
+                "$ref": "#/$defs/quantity",
+                "description": "Soft-start time (t_SS), unit s, range 0..1. Electrical Characteristics, row \"Soft-Start Time\"; sets the live model response time constant."
+              },
+              "rdson_high": {
+                "$ref": "#/$defs/quantity",
+                "description": "High-side switch on-resistance (R_DS(on),HS), unit Ohm, range 0..100. Electrical Characteristics, row \"High-Side Switch On Resistance\" (integrated-switch ICs)."
+              },
+              "l_value": {
+                "$ref": "#/$defs/quantity",
+                "description": "Inductor value (module / recommended) (L), unit H, range 0..1. Module: BOM or schematic; IC: Application Information \"Inductor Selection\" table."
+              }
+            },
+            "required": ["vin", "vout", "iout_max", "eff", "fsw"]
+          },
+          "noise": {
+            "type": "object",
+            "properties": {
+              "vripple": {
+                "$ref": "#/$defs/quantity",
+                "description": "Output ripple (peak-to-peak) (V_RIPPLE), unit V, range 0..100. Module: specification \"Output Ripple\" (mVpp, 20 MHz bandwidth); IC: the steady-state switching waveform in Typical Characteristics."
+              }
+            }
+          },
+          "thermal": {
+            "type": "object",
+            "properties": {
+              "theta_ja": {
+                "$ref": "#/$defs/quantity",
+                "description": "Thermal resistance, junction to ambient (θ_JA), unit C/W, range 0.1..2000. Thermal Characteristics / Thermal Information table, row \"Junction-to-Ambient\" (R_θJA); note the PCB it is quoted on (JEDEC 1s or 2s2p)."
+              },
+              "theta_jc": {
+                "$ref": "#/$defs/quantity",
+                "description": "Thermal resistance, junction to case (θ_JC), unit C/W, range 0.01..500. Thermal Characteristics table, row \"Junction-to-Case\" (R_θJC); for power packages use the tab / bottom value."
+              },
+              "tj_max": {
+                "$ref": "#/$defs/quantity",
+                "description": "Maximum junction temperature (T_J(max)), unit C, range 50..250. Absolute Maximum Ratings table, row \"Junction Temperature\" or \"Operating Junction Temperature\" (T_J)."
+              },
+              "pd_max": {
+                "$ref": "#/$defs/quantity",
+                "description": "Power dissipation (P_D), unit W, range 0.001..5000. Absolute Maximum Ratings, row \"Power Dissipation\" (P_D or P_tot) at T_A = 25 °C; if only a derating curve exists read its 25 °C value."
+              }
+            }
+          }
+        },
+        "required": ["electrical"]
+      }
+    },
+    {
+      "if": {
+        "properties": {
+          "kind": {
+            "const": "passive.capacitor"
+          }
+        },
+        "required": ["kind"]
+      },
+      "then": {
+        "properties": {
+          "electrical": {
+            "type": "object",
+            "properties": {
+              "capacitance": {
+                "$ref": "#/$defs/quantity",
+                "description": "Capacitance (C), unit F, range 1e-15..10000.0. Part-number decoder or Ratings table, \"Capacitance\" (code 106 = 10 µF); for MLCCs check the DC-bias curve at your working voltage."
+              },
+              "tolerance": {
+                "$ref": "#/$defs/quantity",
+                "description": "Tolerance (±tol), unit %, range 0.01..100. Ordering code tolerance letter (K = 10 %, M = 20 %) or the Specifications table."
+              },
+              "rated_voltage": {
+                "$ref": "#/$defs/quantity",
+                "description": "Rated voltage (V_R), unit V, range 0.5..100000. Ratings table, column \"Rated Voltage\" (WV or V_R); do not use the surge voltage."
+              },
+              "esr": {
+                "$ref": "#/$defs/quantity",
+                "description": "Equivalent series resistance (ESR), unit Ohm, range 0..1000. Electrolytics: Standard Ratings table, column \"ESR\" or \"Impedance\" at 100 kHz, 20 °C; MLCC: the ESR vs frequency graph at the switching frequency."
+              },
+              "ripple_current": {
+                "$ref": "#/$defs/quantity",
+                "description": "Rated ripple current (I_ripple), unit A, range 0..1000. Standard Ratings table, column \"Rated Ripple Current\" (mA rms) at 105 °C, 100 kHz; apply the frequency multiplier table for other frequencies."
+              },
+              "leakage": {
+                "$ref": "#/$defs/quantity",
+                "description": "Leakage current (I_leak), unit A, range 0..1. Specifications table, row \"Leakage Current\" (often a formula like 0.01CV or 3 µA, after 2 minutes at rated voltage)."
+              },
+              "esl": {
+                "$ref": "#/$defs/quantity",
+                "description": "Equivalent series inductance (ESL), unit H, range 0..1e-06. Impedance vs frequency graph: ESL = 1 / ((2π f_res)² C) from the self-resonant dip, or a stated ESL row."
+              },
+              "dissipation_factor": {
+                "$ref": "#/$defs/quantity",
+                "description": "Dissipation factor (tan δ), unit 1, range 0..10. Specifications table, row \"Dissipation Factor (tan δ)\" at 120 Hz."
+              },
+              "lifetime": {
+                "$ref": "#/$defs/quantity",
+                "description": "Endurance (load life) (L_life), unit h, range 0..10000000.0. Specifications, row \"Endurance\" or \"Load Life\": hours at the maximum category temperature."
+              }
+            },
+            "required": ["capacitance"]
+          },
+          "noise": {
+            "type": "object",
+            "properties": {}
+          },
+          "thermal": {
+            "type": "object",
+            "properties": {}
+          }
+        },
+        "required": ["electrical"]
+      }
+    },
+    {
+      "if": {
+        "properties": {
+          "kind": {
+            "const": "regulator.chargepump"
+          }
+        },
+        "required": ["kind"]
+      },
+      "then": {
+        "properties": {
+          "electrical": {
+            "type": "object",
+            "properties": {
+              "mode": {
+                "$ref": "#/$defs/quantity",
+                "description": "Mode (−1 = inverter, 2 = doubler) (mode), unit 1, range -2..3. Title and Typical Application drawing: \"voltage inverter\" (−1) or \"voltage doubler\" (2)."
+              },
+              "vin": {
+                "$ref": "#/$defs/quantity",
+                "description": "Input voltage range (V_IN), unit V, range 0..100. Recommended Operating Conditions, row \"Supply Voltage\"."
+              },
+              "rout": {
+                "$ref": "#/$defs/quantity",
+                "description": "Output resistance (R_OUT), unit Ohm, range 0..10000. Electrical Characteristics, row \"Output Resistance\" (R_O) with the recommended pump capacitors (e.g. 10 µF)."
+              },
+              "fsw": {
+                "$ref": "#/$defs/quantity",
+                "description": "Oscillator frequency (f_OSC), unit Hz, range 10..100000000.0. Electrical Characteristics, row \"Oscillator Frequency\" (the pump runs at half of it on some parts)."
+              },
+              "iq": {
+                "$ref": "#/$defs/quantity",
+                "description": "Supply current (I_Q), unit A, range 0..0.1. Electrical Characteristics, row \"Supply Current\" with no load."
+              },
+              "ilim": {
+                "$ref": "#/$defs/quantity",
+                "description": "Maximum output current (I_OUT), unit A, range 0..10. Recommended Operating Conditions, or Electrical Characteristics, row \"Output Current\"."
+              },
+              "eff_power": {
+                "$ref": "#/$defs/quantity",
+                "description": "Power efficiency (η_P), unit 1, range 0..1. Electrical Characteristics, row \"Power Efficiency\" at the stated load."
+              },
+              "c_pump": {
+                "$ref": "#/$defs/quantity",
+                "description": "Recommended pump capacitor (C_1, C_2), unit F, range 0..0.01. Typical Application drawing, values of C1 (flying) and C2 (reservoir)."
+              }
+            },
+            "required": ["mode", "vin", "rout"]
+          },
+          "noise": {
+            "type": "object",
+            "properties": {}
+          },
+          "thermal": {
+            "type": "object",
+            "properties": {
+              "theta_ja": {
+                "$ref": "#/$defs/quantity",
+                "description": "Thermal resistance, junction to ambient (θ_JA), unit C/W, range 0.1..2000. Thermal Characteristics / Thermal Information table, row \"Junction-to-Ambient\" (R_θJA); note the PCB it is quoted on (JEDEC 1s or 2s2p)."
+              },
+              "theta_jc": {
+                "$ref": "#/$defs/quantity",
+                "description": "Thermal resistance, junction to case (θ_JC), unit C/W, range 0.01..500. Thermal Characteristics table, row \"Junction-to-Case\" (R_θJC); for power packages use the tab / bottom value."
+              },
+              "tj_max": {
+                "$ref": "#/$defs/quantity",
+                "description": "Maximum junction temperature (T_J(max)), unit C, range 50..250. Absolute Maximum Ratings table, row \"Junction Temperature\" or \"Operating Junction Temperature\" (T_J)."
+              },
+              "pd_max": {
+                "$ref": "#/$defs/quantity",
+                "description": "Power dissipation (P_D), unit W, range 0.001..5000. Absolute Maximum Ratings, row \"Power Dissipation\" (P_D or P_tot) at T_A = 25 °C; if only a derating curve exists read its 25 °C value."
+              }
+            }
+          }
+        },
+        "required": ["electrical"]
+      }
+    },
+    {
+      "if": {
+        "properties": {
+          "kind": {
+            "const": "analog.comparator"
+          }
+        },
+        "required": ["kind"]
+      },
+      "then": {
+        "properties": {
+          "electrical": {
+            "type": "object",
+            "properties": {
+              "vs": {
+                "$ref": "#/$defs/quantity",
+                "description": "Supply voltage range (total) (V_S), unit V, range 0.5..100. Recommended Operating Conditions, row \"Supply Voltage\"."
+              },
+              "tpd": {
+                "$ref": "#/$defs/quantity",
+                "description": "Propagation delay (t_PD), unit s, range 1e-11..0.01. Switching Characteristics, row \"Response Time\" or \"Propagation Delay\" with the stated overdrive (e.g. 5 mV or 100 mV) and pull-up."
+              },
+              "hyst": {
+                "$ref": "#/$defs/quantity",
+                "description": "Input hysteresis (V_HYST), unit V, range 0..1. Electrical Characteristics, row \"Input Hysteresis\"; 0 when the part has none (most LM393-class parts)."
+              },
+              "output_type": {
+                "$ref": "#/$defs/quantity",
+                "description": "Open-drain / open-collector output (1 = yes) (OD), unit 1, range 0..1. Block diagram or pin description: an output transistor with no internal pull-up means open collector / drain (1); push-pull is 0."
+              },
+              "vos": {
+                "$ref": "#/$defs/quantity",
+                "description": "Input offset voltage (V_OS), unit V, range 0..0.1. Electrical Characteristics, row \"Input Offset Voltage\" at 25 °C."
+              },
+              "ib": {
+                "$ref": "#/$defs/quantity",
+                "description": "Input bias current (I_B), unit A, range 0..0.001. Electrical Characteristics, row \"Input Bias Current\"."
+              },
+              "iq": {
+                "$ref": "#/$defs/quantity",
+                "description": "Supply current (I_Q), unit A, range 0..0.1. Electrical Characteristics, row \"Supply Current\" (per comparator)."
+              },
+              "isink": {
+                "$ref": "#/$defs/quantity",
+                "description": "Output sink current (I_SINK), unit A, range 0..1. Electrical Characteristics, row \"Output Sink Current\" at V_O = 1.5 V."
+              },
+              "vol": {
+                "$ref": "#/$defs/quantity",
+                "description": "Output low voltage (V_OL), unit V, range 0..5. Electrical Characteristics, row \"Low-Level Output Voltage\" at the stated sink current."
+              }
+            },
+            "required": ["tpd", "output_type"]
+          },
+          "noise": {
+            "type": "object",
+            "properties": {}
+          },
+          "thermal": {
+            "type": "object",
+            "properties": {
+              "theta_ja": {
+                "$ref": "#/$defs/quantity",
+                "description": "Thermal resistance, junction to ambient (θ_JA), unit C/W, range 0.1..2000. Thermal Characteristics / Thermal Information table, row \"Junction-to-Ambient\" (R_θJA); note the PCB it is quoted on (JEDEC 1s or 2s2p)."
+              },
+              "theta_jc": {
+                "$ref": "#/$defs/quantity",
+                "description": "Thermal resistance, junction to case (θ_JC), unit C/W, range 0.01..500. Thermal Characteristics table, row \"Junction-to-Case\" (R_θJC); for power packages use the tab / bottom value."
+              },
+              "tj_max": {
+                "$ref": "#/$defs/quantity",
+                "description": "Maximum junction temperature (T_J(max)), unit C, range 50..250. Absolute Maximum Ratings table, row \"Junction Temperature\" or \"Operating Junction Temperature\" (T_J)."
+              },
+              "pd_max": {
+                "$ref": "#/$defs/quantity",
+                "description": "Power dissipation (P_D), unit W, range 0.001..5000. Absolute Maximum Ratings, row \"Power Dissipation\" (P_D or P_tot) at T_A = 25 °C; if only a derating curve exists read its 25 °C value."
+              }
+            }
+          }
+        },
+        "required": ["electrical"]
+      }
+    },
+    {
+      "if": {
+        "properties": {
+          "kind": {
+            "const": "passive.crystal"
+          }
+        },
+        "required": ["kind"]
+      },
+      "then": {
+        "properties": {
+          "electrical": {
+            "type": "object",
+            "properties": {
+              "frequency": {
+                "$ref": "#/$defs/quantity",
+                "description": "Nominal frequency (f_0), unit Hz, range 1000.0..1000000000.0. Part-number decoder or the Electrical Characteristics row \"Nominal Frequency\"."
+              },
+              "tolerance_ppm": {
+                "$ref": "#/$defs/quantity",
+                "description": "Frequency tolerance at 25 °C (Δf/f), unit ppm, range 0..10000. Electrical Characteristics, row \"Frequency Tolerance\" at 25 °C (±ppm)."
+              },
+              "stability_ppm": {
+                "$ref": "#/$defs/quantity",
+                "description": "Frequency stability over temperature (Δf/f(T)), unit ppm, range 0..10000. Electrical Characteristics, row \"Frequency Stability\" over the operating temperature range."
+              },
+              "load_capacitance": {
+                "$ref": "#/$defs/quantity",
+                "description": "Load capacitance (C_L), unit F, range 1e-13..1e-09. Electrical Characteristics, row \"Load Capacitance\" (C_L, pF); the two oscillator caps are ≈ 2·(C_L − C_stray)."
+              },
+              "esr": {
+                "$ref": "#/$defs/quantity",
+                "description": "Equivalent series resistance (ESR (R1)), unit Ohm, range 0..1000000.0. Electrical Characteristics, row \"ESR\" or \"Motional Resistance R1\" (max), per frequency range."
+              },
+              "c0": {
+                "$ref": "#/$defs/quantity",
+                "description": "Shunt capacitance (C_0), unit F, range 0..1e-10. Electrical Characteristics, row \"Shunt Capacitance C0\" (pF, max)."
+              },
+              "c1": {
+                "$ref": "#/$defs/quantity",
+                "description": "Motional capacitance (C_1), unit F, range 0..1e-12. Equivalent circuit section or row \"Motional Capacitance C1\" (fF); often only in the detailed spec."
+              },
+              "drive_level": {
+                "$ref": "#/$defs/quantity",
+                "description": "Maximum drive level (DL), unit W, range 0..0.1. Electrical Characteristics, row \"Drive Level\" (µW)."
+              }
+            },
+            "required": ["frequency", "load_capacitance"]
+          },
+          "noise": {
+            "type": "object",
+            "properties": {}
+          },
+          "thermal": {
+            "type": "object",
+            "properties": {}
+          }
+        },
+        "required": ["electrical"]
+      }
+    },
+    {
+      "if": {
+        "properties": {
+          "kind": {
+            "const": "diode.rectifier"
+          }
+        },
+        "required": ["kind"]
+      },
+      "then": {
+        "properties": {
+          "electrical": {
+            "type": "object",
+            "properties": {
+              "vf": {
+                "$ref": "#/$defs/quantity",
+                "description": "Forward voltage (V_F), unit V, range 0.05..20. Electrical Characteristics table, row \"Forward Voltage\" (V_F) at the stated I_F; put that I_F in the conditions."
+              },
+              "vrrm": {
+                "$ref": "#/$defs/quantity",
+                "description": "Repetitive peak reverse voltage (V_RRM), unit V, range 1..100000. Absolute Maximum Ratings, row \"Peak Repetitive Reverse Voltage\" (V_RRM) or \"DC Blocking Voltage\" (V_R)."
+              },
+              "if_avg": {
+                "$ref": "#/$defs/quantity",
+                "description": "Average forward current (I_F(AV)), unit A, range 0.0001..10000. Absolute Maximum Ratings, row \"Average Rectified Forward Current\" (I_F(AV) or I_O)."
+              },
+              "ifsm": {
+                "$ref": "#/$defs/quantity",
+                "description": "Surge forward current (I_FSM), unit A, range 0..100000. Absolute Maximum Ratings, row \"Non-repetitive Peak Forward Surge Current\" (I_FSM, 8.3 ms half sine)."
+              },
+              "ir": {
+                "$ref": "#/$defs/quantity",
+                "description": "Reverse leakage current (I_R), unit A, range 0..1. Electrical Characteristics, row \"Reverse Current\" (I_R) at the rated V_R, 25 °C (the 100 °C value is much larger)."
+              },
+              "cj": {
+                "$ref": "#/$defs/quantity",
+                "description": "Junction capacitance (C_J), unit F, range 0..1e-06. Electrical Characteristics, row \"Junction Capacitance\" (C_J or C_T) at V_R = 4 V, 1 MHz, or the C vs V_R graph."
+              },
+              "n_ideality": {
+                "$ref": "#/$defs/quantity",
+                "description": "Emission coefficient (model) (n), unit 1, range 0.5..5. Not in the datasheet: fit from two points of the \"Forward Current vs Forward Voltage\" graph (n = ΔV_F / (V_T·ln(I2/I1))); leave empty for the rectifier default."
+              },
+              "rs": {
+                "$ref": "#/$defs/quantity",
+                "description": "Series resistance (model) (R_S), unit Ohm, range 0..1000. Not in the datasheet: slope of the V_F vs I_F graph at high current (ΔV_F / ΔI_F)."
+              },
+              "trr": {
+                "$ref": "#/$defs/quantity",
+                "description": "Reverse recovery time (t_rr), unit s, range 0..0.001. Electrical Characteristics, row \"Reverse Recovery Time\" (t_rr) with its I_F / I_R / I_rr test conditions."
+              }
+            },
+            "required": ["vf"]
+          },
+          "noise": {
+            "type": "object",
+            "properties": {}
+          },
+          "thermal": {
+            "type": "object",
+            "properties": {
+              "theta_ja": {
+                "$ref": "#/$defs/quantity",
+                "description": "Thermal resistance, junction to ambient (θ_JA), unit C/W, range 0.1..2000. Thermal Characteristics / Thermal Information table, row \"Junction-to-Ambient\" (R_θJA); note the PCB it is quoted on (JEDEC 1s or 2s2p)."
+              },
+              "theta_jc": {
+                "$ref": "#/$defs/quantity",
+                "description": "Thermal resistance, junction to case (θ_JC), unit C/W, range 0.01..500. Thermal Characteristics table, row \"Junction-to-Case\" (R_θJC); for power packages use the tab / bottom value."
+              },
+              "tj_max": {
+                "$ref": "#/$defs/quantity",
+                "description": "Maximum junction temperature (T_J(max)), unit C, range 50..250. Absolute Maximum Ratings table, row \"Junction Temperature\" or \"Operating Junction Temperature\" (T_J)."
+              },
+              "pd_max": {
+                "$ref": "#/$defs/quantity",
+                "description": "Power dissipation (P_D), unit W, range 0.001..5000. Absolute Maximum Ratings, row \"Power Dissipation\" (P_D or P_tot) at T_A = 25 °C; if only a derating curve exists read its 25 °C value."
+              }
+            }
+          }
+        },
+        "required": ["electrical"]
+      }
+    },
+    {
+      "if": {
+        "properties": {
+          "kind": {
+            "const": "passive.fuse"
+          }
+        },
+        "required": ["kind"]
+      },
+      "then": {
+        "properties": {
+          "electrical": {
+            "type": "object",
+            "properties": {
+              "i_rated": {
+                "$ref": "#/$defs/quantity",
+                "description": "Rated current (I_N), unit A, range 0.001..10000. Part-number decoder or the Ratings table, column \"Ampere Rating\"."
+              },
+              "cold_resistance": {
+                "$ref": "#/$defs/quantity",
+                "description": "Cold resistance (R_cold), unit Ohm, range 0..1000. Electrical Characteristics table, column \"Nominal Cold Resistance\" (Ω) for your current rating."
+              },
+              "trip_factor": {
+                "$ref": "#/$defs/quantity",
+                "description": "Trip multiple (live model) (I_trip/I_N), unit 1, range 1..10. Time-Current Curve: the multiple of I_N that opens the fuse in about 1 s (typically 2 for fast-acting, 3 to 5 for slow-blow)."
+              },
+              "voltage_rating": {
+                "$ref": "#/$defs/quantity",
+                "description": "Voltage rating (V_R), unit V, range 1..100000. Ratings table, column \"Voltage Rating\" (AC and DC are often different)."
+              },
+              "breaking_capacity": {
+                "$ref": "#/$defs/quantity",
+                "description": "Breaking capacity (I_break), unit A, range 0..1000000.0. Ratings table, column \"Interrupting Rating\" or \"Breaking Capacity\" at rated voltage."
+              },
+              "i2t": {
+                "$ref": "#/$defs/quantity",
+                "description": "Melting I²t (I²t), unit A2s, range 0..1000000000.0. Electrical Characteristics, column \"Nominal Melting I²t\" (A² s)."
+              }
+            },
+            "required": ["i_rated"]
+          },
+          "noise": {
+            "type": "object",
+            "properties": {}
+          },
+          "thermal": {
+            "type": "object",
+            "properties": {}
+          }
+        },
+        "required": ["electrical"]
+      }
+    },
+    {
+      "if": {
+        "properties": {
+          "kind": {
+            "const": "transistor.igbt"
+          }
+        },
+        "required": ["kind"]
+      },
+      "then": {
+        "properties": {
+          "electrical": {
+            "type": "object",
+            "properties": {
+              "vces": {
+                "$ref": "#/$defs/quantity",
+                "description": "Collector-emitter voltage (V_CES), unit V, range 10..10000. Absolute Maximum Ratings, row \"Collector-Emitter Voltage\" (V_CES)."
+              },
+              "ic_max": {
+                "$ref": "#/$defs/quantity",
+                "description": "Continuous collector current (I_C), unit A, range 0.1..10000. Absolute Maximum Ratings, row \"Continuous Collector Current\" at T_C = 100 °C (more realistic than 25 °C)."
+              },
+              "vge_th": {
+                "$ref": "#/$defs/quantity",
+                "description": "Gate threshold voltage (V_GE(th)), unit V, range 1..15. Electrical Characteristics, row \"Gate-Emitter Threshold Voltage\" (V_GE(th)) at I_C = 250 µA..1 mA, V_CE = V_GE."
+              },
+              "vce_sat": {
+                "$ref": "#/$defs/quantity",
+                "description": "Collector-emitter saturation voltage (V_CE(sat)), unit V, range 0.3..20. Electrical Characteristics, row \"Collector-Emitter Saturation Voltage\" at the nominal I_C and V_GE = 15 V; put both in the conditions."
+              },
+              "gfs": {
+                "$ref": "#/$defs/quantity",
+                "description": "Forward transconductance (g_fs), unit S, range 0..10000. Electrical Characteristics, row \"Transconductance\" (g_fs), if given."
+              },
+              "cies": {
+                "$ref": "#/$defs/quantity",
+                "description": "Input capacitance (C_ies), unit F, range 0..1e-06. Dynamic Characteristics, row \"Input Capacitance\" (C_ies)."
+              },
+              "qg": {
+                "$ref": "#/$defs/quantity",
+                "description": "Total gate charge (Q_G), unit C, range 0..1e-05. Dynamic Characteristics, row \"Gate Charge Total\" (Q_G) at V_GE = 15 V."
+              },
+              "eon": {
+                "$ref": "#/$defs/quantity",
+                "description": "Turn-on switching energy (E_on), unit J, range 0..10. Switching Characteristics, row \"Turn-On Switching Loss\" (E_on) at the stated I_C, V_CE, R_G."
+              },
+              "eoff": {
+                "$ref": "#/$defs/quantity",
+                "description": "Turn-off switching energy (E_off), unit J, range 0..10. Switching Characteristics, row \"Turn-Off Switching Loss\" (E_off)."
+              }
+            },
+            "required": ["vge_th", "vce_sat"]
+          },
+          "noise": {
+            "type": "object",
+            "properties": {}
+          },
+          "thermal": {
+            "type": "object",
+            "properties": {
+              "theta_ja": {
+                "$ref": "#/$defs/quantity",
+                "description": "Thermal resistance, junction to ambient (θ_JA), unit C/W, range 0.1..2000. Thermal Characteristics / Thermal Information table, row \"Junction-to-Ambient\" (R_θJA); note the PCB it is quoted on (JEDEC 1s or 2s2p)."
+              },
+              "theta_jc": {
+                "$ref": "#/$defs/quantity",
+                "description": "Thermal resistance, junction to case (θ_JC), unit C/W, range 0.01..500. Thermal Characteristics table, row \"Junction-to-Case\" (R_θJC); for power packages use the tab / bottom value."
+              },
+              "tj_max": {
+                "$ref": "#/$defs/quantity",
+                "description": "Maximum junction temperature (T_J(max)), unit C, range 50..250. Absolute Maximum Ratings table, row \"Junction Temperature\" or \"Operating Junction Temperature\" (T_J)."
+              },
+              "pd_max": {
+                "$ref": "#/$defs/quantity",
+                "description": "Power dissipation (P_D), unit W, range 0.001..5000. Absolute Maximum Ratings, row \"Power Dissipation\" (P_D or P_tot) at T_A = 25 °C; if only a derating curve exists read its 25 °C value."
+              }
+            }
+          }
+        },
+        "required": ["electrical"]
+      }
+    },
+    {
+      "if": {
+        "properties": {
+          "kind": {
+            "const": "passive.inductor"
+          }
+        },
+        "required": ["kind"]
+      },
+      "then": {
+        "properties": {
+          "electrical": {
+            "type": "object",
+            "properties": {
+              "inductance": {
+                "$ref": "#/$defs/quantity",
+                "description": "Inductance (L), unit H, range 1e-12..10000.0. Electrical Specifications table, column \"Inductance\" (L0 at 0 A, test frequency 100 kHz or 1 MHz)."
+              },
+              "tolerance": {
+                "$ref": "#/$defs/quantity",
+                "description": "Tolerance (±tol), unit %, range 0.1..100. Table header or footnote, \"Inductance tolerance\" (typically ±20 %)."
+              },
+              "dcr": {
+                "$ref": "#/$defs/quantity",
+                "description": "DC resistance (DCR), unit Ohm, range 0..1000. Electrical Specifications table, column \"DCR\" (typ and max, mΩ, at 20 °C)."
+              },
+              "isat": {
+                "$ref": "#/$defs/quantity",
+                "description": "Saturation current (I_sat), unit A, range 0..10000. Electrical Specifications table, column \"I_sat\": the current where L drops by 10 %, 20 % or 30 % (read the footnote for which)."
+              },
+              "irms": {
+                "$ref": "#/$defs/quantity",
+                "description": "Rated (heating) current (I_rms), unit A, range 0..10000. Electrical Specifications table, column \"I_rms\" or \"I_rated\": current for a 40 K temperature rise."
+              },
+              "srf": {
+                "$ref": "#/$defs/quantity",
+                "description": "Self-resonant frequency (SRF), unit Hz, range 1000.0..100000000000.0. Electrical Specifications table, column \"SRF\" (MHz); stay well below it."
+              }
+            },
+            "required": ["inductance"]
+          },
+          "noise": {
+            "type": "object",
+            "properties": {}
+          },
+          "thermal": {
+            "type": "object",
+            "properties": {}
+          }
+        },
+        "required": ["electrical"]
+      }
+    },
+    {
+      "if": {
+        "properties": {
+          "kind": {
+            "const": "transistor.jfet"
+          }
+        },
+        "required": ["kind"]
+      },
+      "then": {
+        "properties": {
+          "electrical": {
+            "type": "object",
+            "properties": {
+              "vgs_off": {
+                "$ref": "#/$defs/quantity",
+                "description": "Gate-source cut-off voltage (V_GS(off)), unit V, range -50..50. Electrical Characteristics, \"OFF Characteristics\", row \"Gate-Source Cutoff Voltage\" (V_GS(off)) at V_DS = 15 V, I_D = 10 nA; keep its sign (negative for N-channel)."
+              },
+              "idss": {
+                "$ref": "#/$defs/quantity",
+                "description": "Zero-gate-voltage drain current (I_DSS), unit A, range 1e-06..10. Electrical Characteristics, \"ON Characteristics\", row \"Zero-Gate-Voltage Drain Current\" (I_DSS) at V_DS = 15 V, V_GS = 0. Positive number."
+              },
+              "gfs": {
+                "$ref": "#/$defs/quantity",
+                "description": "Forward transfer admittance (|y_fs|), unit S, range 0..10. Small-Signal Characteristics, row \"Forward Transfer Admittance\" (|y_fs| or g_fs) at 1 kHz."
+              },
+              "vds_max": {
+                "$ref": "#/$defs/quantity",
+                "description": "Drain-source voltage (V_DS), unit V, range 1..1000. Absolute Maximum Ratings, row \"Drain-Source Voltage\"."
+              },
+              "igss": {
+                "$ref": "#/$defs/quantity",
+                "description": "Gate reverse current (I_GSS), unit A, range 0..0.001. OFF Characteristics, row \"Gate Reverse Current\" (I_GSS) at the stated V_GS."
+              },
+              "ciss": {
+                "$ref": "#/$defs/quantity",
+                "description": "Input capacitance (C_iss), unit F, range 0..1e-09. Small-Signal Characteristics, row \"Input Capacitance\" (C_iss)."
+              },
+              "crss": {
+                "$ref": "#/$defs/quantity",
+                "description": "Reverse transfer capacitance (C_rss), unit F, range 0..1e-09. Small-Signal Characteristics, row \"Reverse Transfer Capacitance\" (C_rss)."
+              }
+            },
+            "required": ["vgs_off", "idss"]
+          },
+          "noise": {
+            "type": "object",
+            "properties": {
+              "en": {
+                "$ref": "#/$defs/quantity",
+                "description": "Input voltage noise density (e_n), unit V/rtHz, range 0..1e-05. Small-Signal Characteristics, row \"Equivalent Short-Circuit Input Noise Voltage\" (nV/√Hz) at 1 kHz."
+              }
+            }
+          },
+          "thermal": {
+            "type": "object",
+            "properties": {
+              "theta_ja": {
+                "$ref": "#/$defs/quantity",
+                "description": "Thermal resistance, junction to ambient (θ_JA), unit C/W, range 0.1..2000. Thermal Characteristics / Thermal Information table, row \"Junction-to-Ambient\" (R_θJA); note the PCB it is quoted on (JEDEC 1s or 2s2p)."
+              },
+              "theta_jc": {
+                "$ref": "#/$defs/quantity",
+                "description": "Thermal resistance, junction to case (θ_JC), unit C/W, range 0.01..500. Thermal Characteristics table, row \"Junction-to-Case\" (R_θJC); for power packages use the tab / bottom value."
+              },
+              "tj_max": {
+                "$ref": "#/$defs/quantity",
+                "description": "Maximum junction temperature (T_J(max)), unit C, range 50..250. Absolute Maximum Ratings table, row \"Junction Temperature\" or \"Operating Junction Temperature\" (T_J)."
+              },
+              "pd_max": {
+                "$ref": "#/$defs/quantity",
+                "description": "Power dissipation (P_D), unit W, range 0.001..5000. Absolute Maximum Ratings, row \"Power Dissipation\" (P_D or P_tot) at T_A = 25 °C; if only a derating curve exists read its 25 °C value."
+              }
+            }
+          }
+        },
+        "required": ["electrical"]
+      }
+    },
+    {
+      "if": {
+        "properties": {
+          "kind": {
+            "const": "regulator.ldo"
+          }
+        },
+        "required": ["kind"]
+      },
+      "then": {
+        "properties": {
+          "electrical": {
+            "type": "object",
+            "properties": {
+              "vout": {
+                "$ref": "#/$defs/quantity",
+                "description": "Output voltage (V_OUT), unit V, range 0..60. Electrical Characteristics table, row \"Output Voltage\", at the nominal load current (pick the row for your fixed-voltage option)."
+              },
+              "vdo": {
+                "$ref": "#/$defs/quantity",
+                "description": "Dropout voltage (V_DO), unit V, range 0..10. Electrical Characteristics, row \"Dropout Voltage\" at I_OUT max; if only a curve exists read \"Dropout vs Load Current\" at your maximum load."
+              },
+              "iout_max": {
+                "$ref": "#/$defs/quantity",
+                "description": "Maximum output current (I_OUT(max)), unit A, range 0.0001..100. Recommended Operating Conditions, row \"Output Current\" (not Absolute Maximum Ratings)."
+              },
+              "ilim": {
+                "$ref": "#/$defs/quantity",
+                "description": "Current limit (I_LIM), unit A, range 0.0001..100. Electrical Characteristics, row \"Current Limit\" or \"Short Circuit Current\"."
+              },
+              "iq": {
+                "$ref": "#/$defs/quantity",
+                "description": "Quiescent current (I_Q), unit A, range 0..0.1. Electrical Characteristics, row \"Quiescent Current\" or \"Ground Pin Current\" with no load, EN high."
+              },
+              "vin": {
+                "$ref": "#/$defs/quantity",
+                "description": "Input voltage range (V_IN), unit V, range 0..100. Recommended Operating Conditions, row \"Input Voltage\"."
+              },
+              "line_reg": {
+                "$ref": "#/$defs/quantity",
+                "description": "Line regulation (ΔV_OUT/ΔV_IN), unit %/V, range 0..10. Electrical Characteristics, row \"Line Regulation\"; convert mV/V to %/V by dividing by V_OUT."
+              },
+              "load_reg": {
+                "$ref": "#/$defs/quantity",
+                "description": "Load regulation (ΔV_OUT), unit %, range 0..20. Electrical Characteristics, row \"Load Regulation\", 1 mA to I_OUT max."
+              },
+              "cout_min": {
+                "$ref": "#/$defs/quantity",
+                "description": "Minimum output capacitor (C_OUT(min)), unit F, range 0..1. Application Information, \"Output Capacitor\"; ceramic is fine when no minimum ESR is given."
+              },
+              "esr_min": {
+                "$ref": "#/$defs/quantity",
+                "description": "Output capacitor ESR, minimum (ESR_min), unit Ohm, range 0..100. Graph \"Stability Region vs ESR\", if present; leave empty for ceramic-stable parts."
+              },
+              "esr_max": {
+                "$ref": "#/$defs/quantity",
+                "description": "Output capacitor ESR, maximum (ESR_max), unit Ohm, range 0..100. Same graph, upper edge of the stable region."
+              }
+            },
+            "required": ["vout", "vdo", "iout_max", "iq", "vin", "cout_min"]
+          },
+          "noise": {
+            "type": "object",
+            "properties": {
+              "psrr": {
+                "$ref": "#/$defs/quantity",
+                "description": "PSRR at 1 kHz (PSRR), unit dB, range 0..140. Graph \"PSRR vs Frequency\" (or row \"Ripple Rejection\") at 1 kHz; add more points as a curve for accuracy."
+              },
+              "noise": {
+                "$ref": "#/$defs/quantity",
+                "description": "Output noise (V_N), unit V, range 0..0.01. Electrical Characteristics, row \"Output Noise Voltage\" (e_n or V_N, µVrms); note the bandwidth it is quoted over."
+              }
+            }
+          },
+          "thermal": {
+            "type": "object",
+            "properties": {
+              "theta_ja": {
+                "$ref": "#/$defs/quantity",
+                "description": "Thermal resistance, junction to ambient (θ_JA), unit C/W, range 0.1..2000. Thermal Characteristics / Thermal Information table, row \"Junction-to-Ambient\" (R_θJA); note the PCB it is quoted on (JEDEC 1s or 2s2p)."
+              },
+              "theta_jc": {
+                "$ref": "#/$defs/quantity",
+                "description": "Thermal resistance, junction to case (θ_JC), unit C/W, range 0.01..500. Thermal Characteristics table, row \"Junction-to-Case\" (R_θJC); for power packages use the tab / bottom value."
+              },
+              "tj_max": {
+                "$ref": "#/$defs/quantity",
+                "description": "Maximum junction temperature (T_J(max)), unit C, range 50..250. Absolute Maximum Ratings or Recommended Operating Conditions, row \"Junction Temperature\"; also note the thermal shutdown threshold."
+              },
+              "pd_max": {
+                "$ref": "#/$defs/quantity",
+                "description": "Power dissipation (P_D), unit W, range 0.001..5000. Absolute Maximum Ratings, row \"Power Dissipation\" (P_D or P_tot) at T_A = 25 °C; if only a derating curve exists read its 25 °C value."
+              }
+            }
+          }
+        },
+        "required": ["electrical"]
+      }
+    },
+    {
+      "if": {
+        "properties": {
+          "kind": {
+            "const": "diode.led"
+          }
+        },
+        "required": ["kind"]
+      },
+      "then": {
+        "properties": {
+          "electrical": {
+            "type": "object",
+            "properties": {
+              "vf": {
+                "$ref": "#/$defs/quantity",
+                "description": "Forward voltage (V_F), unit V, range 0.5..60. Electro-Optical Characteristics table, row \"Forward Voltage\" (V_F) at I_F = 20 mA (or the stated test current)."
+              },
+              "if_max": {
+                "$ref": "#/$defs/quantity",
+                "description": "Continuous forward current (I_F), unit A, range 0.0001..100. Absolute Maximum Ratings, row \"Forward Current\" (DC, I_F)."
+              },
+              "ifp": {
+                "$ref": "#/$defs/quantity",
+                "description": "Peak forward current (I_FP), unit A, range 0..1000. Absolute Maximum Ratings, row \"Peak Forward Current\" with its duty cycle and pulse width."
+              },
+              "vr_max": {
+                "$ref": "#/$defs/quantity",
+                "description": "Reverse voltage (V_R), unit V, range 0..100. Absolute Maximum Ratings, row \"Reverse Voltage\" (often 5 V; LEDs are not meant to block)."
+              },
+              "wavelength": {
+                "$ref": "#/$defs/quantity",
+                "description": "Dominant wavelength (λ_d), unit m, range 1e-07..2e-06. Electro-Optical Characteristics, row \"Dominant Wavelength\" (nm, store in metres)."
+              },
+              "luminous_intensity": {
+                "$ref": "#/$defs/quantity",
+                "description": "Luminous intensity (I_V), unit cd, range 0..1000000.0. Electro-Optical Characteristics, row \"Luminous Intensity\" (mcd) at the test current."
+              },
+              "viewing_angle": {
+                "$ref": "#/$defs/quantity",
+                "description": "Viewing angle (2θ½) (2θ½), unit deg, range 0..360. Electro-Optical Characteristics, row \"Viewing Angle\" or the radiation pattern diagram."
+              },
+              "n_ideality": {
+                "$ref": "#/$defs/quantity",
+                "description": "Emission coefficient (model) (n), unit 1, range 0.5..10. Not in the datasheet: fit two points of the \"Forward Current vs Forward Voltage\" graph; leave empty for 1.9."
+              },
+              "rs": {
+                "$ref": "#/$defs/quantity",
+                "description": "Series resistance (model) (R_S), unit Ohm, range 0..1000. Not in the datasheet: slope of the I_F vs V_F graph near the rated current."
+              }
+            },
+            "required": ["vf"]
+          },
+          "noise": {
+            "type": "object",
+            "properties": {}
+          },
+          "thermal": {
+            "type": "object",
+            "properties": {
+              "theta_ja": {
+                "$ref": "#/$defs/quantity",
+                "description": "Thermal resistance, junction to ambient (θ_JA), unit C/W, range 0.1..2000. Thermal Characteristics / Thermal Information table, row \"Junction-to-Ambient\" (R_θJA); note the PCB it is quoted on (JEDEC 1s or 2s2p)."
+              },
+              "theta_jc": {
+                "$ref": "#/$defs/quantity",
+                "description": "Thermal resistance, junction to case (θ_JC), unit C/W, range 0.01..500. Thermal Characteristics table, row \"Junction-to-Case\" (R_θJC); for power packages use the tab / bottom value."
+              },
+              "tj_max": {
+                "$ref": "#/$defs/quantity",
+                "description": "Maximum junction temperature (T_J(max)), unit C, range 50..250. Absolute Maximum Ratings table, row \"Junction Temperature\" or \"Operating Junction Temperature\" (T_J)."
+              },
+              "pd_max": {
+                "$ref": "#/$defs/quantity",
+                "description": "Power dissipation (P_D), unit W, range 0.001..5000. Absolute Maximum Ratings, row \"Power Dissipation\" (P_D or P_tot) at T_A = 25 °C; if only a derating curve exists read its 25 °C value."
+              }
+            }
+          }
+        },
+        "required": ["electrical"]
+      }
+    },
+    {
+      "if": {
+        "properties": {
+          "kind": {
+            "const": "logic.gate"
+          }
+        },
+        "required": ["kind"]
+      },
+      "then": {
+        "properties": {
+          "electrical": {
+            "type": "object",
+            "properties": {
+              "vcc": {
+                "$ref": "#/$defs/quantity",
+                "description": "Supply voltage (V_CC), unit V, range 0.5..20. Recommended Operating Conditions, row \"Supply Voltage\" (V_CC); the live model uses typ as the logic high level."
+              },
+              "tpd": {
+                "$ref": "#/$defs/quantity",
+                "description": "Propagation delay (t_PD), unit s, range 1e-12..0.001. Switching Characteristics, rows t_PLH / t_PHL at your V_CC and C_L = 15 or 50 pF; use the larger."
+              },
+              "vih": {
+                "$ref": "#/$defs/quantity",
+                "description": "High-level input voltage (V_IH), unit V, range 0..20. Recommended Operating Conditions / DC Characteristics, row \"High-Level Input Voltage\" at your V_CC."
+              },
+              "vil": {
+                "$ref": "#/$defs/quantity",
+                "description": "Low-level input voltage (V_IL), unit V, range 0..20. Same table, row \"Low-Level Input Voltage\"."
+              },
+              "ioh": {
+                "$ref": "#/$defs/quantity",
+                "description": "High-level output current (I_OH), unit A, range 0..1. Recommended Operating Conditions, row \"High-Level Output Current\" (magnitude)."
+              },
+              "iol": {
+                "$ref": "#/$defs/quantity",
+                "description": "Low-level output current (I_OL), unit A, range 0..1. Recommended Operating Conditions, row \"Low-Level Output Current\"."
+              },
+              "icc": {
+                "$ref": "#/$defs/quantity",
+                "description": "Quiescent supply current (I_CC), unit A, range 0..0.1. DC Characteristics, row \"Supply Current\" (static, inputs at a rail)."
+              },
+              "cin": {
+                "$ref": "#/$defs/quantity",
+                "description": "Input capacitance (C_I), unit F, range 0..1e-10. DC / Switching Characteristics, row \"Input Capacitance\" (C_I)."
+              }
+            },
+            "required": ["vcc", "tpd"]
+          },
+          "noise": {
+            "type": "object",
+            "properties": {}
+          },
+          "thermal": {
+            "type": "object",
+            "properties": {
+              "theta_ja": {
+                "$ref": "#/$defs/quantity",
+                "description": "Thermal resistance, junction to ambient (θ_JA), unit C/W, range 0.1..2000. Thermal Characteristics / Thermal Information table, row \"Junction-to-Ambient\" (R_θJA); note the PCB it is quoted on (JEDEC 1s or 2s2p)."
+              },
+              "theta_jc": {
+                "$ref": "#/$defs/quantity",
+                "description": "Thermal resistance, junction to case (θ_JC), unit C/W, range 0.01..500. Thermal Characteristics table, row \"Junction-to-Case\" (R_θJC); for power packages use the tab / bottom value."
+              },
+              "tj_max": {
+                "$ref": "#/$defs/quantity",
+                "description": "Maximum junction temperature (T_J(max)), unit C, range 50..250. Absolute Maximum Ratings table, row \"Junction Temperature\" or \"Operating Junction Temperature\" (T_J)."
+              },
+              "pd_max": {
+                "$ref": "#/$defs/quantity",
+                "description": "Power dissipation (P_D), unit W, range 0.001..5000. Absolute Maximum Ratings, row \"Power Dissipation\" (P_D or P_tot) at T_A = 25 °C; if only a derating curve exists read its 25 °C value."
+              }
+            }
+          }
+        },
+        "required": ["electrical"]
+      }
+    },
+    {
+      "if": {
+        "properties": {
+          "kind": {
+            "const": "transistor.nmos"
+          }
+        },
+        "required": ["kind"]
+      },
+      "then": {
+        "properties": {
+          "electrical": {
+            "type": "object",
+            "properties": {
+              "vds_max": {
+                "$ref": "#/$defs/quantity",
+                "description": "Drain-source voltage (V_DS), unit V, range 1..10000. Absolute Maximum Ratings, row \"Drain-Source Voltage\" (V_DSS). Store as a positive number."
+              },
+              "id_max": {
+                "$ref": "#/$defs/quantity",
+                "description": "Continuous drain current (I_D), unit A, range 0.0001..10000. Absolute Maximum Ratings, row \"Continuous Drain Current\" at T_A = 25 °C (the T_C = 25 °C value assumes an ideal heatsink). Positive number."
+              },
+              "vgs_th": {
+                "$ref": "#/$defs/quantity",
+                "description": "Gate threshold voltage (V_GS(th)), unit V, range 0.1..20. Electrical Characteristics, \"Static\", row \"Gate Threshold Voltage\" at V_DS = V_GS, I_D = 250 µA. Store as a positive number."
+              },
+              "rds_on": {
+                "$ref": "#/$defs/quantity",
+                "description": "Drain-source on-resistance (R_DS(on)), unit Ohm, range 1e-05..10000. Electrical Characteristics, row \"Static Drain-Source On-Resistance\" at the V_GS you will drive (e.g. V_GS = 4.5 V); put that V_GS in the conditions."
+              },
+              "vgs_max": {
+                "$ref": "#/$defs/quantity",
+                "description": "Gate-source voltage (V_GS(max)), unit V, range 1..100. Absolute Maximum Ratings, row \"Gate-to-Source Voltage\" (±V_GS)."
+              },
+              "ciss": {
+                "$ref": "#/$defs/quantity",
+                "description": "Input capacitance (C_iss), unit F, range 0..1e-06. Dynamic Characteristics, row \"Input Capacitance\" (C_iss) at the stated V_DS, 1 MHz."
+              },
+              "coss": {
+                "$ref": "#/$defs/quantity",
+                "description": "Output capacitance (C_oss), unit F, range 0..1e-06. Dynamic Characteristics, row \"Output Capacitance\" (C_oss)."
+              },
+              "crss": {
+                "$ref": "#/$defs/quantity",
+                "description": "Reverse transfer capacitance (C_rss), unit F, range 0..1e-06. Dynamic Characteristics, row \"Reverse Transfer Capacitance\" (C_rss, the Miller capacitance)."
+              },
+              "qg": {
+                "$ref": "#/$defs/quantity",
+                "description": "Total gate charge (Q_g), unit C, range 0..1e-05. Dynamic Characteristics, row \"Total Gate Charge\" (Q_g) at the stated V_GS; also in the gate-charge graph."
+              },
+              "gfs": {
+                "$ref": "#/$defs/quantity",
+                "description": "Forward transconductance (g_fs), unit S, range 0..10000. Static Characteristics, row \"Forward Transconductance\" at the stated V_DS and I_D."
+              },
+              "vsd": {
+                "$ref": "#/$defs/quantity",
+                "description": "Body diode forward voltage (V_SD), unit V, range 0..5. Source-Drain Diode Characteristics, row \"Diode Forward Voltage\" (V_SD) at I_S. Positive number."
+              },
+              "trr": {
+                "$ref": "#/$defs/quantity",
+                "description": "Body diode reverse recovery time (t_rr), unit s, range 0..0.0001. Source-Drain Diode Characteristics, row \"Reverse Recovery Time\" (t_rr)."
+              }
+            },
+            "required": ["vgs_th", "rds_on"]
+          },
+          "noise": {
+            "type": "object",
+            "properties": {}
+          },
+          "thermal": {
+            "type": "object",
+            "properties": {
+              "theta_ja": {
+                "$ref": "#/$defs/quantity",
+                "description": "Thermal resistance, junction to ambient (θ_JA), unit C/W, range 0.1..2000. Thermal Characteristics / Thermal Information table, row \"Junction-to-Ambient\" (R_θJA); note the PCB it is quoted on (JEDEC 1s or 2s2p)."
+              },
+              "theta_jc": {
+                "$ref": "#/$defs/quantity",
+                "description": "Thermal resistance, junction to case (θ_JC), unit C/W, range 0.01..500. Thermal Characteristics table, row \"Junction-to-Case\" (R_θJC); for power packages use the tab / bottom value."
+              },
+              "tj_max": {
+                "$ref": "#/$defs/quantity",
+                "description": "Maximum junction temperature (T_J(max)), unit C, range 50..250. Absolute Maximum Ratings table, row \"Junction Temperature\" or \"Operating Junction Temperature\" (T_J)."
+              },
+              "pd_max": {
+                "$ref": "#/$defs/quantity",
+                "description": "Power dissipation (P_D), unit W, range 0.001..5000. Absolute Maximum Ratings, row \"Power Dissipation\" (P_D or P_tot) at T_A = 25 °C; if only a derating curve exists read its 25 °C value."
+              }
+            }
+          }
+        },
+        "required": ["electrical"]
+      }
+    },
+    {
+      "if": {
+        "properties": {
+          "kind": {
+            "const": "transistor.npn"
+          }
+        },
+        "required": ["kind"]
+      },
+      "then": {
+        "properties": {
+          "electrical": {
+            "type": "object",
+            "properties": {
+              "hfe": {
+                "$ref": "#/$defs/quantity",
+                "description": "DC current gain (h_FE), unit 1, range 1..100000. Electrical Characteristics, \"ON Characteristics\", row \"DC Current Gain\" (h_FE) at the I_C / V_CE closest to your circuit (e.g. I_C = 10 mA, V_CE = 1 V)."
+              },
+              "vceo": {
+                "$ref": "#/$defs/quantity",
+                "description": "Collector-emitter voltage (V_CEO), unit V, range 1..10000. Absolute Maximum Ratings, row \"Collector-Emitter Voltage\" (V_CEO, base open). Store as a positive number."
+              },
+              "ic_max": {
+                "$ref": "#/$defs/quantity",
+                "description": "Continuous collector current (I_C), unit A, range 0.0001..10000. Absolute Maximum Ratings, row \"Collector Current - Continuous\" (I_C). Store as a positive number."
+              },
+              "vce_sat": {
+                "$ref": "#/$defs/quantity",
+                "description": "Collector-emitter saturation voltage (V_CE(sat)), unit V, range 0..20. ON Characteristics, row \"Collector-Emitter Saturation Voltage\" at I_C / I_B = 10. Store as a positive number."
+              },
+              "vbe": {
+                "$ref": "#/$defs/quantity",
+                "description": "Base-emitter voltage (V_BE(on)), unit V, range 0.1..5. ON Characteristics, row \"Base-Emitter On Voltage\" V_BE(on) (or V_BE(sat)) at the stated I_C. Store as a positive number."
+              },
+              "ft": {
+                "$ref": "#/$defs/quantity",
+                "description": "Transition frequency (f_T), unit Hz, range 1000.0..1000000000000.0. Small-Signal Characteristics, row \"Current-Gain-Bandwidth Product\" (f_T)."
+              },
+              "cob": {
+                "$ref": "#/$defs/quantity",
+                "description": "Output capacitance (C_obo), unit F, range 0..1e-08. Small-Signal Characteristics, row \"Output Capacitance\" (C_obo, C_CB at V_CB = 5 V, 1 MHz)."
+              },
+              "cib": {
+                "$ref": "#/$defs/quantity",
+                "description": "Input capacitance (C_ibo), unit F, range 0..1e-07. Small-Signal Characteristics, row \"Input Capacitance\" (C_ibo, C_EB at V_EB = 0.5 V, 1 MHz)."
+              },
+              "vaf": {
+                "$ref": "#/$defs/quantity",
+                "description": "Early voltage (model) (V_AF), unit V, range 1..10000. Rarely listed: extrapolate the I_C vs V_CE output curves back to I_C = 0; typical 50 to 150 V for small-signal parts."
+              },
+              "t_on": {
+                "$ref": "#/$defs/quantity",
+                "description": "Turn-on time (delay + rise) (t_d + t_r), unit s, range 0..0.001. Switching Characteristics, rows \"Delay Time\" and \"Rise Time\"; add them."
+              },
+              "t_off": {
+                "$ref": "#/$defs/quantity",
+                "description": "Turn-off time (storage + fall) (t_s + t_f), unit s, range 0..0.001. Switching Characteristics, rows \"Storage Time\" and \"Fall Time\"; add them."
+              }
+            },
+            "required": ["hfe"]
+          },
+          "noise": {
+            "type": "object",
+            "properties": {}
+          },
+          "thermal": {
+            "type": "object",
+            "properties": {
+              "theta_ja": {
+                "$ref": "#/$defs/quantity",
+                "description": "Thermal resistance, junction to ambient (θ_JA), unit C/W, range 0.1..2000. Thermal Characteristics / Thermal Information table, row \"Junction-to-Ambient\" (R_θJA); note the PCB it is quoted on (JEDEC 1s or 2s2p)."
+              },
+              "theta_jc": {
+                "$ref": "#/$defs/quantity",
+                "description": "Thermal resistance, junction to case (θ_JC), unit C/W, range 0.01..500. Thermal Characteristics table, row \"Junction-to-Case\" (R_θJC); for power packages use the tab / bottom value."
+              },
+              "tj_max": {
+                "$ref": "#/$defs/quantity",
+                "description": "Maximum junction temperature (T_J(max)), unit C, range 50..250. Absolute Maximum Ratings table, row \"Junction Temperature\" or \"Operating Junction Temperature\" (T_J)."
+              },
+              "pd_max": {
+                "$ref": "#/$defs/quantity",
+                "description": "Power dissipation (P_D), unit W, range 0.001..5000. Absolute Maximum Ratings, row \"Power Dissipation\" (P_D or P_tot) at T_A = 25 °C; if only a derating curve exists read its 25 °C value."
+              }
+            }
+          }
+        },
+        "required": ["electrical"]
+      }
+    },
+    {
+      "if": {
+        "properties": {
+          "kind": {
+            "const": "analog.opamp"
+          }
+        },
+        "required": ["kind"]
+      },
+      "then": {
+        "properties": {
+          "electrical": {
+            "type": "object",
+            "properties": {
+              "vs": {
+                "$ref": "#/$defs/quantity",
+                "description": "Supply voltage range (total) (V_S), unit V, range 0.5..200. Recommended Operating Conditions, row \"Supply Voltage\" (V_S = V+ − V−; ±15 V means 30 V)."
+              },
+              "avol": {
+                "$ref": "#/$defs/quantity",
+                "description": "Open-loop voltage gain (A_OL), unit dB, range 20..200. Electrical Characteristics, row \"Large-Signal Voltage Gain\" (A_VD or A_OL); convert V/mV to dB: 20·log10(V/mV × 1000)."
+              },
+              "gbw": {
+                "$ref": "#/$defs/quantity",
+                "description": "Gain-bandwidth product (GBW), unit Hz, range 100..100000000000.0. Electrical Characteristics, row \"Gain Bandwidth Product\" (GBW, or unity-gain bandwidth B_1)."
+              },
+              "slew": {
+                "$ref": "#/$defs/quantity",
+                "description": "Slew rate (SR), unit V/s, range 100..100000000000.0. Electrical Characteristics, row \"Slew Rate\" (V/µs; store in V/s, 13 V/µs = 1.3e7) at unity gain."
+              },
+              "vos": {
+                "$ref": "#/$defs/quantity",
+                "description": "Input offset voltage (V_OS), unit V, range 0..0.1. Electrical Characteristics, row \"Input Offset Voltage\" at 25 °C (the full-range value is larger)."
+              },
+              "ib": {
+                "$ref": "#/$defs/quantity",
+                "description": "Input bias current (I_B), unit A, range 0..0.001. Electrical Characteristics, row \"Input Bias Current\" at 25 °C."
+              },
+              "ios": {
+                "$ref": "#/$defs/quantity",
+                "description": "Input offset current (I_OS), unit A, range 0..0.001. Electrical Characteristics, row \"Input Offset Current\"."
+              },
+              "iq": {
+                "$ref": "#/$defs/quantity",
+                "description": "Supply current per amplifier (I_Q), unit A, range 0..0.1. Electrical Characteristics, row \"Supply Current\" (no load); divide by the number of amplifiers if the row says \"all amplifiers\"."
+              },
+              "vout_swing_headroom": {
+                "$ref": "#/$defs/quantity",
+                "description": "Output headroom to the rails (V_DROP), unit V, range 0..10. Electrical Characteristics, rows \"Output Voltage Swing\" V_OH / V_OL: headroom = V+ − V_OH at your load; 0 for rail-to-rail output."
+              },
+              "vicm_headroom": {
+                "$ref": "#/$defs/quantity",
+                "description": "Input common-mode headroom (V_ICR), unit V, range -1..10. Electrical Characteristics, row \"Common-Mode Input Voltage Range\": distance from the positive rail to the top of the range."
+              },
+              "rout": {
+                "$ref": "#/$defs/quantity",
+                "description": "Open-loop output resistance (R_O), unit Ohm, range 0..10000. Row \"Open-Loop Output Impedance\" or the Z_O vs frequency graph at low frequency; often absent (use 50 to 100 Ω)."
+              },
+              "isc": {
+                "$ref": "#/$defs/quantity",
+                "description": "Short-circuit output current (I_SC), unit A, range 0..10. Electrical Characteristics, row \"Short-Circuit Output Current\"."
+              },
+              "phase_margin": {
+                "$ref": "#/$defs/quantity",
+                "description": "Phase margin (φ_m), unit deg, range 0..180. Row \"Phase Margin\" or the Open-Loop Gain and Phase graph at the unity-gain frequency."
+              }
+            },
+            "required": ["avol", "gbw", "slew"]
+          },
+          "noise": {
+            "type": "object",
+            "properties": {
+              "en": {
+                "$ref": "#/$defs/quantity",
+                "description": "Input voltage noise density (e_n), unit V/rtHz, range 0..1e-05. Electrical Characteristics, row \"Input Voltage Noise Density\" (nV/√Hz) at 1 kHz."
+              },
+              "in_noise": {
+                "$ref": "#/$defs/quantity",
+                "description": "Input current noise density (i_n), unit A/rtHz, range 0..1e-09. Electrical Characteristics, row \"Input Current Noise Density\" (fA/√Hz or pA/√Hz) at 1 kHz."
+              },
+              "cmrr": {
+                "$ref": "#/$defs/quantity",
+                "description": "Common-mode rejection ratio (CMRR), unit dB, range 0..200. Electrical Characteristics, row \"Common-Mode Rejection Ratio\" (DC)."
+              },
+              "psrr": {
+                "$ref": "#/$defs/quantity",
+                "description": "Power-supply rejection ratio (PSRR), unit dB, range 0..200. Electrical Characteristics, row \"Supply-Voltage Rejection Ratio\" (k_SVR or PSRR, DC)."
+              }
+            }
+          },
+          "thermal": {
+            "type": "object",
+            "properties": {
+              "theta_ja": {
+                "$ref": "#/$defs/quantity",
+                "description": "Thermal resistance, junction to ambient (θ_JA), unit C/W, range 0.1..2000. Thermal Characteristics / Thermal Information table, row \"Junction-to-Ambient\" (R_θJA); note the PCB it is quoted on (JEDEC 1s or 2s2p)."
+              },
+              "theta_jc": {
+                "$ref": "#/$defs/quantity",
+                "description": "Thermal resistance, junction to case (θ_JC), unit C/W, range 0.01..500. Thermal Characteristics table, row \"Junction-to-Case\" (R_θJC); for power packages use the tab / bottom value."
+              },
+              "tj_max": {
+                "$ref": "#/$defs/quantity",
+                "description": "Maximum junction temperature (T_J(max)), unit C, range 50..250. Absolute Maximum Ratings table, row \"Junction Temperature\" or \"Operating Junction Temperature\" (T_J)."
+              },
+              "pd_max": {
+                "$ref": "#/$defs/quantity",
+                "description": "Power dissipation (P_D), unit W, range 0.001..5000. Absolute Maximum Ratings, row \"Power Dissipation\" (P_D or P_tot) at T_A = 25 °C; if only a derating curve exists read its 25 °C value."
+              }
+            }
+          }
+        },
+        "required": ["electrical"]
+      }
+    },
+    {
+      "if": {
+        "properties": {
+          "kind": {
+            "const": "transistor.pmos"
+          }
+        },
+        "required": ["kind"]
+      },
+      "then": {
+        "properties": {
+          "electrical": {
+            "type": "object",
+            "properties": {
+              "vds_max": {
+                "$ref": "#/$defs/quantity",
+                "description": "Drain-source voltage (V_DS), unit V, range 1..10000. Absolute Maximum Ratings, row \"Drain-Source Voltage\" (V_DSS). Store as a positive number."
+              },
+              "id_max": {
+                "$ref": "#/$defs/quantity",
+                "description": "Continuous drain current (I_D), unit A, range 0.0001..10000. Absolute Maximum Ratings, row \"Continuous Drain Current\" at T_A = 25 °C (the T_C = 25 °C value assumes an ideal heatsink). Positive number."
+              },
+              "vgs_th": {
+                "$ref": "#/$defs/quantity",
+                "description": "Gate threshold voltage (V_GS(th)), unit V, range 0.1..20. Electrical Characteristics, \"Static\", row \"Gate Threshold Voltage\" at V_DS = V_GS, I_D = −250 µA. Store as a positive number."
+              },
+              "rds_on": {
+                "$ref": "#/$defs/quantity",
+                "description": "Drain-source on-resistance (R_DS(on)), unit Ohm, range 1e-05..10000. Electrical Characteristics, row \"Static Drain-Source On-Resistance\" at the V_GS you will drive (e.g. V_GS = −4.5 V); put that V_GS in the conditions."
+              },
+              "vgs_max": {
+                "$ref": "#/$defs/quantity",
+                "description": "Gate-source voltage (V_GS(max)), unit V, range 1..100. Absolute Maximum Ratings, row \"Gate-to-Source Voltage\" (±V_GS)."
+              },
+              "ciss": {
+                "$ref": "#/$defs/quantity",
+                "description": "Input capacitance (C_iss), unit F, range 0..1e-06. Dynamic Characteristics, row \"Input Capacitance\" (C_iss) at the stated V_DS, 1 MHz."
+              },
+              "coss": {
+                "$ref": "#/$defs/quantity",
+                "description": "Output capacitance (C_oss), unit F, range 0..1e-06. Dynamic Characteristics, row \"Output Capacitance\" (C_oss)."
+              },
+              "crss": {
+                "$ref": "#/$defs/quantity",
+                "description": "Reverse transfer capacitance (C_rss), unit F, range 0..1e-06. Dynamic Characteristics, row \"Reverse Transfer Capacitance\" (C_rss, the Miller capacitance)."
+              },
+              "qg": {
+                "$ref": "#/$defs/quantity",
+                "description": "Total gate charge (Q_g), unit C, range 0..1e-05. Dynamic Characteristics, row \"Total Gate Charge\" (Q_g) at the stated V_GS; also in the gate-charge graph."
+              },
+              "gfs": {
+                "$ref": "#/$defs/quantity",
+                "description": "Forward transconductance (g_fs), unit S, range 0..10000. Static Characteristics, row \"Forward Transconductance\" at the stated V_DS and I_D."
+              },
+              "vsd": {
+                "$ref": "#/$defs/quantity",
+                "description": "Body diode forward voltage (V_SD), unit V, range 0..5. Source-Drain Diode Characteristics, row \"Diode Forward Voltage\" (V_SD) at I_S. Positive number."
+              },
+              "trr": {
+                "$ref": "#/$defs/quantity",
+                "description": "Body diode reverse recovery time (t_rr), unit s, range 0..0.0001. Source-Drain Diode Characteristics, row \"Reverse Recovery Time\" (t_rr)."
+              }
+            },
+            "required": ["vgs_th", "rds_on"]
+          },
+          "noise": {
+            "type": "object",
+            "properties": {}
+          },
+          "thermal": {
+            "type": "object",
+            "properties": {
+              "theta_ja": {
+                "$ref": "#/$defs/quantity",
+                "description": "Thermal resistance, junction to ambient (θ_JA), unit C/W, range 0.1..2000. Thermal Characteristics / Thermal Information table, row \"Junction-to-Ambient\" (R_θJA); note the PCB it is quoted on (JEDEC 1s or 2s2p)."
+              },
+              "theta_jc": {
+                "$ref": "#/$defs/quantity",
+                "description": "Thermal resistance, junction to case (θ_JC), unit C/W, range 0.01..500. Thermal Characteristics table, row \"Junction-to-Case\" (R_θJC); for power packages use the tab / bottom value."
+              },
+              "tj_max": {
+                "$ref": "#/$defs/quantity",
+                "description": "Maximum junction temperature (T_J(max)), unit C, range 50..250. Absolute Maximum Ratings table, row \"Junction Temperature\" or \"Operating Junction Temperature\" (T_J)."
+              },
+              "pd_max": {
+                "$ref": "#/$defs/quantity",
+                "description": "Power dissipation (P_D), unit W, range 0.001..5000. Absolute Maximum Ratings, row \"Power Dissipation\" (P_D or P_tot) at T_A = 25 °C; if only a derating curve exists read its 25 °C value."
+              }
+            }
+          }
+        },
+        "required": ["electrical"]
+      }
+    },
+    {
+      "if": {
+        "properties": {
+          "kind": {
+            "const": "transistor.pnp"
+          }
+        },
+        "required": ["kind"]
+      },
+      "then": {
+        "properties": {
+          "electrical": {
+            "type": "object",
+            "properties": {
+              "hfe": {
+                "$ref": "#/$defs/quantity",
+                "description": "DC current gain (h_FE), unit 1, range 1..100000. Electrical Characteristics, \"ON Characteristics\", row \"DC Current Gain\" (h_FE) at the I_C / V_CE closest to your circuit (e.g. I_C = −10 mA, V_CE = −1 V)."
+              },
+              "vceo": {
+                "$ref": "#/$defs/quantity",
+                "description": "Collector-emitter voltage (V_CEO), unit V, range 1..10000. Absolute Maximum Ratings, row \"Collector-Emitter Voltage\" (V_CEO, base open). Store as a positive number."
+              },
+              "ic_max": {
+                "$ref": "#/$defs/quantity",
+                "description": "Continuous collector current (I_C), unit A, range 0.0001..10000. Absolute Maximum Ratings, row \"Collector Current - Continuous\" (I_C). Store as a positive number."
+              },
+              "vce_sat": {
+                "$ref": "#/$defs/quantity",
+                "description": "Collector-emitter saturation voltage (V_CE(sat)), unit V, range 0..20. ON Characteristics, row \"Collector-Emitter Saturation Voltage\" at I_C / I_B = 10. Store as a positive number."
+              },
+              "vbe": {
+                "$ref": "#/$defs/quantity",
+                "description": "Base-emitter voltage (V_BE(on)), unit V, range 0.1..5. ON Characteristics, row \"Base-Emitter On Voltage\" V_BE(on) (or V_BE(sat)) at the stated I_C. Store as a positive number."
+              },
+              "ft": {
+                "$ref": "#/$defs/quantity",
+                "description": "Transition frequency (f_T), unit Hz, range 1000.0..1000000000000.0. Small-Signal Characteristics, row \"Current-Gain-Bandwidth Product\" (f_T)."
+              },
+              "cob": {
+                "$ref": "#/$defs/quantity",
+                "description": "Output capacitance (C_obo), unit F, range 0..1e-08. Small-Signal Characteristics, row \"Output Capacitance\" (C_obo, C_CB at V_CB = 5 V, 1 MHz)."
+              },
+              "cib": {
+                "$ref": "#/$defs/quantity",
+                "description": "Input capacitance (C_ibo), unit F, range 0..1e-07. Small-Signal Characteristics, row \"Input Capacitance\" (C_ibo, C_EB at V_EB = 0.5 V, 1 MHz)."
+              },
+              "vaf": {
+                "$ref": "#/$defs/quantity",
+                "description": "Early voltage (model) (V_AF), unit V, range 1..10000. Rarely listed: extrapolate the I_C vs V_CE output curves back to I_C = 0; typical 50 to 150 V for small-signal parts."
+              },
+              "t_on": {
+                "$ref": "#/$defs/quantity",
+                "description": "Turn-on time (delay + rise) (t_d + t_r), unit s, range 0..0.001. Switching Characteristics, rows \"Delay Time\" and \"Rise Time\"; add them."
+              },
+              "t_off": {
+                "$ref": "#/$defs/quantity",
+                "description": "Turn-off time (storage + fall) (t_s + t_f), unit s, range 0..0.001. Switching Characteristics, rows \"Storage Time\" and \"Fall Time\"; add them."
+              }
+            },
+            "required": ["hfe"]
+          },
+          "noise": {
+            "type": "object",
+            "properties": {}
+          },
+          "thermal": {
+            "type": "object",
+            "properties": {
+              "theta_ja": {
+                "$ref": "#/$defs/quantity",
+                "description": "Thermal resistance, junction to ambient (θ_JA), unit C/W, range 0.1..2000. Thermal Characteristics / Thermal Information table, row \"Junction-to-Ambient\" (R_θJA); note the PCB it is quoted on (JEDEC 1s or 2s2p)."
+              },
+              "theta_jc": {
+                "$ref": "#/$defs/quantity",
+                "description": "Thermal resistance, junction to case (θ_JC), unit C/W, range 0.01..500. Thermal Characteristics table, row \"Junction-to-Case\" (R_θJC); for power packages use the tab / bottom value."
+              },
+              "tj_max": {
+                "$ref": "#/$defs/quantity",
+                "description": "Maximum junction temperature (T_J(max)), unit C, range 50..250. Absolute Maximum Ratings table, row \"Junction Temperature\" or \"Operating Junction Temperature\" (T_J)."
+              },
+              "pd_max": {
+                "$ref": "#/$defs/quantity",
+                "description": "Power dissipation (P_D), unit W, range 0.001..5000. Absolute Maximum Ratings, row \"Power Dissipation\" (P_D or P_tot) at T_A = 25 °C; if only a derating curve exists read its 25 °C value."
+              }
+            }
+          }
+        },
+        "required": ["electrical"]
+      }
+    },
+    {
+      "if": {
+        "properties": {
+          "kind": {
+            "const": "electromech.relay"
+          }
+        },
+        "required": ["kind"]
+      },
+      "then": {
+        "properties": {
+          "electrical": {
+            "type": "object",
+            "properties": {
+              "v_coil": {
+                "$ref": "#/$defs/quantity",
+                "description": "Nominal coil voltage (V_coil), unit V, range 0.5..1000. Coil Data table, column \"Nominal Voltage\" for your coil variant."
+              },
+              "r_coil": {
+                "$ref": "#/$defs/quantity",
+                "description": "Coil resistance (R_coil), unit Ohm, range 1..1000000.0. Coil Data table, column \"Coil Resistance\" (±10 %)."
+              },
+              "v_pickup": {
+                "$ref": "#/$defs/quantity",
+                "description": "Must-operate (pick-up) voltage (V_op), unit V, range 0.1..1000. Coil Data table, column \"Must Operate Voltage\" or \"Pick-up Voltage\" (max, often 75 % of nominal)."
+              },
+              "v_dropout": {
+                "$ref": "#/$defs/quantity",
+                "description": "Must-release (drop-out) voltage (V_rel), unit V, range 0..1000. Coil Data table, column \"Must Release Voltage\" or \"Drop-out Voltage\" (min, often 10 % of nominal)."
+              },
+              "contact_resistance": {
+                "$ref": "#/$defs/quantity",
+                "description": "Contact resistance (R_contact), unit Ohm, range 0..10. Contact Data table, row \"Initial Contact Resistance\" (max, mΩ at 6 V 1 A)."
+              },
+              "contact_current": {
+                "$ref": "#/$defs/quantity",
+                "description": "Contact current rating (I_contact), unit A, range 0..1000. Contact Data table, row \"Rated Load\" or \"Max Switching Current\"."
+              },
+              "contact_voltage": {
+                "$ref": "#/$defs/quantity",
+                "description": "Contact voltage rating (V_contact), unit V, range 0..100000. Contact Data table, row \"Max Switching Voltage\"."
+              },
+              "t_operate": {
+                "$ref": "#/$defs/quantity",
+                "description": "Operate time (t_op), unit s, range 0..1. Characteristics table, row \"Operate Time\" (ms, at nominal voltage, without bounce)."
+              },
+              "t_release": {
+                "$ref": "#/$defs/quantity",
+                "description": "Release time (t_rel), unit s, range 0..1. Characteristics table, row \"Release Time\" (ms, without a coil suppression diode)."
+              }
+            },
+            "required": ["v_coil", "v_pickup", "v_dropout"]
+          },
+          "noise": {
+            "type": "object",
+            "properties": {}
+          },
+          "thermal": {
+            "type": "object",
+            "properties": {}
+          }
+        },
+        "required": ["electrical"]
+      }
+    },
+    {
+      "if": {
+        "properties": {
+          "kind": {
+            "const": "passive.resistor"
+          }
+        },
+        "required": ["kind"]
+      },
+      "then": {
+        "properties": {
+          "electrical": {
+            "type": "object",
+            "properties": {
+              "resistance": {
+                "$ref": "#/$defs/quantity",
+                "description": "Resistance (R), unit Ohm, range 1e-06..1000000000000000.0. Ordering information or part-number decoder: the resistance code (e.g. 4K7 or 472 = 4.7 kΩ)."
+              },
+              "tolerance": {
+                "$ref": "#/$defs/quantity",
+                "description": "Tolerance (±tol), unit %, range 0.001..50. Ordering information, tolerance letter (F = 1 %, J = 5 %), or the Electrical Specifications table."
+              },
+              "power_rating": {
+                "$ref": "#/$defs/quantity",
+                "description": "Power rating (P_R), unit W, range 0.0001..5000. Electrical Specifications table, row \"Power Rating at 70 °C\" (check the derating curve above that temperature)."
+              },
+              "max_voltage": {
+                "$ref": "#/$defs/quantity",
+                "description": "Maximum working voltage (V_max), unit V, range 0.1..100000. Electrical Specifications table, row \"Maximum Working Voltage\" or \"Limiting Element Voltage\"."
+              },
+              "tcr": {
+                "$ref": "#/$defs/quantity",
+                "description": "Temperature coefficient (TCR), unit ppm/C, range -10000..10000. Electrical Specifications table, row \"Temperature Coefficient\" (ppm/°C), per resistance range."
+              },
+              "l_parasitic": {
+                "$ref": "#/$defs/quantity",
+                "description": "Parasitic inductance (L_s), unit H, range 0..1e-05. Rarely in the table; look for \"High Frequency Performance\" or an impedance graph, else leave empty."
+              }
+            },
+            "required": ["resistance"]
+          },
+          "noise": {
+            "type": "object",
+            "properties": {}
+          },
+          "thermal": {
+            "type": "object",
+            "properties": {}
+          }
+        },
+        "required": ["electrical"]
+      }
+    },
+    {
+      "if": {
+        "properties": {
+          "kind": {
+            "const": "diode.schottky"
+          }
+        },
+        "required": ["kind"]
+      },
+      "then": {
+        "properties": {
+          "electrical": {
+            "type": "object",
+            "properties": {
+              "vf": {
+                "$ref": "#/$defs/quantity",
+                "description": "Forward voltage (V_F), unit V, range 0.05..20. Electrical Characteristics table, row \"Forward Voltage\" (V_F) at the stated I_F; put that I_F in the conditions."
+              },
+              "vrrm": {
+                "$ref": "#/$defs/quantity",
+                "description": "Repetitive peak reverse voltage (V_RRM), unit V, range 1..100000. Absolute Maximum Ratings, row \"Peak Repetitive Reverse Voltage\" (V_RRM) or \"DC Blocking Voltage\" (V_R)."
+              },
+              "if_avg": {
+                "$ref": "#/$defs/quantity",
+                "description": "Average forward current (I_F(AV)), unit A, range 0.0001..10000. Absolute Maximum Ratings, row \"Average Rectified Forward Current\" (I_F(AV) or I_O)."
+              },
+              "ifsm": {
+                "$ref": "#/$defs/quantity",
+                "description": "Surge forward current (I_FSM), unit A, range 0..100000. Absolute Maximum Ratings, row \"Non-repetitive Peak Forward Surge Current\" (I_FSM, 8.3 ms half sine)."
+              },
+              "ir": {
+                "$ref": "#/$defs/quantity",
+                "description": "Reverse leakage current (I_R), unit A, range 0..1. Electrical Characteristics, row \"Reverse Current\" (I_R) at the rated V_R, 25 °C (the 100 °C value is much larger)."
+              },
+              "cj": {
+                "$ref": "#/$defs/quantity",
+                "description": "Junction capacitance (C_J), unit F, range 0..1e-06. Electrical Characteristics, row \"Junction Capacitance\" (C_J or C_T) at V_R = 4 V, 1 MHz, or the C vs V_R graph."
+              },
+              "n_ideality": {
+                "$ref": "#/$defs/quantity",
+                "description": "Emission coefficient (model) (n), unit 1, range 0.5..5. Not in the datasheet: fit from two points of the \"Forward Current vs Forward Voltage\" graph (n = ΔV_F / (V_T·ln(I2/I1))); leave empty for the Schottky default."
+              },
+              "rs": {
+                "$ref": "#/$defs/quantity",
+                "description": "Series resistance (model) (R_S), unit Ohm, range 0..1000. Not in the datasheet: slope of the V_F vs I_F graph at high current (ΔV_F / ΔI_F)."
+              }
+            },
+            "required": ["vf"]
+          },
+          "noise": {
+            "type": "object",
+            "properties": {}
+          },
+          "thermal": {
+            "type": "object",
+            "properties": {
+              "theta_ja": {
+                "$ref": "#/$defs/quantity",
+                "description": "Thermal resistance, junction to ambient (θ_JA), unit C/W, range 0.1..2000. Thermal Characteristics / Thermal Information table, row \"Junction-to-Ambient\" (R_θJA); note the PCB it is quoted on (JEDEC 1s or 2s2p)."
+              },
+              "theta_jc": {
+                "$ref": "#/$defs/quantity",
+                "description": "Thermal resistance, junction to case (θ_JC), unit C/W, range 0.01..500. Thermal Characteristics table, row \"Junction-to-Case\" (R_θJC); for power packages use the tab / bottom value."
+              },
+              "tj_max": {
+                "$ref": "#/$defs/quantity",
+                "description": "Maximum junction temperature (T_J(max)), unit C, range 50..250. Absolute Maximum Ratings table, row \"Junction Temperature\" or \"Operating Junction Temperature\" (T_J)."
+              },
+              "pd_max": {
+                "$ref": "#/$defs/quantity",
+                "description": "Power dissipation (P_D), unit W, range 0.001..5000. Absolute Maximum Ratings, row \"Power Dissipation\" (P_D or P_tot) at T_A = 25 °C; if only a derating curve exists read its 25 °C value."
+              }
+            }
+          }
+        },
+        "required": ["electrical"]
+      }
+    },
+    {
+      "if": {
+        "properties": {
+          "kind": {
+            "const": "analog.timer555"
+          }
+        },
+        "required": ["kind"]
+      },
+      "then": {
+        "properties": {
+          "electrical": {
+            "type": "object",
+            "properties": {
+              "vcc": {
+                "$ref": "#/$defs/quantity",
+                "description": "Supply voltage range (V_CC), unit V, range 1..30. Recommended Operating Conditions, row \"Supply Voltage\" (V_CC)."
+              },
+              "icc": {
+                "$ref": "#/$defs/quantity",
+                "description": "Supply current (I_CC), unit A, range 0..0.1. Electrical Characteristics, row \"Supply Current\" with output low, no load, at V_CC = 5 V and 15 V."
+              },
+              "vth_frac": {
+                "$ref": "#/$defs/quantity",
+                "description": "Threshold voltage (fraction of V_CC) (V_TH/V_CC), unit 1, range 0.5..0.8. Electrical Characteristics, row \"Threshold Voltage Level\" divided by V_CC (nominally 2/3)."
+              },
+              "vtrig_frac": {
+                "$ref": "#/$defs/quantity",
+                "description": "Trigger voltage (fraction of V_CC) (V_TRIG/V_CC), unit 1, range 0.2..0.5. Electrical Characteristics, row \"Trigger Voltage Level\" divided by V_CC (nominally 1/3)."
+              },
+              "voh_drop": {
+                "$ref": "#/$defs/quantity",
+                "description": "Output high drop below V_CC (V_CC − V_OH), unit V, range 0..5. Electrical Characteristics, row \"High-Level Output Voltage\" at I_OH = −100 mA: V_CC minus that value (≈1.7 V for bipolar, ≈0 for CMOS)."
+              },
+              "vol": {
+                "$ref": "#/$defs/quantity",
+                "description": "Output low voltage (V_OL), unit V, range 0..5. Electrical Characteristics, row \"Low-Level Output Voltage\" at I_OL = 10 mA..100 mA."
+              },
+              "io_max": {
+                "$ref": "#/$defs/quantity",
+                "description": "Output current (I_O), unit A, range 0..1. Absolute Maximum Ratings, row \"Output Current\" (±200 mA for NE555)."
+              },
+              "tr": {
+                "$ref": "#/$defs/quantity",
+                "description": "Output rise time (t_r), unit s, range 0..1e-05. Switching Characteristics, row \"Output Pulse Rise Time\"."
+              },
+              "fmax": {
+                "$ref": "#/$defs/quantity",
+                "description": "Maximum astable frequency (f_max), unit Hz, range 0..100000000.0. Electrical Characteristics, row \"Maximum Frequency\" in astable mode (typ)."
+              },
+              "timing_error": {
+                "$ref": "#/$defs/quantity",
+                "description": "Initial timing error (Δt/t), unit %, range 0..50. Electrical Characteristics, row \"Timing Error, Initial Accuracy\" (monostable and astable rows)."
+              }
+            },
+            "required": ["vcc"]
+          },
+          "noise": {
+            "type": "object",
+            "properties": {}
+          },
+          "thermal": {
+            "type": "object",
+            "properties": {
+              "theta_ja": {
+                "$ref": "#/$defs/quantity",
+                "description": "Thermal resistance, junction to ambient (θ_JA), unit C/W, range 0.1..2000. Thermal Characteristics / Thermal Information table, row \"Junction-to-Ambient\" (R_θJA); note the PCB it is quoted on (JEDEC 1s or 2s2p)."
+              },
+              "theta_jc": {
+                "$ref": "#/$defs/quantity",
+                "description": "Thermal resistance, junction to case (θ_JC), unit C/W, range 0.01..500. Thermal Characteristics table, row \"Junction-to-Case\" (R_θJC); for power packages use the tab / bottom value."
+              },
+              "tj_max": {
+                "$ref": "#/$defs/quantity",
+                "description": "Maximum junction temperature (T_J(max)), unit C, range 50..250. Absolute Maximum Ratings table, row \"Junction Temperature\" or \"Operating Junction Temperature\" (T_J)."
+              },
+              "pd_max": {
+                "$ref": "#/$defs/quantity",
+                "description": "Power dissipation (P_D), unit W, range 0.001..5000. Absolute Maximum Ratings, row \"Power Dissipation\" (P_D or P_tot) at T_A = 25 °C; if only a derating curve exists read its 25 °C value."
+              }
+            }
+          }
+        },
+        "required": ["electrical"]
+      }
+    },
+    {
+      "if": {
+        "properties": {
+          "kind": {
+            "const": "passive.transformer"
+          }
+        },
+        "required": ["kind"]
+      },
+      "then": {
+        "properties": {
+          "electrical": {
+            "type": "object",
+            "properties": {
+              "lp": {
+                "$ref": "#/$defs/quantity",
+                "description": "Primary inductance (L_P), unit H, range 1e-09..10000.0. Electrical Specifications table, row \"Primary Inductance\" (open-circuit, at the stated frequency and level)."
+              },
+              "turns_ratio": {
+                "$ref": "#/$defs/quantity",
+                "description": "Turns ratio (secondary / primary) (N_S/N_P), unit 1, range 0.0001..10000.0. Electrical Specifications, row \"Turns Ratio\"; write it as secondary over primary (1:0.1 for a 10:1 step-down)."
+              },
+              "coupling": {
+                "$ref": "#/$defs/quantity",
+                "description": "Coupling coefficient (k), unit 1, range 0..1. Not usually listed: k = sqrt(1 − L_leak / L_P) from rows \"Leakage Inductance\" and \"Primary Inductance\"."
+              },
+              "leakage_inductance": {
+                "$ref": "#/$defs/quantity",
+                "description": "Leakage inductance (L_lk), unit H, range 0..1. Electrical Specifications, row \"Leakage Inductance\" (measured with the secondary shorted)."
+              },
+              "dcr_primary": {
+                "$ref": "#/$defs/quantity",
+                "description": "Primary DC resistance (DCR_P), unit Ohm, range 0..10000. Electrical Specifications, row \"DCR Primary\" or \"Winding Resistance\"."
+              },
+              "dcr_secondary": {
+                "$ref": "#/$defs/quantity",
+                "description": "Secondary DC resistance (DCR_S), unit Ohm, range 0..10000. Electrical Specifications, row \"DCR Secondary\"."
+              },
+              "isolation": {
+                "$ref": "#/$defs/quantity",
+                "description": "Isolation voltage (V_iso), unit V, range 0..100000. Electrical Specifications, row \"Hipot\" or \"Isolation\" (Vrms for 1 minute)."
+              },
+              "isat": {
+                "$ref": "#/$defs/quantity",
+                "description": "Primary saturation current (I_sat), unit A, range 0..10000. Row \"Saturation Current\" or \"Peak Current\", if given (flyback transformers)."
+              }
+            },
+            "required": ["lp", "turns_ratio"]
+          },
+          "noise": {
+            "type": "object",
+            "properties": {}
+          },
+          "thermal": {
+            "type": "object",
+            "properties": {}
+          }
+        },
+        "required": ["electrical"]
+      }
+    },
+    {
+      "if": {
+        "properties": {
+          "kind": {
+            "const": "diode.tvs"
+          }
+        },
+        "required": ["kind"]
+      },
+      "then": {
+        "properties": {
+          "electrical": {
+            "type": "object",
+            "properties": {
+              "vrwm": {
+                "$ref": "#/$defs/quantity",
+                "description": "Reverse stand-off voltage (V_RWM), unit V, range 0.5..10000. Electrical Characteristics table, column \"Reverse Stand-off Voltage\" (V_RWM or V_R): the highest normal working voltage."
+              },
+              "vbr": {
+                "$ref": "#/$defs/quantity",
+                "description": "Breakdown voltage (V_BR), unit V, range 0.5..10000. Electrical Characteristics table, column \"Breakdown Voltage\" V_BR min / max at the test current I_T (1 mA or 10 mA)."
+              },
+              "vc": {
+                "$ref": "#/$defs/quantity",
+                "description": "Clamping voltage (V_C), unit V, range 0.5..20000. Electrical Characteristics table, column \"Maximum Clamping Voltage\" V_C at I_PP (8/20 µs or 10/1000 µs pulse, say which)."
+              },
+              "ipp": {
+                "$ref": "#/$defs/quantity",
+                "description": "Peak pulse current (I_PP), unit A, range 0.01..100000. Electrical Characteristics table, column \"Peak Pulse Current\" I_PP for the same pulse shape as V_C."
+              },
+              "ppp": {
+                "$ref": "#/$defs/quantity",
+                "description": "Peak pulse power (P_PP), unit W, range 0..10000000.0. Absolute Maximum Ratings, row \"Peak Pulse Power Dissipation\" (P_PPM) for the 10/1000 µs waveform."
+              },
+              "ir": {
+                "$ref": "#/$defs/quantity",
+                "description": "Reverse leakage current (I_R), unit A, range 0..1. Electrical Characteristics table, column \"I_R\" at V_RWM."
+              },
+              "cj": {
+                "$ref": "#/$defs/quantity",
+                "description": "Junction capacitance (C_J), unit F, range 0..1e-06. Electrical Characteristics, row \"Capacitance\" at 0 V or V_RWM, 1 MHz (matters for data lines)."
+              }
+            },
+            "required": ["vbr", "vc", "ipp"]
+          },
+          "noise": {
+            "type": "object",
+            "properties": {}
+          },
+          "thermal": {
+            "type": "object",
+            "properties": {
+              "theta_ja": {
+                "$ref": "#/$defs/quantity",
+                "description": "Thermal resistance, junction to ambient (θ_JA), unit C/W, range 0.1..2000. Thermal Characteristics / Thermal Information table, row \"Junction-to-Ambient\" (R_θJA); note the PCB it is quoted on (JEDEC 1s or 2s2p)."
+              },
+              "theta_jc": {
+                "$ref": "#/$defs/quantity",
+                "description": "Thermal resistance, junction to case (θ_JC), unit C/W, range 0.01..500. Thermal Characteristics table, row \"Junction-to-Case\" (R_θJC); for power packages use the tab / bottom value."
+              },
+              "tj_max": {
+                "$ref": "#/$defs/quantity",
+                "description": "Maximum junction temperature (T_J(max)), unit C, range 50..250. Absolute Maximum Ratings table, row \"Junction Temperature\" or \"Operating Junction Temperature\" (T_J)."
+              },
+              "pd_max": {
+                "$ref": "#/$defs/quantity",
+                "description": "Power dissipation (P_D), unit W, range 0.001..5000. Absolute Maximum Ratings, row \"Power Dissipation\" (P_D or P_tot) at T_A = 25 °C; if only a derating curve exists read its 25 °C value."
+              }
+            }
+          }
+        },
+        "required": ["electrical"]
+      }
+    },
+    {
+      "if": {
+        "properties": {
+          "kind": {
+            "const": "analog.reference"
+          }
+        },
+        "required": ["kind"]
+      },
+      "then": {
+        "properties": {
+          "electrical": {
+            "type": "object",
+            "properties": {
+              "vref": {
+                "$ref": "#/$defs/quantity",
+                "description": "Reference voltage (V_REF), unit V, range 0.1..100. Electrical Characteristics, row \"Reference Voltage\" (V_REF, or V_KA = V_REF for shunt references) at 25 °C and the stated cathode current."
+              },
+              "zout": {
+                "$ref": "#/$defs/quantity",
+                "description": "Output / dynamic impedance (Z_KA), unit Ohm, range 0..1000. Electrical Characteristics, row \"Dynamic Impedance\" (|Z_KA|) for shunt types, or \"Load Regulation\" (ΔV / ΔI) for series types."
+              },
+              "ik_min": {
+                "$ref": "#/$defs/quantity",
+                "description": "Minimum cathode current (I_K(min)), unit A, range 0..0.1. Electrical Characteristics, row \"Minimum Cathode Current for Regulation\" (shunt types)."
+              },
+              "ik_max": {
+                "$ref": "#/$defs/quantity",
+                "description": "Maximum cathode / output current (I_K(max)), unit A, range 0..1. Recommended Operating Conditions, row \"Cathode Current\" (shunt) or \"Output Current\" (series)."
+              },
+              "vka_max": {
+                "$ref": "#/$defs/quantity",
+                "description": "Maximum cathode voltage (V_KA), unit V, range 0..100. Recommended Operating Conditions, row \"Cathode Voltage\" (adjustable shunt types)."
+              },
+              "tc": {
+                "$ref": "#/$defs/quantity",
+                "description": "Temperature drift (TC), unit ppm/C, range 0..10000. Electrical Characteristics, row \"Temperature Coefficient\" (ppm/°C), or derive from \"V_REF deviation over temperature\" ÷ (V_REF · ΔT)."
+              },
+              "iref": {
+                "$ref": "#/$defs/quantity",
+                "description": "Reference input current (I_REF), unit A, range 0..0.001. Electrical Characteristics, row \"Reference Input Current\" (adjustable shunt types)."
+              }
+            },
+            "required": ["vref"]
+          },
+          "noise": {
+            "type": "object",
+            "properties": {
+              "noise": {
+                "$ref": "#/$defs/quantity",
+                "description": "Output noise (e_n), unit V, range 0..0.01. Electrical Characteristics, row \"Output Noise Voltage\" (µVrms or µVpp), note the bandwidth (0.1 to 10 Hz or 10 Hz to 10 kHz)."
+              }
+            }
+          },
+          "thermal": {
+            "type": "object",
+            "properties": {
+              "theta_ja": {
+                "$ref": "#/$defs/quantity",
+                "description": "Thermal resistance, junction to ambient (θ_JA), unit C/W, range 0.1..2000. Thermal Characteristics / Thermal Information table, row \"Junction-to-Ambient\" (R_θJA); note the PCB it is quoted on (JEDEC 1s or 2s2p)."
+              },
+              "theta_jc": {
+                "$ref": "#/$defs/quantity",
+                "description": "Thermal resistance, junction to case (θ_JC), unit C/W, range 0.01..500. Thermal Characteristics table, row \"Junction-to-Case\" (R_θJC); for power packages use the tab / bottom value."
+              },
+              "tj_max": {
+                "$ref": "#/$defs/quantity",
+                "description": "Maximum junction temperature (T_J(max)), unit C, range 50..250. Absolute Maximum Ratings table, row \"Junction Temperature\" or \"Operating Junction Temperature\" (T_J)."
+              },
+              "pd_max": {
+                "$ref": "#/$defs/quantity",
+                "description": "Power dissipation (P_D), unit W, range 0.001..5000. Absolute Maximum Ratings, row \"Power Dissipation\" (P_D or P_tot) at T_A = 25 °C; if only a derating curve exists read its 25 °C value."
+              }
+            }
+          }
+        },
+        "required": ["electrical"]
+      }
+    },
+    {
+      "if": {
+        "properties": {
+          "kind": {
+            "const": "diode.zener"
+          }
+        },
+        "required": ["kind"]
+      },
+      "then": {
+        "properties": {
+          "electrical": {
+            "type": "object",
+            "properties": {
+              "vz": {
+                "$ref": "#/$defs/quantity",
+                "description": "Zener voltage (V_Z), unit V, range 0.5..1000. Electrical Characteristics table, row for your part number, columns V_Z min / nom / max at the test current I_ZT."
+              },
+              "zzt": {
+                "$ref": "#/$defs/quantity",
+                "description": "Dynamic impedance at I_ZT (Z_ZT), unit Ohm, range 0..10000. Electrical Characteristics table, column \"Z_ZT\" (or r_dif) at I_ZT."
+              },
+              "zzk": {
+                "$ref": "#/$defs/quantity",
+                "description": "Dynamic impedance at the knee (Z_ZK), unit Ohm, range 0..100000. Electrical Characteristics table, column \"Z_ZK\" at I_ZK (a small current, e.g. 0.25 mA)."
+              },
+              "ir": {
+                "$ref": "#/$defs/quantity",
+                "description": "Reverse leakage current (I_R), unit A, range 0..1. Electrical Characteristics table, column \"I_R\" at the stated V_R below V_Z."
+              },
+              "vf": {
+                "$ref": "#/$defs/quantity",
+                "description": "Forward voltage (V_F), unit V, range 0.1..5. Electrical Characteristics header or footnote: \"V_F = 0.9 V max at I_F = 10 mA\"."
+              },
+              "tc_vz": {
+                "$ref": "#/$defs/quantity",
+                "description": "Temperature coefficient of V_Z (S_Z), unit V/C, range -1..1. Electrical Characteristics table, column \"Temperature Coefficient\" (mV/K); store in V/°C."
+              },
+              "izm": {
+                "$ref": "#/$defs/quantity",
+                "description": "Maximum zener current (I_ZM), unit A, range 0..100. Usually not listed: I_ZM = P_D / V_Z(max) from the Power Dissipation rating."
+              }
+            },
+            "required": ["vz"]
+          },
+          "noise": {
+            "type": "object",
+            "properties": {}
+          },
+          "thermal": {
+            "type": "object",
+            "properties": {
+              "theta_ja": {
+                "$ref": "#/$defs/quantity",
+                "description": "Thermal resistance, junction to ambient (θ_JA), unit C/W, range 0.1..2000. Thermal Characteristics / Thermal Information table, row \"Junction-to-Ambient\" (R_θJA); note the PCB it is quoted on (JEDEC 1s or 2s2p)."
+              },
+              "theta_jc": {
+                "$ref": "#/$defs/quantity",
+                "description": "Thermal resistance, junction to case (θ_JC), unit C/W, range 0.01..500. Thermal Characteristics table, row \"Junction-to-Case\" (R_θJC); for power packages use the tab / bottom value."
+              },
+              "tj_max": {
+                "$ref": "#/$defs/quantity",
+                "description": "Maximum junction temperature (T_J(max)), unit C, range 50..250. Absolute Maximum Ratings table, row \"Junction Temperature\" or \"Operating Junction Temperature\" (T_J)."
+              },
+              "pd_max": {
+                "$ref": "#/$defs/quantity",
+                "description": "Power dissipation (P_D), unit W, range 0.001..5000. Absolute Maximum Ratings, row \"Power Dissipation\" (P_D or P_tot) at T_A = 25 °C; if only a derating curve exists read its 25 °C value."
+              }
+            }
+          }
+        },
+        "required": ["electrical"]
+      }
+    }
+  ],
+  "$defs": {
+    "quantity": {
+      "oneOf": [
+        {
+          "type": "number",
+          "description": "Shorthand for {typ: n} in the template unit."
+        },
+        {
+          "type": "object",
+          "properties": {
+            "min": {
+              "type": "number"
+            },
+            "typ": {
+              "type": "number"
+            },
+            "max": {
+              "type": "number"
+            },
+            "unit": {
+              "type": "string",
+              "description": "Must equal the template unit (SI base unit)."
+            },
+            "conditions": {
+              "type": "object",
+              "additionalProperties": {
+                "type": "number"
+              }
+            },
+            "source": {
+              "$ref": "#/$defs/source"
+            },
+            "unverified": {
+              "type": "boolean"
+            },
+            "note": {
+              "type": "string"
+            }
+          },
+          "anyOf": [
+            {
+              "required": ["min"]
+            },
+            {
+              "required": ["typ"]
+            },
+            {
+              "required": ["max"]
+            }
+          ]
+        }
+      ]
+    },
+    "source": {
+      "type": "object",
+      "properties": {
+        "page": {
+          "type": "integer",
+          "minimum": 1
+        },
+        "table": {
+          "type": "string"
+        },
+        "row": {
+          "type": "string"
+        },
+        "figure": {
+          "type": "string"
+        },
+        "datasheet": {
+          "type": "string"
+        }
+      }
+    },
+    "curve": {
+      "type": "object",
+      "required": ["x_unit", "y_unit", "points"],
+      "properties": {
+        "x": {
+          "type": "string"
+        },
+        "x_unit": {
+          "type": "string"
+        },
+        "y_unit": {
+          "type": "string"
+        },
+        "points": {
+          "type": "array",
+          "minItems": 1,
+          "items": {
+            "type": "array",
+            "prefixItems": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "number"
+              }
+            ],
+            "minItems": 2,
+            "maxItems": 2
+          }
+        },
+        "conditions": {
+          "type": "object",
+          "additionalProperties": {
+            "type": "number"
+          }
+        },
+        "source": {
+          "$ref": "#/$defs/source"
+        },
+        "unverified": {
+          "type": "boolean"
+        }
+      }
+    },
+    "pin": {
+      "type": "object",
+      "required": ["number", "name"],
+      "properties": {
+        "number": {
+          "type": "string",
+          "minLength": 1
+        },
+        "name": {
+          "type": "string"
+        },
+        "function": {
+          "type": "string"
+        }
+      }
+    }
+  }
+}

@@ -1,0 +1,55 @@
+{
+  "bspart": "1.0",
+  "kind": "diode.led",
+  "identity": {
+    "mpn": "WP7113ID",
+    "manufacturer": "Kingbright",
+    "description": "5 mm red LED, 625 nm",
+    "color": "red"
+  },
+  "package": {
+    "name": "T-1 3/4 (5 mm)",
+    "mounting": "tht",
+    "pins": [
+      {
+        "number": "1",
+        "name": "A",
+        "function": "anode"
+      },
+      {
+        "number": "2",
+        "name": "K",
+        "function": "cathode"
+      }
+    ],
+    "fields": {
+      "pin_count": { "typ": 2, "unit": "" }
+    }
+  },
+  "electrical": {
+    "vf": {
+      "typ": 2.0,
+      "max": 2.5,
+      "unit": "V",
+      "conditions": {
+        "if": 0.02
+      }
+    },
+    "if_max": { "max": 0.03, "unit": "A" },
+    "ifp": { "max": 0.16, "unit": "A", "note": "1/10 duty, 0.1 ms" },
+    "vr_max": { "max": 5, "unit": "V" },
+    "wavelength": { "typ": 6.25e-07, "unit": "m" },
+    "luminous_intensity": { "typ": 0.2, "unit": "cd", "unverified": true },
+    "viewing_angle": { "typ": 30, "unit": "deg", "unverified": true },
+    "n_ideality": { "typ": 1.9, "unit": "", "unverified": true },
+    "rs": { "typ": 2.0, "unit": "Ohm", "unverified": true }
+  },
+  "provenance": {
+    "author": "BetterSPICE AG5 (from published datasheet values)",
+    "created": "2026-10-18T06:00:00Z",
+    "tool": "parts/library/_src/build_library.py",
+    "datasheet": {
+      "url": "https://www.kingbrightusa.com/images/catalog/SPEC/WP7113ID.pdf"
+    }
+  }
+}

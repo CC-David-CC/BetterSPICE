@@ -1,0 +1,179 @@
+{
+  "template": 1,
+  "name": "schottky",
+  "kind": "diode.schottky",
+  "label": "Diode · Schottky",
+  "device": "diode",
+  "variants": ["schottky"],
+  "groups": ["Electrical", "Thermal", "Package"],
+  "pins": ["anode", "cathode"],
+  "fields": [
+    {
+      "key": "vf",
+      "label": "Forward voltage",
+      "symbol": "V_F",
+      "unit": "V",
+      "columns": ["typ", "max"],
+      "required": true,
+      "group": "Electrical",
+      "range": [0.05, 20],
+      "conditions": ["if", "ta"],
+      "datasheet_hint": "Electrical Characteristics table, row \"Forward Voltage\" (V_F) at the stated I_F; put that I_F in the conditions."
+    },
+    {
+      "key": "vrrm",
+      "label": "Repetitive peak reverse voltage",
+      "symbol": "V_RRM",
+      "unit": "V",
+      "columns": ["max"],
+      "required": false,
+      "group": "Electrical",
+      "range": [1, 100000],
+      "datasheet_hint": "Absolute Maximum Ratings, row \"Peak Repetitive Reverse Voltage\" (V_RRM) or \"DC Blocking Voltage\" (V_R)."
+    },
+    {
+      "key": "if_avg",
+      "label": "Average forward current",
+      "symbol": "I_F(AV)",
+      "unit": "A",
+      "columns": ["max"],
+      "required": false,
+      "group": "Electrical",
+      "range": [0.0001, 10000],
+      "datasheet_hint": "Absolute Maximum Ratings, row \"Average Rectified Forward Current\" (I_F(AV) or I_O)."
+    },
+    {
+      "key": "ifsm",
+      "label": "Surge forward current",
+      "symbol": "I_FSM",
+      "unit": "A",
+      "columns": ["max"],
+      "required": false,
+      "group": "Electrical",
+      "range": [0, 100000],
+      "datasheet_hint": "Absolute Maximum Ratings, row \"Non-repetitive Peak Forward Surge Current\" (I_FSM, 8.3 ms half sine)."
+    },
+    {
+      "key": "ir",
+      "label": "Reverse leakage current",
+      "symbol": "I_R",
+      "unit": "A",
+      "columns": ["max"],
+      "required": false,
+      "group": "Electrical",
+      "range": [0, 1],
+      "conditions": ["vr", "ta"],
+      "datasheet_hint": "Electrical Characteristics, row \"Reverse Current\" (I_R) at the rated V_R, 25 °C (the 100 °C value is much larger)."
+    },
+    {
+      "key": "cj",
+      "label": "Junction capacitance",
+      "symbol": "C_J",
+      "unit": "F",
+      "columns": ["typ"],
+      "required": false,
+      "group": "Electrical",
+      "range": [0, 1e-06],
+      "conditions": ["vr", "f"],
+      "datasheet_hint": "Electrical Characteristics, row \"Junction Capacitance\" (C_J or C_T) at V_R = 4 V, 1 MHz, or the C vs V_R graph."
+    },
+    {
+      "key": "n_ideality",
+      "label": "Emission coefficient (model)",
+      "symbol": "n",
+      "unit": "",
+      "columns": ["typ"],
+      "required": false,
+      "group": "Electrical",
+      "range": [0.5, 5],
+      "datasheet_hint": "Not in the datasheet: fit from two points of the \"Forward Current vs Forward Voltage\" graph (n = ΔV_F / (V_T·ln(I2/I1))); leave empty for the Schottky default."
+    },
+    {
+      "key": "rs",
+      "label": "Series resistance (model)",
+      "symbol": "R_S",
+      "unit": "Ohm",
+      "columns": ["typ"],
+      "required": false,
+      "group": "Electrical",
+      "range": [0, 1000],
+      "datasheet_hint": "Not in the datasheet: slope of the V_F vs I_F graph at high current (ΔV_F / ΔI_F)."
+    },
+    {
+      "key": "theta_ja",
+      "label": "Thermal resistance, junction to ambient",
+      "symbol": "θ_JA",
+      "unit": "C/W",
+      "columns": ["typ", "max"],
+      "required": false,
+      "group": "Thermal",
+      "range": [0.1, 2000],
+      "datasheet_hint": "Thermal Characteristics / Thermal Information table, row \"Junction-to-Ambient\" (R_θJA); note the PCB it is quoted on (JEDEC 1s or 2s2p)."
+    },
+    {
+      "key": "theta_jc",
+      "label": "Thermal resistance, junction to case",
+      "symbol": "θ_JC",
+      "unit": "C/W",
+      "columns": ["typ", "max"],
+      "required": false,
+      "group": "Thermal",
+      "range": [0.01, 500],
+      "datasheet_hint": "Thermal Characteristics table, row \"Junction-to-Case\" (R_θJC); for power packages use the tab / bottom value."
+    },
+    {
+      "key": "tj_max",
+      "label": "Maximum junction temperature",
+      "symbol": "T_J(max)",
+      "unit": "C",
+      "columns": ["max"],
+      "required": false,
+      "group": "Thermal",
+      "range": [50, 250],
+      "datasheet_hint": "Absolute Maximum Ratings table, row \"Junction Temperature\" or \"Operating Junction Temperature\" (T_J)."
+    },
+    {
+      "key": "pd_max",
+      "label": "Power dissipation",
+      "symbol": "P_D",
+      "unit": "W",
+      "columns": ["max"],
+      "required": false,
+      "group": "Thermal",
+      "range": [0.001, 5000],
+      "conditions": ["ta"],
+      "datasheet_hint": "Absolute Maximum Ratings, row \"Power Dissipation\" (P_D or P_tot) at T_A = 25 °C; if only a derating curve exists read its 25 °C value."
+    },
+    {
+      "key": "pin_count",
+      "label": "Pin count",
+      "symbol": "N_pins",
+      "unit": "",
+      "columns": ["typ"],
+      "required": false,
+      "group": "Package",
+      "range": [1, 2000],
+      "datasheet_hint": "Package / Pin Configuration drawing on page 1 or 2; count every terminal including the exposed pad."
+    }
+  ],
+  "curves": [
+    {
+      "key": "vf_vs_if",
+      "label": "Forward voltage vs current",
+      "x": "i",
+      "x_unit": "A",
+      "y_unit": "V",
+      "group": "Electrical",
+      "datasheet_hint": "Graph \"Typical Forward Characteristics\" at 25 °C; read 4 to 6 points."
+    },
+    {
+      "key": "ir_vs_vr",
+      "label": "Reverse current vs voltage",
+      "x": "v",
+      "x_unit": "V",
+      "y_unit": "A",
+      "group": "Electrical",
+      "datasheet_hint": "Graph \"Typical Reverse Characteristics\" at 25 °C (Schottky leakage rises steeply with temperature, note it)."
+    }
+  ]
+}

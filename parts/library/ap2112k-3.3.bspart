@@ -1,0 +1,133 @@
+{
+  "bspart": "1.0",
+  "kind": "regulator.ldo",
+  "identity": {
+    "mpn": "AP2112K-3.3TRG1",
+    "manufacturer": "Diodes Incorporated",
+    "family": "AP2112",
+    "description": "600 mA CMOS LDO, 3.3 V, SOT-23-5"
+  },
+  "package": {
+    "name": "SOT-23-5",
+    "mounting": "smd",
+    "pins": [
+      {
+        "number": "1",
+        "name": "VIN",
+        "function": "in"
+      },
+      {
+        "number": "2",
+        "name": "GND",
+        "function": "gnd"
+      },
+      {
+        "number": "3",
+        "name": "EN",
+        "function": "en"
+      },
+      {
+        "number": "4",
+        "name": "NC",
+        "function": "nc"
+      },
+      {
+        "number": "5",
+        "name": "VOUT",
+        "function": "out"
+      }
+    ],
+    "fields": {
+      "pin_count": { "typ": 5, "unit": "" }
+    }
+  },
+  "electrical": {
+    "vout": {
+      "min": 3.25,
+      "typ": 3.3,
+      "max": 3.35,
+      "unit": "V",
+      "conditions": {
+        "iout": 0.01
+      },
+      "source": { "page": 4, "table": "Electrical Characteristics", "row": "Output Voltage" }
+    },
+    "vdo": {
+      "typ": 0.25,
+      "max": 0.4,
+      "unit": "V",
+      "conditions": {
+        "iout": 0.6
+      },
+      "source": { "page": 4, "row": "Dropout Voltage" }
+    },
+    "iout_max": {
+      "max": 0.6,
+      "unit": "A",
+      "source": { "page": 3, "table": "Recommended Operating Conditions" }
+    },
+    "ilim": { "min": 0.65, "typ": 0.75, "unit": "A", "unverified": true },
+    "iq": {
+      "typ": 5.5e-05,
+      "max": 8e-05,
+      "unit": "A",
+      "source": { "page": 4, "row": "Quiescent Current" }
+    },
+    "vin": {
+      "min": 2.5,
+      "max": 6.0,
+      "unit": "V",
+      "source": { "page": 3 }
+    },
+    "line_reg": { "typ": 0.02, "max": 0.2, "unit": "%/V" },
+    "load_reg": { "typ": 0.2, "max": 1.0, "unit": "%" },
+    "cout_min": {
+      "min": 1e-06,
+      "unit": "F",
+      "source": { "page": 10 }
+    }
+  },
+  "noise": {
+    "psrr": {
+      "typ": 65,
+      "unit": "dB",
+      "conditions": {
+        "f": 1000
+      },
+      "source": { "page": 8, "figure": "PSRR vs Frequency" }
+    },
+    "noise": {
+      "typ": 5e-05,
+      "unit": "V",
+      "conditions": {
+        "bw": 100000.0
+      }
+    }
+  },
+  "thermal": {
+    "theta_ja": { "typ": 250, "unit": "C/W", "unverified": true },
+    "tj_max": { "max": 150, "unit": "C", "unverified": true }
+  },
+  "curves": {
+    "psrr": {
+      "x": "f",
+      "x_unit": "Hz",
+      "y_unit": "dB",
+      "points": [
+        [100, 68],
+        [1000, 65],
+        [10000, 52],
+        [100000, 35]
+      ],
+      "unverified": true
+    }
+  },
+  "provenance": {
+    "author": "BetterSPICE AG5 (from published datasheet values)",
+    "created": "2026-10-18T06:00:00Z",
+    "tool": "parts/library/_src/build_library.py",
+    "datasheet": {
+      "url": "https://www.diodes.com/assets/Datasheets/AP2112.pdf"
+    }
+  }
+}

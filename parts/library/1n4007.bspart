@@ -1,0 +1,93 @@
+{
+  "bspart": "1.0",
+  "kind": "diode.rectifier",
+  "identity": {
+    "mpn": "1N4007",
+    "manufacturer": "Diodes Incorporated",
+    "description": "General-purpose rectifier, 1000 V, 1 A",
+    "aliases": ["1N4007-T", "1N4007G"],
+    "tags": ["rectifier", "mains"]
+  },
+  "package": {
+    "name": "DO-41",
+    "mounting": "tht",
+    "pins": [
+      {
+        "number": "1",
+        "name": "A",
+        "function": "anode"
+      },
+      {
+        "number": "2",
+        "name": "K",
+        "function": "cathode"
+      }
+    ],
+    "fields": {
+      "pin_count": { "typ": 2, "unit": "" }
+    }
+  },
+  "electrical": {
+    "vf": {
+      "max": 1.1,
+      "unit": "V",
+      "conditions": {
+        "if": 1.0,
+        "ta": 25
+      },
+      "source": { "table": "Electrical Characteristics", "row": "Forward Voltage" }
+    },
+    "vrrm": { "max": 1000, "unit": "V" },
+    "if_avg": { "max": 1.0, "unit": "A" },
+    "ifsm": { "max": 30, "unit": "A", "note": "8.3 ms half sine" },
+    "ir": {
+      "max": 5e-06,
+      "unit": "A",
+      "conditions": {
+        "vr": 1000,
+        "ta": 25
+      }
+    },
+    "cj": {
+      "typ": 1.5e-11,
+      "unit": "F",
+      "conditions": {
+        "vr": 4,
+        "f": 1000000.0
+      }
+    },
+    "trr": { "typ": 2e-06, "unit": "s", "unverified": true, "note": "not specified for standard recovery parts; typical measured value" },
+    "n_ideality": { "typ": 1.984, "unit": "", "unverified": true },
+    "rs": { "typ": 0.042, "unit": "Ohm", "unverified": true }
+  },
+  "thermal": {
+    "theta_ja": { "typ": 100, "unit": "C/W", "unverified": true },
+    "tj_max": { "max": 150, "unit": "C" }
+  },
+  "model": {
+    "live": {
+      "device": "diode",
+      "variant": "rectifier",
+      "p": {
+        "is": 7e-09,
+        "n": 1.984,
+        "rs": 0.042,
+        "bv": 1000,
+        "cj0": 2.6e-11,
+        "tt": 4.3e-06
+      },
+      "pins": {
+        "anode": "1",
+        "cathode": "2"
+      }
+    }
+  },
+  "provenance": {
+    "author": "BetterSPICE AG5 (from published datasheet values)",
+    "created": "2026-10-18T06:00:00Z",
+    "tool": "parts/library/_src/build_library.py",
+    "datasheet": {
+      "url": "https://www.diodes.com/assets/Datasheets/ds28002.pdf"
+    }
+  }
+}
