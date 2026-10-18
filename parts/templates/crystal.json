@@ -1,0 +1,111 @@
+{
+  "template": 1,
+  "name": "crystal",
+  "kind": "passive.crystal",
+  "label": "Passive · Crystal",
+  "device": null,
+  "groups": ["Electrical", "Package"],
+  "pins": ["a", "b"],
+  "fields": [
+    {
+      "key": "frequency",
+      "label": "Nominal frequency",
+      "symbol": "f_0",
+      "unit": "Hz",
+      "columns": ["typ"],
+      "required": true,
+      "group": "Electrical",
+      "range": [1000.0, 1000000000.0],
+      "datasheet_hint": "Part-number decoder or the Electrical Characteristics row \"Nominal Frequency\"."
+    },
+    {
+      "key": "tolerance_ppm",
+      "label": "Frequency tolerance at 25 °C",
+      "symbol": "Δf/f",
+      "unit": "ppm",
+      "columns": ["max"],
+      "required": false,
+      "group": "Electrical",
+      "range": [0, 10000],
+      "datasheet_hint": "Electrical Characteristics, row \"Frequency Tolerance\" at 25 °C (±ppm)."
+    },
+    {
+      "key": "stability_ppm",
+      "label": "Frequency stability over temperature",
+      "symbol": "Δf/f(T)",
+      "unit": "ppm",
+      "columns": ["max"],
+      "required": false,
+      "group": "Electrical",
+      "range": [0, 10000],
+      "datasheet_hint": "Electrical Characteristics, row \"Frequency Stability\" over the operating temperature range."
+    },
+    {
+      "key": "load_capacitance",
+      "label": "Load capacitance",
+      "symbol": "C_L",
+      "unit": "F",
+      "columns": ["typ"],
+      "required": true,
+      "group": "Electrical",
+      "range": [1e-13, 1e-09],
+      "datasheet_hint": "Electrical Characteristics, row \"Load Capacitance\" (C_L, pF); the two oscillator caps are ≈ 2·(C_L − C_stray)."
+    },
+    {
+      "key": "esr",
+      "label": "Equivalent series resistance",
+      "symbol": "ESR (R1)",
+      "unit": "Ohm",
+      "columns": ["max"],
+      "required": false,
+      "group": "Electrical",
+      "range": [0, 1000000.0],
+      "datasheet_hint": "Electrical Characteristics, row \"ESR\" or \"Motional Resistance R1\" (max), per frequency range."
+    },
+    {
+      "key": "c0",
+      "label": "Shunt capacitance",
+      "symbol": "C_0",
+      "unit": "F",
+      "columns": ["max"],
+      "required": false,
+      "group": "Electrical",
+      "range": [0, 1e-10],
+      "datasheet_hint": "Electrical Characteristics, row \"Shunt Capacitance C0\" (pF, max)."
+    },
+    {
+      "key": "c1",
+      "label": "Motional capacitance",
+      "symbol": "C_1",
+      "unit": "F",
+      "columns": ["typ"],
+      "required": false,
+      "group": "Electrical",
+      "range": [0, 1e-12],
+      "datasheet_hint": "Equivalent circuit section or row \"Motional Capacitance C1\" (fF); often only in the detailed spec."
+    },
+    {
+      "key": "drive_level",
+      "label": "Maximum drive level",
+      "symbol": "DL",
+      "unit": "W",
+      "columns": ["max"],
+      "required": false,
+      "group": "Electrical",
+      "range": [0, 0.1],
+      "datasheet_hint": "Electrical Characteristics, row \"Drive Level\" (µW)."
+    },
+    {
+      "key": "pin_count",
+      "label": "Pin count",
+      "symbol": "N_pins",
+      "unit": "",
+      "columns": ["typ"],
+      "required": false,
+      "group": "Package",
+      "range": [1, 2000],
+      "datasheet_hint": "Package / Pin Configuration drawing on page 1 or 2; count every terminal including the exposed pad."
+    }
+  ],
+  "curves": []
+}

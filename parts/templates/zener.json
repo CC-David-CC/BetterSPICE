@@ -1,0 +1,151 @@
+{
+  "template": 1,
+  "name": "zener",
+  "kind": "diode.zener",
+  "label": "Diode · Zener",
+  "device": "diode",
+  "variants": ["zener"],
+  "groups": ["Electrical", "Thermal", "Package"],
+  "pins": ["anode", "cathode"],
+  "fields": [
+    {
+      "key": "vz",
+      "label": "Zener voltage",
+      "symbol": "V_Z",
+      "unit": "V",
+      "columns": ["min", "typ", "max"],
+      "required": true,
+      "group": "Electrical",
+      "range": [0.5, 1000],
+      "conditions": ["iz"],
+      "datasheet_hint": "Electrical Characteristics table, row for your part number, columns V_Z min / nom / max at the test current I_ZT."
+    },
+    {
+      "key": "zzt",
+      "label": "Dynamic impedance at I_ZT",
+      "symbol": "Z_ZT",
+      "unit": "Ohm",
+      "columns": ["max"],
+      "required": false,
+      "group": "Electrical",
+      "range": [0, 10000],
+      "conditions": ["iz"],
+      "datasheet_hint": "Electrical Characteristics table, column \"Z_ZT\" (or r_dif) at I_ZT."
+    },
+    {
+      "key": "zzk",
+      "label": "Dynamic impedance at the knee",
+      "symbol": "Z_ZK",
+      "unit": "Ohm",
+      "columns": ["max"],
+      "required": false,
+      "group": "Electrical",
+      "range": [0, 100000],
+      "conditions": ["iz"],
+      "datasheet_hint": "Electrical Characteristics table, column \"Z_ZK\" at I_ZK (a small current, e.g. 0.25 mA)."
+    },
+    {
+      "key": "ir",
+      "label": "Reverse leakage current",
+      "symbol": "I_R",
+      "unit": "A",
+      "columns": ["max"],
+      "required": false,
+      "group": "Electrical",
+      "range": [0, 1],
+      "conditions": ["vr"],
+      "datasheet_hint": "Electrical Characteristics table, column \"I_R\" at the stated V_R below V_Z."
+    },
+    {
+      "key": "vf",
+      "label": "Forward voltage",
+      "symbol": "V_F",
+      "unit": "V",
+      "columns": ["max"],
+      "required": false,
+      "group": "Electrical",
+      "range": [0.1, 5],
+      "conditions": ["if"],
+      "datasheet_hint": "Electrical Characteristics header or footnote: \"V_F = 0.9 V max at I_F = 10 mA\"."
+    },
+    {
+      "key": "tc_vz",
+      "label": "Temperature coefficient of V_Z",
+      "symbol": "S_Z",
+      "unit": "V/C",
+      "columns": ["typ"],
+      "required": false,
+      "group": "Electrical",
+      "range": [-1, 1],
+      "datasheet_hint": "Electrical Characteristics table, column \"Temperature Coefficient\" (mV/K); store in V/°C."
+    },
+    {
+      "key": "izm",
+      "label": "Maximum zener current",
+      "symbol": "I_ZM",
+      "unit": "A",
+      "columns": ["max"],
+      "required": false,
+      "group": "Electrical",
+      "range": [0, 100],
+      "datasheet_hint": "Usually not listed: I_ZM = P_D / V_Z(max) from the Power Dissipation rating."
+    },
+    {
+      "key": "theta_ja",
+      "label": "Thermal resistance, junction to ambient",
+      "symbol": "θ_JA",
+      "unit": "C/W",
+      "columns": ["typ", "max"],
+      "required": false,
+      "group": "Thermal",
+      "range": [0.1, 2000],
+      "datasheet_hint": "Thermal Characteristics / Thermal Information table, row \"Junction-to-Ambient\" (R_θJA); note the PCB it is quoted on (JEDEC 1s or 2s2p)."
+    },
+    {
+      "key": "theta_jc",
+      "label": "Thermal resistance, junction to case",
+      "symbol": "θ_JC",
+      "unit": "C/W",
+      "columns": ["typ", "max"],
+      "required": false,
+      "group": "Thermal",
+      "range": [0.01, 500],
+      "datasheet_hint": "Thermal Characteristics table, row \"Junction-to-Case\" (R_θJC); for power packages use the tab / bottom value."
+    },
+    {
+      "key": "tj_max",
+      "label": "Maximum junction temperature",
+      "symbol": "T_J(max)",
+      "unit": "C",
+      "columns": ["max"],
+      "required": false,
+      "group": "Thermal",
+      "range": [50, 250],
+      "datasheet_hint": "Absolute Maximum Ratings table, row \"Junction Temperature\" or \"Operating Junction Temperature\" (T_J)."
+    },
+    {
+      "key": "pd_max",
+      "label": "Power dissipation",
+      "symbol": "P_D",
+      "unit": "W",
+      "columns": ["max"],
+      "required": false,
+      "group": "Thermal",
+      "range": [0.001, 5000],
+      "conditions": ["ta"],
+      "datasheet_hint": "Absolute Maximum Ratings, row \"Power Dissipation\" (P_D or P_tot) at T_A = 25 °C; if only a derating curve exists read its 25 °C value."
+    },
+    {
+      "key": "pin_count",
+      "label": "Pin count",
+      "symbol": "N_pins",
+      "unit": "",
+      "columns": ["typ"],
+      "required": false,
+      "group": "Package",
+      "range": [1, 2000],
+      "datasheet_hint": "Package / Pin Configuration drawing on page 1 or 2; count every terminal including the exposed pad."
+    }
+  ],
+  "curves": []
+}

@@ -1,0 +1,783 @@
+// Device models for the JS live engine. Backward-Euler companion models, Newton for junctions.
+// Pin currents are reported INTO the part (docs/DEVICES.md).
+import type { BscPart } from '../types';
+import { pnjlim } from './solver';
+
+export const VT = 0.025852;
+
+export interface Ctx {
+  S: number;
+  A: Float64Array;
+  z: Float64Array;
+  x: Float64Array;
+  t: number;
+  dt: number;
+}
+
+export const nv = (c: Ctx, n: number) => (n > 0 ? c.x[n - 1] : 0);
+/** Conductance g between nodes a and b. */
+export function stG(c: Ctx, a: number, b: number, g: number) {
+  const S = c.S, A = c.A;
+  if (a > 0) A[(a - 1) * S + a - 1] += g;
+  if (b > 0) A[(b - 1) * S + b - 1] += g;
+  if (a > 0 && b > 0) { A[(a - 1) * S + b - 1] -= g; A[(b - 1) * S + a - 1] -= g; }
+}
+/** Current i flowing from a to b inside the element (leaves node a, enters node b). */
+export function stI(c: Ctx, a: number, b: number, i: number) {
+  if (a > 0) c.z[a - 1] -= i;
+  if (b > 0) c.z[b - 1] += i;
+}
+/** Transconductance: current gm*(V(cp)-V(cn)) flowing from a to b inside the element. */
+export function stGm(c: Ctx, a: number, b: number, cp: number, cn: number, gm: number) {
+  const S = c.S, A = c.A;
+  const add = (r: number, col: number, v: number) => { if (r > 0 && col > 0) A[(r - 1) * S + col - 1] += v; };
+  add(a, cp, gm); add(a, cn, -gm); add(b, cp, -gm); add(b, cn, gm);
+}
+/** Matrix entry by raw row/col index (0-based system rows). */
+const at = (c: Ctx, r: number, col: number, v: number) => { if (r >= 0 && col >= 0) c.A[r * c.S + col] += v; };
+const row = (n: number) => n - 1; // node -> system row (-1 for ground)
+
+export type ParamSpec = Record<string, { def: any; min?: number; max?: number; gt?: number; str?: boolean; unit?: string }>;
+
+export abstract class Dev {
+  /** stamps the matrix on every Newton iteration */
+  nl = false;
+  /** needs Newton iterations (rhs depends on the solution) */
+  iter = false;
+  /** matrix depends on state that changes between steps */
+  perStep = false;
+  nBranch = 0;
+  br = -1;
+  nInternal = 0;
+  internal: number[] = [];
+  pinI: number[];
+  p: Record<string, any> = {};
+  /** set by models that change their matrix in accept() */
+  matrixChanged = false;
+  events: string[] = [];
+  abstract spec: ParamSpec;
+
+  constructor(public part: BscPart, public n: number[]) {
+    this.pinI = n.map(() => 0);
+  }
+  get id() { return this.part.id; }
+
+  init(): string[] {
+    const errs: string[] = [];
+    const src = this.part.p || {};
+    for (const [k, s] of Object.entries(this.spec)) {
+      let v = src[k] !== undefined ? src[k] : s.def;
+      if (!s.str && typeof v === 'boolean') v = v ? 1 : 0;
+      if (!s.str && v !== undefined && v !== null && typeof v !== 'number' && !Array.isArray(v)) {
+        const f = Number(v);
+        if (isNaN(f)) { errs.push(`${this.id}: ${k} = ${JSON.stringify(v)} is not a number.`); v = s.def; } else v = f;
+      }
+      if (typeof v === 'number') {
+        const bad = !isFinite(v) && v !== Infinity ? true
+          : (s.gt !== undefined && !(v > s.gt)) || (s.min !== undefined && v < s.min) || (s.max !== undefined && v > s.max);
+        if (bad || isNaN(v)) {
+          const range = s.gt !== undefined ? `${k} > ${s.gt}` : [s.min !== undefined ? `${k} ≥ ${s.min}` : '', s.max !== undefined ? `${k} ≤ ${s.max}` : ''].filter(Boolean).join(' and ');
+          errs.push(`${this.id}: ${k} = ${v} is invalid; allowed range ${range}.`);
+          v = s.def;
+        }
+      }
+      this.p[k] = v;
+    }
+    this.setup();
+    return errs;
+  }
+  setup() {}
+  stampA(_c: Ctx) {}
+  stampZ(_c: Ctx) {}
+  stampNL(_c: Ctx) {}
+  /** After a Newton solve: update iteration variables, return the size of the change (0 = converged). */
+  update(_c: Ctx): number { return 0; }
+  accept(_c: Ctx) {}
+  save(): any { return null; }
+  restore(_s: any) {}
+  /** Description of the iteration state for E_NEWTON messages. */
+  nlDesc(c: Ctx): string { return this.n.map((n, i) => `pin ${i + 1} ${nv(c, n).toFixed(3)} V`).join(', '); }
+  extra(): Record<string, number> | null { return null; }
+}
+
+/* ------------------------------------------------------------ passives */
+class Res extends Dev {
+  spec: ParamSpec = { r: { def: 1000, gt: 0 } };
+  stampA(c: Ctx) { stG(c, this.n[0], this.n[1], 1 / this.p.r); }
+  accept(c: Ctx) { const i = (nv(c, this.n[0]) - nv(c, this.n[1])) / this.p.r; this.pinI[0] = i; this.pinI[1] = -i; }
+}
+class Pot extends Dev {
+  spec: ParamSpec = { r: { def: 10000, gt: 0 }, pos: { def: 0.5, min: 0, max: 1 } };
+  r1 = 0; r2 = 0;
+  setup() { const p = Math.min(0.999, Math.max(0.001, this.p.pos)); this.r1 = this.p.r * p; this.r2 = this.p.r * (1 - p); }
+  stampA(c: Ctx) { stG(c, this.n[0], this.n[2], 1 / this.r1); stG(c, this.n[2], this.n[1], 1 / this.r2); }
+  accept(c: Ctx) {
+    const va = nv(c, this.n[0]), vb = nv(c, this.n[1]), vw = nv(c, this.n[2]);
+    const i1 = (va - vw) / this.r1, i2 = (vw - vb) / this.r2;
+    this.pinI[0] = i1; this.pinI[1] = -i2; this.pinI[2] = i2 - i1;
+  }
+}
+class Cap extends Dev {
+  spec: ParamSpec = { c: { def: 1e-6, gt: 0 }, ic: { def: undefined }, esr: { def: 0, min: 0 } };
+  vprev = 0;
+  setup() { if (typeof this.p.ic === 'number') this.vprev = this.p.ic; }
+  geq(c: Ctx) { return 1 / (c.dt / this.p.c + this.p.esr); }
+  stampA(c: Ctx) { stG(c, this.n[0], this.n[1], this.geq(c)); }
+  stampZ(c: Ctx) { stI(c, this.n[0], this.n[1], -this.geq(c) * this.vprev); }
+  accept(c: Ctx) {
+    const v = nv(c, this.n[0]) - nv(c, this.n[1]);
+    const i = this.geq(c) * (v - this.vprev);
+    this.vprev += i * c.dt / this.p.c;
+    this.pinI[0] = i; this.pinI[1] = -i;
+  }
+  save() { return this.vprev; }
+  restore(s: any) { if (typeof s === 'number') this.vprev = s; }
+}
+class Ind extends Dev {
+  spec: ParamSpec = { l: { def: 1e-3, gt: 0 }, ic: { def: undefined }, dcr: { def: 0, min: 0 } };
+  iprev = 0;
+  setup() { if (typeof this.p.ic === 'number') this.iprev = this.p.ic; }
+  stampA(c: Ctx) { stG(c, this.n[0], this.n[1], 1 / (this.p.l / c.dt + this.p.dcr)); }
+  stampZ(c: Ctx) { const k = this.p.l / c.dt; stI(c, this.n[0], this.n[1], k * this.iprev / (k + this.p.dcr)); }
+  accept(c: Ctx) {
+    const v = nv(c, this.n[0]) - nv(c, this.n[1]), k = this.p.l / c.dt;
+    const i = (v + k * this.iprev) / (k + this.p.dcr);
+    this.iprev = i; this.pinI[0] = i; this.pinI[1] = -i;
+  }
+  save() { return this.iprev; }
+  restore(s: any) { if (typeof s === 'number') this.iprev = s; }
+}
+class Xfmr extends Dev {
+  spec: ParamSpec = { lp: { def: 1e-3, gt: 0 }, ratio: { def: 1, gt: 0 }, k: { def: 0.999, min: 0, max: 0.99999 } };
+  nBranch = 2;
+  i1 = 0; i2 = 0;
+  L1 = 0; L2 = 0; M = 0;
+  setup() { this.L1 = this.p.lp; this.L2 = this.p.lp * this.p.ratio * this.p.ratio; this.M = this.p.k * Math.sqrt(this.L1 * this.L2); }
+  stampA(c: Ctx) {
+    const [p1, p2, s1, s2] = this.n.map(row), r1 = this.br, r2 = this.br + 1;
+    at(c, p1, r1, 1); at(c, p2, r1, -1); at(c, s1, r2, 1); at(c, s2, r2, -1);
+    at(c, r1, p1, 1); at(c, r1, p2, -1); at(c, r1, r1, -this.L1 / c.dt); at(c, r1, r2, -this.M / c.dt);
+    at(c, r2, s1, 1); at(c, r2, s2, -1); at(c, r2, r2, -this.L2 / c.dt); at(c, r2, r1, -this.M / c.dt);
+  }
+  stampZ(c: Ctx) {
+    c.z[this.br] += -(this.L1 * this.i1 + this.M * this.i2) / c.dt;
+    c.z[this.br + 1] += -(this.L2 * this.i2 + this.M * this.i1) / c.dt;
+  }
+  accept(c: Ctx) {
+    this.i1 = c.x[this.br]; this.i2 = c.x[this.br + 1];
+    this.pinI = [this.i1, -this.i1, this.i2, -this.i2];
+  }
+  save() { return [this.i1, this.i2]; }
+  restore(s: any) { if (Array.isArray(s)) { this.i1 = s[0]; this.i2 = s[1]; } }
+}
+class Switch extends Dev {
+  spec: ParamSpec = { closed: { def: 1 }, ron: { def: 0.01, gt: 0 }, roff: { def: 1e9, gt: 0 } };
+  g() { return this.p.closed ? 1 / this.p.ron : 1 / this.p.roff; }
+  stampA(c: Ctx) { stG(c, this.n[0], this.n[1], this.g()); }
+  accept(c: Ctx) { const i = (nv(c, this.n[0]) - nv(c, this.n[1])) * this.g(); this.pinI[0] = i; this.pinI[1] = -i; }
+}
+class Fuse extends Dev {
+  spec: ParamSpec = { r: { def: 0.01, gt: 0 }, itrip: { def: 1, gt: 0 } };
+  blown = false;
+  perStep = true;
+  g() { return this.blown ? 1e-9 : 1 / this.p.r; }
+  stampA(c: Ctx) { stG(c, this.n[0], this.n[1], this.g()); }
+  accept(c: Ctx) {
+    const i = (nv(c, this.n[0]) - nv(c, this.n[1])) * this.g();
+    this.pinI[0] = i; this.pinI[1] = -i;
+    if (!this.blown && Math.abs(i) > this.p.itrip) {
+      this.blown = true; this.matrixChanged = true;
+      this.events.push(`${this.id} blew at ${Math.abs(i).toPrecision(3)} A (itrip ${this.p.itrip} A).`);
+    }
+  }
+  save() { return this.blown; }
+  restore(s: any) { this.blown = !!s; }
+  extra() { return { blown: this.blown ? 1 : 0 }; }
+}
+class VSwitch extends Dev {
+  spec: ParamSpec = { von: { def: 1 }, voff: { def: 0 }, ron: { def: 0.01, gt: 0 }, roff: { def: 1e9, gt: 0 } };
+  perStep = true;
+  gnow = 1e-9;
+  setup() { this.gnow = 1 / this.p.roff; }
+  stampA(c: Ctx) { stG(c, this.n[0], this.n[1], this.gnow); }
+  accept(c: Ctx) {
+    const i = (nv(c, this.n[0]) - nv(c, this.n[1])) * this.gnow;
+    this.pinI[0] = i; this.pinI[1] = -i;
+    const vc = nv(c, this.n[2]) - nv(c, this.n[3]);
+    let k = (vc - this.p.voff) / ((this.p.von - this.p.voff) || 1e-9);
+    k = Math.max(0, Math.min(1, k));
+    k = k * k * (3 - 2 * k);
+    const g = Math.exp(Math.log(1 / this.p.roff) * (1 - k) + Math.log(1 / this.p.ron) * k);
+    if (Math.abs(g - this.gnow) > 1e-6 * g) { this.gnow = g; this.matrixChanged = true; }
+  }
+}
+
+/* ------------------------------------------------------------ sources */
+abstract class VSrc extends Dev {
+  nBranch = 1;
+  abstract value(t: number): number;
+  stampA(c: Ctx) {
+    const a = row(this.n[0]), b = row(this.n[1]), r = this.br;
+    at(c, a, r, 1); at(c, r, a, 1); at(c, b, r, -1); at(c, r, b, -1);
+  }
+  stampZ(c: Ctx) { c.z[this.br] += this.value(c.t); }
+  accept(c: Ctx) { const i = c.x[this.br]; this.pinI[0] = i; this.pinI[1] = -i; }
+}
+class Vdc extends VSrc { spec: ParamSpec = { v: { def: 5 } }; value() { return this.p.v; } }
+class Vsin extends VSrc {
+  spec: ParamSpec = { amp: { def: 5 }, freq: { def: 50, min: 0 }, offset: { def: 0 }, phase: { def: 0 } };
+  value(t: number) { return this.p.offset + this.p.amp * Math.sin(2 * Math.PI * this.p.freq * t + this.p.phase * Math.PI / 180); }
+}
+function pulse(p: Record<string, number>, t: number) {
+  const { v1, v2, delay, rise, fall, width, period } = p;
+  if (t < delay) return v1;
+  let u = t - delay;
+  if (period > 0) u = u % period;
+  if (u < rise) return v1 + (v2 - v1) * u / rise;
+  if (u < rise + width) return v2;
+  if (u < rise + width + fall) return v2 + (v1 - v2) * (u - rise - width) / fall;
+  return v1;
+}
+class Vpulse extends VSrc {
+  spec: ParamSpec = { v1: { def: 0 }, v2: { def: 5 }, delay: { def: 0, min: 0 }, rise: { def: 1e-9, gt: 0 }, fall: { def: 1e-9, gt: 0 }, width: { def: 5e-6, min: 0 }, period: { def: 1e-5, gt: 0 } };
+  value(t: number) { return pulse(this.p, t); }
+}
+function pwl(points: any, t: number): number {
+  if (!Array.isArray(points) || !points.length) return 0;
+  if (t <= points[0][0]) return +points[0][1];
+  for (let i = 1; i < points.length; i++) {
+    const [t1, v1] = points[i];
+    if (t <= t1) { const [t0, v0] = points[i - 1]; return t1 > t0 ? v0 + (v1 - v0) * (t - t0) / (t1 - t0) : v1; }
+  }
+  return +points[points.length - 1][1];
+}
+class Vpwl extends VSrc {
+  spec: ParamSpec = { points: { def: [[0, 0]], str: true } };
+  value(t: number) { return pwl(this.p.points, t); }
+}
+class Battery extends Dev {
+  spec: ParamSpec = { v: { def: 3.7 }, r: { def: 0.05, gt: 0 }, capacity_ah: { def: 2, gt: 0 } };
+  // Norton equivalent: v / r in parallel with r
+  stampA(c: Ctx) { stG(c, this.n[0], this.n[1], 1 / this.p.r); }
+  stampZ(c: Ctx) { stI(c, this.n[1], this.n[0], this.p.v / this.p.r); }
+  accept(c: Ctx) { const i = (nv(c, this.n[0]) - nv(c, this.n[1]) - this.p.v) / this.p.r; this.pinI[0] = i; this.pinI[1] = -i; }
+}
+abstract class ISrc extends Dev {
+  abstract value(t: number): number;
+  cur = 0;
+  // current leaves the + pin into the circuit: flows - -> + inside the source
+  stampZ(c: Ctx) { this.cur = this.value(c.t); stI(c, this.n[1], this.n[0], this.cur); }
+  accept() { this.pinI[0] = -this.cur; this.pinI[1] = this.cur; }
+}
+class Idc extends ISrc { spec: ParamSpec = { i: { def: 1e-3 } }; value() { return this.p.i; } }
+class Isin extends ISrc {
+  spec: ParamSpec = { amp: { def: 1e-3 }, freq: { def: 50, min: 0 }, offset: { def: 0 }, phase: { def: 0 } };
+  value(t: number) { return this.p.offset + this.p.amp * Math.sin(2 * Math.PI * this.p.freq * t + this.p.phase * Math.PI / 180); }
+}
+class Vcvs extends Dev {
+  spec: ParamSpec = { gain: { def: 1 } };
+  nBranch = 1;
+  stampA(c: Ctx) {
+    const [p, m, cp, cm] = this.n.map(row), r = this.br, g = this.p.gain;
+    at(c, p, r, 1); at(c, m, r, -1);
+    at(c, r, p, 1); at(c, r, m, -1); at(c, r, cp, -g); at(c, r, cm, g);
+  }
+  accept(c: Ctx) { const i = c.x[this.br]; this.pinI = [i, -i, 0, 0]; }
+}
+class Vccs extends Dev {
+  spec: ParamSpec = { gm: { def: 1e-3 } };
+  stampA(c: Ctx) { stGm(c, this.n[0], this.n[1], this.n[2], this.n[3], this.p.gm); }
+  accept(c: Ctx) { const i = this.p.gm * (nv(c, this.n[2]) - nv(c, this.n[3])); this.pinI = [i, -i, 0, 0]; }
+}
+class Vref extends Dev {
+  spec: ParamSpec = { v: { def: 2.5 }, rout: { def: 0.1, gt: 0 } };
+  stampA(c: Ctx) { stG(c, this.n[0], this.n[1], 1 / this.p.rout); }
+  stampZ(c: Ctx) { stI(c, this.n[1], this.n[0], this.p.v / this.p.rout); }
+  accept(c: Ctx) { const i = (nv(c, this.n[0]) - nv(c, this.n[1]) - this.p.v) / this.p.rout; this.pinI[0] = i; this.pinI[1] = -i; }
+}
+
+/* ------------------------------------------------------------ junctions */
+class Junction {
+  is = 1e-14; nvt = VT; vcrit = 0.6; bv = Infinity;
+  vd = 0;
+  set(is: number, n: number, bv: number) {
+    this.is = is; this.nvt = n * VT; this.bv = bv;
+    this.vcrit = this.nvt * Math.log(this.nvt / (Math.SQRT2 * is));
+  }
+  limit(vnew: number): number {
+    let v = pnjlim(vnew, this.vd, this.nvt, this.vcrit);
+    if (isFinite(this.bv) && v < -this.bv + 10 * this.nvt) {
+      const vr = pnjlim(-(v + this.bv), -(this.vd + this.bv), this.nvt, this.vcrit);
+      v = -(vr + this.bv);
+    }
+    return v;
+  }
+  /** current and conductance at v */
+  ig(v: number): [number, number] {
+    const e = Math.exp(Math.min(v / this.nvt, 80));
+    let i = this.is * (e - 1), g = this.is * e / this.nvt;
+    if (isFinite(this.bv)) {
+      const eb = Math.exp(Math.min(-(v + this.bv) / this.nvt, 80));
+      i -= this.is * eb; g += this.is * eb / this.nvt;
+    }
+    return [i, g + 1e-12];
+  }
+}
+class Diode extends Dev {
+  spec: ParamSpec = { is: { def: 1e-14, gt: 0 }, n: { def: 1, gt: 0 }, rs: { def: 0, min: 0 }, bv: { def: Infinity, gt: 0 }, ibv: { def: 1e-3 }, cj0: { def: 0 }, tt: { def: 0 } };
+  nl = true; iter = true;
+  j = new Junction();
+  vlast = 0;
+  setup() {
+    this.j.set(this.p.is, this.p.n, this.p.bv);
+    this.nInternal = this.p.rs > 0 ? 1 : 0;
+  }
+  ja() { return this.nInternal ? this.internal[0] : this.n[0]; }
+  stampA(c: Ctx) { if (this.nInternal) stG(c, this.n[0], this.internal[0], 1 / this.p.rs); }
+  stampNL(c: Ctx) {
+    const [i, g] = this.j.ig(this.j.vd);
+    stG(c, this.ja(), this.n[1], g);
+    stI(c, this.ja(), this.n[1], i - g * this.j.vd);
+  }
+  update(c: Ctx) {
+    const vnew = nv(c, this.ja()) - nv(c, this.n[1]);
+    const lim = this.j.limit(vnew);
+    const d = Math.abs(lim - this.j.vd);
+    this.vlast = d;
+    this.j.vd = lim;
+    return d > 1e-6 + 1e-4 * Math.abs(lim) ? d : 0;
+  }
+  accept(c: Ctx) {
+    const v = nv(c, this.ja()) - nv(c, this.n[1]);
+    const [i] = this.j.ig(v);
+    this.pinI[0] = i; this.pinI[1] = -i;
+  }
+  save() { return this.j.vd; }
+  restore(s: any) { if (typeof s === 'number') this.j.vd = s; }
+  nlDesc(c: Ctx) { return `anode ${nv(c, this.n[0]).toFixed(3)} V, cathode ${nv(c, this.n[1]).toFixed(3)} V`; }
+}
+class Led extends Diode {
+  spec: ParamSpec = { is: { def: 1e-18, gt: 0 }, n: { def: 1.9, gt: 0 }, rs: { def: 2, min: 0 }, color: { def: 'red', str: true }, bv: { def: Infinity, gt: 0 } };
+}
+
+class Bjt extends Dev {
+  spec: ParamSpec = { is: { def: 1e-14, gt: 0 }, bf: { def: 100, gt: 0 }, br: { def: 1, gt: 0 }, vaf: { def: Infinity, gt: 0 }, rb: { def: 0 }, cje: { def: 0 }, cjc: { def: 0 } };
+  nl = true; iter = true;
+  pol = 1;
+  be = new Junction(); bc = new Junction();
+  setup() { this.pol = this.part.type === 'pnp' ? -1 : 1; this.be.set(this.p.is, 1, Infinity); this.bc.set(this.p.is, 1, Infinity); }
+  currents(vbe: number, vbc: number) {
+    const [ie, ge] = this.be.ig(vbe), [ic, gc] = this.bc.ig(vbc);
+    const bf = this.p.bf, br = this.p.br;
+    // transport model: Ic = If - Ir - Ir/br, Ib = If/bf + Ir/br
+    const Ic = ie - ic - ic / br, Ib = ie / bf + ic / br;
+    return { Ic, Ib, ge, gc, bf, br };
+  }
+  stampNL(c: Ctx) {
+    const [nc, nb, ne] = this.n, P = this.pol;
+    const vbe = this.be.vd, vbc = this.bc.vd;
+    const { Ic, Ib, ge, gc, bf, br } = this.currents(vbe, vbc);
+    // partial derivatives (in polarity-normalised frame)
+    const dIc_dvbe = ge, dIc_dvbc = -gc - gc / br;
+    const dIb_dvbe = ge / bf, dIb_dvbc = gc / br;
+    // linearised: Ic = Ic0 + dIc_dvbe*(vbe-vbe0) + dIc_dvbc*(vbc-vbc0); vbe = P*(Vb-Ve), vbc = P*(Vb-Vc)
+    const S = c.S, A = c.A;
+    const add = (r: number, col: number, v: number) => { if (r > 0 && col > 0) A[(r - 1) * S + col - 1] += v; };
+    // collector current INTO collector = P*Ic ; base current INTO base = P*Ib; emitter = -(both)
+    const stampCur = (node: number, sign: number, I0: number, dvbe: number, dvbc: number) => {
+      // current into device at node = sign*P*(I0 + dvbe*(dvbe') + ...) ; leaving the node => KCL row gets +
+      const ieq = I0 - dvbe * vbe - dvbc * vbc;
+      // d/dVb: P*dvbe + P*dvbc ; d/dVe: -P*dvbe ; d/dVc: -P*dvbc ; multiplied by P again for current direction
+      add(node, nb, sign * (dvbe + dvbc));
+      add(node, ne, sign * -dvbe);
+      add(node, nc, sign * -dvbc);
+      if (node > 0) c.z[node - 1] -= sign * P * ieq;
+    };
+    stampCur(nc, 1, Ic, dIc_dvbe, dIc_dvbc);
+    stampCur(nb, 1, Ib, dIb_dvbe, dIb_dvbc);
+    stampCur(ne, -1, Ic + Ib, dIc_dvbe + dIb_dvbe, dIc_dvbc + dIb_dvbc);
+  }
+  update(c: Ctx) {
+    const [nc, nb, ne] = this.n, P = this.pol;
+    const vbe = this.be.limit(P * (nv(c, nb) - nv(c, ne)));
+    const vbc = this.bc.limit(P * (nv(c, nb) - nv(c, nc)));
+    const d = Math.max(Math.abs(vbe - this.be.vd), Math.abs(vbc - this.bc.vd));
+    this.be.vd = vbe; this.bc.vd = vbc;
+    return d > 1e-6 + 1e-4 * Math.abs(vbe) ? d : 0;
+  }
+  accept(c: Ctx) {
+    const [nc, nb, ne] = this.n, P = this.pol;
+    const { Ic, Ib } = this.currents(P * (nv(c, nb) - nv(c, ne)), P * (nv(c, nb) - nv(c, nc)));
+    this.pinI = [P * Ic, P * Ib, -P * (Ic + Ib)];
+  }
+  save() { return [this.be.vd, this.bc.vd]; }
+  restore(s: any) { if (Array.isArray(s)) { this.be.vd = s[0]; this.bc.vd = s[1]; } }
+}
+
+class Mos extends Dev {
+  spec: ParamSpec = { vto: { def: 2 }, kp: { def: 0.1, gt: 0 }, lambda: { def: 0.01, min: 0 }, bodyDiode: { def: 0 }, cgs: { def: 0 }, cgd: { def: 0 }, rds_on: { def: undefined } };
+  nl = true; iter = true;
+  pol = 1; vto = 2;
+  vgs = 0; vds = 0;
+  body = new Junction();
+  hasBody = false;
+  setup() {
+    this.pol = this.part.type === 'pmos' ? -1 : 1;
+    const variant = this.part.variant;
+    let vto = this.part.p && this.part.p.vto !== undefined ? this.p.vto : (this.pol > 0 ? 2 : -2);
+    if (variant === 'dep') vto = -vto;
+    this.vto = this.pol * vto; // normalised: positive for enhancement
+    this.hasBody = !!this.p.bodyDiode || (variant === 'power' && (this.part.p?.bodyDiode ?? 1) !== 0);
+    this.body.set(1e-12, 1, Infinity);
+  }
+  ids(vgs: number, vds: number): [number, number, number] {
+    // normalised frame, vds >= 0 assumed handled by caller
+    const vov = vgs - this.vto, k = this.p.kp, lam = this.p.lambda;
+    if (vov <= 0) return [0, 0, 0];
+    if (vds < vov) {
+      const i = k * (vov * vds - vds * vds / 2) * (1 + lam * vds);
+      const gm = k * vds * (1 + lam * vds);
+      const gds = k * (vov - vds) * (1 + lam * vds) + k * (vov * vds - vds * vds / 2) * lam;
+      return [i, gm, gds];
+    }
+    const i = k / 2 * vov * vov * (1 + lam * vds);
+    return [i, k * vov * (1 + lam * vds), k / 2 * vov * vov * lam];
+  }
+  stampNL(c: Ctx) {
+    const P = this.pol;
+    let [nd, ng, ns] = this.n;
+    let vgs = this.vgs, vds = this.vds;
+    if (vds < 0) { [nd, ns] = [ns, nd]; vgs = vgs - vds; vds = -vds; }
+    const [i, gm, gds] = this.ids(vgs, vds);
+    // current i flows d -> s (normalised). Real: P*i from nd to ns.
+    stG(c, nd, ns, gds + 1e-12);
+    stGm(c, nd, ns, ng, ns, gm);
+    stI(c, nd, ns, P * (i - gm * vgs - gds * vds));
+    if (this.hasBody) {
+      const [ib, gb] = this.body.ig(this.body.vd);
+      // body diode anode = source (n-ch), cathode = drain
+      const a = P > 0 ? this.n[2] : this.n[0], k = P > 0 ? this.n[0] : this.n[2];
+      stG(c, a, k, gb); stI(c, a, k, ib - gb * this.body.vd);
+    }
+  }
+  update(c: Ctx) {
+    const P = this.pol, [nd, ng, ns] = this.n;
+    let vgs = P * (nv(c, ng) - nv(c, ns)), vds = P * (nv(c, nd) - nv(c, ns));
+    // simple FET limiting
+    const lim = (vn: number, vo: number, m: number) => Math.abs(vn - vo) > m ? vo + Math.sign(vn - vo) * m : vn;
+    vgs = lim(vgs, this.vgs, 0.5 + Math.abs(this.vgs - this.vto));
+    vds = lim(vds, this.vds, 2 + Math.abs(this.vds));
+    let d = Math.max(Math.abs(vgs - this.vgs), Math.abs(vds - this.vds));
+    this.vgs = vgs; this.vds = vds;
+    if (this.hasBody) {
+      const vb = this.body.limit(P > 0 ? nv(c, this.n[2]) - nv(c, this.n[0]) : nv(c, this.n[0]) - nv(c, this.n[2]));
+      d = Math.max(d, Math.abs(vb - this.body.vd));
+      this.body.vd = vb;
+    }
+    return d > 1e-6 + 1e-4 * Math.abs(vds) ? d : 0;
+  }
+  accept(c: Ctx) {
+    const P = this.pol, [nd, ng, ns] = this.n;
+    let vgs = P * (nv(c, ng) - nv(c, ns)), vds = P * (nv(c, nd) - nv(c, ns));
+    let sgn = 1;
+    if (vds < 0) { vgs -= vds; vds = -vds; sgn = -1; }
+    let id = P * sgn * this.ids(vgs, vds)[0];
+    if (this.hasBody) {
+      const vb = P > 0 ? nv(c, ns) - nv(c, nd) : nv(c, nd) - nv(c, ns);
+      const ib = this.body.ig(vb)[0];
+      id -= P * ib;
+    }
+    this.pinI = this.n.length > 3 ? [id, 0, -id, 0] : [id, 0, -id];
+  }
+  save() { return [this.vgs, this.vds, this.body.vd]; }
+  restore(s: any) { if (Array.isArray(s)) { this.vgs = s[0]; this.vds = s[1]; this.body.vd = s[2]; } }
+  nlDesc(c: Ctx) { return `drain ${nv(c, this.n[0]).toFixed(3)} V, gate ${nv(c, this.n[1]).toFixed(3)} V, source ${nv(c, this.n[2]).toFixed(3)} V`; }
+}
+
+/* ------------------------------------------------------------ analog ICs (behavioural) */
+class OpAmp extends Dev {
+  spec: ParamSpec = { gain: { def: 1e5, gt: 0 }, gbw: { def: 1e6, gt: 0 }, slew: { def: 1e6, gt: 0 }, vos: { def: 0 }, rail: { def: 0, min: 0 }, iq: { def: 1e-3, min: 0 }, rout: { def: 50, gt: 0 } };
+  iter = true;
+  vint = 0;   // internal (pre-clamp) output state
+  vout = 0;   // clamped target this iteration
+  supplies = false;
+  setup() { this.supplies = this.n.length >= 5; }
+  rails(c: Ctx): [number, number] {
+    if (!this.supplies) return [-15, 15];
+    return [nv(c, this.n[4]) + this.p.rail, nv(c, this.n[3]) - this.p.rail];
+  }
+  target(c: Ctx) {
+    const vd = nv(c, this.n[0]) - nv(c, this.n[1]) + this.p.vos;
+    const tau = this.p.gain / (2 * Math.PI * this.p.gbw);
+    let v = (this.vint + c.dt / tau * this.p.gain * vd) / (1 + c.dt / tau);
+    const maxd = this.p.slew * c.dt;
+    v = Math.max(this.vint - maxd, Math.min(this.vint + maxd, v));
+    const [lo, hi] = this.rails(c);
+    let out = Math.max(lo, Math.min(hi, v));
+    if (this.n.length === 6 && nv(c, this.n[5]) < nv(c, this.n[4]) + 0.8) out = NaN; // shutdown
+    return { v, out };
+  }
+  stampA(c: Ctx) { stG(c, this.n[2], 0, 1 / this.p.rout); }
+  stampZ(c: Ctx) {
+    const { out } = this.target(c);
+    this.vout = out;
+    if (!isNaN(out)) stI(c, 0, this.n[2], out / this.p.rout);
+    else stI(c, 0, this.n[2], nv(c, this.n[2]) / this.p.rout); // high impedance: cancel the conductance
+  }
+  update(c: Ctx) { const { out } = this.target(c); const d = isNaN(out) ? 0 : Math.abs(out - this.vout); return d > 1e-6 ? d : 0; }
+  accept(c: Ctx) {
+    const t = this.target(c);
+    this.vint = Math.max(this.rails(c)[0] - 1, Math.min(this.rails(c)[1] + 1, t.v));
+    const vo = nv(c, this.n[2]);
+    const iout = isNaN(t.out) ? 0 : (t.out - vo) / this.p.rout; // current out of the out pin
+    const pin = this.n.map(() => 0);
+    pin[2] = -iout;
+    if (this.supplies) { pin[3] = this.p.iq + Math.max(0, iout); pin[4] = -this.p.iq + Math.min(0, iout); }
+    this.pinI = pin;
+  }
+  save() { return this.vint; }
+  restore(s: any) { if (typeof s === 'number') this.vint = s; }
+}
+class Comparator extends Dev {
+  spec: ParamSpec = { hyst: { def: 0, min: 0 }, tpd: { def: 1e-7, min: 0 }, opendrain: { def: 0 } };
+  high = false;
+  rout = 50;
+  perStep = true;
+  stampA(c: Ctx) { if (!this.p.opendrain || !this.high) stG(c, this.n[2], 0, 1 / this.rout); }
+  stampZ(c: Ctx) { if (!this.p.opendrain && this.high) stI(c, 0, this.n[2], nv(c, this.n[3]) / this.rout); }
+  accept(c: Ctx) {
+    const vd = nv(c, this.n[0]) - nv(c, this.n[1]), h = this.p.hyst / 2;
+    const nh = this.high ? vd > -h : vd > h;
+    const vo = nv(c, this.n[2]);
+    const target = this.high ? nv(c, this.n[3]) : nv(c, this.n[4]);
+    const iout = (this.p.opendrain && this.high) ? 0 : ((this.p.opendrain ? 0 : target) - vo) / this.rout;
+    this.pinI = [0, 0, -iout, Math.max(0, iout) + 1e-4, Math.min(0, iout) - 1e-4];
+    if (nh !== this.high) { this.high = nh; this.matrixChanged = true; }
+  }
+  save() { return this.high; }
+  restore(s: any) { this.high = !!s; }
+}
+class Timer555 extends Dev {
+  spec: ParamSpec = {};
+  perStep = true;
+  q = false;
+  // pins: gnd, trig, out, reset, ctrl, thr, dis, vcc
+  stampA(c: Ctx) {
+    const [gnd, , out, , ctrl, , dis, vcc] = this.n;
+    stG(c, vcc, ctrl, 1 / 5000); stG(c, ctrl, gnd, 1 / 10000);
+    stG(c, out, gnd, 1 / 10);
+    if (!this.q) stG(c, dis, gnd, 1 / 10);
+    stG(c, vcc, gnd, 1 / 1e5);
+  }
+  stampZ(c: Ctx) {
+    const [gnd, , out, , , , , vcc] = this.n;
+    if (this.q) stI(c, gnd, out, Math.max(0, nv(c, vcc) - nv(c, gnd) - 1.7) / 10);
+  }
+  accept(c: Ctx) {
+    const [gnd, trig, out, reset, ctrl, thr, dis, vcc] = this.n;
+    const vg = nv(c, gnd), vc = nv(c, ctrl) - vg;
+    let q = this.q;
+    if (nv(c, thr) - vg > vc) q = false;
+    if (nv(c, trig) - vg < vc / 2) q = true;
+    if (nv(c, reset) - vg < 0.7) q = false;
+    const vout = nv(c, out) - vg;
+    const iout = ((this.q ? Math.max(0, nv(c, vcc) - vg - 1.7) : 0) - vout) / 10; // out of the out pin
+    const idis = this.q ? 0 : (nv(c, dis) - vg) / 10;
+    const ivcc = (nv(c, vcc) - nv(c, ctrl)) / 5000 + (nv(c, vcc) - vg) / 1e5 + Math.max(0, iout);
+    const ictrl = (nv(c, ctrl) - vg) / 10000 - (nv(c, vcc) - nv(c, ctrl)) / 5000;
+    this.pinI = [-(ivcc + ictrl + idis - iout), 0, -iout, 0, ictrl, 0, idis, ivcc];
+    if (q !== this.q) { this.q = q; this.matrixChanged = true; }
+  }
+  save() { return this.q; }
+  restore(s: any) { this.q = !!s; }
+  extra() { return { q: this.q ? 1 : 0 }; }
+}
+
+/* ------------------------------------------------------------ power blocks */
+class Reg extends Dev {
+  spec: ParamSpec = {
+    kind: { def: 'ldo', str: true }, vset: { def: 5 }, vdo: { def: 0.3, min: 0 }, rout: { def: 0.05, gt: 0 }, iq: { def: 1e-3, min: 0 },
+    ilim: { def: 1, gt: 0 }, psrr_db: { def: 60 }, noise_vrms: { def: 0, min: 0 }, eff: { def: 0.9, gt: 0, max: 1 }, fsw: { def: 5e5, gt: 0 },
+    ripple: { def: 0.02, min: 0 }, tau: { def: 2e-5, gt: 0 },
+  };
+  iter = true;
+  kind = 'ldo';
+  T = 0; Tl = 0;     // output target (this iteration / last iteration)
+  Tf = 0;            // filtered target state (switchers)
+  vinLp = NaN;       // low-passed input for PSRR
+  iout = 0; iin = 0; iinN = 0;
+  setup() { this.kind = String(this.part.variant || this.p.kind || 'ldo'); }
+  vin(c: Ctx) { return nv(c, this.n[0]) - nv(c, this.n[2]); }
+  target(c: Ctx): number {
+    const vin = this.vin(c), p = this.p;
+    let T: number;
+    switch (this.kind) {
+      case 'buck': T = Math.min(p.vset, vin * 0.95); break;
+      case 'boost': T = Math.max(p.vset, vin - 0.4); break;
+      case 'buckboost': T = p.vset; break;
+      case 'chargepump': T = p.vset < 0 ? -vin : 2 * vin; break;
+      case 'iso': case 'ref': T = p.vset; break;
+      default: {
+        const lp = isNaN(this.vinLp) ? vin : this.vinLp;
+        const ripple = (vin - lp) * Math.pow(10, -p.psrr_db / 20);
+        T = Math.min(p.vset + ripple, vin - p.vdo);
+      }
+    }
+    if (this.kind !== 'chargepump') T = Math.max(0, T);
+    if (this.kind !== 'ldo' && this.kind !== 'ref' && this.kind !== 'chargepump') {
+      const a = c.dt / p.tau;
+      T = (this.Tf + a * T) / (1 + a);
+      if (vin > 1) T += p.ripple * (2 * Math.abs(((c.t * p.fsw) % 1) * 2 - 1) - 1);
+    }
+    // current limit: lower the Norton target so that the output current stays at ilim
+    const vout = nv(c, this.n[1]) - nv(c, this.n[2]);
+    if ((T - vout) / p.rout > p.ilim) T = vout + p.ilim * p.rout;
+    return T;
+  }
+  stampA(c: Ctx) { stG(c, this.n[1], this.n[2], 1 / this.p.rout); }
+  stampZ(c: Ctx) {
+    const T = this.target(c), p = this.p;
+    this.T = T;
+    stI(c, this.n[2], this.n[1], T / p.rout);
+    const vin = this.vin(c), vout = nv(c, this.n[1]) - nv(c, this.n[2]);
+    const iout = (T - vout) / p.rout;
+    let iin: number;
+    if (this.kind === 'ldo' || this.kind === 'ref') iin = Math.max(0, iout) + p.iq;
+    else iin = Math.max(0, vout * iout) / (p.eff * Math.max(vin, 0.5)) + p.iq;
+    if (this.kind === 'iso') iin = Math.max(0, vout * iout) / (p.eff * Math.max(vin, 0.5)) + p.iq;
+    stI(c, this.n[0], this.n[2], iin);
+    this.iinN = iin;
+  }
+  update(_c: Ctx) {
+    const d = Math.abs(this.T - this.Tl) + Math.abs(this.iinN - this.iin) * this.p.rout;
+    this.Tl = this.T; this.iin = this.iinN;
+    return d > 1e-6 ? d : 0;
+  }
+  accept(c: Ctx) {
+    const vout = nv(c, this.n[1]) - nv(c, this.n[2]);
+    this.iout = (this.T - vout) / this.p.rout;
+    this.iin = this.iinN;
+    if (this.kind !== 'ldo' && this.kind !== 'ref' && this.kind !== 'chargepump') {
+      const a = c.dt / this.p.tau, vin = this.vin(c), p = this.p;
+      const raw = this.kind === 'buck' ? Math.min(p.vset, vin * 0.95) : this.kind === 'boost' ? Math.max(p.vset, vin - 0.4) : p.vset;
+      this.Tf = (this.Tf + a * Math.max(0, raw)) / (1 + a);
+    }
+    const vin = this.vin(c);
+    const k = Math.min(1, c.dt / 0.01);
+    this.vinLp = isNaN(this.vinLp) ? vin : this.vinLp + (vin - this.vinLp) * k;
+    this.pinI = [this.iin, -this.iout, this.iout - this.iin];
+  }
+  save() { return { T: this.T, Tf: this.Tf, vinLp: this.vinLp, iin: this.iin }; }
+  restore(s: any) { if (s) { this.T = s.T; this.Tl = s.T; this.Tf = s.Tf; this.vinLp = s.vinLp; this.iin = s.iin; } }
+  extra() {
+    const vout = this.T - this.iout * this.p.rout;
+    return { target: this.T, out: vout, iout: this.iout, iin: this.iin };
+  }
+}
+
+/* ------------------------------------------------------------ mixed signal */
+class PwmGen extends Dev {
+  spec: ParamSpec = { freq: { def: 1e5, gt: 0 }, vramp_lo: { def: 0 }, vramp_hi: { def: 1 }, vhi: { def: 5 }, rout: { def: 10, gt: 0 }, tr: { def: 1e-8, min: 0 } };
+  high = false;
+  duty = 0;
+  // pins: ctrl, out, gnd. Output: Norton (vhi or 0) through rout, decided per step (step-lagged).
+  stampA(c: Ctx) { stG(c, this.n[1], this.n[2], 1 / this.p.rout); }
+  stampZ(c: Ctx) { if (this.high) stI(c, this.n[2], this.n[1], this.p.vhi / this.p.rout); }
+  accept(c: Ctx) {
+    const p = this.p;
+    const vc = nv(c, this.n[0]) - nv(c, this.n[2]);
+    const span = (p.vramp_hi - p.vramp_lo) || 1e-9;
+    this.duty = Math.max(0, Math.min(1, (vc - p.vramp_lo) / span));
+    const vo = nv(c, this.n[1]) - nv(c, this.n[2]);
+    const iout = ((this.high ? p.vhi : 0) - vo) / p.rout;
+    this.pinI = [0, -iout, iout];
+    const ph = (c.t * p.freq) % 1;
+    this.high = ph < this.duty;
+  }
+  save() { return this.high; }
+  restore(s: any) { this.high = !!s; }
+  extra() { return { duty: this.duty, out0_duty: this.duty }; }
+}
+
+/* ------------------------------------------------------------ digital (behavioural, step-lagged) */
+class Logic extends Dev {
+  spec: ParamSpec = { vdd: { def: 5, gt: 0 }, tpd: { def: 1e-8, min: 0 } };
+  perStep = true;
+  out: boolean[] = [];
+  outPins: number[] = [];
+  state = 0;
+  lastClk = false;
+  rout = 50;
+  setup() {
+    const t = this.part.type;
+    this.outPins = t === 'dff' ? [2, 3] : t === 'counter4' ? [1, 2, 3, 4] : [this.n.length - 1];
+    if (this.out.length !== this.outPins.length) this.out = this.outPins.map(() => false);
+    if (t === 'dff') this.out[1] = !this.out[0];
+  }
+  stampA(c: Ctx) { for (const k of this.outPins) stG(c, this.n[k], 0, 1 / this.rout); }
+  stampZ(c: Ctx) { this.outPins.forEach((k, j) => { if (this.out[j]) stI(c, 0, this.n[k], this.p.vdd / this.rout); }); }
+  accept(c: Ctx) {
+    const hi = (k: number) => nv(c, this.n[k]) > this.p.vdd / 2;
+    const t = this.part.type;
+    let next: boolean[] = this.out.slice();
+    switch (t) {
+      case 'not': next = [!hi(0)]; break;
+      case 'and': next = [hi(0) && hi(1)]; break;
+      case 'or': next = [hi(0) || hi(1)]; break;
+      case 'nand': next = [!(hi(0) && hi(1))]; break;
+      case 'nor': next = [!(hi(0) || hi(1))]; break;
+      case 'xor': next = [hi(0) !== hi(1)]; break;
+      case 'dff': { const clk = hi(1); if (clk && !this.lastClk) next = [hi(0), !hi(0)]; this.lastClk = clk; break; }
+      case 'counter4': {
+        const clk = hi(0);
+        if (clk && !this.lastClk) this.state = (this.state + 1) & 15;
+        this.lastClk = clk;
+        next = [0, 1, 2, 3].map(b => !!(this.state & (1 << b)));
+        break;
+      }
+    }
+    this.pinI = this.n.map(() => 0);
+    this.outPins.forEach((k, j) => { this.pinI[k] = -((this.out[j] ? this.p.vdd : 0) - nv(c, this.n[k])) / this.rout; });
+    this.out = next; // output conductances are constant; only the rhs changes
+  }
+  save() { return { out: this.out, state: this.state, lastClk: this.lastClk }; }
+  restore(s: any) { if (s && Array.isArray(s.out) && s.out.length === this.out.length) { this.out = s.out; this.state = s.state; this.lastClk = s.lastClk; } }
+}
+
+/* ------------------------------------------------------------ registry */
+type DevCtor = new (part: BscPart, n: number[]) => Dev;
+export const DEVICES: Record<string, DevCtor> = {
+  res: Res, pot: Pot, cap: Cap, ind: Ind, xfmr: Xfmr, switch: Switch, fuse: Fuse, vswitch: VSwitch,
+  vdc: Vdc, vsin: Vsin, vpulse: Vpulse, vpwl: Vpwl, battery: Battery, idc: Idc, isin: Isin, vcvs: Vcvs, vccs: Vccs,
+  diode: Diode, led: Led, npn: Bjt, pnp: Bjt, nmos: Mos, pmos: Mos,
+  opamp: OpAmp, comparator: Comparator, vref: Vref, timer555: Timer555, reg: Reg, pwmgen: PwmGen,
+  not: Logic, and: Logic, or: Logic, nand: Logic, nor: Logic, xor: Logic, dff: Logic, counter4: Logic,
+};
+
+/** Types whose two pins act as an ideal voltage source (for E_VSRC_LOOP / E_VSRC_SHORT). */
+export const VSRC_TYPES = new Set(['vdc', 'vsin', 'vpulse', 'vpwl', 'vcvs']);
+export const ISRC_TYPES = new Set(['idc', 'isin', 'vccs']);
+
+/** Pin groups that conduct at DC (for E_FLOATING_NET). -1 in a group means "ground". */
+export function dcGroups(part: BscPart): number[][] {
+  const n = part.pins.length;
+  switch (part.type) {
+    case 'cap': case 'idc': case 'isin': case 'gnd': return [];
+    case 'vccs': case 'vcvs': return [[0, 1]];
+    case 'xfmr': return [[0, 1], [2, 3]];
+    case 'vswitch': return [[0, 1]];
+    case 'nmos': case 'pmos': return n > 3 ? [[0, 2, 3]] : [[0, 2]];
+    case 'njf': case 'pjf': return [[0, 1, 2]];
+    case 'igbt': return [[0, 2]];
+    case 'opamp': return n >= 5 ? [[2, -1], [3, -1], [4, -1]] : [[2, -1]];
+    case 'comparator': return [[2, -1], [3, -1], [4, -1]];
+    case 'timer555': return [[0, 2, 4, 6, 7, -1]];
+    case 'not': case 'and': case 'or': case 'nand': case 'nor': case 'xor': return [[n - 1, -1]];
+    case 'dff': return [[2, -1], [3, -1]];
+    case 'counter4': return [[1, 2, 3, 4, -1]];
+    case 'pwmgen': return [[1, 2]];
+    case 'ctrl': return [Array.from({ length: n }, (_, i) => i)];
+    case 'vref': return part.variant === 'shunt' ? [[0, 1]] : [[0, 1]];
+    default: return [Array.from({ length: n }, (_, i) => i)];
+  }
+}

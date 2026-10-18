@@ -1,0 +1,32 @@
+#!/usr/bin/env bash
+# Build the engine as WebAssembly for the UI: crates/bs-wasm -> ui/src/engine/wasm/pkg (gitignored).
+# Usage: scripts/build-wasm.sh [--debug] [--no-engine]
+set -euo pipefail
+cd "$(dirname "$0")/.."
+
+profile=release; prof_args=(--release); feat_args=(--features engine)
+for a in "$@"; do
+  case "$a" in
+    --debug) profile=debug; prof_args=() ;;
+    --no-engine) feat_args=() ;;
+    *) echo "unknown option $a (use --debug, --no-engine)"; exit 2 ;;
+  esac
+done
+
+want=$(sed -n 's/^wasm-bindgen = "=\([0-9.]*\)"/\1/p' crates/bs-wasm/Cargo.toml)
+have=$(wasm-bindgen --version 2>/dev/null | awk '{print $2}' || true)
+if [ "$have" != "$want" ]; then
+  echo "wasm-bindgen-cli $want needed (found: ${have:-none}); installing with cargo..."
+  cargo install wasm-bindgen-cli --version "$want" --locked
+fi
+rustup target list --installed | grep -q wasm32-unknown-unknown || rustup target add wasm32-unknown-unknown
+
+cargo build -p bs-wasm --target wasm32-unknown-unknown "${prof_args[@]}" "${feat_args[@]}"
+out=ui/src/engine/wasm/pkg
+mkdir -p "$out"
+wasm-bindgen "target/wasm32-unknown-unknown/$profile/bs_wasm.wasm" --out-dir "$out" --target web --typescript
+if command -v wasm-opt >/dev/null && [ "$profile" = release ]; then
+  wasm-opt -O3 "$out/bs_wasm_bg.wasm" -o "$out/bs_wasm_bg.wasm" || echo "wasm-opt failed; keeping the unoptimised .wasm"
+fi
+size=$(wc -c < "$out/bs_wasm_bg.wasm")
+echo "Built $out/bs_wasm_bg.wasm: $size bytes"

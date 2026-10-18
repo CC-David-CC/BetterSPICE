@@ -1,0 +1,79 @@
+{
+  "bspart": "1.0",
+  "kind": "transistor.nmos",
+  "identity": {
+    "mpn": "BSS138",
+    "manufacturer": "onsemi",
+    "description": "Small-signal N-channel MOSFET, 50 V, 220 mA, logic level"
+  },
+  "package": {
+    "name": "SOT-23",
+    "mounting": "smd",
+    "pins": [
+      {
+        "number": "1",
+        "name": "G",
+        "function": "g"
+      },
+      {
+        "number": "2",
+        "name": "S",
+        "function": "s"
+      },
+      {
+        "number": "3",
+        "name": "D",
+        "function": "d"
+      }
+    ],
+    "fields": {
+      "pin_count": { "typ": 3, "unit": "" }
+    }
+  },
+  "electrical": {
+    "vds_max": { "max": 50, "unit": "V" },
+    "id_max": { "max": 0.22, "unit": "A" },
+    "vgs_th": {
+      "min": 0.8,
+      "typ": 1.3,
+      "max": 1.5,
+      "unit": "V",
+      "conditions": {
+        "id": 0.001
+      }
+    },
+    "rds_on": {
+      "typ": 0.7,
+      "max": 3.5,
+      "unit": "Ohm",
+      "conditions": {
+        "vgs": 10.0,
+        "id": 0.22
+      },
+      "note": "1.0 Ω typ / 6.0 Ω max at V_GS = 4.5 V"
+    },
+    "vgs_max": { "max": 20, "unit": "V" },
+    "ciss": { "typ": 2.7e-11, "unit": "F" },
+    "coss": { "typ": 1.3e-11, "unit": "F" },
+    "crss": { "typ": 6e-12, "unit": "F" }
+  },
+  "thermal": {
+    "theta_ja": { "typ": 350, "unit": "C/W" },
+    "tj_max": { "max": 150, "unit": "C" },
+    "pd_max": {
+      "max": 0.36,
+      "unit": "W",
+      "conditions": {
+        "ta": 25
+      }
+    }
+  },
+  "provenance": {
+    "author": "BetterSPICE AG5 (from published datasheet values)",
+    "created": "2026-10-18T06:00:00Z",
+    "tool": "parts/library/_src/build_library.py",
+    "datasheet": {
+      "url": "https://www.onsemi.com/pdf/datasheet/bss138-d.pdf"
+    }
+  }
+}

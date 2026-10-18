@@ -1,0 +1,112 @@
+{
+  "template": 1,
+  "name": "transformer",
+  "kind": "passive.transformer",
+  "label": "Passive · Transformer",
+  "device": "xfmr",
+  "groups": ["Electrical", "Package"],
+  "pins": ["p1", "p2", "s1", "s2"],
+  "fields": [
+    {
+      "key": "lp",
+      "label": "Primary inductance",
+      "symbol": "L_P",
+      "unit": "H",
+      "columns": ["min", "typ", "max"],
+      "required": true,
+      "group": "Electrical",
+      "range": [1e-09, 10000.0],
+      "conditions": ["f"],
+      "datasheet_hint": "Electrical Specifications table, row \"Primary Inductance\" (open-circuit, at the stated frequency and level)."
+    },
+    {
+      "key": "turns_ratio",
+      "label": "Turns ratio (secondary / primary)",
+      "symbol": "N_S/N_P",
+      "unit": "",
+      "columns": ["typ"],
+      "required": true,
+      "group": "Electrical",
+      "range": [0.0001, 10000.0],
+      "datasheet_hint": "Electrical Specifications, row \"Turns Ratio\"; write it as secondary over primary (1:0.1 for a 10:1 step-down)."
+    },
+    {
+      "key": "coupling",
+      "label": "Coupling coefficient",
+      "symbol": "k",
+      "unit": "",
+      "columns": ["typ"],
+      "required": false,
+      "group": "Electrical",
+      "range": [0, 1],
+      "datasheet_hint": "Not usually listed: k = sqrt(1 − L_leak / L_P) from rows \"Leakage Inductance\" and \"Primary Inductance\"."
+    },
+    {
+      "key": "leakage_inductance",
+      "label": "Leakage inductance",
+      "symbol": "L_lk",
+      "unit": "H",
+      "columns": ["max"],
+      "required": false,
+      "group": "Electrical",
+      "range": [0, 1],
+      "datasheet_hint": "Electrical Specifications, row \"Leakage Inductance\" (measured with the secondary shorted)."
+    },
+    {
+      "key": "dcr_primary",
+      "label": "Primary DC resistance",
+      "symbol": "DCR_P",
+      "unit": "Ohm",
+      "columns": ["typ", "max"],
+      "required": false,
+      "group": "Electrical",
+      "range": [0, 10000],
+      "datasheet_hint": "Electrical Specifications, row \"DCR Primary\" or \"Winding Resistance\"."
+    },
+    {
+      "key": "dcr_secondary",
+      "label": "Secondary DC resistance",
+      "symbol": "DCR_S",
+      "unit": "Ohm",
+      "columns": ["typ", "max"],
+      "required": false,
+      "group": "Electrical",
+      "range": [0, 10000],
+      "datasheet_hint": "Electrical Specifications, row \"DCR Secondary\"."
+    },
+    {
+      "key": "isolation",
+      "label": "Isolation voltage",
+      "symbol": "V_iso",
+      "unit": "V",
+      "columns": ["min"],
+      "required": false,
+      "group": "Electrical",
+      "range": [0, 100000],
+      "datasheet_hint": "Electrical Specifications, row \"Hipot\" or \"Isolation\" (Vrms for 1 minute)."
+    },
+    {
+      "key": "isat",
+      "label": "Primary saturation current",
+      "symbol": "I_sat",
+      "unit": "A",
+      "columns": ["max"],
+      "required": false,
+      "group": "Electrical",
+      "range": [0, 10000],
+      "datasheet_hint": "Row \"Saturation Current\" or \"Peak Current\", if given (flyback transformers)."
+    },
+    {
+      "key": "pin_count",
+      "label": "Pin count",
+      "symbol": "N_pins",
+      "unit": "",
+      "columns": ["typ"],
+      "required": false,
+      "group": "Package",
+      "range": [1, 2000],
+      "datasheet_hint": "Package / Pin Configuration drawing on page 1 or 2; count every terminal including the exposed pad."
+    }
+  ],
+  "curves": []
+}
