@@ -188,7 +188,7 @@ pub fn import_ir(ir: &ir::Ir, opts: &Options) -> ImportResult {
     meta.insert("format".into(), serde_json::json!(ir.format));
     meta.insert("gridMm".into(), serde_json::json!(built.grid as f64 / ir.iu_per_mm));
     meta.insert("summary".into(), report["summary"].clone());
-    let mut doc = emit::to_json(&built, &title, &meta);
+    let mut doc = if opts.flat { emit::to_json_flat(&built, &title, &meta) } else { emit::to_json(&built, &title, &meta) };
     if let Some(d) = ir.meta.get("spice_directives") {
         if let Some(sim) = sim_from_directives(d) {
             doc["sim"] = sim;

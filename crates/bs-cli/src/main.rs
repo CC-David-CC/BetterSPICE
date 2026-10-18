@@ -21,7 +21,7 @@ USAGE
   bspice verify-vendor [--models <KiCad-Spice-Library dir>] [--html out.html]
                                              vendor models: converted + pin-mapped vs direct ngspice
   bspice report <file.bsc> [--html out.html] [--fft <probe label>]  circuit report (self-contained HTML)
-  bspice import <file.kicad_sch|.zip|.epro|.epro2|.eprj> [--out x.bsc] [--report r.json] [--no-supplies]
+  bspice import <file.kicad_sch|.zip|.epro|.epro2|.eprj> [--out x.bsc] [--report r.json] [--no-supplies] [--flat]
   bspice parts list [dir] | show <file.bspart|name> | new --template <kind> [-o file]
   bspice mcp                                 MCP server on stdio (for AI agents)
   bspice serve [--port 47800]                control-API relay for the browser UI (dev mode)

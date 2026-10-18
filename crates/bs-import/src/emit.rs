@@ -61,11 +61,13 @@ pub struct EDoc {
 pub struct Options {
     /// Add DC sources for power nets named like a voltage (+5V, 3V3) that nothing drives.
     pub add_supplies: bool,
+    /// Write one flat document (instance prefixes, labels only) instead of embedded sheets.
+    pub flat: bool,
 }
 
 impl Default for Options {
     fn default() -> Self {
-        Options { add_supplies: true }
+        Options { add_supplies: true, flat: false }
     }
 }
 
@@ -706,4 +708,95 @@ pub fn to_json(b: &Built, name: &str, meta: &Map<String, Value>) -> Value {
         o.insert("import".into(), Value::Object(meta.clone()));
     }
     root
+}
+
+/// One flat document (no `sheets` / `globals` / `power` / `ports`), the way ui/src/editor/flatten.ts flattens:
+/// instance prefixes "S1/R3", one coordinate block per sheet instance, ports and sheet pins joined by the label
+/// "S1:NAME", global labels and power flags as plain labels named after the net. For engines and tools that do
+/// not read the hierarchical keys yet.
+pub fn to_json_flat(b: &Built, name: &str, meta: &Map<String, Value>) -> Value {
+    const BLOCK: i32 = 4000;
+    let mut parts = Vec::new();
+    let mut wires: Vec<[i32; 4]> = Vec::new();
+    let mut labels: Vec<Value> = Vec::new();
+    let mut graphics: Vec<Value> = Vec::new();
+    let mut block = 0;
+    fn walk(b: &Built, i: usize, prefix: &str, off: (i32, i32), block: &mut i32, parts: &mut Vec<Value>, wires: &mut Vec<[i32; 4]>, labels: &mut Vec<Value>, graphics: &mut Vec<Value>) {
+        let d = &b.docs[i];
+        let p = |q: Gp| [q.0 + off.0, q.1 + off.1];
+        for pt in &d.parts {
+            let mut o = Map::new();
+            o.insert("id".into(), json!(format!("{prefix}{}", pt.id)));
+            o.insert("type".into(), json!(pt.ty));
+            if let Some(v) = &pt.variant {
+                o.insert("variant".into(), json!(v));
+            }
+            o.insert("pins".into(), json!(pt.pins.iter().map(|q| p(*q)).collect::<Vec<_>>()));
+            o.insert("p".into(), Value::Object(pt.p.clone()));
+            if !pt.src.is_empty() {
+                o.insert("src".into(), Value::Object(pt.src.clone()));
+            }
+            parts.push(Value::Object(o));
+        }
+        for w in &d.wires {
+            wires.push([w[0] + off.0, w[1] + off.1, w[2] + off.0, w[3] + off.1]);
+        }
+        for (n, q) in &d.labels {
+            labels.push(json!({"name": format!("{prefix}{n}"), "at": p(*q)}));
+        }
+        for (n, q) in &d.globals {
+            labels.push(json!({"name": n, "at": p(*q)}));
+        }
+        for (n, q, _) in &d.power {
+            labels.push(json!({"name": n, "at": p(*q)}));
+        }
+        if !prefix.is_empty() {
+            for (n, q) in &d.ports {
+                labels.push(json!({"name": format!("{}:{n}", &prefix[..prefix.len() - 1]), "at": p(*q)}));
+            }
+        }
+        for g in &d.graphics {
+            let mut g = g.clone();
+            for k in ["at", "to"] {
+                if let Some(a) = g.get(k).and_then(|x| x.as_array()).cloned() {
+                    if a.len() == 2 {
+                        g[k] = json!([a[0].as_f64().unwrap_or(0.0) + off.0 as f64, a[1].as_f64().unwrap_or(0.0) + off.1 as f64]);
+                    }
+                }
+            }
+            if let Some(pts) = g.get("pts").and_then(|x| x.as_array()).cloned() {
+                g["pts"] = json!(pts.iter().map(|q| json!([q[0].as_f64().unwrap_or(0.0) + off.0 as f64, q[1].as_f64().unwrap_or(0.0) + off.1 as f64])).collect::<Vec<_>>());
+            }
+            graphics.push(g);
+        }
+        for s in &d.sheets {
+            let cp = format!("{prefix}{}/", s.id);
+            for (n, side, o) in &s.pins {
+                let q = match side {
+                    'r' => (s.at.0 + s.size.0, s.at.1 + o),
+                    't' => (s.at.0 + o, s.at.1),
+                    'b' => (s.at.0 + o, s.at.1 + s.size.1),
+                    _ => (s.at.0, s.at.1 + o),
+                };
+                labels.push(json!({"name": format!("{}:{n}", &cp[..cp.len() - 1]), "at": p(q)}));
+            }
+            graphics.push(json!({"kind": "rect", "at": p(s.at), "to": p((s.at.0 + s.size.0, s.at.1 + s.size.1)), "text": s.name}));
+            *block += 1;
+            let child_off = (*block * BLOCK, 0);
+            walk(b, s.child, &cp, child_off, block, parts, wires, labels, graphics);
+        }
+    }
+    walk(b, 0, "", (0, 0), &mut block, &mut parts, &mut wires, &mut labels, &mut graphics);
+    let mut o = Map::new();
+    o.insert("bsc".into(), json!(1));
+    o.insert("name".into(), json!(name));
+    o.insert("parts".into(), Value::Array(parts));
+    o.insert("wires".into(), json!(wires));
+    o.insert("labels".into(), Value::Array(labels));
+    o.insert("probes".into(), json!([]));
+    if !graphics.is_empty() {
+        o.insert("graphics".into(), Value::Array(graphics));
+    }
+    o.insert("import".into(), Value::Object(meta.clone()));
+    Value::Object(o)
 }

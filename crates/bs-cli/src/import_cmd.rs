@@ -9,7 +9,7 @@ pub fn run(pos: &[String], opts: &[(String, String)], flags: &[String]) -> ExitC
     let opt = |names: &[&str]| opts.iter().rev().find(|(k, _)| names.contains(&k.as_str())).map(|(_, v)| v.clone());
     let flag = |n: &str| flags.iter().any(|f| f == n) || opts.iter().any(|(k, _)| k == n);
     let Some(file) = pos.first() else {
-        eprintln!("bspice import: missing file.\nUsage: bspice import <file.kicad_sch|.kicad_pro|.zip|.epro|.epro2|.eprj> [--out x.bsc] [--report r.json] [--no-supplies]");
+        eprintln!("bspice import: missing file.\nUsage: bspice import <file.kicad_sch|.kicad_pro|.zip|.epro|.epro2|.eprj> [--out x.bsc] [--report r.json] [--no-supplies] [--flat]");
         return ExitCode::from(2);
     };
     let path = PathBuf::from(file);
@@ -23,7 +23,7 @@ pub fn run(pos: &[String], opts: &[(String, String)], flags: &[String]) -> ExitC
     let dir = path.parent().map(|p| p.to_path_buf()).unwrap_or_else(|| PathBuf::from("."));
     let files = bs_import::DirFiles { root: dir };
     let name = path.file_name().map(|n| n.to_string_lossy().into_owned()).unwrap_or_else(|| file.clone());
-    let o = bs_import::Options { add_supplies: !flag("no-supplies"), ..Default::default() };
+    let o = bs_import::Options { add_supplies: !flag("no-supplies"), flat: flag("flat") };
     let res = match bs_import::import(&name, &bytes, &files, &o) {
         Ok(r) => r,
         Err(diags) => {
