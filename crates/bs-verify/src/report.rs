@@ -122,7 +122,7 @@ pub fn status_json(rs: &[crate::CircuitResult], approx: &[crate::approx::ApproxR
 
 const BUILTIN_STATUS: &str = include_str!("../../../verification/status.json");
 
-fn load_status(o: &ReportOptions) -> Vec<DeviceStatus> {
+pub fn load_status(o: &ReportOptions) -> Vec<DeviceStatus> {
     if let Some(s) = &o.status_json {
         if let Ok(v) = serde_json::from_str(s) {
             return v;

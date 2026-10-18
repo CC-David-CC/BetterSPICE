@@ -18,3 +18,12 @@ pub async fn report(json: String, path: Option<String>, out: Option<String>, fft
     .await
     .map_err(|e| format!("The report worker stopped unexpectedly: {e}."))?
 }
+
+/// `verification_status() -> DeviceStatus[]`: per device type, the class ("exact" / "approximate"), the
+/// suite result and, for approximate blocks, the measured "approximate ±x %" (`approx_pct`), for the
+/// inspector and reports. Reads verification/status.json next to the app or the copy built into it.
+#[tauri::command]
+pub fn verification_status() -> Result<serde_json::Value, String> {
+    let v = bs_cli::report::verification_status();
+    serde_json::to_value(v).map_err(|e| format!("Cannot serialise the verification status: {e}."))
+}

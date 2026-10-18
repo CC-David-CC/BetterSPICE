@@ -27,3 +27,8 @@ pub fn generate_path(json: &str, path: &std::path::Path, opts: &ReportOptions) -
         Err(_) => bs_verify::report::build(json, &file, &o),
     }
 }
+
+/// Per-device verification status (verification/status.json, or the copy built into the binary).
+pub fn verification_status() -> Vec<bs_verify::report::DeviceStatus> {
+    bs_verify::report::load_status(&ReportOptions::default())
+}
