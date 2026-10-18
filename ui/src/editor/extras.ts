@@ -18,9 +18,26 @@ export interface ExtraItem {
   /** connection point (grid) for voltage colouring */
   at?: Pt;
   textW?: number;
+  /** flags: drawn to the left of their point */
+  left?: boolean;
 }
 
 export const DEFAULT_TEXT = 0.6; // grid units
+
+/** Which way a flag at `at` should point: away from the wires / parts it connects to ('r' = flag extends right). */
+export function flagSide(doc: BscDoc, at: Pt): 'l' | 'r' {
+  let score = 0;
+  for (const w of doc.wires) {
+    if (w[0] === at[0] && w[1] === at[1]) score += Math.sign(w[2] - at[0]);
+    else if (w[2] === at[0] && w[3] === at[1]) score += Math.sign(w[0] - at[0]);
+  }
+  for (const p of doc.parts) {
+    if (!p.pins.some(q => q[0] === at[0] && q[1] === at[1])) continue;
+    const cx = p.pins.reduce((a, q) => a + q[0], 0) / p.pins.length;
+    score += Math.sign(cx - at[0]) || 0;
+  }
+  return score > 0 ? 'l' : 'r';
+}
 
 function textHeightPx(g: BscGraphic) { return Math.max(4, (typeof g.size === 'number' && g.size > 0 ? g.size : DEFAULT_TEXT) * G); }
 
@@ -32,12 +49,12 @@ export function layoutExtras(doc: BscDoc, measure: Measure): ExtraItem[] {
     out.push({ id: powerId(p), kind: 'power', box: [x + r[0], y + r[1], x + r[2], y + r[3]], hard: true, at: p.at, textW: tw });
   }
   for (const g of doc.globals || []) {
-    const x = g.at[0] * G, y = g.at[1] * G, tw = measure(g.name, 600, 11);
-    out.push({ id: globalId(g), kind: 'global', box: [x, y - 10, x + tw + 22, y + 10], hard: true, at: g.at, textW: tw });
+    const x = g.at[0] * G, y = g.at[1] * G, tw = measure(g.name, 600, 11), l = flagSide(doc, g.at) === 'l';
+    out.push({ id: globalId(g), kind: 'global', box: l ? [x - tw - 22, y - 10, x, y + 10] : [x, y - 10, x + tw + 22, y + 10], hard: true, at: g.at, textW: tw, left: l });
   }
   for (const p of doc.ports || []) {
-    const x = p.at[0] * G, y = p.at[1] * G, tw = measure(p.name, 600, 11);
-    out.push({ id: portId(p), kind: 'port', box: [x, y - 10, x + tw + 22, y + 10], hard: true, at: p.at, textW: tw });
+    const x = p.at[0] * G, y = p.at[1] * G, tw = measure(p.name, 600, 11), l = flagSide(doc, p.at) === 'l';
+    out.push({ id: portId(p), kind: 'port', box: l ? [x - tw - 22, y - 10, x, y + 10] : [x, y - 10, x + tw + 22, y + 10], hard: true, at: p.at, textW: tw, left: l });
   }
   for (const sh of doc.sheets || []) {
     const x0 = sh.at[0] * G, y0 = sh.at[1] * G, x1 = x0 + sh.size[0] * G, y1 = y0 + sh.size[1] * G;
@@ -156,6 +173,7 @@ export function drawGraphics(ctx: CanvasRenderingContext2D, doc: BscDoc, th: Ext
 /** Power flags, global labels, ports and sheets (drawn with the circuit). vcol(key) gives the net colour. */
 export function drawConnectors(ctx: CanvasRenderingContext2D, doc: BscDoc, items: ExtraItem[], th: ExtraTheme, vcol: (k: string) => string, sel: Set<string>, lw: number) {
   const tw = new Map(items.map(i => [i.id, i.textW || 0]));
+  const leftOf = new Map(items.map(i => [i.id, !!i.left]));
   ctx.lineCap = 'square';
   for (const p of doc.power || []) {
     const id = powerId(p), x = p.at[0] * G, y = p.at[1] * G, c = sel.has(id) ? th.sel : vcol(pkey(p.at[0], p.at[1]));
@@ -171,22 +189,24 @@ export function drawConnectors(ctx: CanvasRenderingContext2D, doc: BscDoc, items
     if (st === 'gnd' || st === 'chassis') { if (showGndText(p)) ctx.fillText(p.net, x, y + 31); }
     else ctx.fillText(p.net, x, st === 'arrow' ? y - 27 : y - 21);
   }
-  const flag = (x: number, y: number, w: number, kind: 'global' | 'port') => {
+  const flag = (x: number, y: number, w: number, kind: 'global' | 'port', left = false) => {
+    if (left) { ctx.save(); ctx.translate(x, y); ctx.scale(-1, 1); ctx.translate(-x, -y); }
     ctx.beginPath();
     if (kind === 'global') { ctx.moveTo(x, y); ctx.lineTo(x + 6, y - 9); ctx.lineTo(x + 16 + w, y - 9); ctx.lineTo(x + 22 + w, y); ctx.lineTo(x + 16 + w, y + 9); ctx.lineTo(x + 6, y + 9); }
     else { ctx.moveTo(x, y - 9); ctx.lineTo(x + 14 + w, y - 9); ctx.lineTo(x + 22 + w, y); ctx.lineTo(x + 14 + w, y + 9); ctx.lineTo(x, y + 9); }
     ctx.closePath();
+    if (left) ctx.restore();
   };
   for (const g of doc.globals || []) {
-    const id = globalId(g), x = g.at[0] * G, y = g.at[1] * G, w = tw.get(id) || 0, c = vcol(pkey(g.at[0], g.at[1]));
-    flag(x, y, w, 'global'); ctx.fillStyle = th.bg; ctx.fill(); ctx.strokeStyle = sel.has(id) ? th.sel : c; ctx.lineWidth = 1.5; ctx.stroke();
-    ctx.font = `600 11px ${th.font}`; ctx.fillStyle = th.value; ctx.textAlign = 'left'; ctx.textBaseline = 'middle'; ctx.fillText(g.name, x + 11, y + 0.5);
+    const id = globalId(g), x = g.at[0] * G, y = g.at[1] * G, w = tw.get(id) || 0, c = vcol(pkey(g.at[0], g.at[1])), l = leftOf.get(id);
+    flag(x, y, w, 'global', l); ctx.fillStyle = th.bg; ctx.fill(); ctx.strokeStyle = sel.has(id) ? th.sel : c; ctx.lineWidth = 1.5; ctx.stroke();
+    ctx.font = `600 11px ${th.font}`; ctx.fillStyle = th.value; ctx.textAlign = l ? 'right' : 'left'; ctx.textBaseline = 'middle'; ctx.fillText(g.name, l ? x - 11 : x + 11, y + 0.5);
     ctx.fillStyle = c; ctx.beginPath(); ctx.arc(x, y, 3, 0, 6.2832); ctx.fill();
   }
   for (const p of doc.ports || []) {
-    const id = portId(p), x = p.at[0] * G, y = p.at[1] * G, w = tw.get(id) || 0, c = vcol(pkey(p.at[0], p.at[1]));
-    flag(x, y, w, 'port'); ctx.fillStyle = th.bg; ctx.fill(); ctx.strokeStyle = sel.has(id) ? th.sel : th.accent; ctx.lineWidth = 1.5; ctx.stroke();
-    ctx.font = `600 11px ${th.font}`; ctx.fillStyle = th.value; ctx.textAlign = 'left'; ctx.textBaseline = 'middle'; ctx.fillText(p.name, x + 7, y + 0.5);
+    const id = portId(p), x = p.at[0] * G, y = p.at[1] * G, w = tw.get(id) || 0, c = vcol(pkey(p.at[0], p.at[1])), l = leftOf.get(id);
+    flag(x, y, w, 'port', l); ctx.fillStyle = th.bg; ctx.fill(); ctx.strokeStyle = sel.has(id) ? th.sel : th.accent; ctx.lineWidth = 1.5; ctx.stroke();
+    ctx.font = `600 11px ${th.font}`; ctx.fillStyle = th.value; ctx.textAlign = l ? 'right' : 'left'; ctx.textBaseline = 'middle'; ctx.fillText(p.name, l ? x - 7 : x + 7, y + 0.5);
     ctx.fillStyle = c; ctx.beginPath(); ctx.arc(x, y, 3, 0, 6.2832); ctx.fill();
   }
   for (const sh of doc.sheets || []) drawSheet(ctx, sh, th, vcol, sel.has(sheetId(sh)), lw);

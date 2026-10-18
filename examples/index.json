@@ -649,5 +649,75 @@
     "name": "BSS138 bidirectional 3.3 V ↔ 5 V level shifter",
     "description": "The I²C-style shifter: M2 (an open-drain output on the 3.3 V side) pulls LV low; M1’s source follows, V_GS rises above threshold and the channel pulls HV low too. When M2 releases, both pull-ups take their sides high. The 3.3 V signal appears on the 5 V side with full 5 V swing.",
     "file": "sensors/bss138-level-shifter.bsc"
+  },
+  {
+    "category": "Transmission lines",
+    "slug": "tline-matched",
+    "name": "Matched 50 Ω line: no reflection",
+    "description": "Ten LC sections (25 nH, 10 pF each) make a 50 Ω line with 5 ns delay. With 50 Ω at both ends the step travels down once: the near end jumps to 1 V (half of 2 V), the far end follows 5 ns later, and nothing comes back.",
+    "file": "transmission-lines/tline-matched.bsc"
+  },
+  {
+    "category": "Transmission lines",
+    "slug": "tline-open-end",
+    "name": "Open-ended line: the step doubles",
+    "description": "Same 50 Ω line, far end open. The 1 V wave reflects with the same sign, so the far end jumps straight to 2 V and the reflection reaches the near end after 10 ns, lifting it from 1 V to 2 V. A long PCB trace into a CMOS input behaves like this.",
+    "file": "transmission-lines/tline-open-end.bsc"
+  },
+  {
+    "category": "Transmission lines",
+    "slug": "tline-shorted-end",
+    "name": "Shorted line: the reflection cancels the wave",
+    "description": "With the far end shorted the wave reflects inverted: the near end sits at 1 V for the 10 ns round trip and then collapses to almost 0 V, while the current doubles. A shorted stub looks like an open circuit only for the round-trip time.",
+    "file": "transmission-lines/tline-shorted-end.bsc"
+  },
+  {
+    "category": "Transmission lines",
+    "slug": "tline-series-termination",
+    "name": "Series termination of a fast driver",
+    "description": "A driver with 10 Ω output resistance drives an unterminated 50 Ω line into a 5 pF input. Without termination (R1 = 0.1 Ω, edit it) the far end rings far above 3.3 V; with R1 = 39 Ω the source looks like 49 Ω, the half-amplitude wave doubles at the open end to exactly 3.3 V and nothing rings.",
+    "file": "transmission-lines/tline-series-termination.bsc"
+  },
+  {
+    "category": "Batteries and charging",
+    "slug": "battery-internal-resistance",
+    "name": "Battery internal resistance under pulsed load",
+    "description": "A Li-ion cell (3.7 V, 50 mΩ internal resistance) feeds a 10 Ω standby load; every 50 ms a 1 Ω load is added for 20 ms. The terminal voltage drops by I·R ≈ 0.2 V during the pulses: the drop you see when a phone transmits.",
+    "file": "batteries-and-charging/battery-internal-resistance.bsc"
+  },
+  {
+    "category": "Batteries and charging",
+    "slug": "linear-cccv-charger",
+    "name": "Linear CC/CV charger for a Li-ion cell",
+    "description": "A current-limited 4.2 V regulator is the simplest CC/CV charger: while the cell is low the 0.5 A limit sets the current (CC); as the cell voltage approaches 4.2 V the current tapers (CV). The cell is shown as a 3.6 V battery with 0.15 Ω internal resistance; raise its voltage to see the taper.",
+    "file": "batteries-and-charging/linear-cccv-charger.bsc"
+  },
+  {
+    "category": "Batteries and charging",
+    "slug": "diode-or-power-path",
+    "name": "Diode-OR power path: USB or battery",
+    "description": "D1 and D2 pass whichever source is higher to the 3.3 V LDO. When USB (5 V) is present the battery supplies nothing; when USB disappears at 20 ms the battery (3.9 V) takes over seamlessly and the 3.3 V rail never drops.",
+    "file": "batteries-and-charging/diode-or-power-path.bsc"
+  },
+  {
+    "category": "Batteries and charging",
+    "slug": "solar-blocking-diode",
+    "name": "Solar panel charging through a blocking diode",
+    "description": "The \"panel\" is a 20 V source behind 15 Ω whose output follows a day: 0 V at night, full in the middle. D1 lets it charge the 12.6 V battery only while the panel is above battery voltage plus one diode drop, and stops the battery from discharging back into the panel at night.",
+    "file": "batteries-and-charging/solar-blocking-diode.bsc"
+  },
+  {
+    "category": "Batteries and charging",
+    "slug": "low-battery-monitor",
+    "name": "Low-battery monitor with a comparator",
+    "description": "R1/R2 divide the battery voltage by 3; the comparator compares it with a 1.2 V reference and lights the warning LED when the battery falls below about 3.6 V. V1 imitates a discharging cell going from 4.2 V to 3.0 V.",
+    "file": "batteries-and-charging/low-battery-monitor.bsc"
+  },
+  {
+    "category": "Batteries and charging",
+    "slug": "powerbank-boost",
+    "name": "Power bank: Li-ion cell to 5 V with a boost block",
+    "description": "A behavioural boost module (92 % efficient) makes 5 V for a 1 A USB load from a 3.7 V cell. The cell supplies P_out / (η·V_cell) ≈ 1.5 A, so the cell current is 50 % higher than the load current; watch both.",
+    "file": "batteries-and-charging/powerbank-boost.bsc"
   }
 ]
