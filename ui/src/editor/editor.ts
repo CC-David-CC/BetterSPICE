@@ -12,7 +12,7 @@ import { readText } from '../agent/desktop';
 import { applyOp, wireId, labelId, isWireId, parseWireId } from './docops';
 import { layoutExtras, drawGraphics, drawConnectors, drawBuses, hitExtras, type ExtraTheme } from './extras';
 import { pathPrefix } from './flatten';
-import { CanvasPen, CATALOG, drawSymbol, ledRgb, placePins, type CanvasTheme } from './symbols/index';
+import { CanvasPen, CATALOG, drawSymbol, ledRgb, placePartPins, type CanvasTheme } from './symbols/index';
 import { buildGeometry, partGeom, distSeg, G, LABEL_LINE, type Geometry, type PartGeom, type Rect } from './geometry';
 
 import { hotkeysEnabled, uiRequest, reducedMotion } from './signals';
@@ -849,7 +849,10 @@ export class Editor {
     const m = this.mouse;
     if (m && t.kind === 'place' && !this.drag) {
       const at = this.snap(m[0], m[1]);
-      const part: BscPart = { id: '', type: t.type, variant: t.variant, pins: placePins(t.type, t.variant, at, { r: t.rot, m: t.mirror }, t.params), p: { ...(CATALOG[t.type]?.params || {}), ...(t.params || {}) } };
+      const proto = { type: t.type, variant: t.variant, p: { ...(CATALOG[t.type]?.params || {}), ...(t.params || {}) }, ...(t.extra || {}) };
+      let pins: Pt[] = [];
+      try { pins = placePartPins(proto, at, { r: t.rot, m: t.mirror }); } catch { /* unusable symbol: the click reports the reason */ }
+      const part: BscPart = { id: '', ...proto, pins };
       const g = partGeom(part, -1);
       ctx.globalAlpha = 0.65;
       this.penTheme.ghost = T.sel;
@@ -1075,9 +1078,8 @@ export class Editor {
     const t = C.tool.peek();
     if (t.kind === 'place') {
       const at = this.snap(sx, sy);
-      const pins = placePins(t.type, t.variant, at, { r: t.rot, m: t.mirror }, t.params);
       const before = new Set(C.doc.peek().parts.map(p => p.id));
-      C.applyOps({ op: 'add', part: { type: t.type, variant: t.variant, p: { ...(CATALOG[t.type]?.params || {}), ...(t.params || {}) }, pins } });
+      C.applyOps({ op: 'add', part: { type: t.type, variant: t.variant, p: { ...(CATALOG[t.type]?.params || {}), ...(t.params || {}) }, ...(t.extra || {}), at, rot: t.rot, mirror: t.mirror } });
       const added = C.doc.peek().parts.filter(p => !before.has(p.id)).map(p => p.id);
       if (added.length) C.select(added);
       return;

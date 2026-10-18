@@ -80,7 +80,7 @@ export type Tool =
   | { kind: 'wire' }
   | { kind: 'probe' }
   | { kind: 'label'; name: string }
-  | { kind: 'place'; type: string; variant?: string; params?: Record<string, any>; rot: number; mirror: boolean }
+  | { kind: 'place'; type: string; variant?: string; params?: Record<string, any>; rot: number; mirror: boolean; /** extra part fields (custom symbol: symbol, symPins) */ extra?: Record<string, any>; /** placing a library part: its name for the status line */ label?: string }
   | { kind: 'power'; net: string; style: string }
   | { kind: 'global'; name: string }
   | { kind: 'port'; name: string }
@@ -206,6 +206,7 @@ function normalizeOp(o: any): Op {
     const v = view.peek();
     op = { ...op, part: { ...op.part, pins: undefined, at: [Math.round(v.cx), Math.round(v.cy)] } };
   }
+  if (op.op === 'place_part' && !op.at) { const v = view.peek(); op = { ...op, at: [Math.round(v.cx), Math.round(v.cy)] }; }
   if (op.op === 'add' && op.part && Array.isArray(op.part.pins) && !op.part.pins.length) op = { ...op, part: { ...op.part, pins: undefined } };
   return op as Op;
 }
@@ -349,8 +350,8 @@ export function select(ids: string[], author: Author = 'user') {
   if (author.startsWith('ai:')) { const p = selectionPoints(doc.peek(), ids); if (p.length) moveAiCursor(author.slice(3), p[0]); }
 }
 
-export function startPlacing(type: string, variant?: string, params?: Record<string, any>) {
-  tool.value = { kind: 'place', type, variant: variant ?? defaultVariant(type), params, rot: 0, mirror: false };
+export function startPlacing(type: string, variant?: string, params?: Record<string, any>, extra?: Record<string, any>, label?: string) {
+  tool.value = { kind: 'place', type, variant: variant ?? defaultVariant(type), params, rot: 0, mirror: false, ...(extra ? { extra } : {}), ...(label ? { label } : {}) };
 }
 /** Place power flags (style bar | arrow | gnd | chassis). */
 export function startPower(net = 'VCC', style = 'bar') { tool.value = { kind: 'power', net, style }; }
