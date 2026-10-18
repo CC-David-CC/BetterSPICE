@@ -4,7 +4,7 @@ use serde_json::Value;
 
 #[derive(Clone, Debug, Serialize, Deserialize, PartialEq)]
 pub struct DiagJson {
-    pub severity: String, // "error" | "warning"
+    pub severity: String, // "Error" | "Warning" (as bs_engine::Severity serializes)
     pub code: String,
     pub message: String,
     pub fix: String,
@@ -18,10 +18,10 @@ pub struct DiagJson {
 
 impl DiagJson {
     pub fn error(code: &str, message: impl Into<String>, fix: impl Into<String>) -> Self {
-        DiagJson { severity: "error".into(), code: code.into(), message: message.into(), fix: fix.into(), parts: vec![], at: vec![], time: None }
+        DiagJson { severity: "Error".into(), code: code.into(), message: message.into(), fix: fix.into(), parts: vec![], at: vec![], time: None }
     }
     pub fn warning(code: &str, message: impl Into<String>, fix: impl Into<String>) -> Self {
-        DiagJson { severity: "warning".into(), ..Self::error(code, message, fix) }
+        DiagJson { severity: "Warning".into(), ..Self::error(code, message, fix) }
     }
     pub fn is_error(&self) -> bool {
         self.severity.eq_ignore_ascii_case("error")

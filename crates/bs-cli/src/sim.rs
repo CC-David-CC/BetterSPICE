@@ -7,9 +7,9 @@ use serde_json::Value;
 pub fn validate(json: &str) -> Vec<DiagJson> {
     if let Err(e) = serde_json::from_str::<Value>(json) {
         return vec![DiagJson::error(
-            "E_JSON",
-            format!("The circuit is not valid JSON: {e} (line {}, column {}).", e.line(), e.column()),
-            "Fix the JSON syntax at that line, or re-save the file from BetterSPICE.",
+            "E_PARSE",
+            format!("The circuit is not valid JSON: {e}."),
+            "Fix the JSON syntax at that line and column, or re-save the file from BetterSPICE.",
         )];
     }
     imp::validate(json)
@@ -17,7 +17,9 @@ pub fn validate(json: &str) -> Vec<DiagJson> {
 
 /// Run an analysis. `analysis` is one of `op`, `tran`, `ac`, `dc` (alias `dc_sweep`).
 /// `params`: tran `{stop, maxStep}`, ac `{source, fStart, fStop, ptsPerDec}`,
-/// dc `{source, start, stop, step}`. Missing tran params fall back to `sim.simulate` in the file.
+/// dc `{source, start, stop, step}`. Numbers may be strings with SI suffixes ("10m", "1u", "1meg").
+/// Missing tran params fall back to `sim.simulate` in the file.
+/// The result is the engine's result object with an extra `"analysis"` key.
 pub fn simulate(json: &str, analysis: &str, params: &Value) -> Result<Value, Vec<DiagJson>> {
     imp::simulate(json, analysis, params)
 }
@@ -26,13 +28,189 @@ pub fn engine_available() -> bool {
     cfg!(feature = "engine")
 }
 
+/// Read a number from `params` under any of `keys` (camelCase and snake_case accepted).
+pub fn num(params: &Value, keys: &[&str]) -> Option<f64> {
+    keys.iter().find_map(|k| params.get(*k)).and_then(|v| match v {
+        Value::Number(n) => n.as_f64(),
+        Value::String(s) => parse_si(s),
+        _ => None,
+    })
+}
+
+pub fn text<'a>(params: &'a Value, keys: &[&str]) -> Option<&'a str> {
+    keys.iter().find_map(|k| params.get(*k)).and_then(|v| v.as_str())
+}
+
+/// Parse a number with an optional SPICE/SI suffix: `10m`, `1u`, `4.7k`, `2meg`, `1e-6`, `100n`, `5ms`.
+pub fn parse_si(s: &str) -> Option<f64> {
+    let t = s.trim();
+    if let Ok(v) = t.parse::<f64>() {
+        return Some(v);
+    }
+    let lower = t.to_ascii_lowercase();
+    let bytes = lower.as_bytes();
+    // longest numeric prefix that parses as f64
+    let mut best: Option<(usize, f64)> = None;
+    for end in 1..=bytes.len() {
+        if !lower.is_char_boundary(end) {
+            continue;
+        }
+        if let Ok(v) = lower[..end].parse::<f64>() {
+            best = Some((end, v));
+        }
+    }
+    let (end, base) = best?;
+    let suf = &lower[end..];
+    let mult = if suf.starts_with("meg") {
+        1e6
+    } else if suf.starts_with("mil") {
+        25.4e-6
+    } else {
+        match suf.chars().next() {
+            None => 1.0,
+            Some('f') => 1e-15,
+            Some('p') => 1e-12,
+            Some('n') => 1e-9,
+            Some('u') | Some('µ') => 1e-6,
+            Some('m') => 1e-3,
+            Some('k') => 1e3,
+            Some('g') => 1e9,
+            Some('t') => 1e12,
+            Some('s') | Some('v') | Some('a') | Some('h') | Some('o') => 1.0,
+            _ => return None,
+        }
+    };
+    Some(base * mult)
+}
+
+#[cfg(feature = "engine")]
+mod imp {
+    use super::*;
+    use bs_engine as e;
+
+    pub fn conv(d: Vec<e::Diag>) -> Vec<DiagJson> {
+        d.into_iter()
+            .map(|x| DiagJson {
+                severity: match x.severity {
+                    e::Severity::Error => "Error".into(),
+                    e::Severity::Warning => "Warning".into(),
+                },
+                code: x.code.to_string(),
+                message: x.message,
+                fix: x.fix,
+                parts: x.parts,
+                at: x.at,
+                time: x.time,
+            })
+            .collect()
+    }
+
+    pub fn validate(json: &str) -> Vec<DiagJson> {
+        match e::parse(json) {
+            Err(d) => conv(d),
+            Ok(c) => conv(e::validate(&c)),
+        }
+    }
+
+    fn bad(key: &str, analysis: &str, fix: &str) -> Vec<DiagJson> {
+        vec![DiagJson::error(
+            "E_PARAM",
+            format!("The {analysis} analysis needs parameter `{key}`, which is missing or not a number."),
+            fix.to_string(),
+        )]
+    }
+
+    fn first_source(c: &e::Circuit, kinds: &[&str]) -> Option<String> {
+        c.parts.iter().find(|p| kinds.contains(&p.kind.as_str())).map(|p| p.id.clone())
+    }
+
+    fn ser<T: serde::Serialize>(v: &T, analysis: &str) -> Result<Value, Vec<DiagJson>> {
+        let mut v = serde_json::to_value(v).map_err(|err| {
+            vec![DiagJson::error(
+                "E_INTERNAL",
+                format!("Could not serialize the {analysis} result: {err}."),
+                "Report this with the circuit attached.",
+            )]
+        })?;
+        if let Value::Object(m) = &mut v {
+            m.insert("analysis".into(), Value::String(analysis.into()));
+        }
+        Ok(v)
+    }
+
+    pub fn simulate(json: &str, analysis: &str, params: &Value) -> Result<Value, Vec<DiagJson>> {
+        let c = e::load(json).map_err(conv)?;
+        match analysis.to_ascii_lowercase().as_str() {
+            "op" | "dc_op" => {
+                let r = e::analysis::op(&c).map_err(conv)?;
+                ser(&r, "op")
+            }
+            "tran" | "transient" => {
+                let sim = c.file.sim.simulate.clone().unwrap_or_default();
+                let stop = num(params, &["stop", "tstop"]).or(sim.stop).ok_or_else(|| {
+                    bad("stop", "transient", "Pass a stop time (for example --stop 10m) or set sim.simulate.stop in the .bsc file.")
+                })?;
+                let max_step = num(params, &["maxStep", "max_step", "tstep"]).or(sim.max_step).unwrap_or(stop / 1000.0);
+                if !(stop > 0.0) || !(max_step > 0.0) {
+                    return Err(vec![DiagJson::error(
+                        "E_PARAM",
+                        format!("Transient stop ({stop} s) and max step ({max_step} s) must both be positive."),
+                        "Use a positive stop time and max step, for example stop 10m, max step 1u.",
+                    )]);
+                }
+                let r = e::analysis::tran(&c, stop, max_step).map_err(conv)?;
+                ser(&r, "tran")
+            }
+            "ac" => {
+                let source = text(params, &["source", "src"])
+                    .map(|s| s.to_string())
+                    .or_else(|| first_source(&c, &["vsin", "vdc", "vpulse", "isin", "idc"]))
+                    .ok_or_else(|| {
+                        bad("source", "AC", "Name the input source id (for example --source V1); the circuit has no voltage or current source.")
+                    })?;
+                let f_start = num(params, &["fStart", "f_start", "fstart"]).unwrap_or(1.0);
+                let f_stop = num(params, &["fStop", "f_stop", "fstop"]).unwrap_or(1e6);
+                let ppd = num(params, &["ptsPerDec", "pts_per_dec", "points"]).unwrap_or(20.0).max(1.0) as u32;
+                if !(f_start > 0.0 && f_stop > f_start) {
+                    return Err(vec![DiagJson::error(
+                        "E_PARAM",
+                        format!("AC sweep needs 0 < fStart < fStop, got fStart {f_start} Hz, fStop {f_stop} Hz."),
+                        "Use for example --fstart 1 --fstop 1meg.",
+                    )]);
+                }
+                let r = e::analysis::ac(&c, &source, f_start, f_stop, ppd).map_err(conv)?;
+                ser(&r, "ac")
+            }
+            "dc" | "dc_sweep" | "dcsweep" => {
+                let source = text(params, &["source", "src"])
+                    .map(|s| s.to_string())
+                    .or_else(|| first_source(&c, &["vdc", "idc"]))
+                    .ok_or_else(|| bad("source", "DC sweep", "Name the swept source id (for example --source V1)."))?;
+                let start = num(params, &["start"]).ok_or_else(|| bad("start", "DC sweep", "Pass --start <value>."))?;
+                let stop = num(params, &["stop"]).ok_or_else(|| bad("stop", "DC sweep", "Pass --stop <value>."))?;
+                let step = num(params, &["step"]).unwrap_or((stop - start) / 100.0);
+                if step == 0.0 || (stop - start) / step < 0.0 {
+                    return Err(vec![DiagJson::error(
+                        "E_PARAM",
+                        format!("DC sweep step {step} does not move from {start} to {stop}."),
+                        "Use a non-zero step with the same sign as stop - start.",
+                    )]);
+                }
+                let r = e::analysis::dc_sweep(&c, &source, start, stop, step).map_err(conv)?;
+                ser(&r, "dc")
+            }
+            other => Err(vec![DiagJson::error("E_PARAM", format!("Unknown analysis `{other}`."), "Use one of: op, tran, ac, dc.")]),
+        }
+    }
+}
+
 #[cfg(not(feature = "engine"))]
 mod imp {
     use super::*;
     fn missing() -> DiagJson {
         DiagJson::error(
             "E_ENGINE_MISSING",
-            "This build of bspice was compiled without the simulation engine (cargo feature `engine` of crate bs-cli is off).",
+            "This build was compiled without the simulation engine (cargo feature `engine` of crate bs-cli is off).",
             "Rebuild with `cargo build -p bs-cli --features engine` once crates/bs-engine is merged.",
         )
     }
@@ -41,5 +219,21 @@ mod imp {
     }
     pub fn simulate(_json: &str, _analysis: &str, _params: &Value) -> Result<Value, Vec<DiagJson>> {
         Err(vec![missing()])
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::parse_si;
+    #[test]
+    fn si() {
+        assert_eq!(parse_si("10m"), Some(10e-3));
+        assert_eq!(parse_si("1u"), Some(1e-6));
+        assert_eq!(parse_si("4.7k"), Some(4700.0));
+        assert_eq!(parse_si("2meg"), Some(2e6));
+        assert_eq!(parse_si("1e-6"), Some(1e-6));
+        assert_eq!(parse_si("5ms"), Some(5e-3));
+        assert_eq!(parse_si("100"), Some(100.0));
+        assert_eq!(parse_si("abc"), None);
     }
 }
