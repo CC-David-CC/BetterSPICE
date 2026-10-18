@@ -323,6 +323,15 @@ impl<'a> Reader<'a> {
                     if let Some(gr) = gr {
                         self.ir.graphics.push((sheet_idx, gr));
                     }
+                    if g == "bus" {
+                        // buses also carry connectivity (bus labels, bus sheet pins)
+                        if let Some(pts) = item.get("pts") {
+                            let xy: Vec<(f64, f64)> = pts.all("xy").map(|p| (p.arg_num(0).unwrap_or(0.0), p.arg_num(1).unwrap_or(0.0))).collect();
+                            for w in xy.windows(2) {
+                                self.ir.buses.push((sheet_idx, (iu(w[0].0), iu(w[0].1)), (iu(w[1].0), iu(w[1].1))));
+                            }
+                        }
+                    }
                 }
                 Some("text") => {
                     let t = item.arg_text(0).unwrap_or("");
@@ -361,23 +370,10 @@ impl<'a> Reader<'a> {
                         .collect();
                     children[idx_child_placeholder].3 = serde_json::to_string(&(x, y, size.0, size.1, pins)).unwrap_or_default();
                 }
-                Some("bus") => {
-                    if let Some(pts) = item.get("pts") {
-                        let xy: Vec<(f64, f64)> = pts.all("xy").map(|p| (p.arg_num(0).unwrap_or(0.0), p.arg_num(1).unwrap_or(0.0))).collect();
-                        for w in xy.windows(2) {
-                            self.ir.buses.push((sheet_idx, (iu(w[0].0), iu(w[0].1)), (iu(w[1].0), iu(w[1].1))));
-                        }
-                    }
-                }
                 Some("bus_alias") => {
                     if let Some(nm) = item.arg_text(0) {
                         let ms: Vec<String> = item.get("members").map(|m| m.args().iter().filter_map(|a| a.text().map(unescape)).collect()).unwrap_or_default();
                         self.ir.bus_aliases.insert(nm.to_string(), ms);
-                    }
-                }
-                Some("bus_entry") => {
-                    if !self.ir.meta.contains_key("has_bus") {
-                        self.ir.meta.insert("has_bus".into(), format!("{file} sheet {path}"));
                     }
                 }
                 _ => {}

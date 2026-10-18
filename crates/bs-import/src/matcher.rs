@@ -118,6 +118,7 @@ pub fn components(ir: &Ir) -> Vec<Comp> {
 }
 
 /// Text features used by the rules.
+#[allow(dead_code)]
 struct Feat<'a> {
     s: &'a Sym,
     prefix: String,
@@ -986,7 +987,7 @@ fn classify(ctx: &MatchCtx, c: &Comp, f: &Feat, notes: &mut Vec<String>) -> Outc
         };
         let conf = if sim_pin_map.is_some() { 1.0 } else { 0.9 };
         let rule = |what: &str| format!("{what} from the project's simulation fields{}", if sim_pin_map.is_some() { " (Sim.Pins)" } else { "" });
-        let mut mk = |ty: &str, variant: Option<&str>, names: &[&str], map: Vec<Vec<usize>>, what: &str| -> Dev {
+        let mk = |ty: &str, variant: Option<&str>, names: &[&str], map: Vec<Vec<usize>>, what: &str| -> Dev {
             let mut d = dev(&c.reference, ty, variant, names, map, c.syms[0], conf, rule(what));
             if let Some((n, l)) = &model {
                 if !n.is_empty() {
