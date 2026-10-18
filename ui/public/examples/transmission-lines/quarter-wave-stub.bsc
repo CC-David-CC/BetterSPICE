@@ -1,0 +1,27 @@
+{
+  "bsc": 1,
+  "name": "Quarter-wave stub: a notch at 100 MHz",
+  "category": "Transmission lines",
+  "description": "An open 50 Ω stub with 2.5 ns delay hangs off a 50 Ω path. At 100 MHz it is a quarter wavelength long, so its open end shows up as a short at the junction and the 100 MHz sine almost vanishes there. Run AC (Bode) to see the notches at 100, 300 and 500 MHz. Set V1 to 200 MHz: the stub is then half a wavelength, its open end reappears as an open and the sine passes undisturbed.",
+  "sim": {"dt":1e-10,"speed":5e-9,"vRange":1.2,"simulate":{"stop":1e-7,"maxStep":1e-10},"ac":{"source":"V1","fStart":1000000,"fStop":1000000000,"ppd":100}},
+  "parts": [
+    {"id":"V1","type":"vsin","pins":[[2,6],[2,10]],"p":{"amp":1,"freq":100000000}},
+    {"id":"RS","type":"res","pins":[[4,4],[8,4]],"p":{"r":50}},
+    {"id":"RL","type":"res","pins":[[13,6],[13,10]],"p":{"r":50}},
+    {"id":"T1","type":"tline","variant":"ideal","pins":[[17,4],[17,6],[23,4],[23,6]],"p":{"z0":50,"td":2.5e-9,"len":0.5}},
+    {"id":"GND1","type":"gnd","pins":[[6,12]]}
+  ],
+  "wires": [
+    [2,4,2,6], [2,10,2,12], [2,4,4,4], [8,4,10,4], [10,4,13,4], [13,4,13,6],
+    [13,10,13,12], [13,4,17,4], [17,6,17,12], [23,6,23,12], [23,4,25,4], [2,12,6,12],
+    [6,12,13,12], [13,12,17,12], [17,12,23,12]
+  ],
+  "labels": [
+    {"name":"JUNCTION","at":[13,4]},
+    {"name":"STUB_END","at":[25,4]}
+  ],
+  "probes": [
+    {"label":"Junction","kind":"v","at":[13,4]},
+    {"label":"Stub end","kind":"v","at":[25,4]}
+  ]
+}

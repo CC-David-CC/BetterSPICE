@@ -1,0 +1,31 @@
+{
+  "bsc": 1,
+  "name": "PCB trace into a CMOS input: ringing",
+  "category": "Transmission lines",
+  "description": "A 3.3 V logic output (15 Ω, 0.5 ns edges) drives 15 cm of microstrip: 0.3 mm trace on 0.2 mm FR4 prepreg (Z0 ≈ 55 Ω, 0.9 ns delay from the geometry) into a 4 pF CMOS input with ESD clamp diodes. The far end overshoots and rings at the round-trip frequency until the clamps catch it. Select T1 to see Z0 and the delay, then change the length or width while it runs, or add a 39 Ω series resistor at the driver.",
+  "sim": {"dt":2e-11,"speed":2e-9,"vRange":5,"simulate":{"stop":4e-8,"maxStep":2e-11}},
+  "parts": [
+    {"id":"V1","type":"vpulse","pins":[[2,6],[2,10]],"p":{"v1":0,"v2":3.3,"delay":1e-9,"rise":5e-10,"fall":5e-10,"width":1.2e-8,"period":2.5e-8}},
+    {"id":"RDRV","type":"res","pins":[[4,4],[8,4]],"p":{"r":15}},
+    {"id":"T1","type":"tline","variant":"microstrip","pins":[[13,4],[13,6],[19,4],[19,6]],"p":{"len":0.15,"w":0.0003,"h":0.0002,"t":0.000035,"er":4.3,"tand":0.02}},
+    {"id":"CIN","type":"cap","pins":[[23,6],[23,10]],"p":{"c":4e-12}},
+    {"id":"D1","type":"diode","pins":[[27,4],[27,0]],"p":{"is":1e-12,"n":1.2,"rs":2}},
+    {"id":"VCC","type":"vdc","pins":[[31,4],[31,8]],"p":{"v":3.3}},
+    {"id":"D2","type":"diode","pins":[[27,12],[27,8]],"p":{"is":1e-12,"n":1.2,"rs":2}},
+    {"id":"GND1","type":"gnd","pins":[[6,12]]}
+  ],
+  "wires": [
+    [2,4,2,6], [2,10,2,12], [2,4,4,4], [8,4,10,4], [10,4,13,4], [13,6,13,12],
+    [19,6,19,12], [19,4,23,4], [23,4,27,4], [23,4,23,6], [23,10,23,12], [27,0,31,0],
+    [31,0,31,4], [31,8,31,12], [27,4,27,8], [2,12,6,12], [6,12,13,12], [13,12,19,12],
+    [19,12,23,12], [23,12,27,12], [27,12,31,12]
+  ],
+  "labels": [
+    {"name":"DRV","at":[10,4]},
+    {"name":"CMOS_IN","at":[23,4]}
+  ],
+  "probes": [
+    {"label":"Driver","kind":"v","at":[10,4]},
+    {"label":"CMOS input","kind":"v","at":[23,4]}
+  ]
+}

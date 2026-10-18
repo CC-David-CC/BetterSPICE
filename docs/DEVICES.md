@@ -138,6 +138,13 @@ All digital outputs are sources with finite edge time; digital buses and states 
 | `amux` | `1x8` (4051), `2x4` (4052), `3x2` (4053), `1x16`, `spst_quad` (4066) | per channel I/O pins, common pins, select pins S0…, EN (active low), VDD, VSS [, VEE for 1x8 / 2x4 / 3x2 like the real 4051/52/53] (exact order in DEVICES_EXT.md) | `ron` (100), `roff` (1e9), `vth` (vdd/2), `tsw` (1e-7) | select pins decoded each step; EN high opens all channels; on-resistance between selected channel and common |
 | `opto` | `transistor`, `darlington`, `triac` | anode, cathode, collector, emitter (triac: mt1, mt2) | `ctr` (1.0), `vf` (1.2), `vce_sat` (0.2) | LED drives a CTR-scaled collector current |
 
+## Transmission lines (full spec in `docs/DEVICES_EXT.md` B16)
+
+| type | pins | params | physics |
+|---|---|---|---|
+| `tline` | A+, A−, B+, B− | variant = cross section (`ideal`, `microstrip`, `stripline`, `cpwg`, `wire`, `pair`, `coax`, `twisted`); `len`; ideal: `z0`, `vf` or `td`, `r`, `g`; geometry: `w`, `h`, `t`, `er`, `tand`, `d`, `s`, `ins`, `dout`, … | exact delay (Branin) sections, lumped losses with skin / dielectric cells, exact lossy AC; ngspice `T` / `LTRA` |
+| `tline_diff` | A1, A2, B1, B2, refA, refB | variant `microstrip`, `stripline`, `twisted`, `wires`, `ideal`; `len`; ideal: `z0o`, `z0e`, `vf`; geometry as above | even / odd modes (Zdiff = 2 Zodd, Zcm = Zeven / 2), each an exact delay line |
+
 ## Generic subcircuit / IC
 
 | type | pins | params | physics |

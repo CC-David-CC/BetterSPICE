@@ -187,3 +187,33 @@ verification/report.html`. The report has overlay plots (ours solid, ngspice das
 current result is 27/27 circuits and 406/406 signals within tolerance. Approximate-class blocks (power blocks,
 controller ICs, op-amp macromodels) are marked "approximate" in reports. Details:
 [VERIFICATION.md](VERIFICATION.md).
+
+## 14. Transmission lines, PCB traces and cables
+
+The library's **Transmission lines** group places a line with controlled impedance: *Ideal line* (you type Z0 and
+the delay or length), *PCB trace (microstrip / stripline / coplanar waveguide)*, *Wire over ground*, *Wire pair*,
+*Coax cable*, *Twisted pair*, and **Differential pair** (PCB microstrip or stripline, twisted pair, parallel wires,
+ideal). Pins: A+ / A− at one end, B+ / B− at the other (A− and B− are the reference conductor: ground plane,
+shield or the return wire). A pair has A1, A2, B1, B2 and refA / refB.
+
+- **Type the geometry.** Select the line: the inspector shows *Cross section* (switch it any time), the length and
+  the dimensions of that cross section (trace width, dielectric height, copper thickness, εr, loss tangent; wire
+  diameter, height or spacing, insulation; coax inner / outer diameter). Values take SI suffixes: `3m` = 3 mm,
+  `35u` = 35 µm, `10mil`. *Copper weight* sets the thickness from oz, *Wire gauge* the diameter from AWG.
+- **See the impedance live.** Under the cross section a summary shows Z0, the delay and the loss (pair: Zdiff,
+  Zcm, delay); the *Computed* list below the fields adds εeff, velocity factor, delay per metre, L and C per metre,
+  the loop resistance and the loss at the loss-fit frequency, and warns when a dimension is outside a formula's
+  range. Everything updates as you type, and the running simulation follows.
+- **Watch the reflections.** Terminate the far end with anything: an open end doubles the wave, a short inverts
+  it, a resistor reflects Γ = (ZL − Z0)/(ZL + Z0); the reflection reaches the source after the round trip. A
+  differential pair carries an even and an odd mode with their own impedance and speed: Zdiff = 2 Zodd,
+  Zcm = Zeven / 2, and an unbalanced termination converts one mode into the other.
+- **Losses** come from the copper resistance (DC exact, skin effect fitted at *Loss fit frequency*) and the
+  dielectric loss tangent; *Sections* (0 = automatic) sets how finely the transient lumps them. AC analysis uses
+  the exact frequency-dependent line (quarter-wave stubs, cable roll-off).
+- Examples: *Transmission lines* → unmatched loads, series and parallel termination, a PCB trace ringing into a
+  CMOS input, 50 m of RG-58, an LVDS pair with right and wrong termination, a quarter-wave stub.
+- Command line: `bspice tline-calc microstrip w=3m h=1.6m er=4.5 len=0.1` prints the same numbers as JSON
+  (`--diff` for pairs; `bspice tline-calc board.bsc --part T1` for a part in a circuit).
+
+Formulas, parameters and the model: [DEVICES_EXT.md](DEVICES_EXT.md) section B16.
