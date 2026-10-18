@@ -1,0 +1,145 @@
+{
+  "template": 1,
+  "name": "ledmatrix",
+  "kind": "displays.ledmatrix",
+  "label": "Displays · LED matrix",
+  "device": "ledmatrix",
+  "variants": [
+    "row_anode",
+    "row_cathode"
+  ],
+  "groups": [
+    "Optical",
+    "Package"
+  ],
+  "pins": [
+    "r1",
+    "r2",
+    "r3",
+    "r4",
+    "r5",
+    "r6",
+    "r7",
+    "r8",
+    "c1",
+    "c2",
+    "c3",
+    "c4",
+    "c5",
+    "c6",
+    "c7",
+    "c8"
+  ],
+  "pins_by_variant": {
+    "row_anode": [
+      "r1",
+      "r2",
+      "r3",
+      "r4",
+      "r5",
+      "r6",
+      "r7",
+      "r8",
+      "c1",
+      "c2",
+      "c3",
+      "c4",
+      "c5",
+      "c6",
+      "c7",
+      "c8"
+    ],
+    "row_cathode": [
+      "r1",
+      "r2",
+      "r3",
+      "r4",
+      "r5",
+      "r6",
+      "r7",
+      "r8",
+      "c1",
+      "c2",
+      "c3",
+      "c4",
+      "c5",
+      "c6",
+      "c7",
+      "c8"
+    ]
+  },
+  "fields": [
+    {
+      "key": "vf",
+      "label": "Forward voltage",
+      "symbol": "V_F",
+      "unit": "V",
+      "columns": [
+        "typ",
+        "max"
+      ],
+      "required": true,
+      "group": "Optical",
+      "range": [
+        1,
+        5
+      ],
+      "datasheet_hint": "Electro-optical characteristics, \"Forward voltage\" at I_F (per colour / segment).",
+      "param": "vf",
+      "tier": "B"
+    },
+    {
+      "key": "if_test",
+      "label": "Test current",
+      "symbol": "I_F",
+      "unit": "A",
+      "columns": [
+        "typ"
+      ],
+      "required": false,
+      "group": "Optical",
+      "range": [
+        0.0001,
+        1
+      ],
+      "datasheet_hint": "Condition of the V_F row (10 mA / 20 mA).",
+      "param": "if_test",
+      "tier": "Q"
+    },
+    {
+      "key": "if_max",
+      "label": "Max forward current",
+      "symbol": "I_F(max)",
+      "unit": "A",
+      "columns": [
+        "max"
+      ],
+      "required": false,
+      "group": "Optical",
+      "range": [
+        0.001,
+        2
+      ],
+      "datasheet_hint": "Absolute maximum, \"Forward current\" (W_RATING).",
+      "tier": "A"
+    },
+    {
+      "key": "pin_count",
+      "label": "Pin count",
+      "symbol": "N_pins",
+      "unit": "",
+      "columns": [
+        "typ"
+      ],
+      "required": false,
+      "group": "Package",
+      "range": [
+        1,
+        2000
+      ],
+      "datasheet_hint": "Package / Pin Configuration drawing on page 1 or 2; count every terminal including the exposed pad.",
+      "tier": "A"
+    }
+  ],
+  "curves": []
+}

@@ -1,0 +1,45 @@
+{
+  "template": 1,
+  "name": "tp",
+  "kind": "connectors.tp",
+  "label": "Connectors · Test point",
+  "device": "tp",
+  "variants": [
+    "pad",
+    "loop"
+  ],
+  "groups": [
+    "Package"
+  ],
+  "pins": [
+    "tp"
+  ],
+  "pins_by_variant": {
+    "pad": [
+      "tp"
+    ],
+    "loop": [
+      "tp"
+    ]
+  },
+  "fields": [
+    {
+      "key": "pin_count",
+      "label": "Pin count",
+      "symbol": "N_pins",
+      "unit": "",
+      "columns": [
+        "typ"
+      ],
+      "required": false,
+      "group": "Package",
+      "range": [
+        1,
+        2000
+      ],
+      "datasheet_hint": "Package / Pin Configuration drawing on page 1 or 2; count every terminal including the exposed pad.",
+      "tier": "A"
+    }
+  ],
+  "curves": []
+}

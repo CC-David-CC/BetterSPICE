@@ -83,6 +83,8 @@ pub struct DigitalValue {
 }
 
 impl DigitalValue {
+    /// `value` meaning unknown / high impedance (X / Z); bs-wasm turns it into NaN.
+    pub const UNKNOWN: u64 = u64::MAX;
     pub fn bit(name: &str, v: bool) -> DigitalValue {
         DigitalValue { name: name.to_string(), width: 1, value: v as u64 }
     }
@@ -154,6 +156,12 @@ pub trait Device {
 
     /// Digital values for the logic analyzer.
     fn digital(&self, _out: &mut Vec<DigitalValue>) {}
+
+    /// Named live readouts for the UI (`Frame.extra`): temperature, latch
+    /// state, rpm, position... Push `(name, value)` pairs in a fixed order.
+    /// The engine asks once at load for the names (slots are fixed per part
+    /// from then on) and every frame for the values; no allocation needed.
+    fn readouts(&self, _x: &[f64], _out: &mut Vec<(&'static str, f64)>) {}
 
     /// Problems found while running (script errors, fuse blown...).
     fn take_diags(&mut self) -> Vec<Diag> {

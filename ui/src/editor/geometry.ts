@@ -4,6 +4,7 @@ import type { BscDoc, BscPart, Pt } from '../engine/types';
 import { engv } from '../engine/format';
 import { CATALOG, REG_KINDS, symbolDef, symbolBBox, xform, type SymDef, type SymState } from './symbols/index';
 import { partOrient, labelId } from './docops';
+import { layoutExtras, type ExtraItem } from './extras';
 
 export const G = 20;
 export type Rect = [number, number, number, number];
@@ -44,6 +45,8 @@ export interface Geometry {
   byId: Map<string, PartGeom>;
   labels: Map<string, LabelBox>;
   netLabels: NetLabelBox[];
+  /** power flags, globals, ports, sheets, graphics */
+  extras: ExtraItem[];
   bounds: Rect | null;
 }
 
@@ -202,6 +205,9 @@ export function buildGeometry(doc: BscDoc, measure: Measure): Geometry {
       for (const d of g.dots) for (let k = 0; k + 3 < d.pts.length; k += 2) hard.add([Math.min(d.pts[k], d.pts[k + 2]) - e, Math.min(d.pts[k + 1], d.pts[k + 3]) - e, Math.max(d.pts[k], d.pts[k + 2]) + e, Math.max(d.pts[k + 1], d.pts[k + 3]) + e]);
     }
   }
+  // power flags, globals, ports, sheets and text graphics keep part labels away; graphic lines only discourage them
+  const extras = layoutExtras(doc, measure);
+  for (const e of extras) (e.hard ? hard : soft).add(e.box);
   // net labels first (fixed positions)
   const netLabels: NetLabelBox[] = doc.labels.map(l => {
     const w = measure(l.name, 600, 11) + 12;
@@ -235,7 +241,7 @@ export function buildGeometry(doc: BscDoc, measure: Measure): Geometry {
           else if (side === 't') { r = [cx - w / 2 + sh, y0 - gap - h, cx + w / 2 + sh, y0 - gap]; align = 'center'; }
           else { r = [cx - w / 2 + sh, y1 + gap, cx + w / 2 + sh, y1 + gap + h]; align = 'center'; }
           if (hard.count(r, 1)) continue;
-          const cost = si * 3 + Math.abs(sh) * 0.08 + gi * 4 + soft.count(r) * 6;
+          const cost = si * 3 + Math.abs(sh) * 0.08 + gi * 4 + soft.count(r) * 14;
           if (!best || cost < best.cost) best = { r, align, cost };
         }
       }
@@ -257,7 +263,8 @@ export function buildGeometry(doc: BscDoc, measure: Measure): Geometry {
   for (const l of labels.values()) grow([l.x, l.y, l.x + l.w, l.y + l.h]);
   for (const w of doc.wires) grow([Math.min(w[0], w[2]) * G, Math.min(w[1], w[3]) * G, Math.max(w[0], w[2]) * G, Math.max(w[1], w[3]) * G]);
   for (const n of netLabels) grow([n.x, n.y, n.x + n.w, n.y + n.h]);
-  return { parts, byId, labels, netLabels, bounds };
+  for (const e of extras) grow(e.box);
+  return { parts, byId, labels, netLabels, extras, bounds };
 }
 
 /** Distance from point to segment. */

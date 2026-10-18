@@ -14,6 +14,7 @@ pub mod devices;
 pub mod diag;
 pub mod engine;
 pub mod export;
+pub mod hier;
 pub mod matrix;
 pub mod num;
 pub mod params;
@@ -48,6 +49,21 @@ pub fn from_file(file: BscFile) -> Result<Circuit, Vec<Diag>> {
 /// returns `Err` with every diag found (errors and warnings).
 pub fn load(json: &str) -> Result<Circuit, Vec<Diag>> {
     let f = circuit::parse_file(json)?;
+    from_file(f)
+}
+
+/// Read a `.bsc` file from disk, load its sheet files (relative paths), then
+/// netlist and validate like `load`.
+pub fn load_path(path: &std::path::Path) -> Result<Circuit, Vec<Diag>> {
+    let txt = std::fs::read_to_string(path).map_err(|e| {
+        vec![Diag::error(codes::E_PARSE, format!("Cannot read {}: {e}.", path.display()), "Check the file path.")]
+    })?;
+    let mut f = circuit::parse_file(&txt)?;
+    let base = path.parent().unwrap_or(std::path::Path::new("."));
+    let d = hier::resolve_sheet_files(&mut f, base, 0);
+    if diag::has_errors(&d) {
+        return Err(d);
+    }
     from_file(f)
 }
 

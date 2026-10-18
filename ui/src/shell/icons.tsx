@@ -21,6 +21,7 @@ const ICONS: Record<string, string> = {
   gnd: 'M10 2 L10 10 M3 10 L17 10 M6 13.5 L14 13.5 M8.5 17 L11.5 17',
   probe: 'M3 17 L9 11 M8 6 L14 12 M11 3 L17 9 L14 12 L8 6 Z',
   text: 'M4 4 L16 4 M10 4 L10 17',
+  power: 'M10 18 L10 6 M4 6 L16 6 M7 3 L13 3',
   play: 'M5 3 L16 10 L5 17 Z',
   pause: 'M6 3 L6 17 M14 3 L14 17',
   step: 'M4 3 L13 10 L4 17 Z M16 3 L16 17',

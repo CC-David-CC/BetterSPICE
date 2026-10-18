@@ -1,0 +1,6038 @@
+{
+ "taxonomy": 1,
+ "generated_by": "parts/templates/ext/_src/build_taxonomy.py",
+ "doc": "docs/CATEGORIES.md",
+ "families": [
+  {
+   "id": "passives",
+   "label": "Passives",
+   "summary": "resistors, capacitors, inductors, transformers, ferrites",
+   "subcategories": [
+    {
+     "id": "resistor",
+     "label": "Resistors",
+     "parts": [
+      {
+       "type": "res"
+      }
+     ],
+     "hotkey": "R",
+     "hotkey_suggested": null,
+     "models": [
+      "resistor",
+      "passive"
+     ],
+     "templates": [
+      "resistor"
+     ],
+     "lcsc": [
+      "Passives > Resistors > Chassis Mount Resistors",
+      "Passives > Resistors > Chip Resistor - Surface Mount",
+      "Passives > Resistors > Current Sense Resistors",
+      "Passives > Resistors > Specialized Resistors",
+      "Passives > Resistors > Through Hole Resistors"
+     ],
+     "level": "exact",
+     "status": "engine",
+     "note": "0 Ω links: res with r = 0 or jumper:link0"
+    },
+    {
+     "id": "rnet",
+     "label": "Resistor networks and arrays",
+     "parts": [
+      {
+       "type": "rnet",
+       "variant": "iso4"
+      },
+      {
+       "type": "rnet",
+       "variant": "iso2"
+      },
+      {
+       "type": "rnet",
+       "variant": "iso8"
+      },
+      {
+       "type": "rnet",
+       "variant": "bus4"
+      },
+      {
+       "type": "rnet",
+       "variant": "bus8"
+      }
+     ],
+     "hotkey": null,
+     "hotkey_suggested": null,
+     "models": [],
+     "templates": [],
+     "lcsc": [
+      "Integrated Circuits (ICs) > Interface > Signal Terminators",
+      "Passives > Resistors > Resistor Networks, Arrays"
+     ],
+     "level": "exact",
+     "status": "spec"
+    },
+    {
+     "id": "pot",
+     "label": "Potentiometers and trimmers",
+     "parts": [
+      {
+       "type": "pot"
+      },
+      {
+       "type": "pot",
+       "variant": "log"
+      },
+      {
+       "type": "pot",
+       "variant": "trimmer"
+      },
+      {
+       "type": "pot",
+       "variant": "slide"
+      },
+      {
+       "type": "pot",
+       "variant": "rheostat"
+      },
+      {
+       "type": "pot_dual"
+      }
+     ],
+     "hotkey": "Shift+P",
+     "hotkey_suggested": true,
+     "models": [],
+     "templates": [],
+     "lcsc": [
+      "Passives > Potentiometers, Variable Resistors > Adjustable Power Resistor",
+      "Passives > Potentiometers, Variable Resistors > Rotary Potentiometers",
+      "Passives > Potentiometers, Variable Resistors > Rheostats",
+      "Passives > Potentiometers, Variable Resistors > Slide Potentiometers",
+      "Passives > Potentiometers, Variable Resistors > Thumbwheel Potentiometers",
+      "Passives > Potentiometers, Variable Resistors > Trimmer Potentiometers",
+      "Passives > Potentiometers, Variable Resistors > Value Display Potentiometers"
+     ],
+     "level": "exact",
+     "status": "engine"
+    },
+    {
+     "id": "capacitor",
+     "label": "Capacitors",
+     "parts": [
+      {
+       "type": "cap"
+      },
+      {
+       "type": "cap",
+       "variant": "ceramic"
+      },
+      {
+       "type": "cap",
+       "variant": "polarized"
+      },
+      {
+       "type": "cap",
+       "variant": "tantalum"
+      },
+      {
+       "type": "cap",
+       "variant": "polymer"
+      },
+      {
+       "type": "cap",
+       "variant": "film"
+      },
+      {
+       "type": "cap",
+       "variant": "safety_x"
+      },
+      {
+       "type": "cap",
+       "variant": "safety_y"
+      }
+     ],
+     "hotkey": "C",
+     "hotkey_suggested": null,
+     "models": [
+      "capacitor",
+      "passive"
+     ],
+     "templates": [
+      "capacitor"
+     ],
+     "lcsc": [
+      "Passives > Capacitors > Aluminum - Polymer Capacitors",
+      "Passives > Capacitors > Aluminum Electrolytic Capacitors",
+      "Passives > Capacitors > Capacitor Networks, Arrays",
+      "Passives > Capacitors > Ceramic Capacitors",
+      "Passives > Capacitors > Film Capacitors",
+      "Passives > Capacitors > Mica and PTFE Capacitors",
+      "Passives > Capacitors > Motor Start, Motor Run Capacitors (AC)",
+      "Passives > Capacitors > Niobium Oxide Capacitors",
+      "Passives > Capacitors > Silicon Capacitors",
+      "Passives > Capacitors > Tantalum - Polymer Capacitors",
+      "Passives > Capacitors > Tantalum Capacitors",
+      "Passives > Capacitors > Thin Film Capacitors"
+     ],
+     "level": "exact",
+     "status": "engine"
+    },
+    {
+     "id": "supercap",
+     "label": "Supercapacitors",
+     "parts": [
+      {
+       "type": "cap",
+       "variant": "supercap"
+      }
+     ],
+     "hotkey": null,
+     "hotkey_suggested": null,
+     "models": [],
+     "templates": [],
+     "lcsc": [
+      "Passives > Capacitors > Electric Double Layer Capacitors (EDLC), Supercapacitors",
+      "Passives > Capacitors > Lithium-ion Capacitors"
+     ],
+     "level": "exact",
+     "status": "spec"
+    },
+    {
+     "id": "trimcap",
+     "label": "Variable and trimmer capacitors",
+     "parts": [
+      {
+       "type": "cap",
+       "variant": "trimmer"
+      }
+     ],
+     "hotkey": null,
+     "hotkey_suggested": null,
+     "models": [],
+     "templates": [],
+     "lcsc": [
+      "Passives > Capacitors > Trimmers, Variable Capacitors"
+     ],
+     "level": "exact",
+     "status": "spec"
+    },
+    {
+     "id": "feedthrough",
+     "label": "Feed-through capacitors and EMI filters",
+     "parts": [
+      {
+       "type": "cap3"
+      }
+     ],
+     "hotkey": null,
+     "hotkey_suggested": null,
+     "models": [],
+     "templates": [],
+     "lcsc": [
+      "Filters > Feed Through, Pass Through Capacitors",
+      "Passives > Filters > EMI/RFI Filters (LC, RC Networks)",
+      "Passives > Filters > Power Line Filter Modules"
+     ],
+     "level": "exact",
+     "status": "spec"
+    },
+    {
+     "id": "inductor",
+     "label": "Inductors",
+     "parts": [
+      {
+       "type": "ind"
+      },
+      {
+       "type": "ind",
+       "variant": "power"
+      },
+      {
+       "type": "ind",
+       "variant": "rf"
+      },
+      {
+       "type": "ind",
+       "variant": "adjustable"
+      }
+     ],
+     "hotkey": "L",
+     "hotkey_suggested": null,
+     "models": [
+      "inductor"
+     ],
+     "templates": [
+      "inductor"
+     ],
+     "lcsc": [
+      "Passives > Inductors, Coils, Chokes > Adjustable Inductors",
+      "Passives > Inductors, Coils, Chokes > Arrays",
+      "Passives > Inductors, Coils, Chokes > Delay Lines",
+      "Passives > Inductors, Coils, Chokes > Fixed Inductors",
+      "Passives > Inductors, Coils, Chokes > Wireless Charging Coils"
+     ],
+     "level": "exact",
+     "status": "engine"
+    },
+    {
+     "id": "ferrite",
+     "label": "Ferrite beads",
+     "parts": [
+      {
+       "type": "ferrite"
+      }
+     ],
+     "hotkey": null,
+     "hotkey_suggested": null,
+     "models": [],
+     "templates": [],
+     "lcsc": [
+      "Passives > Filters > Ferrite Beads and Chips"
+     ],
+     "level": "exact",
+     "status": "spec"
+    },
+    {
+     "id": "cmc",
+     "label": "Common-mode chokes",
+     "parts": [
+      {
+       "type": "cmc"
+      }
+     ],
+     "hotkey": null,
+     "hotkey_suggested": null,
+     "models": [],
+     "templates": [],
+     "lcsc": [
+      "Passives > Filters > Common Mode Chokes"
+     ],
+     "level": "exact",
+     "status": "spec"
+    },
+    {
+     "id": "transformer",
+     "label": "Transformers",
+     "parts": [
+      {
+       "type": "xfmr"
+      },
+      {
+       "type": "xfmr_multi",
+       "variant": "ct"
+      },
+      {
+       "type": "xfmr_multi",
+       "variant": "ct_pri"
+      },
+      {
+       "type": "xfmr_multi",
+       "variant": "dual"
+      },
+      {
+       "type": "xfmr_multi",
+       "variant": "flyback"
+      },
+      {
+       "type": "xfmr_multi",
+       "variant": "current"
+      }
+     ],
+     "hotkey": "Alt+T",
+     "hotkey_suggested": true,
+     "models": [
+      "transformer"
+     ],
+     "templates": [
+      "transformer"
+     ],
+     "lcsc": [
+      "Passives > Inductors, Coils, Chokes > Signal Transformers",
+      "Transformers > Audio Transformers",
+      "Transformers > Current Sense Transformers",
+      "Transformers > Isolation Transformers and Autotransformers, Step Up, Step Down",
+      "Transformers > Power Transformers",
+      "Transformers > Pulse Transformers",
+      "Transformers > Specialty Transformers",
+      "Transformers > Switching Converter, SMPS Transformers"
+     ],
+     "level": "exact",
+     "status": "engine"
+    }
+   ]
+  },
+  {
+   "id": "sources",
+   "label": "Sources",
+   "summary": "voltage and current sources, batteries, solar cells, ground",
+   "subcategories": [
+    {
+     "id": "vsrc",
+     "label": "Voltage sources",
+     "parts": [
+      {
+       "type": "vdc"
+      },
+      {
+       "type": "vsin"
+      },
+      {
+       "type": "vpulse"
+      },
+      {
+       "type": "vpwl"
+      }
+     ],
+     "hotkey": "V",
+     "hotkey_suggested": null,
+     "models": [
+      "source"
+     ],
+     "templates": [],
+     "lcsc": [],
+     "level": "exact",
+     "status": "engine",
+     "note": "pulse source: Alt+A"
+    },
+    {
+     "id": "acsrc",
+     "label": "AC source",
+     "parts": [
+      {
+       "type": "vsin"
+      }
+     ],
+     "hotkey": "A",
+     "hotkey_suggested": null,
+     "models": [],
+     "templates": [],
+     "lcsc": [],
+     "level": "exact",
+     "status": "engine"
+    },
+    {
+     "id": "isrc",
+     "label": "Current sources",
+     "parts": [
+      {
+       "type": "idc"
+      },
+      {
+       "type": "isin"
+      }
+     ],
+     "hotkey": "I",
+     "hotkey_suggested": null,
+     "models": [],
+     "templates": [],
+     "lcsc": [],
+     "level": "exact",
+     "status": "engine"
+    },
+    {
+     "id": "controlled",
+     "label": "Controlled sources",
+     "parts": [
+      {
+       "type": "vcvs"
+      },
+      {
+       "type": "vccs"
+      }
+     ],
+     "hotkey": null,
+     "hotkey_suggested": null,
+     "models": [],
+     "templates": [],
+     "lcsc": [],
+     "level": "exact",
+     "status": "engine"
+    },
+    {
+     "id": "battery",
+     "label": "Batteries",
+     "parts": [
+      {
+       "type": "battery"
+      },
+      {
+       "type": "battery",
+       "variant": "liion"
+      },
+      {
+       "type": "battery",
+       "variant": "lifepo4"
+      },
+      {
+       "type": "battery",
+       "variant": "nimh"
+      },
+      {
+       "type": "battery",
+       "variant": "alkaline"
+      },
+      {
+       "type": "battery",
+       "variant": "coin"
+      },
+      {
+       "type": "battery",
+       "variant": "leadacid"
+      }
+     ],
+     "hotkey": null,
+     "hotkey_suggested": null,
+     "models": [
+      "battery"
+     ],
+     "templates": [],
+     "lcsc": [
+      "Battery > Batteries Non-Rechargeable (Primary)",
+      "Battery > Batteries Rechargeable (Secondary)",
+      "Integrated Circuits (ICs) > Memory > Batteries"
+     ],
+     "level": "behavioural",
+     "status": "engine"
+    },
+    {
+     "id": "solar",
+     "label": "Solar cells",
+     "parts": [
+      {
+       "type": "solar"
+      }
+     ],
+     "hotkey": null,
+     "hotkey_suggested": null,
+     "models": [],
+     "templates": [],
+     "lcsc": [
+      "Sensors, Transducers > Solar Cells"
+     ],
+     "level": "exact",
+     "status": "spec"
+    },
+    {
+     "id": "ground",
+     "label": "Ground and power flags",
+     "parts": [
+      {
+       "type": "gnd"
+      }
+     ],
+     "hotkey": "G",
+     "hotkey_suggested": null,
+     "models": [],
+     "templates": [],
+     "lcsc": [],
+     "level": "exact",
+     "status": "engine"
+    }
+   ]
+  },
+  {
+   "id": "diodes",
+   "label": "Diodes and thyristors",
+   "summary": "rectifier, signal, Schottky, Zener, varactor, bridges, thyristors",
+   "subcategories": [
+    {
+     "id": "rectifier",
+     "label": "Rectifier diodes",
+     "parts": [
+      {
+       "type": "diode",
+       "variant": "rectifier"
+      },
+      {
+       "type": "diode",
+       "variant": "fast"
+      }
+     ],
+     "hotkey": "D",
+     "hotkey_suggested": null,
+     "models": [
+      "diode"
+     ],
+     "templates": [
+      "diode"
+     ],
+     "lcsc": [
+      "Discrete Semiconductors > Diodes > Rectifiers"
+     ],
+     "level": "exact",
+     "status": "engine"
+    },
+    {
+     "id": "signal",
+     "label": "Switching and signal diodes",
+     "parts": [
+      {
+       "type": "diode",
+       "variant": "signal"
+      },
+      {
+       "type": "diode",
+       "variant": "switching"
+      },
+      {
+       "type": "diode2",
+       "variant": "cc"
+      },
+      {
+       "type": "diode2",
+       "variant": "ca"
+      },
+      {
+       "type": "diode2",
+       "variant": "series"
+      },
+      {
+       "type": "diode2",
+       "variant": "dual"
+      }
+     ],
+     "hotkey": null,
+     "hotkey_suggested": null,
+     "models": [
+      "diode"
+     ],
+     "templates": [],
+     "lcsc": [
+      "Discrete Semiconductors > Diodes > RF Diodes"
+     ],
+     "level": "exact",
+     "status": "engine"
+    },
+    {
+     "id": "schottky",
+     "label": "Schottky diodes",
+     "parts": [
+      {
+       "type": "diode",
+       "variant": "schottky"
+      }
+     ],
+     "hotkey": null,
+     "hotkey_suggested": null,
+     "models": [
+      "schottky"
+     ],
+     "templates": [
+      "schottky"
+     ],
+     "lcsc": [],
+     "level": "exact",
+     "status": "engine"
+    },
+    {
+     "id": "zener",
+     "label": "Zener diodes",
+     "parts": [
+      {
+       "type": "diode",
+       "variant": "zener"
+      }
+     ],
+     "hotkey": "Shift+D",
+     "hotkey_suggested": true,
+     "models": [
+      "zener"
+     ],
+     "templates": [
+      "zener"
+     ],
+     "lcsc": [
+      "Discrete Semiconductors > Diodes > Zener"
+     ],
+     "level": "exact",
+     "status": "engine"
+    },
+    {
+     "id": "varactor",
+     "label": "Varactors",
+     "parts": [
+      {
+       "type": "diode",
+       "variant": "varactor"
+      }
+     ],
+     "hotkey": null,
+     "hotkey_suggested": null,
+     "models": [],
+     "templates": [],
+     "lcsc": [
+      "Discrete Semiconductors > Diodes > Variable Capacitance (Varicaps, Varactors)"
+     ],
+     "level": "exact",
+     "status": "engine"
+    },
+    {
+     "id": "bridge",
+     "label": "Bridge rectifiers",
+     "parts": [
+      {
+       "type": "bridge"
+      }
+     ],
+     "hotkey": null,
+     "hotkey_suggested": null,
+     "models": [],
+     "templates": [],
+     "lcsc": [
+      "Discrete Semiconductors > Diodes > Bridge Rectifiers"
+     ],
+     "level": "exact",
+     "status": "spec"
+    },
+    {
+     "id": "crd",
+     "label": "Current-regulating diodes",
+     "parts": [
+      {
+       "type": "crd"
+      }
+     ],
+     "hotkey": null,
+     "hotkey_suggested": null,
+     "models": [],
+     "templates": [],
+     "lcsc": [
+      "Discrete Semiconductors > Current Regulation - Diodes, Transistors"
+     ],
+     "level": "behavioural",
+     "status": "spec"
+    },
+    {
+     "id": "thyristor",
+     "label": "Thyristors (SCR, TRIAC, DIAC, SIDAC)",
+     "parts": [
+      {
+       "type": "scr"
+      },
+      {
+       "type": "triac"
+      },
+      {
+       "type": "diac",
+       "variant": "diac"
+      },
+      {
+       "type": "diac",
+       "variant": "sidac"
+      }
+     ],
+     "hotkey": null,
+     "hotkey_suggested": null,
+     "models": [],
+     "templates": [],
+     "lcsc": [
+      "Discrete Semiconductors > Thyristors > DIACs, SIDACs",
+      "Discrete Semiconductors > Thyristors > SCRs",
+      "Discrete Semiconductors > Thyristors > SCRs - Modules",
+      "Discrete Semiconductors > Thyristors > TRIACs",
+      "Discrete Semiconductors > Transistors > Programmable Unijunction"
+     ],
+     "level": "behavioural",
+     "status": "spec"
+    }
+   ]
+  },
+  {
+   "id": "transistors",
+   "label": "Transistors",
+   "summary": "BJT, MOSFET, JFET, IGBT, arrays",
+   "subcategories": [
+    {
+     "id": "bjt",
+     "label": "Bipolar transistors",
+     "parts": [
+      {
+       "type": "npn"
+      },
+      {
+       "type": "pnp"
+      },
+      {
+       "type": "npn",
+       "variant": "darlington"
+      },
+      {
+       "type": "npn",
+       "variant": "prebias"
+      }
+     ],
+     "hotkey": "Q",
+     "hotkey_suggested": null,
+     "models": [
+      "npn",
+      "pnp",
+      "bjt"
+     ],
+     "templates": [
+      "npn",
+      "pnp"
+     ],
+     "lcsc": [
+      "Discrete Semiconductors > Transistors > Bipolar (BJT)"
+     ],
+     "level": "exact",
+     "status": "engine",
+     "note": "PNP: Shift+Q"
+    },
+    {
+     "id": "mosfet",
+     "label": "MOSFETs",
+     "parts": [
+      {
+       "type": "nmos",
+       "variant": "enh"
+      },
+      {
+       "type": "pmos",
+       "variant": "enh"
+      },
+      {
+       "type": "nmos",
+       "variant": "power"
+      },
+      {
+       "type": "pmos",
+       "variant": "power"
+      },
+      {
+       "type": "nmos",
+       "variant": "dep"
+      },
+      {
+       "type": "nmos",
+       "variant": "4pin"
+      },
+      {
+       "type": "nmos",
+       "variant": "gan"
+      },
+      {
+       "type": "nmos",
+       "variant": "sic"
+      }
+     ],
+     "hotkey": "M",
+     "hotkey_suggested": null,
+     "models": [
+      "nmos",
+      "pmos",
+      "mosfet"
+     ],
+     "templates": [
+      "nmos",
+      "pmos"
+     ],
+     "lcsc": [
+      "Discrete Semiconductors > Transistors > FETs, MOSFETs"
+     ],
+     "level": "exact",
+     "status": "engine",
+     "note": "P-channel: Shift+M"
+    },
+    {
+     "id": "jfet",
+     "label": "JFETs",
+     "parts": [
+      {
+       "type": "njf"
+      },
+      {
+       "type": "pjf"
+      }
+     ],
+     "hotkey": "J",
+     "hotkey_suggested": null,
+     "models": [
+      "jfet"
+     ],
+     "templates": [
+      "jfet"
+     ],
+     "lcsc": [
+      "Discrete Semiconductors > JFETs"
+     ],
+     "level": "exact",
+     "status": "engine"
+    },
+    {
+     "id": "igbt",
+     "label": "IGBTs and power modules",
+     "parts": [
+      {
+       "type": "igbt"
+      }
+     ],
+     "hotkey": null,
+     "hotkey_suggested": null,
+     "models": [
+      "igbt"
+     ],
+     "templates": [
+      "igbt"
+     ],
+     "lcsc": [
+      "Discrete Semiconductors > Power Driver Modules",
+      "Discrete Semiconductors > Transistors > IGBTs"
+     ],
+     "level": "behavioural",
+     "status": "engine"
+    },
+    {
+     "id": "darr",
+     "label": "Transistor and Darlington arrays",
+     "parts": [
+      {
+       "type": "darr",
+       "variant": "uln2003"
+      },
+      {
+       "type": "darr",
+       "variant": "uln2803"
+      }
+     ],
+     "hotkey": null,
+     "hotkey_suggested": null,
+     "models": [],
+     "templates": [],
+     "lcsc": [
+      "Discrete Semiconductors > Transistors > Special Purpose"
+     ],
+     "level": "exact",
+     "status": "spec"
+    }
+   ]
+  },
+  {
+   "id": "analog",
+   "label": "Analog ICs",
+   "summary": "op-amps, comparators, instrumentation and current-sense amps, references",
+   "subcategories": [
+    {
+     "id": "opamp",
+     "label": "Op-amps",
+     "parts": [
+      {
+       "type": "opamp",
+       "variant": "3pin"
+      },
+      {
+       "type": "opamp",
+       "variant": "5pin"
+      },
+      {
+       "type": "opamp",
+       "variant": "8pin"
+      },
+      {
+       "type": "opamp",
+       "variant": "sd"
+      }
+     ],
+     "hotkey": "U",
+     "hotkey_suggested": null,
+     "models": [
+      "opamp"
+     ],
+     "templates": [
+      "opamp"
+     ],
+     "lcsc": [
+      "Integrated Circuits (ICs) > Linear > Amplifiers"
+     ],
+     "level": "behavioural",
+     "status": "engine"
+    },
+    {
+     "id": "comparator",
+     "label": "Comparators",
+     "parts": [
+      {
+       "type": "comparator"
+      }
+     ],
+     "hotkey": "Shift+U",
+     "hotkey_suggested": true,
+     "models": [
+      "comparator"
+     ],
+     "templates": [
+      "comparator"
+     ],
+     "lcsc": [
+      "Integrated Circuits (ICs) > Linear > Comparators",
+      "Integrated Circuits (ICs) > Linear > Linear Comparators"
+     ],
+     "level": "behavioural",
+     "status": "engine"
+    },
+    {
+     "id": "inamp",
+     "label": "Instrumentation and difference amps",
+     "parts": [
+      {
+       "type": "inamp",
+       "variant": "rg"
+      },
+      {
+       "type": "inamp",
+       "variant": "fixed"
+      },
+      {
+       "type": "inamp",
+       "variant": "diff"
+      }
+     ],
+     "hotkey": null,
+     "hotkey_suggested": null,
+     "models": [],
+     "templates": [],
+     "lcsc": [
+      "Sensors, Transducers > Sensor, Transducer Amplifiers"
+     ],
+     "level": "behavioural",
+     "status": "spec"
+    },
+    {
+     "id": "csa",
+     "label": "Current-sense amplifiers",
+     "parts": [
+      {
+       "type": "csa",
+       "variant": "uni"
+      },
+      {
+       "type": "csa",
+       "variant": "bidir"
+      },
+      {
+       "type": "csa",
+       "variant": "hs"
+      }
+     ],
+     "hotkey": null,
+     "hotkey_suggested": null,
+     "models": [],
+     "templates": [],
+     "lcsc": [],
+     "level": "behavioural",
+     "status": "spec"
+    },
+    {
+     "id": "mult",
+     "label": "Multipliers and OTAs",
+     "parts": [
+      {
+       "type": "mult"
+      },
+      {
+       "type": "ota"
+      }
+     ],
+     "hotkey": null,
+     "hotkey_suggested": null,
+     "models": [],
+     "templates": [],
+     "lcsc": [
+      "Integrated Circuits (ICs) > Linear > Analog Multipliers, Dividers"
+     ],
+     "level": "behavioural",
+     "status": "spec"
+    },
+    {
+     "id": "vref",
+     "label": "Voltage references",
+     "parts": [
+      {
+       "type": "vref"
+      },
+      {
+       "type": "vref",
+       "variant": "shunt"
+      }
+     ],
+     "hotkey": null,
+     "hotkey_suggested": null,
+     "models": [
+      "reference"
+     ],
+     "templates": [
+      "vref"
+     ],
+     "lcsc": [
+      "Integrated Circuits (ICs) > Power Management (PMIC) > Voltage Reference"
+     ],
+     "level": "behavioural",
+     "status": "engine"
+    },
+    {
+     "id": "filter",
+     "label": "Active filters and sample/hold",
+     "parts": [
+      {
+       "type": "opamp",
+       "variant": "5pin"
+      },
+      {
+       "type": "sh"
+      },
+      {
+       "type": "filter"
+      }
+     ],
+     "hotkey": null,
+     "hotkey_suggested": null,
+     "models": [],
+     "templates": [],
+     "lcsc": [
+      "Integrated Circuits (ICs) > Interface > Filters - Active"
+     ],
+     "level": "behavioural",
+     "status": "engine"
+    },
+    {
+     "id": "video",
+     "label": "Video amplifiers",
+     "parts": [
+      {
+       "type": "opamp",
+       "variant": "5pin"
+      }
+     ],
+     "hotkey": null,
+     "hotkey_suggested": null,
+     "models": [],
+     "templates": [],
+     "lcsc": [
+      "Integrated Circuits (ICs) > Linear > Video Processing"
+     ],
+     "level": "behavioural",
+     "status": "engine",
+     "note": "video amps are op-amps with high GBW"
+    }
+   ]
+  },
+  {
+   "id": "power",
+   "label": "Power management",
+   "summary": "regulators, converters, chargers, protection and power switches",
+   "subcategories": [
+    {
+     "id": "block",
+     "label": "Power blocks (fast behavioural)",
+     "parts": [
+      {
+       "type": "reg",
+       "variant": "ldo"
+      },
+      {
+       "type": "reg",
+       "variant": "buck"
+      },
+      {
+       "type": "reg",
+       "variant": "boost"
+      },
+      {
+       "type": "reg",
+       "variant": "buckboost"
+      },
+      {
+       "type": "reg",
+       "variant": "chargepump"
+      },
+      {
+       "type": "reg",
+       "variant": "iso"
+      },
+      {
+       "type": "reg",
+       "variant": "ref"
+      }
+     ],
+     "hotkey": "B",
+     "hotkey_suggested": null,
+     "models": [],
+     "templates": [
+      "buck",
+      "boost",
+      "chargepump"
+     ],
+     "lcsc": [],
+     "level": "behavioural",
+     "status": "engine"
+    },
+    {
+     "id": "ldo",
+     "label": "Linear regulators (LDO)",
+     "parts": [
+      {
+       "type": "ldo",
+       "variant": "fixed3"
+      },
+      {
+       "type": "ldo",
+       "variant": "adj3"
+      },
+      {
+       "type": "ldo",
+       "variant": "en5"
+      },
+      {
+       "type": "ldo",
+       "variant": "en_pg"
+      },
+      {
+       "type": "ldo",
+       "variant": "neg3"
+      },
+      {
+       "type": "ldo",
+       "variant": "ams1117"
+      },
+      {
+       "type": "reg",
+       "variant": "ldo"
+      }
+     ],
+     "hotkey": "Shift+B",
+     "hotkey_suggested": true,
+     "models": [
+      "regulator",
+      "ldo"
+     ],
+     "templates": [
+      "ldo"
+     ],
+     "lcsc": [
+      "Integrated Circuits (ICs) > Power Management (PMIC) > Voltage Regulators - Linear Regulator Controllers",
+      "Integrated Circuits (ICs) > Power Management (PMIC) > Voltage Regulators - Linear, Low Drop Out (LDO) Regulators"
+     ],
+     "level": "behavioural",
+     "status": "engine"
+    },
+    {
+     "id": "dcdc",
+     "label": "DC/DC converters and controllers",
+     "parts": [
+      {
+       "type": "buckic",
+       "variant": "async"
+      },
+      {
+       "type": "buckic",
+       "variant": "sync"
+      },
+      {
+       "type": "buckic",
+       "variant": "module"
+      },
+      {
+       "type": "boostic",
+       "variant": "async"
+      },
+      {
+       "type": "boostic",
+       "variant": "sync"
+      },
+      {
+       "type": "pwmctl",
+       "variant": "vmode"
+      },
+      {
+       "type": "pwmctl",
+       "variant": "cmode"
+      },
+      {
+       "type": "pwmctl",
+       "variant": "hyst"
+      },
+      {
+       "type": "pwmctl",
+       "variant": "cot"
+      }
+     ],
+     "hotkey": null,
+     "hotkey_suggested": null,
+     "models": [
+      "switcher"
+     ],
+     "templates": [
+      "buck",
+      "boost"
+     ],
+     "lcsc": [
+      "Integrated Circuits (ICs) > Power Management (PMIC) > DC DC Switching Controllers",
+      "Integrated Circuits (ICs) > Power Management (PMIC) > Special Purpose Regulators",
+      "Integrated Circuits (ICs) > Power Management (PMIC) > Voltage Regulators - DC DC Switching Regulators",
+      "Integrated Circuits (ICs) > Power Management (PMIC) > Voltage Regulators - Linear + Switching"
+     ],
+     "level": "behavioural",
+     "status": "spec"
+    },
+    {
+     "id": "acdc",
+     "label": "AC/DC, off-line and PFC",
+     "parts": [
+      {
+       "type": "offline",
+       "variant": "buck"
+      },
+      {
+       "type": "offline",
+       "variant": "flyback"
+      },
+      {
+       "type": "pwmctl",
+       "variant": "qr"
+      },
+      {
+       "type": "pwmctl",
+       "variant": "llc"
+      },
+      {
+       "type": "pwmctl",
+       "variant": "pfc_tm"
+      }
+     ],
+     "hotkey": null,
+     "hotkey_suggested": null,
+     "models": [],
+     "templates": [],
+     "lcsc": [
+      "Integrated Circuits (ICs) > Power Management (PMIC) > AC DC Converters, Offline Switchers",
+      "Integrated Circuits (ICs) > Power Management (PMIC) > PFC (Power Factor Correction)"
+     ],
+     "level": "behavioural",
+     "status": "spec"
+    },
+    {
+     "id": "gatedrv",
+     "label": "Gate drivers",
+     "parts": [
+      {
+       "type": "gatedrv",
+       "variant": "low"
+      },
+      {
+       "type": "gatedrv",
+       "variant": "high_boot"
+      },
+      {
+       "type": "gatedrv",
+       "variant": "half_bridge"
+      },
+      {
+       "type": "gatedrv",
+       "variant": "isolated"
+      }
+     ],
+     "hotkey": null,
+     "hotkey_suggested": null,
+     "models": [
+      "driver"
+     ],
+     "templates": [],
+     "lcsc": [
+      "Integrated Circuits (ICs) > Power Management (PMIC) > Gate Drivers",
+      "Isolators > Isolators - Gate Drivers"
+     ],
+     "level": "behavioural",
+     "status": "spec"
+    },
+    {
+     "id": "led",
+     "label": "LED drivers and current regulators",
+     "parts": [
+      {
+       "type": "ledctl",
+       "variant": "buck_cc"
+      },
+      {
+       "type": "ledctl",
+       "variant": "boost_cc"
+      },
+      {
+       "type": "crd"
+      }
+     ],
+     "hotkey": null,
+     "hotkey_suggested": null,
+     "models": [],
+     "templates": [],
+     "lcsc": [
+      "Integrated Circuits (ICs) > Power Management (PMIC) > Current Regulation/Management",
+      "Integrated Circuits (ICs) > Power Management (PMIC) > Laser Drivers",
+      "Integrated Circuits (ICs) > Power Management (PMIC) > LED Drivers",
+      "Integrated Circuits (ICs) > Power Management (PMIC) > Lighting, Ballast Controllers"
+     ],
+     "level": "behavioural",
+     "status": "spec"
+    },
+    {
+     "id": "charger",
+     "label": "Battery chargers",
+     "parts": [
+      {
+       "type": "charger",
+       "variant": "tp4056"
+      },
+      {
+       "type": "charger",
+       "variant": "mcp73831"
+      },
+      {
+       "type": "chgctl",
+       "variant": "cccv"
+      },
+      {
+       "type": "chgctl",
+       "variant": "float"
+      }
+     ],
+     "hotkey": null,
+     "hotkey_suggested": null,
+     "models": [],
+     "templates": [],
+     "lcsc": [
+      "Integrated Circuits (ICs) > Power Management (PMIC) > Battery Chargers"
+     ],
+     "level": "behavioural",
+     "status": "spec"
+    },
+    {
+     "id": "batmgmt",
+     "label": "Battery protection and management",
+     "parts": [
+      {
+       "type": "batprot"
+      }
+     ],
+     "hotkey": null,
+     "hotkey_suggested": null,
+     "models": [],
+     "templates": [],
+     "lcsc": [
+      "Integrated Circuits (ICs) > Power Management (PMIC) > Battery Management"
+     ],
+     "level": "behavioural",
+     "status": "spec"
+    },
+    {
+     "id": "loadsw",
+     "label": "Load switches, eFuses, ideal diodes",
+     "parts": [
+      {
+       "type": "loadsw",
+       "variant": "loadsw"
+      },
+      {
+       "type": "loadsw",
+       "variant": "efuse"
+      },
+      {
+       "type": "loadsw",
+       "variant": "ideal_diode"
+      },
+      {
+       "type": "loadsw",
+       "variant": "hiside"
+      }
+     ],
+     "hotkey": null,
+     "hotkey_suggested": null,
+     "models": [],
+     "templates": [],
+     "lcsc": [
+      "Integrated Circuits (ICs) > Power Management (PMIC) > Hot Swap Controllers",
+      "Integrated Circuits (ICs) > Power Management (PMIC) > OR Controllers, Ideal Diodes",
+      "Integrated Circuits (ICs) > Power Management (PMIC) > Power Distribution Switches, Load Drivers"
+     ],
+     "level": "behavioural",
+     "status": "spec"
+    },
+    {
+     "id": "supervisor",
+     "label": "Supervisors and monitors",
+     "parts": [
+      {
+       "type": "supervisor",
+       "variant": "reset"
+      },
+      {
+       "type": "supervisor",
+       "variant": "uvlo"
+      },
+      {
+       "type": "supervisor",
+       "variant": "window"
+      },
+      {
+       "type": "uvlo"
+      },
+      {
+       "type": "softstart"
+      },
+      {
+       "type": "ocp"
+      }
+     ],
+     "hotkey": null,
+     "hotkey_suggested": null,
+     "models": [],
+     "templates": [],
+     "lcsc": [
+      "Integrated Circuits (ICs) > Power Management (PMIC) > Power Supply Controllers, Monitors",
+      "Integrated Circuits (ICs) > Power Management (PMIC) > Supervisors"
+     ],
+     "level": "behavioural",
+     "status": "spec"
+    },
+    {
+     "id": "modules",
+     "label": "Power supply modules",
+     "parts": [
+      {
+       "type": "psu_module",
+       "variant": "dcdc"
+      },
+      {
+       "type": "psu_module",
+       "variant": "dcdc_iso"
+      },
+      {
+       "type": "psu_module",
+       "variant": "acdc"
+      },
+      {
+       "type": "reg",
+       "variant": "iso"
+      }
+     ],
+     "hotkey": null,
+     "hotkey_suggested": null,
+     "models": [],
+     "templates": [],
+     "lcsc": [
+      "Power Supplies - Board Mount > AC DC Converters",
+      "Power Supplies - Board Mount > DC DC Converters",
+      "Power Supplies - Board Mount > LED Drivers"
+     ],
+     "level": "behavioural",
+     "status": "engine"
+    },
+    {
+     "id": "special",
+     "label": "Special-purpose power ICs",
+     "parts": [
+      {
+       "type": "chip",
+       "variant": "generic"
+      }
+     ],
+     "hotkey": null,
+     "hotkey_suggested": null,
+     "models": [],
+     "templates": [],
+     "lcsc": [
+      "Integrated Circuits (ICs) > Power Management (PMIC) > Energy Metering",
+      "Integrated Circuits (ICs) > Power Management (PMIC) > Power Management - Specialized",
+      "Integrated Circuits (ICs) > Power Management (PMIC) > Power Over Ethernet (PoE) Controllers",
+      "Integrated Circuits (ICs) > Power Management (PMIC) > RMS to DC Converters",
+      "Integrated Circuits (ICs) > Power Management (PMIC) > Thermal Management"
+     ],
+     "level": "placeholder",
+     "status": "spec",
+     "note": "energy metering, PoE, RMS-to-DC, fan / thermal controllers: placeholder"
+    }
+   ]
+  },
+  {
+   "id": "electromech",
+   "label": "Electromechanical",
+   "summary": "relays, switches, buttons, encoders",
+   "subcategories": [
+    {
+     "id": "relay",
+     "label": "Relays",
+     "parts": [
+      {
+       "type": "relay",
+       "variant": "spdt"
+      },
+      {
+       "type": "relay",
+       "variant": "spst_no"
+      },
+      {
+       "type": "relay",
+       "variant": "spst_nc"
+      },
+      {
+       "type": "relay",
+       "variant": "dpst_no"
+      },
+      {
+       "type": "relay",
+       "variant": "dpdt"
+      },
+      {
+       "type": "relay",
+       "variant": "4pdt"
+      }
+     ],
+     "hotkey": "K",
+     "hotkey_suggested": null,
+     "models": [
+      "relay"
+     ],
+     "templates": [
+      "relay"
+     ],
+     "lcsc": [
+      "Relays > Automotive Relays",
+      "Relays > Contactors (Electromechanical)",
+      "Relays > High Frequency (RF) Relays",
+      "Relays > I/O Relay Modules",
+      "Relays > Industrial Relays",
+      "Relays > Power Relays, Over 2 Amps",
+      "Relays > Safety Relays",
+      "Relays > Signal Relays, Up to 2 Amps"
+     ],
+     "level": "behavioural",
+     "status": "spec"
+    },
+    {
+     "id": "relay_latch",
+     "label": "Latching relays",
+     "parts": [
+      {
+       "type": "relay_latch",
+       "variant": "single_coil"
+      },
+      {
+       "type": "relay_latch",
+       "variant": "single_coil_2p"
+      },
+      {
+       "type": "relay_latch",
+       "variant": "dual_coil"
+      },
+      {
+       "type": "relay_latch",
+       "variant": "dual_coil_2p"
+      }
+     ],
+     "hotkey": "Shift+K",
+     "hotkey_suggested": true,
+     "models": [],
+     "templates": [],
+     "lcsc": [],
+     "level": "behavioural",
+     "status": "spec"
+    },
+    {
+     "id": "reed_relay",
+     "label": "Reed relays",
+     "parts": [
+      {
+       "type": "relay",
+       "variant": "reed"
+      }
+     ],
+     "hotkey": null,
+     "hotkey_suggested": null,
+     "models": [],
+     "templates": [],
+     "lcsc": [
+      "Relays > Reed Relays"
+     ],
+     "level": "behavioural",
+     "status": "spec"
+    },
+    {
+     "id": "ssr",
+     "label": "Solid-state relays",
+     "parts": [
+      {
+       "type": "ssr",
+       "variant": "dc"
+      },
+      {
+       "type": "ssr",
+       "variant": "ac"
+      },
+      {
+       "type": "ssr",
+       "variant": "photomos"
+      }
+     ],
+     "hotkey": null,
+     "hotkey_suggested": null,
+     "models": [],
+     "templates": [],
+     "lcsc": [
+      "Relays > Contactors (Solid State)",
+      "Relays > Solid State Relays (SSR)"
+     ],
+     "level": "behavioural",
+     "status": "spec"
+    },
+    {
+     "id": "switch",
+     "label": "Toggle, slide and rocker switches",
+     "parts": [
+      {
+       "type": "sw",
+       "variant": "spst"
+      },
+      {
+       "type": "sw",
+       "variant": "spdt"
+      },
+      {
+       "type": "sw",
+       "variant": "dpst"
+      },
+      {
+       "type": "sw",
+       "variant": "dpdt"
+      },
+      {
+       "type": "sw",
+       "variant": "toggle"
+      },
+      {
+       "type": "sw",
+       "variant": "slide"
+      },
+      {
+       "type": "switch"
+      }
+     ],
+     "hotkey": "S",
+     "hotkey_suggested": null,
+     "models": [],
+     "templates": [],
+     "lcsc": [
+      "Switches > Cable Pull Switches",
+      "Switches > Configurable Switch Components",
+      "Switches > Disconnect Switch Components",
+      "Switches > Interlock Switches",
+      "Switches > Keylock Switches",
+      "Switches > Rocker Switches",
+      "Switches > Slide Switches",
+      "Switches > Toggle Switches"
+     ],
+     "level": "exact",
+     "status": "engine"
+    },
+    {
+     "id": "pushbutton",
+     "label": "Push buttons and tactile switches",
+     "parts": [
+      {
+       "type": "sw",
+       "variant": "push_no"
+      },
+      {
+       "type": "sw",
+       "variant": "push_nc"
+      },
+      {
+       "type": "sw",
+       "variant": "tact4"
+      }
+     ],
+     "hotkey": "Shift+S",
+     "hotkey_suggested": true,
+     "models": [],
+     "templates": [],
+     "lcsc": [
+      "Switches > Emergency Stop (E-Stop) Switches",
+      "Switches > Metal Dome Pot",
+      "Switches > Navigation Switches, Joystick",
+      "Switches > Pushbutton Switches",
+      "Switches > Tactile Switches"
+     ],
+     "level": "behavioural",
+     "status": "spec"
+    },
+    {
+     "id": "dip",
+     "label": "DIP switches",
+     "parts": [
+      {
+       "type": "sw",
+       "variant": "dip1"
+      },
+      {
+       "type": "sw",
+       "variant": "dip2"
+      },
+      {
+       "type": "sw",
+       "variant": "dip3"
+      },
+      {
+       "type": "sw",
+       "variant": "dip4"
+      },
+      {
+       "type": "sw",
+       "variant": "dip5"
+      },
+      {
+       "type": "sw",
+       "variant": "dip6"
+      },
+      {
+       "type": "sw",
+       "variant": "dip8"
+      },
+      {
+       "type": "sw",
+       "variant": "dip10"
+      }
+     ],
+     "hotkey": null,
+     "hotkey_suggested": null,
+     "models": [],
+     "templates": [],
+     "lcsc": [
+      "Switches > DIP Switches"
+     ],
+     "level": "behavioural",
+     "status": "spec"
+    },
+    {
+     "id": "rotary",
+     "label": "Rotary and selector switches",
+     "parts": [
+      {
+       "type": "sw",
+       "variant": "rotary"
+      }
+     ],
+     "hotkey": null,
+     "hotkey_suggested": null,
+     "models": [],
+     "templates": [],
+     "lcsc": [
+      "Switches > Rotary Switches",
+      "Switches > Selector Switches",
+      "Switches > Thumbwheel Switches"
+     ],
+     "level": "behavioural",
+     "status": "spec"
+    },
+    {
+     "id": "micro",
+     "label": "Micro and limit switches",
+     "parts": [
+      {
+       "type": "sw",
+       "variant": "micro"
+      }
+     ],
+     "hotkey": null,
+     "hotkey_suggested": null,
+     "models": [],
+     "templates": [],
+     "lcsc": [
+      "Switches > Limit Switches"
+     ],
+     "level": "behavioural",
+     "status": "spec"
+    },
+    {
+     "id": "reed",
+     "label": "Reed switches",
+     "parts": [
+      {
+       "type": "sw",
+       "variant": "reed"
+      }
+     ],
+     "hotkey": null,
+     "hotkey_suggested": null,
+     "models": [],
+     "templates": [],
+     "lcsc": [
+      "Switches > Magnetic, Reed Switches"
+     ],
+     "level": "behavioural",
+     "status": "spec"
+    },
+    {
+     "id": "encoder",
+     "label": "Rotary encoders",
+     "parts": [
+      {
+       "type": "encoder",
+       "variant": "3pin"
+      },
+      {
+       "type": "encoder",
+       "variant": "5pin"
+      }
+     ],
+     "hotkey": null,
+     "hotkey_suggested": null,
+     "models": [],
+     "templates": [],
+     "lcsc": [
+      "Sensors, Transducers > Encoders"
+     ],
+     "level": "behavioural",
+     "status": "spec"
+    },
+    {
+     "id": "vswitch",
+     "label": "Ideal controlled switch",
+     "parts": [
+      {
+       "type": "vswitch"
+      }
+     ],
+     "hotkey": null,
+     "hotkey_suggested": null,
+     "models": [],
+     "templates": [],
+     "lcsc": [],
+     "level": "behavioural",
+     "status": "engine"
+    }
+   ]
+  },
+  {
+   "id": "protection",
+   "label": "Protection",
+   "summary": "fuses, resettable fuses, TVS, varistors, GDT, ESD arrays",
+   "subcategories": [
+    {
+     "id": "fuse",
+     "label": "Fuses",
+     "parts": [
+      {
+       "type": "fuse",
+       "variant": "fast"
+      },
+      {
+       "type": "fuse",
+       "variant": "slow"
+      },
+      {
+       "type": "fuse"
+      }
+     ],
+     "hotkey": "Shift+F",
+     "hotkey_suggested": true,
+     "models": [],
+     "templates": [
+      "fuse"
+     ],
+     "lcsc": [
+      "Circuit Protection > Electrical, Specialty Fuses",
+      "Circuit Protection > Fuseholders",
+      "Circuit Protection > Fuses"
+     ],
+     "level": "behavioural",
+     "status": "engine"
+    },
+    {
+     "id": "pptc",
+     "label": "Resettable fuses (PPTC)",
+     "parts": [
+      {
+       "type": "pptc"
+      }
+     ],
+     "hotkey": null,
+     "hotkey_suggested": null,
+     "models": [],
+     "templates": [],
+     "lcsc": [
+      "Circuit Protection > PTC Resettable Fuses"
+     ],
+     "level": "behavioural",
+     "status": "spec"
+    },
+    {
+     "id": "breaker",
+     "label": "Circuit breakers",
+     "parts": [
+      {
+       "type": "fuse",
+       "variant": "breaker"
+      }
+     ],
+     "hotkey": null,
+     "hotkey_suggested": null,
+     "models": [],
+     "templates": [],
+     "lcsc": [
+      "Circuit Protection > Circuit Breakers"
+     ],
+     "level": "behavioural",
+     "status": "spec"
+    },
+    {
+     "id": "thermal",
+     "label": "Thermal cut-offs and thermostats",
+     "parts": [
+      {
+       "type": "fuse",
+       "variant": "thermal"
+      },
+      {
+       "type": "fuse",
+       "variant": "thermostat"
+      }
+     ],
+     "hotkey": null,
+     "hotkey_suggested": null,
+     "models": [],
+     "templates": [],
+     "lcsc": [
+      "Circuit Protection > Thermal Cutoffs (Thermal Fuses)",
+      "Sensors, Transducers > Temperature Sensors > Thermostats - Mechanical"
+     ],
+     "level": "behavioural",
+     "status": "spec"
+    },
+    {
+     "id": "tvs",
+     "label": "TVS diodes and surge protection",
+     "parts": [
+      {
+       "type": "diode",
+       "variant": "tvs"
+      },
+      {
+       "type": "diode",
+       "variant": "tvs_bi"
+      }
+     ],
+     "hotkey": null,
+     "hotkey_suggested": null,
+     "models": [
+      "tvs"
+     ],
+     "templates": [
+      "tvs"
+     ],
+     "lcsc": [
+      "Circuit Protection > Transient Voltage Suppressors (TVS) > Mixed Technology",
+      "Circuit Protection > Transient Voltage Suppressors (TVS) > TVS Diodes"
+     ],
+     "level": "exact",
+     "status": "engine"
+    },
+    {
+     "id": "esd",
+     "label": "ESD protection arrays",
+     "parts": [
+      {
+       "type": "esd",
+       "variant": "1ch"
+      },
+      {
+       "type": "esd",
+       "variant": "2ch"
+      },
+      {
+       "type": "esd",
+       "variant": "4ch"
+      },
+      {
+       "type": "esd",
+       "variant": "2ch_vbus"
+      },
+      {
+       "type": "esd",
+       "variant": "4ch_vbus"
+      },
+      {
+       "type": "esd",
+       "variant": "usblc6"
+      }
+     ],
+     "hotkey": null,
+     "hotkey_suggested": null,
+     "models": [],
+     "templates": [],
+     "lcsc": [
+      "Circuit Protection > Surge Suppression ICs"
+     ],
+     "level": "exact",
+     "status": "spec"
+    },
+    {
+     "id": "mov",
+     "label": "Varistors (MOV)",
+     "parts": [
+      {
+       "type": "mov"
+      }
+     ],
+     "hotkey": null,
+     "hotkey_suggested": null,
+     "models": [],
+     "templates": [],
+     "lcsc": [
+      "Circuit Protection > Transient Voltage Suppressors (TVS) > Surge Protection Devices (SPDs)",
+      "Circuit Protection > Varistors, MOVs"
+     ],
+     "level": "behavioural",
+     "status": "spec"
+    },
+    {
+     "id": "gdt",
+     "label": "Gas discharge tubes",
+     "parts": [
+      {
+       "type": "gdt",
+       "variant": "2pin"
+      },
+      {
+       "type": "gdt",
+       "variant": "3pin"
+      }
+     ],
+     "hotkey": null,
+     "hotkey_suggested": null,
+     "models": [],
+     "templates": [],
+     "lcsc": [
+      "Circuit Protection > Gas Discharge Tube Arresters (GDT)"
+     ],
+     "level": "behavioural",
+     "status": "spec"
+    },
+    {
+     "id": "tss",
+     "label": "Thyristor surge suppressors",
+     "parts": [
+      {
+       "type": "diac",
+       "variant": "tss"
+      }
+     ],
+     "hotkey": null,
+     "hotkey_suggested": null,
+     "models": [],
+     "templates": [],
+     "lcsc": [
+      "Circuit Protection > Transient Voltage Suppressors (TVS) > Thyristors"
+     ],
+     "level": "behavioural",
+     "status": "spec"
+    },
+    {
+     "id": "icl",
+     "label": "Inrush current limiters",
+     "parts": [
+      {
+       "type": "ntc",
+       "variant": "icl"
+      }
+     ],
+     "hotkey": null,
+     "hotkey_suggested": null,
+     "models": [],
+     "templates": [],
+     "lcsc": [
+      "Circuit Protection > Inrush Current Limiters (ICL)"
+     ],
+     "level": "behavioural",
+     "status": "spec"
+    }
+   ]
+  },
+  {
+   "id": "opto",
+   "label": "Optoelectronics",
+   "summary": "LEDs, optocouplers, photodetectors, lamps",
+   "subcategories": [
+    {
+     "id": "led",
+     "label": "LEDs",
+     "parts": [
+      {
+       "type": "led"
+      },
+      {
+       "type": "led",
+       "variant": "laser"
+      }
+     ],
+     "hotkey": "Alt+D",
+     "hotkey_suggested": null,
+     "models": [
+      "led"
+     ],
+     "templates": [
+      "led"
+     ],
+     "lcsc": [
+      "Optoelectronics > Display Backlights",
+      "Optoelectronics > Fiber Optic Transmitters - Discrete",
+      "Optoelectronics > LED COBs, Engines, Modules, Strips",
+      "Optoelectronics > LED Color Lighting",
+      "Optoelectronics > LED Emitters - Infrared, UV, Visible",
+      "Optoelectronics > LED Indication - Discrete",
+      "Optoelectronics > LED White Lighting"
+     ],
+     "level": "exact",
+     "status": "engine"
+    },
+    {
+     "id": "led_rgb",
+     "label": "RGB LEDs",
+     "parts": [
+      {
+       "type": "led_rgb",
+       "variant": "cc"
+      },
+      {
+       "type": "led_rgb",
+       "variant": "ca"
+      }
+     ],
+     "hotkey": null,
+     "hotkey_suggested": null,
+     "models": [],
+     "templates": [],
+     "lcsc": [],
+     "level": "exact",
+     "status": "spec"
+    },
+    {
+     "id": "addressable",
+     "label": "Addressable LEDs",
+     "parts": [
+      {
+       "type": "ws2812",
+       "variant": "ws2812b"
+      },
+      {
+       "type": "ws2812",
+       "variant": "sk6812_rgbw"
+      }
+     ],
+     "hotkey": null,
+     "hotkey_suggested": null,
+     "models": [],
+     "templates": [],
+     "lcsc": [
+      "Optoelectronics > LED Addressable, Specialty"
+     ],
+     "level": "behavioural",
+     "status": "spec"
+    },
+    {
+     "id": "ledarray",
+     "label": "LED arrays and bar graphs",
+     "parts": [
+      {
+       "type": "led_bar",
+       "variant": "10"
+      },
+      {
+       "type": "led_bar",
+       "variant": "8"
+      },
+      {
+       "type": "led_bar",
+       "variant": "4"
+      }
+     ],
+     "hotkey": null,
+     "hotkey_suggested": null,
+     "models": [],
+     "templates": [],
+     "lcsc": [
+      "Optoelectronics > Circuit Board Indicators, Arrays, Light Bars, Bar Graphs"
+     ],
+     "level": "exact",
+     "status": "spec"
+    },
+    {
+     "id": "laser",
+     "label": "Laser diodes",
+     "parts": [
+      {
+       "type": "led",
+       "variant": "laser"
+      }
+     ],
+     "hotkey": null,
+     "hotkey_suggested": null,
+     "models": [],
+     "templates": [],
+     "lcsc": [
+      "Optoelectronics > Laser Diodes, Modules"
+     ],
+     "level": "exact",
+     "status": "spec"
+    },
+    {
+     "id": "lamp",
+     "label": "Lamps and indicators",
+     "parts": [
+      {
+       "type": "lamp",
+       "variant": "lamp"
+      },
+      {
+       "type": "lamp",
+       "variant": "neon"
+      }
+     ],
+     "hotkey": null,
+     "hotkey_suggested": null,
+     "models": [],
+     "templates": [],
+     "lcsc": [
+      "Optoelectronics > Incandescent, Neon Lamps",
+      "Optoelectronics > Panel Indicators, Pilot Lights",
+      "Optoelectronics > Xenon Lighting"
+     ],
+     "level": "behavioural",
+     "status": "spec"
+    },
+    {
+     "id": "optocoupler",
+     "label": "Optocouplers",
+     "parts": [
+      {
+       "type": "opto",
+       "variant": "transistor"
+      },
+      {
+       "type": "opto",
+       "variant": "transistor_b"
+      },
+      {
+       "type": "opto",
+       "variant": "darlington"
+      },
+      {
+       "type": "opto",
+       "variant": "triac"
+      },
+      {
+       "type": "opto",
+       "variant": "triac_zc"
+      },
+      {
+       "type": "opto",
+       "variant": "logic"
+      }
+     ],
+     "hotkey": "Shift+O",
+     "hotkey_suggested": true,
+     "models": [],
+     "templates": [],
+     "lcsc": [
+      "Isolators > Optocouplers, Optoisolators > Logic Output Optoisolators",
+      "Isolators > Optocouplers, Optoisolators > Transistor, Photovoltaic Output Optoisolators",
+      "Isolators > Optocouplers, Optoisolators > Triac, SCR Output Optoisolators"
+     ],
+     "level": "behavioural",
+     "status": "spec"
+    },
+    {
+     "id": "photodetector",
+     "label": "Photodiodes and phototransistors",
+     "parts": [
+      {
+       "type": "photodiode",
+       "variant": "pin"
+      },
+      {
+       "type": "photodiode",
+       "variant": "ir"
+      },
+      {
+       "type": "photodiode",
+       "variant": "uv"
+      },
+      {
+       "type": "phototr",
+       "variant": "2pin"
+      },
+      {
+       "type": "phototr",
+       "variant": "3pin"
+      }
+     ],
+     "hotkey": null,
+     "hotkey_suggested": null,
+     "models": [],
+     "templates": [],
+     "lcsc": [
+      "Sensors, Transducers > Optical Sensors > Photo Detectors - Logic Output",
+      "Sensors, Transducers > Optical Sensors > Photodiodes",
+      "Sensors, Transducers > Optical Sensors > Phototransistors"
+     ],
+     "level": "exact",
+     "status": "spec"
+    },
+    {
+     "id": "interrupter",
+     "label": "Photo-interrupters and reflective sensors",
+     "parts": [
+      {
+       "type": "opto",
+       "variant": "slot"
+      },
+      {
+       "type": "opto",
+       "variant": "reflective"
+      }
+     ],
+     "hotkey": null,
+     "hotkey_suggested": null,
+     "models": [],
+     "templates": [],
+     "lcsc": [
+      "Sensors, Transducers > Optical Sensors > Photointerrupters - Slot Type - Logic Output",
+      "Sensors, Transducers > Optical Sensors > Photointerrupters - Slot Type - Transistor Output",
+      "Sensors, Transducers > Optical Sensors > Reflective - Analog Output",
+      "Sensors, Transducers > Optical Sensors > Reflective - Logic Output"
+     ],
+     "level": "behavioural",
+     "status": "spec"
+    },
+    {
+     "id": "irrx",
+     "label": "IR receiver modules",
+     "parts": [
+      {
+       "type": "irrx"
+      }
+     ],
+     "hotkey": null,
+     "hotkey_suggested": null,
+     "models": [],
+     "templates": [],
+     "lcsc": [
+      "Sensors, Transducers > IrDA Transceiver Modules",
+      "Sensors, Transducers > Optical Sensors > Photo Detectors - Remote Receiver"
+     ],
+     "level": "behavioural",
+     "status": "spec"
+    },
+    {
+     "id": "fiber",
+     "label": "Fiber-optic transmitters and receivers",
+     "parts": [
+      {
+       "type": "chip",
+       "variant": "generic"
+      },
+      {
+       "type": "led",
+       "variant": "laser"
+      }
+     ],
+     "hotkey": null,
+     "hotkey_suggested": null,
+     "models": [],
+     "templates": [],
+     "lcsc": [
+      "Optoelectronics > Fiber Optic Receivers",
+      "Optoelectronics > Fiber Optic Transceiver Modules",
+      "Optoelectronics > Fiber Optic Transmitters - Drive Circuitry Integrated"
+     ],
+     "level": "exact",
+     "status": "spec",
+     "note": "placeholder; discrete emitters use led"
+    }
+   ]
+  },
+  {
+   "id": "sensors",
+   "label": "Sensors",
+   "summary": "temperature, light, magnetic, current, pressure, motion, gas",
+   "subcategories": [
+    {
+     "id": "temperature",
+     "label": "Temperature sensors",
+     "parts": [
+      {
+       "type": "ntc",
+       "variant": "sensor"
+      },
+      {
+       "type": "ptc",
+       "variant": "switching"
+      },
+      {
+       "type": "ptc",
+       "variant": "linear"
+      },
+      {
+       "type": "rtd",
+       "variant": "pt100"
+      },
+      {
+       "type": "rtd",
+       "variant": "pt1000"
+      },
+      {
+       "type": "tcouple",
+       "variant": "K"
+      },
+      {
+       "type": "asensor",
+       "variant": "temp"
+      },
+      {
+       "type": "chip",
+       "variant": "i2c_dev"
+      }
+     ],
+     "hotkey": "Shift+T",
+     "hotkey_suggested": true,
+     "models": [],
+     "templates": [],
+     "lcsc": [
+      "Sensors, Transducers > Temperature Sensors > Analog and Digital Output",
+      "Sensors, Transducers > Temperature Sensors > NTC Thermistors",
+      "Sensors, Transducers > Temperature Sensors > PTC Thermistors",
+      "Sensors, Transducers > Temperature Sensors > RTD (Resistance Temperature Detector)",
+      "Sensors, Transducers > Temperature Sensors > Thermocouples, Temperature Probes",
+      "Sensors, Transducers > Temperature Sensors > Thermostats - Solid State"
+     ],
+     "level": "behavioural",
+     "status": "spec"
+    },
+    {
+     "id": "light",
+     "label": "Light sensors",
+     "parts": [
+      {
+       "type": "ldr"
+      },
+      {
+       "type": "photodiode",
+       "variant": "pin"
+      },
+      {
+       "type": "asensor",
+       "variant": "light"
+      }
+     ],
+     "hotkey": null,
+     "hotkey_suggested": null,
+     "models": [],
+     "templates": [],
+     "lcsc": [
+      "Sensors, Transducers > Color Sensors",
+      "Sensors, Transducers > Optical Sensors > Ambient Light, IR, UV Sensors",
+      "Sensors, Transducers > Optical Sensors > Photo Detectors - CdS Cells",
+      "Sensors, Transducers > Photoresistors"
+     ],
+     "level": "exact",
+     "status": "spec"
+    },
+    {
+     "id": "magnetic",
+     "label": "Magnetic and Hall sensors",
+     "parts": [
+      {
+       "type": "hall",
+       "variant": "switch"
+      },
+      {
+       "type": "hall",
+       "variant": "latch"
+      },
+      {
+       "type": "hall",
+       "variant": "omni"
+      },
+      {
+       "type": "hall",
+       "variant": "linear"
+      }
+     ],
+     "hotkey": "Shift+Z",
+     "hotkey_suggested": true,
+     "models": [],
+     "templates": [],
+     "lcsc": [
+      "Sensors, Transducers > Magnetic Sensors > Compass, Magnetic Field (Modules)",
+      "Sensors, Transducers > Magnetic Sensors > Linear, Compass (ICs)",
+      "Sensors, Transducers > Magnetic Sensors > Position, Proximity, Speed (Modules)",
+      "Sensors, Transducers > Magnetic Sensors > Switches (Solid State)",
+      "Switches > Pushbutton Switches - Hall Effect"
+     ],
+     "level": "behavioural",
+     "status": "spec"
+    },
+    {
+     "id": "current",
+     "label": "Current sensors",
+     "parts": [
+      {
+       "type": "isense_hall"
+      },
+      {
+       "type": "csa",
+       "variant": "uni"
+      }
+     ],
+     "hotkey": null,
+     "hotkey_suggested": null,
+     "models": [],
+     "templates": [],
+     "lcsc": [
+      "Sensors, Transducers > Current Sensors"
+     ],
+     "level": "behavioural",
+     "status": "spec"
+    },
+    {
+     "id": "pressure",
+     "label": "Pressure, force and strain",
+     "parts": [
+      {
+       "type": "bridge_sensor",
+       "variant": "loadcell"
+      },
+      {
+       "type": "bridge_sensor",
+       "variant": "pressure"
+      },
+      {
+       "type": "asensor",
+       "variant": "pressure"
+      },
+      {
+       "type": "strain"
+      }
+     ],
+     "hotkey": null,
+     "hotkey_suggested": null,
+     "models": [],
+     "templates": [],
+     "lcsc": [
+      "Sensors, Transducers > Force Sensors, Load Cells",
+      "Sensors, Transducers > Pressure Sensors, Transducers",
+      "Sensors, Transducers > Strain Gauges"
+     ],
+     "level": "exact",
+     "status": "spec"
+    },
+    {
+     "id": "motion",
+     "label": "Motion, tilt and vibration",
+     "parts": [
+      {
+       "type": "asensor",
+       "variant": "accel"
+      },
+      {
+       "type": "chip",
+       "variant": "i2c_dev"
+      },
+      {
+       "type": "sw",
+       "variant": "spst"
+      }
+     ],
+     "hotkey": null,
+     "hotkey_suggested": null,
+     "models": [],
+     "templates": [],
+     "lcsc": [
+      "Sensors, Transducers > Motion Sensors > Accelerometers",
+      "Sensors, Transducers > Motion Sensors > Gyroscopes",
+      "Sensors, Transducers > Motion Sensors > IMUs",
+      "Sensors, Transducers > Motion Sensors > Inclinometers",
+      "Sensors, Transducers > Motion Sensors > Optical Motion Sensors",
+      "Sensors, Transducers > Motion Sensors > Tilt Switches",
+      "Sensors, Transducers > Motion Sensors > Vibration Sensors",
+      "Sensors, Transducers > Shock Sensors"
+     ],
+     "level": "behavioural",
+     "status": "spec"
+    },
+    {
+     "id": "humidity",
+     "label": "Humidity and moisture",
+     "parts": [
+      {
+       "type": "asensor",
+       "variant": "humidity"
+      },
+      {
+       "type": "chip",
+       "variant": "i2c_dev"
+      }
+     ],
+     "hotkey": null,
+     "hotkey_suggested": null,
+     "models": [],
+     "templates": [],
+     "lcsc": [
+      "Sensors, Transducers > Humidity, Moisture Sensors"
+     ],
+     "level": "behavioural",
+     "status": "spec"
+    },
+    {
+     "id": "gas",
+     "label": "Gas and particle sensors",
+     "parts": [
+      {
+       "type": "gas",
+       "variant": "mq2"
+      },
+      {
+       "type": "gas",
+       "variant": "mq135"
+      },
+      {
+       "type": "gas",
+       "variant": "mq7"
+      },
+      {
+       "type": "chip",
+       "variant": "generic"
+      }
+     ],
+     "hotkey": null,
+     "hotkey_suggested": null,
+     "models": [],
+     "templates": [],
+     "lcsc": [
+      "Sensors, Transducers > Gas Sensors",
+      "Sensors, Transducers > Particle, Dust Sensors"
+     ],
+     "level": "behavioural",
+     "status": "spec"
+    },
+    {
+     "id": "proximity",
+     "label": "Proximity, distance and level",
+     "parts": [
+      {
+       "type": "pir"
+      },
+      {
+       "type": "ultrasonic"
+      },
+      {
+       "type": "sw",
+       "variant": "reed"
+      }
+     ],
+     "hotkey": null,
+     "hotkey_suggested": null,
+     "models": [],
+     "templates": [],
+     "lcsc": [
+      "Sensors, Transducers > Float, Level Sensors",
+      "Sensors, Transducers > Optical Sensors > Distance Measuring",
+      "Sensors, Transducers > Proximity Sensors",
+      "Sensors, Transducers > Ultrasonic Receivers, Transmitters"
+     ],
+     "level": "behavioural",
+     "status": "spec"
+    },
+    {
+     "id": "touch",
+     "label": "Touch sensors",
+     "parts": [
+      {
+       "type": "touch"
+      }
+     ],
+     "hotkey": null,
+     "hotkey_suggested": null,
+     "models": [],
+     "templates": [],
+     "lcsc": [
+      "Integrated Circuits (ICs) > Interface > Sensor, Capacitive Touch",
+      "Sensors, Transducers > Touch Sensors"
+     ],
+     "level": "behavioural",
+     "status": "spec"
+    },
+    {
+     "id": "position",
+     "label": "Position and angle sensors",
+     "parts": [
+      {
+       "type": "pot"
+      },
+      {
+       "type": "encoder"
+      },
+      {
+       "type": "chip",
+       "variant": "i2c_dev"
+      }
+     ],
+     "hotkey": null,
+     "hotkey_suggested": null,
+     "models": [],
+     "templates": [],
+     "lcsc": [
+      "Sensors, Transducers > Position Sensors > Angle, Linear Position Measuring"
+     ],
+     "level": "exact",
+     "status": "engine"
+    },
+    {
+     "id": "generic",
+     "label": "Generic analog sensor",
+     "parts": [
+      {
+       "type": "asensor",
+       "variant": "generic"
+      }
+     ],
+     "hotkey": "Z",
+     "hotkey_suggested": true,
+     "models": [],
+     "templates": [],
+     "lcsc": [],
+     "level": "behavioural",
+     "status": "spec"
+    },
+    {
+     "id": "other",
+     "label": "Other sensors (modules, cameras, flow)",
+     "parts": [
+      {
+       "type": "chip",
+       "variant": "generic"
+      }
+     ],
+     "hotkey": null,
+     "hotkey_suggested": null,
+     "models": [],
+     "templates": [],
+     "lcsc": [
+      "Sensors, Transducers > Flow Sensors",
+      "Sensors, Transducers > LVDT Transducers",
+      "Sensors, Transducers > Multifunction",
+      "Sensors, Transducers > Optical Sensors > Camera Modules",
+      "Sensors, Transducers > Optical Sensors > Image Sensors, Camera",
+      "Sensors, Transducers > Optical Sensors > Photonics - Counters, Detectors, SPCM",
+      "Sensors, Transducers > Specialized Sensors"
+     ],
+     "level": "placeholder",
+     "status": "spec"
+    }
+   ]
+  },
+  {
+   "id": "logic",
+   "label": "Logic and digital",
+   "summary": "gates, flip-flops, counters, shift registers, translators",
+   "subcategories": [
+    {
+     "id": "gates",
+     "label": "Gates and inverters",
+     "parts": [
+      {
+       "type": "gate",
+       "variant": "nand2"
+      },
+      {
+       "type": "gate",
+       "variant": "and2"
+      },
+      {
+       "type": "gate",
+       "variant": "or2"
+      },
+      {
+       "type": "gate",
+       "variant": "nor2"
+      },
+      {
+       "type": "gate",
+       "variant": "xor2"
+      },
+      {
+       "type": "gate",
+       "variant": "xnor2"
+      },
+      {
+       "type": "gate",
+       "variant": "inv"
+      },
+      {
+       "type": "gate",
+       "variant": "buf"
+      },
+      {
+       "type": "gate",
+       "variant": "inv_st"
+      },
+      {
+       "type": "not"
+      },
+      {
+       "type": "and"
+      },
+      {
+       "type": "or"
+      },
+      {
+       "type": "nand"
+      },
+      {
+       "type": "nor"
+      },
+      {
+       "type": "xor"
+      }
+     ],
+     "hotkey": "Alt+G",
+     "hotkey_suggested": true,
+     "models": [
+      "logic"
+     ],
+     "templates": [
+      "logic"
+     ],
+     "lcsc": [
+      "Integrated Circuits (ICs) > Logic > Gates and Inverters",
+      "Integrated Circuits (ICs) > Logic > Gates and Inverters - Multi-Function, Configurable"
+     ],
+     "level": "behavioural",
+     "status": "engine"
+    },
+    {
+     "id": "buffers",
+     "label": "Buffers and bus transceivers",
+     "parts": [
+      {
+       "type": "gate",
+       "variant": "buf"
+      },
+      {
+       "type": "gate",
+       "variant": "tri_buf"
+      },
+      {
+       "type": "logic",
+       "variant": "125"
+      },
+      {
+       "type": "logic",
+       "variant": "244"
+      },
+      {
+       "type": "logic",
+       "variant": "245"
+      }
+     ],
+     "hotkey": null,
+     "hotkey_suggested": null,
+     "models": [],
+     "templates": [],
+     "lcsc": [
+      "Integrated Circuits (ICs) > Logic > Buffers, Drivers, Receivers, Transceivers",
+      "Integrated Circuits (ICs) > Logic > Universal Bus Functions"
+     ],
+     "level": "behavioural",
+     "status": "spec"
+    },
+    {
+     "id": "flipflops",
+     "label": "Flip-flops and latches",
+     "parts": [
+      {
+       "type": "dff"
+      },
+      {
+       "type": "logic",
+       "variant": "74"
+      },
+      {
+       "type": "logic",
+       "variant": "573"
+      },
+      {
+       "type": "logic",
+       "variant": "574"
+      }
+     ],
+     "hotkey": null,
+     "hotkey_suggested": null,
+     "models": [],
+     "templates": [],
+     "lcsc": [
+      "Integrated Circuits (ICs) > Logic > Flip Flops",
+      "Integrated Circuits (ICs) > Logic > Latches"
+     ],
+     "level": "behavioural",
+     "status": "engine"
+    },
+    {
+     "id": "counters",
+     "label": "Counters and dividers",
+     "parts": [
+      {
+       "type": "counter4"
+      },
+      {
+       "type": "logic",
+       "variant": "161"
+      },
+      {
+       "type": "logic",
+       "variant": "4017"
+      },
+      {
+       "type": "logic",
+       "variant": "4040"
+      },
+      {
+       "type": "logic",
+       "variant": "4060"
+      }
+     ],
+     "hotkey": null,
+     "hotkey_suggested": null,
+     "models": [],
+     "templates": [],
+     "lcsc": [
+      "Integrated Circuits (ICs) > Logic > Counters, Dividers"
+     ],
+     "level": "behavioural",
+     "status": "engine"
+    },
+    {
+     "id": "shift",
+     "label": "Shift registers",
+     "parts": [
+      {
+       "type": "logic",
+       "variant": "595"
+      },
+      {
+       "type": "logic",
+       "variant": "164"
+      },
+      {
+       "type": "logic",
+       "variant": "165"
+      }
+     ],
+     "hotkey": null,
+     "hotkey_suggested": null,
+     "models": [],
+     "templates": [],
+     "lcsc": [
+      "Integrated Circuits (ICs) > Logic > Shift Registers"
+     ],
+     "level": "behavioural",
+     "status": "spec"
+    },
+    {
+     "id": "mux",
+     "label": "Decoders and multiplexers",
+     "parts": [
+      {
+       "type": "logic",
+       "variant": "138"
+      },
+      {
+       "type": "logic",
+       "variant": "151"
+      },
+      {
+       "type": "logic",
+       "variant": "157"
+      },
+      {
+       "type": "logic",
+       "variant": "4511"
+      }
+     ],
+     "hotkey": null,
+     "hotkey_suggested": null,
+     "models": [],
+     "templates": [],
+     "lcsc": [
+      "Integrated Circuits (ICs) > Logic > Signal Switches, Multiplexers, Decoders"
+     ],
+     "level": "behavioural",
+     "status": "spec"
+    },
+    {
+     "id": "monostable",
+     "label": "Monostables (multivibrators)",
+     "parts": [
+      {
+       "type": "logic",
+       "variant": "123"
+      }
+     ],
+     "hotkey": null,
+     "hotkey_suggested": null,
+     "models": [],
+     "templates": [],
+     "lcsc": [
+      "Integrated Circuits (ICs) > Logic > Multivibrators"
+     ],
+     "level": "behavioural",
+     "status": "spec"
+    },
+    {
+     "id": "single",
+     "label": "Single-gate logic (1G)",
+     "parts": [
+      {
+       "type": "logic",
+       "variant": "1g00"
+      },
+      {
+       "type": "logic",
+       "variant": "1g04"
+      },
+      {
+       "type": "logic",
+       "variant": "1g08"
+      },
+      {
+       "type": "logic",
+       "variant": "1g14"
+      },
+      {
+       "type": "logic",
+       "variant": "1g32"
+      },
+      {
+       "type": "logic",
+       "variant": "1g86"
+      },
+      {
+       "type": "logic",
+       "variant": "1g125"
+      }
+     ],
+     "hotkey": null,
+     "hotkey_suggested": null,
+     "models": [],
+     "templates": [],
+     "lcsc": [],
+     "level": "behavioural",
+     "status": "spec"
+    },
+    {
+     "id": "translators",
+     "label": "Level translators",
+     "parts": [
+      {
+       "type": "lvlshift",
+       "variant": "txs2"
+      },
+      {
+       "type": "lvlshift",
+       "variant": "txs8"
+      },
+      {
+       "type": "lvlshift",
+       "variant": "1t45"
+      },
+      {
+       "type": "lvlshift",
+       "variant": "2t45"
+      }
+     ],
+     "hotkey": null,
+     "hotkey_suggested": null,
+     "models": [],
+     "templates": [],
+     "lcsc": [
+      "Integrated Circuits (ICs) > Logic > Translators, Level Shifters"
+     ],
+     "level": "behavioural",
+     "status": "spec"
+    },
+    {
+     "id": "packages",
+     "label": "Classic 74xx / 4000 packages",
+     "parts": [
+      {
+       "type": "logic",
+       "variant": "00"
+      },
+      {
+       "type": "logic",
+       "variant": "02"
+      },
+      {
+       "type": "logic",
+       "variant": "04"
+      },
+      {
+       "type": "logic",
+       "variant": "08"
+      },
+      {
+       "type": "logic",
+       "variant": "14"
+      },
+      {
+       "type": "logic",
+       "variant": "32"
+      },
+      {
+       "type": "logic",
+       "variant": "86"
+      }
+     ],
+     "hotkey": "Alt+L",
+     "hotkey_suggested": true,
+     "models": [],
+     "templates": [],
+     "lcsc": [],
+     "level": "behavioural",
+     "status": "spec"
+    },
+    {
+     "id": "other",
+     "label": "Other logic (FIFO, parity, comparators)",
+     "parts": [
+      {
+       "type": "chip",
+       "variant": "generic"
+      }
+     ],
+     "hotkey": null,
+     "hotkey_suggested": null,
+     "models": [],
+     "templates": [],
+     "lcsc": [
+      "Integrated Circuits (ICs) > Logic > Comparators",
+      "Integrated Circuits (ICs) > Logic > FIFOs Memory",
+      "Integrated Circuits (ICs) > Logic > Logic Comparators",
+      "Integrated Circuits (ICs) > Logic > Parity Generators and Checkers",
+      "Integrated Circuits (ICs) > Logic > Specialty Logic"
+     ],
+     "level": "placeholder",
+     "status": "spec"
+    }
+   ]
+  },
+  {
+   "id": "interface",
+   "label": "Interface",
+   "summary": "analog switches and muxes, transceivers, isolators, bridges",
+   "subcategories": [
+    {
+     "id": "amux",
+     "label": "Analog switches and multiplexers",
+     "parts": [
+      {
+       "type": "amux",
+       "variant": "1x8"
+      },
+      {
+       "type": "amux",
+       "variant": "1x4"
+      },
+      {
+       "type": "amux",
+       "variant": "1x16"
+      },
+      {
+       "type": "amux",
+       "variant": "2x4"
+      },
+      {
+       "type": "amux",
+       "variant": "3x2"
+      },
+      {
+       "type": "amux",
+       "variant": "spst_quad"
+      },
+      {
+       "type": "amux",
+       "variant": "spst"
+      },
+      {
+       "type": "amux",
+       "variant": "spdt"
+      },
+      {
+       "type": "amux",
+       "variant": "dual_spdt"
+      }
+     ],
+     "hotkey": "Shift+A",
+     "hotkey_suggested": true,
+     "models": [],
+     "templates": [],
+     "lcsc": [
+      "Integrated Circuits (ICs) > Interface > Analog Switches - Special Purpose",
+      "Integrated Circuits (ICs) > Interface > Analog Switches, Multiplexers, Demultiplexers"
+     ],
+     "level": "behavioural",
+     "status": "spec"
+    },
+    {
+     "id": "transceiver",
+     "label": "Line transceivers (RS-485, CAN, RS-232)",
+     "parts": [
+      {
+       "type": "rs485"
+      },
+      {
+       "type": "can",
+       "variant": "5v"
+      },
+      {
+       "type": "can",
+       "variant": "3v3"
+      },
+      {
+       "type": "rs232",
+       "variant": "max232"
+      },
+      {
+       "type": "rs232",
+       "variant": "max3232"
+      }
+     ],
+     "hotkey": null,
+     "hotkey_suggested": null,
+     "models": [],
+     "templates": [],
+     "lcsc": [
+      "Integrated Circuits (ICs) > Interface > Drivers, Receivers, Transceivers",
+      "Integrated Circuits (ICs) > Interface > Signal Buffers, Repeaters, Splitters"
+     ],
+     "level": "behavioural",
+     "status": "spec"
+    },
+    {
+     "id": "isolator",
+     "label": "Digital isolators",
+     "parts": [
+      {
+       "type": "isolator",
+       "variant": "2ch"
+      },
+      {
+       "type": "isolator",
+       "variant": "4ch"
+      },
+      {
+       "type": "isolator",
+       "variant": "i2c"
+      }
+     ],
+     "hotkey": null,
+     "hotkey_suggested": null,
+     "models": [],
+     "templates": [],
+     "lcsc": [
+      "Isolators > Digital Isolators",
+      "Isolators > Special Purpose Isolators"
+     ],
+     "level": "behavioural",
+     "status": "spec"
+    },
+    {
+     "id": "controllers",
+     "label": "Interface controllers and bridges",
+     "parts": [
+      {
+       "type": "chip",
+       "variant": "usb_uart"
+      },
+      {
+       "type": "chip",
+       "variant": "i2c_dev"
+      },
+      {
+       "type": "chip",
+       "variant": "spi_dev"
+      },
+      {
+       "type": "chip",
+       "variant": "generic"
+      }
+     ],
+     "hotkey": "Shift+X",
+     "hotkey_suggested": true,
+     "models": [],
+     "templates": [],
+     "lcsc": [
+      "Integrated Circuits (ICs) > Data Acquisition > Touch Screen Controllers",
+      "Integrated Circuits (ICs) > Interface > Controllers",
+      "Integrated Circuits (ICs) > Interface > Encoders, Decoders, Converters",
+      "Integrated Circuits (ICs) > Interface > I/O Expanders",
+      "Integrated Circuits (ICs) > Interface > Interface Controllers",
+      "Integrated Circuits (ICs) > Interface > Modems - ICs and Modules",
+      "Integrated Circuits (ICs) > Interface > Modules",
+      "Integrated Circuits (ICs) > Interface > Sensor and Detector Interfaces",
+      "Integrated Circuits (ICs) > Interface > Serializers, Deserializers",
+      "Integrated Circuits (ICs) > Interface > Specialized",
+      "Integrated Circuits (ICs) > Interface > Telecom",
+      "Integrated Circuits (ICs) > Interface > UARTs",
+      "Integrated Circuits (ICs) > Specialized ICs"
+     ],
+     "level": "placeholder",
+     "status": "spec"
+    }
+   ]
+  },
+  {
+   "id": "timing",
+   "label": "Timing",
+   "summary": "crystals, resonators, oscillators, timers, RTCs, clock ICs",
+   "subcategories": [
+    {
+     "id": "crystal",
+     "label": "Crystals",
+     "parts": [
+      {
+       "type": "xtal",
+       "variant": "2pin"
+      },
+      {
+       "type": "xtal",
+       "variant": "4pin"
+      }
+     ],
+     "hotkey": "Y",
+     "hotkey_suggested": true,
+     "models": [],
+     "templates": [
+      "crystal"
+     ],
+     "lcsc": [
+      "Passives > Crystals, Oscillators, Resonators > Crystals"
+     ],
+     "level": "exact",
+     "status": "spec"
+    },
+    {
+     "id": "resonator",
+     "label": "Ceramic resonators",
+     "parts": [
+      {
+       "type": "resonator",
+       "variant": "3pin"
+      },
+      {
+       "type": "resonator",
+       "variant": "2pin"
+      }
+     ],
+     "hotkey": null,
+     "hotkey_suggested": null,
+     "models": [],
+     "templates": [],
+     "lcsc": [
+      "Passives > Crystals, Oscillators, Resonators > Resonators"
+     ],
+     "level": "exact",
+     "status": "spec"
+    },
+    {
+     "id": "oscillator",
+     "label": "Oscillator modules (XO, TCXO, VCXO, MEMS)",
+     "parts": [
+      {
+       "type": "xo",
+       "variant": "xo"
+      },
+      {
+       "type": "xo",
+       "variant": "tcxo"
+      },
+      {
+       "type": "xo",
+       "variant": "vcxo"
+      },
+      {
+       "type": "xo",
+       "variant": "mems"
+      }
+     ],
+     "hotkey": "Shift+Y",
+     "hotkey_suggested": true,
+     "models": [],
+     "templates": [],
+     "lcsc": [
+      "Passives > Crystals, Oscillators, Resonators > Oscillators",
+      "Passives > Crystals, Oscillators, Resonators > Pin Configurable/Selectable Oscillators",
+      "Passives > Crystals, Oscillators, Resonators > Programmable Oscillators",
+      "Passives > Crystals, Oscillators, Resonators > VCOs (Voltage Controlled Oscillators)"
+     ],
+     "level": "behavioural",
+     "status": "spec"
+    },
+    {
+     "id": "timer",
+     "label": "Timers (555 / 556)",
+     "parts": [
+      {
+       "type": "timer555"
+      },
+      {
+       "type": "timer556"
+      }
+     ],
+     "hotkey": null,
+     "hotkey_suggested": null,
+     "models": [
+      "timer"
+     ],
+     "templates": [
+      "timer555"
+     ],
+     "lcsc": [
+      "Integrated Circuits (ICs) > Clock/Timing > Programmable Timers and Oscillators"
+     ],
+     "level": "behavioural",
+     "status": "engine"
+    },
+    {
+     "id": "rtc",
+     "label": "Real-time clocks",
+     "parts": [
+      {
+       "type": "chip",
+       "variant": "rtc"
+      }
+     ],
+     "hotkey": null,
+     "hotkey_suggested": null,
+     "models": [],
+     "templates": [],
+     "lcsc": [
+      "Integrated Circuits (ICs) > Clock/Timing > Real Time Clocks"
+     ],
+     "level": "placeholder",
+     "status": "spec"
+    },
+    {
+     "id": "clockgen",
+     "label": "Clock generators, buffers, PLLs, DDS",
+     "parts": [
+      {
+       "type": "vco"
+      },
+      {
+       "type": "pfd"
+      },
+      {
+       "type": "divider"
+      },
+      {
+       "type": "chip",
+       "variant": "generic"
+      }
+     ],
+     "hotkey": null,
+     "hotkey_suggested": null,
+     "models": [],
+     "templates": [],
+     "lcsc": [
+      "Integrated Circuits (ICs) > Clock/Timing > Application Specific Clock/Timing",
+      "Integrated Circuits (ICs) > Clock/Timing > Clock Buffers, Drivers",
+      "Integrated Circuits (ICs) > Clock/Timing > Clock Generators, PLLs, Frequency Synthesizers",
+      "Integrated Circuits (ICs) > Interface > Direct Digital Synthesis (DDS)"
+     ],
+     "level": "behavioural",
+     "status": "spec"
+    }
+   ]
+  },
+  {
+   "id": "mixed",
+   "label": "Mixed-signal",
+   "summary": "ADC, DAC, digital pots, PLL and control blocks",
+   "subcategories": [
+    {
+     "id": "adc",
+     "label": "ADCs and analog front ends",
+     "parts": [
+      {
+       "type": "adc"
+      },
+      {
+       "type": "chip",
+       "variant": "i2c_dev"
+      }
+     ],
+     "hotkey": null,
+     "hotkey_suggested": null,
+     "models": [],
+     "templates": [],
+     "lcsc": [
+      "Integrated Circuits (ICs) > Data Acquisition > ADCs/DACs - Special Purpose",
+      "Integrated Circuits (ICs) > Data Acquisition > Analog Front End (AFE)",
+      "Integrated Circuits (ICs) > Data Acquisition > Analog to Digital Converters (ADC)"
+     ],
+     "level": "behavioural",
+     "status": "spec"
+    },
+    {
+     "id": "dac",
+     "label": "DACs",
+     "parts": [
+      {
+       "type": "dac"
+      }
+     ],
+     "hotkey": null,
+     "hotkey_suggested": null,
+     "models": [],
+     "templates": [],
+     "lcsc": [
+      "Integrated Circuits (ICs) > Data Acquisition > Digital to Analog Converters (DAC)"
+     ],
+     "level": "behavioural",
+     "status": "spec"
+    },
+    {
+     "id": "digipot",
+     "label": "Digital potentiometers",
+     "parts": [
+      {
+       "type": "digipot",
+       "variant": "updown"
+      },
+      {
+       "type": "digipot",
+       "variant": "spi"
+      },
+      {
+       "type": "digipot",
+       "variant": "i2c"
+      }
+     ],
+     "hotkey": null,
+     "hotkey_suggested": null,
+     "models": [],
+     "templates": [],
+     "lcsc": [
+      "Integrated Circuits (ICs) > Data Acquisition > Digital Potentiometers"
+     ],
+     "level": "behavioural",
+     "status": "spec"
+    },
+    {
+     "id": "pll",
+     "label": "PLL building blocks",
+     "parts": [
+      {
+       "type": "vco"
+      },
+      {
+       "type": "pfd"
+      },
+      {
+       "type": "divider"
+      }
+     ],
+     "hotkey": null,
+     "hotkey_suggested": null,
+     "models": [],
+     "templates": [],
+     "lcsc": [
+      "Integrated Circuits (ICs) > Power Management (PMIC) > V/F and F/V Converters"
+     ],
+     "level": "behavioural",
+     "status": "spec"
+    },
+    {
+     "id": "blocks",
+     "label": "Control blocks",
+     "parts": [
+      {
+       "type": "pid"
+      },
+      {
+       "type": "filter"
+      },
+      {
+       "type": "fsm"
+      },
+      {
+       "type": "lut"
+      },
+      {
+       "type": "deadtime"
+      },
+      {
+       "type": "sh"
+      },
+      {
+       "type": "pwmgen"
+      }
+     ],
+     "hotkey": null,
+     "hotkey_suggested": null,
+     "models": [],
+     "templates": [],
+     "lcsc": [],
+     "level": "behavioural",
+     "status": "engine"
+    }
+   ]
+  },
+  {
+   "id": "mcu",
+   "label": "Microcontrollers and programmable",
+   "summary": "code-driven controller, MCUs, FPGAs, memories",
+   "subcategories": [
+    {
+     "id": "controller",
+     "label": "Controller (code)",
+     "parts": [
+      {
+       "type": "ctrl"
+      }
+     ],
+     "hotkey": null,
+     "hotkey_suggested": null,
+     "models": [],
+     "templates": [],
+     "lcsc": [],
+     "level": "behavioural",
+     "status": "engine"
+    },
+    {
+     "id": "mcu",
+     "label": "Microcontrollers and processors",
+     "parts": [
+      {
+       "type": "mcu",
+       "variant": "generic"
+      },
+      {
+       "type": "mcu",
+       "variant": "atmega328p_tqfp32"
+      },
+      {
+       "type": "mcu",
+       "variant": "attiny85_dip8"
+      },
+      {
+       "type": "mcu",
+       "variant": "stm32f103c8_lqfp48"
+      }
+     ],
+     "hotkey": null,
+     "hotkey_suggested": null,
+     "models": [],
+     "templates": [],
+     "lcsc": [
+      "Integrated Circuits (ICs) > Embedded > Application Specific Microcontrollers",
+      "Integrated Circuits (ICs) > Embedded > DSP",
+      "Integrated Circuits (ICs) > Embedded > Microcontrollers",
+      "Integrated Circuits (ICs) > Embedded > Microcontrollers, Microprocessor, FPGA Modules",
+      "Integrated Circuits (ICs) > Embedded > Microprocessors",
+      "Integrated Circuits (ICs) > Embedded > System On Chip (SoC)"
+     ],
+     "level": "behavioural",
+     "status": "spec"
+    },
+    {
+     "id": "fpga",
+     "label": "FPGAs, CPLDs, PLDs",
+     "parts": [
+      {
+       "type": "chip",
+       "variant": "generic"
+      }
+     ],
+     "hotkey": null,
+     "hotkey_suggested": null,
+     "models": [],
+     "templates": [],
+     "lcsc": [
+      "Integrated Circuits (ICs) > Embedded > CPLDs",
+      "Integrated Circuits (ICs) > Embedded > FPGAs",
+      "Integrated Circuits (ICs) > Embedded > FPGAs with Microcontrollers",
+      "Integrated Circuits (ICs) > Embedded > PLDs"
+     ],
+     "level": "placeholder",
+     "status": "spec"
+    },
+    {
+     "id": "memory",
+     "label": "Memories (EEPROM, flash, RAM)",
+     "parts": [
+      {
+       "type": "chip",
+       "variant": "eeprom"
+      },
+      {
+       "type": "chip",
+       "variant": "spi_flash"
+      },
+      {
+       "type": "chip",
+       "variant": "generic"
+      }
+     ],
+     "hotkey": null,
+     "hotkey_suggested": null,
+     "models": [],
+     "templates": [],
+     "lcsc": [
+      "Integrated Circuits (ICs) > Memory > Configuration PROMs for FPGAs",
+      "Integrated Circuits (ICs) > Memory > Controllers",
+      "Integrated Circuits (ICs) > Memory > Memory",
+      "Integrated Circuits (ICs) > Memory > Memory Controllers"
+     ],
+     "level": "placeholder",
+     "status": "spec"
+    },
+    {
+     "id": "subckt",
+     "label": "Subcircuit / unknown IC",
+     "parts": [
+      {
+       "type": "subckt"
+      },
+      {
+       "type": "chip",
+       "variant": "generic"
+      }
+     ],
+     "hotkey": "X",
+     "hotkey_suggested": null,
+     "models": [],
+     "templates": [],
+     "lcsc": [],
+     "level": "placeholder",
+     "status": "spec"
+    }
+   ]
+  },
+  {
+   "id": "connectors",
+   "label": "Connectors and mechanical",
+   "summary": "headers, terminals, USB, jacks, test points, mounting holes",
+   "subcategories": [
+    {
+     "id": "header",
+     "label": "Headers, terminals and board connectors",
+     "parts": [
+      {
+       "type": "conn",
+       "variant": "1xN"
+      },
+      {
+       "type": "conn",
+       "variant": "2xN"
+      }
+     ],
+     "hotkey": "H",
+     "hotkey_suggested": true,
+     "models": [],
+     "templates": [],
+     "lcsc": [
+      "Connectors, Interconnects > Backplane Connectors",
+      "Connectors, Interconnects > Card Edge Connectors",
+      "Connectors, Interconnects > Circular Connectors",
+      "Connectors, Interconnects > Contacts (pogo pins, leadframe, multi purpose)",
+      "Connectors, Interconnects > D-Sub, D-Shaped Connectors",
+      "Connectors, Interconnects > FFC, FPC (Flat Flexible) Connectors",
+      "Connectors, Interconnects > Fiber Optic Connectors",
+      "Connectors, Interconnects > Heavy Duty Connectors",
+      "Connectors, Interconnects > LGH Connectors",
+      "Connectors, Interconnects > Pluggable Connectors",
+      "Connectors, Interconnects > Rectangular Connectors (headers, receptacles, board-to-board, wire-to-board)",
+      "Connectors, Interconnects > Sockets for ICs, Transistors",
+      "Connectors, Interconnects > Solid State Lighting Connectors",
+      "Connectors, Interconnects > Terminal Blocks",
+      "Connectors, Interconnects > Terminal Junction Systems",
+      "Connectors, Interconnects > Terminal Strips and Turret Boards",
+      "Connectors, Interconnects > Terminals",
+      "Relays > Relay Sockets"
+     ],
+     "level": "pass-through",
+     "status": "spec"
+    },
+    {
+     "id": "usb",
+     "label": "USB and video connectors",
+     "parts": [
+      {
+       "type": "conn",
+       "variant": "usb_c"
+      },
+      {
+       "type": "conn",
+       "variant": "usb_micro"
+      },
+      {
+       "type": "conn",
+       "variant": "usb_a"
+      }
+     ],
+     "hotkey": null,
+     "hotkey_suggested": null,
+     "models": [],
+     "templates": [],
+     "lcsc": [
+      "Connectors, Interconnects > USB, DVI, HDMI Connectors"
+     ],
+     "level": "pass-through",
+     "status": "spec"
+    },
+    {
+     "id": "power_jack",
+     "label": "DC power jacks",
+     "parts": [
+      {
+       "type": "conn",
+       "variant": "barrel"
+      }
+     ],
+     "hotkey": null,
+     "hotkey_suggested": null,
+     "models": [],
+     "templates": [],
+     "lcsc": [
+      "Connectors, Interconnects > Barrel Connectors > Power Connectors"
+     ],
+     "level": "pass-through",
+     "status": "spec"
+    },
+    {
+     "id": "power",
+     "label": "Power and mains connectors",
+     "parts": [
+      {
+       "type": "conn",
+       "variant": "1xN"
+      }
+     ],
+     "hotkey": null,
+     "hotkey_suggested": null,
+     "models": [],
+     "templates": [],
+     "lcsc": [
+      "Connectors, Interconnects > AC Power Connectors",
+      "Connectors, Interconnects > Blade Type Power Connectors",
+      "Connectors, Interconnects > Photovoltaic (Solar Panel) Connectors"
+     ],
+     "level": "pass-through",
+     "status": "spec"
+    },
+    {
+     "id": "audio",
+     "label": "Audio jacks",
+     "parts": [
+      {
+       "type": "conn",
+       "variant": "trs"
+      },
+      {
+       "type": "conn",
+       "variant": "trs_sw"
+      }
+     ],
+     "hotkey": null,
+     "hotkey_suggested": null,
+     "models": [],
+     "templates": [],
+     "lcsc": [
+      "Connectors, Interconnects > Barrel Connectors > Audio Connectors"
+     ],
+     "level": "pass-through",
+     "status": "spec"
+    },
+    {
+     "id": "rf",
+     "label": "RF connectors",
+     "parts": [
+      {
+       "type": "conn",
+       "variant": "sma"
+      }
+     ],
+     "hotkey": null,
+     "hotkey_suggested": null,
+     "models": [],
+     "templates": [],
+     "lcsc": [
+      "Connectors, Interconnects > Between Series Adapters",
+      "Connectors, Interconnects > Coaxial Connectors (RF)"
+     ],
+     "level": "pass-through",
+     "status": "spec"
+    },
+    {
+     "id": "modular",
+     "label": "Modular / Ethernet jacks",
+     "parts": [
+      {
+       "type": "conn",
+       "variant": "rj45"
+      }
+     ],
+     "hotkey": null,
+     "hotkey_suggested": null,
+     "models": [],
+     "templates": [],
+     "lcsc": [
+      "Connectors, Interconnects > Keystone Connectors",
+      "Connectors, Interconnects > Modular Connectors",
+      "Connectors, Interconnects > Modular/Ethernet Connectors (incl. jacks with magnetics)"
+     ],
+     "level": "pass-through",
+     "status": "spec"
+    },
+    {
+     "id": "card",
+     "label": "Card and memory sockets",
+     "parts": [
+      {
+       "type": "conn",
+       "variant": "microsd"
+      },
+      {
+       "type": "conn",
+       "variant": "1xN"
+      }
+     ],
+     "hotkey": null,
+     "hotkey_suggested": null,
+     "models": [],
+     "templates": [],
+     "lcsc": [
+      "Connectors, Interconnects > Memory Connectors"
+     ],
+     "level": "pass-through",
+     "status": "spec"
+    },
+    {
+     "id": "battery_holder",
+     "label": "Battery holders",
+     "parts": [
+      {
+       "type": "conn",
+       "variant": "bat_holder"
+      }
+     ],
+     "hotkey": null,
+     "hotkey_suggested": null,
+     "models": [],
+     "templates": [],
+     "lcsc": [
+      "Battery > Battery Holders, Clips, Contacts"
+     ],
+     "level": "pass-through",
+     "status": "spec"
+    },
+    {
+     "id": "test_jack",
+     "label": "Banana and test jacks",
+     "parts": [
+      {
+       "type": "conn",
+       "variant": "banana"
+      }
+     ],
+     "hotkey": null,
+     "hotkey_suggested": null,
+     "models": [],
+     "templates": [],
+     "lcsc": [
+      "Connectors, Interconnects > Banana and Tip Connectors"
+     ],
+     "level": "pass-through",
+     "status": "spec"
+    },
+    {
+     "id": "jumper",
+     "label": "Jumpers, solder jumpers, net ties",
+     "parts": [
+      {
+       "type": "jumper",
+       "variant": "open"
+      },
+      {
+       "type": "jumper",
+       "variant": "closed"
+      },
+      {
+       "type": "jumper",
+       "variant": "3way"
+      },
+      {
+       "type": "jumper",
+       "variant": "link0"
+      },
+      {
+       "type": "net_tie",
+       "variant": "2"
+      },
+      {
+       "type": "net_tie",
+       "variant": "3"
+      }
+     ],
+     "hotkey": null,
+     "hotkey_suggested": null,
+     "models": [],
+     "templates": [],
+     "lcsc": [
+      "Connectors, Interconnects > Shunts, Jumpers",
+      "(schematic-only items, no LCSC category) > Net ties"
+     ],
+     "level": "exact",
+     "status": "spec"
+    },
+    {
+     "id": "testpoint",
+     "label": "Test points",
+     "parts": [
+      {
+       "type": "tp",
+       "variant": "pad"
+      },
+      {
+       "type": "tp",
+       "variant": "loop"
+      }
+     ],
+     "hotkey": "Shift+H",
+     "hotkey_suggested": true,
+     "models": [],
+     "templates": [],
+     "lcsc": [
+      "Measuring & Inspecting > Inspecting > Test Points"
+     ],
+     "level": "pass-through",
+     "status": "spec"
+    },
+    {
+     "id": "mounting",
+     "label": "Mounting holes, fiducials, shields",
+     "parts": [
+      {
+       "type": "mhole",
+       "variant": "pad"
+      },
+      {
+       "type": "mhole",
+       "variant": "np"
+      },
+      {
+       "type": "fiducial",
+       "variant": "global"
+      },
+      {
+       "type": "fiducial",
+       "variant": "local"
+      }
+     ],
+     "hotkey": null,
+     "hotkey_suggested": null,
+     "models": [],
+     "templates": [],
+     "lcsc": [
+      "RF and Wireless > RF Shields",
+      "(schematic-only items, no LCSC category) > Mounting holes",
+      "(schematic-only items, no LCSC category) > Fiducials"
+     ],
+     "level": "pass-through",
+     "status": "spec"
+    }
+   ]
+  },
+  {
+   "id": "rf",
+   "label": "RF",
+   "summary": "antennas, RF filters, baluns, amplifiers, RF switches",
+   "subcategories": [
+    {
+     "id": "antenna",
+     "label": "Antennas",
+     "parts": [
+      {
+       "type": "antenna",
+       "variant": "mono"
+      },
+      {
+       "type": "antenna",
+       "variant": "dipole"
+      },
+      {
+       "type": "antenna",
+       "variant": "chip"
+      },
+      {
+       "type": "antenna",
+       "variant": "pcb"
+      }
+     ],
+     "hotkey": null,
+     "hotkey_suggested": null,
+     "models": [],
+     "templates": [],
+     "lcsc": [
+      "RF and Wireless > RF Antennas",
+      "RF and Wireless > RFID Antennas"
+     ],
+     "level": "exact",
+     "status": "spec"
+    },
+    {
+     "id": "filter",
+     "label": "RF, SAW and ceramic filters",
+     "parts": [
+      {
+       "type": "saw"
+      }
+     ],
+     "hotkey": null,
+     "hotkey_suggested": null,
+     "models": [],
+     "templates": [],
+     "lcsc": [
+      "Passives > Filters > Ceramic Filters",
+      "Passives > Filters > Monolithic Crystals",
+      "Passives > Filters > RF Filters",
+      "Passives > Filters > SAW Filters"
+     ],
+     "level": "exact",
+     "status": "spec"
+    },
+    {
+     "id": "balun",
+     "label": "Baluns and RF transformers",
+     "parts": [
+      {
+       "type": "balun",
+       "variant": "1:1"
+      },
+      {
+       "type": "balun",
+       "variant": "1:2"
+      },
+      {
+       "type": "balun",
+       "variant": "1:4"
+      }
+     ],
+     "hotkey": null,
+     "hotkey_suggested": null,
+     "models": [],
+     "templates": [],
+     "lcsc": [
+      "RF and Wireless > Balun"
+     ],
+     "level": "exact",
+     "status": "spec"
+    },
+    {
+     "id": "amp",
+     "label": "RF amplifiers and front ends",
+     "parts": [
+      {
+       "type": "rfamp"
+      }
+     ],
+     "hotkey": null,
+     "hotkey_suggested": null,
+     "models": [],
+     "templates": [],
+     "lcsc": [
+      "RF and Wireless > RF Amplifiers",
+      "RF and Wireless > RF Front End (LNA + PA)"
+     ],
+     "level": "behavioural",
+     "status": "spec"
+    },
+    {
+     "id": "attenuator",
+     "label": "Attenuators",
+     "parts": [
+      {
+       "type": "attenuator"
+      }
+     ],
+     "hotkey": null,
+     "hotkey_suggested": null,
+     "models": [],
+     "templates": [],
+     "lcsc": [
+      "RF and Wireless > Attenuators"
+     ],
+     "level": "exact",
+     "status": "spec"
+    },
+    {
+     "id": "switch",
+     "label": "RF switches",
+     "parts": [
+      {
+       "type": "amux",
+       "variant": "spdt"
+      }
+     ],
+     "hotkey": null,
+     "hotkey_suggested": null,
+     "models": [],
+     "templates": [],
+     "lcsc": [
+      "RF and Wireless > RF Multiplexers",
+      "RF and Wireless > RF Switches"
+     ],
+     "level": "behavioural",
+     "status": "spec"
+    },
+    {
+     "id": "passive",
+     "label": "Couplers, splitters, circulators",
+     "parts": [
+      {
+       "type": "chip",
+       "variant": "generic"
+      },
+      {
+       "type": "xfmr_multi",
+       "variant": "ct"
+      }
+     ],
+     "hotkey": null,
+     "hotkey_suggested": null,
+     "models": [],
+     "templates": [],
+     "lcsc": [
+      "RF and Wireless > RF Circulators and Isolators",
+      "RF and Wireless > RF Directional Coupler",
+      "RF and Wireless > RF Power Dividers/Splitters"
+     ],
+     "level": "exact",
+     "status": "spec"
+    },
+    {
+     "id": "ics",
+     "label": "RF transceivers, modules, RFID",
+     "parts": [
+      {
+       "type": "chip",
+       "variant": "generic"
+      },
+      {
+       "type": "mcu",
+       "variant": "generic"
+      }
+     ],
+     "hotkey": null,
+     "hotkey_suggested": null,
+     "models": [],
+     "templates": [],
+     "lcsc": [
+      "RF and Wireless > RF Detectors",
+      "RF and Wireless > RF Misc ICs and Modules",
+      "RF and Wireless > RF Mixers",
+      "RF and Wireless > RF Modulators",
+      "RF and Wireless > RF Power Controller ICs",
+      "RF and Wireless > RF Receivers",
+      "RF and Wireless > RF Transceiver ICs",
+      "RF and Wireless > RF Transceiver Modules and Modems",
+      "RF and Wireless > RF Transmitters",
+      "RF and Wireless > RFID Reader Modules",
+      "RF and Wireless > RFID, RF Access, Monitoring ICs"
+     ],
+     "level": "behavioural",
+     "status": "spec"
+    }
+   ]
+  },
+  {
+   "id": "audio",
+   "label": "Audio",
+   "summary": "buzzers, speakers, microphones, audio amplifiers",
+   "subcategories": [
+    {
+     "id": "buzzer",
+     "label": "Buzzers and piezo elements",
+     "parts": [
+      {
+       "type": "buzzer",
+       "variant": "magnetic"
+      },
+      {
+       "type": "buzzer",
+       "variant": "piezo"
+      },
+      {
+       "type": "buzzer",
+       "variant": "active"
+      },
+      {
+       "type": "buzzer",
+       "variant": "active_piezo"
+      }
+     ],
+     "hotkey": "Shift+E",
+     "hotkey_suggested": true,
+     "models": [],
+     "templates": [],
+     "lcsc": [
+      "Audio Products > Alarms, Buzzers, and Sirens",
+      "Audio Products > Buzzer Elements, Piezo Benders"
+     ],
+     "level": "behavioural",
+     "status": "spec"
+    },
+    {
+     "id": "speaker",
+     "label": "Speakers",
+     "parts": [
+      {
+       "type": "speaker"
+      }
+     ],
+     "hotkey": null,
+     "hotkey_suggested": null,
+     "models": [],
+     "templates": [],
+     "lcsc": [
+      "Audio Products > Speakers"
+     ],
+     "level": "exact",
+     "status": "spec"
+    },
+    {
+     "id": "mic",
+     "label": "Microphones",
+     "parts": [
+      {
+       "type": "mic",
+       "variant": "electret"
+      },
+      {
+       "type": "mic",
+       "variant": "mems_analog"
+      },
+      {
+       "type": "mic",
+       "variant": "mems_pdm"
+      }
+     ],
+     "hotkey": null,
+     "hotkey_suggested": null,
+     "models": [],
+     "templates": [],
+     "lcsc": [
+      "Audio Products > Microphones"
+     ],
+     "level": "behavioural",
+     "status": "spec"
+    },
+    {
+     "id": "amp",
+     "label": "Audio amplifiers",
+     "parts": [
+      {
+       "type": "audioamp",
+       "variant": "btl"
+      },
+      {
+       "type": "audioamp",
+       "variant": "se"
+      },
+      {
+       "type": "audioamp",
+       "variant": "lm386"
+      }
+     ],
+     "hotkey": null,
+     "hotkey_suggested": null,
+     "models": [],
+     "templates": [],
+     "lcsc": [
+      "Integrated Circuits (ICs) > Audio Special Purpose"
+     ],
+     "level": "behavioural",
+     "status": "spec"
+    },
+    {
+     "id": "codec",
+     "label": "Codecs and voice ICs",
+     "parts": [
+      {
+       "type": "chip",
+       "variant": "generic"
+      }
+     ],
+     "hotkey": null,
+     "hotkey_suggested": null,
+     "models": [],
+     "templates": [],
+     "lcsc": [
+      "Integrated Circuits (ICs) > Interface > CODECS",
+      "Integrated Circuits (ICs) > Interface > Voice Record and Playback"
+     ],
+     "level": "placeholder",
+     "status": "spec"
+    }
+   ]
+  },
+  {
+   "id": "motors",
+   "label": "Motors and actuators",
+   "summary": "DC, stepper, servo, BLDC motors, solenoids, motor drivers",
+   "subcategories": [
+    {
+     "id": "dc",
+     "label": "DC motors, fans, vibration motors",
+     "parts": [
+      {
+       "type": "dcmotor",
+       "variant": "brushed"
+      },
+      {
+       "type": "dcmotor",
+       "variant": "fan"
+      },
+      {
+       "type": "dcmotor",
+       "variant": "vibration"
+      },
+      {
+       "type": "dcmotor",
+       "variant": "gear"
+      }
+     ],
+     "hotkey": "Alt+M",
+     "hotkey_suggested": true,
+     "models": [],
+     "templates": [],
+     "lcsc": [
+      "Motors, Actuators, Solenoids and Drivers > Motors - AC, DC"
+     ],
+     "level": "behavioural",
+     "status": "spec"
+    },
+    {
+     "id": "stepper",
+     "label": "Stepper motors",
+     "parts": [
+      {
+       "type": "stepper",
+       "variant": "bipolar"
+      },
+      {
+       "type": "stepper",
+       "variant": "unipolar6"
+      },
+      {
+       "type": "stepper",
+       "variant": "unipolar5"
+      }
+     ],
+     "hotkey": null,
+     "hotkey_suggested": null,
+     "models": [],
+     "templates": [],
+     "lcsc": [],
+     "level": "behavioural",
+     "status": "spec"
+    },
+    {
+     "id": "servo",
+     "label": "RC servos",
+     "parts": [
+      {
+       "type": "servo",
+       "variant": "analog"
+      },
+      {
+       "type": "servo",
+       "variant": "digital"
+      },
+      {
+       "type": "servo",
+       "variant": "continuous"
+      }
+     ],
+     "hotkey": null,
+     "hotkey_suggested": null,
+     "models": [],
+     "templates": [],
+     "lcsc": [],
+     "level": "behavioural",
+     "status": "spec"
+    },
+    {
+     "id": "bldc",
+     "label": "BLDC motors",
+     "parts": [
+      {
+       "type": "bldc",
+       "variant": "sensorless"
+      },
+      {
+       "type": "bldc",
+       "variant": "hall"
+      }
+     ],
+     "hotkey": null,
+     "hotkey_suggested": null,
+     "models": [],
+     "templates": [],
+     "lcsc": [],
+     "level": "behavioural",
+     "status": "spec"
+    },
+    {
+     "id": "solenoid",
+     "label": "Solenoids and valves",
+     "parts": [
+      {
+       "type": "solenoid",
+       "variant": "pull"
+      },
+      {
+       "type": "solenoid",
+       "variant": "push"
+      },
+      {
+       "type": "solenoid",
+       "variant": "valve"
+      },
+      {
+       "type": "solenoid",
+       "variant": "lock"
+      }
+     ],
+     "hotkey": null,
+     "hotkey_suggested": null,
+     "models": [],
+     "templates": [],
+     "lcsc": [],
+     "level": "behavioural",
+     "status": "spec"
+    },
+    {
+     "id": "drivers",
+     "label": "Motor drivers",
+     "parts": [
+      {
+       "type": "hbridge",
+       "variant": "pwm_dir"
+      },
+      {
+       "type": "hbridge",
+       "variant": "in1_in2"
+      },
+      {
+       "type": "hbridge2",
+       "variant": "in_in"
+      },
+      {
+       "type": "hbridge2",
+       "variant": "pwm_dir"
+      },
+      {
+       "type": "stepdrv",
+       "variant": "a4988"
+      },
+      {
+       "type": "stepdrv",
+       "variant": "drv8825"
+      }
+     ],
+     "hotkey": null,
+     "hotkey_suggested": null,
+     "models": [],
+     "templates": [],
+     "lcsc": [
+      "Integrated Circuits (ICs) > Power Management (PMIC) > Full, Half-Bridge (H Bridge) Drivers",
+      "Integrated Circuits (ICs) > Power Management (PMIC) > Motor Drivers, Controllers",
+      "Motors, Actuators, Solenoids and Drivers > Motor Driver Boards, Modules"
+     ],
+     "level": "behavioural",
+     "status": "spec"
+    },
+    {
+     "id": "thermal",
+     "label": "Peltier modules",
+     "parts": [
+      {
+       "type": "peltier"
+      }
+     ],
+     "hotkey": null,
+     "hotkey_suggested": null,
+     "models": [],
+     "templates": [],
+     "lcsc": [],
+     "level": "behavioural",
+     "status": "spec"
+    }
+   ]
+  },
+  {
+   "id": "displays",
+   "label": "Displays",
+   "summary": "7-segment, LED matrix, character and graphic displays",
+   "subcategories": [
+    {
+     "id": "seg7",
+     "label": "7-segment displays",
+     "parts": [
+      {
+       "type": "seg7",
+       "variant": "cc"
+      },
+      {
+       "type": "seg7",
+       "variant": "ca"
+      },
+      {
+       "type": "seg7x4",
+       "variant": "cc"
+      },
+      {
+       "type": "seg7x4",
+       "variant": "ca"
+      }
+     ],
+     "hotkey": null,
+     "hotkey_suggested": null,
+     "models": [],
+     "templates": [],
+     "lcsc": [
+      "Optoelectronics > LED Character and Numeric"
+     ],
+     "level": "exact",
+     "status": "spec"
+    },
+    {
+     "id": "matrix",
+     "label": "LED dot matrix",
+     "parts": [
+      {
+       "type": "ledmatrix",
+       "variant": "row_anode"
+      },
+      {
+       "type": "ledmatrix",
+       "variant": "row_cathode"
+      }
+     ],
+     "hotkey": null,
+     "hotkey_suggested": null,
+     "models": [],
+     "templates": [],
+     "lcsc": [
+      "Optoelectronics > LED Dot Matrix and Cluster"
+     ],
+     "level": "exact",
+     "status": "spec"
+    },
+    {
+     "id": "lcd",
+     "label": "Character LCD / OLED",
+     "parts": [
+      {
+       "type": "display",
+       "variant": "hd44780"
+      }
+     ],
+     "hotkey": null,
+     "hotkey_suggested": null,
+     "models": [],
+     "templates": [],
+     "lcsc": [
+      "Optoelectronics > LCD, OLED Character and Numeric"
+     ],
+     "level": "behavioural",
+     "status": "spec"
+    },
+    {
+     "id": "graphic",
+     "label": "Graphic displays (OLED, TFT, e-paper)",
+     "parts": [
+      {
+       "type": "display",
+       "variant": "oled_i2c"
+      },
+      {
+       "type": "display",
+       "variant": "oled_spi"
+      },
+      {
+       "type": "display",
+       "variant": "tft_spi"
+      },
+      {
+       "type": "display",
+       "variant": "epaper"
+      }
+     ],
+     "hotkey": null,
+     "hotkey_suggested": null,
+     "models": [],
+     "templates": [],
+     "lcsc": [
+      "Optoelectronics > LCD, OLED, Graphic",
+      "Optoelectronics > Vacuum Fluorescent (VFD)"
+     ],
+     "level": "behavioural",
+     "status": "spec"
+    },
+    {
+     "id": "drivers",
+     "label": "Display drivers",
+     "parts": [
+      {
+       "type": "logic",
+       "variant": "4511"
+      },
+      {
+       "type": "chip",
+       "variant": "generic"
+      }
+     ],
+     "hotkey": null,
+     "hotkey_suggested": null,
+     "models": [],
+     "templates": [],
+     "lcsc": [
+      "Integrated Circuits (ICs) > Power Management (PMIC) > Display Drivers"
+     ],
+     "level": "behavioural",
+     "status": "spec"
+    }
+   ]
+  },
+  {
+   "id": "measure",
+   "label": "Measurement",
+   "summary": "probes and net labels (no physics)",
+   "subcategories": [
+    {
+     "id": "probe",
+     "label": "Probes",
+     "parts": [
+      {
+       "type": "probe",
+       "variant": "v"
+      },
+      {
+       "type": "probe",
+       "variant": "i"
+      },
+      {
+       "type": "probe",
+       "variant": "vd"
+      }
+     ],
+     "hotkey": "P",
+     "hotkey_suggested": null,
+     "models": [],
+     "templates": [],
+     "lcsc": [
+      "(schematic-only items, no LCSC category) > Probes"
+     ],
+     "level": "pass-through",
+     "status": "spec"
+    },
+    {
+     "id": "label",
+     "label": "Net labels",
+     "parts": [
+      {
+       "type": "label"
+      }
+     ],
+     "hotkey": "N",
+     "hotkey_suggested": null,
+     "models": [],
+     "templates": [],
+     "lcsc": [
+      "(schematic-only items, no LCSC category) > Net labels and power flags"
+     ],
+     "level": "pass-through",
+     "status": "spec"
+    }
+   ]
+  }
+ ],
+ "lcsc": {
+  "Audio Products > Alarms, Buzzers, and Sirens": {
+   "category": "audio.buzzer"
+  },
+  "Audio Products > Buzzer Elements, Piezo Benders": {
+   "category": "audio.buzzer"
+  },
+  "Audio Products > Microphones": {
+   "category": "audio.mic"
+  },
+  "Audio Products > Speakers": {
+   "category": "audio.speaker"
+  },
+  "Battery > Batteries Non-Rechargeable (Primary)": {
+   "category": "sources.battery"
+  },
+  "Battery > Batteries Rechargeable (Secondary)": {
+   "category": "sources.battery"
+  },
+  "Battery > Battery Holders, Clips, Contacts": {
+   "category": "connectors.battery_holder"
+  },
+  "Circuit Protection > Circuit Breakers": {
+   "category": "protection.breaker"
+  },
+  "Circuit Protection > Electrical, Specialty Fuses": {
+   "category": "protection.fuse"
+  },
+  "Circuit Protection > Fuseholders": {
+   "category": "protection.fuse",
+   "note": "holder alone is pass-through; place the fuse in it"
+  },
+  "Circuit Protection > Fuses": {
+   "category": "protection.fuse"
+  },
+  "Circuit Protection > Gas Discharge Tube Arresters (GDT)": {
+   "category": "protection.gdt"
+  },
+  "Circuit Protection > Inrush Current Limiters (ICL)": {
+   "category": "protection.icl"
+  },
+  "Circuit Protection > PTC Resettable Fuses": {
+   "category": "protection.pptc"
+  },
+  "Circuit Protection > Surge Suppression ICs": {
+   "category": "protection.esd"
+  },
+  "Circuit Protection > Thermal Cutoffs (Thermal Fuses)": {
+   "category": "protection.thermal"
+  },
+  "Circuit Protection > Transient Voltage Suppressors (TVS) > Mixed Technology": {
+   "category": "protection.tvs",
+   "note": "combine tvs / mov / gdt parts"
+  },
+  "Circuit Protection > Transient Voltage Suppressors (TVS) > Surge Protection Devices (SPDs)": {
+   "category": "protection.mov",
+   "note": "MOV / GDT based"
+  },
+  "Circuit Protection > Transient Voltage Suppressors (TVS) > Thyristors": {
+   "category": "protection.tss"
+  },
+  "Circuit Protection > Transient Voltage Suppressors (TVS) > TVS Diodes": {
+   "category": "protection.tvs"
+  },
+  "Circuit Protection > Varistors, MOVs": {
+   "category": "protection.mov"
+  },
+  "Connectors, Interconnects > AC Power Connectors": {
+   "category": "connectors.power"
+  },
+  "Connectors, Interconnects > Backplane Connectors": {
+   "category": "connectors.header"
+  },
+  "Connectors, Interconnects > Banana and Tip Connectors": {
+   "category": "connectors.test_jack"
+  },
+  "Connectors, Interconnects > Barrel Connectors > Audio Connectors": {
+   "category": "connectors.audio"
+  },
+  "Connectors, Interconnects > Barrel Connectors > Power Connectors": {
+   "category": "connectors.power_jack"
+  },
+  "Connectors, Interconnects > Between Series Adapters": {
+   "category": "connectors.rf"
+  },
+  "Connectors, Interconnects > Blade Type Power Connectors": {
+   "category": "connectors.power"
+  },
+  "Connectors, Interconnects > Card Edge Connectors": {
+   "category": "connectors.header"
+  },
+  "Connectors, Interconnects > Circular Connectors": {
+   "category": "connectors.header"
+  },
+  "Connectors, Interconnects > Coaxial Connectors (RF)": {
+   "category": "connectors.rf"
+  },
+  "Connectors, Interconnects > Contacts (pogo pins, leadframe, multi purpose)": {
+   "category": "connectors.header"
+  },
+  "Connectors, Interconnects > D-Sub, D-Shaped Connectors": {
+   "category": "connectors.header"
+  },
+  "Connectors, Interconnects > FFC, FPC (Flat Flexible) Connectors": {
+   "category": "connectors.header"
+  },
+  "Connectors, Interconnects > Fiber Optic Connectors": {
+   "category": "connectors.header"
+  },
+  "Connectors, Interconnects > Heavy Duty Connectors": {
+   "category": "connectors.header"
+  },
+  "Connectors, Interconnects > Keystone Connectors": {
+   "category": "connectors.modular"
+  },
+  "Connectors, Interconnects > LGH Connectors": {
+   "category": "connectors.header"
+  },
+  "Connectors, Interconnects > Memory Connectors": {
+   "category": "connectors.card"
+  },
+  "Connectors, Interconnects > Modular Connectors": {
+   "category": "connectors.modular"
+  },
+  "Connectors, Interconnects > Modular/Ethernet Connectors (incl. jacks with magnetics)": {
+   "category": "connectors.modular",
+   "note": "magjack magnetics: add xfmr_multi:ct if needed"
+  },
+  "Connectors, Interconnects > Photovoltaic (Solar Panel) Connectors": {
+   "category": "connectors.power"
+  },
+  "Connectors, Interconnects > Pluggable Connectors": {
+   "category": "connectors.header"
+  },
+  "Connectors, Interconnects > Rectangular Connectors (headers, receptacles, board-to-board, wire-to-board)": {
+   "category": "connectors.header"
+  },
+  "Connectors, Interconnects > Shunts, Jumpers": {
+   "category": "connectors.jumper"
+  },
+  "Connectors, Interconnects > Sockets for ICs, Transistors": {
+   "category": "connectors.header",
+   "note": "socket = pins joined 1:1 with the IC (mate)"
+  },
+  "Connectors, Interconnects > Solid State Lighting Connectors": {
+   "category": "connectors.header"
+  },
+  "Connectors, Interconnects > Terminal Blocks": {
+   "category": "connectors.header"
+  },
+  "Connectors, Interconnects > Terminal Junction Systems": {
+   "category": "connectors.header"
+  },
+  "Connectors, Interconnects > Terminal Strips and Turret Boards": {
+   "category": "connectors.header"
+  },
+  "Connectors, Interconnects > Terminals": {
+   "category": "connectors.header"
+  },
+  "Connectors, Interconnects > USB, DVI, HDMI Connectors": {
+   "category": "connectors.usb"
+  },
+  "Discrete Semiconductors > Current Regulation - Diodes, Transistors": {
+   "category": "diodes.crd"
+  },
+  "Discrete Semiconductors > Diodes > Bridge Rectifiers": {
+   "category": "diodes.bridge"
+  },
+  "Discrete Semiconductors > Diodes > Rectifiers": {
+   "category": "diodes.rectifier"
+  },
+  "Discrete Semiconductors > Diodes > RF Diodes": {
+   "category": "diodes.signal",
+   "note": "PIN / RF Schottky via diode params"
+  },
+  "Discrete Semiconductors > Diodes > Variable Capacitance (Varicaps, Varactors)": {
+   "category": "diodes.varactor"
+  },
+  "Discrete Semiconductors > Diodes > Zener": {
+   "category": "diodes.zener"
+  },
+  "Discrete Semiconductors > JFETs": {
+   "category": "transistors.jfet"
+  },
+  "Discrete Semiconductors > Power Driver Modules": {
+   "category": "transistors.igbt",
+   "note": "IGBT / MOSFET half-bridge modules: two igbt / nmos parts"
+  },
+  "Discrete Semiconductors > Thyristors > DIACs, SIDACs": {
+   "category": "diodes.thyristor"
+  },
+  "Discrete Semiconductors > Thyristors > SCRs": {
+   "category": "diodes.thyristor"
+  },
+  "Discrete Semiconductors > Thyristors > SCRs - Modules": {
+   "category": "diodes.thyristor"
+  },
+  "Discrete Semiconductors > Thyristors > TRIACs": {
+   "category": "diodes.thyristor"
+  },
+  "Discrete Semiconductors > Transistors > Bipolar (BJT)": {
+   "category": "transistors.bjt"
+  },
+  "Discrete Semiconductors > Transistors > FETs, MOSFETs": {
+   "category": "transistors.mosfet"
+  },
+  "Discrete Semiconductors > Transistors > IGBTs": {
+   "category": "transistors.igbt"
+  },
+  "Discrete Semiconductors > Transistors > Programmable Unijunction": {
+   "category": "diodes.thyristor",
+   "note": "PUT approximated by scr"
+  },
+  "Discrete Semiconductors > Transistors > Special Purpose": {
+   "category": "transistors.darr"
+  },
+  "Filters > Feed Through, Pass Through Capacitors": {
+   "category": "passives.feedthrough"
+  },
+  "Integrated Circuits (ICs) > Audio Special Purpose": {
+   "category": "audio.amp"
+  },
+  "Integrated Circuits (ICs) > Clock/Timing > Application Specific Clock/Timing": {
+   "category": "timing.clockgen"
+  },
+  "Integrated Circuits (ICs) > Clock/Timing > Clock Buffers, Drivers": {
+   "category": "timing.clockgen"
+  },
+  "Integrated Circuits (ICs) > Clock/Timing > Clock Generators, PLLs, Frequency Synthesizers": {
+   "category": "timing.clockgen"
+  },
+  "Integrated Circuits (ICs) > Clock/Timing > Programmable Timers and Oscillators": {
+   "category": "timing.timer"
+  },
+  "Integrated Circuits (ICs) > Clock/Timing > Real Time Clocks": {
+   "category": "timing.rtc"
+  },
+  "Integrated Circuits (ICs) > Data Acquisition > ADCs/DACs - Special Purpose": {
+   "category": "mixed.adc"
+  },
+  "Integrated Circuits (ICs) > Data Acquisition > Analog Front End (AFE)": {
+   "category": "mixed.adc"
+  },
+  "Integrated Circuits (ICs) > Data Acquisition > Analog to Digital Converters (ADC)": {
+   "category": "mixed.adc"
+  },
+  "Integrated Circuits (ICs) > Data Acquisition > Digital Potentiometers": {
+   "category": "mixed.digipot"
+  },
+  "Integrated Circuits (ICs) > Data Acquisition > Digital to Analog Converters (DAC)": {
+   "category": "mixed.dac"
+  },
+  "Integrated Circuits (ICs) > Data Acquisition > Touch Screen Controllers": {
+   "category": "interface.controllers"
+  },
+  "Integrated Circuits (ICs) > Embedded > Application Specific Microcontrollers": {
+   "category": "mcu.mcu"
+  },
+  "Integrated Circuits (ICs) > Embedded > CPLDs": {
+   "category": "mcu.fpga"
+  },
+  "Integrated Circuits (ICs) > Embedded > DSP": {
+   "category": "mcu.mcu"
+  },
+  "Integrated Circuits (ICs) > Embedded > FPGAs": {
+   "category": "mcu.fpga"
+  },
+  "Integrated Circuits (ICs) > Embedded > FPGAs with Microcontrollers": {
+   "category": "mcu.fpga"
+  },
+  "Integrated Circuits (ICs) > Embedded > Microcontrollers": {
+   "category": "mcu.mcu"
+  },
+  "Integrated Circuits (ICs) > Embedded > Microcontrollers, Microprocessor, FPGA Modules": {
+   "category": "mcu.mcu"
+  },
+  "Integrated Circuits (ICs) > Embedded > Microprocessors": {
+   "category": "mcu.mcu"
+  },
+  "Integrated Circuits (ICs) > Embedded > PLDs": {
+   "category": "mcu.fpga"
+  },
+  "Integrated Circuits (ICs) > Embedded > System On Chip (SoC)": {
+   "category": "mcu.mcu"
+  },
+  "Integrated Circuits (ICs) > Interface > Analog Switches - Special Purpose": {
+   "category": "interface.amux"
+  },
+  "Integrated Circuits (ICs) > Interface > Analog Switches, Multiplexers, Demultiplexers": {
+   "category": "interface.amux"
+  },
+  "Integrated Circuits (ICs) > Interface > CODECS": {
+   "category": "audio.codec"
+  },
+  "Integrated Circuits (ICs) > Interface > Controllers": {
+   "category": "interface.controllers"
+  },
+  "Integrated Circuits (ICs) > Interface > Direct Digital Synthesis (DDS)": {
+   "category": "timing.clockgen"
+  },
+  "Integrated Circuits (ICs) > Interface > Drivers, Receivers, Transceivers": {
+   "category": "interface.transceiver"
+  },
+  "Integrated Circuits (ICs) > Interface > Encoders, Decoders, Converters": {
+   "category": "interface.controllers"
+  },
+  "Integrated Circuits (ICs) > Interface > Filters - Active": {
+   "category": "analog.filter"
+  },
+  "Integrated Circuits (ICs) > Interface > I/O Expanders": {
+   "category": "interface.controllers"
+  },
+  "Integrated Circuits (ICs) > Interface > Interface Controllers": {
+   "category": "interface.controllers"
+  },
+  "Integrated Circuits (ICs) > Interface > Modems - ICs and Modules": {
+   "category": "interface.controllers"
+  },
+  "Integrated Circuits (ICs) > Interface > Modules": {
+   "category": "interface.controllers"
+  },
+  "Integrated Circuits (ICs) > Interface > Sensor and Detector Interfaces": {
+   "category": "interface.controllers"
+  },
+  "Integrated Circuits (ICs) > Interface > Sensor, Capacitive Touch": {
+   "category": "sensors.touch"
+  },
+  "Integrated Circuits (ICs) > Interface > Serializers, Deserializers": {
+   "category": "interface.controllers"
+  },
+  "Integrated Circuits (ICs) > Interface > Signal Buffers, Repeaters, Splitters": {
+   "category": "interface.transceiver"
+  },
+  "Integrated Circuits (ICs) > Interface > Signal Terminators": {
+   "category": "passives.rnet"
+  },
+  "Integrated Circuits (ICs) > Interface > Specialized": {
+   "category": "interface.controllers"
+  },
+  "Integrated Circuits (ICs) > Interface > Telecom": {
+   "category": "interface.controllers"
+  },
+  "Integrated Circuits (ICs) > Interface > UARTs": {
+   "category": "interface.controllers"
+  },
+  "Integrated Circuits (ICs) > Interface > Voice Record and Playback": {
+   "category": "audio.codec"
+  },
+  "Integrated Circuits (ICs) > Linear > Amplifiers": {
+   "category": "analog.opamp",
+   "note": "incl. instrumentation (inamp), current sense (csa), audio (audioamp)"
+  },
+  "Integrated Circuits (ICs) > Linear > Analog Multipliers, Dividers": {
+   "category": "analog.mult"
+  },
+  "Integrated Circuits (ICs) > Linear > Comparators": {
+   "category": "analog.comparator"
+  },
+  "Integrated Circuits (ICs) > Linear > Linear Comparators": {
+   "category": "analog.comparator"
+  },
+  "Integrated Circuits (ICs) > Linear > Video Processing": {
+   "category": "analog.video"
+  },
+  "Integrated Circuits (ICs) > Logic > Buffers, Drivers, Receivers, Transceivers": {
+   "category": "logic.buffers"
+  },
+  "Integrated Circuits (ICs) > Logic > Comparators": {
+   "category": "logic.other"
+  },
+  "Integrated Circuits (ICs) > Logic > Counters, Dividers": {
+   "category": "logic.counters"
+  },
+  "Integrated Circuits (ICs) > Logic > FIFOs Memory": {
+   "category": "logic.other"
+  },
+  "Integrated Circuits (ICs) > Logic > Flip Flops": {
+   "category": "logic.flipflops"
+  },
+  "Integrated Circuits (ICs) > Logic > Gates and Inverters": {
+   "category": "logic.gates"
+  },
+  "Integrated Circuits (ICs) > Logic > Gates and Inverters - Multi-Function, Configurable": {
+   "category": "logic.gates"
+  },
+  "Integrated Circuits (ICs) > Logic > Latches": {
+   "category": "logic.flipflops"
+  },
+  "Integrated Circuits (ICs) > Logic > Logic Comparators": {
+   "category": "logic.other"
+  },
+  "Integrated Circuits (ICs) > Logic > Multivibrators": {
+   "category": "logic.monostable"
+  },
+  "Integrated Circuits (ICs) > Logic > Parity Generators and Checkers": {
+   "category": "logic.other"
+  },
+  "Integrated Circuits (ICs) > Logic > Shift Registers": {
+   "category": "logic.shift"
+  },
+  "Integrated Circuits (ICs) > Logic > Signal Switches, Multiplexers, Decoders": {
+   "category": "logic.mux"
+  },
+  "Integrated Circuits (ICs) > Logic > Specialty Logic": {
+   "category": "logic.other"
+  },
+  "Integrated Circuits (ICs) > Logic > Translators, Level Shifters": {
+   "category": "logic.translators"
+  },
+  "Integrated Circuits (ICs) > Logic > Universal Bus Functions": {
+   "category": "logic.buffers"
+  },
+  "Integrated Circuits (ICs) > Memory > Batteries": {
+   "category": "sources.battery"
+  },
+  "Integrated Circuits (ICs) > Memory > Configuration PROMs for FPGAs": {
+   "category": "mcu.memory"
+  },
+  "Integrated Circuits (ICs) > Memory > Controllers": {
+   "category": "mcu.memory"
+  },
+  "Integrated Circuits (ICs) > Memory > Memory": {
+   "category": "mcu.memory"
+  },
+  "Integrated Circuits (ICs) > Memory > Memory Controllers": {
+   "category": "mcu.memory"
+  },
+  "Integrated Circuits (ICs) > Power Management (PMIC) > AC DC Converters, Offline Switchers": {
+   "category": "power.acdc"
+  },
+  "Integrated Circuits (ICs) > Power Management (PMIC) > Battery Chargers": {
+   "category": "power.charger"
+  },
+  "Integrated Circuits (ICs) > Power Management (PMIC) > Battery Management": {
+   "category": "power.batmgmt"
+  },
+  "Integrated Circuits (ICs) > Power Management (PMIC) > Current Regulation/Management": {
+   "category": "power.led"
+  },
+  "Integrated Circuits (ICs) > Power Management (PMIC) > DC DC Switching Controllers": {
+   "category": "power.dcdc"
+  },
+  "Integrated Circuits (ICs) > Power Management (PMIC) > Display Drivers": {
+   "category": "displays.drivers"
+  },
+  "Integrated Circuits (ICs) > Power Management (PMIC) > Energy Metering": {
+   "category": "power.special"
+  },
+  "Integrated Circuits (ICs) > Power Management (PMIC) > Full, Half-Bridge (H Bridge) Drivers": {
+   "category": "motors.drivers"
+  },
+  "Integrated Circuits (ICs) > Power Management (PMIC) > Gate Drivers": {
+   "category": "power.gatedrv"
+  },
+  "Integrated Circuits (ICs) > Power Management (PMIC) > Hot Swap Controllers": {
+   "category": "power.loadsw"
+  },
+  "Integrated Circuits (ICs) > Power Management (PMIC) > Laser Drivers": {
+   "category": "power.led"
+  },
+  "Integrated Circuits (ICs) > Power Management (PMIC) > LED Drivers": {
+   "category": "power.led"
+  },
+  "Integrated Circuits (ICs) > Power Management (PMIC) > Lighting, Ballast Controllers": {
+   "category": "power.led"
+  },
+  "Integrated Circuits (ICs) > Power Management (PMIC) > Motor Drivers, Controllers": {
+   "category": "motors.drivers"
+  },
+  "Integrated Circuits (ICs) > Power Management (PMIC) > OR Controllers, Ideal Diodes": {
+   "category": "power.loadsw"
+  },
+  "Integrated Circuits (ICs) > Power Management (PMIC) > PFC (Power Factor Correction)": {
+   "category": "power.acdc"
+  },
+  "Integrated Circuits (ICs) > Power Management (PMIC) > Power Distribution Switches, Load Drivers": {
+   "category": "power.loadsw"
+  },
+  "Integrated Circuits (ICs) > Power Management (PMIC) > Power Management - Specialized": {
+   "category": "power.special"
+  },
+  "Integrated Circuits (ICs) > Power Management (PMIC) > Power Over Ethernet (PoE) Controllers": {
+   "category": "power.special"
+  },
+  "Integrated Circuits (ICs) > Power Management (PMIC) > Power Supply Controllers, Monitors": {
+   "category": "power.supervisor"
+  },
+  "Integrated Circuits (ICs) > Power Management (PMIC) > RMS to DC Converters": {
+   "category": "power.special"
+  },
+  "Integrated Circuits (ICs) > Power Management (PMIC) > Special Purpose Regulators": {
+   "category": "power.dcdc"
+  },
+  "Integrated Circuits (ICs) > Power Management (PMIC) > Supervisors": {
+   "category": "power.supervisor"
+  },
+  "Integrated Circuits (ICs) > Power Management (PMIC) > Thermal Management": {
+   "category": "power.special"
+  },
+  "Integrated Circuits (ICs) > Power Management (PMIC) > V/F and F/V Converters": {
+   "category": "mixed.pll",
+   "note": "V/F = vco"
+  },
+  "Integrated Circuits (ICs) > Power Management (PMIC) > Voltage Reference": {
+   "category": "analog.vref"
+  },
+  "Integrated Circuits (ICs) > Power Management (PMIC) > Voltage Regulators - DC DC Switching Regulators": {
+   "category": "power.dcdc"
+  },
+  "Integrated Circuits (ICs) > Power Management (PMIC) > Voltage Regulators - Linear + Switching": {
+   "category": "power.dcdc"
+  },
+  "Integrated Circuits (ICs) > Power Management (PMIC) > Voltage Regulators - Linear Regulator Controllers": {
+   "category": "power.ldo",
+   "note": "external pass transistor + opamp, or reg:ldo"
+  },
+  "Integrated Circuits (ICs) > Power Management (PMIC) > Voltage Regulators - Linear, Low Drop Out (LDO) Regulators": {
+   "category": "power.ldo"
+  },
+  "Integrated Circuits (ICs) > Specialized ICs": {
+   "category": "interface.controllers"
+  },
+  "Isolators > Digital Isolators": {
+   "category": "interface.isolator"
+  },
+  "Isolators > Isolators - Gate Drivers": {
+   "category": "power.gatedrv"
+  },
+  "Isolators > Optocouplers, Optoisolators > Logic Output Optoisolators": {
+   "category": "opto.optocoupler"
+  },
+  "Isolators > Optocouplers, Optoisolators > Transistor, Photovoltaic Output Optoisolators": {
+   "category": "opto.optocoupler",
+   "note": "photovoltaic (MOSFET driver) output: ssr:photomos"
+  },
+  "Isolators > Optocouplers, Optoisolators > Triac, SCR Output Optoisolators": {
+   "category": "opto.optocoupler"
+  },
+  "Isolators > Special Purpose Isolators": {
+   "category": "interface.isolator"
+  },
+  "Measuring & Inspecting > Inspecting > Test Points": {
+   "category": "connectors.testpoint"
+  },
+  "Motors, Actuators, Solenoids and Drivers > Motor Driver Boards, Modules": {
+   "category": "motors.drivers"
+  },
+  "Motors, Actuators, Solenoids and Drivers > Motors - AC, DC": {
+   "category": "motors.dc",
+   "note": "steppers / servos / BLDC: their own subcategories"
+  },
+  "Optoelectronics > Circuit Board Indicators, Arrays, Light Bars, Bar Graphs": {
+   "category": "opto.ledarray"
+  },
+  "Optoelectronics > Display Backlights": {
+   "category": "opto.led"
+  },
+  "Optoelectronics > Fiber Optic Receivers": {
+   "category": "opto.fiber"
+  },
+  "Optoelectronics > Fiber Optic Transceiver Modules": {
+   "category": "opto.fiber"
+  },
+  "Optoelectronics > Fiber Optic Transmitters - Discrete": {
+   "category": "opto.led"
+  },
+  "Optoelectronics > Fiber Optic Transmitters - Drive Circuitry Integrated": {
+   "category": "opto.fiber"
+  },
+  "Optoelectronics > Incandescent, Neon Lamps": {
+   "category": "opto.lamp"
+  },
+  "Optoelectronics > Laser Diodes, Modules": {
+   "category": "opto.laser"
+  },
+  "Optoelectronics > LCD, OLED Character and Numeric": {
+   "category": "displays.lcd"
+  },
+  "Optoelectronics > LCD, OLED, Graphic": {
+   "category": "displays.graphic"
+  },
+  "Optoelectronics > LED Addressable, Specialty": {
+   "category": "opto.addressable"
+  },
+  "Optoelectronics > LED Character and Numeric": {
+   "category": "displays.seg7"
+  },
+  "Optoelectronics > LED COBs, Engines, Modules, Strips": {
+   "category": "opto.led"
+  },
+  "Optoelectronics > LED Color Lighting": {
+   "category": "opto.led"
+  },
+  "Optoelectronics > LED Dot Matrix and Cluster": {
+   "category": "displays.matrix"
+  },
+  "Optoelectronics > LED Emitters - Infrared, UV, Visible": {
+   "category": "opto.led"
+  },
+  "Optoelectronics > LED Indication - Discrete": {
+   "category": "opto.led"
+  },
+  "Optoelectronics > LED White Lighting": {
+   "category": "opto.led"
+  },
+  "Optoelectronics > Panel Indicators, Pilot Lights": {
+   "category": "opto.lamp"
+  },
+  "Optoelectronics > Vacuum Fluorescent (VFD)": {
+   "category": "displays.graphic",
+   "note": "placeholder"
+  },
+  "Optoelectronics > Xenon Lighting": {
+   "category": "opto.lamp",
+   "note": "approximated by lamp:neon (strike / maintain)"
+  },
+  "Passives > Capacitors > Aluminum - Polymer Capacitors": {
+   "category": "passives.capacitor"
+  },
+  "Passives > Capacitors > Aluminum Electrolytic Capacitors": {
+   "category": "passives.capacitor"
+  },
+  "Passives > Capacitors > Capacitor Networks, Arrays": {
+   "category": "passives.capacitor"
+  },
+  "Passives > Capacitors > Ceramic Capacitors": {
+   "category": "passives.capacitor"
+  },
+  "Passives > Capacitors > Electric Double Layer Capacitors (EDLC), Supercapacitors": {
+   "category": "passives.supercap"
+  },
+  "Passives > Capacitors > Film Capacitors": {
+   "category": "passives.capacitor"
+  },
+  "Passives > Capacitors > Lithium-ion Capacitors": {
+   "category": "passives.supercap"
+  },
+  "Passives > Capacitors > Mica and PTFE Capacitors": {
+   "category": "passives.capacitor"
+  },
+  "Passives > Capacitors > Motor Start, Motor Run Capacitors (AC)": {
+   "category": "passives.capacitor"
+  },
+  "Passives > Capacitors > Niobium Oxide Capacitors": {
+   "category": "passives.capacitor"
+  },
+  "Passives > Capacitors > Silicon Capacitors": {
+   "category": "passives.capacitor"
+  },
+  "Passives > Capacitors > Tantalum - Polymer Capacitors": {
+   "category": "passives.capacitor"
+  },
+  "Passives > Capacitors > Tantalum Capacitors": {
+   "category": "passives.capacitor"
+  },
+  "Passives > Capacitors > Thin Film Capacitors": {
+   "category": "passives.capacitor"
+  },
+  "Passives > Capacitors > Trimmers, Variable Capacitors": {
+   "category": "passives.trimcap"
+  },
+  "Passives > Crystals, Oscillators, Resonators > Crystals": {
+   "category": "timing.crystal"
+  },
+  "Passives > Crystals, Oscillators, Resonators > Oscillators": {
+   "category": "timing.oscillator"
+  },
+  "Passives > Crystals, Oscillators, Resonators > Pin Configurable/Selectable Oscillators": {
+   "category": "timing.oscillator"
+  },
+  "Passives > Crystals, Oscillators, Resonators > Programmable Oscillators": {
+   "category": "timing.oscillator"
+  },
+  "Passives > Crystals, Oscillators, Resonators > Resonators": {
+   "category": "timing.resonator"
+  },
+  "Passives > Crystals, Oscillators, Resonators > VCOs (Voltage Controlled Oscillators)": {
+   "category": "timing.oscillator",
+   "note": "xo:vcxo, or the vco block"
+  },
+  "Passives > Filters > Ceramic Filters": {
+   "category": "rf.filter"
+  },
+  "Passives > Filters > Common Mode Chokes": {
+   "category": "passives.cmc"
+  },
+  "Passives > Filters > EMI/RFI Filters (LC, RC Networks)": {
+   "category": "passives.feedthrough"
+  },
+  "Passives > Filters > Ferrite Beads and Chips": {
+   "category": "passives.ferrite"
+  },
+  "Passives > Filters > Monolithic Crystals": {
+   "category": "rf.filter"
+  },
+  "Passives > Filters > Power Line Filter Modules": {
+   "category": "passives.feedthrough",
+   "note": "or cmc + X/Y caps"
+  },
+  "Passives > Filters > RF Filters": {
+   "category": "rf.filter"
+  },
+  "Passives > Filters > SAW Filters": {
+   "category": "rf.filter"
+  },
+  "Passives > Inductors, Coils, Chokes > Adjustable Inductors": {
+   "category": "passives.inductor"
+  },
+  "Passives > Inductors, Coils, Chokes > Arrays": {
+   "category": "passives.inductor"
+  },
+  "Passives > Inductors, Coils, Chokes > Signal Transformers": {
+   "category": "passives.transformer"
+  },
+  "Passives > Inductors, Coils, Chokes > Delay Lines": {
+   "category": "passives.inductor",
+   "note": "LC ladder of ind + cap"
+  },
+  "Passives > Inductors, Coils, Chokes > Fixed Inductors": {
+   "category": "passives.inductor"
+  },
+  "Passives > Inductors, Coils, Chokes > Wireless Charging Coils": {
+   "category": "passives.inductor",
+   "note": "pair two with xfmr (low k)"
+  },
+  "Passives > Potentiometers, Variable Resistors > Adjustable Power Resistor": {
+   "category": "passives.pot"
+  },
+  "Passives > Potentiometers, Variable Resistors > Rotary Potentiometers": {
+   "category": "passives.pot"
+  },
+  "Passives > Potentiometers, Variable Resistors > Rheostats": {
+   "category": "passives.pot"
+  },
+  "Passives > Potentiometers, Variable Resistors > Slide Potentiometers": {
+   "category": "passives.pot"
+  },
+  "Passives > Potentiometers, Variable Resistors > Thumbwheel Potentiometers": {
+   "category": "passives.pot"
+  },
+  "Passives > Potentiometers, Variable Resistors > Trimmer Potentiometers": {
+   "category": "passives.pot"
+  },
+  "Passives > Potentiometers, Variable Resistors > Value Display Potentiometers": {
+   "category": "passives.pot"
+  },
+  "Passives > Resistors > Chassis Mount Resistors": {
+   "category": "passives.resistor"
+  },
+  "Passives > Resistors > Chip Resistor - Surface Mount": {
+   "category": "passives.resistor"
+  },
+  "Passives > Resistors > Current Sense Resistors": {
+   "category": "passives.resistor"
+  },
+  "Passives > Resistors > Resistor Networks, Arrays": {
+   "category": "passives.rnet"
+  },
+  "Passives > Resistors > Specialized Resistors": {
+   "category": "passives.resistor"
+  },
+  "Passives > Resistors > Through Hole Resistors": {
+   "category": "passives.resistor"
+  },
+  "Power Supplies - Board Mount > AC DC Converters": {
+   "category": "power.modules"
+  },
+  "Power Supplies - Board Mount > DC DC Converters": {
+   "category": "power.modules"
+  },
+  "Power Supplies - Board Mount > LED Drivers": {
+   "category": "power.modules",
+   "note": "constant-current module: psu_module with ilim"
+  },
+  "Relays > Automotive Relays": {
+   "category": "electromech.relay"
+  },
+  "Relays > Contactors (Electromechanical)": {
+   "category": "electromech.relay"
+  },
+  "Relays > Contactors (Solid State)": {
+   "category": "electromech.ssr"
+  },
+  "Relays > High Frequency (RF) Relays": {
+   "category": "electromech.relay"
+  },
+  "Relays > I/O Relay Modules": {
+   "category": "electromech.relay"
+  },
+  "Relays > Industrial Relays": {
+   "category": "electromech.relay"
+  },
+  "Relays > Power Relays, Over 2 Amps": {
+   "category": "electromech.relay"
+  },
+  "Relays > Reed Relays": {
+   "category": "electromech.reed_relay"
+  },
+  "Relays > Relay Sockets": {
+   "category": "connectors.header",
+   "note": "pass-through"
+  },
+  "Relays > Safety Relays": {
+   "category": "electromech.relay",
+   "note": "force-guided contacts: relay:4pdt"
+  },
+  "Relays > Signal Relays, Up to 2 Amps": {
+   "category": "electromech.relay"
+  },
+  "Relays > Solid State Relays (SSR)": {
+   "category": "electromech.ssr"
+  },
+  "RF and Wireless > Attenuators": {
+   "category": "rf.attenuator"
+  },
+  "RF and Wireless > Balun": {
+   "category": "rf.balun"
+  },
+  "RF and Wireless > RF Amplifiers": {
+   "category": "rf.amp"
+  },
+  "RF and Wireless > RF Antennas": {
+   "category": "rf.antenna"
+  },
+  "RF and Wireless > RF Circulators and Isolators": {
+   "category": "rf.passive",
+   "note": "placeholder"
+  },
+  "RF and Wireless > RF Detectors": {
+   "category": "rf.ics"
+  },
+  "RF and Wireless > RF Directional Coupler": {
+   "category": "rf.passive"
+  },
+  "RF and Wireless > RF Front End (LNA + PA)": {
+   "category": "rf.amp"
+  },
+  "RF and Wireless > RF Misc ICs and Modules": {
+   "category": "rf.ics"
+  },
+  "RF and Wireless > RF Mixers": {
+   "category": "rf.ics",
+   "note": "placeholder; mult as an ideal mixer"
+  },
+  "RF and Wireless > RF Modulators": {
+   "category": "rf.ics"
+  },
+  "RF and Wireless > RF Multiplexers": {
+   "category": "rf.switch"
+  },
+  "RF and Wireless > RF Power Controller ICs": {
+   "category": "rf.ics"
+  },
+  "RF and Wireless > RF Power Dividers/Splitters": {
+   "category": "rf.passive"
+  },
+  "RF and Wireless > RF Receivers": {
+   "category": "rf.ics"
+  },
+  "RF and Wireless > RF Shields": {
+   "category": "connectors.mounting",
+   "note": "mhole:pad tied to GND"
+  },
+  "RF and Wireless > RF Switches": {
+   "category": "rf.switch"
+  },
+  "RF and Wireless > RF Transceiver ICs": {
+   "category": "rf.ics"
+  },
+  "RF and Wireless > RF Transceiver Modules and Modems": {
+   "category": "rf.ics"
+  },
+  "RF and Wireless > RF Transmitters": {
+   "category": "rf.ics"
+  },
+  "RF and Wireless > RFID Antennas": {
+   "category": "rf.antenna"
+  },
+  "RF and Wireless > RFID Reader Modules": {
+   "category": "rf.ics"
+  },
+  "RF and Wireless > RFID, RF Access, Monitoring ICs": {
+   "category": "rf.ics"
+  },
+  "Sensors, Transducers > Color Sensors": {
+   "category": "sensors.light",
+   "note": "chip placeholder (I2C)"
+  },
+  "Sensors, Transducers > Current Sensors": {
+   "category": "sensors.current"
+  },
+  "Sensors, Transducers > Encoders": {
+   "category": "electromech.encoder"
+  },
+  "Sensors, Transducers > Float, Level Sensors": {
+   "category": "sensors.proximity",
+   "note": "reed-switch floats: sw:reed"
+  },
+  "Sensors, Transducers > Flow Sensors": {
+   "category": "sensors.other",
+   "note": "Hall pulse output: hall:switch driven by a vpulse"
+  },
+  "Sensors, Transducers > Force Sensors, Load Cells": {
+   "category": "sensors.pressure"
+  },
+  "Sensors, Transducers > Gas Sensors": {
+   "category": "sensors.gas"
+  },
+  "Sensors, Transducers > Humidity, Moisture Sensors": {
+   "category": "sensors.humidity"
+  },
+  "Sensors, Transducers > IrDA Transceiver Modules": {
+   "category": "opto.irrx"
+  },
+  "Sensors, Transducers > LVDT Transducers": {
+   "category": "sensors.other",
+   "note": "xfmr_multi:dual with a moving k"
+  },
+  "Sensors, Transducers > Magnetic Sensors > Compass, Magnetic Field (Modules)": {
+   "category": "sensors.magnetic"
+  },
+  "Sensors, Transducers > Magnetic Sensors > Linear, Compass (ICs)": {
+   "category": "sensors.magnetic"
+  },
+  "Sensors, Transducers > Magnetic Sensors > Position, Proximity, Speed (Modules)": {
+   "category": "sensors.magnetic"
+  },
+  "Sensors, Transducers > Magnetic Sensors > Switches (Solid State)": {
+   "category": "sensors.magnetic"
+  },
+  "Sensors, Transducers > Motion Sensors > Accelerometers": {
+   "category": "sensors.motion"
+  },
+  "Sensors, Transducers > Motion Sensors > Gyroscopes": {
+   "category": "sensors.motion"
+  },
+  "Sensors, Transducers > Motion Sensors > IMUs": {
+   "category": "sensors.motion"
+  },
+  "Sensors, Transducers > Motion Sensors > Inclinometers": {
+   "category": "sensors.motion"
+  },
+  "Sensors, Transducers > Motion Sensors > Optical Motion Sensors": {
+   "category": "sensors.motion"
+  },
+  "Sensors, Transducers > Motion Sensors > Tilt Switches": {
+   "category": "sensors.motion",
+   "note": "sw:spst"
+  },
+  "Sensors, Transducers > Motion Sensors > Vibration Sensors": {
+   "category": "sensors.motion",
+   "note": "sw:spst or buzzer:piezo as a sensor"
+  },
+  "Sensors, Transducers > Multifunction": {
+   "category": "sensors.other"
+  },
+  "Sensors, Transducers > Optical Sensors > Ambient Light, IR, UV Sensors": {
+   "category": "sensors.light"
+  },
+  "Sensors, Transducers > Optical Sensors > Camera Modules": {
+   "category": "sensors.other"
+  },
+  "Sensors, Transducers > Optical Sensors > Distance Measuring": {
+   "category": "sensors.proximity"
+  },
+  "Sensors, Transducers > Optical Sensors > Image Sensors, Camera": {
+   "category": "sensors.other"
+  },
+  "Sensors, Transducers > Optical Sensors > Photo Detectors - CdS Cells": {
+   "category": "sensors.light"
+  },
+  "Sensors, Transducers > Optical Sensors > Photo Detectors - Logic Output": {
+   "category": "opto.photodetector"
+  },
+  "Sensors, Transducers > Optical Sensors > Photo Detectors - Remote Receiver": {
+   "category": "opto.irrx"
+  },
+  "Sensors, Transducers > Optical Sensors > Photodiodes": {
+   "category": "opto.photodetector"
+  },
+  "Sensors, Transducers > Optical Sensors > Photointerrupters - Slot Type - Logic Output": {
+   "category": "opto.interrupter"
+  },
+  "Sensors, Transducers > Optical Sensors > Photointerrupters - Slot Type - Transistor Output": {
+   "category": "opto.interrupter"
+  },
+  "Sensors, Transducers > Optical Sensors > Photonics - Counters, Detectors, SPCM": {
+   "category": "sensors.other"
+  },
+  "Sensors, Transducers > Optical Sensors > Phototransistors": {
+   "category": "opto.photodetector"
+  },
+  "Sensors, Transducers > Optical Sensors > Reflective - Analog Output": {
+   "category": "opto.interrupter"
+  },
+  "Sensors, Transducers > Optical Sensors > Reflective - Logic Output": {
+   "category": "opto.interrupter"
+  },
+  "Sensors, Transducers > Particle, Dust Sensors": {
+   "category": "sensors.gas"
+  },
+  "Sensors, Transducers > Photoresistors": {
+   "category": "sensors.light"
+  },
+  "Sensors, Transducers > Position Sensors > Angle, Linear Position Measuring": {
+   "category": "sensors.position"
+  },
+  "Sensors, Transducers > Pressure Sensors, Transducers": {
+   "category": "sensors.pressure"
+  },
+  "Sensors, Transducers > Proximity Sensors": {
+   "category": "sensors.proximity"
+  },
+  "Sensors, Transducers > Sensor, Transducer Amplifiers": {
+   "category": "analog.inamp"
+  },
+  "Sensors, Transducers > Shock Sensors": {
+   "category": "sensors.motion"
+  },
+  "Sensors, Transducers > Solar Cells": {
+   "category": "sources.solar"
+  },
+  "Sensors, Transducers > Specialized Sensors": {
+   "category": "sensors.other"
+  },
+  "Sensors, Transducers > Strain Gauges": {
+   "category": "sensors.pressure"
+  },
+  "Sensors, Transducers > Temperature Sensors > Analog and Digital Output": {
+   "category": "sensors.temperature"
+  },
+  "Sensors, Transducers > Temperature Sensors > NTC Thermistors": {
+   "category": "sensors.temperature"
+  },
+  "Sensors, Transducers > Temperature Sensors > PTC Thermistors": {
+   "category": "sensors.temperature"
+  },
+  "Sensors, Transducers > Temperature Sensors > RTD (Resistance Temperature Detector)": {
+   "category": "sensors.temperature"
+  },
+  "Sensors, Transducers > Temperature Sensors > Thermocouples, Temperature Probes": {
+   "category": "sensors.temperature"
+  },
+  "Sensors, Transducers > Temperature Sensors > Thermostats - Mechanical": {
+   "category": "protection.thermal",
+   "note": "fuse:thermostat (self-resetting)"
+  },
+  "Sensors, Transducers > Temperature Sensors > Thermostats - Solid State": {
+   "category": "sensors.temperature",
+   "note": "asensor:temp + comparator, or hall-style digital out"
+  },
+  "Sensors, Transducers > Touch Sensors": {
+   "category": "sensors.touch"
+  },
+  "Sensors, Transducers > Ultrasonic Receivers, Transmitters": {
+   "category": "sensors.proximity",
+   "note": "transducer element: buzzer:piezo"
+  },
+  "Switches > Cable Pull Switches": {
+   "category": "electromech.switch"
+  },
+  "Switches > Configurable Switch Components": {
+   "category": "electromech.switch"
+  },
+  "Switches > DIP Switches": {
+   "category": "electromech.dip"
+  },
+  "Switches > Disconnect Switch Components": {
+   "category": "electromech.switch"
+  },
+  "Switches > Emergency Stop (E-Stop) Switches": {
+   "category": "electromech.pushbutton",
+   "note": "sw:push_nc latching"
+  },
+  "Switches > Interlock Switches": {
+   "category": "electromech.switch"
+  },
+  "Switches > Keylock Switches": {
+   "category": "electromech.switch"
+  },
+  "Switches > Limit Switches": {
+   "category": "electromech.micro"
+  },
+  "Switches > Magnetic, Reed Switches": {
+   "category": "electromech.reed"
+  },
+  "Switches > Metal Dome Pot": {
+   "category": "electromech.pushbutton"
+  },
+  "Switches > Navigation Switches, Joystick": {
+   "category": "electromech.pushbutton",
+   "note": "one push_no per direction; analog joystick = two pots"
+  },
+  "Switches > Pushbutton Switches": {
+   "category": "electromech.pushbutton"
+  },
+  "Switches > Pushbutton Switches - Hall Effect": {
+   "category": "sensors.magnetic"
+  },
+  "Switches > Rocker Switches": {
+   "category": "electromech.switch"
+  },
+  "Switches > Rotary Switches": {
+   "category": "electromech.rotary"
+  },
+  "Switches > Selector Switches": {
+   "category": "electromech.rotary"
+  },
+  "Switches > Slide Switches": {
+   "category": "electromech.switch"
+  },
+  "Switches > Tactile Switches": {
+   "category": "electromech.pushbutton"
+  },
+  "Switches > Thumbwheel Switches": {
+   "category": "electromech.rotary",
+   "note": "BCD thumbwheel: dip4 driven by position"
+  },
+  "Switches > Toggle Switches": {
+   "category": "electromech.switch"
+  },
+  "Transformers > Audio Transformers": {
+   "category": "passives.transformer"
+  },
+  "Transformers > Current Sense Transformers": {
+   "category": "passives.transformer"
+  },
+  "Transformers > Isolation Transformers and Autotransformers, Step Up, Step Down": {
+   "category": "passives.transformer"
+  },
+  "Transformers > Power Transformers": {
+   "category": "passives.transformer"
+  },
+  "Transformers > Pulse Transformers": {
+   "category": "passives.transformer"
+  },
+  "Transformers > Specialty Transformers": {
+   "category": "passives.transformer"
+  },
+  "Transformers > Switching Converter, SMPS Transformers": {
+   "category": "passives.transformer"
+  },
+  "(schematic-only items, no LCSC category) > Mounting holes": {
+   "category": "connectors.mounting"
+  },
+  "(schematic-only items, no LCSC category) > Fiducials": {
+   "category": "connectors.mounting"
+  },
+  "(schematic-only items, no LCSC category) > Net ties": {
+   "category": "connectors.jumper"
+  },
+  "(schematic-only items, no LCSC category) > Net labels and power flags": {
+   "category": "measure.label"
+  },
+  "(schematic-only items, no LCSC category) > Probes": {
+   "category": "measure.probe"
+  }
+ }
+}

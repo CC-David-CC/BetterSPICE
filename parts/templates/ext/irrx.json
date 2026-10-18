@@ -1,0 +1,99 @@
+{
+  "template": 1,
+  "name": "irrx",
+  "kind": "opto.irrx",
+  "label": "Optoelectronics · IR receiver module",
+  "device": "irrx",
+  "variants": [],
+  "groups": [
+    "Optical",
+    "Electrical",
+    "Package"
+  ],
+  "pins": [
+    "OUT",
+    "GND",
+    "VS"
+  ],
+  "pins_by_variant": {
+    "*": [
+      "OUT",
+      "GND",
+      "VS"
+    ]
+  },
+  "fields": [
+    {
+      "key": "f0",
+      "label": "Carrier frequency",
+      "symbol": "f_0",
+      "unit": "Hz",
+      "columns": [
+        "typ"
+      ],
+      "required": true,
+      "group": "Optical",
+      "range": [
+        20000.0,
+        60000.0
+      ],
+      "datasheet_hint": "Ordering table, \"Carrier frequency\" (36 / 38 / 40 / 56 kHz).",
+      "param": "f0",
+      "tier": "B"
+    },
+    {
+      "key": "vs",
+      "label": "Supply voltage",
+      "symbol": "V_S",
+      "unit": "V",
+      "columns": [
+        "min",
+        "max"
+      ],
+      "required": false,
+      "group": "Electrical",
+      "range": [
+        2,
+        6
+      ],
+      "datasheet_hint": "Recommended operating conditions.",
+      "tier": "A"
+    },
+    {
+      "key": "t_burst",
+      "label": "Minimum burst length",
+      "symbol": "t_pi",
+      "unit": "cycles",
+      "columns": [
+        "min"
+      ],
+      "required": false,
+      "group": "Optical",
+      "range": [
+        1,
+        100
+      ],
+      "datasheet_hint": "\"Minimum burst length\" (cycles).",
+      "param": "n_min",
+      "tier": "A"
+    },
+    {
+      "key": "pin_count",
+      "label": "Pin count",
+      "symbol": "N_pins",
+      "unit": "",
+      "columns": [
+        "typ"
+      ],
+      "required": false,
+      "group": "Package",
+      "range": [
+        1,
+        2000
+      ],
+      "datasheet_hint": "Package / Pin Configuration drawing on page 1 or 2; count every terminal including the exposed pad.",
+      "tier": "A"
+    }
+  ],
+  "curves": []
+}

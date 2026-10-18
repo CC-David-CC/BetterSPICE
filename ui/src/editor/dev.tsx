@@ -3,6 +3,7 @@
 import { render } from 'preact';
 import '../styles/tokens.css';
 import { EditorCanvas } from './index';
+import { LogicAnalyzer } from '../logic';
 import * as C from '../state/circuit';
 import * as S from '../state/sim';
 import { effect } from '@preact/signals';
@@ -22,7 +23,7 @@ if (qs.get('bboxaudit')) {
     const pen = new m.CanvasPen(ctx, { pin: () => '#fff', body: '#fff', label: '#fff', value: '#fff', accent: '#fff', font: 'Barlow, sans-serif', led: () => '255,255,255' });
     for (const sym of m.allSymbols()) {
       const s = m.canonicalState(sym.type, sym.variant);
-      s.live = { i: 0.02, pinI: [0.02, -0.02], extra: { out0_duty: 0.5, out_duty: 0.5 } };
+      s.live = { i: 0.02, pinI: [0.02, -0.02], extra: m.DUTY_TYPES.has(sym.type) ? { out0_duty: 0.5, out1_duty: 0.5, out_duty: 0.5 } : {} };
       const def = m.symbolDef(sym.type);
       const S = 2;
       ctx.setTransform(1, 0, 0, 1, 0, 0); ctx.clearRect(0, 0, 600, 600);
@@ -97,6 +98,10 @@ warm();
 if (qs.get('sel')) C.select([qs.get('sel')!]);
 
 function App() {
+  if (qs.get('logic')) return <div style={{ position: 'absolute', inset: 0, display: 'grid', gridTemplateRows: '60% 40%' }}>
+    <div style={{ position: 'relative' }}><EditorCanvas /></div>
+    <div style={{ position: 'relative', borderTop: '1px solid var(--rule)' }}><LogicAnalyzer /></div>
+  </div>;
   return <div style={{ position: 'absolute', inset: 0 }}>
     <EditorCanvas />
   </div>;

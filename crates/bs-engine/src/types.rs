@@ -19,6 +19,18 @@ pub struct Frame {
     pub pin_i: Vec<Vec<f64>>,
     /// Per part: dissipated / delivered power (W, positive = absorbed).
     pub power: Vec<f64>,
+    /// Per part: current delivered by a hidden internal supply (A): minus the
+    /// sum of the pin currents. 0 for every part whose supply is a pin; non-zero
+    /// for parts with internal rails (3-pin op-amp, logic gates with a `vdd`
+    /// param), which the UI labels "internal supply".
+    #[serde(default)]
+    pub internal_i: Vec<f64>,
+    /// Per part: names of the device readouts (`Device::readouts`), fixed at load.
+    #[serde(default)]
+    pub extra_names: Vec<Vec<String>>,
+    /// Per part: readout values, same order as `extra_names` (NaN when a device skipped one).
+    #[serde(default)]
+    pub extra: Vec<Vec<f64>>,
     /// Per part: extra state shown in the UI (LED glow 0..1, switch state, regulator output target...).
     pub state: Vec<f64>,
     /// "x,y" -> net id for every connected grid point.

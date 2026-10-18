@@ -1,0 +1,64 @@
+{
+  "template": 1,
+  "name": "ultrasonic",
+  "kind": "sensors.ultrasonic",
+  "label": "Sensors · Ultrasonic ranger",
+  "device": "ultrasonic",
+  "variants": [],
+  "groups": [
+    "Electrical"
+  ],
+  "pins": [
+    "VCC",
+    "TRIG",
+    "ECHO",
+    "GND"
+  ],
+  "pins_by_variant": {
+    "*": [
+      "VCC",
+      "TRIG",
+      "ECHO",
+      "GND"
+    ]
+  },
+  "fields": [
+    {
+      "key": "range",
+      "label": "Range",
+      "symbol": "d",
+      "unit": "m",
+      "columns": [
+        "min",
+        "max"
+      ],
+      "required": false,
+      "group": "Electrical",
+      "range": [
+        0.02,
+        10
+      ],
+      "datasheet_hint": "Module spec, \"Ranging distance\" (informational).",
+      "tier": "A"
+    },
+    {
+      "key": "icc",
+      "label": "Operating current",
+      "symbol": "I",
+      "unit": "A",
+      "columns": [
+        "typ"
+      ],
+      "required": false,
+      "group": "Electrical",
+      "range": [
+        0.0001,
+        0.1
+      ],
+      "datasheet_hint": "\"Working current\".",
+      "param": "icc",
+      "tier": "A"
+    }
+  ],
+  "curves": []
+}

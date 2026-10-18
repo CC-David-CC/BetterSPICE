@@ -16,6 +16,7 @@ export type { SymDef, SymState, Lead } from './types';
 export { CanvasPen, SvgPen, type Pen, type Style, type CanvasTheme } from './pen';
 export { ledRgb } from './semis';
 export { icLayout, textW, type IcSpec, type IcPin } from './iclayout';
+export { DUTY_TYPES } from './ic';
 
 /** Optional drawings for extension types (AG7: ui/src/editor/symbols/ext-draw.ts exporting EXT_DRAW). Missing file = empty. */
 const EXT_DRAW_MOD = import.meta.glob('./ext-draw.ts', { eager: true }) as Record<string, any>;

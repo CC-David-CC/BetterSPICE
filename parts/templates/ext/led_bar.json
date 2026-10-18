@@ -1,0 +1,152 @@
+{
+  "template": 1,
+  "name": "led_bar",
+  "kind": "opto.led_bar",
+  "label": "Optoelectronics · LED bar graph",
+  "device": "led_bar",
+  "variants": [
+    "4",
+    "8",
+    "10"
+  ],
+  "groups": [
+    "Optical",
+    "Package"
+  ],
+  "pins": [
+    "a1",
+    "k1",
+    "a2",
+    "k2",
+    "a3",
+    "k3",
+    "a4",
+    "k4"
+  ],
+  "pins_by_variant": {
+    "4": [
+      "a1",
+      "k1",
+      "a2",
+      "k2",
+      "a3",
+      "k3",
+      "a4",
+      "k4"
+    ],
+    "8": [
+      "a1",
+      "k1",
+      "a2",
+      "k2",
+      "a3",
+      "k3",
+      "a4",
+      "k4",
+      "a5",
+      "k5",
+      "a6",
+      "k6",
+      "a7",
+      "k7",
+      "a8",
+      "k8"
+    ],
+    "10": [
+      "a1",
+      "k1",
+      "a2",
+      "k2",
+      "a3",
+      "k3",
+      "a4",
+      "k4",
+      "a5",
+      "k5",
+      "a6",
+      "k6",
+      "a7",
+      "k7",
+      "a8",
+      "k8",
+      "a9",
+      "k9",
+      "a10",
+      "k10"
+    ]
+  },
+  "fields": [
+    {
+      "key": "vf",
+      "label": "Forward voltage",
+      "symbol": "V_F",
+      "unit": "V",
+      "columns": [
+        "typ",
+        "max"
+      ],
+      "required": true,
+      "group": "Optical",
+      "range": [
+        1,
+        5
+      ],
+      "datasheet_hint": "Electro-optical characteristics, \"Forward voltage\" at I_F (per colour / segment).",
+      "param": "vf",
+      "tier": "B"
+    },
+    {
+      "key": "if_test",
+      "label": "Test current",
+      "symbol": "I_F",
+      "unit": "A",
+      "columns": [
+        "typ"
+      ],
+      "required": false,
+      "group": "Optical",
+      "range": [
+        0.0001,
+        1
+      ],
+      "datasheet_hint": "Condition of the V_F row (10 mA / 20 mA).",
+      "param": "if_test",
+      "tier": "Q"
+    },
+    {
+      "key": "if_max",
+      "label": "Max forward current",
+      "symbol": "I_F(max)",
+      "unit": "A",
+      "columns": [
+        "max"
+      ],
+      "required": false,
+      "group": "Optical",
+      "range": [
+        0.001,
+        2
+      ],
+      "datasheet_hint": "Absolute maximum, \"Forward current\" (W_RATING).",
+      "tier": "A"
+    },
+    {
+      "key": "pin_count",
+      "label": "Pin count",
+      "symbol": "N_pins",
+      "unit": "",
+      "columns": [
+        "typ"
+      ],
+      "required": false,
+      "group": "Package",
+      "range": [
+        1,
+        2000
+      ],
+      "datasheet_hint": "Package / Pin Configuration drawing on page 1 or 2; count every terminal including the exposed pad.",
+      "tier": "A"
+    }
+  ],
+  "curves": []
+}

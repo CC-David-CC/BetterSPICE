@@ -1,0 +1,78 @@
+{
+  "template": 1,
+  "name": "strain",
+  "kind": "sensors.strain",
+  "label": "Sensors · Strain gauge",
+  "device": "strain",
+  "variants": [],
+  "groups": [
+    "Electrical",
+    "Package"
+  ],
+  "pins": [
+    "a",
+    "b"
+  ],
+  "pins_by_variant": {
+    "*": [
+      "a",
+      "b"
+    ]
+  },
+  "fields": [
+    {
+      "key": "r0",
+      "label": "Nominal resistance",
+      "symbol": "R_0",
+      "unit": "Ohm",
+      "columns": [
+        "typ"
+      ],
+      "required": true,
+      "group": "Electrical",
+      "range": [
+        50,
+        10000
+      ],
+      "datasheet_hint": "Specification, \"Resistance\" (120 / 350 / 1000 Ω).",
+      "param": "r0",
+      "tier": "B"
+    },
+    {
+      "key": "gf",
+      "label": "Gauge factor",
+      "symbol": "k",
+      "unit": "",
+      "columns": [
+        "typ"
+      ],
+      "required": true,
+      "group": "Electrical",
+      "range": [
+        0.5,
+        200
+      ],
+      "datasheet_hint": "Specification, \"Gauge factor\".",
+      "param": "gf",
+      "tier": "B"
+    },
+    {
+      "key": "pin_count",
+      "label": "Pin count",
+      "symbol": "N_pins",
+      "unit": "",
+      "columns": [
+        "typ"
+      ],
+      "required": false,
+      "group": "Package",
+      "range": [
+        1,
+        2000
+      ],
+      "datasheet_hint": "Package / Pin Configuration drawing on page 1 or 2; count every terminal including the exposed pad.",
+      "tier": "A"
+    }
+  ],
+  "curves": []
+}

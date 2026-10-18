@@ -1,0 +1,3993 @@
+{
+ "relay": {
+  "name": "Relay",
+  "family": "electromech",
+  "params": {
+   "vcoil": 5,
+   "rcoil": 70,
+   "ron": 0.05,
+   "t_op": 0.005,
+   "t_rel": 0.003
+  },
+  "variants": {
+   "spdt": [
+    "coil+",
+    "coil−",
+    "com",
+    "no",
+    "nc"
+   ],
+   "spst_no": [
+    "coil+",
+    "coil−",
+    "com",
+    "no"
+   ],
+   "spst_nc": [
+    "coil+",
+    "coil−",
+    "com",
+    "nc"
+   ],
+   "dpst_no": [
+    "coil+",
+    "coil−",
+    "com1",
+    "no1",
+    "com2",
+    "no2"
+   ],
+   "dpdt": [
+    "coil+",
+    "coil−",
+    "com1",
+    "no1",
+    "nc1",
+    "com2",
+    "no2",
+    "nc2"
+   ],
+   "4pdt": [
+    "coil+",
+    "coil−",
+    "com1",
+    "no1",
+    "nc1",
+    "com2",
+    "no2",
+    "nc2",
+    "com3",
+    "no3",
+    "nc3",
+    "com4",
+    "no4",
+    "nc4"
+   ],
+   "reed": [
+    "coil+",
+    "coil−",
+    "com",
+    "no"
+   ]
+  }
+ },
+ "relay_latch": {
+  "name": "Latching relay",
+  "family": "electromech",
+  "params": {
+   "vcoil": 5,
+   "rcoil": 125,
+   "t_op": 0.003,
+   "pulse_min": 0.01,
+   "state": 0
+  },
+  "variants": {
+   "single_coil": [
+    "coil+",
+    "coil−",
+    "com",
+    "no",
+    "nc"
+   ],
+   "single_coil_2p": [
+    "coil+",
+    "coil−",
+    "com1",
+    "no1",
+    "nc1",
+    "com2",
+    "no2",
+    "nc2"
+   ],
+   "dual_coil": [
+    "set+",
+    "set−",
+    "reset+",
+    "reset−",
+    "com",
+    "no",
+    "nc"
+   ],
+   "dual_coil_2p": [
+    "set+",
+    "set−",
+    "reset+",
+    "reset−",
+    "com1",
+    "no1",
+    "nc1",
+    "com2",
+    "no2",
+    "nc2"
+   ]
+  }
+ },
+ "ssr": {
+  "name": "Solid-state relay",
+  "family": "electromech",
+  "params": {
+   "if_on": 0.005,
+   "ron": 0.1
+  },
+  "variants": {
+   "dc": [
+    "in+",
+    "in−",
+    "out1",
+    "out2"
+   ],
+   "ac": [
+    "in+",
+    "in−",
+    "out1",
+    "out2"
+   ],
+   "photomos": [
+    "in+",
+    "in−",
+    "out1",
+    "out2"
+   ]
+  }
+ },
+ "sw": {
+  "name": "Switch",
+  "family": "electromech",
+  "params": {
+   "ron": 0.02,
+   "state": 0
+  },
+  "variants": {
+   "spst": [
+    "com",
+    "a"
+   ],
+   "spdt": [
+    "com",
+    "a",
+    "b"
+   ],
+   "dpst": [
+    "com1",
+    "a1",
+    "com2",
+    "a2"
+   ],
+   "dpdt": [
+    "com1",
+    "a1",
+    "b1",
+    "com2",
+    "a2",
+    "b2"
+   ],
+   "push_no": [
+    "com",
+    "a"
+   ],
+   "push_nc": [
+    "com",
+    "a"
+   ],
+   "tact4": [
+    "a1",
+    "a2",
+    "b1",
+    "b2"
+   ],
+   "toggle": [
+    "com",
+    "a",
+    "b"
+   ],
+   "slide": [
+    "com",
+    "a",
+    "b"
+   ],
+   "micro": [
+    "com",
+    "nc",
+    "no"
+   ],
+   "reed": [
+    "com",
+    "a"
+   ],
+   "dip1": [
+    "com1",
+    "a1"
+   ],
+   "dip2": [
+    "com1",
+    "a1",
+    "com2",
+    "a2"
+   ],
+   "dip3": [
+    "com1",
+    "a1",
+    "com2",
+    "a2",
+    "com3",
+    "a3"
+   ],
+   "dip4": [
+    "com1",
+    "a1",
+    "com2",
+    "a2",
+    "com3",
+    "a3",
+    "com4",
+    "a4"
+   ],
+   "dip5": [
+    "com1",
+    "a1",
+    "com2",
+    "a2",
+    "com3",
+    "a3",
+    "com4",
+    "a4",
+    "com5",
+    "a5"
+   ],
+   "dip6": [
+    "com1",
+    "a1",
+    "com2",
+    "a2",
+    "com3",
+    "a3",
+    "com4",
+    "a4",
+    "com5",
+    "a5",
+    "com6",
+    "a6"
+   ],
+   "dip8": [
+    "com1",
+    "a1",
+    "com2",
+    "a2",
+    "com3",
+    "a3",
+    "com4",
+    "a4",
+    "com5",
+    "a5",
+    "com6",
+    "a6",
+    "com7",
+    "a7",
+    "com8",
+    "a8"
+   ],
+   "dip10": [
+    "com1",
+    "a1",
+    "com2",
+    "a2",
+    "com3",
+    "a3",
+    "com4",
+    "a4",
+    "com5",
+    "a5",
+    "com6",
+    "a6",
+    "com7",
+    "a7",
+    "com8",
+    "a8",
+    "com9",
+    "a9",
+    "com10",
+    "a10"
+   ],
+   "rotary": [
+    "com",
+    "p1",
+    "p2",
+    "p3",
+    "p4",
+    "p5",
+    "p6",
+    "p7",
+    "p8"
+   ]
+  }
+ },
+ "encoder": {
+  "name": "Rotary encoder",
+  "family": "electromech",
+  "params": {
+   "ppr": 20,
+   "pos": 0
+  },
+  "variants": {
+   "3pin": [
+    "A",
+    "C",
+    "B"
+   ],
+   "5pin": [
+    "A",
+    "C",
+    "B",
+    "S1",
+    "S2"
+   ]
+  }
+ },
+ "amux": {
+  "name": "Analog switch / mux",
+  "family": "interface",
+  "params": {
+   "ron": 100
+  },
+  "variants": {
+   "1x8": [
+    "Y0",
+    "Y1",
+    "Y2",
+    "Y3",
+    "Y4",
+    "Y5",
+    "Y6",
+    "Y7",
+    "Z",
+    "S0",
+    "S1",
+    "S2",
+    "EN",
+    "VDD",
+    "VSS",
+    "VEE"
+   ],
+   "1x4": [
+    "Y0",
+    "Y1",
+    "Y2",
+    "Y3",
+    "Z",
+    "S0",
+    "S1",
+    "EN",
+    "VDD",
+    "VSS"
+   ],
+   "1x16": [
+    "Y0",
+    "Y1",
+    "Y2",
+    "Y3",
+    "Y4",
+    "Y5",
+    "Y6",
+    "Y7",
+    "Y8",
+    "Y9",
+    "Y10",
+    "Y11",
+    "Y12",
+    "Y13",
+    "Y14",
+    "Y15",
+    "Z",
+    "S0",
+    "S1",
+    "S2",
+    "S3",
+    "EN",
+    "VDD",
+    "VSS"
+   ],
+   "2x4": [
+    "X0",
+    "X1",
+    "X2",
+    "X3",
+    "Y0",
+    "Y1",
+    "Y2",
+    "Y3",
+    "X",
+    "Y",
+    "S0",
+    "S1",
+    "EN",
+    "VDD",
+    "VSS",
+    "VEE"
+   ],
+   "3x2": [
+    "X0",
+    "X1",
+    "Y0",
+    "Y1",
+    "Z0",
+    "Z1",
+    "X",
+    "Y",
+    "Z",
+    "S0",
+    "S1",
+    "S2",
+    "EN",
+    "VDD",
+    "VSS",
+    "VEE"
+   ],
+   "spst_quad": [
+    "Y0",
+    "Z0",
+    "C0",
+    "Y1",
+    "Z1",
+    "C1",
+    "Y2",
+    "Z2",
+    "C2",
+    "Y3",
+    "Z3",
+    "C3",
+    "VDD",
+    "VSS"
+   ],
+   "spst": [
+    "NO",
+    "COM",
+    "IN",
+    "VDD",
+    "GND"
+   ],
+   "spdt": [
+    "NO",
+    "NC",
+    "COM",
+    "IN",
+    "VDD",
+    "GND"
+   ],
+   "dual_spdt": [
+    "NO1",
+    "NC1",
+    "COM1",
+    "IN1",
+    "NO2",
+    "NC2",
+    "COM2",
+    "IN2",
+    "VDD",
+    "GND"
+   ]
+  }
+ },
+ "opto": {
+  "name": "Optocoupler",
+  "family": "opto",
+  "params": {
+   "ctr": 1,
+   "vf": 1.2
+  },
+  "variants": {
+   "transistor": [
+    "anode",
+    "cathode",
+    "collector",
+    "emitter"
+   ],
+   "transistor_b": [
+    "anode",
+    "cathode",
+    "collector",
+    "emitter",
+    "base"
+   ],
+   "darlington": [
+    "anode",
+    "cathode",
+    "collector",
+    "emitter"
+   ],
+   "triac": [
+    "anode",
+    "cathode",
+    "mt1",
+    "mt2"
+   ],
+   "triac_zc": [
+    "anode",
+    "cathode",
+    "mt1",
+    "mt2"
+   ],
+   "logic": [
+    "anode",
+    "cathode",
+    "vcc",
+    "out",
+    "gnd",
+    "en"
+   ],
+   "slot": [
+    "anode",
+    "cathode",
+    "collector",
+    "emitter"
+   ],
+   "reflective": [
+    "anode",
+    "cathode",
+    "collector",
+    "emitter"
+   ]
+  }
+ },
+ "pptc": {
+  "name": "Resettable fuse (PPTC)",
+  "family": "protection",
+  "params": {
+   "ihold": 0.5,
+   "itrip": 1
+  },
+  "variants": {
+   "*": [
+    "a",
+    "b"
+   ]
+  }
+ },
+ "ntc": {
+  "name": "NTC thermistor",
+  "family": "sensors",
+  "params": {
+   "r25": 10000,
+   "beta": 3950,
+   "t_amb": 25
+  },
+  "variants": {
+   "sensor": [
+    "a",
+    "b"
+   ],
+   "icl": [
+    "a",
+    "b"
+   ]
+  }
+ },
+ "ptc": {
+  "name": "PTC thermistor",
+  "family": "sensors",
+  "params": {
+   "r25": 100,
+   "t_amb": 25,
+   "t_c": 80
+  },
+  "variants": {
+   "switching": [
+    "a",
+    "b"
+   ],
+   "linear": [
+    "a",
+    "b"
+   ]
+  }
+ },
+ "rtd": {
+  "name": "RTD",
+  "family": "sensors",
+  "params": {
+   "r0": 100,
+   "t_amb": 25
+  },
+  "variants": {
+   "pt100": [
+    "a",
+    "b"
+   ],
+   "pt1000": [
+    "a",
+    "b"
+   ],
+   "ni1000": [
+    "a",
+    "b"
+   ]
+  }
+ },
+ "ldr": {
+  "name": "Photoresistor (LDR)",
+  "family": "sensors",
+  "params": {
+   "r10": 15000,
+   "gamma": 0.7,
+   "lux": 100
+  },
+  "variants": {
+   "*": [
+    "a",
+    "b"
+   ]
+  }
+ },
+ "ferrite": {
+  "name": "Ferrite bead",
+  "family": "passives",
+  "params": {
+   "z100": 600,
+   "dcr": 0.15
+  },
+  "variants": {
+   "*": [
+    "a",
+    "b"
+   ]
+  }
+ },
+ "mov": {
+  "name": "Varistor (MOV)",
+  "family": "protection",
+  "params": {
+   "v1ma": 470
+  },
+  "variants": {
+   "*": [
+    "a",
+    "b"
+   ]
+  }
+ },
+ "diac": {
+  "name": "DIAC / SIDAC",
+  "family": "diodes",
+  "params": {
+   "vbo": 32
+  },
+  "variants": {
+   "diac": [
+    "a",
+    "b"
+   ],
+   "sidac": [
+    "a",
+    "b"
+   ],
+   "tss": [
+    "a",
+    "b"
+   ]
+  }
+ },
+ "crd": {
+  "name": "Current-regulating diode",
+  "family": "diodes",
+  "params": {
+   "ip": 0.01
+  },
+  "variants": {
+   "*": [
+    "anode",
+    "cathode"
+   ]
+  }
+ },
+ "strain": {
+  "name": "Strain gauge",
+  "family": "sensors",
+  "params": {
+   "r0": 350,
+   "gf": 2,
+   "strain": 0
+  },
+  "variants": {
+   "*": [
+    "a",
+    "b"
+   ]
+  }
+ },
+ "photodiode": {
+  "name": "Photodiode",
+  "family": "opto",
+  "params": {
+   "s_lux": 5e-8,
+   "lux": 100
+  },
+  "variants": {
+   "pin": [
+    "anode",
+    "cathode"
+   ],
+   "ir": [
+    "anode",
+    "cathode"
+   ],
+   "uv": [
+    "anode",
+    "cathode"
+   ]
+  }
+ },
+ "lamp": {
+  "name": "Lamp",
+  "family": "opto",
+  "params": {
+   "v_rated": 12,
+   "p_rated": 5
+  },
+  "variants": {
+   "lamp": [
+    "a",
+    "b"
+   ],
+   "neon": [
+    "a",
+    "b"
+   ]
+  }
+ },
+ "tcouple": {
+  "name": "Thermocouple",
+  "family": "sensors",
+  "params": {
+   "t_hot": 100,
+   "t_cold": 25
+  },
+  "variants": {
+   "K": [
+    "+",
+    "−"
+   ],
+   "J": [
+    "+",
+    "−"
+   ],
+   "T": [
+    "+",
+    "−"
+   ],
+   "E": [
+    "+",
+    "−"
+   ],
+   "N": [
+    "+",
+    "−"
+   ]
+  }
+ },
+ "dcmotor": {
+  "name": "DC motor",
+  "family": "motors",
+  "params": {
+   "v_rated": 12,
+   "rpm_noload": 3000,
+   "i_stall": 1,
+   "t_load": 0
+  },
+  "variants": {
+   "brushed": [
+    "+",
+    "−"
+   ],
+   "fan": [
+    "+",
+    "−"
+   ],
+   "vibration": [
+    "+",
+    "−"
+   ],
+   "gear": [
+    "+",
+    "−"
+   ]
+  }
+ },
+ "solenoid": {
+  "name": "Solenoid",
+  "family": "motors",
+  "params": {
+   "v_rated": 12,
+   "r": 24,
+   "stroke": 0.005
+  },
+  "variants": {
+   "pull": [
+    "+",
+    "−"
+   ],
+   "push": [
+    "+",
+    "−"
+   ],
+   "valve": [
+    "+",
+    "−"
+   ],
+   "lock": [
+    "+",
+    "−"
+   ]
+  }
+ },
+ "buzzer": {
+  "name": "Buzzer",
+  "family": "audio",
+  "params": {
+   "f0": 2700,
+   "v_rated": 5,
+   "i_rated": 0.03
+  },
+  "variants": {
+   "magnetic": [
+    "+",
+    "−"
+   ],
+   "piezo": [
+    "+",
+    "−"
+   ],
+   "active": [
+    "+",
+    "−"
+   ],
+   "active_piezo": [
+    "+",
+    "−"
+   ]
+  }
+ },
+ "speaker": {
+  "name": "Speaker",
+  "family": "audio",
+  "params": {
+   "z": 8,
+   "fs": 150,
+   "p_rated": 1
+  },
+  "variants": {
+   "*": [
+    "+",
+    "−"
+   ]
+  }
+ },
+ "solar": {
+  "name": "Solar cell",
+  "family": "sources",
+  "params": {
+   "isc": 0.1,
+   "voc": 0.6,
+   "cells": 1,
+   "g": 1000
+  },
+  "variants": {
+   "*": [
+    "+",
+    "−"
+   ]
+  }
+ },
+ "peltier": {
+  "name": "Peltier (TEC)",
+  "family": "motors",
+  "params": {
+   "r": 2
+  },
+  "variants": {
+   "*": [
+    "+",
+    "−"
+   ]
+  }
+ },
+ "xtal": {
+  "name": "Crystal",
+  "family": "timing",
+  "params": {
+   "freq": 16000000,
+   "cl": 1.8e-11,
+   "esr": 40
+  },
+  "variants": {
+   "2pin": [
+    "x1",
+    "x2"
+   ],
+   "4pin": [
+    "x1",
+    "x2",
+    "case1",
+    "case2"
+   ]
+  }
+ },
+ "resonator": {
+  "name": "Ceramic resonator",
+  "family": "timing",
+  "params": {
+   "freq": 8000000,
+   "cl_int": 1.5e-11
+  },
+  "variants": {
+   "3pin": [
+    "in",
+    "gnd",
+    "out"
+   ],
+   "2pin": [
+    "a",
+    "b"
+   ]
+  }
+ },
+ "xo": {
+  "name": "Oscillator module",
+  "family": "timing",
+  "params": {
+   "freq": 25000000
+  },
+  "variants": {
+   "xo": [
+    "EN",
+    "GND",
+    "OUT",
+    "VDD"
+   ],
+   "tcxo": [
+    "EN",
+    "GND",
+    "OUT",
+    "VDD"
+   ],
+   "vcxo": [
+    "VC",
+    "GND",
+    "OUT",
+    "VDD"
+   ],
+   "mems": [
+    "EN",
+    "GND",
+    "OUT",
+    "VDD"
+   ]
+  }
+ },
+ "stepper": {
+  "name": "Stepper motor",
+  "family": "motors",
+  "params": {
+   "steps": 200,
+   "r_phase": 2.8,
+   "i_rated": 1,
+   "t_load": 0
+  },
+  "variants": {
+   "bipolar": [
+    "a+",
+    "a−",
+    "b+",
+    "b−"
+   ],
+   "unipolar6": [
+    "a1",
+    "acom",
+    "a2",
+    "b1",
+    "bcom",
+    "b2"
+   ],
+   "unipolar5": [
+    "com",
+    "a1",
+    "b1",
+    "a2",
+    "b2"
+   ]
+  }
+ },
+ "servo": {
+  "name": "RC servo",
+  "family": "motors",
+  "params": {
+   "range": 180,
+   "speed": 600
+  },
+  "variants": {
+   "analog": [
+    "sig",
+    "vcc",
+    "gnd"
+   ],
+   "digital": [
+    "sig",
+    "vcc",
+    "gnd"
+   ],
+   "continuous": [
+    "sig",
+    "vcc",
+    "gnd"
+   ]
+  }
+ },
+ "bldc": {
+  "name": "BLDC motor",
+  "family": "motors",
+  "params": {
+   "kv": 1000,
+   "r_phase": 0.1,
+   "poles": 14,
+   "t_load": 0
+  },
+  "variants": {
+   "sensorless": [
+    "u",
+    "v",
+    "w"
+   ],
+   "hall": [
+    "u",
+    "v",
+    "w",
+    "ha",
+    "hb",
+    "hc",
+    "hvcc",
+    "hgnd"
+   ]
+  }
+ },
+ "pot_dual": {
+  "name": "Dual potentiometer",
+  "family": "passives",
+  "params": {
+   "r": 10000,
+   "pos": 0.5
+  },
+  "variants": {
+   "lin": [
+    "a1",
+    "b1",
+    "w1",
+    "a2",
+    "b2",
+    "w2"
+   ],
+   "log": [
+    "a1",
+    "b1",
+    "w1",
+    "a2",
+    "b2",
+    "w2"
+   ]
+  }
+ },
+ "rnet": {
+  "name": "Resistor network",
+  "family": "passives",
+  "params": {
+   "r": 10000
+  },
+  "variants": {
+   "iso4": [
+    "a1",
+    "b1",
+    "a2",
+    "b2",
+    "a3",
+    "b3",
+    "a4",
+    "b4"
+   ],
+   "iso2": [
+    "a1",
+    "b1",
+    "a2",
+    "b2"
+   ],
+   "iso8": [
+    "a1",
+    "b1",
+    "a2",
+    "b2",
+    "a3",
+    "b3",
+    "a4",
+    "b4",
+    "a5",
+    "b5",
+    "a6",
+    "b6",
+    "a7",
+    "b7",
+    "a8",
+    "b8"
+   ],
+   "bus4": [
+    "com",
+    "r1",
+    "r2",
+    "r3",
+    "r4"
+   ],
+   "bus8": [
+    "com",
+    "r1",
+    "r2",
+    "r3",
+    "r4",
+    "r5",
+    "r6",
+    "r7",
+    "r8"
+   ]
+  }
+ },
+ "cmc": {
+  "name": "Common-mode choke",
+  "family": "passives",
+  "params": {
+   "l": 0.001,
+   "dcr": 0.05
+  },
+  "variants": {
+   "*": [
+    "a1",
+    "b1",
+    "a2",
+    "b2"
+   ]
+  }
+ },
+ "cap3": {
+  "name": "Feed-through capacitor",
+  "family": "passives",
+  "params": {
+   "c": 1e-7
+  },
+  "variants": {
+   "*": [
+    "in",
+    "out",
+    "gnd"
+   ]
+  }
+ },
+ "xfmr_multi": {
+  "name": "Transformer, multi-winding",
+  "family": "passives",
+  "params": {
+   "lp": 0.001,
+   "ratio": 1
+  },
+  "variants": {
+   "ct": [
+    "p1",
+    "p2",
+    "s1",
+    "sct",
+    "s2"
+   ],
+   "ct_pri": [
+    "p1",
+    "pct",
+    "p2",
+    "s1",
+    "s2"
+   ],
+   "dual": [
+    "p1",
+    "p2",
+    "s1",
+    "s2",
+    "s3",
+    "s4"
+   ],
+   "flyback": [
+    "p1",
+    "p2",
+    "a1",
+    "a2",
+    "s1",
+    "s2"
+   ],
+   "current": [
+    "p1",
+    "p2",
+    "s1",
+    "s2"
+   ]
+  }
+ },
+ "jumper": {
+  "name": "Jumper",
+  "family": "connectors",
+  "params": {
+   "state": 0
+  },
+  "variants": {
+   "open": [
+    "a",
+    "b"
+   ],
+   "closed": [
+    "a",
+    "b"
+   ],
+   "3way": [
+    "a",
+    "b",
+    "c"
+   ],
+   "link0": [
+    "a",
+    "b"
+   ]
+  }
+ },
+ "net_tie": {
+  "name": "Net tie",
+  "family": "connectors",
+  "params": {},
+  "variants": {
+   "2": [
+    "a",
+    "b"
+   ],
+   "3": [
+    "a",
+    "b",
+    "c"
+   ]
+  }
+ },
+ "bridge": {
+  "name": "Bridge rectifier",
+  "family": "diodes",
+  "params": {
+   "vf": 1,
+   "irated": 2
+  },
+  "variants": {
+   "*": [
+    "ac1",
+    "ac2",
+    "+",
+    "−"
+   ]
+  }
+ },
+ "diode2": {
+  "name": "Dual diode",
+  "family": "diodes",
+  "params": {
+   "kind": "signal"
+  },
+  "variants": {
+   "cc": [
+    "a1",
+    "a2",
+    "k"
+   ],
+   "ca": [
+    "k1",
+    "k2",
+    "a"
+   ],
+   "series": [
+    "a",
+    "mid",
+    "k"
+   ],
+   "dual": [
+    "a1",
+    "k1",
+    "a2",
+    "k2"
+   ]
+  }
+ },
+ "esd": {
+  "name": "ESD protection array",
+  "family": "protection",
+  "params": {
+   "vrwm": 5,
+   "cj": 1e-12
+  },
+  "variants": {
+   "2ch": [
+    "io1",
+    "io2",
+    "gnd"
+   ],
+   "1ch": [
+    "io",
+    "gnd"
+   ],
+   "4ch": [
+    "io1",
+    "io2",
+    "io3",
+    "io4",
+    "gnd"
+   ],
+   "2ch_vbus": [
+    "io1",
+    "io2",
+    "vbus",
+    "gnd"
+   ],
+   "4ch_vbus": [
+    "io1",
+    "io2",
+    "io3",
+    "io4",
+    "vbus",
+    "gnd"
+   ],
+   "usblc6": [
+    "io1a",
+    "gnd",
+    "io2a",
+    "io2b",
+    "vbus",
+    "io1b"
+   ]
+  }
+ },
+ "scr": {
+  "name": "SCR (thyristor)",
+  "family": "diodes",
+  "params": {
+   "igt": 0.0002,
+   "ih": 0.005
+  },
+  "variants": {
+   "*": [
+    "anode",
+    "cathode",
+    "gate"
+   ]
+  }
+ },
+ "triac": {
+  "name": "TRIAC",
+  "family": "diodes",
+  "params": {
+   "igt": 0.01,
+   "ih": 0.015
+  },
+  "variants": {
+   "*": [
+    "mt1",
+    "mt2",
+    "gate"
+   ]
+  }
+ },
+ "gdt": {
+  "name": "Gas discharge tube",
+  "family": "protection",
+  "params": {
+   "v_spark": 90
+  },
+  "variants": {
+   "2pin": [
+    "a",
+    "b"
+   ],
+   "3pin": [
+    "a",
+    "b",
+    "gnd"
+   ]
+  }
+ },
+ "darr": {
+  "name": "Darlington array",
+  "family": "transistors",
+  "params": {
+   "vce_sat": 0.9,
+   "imax": 0.5
+  },
+  "variants": {
+   "uln2003": [
+    "in1",
+    "in2",
+    "in3",
+    "in4",
+    "in5",
+    "in6",
+    "in7",
+    "gnd",
+    "com",
+    "out7",
+    "out6",
+    "out5",
+    "out4",
+    "out3",
+    "out2",
+    "out1"
+   ],
+   "uln2803": [
+    "in1",
+    "in2",
+    "in3",
+    "in4",
+    "in5",
+    "in6",
+    "in7",
+    "in8",
+    "gnd",
+    "com",
+    "out8",
+    "out7",
+    "out6",
+    "out5",
+    "out4",
+    "out3",
+    "out2",
+    "out1"
+   ]
+  }
+ },
+ "loadsw": {
+  "name": "Load switch / eFuse",
+  "family": "power",
+  "params": {
+   "ron": 0.03,
+   "t_rise": 0.001
+  },
+  "variants": {
+   "loadsw": [
+    "VIN",
+    "VOUT",
+    "ON",
+    "GND"
+   ],
+   "efuse": [
+    "VIN",
+    "VOUT",
+    "EN",
+    "ILIM",
+    "GND"
+   ],
+   "ideal_diode": [
+    "IN",
+    "OUT",
+    "CE",
+    "GND"
+   ],
+   "hiside": [
+    "IN",
+    "OUT",
+    "ON",
+    "GND"
+   ]
+  }
+ },
+ "hbridge2": {
+  "name": "Dual H-bridge driver",
+  "family": "motors",
+  "params": {
+   "ron": 0.36
+  },
+  "variants": {
+   "in_in": [
+    "AIN1",
+    "AIN2",
+    "BIN1",
+    "BIN2",
+    "AOUT1",
+    "AOUT2",
+    "BOUT1",
+    "BOUT2",
+    "VM",
+    "GND",
+    "nSLEEP"
+   ],
+   "pwm_dir": [
+    "AIN1",
+    "AIN2",
+    "PWMA",
+    "BIN1",
+    "BIN2",
+    "PWMB",
+    "STBY",
+    "AO1",
+    "AO2",
+    "BO1",
+    "BO2",
+    "VM",
+    "VCC",
+    "GND"
+   ]
+  }
+ },
+ "stepdrv": {
+  "name": "Stepper driver",
+  "family": "motors",
+  "params": {
+   "ilim": 1,
+   "ron": 0.4
+  },
+  "variants": {
+   "a4988": [
+    "EN",
+    "MS1",
+    "MS2",
+    "MS3",
+    "RST",
+    "SLP",
+    "STEP",
+    "DIR",
+    "VMOT",
+    "GND",
+    "1A",
+    "1B",
+    "2A",
+    "2B",
+    "VDD",
+    "VREF"
+   ],
+   "drv8825": [
+    "EN",
+    "MS1",
+    "MS2",
+    "MS3",
+    "RST",
+    "SLP",
+    "STEP",
+    "DIR",
+    "VMOT",
+    "GND",
+    "1A",
+    "1B",
+    "2A",
+    "2B",
+    "VDD",
+    "VREF"
+   ]
+  }
+ },
+ "inamp": {
+  "name": "Instrumentation amp",
+  "family": "analog",
+  "params": {
+   "gbw": 1000000,
+   "gain": 1
+  },
+  "variants": {
+   "rg": [
+    "in+",
+    "in−",
+    "rg1",
+    "rg2",
+    "ref",
+    "out",
+    "v+",
+    "v−"
+   ],
+   "fixed": [
+    "in+",
+    "in−",
+    "ref",
+    "out",
+    "v+",
+    "v−"
+   ],
+   "diff": [
+    "in+",
+    "in−",
+    "ref",
+    "out",
+    "v+",
+    "v−"
+   ]
+  }
+ },
+ "csa": {
+  "name": "Current-sense amp",
+  "family": "analog",
+  "params": {
+   "gain": 50
+  },
+  "variants": {
+   "uni": [
+    "IN+",
+    "IN−",
+    "OUT",
+    "VS",
+    "GND"
+   ],
+   "bidir": [
+    "IN+",
+    "IN−",
+    "OUT",
+    "VS",
+    "GND",
+    "REF"
+   ],
+   "hs": [
+    "IN+",
+    "IN−",
+    "OUT",
+    "VS",
+    "GND",
+    "REF1",
+    "REF2"
+   ]
+  }
+ },
+ "isense_hall": {
+  "name": "Hall current sensor",
+  "family": "sensors",
+  "params": {
+   "sens": 0.185
+  },
+  "variants": {
+   "*": [
+    "ip+",
+    "ip−",
+    "vcc",
+    "gnd",
+    "out",
+    "filt"
+   ]
+  }
+ },
+ "mult": {
+  "name": "Analog multiplier",
+  "family": "analog",
+  "params": {},
+  "variants": {
+   "*": [
+    "x1",
+    "x2",
+    "y1",
+    "y2",
+    "z",
+    "w",
+    "v+",
+    "v−"
+   ]
+  }
+ },
+ "ota": {
+  "name": "OTA",
+  "family": "analog",
+  "params": {},
+  "variants": {
+   "*": [
+    "in+",
+    "in−",
+    "iabc",
+    "out",
+    "v+",
+    "v−"
+   ]
+  }
+ },
+ "audioamp": {
+  "name": "Audio amplifier",
+  "family": "audio",
+  "params": {
+   "gain": 20
+  },
+  "variants": {
+   "btl": [
+    "IN+",
+    "IN−",
+    "OUT+",
+    "OUT−",
+    "VDD",
+    "GND",
+    "SD"
+   ],
+   "se": [
+    "IN",
+    "OUT",
+    "VDD",
+    "GND",
+    "SD"
+   ],
+   "lm386": [
+    "GAIN1",
+    "IN−",
+    "IN+",
+    "GND",
+    "OUT",
+    "VS",
+    "BYP",
+    "GAIN8"
+   ]
+  }
+ },
+ "ldo": {
+  "name": "LDO regulator IC",
+  "family": "power",
+  "params": {
+   "vset": 3.3,
+   "vdo": 0.3,
+   "ilim": 0.6
+  },
+  "variants": {
+   "fixed3": [
+    "IN",
+    "GND",
+    "OUT"
+   ],
+   "adj3": [
+    "ADJ",
+    "OUT",
+    "IN"
+   ],
+   "en5": [
+    "IN",
+    "GND",
+    "EN",
+    "NC",
+    "OUT"
+   ],
+   "en_pg": [
+    "IN",
+    "OUT",
+    "EN",
+    "PG",
+    "GND"
+   ],
+   "neg3": [
+    "GND",
+    "IN",
+    "OUT"
+   ],
+   "ams1117": [
+    "GND",
+    "OUT",
+    "IN"
+   ]
+  }
+ },
+ "buckic": {
+  "name": "Buck converter IC",
+  "family": "power",
+  "params": {
+   "vref": 0.8,
+   "fsw": 500000,
+   "ilim": 3
+  },
+  "variants": {
+   "async": [
+    "VIN",
+    "SW",
+    "GND",
+    "FB",
+    "EN",
+    "BST"
+   ],
+   "sync": [
+    "VIN",
+    "SW",
+    "GND",
+    "FB",
+    "EN",
+    "BST",
+    "PG"
+   ],
+   "module": [
+    "VIN",
+    "SW",
+    "GND",
+    "FB",
+    "EN",
+    "BST"
+   ]
+  }
+ },
+ "boostic": {
+  "name": "Boost converter IC",
+  "family": "power",
+  "params": {
+   "vref": 0.6,
+   "fsw": 1200000,
+   "ilim": 4
+  },
+  "variants": {
+   "async": [
+    "SW",
+    "GND",
+    "FB",
+    "EN",
+    "VIN"
+   ],
+   "sync": [
+    "SW",
+    "GND",
+    "FB",
+    "EN",
+    "VIN",
+    "VOUT"
+   ]
+  }
+ },
+ "charger": {
+  "name": "Li-ion charger IC",
+  "family": "power",
+  "params": {
+   "vfloat": 4.2,
+   "k_prog": 1200
+  },
+  "variants": {
+   "tp4056": [
+    "TEMP",
+    "PROG",
+    "GND",
+    "VCC",
+    "BAT",
+    "STDBY",
+    "CHRG",
+    "CE"
+   ],
+   "mcp73831": [
+    "STAT",
+    "VSS",
+    "VBAT",
+    "VDD",
+    "PROG"
+   ]
+  }
+ },
+ "batprot": {
+  "name": "Battery protection IC",
+  "family": "power",
+  "params": {
+   "v_oc": 4.25,
+   "v_od": 2.4
+  },
+  "variants": {
+   "*": [
+    "OD",
+    "CS",
+    "OC",
+    "TD",
+    "VCC",
+    "GND"
+   ]
+  }
+ },
+ "psu_module": {
+  "name": "Power module",
+  "family": "power",
+  "params": {
+   "vout": 5,
+   "pout": 3
+  },
+  "variants": {
+   "dcdc": [
+    "VIN",
+    "GND",
+    "VOUT",
+    "EN"
+   ],
+   "dcdc_iso": [
+    "VIN+",
+    "VIN−",
+    "VOUT+",
+    "VOUT−"
+   ],
+   "acdc": [
+    "L",
+    "N",
+    "V+",
+    "V−"
+   ]
+  }
+ },
+ "offline": {
+  "name": "Off-line switcher IC",
+  "family": "power",
+  "params": {
+   "ilim": 0.25,
+   "fsw": 66000
+  },
+  "variants": {
+   "buck": [
+    "D",
+    "S",
+    "FB",
+    "BP"
+   ],
+   "flyback": [
+    "D",
+    "S",
+    "FB",
+    "VDD"
+   ]
+  }
+ },
+ "led_rgb": {
+  "name": "RGB LED",
+  "family": "opto",
+  "params": {
+   "vf_r": 2,
+   "vf_g": 3.1,
+   "vf_b": 3.1
+  },
+  "variants": {
+   "cc": [
+    "r",
+    "g",
+    "b",
+    "com"
+   ],
+   "ca": [
+    "r",
+    "g",
+    "b",
+    "com"
+   ]
+  }
+ },
+ "led_bar": {
+  "name": "LED bar graph",
+  "family": "opto",
+  "params": {
+   "vf": 2,
+   "color": "red"
+  },
+  "variants": {
+   "4": [
+    "a1",
+    "k1",
+    "a2",
+    "k2",
+    "a3",
+    "k3",
+    "a4",
+    "k4"
+   ],
+   "8": [
+    "a1",
+    "k1",
+    "a2",
+    "k2",
+    "a3",
+    "k3",
+    "a4",
+    "k4",
+    "a5",
+    "k5",
+    "a6",
+    "k6",
+    "a7",
+    "k7",
+    "a8",
+    "k8"
+   ],
+   "10": [
+    "a1",
+    "k1",
+    "a2",
+    "k2",
+    "a3",
+    "k3",
+    "a4",
+    "k4",
+    "a5",
+    "k5",
+    "a6",
+    "k6",
+    "a7",
+    "k7",
+    "a8",
+    "k8",
+    "a9",
+    "k9",
+    "a10",
+    "k10"
+   ]
+  }
+ },
+ "seg7": {
+  "name": "7-segment display",
+  "family": "displays",
+  "params": {
+   "vf": 2,
+   "color": "red"
+  },
+  "variants": {
+   "cc": [
+    "a",
+    "b",
+    "c",
+    "d",
+    "e",
+    "f",
+    "g",
+    "dp",
+    "com"
+   ],
+   "ca": [
+    "a",
+    "b",
+    "c",
+    "d",
+    "e",
+    "f",
+    "g",
+    "dp",
+    "com"
+   ]
+  }
+ },
+ "seg7x4": {
+  "name": "4-digit 7-segment",
+  "family": "displays",
+  "params": {
+   "vf": 2,
+   "color": "red"
+  },
+  "variants": {
+   "cc": [
+    "a",
+    "b",
+    "c",
+    "d",
+    "e",
+    "f",
+    "g",
+    "dp",
+    "d1",
+    "d2",
+    "d3",
+    "d4"
+   ],
+   "ca": [
+    "a",
+    "b",
+    "c",
+    "d",
+    "e",
+    "f",
+    "g",
+    "dp",
+    "d1",
+    "d2",
+    "d3",
+    "d4"
+   ]
+  }
+ },
+ "ledmatrix": {
+  "name": "LED matrix 8×8",
+  "family": "displays",
+  "params": {
+   "vf": 2,
+   "color": "red"
+  },
+  "variants": {
+   "row_anode": [
+    "r1",
+    "r2",
+    "r3",
+    "r4",
+    "r5",
+    "r6",
+    "r7",
+    "r8",
+    "c1",
+    "c2",
+    "c3",
+    "c4",
+    "c5",
+    "c6",
+    "c7",
+    "c8"
+   ],
+   "row_cathode": [
+    "r1",
+    "r2",
+    "r3",
+    "r4",
+    "r5",
+    "r6",
+    "r7",
+    "r8",
+    "c1",
+    "c2",
+    "c3",
+    "c4",
+    "c5",
+    "c6",
+    "c7",
+    "c8"
+   ]
+  }
+ },
+ "ws2812": {
+  "name": "Addressable LED",
+  "family": "opto",
+  "params": {
+   "i_led": 0.012
+  },
+  "variants": {
+   "ws2812b": [
+    "VDD",
+    "DOUT",
+    "GND",
+    "DIN"
+   ],
+   "sk6812_rgbw": [
+    "VDD",
+    "DOUT",
+    "GND",
+    "DIN"
+   ]
+  }
+ },
+ "phototr": {
+  "name": "Phototransistor",
+  "family": "opto",
+  "params": {
+   "s_lux": 0.000001,
+   "lux": 100
+  },
+  "variants": {
+   "2pin": [
+    "collector",
+    "emitter"
+   ],
+   "3pin": [
+    "collector",
+    "emitter",
+    "base"
+   ]
+  }
+ },
+ "irrx": {
+  "name": "IR receiver module",
+  "family": "opto",
+  "params": {
+   "f0": 38000
+  },
+  "variants": {
+   "*": [
+    "OUT",
+    "GND",
+    "VS"
+   ]
+  }
+ },
+ "display": {
+  "name": "Display module",
+  "family": "displays",
+  "params": {
+   "idd": 0.0015
+  },
+  "variants": {
+   "hd44780": [
+    "VSS",
+    "VDD",
+    "V0",
+    "RS",
+    "RW",
+    "E",
+    "D0",
+    "D1",
+    "D2",
+    "D3",
+    "D4",
+    "D5",
+    "D6",
+    "D7",
+    "A",
+    "K"
+   ],
+   "oled_i2c": [
+    "GND",
+    "VCC",
+    "SCL",
+    "SDA"
+   ],
+   "oled_spi": [
+    "GND",
+    "VCC",
+    "D0",
+    "D1",
+    "RES",
+    "DC",
+    "CS"
+   ],
+   "tft_spi": [
+    "VCC",
+    "GND",
+    "CS",
+    "RESET",
+    "DC",
+    "SDI",
+    "SCK",
+    "LED",
+    "SDO"
+   ],
+   "epaper": [
+    "VCC",
+    "GND",
+    "DIN",
+    "CLK",
+    "CS",
+    "DC",
+    "RST",
+    "BUSY"
+   ]
+  }
+ },
+ "hall": {
+  "name": "Hall sensor",
+  "family": "sensors",
+  "params": {
+   "b": 0,
+   "bop": 10,
+   "brp": 7
+  },
+  "variants": {
+   "switch": [
+    "VCC",
+    "GND",
+    "OUT"
+   ],
+   "latch": [
+    "VCC",
+    "GND",
+    "OUT"
+   ],
+   "omni": [
+    "VCC",
+    "GND",
+    "OUT"
+   ],
+   "linear": [
+    "VCC",
+    "GND",
+    "OUT"
+   ]
+  }
+ },
+ "asensor": {
+  "name": "Analog sensor",
+  "family": "sensors",
+  "params": {
+   "x": 25,
+   "sens": 0.01,
+   "offset": 0
+  },
+  "variants": {
+   "temp": [
+    "VCC",
+    "GND",
+    "OUT"
+   ],
+   "pressure": [
+    "VCC",
+    "GND",
+    "OUT"
+   ],
+   "humidity": [
+    "VCC",
+    "GND",
+    "OUT"
+   ],
+   "light": [
+    "VCC",
+    "GND",
+    "OUT"
+   ],
+   "accel": [
+    "VCC",
+    "GND",
+    "OUT"
+   ],
+   "generic": [
+    "VCC",
+    "GND",
+    "OUT"
+   ]
+  }
+ },
+ "bridge_sensor": {
+  "name": "Bridge sensor",
+  "family": "sensors",
+  "params": {
+   "r_bridge": 350,
+   "sens": 2,
+   "x": 0
+  },
+  "variants": {
+   "loadcell": [
+    "exc+",
+    "exc−",
+    "out+",
+    "out−"
+   ],
+   "pressure": [
+    "exc+",
+    "exc−",
+    "out+",
+    "out−"
+   ]
+  }
+ },
+ "gas": {
+  "name": "Gas sensor",
+  "family": "sensors",
+  "params": {
+   "r_h": 33,
+   "ppm": 100
+  },
+  "variants": {
+   "mq2": [
+    "h1",
+    "h2",
+    "a",
+    "b"
+   ],
+   "mq135": [
+    "h1",
+    "h2",
+    "a",
+    "b"
+   ],
+   "mq7": [
+    "h1",
+    "h2",
+    "a",
+    "b"
+   ]
+  }
+ },
+ "mic": {
+  "name": "Microphone",
+  "family": "audio",
+  "params": {
+   "sens": -42,
+   "spl": 94,
+   "tone_f": 1000
+  },
+  "variants": {
+   "electret": [
+    "out",
+    "gnd"
+   ],
+   "mems_analog": [
+    "VDD",
+    "GND",
+    "OUT"
+   ],
+   "mems_pdm": [
+    "VDD",
+    "GND",
+    "CLK",
+    "DATA",
+    "LR"
+   ]
+  }
+ },
+ "touch": {
+  "name": "Touch sensor IC",
+  "family": "sensors",
+  "params": {
+   "touch": 0
+  },
+  "variants": {
+   "*": [
+    "Q",
+    "VSS",
+    "I",
+    "AHLB",
+    "VDD",
+    "TOG"
+   ]
+  }
+ },
+ "pir": {
+  "name": "PIR motion module",
+  "family": "sensors",
+  "params": {
+   "motion": 0,
+   "t_hold": 2
+  },
+  "variants": {
+   "*": [
+    "VCC",
+    "OUT",
+    "GND"
+   ]
+  }
+ },
+ "ultrasonic": {
+  "name": "Ultrasonic ranger",
+  "family": "sensors",
+  "params": {
+   "dist": 0.5
+  },
+  "variants": {
+   "*": [
+    "VCC",
+    "TRIG",
+    "ECHO",
+    "GND"
+   ]
+  }
+ },
+ "gate": {
+  "name": "Logic gate",
+  "family": "logic",
+  "params": {
+   "family": "hc",
+   "vcc": 5
+  },
+  "variants": {
+   "and2": [
+    "in1",
+    "in2",
+    "out"
+   ],
+   "and2_p": [
+    "in1",
+    "in2",
+    "out",
+    "VCC",
+    "GND"
+   ],
+   "and3": [
+    "in1",
+    "in2",
+    "in3",
+    "out"
+   ],
+   "and3_p": [
+    "in1",
+    "in2",
+    "in3",
+    "out",
+    "VCC",
+    "GND"
+   ],
+   "and4": [
+    "in1",
+    "in2",
+    "in3",
+    "in4",
+    "out"
+   ],
+   "and4_p": [
+    "in1",
+    "in2",
+    "in3",
+    "in4",
+    "out",
+    "VCC",
+    "GND"
+   ],
+   "and8": [
+    "in1",
+    "in2",
+    "in3",
+    "in4",
+    "in5",
+    "in6",
+    "in7",
+    "in8",
+    "out"
+   ],
+   "and8_p": [
+    "in1",
+    "in2",
+    "in3",
+    "in4",
+    "in5",
+    "in6",
+    "in7",
+    "in8",
+    "out",
+    "VCC",
+    "GND"
+   ],
+   "nand2": [
+    "in1",
+    "in2",
+    "out"
+   ],
+   "nand2_p": [
+    "in1",
+    "in2",
+    "out",
+    "VCC",
+    "GND"
+   ],
+   "nand3": [
+    "in1",
+    "in2",
+    "in3",
+    "out"
+   ],
+   "nand3_p": [
+    "in1",
+    "in2",
+    "in3",
+    "out",
+    "VCC",
+    "GND"
+   ],
+   "nand4": [
+    "in1",
+    "in2",
+    "in3",
+    "in4",
+    "out"
+   ],
+   "nand4_p": [
+    "in1",
+    "in2",
+    "in3",
+    "in4",
+    "out",
+    "VCC",
+    "GND"
+   ],
+   "nand8": [
+    "in1",
+    "in2",
+    "in3",
+    "in4",
+    "in5",
+    "in6",
+    "in7",
+    "in8",
+    "out"
+   ],
+   "nand8_p": [
+    "in1",
+    "in2",
+    "in3",
+    "in4",
+    "in5",
+    "in6",
+    "in7",
+    "in8",
+    "out",
+    "VCC",
+    "GND"
+   ],
+   "or2": [
+    "in1",
+    "in2",
+    "out"
+   ],
+   "or2_p": [
+    "in1",
+    "in2",
+    "out",
+    "VCC",
+    "GND"
+   ],
+   "or3": [
+    "in1",
+    "in2",
+    "in3",
+    "out"
+   ],
+   "or3_p": [
+    "in1",
+    "in2",
+    "in3",
+    "out",
+    "VCC",
+    "GND"
+   ],
+   "or4": [
+    "in1",
+    "in2",
+    "in3",
+    "in4",
+    "out"
+   ],
+   "or4_p": [
+    "in1",
+    "in2",
+    "in3",
+    "in4",
+    "out",
+    "VCC",
+    "GND"
+   ],
+   "or8": [
+    "in1",
+    "in2",
+    "in3",
+    "in4",
+    "in5",
+    "in6",
+    "in7",
+    "in8",
+    "out"
+   ],
+   "or8_p": [
+    "in1",
+    "in2",
+    "in3",
+    "in4",
+    "in5",
+    "in6",
+    "in7",
+    "in8",
+    "out",
+    "VCC",
+    "GND"
+   ],
+   "nor2": [
+    "in1",
+    "in2",
+    "out"
+   ],
+   "nor2_p": [
+    "in1",
+    "in2",
+    "out",
+    "VCC",
+    "GND"
+   ],
+   "nor3": [
+    "in1",
+    "in2",
+    "in3",
+    "out"
+   ],
+   "nor3_p": [
+    "in1",
+    "in2",
+    "in3",
+    "out",
+    "VCC",
+    "GND"
+   ],
+   "nor4": [
+    "in1",
+    "in2",
+    "in3",
+    "in4",
+    "out"
+   ],
+   "nor4_p": [
+    "in1",
+    "in2",
+    "in3",
+    "in4",
+    "out",
+    "VCC",
+    "GND"
+   ],
+   "nor8": [
+    "in1",
+    "in2",
+    "in3",
+    "in4",
+    "in5",
+    "in6",
+    "in7",
+    "in8",
+    "out"
+   ],
+   "nor8_p": [
+    "in1",
+    "in2",
+    "in3",
+    "in4",
+    "in5",
+    "in6",
+    "in7",
+    "in8",
+    "out",
+    "VCC",
+    "GND"
+   ],
+   "xor2": [
+    "in1",
+    "in2",
+    "out"
+   ],
+   "xor2_p": [
+    "in1",
+    "in2",
+    "out",
+    "VCC",
+    "GND"
+   ],
+   "xnor2": [
+    "in1",
+    "in2",
+    "out"
+   ],
+   "xnor2_p": [
+    "in1",
+    "in2",
+    "out",
+    "VCC",
+    "GND"
+   ],
+   "buf": [
+    "in",
+    "out"
+   ],
+   "buf_p": [
+    "in",
+    "out",
+    "VCC",
+    "GND"
+   ],
+   "inv": [
+    "in",
+    "out"
+   ],
+   "inv_p": [
+    "in",
+    "out",
+    "VCC",
+    "GND"
+   ],
+   "buf_st": [
+    "in",
+    "out"
+   ],
+   "buf_st_p": [
+    "in",
+    "out",
+    "VCC",
+    "GND"
+   ],
+   "inv_st": [
+    "in",
+    "out"
+   ],
+   "inv_st_p": [
+    "in",
+    "out",
+    "VCC",
+    "GND"
+   ],
+   "tri_buf": [
+    "in",
+    "oe",
+    "out"
+   ],
+   "tri_buf_p": [
+    "in",
+    "oe",
+    "out",
+    "VCC",
+    "GND"
+   ],
+   "tri_inv": [
+    "in",
+    "oe",
+    "out"
+   ],
+   "tri_inv_p": [
+    "in",
+    "oe",
+    "out",
+    "VCC",
+    "GND"
+   ]
+  }
+ },
+ "logic": {
+  "name": "Logic IC (74xx / 4000)",
+  "family": "logic",
+  "params": {
+   "family": "hc"
+  },
+  "variants": {
+   "14": [
+    "1A",
+    "1Y",
+    "2A",
+    "2Y",
+    "3A",
+    "3Y",
+    "GND",
+    "4Y",
+    "4A",
+    "5Y",
+    "5A",
+    "6Y",
+    "6A",
+    "VCC"
+   ],
+   "32": [
+    "1A",
+    "1B",
+    "1Y",
+    "2A",
+    "2B",
+    "2Y",
+    "GND",
+    "3Y",
+    "3A",
+    "3B",
+    "4Y",
+    "4A",
+    "4B",
+    "VCC"
+   ],
+   "74": [
+    "1nCLR",
+    "1D",
+    "1CLK",
+    "1nPRE",
+    "1Q",
+    "1nQ",
+    "GND",
+    "2nQ",
+    "2Q",
+    "2nPRE",
+    "2CLK",
+    "2D",
+    "2nCLR",
+    "VCC"
+   ],
+   "86": [
+    "1A",
+    "1B",
+    "1Y",
+    "2A",
+    "2B",
+    "2Y",
+    "GND",
+    "3Y",
+    "3A",
+    "3B",
+    "4Y",
+    "4A",
+    "4B",
+    "VCC"
+   ],
+   "123": [
+    "1nA",
+    "1B",
+    "1nCLR",
+    "1nQ",
+    "2Q",
+    "2CEXT",
+    "2REXT",
+    "GND",
+    "2nA",
+    "2B",
+    "2nCLR",
+    "2nQ",
+    "1Q",
+    "1CEXT",
+    "1REXT",
+    "VCC"
+   ],
+   "125": [
+    "1nOE",
+    "1A",
+    "1Y",
+    "2nOE",
+    "2A",
+    "2Y",
+    "GND",
+    "3Y",
+    "3A",
+    "3nOE",
+    "4Y",
+    "4A",
+    "4nOE",
+    "VCC"
+   ],
+   "138": [
+    "A",
+    "B",
+    "C",
+    "nG2A",
+    "nG2B",
+    "G1",
+    "nY7",
+    "GND",
+    "nY6",
+    "nY5",
+    "nY4",
+    "nY3",
+    "nY2",
+    "nY1",
+    "nY0",
+    "VCC"
+   ],
+   "151": [
+    "D3",
+    "D2",
+    "D1",
+    "D0",
+    "Y",
+    "nW",
+    "nG",
+    "GND",
+    "C",
+    "B",
+    "A",
+    "D7",
+    "D6",
+    "D5",
+    "D4",
+    "VCC"
+   ],
+   "157": [
+    "S",
+    "1A",
+    "1B",
+    "1Y",
+    "2A",
+    "2B",
+    "2Y",
+    "GND",
+    "3Y",
+    "3B",
+    "3A",
+    "4Y",
+    "4B",
+    "4A",
+    "nG",
+    "VCC"
+   ],
+   "161": [
+    "nCLR",
+    "CLK",
+    "A",
+    "B",
+    "C",
+    "D",
+    "ENP",
+    "GND",
+    "nLOAD",
+    "ENT",
+    "QD",
+    "QC",
+    "QB",
+    "QA",
+    "RCO",
+    "VCC"
+   ],
+   "164": [
+    "A",
+    "B",
+    "QA",
+    "QB",
+    "QC",
+    "QD",
+    "GND",
+    "CLK",
+    "nCLR",
+    "QE",
+    "QF",
+    "QG",
+    "QH",
+    "VCC"
+   ],
+   "165": [
+    "SH_nLD",
+    "CLK",
+    "E",
+    "F",
+    "G",
+    "H",
+    "nQH",
+    "GND",
+    "QH",
+    "SER",
+    "A",
+    "B",
+    "C",
+    "D",
+    "CLK_INH",
+    "VCC"
+   ],
+   "244": [
+    "1nOE",
+    "1A1",
+    "2Y4",
+    "1A2",
+    "2Y3",
+    "1A3",
+    "2Y2",
+    "1A4",
+    "2Y1",
+    "GND",
+    "2A1",
+    "1Y4",
+    "2A2",
+    "1Y3",
+    "2A3",
+    "1Y2",
+    "2A4",
+    "1Y1",
+    "2nOE",
+    "VCC"
+   ],
+   "245": [
+    "DIR",
+    "A1",
+    "A2",
+    "A3",
+    "A4",
+    "A5",
+    "A6",
+    "A7",
+    "A8",
+    "GND",
+    "B8",
+    "B7",
+    "B6",
+    "B5",
+    "B4",
+    "B3",
+    "B2",
+    "B1",
+    "nOE",
+    "VCC"
+   ],
+   "573": [
+    "nOE",
+    "D1",
+    "D2",
+    "D3",
+    "D4",
+    "D5",
+    "D6",
+    "D7",
+    "D8",
+    "GND",
+    "LE",
+    "Q8",
+    "Q7",
+    "Q6",
+    "Q5",
+    "Q4",
+    "Q3",
+    "Q2",
+    "Q1",
+    "VCC"
+   ],
+   "574": [
+    "nOE",
+    "D1",
+    "D2",
+    "D3",
+    "D4",
+    "D5",
+    "D6",
+    "D7",
+    "D8",
+    "GND",
+    "CLK",
+    "Q8",
+    "Q7",
+    "Q6",
+    "Q5",
+    "Q4",
+    "Q3",
+    "Q2",
+    "Q1",
+    "VCC"
+   ],
+   "595": [
+    "QB",
+    "QC",
+    "QD",
+    "QE",
+    "QF",
+    "QG",
+    "QH",
+    "GND",
+    "QH'",
+    "nSRCLR",
+    "SRCLK",
+    "RCLK",
+    "nOE",
+    "SER",
+    "QA",
+    "VCC"
+   ],
+   "4017": [
+    "Q5",
+    "Q1",
+    "Q0",
+    "Q2",
+    "Q6",
+    "Q7",
+    "Q3",
+    "VSS",
+    "Q8",
+    "Q4",
+    "Q9",
+    "CO",
+    "CLK_INH",
+    "CLK",
+    "RST",
+    "VDD"
+   ],
+   "4040": [
+    "Q12",
+    "Q6",
+    "Q5",
+    "Q7",
+    "Q4",
+    "Q3",
+    "Q2",
+    "VSS",
+    "Q1",
+    "CLK",
+    "RST",
+    "Q9",
+    "Q8",
+    "Q10",
+    "Q11",
+    "VDD"
+   ],
+   "4060": [
+    "Q12",
+    "Q13",
+    "Q14",
+    "Q6",
+    "Q5",
+    "Q7",
+    "Q4",
+    "VSS",
+    "PHO",
+    "PHOB",
+    "PHI",
+    "RST",
+    "Q9",
+    "Q8",
+    "Q10",
+    "VDD"
+   ],
+   "4511": [
+    "B",
+    "C",
+    "nLT",
+    "nBL",
+    "LE",
+    "D",
+    "A",
+    "VSS",
+    "e",
+    "d",
+    "c",
+    "b",
+    "a",
+    "g",
+    "f",
+    "VDD"
+   ],
+   "00": [
+    "1A",
+    "1B",
+    "1Y",
+    "2A",
+    "2B",
+    "2Y",
+    "GND",
+    "3Y",
+    "3A",
+    "3B",
+    "4Y",
+    "4A",
+    "4B",
+    "VCC"
+   ],
+   "08": [
+    "1A",
+    "1B",
+    "1Y",
+    "2A",
+    "2B",
+    "2Y",
+    "GND",
+    "3Y",
+    "3A",
+    "3B",
+    "4Y",
+    "4A",
+    "4B",
+    "VCC"
+   ],
+   "02": [
+    "1Y",
+    "1A",
+    "1B",
+    "2Y",
+    "2A",
+    "2B",
+    "GND",
+    "3A",
+    "3B",
+    "3Y",
+    "4A",
+    "4B",
+    "4Y",
+    "VCC"
+   ],
+   "04": [
+    "1A",
+    "1Y",
+    "2A",
+    "2Y",
+    "3A",
+    "3Y",
+    "GND",
+    "4Y",
+    "4A",
+    "5Y",
+    "5A",
+    "6Y",
+    "6A",
+    "VCC"
+   ],
+   "1g00": [
+    "A",
+    "B",
+    "GND",
+    "Y",
+    "VCC"
+   ],
+   "1g08": [
+    "A",
+    "B",
+    "GND",
+    "Y",
+    "VCC"
+   ],
+   "1g32": [
+    "A",
+    "B",
+    "GND",
+    "Y",
+    "VCC"
+   ],
+   "1g86": [
+    "A",
+    "B",
+    "GND",
+    "Y",
+    "VCC"
+   ],
+   "1g04": [
+    "NC",
+    "A",
+    "GND",
+    "Y",
+    "VCC"
+   ],
+   "1g14": [
+    "NC",
+    "A",
+    "GND",
+    "Y",
+    "VCC"
+   ],
+   "1g125": [
+    "nOE",
+    "A",
+    "GND",
+    "Y",
+    "VCC"
+   ]
+  }
+ },
+ "lvlshift": {
+  "name": "Level translator",
+  "family": "logic",
+  "params": {},
+  "variants": {
+   "txs2": [
+    "VCCA",
+    "VCCB",
+    "OE",
+    "GND",
+    "A1",
+    "A2",
+    "B1",
+    "B2"
+   ],
+   "txs8": [
+    "VCCA",
+    "VCCB",
+    "OE",
+    "GND",
+    "A1",
+    "A2",
+    "A3",
+    "A4",
+    "A5",
+    "A6",
+    "A7",
+    "A8",
+    "B1",
+    "B2",
+    "B3",
+    "B4",
+    "B5",
+    "B6",
+    "B7",
+    "B8"
+   ],
+   "1t45": [
+    "VCCA",
+    "GND",
+    "A",
+    "B",
+    "DIR",
+    "VCCB"
+   ],
+   "2t45": [
+    "VCCA",
+    "A1",
+    "A2",
+    "GND",
+    "DIR",
+    "B2",
+    "B1",
+    "VCCB"
+   ]
+  }
+ },
+ "rs485": {
+  "name": "RS-485 transceiver",
+  "family": "interface",
+  "params": {},
+  "variants": {
+   "*": [
+    "RO",
+    "nRE",
+    "DE",
+    "DI",
+    "GND",
+    "A",
+    "B",
+    "VCC"
+   ]
+  }
+ },
+ "can": {
+  "name": "CAN transceiver",
+  "family": "interface",
+  "params": {},
+  "variants": {
+   "5v": [
+    "TXD",
+    "GND",
+    "VCC",
+    "RXD",
+    "VREF",
+    "CANL",
+    "CANH",
+    "S"
+   ],
+   "3v3": [
+    "D",
+    "GND",
+    "VCC",
+    "R",
+    "VREF",
+    "CANL",
+    "CANH",
+    "RS"
+   ]
+  }
+ },
+ "rs232": {
+  "name": "RS-232 transceiver",
+  "family": "interface",
+  "params": {},
+  "variants": {
+   "max232": [
+    "C1+",
+    "V+",
+    "C1−",
+    "C2+",
+    "C2−",
+    "V−",
+    "T2OUT",
+    "R2IN",
+    "R2OUT",
+    "T2IN",
+    "T1IN",
+    "R1OUT",
+    "R1IN",
+    "T1OUT",
+    "GND",
+    "VCC"
+   ],
+   "max3232": [
+    "C1+",
+    "V+",
+    "C1−",
+    "C2+",
+    "C2−",
+    "V−",
+    "T2OUT",
+    "R2IN",
+    "R2OUT",
+    "T2IN",
+    "T1IN",
+    "R1OUT",
+    "R1IN",
+    "T1OUT",
+    "GND",
+    "VCC"
+   ]
+  }
+ },
+ "isolator": {
+  "name": "Digital isolator",
+  "family": "interface",
+  "params": {},
+  "variants": {
+   "2ch": [
+    "VCC1",
+    "INA",
+    "INB",
+    "GND1",
+    "GND2",
+    "OUTB",
+    "OUTA",
+    "VCC2"
+   ],
+   "4ch": [
+    "VCC1",
+    "GND1",
+    "INA",
+    "INB",
+    "INC",
+    "IND",
+    "EN2",
+    "GND2",
+    "OUTD",
+    "OUTC",
+    "OUTB",
+    "OUTA",
+    "VCC2"
+   ],
+   "i2c": [
+    "VCC1",
+    "SDA1",
+    "SCL1",
+    "GND1",
+    "GND2",
+    "SCL2",
+    "SDA2",
+    "VCC2"
+   ]
+  }
+ },
+ "chip": {
+  "name": "IC placeholder",
+  "family": "interface",
+  "params": {
+   "idd": 0.001
+  },
+  "variants": {
+   "generic": [
+    "1",
+    "2",
+    "3",
+    "4"
+   ],
+   "eeprom": [
+    "A0",
+    "A1",
+    "A2",
+    "VSS",
+    "SDA",
+    "SCL",
+    "WP",
+    "VCC"
+   ],
+   "spi_flash": [
+    "nCS",
+    "DO",
+    "nWP",
+    "GND",
+    "DI",
+    "CLK",
+    "nHOLD",
+    "VCC"
+   ],
+   "i2c_dev": [
+    "VDD",
+    "GND",
+    "SCL",
+    "SDA",
+    "INT",
+    "ADDR"
+   ],
+   "spi_dev": [
+    "VDD",
+    "GND",
+    "SCK",
+    "MOSI",
+    "MISO",
+    "CS",
+    "INT"
+   ],
+   "usb_uart": [
+    "GND",
+    "TXD",
+    "RXD",
+    "V3",
+    "UD+",
+    "UD−",
+    "NC1",
+    "NC2",
+    "CTS",
+    "DSR",
+    "RI",
+    "DCD",
+    "DTR",
+    "RTS",
+    "R232",
+    "VCC"
+   ],
+   "rtc": [
+    "32K",
+    "VCC",
+    "INT",
+    "RST",
+    "GND",
+    "VBAT",
+    "SDA",
+    "SCL"
+   ]
+  }
+ },
+ "mcu": {
+  "name": "Microcontroller",
+  "family": "mcu",
+  "params": {
+   "idd": 0.01
+  },
+  "variants": {
+   "generic": [
+    "VDD",
+    "GND",
+    "PA0",
+    "PA1",
+    "PB0",
+    "PB1"
+   ],
+   "atmega328p_tqfp32": [
+    "PD3",
+    "PD4",
+    "GND_3",
+    "VCC_4",
+    "GND_5",
+    "VCC_6",
+    "PB6",
+    "PB7",
+    "PD5",
+    "PD6",
+    "PD7",
+    "PB0",
+    "PB1",
+    "PB2",
+    "PB3",
+    "PB4",
+    "PB5",
+    "AVCC",
+    "ADC6",
+    "AREF",
+    "GND_21",
+    "ADC7",
+    "PC0",
+    "PC1",
+    "PC2",
+    "PC3",
+    "PC4",
+    "PC5",
+    "PC6",
+    "PD0",
+    "PD1",
+    "PD2"
+   ],
+   "attiny85_dip8": [
+    "PB5",
+    "PB3",
+    "PB4",
+    "GND",
+    "PB0",
+    "PB1",
+    "PB2",
+    "VCC"
+   ],
+   "stm32f103c8_lqfp48": [
+    "VBAT",
+    "PC13",
+    "PC14",
+    "PC15",
+    "PD0",
+    "PD1",
+    "NRST",
+    "VSSA",
+    "VDDA",
+    "PA0",
+    "PA1",
+    "PA2",
+    "PA3",
+    "PA4",
+    "PA5",
+    "PA6",
+    "PA7",
+    "PB0",
+    "PB1",
+    "PB2",
+    "PB10",
+    "PB11",
+    "VSS_1",
+    "VDD_1",
+    "PB12",
+    "PB13",
+    "PB14",
+    "PB15",
+    "PA8",
+    "PA9",
+    "PA10",
+    "PA11",
+    "PA12",
+    "PA13",
+    "VSS_2",
+    "VDD_2",
+    "PA14",
+    "PA15",
+    "PB3",
+    "PB4",
+    "PB5",
+    "PB6",
+    "PB7",
+    "BOOT0",
+    "PB8",
+    "PB9",
+    "VSS_3",
+    "VDD_3"
+   ]
+  }
+ },
+ "timer556": {
+  "name": "556 dual timer",
+  "family": "timing",
+  "params": {},
+  "variants": {
+   "*": [
+    "DIS1",
+    "THR1",
+    "CTRL1",
+    "RST1",
+    "OUT1",
+    "TRIG1",
+    "GND",
+    "TRIG2",
+    "OUT2",
+    "RST2",
+    "CTRL2",
+    "THR2",
+    "DIS2",
+    "VCC"
+   ]
+  }
+ },
+ "digipot": {
+  "name": "Digital potentiometer",
+  "family": "mixed",
+  "params": {
+   "r": 10000,
+   "steps": 100,
+   "code": 50
+  },
+  "variants": {
+   "updown": [
+    "nINC",
+    "U_nD",
+    "VH",
+    "VSS",
+    "VW",
+    "VL",
+    "nCS",
+    "VCC"
+   ],
+   "spi": [
+    "nCS",
+    "SCK",
+    "SDI_SDO",
+    "VSS",
+    "P0A",
+    "P0W",
+    "P0B",
+    "VDD"
+   ],
+   "i2c": [
+    "VDD",
+    "VSS",
+    "SCL",
+    "SDA",
+    "W",
+    "B"
+   ]
+  }
+ },
+ "conn": {
+  "name": "Connector",
+  "family": "connectors",
+  "params": {
+   "n": 4
+  },
+  "variants": {
+   "1xN": [
+    "1",
+    "2",
+    "3",
+    "4"
+   ],
+   "2xN": [
+    "1",
+    "2",
+    "3",
+    "4",
+    "5",
+    "6",
+    "7",
+    "8"
+   ],
+   "usb_c": [
+    "VBUS",
+    "GND",
+    "CC1",
+    "CC2",
+    "D+",
+    "D-",
+    "SBU1",
+    "SBU2",
+    "SHIELD"
+   ],
+   "usb_micro": [
+    "VBUS",
+    "D-",
+    "D+",
+    "ID",
+    "GND",
+    "SHIELD"
+   ],
+   "usb_a": [
+    "VBUS",
+    "D-",
+    "D+",
+    "GND",
+    "SHIELD"
+   ],
+   "barrel": [
+    "TIP",
+    "SLEEVE",
+    "SW"
+   ],
+   "trs": [
+    "T",
+    "R",
+    "S"
+   ],
+   "trs_sw": [
+    "T",
+    "R",
+    "S",
+    "TN",
+    "RN"
+   ],
+   "rj45": [
+    "1",
+    "2",
+    "3",
+    "4",
+    "5",
+    "6",
+    "7",
+    "8",
+    "SHIELD"
+   ],
+   "sma": [
+    "SIG",
+    "GND"
+   ],
+   "microsd": [
+    "DAT2",
+    "DAT3",
+    "CMD",
+    "VDD",
+    "CLK",
+    "VSS",
+    "DAT0",
+    "DAT1",
+    "CD",
+    "SHIELD"
+   ],
+   "bat_holder": [
+    "+",
+    "−"
+   ],
+   "banana": [
+    "P"
+   ]
+  }
+ },
+ "tp": {
+  "name": "Test point",
+  "family": "connectors",
+  "params": {},
+  "variants": {
+   "pad": [
+    "tp"
+   ],
+   "loop": [
+    "tp"
+   ]
+  }
+ },
+ "mhole": {
+  "name": "Mounting hole",
+  "family": "connectors",
+  "params": {},
+  "variants": {
+   "pad": [
+    "mh"
+   ],
+   "np": [
+    "anchor"
+   ]
+  }
+ },
+ "fiducial": {
+  "name": "Fiducial",
+  "family": "connectors",
+  "params": {},
+  "variants": {
+   "global": [
+    "anchor"
+   ],
+   "local": [
+    "anchor"
+   ]
+  }
+ },
+ "antenna": {
+  "name": "Antenna",
+  "family": "rf",
+  "params": {
+   "r_rad": 50,
+   "f0": 2450000000
+  },
+  "variants": {
+   "mono": [
+    "feed"
+   ],
+   "dipole": [
+    "feed+",
+    "feed−"
+   ],
+   "chip": [
+    "feed",
+    "gnd"
+   ],
+   "pcb": [
+    "feed",
+    "gnd"
+   ]
+  }
+ },
+ "saw": {
+  "name": "SAW filter",
+  "family": "rf",
+  "params": {
+   "f0": 433920000,
+   "bw": 1000000
+  },
+  "variants": {
+   "*": [
+    "IN",
+    "OUT",
+    "GND"
+   ]
+  }
+ },
+ "balun": {
+  "name": "Balun",
+  "family": "rf",
+  "params": {},
+  "variants": {
+   "1:1": [
+    "UNBAL",
+    "GND",
+    "BAL+",
+    "BAL−"
+   ],
+   "1:2": [
+    "UNBAL",
+    "GND",
+    "BAL+",
+    "BAL−"
+   ],
+   "1:4": [
+    "UNBAL",
+    "GND",
+    "BAL+",
+    "BAL−"
+   ]
+  }
+ },
+ "rfamp": {
+  "name": "RF amplifier",
+  "family": "rf",
+  "params": {
+   "gain_db": 15,
+   "f3db": 3000000000
+  },
+  "variants": {
+   "*": [
+    "IN",
+    "OUT",
+    "VCC",
+    "GND"
+   ]
+  }
+ },
+ "attenuator": {
+  "name": "RF attenuator",
+  "family": "rf",
+  "params": {
+   "atten_db": 10
+  },
+  "variants": {
+   "*": [
+    "IN",
+    "OUT",
+    "GND"
+   ]
+  }
+ }
+}

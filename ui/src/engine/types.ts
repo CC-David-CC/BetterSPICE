@@ -27,6 +27,34 @@ export interface BscProbe {
   [k: string]: unknown;
 }
 
+/** Power flag: same net name = same net, globally. style gnd (or net GND / 0) is ground. */
+export interface BscPower { net: string; at: Pt; style?: 'bar' | 'arrow' | 'gnd' | 'chassis' | string; [k: string]: unknown }
+/** Global label (joins across sheets). */
+export interface BscGlobal { name: string; at: Pt; [k: string]: unknown }
+/** Graphic decoration, no electrical meaning. Coordinates may be fractional. */
+export interface BscGraphic {
+  kind: 'text' | 'line' | 'rect' | 'circle' | 'arc' | 'polyline' | string;
+  at: [number, number];
+  to?: [number, number];
+  pts?: [number, number][];
+  text?: string;
+  /** text height in grid units (default 0.6) / line width hint */
+  size?: number;
+  [k: string]: unknown;
+}
+export interface BscSheetPin { name: string; side: 'l' | 'r' | 't' | 'b'; offset: number; [k: string]: unknown }
+export interface BscSheet {
+  id: string; name: string; file?: string; doc?: BscDoc;
+  /** top-left corner (grid) */
+  at: Pt;
+  /** width, height (grid) */
+  size: [number, number];
+  pins: BscSheetPin[];
+  [k: string]: unknown;
+}
+/** Port inside a child sheet: connects to the parent's sheet pin of the same name. */
+export interface BscPort { name: string; at: Pt; [k: string]: unknown }
+
 export interface BscSim {
   dt?: number;
   speed?: number;
@@ -45,6 +73,11 @@ export interface BscDoc {
   wires: BscWire[];
   labels: BscLabel[];
   probes: BscProbe[];
+  power?: BscPower[];
+  globals?: BscGlobal[];
+  graphics?: BscGraphic[];
+  sheets?: BscSheet[];
+  ports?: BscPort[];
   [k: string]: unknown;
 }
 
@@ -101,7 +134,23 @@ export interface LiveEngine {
   /** True when the loaded circuit can be advanced. */
   runnable(): boolean;
   dispose?(): void;
+  /** Device digital output channels (logic analyzer); index = channel id. Stable until load/edit. */
+  digitalChannels?(): { name: string; width: number; part: string }[];
+  /** Digital edges since the last call (first call: initial values). value NaN = X/Z. */
+  takeDigital?(): { t: ArrayLike<number>; ch: ArrayLike<number>; value: ArrayLike<number> };
 }
 
 export const pkey = (x: number, y: number) => x + ',' + y;
 export const ptKey = (p: Pt) => p[0] + ',' + p[1];
+
+/** Grid point of a sheet pin. */
+export function sheetPinAt(sh: BscSheet, p: BscSheetPin): Pt {
+  const [x, y] = sh.at, [w, h] = sh.size;
+  switch (p.side) {
+    case 'r': return [x + w, y + p.offset];
+    case 't': return [x + p.offset, y];
+    case 'b': return [x + p.offset, y + h];
+    default: return [x, y + p.offset];
+  }
+}
+export const isGroundPower = (p: BscPower) => p.style === 'gnd' || /^(gnd|0)$/i.test(p.net);

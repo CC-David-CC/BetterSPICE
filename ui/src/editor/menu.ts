@@ -48,6 +48,7 @@ export function showPartMenu(host: HTMLElement, x: number, y: number, partId: st
     ['Mirror', 'Ctrl E', () => C.mirrorSelection()],
     ['Delete', 'Del', () => C.deleteSelection()],
     ['Add probe', '', () => probePart(partId)],
+    ...(C.selection.peek().length > 1 || C.selection.peek().length === 1 ? [['Create subcircuit from selection', '', () => { const n = window.prompt('Sheet name', 'Subcircuit'); if (n) C.createSubcircuitFromSelection(n); }] as [string, string, () => void]] : []),
     ['Properties', '', () => { uiRequest.value = { kind: 'edit', id: partId, t: Date.now() }; }],
   ];
   const m = document.createElement('div');
@@ -71,6 +72,37 @@ export function showPartMenu(host: HTMLElement, x: number, y: number, partId: st
   const esc = (e: KeyboardEvent) => { if (e.key === 'Escape') { e.preventDefault(); e.stopPropagation(); closeMenu(); window.removeEventListener('mousedown', off, true); window.removeEventListener('keydown', esc, true); } };
   setTimeout(() => { window.addEventListener('mousedown', off, true); window.addEventListener('keydown', esc, true); });
   (m.querySelector('button') as HTMLButtonElement | null)?.focus();
+  open = m;
+}
+
+/** Context menu for a net (wire, label, flag): probe it on the scope or add it to the logic analyzer. */
+export function showNetMenu(host: HTMLElement, x: number, y: number, at: [number, number], netName: string) {
+  showMenu(host, x, y, netName, [
+    ['Add probe (scope)', '', () => S.addProbe({ label: `V ${netName}`, kind: 'v', at })],
+    ['Add to logic analyzer…', '', () => {
+      const t = window.prompt('Logic threshold in volts (5 V CMOS 2.5, 3.3 V CMOS 1.65, TTL 1.4)', '1.65');
+      if (t === null) return;
+      const thr = Number(t);
+      S.addLogicProbe(at, `D ${netName}`, isFinite(thr) ? thr : 1.65);
+    }],
+  ]);
+}
+
+function showMenu(host: HTMLElement, x: number, y: number, head: string, items: [string, string, () => void][]) {
+  closeMenu();
+  const m = document.createElement('div');
+  m.className = 'bs-menu';
+  m.setAttribute('role', 'menu');
+  const esc = (t: string) => t.replace(/&/g, '&amp;').replace(/</g, '&lt;');
+  m.innerHTML = `<div class="bs-menu-head">${esc(head)}</div>` + items.map(([l, k], i) => `<button role="menuitem" data-i="${i}"><span>${esc(l)}</span>${k ? `<kbd>${k}</kbd>` : ''}</button>`).join('');
+  host.appendChild(m);
+  const r = host.getBoundingClientRect();
+  m.style.left = Math.max(4, Math.min(x, r.width - m.offsetWidth - 4)) + 'px';
+  m.style.top = Math.max(4, Math.min(y, r.height - m.offsetHeight - 4)) + 'px';
+  m.addEventListener('mousedown', e => e.stopPropagation());
+  m.addEventListener('click', e => { const b = (e.target as HTMLElement).closest('button'); if (!b) return; const it = items[+b.dataset.i!]; closeMenu(); it[2](); });
+  const off = (e: Event) => { if (!m.contains(e.target as Node)) { closeMenu(); window.removeEventListener('mousedown', off, true); } };
+  setTimeout(() => window.addEventListener('mousedown', off, true));
   open = m;
 }
 

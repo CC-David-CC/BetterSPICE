@@ -181,7 +181,7 @@ Quick fields: input trigger current, input forward voltage, load voltage, load c
 | `tact4` | a1, a2, b1, b2 | tactile 6×6 / 12×12: a1–a2 always joined, b1–b2 always joined; pressed joins a to b |
 | `micro` | com, nc, no | momentary SPDT (micro / limit switch): released com–nc, pressed com–no |
 | `reed` | com, a | normally open, closed while "magnet present" (click toggles; `b_field` param optional) |
-| `dip1`…`dip10` | com1, a1, com2, a2, … | n independent SPST; `state` is a bit mask (bit k = switch k+1 on) |
+| `dip1`, `dip2`, `dip3`, `dip4`, `dip5`, `dip6`, `dip8`, `dip10` | com1, a1, com2, a2, … | n independent SPST; `state` is a bit mask (bit k = switch k+1 on) |
 | `rotary` | com, p1 … p8 | single pole, `positions` (2–8) used; state 0…positions−1 joins com–p(state+1); break-before-make |
 
 | param | default | unit | tier | meaning |
@@ -302,7 +302,7 @@ Quick fields: CTR (min / typ at IF and VCE), IF test current, VF at IF, VCE(sat)
 
 ## A8. `fuse` — fuses and breakers (refines the DEVICES.md entry)
 
-Pins: a, b (two-pin, stretchable). Variants: none (legacy: instantaneous above `itrip`), `fast`, `slow`, `breaker`, `thermal` (thermal cut-off, one-shot on temperature).
+Pins: a, b (two-pin, stretchable). Variants: none (legacy: instantaneous above `itrip`), `fast`, `slow`, `breaker`, `thermal` (thermal cut-off, one-shot on temperature), `thermostat` (bimetal thermostat KSD301-class: opens at `t_open`, recloses at `t_close`).
 
 | param | default | unit | tier | meaning |
 |---|---|---|---|---|
@@ -315,6 +315,7 @@ Pins: a, b (two-pin, stretchable). Variants: none (legacy: instantaneous above `
 | `roff` | 1e9 | Ω | A | blown |
 | `imag` | 10 · irated | A | Q (breaker) | magnetic (instant) trip current |
 | `t_open` | 98 | °C | B (thermal) | thermal cut-off temperature (uses `T` of a linked part or `t_amb`) |
+| `t_close` | t_open − 15 | °C | B (thermostat) | reclosing temperature (normally-closed type; `no` = 1 inverts) |
 | `link` | – | part id | A (thermal) | part whose temperature the thermal cut-off senses (e.g. a transformer or resistor with a thermal node) |
 | `blown` | 0 | 0/1 | A | state (click resets) |
 
@@ -620,3 +621,247 @@ Physics (exact network, Thiele–Small electrical equivalent): `re + le` in seri
 | `xtal`, `resonator`, `xo` | see above | x1, x2 [, case] / in, gnd, out / EN, GND, OUT, VDD | freq, cl, esr | BVD exact; oscillator module behavioural |
 | `dcmotor`, `stepper`, `servo`, `bldc`, `solenoid` | see above | | | electrical exact + mechanical ODE |
 | `buzzer`, `speaker` | see above | +, − | f0 / z, fs | electrical equivalents of the transducers |
+
+---
+
+# B. All other extended types
+
+Compact format, as in DEVICES.md. In the params column each key carries its default and tier, e.g. `r25` (10e3, B). Every type also lists its **Quick fields** (the datasheet quantities the Quick tab asks for). Pins are listed in order. For IC-box types the pin order is the **package pin order** ("pkg") where a de-facto standard package exists, so importers can map pin numbers directly; otherwise it is functional order ("fn").
+
+## B1. Passives
+
+| type | variants | pins | params (default, tier) | physics | Quick fields |
+|---|---|---|---|---|---|
+| `pot` (existing) | `lin` (default), `log` (audio taper A), `rlog` (taper C), `trimmer`, `slide`, `rheostat` (symbol: wiper tied to b) | a, b, wiper | `r` (10e3, B), `pos` (0.5, B, live slider), `r_end` (0.005·r, A, end resistance), `pmax` (0.1, A) | exact: two resistors r·f(pos) and r·(1 − f(pos)), each plus r_end; f = pos (lin), (10^(2·pos) − 1)/99 (log), 1 − f_log(1 − pos) (rlog) | total resistance, taper, tolerance, power |
+| `pot_dual` | `lin` (default), `log` | a1, b1, w1, a2, b2, w2 | as `pot`; one `pos` drives both gangs | exact, two ganged pots | as pot |
+| `rnet` | `iso2`, `iso4` (default), `iso8` (independent R), `bus4`, `bus8` (common pin) | iso: a1, b1, a2, b2, … · bus: com, r1 … rn | `r` (10e3, B), `tol` (5 %, A) | exact resistors | resistance, circuit (isolated / bussed), number of resistors |
+| `ferrite` | – | a, b (two-pin) | `z100` (600, B, Ω at 100 MHz), `dcr` (0.15, B), `irated` (0.5, Q), `f_srf` (1e9, A) | exact: dcr + (L ∥ Rp ∥ Cp), L = z100/(2π·100 MHz), Rp = 1.5·z100, Cp = 1/((2π f_srf)²·L); L and Rp derate by 1/(1 + (i/irated)²) (DC bias) | impedance at 100 MHz, DCR, rated current |
+| `cmc` (common-mode choke) | – | a1, b1, a2, b2 (winding k runs ak → bk, dots at ak) | `l` (1e-3, B, per winding), `k` (0.995, Q), `dcr` (0.05, B), `irated` (1, Q) | exact coupled inductors (CM impedance ≈ 2πf·l·(1 + k), DM ≈ 2πf·l·(1 − k)) | inductance, DCR, rated current, leakage inductance (→ k) |
+| `cap` (existing), new variants | `ceramic`, `polarized` (aluminium electrolytic), `tantalum`, `polymer`, `film`, `supercap`, `trimmer`, `safety_x`, `safety_y` | a, b (a = + for polarised) | adds `esl` (0, A), `rleak` (inf, A), `dc_bias` (0, A; ceramic C·(1 − dc_bias·(V/vrated)²)), `vrated` (50, Q), `cmin` / `cmax` + `pos` (trimmer) | exact R-L-C (+ leakage); polarised: W_RATING on reverse voltage below −1 V; supercap adds a second R-C branch (`r2` 10·esr, `c2` 0.1·c) | C, tolerance, voltage, ESR, ripple current, leakage |
+| `cap3` (feed-through / 3-terminal EMI filter) | – | in, out, gnd | `c` (100e-9, B), `l_thru` (2e-9, A), `rdc` (0.01, A) | exact: in–out = rdc + l_thru (split in two halves), c from the midpoint to gnd | capacitance, rated current, DC resistance |
+| `ind` (existing), new variants | `power` (shielded / unshielded symbol), `rf`, `adjustable` | a, b | adds `isat` (inf, Q): L(i) = l/(1 + (i/isat)²), `srf` (A) | exact (saturation as a nonlinear inductor) | L, DCR, Isat, Irms, SRF |
+| `xfmr_multi` | `ct` (centre-tapped secondary), `ct_pri`, `dual` (two secondaries), `flyback` (primary, aux, secondary), `current` (current-sense transformer 1:N) | ct: p1, p2, s1, sct, s2 · ct_pri: p1, pct, p2, s1, s2 · dual: p1, p2, s1, s2, s3, s4 · flyback: p1, p2, a1, a2, s1, s2 · current: p1, p2, s1, s2 | `lp` (1e-3, B), `ratio` (1, B; dual adds `ratio2`, flyback `ratio_aux`), `k` (0.999, Q; flyback 0.98), `rp` / `rs` (0, Q, DCR), `n` (100, B, current: secondary turns per primary turn) | exact coupled inductors (all windings mutually coupled with k); dots at p1, s1, a1, s3 | primary inductance, turns ratio(s), leakage inductance, DCR, isolation (info) |
+| `jumper` | `open` (solder jumper, default open), `closed` (bridged), `3way` (centre pad joins a or b), `link0` (0 Ω link / wire bridge) | open / closed / link0: a, b · 3way: a, b, c | `state` (open 0 / closed 1; 3way 0 = c–a, 1 = c–b, B), `r` (1e-3, A) | contact(r, 1e12); clickable (toggle / cycle) | – |
+| `net_tie` | `2` (default), `3` | 2: a, b · 3: a, b, c | – | pass-through: the netlister merges all pins into one net (no element, no current reading) | – |
+| `strain` (strain gauge) | – | a, b (two-pin) | `r0` (350, B), `gf` (2.0, B), `strain` (0, B, µε, live) | exact: R = r0·(1 + gf·strain·1e-6) | nominal resistance, gauge factor |
+| `peltier` (TEC module) | – | +, − (two-pin, vertical) | `r` (2, B), `seebeck` (0.05, Q, V/K), `rth` (1, A, K/W) | behavioural: v = r·i + seebeck·ΔT; ΔT from a thermal node driven by Peltier pumping seebeck·T·i − i²r/2 | Imax, Vmax, ΔTmax, Qmax |
+
+## B2. Diodes, thyristors, protection
+
+| type | variants | pins | params (default, tier) | physics | Quick fields |
+|---|---|---|---|---|---|
+| `diode` (existing), new variants | `tvs_bi` (bidirectional TVS), `switching`, `fast` (fast recovery) | anode, cathode (tvs_bi: symmetric) | tvs_bi: `bv` (6.8, B), `rdyn` (0.5, B), `cj0` (100e-12, Q) | tvs_bi: no forward region; breakdown at ±bv with series rdyn (two anti-series junctions; physics change per variant) | VRWM, VBR @ IT, VC @ IPP, IPP, CJ |
+| `bridge` (bridge rectifier) | – | ac1, ac2, +, − | `vf` (1.0, B, at `if_test`), `if_test` (1, Q), `irated` (2, B), `bv` (1000, A), `cj0` (20e-12, A) | exact: four diodes (is, n fitted to vf at if_test) | VF @ IF, IF(AV), VRRM, IFSM |
+| `diode2` (dual diodes, SOT-23 / SOT-323) | `cc` (common cathode, BAV70 / BAT54C), `ca` (common anode, BAW56 / BAT54A), `series` (BAV99 / BAT54S), `dual` (isolated) | cc: a1, a2, k · ca: k1, k2, a · series: a, mid, k · dual: a1, k1, a2, k2 | as `diode` (`is`, `n`, `rs`, `bv`, `cj0`, `tt`); `kind` (`signal` / `schottky`, B) presets | exact, two diodes | as diode |
+| `esd` (ESD / TVS arrays) | `1ch` (io, gnd), `2ch` (io1, io2, gnd), `4ch` (io1 … io4, gnd), `2ch_vbus` (io1, io2, vbus, gnd), `4ch_vbus` (io1 … io4, vbus, gnd), `usblc6` (pkg SOT-23-6: io1a, gnd, io2a, io2b, vbus, io1b) | per variant | `vrwm` (5, B), `vbr` (6.5, Q), `vc` (12, Q, at `ipp`), `ipp` (5, A), `cj` (1e-12, B) | exact: each io has steering diodes to vbus and gnd (or a TVS to gnd when there is no vbus); a TVS from vbus to gnd; `usblc6`: io1a ≡ io1b and io2a ≡ io2b are pass-through (the same net inside) | VRWM, VBR, VC @ IPP, line capacitance, channels |
+| `crd` (current-regulating diode) | – | anode, cathode (two-pin) | `ip` (10e-3, B), `vk` (2.5, Q, knee), `vmax` (100, A) | behavioural: i = ip·tanh(1.3·v/vk)·(1 + v/1000) for v > 0; reverse = diode | IP @ VT, knee voltage, POV |
+| `scr` | – | anode, cathode, gate | `igt` (200e-6, B), `ih` (5e-3, B), `vtm` (1.4, Q, at `itm`), `itm` (5, A), `vgt` (0.8, Q), `vdrm` (600, Q, breakover), `dvdt_crit` (50e6, A, V/s) | behavioural latch: gate–cathode is a diode with vgt at igt; turns on when i_gate ≥ igt with v_ak > 0, or v_ak > vdrm, or dv/dt > dvdt_crit; on-state is a diode-like drop with vtm at itm; turns off when i_a < ih | VDRM, IT(RMS), VTM @ ITM, IGT, VGT, IH |
+| `triac` | – | mt1, mt2, gate | `igt` (10e-3, B), `ih` (15e-3, B), `vtm` (1.5, Q), `itm` (10, A), `vgt` (1.0, Q), `vdrm` (600, Q), `quadrants` ("123", A; snubberless types do not trigger in Q4) | behavioural latch as `scr`, both polarities, gate current of either sign relative to mt1 | as scr |
+| `diac` | `diac` (default, DB3), `sidac`, `tss` (thyristor surge suppressor) | a, b (two-pin) | `vbo` (32, B; sidac 120, tss 58), `dv` (6, Q, fold-back), `ih` (1e-4, A; sidac / tss 0.05), `ron` (5, A; sidac / tss 0.5) | behavioural: open (leakage) until \|v\| > vbo, then folds back to vbo − dv (diac) or ≈ 2 V (sidac, tss) with ron until \|i\| < ih | VBO, ΔV, IH, IPP |
+| `mov` (varistor) | – | a, b (two-pin) | `v1ma` (470, B, varistor voltage at 1 mA), `alpha` (30, Q), `c` (100e-12, Q), `r_bulk` (1, A), `e_max` (10, Q, J) | behavioural: i = 1e-3·sign(v)·(\|v\|/v1ma)^alpha through r_bulk, plus c; absorbed energy is integrated, W_RATING above e_max | V1mA, max AC / DC voltage, clamping voltage @ Ip, energy, capacitance |
+| `gdt` (gas discharge tube) | `2pin` (default), `3pin` (two gaps to a common electrode) | 2pin: a, b · 3pin: a, b, gnd | `v_spark` (90, B, DC spark-over), `v_arc` (15, Q), `v_glow` (70, A), `i_glow` (0.5, A), `i_hold` (0.1, A), `k_imp` (0.1, A; impulse spark-over rises by k_imp per decade of dv/dt above 100 V/s) | behavioural: open (1 pF, 1e10 Ω) until \|v\| > v_spark(dv/dt); glow (v_glow) below i_glow, arc (v_arc) above; extinguishes when \|i\| < i_hold | DC spark-over voltage, impulse spark-over, arc voltage, capacitance |
+| `pptc`, `fuse` | see A8, A9 | | | | |
+
+## B3. Transistors and switching ICs (additions)
+
+| type | variants | pins | params (default, tier) | physics | Quick fields |
+|---|---|---|---|---|---|
+| `npn` / `pnp` (existing), new variant | `prebias` (digital transistor DTC114 / MMUN2211) | c, b, e | adds `r1` (10e3, B, base series), `r2` (10e3, B, base–emitter; 0 = none) | exact: BJT plus the two resistors (physics change per variant) | R1, R2, hFE, VCE(sat) |
+| `darr` (Darlington array) | `uln2003` (pkg DIP / SOIC-16), `uln2803` (pkg 18) | uln2003: in1 … in7, gnd, com, out7 … out1 · uln2803: in1 … in8, gnd, com, out8 … out1 | `rin` (2.7e3, A), `vce_sat` (0.9, B, at 200 mA), `imax` (0.5, B) | exact per channel: input resistor, Darlington (two NPN with 7.2 kΩ / 3 kΩ base-emitter resistors), clamp diode out → com | VCE(sat) @ IC, IC max, input resistance |
+| `loadsw` | `loadsw` (TPS22918-class: VIN, VOUT, ON, GND), `efuse` (TPS2595-class: VIN, VOUT, EN, ILIM, GND), `ideal_diode` (LM66100-class: IN, OUT, CE, GND), `hiside` (IN, OUT, ON, GND) | per variant (fn) | `ron` (0.03, B), `t_rise` (1e-3, B, output slew), `ilim` (2, Q; efuse: ilim = `k_ilim`/R_ILIM), `k_ilim` (1e5, A, A·Ω), `von` (1.0, Q), `iq` (10e-6, A), `qod` (1, A: quick output discharge 100 Ω when off) | behavioural: MOSFET with ron and controlled turn-on slew; efuse: current limit, then thermal shutdown after `t_flt` (1e-3, A); ideal_diode: on while V(IN) > V(OUT) + 20 mV, reverse blocking | Ron, voltage range, rise time, current limit, quiescent current |
+| `hbridge2` (dual H-bridge motor driver) | `in_in` (DRV8833 / L9110 / L298-class: AIN1, AIN2, BIN1, BIN2, AOUT1, AOUT2, BOUT1, BOUT2, VM, GND, nSLEEP), `pwm_dir` (TB6612: AIN1, AIN2, PWMA, BIN1, BIN2, PWMB, STBY, AO1, AO2, BO1, BO2, VM, VCC, GND) | per variant (fn) | `ron` (0.36, B, high + low side), `ilim` (2, Q), `deadtime` (2e-7, A), `decay` ("slow", A) | behavioural switches per half-bridge (ron, body diodes), truth table per datasheet (IN1 IN2: 00 coast, 01 reverse, 10 forward, 11 brake) | Ron (HS + LS), VM range, Iout, logic thresholds |
+| `stepdrv` (step / dir stepper driver) | `a4988` (default), `drv8825` | EN, MS1, MS2, MS3, RST, SLP, STEP, DIR, VMOT, GND, 1A, 1B, 2A, 2B, VDD, VREF (fn; module pin order in PINOUTS.md) | `rsense` (0.1, Q), `ilim` (1.0, B; with VREF wired: ilim = VREF/(8·rsense) a4988, VREF/(5·rsense) drv8825), `ron` (0.4, B), `toff` (20e-6, A), `decay` ("mixed", A) | behavioural: each STEP rising edge moves the electrical angle by 90°/μ (μ from MS pins) in the DIR direction; target phase currents ilim·cos and ilim·sin regulated by a fixed-off-time chopper on two full bridges (ron, body diodes) into the motor windings; EN low = enabled, SLP or RST low = outputs off | current-limit formula, Rsense, Ron, microstep table, VMOT range |
+
+## B4. Analog ICs (additions)
+
+| type | variants | pins | params (default, tier) | physics | Quick fields |
+|---|---|---|---|---|---|
+| `inamp` (instrumentation amp) | `rg` (default; AD620 / INA128 / INA333: gain set by Rg), `fixed` (gain param), `diff` (difference amp, INA105 / AD8276) | rg: in+, in−, rg1, rg2, ref, out, v+, v− · fixed / diff: in+, in−, ref, out, v+, v− (fn) | `rf` (24.7e3, Q; gain = 1 + 2·rf/Rg; INA128 25e3, INA333 50e3), `gain` (1, B, fixed / diff), `gbw` (1e6, B), `slew` (1.2e6, Q), `vos` (50e-6, Q), `cmrr_db` (100, A), `rail` (1.2, Q, output headroom), `iq` (1.3e-3, A) | behavioural with the real topology: internal buffers force V(rg1) = V(in+) and V(rg2) = V(in−) through rf each, so the external Rg sets the current exactly as in the datasheet; out = ref + gain·(V(in+) − V(in−)), with op-amp dynamics (gbw, slew, rails from v+ / v−) | gain equation, GBW, slew, Vos, CMRR, supply range, output swing |
+| `csa` (current-sense amp) | `uni` (INA180 / INA181 / INA199: IN+, IN−, OUT, VS, GND), `bidir` (adds REF), `hs` (INA240 / INA186: IN+, IN−, OUT, VS, GND, REF1, REF2) | per variant (fn) | `gain` (50, B), `bw` (350e3, Q), `vos` (100e-6, Q), `vcm_max` (26, Q, W_RATING), `rail` (0.03, A), `ib` (75e-6, A, input bias into IN±) | behavioural: out = clamp(gain·(V(IN+) − V(IN−) − vos) + V(REF), rails), single-pole bw; the common mode can go up to vcm_max regardless of VS | gain, bandwidth, offset, common-mode range, supply |
+| `isense_hall` (ACS712 / ACS724 / CC6900) | – | ip+, ip−, vcc, gnd, out, filt (SOIC-8: IP+ ×2 and IP− ×2 merge) | `sens` (0.185, B, V/A, ACS712-5B), `r_ip` (1.2e-3, Q), `bw` (80e3, Q), `vq` (0.5·vcc, A, ratiometric) | behavioural: ip+ → ip− is r_ip, isolated from the signal side; out = vq + sens·i_ip (ratiometric with vcc / 5 V), clamped to the rails; filt adds an external pole through an internal 1.7 kΩ | sensitivity, primary resistance, bandwidth, zero-current output, supply |
+| `mult` (analog multiplier, AD633) | – | x1, x2, y1, y2, z, w, v+, v− (fn) | `scale` (10, A, V), `bw` (1e6, Q) | behavioural: W = (X1 − X2)(Y1 − Y2)/scale + Z, clamped to the rails, single pole | scale factor, bandwidth |
+| `ota` (LM13700 / CA3080) | – | in+, in−, iabc, out, v+, v− | `rout` (1e7, A) | behavioural: Iout = Iabc·tanh((V(in+) − V(in−))/(2·VT)); Iabc = current into iabc (the pin sits at V(v−) + 2·VBE) | transconductance vs Iabc, Iabc max |
+| `audioamp` | `btl` (class D / AB bridge-tied, PAM8302 / TPA2005: IN+, IN−, OUT+, OUT−, VDD, GND, SD), `se` (single-ended: IN, OUT, VDD, GND, SD), `lm386` (pkg DIP-8: GAIN1, IN−, IN+, GND, OUT, VS, BYP, GAIN8) | per variant | `gain` (20, B, V/V; lm386 from the gain pins), `pout` (2.5, Q, W into 4 Ω), `iq` (4e-3, Q), `eff` (0.85 class D / 0.5 AB, Q), `rail` (0.3, A), `fsw` (0, A; 0 = averaged, > 0 = emits PWM at fsw) | behavioural: out(s) = gain·vin around VDD/2, clipped at the rails minus rail; supply draws iq + Pout/(eff·VDD); lm386: the gain pins are joined internally by 1.35 kΩ in series with the 150 Ω emitter resistance, gain = 2·15 kΩ/(150 Ω + 1.35 kΩ ∥ Z_ext) (open → 20, capacitor → 200) | gain, output power at THD, supply range, quiescent current, efficiency |
+
+## B5. Power management (additions)
+
+| type | variants | pins | params (default, tier) | physics | Quick fields |
+|---|---|---|---|---|---|
+| `ldo` (LDO IC with real pins) | `fixed3` (IN, GND, OUT), `adj3` (pkg LM317 / AMS1117-ADJ: ADJ, OUT, IN), `en5` (pkg SOT-23-5 ME6211 / AP2112 / RT9013: IN, GND, EN, NC, OUT), `en_pg` (IN, OUT, EN, PG, GND), `neg3` (pkg 79xx: GND, IN, OUT), `ams1117` (pkg SOT-223: GND, OUT, IN; tab = OUT) | per variant | `vset` (3.3, B), `vdo` (0.3, B, at ilim), `ilim` (0.6, B), `iq` (50e-6, Q), `vref` (1.25, Q, adj3), `iadj` (50e-6, A), `ven_on` (1.0, Q), `psrr_db` (60, A), `rout` (0.02, A) | behavioural, the `reg` kind `ldo` model plus: EN threshold; adj3 regulates V(OUT) − V(ADJ) = vref with iadj out of ADJ, so the external divider sets Vout as in the datasheet; PG open drain, released when OUT > 0.92·vset; neg3 negative regulator | output voltage (or Vref), dropout @ I, max current, quiescent current, enable threshold, PSRR |
+| `buckic` (buck converter IC, integrated switch) | `async` (VIN, SW, GND, FB, EN, BST; MP1584 / LM2596 / XL1509-class, external catch diode), `sync` (VIN, SW, GND, FB, EN, BST, PG; TPS5430 / MP2315 / SY8089-class), `module` (same pins, averaged) | per variant (fn) | `vref` (0.8, B), `fsw` (5e5, B), `ilim` (3, B), `ron_hs` (0.1, Q), `ron_ls` (0.08, Q, sync), `ss_time` (1e-3, Q), `dmax` (0.95, A), `ven_on` (1.2, A), `iq` (0.5e-3, A) | behavioural peak-current-mode controller (`pwmctl` cmode internals, internal compensation) driving an internal high-side switch VIN → SW (ron_hs, body diode) and, for sync, a low-side switch SW → GND; the bootstrap needs a BST–SW capacitor (W if missing); regulates V(FB) = vref, so the external divider sets Vout; `module` uses the `reg` buck averaged model | Vref (FB voltage), switching frequency, current limit, Ron HS / LS, soft-start, VIN range |
+| `boostic` (boost converter IC) | `async` (pkg MT3608 order: SW, GND, FB, EN, VIN; SX1308 / XL6009-class), `sync` (TPS61023-class: SW, GND, FB, EN, VIN, VOUT) | per variant | `vref` (0.6, B), `fsw` (1.2e6, B), `ilim` (4, B), `ron` (0.08, Q), `dmax` (0.9, A), `ss_time` (1e-3, A) | behavioural current-mode controller with an internal low-side switch SW → GND (sync: plus a SW → VOUT rectifier switch); external inductor, diode and caps | as buckic |
+| `charger` (linear Li-ion charger) | `tp4056` (pkg SOP-8: TEMP, PROG, GND, VCC, BAT, STDBY, CHRG, CE), `mcp73831` (pkg SOT-23-5: STAT, VSS, VBAT, VDD, PROG) | per variant (pkg) | `vfloat` (4.2, B), `k_prog` (1200, B, V: Ichg = k_prog/R_PROG; mcp73831 1000), `i_term` (0.1, Q, × Ichg), `v_trickle` (2.9, Q), `vin_min` (4.0, A), `t_reg` (120, A, °C thermal regulation) | behavioural CC/CV: trickle at 0.1·Ichg below v_trickle, CC at Ichg, CV at vfloat, terminates when I < i_term·Ichg (restarts below vfloat − 0.15 V); Ichg comes from the **real** resistor on PROG (pin held at 1 V, its current measured); status pins are open drain (tp4056: CHRG low while charging, STDBY low when done; mcp73831: STAT low while charging, high-Z when done); TEMP (tp4056) stops charging outside 0.45–0.8·VCC unless tied to GND | float voltage, charge-current formula, termination current, trickle threshold |
+| `batprot` (Li-ion protection IC) | `dw01a` (pkg SOT-23-6) | OD, CS, OC, TD, VCC, GND | `v_oc` (4.25, B, overcharge), `v_od` (2.4, B, overdischarge), `v_ocp` (0.15, Q, overcurrent at CS), `t_oc` (80e-3, A), `t_od` (40e-3, A), `t_ocp` (10e-3, A), `v_sc` (1.35, A, short circuit) | behavioural: watches V(VCC) − V(GND) and V(CS) − V(GND); OD (discharge-FET gate) and OC (charge-FET gate) are push-pull to VCC / GND and go low after the delays; releases with hysteresis (+0.1 V; overcurrent when the load is removed) | thresholds and delays from the datasheet table |
+| `psu_module` (board-mount power modules) | `acdc` (HLK-PM01 / IRM-05: L, N, V+, V−), `dcdc_iso` (B0505S / IB0505: VIN+, VIN−, VOUT+, VOUT−), `dcdc` (non-isolated: VIN, GND, VOUT, EN) | per variant (fn) | `vout` (5, B), `pout` (3, B), `eff` (0.75, Q), `vin_min` / `vin_max` (85 / 265 V AC or 4.5 / 5.5 V, Q), `rout` (0.05, A), `ripple` (0.05, A, V p-p), `fsw` (65e3, A) | behavioural, the `reg` kind `iso` / `buck` model (averaged with ripple); `acdc` rectifies \|v(L) − v(N)\| and draws input current through a hold-up capacitor model; isolated outputs have their own reference | output voltage, power, efficiency, input range, ripple, isolation (info) |
+| `offline` (integrated off-line switcher, LNK304 / VIPer22A / TNY) | `buck` (LNK304 low-side buck: D, S, FB, BP), `flyback` (D, S, FB, VDD) | per variant (fn) | `ilim` (0.25, B), `fsw` (66e3, B), `vfb` (1.65, Q), `rds_on` (24, Q), `vdss` (700, A) | behavioural ON/OFF or current-mode control of an internal MOSFET D → S, self-supplied from D through the BP / VDD capacitor | current limit, frequency, feedback threshold, Rds(on) |
+
+Existing power types (`reg`, `pwmctl`, `gatedrv`, `ledctl`, `chgctl`, `hbridge`, `supervisor`, `vref`) stay as in DEVICES.md.
+
+## B6. Optoelectronics (additions)
+
+| type | variants | pins | params (default, tier) | physics | Quick fields |
+|---|---|---|---|---|---|
+| `led` (existing), new colours / variant | `color`: red, green, blue, yellow, orange, white, ir, uv, warm; variant `laser` (laser diode) | anode, cathode | typical vf at 20 mA per colour: red 2.0, green 3.1 (InGaN) / 2.1 (GaP), blue 3.1, white 3.1, ir 1.3, uv 3.4; laser: `ith` (30e-3, B), `slope` (0.8, Q, W/A) | exact diode, glow ∝ current; laser optical output ∝ (i − ith) | VF @ IF, IF max, colour / wavelength, luminous intensity |
+| `led_rgb` | `cc` (default, common cathode), `ca` (common anode) | r, g, b, com | `vf_r` (2.0, B), `vf_g` (3.1, B), `vf_b` (3.1, B), `if_test` (20e-3, Q) | exact: three LEDs sharing com | VF per colour @ IF |
+| `led_bar` (bar graph / LED array) | `4`, `8`, `10` (default) | a1, k1, a2, k2, … | `vf` (2.0, B), `color` (red, B) | exact LEDs | VF @ IF, segments |
+| `seg7` (single-digit 7-segment display) | `cc` (default), `ca` | a, b, c, d, e, f, g, dp, com (pkg 5161AS: com on pins 3 and 8, merged) | `vf` (2.0, B), `color` (red, B), `if_test` (10e-3, Q) | exact: eight LEDs (segment pins are anodes for cc, cathodes for ca); the symbol lights each segment with its live current | VF @ IF, common anode / cathode, colour |
+| `seg7x4` (multiplexed 4-digit display) | `cc` (default), `ca` | a, b, c, d, e, f, g, dp, d1, d2, d3, d4 | as seg7 | exact: 32 LEDs, segment pins shared, digit commons d1 … d4; the symbol shows the average segment current (persistence) | as seg7 |
+| `ledmatrix` (8×8) | `row_anode` (default, 1088AS), `row_cathode` | r1 … r8, c1 … c8 | `vf` (2.0, B), `color` (red, B) | exact: 64 LEDs, LED (k, j) between row k and column j | VF @ IF |
+| `ws2812` (addressable RGB LED) | `ws2812b` (default, pkg 5050-4), `sk6812_rgbw` (32 bits) | VDD, DOUT, GND, DIN | `i_led` (12e-3, B, per colour at 255), `t_th` (0.6e-6, A: a high time > t_th is a 1), `t_reset` (50e-6, A), `idd` (1e-3, A) | behavioural protocol: decodes DIN high times into bits, keeps the first 24 (GRB) / 32 bits, passes the rest on to DOUT with regenerated timing, latches after a low longer than t_reset; supply current idd + Σ colour·i_led/255; the symbol shows the latched colour | T0H / T1H / TRESET, LED current |
+| `photodiode` | `pin` (default, BPW34), `ir` (IR-filtered), `uv` | anode, cathode (two-pin) | `s_lux` (5e-8, B, A/lx), `lux` (100, B, live), `i_dark` (2e-9, Q), `cj0` (70e-12, Q), `link` (–, A) | exact diode (is from i_dark) plus photocurrent s_lux·lux_total from cathode to anode (§0.3 optical input), junction capacitance cj(V) | light current @ illuminance or responsivity (A/W), dark current, capacitance |
+| `phototr` (phototransistor) | `2pin` (default: collector, emitter), `3pin` (adds base) | collector, emitter [, base] | `s_lux` (1e-6, B, A/lx at VCE 5 V), `lux` (100, B, live), `bf` (500, A), `i_dark` (1e-7, Q), `tr` (15e-6, Q), `link` (–, A) | NPN with base photocurrent s_lux·lux_total/bf, low-pass tr | light current IL @ Ee or lux, dark current, VCE(sat), tr / tf |
+| `ldr` (CdS photoresistor, GL5528) | – | a, b (two-pin) | `r10` (15e3, B, at 10 lx), `gamma` (0.7, B), `r_dark` (1e6, Q), `lux` (100, B, live), `t_rise` (20e-3, A), `t_fall` (30e-3, A), `link` (–, A) | behavioural resistor: R = min(r_dark, r10·(lux_total/10)^−gamma); log R follows with a first-order lag (t_fall when darkening) | R @ 10 lx, gamma, dark resistance, response time |
+| `solar` (solar cell / panel) | – | +, − (two-pin, vertical) | `isc` (0.1, B, at 1000 W/m²), `voc` (0.6, B, per cell), `cells` (1, B), `g` (1000, B, W/m², live; with a link: lux/120), `rs` (0.1, A), `rsh` (1e3, A), `n` (1.3, A) | exact single-diode model: photocurrent isc·g/1000, one diode per cell (I0 from voc), rs, rsh | Isc, Voc, Pmax / Vmp / Imp, cells |
+| `irrx` (IR receiver module, TSOP38238 / VS1838B) | – | OUT, GND, VS (pkg order) | `f0` (38e3, B), `link` (–, B: IR LED part id), `i_th` (1e-3, A: emitter current that counts as light), `n_min` (10, A, carrier cycles to detect), `t_gap` (300e-6, A), `code` (none, A: NEC code received at t = 10 ms, for stand-alone tests) | behavioural: active-low output (open collector with a 30 kΩ pull-up), low while the linked emitter carries a carrier within ±10 % of f0 for at least n_min cycles; released t_gap after the carrier stops | carrier frequency, supply range, output type |
+| `lamp` | `lamp` (default, incandescent), `neon` | a, b (two-pin) | lamp: `v_rated` (12, B), `p_rated` (5, B), `tau` (0.05, A, filament); neon: `v_strike` (90, B), `v_maint` (60, B), `i_rated` (1e-3, A) | lamp: tungsten R(T) (R_cold ≈ R_hot/10) with a thermal node, so it shows inrush; neon: off until \|v\| > v_strike, then v_maint + (\|v\| − v_maint)·ron until \|i\| < 10 µA; glow | rated V and W, or V and mA |
+| `display` (placeholder displays) | `hd44780` (16 pins: VSS, VDD, V0, RS, RW, E, D0 … D7, A, K), `oled_i2c` (GND, VCC, SCL, SDA), `oled_spi` (GND, VCC, D0, D1, RES, DC, CS), `tft_spi` (VCC, GND, CS, RESET, DC, SDI, SCK, LED, SDO), `epaper` (VCC, GND, DIN, CLK, CS, DC, RST, BUSY) | per variant (module order) | `idd` (1.5e-3, B), `vf_bl` (3.1, Q, backlight LED), `decode` (1, A, hd44780 only) | placeholder plus an exact backlight LED (A–K or LED pin); hd44780 with decode = 1: a behavioural bus decoder (4- or 8-bit writes on E falling edge, instructions and DDRAM data) so the symbol shows the text | supply current, backlight VF / IF |
+
+## B7. Sensors (additions)
+
+| type | variants | pins | params (default, tier) | physics | Quick fields |
+|---|---|---|---|---|---|
+| `hall` | `switch` (default, unipolar, A3144 / SS441), `latch` (bipolar, US1881 / SS41), `omni` (\|B\|, AH180), `linear` (SS49E / A1324, analog out) | VCC, GND, OUT (pkg TO-92S order) | `b` (0, B, mT, live), `bop` (10, B, mT), `brp` (7, B, mT; latch −bop), `sens` (14, B, mV/mT, linear), `icc` (4e-3, Q), `od` (1, A: open-drain out; omni push-pull 0) | behavioural: digital output low (on) when B ≥ bop, released when B ≤ brp (latch: on at +bop, off at −bop); linear: out = VCC/2 + sens·B, ratiometric, clamped to 0.2 … VCC − 0.2 | BOP, BRP, sensitivity, quiescent output, supply current, output type |
+| `asensor` (generic analog-output sensor) | `temp` (default; LM35 / TMP36 / MCP9700), `pressure` (MPX5010), `humidity` (HIH-4000), `light` (TEMT6000-style), `accel` (ADXL335, one axis), `generic` | VCC, GND, OUT (fn; package orders in PINOUTS.md) | `x` (25, B, the measurand, live; unit per variant: °C, kPa, %RH, lx, g, –), `sens` (0.01, B, V per unit), `offset` (0, B, V at x = 0; TMP36 0.5), `ratiometric` (0, Q; 1 = output scales with VCC/vcc_ref), `vcc_ref` (5, A), `rout` (100, A), `icc` (60e-6, Q), `tau` (0, A, response) | behavioural: out = clamp(offset + sens·x, 0.02, VCC − 0.02) (× VCC/vcc_ref if ratiometric) through rout, first-order lag tau; draws icc | sensitivity (mV per unit), output at a reference point, range, supply current |
+| `bridge_sensor` (load cell, pressure bridge, Wheatstone sensor) | `loadcell` (default), `pressure` | exc+, exc−, out+, out− | `r_bridge` (350, B), `sens` (2, B, mV/V at full scale), `x` (0, B, fraction of full scale, live), `zero` (0, A, mV/V) | exact: four resistors r_bridge·(1 ± δ), δ = (sens·x + zero)·1e-3 | rated output (mV/V), input / output resistance, capacity |
+| `gas` (MQ-series heated metal-oxide sensor) | `mq2` (default), `mq135`, `mq7` | h1, h2, a, b | `r_h` (33, B, heater), `ppm` (100, B, live), `r0` (10e3, Q, at ppm0), `ppm0` (1000, A), `k` (0.4, A, log slope), `tau_heat` (30, A, s) | behavioural: heater is an exact R; the sensing R between a and b = r0·(ppm/ppm0)^−k once the heater has warmed up (thermal node; a cold sensor reads high R) | heater voltage / resistance, Rs in clean air, sensitivity curve |
+| `mic` | `electret` (default, 2-pin: out (drain), gnd), `mems_analog` (VDD, GND, OUT), `mems_pdm` (VDD, GND, CLK, DATA, LR; placeholder) | per variant | `sens` (−42, B, dBV/Pa), `spl` (94, B, dB SPL test tone), `tone_f` (1e3, B), `i_d` (0.5e-3, Q, electret drain current), `vbias` (0.9, A, MEMS output bias) | electret: JFET current source i_d + gm·v_sound (needs the external load resistor); mems_analog: out = vbias + v_sound through 200 Ω; v_sound = 10^(sens/20)·10^((spl − 94)/20)·√2·sin(2π·tone_f·t) | sensitivity, SNR (info), current consumption |
+| `touch` (TTP223 capacitive touch IC) | `ttp223` (pkg SOT-23-6) | Q, VSS, I, AHLB, VDD, TOG | `touch` (0, B, clickable), `t_resp` (60e-3, A) | behavioural: touch state from the click (the pad pin I loads 10 pF); Q push-pull; AHLB low = active-high output; TOG high = toggle mode | output modes, response time |
+| `pir` (PIR motion module, HC-SR501 / AM312) | – | VCC, OUT, GND | `motion` (0, B, clickable), `t_hold` (2, B, s), `icc` (65e-6, A) | behavioural: OUT = 3.3 V push-pull while motion is on and for t_hold after | hold time, supply |
+| `ultrasonic` (HC-SR04 module) | – | VCC, TRIG, ECHO, GND | `dist` (0.5, B, m, live), `icc` (2e-3, A) | behavioural: a TRIG high of ≥ 10 µs starts a burst; 0.25 ms later ECHO goes high for 2·dist/(343 m/s) | – |
+
+Thermal, optical and position sensors in section A (`ntc`, `ptc`, `rtd`, `tcouple`, `encoder`) and B6 (`ldr`, `photodiode`, `phototr`) complete the group.
+
+## B8. Logic and digital
+
+| type | variants | pins | params (default, tier) | physics | Quick fields |
+|---|---|---|---|---|---|
+| `gate` (single gate unit, IEEE shape, any input count) | `and2` `and3` `and4` `and8`, `nand2` `nand3` `nand4` `nand8`, `or2` `or3` `or4` `or8`, `nor2` `nor3` `nor4` `nor8`, `xor2`, `xnor2`, `buf`, `inv`, `buf_st`, `inv_st` (Schmitt), `tri_buf`, `tri_inv` (oe active low); each also with suffix `_p` = explicit supply pins | in1 … inN, out (buf / inv: in, out; tri: in, oe, out); `_p` appends VCC, GND | `family` (hc, B), `tpd` (from family, Q), `vcc` (5, B, only without `_p`), `od` (0, A, open drain) | behavioural per §0.5: din → logic → dout after tpd. Without `_p` the supply is the internal `vcc` (like the basic DEVICES.md gates); with `_p` the output stage is powered from the VCC / GND pins | family, VCC range, tpd, output current, thresholds |
+| `logic` (whole 74xx / 4000-series package as an IC box, pins in **package order**) | `00` `02` `04` `08` `14` `32` `86` `125` `74` `138` `151` `157` `161` `164` `165` `244` `245` `573` `574` `595` `123` `4017` `4040` `4060` `4511` `1g00` `1g04` `1g08` `1g14` `1g32` `1g86` `1g125` | see "Logic package pin orders" below | `family` (hc, B; 4xxx parts default cd4000), `tpd` (Q) | behavioural function per the standard truth tables, powered from the package VCC / GND (VDD / VSS) pins | family, VCC range, tpd, IOH / IOL |
+| `lvlshift` (level translators) | `1t45` (pkg SOT-23-6: VCCA, GND, A, B, DIR, VCCB), `2t45` (pkg SN74LVC2T45: VCCA, A1, A2, GND, DIR, B2, B1, VCCB), `txs2` (VCCA, VCCB, OE, GND, A1, A2, B1, B2), `txs8` (VCCA, VCCB, OE, GND, A1 … A8, B1 … B8) | per variant | `tpd` (5e-9, Q), `r_pu` (10e3, A, txs internal pull-ups), `family` (lvc, A) | 1t45 / 2t45: direction-controlled buffers (DIR high = A → B), each side powered by its own VCC; txs: auto-direction, each side has r_pu to its own VCC, whichever side is pulled low pulls the other side low through a pass FET (gate at VCCA), rising edges are sped up by one-shots (20 Ω source for 30 ns); OE low = high-Z | VCCA / VCCB range, data rate, tpd |
+
+Existing digital types (`not`, `and`, `or`, `nand`, `nor`, `xor`, `dff`, `counter4`) stay as in DEVICES.md.
+
+### Logic package pin orders (`logic` variants)
+
+Pin k in the list is package pin k (DIP / SOIC / TSSOP). Active-low names have an `n` prefix.
+
+| variant | function | pins 1 … N |
+|---|---|---|
+| `00` | quad 2-input NAND | 1A, 1B, 1Y, 2A, 2B, 2Y, GND, 3Y, 3A, 3B, 4Y, 4A, 4B, VCC |
+| `08` / `32` / `86` | quad 2-input AND / OR / XOR | as `00` |
+| `02` | quad 2-input NOR | 1Y, 1A, 1B, 2Y, 2A, 2B, GND, 3A, 3B, 3Y, 4A, 4B, 4Y, VCC |
+| `04` / `14` | hex inverter / hex Schmitt inverter | 1A, 1Y, 2A, 2Y, 3A, 3Y, GND, 4Y, 4A, 5Y, 5A, 6Y, 6A, VCC |
+| `125` | quad tri-state buffer (nOE) | 1nOE, 1A, 1Y, 2nOE, 2A, 2Y, GND, 3Y, 3A, 3nOE, 4Y, 4A, 4nOE, VCC |
+| `74` | dual D flip-flop with preset and clear | 1nCLR, 1D, 1CLK, 1nPRE, 1Q, 1nQ, GND, 2nQ, 2Q, 2nPRE, 2CLK, 2D, 2nCLR, VCC |
+| `138` | 3-to-8 decoder | A, B, C, nG2A, nG2B, G1, nY7, GND, nY6, nY5, nY4, nY3, nY2, nY1, nY0, VCC |
+| `151` | 8-to-1 multiplexer | D3, D2, D1, D0, Y, nW, nG, GND, C, B, A, D7, D6, D5, D4, VCC |
+| `157` | quad 2-to-1 multiplexer | S, 1A, 1B, 1Y, 2A, 2B, 2Y, GND, 3Y, 3B, 3A, 4Y, 4B, 4A, nG, VCC |
+| `161` | 4-bit synchronous counter | nCLR, CLK, A, B, C, D, ENP, GND, nLOAD, ENT, QD, QC, QB, QA, RCO, VCC |
+| `164` | 8-bit SIPO shift register | A, B, QA, QB, QC, QD, GND, CLK, nCLR, QE, QF, QG, QH, VCC |
+| `165` | 8-bit PISO shift register | SH_nLD, CLK, E, F, G, H, nQH, GND, QH, SER, A, B, C, D, CLK_INH, VCC |
+| `244` | octal buffer, two nOE | 1nOE, 1A1, 2Y4, 1A2, 2Y3, 1A3, 2Y2, 1A4, 2Y1, GND, 2A1, 1Y4, 2A2, 1Y3, 2A3, 1Y2, 2A4, 1Y1, 2nOE, VCC |
+| `245` | octal bus transceiver | DIR, A1, A2, A3, A4, A5, A6, A7, A8, GND, B8, B7, B6, B5, B4, B3, B2, B1, nOE, VCC |
+| `573` | octal transparent latch | nOE, D1, D2, D3, D4, D5, D6, D7, D8, GND, LE, Q8, Q7, Q6, Q5, Q4, Q3, Q2, Q1, VCC |
+| `574` | octal D flip-flop | nOE, D1, D2, D3, D4, D5, D6, D7, D8, GND, CLK, Q8, Q7, Q6, Q5, Q4, Q3, Q2, Q1, VCC |
+| `595` | 8-bit shift register with output latch | QB, QC, QD, QE, QF, QG, QH, GND, QH', nSRCLR, SRCLK, RCLK, nOE, SER, QA, VCC |
+| `123` | dual retriggerable monostable | 1nA, 1B, 1nCLR, 1nQ, 2Q, 2CEXT, 2REXT, GND, 2nA, 2B, 2nCLR, 2nQ, 1Q, 1CEXT, 1REXT, VCC |
+| `4017` | decade counter / divider | Q5, Q1, Q0, Q2, Q6, Q7, Q3, VSS, Q8, Q4, Q9, CO, CLK_INH, CLK, RST, VDD |
+| `4040` | 12-stage ripple counter | Q12, Q6, Q5, Q7, Q4, Q3, Q2, VSS, Q1, CLK, RST, Q9, Q8, Q10, Q11, VDD |
+| `4060` | 14-stage counter with oscillator | Q12, Q13, Q14, Q6, Q5, Q7, Q4, VSS, PHO, PHOB, PHI, RST, Q9, Q8, Q10, VDD |
+| `4511` | BCD to 7-segment latch / decoder / driver | B, C, nLT, nBL, LE, D, A, VSS, e, d, c, b, a, g, f, VDD |
+| `1g00` / `1g08` / `1g32` / `1g86` | single gate, SOT-23-5 | A, B, GND, Y, VCC |
+| `1g04` / `1g14` | single inverter, SOT-23-5 | NC, A, GND, Y, VCC |
+| `1g125` | single tri-state buffer, SOT-23-5 | nOE, A, GND, Y, VCC |
+
+Behaviour notes:
+
+- `595`: shifts SER on SRCLK rising and copies the shift stage to the output latch on RCLK rising; nSRCLR clears the shift stage; nOE tri-states QA … QH (QH' is always driven).
+- `165`: loads A … H while SH_nLD is low and shifts on CLK rising when CLK_INH is low; QH = last stage.
+- `161`: counts on CLK rising when ENP = ENT = 1; RCO = ENT·(Q = 15); nLOAD is synchronous, nCLR asynchronous.
+- `123`: the engine charges the real external CEXT through REXT and compares it with a threshold, so the pulse width (≈ 0.45·REXT·CEXT for HC, CEXT > 1 nF) follows the actual parts.
+- `4060`: PHI → inverter → PHOB → inverter → PHO are real gates, so RC and crystal oscillators built from external parts oscillate.
+- `4511`: latches the BCD input while LE is low and holds it when LE goes high; it blanks codes above 9, nLT lights every segment and nBL blanks the display. Outputs source up to 25 mA (rout_h 80 Ω at 5 V).
+
+## B9. Interface
+
+| type | variants | pins | params (default, tier) | physics | Quick fields |
+|---|---|---|---|---|---|
+| `rs485` (half-duplex transceiver, MAX485 / SP3485 / THVD1450) | – | RO, nRE, DE, DI, GND, A, B, VCC (pkg SOIC-8) | `vod` (2.0, B, differential output into 54 Ω), `rout` (25, A), `vth` (0.2, Q, receiver threshold), `rin` (12e3, A, one unit load), `tpd` (50e-9, Q), `failsafe` (0, A) | behavioural: with DE high the driver sets A = VCC/2 ± vod/2 (per DI) through rout, otherwise high-Z; receiver: RO = (V(A) − V(B) > vth) while nRE is low (failsafe: an open line reads 1), otherwise high-Z; input bias network rin to VCC/2 | VOD, receiver threshold, input resistance, data rate |
+| `can` (CAN transceiver) | `5v` (default, TJA1050 / MCP2551: TXD, GND, VCC, RXD, VREF, CANL, CANH, S), `3v3` (SN65HVD230: D, GND, VCC, R, VREF, CANL, CANH, RS) | per variant (pkg SOIC-8) | `v_dom` (2.0, B, CANH − CANL dominant), `rin` (25e3, A), `vth` (0.7, Q), `tpd` (100e-9, Q) | behavioural: TXD low → dominant (CANH 3.5 V, CANL 1.5 V through 25 Ω); TXD high → recessive (both at 2.5 V through rin); RXD low while V(CANH) − V(CANL) > vth; S / RS high = standby / silent | dominant VOD, recessive voltage, threshold, loop delay |
+| `rs232` (MAX232 / MAX3232 dual driver / receiver with charge pump) | `max232` (default, 5 V), `max3232` (3–5.5 V) | C1+, V+, C1−, C2+, C2−, V−, T2OUT, R2IN, R2OUT, T2IN, T1IN, R1OUT, R1IN, T1OUT, GND, VCC (pkg 16) | `v_pump` (2·VCC − 1, A), `rout_pump` (200, A), `rin` (5e3, A), `vth` (1.3, Q) | behavioural: V+ and V− follow ±v_pump (needs the four external pump capacitors; without them V± sag and a W is raised); drivers invert TIN to ±(V± − 1 V) through 300 Ω; receivers invert RIN (threshold vth, hysteresis 0.5 V, rin to GND) to CMOS levels | supply, output swing, data rate |
+| `isolator` (digital isolator, ISO7721 / CA-IS3721 / Si86xx; I2C isolator ISO1540) | `2ch` (default; VCC1, INA, INB, GND1, GND2, OUTB, OUTA, VCC2; pkg SOIC-8), `4ch` (VCC1, GND1, INA, INB, INC, IND, EN2, GND2, OUTD, OUTC, OUTB, OUTA, VCC2), `i2c` (VCC1, SDA1, SCL1, GND1, GND2, SCL2, SDA2, VCC2) | per variant | `tpd` (10e-9, Q), `fail_high` (1, A), `icc` (1.5e-3, A, per side) | behavioural: side-2 outputs follow side-1 inputs after tpd, each side powered by its own VCC / GND; no galvanic path (≥ 1e12 Ω plus 1 pF across the barrier); i2c: bidirectional open drain with the ISO1540 low-level offset | channels and directions, tpd, supply |
+| `chip` (placeholder IC: memories, I2C / SPI sensors, USB-UART bridges, RTCs, codecs, Ethernet PHYs, RF transceivers, FPGAs) | `eeprom` (24Cxx SOIC-8: A0, A1, A2, VSS, SDA, SCL, WP, VCC), `spi_flash` (W25Qxx SOIC-8: nCS, DO, nWP, GND, DI, CLK, nHOLD, VCC), `i2c_dev` (VDD, GND, SCL, SDA, INT, ADDR), `spi_dev` (VDD, GND, SCK, MOSI, MISO, CS, INT), `usb_uart` (CH340C SOP-16: GND, TXD, RXD, V3, UD+, UD−, NC1, NC2, CTS, DSR, RI, DCD, DTR, RTS, R232, VCC), `rtc` (DS3231-class: 32K, VCC, INT, RST, GND, VBAT, SDA, SCL), `generic` (pins from `pinout`) | per variant, or `pinout` ("name:side …", as `subckt`) | `idd` (1e-3, B), `title` (B), `pinout` (A), `pullups` ("", A: names of pins with internal 50 kΩ pull-ups) | placeholder (§0.2): supply pins (names matching VCC, VDD, V3, VBAT, AVDD, DVDD, VIN, V+) draw idd to the ground pins (GND, VSS, AGND, DGND, V−); every other pin is a `din` input (high-Z plus ESD clamps) or an idle open drain; the `rtc` 32K pin outputs 32.768 kHz when powered; W_NO_MODEL once | supply current |
+| `mcu` (microcontroller, pin level, optional firmware) | `generic` (default, pins from `pinout`); presets `atmega328p_tqfp32`, `attiny85_dip8`, `stm32f103c8_lqfp48` (more presets: importers pass `pinout`) | per preset or `pinout` | `pinmap` ({"PA0": "ain0", "PB1": "out0", …}, B), `code` (Rhai, as `ctrl`, B), `vdd` (3.3, A), `idd` (10e-3, B), `fs` (1e5, A) | behavioural, the `ctrl` engine with remapped pins: pins named in pinmap become ctrl inputs (ain k) or outputs (out k, push-pull from the MCU's own VDD pin, rout 25 Ω); all other GPIOs are `din` inputs with ESD clamps; supply pins draw idd; with no code it is a placeholder | supply current, VDD range, IO drive |
+
+The analog switches and multiplexers (`amux`) are in section A6.
+
+## B10. Timing (additions)
+
+| type | variants | pins | params (default, tier) | physics |
+|---|---|---|---|---|
+| `timer555` (existing) | – | – | adds `family` (`bipolar` NE555, `cmos` TLC555 / LMC555 with lower iq and rail-to-rail output, A) | DEVICES.md |
+| `timer556` | – | DIS1, THR1, CTRL1, RST1, OUT1, TRIG1, GND, TRIG2, OUT2, RST2, CTRL2, THR2, DIS2, VCC (pkg 14) | as timer555 | two independent 555 cores on one supply |
+
+Crystals, resonators and oscillator modules are in sections A14–A16.
+
+## B11. Mixed-signal (additions)
+
+| type | variants | pins | params (default, tier) | physics |
+|---|---|---|---|---|
+| `digipot` | `updown` (default, X9C103-class pkg DIP-8: nINC, U_nD, VH, VSS, VW, VL, nCS, VCC), `spi` (MCP4131 pkg: nCS, SCK, SDI_SDO, VSS, P0A, P0W, P0B, VDD), `i2c` (MCP4017-class: VDD, VSS, SCL, SDA, W, B) | per variant | `r` (10e3, B), `steps` (100 updown / 129 spi, B), `code` (50, B, wiper position, live), `r_w` (75, A, wiper resistance) | exact resistors (a pot with steps), wiper position from `code`; updown decodes nINC falling edges while nCS is low (U_nD high = up) and stores on nCS rising; spi decodes the 16-bit "write wiper 0" command; i2c: placeholder (code param only) |
+
+The existing blocks (`adc`, `dac`, `sh`, `vco`, `pfd`, `divider`, `pid`, `filter`, `fsm`, `lut`, `deadtime`) stay as in DEVICES.md. Real ADC / DAC ICs (ADS1115, MCP4725, MCP3008) map to `chip`, with the `adc` / `dac` block as optional behaviour (`behaviour: "adc"`, channels from the pinout).
+
+## B12. Connectors, mechanical and board items (pass-through)
+
+Every type in this group is **pass-through**: no element, each pin is a plain net node. These pins never raise E_UNCONNECTED_PIN (an unwired connector pin is normal) and never count as a DC path. **Mating:** connectors with the same non-empty `mate` param are joined pin by pin (pin k ↔ pin k, or as `mate_map` "1:2 2:1 …" says). This models a cable or a board-to-board link, with an optional `r_contact` (0 = ideal join).
+
+| type | variants | pins | params |
+|---|---|---|---|
+| `conn` | `1xN` (default: header, socket, JST, screw terminal, FPC, pogo; `n` 1–40), `2xN` (IDC / box header, odd pins left and even right; `n` rows 1–40), `usb_c` (USB 2.0 receptacle: VBUS, GND, CC1, CC2, D+, D-, SBU1, SBU2, SHIELD), `usb_micro` (VBUS, D-, D+, ID, GND, SHIELD), `usb_a` (VBUS, D-, D+, GND, SHIELD), `barrel` (TIP, SLEEVE, SW), `trs` (T, R, S), `trs_sw` (T, R, S, TN, RN), `rj45` (1 … 8, SHIELD), `sma` (SIG, GND), `microsd` (DAT2, DAT3, CMD, VDD, CLK, VSS, DAT0, DAT1, CD, SHIELD), `bat_holder` (+, −), `banana` (P) | 1xN: 1 … n · 2xN: 1 … 2n · others as listed | `n` (4, B), `mate` ("", B), `mate_map` (A), `r_contact` (0, A), `title` (A) |
+| `tp` (test point) | `pad` (default), `loop` | tp | `label` (A): if set, the test point also acts as a net label |
+| `mhole` (mounting hole) | `pad` (default, plated, 1 pin), `np` (non-plated) | pad: mh · np: anchor (non-electrical) | – |
+| `fiducial` | `global` (default), `local` | anchor (non-electrical) | – |
+
+`jumper` and `net_tie` are in section B1. The **anchor** pin of `np` mounting holes and fiducials only fixes the part's position on the grid; the netlister and the engine ignore it (no net, no warning).
+
+## B13. RF
+
+| type | variants | pins | params (default, tier) | physics |
+|---|---|---|---|---|
+| `antenna` | `mono` (default: feed), `dipole` (feed+, feed−), `chip` (feed, gnd), `pcb` (feed, gnd) | per variant | `r_rad` (50, B), `x` (0, A, reactance at f0), `f0` (2.45e9, B) | exact: r_rad (plus an L or C giving x at f0) from feed to gnd (mono: to net 0), a load for RF drive tests |
+| `saw` (SAW / ceramic band-pass filter) | – | IN, OUT, GND | `f0` (433.92e6, B), `bw` (1e6, B), `il_db` (2.5, Q), `z0` (50, A) | exact: coupled-resonator second-order band-pass designed from f0, bw and il_db in z0 |
+| `balun` | `1:1` (default), `1:2`, `1:4` | UNBAL, GND, BAL+, BAL− | `ratio` (from variant), `lp` (100e-9, A), `k` (0.98, A) | exact transformer |
+| `rfamp` (gain block / LNA) | – | IN, OUT, VCC, GND | `gain_db` (15, B), `f3db` (3e9, B), `p1db` (15, Q, dBm), `nf_db` (2, A), `icc` (30e-3, Q) | behavioural: 50 Ω in and out, voltage gain with a single pole, soft (tanh) compression at p1db |
+| `attenuator` | – | IN, OUT, GND | `atten_db` (10, B), `z0` (50, A) | exact pi network |
+
+RF switches map to `amux` `spdt`; RF transceivers and modules map to `chip` / `mcu`.
+
+## B14. Batteries (extends `battery`)
+
+| type | variants | pins | params (default, tier) | physics |
+|---|---|---|---|---|
+| `battery` (existing), new variants | `liion` (default, 3.7 V nominal), `lifepo4` (3.2 V), `nimh` (1.2 V), `alkaline` (1.5 V, primary), `coin` (CR2032, 3.0 V, primary), `leadacid` (2.0 V per cell), `lipo_pack` | +, − | `capacity_ah` (2, B), `cells` (1, B), `soc` (0.8, B, live), `r` (0.05, Q; coin 15), `r1` (0.02, A), `c1` (2000, A, F), `v` (legacy: overrides the OCV when set) | behavioural: v = OCV(soc)·cells − i·r − v_RC (R1 ∥ C1 transient); soc integrates −i/(3600·capacity_ah); OCV tables per chemistry (Li-ion 3.0 V at 0 % … 4.2 V at 100 %); W_RATING below the cut-off; the legacy params keep the DEVICES.md behaviour |
+
+Supercapacitors are a `cap` variant (B1).
+
+## B15. Type index
+
+| group | types |
+|---|---|
+| A (priority) | relay, relay_latch, ssr, sw, encoder, amux, opto, fuse\*, pptc, ntc, ptc, rtd, tcouple, xtal, resonator, xo, dcmotor, stepper, servo, bldc, solenoid, buzzer, speaker |
+| B1 passives | pot\*, pot_dual, rnet, ferrite, cmc, cap\*, cap3, ind\*, xfmr_multi, jumper, net_tie, strain, peltier |
+| B2 protection | diode\*, bridge, diode2, esd, crd, scr, triac, diac, mov, gdt |
+| B3 transistors and switching ICs | npn / pnp\*, darr, loadsw, hbridge2, stepdrv |
+| B4 analog | inamp, csa, isense_hall, mult, ota, audioamp |
+| B5 power | ldo, buckic, boostic, charger, batprot, psu_module, offline |
+| B6 opto | led\*, led_rgb, led_bar, seg7, seg7x4, ledmatrix, ws2812, photodiode, phototr, ldr, solar, irrx, lamp, display |
+| B7 sensors | hall, asensor, bridge_sensor, gas, mic, touch, pir, ultrasonic |
+| B8 logic | gate, logic, lvlshift |
+| B9 interface | rs485, can, rs232, isolator, chip, mcu |
+| B10–B11 | timer555\*, timer556, digipot |
+| B12 connectors | conn, tp, mhole, fiducial |
+| B13 RF | antenna, saw, balun, rfamp, attenuator |
+| B14 | battery\* |
+
+\* = an existing DEVICES.md type, extended here with variants or params (its pin order is unchanged).

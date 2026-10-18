@@ -19,6 +19,7 @@ pub struct Live {
     clock: Option<Box<dyn FnMut() -> f64>>,
     steps_per_ms: f64,
     explicit_budget: bool,
+    ro_buf: Vec<(&'static str, f64)>,
 }
 
 fn live_dt(c: &Circuit) -> f64 {
@@ -35,7 +36,10 @@ impl Live {
         let mut eng = Engine::new(c)?;
         eng.op().map_err(|d| vec![d])?;
         eng.start_tran(live_dt(c));
-        let mut l = Live { circuit: c.clone(), eng, frame: Frame::default(), stopped: None, clock: None, steps_per_ms: STEPS_PER_MS, explicit_budget: false };
+        let mut l = Live { circuit: c.clone(), eng, frame: Frame::default(), stopped: None, clock: None, steps_per_ms: STEPS_PER_MS, explicit_budget: false, ro_buf: Vec::new() };
+        l.init_readouts();
+        // initial value of every digital channel at t = 0
+        l.eng.record_digital();
         l.frame.net_of_point = c.net_of_point.clone();
         l.frame.net_names = c.nets.iter().map(|n| n.name.clone()).collect();
         l.refresh();
@@ -122,6 +126,11 @@ impl Live {
         rep
     }
 
+    fn init_readouts(&mut self) {
+        self.frame.extra_names = self.eng.readout_names();
+        self.frame.extra = self.frame.extra_names.iter().map(|n| vec![f64::NAN; n.len()]).collect();
+    }
+
     fn refresh(&mut self) {
         let e = &self.eng;
         let f = &mut self.frame;
@@ -133,6 +142,14 @@ impl Live {
         e.pin_currents_into(&mut f.pin_i);
         e.powers_into(&f.pin_i, &mut f.power);
         e.states_into(&mut f.state);
+        e.readouts_into(&mut f.extra, &mut self.ro_buf);
+        f.internal_i.resize(f.pin_i.len(), 0.0);
+        for (k, pi) in f.pin_i.iter().enumerate() {
+            let s: f64 = pi.iter().sum();
+            // round-off of balanced parts is not an internal supply
+            let scale = pi.iter().fold(0.0f64, |m, &x| m.max(x.abs()));
+            f.internal_i[k] = if s.abs() <= 1e-9 * scale + 1e-15 { 0.0 } else { -s };
+        }
     }
 
     pub fn frame(&self) -> &Frame {
@@ -146,6 +163,11 @@ impl Live {
     /// Digital trace names (part.signal, width) for the logic analyzer.
     pub fn digital_names(&self) -> Vec<(String, u8)> {
         self.eng.digital_names.iter().map(|(_, n, w)| (n.clone(), *w)).collect()
+    }
+
+    /// Digital channels: (full name "U3.q0", width, part id). Index = channel id.
+    pub fn digital_channels(&self) -> Vec<(String, u8, String)> {
+        self.eng.digital_names.iter().map(|(i, n, w)| (n.clone(), *w, self.eng.parts[*i].id.clone())).collect()
     }
 
     /// Digital changes recorded so far: (t, signal index, value). Drains the log.
@@ -260,6 +282,8 @@ impl Live {
         self.stopped = None;
         self.frame.net_of_point = c.net_of_point.clone();
         self.frame.net_names = c.nets.iter().map(|n| n.name.clone()).collect();
+        self.init_readouts();
+        self.eng.record_digital();
         self.refresh();
         Ok(())
     }

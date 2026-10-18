@@ -7,7 +7,7 @@ import { activeTool } from '@/state/ui';
 import { Icon } from '@/shell/icons';
 import { CATEGORIES, type Category, type Variant } from './categories';
 import { Sym, PartSym } from './symbols';
-import { models, countsByCat, chips, CHIPS, toggleChip, filterModels, loadCatalog, type Model } from './catalog';
+import { countsByCat, chips, CHIPS, toggleChip, filterModels, loadCatalog, ensureKinds, ensureAll, CATEGORY_KINDS, totalModels, catalogLoading, type Model } from './catalog';
 import { VirtualList } from './VirtualList';
 import { examples, openExample, type ExampleEntry } from '@/panels/examples/data';
 
@@ -47,6 +47,7 @@ function ModelRow({ m }: { m: Model }) {
 }
 
 function CatBody({ cat, ci }: { cat: Category; ci: number }) {
+  useEffect(() => { ensureKinds(CATEGORY_KINDS[cat.id] ?? []); }, [cat.id]);
   const sel = chosen.value[cat.id];
   const v = sel !== undefined ? cat.variants[sel] : undefined;
   const all = cat.modelCats.length ? filterModels('', ci, chips.value) : [];
@@ -60,8 +61,8 @@ function CatBody({ cat, ci }: { cat: Category; ci: number }) {
       {cat.note && <div class="note">{cat.note}</div>}
       {list.length > 0 && <>
         <h5>{heading}</h5>
-        {list.slice(0, 3).map(m => <ModelRow key={m.mpn} m={m} />)}
-        <button class="more" onClick={() => { showAll.value = ci; }}>Show all {fmtCount(all.length)} →</button>
+        {list.slice(0, 3).map(m => <ModelRow key={m.mpn + m.dialect} m={m} />)}
+        <button class="more" onClick={() => { showAll.value = ci; }}>Show all {fmtCount(Math.max(all.length, countsByCat.value[ci]))} →</button>
       </>}
     </div>
   );
@@ -74,7 +75,7 @@ function Tree() {
       {CATEGORIES.map((c, ci) => {
         const open = openCats.value.has(c.id);
         const n = counts[ci];
-        const meta = [c.summary, c.modelCats.length ? fmtCount(n) : c.summary ? '' : `${c.variants.length}`].filter(Boolean).join(' · ');
+        const meta = [c.summary, n > 0 ? fmtCount(n) : c.summary ? '' : `${c.variants.length} symbols`].filter(Boolean).join(' · ');
         return (
           <div key={c.id}>
             <button class={'cat' + (open ? ' open' : '')} aria-expanded={open} onClick={() => {
@@ -109,7 +110,8 @@ const results = computed<Row[]>(() => {
     if (ex.length) rows.push({ k: 'h', text: `Examples · ${ex.length}` }, ...ex.slice(0, 6).map(e => ({ k: 'e' as const, e })));
   }
   const ms = filterModels(q, q ? null : ci, chips.value);
-  rows.push({ k: 'h', text: `Models · ${fmtCount(ms.length)}` });
+  const ld = catalogLoading.value;
+  rows.push({ k: 'h', text: `Models · ${fmtCount(ms.length)}${ld ? ` · loading catalog ${ld.done} of ${ld.total}` : ''}` });
   for (const m of ms) rows.push({ k: 'm', m });
   return rows;
 });
@@ -121,7 +123,7 @@ function Results() {
       {ci !== null && !query.value && (
         <button class="back" onClick={() => { showAll.value = null; }}>← {CATEGORIES[ci].label}</button>
       )}
-      <VirtualList items={results.value} rowHeight={44} label="Search results" class="tree-v" render={r => {
+      <VirtualList items={results.value} resetOn={results.value} rowHeight={44} label="Search results" class="tree-v" render={r => {
         if (r.k === 'h') return <div class="rh">{r.text}</div>;
         if (r.k === 'm') return <ModelRow m={r.m} />;
         if (r.k === 'v') return <button class="mrow vres" onClick={() => placeVariant(r.v)}><PartSym type={r.v.type} variant={r.v.variant} fallback={r.v.sym} w={34} h={24} /><b>{r.v.label}</b><span class="d">{r.cat} symbol</span></button>;
@@ -133,8 +135,9 @@ function Results() {
 
 export function Library() {
   useEffect(() => { loadCatalog(); }, []);
+  useEffect(() => { if (query.value.trim()) ensureAll(); }, [query.value.trim() !== '']);
   const flat = query.value.trim() !== '' || showAll.value !== null;
-  const total = models.value.length;
+  const total = totalModels.value;
   return (
     <aside class="lib" aria-label="Library">
       <div class="lib-h">

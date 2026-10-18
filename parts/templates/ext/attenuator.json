@@ -1,0 +1,80 @@
+{
+  "template": 1,
+  "name": "attenuator",
+  "kind": "rf.attenuator",
+  "label": "RF · Attenuator",
+  "device": "attenuator",
+  "variants": [],
+  "groups": [
+    "Electrical",
+    "Package"
+  ],
+  "pins": [
+    "IN",
+    "OUT",
+    "GND"
+  ],
+  "pins_by_variant": {
+    "*": [
+      "IN",
+      "OUT",
+      "GND"
+    ]
+  },
+  "fields": [
+    {
+      "key": "atten_db",
+      "label": "Attenuation",
+      "symbol": "A",
+      "unit": "dB",
+      "columns": [
+        "typ"
+      ],
+      "required": true,
+      "group": "Electrical",
+      "range": [
+        0,
+        60
+      ],
+      "datasheet_hint": "\"Attenuation\".",
+      "param": "atten_db",
+      "tier": "B"
+    },
+    {
+      "key": "z0",
+      "label": "Impedance",
+      "symbol": "Z_0",
+      "unit": "Ohm",
+      "columns": [
+        "typ"
+      ],
+      "required": false,
+      "group": "Electrical",
+      "range": [
+        25,
+        100
+      ],
+      "datasheet_hint": "\"Impedance\".",
+      "param": "z0",
+      "tier": "A"
+    },
+    {
+      "key": "pin_count",
+      "label": "Pin count",
+      "symbol": "N_pins",
+      "unit": "",
+      "columns": [
+        "typ"
+      ],
+      "required": false,
+      "group": "Package",
+      "range": [
+        1,
+        2000
+      ],
+      "datasheet_hint": "Package / Pin Configuration drawing on page 1 or 2; count every terminal including the exposed pad.",
+      "tier": "A"
+    }
+  ],
+  "curves": []
+}

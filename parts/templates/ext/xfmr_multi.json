@@ -1,0 +1,227 @@
+{
+  "template": 1,
+  "name": "xfmr_multi",
+  "kind": "passives.xfmr_multi",
+  "label": "Passive · Transformer (multi-winding)",
+  "device": "xfmr_multi",
+  "variants": [
+    "ct",
+    "ct_pri",
+    "dual",
+    "flyback",
+    "current"
+  ],
+  "groups": [
+    "Electrical",
+    "Package"
+  ],
+  "pins": [
+    "p1",
+    "p2",
+    "s1",
+    "sct",
+    "s2"
+  ],
+  "pins_by_variant": {
+    "ct": [
+      "p1",
+      "p2",
+      "s1",
+      "sct",
+      "s2"
+    ],
+    "ct_pri": [
+      "p1",
+      "pct",
+      "p2",
+      "s1",
+      "s2"
+    ],
+    "dual": [
+      "p1",
+      "p2",
+      "s1",
+      "s2",
+      "s3",
+      "s4"
+    ],
+    "flyback": [
+      "p1",
+      "p2",
+      "a1",
+      "a2",
+      "s1",
+      "s2"
+    ],
+    "current": [
+      "p1",
+      "p2",
+      "s1",
+      "s2"
+    ]
+  },
+  "fields": [
+    {
+      "key": "lp",
+      "label": "Primary inductance",
+      "symbol": "L_P",
+      "unit": "H",
+      "columns": [
+        "min",
+        "typ"
+      ],
+      "required": true,
+      "group": "Electrical",
+      "range": [
+        1e-07,
+        100
+      ],
+      "datasheet_hint": "Electrical specifications, \"Primary inductance\" (at f, level).",
+      "param": "lp",
+      "tier": "B"
+    },
+    {
+      "key": "ratio",
+      "label": "Turns ratio (Np:Ns)",
+      "symbol": "n",
+      "unit": "",
+      "columns": [
+        "typ"
+      ],
+      "required": true,
+      "group": "Electrical",
+      "range": [
+        0.001,
+        1000
+      ],
+      "datasheet_hint": "Electrical specifications, \"Turns ratio\" (Ns / Np as the ratio param).",
+      "param": "ratio",
+      "tier": "B"
+    },
+    {
+      "key": "ratio2",
+      "label": "Second winding ratio",
+      "symbol": "n2",
+      "unit": "",
+      "columns": [
+        "typ"
+      ],
+      "required": false,
+      "group": "Electrical",
+      "range": [
+        0.001,
+        1000
+      ],
+      "datasheet_hint": "Dual / flyback aux winding turns ratio.",
+      "param": "ratio2",
+      "tier": "Q"
+    },
+    {
+      "key": "l_leak",
+      "label": "Leakage inductance",
+      "symbol": "L_leak",
+      "unit": "H",
+      "columns": [
+        "max"
+      ],
+      "required": false,
+      "group": "Electrical",
+      "range": [
+        0,
+        0.1
+      ],
+      "datasheet_hint": "\"Leakage inductance\" (secondaries shorted) → k.",
+      "param": "k",
+      "tier": "Q"
+    },
+    {
+      "key": "rp",
+      "label": "Primary DCR",
+      "symbol": "R_P",
+      "unit": "Ohm",
+      "columns": [
+        "max"
+      ],
+      "required": false,
+      "group": "Electrical",
+      "range": [
+        0,
+        1000
+      ],
+      "datasheet_hint": "\"DC resistance, primary\".",
+      "param": "rp",
+      "tier": "Q"
+    },
+    {
+      "key": "rs",
+      "label": "Secondary DCR",
+      "symbol": "R_S",
+      "unit": "Ohm",
+      "columns": [
+        "max"
+      ],
+      "required": false,
+      "group": "Electrical",
+      "range": [
+        0,
+        1000
+      ],
+      "datasheet_hint": "\"DC resistance, secondary\".",
+      "param": "rs",
+      "tier": "Q"
+    },
+    {
+      "key": "n_ct",
+      "label": "Current transformer turns",
+      "symbol": "N",
+      "unit": "",
+      "columns": [
+        "typ"
+      ],
+      "required": false,
+      "group": "Electrical",
+      "range": [
+        1,
+        10000
+      ],
+      "datasheet_hint": "Current-sense transformers: \"Turns ratio 1:N\".",
+      "param": "n",
+      "tier": "Q"
+    },
+    {
+      "key": "viso",
+      "label": "Isolation voltage",
+      "symbol": "V_ISO",
+      "unit": "V",
+      "columns": [
+        "min"
+      ],
+      "required": false,
+      "group": "Electrical",
+      "range": [
+        100,
+        20000
+      ],
+      "datasheet_hint": "\"Hi-pot / isolation\" (informational).",
+      "tier": "A"
+    },
+    {
+      "key": "pin_count",
+      "label": "Pin count",
+      "symbol": "N_pins",
+      "unit": "",
+      "columns": [
+        "typ"
+      ],
+      "required": false,
+      "group": "Package",
+      "range": [
+        1,
+        2000
+      ],
+      "datasheet_hint": "Package / Pin Configuration drawing on page 1 or 2; count every terminal including the exposed pad.",
+      "tier": "A"
+    }
+  ],
+  "curves": []
+}

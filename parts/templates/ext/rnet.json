@@ -1,0 +1,155 @@
+{
+  "template": 1,
+  "name": "rnet",
+  "kind": "passives.rnet",
+  "label": "Passive · Resistor network",
+  "device": "rnet",
+  "variants": [
+    "iso4",
+    "iso2",
+    "iso8",
+    "bus4",
+    "bus8"
+  ],
+  "groups": [
+    "Electrical",
+    "Package"
+  ],
+  "pins": [
+    "a1",
+    "b1",
+    "a2",
+    "b2",
+    "a3",
+    "b3",
+    "a4",
+    "b4"
+  ],
+  "pins_by_variant": {
+    "iso4": [
+      "a1",
+      "b1",
+      "a2",
+      "b2",
+      "a3",
+      "b3",
+      "a4",
+      "b4"
+    ],
+    "iso2": [
+      "a1",
+      "b1",
+      "a2",
+      "b2"
+    ],
+    "iso8": [
+      "a1",
+      "b1",
+      "a2",
+      "b2",
+      "a3",
+      "b3",
+      "a4",
+      "b4",
+      "a5",
+      "b5",
+      "a6",
+      "b6",
+      "a7",
+      "b7",
+      "a8",
+      "b8"
+    ],
+    "bus4": [
+      "com",
+      "r1",
+      "r2",
+      "r3",
+      "r4"
+    ],
+    "bus8": [
+      "com",
+      "r1",
+      "r2",
+      "r3",
+      "r4",
+      "r5",
+      "r6",
+      "r7",
+      "r8"
+    ]
+  },
+  "fields": [
+    {
+      "key": "r",
+      "label": "Resistance",
+      "symbol": "R",
+      "unit": "Ohm",
+      "columns": [
+        "typ"
+      ],
+      "required": true,
+      "group": "Electrical",
+      "range": [
+        0.1,
+        100000000.0
+      ],
+      "datasheet_hint": "Part-number decoder (e.g. 4D02WGJ0103 → 10 kΩ).",
+      "param": "r",
+      "tier": "B"
+    },
+    {
+      "key": "n",
+      "label": "Number of resistors",
+      "symbol": "N",
+      "unit": "",
+      "columns": [
+        "typ"
+      ],
+      "required": true,
+      "group": "Electrical",
+      "range": [
+        2,
+        16
+      ],
+      "datasheet_hint": "Circuit diagram on page 1 (isolated / bussed and count) → variant.",
+      "tier": "B"
+    },
+    {
+      "key": "tol",
+      "label": "Tolerance",
+      "symbol": "±tol",
+      "unit": "%",
+      "columns": [
+        "typ"
+      ],
+      "required": false,
+      "group": "Electrical",
+      "range": [
+        0.01,
+        20
+      ],
+      "datasheet_hint": "Tolerance letter (F 1 %, J 5 %).",
+      "param": "tol",
+      "tier": "A"
+    },
+    {
+      "key": "pin_count",
+      "label": "Pin count",
+      "symbol": "N_pins",
+      "unit": "",
+      "columns": [
+        "typ"
+      ],
+      "required": false,
+      "group": "Package",
+      "range": [
+        1,
+        2000
+      ],
+      "datasheet_hint": "Package / Pin Configuration drawing on page 1 or 2; count every terminal including the exposed pad.",
+      "tier": "A"
+    }
+  ],
+  "curves": []
+}
