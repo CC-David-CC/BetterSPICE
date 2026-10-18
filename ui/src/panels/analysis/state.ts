@@ -2,7 +2,7 @@
 import { signal, effect } from '@preact/signals';
 import { runAnalysis, analysisDoc } from '@/shell/adapters';
 import { showToast, logActivity, viewMode } from '@/state/ui';
-import { crossProbe, probeRequest, netHighlight, onChange, root } from '@/state/circuit';
+import { crossProbe, probeRequest, netHighlight, onChange, root, activeDoc, docs } from '@/state/circuit';
 import type { BscProbe, Pt } from '@/engine/types';
 import { defaults, KIND_LABEL, kindInText } from './fields';
 import type { AnalysisKind, AnalysisResult, Params } from './types';
@@ -103,5 +103,18 @@ function applyDocDefaults(d: { sim?: { simulate?: { stop?: number; maxStep?: num
   if (!probes.some(x => x.label === p.fft.signal)) p.fft.signal = probes[0]?.label ?? '';
   analysisParams.value = p;
 }
-onChange(e => { if (e.kind === 'load') { applyDocDefaults(e.root ?? e.doc); analysisResult.value = null; clearExtraTraces(); } });
+/** Setup of each open document tab: switching tabs (also a 'load') brings back what was typed there, not the defaults. */
+const tabParams = new Map<number, Record<AnalysisKind, Params>>();
+let paramsTab = activeDoc.peek();
+onChange(e => {
+  if (e.kind !== 'load') return;
+  const tab = activeDoc.peek();
+  if (tab !== paramsTab) tabParams.set(paramsTab, analysisParams.peek());
+  const kept = tab !== paramsTab ? tabParams.get(tab) : undefined;
+  paramsTab = tab;
+  // a closed tab's setup goes with it
+  for (const id of [...tabParams.keys()]) if (!docs.peek().some(t => t.id === id)) tabParams.delete(id);
+  if (kept) { tabParams.delete(tab); analysisParams.value = kept; } else applyDocDefaults(e.root ?? e.doc);
+  analysisResult.value = null; clearExtraTraces();
+});
 applyDocDefaults(root.peek());

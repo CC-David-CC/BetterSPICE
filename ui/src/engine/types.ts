@@ -161,12 +161,18 @@ export function sheetPinAt(sh: BscSheet, p: BscSheetPin): Pt {
 }
 export const isGroundPower = (p: BscPower) => p.style === 'gnd' || /^(gnd|0)$/i.test(p.net);
 
-/** Vector (bus) label name like D[0..7], D[7:0] or D[0..7]? -> member names (D0..D7), else null. */
+const BUS_RE = /^(.*?)\[(\d+)(?:\.\.|:)(\d+)\]$/;
+/** Widest bus whose members are listed (a typed `D[0..1000000]` must not freeze the editor); bs-engine hier.rs agrees. */
+export const MAX_BUS_WIDTH = 1024;
+
+/** Vector (bus) label name like D[0..7] or D[7:0] -> member names (D0..D7), else null (also for a bus wider than MAX_BUS_WIDTH). */
 export function busMembers(name: string): string[] | null {
-  const m = /^(.*?)\[(\d+)(?:\.\.|:)(\d+)\]$/.exec(name.trim());
+  const m = BUS_RE.exec(name.trim());
   if (!m) return null;
   const a = +m[2], b = +m[3], out: string[] = [];
+  if (Math.abs(a - b) >= MAX_BUS_WIDTH) return null;
   for (let k = Math.min(a, b); k <= Math.max(a, b); k++) out.push(m[1] + k);
   return out;
 }
-export const isBusName = (name: string) => busMembers(name) !== null;
+/** A vector label names a bus, never a net, whatever its width. */
+export const isBusName = (name: string) => BUS_RE.test(name.trim());

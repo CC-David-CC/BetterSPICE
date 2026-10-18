@@ -184,6 +184,18 @@ try {
       return { n0, n1, name1, name0, n2: C.docs.peek().length };
     });
     check('tabs: open, switch, close', r.n1 === r.n0 + 1 && r.name1 === 'second' && r.name0 !== 'second' && r.n2 === r.n0, JSON.stringify(r));
+    const a = await ev(() => {
+      const { C } = window.__bsState, B = window.__bs;
+      B.setAnalysisParam('tran', 'stop', '7m');
+      const id = C.openTab({ bsc: 1, name: 'third', sim: { simulate: { stop: 0.002 } }, parts: [{ id: 'R1', type: 'res', pins: [[0, 0], [4, 0]], p: { r: 1 } }], wires: [], labels: [], probes: [] }, 'third.bsc');
+      const fresh = B.analysis().params.tran.stop;
+      B.setAnalysisParam('tran', 'stop', '9m');
+      C.switchTab(0); const back0 = B.analysis().params.tran.stop;
+      C.switchTab(id); const back1 = B.analysis().params.tran.stop;
+      C.closeTab(id);
+      return { fresh, back0, back1, after: B.analysis().params.tran.stop };
+    });
+    check('analysis setup is kept per tab (a tab switch does not reset it)', a.fresh === '0.002' && a.back0 === '7m' && a.back1 === '9m' && a.after === '7m', JSON.stringify(a));
   });
 
   /* ---------------------------------------------------------- logic analyzer data */
@@ -479,6 +491,15 @@ try {
       return { res: JSON.stringify(res).slice(0, 160), u: u ? { id: u.id, symPins: u.symPins, type: u.type } : null, i: S.partReading('R1')?.i, errs: S.diags.peek().filter(d => d.severity === 'error').map(d => d.code + ' ' + d.message), bad, embedded: !!C.doc.peek().symbols?.e2e7805 && !!C.doc.peek().partDefs?.E2E7805 };
     }, bs);
     check('AI create_part + place_part: custom symbol, tab tied to GND, simulates (I(R1) ≈ 50 mA)', !!r.u && r.embedded && JSON.stringify(r.u.symPins) === '["1","3",["2","tab"]]' && Math.abs(r.i - 0.05) < 0.003 && !r.errs.length, `${JSON.stringify(r.u)} I(R1)=${r.i} ${r.errs.join(' | ')}`);
+    const aux = await ev(async () => {
+      const { C, S } = window.__bsState;
+      // a stub continuing straight up from the tab (11,14): merging it with the tab wire would bury the tab
+      C.applyOps([{ op: 'wire', a: [11, 14], b: [11, 12] }]);
+      const end = C.doc.peek().wires.some(w => (w[0] === 11 && w[1] === 14) || (w[2] === 11 && w[3] === 14));
+      S.play(); await new Promise(r => setTimeout(r, 600)); S.pause();
+      return { end, i: S.partReading('R1')?.i };
+    });
+    check('custom-symbol aux pins are connection points (a collinear wire does not swallow the tab)', aux.end && Math.abs(aux.i - 0.05) < 0.003, JSON.stringify(aux));
     const want = [/off the 20 px grid/, /duplicate pin number "1"/, /pins: missing/];
     check('AI symbol ops reject bad symbols with exact messages', r.bad.every((m, i) => want[i].test(m)), r.bad.join(' || '));
   });
@@ -649,6 +670,42 @@ try {
     check('AI apply: a repeated invalid batch is rejected every time', r.same.every(c => c === '-32010'), r.same.join(', '));
     check('AI apply: rejection is reported even when the diagnostics list is full', r.full === '-32010', r.full);
     check('AI bridge: Object.prototype names are not methods', r.proto.every(c => c === '-32601'), r.proto.join(', '));
+  });
+
+  /* ---------------------------------------------------------- documents written by hand / by an AI */
+  await run('hand-written files', async () => {
+    await boot();
+    const r = await ev(() => {
+      const { C } = window.__bsState;
+      // R2's lead ends on the middle of the top wire (T-junction) and its bottom pin sits on the bottom wire
+      C.openDoc({ bsc: 1, name: 'tee', sim: {}, parts: [
+        { id: 'GND1', type: 'gnd', pins: [[2, 16]] }, { id: 'V1', type: 'vdc', pins: [[2, 10], [2, 16]], p: { v: 5 } },
+        { id: 'R1', type: 'res', pins: [[16, 10], [16, 16]] }, { id: 'R2', type: 'res', pins: [[9, 12], [9, 16]] }],
+        wires: [[2, 10, 16, 10], [9, 10, 9, 12], [2, 16, 16, 16]], labels: [], probes: [] });
+      const t = C.topology.peek(), ix = id => C.doc.peek().parts.findIndex(p => p.id === id);
+      const n = (id, k) => t.pinNets[ix(id)][k];
+      return { top: n('R2', 0) === n('V1', 0), bot: n('R2', 1) === n('V1', 1), wires: C.doc.peek().wires.length };
+    });
+    check('a T-junction and a pin on a wire connect when a file is opened', r.top && r.bot, JSON.stringify(r));
+    const b = await ev(() => {
+      const { C } = window.__bsState;
+      const t0 = performance.now();
+      C.openDoc({ bsc: 1, name: 'bus', sim: {}, parts: [{ id: 'GND1', type: 'gnd', pins: [[0, 4]] }, { id: 'R1', type: 'res', pins: [[0, 0], [0, 4]] }], wires: [], labels: [{ name: 'D[0..1000000]', at: [0, 0] }, { name: 'D[0..1000000]', at: [9, 9] }], probes: [] });
+      const nets = C.topology.peek().pinNets[1];
+      return { ms: performance.now() - t0, nets };
+    });
+    check('a huge bus range (D[0..1000000]) opens at once and still never joins nets', b.ms < 1500, JSON.stringify(b));
+    const base = JSON.parse(fs.readFileSync(path.join(root, 'parts', 'library', 'lm7805.bspart'), 'utf8'));
+    const u = await ev(async base => {
+      const { U } = window.__bsState;
+      const bs = mpn => ({ ...base, identity: { ...base.identity, mpn } });
+      const a = await U.saveUserPart(bs('E2ELM358/A')), b = await U.saveUserPart(bs('E2ELM358-A')), a2 = await U.saveUserPart(bs('E2ELM358/A'));
+      const files = [a.file, b.file, a2.file];
+      const both = U.userParts.peek().filter(p => /^E2ELM358/.test(p.name)).map(p => p.name).sort();
+      for (const it of [a, b]) await U.removeUserItem(it.id);
+      return { files, both };
+    }, base);
+    check('user parts "LM358/A" and "LM358-A" get their own files (saving one does not overwrite the other)', u.files[0] !== u.files[1] && u.files[2] === u.files[0] && u.both.join() === 'E2ELM358-A,E2ELM358/A', JSON.stringify(u));
   });
 
   check('no page errors', !pageErrors.length, pageErrors.slice(0, 5).join(' | '));

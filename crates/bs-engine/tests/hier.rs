@@ -177,6 +177,11 @@ fn bus_names() {
     assert_eq!(bus_members("D[0..3]").unwrap(), vec!["D0", "D1", "D2", "D3"]);
     assert_eq!(bus_members("ADDR[2:0]").unwrap(), vec!["ADDR0", "ADDR1", "ADDR2"]);
     assert!(bus_members("D3").is_none() && bus_members("X[a..b]").is_none());
+    // a huge range is still a bus name, but its members are not listed (no million-name allocation)
+    let t0 = std::time::Instant::now();
+    assert!(bus_members("D[0..4000000000]").is_none() && bs_engine::hier::is_bus_name("D[0..4000000000]"));
+    assert_eq!(bus_members("D[0..1023]").unwrap().len(), 1024);
+    assert!(t0.elapsed().as_secs_f64() < 1.0);
 }
 
 #[test]

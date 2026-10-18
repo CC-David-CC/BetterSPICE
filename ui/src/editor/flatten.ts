@@ -7,7 +7,7 @@
 //  - globals and power flags keep their names (global nets), gnd parts stay ground,
 //  - a child port "VIN" and the parent's sheet pin "VIN" become the same label "S1:VIN".
 import type { BscDoc, BscPart, BscSheet, Pt } from '../engine/types';
-import { pkey, sheetPinAt, busMembers } from '../engine/types';
+import { pkey, sheetPinAt, isBusName } from '../engine/types';
 import type { BscLabel } from '../engine/types';
 import { auxPinPoints, useDocSymbols } from './symbols/index';
 
@@ -87,7 +87,7 @@ export function flatten(root: BscDoc): FlatResult {
     const globalNames = new Set<string>([...(d.globals || []).map(g => g.name), ...(d.power || []).map(p => p.net)]);
     const portNames = new Set<string>(prefix ? (d.ports || []).map(p => p.name) : []);
     for (const l of d.labels) {
-      if (busMembers(l.name)) continue; // bus names never join nets
+      if (isBusName(l.name)) continue; // bus names never join nets
       const name = globalNames.has(l.name) ? l.name : portNames.has(l.name) ? prefix.slice(0, -1) + ':' + l.name : (prefix || '/') + l.name;
       out.labels.push({ ...l, name, at: P(l.at) });
     }

@@ -4,7 +4,7 @@ import { sheetPinAt } from '../engine/types';
 import { buildTopology } from '../engine/topology';
 import { pkey } from '../engine/types';
 import { CATALOG, defaultVariant, fitOrient, placePins, xform, type Orient } from './symbols/catalog';
-import { partSymbol, placePartPins, registerDocSymbols, findSymbol, useDocSymbols, auditSymbol, type SymbolDoc } from './symbols/index';
+import { partSymbol, placePartPins, registerDocSymbols, findSymbol, useDocSymbols, auditSymbol, auxPinPoints, type SymbolDoc } from './symbols/index';
 import { bspartToDraft, draftPart } from './bspart';
 import { engv } from '../engine/format';
 import { retypePart } from './retype';
@@ -97,6 +97,9 @@ export function normalizeDoc(raw: any): BscDoc {
   d.wires.forEach((w, i) => {
     if (!Array.isArray(w) || w.length !== 4 || w.some(v => !Number.isInteger(v))) throw new Error(`wires[${i}] must be [x1, y1, x2, y2] integers.`);
   });
+  // wires join only at their ends: a hand- or AI-written file with a wire ending on another one (T-junction) or a pin
+  // on a wire is split here, as every edit does, so it opens with the connectivity it shows
+  d.wires = normalizeWires(d);
   return d;
 }
 
@@ -171,9 +174,11 @@ export function spliceParts(nd: BscDoc, ids: Iterable<string>, drawn: BscWire[])
   });
 }
 
-/** Connection points other than pins, wire ends and local labels: power flags, globals, ports, sheet pins. */
+/** Connection points other than pins, wire ends and local labels: power flags, globals, ports, sheet pins and the
+ *  extra package pins of custom symbols (a tab tied to GND: a wire through it is split there, one ending there is kept). */
 export function connPoints(doc: BscDoc): Pt[] {
   const out: Pt[] = [];
+  for (const p of doc.parts) if (p.symbol) for (const [q] of auxPinPoints(p as any)) out.push(q);
   for (const p of doc.power || []) out.push(p.at);
   for (const g of doc.globals || []) out.push(g.at);
   for (const p of doc.ports || []) out.push(p.at);
