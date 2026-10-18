@@ -30,7 +30,9 @@ fn main() {
     let (mut tot, mut bad) = (0, 0);
     for (i, root) in list.iter().enumerate() {
         let dir = root.parent().unwrap();
-        let work = scratch.join(format!("p{i}"));
+        let _ = i;
+        let h = root.to_string_lossy().bytes().fold(1469598103934665603u64, |a, b| (a ^ b as u64).wrapping_mul(1099511628211));
+        let work = scratch.join(format!("h{h:016x}"));
         let _ = std::fs::create_dir_all(&work);
         // copy schematics + project (read-only use of the user's files)
         for e in std::fs::read_dir(dir).unwrap().flatten() {

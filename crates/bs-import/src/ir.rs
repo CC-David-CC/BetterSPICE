@@ -24,6 +24,10 @@ pub struct Ir {
     pub junctions: Vec<(usize, Pt)>,
     pub labels: Vec<Label>,
     pub no_connects: Vec<(usize, Pt)>,
+    /// Bus segments (sheet, a, b): connect bus labels, bus sheet pins and bus hierarchical labels.
+    pub buses: Vec<(usize, Pt, Pt)>,
+    /// KiCad bus aliases: name -> members.
+    pub bus_aliases: BTreeMap<String, Vec<String>>,
     /// Hierarchical sheet symbols drawn on a parent sheet (for geometry and connectivity of sheet pins).
     pub sheet_boxes: Vec<SheetBox>,
     /// Non-fatal problems found while reading.

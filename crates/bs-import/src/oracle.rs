@@ -96,7 +96,9 @@ pub fn compare(theirs: &Membership, ours: &Membership) -> Compare {
         if a != b {
             c.mismatched += 1;
             if ex.len() < 8 {
-                ex.insert(format!("{}.{}", k.0, k.1), format!("{}.{}: kicad {} ours {}", k.0, k.1, fmt(a), fmt(b)));
+                let only_k: BTreeSet<_> = a.difference(b).cloned().collect();
+                let only_o: BTreeSet<_> = b.difference(a).cloned().collect();
+                ex.insert(format!("{}.{}", k.0, k.1), format!("{}.{} (net of {} pins): only in kicad {} only in ours {}", k.0, k.1, a.len(), fmt(&only_k), fmt(&only_o)));
             }
         }
     }

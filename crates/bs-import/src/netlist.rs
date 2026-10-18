@@ -83,6 +83,60 @@ fn on_segment(p: Pt, a: Pt, b: Pt) -> bool {
     px >= ax.min(bx) && px <= ax.max(bx) && py >= ay.min(by) && py <= ay.max(by)
 }
 
+/// Net name a power symbol creates (`BS.PowerNet` set by the reader, else the value, else the pin name).
+pub fn power_net_name(s: &Sym) -> String {
+    if let Some(n) = s.fields.get("BS.PowerNet") {
+        return n.clone();
+    }
+    if !s.value.trim().is_empty() {
+        s.value.clone()
+    } else {
+        s.pins.first().map(|p| p.name.clone()).unwrap_or_default()
+    }
+}
+
+/// KiCad bus names: `D[0..7]` -> D0..D7, `USB{DP DM}` -> USB.DP, USB.DM, `{SDA SCL}` -> SDA, SCL
+/// (groups may contain vectors). `None` for a plain net name.
+pub fn expand_bus(name: &str) -> Option<Vec<String>> {
+    expand_bus_with(name, &BTreeMap::new())
+}
+
+/// [`expand_bus`] with bus aliases (an alias name used alone or inside a group expands to its members).
+pub fn expand_bus_with(name: &str, aliases: &BTreeMap<String, Vec<String>>) -> Option<Vec<String>> {
+    let n = name.trim();
+    if let Some(ms) = aliases.get(n) {
+        let mut out = Vec::new();
+        for m in ms {
+            out.extend(expand_bus_with(m, aliases).unwrap_or_else(|| vec![m.clone()]));
+        }
+        return Some(out);
+    }
+    if let Some(i) = n.find('{') {
+        if n.ends_with('}') && !n[..i].ends_with('~') && !n[..i].ends_with('_') && !n[..i].ends_with('^') {
+            let prefix = &n[..i];
+            let inner = &n[i + 1..n.len() - 1];
+            let mut out = Vec::new();
+            for part in inner.split_whitespace() {
+                let ms = expand_bus_with(part, aliases).unwrap_or_else(|| vec![part.to_string()]);
+                for m in ms {
+                    out.push(if prefix.is_empty() { m } else { format!("{prefix}.{m}") });
+                }
+            }
+            return if out.is_empty() { None } else { Some(out) };
+        }
+    }
+    let (Some(a), true) = (n.find('['), n.ends_with(']')) else { return None };
+    let prefix = &n[..a];
+    let range = &n[a + 1..n.len() - 1];
+    let (x, y) = range.split_once("..")?;
+    let (x, y): (i64, i64) = (x.trim().parse().ok()?, y.trim().parse().ok()?);
+    if (x - y).abs() > 4096 {
+        return None;
+    }
+    let v: Vec<String> = if x <= y { (x..=y).map(|k| format!("{prefix}{k}")).collect() } else { (y..=x).rev().map(|k| format!("{prefix}{k}")).collect() };
+    Some(v)
+}
+
 pub fn build(ir: &Ir) -> Netlist {
     let mut uf = Uf::new();
     let mut pt_id: HashMap<(usize, Pt), usize> = HashMap::new();
@@ -165,27 +219,40 @@ pub fn build(ir: &Ir) -> Netlist {
                 names.push((pid, 3, disp));
             }
             LabelKind::Global => {
+                if expand_bus_with(&l.name, &ir.bus_aliases).is_some() {
+                    continue;
+                }
                 let k = key(&mut uf, format!("G|{}", l.name));
                 uf.union(pid, k);
                 names.push((pid, 1, l.name.clone()));
             }
+            LabelKind::Hier | LabelKind::Local if expand_bus_with(&l.name, &ir.bus_aliases).is_some() => continue,
             LabelKind::Hier => {
-                let k = key(&mut uf, format!("H|{}|{}", l.sheet, l.name));
+                let k = key(&mut uf, format!("L|{}|{}", l.sheet, l.name));
+                if ir.sheets[l.sheet].parent.is_none() {
+                    // a hierarchical label on the root sheet has no parent pin: KiCad treats it as global
+                    let g = key(&mut uf, format!("G|{}", l.name));
+                    uf.union(k, g);
+                }
                 uf.union(pid, k);
                 let disp = format!("{}{}", ir.sheets[l.sheet].path, l.name);
                 names.push((pid, 4, disp));
             }
             LabelKind::SheetPin { child } => {
-                let k = key(&mut uf, format!("H|{}|{}", child, l.name));
+                if expand_bus_with(&l.name, &ir.bus_aliases).is_some() {
+                    continue;
+                }
+                let k = key(&mut uf, format!("L|{}|{}", child, l.name));
                 uf.union(pid, k);
                 let disp = if ir.sheets[l.sheet].parent.is_none() { l.name.clone() } else { format!("{}{}", ir.sheets[l.sheet].path, l.name) };
                 names.push((pid, 3, disp));
             }
         }
     }
+    bus_links(ir, &mut uf, &mut key);
     for s in &ir.syms {
         if let Some(pk) = &s.power {
-            let nm = if !s.value.trim().is_empty() { s.value.clone() } else { s.pins.first().map(|p| p.name.clone()).unwrap_or_default() };
+            let nm = power_net_name(s);
             for p in s.pins.iter().filter(|p| p.etype == "power_in") {
                 let pid = pt_id[&(s.sheet, p.at)];
                 let k = match pk {
@@ -275,4 +342,98 @@ pub fn build(ir: &Ir) -> Netlist {
         nl.nets[i].aliases.dedup();
     }
     nl
+}
+
+/// Resolve buses: every bus-named label, sheet pin and hierarchical label touching the same bus (or sitting
+/// alone) contributes member names; members are joined by index with the bus's driver label (a local or
+/// global bus label on the bus wire, else the hierarchical label, else the sheet pin).
+fn bus_links(ir: &Ir, uf: &mut Uf, key: &mut dyn FnMut(&mut Uf, String) -> usize) {
+    // union-find over bus segments
+    let mut bu = Uf::new();
+    let mut pid: HashMap<(usize, Pt), usize> = HashMap::new();
+    let mut seg_of: Vec<usize> = Vec::new();
+    for &(s, a, b) in &ir.buses {
+        let ia = *pid.entry((s, a)).or_insert_with(|| bu.add());
+        let ib = *pid.entry((s, b)).or_insert_with(|| bu.add());
+        bu.union(ia, ib);
+        seg_of.push(ia);
+    }
+    // segments touching each other's interior
+    for (i, &(s, a, b)) in ir.buses.iter().enumerate() {
+        for (j, &(s2, c, d)) in ir.buses.iter().enumerate() {
+            if i != j && s == s2 && (on_segment(c, a, b) || on_segment(d, a, b)) {
+                bu.union(seg_of[i], seg_of[j]);
+            }
+        }
+    }
+    let find_bus = |bu: &mut Uf, sheet: usize, p: Pt| -> Option<usize> {
+        if let Some(&i) = pid.get(&(sheet, p)) {
+            return Some(bu.find(i));
+        }
+        for (i, &(s, a, b)) in ir.buses.iter().enumerate() {
+            if s == sheet && on_segment(p, a, b) {
+                return Some(bu.find(seg_of[i]));
+            }
+        }
+        None
+    };
+    let local_names: std::collections::HashSet<(usize, String)> =
+        ir.labels.iter().filter(|l| matches!(l.kind, LabelKind::Local | LabelKind::Hier)).map(|l| (l.sheet, l.name.clone())).collect();
+    // groups: bus id (or a unique id per lone label)
+    let mut groups: BTreeMap<(usize, usize), Vec<usize>> = BTreeMap::new();
+    let mut lone = 1usize << 40;
+    for (li, l) in ir.labels.iter().enumerate() {
+        if expand_bus_with(&l.name, &ir.bus_aliases).is_none() {
+            continue;
+        }
+        let g = match find_bus(&mut bu, l.sheet, l.at) {
+            Some(b) => (l.sheet, b),
+            None => {
+                lone += 1;
+                (l.sheet, lone)
+            }
+        };
+        groups.entry(g).or_default().push(li);
+    }
+    for (gk, ls) in groups {
+        let rank = |k: &LabelKind| match k {
+            LabelKind::Local | LabelKind::Global => 0,
+            LabelKind::Hier => 1,
+            LabelKind::SheetPin { .. } => 2,
+        };
+        // same priority: the alphabetically first name drives (KiCad's tie-break)
+        let drv = *ls.iter().min_by_key(|&&i| (rank(&ir.labels[i].kind), ir.labels[i].name.clone(), i)).unwrap();
+        let dl = &ir.labels[drv];
+        let dm = expand_bus_with(&dl.name, &ir.bus_aliases).unwrap_or_default();
+        // driver member key in this sheet
+        // a bus driven only by sheet pins has no names of its own on this sheet: members get bus-private keys,
+        // joined to same-named local labels on the sheet when such labels exist
+        let lone_group = gk.1 > (1usize << 40);
+        let pin_driven = !lone_group && matches!(dl.kind, LabelKind::SheetPin { .. });
+        let dkey = |m: &str| if pin_driven { format!("B|{}|{}|{}", gk.0, gk.1, m) } else { format!("L|{}|{}", dl.sheet, m) };
+        for &i in &ls {
+            let l = &ir.labels[i];
+            let ms = expand_bus_with(&l.name, &ir.bus_aliases).unwrap_or_default();
+            let by_index = ms.len() == dm.len();
+            for (k, m) in ms.iter().enumerate() {
+                let target = if by_index { dm[k].clone() } else if dm.contains(m) { m.clone() } else { continue };
+                let a = key(uf, dkey(&target));
+                let other = match &l.kind {
+                    LabelKind::Local | LabelKind::Hier => format!("L|{}|{}", l.sheet, m),
+                    LabelKind::Global => format!("G|{m}"),
+                    LabelKind::SheetPin { child } => format!("L|{child}|{m}"),
+                };
+                let b = key(uf, other);
+                uf.union(a, b);
+                if pin_driven && matches!(l.kind, LabelKind::SheetPin { .. }) && local_names.contains(&(l.sheet, m.clone())) {
+                    let c = key(uf, format!("L|{}|{}", l.sheet, m));
+                    uf.union(a, c);
+                }
+                if matches!(l.kind, LabelKind::Global) {
+                    let c = key(uf, format!("G|{target}"));
+                    uf.union(a, c);
+                }
+            }
+        }
+    }
 }

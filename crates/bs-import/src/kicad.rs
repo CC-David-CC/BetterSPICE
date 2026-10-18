@@ -16,6 +16,25 @@ use crate::Files;
 
 pub const IU_PER_MM: f64 = 10000.0;
 
+/// KiCad escapes some characters in names: `{slash}` -> `/` etc.
+pub fn unescape(s: &str) -> String {
+    if !s.contains('{') {
+        return s.to_string();
+    }
+    s.replace("{slash}", "/")
+        .replace("{backslash}", "\\")
+        .replace("{lt}", "<")
+        .replace("{gt}", ">")
+        .replace("{colon}", ":")
+        .replace("{dblquote}", "\"")
+        .replace("{quote}", "'")
+        .replace("{space}", " ")
+        .replace("{tab}", "	")
+        .replace("{return}", "
+")
+        .replace("{brace}", "{")
+}
+
 fn iu(mm: f64) -> i64 {
     (mm * IU_PER_MM).round() as i64
 }
@@ -76,7 +95,7 @@ fn parse_lib_symbol(s: &Sexp) -> (String, LibSym) {
             let hidden = pin.flag("hide");
             ls.pins.push(LibPinDef {
                 number: pin.get("number").and_then(|n| n.arg_text(0)).unwrap_or("").to_string(),
-                name: pin.get("name").and_then(|n| n.arg_text(0)).unwrap_or("").to_string(),
+                name: unescape(pin.get("name").and_then(|n| n.arg_text(0)).unwrap_or("")),
                 etype,
                 x,
                 y,
@@ -132,6 +151,7 @@ fn pin_side(angle: i32, rot: i32, mx: bool, my: bool) -> char {
 
 struct FileData {
     root: Sexp,
+    version: i64,
     libs: HashMap<String, LibSym>,
     /// KiCad 6 root-level `symbol_instances`: path "/sheet.../symuuid" -> (reference, unit, value, footprint)
     sym_instances: HashMap<String, (String, i32, Option<String>, Option<String>)>,
@@ -195,7 +215,8 @@ fn load_file(name: &str, text: &str) -> Result<FileData, Diag> {
             sym_instances.insert(path, (r, u, v, f));
         }
     }
-    Ok(FileData { root, libs, sym_instances })
+    let version = root.get("version").and_then(|v| v.arg_num(0)).unwrap_or(0.0) as i64;
+    Ok(FileData { root, version, libs, sym_instances })
 }
 
 fn at_of(s: &Sexp) -> (f64, f64, f64) {
@@ -269,7 +290,7 @@ impl<'a> Reader<'a> {
                         "global_label" => LabelKind::Global,
                         _ => LabelKind::Hier,
                     };
-                    let nm = item.arg_text(0).unwrap_or("").to_string();
+                    let nm = unescape(item.arg_text(0).unwrap_or(""));
                     self.ir.labels.push(Label { sheet: sheet_idx, name: nm, kind, at: (iu(x), iu(y)) });
                 }
                 Some("text") => {
@@ -299,12 +320,26 @@ impl<'a> Reader<'a> {
                         .all("pin")
                         .map(|p| {
                             let (px, py, _) = at_of(p);
-                            (p.arg_text(0).unwrap_or("").to_string(), (px, py))
+                            (unescape(p.arg_text(0).unwrap_or("")), (px, py))
                         })
                         .collect();
                     children[idx_child_placeholder].3 = serde_json::to_string(&(x, y, size.0, size.1, pins)).unwrap_or_default();
                 }
-                Some("bus") | Some("bus_entry") | Some("bus_alias") => {
+                Some("bus") => {
+                    if let Some(pts) = item.get("pts") {
+                        let xy: Vec<(f64, f64)> = pts.all("xy").map(|p| (p.arg_num(0).unwrap_or(0.0), p.arg_num(1).unwrap_or(0.0))).collect();
+                        for w in xy.windows(2) {
+                            self.ir.buses.push((sheet_idx, (iu(w[0].0), iu(w[0].1)), (iu(w[1].0), iu(w[1].1))));
+                        }
+                    }
+                }
+                Some("bus_alias") => {
+                    if let Some(nm) = item.arg_text(0) {
+                        let ms: Vec<String> = item.get("members").map(|m| m.args().iter().filter_map(|a| a.text().map(unescape)).collect()).unwrap_or_default();
+                        self.ir.bus_aliases.insert(nm.to_string(), ms);
+                    }
+                }
+                Some("bus_entry") => {
                     if !self.ir.meta.contains_key("has_bus") {
                         self.ir.meta.insert("has_bus".into(), format!("{file} sheet {path}"));
                     }
@@ -405,6 +440,14 @@ impl<'a> Reader<'a> {
         for (k, v) in &props {
             fields.insert(k.clone(), v.clone());
         }
+        // KiCad before 8 (file version < 20231120) names power nets after the hidden pin; 8+ after the value
+        if lib.power.is_some() && fd.version < 20231120 {
+            if let Some(p) = lib.pins.iter().find(|p| p.etype == "power_in") {
+                if !p.name.is_empty() {
+                    fields.insert("BS.PowerNet".into(), p.name.clone());
+                }
+            }
+        }
         let description = fields.get("Description").or(fields.get("ki_description")).cloned().unwrap_or_default();
         let keywords = fields.get("ki_keywords").cloned().unwrap_or_default();
         let in_sim = !s.flag("exclude_from_sim")
@@ -469,6 +512,18 @@ pub fn read(root_name: &str, root_text: &str, files: &dyn Files) -> Result<Ir, V
         v6_instances: v6,
         depth_guard: 0,
     };
+    // project-level bus aliases live in the .kicad_pro ("schematic": { "bus_aliases": { name: [members] } })
+    let pro = root_name.trim_end_matches(".kicad_sch").to_string() + ".kicad_pro";
+    if let Some(b) = files.read(&pro) {
+        if let Ok(v) = serde_json::from_slice::<serde_json::Value>(&b) {
+            if let Some(m) = v.pointer("/schematic/bus_aliases").and_then(|x| x.as_object()) {
+                for (k, vs) in m {
+                    let ms: Vec<String> = vs.as_array().map(|a| a.iter().filter_map(|x| x.as_str().map(|s| s.to_string())).collect()).unwrap_or_default();
+                    r.ir.bus_aliases.insert(k.clone(), ms);
+                }
+            }
+        }
+    }
     r.ir.title = fd.root.get("title_block").and_then(|t| t.child_text("title")).unwrap_or("").to_string();
     let base = root_name.rsplit(['/', '\\']).next().unwrap_or(root_name).to_string();
     r.cache.insert(root_name.to_string(), std::rc::Rc::new(fd));
