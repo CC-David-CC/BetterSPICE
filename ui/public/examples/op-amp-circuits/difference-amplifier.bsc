@@ -1,0 +1,35 @@
+{
+  "bsc": 1,
+  "name": "Difference amplifier rejects common-mode hum",
+  "category": "Op-amp circuits",
+  "description": "VA carries a 50 mV, 1 kHz signal on top of 2 V of 50 Hz hum; VB carries the hum only. With R3/R1 = R4/R2 = 10 the output is 10 × (VA − VB): the 1 kHz signal at 0.5 V, the hum cancelled.",
+  "sim": {"dt":0.000001,"speed":0.01,"vRange":3,"simulate":{"stop":0.1,"maxStep":0.000001}},
+  "parts": [
+    {"id":"VD","type":"vsin","pins":[[2,4],[2,8]],"p":{"amp":0.05,"freq":1000}},
+    {"id":"VCM","type":"vsin","pins":[[2,8],[2,12]],"p":{"amp":2,"freq":50}},
+    {"id":"U1","type":"opamp","variant":"3pin","pins":[[18,10],[18,8],[22,9]],"p":{"gain":200000,"gbw":3000000,"slew":13000000,"rail":1.5,"rout":50}},
+    {"id":"R1","type":"res","pins":[[9,8],[13,8]],"p":{"r":10000}},
+    {"id":"R3","type":"res","pins":[[18,5],[22,5]],"p":{"r":100000}},
+    {"id":"R2","type":"res","pins":[[9,10],[13,10]],"p":{"r":10000}},
+    {"id":"R4","type":"res","pins":[[16,10],[16,14]],"p":{"r":100000}},
+    {"id":"GND1","type":"gnd","pins":[[9,14]]}
+  ],
+  "wires": [
+    [2,12,2,14], [2,4,4,4], [2,8,4,8], [8,8,9,8], [13,8,14,8], [14,8,16,8],
+    [16,8,18,8], [16,5,16,8], [16,5,18,5], [22,5,24,5], [24,5,24,9], [22,9,24,9],
+    [24,9,26,9], [8,10,9,10], [13,10,14,10], [14,10,16,10], [16,10,18,10], [2,14,9,14],
+    [9,14,16,14]
+  ],
+  "labels": [
+    {"name":"VA","at":[4,4]},
+    {"name":"VB","at":[4,8]},
+    {"name":"VB","at":[8,8]},
+    {"name":"VA","at":[8,10]},
+    {"name":"VOUT","at":[26,9]}
+  ],
+  "probes": [
+    {"label":"V A","kind":"v","at":[2,4]},
+    {"label":"V B","kind":"v","at":[2,8]},
+    {"label":"V out","kind":"v","at":[26,9]}
+  ]
+}

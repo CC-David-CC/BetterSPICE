@@ -292,5 +292,75 @@
     "name": "TL431 adjustable shunt regulator",
     "description": "The TL431 sinks whatever current keeps its REF pin at 2.495 V; with R2 = R3 the cathode sits at 2 × 2.495 ≈ 5 V. R1 drops the rest of the 12 V input. Change R2 to set other voltages: V = 2.495 V × (1 + R2/R3).",
     "file": "linear-regulators/tl431-shunt.bsc"
+  },
+  {
+    "category": "Op-amp circuits",
+    "slug": "inverting-amplifier",
+    "name": "Inverting amplifier, gain −10",
+    "description": "Gain = −RF/RIN = −10: a 0.5 V sine comes out as a 5 V sine, upside down. The inverting input sits at 0 V (virtual ground); probe it to see.",
+    "file": "op-amp-circuits/inverting-amplifier.bsc"
+  },
+  {
+    "category": "Op-amp circuits",
+    "slug": "non-inverting-amplifier",
+    "name": "Non-inverting amplifier, gain 11",
+    "description": "Gain = 1 + RF/RG = 11. The input drives the high-impedance + input directly, so the source is not loaded; the output is in phase with the input.",
+    "file": "op-amp-circuits/non-inverting-amplifier.bsc"
+  },
+  {
+    "category": "Op-amp circuits",
+    "slug": "summing-amplifier",
+    "name": "Inverting summing amplifier",
+    "description": "Three inputs (a 1 kHz sine, a 200 Hz square and 0.5 V DC) meet at the virtual ground; with all resistors 10 kΩ the output is −(V1 + V2 + V3). Change one input resistor to weight that input.",
+    "file": "op-amp-circuits/summing-amplifier.bsc"
+  },
+  {
+    "category": "Op-amp circuits",
+    "slug": "integrator",
+    "name": "Integrator: square in, triangle out",
+    "description": "The capacitor current equals V in / RIN, so the output ramps at −V in/(RIN·C1): a ±1 V, 1 kHz square becomes a 5 V peak-to-peak triangle. RP (1 MΩ) stops the output drifting into the rail from tiny offsets.",
+    "file": "op-amp-circuits/integrator.bsc"
+  },
+  {
+    "category": "Op-amp circuits",
+    "slug": "differentiator",
+    "name": "Differentiator: triangle in, square out",
+    "description": "The output is −RF·C1·dV/dt: a ±1 V, 1 kHz triangle (slope ±4 V/ms) gives a ±4 V square. RS limits the high-frequency gain so the circuit does not ring on fast edges.",
+    "file": "op-amp-circuits/differentiator.bsc"
+  },
+  {
+    "category": "Op-amp circuits",
+    "slug": "difference-amplifier",
+    "name": "Difference amplifier rejects common-mode hum",
+    "description": "VA carries a 50 mV, 1 kHz signal on top of 2 V of 50 Hz hum; VB carries the hum only. With R3/R1 = R4/R2 = 10 the output is 10 × (VA − VB): the 1 kHz signal at 0.5 V, the hum cancelled.",
+    "file": "op-amp-circuits/difference-amplifier.bsc"
+  },
+  {
+    "category": "Op-amp circuits",
+    "slug": "instrumentation-amplifier",
+    "name": "Three-op-amp instrumentation amplifier, gain 21",
+    "description": "U1 and U2 amplify only the difference (gain 1 + 2·R5/RG = 21) and pass the 1 V common-mode hum at unity; U3 then subtracts it. A 50 mV differential signal comes out at about 1.05 V with the hum removed.",
+    "file": "op-amp-circuits/instrumentation-amplifier.bsc"
+  },
+  {
+    "category": "Op-amp circuits",
+    "slug": "schmitt-trigger",
+    "name": "Inverting Schmitt trigger",
+    "description": "RF and R2 feed half the output back to the + input, so the switching thresholds are ±6.75 V. The noisy sine crosses zero many times, but the output flips only once per half-cycle: hysteresis ignores the 5 kHz noise.",
+    "file": "op-amp-circuits/schmitt-trigger.bsc"
+  },
+  {
+    "category": "Op-amp circuits",
+    "slug": "precision-rectifier",
+    "name": "Precision half-wave rectifier",
+    "description": "The diodes sit inside the feedback loop, so the 0.6 V diode drop is divided by the loop gain: even a 200 mV input is rectified cleanly. VOUT = −V in for negative half-cycles and 0 for positive ones.",
+    "file": "op-amp-circuits/precision-rectifier.bsc"
+  },
+  {
+    "category": "Op-amp circuits",
+    "slug": "opamp-with-real-supplies",
+    "name": "Non-inverting amp with ±12 V supplies and clipping",
+    "description": "The same gain-of-11 amplifier on a TL072 with real ±12 V supplies (1.5 V headroom). Raise V1 above about 0.95 V peak and the output clips at ±10.5 V; the supply current is drawn from VP and VN.",
+    "file": "op-amp-circuits/opamp-with-real-supplies.bsc"
   }
 ]

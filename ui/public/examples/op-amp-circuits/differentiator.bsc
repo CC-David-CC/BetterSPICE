@@ -1,0 +1,27 @@
+{
+  "bsc": 1,
+  "name": "Differentiator: triangle in, square out",
+  "category": "Op-amp circuits",
+  "description": "The output is −RF·C1·dV/dt: a ±1 V, 1 kHz triangle (slope ±4 V/ms) gives a ±4 V square. RS limits the high-frequency gain so the circuit does not ring on fast edges.",
+  "sim": {"dt":0.000001,"speed":0.002,"vRange":5,"simulate":{"stop":0.01,"maxStep":0.000001}},
+  "parts": [
+    {"id":"V1","type":"vpulse","pins":[[2,7],[2,11]],"p":{"v1":-1,"v2":1,"rise":0.0005,"fall":0.0005,"width":0,"period":0.001}},
+    {"id":"RS","type":"res","pins":[[3,6],[7,6]],"p":{"r":1000}},
+    {"id":"C1","type":"cap","pins":[[9,6],[13,6]],"p":{"c":1e-7}},
+    {"id":"U1","type":"opamp","variant":"3pin","pins":[[16,8],[16,6],[20,7]],"p":{"gain":200000,"gbw":3000000,"slew":13000000,"rail":1.5,"rout":50}},
+    {"id":"RF","type":"res","pins":[[16,3],[20,3]],"p":{"r":10000}},
+    {"id":"GND1","type":"gnd","pins":[[9,12]]}
+  ],
+  "wires": [
+    [2,6,2,7], [2,11,2,12], [2,6,3,6], [7,6,8,6], [8,6,9,6], [13,6,14,6],
+    [14,6,16,6], [14,3,14,6], [14,3,16,3], [20,3,22,3], [22,3,22,7], [20,7,22,7],
+    [22,7,26,7], [16,8,16,12], [2,12,9,12], [9,12,16,12]
+  ],
+  "labels": [
+    {"name":"VOUT","at":[26,7]}
+  ],
+  "probes": [
+    {"label":"V in","kind":"v","at":[2,6]},
+    {"label":"V out","kind":"v","at":[26,7]}
+  ]
+}
