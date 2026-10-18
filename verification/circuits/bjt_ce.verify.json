@@ -1,0 +1,20 @@
+{
+ "note": "Gummel-Poon subset (is, bf, br, vaf, rb, cje, cjc) in op, transient and AC.",
+ "analyses": [
+  {
+   "type": "op"
+  },
+  {
+   "type": "tran",
+   "stop": 0.003,
+   "maxStep": 1e-06
+  },
+  {
+   "type": "ac",
+   "source": "V1",
+   "fstart": 10,
+   "fstop": 100000000.0,
+   "ppd": 20
+  }
+ ]
+}

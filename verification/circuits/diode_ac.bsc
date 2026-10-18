@@ -1,0 +1,152 @@
+{
+ "bsc": 1,
+ "name": "Diode small-signal AC",
+ "category": "Verification",
+ "description": "Diode biased at about 0.5 mA through 10 kOhm, AC response of the junction RC.",
+ "parts": [
+  {
+   "id": "GND1",
+   "type": "gnd",
+   "pins": [
+    [
+     0,
+     4
+    ]
+   ]
+  },
+  {
+   "id": "V1",
+   "type": "vdc",
+   "pins": [
+    [
+     0,
+     -2
+    ],
+    [
+     0,
+     2
+    ]
+   ],
+   "p": {
+    "v": 5
+   }
+  },
+  {
+   "id": "R1",
+   "type": "res",
+   "pins": [
+    [
+     10,
+     0
+    ],
+    [
+     14,
+     0
+    ]
+   ],
+   "p": {
+    "r": 10000
+   }
+  },
+  {
+   "id": "GND2",
+   "type": "gnd",
+   "pins": [
+    [
+     28,
+     0
+    ]
+   ]
+  },
+  {
+   "id": "D1",
+   "type": "diode",
+   "pins": [
+    [
+     22,
+     0
+    ],
+    [
+     26,
+     0
+    ]
+   ],
+   "p": {
+    "is": 1e-14,
+    "n": 1,
+    "rs": 5,
+    "cj0": 1e-10,
+    "tt": 1e-07
+   }
+  }
+ ],
+ "wires": [
+  [
+   0,
+   -2,
+   0,
+   -4
+  ],
+  [
+   0,
+   2,
+   0,
+   4
+  ],
+  [
+   10,
+   0,
+   8,
+   0
+  ],
+  [
+   14,
+   0,
+   16,
+   0
+  ],
+  [
+   22,
+   0,
+   20,
+   0
+  ],
+  [
+   26,
+   0,
+   28,
+   0
+  ]
+ ],
+ "labels": [
+  {
+   "name": "IN",
+   "at": [
+    0,
+    -4
+   ]
+  },
+  {
+   "name": "IN",
+   "at": [
+    8,
+    0
+   ]
+  },
+  {
+   "name": "A",
+   "at": [
+    16,
+    0
+   ]
+  },
+  {
+   "name": "A",
+   "at": [
+    20,
+    0
+   ]
+  }
+ ],
+ "probes": []
+}
