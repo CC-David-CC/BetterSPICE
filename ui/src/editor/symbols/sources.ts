@@ -4,6 +4,7 @@ import { grad, type SymDef } from './types';
 
 const circleBody = (glyph: (pen: Pen) => void, plusMark = true, upright = plusMark): SymDef => ({
   body: 32, half: 17,
+  box: plusMark ? () => [-26, -17, 16, 17] : undefined,
   draw(pen) {
     pen.begin(); pen.circle(0, 0, 16); pen.stroke('body', 2.5);
     if (upright) pen.upright(0, 0, () => glyph(pen)); else glyph(pen);
@@ -39,6 +40,7 @@ export const sources: Record<string, SymDef> = {
   }, false),
   battery: {
     body: 16, half: 13,
+    box: () => [-15, -15, 10, 13],
     dotSkip: () => [-4, 4],
     draw(pen) {
       pen.begin(); pen.M(-6, -12); pen.L(-6, 12); pen.stroke(0, 2.5);

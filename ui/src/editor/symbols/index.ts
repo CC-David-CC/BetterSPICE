@@ -52,8 +52,14 @@ export function isTwoPin(type: string): boolean { return !!CATALOG[type]?.twoPin
 
 /** Local bounding box (px) of the body; two-pin parts use body/half. */
 export function symbolBBox(def: SymDef, s: SymState): [number, number, number, number] {
-  if (def.body !== undefined) { const h = def.half ?? 10, b = Math.min(def.body, s.len) / 2; return [-b, -h, b, h]; }
-  return def.bbox ? def.bbox(s) : [-20, -20, 20, 20];
+  // +2 px: half of the widest stroke, so the box covers every painted pixel (checked by dev.html?bboxaudit=1)
+  const m = 2;
+  let r: [number, number, number, number];
+  if (def.body !== undefined) {
+    if (def.box) r = def.box(s);
+    else { const h = def.half ?? 10, b = Math.min(def.body, s.len) / 2; r = [-b, -h, b, h]; }
+  } else r = def.bbox ? def.bbox(s) : [-20, -20, 20, 20];
+  return [r[0] - m, r[1] - m, r[2] + m, r[3] + m];
 }
 
 /** Draw leads + body with any pen. Leads use the pin colour styles 0..n-1. */

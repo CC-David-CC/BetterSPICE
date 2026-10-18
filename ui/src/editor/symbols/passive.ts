@@ -11,7 +11,7 @@ function zigzag(pen: Pen, x0: number, x1: number, amp = 6) {
 
 export const passive: Record<string, SymDef> = {
   res: {
-    body: 32, half: 7,
+    body: 32, half: 10,
     draw(pen) { pen.begin(); zigzag(pen, -16, 16); pen.stroke(grad(0, 1, -16, 0, 16, 0)); },
   },
   cap: {
