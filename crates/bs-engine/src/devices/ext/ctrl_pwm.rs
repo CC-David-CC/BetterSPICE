@@ -568,7 +568,9 @@ fn chg_i(p: &ChgP, v: &[f64], i: &mut [f64]) {
     let ev = p.vfloat - (bat - v[2]);
     let e = smin(ei * 10.0, ev, 1e-4);
     let (k, _) = knee(e, 1e-3);
-    let isink = p.on * smin(1e-2 * k, 2e-3, 1e-5);
+    // the sink output stage saturates 0.3 V above GND (it cannot pull GATE below its ground)
+    let floor = crate::num::sigmoid((gate - v[2] - 0.3) / 0.05);
+    let isink = p.on * smin(2e-2 * k, 1e-3, 1e-5) * floor;
     // GATE: pull-up 100 k to VIN, controlled sink to GND
     let ig = (gate - vin) / 1e5 + isink;
     i[4] = ig;
@@ -645,7 +647,7 @@ impl Device for Chg {
     fn setup(&mut self, s: &mut Setup) {
         let n = &self.nets;
         // GATE is step-limited: its sink saturates flat at 2 mA
-        self.fd = FdLim::new(s, &[n[0], n[1], n[2], n[3], n[4]], &[(4, 0)], 2.0);
+        self.fd = FdLim::new(s, &[n[0], n[1], n[2], n[3], n[4]], &[(4, 0)], 0.3);
         self.sup = G2::new(s, n[0], n[2]);
     }
     fn load(&mut self, cx: &mut LoadCtx) {
