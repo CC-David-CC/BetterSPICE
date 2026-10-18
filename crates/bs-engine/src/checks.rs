@@ -1,0 +1,461 @@
+//! Pre-solve checks: exact diagnostics before any matrix is built.
+
+use std::collections::{BTreeMap, BTreeSet, VecDeque};
+
+use crate::circuit::Circuit;
+use crate::diag::{codes, Diag};
+use crate::params;
+
+/// Pin index meaning "internally tied to ground" in DC groups.
+pub const GND: usize = usize::MAX;
+
+/// How a part conducts at DC, for the graph checks.
+pub struct DcInfo {
+    /// Sets of pins joined by a DC path inside the part (GND = ground).
+    pub groups: Vec<Vec<usize>>,
+    /// Pin pairs that act as ideal voltage constraints (V-source, ideal inductor).
+    pub vbranches: Vec<(usize, usize)>,
+    /// Pin pairs that are ideal current sources (+ pin, - pin).
+    pub ibranches: Vec<(usize, usize)>,
+    /// Pins that are normal to leave unconnected.
+    pub optional: Vec<usize>,
+}
+
+fn g(groups: &[&[usize]]) -> Vec<Vec<usize>> {
+    groups.iter().map(|s| s.to_vec()).collect()
+}
+
+pub fn dc_info(part: &crate::circuit::Part) -> DcInfo {
+    let n = part.pins.len();
+    let mut d = DcInfo { groups: vec![], vbranches: vec![], ibranches: vec![], optional: vec![] };
+    match part.kind.as_str() {
+        "res" | "switch" | "fuse" | "diode" | "led" => d.groups = g(&[&[0, 1]]),
+        "pot" => d.groups = g(&[&[0, 1, 2]]),
+        "ind" => {
+            d.groups = g(&[&[0, 1]]);
+            if part.num("dcr", 0.0) == 0.0 {
+                d.vbranches.push((0, 1));
+            }
+        }
+        "xfmr" => {
+            d.groups = g(&[&[0, 1], &[2, 3]]);
+            d.vbranches.push((0, 1));
+            d.vbranches.push((2, 3));
+        }
+        "vswitch" => d.groups = g(&[&[0, 1], &[2, 3]]),
+        "vdc" | "vsin" | "vpulse" | "vpwl" => {
+            d.groups = g(&[&[0, 1]]);
+            d.vbranches.push((0, 1));
+        }
+        "battery" => {
+            d.groups = g(&[&[0, 1]]);
+            if part.num("r", 0.05) == 0.0 {
+                d.vbranches.push((0, 1));
+            }
+        }
+        "idc" | "isin" => d.ibranches.push((0, 1)),
+        "cap" => {}
+        "vcvs" => {
+            d.groups = g(&[&[0, 1]]);
+            d.vbranches.push((0, 1));
+        }
+        "vccs" => d.ibranches.push((0, 1)),
+        "gnd" => d.groups = g(&[&[0, GND]]),
+        "npn" | "pnp" | "igbt" => d.groups = g(&[&[0, 1, 2]]),
+        "njf" | "pjf" => d.groups = g(&[&[0, 1, 2]]),
+        "nmos" | "pmos" => {
+            // gate is insulated
+            if n >= 4 {
+                d.groups = g(&[&[0, 2, 3]]);
+            } else {
+                d.groups = g(&[&[0, 2]]);
+            }
+        }
+        "opamp" => {
+            // inputs: differential input resistance; output driven vs ground
+            let mut gs = vec![vec![0, 1], vec![2, GND]];
+            if n >= 5 {
+                gs.push(vec![3, 4, GND]);
+            }
+            if n >= 6 {
+                if part.variant.as_deref() == Some("sd") {
+                    // en is an input
+                } else {
+                    d.optional.extend(5..n);
+                }
+            }
+            d.groups = gs;
+        }
+        "comparator" => d.groups = g(&[&[0, 1], &[2, GND], &[3, 4, GND]]),
+        "vref" => {
+            if part.variant.as_deref() == Some("shunt") {
+                d.groups = g(&[&[0, 1, 2]]);
+            } else {
+                d.groups = g(&[&[0, 1]]);
+            }
+        }
+        "timer555" => d.groups = g(&[&[0, 4, 6, 7, GND], &[2, GND]]),
+        "reg" => d.groups = g(&[&[0, 1, 2]]),
+        "not" => d.groups = g(&[&[1, GND]]),
+        "and" | "or" | "nand" | "nor" | "xor" => d.groups = g(&[&[2, GND]]),
+        "dff" => d.groups = g(&[&[2, GND], &[3, GND]]),
+        "counter4" => d.groups = g(&[&[1, GND], &[2, GND], &[3, GND], &[4, GND]]),
+        _ => d.groups = vec![(0..n).collect()],
+    }
+    // drop groups that refer to pins the part does not have
+    for gr in d.groups.iter_mut() {
+        gr.retain(|&p| p == GND || p < n);
+    }
+    d
+}
+
+/// Every check. Errors and warnings, ordered by severity of cause.
+pub fn check(c: &Circuit) -> Vec<Diag> {
+    let mut out = Vec::new();
+    check_structure(c, &mut out);
+    if out.iter().any(|d| d.code == codes::E_MODEL) {
+        return out;
+    }
+    for p in &c.parts {
+        params::check_part(p, &mut out);
+    }
+    if !c.has_ground {
+        let mut d = Diag::error(
+            codes::E_NO_GROUND,
+            "The circuit has no ground.",
+            "Place a ground symbol on the 0 V net.",
+        );
+        // highlight the minus pin of the first source, a natural place for ground
+        if let Some(p) = c.parts.iter().find(|p| p.kind.starts_with('v') && p.pins.len() >= 2) {
+            d = d.with_parts([p.id.clone()]).with_at([p.pins[1]]);
+        }
+        out.push(d);
+        return out;
+    }
+    check_unconnected(c, &mut out);
+    check_vsrc(c, &mut out);
+    check_floating(c, &mut out);
+    out
+}
+
+fn check_structure(c: &Circuit, out: &mut Vec<Diag>) {
+    let mut seen: BTreeSet<&str> = BTreeSet::new();
+    for p in &c.parts {
+        if !seen.insert(p.id.as_str()) {
+            out.push(
+                Diag::error(
+                    codes::E_PARAM,
+                    format!("Two parts have the id {}.", p.id),
+                    format!("Rename one of the {} parts.", p.id),
+                )
+                .with_parts([p.id.clone()])
+                .with_at(p.pins.first().copied()),
+            );
+        }
+        if params::pin_names(&p.kind, p.variant.as_deref()).is_none() {
+            out.push(
+                Diag::error(
+                    codes::E_MODEL,
+                    format!("{} has type {}, which the engine does not support.", p.id, p.kind),
+                    format!("Replace {} with a supported part type.", p.id),
+                )
+                .with_parts([p.id.clone()])
+                .with_at(p.pins.first().copied()),
+            );
+            continue;
+        }
+        let counts = params::pin_counts(&p.kind, p.variant.as_deref());
+        if !counts.contains(&p.pins.len()) {
+            let want: Vec<String> = counts.iter().map(|n| n.to_string()).collect();
+            out.push(
+                Diag::error(
+                    codes::E_MODEL,
+                    format!("{} ({}) has {} pins; this type needs {}.", p.id, p.kind, p.pins.len(), want.join(" or ")),
+                    format!("Re-place {} from the library.", p.id),
+                )
+                .with_parts([p.id.clone()])
+                .with_at(p.pins.iter().copied()),
+            );
+        }
+    }
+}
+
+fn net_pin_count(c: &Circuit, n: usize) -> usize {
+    c.nets[n].pins.iter().filter(|r| c.parts[r.part].kind != "gnd").count()
+}
+
+fn check_unconnected(c: &Circuit, out: &mut Vec<Diag>) {
+    for (pi, p) in c.parts.iter().enumerate() {
+        if p.kind == "gnd" {
+            continue;
+        }
+        let info = dc_info(p);
+        for (k, &n) in p.nets.iter().enumerate() {
+            if n == 0 || info.optional.contains(&k) {
+                continue;
+            }
+            let net = &c.nets[n];
+            let alone = net.pins.len() == 1 && net.pins[0].part == pi;
+            let labeled = c.file.labels.iter().any(|l| c.net_at(l.at) == Some(n));
+            if alone && !labeled {
+                out.push(
+                    Diag::warning(
+                        codes::E_UNCONNECTED_PIN,
+                        format!("{} is not connected to anything.", p.pin_label(k)),
+                        format!("Wire {} to the circuit or delete the part.", p.pin_label(k)),
+                    )
+                    .with_parts([p.id.clone()])
+                    .with_at([p.pins[k]]),
+                );
+            }
+        }
+    }
+}
+
+fn check_vsrc(c: &Circuit, out: &mut Vec<Diag>) {
+    // Edges: (net a, net b, part index)
+    let mut edges = Vec::new();
+    for (pi, p) in c.parts.iter().enumerate() {
+        for (a, b) in dc_info(p).vbranches {
+            let (na, nb) = (p.nets[a], p.nets[b]);
+            if na == nb {
+                if p.kind == "ind" || p.kind == "xfmr" {
+                    continue; // shorted inductor: harmless
+                }
+                out.push(
+                    Diag::error(
+                        codes::E_VSRC_SHORT,
+                        format!(
+                            "{} is shorted: {} and {} are both on net {}.",
+                            p.id,
+                            p.pin_label(a),
+                            p.pin_label(b),
+                            c.net_name(na)
+                        ),
+                        format!("Remove the wire across {} or move one of its pins.", p.id),
+                    )
+                    .with_parts([p.id.clone()])
+                    .with_at([p.pins[a], p.pins[b]]),
+                );
+                continue;
+            }
+            edges.push((na, nb, pi));
+        }
+    }
+    // spanning forest; an edge closing a cycle is a loop
+    let nn = c.nets.len();
+    let mut adj: Vec<Vec<(usize, usize)>> = vec![Vec::new(); nn];
+    let mut parent: Vec<usize> = (0..nn).collect();
+    fn find(p: &mut [usize], mut k: usize) -> usize {
+        while p[k] != k {
+            p[k] = p[p[k]];
+            k = p[k];
+        }
+        k
+    }
+    for &(a, b, pi) in &edges {
+        let (ra, rb) = (find(&mut parent, a), find(&mut parent, b));
+        if ra == rb {
+            // path a -> b in forest
+            let path = forest_path(&adj, a, b);
+            let mut ids: Vec<String> = path.iter().map(|&e| c.parts[e].id.clone()).collect();
+            ids.push(c.parts[pi].id.clone());
+            let all_ind = ids.iter().all(|id| {
+                let k = &c.part(id).unwrap().kind;
+                k == "ind" || k == "xfmr"
+            });
+            let msg = format!(
+                "{} form a loop of {}; the current around it is undefined.",
+                join_and(&ids),
+                if all_ind { "ideal inductors" } else { "voltage sources and inductors" }
+            );
+            let fix = if all_ind {
+                format!("Give {} a small dcr.", ids[0])
+            } else {
+                format!("Add a series resistor in the loop or remove one of {}.", join_and(&ids))
+            };
+            let at: Vec<[i32; 2]> = ids.iter().filter_map(|id| c.part(id).and_then(|p| p.pins.first().copied())).collect();
+            out.push(Diag::error(codes::E_VSRC_LOOP, msg, fix).with_parts(ids).with_at(at));
+        } else {
+            parent[ra] = rb;
+            adj[a].push((b, pi));
+            adj[b].push((a, pi));
+        }
+    }
+}
+
+fn forest_path(adj: &[Vec<(usize, usize)>], a: usize, b: usize) -> Vec<usize> {
+    let mut prev: BTreeMap<usize, (usize, usize)> = BTreeMap::new();
+    let mut q = VecDeque::new();
+    q.push_back(a);
+    prev.insert(a, (a, usize::MAX));
+    while let Some(k) = q.pop_front() {
+        if k == b {
+            break;
+        }
+        for &(o, e) in &adj[k] {
+            if let std::collections::btree_map::Entry::Vacant(v) = prev.entry(o) {
+                v.insert((k, e));
+                q.push_back(o);
+            }
+        }
+    }
+    let mut path = Vec::new();
+    let mut k = b;
+    while k != a {
+        let Some(&(p, e)) = prev.get(&k) else { break };
+        path.push(e);
+        k = p;
+    }
+    path.reverse();
+    path
+}
+
+pub(crate) fn join_and(v: &[String]) -> String {
+    match v.len() {
+        0 => String::new(),
+        1 => v[0].clone(),
+        2 => format!("{} and {}", v[0], v[1]),
+        _ => format!("{} and {}", v[..v.len() - 1].join(", "), v[v.len() - 1]),
+    }
+}
+
+fn check_floating(c: &Circuit, out: &mut Vec<Diag>) {
+    let nn = c.nets.len();
+    let mut parent: Vec<usize> = (0..nn).collect();
+    fn find(p: &mut [usize], mut k: usize) -> usize {
+        while p[k] != k {
+            p[k] = p[p[k]];
+            k = p[k];
+        }
+        k
+    }
+    let union = |p: &mut Vec<usize>, a: usize, b: usize| {
+        let (ra, rb) = (find(p, a), find(p, b));
+        if ra != rb {
+            let (lo, hi) = if ra < rb { (ra, rb) } else { (rb, ra) };
+            p[hi] = lo;
+        }
+    };
+    let mut isrcs = Vec::new();
+    for (pi, p) in c.parts.iter().enumerate() {
+        let info = dc_info(p);
+        for gr in &info.groups {
+            let nets: Vec<usize> = gr.iter().map(|&k| if k == GND { 0 } else { p.nets[k] }).collect();
+            for w in nets.windows(2) {
+                union(&mut parent, w[0], w[1]);
+            }
+        }
+        for &(a, b) in &info.ibranches {
+            isrcs.push((pi, a, b));
+        }
+    }
+    let mut suppressed: BTreeSet<usize> = BTreeSet::new();
+    for &(pi, a, b) in &isrcs {
+        let p = &c.parts[pi];
+        let (na, nb) = (p.nets[a], p.nets[b]);
+        let (ra, rb) = (find(&mut parent, na), find(&mut parent, nb));
+        let open_a = net_pin_count(c, na) <= 1 && na != 0;
+        let open_b = net_pin_count(c, nb) <= 1 && nb != 0;
+        if ra != rb || open_a || open_b {
+            let r0 = find(&mut parent, 0);
+            let which = if open_a {
+                a
+            } else if open_b || ra == r0 {
+                b
+            } else {
+                a
+            };
+            let nw = p.nets[which];
+            out.push(
+                Diag::error(
+                    codes::E_ISRC_OPEN,
+                    format!(
+                        "{} has no DC path for its current: {} reaches only {}.",
+                        p.id,
+                        p.pin_label(which),
+                        if net_pin_count(c, nw) <= 1 { "nothing".to_string() } else { describe_open(c, nw, pi) }
+                    ),
+                    format!("Add a resistor from net {} to ground or across {}.", c.net_name(nw), p.id),
+                )
+                .with_parts([p.id.clone()])
+                .with_at([p.pins[a], p.pins[b]]),
+            );
+            suppressed.insert(find(&mut parent, na));
+            suppressed.insert(find(&mut parent, nb));
+        }
+        // the source itself joins its nets for the rest of the check
+        union(&mut parent, na, nb);
+    }
+    let r0 = find(&mut parent, 0);
+    // group floating nets by component
+    let mut comps: BTreeMap<usize, Vec<usize>> = BTreeMap::new();
+    for n in 1..nn {
+        if c.nets[n].pins.is_empty() {
+            continue;
+        }
+        let r = find(&mut parent, n);
+        if r == r0 || suppressed.contains(&r) {
+            continue;
+        }
+        // a net with one non-optional pin only is reported as unconnected
+        let real: Vec<_> = c.nets[n]
+            .pins
+            .iter()
+            .filter(|pr| {
+                let p = &c.parts[pr.part];
+                !dc_info(p).optional.contains(&pr.pin)
+            })
+            .collect();
+        if real.len() <= 1 {
+            continue;
+        }
+        comps.entry(r).or_default().push(n);
+    }
+    for (_, nets) in comps {
+        let first = nets[0];
+        let mut parts = Vec::new();
+        let mut at = Vec::new();
+        for &n in &nets {
+            parts.extend(c.net_parts(n));
+            at.extend(c.net_points(n));
+        }
+        let msg = if nets.len() == 1 {
+            format!("{} has no DC path to ground.", c.net_desc(first))
+        } else {
+            let others: Vec<String> = nets[1..].iter().map(|&n| c.net_name(n).to_string()).collect();
+            format!("{} and nets {} have no DC path to ground.", c.net_desc(first), others.join(", "))
+        };
+        let fix = fix_for_floating(c, first);
+        out.push(Diag::error(codes::E_FLOATING_NET, msg, fix).with_parts(parts).with_at(at));
+    }
+}
+
+fn describe_open(c: &Circuit, n: usize, skip: usize) -> String {
+    let mut v: Vec<String> = Vec::new();
+    for r in &c.nets[n].pins {
+        if r.part != skip {
+            v.push(c.parts[r.part].pin_label(r.pin));
+        }
+    }
+    if v.is_empty() {
+        "nothing".into()
+    } else {
+        join_and(&v)
+    }
+}
+
+fn fix_for_floating(c: &Circuit, n: usize) -> String {
+    // name a capacitor or gate on the net, the usual cause
+    for r in &c.nets[n].pins {
+        let p = &c.parts[r.part];
+        match p.kind.as_str() {
+            "cap" => return format!("Add a resistor from net {} to ground or connect {}.", c.net_name(n), p.id),
+            "nmos" | "pmos" if r.pin == 1 => {
+                return format!("Drive the gate of {} or add a resistor from it to ground.", p.id)
+            }
+            _ => {}
+        }
+    }
+    format!("Add a resistor from net {} to ground.", c.net_name(n))
+}
