@@ -22,7 +22,7 @@ mod diode;
 mod jfet;
 mod mos;
 
-pub use bjt::Bjt;
+pub use bjt::{Bjt, BjtModel};
 pub use diode::{Diode, DiodeModel};
 pub use jfet::Jfet;
 pub use mos::Mos;
