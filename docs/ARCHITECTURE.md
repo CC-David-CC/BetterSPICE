@@ -113,6 +113,14 @@ An AI agent must be able to read and write circuits, parts and symbols, run simu
 | Two-way sync | one document model, one edit API: user edits and AI edits are the same operations (`add_part`, `move`, `set_param`, …). The control API pushes events to subscribed agents (`circuit.changed` with the op list, `selection.changed`, `view.changed`, `sim.state`, `sim.diags`, throttled `sim.frame`), so the AI always sees what the user just did, and the user's view updates on every AI op. Efficient: ops are small JSON patches, not whole files; batched ops (`apply([...ops])`) land as one undo step. | `ui/src/state/circuit.ts`, `src-tauri/src/agent_api.rs` |
 | Activity panel | every edit and run is logged with author `user` or `ai:<name>`, time and a one-line summary; clicking an entry highlights the parts it touched. Parts last edited by an AI carry a small `AI` badge in the inspector. | `ui/src/panels/activity` |
 
+## Draft parts and model assignment
+
+- **Draft first, choose later.** Every family has a generic draft part on a hotkey: R resistor, C capacitor, L inductor, D diode, Q BJT (Shift+Q PNP), M MOSFET (Shift+M P-channel), J JFET, U op-amp, K relay, S switch, V source, A AC source, I current source, B power block, X subcircuit/IC, G ground, W wire, P probe. Drafts simulate with sensible default parameters immediately.
+- **Assign model.** Double-click a part (or right-click → Assign model…) opens the model picker filtered to compatible parts (same kind, compatible pin count/pinout): library models (vendor SPICE, `.bspart`), with search, manufacturer/dialect filters and a preview of key specs. Choosing one sets `part.model` (+ pin map) and fills the characteristics; the symbol may switch variant (e.g. 3-pin → 5-pin op-amp) with wires kept attached.
+- **Quick model.** In the same dialog, the "Quick" tab takes datasheet basics per kind and fits model params: diode (Vf @ If, Vbr, Ir, trr/Cj), zener (Vz @ Iz, Zz), LED (Vf @ If, colour), BJT (hFE @ Ic, Vce(sat), Vbe(on), fT), MOSFET (Vth, Rds(on) @ Vgs, Id max, Ciss/Qg, body diode Vf), op-amp (GBW, slew, Vos, rails, Iq), relay (coil V/R, pick/drop, contact form), inductor (L, DCR, Isat), capacitor (C, ESR, ESL), switch (Ron). The "Advanced" tab exposes every raw parameter of the device model. Both can be saved as a `.bspart`.
+- The fitting functions live in `crates/bs-parts` (`quick_model(kind, fields) -> params`), shared by the UI (via bs-wasm), the CLI and the MCP tools, so a user and an AI get identical models.
+- **Categories** come from one taxonomy file, `docs/CATEGORIES.md` (+ `ui/public/catalog/categories.json`), used by the library tree, examples, templates, LCSC mapping and importers.
+
 ## Verification against SPICE (must pass before anything is called "working")
 
 Every circuit in the verification suite runs through **our engine** and through **ngspice** (same netlist, exported by `bspice export-spice`), and the results are compared point by point.
