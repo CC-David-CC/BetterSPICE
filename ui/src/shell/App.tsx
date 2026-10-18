@@ -1,5 +1,6 @@
 // App frame: the approved grid (the design mockup): menu, toolbar, library, canvas, side, dock, status.
 import { useEffect } from 'preact/hooks';
+import { lazyComponent } from './lazy';
 import { effect } from '@preact/signals';
 import '@/styles/base.css';
 import '@/styles/shell.css';
@@ -22,11 +23,11 @@ import { Measurements } from '@/panels/measurements/Measurements';
 import { Dock } from '@/panels/scope/Dock';
 import { Examples } from '@/panels/examples/Examples';
 import { AnalysisView } from '@/panels/analysis/AnalysisView';
-import { SimSetup } from '@/panels/analysis/SimSetup';
-import { PartWizard } from '@/panels/wizard/PartWizard';
+const SimSetup = lazyComponent(() => import('@/panels/analysis/SimSetup').then(m => m.SimSetup));
+const PartWizard = lazyComponent(() => import('@/panels/wizard/PartWizard').then(m => m.PartWizard));
 import { ModelDialog, openModelDialog } from '@/panels/model/ModelDialog';
-import { ImportReport } from '@/panels/import/ImportReport';
-import { ExportImage } from '@/panels/export/ExportImage';
+const ImportReport = lazyComponent(() => import('@/panels/import/ImportReport').then(m => m.ImportReport));
+const ExportImage = lazyComponent(() => import('@/panels/export/ExportImage').then(m => m.ExportImage));
 import { loadExamples } from '@/panels/examples/data';
 import { installTestHooks, loadStressDoc } from './testHooks';
 import { registerTaxonomyHotkeys } from '@/panels/library/taxkeys';
