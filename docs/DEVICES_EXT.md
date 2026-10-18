@@ -302,7 +302,7 @@ Quick fields: CTR (min / typ at IF and VCE), IF test current, VF at IF, VCE(sat)
 
 ## A8. `fuse` — fuses and breakers (refines the DEVICES.md entry)
 
-Pins: a, b (two-pin, stretchable). Variants: none (legacy: instantaneous above `itrip`), `fast`, `slow`, `breaker`, `thermal` (thermal cut-off, one-shot on temperature).
+Pins: a, b (two-pin, stretchable). Variants: none (legacy: instantaneous above `itrip`), `fast`, `slow`, `breaker`, `thermal` (thermal cut-off, one-shot on temperature), `thermostat` (bimetal thermostat KSD301-class: opens at `t_open`, recloses at `t_close`).
 
 | param | default | unit | tier | meaning |
 |---|---|---|---|---|
@@ -315,6 +315,7 @@ Pins: a, b (two-pin, stretchable). Variants: none (legacy: instantaneous above `
 | `roff` | 1e9 | Ω | A | blown |
 | `imag` | 10 · irated | A | Q (breaker) | magnetic (instant) trip current |
 | `t_open` | 98 | °C | B (thermal) | thermal cut-off temperature (uses `T` of a linked part or `t_amb`) |
+| `t_close` | t_open − 15 | °C | B (thermostat) | reclosing temperature (normally-closed type; `no` = 1 inverts) |
 | `link` | – | part id | A (thermal) | part whose temperature the thermal cut-off senses (e.g. a transformer or resistor with a thermal node) |
 | `blown` | 0 | 0/1 | A | state (click resets) |
 
