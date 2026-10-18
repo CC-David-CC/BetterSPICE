@@ -3,6 +3,7 @@
 import { useEffect, useLayoutEffect, useRef, useState } from 'preact/hooks';
 import { eng } from '@/shell/format';
 import { theme, voltageColours } from '@/state/ui';
+import { effect } from '@preact/signals';
 import { rangeMinMax, lowerBound, interpAt, niceTicks, logTicks } from './decimate';
 import type { Series } from './types';
 
@@ -24,7 +25,14 @@ export interface WaveViewProps {
 const PAD_L = 56, PAD_R = 14, PAD_T = 10, PAD_B = 24, GAP = 18;
 type Range = [number, number];
 
-function css(el: Element, name: string) { return getComputedStyle(el).getPropertyValue(name).trim() || '#888'; }
+// Theme colours are read once per theme (not per frame): cleared when the theme or voltage colours change.
+const colourCache = new Map<string, string>();
+effect(() => { theme.value; voltageColours.value; colourCache.clear(); });
+function css(_el: Element, name: string) {
+  let c = colourCache.get(name);
+  if (c === undefined) { c = getComputedStyle(document.documentElement).getPropertyValue(name).trim() || '#888'; colourCache.set(name, c); }
+  return c;
+}
 const TRVARS = ['--tr1', '--tr2', '--tr3', '--tr4', '--tr5', '--tr6'];
 export const seriesColor = (el: Element, s: Series, i: number) => {
   const c = s.color ?? `var(${TRVARS[i % TRVARS.length]})`;

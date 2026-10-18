@@ -1,0 +1,88 @@
+// Hierarchy helpers: resolve a sheet path, write a child back into its parents, flatten a hierarchical .bsc into
+// one flat .bsc for the live engine, and map the flat engine frame back onto any sheet being viewed.
+//
+// Flattening (same rule as docs/ARCHITECTURE.md: instance prefixes "S1/R3"):
+//  - parts / wires / local labels / probes of an instance get the path prefix ("S1/", "S1/S2/") on ids and names,
+//  - every instance is moved to its own coordinate block (offset) so geometric connectivity never mixes sheets,
+//  - globals and power flags keep their names (global nets), gnd parts stay ground,
+//  - a child port "VIN" and the parent's sheet pin "VIN" become the same label "S1:VIN".
+import type { BscDoc, BscPart, BscSheet, Pt } from '../engine/types';
+import { pkey, sheetPinAt } from '../engine/types';
+
+export interface SheetRef { id: string; name: string }
+
+/** Child document of a sheet (embedded doc, or one loaded from its file into `doc`). */
+export function sheetDoc(sh: BscSheet): BscDoc | null { return sh.doc && typeof sh.doc === 'object' ? (sh.doc as BscDoc) : null; }
+
+/** The document shown at a sheet path (root for []). Null when a sheet on the path has no loaded document. */
+export function resolvePath(root: BscDoc, path: SheetRef[]): BscDoc | null {
+  let d: BscDoc | null = root;
+  for (const r of path) {
+    const sh: BscSheet | undefined = (d?.sheets || []).find(s => s.id === r.id);
+    d = sh ? sheetDoc(sh) : null;
+    if (!d) return null;
+  }
+  return d;
+}
+
+/** New root with the document at `path` replaced by `child` (all parents copied, the rest shared). */
+export function replaceAtPath(root: BscDoc, path: SheetRef[], child: BscDoc): BscDoc {
+  if (!path.length) return child;
+  const [head, ...rest] = path;
+  const sheets = (root.sheets || []).map(sh => {
+    if (sh.id !== head.id) return sh;
+    const cur = sheetDoc(sh);
+    return { ...sh, doc: rest.length && cur ? replaceAtPath(cur, rest, child) : child };
+  });
+  return { ...root, sheets };
+}
+
+export function hasSheets(d: BscDoc): boolean { return !!(d.sheets && d.sheets.length); }
+
+export interface FlatResult {
+  doc: BscDoc;
+  /** instance prefix ("" for root, "S1/" ...) -> coordinate offset in the flat doc */
+  offsets: Map<string, Pt>;
+  /** sheets without a loaded document (their contents are missing from the flat doc) */
+  missing: string[];
+}
+
+const BLOCK = 4000; // grid units between instance coordinate blocks
+
+export function flatten(root: BscDoc): FlatResult {
+  const out: BscDoc = { ...root, parts: [], wires: [], labels: [], probes: [], power: [], globals: [], graphics: [], sheets: [], ports: [] };
+  const offsets = new Map<string, Pt>();
+  const missing: string[] = [];
+  let block = 0;
+  const walk = (d: BscDoc, prefix: string, off: Pt) => {
+    offsets.set(prefix, off);
+    const P = (q: Pt): Pt => [q[0] + off[0], q[1] + off[1]];
+    for (const p of d.parts) out.parts.push({ ...p, id: prefix + p.id, pins: p.pins.map(P) } as BscPart);
+    for (const w of d.wires) out.wires.push([w[0] + off[0], w[1] + off[1], w[2] + off[0], w[3] + off[1]]);
+    for (const l of d.labels) out.labels.push({ ...l, name: prefix + l.name, at: P(l.at) });
+    for (const g of d.globals || []) out.globals!.push({ ...g, at: P(g.at) });
+    for (const pw of d.power || []) out.power!.push({ ...pw, at: P(pw.at) });
+    // ports of this instance join the parent's sheet pin through a shared label
+    if (prefix) for (const po of d.ports || []) out.labels.push({ name: prefix.slice(0, -1) + ':' + po.name, at: P(po.at) });
+    for (const pr of d.probes) out.probes.push({ ...pr, label: prefix + pr.label, ...(pr.at ? { at: P(pr.at) } : {}), ...(pr.ref ? { ref: P(pr.ref) } : {}), ...(pr.part ? { part: prefix + pr.part } : {}) });
+    for (const sh of d.sheets || []) {
+      const cp = prefix + sh.id + '/';
+      for (const sp of sh.pins || []) out.labels.push({ name: cp.slice(0, -1) + ':' + sp.name, at: P(sheetPinAt(sh, sp)) });
+      const child = sheetDoc(sh);
+      if (!child) { missing.push(cp.slice(0, -1)); continue; }
+      block++;
+      walk(child, cp, [block * BLOCK, 0]);
+    }
+  };
+  walk(root, '', [0, 0]);
+  return { doc: out, offsets, missing };
+}
+
+/** Map a flat frame point key for a point (x, y) of the sheet with prefix. */
+export function flatKey(offsets: Map<string, Pt>, prefix: string, x: number, y: number): string | null {
+  const o = offsets.get(prefix);
+  return o ? pkey(x + o[0], y + o[1]) : null;
+}
+
+/** Prefix string of a sheet path ("" root, "S1/", "S1/S2/"). */
+export function pathPrefix(path: SheetRef[]): string { return path.map(p => p.id + '/').join(''); }

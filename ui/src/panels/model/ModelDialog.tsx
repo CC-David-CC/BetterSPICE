@@ -2,14 +2,15 @@
 import { signal } from '@preact/signals';
 import { useEffect, useMemo, useState } from 'preact/hooks';
 import { closeDialog, openDialog, showToast, logActivity } from '@/state/ui';
-import { doc, applyOps, setParam, type Part, type Op } from '@/shell/adapters';
+import { doc, applyOps, setParam, type Part } from '@/shell/adapters';
+import { assignModel } from '@/state/circuit';
 import { eng, parseEng } from '@/shell/format';
 import { EngInput } from '@/shell/EngInput';
 import { Icon } from '@/shell/icons';
 import { downloadText } from '@/shell/files';
 import * as D from '@/agent/desktop';
 import { CATALOG } from '@/editor';
-import { models, partDocs, loadCatalog, type Model } from '@/panels/library/catalog';
+import { models, partDocs, loadCatalog, ensureKinds, ensureAll, kindsForType, type Model } from '@/panels/library/catalog';
 import { VirtualList } from '@/panels/library/VirtualList';
 import { PARAMS, TYPE_NAME, type ParamDef } from '@/panels/inspector/params';
 import { QUICK, kindOf, quickModel, fieldsFromBspart, fitLocal, bspartElectrical, BSPART_KIND, type QuickKind } from './quick';
@@ -23,8 +24,10 @@ export function openModelDialog(partId: string, tab: ModelTab = 'library') {
   openDialog('model');
 }
 
+/** Same kind and compatible pinout; generic IC boxes (`subckt`) and unknown imported parts take any vendor SPICE model. */
 function compatible(part: Part): Model[] {
-  return models.value.filter(m => m.type === part.type || (part.type === 'comparator' && m.type === 'comparator'));
+  const generic = part.type === 'subckt' || !CATALOG[part.type];
+  return models.value.filter(m => generic ? m.dialect !== 'BSPART' : m.type === part.type);
 }
 
 function specRows(m: Model): [string, string][] {
@@ -42,21 +45,21 @@ function specRows(m: Model): [string, string][] {
   return rows;
 }
 
-function assignOps(part: Part, m: Model): Op[] {
-  const ops: Op[] = [{ op: 'set', id: part.id, key: 'model', value: m.mpn }];
+/** Assigns through circuit.assignModel (one undo step; wires follow pins when the variant changes). */
+function assign(part: Part, m: Model) {
+  const params: Record<string, unknown> = {};
   const j = partDocs.get(m.mpn);
   const kind = kindOf(part);
-  if (j && kind) {
-    const params = fitLocal(kind, { ...Object.fromEntries(QUICK[kind].map(f => [f.key, f.def])), ...fieldsFromBspart(j, kind) });
-    for (const [k, v] of Object.entries(params)) ops.push({ op: 'set', id: part.id, key: k, value: v });
-    if (Array.isArray(j.package?.pins)) {
-      const map: Record<string, string> = {};
-      for (const p of j.package.pins) if (p.function && p.function !== 'nc' && !(p.function in map)) map[p.function] = String(p.number);
-      ops.push({ op: 'set', id: part.id, key: 'pinmap', value: map });
-    }
+  if (j && kind) Object.assign(params, fitLocal(kind, { ...Object.fromEntries(QUICK[kind].map(f => [f.key, f.def])), ...fieldsFromBspart(j, kind) }));
+  if (j && Array.isArray(j.package?.pins)) {
+    const map: Record<string, string> = {};
+    for (const p of j.package.pins) if (p.function && p.function !== 'nc' && !(p.function in map)) map[p.function] = String(p.number);
+    params.pinmap = map;
   }
-  if (m.variant && m.variant !== part.variant && CATALOG[part.type]?.variants?.some(v => v.id === m.variant)) ops.push({ op: 'set', id: part.id, key: 'variant', value: m.variant });
-  return ops;
+  if (m.file && m.dialect !== 'BSPART') params.lib = m.file;
+  const variant = m.variant && m.variant !== part.variant && CATALOG[part.type]?.variants?.some(v => v.id === m.variant) ? m.variant : undefined;
+  assignModel(part.id, m.mpn, { variant, params });
+  showToast(`${m.mpn} assigned to ${part.id}`);
 }
 
 function LibraryTab({ part }: { part: Part }) {
@@ -86,8 +89,8 @@ function LibraryTab({ part }: { part: Part }) {
           {dias.map(x => <button key={x} class={'chip' + (dia === x ? ' on' : '')} onClick={() => setDia(dia === x ? null : x)}>{x}</button>)}
         </div>
         {list.length === 0 ? <div class="empty">No compatible model{q ? ` matches “${q}”` : ' in the catalog yet'}. Use the Quick model tab to build one from datasheet values.</div> :
-          <VirtualList items={list} rowHeight={44} label="Compatible models" class="md-v" render={m => (
-            <button class={'mrow' + (pick?.mpn === m.mpn ? ' on' : '')} onClick={() => setSel(m)} onDblClick={() => { applyOps(assignOps(part, m), 'user', `Assigned ${m.mpn} to ${part.id}`); closeDialog(); }}>
+          <VirtualList items={list} resetOn={list} rowHeight={44} label="Compatible models" class="md-v" render={m => (
+            <button class={'mrow' + (pick?.mpn === m.mpn ? ' on' : '')} onClick={() => setSel(m)} onDblClick={() => { assign(part, m); closeDialog(); }}>
               <b>{m.mpn}{m.mpn === cur ? ' · current' : ''}</b><span class="d">{m.desc}{m.mfr ? ' · ' + m.mfr : ''}</span><em class="tag">{m.dialect}</em><i class={'st ' + m.status} />
             </button>
           )} />}
@@ -97,7 +100,7 @@ function LibraryTab({ part }: { part: Part }) {
           <h3>{pick.mpn}</h3>
           <p class="muted">{pick.desc}</p>
           <table class="meas spec"><tbody>{specRows(pick).map(([k, v]) => <tr key={k}><td class="m-id">{k}</td><td class="fig">{v}</td></tr>)}</tbody></table>
-          <button class="btn2 pri" onClick={() => { applyOps(assignOps(part, pick), 'user', `Assigned ${pick.mpn} to ${part.id}`); showToast(`${pick.mpn} assigned to ${part.id}`); closeDialog(); }}>Assign {pick.mpn}</button>
+          <button class="btn2 pri" onClick={() => { assign(part, pick); closeDialog(); }}>Assign {pick.mpn}</button>
         </> : <div class="empty">Pick a model to see its key specs.</div>}
       </div>
     </div>
@@ -106,7 +109,11 @@ function LibraryTab({ part }: { part: Part }) {
 
 function QuickTab({ part, kind }: { part: Part; kind: QuickKind }) {
   const fields = QUICK[kind];
-  const [vals, setVals] = useState<Record<string, string>>(() => Object.fromEntries(fields.map(f => [f.key, String(f.def)])));
+  const [vals, setVals] = useState<Record<string, string>>(() => {
+    const j = typeof part.p?.model === 'string' ? partDocs.get(part.p.model) : undefined;
+    const fromPart = j ? fieldsFromBspart(j, kind) : {};
+    return Object.fromEntries(fields.map(f => [f.key, String(fromPart[f.key] ?? f.def)]));
+  });
   const [fit, setFit] = useState<{ params: Record<string, number>; source: 'wasm' | 'local' } | null>(null);
   const nums = useMemo(() => Object.fromEntries(Object.entries(vals).map(([k, v]) => [k, parseEng(v)]).filter(([, v]) => isFinite(v as number))) as Record<string, number>, [vals]);
   useEffect(() => { let live = true; quickModel(kind, nums).then(r => { if (live) setFit(r); }); return () => { live = false; }; }, [nums, kind]);
@@ -192,9 +199,11 @@ function AdvancedTab({ part }: { part: Part }) {
 }
 
 export function ModelDialog() {
-  useEffect(() => { loadCatalog(); }, []);
   const t = modelTarget.value;
   const part = t ? doc.value.parts.find(p => p.id === t.partId) : undefined;
+  useEffect(() => {
+    loadCatalog().then(() => { if (!part) return; if (part.type === 'subckt' || !CATALOG[part.type]) ensureAll(); else ensureKinds(kindsForType(part.type)); });
+  }, [part?.id, part?.type]);
   const [tab, setTab] = useState<ModelTab>(t?.tab ?? 'library');
   useEffect(() => { if (t) setTab(t.tab); }, [t?.partId, t?.tab]);
   if (!part) return null;

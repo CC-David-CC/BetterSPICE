@@ -101,3 +101,12 @@ fn led_colour_sets_forward_voltage() {
     assert!(g > 2.1 && g < 2.35, "{g}");
     assert!(b > 3.0 && b < 3.5, "{b}");
 }
+
+#[test]
+fn tran_max_points_decimates() {
+    let c = load_file("bridge_rectifier.bsc");
+    let o = analysis::SimOptions { max_points: 100, ..Default::default() };
+    let w = analysis::tran_with(&c, 0.02, 1e-5, &o).unwrap();
+    assert!(w.t.len() <= 102 && w.t.len() >= 90, "{}", w.t.len());
+    assert!((w.t.last().unwrap() - 0.02).abs() < 1e-12);
+}
