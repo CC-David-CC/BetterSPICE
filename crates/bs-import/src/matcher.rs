@@ -1975,9 +1975,38 @@ fn conn_dev(ir: &Ir, f: &Feat, c: &Comp) -> Option<Dev> {
     let mut sorted = nums.clone();
     sorted.sort();
     let contiguous = sorted.len() == n && sorted.iter().enumerate().all(|(k, &v)| v == k + 1);
-    if contiguous && (1..=40).contains(&n) {
+    // our 1xN / 2xN layouts only fit a source drawn the same way: one row in pin order, or two facing rows with
+    // odd pins on one side and even on the other; anything else keeps the source shape as a pass-through box
+    let geom_fits = {
+        let sp = |i: usize| &ir.syms[c.pins[i].sym].pins[c.pins[i].pin];
+        let num = |i: usize| c.pins[i].number.parse::<i64>().unwrap_or(0);
+        let mut by_num: Vec<usize> = idx.clone();
+        by_num.sort_by_key(|&i| num(i));
+        let sides: HashSet<char> = idx.iter().map(|&i| sp(i).side).collect();
+        let along = |i: usize| -> i64 {
+            let s = sp(i);
+            if s.side == 'l' || s.side == 'r' {
+                s.at.1
+            } else {
+                s.at.0
+            }
+        };
+        let monotonic = |v: &[usize]| v.windows(2).all(|w| along(w[1]) > along(w[0])) || v.windows(2).all(|w| along(w[1]) < along(w[0]));
+        if sides.len() == 1 {
+            monotonic(&by_num)
+        } else if sides.len() == 2 && n % 2 == 0 {
+            let odd: Vec<usize> = by_num.iter().copied().filter(|&i| num(i) % 2 == 1).collect();
+            let even: Vec<usize> = by_num.iter().copied().filter(|&i| num(i) % 2 == 0).collect();
+            let s_odd: HashSet<char> = odd.iter().map(|&i| sp(i).side).collect();
+            let s_even: HashSet<char> = even.iter().map(|&i| sp(i).side).collect();
+            s_odd.len() == 1 && s_even.len() == 1 && s_odd != s_even && monotonic(&odd) && monotonic(&even)
+        } else {
+            false
+        }
+    };
+    if contiguous && (1..=40).contains(&n) && geom_fits {
         let sides: HashSet<char> = idx.iter().map(|&i| ir.syms[c.pins[i].sym].pins[c.pins[i].pin].side).collect();
-        let two_rows = sides.len() == 2 && n % 2 == 0 && (has_any(&f.all, &["2x", "02x", "odd_even", "double", "dual"]) || sides.contains(&'l') && sides.contains(&'r'));
+        let two_rows = sides.len() == 2 && n % 2 == 0;
         let (variant, cnt) = if two_rows && n / 2 <= 40 { ("2xN", n / 2) } else { ("1xN", n) };
         let mut names = Vec::new();
         let mut map = Vec::new();
