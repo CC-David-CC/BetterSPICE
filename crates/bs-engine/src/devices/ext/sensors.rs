@@ -1,0 +1,588 @@
+//! Light and field sensors: `photodiode`, `phototr`, `ldr`, `solar`
+//! (DEVICES_EXT B6) and `hall` (B7).
+//!
+//! Illuminance `lux` (solar: irradiance `g`, hall: field `b` in mT) is a
+//! live parameter. Changes apply at the next accepted point and the
+//! response follows an exact first-order lag in time (phototransistor `tr`,
+//! LDR `t_rise` / `t_fall` on log R), so the stamps stay pure functions of
+//! time. The `link` coupling to an emitter part is not modelled yet (the
+//! engine has no cross-part coupling); use `opto` for LED-driven sensors.
+
+use super::common::*;
+use crate::checks::DcInfo;
+use crate::circuit::Part;
+use crate::device::{Cap2, Device, DigitalValue, G2};
+use crate::diag::Diag;
+use crate::engine::{AcceptCtx, LoadCtx, Setup, States};
+use crate::num::VT;
+
+pub const PD_VARIANTS: &[&str] = &["pin", "ir", "uv"];
+pub const PT_VARIANTS: &[&str] = &["2pin", "3pin"];
+pub const HALL_VARIANTS: &[&str] = &["switch", "latch", "omni", "linear"];
+
+const P_AK: &[&str] = &["anode", "cathode"];
+const P_CE: &[&str] = &["collector", "emitter"];
+const P_CEB: &[&str] = &["collector", "emitter", "base"];
+const P_AB: &[&str] = &["a", "b"];
+const P_PM: &[&str] = &["+", "-"];
+const P_HALL: &[&str] = &["VCC", "GND", "OUT"];
+
+pub fn pin_names(kind: &str, variant: Option<&str>) -> Option<&'static [&'static str]> {
+    Some(match (kind, variant) {
+        ("photodiode", _) => P_AK,
+        ("phototr", Some("3pin")) => P_CEB,
+        ("phototr", _) => P_CE,
+        ("ldr", _) => P_AB,
+        ("solar", _) => P_PM,
+        ("hall", _) => P_HALL,
+        _ => return None,
+    })
+}
+
+pub fn pin_counts(kind: &str, variant: Option<&str>) -> Option<&'static [usize]> {
+    Some(match pin_names(kind, variant)?.len() {
+        2 => &[2],
+        _ => &[3],
+    })
+}
+
+pub fn specs(kind: &str) -> Option<Vec<Spec>> {
+    Some(match kind {
+        "photodiode" => vec![gt0("s_lux"), ge0("lux"), gt0("i_dark"), ge0("cj0")],
+        "phototr" => vec![gt0("s_lux"), ge0("lux"), gt0("bf"), ge0("i_dark"), gt0("tr")],
+        "ldr" => vec![gt0("r10"), gt0("gamma"), gt0("r_dark"), ge0("lux"), gt0("t_rise"), gt0("t_fall")],
+        "solar" => vec![gt0("isc"), gt0("voc"), range("cells", 1.0, 1000.0), ge0("g"), ge0("rs"), gt0("rsh"), gt0("n")],
+        "hall" => vec![any("b"), any("bop"), any("brp"), any("sens"), ge0("icc"), range("od", 0.0, 1.0)],
+        _ => return None,
+    })
+}
+
+pub fn check_part(p: &Part, out: &mut Vec<Diag>) {
+    let allowed: &[&str] = match p.kind.as_str() {
+        "photodiode" => PD_VARIANTS,
+        "phototr" => PT_VARIANTS,
+        "hall" => HALL_VARIANTS,
+        _ => &[],
+    };
+    if let Some(v) = p.variant.as_deref() {
+        if !allowed.contains(&v) {
+            out.push(variant_err(p, allowed));
+            return;
+        }
+    }
+    if p.kind == "hall" && matches!(p.variant.as_deref(), None | Some("switch") | Some("omni")) {
+        order_check(p, "brp", p.num("brp", 7.0), "bop", p.num("bop", 10.0), out);
+    }
+}
+
+pub fn dc_info(p: &Part) -> Option<DcInfo> {
+    pin_names(&p.kind, p.variant.as_deref())?;
+    let n = p.pins.len();
+    Some(DcInfo { groups: vec![(0..n).collect()], vbranches: vec![], ibranches: vec![], optional: if n == 3 && p.kind == "phototr" { vec![2] } else { vec![] } })
+}
+
+/// First-order lag of a value that changes at discrete times.
+#[derive(Clone, Copy, Debug)]
+struct Lag {
+    from: f64,
+    to: f64,
+    t0: f64,
+    tau: f64,
+}
+
+impl Lag {
+    fn new(v: f64) -> Lag {
+        Lag { from: v, to: v, t0: 0.0, tau: 1.0 }
+    }
+    fn value(&self, t: f64) -> f64 {
+        let dt = (t - self.t0).max(0.0);
+        self.to + (self.from - self.to) * (-dt / self.tau).exp()
+    }
+    fn set(&mut self, t: f64, v: f64, tau: f64) {
+        self.from = self.value(t);
+        self.to = v;
+        self.t0 = t;
+        self.tau = tau.max(1e-12);
+    }
+    fn settle(&mut self, v: f64) {
+        self.from = v;
+        self.to = v;
+    }
+}
+
+// --------------------------------------------------------------- photodiode
+
+pub struct Photodiode {
+    d: Led,
+    cj: Cap2,
+    cj0: f64,
+    g2: G2,
+    s_lux: f64,
+    lux: f64,
+}
+
+impl Photodiode {
+    pub fn build(p: &Part) -> Result<Box<dyn Device>, Diag> {
+        if p.variant.as_deref().is_some_and(|v| !PD_VARIANTS.contains(&v)) {
+            return Err(variant_err(p, PD_VARIANTS));
+        }
+        Ok(Box::new(Photodiode {
+            d: Led::with_is(p.nets[0], p.nets[1], p.num("i_dark", 2e-9), 1.0),
+            cj: Cap2::default(),
+            cj0: p.num("cj0", 70e-12),
+            g2: G2::default(),
+            s_lux: p.num("s_lux", 5e-8),
+            lux: p.num("lux", 100.0),
+        }))
+    }
+    fn iph(&self) -> f64 {
+        self.s_lux * self.lux
+    }
+}
+
+impl Device for Photodiode {
+    fn setup(&mut self, s: &mut Setup) {
+        self.d.setup(s);
+        self.cj = Cap2::new(s, self.d.a, self.d.k);
+        self.g2 = G2::new(s, self.d.a, self.d.k);
+    }
+    fn load(&mut self, cx: &mut LoadCtx) {
+        self.d.load(cx);
+        self.cj.load(cx, self.cj0);
+        // photocurrent flows cathode -> anode inside the part
+        self.g2.current(cx, -self.iph());
+    }
+    fn converged(&self, x: &[f64]) -> bool {
+        self.d.converged(x)
+    }
+    fn pin_currents(&self, x: &[f64], st: &States, out: &mut [f64]) {
+        let i = self.d.current(x) + self.cj.current(st) - self.iph();
+        out[0] = i;
+        out[1] = -i;
+    }
+    fn readouts(&self, _x: &[f64], out: &mut Vec<(&'static str, f64)>) {
+        out.push(("lux", self.lux));
+        out.push(("i_ph", self.iph()));
+    }
+    fn update(&mut self, p: &Part) -> Result<bool, Diag> {
+        self.lux = p.num("lux", 100.0);
+        Ok(true)
+    }
+}
+
+// ----------------------------------------------------------------- phototr
+
+pub struct Phototr {
+    q: Npn,
+    c: usize,
+    b: usize,
+    g2: G2,
+    s_lux: f64,
+    bf: f64,
+    i_dark: f64,
+    tr: f64,
+    lux: Lag,
+    want: Option<f64>,
+    t_acc: f64,
+}
+
+impl Phototr {
+    pub fn build(p: &Part) -> Result<Box<dyn Device>, Diag> {
+        if p.variant.as_deref().is_some_and(|v| !PT_VARIANTS.contains(&v)) {
+            return Err(variant_err(p, PT_VARIANTS));
+        }
+        let bf = p.num("bf", 500.0);
+        let b = if p.nets.len() > 2 { p.nets[2] } else { usize::MAX };
+        let mut q = Npn::new(p.nets[0], b, p.nets[1], 1e-14, bf, 1.0);
+        q.gbe = 1e-9;
+        Ok(Box::new(Phototr {
+            q,
+            c: p.nets[0],
+            b,
+            g2: G2::default(),
+            s_lux: p.num("s_lux", 1e-6),
+            bf,
+            i_dark: p.num("i_dark", 1e-7),
+            tr: p.num("tr", 15e-6),
+            lux: Lag::new(p.num("lux", 100.0)),
+            want: None,
+            t_acc: 0.0,
+        }))
+    }
+    fn ib(&self, t: f64) -> f64 {
+        (self.s_lux * self.lux.value(t) + self.i_dark) / self.bf
+    }
+}
+
+impl Device for Phototr {
+    fn setup(&mut self, s: &mut Setup) {
+        if self.b == usize::MAX {
+            self.b = s.internal("base");
+        }
+        self.q.b = self.b;
+        self.q.setup(s);
+        self.g2 = G2::new(s, self.c, self.b);
+    }
+    fn load(&mut self, cx: &mut LoadCtx) {
+        self.q.load(cx);
+        // photocurrent c -> b
+        self.g2.current(cx, self.ib(cx.t));
+    }
+    fn converged(&self, x: &[f64]) -> bool {
+        self.q.converged(x)
+    }
+    fn accept(&mut self, a: &AcceptCtx) -> bool {
+        self.t_acc = a.t;
+        if let Some(l) = self.want.take() {
+            if a.dc {
+                self.lux.settle(l);
+            } else {
+                self.lux.set(a.t, l, self.tr / 2.2);
+            }
+            return true;
+        }
+        false
+    }
+    fn max_step(&self) -> f64 {
+        f64::INFINITY
+    }
+    fn pin_currents(&self, x: &[f64], _st: &States, out: &mut [f64]) {
+        let (ic, ib) = self.q.currents(x);
+        let ip = self.ib(self.t_acc);
+        out[0] = ic + ip;
+        out[1] = -(ic + ib);
+        if out.len() > 2 {
+            out[2] = ib - ip;
+        }
+    }
+    fn readouts(&self, x: &[f64], out: &mut Vec<(&'static str, f64)>) {
+        out.push(("lux", self.lux.to));
+        out.push(("ic", self.q.currents(x).0));
+    }
+    fn update(&mut self, p: &Part) -> Result<bool, Diag> {
+        self.want = Some(p.num("lux", 100.0));
+        Ok(true)
+    }
+}
+
+// --------------------------------------------------------------------- ldr
+
+pub struct Ldr {
+    a: usize,
+    b: usize,
+    g2: G2,
+    r10: f64,
+    gamma: f64,
+    r_dark: f64,
+    t_rise: f64,
+    t_fall: f64,
+    lnr: Lag,
+    lux: f64,
+    want: Option<f64>,
+    t_acc: f64,
+}
+
+impl Ldr {
+    pub fn build(p: &Part) -> Result<Box<dyn Device>, Diag> {
+        let mut l = Ldr {
+            a: p.nets[0],
+            b: p.nets[1],
+            g2: G2::default(),
+            r10: p.num("r10", 15e3),
+            gamma: p.num("gamma", 0.7),
+            r_dark: p.num("r_dark", 1e6),
+            t_rise: p.num("t_rise", 20e-3),
+            t_fall: p.num("t_fall", 30e-3),
+            lnr: Lag::new(0.0),
+            lux: p.num("lux", 100.0),
+            want: None,
+            t_acc: 0.0,
+        };
+        let r = l.r_of(l.lux);
+        l.lnr = Lag::new(r.ln());
+        Ok(Box::new(l))
+    }
+    /// R(lux) = smooth min(r_dark, r10 (lux/10)^-gamma).
+    pub fn r_of(&self, lux: f64) -> f64 {
+        let rl = self.r10 * (lux.max(1e-6) / 10.0).powf(-self.gamma);
+        1.0 / (1.0 / rl + 1.0 / self.r_dark)
+    }
+}
+
+impl Device for Ldr {
+    fn setup(&mut self, s: &mut Setup) {
+        self.g2 = G2::new(s, self.a, self.b);
+    }
+    fn load(&mut self, cx: &mut LoadCtx) {
+        self.g2.conductance(cx, (-self.lnr.value(cx.t)).exp());
+    }
+    fn accept(&mut self, a: &AcceptCtx) -> bool {
+        self.t_acc = a.t;
+        if let Some(l) = self.want.take() {
+            self.lux = l;
+            let target = self.r_of(l).ln();
+            if a.dc {
+                self.lnr.settle(target);
+            } else {
+                let darker = target > self.lnr.value(a.t);
+                self.lnr.set(a.t, target, if darker { self.t_fall } else { self.t_rise });
+            }
+            return true;
+        }
+        false
+    }
+    fn pin_currents(&self, x: &[f64], _st: &States, out: &mut [f64]) {
+        let i = self.g2.v(x) * (-self.lnr.value(self.t_acc)).exp();
+        out[0] = i;
+        out[1] = -i;
+    }
+    fn readouts(&self, _x: &[f64], out: &mut Vec<(&'static str, f64)>) {
+        out.push(("lux", self.lux));
+        out.push(("r", self.lnr.value(self.t_acc).exp()));
+    }
+    fn ui_state(&self, _x: &[f64]) -> f64 {
+        self.lnr.value(self.t_acc).exp()
+    }
+    fn update(&mut self, p: &Part) -> Result<bool, Diag> {
+        self.want = Some(p.num("lux", 100.0));
+        Ok(true)
+    }
+}
+
+// ------------------------------------------------------------------- solar
+
+pub struct Solar {
+    p: usize,
+    m: usize,
+    j: usize,
+    d: Led,
+    grs: G2,
+    gsh: G2,
+    rs: f64,
+    rsh: f64,
+    isc: f64,
+    g: f64,
+}
+
+impl Solar {
+    pub fn build(p: &Part) -> Result<Box<dyn Device>, Diag> {
+        let cells = p.num("cells", 1.0);
+        let n = p.num("n", 1.3);
+        let isc = p.num("isc", 0.1);
+        let voc = p.num("voc", 0.6);
+        let i0 = isc / ((voc / (n * VT)).exp() - 1.0);
+        Ok(Box::new(Solar {
+            p: p.nets[0],
+            m: p.nets[1],
+            j: 0,
+            d: Led::with_is(0, p.nets[1], i0, n * cells),
+            grs: G2::default(),
+            gsh: G2::default(),
+            rs: p.num("rs", 0.1),
+            rsh: p.num("rsh", 1e3),
+            isc,
+            g: p.num("g", 1000.0),
+        }))
+    }
+    fn iph(&self) -> f64 {
+        self.isc * self.g / 1000.0
+    }
+}
+
+impl Device for Solar {
+    fn setup(&mut self, s: &mut Setup) {
+        self.j = s.internal("junction");
+        self.d.a = self.j;
+        self.d.setup(s);
+        self.grs = G2::new(s, self.p, self.j);
+        self.gsh = G2::new(s, self.j, self.m);
+    }
+    fn load(&mut self, cx: &mut LoadCtx) {
+        self.d.load(cx);
+        self.grs.conductance(cx, 1.0 / self.rs.max(1e-6));
+        self.gsh.conductance(cx, 1.0 / self.rsh);
+        // photocurrent - -> j inside the cell (delivers current out of +)
+        self.gsh.current(cx, -self.iph());
+    }
+    fn converged(&self, x: &[f64]) -> bool {
+        self.d.converged(x)
+    }
+    fn pin_currents(&self, x: &[f64], _st: &States, out: &mut [f64]) {
+        let i = self.grs.v(x) / self.rs.max(1e-6);
+        out[0] = i;
+        out[1] = -i;
+    }
+    fn readouts(&self, x: &[f64], out: &mut Vec<(&'static str, f64)>) {
+        let i = self.grs.v(x) / self.rs.max(1e-6);
+        out.push(("g", self.g));
+        out.push(("p", -(x[self.p] - x[self.m]) * i));
+    }
+    fn update(&mut self, p: &Part) -> Result<bool, Diag> {
+        self.g = p.num("g", 1000.0);
+        Ok(true)
+    }
+}
+
+// -------------------------------------------------------------------- hall
+
+#[derive(Clone, Copy, PartialEq, Eq, Debug)]
+enum HallKind {
+    Switch,
+    Latch,
+    Omni,
+    Linear,
+}
+
+pub struct Hall {
+    kind: HallKind,
+    n: [usize; 3],
+    sup: G2,
+    lo: G2,
+    hi: G2,
+    out_edge: crate::device::Edge,
+    b: f64,
+    bop: f64,
+    brp: f64,
+    sens: f64,
+    icc: f64,
+    od: bool,
+    on: bool,
+    /// linear: output target as a fraction of VCC (quasi-static).
+    k: f64,
+    want: bool,
+}
+
+impl Hall {
+    pub fn build(p: &Part) -> Result<Box<dyn Device>, Diag> {
+        let kind = match p.variant.as_deref() {
+            None | Some("switch") => HallKind::Switch,
+            Some("latch") => HallKind::Latch,
+            Some("omni") => HallKind::Omni,
+            Some("linear") => HallKind::Linear,
+            Some(_) => return Err(variant_err(p, HALL_VARIANTS)),
+        };
+        let bop = p.num("bop", 10.0);
+        let mut h = Hall {
+            kind,
+            n: [p.nets[0], p.nets[1], p.nets[2]],
+            sup: G2::default(),
+            lo: G2::default(),
+            hi: G2::default(),
+            out_edge: crate::device::Edge::new(0.0, 1e-7),
+            b: p.num("b", 0.0),
+            bop,
+            brp: p.num("brp", if kind == HallKind::Latch { -bop } else { 7.0 }),
+            sens: p.num("sens", 14.0),
+            icc: p.num("icc", 4e-3),
+            od: p.num("od", if kind == HallKind::Omni { 0.0 } else { 1.0 }) >= 0.5,
+            on: false,
+            k: 0.5,
+            want: false,
+        };
+        h.on = h.next_state(false);
+        let v = if h.on { 1.0 } else { 0.0 };
+        h.out_edge = crate::device::Edge { from: v, target: v, t0: -1.0, tr: 1e-7 };
+        Ok(Box::new(h))
+    }
+    fn next_state(&self, on: bool) -> bool {
+        let b = if self.kind == HallKind::Omni { self.b.abs() } else { self.b };
+        if b >= self.bop {
+            true
+        } else if b <= self.brp {
+            false
+        } else {
+            on
+        }
+    }
+}
+
+impl Device for Hall {
+    fn setup(&mut self, s: &mut Setup) {
+        let [v, g, o] = self.n;
+        self.sup = G2::new(s, v, g);
+        self.lo = G2::new(s, o, g);
+        self.hi = G2::new(s, o, v);
+    }
+    fn load(&mut self, cx: &mut LoadCtx) {
+        let v = self.sup.v(cx.x);
+        let th = (v / 0.2).tanh();
+        let gs = self.icc * (1.0 - th * th) / 0.2;
+        self.sup.conductance(cx, gs);
+        self.sup.current(cx, self.icc * th - gs * v);
+        if self.kind == HallKind::Linear {
+            // out = gnd + k (vcc - gnd) behind 100 ohm: split as conductances to VCC and GND
+            let g = 1.0 / 100.0;
+            self.hi.conductance(cx, g * self.k);
+            self.lo.conductance(cx, g * (1.0 - self.k));
+        } else {
+            // output on = pulled low (25 ohm); push-pull drives high when off
+            let s = self.out_edge.value(cx.t);
+            self.lo.conductance(cx, s / 25.0 + 1e-9);
+            if !self.od {
+                self.hi.conductance(cx, (1.0 - s) / 50.0 + 1e-9);
+            }
+        }
+    }
+    fn accept(&mut self, a: &AcceptCtx) -> bool {
+        let mut ch = false;
+        if self.kind == HallKind::Linear {
+            let vcc = self.sup.v(a.x).max(0.5);
+            // ratiometric: out = VCC/2 + sens B (VCC / 5 V), clamped to 0.2 V from the rails
+            let k = (0.5 + self.sens * 1e-3 * self.b / 5.0).clamp(0.2 / vcc, 1.0 - 0.2 / vcc).clamp(0.0, 1.0);
+            if (k - self.k).abs() > 1e-9 {
+                self.k = k;
+                ch = true;
+            }
+            return ch;
+        }
+        if self.want {
+            self.want = false;
+            let on = self.next_state(self.on);
+            if on != self.on {
+                self.on = on;
+                let v = if on { 1.0 } else { 0.0 };
+                if a.dc {
+                    self.out_edge = crate::device::Edge { from: v, target: v, t0: -1.0, tr: 1e-7 };
+                } else {
+                    self.out_edge.go(a.t, v);
+                }
+                ch = true;
+            }
+        }
+        ch
+    }
+    fn has_breakpoints(&self) -> bool {
+        true
+    }
+    fn next_breakpoint(&self, t: f64) -> f64 {
+        self.out_edge.next_breakpoint(t)
+    }
+    fn pin_currents(&self, x: &[f64], _st: &States, out: &mut [f64]) {
+        let is = self.icc * (self.sup.v(x) / 0.2).tanh();
+        let (glo, ghi) = if self.kind == HallKind::Linear {
+            (0.01 * (1.0 - self.k), 0.01 * self.k)
+        } else {
+            let s = self.out_edge.target;
+            (s / 25.0 + 1e-9, if self.od { 0.0 } else { (1.0 - s) / 50.0 + 1e-9 })
+        };
+        let il = self.lo.v(x) * glo;
+        let ih = self.hi.v(x) * ghi;
+        out[2] = il + ih;
+        out[1] = -il - is;
+        out[0] = -ih + is;
+    }
+    fn readouts(&self, _x: &[f64], out: &mut Vec<(&'static str, f64)>) {
+        out.push(("b", self.b));
+        out.push(("state", self.on as u8 as f64));
+    }
+    fn digital(&self, out: &mut Vec<DigitalValue>) {
+        if self.kind != HallKind::Linear {
+            out.push(DigitalValue::bit("out_low", self.on));
+        }
+    }
+    fn update(&mut self, p: &Part) -> Result<bool, Diag> {
+        self.b = p.num("b", 0.0);
+        self.want = true;
+        Ok(true)
+    }
+}
