@@ -2,18 +2,40 @@ import { computed } from '@preact/signals';
 import { diags, dt, usPerStep, nodeCount, fps, engineName, halted } from './adapters';
 import { eng } from './format';
 import { runCommand } from './commands';
+import { tool } from '@/state/circuit';
+import { CATALOG } from '@/editor/symbols/index';
+import { isDesktop } from '@/agent/desktop';
+
+/** What the active placing / drawing tool does and how to leave it (null for the select tool). */
+const toolHint = computed<string | null>(() => {
+  const t = tool.value;
+  switch (t.kind) {
+    case 'select': return null;
+    case 'place': return `Placing ${t.label || CATALOG[t.type]?.name || t.type}: click to drop · R rotate · X mirror · Esc stops`;
+    case 'wire': return 'Wire: click to start, click to bend or end · double-click ends · Esc stops';
+    case 'bus': return 'Bus: click to start, click to bend or end · Esc stops';
+    case 'busEntry': return 'Bus entry: click a member wire end next to the bus · Esc stops';
+    case 'probe': return 'Probe: click a net for its voltage, a two-pin part for its current · Esc stops';
+    case 'label': return t.name ? `Net label ${t.name}: click a point to place · Esc stops` : 'Net label: click a point, then type the name · Esc stops';
+    case 'power': return `Power flag ${t.net}: click a point to place · Esc stops`;
+    case 'global': return 'Global label: click a point, then type the name · Esc stops';
+    case 'port': return 'Sheet port: click a point, then type the name · Esc stops';
+    case 'graphic': return t.g === 'text' ? 'Text: click where the note goes, then type · Esc stops' : `${t.g[0].toUpperCase() + t.g.slice(1)}: drag to draw · Esc stops`;
+    default: return null;
+  }
+});
 
 const errs = computed(() => diags.value.filter(d => d.severity === 'error').length);
 const warns = computed(() => diags.value.filter(d => d.severity !== 'error').length);
 
 export function StatusBar() {
   return (
-    <footer class="status">
+    <footer class={'status' + (toolHint.value ? ' tooling' : '')}>
       <span>Engine <b>Live MNA · {engineName.value === 'wasm' ? 'WASM' : 'JS'}{halted.value ? ' · halted' : ''}</b></span>
-      <span>Accurate <b>ngspice 47 ready</b></span>
-      <span>Step <b>{eng(dt.value, 's')}</b></span><span>Cost <b>{usPerStep.value ? usPerStep.value.toFixed(1) + ' µs/step' : '–'}</b></span>
-      <span>Nodes <b>{nodeCount.value}</b></span>
-      <span>Render <b>{fps.value ? `${fps.value} fps` : '–'}</b></span>
+      <span title={isDesktop() ? 'Simulate (F5) runs ngspice 47 for circuits with vendor models' : 'In the browser Simulate (F5) runs the built-in engine; ngspice comes with the desktop app'}>Accurate <b>{isDesktop() ? 'ngspice 47 ready' : 'built-in engine'}</b></span>
+      <span class="opt">Step <b>{eng(dt.value, 's')}</b></span><span class="opt">Cost <b>{usPerStep.value ? usPerStep.value.toFixed(1) + ' µs/step' : '–'}</b></span>
+      <span class="opt">Nodes <b>{nodeCount.value}</b></span>
+      <span class="opt">Render <b>{fps.value ? `${fps.value} fps` : '–'}</b></span>
       <button class="diag" title="Show diagnostics (Alt+4)" onClick={() => runCommand('view.diagnostics')}>
         Diagnostics
         {errs.value > 0 && <span class="count" aria-label={`${errs.value} errors`}>{errs.value}</span>}
@@ -21,7 +43,8 @@ export function StatusBar() {
         {errs.value + warns.value === 0 && <b>none</b>}
       </button>
       <span class="grow" />
-      <span class="hint-keys">Space run · . step · R C L D place · Ctrl K everything · E examples</span>
+      {toolHint.value ? <span class="hint-keys tool-on" role="status">{toolHint.value}</span>
+        : <span class="hint-keys">Space run · . step · R C L D place · Ctrl K everything · E examples</span>}
     </footer>
   );
 }

@@ -4,7 +4,7 @@ import { runAnalysis, analysisDoc } from '@/shell/adapters';
 import { showToast, logActivity, viewMode } from '@/state/ui';
 import { crossProbe, probeRequest, netHighlight, onChange, root } from '@/state/circuit';
 import type { BscProbe, Pt } from '@/engine/types';
-import { defaults, KIND_LABEL } from './fields';
+import { defaults, KIND_LABEL, kindInText } from './fields';
 import type { AnalysisKind, AnalysisResult, Params } from './types';
 
 export const analysisKind = signal<AnalysisKind>('tran');
@@ -32,7 +32,7 @@ export async function runCurrentAnalysis() {
     const r = await runAnalysis(kind, analysisParams.value[kind], analysisParams.value.tran, extraProbes.value);
     analysisResult.value = r;
     analysisError.value = null;
-    logActivity('user', `Ran ${KIND_LABEL[kind].toLowerCase()} in ${r.elapsedMs.toFixed(0)} ms`);
+    logActivity('user', `Ran ${kindInText(kind)} in ${r.elapsedMs.toFixed(0)} ms`);
   } catch (e) {
     analysisError.value = (e as Error).message;
     showToast(`${KIND_LABEL[kind]} failed: ${(e as Error).message}`);

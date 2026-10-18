@@ -6,6 +6,11 @@ export interface Field { key: string; label: string; unit?: string; def: string;
 export const KIND_LABEL: Record<AnalysisKind, string> = {
   tran: 'Transient', ac: 'AC sweep', dc: 'DC sweep', op: 'Operating point', step: 'Parameter step', fft: 'FFT',
 };
+/** Label inside a sentence ("Run AC sweep", "Ran transient"): acronyms keep their case. */
+export function kindInText(k: AnalysisKind): string {
+  const l = KIND_LABEL[k], first = l.split(' ')[0];
+  return first === first.toUpperCase() ? l : l[0].toLowerCase() + l.slice(1);
+}
 
 export const KIND_HELP: Record<AnalysisKind, string> = {
   tran: 'Runs the circuit through time, like a scope capture: voltages and currents from t = 0 to the stop time.',
