@@ -795,3 +795,81 @@ impl Drive {
         (i, -w * i, -(1.0 - w) * i)
     }
 }
+
+// ------------------------------------------------------------ leak wrapper
+
+/// Wraps a device and adds 1 nS from the given pins to a reference pin, so
+/// pins the model does not drive (unused inputs, timing pins) are defined.
+pub struct WithLeaks {
+    inner: Box<dyn crate::device::Device>,
+    nets: Vec<usize>,
+    leaks: Vec<(G2, usize, usize)>,
+}
+
+impl WithLeaks {
+    pub fn wrap(inner: Box<dyn crate::device::Device>, p: &Part, pins: &[usize], to: usize) -> Box<dyn crate::device::Device> {
+        Box::new(WithLeaks { inner, nets: p.nets.clone(), leaks: pins.iter().map(|&k| (G2::default(), k, to)).collect() })
+    }
+}
+
+impl crate::device::Device for WithLeaks {
+    fn setup(&mut self, s: &mut Setup) {
+        self.inner.setup(s);
+        for (g, a, b) in self.leaks.iter_mut() {
+            *g = G2::new(s, self.nets[*a], self.nets[*b]);
+        }
+    }
+    fn load(&mut self, cx: &mut LoadCtx) {
+        self.inner.load(cx);
+        for (g, _, _) in &self.leaks {
+            g.conductance(cx, 1e-9);
+        }
+    }
+    fn converged(&self, x: &[f64]) -> bool {
+        self.inner.converged(x)
+    }
+    fn event(&self, a: &crate::engine::AcceptCtx) -> bool {
+        self.inner.event(a)
+    }
+    fn accept(&mut self, a: &crate::engine::AcceptCtx) -> bool {
+        self.inner.accept(a)
+    }
+    fn has_breakpoints(&self) -> bool {
+        self.inner.has_breakpoints()
+    }
+    fn next_breakpoint(&self, t: f64) -> f64 {
+        self.inner.next_breakpoint(t)
+    }
+    fn max_step(&self) -> f64 {
+        self.inner.max_step()
+    }
+    fn pin_currents(&self, x: &[f64], st: &crate::engine::States, out: &mut [f64]) {
+        self.inner.pin_currents(x, st, out);
+        for (g, a, b) in &self.leaks {
+            let i = g.v(x) * 1e-9;
+            out[*a] += i;
+            out[*b] -= i;
+        }
+    }
+    fn ui_state(&self, x: &[f64]) -> f64 {
+        self.inner.ui_state(x)
+    }
+    fn update(&mut self, p: &Part) -> Result<bool, Diag> {
+        self.inner.update(p)
+    }
+    fn digital(&self, out: &mut Vec<crate::device::DigitalValue>) {
+        self.inner.digital(out)
+    }
+    fn readouts(&self, x: &[f64], out: &mut Vec<(&'static str, f64)>) {
+        self.inner.readouts(x, out)
+    }
+    fn take_diags(&mut self) -> Vec<Diag> {
+        self.inner.take_diags()
+    }
+    fn save(&self) -> Vec<f64> {
+        self.inner.save()
+    }
+    fn restore(&mut self, s: &[f64]) {
+        self.inner.restore(s)
+    }
+}

@@ -1,0 +1,47 @@
+{
+  "bsc": 1,
+  "name": "Dead-time generator driving a half-bridge",
+  "category": "Mixed-signal",
+  "description": "The dead-time block splits one 100 kHz PWM into complementary HIN / LIN with 200 ns gaps; E1 (floating, referenced to SW) and E2 stand in for the high- and low-side gate drivers. In each gap both MOSFETs are off and the inductor current flows through M2’s body diode, so SW dips to about −0.8 V before M2 turns on: zoom into an edge. The bridge works as a 24 V → about 11.5 V synchronous buck into 6 Ω.",
+  "sim": {"dt":1e-8,"speed":0.000002,"vRange":24,"simulate":{"stop":0.003,"maxStep":2e-8}},
+  "parts": [
+    {"id":"VPWM","type":"vpulse","pins":[[2,22],[2,26]],"p":{"v1":0,"v2":5,"rise":1e-8,"fall":1e-8,"width":0.000005,"period":0.00001}},
+    {"id":"U1","type":"deadtime","pins":[[4,22],[10,21],[10,23],[7,27]],"p":{"td":2e-7,"vhi":5}},
+    {"id":"M1","type":"nmos","variant":"power","pins":[[20,5],[17,7],[20,9]],"p":{"vto":1.5,"kp":11.4,"lambda":0.01,"bodyDiode":1,"cgs":1.5e-9,"cgd":1.5e-10}},
+    {"id":"M2","type":"nmos","variant":"power","pins":[[20,13],[17,15],[20,17]],"p":{"vto":1.5,"kp":11.4,"lambda":0.01,"bodyDiode":1,"cgs":1.5e-9,"cgd":1.5e-10}},
+    {"id":"E1","type":"vcvs","pins":[[15,7],[15,11],[13,8],[13,10]],"p":{"gain":2.4}},
+    {"id":"RG1","type":"res","pins":[[15,7],[17,7]],"p":{"r":4.7}},
+    {"id":"GND1","type":"gnd","pins":[[13,10]]},
+    {"id":"E2","type":"vcvs","pins":[[15,15],[15,19],[13,16],[13,18]],"p":{"gain":2.4}},
+    {"id":"RG2","type":"res","pins":[[15,15],[17,15]],"p":{"r":4.7}},
+    {"id":"GND2","type":"gnd","pins":[[15,20]]},
+    {"id":"L1","type":"ind","pins":[[22,11],[26,11]],"p":{"l":0.000047,"dcr":0.02}},
+    {"id":"C1","type":"cap","pins":[[27,18],[27,22]],"p":{"c":0.000047,"esr":0.01}},
+    {"id":"RL","type":"res","pins":[[31,18],[31,22]],"p":{"r":6}},
+    {"id":"VIN","type":"vdc","pins":[[34,13],[34,17]],"p":{"v":24}},
+    {"id":"GND3","type":"gnd","pins":[[24,28]]}
+  ],
+  "wires": [
+    [2,22,4,22], [2,26,2,28], [10,21,12,21], [10,23,12,23], [7,27,7,28], [20,2,20,5],
+    [20,9,20,11], [20,11,20,13], [20,17,20,28], [15,11,20,11], [12,8,13,8], [12,16,13,16],
+    [15,19,15,20], [13,18,13,20], [13,20,15,20], [20,11,22,11], [26,11,27,11], [27,11,27,18],
+    [27,22,27,28], [27,11,31,11], [31,11,31,18], [31,22,31,28], [34,2,34,13], [34,17,34,28],
+    [20,2,34,2], [2,28,7,28], [7,28,20,28], [20,28,24,28], [24,28,27,28], [27,28,31,28],
+    [31,28,34,28]
+  ],
+  "labels": [
+    {"name":"HIN","at":[12,21]},
+    {"name":"LIN","at":[12,23]},
+    {"name":"HIN","at":[12,8]},
+    {"name":"LIN","at":[12,16]},
+    {"name":"SW","at":[20,11]},
+    {"name":"VOUT","at":[31,11]}
+  ],
+  "probes": [
+    {"label":"SW","kind":"v","at":[20,11]},
+    {"label":"HIN","kind":"v","at":[12,21]},
+    {"label":"LIN","kind":"v","at":[12,23]},
+    {"label":"V out","kind":"v","at":[31,11]},
+    {"label":"I L1","kind":"i","part":"L1"}
+  ]
+}

@@ -8,6 +8,7 @@ pub mod examples;
 pub mod hub;
 pub mod mcp;
 pub mod ngspice;
+pub mod models_cmd;
 pub mod parts_cmd;
 pub mod relay;
 pub mod render;

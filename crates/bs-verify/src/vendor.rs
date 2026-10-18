@@ -84,11 +84,15 @@ pub fn extract(text: &str, name: &str, file: &str) -> Result<Vec<String>, String
     }
     // index top-level definitions
     let mut defs: Vec<(String, Vec<String>)> = vec![];
+    // .subckt blocks without a matching .ends (vendor files have them): (name, line); an error only if
+    // that block is the one wanted, other definitions after it are still found
+    let mut broken: Vec<(String, usize)> = vec![];
     let mut k = 0;
     while k < lines.len() {
         let w = first_word_lower(&lines[k].1);
         if w == ".subckt" {
             let nm = card_name(&lines[k].1);
+            let start = k;
             let mut block = vec![lines[k].1.clone()];
             let mut depth = 1;
             k += 1;
@@ -103,7 +107,9 @@ pub fn extract(text: &str, name: &str, file: &str) -> Result<Vec<String>, String
                 k += 1;
             }
             if depth > 0 {
-                return Err(format!("{file}: .subckt {nm} (line {}) has no .ends.", lines.get(k.saturating_sub(1)).map(|l| l.0).unwrap_or(0)));
+                broken.push((nm, lines[start].0));
+                k = start + 1;
+                continue;
             }
             defs.push((nm, block));
             continue;
@@ -123,6 +129,9 @@ pub fn extract(text: &str, name: &str, file: &str) -> Result<Vec<String>, String
         }
         done.push(n.clone());
         let Some((_, block)) = defs.iter().find(|(d, _)| *d == n) else {
+            if let Some((_, line)) = broken.iter().find(|(b, _)| *b == n) {
+                return Err(format!("{file}: .subckt {n} (line {line}) has no matching .ends."));
+            }
             if n == lname {
                 return Err(format!("{file} has no .model or .subckt named {name}."));
             }
@@ -168,7 +177,35 @@ const LT_INFO: &[&str] = &["mfg", "type", "iave", "vpk", "vceo", "icrating", "vd
 /// parameters, expand `ako:` into the base model's parameters.
 pub fn convert(lines: &[String]) -> Vec<String> {
     let mut out: Vec<String> = vec![];
+    let mut aux = 0;
     for l in lines {
+        // LTspice instance parasitics on C / L: `C1 a b 1n Rser=5k Rpar=1e6 Cpar=..` -> explicit parts
+        let c0 = l.chars().next().unwrap_or(' ').to_ascii_lowercase();
+        if (c0 == 'c' || c0 == 'l') && l.to_ascii_lowercase().contains("rser=") || (c0 == 'c' || c0 == 'l') && l.to_ascii_lowercase().contains("rpar=") || (c0 == 'c' || c0 == 'l') && l.to_ascii_lowercase().contains("cpar=") {
+            let toks: Vec<&str> = l.split_whitespace().collect();
+            if toks.len() >= 4 {
+                let (name, a, b, val) = (toks[0], toks[1], toks[2], toks[3]);
+                let get = |k: &str| toks.iter().find_map(|t| t.split_once('=').filter(|(kk, _)| kk.eq_ignore_ascii_case(k)).map(|(_, v)| v.to_string()));
+                let rest: Vec<&str> = toks[4..].iter().filter(|t| !["rser", "rpar", "cpar"].iter().any(|k| t.to_ascii_lowercase().starts_with(&format!("{k}=")))).copied().collect();
+                aux += 1;
+                let mid = match get("rser") {
+                    Some(rs) => {
+                        let m = format!("{name}_rser{aux}");
+                        out.push(format!("R{name}_SER {a} {m} {rs}"));
+                        m
+                    }
+                    None => a.to_string(),
+                };
+                out.push(format!("{name} {mid} {b} {val} {}", rest.join(" ")).trim_end().to_string());
+                if let Some(rp) = get("rpar") {
+                    out.push(format!("R{name}_PAR {a} {b} {rp}"));
+                }
+                if let Some(cp) = get("cpar") {
+                    out.push(format!("C{name}_PAR {a} {b} {cp}"));
+                }
+                continue;
+            }
+        }
         if first_word_lower(l) != ".model" {
             out.push(l.clone());
             continue;
@@ -189,6 +226,29 @@ pub fn convert(lines: &[String]) -> Vec<String> {
             .collect();
         out.push(toks.join(" ").replace("( ", "(").replace(" )", ")"));
     }
+    // RKM numbers inside expressions and parameters (2u6 -> 2.6u, 5k7 -> 5.7k), LTspice `temp` ->
+    // ngspice `temper`, and `.param a=f(b) b=..` reordered so names are defined before use
+    for l in out.iter_mut() {
+        *l = rkm(l);
+        if first_word_lower(l) == ".param" {
+            let body = l.splitn(2, char::is_whitespace).nth(1).unwrap_or("").to_string();
+            let body = replace_word(&body, "temp", "temper");
+            let mut asg: Vec<(String, String)> = body.split_whitespace().filter_map(|t| t.split_once('=').map(|(a, b)| (a.to_string(), b.to_string()))).collect();
+            let mut ordered: Vec<(String, String)> = vec![];
+            for _ in 0..asg.len() + 1 {
+                let names: Vec<String> = asg.iter().map(|(n, _)| n.to_ascii_lowercase()).collect();
+                if let Some(k) = asg.iter().position(|(_, e)| !names.iter().any(|n| contains_word(&e.to_ascii_lowercase(), n))) {
+                    ordered.push(asg.remove(k));
+                } else {
+                    break;
+                }
+            }
+            ordered.extend(asg);
+            *l = ordered.iter().map(|(a, b)| format!(".param {a}={b}")).collect::<Vec<_>>().join("\n");
+        }
+    }
+    let out: Vec<String> = out.iter().flat_map(|l| l.split('\n').map(|x| x.to_string()).collect::<Vec<_>>()).collect();
+    let mut out = out;
     // AKO expansion
     let snapshot = out.clone();
     for l in out.iter_mut() {
@@ -205,6 +265,206 @@ pub fn convert(lines: &[String]) -> Vec<String> {
         }
     }
     out
+}
+
+fn is_ident(c: char) -> bool {
+    c.is_ascii_alphanumeric() || c == '_'
+}
+
+fn contains_word(hay: &str, w: &str) -> bool {
+    let mut start = 0;
+    while let Some(k) = hay[start..].find(w) {
+        let a = start + k;
+        let b = a + w.len();
+        let before = hay[..a].chars().last().map(is_ident).unwrap_or(false);
+        let after = hay[b..].chars().next().map(is_ident).unwrap_or(false);
+        if !before && !after {
+            return true;
+        }
+        start = b;
+    }
+    false
+}
+
+fn replace_word(hay: &str, w: &str, by: &str) -> String {
+    let mut out = String::new();
+    let mut rest = hay;
+    while let Some(k) = rest.to_ascii_lowercase().find(w) {
+        let before = rest[..k].chars().last().map(is_ident).unwrap_or(false) || (k == 0 && out.chars().last().map(is_ident).unwrap_or(false));
+        let after = rest[k + w.len()..].chars().next().map(is_ident).unwrap_or(false);
+        out.push_str(&rest[..k]);
+        out.push_str(if before || after { &rest[k..k + w.len()] } else { by });
+        rest = &rest[k + w.len()..];
+    }
+    out.push_str(rest);
+    out
+}
+
+/// RKM notation inside numbers: digits, a scale letter, digits (`2u6`, `4k7`, `0p3`) -> `2.6u`.
+fn rkm(l: &str) -> String {
+    let c: Vec<char> = l.chars().collect();
+    let mut out = String::with_capacity(l.len());
+    let mut i = 0;
+    while i < c.len() {
+        let start_ok = i == 0 || !is_ident(c[i - 1]) || c[i - 1] == '=';
+        if start_ok && c[i].is_ascii_digit() {
+            let mut j = i;
+            while j < c.len() && c[j].is_ascii_digit() {
+                j += 1;
+            }
+            if j + 1 < c.len() && "fpnumkKgGtTrR".contains(c[j]) && c[j + 1].is_ascii_digit() {
+                let mut k = j + 1;
+                while k < c.len() && c[k].is_ascii_digit() {
+                    k += 1;
+                }
+                if k >= c.len() || !is_ident(c[k]) {
+                    let int: String = c[i..j].iter().collect();
+                    let frac: String = c[j + 1..k].iter().collect();
+                    let scale = match c[j] {
+                        'r' | 'R' => String::new(),
+                        s => s.to_string(),
+                    };
+                    out.push_str(&format!("{int}.{frac}{scale}"));
+                    i = k;
+                    continue;
+                }
+            }
+            out.extend(&c[i..j]);
+            i = j;
+            continue;
+        }
+        out.push(c[i]);
+        i += 1;
+    }
+    out
+}
+
+/// Constructs our converter cannot map to ngspice yet; Err names the line and construct.
+/// (ngspice silently ignores unknown model parameters, which would give a wrong model, not an error.)
+pub fn check_supported(lines: &[String], file: &str) -> Result<(), String> {
+    const IDEAL_D: &[&str] = &["ron", "roff", "vfwd", "vrev", "ilimit", "revilimit", "epsilon", "revepsilon"];
+    for l in lines {
+        let low = l.to_ascii_lowercase();
+        let first = first_word_lower(l);
+        if first == ".model" {
+            let kind = low.split_whitespace().nth(2).unwrap_or("").to_string();
+            if kind == "d" || kind.starts_with("d(") {
+                if let Some(p) = IDEAL_D.iter().find(|p| low.contains(&format!("{p}="))) {
+                    return Err(format!("{file}: `{}` is an LTspice ideal-diode model ({p}=...), which ngspice does not implement.", l.trim()));
+                }
+            }
+        } else if first.starts_with('a') && ["schmitt", "srflop", "dflop", "and", "or", "xor", "buf", "inv"].iter().any(|k| low.split_whitespace().any(|t| t == *k)) {
+            return Err(format!("{file}: `{}` is an LTspice A-device (digital), which needs an XSPICE mapping.", l.trim()));
+        }
+    }
+    Ok(())
+}
+
+/// Find a `subckt` part's model file: as given (absolute), relative to the circuit's folder, or inside
+/// the KiCad-Spice-Library `Models` tree (by relative path, then by file name).
+pub fn find_model_file(lib: &str, base: Option<&Path>, library: Option<&Path>) -> Option<PathBuf> {
+    find_model_file_for(lib, "", base, library)
+}
+
+/// Like `find_model_file`; when the library holds several files of that name, the first one that
+/// defines `model` wins.
+pub fn find_model_file_for(lib: &str, model: &str, base: Option<&Path>, library: Option<&Path>) -> Option<PathBuf> {
+    let p = Path::new(lib);
+    if p.is_absolute() && p.is_file() {
+        return Some(p.to_path_buf());
+    }
+    if let Some(b) = base {
+        let c = b.join(lib);
+        if c.is_file() {
+            return Some(c);
+        }
+    }
+    if let Some(l) = library {
+        let models = l.join("Models");
+        let c = models.join(lib);
+        if c.is_file() {
+            return Some(c);
+        }
+        let want = p.file_name()?.to_string_lossy().to_ascii_lowercase();
+        fn walk(d: &Path, want: &str, depth: usize, out: &mut Vec<PathBuf>) {
+            if depth > 6 {
+                return;
+            }
+            let Ok(rd) = std::fs::read_dir(d) else { return };
+            let mut v: Vec<PathBuf> = rd.flatten().map(|e| e.path()).collect();
+            v.sort();
+            for e in &v {
+                if e.is_file() && e.file_name().map(|n| n.to_string_lossy().to_ascii_lowercase() == want).unwrap_or(false) {
+                    out.push(e.clone());
+                }
+            }
+            for e in &v {
+                if e.is_dir() {
+                    walk(e, want, depth + 1, out);
+                }
+            }
+        }
+        let mut found = vec![];
+        walk(&models, &want, 0, &mut found);
+        if !model.is_empty() {
+            let m = model.to_ascii_lowercase();
+            if let Some(f) = found.iter().find(|f| read_model_file(f).map(|t| logical_lines(&t).iter().any(|(_, l)| matches!(first_word_lower(l).as_str(), ".subckt" | ".model") && card_name(l) == m)).unwrap_or(false)) {
+                return Some(f.clone());
+            }
+        }
+        return found.into_iter().next();
+    }
+    None
+}
+
+/// ngspice netlist of a circuit whose `subckt` parts carry vendor models (docs/DEVICES.md `subckt`:
+/// `model`, `lib`, `pinmap` = our pin index for each subckt node in order). Everything else is
+/// `bs_engine::export::to_spice`; each vendor part becomes `X<id> <nets in pinmap order> <model>` and
+/// the extracted, converted model text is inlined once per model. Errors name the part, file and
+/// construct.
+pub fn export_with_vendor(c: &bs_engine::Circuit, base: Option<&Path>, library: Option<&Path>, ac_source: Option<&str>) -> Result<String, String> {
+    let base_net = bs_engine::export::to_spice_ac(c, ac_source);
+    let mut inst = vec![];
+    let mut models: Vec<(String, String)> = vec![];
+    let mut replaced: Vec<String> = vec![];
+    for p in c.parts.iter().filter(|p| p.kind == "subckt") {
+        let Some(model) = p.str("model").filter(|m| !m.is_empty()) else { continue };
+        let lib = p.str("lib").unwrap_or("");
+        let file = find_model_file_for(lib, model, base, library).ok_or_else(|| format!("{}: model file `{lib}` for {model} not found (looked next to the circuit and in KiCad-Spice-Library).", p.id))?;
+        let fname = file.to_string_lossy().replace('\\', "/");
+        if !models.iter().any(|(m, _)| m.eq_ignore_ascii_case(model)) {
+            let text = read_model_file(&file)?;
+            let lines = extract(&text, model, &fname)?;
+            check_supported(&lines, &fname)?;
+            models.push((model.to_string(), convert(&lines).join("\n")));
+        }
+        let n = p.nets.len();
+        let order: Vec<usize> = match p.p.get("pinmap").and_then(|v| v.as_array()) {
+            Some(a) => a.iter().map(|v| v.as_u64().map(|x| x as usize).filter(|&x| x < n).ok_or_else(|| format!("{}: pinmap entry {v} is not a pin index 0..{}", p.id, n - 1))).collect::<Result<_, _>>()?,
+            None => (0..n).collect(),
+        };
+        let nets: Vec<String> = order.iter().map(|&k| bs_engine::export::spice_net_name(c, p.nets[k])).collect();
+        let id: String = p.id.to_ascii_uppercase().chars().map(|ch| if ch.is_ascii_alphanumeric() || ch == '_' { ch } else { '_' }).collect();
+        inst.push(format!("X{id} {} {model}", nets.join(" ")));
+        replaced.push(p.id.clone());
+    }
+    let mut out = String::new();
+    for l in base_net.lines() {
+        let t = l.trim_start();
+        if replaced.iter().any(|id| t.starts_with(&format!("* {id} "))) {
+            continue;
+        }
+        out.push_str(l);
+        out.push('\n');
+    }
+    for i in &inst {
+        out.push_str(i);
+        out.push('\n');
+    }
+    for (m, text) in &models {
+        out.push_str(&format!("* vendor model {m} (extracted and converted by BetterSPICE)\n{text}\n"));
+    }
+    Ok(out)
 }
 
 /// One vendor-model fixture.
@@ -556,9 +816,39 @@ pub fn run_fixture(lib: &Path, f: &Fixture) -> VendorResult {
         Ok(l) => l,
         Err(e) => return fail(r, e),
     };
+    if let Err(e) = check_supported(&lines, f.file) {
+        return fail(r, e);
+    }
     let conv = convert(&lines);
     r.model_text = conv.join("\n");
-    let c = match bs_engine::load(&bsc(f.parts)) {
+    // subckt models go through the documented `.bsc` form: a `subckt` part with model / lib / pinmap
+    let mut doc: serde_json::Value = match serde_json::from_str(&bsc(f.parts)) {
+        Ok(v) => v,
+        Err(e) => return fail(r, format!("fixture {}: {e}", f.name)),
+    };
+    if f.kind == "subckt" {
+        let mut pinmap = vec![];
+        for want in f.node_order {
+            match f.device_pins.iter().position(|d| d == want) {
+                Some(k) => pinmap.push(k),
+                None => return fail(r, format!("{}: model node function {want} is not a pin of {} ({:?})", f.name, f.device, f.device_pins)),
+            }
+        }
+        if let Some(parts) = doc.get_mut("parts").and_then(|v| v.as_array_mut()) {
+            for part in parts.iter_mut() {
+                if part.get("id").and_then(|v| v.as_str()) == Some(f.vendor_part) {
+                    part["type"] = serde_json::json!("subckt");
+                    part["p"] = serde_json::json!({
+                        "model": f.model,
+                        "lib": f.file,
+                        "pinout": f.device_pins.iter().map(|n| format!("{n}:l")).collect::<Vec<_>>().join(" "),
+                        "pinmap": pinmap,
+                    });
+                }
+            }
+        }
+    }
+    let c = match bs_engine::load(&doc.to_string()) {
         Ok(c) => c,
         Err(d) => return fail(r, format!("fixture {} does not load: {}", f.name, d.iter().map(|x| x.message.clone()).collect::<Vec<_>>().join(" | "))),
     };
@@ -577,7 +867,17 @@ pub fn run_fixture(lib: &Path, f: &Fixture) -> VendorResult {
     // vendor models run with ngspice's default tolerances, as Simulate runs them (some macromodels,
     // e.g. LM358/NS, stop with "timestep too small" at reltol 1e-6 in a direct run as well)
     let opts = "* default ngspice options";
-    let ours_deck = format!("{base}{}\n* vendor model {} from {} (extracted, converted)\n{}\n{opts}\n{}\n.end\n", r.ours_line, f.model, f.file, r.model_text, f.analysis);
+    let ours_deck = if f.kind == "subckt" {
+        match export_with_vendor(&c, None, Some(lib), None) {
+            Ok(net) => {
+                r.ours_line = net.lines().find(|l| l.starts_with('X')).unwrap_or("").to_string();
+                format!("{net}{opts}\n{}\n.end\n", f.analysis)
+            }
+            Err(e) => return fail(r, format!("our vendor export failed: {e}")),
+        }
+    } else {
+        format!("{base}{}\n* vendor model {} from {} (extracted, converted)\n{}\n{opts}\n{}\n.end\n", r.ours_line, f.model, f.file, r.model_text, f.analysis)
+    };
     let direct_deck = format!("{base}{}\n.include \"{}\"\n{opts}\n{}\n.end\n", f.direct_line, path.to_string_lossy().replace('\\', "/"), f.analysis);
     if let Ok(dir) = std::env::var("BSPICE_VENDOR_DUMP") {
         let stem: String = f.model.chars().map(|c| if c.is_ascii_alphanumeric() { c } else { '_' }).collect();
@@ -715,5 +1015,10 @@ mod tests {
         assert!(!qj.to_ascii_lowercase().contains("mfg") && !qj.to_ascii_lowercase().contains("vceo"), "{qj}");
         assert!(qj.contains(".model Q2 NPN"), "{qj}");
         assert!(extract(&text, "nothere", "t.lib").unwrap_err().contains("no .model or .subckt named nothere"));
+        assert_eq!(rkm(".model Dk d Ron=5k7 Vfwd=0.8"), ".model Dk d Ron=5.7k Vfwd=0.8");
+        assert_eq!(rkm("Vr=2.5+dt*(95u-dt*2u6)"), "Vr=2.5+dt*(95u-dt*2.6u)");
+        assert_eq!(rkm("R1 a b 4R7"), "R1 a b 4.7");
+        let p = convert(&[".param Vr=2.5+dt*(95u-dt*2u6) dt=temp-10".to_string()]);
+        assert_eq!(p, vec![".param dt=temper-10".to_string(), ".param Vr=2.5+dt*(95u-dt*2.6u)".to_string()]);
     }
 }

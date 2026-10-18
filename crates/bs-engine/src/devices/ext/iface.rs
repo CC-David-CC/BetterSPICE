@@ -32,10 +32,10 @@ const P_ISOI2C: &[&str] = &["VCC1", "SDA1", "SCL1", "GND1", "GND2", "SCL2", "SDA
 
 pub fn pin_names(kind: &str, variant: Option<&str>) -> Option<&'static [&'static str]> {
     Some(match (kind, variant) {
+        ("lvlshift", Some("1t45")) => P_1T45,
         ("lvlshift", Some("2t45")) => P_2T45,
-        ("lvlshift", Some("txs2")) => P_TXS2,
         ("lvlshift", Some("txs8")) => P_TXS8,
-        ("lvlshift", _) => P_1T45,
+        ("lvlshift", _) => P_TXS2,
         ("rs485", _) => P_485,
         ("can", Some("3v3")) => P_CAN3,
         ("can", _) => P_CAN5,
@@ -186,7 +186,7 @@ pub struct LvlShift {
 
 impl LvlShift {
     pub fn build(p: &Part) -> Result<Box<dyn Device>, Diag> {
-        let v = p.variant.as_deref().unwrap_or("1t45");
+        let v = p.variant.as_deref().unwrap_or("txs2");
         if !LS_VARIANTS.contains(&v) {
             return Err(variant_err(p, LS_VARIANTS));
         }
@@ -384,6 +384,9 @@ impl Device for LvlShift {
             }
         }
     }
+    fn readouts(&self, _x: &[f64], out: &mut Vec<(&'static str, f64)>) {
+        out.push(("dir_or_oe", (self.bits & 1) as f64));
+    }
     fn digital(&self, out: &mut Vec<DigitalValue>) {
         out.push(DigitalValue::bus("io", (2 * self.ch.len() + 1) as u8, self.bits));
     }
@@ -523,6 +526,10 @@ impl Device for Rs485 {
         out[7] += is;
         out[4] -= is;
     }
+    fn readouts(&self, x: &[f64], out: &mut Vec<(&'static str, f64)>) {
+        out.push(("vab", x[self.n[5]] - x[self.n[6]]));
+        out.push(("ro", ((self.bits >> 3) & 1) as f64));
+    }
     fn digital(&self, out: &mut Vec<DigitalValue>) {
         out.push(DigitalValue::bit("RO", self.bits & 8 == 8));
     }
@@ -657,6 +664,10 @@ impl Device for Can {
         let is = supply_i(&self.sup, x, 5e-3);
         out[2] += is;
         out[1] -= is;
+    }
+    fn readouts(&self, x: &[f64], out: &mut Vec<(&'static str, f64)>) {
+        out.push(("vdiff", x[self.n[6]] - x[self.n[5]]));
+        out.push(("dominant", ((self.bits >> 2) & 1) as f64));
     }
     fn digital(&self, out: &mut Vec<DigitalValue>) {
         out.push(DigitalValue::bit("dominant", self.bits & 4 == 4));
@@ -842,6 +853,10 @@ impl Device for Rs232 {
         out[VCC232] += is;
         out[G232] -= is;
     }
+    fn readouts(&self, x: &[f64], out: &mut Vec<(&'static str, f64)>) {
+        out.push(("v+", x[self.n[VP]] - x[self.n[G232]]));
+        out.push(("v-", x[self.n[VM]] - x[self.n[G232]]));
+    }
     fn digital(&self, out: &mut Vec<DigitalValue>) {
         out.push(DigitalValue::bus("in", 4, self.bits as u64));
     }
@@ -1017,6 +1032,9 @@ impl Device for Isolator {
         out[self.gnd1] -= i1;
         out[self.vcc2] += i2;
         out[self.gnd2] -= i2;
+    }
+    fn readouts(&self, _x: &[f64], out: &mut Vec<(&'static str, f64)>) {
+        out.push(("in", (self.bits & 0xff) as f64));
     }
     fn digital(&self, out: &mut Vec<DigitalValue>) {
         out.push(DigitalValue::bus("in", self.chans.len() as u8, self.bits & 0xff));

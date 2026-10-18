@@ -87,7 +87,11 @@ fn parse_one(s: &str, kind: Kind) -> Option<f64> {
         i += 1;
     }
     let num_s: String = chars[st..i].iter().collect();
+    let neg = st > 0 && chars[st - 1] == '-' && (st == 1 || !chars[st - 2].is_ascii_alphanumeric());
     let mut v: f64 = num_s.trim_end_matches('.').parse().ok()?;
+    if neg {
+        v = -v;
+    }
     // exponent e.g. 1e-6
     if i + 1 < chars.len() && (chars[i] == 'e' || chars[i] == 'E') && (chars[i + 1].is_ascii_digit() || chars[i + 1] == '-' || chars[i + 1] == '+') {
         let st2 = i + 1;

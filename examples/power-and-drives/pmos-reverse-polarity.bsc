@@ -18,7 +18,8 @@
     [8,18,16,18]
   ],
   "labels": [
-    {"name":"VLOAD","at":[16,6]}
+    {"name":"VLOAD","at":[16,6]},
+    {"name":"SUPPLY","at":[2,6]}
   ],
   "probes": [
     {"label":"V supply","kind":"v","at":[2,6]},

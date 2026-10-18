@@ -261,6 +261,7 @@ impl<'a> Reader<'a> {
         }
         let fd = self.get_file(file)?;
         let sheet_idx = self.ir.sheets.len();
+        page_frame(&mut self.ir, sheet_idx, &fd.root, &name);
         self.ir.sheets.push(SheetInst { path: path.clone(), file: file.to_string(), name: name.clone(), parent, bbox: None });
         let root = &fd.root;
         let mut children: Vec<(String, String, String, String)> = Vec::new(); // (file, name, uuid, box idx)
@@ -293,8 +294,52 @@ impl<'a> Reader<'a> {
                     let nm = unescape(item.arg_text(0).unwrap_or(""));
                     self.ir.labels.push(Label { sheet: sheet_idx, name: nm, kind, at: (iu(x), iu(y)) });
                 }
+                Some(g @ ("polyline" | "rectangle" | "circle" | "arc" | "text_box" | "bus" | "bus_entry")) => {
+                    let xy = |s: &Sexp| -> (f64, f64) { (s.arg_num(0).unwrap_or(0.0) * IU_PER_MM, s.arg_num(1).unwrap_or(0.0) * IU_PER_MM) };
+                    let gr = match g {
+                        "polyline" | "bus" => {
+                            let pts: Vec<(f64, f64)> = item.get("pts").map(|p| p.all("xy").map(xy).collect()).unwrap_or_default();
+                            Some(Graphic { kind: "polyline".into(), pts, text: if g == "bus" { "bus".into() } else { String::new() }, size: 0.0 })
+                        }
+                        "rectangle" | "text_box" => {
+                            let (a, b) = if g == "rectangle" {
+                                (item.get("start").map(xy).unwrap_or_default(), item.get("end").map(xy).unwrap_or_default())
+                            } else {
+                                let (x, y, _) = at_of(item);
+                                let sz = item.get("size").map(xy).unwrap_or_default();
+                                ((x * IU_PER_MM, y * IU_PER_MM), (x * IU_PER_MM + sz.0, y * IU_PER_MM + sz.1))
+                            };
+                            Some(Graphic { kind: "rect".into(), pts: vec![a, b], text: if g == "text_box" { unescape(item.arg_text(0).unwrap_or("")) } else { String::new() }, size: 0.0 })
+                        }
+                        "circle" => Some(Graphic { kind: "circle".into(), pts: vec![item.get("center").map(xy).unwrap_or_default()], text: String::new(), size: item.get("radius").and_then(|r| r.arg_num(0)).unwrap_or(0.0) * IU_PER_MM }),
+                        "arc" => Some(Graphic { kind: "arc".into(), pts: vec![item.get("start").map(xy).unwrap_or_default(), item.get("mid").map(xy).unwrap_or_default(), item.get("end").map(xy).unwrap_or_default()], text: String::new(), size: 0.0 }),
+                        "bus_entry" => {
+                            let (x, y, _) = at_of(item);
+                            let sz = item.get("size").map(xy).unwrap_or_default();
+                            Some(Graphic { kind: "line".into(), pts: vec![(x * IU_PER_MM, y * IU_PER_MM), (x * IU_PER_MM + sz.0, y * IU_PER_MM + sz.1)], text: "bus".into(), size: 0.0 })
+                        }
+                        _ => None,
+                    };
+                    if let Some(gr) = gr {
+                        self.ir.graphics.push((sheet_idx, gr));
+                    }
+                    if g == "bus" {
+                        // buses also carry connectivity (bus labels, bus sheet pins)
+                        if let Some(pts) = item.get("pts") {
+                            let xy: Vec<(f64, f64)> = pts.all("xy").map(|p| (p.arg_num(0).unwrap_or(0.0), p.arg_num(1).unwrap_or(0.0))).collect();
+                            for w in xy.windows(2) {
+                                self.ir.buses.push((sheet_idx, (iu(w[0].0), iu(w[0].1)), (iu(w[1].0), iu(w[1].1))));
+                            }
+                        }
+                    }
+                }
                 Some("text") => {
                     let t = item.arg_text(0).unwrap_or("");
+                    {
+                        let (x, y, _) = at_of(item);
+                        let h = item.get("effects").and_then(|e| e.get("font")).and_then(|f| f.get("size")).and_then(|s| s.arg_num(0)).unwrap_or(1.27);
+                        self.ir.graphics.push((sheet_idx, Graphic { kind: "text".into(), pts: vec![(x * IU_PER_MM, y * IU_PER_MM)], text: unescape(t), size: h * IU_PER_MM }));
+                    }
                     for line in t.lines() {
                         let l = line.trim();
                         if l.starts_with('.') {
@@ -325,23 +370,10 @@ impl<'a> Reader<'a> {
                         .collect();
                     children[idx_child_placeholder].3 = serde_json::to_string(&(x, y, size.0, size.1, pins)).unwrap_or_default();
                 }
-                Some("bus") => {
-                    if let Some(pts) = item.get("pts") {
-                        let xy: Vec<(f64, f64)> = pts.all("xy").map(|p| (p.arg_num(0).unwrap_or(0.0), p.arg_num(1).unwrap_or(0.0))).collect();
-                        for w in xy.windows(2) {
-                            self.ir.buses.push((sheet_idx, (iu(w[0].0), iu(w[0].1)), (iu(w[1].0), iu(w[1].1))));
-                        }
-                    }
-                }
                 Some("bus_alias") => {
                     if let Some(nm) = item.arg_text(0) {
                         let ms: Vec<String> = item.get("members").map(|m| m.args().iter().filter_map(|a| a.text().map(unescape)).collect()).unwrap_or_default();
                         self.ir.bus_aliases.insert(nm.to_string(), ms);
-                    }
-                }
-                Some("bus_entry") => {
-                    if !self.ir.meta.contains_key("has_bus") {
-                        self.ir.meta.insert("has_bus".into(), format!("{file} sheet {path}"));
                     }
                 }
                 _ => {}
@@ -499,6 +531,51 @@ impl<'a> Reader<'a> {
     }
 }
 
+/// Paper outline, the usual 10 mm border and the title block of a sheet.
+fn page_frame(ir: &mut Ir, sheet: usize, root: &Sexp, sheet_name: &str) {
+    let paper = root.get("paper");
+    let kind = paper.and_then(|p| p.arg_text(0)).unwrap_or("A4");
+    let (mut w, mut h) = match kind {
+        "A5" => (210.0, 148.0),
+        "A4" => (297.0, 210.0),
+        "A3" => (420.0, 297.0),
+        "A2" => (594.0, 420.0),
+        "A1" => (841.0, 594.0),
+        "A0" => (1189.0, 841.0),
+        "A" | "USLetter" => (279.4, 215.9),
+        "B" => (431.8, 279.4),
+        "C" => (558.8, 431.8),
+        "D" => (863.6, 558.8),
+        "E" => (1117.6, 863.6),
+        "USLegal" => (355.6, 215.9),
+        "USLedger" => (431.8, 279.4),
+        "User" => (paper.and_then(|p| p.arg_num(1)).unwrap_or(297.0), paper.and_then(|p| p.arg_num(2)).unwrap_or(210.0)),
+        _ => (297.0, 210.0),
+    };
+    if paper.map(|p| p.has_atom("portrait")).unwrap_or(false) {
+        std::mem::swap(&mut w, &mut h);
+    }
+    let m = IU_PER_MM;
+    let g = |kind: &str, pts: Vec<(f64, f64)>, text: &str, size: f64| Graphic { kind: kind.into(), pts, text: text.into(), size };
+    ir.graphics.push((sheet, g("rect", vec![(10.0 * m, 10.0 * m), ((w - 10.0) * m, (h - 10.0) * m)], "frame", 0.0)));
+    let (bx, by) = (w - 10.0 - 110.0, h - 10.0 - 32.0);
+    ir.graphics.push((sheet, g("rect", vec![(bx * m, by * m), ((w - 10.0) * m, (h - 10.0) * m)], "title block", 0.0)));
+    let tb = root.get("title_block");
+    let field = |k: &str| tb.and_then(|t| t.child_text(k)).unwrap_or("").to_string();
+    let title = field("title");
+    let lines = [
+        format!("Sheet: {sheet_name}"),
+        if title.is_empty() { String::new() } else { format!("Title: {title}") },
+        [field("date"), field("rev")].iter().filter(|x| !x.is_empty()).cloned().collect::<Vec<_>>().join("  Rev "),
+        field("company"),
+    ];
+    let mut y = by + 7.0;
+    for l in lines.iter().filter(|l| !l.is_empty()) {
+        ir.graphics.push((sheet, g("text", vec![((bx + 2.0) * m, y * m)], l, 2.0 * m)));
+        y += 6.0;
+    }
+}
+
 /// Read a KiCad schematic hierarchy starting at `root_name`.
 pub fn read(root_name: &str, root_text: &str, files: &dyn Files) -> Result<Ir, Vec<Diag>> {
     let fd = load_file(root_name, root_text).map_err(|d| vec![d])?;
@@ -529,10 +606,11 @@ pub fn read(root_name: &str, root_text: &str, files: &dyn Files) -> Result<Ir, V
     r.cache.insert(root_name.to_string(), std::rc::Rc::new(fd));
     if base != root_name {
         let f = r.cache.get(root_name).cloned().unwrap();
-        r.cache.insert(base, f);
+        r.cache.insert(base.clone(), f);
     }
     let up = format!("/{}", r.root_uuid);
-    r.load_sheet(root_name, "/".into(), up, String::new(), None, "root".into()).map_err(|d| vec![d])?;
+    let stem = base.trim_end_matches(".kicad_sch").to_string();
+    r.load_sheet(root_name, "/".into(), up, String::new(), None, stem).map_err(|d| vec![d])?;
     Ok(r.ir)
 }
 

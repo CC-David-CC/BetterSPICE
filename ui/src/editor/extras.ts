@@ -41,19 +41,46 @@ export function flagSide(doc: BscDoc, at: Pt): 'l' | 'r' {
 
 function textHeightPx(g: BscGraphic) { return Math.max(4, (typeof g.size === 'number' && g.size > 0 ? g.size : DEFAULT_TEXT) * G); }
 
+/** flagSide for many points at once (one pass over wires and parts instead of one per flag). */
+function flagSides(doc: BscDoc, pts: Pt[]): Map<string, 'l' | 'r'> {
+  const score = new Map<string, number>();
+  for (const p of pts) score.set(pkey(p[0], p[1]), 0);
+  if (score.size) {
+    for (const w of doc.wires) {
+      const a = pkey(w[0], w[1]), b = pkey(w[2], w[3]);
+      if (score.has(a)) score.set(a, score.get(a)! + Math.sign(w[2] - w[0]));
+      if (score.has(b)) score.set(b, score.get(b)! + Math.sign(w[0] - w[2]));
+    }
+    for (const p of doc.parts) {
+      let cx = NaN;
+      for (const q of p.pins) {
+        const k = pkey(q[0], q[1]);
+        if (!score.has(k)) continue;
+        if (isNaN(cx)) cx = p.pins.reduce((a, r) => a + r[0], 0) / p.pins.length;
+        score.set(k, score.get(k)! + (Math.sign(cx - q[0]) || 0));
+      }
+    }
+  }
+  const out = new Map<string, 'l' | 'r'>();
+  for (const [k, v] of score) out.set(k, v > 0 ? 'l' : 'r');
+  return out;
+}
+
 export function layoutExtras(doc: BscDoc, measure: Measure): ExtraItem[] {
   const out: ExtraItem[] = [];
+  const sides = flagSides(doc, [...(doc.globals || []).map(g => g.at), ...(doc.ports || []).map(p => p.at)]);
+  const sideAt = (at: Pt) => sides.get(pkey(at[0], at[1])) || 'r';
   for (const p of doc.power || []) {
     const x = p.at[0] * G, y = p.at[1] * G, tw = measure(p.net, 600, 11);
     const r = powerShapeBox(p, tw);
     out.push({ id: powerId(p), kind: 'power', box: [x + r[0], y + r[1], x + r[2], y + r[3]], hard: true, at: p.at, textW: tw });
   }
   for (const g of doc.globals || []) {
-    const x = g.at[0] * G, y = g.at[1] * G, tw = measure(g.name, 600, 11), l = flagSide(doc, g.at) === 'l';
+    const x = g.at[0] * G, y = g.at[1] * G, tw = measure(g.name, 600, 11), l = sideAt(g.at) === 'l';
     out.push({ id: globalId(g), kind: 'global', box: l ? [x - tw - 22, y - 10, x, y + 10] : [x, y - 10, x + tw + 22, y + 10], hard: true, at: g.at, textW: tw, left: l });
   }
   for (const p of doc.ports || []) {
-    const x = p.at[0] * G, y = p.at[1] * G, tw = measure(p.name, 600, 11), l = flagSide(doc, p.at) === 'l';
+    const x = p.at[0] * G, y = p.at[1] * G, tw = measure(p.name, 600, 11), l = sideAt(p.at) === 'l';
     out.push({ id: portId(p), kind: 'port', box: l ? [x - tw - 22, y - 10, x, y + 10] : [x, y - 10, x + tw + 22, y + 10], hard: true, at: p.at, textW: tw, left: l });
   }
   for (const sh of doc.sheets || []) {

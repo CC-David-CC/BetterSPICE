@@ -1,0 +1,811 @@
+//! Power ICs with real pins (DEVICES_EXT B5 `ldo`, `buckic`; B3 `loadsw`)
+//! and the `ws2812` addressable LED (B6).
+//!
+//! LDO: the pass element regulates V(OUT) (fixed: against GND, adj3:
+//! V(OUT) - V(ADJ) = vref) with output resistance rout, limited by the
+//! dropout (vdo at ilim) and the current limit with smooth min / max, so
+//! the regulator moves continuously between regulation, dropout and
+//! current limit. Built as an FdBlock: KCL holds (iq IN -> GND).
+//!
+//! buckic: averaged switch model. The SW pin is driven to D V(IN) behind
+//! ron, D an internal state integrating vref - V(FB) (so the external
+//! divider sets Vout exactly as in the datasheet), clamped to 0 .. dmax;
+//! the input current is D times the switch current. Soft start ramps vref
+//! over ss_time after EN rises; PG is open drain at 0.92 vref.
+//!
+//! loadsw: pass MOSFET whose conductance ramps over t_rise when ON / EN
+//! rises; efuse adds the current limit k_ilim / R_ILIM (ILIM pin held at
+//! 1 V, its current measured) and a thermal shutdown after t_flt in limit;
+//! ideal_diode conducts while V(IN) > V(OUT) + 20 mV.
+//!
+//! ws2812: decodes DIN high times (> t_th = 1), keeps the first 24 (GRB)
+//! or 32 bits, then repeats DIN on DOUT, latches after a low longer than
+//! t_reset; draws idd + sum(colour) i_led / 255 from VDD.
+
+use super::common::*;
+use crate::checks::DcInfo;
+use crate::circuit::Part;
+use crate::device::{Device, DigitalValue, Edge, FdBlock, G2};
+use crate::diag::Diag;
+use crate::engine::{AcceptCtx, LoadCtx, Setup, States};
+use crate::num::{sigmoid, smax, smin};
+
+pub const LDO_VARIANTS: &[&str] = &["fixed3", "adj3", "en5", "en_pg", "neg3", "ams1117"];
+pub const BUCK_VARIANTS: &[&str] = &["async", "sync", "module"];
+pub const LSW_VARIANTS: &[&str] = &["loadsw", "efuse", "ideal_diode", "hiside"];
+pub const WS_VARIANTS: &[&str] = &["ws2812b", "sk6812_rgbw"];
+
+const P_FIX3: &[&str] = &["IN", "GND", "OUT"];
+const P_ADJ3: &[&str] = &["ADJ", "OUT", "IN"];
+const P_EN5: &[&str] = &["IN", "GND", "EN", "NC", "OUT"];
+const P_ENPG: &[&str] = &["IN", "OUT", "EN", "PG", "GND"];
+const P_NEG3: &[&str] = &["GND", "IN", "OUT"];
+const P_1117: &[&str] = &["GND", "OUT", "IN"];
+const P_BUCK: &[&str] = &["VIN", "SW", "GND", "FB", "EN", "BST"];
+const P_BUCK_PG: &[&str] = &["VIN", "SW", "GND", "FB", "EN", "BST", "PG"];
+const P_LSW: &[&str] = &["VIN", "VOUT", "ON", "GND"];
+const P_EFUSE: &[&str] = &["VIN", "VOUT", "EN", "ILIM", "GND"];
+const P_IDEAL: &[&str] = &["IN", "OUT", "CE", "GND"];
+const P_HIS: &[&str] = &["IN", "OUT", "ON", "GND"];
+const P_WS: &[&str] = &["VDD", "DOUT", "GND", "DIN"];
+
+pub fn pin_names(kind: &str, variant: Option<&str>) -> Option<&'static [&'static str]> {
+    Some(match (kind, variant) {
+        ("ldo", Some("adj3")) => P_ADJ3,
+        ("ldo", Some("en5")) => P_EN5,
+        ("ldo", Some("en_pg")) => P_ENPG,
+        ("ldo", Some("neg3")) => P_NEG3,
+        ("ldo", Some("ams1117")) => P_1117,
+        ("ldo", _) => P_FIX3,
+        ("buckic", Some("sync")) => P_BUCK_PG,
+        ("buckic", _) => P_BUCK,
+        ("loadsw", Some("efuse")) => P_EFUSE,
+        ("loadsw", Some("ideal_diode")) => P_IDEAL,
+        ("loadsw", Some("hiside")) => P_HIS,
+        ("loadsw", _) => P_LSW,
+        ("ws2812", _) => P_WS,
+        _ => return None,
+    })
+}
+
+pub fn pin_counts(kind: &str, variant: Option<&str>) -> Option<&'static [usize]> {
+    Some(match pin_names(kind, variant)?.len() {
+        3 => &[3],
+        4 => &[4],
+        5 => &[5],
+        6 => &[6],
+        _ => &[7],
+    })
+}
+
+pub fn specs(kind: &str) -> Option<Vec<Spec>> {
+    Some(match kind {
+        "ldo" => vec![any("vset"), ge0("vdo"), gt0("ilim"), ge0("iq"), gt0("vref"), ge0("iadj"), ge0("ven_on"), ge0("psrr_db"), gt0("rout")],
+        "buckic" => vec![gt0("vref"), gt0("fsw"), gt0("ilim"), gt0("ron_hs"), gt0("ron_ls"), ge0("ss_time"), range("dmax", 0.05, 1.0), ge0("ven_on"), ge0("iq")],
+        "loadsw" => vec![gt0("ron"), gt0("t_rise"), gt0("ilim"), gt0("k_ilim"), ge0("von"), ge0("iq"), range("qod", 0.0, 1.0), gt0("t_flt")],
+        "ws2812" => vec![ge0("i_led"), gt0("t_th"), gt0("t_reset"), ge0("idd")],
+        _ => return None,
+    })
+}
+
+pub fn check_part(p: &Part, out: &mut Vec<Diag>) {
+    let allowed = match p.kind.as_str() {
+        "ldo" => LDO_VARIANTS,
+        "buckic" => BUCK_VARIANTS,
+        "loadsw" => LSW_VARIANTS,
+        _ => WS_VARIANTS,
+    };
+    if let Some(v) = p.variant.as_deref() {
+        if !allowed.contains(&v) {
+            out.push(variant_err(p, allowed));
+        }
+    }
+}
+
+pub fn dc_info(p: &Part) -> Option<DcInfo> {
+    let names = pin_names(&p.kind, p.variant.as_deref())?;
+    let n = p.pins.len().min(names.len());
+    let optional = (0..n).filter(|&k| matches!(names[k], "NC" | "BST" | "PG")).collect::<Vec<_>>();
+    let groups = vec![(0..n).filter(|k| !optional.contains(k)).collect()];
+    Some(DcInfo { groups, vbranches: vec![], ibranches: vec![], optional })
+}
+
+fn idx(names: &[&str], s: &str) -> Option<usize> {
+    names.iter().position(|x| *x == s)
+}
+
+// --------------------------------------------------------------------- ldo
+
+#[derive(Clone, Copy, Debug)]
+struct LdoP {
+    vset: f64,
+    vref: f64,
+    adj: bool,
+    neg: bool,
+    has_en: bool,
+    has_pg: bool,
+    ven_on: f64,
+    rout: f64,
+    rdo: f64,
+    ilim: f64,
+    iq: f64,
+    iadj: f64,
+}
+
+/// Node order: IN, OUT, REF (GND or ADJ), EN, PG (missing ones are 0).
+fn ldo_i(p: &LdoP, v: &[f64], i: &mut [f64]) {
+    let (vin, vout, vref_n, ven, vpg) = (v[0], v[1], v[2], v[3], v[4]);
+    let s = if p.neg { -1.0 } else { 1.0 };
+    // work in "positive" coordinates for the negative regulator
+    let (vin, vout, vr) = (s * vin, s * vout, s * vref_n);
+    let target = if p.adj { p.vref } else { p.vset };
+    let en = if p.has_en { sigmoid((ven - vref_n - p.ven_on) / 0.05) } else { 1.0 };
+    let w = 1e-3 * p.ilim;
+    let ireg = (target - (vout - vr)) / p.rout;
+    let ido = (vin - vout) / p.rdo;
+    let ip = smin(smin(ireg, ido, w), p.ilim, w);
+    let ip = en * smax(ip, 0.0, w);
+    let iq = p.iq * (vin - vr).max(0.0).min(1.0);
+    // currents into the part: IN gives ip + iq, OUT takes ip, REF takes iq (adj: iadj out of ADJ)
+    i[0] = s * (ip + iq);
+    i[1] = -s * ip;
+    i[2] = -s * iq;
+    if p.adj {
+        // LM317: the quiescent current leaves through OUT, iadj out of ADJ
+        i[1] -= s * iq;
+        i[2] = -s * p.iadj;
+        i[1] += s * p.iadj;
+    }
+    i[3] = 0.0;
+    if p.has_pg {
+        let good = sigmoid(((vout - vr) - 0.92 * target) / 0.01);
+        let g = (1.0 - good) / 50.0 + 1e-9;
+        i[4] = g * (vpg - vref_n);
+        i[2] -= i[4];
+    } else {
+        i[4] = 0.0;
+    }
+}
+
+pub struct Ldo {
+    p: LdoP,
+    pins: [Option<usize>; 5],
+    nets: [usize; 5],
+    fd: FdBlock,
+    en_g: G2,
+    v: [f64; 5],
+    i: [f64; 5],
+}
+
+impl Ldo {
+    pub fn build(p: &Part) -> Result<Box<dyn Device>, Diag> {
+        let var = p.variant.as_deref().unwrap_or("fixed3");
+        if !LDO_VARIANTS.contains(&var) {
+            return Err(variant_err(p, LDO_VARIANTS));
+        }
+        let names = pin_names("ldo", Some(var)).unwrap();
+        let adj = var == "adj3";
+        let pins = [idx(names, "IN"), idx(names, "OUT"), if adj { idx(names, "ADJ") } else { idx(names, "GND") }, idx(names, "EN"), idx(names, "PG")];
+        let net = |k: Option<usize>| k.map_or(0, |k| p.nets[k]);
+        let nets = [net(pins[0]), net(pins[1]), net(pins[2]), net(pins[3]), net(pins[4])];
+        let ilim = p.num("ilim", if var == "ams1117" { 1.0 } else { 0.6 });
+        let vdo = p.num("vdo", if var == "ams1117" || adj { 1.2 } else { 0.3 });
+        let lp = LdoP {
+            vset: p.num("vset", if var == "neg3" { 5.0 } else { 3.3 }).abs(),
+            vref: p.num("vref", 1.25),
+            adj,
+            neg: var == "neg3",
+            has_en: pins[3].is_some(),
+            has_pg: pins[4].is_some(),
+            ven_on: p.num("ven_on", 1.0),
+            rout: p.num("rout", 0.02),
+            rdo: (vdo / ilim).max(1e-3),
+            ilim,
+            iq: p.num("iq", 50e-6),
+            iadj: p.num("iadj", 50e-6),
+        };
+        Ok(Box::new(Ldo { p: lp, pins, nets, fd: FdBlock::default(), en_g: G2::default(), v: [0.0; 5], i: [0.0; 5] }))
+    }
+}
+
+impl Device for Ldo {
+    fn setup(&mut self, s: &mut Setup) {
+        self.fd = FdBlock::new(s, &self.nets);
+        // EN input: 1 Mohm to the reference so an open EN is defined (low)
+        self.en_g = G2::new(s, self.nets[3], self.nets[2]);
+    }
+    fn load(&mut self, cx: &mut LoadCtx) {
+        let p = self.p;
+        self.fd.load(cx, |v, i| ldo_i(&p, v, i));
+        if self.p.has_en {
+            self.en_g.conductance(cx, 1e-6);
+        }
+    }
+    fn pin_currents(&self, x: &[f64], _st: &States, out: &mut [f64]) {
+        let mut v = [0.0; 5];
+        let mut i = [0.0; 5];
+        for k in 0..5 {
+            v[k] = x[self.nets[k]];
+        }
+        ldo_i(&self.p, &v, &mut i);
+        for v in out.iter_mut() {
+            *v = 0.0;
+        }
+        for k in 0..5 {
+            if let Some(pin) = self.pins[k] {
+                out[pin] += i[k];
+            }
+        }
+        if let (true, Some(e), Some(r)) = (self.p.has_en, self.pins[3], self.pins[2]) {
+            let ie = (x[self.nets[3]] - x[self.nets[2]]) * 1e-6;
+            out[e] += ie;
+            out[r] -= ie;
+        }
+        let _ = (self.v, self.i);
+    }
+    fn readouts(&self, x: &[f64], out: &mut Vec<(&'static str, f64)>) {
+        out.push(("vout", x[self.nets[1]] - x[self.nets[2]]));
+    }
+}
+
+// ------------------------------------------------------------------ buckic
+
+#[derive(Clone, Copy, Debug)]
+struct BuckP {
+    ron: f64,
+    dmax: f64,
+    kp: f64,
+    ilim: f64,
+}
+
+/// Averaged current-mode buck. Nodes: VIN, SW, GND, C (integrator), FB.
+/// The switch node sources the inductor current I = clamp(kp e + C, 0, ilim)
+/// (e = vref - V(FB)) as long as V(SW) stays below dmax V(IN); the input
+/// draws I V(SW) / V(IN) (+ I^2 ron / V(IN) losses), so power balances.
+fn buck_core(p: &BuckP, en: f64, vr: f64, v: &[f64]) -> (f64, f64) {
+    let (vin, vsw, vg, c, vfb) = (v[0] - v[2], v[1] - v[2], v[2], v[3], v[4] - v[2]);
+    let _ = vg;
+    let e = vr - vfb;
+    let w = 1e-4 * p.ilim;
+    let ic = smin(smax(p.kp * e + c, 0.0, w), p.ilim, w);
+    let comp = sigmoid((p.dmax * vin - vsw) / 0.05);
+    let i = en * ic * comp;
+    (i, (vsw / vin.max(0.1)).clamp(0.0, 1.0))
+}
+
+fn buck_i(p: &BuckP, en: f64, vr: f64, v: &[f64], i: &mut [f64]) {
+    let (isrc, _) = buck_core(p, en, vr, v);
+    let vin = (v[0] - v[2]).max(0.1);
+    let vsw = v[1] - v[2];
+    i[1] = -isrc + 1e-9 * vsw;
+    i[0] = isrc * vsw.max(0.0) / vin + isrc * isrc * p.ron / vin;
+    i[2] = -(i[0] + i[1]);
+    i[3] = 0.0;
+    i[4] = 0.0;
+}
+
+pub struct BuckIc {
+    id: String,
+    nets: Vec<usize>,
+    pv: BuckP,
+    fd: FdBlock,
+    dnode: usize,
+    st: usize,
+    h: [usize; 3],
+    pg: Option<(usize, G2)>,
+    vref: f64,
+    ss: f64,
+    ven_on: f64,
+    iq: f64,
+    sup: G2,
+    en_on: bool,
+    t_en: f64,
+    en_e: Edge,
+    t_acc: f64,
+    diags: Vec<Diag>,
+}
+
+impl BuckIc {
+    pub fn build(p: &Part) -> Result<Box<dyn Device>, Diag> {
+        let var = p.variant.as_deref().unwrap_or("async");
+        if !BUCK_VARIANTS.contains(&var) {
+            return Err(variant_err(p, BUCK_VARIANTS));
+        }
+        Ok(Box::new(BuckIc {
+            id: p.id.clone(),
+            nets: p.nets.clone(),
+            pv: BuckP { ron: p.num("ron_hs", 0.1), dmax: p.num("dmax", 0.95), kp: 2.0, ilim: p.num("ilim", 3.0) },
+            fd: FdBlock::default(),
+            dnode: 0,
+            st: 0,
+            h: [0; 3],
+            pg: (p.nets.len() > 6).then(|| (p.nets[6], G2::default())),
+            vref: p.num("vref", 0.8),
+            ss: p.num("ss_time", 1e-3),
+            ven_on: p.num("ven_on", 1.2),
+            iq: p.num("iq", 0.5e-3),
+            sup: G2::default(),
+            en_on: false,
+            t_en: 0.0,
+            en_e: Edge::new(0.0, 1e-6),
+            t_acc: 0.0,
+            diags: Vec::new(),
+        }))
+    }
+    fn vref_at(&self, t: f64, _dc: bool) -> f64 {
+        if !self.en_on {
+            0.0
+        } else if self.ss <= 0.0 {
+            self.vref
+        } else {
+            self.vref * ((t - self.t_en) / self.ss).clamp(0.0, 1.0)
+        }
+    }
+}
+
+impl Device for BuckIc {
+    fn setup(&mut self, s: &mut Setup) {
+        self.dnode = s.internal("duty");
+        let n = &self.nets;
+        self.fd = FdBlock::new(s, &[n[0], n[1], n[2], self.dnode, n[3]]);
+        self.st = s.state_charge();
+        self.h = [s.entry(self.dnode, self.dnode), s.entry(self.dnode, n[3]), s.entry(self.dnode, n[2])];
+        if let Some((pg, g)) = self.pg.as_mut() {
+            *g = G2::new(s, *pg, n[2]);
+        }
+        self.sup = G2::new(s, n[0], n[2]);
+    }
+    fn load(&mut self, cx: &mut LoadCtx) {
+        let en = self.en_e.value(cx.t);
+        let p = self.pv;
+        let vr = self.vref_at(cx.t, cx.dc());
+        self.fd.load(cx, |v, i| buck_i(&p, en, vr, v, i));
+        // duty integrator: tau dD/dt = (vref - V(FB)) * k, plus a tiny leak (well posed when clamped)
+        let k = 1.0;
+        let d = cx.x[self.dnode];
+        // integral corner well below the output pole of typical loads
+        let tau = 5e-4;
+        cx.m[self.h[0]] += 1e-9;
+        cx.m[self.h[1]] += k;
+        cx.m[self.h[2]] -= k;
+        cx.rhs[self.dnode] += k * vr;
+        let (cq, ag0) = cx.integrate(self.st, tau * d);
+        if ag0 != 0.0 {
+            cx.m[self.h[0]] += ag0 * tau;
+            cx.rhs[self.dnode] -= cq - ag0 * tau * d;
+        }
+        if !self.en_on {
+            // disabled: discharge the duty state
+            cx.m[self.h[0]] += 1.0;
+        }
+        if let Some((pg, g)) = &self.pg {
+            let vfb = cx.x[self.nets[3]] - cx.x[self.nets[2]];
+            let good = vfb > 0.92 * self.vref && self.en_on;
+            let _ = pg;
+            g.conductance(cx, if good { 1e-9 } else { 1.0 / 50.0 });
+        }
+        let v = self.sup.v(cx.x);
+        let th = (v / 0.2).tanh();
+        let gq = self.iq * (1.0 - th * th) / 0.2;
+        self.sup.conductance(cx, gq);
+        self.sup.current(cx, self.iq * th - gq * v);
+    }
+    fn event(&self, a: &AcceptCtx) -> bool {
+        !a.dc && (a.x[self.nets[4]] - a.x[self.nets[2]] > self.ven_on) != self.en_on
+    }
+    fn accept(&mut self, a: &AcceptCtx) -> bool {
+        self.t_acc = a.t;
+        let en = a.x[self.nets[4]] - a.x[self.nets[2]] > self.ven_on;
+        if en != self.en_on {
+            self.en_on = en;
+            // enabled at the operating point: soft start already over
+            self.t_en = if a.dc { a.t - self.ss } else { a.t };
+            let v = en as u8 as f64;
+            if a.dc {
+                self.en_e = Edge { from: v, target: v, t0: -1.0, tr: 1e-6 };
+            } else {
+                self.en_e.go(a.t, v);
+            }
+            return true;
+        }
+        false
+    }
+    fn has_breakpoints(&self) -> bool {
+        true
+    }
+    fn next_breakpoint(&self, t: f64) -> f64 {
+        let s = self.t_en + self.ss;
+        let b = if self.en_on && s > t { s } else { f64::INFINITY };
+        b.min(self.en_e.next_breakpoint(t))
+    }
+    fn pin_currents(&self, x: &[f64], _st: &States, out: &mut [f64]) {
+        for v in out.iter_mut() {
+            *v = 0.0;
+        }
+        let n = &self.nets;
+        let v = [x[n[0]], x[n[1]], x[n[2]], x[self.dnode], x[n[3]]];
+        let mut i = [0.0; 5];
+        buck_i(&self.pv, self.en_e.value(self.t_acc), self.vref_at(self.t_acc, false), &v, &mut i);
+        out[0] += i[0];
+        out[1] += i[1];
+        out[2] += i[2];
+        let iq = self.iq * (self.sup.v(x) / 0.2).tanh();
+        out[0] += iq;
+        out[2] -= iq;
+        if let Some((_, g)) = &self.pg {
+            let vfb = x[n[3]] - x[n[2]];
+            let good = vfb > 0.92 * self.vref && self.en_on;
+            let ip = g.v(x) * if good { 1e-9 } else { 1.0 / 50.0 };
+            out[6] += ip;
+            out[2] -= ip;
+        }
+    }
+    fn readouts(&self, x: &[f64], out: &mut Vec<(&'static str, f64)>) {
+        let n = &self.nets;
+        let v = [x[n[0]], x[n[1]], x[n[2]], x[self.dnode], x[n[3]]];
+        out.push(("duty", buck_core(&self.pv, 1.0, self.vref_at(self.t_acc, false), &v).1));
+    }
+    fn take_diags(&mut self) -> Vec<Diag> {
+        let _ = &self.id;
+        std::mem::take(&mut self.diags)
+    }
+}
+
+// ------------------------------------------------------------------ loadsw
+
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+enum LswKind {
+    Plain,
+    Efuse,
+    Ideal,
+}
+
+#[derive(Clone, Copy, Debug)]
+struct LswP {
+    kind: LswKind,
+    gon: f64,
+    k_ilim: f64,
+    ilim: f64,
+}
+
+/// Nodes: VIN, VOUT, ILIM (0 if none); s = turn-on fraction 0..1 (log ramp of g).
+fn lsw_i(p: &LswP, s: f64, v: &[f64], i: &mut [f64]) {
+    let (vin, vout, vil) = (v[0], v[1], v[2]);
+    // controlled slew: the output follows s V(IN) while turning on (linear voltage ramp),
+    // then the switch is ron; no reverse current
+    let w0 = 1e-4;
+    let mut ip = smax(p.gon * (s * vin - vout), 0.0, w0) - smax(0.0, 0.0, w0) + 1e-9 * (vin - vout);
+    match p.kind {
+        LswKind::Efuse => {
+            // ILIM pin held at 1 V through 1 k: its current sets the limit k_ilim / R
+            let iil = (vil - 1.0) / 1e3;
+            i[2] = iil;
+            let r_ext = if iil < -1e-12 { 1.0 / -iil - 1e3 } else { 1e12 };
+            let lim = p.k_ilim / r_ext.max(1.0);
+            let w = 1e-3 * lim.max(1e-6);
+            ip = smin(ip, lim, w);
+        }
+        LswKind::Ideal => {
+            // conducts only forward (V(IN) > V(OUT) + 20 mV)
+            let f = sigmoid((vin - vout - 0.02) / 0.005);
+            ip *= f;
+            i[2] = 0.0;
+        }
+        LswKind::Plain => {
+            i[2] = 0.0;
+            let _ = p.ilim;
+        }
+    }
+    i[0] = ip;
+    i[1] = -ip;
+}
+
+pub struct LoadSw {
+    pv: LswP,
+    nets: Vec<usize>,
+    fd: FdBlock,
+    pins: [usize; 3],
+    ctl: usize,
+    gnd: usize,
+    edge: Edge,
+    von: f64,
+    qod: bool,
+    gq: G2,
+    t_acc: f64,
+    on: bool,
+    in_limit_since: Option<f64>,
+    t_flt: f64,
+    tripped: bool,
+}
+
+impl LoadSw {
+    pub fn build(p: &Part) -> Result<Box<dyn Device>, Diag> {
+        let var = p.variant.as_deref().unwrap_or("loadsw");
+        if !LSW_VARIANTS.contains(&var) {
+            return Err(variant_err(p, LSW_VARIANTS));
+        }
+        let names = pin_names("loadsw", Some(var)).unwrap();
+        let kind = match var {
+            "efuse" => LswKind::Efuse,
+            "ideal_diode" => LswKind::Ideal,
+            _ => LswKind::Plain,
+        };
+        let vin = idx(names, "VIN").or_else(|| idx(names, "IN")).unwrap();
+        let vout = idx(names, "VOUT").or_else(|| idx(names, "OUT")).unwrap();
+        let ilim = idx(names, "ILIM");
+        let ctl = idx(names, "ON").or_else(|| idx(names, "EN")).or_else(|| idx(names, "CE")).unwrap();
+        let gnd = idx(names, "GND").unwrap();
+        Ok(Box::new(LoadSw {
+            pv: LswP { kind, gon: 1.0 / p.num("ron", 0.03), k_ilim: p.num("k_ilim", 1e5), ilim: p.num("ilim", 2.0) },
+            nets: p.nets.clone(),
+            fd: FdBlock::default(),
+            pins: [vin, vout, ilim.unwrap_or(usize::MAX)],
+            ctl,
+            gnd,
+            edge: Edge::new(0.0, p.num("t_rise", 1e-3)),
+            von: p.num("von", 1.0),
+            qod: p.num("qod", 1.0) >= 0.5 && kind != LswKind::Ideal,
+            gq: G2::default(),
+            t_acc: 0.0,
+            on: false,
+            in_limit_since: None,
+            t_flt: p.num("t_flt", 1e-3),
+            tripped: false,
+        }))
+    }
+    fn node(&self, k: usize) -> usize {
+        if k == usize::MAX {
+            0
+        } else {
+            self.nets[k]
+        }
+    }
+    fn on_level(&self, x: &[f64]) -> bool {
+        x[self.nets[self.ctl]] - x[self.nets[self.gnd]] > self.von
+    }
+}
+
+impl Device for LoadSw {
+    fn setup(&mut self, s: &mut Setup) {
+        let nodes = [self.node(self.pins[0]), self.node(self.pins[1]), self.node(self.pins[2])];
+        self.fd = FdBlock::new(s, &nodes);
+        self.gq = G2::new(s, self.nets[self.pins[1]], self.nets[self.gnd]);
+    }
+    fn load(&mut self, cx: &mut LoadCtx) {
+        let s = self.edge.value(cx.t);
+        let p = self.pv;
+        self.fd.load(cx, |v, i| lsw_i(&p, s, v, i));
+        if self.qod {
+            // quick output discharge 100 ohm while off
+            self.gq.conductance(cx, (1.0 - s) / 100.0 + 1e-12);
+        }
+    }
+    fn event(&self, a: &AcceptCtx) -> bool {
+        !a.dc && self.on_level(a.x) != self.on
+    }
+    fn accept(&mut self, a: &AcceptCtx) -> bool {
+        self.t_acc = a.t;
+        let lv = self.on_level(a.x);
+        let mut ch = false;
+        if lv != self.on {
+            self.on = lv;
+            if !lv {
+                self.tripped = false;
+            }
+            ch = true;
+        }
+        // efuse thermal shutdown after t_flt in current limit
+        if self.pv.kind == LswKind::Efuse && self.on && !self.tripped {
+            let s = self.edge.value(a.t);
+            let mut i = [0.0; 3];
+            let v = [a.x[self.node(self.pins[0])], a.x[self.node(self.pins[1])], a.x[self.node(self.pins[2])]];
+            lsw_i(&self.pv, s, &v, &mut i);
+            let limiting = i[0] < 0.95 * self.pv.gon * (v[0] - v[1]) && s > 0.99;
+            match (limiting, self.in_limit_since) {
+                (true, None) => self.in_limit_since = Some(a.t),
+                (true, Some(t0)) if a.t - t0 > self.t_flt => {
+                    self.tripped = true;
+                    ch = true;
+                }
+                (false, _) => self.in_limit_since = None,
+                _ => {}
+            }
+        }
+        let want = (self.on && !self.tripped) as u8 as f64;
+        if self.edge.target != want {
+            if a.dc {
+                self.edge = Edge { from: want, target: want, t0: -1.0, tr: self.edge.tr };
+            } else {
+                self.edge.go(a.t, want);
+            }
+            ch = true;
+        }
+        ch
+    }
+    fn has_breakpoints(&self) -> bool {
+        true
+    }
+    fn next_breakpoint(&self, t: f64) -> f64 {
+        self.edge.next_breakpoint(t)
+    }
+    fn max_step(&self) -> f64 {
+        f64::INFINITY
+    }
+    fn pin_currents(&self, x: &[f64], _st: &States, out: &mut [f64]) {
+        for v in out.iter_mut() {
+            *v = 0.0;
+        }
+        let s = self.edge.value(self.t_acc);
+        let v = [x[self.node(self.pins[0])], x[self.node(self.pins[1])], x[self.node(self.pins[2])]];
+        let mut i = [0.0; 3];
+        lsw_i(&self.pv, s, &v, &mut i);
+        out[self.pins[0]] += i[0];
+        out[self.pins[1]] += i[1];
+        if self.pins[2] != usize::MAX {
+            out[self.pins[2]] += i[2];
+        }
+        if self.qod {
+            let iq = self.gq.v(x) * ((1.0 - s) / 100.0 + 1e-12);
+            out[self.pins[1]] += iq;
+            out[self.gnd] -= iq;
+        }
+    }
+    fn readouts(&self, _x: &[f64], out: &mut Vec<(&'static str, f64)>) {
+        out.push(("on", self.edge.target));
+        out.push(("fault", self.tripped as u8 as f64));
+    }
+}
+
+// ------------------------------------------------------------------ ws2812
+
+pub struct Ws2812 {
+    n: [usize; 4],
+    dout: Drive,
+    sup: G2,
+    lvl: Edge,
+    nbits: u32,
+    i_led: f64,
+    t_th: f64,
+    t_reset: f64,
+    idd: f64,
+    din: bool,
+    t_rise: f64,
+    t_fall: f64,
+    shift: u64,
+    count: u32,
+    color: u64,
+    pass: bool,
+    t_acc: f64,
+}
+
+impl Ws2812 {
+    pub fn build(p: &Part) -> Result<Box<dyn Device>, Diag> {
+        let var = p.variant.as_deref().unwrap_or("ws2812b");
+        if !WS_VARIANTS.contains(&var) {
+            return Err(variant_err(p, WS_VARIANTS));
+        }
+        let n = [p.nets[0], p.nets[1], p.nets[2], p.nets[3]];
+        Ok(Box::new(Ws2812 {
+            n,
+            dout: Drive::new(n[1], n[0], n[2]),
+            sup: G2::default(),
+            lvl: Edge::new(0.0, 10e-9),
+            nbits: if var == "sk6812_rgbw" { 32 } else { 24 },
+            i_led: p.num("i_led", 12e-3),
+            t_th: p.num("t_th", 0.6e-6),
+            t_reset: p.num("t_reset", 50e-6),
+            idd: p.num("idd", 1e-3),
+            din: false,
+            t_rise: 0.0,
+            t_fall: 0.0,
+            shift: 0,
+            count: 0,
+            color: 0,
+            pass: false,
+            t_acc: 0.0,
+        }))
+    }
+    fn high(&self, x: &[f64]) -> bool {
+        x[self.n[3]] - x[self.n[2]] > 0.5 * (x[self.n[0]] - x[self.n[2]])
+    }
+    fn i_supply(&self) -> f64 {
+        let mut s = 0.0;
+        for k in 0..(self.nbits / 8) {
+            s += ((self.color >> (8 * k)) & 0xff) as f64;
+        }
+        self.idd + s * self.i_led / 255.0
+    }
+    /// (r, g, b) 0..255 of the latched colour (GRB order on the wire).
+    pub fn rgb(&self) -> (u8, u8, u8) {
+        let c = self.color >> (self.nbits - 24);
+        (((c >> 8) & 0xff) as u8, ((c >> 16) & 0xff) as u8, (c & 0xff) as u8)
+    }
+}
+
+impl Device for Ws2812 {
+    fn setup(&mut self, s: &mut Setup) {
+        self.dout.setup(s);
+        self.sup = G2::new(s, self.n[0], self.n[2]);
+    }
+    fn load(&mut self, cx: &mut LoadCtx) {
+        self.dout.load(cx, 1.0 / 50.0, self.lvl.value(cx.t), 0.0);
+        let v = self.sup.v(cx.x);
+        let i = self.i_supply();
+        let th = (v / 0.3).tanh();
+        let g = i * (1.0 - th * th) / 0.3;
+        self.sup.conductance(cx, g);
+        self.sup.current(cx, i * th - g * v);
+    }
+    fn event(&self, a: &AcceptCtx) -> bool {
+        !a.dc && self.high(a.x) != self.din
+    }
+    fn accept(&mut self, a: &AcceptCtx) -> bool {
+        let t = a.t;
+        self.t_acc = t;
+        let h = self.high(a.x);
+        let mut ch = false;
+        // a long low latches the frame
+        if !h && !self.din && self.count > 0 && t - self.t_fall > self.t_reset {
+            self.count = 0;
+            self.pass = false;
+            ch = true;
+        }
+        if h != self.din {
+            let was_pass = self.pass;
+            self.din = h;
+            if a.dc {
+                return false;
+            }
+            if h {
+                if t - self.t_fall > self.t_reset {
+                    self.count = 0;
+                    self.pass = false;
+                }
+                self.t_rise = t;
+                if self.pass {
+                    self.lvl.go(t, 1.0);
+                }
+            } else {
+                self.t_fall = t;
+                if was_pass {
+                    self.lvl.go(t, 0.0);
+                } else {
+                    let bit = (t - self.t_rise > self.t_th) as u64;
+                    self.shift = (self.shift << 1) | bit;
+                    self.count += 1;
+                    if self.count == self.nbits {
+                        self.color = self.shift & ((1u64 << self.nbits) - 1);
+                        self.pass = true;
+                    }
+                }
+            }
+            ch = true;
+        }
+        ch
+    }
+    fn has_breakpoints(&self) -> bool {
+        true
+    }
+    fn next_breakpoint(&self, t: f64) -> f64 {
+        let r = self.t_fall + self.t_reset;
+        let b = if self.count > 0 && !self.din && r > t { r } else { f64::INFINITY };
+        b.min(self.lvl.next_breakpoint(t))
+    }
+    fn pin_currents(&self, x: &[f64], _st: &States, out: &mut [f64]) {
+        let (i, ih, il) = self.dout.currents(x, 1.0 / 50.0, self.lvl.value(self.t_acc), 0.0);
+        let is = self.i_supply() * (self.sup.v(x) / 0.3).tanh();
+        out[1] = i;
+        out[0] = ih + is;
+        out[2] = il - is;
+        out[3] = 0.0;
+    }
+    fn readouts(&self, _x: &[f64], out: &mut Vec<(&'static str, f64)>) {
+        let (r, g, b) = self.rgb();
+        out.push(("r", r as f64));
+        out.push(("g", g as f64));
+        out.push(("b", b as f64));
+    }
+    fn digital(&self, out: &mut Vec<DigitalValue>) {
+        out.push(DigitalValue::bus("color", self.nbits as u8, self.color));
+    }
+}

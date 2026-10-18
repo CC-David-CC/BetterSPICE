@@ -17,6 +17,34 @@ export function bodePanes(b: BodeResult): Pane[] {
   ];
 }
 
+/** Loop margins of a Bode result: gain crossover (|H| = 0 dB, phase margin) and phase crossover (-180°, gain margin). */
+export function bodeMargins(b: BodeResult): { fc?: number; pm?: number; f180?: number; gm?: number; corners?: number[] } | null {
+  // the output's response: a series named like OUT, else the last one (the input is usually first and flat)
+  const s = b.series.find(x => /out/i.test(x.name)) ?? b.series[b.series.length - 1];
+  if (!s || b.f.length < 2) return null;
+  const out: { fc?: number; pm?: number; f180?: number; gm?: number; corners?: number[] } = {};
+  // -3 dB corners relative to the peak (filters)
+  let peak = -Infinity; for (const v of s.magDb) if (v > peak) peak = v;
+  const lvl = peak - 3, corners: number[] = [];
+  for (let i = 1; i < b.f.length; i++) {
+    const a = s.magDb[i - 1] - lvl, c = s.magDb[i] - lvl;
+    if (a * c < 0) { const t = a / (a - c); corners.push(b.f[i - 1] * Math.pow(b.f[i] / b.f[i - 1], t)); }
+  }
+  out.corners = corners.slice(0, 2);
+  const lerp = (i: number, a: ArrayLike<number>, v: number) => { const t = (v - a[i - 1]) / ((a[i] - a[i - 1]) || 1); return t; };
+  for (let i = 1; i < b.f.length; i++) {
+    if (out.fc === undefined && s.magDb[i - 1] >= 0 && s.magDb[i] < 0) {
+      const t = lerp(i, s.magDb, 0); out.fc = b.f[i - 1] * Math.pow(b.f[i] / b.f[i - 1], t);
+      out.pm = 180 + (s.phaseDeg[i - 1] + (s.phaseDeg[i] - s.phaseDeg[i - 1]) * t);
+    }
+    if (out.f180 === undefined && s.phaseDeg[i - 1] > -180 && s.phaseDeg[i] <= -180) {
+      const t = lerp(i, s.phaseDeg, -180); out.f180 = b.f[i - 1] * Math.pow(b.f[i] / b.f[i - 1], t);
+      out.gm = -(s.magDb[i - 1] + (s.magDb[i] - s.magDb[i - 1]) * t);
+    }
+  }
+  return out;
+}
+
 function panesByUnit(w: Waves): Pane[] {
   const map = new Map<string, Pane>();
   for (const s of w.series) { const p = map.get(s.unit) ?? { series: [] }; p.series.push(s); map.set(s.unit, p); }
@@ -71,6 +99,15 @@ export function AnalysisView() {
         {extraProbes.value.length > 0 && <button class="btn2 sm" onClick={() => { clearExtraTraces(); runCurrentAnalysis(); }}>Remove {extraProbes.value.length} probed trace{extraProbes.value.length > 1 ? 's' : ''}</button>}
         <span class="an-hint">{viewMode.value === 'split' ? 'Click a net or part on the schematic to add its trace · ' : ''}Drag to zoom a box · wheel zooms · Ctrl drag pans · double-click resets</span>
       </div>
+      {r?.kind === 'ac' && (() => { const m = bodeMargins(r.bode); if (!m) return null; return (
+        <div class="an-margins">
+          <span>{(r.bode.series.find(x => /out/i.test(x.name)) ?? r.bode.series[r.bode.series.length - 1])?.name}</span>
+          {m.corners && m.corners.length > 0 && <span>−3 dB at <b>{m.corners.map(f => eng(f, 'Hz')).join(' and ')}</b></span>}
+          <span>Gain crossover <b>{m.fc !== undefined ? eng(m.fc, 'Hz') : 'none'}</b></span>
+          {m.pm !== undefined && <span>Phase margin <b class={m.pm < 45 ? 'warnfig' : ''}>{m.pm.toFixed(1)}°</b></span>}
+          <span>Phase crossover <b>{m.f180 !== undefined ? eng(m.f180, 'Hz') : 'none'}</b></span>
+          {m.gm !== undefined && <span>Gain margin <b class={m.gm < 6 ? 'warnfig' : ''}>{m.gm.toFixed(1)} dB</b></span>}
+        </div>); })()}
       <div class="an-body">
         {!r && <div class="an-empty"><b>No results yet</b><span>Press Simulate (F5) for a transient, or pick an analysis above and press Run.</span></div>}
         {r?.kind === 'op' && (

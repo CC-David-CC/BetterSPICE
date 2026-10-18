@@ -1,0 +1,764 @@
+//! Validation of one catalog model: extract -> run the class benches in ngspice (raw text with
+//! `ngbehavior=ltpsa`, then the converter's ngspice-native deck) -> status, measurements, and for
+//! direct-mapped discretes the deviation of our engine on the same benches.
+//!
+//! Status: `works` (raw vendor text runs), `converted` (only the converted deck runs), `encrypted`,
+//! `broken` (reason with file:line and construct).
+
+use crate::bench::{self, compared, discrete, engine_pins, put, x_at, y_at, Bench, Class};
+use crate::convert::convert;
+use crate::deck::{closure, Deck};
+use crate::map::{map_model, numeric, Mapped};
+use crate::ng::{self, Mode, NgFail, Plot};
+use crate::parse::{DefRef, Library};
+use serde::{Deserialize, Serialize};
+use std::collections::{BTreeMap, HashMap};
+use std::path::PathBuf;
+use std::time::{Duration, Instant};
+
+/// One model to validate (sent to a worker as a JSON line).
+#[derive(Clone, Debug, Serialize, Deserialize)]
+pub struct Job {
+    pub id: String,
+    pub mpn: String,
+    pub kind: String,
+    /// Catalog `type`: `model:D` or `subckt`.
+    #[serde(rename = "type")]
+    pub ty: String,
+    pub path: PathBuf,
+    pub line: usize,
+    #[serde(default)]
+    pub pins: Vec<String>,
+    /// Set by the pool when the raw text killed ngspice in a previous worker: (reason, at, construct).
+    /// The new worker then runs only the converted deck.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub raw_failed: Option<(String, String, String)>,
+}
+
+/// Engine vs ngspice on the same benches.
+#[derive(Clone, Debug, Default, Serialize, Deserialize)]
+pub struct EngineCmp {
+    /// Largest |error| / tolerance over all compared points (<= 1 passes).
+    pub worst: f64,
+    /// Largest voltage error (V) and current error (A).
+    pub max_dv: f64,
+    pub max_di: f64,
+    /// Where the worst point is: "fwd: V(bsk) at VBS=0.72 (ours .., ngspice ..)".
+    pub at: String,
+    pub pass: bool,
+}
+
+#[derive(Clone, Debug, Default, Serialize, Deserialize)]
+pub struct Outcome {
+    pub id: String,
+    pub mpn: String,
+    pub status: String,
+    #[serde(default, skip_serializing_if = "String::is_empty")]
+    pub reason: String,
+    /// `file:line` the reason points at.
+    #[serde(default, skip_serializing_if = "String::is_empty")]
+    pub at: String,
+    #[serde(default, skip_serializing_if = "String::is_empty")]
+    pub construct: String,
+    /// Converter rules applied (converted status) / conversion notes.
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    pub rules: Vec<String>,
+    #[serde(default, skip_serializing_if = "BTreeMap::is_empty")]
+    pub m: BTreeMap<String, f64>,
+    /// Converted deck vs raw run: largest relative difference of the measurements (both ran).
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub xcheck: Option<f64>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub engine: Option<EngineCmp>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub mapped: Option<Mapped>,
+    /// Behavioural fit (subcircuits): engine type, params, class approx, per-measure errors.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub fit: Option<crate::ic::Fit>,
+    #[serde(default)]
+    pub ms: u64,
+    /// The worker's ngspice cannot recover after this model: the pool restarts the process.
+    #[serde(default, skip_serializing_if = "std::ops::Not::not")]
+    pub dead: bool,
+    /// The raw text killed ngspice before the converted deck could run: rerun the job in a fresh
+    /// worker with `Job::raw_failed`.
+    #[serde(default, skip_serializing_if = "std::ops::Not::not")]
+    pub retry: bool,
+}
+
+impl Outcome {
+    pub fn broken(job: &Job, reason: impl Into<String>, at: impl Into<String>) -> Outcome {
+        Outcome { id: job.id.clone(), mpn: job.mpn.clone(), status: "broken".into(), reason: reason.into(), at: at.into(), ..Default::default() }
+    }
+}
+
+/// A deck assembled for ngspice with the origin of every line.
+pub struct Assembled {
+    pub lines: Vec<String>,
+    pub origin: Vec<Option<(usize, usize)>>,
+}
+
+pub fn assemble(dut: &Deck, title: &str, bench_lines: &[String]) -> Assembled {
+    let mut lines = vec![format!("* {title}")];
+    let mut origin = vec![None];
+    for (l, o) in dut.lines.iter().zip(dut.origin.iter()) {
+        lines.push(l.clone());
+        origin.push(*o);
+    }
+    for l in bench_lines {
+        lines.push(l.clone());
+        origin.push(None);
+    }
+    lines.push(".end".into());
+    origin.push(None);
+    Assembled { lines, origin }
+}
+
+/// "file:line" of an ngspice failure, plus the offending text.
+fn locate(lib: &Library, a: &Assembled, f: &NgFail) -> (String, String) {
+    if let Some(n) = f.deck_line {
+        if n >= 1 && n <= a.lines.len() {
+            let text = a.lines[n - 1].clone();
+            if let Some((fi, ln)) = a.origin[n - 1] {
+                return (format!("{}:{}", lib.display(fi), ln), text);
+            }
+            return (String::new(), text);
+        }
+    }
+    // name-based: an ngspice message usually quotes the instance or model
+    for tok in f.message.split(|c: char| c.is_whitespace() || c == '\'' || c == '"' || c == ':' || c == ',' || c == '(' || c == ')') {
+        if tok.len() < 2 {
+            continue;
+        }
+        let low = tok.to_ascii_lowercase();
+        if matches!(low.as_str(), "error" | "line" | "netlist" | "model" | "unknown" | "the" | "no" | "of" | "in" | "for" | "subcircuit" | "could" | "not" | "find" | "warning") {
+            continue;
+        }
+        for (i, l) in a.lines.iter().enumerate() {
+            if let Some((fi, ln)) = a.origin[i] {
+                if l.to_ascii_lowercase().split_whitespace().next().map(|w| w == low).unwrap_or(false) {
+                    return (format!("{}:{}", lib.display(fi), ln), l.clone());
+                }
+            }
+        }
+    }
+    (String::new(), String::new())
+}
+
+pub struct Worker {
+    lib: Option<(PathBuf, Library)>,
+    last_plots: Option<Vec<Plot>>,
+    pub search: Vec<PathBuf>,
+    pub timeout: Duration,
+    /// Set after ngspice reported it cannot recover: the process must exit.
+    pub dead: bool,
+}
+
+impl Worker {
+    pub fn new(search: Vec<PathBuf>) -> Worker {
+        Worker { lib: None, last_plots: None, search, timeout: Duration::from_secs(12), dead: false }
+    }
+
+    fn take_library(&mut self, path: &PathBuf) -> (PathBuf, Library) {
+        match self.lib.take() {
+            Some((p, l)) if &p == path => (p, l),
+            _ => {
+                let mut lib = Library::with_search(self.search.clone());
+                lib.load_file(path);
+                (path.clone(), lib)
+            }
+        }
+    }
+
+    /// Run the benches of one deck in one mode. Ok(plots) or Err((bench, failure, assembled)).
+    fn run_benches(&mut self, deck: &Deck, benches: &[Bench], prefix: char, model: &str, mode: Mode) -> Result<Vec<Plot>, (String, NgFail, Assembled)> {
+        let mut plots = vec![];
+        for b in benches {
+            let a = assemble(deck, &format!("bspice model bench {} {}", model, b.name), &b.spice_lines(prefix, model));
+            match ng::run(&a.lines, mode, self.timeout) {
+                Ok(p) => plots.push(p),
+                Err(f) => {
+                    if f.fatal {
+                        self.dead = true;
+                    }
+                    // BSPICE_MODELS_DEBUG=<dir>: keep failing decks for inspection
+                    if let Some(d) = std::env::var_os("BSPICE_MODELS_DEBUG") {
+                        let safe: String = model.chars().map(|c| if c.is_ascii_alphanumeric() { c } else { '_' }).collect();
+                        let _ = std::fs::write(PathBuf::from(d).join(format!("{safe}-{}-{:?}.cir", b.name, mode)), format!("{}
+* ngspice: {}
+", a.lines.join("
+"), f.message));
+                    }
+                    return Err((b.name.clone(), f, a));
+                }
+            }
+        }
+        Ok(plots)
+    }
+
+    pub fn validate(&mut self, job: &Job) -> Outcome {
+        let t0 = Instant::now();
+        let mut o = self.validate_inner(job);
+        o.ms = t0.elapsed().as_millis() as u64;
+        o.dead = self.dead;
+        o
+    }
+
+    fn validate_inner(&mut self, job: &Job) -> Outcome {
+        let path = job.path.clone();
+        if !path.is_file() {
+            return Outcome::broken(job, format!("Model file {} does not exist (catalog out of date).", path.display()), String::new());
+        }
+        let (p, lib) = self.take_library(&path);
+        let o = self.validate_lib(job, &lib, &path);
+        self.lib = Some((p, lib));
+        o
+    }
+
+    fn validate_lib(&mut self, job: &Job, lib: &Library, path: &PathBuf) -> Outcome {
+        let path = path.clone();
+        let Some(fid) = lib.file_index(&path).or(if lib.files.is_empty() { None } else { Some(0) }) else {
+            return Outcome::broken(job, format!("Cannot read {}.", path.display()), String::new());
+        };
+        if let Some((line, marker)) = &lib.files[fid].encrypted {
+            return Outcome { id: job.id.clone(), mpn: job.mpn.clone(), status: "encrypted".into(), reason: format!("{marker}: the vendor file is encrypted."), at: format!("{}:{}", lib.display(fid), line), ..Default::default() };
+        }
+        let def = lib.at_line(fid, job.line).or_else(|| {
+            if job.ty == "subckt" {
+                lib.find_subckt(&job.mpn, Some(fid)).map(DefRef::Subckt)
+            } else {
+                lib.find_model(&job.mpn, Some(fid)).map(DefRef::Model)
+            }
+        });
+        let Some(def) = def else {
+            return Outcome::broken(job, format!("No .model / .subckt `{}` at {}:{}.", job.mpn, lib.display(fid), job.line), format!("{}:{}", lib.display(fid), job.line));
+        };
+        let deck = closure(lib, def);
+        if let Some((f, l, m)) = &deck.encrypted {
+            return Outcome { id: job.id.clone(), mpn: job.mpn.clone(), status: "encrypted".into(), reason: format!("{m}: the model body is encrypted."), at: format!("{}:{}", lib.display(*f), l), ..Default::default() };
+        }
+        let (name, mtype, pins, pchan, mparams) = match def {
+            DefRef::Model(i) => {
+                let m = &lib.models[i];
+                (m.name.clone(), m.mtype.clone(), vec![], m.params.iter().any(|p| p.key == "pchan"), Some(m.params.clone()))
+            }
+            DefRef::Subckt(i) => {
+                let s = &lib.subckts[i];
+                (s.name.clone(), String::new(), s.pins.clone(), false, None)
+            }
+        };
+        // numeric env of the file's global .param cards
+        let mut env: HashMap<String, f64> = HashMap::new();
+        for (l, _) in deck.lines.iter().zip(deck.origin.iter()) {
+            if l.to_ascii_lowercase().starts_with(".param") {
+                for (k, v) in crate::convert::param_assignments(l) {
+                    if let Ok(x) = crate::expr::eval_const(&v, &env) {
+                        env.insert(k.to_ascii_lowercase(), x);
+                    }
+                }
+            }
+        }
+        let class = Class::of(&job.kind, &mtype, pchan);
+        let dialect = lib.files[fid].features.dialect().to_string();
+        let conv = convert(lib, &deck, &dialect);
+        let missing = deck.missing.first().cloned();
+        if let Some((mname, mf, ml)) = &missing {
+            let card = deck.origin.iter().position(|o| *o == Some((*mf, *ml))).map(|i| deck.lines[i].clone()).unwrap_or_default();
+            let mut o = Outcome::broken(job, format!("`{mname}` is used but defined nowhere in {} or its includes.", lib.display(*mf)), format!("{}:{}", lib.display(*mf), ml));
+            o.construct = crate::parse::shorten(&card, 160);
+            return o;
+        }
+        if let (DefRef::Subckt(_), Some(xc)) = (def, discrete_subckt_class(&job.kind, &pins)) {
+            return self.validate_discrete_subckt(job, lib, &deck, &conv, xc, &name, &pins);
+        }
+        if class.is_discrete() {
+            // AKO-expanded params for mapping
+            let params = match def {
+                DefRef::Model(i) => {
+                    let m = &lib.models[i];
+                    if m.ako.is_some() {
+                        crate::parse::parse_model_card(conv.deck.lines.iter().find(|l| l.to_ascii_lowercase().starts_with(".model") && l.split_whitespace().nth(1).map(|n| n.eq_ignore_ascii_case(&m.name)).unwrap_or(false)).map(|s| s.as_str()).unwrap_or(""))
+                            .map(|x| x.3)
+                            .unwrap_or_else(|| mparams.clone().unwrap_or_default())
+                    } else {
+                        mparams.clone().unwrap_or_default()
+                    }
+                }
+                _ => vec![],
+            };
+            let nums = numeric(&params, &env).unwrap_or_default();
+            let bv = ["bv", "vb", "vrb", "var"].iter().find_map(|k| nums.get(*k).copied());
+            let benches = discrete(class, bv);
+            let mapped = map_model(&mtype, &job.kind, &params, &env);
+            let mut o = self.run_status(job, lib, &deck, &conv, &benches, class.prefix(), &name, missing);
+            if !o.status.starts_with("broken") && o.status != "encrypted" {
+                if let Some(plots) = self.last_plots.take() {
+                    o.m = discrete_measures(class, &plots);
+                    if mapped.class != "accurate-only" {
+                        let mut e = engine_compare(class, &benches, &plots, &mapped);
+                        if !e.pass && e.worst.is_finite() && e.worst < 1e4 && !self.dead {
+                            // ngspice at the suite reltol may itself be off by ~tolerance: compare
+                            // against a reltol 1e-10 reference (as bs-verify does)
+                            let fine: Vec<Bench> = benches.iter().cloned().map(|mut b| {
+                                b.reltol = 1e-10;
+                                b
+                            }).collect();
+                            let (d, mode) = if o.status == "converted" { (&conv.deck, Mode::Native) } else { (&deck, Mode::Ltpsa) };
+                            if let Ok(p2) = self.run_benches(d, &fine, class.prefix(), &name, mode) {
+                                let mut e2 = engine_compare(class, &benches, &p2, &mapped);
+                                if e2.worst < e.worst {
+                                    e2.at = format!("{} [ngspice reference at reltol 1e-10]", e2.at);
+                                    e = e2;
+                                }
+                            }
+                        }
+                        o.engine = Some(e);
+                    }
+                    // approx: the mapped card drops parameters that matter; a quick_model fit to the
+                    // vendor curves can be the better live equivalent (kept when its error is lower)
+                    if mapped.class == "approx" {
+                        let ident: Vec<Option<usize>> = (0..engine_pins(class).len()).map(Some).collect();
+                        if let Some(mut f) = crate::ic::fit_discrete(class, &job.kind, &o.m, &benches, &ident) {
+                            let var = mapped.variant.as_deref().filter(|v| *v != "4pin");
+                            let mapped_err = crate::ic::discrete_error(class, &o.m, &mapped.ty, var, &mapped.params).unwrap_or(f64::MAX);
+                            // keep the vendor's dynamic / breakdown parameters the DC fit does not set
+                            let mut merged = mapped.params.clone();
+                            for (k, v) in &f.params {
+                                merged.insert(k.clone(), *v);
+                            }
+                            let fvar = f.variant.clone();
+                            let merged_err = crate::ic::discrete_error(class, &o.m, &f.ty, fvar.as_deref().filter(|v| *v != "4pin" && *v != "enh"), &merged).unwrap_or(f64::MAX);
+                            if merged_err <= f.max_err.max(1e-3) * 2.0 {
+                                f.params = merged;
+                                f.max_err = f.max_err.max(merged_err);
+                            }
+                            if f.max_err < mapped_err {
+                                o.fit = Some(f);
+                            }
+                        }
+                    }
+                }
+            }
+            o.mapped = Some(mapped);
+            return o;
+        }
+        // subcircuits
+        crate::ic::validate_ic(self, job, lib, &deck, &conv, class, &name, &pins, missing)
+    }
+}
+
+// The last successful plots of run_status (kept outside the Outcome to avoid serialising them).
+impl Worker {
+    #[allow(clippy::too_many_arguments)]
+    pub(crate) fn run_status(&mut self, job: &Job, lib: &Library, deck: &Deck, conv: &crate::convert::Converted, benches: &[Bench], prefix: char, name: &str, missing: Option<(String, usize, usize)>) -> Outcome {
+        let mut o = Outcome { id: job.id.clone(), mpn: job.mpn.clone(), ..Default::default() };
+        if let Some((reason, at, construct)) = &job.raw_failed {
+            // second attempt: the raw text already killed ngspice, run only the converted deck
+            if conv.unsupported().is_none() {
+                if let Ok(plots) = self.run_benches(&conv.deck, benches, prefix, name, Mode::Native) {
+                    o.status = "converted".into();
+                    o.rules = conv.rules.keys().cloned().collect();
+                    self.last_plots = Some(plots);
+                    return o;
+                }
+            }
+            o.status = "broken".into();
+            o.reason = reason.clone();
+            o.at = at.clone();
+            o.construct = construct.clone();
+            return o;
+        }
+        let raw = self.run_benches(deck, benches, prefix, name, Mode::Ltpsa);
+        if self.dead {
+            // ngspice died on the raw text: report it, the worker restarts (and the pool reruns the
+            // job with only the converted deck)
+            if let Err((b, f, a)) = &raw {
+                let (at, text) = locate(lib, a, f);
+                o.status = "broken".into();
+                o.reason = format!("ngspice ({b} bench, raw text) failed fatally: {}", f.message);
+                o.at = at;
+                o.construct = crate::parse::shorten(&text, 160);
+                o.retry = conv.unsupported().is_none() && !conv.rules.is_empty();
+                return o;
+            }
+        }
+        let rules: Vec<String> = conv.rules.keys().cloned().collect();
+        match raw {
+            Ok(plots) => {
+                o.status = "works".into();
+                // cross-check the converted deck when it differs from the raw text
+                if conv.unsupported().is_none() && !conv.rules.is_empty() && !self.dead {
+                    if let Ok(cp) = self.run_benches(&conv.deck, benches, prefix, name, Mode::Native) {
+                        o.xcheck = Some(max_rel_diff(&plots, &cp));
+                    }
+                }
+                o.rules = rules;
+                self.last_plots = Some(plots);
+            }
+            Err((b, f, a)) => {
+                let (at, text) = locate(lib, &a, &f);
+                let raw_reason = format!("{} bench: {}", b, f.message);
+                if let Some(e) = conv.unsupported() {
+                    o.status = "broken".into();
+                    o.reason = format!("{} (raw text also fails: {raw_reason})", e.message);
+                    o.at = format!("{}:{}", e.file, e.line);
+                    o.construct = e.construct.clone();
+                    return o;
+                }
+                if self.dead {
+                    o.status = "broken".into();
+                    o.reason = raw_reason;
+                    o.at = at;
+                    o.construct = crate::parse::shorten(&text, 160);
+                    return o;
+                }
+                match self.run_benches(&conv.deck, benches, prefix, name, Mode::Native) {
+                    Ok(plots) => {
+                        o.status = "converted".into();
+                        o.rules = rules;
+                        self.last_plots = Some(plots);
+                    }
+                    Err((b2, f2, a2)) => {
+                        let (at2, text2) = locate(lib, &a2, &f2);
+                        o.status = "broken".into();
+                        if let Some((mname, mf, ml)) = &missing {
+                            o.reason = format!("Subcircuit or model `{mname}` is used but defined nowhere in {} or its includes (ngspice: {}).", lib.display(*mf), f.message);
+                            o.at = format!("{}:{}", lib.display(*mf), ml);
+                            return o;
+                        }
+                        o.reason = if f2.message == f.message { raw_reason } else { format!("{raw_reason}; converted deck, {b2} bench: {}", f2.message) };
+                        o.at = if at.is_empty() { at2 } else { at };
+                        o.construct = crate::parse::shorten(if text.is_empty() { &text2 } else { &text }, 160);
+                        if f.kind == "timeout" {
+                            o.reason = format!("{b} bench: {}", f.message);
+                        }
+                    }
+                }
+            }
+        }
+        o
+    }
+}
+
+/// Largest relative difference between two runs of the same benches (all common vectors).
+pub fn max_rel_diff(a: &[Plot], b: &[Plot]) -> f64 {
+    let mut worst: f64 = 0.0;
+    for (pa, pb) in a.iter().zip(b.iter()) {
+        for (k, va) in &pa.v {
+            if let Some(vb) = pb.v.get(k) {
+                let scale = va.iter().fold(0.0f64, |m, x| m.max(x.abs())).max(1e-9);
+                for (x, y) in va.iter().zip(vb.iter()) {
+                    worst = worst.max((x - y).abs() / scale);
+                }
+            }
+        }
+        for (k, va) in &pa.c {
+            if let Some(vb) = pb.c.get(k) {
+                let scale = va.iter().fold(0.0f64, |m, x| m.max(x.0.hypot(x.1))).max(1e-12);
+                for (x, y) in va.iter().zip(vb.iter()) {
+                    worst = worst.max((x.0 - y.0).hypot(x.1 - y.1) / scale);
+                }
+            }
+        }
+    }
+    worst
+}
+
+/// Key measurements of a discrete from its bench plots.
+pub fn discrete_measures(class: Class, plots: &[Plot]) -> BTreeMap<String, f64> {
+    let mut m = BTreeMap::new();
+    match class {
+        Class::Diode => {
+            if let Some(p) = plots.first() {
+                if let (Some(vk), Some(iv)) = (p.get("v(bsk)"), p.get("i(vbs)")) {
+                    let i: Vec<f64> = iv.iter().map(|x| -x).collect();
+                    put(&mut m, "vf_1m", y_at(&i, vk, 1e-3));
+                    put(&mut m, "vf_10m", y_at(&i, vk, 1e-2));
+                    put(&mut m, "vf_100m", y_at(&i, vk, 0.1));
+                    put(&mut m, "vf_1", y_at(&i, vk, 1.0));
+                }
+            }
+            if let Some(p) = plots.get(1) {
+                if let (Some(vk), Some(iv)) = (p.get("v(bsk)"), p.get("i(vbs)")) {
+                    let i: Vec<f64> = iv.iter().map(|x| -x).collect();
+                    put(&mut m, "ir_5v", y_at(vk, &i, -5.0).map(|x| -x));
+                    // breakdown only when the -1 mA crossing is a real knee (not a resistive path)
+                    put(&mut m, "vbr_1m", y_at(&i, vk, -1e-3).map(|x| -x).filter(|v| *v > 1.0));
+                }
+            }
+        }
+        Class::Bjt { pnp } => {
+            let s = if pnp { -1.0 } else { 1.0 };
+            if let Some(p) = plots.first() {
+                if let (Some(ic), Some(ib)) = (p.get("i(vce)"), p.get("i(vbe)")) {
+                    let icv: Vec<f64> = ic.iter().map(|x| -x * s).collect();
+                    let ibv: Vec<f64> = ib.iter().map(|x| -x * s).collect();
+                    let vbe: Vec<f64> = p.x.iter().map(|x| x * s).collect();
+                    put(&mut m, "vbe_1m", y_at(&icv, &vbe, 1e-3));
+                    let hfe: Vec<f64> = icv.iter().zip(ibv.iter()).map(|(c, b)| if b.abs() > 1e-15 { c / b } else { 0.0 }).collect();
+                    put(&mut m, "hfe_1m", y_at(&icv, &hfe, 1e-3));
+                    put(&mut m, "hfe_10m", y_at(&icv, &hfe, 1e-2));
+                }
+            }
+            if let Some(p) = plots.get(1) {
+                if let Some(ic) = p.get("i(vce)") {
+                    let icv: Vec<f64> = ic.iter().map(|x| -x * s).collect();
+                    let vce: Vec<f64> = p.x.iter().map(|x| x * s).collect();
+                    let i5 = y_at(&vce, &icv, 5.0);
+                    let i10 = y_at(&vce, &icv, 10.0);
+                    put(&mut m, "ic_ib100u_5v", i5);
+                    if let (Some(a), Some(b)) = (i5, i10) {
+                        if b > a {
+                            put(&mut m, "vaf_est", Some(a / ((b - a) / 5.0) - 5.0));
+                        }
+                    }
+                }
+            }
+        }
+        Class::Mos { pch, vdmos } => {
+            let s = if pch { -1.0 } else { 1.0 };
+            if let Some(p) = plots.first() {
+                if let Some(id) = p.get("i(vds)") {
+                    let i: Vec<f64> = id.iter().map(|x| -x * s).collect();
+                    let vg: Vec<f64> = p.x.iter().map(|x| x * s).collect();
+                    put(&mut m, if vdmos { "vth_250u" } else { "vth_10u" }, x_at(&vg, &i, if vdmos { 250e-6 } else { 10e-6 }));
+                    put(&mut m, "id_max_vgs", i.last().copied());
+                }
+            }
+            if let Some(p) = plots.get(1) {
+                if let Some(id) = p.get("i(vds)") {
+                    let i: Vec<f64> = id.iter().map(|x| -x * s).collect();
+                    let vd: Vec<f64> = p.x.iter().map(|x| x * s).collect();
+                    if let Some(i1) = y_at(&vd, &i, 0.1) {
+                        if i1 > 0.0 {
+                            put(&mut m, "rds_on", Some(0.1 / i1));
+                        }
+                    }
+                }
+            }
+        }
+        Class::Jfet { pch } => {
+            let s = if pch { -1.0 } else { 1.0 };
+            if let Some(p) = plots.first() {
+                if let Some(id) = p.get("i(vds)") {
+                    let i: Vec<f64> = id.iter().map(|x| -x * s).collect();
+                    let vg: Vec<f64> = p.x.iter().map(|x| x * s).collect();
+                    let idss = i.last().copied();
+                    put(&mut m, "idss", idss);
+                    if let Some(i0) = idss {
+                        put(&mut m, "vgs_off", x_at(&vg, &i, 0.01 * i0));
+                    }
+                }
+            }
+        }
+        _ => {}
+    }
+    m
+}
+
+/// Run our engine on the benches with the mapped part and compare against the ngspice plots
+/// point by point with the verification tolerances (V: 1e-6 V or 1e-6 rel, I: 1e-9 A or 1e-6 rel).
+pub fn engine_compare(class: Class, benches: &[Bench], plots: &[Plot], mp: &Mapped) -> EngineCmp {
+    let mut c = EngineCmp::default();
+    let variant = mp.variant.as_deref().filter(|v| *v != "4pin");
+    let pins = engine_pins(class);
+    for (b, p) in benches.iter().zip(plots.iter()) {
+        let json = b.bsc(&mp.ty, variant, &mp.params, &pins);
+        let circ = match bs_engine::load(&json.to_string()) {
+            Ok(c) => c,
+            Err(d) => {
+                c.worst = f64::MAX;
+                c.at = format!("{}: engine rejected the bench: {}", b.name, d.first().map(|x| x.message.clone()).unwrap_or_default());
+                return c;
+            }
+        };
+        let bench::Ana::Dc { src, start, stop, step } = &b.ana else { continue };
+        let o = bs_engine::analysis::SimOptions { reltol: b.reltol, ..Default::default() };
+        let w = match bs_engine::analysis::dc_sweep_with(&circ, src, *start, *stop, *step, &o) {
+            Ok(w) => w,
+            Err(d) => {
+                c.worst = f64::MAX;
+                c.at = format!("{}: engine failed: {}", b.name, d.first().map(|x| x.message.clone()).unwrap_or_default());
+                return c;
+            }
+        };
+        for (ng_name, our_name, unit) in compared(b) {
+            let (Some(ref_v), Some(ours)) = (p.get(&ng_name), w.get(&our_name)) else { continue };
+            let n = ref_v.len().min(ours.values.len());
+            for k in 0..n {
+                let (a, r) = (ours.values[k], ref_v[k]);
+                let err = (a - r).abs();
+                let (abs_tol, rel): (f64, f64) = if unit == "V" { (1e-6, 1e-6) } else { (1e-9, 1e-6) };
+                let tol = abs_tol.max(rel * r.abs());
+                let ratio = err / tol;
+                if unit == "V" {
+                    c.max_dv = c.max_dv.max(err);
+                } else {
+                    c.max_di = c.max_di.max(err);
+                }
+                if ratio > c.worst {
+                    c.worst = ratio;
+                    c.at = format!("{}: {} at {}={} (ours {:.6e}, ngspice {:.6e})", b.name, our_name, src, crate::text::fmt_num(w.t.get(k).copied().unwrap_or(0.0)), a, r);
+                }
+            }
+        }
+    }
+    c.pass = c.worst <= 1.0;
+    c
+}
+
+impl Worker {
+    pub(crate) fn take_plots(&mut self) -> Option<Vec<Plot>> {
+        self.last_plots.take()
+    }
+}
+
+/// Discrete parts modelled as subcircuits (Diodes Inc zeners, vendor power MOSFETs, ...):
+/// (class, role of each subckt pin as an index into the class bench node order).
+pub fn discrete_subckt_class(kind: &str, pins: &[String]) -> Option<(Class, Vec<Option<usize>>)> {
+    let low: Vec<String> = pins.iter().map(|p| p.to_ascii_lowercase()).collect();
+    let find = |names: &[&str]| {
+        low.iter().position(|p| names.contains(&p.as_str())).or_else(|| {
+            // long names: drainin, gate_int, source1 ...
+            low.iter().position(|p| names.iter().any(|n| n.len() >= 4 && p.starts_with(n)))
+        })
+    };
+    match kind {
+        "diode" | "zener" | "schottky" | "led" if pins.len() == 2 => {
+            let a = find(&["a", "anode", "an", "p", "+"]);
+            let k = find(&["k", "c", "cathode", "kat", "n", "-"]);
+            let perm = match (a, k) {
+                (Some(0), _) | (_, Some(1)) | (None, None) => vec![Some(0), Some(1)],
+                _ => vec![Some(1), Some(0)],
+            };
+            Some((Class::Diode, perm))
+        }
+        "nmos" | "pmos" if pins.len() >= 3 => {
+            let d = find(&["d", "drain", "dr"]);
+            let g = find(&["g", "gate", "gt"]);
+            let s = find(&["s", "source", "src", "sr"]);
+            let mut perm = vec![None; pins.len()];
+            match (d, g, s) {
+                (Some(d), Some(g), Some(s)) => {
+                    perm[d] = Some(0);
+                    perm[g] = Some(1);
+                    perm[s] = Some(2);
+                }
+                _ => {
+                    perm[0] = Some(0);
+                    perm[1] = Some(1);
+                    perm[2] = Some(2);
+                }
+            }
+            Some((Class::Mos { pch: kind == "pmos", vdmos: true }, perm))
+        }
+        "npn" | "pnp" if pins.len() >= 3 => {
+            let c = find(&["c", "collector", "col"]);
+            let b = find(&["b", "base"]);
+            let e = find(&["e", "emitter", "emi"]);
+            let mut perm = vec![None; pins.len()];
+            match (c, b, e) {
+                (Some(c), Some(b), Some(e)) => {
+                    perm[c] = Some(0);
+                    perm[b] = Some(1);
+                    perm[e] = Some(2);
+                }
+                _ => {
+                    perm[0] = Some(0);
+                    perm[1] = Some(1);
+                    perm[2] = Some(2);
+                }
+            }
+            Some((Class::Bjt { pnp: kind == "pnp" }, perm))
+        }
+        "jfet" if pins.len() == 3 => Some((Class::Jfet { pch: false }, vec![Some(0), Some(1), Some(2)])),
+        _ => None,
+    }
+}
+
+/// Re-target a discrete bench at a subcircuit: the DUT node list follows the subckt pin order,
+/// unused pins get 1 MΩ to ground.
+pub fn remap_bench(b: &Bench, perm: &[Option<usize>], pins: &[String]) -> Bench {
+    let mut out = b.clone();
+    let mut extra = vec![];
+    let mut tcase = false;
+    for e in out.els.iter_mut() {
+        if let crate::bench::El::Dut { nodes } = e {
+            let class_nodes = nodes.clone();
+            let mut n2 = vec![];
+            for (i, p) in perm.iter().enumerate() {
+                match p.and_then(|k| class_nodes.get(k).cloned()) {
+                    Some(n) => n2.push(n),
+                    None => {
+                        let pn = pins.get(i).map(|s| s.to_ascii_lowercase()).unwrap_or_default();
+                        if matches!(pn.as_str(), "tcase" | "tc" | "tamb" | "ta" | "temp" | "tref" | "t_case" | "case") {
+                            // thermal pins of vendor power models (Infineon Tj/Tcase): case at 25 °C
+                            if !tcase {
+                                extra.push(crate::bench::El::V { name: "VTCASE".into(), p: "bstc".into(), n: "0".into(), src: crate::bench::Src::Dc(25.0) });
+                                tcase = true;
+                            }
+                            n2.push("bstc".into());
+                            continue;
+                        }
+                        let n = format!("bsx{i}");
+                        extra.push(crate::bench::El::R { name: format!("RX{i}"), a: n.clone(), b: "0".into(), r: 1e6 });
+                        n2.push(n);
+                    }
+                }
+            }
+            *nodes = n2;
+        }
+    }
+    out.els.extend(extra);
+    out
+}
+
+impl Worker {
+    #[allow(clippy::too_many_arguments)]
+    fn validate_discrete_subckt(&mut self, job: &Job, lib: &Library, deck: &Deck, conv: &crate::convert::Converted, xc: (Class, Vec<Option<usize>>), name: &str, pins: &[String]) -> Outcome {
+        let (class, perm) = xc;
+        // the catalog kind can have the wrong polarity (P-channel parts filed under nmos): try both
+        let try_classes: Vec<Class> = match class {
+            Class::Jfet { .. } => vec![Class::Jfet { pch: false }, Class::Jfet { pch: true }],
+            Class::Mos { pch, vdmos } => vec![Class::Mos { pch, vdmos }, Class::Mos { pch: !pch, vdmos }],
+            Class::Bjt { pnp } => vec![Class::Bjt { pnp }, Class::Bjt { pnp: !pnp }],
+            c => vec![c],
+        };
+        let mut first: Option<Outcome> = None;
+        for cl in try_classes {
+            let benches: Vec<Bench> = discrete(cl, None).iter().map(|b| {
+                let mut b = remap_bench(b, &perm, pins);
+                b.reltol = 1e-4;
+                b
+            }).collect();
+            let mut o = self.run_status(job, lib, deck, conv, &benches, 'X', name, None);
+            if o.status == "broken" || o.status == "encrypted" {
+                return first.unwrap_or(o);
+            }
+            let Some(plots) = self.last_plots.take() else { return o };
+            o.m = discrete_measures(cl, &plots);
+            let plausible = match cl {
+                Class::Jfet { .. } => o.m.get("idss").map(|i| *i > 1e-7).unwrap_or(false),
+                Class::Mos { .. } => o.m.get("id_max_vgs").map(|i| *i > 1e-4).unwrap_or(false),
+                Class::Bjt { .. } => o.m.get("hfe_1m").map(|h| *h > 1.0).unwrap_or(false),
+                _ => true,
+            };
+            if !plausible {
+                if first.is_none() {
+                    first = Some(o);
+                }
+                continue;
+            }
+            o.fit = crate::ic::fit_discrete(cl, &job.kind, &o.m, &benches, &perm);
+            if o.fit.is_none() {
+                o.reason = format!("Runs; the {cl:?} bench measurements were not enough for a live-view fit (pins {}).", pins.join(" "));
+            }
+            return o;
+        }
+        let mut o = first.unwrap_or_else(|| Outcome::broken(job, "No bench ran.", ""));
+        if o.status == "works" || o.status == "converted" {
+            o.reason = format!("Runs, but does not conduct like a {} with pins {} (no live-view fit).", job.kind, pins.join(" "));
+        }
+        o
+    }
+}

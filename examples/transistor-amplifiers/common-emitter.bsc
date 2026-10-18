@@ -3,7 +3,7 @@
   "name": "Common-emitter amplifier (2N3904)",
   "category": "Transistor amplifiers",
   "description": "R1/R2 bias the base at 2.1 V, RE sets about 1.4 mA, and CE bypasses RE for AC, so the gain is about −RC‖RL / r_e ≈ −150. A 10 mV input comes out inverted at about 1.5 V; remove CE and the gain drops to RC/RE ≈ 4.7.",
-  "sim": {"dt":0.000001,"speed":0.002,"vRange":12,"simulate":{"stop":0.01,"maxStep":0.000001}},
+  "sim": {"dt":0.000001,"speed":0.002,"vRange":12,"simulate":{"stop":0.01,"maxStep":0.000001},"ac":{"source":"V1","fStart":10,"fStop":1000000000,"ppd":20}},
   "parts": [
     {"id":"VCC","type":"vdc","pins":[[2,8],[2,12]],"p":{"v":12}},
     {"id":"V1","type":"vsin","pins":[[6,12],[6,16]],"p":{"amp":0.01,"freq":1000}},
@@ -25,7 +25,9 @@
     [18,13,22,13], [18,8,20,8], [20,8,21,8], [25,8,26,8]
   ],
   "labels": [
-    {"name":"VOUT","at":[26,8]}
+    {"name":"VOUT","at":[26,8]},
+    {"name":"IN","at":[6,10]},
+    {"name":"COLLECTOR","at":[18,8]}
   ],
   "probes": [
     {"label":"V in","kind":"v","at":[6,10]},

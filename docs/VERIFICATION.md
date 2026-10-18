@@ -14,6 +14,7 @@ target/release/bspice verify verification/circuits/rc_step.bsc          # one ci
 target/release/bspice verify verification/circuits --failures           # only failing rows
 target/release/bspice verify examples --all                             # examples, auto spec (below)
 target/release/bspice verify-vendor --html verification/vendor-report.html
+target/release/bspice verify-approx                                     # approximate-class blocks
 target/release/bspice report examples/basics/rc-charge.bsc --html out.html
 ```
 
@@ -128,6 +129,33 @@ LTspice parameter removal, `ako:` expansion, DEVICES.md -> model node mapping) a
 the untouched file. A swapped pin map is detected (test `vendor_path_catches_a_wrong_pin_map`). Vendor
 runs use ngspice's default tolerances, as Simulate does (LM358/NS stops with "timestep too small" at
 reltol 1e-6 even in a direct run).
+
+## Vendor-model path for `.bsc` files
+
+A `subckt` part (docs/DEVICES.md) with `model`, `lib` and `pinmap` (our pin index for each subckt node,
+in node order) is exported by `bspice export-spice` through `bs_verify::vendor::export_with_vendor`: the
+model file is found next to the circuit or in KiCad-Spice-Library, decoded, the named `.subckt` /
+`.model` is extracted with its dependencies, converted (LTspice informational parameters, `ako:`,
+`Rser` / `Rpar` / `Cpar` on C and L, RKM numbers, `temp`, `.param` ordering) and inlined, and the part
+becomes `X<id> <nets in pinmap order> <model>`. Constructs ngspice cannot run (LTspice ideal-diode models,
+A-devices, encrypted files) are refused with the file, line and construct named.
+
+`bspice verify <dir> --all` also handles circuits with vendor `subckt` parts: when every vendor part has a
+behavioural equivalent (`equiv`), ngspice runs the vendor models (default reltol 1e-3, as Simulate) and
+bs-engine the equivalents, and the circuit is reported as APPROX ±x % (worst transient voltage error in %
+of range), never PASS / FAIL. Without an equivalent the circuit is SKIP ("accurate-only"). Example:
+`verification/circuits/vendor/lm358_equiv.bsc` (LM358/NS vs the op-amp macromodel: APPROX ±26.8 %, on the
+virtual-ground node; the output is within 0.36 % of range).
+
+## Approximate class
+
+`bspice verify-approx` (and the "Approximate class" section of verification/report.html) runs each
+behavioural block in a small circuit in bs-engine and the same circuit with a reference in ngspice (vendor
+model, transistor-level circuit) or a closed form, and measures gain, -3 dB frequency, slew rate,
+output voltage, dropout, ripple, delay, frequency or duty. The worst error per device type is stored in
+`verification/status.json` and shown by `bspice report` as "approximate ±x %". Current: opamp ±21.7 %
+(bandwidth vs LM358/NS), comparator ±85 % (delay, F10), reg:buck ±98 % (ripple, F11), reg:ldo ±1.3 %, ldo:adj3 ±0.8 %, buckic:async ±100 % (averaged, F12),
+vref ±0.0 %, timer555 ±1.2 %. Controller ICs (`pwmctl`) have no engine model yet and no reference here.
 
 ## Reports
 

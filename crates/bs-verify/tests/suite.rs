@@ -47,4 +47,12 @@ fn vendor_path_catches_a_wrong_pin_map() {
     fx[4].node_order = &["b", "c", "e"]; // swapped collector / base
     let bad = bs_verify::vendor::run_fixture(&lib, &fx[4]);
     assert!(!bad.pass, "a swapped pin map must not match the direct run");
+    // subckt part (`.bsc` model / lib / pinmap): LM358 with in+ and in- swapped
+    let k = fx.iter().position(|f| f.model == "LM358/NS").unwrap();
+    let ok = bs_verify::vendor::run_fixture(&lib, &fx[k]);
+    assert!(ok.pass, "{:?}", ok.error);
+    assert!(ok.ours_line.starts_with("XU1 "), "{}", ok.ours_line);
+    fx[k].node_order = &["in-", "in+", "v+", "v-", "out"];
+    let bad = bs_verify::vendor::run_fixture(&lib, &fx[k]);
+    assert!(!bad.pass, "a swapped subckt pinmap must not match the direct run");
 }

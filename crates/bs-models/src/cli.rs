@@ -1,0 +1,368 @@
+//! `bspice models ...` (wired in crates/bs-cli/src/models_cmd.rs).
+
+use crate::catalog::{default_search_dirs, Catalog, Entry};
+use crate::pool::{self, PoolOpts};
+use crate::validate::Job;
+use serde_json::{json, Map, Value};
+use std::collections::BTreeMap;
+use std::path::{Path, PathBuf};
+use std::time::{Duration, Instant};
+
+pub const USAGE: &str = "bspice models: vendor SPICE model pipeline (docs/MODELS.md)
+
+  bspice models validate [--kind diode,npn|all] [--limit N] [--jobs 24] [--force] [--retry-broken]
+                         [--mpn NAME] [--catalog ui/public/catalog] [--timeout 60]
+        run the device-class benches in ngspice (parallel, resumable), write
+        ui/public/catalog/model-status/<kind>.json and model-params/<kind>.json
+  bspice models stats [--kind K]          counts per kind and status from the shards
+  bspice models parse <file>              models, subcircuits and diags of a library file (JSON)
+  bspice models convert <file> <name>     ngspice-native deck of one model + rules + diags
+  bspice models show <mpn|id> [--kind K]  status and live-view params of a catalog model
+  bspice models worker                    (internal) validation worker on stdin/stdout";
+
+fn opt<'a>(opts: &'a [(String, String)], names: &[&str]) -> Option<&'a str> {
+    opts.iter().rev().find(|(k, _)| names.contains(&k.as_str())).map(|(_, v)| v.as_str())
+}
+
+fn flag(opts: &[(String, String)], flags: &[String], name: &str) -> bool {
+    flags.iter().any(|f| f == name) || opts.iter().any(|(k, v)| k == name && (v == "1" || v == "true" || v.is_empty()))
+}
+
+/// Entry point. `pos` excludes "models"; returns the process exit code.
+pub fn run(pos: &[String], opts: &[(String, String)], flags: &[String]) -> i32 {
+    let Some(cmd) = pos.first() else {
+        println!("{USAGE}");
+        return 2;
+    };
+    match cmd.as_str() {
+        "worker" => pool::worker_main(default_search_dirs()),
+        "validate" => validate(opts, flags),
+        "stats" => stats(opts),
+        "parse" => parse_cmd(pos),
+        "convert" => convert_cmd(pos),
+        "show" => show(pos, opts),
+        "help" | "--help" => {
+            println!("{USAGE}");
+            0
+        }
+        other => {
+            eprintln!("bspice models: unknown subcommand `{other}`.\n{USAGE}");
+            2
+        }
+    }
+}
+
+fn catalog(opts: &[(String, String)]) -> Result<Catalog, String> {
+    let dir = match opt(opts, &["catalog"]) {
+        Some(d) => PathBuf::from(d),
+        None => Catalog::find_default().ok_or("No ui/public/catalog/categories.json above the working directory; pass --catalog <dir>.")?,
+    };
+    Catalog::open(&dir)
+}
+
+fn kinds(cat: &Catalog, opts: &[(String, String)]) -> Vec<String> {
+    match opt(opts, &["kind", "k"]) {
+        None | Some("all") => {
+            // discretes first, then ICs, then the rest
+            let order = ["diode", "zener", "schottky", "led", "npn", "pnp", "jfet", "nmos", "pmos", "opamp", "comparator", "reference", "regulator", "timer", "logic", "other"];
+            let mut v: Vec<String> = order.iter().filter(|k| cat.files.contains_key(**k)).map(|s| s.to_string()).collect();
+            for k in cat.kinds() {
+                if !v.contains(&k) {
+                    v.push(k);
+                }
+            }
+            v
+        }
+        Some(k) => k.split(',').map(|s| s.trim().to_string()).filter(|s| !s.is_empty()).collect(),
+    }
+}
+
+fn job_of(cat: &Catalog, e: &Entry) -> Option<Job> {
+    Some(Job { id: e.id.clone(), mpn: e.mpn.clone(), kind: e.kind.clone(), ty: e.ty.clone(), path: cat.path_of(e)?, line: e.line, pins: e.pins.clone(), raw_failed: None })
+}
+
+fn validate(opts: &[(String, String)], flags: &[String]) -> i32 {
+    let cat = match catalog(opts) {
+        Ok(c) => c,
+        Err(e) => {
+            eprintln!("bspice models validate: {e}");
+            return 1;
+        }
+    };
+    let status_dir = cat.dir.join("model-status");
+    let params_dir = cat.dir.join("model-params");
+    let limit: usize = opt(opts, &["limit", "n"]).and_then(|s| s.parse().ok()).unwrap_or(usize::MAX);
+    let workers: usize = opt(opts, &["jobs", "j"]).and_then(|s| s.parse().ok()).unwrap_or(24);
+    let timeout: u64 = opt(opts, &["timeout"]).and_then(|s| s.parse().ok()).unwrap_or(75);
+    let force = flag(opts, flags, "force");
+    let retry = flag(opts, flags, "retry-broken");
+    let mpn = opt(opts, &["mpn"]).map(|s| s.to_ascii_lowercase());
+    let exe = match std::env::current_exe() {
+        Ok(e) => e,
+        Err(e) => {
+            eprintln!("bspice models validate: cannot find the bspice executable: {e}");
+            return 1;
+        }
+    };
+    let mut grand: BTreeMap<String, BTreeMap<String, usize>> = BTreeMap::new();
+    for kind in kinds(&cat, opts) {
+        let entries = match cat.entries(&kind) {
+            Ok(e) => e,
+            Err(e) => {
+                eprintln!("bspice models validate: {e}");
+                return 1;
+            }
+        };
+        // existing results are always kept; --force reruns the selected models
+        let mut status = pool::load_status(&status_dir, &kind);
+        let mut params: BTreeMap<String, Value> = load_params(&params_dir, &kind);
+        let mut jobs: Vec<Job> = entries
+            .iter()
+            .filter(|e| mpn.as_ref().map(|m| e.mpn.to_ascii_lowercase() == *m || e.id == *m).unwrap_or(true))
+            .filter(|e| match status.get(&e.id) {
+                _ if force => true,
+                None => true,
+                Some(v) => retry && v.get("s").and_then(|s| s.as_str()) == Some("broken"),
+            })
+            .filter_map(|e| job_of(&cat, e))
+            .collect();
+        jobs.sort_by(|a, b| (a.path.as_os_str(), a.line).cmp(&(b.path.as_os_str(), b.line)));
+        if jobs.len() > limit {
+            // spread the sample over the whole catalog (not just the first files)
+            let step = jobs.len() as f64 / limit as f64;
+            jobs = (0..limit).map(|i| jobs[(i as f64 * step) as usize].clone()).collect();
+        }
+        let n = jobs.len();
+        eprintln!("models validate {kind}: {n} to run ({} already stored), {workers} workers", status.len());
+        if n == 0 {
+            let c = counts(&status);
+            grand.insert(kind.clone(), c);
+            continue;
+        }
+        let t0 = Instant::now();
+        let mut last_write = Instant::now();
+        let po = PoolOpts { workers, job_timeout: Duration::from_secs(timeout), program: exe.clone(), args: vec!["models".into(), "worker".into()], recycle: 400 };
+        let kind2 = kind.clone();
+        pool::run(jobs, po, |o, i, total| {
+            match pool::params_record(&o) {
+                Some(p) => {
+                    params.insert(o.id.clone(), p);
+                }
+                None => {
+                    params.remove(&o.id);
+                }
+            }
+            status.insert(o.id.clone(), pool::status_record(&o));
+            if i % 200 == 0 || i == total {
+                let el = t0.elapsed().as_secs_f64();
+                eprintln!("  {kind2}: {i}/{total} ({:.1}/s, eta {:.0} s)", i as f64 / el, (total - i) as f64 / (i as f64 / el).max(1e-9));
+            }
+            if last_write.elapsed() > Duration::from_secs(60) {
+                let _ = write_all(&status_dir, &params_dir, &kind2, &status, &params);
+                last_write = Instant::now();
+            }
+        });
+        if let Err(e) = write_all(&status_dir, &params_dir, &kind, &status, &params) {
+            eprintln!("bspice models validate: cannot write shards for {kind}: {e}");
+            return 1;
+        }
+        let c = counts(&status);
+        eprintln!("models validate {kind}: done in {:.0} s: {}", t0.elapsed().as_secs_f64(), fmt_counts(&c));
+        grand.insert(kind, c);
+    }
+    let _ = write_index(&status_dir);
+    println!("{}", serde_json::to_string_pretty(&grand).unwrap_or_default());
+    0
+}
+
+fn load_params(dir: &Path, kind: &str) -> BTreeMap<String, Value> {
+    let p = dir.join(format!("{kind}.json"));
+    let Ok(t) = std::fs::read_to_string(p) else { return BTreeMap::new() };
+    let Ok(Value::Object(m)) = serde_json::from_str::<Value>(&t) else { return BTreeMap::new() };
+    match m.get("models") {
+        Some(Value::Object(mm)) => mm.iter().map(|(k, v)| (k.clone(), v.clone())).collect(),
+        _ => BTreeMap::new(),
+    }
+}
+
+pub fn counts(status: &BTreeMap<String, Value>) -> BTreeMap<String, usize> {
+    let mut c: BTreeMap<String, usize> = BTreeMap::new();
+    for v in status.values() {
+        let s = v.get("s").and_then(|s| s.as_str()).unwrap_or("?").to_string();
+        *c.entry(s).or_insert(0) += 1;
+        if let Some(cl) = v.get("class").and_then(|s| s.as_str()) {
+            *c.entry(format!("class:{cl}")).or_insert(0) += 1;
+        }
+        if let Some(e) = v.get("engine") {
+            let k = if e.get("pass").and_then(|p| p.as_bool()).unwrap_or(false) { "engine:pass" } else { "engine:fail" };
+            *c.entry(k.into()).or_insert(0) += 1;
+            if v.get("class").and_then(|s| s.as_str()) == Some("exact") {
+                let k = if e.get("pass").and_then(|p| p.as_bool()).unwrap_or(false) { "exact:pass" } else { "exact:fail" };
+                *c.entry(k.into()).or_insert(0) += 1;
+            }
+        }
+        if v.get("fit_err").is_some() {
+            *c.entry("fit".into()).or_insert(0) += 1;
+        }
+    }
+    c.insert("total".into(), status.len());
+    c
+}
+
+fn fmt_counts(c: &BTreeMap<String, usize>) -> String {
+    c.iter().map(|(k, v)| format!("{k} {v}")).collect::<Vec<_>>().join(", ")
+}
+
+fn write_all(sd: &Path, pd: &Path, kind: &str, status: &BTreeMap<String, Value>, params: &BTreeMap<String, Value>) -> std::io::Result<()> {
+    let now = now_utc();
+    let mut h = Map::new();
+    h.insert("kind".into(), json!(kind));
+    h.insert("generated".into(), json!(now));
+    h.insert("counts".into(), json!(counts(status)));
+    h.insert("about".into(), json!("Validation status per catalog model id (bspice models validate). s: works | converted | encrypted | broken. See docs/MODELS.md."));
+    pool::write_shards(sd, kind, status, h)?;
+    std::fs::create_dir_all(pd)?;
+    let mut classes: BTreeMap<String, usize> = BTreeMap::new();
+    for v in params.values() {
+        *classes.entry(v.get("class").and_then(|c| c.as_str()).unwrap_or("?").to_string()).or_insert(0) += 1;
+    }
+    let mut h = Map::new();
+    h.insert("kind".into(), json!(kind));
+    h.insert("generated".into(), json!(now));
+    h.insert("classes".into(), json!(classes));
+    h.insert("about".into(), json!("Live-view parameters per catalog model id: engine type/variant/params (numeric only), class exact | approx | accurate-only. See docs/MODELS.md."));
+    pool::write_shards(pd, kind, params, h)?;
+    Ok(())
+}
+
+fn write_index(sd: &Path) -> std::io::Result<()> {
+    let mut kinds = Map::new();
+    if let Ok(rd) = std::fs::read_dir(sd) {
+        let mut names: Vec<String> = rd.flatten().map(|e| e.file_name().to_string_lossy().to_string()).filter(|n| n.ends_with(".json") && n != "index.json").collect();
+        names.sort();
+        for n in names {
+            let Ok(t) = std::fs::read_to_string(sd.join(&n)) else { continue };
+            let Ok(v) = serde_json::from_str::<Value>(&t) else { continue };
+            let k = v.get("kind").and_then(|k| k.as_str()).unwrap_or("").to_string();
+            let e = kinds.entry(k).or_insert_with(|| json!({ "files": [], "counts": v.get("counts").cloned().unwrap_or(Value::Null) }));
+            e["files"].as_array_mut().unwrap().push(json!(n));
+        }
+    }
+    std::fs::write(sd.join("index.json"), serde_json::to_string_pretty(&json!({ "generated": now_utc(), "kinds": kinds })).unwrap_or_default())
+}
+
+fn stats(opts: &[(String, String)]) -> i32 {
+    let cat = match catalog(opts) {
+        Ok(c) => c,
+        Err(e) => {
+            eprintln!("bspice models stats: {e}");
+            return 1;
+        }
+    };
+    let sd = cat.dir.join("model-status");
+    let mut all = BTreeMap::new();
+    for k in kinds(&cat, opts) {
+        let s = pool::load_status(&sd, &k);
+        if !s.is_empty() {
+            all.insert(k, counts(&s));
+        }
+    }
+    println!("{}", serde_json::to_string_pretty(&all).unwrap_or_default());
+    0
+}
+
+fn parse_cmd(pos: &[String]) -> i32 {
+    let Some(f) = pos.get(1) else {
+        eprintln!("bspice models parse <file>");
+        return 2;
+    };
+    let mut lib = crate::Library::with_search(default_search_dirs());
+    if lib.load_file(Path::new(f)).is_none() {
+        for d in &lib.diags {
+            eprintln!("{}", d.text());
+        }
+        return 1;
+    }
+    let models: Vec<Value> = lib.models.iter().map(|m| json!({ "name": m.name, "type": m.mtype, "file": lib.display(m.file), "line": m.line, "params": m.params.len(), "level": m.level(), "encrypted": m.encrypted })).collect();
+    let subckts: Vec<Value> = lib.subckts.iter().map(|s| json!({ "name": s.name, "pins": s.pins, "file": lib.display(s.file), "line": s.line, "body": s.body.len(), "encrypted": s.encrypted.is_some() })).collect();
+    let files: Vec<Value> = lib.files.iter().map(|f| json!({ "file": f.display, "encoding": f.encoding.name(), "dialect": f.features.dialect(), "cards": f.cards, "encrypted": f.encrypted.is_some() })).collect();
+    println!("{}", serde_json::to_string_pretty(&json!({ "files": files, "models": models, "subckts": subckts, "diags": lib.diags })).unwrap_or_default());
+    0
+}
+
+fn convert_cmd(pos: &[String]) -> i32 {
+    let (Some(f), Some(name)) = (pos.get(1), pos.get(2)) else {
+        eprintln!("bspice models convert <file> <model or subckt name>");
+        return 2;
+    };
+    let mut lib = crate::Library::with_search(default_search_dirs());
+    let Some(fid) = lib.load_file(Path::new(f)) else {
+        for d in &lib.diags {
+            eprintln!("{}", d.text());
+        }
+        return 1;
+    };
+    let Some(def) = lib.find_subckt(name, Some(fid)).map(crate::parse::DefRef::Subckt).or_else(|| lib.find_model(name, Some(fid)).map(crate::parse::DefRef::Model)) else {
+        eprintln!("bspice models convert: no .model or .subckt named `{name}` in {f} or its includes.");
+        return 1;
+    };
+    let deck = crate::deck::closure(&lib, def);
+    let c = crate::convert::convert(&lib, &deck, lib.files[fid].features.dialect());
+    print!("{}", c.deck.text());
+    eprintln!("rules: {}", c.rules.iter().map(|(k, v)| format!("{k} x{v}")).collect::<Vec<_>>().join(", "));
+    for d in &c.diags {
+        eprintln!("{}", d.text());
+    }
+    if c.unsupported().is_some() {
+        1
+    } else {
+        0
+    }
+}
+
+fn show(pos: &[String], opts: &[(String, String)]) -> i32 {
+    let Some(q) = pos.get(1).map(|s| s.to_ascii_lowercase()) else {
+        eprintln!("bspice models show <mpn|id>");
+        return 2;
+    };
+    let cat = match catalog(opts) {
+        Ok(c) => c,
+        Err(e) => {
+            eprintln!("bspice models show: {e}");
+            return 1;
+        }
+    };
+    let mut found = vec![];
+    for k in kinds(&cat, opts) {
+        let Ok(es) = cat.entries(&k) else { continue };
+        let st = pool::load_status(&cat.dir.join("model-status"), &k);
+        let pa = load_params(&cat.dir.join("model-params"), &k);
+        for e in es.iter().filter(|e| e.id == q || e.mpn.to_ascii_lowercase() == q) {
+            found.push(json!({ "entry": e, "status": st.get(&e.id), "params": pa.get(&e.id) }));
+        }
+    }
+    println!("{}", serde_json::to_string_pretty(&found).unwrap_or_default());
+    if found.is_empty() {
+        1
+    } else {
+        0
+    }
+}
+
+pub fn now_utc() -> String {
+    let secs = std::time::SystemTime::now().duration_since(std::time::UNIX_EPOCH).map(|d| d.as_secs()).unwrap_or(0) as i64;
+    let days = secs.div_euclid(86400);
+    let rem = secs.rem_euclid(86400);
+    // civil from days (Howard Hinnant)
+    let z = days + 719468;
+    let era = z.div_euclid(146097);
+    let doe = z - era * 146097;
+    let yoe = (doe - doe / 1460 + doe / 36524 - doe / 146096) / 365;
+    let y = yoe + era * 400;
+    let doy = doe - (365 * yoe + yoe / 4 - yoe / 100);
+    let mp = (5 * doy + 2) / 153;
+    let d = doy - (153 * mp + 2) / 5 + 1;
+    let m = if mp < 10 { mp + 3 } else { mp - 9 };
+    let y = if m <= 2 { y + 1 } else { y };
+    format!("{y:04}-{m:02}-{d:02}T{:02}:{:02}:{:02}Z", rem / 3600, (rem % 3600) / 60, rem % 60)
+}

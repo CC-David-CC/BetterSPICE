@@ -27,7 +27,8 @@ Humans and AI agents write these files the same way: with any editor, then `bspi
   "thermal":    { "<key>": <quantity>, ... },
   "curves":     { "<key>": <curve>, ... },
   "model":      { "live": { ... }, "spice": { ... } },
-  "provenance": { ... }
+  "provenance": { ... },
+  "symbol":     { ... }
 }
 ```
 
@@ -40,10 +41,10 @@ Required: `bspart`, `kind`, `identity.mpn`, and every field the template marks `
 | `passive.resistor` | `resistor.json` | `res` |
 | `passive.capacitor` | `capacitor.json` | `cap` (with `esr`) |
 | `passive.inductor` | `inductor.json` | `ind` (with `dcr`) |
-| `passive.crystal` | `crystal.json` | none yet (Simulate only, see §9) |
+| `timing.xtal` | `crystal.json` (= `ext/xtal.json`) | `xtal` (Butterworth–Van Dyke, DEVICES_EXT.md A14) |
 | `passive.transformer` | `transformer.json` | `xfmr` |
-| `passive.fuse` | `fuse.json` | `fuse` |
-| `electromech.relay` | `relay.json` | `vswitch` (contacts; coil drawn as c+/c−) |
+| `protection.fuse` | `fuse.json` (= `ext/fuse.json`) | `fuse` (fast / slow / breaker, DEVICES_EXT.md A8) |
+| `electromech.relay` | `relay.json` (= `ext/relay.json`) | `relay` (coil + contacts, DEVICES_EXT.md A1) |
 | `diode.rectifier` | `diode.json` | `diode` variant `rectifier` / `signal` |
 | `diode.schottky` | `schottky.json` | `diode` variant `schottky` |
 | `diode.zener` | `zener.json` | `diode` variant `zener` |
@@ -70,6 +71,9 @@ Required: `bspart`, `kind`, `identity.mpn`, and every field the template marks `
 | `converter.adc` | `adc.json` | `adc` |
 | `converter.dac` | `dac.json` | `dac` |
 | `timing.pll` | `pll.json` | `vco` (the PFD and divider are separate blocks) |
+| every other extended kind | `ext/<type>.json` (AG7, one per DEVICES_EXT.md type) | the template's `device`; each field's `param` names the device parameter it fills |
+
+`parts/templates/index.json` lists every template (top level and `ext/`) with its `file`. The relay, fuse and crystal templates at the top level are copies of their extended versions (`parts/templates/_src/build_templates.py` copies them), so the old stand-in kinds `passive.crystal` / `passive.fuse` and the `vswitch` relay mapping are gone. Extended templates also use the groups *Mechanical* and *Optical* (both stored in `electrical`).
 
 ## 4. `identity`
 
@@ -186,7 +190,7 @@ Points are `[x, y]` in SI units, sorted by strictly increasing `x`, at least one
 
 - `live` is optional. When absent, `to_bsc_part()` derives the device and its parameters from the quantities (rules in §10). When present, `live.p` **overrides** derived values key by key (use it to tune a model to match a curve). `live.device` must be the template's device (or one of its allowed devices). `live.pins` maps each device pin name (DEVICES.md order) to a package pin number.
 - `spice` is optional and used only by **Simulate** (through ngspice). `file` is relative to the `.bspart` file. `pins` lists, in `.subckt` node order, the package pin number each subckt node connects to. `dialect` is `spice3`, `pspice`, `ltspice` or `hspice` (see docs/MODELS.md). `encrypted: true` means the file cannot be converted; Simulate falls back to the live model and says so.
-- Kinds with no live device (`passive.crystal`) make `to_bsc_part()` return an error that says so; they still validate and can be simulated through `model.spice`.
+- Kinds with no live device (a template with no `device`, or one whose fields name no `param`) make `to_bsc_part()` return an error that says so; they still validate and can be simulated through `model.spice`. Extended templates map generically: device = template `device`, `p[field.param]` = the field's nominal value, a missing required field is reported by key.
 
 ## 10. Mapping to a `.bsc` part (`to_bsc_part`)
 
@@ -237,6 +241,28 @@ Rules used when `model.live.p` does not set a key (typ value used; if only min/m
 
 `sha256` (64 lowercase hex characters) pins the exact datasheet the numbers were read from, so a later datasheet revision is detectable. Per-value page references live in each quantity's `source`.
 
+## 11a. Symbol
+
+Optional top-level `symbol`: the part's own schematic drawing, exactly the object of a `.bssym` file (docs/SYMBOL_FORMAT.md; `bssym` optional, `id` defaults to the MPN in lowercase). Without it the part is drawn with the built-in symbol of its device.
+
+```json
+"symbol": {
+  "body": [-3, -2, 3, 2], "title": "AP2112",
+  "pins": [
+    { "name": "VIN",  "number": "1", "at": [-5, -1], "side": "l", "role": "power_in" },
+    { "name": "EN",   "number": "3", "at": [-5,  1], "side": "l", "role": "in" },
+    { "name": "GND",  "number": "2", "at": [ 0,  4], "side": "b", "role": "power_in" },
+    { "name": "NC",   "number": "4", "at": [ 5,  1], "side": "r", "role": "nc" },
+    { "name": "VOUT", "number": "5", "at": [ 5, -1], "side": "r", "role": "power_out" }
+  ]
+}
+```
+
+- Every symbol pin `number` must be a `package.pins[].number` (when the package lists pins) and appear once; pin positions are whole grid units; graphics are outline only.
+- Placing the part: device and variant come from `kind` / `model.live` (§3, §9), parameters from `model.live.p` or the §10 mappings, `p.model` = MPN; the circuit part gets `symbol` = the symbol id and `symPins` from `model.live.pins` (device pin → package number), else from `package.pins[].function`.
+- Every device pin must reach a symbol pin, else `to_bsc_part()` fails with `symbol: device pin "gnd" of reg (ldo) is not on the symbol; give a package pin the function "gnd" or map it in model.live.pins`.
+- `bs-parts` parses the section into `Symbol` / `SymPin` and validates it with the messages of SYMBOL_FORMAT.md §9, prefixed `symbol.` (e.g. `symbol.pins[2] "EN".number: duplicate pin number "2" (also pins[0])`, `symbol.pins[2] "EN".at: [3.5, 1] is off the 20 px grid; pin positions must be whole grid units`, `symbol.pins: missing; a symbol needs at least one pin`).
+
 ## 12. Templates
 
 `parts/templates/<name>.json`:
@@ -283,3 +309,4 @@ Every message names the JSON path, the value and what is allowed. Examples (exac
 - `model.live.pins.out: package pin "6" does not exist; package pins are 1, 2, 3, 4, 5`
 - `provenance.datasheet.sha256: "abc" is not 64 lowercase hex characters`
 - warning `electrical.foo: unknown key for regulator.ldo; kept but ignored`
+- `symbol.pins[2] "EN".number: "9" is not a package pin; package pins are 1, 2, 3, 4, 5` (all symbol messages: docs/SYMBOL_FORMAT.md §9)

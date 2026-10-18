@@ -1,0 +1,350 @@
+//! Process pool for the validation harness: ngspice is one global simulator per process, so each
+//! worker is a child process (`bspice models worker`) that reads jobs as JSON lines on stdin and
+//! answers `@@<outcome json>` on stdout. Hung or crashed workers are killed / restarted; the job is
+//! recorded as broken with the reason. Results are sharded to `model-status/<kind>.json` and
+//! `model-params/<kind>.json`, resumable.
+
+use crate::validate::{Job, Outcome, Worker};
+use serde_json::{json, Map, Value};
+use std::collections::{BTreeMap, VecDeque};
+use std::io::{BufRead, BufReader, Write};
+use std::path::{Path, PathBuf};
+use std::process::{Child, ChildStdin, Command, Stdio};
+use std::sync::mpsc::{channel, Receiver, RecvTimeoutError, Sender};
+use std::sync::{Arc, Mutex};
+use std::time::{Duration, Instant};
+
+/// Entry point of a worker process: jobs on stdin, outcomes on stdout.
+pub fn worker_main(search: Vec<PathBuf>) -> i32 {
+    let mut w = Worker::new(search);
+    let stdin = std::io::stdin();
+    let mut out = std::io::stdout();
+    for line in stdin.lock().lines() {
+        let Ok(line) = line else { break };
+        if line.trim().is_empty() {
+            continue;
+        }
+        let o = match serde_json::from_str::<Job>(&line) {
+            Ok(job) => w.validate(&job),
+            Err(e) => Outcome { status: "broken".into(), reason: format!("Bad job line: {e}."), ..Default::default() },
+        };
+        let _ = writeln!(out, "@@{}", serde_json::to_string(&o).unwrap_or_default());
+        let _ = out.flush();
+        if w.dead {
+            return 3;
+        }
+    }
+    0
+}
+
+pub struct PoolOpts {
+    pub workers: usize,
+    /// Per-job answer timeout (the worker's own ngspice timeout is shorter).
+    pub job_timeout: Duration,
+    pub program: PathBuf,
+    pub args: Vec<String>,
+    /// Restart a worker after this many jobs (bounds ngspice memory growth).
+    pub recycle: usize,
+}
+
+struct Child2 {
+    child: Child,
+    stdin: ChildStdin,
+    rx: Receiver<Option<String>>,
+    done: usize,
+}
+
+fn spawn(o: &PoolOpts) -> std::io::Result<Child2> {
+    let mut child = Command::new(&o.program).args(&o.args).stdin(Stdio::piped()).stdout(Stdio::piped()).stderr(Stdio::null()).spawn()?;
+    let stdin = child.stdin.take().unwrap();
+    let stdout = child.stdout.take().unwrap();
+    let (tx, rx) = channel();
+    std::thread::spawn(move || {
+        let r = BufReader::new(stdout);
+        for l in r.lines() {
+            match l {
+                Ok(l) => {
+                    if let Some(j) = l.strip_prefix("@@") {
+                        if tx.send(Some(j.to_string())).is_err() {
+                            return;
+                        }
+                    }
+                }
+                Err(_) => break,
+            }
+        }
+        let _ = tx.send(None);
+    });
+    Ok(Child2 { child, stdin, rx, done: 0 })
+}
+
+/// Run all jobs; `on_result` is called on the calling thread for every outcome.
+pub fn run(jobs: Vec<Job>, o: PoolOpts, mut on_result: impl FnMut(Outcome, usize, usize)) {
+    let total = jobs.len();
+    // chunks of consecutive jobs on the same file (the worker caches the parsed library)
+    let mut chunks: VecDeque<Vec<Job>> = VecDeque::new();
+    for j in jobs {
+        match chunks.back_mut() {
+            Some(c) if c[0].path == j.path && c.len() < 8 => c.push(j),
+            _ => chunks.push_back(vec![j]),
+        }
+    }
+    let queue = Arc::new(Mutex::new(chunks));
+    let (tx, rx): (Sender<Outcome>, Receiver<Outcome>) = channel();
+    let o = Arc::new(o);
+    let mut handles = vec![];
+    for _ in 0..o.workers.max(1) {
+        let q = queue.clone();
+        let tx = tx.clone();
+        let o = o.clone();
+        handles.push(std::thread::spawn(move || {
+            let mut cur: Option<Child2> = None;
+            loop {
+                let Some(chunk) = q.lock().unwrap().pop_front() else { break };
+                for job in chunk {
+                    if cur.as_ref().map(|c| c.done >= o.recycle).unwrap_or(false) {
+                        if let Some(mut c) = cur.take() {
+                            drop(c.stdin);
+                            let _ = c.child.wait();
+                        }
+                    }
+                    if cur.is_none() {
+                        match spawn(&o) {
+                            Ok(c) => cur = Some(c),
+                            Err(e) => {
+                                let _ = tx.send(Outcome { id: job.id.clone(), mpn: job.mpn.clone(), status: "broken".into(), reason: format!("Cannot start worker {}: {e}.", o.program.display()), ..Default::default() });
+                                continue;
+                            }
+                        }
+                    }
+                    let c = cur.as_mut().unwrap();
+                    let line = serde_json::to_string(&job).unwrap_or_default();
+                    if writeln!(c.stdin, "{line}").and_then(|_| c.stdin.flush()).is_err() {
+                        let _ = c.child.kill();
+                        cur = None;
+                        let _ = tx.send(Outcome { id: job.id.clone(), mpn: job.mpn.clone(), status: "broken".into(), reason: "The worker process exited before taking the job (ngspice crash on the previous model).".into(), ..Default::default() });
+                        continue;
+                    }
+                    let t0 = Instant::now();
+                    match c.rx.recv_timeout(o.job_timeout) {
+                        Ok(Some(j)) => {
+                            let mut out: Outcome = serde_json::from_str(&j).unwrap_or_else(|e| Outcome { status: "broken".into(), reason: format!("Unreadable worker answer: {e}."), ..Default::default() });
+                            if out.id.is_empty() {
+                                out.id = job.id.clone();
+                                out.mpn = job.mpn.clone();
+                            }
+                            c.done += 1;
+                            let dead = out.dead;
+                            if out.retry && job.raw_failed.is_none() {
+                                // rerun with only the converted deck in a fresh worker
+                                let mut j2 = job.clone();
+                                j2.raw_failed = Some((out.reason.clone(), out.at.clone(), out.construct.clone()));
+                                q.lock().unwrap().push_front(vec![j2]);
+                            } else {
+                                let _ = tx.send(out);
+                            }
+                            if dead {
+                                let _ = c.child.wait();
+                                cur = None;
+                                continue;
+                            }
+                            // worker announced it is dead (exit after the answer)
+                            if let Ok(Some(st)) = c.child.try_wait() {
+                                let _ = st;
+                                cur = None;
+                            }
+                        }
+                        Ok(None) => {
+                            let code = c.child.wait().ok().and_then(|s| s.code());
+                            cur = None;
+                            let _ = tx.send(Outcome {
+                                id: job.id.clone(),
+                                mpn: job.mpn.clone(),
+                                status: "broken".into(),
+                                reason: format!("ngspice crashed the worker process on this model (exit code {}).", code.map(|c| c.to_string()).unwrap_or_else(|| "none".into())),
+                                ms: t0.elapsed().as_millis() as u64,
+                                ..Default::default()
+                            });
+                        }
+                        Err(RecvTimeoutError::Timeout) | Err(RecvTimeoutError::Disconnected) => {
+                            let _ = c.child.kill();
+                            let _ = c.child.wait();
+                            cur = None;
+                            let _ = tx.send(Outcome {
+                                id: job.id.clone(),
+                                mpn: job.mpn.clone(),
+                                status: "broken".into(),
+                                reason: format!("No answer within {:.0} s (ngspice hung on this model); the worker was killed.", o.job_timeout.as_secs_f64()),
+                                ms: t0.elapsed().as_millis() as u64,
+                                ..Default::default()
+                            });
+                        }
+                    }
+                }
+            }
+            if let Some(mut c) = cur.take() {
+                drop(c.stdin);
+                let _ = c.child.wait();
+            }
+        }));
+    }
+    drop(tx);
+    let mut n = 0;
+    for out in rx {
+        n += 1;
+        on_result(out, n, total);
+    }
+    for h in handles {
+        let _ = h.join();
+    }
+}
+
+// ---------------------------------------------------------------- shards
+
+/// Max bytes per shard file (catalog convention).
+const MAX_SHARD: usize = 7_500_000;
+
+/// Read every outcome already stored for `kind` (resume).
+pub fn load_status(dir: &Path, kind: &str) -> BTreeMap<String, Value> {
+    let mut out = BTreeMap::new();
+    for f in shard_files(dir, kind) {
+        if let Ok(t) = std::fs::read_to_string(&f) {
+            if let Ok(v) = serde_json::from_str::<Value>(&t) {
+                if let Some(m) = v.get("models").and_then(|m| m.as_object()) {
+                    for (k, x) in m {
+                        out.insert(k.clone(), x.clone());
+                    }
+                }
+            }
+        }
+    }
+    out
+}
+
+fn shard_files(dir: &Path, kind: &str) -> Vec<PathBuf> {
+    let mut v = vec![];
+    let single = dir.join(format!("{kind}.json"));
+    if single.is_file() {
+        v.push(single);
+    }
+    for i in 1..100 {
+        let p = dir.join(format!("{kind}-{i}.json"));
+        if p.is_file() {
+            v.push(p);
+        } else {
+            break;
+        }
+    }
+    v
+}
+
+/// Write `models` (id -> record) as one or more shard files `{kind}[-n].json` with a header
+/// (`kind`, `generated`, `counts`, `models`). Returns the file names written.
+pub fn write_shards(dir: &Path, kind: &str, models: &BTreeMap<String, Value>, header: Map<String, Value>) -> std::io::Result<Vec<String>> {
+    std::fs::create_dir_all(dir)?;
+    for f in shard_files(dir, kind) {
+        let _ = std::fs::remove_file(f);
+    }
+    let mut parts: Vec<Vec<(&String, &Value)>> = vec![vec![]];
+    let mut size = 0usize;
+    for (k, v) in models {
+        let s = k.len() + v.to_string().len() + 8;
+        if size + s > MAX_SHARD && !parts.last().unwrap().is_empty() {
+            parts.push(vec![]);
+            size = 0;
+        }
+        size += s;
+        parts.last_mut().unwrap().push((k, v));
+    }
+    let mut names = vec![];
+    let n = parts.len();
+    for (i, p) in parts.into_iter().enumerate() {
+        let name = if n == 1 { format!("{kind}.json") } else { format!("{kind}-{}.json", i + 1) };
+        let mut h = header.clone();
+        let m: Map<String, Value> = p.into_iter().map(|(k, v)| (k.clone(), v.clone())).collect();
+        h.insert("part".into(), json!(i + 1));
+        h.insert("parts".into(), json!(n));
+        h.insert("models".into(), Value::Object(m));
+        let tmp = dir.join(format!("{name}.tmp"));
+        std::fs::write(&tmp, serde_json::to_string(&Value::Object(h)).unwrap_or_default())?;
+        std::fs::rename(&tmp, dir.join(&name))?;
+        names.push(name);
+    }
+    Ok(names)
+}
+
+/// Compact status record (no plots, no params: those go to model-params).
+pub fn status_record(o: &Outcome) -> Value {
+    let mut m = Map::new();
+    m.insert("s".into(), json!(o.status));
+    m.insert("mpn".into(), json!(o.mpn));
+    if !o.reason.is_empty() {
+        m.insert("reason".into(), json!(o.reason));
+    }
+    if !o.at.is_empty() {
+        m.insert("at".into(), json!(o.at));
+    }
+    if !o.construct.is_empty() {
+        m.insert("construct".into(), json!(o.construct));
+    }
+    if !o.rules.is_empty() {
+        m.insert("rules".into(), json!(o.rules));
+    }
+    if !o.m.is_empty() {
+        let mm: Map<String, Value> = o.m.iter().map(|(k, v)| (k.clone(), json!(sig(*v)))).collect();
+        m.insert("m".into(), Value::Object(mm));
+    }
+    if let Some(x) = o.xcheck {
+        m.insert("xcheck".into(), json!(sig(x)));
+    }
+    if let Some(e) = &o.engine {
+        m.insert("engine".into(), json!({ "pass": e.pass, "worst": if e.worst.is_finite() { json!(sig(e.worst)) } else { json!("inf") }, "max_dv": sig(e.max_dv), "max_di": sig(e.max_di), "at": e.at }));
+    }
+    if let Some(mp) = &o.mapped {
+        m.insert("class".into(), json!(mp.class));
+    }
+    if let Some(f) = &o.fit {
+        m.insert("class".into(), json!("approx"));
+        m.insert("fit_err".into(), json!(sig(f.max_err)));
+    }
+    m.insert("ms".into(), json!(o.ms));
+    Value::Object(m)
+}
+
+/// model-params record for the live view.
+pub fn params_record(o: &Outcome) -> Option<Value> {
+    if let Some(f) = &o.fit {
+        let mut v = json!({ "type": f.ty, "params": f.params.iter().map(|(k, x)| (k.clone(), json!(sig(*x)))).collect::<Map<String, Value>>(), "class": "approx", "pinmap": f.pinmap, "fit_err": f.err.iter().map(|(k, x)| (k.clone(), json!(sig(*x)))).collect::<Map<String, Value>>(), "note": format!("Behavioural fit from the vendor subcircuit benches; largest measurement error {:.1} %.", f.max_err * 100.0) });
+        if let Some(var) = &f.variant {
+            v["variant"] = json!(var);
+        }
+        if !f.at.is_empty() {
+            v["at"] = json!(f.at);
+        }
+        return Some(v);
+    }
+    let mp = o.mapped.as_ref()?;
+    let mut v = json!({ "type": mp.ty, "params": mp.params, "class": mp.class });
+    if let Some(var) = &mp.variant {
+        v["variant"] = json!(var);
+    }
+    let mut note = mp.note.clone();
+    if let Some(e) = &o.engine {
+        if mp.class == "exact" && !e.pass {
+            note = format!("{} Measured deviation exceeds the exact-class tolerance ({:.3}x at {}).", note, e.worst, e.at).trim().to_string();
+        }
+        v["dev"] = json!({ "pass": e.pass, "worst": if e.worst.is_finite() { json!(sig(e.worst)) } else { json!("inf") } });
+    }
+    if !note.is_empty() {
+        v["note"] = json!(note);
+    }
+    Some(v)
+}
+
+/// 6 significant digits (keeps the shards small).
+fn sig(x: f64) -> f64 {
+    if !x.is_finite() || x == 0.0 {
+        return if x.is_finite() { 0.0 } else { f64::MAX };
+    }
+    format!("{x:.5e}").parse().unwrap_or(x)
+}

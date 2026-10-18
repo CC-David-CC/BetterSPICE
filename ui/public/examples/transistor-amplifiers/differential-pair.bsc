@@ -3,7 +3,7 @@
   "name": "Long-tailed differential pair",
   "category": "Transistor amplifiers",
   "description": "Q1 and Q2 share the 1 mA tail current set by RT. A 20 mV difference between the bases steers current from one collector to the other: each collector swings by about ±1 V around 7 V, in opposite directions (gain ≈ g_m·RC/2 ≈ 95). Common-mode signals barely move the outputs.",
-  "sim": {"dt":0.000001,"speed":0.002,"vRange":12,"simulate":{"stop":0.01,"maxStep":0.000001}},
+  "sim": {"dt":0.000001,"speed":0.002,"vRange":12,"simulate":{"stop":0.01,"maxStep":0.000001},"ac":{"source":"V1","fStart":10,"fStop":1000000000,"ppd":20}},
   "parts": [
     {"id":"VCC","type":"vdc","pins":[[2,2],[2,6]],"p":{"v":12}},
     {"id":"VEE","type":"vdc","pins":[[2,6],[2,10]],"p":{"v":12}},
@@ -25,7 +25,9 @@
   "labels": [
     {"name":"OUT1","at":[12,10]},
     {"name":"OUT2","at":[20,10]},
-    {"name":"VNEG","at":[2,22]}
+    {"name":"VNEG","at":[2,22]},
+    {"name":"IN","at":[6,12]},
+    {"name":"TAIL","at":[16,16]}
   ],
   "probes": [
     {"label":"V in","kind":"v","at":[6,12]},

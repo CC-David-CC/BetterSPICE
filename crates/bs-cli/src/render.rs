@@ -8,11 +8,13 @@ pub struct RenderOptions {
     pub scale: f32,
     /// Margin around the drawing, in grid units.
     pub margin: f32,
+    /// Light theme (white ground) for printed reports.
+    pub light: bool,
 }
 
 impl Default for RenderOptions {
     fn default() -> Self {
-        RenderOptions { scale: 20.0, margin: 3.0 }
+        RenderOptions { scale: 20.0, margin: 3.0, light: false }
     }
 }
 
@@ -23,6 +25,25 @@ const PART: (u8, u8, u8) = (0xd8, 0xd8, 0xd8);
 const PIN: (u8, u8, u8) = (0xff, 0xb3, 0x47);
 const TEXT: (u8, u8, u8) = (0xf0, 0xf0, 0xf0);
 const LABEL: (u8, u8, u8) = (0x6c, 0xb4, 0xff);
+
+struct Pal {
+    bg: (u8, u8, u8),
+    grid: (u8, u8, u8),
+    wire: (u8, u8, u8),
+    part: (u8, u8, u8),
+    pin: (u8, u8, u8),
+    text: (u8, u8, u8),
+    label: (u8, u8, u8),
+}
+
+fn pal(light: bool) -> Pal {
+    if light {
+        // print palette (tokens.css data-ground="light")
+        Pal { bg: (0xfa, 0xfa, 0xfa), grid: (0xe0, 0xe0, 0xe0), wire: (0x15, 0x80, 0x3d), part: (0x33, 0x33, 0x33), pin: (0xba, 0x4e, 0x00), text: (0x1a, 0x1a, 0x1a), label: (0x1d, 0x4e, 0xd8) }
+    } else {
+        Pal { bg: BG, grid: GRID, wire: WIRE, part: PART, pin: PIN, text: TEXT, label: LABEL }
+    }
+}
 
 fn paint(c: (u8, u8, u8)) -> Paint<'static> {
     let mut p = Paint::default();
@@ -38,6 +59,7 @@ fn pt(v: &Value) -> Option<[f32; 2]> {
 
 /// Render to PNG bytes. Errors name what is wrong with the document.
 pub fn render_png(doc: &Value, opt: &RenderOptions) -> Result<Vec<u8>, String> {
+    let pl = pal(opt.light);
     let parts = doc.get("parts").and_then(|v| v.as_array()).cloned().unwrap_or_default();
     let wires = doc.get("wires").and_then(|v| v.as_array()).cloned().unwrap_or_default();
     let labels = doc.get("labels").and_then(|v| v.as_array()).cloned().unwrap_or_default();
@@ -78,11 +100,11 @@ pub fn render_png(doc: &Value, opt: &RenderOptions) -> Result<Vec<u8>, String> {
         return Err(format!("The schematic spans {:.0} x {:.0} grid units, too large to render at {s} px per unit; pass a smaller --scale.", x1 - x0, y1 - y0));
     }
     let mut pm = Pixmap::new(w_px, h_px).ok_or("Could not allocate the image buffer.")?;
-    pm.fill(Color::from_rgba8(BG.0, BG.1, BG.2, 255));
+    pm.fill(Color::from_rgba8(pl.bg.0, pl.bg.1, pl.bg.2, 255));
     let tx = |p: [f32; 2]| -> (f32, f32) { ((p[0] - x0 + m) * s, (p[1] - y0 + m) * s) };
 
     // grid dots
-    let gp = paint(GRID);
+    let gp = paint(pl.grid);
     let gx0 = (x0 - m).floor() as i32;
     let gy0 = (y0 - m).floor() as i32;
     for gx in gx0..=(x1 + m).ceil() as i32 {
@@ -117,7 +139,7 @@ pub fn render_png(doc: &Value, opt: &RenderOptions) -> Result<Vec<u8>, String> {
         if f.len() != 4 {
             continue;
         }
-        line(&mut pm, tx([f[0], f[1]]), tx([f[2], f[3]]), WIRE, (s * 0.12).max(1.5));
+        line(&mut pm, tx([f[0], f[1]]), tx([f[2], f[3]]), pl.wire, (s * 0.12).max(1.5));
         *endpoint_count.entry((f[0] as i64, f[1] as i64)).or_default() += 1;
         *endpoint_count.entry((f[2] as i64, f[3] as i64)).or_default() += 1;
     }
@@ -130,7 +152,7 @@ pub fn render_png(doc: &Value, opt: &RenderOptions) -> Result<Vec<u8>, String> {
     }
     for ((x, y), n) in &endpoint_count {
         if *n >= 3 {
-            dot(&mut pm, tx([*x as f32, *y as f32]), (s * 0.2).max(2.5), WIRE);
+            dot(&mut pm, tx([*x as f32, *y as f32]), (s * 0.2).max(2.5), pl.wire);
         }
     }
 
@@ -145,10 +167,10 @@ pub fn render_png(doc: &Value, opt: &RenderOptions) -> Result<Vec<u8>, String> {
         if ty == "gnd" {
             let (x, y) = tx(pins[0]);
             let u = s * 0.5;
-            line(&mut pm, (x, y), (x, y + u * 0.6), PART, 2.0);
-            line(&mut pm, (x - u, y + u * 0.6), (x + u, y + u * 0.6), PART, 2.0);
-            line(&mut pm, (x - u * 0.6, y + u * 0.95), (x + u * 0.6, y + u * 0.95), PART, 2.0);
-            line(&mut pm, (x - u * 0.25, y + u * 1.3), (x + u * 0.25, y + u * 1.3), PART, 2.0);
+            line(&mut pm, (x, y), (x, y + u * 0.6), pl.part, 2.0);
+            line(&mut pm, (x - u, y + u * 0.6), (x + u, y + u * 0.6), pl.part, 2.0);
+            line(&mut pm, (x - u * 0.6, y + u * 0.95), (x + u * 0.6, y + u * 0.95), pl.part, 2.0);
+            line(&mut pm, (x - u * 0.25, y + u * 1.3), (x + u * 0.25, y + u * 1.3), pl.part, 2.0);
             continue;
         }
         let (bx0, by0, bx1, by1);
@@ -163,8 +185,8 @@ pub fn render_png(doc: &Value, opt: &RenderOptions) -> Result<Vec<u8>, String> {
             let thick = s * 0.45;
             let ca = (mid.0 - ux * half, mid.1 - uy * half);
             let cb = (mid.0 + ux * half, mid.1 + uy * half);
-            line(&mut pm, a, ca, PART, 2.0);
-            line(&mut pm, cb, b, PART, 2.0);
+            line(&mut pm, a, ca, pl.part, 2.0);
+            line(&mut pm, cb, b, pl.part, 2.0);
             bx0 = ca.0.min(cb.0) - thick * uy.abs();
             bx1 = ca.0.max(cb.0) + thick * uy.abs();
             by0 = ca.1.min(cb.1) - thick * ux.abs();
@@ -188,20 +210,20 @@ pub fn render_png(doc: &Value, opt: &RenderOptions) -> Result<Vec<u8>, String> {
                 let (x, y) = tx(*q);
                 let cx = x.clamp(bx0, bx1);
                 let cy = y.clamp(by0, by1);
-                line(&mut pm, (x, y), (cx, cy), PART, 2.0);
+                line(&mut pm, (x, y), (cx, cy), pl.part, 2.0);
             }
         }
         if let Some(r) = Rect::from_ltrb(bx0, by0, bx1.max(bx0 + 1.0), by1.max(by0 + 1.0)) {
             let path = PathBuilder::from_rect(r);
-            pm.fill_path(&path, &paint((0x1a, 0x1a, 0x1a)), FillRule::Winding, Transform::identity(), None);
-            pm.stroke_path(&path, &paint(PART), &Stroke { width: 2.0, ..Stroke::default() }, Transform::identity(), None);
+            pm.fill_path(&path, &paint(if opt.light { (0xff, 0xff, 0xff) } else { (0x1a, 0x1a, 0x1a) }), FillRule::Winding, Transform::identity(), None);
+            pm.stroke_path(&path, &paint(pl.part), &Stroke { width: 2.0, ..Stroke::default() }, Transform::identity(), None);
         }
         for q in &pins {
-            dot(&mut pm, tx(*q), (s * 0.12).max(2.0), PIN);
+            dot(&mut pm, tx(*q), (s * 0.12).max(2.0), pl.pin);
         }
         let px = (s / 10.0).clamp(1.0, 4.0).round();
         let tw = text_width(id, px);
-        draw_text(&mut pm, id, (bx0 + bx1) / 2.0 - tw / 2.0, by0.min(by1) - 7.0 * px, px, TEXT);
+        draw_text(&mut pm, id, (bx0 + bx1) / 2.0 - tw / 2.0, by0.min(by1) - 7.0 * px, px, pl.text);
         let tyw = text_width(ty, (px - 1.0).max(1.0));
         if (bx1 - bx0) > tyw + 4.0 && (by1 - by0) > 6.0 * (px - 1.0).max(1.0) {
             draw_text(&mut pm, ty, (bx0 + bx1) / 2.0 - tyw / 2.0, (by0 + by1) / 2.0 - 2.5 * (px - 1.0).max(1.0), (px - 1.0).max(1.0), (0x99, 0x99, 0x99));
@@ -212,9 +234,9 @@ pub fn render_png(doc: &Value, opt: &RenderOptions) -> Result<Vec<u8>, String> {
     for l in &labels {
         let (Some(name), Some(at)) = (l.get("name").and_then(|v| v.as_str()), l.get("at").and_then(pt)) else { continue };
         let (x, y) = tx(at);
-        dot(&mut pm, (x, y), (s * 0.15).max(2.0), LABEL);
+        dot(&mut pm, (x, y), (s * 0.15).max(2.0), pl.label);
         let px = (s / 10.0).clamp(1.0, 4.0).round();
-        draw_text(&mut pm, name, x + s * 0.3, y - 7.0 * px, px, LABEL);
+        draw_text(&mut pm, name, x + s * 0.3, y - 7.0 * px, px, pl.label);
     }
 
     pm.encode_png().map_err(|e| format!("PNG encoding failed: {e}."))

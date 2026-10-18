@@ -138,6 +138,7 @@ pub fn expand_bus_with(name: &str, aliases: &BTreeMap<String, Vec<String>>) -> O
 }
 
 pub fn build(ir: &Ir) -> Netlist {
+    let ci = ir.format.starts_with("easyeda");
     let mut uf = Uf::new();
     let mut pt_id: HashMap<(usize, Pt), usize> = HashMap::new();
     fn id(pt_id: &mut HashMap<(usize, Pt), usize>, uf: &mut Uf, k: (usize, Pt)) -> usize {
@@ -206,12 +207,17 @@ pub fn build(ir: &Ir) -> Netlist {
 
     // name keys
     let mut keys: HashMap<String, usize> = HashMap::new();
-    let mut key = |uf: &mut Uf, k: String| -> usize { *keys.entry(k).or_insert_with(|| uf.add()) };
+    // EasyEDA net names are case-insensitive
+    let mut key = |uf: &mut Uf, k: String| -> usize {
+        let k = if ci { k.to_lowercase() } else { k };
+        *keys.entry(k).or_insert_with(|| uf.add())
+    };
     // which point ids carry which names (priority, display)
     let mut names: Vec<(usize, u8, String)> = Vec::new();
     for l in &ir.labels {
         let pid = pt_id[&(l.sheet, l.at)];
         match &l.kind {
+            LabelKind::Hier | LabelKind::Local if expand_bus_with(&l.name, &ir.bus_aliases).is_some() => continue,
             LabelKind::Local => {
                 let k = key(&mut uf, format!("L|{}|{}", l.sheet, l.name));
                 uf.union(pid, k);
@@ -226,7 +232,6 @@ pub fn build(ir: &Ir) -> Netlist {
                 uf.union(pid, k);
                 names.push((pid, 1, l.name.clone()));
             }
-            LabelKind::Hier | LabelKind::Local if expand_bus_with(&l.name, &ir.bus_aliases).is_some() => continue,
             LabelKind::Hier => {
                 let k = key(&mut uf, format!("L|{}|{}", l.sheet, l.name));
                 if ir.sheets[l.sheet].parent.is_none() {
@@ -250,6 +255,15 @@ pub fn build(ir: &Ir) -> Netlist {
         }
     }
     bus_links(ir, &mut uf, &mut key);
+    // EasyEDA "short" symbols join their nets (the board treats them as one net)
+    for s in ir.syms.iter().filter(|s| s.fields.contains_key("BS.Short")) {
+        let first = s.pins.first().map(|p| pt_id[&(s.sheet, p.at)]);
+        if let Some(f0) = first {
+            for p in &s.pins[1..] {
+                uf.union(f0, pt_id[&(s.sheet, p.at)]);
+            }
+        }
+    }
     for s in &ir.syms {
         if let Some(pk) = &s.power {
             let nm = power_net_name(s);
@@ -381,7 +395,7 @@ fn bus_links(ir: &Ir, uf: &mut Uf, key: &mut dyn FnMut(&mut Uf, String) -> usize
         ir.labels.iter().filter(|l| matches!(l.kind, LabelKind::Local | LabelKind::Hier)).map(|l| (l.sheet, l.name.clone())).collect();
     // groups: bus id (or a unique id per lone label)
     let mut groups: BTreeMap<(usize, usize), Vec<usize>> = BTreeMap::new();
-    let mut lone = 1usize << 40;
+    let mut lone = 1usize << 30;
     for (li, l) in ir.labels.iter().enumerate() {
         if expand_bus_with(&l.name, &ir.bus_aliases).is_none() {
             continue;
@@ -408,7 +422,7 @@ fn bus_links(ir: &Ir, uf: &mut Uf, key: &mut dyn FnMut(&mut Uf, String) -> usize
         // driver member key in this sheet
         // a bus driven only by sheet pins has no names of its own on this sheet: members get bus-private keys,
         // joined to same-named local labels on the sheet when such labels exist
-        let lone_group = gk.1 > (1usize << 40);
+        let lone_group = gk.1 > (1usize << 30);
         let pin_driven = !lone_group && matches!(dl.kind, LabelKind::SheetPin { .. });
         let dkey = |m: &str| if pin_driven { format!("B|{}|{}|{}", gk.0, gk.1, m) } else { format!("L|{}|{}", dl.sheet, m) };
         for &i in &ls {

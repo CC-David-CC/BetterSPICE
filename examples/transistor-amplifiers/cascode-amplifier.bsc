@@ -3,7 +3,7 @@
   "name": "Cascode amplifier",
   "category": "Transistor amplifiers",
   "description": "Q1 (common emitter) drives Q2 (common base, base held at 6 V). Q1’s collector barely moves, so the Miller capacitance of Q1 is not multiplied and the stage keeps its gain to much higher frequencies. Gain ≈ −RC / (RE + r_e) ≈ −10.",
-  "sim": {"dt":1.0000000000000001e-7,"speed":0.0002,"vRange":12,"simulate":{"stop":0.002,"maxStep":4e-7}},
+  "sim": {"dt":1.0000000000000001e-7,"speed":0.0002,"vRange":12,"simulate":{"stop":0.002,"maxStep":4e-7},"ac":{"source":"V1","fStart":10,"fStop":1000000000,"ppd":20}},
   "parts": [
     {"id":"VCC","type":"vdc","pins":[[2,11],[2,15]],"p":{"v":12}},
     {"id":"RB1","type":"res","pins":[[10,2],[10,8]],"p":{"r":22000}},
@@ -30,7 +30,9 @@
   "labels": [
     {"name":"VIN","at":[24,12]},
     {"name":"VIN","at":[13,18]},
-    {"name":"VOUT","at":[22,6]}
+    {"name":"VOUT","at":[22,6]},
+    {"name":"IN","at":[26,16]},
+    {"name":"Q1_COLLECTOR","at":[18,12]}
   ],
   "probes": [
     {"label":"V in","kind":"v","at":[26,16]},

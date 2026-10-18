@@ -33,7 +33,7 @@ fn main() {
                 for d in r.diags.iter().filter(|d| d.is_error()).take(3) { println!("    {}", d.message); }
                 if let Some(o) = &outdir {
                     let _ = std::fs::create_dir_all(o);
-                    let stem = f.file_stem().unwrap().to_string_lossy().into_owned();
+                    let stem = format!("{}__{}", f.parent().and_then(|p| p.file_name()).map(|s| s.to_string_lossy().into_owned()).unwrap_or_default(), f.file_stem().unwrap().to_string_lossy());
                     let _ = std::fs::write(o.join(format!("{stem}.bsc")), serde_json::to_string_pretty(&r.doc).unwrap());
                     let _ = std::fs::write(o.join(format!("{stem}.report.json")), serde_json::to_string_pretty(&r.report).unwrap());
                 }

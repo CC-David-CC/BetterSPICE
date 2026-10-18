@@ -3,6 +3,7 @@
 // labels with the same name join nets; gnd parts join net 0. Wires join only at endpoints.
 import type { BscDoc, Pt } from './types';
 import { pkey, sheetPinAt, isGroundPower, isBusName } from './types';
+import { auxPinPoints, useDocSymbols } from '../editor/symbols/index';
 
 export interface TreeEdge { child: string; parent: string; wire: number; aIsParent: boolean }
 
@@ -30,6 +31,7 @@ export interface Topology {
 }
 
 export function buildTopology(doc: BscDoc): Topology {
+  useDocSymbols(doc);
   const parent = new Map<string, string>();
   const add = (k: string) => { if (!parent.has(k)) parent.set(k, k); };
   const find = (k: string): string => {
@@ -56,6 +58,11 @@ export function buildTopology(doc: BscDoc): Topology {
       const k = pkey(p.pins[0][0], p.pins[0][1]);
       if (gk) uni(gk, k); else gk = k;
     }
+  }
+  // custom symbols: extra package pins tied to a device pin (several GND pins, exposed pad) are the same net
+  for (const p of doc.parts) {
+    if (typeof (p as any).symbol !== 'string') continue;
+    for (const [q, k] of auxPinPoints(p as any)) { const a = pkey(q[0], q[1]); add(a); inc(a); if (p.pins[k]) uni(a, pkey(p.pins[k][0], p.pins[k][1])); }
   }
   // names join nets: local labels, global labels, power flags and sheet ports share one namespace per sheet
   const byName = new Map<string, string>();

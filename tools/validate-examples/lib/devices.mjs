@@ -106,3 +106,84 @@ export const ORIENT = [
   [-1, 0, 0, 1], [0, 1, 1, 0], [1, 0, 0, -1], [0, -1, -1, 0],
 ];
 export const tf = (m, [x, y]) => [m[0] * x + m[1] * y, m[2] * x + m[3] * y];
+
+// ---------------------------------------------------------------- extended types (docs/DEVICES_EXT.md)
+// Every type the editor pin table knows (ui/src/editor/symbols/ext-pins.ts) but DEVICES above does not gets a
+// generated entry: variants from the pin table and EXT_BASE, parameters parsed from DEVICES_EXT.md (A-section
+// param tables and the B-section "params (default, tier)" column) plus EXT_BASE defaults. Unknown params stay
+// warnings, as for the base types; `bspice validate` is the authority for ranges.
+import { readFileSync as __rf } from 'node:fs';
+import { join as __join, dirname as __dirname } from 'node:path';
+import { fileURLToPath as __f2p } from 'node:url';
+import { EXT_BASE } from './editor-pins.mjs';
+
+function extParams() {
+  const md = __rf(__join(__dirname(__f2p(import.meta.url)), '..', '..', '..', 'docs', 'DEVICES_EXT.md'), 'utf8');
+  const out = {};
+  const put = (type, k, def) => {
+    out[type] ??= {};
+    const d = String(def ?? '').trim();
+    const ty = /^[-+]?[\d.]+(e[-+]?\d+)?\b/i.test(d) || /^(inf|–|-)$/.test(d) ? N : /^`|^"/.test(d) ? S : N;
+    out[type][k] ??= [ty, null];
+  };
+  let cur = null;
+  for (const line of md.split(/\r?\n/)) {
+    const h = /^##+ .*?`([a-z0-9_]+)`/.exec(line);
+    if (h) { cur = h[1]; continue; }
+    if (/^##? /.test(line)) { cur = null; continue; }
+    if (!line.startsWith('|')) continue;
+    const cells = line.replace(/\\\|/g, '\u0001').split('|').slice(1, -1).map(s => s.trim()); // escaped pipes stay inside a cell
+    // B-section row: | `type` (...) | variants | pins | params | ...
+    const t = /^`([a-z0-9_]+)`/.exec(cells[0] || '');
+    if (t && cells.length >= 5 && (cells[3] || '').includes('`') && /\(/.test(cells[3] || '')) {
+      const re = /`([a-z_][a-z0-9_]*)` \(([^,)]*)/gi;
+      let m;
+      while ((m = re.exec(cells[3]))) put(t[1], m[1], m[2]);
+      continue;
+    }
+    // A-section param table row: | `name`[, `name2`] | default | unit | tier | meaning |
+    if (cur && t && cells.length >= 4) {
+      for (const m of cells[0].matchAll(/`([a-z_][a-z0-9_]*)`/gi)) put(cur, m[1], cells[1]);
+    }
+  }
+  return out;
+}
+
+{
+  const parsed = extParams();
+  for (const [type, d] of Object.entries(PINS)) {
+    if (DEVICES[type]) continue;
+    const base = EXT_BASE[type] || {};
+    const variants = new Set();
+    if (d.kind === 'fixed') for (const v of Object.keys(d.variants)) if (v !== '*') variants.add(v);
+    for (const v of base.variants || []) variants.add(v.id);
+    const p = { ...(parsed[type] || {}) };
+    for (const [k, v] of Object.entries(base.params || {})) p[k] = [typeof v === 'string' ? S : Array.isArray(v) ? A : N, v];
+    DEVICES[type] = { pins: null, two: d.kind === 'two', ext: true, variants: [...variants], p, anyVariant: d.kind === 'ic' && !variants.size };
+  }
+}
+
+// Mixed-signal building blocks (DEVICES.md "Mixed-signal building blocks"): parameter names read by the engine
+// (crates/bs-engine/src/devices/blocks.rs, msig.rs, fsm.rs); coeffs / table / states / transitions take JSON values.
+{
+  const names = 'arch bits clk droop duty f0 fmax fmin fs hyst initial inputs interp invert kd ki kind kp kvco latch n osr out_max out_min outputs rout tacq tconv td tdelay tdis tpd tr tretry tsettle tss vhi voff von vref vset vth';
+  for (const t of ['adc', 'dac', 'sh', 'vco', 'pfd', 'divider', 'pid', 'filter', 'fsm', 'lut', 'deadtime', 'softstart', 'uvlo', 'ocp']) {
+    if (!DEVICES[t]) continue;
+    for (const k of names.split(' ')) DEVICES[t].p[k] ??= [k === 'arch' || k === 'kind' || k === 'interp' || k === 'initial' ? S : N, null];
+    for (const k of ['coeffs', 'table', 'states', 'transitions']) DEVICES[t].p[k] ??= ['any', null];
+  }
+}
+
+// Base types refined by docs/DEVICES_EXT.md (extra variants and parameters).
+{
+  const add = (t, variants, params) => {
+    const d = DEVICES[t];
+    d.variants = [...new Set([...(d.variants || []), ...variants])];
+    for (const [k, ty] of Object.entries(params)) d.p[k] ??= [ty, null];
+  };
+  add('fuse', ['fast', 'slow', 'breaker', 'thermal', 'thermostat'], { irated: N, i2t: N, vrated: N, r_hot: N, roff: N, imag: N, t_open: N, t_close: N, link: S, blown: N });
+  add('diode', ['tvs_bi'], {});
+  add('gate', [], { vcc: N });
+  add('battery', ['liion', 'lifepo4', 'nimh', 'alkaline', 'coin', 'leadacid'], { cells: N, soc: N, r_int: N });
+  add('pot', ['lin', 'log', 'rlog', 'trimmer', 'slide', 'rheostat'], { r_end: N, pmax: N });
+}

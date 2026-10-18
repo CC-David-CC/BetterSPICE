@@ -12,10 +12,32 @@ const root = join(dirname(fileURLToPath(import.meta.url)), '..', '..');
 const src = join(root, 'examples/_src');
 export const CATEGORY_ORDER = ['Basics', 'Filters', 'Diode circuits', 'Charge pumps', 'Switching converters', 'Linear regulators',
   'Op-amp circuits', 'Oscillators', 'Transistor amplifiers', 'Power and drives', 'Digital and mixed', 'Digital control', 'Sensors',
-  'Transmission lines', 'Batteries and charging'];
+  'Transmission lines', 'Batteries and charging', 'Electromechanical', 'Mixed-signal', 'Power management', 'Protection',
+  'Interface', 'Timing', 'Displays'];
+// docs/CATEGORIES.md family id of every example category (index.json "family")
+export const FAMILY = {
+  'Basics': 'passives', 'Filters': 'analog', 'Diode circuits': 'diodes', 'Charge pumps': 'power', 'Switching converters': 'power',
+  'Linear regulators': 'power', 'Op-amp circuits': 'analog', 'Oscillators': 'timing', 'Transistor amplifiers': 'transistors',
+  'Power and drives': 'motors', 'Digital and mixed': 'logic', 'Digital control': 'mcu', 'Sensors': 'sensors',
+  'Transmission lines': 'rf', 'Batteries and charging': 'power', 'Electromechanical': 'electromech', 'Mixed-signal': 'mixed',
+  'Power management': 'power', 'Protection': 'protection', 'Interface': 'interface', 'Timing': 'timing', 'Displays': 'displays',
+};
 
+// AC sweep spec (sim.ac) for the linear filter / amplifier examples, so the Bode view works immediately.
+const AC = {
+  'active-high-pass': ['V1', 10, 1e6], 'mfb-band-pass': ['V1', 10, 1e6], 'rc-high-pass': ['V1', 1, 1e6], 'rc-low-pass': ['V1', 1, 1e6],
+  'rlc-band-pass': ['V1', 10, 1e6], 'sallen-key-low-pass': ['V1', 10, 1e6], 'twin-t-notch': ['V1', 1, 1e5],
+  'difference-amplifier': ['VD', 10, 1e7], 'differentiator': ['V1', 1, 1e6], 'instrumentation-amplifier': ['VD', 10, 1e7],
+  'integrator': ['V1', 1, 1e6], 'inverting-amplifier': ['V1', 10, 1e7], 'non-inverting-amplifier': ['V1', 10, 1e7],
+  'opamp-with-real-supplies': ['V1', 10, 1e7], 'summing-amplifier': ['V1', 10, 1e7],
+  'cascode-amplifier': ['V1', 10, 1e9], 'class-ab-push-pull': ['V1', 10, 1e8], 'common-emitter': ['V1', 10, 1e9],
+  'differential-pair': ['V1', 10, 1e9], 'emitter-follower': ['V1', 10, 1e9], 'jfet-source-follower': ['V1', 10, 1e9],
+  'mosfet-common-source': ['V1', 10, 1e9], 'lm386-audio-amp': ['VIN', 10, 1e6],
+};
 const all = [];
 const define = (meta, fn) => {
+  const ac = meta.ac || AC[meta.slug];
+  if (ac && !meta.sim.ac) meta.sim = { ...meta.sim, ac: { source: ac[0], fStart: ac[1], fStop: ac[2], ppd: 20 } };
   const c = new Circuit(meta);
   fn(c);
   all.push(c);
@@ -46,7 +68,7 @@ for (const c of all) {
   mkdirSync(join(root, 'examples', dir), { recursive: true });
   const file = `${dir}/${m.slug}.bsc`;
   writeFileSync(join(root, 'examples', file), dumpBsc(doc));
-  index.push({ category: m.category, slug: m.slug, name: m.name, description: m.description, file });
+  index.push({ category: m.category, family: FAMILY[m.category], slug: m.slug, name: m.name, description: m.description, file });
 }
 index.sort((a, b) => CATEGORY_ORDER.indexOf(a.category) - CATEGORY_ORDER.indexOf(b.category));
 writeFileSync(join(root, 'examples/index.json'), JSON.stringify(index, null, 2) + '\n');

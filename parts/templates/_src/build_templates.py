@@ -109,25 +109,6 @@ T["inductor"] = dict(kind="passive.inductor", label="Passive · Inductor", devic
       "Graph \"Inductance vs DC Current\" (or \"L vs I_DC\"); read 4 to 6 points up to the saturation knee."),
 ])
 
-T["crystal"] = dict(kind="passive.crystal", label="Passive · Crystal", device=None, pins=["a", "b"], fields=[
-    F("frequency", "Nominal frequency", "f_0", "Hz", "t", True, "E", [1e3, 1e9],
-      "Part-number decoder or the Electrical Characteristics row \"Nominal Frequency\"."),
-    F("tolerance_ppm", "Frequency tolerance at 25 °C", "Δf/f", "ppm", "x", False, "E", [0, 10000],
-      "Electrical Characteristics, row \"Frequency Tolerance\" at 25 °C (±ppm)."),
-    F("stability_ppm", "Frequency stability over temperature", "Δf/f(T)", "ppm", "x", False, "E", [0, 10000],
-      "Electrical Characteristics, row \"Frequency Stability\" over the operating temperature range."),
-    F("load_capacitance", "Load capacitance", "C_L", "F", "t", True, "E", [1e-13, 1e-9],
-      "Electrical Characteristics, row \"Load Capacitance\" (C_L, pF); the two oscillator caps are ≈ 2·(C_L − C_stray)."),
-    F("esr", "Equivalent series resistance", "ESR (R1)", "Ohm", "x", False, "E", [0, 1e6],
-      "Electrical Characteristics, row \"ESR\" or \"Motional Resistance R1\" (max), per frequency range."),
-    F("c0", "Shunt capacitance", "C_0", "F", "x", False, "E", [0, 1e-10],
-      "Electrical Characteristics, row \"Shunt Capacitance C0\" (pF, max)."),
-    F("c1", "Motional capacitance", "C_1", "F", "t", False, "E", [0, 1e-12],
-      "Equivalent circuit section or row \"Motional Capacitance C1\" (fF); often only in the detailed spec."),
-    F("drive_level", "Maximum drive level", "DL", "W", "x", False, "R", [0, 0.1],
-      "Electrical Characteristics, row \"Drive Level\" (µW)."),
-] + pkg())
-
 T["transformer"] = dict(kind="passive.transformer", label="Passive · Transformer", device="xfmr", pins=["p1", "p2", "s1", "s2"], fields=[
     F("lp", "Primary inductance", "L_P", "H", "mtx", True, "E", [1e-9, 1e4],
       "Electrical Specifications table, row \"Primary Inductance\" (open-circuit, at the stated frequency and level).", ["f"]),
@@ -145,42 +126,6 @@ T["transformer"] = dict(kind="passive.transformer", label="Passive · Transforme
       "Electrical Specifications, row \"Hipot\" or \"Isolation\" (Vrms for 1 minute)."),
     F("isat", "Primary saturation current", "I_sat", "A", "x", False, "R", [0, 10000],
       "Row \"Saturation Current\" or \"Peak Current\", if given (flyback transformers)."),
-] + pkg())
-
-T["fuse"] = dict(kind="passive.fuse", label="Passive · Fuse", device="fuse", pins=["a", "b"], fields=[
-    F("i_rated", "Rated current", "I_N", "A", "t", True, "E", [1e-3, 10000],
-      "Part-number decoder or the Ratings table, column \"Ampere Rating\"."),
-    F("cold_resistance", "Cold resistance", "R_cold", "Ohm", "t", False, "E", [0, 1000],
-      "Electrical Characteristics table, column \"Nominal Cold Resistance\" (Ω) for your current rating."),
-    F("trip_factor", "Trip multiple (live model)", "I_trip/I_N", "", "t", False, "E", [1, 10],
-      "Time-Current Curve: the multiple of I_N that opens the fuse in about 1 s (typically 2 for fast-acting, 3 to 5 for slow-blow)."),
-    F("voltage_rating", "Voltage rating", "V_R", "V", "x", False, "R", [1, 100000],
-      "Ratings table, column \"Voltage Rating\" (AC and DC are often different)."),
-    F("breaking_capacity", "Breaking capacity", "I_break", "A", "x", False, "R", [0, 1e6],
-      "Ratings table, column \"Interrupting Rating\" or \"Breaking Capacity\" at rated voltage."),
-    F("i2t", "Melting I²t", "I²t", "A2s", "t", False, "E", [0, 1e9],
-      "Electrical Characteristics, column \"Nominal Melting I²t\" (A² s)."),
-] + pkg())
-
-T["relay"] = dict(kind="electromech.relay", label="Electromechanical · Relay", device="vswitch", pins=["no", "com", "coil+", "coil-"], fields=[
-    F("v_coil", "Nominal coil voltage", "V_coil", "V", "t", True, "E", [0.5, 1000],
-      "Coil Data table, column \"Nominal Voltage\" for your coil variant."),
-    F("r_coil", "Coil resistance", "R_coil", "Ohm", "t", False, "E", [1, 1e6],
-      "Coil Data table, column \"Coil Resistance\" (±10 %)."),
-    F("v_pickup", "Must-operate (pick-up) voltage", "V_op", "V", "x", True, "E", [0.1, 1000],
-      "Coil Data table, column \"Must Operate Voltage\" or \"Pick-up Voltage\" (max, often 75 % of nominal)."),
-    F("v_dropout", "Must-release (drop-out) voltage", "V_rel", "V", "m", True, "E", [0, 1000],
-      "Coil Data table, column \"Must Release Voltage\" or \"Drop-out Voltage\" (min, often 10 % of nominal)."),
-    F("contact_resistance", "Contact resistance", "R_contact", "Ohm", "x", False, "E", [0, 10],
-      "Contact Data table, row \"Initial Contact Resistance\" (max, mΩ at 6 V 1 A)."),
-    F("contact_current", "Contact current rating", "I_contact", "A", "x", False, "R", [0, 1000],
-      "Contact Data table, row \"Rated Load\" or \"Max Switching Current\"."),
-    F("contact_voltage", "Contact voltage rating", "V_contact", "V", "x", False, "R", [0, 100000],
-      "Contact Data table, row \"Max Switching Voltage\"."),
-    F("t_operate", "Operate time", "t_op", "s", "x", False, "W", [0, 1],
-      "Characteristics table, row \"Operate Time\" (ms, at nominal voltage, without bounce)."),
-    F("t_release", "Release time", "t_rel", "s", "x", False, "W", [0, 1],
-      "Characteristics table, row \"Release Time\" (ms, without a coil suppression diode)."),
 ] + pkg())
 
 # ---------------------------------------------------------------- diodes
@@ -707,6 +652,13 @@ def dumps(obj):
     return txt + "\n"
 
 
+# Templates superseded by AG7's extended versions (parts/templates/ext/, generated by ext/_src/build_ext_templates.py):
+# the top-level file keeps its name (taxonomy "tpl:<name>") and takes the ext content, which maps to the real
+# device (relay / fuse / xtal) instead of the old stand-ins (vswitch, legacy fuse, no device).
+REPLACED = {"relay": "relay", "fuse": "fuse", "crystal": "xtal"}
+EXT = os.path.join(OUT, "ext")
+
+
 def main():
     names = sorted(T)
     for name in names:
@@ -728,11 +680,32 @@ def main():
         doc["curves"] = t.get("curves", [])
         with open(os.path.join(OUT, name + ".json"), "w", encoding="utf-8", newline="\n") as fh:
             fh.write(dumps(doc))
+    index = [{"name": n, "kind": T[n]["kind"], "label": T[n]["label"], "device": T[n]["device"],
+              "fields": len(T[n]["fields"]), "file": n + ".json"} for n in names]
+    for top, ext in REPLACED.items():
+        with open(os.path.join(EXT, ext + ".json"), encoding="utf-8") as fh:
+            doc = json.load(fh)
+        doc["name"] = top
+        with open(os.path.join(OUT, top + ".json"), "w", encoding="utf-8", newline="\n") as fh:
+            fh.write(dumps(doc))
+        index.append({"name": top, "kind": doc["kind"], "label": doc["label"], "device": doc["device"],
+                      "fields": len(doc["fields"]), "file": top + ".json"})
+    # every extended template (skipping the ones copied to the top level above)
+    top_kinds = {e["kind"] for e in index}
+    with open(os.path.join(EXT, "index.json"), encoding="utf-8") as fh:
+        ext_index = json.load(fh)
+    n_ext = 0
+    for e in ext_index:
+        if e["kind"] in top_kinds:
+            continue
+        index.append({"name": e["name"], "kind": e["kind"], "label": e["label"], "device": e["device"],
+                      "fields": e["fields"], "file": "ext/" + e["name"] + ".json"})
+        n_ext += 1
+    index.sort(key=lambda e: e["name"])
     with open(os.path.join(OUT, "index.json"), "w", encoding="utf-8", newline="\n") as fh:
-        json.dump([{"name": n, "kind": T[n]["kind"], "label": T[n]["label"], "device": T[n]["device"],
-                    "fields": len(T[n]["fields"])} for n in names], fh, indent=2, ensure_ascii=False)
+        json.dump(index, fh, indent=2, ensure_ascii=False)
         fh.write("\n")
-    print(f"{len(names)} templates, {sum(len(T[n]['fields']) for n in names)} fields")
+    print(f"{len(names) + len(REPLACED)} top-level templates + {n_ext} extended = {len(index)} in index.json")
 
 
 if __name__ == "__main__":
@@ -743,7 +716,64 @@ if __name__ == "__main__":
 SECTION = {"Thermal": "thermal", "Noise and ripple": "noise", "Package": "package"}
 
 
+def all_templates():
+    """Every template as written: top-level T, the replaced ones and every extended one (one per kind)."""
+    out = [dict(T[n], name=n) for n in sorted(T)]
+    for top, ext in REPLACED.items():
+        with open(os.path.join(EXT, ext + ".json"), encoding="utf-8") as fh:
+            out.append(dict(json.load(fh), name=top))
+    kinds = {t["kind"] for t in out}
+    for f in sorted(os.listdir(EXT)):
+        if not f.endswith(".json") or f == "index.json":
+            continue
+        with open(os.path.join(EXT, f), encoding="utf-8") as fh:
+            t = json.load(fh)
+        if t["kind"] not in kinds:
+            kinds.add(t["kind"])
+            out.append(t)
+    return out
+
+
+def symbol_defs():
+    """docs/SYMBOL_FORMAT.md: the `symbol` section (same object as a .bssym file)."""
+    pt = {"type": "array", "items": {"type": "number"}, "minItems": 2, "maxItems": 2}
+    ipt = {"type": "array", "items": {"type": "integer"}, "minItems": 2, "maxItems": 2,
+           "description": "connection point in whole grid units (1 unit = 20 px)"}
+    box = {"type": "array", "items": {"type": "number"}, "minItems": 4, "maxItems": 4, "description": "[x0, y0, x1, y1], x1 > x0, y1 > y0"}
+    sym_pin = {"type": "object", "required": ["number", "at", "side"], "properties": {
+        "name": {"type": "string"}, "number": {"type": "string", "minLength": 1, "description": "package pin number, unique in the symbol"},
+        "at": ipt, "side": {"enum": ["l", "r", "t", "b"]},
+        "role": {"enum": ["in", "out", "bidir", "tristate", "passive", "power_in", "power_out", "open_collector", "open_emitter", "nc", "unspecified"]},
+        "length": {"type": "number", "minimum": 0},
+        "shape": {"enum": ["line", "inverted", "clock", "inverted_clock"]}, "hideName": {"type": "boolean"}}}
+    graphic = {"type": "object", "required": ["kind"], "properties": {
+        "kind": {"enum": ["line", "polyline", "rect", "circle", "arc", "text"]},
+        "at": pt, "to": pt, "pts": {"type": "array", "items": pt, "minItems": 2}, "closed": {"type": "boolean"},
+        "r": {"type": "number", "exclusiveMinimum": 0}, "start": {"type": "number"}, "end": {"type": "number"},
+        "text": {"type": "string"}, "size": {"type": "number"}, "align": {"enum": ["left", "center", "right"]},
+        "weight": {"type": "string"}, "style": {"enum": ["label", "value"]},
+        "width": {"type": "number", "minimum": 0, "maximum": 4}, "dash": {"type": "boolean"},
+        "fill": {"const": "none", "description": "symbols are outline only"}}}
+    symbol = {"type": "object", "required": ["body", "pins"],
+              "description": "Custom schematic symbol, docs/SYMBOL_FORMAT.md (id defaults to the MPN in lowercase)",
+              "properties": {
+                  "bssym": {"const": 1}, "id": {"type": "string", "pattern": "^[a-z0-9][a-z0-9._-]*$"},
+                  "name": {"type": "string"}, "description": {"type": "string"}, "body": box,
+                  "title": {"type": ["string", "null"]}, "titleAt": pt,
+                  "pinNames": {"enum": ["inside", "hidden"]}, "pinNumbers": {"enum": ["outside", "hidden"]},
+                  "pins": {"type": "array", "items": {"$ref": "#/$defs/symPin"}, "minItems": 1},
+                  "graphics": {"type": "array", "items": {"$ref": "#/$defs/symGraphic"}},
+                  "labels": {"type": "object", "properties": {"ref": {"type": "object", "properties": {
+                      "at": pt, "align": {"enum": ["left", "center", "right"]}}}}},
+                  "variants": {"type": "object", "additionalProperties": {"type": "object", "properties": {
+                      "name": {"type": "string"}, "body": box, "title": {"type": ["string", "null"]},
+                      "pins": {"type": "array", "items": {"$ref": "#/$defs/symPin"}, "minItems": 1},
+                      "graphics": {"type": "array", "items": {"$ref": "#/$defs/symGraphic"}}}}}}}
+    return {"symbol": symbol, "symPin": sym_pin, "symGraphic": graphic}
+
+
 def build_schema():
+    TT = all_templates()
     num = {"type": "number"}
     quantity = {
         "oneOf": [
@@ -768,10 +798,9 @@ def build_schema():
         "source": {"$ref": "#/$defs/source"}, "unverified": {"type": "boolean"}}}
     pin = {"type": "object", "required": ["number", "name"], "properties": {
         "number": {"type": "string", "minLength": 1}, "name": {"type": "string"}, "function": {"type": "string"}}}
-    kinds = sorted(T[n]["kind"] for n in T)
+    kinds = sorted(t["kind"] for t in TT)
     all_of = []
-    for n in sorted(T):
-        t = T[n]
+    for t in TT:
         req = {"electrical": [], "noise": [], "thermal": []}
         props = {"electrical": {}, "noise": {}, "thermal": {}}
         for f in t["fields"]:
@@ -837,9 +866,10 @@ def build_schema():
                     "url": {"type": "string"}, "revision": {"type": "string"}, "date": {"type": "string"}}},
                 "author": {"type": "string"}, "created": {"type": "string"}, "tool": {"type": "string"},
                 "verified_by": {"type": "array", "items": {"type": "string"}}, "notes": {"type": "string"}}},
+            "symbol": {"$ref": "#/$defs/symbol"},
         },
         "allOf": all_of,
-        "$defs": {"quantity": quantity, "source": source, "curve": curve, "pin": pin},
+        "$defs": {"quantity": quantity, "source": source, "curve": curve, "pin": pin, **symbol_defs()},
     }
     path = os.path.join(OUT, "..", "..", "docs", "schema", "bspart.schema.json")
     os.makedirs(os.path.dirname(path), exist_ok=True)

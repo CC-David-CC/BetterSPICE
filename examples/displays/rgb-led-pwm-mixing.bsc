@@ -1,0 +1,33 @@
+{
+  "bsc": 1,
+  "name": "RGB LED colour mixing with PWM",
+  "category": "Displays",
+  "description": "Three 1 kHz PWM signals drive the red, green and blue dies of a common-cathode RGB LED at 80 %, 30 % and 10 % duty: the eye averages them to orange. Each die has its own resistor because the forward voltages differ (red about 2 V, green and blue about 3 V). Change a source’s width to mix another colour; I R / I G / I B show each die’s current pulses.",
+  "sim": {"dt":0.000001,"speed":0.002,"vRange":5,"simulate":{"stop":0.005,"maxStep":0.000005}},
+  "parts": [
+    {"id":"VR","type":"vpulse","pins":[[4,8],[4,12]],"p":{"v1":0,"v2":5,"rise":1e-7,"fall":1e-7,"width":0.0008,"period":0.001}},
+    {"id":"VG","type":"vpulse","pins":[[8,10],[8,14]],"p":{"v1":0,"v2":5,"rise":1e-7,"fall":1e-7,"width":0.0003,"period":0.001}},
+    {"id":"VB","type":"vpulse","pins":[[12,12],[12,16]],"p":{"v1":0,"v2":5,"rise":1e-7,"fall":1e-7,"width":0.0001,"period":0.001}},
+    {"id":"RR","type":"res","pins":[[9,8],[13,8]],"p":{"r":150}},
+    {"id":"RG","type":"res","pins":[[11,10],[15,10]],"p":{"r":100}},
+    {"id":"RB","type":"res","pins":[[13,12],[17,12]],"p":{"r":100}},
+    {"id":"D1","type":"led_rgb","variant":"cc","pins":[[18,8],[18,10],[18,12],[22,10]]},
+    {"id":"GND1","type":"gnd","pins":[[16,18]]}
+  ],
+  "wires": [
+    [4,8,9,8], [13,8,18,8], [8,10,11,10], [15,10,18,10], [12,12,13,12], [17,12,18,12],
+    [4,12,4,18], [8,14,8,18], [12,16,12,18], [22,10,22,18], [4,18,8,18], [8,18,12,18],
+    [12,18,16,18], [16,18,22,18]
+  ],
+  "labels": [
+    {"name":"PWM_R","at":[4,8]},
+    {"name":"PWM_G","at":[8,10]},
+    {"name":"PWM_B","at":[12,12]}
+  ],
+  "probes": [
+    {"label":"PWM red","kind":"v","at":[4,8]},
+    {"label":"I R","kind":"i","part":"RR"},
+    {"label":"I G","kind":"i","part":"RG"},
+    {"label":"I B","kind":"i","part":"RB"}
+  ]
+}
