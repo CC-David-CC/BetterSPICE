@@ -57,45 +57,24 @@ effect(() => {
   docSaved.value = !C.dirty.value;
 });
 
-// ---------- document tabs (each tab keeps its own document) ----------
-export interface DocTab { id: number; title: string; doc: Doc; path: string | null }
-let tabSeq = 1;
-export const tabs = signal<DocTab[]>([{ id: 0, title: docTitle.peek(), doc: C.doc.peek(), path: C.filePath.peek() }]);
-export const activeTab = signal(0);
-
-function stashActive() {
-  tabs.value = tabs.value.map(t => (t.id === activeTab.value ? { ...t, title: docTitle.peek(), doc: C.doc.peek(), path: C.filePath.peek() } : t));
-}
-export function switchTab(id: number) {
-  if (id === activeTab.value) return;
-  const t = tabs.value.find(x => x.id === id); if (!t) return;
-  stashActive();
-  activeTab.value = id;
-  C.openDoc(t.doc, t.path);
-}
+// ---------- document tabs (owned by the editor: circuit.docs / activeDoc / openTab / switchTab / closeTab) ----------
+export const tabs = C.docs;
+export const activeTab = C.activeDoc;
+export function switchTab(id: number) { C.switchTab(id); }
 export function closeTab(id: number) {
-  const list = tabs.value;
-  if (list.length <= 1) return;
-  const i = list.findIndex(t => t.id === id);
-  tabs.value = list.filter(t => t.id !== id);
-  if (id === activeTab.value) { const t = tabs.value[Math.max(0, i - 1)]; activeTab.value = t.id; C.openDoc(t.doc, t.path); }
+  const t = C.docs.peek().find(x => x.id === id);
+  if (t?.dirty && !confirm(`${t.title} has unsaved changes. Close it anyway?`)) return;
+  C.closeTab(id);
 }
 export function openDoc(d: Doc | object, fileName?: string, opts: { newTab?: boolean } = {}): boolean {
-  if (opts.newTab) {
-    stashActive();
-    const id = tabSeq++;
-    if (!C.openDoc(d, fileName ?? null)) return false;
-    tabs.value = [...tabs.value, { id, title: docTitle.peek(), doc: C.doc.peek(), path: fileName ?? null }];
-    activeTab.value = id;
-    return true;
-  }
-  const ok = C.openDoc(d, fileName ?? null);
-  if (ok) stashActive();
-  return ok;
+  if (opts.newTab) return C.openTab(d, fileName ?? null) !== null;
+  return C.openDoc(d, fileName ?? null);
 }
 export function newDoc() {
   openDoc({ bsc: 1, name: 'untitled', sim: { dt: 1e-6, speed: 1e-3, vRange: 10 }, parts: [], wires: [], labels: [], probes: [] }, undefined, { newTab: true });
 }
+/** Prefix for part ids inside an open child sheet ("S1/"), empty at the root. */
+export const sheetPrefix = computed(() => C.sheetPath.value.map(s => s.id).join('/') + (C.sheetPath.value.length ? '/' : ''));
 
 // ---------- simulation ----------
 export const running = S.running;

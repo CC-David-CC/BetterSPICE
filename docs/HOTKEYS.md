@@ -49,7 +49,10 @@ Scopes: **shell** keys work everywhere outside text fields; **editor** keys are 
 | `right drag, two-finger scroll` | Pan | editor |  |
 | `Right-click part` | Context menu | editor |  |
 | `S` | Switch | editor | Place |
+| `Shift+D` | Place LED | editor |  |
+| `Shift+F` | Place fuse | editor |  |
 | `Shift+G` | Power flag | editor | Place |
+| `Shift+K` | Place latching relay | editor |  |
 | `Shift+L` | Line | editor | Place |
 | `Shift+M` | P-channel MOSFET | editor | Place |
 | `Shift+N` | Global label | editor | Place |
@@ -90,6 +93,7 @@ Scopes: **shell** keys work everywhere outside text fields; **editor** keys are 
 | `Ctrl+Alt+L` | Clear activity log | shell | Tools |
 | `Ctrl+Alt+N` | Export SPICE netlist… | shell | File |
 | `Ctrl+F5` | Run last analysis again | shell | Analysis |
+| `Ctrl+G` | Create subcircuit from selection | shell | Edit |
 | `Ctrl+I` | Import KiCad / EasyEDA Pro / LTspice… | shell | File |
 | `Ctrl+K` | Command palette | shell | View |
 | `Ctrl+M` | Assign model… | shell | Edit |
@@ -97,11 +101,11 @@ Scopes: **shell** keys work everywhere outside text fields; **editor** keys are 
 | `Ctrl+Shift+Backspace` | Reset to t = 0 | shell | Simulate |
 | `Ctrl+Shift+F` | Follow AI | shell | View |
 | `Ctrl+Shift+G` | Generate report… | shell | File |
+| `Ctrl+Shift+K` | Design voltage colours | shell | View |
 | `Ctrl+Shift+L` | Light theme | shell | View |
 | `Ctrl+Shift+M` | Quick model from datasheet… | shell | Edit |
 | `Ctrl+Shift+N` | Part Wizard… | shell | Tools |
 | `Ctrl+Shift+P` | Export picture (PNG)… | shell | File |
-| `Ctrl+Shift+V` | Design voltage colours | shell | View |
 | `Ctrl+Shift+W` | Show waveform viewer | shell | Analysis |
 | `E` | Browse examples… | shell | Examples |
 | `F10` | Open the menu bar | shell | View |
