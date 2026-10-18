@@ -40,10 +40,10 @@ Required: `bspart`, `kind`, `identity.mpn`, and every field the template marks `
 | `passive.resistor` | `resistor.json` | `res` |
 | `passive.capacitor` | `capacitor.json` | `cap` (with `esr`) |
 | `passive.inductor` | `inductor.json` | `ind` (with `dcr`) |
-| `passive.crystal` | `crystal.json` | none yet (Simulate only, see §9) |
+| `timing.xtal` | `crystal.json` (= `ext/xtal.json`) | `xtal` (Butterworth–Van Dyke, DEVICES_EXT.md A14) |
 | `passive.transformer` | `transformer.json` | `xfmr` |
-| `passive.fuse` | `fuse.json` | `fuse` |
-| `electromech.relay` | `relay.json` | `vswitch` (contacts; coil drawn as c+/c−) |
+| `protection.fuse` | `fuse.json` (= `ext/fuse.json`) | `fuse` (fast / slow / breaker, DEVICES_EXT.md A8) |
+| `electromech.relay` | `relay.json` (= `ext/relay.json`) | `relay` (coil + contacts, DEVICES_EXT.md A1) |
 | `diode.rectifier` | `diode.json` | `diode` variant `rectifier` / `signal` |
 | `diode.schottky` | `schottky.json` | `diode` variant `schottky` |
 | `diode.zener` | `zener.json` | `diode` variant `zener` |
@@ -70,6 +70,9 @@ Required: `bspart`, `kind`, `identity.mpn`, and every field the template marks `
 | `converter.adc` | `adc.json` | `adc` |
 | `converter.dac` | `dac.json` | `dac` |
 | `timing.pll` | `pll.json` | `vco` (the PFD and divider are separate blocks) |
+| every other extended kind | `ext/<type>.json` (AG7, one per DEVICES_EXT.md type) | the template's `device`; each field's `param` names the device parameter it fills |
+
+`parts/templates/index.json` lists every template (top level and `ext/`) with its `file`. The relay, fuse and crystal templates at the top level are copies of their extended versions (`parts/templates/_src/build_templates.py` copies them), so the old stand-in kinds `passive.crystal` / `passive.fuse` and the `vswitch` relay mapping are gone. Extended templates also use the groups *Mechanical* and *Optical* (both stored in `electrical`).
 
 ## 4. `identity`
 
@@ -186,7 +189,7 @@ Points are `[x, y]` in SI units, sorted by strictly increasing `x`, at least one
 
 - `live` is optional. When absent, `to_bsc_part()` derives the device and its parameters from the quantities (rules in §10). When present, `live.p` **overrides** derived values key by key (use it to tune a model to match a curve). `live.device` must be the template's device (or one of its allowed devices). `live.pins` maps each device pin name (DEVICES.md order) to a package pin number.
 - `spice` is optional and used only by **Simulate** (through ngspice). `file` is relative to the `.bspart` file. `pins` lists, in `.subckt` node order, the package pin number each subckt node connects to. `dialect` is `spice3`, `pspice`, `ltspice` or `hspice` (see docs/MODELS.md). `encrypted: true` means the file cannot be converted; Simulate falls back to the live model and says so.
-- Kinds with no live device (`passive.crystal`) make `to_bsc_part()` return an error that says so; they still validate and can be simulated through `model.spice`.
+- Kinds with no live device (a template with no `device`, or one whose fields name no `param`) make `to_bsc_part()` return an error that says so; they still validate and can be simulated through `model.spice`. Extended templates map generically: device = template `device`, `p[field.param]` = the field's nominal value, a missing required field is reported by key.
 
 ## 10. Mapping to a `.bsc` part (`to_bsc_part`)
 
