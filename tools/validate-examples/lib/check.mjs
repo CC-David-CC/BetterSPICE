@@ -184,7 +184,15 @@ export function checkCircuit(c) {
   for (let x = 0; x < bodies.length; x++) for (let y = x + 1; y < bodies.length; y++) {
     const A = bodies[x], B = bodies[y];
     let hit = false;
-    if (A.b.seg && B.b.seg) hit = collinearOverlap(A.b.seg, B.b.seg) || !!crossing(A.b.seg, B.b.seg);
+    if (A.b.seg && B.b.seg) {
+      hit = collinearOverlap(A.b.seg, B.b.seg) || !!crossing(A.b.seg, B.b.seg);
+      // parallel two-pin bodies one grid unit apart overlap on screen (bodies are about 1 unit wide)
+      const [a, b] = A.b.seg, [p, q] = B.b.seg;
+      const lenA = Math.abs(a[0] - b[0]) + Math.abs(a[1] - b[1]), lenB = Math.abs(p[0] - q[0]) + Math.abs(p[1] - q[1]);
+      const midA = [(a[0] + b[0]) / 2, (a[1] + b[1]) / 2], midB = [(p[0] + q[0]) / 2, (p[1] + q[1]) / 2];
+      if (!hit && a[0] === b[0] && p[0] === q[0] && Math.abs(a[0] - p[0]) === 1 && Math.abs(midA[1] - midB[1]) < 2) hit = lenA >= 2 && lenB >= 2;
+      if (!hit && a[1] === b[1] && p[1] === q[1] && Math.abs(a[1] - p[1]) === 1 && Math.abs(midA[0] - midB[0]) < 2) hit = lenA >= 2 && lenB >= 2;
+    }
     else if (A.b.rect && B.b.rect) hit = rectsOverlap(A.b.rect, B.b.rect);
     else hit = segInRect((A.b.seg || B.b.seg), (A.b.rect || B.b.rect));
     if (hit) E(`parts ${A.p.id} and ${B.p.id}: drawn on top of each other (${A.p.id} pins ${A.p.pins.map(fmt).join(' ')}, ${B.p.id} pins ${B.p.pins.map(fmt).join(' ')})`);
