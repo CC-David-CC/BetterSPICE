@@ -7,6 +7,7 @@
 //! - `simulate({ json, analysis, params }) -> result` (engine on a worker thread; rejects with Diag[])
 //! - `validate({ json }) -> Diag[]`
 //! - `list_examples() -> ExampleInfo[]`
+//! - `user_parts_dir() -> path` (creates %APPDATA%/BetterSPICE/parts), `list_dir({ path }) -> name[]`, `remove_file({ path })`
 //! - `report({ json, path?, out?, fftProbe?, schematicSvg? }) -> html`
 //! - `verification_status() -> [{device, class, analyses, analyses_pass, worst, approx_pct?}]` (self-contained circuit report, see report.rs)
 //! - `watch_file({ path })` / `unwatch_file()`: emits `file://changed` `{ path, text }` on external writes
@@ -39,6 +40,9 @@ pub fn run() {
             report::report,
             report::verification_status,
             commands::list_examples,
+            commands::user_parts_dir,
+            commands::list_dir,
+            commands::remove_file,
             watcher::watch_file,
             watcher::unwatch_file,
             agent_api::agent_reply,
