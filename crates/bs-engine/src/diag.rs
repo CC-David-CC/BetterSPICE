@@ -22,6 +22,8 @@ pub mod codes {
     pub const E_NEWTON: &str = "E_NEWTON";
     pub const E_TIMESTEP: &str = "E_TIMESTEP";
     pub const E_MODEL: &str = "E_MODEL";
+    /// Controller script compile or runtime error.
+    pub const E_SCRIPT: &str = "E_SCRIPT";
     /// File could not be parsed as `.bsc` JSON.
     pub const E_PARSE: &str = "E_PARSE";
 }

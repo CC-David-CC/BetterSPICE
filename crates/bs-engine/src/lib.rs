@@ -4,12 +4,18 @@
 //! docs/DEVICES.md. Pure Rust, no unsafe, builds for wasm32-unknown-unknown.
 
 #![forbid(unsafe_code)]
-#![allow(clippy::result_large_err)]
+#![allow(clippy::result_large_err, clippy::needless_range_loop, clippy::too_many_arguments)]
 
 pub mod analysis;
 pub mod checks;
 pub mod circuit;
+pub mod device;
+pub mod devices;
 pub mod diag;
+pub mod engine;
+pub mod export;
+pub mod matrix;
+pub mod num;
 pub mod params;
 pub mod types;
 
@@ -17,6 +23,7 @@ mod live;
 
 pub use circuit::{BscFile, Circuit, LabelDef, Net, Part, PartDef, PinRef, ProbeDef, SimSettings};
 pub use diag::{codes, Diag, Severity};
+pub use export::to_spice;
 pub use live::Live;
 pub use types::{AcResult, AcSeries, Frame, OpResult, Report, Series, Waves};
 

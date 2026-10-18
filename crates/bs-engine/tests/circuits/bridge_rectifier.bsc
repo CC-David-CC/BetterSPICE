@@ -1,0 +1,22 @@
+{
+  "bsc": 1,
+  "name": "Bridge rectifier",
+  "description": "The bridge rectifier demo circuit.",
+  "sim": { "dt": 2e-5, "speed": 0.01, "vRange": 13 },
+  "parts": [
+    { "id": "V1", "type": "vsin", "pins": [[8, 10], [20, 10]], "p": { "amp": 12, "freq": 50 } },
+    { "id": "D1", "type": "diode", "pins": [[8, 10], [8, 4]], "p": { "is": 1e-9, "n": 1.8 } },
+    { "id": "D3", "type": "diode", "pins": [[8, 16], [8, 10]], "p": { "is": 1e-9, "n": 1.8 } },
+    { "id": "D2", "type": "diode", "pins": [[20, 10], [20, 4]], "p": { "is": 1e-9, "n": 1.8 } },
+    { "id": "D4", "type": "diode", "pins": [[20, 16], [20, 10]], "p": { "is": 1e-9, "n": 1.8 } },
+    { "id": "C1", "type": "cap", "pins": [[26, 4], [26, 16]], "p": { "c": 470e-6 } },
+    { "id": "SW1", "type": "switch", "pins": [[29, 4], [32, 4]], "p": { "closed": 1 } },
+    { "id": "RL", "type": "res", "pins": [[36, 4], [36, 16]], "p": { "r": 220 } },
+    { "id": "R2", "type": "res", "pins": [[42, 4], [42, 10]], "p": { "r": 680 } },
+    { "id": "LED1", "type": "led", "pins": [[42, 10], [42, 16]], "p": { "is": 1e-18, "n": 1.9, "rs": 0 } },
+    { "id": "GND", "type": "gnd", "pins": [[31, 16]] }
+  ],
+  "wires": [[8, 4, 20, 4], [20, 4, 26, 4], [26, 4, 29, 4], [32, 4, 36, 4], [36, 4, 42, 4],
+            [8, 16, 20, 16], [20, 16, 26, 16], [26, 16, 31, 16], [31, 16, 36, 16], [36, 16, 42, 16]],
+  "probes": [{ "label": "V out", "kind": "v", "at": [36, 4] }, { "label": "I C1", "kind": "i", "part": "C1" }]
+}
