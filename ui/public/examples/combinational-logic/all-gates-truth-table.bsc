@@ -3,7 +3,7 @@
   "name": "All basic gates side by side",
   "category": "Combinational logic",
   "description": "Two square waves (A at 1 kHz, B at 500 Hz) step through all four input combinations. AND, OR, NAND, NOR, XOR and XNOR each show their truth table on an LED: open the logic analyzer to compare the traces.",
-  "sim": {"dt":0.000005,"speed":0.001,"vRange":5,"simulate":{"stop":0.004,"maxStep":0.00001}},
+  "sim": {"dt":0.000005,"speed":0.0005,"vRange":5,"simulate":{"stop":0.002,"maxStep":0.00001}},
   "parts": [
     {"id":"VA","type":"vsquare","pins":[[3,4],[3,8]],"p":{"vlo":0,"vhi":5,"freq":1000}},
     {"id":"VB","type":"vsquare","pins":[[9,4],[9,8]],"p":{"vlo":0,"vhi":5,"freq":500}},

@@ -3,42 +3,42 @@
   "name": "Half adder",
   "category": "Combinational logic",
   "description": "An XOR gate gives the sum bit and an AND gate the carry: 1 + 1 = 10 in binary. A and B count through 00, 01, 10, 11 while the LEDs show SUM and CARRY.",
-  "sim": {"dt":0.000005,"speed":0.001,"vRange":5,"simulate":{"stop":0.004,"maxStep":0.00001}},
+  "sim": {"dt":0.000005,"speed":0.0005,"vRange":5,"simulate":{"stop":0.002,"maxStep":0.00001}},
   "parts": [
     {"id":"VA","type":"vsquare","pins":[[3,4],[3,8]],"p":{"vlo":0,"vhi":5,"freq":1000}},
     {"id":"VB","type":"vsquare","pins":[[9,4],[9,8]],"p":{"vlo":0,"vhi":5,"freq":500}},
-    {"id":"U1","type":"gate","variant":"xor2","pins":[[19,11],[19,13],[25,12]]},
-    {"id":"U2","type":"gate","variant":"and2","pins":[[19,19],[19,21],[25,20]]},
+    {"id":"HX","type":"gate","variant":"xor2","pins":[[19,11],[19,13],[25,12]]},
+    {"id":"HA","type":"gate","variant":"and2","pins":[[19,16],[19,18],[25,17]]},
     {"id":"RD1","type":"res","pins":[[28,12],[31,12]],"p":{"r":330}},
     {"id":"D1","type":"led","pins":[[31,12],[35,12]],"p":{"color":"green"}},
-    {"id":"RD2","type":"res","pins":[[28,20],[31,20]],"p":{"r":330}},
-    {"id":"D2","type":"led","pins":[[31,20],[35,20]],"p":{"color":"red"}},
+    {"id":"RD2","type":"res","pins":[[28,17],[31,17]],"p":{"r":330}},
+    {"id":"D2","type":"led","pins":[[31,17],[35,17]],"p":{"color":"red"}},
     {"id":"GND1","type":"gnd","pins":[[3,9]]},
     {"id":"GND2","type":"gnd","pins":[[9,9]]},
     {"id":"GND3","type":"gnd","pins":[[36,13]]},
-    {"id":"GND4","type":"gnd","pins":[[36,21]]}
+    {"id":"GND4","type":"gnd","pins":[[36,18]]}
   ],
   "wires": [
-    [3,2,3,4], [17,11,19,11], [17,19,19,19], [3,8,3,9], [9,8,9,9], [35,12,36,12],
-    [36,12,36,13], [35,20,36,20], [36,20,36,21], [9,2,9,4], [17,13,19,13], [17,21,19,21],
-    [25,12,26,12], [26,12,27,12], [27,12,28,12], [25,20,26,20], [26,20,27,20], [27,20,28,20]
+    [3,2,3,4], [17,11,19,11], [17,16,19,16], [3,8,3,9], [9,8,9,9], [35,12,36,12],
+    [36,12,36,13], [35,17,36,17], [36,17,36,18], [9,2,9,4], [17,13,19,13], [17,18,19,18],
+    [25,12,26,12], [26,12,27,12], [27,12,28,12], [25,17,26,17], [26,17,27,17], [27,17,28,17]
   ],
   "labels": [
     {"name":"A","at":[3,2]},
     {"name":"A","at":[17,11]},
-    {"name":"A","at":[17,19]},
+    {"name":"A","at":[17,16]},
     {"name":"B","at":[9,2]},
     {"name":"B","at":[17,13]},
-    {"name":"B","at":[17,21]},
+    {"name":"B","at":[17,18]},
     {"name":"SUM","at":[27,12]},
     {"name":"SUM","at":[26,12]},
-    {"name":"CARRY","at":[27,20]},
-    {"name":"CARRY","at":[26,20]}
+    {"name":"CARRY","at":[27,17]},
+    {"name":"CARRY","at":[26,17]}
   ],
   "probes": [
     {"label":"A","kind":"v","at":[3,2]},
     {"label":"B","kind":"v","at":[9,2]},
     {"label":"SUM","kind":"v","at":[27,12]},
-    {"label":"CARRY","kind":"v","at":[27,20]}
+    {"label":"CARRY","kind":"v","at":[27,17]}
   ]
 }

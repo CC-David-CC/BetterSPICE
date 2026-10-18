@@ -4,10 +4,62 @@
 // Usage: node tools/validate-examples/behave.mjs <slug|category/slug>... | --cat "Combinational logic" | --all | --from list.txt
 import { readFileSync } from 'node:fs';
 import { execFileSync } from 'node:child_process';
+import { readdirSync } from 'node:fs';
 import { join, dirname } from 'node:path';
+import { pathToFileURL } from 'node:url';
 import { fileURLToPath } from 'node:url';
 const root = join(dirname(fileURLToPath(import.meta.url)), '..', '..');
 const bin = join(root, 'target/release/bspice.exe');
+// Expected behaviour: generators in examples/_src may export `checks = { slug: R => [failure messages] }`.
+const checks = {};
+for (const f of readdirSync(join(root, 'examples/_src')).filter(n => n.endsWith('.mjs') && !n.startsWith('_'))) {
+  const mod = await import(pathToFileURL(join(root, 'examples/_src', f)).href);
+  Object.assign(checks, mod.checks || {});
+}
+class Run {
+  constructor(r) { this.series = new Map(); for (const s of r.series || []) this.series.set(s.name, s.values); this.time = r.t || []; }
+  get(net) { const v = this.series.get(net.startsWith('V(') || net.startsWith('I(') ? net : `V(${net})`); if (!v) throw new Error('no trace ' + net); return v; }
+  v(net, t) {
+    const x = this.get(net), T = this.time; let lo = 0, hi = T.length - 1;
+    if (t <= T[0]) return x[0]; if (t >= T[hi]) return x[hi];
+    while (hi - lo > 1) { const m = (lo + hi) >> 1; if (T[m] <= t) lo = m; else hi = m; }
+    const f = (t - T[lo]) / (T[hi] - T[lo] || 1); return x[lo] + f * (x[hi] - x[lo]);
+  }
+  b(net, t, thr = 2.5) { return this.v(net, t) > thr ? 1 : 0; }
+  /** value of a group of nets as an integer, first net = LSB */
+  word(nets, t, thr = 2.5) { return nets.reduce((a, n, k) => a | (this.b(n, t, thr) << k), 0); }
+  win(net, t0, t1) { const x = this.get(net), T = this.time; let lo = Infinity, hi = -Infinity, sum = 0, n = 0; for (let i = 0; i < T.length; i++) if (T[i] >= t0 && T[i] <= t1) { const y = x[i]; if (y < lo) lo = y; if (y > hi) hi = y; sum += y; n++; } return { min: lo, max: hi, mean: n ? sum / n : NaN, n }; }
+  /** rising crossings of the mid level between t0 and t1 -> frequency estimate (Hz) */
+  freq(net, t0 = 0, t1 = Infinity, thr = 2.5) { const x = this.get(net), T = this.time; const c = []; for (let i = 1; i < T.length; i++) if (T[i] >= t0 && T[i] <= t1 && x[i - 1] <= thr && x[i] > thr) c.push(T[i]); return c.length < 2 ? 0 : (c.length - 1) / (c[c.length - 1] - c[0]); }
+  /** n consecutive states of length `period`; fn(k) -> {net: expectedBit | [expected word nets...]}; sampled at phase*period */
+  states(period, n, fn, { phase = 0.9, t0 = 0, thr = 2.5 } = {}) {
+    const bad = [];
+    for (let k = 0; k < n; k++) {
+      const t = t0 + (k + phase) * period, e = fn(k);
+      for (const [net, want] of Object.entries(e)) { if (want === undefined || want === null) continue; const got = this.b(net, t, thr); if (got !== want) bad.push(`state ${k} (t=${(t * 1e3).toFixed(3)} ms): ${net} = ${got}, expected ${want}`); }
+    }
+    return bad.slice(0, 6);
+  }
+  /** fn(t, k) -> failure text or undefined, for k = 0..n-1 at (k + phase) * period */
+  each(period, n, fn, { phase = 0.9, t0 = 0 } = {}) {
+    const bad = [];
+    for (let k = 0; k < n; k++) { const t = t0 + (k + phase) * period, m = fn(t, k); if (m) bad.push(`k=${k} t=${(t * 1e3).toFixed(3)} ms: ${m}`); }
+    return bad.slice(0, 6);
+  }
+  /** Truth table check on free-running inputs: reads the input bits at each sample, fn(bits) -> {net: bit}; all input combinations must occur. */
+  truth(period, n, ins, fn, { phase = 0.9, t0 = 0, thr = 2.5 } = {}) {
+    const bad = [], seen = new Set();
+    for (let k = 0; k < n; k++) {
+      const t = t0 + (k + phase) * period, bits = ins.map(i => this.b(i, t, thr));
+      seen.add(bits.join(''));
+      for (const [net, want] of Object.entries(fn(bits, k))) { if (want === undefined || want === null) continue; const got = this.b(net, t, thr); if (got !== want) bad.push(`inputs ${bits.join('')} (t=${(t * 1e3).toFixed(3)} ms): ${net} = ${got}, expected ${want}`); }
+    }
+    if (n >= 2 ** ins.length && seen.size < 2 ** ins.length) bad.push(`only ${seen.size} of ${2 ** ins.length} input combinations occurred`);
+    return bad.slice(0, 6);
+  }
+  near(net, t, want, tol, what = net) { const g = this.v(net, t); return Math.abs(g - want) <= tol ? [] : [`${what} at t=${t.toExponential(2)}: ${g.toFixed(3)}, expected ${want} +- ${tol}`]; }
+}
+
 const index = JSON.parse(readFileSync(join(root, 'examples/index.json'), 'utf8'));
 const args = process.argv.slice(2);
 const list = [];
@@ -43,7 +95,12 @@ for (const e of list) {
   if (!quiet) for (const d of warns.slice(0, 4)) console.log('   warn:', d.code || '', (d.message || '').slice(0, 160));
   if (!r) { console.log('   tran failed:', t.out.slice(0, 300)); continue; }
   for (const d of (r.diags || []).filter(d => d.severity === 'error')) console.log('   tran:', d.code, d.message);
-  for (const s of (r.series || [])) {
+  if (checks[e.slug]) {
+    let bad2 = [];
+    try { bad2 = checks[e.slug](new Run(r), doc) || []; } catch (err) { bad2 = ['check threw: ' + err.message]; }
+    if (bad2.length) { fails++; console.log('   CHECK FAILED:'); for (const m of bad2.slice(0, 8)) console.log('     ' + m); } else console.log('   check passed');
+  }
+  for (const s of (quiet && checks[e.slug] ? [] : (r.series || []))) {
     if (!s.values?.length || s.name === 'time' || /^V\(N@/.test(s.name) || /^I\(.*\./.test(s.name)) continue;
     if (/^I\(/.test(s.name) && !(doc.probes || []).some(p => p.kind === 'i' && s.name === `I(${p.part})`)) continue;
     const x = s.values; let lo = Infinity, hi = -Infinity;

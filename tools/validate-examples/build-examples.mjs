@@ -35,6 +35,8 @@ const AC = {
   'mosfet-common-source': ['V1', 10, 1e9], 'lm386-audio-amp': ['VIN', 10, 1e6],
 };
 // Digital, mixed-signal, control, sensor, motor, audio and hobby categories (examples/_src/3x-*.mjs)
+const NEW_CATEGORIES = ['Combinational logic', 'Latches and flip-flops', 'Counters and registers', 'State machines', 'Logic families',
+  'Data converters', 'PLL and clocking', 'Control systems', 'Motors', 'LED drivers', 'Hobby circuits'];
 CATEGORY_ORDER.push('Combinational logic', 'Latches and flip-flops', 'Counters and registers', 'State machines', 'Logic families',
   'Data converters', 'PLL and clocking', 'Control systems', 'Motors', 'LED drivers', 'Hobby circuits');
 Object.assign(FAMILY, { 'Combinational logic': 'logic', 'Latches and flip-flops': 'logic', 'Counters and registers': 'logic',
@@ -68,6 +70,8 @@ for (const c of all) {
   const doc = c.build();
   const r = checkCircuit(doc);
   r.errors.push(...(c.throughPins || []));
+  // net-driven layouts (examples/_src/3x-*.mjs) must never short two named nets together
+  if (m.lay) r.errors.push(...r.warnings.filter(w => /shorted together/.test(w)));
   for (const e of r.errors) console.log(`${m.slug}: error: ${e}`);
   if (r.errors.length) bad++;
   const dir = slugify(m.category);

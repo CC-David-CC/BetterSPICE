@@ -215,6 +215,11 @@ export function checkCircuit(c) {
   for (const l of labels) { if (!l || !Array.isArray(l.at)) continue; if (byLabel.has(l.name)) uni(byLabel.get(l.name), K(l.at)); else byLabel.set(l.name, K(l.at)); }
   add('GND');
   for (const p of good) if (p.type === 'gnd') uni('GND', K(p.pins[0]));
+  { // two different net labels on one connected set of wires = two nets shorted together
+    const names = new Map();
+    for (const l of labels) { if (!l || !Array.isArray(l.at)) continue; const r = find(K(l.at)); if (!names.has(r)) names.set(r, new Set()); names.get(r).add(l.name); }
+    for (const [r, set] of names) if (set.size > 1) W(`labels ${[...set].join(' and ')} sit on the same wire net near ${r} (shorted together)`);
+  }
   // component reachability: each part joins all its pins
   const cp = new Map(parent);
   const cfind = (k) => { while (cp.get(k) !== k) k = cp.get(k); return k; };

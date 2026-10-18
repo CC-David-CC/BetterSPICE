@@ -38,7 +38,10 @@ export class Lay {
     return part;
   }
   reg(part, nets) {
-    const names = pinNames(part);
+    const names0 = pinNames(part), seen = {};
+    // duplicate pin names (4511 has b/c/d/a on both sides): the later one gets "_2"
+    const names = names0.map(n => { seen[n] = (seen[n] || 0) + 1; return seen[n] > 1 ? n + '_' + seen[n] : n; });
+    if (Array.isArray(nets) && nets.length && nets.length !== part.pins.length) throw new Error(`${this.c.meta.slug}: ${part.id}: ${nets.length} nets for ${part.pins.length} pins (${names.join(',')})`);
     part.pins.forEach((pt, j) => {
       let net;
       if (Array.isArray(nets)) net = nets[j];
@@ -66,7 +69,16 @@ export class Lay {
     this.two('R' + id, 'res', [x, y], 'r', 3, { r }, undefined, [net, '-']);
     this.two(id, 'led', [x + 3, y], 'r', 4, { color }, undefined, ['-', 'GND']);
   }
+  /** Active-low indicator: VCC -> resistor -> LED -> `net`; lights when the net is low. Occupies x .. x+7. */
+  ledl(id, x, y, net, color = 'red', r = 330) {
+    this.two('R' + id, 'res', [x, y], 'r', 3, { r }, undefined, ['VCC', '-']);
+    this.two(id, 'led', [x + 3, y], 'r', 4, { color }, undefined, ['-', net]);
+  }
   gate(id, kind, origin, nets, p = {}, ori = 'r') { return this.sym(id, 'gate', origin, ori, p, kind, nets); }
+  /** 74xx / 4000 package (type logic): nets by pin name (lower case) or array in package order. */
+  logic(id, variant, origin, nets, p = {}, ori = 'r') { return this.sym(id, 'logic', origin, ori, p, variant, nets); }
+  /** Supply source `net` (default VCC) with its ground, at x,y (vertical, 4 long). */
+  supply(x, y, net = 'VCC', v = 5, id = 'VS') { return this.vdc(id, x, y, v, net); }
 
   probe(label, net) { this.probeReq.push({ label, net, kind: 'v' }); return this; }
   probeI(label, part, pin) { this.c.i(label, part, pin); return this; }
@@ -96,6 +108,7 @@ export class Lay {
       q.dir = dir;
       q.ext = !!g?.ext;
     }
+    this.checkOverlap(bodies);
     const allPts = new Set(this.pins.map(q => K(q.pt)));
     // nets
     const nets = new Map();
@@ -113,6 +126,8 @@ export class Lay {
     for (const q of this.pins) {
       if (q.net === null) continue;
       for (let k = 0; k <= this.stubLen; k++) stubCells.set(K([q.pt[0] + q.dir[0] * k, q.pt[1] + q.dir[1] * k]), q);
+      // sideways ground pin: one step out, then down to the ground symbol
+      if (GND.has(q.net) && q.dir[1] === 0) stubCells.set(K([q.pt[0] + q.dir[0], q.pt[1] + 1]), q);
     }
     const drawn = []; // accepted wire segments [a, b]
     const routed = new Set();
@@ -186,14 +201,23 @@ export class Lay {
       if (this.probeReq.some(p => p.net === name)) c.label(name, qs[0].pt);
     }
     // pass 2: stubs and labels
+    const occ = new Map(); // grid point -> net that owns it (pins, routed wires, stubs): two nets on one point would merge
+    const own = (pt, net, what) => {
+      const k = K(pt), o = occ.get(k);
+      if (o !== undefined && o !== net) throw new Error(`${c.meta.slug}: layout: nets ${o} and ${net} meet at (${k}) (${what}); move a part`);
+      occ.set(k, net);
+    };
+    for (const q of this.pins) if (q.net !== null && q.net !== undefined) own(q.pt, GND.has(q.net) ? 'GND' : q.net, q.part.id + '.' + q.name);
     const labelPt = new Map();
     for (const [name, qs] of nets) {
       for (const q of qs) {
         if (routed.has(q)) { if (!labelPt.has(name)) labelPt.set(name, q.pt); continue; }
         const L = name === 'GND' ? 1 : this.stubLen;
         const end = [q.pt[0] + q.dir[0] * L, q.pt[1] + q.dir[1] * L];
+        for (let k = 1; k <= L; k++) own([q.pt[0] + q.dir[0] * k, q.pt[1] + q.dir[1] * k], name, `stub of ${q.part.id}.${q.name}`);
         if (name === 'GND' && q.dir[1] === 0) { // sideways pin: one step out, then down to the ground symbol
           const low = [end[0], end[1] + 1];
+          own(low, 'GND', `ground of ${q.part.id}.${q.name}`);
           c.wire(q.pt, end, low); c.gnd(low);
         } else {
           c.wire(q.pt, end);
@@ -212,9 +236,32 @@ export class Lay {
 
 function pinOpenOk() { return false; }
 
+Lay.prototype.checkOverlap = function (bodies) {
+  const errs = [];
+  const box = (b) => b.rect ? b.rect : [Math.min(b.seg[0][0], b.seg[1][0]), Math.min(b.seg[0][1], b.seg[1][1]), Math.max(b.seg[0][0], b.seg[1][0]), Math.max(b.seg[0][1], b.seg[1][1])];
+  // stubs are keep-out too: a stub end is a label, so another body must not sit on it
+  for (let i = 0; i < bodies.length; i++) for (let j = i + 1; j < bodies.length; j++) {
+    const a = box(bodies[i].b), b = box(bodies[j].b);
+    const pad = 0.15;
+    const ox = Math.min(a[2], b[2]) - Math.max(a[0], b[0]), oy = Math.min(a[3], b[3]) - Math.max(a[1], b[1]);
+    if (ox > pad && oy > pad) errs.push(`${bodies[i].p.id} overlaps ${bodies[j].p.id}`);
+  }
+  // pin stubs (to the label) must not run into another part's body
+  for (const q of this.pins) {
+    if (q.net === null || q.net === undefined) continue;
+    const e = [q.pt[0] + q.dir[0] * this.stubLen, q.pt[1] + q.dir[1] * this.stubLen];
+    for (const { p, b } of bodies) {
+      if (p === q.part) continue;
+      const r = box(b);
+      if (e[0] > r[0] + 0.1 && e[0] < r[2] - 0.1 && e[1] > r[1] + 0.1 && e[1] < r[3] - 0.1) errs.push(`stub of ${q.part.id}.${q.name} ends inside ${p.id}`);
+    }
+  }
+  if (errs.length) throw new Error(`${this.c.meta.slug}: layout: ${[...new Set(errs)].slice(0, 8).join('; ')}`);
+};
+
 /** Wraps the generator's `def` so circuits are written as def(meta, (L, c) => { ... }). */
 export function withLay(def) {
-  return (meta, fn) => def(meta, c => { const L = new Lay(c); fn(L, c); L.done(); });
+  return (meta, fn) => def({ ...meta, lay: true }, c => { const L = new Lay(c); fn(L, c); L.done(); });
 }
 
 /** Simulation settings for a clocked circuit: fclk Hz, `cycles` clock periods are simulated for the offline run,
