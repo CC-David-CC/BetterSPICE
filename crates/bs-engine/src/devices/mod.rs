@@ -4,6 +4,7 @@ use crate::circuit::Part;
 use crate::device::Device;
 use crate::diag::{codes, Diag};
 
+pub mod ext;
 pub mod ics;
 pub mod logic;
 pub mod mixed;
@@ -21,6 +22,9 @@ pub fn is_linear(kind: &str) -> bool {
 
 /// Build the model for a part.
 pub fn build(p: &Part) -> Result<Box<dyn Device>, Diag> {
+    if let Some(d) = ext::build(p) {
+        return d;
+    }
     Ok(match p.kind.as_str() {
         "gnd" => Box::new(passive::Gnd),
         "res" => Box::new(passive::Res::new(p)),
@@ -48,7 +52,17 @@ pub fn build(p: &Part) -> Result<Box<dyn Device>, Diag> {
         "timer555" => Box::new(ics::Timer555::new(p)),
         "not" | "and" | "or" | "nand" | "nor" | "xor" | "dff" | "counter4" => Box::new(logic::Logic::new(p)),
         "pwmgen" => Box::new(mixed::PwmGen::new(p)),
+        #[cfg(feature = "script")]
         "ctrl" => Box::new(mixed::Ctrl::new(p)?),
+        #[cfg(not(feature = "script"))]
+        "ctrl" => {
+            return Err(Diag::error(
+                codes::E_MODEL,
+                format!("{} (ctrl) needs script support, which this engine build does not include.", p.id),
+                "Use a build of the engine with the `script` feature.",
+            )
+            .with_parts([p.id.clone()]))
+        }
         _ => {
             return Err(Diag::error(
                 codes::E_MODEL,

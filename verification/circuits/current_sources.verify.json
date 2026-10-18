@@ -1,0 +1,20 @@
+{
+ "note": "Direction convention: current leaves the + pin into the circuit (SPICE: n+ -> n- inside the source).",
+ "analyses": [
+  {
+   "type": "op"
+  },
+  {
+   "type": "tran",
+   "stop": 0.002,
+   "maxStep": 1e-06
+  },
+  {
+   "type": "ac",
+   "source": "I2",
+   "fstart": 10,
+   "fstop": 1000000.0,
+   "ppd": 10
+  }
+ ]
+}

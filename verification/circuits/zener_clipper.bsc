@@ -1,0 +1,162 @@
+{
+ "bsc": 1,
+ "name": "Zener clipper",
+ "category": "Verification",
+ "description": "10 V 500 Hz sine through 470 Ohm into a 4.7 V zener: clips at +4.7 V and -0.7 V.",
+ "parts": [
+  {
+   "id": "GND1",
+   "type": "gnd",
+   "pins": [
+    [
+     0,
+     4
+    ]
+   ]
+  },
+  {
+   "id": "V1",
+   "type": "vsin",
+   "pins": [
+    [
+     0,
+     -2
+    ],
+    [
+     0,
+     2
+    ]
+   ],
+   "p": {
+    "amp": 10,
+    "freq": 500
+   }
+  },
+  {
+   "id": "R1",
+   "type": "res",
+   "pins": [
+    [
+     10,
+     0
+    ],
+    [
+     14,
+     0
+    ]
+   ],
+   "p": {
+    "r": 470
+   }
+  },
+  {
+   "id": "GND2",
+   "type": "gnd",
+   "pins": [
+    [
+     20,
+     0
+    ]
+   ]
+  },
+  {
+   "id": "D1",
+   "type": "diode",
+   "pins": [
+    [
+     22,
+     0
+    ],
+    [
+     26,
+     0
+    ]
+   ],
+   "p": {
+    "is": 1e-14,
+    "n": 1,
+    "bv": 4.7,
+    "ibv": 0.001
+   },
+   "variant": "zener"
+  }
+ ],
+ "wires": [
+  [
+   0,
+   -2,
+   0,
+   -4
+  ],
+  [
+   0,
+   2,
+   0,
+   4
+  ],
+  [
+   10,
+   0,
+   8,
+   0
+  ],
+  [
+   14,
+   0,
+   16,
+   0
+  ],
+  [
+   22,
+   0,
+   20,
+   0
+  ],
+  [
+   26,
+   0,
+   28,
+   0
+  ]
+ ],
+ "labels": [
+  {
+   "name": "IN",
+   "at": [
+    0,
+    -4
+   ]
+  },
+  {
+   "name": "IN",
+   "at": [
+    8,
+    0
+   ]
+  },
+  {
+   "name": "OUT",
+   "at": [
+    16,
+    0
+   ]
+  },
+  {
+   "name": "OUT",
+   "at": [
+    28,
+    0
+   ]
+  }
+ ],
+ "probes": [
+  {
+   "label": "V out",
+   "kind": "v",
+   "at": [
+    16,
+    0
+   ]
+  }
+ ]
+}

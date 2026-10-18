@@ -36,6 +36,11 @@ The live view runs the engine as WASM inside the webview (zero IPC, also runs in
 }
 ```
 
+- Optional top-level keys (v1 additions):
+  - `"power": [{ "net": "VCC", "at": [x, y], "style": "bar|arrow|gnd|chassis" }]`: power flags; same net name = same net, globally.
+  - `"globals": [{ "name": "SDA", "at": [x, y] }]`: global labels (across sheets). Plain `labels` stay local to their sheet.
+  - `"graphics": [{ "kind": "text|line|rect|circle|arc|polyline", "at": [x, y], "to"?: [x, y], "pts"?: [[x, y]...], "text"?: "...", "size"?: 1 }]`: no electrical meaning (notes, frames, imported decorations). Coordinates may be fractional.
+  - `"sheets": [{ "id": "S1", "name": "Power", "file": "power.bsc" | "doc": {…embedded .bsc…}, "at": [x, y], "size": [w, h], "pins": [{ "name": "VIN", "side": "l", "offset": 2 }] }]`: hierarchical sheets; inside the child, `"ports": [{ "name": "VIN", "at": [x, y] }]` connect to the parent sheet pin of the same name. The engine flattens with instance prefixes (`S1/R3`).
 - Coordinates are integer **grid units** (1 unit = 20 world px at zoom 1).
 - `pins` lists each terminal's grid point **in the order given in `docs/DEVICES.md`** for that type. Connectivity comes from geometry: pins and wire endpoints on the same grid point are one net; labels with the same name join nets; `gnd` parts join net 0. Wires join only at endpoints (the editor splits wires at T-junctions).
 - `p` holds parameters in SI units, plain numbers. Unknown keys are kept and ignored.

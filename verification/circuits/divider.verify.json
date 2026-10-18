@@ -1,0 +1,15 @@
+{
+ "note": "Linear network: op point and a DC sweep must match ngspice to solver precision.",
+ "analyses": [
+  {
+   "type": "op"
+  },
+  {
+   "type": "dc",
+   "source": "V1",
+   "start": 0,
+   "stop": 10,
+   "step": 0.5
+  }
+ ]
+}

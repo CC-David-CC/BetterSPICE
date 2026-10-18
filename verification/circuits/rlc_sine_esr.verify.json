@@ -1,0 +1,17 @@
+{
+ "note": "Capacitor ESR and inductor DCR are exported as separate resistors with an internal node.",
+ "analyses": [
+  {
+   "type": "tran",
+   "stop": 0.004,
+   "maxStep": 2e-06
+  },
+  {
+   "type": "ac",
+   "source": "V1",
+   "fstart": 100,
+   "fstop": 100000.0,
+   "ppd": 50
+  }
+ ]
+}

@@ -35,8 +35,10 @@ pub struct SimOptions {
     /// Transient Newton iteration limit per step (itl4).
     pub itl_tran: u32,
     pub method: Method,
-    /// Record every accepted point (true) or only points spaced >= max_step/... (false = all anyway).
+    /// Smallest time step before E_TIMESTEP (s).
     pub hmin: f64,
+    /// Transient output: keep at most about this many points (0 = every accepted step).
+    pub max_points: usize,
 }
 
 impl Default for SimOptions {
@@ -53,6 +55,7 @@ impl Default for SimOptions {
             itl_tran: o.itl_tran,
             method: Method::Trap,
             hmin: o.hmin,
+            max_points: 0,
         }
     }
 }
@@ -160,13 +163,18 @@ pub fn tran_with(c: &Circuit, stop: f64, max_step: f64, o: &SimOptions) -> Resul
     };
     record(&e, &mut w, &mut pin_i);
     let tol = stop * 1e-12;
+    let spacing = if o.max_points > 1 { stop / o.max_points as f64 } else { 0.0 };
+    let mut next_rec = spacing;
     while e.t < stop - tol {
         if let Err(d) = e.step() {
             let mut ds = vec![d];
             ds.extend(std::mem::take(&mut e.diags));
             return Err(ds);
         }
-        record(&e, &mut w, &mut pin_i);
+        if e.t >= next_rec || e.t >= stop - tol {
+            record(&e, &mut w, &mut pin_i);
+            next_rec = e.t + spacing;
+        }
         if e.diags.iter().any(|d| d.is_error()) {
             return Err(std::mem::take(&mut e.diags));
         }

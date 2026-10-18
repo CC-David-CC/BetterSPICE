@@ -1,5 +1,12 @@
 [
   {
+    "name": "adc",
+    "kind": "converter.adc",
+    "label": "Converter · ADC",
+    "device": "adc",
+    "fields": 15
+  },
+  {
     "name": "boost",
     "kind": "regulator.boost",
     "label": "Regulator · Boost module",
@@ -28,6 +35,13 @@
     "fields": 13
   },
   {
+    "name": "charger",
+    "kind": "controller.charger",
+    "label": "Controller · Battery charger",
+    "device": "chgctl",
+    "fields": 14
+  },
+  {
     "name": "comparator",
     "kind": "analog.comparator",
     "label": "Analog · Comparator",
@@ -42,6 +56,13 @@
     "fields": 9
   },
   {
+    "name": "dac",
+    "kind": "converter.dac",
+    "label": "Converter · DAC",
+    "device": "dac",
+    "fields": 13
+  },
+  {
     "name": "diode",
     "kind": "diode.rectifier",
     "label": "Diode · Rectifier / signal",
@@ -54,6 +75,13 @@
     "label": "Passive · Fuse",
     "device": "fuse",
     "fields": 7
+  },
+  {
+    "name": "gate-driver",
+    "kind": "driver.gate",
+    "label": "Driver · Gate driver",
+    "device": "gatedrv",
+    "fields": 16
   },
   {
     "name": "igbt",
@@ -91,11 +119,25 @@
     "fields": 14
   },
   {
+    "name": "led-driver",
+    "kind": "controller.led",
+    "label": "Controller · LED driver",
+    "device": "ledctl",
+    "fields": 13
+  },
+  {
     "name": "logic",
     "kind": "logic.gate",
     "label": "Logic · Gate",
     "device": "nand",
     "fields": 14
+  },
+  {
+    "name": "mcu",
+    "kind": "digital.mcu",
+    "label": "Digital · Microcontroller (ctrl block)",
+    "device": "ctrl",
+    "fields": 17
   },
   {
     "name": "nmos",
@@ -119,6 +161,13 @@
     "fields": 22
   },
   {
+    "name": "pll",
+    "kind": "timing.pll",
+    "label": "Timing · PLL / VCO",
+    "device": "vco",
+    "fields": 15
+  },
+  {
     "name": "pmos",
     "kind": "transistor.pmos",
     "label": "Transistor · P-channel MOSFET",
@@ -131,6 +180,13 @@
     "label": "Transistor · PNP BJT",
     "device": "pnp",
     "fields": 16
+  },
+  {
+    "name": "pwm-controller",
+    "kind": "controller.pwm",
+    "label": "Controller · PWM (DC-DC / PFC)",
+    "device": "pwmctl",
+    "fields": 25
   },
   {
     "name": "relay",

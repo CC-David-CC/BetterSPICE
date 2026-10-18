@@ -390,12 +390,15 @@ impl Reg {
     /// Regulation target from the input voltage.
     fn target(&self, vin: f64) -> f64 {
         let w = 0.02;
-        let on = sigmoid((vin - 1.0) / 0.05);
+        let on = || sigmoid((vin - 1.0) / 0.05);
         match self.kind {
             RegKind::Ldo => smax(smin(self.vset, vin - self.vdo, w), 0.0, w),
-            RegKind::Buck => smax(smin(self.vset, 0.95 * vin, w), 0.0, w) * on,
-            RegKind::Boost => smax(self.vset, vin - 0.4, w) * on + (vin - 0.4).max(0.0) * (1.0 - on),
-            RegKind::BuckBoost | RegKind::Iso => self.vset * on,
+            RegKind::Buck => smax(smin(self.vset, 0.95 * vin, w), 0.0, w) * on(),
+            RegKind::Boost => {
+                let on = on();
+                smax(self.vset, vin - 0.4, w) * on + (vin - 0.4).max(0.0) * (1.0 - on)
+            }
+            RegKind::BuckBoost | RegKind::Iso => self.vset * on(),
             RegKind::ChargePump => self.mult * vin,
             RegKind::Ref => self.vset,
         }
@@ -423,7 +426,7 @@ impl Reg {
         }
         let x = (tgt - vout) / self.rout;
         let r = x / self.ilim;
-        let xs = x / (1.0 + r * r * r * r).powf(0.25);
+        let xs = x / (1.0 + r * r * r * r).sqrt().sqrt();
         let iin = match self.kind {
             RegKind::Ldo | RegKind::Ref => smax(xs, 0.0, 1e-6) + self.iq,
             _ => {

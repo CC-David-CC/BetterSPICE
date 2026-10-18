@@ -26,6 +26,9 @@ fn g(groups: &[&[usize]]) -> Vec<Vec<usize>> {
 }
 
 pub fn dc_info(part: &crate::circuit::Part) -> DcInfo {
+    if let Some(d) = crate::devices::ext::dc_info(part) {
+        return d;
+    }
     let n = part.pins.len();
     let mut d = DcInfo { groups: vec![], vbranches: vec![], ibranches: vec![], optional: vec![] };
     match part.kind.as_str() {

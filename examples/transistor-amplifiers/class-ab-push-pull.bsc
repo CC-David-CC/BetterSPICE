@@ -1,0 +1,38 @@
+{
+  "bsc": 1,
+  "name": "Class-AB push-pull output stage",
+  "category": "Transistor amplifiers",
+  "description": "Q1 sources and Q2 sinks current into the 8 Ω load. D1 and D2 hold the bases about 1.2 V apart so both transistors conduct a little at zero crossing: no crossover notch. Short D1 and D2 to see class-B crossover distortion appear.",
+  "sim": {"dt":0.000001,"speed":0.002,"vRange":12,"simulate":{"stop":0.01,"maxStep":0.000001}},
+  "parts": [
+    {"id":"VP","type":"vdc","pins":[[2,2],[2,6]],"p":{"v":12}},
+    {"id":"VN","type":"vdc","pins":[[2,6],[2,10]],"p":{"v":12}},
+    {"id":"GND1","type":"gnd","pins":[[4,6]]},
+    {"id":"R1","type":"res","pins":[[12,2],[12,8]],"p":{"r":1000}},
+    {"id":"D1","type":"diode","variant":"signal","pins":[[12,10],[12,12]],"p":{"is":2.52e-9,"n":1.752,"rs":0.568,"bv":100,"cj0":4e-12}},
+    {"id":"D2","type":"diode","variant":"signal","pins":[[12,12],[12,14]],"p":{"is":2.52e-9,"n":1.752,"rs":0.568,"bv":100,"cj0":4e-12}},
+    {"id":"R2","type":"res","pins":[[12,14],[12,22]],"p":{"r":1000}},
+    {"id":"Q1","type":"npn","pins":[[18,6],[15,8],[18,10]],"p":{"is":1e-14,"bf":200,"br":0.7371,"vaf":74,"cje":4.5e-12,"cjc":3.6e-12}},
+    {"id":"Q2","type":"pnp","pins":[[18,18],[15,16],[18,14]],"p":{"is":1e-14,"bf":180,"br":4.977,"vaf":18.7,"cje":8.06e-12,"cjc":4.95e-12}},
+    {"id":"RL","type":"res","pins":[[24,14],[24,18]],"p":{"r":8}},
+    {"id":"GND2","type":"gnd","pins":[[24,20]]},
+    {"id":"V1","type":"vsin","pins":[[8,12],[8,16]],"p":{"amp":8,"freq":1000}},
+    {"id":"C1","type":"cap","pins":[[8,12],[12,12]],"p":{"c":0.0001}},
+    {"id":"GND3","type":"gnd","pins":[[8,18]]}
+  ],
+  "wires": [
+    [2,6,4,6], [2,2,12,2], [12,2,18,2], [2,10,2,22], [2,22,12,22], [12,22,18,22],
+    [12,8,12,10], [18,2,18,6], [18,18,18,22], [12,8,15,8], [12,14,14,14], [14,14,14,16],
+    [14,16,15,16], [18,10,18,12], [18,12,18,14], [18,12,24,12], [24,12,24,14], [24,18,24,20],
+    [8,16,8,18]
+  ],
+  "labels": [
+    {"name":"VOUT","at":[24,12]}
+  ],
+  "probes": [
+    {"label":"V in","kind":"v","at":[8,12]},
+    {"label":"V out","kind":"v","at":[24,12]},
+    {"label":"I Q1","kind":"i","part":"Q1"},
+    {"label":"I Q2","kind":"i","part":"Q2"}
+  ]
+}

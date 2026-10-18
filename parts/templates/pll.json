@@ -1,0 +1,179 @@
+{
+  "template": 1,
+  "name": "pll",
+  "kind": "timing.pll",
+  "label": "Timing · PLL / VCO",
+  "device": "vco",
+  "devices": ["vco", "pfd", "divider"],
+  "groups": ["Electrical", "Noise and ripple", "Thermal", "Package"],
+  "pins": ["ref", "fb", "out", "gnd"],
+  "fields": [
+    {
+      "key": "f0",
+      "label": "VCO centre frequency",
+      "symbol": "f_0",
+      "unit": "Hz",
+      "columns": ["min", "typ", "max"],
+      "required": true,
+      "group": "Electrical",
+      "range": [1, 1000000000000.0],
+      "datasheet_hint": "VCO section, row \"Center Frequency\" or the f vs V_TUNE graph at mid-scale."
+    },
+    {
+      "key": "kvco",
+      "label": "VCO gain",
+      "symbol": "K_VCO",
+      "unit": "Hz/V",
+      "columns": ["min", "typ", "max"],
+      "required": true,
+      "group": "Electrical",
+      "range": [0, 1000000000000.0],
+      "datasheet_hint": "VCO section, row \"Tuning Sensitivity\" / \"K_VCO\" (MHz/V → Hz/V), or the slope of f vs V_TUNE."
+    },
+    {
+      "key": "fvco_min",
+      "label": "VCO minimum frequency",
+      "symbol": "f_MIN",
+      "unit": "Hz",
+      "columns": ["min"],
+      "required": false,
+      "group": "Electrical",
+      "range": [0, 1000000000000.0],
+      "datasheet_hint": "VCO section, row \"Frequency Range\" (low end)."
+    },
+    {
+      "key": "fvco_max",
+      "label": "VCO maximum frequency",
+      "symbol": "f_MAX",
+      "unit": "Hz",
+      "columns": ["max"],
+      "required": false,
+      "group": "Electrical",
+      "range": [0, 1000000000000.0],
+      "datasheet_hint": "VCO section, row \"Frequency Range\" (high end)."
+    },
+    {
+      "key": "fref_max",
+      "label": "Maximum reference frequency",
+      "symbol": "f_REF",
+      "unit": "Hz",
+      "columns": ["max"],
+      "required": false,
+      "group": "Electrical",
+      "range": [0, 100000000000.0],
+      "datasheet_hint": "Phase Detector section, row \"PFD Frequency\" (max)."
+    },
+    {
+      "key": "icp",
+      "label": "Charge-pump current",
+      "symbol": "I_CP",
+      "unit": "A",
+      "columns": ["min", "typ", "max"],
+      "required": false,
+      "group": "Electrical",
+      "range": [0, 1],
+      "datasheet_hint": "Charge Pump section, row \"Charge Pump Current\" (sink / source, per setting)."
+    },
+    {
+      "key": "n_max",
+      "label": "Feedback divider range (max N)",
+      "symbol": "N",
+      "unit": "",
+      "columns": ["max"],
+      "required": false,
+      "group": "Electrical",
+      "range": [1, 1000000000.0],
+      "datasheet_hint": "Divider section, row \"N Counter Range\"."
+    },
+    {
+      "key": "lock_time",
+      "label": "Lock time",
+      "symbol": "t_LOCK",
+      "unit": "s",
+      "columns": ["typ"],
+      "required": false,
+      "group": "Electrical",
+      "range": [0, 10],
+      "datasheet_hint": "Typical Characteristics or loop-filter application section, \"Lock Time\" with the stated loop bandwidth."
+    },
+    {
+      "key": "phase_noise",
+      "label": "Phase noise at 10 kHz offset",
+      "symbol": "L(10k)",
+      "unit": "dBc/Hz",
+      "columns": ["typ"],
+      "required": false,
+      "group": "Noise and ripple",
+      "range": [-250, 0],
+      "datasheet_hint": "Phase Noise graph or table: value at 10 kHz offset for the stated carrier."
+    },
+    {
+      "key": "vhi",
+      "label": "Output high level",
+      "symbol": "V_OH",
+      "unit": "V",
+      "columns": ["typ"],
+      "required": false,
+      "group": "Electrical",
+      "range": [0, 20],
+      "datasheet_hint": "Output section, row \"Output High Voltage\" (CMOS outputs: V_DD)."
+    },
+    {
+      "key": "theta_ja",
+      "label": "Thermal resistance, junction to ambient",
+      "symbol": "θ_JA",
+      "unit": "C/W",
+      "columns": ["typ", "max"],
+      "required": false,
+      "group": "Thermal",
+      "range": [0.1, 2000],
+      "datasheet_hint": "Thermal Characteristics / Thermal Information table, row \"Junction-to-Ambient\" (R_θJA); note the PCB it is quoted on (JEDEC 1s or 2s2p)."
+    },
+    {
+      "key": "theta_jc",
+      "label": "Thermal resistance, junction to case",
+      "symbol": "θ_JC",
+      "unit": "C/W",
+      "columns": ["typ", "max"],
+      "required": false,
+      "group": "Thermal",
+      "range": [0.01, 500],
+      "datasheet_hint": "Thermal Characteristics table, row \"Junction-to-Case\" (R_θJC); for power packages use the tab / bottom value."
+    },
+    {
+      "key": "tj_max",
+      "label": "Maximum junction temperature",
+      "symbol": "T_J(max)",
+      "unit": "C",
+      "columns": ["max"],
+      "required": false,
+      "group": "Thermal",
+      "range": [50, 250],
+      "datasheet_hint": "Absolute Maximum Ratings table, row \"Junction Temperature\" or \"Operating Junction Temperature\" (T_J)."
+    },
+    {
+      "key": "pd_max",
+      "label": "Power dissipation",
+      "symbol": "P_D",
+      "unit": "W",
+      "columns": ["max"],
+      "required": false,
+      "group": "Thermal",
+      "range": [0.001, 5000],
+      "conditions": ["ta"],
+      "datasheet_hint": "Absolute Maximum Ratings, row \"Power Dissipation\" (P_D or P_tot) at T_A = 25 °C; if only a derating curve exists read its 25 °C value."
+    },
+    {
+      "key": "pin_count",
+      "label": "Pin count",
+      "symbol": "N_pins",
+      "unit": "",
+      "columns": ["typ"],
+      "required": false,
+      "group": "Package",
+      "range": [1, 2000],
+      "datasheet_hint": "Package / Pin Configuration drawing on page 1 or 2; count every terminal including the exposed pad."
+    }
+  ],
+  "curves": []
+}

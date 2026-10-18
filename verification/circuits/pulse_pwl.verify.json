@@ -1,0 +1,10 @@
+{
+ "note": "Breakpoints at every pulse / PWL corner; the time step must land on them.",
+ "analyses": [
+  {
+   "type": "tran",
+   "stop": 0.0003,
+   "maxStep": 2e-07
+  }
+ ]
+}

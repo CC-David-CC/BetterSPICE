@@ -1,0 +1,15 @@
+{
+ "note": "Linearised diode: gd, depletion and diffusion capacitance in AC.",
+ "analyses": [
+  {
+   "type": "op"
+  },
+  {
+   "type": "ac",
+   "source": "V1",
+   "fstart": 1000.0,
+   "fstop": 1000000000.0,
+   "ppd": 20
+  }
+ ]
+}

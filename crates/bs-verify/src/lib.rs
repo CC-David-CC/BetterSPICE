@@ -1,0 +1,888 @@
+//! bs-verify: run a `.bsc` circuit through bs-engine and through ngspice (same netlist, exported by
+//! `bs_engine::export`), compare the results point by point and classify them with the tolerances of
+//! docs/ARCHITECTURE.md ("Verification against SPICE"). Also builds the HTML verification report
+//! and the per-circuit report (`bspice report`).
+//!
+//! Suite layout: `verification/circuits/<name>.bsc` + `<name>.verify.json` (the analyses to run).
+
+pub mod compare;
+pub mod html;
+pub mod measure;
+pub mod plot;
+pub mod report;
+pub mod vendor;
+
+use std::path::{Path, PathBuf};
+use std::time::Instant;
+
+use bs_engine::analysis::{self, SimOptions};
+use bs_engine::Circuit;
+use serde::{Deserialize, Serialize};
+
+use compare::{decimate, interp, stats, union_grid, wrap_deg};
+
+/// Relative tolerance both simulators run with for the suite (ARCHITECTURE.md).
+pub const SUITE_RELTOL: f64 = 1e-6;
+/// Op point: |err| <= 1e-6 V, or <= 1e-6 relative.
+pub const OP_ABS_V: f64 = 1e-6;
+pub const OP_REL: f64 = 1e-6;
+/// Op point for currents: |err| <= 1e-9 A, or <= 1e-6 relative.
+pub const OP_ABS_I: f64 = 1e-9;
+/// Transient: max error <= 0.1 % of the signal range.
+pub const TRAN_FRAC: f64 = 1e-3;
+/// AC: |d mag| <= 0.01 dB, |d phase| <= 0.1 deg.
+pub const AC_DB: f64 = 0.01;
+pub const AC_DEG: f64 = 0.1;
+/// AC points where the reference magnitude is more than 160 dB below its maximum are not compared
+/// (phase and dB are numerically meaningless there).
+pub const AC_FLOOR_REL: f64 = 1e-8;
+
+/// Device types of the "exact" class (ARCHITECTURE.md).
+pub const EXACT_TYPES: &[&str] = &[
+    "res", "cap", "ind", "vdc", "vsin", "vpulse", "vpwl", "idc", "isin", "switch", "diode", "npn", "pnp", "nmos", "pmos", "njf", "pjf", "vcvs", "vccs", "xfmr",
+];
+
+/// Verification class of a device type: "exact", "approximate" or "none" (ground, labels).
+pub fn device_class(kind: &str) -> &'static str {
+    if kind == "gnd" {
+        "none"
+    } else if EXACT_TYPES.contains(&kind) {
+        "exact"
+    } else {
+        "approximate"
+    }
+}
+
+/// Sidecar `<name>.verify.json`.
+#[derive(Clone, Debug, Default, Serialize, Deserialize)]
+#[serde(default)]
+pub struct Spec {
+    /// What the circuit checks (shown in the report).
+    pub note: String,
+    pub analyses: Vec<AnalysisSpec>,
+    /// Signals to compare when an analysis lists none: `V(NET)`, `I(V1)`. Empty = every node
+    /// voltage plus voltage-source and inductor currents.
+    pub signals: Vec<String>,
+    /// Override of the suite reltol (both simulators).
+    pub reltol: Option<f64>,
+}
+
+#[derive(Clone, Debug, Serialize, Deserialize)]
+#[serde(tag = "type", rename_all = "lowercase")]
+pub enum AnalysisSpec {
+    Op {
+        #[serde(default)]
+        signals: Vec<String>,
+    },
+    Tran {
+        stop: f64,
+        #[serde(rename = "maxStep")]
+        max_step: f64,
+        #[serde(default)]
+        signals: Vec<String>,
+    },
+    Ac {
+        source: String,
+        fstart: f64,
+        fstop: f64,
+        #[serde(default = "ppd_default")]
+        ppd: u32,
+        #[serde(default)]
+        signals: Vec<String>,
+    },
+    Dc {
+        source: String,
+        start: f64,
+        stop: f64,
+        step: f64,
+        #[serde(default)]
+        signals: Vec<String>,
+    },
+}
+
+fn ppd_default() -> u32 {
+    20
+}
+
+impl AnalysisSpec {
+    pub fn kind(&self) -> &'static str {
+        match self {
+            AnalysisSpec::Op { .. } => "op",
+            AnalysisSpec::Tran { .. } => "tran",
+            AnalysisSpec::Ac { .. } => "ac",
+            AnalysisSpec::Dc { .. } => "dc",
+        }
+    }
+    pub fn label(&self) -> String {
+        use bs_engine::diag::eng;
+        match self {
+            AnalysisSpec::Op { .. } => "op".into(),
+            AnalysisSpec::Tran { stop, max_step, .. } => format!("tran {} / max step {}", eng(*stop, "s"), eng(*max_step, "s")),
+            AnalysisSpec::Ac { source, fstart, fstop, ppd, .. } => format!("ac {} {} .. {}, {}/dec", source, eng(*fstart, "Hz"), eng(*fstop, "Hz"), ppd),
+            AnalysisSpec::Dc { source, start, stop, step, .. } => format!("dc {} {} .. {} step {}", source, start, stop, step),
+        }
+    }
+    fn signals(&self) -> &[String] {
+        match self {
+            AnalysisSpec::Op { signals } | AnalysisSpec::Tran { signals, .. } | AnalysisSpec::Ac { signals, .. } | AnalysisSpec::Dc { signals, .. } => signals,
+        }
+    }
+}
+
+/// Decimated overlay data for plots.
+#[derive(Clone, Debug, Default, Serialize)]
+pub struct PlotData {
+    pub x: Vec<f64>,
+    pub ours: Vec<f64>,
+    pub ngspice: Vec<f64>,
+    /// AC only: phase in degrees.
+    #[serde(skip_serializing_if = "Vec::is_empty")]
+    pub ours_phase: Vec<f64>,
+    #[serde(skip_serializing_if = "Vec::is_empty")]
+    pub ngspice_phase: Vec<f64>,
+}
+
+#[derive(Clone, Debug, Default, Serialize)]
+pub struct SignalResult {
+    /// `V(OUT)`, `I(V1)`.
+    pub name: String,
+    /// "V" or "A".
+    pub unit: String,
+    /// Main error figure, in the signal unit (dB for AC magnitude).
+    pub max_abs: f64,
+    /// op: relative error; tran/dc: max error / range (fraction); ac: max |d phase| in degrees.
+    pub secondary: f64,
+    pub rms: f64,
+    /// x (time, frequency, sweep value) of the largest error.
+    pub at: f64,
+    pub ours_at: f64,
+    pub ref_at: f64,
+    /// Tolerance the main error figure is compared with (signal unit, dB for AC).
+    pub tol: f64,
+    /// One line describing the error and the tolerance.
+    pub detail: String,
+    pub pass: bool,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub plot: Option<PlotData>,
+}
+
+#[derive(Clone, Debug, Default, Serialize)]
+pub struct AnalysisResult {
+    pub kind: String,
+    pub label: String,
+    pub signals: Vec<SignalResult>,
+    /// Engine / ngspice failure or setup problem (the analysis then fails).
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub error: Option<String>,
+    pub ours_points: usize,
+    pub ng_points: usize,
+    pub ours_ms: f64,
+    pub ng_ms: f64,
+    pub pass: bool,
+}
+
+#[derive(Clone, Debug, Default, Serialize)]
+pub struct CircuitResult {
+    pub file: String,
+    pub name: String,
+    pub note: String,
+    /// Device types used (excluding gnd), sorted.
+    pub devices: Vec<String>,
+    pub analyses: Vec<AnalysisResult>,
+    /// The exported netlist (without analysis card).
+    pub netlist: String,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub error: Option<String>,
+    pub pass: bool,
+}
+
+/// Find the sidecar spec for a circuit (`x.verify.json` next to `x.bsc`).
+pub fn spec_path(bsc: &Path) -> PathBuf {
+    let stem = bsc.file_stem().map(|s| s.to_string_lossy().to_string()).unwrap_or_default();
+    bsc.with_file_name(format!("{stem}.verify.json"))
+}
+
+/// Every `.bsc` under `p` (recursive, sorted) that has a sidecar spec, or `p` itself.
+pub fn collect(p: &Path) -> Vec<PathBuf> {
+    let mut out = vec![];
+    fn walk(p: &Path, out: &mut Vec<PathBuf>) {
+        if p.is_dir() {
+            let mut v: Vec<PathBuf> = std::fs::read_dir(p).map(|rd| rd.flatten().map(|e| e.path()).collect()).unwrap_or_default();
+            v.sort();
+            for e in v {
+                walk(&e, out);
+            }
+        } else if p.extension().map(|x| x == "bsc").unwrap_or(false) && spec_path(p).exists() {
+            out.push(p.to_path_buf());
+        }
+    }
+    if p.is_file() {
+        out.push(p.to_path_buf());
+    } else {
+        walk(p, &mut out);
+    }
+    out
+}
+
+/// ngspice element name the exporter writes for part `id` with SPICE letter `prefix`
+/// (mirrors `bs_engine::export`).
+pub fn spice_elem(id: &str, prefix: char) -> String {
+    let up = id.to_ascii_uppercase();
+    let clean: String = up.chars().map(|ch| if ch.is_ascii_alphanumeric() || ch == '_' { ch } else { '_' }).collect();
+    if clean.starts_with(prefix) {
+        clean
+    } else {
+        format!("{prefix}{clean}")
+    }
+}
+
+/// ngspice vector name for an engine series name, or None if ngspice has no such vector.
+pub fn ng_name(c: &Circuit, ours: &str) -> Option<String> {
+    let inner = ours.strip_prefix("V(").or_else(|| ours.strip_prefix("I(")).and_then(|s| s.strip_suffix(')'))?;
+    if ours.starts_with("V(") {
+        let n = c.nets.iter().position(|n| n.name == inner)?;
+        return Some(format!("V({})", bs_engine::export::spice_net_name(c, n)));
+    }
+    // currents: "I(V1)" two-pin part, "I(T1.p1)" multi-pin part
+    let (id, pin) = match inner.split_once('.') {
+        Some((a, b)) => (a, Some(b)),
+        None => (inner, None),
+    };
+    let p = c.part(id)?;
+    match (p.kind.as_str(), pin) {
+        ("vdc" | "vsin" | "vpulse" | "vpwl", None) => Some(format!("I({})", spice_elem(id, 'V'))),
+        ("ind", None) => Some(format!("I({})", spice_elem(id, 'L'))),
+        ("xfmr", Some("p1")) => Some(format!("I({}_P)", spice_elem(id, 'L'))),
+        ("xfmr", Some("s1")) => Some(format!("I({}_S)", spice_elem(id, 'L'))),
+        _ => None,
+    }
+}
+
+/// Default signal list: every node voltage plus currents ngspice also reports.
+fn default_signals(c: &Circuit, ours_names: &[String]) -> Vec<String> {
+    ours_names.iter().filter(|n| ng_name(c, n).is_some()).cloned().collect()
+}
+
+fn opts(reltol: f64) -> SimOptions {
+    SimOptions { reltol, ..SimOptions::default() }
+}
+
+fn diags_text(d: &[bs_engine::Diag]) -> String {
+    d.iter().filter(|x| x.is_error()).map(|x| format!("{}: {}", x.code, x.message)).collect::<Vec<_>>().join(" | ")
+}
+
+fn ng_text(e: &bs_ngspice::NgError) -> String {
+    if e.log.is_empty() {
+        e.message.clone()
+    } else {
+        format!("{} ({})", e.message, e.log.join(" | "))
+    }
+}
+
+/// How many min/max buckets a stored plot keeps.
+const PLOT_BUCKETS: usize = 400;
+
+/// Run one circuit file with its sidecar spec.
+pub fn verify_file(bsc: &Path) -> CircuitResult {
+    let file = bsc.to_string_lossy().replace('\\', "/");
+    let mut r = CircuitResult { file: file.clone(), ..Default::default() };
+    let text = match std::fs::read_to_string(bsc) {
+        Ok(t) => t,
+        Err(e) => {
+            r.error = Some(format!("Cannot read {file}: {e}."));
+            return r;
+        }
+    };
+    let sp = spec_path(bsc);
+    let spec: Spec = match std::fs::read_to_string(&sp) {
+        Ok(t) => match serde_json::from_str(&t) {
+            Ok(s) => s,
+            Err(e) => {
+                r.error = Some(format!("{} is not a valid verify spec: {e}.", sp.display()));
+                return r;
+            }
+        },
+        Err(_) => Spec { analyses: vec![AnalysisSpec::Op { signals: vec![] }], ..Default::default() },
+    };
+    verify_text(&text, &spec, &file)
+}
+
+/// Run one circuit (JSON text) with a spec. `file` is only used in messages.
+pub fn verify_text(text: &str, spec: &Spec, file: &str) -> CircuitResult {
+    let mut r = CircuitResult { file: file.to_string(), note: spec.note.clone(), ..Default::default() };
+    let c = match bs_engine::load(text) {
+        Ok(c) => c,
+        Err(d) => {
+            r.error = Some(format!("{file} does not load in bs-engine: {}", diags_text(&d)));
+            return r;
+        }
+    };
+    r.name = if c.file.name.is_empty() { file.to_string() } else { c.file.name.clone() };
+    let mut devs: Vec<String> = c.parts.iter().map(|p| p.kind.clone()).filter(|k| k != "gnd").collect();
+    devs.sort();
+    devs.dedup();
+    r.devices = devs;
+    r.netlist = bs_engine::export::to_spice(&c);
+    let reltol = spec.reltol.unwrap_or(SUITE_RELTOL);
+    for a in &spec.analyses {
+        let mut ar = run_analysis(&c, a, reltol, &spec.signals);
+        ar.pass = ar.error.is_none() && !ar.signals.is_empty() && ar.signals.iter().all(|s| s.pass);
+        if ar.error.is_none() && ar.signals.is_empty() {
+            ar.error = Some(format!("{file} {}: no signal could be matched between bs-engine and ngspice.", a.label()));
+        }
+        r.analyses.push(ar);
+    }
+    r.pass = r.error.is_none() && !r.analyses.is_empty() && r.analyses.iter().all(|a| a.pass);
+    r
+}
+
+fn options_line(reltol: f64) -> String {
+    format!(".options reltol={reltol:e}")
+}
+
+fn run_analysis(c: &Circuit, a: &AnalysisSpec, reltol: f64, default_sig: &[String]) -> AnalysisResult {
+    let mut ar = AnalysisResult { kind: a.kind().into(), label: a.label(), ..Default::default() };
+    let o = opts(reltol);
+    let opt_line = options_line(reltol);
+    let wanted: Vec<String> = if !a.signals().is_empty() { a.signals().to_vec() } else { default_sig.to_vec() };
+    match a {
+        AnalysisSpec::Op { .. } => {
+            let t0 = Instant::now();
+            let ours = analysis::op_with(c, &o);
+            ar.ours_ms = t0.elapsed().as_secs_f64() * 1e3;
+            let ours = match ours {
+                Ok(v) => v,
+                Err(d) => {
+                    ar.error = Some(format!("bs-engine op failed: {}", diags_text(&d)));
+                    return ar;
+                }
+            };
+            let deck = bs_engine::export::to_spice_deck(c, &[&opt_line, ".op"]);
+            let t1 = Instant::now();
+            let ng = bs_ngspice::run_ngspice(&deck, None);
+            ar.ng_ms = t1.elapsed().as_secs_f64() * 1e3;
+            let ng = match ng {
+                Ok(v) => v,
+                Err(e) => {
+                    ar.error = Some(format!("ngspice op failed: {}", ng_text(&e)));
+                    return ar;
+                }
+            };
+            ar.ours_points = 1;
+            ar.ng_points = 1;
+            // our values by series name
+            let mut vals: Vec<(String, f64, &str)> = vec![];
+            for n in 1..c.nets.len() {
+                vals.push((format!("V({})", c.nets[n].name), ours.node_v[n], "V"));
+            }
+            for (pi, p) in c.parts.iter().enumerate() {
+                if p.pins.len() == 2 && p.kind != "gnd" {
+                    vals.push((format!("I({})", p.id), ours.pin_i[pi][0], "A"));
+                } else if p.kind == "xfmr" {
+                    vals.push((format!("I({}.p1)", p.id), ours.pin_i[pi][0], "A"));
+                    vals.push((format!("I({}.s1)", p.id), ours.pin_i[pi][2], "A"));
+                }
+            }
+            let names: Vec<String> = vals.iter().map(|v| v.0.clone()).collect();
+            let wanted = if wanted.is_empty() { default_signals(c, &names) } else { wanted };
+            for w in &wanted {
+                let Some((_, ov, unit)) = vals.iter().find(|v| &v.0 == w) else {
+                    ar.signals.push(missing(w, "bs-engine has no such signal"));
+                    continue;
+                };
+                let Some(nn) = ng_name(c, w) else {
+                    ar.signals.push(missing(w, "no ngspice vector maps to it"));
+                    continue;
+                };
+                let Some(ns) = ng.get(&nn) else {
+                    ar.signals.push(missing(w, &format!("ngspice has no vector {nn}")));
+                    continue;
+                };
+                let rv = ns.values.first().copied().unwrap_or(f64::NAN);
+                let err = (ov - rv).abs();
+                let rel = err / rv.abs().max(f64::MIN_POSITIVE);
+                let abs_tol = if *unit == "V" { OP_ABS_V } else { OP_ABS_I };
+                let pass = err <= abs_tol || rel <= OP_REL;
+                ar.signals.push(SignalResult {
+                    name: w.clone(),
+                    unit: unit.to_string(),
+                    max_abs: err,
+                    secondary: rel,
+                    rms: err,
+                    at: 0.0,
+                    ours_at: *ov,
+                    ref_at: rv,
+                    tol: abs_tol.max(OP_REL * rv.abs()),
+                    detail: format!("ours {} vs ngspice {} (|err| {}, rel {:.2e}); tolerance {} or 1e-6 relative", fmt(*ov, unit), fmt(rv, unit), fmt(err, unit), rel, fmt(abs_tol, unit)),
+                    pass,
+                    plot: None,
+                });
+            }
+        }
+        AnalysisSpec::Tran { stop, max_step, .. } | AnalysisSpec::Dc { stop, step: max_step, .. } => {
+            let is_tran = matches!(a, AnalysisSpec::Tran { .. });
+            let t0 = Instant::now();
+            let ours = match a {
+                AnalysisSpec::Dc { source, start, stop, step, .. } => analysis::dc_sweep_with(c, source, *start, *stop, *step, &o),
+                _ => analysis::tran_with(c, *stop, *max_step, &o),
+            };
+            ar.ours_ms = t0.elapsed().as_secs_f64() * 1e3;
+            let ours = match ours {
+                Ok(v) => v,
+                Err(d) => {
+                    ar.error = Some(format!("bs-engine {} failed: {}", a.kind(), diags_text(&d)));
+                    return ar;
+                }
+            };
+            let card = match a {
+                AnalysisSpec::Dc { source, start, stop, step, .. } => {
+                    let Some(p) = c.part(source) else {
+                        ar.error = Some(format!("dc sweep source {source} is not in the circuit"));
+                        return ar;
+                    };
+                    let letter = if p.kind.starts_with('i') { 'I' } else { 'V' };
+                    format!(".dc {} {:e} {:e} {:e}", spice_elem(source, letter), start, stop, step)
+                }
+                _ => format!(".tran {:e} {:e} 0 {:e}", max_step, stop, max_step),
+            };
+            let deck = bs_engine::export::to_spice_deck(c, &[&opt_line, &card]);
+            let t1 = Instant::now();
+            let ng = bs_ngspice::run_ngspice(&deck, None);
+            ar.ng_ms = t1.elapsed().as_secs_f64() * 1e3;
+            let ng = match ng {
+                Ok(v) => v,
+                Err(e) => {
+                    ar.error = Some(format!("ngspice {} failed: {}", a.kind(), ng_text(&e)));
+                    return ar;
+                }
+            };
+            ar.ours_points = ours.t.len();
+            ar.ng_points = ng.x.len();
+            let names: Vec<String> = ours.series.iter().map(|s| s.name.clone()).collect();
+            let wanted = if wanted.is_empty() { default_signals(c, &names) } else { wanted };
+            let grid = union_grid(&ours.t, &ng.x);
+            // ngspice dc sweeps can run downward; sort its scale
+            let (ngx, ng_perm) = sorted_with_perm(&ng.x);
+            for w in &wanted {
+                let Some(os) = ours.get(w) else {
+                    ar.signals.push(missing(w, "bs-engine has no such signal"));
+                    continue;
+                };
+                let Some(nn) = ng_name(c, w) else {
+                    ar.signals.push(missing(w, "no ngspice vector maps to it"));
+                    continue;
+                };
+                let Some(ns) = ng.get(&nn) else {
+                    ar.signals.push(missing(w, &format!("ngspice has no vector {nn}")));
+                    continue;
+                };
+                let ngy: Vec<f64> = ng_perm.iter().map(|&i| ns.values[i]).collect();
+                let yo: Vec<f64> = grid.iter().map(|&x| interp(&ours.t, &os.values, x)).collect();
+                let yr: Vec<f64> = grid.iter().map(|&x| interp(&ngx, &ngy, x)).collect();
+                let st = stats(&grid, &yo, &yr);
+                let unit = if os.unit == "A" { "A" } else { "V" };
+                let abs_floor = if unit == "V" { OP_ABS_V } else { OP_ABS_I };
+                let (tol, detail, pass);
+                if is_tran {
+                    tol = (TRAN_FRAC * st.range).max(abs_floor.max(OP_REL * st.max_ref));
+                    pass = st.max_abs <= tol;
+                    detail = format!(
+                        "max |err| {} at t = {} (ours {}, ngspice {}), {:.4} % of range {}; tolerance 0.1 % of range = {}",
+                        fmt(st.max_abs, unit),
+                        bs_engine::diag::eng(st.at, "s"),
+                        fmt(st.ours_at, unit),
+                        fmt(st.ref_at, unit),
+                        100.0 * st.max_abs / st.range.max(f64::MIN_POSITIVE),
+                        fmt(st.range, unit),
+                        fmt(tol, unit)
+                    );
+                } else {
+                    // dc sweep: every point is an operating point
+                    let mut worst_ratio = 0.0f64;
+                    for i in 0..grid.len() {
+                        let t = abs_floor.max(OP_REL * yr[i].abs());
+                        worst_ratio = worst_ratio.max((yo[i] - yr[i]).abs() / t);
+                    }
+                    tol = abs_floor.max(OP_REL * st.ref_at.abs());
+                    pass = worst_ratio <= 1.0;
+                    detail = format!(
+                        "max |err| {} at {} = {} (ours {}, ngspice {}); tolerance per point {} or 1e-6 relative (worst point uses {:.2}x of it)",
+                        fmt(st.max_abs, unit),
+                        ours.x_name,
+                        st.at,
+                        fmt(st.ours_at, unit),
+                        fmt(st.ref_at, unit),
+                        fmt(abs_floor, unit),
+                        worst_ratio
+                    );
+                }
+                let err: Vec<f64> = yo.iter().zip(yr.iter()).map(|(a, b)| a - b).collect();
+                let _ = err;
+                let (dx, dy) = decimate(&grid, &[&yo, &yr], PLOT_BUCKETS);
+                ar.signals.push(SignalResult {
+                    name: w.clone(),
+                    unit: unit.into(),
+                    max_abs: st.max_abs,
+                    secondary: st.max_abs / st.range.max(f64::MIN_POSITIVE),
+                    rms: st.rms,
+                    at: st.at,
+                    ours_at: st.ours_at,
+                    ref_at: st.ref_at,
+                    tol,
+                    detail,
+                    pass,
+                    plot: Some(PlotData { x: dx, ours: dy[0].clone(), ngspice: dy[1].clone(), ..Default::default() }),
+                });
+            }
+        }
+        AnalysisSpec::Ac { source, fstart, fstop, ppd, .. } => {
+            let t0 = Instant::now();
+            let ours = analysis::ac_with(c, source, *fstart, *fstop, *ppd, &o);
+            ar.ours_ms = t0.elapsed().as_secs_f64() * 1e3;
+            let ours = match ours {
+                Ok(v) => v,
+                Err(d) => {
+                    ar.error = Some(format!("bs-engine ac failed: {}", diags_text(&d)));
+                    return ar;
+                }
+            };
+            let mut deck = bs_engine::export::to_spice_ac(c, Some(source));
+            deck.push_str(&format!("{opt_line}\n.ac dec {ppd} {fstart:e} {fstop:e}\n.end\n"));
+            let t1 = Instant::now();
+            let ng = bs_ngspice::run_ngspice(&deck, None);
+            ar.ng_ms = t1.elapsed().as_secs_f64() * 1e3;
+            let ng = match ng {
+                Ok(v) => v,
+                Err(e) => {
+                    ar.error = Some(format!("ngspice ac failed: {}", ng_text(&e)));
+                    return ar;
+                }
+            };
+            ar.ours_points = ours.f.len();
+            ar.ng_points = ng.x.len();
+            let names: Vec<String> = ours.series.iter().map(|s| s.name.clone()).collect();
+            let wanted: Vec<String> = if wanted.is_empty() { default_signals(c, &names) } else { wanted.into_iter().filter(|w| w.starts_with("V(")).collect() };
+            // largest AC magnitude of any node: the absolute floor is 160 dB below it
+            let global_max = ng
+                .series
+                .iter()
+                .filter(|s| s.unit == "V")
+                .flat_map(|s| {
+                    let im = s.imag.clone().unwrap_or_else(|| vec![0.0; s.values.len()]);
+                    s.values.iter().zip(im).map(|(re, im)| (re * re + im * im).sqrt()).collect::<Vec<_>>()
+                })
+                .fold(0.0f64, f64::max);
+            let abs_floor_db = 20.0 * (global_max * AC_FLOOR_REL).max(1e-300).log10();
+            let same_grid = ours.f.len() == ng.x.len() && ours.f.iter().zip(ng.x.iter()).all(|(a, b)| (a - b).abs() <= 1e-9 * b.abs());
+            for w in &wanted {
+                let Some(os) = ours.get(w) else {
+                    ar.signals.push(missing(w, "bs-engine has no such signal"));
+                    continue;
+                };
+                let Some(nn) = ng_name(c, w) else {
+                    ar.signals.push(missing(w, "no ngspice vector maps to it"));
+                    continue;
+                };
+                let Some(ns) = ng.get(&nn) else {
+                    ar.signals.push(missing(w, &format!("ngspice has no vector {nn}")));
+                    continue;
+                };
+                let im = ns.imag.clone().unwrap_or_else(|| vec![0.0; ns.values.len()]);
+                let ng_mag: Vec<f64> = ns.values.iter().zip(im.iter()).map(|(re, im)| (re * re + im * im).sqrt()).collect();
+                let ng_db: Vec<f64> = ng_mag.iter().map(|m| 20.0 * m.max(1e-300).log10()).collect();
+                let ng_ph: Vec<f64> = ns.values.iter().zip(im.iter()).map(|(re, im)| im.atan2(*re).to_degrees()).collect();
+                let (f, odb, oph, rdb, rph): (Vec<f64>, Vec<f64>, Vec<f64>, Vec<f64>, Vec<f64>) = if same_grid {
+                    (ours.f.clone(), os.mag_db.clone(), os.phase_deg.clone(), ng_db.clone(), ng_ph.clone())
+                } else {
+                    let lo: Vec<f64> = ours.f.iter().map(|x| x.log10()).collect();
+                    let lr: Vec<f64> = ng.x.iter().map(|x| x.log10()).collect();
+                    let g = union_grid(&lo, &lr);
+                    let uo = unwrap(&os.phase_deg);
+                    let ur = unwrap(&ng_ph);
+                    (
+                        g.iter().map(|x| 10f64.powf(*x)).collect(),
+                        g.iter().map(|&x| interp(&lo, &os.mag_db, x)).collect(),
+                        g.iter().map(|&x| interp(&lo, &uo, x)).collect(),
+                        g.iter().map(|&x| interp(&lr, &ng_db, x)).collect(),
+                        g.iter().map(|&x| interp(&lr, &ur, x)).collect(),
+                    )
+                };
+                let max_db_ref = rdb.iter().cloned().fold(f64::NEG_INFINITY, f64::max);
+                let floor_db = (max_db_ref + 20.0 * AC_FLOOR_REL.log10()).max(abs_floor_db);
+                let ours_above = (0..f.len()).filter(|&i| rdb[i] < floor_db && odb[i] >= floor_db + 20.0).map(|i| f[i]).next();
+                let (mut md, mut mp, mut at, mut oa, mut ra, mut acc, mut cnt) = (0.0f64, 0.0f64, f.first().copied().unwrap_or(0.0), 0.0, 0.0, 0.0, 0usize);
+                for i in 0..f.len() {
+                    if rdb[i] < floor_db {
+                        continue;
+                    }
+                    let d = (odb[i] - rdb[i]).abs();
+                    let p = wrap_deg(oph[i] - rph[i]).abs();
+                    let d = if d.is_nan() { f64::INFINITY } else { d };
+                    if d > md {
+                        md = d;
+                        at = f[i];
+                        oa = odb[i];
+                        ra = rdb[i];
+                    }
+                    mp = mp.max(if p.is_nan() { f64::INFINITY } else { p });
+                    acc += d * d;
+                    cnt += 1;
+                }
+                let mut pass = md <= AC_DB && mp <= AC_DEG;
+                let mut extra = String::new();
+                if let Some(fa) = ours_above {
+                    pass = false;
+                    extra = format!(
+                        "; at {} ngspice is below the floor ({:.1} dB) but ours is 20 dB or more above it",
+                        bs_engine::diag::eng(fa, "Hz"),
+                        floor_db
+                    );
+                } else if cnt == 0 {
+                    extra = format!("; no AC signal at this node in either simulator (all points below {floor_db:.1} dB)");
+                }
+                ar.signals.push(SignalResult {
+                    name: w.clone(),
+                    unit: "dB".into(),
+                    max_abs: md,
+                    secondary: mp,
+                    rms: if cnt > 0 { (acc / cnt as f64).sqrt() } else { 0.0 },
+                    at,
+                    ours_at: oa,
+                    ref_at: ra,
+                    tol: AC_DB,
+                    detail: format!(
+                        "max |d mag| {:.2e} dB at {} (ours {:.6} dB, ngspice {:.6} dB), max |d phase| {:.2e} deg; tolerance 0.01 dB, 0.1 deg ({} of {} points above the floor, 160 dB below the signal and the largest node)",
+                        md,
+                        bs_engine::diag::eng(at, "Hz"),
+                        oa,
+                        ra,
+                        mp,
+                        cnt,
+                        f.len()
+                    ) + extra.as_str(),
+                    pass,
+                    plot: Some(PlotData { x: f, ours: odb, ngspice: rdb, ours_phase: oph, ngspice_phase: rph }),
+                });
+            }
+        }
+    }
+    ar
+}
+
+fn sorted_with_perm(x: &[f64]) -> (Vec<f64>, Vec<usize>) {
+    let mut idx: Vec<usize> = (0..x.len()).collect();
+    idx.sort_by(|&a, &b| x[a].partial_cmp(&x[b]).unwrap_or(std::cmp::Ordering::Equal));
+    (idx.iter().map(|&i| x[i]).collect(), idx)
+}
+
+fn unwrap(ph: &[f64]) -> Vec<f64> {
+    let mut out = Vec::with_capacity(ph.len());
+    let mut off = 0.0;
+    for (i, &p) in ph.iter().enumerate() {
+        if i > 0 {
+            let d = p + off - out[i - 1];
+            if d > 180.0 {
+                off -= 360.0;
+            } else if d < -180.0 {
+                off += 360.0;
+            }
+        }
+        out.push(p + off);
+    }
+    out
+}
+
+fn missing(name: &str, why: &str) -> SignalResult {
+    SignalResult { name: name.into(), detail: format!("{name}: {why}"), pass: false, max_abs: f64::NAN, ..Default::default() }
+}
+
+/// Engineering format with unit ("1.234 mV").
+pub fn fmt(x: f64, unit: &str) -> String {
+    if !x.is_finite() {
+        return format!("{x} {unit}");
+    }
+    let a = x.abs();
+    if a == 0.0 {
+        return format!("0 {unit}");
+    }
+    let (s, p) = if a >= 1e9 {
+        (1e-9, "G")
+    } else if a >= 1e6 {
+        (1e-6, "M")
+    } else if a >= 1e3 {
+        (1e-3, "k")
+    } else if a >= 1.0 {
+        (1.0, "")
+    } else if a >= 1e-3 {
+        (1e3, "m")
+    } else if a >= 1e-6 {
+        (1e6, "u")
+    } else if a >= 1e-9 {
+        (1e9, "n")
+    } else if a >= 1e-12 {
+        (1e12, "p")
+    } else if a >= 1e-15 {
+        (1e15, "f")
+    } else {
+        return format!("{x:.3e} {unit}");
+    };
+    format!("{:.4} {p}{unit}", x * s)
+}
+
+/// Summary over many circuit results.
+#[derive(Clone, Debug, Default, Serialize)]
+pub struct Summary {
+    pub circuits: usize,
+    pub circuits_pass: usize,
+    pub analyses: usize,
+    pub analyses_pass: usize,
+    pub signals: usize,
+    pub signals_pass: usize,
+    /// Per device type: (type, circuits, circuits passing, worst tran error fraction of range, worst op abs V, worst ac dB)
+    pub by_device: Vec<DeviceSummary>,
+}
+
+#[derive(Clone, Debug, Default, Serialize)]
+pub struct DeviceSummary {
+    pub device: String,
+    pub class: String,
+    pub circuits: usize,
+    pub circuits_pass: usize,
+    pub analyses: usize,
+    pub analyses_pass: usize,
+    /// Worst op error (V).
+    pub op_max_v: f64,
+    /// Worst tran error as fraction of range.
+    pub tran_max_frac: f64,
+    /// Worst AC magnitude error (dB) and phase (deg).
+    pub ac_max_db: f64,
+    pub ac_max_deg: f64,
+    /// Worst dc-sweep error (V).
+    pub dc_max_v: f64,
+}
+
+pub fn summarize(rs: &[CircuitResult]) -> Summary {
+    let mut s = Summary { circuits: rs.len(), ..Default::default() };
+    let mut devs: Vec<String> = rs.iter().flat_map(|r| r.devices.iter().cloned()).collect();
+    devs.sort();
+    devs.dedup();
+    for r in rs {
+        if r.pass {
+            s.circuits_pass += 1;
+        }
+        for a in &r.analyses {
+            s.analyses += 1;
+            if a.pass {
+                s.analyses_pass += 1;
+            }
+            s.signals += a.signals.len();
+            s.signals_pass += a.signals.iter().filter(|x| x.pass).count();
+        }
+    }
+    for d in devs {
+        let mut ds = DeviceSummary { device: d.clone(), class: device_class(&d).into(), ..Default::default() };
+        for r in rs.iter().filter(|r| r.devices.contains(&d)) {
+            ds.circuits += 1;
+            if r.pass {
+                ds.circuits_pass += 1;
+            }
+            for a in &r.analyses {
+                ds.analyses += 1;
+                if a.pass {
+                    ds.analyses_pass += 1;
+                }
+                for sg in &a.signals {
+                    let m = if sg.max_abs.is_nan() { f64::INFINITY } else { sg.max_abs };
+                    match a.kind.as_str() {
+                        "op" if sg.unit == "V" => ds.op_max_v = ds.op_max_v.max(m),
+                        "tran" => ds.tran_max_frac = ds.tran_max_frac.max(if sg.max_abs.is_nan() { f64::INFINITY } else { sg.secondary }),
+                        "ac" => {
+                            ds.ac_max_db = ds.ac_max_db.max(m);
+                            ds.ac_max_deg = ds.ac_max_deg.max(sg.secondary);
+                        }
+                        "dc" if sg.unit == "V" => ds.dc_max_v = ds.dc_max_v.max(m),
+                        _ => {}
+                    }
+                }
+            }
+        }
+        s.by_device.push(ds);
+    }
+    s
+}
+
+/// Plain-text table: circuit, analysis, signal, max err, tolerance, PASS/FAIL.
+pub fn text_table(rs: &[CircuitResult], failures_only: bool) -> String {
+    let mut rows: Vec<[String; 6]> = vec![["circuit".into(), "analysis".into(), "signal".into(), "max err".into(), "tolerance".into(), "result".into()]];
+    for r in rs {
+        let cname = Path::new(&r.file).file_stem().map(|s| s.to_string_lossy().to_string()).unwrap_or_default();
+        if let Some(e) = &r.error {
+            rows.push([cname.clone(), "-".into(), "-".into(), e.clone(), "-".into(), "FAIL".into()]);
+            continue;
+        }
+        for a in &r.analyses {
+            if let Some(e) = &a.error {
+                rows.push([cname.clone(), a.kind.clone(), "-".into(), e.clone(), "-".into(), "FAIL".into()]);
+                continue;
+            }
+            for sg in &a.signals {
+                if failures_only && sg.pass {
+                    continue;
+                }
+                let (err, tol) = err_tol_text(&a.kind, sg);
+                rows.push([cname.clone(), a.kind.clone(), sg.name.clone(), err, tol, if sg.pass { "PASS".into() } else { "FAIL".into() }]);
+            }
+        }
+    }
+    let mut w = [0usize; 6];
+    for row in &rows {
+        for (i, c) in row.iter().enumerate() {
+            if i != 3 || c.len() < 60 {
+                w[i] = w[i].max(c.chars().count());
+            }
+        }
+    }
+    let mut out = String::new();
+    for row in &rows {
+        for (i, c) in row.iter().enumerate() {
+            out.push_str(c);
+            if i < 5 {
+                let pad = w[i].saturating_sub(c.chars().count()) + 2;
+                out.push_str(&" ".repeat(pad));
+            }
+        }
+        out.push('\n');
+    }
+    out
+}
+
+/// Short error / tolerance strings for tables.
+pub fn err_tol_text(kind: &str, sg: &SignalResult) -> (String, String) {
+    if sg.max_abs.is_nan() {
+        return (sg.detail.clone(), "-".into());
+    }
+    match kind {
+        "op" => (format!("{} ({:.1e} rel)", fmt(sg.max_abs, &sg.unit), sg.secondary), format!("{} or 1e-6 rel", fmt(if sg.unit == "V" { OP_ABS_V } else { OP_ABS_I }, &sg.unit))),
+        "tran" => (format!("{} ({:.4} %)", fmt(sg.max_abs, &sg.unit), 100.0 * sg.secondary), format!("{} (0.1 %)", fmt(sg.tol, &sg.unit))),
+        "dc" => (fmt(sg.max_abs, &sg.unit), format!("{} or 1e-6 rel/pt", fmt(if sg.unit == "V" { OP_ABS_V } else { OP_ABS_I }, &sg.unit))),
+        "ac" => (format!("{:.2e} dB / {:.2e} deg", sg.max_abs, sg.secondary), "0.01 dB / 0.1 deg".into()),
+        _ => (fmt(sg.max_abs, &sg.unit), fmt(sg.tol, &sg.unit)),
+    }
+}
+
+/// Versions for reports.
+pub fn versions() -> (String, String) {
+    let ours = format!("bs-engine {}", env!("CARGO_PKG_VERSION"));
+    let ng = match bs_ngspice::find_library() {
+        Some(p) => {
+            let ver = p.parent().map(|d| d.join("VERSION.txt")).and_then(|f| std::fs::read_to_string(f).ok()).and_then(|s| s.split_whitespace().next().map(|w| w.to_string())).unwrap_or_default();
+            if ver.is_empty() {
+                format!("ngspice ({})", p.display())
+            } else {
+                ver
+            }
+        }
+        None => "ngspice not found (run scripts/fetch-ngspice.ps1)".into(),
+    };
+    (ours, ng)
+}

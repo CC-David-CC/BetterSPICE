@@ -1,0 +1,13 @@
+{
+ "note": "Saturation, cutoff and charge storage in junction capacitances (cje, cjc).",
+ "analyses": [
+  {
+   "type": "op"
+  },
+  {
+   "type": "tran",
+   "stop": 1e-05,
+   "maxStep": 5e-09
+  }
+ ]
+}

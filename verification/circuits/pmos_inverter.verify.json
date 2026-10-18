@@ -1,0 +1,15 @@
+{
+ "note": "PMOS polarity handling of the level-1 equations.",
+ "analyses": [
+  {
+   "type": "op"
+  },
+  {
+   "type": "dc",
+   "source": "V1",
+   "start": 0,
+   "stop": 5,
+   "step": 0.02
+  }
+ ]
+}

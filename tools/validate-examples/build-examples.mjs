@@ -39,6 +39,7 @@ for (const c of all) {
   slugs.add(m.slug);
   const doc = c.build();
   const r = checkCircuit(doc);
+  r.errors.push(...(c.throughPins || []));
   for (const e of r.errors) console.log(`${m.slug}: error: ${e}`);
   if (r.errors.length) bad++;
   const dir = slugify(m.category);

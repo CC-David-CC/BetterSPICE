@@ -12,6 +12,11 @@ function valueOf(part: { type: string; p?: Record<string, unknown> }): string {
     case 'ind': return eng(n('l'), 'H');
     case 'vdc': return eng(n('v'), 'V');
     case 'vsin': return `${eng(n('amp'), 'V')} · ${eng(n('freq'), 'Hz')}`;
+    case 'vpulse': return `${eng(n('v1') || 0, 'V')}–${eng(n('v2'), 'V')} · ${eng(1 / n('period'), 'Hz')}`;
+    case 'idc': return eng(n('i'), 'A');
+    case 'battery': return eng(n('v'), 'V');
+    case 'pot': return `${eng(n('r'), 'Ω')} · ${Math.round((n('pos') || 0) * 100)} %`;
+    case 'opamp': case 'comparator': case 'ctrl': case 'pwmgen': return p.model ?? (part.p?.fs ? eng(n('fs'), 'Hz') : '');
     case 'switch': return n('closed') ? 'Closed' : 'Open';
     case 'reg': return `${String(p.p.kind ?? 'ldo').toUpperCase()} ${eng(n('vset'), 'V')}`;
     case 'led': return String(p.p.color ?? 'red').replace(/^./, c => c.toUpperCase());

@@ -4,6 +4,7 @@ import sample from '@/shell/samples/examples.json';
 import sampleCircuit from '@/shell/samples/rectifier_ldo.json';
 import { openDoc, type Doc } from '@/shell/adapters';
 import { showToast, closeDialog } from '@/state/ui';
+import * as D from '@/agent/desktop';
 
 export interface ExampleEntry { path: string; name: string; category: string; description: string; thumb?: string }
 
@@ -34,6 +35,12 @@ export const categories = computed(() => {
 let loaded = false;
 export async function loadExamples() {
   if (loaded) return; loaded = true;
+  if (D.isDesktop()) {
+    try {
+      const list = await D.listExamples();
+      if (list.length) { examples.value = list.map(x => ({ path: x.path, name: x.name, category: x.category || 'Other', description: x.description })); examplesSource.value = 'repo'; return; }
+    } catch { /* fall back to the bundled index */ }
+  }
   const key = Object.keys(indexFiles)[0];
   if (!key) return;
   try {
@@ -49,6 +56,7 @@ export async function loadExamples() {
 }
 
 async function loadBsc(path: string): Promise<Doc | null> {
+  if (D.isDesktop() && /^([a-zA-Z]:)?[\\/]/.test(path)) return JSON.parse(await D.readText(path)) as Doc;
   const key = Object.keys(bscFiles).find(k => k.endsWith('/' + path));
   if (key) return JSON.parse((await bscFiles[key]()) as string) as Doc;
   try {

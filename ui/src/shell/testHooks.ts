@@ -8,6 +8,8 @@ import { openAllCategories } from '@/panels/library/Library';
 import { analysisKind, runCurrentAnalysis } from '@/panels/analysis/state';
 import type { AnalysisKind } from '@/panels/analysis/types';
 import { wiz, patch } from '@/panels/wizard/state';
+import { openModelDialog } from '@/panels/model/ModelDialog';
+import { importReport } from '@/panels/import/importer';
 
 function addCtrl() {
   if (!doc.value.parts.some(p => p.id === 'U3'))
@@ -43,6 +45,11 @@ export function installTestHooks() {
       logActivity('ai:claude', 'Raised C1 to 1000 µF to cut ripple on V rect from 1.2 V to 0.6 V peak to peak', ['C1']);
       logActivity('user', 'Ran transient in 42 ms');
       dockExtra.value = 'activity';
+    },
+    model: (id: string, tab: 'library' | 'quick' | 'advanced') => { selection.value = [id]; openModelDialog(id, tab); },
+    importDemo: () => {
+      importReport.value = { file: 'power-board.kicad_sch', report: { parts: 14, matched: [{ ref: 'U1', model: 'AP2112K-3.3', pins: '1→in, 2→gnd, 3→en, 5→out' }, { ref: 'D1', model: '1N4007' }], unmatched: [{ ref: 'J1', reason: 'connector: no simulation model, kept as a net label' }], warnings: ['Hierarchical sheet "MCU" flattened into the root sheet.'] } };
+      dialog.value = 'import';
     },
     presence: () => { agentPresence.value = { name: 'claude', action: 'Raising C1 to 1000 µF to cut the ripple on V rect' }; },
     runAnalysis: async (k: AnalysisKind) => { analysisKind.value = k; await runCurrentAnalysis(); viewMode.value = 'analysis'; },
