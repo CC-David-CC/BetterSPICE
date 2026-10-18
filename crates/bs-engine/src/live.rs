@@ -236,7 +236,7 @@ impl Live {
     /// Topology edit: keeps node voltages where grid points survive,
     /// inductor currents and discrete states by part id.
     pub fn edit(&mut self, c: &Circuit) -> Result<(), Vec<Diag>> {
-        let d = if c.checked { c.diags.clone() } else { crate::checks::check(c) };
+        let d = crate::checks::check(c);
         if crate::diag::has_errors(&d) {
             return Err(d);
         }
