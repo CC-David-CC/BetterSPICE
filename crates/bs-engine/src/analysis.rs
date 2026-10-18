@@ -226,7 +226,7 @@ pub fn ac_with(c: &Circuit, source: &str, f_start: f64, f_stop: f64, pts_per_dec
         return Err(vec![Diag::error(codes::E_PARAM, format!("AC source {source} is not in the circuit."), "Pick a voltage or current source id.")]);
     };
     let kind = c.parts[si].kind.as_str();
-    if !matches!(kind, "vdc" | "vsin" | "vpulse" | "vpwl" | "vfunc" | "idc" | "isin" | "ifunc" | "battery") {
+    if !matches!(kind, "vdc" | "vsin" | "vpulse" | "vpwl" | "vfunc" | "vsquare" | "idc" | "isin" | "ifunc" | "battery") {
         return Err(vec![Diag::error(
             codes::E_PARAM,
             format!("AC source {source} is a {kind}, not an independent source."),

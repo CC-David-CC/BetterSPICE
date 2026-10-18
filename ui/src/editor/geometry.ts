@@ -108,6 +108,7 @@ export function valueText(part: BscPart): string {
     case 'vsin': return engv(p.amp ?? 5, 'V') + ' · ' + engv(p.freq ?? 50, 'Hz');
     case 'vpulse': return engv(p.v1 ?? 0, 'V') + '–' + engv(p.v2 ?? 5, 'V') + ' · ' + engv(1 / (p.period ?? 1e-5), 'Hz');
     case 'vpwl': return 'PWL';
+    case 'vsquare': return engv(p.vlo ?? 0, 'V') + '–' + engv(p.vhi ?? 5, 'V') + ' · ' + engv(p.freq ?? 1e3, 'Hz') + ' · ' + Math.round((p.duty ?? 0.5) * 100) + '%';
     case 'vfunc': return (p.wave ?? part.variant ?? 'square').toString().replace(/^./, (c: string) => c.toUpperCase()) + ' ' + engv(p.vpp ?? 5, 'V') + 'pp · ' + engv(p.freq ?? 1e3, 'Hz');
     case 'ifunc': return (p.wave ?? part.variant ?? 'square').toString().replace(/^./, (c: string) => c.toUpperCase()) + ' ' + engv(p.ipp ?? 2e-3, 'A') + 'pp · ' + engv(p.freq ?? 1e3, 'Hz');
     case 'idc': return engv(p.i ?? 1e-3, 'A');

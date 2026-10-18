@@ -44,10 +44,42 @@ fn warn(msg: String, fix: &str, part: &str) -> Diag {
 fn resolve(p: &bs_engine::Part, base_dir: &Path, cat: &mut Option<Option<Catalog>>) -> Result<(PathBuf, String), Diag> {
     let model = p.p.get("model").and_then(|v| v.as_str()).unwrap_or("").to_string();
     if let Some(lib) = p.p.get("lib").and_then(|v| v.as_str()) {
-        let path = if Path::new(lib).is_absolute() { PathBuf::from(lib) } else { base_dir.join(lib) };
-        if !path.is_file() {
-            return Err(err(format!("{}: model file {} (p.lib) does not exist.", p.id, path.display()), "Fix the path in the part's lib field or pick the model again.", &p.id));
+        // p.lib from the model library is relative to its catalog source root (`sub/LT1117.lib` in the LTspice
+        // library, `gh-.../x.lib` in library/raw); a hand-written one is relative to the circuit file
+        let rel = Path::new(lib);
+        let mut tried: Vec<PathBuf> = Vec::new();
+        if rel.is_absolute() {
+            tried.push(rel.to_path_buf());
+        } else {
+            let c = cat.get_or_insert_with(|| Catalog::find_default().and_then(|d| Catalog::open(&d).ok()));
+            if let (Some(c), Some(src)) = (c.as_ref(), p.p.get("libSource").and_then(|v| v.as_str())) {
+                if let Some(r) = c.roots.get(src) {
+                    tried.push(r.join(rel));
+                }
+            }
+            tried.push(base_dir.join(rel));
+            if let Some(c) = c.as_ref() {
+                for r in c.roots.values() {
+                    tried.push(r.join(rel));
+                }
+            }
+            if let Some(la) = std::env::var_os("LOCALAPPDATA") {
+                tried.push(PathBuf::from(la).join("LTspice").join("lib").join(rel));
+            }
+            if let Some(name) = rel.file_name() {
+                for d in crate::catalog::default_search_dirs() {
+                    tried.push(d.join(name));
+                }
+            }
         }
+        let Some(path) = tried.iter().find(|q| q.is_file()).cloned() else {
+            let list: Vec<String> = tried.iter().take(6).map(|q| q.display().to_string()).collect();
+            return Err(err(
+                format!("{}: model file {lib} (p.lib) was not found. Looked in: {}.", p.id, list.join("; ")),
+                "Pick the model again from the library (Assign model), or set p.lib to the full path of the .lib file.",
+                &p.id,
+            ));
+        };
         if model.is_empty() {
             return Err(err(format!("{}: p.lib is set but p.model (the .subckt / .model name) is empty.", p.id), "Set the model name.", &p.id));
         }

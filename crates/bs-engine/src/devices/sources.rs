@@ -36,6 +36,14 @@ impl Wave {
                 }
             }
             "vfunc" | "ifunc" => Wave::func(p),
+            "vsquare" => {
+                // simple square: low / high, frequency, duty (high time at the 50 % level); 1 ns edges
+                let period = 1.0 / p.num("freq", 1e3).max(1e-12);
+                let duty = p.num("duty", 0.5).clamp(0.0, 1.0);
+                let edge = (1e-9f64).min(period * 1e-3);
+                let width = (duty * period - edge).clamp(0.0, (period - 2.0 * edge).max(0.0));
+                Wave::Pulse { v1: p.num("vlo", 0.0), v2: p.num("vhi", 5.0), delay: 0.0, rise: edge, fall: edge, width, period }
+            }
             "vpwl" => {
                 let mut pts = Vec::new();
                 if let Some(a) = p.p.get("points").and_then(|v| v.as_array()) {

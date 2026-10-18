@@ -67,3 +67,13 @@ fn exports_to_spice_pulse_and_runs() {
     let r = bs_engine::analysis::tran(&c, 2e-3, 1e-6).expect("tran runs");
     assert!(!r.t.is_empty());
 }
+
+#[test]
+fn simple_square() {
+    let json = r#"{"bsc":1,"name":"t","parts":[{"id":"V1","type":"vsquare","pins":[[0,0],[0,4]],"p":{"vlo":-2,"vhi":3,"freq":1000,"duty":0.3}},{"id":"R1","type":"res","pins":[[0,0],[0,4]],"p":{"r":1000}},{"id":"G","type":"gnd","pins":[[0,4]]}]}"#;
+    let c = bs_engine::parse(json).unwrap();
+    let w = Wave::from_part(c.parts.iter().find(|q| q.id == "V1").unwrap());
+    assert!((w.value(0.1e-3) - 3.0).abs() < 1e-9 && (w.value(0.5e-3) + 2.0).abs() < 1e-9);
+    assert!((mean(&w, 1e-3) - (-2.0 + 5.0 * 0.3)).abs() < 1e-3);
+    assert!(bs_engine::analysis::tran(&c, 2e-3, 1e-6).is_ok());
+}

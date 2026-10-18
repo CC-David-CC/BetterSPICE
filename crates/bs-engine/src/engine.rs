@@ -365,7 +365,7 @@ impl Engine {
                     id: p.id.clone(),
                     kind: p.kind.clone(),
                     pin_names: (0..p.nets.len()).map(|k| crate::params::pin_name_of(p, k)).collect(),
-                    vlike: matches!(p.kind.as_str(), "vdc" | "vsin" | "vpulse" | "vpwl" | "vfunc" | "vcvs" | "ind" | "jumper" | "net_tie")
+                    vlike: matches!(p.kind.as_str(), "vdc" | "vsin" | "vpulse" | "vpwl" | "vfunc" | "vsquare" | "vcvs" | "ind" | "jumper" | "net_tie")
                         || (p.kind == "battery" && p.num("r", 0.05) <= 1e-3)
                         || (matches!(p.kind.as_str(), "res" | "fuse") && p.num("r", 1000.0) <= 1e-3),
                     nets: p.nets.clone(),
@@ -1346,7 +1346,7 @@ impl Engine {
                 return None;
             }
             let g = *p.nets.get(1)?;
-            self.parts.iter().find(|q| matches!(q.kind.as_str(), "vcvs" | "vdc" | "vpulse" | "vsin" | "vpwl" | "vfunc") && q.nets.iter().take(2).any(|&n| n == g && n != 0)).map(|q| (p.id.clone(), q.id.clone()))
+            self.parts.iter().find(|q| matches!(q.kind.as_str(), "vcvs" | "vdc" | "vpulse" | "vsin" | "vpwl" | "vfunc" | "vsquare") && q.nets.iter().take(2).any(|&n| n == g && n != 0)).map(|q| (p.id.clone(), q.id.clone()))
         });
         let fix = match (gate_src, names.first()) {
             (Some((m, src)), _) => format!("{src} drives the gate of {m} directly (ideal source): add a gate resistor (1-10 Ω) between them."),

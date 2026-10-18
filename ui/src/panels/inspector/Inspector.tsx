@@ -21,7 +21,8 @@ import { describeIds, parseWireId } from '@/state/circuit';
 import { frameSlow, pointV } from '@/state/sim';
 import { CATALOG } from '@/editor';
 import { SOURCE_TYPES, isSourceType } from '@/editor/retype';
-import { FuncGenFields } from './FuncGen';
+import { SourceFields } from './FuncGen';
+import { PREVIEW_TYPES } from '@/engine/sourcewave';
 
 /** Fields for types without a hand-written definition: numeric defaults from the editor catalog. */
 function catalogDefs(type: string): ParamDef[] {
@@ -151,7 +152,7 @@ export function Inspector() {
               </select>
             </div>
           )}
-          {part.type === 'vfunc' || part.type === 'ifunc' ? <FuncGenFields part={part} /> : basicDefs(part.type, part.variant, defs).map(d => <Field key={d.key} part={part} d={d} />)}
+          {PREVIEW_TYPES.has(part.type) ? <SourceFields part={part} /> : basicDefs(part.type, part.variant, defs).map(d => <Field key={d.key} part={part} d={d} />)}
           <div class="insp-more">
             {kindOf(part) && <button class="linkbtn" onClick={() => openModelDialog(part.id, 'quick')}>Quick model from datasheet</button>}
             <button class="linkbtn" onClick={() => openModelDialog(part.id, 'advanced')}>All {advancedCount(part, defs)} parameters</button>

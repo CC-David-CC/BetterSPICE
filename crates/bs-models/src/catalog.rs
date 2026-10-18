@@ -71,15 +71,24 @@ impl Catalog {
         })
     }
 
-    /// Default location: `ui/public/catalog` under the working directory or one of its ancestors.
+    /// Default location: `$BETTERSPICE_CATALOG`, else `ui/public/catalog` under the working directory, the
+    /// executable's folder (the desktop app is started from anywhere) or one of their ancestors.
     pub fn find_default() -> Option<PathBuf> {
-        let mut cur = std::env::current_dir().ok();
-        while let Some(d) = cur {
-            let c = d.join("ui").join("public").join("catalog");
-            if c.join("categories.json").is_file() {
-                return Some(c);
+        if let Some(d) = std::env::var_os("BETTERSPICE_CATALOG").map(PathBuf::from) {
+            if d.join("categories.json").is_file() {
+                return Some(d);
             }
-            cur = d.parent().map(|p| p.to_path_buf());
+        }
+        let starts = [std::env::current_dir().ok(), std::env::current_exe().ok().and_then(|e| e.parent().map(|p| p.to_path_buf()))];
+        for start in starts.into_iter().flatten() {
+            let mut cur = Some(start);
+            while let Some(d) = cur {
+                let c = d.join("ui").join("public").join("catalog");
+                if c.join("categories.json").is_file() {
+                    return Some(c);
+                }
+                cur = d.parent().map(|p| p.to_path_buf());
+            }
         }
         None
     }

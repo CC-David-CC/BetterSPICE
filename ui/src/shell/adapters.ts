@@ -280,9 +280,11 @@ async function nativeAnalysis(kind: 'tran' | 'op' | 'ac' | 'dc', p: Params, d: D
   try { r = await D.simulate(JSON.stringify(d), kind, args); }
   catch (e) {
     const ds = Array.isArray(e) ? (e as Diag[]) : D.normalizeDiags(e);
-    C.docDiags.value = [...C.docDiags.peek().filter(x => x.source !== 'native'), ...ds];
+    C.docDiags.value = [...C.docDiags.peek().filter(x => x.source !== 'native'), ...ds.map(x => ({ ...x, source: 'native' as const }))];
     throw new Error(ds[0]?.message ?? 'The native engine failed.');
   }
+  // a successful run clears the previous run's errors
+  if (C.docDiags.peek().some(x => x.source === 'native')) C.docDiags.value = C.docDiags.peek().filter(x => x.source !== 'native');
   const ms = performance.now() - t0;
   if (kind === 'ac') {
     return { kind, elapsedMs: ms, bode: { f: Float64Array.from(r.f ?? []), series: (r.series ?? []).map((s: any) => ({ name: s.name, magDb: Float64Array.from(s.mag_db ?? []), phaseDeg: Float64Array.from(s.phase_deg ?? []) })) } };
@@ -299,3 +301,12 @@ async function nativeAnalysis(kind: 'tran' | 'op' | 'ac' | 'dc', p: Params, d: D
   return { kind, elapsedMs: ms, waves: { t: Float64Array.from(r.t ?? []), xUnit: kind === 'tran' ? 's' : (C.doc.peek().parts.find(q => q.id === p.source)?.type?.startsWith('i') ? 'A' : 'V'),
     series: (r.series ?? []).map((s: any) => ({ name: s.name, unit: s.unit, values: Float64Array.from(s.values ?? []) })) } };
 }
+
+// Another circuit (open, example, tab switch): results and errors of analyses on the previous one no longer apply.
+let lastRoot: unknown = null;
+C.onChange(e => {
+  if (e.kind !== 'load' || e.root === lastRoot) return;
+  lastRoot = e.root;
+  const stale = (x: Diag) => x.source === 'native' || x.source === 'wasm-analysis' || x.code === 'E_EXPORT' || x.code === 'E_MODEL';
+  if (C.docDiags.peek().some(stale)) C.docDiags.value = C.docDiags.peek().filter(x => !stale(x));
+});

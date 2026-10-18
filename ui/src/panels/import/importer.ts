@@ -13,7 +13,7 @@ export const importReport = signal<{ file: string; report: Record<string, unknow
 export function importAvailable() { return Object.keys(mod).length > 0; }
 
 /** Device types that drive a circuit (a board with none runs live at 0 V everywhere). */
-const SOURCES = new Set(['vdc', 'vsin', 'vpulse', 'vpwl', 'vfunc', 'idc', 'isin', 'ifunc', 'battery', 'solar']);
+const SOURCES = new Set(['vdc', 'vsin', 'vpulse', 'vpwl', 'vfunc', 'vsquare', 'idc', 'isin', 'ifunc', 'battery', 'solar']);
 /** After an import: a board without any source gets a warning that says so and how to fix it. */
 export function noSourceHint(d: any) {
   const parts: any[] = [];

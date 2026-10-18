@@ -7,6 +7,7 @@ import { funcShape } from '../engine/funcgen';
 export const SOURCE_TYPES: { type: string; label: string; current?: boolean }[] = [
   { type: 'vdc', label: 'DC voltage' },
   { type: 'vsin', label: 'Sine (AC)' },
+  { type: 'vsquare', label: 'Square' },
   { type: 'vfunc', label: 'Function generator' },
   { type: 'vpulse', label: 'Pulse' },
   { type: 'vpwl', label: 'PWL' },
@@ -33,6 +34,7 @@ function essence(type: string, p: Record<string, any>, variant?: string) {
       return { lo: o - a, hi: o + a, dc: a, freq: num(p.freq, 50) };
     }
     case 'vpulse': { const v1 = num(p.v1, 0), v2 = num(p.v2, 5), per = num(p.period, 1e-5); return { lo: v1, hi: v2, dc: v2, freq: per > 0 ? 1 / per : NaN }; }
+    case 'vsquare': { const lo = num(p.vlo, 0), hi = num(p.vhi, 5); return { lo, hi, dc: hi, freq: num(p.freq, 1e3) }; }
     case 'vfunc': case 'ifunc': {
       const sh = funcShape(p, variant, type === 'ifunc');
       const lo = sh.kind === 'sin' ? sh.offset - sh.amp : sh.v1, hi = sh.kind === 'sin' ? sh.offset + sh.amp : sh.v2;
@@ -87,6 +89,15 @@ export function retypeParams(from: string, to: string, p: Record<string, any> = 
       }
       if (from === 'vfunc' || from === 'ifunc') for (const k of ['duty', 'rise', 'fall', 'phase', 'delay']) if (p[k] !== undefined) out[k] = p[k];
       if ((from === 'vsin' || from === 'isin') && p.phase !== undefined) out.phase = p.phase;
+      break;
+    }
+    case 'vsquare': {
+      out.vlo = same && e.hi !== e.lo ? e.lo : 0;
+      out.vhi = same ? e.hi : 5;
+      out.freq = Number((isFinite(e.freq) && e.freq > 0 ? e.freq : 1e3).toPrecision(6));
+      if (from === 'vpulse') { const per = num(p.period, 1e-5); out.duty = Math.min(1, Math.max(0, (num(p.rise, 1e-9) / 2 + num(p.width, per / 2) + num(p.fall, 1e-9) / 2) / per)); }
+      else if (p.duty !== undefined) out.duty = p.duty;
+      else out.duty = 0.5;
       break;
     }
     case 'vpulse': {

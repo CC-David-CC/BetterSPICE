@@ -19,6 +19,7 @@ Pin order is fixed per type. Pin currents are reported **into** the part. Defaul
 | `vpulse` | +, − | `v1` (0), `v2` (5), `delay` (0), `rise` (1e-9), `fall` (1e-9), `width` (5e-6), `period` (1e-5) | PWM / clock |
 | `vpwl` | +, − | `points` ([[0,0]]) | array of [t, v] |
 | `vfunc` | +, − | variant / `wave` square \| sine \| triangle \| sawtooth; `freq` (1e3), `vpp` (5), `levels` from0 (0…vpp) \| centred (±vpp/2) \| custom (`offset` = mid level), `duty` (0.5: square high time at the 50 % level, triangle rising part), `rise`, `fall` (1e-9; sawtooth fall), `phase` (deg, advances), `delay` (s) | function generator; square/triangle/sawtooth are exact PWL pulses (SPICE PULSE on export) |
+| `vsquare` | +, − | `vlo` (0), `vhi` (5), `freq` (1e3), `duty` (0.5, high time at the 50 % level) | simple square wave, 1 ns edges |
 | `ifunc` | +, − | as `vfunc` with `ipp` (2e-3) | current function generator; current leaves the + pin |
 | `idc` | +, − | `i` (1e-3) | current leaves the + pin into the circuit |
 | `isin` | +, − | `amp`, `freq`, `offset` | |
