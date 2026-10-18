@@ -734,6 +734,44 @@ def all_templates():
     return out
 
 
+def symbol_defs():
+    """docs/SYMBOL_FORMAT.md: the `symbol` section (same object as a .bssym file)."""
+    pt = {"type": "array", "items": {"type": "number"}, "minItems": 2, "maxItems": 2}
+    ipt = {"type": "array", "items": {"type": "integer"}, "minItems": 2, "maxItems": 2,
+           "description": "connection point in whole grid units (1 unit = 20 px)"}
+    box = {"type": "array", "items": {"type": "number"}, "minItems": 4, "maxItems": 4, "description": "[x0, y0, x1, y1], x1 > x0, y1 > y0"}
+    sym_pin = {"type": "object", "required": ["number", "at", "side"], "properties": {
+        "name": {"type": "string"}, "number": {"type": "string", "minLength": 1, "description": "package pin number, unique in the symbol"},
+        "at": ipt, "side": {"enum": ["l", "r", "t", "b"]},
+        "role": {"enum": ["in", "out", "bidir", "tristate", "passive", "power_in", "power_out", "open_collector", "open_emitter", "nc", "unspecified"]},
+        "length": {"type": "number", "minimum": 0},
+        "shape": {"enum": ["line", "inverted", "clock", "inverted_clock"]}, "hideName": {"type": "boolean"}}}
+    graphic = {"type": "object", "required": ["kind"], "properties": {
+        "kind": {"enum": ["line", "polyline", "rect", "circle", "arc", "text"]},
+        "at": pt, "to": pt, "pts": {"type": "array", "items": pt, "minItems": 2}, "closed": {"type": "boolean"},
+        "r": {"type": "number", "exclusiveMinimum": 0}, "start": {"type": "number"}, "end": {"type": "number"},
+        "text": {"type": "string"}, "size": {"type": "number"}, "align": {"enum": ["left", "center", "right"]},
+        "weight": {"type": "string"}, "style": {"enum": ["label", "value"]},
+        "width": {"type": "number", "minimum": 0, "maximum": 4}, "dash": {"type": "boolean"},
+        "fill": {"const": "none", "description": "symbols are outline only"}}}
+    symbol = {"type": "object", "required": ["body", "pins"],
+              "description": "Custom schematic symbol, docs/SYMBOL_FORMAT.md (id defaults to the MPN in lowercase)",
+              "properties": {
+                  "bssym": {"const": 1}, "id": {"type": "string", "pattern": "^[a-z0-9][a-z0-9._-]*$"},
+                  "name": {"type": "string"}, "description": {"type": "string"}, "body": box,
+                  "title": {"type": ["string", "null"]}, "titleAt": pt,
+                  "pinNames": {"enum": ["inside", "hidden"]}, "pinNumbers": {"enum": ["outside", "hidden"]},
+                  "pins": {"type": "array", "items": {"$ref": "#/$defs/symPin"}, "minItems": 1},
+                  "graphics": {"type": "array", "items": {"$ref": "#/$defs/symGraphic"}},
+                  "labels": {"type": "object", "properties": {"ref": {"type": "object", "properties": {
+                      "at": pt, "align": {"enum": ["left", "center", "right"]}}}}},
+                  "variants": {"type": "object", "additionalProperties": {"type": "object", "properties": {
+                      "name": {"type": "string"}, "body": box, "title": {"type": ["string", "null"]},
+                      "pins": {"type": "array", "items": {"$ref": "#/$defs/symPin"}, "minItems": 1},
+                      "graphics": {"type": "array", "items": {"$ref": "#/$defs/symGraphic"}}}}}}}
+    return {"symbol": symbol, "symPin": sym_pin, "symGraphic": graphic}
+
+
 def build_schema():
     TT = all_templates()
     num = {"type": "number"}
@@ -828,9 +866,10 @@ def build_schema():
                     "url": {"type": "string"}, "revision": {"type": "string"}, "date": {"type": "string"}}},
                 "author": {"type": "string"}, "created": {"type": "string"}, "tool": {"type": "string"},
                 "verified_by": {"type": "array", "items": {"type": "string"}}, "notes": {"type": "string"}}},
+            "symbol": {"$ref": "#/$defs/symbol"},
         },
         "allOf": all_of,
-        "$defs": {"quantity": quantity, "source": source, "curve": curve, "pin": pin},
+        "$defs": {"quantity": quantity, "source": source, "curve": curve, "pin": pin, **symbol_defs()},
     }
     path = os.path.join(OUT, "..", "..", "docs", "schema", "bspart.schema.json")
     os.makedirs(os.path.dirname(path), exist_ok=True)

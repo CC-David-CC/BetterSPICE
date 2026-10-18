@@ -13,7 +13,7 @@
     {"id":"RS","type":"res","pins":[[14,16],[14,22]],"p":{"r":10}},
     {"id":"RG","type":"res","pins":[[6,14],[10,14]],"p":{"r":100}},
     {"id":"GND1","type":"gnd","pins":[[8,22]]},
-    {"id":"U1","type":"ctrl","pins":[[24,6],[32,6],[28,9]],"p":{"inputs":1,"outputs":1,"fs":10000,"bits":12,"vref":3.3,"vhi":3.3,"code":"// LED current regulator with a slow dimming ramp.\n// ain[0] = V(RS) = I_LED * 10 ohm. out0 = DAC voltage to the MOSFET gate (through RG).\nfn init(s) {\n    s.vg = 1.0;               // gate voltage, volts (starts below threshold)\n    s.k = 2.0;                // integral gain: volts of gate per amp of error per sample\n}\nfn step(s, t, ain) {\n    // target: triangle 0 -> 20 mA -> 0 over 2 s\n    let phase = (t % 2.0) / 2.0;\n    let target = if phase < 0.5 { phase * 2.0 * 0.020 } else { (1.0 - phase) * 2.0 * 0.020 };\n    let i_led = ain[0] / 10.0;                               // R_SENSE = 10 ohm\n    s.vg = clamp(s.vg + s.k * (target - i_led), 0.0, 3.3);   // integrate the current error\n    dac(0, s.vg);\n}"}},
+    {"id":"U1","type":"ctrl","pins":[[24,6],[32,6],[28,9]],"p":{"inputs":1,"outputs":1,"fs":10000,"bits":12,"vref":3.3,"vhi":3.3,"code":"// LED current regulator with a slow dimming ramp.\n// ain[0] = V(RS) = I_LED * 10 ohm. out0 = DAC voltage to the MOSFET gate (through RG).\nfn init(s) {\n    s.vg = 1.0;               // gate voltage, volts (starts below threshold)\n    s.k = 2.0;                // integral gain: volts of gate per amp of error per sample\n    s.n = 0;\n}\nfn step(s, t, ain) {\n    // target: triangle 0 -> 20 mA -> 0 over 2 s\n    let phase = (t % 2.0) / 2.0;\n    let target = if phase < 0.5 { phase * 2.0 * 0.020 } else { (1.0 - phase) * 2.0 * 0.020 };\n    let i_led = ain[0] / 10.0;                               // R_SENSE = 10 ohm\n    s.vg = clamp(s.vg + s.k * (target - i_led), 0.0, 3.3);   // integrate the current error\n    dac(0, s.vg);\n    s.n += 1;\n    if s.n >= 1000 { s.n = 0; log(\"target \" + target + \" A  I_LED \" + i_led + \" A  gate \" + s.vg + \" V\"); }   // every 0.1 s\n}"}},
     {"id":"GND2","type":"gnd","pins":[[28,9]]}
   ],
   "wires": [
@@ -24,7 +24,8 @@
     {"name":"ISENSE","at":[18,16]},
     {"name":"GATE","at":[5,14]},
     {"name":"ISENSE","at":[22,6]},
-    {"name":"GATE","at":[34,6]}
+    {"name":"GATE","at":[34,6]},
+    {"name":"GATE_2","at":[11,14]}
   ],
   "probes": [
     {"label":"V gate","kind":"v","at":[11,14]},

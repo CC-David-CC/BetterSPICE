@@ -23,7 +23,9 @@
   "labels": [
     {"name":"V5","at":[19,10]},
     {"name":"V5","at":[28,7]},
-    {"name":"CLEAN","at":[25,7]}
+    {"name":"CLEAN","at":[25,7]},
+    {"name":"CONTACT","at":[4,6]},
+    {"name":"RC","at":[12,6]}
   ],
   "probes": [
     {"label":"Contact","kind":"v","at":[4,6]},

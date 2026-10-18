@@ -25,7 +25,8 @@
   "labels": [
     {"name":"V5","at":[17,14]},
     {"name":"V5","at":[32,11]},
-    {"name":"SENSE","at":[8,10]}
+    {"name":"SENSE","at":[8,10]},
+    {"name":"COMPARATOR_OUT","at":[20,11]}
   ],
   "probes": [
     {"label":"V sense","kind":"v","at":[8,10]},

@@ -24,7 +24,9 @@
     [24,14,28,14]
   ],
   "labels": [
-    {"name":"VOUT","at":[28,2]}
+    {"name":"VOUT","at":[28,2]},
+    {"name":"X","at":[12,2]},
+    {"name":"Y","at":[18,2]}
   ],
   "probes": [
     {"label":"V X","kind":"v","at":[12,2]},

@@ -22,7 +22,9 @@
     [14,12,18,12], [18,12,24,12]
   ],
   "labels": [
-    {"name":"VOUT","at":[34,6]}
+    {"name":"VOUT","at":[34,6]},
+    {"name":"AFTER_1ST_RC","at":[10,5]},
+    {"name":"AFTER_2ND_RC","at":[14,5]}
   ],
   "probes": [
     {"label":"V out","kind":"v","at":[34,6]},

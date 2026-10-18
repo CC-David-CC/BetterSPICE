@@ -28,7 +28,8 @@
     {"name":"V3V3","at":[16,12]},
     {"name":"V3V3","at":[2,2]},
     {"name":"LV","at":[14,7]},
-    {"name":"HV","at":[24,7]}
+    {"name":"HV","at":[24,7]},
+    {"name":"DRIVE","at":[4,12]}
   ],
   "probes": [
     {"label":"LV (3.3 V side)","kind":"v","at":[14,7]},

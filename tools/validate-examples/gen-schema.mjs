@@ -79,6 +79,8 @@ const schema = {
         vRange: { type: 'number', exclusiveMinimum: 0, description: 'voltage colour scale, V' },
         window: { type: 'number', exclusiveMinimum: 0, description: 'scope window, simulated seconds (optional)' },
         simulate: { type: 'object', properties: { stop: { type: 'number', exclusiveMinimum: 0 }, maxStep: { type: 'number', exclusiveMinimum: 0 } } },
+        ac: { type: 'object', required: ['source'], description: 'default AC sweep for the Bode view: AC 1 on part `source`',
+          properties: { source: { type: 'string' }, fStart: { type: 'number', exclusiveMinimum: 0 }, fStop: { type: 'number', exclusiveMinimum: 0 }, ppd: { type: 'integer', minimum: 1 } } },
       },
     },
     parts: { type: 'array', items: { $ref: '#/$defs/part' } },

@@ -3,7 +3,7 @@
   "name": "Class-AB push-pull output stage",
   "category": "Transistor amplifiers",
   "description": "Q1 sources and Q2 sinks current into the 8 Ω load. D1 and D2 hold the bases about 1.2 V apart so both transistors conduct a little at zero crossing: no crossover notch. Short D1 and D2 to see class-B crossover distortion appear.",
-  "sim": {"dt":0.000001,"speed":0.002,"vRange":12,"simulate":{"stop":0.01,"maxStep":0.000001}},
+  "sim": {"dt":0.000001,"speed":0.002,"vRange":12,"simulate":{"stop":0.01,"maxStep":0.000001},"ac":{"source":"V1","fStart":10,"fStop":100000000,"ppd":20}},
   "parts": [
     {"id":"VP","type":"vdc","pins":[[2,2],[2,6]],"p":{"v":12}},
     {"id":"VN","type":"vdc","pins":[[2,6],[2,10]],"p":{"v":12}},
@@ -27,7 +27,8 @@
     [8,16,8,18]
   ],
   "labels": [
-    {"name":"VOUT","at":[24,12]}
+    {"name":"VOUT","at":[24,12]},
+    {"name":"IN","at":[8,12]}
   ],
   "probes": [
     {"label":"V in","kind":"v","at":[8,12]},

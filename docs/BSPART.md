@@ -27,7 +27,8 @@ Humans and AI agents write these files the same way: with any editor, then `bspi
   "thermal":    { "<key>": <quantity>, ... },
   "curves":     { "<key>": <curve>, ... },
   "model":      { "live": { ... }, "spice": { ... } },
-  "provenance": { ... }
+  "provenance": { ... },
+  "symbol":     { ... }
 }
 ```
 
@@ -240,6 +241,28 @@ Rules used when `model.live.p` does not set a key (typ value used; if only min/m
 
 `sha256` (64 lowercase hex characters) pins the exact datasheet the numbers were read from, so a later datasheet revision is detectable. Per-value page references live in each quantity's `source`.
 
+## 11a. Symbol
+
+Optional top-level `symbol`: the part's own schematic drawing, exactly the object of a `.bssym` file (docs/SYMBOL_FORMAT.md; `bssym` optional, `id` defaults to the MPN in lowercase). Without it the part is drawn with the built-in symbol of its device.
+
+```json
+"symbol": {
+  "body": [-3, -2, 3, 2], "title": "AP2112",
+  "pins": [
+    { "name": "VIN",  "number": "1", "at": [-5, -1], "side": "l", "role": "power_in" },
+    { "name": "EN",   "number": "3", "at": [-5,  1], "side": "l", "role": "in" },
+    { "name": "GND",  "number": "2", "at": [ 0,  4], "side": "b", "role": "power_in" },
+    { "name": "NC",   "number": "4", "at": [ 5,  1], "side": "r", "role": "nc" },
+    { "name": "VOUT", "number": "5", "at": [ 5, -1], "side": "r", "role": "power_out" }
+  ]
+}
+```
+
+- Every symbol pin `number` must be a `package.pins[].number` (when the package lists pins) and appear once; pin positions are whole grid units; graphics are outline only.
+- Placing the part: device and variant come from `kind` / `model.live` (§3, §9), parameters from `model.live.p` or the §10 mappings, `p.model` = MPN; the circuit part gets `symbol` = the symbol id and `symPins` from `model.live.pins` (device pin → package number), else from `package.pins[].function`.
+- Every device pin must reach a symbol pin, else `to_bsc_part()` fails with `symbol: device pin "gnd" of reg (ldo) is not on the symbol; give a package pin the function "gnd" or map it in model.live.pins`.
+- `bs-parts` parses the section into `Symbol` / `SymPin` and validates it with the messages of SYMBOL_FORMAT.md §9, prefixed `symbol.` (e.g. `symbol.pins[2] "EN".number: duplicate pin number "2" (also pins[0])`, `symbol.pins[2] "EN".at: [3.5, 1] is off the 20 px grid; pin positions must be whole grid units`, `symbol.pins: missing; a symbol needs at least one pin`).
+
 ## 12. Templates
 
 `parts/templates/<name>.json`:
@@ -286,3 +309,4 @@ Every message names the JSON path, the value and what is allowed. Examples (exac
 - `model.live.pins.out: package pin "6" does not exist; package pins are 1, 2, 3, 4, 5`
 - `provenance.datasheet.sha256: "abc" is not 64 lowercase hex characters`
 - warning `electrical.foo: unknown key for regulator.ldo; kept but ignored`
+- `symbol.pins[2] "EN".number: "9" is not a package pin; package pins are 1, 2, 3, 4, 5` (all symbol messages: docs/SYMBOL_FORMAT.md §9)

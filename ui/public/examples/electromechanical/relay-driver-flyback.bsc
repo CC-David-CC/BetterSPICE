@@ -29,7 +29,8 @@
     {"name":"V5","at":[16,15]},
     {"name":"COIL","at":[12,13]},
     {"name":"NO","at":[24,5]},
-    {"name":"NC","at":[28,3]}
+    {"name":"NC","at":[28,3]},
+    {"name":"IN","at":[5,17]}
   ],
   "probes": [
     {"label":"V collector","kind":"v","at":[12,13]},

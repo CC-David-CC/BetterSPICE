@@ -3,7 +3,7 @@
   "name": "JFET source follower (high-impedance buffer)",
   "category": "Transistor amplifiers",
   "description": "The JFET gate draws practically nothing, so a source with 1 MΩ output impedance is buffered without loss. RS self-biases the JFET; the output follows the input with a gain of about 0.8 and a DC shift of about +1.4 V.",
-  "sim": {"dt":0.000001,"speed":0.002,"vRange":12,"simulate":{"stop":0.01,"maxStep":0.000001}},
+  "sim": {"dt":0.000001,"speed":0.002,"vRange":12,"simulate":{"stop":0.01,"maxStep":0.000001},"ac":{"source":"V1","fStart":10,"fStop":1000000000,"ppd":20}},
   "parts": [
     {"id":"VDD","type":"vdc","pins":[[2,8],[2,12]],"p":{"v":12}},
     {"id":"V1","type":"vsin","pins":[[6,12],[6,16]],"p":{"amp":1,"freq":1000}},
@@ -19,7 +19,9 @@
     [18,12,22,12]
   ],
   "labels": [
-    {"name":"VOUT","at":[22,12]}
+    {"name":"VOUT","at":[22,12]},
+    {"name":"IN","at":[6,10]},
+    {"name":"GATE","at":[15,10]}
   ],
   "probes": [
     {"label":"V in","kind":"v","at":[6,10]},

@@ -36,7 +36,8 @@
     {"name":"PHI2","at":[20,9]},
     {"name":"PHI1","at":[8,13]},
     {"name":"PHI2","at":[16,13]},
-    {"name":"VOUT","at":[32,4]}
+    {"name":"VOUT","at":[32,4]},
+    {"name":"STAGE_2","at":[12,4]}
   ],
   "probes": [
     {"label":"V stage 2","kind":"v","at":[12,4]},
