@@ -415,6 +415,11 @@ pub struct Thyristor {
     third: Option<Box<Thyristor>>,
     fired_n: u32,
     diags: Vec<Diag>,
+    /// gdt: glow voltage below i_glow, arc voltage above (arc: present mode)
+    v_glow: f64,
+    v_arc: f64,
+    i_glow: f64,
+    arc: bool,
 }
 
 impl Thyristor {
@@ -484,13 +489,33 @@ impl Thyristor {
             third: None,
             fired_n: 0,
             diags: Vec::new(),
+            v_glow: p.num("v_glow", 0.7 * p.num("v_spark", 90.0)),
+            v_arc: p.num("v_arc", 15.0),
+            i_glow: p.num("i_glow", 0.5),
+            arc: false,
         };
+        if kind == ThyKind::Gdt {
+            // a fired gap starts in glow
+            th.main.vtm = th.v_glow;
+        }
         if kind == ThyKind::Gdt && p.nets.len() == 3 && ia == 0 && ib == 1 {
             // 3pin: a - gnd and b - gnd gaps
             th = Self::make(p, 0, 2)?;
             th.third = Some(Box::new(Self::make(p, 1, 2)?));
         }
         Ok(th)
+    }
+    /// gdt mode wanted at (x, t): arc above i_glow, back to glow below i_glow / 2.
+    fn glow_arc(&self, x: &[f64], t: f64) -> bool {
+        if self.kind != ThyKind::Gdt || !self.main.on() {
+            return false;
+        }
+        let i = self.main.current_at(x, t).abs();
+        if self.arc {
+            i > 0.5 * self.i_glow
+        } else {
+            i > self.i_glow
+        }
     }
     fn gate_i(&self, x: &[f64]) -> f64 {
         self.gates.iter().map(|(g, s)| s * g.current(x)).sum()
@@ -559,7 +584,7 @@ impl Device for Thyristor {
             return false;
         }
         let cmd = self.trigger(a.x, a.t);
-        self.main.event(a.x, a.t, cmd) || self.third.as_ref().is_some_and(|t| t.event(a))
+        self.main.event(a.x, a.t, cmd) || self.third.as_ref().is_some_and(|t| t.event(a)) || self.glow_arc(a.x, a.t) != self.arc
     }
     fn accept(&mut self, a: &AcceptCtx) -> bool {
         let cmd = self.trigger(a.x, a.t);
@@ -567,6 +592,14 @@ impl Device for Thyristor {
         let mut ch = self.main.accept(a.x, a.t, cmd, a.dc);
         if !was && self.main.on() {
             self.fired_n += 1;
+        }
+        if self.kind == ThyKind::Gdt {
+            let arc = self.main.on() && self.glow_arc(a.x, a.t);
+            if arc != self.arc {
+                self.arc = arc;
+                self.main.vtm = if arc { self.v_arc } else { self.v_glow };
+                ch = true;
+            }
         }
         self.v_prev = self.vmain(a.x);
         self.t_prev = a.t;
@@ -625,7 +658,7 @@ impl Device for Thyristor {
         let _ = self.gpin;
     }
     fn readouts(&self, _x: &[f64], out: &mut Vec<(&'static str, f64)>) {
-        out.push(("state", self.main.on() as u8 as f64));
+        out.push(("state", if self.kind == ThyKind::Gdt && self.arc { 2.0 } else { self.main.on() as u8 as f64 }));
     }
     fn digital(&self, out: &mut Vec<DigitalValue>) {
         out.push(DigitalValue::bit("on", self.main.on()));
