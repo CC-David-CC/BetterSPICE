@@ -187,3 +187,15 @@ function extParams() {
   add('battery', ['liion', 'lifepo4', 'nimh', 'alkaline', 'coin', 'leadacid'], { cells: N, soc: N, r_int: N });
   add('pot', ['lin', 'log', 'rlog', 'trimmer', 'slide', 'rheostat'], { r_end: N, pmax: N });
 }
+
+// Function-generator sources (DEVICES.md "vfunc" / "ifunc" / "vsquare" rows).
+{
+  const gen = { wave: S, freq: N, vpp: N, ipp: N, levels: S, duty: N, rise: N, fall: N, phase: N, delay: N, offset: N, vlo: N, vhi: N };
+  for (const t of ['vfunc', 'ifunc', 'vsquare']) if (DEVICES[t]) for (const [k, ty] of Object.entries(gen)) DEVICES[t].p[k] ??= [ty, null];
+}
+
+// Parameters read by the engine that the documentation tables do not list per type.
+{
+  const more = { pwmctl: 'vref fsw ton ss_time uvlo_on uvlo_off sync slope fmin fmax dmax deadtime blanking', xfmr_multi: 'ratio2', loadsw: 't_flt', ledctl: 'vcs fsw', gatedrv: 'vdd_uvlo deadtime', buckic: 'ripple' };
+  for (const [t, ks] of Object.entries(more)) if (DEVICES[t]) for (const k of ks.split(' ')) DEVICES[t].p[k] ??= [N, null];
+}

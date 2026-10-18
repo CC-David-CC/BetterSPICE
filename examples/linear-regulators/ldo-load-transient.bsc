@@ -7,7 +7,7 @@
   "parts": [
     {"id":"V1","type":"vdc","pins":[[8,13],[8,17]],"p":{"v":5}},
     {"id":"GND1","type":"gnd","pins":[[8,17]]},
-    {"id":"U1","type":"ldo","variant":"fixed3","pins":[[39,15],[43,18],[47,15]],"p":{"vset":3.3,"vdo":0.3,"ilim":1,"tau":0.000002}},
+    {"id":"U1","type":"ldo","variant":"fixed3","pins":[[39,15],[43,18],[47,15]],"p":{"vset":3.3,"vdo":0.3,"ilim":1}},
     {"id":"GND2","type":"gnd","pins":[[43,18]]},
     {"id":"C1","type":"cap","pins":[[30,31],[30,35]],"p":{"c":0.0000047}},
     {"id":"GND3","type":"gnd","pins":[[30,35]]},

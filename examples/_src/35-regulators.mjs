@@ -123,7 +123,7 @@ export default function (def) {
     sim: SIM(1e-7, 4e-4, 4, 4e-5) }, c => {
     const S = sch(c, { W: 14, H: 14 });
     S.DC('V1', 'VIN', 5, 0, 0.5);
-    S.p('U1', 'ldo', 2.5, 0.5, 'r', ['VIN', 0, 'OUT'], { vset: 3.3, vdo: 0.3, ilim: 1, tau: 2e-6 }, 'fixed3');
+    S.p('U1', 'ldo', 2.5, 0.5, 'r', ['VIN', 0, 'OUT'], { vset: 3.3, vdo: 0.3, ilim: 1 }, 'fixed3');
     S.C('C1', 'VIN', 0, 4.7e-6, 1.6, 1.8, 'v');
     S.C('C2', 'OUT', 0, 10e-6, 3.4, 1.8, 'v', { esr: 0.1 });
     S.V('IL', 'ifunc', 0, 'OUT', { wave: 'square', freq: 5000, ipp: 0.48, levels: 'custom', offset: 0.26, rise: 2e-7, fall: 2e-7 }, 4.4, 1.8);
