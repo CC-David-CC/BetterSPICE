@@ -22,9 +22,19 @@ pub fn generate_path(json: &str, path: &std::path::Path, opts: &ReportOptions) -
         }
     }
     let file = path.to_string_lossy().replace('\\', "/");
-    match bs_engine::load_path(path) {
-        Ok(c) => bs_verify::report::build_circuit(c, &file, &o),
-        Err(_) => bs_verify::report::build(json, &file, &o),
+    // the document as given (it may have unsaved edits), sheet files resolved next to `path`
+    let base = path.parent().unwrap_or(std::path::Path::new("."));
+    let loaded = bs_engine::circuit::parse_file(json).ok().and_then(|mut f| {
+        let d = bs_engine::hier::resolve_sheet_files(&mut f, base, 0);
+        if bs_engine::diag::has_errors(&d) {
+            None
+        } else {
+            Some(bs_engine::circuit::netlist(f))
+        }
+    });
+    match loaded {
+        Some(c) => bs_verify::report::build_circuit(c, &file, &o),
+        None => bs_verify::report::build(json, &file, &o),
     }
 }
 
