@@ -113,6 +113,24 @@ An AI agent must be able to read and write circuits, parts and symbols, run simu
 | Two-way sync | one document model, one edit API: user edits and AI edits are the same operations (`add_part`, `move`, `set_param`, …). The control API pushes events to subscribed agents (`circuit.changed` with the op list, `selection.changed`, `view.changed`, `sim.state`, `sim.diags`, throttled `sim.frame`), so the AI always sees what the user just did, and the user's view updates on every AI op. Efficient: ops are small JSON patches, not whole files; batched ops (`apply([...ops])`) land as one undo step. | `ui/src/state/circuit.ts`, `src-tauri/src/agent_api.rs` |
 | Activity panel | every edit and run is logged with author `user` or `ai:<name>`, time and a one-line summary; clicking an entry highlights the parts it touched. Parts last edited by an AI carry a small `AI` badge in the inspector. | `ui/src/panels/activity` |
 
+## Verification against SPICE (must pass before anything is called "working")
+
+Every circuit in the verification suite runs through **our engine** and through **ngspice** (same netlist, exported by `bspice export-spice`), and the results are compared point by point.
+
+| Class | Devices | Required agreement with ngspice |
+|---|---|---|
+| Exact | res, cap, ind, sources, switch, diode (level 1 + bv/rs), npn/pnp (Gummel-Poon subset), nmos/pmos (level 1), jfet, vcvs, vccs, xfmr (coupled L) | op point: every node within 1e-6 V or 1e-6 relative; transient: max error ≤ 0.1 % of signal range after interpolation to common time points; AC: magnitude ≤ 0.01 dB, phase ≤ 0.1° |
+| Vendor model | any `.lib` / `.sub` model | runs **in ngspice** (our accurate path), so it matches by construction; our side checks that the model was converted and pin-mapped correctly by comparing against a direct ngspice run of the vendor file |
+| Approximate | power blocks (`reg`), controller ICs, mixed-signal blocks, opamp macromodel | compared against a reference transistor-level or vendor SPICE circuit; the measured error (ripple, Vout, loop response) is shown in the inspector and the report as "approximate ±x %" |
+
+To make "Exact" possible the engine uses ngspice's model equations, default parameter values, integration method (trapezoidal, same LTE control) and tolerances (reltol 1e-3, vntol 1e-6, abstol 1e-12) for those devices. Tolerances in the comparison are tightened by running both with reltol 1e-6 for the suite.
+
+Tools: `bspice export-spice f.bsc` (ngspice netlist), `bspice verify <dir>` (runs both, compares, writes `verification/report.html` with overlay plots and a pass/fail table), suite in `verification/circuits/` (one circuit per device and per analysis, plus the examples).
+
+## Reports
+
+`bspice report f.bsc [--html|--pdf]` and the app's **File → Generate report**: schematic picture, part list with parameters and sources of each model, operating point table, every probe's waveform with measurements (min, max, mean, RMS, p-p, frequency, rise time, ripple), analysis results (Bode with margins, FFT, step results), diagnostics, engine versions and the verification status of each device class used. Self-contained HTML (print to PDF).
+
 ## UI rules
 
 - Tokens and look: `the design mockup` and `screenshots/5-new-ui.png` are the approved design. Colours from `ui/src/styles/tokens.css` only, Barlow only, radii 0 / 2px / pill, hairlines, no shadows, tabular figures.
