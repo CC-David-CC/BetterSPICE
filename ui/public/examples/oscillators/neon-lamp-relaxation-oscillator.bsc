@@ -1,0 +1,34 @@
+{
+  "bsc": 1,
+  "name": "Gas-discharge tube relaxation oscillator",
+  "category": "Oscillators",
+  "description": "A 150 V source charges C1 (10 nF) through 1 MΩ; the gas discharge tube fires near its 90-100 V spark-over voltage, pulls the capacitor down to about 80 V and extinguishes so the cycle restarts: a sawtooth, the classic neon-lamp flasher. (10 MΩ and 1 nF here; raise C for a slower flash.)",
+  "sim": {"dt":0.000002,"speed":0.005,"vRange":160,"simulate":{"stop":0.05,"maxStep":0.000004}},
+  "parts": [
+    {"id":"V1","type":"vdc","pins":[[8,13],[8,17]],"p":{"v":150}},
+    {"id":"GND1","type":"gnd","pins":[[8,17]]},
+    {"id":"R1","type":"res","pins":[[25,-4],[25,0]],"p":{"r":10000000}},
+    {"id":"C1","type":"cap","pins":[[25,31],[25,35]],"p":{"c":1e-9}},
+    {"id":"GND2","type":"gnd","pins":[[25,35]]},
+    {"id":"G1","type":"gdt","pins":[[42,14],[46,14]]},
+    {"id":"RL","type":"res","pins":[[58,26],[58,30]],"p":{"r":1000}},
+    {"id":"GND3","type":"gnd","pins":[[58,30]]}
+  ],
+  "wires": [
+    [8,12,8,13], [25,-5,25,-4], [25,0,25,1], [25,30,25,31], [41,14,42,14], [46,14,47,14],
+    [58,25,58,26]
+  ],
+  "labels": [
+    {"name":"VIN","at":[8,12]},
+    {"name":"VIN","at":[25,-5]},
+    {"name":"CAP","at":[25,1]},
+    {"name":"CAP","at":[25,30]},
+    {"name":"CAP","at":[41,14]},
+    {"name":"LD","at":[47,14]},
+    {"name":"LD","at":[58,25]}
+  ],
+  "probes": [
+    {"label":"V cap","kind":"v","at":[25,1]},
+    {"label":"V load","kind":"v","at":[47,14]}
+  ]
+}

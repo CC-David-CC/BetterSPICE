@@ -1,0 +1,53 @@
+{
+  "bsc": 1,
+  "name": "Transistor monostable (one-shot)",
+  "category": "Oscillators",
+  "description": "Q2 normally conducts through its 100 kΩ base resistor; a negative-going trigger turns Q2 off through C1, Q1 comes on, and C2 holds Q2 off until it recharges: one 0.69·R·C ≈ 70 ms output pulse per trigger.",
+  "sim": {"dt":0.0001,"speed":0.05,"vRange":6,"simulate":{"stop":0.4,"maxStep":0.0002}},
+  "parts": [
+    {"id":"VCC","type":"vdc","pins":[[8,16],[8,20]],"p":{"v":5}},
+    {"id":"GND1","type":"gnd","pins":[[8,20]]},
+    {"id":"VT","type":"vpulse","pins":[[8,37],[8,41]],"p":{"v1":0,"v2":5,"delay":0.05,"width":0.15,"period":0.3,"rise":0.0001,"fall":0.0001}},
+    {"id":"GND2","type":"gnd","pins":[[8,41]]},
+    {"id":"RT","type":"res","pins":[[19,39],[23,39]],"p":{"r":10000}},
+    {"id":"RC1","type":"res","pins":[[28,0],[28,4]],"p":{"r":1000}},
+    {"id":"RB1","type":"res","pins":[[33,55],[33,59]],"p":{"r":47000}},
+    {"id":"GND3","type":"gnd","pins":[[33,59]]},
+    {"id":"Q1","type":"npn","pins":[[43,17],[40,19],[43,21]],"p":{"is":6.734e-15,"bf":200,"br":0.7371,"vaf":74,"cje":4.5e-12,"cjc":3.6e-12}},
+    {"id":"GND4","type":"gnd","pins":[[43,21]]},
+    {"id":"C2","type":"cap","pins":[[52,2],[56,2]],"p":{"c":0.000001}},
+    {"id":"RB2","type":"res","pins":[[64,27],[64,31]],"p":{"r":100000}},
+    {"id":"Q2","type":"npn","pins":[[73,17],[70,19],[73,21]],"p":{"is":6.734e-15,"bf":200,"br":0.7371,"vaf":74,"cje":4.5e-12,"cjc":3.6e-12}},
+    {"id":"GND5","type":"gnd","pins":[[73,21]]},
+    {"id":"RC2","type":"res","pins":[[84,0],[84,4]],"p":{"r":1000}}
+  ],
+  "wires": [
+    [8,15,8,16], [8,36,8,37], [18,39,19,39], [23,39,24,39], [28,-1,28,0], [28,4,28,5],
+    [33,54,33,55], [43,16,43,17], [39,19,40,19], [51,2,52,2], [56,2,57,2], [64,26,64,27],
+    [64,31,64,32], [73,16,73,17], [69,19,70,19], [84,-1,84,0], [84,4,84,5]
+  ],
+  "labels": [
+    {"name":"VCC","at":[8,15]},
+    {"name":"TR","at":[8,36]},
+    {"name":"TR","at":[18,39]},
+    {"name":"B1","at":[24,39]},
+    {"name":"VCC","at":[28,-1]},
+    {"name":"C1","at":[28,5]},
+    {"name":"B1","at":[33,54]},
+    {"name":"C1","at":[43,16]},
+    {"name":"B1","at":[39,19]},
+    {"name":"C1","at":[51,2]},
+    {"name":"B2","at":[57,2]},
+    {"name":"VCC","at":[64,26]},
+    {"name":"B2","at":[64,32]},
+    {"name":"OUT","at":[73,16]},
+    {"name":"B2","at":[69,19]},
+    {"name":"VCC","at":[84,-1]},
+    {"name":"OUT","at":[84,5]}
+  ],
+  "probes": [
+    {"label":"V trigger","kind":"v","at":[8,36]},
+    {"label":"V c1","kind":"v","at":[28,5]},
+    {"label":"V out","kind":"v","at":[73,16]}
+  ]
+}

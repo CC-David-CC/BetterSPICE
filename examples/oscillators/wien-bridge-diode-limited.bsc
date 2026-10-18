@@ -1,0 +1,51 @@
+{
+  "bsc": 1,
+  "name": "Wien-bridge oscillator with diode amplitude control",
+  "category": "Oscillators",
+  "description": "R = 10 kΩ and C = 16 nF set 1 kHz. The gain 1 + Rf/Rg starts above 3 and the diodes across part of Rf shunt more of it as the swing grows, so the amplitude settles at about 1.6 V peak with low distortion instead of clipping at the supply.",
+  "sim": {"dt":0.000005,"speed":0.005,"vRange":4,"simulate":{"stop":0.06,"maxStep":0.00001}},
+  "parts": [
+    {"id":"U1","type":"opamp","variant":"3pin","pins":[[40,16],[40,14],[46,15]],"p":{"gain":1000000,"gbw":10000000,"slew":10000000,"rail":0,"rout":10}},
+    {"id":"R1","type":"res","pins":[[17,-3],[21,-3]],"p":{"r":10000}},
+    {"id":"C1","type":"cap","pins":[[27,-3],[31,-3]],"p":{"c":1.6e-8}},
+    {"id":"R2","type":"res","pins":[[25,28],[25,32]],"p":{"r":10000}},
+    {"id":"GND1","type":"gnd","pins":[[25,32]]},
+    {"id":"C2","type":"cap","pins":[[35,28],[35,32]],"p":{"c":1.6e-8,"ic":0.5}},
+    {"id":"GND2","type":"gnd","pins":[[35,32]]},
+    {"id":"RG","type":"res","pins":[[57,30],[57,34]],"p":{"r":10000}},
+    {"id":"GND3","type":"gnd","pins":[[57,34]]},
+    {"id":"RF1","type":"res","pins":[[54,-19],[58,-19]],"p":{"r":12000}},
+    {"id":"RF2","type":"res","pins":[[68,-3],[72,-3]],"p":{"r":10000}},
+    {"id":"D1","type":"diode","pins":[[84,-2],[88,-2]],"p":{"is":2.52e-9,"n":1.752,"rs":0.568,"bv":100,"cj0":4e-12}},
+    {"id":"D2","type":"diode","pins":[[84,14],[88,14]],"p":{"is":2.52e-9,"n":1.752,"rs":0.568,"bv":100,"cj0":4e-12}}
+  ],
+  "wires": [
+    [39,16,40,16], [39,14,40,14], [46,15,47,15], [16,-3,17,-3], [21,-3,22,-3], [26,-3,27,-3],
+    [31,-3,32,-3], [25,27,25,28], [35,27,35,28], [57,29,57,30], [53,-19,54,-19], [58,-19,59,-19],
+    [67,-3,68,-3], [72,-3,73,-3], [83,-2,84,-2], [88,-2,89,-2], [83,14,84,14], [88,14,89,14]
+  ],
+  "labels": [
+    {"name":"P","at":[39,16]},
+    {"name":"N","at":[39,14]},
+    {"name":"OUT","at":[47,15]},
+    {"name":"OUT","at":[16,-3]},
+    {"name":"M","at":[22,-3]},
+    {"name":"M","at":[26,-3]},
+    {"name":"P","at":[32,-3]},
+    {"name":"P","at":[25,27]},
+    {"name":"P","at":[35,27]},
+    {"name":"N","at":[57,29]},
+    {"name":"OUT","at":[53,-19]},
+    {"name":"F","at":[59,-19]},
+    {"name":"F","at":[67,-3]},
+    {"name":"N","at":[73,-3]},
+    {"name":"F","at":[83,-2]},
+    {"name":"N","at":[89,-2]},
+    {"name":"N","at":[83,14]},
+    {"name":"F","at":[89,14]}
+  ],
+  "probes": [
+    {"label":"V out","kind":"v","at":[47,15]},
+    {"label":"V p","kind":"v","at":[39,16]}
+  ]
+}

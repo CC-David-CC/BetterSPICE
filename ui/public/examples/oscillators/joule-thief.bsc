@@ -1,0 +1,38 @@
+{
+  "bsc": 1,
+  "name": "Joule thief (blocking oscillator, boosts 1.2 V to light an LED)",
+  "category": "Oscillators",
+  "description": "A single transistor and a two-winding transformer. The winding in the base circuit feeds back to switch the transistor on until the core saturates or the current peaks; the collapsing field then kicks the collector above the battery voltage, lighting a white LED from only 1.2 V in pulses every 0.3 ms or so.",
+  "sim": {"dt":5e-7,"speed":0.0002,"vRange":6,"simulate":{"stop":0.002,"maxStep":0.000001}},
+  "parts": [
+    {"id":"V1","type":"vdc","pins":[[8,13],[8,17]],"p":{"v":1.2}},
+    {"id":"GND1","type":"gnd","pins":[[8,17]]},
+    {"id":"T1","type":"xfmr","pins":[[42,13],[42,17],[46,13],[46,17]],"p":{"lp":0.001,"ratio":1,"k":0.98}},
+    {"id":"R1","type":"res","pins":[[42,42],[46,42]],"p":{"r":1000}},
+    {"id":"Q1","type":"npn","pins":[[71,20],[68,22],[71,24]],"p":{"is":6.734e-15,"bf":200,"br":0.7371,"vaf":74,"cje":4.5e-12,"cjc":3.6e-12}},
+    {"id":"GND2","type":"gnd","pins":[[71,24]]},
+    {"id":"LED1","type":"led","pins":[[70,-4],[70,0]],"p":{"color":"white"}}
+  ],
+  "wires": [
+    [8,12,8,13], [41,13,42,13], [41,17,42,17], [46,13,47,13], [46,17,47,17], [41,42,42,42],
+    [46,42,47,42], [71,19,71,20], [67,22,68,22], [70,-5,70,-4], [70,0,70,1]
+  ],
+  "labels": [
+    {"name":"VB","at":[8,12]},
+    {"name":"VB","at":[41,13]},
+    {"name":"CN","at":[41,17]},
+    {"name":"BX","at":[47,13]},
+    {"name":"VB","at":[47,17]},
+    {"name":"BX","at":[41,42]},
+    {"name":"B","at":[47,42]},
+    {"name":"CN","at":[71,19]},
+    {"name":"B","at":[67,22]},
+    {"name":"CN","at":[70,-5]},
+    {"name":"VB","at":[70,1]}
+  ],
+  "probes": [
+    {"label":"V collector","kind":"v","at":[41,17]},
+    {"label":"V base","kind":"v","at":[47,42]},
+    {"label":"I led","kind":"i","part":"LED1"}
+  ]
+}

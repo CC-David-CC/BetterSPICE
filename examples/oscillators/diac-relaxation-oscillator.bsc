@@ -1,0 +1,34 @@
+{
+  "bsc": 1,
+  "name": "Diac relaxation oscillator",
+  "category": "Oscillators",
+  "description": "C1 charges through R1 (470 kΩ) from 50 V until it reaches the diac breakover voltage (32 V); the diac then conducts, dumps the charge into the 100 Ω load as a sharp pulse, and turns off again when C1 is down to about 26 V. This is the trigger circuit of a lamp dimmer.",
+  "sim": {"dt":0.000001,"speed":0.006,"vRange":60,"simulate":{"stop":0.06,"maxStep":0.000002}},
+  "parts": [
+    {"id":"V1","type":"vdc","pins":[[8,13],[8,17]],"p":{"v":50}},
+    {"id":"GND1","type":"gnd","pins":[[8,17]]},
+    {"id":"R1","type":"res","pins":[[25,-4],[25,0]],"p":{"r":470000}},
+    {"id":"C1","type":"cap","pins":[[25,31],[25,35]],"p":{"c":2.2e-8}},
+    {"id":"GND2","type":"gnd","pins":[[25,35]]},
+    {"id":"D1","type":"diac","pins":[[42,14],[46,14]]},
+    {"id":"RL","type":"res","pins":[[58,26],[58,30]],"p":{"r":100}},
+    {"id":"GND3","type":"gnd","pins":[[58,30]]}
+  ],
+  "wires": [
+    [8,12,8,13], [25,-5,25,-4], [25,0,25,1], [25,30,25,31], [41,14,42,14], [46,14,47,14],
+    [58,25,58,26]
+  ],
+  "labels": [
+    {"name":"VIN","at":[8,12]},
+    {"name":"VIN","at":[25,-5]},
+    {"name":"CAP","at":[25,1]},
+    {"name":"CAP","at":[25,30]},
+    {"name":"CAP","at":[41,14]},
+    {"name":"LD","at":[47,14]},
+    {"name":"LD","at":[58,25]}
+  ],
+  "probes": [
+    {"label":"V cap","kind":"v","at":[25,1]},
+    {"label":"V load","kind":"v","at":[47,14]}
+  ]
+}

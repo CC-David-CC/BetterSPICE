@@ -952,6 +952,134 @@
     "file": "oscillators/ring-oscillator.bsc"
   },
   {
+    "category": "Oscillators",
+    "family": "timing",
+    "slug": "colpitts-oscillator-bjt",
+    "name": "Colpitts oscillator (common-base BJT, 1 MHz)",
+    "description": "The tank L1 (10 µH) with the series pair C1 = C2 = 5.1 nF resonates at 1 MHz; the C1/C2 divider feeds part of the collector swing back to the emitter of a common-base stage. The turn-on step of the supply starts it, the amplitude grows over a few tens of cycles and is limited by the transistor.",
+    "file": "oscillators/colpitts-oscillator-bjt.bsc"
+  },
+  {
+    "category": "Oscillators",
+    "family": "timing",
+    "slug": "hartley-oscillator-bjt",
+    "name": "Hartley oscillator (tapped inductor, ~1 MHz)",
+    "description": "The tank is two 5 µH inductors in series with a 2.53 nF capacitor across them; the tap joins the supply, so collector and base are driven in antiphase and the common-emitter stage supplies the extra 180°. The supply step starts it and the swing settles at several volts around 1 MHz.",
+    "file": "oscillators/hartley-oscillator-bjt.bsc"
+  },
+  {
+    "category": "Oscillators",
+    "family": "timing",
+    "slug": "clapp-oscillator-bjt",
+    "name": "Clapp oscillator (series-tuned Colpitts, ~3 MHz)",
+    "description": "A Colpitts with a small capacitor C3 = 100 pF in series with the inductor: because C3 is much smaller than C1 and C2, the frequency (about 3 MHz with L = 25 µH) depends almost only on L and C3, and the transistor capacitances barely pull it. RFC supplies the collector.",
+    "file": "oscillators/clapp-oscillator-bjt.bsc"
+  },
+  {
+    "category": "Oscillators",
+    "family": "timing",
+    "slug": "bjt-astable-multivibrator",
+    "name": "Transistor astable multivibrator",
+    "description": "Two cross-coupled NPN stages: each collector drives the other base through a 1 µF capacitor that recharges through 47 kΩ. The transistors take turns conducting for about 0.69·R·C ≈ 33 ms each, so the two collectors give complementary 15 Hz square waves.",
+    "file": "oscillators/bjt-astable-multivibrator.bsc"
+  },
+  {
+    "category": "Oscillators",
+    "family": "timing",
+    "slug": "bjt-monostable-multivibrator",
+    "name": "Transistor monostable (one-shot)",
+    "description": "Q2 normally conducts through its 100 kΩ base resistor; a negative-going trigger turns Q2 off through C1, Q1 comes on, and C2 holds Q2 off until it recharges: one 0.69·R·C ≈ 70 ms output pulse per trigger.",
+    "file": "oscillators/bjt-monostable-multivibrator.bsc"
+  },
+  {
+    "category": "Oscillators",
+    "family": "timing",
+    "slug": "bjt-bistable-flip-flop",
+    "name": "Transistor bistable (Eccles-Jordan flip-flop)",
+    "description": "Two cross-coupled inverters with resistive feedback: one transistor is on, the other off, and the state is held. A short pulse on the SET input turns Q1 on (Q2 off) at 20 ms, and a pulse on RESET at 60 ms flips it back.",
+    "file": "oscillators/bjt-bistable-flip-flop.bsc"
+  },
+  {
+    "category": "Oscillators",
+    "family": "timing",
+    "slug": "wien-bridge-diode-limited",
+    "name": "Wien-bridge oscillator with diode amplitude control",
+    "description": "R = 10 kΩ and C = 16 nF set 1 kHz. The gain 1 + Rf/Rg starts above 3 and the diodes across part of Rf shunt more of it as the swing grows, so the amplitude settles at about 1.6 V peak with low distortion instead of clipping at the supply.",
+    "file": "oscillators/wien-bridge-diode-limited.bsc"
+  },
+  {
+    "category": "Oscillators",
+    "family": "timing",
+    "slug": "555-low-duty-astable",
+    "name": "555 astable with diode: duty cycle below 50 %",
+    "description": "A diode across R_B lets C charge through R_A only (1 kΩ) and discharge through R_B (10 kΩ) alone: high time 0.69·R_A·C ≈ 7 µs, low time 0.69·R_B·C ≈ 69 µs, giving about 9 % duty at 13 kHz, impossible with the plain astable.",
+    "file": "oscillators/555-low-duty-astable.bsc"
+  },
+  {
+    "category": "Oscillators",
+    "family": "timing",
+    "slug": "555-voltage-controlled-oscillator",
+    "name": "555 VCO: frequency modulation through the control pin",
+    "description": "Driving the control pin (pin 5) moves the 555's comparator thresholds from the usual 2/3 and 1/3 of VCC, so the astable frequency follows the voltage there. A 50 Hz sine of ±2 V around 8 V swings the 3.9 kHz output by roughly ±30 % (frequency modulation).",
+    "file": "oscillators/555-voltage-controlled-oscillator.bsc"
+  },
+  {
+    "category": "Oscillators",
+    "family": "timing",
+    "slug": "555-schmitt-trigger",
+    "name": "555 as a Schmitt trigger",
+    "description": "Trigger and threshold inputs joined: the output goes high below VCC/3 (1.7 V) and low above 2VCC/3 (3.3 V), so the noisy 5 V p-p input sine becomes a clean inverted square wave with 1.7 V of hysteresis.",
+    "file": "oscillators/555-schmitt-trigger.bsc"
+  },
+  {
+    "category": "Oscillators",
+    "family": "timing",
+    "slug": "555-sawtooth-oscillator",
+    "name": "555 sawtooth generator (constant-current charge)",
+    "description": "A PNP current source (about 1 mA) charges C1 linearly instead of through a resistor; the 555 discharges it at 2/3 VCC and releases at 1/3 VCC, so the capacitor voltage is a straight-line ramp from 4 V to 8 V rather than an exponential. Frequency is about 2.5 kHz.",
+    "file": "oscillators/555-sawtooth-oscillator.bsc"
+  },
+  {
+    "category": "Oscillators",
+    "family": "timing",
+    "slug": "triangle-square-function-generator",
+    "name": "Op-amp triangle and square wave generator",
+    "description": "A Schmitt-trigger op-amp (output ±14 V) drives an integrator; the integrator output feeds back through R2 to the trigger, which flips whenever the triangle reaches ±(R2/R1)·Vsat = ±4.7 V. Frequency = R1/(4·R2·R3·C) ≈ 1.6 kHz.",
+    "file": "oscillators/triangle-square-function-generator.bsc"
+  },
+  {
+    "category": "Oscillators",
+    "family": "timing",
+    "slug": "diac-relaxation-oscillator",
+    "name": "Diac relaxation oscillator",
+    "description": "C1 charges through R1 (470 kΩ) from 50 V until it reaches the diac breakover voltage (32 V); the diac then conducts, dumps the charge into the 100 Ω load as a sharp pulse, and turns off again when C1 is down to about 26 V. This is the trigger circuit of a lamp dimmer.",
+    "file": "oscillators/diac-relaxation-oscillator.bsc"
+  },
+  {
+    "category": "Oscillators",
+    "family": "timing",
+    "slug": "neon-lamp-relaxation-oscillator",
+    "name": "Gas-discharge tube relaxation oscillator",
+    "description": "A 150 V source charges C1 (10 nF) through 1 MΩ; the gas discharge tube fires near its 90-100 V spark-over voltage, pulls the capacitor down to about 80 V and extinguishes so the cycle restarts: a sawtooth, the classic neon-lamp flasher. (10 MΩ and 1 nF here; raise C for a slower flash.)",
+    "file": "oscillators/neon-lamp-relaxation-oscillator.bsc"
+  },
+  {
+    "category": "Oscillators",
+    "family": "timing",
+    "slug": "vco-block-voltage-to-frequency",
+    "name": "Voltage-controlled oscillator: control sweep",
+    "description": "A behavioural VCO (f0 = 1 kHz, 1 kHz per volt) driven by a 0-4 V ramp: the output frequency climbs from 1 kHz to 5 kHz over the sweep, so the pulses crowd together as the control voltage rises. The basic block of every PLL and frequency synthesiser.",
+    "file": "oscillators/vco-block-voltage-to-frequency.bsc"
+  },
+  {
+    "category": "Oscillators",
+    "family": "timing",
+    "slug": "joule-thief",
+    "name": "Joule thief (blocking oscillator, boosts 1.2 V to light an LED)",
+    "description": "A single transistor and a two-winding transformer. The winding in the base circuit feeds back to switch the transistor on until the core saturates or the current peaks; the collapsing field then kicks the collector above the battery voltage, lighting a white LED from only 1.2 V in pulses every 0.3 ms or so.",
+    "file": "oscillators/joule-thief.bsc"
+  },
+  {
     "category": "Transistor amplifiers",
     "family": "transistors",
     "slug": "common-emitter",

@@ -1,0 +1,51 @@
+{
+  "bsc": 1,
+  "name": "Transistor astable multivibrator",
+  "category": "Oscillators",
+  "description": "Two cross-coupled NPN stages: each collector drives the other base through a 1 µF capacitor that recharges through 47 kΩ. The transistors take turns conducting for about 0.69·R·C ≈ 33 ms each, so the two collectors give complementary 15 Hz square waves.",
+  "sim": {"dt":0.00005,"speed":0.05,"vRange":6,"simulate":{"stop":0.4,"maxStep":0.0001}},
+  "parts": [
+    {"id":"VCC","type":"vdc","pins":[[8,16],[8,20]],"p":{"v":5}},
+    {"id":"GND1","type":"gnd","pins":[[8,20]]},
+    {"id":"RC1","type":"res","pins":[[28,0],[28,4]],"p":{"r":470}},
+    {"id":"RB1","type":"res","pins":[[33,27],[33,31]],"p":{"r":47000}},
+    {"id":"Q1","type":"npn","pins":[[43,17],[40,19],[43,21]],"p":{"is":6.734e-15,"bf":200,"br":0.7371,"vaf":74,"cje":4.5e-12,"cjc":3.6e-12}},
+    {"id":"GND2","type":"gnd","pins":[[43,21]]},
+    {"id":"CA","type":"cap","pins":[[52,2],[56,2]],"p":{"c":0.000001}},
+    {"id":"CB","type":"cap","pins":[[52,35],[56,35]],"p":{"c":0.000001}},
+    {"id":"Q2","type":"npn","pins":[[73,17],[70,19],[73,21]],"p":{"is":6.734e-15,"bf":200,"br":0.7371,"vaf":74,"cje":4.5e-12,"cjc":3.6e-12}},
+    {"id":"GND3","type":"gnd","pins":[[73,21]]},
+    {"id":"RC2","type":"res","pins":[[84,0],[84,4]],"p":{"r":470}},
+    {"id":"RB2","type":"res","pins":[[64,27],[64,31]],"p":{"r":51000}}
+  ],
+  "wires": [
+    [8,15,8,16], [28,-1,28,0], [28,4,28,5], [33,26,33,27], [33,31,33,32], [43,16,43,17],
+    [39,19,40,19], [51,2,52,2], [56,2,57,2], [51,35,52,35], [56,35,57,35], [73,16,73,17],
+    [69,19,70,19], [84,-1,84,0], [84,4,84,5], [64,26,64,27], [64,31,64,32]
+  ],
+  "labels": [
+    {"name":"VCC","at":[8,15]},
+    {"name":"VCC","at":[28,-1]},
+    {"name":"C1","at":[28,5]},
+    {"name":"VCC","at":[33,26]},
+    {"name":"B1","at":[33,32]},
+    {"name":"C1","at":[43,16]},
+    {"name":"B1","at":[39,19]},
+    {"name":"C1","at":[51,2]},
+    {"name":"B2","at":[57,2]},
+    {"name":"C2","at":[51,35]},
+    {"name":"B1","at":[57,35]},
+    {"name":"C2","at":[73,16]},
+    {"name":"B2","at":[69,19]},
+    {"name":"VCC","at":[84,-1]},
+    {"name":"C2","at":[84,5]},
+    {"name":"VCC","at":[64,26]},
+    {"name":"B2","at":[64,32]}
+  ],
+  "probes": [
+    {"label":"V c1","kind":"v","at":[28,5]},
+    {"label":"V c2","kind":"v","at":[51,35]},
+    {"label":"V b1","kind":"v","at":[33,32]},
+    {"label":"V b2","kind":"v","at":[57,2]}
+  ]
+}
