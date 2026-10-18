@@ -203,4 +203,10 @@ impl Device for Equiv {
     fn restore(&mut self, s: &[f64]) {
         self.inner.restore(s)
     }
+    fn take_state(&mut self) -> Option<Box<dyn std::any::Any>> {
+        self.inner.take_state()
+    }
+    fn give_state(&mut self, s: Box<dyn std::any::Any>) {
+        self.inner.give_state(s)
+    }
 }

@@ -274,6 +274,26 @@ impl Device for Adc {
     fn ui_state(&self, _x: &[f64]) -> f64 {
         self.code as f64
     }
+    fn save(&self) -> Vec<f64> {
+        vec![self.code as f64, self.next_sample, self.integ, self.bit as u8 as f64, self.ones as f64, self.ticks as f64, self.clk_in.state as u8 as f64, self.vin]
+    }
+    fn restore(&mut self, s: &[f64]) {
+        if s.len() != 8 {
+            return;
+        }
+        self.code = (s[0] as u64).min(self.max_code());
+        self.next_sample = s[1];
+        self.integ = s[2];
+        self.bit = s[3] != 0.0;
+        self.ones = s[4] as u32;
+        self.ticks = s[5] as u32;
+        self.clk_in.state = s[6] != 0.0;
+        self.vin = s[7];
+        let (code, vhi) = (self.code, self.io.vhi);
+        for (k, o) in self.outs.iter_mut().enumerate() {
+            o.hold(if code >> k & 1 == 1 { vhi } else { 0.0 });
+        }
+    }
 }
 
 // ================================================================ dac
@@ -382,6 +402,19 @@ impl Device for Dac {
     }
     fn ui_state(&self, _x: &[f64]) -> f64 {
         self.code as f64
+    }
+    fn save(&self) -> Vec<f64> {
+        vec![self.code as f64]
+    }
+    fn restore(&mut self, s: &[f64]) {
+        if let [c] = s {
+            self.code = (*c as u64) & ((1u64 << self.bits.min(63)) - 1);
+            let lv = self.level(self.code);
+            self.out.hold(lv);
+            for (k, th) in self.th.iter_mut().enumerate() {
+                th.state = self.code >> k & 1 == 1;
+            }
+        }
     }
 }
 
@@ -509,6 +542,16 @@ impl Device for Sh {
     fn digital(&self, out: &mut Vec<DigitalValue>) {
         out.push(DigitalValue::bit("track", self.ctrl.state));
     }
+    fn save(&self) -> Vec<f64> {
+        vec![self.ctrl.state as u8 as f64, self.track.target]
+    }
+    fn restore(&mut self, s: &[f64]) {
+        // a rebuilt block would otherwise start tracking (its DC default) while it should hold
+        if let [c, tr] = s {
+            self.ctrl.state = *c != 0.0;
+            self.track = Edge::new(*tr, self.track.tr);
+        }
+    }
 }
 
 // ================================================================ vco
@@ -581,7 +624,8 @@ impl Device for Vco {
             }
             return false;
         }
-        self.phase += 0.5 * (f + self.f_last) * (a.t - self.t);
+        // a.t_prev, not self.t: a block rebuilt by Live::edit has seen no earlier time point
+        self.phase += 0.5 * (f + self.f_last) * (a.t - a.t_prev).max(0.0);
         self.f_last = f;
         self.t = a.t;
         let tg = self.target();
@@ -626,6 +670,19 @@ impl Device for Vco {
     }
     fn readouts(&self, _x: &[f64], out: &mut Vec<(&'static str, f64)>) {
         out.push(("f", self.f_last));
+    }
+    fn save(&self) -> Vec<f64> {
+        vec![self.phase, self.high as u8 as f64, self.f_last, self.t]
+    }
+    fn restore(&mut self, s: &[f64]) {
+        if let [ph, hi, f, t] = s {
+            self.phase = *ph;
+            self.high = *hi != 0.0;
+            self.f_last = *f;
+            self.t = *t;
+            let v = if self.high { self.io.vhi } else { 0.0 };
+            self.out.hold(v);
+        }
     }
 }
 
@@ -722,6 +779,17 @@ impl Device for Pfd {
         out.push(DigitalValue::bit("up", self.up.edge.target > 0.0));
         out.push(DigitalValue::bit("dn", self.dn.edge.target > 0.0));
     }
+    fn save(&self) -> Vec<f64> {
+        vec![self.r.state as u8 as f64, self.f.state as u8 as f64, self.up.edge.target, self.dn.edge.target]
+    }
+    fn restore(&mut self, s: &[f64]) {
+        if let [r, f, up, dn] = s {
+            self.r.state = *r != 0.0;
+            self.f.state = *f != 0.0;
+            self.up.hold(*up);
+            self.dn.hold(*dn);
+        }
+    }
 }
 
 // ================================================================ divider
@@ -808,6 +876,17 @@ impl Device for Divider {
     }
     fn readouts(&self, _x: &[f64], out: &mut Vec<(&'static str, f64)>) {
         out.push(("count", self.count as f64));
+    }
+    fn save(&self) -> Vec<f64> {
+        vec![self.count as f64, self.th.state as u8 as f64]
+    }
+    fn restore(&mut self, s: &[f64]) {
+        if let [c, th] = s {
+            self.count = (*c as u64) % self.div;
+            self.th.state = *th != 0.0;
+            let lv = if self.high() { self.io.vhi } else { 0.0 };
+            self.out.hold(lv);
+        }
     }
 }
 
@@ -934,6 +1013,20 @@ impl Device for Pid {
         out.push(("u", self.u));
         out.push(("integ", self.integ));
     }
+    fn save(&self) -> Vec<f64> {
+        vec![self.integ, self.e_prev, self.u, self.e, self.clk.next]
+    }
+    fn restore(&mut self, s: &[f64]) {
+        // the integrator and the output level survive a topology edit (and the sample grid stays)
+        if let [integ, e_prev, u, e, next] = s {
+            self.integ = *integ;
+            self.e_prev = *e_prev;
+            self.u = *u;
+            self.e = *e;
+            self.clk.next = *next;
+            self.out.hold(*u);
+        }
+    }
 }
 
 /// One IIR section, direct form II transposed, a[0] = 1.
@@ -965,8 +1058,23 @@ impl Section {
     }
     /// Steady-state input x (DC): state for y = H(1) x.
     fn settle(&mut self, x: f64) {
-        for _ in 0..(self.z.len() * 200).max(200) {
-            self.step(x);
+        let n = self.z.len();
+        let (sb, sa): (f64, f64) = (self.b.iter().sum(), self.a.iter().sum());
+        if sa.abs() > 1e-9 * self.a.iter().map(|v| v.abs()).sum::<f64>().max(1e-300) {
+            // closed form: y = H(1) x and z[k] = sum over j > k of (b_j x - a_j y); iterating a
+            // slow pole (0.999 per sample) for 200 n samples would stop far from the steady state
+            let y = sb / sa * x;
+            let (bk, ak) = (|k: usize| self.b.get(k).copied().unwrap_or(0.0), |k: usize| self.a.get(k).copied().unwrap_or(0.0));
+            let mut acc = 0.0;
+            for k in (0..n.saturating_sub(1)).rev() {
+                acc += bk(k + 1) * x - ak(k + 1) * y;
+                self.z[k] = acc;
+            }
+        } else {
+            // an integrator has no steady state: run it (as before)
+            for _ in 0..(n * 200).max(200) {
+                self.step(x);
+            }
         }
     }
 }
@@ -1081,6 +1189,29 @@ impl Device for Filter {
     }
     fn readouts(&self, _x: &[f64], out: &mut Vec<(&'static str, f64)>) {
         out.push(("y", self.y));
+    }
+    fn save(&self) -> Vec<f64> {
+        let mut v = vec![self.y, self.clk.next];
+        for s in &self.secs {
+            v.extend_from_slice(&s.z);
+        }
+        v
+    }
+    fn restore(&mut self, s: &[f64]) {
+        // same filter order: keep the delay line, the output level and the sample grid
+        let n: usize = self.secs.iter().map(|x| x.z.len()).sum();
+        if s.len() != 2 + n {
+            return;
+        }
+        self.y = s[0];
+        self.clk.next = s[1];
+        let mut k = 2;
+        for sec in self.secs.iter_mut() {
+            let m = sec.z.len();
+            sec.z.copy_from_slice(&s[k..k + m]);
+            k += m;
+        }
+        self.out.hold(self.y);
     }
 }
 
@@ -1290,6 +1421,16 @@ impl Device for Deadtime {
         out.push(DigitalValue::bit("outA", self.a.edge.target > 0.0));
         out.push(DigitalValue::bit("outB", self.b.edge.target > 0.0));
     }
+    fn save(&self) -> Vec<f64> {
+        vec![self.th.state as u8 as f64, self.a.edge.target, self.b.edge.target]
+    }
+    fn restore(&mut self, s: &[f64]) {
+        if let [th, a, b] = s {
+            self.th.state = *th != 0.0;
+            self.a.hold(*a);
+            self.b.hold(*b);
+        }
+    }
 }
 
 // ================================================================ softstart
@@ -1374,6 +1515,17 @@ impl Device for SoftStart {
         out[1] = o;
         out[2] = -(i + o);
     }
+    fn save(&self) -> Vec<f64> {
+        let e = &self.out.edge;
+        vec![self.th.state as u8 as f64, e.from, e.target, e.t0, e.tr]
+    }
+    fn restore(&mut self, s: &[f64]) {
+        // a ramp in progress continues (its start time is absolute)
+        if let [th, from, target, t0, tr] = s {
+            self.th.state = *th != 0.0;
+            self.out.edge = Edge { from: *from, target: *target, t0: *t0, tr: *tr };
+        }
+    }
 }
 
 // ================================================================ uvlo
@@ -1449,6 +1601,15 @@ impl Device for Uvlo {
     }
     fn digital(&self, out: &mut Vec<DigitalValue>) {
         out.push(DigitalValue::bit("ok", self.th.state));
+    }
+    fn save(&self) -> Vec<f64> {
+        vec![self.th.state as u8 as f64, self.out.edge.target]
+    }
+    fn restore(&mut self, s: &[f64]) {
+        if let [th, o] = s {
+            self.th.state = *th != 0.0;
+            self.out.hold(*o);
+        }
     }
 }
 
@@ -1571,6 +1732,19 @@ impl Device for Ocp {
     }
     fn readouts(&self, _x: &[f64], out: &mut Vec<(&'static str, f64)>) {
         out.push(("fault", self.fault as u8 as f64));
+    }
+    fn save(&self) -> Vec<f64> {
+        vec![self.over_since.unwrap_or(f64::NAN), self.fault as u8 as f64, self.retry_at]
+    }
+    fn restore(&mut self, s: &[f64]) {
+        // a topology edit keeps a latched fault (only a parameter change clears it, see update)
+        if let [over, fault, retry] = s {
+            self.over_since = if over.is_nan() { None } else { Some(*over) };
+            self.fault = *fault != 0.0;
+            self.retry_at = *retry;
+            let lv = self.level();
+            self.out.hold(lv);
+        }
     }
     fn update(&mut self, p: &Part) -> Result<bool, Diag> {
         // a parameter change (e.g. the UI's reset) clears a latched fault

@@ -177,6 +177,10 @@ impl LvlOut {
             self.edge.go(t, v);
         }
     }
+    /// The output sits at `v` already (state restored by `Live::edit`: no edge in progress).
+    pub fn hold(&mut self, v: f64) {
+        self.edge = Edge::new(v, self.edge.tr);
+    }
 }
 
 /// Smooth one-way conductor a -> b: i = pos(v - vf, w) / ron (C1, exactly 0

@@ -200,6 +200,10 @@ impl Device for Logic {
     fn update(&mut self, p: &Part) -> Result<bool, Diag> {
         self.vdd = p.num("vdd", 5.0);
         self.tpd = p.num("tpd", 1e-8).max(1e-11);
+        // the output edges last tpd: a changed tpd must reach the edges already built
+        for e in self.edges.iter_mut() {
+            e.tr = self.tpd;
+        }
         self.rout = p.num("rout", 50.0).max(1e-3);
         Ok(true)
     }
