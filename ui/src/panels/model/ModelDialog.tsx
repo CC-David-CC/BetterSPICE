@@ -45,8 +45,9 @@ function specRows(m: Model): [string, string][] {
   return rows;
 }
 
-/** Assigns through circuit.assignModel (one undo step; wires follow pins when the variant changes). */
-function assign(part: Part, m: Model) {
+/** The parameters a part gets with model `m`: the library file (so Simulate loads the vendor model), the values fitted from
+ *  a .bspart, and its pin map. Used by the dialog and by placing a model straight from the library. */
+export function modelParams(part: Pick<Part, 'type' | 'variant' | 'p'>, m: Model): Record<string, unknown> {
   const params: Record<string, unknown> = {};
   const j = partDocs.get(m.mpn);
   const kind = kindOf(part);
@@ -57,6 +58,12 @@ function assign(part: Part, m: Model) {
     params.pinmap = map;
   }
   if (m.file && m.dialect !== 'BSPART') params.lib = m.file;
+  return params;
+}
+
+/** Assigns through circuit.assignModel (one undo step; wires follow pins when the variant changes). */
+function assign(part: Part, m: Model) {
+  const params = modelParams(part, m);
   const variant = m.variant && m.variant !== part.variant && CATALOG[part.type]?.variants?.some(v => v.id === m.variant) ? m.variant : undefined;
   assignModel(part.id, m.mpn, { variant, params });
   showToast(`${m.mpn} assigned to ${part.id}`);
