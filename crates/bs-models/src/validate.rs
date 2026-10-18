@@ -779,3 +779,27 @@ impl Worker {
         o
     }
 }
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn diode_card_is_exact_and_matches_ngspice() {
+        if bs_ngspice::find_library().is_none() {
+            return;
+        }
+        let dir = std::env::temp_dir().join(format!("bs-models-d-{}", std::process::id()));
+        std::fs::create_dir_all(&dir).unwrap();
+        let f = dir.join("d.lib");
+        std::fs::write(&f, "* d\n.MODEL  D1N4148  D (IS=2.52n RS=.568 N=1.752 CJO=4p M=.4 TT=20n mfg=OnSemi)\n").unwrap();
+        let job = Job { id: "d".into(), mpn: "D1N4148".into(), kind: "diode".into(), ty: "model:D".into(), path: f, line: 2, pins: vec![], raw_failed: None };
+        let mut w = Worker::new(vec![]);
+        let o = w.validate(&job);
+        assert_eq!(o.status, "works", "{o:?}");
+        assert_eq!(o.mapped.as_ref().unwrap().class, "exact");
+        let e = o.engine.unwrap();
+        assert!(e.pass, "{e:?}");
+        assert!((o.m["vf_10m"] - 0.7).abs() < 0.1, "{:?}", o.m);
+    }
+}
