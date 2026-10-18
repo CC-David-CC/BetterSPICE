@@ -154,3 +154,10 @@
 .pill.halt:hover { background: var(--raised); }
 .run.halt { background: transparent; color: var(--danger); box-shadow: inset 0 0 0 1px var(--danger); }
 .run.halt:hover { background: var(--raised); }
+
+/* timebase slider (toolbar): simulated time per real second, log scale */
+.speedgrp { display: flex; align-items: center; gap: 6px; height: 30px; flex: none; }
+.speedgrp small { font-size: 10px; font-weight: 500; letter-spacing: .14em; text-transform: uppercase; color: var(--muted); white-space: nowrap; }
+.speed-range { width: 120px; accent-color: var(--accent); cursor: pointer; }
+.speedgrp .speed-in { width: 72px; text-align: right; font-variant-numeric: tabular-nums; }
+.speed-unit { font-size: 12px; color: var(--muted); }

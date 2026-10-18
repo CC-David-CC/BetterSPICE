@@ -141,7 +141,9 @@ function publishFrame(force = false) {
   batch(() => {
     frame.value = lf;
     time.value = f.t;
-    if (force || now - lastSlow > 100) { lastSlow = now; frameSlow.value = lf; }
+    // Panels (measurements, inspector, sim time) at ~30 Hz: smooth to the eye, still cheap because the
+    // measurements table is virtualized and only visible rows re-render.
+    if (force || now - lastSlow > 33) { lastSlow = now; frameSlow.value = lf; }
   });
 }
 

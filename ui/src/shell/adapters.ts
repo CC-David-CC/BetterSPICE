@@ -127,23 +127,30 @@ export const frameSlow = S.frameSlow;
 
 const TRV = ['var(--tr1)', 'var(--tr2)', 'var(--tr3)', 'var(--tr4)', 'var(--tr5)', 'var(--tr6)'];
 /** Scope traces in time order, x relative to the newest sample (0 = now). */
+// The scope follows the display: at most one update per animation frame (coalesced), so the trace
+// scrolls smoothly instead of jumping at ~12 Hz.
 const tracesSlow = signal(S.traces.peek());
-let traceTimer: ReturnType<typeof setTimeout> | undefined, traceLast = 0;
-S.traces.subscribe(v => {
-  const now = performance.now();
-  if (now - traceLast >= 80) { traceLast = now; tracesSlow.value = v; return; }
-  clearTimeout(traceTimer);
-  traceTimer = setTimeout(() => { traceLast = performance.now(); tracesSlow.value = S.traces.peek(); }, 80 - (now - traceLast));
+let traceRaf = 0;
+S.traces.subscribe(() => {
+  if (traceRaf) return;
+  const flush = () => { traceRaf = 0; tracesSlow.value = S.traces.peek(); };
+  traceRaf = typeof requestAnimationFrame !== 'undefined' ? requestAnimationFrame(flush) : (setTimeout(flush, 16) as unknown as number);
 });
+// Reused buffers: unrolling the ring buffer allocates nothing per frame unless the sample or probe count changes.
+// A fresh wrapper object is still returned each time so the view redraws.
+let xBuf = new Float64Array(0);
+let vBufs: Float64Array[] = [];
 export const scope = computed(() => {
   const tr = tracesSlow.value;
   const st = tr.store, n = st.count, H = st.H;
-  const x = new Float64Array(n);
+  if (xBuf.length !== n) xBuf = new Float64Array(n);
+  if (vBufs.length !== tr.probes.length || (vBufs[0] && vBufs[0].length !== n)) vBufs = tr.probes.map(() => new Float64Array(n));
+  const x = xBuf;
   const start = (st.head - n + H) % H;
   const tEnd = n ? st.t[(st.head - 1 + H) % H] : 0;
   for (let k = 0; k < n; k++) x[k] = st.t[(start + k) % H] - tEnd;
   const series: Trace[] = tr.probes.map((p, j) => {
-    const v = new Float64Array(n), src = st.v[j];
+    const v = vBufs[j], src = st.v[j];
     for (let k = 0; k < n; k++) v[k] = src ? src[(start + k) % H] : NaN;
     return { name: p.label, unit: p.kind === 'i' ? 'A' : 'V', color: TRV[j % TRV.length], values: v, dt: tr.window / H };
   });

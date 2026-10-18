@@ -24,6 +24,10 @@ export interface WaveViewProps {
   onRangeChange?: (r: [number, number] | null) => void;
   /** a legend entry is hovered (null when the pointer leaves) */
   onSeriesHover?: (name: string | null) => void;
+  /** force the visible x range (e.g. a scope trigger); overrides zoom while set */
+  xRange?: [number, number] | null;
+  /** right-click on the plot (the browser menu is suppressed) */
+  onContextMenu?: (e: MouseEvent) => void;
 }
 
 const PAD_L = 56, PAD_R = 14, PAD_T = 10, PAD_B = 24, GAP = 18;
@@ -57,7 +61,7 @@ export function WaveView(props: WaveViewProps) {
 
   const n = x.length;
   const fullX: Range = n ? [Number(x[0]), Number(x[n - 1])] : [0, 1];
-  const vx: Range = xr ?? fullX;
+  const vx: Range = props.xRange ?? xr ?? fullX;
   const fx = (v: number) => (xLog ? Math.log10(Math.max(v, 1e-30)) : v);
   const ifx = (v: number) => (xLog ? Math.pow(10, v) : v);
   const plotW = Math.max(10, size.w - PAD_L - PAD_R);
@@ -102,7 +106,9 @@ export function WaveView(props: WaveViewProps) {
   useEffect(() => {
     const c = cv.current; if (!c) return;
     const dpr = window.devicePixelRatio || 1;
-    c.width = Math.round(size.w * dpr); c.height = Math.round(size.h * dpr);
+    // Resizing the canvas reallocates its backing store: only do it when the size actually changed.
+    const cw = Math.round(size.w * dpr), ch = Math.round(size.h * dpr);
+    if (c.width !== cw || c.height !== ch) { c.width = cw; c.height = ch; }
     const g = c.getContext('2d')!;
     g.setTransform(dpr, 0, 0, dpr, 0, 0);
     const el = host.current!;
@@ -235,7 +241,7 @@ export function WaveView(props: WaveViewProps) {
         </div>
       )}
       <div class="wave-plot" ref={host}
-        onMouseDown={onDown} onContextMenu={e => e.preventDefault()}
+        onMouseDown={onDown} onContextMenu={e => { e.preventDefault(); props.onContextMenu?.(e as unknown as MouseEvent); }}
         onWheel={e => { e.preventDefault(); const [mx] = local(e); zoomBy(e.deltaY > 0 ? 1.25 : 0.8, mx); }}
         onDblClick={() => { setXr(null); setYr([]); }}>
         <canvas ref={cv} style={{ width: `${size.w}px`, height: `${size.h}px` }} aria-label="Waveform plot" role="img" />

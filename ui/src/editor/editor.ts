@@ -73,6 +73,8 @@ type Drag =
   | { kind: 'move'; sx: number; sy: number; start: Pt; ids: string[]; dx: number; dy: number; moved: boolean; clickId: string | null; additive: boolean }
   | { kind: 'box'; sx: number; sy: number; x2: number; y2: number; additive: boolean }
   | { kind: 'wire'; sx: number; sy: number; start: Pt; moved: boolean }
+  /** dragging one end of an existing wire (shorter or longer); `fixed` is the other end */
+  | { kind: 'end'; sx: number; sy: number; wire: [number, number, number, number]; fixed: Pt; start: Pt; moved: boolean }
   | { kind: 'gfx'; g: 'line' | 'rect' | 'circle'; start: Pt };
 
 /** Draft-part hotkeys (docs/ARCHITECTURE.md "Draft parts"): key -> [type, type with Shift]. */
@@ -941,6 +943,16 @@ export class Editor {
       const p = this.snap(m[0], m[1]);
       if (this.isConnection(p)) { ctx.strokeStyle = T.sel; ctx.lineWidth = 2 * lw; ctx.beginPath(); ctx.arc(p[0] * G, p[1] * G, 7, 0, 6.2832); ctx.stroke(); }
     }
+    if (this.drag && this.drag.kind === 'end' && this.drag.moved && m) {
+      const f = this.drag.fixed, w = this.drag.wire, b = this.snap(m[0], m[1]);
+      const c: Pt = w[1] === w[3] ? [b[0], f[1]] : [f[0], b[1]];
+      // the old wire dimmed, the new one dashed
+      ctx.strokeStyle = T.bg; ctx.lineWidth = 3 * lw; ctx.beginPath(); ctx.moveTo(w[0] * G, w[1] * G); ctx.lineTo(w[2] * G, w[3] * G); ctx.stroke();
+      ctx.strokeStyle = T.sel; ctx.lineWidth = 2; ctx.setLineDash([6, 4]);
+      ctx.beginPath(); ctx.moveTo(f[0] * G, f[1] * G); ctx.lineTo(c[0] * G, c[1] * G); ctx.lineTo(b[0] * G, b[1] * G); ctx.stroke();
+      ctx.setLineDash([]);
+      if (this.isConnection(b)) { ctx.lineWidth = 2 * lw; ctx.beginPath(); ctx.arc(b[0] * G, b[1] * G, 7, 0, 6.2832); ctx.stroke(); }
+    }
     if (this.drag && this.drag.kind === 'wire' && this.drag.moved && m) {
       const a = this.drag.start, b = this.snap(m[0], m[1]);
       const c: Pt = this.wireVia === 'vh' ? [a[0], b[1]] : [b[0], a[1]];
@@ -1214,6 +1226,16 @@ export class Editor {
       const p = this.snap(sx, sy);
       const d = Math.hypot(this.ox + p[0] * G * this.scale - sx, this.oy + p[1] * G * this.scale - sy);
       if (d <= 6 && this.scale * G >= 10 && C.topology.peek().degree.has(pkey(p[0], p[1]))) {
+        // a free wire end, or an end of a selected wire: move that end (shorten / lengthen); otherwise draw a new wire
+        const ends = C.doc.peek().wires.filter(w => (w[0] === p[0] && w[1] === p[1]) || (w[2] === p[0] && w[3] === p[1]));
+        const sel = C.selection.peek();
+        const free = ends.length === 1 && (C.topology.peek().degree.get(pkey(p[0], p[1])) || 0) <= 1;
+        const w = free ? ends[0] : ends.find(x => sel.includes(`w:${x[0]},${x[1]},${x[2]},${x[3]}`));
+        if (w) {
+          const fixed: Pt = w[0] === p[0] && w[1] === p[1] ? [w[2], w[3]] : [w[0], w[1]];
+          this.drag = { kind: 'end', sx, sy, wire: [w[0], w[1], w[2], w[3]], fixed, start: p, moved: false };
+          return;
+        }
         this.drag = { kind: 'wire', sx, sy, start: p, moved: false };
         return;
       }
@@ -1257,6 +1279,7 @@ export class Editor {
           }
         }
       } else if (dr.kind === 'box') { dr.x2 = sx; dr.y2 = sy; }
+      else if (dr.kind === 'end') { if (Math.abs(sx - dr.sx) + Math.abs(sy - dr.sy) > 3) dr.moved = true; this.markDirty(); }
       else if (dr.kind === 'wire') {
         if (Math.abs(sx - dr.sx) + Math.abs(sy - dr.sy) > 3) dr.moved = true;
         const p = this.snap(sx, sy), a = dr.start;
@@ -1340,6 +1363,13 @@ export class Editor {
     } else if (dr.kind === 'gfx') {
       const b = this.snap(sx, sy), a = dr.start;
       if (a[0] !== b[0] || a[1] !== b[1]) C.applyOps({ op: 'graphic', g: { kind: dr.g, at: a, to: b } });
+    } else if (dr.kind === 'end') {
+      const b = this.snap(sx, sy), f = dr.fixed, w = dr.wire;
+      if (dr.moved && (b[0] !== dr.start[0] || b[1] !== dr.start[1])) {
+        const ops: any[] = [{ op: 'del', ids: [`w:${w[0]},${w[1]},${w[2]},${w[3]}`] }];
+        if (b[0] !== f[0] || b[1] !== f[1]) ops.push({ op: 'wire', a: f, b, via: w[1] === w[3] ? 'hv' : 'vh' });
+        C.applyOps(ops);
+      } else { const hit = this.hitTest(sx, sy); C.select(hit ? [hit] : []); }
     } else if (dr.kind === 'wire') {
       const b = this.snap(sx, sy), a = dr.start;
       if (dr.moved && (a[0] !== b[0] || a[1] !== b[1])) C.applyOps({ op: 'wire', a, b, via: this.wireVia || 'hv' });

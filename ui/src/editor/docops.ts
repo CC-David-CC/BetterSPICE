@@ -7,6 +7,7 @@ import { CATALOG, defaultVariant, fitOrient, placePins, xform, type Orient } fro
 import { partSymbol, placePartPins, registerDocSymbols, findSymbol, useDocSymbols, auditSymbol, type SymbolDoc } from './symbols/index';
 import { bspartToDraft, draftPart } from './bspart';
 import { engv } from '../engine/format';
+import { retypePart } from './retype';
 
 export type Op =
   | { op: 'add'; part: Partial<BscPart> & { type: string; at?: Pt; rot?: number; mirror?: boolean } }
@@ -147,6 +148,23 @@ export function normalizeWires(doc: BscDoc): BscWire[] {
     push([prev[0], prev[1], x2, y2]);
   }
   return mergeCollinear(out, doc);
+}
+
+/** A part dropped onto a wire goes in series with it: after splitting, the wire piece that runs straight from one of
+ *  its pins to another of its pins would short the part, so it is removed. Only pieces created by the split go: a wire
+ *  the user drew pin to pin (a deliberate bypass) is in `drawn` and stays. */
+export function spliceParts(nd: BscDoc, ids: Iterable<string>, drawn: BscWire[]): BscWire[] {
+  const sel = new Set(ids);
+  const pinOf = new Map<string, string>();
+  let any = false;
+  for (const p of nd.parts) if (sel.has(p.id) && p.pins.length > 1) for (const q of p.pins) { pinOf.set(pkey(q[0], q[1]), p.id); any = true; }
+  if (!any) return nd.wires;
+  const had = new Set<string>();
+  for (const w of drawn) { had.add(`${w[0]},${w[1]},${w[2]},${w[3]}`); had.add(`${w[2]},${w[3]},${w[0]},${w[1]}`); }
+  return nd.wires.filter(w => {
+    const a = pinOf.get(pkey(w[0], w[1])), b = pinOf.get(pkey(w[2], w[3]));
+    return !(a && a === b && !had.has(`${w[0]},${w[1]},${w[2]},${w[3]}`));
+  });
 }
 
 /** Connection points other than pins, wire ends and local labels: power flags, globals, ports, sheet pins. */
@@ -296,6 +314,7 @@ function transformSelection(doc: BscDoc, ids: string[], f: PtMap): BscDoc {
   if (buses) nd.buses = buses;
   if (busEntries) nd.busEntries = busEntries;
   nd.wires = normalizeWires(nd);
+  nd.wires = spliceParts(nd, ids, wires);
   return nd;
 }
 
@@ -362,6 +381,7 @@ export function applyOp(doc: BscDoc, op: Op): OpResult {
       for (const k of Object.keys(src)) if (!['id', 'type', 'variant', 'pins', 'p', 'at', 'rot', 'mirror'].includes(k)) (part as any)[k] = (src as any)[k];
       const nd = { ...nd0, parts: [...doc.parts, part] };
       nd.wires = normalizeWires(nd);
+      nd.wires = spliceParts(nd, [id], doc.wires);
       return { doc: nd, summary: `Added ${id}`, partIds: [id], kind: 'topology', added: [id] };
     }
     case 'wire': {
@@ -409,6 +429,14 @@ export function applyOp(doc: BscDoc, op: Op): OpResult {
         const parts = doc.parts.map((p, i) => (i === idx ? np : p));
         const probes = doc.probes.map(pr => (pr.part === part.id ? { ...pr, part: nid } : pr));
         return { doc: { ...doc, parts, probes }, summary: `Renamed ${part.id} to ${nid}`, partIds: [nid], kind: 'topology' };
+      }
+      if (op.key === 'type') {
+        const to = String(op.value);
+        const rp = retypePart(part, to);
+        if (!rp) throw new Error(`Cannot change ${part.id} from ${part.type} to ${to}: only sources can switch type in place (DC, sine, pulse, PWL, battery, DC/sine current).`);
+        if (rp === part) return { doc, summary: `${part.id} is already ${to}`, partIds: [part.id], kind: 'meta' };
+        const parts = doc.parts.map((p, i) => (i === idx ? rp : p));
+        return { doc: { ...doc, parts }, summary: `Changed ${part.id} from ${part.type} to ${to}`, partIds: [part.id], kind: 'topology' };
       }
       if (op.key === 'variant') {
         const v = String(op.value);

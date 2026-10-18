@@ -24,7 +24,14 @@ interface Group { id: string; prio: number; cmds: string[]; render: () => Compon
 
 const simTimeText = computed(() => eng(simTime.value, 's', 4));
 const dtText = computed(() => eng(dt.value, 's'));
-const SPEEDS: [number, string][] = [[0.001, '1/1000'], [0.01, '1/100'], [0.1, '1/10'], [1, '1×']];
+/** timebase slider range, log10 of simulated seconds per real second: 1 µs/s ... 10 s/s */
+const SPEED_LO = -6, SPEED_HI = 1;
+/** slider position -> speed, snapped to 1 / 2 / 5 steps near each decade so values read cleanly */
+function snapSpeed(lg: number): number {
+  const v = Math.pow(10, lg), dec = Math.pow(10, Math.floor(lg));
+  for (const m of [1, 2, 5, 10]) if (Math.abs(v - m * dec) / (m * dec) < 0.04) return m * dec;
+  return Number(v.toPrecision(2));
+}
 
 function stepLabel(): string {
   const p = analysisParams.value.step;
@@ -59,9 +66,13 @@ const GROUPS: Group[] = [
           <Icon name={running.value ? 'pause' : 'play'} size={16} />{running.value ? 'Pause' : 'Run'}</button>}
     <TB cmd="sim.step" icon="step" /><TB cmd="sim.reset" icon="reset" />
     <div class="read"><small>Sim time</small><span class="figure">{simTimeText}</span></div></> },
-  { id: 'speed', prio: 6, cls: 'wide', cmds: ['sim.speed1000', 'sim.speed100', 'sim.speed10', 'sim.speed1'], render: () => (
-    <div class="seg" role="group" aria-label="Speed">
-      {SPEEDS.map(([s, l]) => <button key={l} aria-pressed={speed.value === s} title={`Simulated time per real second: ${l}`} onClick={() => sim.setSpeed(s)}>{l}</button>)}
+  { id: 'speed', prio: 9.5, cls: 'wide', cmds: ['sim.speed1000', 'sim.speed100', 'sim.speed10', 'sim.speed1'], render: () => (
+    <div class="speedgrp" role="group" aria-label="Simulation speed" title="Timebase: simulated time per real second (drag, or type a value)">
+      <small>Timebase</small>
+      <input type="range" class="speed-range" aria-label="Timebase slider" min={SPEED_LO} max={SPEED_HI} step={0.01}
+        value={Math.log10(speed.value)} onInput={e => sim.setSpeed(snapSpeed(Number((e.currentTarget as HTMLInputElement).value)))} />
+      <EngInput class="simfield speed-in" label="Simulated time per real second" unit="s" value={String(speed.value)} onChange={v => { const x = parseEng(v); if (x > 0) sim.setSpeed(x); }} />
+      <span class="speed-unit">/s</span>
     </div>) },
   { id: 'dt', prio: 2, cmds: [], render: () => <div class="read" style={{ minWidth: '76px' }}><small>Timestep</small><span class="figure">{dtText}</span></div> },
   { id: 'simulate', prio: 10, cmds: ['sim.simulate', 'sim.setup'], render: () => {
