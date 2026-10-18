@@ -1,0 +1,38 @@
+{
+  "bsc": 1,
+  "name": "Two-phase interleaved buck, 12 V to 5 V, 2 A",
+  "category": "Switching converters",
+  "description": "Two buck phases run 180° apart into one output. Each inductor ripples by about 0.6 A, but their sum (the output current) ripples far less and at 200 kHz: compare I L1, I L2 and the output voltage ripple.",
+  "sim": {"dt":5e-8,"speed":0.0002,"vRange":12,"simulate":{"stop":0.01,"maxStep":5e-8}},
+  "parts": [
+    {"id":"V1","type":"vdc","pins":[[2,8],[2,12]],"p":{"v":12}},
+    {"id":"M1","type":"nmos","variant":"power","pins":[[6,2],[8,0],[10,2]],"p":{"vto":1.5,"kp":11.4,"lambda":0.01,"bodyDiode":1,"cgs":1.5e-9,"cgd":1.5e-10}},
+    {"id":"VG1","type":"vpulse","pins":[[8,0],[8,-4]],"p":{"v1":0,"v2":10,"delay":0,"width":0.000004350000000000001,"period":0.00001,"rise":2e-8,"fall":2e-8}},
+    {"id":"M2","type":"nmos","variant":"power","pins":[[6,12],[8,10],[10,12]],"p":{"vto":1.5,"kp":11.4,"lambda":0.01,"bodyDiode":1,"cgs":1.5e-9,"cgd":1.5e-10}},
+    {"id":"VG2","type":"vpulse","pins":[[8,10],[8,6]],"p":{"v1":0,"v2":10,"delay":0.000005,"width":0.000004350000000000001,"period":0.00001,"rise":2e-8,"fall":2e-8}},
+    {"id":"D1","type":"diode","variant":"schottky","pins":[[14,6],[14,2]],"p":{"is":0.00003,"n":1.1,"rs":0.03,"bv":60,"cj0":1.1e-10}},
+    {"id":"GND1","type":"gnd","pins":[[14,6]]},
+    {"id":"D2","type":"diode","variant":"schottky","pins":[[14,16],[14,12]],"p":{"is":0.00003,"n":1.1,"rs":0.03,"bv":60,"cj0":1.1e-10}},
+    {"id":"L1","type":"ind","pins":[[16,2],[20,2]],"p":{"l":0.000047,"dcr":0.03}},
+    {"id":"L2","type":"ind","pins":[[16,12],[20,12]],"p":{"l":0.000047,"dcr":0.03}},
+    {"id":"C1","type":"cap","pins":[[26,8],[26,12]],"p":{"c":0.0001,"esr":0.03}},
+    {"id":"RL","type":"res","pins":[[30,8],[30,12]],"p":{"r":2.5}},
+    {"id":"GND2","type":"gnd","pins":[[20,18]]}
+  ],
+  "wires": [
+    [2,2,2,8], [2,12,2,18], [2,2,4,2], [4,2,6,2], [4,2,4,12], [4,12,6,12],
+    [8,-4,11,-4], [11,-4,11,2], [8,6,11,6], [11,6,11,12], [10,2,11,2], [11,2,14,2],
+    [10,12,11,12], [11,12,14,12], [14,16,14,18], [14,2,16,2], [20,2,22,2], [14,12,16,12],
+    [20,12,22,12], [22,2,22,12], [22,2,26,2], [26,2,26,8], [26,12,26,18], [26,2,30,2],
+    [30,2,30,8], [30,12,30,18], [2,18,14,18], [14,18,20,18], [20,18,26,18], [26,18,30,18]
+  ],
+  "labels": [
+    {"name":"VOUT","at":[30,2]}
+  ],
+  "probes": [
+    {"label":"V out","kind":"v","at":[30,2]},
+    {"label":"I L1","kind":"i","part":"L1"},
+    {"label":"I L2","kind":"i","part":"L2"},
+    {"label":"I load","kind":"i","part":"RL"}
+  ]
+}

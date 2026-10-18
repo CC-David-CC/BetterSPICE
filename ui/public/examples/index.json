@@ -194,5 +194,68 @@
     "name": "Charge-pump IC block: 5 V to −5 V",
     "description": "A behavioural charge-pump inverter (ICL7660 style, R_OUT 50 Ω): the output is −V_IN minus I·R_OUT. Change RL to see the output sag with load.",
     "file": "charge-pumps/chargepump-block-inverter.bsc"
+  },
+  {
+    "category": "Switching converters",
+    "slug": "buck-12v-to-5v",
+    "name": "Buck converter, 12 V to 5 V, 1 A",
+    "description": "M1 chops 12 V at 100 kHz with 43.5 % duty; L1 and C1 average it to 5 V. Watch the triangle inductor current (about 0.6 A peak-to-peak around 1 A) and the diode carrying it while M1 is off.",
+    "file": "switching-converters/buck-12v-to-5v.bsc"
+  },
+  {
+    "category": "Switching converters",
+    "slug": "sync-buck",
+    "name": "Synchronous buck with dead time",
+    "description": "M2 replaces the diode: it turns on 100 ns after M1 turns off and off 200 ns before M1 turns on again. During the dead time the body diode of M2 carries the current; look for the short dips below 0 V on SW.",
+    "file": "switching-converters/sync-buck.bsc"
+  },
+  {
+    "category": "Switching converters",
+    "slug": "boost-5v-to-12v",
+    "name": "Boost converter, 5 V to 12 V",
+    "description": "While M1 is on, L1 stores energy from 5 V; when it turns off the inductor voltage adds to the input and D1 delivers it to C1. 60 % duty gives Vout = Vin / (1 − D) ≈ 12 V at 250 mA.",
+    "file": "switching-converters/boost-5v-to-12v.bsc"
+  },
+  {
+    "category": "Switching converters",
+    "slug": "inverting-buck-boost",
+    "name": "Inverting buck-boost, 12 V to −12 V",
+    "description": "L1 charges from 12 V while M1 is on, then pushes its current up through D1 out of the output node, so VOUT goes negative: Vout = −Vin·D/(1 − D) ≈ −12 V at 52 % duty.",
+    "file": "switching-converters/inverting-buck-boost.bsc"
+  },
+  {
+    "category": "Switching converters",
+    "slug": "sepic",
+    "name": "SEPIC, 9 V to 12 V",
+    "description": "A SEPIC steps up or down without inverting: C1 couples the switch node to L2, and D1 feeds the output. At 58 % duty 9 V in gives about 12 V out. Lower the duty below 50 % to step down.",
+    "file": "switching-converters/sepic.bsc"
+  },
+  {
+    "category": "Switching converters",
+    "slug": "cuk",
+    "name": "Ćuk converter, 12 V to −12 V",
+    "description": "Energy moves through C1: both inductors carry smooth, continuous currents, so input and output ripple are low. 50 % duty inverts 12 V to about −12 V.",
+    "file": "switching-converters/cuk.bsc"
+  },
+  {
+    "category": "Switching converters",
+    "slug": "flyback",
+    "name": "Flyback with transformer and RCD clamp",
+    "description": "T1 stores energy while M1 is on and releases it into the secondary when M1 turns off (note the winding polarity: s1 is grounded). D2, C2 and R2 clamp the leakage spike on the drain. 33 % duty with a 1:1 ratio gives about 12 V from 24 V.",
+    "file": "switching-converters/flyback.bsc"
+  },
+  {
+    "category": "Switching converters",
+    "slug": "two-phase-buck",
+    "name": "Two-phase interleaved buck, 12 V to 5 V, 2 A",
+    "description": "Two buck phases run 180° apart into one output. Each inductor ripples by about 0.6 A, but their sum (the output current) ripples far less and at 200 kHz: compare I L1, I L2 and the output voltage ripple.",
+    "file": "switching-converters/two-phase-buck.bsc"
+  },
+  {
+    "category": "Switching converters",
+    "slug": "buck-module-block",
+    "name": "Buck module block (MP1584-style), load step",
+    "description": "A behavioural buck module (5 V set, 90 % efficient, 1 MHz ripple) feeds a load that steps from 0.5 A to 1.5 A every 5 ms. The input current follows P_out / (η·V_in); watch the output dip and recover with τ = 20 µs.",
+    "file": "switching-converters/buck-module-block.bsc"
   }
 ]

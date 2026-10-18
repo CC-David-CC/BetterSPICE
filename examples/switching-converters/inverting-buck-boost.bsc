@@ -1,0 +1,32 @@
+{
+  "bsc": 1,
+  "name": "Inverting buck-boost, 12 V to −12 V",
+  "category": "Switching converters",
+  "description": "L1 charges from 12 V while M1 is on, then pushes its current up through D1 out of the output node, so VOUT goes negative: Vout = −Vin·D/(1 − D) ≈ −12 V at 52 % duty.",
+  "sim": {"dt":5e-8,"speed":0.0002,"vRange":14,"simulate":{"stop":0.01,"maxStep":5e-8}},
+  "parts": [
+    {"id":"V1","type":"vdc","pins":[[2,5],[2,9]],"p":{"v":12}},
+    {"id":"M1","type":"nmos","variant":"power","pins":[[6,2],[8,0],[10,2]],"p":{"vto":1.5,"kp":11.4,"lambda":0.01,"bodyDiode":1,"cgs":1.5e-9,"cgd":1.5e-10}},
+    {"id":"VG1","type":"vpulse","pins":[[8,0],[8,-4]],"p":{"v1":0,"v2":10,"delay":0,"width":0.0000052,"period":0.00001,"rise":2e-8,"fall":2e-8}},
+    {"id":"L1","type":"ind","pins":[[14,5],[14,9]],"p":{"l":0.000047,"dcr":0.03}},
+    {"id":"D1","type":"diode","variant":"schottky","pins":[[19,2],[15,2]],"p":{"is":0.00003,"n":1.1,"rs":0.03,"bv":60,"cj0":1.1e-10}},
+    {"id":"C1","type":"cap","pins":[[20,5],[20,9]],"p":{"c":0.00022,"esr":0.03}},
+    {"id":"RL","type":"res","pins":[[24,5],[24,9]],"p":{"r":24}},
+    {"id":"GND1","type":"gnd","pins":[[8,12]]}
+  ],
+  "wires": [
+    [2,2,2,5], [2,9,2,12], [2,2,6,2], [8,-4,11,-4], [11,-4,11,2], [10,2,11,2],
+    [11,2,12,2], [12,2,14,2], [14,2,14,5], [14,9,14,12], [14,2,15,2], [19,2,20,2],
+    [20,2,20,5], [20,9,20,12], [20,2,24,2], [24,2,24,5], [24,9,24,12], [2,12,8,12],
+    [8,12,14,12], [14,12,20,12], [20,12,24,12]
+  ],
+  "labels": [
+    {"name":"SW","at":[12,2]},
+    {"name":"VOUT","at":[24,2]}
+  ],
+  "probes": [
+    {"label":"V SW","kind":"v","at":[12,2]},
+    {"label":"V out","kind":"v","at":[24,2]},
+    {"label":"I L1","kind":"i","part":"L1"}
+  ]
+}
