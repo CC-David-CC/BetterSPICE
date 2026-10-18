@@ -1,0 +1,755 @@
+//! Diodes, thyristors and protection parts (DEVICES_EXT B2): `bridge`,
+//! `diode2`, `esd`, `crd`, `scr`, `triac`, `diac` (diac / sidac / tss),
+//! `mov`, `gdt` and the `diode` variant `tvs_bi`.
+//!
+//! Junctions are exponential diodes with SPICE limiting (common::Led);
+//! breakdown and clamp regions are smooth piecewise-linear elements
+//! (`Clamp`); thyristor-like parts reuse the latching triac core of `ssr`
+//! (fires on its trigger condition, holds until |i| < ih).
+
+use super::common::*;
+use super::ssr::Triac;
+use crate::checks::DcInfo;
+use crate::circuit::Part;
+use crate::device::{Cap2, Device, DigitalValue, G2};
+use crate::diag::Diag;
+use crate::engine::{AcceptCtx, LoadCtx, Setup, States};
+use crate::num::{sigmoid, softplus};
+
+pub const D2_VARIANTS: &[&str] = &["cc", "ca", "series", "dual"];
+pub const ESD_VARIANTS: &[&str] = &["1ch", "2ch", "4ch", "2ch_vbus", "4ch_vbus", "usblc6"];
+pub const DIAC_VARIANTS: &[&str] = &["diac", "sidac", "tss"];
+pub const GDT_VARIANTS: &[&str] = &["2pin", "3pin"];
+
+pub fn owns(p: &Part) -> bool {
+    match p.kind.as_str() {
+        "diode" => p.variant.as_deref() == Some("tvs_bi"),
+        "bridge" | "diode2" | "esd" | "crd" | "scr" | "triac" | "diac" | "mov" | "gdt" => true,
+        _ => false,
+    }
+}
+
+pub fn pin_names(kind: &str, variant: Option<&str>) -> Option<&'static [&'static str]> {
+    Some(match (kind, variant) {
+        ("diode", Some("tvs_bi")) => &["anode", "cathode"],
+        ("bridge", _) => &["ac1", "ac2", "+", "-"],
+        ("diode2", Some("ca")) => &["k1", "k2", "a"],
+        ("diode2", Some("series")) => &["a", "mid", "k"],
+        ("diode2", Some("dual")) => &["a1", "k1", "a2", "k2"],
+        ("diode2", _) => &["a1", "a2", "k"],
+        ("esd", Some("1ch")) => &["io", "gnd"],
+        ("esd", Some("4ch")) => &["io1", "io2", "io3", "io4", "gnd"],
+        ("esd", Some("2ch_vbus")) => &["io1", "io2", "vbus", "gnd"],
+        ("esd", Some("4ch_vbus")) => &["io1", "io2", "io3", "io4", "vbus", "gnd"],
+        ("esd", Some("usblc6")) => &["io1a", "gnd", "io2a", "io2b", "vbus", "io1b"],
+        ("esd", _) => &["io1", "io2", "gnd"],
+        ("crd", _) => &["anode", "cathode"],
+        ("scr", _) => &["anode", "cathode", "gate"],
+        ("triac", _) => &["mt1", "mt2", "gate"],
+        ("diac", _) | ("mov", _) => &["a", "b"],
+        ("gdt", Some("3pin")) => &["a", "b", "gnd"],
+        ("gdt", _) => &["a", "b"],
+        _ => return None,
+    })
+}
+
+pub fn pin_counts(kind: &str, variant: Option<&str>) -> Option<&'static [usize]> {
+    Some(match pin_names(kind, variant)?.len() {
+        2 => &[2],
+        3 => &[3],
+        4 => &[4],
+        5 => &[5],
+        _ => &[6],
+    })
+}
+
+pub fn specs(kind: &str) -> Option<Vec<Spec>> {
+    Some(match kind {
+        "bridge" => vec![gt0("vf"), gt0("if_test"), gt0("irated"), gt0("bv"), ge0("cj0")],
+        "diode2" => vec![gt0("is"), gt0("n"), ge0("rs"), gt0("bv"), ge0("cj0")],
+        "esd" => vec![gt0("vrwm"), gt0("vbr"), gt0("vc"), gt0("ipp"), ge0("cj")],
+        "crd" => vec![gt0("ip"), gt0("vk"), gt0("vmax")],
+        "scr" | "triac" => vec![gt0("igt"), gt0("ih"), gt0("vtm"), gt0("itm"), gt0("vgt"), gt0("vdrm"), gt0("dvdt_crit")],
+        "diac" => vec![gt0("vbo"), ge0("dv"), gt0("ih"), gt0("ron")],
+        "mov" => vec![gt0("v1ma"), range("alpha", 2.0, 100.0), ge0("c"), gt0("r_bulk"), gt0("e_max")],
+        "gdt" => vec![gt0("v_spark"), gt0("v_arc"), gt0("v_glow"), gt0("i_glow"), gt0("i_hold"), ge0("k_imp")],
+        _ => return None,
+    })
+}
+
+pub fn check_part(p: &Part, out: &mut Vec<Diag>) {
+    let allowed: &[&str] = match p.kind.as_str() {
+        "diode2" => D2_VARIANTS,
+        "esd" => ESD_VARIANTS,
+        "diac" => DIAC_VARIANTS,
+        "gdt" => GDT_VARIANTS,
+        _ => return,
+    };
+    if let Some(v) = p.variant.as_deref() {
+        if !allowed.contains(&v) {
+            out.push(variant_err(p, allowed));
+        }
+    }
+    if p.kind == "triac" {
+        if let Some(q) = p.str("quadrants") {
+            if q.is_empty() || !q.chars().all(|c| matches!(c, '1'..='4')) {
+                out.push(param_err(
+                    p,
+                    "quadrants",
+                    format!("{} (triac) parameter quadrants = {q} must list the trigger quadrants, e.g. 123 or 1234.", p.id),
+                    format!("Set {} quadrants to digits 1 to 4.", p.id),
+                ));
+            }
+        }
+    }
+}
+
+pub fn dc_info(p: &Part) -> Option<DcInfo> {
+    let n = p.pins.len();
+    Some(DcInfo { groups: vec![(0..n).collect()], vbranches: vec![], ibranches: vec![], optional: vec![] })
+}
+
+// ----------------------------------------------------------- clamp element
+
+/// i = (sp(v - vp) - sp(-v - vn)) / r + g v; sp = smooth relu (corner w).
+/// vp / vn = INFINITY disables a side.
+#[derive(Clone, Copy, Debug, Default)]
+pub struct Clamp {
+    na: usize,
+    nb: usize,
+    g2: G2,
+    pub vp: f64,
+    pub vn: f64,
+    pub r: f64,
+    pub g: f64,
+    w: f64,
+}
+
+fn sp(x: f64, w: f64) -> (f64, f64) {
+    (w * softplus(x / w), sigmoid(x / w))
+}
+
+impl Clamp {
+    pub fn new(a: usize, b: usize, vp: f64, vn: f64, r: f64) -> Clamp {
+        Clamp { na: a, nb: b, g2: G2::default(), vp, vn, r: r.max(1e-6), g: 1e-12, w: 0.02 }
+    }
+    pub fn setup(&mut self, s: &mut Setup) {
+        self.g2 = G2::new(s, self.na, self.nb);
+    }
+    fn iv(&self, v: f64) -> (f64, f64) {
+        let (mut i, mut d) = (self.g * v, self.g);
+        if self.vp.is_finite() {
+            let (a, da) = sp(v - self.vp, self.w);
+            i += a / self.r;
+            d += da / self.r;
+        }
+        if self.vn.is_finite() {
+            let (a, da) = sp(-v - self.vn, self.w);
+            i -= a / self.r;
+            d += da / self.r;
+        }
+        (i, d)
+    }
+    pub fn load(&self, cx: &mut LoadCtx) {
+        let v = self.g2.v(cx.x);
+        let (i, g) = self.iv(v);
+        self.g2.conductance(cx, g);
+        self.g2.current(cx, i - g * v);
+    }
+    pub fn current(&self, x: &[f64]) -> f64 {
+        self.iv(self.g2.v(x)).0
+    }
+}
+
+/// A set of junctions and clamps between pin pairs; pin currents summed.
+pub struct Network {
+    nets: Vec<usize>,
+    /// (diode, anode pin, cathode pin)
+    diodes: Vec<(Led, usize, usize)>,
+    clamps: Vec<(Clamp, usize, usize)>,
+    caps: Vec<(Cap2, f64, usize, usize)>,
+    links: Vec<(G2, usize, usize)>,
+    diags: Vec<Diag>,
+}
+
+impl Network {
+    fn new(p: &Part) -> Network {
+        Network { nets: p.nets.clone(), diodes: Vec::new(), clamps: Vec::new(), caps: Vec::new(), links: Vec::new(), diags: Vec::new() }
+    }
+    fn diode(&mut self, a: usize, k: usize, vf: f64, ifv: f64, n: f64) {
+        self.diodes.push((Led::new(self.nets[a], self.nets[k], vf, ifv, n), a, k));
+    }
+    fn clamp(&mut self, a: usize, b: usize, vp: f64, vn: f64, r: f64) {
+        self.clamps.push((Clamp::new(self.nets[a], self.nets[b], vp, vn, r), a, b));
+    }
+    fn cap(&mut self, a: usize, b: usize, c: f64) {
+        if c > 0.0 {
+            self.caps.push((Cap2::default(), c, a, b));
+        }
+    }
+
+    pub fn build(p: &Part) -> Result<Box<dyn Device>, Diag> {
+        let mut n = Network::new(p);
+        let var = p.variant.as_deref();
+        match p.kind.as_str() {
+            "diode" => {
+                // bidirectional TVS: breakdown at +-bv with rdyn, no forward region
+                let bv = p.num("bv", 6.8);
+                n.clamp(0, 1, bv, bv, p.num("rdyn", 0.5));
+                n.cap(0, 1, p.num("cj0", 100e-12));
+            }
+            "bridge" => {
+                // vf: forward voltage of each diode at if_test (datasheet VF @ IF)
+                let (vf1, ift) = (p.num("vf", 1.0), p.num("if_test", 1.0));
+                let bv = p.num("bv", 1000.0);
+                for (a, k) in [(0, 2), (1, 2), (3, 0), (3, 1)] {
+                    n.diode(a, k, vf1, ift, 1.8);
+                    n.clamp(a, k, f64::INFINITY, bv, 1.0);
+                    n.cap(a, k, p.num("cj0", 20e-12));
+                }
+            }
+            "diode2" => {
+                if var.is_some_and(|v| !D2_VARIANTS.contains(&v)) {
+                    return Err(variant_err(p, D2_VARIANTS));
+                }
+                let schottky = p.str("kind") == Some("schottky");
+                let (vf, ift, nn, bv) = if schottky { (0.4, 10e-3, 1.05, 30.0) } else { (0.75, 10e-3, 1.8, 75.0) };
+                let bv = p.num("bv", bv);
+                let pairs: &[(usize, usize)] = match var {
+                    Some("ca") => &[(2, 0), (2, 1)],
+                    Some("series") => &[(0, 1), (1, 2)],
+                    Some("dual") => &[(0, 1), (2, 3)],
+                    _ => &[(0, 2), (1, 2)],
+                };
+                for &(a, k) in pairs {
+                    if p.has("is") {
+                        let d = Led::with_is(p.nets[a], p.nets[k], p.num("is", 1e-14), p.num("n", 1.0));
+                        n.diodes.push((d, a, k));
+                    } else {
+                        n.diode(a, k, vf, ift, p.num("n", nn));
+                    }
+                    n.clamp(a, k, f64::INFINITY, bv, 1.0);
+                    n.cap(a, k, p.num("cj0", 2e-12));
+                }
+            }
+            "esd" => {
+                if var.is_some_and(|v| !ESD_VARIANTS.contains(&v)) {
+                    return Err(variant_err(p, ESD_VARIANTS));
+                }
+                let names = pin_names("esd", var).unwrap();
+                let idx = |s: &str| names.iter().position(|x| *x == s);
+                let gnd = idx("gnd").unwrap();
+                let vbus = idx("vbus");
+                let (vbr, vc, ipp) = (p.num("vbr", 6.5), p.num("vc", 12.0), p.num("ipp", 5.0));
+                let rdyn = ((vc - vbr) / ipp).max(1e-3);
+                let cj = p.num("cj", 1e-12);
+                let ios: Vec<usize> = names.iter().enumerate().filter(|(_, s)| s.starts_with("io") && !s.ends_with('b')).map(|(k, _)| k).collect();
+                for &io in &ios {
+                    match vbus {
+                        Some(vb) => {
+                            n.diode(io, vb, 0.7, 10e-3, 1.5);
+                            n.diode(gnd, io, 0.7, 10e-3, 1.5);
+                        }
+                        None => {
+                            // TVS io -> gnd: forward diode below gnd, breakdown above vbr
+                            n.diode(gnd, io, 0.7, 10e-3, 1.5);
+                            n.clamp(io, gnd, vbr, f64::INFINITY, rdyn);
+                        }
+                    }
+                    n.cap(io, gnd, cj);
+                }
+                if let Some(vb) = vbus {
+                    n.clamp(vb, gnd, vbr, f64::INFINITY, rdyn);
+                    n.diode(gnd, vb, 0.7, 10e-3, 1.5);
+                }
+                // usblc6: io1a == io1b, io2a == io2b inside
+                if var == Some("usblc6") {
+                    n.links.push((G2::default(), idx("io1a").unwrap(), idx("io1b").unwrap()));
+                    n.links.push((G2::default(), idx("io2a").unwrap(), idx("io2b").unwrap()));
+                }
+            }
+            _ => unreachable!(),
+        }
+        Ok(Box::new(n))
+    }
+}
+
+impl Device for Network {
+    fn setup(&mut self, s: &mut Setup) {
+        for (d, _, _) in self.diodes.iter_mut() {
+            d.setup(s);
+        }
+        for (c, _, _) in self.clamps.iter_mut() {
+            c.setup(s);
+        }
+        for (c, _, a, b) in self.caps.iter_mut() {
+            *c = Cap2::new(s, self.nets[*a], self.nets[*b]);
+        }
+        for (g, a, b) in self.links.iter_mut() {
+            *g = G2::new(s, self.nets[*a], self.nets[*b]);
+        }
+    }
+    fn load(&mut self, cx: &mut LoadCtx) {
+        for (d, _, _) in self.diodes.iter_mut() {
+            d.load(cx);
+        }
+        for (c, _, _) in &self.clamps {
+            c.load(cx);
+        }
+        for (c, v, _, _) in &self.caps {
+            c.load(cx, *v);
+        }
+        for (g, _, _) in &self.links {
+            g.conductance(cx, 1e6);
+        }
+    }
+    fn converged(&self, x: &[f64]) -> bool {
+        self.diodes.iter().all(|d| d.0.converged(x))
+    }
+    fn pin_currents(&self, x: &[f64], st: &States, out: &mut [f64]) {
+        for v in out.iter_mut() {
+            *v = 0.0;
+        }
+        for (d, a, k) in &self.diodes {
+            let i = d.current(x);
+            out[*a] += i;
+            out[*k] -= i;
+        }
+        for (c, a, b) in &self.clamps {
+            let i = c.current(x);
+            out[*a] += i;
+            out[*b] -= i;
+        }
+        for (c, _, a, b) in &self.caps {
+            let i = c.current(st);
+            out[*a] += i;
+            out[*b] -= i;
+        }
+        for (g, a, b) in &self.links {
+            let i = g.v(x) * 1e6;
+            out[*a] += i;
+            out[*b] -= i;
+        }
+    }
+    fn take_diags(&mut self) -> Vec<Diag> {
+        std::mem::take(&mut self.diags)
+    }
+}
+
+// --------------------------------------------------------------------- crd
+
+pub struct Crd {
+    a: usize,
+    k: usize,
+    g2: G2,
+    rev: Led,
+    ip: f64,
+    vk: f64,
+}
+
+impl Crd {
+    pub fn build(p: &Part) -> Result<Box<dyn Device>, Diag> {
+        Ok(Box::new(Crd { a: p.nets[0], k: p.nets[1], g2: G2::default(), rev: Led::new(p.nets[1], p.nets[0], 0.7, 10e-3, 1.5), ip: p.num("ip", 10e-3), vk: p.num("vk", 2.5) }))
+    }
+    fn iv(&self, v: f64) -> (f64, f64) {
+        if v <= 0.0 {
+            return (1e-9 * v, 1e-9);
+        }
+        let t = (1.3 * v / self.vk).tanh();
+        let dt = 1.3 / self.vk * (1.0 - t * t);
+        let f = 1.0 + v / 1000.0;
+        (self.ip * t * f, self.ip * (dt * f + t / 1000.0))
+    }
+}
+
+impl Device for Crd {
+    fn setup(&mut self, s: &mut Setup) {
+        self.g2 = G2::new(s, self.a, self.k);
+        self.rev.setup(s);
+    }
+    fn load(&mut self, cx: &mut LoadCtx) {
+        let v = self.g2.v(cx.x);
+        let (i, g) = self.iv(v);
+        self.g2.conductance(cx, g.max(1e-12));
+        self.g2.current(cx, i - g.max(1e-12) * v);
+        self.rev.load(cx);
+    }
+    fn converged(&self, x: &[f64]) -> bool {
+        self.rev.converged(x)
+    }
+    fn pin_currents(&self, x: &[f64], _st: &States, out: &mut [f64]) {
+        let i = self.iv(self.g2.v(x)).0 - self.rev.current(x);
+        out[0] = i;
+        out[1] = -i;
+    }
+}
+
+// --------------------------------------------------- thyristors (scr, triac)
+
+#[derive(Clone, Copy, PartialEq, Eq, Debug)]
+enum ThyKind {
+    Scr,
+    Triac,
+    Diac,
+    Gdt,
+}
+
+pub struct Thyristor {
+    id: String,
+    kind: ThyKind,
+    main: Triac,
+    /// Gate junctions (scr: g -> k; triac: g <-> mt1 both ways).
+    gates: Vec<(Led, f64)>,
+    a: usize,
+    b: usize,
+    gpin: Option<usize>,
+    igt: f64,
+    vdrm: f64,
+    dvdt: f64,
+    q4: bool,
+    v_prev: f64,
+    t_prev: f64,
+    v_spark: f64,
+    k_imp: f64,
+    cap: Option<(Cap2, f64)>,
+    third: Option<Box<Thyristor>>,
+    fired_n: u32,
+    diags: Vec<Diag>,
+}
+
+impl Thyristor {
+    pub fn build(p: &Part) -> Result<Box<dyn Device>, Diag> {
+        Ok(Box::new(Self::make(p, 0, 1)?))
+    }
+    fn make(p: &Part, ia: usize, ib: usize) -> Result<Thyristor, Diag> {
+        let n = &p.nets;
+        let (kind, main, gates, gpin, igt) = match p.kind.as_str() {
+            "scr" => {
+                let (vtm, itm) = (p.num("vtm", 1.4), p.num("itm", 5.0));
+                let mut t = Triac::new(n[0], n[1], 0.3 * vtm / itm, 1e9, 0.7 * vtm, p.num("ih", 5e-3), None);
+                t.unidirectional = true;
+                let g = Led::new(n[2], n[1], p.num("vgt", 0.8), p.num("igt", 200e-6), 1.5);
+                (ThyKind::Scr, t, vec![(g, 1.0)], Some(2), p.num("igt", 200e-6))
+            }
+            "triac" => {
+                let (vtm, itm) = (p.num("vtm", 1.5), p.num("itm", 10.0));
+                // main terminals: mt2 (pin 1) -> mt1 (pin 0)
+                let t = Triac::new(n[1], n[0], 0.3 * vtm / itm, 1e9, 0.7 * vtm, p.num("ih", 15e-3), None);
+                let (vgt, igt) = (p.num("vgt", 1.0), p.num("igt", 10e-3));
+                let g1 = Led::new(n[2], n[0], vgt, igt, 1.5);
+                let g2 = Led::new(n[0], n[2], vgt, igt, 1.5);
+                (ThyKind::Triac, t, vec![(g1, 1.0), (g2, -1.0)], Some(2), igt)
+            }
+            "diac" => {
+                let v = p.variant.as_deref().unwrap_or("diac");
+                if !DIAC_VARIANTS.contains(&v) {
+                    return Err(variant_err(p, DIAC_VARIANTS));
+                }
+                let vbo = p.num("vbo", match v {
+                    "sidac" => 120.0,
+                    "tss" => 58.0,
+                    _ => 32.0,
+                });
+                let von = if v == "diac" { vbo - p.num("dv", 6.0) } else { 2.0 };
+                let ron = p.num("ron", if v == "diac" { 5.0 } else { 0.5 });
+                let ih = p.num("ih", if v == "diac" { 1e-4 } else { 0.05 });
+                (ThyKind::Diac, Triac::new(n[0], n[1], ron, 1e9, von, ih, None), vec![], None, vbo)
+            }
+            _ => {
+                let v = p.variant.as_deref().unwrap_or("2pin");
+                if !GDT_VARIANTS.contains(&v) {
+                    return Err(variant_err(p, GDT_VARIANTS));
+                }
+                let t = Triac::new(n[ia], n[ib], 0.5, 1e10, p.num("v_arc", 15.0), p.num("i_hold", 0.1), None);
+                (ThyKind::Gdt, t, vec![], None, 0.0)
+            }
+        };
+        let mut th = Thyristor {
+            id: p.id.clone(),
+            kind,
+            main,
+            gates,
+            a: n[ia],
+            b: n[ib],
+            gpin,
+            igt,
+            vdrm: p.num("vdrm", 600.0),
+            dvdt: p.num("dvdt_crit", 50e6),
+            q4: p.str("quadrants").unwrap_or("123").contains('4'),
+            v_prev: 0.0,
+            t_prev: 0.0,
+            v_spark: p.num("v_spark", 90.0),
+            k_imp: p.num("k_imp", 0.1),
+            cap: (kind == ThyKind::Gdt).then(|| (Cap2::default(), 1e-12)),
+            third: None,
+            fired_n: 0,
+            diags: Vec::new(),
+        };
+        if kind == ThyKind::Gdt && p.nets.len() == 3 && ia == 0 && ib == 1 {
+            // 3pin: a - gnd and b - gnd gaps
+            th = Self::make(p, 0, 2)?;
+            th.third = Some(Box::new(Self::make(p, 1, 2)?));
+        }
+        Ok(th)
+    }
+    fn gate_i(&self, x: &[f64]) -> f64 {
+        self.gates.iter().map(|(g, s)| s * g.current(x)).sum()
+    }
+    /// Main-terminal voltage (a - b; triac: mt2 - mt1).
+    fn vmain(&self, x: &[f64]) -> f64 {
+        if self.kind == ThyKind::Triac {
+            x[self.b] - x[self.a]
+        } else {
+            x[self.a] - x[self.b]
+        }
+    }
+    fn trigger(&self, x: &[f64], t: f64) -> bool {
+        let v = self.vmain(x);
+        match self.kind {
+            ThyKind::Scr => {
+                let ig = self.gate_i(x);
+                let dvdt = if t > self.t_prev { (v - self.v_prev) / (t - self.t_prev) } else { 0.0 };
+                (ig >= self.igt && v > 0.0) || v > self.vdrm || dvdt > self.dvdt
+            }
+            ThyKind::Triac => {
+                let ig = self.gate_i(x);
+                let q4 = v < 0.0 && ig > 0.0;
+                (ig.abs() >= self.igt && (!q4 || self.q4)) || v.abs() > self.vdrm
+            }
+            ThyKind::Diac => v.abs() > self.igt,
+            ThyKind::Gdt => {
+                let dvdt = if t > self.t_prev { ((v - self.v_prev) / (t - self.t_prev)).abs() } else { 0.0 };
+                let vs = self.v_spark * (1.0 + self.k_imp * (dvdt / 100.0).max(1.0).log10());
+                v.abs() > vs
+            }
+        }
+    }
+}
+
+impl Device for Thyristor {
+    fn setup(&mut self, s: &mut Setup) {
+        self.main.setup(s);
+        for (g, _) in self.gates.iter_mut() {
+            g.setup(s);
+        }
+        if let Some((c, _)) = self.cap.as_mut() {
+            *c = Cap2::new(s, self.a, self.b);
+        }
+        if let Some(t) = self.third.as_mut() {
+            t.setup(s);
+        }
+    }
+    fn load(&mut self, cx: &mut LoadCtx) {
+        self.main.load(cx);
+        for (g, _) in self.gates.iter_mut() {
+            g.load(cx);
+        }
+        if let Some((c, v)) = &self.cap {
+            c.load(cx, *v);
+        }
+        if let Some(t) = self.third.as_mut() {
+            t.load(cx);
+        }
+    }
+    fn converged(&self, x: &[f64]) -> bool {
+        self.gates.iter().all(|g| g.0.converged(x))
+    }
+    fn event(&self, a: &AcceptCtx) -> bool {
+        if a.dc {
+            return false;
+        }
+        let cmd = self.trigger(a.x, a.t);
+        self.main.event(a.x, a.t, cmd) || self.third.as_ref().is_some_and(|t| t.event(a))
+    }
+    fn accept(&mut self, a: &AcceptCtx) -> bool {
+        let cmd = self.trigger(a.x, a.t);
+        let was = self.main.on();
+        let mut ch = self.main.accept(a.x, a.t, cmd, a.dc);
+        if !was && self.main.on() {
+            self.fired_n += 1;
+        }
+        self.v_prev = self.vmain(a.x);
+        self.t_prev = a.t;
+        if let Some(t) = self.third.as_mut() {
+            ch |= t.accept(a);
+        }
+        ch
+    }
+    fn has_breakpoints(&self) -> bool {
+        true
+    }
+    fn next_breakpoint(&self, t: f64) -> f64 {
+        let b = self.main.next_breakpoint(t);
+        self.third.as_ref().map_or(b, |x| b.min(x.next_breakpoint(t)))
+    }
+    fn pin_currents(&self, x: &[f64], st: &States, out: &mut [f64]) {
+        for v in out.iter_mut() {
+            *v = 0.0;
+        }
+        let i = self.main.current(x);
+        match self.kind {
+            ThyKind::Triac => {
+                // main: mt2 -> mt1
+                out[1] += i;
+                out[0] -= i;
+                let ig1 = self.gates[0].0.current(x);
+                let ig2 = self.gates[1].0.current(x);
+                out[2] += ig1 - ig2;
+                out[0] += ig2 - ig1;
+            }
+            ThyKind::Scr => {
+                out[0] += i;
+                out[1] -= i;
+                let ig = self.gates[0].0.current(x);
+                out[2] += ig;
+                out[1] -= ig;
+            }
+            ThyKind::Diac => {
+                out[0] += i;
+                out[1] -= i;
+            }
+            ThyKind::Gdt => {
+                let ic = self.cap.as_ref().map_or(0.0, |c| c.0.current(st));
+                if let Some(t) = &self.third {
+                    // gaps a - gnd (this) and b - gnd (third)
+                    let i2 = t.main.current(x) + t.cap.as_ref().map_or(0.0, |c| c.0.current(st));
+                    out[0] += i + ic;
+                    out[2] -= i + ic + i2;
+                    out[1] += i2;
+                } else {
+                    out[0] += i + ic;
+                    out[1] -= i + ic;
+                }
+            }
+        }
+        let _ = self.gpin;
+    }
+    fn readouts(&self, _x: &[f64], out: &mut Vec<(&'static str, f64)>) {
+        out.push(("state", self.main.on() as u8 as f64));
+    }
+    fn digital(&self, out: &mut Vec<DigitalValue>) {
+        out.push(DigitalValue::bit("on", self.main.on()));
+    }
+    fn take_diags(&mut self) -> Vec<Diag> {
+        let _ = &self.id;
+        std::mem::take(&mut self.diags)
+    }
+}
+
+// --------------------------------------------------------------------- mov
+
+pub struct Mov {
+    id: String,
+    a: usize,
+    b: usize,
+    m: usize,
+    g2: G2,
+    gb: G2,
+    c: Cap2,
+    cv: f64,
+    v1: f64,
+    alpha: f64,
+    rb: f64,
+    e_max: f64,
+    vlast: f64,
+    energy: f64,
+    t_acc: f64,
+    p_acc: f64,
+    warned: bool,
+    diags: Vec<Diag>,
+}
+
+impl Mov {
+    pub fn build(p: &Part) -> Result<Box<dyn Device>, Diag> {
+        Ok(Box::new(Mov {
+            id: p.id.clone(),
+            a: p.nets[0],
+            b: p.nets[1],
+            m: 0,
+            g2: G2::default(),
+            gb: G2::default(),
+            c: Cap2::default(),
+            cv: p.num("c", 100e-12),
+            v1: p.num("v1ma", 470.0),
+            alpha: p.num("alpha", 30.0),
+            rb: p.num("r_bulk", 1.0),
+            e_max: p.num("e_max", 10.0),
+            vlast: 0.0,
+            energy: 0.0,
+            t_acc: 0.0,
+            p_acc: 0.0,
+            warned: false,
+            diags: Vec::new(),
+        }))
+    }
+    /// i = 1 mA sign(v) (|v|/v1)^alpha and its derivative.
+    fn iv(&self, v: f64) -> (f64, f64) {
+        let a = v.abs().max(1e-30);
+        let x = (self.alpha * (a / self.v1).ln()).min(80.0);
+        let i = 1e-3 * x.exp();
+        (i * v.signum() + 1e-12 * v, self.alpha * i / a + 1e-12)
+    }
+}
+
+impl Device for Mov {
+    fn setup(&mut self, s: &mut Setup) {
+        self.m = s.internal("core");
+        self.g2 = G2::new(s, self.m, self.b);
+        self.gb = G2::new(s, self.a, self.m);
+        self.c = Cap2::new(s, self.a, self.b);
+    }
+    fn load(&mut self, cx: &mut LoadCtx) {
+        let mut v = self.g2.v(cx.x);
+        // limit the step in the conducting region to two exponential scales (v1 / alpha)
+        let vt = self.v1 / self.alpha;
+        if v.abs() > 0.9 * self.v1 && (v - self.vlast).abs() > 2.0 * vt {
+            v = self.vlast + 2.0 * vt * (v - self.vlast).signum();
+            cx.noncon = true;
+        }
+        self.vlast = v;
+        let (i, g) = self.iv(v);
+        self.g2.conductance(cx, g);
+        self.g2.current(cx, i - g * v);
+        self.gb.conductance(cx, 1.0 / self.rb);
+        self.c.load(cx, self.cv);
+    }
+    fn converged(&self, x: &[f64]) -> bool {
+        (self.g2.v(x) - self.vlast).abs() < 1e-3 * self.v1 / self.alpha
+    }
+    fn accept(&mut self, a: &AcceptCtx) -> bool {
+        let v = self.g2.v(a.x);
+        let p = v * self.iv(v).0;
+        let h = a.t - self.t_acc;
+        if !a.dc && h > 0.0 {
+            self.energy += 0.5 * (p + self.p_acc) * h;
+        }
+        self.p_acc = p;
+        self.t_acc = a.t;
+        if !self.warned && self.energy > self.e_max {
+            self.warned = true;
+            self.diags.push(rating(&self.id, "absorbed energy", self.energy, "J", "e_max", self.e_max, a.t));
+        }
+        false
+    }
+    fn pin_currents(&self, x: &[f64], st: &States, out: &mut [f64]) {
+        let i = self.gb.v(x) / self.rb + self.c.current(st);
+        out[0] = i;
+        out[1] = -i;
+    }
+    fn readouts(&self, _x: &[f64], out: &mut Vec<(&'static str, f64)>) {
+        out.push(("energy", self.energy));
+    }
+    fn take_diags(&mut self) -> Vec<Diag> {
+        std::mem::take(&mut self.diags)
+    }
+}
+
+/// Builds every part this module owns.
+pub fn build(p: &Part) -> Result<Box<dyn Device>, Diag> {
+    match p.kind.as_str() {
+        "diode" | "bridge" | "diode2" | "esd" => Network::build(p),
+        "crd" => Crd::build(p),
+        "mov" => Mov::build(p),
+        _ => Thyristor::build(p),
+    }
+}

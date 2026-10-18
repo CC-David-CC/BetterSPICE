@@ -735,7 +735,9 @@ pub fn build(p: &Part) -> Result<Box<dyn Device>, Diag> {
             }
             Ok(Box::new(PassThrough))
         }
-        "rnet" | "strain" | "net_tie" => Resistors::build(p),
+        // net_tie: the netlister merges its pins into one net
+        "net_tie" => Ok(Box::new(PassThrough)),
+        "rnet" | "strain" => Resistors::build(p),
         "jumper" => Jumper::build(p),
         "ferrite" => Ferrite::build(p),
         "cap3" => Cap3::build(p),
