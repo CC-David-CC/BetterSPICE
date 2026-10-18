@@ -132,6 +132,9 @@ pub fn needs_uic(c: &Circuit) -> bool {
     c.parts.iter().any(|p| matches!(p.kind.as_str(), "cap" | "ind") && p.has("ic"))
 }
 
+/// Most time steps one transient may need (stop time / smallest step limit); beyond it the run is refused.
+pub const MAX_TRAN_STEPS: f64 = 5e8;
+
 /// Transient from 0 to `stop` with steps no larger than `max_step`.
 pub fn tran(c: &Circuit, stop: f64, max_step: f64) -> Result<Waves, Vec<Diag>> {
     tran_with(c, stop, max_step, &SimOptions::default())
@@ -142,12 +145,31 @@ pub fn tran_with(c: &Circuit, stop: f64, max_step: f64, o: &SimOptions) -> Resul
         return Err(vec![Diag::error(codes::E_PARAM, format!("Transient stop time {stop} must be a finite number > 0."), "Set a positive, finite stop time.")]);
     }
     let mut e = engine(c, o)?;
+    let ms = if max_step > 0.0 { max_step } else { stop / 50.0 };
+    // a step floor (user max step, or a source / block asking for a tiny one) that cannot be
+    // reached in any practical time: say so instead of stepping for hours
+    let (dev_ms, who) = e.device_max_step();
+    let floor = ms.min(dev_ms);
+    let need = stop / floor;
+    if !(need <= MAX_TRAN_STEPS) {
+        let (what, fix) = match who {
+            Some(id) if dev_ms < ms => (
+                format!("{id} limits the time step to {}", crate::diag::eng(dev_ms, "s")),
+                format!("Lower the frequency or the speed of {id}, or shorten the stop time."),
+            ),
+            _ => (format!("the maximum step is {}", crate::diag::eng(ms, "s")), "Raise the maximum step or shorten the stop time.".to_string()),
+        };
+        return Err(vec![Diag::error(
+            codes::E_PARAM,
+            format!("A transient to {} needs at least {need:.3e} time steps ({what}); the limit is {MAX_TRAN_STEPS:.0e}.", crate::diag::eng(stop, "s")),
+            fix,
+        )]);
+    }
     if needs_uic(c) {
         e.uic_start();
     } else {
         e.op().map_err(|d| vec![d])?;
     }
-    let ms = if max_step > 0.0 { max_step } else { stop / 50.0 };
     e.stop_bp = stop;
     e.start_tran_until(ms, stop);
     let cur = current_names(c);
@@ -178,11 +200,39 @@ pub fn tran_with(c: &Circuit, stop: f64, max_step: f64, o: &SimOptions) -> Resul
     let tol = stop * 1e-12;
     let spacing = if o.max_points > 1 { stop / o.max_points as f64 } else { 0.0 };
     let mut next_rec = spacing;
+    // progress watch: every million steps, how far did time move? A part that asks for a breakpoint
+    // every few femtoseconds (or a step that small) would otherwise run for hours without an error
+    let (mut n_steps, mut t_mark) = (0u64, e.t);
     while e.t < stop - tol {
         if let Err(d) = e.step() {
             let mut ds = vec![d];
             ds.extend(std::mem::take(&mut e.diags));
             return Err(ds);
+        }
+        n_steps += 1;
+        if n_steps % 1_000_000 == 0 {
+            let per_step = (e.t - t_mark) / 1e6;
+            let left = (stop - e.t) / per_step.max(f64::MIN_POSITIVE);
+            if left > MAX_TRAN_STEPS {
+                let who = e.stepping_limiter().map(str::to_string);
+                return Err(vec![Diag::error(
+                    codes::E_TIMESTEP,
+                    format!(
+                        "Time advances only {} per step at t = {} (about {left:.1e} more steps to reach {}){}.",
+                        crate::diag::eng(per_step, "s"),
+                        crate::diag::eng(e.t, "s"),
+                        crate::diag::eng(stop, "s"),
+                        who.as_ref().map(|w| format!("; {w} keeps the steps this short")).unwrap_or_default()
+                    ),
+                    match &who {
+                        Some(w) => format!("Lower the frequency or the edge rate of {w}, or shorten the stop time."),
+                        None => "Raise the maximum step or shorten the stop time.".to_string(),
+                    },
+                )
+                .with_parts(who.into_iter())
+                .at_time(e.t)]);
+            }
+            t_mark = e.t;
         }
         if e.t >= next_rec || e.t >= stop - tol {
             record(&e, &mut w, &mut pin_i);

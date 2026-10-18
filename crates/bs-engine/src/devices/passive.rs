@@ -168,7 +168,9 @@ impl Device for Cap {
                 if cx.dc() {
                     // ngspice: IC= only matters with uic (Engine::uic_start records q = C ic here);
                     // the DC operating point sees an open capacitor: i = 0
-                    cx.integrate(self.st, self.c * ic);
+                    // (a rebuilt part of a live edit records the charge it really holds)
+                    let q = if cx.uic { self.c * ic } else { self.c * v };
+                    cx.integrate(self.st, q);
                     cx.m[self.h_brbr] += 1.0;
                 } else {
                     // i - (geq v + ieq) = 0
@@ -247,7 +249,7 @@ impl Device for Ind {
         m[self.h[0]] += 1.0;
         m[self.h[1]] -= 1.0;
         let i = cx.x[self.br];
-        if cx.dc() {
+        if cx.dc() && cx.uic {
             if let Some(ic) = self.ic {
                 // ngspice: IC= only matters with uic (flux L ic recorded for Engine::uic_start);
                 // the DC operating point sees a short (plus dcr)

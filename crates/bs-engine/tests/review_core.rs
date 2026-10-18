@@ -41,6 +41,31 @@ fn tran_rejects_infinite_stop() {
 }
 
 #[test]
+fn tran_refuses_runs_that_cannot_finish() {
+    // a 1e300 Hz source asks for a step of ~1e-302 s: this used to step (and allocate) for hours
+    let c = net(&[("V1", "vsin", &["a", "0"], r#"{"amp":1,"freq":1e300}"#), ("R1", "res", &["a", "0"], "{}")]);
+    let e = analysis::tran(&c, 1e-3, 1e-6).unwrap_err();
+    assert_eq!(e[0].code, codes::E_PARAM);
+    assert!(e[0].message.contains("V1") && e[0].fix.contains("V1"), "{}", e[0]);
+    // the same for a user max step
+    let c = net(&[("V1", "vdc", &["a", "0"], r#"{"v":1}"#), ("R1", "res", &["a", "0"], "{}")]);
+    let e = analysis::tran(&c, 1.0, 1e-12).unwrap_err();
+    assert!(e[0].message.contains("maximum step"), "{}", e[0]);
+    assert!(analysis::tran(&c, 1e-3, 1e-6).is_ok());
+}
+
+#[test]
+fn tran_stops_when_a_part_keeps_the_steps_femtoseconds_long() {
+    // a pwm generator at 1e16 Hz puts a breakpoint every 100 as; no max_step announces it
+    let c = net(&[("VC", "vdc", &["c", "0"], r#"{"v":0.5}"#), ("P1", "pwmgen", &["c", "o", "0"], r#"{"freq":1e16}"#), ("RL", "res", &["o", "0"], r#"{"r":1e4}"#)]);
+    let t0 = std::time::Instant::now();
+    let e = analysis::tran(&c, 1e-3, 1e-4).unwrap_err();
+    assert_eq!(e[0].code, codes::E_TIMESTEP, "{}", e[0]);
+    assert!(e[0].message.contains("P1") && e[0].fix.contains("P1"), "{}", e[0]);
+    assert!(t0.elapsed().as_secs_f64() < 120.0);
+}
+
+#[test]
 fn set_param_rejects_non_finite() {
     let c = net(&[("V1", "vdc", &["a", "0"], r#"{"v":5}"#), ("R1", "res", &["a", "0"], "{}")]);
     let mut l = Live::new(&c).unwrap();
@@ -112,6 +137,37 @@ fn live_edit_keeps_vco_phase_consistent() {
     let edges = l.take_digital().len();
     // 1 kHz: two output edges per millisecond; a phase jump by f0 * t makes it burst
     assert!(edges <= 3, "{edges} edges in 1 ms after a topology edit");
+}
+
+#[test]
+fn live_edit_keeps_state_of_capacitor_and_inductor_with_ic() {
+    // C with ic = 0 charges to 5 V; L with ic = 0 carries a current: an edit must not reset either to its ic
+    let c = net(&[
+        ("V1", "vdc", &["in", "0"], r#"{"v":5}"#),
+        ("R1", "res", &["in", "c"], r#"{"r":100}"#),
+        ("C1", "cap", &["c", "0"], r#"{"c":1e-6,"ic":0}"#),
+        ("R2", "res", &["in", "l"], r#"{"r":100}"#),
+        ("L1", "ind", &["l", "0"], r#"{"l":1e-3,"ic":0}"#),
+    ]);
+    let mut l = Live::new(&c).unwrap();
+    l.advance(2e-3, 1e5);
+    let (vc, il) = (nv(&l, "c"), l.frame().pin_i[l.circuit().part_index("L1").unwrap()][0]);
+    assert!(vc > 4.99, "{vc}");
+    assert!(il > 0.049, "{il}");
+    add_bleeder(&mut l, "in");
+    l.advance(2e-5, 1e5);
+    assert!((nv(&l, "c") - vc).abs() < 0.05, "capacitor with ic jumped on a topology edit: {vc} -> {}", nv(&l, "c"));
+    let il2 = l.frame().pin_i[l.circuit().part_index("L1").unwrap()][0];
+    assert!((il2 - il).abs() < 0.002, "inductor with ic jumped on a topology edit: {il} -> {il2}");
+}
+
+#[test]
+fn live_new_on_an_unchecked_circuit_reports_instead_of_panicking() {
+    // `parse` netlists without validating; a resistor with one pin used to index out of bounds
+    let c = parse(r#"{"bsc":1,"parts":[{"id":"V1","type":"vdc","pins":[[0,0],[0,4]]},{"id":"R1","type":"res","pins":[[0,0]]},{"id":"G","type":"gnd","pins":[[0,4]]}]}"#).unwrap();
+    let e = Live::new(&c).err().expect("must be an error");
+    assert!(e.iter().any(|d| d.code == codes::E_MODEL && d.message.contains("R1")), "{e:?}");
+    assert!(analysis::op(&c).is_err());
 }
 
 #[test]

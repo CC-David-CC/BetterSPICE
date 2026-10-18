@@ -1,0 +1,170 @@
+//! Mutation fuzz over the shipped examples: odd input must give Diags, never a panic.
+use bs_engine::analysis;
+use bs_engine::*;
+use serde_json::{json, Value};
+
+struct Rng(u64);
+impl Rng {
+    fn next(&mut self) -> u64 {
+        self.0 = self.0.wrapping_mul(6364136223846793005).wrapping_add(1442695040888963407);
+        self.0 >> 33
+    }
+    fn below(&mut self, n: usize) -> usize {
+        if n == 0 {
+            0
+        } else {
+            (self.next() as usize) % n
+        }
+    }
+}
+
+fn collect(dir: &std::path::Path, out: &mut Vec<std::path::PathBuf>) {
+    if let Ok(rd) = std::fs::read_dir(dir) {
+        for e in rd.flatten() {
+            let p = e.path();
+            if p.is_dir() {
+                if !p.ends_with("_src") {
+                    collect(&p, out);
+                }
+            } else if p.extension().is_some_and(|x| x == "bsc") {
+                out.push(p);
+            }
+        }
+    }
+}
+
+fn mutate(v: &mut Value, r: &mut Rng) -> String {
+    let weird = [json!(null), json!("abc"), json!(-1), json!(0), json!(1e308), json!([]), json!({}), json!(1e-300), json!(true), json!("1k")];
+    let parts_len = v["parts"].as_array().map(|a| a.len()).unwrap_or(0);
+    match r.below(8) {
+        0 if parts_len > 0 => {
+            let k = r.below(parts_len);
+            v["parts"].as_array_mut().unwrap().remove(k);
+            format!("remove part {k}")
+        }
+        1 | 2 | 3 if parts_len > 0 => {
+            let k = r.below(parts_len);
+            let keys: Vec<String> = v["parts"][k]["p"].as_object().map(|o| o.keys().cloned().collect()).unwrap_or_default();
+            if keys.is_empty() {
+                return "noop".into();
+            }
+            let key = keys[r.below(keys.len())].clone();
+            let w = weird[r.below(weird.len())].clone();
+            let id = v["parts"][k]["id"].clone();
+            v["parts"][k]["p"][&key] = w.clone();
+            format!("part {id} p.{key} = {w}")
+        }
+        4 if parts_len > 0 => {
+            let k = r.below(parts_len);
+            let pins = v["parts"][k]["pins"].as_array_mut().unwrap();
+            if !pins.is_empty() {
+                match r.below(3) {
+                    0 => {
+                        pins.pop();
+                    }
+                    1 => {
+                        let first = pins[0].clone();
+                        pins.push(first);
+                    }
+                    _ => pins.clear(),
+                }
+            }
+            format!("mangle pins of part {k}")
+        }
+        5 if parts_len > 1 => {
+            let k = r.below(parts_len);
+            let j = r.below(parts_len);
+            let ty = v["parts"][j]["type"].clone();
+            v["parts"][k]["type"] = ty.clone();
+            format!("part {k} type -> {ty}")
+        }
+        6 => {
+            if let Some(w) = v["wires"].as_array_mut() {
+                if !w.is_empty() {
+                    let k = r.below(w.len());
+                    w.remove(k);
+                }
+            }
+            "remove wire".into()
+        }
+        _ if parts_len > 0 => {
+            let k = r.below(parts_len);
+            let id = v["parts"][k]["id"].clone();
+            if let Some(o) = v["parts"][k].as_object_mut() {
+                o.remove("variant");
+                o.insert("variant".into(), json!(["", "zzz", "power", "4pin", "shunt"][r.below(5)]));
+            }
+            format!("variant of {id}")
+        }
+        _ => "noop".into(),
+    }
+}
+
+#[test]
+fn mutated_examples_never_panic() {
+    let mut files = Vec::new();
+    collect(&std::path::Path::new(env!("CARGO_MANIFEST_DIR")).join("../../examples"), &mut files);
+    files.sort();
+    let per_file: usize = std::env::var("FUZZ_N").ok().and_then(|s| s.parse().ok()).unwrap_or(6);
+    let mut bad = Vec::new();
+    let mut runs = 0;
+    // watchdog: a case that does not finish in 30 s is a hang
+    let progress = std::sync::Arc::new(std::sync::atomic::AtomicUsize::new(0));
+    let last = std::sync::Arc::new(std::sync::Mutex::new(String::new()));
+    {
+        let (p, l) = (progress.clone(), last.clone());
+        std::thread::spawn(move || {
+            let mut seen = usize::MAX;
+            loop {
+                std::thread::sleep(std::time::Duration::from_secs(30));
+                let now = p.load(std::sync::atomic::Ordering::SeqCst);
+                if now == seen {
+                    eprintln!("HANG in {}", l.lock().unwrap());
+                    std::process::exit(3);
+                }
+                seen = now;
+            }
+        });
+    }
+    for (fi, f) in files.iter().enumerate() {
+        if let Ok(only) = std::env::var("FUZZ_ONLY") {
+            if !f.to_string_lossy().contains(&only) {
+                continue;
+            }
+        }
+        let txt = std::fs::read_to_string(f).unwrap();
+        let Ok(base) = serde_json::from_str::<Value>(&txt) else { continue };
+        for m in 0..per_file {
+            let mut r = Rng(0x9E3779B97F4A7C15 ^ ((fi as u64) << 20) ^ m as u64);
+            let mut v = base.clone();
+            let mut what = Vec::new();
+            for _ in 0..1 + r.below(2) {
+                what.push(mutate(&mut v, &mut r));
+            }
+            let json = v.to_string();
+            progress.fetch_add(1, std::sync::atomic::Ordering::SeqCst);
+            *last.lock().unwrap() = format!("{} :: {} ::: {}", f.file_name().unwrap().to_string_lossy(), what.join("; "), &json[..json.len().min(0)]);
+            if std::env::var("FUZZ_DUMP").is_ok() {
+                std::fs::write(std::env::temp_dir().join("fuzz_last.json"), &json).unwrap();
+            }
+            if std::env::var("FUZZ_TRACE").is_ok() {
+                eprintln!("RUN {} :: {}", f.file_name().unwrap().to_string_lossy(), what.join("; "));
+            }
+            let res = std::panic::catch_unwind(|| {
+                let Ok(c) = load(&json) else { return };
+                let _ = analysis::op(&c);
+                let _ = analysis::tran(&c, 2e-5, 1e-6);
+                if let Ok(mut l) = Live::new(&c) {
+                    let _ = l.advance(2e-5, 1e3);
+                    let _ = l.edit(&c);
+                }
+            });
+            runs += 1;
+            if res.is_err() {
+                bad.push(format!("{} :: {}", f.file_name().unwrap().to_string_lossy(), what.join("; ")));
+            }
+        }
+    }
+    println!("fuzz runs {runs}");
+    assert!(bad.is_empty(), "panics:\n{}", bad.join("\n"));
+}

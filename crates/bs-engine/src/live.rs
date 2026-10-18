@@ -33,6 +33,12 @@ fn live_dt(c: &Circuit) -> f64 {
 impl Live {
     /// Build the simulator and solve the DC operating point.
     pub fn new(c: &Circuit) -> Result<Live, Vec<Diag>> {
+        // like every analysis and `edit`: a circuit that was only parsed (not `load`ed) must give
+        // diagnostics, not an out-of-range pin index in a device constructor
+        let d = crate::checks::check(c);
+        if crate::diag::has_errors(&d) {
+            return Err(d);
+        }
         let mut eng = Engine::new(c)?;
         if crate::analysis::needs_uic(c) {
             eng.uic_start();
