@@ -17,7 +17,8 @@
   ],
   "labels": [
     {"name":"DIV2","at":[15,7]},
-    {"name":"DIV4","at":[31,7]}
+    {"name":"DIV4","at":[31,7]},
+    {"name":"CLK","at":[4,9]}
   ],
   "probes": [
     {"label":"CLK","kind":"v","at":[4,9]},

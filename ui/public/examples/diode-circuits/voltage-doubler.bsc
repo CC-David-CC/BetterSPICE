@@ -20,7 +20,9 @@
     [26,8,26,10]
   ],
   "labels": [
-    {"name":"VOUT","at":[26,2]}
+    {"name":"VOUT","at":[26,2]},
+    {"name":"IN","at":[4,2]},
+    {"name":"CLAMP","at":[12,2]}
   ],
   "probes": [
     {"label":"V in","kind":"v","at":[4,2]},

@@ -2,7 +2,7 @@
 import { signal, effect } from '@preact/signals';
 import { runAnalysis, analysisDoc } from '@/shell/adapters';
 import { showToast, logActivity, viewMode } from '@/state/ui';
-import { crossProbe, probeRequest, netHighlight } from '@/state/circuit';
+import { crossProbe, probeRequest, netHighlight, onChange, root } from '@/state/circuit';
 import type { BscProbe, Pt } from '@/engine/types';
 import { defaults, KIND_LABEL } from './fields';
 import type { AnalysisKind, AnalysisResult, Params } from './types';
@@ -77,3 +77,16 @@ export function hoverTrace(name: string | null) {
 }
 
 export function clearExtraTraces() { extraProbes.value = []; traceTargets.clear(); }
+
+/** Per-circuit defaults: doc.sim.simulate (transient) and doc.sim.ac (AC sweep) fill the setup when a circuit opens. */
+function applyDocDefaults(d: { sim?: { simulate?: { stop?: number; maxStep?: number }; ac?: { source?: string; fStart?: number; fStop?: number; ppd?: number; out?: string } } }) {
+  const p = { ...analysisParams.peek() };
+  const s = d.sim?.simulate, a = d.sim?.ac;
+  const num = (v: unknown) => (typeof v === 'number' && isFinite(v) ? String(v) : typeof v === 'string' && v ? v : undefined);
+  p.tran = { ...defaults('tran'), ...(num(s?.stop) ? { stop: num(s?.stop)! } : {}), ...(num(s?.maxStep) ? { maxStep: num(s?.maxStep)! } : {}) };
+  p.ac = { ...defaults('ac'), ...(a?.source ? { source: a.source } : {}), ...(num(a?.fStart) ? { fStart: num(a?.fStart)! } : {}), ...(num(a?.fStop) ? { fStop: num(a?.fStop)! } : {}),
+    ...(num(a?.ppd) ? { ppd: num(a?.ppd)! } : {}), ...(a?.out ? { out: a.out } : {}) };
+  analysisParams.value = p;
+}
+onChange(e => { if (e.kind === 'load') { applyDocDefaults(e.root ?? e.doc); analysisResult.value = null; clearExtraTraces(); } });
+applyDocDefaults(root.peek());

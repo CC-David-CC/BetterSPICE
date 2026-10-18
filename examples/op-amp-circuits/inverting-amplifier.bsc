@@ -3,7 +3,7 @@
   "name": "Inverting amplifier, gain −10",
   "category": "Op-amp circuits",
   "description": "Gain = −RF/RIN = −10: a 0.5 V sine comes out as a 5 V sine, upside down. The inverting input sits at 0 V (virtual ground); probe it to see.",
-  "sim": {"dt":0.000001,"speed":0.002,"vRange":6,"simulate":{"stop":0.005,"maxStep":0.000001}},
+  "sim": {"dt":0.000001,"speed":0.002,"vRange":6,"simulate":{"stop":0.005,"maxStep":0.000001},"ac":{"source":"V1","fStart":10,"fStop":10000000,"ppd":20}},
   "parts": [
     {"id":"V1","type":"vsin","pins":[[2,7],[2,11]],"p":{"amp":0.5,"freq":1000}},
     {"id":"RIN","type":"res","pins":[[5,6],[9,6]],"p":{"r":1000}},
@@ -18,7 +18,9 @@
     [2,12,8,12], [8,12,14,12], [14,12,24,12]
   ],
   "labels": [
-    {"name":"VOUT","at":[24,7]}
+    {"name":"VOUT","at":[24,7]},
+    {"name":"IN","at":[2,6]},
+    {"name":"IN_2","at":[14,6]}
   ],
   "probes": [
     {"label":"V in","kind":"v","at":[2,6]},

@@ -992,3 +992,34 @@ pub fn fit_discrete(class: Class, kind: &str, m: &BTreeMap<String, f64>, _benche
     let pinmap: Vec<usize> = (0..ncls).map(|k| perm.iter().position(|p| *p == Some(k))).collect::<Option<Vec<usize>>>()?;
     Some(finish_fit(&ty, variant, params, pinmap, BTreeMap::new(), m, &ours, &keys))
 }
+
+/// Largest relative measurement error of an engine part (type / params) on the discrete benches,
+/// over the same keys `fit_discrete` uses. None when the engine cannot run the bench.
+pub fn discrete_error(class: Class, m: &BTreeMap<String, f64>, ty: &str, variant: Option<&str>, params: &BTreeMap<String, f64>) -> Option<f64> {
+    let keys: &[(&str, f64)] = match class {
+        Class::Diode => &[("vf_10m", 0.05), ("vf_100m", 0.05), ("vbr_1m", 0.5)],
+        Class::Mos { .. } => &[("vth_250u", 0.1), ("vth_10u", 0.1), ("rds_on", 1e-3)],
+        Class::Bjt { .. } => &[("hfe_1m", 1.0), ("vbe_1m", 0.05), ("ic_ib100u_5v", 1e-4)],
+        Class::Jfet { .. } => &[("idss", 1e-6), ("vgs_off", 0.1)],
+        _ => return None,
+    };
+    let benches: Vec<Bench> = crate::bench::discrete(class, params.get("bv").copied().or(m.get("vbr_1m").copied())).into_iter().map(|mut b| {
+        b.reltol = 1e-4;
+        b
+    }).collect();
+    let pins = crate::bench::engine_pins(class);
+    let ours = engine_measures(&benches, ty, variant, params, &pins, &|p| crate::validate::discrete_measures(class, p)).ok()?;
+    let mut worst: f64 = 0.0;
+    let mut any = false;
+    for (k, fl) in keys {
+        if let (Some(a), Some(b)) = (ours.get(*k), m.get(*k)) {
+            worst = worst.max(rel_err(*a, *b, *fl));
+            any = true;
+        }
+    }
+    if any {
+        Some(worst)
+    } else {
+        None
+    }
+}

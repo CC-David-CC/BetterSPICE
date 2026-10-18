@@ -19,7 +19,8 @@
     [10,11,12,11], [10,11,10,13], [10,17,10,18], [4,18,7,18], [7,18,10,18]
   ],
   "labels": [
-    {"name":"VOUT","at":[24,7]}
+    {"name":"VOUT","at":[24,7]},
+    {"name":"THERMOCOUPLE","at":[4,6]}
   ],
   "probes": [
     {"label":"Thermocouple","kind":"v","at":[4,6]},

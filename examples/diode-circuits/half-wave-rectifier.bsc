@@ -17,7 +17,8 @@
     [20,2,20,4], [20,8,20,10]
   ],
   "labels": [
-    {"name":"VOUT","at":[20,2]}
+    {"name":"VOUT","at":[20,2]},
+    {"name":"IN","at":[4,2]}
   ],
   "probes": [
     {"label":"V in","kind":"v","at":[4,2]},

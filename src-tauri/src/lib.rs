@@ -20,6 +20,7 @@ mod agent_api;
 mod commands;
 mod desktop;
 mod import; // AG8: import_file
+mod models;
 mod report;
 mod watcher;
 
@@ -43,6 +44,7 @@ pub fn run() {
             commands::read_text,
             commands::write_text,
             commands::simulate,
+            models::simulate_accurate, models::needs_accurate,
             commands::validate,
             import::import_file,
             report::report,

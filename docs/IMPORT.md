@@ -1,0 +1,245 @@
+# Importing KiCad and EasyEDA Pro schematics
+
+`crates/bs-import` turns a KiCad or EasyEDA Pro schematic into a BetterSPICE `.bsc` circuit plus an import
+report. The drawing is kept, so the circuit renders on our canvas with live voltage and current overlays.
+Every symbol is matched to a BetterSPICE device type with an explicit pin map, and the SPICE models the
+project references are carried over.
+
+| Source | File | Reader |
+|---|---|---|
+| KiCad 6, 7, 8, 9, 10 | `.kicad_sch` (root; sub-sheets are read from the same folder), `.kicad_pro`, or a `.zip` of the project folder | `kicad.rs` |
+| EasyEDA Pro V2 | `.epro` (zip: `project.json`, `SHEET/*/*.esch`, `SYMBOL/*.esym`) | `easyeda.rs` |
+| EasyEDA Pro local project | `.eprj` (SQLite; pages and symbols are base64+gzip JSON lines) | `easyeda.rs` + `sqlite.rs` (pure Rust, read-only) |
+| EasyEDA / JLCEDA Pro V3 | `.epro2` (zip: `project2.json`, `.epru` append-only logs) | `easyeda_v3.rs` (replays the log, then shares the V2 reader) |
+
+KiCad 5 `.sch` files are not read. Open them in KiCad 6 or newer and save once.
+
+## How to run it
+
+| Where | Call |
+|---|---|
+| CLI | `bspice import <file> [--out x.bsc] [--report r.json] [--no-supplies] [--flat]` prints the summary, unmatched parts and errors, then writes the `.bsc`. Exit code is 1 when the import check found an error. |
+| Desktop app | Tauri command `import_file({ path })` or `import_file({ name, bytes })`, with optional `options: { flat, addSupplies }`. It resolves to `{ doc, report, diags }` (`src-tauri/src/import.rs`). |
+| Browser / WASM | `importFile(bytes, name, optionsJson?)` from `crates/bs-wasm`. It returns `{ doc, report, diags }` and throws `ImportError` with `.diags`. For multi-sheet KiCad projects, pass a `.zip` of the folder. |
+| UI | `ui/src/import/index.ts`: `importFile(file \| {name, bytes, path?}, options?)` returns `{ doc, name, report, diags }`. It calls the Tauri command in the desktop app and WASM in a plain browser. File → Import (AG3) calls it. |
+| Rust | `bs_import::import(name, bytes, &files, &Options)`. `files` is a `DirFiles { root }` or a `MemFiles` and is used to find sub-sheets. |
+
+## Pipeline
+
+```
+reader (KiCad S-expressions | EasyEDA JSON lines | V3 log replay)
+  -> neutral schematic (ir.rs: sheets, placed symbol units with transformed pins, wires, labels, buses, graphics)
+  -> geometric netlist (netlist.rs, union-find)
+  -> matching (matcher.rs + pinouts.rs: device type, variant, parameters, pin map, confidence, rule)
+  -> emission (emit.rs: .bsc with the source geometry, our symbols placed on the source pins, stubs)
+  -> check (check.rs: flatten like the editor and compare every device pin's net with the source netlist)
+  -> report (report.rs: JSON + text summary)
+```
+
+### Geometry and the grid
+
+- KiCad units are mm. One BetterSPICE grid unit is 1.27 mm (50 mil), so KiCad's default grid lands on ours 1:1.
+  If any connection point is off that grid, the importer picks the coarsest exact grid from 1.27 / 0.635 /
+  0.254 / 0.127 mm, so no two points ever merge by rounding. The choice is recorded in `import.gridMm`.
+- EasyEDA units are 10 mil, so 5 EasyEDA units make one grid unit. V2 coordinates are y-up and are flipped.
+  V3 coordinates are y-down.
+- KiCad pin transform: library coordinates are y-up. A pin at library (x, y) on a symbol at (X, Y), rotated
+  r degrees counter-clockwise and mirrored, lands at `(X, Y) + flipY(mirror(rotate_r(x, y)))`. Rotation comes
+  first, then the mirror (`x` flips vertically, `y` horizontally). This was verified against `kicad-cli`.
+- EasyEDA pin transform: rotate counter-clockwise by the component rotation, then mirror horizontally.
+  This was verified against the PCB pad nets.
+- Each sheet instance becomes its own document, in its own coordinates.
+  - KiCad hierarchy becomes `sheets` with the child embedded as `doc`, the sheet pins kept on the box, and
+    hierarchical labels emitted as `ports` (plus a local label of the same name, because KiCad joins them).
+  - EasyEDA pages sit side by side in one document, because EasyEDA net names join across all pages of a
+    schematic.
+- Drawing is kept in `graphics`: text, polylines, rectangles, circles, arcs, buses and bus entries, the page
+  frame and the title block (KiCad), and page captions (EasyEDA).
+
+### Connectivity rules (KiCad semantics, checked against `kicad-cli`)
+
+- Wire endpoints, pins, labels and junctions on the same point connect.
+- A wire endpoint, junction, pin or label that lies inside another wire also connects to it (T-connections).
+- Local labels join on their sheet instance. Global labels and power symbols join everywhere.
+- Hierarchical labels join both the matching sheet pin on the parent and the local labels of the same name on
+  their own sheet.
+- A hierarchical label on the root sheet behaves as a global label.
+- Power symbols name their net:
+  - files older than KiCad 8 (file version < 20231120) use the hidden power-input pin name;
+  - KiCad 8 and later use the Value field.
+  - `PWR_FLAG` and other power symbols without a power-input pin are ERC markers, not nets.
+- Hidden power-input pins on ordinary symbols join the global net named after the pin.
+- Buses:
+  - `D[0..7]`, `NAME{A B C[0..3]}` and bus aliases (in the file or in `.kicad_pro`) expand to member nets.
+  - Every bus-named label, sheet pin and hierarchical label on one bus (by bus geometry) is matched member by
+    member, by index, against the bus's driver. The driver is a local or global label, else a hierarchical
+    label, else a sheet pin; ties go to the alphabetically first name.
+  - On a bus driven only by sheet pins, the members are private to that bus; they join same-named local labels
+    on that sheet when such labels exist.
+  - A bus label or pin that is not on any bus wire joins by name.
+- KiCad names such as `{slash}` are unescaped.
+- EasyEDA: every wire carries its net name in a `NET` attribute. Names are case-insensitive. Net ports
+  (symbol type 19) and power ports (type 18) are global by name. "Short" symbols (type 22) join their two nets.
+  A visible `NET` attribute becomes a label on the nearest point of the wire.
+
+## Matching (symbol → device)
+
+Components are grouped by reference across all placed units (and sheets). Rules are tried in order:
+
+1. **Simulation fields from the project.**
+   - KiCad `Sim.Device`, `Sim.Type`, `Sim.Pins`, `Sim.Params`, `Sim.Library`, `Sim.Name`.
+   - Legacy `Spice_Primitive`, `Spice_Model`, `Spice_Node_Sequence`, `Spice_Lib_File`.
+   - Sources become `vdc` / `vsin` / `vpulse` / `vpwl` / `idc` / `isin` with their parameters, for example
+     `dc=5`, `ampl=1 f=1k`, `pulse(0 5 0 1n 1n 5u 10u)` or `dc 12`.
+   - `R`, `C` and `L` take their values. D, NPN/PNP, NMOS/PMOS/VDMOS and JFETs map with `Sim.Pins`
+     (symbol pin = model pin).
+   - `SUBCKT` / `SPICE` parts become `subckt` with `p.model`, `p.lib` and `p.pinmap` (our pin index → subcircuit
+     node order). A library model on a primitive (for example a diode) is kept in `p.model` / `p.lib`.
+2. **Package tables** from `ui/public/catalog/pinouts.json` (AG7; docs/PINOUTS.md).
+   - Rows match by symbol, value / MPN / LCSC name, footprint and unit count, and give pin number → our pin.
+   - Per-unit roles (`A:out`) are supported for dual and quad parts. `$k` takes the k-th letter of the symbol
+     name (`Device:Q_NPN_BCE`). `pin k = <type> pin k` maps package order to our order.
+   - Rows marked `verify` are used only when the pin names do not decide. A row is rejected when a pin's name
+     contradicts it: names win.
+3. **Library / name / part-number rules**, for example:
+   - Passives: `Device:R/C/L`, ferrite beads, fuses / PPTC, potentiometers, resistor arrays, polarized
+     capacitors, crystals (2- and 4-pin), oscillators, batteries, jumpers, net ties.
+   - Diodes: rectifier, signal, Schottky, zener (with Vz from the name), TVS and bidirectional TVS, LEDs with
+     colour, RGB LEDs, WS2812, dual diodes (BAV99, BAT54S/A/C, ...), ESD / TVS arrays.
+   - Transistors: BJTs (PNP and Darlington detection, pre-biased), MOSFETs (N/P from the description or part
+     family, small-signal vs power), dual MOSFETs with G1/D1/S1 pins, JFETs, IGBTs.
+   - Analog: op-amps and comparators per unit or per channel tag (`1IN+`, `IN2-`, `OUTA`), with shared supply
+     pins; 555; TL431-class shunt references; LDOs (fixed3 / adj3 / en5 / en_pg / ams1117, with `vset` from the
+     part number).
+   - Power and interface: load switches, buck / boost ICs, half-bridge gate drivers, optocouplers, solid-state
+     relays, relays by pin names (A1/A2/COM/NO/NC).
+   - Logic: 74xx / 4000 / 74xGxx gates per unit, with the supply pins and tri-state buffers.
+   - Connectors and other: level translators (1T45), CAN and RS-485 transceivers, current-sense amplifiers,
+     switches (push, SPDT, tactile with paired pins, DIP), connectors (1xN / 2xN by pin number, USB-C,
+     micro-USB, otherwise a pass-through box), test points, mounting holes.
+4. **Reference prefix + value**, used when the library is unknown (EasyEDA uses U for everything).
+   - A two-pin part whose value ends in H, F or Ω becomes an inductor, capacitor or resistor.
+   - R / C / L / D / Q / SW / J / F / Y / BT / FB / TP / JP prefixes select the family.
+   - Values: `4k7`, `0.1uF,16V_0402`, `100V 100uF` (ratings skipped), EIA codes (`104`), and values encoded in
+     the part number (Samsung CL, Murata GRM, Yageo CC / RC, Uniroyal, Kemet).
+5. **Pin-name heuristics**: A / K, B / C / E, G / D / S on otherwise unknown two- and three-pin parts.
+
+**Pin mapping**:
+- Names are tried first. Numbers are used only through a package table or an explicit convention, and never
+  when the names contradict them.
+- Several source pins with one function (SO-8 MOSFET S pins, USB-C GND / VBUS) map to one of our pins. If they
+  are on different nets in the source, the importer warns.
+- NC / mounting pins are left open.
+- Unused source pins are listed in the report.
+
+**Confidence**:
+
+| Confidence | Source of the match |
+|---|---|
+| 1.0 | Sim.Pins |
+| 0.95 | Pin names |
+| 0.9 | Package table, high confidence |
+| 0.8 | Number convention |
+| 0.7 | Package table, verify |
+| ≤ 0.6 | Heuristics |
+
+Parts below 0.75 get a `W_IMPORT_APPROX` warning that names the rule.
+
+**Not recognised** parts become a `subckt` box with every pin kept:
+- Pins are ordered by side, then by position, as drawn in the source.
+- Multi-unit parts get one box per unit.
+- The importer warns: `"U7 'XYZ123' (Lib:XYZ123) not recognised: placed as a box with its N pins; assign a model."`
+- Connectors with named pins become pass-through `chip` boxes.
+
+## Output
+
+- Every `.bsc` part carries `src`: reference, symbol, value, footprint, LCSC / MPN / manufacturer / datasheet,
+  the pin map (`our pin → source pin numbers`), the confidence and the rule.
+- Placement: our symbol is placed at the orientation and origin where the most of our pins land exactly on the
+  source pins, and no pin may land on another net. Two-pin parts stretch onto both source pins. The remaining
+  pins get an L-shaped stub wire from the source pin, routed through free points only. When no route is free,
+  the importer uses a pair of local labels `~<part>.<pin>` instead.
+- Power symbols:
+  - ground-like names (GND, AGND, DGND, PGND, Earth, 0, ...) become `gnd` parts;
+  - other power symbols become `power` flags;
+  - global labels become `globals`; local labels become `labels`.
+- `--flat` writes one document with instance prefixes (`S1/R3`), labels only, like `ui/src/editor/flatten.ts`.
+- `import`: `{ source, format, gridMm, summary }`. KiCad `.tran` text directives become `sim.simulate`.
+- **Supplies**: a rail named like a voltage (`+5V`, `3V3`, `VCC_12V`) or `VBUS` that nothing drives gets a
+  `vdc` source next to the drawing, with a warning. Nothing drives it means no source, no regulator output and
+  no switcher output behind its inductor. Use `--no-supplies` to turn this off.
+
+## The import check
+
+`check.rs` flattens the emitted document the way the editor does:
+- local labels per sheet instance;
+- globals and power flags by name, each in its own namespace;
+- ports joined to the parent sheet pins;
+- `gnd` on node 0;
+- wires joining only at their endpoints.
+
+It then compares the net of every device pin with the source netlist.
+- A source net that came apart (bus members, cross-sheet units of one part, root hierarchical labels used as
+  globals) is joined again with global labels `~<net>`, or a `gnd` part for ground. The report counts these in
+  `nets.rejoined`.
+- Two source nets that became one are `E_IMPORT_CHECK` errors that name the nets and pins. Net ties are
+  excluded: they join their nets in the simulation on purpose.
+
+## Report
+
+| Key | Contents |
+|---|---|
+| `summary` | One line: components, matched %, boxes, skipped, parts, nets, warnings, errors, rejoined connections |
+| `matched` | `{ref, symbol, value, sheet, type, variant, confidence, pinmap, rule, model?, lib?, unusedPins?, notes?}` |
+| `unmatched` | `{ref, symbol, value, sheet, reason, pins}` |
+| `skipped` | Parts not drawn: mechanical, graphic, fiducial |
+| `warnings` | Diags: `severity`, `code`, `message`, `fix`, `parts`, `at` |
+| `nets` | `{source, bsc, pinsChecked, rejoined, merged}` |
+| Counts | `matchedPercent`, `unmatchedPassives`, `addedSupplies`, `gridMm` |
+
+Diag codes:
+
+| Code | Meaning |
+|---|---|
+| `E_IMPORT_FORMAT` | Not a supported file |
+| `E_IMPORT_PARSE` | Syntax error, with file, line and column |
+| `E_IMPORT_MISSING` | Sub-sheet file or embedded symbol missing |
+| `W_IMPORT_UNMATCHED` | Part placed as a box |
+| `W_IMPORT_APPROX` | Low-confidence match |
+| `W_IMPORT_PIN` | Pins joined or left open |
+| `W_IMPORT_NET` | Grounds, rails, schematic choice |
+| `E_IMPORT_CHECK` | Output connectivity differs from the source |
+
+## Verification (on the user's own projects, October 2026)
+
+| Corpus | Result |
+|---|---|
+| 33 KiCad projects (Hpmicro boards, HSLink, ch32x035, the ngspice ECL-OR example), plus the committed fixture | Netlists **identical to `kicad-cli sch export netlist`** on every pin of every project. 96.6 % of components matched; the rest are MCUs, PHYs, memories and other ICs, imported as boxes. No unmatched passives. 0 import-check errors. |
+| 53 EasyEDA Pro projects (newest recovery copy of each) + 8 local `.eprj` | 52 of 53 schematic netlists **equal the PCB pad nets**; the remaining one has a PCB out of sync with its schematic. 93.4 % of 6077 components matched; 0 import-check errors. |
+| Simulation | The ECL-OR example imports and solves its operating point directly (VEE −5.2 V, outputs at ECL levels). Real boards load in the engine; types the engine does not model yet are listed in the AG8 report. |
+
+Tests:
+- `cargo test -p bs-import`: unit tests, 25 matcher tests, the fixtures, and V2 / V3 round trip.
+- `crates/bs-import/tests/real_projects.rs` runs on the user's folders and is skipped when they are absent.
+  Set `BS_IMPORT_FULL=1` for the full sweep.
+- Developer tools in `crates/bs-import/examples/`: `kicad_oracle`, `easyeda_oracle`, `import_all`,
+  `match_stats`, `geo_stats`, `net_of`, `kicad_dump`.
+- `crates/bs-import/data/symbols.json` holds our symbol pin tables. Regenerate it with
+  `node crates/bs-import/tools/gen-symbols.mjs` after the editor's pin tables change.
+
+## Limitations
+
+- KiCad 5 `.sch`, EasyEDA Standard (`.json`), LTspice, Altium and OrCAD are not read yet.
+- EasyEDA Pro hierarchy (sheet symbols, type 20) is not imported; nets through it rely on matching names.
+  When a project has several schematics, the one with the most components is imported, with a warning that
+  lists the others.
+- V3 support follows the published format and KiCad's reader. No real `.epro2` file was available, so it is
+  tested on a synthetic V3 project built from a V2 one.
+- Our symbol drawings differ from the source symbols. Pins that do not coincide use stubs or `~` label pairs.
+- Large ICs are boxes, ordered by the source's sides; they are not drawn like the source symbol.
+- Bus wires are kept as graphics only. Connectivity through buses is resolved by the importer and written as
+  member labels.
+- KiCad differential-pair and net-class directives, text variables (`${...}`) and alternate pin functions are
+  ignored.
+- A "verify" package row is never trusted over pin names; when both are missing, the part becomes a box
+  instead of a guess.

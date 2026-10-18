@@ -147,3 +147,7 @@
 .drop.cols3 button, .drop.cols3 hr { break-inside: avoid; }
 .drop button { height: auto; min-height: 30px; padding-top: 4px; padding-bottom: 4px; }
 .drop button > span:nth-child(2) { white-space: normal; overflow-wrap: anywhere; }
+.pill.halt { color: var(--danger); border-color: var(--danger); font-weight: 600; cursor: pointer; }
+.pill.halt:hover { background: var(--raised); }
+.run.halt { background: transparent; color: var(--danger); box-shadow: inset 0 0 0 1px var(--danger); }
+.run.halt:hover { background: var(--raised); }

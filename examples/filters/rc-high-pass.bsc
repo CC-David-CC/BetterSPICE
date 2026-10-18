@@ -3,7 +3,7 @@
   "name": "RC high-pass, 160 Hz",
   "category": "Filters",
   "description": "C1 = 1 µF and R1 = 1 kΩ pass frequencies above fc ≈ 160 Hz. A 200 Hz square wave comes out as spikes that decay with τ = 1 ms: the DC level is blocked.",
-  "sim": {"dt":0.000001,"speed":0.002,"vRange":5,"simulate":{"stop":0.02,"maxStep":0.000002}},
+  "sim": {"dt":0.000001,"speed":0.002,"vRange":5,"simulate":{"stop":0.02,"maxStep":0.000002},"ac":{"source":"V1","fStart":1,"fStop":1000000,"ppd":20}},
   "parts": [
     {"id":"V1","type":"vpulse","pins":[[4,4],[4,8]],"p":{"v1":0,"v2":5,"width":0.0025,"period":0.005,"rise":0.000001,"fall":0.000001}},
     {"id":"C1","type":"cap","pins":[[9,2],[13,2]],"p":{"c":0.000001}},
@@ -13,6 +13,10 @@
   "wires": [
     [4,10,12,10], [12,10,20,10], [4,2,4,4], [4,8,4,10], [4,2,8,2], [8,2,9,2],
     [13,2,14,2], [14,2,20,2], [20,2,20,4], [20,8,20,10]
+  ],
+  "labels": [
+    {"name":"IN","at":[4,2]},
+    {"name":"OUT","at":[20,2]}
   ],
   "probes": [
     {"label":"V in","kind":"v","at":[4,2]},

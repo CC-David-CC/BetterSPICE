@@ -209,6 +209,7 @@ export function flushEdit() {
 }
 
 function editEngine(r: BscDoc) {
+  lastEditT = engine.frame().t;
   // running on the JS fallback because WASM could not run an earlier version (e.g. no ground yet): try WASM again
   if (preferred === 'wasm' && wasmMod && engine.name !== 'wasm') { loadEngine(r); return; }
   const ld = engine.edit(engineInput(r));
@@ -312,9 +313,22 @@ export function setParam(id: string, key: string, value: unknown, author: Author
 /** Canvas reports its frame rate here. */
 export function reportFps(v: number) { fps.value = v; }
 
+/** Sim time of the last live edit; an engine that cannot continue from the edited state restarts once (see below). */
+let lastEditT: number | null = null;
 function handleReport(nd: Diag[], halt?: boolean) {
   drainConsole();
   scriptDiagsToConsole(nd);
+  // The engine sometimes cannot continue from the state carried over by Live::edit (e.g. a ctrl block's outputs
+  // restart while a converter is switching) and fails with E_TIMESTEP / E_NEWTON right after the edit. Rather than
+  // leaving the user halted, restart once from t = 0 with the edited circuit and say so.
+  if (halt && lastEditT !== null && engine.frame().t - lastEditT < 2e-3 && nd.some(d => d.code === 'E_TIMESTEP' || d.code === 'E_NEWTON')) {
+    const at = engine.frame().t;
+    lastEditT = null;
+    loadEngine(root.peek());
+    runDiags.value = [{ severity: 'warning', code: 'W_EDIT_RESTART', message: `The engine could not continue from the state before your edit (${nd[0].code} at t = ${(at * 1e3).toFixed(3)} ms), so the simulation restarted at t = 0 with the edited circuit.`,
+      fix: 'Nothing to do; edit while paused to avoid the restart.', parts: nd[0].parts, at: [], time: at, source: 'editor' }];
+    return;
+  }
   if (nd.length) runDiags.value = [...runDiags.peek(), ...nd].slice(-50);
   if (halt) halted.value = true;
 }
@@ -366,12 +380,14 @@ onChange(e => {
     let bad: Diag | null = null;
     const prefix = flat ? pathPrefix(e.path) : '';
     if (flat) engineInput(d); // keep the flat copy (ids, probes) in step with the root
+    // non-numeric values (ctrl code, model names, kinds, colours) need the engine to rebuild the part: edit with the
+    // whole document (state kept where nets and parts survive), so new code runs at once and its E_SCRIPT errors surface
+    if (!e.ops.length || e.ops.some(op => op.op === 'set' && typeof op.value !== 'number' && typeof op.value !== 'boolean')) { editEngine(d); return; }
     for (const op of e.ops) {
       if (op.op !== 'set') continue;
       const r = engine.setParam(prefix + op.id, op.key, op.value);
       if (r) bad = r;
     }
-    if (!e.ops.length) { editEngine(d); return; } // reload with param-only changes
     // replace previous E_PARAM diags for these parts
     const ids = new Set(e.ops.map(o => (o.op === 'set' ? o.id : '')));
     loadDiags.value = [...loadDiags.peek().filter(x => !(x.code === 'E_PARAM' && x.parts.some(p => ids.has(p)))), ...(bad ? [bad] : [])];

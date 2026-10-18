@@ -1,0 +1,33 @@
+{
+  "bsc": 1,
+  "name": "Hall switch and linear Hall sensor",
+  "category": "Sensors",
+  "description": "Both sensors see a 15 mT magnet (parameter b). U1, a unipolar Hall switch, turns on above its 10 mT operate point: its open-drain output pulls OUT low and the LED lights; it only releases below 7 mT. U2, a linear sensor (14 mV/mT), outputs 2.5 V + 0.21 V = 2.71 V. Change b on both parts to move the magnet.",
+  "sim": {"dt":0.00001,"speed":0.01,"vRange":5,"simulate":{"stop":0.01,"maxStep":0.00001}},
+  "parts": [
+    {"id":"VCC","type":"vdc","pins":[[2,7],[2,11]],"p":{"v":5}},
+    {"id":"U1","type":"hall","variant":"switch","pins":[[10,4],[10,12],[14,8]],"p":{"b":15,"bop":10,"brp":7}},
+    {"id":"RPU","type":"res","pins":[[14,3],[14,7]],"p":{"r":10000}},
+    {"id":"RL","type":"res","pins":[[21,3],[21,7]],"p":{"r":1000}},
+    {"id":"D1","type":"led","pins":[[21,8],[21,12]],"p":{"color":"red"}},
+    {"id":"U2","type":"hall","variant":"linear","pins":[[30,4],[30,12],[34,8]],"p":{"b":15,"sens":14}},
+    {"id":"RLD","type":"res","pins":[[37,10],[37,14]],"p":{"r":100000}},
+    {"id":"GND1","type":"gnd","pins":[[24,16]]}
+  ],
+  "wires": [
+    [2,2,2,7], [2,11,2,16], [2,2,10,2], [10,2,14,2], [14,2,21,2], [21,2,30,2],
+    [10,2,10,4], [10,12,10,16], [14,2,14,3], [14,7,14,8], [14,8,18,8], [21,2,21,3],
+    [21,7,21,8], [18,12,21,12], [18,8,18,12], [30,2,30,4], [30,12,30,16], [34,8,37,8],
+    [37,8,37,10], [37,14,37,16], [2,16,10,16], [10,16,24,16], [24,16,30,16], [30,16,37,16]
+  ],
+  "labels": [
+    {"name":"V5","at":[2,2]},
+    {"name":"OUT","at":[18,8]},
+    {"name":"VLIN","at":[37,8]}
+  ],
+  "probes": [
+    {"label":"Switch out","kind":"v","at":[18,8]},
+    {"label":"Linear out","kind":"v","at":[37,8]},
+    {"label":"I LED","kind":"i","part":"D1"}
+  ]
+}

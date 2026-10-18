@@ -1,0 +1,40 @@
+{
+  "bsc": 1,
+  "name": "Digital isolator across a 50 V ground shift",
+  "category": "Interface",
+  "description": "Side 2 of the isolator sits on a ground that is 50 V above side 1 (VSHIFT), as on a motor drive or a battery stack. The two logic signals still cross: OUTA and OUTB, measured against their own ground GND2, copy INA and INB after 10 ns, while against side-1 ground they ride at 50 to 53.3 V. No current flows through the barrier.",
+  "sim": {"dt":1e-9,"speed":0.000002,"vRange":60,"simulate":{"stop":0.00004,"maxStep":1e-8}},
+  "parts": [
+    {"id":"U1","type":"isolator","variant":"2ch","pins":[[15,5],[13,9],[13,11],[15,15],[17,15],[19,9],[19,11],[17,5]],"p":{"tpd":1e-8}},
+    {"id":"V1","type":"vdc","pins":[[2,8],[2,12]],"p":{"v":3.3}},
+    {"id":"VA","type":"vpulse","pins":[[6,9],[6,13]],"p":{"v1":0,"v2":3.3,"rise":1e-9,"fall":1e-9,"width":0.000005,"period":0.00001}},
+    {"id":"VB","type":"vpulse","pins":[[10,11],[10,15]],"p":{"v1":0,"v2":3.3,"rise":1e-9,"fall":1e-9,"width":0.00001,"period":0.00002}},
+    {"id":"GND1","type":"gnd","pins":[[8,17]]},
+    {"id":"V2","type":"vdc","pins":[[30,8],[30,12]],"p":{"v":3.3}},
+    {"id":"RA","type":"res","pins":[[22,13],[22,17]],"p":{"r":10000}},
+    {"id":"RB","type":"res","pins":[[26,12],[26,16]],"p":{"r":10000}},
+    {"id":"VSHIFT","type":"vdc","pins":[[33,20],[33,24]],"p":{"v":50}},
+    {"id":"GND2","type":"gnd","pins":[[33,25]]}
+  ],
+  "wires": [
+    [2,3,2,8], [2,12,2,17], [2,3,15,3], [15,3,15,5], [6,9,13,9], [6,13,6,17],
+    [10,11,13,11], [10,15,10,17], [15,15,15,17], [2,17,6,17], [6,17,8,17], [8,17,10,17],
+    [10,17,15,17], [17,1,17,5], [17,1,30,1], [30,1,30,8], [30,12,30,19], [19,11,22,11],
+    [22,11,22,13], [22,17,22,19], [19,9,26,9], [26,9,26,12], [26,16,26,19], [17,15,17,19],
+    [17,19,22,19], [22,19,26,19], [26,19,30,19], [30,19,33,19], [33,19,33,20], [33,24,33,25]
+  ],
+  "labels": [
+    {"name":"INA","at":[13,9]},
+    {"name":"INB","at":[13,11]},
+    {"name":"OUTA","at":[22,11]},
+    {"name":"OUTB","at":[26,9]},
+    {"name":"GND2","at":[17,19]}
+  ],
+  "probes": [
+    {"label":"INA","kind":"v","at":[13,9]},
+    {"label":"INB","kind":"v","at":[13,11]},
+    {"label":"OUTA − GND2","kind":"vd","at":[22,11],"ref":[17,19]},
+    {"label":"OUTB − GND2","kind":"vd","at":[26,9],"ref":[17,19]},
+    {"label":"OUTA (to side-1 ground)","kind":"v","at":[22,11]}
+  ]
+}

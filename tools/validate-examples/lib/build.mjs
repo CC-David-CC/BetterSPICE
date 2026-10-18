@@ -97,6 +97,7 @@ export class Circuit {
     for (const p of this.parts) for (const q of p.pins) sig.add(K(q));
     for (const w of this.wires) { sig.add(w[0] + ',' + w[1]); sig.add(w[2] + ',' + w[3]); }
     for (const l of this.labels) sig.add(K(l.at));
+    for (const pr of this.probes) for (const q of [pr.at, pr.ref]) if (q) sig.add(K(q));
     // pins of multi-pin parts that a wire passes through (not at its end): almost always a drawing mistake
     const multiPin = new Map();
     for (const p of this.parts) { const g = geometry(p); if (g && !g.two && p.pins.length > 2) p.pins.forEach((q, j) => multiPin.set(K(q), `${p.id} pin ${pinNames(p)[j]}`)); }
@@ -125,6 +126,7 @@ export class Circuit {
         if (!seen.has(key)) { seen.add(key); out.push(seg); }
       }
     }
+    this.autoLabels(out);
     const m = this.meta;
     const doc = { bsc: 1, name: m.name, category: m.category, description: m.description, sim: m.sim, parts: this.parts, wires: out };
     if (this.labels.length) doc.labels = this.labels;
@@ -132,6 +134,34 @@ export class Circuit {
     return doc;
   }
 }
+
+/** Gives every net a voltage probe sits on a name (so analysis legends read V(VOUT), not V(N@x,y)): a net without a
+ *  label gets one at the probe point, named after the probe ("V out" -> VOUT); ground nets are skipped. */
+Circuit.prototype.autoLabels = function (segs) {
+  const parent = new Map();
+  const find = (k) => { if (!parent.has(k)) parent.set(k, k); while (parent.get(k) !== k) k = parent.get(k); return k; };
+  const uni = (a, b) => { const ra = find(a), rb = find(b); if (ra !== rb) parent.set(ra, rb); };
+  for (const w of segs) uni(w[0] + ',' + w[1], w[2] + ',' + w[3]);
+  const byName = new Map();
+  for (const l of this.labels) { const k = K(l.at); if (byName.has(l.name)) uni(byName.get(l.name), k); else byName.set(l.name, k); }
+  const gnd = new Set(this.parts.filter(p => p.type === 'gnd').map(p => K(p.pins[0])));
+  const named = () => new Set(this.labels.map(l => find(K(l.at))));
+  const used = new Set(this.labels.map(l => l.name));
+  for (const pr of this.probes) {
+    if (pr.kind !== 'v') continue;
+    for (const q of [pr.at]) {
+      if (!q) continue;
+      const r = find(K(q));
+      if (named().has(r) || [...gnd].some(g => find(g) === r)) continue;
+      let base = pr.label.replace(/^V\s+/i, '').replace(/[^A-Za-z0-9]+/g, '_').replace(/^_+|_+$/g, '').toUpperCase() || 'N';
+      if (/^[0-9]/.test(base)) base = 'N' + base;
+      let name = base, k = 2;
+      while (used.has(name)) name = base + '_' + k++;
+      used.add(name);
+      this.labels.push({ name, at: [q[0], q[1]] });
+    }
+  }
+};
 
 /** Compact, diff-friendly JSON: one part / wire / label / probe per line. */
 export function dumpBsc(doc) {

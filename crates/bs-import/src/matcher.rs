@@ -118,6 +118,7 @@ pub fn components(ir: &Ir) -> Vec<Comp> {
 }
 
 /// Text features used by the rules.
+#[allow(dead_code)]
 struct Feat<'a> {
     s: &'a Sym,
     prefix: String,
@@ -419,18 +420,33 @@ fn source_from_sim(ty: &str, params: &str, current: bool) -> Option<(String, Map
     }
 }
 
+/// "-5.2", "12V", "10k": a value, not a model name ("2N3904" is a name).
+fn looks_numeric(n: &str) -> bool {
+    let t = n.trim().trim_start_matches(['-', '+']);
+    let num: String = t.chars().take_while(|c| c.is_ascii_digit() || *c == '.').collect();
+    let rest = &t[num.len()..];
+    !num.is_empty() && rest.len() <= 3 && rest.chars().all(|c| c.is_ascii_alphabetic())
+}
+
 /// Model reference from the project (KiCad Sim.Library/Sim.Name, legacy Spice_Lib_File/Spice_Model).
 fn model_ref(s: &Sym) -> Option<(String, Option<String>)> {
     let lib = field(s, &["Sim.Library", "Spice_Lib_File", "SpiceLibFile"]).map(|x| x.to_string());
     let name = field(s, &["Sim.Name", "Spice_Model"]).map(|x| x.to_string());
     match (name, lib) {
-        (Some(n), l) if !n.contains('(') && !n.contains(' ') && values::parse(&n, Kind::Other).map(|_| !n.trim_start_matches(['-', '+']).starts_with(|c: char| c.is_ascii_digit() || c == '.')).unwrap_or(true) => Some((n, l)),
+        (Some(n), l) if !n.contains('(') && !n.contains(' ') && !looks_numeric(&n) => Some((n, l)),
         (None, Some(l)) => Some((String::new(), Some(l))),
         _ => None,
     }
 }
 
 // ------------------------------------------------------------------------------------------------ rules
+
+/// "0", "0R", "0Ω", "0 ohm", "0R_0402": a 0 Ω link.
+fn is_zero_ohm(v: &str) -> bool {
+    let t = v.trim().to_lowercase();
+    let head: String = t.chars().take_while(|c| !matches!(c, ',' | '_' | ' ' | '/')).collect();
+    matches!(head.as_str(), "0" | "0r" | "0ω" | "0ohm" | "0.0" | "0r0" | "0e")
+}
 
 fn value_param(f: &Feat, kind: Kind) -> Option<f64> {
     let s = f.s;
@@ -978,7 +994,7 @@ fn classify(ctx: &MatchCtx, c: &Comp, f: &Feat, notes: &mut Vec<String>) -> Outc
         };
         let conf = if sim_pin_map.is_some() { 1.0 } else { 0.9 };
         let rule = |what: &str| format!("{what} from the project's simulation fields{}", if sim_pin_map.is_some() { " (Sim.Pins)" } else { "" });
-        let mut mk = |ty: &str, variant: Option<&str>, names: &[&str], map: Vec<Vec<usize>>, what: &str| -> Dev {
+        let mk = |ty: &str, variant: Option<&str>, names: &[&str], map: Vec<Vec<usize>>, what: &str| -> Dev {
             let mut d = dev(&c.reference, ty, variant, names, map, c.syms[0], conf, rule(what));
             if let Some((n, l)) = &model {
                 if !n.is_empty() {
@@ -1190,6 +1206,13 @@ fn classify(ctx: &MatchCtx, c: &Comp, f: &Feat, notes: &mut Vec<String>) -> Outc
     if res_like && two_pin {
         if let Some(mut d) = roles_dev(c, &idx, TWO, "res", None, "resistor") {
             let v = value_param(f, Kind::Res);
+            if v == Some(0.0) || (v.is_none() && is_zero_ohm(&f.value)) {
+                // 0 Ω link (docs/CATEGORIES: res with r = 0 is a jumper:link0)
+                d.ty = "jumper".into();
+                d.variant = Some("link0".into());
+                d.rule.push_str("; 0 Ω link");
+                return Outcome::Devices(vec![d]);
+            }
             num_param(&mut d.p, "r", v);
             if v.is_none() {
                 d.confidence = 0.7;
@@ -1800,7 +1823,10 @@ fn esd_dev(c: &Comp, idx: &[usize]) -> Option<Dev> {
     Some(dev(&c.reference, "esd", Some(variant), &nm, map, c.syms[0], 0.85, "ESD / TVS array; pins by name".into()))
 }
 
-fn relay_dev(c: &Comp, idx: &[usize]) -> Option<Dev> {
+fn relay_dev(c: &Comp, _active: &[usize]) -> Option<Dev> {
+    // NC means "normally closed" here, not "no connect": use every pin
+    let all = all_idx(c);
+    let idx = &all[..];
     let coil_p = pins_named(c, idx, &["A1", "COIL+", "COIL1", "+", "COIL_A", "A", "1"]);
     let coil_n = pins_named(c, idx, &["A2", "COIL-", "COIL2", "-", "COIL_B", "B", "2", "16"]);
     let com = pins_named(c, idx, &["COM", "C", "11", "COM1", "P", "COMMON"]);
@@ -2095,7 +2121,14 @@ fn apply_row(f: &Feat, c: &Comp, hit: &crate::pinouts::Hit, ty_hint: Option<&str
         let id = if tag.is_empty() { c.reference.clone() } else { format!("{}{}", c.reference, tag) };
         let mut d = Dev { id, ty: ty.clone(), variant: variant.clone(), p: p.clone(), map, names: layout.names.clone(), anchor: c.pins[first].sym, confidence: conf, rule: rule.clone() };
         if ty == "res" {
-            num_param(&mut d.p, "r", value_param(f, Kind::Res));
+            let v = value_param(f, Kind::Res);
+            if v.is_none() && is_zero_ohm(&f.value) {
+                d.ty = "jumper".into();
+                d.variant = Some("link0".into());
+                d.rule.push_str("; 0 ohm link");
+            } else {
+                num_param(&mut d.p, "r", v);
+            }
         }
         if ty == "cap" {
             num_param(&mut d.p, "c", value_param(f, Kind::Cap));

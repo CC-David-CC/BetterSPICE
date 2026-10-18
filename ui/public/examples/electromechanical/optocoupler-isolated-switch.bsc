@@ -24,7 +24,8 @@
   ],
   "labels": [
     {"name":"VIN","at":[2,7]},
-    {"name":"GATE","at":[17,11]}
+    {"name":"GATE","at":[17,11]},
+    {"name":"DRAIN","at":[20,11]}
   ],
   "probes": [
     {"label":"V in","kind":"v","at":[2,7]},

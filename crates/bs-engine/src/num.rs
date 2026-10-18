@@ -126,6 +126,22 @@ impl Scalar for C64 {
     }
 }
 
+thread_local! {
+    static CONV_TOL: std::cell::Cell<(f64, f64)> = const { std::cell::Cell::new((1e-3, 1e-12)) };
+}
+
+/// Device convergence tolerances (reltol, abstol) of the engine running on
+/// this thread; set by the engine before every Newton solve (ngspice's
+/// DEVconvTest use CKTreltol / CKTabstol).
+#[inline]
+pub fn conv_tol() -> (f64, f64) {
+    CONV_TOL.with(|c| c.get())
+}
+
+pub fn set_conv_tol(reltol: f64, abstol: f64) {
+    CONV_TOL.with(|c| c.set((reltol, abstol)));
+}
+
 /// Logistic sigmoid 0..1.
 #[inline]
 pub fn sigmoid(x: f64) -> f64 {

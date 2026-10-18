@@ -512,7 +512,7 @@ fn place_two(pl: &mut Placer, src: &[Option<Gp>], nets: &[usize], center: Gp, ve
 
 fn place_fixed(pl: &mut Placer, offs: &[Gp], src: &[Option<Gp>], nets: &[usize], center: Gp, expect: (i32, bool)) -> Vec<Gp> {
     let mut best: Option<((i32, i32, i32, i32), Vec<Gp>)> = None;
-    let mut consider = |pins: Vec<Gp>, o: (i32, bool), best: &mut Option<((i32, i32, i32, i32), Vec<Gp>)>, pl: &Placer| {
+    let consider = |pins: Vec<Gp>, o: (i32, bool), best: &mut Option<((i32, i32, i32, i32), Vec<Gp>)>, pl: &Placer| {
         // distinct points
         let mut seen = HashSet::new();
         if !pins.iter().all(|p| seen.insert(*p)) {

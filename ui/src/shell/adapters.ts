@@ -251,7 +251,9 @@ async function wasmSweep(kind: 'ac' | 'dc', p: Params, d: Doc): Promise<Analysis
     const named = all.filter(x => !/^V\(N@/.test(x.name) && !/^I\(/.test(x.name));
     return (named.length ? named : all).slice(0, 6);
   };
-  if (kind === 'ac') return { kind, elapsedMs: ms, bode: { f: Float64Array.from(r.f ?? []), series: pick((r.series ?? []).map((s: any) => ({ name: s.name, magDb: Float64Array.from(s.mag_db ?? s.magDb ?? []), phaseDeg: Float64Array.from(s.phase_deg ?? s.phaseDeg ?? []) }))) } };
+  // nodes with no small-signal response (supply rails, ground-tied nets) sit at the engine floor (about -6000 dB): leave them out
+  const live = (x: { magDb: Float64Array }) => { let mx = -Infinity; for (const v of x.magDb) if (v > mx) mx = v; return mx > -200; };
+  if (kind === 'ac') return { kind, elapsedMs: ms, bode: { f: Float64Array.from(r.f ?? []), series: pick((r.series ?? []).map((s: any) => ({ name: s.name, magDb: Float64Array.from(s.mag_db ?? s.magDb ?? []), phaseDeg: Float64Array.from(s.phase_deg ?? s.phaseDeg ?? []) })).filter(live)) } };
   const unit = d.parts.find(x => x.id === src)?.type.startsWith('i') ? 'A' : 'V';
   return { kind, elapsedMs: ms, waves: { t: Float64Array.from(r.t ?? []), xUnit: unit, series: pick((r.series ?? []).map((s: any) => ({ name: s.name, unit: s.unit, values: Float64Array.from(s.values ?? []) }))) } };
 }

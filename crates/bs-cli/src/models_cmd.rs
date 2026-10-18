@@ -6,3 +6,6 @@ pub fn run(pos: &[String], opts: &[(String, String)], flags: &[String]) -> ExitC
     let code = bs_models::cli::run(pos, opts, flags);
     ExitCode::from(code.clamp(0, 255) as u8)
 }
+
+/// The model pipeline for the desktop app (src-tauri/src/models.rs) without another dependency line.
+pub use bs_models;
