@@ -55,3 +55,16 @@ fn sim_ac_settings_are_parsed() {
     let back: bs_engine::BscFile = serde_json::from_str(&serde_json::to_string(&c.file).unwrap()).unwrap();
     assert_eq!(back.sim.ac.unwrap().ppd, Some(10));
 }
+
+#[test]
+fn high_q_lc_keeps_its_amplitude() {
+    // Q = 1e4, 1000 cycles: trapezoidal must not damp; decay exp(-R t / 2L) = 0.7290 at 200 us
+    // (ngspice-47 at reltol 1e-6: 0.729776, ours 0.729780)
+    let txt = std::fs::read_to_string(format!("{}/tests/circuits/lc_highq.bsc", env!("CARGO_MANIFEST_DIR"))).unwrap();
+    let c = load(&txt).unwrap();
+    let w = analysis::tran(&c, 2e-4, 5e-9).unwrap();
+    let s = &w.get("V(T)").unwrap().values;
+    let amp = w.t.iter().zip(s).filter(|(t, _)| **t > 1.995e-4).map(|(_, v)| v.abs()).fold(0.0, f64::max);
+    let want = (-2e-4f64 * 0.00316 / 2e-6).exp();
+    assert!((amp / want - 1.0).abs() < 3e-3, "amplitude {amp} vs {want}");
+}
