@@ -219,7 +219,7 @@ impl Device for Diode {
     fn converged(&self, x: &[f64]) -> bool {
         let vd = x[self.ap] - x[self.k];
         let cdhat = self.cd + self.gd * (vd - self.vd);
-        let tol = 1e-3 * cdhat.abs().max(self.cd.abs()) + 1e-12;
+        let tol = { let (rt, at) = crate::num::conv_tol(); rt * cdhat.abs().max(self.cd.abs()) + at };
         (cdhat - self.cd).abs() <= tol
     }
     fn pin_currents(&self, x: &[f64], st: &States, out: &mut [f64]) {
@@ -270,6 +270,9 @@ pub struct Bjt {
     grb: G2,
     sbe: usize,
     sbc: usize,
+    /// substrate node (ground side of ngspice's substrate junction) and its diagonal handle
+    sub: usize,
+    hsub: usize,
     // last load
     vbe: f64,
     vbc: f64,
@@ -310,6 +313,8 @@ impl Bjt {
             grb: G2::default(),
             sbe: 0,
             sbc: 0,
+            sub: 0,
+            hsub: 0,
             vbe: 0.0,
             vbc: 0.0,
             cc: 0.0,
@@ -383,6 +388,8 @@ impl Device for Bjt {
         ];
         self.sbe = s.state_charge();
         self.sbc = s.state_charge();
+        self.sub = if self.ty > 0.0 { c } else { bp };
+        self.hsub = s.entry(self.sub, self.sub);
     }
     fn load(&mut self, cx: &mut LoadCtx) {
         let [c, _b, e] = self.n;
@@ -442,6 +449,10 @@ impl Device for Bjt {
         if self.rb > 0.0 {
             self.grb.conductance(cx, 1.0 / self.rb);
         }
+        // substrate junction with ISS = 0: only gmin to ground (bjtload.c)
+        if self.sub != 0 {
+            cx.m[self.hsub] += cx.gmin;
+        }
     }
     fn converged(&self, x: &[f64]) -> bool {
         let [c, _, e] = self.n;
@@ -452,11 +463,11 @@ impl Device for Bjt {
         let dvbc = vbc - self.vbc;
         let cchat = self.cc + (self.gm + self.go) * dvbe - (self.go + self.gmu) * dvbc;
         let cbhat = self.cb + self.gpi * dvbe + self.gmu * dvbc;
-        let tol = 1e-3 * cchat.abs().max(self.cc.abs()) + 1e-12;
+        let tol = { let (rt, at) = crate::num::conv_tol(); rt * cchat.abs().max(self.cc.abs()) + at };
         if (cchat - self.cc).abs() > tol {
             return false;
         }
-        let tol = 1e-3 * cbhat.abs().max(self.cb.abs()) + 1e-12;
+        let tol = { let (rt, at) = crate::num::conv_tol(); rt * cbhat.abs().max(self.cb.abs()) + at };
         (cbhat - self.cb).abs() <= tol
     }
     fn pin_currents(&self, x: &[f64], st: &States, out: &mut [f64]) {
@@ -472,13 +483,20 @@ impl Device for Bjt {
         out[0] = ic;
         out[1] = ib;
         out[2] = -(ic + ib);
+        // substrate gmin current (to ground, reported on the pin it sits on)
+        let isub = 1e-12 * x[self.sub];
+        if self.ty > 0.0 {
+            out[0] += isub;
+        } else if self.rb == 0.0 {
+            out[1] += isub;
+        }
     }
     fn update(&mut self, p: &Part) -> Result<bool, Diag> {
         let nb = Bjt::new(p);
         if (nb.rb > 0.0) != (self.rb > 0.0) {
             return Ok(false);
         }
-        *self = Bjt { bp: self.bp, h: self.h, grb: self.grb, sbe: self.sbe, sbc: self.sbc, vbe: self.vbe, vbc: self.vbc, ..nb };
+        *self = Bjt { bp: self.bp, h: self.h, grb: self.grb, sbe: self.sbe, sbc: self.sbc, sub: self.sub, hsub: self.hsub, vbe: self.vbe, vbc: self.vbc, ..nb };
         Ok(true)
     }
 }
@@ -754,12 +772,12 @@ impl Device for Mos {
             self.cd - (self.gbd - self.gmbs) * delvbd - self.gm * delvgd + self.gds * delvds
         };
         let cbhat = self.cbs + self.cbd + self.gbd * delvbd + self.gbs * delvbs;
-        let tol = 1e-3 * cdhat.abs().max(self.cd.abs()) + 1e-12;
+        let tol = { let (rt, at) = crate::num::conv_tol(); rt * cdhat.abs().max(self.cd.abs()) + at };
         if (cdhat - self.cd).abs() >= tol {
             return false;
         }
         let cb = self.cbs + self.cbd;
-        let tol = 1e-3 * cbhat.abs().max(cb.abs()) + 1e-12;
+        let tol = { let (rt, at) = crate::num::conv_tol(); rt * cbhat.abs().max(cb.abs()) + at };
         if (cbhat - cb).abs() > tol {
             return false;
         }
@@ -981,8 +999,9 @@ impl Device for Jfet {
         let delvds = delvgs - delvgd;
         let cghat = self.cg + self.ggd * delvgd + self.ggs * delvgs;
         let cdhat = self.cd + self.gm * delvgs + self.gds * delvds - self.ggd * delvgd;
-        let ok1 = (cghat - self.cg).abs() < 1e-3 * cghat.abs().max(self.cg.abs()) + 1e-12;
-        let ok2 = (cdhat - self.cd).abs() < 1e-3 * cdhat.abs().max(self.cd.abs()) + 1e-12;
+        let (rt, at) = crate::num::conv_tol();
+        let ok1 = (cghat - self.cg).abs() < rt * cghat.abs().max(self.cg.abs()) + at;
+        let ok2 = (cdhat - self.cd).abs() < rt * cdhat.abs().max(self.cd.abs()) + at;
         ok1 && ok2
     }
     fn pin_currents(&self, x: &[f64], _st: &States, out: &mut [f64]) {

@@ -34,7 +34,11 @@ impl Live {
     /// Build the simulator and solve the DC operating point.
     pub fn new(c: &Circuit) -> Result<Live, Vec<Diag>> {
         let mut eng = Engine::new(c)?;
-        eng.op().map_err(|d| vec![d])?;
+        if crate::analysis::needs_uic(c) {
+            eng.uic_start();
+        } else {
+            eng.op().map_err(|d| vec![d])?;
+        }
         eng.start_tran(live_dt(c));
         let mut l = Live { circuit: c.clone(), eng, frame: Frame::default(), stopped: None, clock: None, steps_per_ms: STEPS_PER_MS, explicit_budget: false, ro_buf: Vec::new() };
         l.init_readouts();
@@ -148,7 +152,7 @@ impl Live {
             let s: f64 = pi.iter().sum();
             // round-off of balanced parts is not an internal supply
             let scale = pi.iter().fold(0.0f64, |m, &x| m.max(x.abs()));
-            f.internal_i[k] = if s.abs() <= 1e-9 * scale + 1e-15 { 0.0 } else { -s };
+            f.internal_i[k] = if s.abs() <= 1e-9 * scale + 1e-10 { 0.0 } else { -s };
         }
     }
 
