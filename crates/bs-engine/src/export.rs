@@ -164,41 +164,37 @@ fn part_lines(c: &Circuit, p: &Part, out: &mut String, models: &mut String, ac: 
             models.push_str(&format!(".model {} {}({})
 ", mname, p.kind.to_ascii_uppercase(), md.spice_params()));
         }
+        "nmos" | "pmos" if crate::devices::semi::is_vdmos(p) => {
+            let md = crate::devices::semi::VdmosModel::from_part(p);
+            let mname = format!("MV_{}", elem(id, 'M'));
+            out.push_str(&format!("{} {} {} {} {}{}
+", elem(id, 'M'), n(0), n(1), n(2), mname, md.spice_instance()));
+            models.push_str(&format!(".model {} VDMOS({})
+", mname, md.spice_params()));
+        }
         "nmos" | "pmos" => {
-            let pm = p.kind == "pmos";
-            let dep = p.variant.as_deref() == Some("dep");
-            let mut vto = p.num("vto", if pm { -2.0 } else { 2.0 });
-            if dep {
-                vto = if pm { vto.abs() } else { -vto.abs() };
-            }
-            let mut kp = p.num("kp", 0.1);
-            if !p.has("kp") && p.has("rds_on") {
-                kp = 1.0 / (p.num("rds_on", 0.1).max(1e-6) * (10.0 - vto.abs()).max(1.0));
-            }
+            let md = crate::devices::semi::MosModel::from_part(p);
+            let pm = md.pmos;
             let b = if p.nets.len() >= 4 { n(3) } else { n(2) };
             let mname = format!("MM_{}", elem(id, 'M'));
-            out.push_str(&format!("{} {} {} {} {} {} L=100u W=100u\n", elem(id, 'M'), n(0), n(1), n(2), b, mname));
-            models.push_str(&format!(
-                ".model {} {}(LEVEL=1 VTO={} KP={} LAMBDA={} GAMMA={} PHI={} IS=1e-14)\n",
-                mname,
-                if pm { "PMOS" } else { "NMOS" },
-                num(vto),
-                num(kp),
-                num(p.num("lambda", 0.01)),
-                num(p.num("gamma", 0.0)),
-                num(p.num("phi", 0.6))
-            ));
-            let power = matches!(p.variant.as_deref(), Some("power" | "gan" | "sic"));
-            if p.num("bodyDiode", if power { 1.0 } else { 0.0 }) != 0.0 {
+            out.push_str(&format!("{} {} {} {} {} {}{}
+", elem(id, 'M'), n(0), n(1), n(2), b, mname, md.spice_instance()));
+            models.push_str(&format!(".model {} {}({})
+", mname, if pm { "PMOS" } else { "NMOS" }, md.spice_params()));
+            if md.body {
                 let (a, k) = if pm { (n(0), n(2)) } else { (n(2), n(0)) };
-                out.push_str(&format!("{}_BODY {} {} DBODY_{}\n", elem(id, 'D'), a, k, elem(id, 'M')));
-                models.push_str(&format!(".model DBODY_{} D(IS=1e-12 N=1)\n", elem(id, 'M')));
+                out.push_str(&format!("{}_BODY {} {} DBODY_{}
+", elem(id, 'D'), a, k, elem(id, 'M')));
+                models.push_str(&format!(".model DBODY_{} D(IS=1e-12 N=1)
+", elem(id, 'M')));
             }
-            if p.num("cgs", 0.0) > 0.0 {
-                out.push_str(&format!("{}_GS {} {} {}\n", elem(id, 'C'), n(1), n(2), num(p.num("cgs", 0.0))));
+            if md.cgs_ext > 0.0 {
+                out.push_str(&format!("{}_GS {} {} {}
+", elem(id, 'C'), n(1), n(2), num(md.cgs_ext)));
             }
-            if p.num("cgd", 0.0) > 0.0 {
-                out.push_str(&format!("{}_GD {} {} {}\n", elem(id, 'C'), n(1), n(0), num(p.num("cgd", 0.0))));
+            if md.cgd_ext > 0.0 {
+                out.push_str(&format!("{}_GD {} {} {}
+", elem(id, 'C'), n(1), n(0), num(md.cgd_ext)));
             }
         }
         "njf" | "pjf" => {

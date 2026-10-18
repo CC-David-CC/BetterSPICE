@@ -1,0 +1,179 @@
+{
+ "bsc": 1,
+ "name": "VDMOS DN2540 transfer",
+ "category": "Verification",
+ "description": "DN2540 VDMOS card: Vds = 10.0 V through 0.1 Ohm, Vgs swept -4..2 V (subthreshold KSUBTHRES, RS/RD/RG).",
+ "parts": [
+  {
+   "id": "GND",
+   "type": "gnd",
+   "pins": [
+    [
+     4,
+     0
+    ]
+   ]
+  },
+  {
+   "id": "VD",
+   "type": "vdc",
+   "pins": [
+    [
+     2,
+     0
+    ],
+    [
+     4,
+     0
+    ]
+   ],
+   "p": {
+    "v": 10.0
+   }
+  },
+  {
+   "id": "RD",
+   "type": "res",
+   "pins": [
+    [
+     6,
+     0
+    ],
+    [
+     8,
+     0
+    ]
+   ],
+   "p": {
+    "r": 0.1
+   }
+  },
+  {
+   "id": "VG",
+   "type": "vdc",
+   "pins": [
+    [
+     10,
+     0
+    ],
+    [
+     12,
+     0
+    ]
+   ],
+   "p": {
+    "v": 1.2
+   }
+  },
+  {
+   "id": "M1",
+   "type": "nmos",
+   "pins": [
+    [
+     14,
+     0
+    ],
+    [
+     16,
+     0
+    ],
+    [
+     18,
+     0
+    ]
+   ],
+   "p": {
+    "vdmos": 1,
+    "rg": 1,
+    "vto": -1.5,
+    "kp": 0.82,
+    "lambda": 0.008,
+    "rs": 0.3,
+    "ksubthres": 0.11,
+    "mtriode": 0.8,
+    "rd": 10,
+    "rb": 0.2,
+    "bex": -1.9,
+    "vtotc": -0.0008,
+    "tksubthres1": 0.001,
+    "trs1": 0.003,
+    "trd1": 0.003,
+    "cgdmax": 6e-11,
+    "cgdmin": 1e-12,
+    "a": 0.1,
+    "cgs": 6e-11,
+    "cjo": 1.7e-10,
+    "m": 0.75,
+    "vj": 0.75,
+    "is": 2.4e-10,
+    "n": 1.4
+   }
+  }
+ ],
+ "wires": [],
+ "labels": [
+  {
+   "name": "DD",
+   "at": [
+    2,
+    0
+   ]
+  },
+  {
+   "name": "0",
+   "at": [
+    4,
+    0
+   ]
+  },
+  {
+   "name": "DD",
+   "at": [
+    6,
+    0
+   ]
+  },
+  {
+   "name": "D",
+   "at": [
+    8,
+    0
+   ]
+  },
+  {
+   "name": "G",
+   "at": [
+    10,
+    0
+   ]
+  },
+  {
+   "name": "0",
+   "at": [
+    12,
+    0
+   ]
+  },
+  {
+   "name": "D",
+   "at": [
+    14,
+    0
+   ]
+  },
+  {
+   "name": "G",
+   "at": [
+    16,
+    0
+   ]
+  },
+  {
+   "name": "0",
+   "at": [
+    18,
+    0
+   ]
+  }
+ ]
+}

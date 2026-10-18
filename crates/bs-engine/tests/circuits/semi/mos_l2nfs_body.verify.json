@@ -1,0 +1,15 @@
+{
+ "note": "L2NFS card: source at 0, bulk swept 0..-3 V, Vgs 3 V, Vds 2 V (GAMMA/NSUB threshold shift).",
+ "analyses": [
+  {
+   "type": "op"
+  },
+  {
+   "type": "dc",
+   "source": "VB",
+   "start": -3,
+   "stop": 0.3,
+   "step": 0.03
+  }
+ ]
+}

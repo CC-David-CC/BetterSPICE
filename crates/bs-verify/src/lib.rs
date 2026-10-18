@@ -411,10 +411,12 @@ fn diags_text(d: &[bs_engine::Diag]) -> String {
 }
 
 fn ng_text(e: &bs_ngspice::NgError) -> String {
-    if e.log.is_empty() {
+    // the message carries ngspice's reasons; add the last log lines for context
+    let n = e.log.len();
+    if n == 0 {
         e.message.clone()
     } else {
-        format!("{} ({})", e.message, e.log.join(" | "))
+        format!("{} (ngspice log, last lines: {})", e.message, e.log[n.saturating_sub(6)..].join(" | "))
     }
 }
 
@@ -1033,9 +1035,7 @@ pub fn edge_check(c: &Circuit, stop: f64, xo: &[f64], yo: &[f64], xr: &[f64], yr
                 }
             }
         }
-        if nshared < 20 {
-            return None;
-        }
+        // fewer than 20 coinciding points: the window integrals alone decide (labelled in the detail)
     } else {
         for &(b, so, sr) in &settled {
             if (so - sr).abs() > ws {
@@ -1044,7 +1044,7 @@ pub fn edge_check(c: &Circuit, stop: f64, xo: &[f64], yo: &[f64], xr: &[f64], yr
             }
         }
     }
-    let pass = wq_ratio <= 1.0 && ws <= tol;
+    let pass = wq_ratio <= 1.0 && (ws <= tol || (smooth && nshared < 20));
     Some(EdgeCheck {
         pass,
         detail: format!(
@@ -1054,7 +1054,13 @@ pub fn edge_check(c: &Circuit, stop: f64, xo: &[f64], yo: &[f64], xr: &[f64], yr
             wq,
             bs_engine::diag::eng(wq_at, "s"),
             wq_ratio,
-            if smooth { format!("shared-point ({nshared} time points both computed)") } else { "settled-value".to_string() },
+            if smooth && nshared >= 20 {
+                format!("shared-point ({nshared} time points both computed)")
+            } else if smooth {
+                format!("shared-point (only {nshared} coinciding time points; integrals decide)")
+            } else {
+                "settled-value".to_string()
+            },
             ws,
             bs_engine::diag::eng(ws_at, "s"),
             tol,

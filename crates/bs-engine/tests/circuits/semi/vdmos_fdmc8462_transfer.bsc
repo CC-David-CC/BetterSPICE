@@ -1,0 +1,171 @@
+{
+ "bsc": 1,
+ "name": "VDMOS FDMC8462 transfer",
+ "category": "Verification",
+ "description": "FDMC8462 VDMOS card: Vds = 10.0 V through 0.1 Ohm, Vgs swept 0..8 V (subthreshold KSUBTHRES, RS/RD/RG).",
+ "parts": [
+  {
+   "id": "GND",
+   "type": "gnd",
+   "pins": [
+    [
+     4,
+     0
+    ]
+   ]
+  },
+  {
+   "id": "VD",
+   "type": "vdc",
+   "pins": [
+    [
+     2,
+     0
+    ],
+    [
+     4,
+     0
+    ]
+   ],
+   "p": {
+    "v": 10.0
+   }
+  },
+  {
+   "id": "RD",
+   "type": "res",
+   "pins": [
+    [
+     6,
+     0
+    ],
+    [
+     8,
+     0
+    ]
+   ],
+   "p": {
+    "r": 0.1
+   }
+  },
+  {
+   "id": "VG",
+   "type": "vdc",
+   "pins": [
+    [
+     10,
+     0
+    ],
+    [
+     12,
+     0
+    ]
+   ],
+   "p": {
+    "v": 4.8
+   }
+  },
+  {
+   "id": "M1",
+   "type": "nmos",
+   "pins": [
+    [
+     14,
+     0
+    ],
+    [
+     16,
+     0
+    ],
+    [
+     18,
+     0
+    ]
+   ],
+   "p": {
+    "vdmos": 1,
+    "rg": 1,
+    "vto": 2.6,
+    "rd": 0.005,
+    "rs": 0,
+    "rb": 0.002,
+    "kp": 100,
+    "mtriode": 2,
+    "lambda": 0.08,
+    "cgdmin": 1.5e-10,
+    "cgdmax": 8e-10,
+    "cgs": 1.7e-09,
+    "cjo": 1e-09,
+    "is": 2e-10,
+    "n": 1.2,
+    "ksubthres": 0.1
+   }
+  }
+ ],
+ "wires": [],
+ "labels": [
+  {
+   "name": "DD",
+   "at": [
+    2,
+    0
+   ]
+  },
+  {
+   "name": "0",
+   "at": [
+    4,
+    0
+   ]
+  },
+  {
+   "name": "DD",
+   "at": [
+    6,
+    0
+   ]
+  },
+  {
+   "name": "D",
+   "at": [
+    8,
+    0
+   ]
+  },
+  {
+   "name": "G",
+   "at": [
+    10,
+    0
+   ]
+  },
+  {
+   "name": "0",
+   "at": [
+    12,
+    0
+   ]
+  },
+  {
+   "name": "D",
+   "at": [
+    14,
+    0
+   ]
+  },
+  {
+   "name": "G",
+   "at": [
+    16,
+    0
+   ]
+  },
+  {
+   "name": "0",
+   "at": [
+    18,
+    0
+   ]
+  }
+ ]
+}

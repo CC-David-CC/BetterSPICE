@@ -1,0 +1,20 @@
+{
+ "note": "L2NFS card: gate bias 1.6 V + 10 mV 10 kHz, 5000.0 Ohm drain load to 10 V; AC to 1 GHz and transient.",
+ "analyses": [
+  {
+   "type": "op"
+  },
+  {
+   "type": "ac",
+   "source": "VG",
+   "fstart": 10,
+   "fstop": 1000000000.0,
+   "ppd": 10
+  },
+  {
+   "type": "tran",
+   "stop": 0.0002,
+   "maxStep": 2e-07
+  }
+ ]
+}

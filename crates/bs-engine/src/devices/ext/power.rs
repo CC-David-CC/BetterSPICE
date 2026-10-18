@@ -155,7 +155,9 @@ fn ldo_i(p: &LdoP, v: &[f64], i: &mut [f64]) {
     // above target + 50 mV the output stage also sinks through 100 ohm (overvoltage clamp):
     // OUT is never flat on the high side, so Newton cannot run away upwards
     let ip = en * (smax(ip, -isink, 0.1 * isink) - 1e-2 * ramp2(vout - vr - target - 0.05, 0.01).0);
-    let iq = p.iq * (vin - vr).max(0.0).min(1.0);
+    // quiescent current ramps in smoothly over the first volt (no kink at IN = REF, where an
+    // unpowered regulator on a floating island sits)
+    let iq = p.iq * (ramp2(vin - vr, 0.2).0 - ramp2(vin - vr - 1.0, 0.2).0);
     // internal feedback divider / active discharge: 1 Mohm OUT -> REF, so a disabled or
     // unpowered regulator still defines OUT (LP5907-style output discharge)
     let ipd = 1e-6 * (vout - vr);
@@ -346,6 +348,8 @@ pub struct BuckIc {
     sup: G2,
     /// BST -> SW 1 Mohm (bootstrap pin defined)
     bst: Option<G2>,
+    /// EN -> VIN 1 Mohm pull-up (an open EN enables, like most buck ICs)
+    en_pull: G2,
     en_on: bool,
     t_en: f64,
     en_e: Edge,
@@ -374,6 +378,7 @@ impl BuckIc {
             iq: p.num("iq", 0.5e-3),
             sup: G2::default(),
             bst: None,
+            en_pull: G2::default(),
             en_on: false,
             t_en: 0.0,
             en_e: Edge::new(0.0, 1e-6),
@@ -408,11 +413,13 @@ impl Device for BuckIc {
         if n.len() > 5 && n[5] != n[1] {
             self.bst = Some(G2::new(s, n[5], n[1]));
         }
+        self.en_pull = G2::new(s, n[4], n[0]);
     }
     fn load(&mut self, cx: &mut LoadCtx) {
         if let Some(b) = &self.bst {
             b.conductance(cx, 1e-6);
         }
+        self.en_pull.conductance(cx, 1e-6);
         let en = self.en_e.value(cx.t);
         let p = self.pv;
         let vr = self.vref_at(cx.t, cx.dc());
@@ -494,6 +501,9 @@ impl Device for BuckIc {
             out[5] += i;
             out[1] -= i;
         }
+        let ie = self.en_pull.v(x) * 1e-6;
+        out[4] += ie;
+        out[0] -= ie;
         if let Some((_, g)) = &self.pg {
             let vfb = x[n[3]] - x[n[2]];
             let good = vfb > 0.92 * self.vref && self.en_on;
@@ -542,8 +552,10 @@ fn lsw_i(p: &LswP, s: f64, v: &[f64], i: &mut [f64]) {
             // ILIM pin held at 1 V through 1 k: its current sets the limit k_ilim / R
             let iil = (vil - 1.0) / 1e3;
             i[2] = iil;
-            let r_ext = if iil < -1e-12 { 1.0 / -iil - 1e3 } else { 1e12 };
-            let lim = p.k_ilim / r_ext.max(1.0);
+            // R_ILIM from the pin voltage (1 V through 1 k into R: V = R / (R + 1k)), smooth:
+            // lim = k_ilim / R = k_ilim (1 - V) / (1k V), with V and 1 - V kept positive
+            let vr = vil;
+            let lim = p.k_ilim * smax(1.0 - vr, 0.0, 1e-4) / (1e3 * smax(vr, 1e-3, 1e-4));
             let w = 1e-3 * lim.max(1e-6);
             ip = smin(ip, lim, w);
         }

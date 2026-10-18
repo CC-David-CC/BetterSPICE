@@ -129,7 +129,7 @@ pub fn build(p: &Part) -> Result<Box<dyn Device>, Diag> {
         "diode" => Box::new(semi::Diode::new(p, false)),
         "led" => Box::new(semi::Diode::new(p, true)),
         "npn" | "pnp" => Box::new(semi::Bjt::new(p)),
-        "nmos" | "pmos" => Box::new(semi::Mos::new(p)),
+        "nmos" | "pmos" => semi::mosfet(p),
         "njf" | "pjf" => Box::new(semi::Jfet::new(p)),
         "igbt" => Box::new(semi::Igbt::new(p)),
         "opamp" => Box::new(ics::Opamp::new(p)),
