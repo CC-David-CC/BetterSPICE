@@ -100,6 +100,8 @@ export class Editor {
   wireIndex = new Map<string, number>();
   notes: { id: number; x: number; y: number; w: number; h: number; lines: string[]; ax: number; ay: number; ai: boolean }[] = [];
   notesKey: [Geometry | null, unknown] = [null, null];
+  diagHits: { r: Rect; d: Diag }[] = [];
+  hoverDiag: Diag | null = null;
 
   constructor(public host: HTMLElement) {
     if (!document.getElementById('bs-editor-style')) {
@@ -496,22 +498,41 @@ export class Editor {
 
   drawDiags(diags: Diag[], geo: Geometry, now: number) {
     const ctx = this.ctx, T = this.theme, s = this.scale;
-    const tags = new Map<string, number>();
-    const tag = (r: Rect, code: string, col: string) => {
-      const key = Math.round(r[0]) + ',' + Math.round(r[1]);
-      const n = tags.get(key) || 0; tags.set(key, n + 1);
+    this.diagHits = [];
+    // obstacles for code tags: part bodies, labels, net labels, earlier tags
+    const obst: Rect[] = [];
+    if (diags.length || C.highlights.peek()) {
+      for (const g of geo.parts) obst.push(g.box);
+      for (const l of this.ensureGeo().labels.values()) obst.push([l.x, l.y, l.x + l.w, l.y + l.h]);
+      for (const n of geo.netLabels) obst.push([n.x, n.y, n.x + n.w, n.y + n.h]);
+    }
+    const free = (r: Rect) => !obst.some(o => o[0] < r[2] && o[2] > r[0] && o[1] < r[3] && o[3] > r[1]);
+    const tag = (u: Rect, code: string, col: string, dg: Diag | null) => {
       ctx.font = `700 9px ${T.font}`;
-      const tw = ctx.measureText(code).width + 8;
-      const x = r[0] - 6, y = r[1] - 6 - 14 - n * 15;
-      ctx.fillStyle = col; ctx.fillRect(x, y, tw, 13);
+      const tw = Math.ceil(ctx.measureText(code).width) + 8, th = 13;
+      const cands: [number, number][] = [];
+      for (let k = 0; k < 6; k++) {
+        const d = 7 + k * 15;
+        cands.push([u[0] - 6, u[1] - d - th], [u[2] + 6 - tw, u[1] - d - th], [u[0] - 6, u[3] + d], [u[2] + 6 + k * 10, u[1] - th / 2], [u[0] - 6 - tw - k * 10, u[1] - th / 2]);
+      }
+      let pos = cands[0];
+      for (const c of cands) { if (free([c[0], c[1], c[0] + tw, c[1] + th])) { pos = c; break; } }
+      const r: Rect = [pos[0], pos[1], pos[0] + tw, pos[1] + th];
+      obst.push(r);
+      ctx.fillStyle = col; ctx.fillRect(r[0], r[1], tw, th);
       ctx.fillStyle = '#FFFFFF'; ctx.textAlign = 'left'; ctx.textBaseline = 'middle';
-      ctx.fillText(code, x + 4, y + 7);
+      ctx.fillText(code, r[0] + 4, r[1] + 7);
+      if (dg) this.diagHits.push({ r, d: dg });
     };
     for (const dg of diags) {
       const col = dg.severity === 'error' ? T.danger : T.warn;
       const ringOnly = dg.code === 'E_UNCONNECTED_PIN';
       ctx.strokeStyle = col; ctx.lineWidth = Math.max(1.5, 1.5 / s);
-      for (const pt of dg.at) { ctx.beginPath(); ctx.arc(pt[0] * G, pt[1] * G, 9, 0, 6.2832); ctx.stroke(); }
+      const rr = ringOnly ? 6 : 9;
+      for (const pt of dg.at) {
+        ctx.beginPath(); ctx.arc(pt[0] * G, pt[1] * G, rr, 0, 6.2832); ctx.stroke();
+        this.diagHits.push({ r: [pt[0] * G - rr - 2, pt[1] * G - rr - 2, pt[0] * G + rr + 2, pt[1] * G + rr + 2], d: dg });
+      }
       if (ringOnly) continue;
       let u: Rect | null = null;
       for (const id of dg.parts) {
@@ -522,7 +543,7 @@ export class Editor {
         u = u ? [Math.min(u[0], r[0]), Math.min(u[1], r[1]), Math.max(u[2], r[2]), Math.max(u[3], r[3])] : [r[0], r[1], r[2], r[3]];
       }
       if (!u && dg.at.length) { const p = dg.at[0]; u = [p[0] * G - 6, p[1] * G - 6, p[0] * G + 6, p[1] * G + 6]; }
-      if (u) tag(u, dg.code, col); // one code tag per diagnostic
+      if (u) tag(u, dg.code, col, dg); // one code tag per diagnostic, placed clear of symbols and labels
     }
     const hl = C.highlights.peek();
     if (hl) {
@@ -531,7 +552,7 @@ export class Editor {
       for (const id of hl.parts) { const g = geo.byId.get(id); if (g) { const r = g.hit; ctx.strokeRect(r[0] - 9, r[1] - 9, r[2] - r[0] + 18, r[3] - r[1] + 18); } }
       for (const pt of hl.points) { ctx.beginPath(); ctx.arc(pt[0] * G, pt[1] * G, 12, 0, 6.2832); ctx.stroke(); }
       ctx.globalAlpha = 1;
-      if (hl.code) { const g = hl.parts.map(id => geo.byId.get(id)).find(Boolean); if (g) tag(g.box, hl.code, T.accent); }
+      if (hl.code) { const g = hl.parts.map(id => geo.byId.get(id)).find(Boolean); if (g) tag(g.box, hl.code, T.accent, null); }
     }
     const fl = C.flash.peek();
     if (fl) {
@@ -645,6 +666,14 @@ export class Editor {
   updateTip(doc: BscDoc, geo: Geometry) {
     const h = this.hover, tip = this.tip, m = this.mouse;
     const f = S.frame.peek();
+    if (this.hoverDiag && m && !this.drag) {
+      const d = this.hoverDiag;
+      const esc = (x: string) => x.replace(/&/g, '&amp;').replace(/</g, '&lt;');
+      const html = `<b style="color:var(${d.severity === 'error' ? '--danger' : '--warn'})">${esc(d.code)}</b><span style="white-space:normal;max-width:320px;color:var(--text)">${esc(d.message)}</span>${d.fix ? `<span style="white-space:normal;max-width:320px">${esc(d.fix)}</span>` : ''}`;
+      if (html !== this.tipHtml) { tip.innerHTML = html; this.tipHtml = html; }
+      this.placeTip(m);
+      return;
+    }
     if (!h || !m || this.drag || !f || this.preview) { if (tip.classList.contains('on')) tip.classList.remove('on'); return; }
     let html = '';
     if (h.startsWith('l:')) {
@@ -670,13 +699,18 @@ export class Editor {
       if (ex && typeof ex.duty === 'number') html += `<i>DUTY</i><em>${(ex.duty * 100).toFixed(1)}${TS}%</em>`;
     }
     if (html !== this.tipHtml) { tip.innerHTML = html; this.tipHtml = html; }
+    this.placeTip(m);
+    void doc;
+  }
+
+  placeTip(m: [number, number]) {
+    const tip = this.tip;
     const tw = tip.offsetWidth || 160, th = tip.offsetHeight || 80;
     let x = m[0] + 16, y = m[1] + 16;
     if (x + tw > this.w - 4) x = m[0] - tw - 12;
     if (y + th > this.h - 4) y = m[1] - th - 12;
     tip.style.transform = `translate(${Math.round(Math.max(4, x))}px, ${Math.round(Math.max(4, y))}px)`;
     if (!tip.classList.contains('on')) tip.classList.add('on');
-    void doc;
   }
 
   /* ------------------------------------------------------------ hit testing */
@@ -790,7 +824,9 @@ export class Editor {
       if (name) C.applyOps({ op: 'label', name, at });
       return;
     }
-    // select tool: clicking a pinned note dismisses it
+    // select tool: clicking a diagnostic marker highlights what it names
+    if (this.hoverDiag) { const d = this.hoverDiag; C.highlight(d.parts, d.at, d.code); C.select(d.parts.filter(id => C.doc.peek().parts.some(p => p.id === id))); return; }
+    // clicking a pinned note dismisses it
     const note = this.noteAt(sx, sy);
     if (note !== null) { C.removeAnnotation(note); return; }
     const hit = this.hitTest(sx, sy);
@@ -839,7 +875,10 @@ export class Editor {
       if (p[0] === a[0] && p[1] === a[1]) this.wireVia = null;
       else if (!this.wireVia) this.wireVia = Math.abs(p[0] - a[0]) >= Math.abs(p[1] - a[1]) ? 'hv' : 'vh';
     }
-    const h = t.kind === 'select' || t.kind === 'probe' ? this.hitTest(sx, sy) : null;
+    const [wx, wy] = this.toWorld(sx, sy);
+    const dh = t.kind === 'select' ? this.diagHits.find(x => wx >= x.r[0] && wx <= x.r[2] && wy >= x.r[1] && wy <= x.r[3]) : undefined;
+    this.hoverDiag = dh ? dh.d : null;
+    const h = !dh && (t.kind === 'select' || t.kind === 'probe') ? this.hitTest(sx, sy) : null;
     if (h !== this.hover) this.hover = h;
     this.needDraw = true;
   }
