@@ -162,3 +162,96 @@ pub fn dc_info(p: &Part) -> Option<DcInfo> {
         _ => return None,
     })
 }
+
+/// Ext types and the variants that have real physics (not the supply-only
+/// placeholder), for the UI's "symbol only" marking. An empty variant list
+/// means the type has no variants (or every variant is modelled the same).
+/// `mcu` is listed: it is a placeholder until it has `code` + `pinmap`.
+pub fn capabilities() -> Vec<(&'static str, Vec<&'static str>)> {
+    let tv = |kind: &str| -> Vec<&'static str> {
+        let mut v: Vec<&'static str> = tables::TABLES.iter().filter(|t| t.0 == kind && t.1 != "*").map(|t| t.1).collect();
+        v.dedup();
+        v
+    };
+    let l = |s: &[&'static str]| s.to_vec();
+    let mut out: Vec<(&'static str, Vec<&'static str>)> = vec![
+        ("relay", l(relay::RELAY_VARIANTS)),
+        ("relay_latch", l(relay::LATCH_VARIANTS)),
+        ("sw", l(switch::VARIANTS)),
+        ("ssr", l(ssr::VARIANTS)),
+        ("opto", l(opto::VARIANTS)),
+        ("amux", l(amux::VARIANTS)),
+        ("fuse", l(thermal::FUSE_VARIANTS)),
+        ("pptc", vec![]),
+        ("ntc", l(thermal::NTC_VARIANTS)),
+        ("ptc", l(thermal::PTC_VARIANTS)),
+        ("rtd", l(thermal::RTD_VARIANTS)),
+        ("tcouple", l(thermal::TC_VARIANTS)),
+        ("xtal", l(osc::XTAL_VARIANTS)),
+        ("resonator", l(osc::RES_VARIANTS)),
+        ("xo", l(osc::XO_VARIANTS)),
+        ("dcmotor", l(motors::DC_VARIANTS)),
+        ("stepper", l(motors::STEP_VARIANTS)),
+        ("bldc", l(motors::BLDC_VARIANTS)),
+        ("solenoid", l(mech::SOL_VARIANTS)),
+        ("servo", l(mech::SERVO_VARIANTS)),
+        ("encoder", l(mech::ENC_VARIANTS)),
+        ("buzzer", l(audio::BUZ_VARIANTS)),
+        ("speaker", vec![]),
+        ("photodiode", l(sensors::PD_VARIANTS)),
+        ("phototr", l(sensors::PT_VARIANTS)),
+        ("ldr", vec![]),
+        ("solar", vec![]),
+        ("hall", l(sensors::HALL_VARIANTS)),
+        ("logic", l(digital::LOGIC_VARIANTS)),
+        ("gate", l(digital::GATE_BASE)),
+        ("lvlshift", l(iface::LS_VARIANTS)),
+        ("rs485", vec![]),
+        ("can", l(iface::CAN_VARIANTS)),
+        ("rs232", l(iface::RS232_VARIANTS)),
+        ("isolator", l(iface::ISO_VARIANTS)),
+        ("ldo", l(power::LDO_VARIANTS)),
+        ("buckic", l(power::BUCK_VARIANTS)),
+        ("loadsw", l(power::LSW_VARIANTS)),
+        ("ws2812", l(power::WS_VARIANTS)),
+        ("csa", l(ic::CSA_VARIANTS)),
+        ("led_rgb", l(leds::RGB_VARIANTS)),
+        ("led_bar", l(leds::BAR_VARIANTS)),
+        ("seg7", vec![]),
+        ("seg7x4", vec![]),
+        ("ledmatrix", l(leds::MATRIX_VARIANTS)),
+        ("lamp", l(leds::LAMP_VARIANTS)),
+        ("battery", l(board::BAT_VARIANTS)),
+        ("cap", vec!["supercap"]),
+        ("conn", l(board::CONN_VARIANTS)),
+        ("jumper", l(board::JUMPER_VARIANTS)),
+        ("rnet", l(board::RNET_VARIANTS)),
+        ("net_tie", vec![]),
+        ("strain", vec![]),
+        ("ferrite", vec![]),
+        ("cap3", vec![]),
+        ("cmc", vec![]),
+        ("diode", vec!["tvs_bi"]),
+        ("bridge", vec![]),
+        ("diode2", vec![]),
+        ("esd", l(prot::ESD_VARIANTS)),
+        ("crd", vec![]),
+        ("scr", vec![]),
+        ("triac", vec![]),
+        ("diac", l(prot::DIAC_VARIANTS)),
+        ("mov", vec![]),
+        ("gdt", l(prot::GDT_VARIANTS)),
+        ("mcu", tv("mcu")),
+    ];
+    for &k in analog::ANALOG_TYPES.iter().chain(power2::TYPES).chain(modules::TYPES) {
+        let mut v = tv(k);
+        if k == "mic" {
+            v.retain(|x| *x != "mems_pdm");
+        }
+        if k == "display" {
+            continue; // placeholder plus a backlight LED
+        }
+        out.push((k, v));
+    }
+    out
+}

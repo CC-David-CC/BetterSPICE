@@ -155,10 +155,15 @@ fn ldo_i(p: &LdoP, v: &[f64], i: &mut [f64]) {
     // internal feedback divider / active discharge: 1 Mohm OUT -> REF, so a disabled or
     // unpowered regulator still defines OUT (LP5907-style output discharge)
     let ipd = 1e-6 * (vout - vr);
-    // currents into the part: IN gives ip + iq, OUT takes ip, REF takes iq (adj: iadj out of ADJ)
-    i[0] = s * (ip + iq);
+    // the sourced part comes from IN, the sunk part goes to REF (never back into IN: an
+    // unpowered IN on a weak net would otherwise be driven by the sink current)
+    // (zero at ip = 0: no phantom current circulating IN -> REF at zero load)
+    let isrc = ip * sigmoid(ip / (0.01 * isink));
+    let isnk = ip - isrc;
+    // currents into the part: IN gives isrc + iq, OUT takes ip, REF takes iq - isnk (adj: iadj out of ADJ)
+    i[0] = s * (isrc + iq);
     i[1] = -s * ip + s * ipd;
-    i[2] = -s * iq - s * ipd;
+    i[2] = -s * iq + s * isnk - s * ipd;
     if p.adj {
         // LM317: the quiescent current leaves through OUT, iadj out of ADJ
         i[1] -= s * iq;
