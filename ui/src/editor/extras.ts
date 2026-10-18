@@ -2,7 +2,7 @@
 // (text / line / rect / circle / arc / polyline, fractional coordinates allowed). Layout, drawing and hit tests.
 import type { BscDoc, BscGraphic, BscPower, BscSheet, Pt } from '../engine/types';
 import { pkey, sheetPinAt } from '../engine/types';
-import { powerId, globalId, portId, graphicId, sheetId } from './docops';
+import { powerId, globalId, portId, graphicId, sheetId, busId, busEntryId } from './docops';
 
 const G = 20;
 type Rect = [number, number, number, number];
@@ -10,7 +10,7 @@ export type Measure = (text: string, weight: number, size: number) => number;
 
 export interface ExtraItem {
   id: string;
-  kind: 'power' | 'global' | 'port' | 'sheet' | 'graphic';
+  kind: 'power' | 'global' | 'port' | 'sheet' | 'graphic' | 'bus' | 'entry';
   /** hit / obstacle box in world px */
   box: Rect;
   /** true when the box should keep part labels away (text, flags, sheets); lines are soft */
@@ -60,6 +60,14 @@ export function layoutExtras(doc: BscDoc, measure: Measure): ExtraItem[] {
     const x0 = sh.at[0] * G, y0 = sh.at[1] * G, x1 = x0 + sh.size[0] * G, y1 = y0 + sh.size[1] * G;
     const nw = measure(sh.name, 700, 12), fw = sh.file ? measure(sh.file, 500, 10) : 0;
     out.push({ id: sheetId(sh), kind: 'sheet', box: [x0, y0 - 18, Math.max(x1, x0 + nw, x0 + fw), y1 + (sh.file ? 16 : 0)], hard: true });
+  }
+  for (const w of doc.buses || []) {
+    const x0 = Math.min(w[0], w[2]) * G, x1 = Math.max(w[0], w[2]) * G, y0 = Math.min(w[1], w[3]) * G, y1 = Math.max(w[1], w[3]) * G;
+    out.push({ id: busId(w), kind: 'bus', box: [x0 - 4, y0 - 4, x1 + 4, y1 + 4], hard: false });
+  }
+  for (const e of doc.busEntries || []) {
+    const x0 = Math.min(e.at[0], e.to[0]) * G, x1 = Math.max(e.at[0], e.to[0]) * G, y0 = Math.min(e.at[1], e.to[1]) * G, y1 = Math.max(e.at[1], e.to[1]) * G;
+    out.push({ id: busEntryId(e), kind: 'entry', box: [x0 - 3, y0 - 3, x1 + 3, y1 + 3], hard: false });
   }
   (doc.graphics || []).forEach((g, i) => {
     const r = graphicBox(g, measure);
@@ -212,6 +220,20 @@ export function drawConnectors(ctx: CanvasRenderingContext2D, doc: BscDoc, items
   for (const sh of doc.sheets || []) drawSheet(ctx, sh, th, vcol, sel.has(sheetId(sh)), lw);
 }
 
+/** Bus wires (thick) and bus entries, drawn under the circuit wires. */
+export function drawBuses(ctx: CanvasRenderingContext2D, doc: BscDoc, busColor: string, sel: Set<string>, selColor: string) {
+  ctx.lineCap = 'round';
+  for (const w of doc.buses || []) {
+    ctx.strokeStyle = sel.has(busId(w)) ? selColor : busColor; ctx.lineWidth = 5;
+    ctx.beginPath(); ctx.moveTo(w[0] * G, w[1] * G); ctx.lineTo(w[2] * G, w[3] * G); ctx.stroke();
+  }
+  for (const e of doc.busEntries || []) {
+    ctx.strokeStyle = sel.has(busEntryId(e)) ? selColor : busColor; ctx.lineWidth = 2.5;
+    ctx.beginPath(); ctx.moveTo(e.at[0] * G, e.at[1] * G); ctx.lineTo(e.to[0] * G, e.to[1] * G); ctx.stroke();
+  }
+  ctx.lineCap = 'square';
+}
+
 function drawSheet(ctx: CanvasRenderingContext2D, sh: BscSheet, th: ExtraTheme, vcol: (k: string) => string, selected: boolean, lw: number) {
   const x0 = sh.at[0] * G, y0 = sh.at[1] * G, w = sh.size[0] * G, h = sh.size[1] * G;
   ctx.fillStyle = th.bg; ctx.fillRect(x0, y0, w, h);
@@ -246,6 +268,10 @@ export function hitExtras(items: ExtraItem[], doc: BscDoc, wx: number, wy: numbe
     if (it.kind === 'graphic') {
       const g = (doc.graphics || [])[+it.id.slice(3)];
       if (g && g.kind !== 'text' && !nearGraphic(g, wx, wy, tol)) continue;
+    }
+    if (it.kind === 'entry') {
+      const e = (doc.busEntries || []).find(x => busEntryId(x) === it.id);
+      if (e && !nearGraphic({ kind: 'line', at: e.at, to: e.to }, wx, wy, tol)) continue;
     }
     if (it.kind === 'sheet') {
       // sheets: hit on the frame, the title or near a pin; the inside stays clickable for box select

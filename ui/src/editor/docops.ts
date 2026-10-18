@@ -22,7 +22,9 @@ export type Op =
   | { op: 'port'; name: string; at: Pt }
   | { op: 'graphic'; g: BscGraphic }
   | { op: 'sheet'; sheet: Partial<BscSheet> & { name: string; at: Pt } }
-  | { op: 'subcircuit'; ids: string[]; name?: string };
+  | { op: 'subcircuit'; ids: string[]; name?: string }
+  | { op: 'bus'; a: Pt; b: Pt; via?: 'hv' | 'vh' }
+  | { op: 'busEntry'; at: Pt; to: Pt };
 
 /** Change class, used by the live engine: params only -> setParam, otherwise edit (topology). */
 export type ChangeKind = 'params' | 'topology' | 'meta' | 'load';
@@ -38,6 +40,8 @@ export const globalId = (g: BscGlobal) => `g:${g.name}@${g.at[0]},${g.at[1]}`;
 export const portId = (p: BscPort) => `po:${p.name}@${p.at[0]},${p.at[1]}`;
 export const graphicId = (i: number) => `gr:${i}`;
 export const sheetId = (sh: BscSheet) => `sh:${sh.id}`;
+export const busId = (w: BscWire) => `bu:${w[0]},${w[1]},${w[2]},${w[3]}`;
+export const busEntryId = (e: { at: Pt }) => `be:${e.at[0]},${e.at[1]}`;
 export const isWireId = (s: string) => s.startsWith('w:');
 export const isLabelId = (s: string) => s.startsWith('l:');
 export const isProbeId = (s: string) => s.startsWith('p:');
@@ -225,6 +229,8 @@ function transformSelection(doc: BscDoc, ids: string[], f: PtMap): BscDoc {
   const fx = (q: [number, number]) => f(q as Pt) as [number, number];
   const graphics = doc.graphics ? doc.graphics.map((g, i) => (sel.has(graphicId(i))
     ? { ...g, at: fx(g.at), ...(g.to ? { to: fx(g.to) } : {}), ...(g.pts ? { pts: g.pts.map(fx) } : {}) } : g)) : undefined;
+  const buses = doc.buses ? doc.buses.map(w => { if (!sel.has(busId(w))) return w; const a = f([w[0], w[1]]), b = f([w[2], w[3]]); return [a[0], a[1], b[0], b[1]] as BscWire; }) : undefined;
+  const busEntries = doc.busEntries ? doc.busEntries.map(e => (sel.has(busEntryId(e)) ? { ...e, at: f(e.at), to: f(e.to) } : e)) : undefined;
   const sheets = doc.sheets ? doc.sheets.map(sh => {
     if (!sel.has(sheetId(sh))) return sh;
     // sheets translate only (rotate / mirror keep the box upright): use the move of the top-left corner
@@ -271,6 +277,8 @@ function transformSelection(doc: BscDoc, ids: string[], f: PtMap): BscDoc {
   if (ports) nd.ports = ports;
   if (graphics) nd.graphics = graphics;
   if (sheets) nd.sheets = sheets;
+  if (buses) nd.buses = buses;
+  if (busEntries) nd.busEntries = busEntries;
   nd.wires = normalizeWires(nd);
   return nd;
 }
@@ -286,6 +294,8 @@ export function selectionPoints(doc: BscDoc, ids: string[]): Pt[] {
   for (const p of doc.ports || []) if (sel.has(portId(p))) pts.push(p.at);
   (doc.graphics || []).forEach((g, i) => { if (sel.has(graphicId(i))) { pts.push(g.at as Pt); if (g.to) pts.push(g.to as Pt); if (g.pts) pts.push(...(g.pts as Pt[])); } });
   for (const sh of doc.sheets || []) if (sel.has(sheetId(sh))) pts.push(sh.at, [sh.at[0] + sh.size[0], sh.at[1] + sh.size[1]]);
+  for (const w of doc.buses || []) if (sel.has(busId(w))) pts.push([w[0], w[1]], [w[2], w[3]]);
+  for (const e of doc.busEntries || []) if (sel.has(busEntryId(e))) pts.push(e.at, e.to);
   return pts;
 }
 function center(pts: Pt[]): Pt {
@@ -418,6 +428,8 @@ export function applyOp(doc: BscDoc, op: Op): OpResult {
       if (doc.ports) { nd.ports = doc.ports.filter(p => !sel.has(portId(p))); n += doc.ports.length - nd.ports.length; }
       if (doc.sheets) { nd.sheets = doc.sheets.filter(sh => !sel.has(sheetId(sh))); n += doc.sheets.length - nd.sheets.length; }
       if (doc.graphics) nd.graphics = doc.graphics.filter((_, i) => !sel.has(graphicId(i)));
+      if (doc.buses) nd.buses = doc.buses.filter(w => !sel.has(busId(w)));
+      if (doc.busEntries) nd.busEntries = doc.busEntries.filter(e => !sel.has(busEntryId(e)));
       const kind: ChangeKind = n ? 'topology' : 'meta';
       return { doc: nd, summary: `Deleted ${describeIds(op.ids)}`, partIds: op.ids.filter(i => !i.includes(':')), kind };
     }
@@ -453,6 +465,15 @@ export function applyOp(doc: BscDoc, op: Op): OpResult {
       const nd: BscDoc = { ...doc, sheets: [...(doc.sheets || []), sh] };
       nd.wires = normalizeWires(nd);
       return { doc: nd, summary: `Sheet ${id} (${sh.name})`, partIds: [], kind: 'topology', added: [id] };
+    }
+    case 'bus': {
+      const a = op.a, b = op.b, segs: BscWire[] = [];
+      if (a[0] === b[0] || a[1] === b[1]) segs.push([a[0], a[1], b[0], b[1]]);
+      else { const c: Pt = op.via === 'vh' ? [a[0], b[1]] : [b[0], a[1]]; segs.push([a[0], a[1], c[0], c[1]], [c[0], c[1], b[0], b[1]]); }
+      return { doc: { ...doc, buses: [...(doc.buses || []), ...segs] }, summary: `Bus (${a[0]}, ${a[1]}) to (${b[0]}, ${b[1]})`, partIds: [], kind: 'meta' };
+    }
+    case 'busEntry': {
+      return { doc: { ...doc, busEntries: [...(doc.busEntries || []), { at: [op.at[0], op.at[1]], to: [op.to[0], op.to[1]] }] }, summary: `Bus entry at (${op.at[0]}, ${op.at[1]})`, partIds: [], kind: 'meta' };
     }
     case 'subcircuit': {
       const r = subcircuitFromSelection(doc, op.ids, op.name || 'Subcircuit');
@@ -502,7 +523,8 @@ function setExtra(doc: BscDoc, id: string, key: string, value: unknown): OpResul
 export function describeIds(ids: string[]): string {
   const names = ids.map(i => (isWireId(i) ? 'wire' : isLabelId(i) ? 'label ' + i.slice(2).split('@')[0] : isProbeId(i) ? 'probe ' + i.slice(2)
     : i.startsWith('pw:') ? 'power ' + i.slice(3).split('@')[0] : i.startsWith('g:') ? 'global ' + i.slice(2).split('@')[0]
-    : i.startsWith('po:') ? 'port ' + i.slice(3).split('@')[0] : i.startsWith('gr:') ? 'graphic' : i.startsWith('sh:') ? 'sheet ' + i.slice(3) : i));
+    : i.startsWith('po:') ? 'port ' + i.slice(3).split('@')[0] : i.startsWith('gr:') ? 'graphic' : i.startsWith('sh:') ? 'sheet ' + i.slice(3)
+    : i.startsWith('bu:') ? 'bus' : i.startsWith('be:') ? 'bus entry' : i));
   const uniq: string[] = [];
   let wires = 0;
   for (const n of names) { if (n === 'wire') wires++; else uniq.push(n); }

@@ -7,7 +7,7 @@
 //  - globals and power flags keep their names (global nets), gnd parts stay ground,
 //  - a child port "VIN" and the parent's sheet pin "VIN" become the same label "S1:VIN".
 import type { BscDoc, BscPart, BscSheet, Pt } from '../engine/types';
-import { pkey, sheetPinAt } from '../engine/types';
+import { pkey, sheetPinAt, busMembers } from '../engine/types';
 
 export interface SheetRef { id: string; name: string }
 
@@ -59,11 +59,25 @@ export function flatten(root: BscDoc): FlatResult {
     const P = (q: Pt): Pt => [q[0] + off[0], q[1] + off[1]];
     for (const p of d.parts) out.parts.push({ ...p, id: prefix + p.id, pins: p.pins.map(P) } as BscPart);
     for (const w of d.wires) out.wires.push([w[0] + off[0], w[1] + off[1], w[2] + off[0], w[3] + off[1]]);
-    for (const l of d.labels) out.labels.push({ ...l, name: prefix + l.name, at: P(l.at) });
+    // rule 2: inside one sheet, labels, globals, power flags and ports share one namespace.
+    //  - a local label named like a global / power net of the same sheet joins that global net
+    //  - a local label named like a port of the same (child) sheet joins the port ("S1:X")
+    //  - other local labels stay local to the instance; root locals get "/" so they never meet child globals
+    const globalNames = new Set<string>([...(d.globals || []).map(g => g.name), ...(d.power || []).map(p => p.net)]);
+    const portNames = new Set<string>(prefix ? (d.ports || []).map(p => p.name) : []);
+    for (const l of d.labels) {
+      if (busMembers(l.name)) continue; // bus names never join nets
+      const name = globalNames.has(l.name) ? l.name : portNames.has(l.name) ? prefix.slice(0, -1) + ':' + l.name : (prefix || '/') + l.name;
+      out.labels.push({ ...l, name, at: P(l.at) });
+    }
     for (const g of d.globals || []) out.globals!.push({ ...g, at: P(g.at) });
     for (const pw of d.power || []) out.power!.push({ ...pw, at: P(pw.at) });
     // ports of this instance join the parent's sheet pin through a shared label
-    if (prefix) for (const po of d.ports || []) out.labels.push({ name: prefix.slice(0, -1) + ':' + po.name, at: P(po.at) });
+    // a port that also carries a global / power name of its sheet joins that global net as well
+    if (prefix) for (const po of d.ports || []) {
+      out.labels.push({ name: prefix.slice(0, -1) + ':' + po.name, at: P(po.at) });
+      if (globalNames.has(po.name)) out.labels.push({ name: po.name, at: P(po.at) });
+    }
     for (const pr of d.probes) out.probes.push({ ...pr, label: prefix + pr.label, ...(pr.at ? { at: P(pr.at) } : {}), ...(pr.ref ? { ref: P(pr.ref) } : {}), ...(pr.part ? { part: prefix + pr.part } : {}) });
     for (const sh of d.sheets || []) {
       const cp = prefix + sh.id + '/';
