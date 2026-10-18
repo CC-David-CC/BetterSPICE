@@ -4,20 +4,23 @@
 import { CATALOG } from './symbols/catalog';
 import { auditSymbol, type SymbolDoc } from './symbols/usersym';
 
-/** kind -> [device, variant] (docs/BSPART.md §3). Variant null = the device default or from identity. */
-export const KIND_DEVICE: Record<string, [string, string | null]> = {
-  'passive.resistor': ['res', null], 'passive.capacitor': ['cap', null], 'passive.inductor': ['ind', null],
-  'passive.transformer': ['xfmr', null], 'passive.fuse': ['fuse', null], 'electromech.relay': ['vswitch', null],
-  'diode.rectifier': ['diode', 'rectifier'], 'diode.signal': ['diode', 'signal'], 'diode.schottky': ['diode', 'schottky'], 'diode.zener': ['diode', 'zener'],
-  'diode.tvs': ['diode', 'tvs'], 'diode.led': ['led', null],
-  'transistor.npn': ['npn', null], 'transistor.pnp': ['pnp', null], 'transistor.nmos': ['nmos', null], 'transistor.pmos': ['pmos', null],
-  'transistor.jfet': ['njf', null], 'transistor.njf': ['njf', null], 'transistor.pjf': ['pjf', null], 'transistor.igbt': ['igbt', null],
-  'analog.opamp': ['opamp', '5pin'], 'analog.comparator': ['comparator', null], 'analog.reference': ['vref', null], 'analog.timer555': ['timer555', null],
-  'regulator.ldo': ['reg', 'ldo'], 'regulator.buck': ['reg', 'buck'], 'regulator.boost': ['reg', 'boost'], 'regulator.chargepump': ['reg', 'chargepump'],
-  'logic.gate': ['not', null], 'digital.mcu': ['ctrl', null], 'controller.pwm': ['pwmctl', null], 'driver.gate': ['gatedrv', null],
-  'controller.led': ['ledctl', null], 'controller.charger': ['chgctl', null], 'converter.adc': ['adc', null], 'converter.dac': ['dac', null],
-  'timing.pll': ['vco', null], 'generic.subckt': ['subckt', null],
+import TEMPLATE_INDEX from '../../../parts/templates/index.json';
+
+/** Variants the device needs for a kind (the template index only names the device). */
+const KIND_VARIANT: Record<string, string> = {
+  'diode.rectifier': 'rectifier', 'diode.signal': 'signal', 'diode.schottky': 'schottky', 'diode.zener': 'zener', 'diode.tvs': 'tvs',
+  'analog.opamp': '5pin', 'regulator.ldo': 'ldo', 'regulator.buck': 'buck', 'regulator.boost': 'boost', 'regulator.chargepump': 'chargepump',
 };
+/** kind -> [device, variant]: every template in parts/templates/index.json (docs/BSPART.md §3, DEVICES / DEVICES_EXT types). */
+export const KIND_DEVICE: Record<string, [string, string | null]> = {};
+for (const t of TEMPLATE_INDEX as { kind: string; device: string }[]) if (t?.kind && t.device) KIND_DEVICE[t.kind] = [t.device, KIND_VARIANT[t.kind] ?? null];
+// kinds used by older .bspart files and generic subcircuits
+for (const [k, v] of Object.entries({ 'diode.signal': ['diode', 'signal'], 'transistor.njf': ['njf', null], 'transistor.pjf': ['pjf', null], 'generic.subckt': ['subckt', null] } as Record<string, [string, string | null]>)) if (!KIND_DEVICE[k]) KIND_DEVICE[k] = v;
+
+/** Every known kind with its device type and whether this build has that device (e2e: all must be true). */
+export function kindDeviceReport(): { kind: string; type: string; known: boolean }[] {
+  return Object.entries(KIND_DEVICE).map(([kind, [type]]) => ({ kind, type, known: !!CATALOG[type] }));
+}
 
 export interface PartDraft {
   /** reference used by place_part (identity.mpn) */
@@ -107,7 +110,7 @@ export function bspartToDraft(bs: any): PartDraft {
   if (!kd) throw new Error(`kind: ${JSON.stringify(bs.kind)} is not a known kind; expected one of ${Object.keys(KIND_DEVICE).join(', ')}`);
   const live = bs.model?.live || {};
   let type = typeof live.device === 'string' && live.device ? live.device : kd[0];
-  if (bs.kind === 'logic.gate' && !live.device) type = String(bs.identity?.function || 'not');
+  if (bs.kind === 'logic.gate' && !live.device && bs.identity?.function) type = String(bs.identity.function);
   if (bs.kind === 'transistor.jfet' && !live.device) type = bs.identity?.polarity === 'p' ? 'pjf' : 'njf';
   const info = CATALOG[type];
   if (!info) throw new Error(`model.live.device: "${type}" is not a device type of this build`);

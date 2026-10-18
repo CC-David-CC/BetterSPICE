@@ -12,7 +12,7 @@ export interface Template {
   groups: string[]; pins: string[]; fields: TField[]; curves?: TCurve[];
 }
 
-const repo = import.meta.glob('../../../../parts/templates/*.json', { import: 'default' });
+const repo = import.meta.glob(['../../../../parts/templates/*.json', '../../../../parts/templates/ext/*.json'], { import: 'default' });
 const bundled = import.meta.glob('../../shell/samples/templates/*.json', { import: 'default', eager: true }) as Record<string, Template>;
 
 export const templates = signal<Template[]>(sortT(Object.values(bundled)));
@@ -20,16 +20,37 @@ export const templatesSource = signal<'sample' | 'repo'>('sample');
 
 function sortT(l: Template[]) { return [...l].sort((a, b) => a.label.localeCompare(b.label)); }
 
+export interface IndexEntry { name: string; kind: string; label: string; device: string; fields: number; file: string }
+
 let loaded = false;
+/** Loads every template listed in parts/templates/index.json (top level and ext/), falling back to the bundled set. */
 export async function loadTemplates() {
   if (loaded) return; loaded = true;
-  const keys = Object.keys(repo).filter(k => !k.endsWith('/index.json'));
-  if (!keys.length) return;
+  const key = (f: string) => Object.keys(repo).find(k => k.endsWith('/parts/templates/' + f));
+  const idxKey = key('index.json');
   try {
-    const list = (await Promise.all(keys.map(k => repo[k]()))) as Template[];
-    const ok = list.filter(t => t && Array.isArray(t.fields) && t.name);
+    let files: string[];
+    if (idxKey) files = ((await repo[idxKey]()) as IndexEntry[]).map(e => e.file);
+    else files = Object.keys(repo).filter(k => !k.endsWith('/index.json')).map(k => k.split('/parts/templates/')[1]);
+    const list = (await Promise.all(files.map(f => { const k = key(f); return k ? repo[k]().catch(() => null) : Promise.resolve(null); }))) as (Template | null)[];
+    const ok = list.filter((t): t is Template => !!t && Array.isArray(t.fields) && !!t.name);
     if (ok.length) { templates.value = sortT(ok); templatesSource.value = 'repo'; }
   } catch { /* keep bundled */ }
+}
+
+/** Taxonomy family of a template: listed in a subcategory's templates, else by kind prefix, else by device type. */
+const KIND_FAMILY: Record<string, string> = {
+  passive: 'passives', source: 'sources', diode: 'diodes', thyristor: 'diodes', transistor: 'transistors', analog: 'analog', regulator: 'power',
+  power: 'power', electromech: 'electromech', protection: 'protection', opto: 'opto', sensor: 'sensors', logic: 'logic', digital: 'logic',
+  interface: 'interface', timing: 'timing', converter: 'mixed', mixed: 'mixed', mcu: 'mcu', memory: 'mcu', connector: 'connectors',
+  mechanical: 'connectors', rf: 'rf', audio: 'audio', motor: 'motors', actuator: 'motors', display: 'displays',
+};
+export function familyOf(t: Template, fams: { id: string; label: string; subcategories: { templates?: string[]; parts: { type: string }[] }[] }[]): { id: string; label: string } {
+  for (const f of fams) if (f.subcategories.some(s => s.templates?.includes(t.name))) return f;
+  const byKind = fams.find(f => f.id === KIND_FAMILY[t.kind.split('.')[0]]);
+  if (byKind) return byKind;
+  for (const f of fams) if (f.subcategories.some(s => s.parts.some(p => p.type === t.device))) return f;
+  return { id: 'other', label: 'Other' };
 }
 
 /** docs/BSPART.md §12: group → section. */

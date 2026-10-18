@@ -125,6 +125,7 @@ fn main() -> ExitCode {
         "report" => cmd_report(&args),
         "parts" => bs_cli::parts_cmd::run(&args.pos, &args.opts),
         "import" => import_cmd::run(&args.pos, &args.opts, &args.flags),
+        "models" => bs_cli::models_cmd::run(&args.pos, &args.opts, &args.flags),
         "mcp" => bs_cli::mcp::run_stdio(),
         "serve" => {
             let port = args.opt(&["port", "p"]).and_then(|s| s.parse().ok()).unwrap_or(bs_cli::hub::DEFAULT_PORT);

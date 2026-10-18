@@ -215,6 +215,7 @@ dependencies = [
  "base64 0.22.1",
  "bs-engine",
  "bs-import",
+ "bs-models",
  "bs-ngspice",
  "bs-parts",
  "bs-verify",

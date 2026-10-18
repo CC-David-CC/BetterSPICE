@@ -1,0 +1,455 @@
+// Symbol editor (docs/SYMBOL_FORMAT.md): grid canvas, pin tool, graphics tools, IC-box generator, auto-place
+// from a pin list, 8-orientation preview, live audit, save into a .bspart (symbol section) or a .bssym.
+// Opened from the Part Wizard ("Pins and package") and the library ("New symbol" / "Edit symbol") with
+// openSymbolEditor(target). Rendering uses the editor's own symbol pipeline (SvgPen / CanvasPen + userSymDef).
+import { render } from 'preact';
+import { useEffect, useMemo, useRef, useState } from 'preact/hooks';
+import { SvgPen, CanvasPen, drawSymbol, userSymDef, auditSymbol, symLayout, graphicBox, PIN_ROLES, PIN_SHAPES, type SymbolDoc, type SymPin, type SymGraphic, type PinSide } from '../editor/symbols/index';
+import type { SymState } from '../editor/symbols/types';
+import { hotkeysEnabled } from '../editor/signals';
+import { saveUserPart, saveUserSymbol } from '../editor/userlib';
+import { blankSymbol, fitBody, hitSymbol, icBox, moveGraphic, nextPinNumber, parsePinList, problemIndex, round, sideFor, type PinSpec, type Sel } from './model';
+import { SYMED_STYLE } from './style';
+
+export type SymbolEditorTarget =
+  /** standalone symbol: new (no symbol) or edit; default save = the user library (.bssym) */
+  | { kind: 'bssym'; symbol?: SymbolDoc; onSave?: (sym: SymbolDoc) => void }
+  /** the `symbol` section of a .bspart; pins start from package.pins; default save = the user library (.bspart) */
+  | { kind: 'bspart'; bspart: any; onSave?: (bspart: any) => void }
+  /** from the Part Wizard: package pins (number, name, function) and the part number; onSave gets the symbol */
+  | { kind: 'pins'; pins: PinSpec[]; mpn?: string; symbol?: SymbolDoc; onSave: (sym: SymbolDoc) => void };
+
+type Tool = 'select' | 'pin' | 'line' | 'rect' | 'circle' | 'arc' | 'polyline' | 'text';
+const TOOLS: { id: Tool; label: string; key: string }[] = [
+  { id: 'select', label: 'Select', key: 'V' }, { id: 'pin', label: 'Pin', key: 'P' }, { id: 'line', label: 'Line', key: 'L' },
+  { id: 'rect', label: 'Rect', key: 'R' }, { id: 'circle', label: 'Circle', key: 'C' }, { id: 'arc', label: 'Arc', key: 'A' },
+  { id: 'polyline', label: 'Polyline', key: 'Y' }, { id: 'text', label: 'Text', key: 'T' },
+];
+const SIDES: { id: PinSide; name: string }[] = [{ id: 'l', name: 'Left' }, { id: 'r', name: 'Right' }, { id: 't', name: 'Top' }, { id: 'b', name: 'Bottom' }];
+const G = 20;
+const slugId = (s: string) => s.trim().toLowerCase().replace(/[^a-z0-9._-]+/g, '-').replace(/^-+|-+$/g, '') || 'new-symbol';
+
+function initialSymbol(t: SymbolEditorTarget): { sym: SymbolDoc; pkg?: string[] } {
+  if (t.kind === 'bssym') return { sym: t.symbol ? structuredClone(t.symbol) : blankSymbol() };
+  if (t.kind === 'bspart') {
+    const pk: PinSpec[] = (t.bspart?.package?.pins || []).map((p: any) => ({ number: String(p.number), name: String(p.name ?? ''), function: p.function }));
+    const mpn = String(t.bspart?.identity?.mpn || 'part');
+    if (t.bspart?.symbol) return { sym: { ...structuredClone(t.bspart.symbol), id: t.bspart.symbol.id || slugId(mpn) }, pkg: pk.map(p => p.number) };
+    return { sym: { bssym: 1, id: slugId(mpn), name: mpn, ...(pk.length ? icBox(pk, (t.bspart?.identity?.family || mpn).slice(0, 12)) : { body: [-3, -2, 3, 2], pins: [] }) }, pkg: pk.map(p => p.number) };
+  }
+  const mpn = t.mpn || 'part';
+  if (t.symbol) return { sym: structuredClone(t.symbol), pkg: t.pins.map(p => p.number) };
+  return { sym: { bssym: 1, id: slugId(mpn), name: mpn, ...(t.pins.length ? icBox(t.pins, mpn.slice(0, 12)) : { body: [-3, -2, 3, 2], pins: [] }) }, pkg: t.pins.map(p => p.number) };
+}
+
+/** Symbol markup (SVG children, local px) through the editor pipeline; every pin mapped so leads use pin colours. */
+function symbolMarkup(sym: SymbolDoc): string {
+  if (!sym.pins.length && !(sym.graphics || []).length) {
+    const [x0, y0, x1, y1] = sym.body.map(v => v * G);
+    return `<path d="M${x0} ${y0}H${x1}V${y1}H${x0}Z" stroke-width="1.4"/>`;
+  }
+  const map = { main: sym.pins.map((_, i) => i).filter(i => sym.pins[i].role !== 'nc'), aux: [] as [number, number][] };
+  const def = userSymDef(sym, map);
+  const s: SymState = { type: 'sym', p: {}, len: 0, pins: map.main.map(i => [sym.pins[i].at[0] * G, sym.pins[i].at[1] * G]) };
+  const pen = new SvgPen(0.7);
+  drawSymbol(pen, def, s);
+  return pen.out.join('');
+}
+
+/** One small canvas per orientation (rotate 0-3 quarter turns, mirrored or not): text stays upright like on the schematic. */
+function OrientPreview({ sym }: { sym: SymbolDoc }) {
+  const refs = useRef<(HTMLCanvasElement | null)[]>([]);
+  useEffect(() => {
+    const cs = getComputedStyle(document.documentElement);
+    const v = (n: string, d: string) => cs.getPropertyValue(n).trim() || d;
+    const th = { pin: () => v('--v-zero', '#7A7A7A'), body: v('--sch-body', '#D0D0D0'), label: v('--label', '#888'), value: v('--label-value', '#fff'), accent: v('--accent', '#FF6B00'), font: v('--font-sans', 'Barlow, sans-serif'), led: () => '255,255,255' };
+    const L = symLayout(sym);
+    const map = { main: sym.pins.map((_, i) => i).filter(i => sym.pins[i].role !== 'nc'), aux: [] as [number, number][] };
+    const def = userSymDef(sym, map);
+    const s: SymState = { type: 'sym', p: {}, len: 0, pins: map.main.map(i => [sym.pins[i].at[0] * G, sym.pins[i].at[1] * G]) };
+    let [x0, y0, x1, y1] = L.bbox;
+    for (const p of sym.pins) { x0 = Math.min(x0, p.at[0] * G); y0 = Math.min(y0, p.at[1] * G); x1 = Math.max(x1, p.at[0] * G); y1 = Math.max(y1, p.at[1] * G); }
+    const span = Math.max(x1 - x0, y1 - y0) + 16, cx = (x0 + x1) / 2, cy = (y0 + y1) / 2;
+    refs.current.forEach((cv, k) => {
+      if (!cv) return;
+      const dpr = window.devicePixelRatio || 1, W = cv.clientWidth || 96, H = cv.clientHeight || 96;
+      cv.width = Math.round(W * dpr); cv.height = Math.round(H * dpr);
+      const ctx = cv.getContext('2d')!;
+      ctx.setTransform(1, 0, 0, 1, 0, 0); ctx.clearRect(0, 0, cv.width, cv.height);
+      const sc = (Math.min(W, H) / span) * dpr, r = k & 3, m = k >= 4;
+      const c = [1, 0, -1, 0][r], sn = [0, 1, 0, -1][r];
+      // screen = R(r) * M(m) * (p - centre)
+      const a = c * (m ? -1 : 1), b = sn * (m ? -1 : 1);
+      ctx.setTransform(a * sc, b * sc, -sn * sc, c * sc, cv.width / 2, cv.height / 2);
+      ctx.translate(-cx, -cy);
+      ctx.lineCap = 'square'; ctx.lineJoin = 'miter';
+      try { drawSymbol(new CanvasPen(ctx, th), def, s); } catch { /* incomplete symbol while editing */ }
+    });
+  }, [sym]);
+  return <div class="se-orient">
+    {Array.from({ length: 8 }, (_, k) => <figure key={k}><canvas ref={el => { refs.current[k] = el; }} aria-label={`Rotated ${(k & 3) * 90}°${k >= 4 ? ', mirrored' : ''}`} /><figcaption>{(k & 3) * 90}°{k >= 4 ? ' · M' : ''}</figcaption></figure>)}
+  </div>;
+}
+
+function NumIn({ label, value, step = 1, onChange }: { label: string; value: number | undefined; step?: number; onChange: (v: number) => void }) {
+  return <label class="se-f"><span>{label}</span><input class="input" type="number" step={step} value={value ?? ''} onChange={e => { const v = parseFloat((e.currentTarget as HTMLInputElement).value); if (isFinite(v)) onChange(v); }} /></label>;
+}
+function TextIn({ label, value, onChange, placeholder }: { label: string; value: string | undefined; onChange: (v: string) => void; placeholder?: string }) {
+  return <label class="se-f"><span>{label}</span><input class="input" value={value ?? ''} placeholder={placeholder} onInput={e => onChange((e.currentTarget as HTMLInputElement).value)} /></label>;
+}
+
+export function SymbolEditor({ target, onClose }: { target: SymbolEditorTarget; onClose: () => void }) {
+  const init = useMemo(() => initialSymbol(target), []);
+  const [sym, setSymRaw] = useState<SymbolDoc>(init.sym);
+  const hist = useRef<{ undo: SymbolDoc[]; redo: SymbolDoc[] }>({ undo: [], redo: [] });
+  const [tool, setTool] = useState<Tool>('select');
+  const [sel, setSel] = useState<Sel>(null);
+  const [view, setView] = useState({ cx: 0, cy: 0, z: 2.2 });
+  const [size, setSize] = useState({ w: 0, h: 0 });
+  const [draft, setDraft] = useState<{ a: [number, number]; b: [number, number]; pts?: [number, number][] } | null>(null);
+  const [listText, setListText] = useState(() => (target.kind === 'pins' ? target.pins : init.sym.pins).map((p: any) => `${p.number} ${p.name || '-'}${p.function ? ' ' + p.function : ''}`).join('\n'));
+  const [status, setStatus] = useState('');
+  const svgRef = useRef<SVGSVGElement>(null);
+  const wrapRef = useRef<HTMLDivElement>(null);
+  const drag = useRef<{ kind: 'move' | 'pan' | 'draw'; sx: number; sy: number; start: [number, number]; orig: SymbolDoc; cx: number; cy: number; moved: boolean } | null>(null);
+
+  const setSym = (next: SymbolDoc, record = true) => {
+    if (record) { hist.current.undo.push(sym); if (hist.current.undo.length > 200) hist.current.undo.shift(); hist.current.redo = []; }
+    setSymRaw(next);
+  };
+  const undo = () => { const h = hist.current; const p = h.undo.pop(); if (p) { h.redo.push(sym); setSymRaw(p); setSel(null); } };
+  const redo = () => { const h = hist.current; const n = h.redo.pop(); if (n) { h.undo.push(sym); setSymRaw(n); setSel(null); } };
+
+  const audit = useMemo(() => auditSymbol(sym, init.pkg), [sym]);
+  const probs = useMemo(() => problemIndex([...audit.errors, ...audit.warnings]), [audit]);
+  const errPins = useMemo(() => problemIndex(audit.errors).pins, [audit]);
+  const markup = useMemo(() => { try { return symbolMarkup(sym); } catch { return ''; } }, [sym]);
+
+  // hotkeys of the schematic are off while the dialog is open
+  useEffect(() => { const prev = hotkeysEnabled.peek(); hotkeysEnabled.value = false; return () => { hotkeysEnabled.value = prev; }; }, []);
+  useEffect(() => {
+    const el = wrapRef.current; if (!el) return;
+    const ro = new ResizeObserver(() => setSize({ w: el.clientWidth, h: el.clientHeight }));
+    ro.observe(el);
+    return () => ro.disconnect();
+  }, []);
+  // fit the view to the symbol once the canvas has its real size
+  const fitted = useRef(false);
+  useEffect(() => { if (!fitted.current && wrapRef.current && size.w === wrapRef.current.clientWidth && size.w > 0) { fitted.current = true; fitView(); } }, [size]);
+  function fitView() {
+    const L = symLayout(sym);
+    let [x0, y0, x1, y1] = L.bbox;
+    for (const p of sym.pins) { x0 = Math.min(x0, p.at[0] * G); y0 = Math.min(y0, p.at[1] * G); x1 = Math.max(x1, p.at[0] * G); y1 = Math.max(y1, p.at[1] * G); }
+    const z = Math.max(0.6, Math.min(4, Math.min(size.w / (x1 - x0 + 160), size.h / (y1 - y0 + 160))));
+    setView({ cx: (x0 + x1) / 2, cy: (y0 + y1) / 2, z });
+  }
+
+  const vb = { x: view.cx - size.w / 2 / view.z, y: view.cy - size.h / 2 / view.z, w: size.w / view.z, h: size.h / view.z };
+  const toGrid = (e: { clientX: number; clientY: number }): [number, number] => {
+    const r = svgRef.current!.getBoundingClientRect();
+    return [(vb.x + ((e.clientX - r.left) / r.width) * vb.w) / G, (vb.y + ((e.clientY - r.top) / r.height) * vb.h) / G];
+  };
+  const snap = (v: number, fine: boolean) => (fine ? round(Math.round(v * 10) / 10) : Math.round(v * 2) / 2);
+
+  /* ---------------------------------------------------------- edits */
+  const updPin = (i: number, p: Partial<SymPin>) => setSym({ ...sym, pins: sym.pins.map((q, k) => (k === i ? { ...q, ...p } : q)) });
+  const updG = (i: number, g: Partial<SymGraphic>) => setSym({ ...sym, graphics: (sym.graphics || []).map((q, k) => (k === i ? ({ ...q, ...g } as SymGraphic) : q)) });
+  const del = () => {
+    if (!sel) return;
+    if (sel.kind === 'pin') setSym({ ...sym, pins: sym.pins.filter((_, k) => k !== sel.i) });
+    else { const gs = (sym.graphics || []).filter((_, k) => k !== sel.i); setSym({ ...sym, graphics: gs.length ? gs : undefined }); }
+    setSel(null);
+  };
+  const ensureGraphics = (s: SymbolDoc): SymGraphic[] => {
+    // the first drawn graphic replaces the implicit body rectangle: keep the outline as an explicit rect
+    if (s.graphics) return s.graphics.slice();
+    return [{ kind: 'rect', at: [s.body[0], s.body[1]], to: [s.body[2], s.body[3]] }];
+  };
+  const addGraphic = (g: SymGraphic) => { const gs = ensureGraphics(sym); gs.push(g); setSym({ ...sym, graphics: gs }); setSel({ kind: 'g', i: gs.length - 1 }); };
+  const genIcBox = () => {
+    const specs: PinSpec[] = sym.pins.length ? sym.pins.map(p => ({ number: p.number, name: p.name, role: p.role })) : target.kind === 'pins' ? target.pins : [];
+    if (!specs.length) { setStatus('Add pins first (pin tool or the pin list), then generate the IC box.'); return; }
+    const g = icBox(specs, sym.title || sym.name || '');
+    setSym({ ...sym, ...g, graphics: undefined, titleAt: g.titleAt });
+    setSel(null); setStatus(`IC box: ${g.pins.length} pins, body ${g.body.join(', ')}`);
+    requestAnimationFrame(fitView);
+  };
+  const placeFromList = () => {
+    const specs = parsePinList(listText);
+    if (!specs.length) { setStatus('The pin list is empty: one pin per line, "number name function" (e.g. "1 VIN in").'); return; }
+    // keep functions from the wizard's package table when the numbers match
+    const fn = new Map((target.kind === 'pins' ? target.pins : []).map(p => [p.number, p.function]));
+    const g = icBox(specs.map(s => ({ ...s, function: s.function || fn.get(s.number) })), sym.title || sym.name || '', true);
+    setSym({ ...sym, ...g, graphics: undefined, titleAt: g.titleAt });
+    setSel(null); setStatus(`Placed ${g.pins.length} pins from the list`);
+    requestAnimationFrame(fitView);
+  };
+
+  /* ---------------------------------------------------------- pointer */
+  const onDown = (e: PointerEvent) => {
+    const [gx, gy] = toGrid(e);
+    (e.currentTarget as Element).setPointerCapture?.(e.pointerId);
+    if (e.button === 1 || e.button === 2) { drag.current = { kind: 'pan', sx: e.clientX, sy: e.clientY, start: [gx, gy], orig: sym, cx: view.cx, cy: view.cy, moved: false }; return; }
+    const fine = e.altKey;
+    if (tool === 'select') {
+      const h = hitSymbol(sym, gx, gy, Math.max(0.2, 8 / (view.z * G)));
+      setSel(h);
+      drag.current = h ? { kind: 'move', sx: e.clientX, sy: e.clientY, start: [gx, gy], orig: sym, cx: 0, cy: 0, moved: false } : { kind: 'pan', sx: e.clientX, sy: e.clientY, start: [gx, gy], orig: sym, cx: view.cx, cy: view.cy, moved: false };
+      return;
+    }
+    if (tool === 'pin') {
+      const x = Math.round(gx), y = Math.round(gy);
+      if (sym.pins.some(p => p.at[0] === x && p.at[1] === y)) { setStatus(`A pin already sits at [${x}, ${y}].`); return; }
+      const side = sideFor(sym.body, x, y);
+      const n = nextPinNumber(sym);
+      setSym({ ...sym, pins: [...sym.pins, { name: 'P' + n, number: n, at: [x, y], side, role: 'passive' }] });
+      setSel({ kind: 'pin', i: sym.pins.length });
+      return;
+    }
+    if (tool === 'text') { addGraphic({ kind: 'text', at: [snap(gx, fine), snap(gy, fine)], text: 'Text', size: 0.5 }); setTool('select'); return; }
+    const p: [number, number] = [snap(gx, fine), snap(gy, fine)];
+    if (tool === 'polyline') {
+      if (draft?.pts) {
+        const last = draft.pts[draft.pts.length - 1];
+        if (e.detail >= 2 || (last[0] === p[0] && last[1] === p[1])) { finishPolyline(); return; }
+        setDraft({ ...draft, pts: [...draft.pts, p], b: p });
+      } else setDraft({ a: p, b: p, pts: [p] });
+      return;
+    }
+    setDraft({ a: p, b: p });
+    drag.current = { kind: 'draw', sx: e.clientX, sy: e.clientY, start: p, orig: sym, cx: 0, cy: 0, moved: false };
+  };
+  const finishPolyline = () => {
+    if (draft?.pts && draft.pts.length >= 2) addGraphic({ kind: 'polyline', pts: draft.pts });
+    setDraft(null);
+  };
+  const onMove = (e: PointerEvent) => {
+    const d = drag.current;
+    const [gx, gy] = toGrid(e);
+    if (draft?.pts && !d) { setDraft({ ...draft, b: [snap(gx, e.altKey), snap(gy, e.altKey)] }); return; }
+    if (!d) return;
+    if (Math.abs(e.clientX - d.sx) + Math.abs(e.clientY - d.sy) > 3) d.moved = true;
+    if (d.kind === 'pan') { setView(v => ({ ...v, cx: d.cx - (e.clientX - d.sx) / v.z, cy: d.cy - (e.clientY - d.sy) / v.z })); return; }
+    if (d.kind === 'draw') { setDraft({ a: d.start, b: [snap(gx, e.altKey), snap(gy, e.altKey)] }); return; }
+    if (d.kind === 'move' && sel && d.moved) {
+      if (sel.kind === 'pin') {
+        const dx = Math.round(gx - d.start[0]), dy = Math.round(gy - d.start[1]);
+        const p0 = d.orig.pins[sel.i];
+        const at: [number, number] = [p0.at[0] + dx, p0.at[1] + dy];
+        setSymRaw({ ...d.orig, pins: d.orig.pins.map((q, k) => (k === sel.i ? { ...q, at, side: sideFor(d.orig.body, at[0], at[1]) } : q)) });
+      } else {
+        const dx = snap(gx - d.start[0], e.altKey), dy = snap(gy - d.start[1], e.altKey);
+        setSymRaw({ ...d.orig, graphics: (d.orig.graphics || []).map((q, k) => (k === sel.i ? moveGraphic(q, dx, dy) : q)) });
+      }
+    }
+  };
+  const onUp = () => {
+    const d = drag.current;
+    drag.current = null;
+    if (!d) return;
+    if (d.kind === 'move' && d.moved) { hist.current.undo.push(d.orig); hist.current.redo = []; }
+    if (d.kind === 'draw' && draft) {
+      const { a, b } = draft;
+      if (a[0] !== b[0] || a[1] !== b[1]) {
+        if (tool === 'line') addGraphic({ kind: 'line', at: a, to: b });
+        else if (tool === 'rect') addGraphic({ kind: 'rect', at: [Math.min(a[0], b[0]), Math.min(a[1], b[1])], to: [Math.max(a[0], b[0]), Math.max(a[1], b[1])] });
+        else if (tool === 'circle') addGraphic({ kind: 'circle', at: a, r: round(Math.hypot(b[0] - a[0], b[1] - a[1])) });
+        else if (tool === 'arc') addGraphic({ kind: 'arc', at: a, r: round(Math.hypot(b[0] - a[0], b[1] - a[1])), start: 180, end: 0 });
+      }
+      setDraft(null);
+    }
+  };
+  const onWheel = (e: WheelEvent) => {
+    e.preventDefault();
+    const [gx, gy] = toGrid(e);
+    const f = Math.exp(-e.deltaY * 0.0015);
+    setView(v => { const z = Math.max(0.4, Math.min(8, v.z * f)); const k = v.z / z; return { z, cx: gx * G + (v.cx - gx * G) * k, cy: gy * G + (v.cy - gy * G) * k }; });
+  };
+  useEffect(() => {
+    const el = svgRef.current; if (!el) return;
+    const w = (e: WheelEvent) => onWheel(e);
+    el.addEventListener('wheel', w, { passive: false });
+    return () => el.removeEventListener('wheel', w);
+  });
+
+  /* ---------------------------------------------------------- keys */
+  useEffect(() => {
+    const k = (e: KeyboardEvent) => {
+      const typing = /^(INPUT|TEXTAREA|SELECT)$/.test((e.target as HTMLElement)?.tagName || '');
+      if (e.key === 'Escape') { if (draft) { setDraft(null); return; } if (tool !== 'select') { setTool('select'); return; } e.stopPropagation(); onClose(); return; }
+      if (typing) return;
+      if ((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === 'z') { e.preventDefault(); e.shiftKey ? redo() : undo(); return; }
+      if ((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === 'y') { e.preventDefault(); redo(); return; }
+      if (e.key === 'Delete' || e.key === 'Backspace') { e.preventDefault(); del(); return; }
+      if (e.key === 'Enter' && draft?.pts) { finishPolyline(); return; }
+      if (e.ctrlKey || e.metaKey || e.altKey) return;
+      const t = TOOLS.find(x => x.key.toLowerCase() === e.key.toLowerCase());
+      if (t) { setTool(t.id); setDraft(null); e.preventDefault(); }
+      if (e.key.toLowerCase() === 'f') fitView();
+    };
+    window.addEventListener('keydown', k, true);
+    return () => window.removeEventListener('keydown', k, true);
+  });
+
+  /* ---------------------------------------------------------- save */
+  const canSave = !audit.errors.length;
+  const doSave = async (mode: 'target' | 'library' | 'download') => {
+    if (!canSave) { setStatus(`Fix ${audit.errors.length} error${audit.errors.length > 1 ? 's' : ''} first: ${audit.errors[0]}`); return; }
+    const out: SymbolDoc = { bssym: 1, ...sym };
+    try {
+      if (mode === 'download') {
+        const text = JSON.stringify(out, null, 2) + '\n';
+        const a = document.createElement('a');
+        a.href = URL.createObjectURL(new Blob([text], { type: 'application/json' }));
+        a.download = `${out.id}.bssym`; a.click(); setTimeout(() => URL.revokeObjectURL(a.href), 1000);
+        setStatus(`Downloaded ${out.id}.bssym`);
+        return;
+      }
+      if (target.kind === 'pins') { target.onSave(out); onClose(); return; }
+      if (target.kind === 'bspart') {
+        const { bssym: _v, ...section } = out;
+        const bs = { ...target.bspart, symbol: section };
+        if (target.onSave && mode === 'target') target.onSave(bs);
+        else { const it = await saveUserPart(bs); setStatus(`Saved ${it.file} to My parts`); }
+        if (mode === 'target') onClose();
+        return;
+      }
+      if (target.onSave && mode === 'target') { target.onSave(out); onClose(); return; }
+      const it = await saveUserSymbol(out);
+      setStatus(`Saved ${it.file} to My parts`);
+      if (mode === 'target') onClose();
+    } catch (e) { setStatus(`Could not save: ${e instanceof Error ? e.message : String(e)}`); }
+  };
+  (window as any).__bsSymbolEditor = { sym, setSym: (s: SymbolDoc) => setSym(s), save: doSave, audit, genIcBox, placeFromList, setListText };
+
+  /* ---------------------------------------------------------- render */
+  const L = symLayout(sym);
+  const selPin = sel?.kind === 'pin' ? sym.pins[sel.i] : undefined;
+  const selG = sel?.kind === 'g' ? (sym.graphics || [])[sel.i] : undefined;
+  const gridStep = view.z * G >= 14 ? 1 : 5;
+  const [bx0, by0, bx1, by1] = sym.body.map(v => v * G);
+  const pinMark = (p: SymPin, i: number) => {
+    const x = p.at[0] * G, y = p.at[1] * G;
+    const bad = errPins.has(i), warn = probs.pins.has(i), on = sel?.kind === 'pin' && sel.i === i;
+    return <g key={'pm' + i}>
+      {on && <circle cx={x} cy={y} r={7} class="se-selring" />}
+      {p.role !== 'nc' && <rect x={x - 3} y={y - 3} width={6} height={6} class={'se-pin' + (bad ? ' bad' : warn ? ' warn' : '')} />}
+    </g>;
+  };
+  const selBox = selG ? graphicBox(selG) : selPin ? (() => { const pl = L.pins[sel!.i]; return pl ? [Math.min(pl.at[0], pl.end[0]) - 4, Math.min(pl.at[1], pl.end[1]) - 4, Math.max(pl.at[0], pl.end[0]) + 4, Math.max(pl.at[1], pl.end[1]) + 4] : null; })() : null;
+  const draftEl = draft && (() => {
+    const [a, b] = [draft.a.map(v => v * G), draft.b.map(v => v * G)];
+    if (draft.pts) return <polyline class="se-draft" points={[...draft.pts.map(q => q.map(v => v * G).join(',')), b.join(',')].join(' ')} />;
+    if (tool === 'line') return <line class="se-draft" x1={a[0]} y1={a[1]} x2={b[0]} y2={b[1]} />;
+    if (tool === 'rect') return <rect class="se-draft" x={Math.min(a[0], b[0])} y={Math.min(a[1], b[1])} width={Math.abs(b[0] - a[0])} height={Math.abs(b[1] - a[1])} />;
+    const r = Math.hypot(b[0] - a[0], b[1] - a[1]);
+    return <circle class="se-draft" cx={a[0]} cy={a[1]} r={r} />;
+  })();
+  const title = target.kind === 'bspart' ? `Symbol of ${target.bspart?.identity?.mpn || 'part'}` : target.kind === 'pins' ? `Symbol for ${target.mpn || 'the new part'}` : target.symbol ? `Edit symbol ${target.symbol.id}` : 'New symbol';
+  const saveLabel = target.kind === 'pins' ? 'Use in part' : target.kind === 'bspart' ? (target.onSave ? 'Save to part' : 'Save part to My parts') : (target.onSave ? 'Save' : 'Save to My parts');
+
+  return (
+    <div class="backdrop" onMouseDown={e => { if (e.target === e.currentTarget) onClose(); }}>
+      <style>{SYMED_STYLE}</style>
+      <div class="dlg symed" role="dialog" aria-label="Symbol editor">
+        <div class="dlg-h">
+          <h2>{title}</h2>
+          <label class="se-idf"><span>Id</span><input class="input" value={sym.id} onInput={e => setSym({ ...sym, id: slugId((e.currentTarget as HTMLInputElement).value) }, false)} /></label>
+          <label class="se-idf"><span>Title</span><input class="input" value={sym.title || ''} onInput={e => setSym({ ...sym, title: (e.currentTarget as HTMLInputElement).value }, false)} /></label>
+          <span class="pill">Pins <b>{sym.pins.length}</b></span>
+          <span class={'pill'}><i class={audit.errors.length ? 'err' : audit.warnings.length ? 'off' : ''} />{audit.errors.length ? `${audit.errors.length} error${audit.errors.length > 1 ? 's' : ''}` : audit.warnings.length ? `${audit.warnings.length} warning${audit.warnings.length > 1 ? 's' : ''}` : 'Audit clean'}</span>
+          <span class="x">Esc closes · Ctrl+Z undo · wheel zoom · right-drag pan</span>
+        </div>
+        <div class="se-body">
+          <div class="se-tools" role="toolbar" aria-label="Symbol tools">
+            {TOOLS.map(t => <button key={t.id} class={'se-tool' + (tool === t.id ? ' on' : '')} title={`${t.label} (${t.key})`} onClick={() => { setTool(t.id); setDraft(null); }}><span>{t.label}</span><kbd>{t.key}</kbd></button>)}
+            <hr />
+            <button class="se-tool" onClick={genIcBox} title="Lay the pins out as an IC box: supplies on top, grounds at the bottom, outputs right, inputs left"><span>IC box</span></button>
+            <button class="se-tool" onClick={() => { setSym({ ...sym, body: fitBody(sym) }); }} title="Shrink / grow the body to the pins"><span>Fit body</span></button>
+            <button class="se-tool" onClick={fitView} title="Zoom to the symbol (F)"><span>Zoom fit</span><kbd>F</kbd></button>
+            <button class="se-tool" disabled={!sel} onClick={del} title="Delete the selection (Del)"><span>Delete</span><kbd>Del</kbd></button>
+            <button class="se-tool" disabled={!hist.current.undo.length} onClick={undo}><span>Undo</span></button>
+          </div>
+          <div class="se-canvas" ref={wrapRef}>
+            <svg ref={svgRef} viewBox={`${vb.x} ${vb.y} ${vb.w} ${vb.h}`} width={size.w} height={size.h}
+              onPointerDown={e => onDown(e as any)} onPointerMove={e => onMove(e as any)} onPointerUp={onUp} onContextMenu={e => e.preventDefault()}
+              onDblClick={() => { if (draft?.pts) finishPolyline(); }} class={'tool-' + tool}>
+              <defs><pattern id="se-grid" width={G * gridStep} height={G * gridStep} patternUnits="userSpaceOnUse"><circle cx={0} cy={0} r={1.4 / view.z} class="se-dot" /></pattern></defs>
+              <rect x={vb.x} y={vb.y} width={vb.w} height={vb.h} fill="url(#se-grid)" />
+              <path d={`M${vb.x} 0H${vb.x + vb.w}M0 ${vb.y}V${vb.y + vb.h}`} class="se-axis" />
+              <rect x={bx0} y={by0} width={bx1 - bx0} height={by1 - by0} class="se-bodybox" />
+              <g class="se-sym" fill="none" stroke="currentColor" stroke-linecap="square" stroke-linejoin="miter" dangerouslySetInnerHTML={{ __html: markup }} />
+              {(sym.graphics || []).map((g, i) => probs.graphics.has(i) ? (() => { const b = graphicBox(g); return b ? <rect key={'gw' + i} x={b[0] - 3} y={b[1] - 3} width={b[2] - b[0] + 6} height={b[3] - b[1] + 6} class="se-warnbox" /> : null; })() : null)}
+              {sym.pins.map(pinMark)}
+              {selBox && <rect x={selBox[0] - 2} y={selBox[1] - 2} width={selBox[2] - selBox[0] + 4} height={selBox[3] - selBox[1] + 4} class="se-selbox" />}
+              {draftEl}
+            </svg>
+            {status && <div class="se-status" role="status">{status}</div>}
+          </div>
+          <div class="se-side">
+            <div class="card"><h5>{selPin ? `Pin ${selPin.number}` : selG ? `Graphic · ${selG.kind}` : 'Body'} <span>{selPin || selG ? 'selected' : 'grid units'}</span></h5>
+              <div class="se-props">
+                {selPin && sel?.kind === 'pin' && <>
+                  <TextIn label="Name" value={selPin.name} onChange={v => updPin(sel.i, { name: v })} />
+                  <TextIn label="Number" value={selPin.number} onChange={v => updPin(sel.i, { number: v.trim() })} />
+                  <NumIn label="X" value={selPin.at[0]} onChange={v => updPin(sel.i, { at: [Math.round(v), selPin.at[1]] })} />
+                  <NumIn label="Y" value={selPin.at[1]} onChange={v => updPin(sel.i, { at: [selPin.at[0], Math.round(v)] })} />
+                  <label class="se-f"><span>Side</span><select class="input" value={selPin.side} onChange={e => updPin(sel.i, { side: (e.currentTarget as HTMLSelectElement).value as PinSide })}>{SIDES.map(s => <option key={s.id} value={s.id}>{s.name}</option>)}</select></label>
+                  <label class="se-f"><span>Role</span><select class="input" value={selPin.role || 'unspecified'} onChange={e => updPin(sel.i, { role: (e.currentTarget as HTMLSelectElement).value as any })}>{PIN_ROLES.map(r => <option key={r} value={r}>{r.replace('_', ' ')}</option>)}</select></label>
+                  <label class="se-f"><span>Shape</span><select class="input" value={selPin.shape || 'line'} onChange={e => updPin(sel.i, { shape: (e.currentTarget as HTMLSelectElement).value as any })}>{PIN_SHAPES.map(r => <option key={r} value={r}>{r.replace('_', ' ')}</option>)}</select></label>
+                  <NumIn label="Length" value={selPin.length} step={0.5} onChange={v => updPin(sel.i, { length: Math.max(0, v) })} />
+                </>}
+                {selG && sel?.kind === 'g' && <>
+                  {'at' in selG && <><NumIn label="X" step={0.1} value={(selG as any).at[0]} onChange={v => updG(sel.i, { at: [v, (selG as any).at[1]] } as any)} /><NumIn label="Y" step={0.1} value={(selG as any).at[1]} onChange={v => updG(sel.i, { at: [(selG as any).at[0], v] } as any)} /></>}
+                  {'to' in selG && <><NumIn label="To X" step={0.1} value={(selG as any).to[0]} onChange={v => updG(sel.i, { to: [v, (selG as any).to[1]] } as any)} /><NumIn label="To Y" step={0.1} value={(selG as any).to[1]} onChange={v => updG(sel.i, { to: [(selG as any).to[0], v] } as any)} /></>}
+                  {'r' in selG && <NumIn label="Radius" step={0.1} value={(selG as any).r} onChange={v => updG(sel.i, { r: Math.max(0.05, v) } as any)} />}
+                  {selG.kind === 'arc' && <><NumIn label="Start °" value={selG.start} step={15} onChange={v => updG(sel.i, { start: v } as any)} /><NumIn label="End °" value={selG.end} step={15} onChange={v => updG(sel.i, { end: v } as any)} /></>}
+                  {selG.kind === 'text' && <><TextIn label="Text" value={selG.text} onChange={v => updG(sel.i, { text: v } as any)} /><NumIn label="Size" step={0.1} value={selG.size ?? 0.5} onChange={v => updG(sel.i, { size: Math.max(0.2, v) } as any)} /></>}
+                  {selG.kind === 'polyline' && <label class="se-f se-check"><input type="checkbox" checked={!!selG.closed} onChange={e => updG(sel.i, { closed: (e.currentTarget as HTMLInputElement).checked } as any)} /><span>Closed</span></label>}
+                  {selG.kind !== 'text' && <NumIn label="Width px" step={0.5} value={(selG as any).width ?? 2} onChange={v => updG(sel.i, { width: Math.max(0.5, Math.min(4, v)) } as any)} />}
+                </>}
+                {!sel && <>
+                  {(['x0', 'y0', 'x1', 'y1'] as const).map((k, j) => <NumIn key={k} label={k} step={0.5} value={sym.body[j]} onChange={v => { const b = sym.body.slice() as [number, number, number, number]; b[j] = v; setSym({ ...sym, body: b }); }} />)}
+                  <TextIn label="Name" value={sym.name} placeholder="shown in the library" onChange={v => setSym({ ...sym, name: v }, false)} />
+                  <label class="se-f"><span>Pin names</span><select class="input" value={sym.pinNames || 'inside'} onChange={e => setSym({ ...sym, pinNames: (e.currentTarget as HTMLSelectElement).value as any })}><option value="inside">Inside</option><option value="hidden">Hidden</option></select></label>
+                  <label class="se-f"><span>Pin numbers</span><select class="input" value={sym.pinNumbers || 'outside'} onChange={e => setSym({ ...sym, pinNumbers: (e.currentTarget as HTMLSelectElement).value as any })}><option value="outside">Outside</option><option value="hidden">Hidden</option></select></label>
+                </>}
+              </div>
+            </div>
+            <div class="card"><h5>Audit <span>live</span></h5>
+              <ul class="se-audit">
+                {!audit.errors.length && !audit.warnings.length && <li class="ok">No drawing outside the body, no overlapping names, every pin on the grid.</li>}
+                {audit.errors.map((m, i) => <li key={'e' + i} class="e">{m}</li>)}
+                {audit.warnings.map((m, i) => <li key={'w' + i} class="w">{m}</li>)}
+              </ul>
+            </div>
+            <div class="card"><h5>Orientations <span>as placed on the schematic</span></h5><OrientPreview sym={sym} /></div>
+            <div class="card"><h5>Pin list <span>number name function · one per line</span></h5>
+              <textarea class="input se-list" value={listText} spellcheck={false} onInput={e => setListText((e.currentTarget as HTMLTextAreaElement).value)} aria-label="Pin list" />
+              <div class="se-row"><button class="btn2 sm" onClick={placeFromList}>Auto-place pins</button><span>"VIN:t" forces a side</span></div>
+            </div>
+          </div>
+        </div>
+        <div class="dlg-f">
+          <span class="se-hint">{tool === 'pin' ? 'Click a grid point outside the body to add a pin; its side follows the body.' : tool === 'polyline' ? 'Click points; double-click or Enter finishes.' : tool === 'select' ? 'Click to select, drag to move (Alt: fine steps). Pins snap to whole grid units.' : 'Drag to draw (Alt: fine steps). Symbols are outline only.'}</span>
+          <span class="grow" />
+          <button class="btn2" onClick={onClose}>Cancel</button>
+          <button class="btn2" onClick={() => doSave('download')} disabled={!canSave}>Download .bssym</button>
+          {target.kind !== 'pins' && target.onSave && <button class="btn2" onClick={() => doSave('library')} disabled={!canSave}>Save to My parts</button>}
+          <button class="btn2 pri" onClick={() => doSave('target')} disabled={!canSave} title={canSave ? '' : audit.errors[0]}>{saveLabel}</button>
+        </div>
+      </div>
+    </div>
+  );
+}
+
+/** Open the symbol editor as a modal over the app. Returns a function that closes it. */
+export function openSymbolEditor(target: SymbolEditorTarget): () => void {
+  const host = document.createElement('div');
+  host.className = 'bs-symbol-editor-host';
+  document.body.appendChild(host);
+  let closed = false;
+  const close = () => { if (closed) return; closed = true; render(null, host); host.remove(); };
+  render(<SymbolEditor target={target} onClose={close} />, host);
+  return close;
+}

@@ -171,7 +171,10 @@ export function checkCircuit(c) {
     const touches = e.pins.length + e.wireEnds.length + e.labels.length;
     if (e.pins.length && touches < 2) {
       const x = e.pins[0];
-      E(`part ${x.id} pin ${x.name} at ${fmt(e.p)}: touches nothing (E_UNCONNECTED_PIN)`);
+      // unused outputs / optional pins of extended ICs (logic packages, muxes...) are fine left open, as in the engine
+      const xp = ids.get(x.id), xd = xp && DEVICES[xp.type];
+      if (xd && xd.ext && !xd.two) W(`part ${x.id} pin ${x.name} at ${fmt(e.p)}: left open (E_UNCONNECTED_PIN warning)`);
+      else E(`part ${x.id} pin ${x.name} at ${fmt(e.p)}: touches nothing (E_UNCONNECTED_PIN)`);
     }
     if (!e.pins.length && e.wireEnds.length === 1 && !e.labels.length) E(`wire ${e.wireEnds[0]}: end at ${fmt(e.p)} is dangling (no pin, wire or label there)`);
   }

@@ -210,6 +210,133 @@ try {
     check('ctrl log() lines reach the Console panel', ok, `${r.engine}: ${r.lines.join(' | ') || 'no console lines'}${r.errs.length ? ' · ' + r.errs.join(' | ') : ''}`);
   });
 
+  /* ---------------------------------------------------------- symbol editor: build, save to My parts, load back */
+  await run('symbol editor', async () => {
+    await boot();
+    await page.waitForFunction(() => window.__bsState.U.userLibReady.peek(), { timeout: 20000 });
+    await ev(async () => { const m = await window.__bsState.SE(); window.__seClose = m.openSymbolEditor({ kind: 'bssym' }); });
+    await page.waitForSelector('.dlg.symed svg', { timeout: 10000 });
+    await sleep(300);
+    // pins from a pin list (Auto-place), then one more pin with the Pin tool by clicking the canvas
+    await ev(() => { const S = window.__bsSymbolEditor; S.setListText('1 VIN in\n2 GND gnd\n3 EN in\n4 VOUT out'); });
+    await sleep(50);
+    await page.evaluate(() => [...document.querySelectorAll('.symed button')].find(b => b.textContent.trim() === 'Auto-place pins').click());
+    await sleep(100);
+    await ev(() => { const S = window.__bsSymbolEditor; S.setSym({ ...S.sym, id: 'e2e-ldo', title: 'E2E' }); });
+    await sleep(50);
+    await page.evaluate(() => [...document.querySelectorAll('.symed .se-tool')].find(b => b.textContent.startsWith('Pin')).click());
+    const box = await page.evaluate(() => { const r = document.querySelector('.symed svg').getBoundingClientRect(); const S = window.__bsSymbolEditor.sym; const vb = document.querySelector('.symed svg').viewBox.baseVal; return { r: { x: r.left, y: r.top, w: r.width, h: r.height }, vb: { x: vb.x, y: vb.y, w: vb.width, h: vb.height }, body: S.body }; });
+    // a grid point two units right of the body, on its middle row
+    const gx = Math.ceil(box.body[2]) + 2, gy = 0;
+    const sx = box.r.x + ((gx * 20 - box.vb.x) / box.vb.w) * box.r.w, sy = box.r.y + ((gy * 20 - box.vb.y) / box.vb.h) * box.r.h;
+    await page.mouse.click(sx, sy);
+    await sleep(150);
+    const st = await ev(() => { const S = window.__bsSymbolEditor; return { pins: S.sym.pins.map(p => `${p.number}:${p.name}:${p.side}:${p.at.join(',')}`), errors: S.audit.errors, warnings: S.audit.warnings }; });
+    check('symbol editor: auto-place 4 pins + pin tool click', st.pins.length === 5 && !st.errors.length, `${st.pins.join(' ')}${st.errors.length ? ' · ' + st.errors[0] : ''}`);
+    await page.evaluate(() => [...document.querySelectorAll('.symed .dlg-f button')].find(b => b.textContent.trim() === 'Save to My parts').click());
+    await sleep(500);
+    const saved = await ev(() => { const it = window.__bsState.U.userParts.peek().find(p => p.id === 'user:e2e-ldo.bssym'); return it ? { pins: it.data.pins.length, err: it.error || '' } : null; });
+    check('symbol editor: Save to My parts writes e2e-ldo.bssym', !!saved && saved.pins === 5 && !saved.err, JSON.stringify(saved));
+    await ev(() => window.__seClose && window.__seClose());
+    // load it back into a fresh editor
+    const back = await ev(async () => {
+      const m = await window.__bsState.SE();
+      const it = window.__bsState.U.userParts.peek().find(p => p.id === 'user:e2e-ldo.bssym');
+      const close = m.openSymbolEditor({ kind: 'bssym', symbol: it.data });
+      await new Promise(r => setTimeout(r, 300));
+      const s = window.__bsSymbolEditor.sym; close();
+      return { id: s.id, pins: s.pins.length, title: s.title, dlg: !!document.querySelector('.dlg.symed') };
+    });
+    check('symbol editor: reopening loads the saved symbol', back.id === 'e2e-ldo' && back.pins === 5 && back.title === 'E2E' && !back.dlg, JSON.stringify(back));
+  });
+
+  /* ---------------------------------------------------------- .bspart kinds -> device types */
+  await run('kinds', async () => {
+    const idx = JSON.parse(fs.readFileSync(path.join(root, 'parts', 'templates', 'index.json'), 'utf8'));
+    await page.waitForFunction(() => window.__bsState.U.userLibReady.peek(), { timeout: 20000 });
+    const r = await ev(() => ({ rep: window.__bsState.kindDeviceReport(), libErr: window.__bsState.U.userParts.peek().filter(p => p.source === 'library' && p.error).map(p => p.error) }));
+    const map = new Map(r.rep.map(x => [x.kind, x]));
+    const bad = idx.map(t => t.kind).filter(k => !map.get(k)?.known).map(k => `${k}→${map.get(k)?.type ?? 'unmapped'}`);
+    check(`every template kind (${idx.length}) maps to a device type of this build`, !bad.length, bad.join(', '));
+    check('every parts/library .bspart converts to a placeable part', !r.libErr.length, r.libErr.slice(0, 4).join(' | '));
+  });
+
+  /* ---------------------------------------------------------- user part placement */
+  await run('user part', async () => {
+    await boot();
+    await page.waitForFunction(() => window.__bsState.U.userLibReady.peek(), { timeout: 20000 });
+    let [x, y] = await scr(30, 24); await page.mouse.click(x, y); await key('Escape'); // focus the canvas
+    const ok = await ev(() => window.__bsState.U.placeUserPart('lib:ap2112k-3.3.bspart'));
+    [x, y] = await scr(44, 26);
+    await page.mouse.move(x, y); await sleep(50); await page.mouse.click(x, y); await key('Escape');
+    const r = await ev(() => { const d = window.__bsState.C.doc.peek(); const p = d.parts[d.parts.length - 1]; return { id: p.id, type: p.type, variant: p.variant, model: p.p?.model, pins: p.pins, diags: window.__bsState.C.docDiags.peek().map(d => d.message), tool: window.__bsState.C.tool.peek().kind }; });
+    check('My parts: placeUserPart + click places AP2112 as a reg/ldo with its model', ok && r.type === 'reg' && r.variant === 'ldo' && r.model === 'AP2112K-3.3TRG1', JSON.stringify(r));
+  });
+
+  /* ---------------------------------------------------------- AI create_part / place_part */
+  await run('ai parts', async () => {
+    await boot();
+    const bs = JSON.parse(fs.readFileSync(path.join(root, 'parts', 'library', 'lm7805.bspart'), 'utf8'));
+    bs.identity.mpn = 'E2E7805'; delete bs.symbol;
+    bs.symbol = { id: 'e2e7805', title: '7805', body: [-3, -2, 3, 2], pins: [
+      { name: 'IN', number: '1', at: [-5, 0], side: 'l', role: 'power_in' }, { name: 'GND', number: '2', at: [-1, 4], side: 'b', role: 'power_in' },
+      { name: 'TAB', number: 'tab', at: [1, 4], side: 'b', role: 'power_in' }, { name: 'OUT', number: '3', at: [5, 0], side: 'r', role: 'power_out' }] };
+    const r = await ev(async bs => {
+      const { C, S } = window.__bsState;
+      C.openDoc({ bsc: 1, name: 'ai-parts', sim: { dt: 1e-6, speed: 1e-3, vRange: 10 }, parts: [{ id: 'GND1', type: 'gnd', pins: [[11, 16]] }, { id: 'V1', type: 'vdc', pins: [[2, 10], [2, 16]], p: { v: 9 } }, { id: 'R1', type: 'res', pins: [[16, 10], [16, 16]], p: { r: 100 } }],
+        wires: [[2, 10, 5, 10], [2, 16, 11, 16], [11, 16, 16, 16], [11, 14, 11, 16], [15, 10, 16, 10]], labels: [], probes: [] });
+      const res = await window.__bsBridge.callAsAgent('apply', { ops: [{ op: 'create_part', bspart: bs }, { op: 'place_part', partRef: 'E2E7805', at: [10, 10] }] }, 'e2e');
+      const bad = [];
+      for (const o of [{ op: 'create_symbol', symbol: { id: 'bad', body: [-2, -2, 2, 2], pins: [{ name: 'A', number: '1', at: [-3, 0.5], side: 'l' }] } },
+        { op: 'create_symbol', symbol: { id: 'bad', body: [-2, -2, 2, 2], pins: [{ name: 'A', number: '1', at: [-3, 0], side: 'l' }, { name: 'B', number: '1', at: [3, 0], side: 'r' }] } },
+        { op: 'create_symbol', symbol: { id: 'bad', body: [-2, -2, 2, 2], pins: [] } }]) {
+        C.clearDocDiags(); C.applyOps(o, 'ai:e2e'); bad.push(C.docDiags.peek().map(d => d.message).join(' '));
+      }
+      C.clearDocDiags();
+      S.play(); await new Promise(r => setTimeout(r, 900)); S.pause();
+      const u = C.doc.peek().parts.find(p => p.symbol === 'e2e7805');
+      return { res: JSON.stringify(res).slice(0, 160), u: u ? { id: u.id, symPins: u.symPins, type: u.type } : null, i: S.partReading('R1')?.i, errs: S.diags.peek().filter(d => d.severity === 'error').map(d => d.code + ' ' + d.message), bad, embedded: !!C.doc.peek().symbols?.e2e7805 && !!C.doc.peek().partDefs?.E2E7805 };
+    }, bs);
+    check('AI create_part + place_part: custom symbol, tab tied to GND, simulates (I(R1) ≈ 50 mA)', !!r.u && r.embedded && JSON.stringify(r.u.symPins) === '["1","3",["2","tab"]]' && Math.abs(r.i - 0.05) < 0.003 && !r.errs.length, `${JSON.stringify(r.u)} I(R1)=${r.i} ${r.errs.join(' | ')}`);
+    const want = [/off the 20 px grid/, /duplicate pin number "1"/, /pins: missing/];
+    check('AI symbol ops reject bad symbols with exact messages', r.bad.every((m, i) => want[i].test(m)), r.bad.join(' || '));
+  });
+
+  /* ---------------------------------------------------------- 5,000-part document: pan / zoom frame cost */
+  await run('large doc', async () => {
+    await boot();
+    const r = await ev(async () => {
+      const { C, S, stressDoc } = window.__bsState; const ed = window.__bsEditor;
+      const t0 = performance.now();
+      C.openDoc(stressDoc(5000), 'stress-5000.bsc'); S.pause();
+      await new Promise(r => setTimeout(r, 300));
+      const openMs = performance.now() - t0;
+      ed.fit(false);
+      await new Promise(r => setTimeout(r, 300));
+      const od = ed.draw.bind(ed); const work = [];
+      ed.draw = n => { const a = performance.now(); od(n); work.push(performance.now() - a); };
+      const measure = (step, ms) => new Promise(res => {
+        work.length = 0; const ts = []; const t1 = performance.now();
+        const f = t => { ts.push(t); step(ts.length); if (t - t1 < ms) requestAnimationFrame(f); else {
+          const w = work.slice().sort((a, b) => a - b), d = ts.slice(1).map((x, i) => x - ts[i]).sort((a, b) => a - b);
+          res({ fps: Math.round(1000 * d.length / (ts[ts.length - 1] - ts[0])), p95work: +w[Math.floor(w.length * 0.95)].toFixed(1), p50work: +w[w.length >> 1].toFixed(1), frames: w.length }); } };
+        requestAnimationFrame(f);
+      });
+      const pan = await measure(k => { ed.ox += (k % 80 < 40 ? 7 : -7); ed.writeView(); ed.viewChanged(); }, 2000);
+      const zoom = await measure(k => { const f = k % 80 < 40 ? 1.03 : 1 / 1.03, cx = ed.w / 2, cy = ed.h / 2; ed.ox = cx - (cx - ed.ox) * f; ed.oy = cy - (cy - ed.oy) * f; ed.scale *= f; ed.writeView(); ed.viewChanged(); }, 2000);
+      ed.setView(1, 60, 60); ed.writeView(); ed.markDirty();
+      await new Promise(r => setTimeout(r, 200));
+      const pan1 = await measure(k => { ed.ox += (k % 80 < 40 ? 7 : -7); ed.writeView(); ed.viewChanged(); }, 1500);
+      ed.draw = od;
+      const map = document.querySelector('.bs-minimap');
+      return { openMs: Math.round(openMs), pan, zoom, pan1, minimap: !!map && getComputedStyle(map).display !== 'none' };
+    });
+    const ok = (m) => m.p95work <= 16;
+    check('5,000 parts: pan / zoom frame work p95 ≤ 16 ms (≥ 60 fps capable)', ok(r.pan) && ok(r.zoom) && ok(r.pan1),
+      `open ${r.openMs} ms · fit pan p95 ${r.pan.p95work} ms (${r.pan.fps} fps) · fit zoom p95 ${r.zoom.p95work} ms (${r.zoom.fps} fps) · 100% pan p95 ${r.pan1.p95work} ms (${r.pan1.fps} fps)`);
+    check('5,000 parts: the minimap overview shows automatically', r.minimap);
+  });
+
   /* ---------------------------------------------------------- export */
   await run('export', async () => {
     const r = await ev(async () => { const s = window.__bsState.exportSvg({ theme: 'light' }); const p = await window.__bsState.exportPngDataUrl(1); return { svg: s.slice(0, 5), len: s.length, png: p.slice(0, 22), plen: p.length }; });
