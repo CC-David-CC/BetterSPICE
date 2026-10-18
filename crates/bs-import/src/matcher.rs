@@ -58,6 +58,8 @@ pub enum Outcome {
     Devices(Vec<Dev>),
     /// Not recognised: a generic box (`subckt`), with the reason.
     Unmatched(Dev, String),
+    /// Not recognised, multi-unit: one box per placed unit.
+    UnmatchedUnits(Vec<Dev>, String),
     /// Nothing to simulate or draw as a part (excluded from simulation, DNP, power symbol...).
     Skip(String),
 }
@@ -884,6 +886,7 @@ pub fn match_comp(ctx: &MatchCtx, c: &Comp) -> Matched {
     let devs: Vec<&Dev> = match &outcome {
         Outcome::Devices(d) => d.iter().collect(),
         Outcome::Unmatched(d, _) => vec![d],
+        Outcome::UnmatchedUnits(d, _) => d.iter().collect(),
         Outcome::Skip(_) => vec![],
     };
     for d in &devs {
@@ -1584,6 +1587,24 @@ fn classify(ctx: &MatchCtx, c: &Comp, f: &Feat, notes: &mut Vec<String>) -> Outc
 
     // unmatched: generic box (per unit for big multi-unit symbols, so the drawing stays where it was)
     let reason = format!("{} '{}' ({}) not recognised", c.reference, if f.value.is_empty() { s.lib_id.clone() } else { f.value.clone() }, s.lib_id);
+    if c.syms.len() > 1 {
+        // one box per placed unit, so each stays where it is drawn (units may sit on different sheets)
+        let mut devs = Vec::new();
+        for &si in &c.syms {
+            let mut d = box_dev(ir, c, "subckt", &title, Some(si));
+            if d.names.is_empty() {
+                continue;
+            }
+            d.id = format!("{}{}", c.reference, unit_letter(ir.syms[si].unit));
+            devs.push(d);
+        }
+        if let Some(first) = devs.first().cloned() {
+            if devs.len() == 1 {
+                return Outcome::Unmatched(first, reason);
+            }
+            return Outcome::UnmatchedUnits(devs, reason);
+        }
+    }
     let d = box_dev(ir, c, "subckt", &title, None);
     Outcome::Unmatched(d, reason)
 }
@@ -1845,7 +1866,7 @@ pub fn summary(ms: &[Matched]) -> HashMap<String, usize> {
                     *h.entry(x.ty.clone()).or_insert(0) += 1;
                 }
             }
-            Outcome::Unmatched(..) => *h.entry("unmatched".into()).or_insert(0) += 1,
+            Outcome::Unmatched(..) | Outcome::UnmatchedUnits(..) => *h.entry("unmatched".into()).or_insert(0) += 1,
             Outcome::Skip(_) => *h.entry("skipped".into()).or_insert(0) += 1,
         }
     }

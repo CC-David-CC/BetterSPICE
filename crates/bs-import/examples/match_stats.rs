@@ -19,7 +19,7 @@ fn main() {
                     *by_type.entry(format!("{}:{}", x.ty, x.variant.clone().unwrap_or_default())).or_default() += 1;
                     if verbose { println!("{} {} [{}] -> {} {:?} {:.2} {} | {:?}", m.comp.reference, s.lib_id, s.value, x.ty, x.variant, x.confidence, x.rule, x.names.iter().zip(x.map.iter()).map(|(n, v)| format!("{n}={}", v.iter().map(|&i| m.comp.pins[i].number.clone()).collect::<Vec<_>>().join("+"))).collect::<Vec<_>>()); }
                 },
-                matcher::Outcome::Unmatched(_, r) => { um += 1; *unmatched.entry(format!("{} | {}", s.lib_id, s.value)).or_default() += 1; let _ = r; }
+                matcher::Outcome::Unmatched(_, r) | matcher::Outcome::UnmatchedUnits(_, r) => { um += 1; *unmatched.entry(format!("{} | {}", s.lib_id, s.value)).or_default() += 1; let _ = r; }
                 matcher::Outcome::Skip(r) => *by_type.entry(format!("skip:{r}")).or_default() += 1,
             }
         }
