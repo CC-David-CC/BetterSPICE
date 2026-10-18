@@ -392,6 +392,9 @@ fn cmd_verify(args: &Args) -> ExitCode {
 {} / {} circuits, {} / {} analyses, {} / {} signals pass",
         sm.circuits_pass, sm.circuits, sm.analyses_pass, sm.analyses, sm.signals_pass, sm.signals
     );
+    if results.iter().flat_map(|r| r.analyses.iter()).flat_map(|a| a.signals.iter()).any(|s| s.reference == "converged") {
+        println!("PASS* = within tolerance of ngspice run at reltol 1e-10; ngspice at the suite reltol had not converged that far itself.");
+    }
     if let Some(h) = args.opt(&["html"]) {
         let page = bs_verify::html::verify_report(&results, "BetterSPICE verification against ngspice");
         if let Err(e) = std::fs::write(h, page) {

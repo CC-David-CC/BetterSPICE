@@ -85,6 +85,14 @@ pub fn now_utc() -> String {
     format!("{y:04}-{m:02}-{d:02} {:02}:{:02} UTC", rem / 3600, (rem % 3600) / 60)
 }
 
+fn pfs(s: &SignalResult) -> &'static str {
+    match crate::result_word(s) {
+        "PASS*" => "<span class=\"pass\" title=\"passes against ngspice at reltol 1e-10\">PASS*</span>",
+        "PASS" => "<span class=\"pass\">PASS</span>",
+        _ => "<span class=\"fail\">FAIL</span>",
+    }
+}
+
 fn pf(pass: bool) -> &'static str {
     if pass {
         "<span class=\"pass\">PASS</span>"
@@ -118,7 +126,8 @@ pub fn signal_plots(kind: &str, s: &SignalResult) -> String {
     let Some(p) = &s.plot else { return String::new() };
     let mut out = String::new();
     let err: Vec<f64> = p.ours.iter().zip(p.ngspice.iter()).map(|(a, b)| a - b).collect();
-    let cap = format!("<div class=\"cap\">{} {}: {}</div>", pf(s.pass), esc(&s.name), esc(&s.detail));
+    let diag = if s.diagnosis.is_empty() { String::new() } else { format!("<br>{}", esc(&s.diagnosis)) };
+    let cap = format!("<div class=\"cap\">{} {}: {}{}</div>", pfs(s), esc(&s.name), esc(&s.detail), diag);
     if kind == "ac" {
         let mag = chart(
             &[
@@ -191,7 +200,8 @@ pub fn verify_report(rs: &[CircuitResult], title: &str) -> String {
     h.push_str("<tr><td>op</td><td>every node within 1 uV or 1e-6 relative; source and inductor currents within 1 nA or 1e-6 relative</td></tr>");
     h.push_str("<tr><td>tran</td><td>max |ours − ngspice| ≤ 0.1 % of the ngspice signal range, after linear interpolation of both onto the union of their time points (floor: the op tolerance, for flat signals)</td></tr>");
     h.push_str("<tr><td>ac</td><td>|Δ magnitude| ≤ 0.01 dB and |Δ phase| ≤ 0.1° at every frequency where the ngspice magnitude is within 160 dB of its maximum</td></tr>");
-    h.push_str("<tr><td>dc sweep</td><td>every sweep point within the op tolerance</td></tr></table>");
+    h.push_str("<tr><td>dc sweep</td><td>every sweep point within the op tolerance</td></tr>");
+    h.push_str("<tr><td>PASS*</td><td>op / dc only: ours is within tolerance of ngspice run at reltol 1e-10, while ngspice at the suite reltol 1e-6 is itself further than the tolerance from that converged answer (its Newton loop stopped early). Shown separately so it is never mistaken for a plain pass.</td></tr></table>");
 
     h.push_str("<h3>By device type</h3><table><tr><th>device</th><th>class</th><th class=\"n\">circuits</th><th class=\"n\">analyses pass</th><th class=\"n\">worst op</th><th class=\"n\">worst tran (% range)</th><th class=\"n\">worst ac</th><th class=\"n\">worst dc</th><th>status</th></tr>");
     for d in &sm.by_device {
@@ -287,8 +297,8 @@ pub fn verify_report(rs: &[CircuitResult], title: &str) -> String {
                     esc(&e),
                     esc(&rms),
                     esc(&t),
-                    pf(s.pass),
-                    esc(&s.detail)
+                    pfs(s),
+                    esc(&if s.diagnosis.is_empty() { s.detail.clone() } else { format!("{} | {}", s.detail, s.diagnosis) })
                 ));
             }
             h.push_str("</table>");
