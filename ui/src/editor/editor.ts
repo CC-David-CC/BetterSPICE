@@ -75,7 +75,7 @@ type Drag =
 /** Draft-part hotkeys (docs/ARCHITECTURE.md "Draft parts"): key -> [type, type with Shift]. */
 const KEY_TYPES: Record<string, [string, string?]> = {
   r: ['res'], c: ['cap'], l: ['ind'], d: ['diode', 'led'], q: ['npn', 'pnp'], m: ['nmos', 'pmos'], j: ['njf'], u: ['opamp'],
-  k: ['relay'], s: ['switch'], v: ['vdc'], a: ['vsin'], i: ['idc'], b: ['reg'], x: ['subckt'], g: ['gnd'],
+  k: ['relay', 'relay_latch'], s: ['switch'], v: ['vdc'], a: ['vsin'], i: ['idc'], b: ['reg'], x: ['subckt'], g: ['gnd'],
 };
 
 export class Editor {

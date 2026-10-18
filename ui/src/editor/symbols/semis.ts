@@ -13,11 +13,11 @@ function triangle(pen: Pen, x0: number, x1: number, h = 8) { pen.begin(); pen.M(
 export const semis: Record<string, SymDef> = {
   diode: {
     body: 16, half: 10,
-    box: s => (s.variant === 'zener' || s.variant === 'tvs' ? [s.variant === 'tvs' ? -12 : -8, -12, 12, 12] : s.variant === 'schottky' || s.variant === 'varactor' ? [-8, -9, 13, 9] : [-8, -9, 9, 9]),
+    box: s => (s.variant === 'zener' || s.variant === 'tvs' || s.variant === 'tvs_bi' ? [s.variant === 'zener' ? -8 : -12, -12, 12, 12] : s.variant === 'schottky' || s.variant === 'varactor' ? [-8, -9, 13, 9] : [-8, -9, 9, 9]),
     draw(pen, s) {
       const g = grad(0, 1, -8, 0, 8, 0);
       const v = s.variant || 'rectifier';
-      if (v === 'tvs') {
+      if (v === 'tvs' || v === 'tvs_bi') {
         triangle(pen, -12, 0); pen.stroke(g);
         pen.begin(); pen.M(12, -8); pen.L(0, 0); pen.L(12, 8); pen.Z(); pen.stroke(g);
         pen.begin(); pen.M(-4, -11); pen.L(0, -8); pen.L(0, 8); pen.L(4, 11); pen.stroke(g);
@@ -45,6 +45,7 @@ export const semis: Record<string, SymDef> = {
       }
       triangle(pen, -8, 8); pen.stroke(grad(0, 1, -8, 0, 8, 0));
       pen.begin(); pen.M(8, -8); pen.L(8, 8); pen.stroke(1);
+      if (s.variant === 'laser') { pen.begin(); pen.M(11, -8); pen.L(11, 8); pen.stroke(1, 1.5); }
       pen.begin();
       for (const o of [0, 6]) {
         pen.M(-2 + o, -11); pen.L(4 + o, -17); pen.M(4 + o, -17); pen.L(0.5 + o, -16.5); pen.M(4 + o, -17); pen.L(3.5 + o, -13.5);
@@ -62,10 +63,11 @@ function bjt(pnp: boolean): SymDef {
       { pin: 1, pts: [s.pins[1], [-10, 0]] },
       { pin: 2, pts: [s.pins[2], [20, 24], [-8, 8]] },
     ],
-    bbox: s => [s.variant === 'darlington' ? -17 : -12, -26, 22, 26],
+    bbox: s => [s.variant === 'darlington' ? -17 : s.variant === 'prebias' ? -36 : -12, -26, 22, 26],
     draw(pen, s) {
       pen.begin(); pen.M(-10, -16); pen.L(-10, 16); pen.stroke(1, 3);
       if (s.variant === 'darlington') { pen.begin(); pen.M(-15, -12); pen.L(-15, 12); pen.stroke(1, 1.6); }
+      if (s.variant === 'prebias') { pen.begin(); pen.rect(-34, -3.5, 14, 7); pen.stroke('body', 1.4); }
       // emitter arrow on the e lead: (-8, 8) -> (20, 24)
       const ex = 20, ey = 24, bx = -8, by = 8;
       const t = pnp ? 0.3 : 0.8;

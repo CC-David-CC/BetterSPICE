@@ -17,17 +17,33 @@ export const passive: Record<string, SymDef> = {
   cap: {
     body: 8, half: 13,
     dotSkip: () => [-4, 4],
-    draw(pen) {
+    box: s => (s.variant === 'polarized' || s.variant === 'tantalum' || s.variant === 'supercap' || s.variant === 'polymer' ? [-13, -14, 8, 13] : s.variant === 'trimmer' ? [-12, -16, 12, 16] : [-4, -13, 4, 13]),
+    draw(pen, s) {
+      const v = s.variant || 'ideal';
       pen.begin(); pen.M(-4, -12); pen.L(-4, 12); pen.stroke(0);
-      pen.begin(); pen.M(4, -12); pen.L(4, 12); pen.stroke(1);
+      if (v === 'polarized' || v === 'tantalum' || v === 'polymer') {
+        // curved negative plate + plus mark on the positive side
+        pen.begin(); pen.M(8, -12); pen.Q(2, 0, 8, 12); pen.stroke(1);
+        pen.begin(); pen.M(-12, -10); pen.L(-7, -10); pen.M(-9.5, -12.5); pen.L(-9.5, -7.5); pen.stroke(0, 1.5);
+      } else if (v === 'supercap') {
+        pen.begin(); pen.M(4, -12); pen.L(4, 12); pen.stroke(1);
+        pen.begin(); pen.M(-0.5, -8); pen.L(-0.5, 8); pen.stroke('body', 1.2);
+        pen.begin(); pen.M(-12, -10); pen.L(-7, -10); pen.M(-9.5, -12.5); pen.L(-9.5, -7.5); pen.stroke(0, 1.5);
+      } else {
+        pen.begin(); pen.M(4, -12); pen.L(4, 12); pen.stroke(1);
+      }
+      if (v === 'trimmer') { pen.begin(); pen.M(-10, 12); pen.L(10, -12); pen.M(6, -14); pen.L(12, -10); pen.stroke('body', 1.5); }
     },
   },
   ind: {
     body: 36, half: 6,
-    draw(pen) {
+    box: s => (s.variant === 'adjustable' ? [-18, -14, 18, 10] : s.variant === 'power' ? [-18, -10, 18, 6] : [-18, -6, 18, 6]),
+    draw(pen, s) {
       pen.begin(); pen.M(-18, 0);
       for (let k = 0; k < 4; k++) pen.A(-13.5 + k * 9, 0, 4.5, Math.PI, 0, false);
       pen.stroke(grad(0, 1, -18, 0, 18, 0));
+      if (s.variant === 'power') { pen.begin(); pen.M(-16, -8); pen.L(16, -8); pen.stroke('body', 1.5); }
+      if (s.variant === 'adjustable') { pen.begin(); pen.M(-12, 8); pen.L(12, -12); pen.M(12, -12); pen.L(6, -11); pen.M(12, -12); pen.L(11, -6); pen.stroke('body', 1.5); }
     },
   },
   fuse: {
@@ -49,9 +65,11 @@ export const passive: Record<string, SymDef> = {
   pot: {
     leads: s => [{ pin: 0, pts: [s.pins[0], [-16, 0]] }, { pin: 1, pts: [s.pins[1], [16, 0]] }, { pin: 2, pts: [s.pins[2], [0, -12]] }],
     bbox: () => [-18, -14, 18, 8],
-    draw(pen) {
+    draw(pen, s) {
       pen.begin(); zigzag(pen, -16, 16); pen.stroke(grad(0, 1, -16, 0, 16, 0));
-      pen.begin(); pen.M(-4, -14); pen.L(0, -7); pen.L(4, -14); pen.Z(); pen.fill(2);
+      if (s.variant === 'trimmer') { pen.begin(); pen.M(-5, -9); pen.L(5, -9); pen.stroke(2, 2); }
+      else { pen.begin(); pen.M(-4, -14); pen.L(0, -7); pen.L(4, -14); pen.Z(); pen.fill(2); }
+      if (s.variant === 'rheostat') { pen.begin(); pen.M(0, -12); pen.L(16, -12); pen.L(16, 0); pen.stroke('body', 1.2, [3, 2]); }
     },
   },
   xfmr: {
