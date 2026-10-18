@@ -504,6 +504,21 @@ impl Engine {
             // rhs now holds the new solution
             let mut conv = !noncon && (it > 0 || self.all_linear);
             let mut finite = true;
+            // round-off floor of the branch currents: they come out of KCL rows whose terms
+            // (C/h * v at tiny steps) can be many orders larger than the current itself
+            let mut cur_floor = 0.0;
+            if mode == Mode::Tran && conv {
+                let mut smax = 0.0f64;
+                self.rref.clear();
+                self.rref.resize(nu, 0.0);
+                for (k, &(r, c)) in self.pat.pos.iter().enumerate().skip(1) {
+                    self.rref[r] += (self.vals[k] * self.rhs[c]).abs();
+                }
+                for &v in &self.rref[1..] {
+                    smax = smax.max(v);
+                }
+                cur_floor = 64.0 * f64::EPSILON * smax;
+            }
             for k in 1..nu {
                 let xn = self.rhs[k];
                 if !xn.is_finite() {
@@ -515,11 +530,8 @@ impl Engine {
                     let xo = self.xg[k];
                     let cur = self.unk[k].is_current;
                     let mut tol = self.opts.reltol * xn.abs().max(xo.abs()) + if cur { self.opts.abstol } else { self.opts.vntol };
-                    // branch currents of sources across capacitors carry C/h-scaled round-off at tiny
-                    // steps (no device depends on them); after a few iterations accept their jitter
-                    // up to 1000 tolerances once every voltage has converged
-                    if cur && it >= 3 {
-                        tol *= 1e3;
+                    if cur {
+                        tol = tol.max(cur_floor);
                     }
                     if (xn - xo).abs() > tol {
                         conv = false;

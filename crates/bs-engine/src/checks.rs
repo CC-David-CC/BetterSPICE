@@ -107,6 +107,7 @@ pub fn dc_info(part: &crate::circuit::Part) -> DcInfo {
         "counter4" => d.groups = g(&[&[1, GND], &[2, GND], &[3, GND], &[4, GND]]),
         "pwmgen" => d.groups = g(&[&[1, 2]]),
         "ctrl" => d.groups = vec![(0..n).collect()],
+        "probe" | "label" => d.optional = (0..n).collect(),
         "subckt" => match crate::devices::subckt::equiv_part(part) {
             Some(Ok((inner, map))) => {
                 let di = dc_info(&inner);
