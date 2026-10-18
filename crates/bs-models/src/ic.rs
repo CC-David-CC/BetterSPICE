@@ -947,6 +947,47 @@ mod tests {
     use super::*;
 
     #[test]
+    fn opamp_bench_and_fit_on_a_one_pole_macromodel() {
+        if bs_ngspice::find_library().is_none() {
+            return;
+        }
+        // A0 = 1e5, pole 10 Hz -> GBW 1 MHz; output 50 Ω; supply current 1 mA
+        let dir = std::env::temp_dir().join(format!("bs-models-op-{}", std::process::id()));
+        std::fs::create_dir_all(&dir).unwrap();
+        let f = dir.join("op.lib");
+        std::fs::write(
+            &f,
+            "* connections: non-inverting input
+*  | inverting input
+*  | | positive power supply
+*  | | | negative power supply
+*  | | | | output
+             .subckt OP1 1 2 3 4 5
+G1 0 10 1 2 1m
+R1 10 0 1e8
+C1 10 0 159.15p
+E1 11 0 10 0 1
+RO 11 5 50
+IQ 3 4 1m
+.ends
+",
+        )
+        .unwrap();
+        let job = Job { id: "t".into(), mpn: "OP1".into(), kind: "opamp".into(), ty: "subckt".into(), path: f, line: 6, pins: vec![], raw_failed: None };
+        let mut w = Worker::new(vec![]);
+        let o = w.validate(&job);
+        assert_eq!(o.status, "works", "{o:?}");
+        let gbw = o.m["gbw"];
+        assert!((gbw / 1e6 - 1.0).abs() < 0.05, "gbw {gbw}");
+        assert!((o.m["iq"] - 1e-3).abs() < 1e-5, "iq {:?}", o.m);
+        let fit = o.fit.expect("fit");
+        assert_eq!(fit.ty, "opamp");
+        assert_eq!(fit.pinmap, vec![0, 1, 4, 2, 3]);
+        assert!(fit.err["gbw"] < 0.05, "{:?}", fit.err);
+    }
+
+
+    #[test]
     fn roles() {
         let c = vec![
             "* connections:   non-inverting input".to_string(),
