@@ -133,3 +133,25 @@ fn stepdrv_full_steps() {
     assert!(close(ia(0.9e-3), r, 1e-2) && close(ib(0.9e-3), r, 1e-2), "{} {}", ia(0.9e-3), ib(0.9e-3));
     assert!(close(ia(2.8e-3), -r, 2e-2) && close(ib(2.8e-3), r, 2e-2), "{} {}", ia(2.8e-3), ib(2.8e-3));
 }
+
+#[test]
+fn offline_switch_current_and_feedback() {
+    // FB below vfb: the switch passes ilim / 2 (averaged) from D to S into the load; above: off
+    for (fb, want) in [(0.0, 0.125), (3.0, 0.0)] {
+        let sf = format!(r#"{{"v":{fb}}}"#);
+        let op = op_of(
+            &[
+                ("VD", "vdc", &["d", "0"], r#"{"v":100}"#),
+                ("RL", "res", &["s", "0"], r#"{"r":100}"#),
+                ("VF", "vdc", &["fb", "s"], &sf),
+                ("CB", "res", &["bp", "s"], r#"{"r":1e6}"#),
+                ("U1", "offline", &["d", "s", "fb", "bp"], "{}"),
+            ],
+            &[("U1", "buck")],
+        );
+        let i = v(&op, "s") / 100.0;
+        assert!((i - want).abs() < 2e-3, "fb {fb}: {i}");
+        // BP regulated at 5.85 V from the drain
+        assert!(close(v(&op, "bp") - v(&op, "s"), 5.85, 1e-2), "{}", v(&op, "bp") - v(&op, "s"));
+    }
+}

@@ -26,6 +26,7 @@ pub mod digital;
 pub mod iface;
 pub mod leds;
 pub mod ic;
+pub mod mcu;
 pub mod mech;
 pub mod modules;
 pub mod motors;
@@ -86,6 +87,7 @@ pub fn build(p: &Part) -> Option<Result<Box<dyn Device>, Diag>> {
         k if analog::owns(k) => analog::build(p),
         k if power2::owns(k) => power2::build(p),
         k if modules::owns(k) => modules::build(p),
+        "mcu" => mcu::Mcu::build(p),
         k if placeholder::owns(k) => placeholder::build(p),
         _ => return None,
     })
