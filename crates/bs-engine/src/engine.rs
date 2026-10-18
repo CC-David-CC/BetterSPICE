@@ -1058,6 +1058,22 @@ impl Engine {
             .collect()
     }
 
+    /// Power per part into `out` (no allocation once sized).
+    pub fn powers_into(&self, pin_i: &[Vec<f64>], out: &mut Vec<f64>) {
+        out.resize(self.parts.len(), 0.0);
+        for (k, (p, i)) in self.parts.iter().zip(pin_i).enumerate() {
+            out[k] = p.nets.iter().zip(i).map(|(&n, &c)| self.x[n] * c).sum();
+        }
+    }
+
+    /// UI state per part into `out`.
+    pub fn states_into(&self, out: &mut Vec<f64>) {
+        out.resize(self.devs.len(), 0.0);
+        for (k, d) in self.devs.iter().enumerate() {
+            out[k] = d.ui_state(&self.x);
+        }
+    }
+
     pub fn node_v(&self) -> Vec<f64> {
         self.x[..self.nnodes].to_vec()
     }

@@ -128,8 +128,8 @@ impl Live {
         f.node_v.clear();
         f.node_v.extend_from_slice(&e.x[..e.nnodes]);
         e.pin_currents_into(&mut f.pin_i);
-        f.power = e.powers(&f.pin_i);
-        f.state = e.devs.iter().map(|d| d.ui_state(&e.x)).collect();
+        e.powers_into(&f.pin_i, &mut f.power);
+        e.states_into(&mut f.state);
     }
 
     pub fn frame(&self) -> &Frame {
