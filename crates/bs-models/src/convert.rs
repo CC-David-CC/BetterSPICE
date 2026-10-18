@@ -770,6 +770,16 @@ fn convert_eg(cx: &mut Ctx, k: usize, line: &str) {
         cx.emit(k, format!("* unsupported: {line}"));
         return;
     }
+    // `POLY 1 ...` (count without parentheses) -> `POLY(1) ...`
+    if let Some((i, rest)) = after_keyword(line, "poly") {
+        let r = rest.trim_start();
+        let n: String = r.chars().take_while(|c| c.is_ascii_digit()).collect();
+        if !n.is_empty() && !r.starts_with('(') {
+            cx.rule("POLY n->POLY(n)");
+            cx.emit(k, format!("{}POLY({}){}", &line[..i], n, &r[n.len()..]));
+            return;
+        }
+    }
     if after_keyword(line, "freq").is_some() {
         cx.rule("FREQ kept (ngspice xfer)");
     }

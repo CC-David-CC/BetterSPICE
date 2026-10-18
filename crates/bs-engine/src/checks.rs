@@ -163,9 +163,11 @@ pub fn check(c: &Circuit) -> Vec<Diag> {
     for p in c.parts.iter().filter(|p| p.kind == "subckt") {
         crate::devices::subckt::diags(p, &mut out);
     }
-    check_unconnected(c, &mut out);
-    check_vsrc(c, &mut out);
-    check_floating(c, &mut out);
+    // DC connectivity per part, computed once (the checks below are linear in pins)
+    let infos: Vec<DcInfo> = c.parts.iter().map(dc_info).collect();
+    check_unconnected(c, &infos, &mut out);
+    check_vsrc(c, &infos, &mut out);
+    check_floating(c, &infos, &mut out);
     out
 }
 
@@ -241,20 +243,28 @@ fn net_pin_count(c: &Circuit, n: usize) -> usize {
     c.nets[n].pins.iter().filter(|r| c.parts[r.part].kind != "gnd").count()
 }
 
-fn check_unconnected(c: &Circuit, out: &mut Vec<Diag>) {
+fn check_unconnected(c: &Circuit, infos: &[DcInfo], out: &mut Vec<Diag>) {
+    // nets that carry a (non-bus) label count as connected
+    let mut labeled = vec![false; c.nets.len()];
+    for l in &c.file.labels {
+        if !crate::hier::is_bus_name(&l.name) {
+            if let Some(n) = c.net_at(l.at) {
+                labeled[n] = true;
+            }
+        }
+    }
     for (pi, p) in c.parts.iter().enumerate() {
         if p.kind == "gnd" {
             continue;
         }
-        let info = dc_info(p);
+        let info = &infos[pi];
         for (k, &n) in p.nets.iter().enumerate() {
             if n == 0 || info.optional.contains(&k) {
                 continue;
             }
             let net = &c.nets[n];
             let alone = net.pins.len() == 1 && net.pins[0].part == pi;
-            let labeled = c.file.labels.iter().any(|l| !crate::hier::is_bus_name(&l.name) && c.net_at(l.at) == Some(n));
-            if alone && !labeled {
+            if alone && !labeled[n] {
                 out.push(
                     Diag::warning(
                         codes::E_UNCONNECTED_PIN,
@@ -269,11 +279,11 @@ fn check_unconnected(c: &Circuit, out: &mut Vec<Diag>) {
     }
 }
 
-fn check_vsrc(c: &Circuit, out: &mut Vec<Diag>) {
+fn check_vsrc(c: &Circuit, infos: &[DcInfo], out: &mut Vec<Diag>) {
     // Edges: (net a, net b, part index)
     let mut edges = Vec::new();
     for (pi, p) in c.parts.iter().enumerate() {
-        for (a, b) in dc_info(p).vbranches {
+        for &(a, b) in &infos[pi].vbranches {
             let (na, nb) = (p.nets[a], p.nets[b]);
             if na == nb {
                 if p.kind == "ind" || p.kind == "xfmr" {
@@ -377,7 +387,7 @@ pub(crate) fn join_and(v: &[String]) -> String {
     }
 }
 
-fn check_floating(c: &Circuit, out: &mut Vec<Diag>) {
+fn check_floating(c: &Circuit, infos: &[DcInfo], out: &mut Vec<Diag>) {
     let nn = c.nets.len();
     let mut parent: Vec<usize> = (0..nn).collect();
     fn find(p: &mut [usize], mut k: usize) -> usize {
@@ -396,7 +406,7 @@ fn check_floating(c: &Circuit, out: &mut Vec<Diag>) {
     };
     let mut isrcs = Vec::new();
     for (pi, p) in c.parts.iter().enumerate() {
-        let info = dc_info(p);
+        let info = &infos[pi];
         for gr in &info.groups {
             let nets: Vec<usize> = gr.iter().map(|&k| if k == GND { 0 } else { p.nets[k] }).collect();
             for w in nets.windows(2) {
@@ -460,11 +470,11 @@ fn check_floating(c: &Circuit, out: &mut Vec<Diag>) {
             .pins
             .iter()
             .filter(|pr| {
-                let p = &c.parts[pr.part];
-                !dc_info(p).optional.contains(&pr.pin)
+                !infos[pr.part].optional.contains(&pr.pin)
             })
             .collect();
-        if real.len() <= 1 {
+        // (a net with one real pin plus open connector / optional pins still floats: report it, as a warning below)
+        if real.len() <= 1 && (real.is_empty() || c.nets[n].pins.len() <= 1) {
             continue;
         }
         comps.entry(r).or_default().push(n);

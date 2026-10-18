@@ -5,6 +5,8 @@ use crate::device::Device;
 use crate::diag::{codes, Diag};
 
 pub mod blocks;
+#[cfg(feature = "script")]
+pub mod ctrl;
 pub mod ext;
 pub mod fsm;
 pub mod msig;
@@ -22,6 +24,74 @@ pub fn is_linear(kind: &str) -> bool {
         kind,
         "res" | "cap" | "ind" | "pot" | "xfmr" | "switch" | "vdc" | "vsin" | "vpulse" | "vpwl" | "idc" | "isin" | "vcvs" | "vccs" | "gnd" | "battery"
     )
+}
+
+/// Types (and variants with their own physics) the core engine simulates.
+/// Ext types are added by `ext` (request: `ext::capabilities()`), the UI marks
+/// every other type as "symbol only".
+pub fn capabilities() -> Vec<(&'static str, Vec<&'static str>)> {
+    let none = Vec::new;
+    let mut v = vec![
+        ("res", none()),
+        ("cap", none()),
+        ("ind", none()),
+        ("pot", none()),
+        ("xfmr", none()),
+        ("switch", none()),
+        ("vswitch", none()),
+        ("vdc", none()),
+        ("vsin", none()),
+        ("vpulse", none()),
+        ("vpwl", none()),
+        ("idc", none()),
+        ("isin", none()),
+        ("vcvs", none()),
+        ("vccs", none()),
+        ("gnd", none()),
+        ("battery", none()),
+        ("diode", vec!["rectifier", "signal", "schottky", "zener", "tvs", "varactor"]),
+        ("led", none()),
+        ("npn", vec!["darlington"]),
+        ("pnp", vec!["darlington"]),
+        ("nmos", vec!["enh", "dep", "4pin", "power", "gan", "sic"]),
+        ("pmos", vec!["enh", "dep", "4pin", "power", "gan", "sic"]),
+        ("njf", none()),
+        ("pjf", none()),
+        ("igbt", none()),
+        ("opamp", vec!["3pin", "5pin", "8pin", "sd"]),
+        ("comparator", none()),
+        ("vref", vec!["shunt"]),
+        ("timer555", none()),
+        ("reg", vec!["ldo", "buck", "boost", "buckboost", "chargepump", "iso", "ref"]),
+        ("not", none()),
+        ("and", none()),
+        ("or", none()),
+        ("nand", none()),
+        ("nor", none()),
+        ("xor", none()),
+        ("dff", none()),
+        ("counter4", none()),
+        ("pwmgen", none()),
+        ("adc", vec!["sar", "sigma_delta"]),
+        ("dac", none()),
+        ("sh", none()),
+        ("vco", none()),
+        ("pfd", none()),
+        ("divider", none()),
+        ("pid", none()),
+        ("filter", vec!["fir", "iir", "biquad"]),
+        ("lut", none()),
+        ("deadtime", none()),
+        ("softstart", none()),
+        ("uvlo", none()),
+        ("ocp", none()),
+        ("fsm", none()),
+        ("subckt", none()),
+    ];
+    if cfg!(feature = "script") {
+        v.push(("ctrl", none()));
+    }
+    v
 }
 
 /// Parts that never cause Newton trouble: connectors, switches, ties, open

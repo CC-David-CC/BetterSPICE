@@ -675,7 +675,30 @@ impl Engine {
 
     /// DC operating point. On success `x` holds the solution and states are frozen.
     pub fn op(&mut self) -> Result<&'static str, Diag> {
-        self.op_from(false)
+        match self.op_from(false) {
+            Err(d) if d.code == codes::E_SINGULAR && self.node_shunt == 0.0 => {
+                // a net held only by open / no-model pins and capacitors: retry with gmin from
+                // every net to ground (ngspice rshunt) and say so
+                self.node_shunt = self.opts.gmin;
+                let r = self.op_from(false);
+                if r.is_ok() {
+                    self.diags.push(
+                        Diag::warning(
+                            "W_GMIN_SHUNT",
+                            format!("{} Solved with {} from every net to ground (like ngspice rshunt).", d.message, eng(self.opts.gmin, "S")),
+                            d.fix.clone(),
+                        )
+                        .with_parts(d.parts.clone())
+                        .with_at(d.at.clone()),
+                    );
+                } else {
+                    self.node_shunt = 0.0;
+                    return Err(d);
+                }
+                r
+            }
+            r => r,
+        }
     }
 
     /// DC operating point; `warm` starts from the present `x`.

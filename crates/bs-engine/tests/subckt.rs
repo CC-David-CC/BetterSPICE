@@ -77,7 +77,7 @@ fn isolated_ground_island_is_a_warning() {
         ("V1", "vdc", &["a", "0"], r#"{"v":5}"#),
         ("R1", "res", &["a", "0"], r#"{"r":1000}"#),
         ("C1", "cap", &["GND2", "a"], r#"{"c":1e-9}"#),
-        ("J1", "subckt", &["GND2", "x"], "{}"),
+        ("J1", "conn", &["GND2", "x"], r#"{"n":2}"#),
     ]);
     let w = c.diags.iter().find(|d| d.code == "W_FLOATING_NET").unwrap_or_else(|| panic!("{:#?}", c.diags));
     assert_eq!(w.severity, Severity::Warning);
