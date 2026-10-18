@@ -1,0 +1,53 @@
+{
+  "bsc": 1,
+  "name": "CD4017 decade counter LED chaser",
+  "category": "Digital and mixed",
+  "description": "Each rising clock edge moves the single high output of the CD4017 Johnson counter to the next of Q0–Q9, so the ten LEDs light one after another (a running light) and start again after Q9; CO is high for the first five counts. One shared resistor is enough because only one LED is ever on. Use a 555 astable as the clock on a real board.",
+  "sim": {"dt":0.000001,"speed":0.05,"vRange":9,"simulate":{"stop":0.12,"maxStep":0.00002}},
+  "parts": [
+    {"id":"U1","type":"logic","variant":"4017","pins":[[17,6],[17,8],[17,10],[17,12],[17,14],[17,16],[17,18],[12,30],[17,20],[17,22],[17,24],[17,26],[7,14],[7,16],[7,18],[12,2]],"p":{"family":"cd4000"}},
+    {"id":"GND1","type":"gnd","pins":[[12,30]]},
+    {"id":"GND2","type":"gnd","pins":[[5,18]]},
+    {"id":"D5","type":"led","pins":[[17,6],[21,6]],"p":{"color":"red"}},
+    {"id":"D1","type":"led","pins":[[17,8],[21,8]],"p":{"color":"red"}},
+    {"id":"D0","type":"led","pins":[[17,10],[21,10]],"p":{"color":"red"}},
+    {"id":"D2","type":"led","pins":[[17,12],[21,12]],"p":{"color":"red"}},
+    {"id":"D6","type":"led","pins":[[17,14],[21,14]],"p":{"color":"red"}},
+    {"id":"D7","type":"led","pins":[[17,16],[21,16]],"p":{"color":"red"}},
+    {"id":"D3","type":"led","pins":[[17,18],[21,18]],"p":{"color":"red"}},
+    {"id":"D8","type":"led","pins":[[17,20],[21,20]],"p":{"color":"red"}},
+    {"id":"D4","type":"led","pins":[[17,22],[21,22]],"p":{"color":"red"}},
+    {"id":"D9","type":"led","pins":[[17,24],[21,24]],"p":{"color":"red"}},
+    {"id":"R1","type":"res","pins":[[23,26],[23,30]],"p":{"r":680}},
+    {"id":"GND3","type":"gnd","pins":[[23,30]]},
+    {"id":"VCC","type":"vdc","pins":[[30,6],[30,10]],"p":{"v":9}},
+    {"id":"GND4","type":"gnd","pins":[[30,12]]},
+    {"id":"VCLK","type":"vpulse","pins":[[34,6],[34,10]],"p":{"v1":0,"v2":9,"delay":0.005,"rise":0.000001,"fall":0.000001,"width":0.005,"period":0.01}},
+    {"id":"GND5","type":"gnd","pins":[[34,12]]}
+  ],
+  "wires": [
+    [5,14,7,14], [5,18,7,18], [5,14,5,18], [21,6,23,6], [21,8,23,8], [21,10,23,10],
+    [21,12,23,12], [21,14,23,14], [21,16,23,16], [21,18,23,18], [21,20,23,20], [21,22,23,22],
+    [21,24,23,24], [23,6,23,8], [23,8,23,10], [23,10,23,12], [23,12,23,14], [23,14,23,16],
+    [23,16,23,18], [23,18,23,20], [23,20,23,22], [23,22,23,24], [23,24,23,26], [17,26,19,26],
+    [30,4,30,6], [30,10,30,12], [34,4,34,6], [34,10,34,12]
+  ],
+  "labels": [
+    {"name":"V9","at":[12,2]},
+    {"name":"CLK","at":[7,16]},
+    {"name":"CO","at":[19,26]},
+    {"name":"V9","at":[30,4]},
+    {"name":"CLK","at":[34,4]},
+    {"name":"Q0","at":[17,10]},
+    {"name":"Q1","at":[17,8]},
+    {"name":"Q9","at":[17,24]}
+  ],
+  "probes": [
+    {"label":"Clock","kind":"v","at":[34,4]},
+    {"label":"Q0","kind":"v","at":[17,10]},
+    {"label":"Q1","kind":"v","at":[17,8]},
+    {"label":"Q9","kind":"v","at":[17,24]},
+    {"label":"CO","kind":"v","at":[19,26]},
+    {"label":"I LED Q0","kind":"i","part":"D0"}
+  ]
+}

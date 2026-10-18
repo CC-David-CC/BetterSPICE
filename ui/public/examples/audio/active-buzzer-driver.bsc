@@ -1,0 +1,30 @@
+{
+  "bsc": 1,
+  "name": "Active buzzer switched by a transistor",
+  "category": "Audio",
+  "description": "An active buzzer has its own oscillator: it only needs DC. A 5 V logic pin cannot supply its 30 mA, so Q1 switches it from the 12 V rail when BEEP goes high (three 100 ms beeps). D1 protects Q1 from the buzzer coil’s turn-off spike. Watch the buzzer current switch on and off with BEEP.",
+  "sim": {"dt":0.00001,"speed":0.1,"vRange":12,"simulate":{"stop":0.6,"maxStep":0.00005}},
+  "parts": [
+    {"id":"VCC","type":"vdc","pins":[[2,8],[2,12]],"p":{"v":12}},
+    {"id":"BZ1","type":"buzzer","variant":"active","pins":[[14,2],[14,8]],"p":{"v_rated":12,"i_rated":0.03}},
+    {"id":"D1","type":"diode","variant":"signal","pins":[[11,8],[11,2]],"p":{"is":2.52e-9,"n":1.752,"rs":0.568,"bv":100,"cj0":4e-12}},
+    {"id":"Q1","type":"npn","pins":[[14,10],[11,12],[14,14]],"p":{"is":6.734e-15,"bf":200,"br":0.7371,"vaf":74,"cje":4.5e-12,"cjc":3.6e-12}},
+    {"id":"RB","type":"res","pins":[[7,12],[11,12]],"p":{"r":2200}},
+    {"id":"VBEEP","type":"vpulse","pins":[[6,12],[6,16]],"p":{"v1":0,"v2":5,"delay":0.05,"rise":0.00001,"fall":0.00001,"width":0.1,"period":0.2}},
+    {"id":"GND1","type":"gnd","pins":[[9,18]]}
+  ],
+  "wires": [
+    [2,2,2,8], [2,12,2,18], [2,2,11,2], [11,2,14,2], [11,8,14,8], [14,8,14,9],
+    [14,9,14,10], [14,14,14,18], [6,12,7,12], [6,16,6,18], [2,18,6,18], [6,18,9,18],
+    [9,18,14,18]
+  ],
+  "labels": [
+    {"name":"BEEP","at":[6,12]},
+    {"name":"BZNEG","at":[14,9]}
+  ],
+  "probes": [
+    {"label":"BEEP","kind":"v","at":[6,12]},
+    {"label":"Q1 collector","kind":"v","at":[14,9]},
+    {"label":"I buzzer","kind":"i","part":"BZ1"}
+  ]
+}

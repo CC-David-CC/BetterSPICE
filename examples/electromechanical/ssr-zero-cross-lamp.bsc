@@ -1,0 +1,30 @@
+{
+  "bsc": 1,
+  "name": "Zero-cross solid-state relay switching a mains lamp",
+  "category": "Electromechanical",
+  "description": "A 5 V logic signal drives the SSR’s input LED through R1 at 9 ms, near the peak of the 230 V mains, but the zero-cross SSR waits for the next zero crossing (10 ms) before its triac turns on, so the 60 W lamp starts without a current spike from the switch. The cold filament still draws an inrush of several times its running current for the first cycles. At 50 ms the input goes low and the triac turns off at the next current zero.",
+  "sim": {"dt":0.00001,"speed":0.05,"vRange":330,"simulate":{"stop":0.08,"maxStep":0.00002}},
+  "parts": [
+    {"id":"VCTRL","type":"vpulse","pins":[[2,7],[2,11]],"p":{"v1":0,"v2":5,"delay":0.009,"rise":0.000001,"fall":0.000001,"width":0.041,"period":1}},
+    {"id":"R1","type":"res","pins":[[3,7],[7,7]],"p":{"r":330}},
+    {"id":"K1","type":"ssr","variant":"ac","pins":[[7,7],[7,9],[13,7],[13,9]],"p":{"if_on":0.005,"imax":5}},
+    {"id":"GND1","type":"gnd","pins":[[5,11]]},
+    {"id":"LP1","type":"lamp","variant":"lamp","pins":[[17,3],[21,3]],"p":{"v_rated":230,"p_rated":60}},
+    {"id":"VAC","type":"vsin","pins":[[22,7],[22,13]],"p":{"amp":325,"freq":50}},
+    {"id":"GND2","type":"gnd","pins":[[17,13]]}
+  ],
+  "wires": [
+    [2,7,3,7], [7,9,7,11], [2,11,5,11], [5,11,7,11], [13,7,16,7], [16,3,16,7],
+    [16,3,17,3], [21,3,22,3], [22,3,22,7], [13,13,17,13], [17,13,22,13], [13,9,13,13]
+  ],
+  "labels": [
+    {"name":"CTRL","at":[2,7]},
+    {"name":"LAMPN","at":[16,7]},
+    {"name":"MAINS","at":[22,7]}
+  ],
+  "probes": [
+    {"label":"Control","kind":"v","at":[2,7]},
+    {"label":"Mains","kind":"v","at":[22,7]},
+    {"label":"I lamp","kind":"i","part":"LP1"}
+  ]
+}
