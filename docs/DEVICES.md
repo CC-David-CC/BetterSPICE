@@ -62,6 +62,27 @@ All power-block kinds limit output current at `ilim` and report thermal power `(
 | `dff` | d, clk, q, qn | `vdd`, `tpd` |
 | `counter4` | clk, q0, q1, q2, q3 | `vdd` |
 
+## Mixed-signal control (digital code drives the analog circuit)
+
+| type | pins | params (default) | physics |
+|---|---|---|---|
+| `pwmgen` | ctrl, out, gnd | `freq` (1e5), `vramp_lo` (0), `vramp_hi` (1), `vhi` (5), `rout` (10), `tr` (1e-8) | analog PWM modulator: duty = clamp((v_ctrl − vramp_lo)/(vramp_hi − vramp_lo), 0, 1) compared against an internal sawtooth |
+| `ctrl` | ain0 … ain(N−1), out0 … out(M−1), gnd | `inputs` (2), `outputs` (2), `fs` (1e5, update rate Hz), `bits` (12, ADC), `vref` (3.3), `vhi` (3.3, output high), `rout` (50), `tr` (1e-8, output edge time), `code` (string) | programmable controller. Every 1/fs: sample ain pins (quantized to `bits` over 0..vref, inputs are high impedance 1 MΩ to gnd), run `step`, update outputs. Outputs are voltage sources with `rout` and finite edge time `tr`. PWM edges and sample instants are engine breakpoints, so the timestep lands on them exactly. |
+
+`ctrl` code is **Rhai** (sandboxed Rust scripting, runs in native and WASM). Contract:
+
+```rust
+fn init(s) { s.integ = 0.0; }                 // once at t = 0; `s` is persistent state (object map)
+fn step(s, t, ain) {                          // every 1/fs; ain = array of sampled volts
+    let err = 5.0 - ain[0] * 6.0;             // e.g. divider 1/6 on the output
+    s.integ = clamp(s.integ + 0.002 * err, 0.0, 0.95);
+    pwm(0, 200e3, s.integ);                   // channel, frequency (Hz), duty 0..1
+    dout(1, err > 0.5);                       // digital output high/low
+}
+```
+
+Built-ins: `pwm(ch, freq, duty)`, `dout(ch, bool)`, `dac(ch, volts)` (0..vhi), `clamp`, `min`, `max`, `abs`, `sqrt`, `exp`, `ln`, `sin`, `cos`, `pi()`, `log(msg)` (to the Console panel, rate-limited). Limits: 100 000 operations per `step` call. Compile and runtime errors are `E_SCRIPT` Diags with the part id, line, column and the exact Rhai message ("U3 line 4 col 18: variable 'erro' not found"). An over-budget `step` is `E_SCRIPT` "U3: step() exceeded 100 000 operations at t = 1.23 ms".
+
 ## Measurement (no physics)
 
 `probe` (kind v / i / vd), `label` (net name). Both live in `.bsc` under `probes` / `labels`, not `parts`.
