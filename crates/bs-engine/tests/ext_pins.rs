@@ -6,7 +6,7 @@ const EXT_TYPES: &[&str] = &[
     "relay", "relay_latch", "ssr", "sw", "encoder", "amux", "opto", "fuse", "pptc", "ntc", "ptc", "rtd", "tcouple", "xtal", "resonator", "xo", "dcmotor", "stepper",
     "servo", "bldc", "solenoid", "buzzer", "speaker", "photodiode", "phototr", "ldr", "solar", "hall", "gate", "logic", "lvlshift", "rs485", "can", "rs232",
     "isolator", "conn", "tp", "mhole", "fiducial", "net_tie", "jumper", "rnet", "strain", "ferrite", "cap3", "cmc", "ldo", "buckic", "loadsw", "ws2812", "bridge",
-    "diode2", "esd", "crd", "scr", "triac", "diac", "mov", "gdt", "chip", "csa",
+    "diode2", "esd", "crd", "scr", "triac", "diac", "mov", "gdt", "chip", "csa", "led_rgb", "led_bar", "seg7", "seg7x4", "ledmatrix", "lamp",
 ];
 
 fn norm(s: &str) -> String {
