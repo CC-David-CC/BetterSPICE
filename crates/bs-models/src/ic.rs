@@ -896,8 +896,23 @@ pub fn fit_comparator(m: &BTreeMap<String, f64>, roles: &[&str]) -> Option<Fit> 
     }
     let pinmap = pinmap_for(&r2, &["inp", "inn", "out", "vp", "vn"])?;
     let benches = comparator_benches(&["inp", "inn", "out", "vp", "vn"]);
-    let ours = engine_measures(&benches, &ty, None, &params, &[0, 1, 2, 3, 4], &|p| comparator_measures(p)).unwrap_or_default();
-    Some(finish_fit(&ty, None, params, pinmap, BTreeMap::new(), m, &ours, &[("vth", 0.01), ("tpd", 1e-9), ("voh", 1.0), ("vol", 0.1)]))
+    let mut params = params;
+    let mut ours = engine_measures(&benches, &ty, None, &params, &[0, 1, 2, 3, 4], &|p| comparator_measures(p)).unwrap_or_default();
+    // correction pass: our tpd parameter is not the 50 % -> 50 % delay the bench measures
+    if let (Some(a), Some(b), Some(t)) = (ours.get("tpd"), m.get("tpd"), params.get("tpd").copied()) {
+        if *a > 0.0 && *b > 0.0 {
+            let mut p2 = params.clone();
+            p2.insert("tpd".into(), (t * b / a).max(1e-10));
+            if let Ok(o2) = engine_measures(&benches, &ty, None, &p2, &[0, 1, 2, 3, 4], &|p| comparator_measures(p)) {
+                if o2.get("tpd").map(|x| rel_err(*x, *b, 1e-9)).unwrap_or(f64::MAX) < rel_err(*a, *b, 1e-9) {
+                    params = p2;
+                    ours = o2;
+                }
+            }
+        }
+    }
+    // output levels as a fraction of the 5 V swing
+    Some(finish_fit(&ty, None, params, pinmap, BTreeMap::new(), m, &ours, &[("vth", 0.01), ("tpd", 1e-9), ("voh", 5.0), ("vol", 5.0)]))
 }
 
 pub fn fit_regulator(m: &BTreeMap<String, f64>, roles: &[&str]) -> Option<Fit> {
@@ -914,7 +929,19 @@ pub fn fit_regulator(m: &BTreeMap<String, f64>, roles: &[&str]) -> Option<Fit> {
     let pinmap = pinmap_for(roles, &["in", "out", "gnd"])?;
     let benches = regulator_benches(&["in", "out", "gnd"], 15.0, (vout + 3.0).min(15.0));
     let p2: BTreeMap<String, f64> = params.clone();
-    let ours = engine_measures(&benches, "reg", Some("ldo"), &p2, &[0, 1, 2], &|p| regulator_measures(p)).unwrap_or_default();
+    let mut ours = engine_measures(&benches, "reg", Some("ldo"), &p2, &[0, 1, 2], &|p| regulator_measures(p)).unwrap_or_default();
+    // correction pass on the output voltage (our soft min() between vset and vin - vdo)
+    let mut params = params;
+    if let (Some(a), Some(b)) = (ours.get("vout").copied(), m.get("vout").copied()) {
+        let mut p3 = params.clone();
+        p3.insert("vset".into(), params["vset"] + (b - a));
+        if let Ok(o3) = engine_measures(&benches, "reg", Some("ldo"), &p3, &[0, 1, 2], &|p| regulator_measures(p)) {
+            if o3.get("vout").map(|x| (x - b).abs()).unwrap_or(f64::MAX) < (a - b).abs() {
+                params = p3;
+                ours = o3;
+            }
+        }
+    }
     Some(finish_fit("reg", Some("ldo".into()), params, pinmap, BTreeMap::new(), m, &ours, &[("vout", 0.1), ("vdo", 0.05), ("iq", 1e-6), ("rout", 1e-3)]))
 }
 
