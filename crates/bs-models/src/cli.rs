@@ -12,8 +12,11 @@ pub const USAGE: &str = "bspice models: vendor SPICE model pipeline (docs/MODELS
 
   bspice models validate [--kind diode,npn|all] [--limit N] [--jobs 24] [--force] [--retry-broken]
                          [--mpn NAME] [--catalog ui/public/catalog] [--timeout 60]
+                         [--models-only] [--progress FILE]
         run the device-class benches in ngspice (parallel, resumable), write
-        ui/public/catalog/model-status/<kind>.json and model-params/<kind>.json
+        ui/public/catalog/model-status/<kind>.json and model-params/<kind>.json;
+        --models-only skips subcircuits; --progress FILE lists finished ids so an
+        interrupted --force run resumes where it stopped
   bspice models stats [--kind K]          counts per kind and status from the shards
   bspice models parse <file>              models, subcircuits and diags of a library file (JSON)
   bspice models convert <file> <name>     ngspice-native deck of one model + rules + diags
@@ -97,6 +100,10 @@ fn validate(opts: &[(String, String)], flags: &[String]) -> i32 {
     let force = flag(opts, flags, "force");
     let retry = flag(opts, flags, "retry-broken");
     let mpn = opt(opts, &["mpn"]).map(|s| s.to_ascii_lowercase());
+    let models_only = flag(opts, flags, "models-only");
+    let progress = opt(opts, &["progress"]).map(std::path::PathBuf::from);
+    let done: std::collections::HashSet<String> = progress.as_ref().and_then(|p| std::fs::read_to_string(p).ok()).map(|t| t.lines().map(|l| l.trim().to_string()).collect()).unwrap_or_default();
+    let mut progress_out = progress.as_ref().and_then(|p| std::fs::OpenOptions::new().create(true).append(true).open(p).ok());
     let exe = match std::env::current_exe() {
         Ok(e) => e,
         Err(e) => {
@@ -124,7 +131,9 @@ fn validate(opts: &[(String, String)], flags: &[String]) -> i32 {
                 None => true,
                 Some(v) => retry && v.get("s").and_then(|s| s.as_str()) == Some("broken"),
             })
+            .filter(|e| !done.contains(&e.id))
             .filter_map(|e| job_of(&cat, e))
+            .filter(|j| !models_only || j.ty.starts_with("model"))
             .collect();
         jobs.sort_by(|a, b| (a.path.as_os_str(), a.line).cmp(&(b.path.as_os_str(), b.line)));
         if jobs.len() > limit {
@@ -143,6 +152,7 @@ fn validate(opts: &[(String, String)], flags: &[String]) -> i32 {
         let mut last_write = Instant::now();
         let po = PoolOpts { workers, job_timeout: Duration::from_secs(timeout), program: exe.clone(), args: vec!["models".into(), "worker".into()], recycle: 400 };
         let kind2 = kind.clone();
+        let mut pending: Vec<String> = vec![];
         pool::run(jobs, po, |o, i, total| {
             match pool::params_record(&o) {
                 Some(p) => {
@@ -153,12 +163,15 @@ fn validate(opts: &[(String, String)], flags: &[String]) -> i32 {
                 }
             }
             status.insert(o.id.clone(), pool::status_record(&o));
+            pending.push(o.id.clone());
             if i % 200 == 0 || i == total {
                 let el = t0.elapsed().as_secs_f64();
                 eprintln!("  {kind2}: {i}/{total} ({:.1}/s, eta {:.0} s)", i as f64 / el, (total - i) as f64 / (i as f64 / el).max(1e-9));
             }
             if last_write.elapsed() > Duration::from_secs(60) {
-                let _ = write_all(&status_dir, &params_dir, &kind2, &status, &params);
+                if write_all(&status_dir, &params_dir, &kind2, &status, &params).is_ok() {
+                    flush_progress(&mut progress_out, &mut pending);
+                }
                 last_write = Instant::now();
             }
         });
@@ -166,6 +179,7 @@ fn validate(opts: &[(String, String)], flags: &[String]) -> i32 {
             eprintln!("bspice models validate: cannot write shards for {kind}: {e}");
             return 1;
         }
+        flush_progress(&mut progress_out, &mut pending);
         let c = counts(&status);
         eprintln!("models validate {kind}: done in {:.0} s: {}", t0.elapsed().as_secs_f64(), fmt_counts(&c));
         grand.insert(kind, c);
@@ -173,6 +187,17 @@ fn validate(opts: &[(String, String)], flags: &[String]) -> i32 {
     let _ = write_index(&status_dir);
     println!("{}", serde_json::to_string_pretty(&grand).unwrap_or_default());
     0
+}
+
+/// Record ids whose results are on disk (written shards) in the --progress file.
+fn flush_progress(f: &mut Option<std::fs::File>, pending: &mut Vec<String>) {
+    if let Some(f) = f.as_mut() {
+        use std::io::Write;
+        let _ = f.write_all(pending.iter().map(|i| format!("{i}
+")).collect::<String>().as_bytes());
+        let _ = f.flush();
+    }
+    pending.clear();
 }
 
 fn load_params(dir: &Path, kind: &str) -> BTreeMap<String, Value> {

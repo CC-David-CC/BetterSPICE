@@ -4,20 +4,20 @@
 //!
 //! `class`:
 //! - `exact`: every parameter that changes the result is one the live model implements with
-//!   ngspice's equations (temperature-adjusted to 27 °C when TNOM differs), so the live view matches
-//!   ngspice; the harness measures the deviation to prove it.
-//! - `approx`: the live model drops parameters that matter (listed in `note`); the harness records
-//!   the measured deviation. Simulate still runs the vendor card in ngspice.
-//! - `accurate-only`: the model is not representable (MOS LEVEL 2/3/BSIM, LTspice ideal diode,
-//!   expression-valued parameters); only ngspice runs it.
+//!   ngspice's equations. Diode and BJT cards pass through whole under their ngspice names (aliases
+//!   folded, TNOM in °C, no temperature pre-scaling: the engine does DIOtemp / BJTtemp itself), so
+//!   the live view matches ngspice; the harness measures the deviation to prove it.
+//! - `approx`: the live model drops parameters that matter (listed in `note`): diode LEVEL 3
+//!   geometry, RSW, VP, RTH0, PSpice IBVL/NBVL; BJT PTF, Kull quasi-saturation, RTH0; MOS/JFET
+//!   terms. The harness records the measured deviation. Simulate still runs the vendor card in ngspice.
+//! - `accurate-only`: the model is not representable (MOS LEVEL 2/3/BSIM, BJT LEVEL != 1, LTspice
+//!   ideal diode, expression-valued parameters); only ngspice runs it.
 
 use crate::expr::eval_const;
 use crate::parse::Param;
 use crate::text::spice_num;
 use std::collections::{BTreeMap, HashMap};
 
-const KOQ: f64 = 1.38064852e-23 / 1.6021766208e-19;
-const TNOM_DEFAULT: f64 = 27.0;
 
 #[derive(Clone, Debug, PartialEq, serde::Serialize, serde::Deserialize)]
 pub struct Mapped {
@@ -45,7 +45,12 @@ impl Mapped {
 /// Numeric parameter values of a model card (expressions evaluated with `env`). Keys lower case;
 /// the last assignment wins. Returns Err(key) for an expression that cannot be evaluated.
 pub fn numeric(params: &[Param], env: &HashMap<String, f64>) -> Result<BTreeMap<String, f64>, String> {
-    let mut m = BTreeMap::new();
+    Ok(numeric_list(params, env)?.into_iter().collect())
+}
+
+/// [`numeric`] in card order (aliases are folded later, the last one wins).
+pub fn numeric_list(params: &[Param], env: &HashMap<String, f64>) -> Result<Vec<(String, f64)>, String> {
+    let mut m = Vec::new();
     for p in params {
         let Some(v) = &p.value else { continue };
         let x = match spice_num(v) {
@@ -61,7 +66,7 @@ pub fn numeric(params: &[Param], env: &HashMap<String, f64>) -> Result<BTreeMap<
                 }
             },
         };
-        m.insert(p.key.clone(), x);
+        m.push((p.key.to_ascii_lowercase(), x));
     }
     Ok(m)
 }
@@ -86,17 +91,17 @@ fn harmless(k: &str) -> bool {
 /// Map a model card. `mtype` upper case (D, NPN, ...), `kind` the catalog kind (diode, zener, led,
 /// schottky, npn, nmos, ...), `params` after AKO expansion.
 pub fn map_model(mtype: &str, kind: &str, params: &[Param], env: &HashMap<String, f64>) -> Mapped {
-    let m = match numeric(params, env) {
-        Ok(m) => m,
+    let list = match numeric_list(params, env) {
+        Ok(l) => l,
         Err(k) => return Mapped::accurate_only(format!("Parameter {} is an expression that depends on circuit parameters.", k.to_ascii_uppercase())),
     };
-    let tnom = m.get("tnom").copied().unwrap_or(TNOM_DEFAULT);
+    let m: BTreeMap<String, f64> = list.iter().cloned().collect();
     match mtype {
-        "D" => map_diode(&m, kind, tnom),
-        "NPN" | "PNP" | "LPNP" => map_bjt(&m, mtype, tnom),
-        "NMOS" | "PMOS" => map_mos(&m, mtype),
+        "D" => map_diode(&list, &m, kind),
+        "NPN" | "PNP" | "LPNP" => map_bjt(&list, &m, mtype),
+        "NMOS" | "PMOS" => map_mos(&list, &m, mtype),
         "NJF" | "PJF" => map_jfet(&m, mtype),
-        "VDMOS" => map_vdmos(&m, params),
+        "VDMOS" => map_vdmos(&list, &m, params),
         other => Mapped::accurate_only(format!("{other} models have no live-engine device.")),
     }
 }
@@ -116,94 +121,106 @@ fn finish(ty: &str, variant: Option<&str>, params: BTreeMap<String, f64>, unsupp
     Mapped { ty: ty.into(), variant: variant.map(|s| s.to_string()), params, class: class.into(), note }
 }
 
-fn map_diode(m: &BTreeMap<String, f64>, kind: &str, tnom: f64) -> Mapped {
+/// LTspice / PSpice metadata, noise and limit keys: never passed on to the live device.
+fn metadata(k: &str) -> bool {
+    matches!(k, "mfg" | "type" | "vpk" | "iave" | "vceo" | "icrating" | "qg" | "vds" | "manufacturer" | "dev" | "lot" | "vrrm" | "ifsm" | "diss" | "kf" | "af" | "level") || k.ends_with("_max")
+}
+
+/// Pass-through of a diode / BJT card: every numeric parameter the live model implements goes on
+/// under its canonical ngspice name (aliases folded; the last assignment wins, as in ngspice).
+/// Keys ngspice itself does not know are ignored by ngspice as well; they are only listed.
+struct Pass {
+    p: BTreeMap<String, f64>,
+    ignored: Vec<String>,
+}
+
+fn pass_through(list: &[(String, f64)], mtype: &str, canon: fn(&str) -> &str, live: &[&str]) -> Pass {
+    let ng = crate::convert::known_params(mtype, None).unwrap_or(&[]);
+    let mut out = Pass { p: BTreeMap::new(), ignored: vec![] };
+    for (k, v) in list {
+        if metadata(k) || !v.is_finite() {
+            continue;
+        }
+        let c = canon(k);
+        if live.contains(&c) {
+            out.p.insert(c.to_string(), *v);
+        } else if !ng.contains(&k.as_str()) && !ng.contains(&c) && !matches!(c, "ibvl" | "nbvl") && !out.ignored.iter().any(|x| x.eq_ignore_ascii_case(k)) {
+            out.ignored.push(k.to_ascii_uppercase());
+        }
+        // other ngspice parameters the live model lacks are judged by the caller
+    }
+    out
+}
+
+fn ignored_note(ignored: &[String], dev: &str) -> String {
+    if ignored.is_empty() {
+        return String::new();
+    }
+    let mut s: Vec<String> = ignored.iter().take(8).cloned().collect();
+    if ignored.len() > 8 {
+        s.push(format!("+{} more", ignored.len() - 8));
+    }
+    format!("Not ngspice {dev} parameters (ngspice ignores them too): {}.", s.join(", "))
+}
+
+fn canon_diode(k: &str) -> &str {
+    match k {
+        "js" => "is",
+        "isw" => "jsw",
+        "vb" | "vrb" | "var" => "bv",
+        "ib" => "ibv",
+        "nz" => "nbv",
+        "cj0" | "cj" => "cjo",
+        "pb" => "vj",
+        "mj" => "m",
+        "cjsw" => "cjp",
+        "vjsw" => "php",
+        "ik" => "ikf",
+        "ctc" => "cta",
+        "tvj" => "tpb",
+        "trs1" => "trs",
+        "tbv1" => "tcv",
+        "tref" => "tnom",
+        o => o,
+    }
+}
+
+/// Diode parameters the live engine implements with ngspice's equations (canonical names).
+const DIODE_LIVE: &[&str] = &[
+    "is", "jsw", "tnom", "rs", "trs", "trs2", "n", "ns", "tt", "ttt1", "ttt2", "cjo", "vj", "m", "tm1", "tm2", "cjp", "php", "mjsw", "ikf", "ikr", "ikp", "nbv", "area", "pj", "tlev", "tlevc", "eg",
+    "gap1", "gap2", "xti", "cta", "ctp", "tpb", "tphp", "jtun", "jtunsw", "ntun", "xtitun", "keg", "fc", "fcs", "bv", "ibv", "tcv", "isr", "nr",
+];
+
+fn map_diode(list: &[(String, f64)], m: &BTreeMap<String, f64>, kind: &str) -> Mapped {
     const IDEAL: &[&str] = &["ron", "roff", "vfwd", "vrev", "rrev", "ilimit", "revilimit", "epsilon", "revepsilon"];
     if m.keys().any(|k| IDEAL.contains(&k.as_str()) && k != "ron") || (m.contains_key("ron") && m.contains_key("roff")) {
         return Mapped::accurate_only("LTspice ideal (piecewise-linear) diode: runs as XSPICE sidiode in ngspice only.");
     }
-    if let Some(l) = m.get("level") {
-        if *l != 1.0 {
-            return Mapped::accurate_only(format!("Diode LEVEL={l} (geometry model) is not in the live engine."));
-        }
+    let level = m.get("level").copied().unwrap_or(1.0);
+    if level != 1.0 && level != 3.0 {
+        return Mapped::accurate_only(format!("Diode LEVEL={level} is not an ngspice diode level."));
     }
-    let n = g(m, &["n"]).unwrap_or(1.0);
-    let mut is = g(m, &["is", "js"]).unwrap_or(1e-14).max(1e-30);
-    let mut rs = g(m, &["rs"]).unwrap_or(0.0);
-    let mut bv = g(m, &["bv", "vb", "vrb", "var"]);
-    let ibv = g(m, &["ibv", "ib"]).unwrap_or(1e-3);
-    let mut extra = String::new();
+    let mut pass = pass_through(list, "D", canon_diode, DIODE_LIVE);
+    // ngspice defaults written out (the live LED otherwise starts from its colour defaults)
+    for (k, d) in [("is", 1e-14), ("n", 1.0), ("rs", 0.0)] {
+        pass.p.entry(k.into()).or_insert(d);
+    }
     let mut unsupported = vec![];
-    if (tnom - 27.0).abs() > 1e-9 {
-        // ngspice DIOtemp (tlev 0/1) at 27 °C
-        let t = 300.15;
-        let tn = tnom + 273.15;
-        let eg = g(m, &["eg"]).unwrap_or(1.11);
-        let xti = g(m, &["xti"]).unwrap_or(3.0);
-        let vte = n * KOQ * t;
-        let tlev = g(m, &["tlev"]).unwrap_or(0.0);
-        if tlev > 1.0 {
-            unsupported.push("TLEV=2 temperature scaling".to_string());
-        }
-        is *= ((t / tn - 1.0) * eg / vte + xti / n * (t / tn).ln()).exp();
-        let dt = t - tn;
-        if let Some(b) = bv {
-            let tcv = g(m, &["tcv"]).unwrap_or(0.0);
-            bv = Some(if tlev == 0.0 { b - tcv * dt } else { b * (1.0 - tcv * dt) });
-        }
-        if rs > 0.0 {
-            let f = 1.0 + g(m, &["trs", "trs1"]).unwrap_or(0.0) * dt + g(m, &["trs2"]).unwrap_or(0.0) * dt * dt;
-            rs *= f;
-        }
-        extra = format!("IS/BV/RS scaled from TNOM={tnom} °C to 27 °C.");
-        if g(m, &["cjo", "cj0", "cj"]).unwrap_or(0.0) > 0.0 {
-            unsupported.push("junction-capacitance temperature scaling (TNOM≠27)".into());
-        }
+    if level == 3.0 {
+        unsupported.push("LEVEL 3 geometry (W/L, metal/poly capacitances)".to_string());
     }
-    let mut p = BTreeMap::new();
-    p.insert("is".into(), is);
-    p.insert("n".into(), n);
-    if rs > 0.0 {
-        p.insert("rs".into(), rs);
+    let nz = |k: &str| m.get(k).map(|v| *v != 0.0 && v.is_finite()).unwrap_or(false);
+    if nz("rsw") {
+        unsupported.push("RSW".into());
     }
-    if let Some(b) = bv {
-        if b.is_finite() && b > 0.0 && b < 1e30 {
-            p.insert("bv".into(), b);
-            p.insert("ibv".into(), ibv);
-        }
+    if nz("vp") {
+        unsupported.push("VP soft reverse recovery".into());
     }
-    if let Some(c) = g(m, &["cjo", "cj0", "cj"]) {
-        if c > 0.0 {
-            p.insert("cj0".into(), c);
-            p.insert("vj".into(), g(m, &["vj", "pb"]).unwrap_or(1.0));
-            p.insert("m".into(), g(m, &["m", "mj"]).unwrap_or(0.5));
-            p.insert("fc".into(), g(m, &["fc"]).unwrap_or(0.5));
-        }
+    if nz("rth0") {
+        unsupported.push("RTH0 self-heating".into());
     }
-    if let Some(t) = g(m, &["tt"]) {
-        if t > 0.0 {
-            p.insert("tt".into(), t);
-        }
-    }
-    // parameters that change the result but are not in the live diode
-    let checks: &[(&str, f64)] = &[("isr", f64::NAN), ("ikf", f64::NAN), ("ik", f64::NAN), ("ikr", f64::NAN), ("jsw", 0.0), ("isw", 0.0), ("rsw", 0.0), ("ibvl", 0.0), ("jtun", 0.0), ("jtunsw", 0.0), ("area", 1.0), ("pj", 0.0), ("cjp", 0.0), ("cjsw", 0.0), ("vp", 0.0)];
-    for (k, def) in checks {
-        if let Some(v) = m.get(*k) {
-            let matters = if def.is_nan() { *v > 0.0 } else { (*v - def).abs() > 0.0 };
-            if matters {
-                unsupported.push(k.to_ascii_uppercase());
-            }
-        }
-    }
-    if let Some(nbv) = m.get("nbv") {
-        if (nbv - n).abs() > 1e-12 && bv.is_some() {
-            unsupported.push("NBV".into());
-        }
-    }
-    for k in m.keys() {
-        let known = matches!(k.as_str(), "is" | "js" | "n" | "rs" | "bv" | "vb" | "vrb" | "var" | "ibv" | "ib" | "cjo" | "cj0" | "cj" | "vj" | "pb" | "m" | "mj" | "fc" | "tt" | "nbv" | "fcs" | "mjsw" | "php" | "vjsw" | "ns" | "nr" | "nz" | "ntun" | "lm" | "lp" | "wm" | "wp" | "xom" | "xoi" | "xm" | "xp" | "xw" | "qpscale" | "isr" | "ikf" | "ik" | "ikr" | "ikp" | "jsw" | "isw" | "rsw" | "ibvl" | "nbvl" | "jtun" | "jtunsw" | "area" | "pj" | "cjp" | "cjsw" | "vp");
-        if !known && !harmless(k) && !unsupported.iter().any(|u| u.eq_ignore_ascii_case(k)) {
-            unsupported.push(k.to_ascii_uppercase());
-        }
+    if nz("ibvl") {
+        unsupported.push("PSpice IBVL/NBVL low-level breakdown (ngspice ignores it too)".into());
     }
     let (ty, variant) = match kind {
         "led" => ("led", None),
@@ -211,165 +228,68 @@ fn map_diode(m: &BTreeMap<String, f64>, kind: &str, tnom: f64) -> Mapped {
         "schottky" => ("diode", Some("schottky")),
         _ => ("diode", None),
     };
-    finish(ty, variant, p, unsupported, &extra)
+    finish(ty, variant, pass.p, unsupported, &ignored_note(&pass.ignored, "diode"))
 }
 
-fn map_bjt(m: &BTreeMap<String, f64>, mtype: &str, tnom: f64) -> Mapped {
+fn canon_bjt(k: &str) -> &str {
+    match k {
+        "va" => "vaf",
+        "vb" => "var",
+        "ik" => "ikf",
+        "c2" => "ise",
+        "c4" => "isc",
+        "nk" => "nkf",
+        "pe" => "vje",
+        "me" => "mje",
+        "pc" => "vjc",
+        "mc" => "mjc",
+        "csub" | "ccs" => "cjs",
+        "ps" => "vjs",
+        "ms" => "mjs",
+        "trb" => "trb1",
+        "trc" => "trc1",
+        "tre" => "tre1",
+        "tref" => "tnom",
+        o => o,
+    }
+}
+
+/// Gummel-Poon parameters the live engine implements with ngspice's equations (canonical names).
+const BJT_LIVE: &[&str] = &[
+    "subs", "tnom", "is", "ibe", "ibc", "bf", "nf", "vaf", "ikf", "nkf", "ise", "ne", "br", "nr", "var", "ikr", "isc", "nc", "rb", "irb", "rbm", "re", "rc", "cje", "vje", "mje", "tf", "xtf", "vtf",
+    "itf", "ptf", "cjc", "vjc", "mjc", "xcjc", "tr", "cjs", "vjs", "mjs", "xtb", "eg", "xti", "fc", "iss", "ns", "tlev", "tlevc", "area", "areab", "areac", "tbf1", "tbf2", "tbr1", "tbr2",
+    "tikf1", "tikf2", "tikr1", "tikr2", "tirb1", "tirb2", "tnc1", "tnc2", "tne1", "tne2", "tnf1", "tnf2", "tnr1", "tnr2", "trb1", "trb2", "trc1", "trc2", "tre1", "tre2", "trm1", "trm2",
+    "tvaf1", "tvaf2", "tvar1", "tvar2", "ctc", "cte", "cts", "tvjc", "tvje", "tvjs", "titf1", "titf2", "ttf1", "ttf2", "ttr1", "ttr2", "tmje1", "tmje2", "tmjc1", "tmjc2", "tmjs1", "tmjs2",
+    "tns1", "tns2", "tis1", "tis2", "tise1", "tise2", "tisc1", "tisc2", "tiss1", "tiss2",
+];
+
+fn map_bjt(list: &[(String, f64)], m: &BTreeMap<String, f64>, mtype: &str) -> Mapped {
     let ty = if mtype == "NPN" { "npn" } else { "pnp" };
-    let mut is = g(m, &["is"]).unwrap_or(1e-16);
-    let mut bf = g(m, &["bf"]).unwrap_or(100.0);
-    let mut br = g(m, &["br"]).unwrap_or(1.0);
-    let mut unsupported = vec![];
-    let mut extra = String::new();
-    if (tnom - 27.0).abs() > 1e-9 {
-        // ngspice BJTtemp (tlev 0): IS, BF, BR at 27 °C
-        let t = 300.15;
-        let tn = tnom + 273.15;
-        let eg = g(m, &["eg"]).unwrap_or(1.11);
-        let xti = g(m, &["xti"]).unwrap_or(3.0);
-        let xtb = g(m, &["xtb"]).unwrap_or(0.0);
-        let vt = KOQ * t;
-        let ratio = t / tn;
-        let factlog = (ratio - 1.0) * eg / vt + xti * ratio.ln();
-        is *= factlog.exp();
-        let bfactor = ratio.powf(xtb);
-        bf *= bfactor;
-        br *= bfactor;
-        extra = format!("IS/BF/BR scaled from TNOM={tnom} °C to 27 °C.");
-        if g(m, &["tlev"]).unwrap_or(0.0) != 0.0 {
-            unsupported.push("TLEV≠0 temperature scaling".into());
-        }
-    }
-    let mut p = BTreeMap::new();
-    p.insert("is".into(), is);
-    p.insert("bf".into(), bf);
-    p.insert("br".into(), br);
-    for (ours, theirs) in [("vaf", &["vaf", "va"][..]), ("var", &["var", "vb"][..])] {
-        if let Some(v) = g(m, theirs) {
-            if v > 0.0 && v.is_finite() && v < 1e30 {
-                p.insert(ours.into(), v);
-            }
-        }
-    }
-    if let Some(v) = g(m, &["rb"]) {
-        if v > 0.0 {
-            p.insert("rb".into(), v);
-        }
-    }
-    for (ours, theirs, def) in [("cje", &["cje"][..], 0.0), ("cjc", &["cjc"][..], 0.0), ("vje", &["vje", "pe"][..], 0.75), ("mje", &["mje", "me"][..], 0.33), ("vjc", &["vjc", "pc"][..], 0.75), ("mjc", &["mjc", "mc"][..], 0.33), ("fc", &["fc"][..], 0.5)] {
-        p.insert(ours.into(), g(m, theirs).unwrap_or(def));
-    }
-    // GP terms the live BJT does not have (value that changes the result)
-    let defaults: &[(&str, f64)] = &[
-        ("nf", 1.0), ("nr", 1.0), ("ise", 0.0), ("c2", 0.0), ("isc", 0.0), ("c4", 0.0), ("ikf", 0.0), ("ik", 0.0), ("ikr", 0.0), ("re", 0.0), ("rc", 0.0), ("tf", 0.0), ("tr", 0.0),
-        ("cjs", 0.0), ("csub", 0.0), ("ccs", 0.0), ("iss", 0.0), ("rco", 0.0), ("qco", 0.0), ("irb", 0.0),
-    ];
-    for (k, d) in defaults {
-        if let Some(v) = m.get(*k) {
-            if (v - d).abs() > 0.0 {
-                unsupported.push(k.to_ascii_uppercase());
-            }
-        }
-    }
-    if let (Some(rbm), Some(rb)) = (m.get("rbm"), m.get("rb")) {
-        if m.contains_key("irb") && (rbm - rb).abs() > 0.0 {
-            unsupported.push("RBM".into());
-        }
-    }
-    if let Some(x) = m.get("xcjc") {
-        if (*x - 1.0).abs() > 0.0 && m.get("rb").copied().unwrap_or(0.0) > 0.0 && m.get("cjc").copied().unwrap_or(0.0) > 0.0 {
-            unsupported.push("XCJC".into());
-        }
-    }
-    let known = [
-        "is", "bf", "br", "vaf", "va", "var", "vb", "rb", "rbm", "cje", "cjc", "vje", "pe", "mje", "me", "vjc", "pc", "mjc", "mc", "fc", "nf", "nr", "ise", "ne", "c2", "isc", "nc", "c4", "ikf", "ik",
-        "ikr", "re", "rc", "tf", "tr", "xtf", "vtf", "itf", "ptf", "cjs", "csub", "ccs", "vjs", "ps", "mjs", "ms", "iss", "ns", "rco", "qco", "vo", "gamma", "irb", "xcjc", "nkf", "nk", "subs",
-        "quasimod", "vg", "cn", "d", "ibe", "ibc",
-    ];
-    for k in m.keys() {
-        if !known.contains(&k.as_str()) && !harmless(k) {
-            unsupported.push(k.to_ascii_uppercase());
-        }
-    }
-    if m.contains_key("ibe") || m.contains_key("ibc") {
-        unsupported.push("IBE/IBC".into());
-    }
-    finish(ty, None, p, unsupported, &extra)
-}
-
-fn map_mos(m: &BTreeMap<String, f64>, mtype: &str) -> Mapped {
     let level = m.get("level").copied().unwrap_or(1.0);
     if level != 1.0 {
-        return Mapped::accurate_only(format!("MOSFET LEVEL={} is not in the live engine (level 1 only); Simulate runs it in ngspice.", level));
+        return Mapped::accurate_only(format!("BJT LEVEL={level} (not Gummel-Poon) is not in the live engine; Simulate runs it in ngspice."));
     }
-    let pm = mtype == "PMOS";
-    let ty = if pm { "pmos" } else { "nmos" };
+    let mut pass = pass_through(list, "NPN", canon_bjt, BJT_LIVE);
+    for (k, d) in [("is", 1e-16), ("bf", 100.0), ("br", 1.0)] {
+        pass.p.entry(k.into()).or_insert(d);
+    }
     let mut unsupported = vec![];
-    if (m.get("tnom").copied().unwrap_or(TNOM_DEFAULT) - 27.0).abs() > 1e-9 {
-        unsupported.push("TNOM≠27 temperature scaling".to_string());
+    let nz = |k: &str| m.get(k).map(|v| *v != 0.0 && v.is_finite()).unwrap_or(false);
+    if pass.p.get("ptf").map(|v| *v != 0.0).unwrap_or(false) {
+        unsupported.push("PTF excess phase".to_string());
     }
-    let tox = m.get("tox").copied().unwrap_or(0.0);
-    let kp = match g(m, &["kp"]) {
-        Some(k) => k,
-        None if tox > 0.0 => {
-            let uo = g(m, &["uo", "u0"]).unwrap_or(600.0);
-            uo * 1e-4 * 3.9 * 8.854214871e-12 / tox
-        }
-        None => 2e-5,
-    };
-    if m.contains_key("nsub") && !(m.contains_key("vto") && m.contains_key("gamma") && m.contains_key("phi")) {
-        unsupported.push("NSUB-derived VTO/GAMMA/PHI".into());
+    if nz("rco") {
+        unsupported.push("Kull quasi-saturation (RCO/VO/GAMMA/QCO)".into());
     }
-    let ld = m.get("ld").copied().unwrap_or(0.0);
-    let leff = 100e-6 - 2.0 * ld;
-    if leff <= 0.0 {
-        return Mapped::accurate_only(format!("LD={ld} leaves no effective channel length at the default L=100u."));
+    if nz("rth0") {
+        unsupported.push("RTH0 self-heating".into());
     }
-    let beta = if ld > 0.0 { kp * 100e-6 / leff } else { kp };
-    let mut p = BTreeMap::new();
-    let vto = g(m, &["vto", "vt0"]).unwrap_or(0.0);
-    p.insert("vto".into(), vto);
-    p.insert("kp".into(), beta);
-    p.insert("lambda".into(), g(m, &["lambda"]).unwrap_or(0.0));
-    p.insert("gamma".into(), g(m, &["gamma"]).unwrap_or(0.0));
-    p.insert("phi".into(), g(m, &["phi"]).unwrap_or(0.6));
-    for k in ["rd", "rs", "rsh"] {
-        if m.get(k).copied().unwrap_or(0.0) > 0.0 {
-            unsupported.push(k.to_ascii_uppercase());
+    if let Some(t) = pass.p.get("tlev") {
+        if !matches!(*t as i32, 0 | 1 | 3) {
+            unsupported.push(format!("TLEV={t}"));
         }
     }
-    if let Some(is) = m.get("is") {
-        if (*is - 1e-14).abs() > 1e-20 {
-            unsupported.push("IS".into());
-        }
-    }
-    if m.get("js").copied().unwrap_or(0.0) > 0.0 {
-        // JS applies only with AD/AS given (default 0): no effect in the bench
-    }
-    let mut caps = vec![];
-    for k in ["cbd", "cbs", "cgso", "cgdo", "cgbo", "cj", "cjsw"] {
-        if m.get(k).copied().unwrap_or(0.0) > 0.0 {
-            caps.push(k.to_ascii_uppercase());
-        }
-    }
-    let known = [
-        "vto", "vt0", "kp", "gamma", "phi", "lambda", "rd", "rs", "cbd", "cbs", "is", "pb", "cgso", "cgdo", "cgbo", "rsh", "cj", "mj", "cjsw", "mjsw", "js", "tox", "ld", "u0", "uo", "fc", "nsub",
-        "tpg", "nss", "level",
-    ];
-    for k in m.keys() {
-        if !known.contains(&k.as_str()) && !harmless(k) {
-            unsupported.push(k.to_ascii_uppercase());
-        }
-    }
-    let mut note = String::new();
-    if !caps.is_empty() {
-        unsupported.push(format!("Meyer/junction capacitances {} (DC exact)", caps.join("/")));
-    }
-    if ld > 0.0 {
-        note = format!("KP scaled by L/(L-2·LD) for the default L=W=100u (LD={ld}).");
-    }
-    let dep = if pm { vto > 0.0 } else { vto < 0.0 };
-    finish(ty, if dep { Some("dep") } else { Some("4pin") }, p, unsupported, &note)
+    finish(ty, None, pass.p, unsupported, &ignored_note(&pass.ignored, "BJT"))
 }
 
 fn map_jfet(m: &BTreeMap<String, f64>, mtype: &str) -> Mapped {
@@ -412,31 +332,83 @@ fn map_jfet(m: &BTreeMap<String, f64>, mtype: &str) -> Mapped {
     finish(if pj { "pjf" } else { "njf" }, None, p, unsupported, &note)
 }
 
-fn map_vdmos(m: &BTreeMap<String, f64>, params: &[Param]) -> Mapped {
+fn canon_mos(k: &str) -> &str {
+    match k {
+        "vt0" => "vto",
+        "u0" => "uo",
+        "delvt0" => "delvto",
+        "tref" => "tnom",
+        o => o,
+    }
+}
+
+/// MOSFET level 1/2/3 model parameters the live engine implements with ngspice's equations, plus
+/// PSpice model-card L/W (instance defaults; they go onto the live instance `l` / `w`).
+const MOS_LIVE: &[&str] = &[
+    "level", "vto", "kp", "gamma", "phi", "lambda", "rd", "rs", "rsh", "cbd", "cbs", "is", "pb", "cgso", "cgdo", "cgbo", "cj", "mj", "cjsw", "mjsw", "js", "tox", "ld", "uo", "fc", "nsub", "tpg",
+    "nss", "delta", "uexp", "ucrit", "vmax", "xj", "neff", "nfs", "theta", "eta", "kappa", "xl", "wd", "xw", "delvto", "tnom", "l", "w",
+];
+
+fn map_mos(list: &[(String, f64)], m: &BTreeMap<String, f64>, mtype: &str) -> Mapped {
+    let level = m.get("level").copied().unwrap_or(1.0);
+    if !matches!(level as i64, 1..=3) || level.fract() != 0.0 {
+        return Mapped::accurate_only(format!("MOSFET LEVEL={} is not in the live engine (levels 1-3); Simulate runs it in ngspice.", level));
+    }
+    let pm = mtype == "PMOS";
+    let ty = if pm { "pmos" } else { "nmos" };
+    // `m` is the live instance multiplier and RG/RB/RDS/N are not level 1-3 parameters: never passed
+    let list: Vec<(String, f64)> = list.iter().filter(|(k, _)| !matches!(k.as_str(), "m" | "mult")).cloned().collect();
+    let mut pass = pass_through(&list, mtype, canon_mos, MOS_LIVE);
+    if level != 1.0 {
+        pass.p.insert("level".into(), level);
+    } else {
+        pass.p.remove("level");
+        // ngspice defaults written out (the live level 1 otherwise uses the legacy part defaults)
+        if !pass.p.contains_key("vto") && !pass.p.contains_key("nsub") {
+            pass.p.insert("vto".into(), 0.0);
+        }
+        if !pass.p.contains_key("kp") && !pass.p.contains_key("tox") {
+            pass.p.insert("kp".into(), 2e-5);
+        }
+        pass.p.entry("lambda".into()).or_insert(0.0);
+    }
+    let vto = pass.p.get("vto").copied().unwrap_or(0.0);
+    let dep = if pm { vto > 0.0 } else { vto < 0.0 };
+    finish(ty, if dep { Some("dep") } else { Some("4pin") }, pass.p, vec![], &ignored_note(&pass.ignored, &format!("MOS level {level}")))
+}
+
+fn canon_vdmos(k: &str) -> &str {
+    match k {
+        "vth0" => "vto",
+        "cj0" | "cj" => "cjo",
+        "mj" => "m",
+        "bex" => "mu",
+        "vtotc" => "tcvth",
+        "tref" => "tnom",
+        o => o,
+    }
+}
+
+/// VDMOS parameters the live engine implements with ngspice's equations (canonical names).
+const VDMOS_LIVE: &[&str] = &[
+    "vto", "kp", "phi", "lambda", "theta", "rd", "rs", "rg", "rds", "rq", "vq", "mtriode", "subshift", "ksubthres", "cgdmin", "cgdmax", "a", "cgs", "is", "n", "rb", "cjo", "vj", "m", "fc", "tt",
+    "bv", "ibv", "nbv", "eg", "xti", "mu", "tcvth", "texp0", "texp1", "trd1", "trd2", "trg1", "trg2", "trs1", "trs2", "trb1", "trb2", "tksubthres1", "tksubthres2", "tm1", "tm2", "ttt1", "ttt2",
+    "tnom",
+];
+
+fn map_vdmos(list: &[(String, f64)], m: &BTreeMap<String, f64>, params: &[Param]) -> Mapped {
     let pch = params.iter().any(|p| p.key == "pchan");
     let ty = if pch { "pmos" } else { "nmos" };
-    let vto = g(m, &["vto", "vth0"]).unwrap_or(0.0);
-    let mut p = BTreeMap::new();
-    p.insert("vto".into(), if pch { -vto.abs() } else { vto });
-    p.insert("kp".into(), g(m, &["kp"]).unwrap_or(1.0));
-    p.insert("lambda".into(), g(m, &["lambda"]).unwrap_or(0.0));
-    p.insert("bodyDiode".into(), 1.0);
-    if let Some(c) = g(m, &["cgs"]) {
-        p.insert("cgs".into(), c);
+    let pass = pass_through(list, "VDMOS", canon_vdmos, VDMOS_LIVE);
+    let mut unsupported = vec![];
+    let nz = |k: &str| m.get(k).map(|v| *v != 0.0 && v.is_finite()).unwrap_or(false);
+    if nz("rthjc") || nz("cthj") {
+        unsupported.push("self-heating (RTHJC/CTHJ thermal network)".to_string());
     }
-    if let Some(c) = g(m, &["cgdmax"]) {
-        p.insert("cgd".into(), c);
+    if nz("vp") {
+        unsupported.push("body-diode VP soft reverse recovery".into());
     }
-    let mut unsupported = vec!["subthreshold KSUBTHRES".to_string(), "body diode IS/N/RB/CJO".to_string()];
-    for k in ["rd", "rs", "rg", "theta", "rq", "rds"] {
-        if m.get(k).copied().unwrap_or(0.0) > 0.0 {
-            unsupported.push(k.to_ascii_uppercase());
-        }
-    }
-    if m.get("mtriode").map(|x| (*x - 1.0).abs() > 0.0).unwrap_or(false) {
-        unsupported.push("MTRIODE".into());
-    }
-    finish(ty, Some("power"), p, unsupported, "VDMOS mapped onto the level-1 power MOSFET with body diode.")
+    finish(ty, Some("vdmos"), pass.p, unsupported, &ignored_note(&pass.ignored, "VDMOS"))
 }
 
 #[cfg(test)]
@@ -454,36 +426,58 @@ mod tests {
         let m = mapc(".model D1N4148 D(IS=2.52n RS=.568 N=1.752 CJO=4p M=.4 TT=20n BV=100 IBV=100u)", "diode");
         assert_eq!(m.class, "exact", "{m:?}");
         assert_eq!(m.params["is"], 2.52e-9);
-        assert_eq!(m.params["cj0"], 4e-12);
+        assert_eq!(m.params["cjo"], 4e-12);
         assert_eq!(m.params["bv"], 100.0);
         let m = mapc(".model BAT D(IS=1u N=1 ISR=1n IKF=0.1 mfg=Vishay type=schottky)", "schottky");
-        assert_eq!(m.class, "approx");
-        assert!(m.note.contains("ISR") && m.note.contains("IKF"), "{}", m.note);
+        assert_eq!(m.class, "exact", "{m:?}");
+        assert_eq!((m.params["isr"], m.params["ikf"]), (1e-9, 0.1));
+        assert!(!m.params.contains_key("mfg"));
         assert_eq!(m.variant.as_deref(), Some("schottky"));
+        // aliases fold onto the ngspice name, the last assignment wins
+        let m = mapc(".model Z D(IS=1n VB=5.1 BV=5.6 CJ=1p MJ=.3 IBVL=1m NBVL=10 FOO=3)", "zener");
+        assert_eq!((m.params["bv"], m.params["cjo"], m.params["m"]), (5.6, 1e-12, 0.3));
+        assert_eq!(m.class, "approx");
+        assert!(m.note.contains("IBVL") && m.note.contains("FOO"), "{}", m.note);
+        let m = mapc(".model R D(IS=1n RSW=2 VP=1)", "diode");
+        assert!(m.class == "approx" && m.note.contains("RSW") && m.note.contains("VP"), "{m:?}");
         let m = mapc(".model I D(Ron=1 Roff=1meg Vfwd=.6)", "diode");
         assert_eq!(m.class, "accurate-only");
-        // TNOM = 25: IS rises at 27 °C
-        let m = mapc(".model T D(IS=1e-14 N=1 TNOM=25)", "diode");
-        assert!(m.params["is"] > 1.2e-14 && m.params["is"] < 1.4e-14, "{m:?}");
+        // TNOM passes through in °C (the engine scales like DIOtemp)
+        let m = mapc(".model T D(IS=1e-14 N=1 TNOM=25 XTI=2 EG=0.69 TRS=1m)", "diode");
+        assert_eq!((m.params["is"], m.params["tnom"], m.params["xti"], m.params["eg"]), (1e-14, 25.0, 2.0, 0.69));
+        assert_eq!(m.class, "exact", "{m:?}");
+        let m = mapc(".model L3 D(LEVEL=3 IS=1n)", "diode");
+        assert_eq!(m.class, "approx");
     }
 
     #[test]
     fn bjt_mos_jfet() {
         let m = mapc(".model Q2N2222 NPN(IS=14.34f BF=255.9 VAF=74.03 NE=1.307 ISE=14.34f IKF=.2847 RC=1 CJC=7.306p TF=411.1p mfg=Philips)", "npn");
-        assert_eq!(m.class, "approx");
-        assert!(m.note.contains("ISE") && m.note.contains("IKF") && m.note.contains("RC") && m.note.contains("TF"), "{}", m.note);
+        assert_eq!(m.class, "exact", "{m:?}");
+        assert_eq!((m.params["ise"], m.params["ikf"], m.params["rc"], m.params["tf"]), (14.34e-15, 0.2847, 1.0, 411.1e-12));
+        let m = mapc(".model QK NPN(IS=1e-15 BF=100 VA=50 C2=1e-13 RCO=10 VO=2 GAMMA=1e-11 PTF=30 TNOM=25)", "npn");
+        assert_eq!((m.params["vaf"], m.params["ise"], m.params["tnom"]), (50.0, 1e-13, 25.0));
+        assert!(m.class == "approx" && m.note.contains("Kull") && m.note.contains("PTF"), "{m:?}");
+        let m = mapc(".model Q1 NPN BF 20 RB 100 TF .1NS CJC 2PF", "npn");
+        assert_eq!((m.params["bf"], m.params["rb"], m.params["cjc"]), (20.0, 100.0, 2e-12));
         let m = mapc(".model QS NPN(IS=1e-15 BF=150 VAF=80 CJE=1p CJC=1p)", "npn");
         assert_eq!(m.class, "exact", "{m:?}");
-        let m = mapc(".model M1 NMOS(LEVEL=1 VTO=2 KP=50u LAMBDA=0.02)", "nmos");
+        let m = mapc(".model M1 NMOS(LEVEL=1 VTO=2 KP=50u LAMBDA=0.02 RG=3 L=2u W=1m)", "nmos");
         assert_eq!(m.class, "exact", "{m:?}");
-        assert_eq!(m.params["kp"], 50e-6);
-        let m = mapc(".model M3 NMOS(LEVEL=3 VTO=2)", "nmos");
+        assert_eq!((m.params["kp"], m.params["l"], m.params["w"]), (50e-6, 2e-6, 1e-3));
+        assert!(!m.params.contains_key("rg") && !m.params.contains_key("level"));
+        let m = mapc(".model M3 NMOS(LEVEL=3 VTO=2 THETA=.1 TOX=50n)", "nmos");
+        assert_eq!((m.class.as_str(), m.params["level"], m.params["theta"]), ("exact", 3.0, 0.1));
+        assert!(!m.params.contains_key("kp"));
+        let m = mapc(".model M8 NMOS(LEVEL=8)", "nmos");
         assert_eq!(m.class, "accurate-only");
         let m = mapc(".model J1 PJF(VTO=-2 BETA=1m)", "jfet");
         assert_eq!(m.ty, "pjf");
         assert_eq!(m.params["vto"], 2.0);
-        let m = mapc(".model V1 VDMOS(Vto=3 Kp=10 Rd=10m pchan)", "pmos");
-        assert_eq!((m.ty.as_str(), m.class.as_str()), ("pmos", "approx"));
-        assert_eq!(m.params["vto"], -3.0);
+        let m = mapc(".model V1 VDMOS(Vto=-3 Kp=10 Rd=10m Bex=-2 m=.4 pchan)", "pmos");
+        assert_eq!((m.ty.as_str(), m.class.as_str(), m.variant.as_deref()), ("pmos", "exact", Some("vdmos")));
+        assert_eq!((m.params["vto"], m.params["mu"], m.params["m"]), (-3.0, -2.0, 0.4));
+        let m = mapc(".model V2 VDMOS(Vto=3 Kp=10 Rthjc=1 VP=1)", "nmos");
+        assert_eq!(m.class, "approx", "{m:?}");
     }
 }

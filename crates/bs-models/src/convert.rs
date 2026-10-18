@@ -44,7 +44,7 @@ impl Converted {
 
 /// ngspice parameter names per model type (ngspice-47 `*.c` IFparm tables), used to drop vendor
 /// parameters ngspice would reject in native mode.
-fn known_params(mtype: &str, level: Option<f64>) -> Option<&'static [&'static str]> {
+pub(crate) fn known_params(mtype: &str, level: Option<f64>) -> Option<&'static [&'static str]> {
     const D: &[&str] = &[
         "level", "is", "js", "jsw", "isw", "tnom", "tref", "rs", "rsw", "trs", "trs1", "trs2", "n", "ns", "tt", "ttt1", "ttt2", "cjo", "cj0", "cj", "vj", "pb", "m", "mj",
         "tm1", "tm2", "cjp", "cjsw", "php", "vjsw", "mjsw", "ikf", "ik", "ikr", "ikp", "nbv", "nz", "area", "pj", "tlev", "tlevc", "eg", "gap1", "gap2", "xti", "cta", "ctc", "ctp",
