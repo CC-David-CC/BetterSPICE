@@ -1,8 +1,9 @@
-// Right-click menu for the live scope (scope controls).
+// Right-click menu for one live scope pane (scope controls) plus scope management.
 import { useEffect, useRef } from 'preact/hooks';
 import { createPortal } from 'preact/compat';
-import { scopeOpts, setOpts, clearHeldRanges, type ScaleMode } from './scope-options';
+import { optsOf, setOpts, clearHeldRanges, fftTrace, activeScope, type ScaleMode } from './scope-options';
 import { scopeCursors, scopeReset } from './scope-state';
+import { addScope, removeScope, moveTrace } from './scopes';
 import { setWindow, traces } from '@/state/sim';
 import * as C from '@/state/circuit';
 import { scopeTab } from '@/state/ui';
@@ -10,8 +11,11 @@ import { downloadText } from '@/shell/files';
 
 export interface MenuTrace { name: string; unit: string; values: ArrayLike<number> }
 
-export function ScopeMenu({ at, traces: list, x, onClose }: { at: { x: number; y: number }; traces: MenuTrace[]; x: ArrayLike<number>; onClose: () => void }) {
-  const o = scopeOpts.value;
+interface Props { at: { x: number; y: number }; scope: number; count: number; traces: MenuTrace[]; x: ArrayLike<number>; onClose: () => void }
+
+export function ScopeMenu({ at, scope, count, traces: list, x, onClose }: Props) {
+  const o = optsOf(scope);
+  const set = (patch: Parameters<typeof setOpts>[1]) => setOpts(scope, patch);
   const ref = useRef<HTMLDivElement>(null);
 
   // close on outside click / Esc; keep the menu inside the window
@@ -30,60 +34,67 @@ export function ScopeMenu({ at, traces: list, x, onClose }: { at: { x: number; y
 
   const act = (f: () => void) => () => { f(); onClose(); };
   const ck = (on: boolean) => <span class="ck">{on ? '✓' : ''}</span>;
-  const toggleHidden = (name: string) => setOpts({ hidden: o.hidden.includes(name) ? o.hidden.filter(n => n !== name) : [...o.hidden, name] });
+  const toggleHidden = (name: string) => set({ hidden: o.hidden.includes(name) ? o.hidden.filter(n => n !== name) : [...o.hidden, name] });
   const removeTrace = (name: string) => {
     const pr = C.doc.peek().probes.find(p => p.label === name);
     if (pr) C.applyOps({ op: 'del', ids: [C.probeId(pr)] } as any, 'user');
   };
-  const setScale = (s: ScaleMode) => { clearHeldRanges(); setOpts({ scale: s }); };
+  const setScale = (s: ScaleMode) => { clearHeldRanges(scope); set({ scale: s }); };
   const trigTrace = o.trigger.trace && list.some(t => t.name === o.trigger.trace) ? o.trigger.trace : list[0]?.name ?? '';
   const cycleTrigTrace = () => {
     if (!list.length) return;
     const i = list.findIndex(t => t.name === trigTrace);
-    setOpts({ trigger: { ...o.trigger, trace: list[(i + 1) % list.length].name, level: null } });
+    set({ trigger: { ...o.trigger, trace: list[(i + 1) % list.length].name, level: null } });
   };
   const exportCsv = () => {
     const rows = ['t,' + list.map(t => `"${t.name} (${t.unit})"`).join(',')];
     for (let k = 0; k < x.length; k++) rows.push([Number(x[k]).toPrecision(9), ...list.map(t => (isFinite(t.values[k]) ? t.values[k].toPrecision(7) : ''))].join(','));
-    downloadText('scope.csv', rows.join('\n'), 'text/csv');
+    downloadText(`scope${scope + 1}.csv`, rows.join('\n'), 'text/csv');
   };
   const win = traces.peek().window;
+  const others = Array.from({ length: count }, (_, i) => i).filter(i => i !== scope);
 
   // portal to <body>: the dock is a CSS container (containment), which would make position: fixed relative to it
   return createPortal(
-    <div ref={ref} class="drop ctx-menu" role="menu" aria-label="Scope options" style={{ left: at.x + 'px', top: at.y + 'px' }}>
-      <div class="ctx-h">Traces</div>
-      {list.length === 0 && <div class="ctx-note">No probes yet.</div>}
+    <div ref={ref} class="drop ctx-menu" role="menu" aria-label={`Scope ${scope + 1} options`} style={{ left: at.x + 'px', top: at.y + 'px' }}>
+      <div class="ctx-h">Scope {scope + 1} traces</div>
+      {list.length === 0 && <div class="ctx-note">No probes in this scope yet.</div>}
       {list.map(t => (
         <div class="ctx-trace" key={t.name}>
           <button role="menuitemcheckbox" aria-checked={!o.hidden.includes(t.name)} onClick={() => toggleHidden(t.name)}>{ck(!o.hidden.includes(t.name))}<span>{t.name}</span><span /></button>
-          <button class="mini" title={`Spectrum of ${t.name}`} onClick={act(() => { setOpts({ fftTrace: t.name }); scopeTab.value = 'fft'; })}>FFT</button>
-          <button class="mini" title={`Remove ${t.name} from the scope`} onClick={act(() => removeTrace(t.name))}>Remove</button>
+          {others.slice(0, 3).map(i => <button key={i} class="mini" title={`Move ${t.name} to scope ${i + 1}`} onClick={act(() => moveTrace(t.name, i))}>→ {i + 1}</button>)}
+          <button class="mini" title={`Spectrum of ${t.name}`} onClick={act(() => { fftTrace.value = t.name; scopeTab.value = 'fft'; })}>FFT</button>
+          <button class="mini" title={`Remove ${t.name}`} onClick={act(() => removeTrace(t.name))}>Remove</button>
         </div>
       ))}
-      <button onClick={act(() => C.setTool('probe'))}><span />Add probe<kbd>P</kbd></button>
+      <button onClick={act(() => { activeScope.value = scope; C.setTool('probe'); })}><span />Add probe to this scope<kbd>P</kbd></button>
+      <hr />
+      <div class="ctx-h">Scopes</div>
+      <button onClick={act(() => { activeScope.value = addScope(); })}><span />New scope<span /></button>
+      {list.length > 1 && <button onClick={act(() => { const n = addScope(); moveTrace(list[list.length - 1].name, n); })}><span />Move {list[list.length - 1].name} to a new scope<span /></button>}
+      {count > 1 && <button onClick={act(() => removeScope(scope))}><span />Remove scope {scope + 1}{list.length ? ` (traces move to scope ${scope === 0 ? 1 : scope})` : ''}<span /></button>}
       <hr />
       <div class="ctx-h">Scale</div>
       <button onClick={act(() => setScale('auto'))}>{ck(o.scale === 'auto')}Auto fit<span /></button>
       <button onClick={act(() => setScale('max'))}>{ck(o.scale === 'max')}Max hold (grow only)<span /></button>
       <button onClick={act(() => setScale('fixed'))}>{ck(o.scale === 'fixed')}Fix current scale<span /></button>
       <hr />
-      <div class="ctx-h">Time</div>
+      <div class="ctx-h">Time (all scopes)</div>
       <button onClick={act(() => setWindow(win / 2))}><span />Faster (window ÷ 2)<span /></button>
       <button onClick={act(() => setWindow(win * 2))}><span />Slower (window × 2)<span /></button>
       <button onClick={act(() => { scopeReset.value++; clearHeldRanges(); })}><span />Reset zoom<span /></button>
       <hr />
       <div class="ctx-h">Trigger</div>
-      <button onClick={act(() => setOpts({ trigger: { ...o.trigger, on: false } }))}>{ck(!o.trigger.on)}Off (free running)<span /></button>
-      <button onClick={act(() => setOpts({ trigger: { on: true, trace: trigTrace, edge: 'rise', level: null } }))}>{ck(o.trigger.on && o.trigger.edge === 'rise')}Rising edge<span /></button>
-      <button onClick={act(() => setOpts({ trigger: { on: true, trace: trigTrace, edge: 'fall', level: null } }))}>{ck(o.trigger.on && o.trigger.edge === 'fall')}Falling edge<span /></button>
+      <button onClick={act(() => set({ trigger: { ...o.trigger, on: false } }))}>{ck(!o.trigger.on)}Off (free running)<span /></button>
+      <button onClick={act(() => set({ trigger: { on: true, trace: trigTrace, edge: 'rise', level: null } }))}>{ck(o.trigger.on && o.trigger.edge === 'rise')}Rising edge<span /></button>
+      <button onClick={act(() => set({ trigger: { on: true, trace: trigTrace, edge: 'fall', level: null } }))}>{ck(o.trigger.on && o.trigger.edge === 'fall')}Falling edge<span /></button>
       <button onClick={cycleTrigTrace} disabled={list.length < 2}><span />Source: {trigTrace || 'none'}<span class="ctx-hint">{list.length > 1 ? 'click to change' : ''}</span></button>
       <hr />
       <div class="ctx-h">Display</div>
-      <button onClick={act(() => setOpts({ stacked: !o.stacked }))}>{ck(o.stacked)}Stack traces<span /></button>
-      <button onClick={act(() => setOpts({ stats: !o.stats }))}>{ck(o.stats)}Show stats (max, min, RMS, freq, duty)<span /></button>
+      <button onClick={act(() => set({ stacked: !o.stacked }))}>{ck(o.stacked)}Stack traces<span /></button>
+      <button onClick={act(() => set({ stats: !o.stats }))}>{ck(o.stats)}Show stats (max, min, RMS, freq, duty)<span /></button>
       <button onClick={act(() => { scopeCursors.value = !scopeCursors.peek(); })}>{ck(scopeCursors.value)}Cursors<span /></button>
-      <button onClick={act(() => setOpts({ hold: !o.hold }))}>{ck(o.hold)}Hold picture<span /></button>
+      <button onClick={act(() => set({ hold: !o.hold }))}>{ck(o.hold)}Hold picture<span /></button>
       <hr />
       <button onClick={act(exportCsv)} disabled={!list.length || !x.length}><span />Export CSV<span /></button>
     </div>,

@@ -63,8 +63,20 @@ The circuit runs as you draw. **Space** runs or pauses, **.** steps one timestep
 resets to t = 0. **1 / 2 / 3 / 4** set the speed to 1/1000, 1/100, 1/10 or real time. Edits take effect
 immediately, with no restart; parameter edits keep the circuit's state.
 
+- **Speed**: the toolbar **Timebase** slider sets simulated time per real second (1 µs/s to 10 s/s, or type a
+  value). The **Current** slider only changes how fast the current dots move (0.01× to 100×, `[` / `]`); **Fit**
+  tunes it to the selected part's current, so a quiet branch becomes visible.
 - **Probes**: **P** then click a net (voltage) or a part (current), or select a part → **Add to scope**. Probes
   appear in the Scope tab with their colour and live value.
+- **Several scopes**: **+ Scope** in the dock header adds another scope below. Click a scope to make it the
+  target (its name turns orange): new probes and *Add to scope* go there. Drag a trace name onto another scope to
+  move it, click a name to hide it, and use the probe icon on a scope's header to add a probe straight to it.
+  The scope a probe lives in is saved with the circuit.
+- **Reading values**: hover over any waveform to see the value of every trace at that instant. Right-click a
+  scope for its menu: show/hide/move/remove traces, FFT, scale (auto, max hold, fixed), time ×2 / ÷2, trigger on
+  a rising or falling edge, stacked traces, stats (max, min, average, RMS, peak-to-peak, frequency, duty),
+  cursors, hold, and CSV export.
+- **Layout**: drag any pane edge to resize it (double-click an edge to reset); View → Reset pane sizes.
 - **Diagnostics**: when the engine cannot go on it stops with a red *Halted* button. **Alt+4** lists every
   problem with its code, a sentence naming the part and net, and the fix. Click a row to highlight the parts.
   Examples: `E_NO_GROUND`, `E_FLOATING_NET`, `E_VSRC_LOOP`, `E_NEWTON`.

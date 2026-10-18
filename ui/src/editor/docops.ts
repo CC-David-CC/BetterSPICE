@@ -41,6 +41,9 @@ export interface OpResult { doc: BscDoc; summary: string; partIds: string[]; kin
 export const wireId = (w: BscWire) => `w:${w[0]},${w[1]},${w[2]},${w[3]}`;
 export const labelId = (l: BscLabel) => `l:${l.name}@${l.at[0]},${l.at[1]}`;
 export const probeId = (p: BscProbe) => `p:${p.label}`;
+/** Scope pane new probes go to when the op does not say (the scope the user last clicked); set by the scope dock. */
+let probeScopeDefault = 0;
+export function setProbeScopeDefault(n: number) { probeScopeDefault = Math.max(0, Math.floor(n) || 0); }
 export const powerId = (p: BscPower) => `pw:${p.net}@${p.at[0]},${p.at[1]}`;
 export const globalId = (g: BscGlobal) => `g:${g.name}@${g.at[0]},${g.at[1]}`;
 export const portId = (p: BscPort) => `po:${p.name}@${p.at[0]},${p.at[1]}`;
@@ -536,9 +539,10 @@ export function applyOp(doc: BscDoc, op: Op): OpResult {
     }
     case 'probe': {
       let label = op.probe.label || 'probe';
+      const scope = op.probe.scope ?? (probeScopeDefault ? probeScopeDefault : undefined);
       const used = new Set(doc.probes.map(p => p.label));
       if (used.has(label)) { let k = 2; while (used.has(label + ' ' + k)) k++; label = label + ' ' + k; }
-      return { doc: { ...doc, probes: [...doc.probes, { ...op.probe, label }] }, summary: `Probe ${label}`, partIds: op.probe.part ? [op.probe.part] : [], kind: 'meta' };
+      return { doc: { ...doc, probes: [...doc.probes, { ...op.probe, label, ...(scope !== undefined ? { scope } : {}) }] }, summary: `Probe ${label}`, partIds: op.probe.part ? [op.probe.part] : [], kind: 'meta' };
     }
     case 'doc': {
       const nd: BscDoc = { ...doc };
@@ -566,6 +570,7 @@ function setExtra(doc: BscDoc, id: string, key: string, value: unknown): OpResul
     if (kind === 'topology') nd.wires = normalizeWires(nd);
     return { doc: nd, summary: `Set ${describeIds([id])}.${key} = ${JSON.stringify(value)}`, partIds: [], kind };
   };
+  if (id.startsWith('p:') && key !== 'label') { const l = upd(doc.probes, p => probeId(p)); if (l) return done({ ...doc, probes: l }, 'meta'); }
   if (id.startsWith('pw:')) { const l = upd(doc.power, p => powerId(p)); if (l) return done({ ...doc, power: l }, 'topology'); }
   if (id.startsWith('g:')) { const l = upd(doc.globals, g => globalId(g)); if (l) return done({ ...doc, globals: l }, 'topology'); }
   if (id.startsWith('po:')) { const l = upd(doc.ports, p => portId(p)); if (l) return done({ ...doc, ports: l }, 'topology'); }

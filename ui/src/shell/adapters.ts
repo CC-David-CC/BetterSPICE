@@ -31,7 +31,7 @@ export type Doc = BscDoc;
 export type Op = C.Op;
 export type Diag = EDiag;
 export interface Reading { v: number; i: number; p: number }
-export interface Trace { name: string; unit: string; color: string; values: Float64Array; dt: number }
+export interface Trace { name: string; unit: string; color: string; values: Float64Array; dt: number; /** which scope pane shows it (probe.scope, 0 = first) */ scope: number }
 
 export const doc: Signal<Doc> = C.doc;
 export const selection: Signal<string[]> = C.selection;
@@ -152,7 +152,7 @@ export const scope = computed(() => {
   const series: Trace[] = tr.probes.map((p, j) => {
     const v = vBufs[j], src = st.v[j];
     for (let k = 0; k < n; k++) v[k] = src ? src[(start + k) % H] : NaN;
-    return { name: p.label, unit: p.kind === 'i' ? 'A' : 'V', color: TRV[j % TRV.length], values: v, dt: tr.window / H };
+    return { name: p.label, unit: p.kind === 'i' ? 'A' : 'V', color: TRV[j % TRV.length], values: v, dt: tr.window / H, scope: Math.max(0, Math.floor(Number(p.scope) || 0)) };
   });
   return { x, series, window: tr.window };
 });

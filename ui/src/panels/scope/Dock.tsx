@@ -18,21 +18,11 @@ import { Console } from '@/panels/console/Console';
 import { scopeCursors, scopeZoom, scopeReset } from './scope-state';
 import { bodePanes } from '@/panels/analysis/AnalysisView';
 import { ScopeMenu } from './ScopeMenu';
-import { scopeOpts, heldRanges, traceStats, findTrigger } from './scope-options';
+import { scopeOptsAll, optsOf, setOpts, heldRanges, traceStats, findTrigger, fftTrace, activeScope } from './scope-options';
+import { scopesShown, addScope, removeScope, moveTrace } from './scopes';
+import * as C from '@/state/circuit';
 
 function lastFinite(v: ArrayLike<number>) { for (let i = v.length - 1; i >= 0; i--) if (isFinite(v[i])) return v[i]; return NaN; }
-
-function Legend({ float }: { float?: boolean }) {
-  const sc = scope.value;
-  return (
-    <div class={float ? 'legend-float' : 'legend'} aria-hidden={float ? 'true' : undefined}>
-      {sc.series.map(t => (
-        <span key={t.name} class="lg"><i style={{ background: t.color }} />{t.name}<b>{eng(lastFinite(t.values), t.unit)}</b></span>
-      ))}
-      {sc.series.length === 0 && <span class="lg">No probes. Select a part and press Add to scope, or use the probe tool (P).</span>}
-    </div>
-  );
-}
 
 type ScopeData = { x: ArrayLike<number>; series: { name: string; unit: string; values: ArrayLike<number>; color?: string }[]; window: number };
 
@@ -48,14 +38,24 @@ function rangeOf(series: { values: ArrayLike<number> }[]): [number, number] | nu
   return [lo - pad, hi + pad];
 }
 
-function ScopeBody() {
+/** All scope panes stacked vertically; each shows the probes whose `scope` is its index. */
+function ScopeStack() {
+  const n = scopesShown.value;
+  return <div class="scope-stack">{Array.from({ length: n }, (_, i) => <ScopePane key={i} i={i} n={n} />)}</div>;
+}
+
+function ScopePane({ i, n }: { i: number; n: number }) {
   const sc = scope.value;
-  const o = scopeOpts.value;
+  scopeOptsAll.value; // re-render on option changes
+  const o = optsOf(i);
+  const active = activeScope.value === i;
   const [menu, setMenu] = useState<{ x: number; y: number } | null>(null);
+  const [dropOver, setDropOver] = useState(false);
+  const mine: ScopeData = { x: sc.x, window: sc.window, series: sc.series.filter(t => t.scope === i) };
   const held = useRef<ScopeData | null>(null);
-  if (o.hold && !held.current) held.current = snapshot(sc);
+  if (o.hold && !held.current) held.current = snapshot(mine);
   if (!o.hold) held.current = null;
-  const data: ScopeData = held.current ?? sc;
+  const data: ScopeData = held.current ?? mine;
   const visible = data.series.filter(t => !o.hidden.includes(t.name));
 
   // trigger: hold the newest matching edge at 25 % of the window so periodic signals stand still
@@ -71,7 +71,7 @@ function ScopeBody() {
 
   const groups = o.stacked ? visible.map(t => [t]) : [visible];
   const panes = groups.map(g => {
-    const key = o.stacked ? (g[0]?.name ?? '') : '*';
+    const key = `${i}|${o.stacked ? (g[0]?.name ?? '') : '*'}`;
     let yRange: [number, number] | undefined;
     if (o.scale !== 'auto') {
       const now = rangeOf(g), prev = heldRanges.get(key);
@@ -81,23 +81,42 @@ function ScopeBody() {
     return { series: g.map(t => ({ name: t.name, unit: t.unit, values: t.values as Float64Array, color: t.color })), yRange };
   });
 
-  // the logic analyzer shares the scope's time window
-  const onRange = (r: [number, number] | null) => { logicView.value = r ? { span: r[1] - r[0], end: frameSlow.peek() ? (frameSlow.peek()!.t + r[1]) : null } : { span: null, end: null }; };
+  // the logic analyzer shares the first scope's time window
+  const onRange = i === 0 ? (r: [number, number] | null) => { logicView.value = r ? { span: r[1] - r[0], end: frameSlow.peek() ? (frameSlow.peek()!.t + r[1]) : null } : { span: null, end: null }; } : undefined;
+  // drag a legend chip from one scope onto another to move the trace
+  const onDrop = (e: DragEvent) => { e.preventDefault(); setDropOver(false); const label = e.dataTransfer?.getData('application/x-bs-trace'); if (label) moveTrace(label, i); };
   return (
-    <div class="scope-live">
-      <WaveView x={data.x} xUnit="s" live panes={panes} cursors={scopeCursors.value} readout={scopeCursors.value} resetKey={scopeReset.value} zoomCmd={scopeZoom.value} onRangeChange={onRange} xRange={xRange} onContextMenu={e => setMenu({ x: e.clientX, y: e.clientY })} />
-      {(o.hold || o.trigger.on || o.scale !== 'auto') && (
-        <div class="scope-flags">{o.hold && <span>Hold</span>}{o.trigger.on && <span>Trig {o.trigger.edge === 'rise' ? '↑' : '↓'}</span>}{o.scale === 'max' && <span>Max</span>}{o.scale === 'fixed' && <span>Fixed</span>}</div>
-      )}
-      {o.stats && visible.length > 0 && (
-        <table class="scope-stats">
-          <thead><tr><th /><th>Max</th><th>Min</th><th>Avg</th><th>RMS</th><th>P-P</th><th>Freq</th><th>Duty</th></tr></thead>
-          <tbody>{visible.map(t => { const s = traceStats(data.x, t.values); return (
-            <tr key={t.name}><td><i style={{ background: t.color }} />{t.name}</td><td>{eng(s.max, t.unit)}</td><td>{eng(s.min, t.unit)}</td><td>{eng(s.avg, t.unit)}</td><td>{eng(s.rms, t.unit)}</td><td>{eng(s.pp, t.unit)}</td><td>{isFinite(s.freq) ? eng(s.freq, 'Hz') : '–'}</td><td>{isFinite(s.duty) ? (s.duty * 100).toFixed(1) + ' %' : '–'}</td></tr>
-          ); })}</tbody>
-        </table>
-      )}
-      {menu && <ScopeMenu at={menu} traces={data.series} x={data.x} onClose={() => setMenu(null)} />}
+    <div class={'sp' + (active ? ' active' : '') + (dropOver ? ' drop-target' : '')} onMouseDownCapture={() => { if (activeScope.peek() !== i) activeScope.value = i; }}
+      onDragOver={e => { if (e.dataTransfer?.types.includes('application/x-bs-trace')) { e.preventDefault(); setDropOver(true); } }} onDragLeave={() => setDropOver(false)} onDrop={onDrop as any}>
+      <div class="sp-head">
+        <span class="sp-name" title={active ? 'New probes go to this scope' : 'Click to send new probes to this scope'}>Scope {i + 1}</span>
+        <div class="sp-legend">
+          {data.series.map(t => (
+            <span key={t.name} class={'lg' + (o.hidden.includes(t.name) ? ' off' : '')} draggable title={`${t.name}: click to hide or show, drag onto another scope to move it`}
+              onDragStart={e => { e.dataTransfer!.setData('application/x-bs-trace', t.name); e.dataTransfer!.effectAllowed = 'move'; }}
+              onClick={() => setOpts(i, { hidden: o.hidden.includes(t.name) ? o.hidden.filter(h => h !== t.name) : [...o.hidden, t.name] })}>
+              <i style={{ background: t.color }} />{t.name}<b>{eng(lastFinite(t.values), t.unit)}</b></span>
+          ))}
+          {data.series.length === 0 && <span class="lg">{i === 0 && n === 1 ? 'No probes. Select a part and press Add to scope, or use the probe tool (P).' : 'Empty: click here, then add probes (P or Add to scope), or drag a trace name here.'}</span>}
+        </div>
+        <button class="sp-btn" title={`Add a probe to scope ${i + 1} (probe tool)`} aria-label={`Add a probe to scope ${i + 1}`} onClick={() => { activeScope.value = i; C.setTool('probe'); }}><Icon name="probe" size={14} /></button>
+        {n > 1 && <button class="sp-btn" title={`Remove scope ${i + 1}`} aria-label={`Remove scope ${i + 1}`} onClick={() => removeScope(i)}><Icon name="close" size={14} /></button>}
+      </div>
+      <div class="sp-plot scope-live">
+        <WaveView x={data.x} xUnit="s" live panes={panes} cursors={scopeCursors.value} readout={scopeCursors.value} resetKey={scopeReset.value} zoomCmd={scopeZoom.value} onRangeChange={onRange} xRange={xRange} onContextMenu={e => setMenu({ x: e.clientX, y: e.clientY })} />
+        {(o.hold || o.trigger.on || o.scale !== 'auto') && (
+          <div class="scope-flags">{o.hold && <span>Hold</span>}{o.trigger.on && <span>Trig {o.trigger.edge === 'rise' ? '↑' : '↓'}</span>}{o.scale === 'max' && <span>Max</span>}{o.scale === 'fixed' && <span>Fixed</span>}</div>
+        )}
+        {o.stats && visible.length > 0 && (
+          <table class="scope-stats">
+            <thead><tr><th /><th>Max</th><th>Min</th><th>Avg</th><th>RMS</th><th>P-P</th><th>Freq</th><th>Duty</th></tr></thead>
+            <tbody>{visible.map(t => { const s = traceStats(data.x, t.values); return (
+              <tr key={t.name}><td><i style={{ background: t.color }} />{t.name}</td><td>{eng(s.max, t.unit)}</td><td>{eng(s.min, t.unit)}</td><td>{eng(s.avg, t.unit)}</td><td>{eng(s.rms, t.unit)}</td><td>{eng(s.pp, t.unit)}</td><td>{isFinite(s.freq) ? eng(s.freq, 'Hz') : '–'}</td><td>{isFinite(s.duty) ? (s.duty * 100).toFixed(1) + ' %' : '–'}</td></tr>
+            ); })}</tbody>
+          </table>
+        )}
+      </div>
+      {menu && <ScopeMenu at={menu} scope={i} count={n} traces={data.series} x={data.x} onClose={() => setMenu(null)} />}
     </div>
   );
 }
@@ -111,12 +130,12 @@ function BodeBody() {
 function FftBody() {
   const sc = scope.value;
   const w = useMemo(() => {
-    const pick = scopeOpts.value.fftTrace;
+    const pick = fftTrace.value;
     const s0 = sc.series.find(t => t.name === pick) ?? sc.series[0], n = sc.x.length;
     if (!s0 || n < 64) return null;
     const vals = Array.from(s0.values, v => (isFinite(v) ? v : 0));
     return fftMag(vals, (sc.x[n - 1] - sc.x[0]) / (n - 1), 'hann', 4096);
-  }, [sc, scopeOpts.value.fftTrace]);
+  }, [sc, fftTrace.value]);
   if (!w) return <div class="empty pad">No live traces yet. Add a probe to see its spectrum.</div>;
   return <WaveView x={w.t} xUnit="Hz" xLog panes={[{ series: w.series }]} cursors={scopeCursors.value} readout={scopeCursors.value} resetKey={scopeReset.value} zoomCmd={scopeZoom.value} />;
 }
@@ -138,16 +157,16 @@ export function Dock() {
       <Resizer v="--dock-h" edge="top" min={90} max={() => window.innerHeight - 260} label="the scope dock" />
       <div class="scope-h">
         <div class="stabs" role="tablist">
-          {tabBtn('scope', 'Scope 1')}{tabBtn('bode', 'Bode')}{tabBtn('fft', 'FFT')}{extraBtn('logic', 'Logic', null)}
+          {tabBtn('scope', scopesShown.value > 1 ? `Scopes (${scopesShown.value})` : 'Scope')}{tabBtn('bode', 'Bode')}{tabBtn('fft', 'FFT')}{extraBtn('logic', 'Logic', null)}
           <span class="sep" />
           {extraBtn('console', 'Console', consoleLog.value.some(c => c.level === 'error') ? <span class="count">{consoleLog.value.filter(c => c.level === 'error').length}</span> : null)}
           {extraBtn('diagnostics', 'Diagnostics', errCount.value ? <span class="count">{errCount.value}</span> : null)}
           {extraBtn('activity', 'Activity', null)}
         </div>
-        {isWave && tab === 'scope' && <Legend />}
-        {!isWave && <span class="legend" />}
+        <span class="legend" />
         {isWave && (
           <div class="r">
+            {tab === 'scope' && <button class="tb wide-tb" title="Add another scope below (traces can be dragged between scopes)" aria-label="Add scope" onClick={() => { activeScope.value = addScope(); }}><Icon name="new" size={14} />Scope</button>}
             <button class="tb" title="Zoom in" aria-label="Zoom in" onClick={() => { scopeZoom.value = { n: scopeZoom.value.n + 1, dir: 1 }; }}><Icon name="zin" /></button>
             <button class="tb" title="Zoom out" aria-label="Zoom out" onClick={() => { scopeZoom.value = { n: scopeZoom.value.n + 1, dir: -1 }; }}><Icon name="zout" /></button>
             <button class={'tb' + (scopeCursors.value ? ' on' : '')} title="Cursors" aria-label="Cursors" aria-pressed={scopeCursors.value} onClick={() => { scopeCursors.value = !scopeCursors.value; }}><Icon name="cursor" /></button>
@@ -157,9 +176,8 @@ export function Dock() {
         {extra === 'activity' && <span class="r dock-meta">{activity.value.length} entries</span>}
       </div>
       <div class="dock-body">
-        {isWave && tab === 'scope' && <Legend float />}
         {extra === 'logic' ? <div class="logic-host"><LogicAnalyzer /></div> : extra === 'diagnostics' ? <Diagnostics /> : extra === 'activity' ? <Activity /> : extra === 'console' ? <Console /> :
-          tab === 'bode' ? <BodeBody /> : tab === 'fft' ? <FftBody /> : <ScopeBody />}
+          tab === 'bode' ? <BodeBody /> : tab === 'fft' ? <FftBody /> : <ScopeStack />}
       </div>
     </section>
   );

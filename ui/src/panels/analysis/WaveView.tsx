@@ -58,6 +58,8 @@ export function WaveView(props: WaveViewProps) {
   const [yr, setYr] = useState<(Range | null)[]>([]);
   const [cur, setCur] = useState<[number, number] | null>(null);
   const [box, setBox] = useState<{ x0: number; y0: number; x1: number; y1: number; pane: number } | null>(null);
+  /** pointer position over the plot (px) for the hover readout; null when outside or dragging */
+  const [hov, setHov] = useState<[number, number] | null>(null);
   const drag = useRef<{ kind: 'box' | 'pan' | 'cur'; which?: 0 | 1; sx: number; sy: number; xr: Range; pane: number } | null>(null);
 
   const n = x.length;
@@ -152,8 +154,23 @@ export function WaveView(props: WaveViewProps) {
         }
         g.stroke();
       });
+      if (hov) {
+        const tx = toX(hov[0]);
+        p.series.forEach((s, si) => {
+          const v = interpAt(x, s.values, tx);
+          if (!isFinite(v)) return;
+          g.beginPath(); g.arc(hov[0], toPy(v), 3.5, 0, 6.2832);
+          g.fillStyle = seriesColor(el, s, si + pi * 3); g.fill();
+          g.lineWidth = 1.5; g.strokeStyle = cBg; g.stroke();
+        });
+      }
       g.restore();
     });
+    if (hov) {
+      const px = Math.round(hov[0]) + 0.5;
+      g.strokeStyle = cMuted; g.lineWidth = 1; g.setLineDash([3, 3]);
+      g.beginPath(); g.moveTo(px, PAD_T); g.lineTo(px, size.h - PAD_B); g.stroke(); g.setLineDash([]);
+    }
     // x labels
     g.fillStyle = cMuted; g.textAlign = 'center';
     const by = size.h - PAD_B / 2;
@@ -192,6 +209,7 @@ export function WaveView(props: WaveViewProps) {
   }
   const local = (e: MouseEvent) => { const r = host.current!.getBoundingClientRect(); return [e.clientX - r.left, e.clientY - r.top]; };
   const onDown = (e: MouseEvent) => {
+    setHov(null);
     const [mx, my] = local(e);
     if (mx < PAD_L || mx > PAD_L + plotW) return;
     const pane = paneAt(my);
@@ -244,8 +262,24 @@ export function WaveView(props: WaveViewProps) {
       <div class="wave-plot" ref={host}
         onMouseDown={onDown} onContextMenu={e => { e.preventDefault(); props.onContextMenu?.(e as unknown as MouseEvent); }}
         onWheel={e => { e.preventDefault(); const [mx] = local(e); zoomBy(e.deltaY > 0 ? 1.25 : 0.8, mx); }}
-        onDblClick={() => { setXr(null); setYr([]); }}>
+        onDblClick={() => { setXr(null); setYr([]); }}
+        onMouseMove={e => { if (drag.current) return; const [mx, my] = local(e); setHov(n && mx >= PAD_L && mx <= PAD_L + plotW && my >= PAD_T && my <= size.h - PAD_B ? [mx, my] : null); }}
+        onMouseLeave={() => setHov(null)}>
         <canvas ref={cv} style={{ width: `${size.w}px`, height: `${size.h}px` }} aria-label="Waveform plot" role="img" />
+        {hov && n > 0 && allSeries.length > 0 && (() => {
+          const tx = toX(hov[0]);
+          const flip = hov[0] > size.w - 230;
+          const top = Math.max(4, Math.min(hov[1] + 12, size.h - 26 - 19 * (allSeries.length + 1)));
+          return (
+            <div class={'wave-tip' + (flip ? ' flip' : '')} style={{ left: `${flip ? hov[0] - 12 : hov[0] + 12}px`, top: `${top}px` }} aria-hidden="true">
+              <div class="wt-x">{live ? (Math.abs(tx - fullX[1]) < (vx[1] - vx[0]) * 1e-3 ? 'now' : eng(tx - fullX[1], xUnit, 4)) : eng(tx, xUnit, 4)}</div>
+              {allSeries.map(({ s, ci }) => {
+                const v = interpAt(x, s.values, tx);
+                return <div key={s.name + ci} class="wt-row"><i style={{ background: seriesColor(host.current ?? document.body, s, ci) }} /><span>{s.name}</span><b>{isFinite(v) ? eng(v, s.unit, 4) : '–'}</b></div>;
+              })}
+            </div>
+          );
+        })()}
         {n === 0 && <div class="wave-empty">No data yet. Run an analysis to see waveforms.</div>}
       </div>
       </div>

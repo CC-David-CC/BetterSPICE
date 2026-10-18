@@ -436,3 +436,30 @@ table.meas.spec td { white-space: normal; overflow-wrap: anywhere; }
 .scope-stats td { padding: 3px 8px; text-align: right; white-space: nowrap; font-weight: 600; }
 .scope-stats td:first-child { text-align: left; font-weight: 500; color: var(--muted); }
 .scope-stats td i { display: inline-block; width: 12px; height: 2px; margin-right: 6px; vertical-align: middle; }
+
+/* multiple live scopes stacked in the dock (panels/scope/Dock.tsx ScopeStack) */
+.scope-stack { position: absolute; inset: 0; display: flex; flex-direction: column; }
+.sp { flex: 1 1 0; min-height: 0; display: flex; flex-direction: column; }
+.sp + .sp { border-top: 1px solid var(--rule); }
+.sp.drop-target { box-shadow: inset 0 0 0 2px var(--accent); }
+.sp-head { flex: none; display: flex; align-items: center; gap: 12px; height: 26px; padding: 0 6px 0 14px; min-width: 0; }
+.sp-name { flex: none; font-size: 10px; font-weight: 500; letter-spacing: .14em; text-transform: uppercase; color: var(--muted); white-space: nowrap; }
+.scope-stack:has(.sp + .sp) .sp.active .sp-name { color: var(--accent-text); }
+.scope-stack:has(.sp + .sp) .sp.active .sp-head { box-shadow: inset 2px 0 0 var(--accent); }
+.sp-legend { flex: 1; min-width: 0; display: flex; gap: 16px; overflow: hidden; }
+.sp-legend .lg { cursor: grab; user-select: none; }
+.sp-legend .lg.off { opacity: .45; }
+.sp-legend .lg.off b { text-decoration: line-through; }
+.sp-btn { flex: none; width: 24px; height: 22px; display: grid; place-items: center; border: 0; border-radius: var(--radius-surface); background: none; color: var(--muted); }
+.sp-btn:hover { color: var(--text); background: var(--raised); }
+.sp-plot.scope-live { flex: 1; min-height: 0; height: auto; }
+.tb.wide-tb { width: auto; padding: 0 8px; gap: 4px; display: inline-flex; align-items: center; font-size: 12px; font-weight: 600; }
+
+/* waveform hover readout: value of every trace under the pointer */
+.wave-tip { position: absolute; z-index: 3; pointer-events: none; min-width: 150px; max-width: 320px; padding: 5px 9px 6px; background: var(--surface); border: 1px solid var(--rule); border-radius: var(--radius-surface); font-size: 12px; }
+.wave-tip.flip { transform: translateX(-100%); }
+.wave-tip .wt-x { font-size: 10px; font-weight: 500; letter-spacing: .1em; color: var(--muted); margin-bottom: 3px; font-variant-numeric: tabular-nums; }
+.wave-tip .wt-row { display: grid; grid-template-columns: 12px minmax(0, 1fr) auto; gap: 8px; align-items: center; min-height: 19px; }
+.wave-tip .wt-row i { width: 12px; height: 2px; display: block; }
+.wave-tip .wt-row span { color: var(--muted); overflow-wrap: anywhere; line-height: 1.2; }
+.wave-tip .wt-row b { font-weight: 600; font-variant-numeric: tabular-nums; text-align: right; white-space: nowrap; }

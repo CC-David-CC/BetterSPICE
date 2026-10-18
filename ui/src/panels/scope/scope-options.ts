@@ -1,6 +1,7 @@
 // Scope display options (the right-click menu): visibility, scale, trigger, stacking, stats, hold.
 // For the shared live scope.
-import { signal } from '@preact/signals';
+import { signal, effect } from '@preact/signals';
+import { setProbeScopeDefault } from '@/editor/docops';
 
 export type ScaleMode = 'auto' | 'max' | 'fixed';
 export type TriggerEdge = 'rise' | 'fall';
@@ -18,20 +19,31 @@ export interface ScopeOptions {
   hold: boolean;
   /** align the window on an edge of one trace so periodic signals stand still */
   trigger: { on: boolean; trace: string; edge: TriggerEdge; level: number | null };
-  /** trace shown in the FFT tab */
-  fftTrace: string | null;
 }
 
-export const scopeOpts = signal<ScopeOptions>({
+const DEFAULT: ScopeOptions = {
   hidden: [], stacked: false, scale: 'auto', stats: false, hold: false,
-  trigger: { on: false, trace: '', edge: 'rise', level: null }, fftTrace: null,
-});
+  trigger: { on: false, trace: '', edge: 'rise', level: null },
+};
+/** Options per scope pane (index = probe.scope). */
+export const scopeOptsAll = signal<Record<number, ScopeOptions>>({});
+export function optsOf(i: number): ScopeOptions { return scopeOptsAll.value[i] ?? DEFAULT; }
+export function setOpts(i: number, patch: Partial<ScopeOptions>) { scopeOptsAll.value = { ...scopeOptsAll.value, [i]: { ...optsOf(i), ...patch } }; }
+/** Trace shown in the FFT tab (any scope). */
+export const fftTrace = signal<string | null>(null);
 
-export function setOpts(patch: Partial<ScopeOptions>) { scopeOpts.value = { ...scopeOpts.value, ...patch }; }
+/** Scope panes shown (at least 1; at least one more than the highest probe.scope in use). */
+export const scopeCount = signal(1);
+/** The pane new probes go to (inspector "Add to scope", the probe tool): the one the user last clicked. */
+export const activeScope = signal(0);
+effect(() => setProbeScopeDefault(activeScope.value));
 
-/** Per-pane y ranges remembered for "max" (grow only) and "fixed" (frozen) scale modes. */
+/** Per-pane y ranges remembered for "max" (grow only) and "fixed" (frozen) scale modes; keys are "<scope>|<pane>". */
 export const heldRanges = new Map<string, [number, number]>();
-export function clearHeldRanges() { heldRanges.clear(); }
+export function clearHeldRanges(scope?: number) {
+  if (scope === undefined) { heldRanges.clear(); return; }
+  for (const k of [...heldRanges.keys()]) if (k.startsWith(scope + '|')) heldRanges.delete(k);
+}
 
 export interface TraceStats { min: number; max: number; avg: number; rms: number; pp: number; freq: number; duty: number }
 

@@ -58,10 +58,10 @@ Only 127.0.0.1 is bound. Browser pages from non-local origins are refused.
 | `move` | `ids, dx, dy` | Move elements; attached wires follow. |
 | `rotate` | `ids, dir?: 1 \| -1` | Rotate 90° about the selection centre. |
 | `mirror` | `ids` | Mirror horizontally. |
-| `set` | `id, key, value` | Parameter (SI units, plain numbers), or `variant`, `id` (rename), `pins`. `id: "$doc"` sets document keys. |
+| `set` | `id, key, value` | Parameter (SI units, plain numbers), or `variant`, `id` (rename), `pins`, `type` (sources only: switch between `vdc`, `vsin`, `vpulse`, `vpwl`, `battery`, `idc`, `isin`; values carried over). `id: "$doc"` sets document keys. |
 | `del` | `ids` | Delete elements (probes of deleted parts go too). |
 | `label` | `name, at` | Net label: same name = same net. |
-| `probe` | `probe: {label, kind: 'v'\|'i'\|'vd', at? \| part?}` | Scope probe. |
+| `probe` | `probe: {label, kind: 'v'\|'i'\|'vd', at? \| part?, scope?}` | Scope probe. `scope` = scope pane index (0 = first; default: the pane the user last clicked). Move one later with `{op: 'set', id: 'p:<label>', key: 'scope', value: n}`. |
 | `doc` | `key, value` | `name`, `description`, `category`, `sim.<key>`. |
 | `create_symbol` | `symbol: {id, name?, body, pins: [{name, number, at, side, role}], graphics?, variants?}, replace?` | Store a custom symbol in the document (`symbols`) and the user library (docs/SYMBOL_FORMAT.md). Validation errors name the pin and field. |
 | `create_part` | `bspart: {...}, replace?` | Store a part definition (docs/BSPART.md, optional `symbol` section) in the document (`partDefs`, by MPN) and the user library. |
