@@ -1,0 +1,146 @@
+{
+ "bsc": 1,
+ "name": "BJT KULL quasi-saturation",
+ "category": "Verification",
+ "description": "KULL card with Kull quasi-saturation (RCO/VO/GAMMA/QCO): output characteristic at fixed base current.",
+ "parts": [
+  {
+   "id": "GND",
+   "type": "gnd",
+   "pins": [
+    [
+     4,
+     0
+    ]
+   ]
+  },
+  {
+   "id": "IB",
+   "type": "idc",
+   "pins": [
+    [
+     2,
+     0
+    ],
+    [
+     4,
+     0
+    ]
+   ],
+   "p": {
+    "i": 0.001
+   }
+  },
+  {
+   "id": "VC",
+   "type": "vdc",
+   "pins": [
+    [
+     6,
+     0
+    ],
+    [
+     8,
+     0
+    ]
+   ],
+   "p": {
+    "v": 5
+   }
+  },
+  {
+   "id": "Q1",
+   "type": "npn",
+   "pins": [
+    [
+     10,
+     0
+    ],
+    [
+     12,
+     0
+    ],
+    [
+     14,
+     0
+    ]
+   ],
+   "p": {
+    "is": 1e-14,
+    "vaf": 100,
+    "bf": 300,
+    "ikf": 0.4,
+    "xtb": 1.5,
+    "br": 4,
+    "cjc": 4e-12,
+    "cje": 8e-12,
+    "rb": 20,
+    "rc": 0.1,
+    "re": 0.1,
+    "tr": 2.5e-07,
+    "tf": 3.5e-10,
+    "itf": 1,
+    "vtf": 2,
+    "xtf": 3,
+    "rco": 20,
+    "vo": 3,
+    "gamma": 1e-10,
+    "qco": 2e-11,
+    "quasimod": 1,
+    "temp": 70
+   }
+  }
+ ],
+ "wires": [],
+ "labels": [
+  {
+   "name": "B",
+   "at": [
+    2,
+    0
+   ]
+  },
+  {
+   "name": "0",
+   "at": [
+    4,
+    0
+   ]
+  },
+  {
+   "name": "C",
+   "at": [
+    6,
+    0
+   ]
+  },
+  {
+   "name": "0",
+   "at": [
+    8,
+    0
+   ]
+  },
+  {
+   "name": "C",
+   "at": [
+    10,
+    0
+   ]
+  },
+  {
+   "name": "B",
+   "at": [
+    12,
+    0
+   ]
+  },
+  {
+   "name": "0",
+   "at": [
+    14,
+    0
+   ]
+  }
+ ]
+}

@@ -1,0 +1,13 @@
+{
+ "note": "Kull card (QCO 0: ngspice-47 stops on the charge step its QCO term has where VRCI changes sign) driven into and out of saturation by a 100 kHz sine through 2.2 kOhm, 100 Ohm load to 10 V. (No AC: in quasi-saturation ngspice-47's small-signal Irci terms differ from the exact derivatives by up to 0.6 dB.)",
+ "analyses": [
+  {
+   "type": "op"
+  },
+  {
+   "type": "tran",
+   "stop": 3e-05,
+   "maxStep": 2e-08
+  }
+ ]
+}
