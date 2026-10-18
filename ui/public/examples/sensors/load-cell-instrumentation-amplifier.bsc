@@ -1,0 +1,38 @@
+{
+  "bsc": 1,
+  "name": "Load cell with an instrumentation amplifier",
+  "category": "Sensors",
+  "description": "A load cell is a bridge of strain gauges producing only 2 mV per volt of excitation at full scale. At half load and 5 V excitation that is 5 mV riding on 2.5 V of common-mode voltage, which an instrumentation amplifier with Rg = 100 Ω (gain 1 + 2·24.7 k / Rg = 495) lifts to about 2.5 V while rejecting the common mode.",
+  "sim": {"dt":0.00001,"speed":0.0002,"vRange":5,"simulate":{"stop":0.002,"maxStep":0.000025}},
+  "parts": [
+    {"id":"VS","type":"vdc","pins":[[3,4],[3,8]],"p":{"v":5}},
+    {"id":"B1","type":"bridge_sensor","variant":"loadcell","pins":[[24,15],[24,25],[27,19],[27,21]],"p":{"r_bridge":350,"sens":2,"x":0.5}},
+    {"id":"U1","type":"inamp","variant":"rg","pins":[[43,19],[43,21],[43,23],[43,25],[45,29],[49,22],[46,15],[47,29]],"p":{"rf":24700}},
+    {"id":"RG","type":"res","pins":[[38,30],[42,30]],"p":{"r":100}},
+    {"id":"RD1","type":"res","pins":[[54,22],[57,22]],"p":{"r":4700}},
+    {"id":"D1","type":"led","pins":[[57,22],[61,22]],"p":{"color":"green"}},
+    {"id":"GND1","type":"gnd","pins":[[3,9]]},
+    {"id":"GND2","type":"gnd","pins":[[24,26]]},
+    {"id":"GND3","type":"gnd","pins":[[45,30]]},
+    {"id":"GND4","type":"gnd","pins":[[47,30]]},
+    {"id":"GND5","type":"gnd","pins":[[62,23]]}
+  ],
+  "wires": [
+    [27,19,43,19], [27,21,43,21], [38,23,43,23], [38,23,38,30], [42,25,43,25], [42,25,42,30],
+    [49,22,54,22], [3,2,3,4], [24,13,24,15], [46,13,46,15], [3,8,3,9], [24,25,24,26],
+    [45,29,45,30], [47,29,47,30], [61,22,62,22], [62,22,62,23]
+  ],
+  "labels": [
+    {"name":"SP","at":[27,19]},
+    {"name":"SN","at":[27,21]},
+    {"name":"OUT","at":[49,22]},
+    {"name":"VCC","at":[3,2]},
+    {"name":"VCC","at":[24,13]},
+    {"name":"VCC","at":[46,13]}
+  ],
+  "probes": [
+    {"label":"SP","kind":"v","at":[27,19]},
+    {"label":"SN","kind":"v","at":[27,21]},
+    {"label":"OUT","kind":"v","at":[49,22]}
+  ]
+}

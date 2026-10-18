@@ -1,0 +1,40 @@
+{
+  "bsc": 1,
+  "name": "Linear temperature sensor with a gain stage",
+  "category": "Sensors",
+  "description": "An LM35-style sensor outputs 10 mV per degree Celsius. At 40 degrees that is only 0.4 V, so a non-inverting op-amp with gain 1 + 40 k / 10 k = 5 scales it to 50 mV per degree for an ADC input: OUT = 2.0 V at 40 degrees. Change the sensor temperature in the inspector to see the output move.",
+  "sim": {"dt":0.00001,"speed":0.0002,"vRange":5,"simulate":{"stop":0.002,"maxStep":0.000025}},
+  "parts": [
+    {"id":"VS","type":"vdc","pins":[[3,4],[3,8]],"p":{"v":5}},
+    {"id":"S1","type":"asensor","variant":"temp","pins":[[20,14],[20,22],[24,18]],"p":{"x":40,"sens":0.01}},
+    {"id":"U1","type":"opamp","variant":"3pin","pins":[[37,19],[37,17],[43,18]]},
+    {"id":"RF","type":"res","pins":[[36,8],[50,8]],"p":{"r":40000}},
+    {"id":"RG","type":"res","pins":[[30,28],[30,32]],"p":{"r":10000}},
+    {"id":"RD1","type":"res","pins":[[48,18],[51,18]],"p":{"r":4700}},
+    {"id":"D1","type":"led","pins":[[51,18],[55,18]],"p":{"color":"green"}},
+    {"id":"GND1","type":"gnd","pins":[[3,9]]},
+    {"id":"GND2","type":"gnd","pins":[[20,23]]},
+    {"id":"GND3","type":"gnd","pins":[[30,33]]},
+    {"id":"GND4","type":"gnd","pins":[[56,19]]}
+  ],
+  "wires": [
+    [24,18,37,18], [37,18,37,19], [3,2,3,4], [20,12,20,14], [3,8,3,9], [20,22,20,23],
+    [30,32,30,33], [55,18,56,18], [56,18,56,19], [35,17,37,17], [34,8,36,8], [30,26,30,28],
+    [43,18,45,18], [50,8,52,8], [46,18,48,18]
+  ],
+  "labels": [
+    {"name":"TS","at":[24,18]},
+    {"name":"VCC","at":[3,2]},
+    {"name":"VCC","at":[20,12]},
+    {"name":"FB","at":[35,17]},
+    {"name":"FB","at":[34,8]},
+    {"name":"FB","at":[30,26]},
+    {"name":"OUT","at":[45,18]},
+    {"name":"OUT","at":[52,8]},
+    {"name":"OUT","at":[46,18]}
+  ],
+  "probes": [
+    {"label":"TS","kind":"v","at":[24,18]},
+    {"label":"OUT","kind":"v","at":[45,18]}
+  ]
+}

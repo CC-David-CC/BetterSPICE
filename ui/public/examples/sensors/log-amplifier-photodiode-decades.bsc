@@ -1,0 +1,31 @@
+{
+  "bsc": 1,
+  "name": "Logarithmic amplifier for wide-range light measurement",
+  "category": "Sensors",
+  "description": "A diode in the feedback path of an op-amp makes the output proportional to the logarithm of the input current: about −60 mV per decade. The photocurrent here sweeps four decades, 100 pA to 1 µA (a voltage ramp through 10 MΩ stands for the photodiode), yet the output moves only 0.24 V in equal steps per decade: a light meter that covers moonlight to sunshine without range switching.",
+  "sim": {"dt":0.00001,"speed":0.002,"vRange":5,"simulate":{"stop":0.02,"maxStep":0.000025}},
+  "parts": [
+    {"id":"VP","type":"vpwl","pins":[[3,4],[3,8]],"p":{"points":[[0,0.001],[0.0005,0.001259],[0.001,0.001585],[0.0015,0.001995],[0.002,0.002512],[0.0025,0.003162],[0.003,0.003981],[0.0035,0.005012],[0.004,0.00631],[0.0045,0.007943],[0.005,0.01],[0.0055,0.012589],[0.006,0.015849],[0.0065,0.019953],[0.007,0.025119],[0.0075,0.031623],[0.008,0.039811],[0.0085,0.050119],[0.009,0.063096],[0.0095,0.079433],[0.01,0.1],[0.0105,0.125893],[0.011,0.158489],[0.0115,0.199526],[0.012,0.251189],[0.0125,0.316228],[0.013,0.398107],[0.0135,0.501187],[0.014,0.630957],[0.0145,0.794328],[0.015,1],[0.0155,1.258925],[0.016,1.584893],[0.0165,1.995262],[0.017,2.511886],[0.0175,3.162278],[0.018,3.981072],[0.0185,5.011872],[0.019,6.309573],[0.0195,7.943282],[0.02,10]]}},
+    {"id":"RP","type":"res","pins":[[16,12],[22,12]],"p":{"r":10000000}},
+    {"id":"U1","type":"opamp","variant":"3pin","pins":[[31,15],[31,13],[37,14]]},
+    {"id":"D1","type":"diode","variant":"signal","pins":[[22,4],[34,4]]},
+    {"id":"GND1","type":"gnd","pins":[[3,9]]},
+    {"id":"GND2","type":"gnd","pins":[[30,16]]}
+  ],
+  "wires": [
+    [37,4,37,14], [34,4,37,4], [3,2,3,4], [14,12,16,12], [3,8,3,9], [30,15,31,15],
+    [30,15,30,16], [22,12,24,12], [29,13,31,13], [20,4,22,4]
+  ],
+  "labels": [
+    {"name":"OUT","at":[37,14]},
+    {"name":"VPH","at":[3,2]},
+    {"name":"VPH","at":[14,12]},
+    {"name":"INM","at":[24,12]},
+    {"name":"INM","at":[29,13]},
+    {"name":"INM","at":[20,4]}
+  ],
+  "probes": [
+    {"label":"VPH","kind":"v","at":[3,2]},
+    {"label":"OUT","kind":"v","at":[37,14]}
+  ]
+}

@@ -1,0 +1,38 @@
+{
+  "bsc": 1,
+  "name": "Hall-effect current sensor (ACS712 style)",
+  "category": "Sensors",
+  "description": "A Hall sensor measures current without touching the conductor: the primary current flows through a 1.2 mΩ path inside the package and a galvanically isolated output gives 2.5 V plus 185 mV per ampere (the 5 A part). A 50 Hz alternating current of ±5 A produces an output swinging 2.5 V ± 0.93 V, which an ADC can read directly.",
+  "sim": {"dt":0.00002,"speed":0.002,"vRange":5,"simulate":{"stop":0.02,"maxStep":0.00005}},
+  "parts": [
+    {"id":"VS","type":"vdc","pins":[[3,4],[3,8]],"p":{"v":5}},
+    {"id":"I1","type":"isin","pins":[[9,4],[9,8]],"p":{"amp":5,"freq":50,"offset":0}},
+    {"id":"U1","type":"isense_hall","pins":[[29,21],[29,23],[32,17],[32,27],[35,21],[35,23]],"p":{"sens":0.185}},
+    {"id":"RN","type":"res","pins":[[22,30],[22,32]],"p":{"r":0.01}},
+    {"id":"RD1","type":"res","pins":[[40,21],[43,21]],"p":{"r":4700}},
+    {"id":"D1","type":"led","pins":[[43,21],[47,21]],"p":{"color":"green"}},
+    {"id":"GND1","type":"gnd","pins":[[3,9]]},
+    {"id":"GND2","type":"gnd","pins":[[32,28]]},
+    {"id":"GND3","type":"gnd","pins":[[22,33]]},
+    {"id":"GND4","type":"gnd","pins":[[48,22]]}
+  ],
+  "wires": [
+    [35,21,40,21], [3,2,3,4], [32,15,32,17], [3,8,3,9], [32,27,32,28], [22,32,22,33],
+    [47,21,48,21], [48,21,48,22], [9,2,9,4], [27,21,29,21], [9,8,9,10], [27,23,29,23],
+    [22,28,22,30]
+  ],
+  "labels": [
+    {"name":"OUT","at":[35,21]},
+    {"name":"VCC","at":[3,2]},
+    {"name":"VCC","at":[32,15]},
+    {"name":"IPP","at":[9,2]},
+    {"name":"IPP","at":[27,21]},
+    {"name":"IPN","at":[9,10]},
+    {"name":"IPN","at":[27,23]},
+    {"name":"IPN","at":[22,28]}
+  ],
+  "probes": [
+    {"label":"IPP","kind":"v","at":[9,2]},
+    {"label":"OUT","kind":"v","at":[35,21]}
+  ]
+}

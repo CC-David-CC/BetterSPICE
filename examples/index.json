@@ -800,6 +800,86 @@
     "file": "sensors/slot-interrupter-schmitt.bsc"
   },
   {
+    "category": "Sensors",
+    "family": "sensors",
+    "slug": "lm35-temperature-gain-stage",
+    "name": "Linear temperature sensor with a gain stage",
+    "description": "An LM35-style sensor outputs 10 mV per degree Celsius. At 40 degrees that is only 0.4 V, so a non-inverting op-amp with gain 1 + 40 k / 10 k = 5 scales it to 50 mV per degree for an ADC input: OUT = 2.0 V at 40 degrees. Change the sensor temperature in the inspector to see the output move.",
+    "file": "sensors/lm35-temperature-gain-stage.bsc"
+  },
+  {
+    "category": "Sensors",
+    "family": "sensors",
+    "slug": "ntc-bridge-amplifier",
+    "name": "NTC thermistor bridge with a differential amplifier",
+    "description": "A Wheatstone bridge of three 10 kΩ resistors and a 10 kΩ NTC thermistor is balanced at 25 degrees. At 40 degrees the NTC drops to about 5.3 kΩ, the bridge unbalances and an instrumentation amplifier with gain 3 turns the difference into a single-ended output of 2.3 V. The bridge makes the output zero at the reference temperature.",
+    "file": "sensors/ntc-bridge-amplifier.bsc"
+  },
+  {
+    "category": "Sensors",
+    "family": "sensors",
+    "slug": "current-loop-4-20ma-transmitter",
+    "name": "4-20 mA current-loop transmitter and receiver",
+    "description": "Industrial sensors send their value as a current: 4 mA for zero, 20 mA for full scale, so a broken wire (0 mA) is detectable and the line resistance does not matter. An op-amp and a transistor regulate the loop current through a 50 Ω sense resistor to 4 mA + 16 mA × VIN, and the receiver turns it back into 1 to 5 V across 250 Ω. VIN ramps from 0 to 1 V.",
+    "file": "sensors/current-loop-4-20ma-transmitter.bsc"
+  },
+  {
+    "category": "Sensors",
+    "family": "sensors",
+    "slug": "load-cell-instrumentation-amplifier",
+    "name": "Load cell with an instrumentation amplifier",
+    "description": "A load cell is a bridge of strain gauges producing only 2 mV per volt of excitation at full scale. At half load and 5 V excitation that is 5 mV riding on 2.5 V of common-mode voltage, which an instrumentation amplifier with Rg = 100 Ω (gain 1 + 2·24.7 k / Rg = 495) lifts to about 2.5 V while rejecting the common mode.",
+    "file": "sensors/load-cell-instrumentation-amplifier.bsc"
+  },
+  {
+    "category": "Sensors",
+    "family": "sensors",
+    "slug": "microphone-preamp-envelope-detector",
+    "name": "Electret microphone preamp with envelope detector",
+    "description": "An electret microphone needs a bias resistor to the supply. A coupling capacitor passes its few millivolts of 1 kHz sound to an inverting op-amp stage with gain 200 centred on 2.5 V, and a diode peak detector turns the amplified tone into a DC envelope that a comparator uses to switch the SOUND lamp when the level passes a threshold.",
+    "file": "sensors/microphone-preamp-envelope-detector.bsc"
+  },
+  {
+    "category": "Sensors",
+    "family": "sensors",
+    "slug": "ultrasonic-distance-echo-timer",
+    "name": "Ultrasonic distance sensor with an echo timer",
+    "description": "A 10 µs pulse on TRIG makes the HC-SR04 module send a burst and raise ECHO for the round-trip time: 2.9 ms for a target 0.5 m away (2 × 0.5 m / 343 m/s). A gate passes 100 kHz clock pulses to a CD4040 counter while ECHO is high, so the counter holds about 291 counts, 10 µs per count, i.e. 1.7 mm per count. The counter is cleared before each measurement.",
+    "file": "sensors/ultrasonic-distance-echo-timer.bsc"
+  },
+  {
+    "category": "Sensors",
+    "family": "sensors",
+    "slug": "hall-current-sensor-acs712",
+    "name": "Hall-effect current sensor (ACS712 style)",
+    "description": "A Hall sensor measures current without touching the conductor: the primary current flows through a 1.2 mΩ path inside the package and a galvanically isolated output gives 2.5 V plus 185 mV per ampere (the 5 A part). A 50 Hz alternating current of ±5 A produces an output swinging 2.5 V ± 0.93 V, which an ADC can read directly.",
+    "file": "sensors/hall-current-sensor-acs712.bsc"
+  },
+  {
+    "category": "Sensors",
+    "family": "sensors",
+    "slug": "log-amplifier-photodiode-decades",
+    "name": "Logarithmic amplifier for wide-range light measurement",
+    "description": "A diode in the feedback path of an op-amp makes the output proportional to the logarithm of the input current: about −60 mV per decade. The photocurrent here sweeps four decades, 100 pA to 1 µA (a voltage ramp through 10 MΩ stands for the photodiode), yet the output moves only 0.24 V in equal steps per decade: a light meter that covers moonlight to sunshine without range switching.",
+    "file": "sensors/log-amplifier-photodiode-decades.bsc"
+  },
+  {
+    "category": "Sensors",
+    "family": "sensors",
+    "slug": "thermistor-linearisation-lut",
+    "name": "Thermistor divider linearised with a look-up table",
+    "description": "An NTC divider gives a strongly non-linear voltage. A look-up table (as a microcontroller would use) maps the divider voltage to 10 mV per degree, a straight scale, over −10 to 100 degrees. At 40 degrees the divider reads about 1.7 V and the table output is 0.40 V.",
+    "file": "sensors/thermistor-linearisation-lut.bsc"
+  },
+  {
+    "category": "Sensors",
+    "family": "sensors",
+    "slug": "solar-cell-iv-curve",
+    "name": "Solar cell I-V curve",
+    "description": "A single-diode solar cell model (Isc 100 mA, Voc 0.6 V) is swept from short circuit to open circuit by a voltage ramp: the current stays near 100 mA, then bends sharply down around 0.5 V (the knee) and reaches zero at Voc. The power peak (the maximum power point) sits just before the knee; MPPT converters track it.",
+    "file": "sensors/solar-cell-iv-curve.bsc"
+  },
+  {
     "category": "Transmission lines",
     "family": "rf",
     "slug": "tline-matched",
@@ -1214,6 +1294,94 @@
     "name": "4066 analog switch gating a signal",
     "description": "One switch of a CD4066 passes the 1 kHz sine (2.5 V ± 2 V) from Y0 to Z0 while its control C0 is high and opens while C0 is low, chopping the signal into 2.5 ms bursts at 200 Hz. In the on-state the ~100 Ω switch and the 10 kΩ load form a divider, so V out is about 1 % smaller than V in. The other three switches are off (control tied low).",
     "file": "interface/analog-switch-4066-gate.bsc"
+  },
+  {
+    "category": "Interface",
+    "family": "interface",
+    "slug": "i2c-bus-pull-ups-rise-time",
+    "name": "I2C bus: open-drain lines, pull-ups and rise time",
+    "description": "I2C lines are open drain: devices only pull the wire low and 4.7 kΩ pull-ups bring it high, so the rising edges are slow RC curves set by the bus capacitance (100 pF here: 10-90 % rise of about 1 µs). The slave acknowledges by pulling SDA low during the ninth clock; the wired-AND of the two drivers shows it. SCL runs at 100 kHz.",
+    "file": "interface/i2c-bus-pull-ups-rise-time.bsc"
+  },
+  {
+    "category": "Interface",
+    "family": "interface",
+    "slug": "i2c-master-write-byte",
+    "name": "I2C master writing a byte (bit-banged)",
+    "description": "A controller bit-bangs an I2C write: START (SDA falls while SCL is high), the address byte 0x90 (device 0x48, write), the data byte 0x5A, and STOP, each byte followed by a ninth clock in which the slave pulls SDA low to acknowledge. Both lines go through open-drain drivers with 4.7 kΩ pull-ups; the logic analyzer shows the framing.",
+    "file": "interface/i2c-master-write-byte.bsc"
+  },
+  {
+    "category": "Interface",
+    "family": "interface",
+    "slug": "spi-master-mode0-byte",
+    "name": "SPI master sending a byte in mode 0",
+    "description": "A controller sends 0xA5 over SPI mode 0: chip select goes low, MOSI changes while SCK is low and the slave samples it on each rising SCK edge, most significant bit first. A 74HC164 shift register plays the slave: after eight clocks its parallel outputs hold 10100101.",
+    "file": "interface/spi-master-mode0-byte.bsc"
+  },
+  {
+    "category": "Interface",
+    "family": "interface",
+    "slug": "uart-transmit-8n1-ctrl",
+    "name": "UART transmitter (9600 baud, 8N1, letter A)",
+    "description": "A controller shifts out the ASCII letter \"A\" (0x41) as a UART frame: an idle-high line, a low start bit, eight data bits LSB first (1, 0, 0, 0, 0, 0, 1, 0) and a high stop bit, 104 µs per bit at 9600 baud. The frame repeats; the logic analyzer decodes it as 0x41.",
+    "file": "interface/uart-transmit-8n1-ctrl.bsc"
+  },
+  {
+    "category": "Interface",
+    "family": "interface",
+    "slug": "rs232-level-shifter-max3232",
+    "name": "RS-232 level shifting with a MAX3232",
+    "description": "RS-232 uses ±3 to ±15 V with inverted logic. The MAX3232 makes the negative and boosted positive rails from 3.3 V with four 100 nF pump capacitors (watch V+ and V− settle at about ±5.5 V) and the driver inverts the 3.3 V logic into ±5 V. The receiver in the same package inverts it back through the loopback cable: R1OUT repeats TX.",
+    "file": "interface/rs232-level-shifter-max3232.bsc"
+  },
+  {
+    "category": "Interface",
+    "family": "interface",
+    "slug": "optocoupler-24v-plc-input",
+    "name": "Optocoupler 24 V digital input (PLC style)",
+    "description": "Industrial inputs are 24 V and must be isolated from the logic. A 4.7 kΩ resistor limits the LED current of an optocoupler to about 5 mA when the 24 V field signal is on; the transistor side pulls the 5 V logic line low. The logic output is therefore the inverted, isolated copy of the input. A 1 MΩ resistor stands for the isolation barrier and gives the field side a reference.",
+    "file": "interface/optocoupler-24v-plc-input.bsc"
+  },
+  {
+    "category": "Interface",
+    "family": "interface",
+    "slug": "optocoupler-6n137-high-speed",
+    "name": "High-speed logic optocoupler (6N137)",
+    "description": "The 6N137 is a logic-output optocoupler built for fast serial links: a 11 mA LED current from the 330 Ω resistor switches its open-collector output, which the 1 kΩ pull-up turns into a logic level. OUT is the inverted, isolated copy of the 200 kHz input, delayed by the optocoupler (about half a microsecond in this model).",
+    "file": "interface/optocoupler-6n137-high-speed.bsc"
+  },
+  {
+    "category": "Interface",
+    "family": "interface",
+    "slug": "manchester-encoder-xor",
+    "name": "Manchester encoder from a single XOR gate",
+    "description": "Manchester coding sends the data XOR the clock: every bit has a transition in its middle, so the receiver can recover the clock from the data stream itself. One XOR of the 10 kHz clock and the NRZ data does the encoding; a 0 gives a high-to-low and a 1 a low-to-high transition in mid-bit (or the opposite, depending on convention).",
+    "file": "interface/manchester-encoder-xor.bsc"
+  },
+  {
+    "category": "Interface",
+    "family": "interface",
+    "slug": "pwm-to-0-10v-converter",
+    "name": "PWM to 0-10 V analog output converter",
+    "description": "Industrial controllers expect 0 to 10 V. A PWM signal (here made from a slow 0 to 1 V ramp by a modulator) is averaged by a two-stage RC filter and a gain-of-two op-amp stage scales the 0 to 5 V average to 0 to 10 V. The output follows the duty cycle with a lag of a few milliseconds.",
+    "file": "interface/pwm-to-0-10v-converter.bsc"
+  },
+  {
+    "category": "Interface",
+    "family": "interface",
+    "slug": "one-wire-reset-presence-pulse",
+    "name": "1-Wire bus reset and presence pulse",
+    "description": "A 1-Wire bus is one open-drain data line with a 4.7 kΩ pull-up. The master starts a transaction by pulling the line low for 480 µs (reset), releases it, and a slave answers 70 µs later by pulling it low for about 150 µs: the presence pulse. The line is the wired-AND of the two drivers.",
+    "file": "interface/one-wire-reset-presence-pulse.bsc"
+  },
+  {
+    "category": "Interface",
+    "family": "interface",
+    "slug": "level-shifter-74lvc1t45",
+    "name": "Dual-supply level translator (74LVC1T45)",
+    "description": "A 74LVC1T45 translates between two supply domains: side A runs from 3.3 V, side B from 5 V, and with DIR high the 3.3 V logic on A appears with full 5 V levels on B. Each side has its own supply pin, which is why the part works for any pair of voltages from 1.65 V to 5.5 V.",
+    "file": "interface/level-shifter-74lvc1t45.bsc"
   },
   {
     "category": "Timing",

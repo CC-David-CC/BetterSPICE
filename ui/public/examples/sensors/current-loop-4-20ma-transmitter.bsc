@@ -1,0 +1,49 @@
+{
+  "bsc": 1,
+  "name": "4-20 mA current-loop transmitter and receiver",
+  "category": "Sensors",
+  "description": "Industrial sensors send their value as a current: 4 mA for zero, 20 mA for full scale, so a broken wire (0 mA) is detectable and the line resistance does not matter. An op-amp and a transistor regulate the loop current through a 50 Ω sense resistor to 4 mA + 16 mA × VIN, and the receiver turns it back into 1 to 5 V across 250 Ω. VIN ramps from 0 to 1 V.",
+  "sim": {"dt":0.00001,"speed":0.001,"vRange":5,"simulate":{"stop":0.01,"maxStep":0.000025}},
+  "parts": [
+    {"id":"VI","type":"vpwl","pins":[[3,4],[3,8]],"p":{"points":[[0,0],[0.01,1]]}},
+    {"id":"VO","type":"vdc","pins":[[9,4],[9,8]],"p":{"v":0.2}},
+    {"id":"VL","type":"vdc","pins":[[15,4],[15,8]],"p":{"v":24}},
+    {"id":"E1","type":"vcvs","pins":[[26,14],[26,18],[24,15],[24,17]],"p":{"gain":0.8}},
+    {"id":"U1","type":"opamp","variant":"3pin","pins":[[41,19],[41,17],[47,18]]},
+    {"id":"RB","type":"res","pins":[[50,18],[54,18]],"p":{"r":1000}},
+    {"id":"Q1","type":"npn","pins":[[59,20],[56,22],[59,24]]},
+    {"id":"RS","type":"res","pins":[[59,24],[65,24]],"p":{"r":50}},
+    {"id":"RX","type":"res","pins":[[59,8],[59,12]],"p":{"r":250}},
+    {"id":"GND1","type":"gnd","pins":[[3,9]]},
+    {"id":"GND2","type":"gnd","pins":[[9,9]]},
+    {"id":"GND3","type":"gnd","pins":[[15,9]]},
+    {"id":"GND4","type":"gnd","pins":[[23,18]]},
+    {"id":"GND5","type":"gnd","pins":[[66,25]]}
+  ],
+  "wires": [
+    [47,18,50,18], [54,18,56,18], [56,18,56,22], [59,12,59,20], [3,2,3,4], [22,15,24,15],
+    [3,8,3,9], [9,8,9,9], [15,8,15,9], [23,17,24,17], [23,17,23,18], [65,24,66,24],
+    [66,24,66,25], [9,2,9,4], [26,18,26,20], [15,2,15,4], [59,6,59,8], [26,12,26,14],
+    [39,19,41,19], [39,17,41,17], [59,24,59,26]
+  ],
+  "labels": [
+    {"name":"COL","at":[59,20]},
+    {"name":"VIN","at":[3,2]},
+    {"name":"VIN","at":[22,15]},
+    {"name":"OFF","at":[9,2]},
+    {"name":"OFF","at":[26,20]},
+    {"name":"LOOP","at":[15,2]},
+    {"name":"LOOP","at":[59,6]},
+    {"name":"TGT","at":[26,12]},
+    {"name":"TGT","at":[39,19]},
+    {"name":"SENSE","at":[39,17]},
+    {"name":"SENSE","at":[59,26]}
+  ],
+  "probes": [
+    {"label":"I loop","kind":"i","part":"RX"},
+    {"label":"VIN","kind":"v","at":[3,2]},
+    {"label":"TGT","kind":"v","at":[26,12]},
+    {"label":"SENSE","kind":"v","at":[39,17]},
+    {"label":"COL","kind":"v","at":[59,20]}
+  ]
+}

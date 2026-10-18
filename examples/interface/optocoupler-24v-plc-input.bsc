@@ -1,0 +1,37 @@
+{
+  "bsc": 1,
+  "name": "Optocoupler 24 V digital input (PLC style)",
+  "category": "Interface",
+  "description": "Industrial inputs are 24 V and must be isolated from the logic. A 4.7 kΩ resistor limits the LED current of an optocoupler to about 5 mA when the 24 V field signal is on; the transistor side pulls the 5 V logic line low. The logic output is therefore the inverted, isolated copy of the input. A 1 MΩ resistor stands for the isolation barrier and gives the field side a reference.",
+  "sim": {"dt":0.00001,"speed":0.003,"vRange":5,"simulate":{"stop":0.03,"maxStep":0.000025}},
+  "parts": [
+    {"id":"VS","type":"vdc","pins":[[3,4],[3,8]],"p":{"v":5}},
+    {"id":"VF","type":"vsquare","pins":[[9,4],[9,8]],"p":{"vlo":0,"vhi":24,"freq":50}},
+    {"id":"RB","type":"res","pins":[[14,22],[14,26]],"p":{"r":1000000}},
+    {"id":"R1","type":"res","pins":[[22,14],[28,14]],"p":{"r":4700}},
+    {"id":"U1","type":"opto","variant":"transistor","pins":[[35,15],[35,17],[41,15],[41,17]],"p":{"ctr":1}},
+    {"id":"R2","type":"res","pins":[[48,6],[48,10]],"p":{"r":10000}},
+    {"id":"GND1","type":"gnd","pins":[[3,9]]},
+    {"id":"GND2","type":"gnd","pins":[[14,27]]},
+    {"id":"GND3","type":"gnd","pins":[[42,18]]}
+  ],
+  "wires": [
+    [28,14,35,14], [35,14,35,15], [41,15,48,15], [48,10,48,15], [3,2,3,4], [48,4,48,6],
+    [3,8,3,9], [14,26,14,27], [41,17,42,17], [42,17,42,18], [9,2,9,4], [20,14,22,14],
+    [9,8,9,10], [14,20,14,22], [33,17,35,17]
+  ],
+  "labels": [
+    {"name":"LOGIC","at":[41,15]},
+    {"name":"VCC","at":[3,2]},
+    {"name":"VCC","at":[48,4]},
+    {"name":"FIELD","at":[9,2]},
+    {"name":"FIELD","at":[20,14]},
+    {"name":"GNDF","at":[9,10]},
+    {"name":"GNDF","at":[14,20]},
+    {"name":"GNDF","at":[33,17]}
+  ],
+  "probes": [
+    {"label":"FIELD","kind":"v","at":[9,2]},
+    {"label":"LOGIC","kind":"v","at":[41,15]}
+  ]
+}

@@ -1,0 +1,55 @@
+{
+  "bsc": 1,
+  "name": "I2C bus: open-drain lines, pull-ups and rise time",
+  "category": "Interface",
+  "description": "I2C lines are open drain: devices only pull the wire low and 4.7 kΩ pull-ups bring it high, so the rising edges are slow RC curves set by the bus capacitance (100 pF here: 10-90 % rise of about 1 µs). The slave acknowledges by pulling SDA low during the ninth clock; the wired-AND of the two drivers shows it. SCL runs at 100 kHz.",
+  "sim": {"dt":5e-8,"speed":0.00001,"vRange":5,"simulate":{"stop":0.0001,"maxStep":1.25e-7}},
+  "parts": [
+    {"id":"VS","type":"vdc","pins":[[3,4],[3,8]],"p":{"v":5}},
+    {"id":"VC","type":"vsquare","pins":[[9,4],[9,8]],"p":{"vlo":0,"vhi":5,"freq":100000}},
+    {"id":"VM","type":"vpwl","pins":[[15,4],[15,8]],"p":{"points":[[0,5],[0.000014999000000000002,5],[0.000015000000000000002,0],[0.000024999000000000002,0],[0.000025,5],[0.000034999,5],[0.000035000000000000004,0],[0.000054999,0],[0.000055,5],[0.000074999,5],[0.00007500000000000001,0],[0.000084999,0],[0.000085,5],[0.00009500100000000001,5]]}},
+    {"id":"VSL","type":"vpwl","pins":[[21,4],[21,8]],"p":{"points":[[0,0],[0.000085,0],[0.00008501,5],[0.000095,5],[0.00009501,0],[0.0001,0]]}},
+    {"id":"GC","type":"gate","variant":"buf","pins":[[27,16],[33,16]],"p":{"od":1}},
+    {"id":"GM","type":"gate","variant":"buf","pins":[[27,26],[33,26]],"p":{"od":1}},
+    {"id":"GS","type":"gate","variant":"inv","pins":[[27,34],[33,34]],"p":{"od":1}},
+    {"id":"R1","type":"res","pins":[[42,10],[42,14]],"p":{"r":4700}},
+    {"id":"R2","type":"res","pins":[[50,10],[50,14]],"p":{"r":4700}},
+    {"id":"C1","type":"cap","pins":[[58,14],[58,18]],"p":{"c":1e-10}},
+    {"id":"C2","type":"cap","pins":[[64,14],[64,18]],"p":{"c":1e-10}},
+    {"id":"GND1","type":"gnd","pins":[[3,9]]},
+    {"id":"GND2","type":"gnd","pins":[[9,9]]},
+    {"id":"GND3","type":"gnd","pins":[[15,9]]},
+    {"id":"GND4","type":"gnd","pins":[[21,9]]},
+    {"id":"GND5","type":"gnd","pins":[[58,19]]},
+    {"id":"GND6","type":"gnd","pins":[[64,19]]}
+  ],
+  "wires": [
+    [3,2,3,4], [42,8,42,10], [50,8,50,10], [3,8,3,9], [9,8,9,9], [15,8,15,9],
+    [21,8,21,9], [58,18,58,19], [64,18,64,19], [9,2,9,4], [25,16,27,16], [15,2,15,4],
+    [25,26,27,26], [21,2,21,4], [25,34,27,34], [33,16,35,16], [42,14,42,16], [58,12,58,14],
+    [33,26,35,26], [33,34,35,34], [50,14,50,16], [64,12,64,14]
+  ],
+  "labels": [
+    {"name":"VCC","at":[3,2]},
+    {"name":"VCC","at":[42,8]},
+    {"name":"VCC","at":[50,8]},
+    {"name":"SCLD","at":[9,2]},
+    {"name":"SCLD","at":[25,16]},
+    {"name":"MD","at":[15,2]},
+    {"name":"MD","at":[25,26]},
+    {"name":"ACK","at":[21,2]},
+    {"name":"ACK","at":[25,34]},
+    {"name":"SCL","at":[35,16]},
+    {"name":"SCL","at":[42,16]},
+    {"name":"SCL","at":[58,12]},
+    {"name":"SDA","at":[35,26]},
+    {"name":"SDA","at":[35,34]},
+    {"name":"SDA","at":[50,16]},
+    {"name":"SDA","at":[64,12]}
+  ],
+  "probes": [
+    {"label":"SCL","kind":"v","at":[35,16]},
+    {"label":"SDA","kind":"v","at":[35,26]},
+    {"label":"ACK","kind":"v","at":[21,2]}
+  ]
+}
