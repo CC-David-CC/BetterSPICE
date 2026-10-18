@@ -184,7 +184,7 @@
           "minLength": 1
         },
         "type": {
-          "enum": ["res", "cap", "ind", "pot", "xfmr", "switch", "vswitch", "fuse", "vdc", "vsin", "vpulse", "vpwl", "idc", "isin", "vcvs", "vccs", "gnd", "battery", "diode", "led", "npn", "pnp", "nmos", "pmos", "njf", "pjf", "igbt", "opamp", "comparator", "vref", "timer555", "reg", "not", "and", "or", "nand", "nor", "xor", "dff", "counter4", "pwmgen", "ctrl"]
+          "enum": ["res", "cap", "ind", "pot", "xfmr", "switch", "vswitch", "fuse", "vdc", "vsin", "vpulse", "vpwl", "idc", "isin", "vcvs", "vccs", "gnd", "battery", "diode", "led", "npn", "pnp", "nmos", "pmos", "njf", "pjf", "igbt", "opamp", "comparator", "vref", "timer555", "reg", "not", "and", "or", "nand", "nor", "xor", "dff", "counter4", "pwmgen", "ctrl", "pwmctl", "gatedrv", "ledctl", "chgctl", "hbridge", "supervisor", "adc", "dac", "sh", "vco", "pfd", "divider", "pid", "filter", "fsm", "lut", "deadtime", "softstart", "uvlo", "ocp", "subckt", "relay", "relay_latch", "ssr", "sw", "encoder", "amux", "opto", "pptc", "ntc", "ptc", "rtd", "ldr", "ferrite", "mov", "diac", "crd", "strain", "photodiode", "lamp", "tcouple", "dcmotor", "solenoid", "buzzer", "speaker", "solar", "peltier", "xtal", "resonator", "xo", "stepper", "servo", "bldc", "pot_dual", "rnet", "cmc", "cap3", "xfmr_multi", "jumper", "net_tie", "bridge", "diode2", "esd", "scr", "triac", "gdt", "darr", "loadsw", "hbridge2", "stepdrv", "inamp", "csa", "isense_hall", "mult", "ota", "audioamp", "ldo", "buckic", "boostic", "charger", "batprot", "psu_module", "offline", "led_rgb", "led_bar", "seg7", "seg7x4", "ledmatrix", "ws2812", "phototr", "irrx", "display", "hall", "asensor", "bridge_sensor", "gas", "mic", "touch", "pir", "ultrasonic", "gate", "logic", "lvlshift", "rs485", "can", "rs232", "isolator", "chip", "mcu", "timer556", "digipot", "conn", "tp", "mhole", "fiducial", "antenna", "saw", "balun", "rfamp", "attenuator"]
         },
         "variant": {
           "type": "string"
@@ -2357,6 +2357,5729 @@
               }
             },
             "description": "ctrl: pins ain0, ain1, out0, out1, gnd"
+          }
+        },
+        {
+          "if": {
+            "properties": {
+              "type": {
+                "const": "pwmctl"
+              }
+            },
+            "required": ["type"]
+          },
+          "then": {
+            "properties": {
+              "p": {
+                "type": "object",
+                "properties": {},
+                "description": "Parameters in SI units. Unknown keys are kept and ignored (validator warns)."
+              },
+              "pins": {
+                "type": "array",
+                "items": {
+                  "$ref": "#/$defs/point"
+                },
+                "minItems": 1,
+                "description": "pin order per variant: docs/DEVICES_EXT.md"
+              }
+            },
+            "description": "pwmctl (extended type, docs/DEVICES_EXT.md)"
+          }
+        },
+        {
+          "if": {
+            "properties": {
+              "type": {
+                "const": "gatedrv"
+              }
+            },
+            "required": ["type"]
+          },
+          "then": {
+            "properties": {
+              "p": {
+                "type": "object",
+                "properties": {},
+                "description": "Parameters in SI units. Unknown keys are kept and ignored (validator warns)."
+              },
+              "pins": {
+                "type": "array",
+                "items": {
+                  "$ref": "#/$defs/point"
+                },
+                "minItems": 1,
+                "description": "pin order per variant: docs/DEVICES_EXT.md"
+              }
+            },
+            "description": "gatedrv (extended type, docs/DEVICES_EXT.md)"
+          }
+        },
+        {
+          "if": {
+            "properties": {
+              "type": {
+                "const": "ledctl"
+              }
+            },
+            "required": ["type"]
+          },
+          "then": {
+            "properties": {
+              "p": {
+                "type": "object",
+                "properties": {},
+                "description": "Parameters in SI units. Unknown keys are kept and ignored (validator warns)."
+              },
+              "pins": {
+                "type": "array",
+                "items": {
+                  "$ref": "#/$defs/point"
+                },
+                "minItems": 1,
+                "description": "pin order per variant: docs/DEVICES_EXT.md"
+              }
+            },
+            "description": "ledctl (extended type, docs/DEVICES_EXT.md)"
+          }
+        },
+        {
+          "if": {
+            "properties": {
+              "type": {
+                "const": "chgctl"
+              }
+            },
+            "required": ["type"]
+          },
+          "then": {
+            "properties": {
+              "p": {
+                "type": "object",
+                "properties": {},
+                "description": "Parameters in SI units. Unknown keys are kept and ignored (validator warns)."
+              },
+              "pins": {
+                "type": "array",
+                "items": {
+                  "$ref": "#/$defs/point"
+                },
+                "minItems": 1,
+                "description": "pin order per variant: docs/DEVICES_EXT.md"
+              }
+            },
+            "description": "chgctl (extended type, docs/DEVICES_EXT.md)"
+          }
+        },
+        {
+          "if": {
+            "properties": {
+              "type": {
+                "const": "hbridge"
+              }
+            },
+            "required": ["type"]
+          },
+          "then": {
+            "properties": {
+              "p": {
+                "type": "object",
+                "properties": {},
+                "description": "Parameters in SI units. Unknown keys are kept and ignored (validator warns)."
+              },
+              "pins": {
+                "type": "array",
+                "items": {
+                  "$ref": "#/$defs/point"
+                },
+                "minItems": 1,
+                "description": "pin order per variant: docs/DEVICES_EXT.md"
+              }
+            },
+            "description": "hbridge (extended type, docs/DEVICES_EXT.md)"
+          }
+        },
+        {
+          "if": {
+            "properties": {
+              "type": {
+                "const": "supervisor"
+              }
+            },
+            "required": ["type"]
+          },
+          "then": {
+            "properties": {
+              "p": {
+                "type": "object",
+                "properties": {},
+                "description": "Parameters in SI units. Unknown keys are kept and ignored (validator warns)."
+              },
+              "pins": {
+                "type": "array",
+                "items": {
+                  "$ref": "#/$defs/point"
+                },
+                "minItems": 1,
+                "description": "pin order per variant: docs/DEVICES_EXT.md"
+              }
+            },
+            "description": "supervisor (extended type, docs/DEVICES_EXT.md)"
+          }
+        },
+        {
+          "if": {
+            "properties": {
+              "type": {
+                "const": "adc"
+              }
+            },
+            "required": ["type"]
+          },
+          "then": {
+            "properties": {
+              "p": {
+                "type": "object",
+                "properties": {},
+                "description": "Parameters in SI units. Unknown keys are kept and ignored (validator warns)."
+              },
+              "pins": {
+                "type": "array",
+                "items": {
+                  "$ref": "#/$defs/point"
+                },
+                "minItems": 1,
+                "description": "pin order per variant: docs/DEVICES_EXT.md"
+              }
+            },
+            "description": "adc (extended type, docs/DEVICES_EXT.md)"
+          }
+        },
+        {
+          "if": {
+            "properties": {
+              "type": {
+                "const": "dac"
+              }
+            },
+            "required": ["type"]
+          },
+          "then": {
+            "properties": {
+              "p": {
+                "type": "object",
+                "properties": {},
+                "description": "Parameters in SI units. Unknown keys are kept and ignored (validator warns)."
+              },
+              "pins": {
+                "type": "array",
+                "items": {
+                  "$ref": "#/$defs/point"
+                },
+                "minItems": 1,
+                "description": "pin order per variant: docs/DEVICES_EXT.md"
+              }
+            },
+            "description": "dac (extended type, docs/DEVICES_EXT.md)"
+          }
+        },
+        {
+          "if": {
+            "properties": {
+              "type": {
+                "const": "sh"
+              }
+            },
+            "required": ["type"]
+          },
+          "then": {
+            "properties": {
+              "p": {
+                "type": "object",
+                "properties": {},
+                "description": "Parameters in SI units. Unknown keys are kept and ignored (validator warns)."
+              },
+              "pins": {
+                "type": "array",
+                "items": {
+                  "$ref": "#/$defs/point"
+                },
+                "minItems": 1,
+                "description": "pin order per variant: docs/DEVICES_EXT.md"
+              }
+            },
+            "description": "sh (extended type, docs/DEVICES_EXT.md)"
+          }
+        },
+        {
+          "if": {
+            "properties": {
+              "type": {
+                "const": "vco"
+              }
+            },
+            "required": ["type"]
+          },
+          "then": {
+            "properties": {
+              "p": {
+                "type": "object",
+                "properties": {},
+                "description": "Parameters in SI units. Unknown keys are kept and ignored (validator warns)."
+              },
+              "pins": {
+                "type": "array",
+                "items": {
+                  "$ref": "#/$defs/point"
+                },
+                "minItems": 1,
+                "description": "pin order per variant: docs/DEVICES_EXT.md"
+              }
+            },
+            "description": "vco (extended type, docs/DEVICES_EXT.md)"
+          }
+        },
+        {
+          "if": {
+            "properties": {
+              "type": {
+                "const": "pfd"
+              }
+            },
+            "required": ["type"]
+          },
+          "then": {
+            "properties": {
+              "p": {
+                "type": "object",
+                "properties": {},
+                "description": "Parameters in SI units. Unknown keys are kept and ignored (validator warns)."
+              },
+              "pins": {
+                "type": "array",
+                "items": {
+                  "$ref": "#/$defs/point"
+                },
+                "minItems": 1,
+                "description": "pin order per variant: docs/DEVICES_EXT.md"
+              }
+            },
+            "description": "pfd (extended type, docs/DEVICES_EXT.md)"
+          }
+        },
+        {
+          "if": {
+            "properties": {
+              "type": {
+                "const": "divider"
+              }
+            },
+            "required": ["type"]
+          },
+          "then": {
+            "properties": {
+              "p": {
+                "type": "object",
+                "properties": {},
+                "description": "Parameters in SI units. Unknown keys are kept and ignored (validator warns)."
+              },
+              "pins": {
+                "type": "array",
+                "items": {
+                  "$ref": "#/$defs/point"
+                },
+                "minItems": 1,
+                "description": "pin order per variant: docs/DEVICES_EXT.md"
+              }
+            },
+            "description": "divider (extended type, docs/DEVICES_EXT.md)"
+          }
+        },
+        {
+          "if": {
+            "properties": {
+              "type": {
+                "const": "pid"
+              }
+            },
+            "required": ["type"]
+          },
+          "then": {
+            "properties": {
+              "p": {
+                "type": "object",
+                "properties": {},
+                "description": "Parameters in SI units. Unknown keys are kept and ignored (validator warns)."
+              },
+              "pins": {
+                "type": "array",
+                "items": {
+                  "$ref": "#/$defs/point"
+                },
+                "minItems": 1,
+                "description": "pin order per variant: docs/DEVICES_EXT.md"
+              }
+            },
+            "description": "pid (extended type, docs/DEVICES_EXT.md)"
+          }
+        },
+        {
+          "if": {
+            "properties": {
+              "type": {
+                "const": "filter"
+              }
+            },
+            "required": ["type"]
+          },
+          "then": {
+            "properties": {
+              "p": {
+                "type": "object",
+                "properties": {},
+                "description": "Parameters in SI units. Unknown keys are kept and ignored (validator warns)."
+              },
+              "pins": {
+                "type": "array",
+                "items": {
+                  "$ref": "#/$defs/point"
+                },
+                "minItems": 1,
+                "description": "pin order per variant: docs/DEVICES_EXT.md"
+              }
+            },
+            "description": "filter (extended type, docs/DEVICES_EXT.md)"
+          }
+        },
+        {
+          "if": {
+            "properties": {
+              "type": {
+                "const": "fsm"
+              }
+            },
+            "required": ["type"]
+          },
+          "then": {
+            "properties": {
+              "p": {
+                "type": "object",
+                "properties": {},
+                "description": "Parameters in SI units. Unknown keys are kept and ignored (validator warns)."
+              },
+              "pins": {
+                "type": "array",
+                "items": {
+                  "$ref": "#/$defs/point"
+                },
+                "minItems": 1,
+                "description": "pin order per variant: docs/DEVICES_EXT.md"
+              }
+            },
+            "description": "fsm (extended type, docs/DEVICES_EXT.md)"
+          }
+        },
+        {
+          "if": {
+            "properties": {
+              "type": {
+                "const": "lut"
+              }
+            },
+            "required": ["type"]
+          },
+          "then": {
+            "properties": {
+              "p": {
+                "type": "object",
+                "properties": {},
+                "description": "Parameters in SI units. Unknown keys are kept and ignored (validator warns)."
+              },
+              "pins": {
+                "type": "array",
+                "items": {
+                  "$ref": "#/$defs/point"
+                },
+                "minItems": 1,
+                "description": "pin order per variant: docs/DEVICES_EXT.md"
+              }
+            },
+            "description": "lut (extended type, docs/DEVICES_EXT.md)"
+          }
+        },
+        {
+          "if": {
+            "properties": {
+              "type": {
+                "const": "deadtime"
+              }
+            },
+            "required": ["type"]
+          },
+          "then": {
+            "properties": {
+              "p": {
+                "type": "object",
+                "properties": {},
+                "description": "Parameters in SI units. Unknown keys are kept and ignored (validator warns)."
+              },
+              "pins": {
+                "type": "array",
+                "items": {
+                  "$ref": "#/$defs/point"
+                },
+                "minItems": 1,
+                "description": "pin order per variant: docs/DEVICES_EXT.md"
+              }
+            },
+            "description": "deadtime (extended type, docs/DEVICES_EXT.md)"
+          }
+        },
+        {
+          "if": {
+            "properties": {
+              "type": {
+                "const": "softstart"
+              }
+            },
+            "required": ["type"]
+          },
+          "then": {
+            "properties": {
+              "p": {
+                "type": "object",
+                "properties": {},
+                "description": "Parameters in SI units. Unknown keys are kept and ignored (validator warns)."
+              },
+              "pins": {
+                "type": "array",
+                "items": {
+                  "$ref": "#/$defs/point"
+                },
+                "minItems": 1,
+                "description": "pin order per variant: docs/DEVICES_EXT.md"
+              }
+            },
+            "description": "softstart (extended type, docs/DEVICES_EXT.md)"
+          }
+        },
+        {
+          "if": {
+            "properties": {
+              "type": {
+                "const": "uvlo"
+              }
+            },
+            "required": ["type"]
+          },
+          "then": {
+            "properties": {
+              "p": {
+                "type": "object",
+                "properties": {},
+                "description": "Parameters in SI units. Unknown keys are kept and ignored (validator warns)."
+              },
+              "pins": {
+                "type": "array",
+                "items": {
+                  "$ref": "#/$defs/point"
+                },
+                "minItems": 1,
+                "description": "pin order per variant: docs/DEVICES_EXT.md"
+              }
+            },
+            "description": "uvlo (extended type, docs/DEVICES_EXT.md)"
+          }
+        },
+        {
+          "if": {
+            "properties": {
+              "type": {
+                "const": "ocp"
+              }
+            },
+            "required": ["type"]
+          },
+          "then": {
+            "properties": {
+              "p": {
+                "type": "object",
+                "properties": {},
+                "description": "Parameters in SI units. Unknown keys are kept and ignored (validator warns)."
+              },
+              "pins": {
+                "type": "array",
+                "items": {
+                  "$ref": "#/$defs/point"
+                },
+                "minItems": 1,
+                "description": "pin order per variant: docs/DEVICES_EXT.md"
+              }
+            },
+            "description": "ocp (extended type, docs/DEVICES_EXT.md)"
+          }
+        },
+        {
+          "if": {
+            "properties": {
+              "type": {
+                "const": "subckt"
+              }
+            },
+            "required": ["type"]
+          },
+          "then": {
+            "properties": {
+              "p": {
+                "type": "object",
+                "properties": {},
+                "description": "Parameters in SI units. Unknown keys are kept and ignored (validator warns)."
+              },
+              "pins": {
+                "type": "array",
+                "items": {
+                  "$ref": "#/$defs/point"
+                },
+                "minItems": 1,
+                "description": "pin order per variant: docs/DEVICES_EXT.md"
+              }
+            },
+            "description": "subckt (extended type, docs/DEVICES_EXT.md)"
+          }
+        },
+        {
+          "if": {
+            "properties": {
+              "type": {
+                "const": "relay"
+              }
+            },
+            "required": ["type"]
+          },
+          "then": {
+            "properties": {
+              "p": {
+                "type": "object",
+                "properties": {
+                  "vcoil": {
+                    "type": "number",
+                    "description": "default 5"
+                  },
+                  "rcoil": {
+                    "type": "number",
+                    "description": "default 70"
+                  },
+                  "ron": {
+                    "type": "number",
+                    "description": "default 0.05"
+                  },
+                  "t_op": {
+                    "type": "number",
+                    "description": "default 0.005"
+                  },
+                  "t_rel": {
+                    "type": "number",
+                    "description": "default 0.003"
+                  },
+                  "vpick": {
+                    "type": "number",
+                    "description": "default none"
+                  },
+                  "vdrop": {
+                    "type": "number",
+                    "description": "default none"
+                  },
+                  "lcoil": {
+                    "type": "number",
+                    "description": "default none"
+                  },
+                  "lcoil_closed": {
+                    "type": "number",
+                    "description": "default none"
+                  },
+                  "roff": {
+                    "type": "number",
+                    "description": "default none"
+                  },
+                  "bounce": {
+                    "type": "number",
+                    "description": "default none"
+                  },
+                  "diode": {
+                    "type": "number",
+                    "description": "default none"
+                  },
+                  "polar": {
+                    "type": "number",
+                    "description": "default none"
+                  },
+                  "imax": {
+                    "type": "number",
+                    "description": "default none"
+                  },
+                  "vmax": {
+                    "type": "number",
+                    "description": "default none"
+                  },
+                  "state": {
+                    "type": "number",
+                    "description": "default none"
+                  }
+                },
+                "description": "Parameters in SI units. Unknown keys are kept and ignored (validator warns)."
+              },
+              "variant": {
+                "enum": ["spst_no", "spst_nc", "spdt", "dpst_no", "dpdt", "4pdt", "reed"]
+              },
+              "pins": {
+                "type": "array",
+                "items": {
+                  "$ref": "#/$defs/point"
+                },
+                "minItems": 1,
+                "description": "pin order per variant: docs/DEVICES_EXT.md"
+              }
+            },
+            "description": "relay (extended type, docs/DEVICES_EXT.md)"
+          }
+        },
+        {
+          "if": {
+            "properties": {
+              "type": {
+                "const": "relay_latch"
+              }
+            },
+            "required": ["type"]
+          },
+          "then": {
+            "properties": {
+              "p": {
+                "type": "object",
+                "properties": {
+                  "vcoil": {
+                    "type": "number",
+                    "description": "default 5"
+                  },
+                  "rcoil": {
+                    "type": "number",
+                    "description": "default 125"
+                  },
+                  "t_op": {
+                    "type": "number",
+                    "description": "default 0.003"
+                  },
+                  "pulse_min": {
+                    "type": "number",
+                    "description": "default 0.01"
+                  },
+                  "state": {
+                    "type": "number",
+                    "description": "default 0"
+                  },
+                  "vpick": {
+                    "type": "number",
+                    "description": "default none"
+                  },
+                  "ron": {
+                    "type": "number",
+                    "description": "default none"
+                  },
+                  "lcoil": {
+                    "type": "number",
+                    "description": "default none"
+                  },
+                  "roff": {
+                    "type": "number",
+                    "description": "default none"
+                  },
+                  "bounce": {
+                    "type": "number",
+                    "description": "default none"
+                  },
+                  "imax": {
+                    "type": "number",
+                    "description": "default none"
+                  }
+                },
+                "description": "Parameters in SI units. Unknown keys are kept and ignored (validator warns)."
+              },
+              "variant": {
+                "enum": ["single_coil", "single_coil_2p", "dual_coil", "dual_coil_2p"]
+              },
+              "pins": {
+                "type": "array",
+                "items": {
+                  "$ref": "#/$defs/point"
+                },
+                "minItems": 1,
+                "description": "pin order per variant: docs/DEVICES_EXT.md"
+              }
+            },
+            "description": "relay_latch (extended type, docs/DEVICES_EXT.md)"
+          }
+        },
+        {
+          "if": {
+            "properties": {
+              "type": {
+                "const": "ssr"
+              }
+            },
+            "required": ["type"]
+          },
+          "then": {
+            "properties": {
+              "p": {
+                "type": "object",
+                "properties": {
+                  "ac": {
+                    "type": "number",
+                    "description": "default none"
+                  },
+                  "if_on": {
+                    "type": "number",
+                    "description": "default 0.005"
+                  },
+                  "ron": {
+                    "type": "number",
+                    "description": "default 0.1"
+                  },
+                  "vf": {
+                    "type": "number",
+                    "description": "default none"
+                  },
+                  "if_off": {
+                    "type": "number",
+                    "description": "default none"
+                  },
+                  "t_on": {
+                    "type": "number",
+                    "description": "default none"
+                  },
+                  "t_off": {
+                    "type": "number",
+                    "description": "default none"
+                  },
+                  "vtm": {
+                    "type": "number",
+                    "description": "default none"
+                  },
+                  "ih": {
+                    "type": "number",
+                    "description": "default none"
+                  },
+                  "vzc": {
+                    "type": "number",
+                    "description": "default none"
+                  },
+                  "roff": {
+                    "type": "number",
+                    "description": "default none"
+                  },
+                  "imax": {
+                    "type": "number",
+                    "description": "default none"
+                  }
+                },
+                "description": "Parameters in SI units. Unknown keys are kept and ignored (validator warns)."
+              },
+              "variant": {
+                "enum": ["dc", "ac", "photomos"]
+              },
+              "pins": {
+                "type": "array",
+                "items": {
+                  "$ref": "#/$defs/point"
+                },
+                "minItems": 1,
+                "description": "pin order per variant: docs/DEVICES_EXT.md"
+              }
+            },
+            "description": "ssr (extended type, docs/DEVICES_EXT.md)"
+          }
+        },
+        {
+          "if": {
+            "properties": {
+              "type": {
+                "const": "sw"
+              }
+            },
+            "required": ["type"]
+          },
+          "then": {
+            "properties": {
+              "p": {
+                "type": "object",
+                "properties": {
+                  "state": {
+                    "type": "number",
+                    "description": "default 0"
+                  },
+                  "ron": {
+                    "type": "number",
+                    "description": "default 0.02"
+                  },
+                  "roff": {
+                    "type": "number",
+                    "description": "default none"
+                  },
+                  "bounce": {
+                    "type": "number",
+                    "description": "default none"
+                  },
+                  "imax": {
+                    "type": "number",
+                    "description": "default none"
+                  },
+                  "t_break": {
+                    "type": "number",
+                    "description": "default none"
+                  }
+                },
+                "description": "Parameters in SI units. Unknown keys are kept and ignored (validator warns)."
+              },
+              "variant": {
+                "enum": ["spst", "spdt", "toggle", "slide", "dpst", "dpdt", "push_no", "push_nc", "tact4", "micro", "reed", "dip1", "dip2", "dip3", "dip4", "dip5", "dip6", "dip8", "dip10", "rotary"]
+              },
+              "pins": {
+                "type": "array",
+                "items": {
+                  "$ref": "#/$defs/point"
+                },
+                "minItems": 1,
+                "description": "pin order per variant: docs/DEVICES_EXT.md"
+              }
+            },
+            "description": "sw (extended type, docs/DEVICES_EXT.md)"
+          }
+        },
+        {
+          "if": {
+            "properties": {
+              "type": {
+                "const": "encoder"
+              }
+            },
+            "required": ["type"]
+          },
+          "then": {
+            "properties": {
+              "p": {
+                "type": "object",
+                "properties": {
+                  "ppr": {
+                    "type": "number",
+                    "description": "default 20"
+                  },
+                  "pos": {
+                    "type": "number",
+                    "description": "default 0"
+                  },
+                  "detents": {
+                    "type": "number",
+                    "description": "default none"
+                  },
+                  "rpm": {
+                    "type": "number",
+                    "description": "default none"
+                  },
+                  "ron": {
+                    "type": "number",
+                    "description": "default none"
+                  },
+                  "roff": {
+                    "type": "number",
+                    "description": "default none"
+                  },
+                  "bounce": {
+                    "type": "number",
+                    "description": "default none"
+                  },
+                  "push": {
+                    "type": "number",
+                    "description": "default none"
+                  }
+                },
+                "description": "Parameters in SI units. Unknown keys are kept and ignored (validator warns)."
+              },
+              "variant": {
+                "enum": ["3pin", "5pin"]
+              },
+              "pins": {
+                "type": "array",
+                "items": {
+                  "$ref": "#/$defs/point"
+                },
+                "minItems": 1,
+                "description": "pin order per variant: docs/DEVICES_EXT.md"
+              }
+            },
+            "description": "encoder (extended type, docs/DEVICES_EXT.md)"
+          }
+        },
+        {
+          "if": {
+            "properties": {
+              "type": {
+                "const": "amux"
+              }
+            },
+            "required": ["type"]
+          },
+          "then": {
+            "properties": {
+              "p": {
+                "type": "object",
+                "properties": {
+                  "ron": {
+                    "type": "number",
+                    "description": "default 100"
+                  },
+                  "family": {
+                    "type": "string",
+                    "description": "default none"
+                  },
+                  "roff": {
+                    "type": "number",
+                    "description": "default none"
+                  },
+                  "ron_vdd": {
+                    "type": "number",
+                    "description": "default none"
+                  },
+                  "ron_flat": {
+                    "type": "number",
+                    "description": "default none"
+                  },
+                  "tsw": {
+                    "type": "number",
+                    "description": "default none"
+                  },
+                  "t_bbm": {
+                    "type": "number",
+                    "description": "default none"
+                  },
+                  "cs": {
+                    "type": "number",
+                    "description": "default none"
+                  },
+                  "cd": {
+                    "type": "number",
+                    "description": "default none"
+                  },
+                  "qinj": {
+                    "type": "number",
+                    "description": "default none"
+                  },
+                  "icc": {
+                    "type": "number",
+                    "description": "default none"
+                  },
+                  "en_high": {
+                    "type": "number",
+                    "description": "default none"
+                  },
+                  "nc": {
+                    "type": "number",
+                    "description": "default none"
+                  }
+                },
+                "description": "Parameters in SI units. Unknown keys are kept and ignored (validator warns)."
+              },
+              "variant": {
+                "enum": ["1x8", "1x4", "1x16", "2x4", "3x2", "spst_quad", "spst", "spdt", "dual_spdt"]
+              },
+              "pins": {
+                "type": "array",
+                "items": {
+                  "$ref": "#/$defs/point"
+                },
+                "minItems": 1,
+                "description": "pin order per variant: docs/DEVICES_EXT.md"
+              }
+            },
+            "description": "amux (extended type, docs/DEVICES_EXT.md)"
+          }
+        },
+        {
+          "if": {
+            "properties": {
+              "type": {
+                "const": "opto"
+              }
+            },
+            "required": ["type"]
+          },
+          "then": {
+            "properties": {
+              "p": {
+                "type": "object",
+                "properties": {
+                  "ctr": {
+                    "type": "number",
+                    "description": "default 1"
+                  },
+                  "vf": {
+                    "type": "number",
+                    "description": "default 1.2"
+                  },
+                  "if_test": {
+                    "type": "number",
+                    "description": "default none"
+                  },
+                  "bf": {
+                    "type": "number",
+                    "description": "default none"
+                  },
+                  "tr": {
+                    "type": "number",
+                    "description": "default none"
+                  },
+                  "iceo": {
+                    "type": "number",
+                    "description": "default none"
+                  },
+                  "bvceo": {
+                    "type": "number",
+                    "description": "default none"
+                  },
+                  "ctr_exp": {
+                    "type": "number",
+                    "description": "default none"
+                  }
+                },
+                "description": "Parameters in SI units. Unknown keys are kept and ignored (validator warns)."
+              },
+              "variant": {
+                "enum": ["transistor", "darlington", "slot", "reflective", "transistor_b", "triac", "triac_zc", "logic"]
+              },
+              "pins": {
+                "type": "array",
+                "items": {
+                  "$ref": "#/$defs/point"
+                },
+                "minItems": 1,
+                "description": "pin order per variant: docs/DEVICES_EXT.md"
+              }
+            },
+            "description": "opto (extended type, docs/DEVICES_EXT.md)"
+          }
+        },
+        {
+          "if": {
+            "properties": {
+              "type": {
+                "const": "pptc"
+              }
+            },
+            "required": ["type"]
+          },
+          "then": {
+            "properties": {
+              "p": {
+                "type": "object",
+                "properties": {
+                  "ihold": {
+                    "type": "number",
+                    "description": "default 0.5"
+                  },
+                  "itrip": {
+                    "type": "number",
+                    "description": "default 1"
+                  },
+                  "r_min": {
+                    "type": "number",
+                    "description": "default none"
+                  },
+                  "r1max": {
+                    "type": "number",
+                    "description": "default none"
+                  },
+                  "t_trip": {
+                    "type": "number",
+                    "description": "default none"
+                  },
+                  "i_ttrip": {
+                    "type": "number",
+                    "description": "default none"
+                  },
+                  "vmax": {
+                    "type": "number",
+                    "description": "default none"
+                  },
+                  "t_sw": {
+                    "type": "number",
+                    "description": "default none"
+                  },
+                  "t_amb": {
+                    "type": "number",
+                    "description": "default none"
+                  }
+                },
+                "description": "Parameters in SI units. Unknown keys are kept and ignored (validator warns)."
+              },
+              "pins": {
+                "type": "array",
+                "items": {
+                  "$ref": "#/$defs/point"
+                },
+                "minItems": 1,
+                "description": "pin order per variant: docs/DEVICES_EXT.md"
+              }
+            },
+            "description": "pptc (extended type, docs/DEVICES_EXT.md)"
+          }
+        },
+        {
+          "if": {
+            "properties": {
+              "type": {
+                "const": "ntc"
+              }
+            },
+            "required": ["type"]
+          },
+          "then": {
+            "properties": {
+              "p": {
+                "type": "object",
+                "properties": {
+                  "r25": {
+                    "type": "number",
+                    "description": "default 10000"
+                  },
+                  "beta": {
+                    "type": "number",
+                    "description": "default 3950"
+                  },
+                  "t_amb": {
+                    "type": "number",
+                    "description": "default 25"
+                  },
+                  "dissipation": {
+                    "type": "number",
+                    "description": "default none"
+                  },
+                  "tau": {
+                    "type": "number",
+                    "description": "default none"
+                  },
+                  "t_ref": {
+                    "type": "number",
+                    "description": "default none"
+                  },
+                  "sh_a": {
+                    "type": "number",
+                    "description": "default none"
+                  },
+                  "sh_b": {
+                    "type": "number",
+                    "description": "default none"
+                  },
+                  "sh_c": {
+                    "type": "number",
+                    "description": "default none"
+                  },
+                  "pmax": {
+                    "type": "number",
+                    "description": "default none"
+                  }
+                },
+                "description": "Parameters in SI units. Unknown keys are kept and ignored (validator warns)."
+              },
+              "variant": {
+                "enum": ["sensor", "icl"]
+              },
+              "pins": {
+                "type": "array",
+                "items": {
+                  "$ref": "#/$defs/point"
+                },
+                "minItems": 1,
+                "description": "pin order per variant: docs/DEVICES_EXT.md"
+              }
+            },
+            "description": "ntc (extended type, docs/DEVICES_EXT.md)"
+          }
+        },
+        {
+          "if": {
+            "properties": {
+              "type": {
+                "const": "ptc"
+              }
+            },
+            "required": ["type"]
+          },
+          "then": {
+            "properties": {
+              "p": {
+                "type": "object",
+                "properties": {
+                  "r25": {
+                    "type": "number",
+                    "description": "default 100"
+                  },
+                  "t_amb": {
+                    "type": "number",
+                    "description": "default 25"
+                  },
+                  "dissipation": {
+                    "type": "number",
+                    "description": "default none"
+                  },
+                  "tau": {
+                    "type": "number",
+                    "description": "default none"
+                  },
+                  "t_c": {
+                    "type": "number",
+                    "description": "default 80"
+                  }
+                },
+                "description": "Parameters in SI units. Unknown keys are kept and ignored (validator warns)."
+              },
+              "variant": {
+                "enum": ["switching", "linear"]
+              },
+              "pins": {
+                "type": "array",
+                "items": {
+                  "$ref": "#/$defs/point"
+                },
+                "minItems": 1,
+                "description": "pin order per variant: docs/DEVICES_EXT.md"
+              }
+            },
+            "description": "ptc (extended type, docs/DEVICES_EXT.md)"
+          }
+        },
+        {
+          "if": {
+            "properties": {
+              "type": {
+                "const": "rtd"
+              }
+            },
+            "required": ["type"]
+          },
+          "then": {
+            "properties": {
+              "p": {
+                "type": "object",
+                "properties": {
+                  "r0": {
+                    "type": "number",
+                    "description": "default 100"
+                  },
+                  "t_amb": {
+                    "type": "number",
+                    "description": "default 25"
+                  },
+                  "cvd_a": {
+                    "type": "number",
+                    "description": "default none"
+                  },
+                  "cvd_b": {
+                    "type": "number",
+                    "description": "default none"
+                  },
+                  "cvd_c": {
+                    "type": "number",
+                    "description": "default none"
+                  },
+                  "dissipation": {
+                    "type": "number",
+                    "description": "default none"
+                  },
+                  "tau": {
+                    "type": "number",
+                    "description": "default none"
+                  }
+                },
+                "description": "Parameters in SI units. Unknown keys are kept and ignored (validator warns)."
+              },
+              "variant": {
+                "enum": ["pt100", "pt1000", "ni1000"]
+              },
+              "pins": {
+                "type": "array",
+                "items": {
+                  "$ref": "#/$defs/point"
+                },
+                "minItems": 1,
+                "description": "pin order per variant: docs/DEVICES_EXT.md"
+              }
+            },
+            "description": "rtd (extended type, docs/DEVICES_EXT.md)"
+          }
+        },
+        {
+          "if": {
+            "properties": {
+              "type": {
+                "const": "ldr"
+              }
+            },
+            "required": ["type"]
+          },
+          "then": {
+            "properties": {
+              "p": {
+                "type": "object",
+                "properties": {
+                  "r10": {
+                    "type": "number",
+                    "description": "default 15000"
+                  },
+                  "gamma": {
+                    "type": "number",
+                    "description": "default 0.7"
+                  },
+                  "r_dark": {
+                    "type": "number",
+                    "description": "default none"
+                  },
+                  "lux": {
+                    "type": "number",
+                    "description": "default 100"
+                  },
+                  "t_rise": {
+                    "type": "number",
+                    "description": "default none"
+                  },
+                  "t_fall": {
+                    "type": "number",
+                    "description": "default none"
+                  },
+                  "link": {
+                    "type": "number",
+                    "description": "default none"
+                  }
+                },
+                "description": "Parameters in SI units. Unknown keys are kept and ignored (validator warns)."
+              },
+              "pins": {
+                "type": "array",
+                "items": {
+                  "$ref": "#/$defs/point"
+                },
+                "minItems": 1,
+                "description": "pin order per variant: docs/DEVICES_EXT.md"
+              }
+            },
+            "description": "ldr (extended type, docs/DEVICES_EXT.md)"
+          }
+        },
+        {
+          "if": {
+            "properties": {
+              "type": {
+                "const": "ferrite"
+              }
+            },
+            "required": ["type"]
+          },
+          "then": {
+            "properties": {
+              "p": {
+                "type": "object",
+                "properties": {
+                  "z100": {
+                    "type": "number",
+                    "description": "default 600"
+                  },
+                  "dcr": {
+                    "type": "number",
+                    "description": "default 0.15"
+                  },
+                  "irated": {
+                    "type": "number",
+                    "description": "default none"
+                  },
+                  "f_srf": {
+                    "type": "number",
+                    "description": "default none"
+                  }
+                },
+                "description": "Parameters in SI units. Unknown keys are kept and ignored (validator warns)."
+              },
+              "pins": {
+                "type": "array",
+                "items": {
+                  "$ref": "#/$defs/point"
+                },
+                "minItems": 1,
+                "description": "pin order per variant: docs/DEVICES_EXT.md"
+              }
+            },
+            "description": "ferrite (extended type, docs/DEVICES_EXT.md)"
+          }
+        },
+        {
+          "if": {
+            "properties": {
+              "type": {
+                "const": "mov"
+              }
+            },
+            "required": ["type"]
+          },
+          "then": {
+            "properties": {
+              "p": {
+                "type": "object",
+                "properties": {
+                  "v1ma": {
+                    "type": "number",
+                    "description": "default 470"
+                  },
+                  "alpha": {
+                    "type": "number",
+                    "description": "default none"
+                  },
+                  "c": {
+                    "type": "number",
+                    "description": "default none"
+                  },
+                  "r_bulk": {
+                    "type": "number",
+                    "description": "default none"
+                  },
+                  "e_max": {
+                    "type": "number",
+                    "description": "default none"
+                  }
+                },
+                "description": "Parameters in SI units. Unknown keys are kept and ignored (validator warns)."
+              },
+              "pins": {
+                "type": "array",
+                "items": {
+                  "$ref": "#/$defs/point"
+                },
+                "minItems": 1,
+                "description": "pin order per variant: docs/DEVICES_EXT.md"
+              }
+            },
+            "description": "mov (extended type, docs/DEVICES_EXT.md)"
+          }
+        },
+        {
+          "if": {
+            "properties": {
+              "type": {
+                "const": "diac"
+              }
+            },
+            "required": ["type"]
+          },
+          "then": {
+            "properties": {
+              "p": {
+                "type": "object",
+                "properties": {
+                  "vbo": {
+                    "type": "number",
+                    "description": "default 32"
+                  },
+                  "dv": {
+                    "type": "number",
+                    "description": "default none"
+                  },
+                  "ih": {
+                    "type": "number",
+                    "description": "default none"
+                  },
+                  "ron": {
+                    "type": "number",
+                    "description": "default none"
+                  }
+                },
+                "description": "Parameters in SI units. Unknown keys are kept and ignored (validator warns)."
+              },
+              "variant": {
+                "enum": ["diac", "sidac", "tss"]
+              },
+              "pins": {
+                "type": "array",
+                "items": {
+                  "$ref": "#/$defs/point"
+                },
+                "minItems": 1,
+                "description": "pin order per variant: docs/DEVICES_EXT.md"
+              }
+            },
+            "description": "diac (extended type, docs/DEVICES_EXT.md)"
+          }
+        },
+        {
+          "if": {
+            "properties": {
+              "type": {
+                "const": "crd"
+              }
+            },
+            "required": ["type"]
+          },
+          "then": {
+            "properties": {
+              "p": {
+                "type": "object",
+                "properties": {
+                  "ip": {
+                    "type": "number",
+                    "description": "default 0.01"
+                  },
+                  "vk": {
+                    "type": "number",
+                    "description": "default none"
+                  },
+                  "vmax": {
+                    "type": "number",
+                    "description": "default none"
+                  }
+                },
+                "description": "Parameters in SI units. Unknown keys are kept and ignored (validator warns)."
+              },
+              "pins": {
+                "type": "array",
+                "items": {
+                  "$ref": "#/$defs/point"
+                },
+                "minItems": 1,
+                "description": "pin order per variant: docs/DEVICES_EXT.md"
+              }
+            },
+            "description": "crd (extended type, docs/DEVICES_EXT.md)"
+          }
+        },
+        {
+          "if": {
+            "properties": {
+              "type": {
+                "const": "strain"
+              }
+            },
+            "required": ["type"]
+          },
+          "then": {
+            "properties": {
+              "p": {
+                "type": "object",
+                "properties": {
+                  "r0": {
+                    "type": "number",
+                    "description": "default 350"
+                  },
+                  "gf": {
+                    "type": "number",
+                    "description": "default 2"
+                  },
+                  "strain": {
+                    "type": "number",
+                    "description": "default 0"
+                  }
+                },
+                "description": "Parameters in SI units. Unknown keys are kept and ignored (validator warns)."
+              },
+              "pins": {
+                "type": "array",
+                "items": {
+                  "$ref": "#/$defs/point"
+                },
+                "minItems": 1,
+                "description": "pin order per variant: docs/DEVICES_EXT.md"
+              }
+            },
+            "description": "strain (extended type, docs/DEVICES_EXT.md)"
+          }
+        },
+        {
+          "if": {
+            "properties": {
+              "type": {
+                "const": "photodiode"
+              }
+            },
+            "required": ["type"]
+          },
+          "then": {
+            "properties": {
+              "p": {
+                "type": "object",
+                "properties": {
+                  "s_lux": {
+                    "type": "number",
+                    "description": "default 5e-8"
+                  },
+                  "lux": {
+                    "type": "number",
+                    "description": "default 100"
+                  },
+                  "i_dark": {
+                    "type": "number",
+                    "description": "default none"
+                  },
+                  "cj0": {
+                    "type": "number",
+                    "description": "default none"
+                  },
+                  "link": {
+                    "type": "number",
+                    "description": "default none"
+                  }
+                },
+                "description": "Parameters in SI units. Unknown keys are kept and ignored (validator warns)."
+              },
+              "variant": {
+                "enum": ["pin", "ir", "uv"]
+              },
+              "pins": {
+                "type": "array",
+                "items": {
+                  "$ref": "#/$defs/point"
+                },
+                "minItems": 1,
+                "description": "pin order per variant: docs/DEVICES_EXT.md"
+              }
+            },
+            "description": "photodiode (extended type, docs/DEVICES_EXT.md)"
+          }
+        },
+        {
+          "if": {
+            "properties": {
+              "type": {
+                "const": "lamp"
+              }
+            },
+            "required": ["type"]
+          },
+          "then": {
+            "properties": {
+              "p": {
+                "type": "object",
+                "properties": {
+                  "v_rated": {
+                    "type": "number",
+                    "description": "default 12"
+                  },
+                  "p_rated": {
+                    "type": "number",
+                    "description": "default 5"
+                  },
+                  "tau": {
+                    "type": "number",
+                    "description": "default none"
+                  },
+                  "v_strike": {
+                    "type": "number",
+                    "description": "default none"
+                  },
+                  "v_maint": {
+                    "type": "number",
+                    "description": "default none"
+                  },
+                  "i_rated": {
+                    "type": "number",
+                    "description": "default none"
+                  }
+                },
+                "description": "Parameters in SI units. Unknown keys are kept and ignored (validator warns)."
+              },
+              "variant": {
+                "enum": ["lamp", "neon"]
+              },
+              "pins": {
+                "type": "array",
+                "items": {
+                  "$ref": "#/$defs/point"
+                },
+                "minItems": 1,
+                "description": "pin order per variant: docs/DEVICES_EXT.md"
+              }
+            },
+            "description": "lamp (extended type, docs/DEVICES_EXT.md)"
+          }
+        },
+        {
+          "if": {
+            "properties": {
+              "type": {
+                "const": "tcouple"
+              }
+            },
+            "required": ["type"]
+          },
+          "then": {
+            "properties": {
+              "p": {
+                "type": "object",
+                "properties": {
+                  "t_hot": {
+                    "type": "number",
+                    "description": "default 100"
+                  },
+                  "t_cold": {
+                    "type": "number",
+                    "description": "default 25"
+                  },
+                  "r": {
+                    "type": "number",
+                    "description": "default none"
+                  }
+                },
+                "description": "Parameters in SI units. Unknown keys are kept and ignored (validator warns)."
+              },
+              "variant": {
+                "enum": ["K", "J", "T", "E", "N"]
+              },
+              "pins": {
+                "type": "array",
+                "items": {
+                  "$ref": "#/$defs/point"
+                },
+                "minItems": 1,
+                "description": "pin order per variant: docs/DEVICES_EXT.md"
+              }
+            },
+            "description": "tcouple (extended type, docs/DEVICES_EXT.md)"
+          }
+        },
+        {
+          "if": {
+            "properties": {
+              "type": {
+                "const": "dcmotor"
+              }
+            },
+            "required": ["type"]
+          },
+          "then": {
+            "properties": {
+              "p": {
+                "type": "object",
+                "properties": {
+                  "v_rated": {
+                    "type": "number",
+                    "description": "default 12"
+                  },
+                  "rpm_noload": {
+                    "type": "number",
+                    "description": "default 3000"
+                  },
+                  "i_stall": {
+                    "type": "number",
+                    "description": "default 1"
+                  },
+                  "i_noload": {
+                    "type": "number",
+                    "description": "default none"
+                  },
+                  "l": {
+                    "type": "number",
+                    "description": "default none"
+                  },
+                  "tau_mech": {
+                    "type": "number",
+                    "description": "default none"
+                  },
+                  "t_load": {
+                    "type": "number",
+                    "description": "default 0"
+                  },
+                  "ripple": {
+                    "type": "number",
+                    "description": "default none"
+                  },
+                  "segments": {
+                    "type": "number",
+                    "description": "default none"
+                  },
+                  "i_max": {
+                    "type": "number",
+                    "description": "default none"
+                  }
+                },
+                "description": "Parameters in SI units. Unknown keys are kept and ignored (validator warns)."
+              },
+              "variant": {
+                "enum": ["brushed", "fan", "vibration", "gear"]
+              },
+              "pins": {
+                "type": "array",
+                "items": {
+                  "$ref": "#/$defs/point"
+                },
+                "minItems": 1,
+                "description": "pin order per variant: docs/DEVICES_EXT.md"
+              }
+            },
+            "description": "dcmotor (extended type, docs/DEVICES_EXT.md)"
+          }
+        },
+        {
+          "if": {
+            "properties": {
+              "type": {
+                "const": "solenoid"
+              }
+            },
+            "required": ["type"]
+          },
+          "then": {
+            "properties": {
+              "p": {
+                "type": "object",
+                "properties": {
+                  "v_rated": {
+                    "type": "number",
+                    "description": "default 12"
+                  },
+                  "r": {
+                    "type": "number",
+                    "description": "default 24"
+                  },
+                  "stroke": {
+                    "type": "number",
+                    "description": "default 0.005"
+                  },
+                  "l_out": {
+                    "type": "number",
+                    "description": "default none"
+                  },
+                  "l_in": {
+                    "type": "number",
+                    "description": "default none"
+                  },
+                  "t_move": {
+                    "type": "number",
+                    "description": "default none"
+                  },
+                  "i_pull": {
+                    "type": "number",
+                    "description": "default none"
+                  },
+                  "i_release": {
+                    "type": "number",
+                    "description": "default none"
+                  }
+                },
+                "description": "Parameters in SI units. Unknown keys are kept and ignored (validator warns)."
+              },
+              "variant": {
+                "enum": ["pull", "push", "valve", "lock"]
+              },
+              "pins": {
+                "type": "array",
+                "items": {
+                  "$ref": "#/$defs/point"
+                },
+                "minItems": 1,
+                "description": "pin order per variant: docs/DEVICES_EXT.md"
+              }
+            },
+            "description": "solenoid (extended type, docs/DEVICES_EXT.md)"
+          }
+        },
+        {
+          "if": {
+            "properties": {
+              "type": {
+                "const": "buzzer"
+              }
+            },
+            "required": ["type"]
+          },
+          "then": {
+            "properties": {
+              "p": {
+                "type": "object",
+                "properties": {
+                  "f0": {
+                    "type": "number",
+                    "description": "default 2700"
+                  },
+                  "v_rated": {
+                    "type": "number",
+                    "description": "default 5"
+                  },
+                  "i_rated": {
+                    "type": "number",
+                    "description": "default 0.03"
+                  },
+                  "r": {
+                    "type": "number",
+                    "description": "default none"
+                  },
+                  "l": {
+                    "type": "number",
+                    "description": "default none"
+                  },
+                  "c": {
+                    "type": "number",
+                    "description": "default none"
+                  },
+                  "q": {
+                    "type": "number",
+                    "description": "default none"
+                  },
+                  "v_min": {
+                    "type": "number",
+                    "description": "default none"
+                  }
+                },
+                "description": "Parameters in SI units. Unknown keys are kept and ignored (validator warns)."
+              },
+              "variant": {
+                "enum": ["magnetic", "piezo", "active", "active_piezo"]
+              },
+              "pins": {
+                "type": "array",
+                "items": {
+                  "$ref": "#/$defs/point"
+                },
+                "minItems": 1,
+                "description": "pin order per variant: docs/DEVICES_EXT.md"
+              }
+            },
+            "description": "buzzer (extended type, docs/DEVICES_EXT.md)"
+          }
+        },
+        {
+          "if": {
+            "properties": {
+              "type": {
+                "const": "speaker"
+              }
+            },
+            "required": ["type"]
+          },
+          "then": {
+            "properties": {
+              "p": {
+                "type": "object",
+                "properties": {
+                  "z": {
+                    "type": "number",
+                    "description": "default 8"
+                  },
+                  "re": {
+                    "type": "number",
+                    "description": "default none"
+                  },
+                  "le": {
+                    "type": "number",
+                    "description": "default none"
+                  },
+                  "fs": {
+                    "type": "number",
+                    "description": "default 150"
+                  },
+                  "qms": {
+                    "type": "number",
+                    "description": "default none"
+                  },
+                  "qes": {
+                    "type": "number",
+                    "description": "default none"
+                  },
+                  "p_rated": {
+                    "type": "number",
+                    "description": "default 1"
+                  }
+                },
+                "description": "Parameters in SI units. Unknown keys are kept and ignored (validator warns)."
+              },
+              "pins": {
+                "type": "array",
+                "items": {
+                  "$ref": "#/$defs/point"
+                },
+                "minItems": 1,
+                "description": "pin order per variant: docs/DEVICES_EXT.md"
+              }
+            },
+            "description": "speaker (extended type, docs/DEVICES_EXT.md)"
+          }
+        },
+        {
+          "if": {
+            "properties": {
+              "type": {
+                "const": "solar"
+              }
+            },
+            "required": ["type"]
+          },
+          "then": {
+            "properties": {
+              "p": {
+                "type": "object",
+                "properties": {
+                  "isc": {
+                    "type": "number",
+                    "description": "default 0.1"
+                  },
+                  "voc": {
+                    "type": "number",
+                    "description": "default 0.6"
+                  },
+                  "cells": {
+                    "type": "number",
+                    "description": "default 1"
+                  },
+                  "g": {
+                    "type": "number",
+                    "description": "default 1000"
+                  },
+                  "rs": {
+                    "type": "number",
+                    "description": "default none"
+                  },
+                  "rsh": {
+                    "type": "number",
+                    "description": "default none"
+                  },
+                  "n": {
+                    "type": "number",
+                    "description": "default none"
+                  }
+                },
+                "description": "Parameters in SI units. Unknown keys are kept and ignored (validator warns)."
+              },
+              "pins": {
+                "type": "array",
+                "items": {
+                  "$ref": "#/$defs/point"
+                },
+                "minItems": 1,
+                "description": "pin order per variant: docs/DEVICES_EXT.md"
+              }
+            },
+            "description": "solar (extended type, docs/DEVICES_EXT.md)"
+          }
+        },
+        {
+          "if": {
+            "properties": {
+              "type": {
+                "const": "peltier"
+              }
+            },
+            "required": ["type"]
+          },
+          "then": {
+            "properties": {
+              "p": {
+                "type": "object",
+                "properties": {
+                  "r": {
+                    "type": "number",
+                    "description": "default 2"
+                  },
+                  "seebeck": {
+                    "type": "number",
+                    "description": "default none"
+                  },
+                  "rth": {
+                    "type": "number",
+                    "description": "default none"
+                  }
+                },
+                "description": "Parameters in SI units. Unknown keys are kept and ignored (validator warns)."
+              },
+              "pins": {
+                "type": "array",
+                "items": {
+                  "$ref": "#/$defs/point"
+                },
+                "minItems": 1,
+                "description": "pin order per variant: docs/DEVICES_EXT.md"
+              }
+            },
+            "description": "peltier (extended type, docs/DEVICES_EXT.md)"
+          }
+        },
+        {
+          "if": {
+            "properties": {
+              "type": {
+                "const": "xtal"
+              }
+            },
+            "required": ["type"]
+          },
+          "then": {
+            "properties": {
+              "p": {
+                "type": "object",
+                "properties": {
+                  "freq": {
+                    "type": "number",
+                    "description": "default 16000000"
+                  },
+                  "cl": {
+                    "type": "number",
+                    "description": "default 1.8e-11"
+                  },
+                  "esr": {
+                    "type": "number",
+                    "description": "default 40"
+                  },
+                  "c0": {
+                    "type": "number",
+                    "description": "default none"
+                  },
+                  "cm": {
+                    "type": "number",
+                    "description": "default none"
+                  },
+                  "ppm": {
+                    "type": "number",
+                    "description": "default none"
+                  },
+                  "drive_max": {
+                    "type": "number",
+                    "description": "default none"
+                  },
+                  "i0": {
+                    "type": "number",
+                    "description": "default none"
+                  },
+                  "ccase": {
+                    "type": "number",
+                    "description": "default none"
+                  }
+                },
+                "description": "Parameters in SI units. Unknown keys are kept and ignored (validator warns)."
+              },
+              "variant": {
+                "enum": ["2pin", "4pin"]
+              },
+              "pins": {
+                "type": "array",
+                "items": {
+                  "$ref": "#/$defs/point"
+                },
+                "minItems": 1,
+                "description": "pin order per variant: docs/DEVICES_EXT.md"
+              }
+            },
+            "description": "xtal (extended type, docs/DEVICES_EXT.md)"
+          }
+        },
+        {
+          "if": {
+            "properties": {
+              "type": {
+                "const": "resonator"
+              }
+            },
+            "required": ["type"]
+          },
+          "then": {
+            "properties": {
+              "p": {
+                "type": "object",
+                "properties": {
+                  "freq": {
+                    "type": "number",
+                    "description": "default 8000000"
+                  },
+                  "rm": {
+                    "type": "number",
+                    "description": "default none"
+                  },
+                  "c0": {
+                    "type": "number",
+                    "description": "default none"
+                  },
+                  "cm": {
+                    "type": "number",
+                    "description": "default none"
+                  },
+                  "tol": {
+                    "type": "number",
+                    "description": "default none"
+                  },
+                  "cl_int": {
+                    "type": "number",
+                    "description": "default 1.5e-11"
+                  }
+                },
+                "description": "Parameters in SI units. Unknown keys are kept and ignored (validator warns)."
+              },
+              "variant": {
+                "enum": ["3pin", "2pin"]
+              },
+              "pins": {
+                "type": "array",
+                "items": {
+                  "$ref": "#/$defs/point"
+                },
+                "minItems": 1,
+                "description": "pin order per variant: docs/DEVICES_EXT.md"
+              }
+            },
+            "description": "resonator (extended type, docs/DEVICES_EXT.md)"
+          }
+        },
+        {
+          "if": {
+            "properties": {
+              "type": {
+                "const": "xo"
+              }
+            },
+            "required": ["type"]
+          },
+          "then": {
+            "properties": {
+              "p": {
+                "type": "object",
+                "properties": {
+                  "freq": {
+                    "type": "number",
+                    "description": "default 25000000"
+                  },
+                  "vdd_min": {
+                    "type": "number",
+                    "description": "default none"
+                  },
+                  "idd": {
+                    "type": "number",
+                    "description": "default none"
+                  },
+                  "ppm": {
+                    "type": "number",
+                    "description": "default none"
+                  },
+                  "duty": {
+                    "type": "number",
+                    "description": "default none"
+                  },
+                  "tr": {
+                    "type": "number",
+                    "description": "default none"
+                  },
+                  "rout": {
+                    "type": "number",
+                    "description": "default none"
+                  },
+                  "startup": {
+                    "type": "number",
+                    "description": "default none"
+                  },
+                  "en_mode": {
+                    "type": "number",
+                    "description": "default none"
+                  },
+                  "jitter": {
+                    "type": "number",
+                    "description": "default none"
+                  }
+                },
+                "description": "Parameters in SI units. Unknown keys are kept and ignored (validator warns)."
+              },
+              "variant": {
+                "enum": ["xo", "tcxo", "vcxo", "mems"]
+              },
+              "pins": {
+                "type": "array",
+                "items": {
+                  "$ref": "#/$defs/point"
+                },
+                "minItems": 1,
+                "description": "pin order per variant: docs/DEVICES_EXT.md"
+              }
+            },
+            "description": "xo (extended type, docs/DEVICES_EXT.md)"
+          }
+        },
+        {
+          "if": {
+            "properties": {
+              "type": {
+                "const": "stepper"
+              }
+            },
+            "required": ["type"]
+          },
+          "then": {
+            "properties": {
+              "p": {
+                "type": "object",
+                "properties": {
+                  "steps": {
+                    "type": "number",
+                    "description": "default 200"
+                  },
+                  "r_phase": {
+                    "type": "number",
+                    "description": "default 2.8"
+                  },
+                  "i_rated": {
+                    "type": "number",
+                    "description": "default 1"
+                  },
+                  "t_hold": {
+                    "type": "number",
+                    "description": "default none"
+                  },
+                  "l_phase": {
+                    "type": "number",
+                    "description": "default none"
+                  },
+                  "j": {
+                    "type": "number",
+                    "description": "default none"
+                  },
+                  "t_detent": {
+                    "type": "number",
+                    "description": "default none"
+                  },
+                  "b": {
+                    "type": "number",
+                    "description": "default none"
+                  },
+                  "t_load": {
+                    "type": "number",
+                    "description": "default 0"
+                  },
+                  "gear": {
+                    "type": "number",
+                    "description": "default none"
+                  }
+                },
+                "description": "Parameters in SI units. Unknown keys are kept and ignored (validator warns)."
+              },
+              "variant": {
+                "enum": ["bipolar", "unipolar6", "unipolar5"]
+              },
+              "pins": {
+                "type": "array",
+                "items": {
+                  "$ref": "#/$defs/point"
+                },
+                "minItems": 1,
+                "description": "pin order per variant: docs/DEVICES_EXT.md"
+              }
+            },
+            "description": "stepper (extended type, docs/DEVICES_EXT.md)"
+          }
+        },
+        {
+          "if": {
+            "properties": {
+              "type": {
+                "const": "servo"
+              }
+            },
+            "required": ["type"]
+          },
+          "then": {
+            "properties": {
+              "p": {
+                "type": "object",
+                "properties": {
+                  "range": {
+                    "type": "number",
+                    "description": "default 180"
+                  },
+                  "speed": {
+                    "type": "number",
+                    "description": "default 600"
+                  },
+                  "pw_min": {
+                    "type": "number",
+                    "description": "default none"
+                  },
+                  "pw_max": {
+                    "type": "number",
+                    "description": "default none"
+                  },
+                  "v_min": {
+                    "type": "number",
+                    "description": "default none"
+                  },
+                  "i_idle": {
+                    "type": "number",
+                    "description": "default none"
+                  },
+                  "i_stall": {
+                    "type": "number",
+                    "description": "default none"
+                  },
+                  "angle": {
+                    "type": "number",
+                    "description": "default none"
+                  },
+                  "vth": {
+                    "type": "number",
+                    "description": "default none"
+                  },
+                  "deadband": {
+                    "type": "number",
+                    "description": "default none"
+                  }
+                },
+                "description": "Parameters in SI units. Unknown keys are kept and ignored (validator warns)."
+              },
+              "variant": {
+                "enum": ["analog", "digital", "continuous"]
+              },
+              "pins": {
+                "type": "array",
+                "items": {
+                  "$ref": "#/$defs/point"
+                },
+                "minItems": 1,
+                "description": "pin order per variant: docs/DEVICES_EXT.md"
+              }
+            },
+            "description": "servo (extended type, docs/DEVICES_EXT.md)"
+          }
+        },
+        {
+          "if": {
+            "properties": {
+              "type": {
+                "const": "bldc"
+              }
+            },
+            "required": ["type"]
+          },
+          "then": {
+            "properties": {
+              "p": {
+                "type": "object",
+                "properties": {
+                  "kv": {
+                    "type": "number",
+                    "description": "default 1000"
+                  },
+                  "r_phase": {
+                    "type": "number",
+                    "description": "default 0.1"
+                  },
+                  "poles": {
+                    "type": "number",
+                    "description": "default 14"
+                  },
+                  "l_phase": {
+                    "type": "number",
+                    "description": "default none"
+                  },
+                  "j": {
+                    "type": "number",
+                    "description": "default none"
+                  },
+                  "t_load": {
+                    "type": "number",
+                    "description": "default 0"
+                  },
+                  "emf": {
+                    "type": "string",
+                    "description": "default none"
+                  }
+                },
+                "description": "Parameters in SI units. Unknown keys are kept and ignored (validator warns)."
+              },
+              "variant": {
+                "enum": ["sensorless", "hall"]
+              },
+              "pins": {
+                "type": "array",
+                "items": {
+                  "$ref": "#/$defs/point"
+                },
+                "minItems": 1,
+                "description": "pin order per variant: docs/DEVICES_EXT.md"
+              }
+            },
+            "description": "bldc (extended type, docs/DEVICES_EXT.md)"
+          }
+        },
+        {
+          "if": {
+            "properties": {
+              "type": {
+                "const": "pot_dual"
+              }
+            },
+            "required": ["type"]
+          },
+          "then": {
+            "properties": {
+              "p": {
+                "type": "object",
+                "properties": {
+                  "r": {
+                    "type": "number",
+                    "description": "default 10000"
+                  },
+                  "pos": {
+                    "type": "number",
+                    "description": "default 0.5"
+                  }
+                },
+                "description": "Parameters in SI units. Unknown keys are kept and ignored (validator warns)."
+              },
+              "variant": {
+                "enum": ["lin", "log"]
+              },
+              "pins": {
+                "type": "array",
+                "items": {
+                  "$ref": "#/$defs/point"
+                },
+                "minItems": 1,
+                "description": "pin order per variant: docs/DEVICES_EXT.md"
+              }
+            },
+            "description": "pot_dual (extended type, docs/DEVICES_EXT.md)"
+          }
+        },
+        {
+          "if": {
+            "properties": {
+              "type": {
+                "const": "rnet"
+              }
+            },
+            "required": ["type"]
+          },
+          "then": {
+            "properties": {
+              "p": {
+                "type": "object",
+                "properties": {
+                  "r": {
+                    "type": "number",
+                    "description": "default 10000"
+                  },
+                  "tol": {
+                    "type": "number",
+                    "description": "default none"
+                  }
+                },
+                "description": "Parameters in SI units. Unknown keys are kept and ignored (validator warns)."
+              },
+              "variant": {
+                "enum": ["iso2", "iso4", "iso8", "bus4", "bus8"]
+              },
+              "pins": {
+                "type": "array",
+                "items": {
+                  "$ref": "#/$defs/point"
+                },
+                "minItems": 1,
+                "description": "pin order per variant: docs/DEVICES_EXT.md"
+              }
+            },
+            "description": "rnet (extended type, docs/DEVICES_EXT.md)"
+          }
+        },
+        {
+          "if": {
+            "properties": {
+              "type": {
+                "const": "cmc"
+              }
+            },
+            "required": ["type"]
+          },
+          "then": {
+            "properties": {
+              "p": {
+                "type": "object",
+                "properties": {
+                  "l": {
+                    "type": "number",
+                    "description": "default 0.001"
+                  },
+                  "k": {
+                    "type": "number",
+                    "description": "default none"
+                  },
+                  "dcr": {
+                    "type": "number",
+                    "description": "default 0.05"
+                  },
+                  "irated": {
+                    "type": "number",
+                    "description": "default none"
+                  }
+                },
+                "description": "Parameters in SI units. Unknown keys are kept and ignored (validator warns)."
+              },
+              "pins": {
+                "type": "array",
+                "items": {
+                  "$ref": "#/$defs/point"
+                },
+                "minItems": 1,
+                "description": "pin order per variant: docs/DEVICES_EXT.md"
+              }
+            },
+            "description": "cmc (extended type, docs/DEVICES_EXT.md)"
+          }
+        },
+        {
+          "if": {
+            "properties": {
+              "type": {
+                "const": "cap3"
+              }
+            },
+            "required": ["type"]
+          },
+          "then": {
+            "properties": {
+              "p": {
+                "type": "object",
+                "properties": {
+                  "c": {
+                    "type": "number",
+                    "description": "default 1e-7"
+                  },
+                  "l_thru": {
+                    "type": "number",
+                    "description": "default none"
+                  },
+                  "rdc": {
+                    "type": "number",
+                    "description": "default none"
+                  }
+                },
+                "description": "Parameters in SI units. Unknown keys are kept and ignored (validator warns)."
+              },
+              "pins": {
+                "type": "array",
+                "items": {
+                  "$ref": "#/$defs/point"
+                },
+                "minItems": 1,
+                "description": "pin order per variant: docs/DEVICES_EXT.md"
+              }
+            },
+            "description": "cap3 (extended type, docs/DEVICES_EXT.md)"
+          }
+        },
+        {
+          "if": {
+            "properties": {
+              "type": {
+                "const": "xfmr_multi"
+              }
+            },
+            "required": ["type"]
+          },
+          "then": {
+            "properties": {
+              "p": {
+                "type": "object",
+                "properties": {
+                  "lp": {
+                    "type": "number",
+                    "description": "default 0.001"
+                  },
+                  "ratio": {
+                    "type": "number",
+                    "description": "default 1"
+                  },
+                  "k": {
+                    "type": "number",
+                    "description": "default none"
+                  },
+                  "rs": {
+                    "type": "number",
+                    "description": "default none"
+                  },
+                  "n": {
+                    "type": "number",
+                    "description": "default none"
+                  }
+                },
+                "description": "Parameters in SI units. Unknown keys are kept and ignored (validator warns)."
+              },
+              "variant": {
+                "enum": ["ct", "ct_pri", "dual", "flyback", "current"]
+              },
+              "pins": {
+                "type": "array",
+                "items": {
+                  "$ref": "#/$defs/point"
+                },
+                "minItems": 1,
+                "description": "pin order per variant: docs/DEVICES_EXT.md"
+              }
+            },
+            "description": "xfmr_multi (extended type, docs/DEVICES_EXT.md)"
+          }
+        },
+        {
+          "if": {
+            "properties": {
+              "type": {
+                "const": "jumper"
+              }
+            },
+            "required": ["type"]
+          },
+          "then": {
+            "properties": {
+              "p": {
+                "type": "object",
+                "properties": {
+                  "state": {
+                    "type": "number",
+                    "description": "default 0"
+                  },
+                  "r": {
+                    "type": "number",
+                    "description": "default none"
+                  }
+                },
+                "description": "Parameters in SI units. Unknown keys are kept and ignored (validator warns)."
+              },
+              "variant": {
+                "enum": ["open", "closed", "link0", "3way"]
+              },
+              "pins": {
+                "type": "array",
+                "items": {
+                  "$ref": "#/$defs/point"
+                },
+                "minItems": 1,
+                "description": "pin order per variant: docs/DEVICES_EXT.md"
+              }
+            },
+            "description": "jumper (extended type, docs/DEVICES_EXT.md)"
+          }
+        },
+        {
+          "if": {
+            "properties": {
+              "type": {
+                "const": "net_tie"
+              }
+            },
+            "required": ["type"]
+          },
+          "then": {
+            "properties": {
+              "p": {
+                "type": "object",
+                "properties": {},
+                "description": "Parameters in SI units. Unknown keys are kept and ignored (validator warns)."
+              },
+              "variant": {
+                "enum": ["2", "3"]
+              },
+              "pins": {
+                "type": "array",
+                "items": {
+                  "$ref": "#/$defs/point"
+                },
+                "minItems": 1,
+                "description": "pin order per variant: docs/DEVICES_EXT.md"
+              }
+            },
+            "description": "net_tie (extended type, docs/DEVICES_EXT.md)"
+          }
+        },
+        {
+          "if": {
+            "properties": {
+              "type": {
+                "const": "bridge"
+              }
+            },
+            "required": ["type"]
+          },
+          "then": {
+            "properties": {
+              "p": {
+                "type": "object",
+                "properties": {
+                  "vf": {
+                    "type": "number",
+                    "description": "default 1"
+                  },
+                  "if_test": {
+                    "type": "number",
+                    "description": "default none"
+                  },
+                  "irated": {
+                    "type": "number",
+                    "description": "default 2"
+                  },
+                  "bv": {
+                    "type": "number",
+                    "description": "default none"
+                  },
+                  "cj0": {
+                    "type": "number",
+                    "description": "default none"
+                  }
+                },
+                "description": "Parameters in SI units. Unknown keys are kept and ignored (validator warns)."
+              },
+              "pins": {
+                "type": "array",
+                "items": {
+                  "$ref": "#/$defs/point"
+                },
+                "minItems": 1,
+                "description": "pin order per variant: docs/DEVICES_EXT.md"
+              }
+            },
+            "description": "bridge (extended type, docs/DEVICES_EXT.md)"
+          }
+        },
+        {
+          "if": {
+            "properties": {
+              "type": {
+                "const": "diode2"
+              }
+            },
+            "required": ["type"]
+          },
+          "then": {
+            "properties": {
+              "p": {
+                "type": "object",
+                "properties": {
+                  "diode": {
+                    "type": "string",
+                    "description": "default none"
+                  },
+                  "kind": {
+                    "type": "string",
+                    "description": "default \"signal\""
+                  }
+                },
+                "description": "Parameters in SI units. Unknown keys are kept and ignored (validator warns)."
+              },
+              "variant": {
+                "enum": ["cc", "ca", "series", "dual"]
+              },
+              "pins": {
+                "type": "array",
+                "items": {
+                  "$ref": "#/$defs/point"
+                },
+                "minItems": 1,
+                "description": "pin order per variant: docs/DEVICES_EXT.md"
+              }
+            },
+            "description": "diode2 (extended type, docs/DEVICES_EXT.md)"
+          }
+        },
+        {
+          "if": {
+            "properties": {
+              "type": {
+                "const": "esd"
+              }
+            },
+            "required": ["type"]
+          },
+          "then": {
+            "properties": {
+              "p": {
+                "type": "object",
+                "properties": {
+                  "vrwm": {
+                    "type": "number",
+                    "description": "default 5"
+                  },
+                  "vbr": {
+                    "type": "number",
+                    "description": "default none"
+                  },
+                  "vc": {
+                    "type": "number",
+                    "description": "default none"
+                  },
+                  "ipp": {
+                    "type": "number",
+                    "description": "default none"
+                  },
+                  "cj": {
+                    "type": "number",
+                    "description": "default 1e-12"
+                  }
+                },
+                "description": "Parameters in SI units. Unknown keys are kept and ignored (validator warns)."
+              },
+              "variant": {
+                "enum": ["2ch", "1ch", "4ch", "2ch_vbus", "4ch_vbus", "usblc6"]
+              },
+              "pins": {
+                "type": "array",
+                "items": {
+                  "$ref": "#/$defs/point"
+                },
+                "minItems": 1,
+                "description": "pin order per variant: docs/DEVICES_EXT.md"
+              }
+            },
+            "description": "esd (extended type, docs/DEVICES_EXT.md)"
+          }
+        },
+        {
+          "if": {
+            "properties": {
+              "type": {
+                "const": "scr"
+              }
+            },
+            "required": ["type"]
+          },
+          "then": {
+            "properties": {
+              "p": {
+                "type": "object",
+                "properties": {
+                  "igt": {
+                    "type": "number",
+                    "description": "default 0.0002"
+                  },
+                  "ih": {
+                    "type": "number",
+                    "description": "default 0.005"
+                  },
+                  "vtm": {
+                    "type": "number",
+                    "description": "default none"
+                  },
+                  "itm": {
+                    "type": "number",
+                    "description": "default none"
+                  },
+                  "vgt": {
+                    "type": "number",
+                    "description": "default none"
+                  },
+                  "vdrm": {
+                    "type": "number",
+                    "description": "default none"
+                  },
+                  "dvdt_crit": {
+                    "type": "number",
+                    "description": "default none"
+                  }
+                },
+                "description": "Parameters in SI units. Unknown keys are kept and ignored (validator warns)."
+              },
+              "pins": {
+                "type": "array",
+                "items": {
+                  "$ref": "#/$defs/point"
+                },
+                "minItems": 1,
+                "description": "pin order per variant: docs/DEVICES_EXT.md"
+              }
+            },
+            "description": "scr (extended type, docs/DEVICES_EXT.md)"
+          }
+        },
+        {
+          "if": {
+            "properties": {
+              "type": {
+                "const": "triac"
+              }
+            },
+            "required": ["type"]
+          },
+          "then": {
+            "properties": {
+              "p": {
+                "type": "object",
+                "properties": {
+                  "igt": {
+                    "type": "number",
+                    "description": "default 0.01"
+                  },
+                  "ih": {
+                    "type": "number",
+                    "description": "default 0.015"
+                  },
+                  "vtm": {
+                    "type": "number",
+                    "description": "default none"
+                  },
+                  "itm": {
+                    "type": "number",
+                    "description": "default none"
+                  },
+                  "vgt": {
+                    "type": "number",
+                    "description": "default none"
+                  },
+                  "vdrm": {
+                    "type": "number",
+                    "description": "default none"
+                  },
+                  "quadrants": {
+                    "type": "string",
+                    "description": "default none"
+                  }
+                },
+                "description": "Parameters in SI units. Unknown keys are kept and ignored (validator warns)."
+              },
+              "pins": {
+                "type": "array",
+                "items": {
+                  "$ref": "#/$defs/point"
+                },
+                "minItems": 1,
+                "description": "pin order per variant: docs/DEVICES_EXT.md"
+              }
+            },
+            "description": "triac (extended type, docs/DEVICES_EXT.md)"
+          }
+        },
+        {
+          "if": {
+            "properties": {
+              "type": {
+                "const": "gdt"
+              }
+            },
+            "required": ["type"]
+          },
+          "then": {
+            "properties": {
+              "p": {
+                "type": "object",
+                "properties": {
+                  "v_spark": {
+                    "type": "number",
+                    "description": "default 90"
+                  },
+                  "v_arc": {
+                    "type": "number",
+                    "description": "default none"
+                  },
+                  "v_glow": {
+                    "type": "number",
+                    "description": "default none"
+                  },
+                  "i_glow": {
+                    "type": "number",
+                    "description": "default none"
+                  },
+                  "i_hold": {
+                    "type": "number",
+                    "description": "default none"
+                  },
+                  "k_imp": {
+                    "type": "number",
+                    "description": "default none"
+                  }
+                },
+                "description": "Parameters in SI units. Unknown keys are kept and ignored (validator warns)."
+              },
+              "variant": {
+                "enum": ["2pin", "3pin"]
+              },
+              "pins": {
+                "type": "array",
+                "items": {
+                  "$ref": "#/$defs/point"
+                },
+                "minItems": 1,
+                "description": "pin order per variant: docs/DEVICES_EXT.md"
+              }
+            },
+            "description": "gdt (extended type, docs/DEVICES_EXT.md)"
+          }
+        },
+        {
+          "if": {
+            "properties": {
+              "type": {
+                "const": "darr"
+              }
+            },
+            "required": ["type"]
+          },
+          "then": {
+            "properties": {
+              "p": {
+                "type": "object",
+                "properties": {
+                  "rin": {
+                    "type": "number",
+                    "description": "default none"
+                  },
+                  "vce_sat": {
+                    "type": "number",
+                    "description": "default 0.9"
+                  },
+                  "imax": {
+                    "type": "number",
+                    "description": "default 0.5"
+                  }
+                },
+                "description": "Parameters in SI units. Unknown keys are kept and ignored (validator warns)."
+              },
+              "variant": {
+                "enum": ["uln2003", "uln2803"]
+              },
+              "pins": {
+                "type": "array",
+                "items": {
+                  "$ref": "#/$defs/point"
+                },
+                "minItems": 1,
+                "description": "pin order per variant: docs/DEVICES_EXT.md"
+              }
+            },
+            "description": "darr (extended type, docs/DEVICES_EXT.md)"
+          }
+        },
+        {
+          "if": {
+            "properties": {
+              "type": {
+                "const": "loadsw"
+              }
+            },
+            "required": ["type"]
+          },
+          "then": {
+            "properties": {
+              "p": {
+                "type": "object",
+                "properties": {
+                  "ron": {
+                    "type": "number",
+                    "description": "default 0.03"
+                  },
+                  "t_rise": {
+                    "type": "number",
+                    "description": "default 0.001"
+                  },
+                  "ilim": {
+                    "type": "number",
+                    "description": "default none"
+                  },
+                  "k_ilim": {
+                    "type": "number",
+                    "description": "default none"
+                  },
+                  "von": {
+                    "type": "number",
+                    "description": "default none"
+                  },
+                  "iq": {
+                    "type": "number",
+                    "description": "default none"
+                  },
+                  "qod": {
+                    "type": "number",
+                    "description": "default none"
+                  }
+                },
+                "description": "Parameters in SI units. Unknown keys are kept and ignored (validator warns)."
+              },
+              "variant": {
+                "enum": ["loadsw", "efuse", "ideal_diode", "hiside"]
+              },
+              "pins": {
+                "type": "array",
+                "items": {
+                  "$ref": "#/$defs/point"
+                },
+                "minItems": 1,
+                "description": "pin order per variant: docs/DEVICES_EXT.md"
+              }
+            },
+            "description": "loadsw (extended type, docs/DEVICES_EXT.md)"
+          }
+        },
+        {
+          "if": {
+            "properties": {
+              "type": {
+                "const": "hbridge2"
+              }
+            },
+            "required": ["type"]
+          },
+          "then": {
+            "properties": {
+              "p": {
+                "type": "object",
+                "properties": {
+                  "ron": {
+                    "type": "number",
+                    "description": "default 0.36"
+                  },
+                  "ilim": {
+                    "type": "number",
+                    "description": "default none"
+                  },
+                  "deadtime": {
+                    "type": "number",
+                    "description": "default none"
+                  },
+                  "decay": {
+                    "type": "string",
+                    "description": "default none"
+                  }
+                },
+                "description": "Parameters in SI units. Unknown keys are kept and ignored (validator warns)."
+              },
+              "variant": {
+                "enum": ["in_in", "pwm_dir"]
+              },
+              "pins": {
+                "type": "array",
+                "items": {
+                  "$ref": "#/$defs/point"
+                },
+                "minItems": 1,
+                "description": "pin order per variant: docs/DEVICES_EXT.md"
+              }
+            },
+            "description": "hbridge2 (extended type, docs/DEVICES_EXT.md)"
+          }
+        },
+        {
+          "if": {
+            "properties": {
+              "type": {
+                "const": "stepdrv"
+              }
+            },
+            "required": ["type"]
+          },
+          "then": {
+            "properties": {
+              "p": {
+                "type": "object",
+                "properties": {
+                  "rsense": {
+                    "type": "number",
+                    "description": "default none"
+                  },
+                  "ilim": {
+                    "type": "number",
+                    "description": "default 1"
+                  },
+                  "ron": {
+                    "type": "number",
+                    "description": "default 0.4"
+                  },
+                  "toff": {
+                    "type": "number",
+                    "description": "default none"
+                  },
+                  "decay": {
+                    "type": "string",
+                    "description": "default none"
+                  }
+                },
+                "description": "Parameters in SI units. Unknown keys are kept and ignored (validator warns)."
+              },
+              "variant": {
+                "enum": ["a4988", "drv8825"]
+              },
+              "pins": {
+                "type": "array",
+                "items": {
+                  "$ref": "#/$defs/point"
+                },
+                "minItems": 1,
+                "description": "pin order per variant: docs/DEVICES_EXT.md"
+              }
+            },
+            "description": "stepdrv (extended type, docs/DEVICES_EXT.md)"
+          }
+        },
+        {
+          "if": {
+            "properties": {
+              "type": {
+                "const": "inamp"
+              }
+            },
+            "required": ["type"]
+          },
+          "then": {
+            "properties": {
+              "p": {
+                "type": "object",
+                "properties": {
+                  "rf": {
+                    "type": "number",
+                    "description": "default none"
+                  },
+                  "gain": {
+                    "type": "number",
+                    "description": "default 1"
+                  },
+                  "gbw": {
+                    "type": "number",
+                    "description": "default 1000000"
+                  },
+                  "slew": {
+                    "type": "number",
+                    "description": "default none"
+                  },
+                  "vos": {
+                    "type": "number",
+                    "description": "default none"
+                  },
+                  "cmrr_db": {
+                    "type": "number",
+                    "description": "default none"
+                  },
+                  "rail": {
+                    "type": "number",
+                    "description": "default none"
+                  },
+                  "iq": {
+                    "type": "number",
+                    "description": "default none"
+                  }
+                },
+                "description": "Parameters in SI units. Unknown keys are kept and ignored (validator warns)."
+              },
+              "variant": {
+                "enum": ["rg", "fixed", "diff"]
+              },
+              "pins": {
+                "type": "array",
+                "items": {
+                  "$ref": "#/$defs/point"
+                },
+                "minItems": 1,
+                "description": "pin order per variant: docs/DEVICES_EXT.md"
+              }
+            },
+            "description": "inamp (extended type, docs/DEVICES_EXT.md)"
+          }
+        },
+        {
+          "if": {
+            "properties": {
+              "type": {
+                "const": "csa"
+              }
+            },
+            "required": ["type"]
+          },
+          "then": {
+            "properties": {
+              "p": {
+                "type": "object",
+                "properties": {
+                  "gain": {
+                    "type": "number",
+                    "description": "default 50"
+                  },
+                  "bw": {
+                    "type": "number",
+                    "description": "default none"
+                  },
+                  "vos": {
+                    "type": "number",
+                    "description": "default none"
+                  },
+                  "vcm_max": {
+                    "type": "number",
+                    "description": "default none"
+                  },
+                  "rail": {
+                    "type": "number",
+                    "description": "default none"
+                  },
+                  "ib": {
+                    "type": "number",
+                    "description": "default none"
+                  }
+                },
+                "description": "Parameters in SI units. Unknown keys are kept and ignored (validator warns)."
+              },
+              "variant": {
+                "enum": ["uni", "bidir", "hs"]
+              },
+              "pins": {
+                "type": "array",
+                "items": {
+                  "$ref": "#/$defs/point"
+                },
+                "minItems": 1,
+                "description": "pin order per variant: docs/DEVICES_EXT.md"
+              }
+            },
+            "description": "csa (extended type, docs/DEVICES_EXT.md)"
+          }
+        },
+        {
+          "if": {
+            "properties": {
+              "type": {
+                "const": "isense_hall"
+              }
+            },
+            "required": ["type"]
+          },
+          "then": {
+            "properties": {
+              "p": {
+                "type": "object",
+                "properties": {
+                  "sens": {
+                    "type": "number",
+                    "description": "default 0.185"
+                  },
+                  "r_ip": {
+                    "type": "number",
+                    "description": "default none"
+                  },
+                  "bw": {
+                    "type": "number",
+                    "description": "default none"
+                  },
+                  "vq": {
+                    "type": "number",
+                    "description": "default none"
+                  }
+                },
+                "description": "Parameters in SI units. Unknown keys are kept and ignored (validator warns)."
+              },
+              "pins": {
+                "type": "array",
+                "items": {
+                  "$ref": "#/$defs/point"
+                },
+                "minItems": 1,
+                "description": "pin order per variant: docs/DEVICES_EXT.md"
+              }
+            },
+            "description": "isense_hall (extended type, docs/DEVICES_EXT.md)"
+          }
+        },
+        {
+          "if": {
+            "properties": {
+              "type": {
+                "const": "mult"
+              }
+            },
+            "required": ["type"]
+          },
+          "then": {
+            "properties": {
+              "p": {
+                "type": "object",
+                "properties": {
+                  "scale": {
+                    "type": "number",
+                    "description": "default none"
+                  },
+                  "bw": {
+                    "type": "number",
+                    "description": "default none"
+                  }
+                },
+                "description": "Parameters in SI units. Unknown keys are kept and ignored (validator warns)."
+              },
+              "pins": {
+                "type": "array",
+                "items": {
+                  "$ref": "#/$defs/point"
+                },
+                "minItems": 1,
+                "description": "pin order per variant: docs/DEVICES_EXT.md"
+              }
+            },
+            "description": "mult (extended type, docs/DEVICES_EXT.md)"
+          }
+        },
+        {
+          "if": {
+            "properties": {
+              "type": {
+                "const": "ota"
+              }
+            },
+            "required": ["type"]
+          },
+          "then": {
+            "properties": {
+              "p": {
+                "type": "object",
+                "properties": {
+                  "rout": {
+                    "type": "number",
+                    "description": "default none"
+                  }
+                },
+                "description": "Parameters in SI units. Unknown keys are kept and ignored (validator warns)."
+              },
+              "pins": {
+                "type": "array",
+                "items": {
+                  "$ref": "#/$defs/point"
+                },
+                "minItems": 1,
+                "description": "pin order per variant: docs/DEVICES_EXT.md"
+              }
+            },
+            "description": "ota (extended type, docs/DEVICES_EXT.md)"
+          }
+        },
+        {
+          "if": {
+            "properties": {
+              "type": {
+                "const": "audioamp"
+              }
+            },
+            "required": ["type"]
+          },
+          "then": {
+            "properties": {
+              "p": {
+                "type": "object",
+                "properties": {
+                  "gain": {
+                    "type": "number",
+                    "description": "default 20"
+                  },
+                  "pout": {
+                    "type": "number",
+                    "description": "default none"
+                  },
+                  "iq": {
+                    "type": "number",
+                    "description": "default none"
+                  },
+                  "eff": {
+                    "type": "number",
+                    "description": "default none"
+                  },
+                  "rail": {
+                    "type": "number",
+                    "description": "default none"
+                  },
+                  "fsw": {
+                    "type": "number",
+                    "description": "default none"
+                  }
+                },
+                "description": "Parameters in SI units. Unknown keys are kept and ignored (validator warns)."
+              },
+              "variant": {
+                "enum": ["btl", "se", "lm386"]
+              },
+              "pins": {
+                "type": "array",
+                "items": {
+                  "$ref": "#/$defs/point"
+                },
+                "minItems": 1,
+                "description": "pin order per variant: docs/DEVICES_EXT.md"
+              }
+            },
+            "description": "audioamp (extended type, docs/DEVICES_EXT.md)"
+          }
+        },
+        {
+          "if": {
+            "properties": {
+              "type": {
+                "const": "ldo"
+              }
+            },
+            "required": ["type"]
+          },
+          "then": {
+            "properties": {
+              "p": {
+                "type": "object",
+                "properties": {
+                  "vset": {
+                    "type": "number",
+                    "description": "default 3.3"
+                  },
+                  "vdo": {
+                    "type": "number",
+                    "description": "default 0.3"
+                  },
+                  "ilim": {
+                    "type": "number",
+                    "description": "default 0.6"
+                  },
+                  "iq": {
+                    "type": "number",
+                    "description": "default none"
+                  },
+                  "vref": {
+                    "type": "number",
+                    "description": "default none"
+                  },
+                  "iadj": {
+                    "type": "number",
+                    "description": "default none"
+                  },
+                  "ven_on": {
+                    "type": "number",
+                    "description": "default none"
+                  },
+                  "psrr_db": {
+                    "type": "number",
+                    "description": "default none"
+                  },
+                  "rout": {
+                    "type": "number",
+                    "description": "default none"
+                  }
+                },
+                "description": "Parameters in SI units. Unknown keys are kept and ignored (validator warns)."
+              },
+              "variant": {
+                "enum": ["fixed3", "adj3", "en5", "en_pg", "neg3", "ams1117"]
+              },
+              "pins": {
+                "type": "array",
+                "items": {
+                  "$ref": "#/$defs/point"
+                },
+                "minItems": 1,
+                "description": "pin order per variant: docs/DEVICES_EXT.md"
+              }
+            },
+            "description": "ldo (extended type, docs/DEVICES_EXT.md)"
+          }
+        },
+        {
+          "if": {
+            "properties": {
+              "type": {
+                "const": "buckic"
+              }
+            },
+            "required": ["type"]
+          },
+          "then": {
+            "properties": {
+              "p": {
+                "type": "object",
+                "properties": {
+                  "vref": {
+                    "type": "number",
+                    "description": "default 0.8"
+                  },
+                  "fsw": {
+                    "type": "number",
+                    "description": "default 500000"
+                  },
+                  "ilim": {
+                    "type": "number",
+                    "description": "default 3"
+                  },
+                  "ron_hs": {
+                    "type": "number",
+                    "description": "default none"
+                  },
+                  "ron_ls": {
+                    "type": "number",
+                    "description": "default none"
+                  },
+                  "ss_time": {
+                    "type": "number",
+                    "description": "default none"
+                  },
+                  "dmax": {
+                    "type": "number",
+                    "description": "default none"
+                  },
+                  "ven_on": {
+                    "type": "number",
+                    "description": "default none"
+                  },
+                  "iq": {
+                    "type": "number",
+                    "description": "default none"
+                  }
+                },
+                "description": "Parameters in SI units. Unknown keys are kept and ignored (validator warns)."
+              },
+              "variant": {
+                "enum": ["async", "sync", "module"]
+              },
+              "pins": {
+                "type": "array",
+                "items": {
+                  "$ref": "#/$defs/point"
+                },
+                "minItems": 1,
+                "description": "pin order per variant: docs/DEVICES_EXT.md"
+              }
+            },
+            "description": "buckic (extended type, docs/DEVICES_EXT.md)"
+          }
+        },
+        {
+          "if": {
+            "properties": {
+              "type": {
+                "const": "boostic"
+              }
+            },
+            "required": ["type"]
+          },
+          "then": {
+            "properties": {
+              "p": {
+                "type": "object",
+                "properties": {
+                  "vref": {
+                    "type": "number",
+                    "description": "default 0.6"
+                  },
+                  "fsw": {
+                    "type": "number",
+                    "description": "default 1200000"
+                  },
+                  "ilim": {
+                    "type": "number",
+                    "description": "default 4"
+                  },
+                  "ron": {
+                    "type": "number",
+                    "description": "default none"
+                  },
+                  "dmax": {
+                    "type": "number",
+                    "description": "default none"
+                  },
+                  "ss_time": {
+                    "type": "number",
+                    "description": "default none"
+                  }
+                },
+                "description": "Parameters in SI units. Unknown keys are kept and ignored (validator warns)."
+              },
+              "variant": {
+                "enum": ["async", "sync"]
+              },
+              "pins": {
+                "type": "array",
+                "items": {
+                  "$ref": "#/$defs/point"
+                },
+                "minItems": 1,
+                "description": "pin order per variant: docs/DEVICES_EXT.md"
+              }
+            },
+            "description": "boostic (extended type, docs/DEVICES_EXT.md)"
+          }
+        },
+        {
+          "if": {
+            "properties": {
+              "type": {
+                "const": "charger"
+              }
+            },
+            "required": ["type"]
+          },
+          "then": {
+            "properties": {
+              "p": {
+                "type": "object",
+                "properties": {
+                  "vfloat": {
+                    "type": "number",
+                    "description": "default 4.2"
+                  },
+                  "k_prog": {
+                    "type": "number",
+                    "description": "default 1200"
+                  },
+                  "i_term": {
+                    "type": "number",
+                    "description": "default none"
+                  },
+                  "v_trickle": {
+                    "type": "number",
+                    "description": "default none"
+                  },
+                  "vin_min": {
+                    "type": "number",
+                    "description": "default none"
+                  },
+                  "t_reg": {
+                    "type": "number",
+                    "description": "default none"
+                  }
+                },
+                "description": "Parameters in SI units. Unknown keys are kept and ignored (validator warns)."
+              },
+              "variant": {
+                "enum": ["tp4056", "mcp73831"]
+              },
+              "pins": {
+                "type": "array",
+                "items": {
+                  "$ref": "#/$defs/point"
+                },
+                "minItems": 1,
+                "description": "pin order per variant: docs/DEVICES_EXT.md"
+              }
+            },
+            "description": "charger (extended type, docs/DEVICES_EXT.md)"
+          }
+        },
+        {
+          "if": {
+            "properties": {
+              "type": {
+                "const": "batprot"
+              }
+            },
+            "required": ["type"]
+          },
+          "then": {
+            "properties": {
+              "p": {
+                "type": "object",
+                "properties": {
+                  "v_oc": {
+                    "type": "number",
+                    "description": "default 4.25"
+                  },
+                  "v_od": {
+                    "type": "number",
+                    "description": "default 2.4"
+                  },
+                  "v_ocp": {
+                    "type": "number",
+                    "description": "default none"
+                  },
+                  "t_oc": {
+                    "type": "number",
+                    "description": "default none"
+                  },
+                  "t_od": {
+                    "type": "number",
+                    "description": "default none"
+                  },
+                  "t_ocp": {
+                    "type": "number",
+                    "description": "default none"
+                  },
+                  "v_sc": {
+                    "type": "number",
+                    "description": "default none"
+                  }
+                },
+                "description": "Parameters in SI units. Unknown keys are kept and ignored (validator warns)."
+              },
+              "pins": {
+                "type": "array",
+                "items": {
+                  "$ref": "#/$defs/point"
+                },
+                "minItems": 1,
+                "description": "pin order per variant: docs/DEVICES_EXT.md"
+              }
+            },
+            "description": "batprot (extended type, docs/DEVICES_EXT.md)"
+          }
+        },
+        {
+          "if": {
+            "properties": {
+              "type": {
+                "const": "psu_module"
+              }
+            },
+            "required": ["type"]
+          },
+          "then": {
+            "properties": {
+              "p": {
+                "type": "object",
+                "properties": {
+                  "vout": {
+                    "type": "number",
+                    "description": "default 5"
+                  },
+                  "pout": {
+                    "type": "number",
+                    "description": "default 3"
+                  },
+                  "eff": {
+                    "type": "number",
+                    "description": "default none"
+                  },
+                  "vin_max": {
+                    "type": "number",
+                    "description": "default none"
+                  },
+                  "rout": {
+                    "type": "number",
+                    "description": "default none"
+                  },
+                  "ripple": {
+                    "type": "number",
+                    "description": "default none"
+                  },
+                  "fsw": {
+                    "type": "number",
+                    "description": "default none"
+                  }
+                },
+                "description": "Parameters in SI units. Unknown keys are kept and ignored (validator warns)."
+              },
+              "variant": {
+                "enum": ["dcdc", "dcdc_iso", "acdc"]
+              },
+              "pins": {
+                "type": "array",
+                "items": {
+                  "$ref": "#/$defs/point"
+                },
+                "minItems": 1,
+                "description": "pin order per variant: docs/DEVICES_EXT.md"
+              }
+            },
+            "description": "psu_module (extended type, docs/DEVICES_EXT.md)"
+          }
+        },
+        {
+          "if": {
+            "properties": {
+              "type": {
+                "const": "offline"
+              }
+            },
+            "required": ["type"]
+          },
+          "then": {
+            "properties": {
+              "p": {
+                "type": "object",
+                "properties": {
+                  "ilim": {
+                    "type": "number",
+                    "description": "default 0.25"
+                  },
+                  "fsw": {
+                    "type": "number",
+                    "description": "default 66000"
+                  },
+                  "vfb": {
+                    "type": "number",
+                    "description": "default none"
+                  },
+                  "rds_on": {
+                    "type": "number",
+                    "description": "default none"
+                  },
+                  "vdss": {
+                    "type": "number",
+                    "description": "default none"
+                  }
+                },
+                "description": "Parameters in SI units. Unknown keys are kept and ignored (validator warns)."
+              },
+              "variant": {
+                "enum": ["buck", "flyback"]
+              },
+              "pins": {
+                "type": "array",
+                "items": {
+                  "$ref": "#/$defs/point"
+                },
+                "minItems": 1,
+                "description": "pin order per variant: docs/DEVICES_EXT.md"
+              }
+            },
+            "description": "offline (extended type, docs/DEVICES_EXT.md)"
+          }
+        },
+        {
+          "if": {
+            "properties": {
+              "type": {
+                "const": "led_rgb"
+              }
+            },
+            "required": ["type"]
+          },
+          "then": {
+            "properties": {
+              "p": {
+                "type": "object",
+                "properties": {
+                  "vf_r": {
+                    "type": "number",
+                    "description": "default 2"
+                  },
+                  "vf_g": {
+                    "type": "number",
+                    "description": "default 3.1"
+                  },
+                  "vf_b": {
+                    "type": "number",
+                    "description": "default 3.1"
+                  },
+                  "if_test": {
+                    "type": "number",
+                    "description": "default none"
+                  }
+                },
+                "description": "Parameters in SI units. Unknown keys are kept and ignored (validator warns)."
+              },
+              "variant": {
+                "enum": ["cc", "ca"]
+              },
+              "pins": {
+                "type": "array",
+                "items": {
+                  "$ref": "#/$defs/point"
+                },
+                "minItems": 1,
+                "description": "pin order per variant: docs/DEVICES_EXT.md"
+              }
+            },
+            "description": "led_rgb (extended type, docs/DEVICES_EXT.md)"
+          }
+        },
+        {
+          "if": {
+            "properties": {
+              "type": {
+                "const": "led_bar"
+              }
+            },
+            "required": ["type"]
+          },
+          "then": {
+            "properties": {
+              "p": {
+                "type": "object",
+                "properties": {
+                  "vf": {
+                    "type": "number",
+                    "description": "default 2"
+                  },
+                  "color": {
+                    "type": "string",
+                    "description": "default \"red\""
+                  }
+                },
+                "description": "Parameters in SI units. Unknown keys are kept and ignored (validator warns)."
+              },
+              "variant": {
+                "enum": ["4", "8", "10"]
+              },
+              "pins": {
+                "type": "array",
+                "items": {
+                  "$ref": "#/$defs/point"
+                },
+                "minItems": 1,
+                "description": "pin order per variant: docs/DEVICES_EXT.md"
+              }
+            },
+            "description": "led_bar (extended type, docs/DEVICES_EXT.md)"
+          }
+        },
+        {
+          "if": {
+            "properties": {
+              "type": {
+                "const": "seg7"
+              }
+            },
+            "required": ["type"]
+          },
+          "then": {
+            "properties": {
+              "p": {
+                "type": "object",
+                "properties": {
+                  "vf": {
+                    "type": "number",
+                    "description": "default 2"
+                  },
+                  "color": {
+                    "type": "string",
+                    "description": "default \"red\""
+                  },
+                  "if_test": {
+                    "type": "number",
+                    "description": "default none"
+                  }
+                },
+                "description": "Parameters in SI units. Unknown keys are kept and ignored (validator warns)."
+              },
+              "variant": {
+                "enum": ["cc", "ca"]
+              },
+              "pins": {
+                "type": "array",
+                "items": {
+                  "$ref": "#/$defs/point"
+                },
+                "minItems": 1,
+                "description": "pin order per variant: docs/DEVICES_EXT.md"
+              }
+            },
+            "description": "seg7 (extended type, docs/DEVICES_EXT.md)"
+          }
+        },
+        {
+          "if": {
+            "properties": {
+              "type": {
+                "const": "seg7x4"
+              }
+            },
+            "required": ["type"]
+          },
+          "then": {
+            "properties": {
+              "p": {
+                "type": "object",
+                "properties": {
+                  "vf": {
+                    "type": "number",
+                    "description": "default 2"
+                  },
+                  "color": {
+                    "type": "string",
+                    "description": "default \"red\""
+                  }
+                },
+                "description": "Parameters in SI units. Unknown keys are kept and ignored (validator warns)."
+              },
+              "variant": {
+                "enum": ["cc", "ca"]
+              },
+              "pins": {
+                "type": "array",
+                "items": {
+                  "$ref": "#/$defs/point"
+                },
+                "minItems": 1,
+                "description": "pin order per variant: docs/DEVICES_EXT.md"
+              }
+            },
+            "description": "seg7x4 (extended type, docs/DEVICES_EXT.md)"
+          }
+        },
+        {
+          "if": {
+            "properties": {
+              "type": {
+                "const": "ledmatrix"
+              }
+            },
+            "required": ["type"]
+          },
+          "then": {
+            "properties": {
+              "p": {
+                "type": "object",
+                "properties": {
+                  "vf": {
+                    "type": "number",
+                    "description": "default 2"
+                  },
+                  "color": {
+                    "type": "string",
+                    "description": "default \"red\""
+                  }
+                },
+                "description": "Parameters in SI units. Unknown keys are kept and ignored (validator warns)."
+              },
+              "variant": {
+                "enum": ["row_anode", "row_cathode"]
+              },
+              "pins": {
+                "type": "array",
+                "items": {
+                  "$ref": "#/$defs/point"
+                },
+                "minItems": 1,
+                "description": "pin order per variant: docs/DEVICES_EXT.md"
+              }
+            },
+            "description": "ledmatrix (extended type, docs/DEVICES_EXT.md)"
+          }
+        },
+        {
+          "if": {
+            "properties": {
+              "type": {
+                "const": "ws2812"
+              }
+            },
+            "required": ["type"]
+          },
+          "then": {
+            "properties": {
+              "p": {
+                "type": "object",
+                "properties": {
+                  "i_led": {
+                    "type": "number",
+                    "description": "default 0.012"
+                  },
+                  "t_th": {
+                    "type": "number",
+                    "description": "default none"
+                  },
+                  "t_reset": {
+                    "type": "number",
+                    "description": "default none"
+                  },
+                  "idd": {
+                    "type": "number",
+                    "description": "default none"
+                  }
+                },
+                "description": "Parameters in SI units. Unknown keys are kept and ignored (validator warns)."
+              },
+              "variant": {
+                "enum": ["ws2812b", "sk6812_rgbw"]
+              },
+              "pins": {
+                "type": "array",
+                "items": {
+                  "$ref": "#/$defs/point"
+                },
+                "minItems": 1,
+                "description": "pin order per variant: docs/DEVICES_EXT.md"
+              }
+            },
+            "description": "ws2812 (extended type, docs/DEVICES_EXT.md)"
+          }
+        },
+        {
+          "if": {
+            "properties": {
+              "type": {
+                "const": "phototr"
+              }
+            },
+            "required": ["type"]
+          },
+          "then": {
+            "properties": {
+              "p": {
+                "type": "object",
+                "properties": {
+                  "s_lux": {
+                    "type": "number",
+                    "description": "default 0.000001"
+                  },
+                  "lux": {
+                    "type": "number",
+                    "description": "default 100"
+                  },
+                  "bf": {
+                    "type": "number",
+                    "description": "default none"
+                  },
+                  "i_dark": {
+                    "type": "number",
+                    "description": "default none"
+                  },
+                  "tr": {
+                    "type": "number",
+                    "description": "default none"
+                  },
+                  "link": {
+                    "type": "number",
+                    "description": "default none"
+                  }
+                },
+                "description": "Parameters in SI units. Unknown keys are kept and ignored (validator warns)."
+              },
+              "variant": {
+                "enum": ["2pin", "3pin"]
+              },
+              "pins": {
+                "type": "array",
+                "items": {
+                  "$ref": "#/$defs/point"
+                },
+                "minItems": 1,
+                "description": "pin order per variant: docs/DEVICES_EXT.md"
+              }
+            },
+            "description": "phototr (extended type, docs/DEVICES_EXT.md)"
+          }
+        },
+        {
+          "if": {
+            "properties": {
+              "type": {
+                "const": "irrx"
+              }
+            },
+            "required": ["type"]
+          },
+          "then": {
+            "properties": {
+              "p": {
+                "type": "object",
+                "properties": {
+                  "f0": {
+                    "type": "number",
+                    "description": "default 38000"
+                  },
+                  "link": {
+                    "type": "number",
+                    "description": "default none"
+                  },
+                  "i_th": {
+                    "type": "number",
+                    "description": "default none"
+                  },
+                  "n_min": {
+                    "type": "number",
+                    "description": "default none"
+                  },
+                  "t_gap": {
+                    "type": "number",
+                    "description": "default none"
+                  },
+                  "code": {
+                    "type": "number",
+                    "description": "default none"
+                  }
+                },
+                "description": "Parameters in SI units. Unknown keys are kept and ignored (validator warns)."
+              },
+              "pins": {
+                "type": "array",
+                "items": {
+                  "$ref": "#/$defs/point"
+                },
+                "minItems": 1,
+                "description": "pin order per variant: docs/DEVICES_EXT.md"
+              }
+            },
+            "description": "irrx (extended type, docs/DEVICES_EXT.md)"
+          }
+        },
+        {
+          "if": {
+            "properties": {
+              "type": {
+                "const": "display"
+              }
+            },
+            "required": ["type"]
+          },
+          "then": {
+            "properties": {
+              "p": {
+                "type": "object",
+                "properties": {
+                  "idd": {
+                    "type": "number",
+                    "description": "default 0.0015"
+                  },
+                  "vf_bl": {
+                    "type": "number",
+                    "description": "default none"
+                  },
+                  "decode": {
+                    "type": "number",
+                    "description": "default none"
+                  }
+                },
+                "description": "Parameters in SI units. Unknown keys are kept and ignored (validator warns)."
+              },
+              "variant": {
+                "enum": ["hd44780", "oled_i2c", "oled_spi", "tft_spi", "epaper"]
+              },
+              "pins": {
+                "type": "array",
+                "items": {
+                  "$ref": "#/$defs/point"
+                },
+                "minItems": 1,
+                "description": "pin order per variant: docs/DEVICES_EXT.md"
+              }
+            },
+            "description": "display (extended type, docs/DEVICES_EXT.md)"
+          }
+        },
+        {
+          "if": {
+            "properties": {
+              "type": {
+                "const": "hall"
+              }
+            },
+            "required": ["type"]
+          },
+          "then": {
+            "properties": {
+              "p": {
+                "type": "object",
+                "properties": {
+                  "linear": {
+                    "type": "number",
+                    "description": "default none"
+                  },
+                  "b": {
+                    "type": "number",
+                    "description": "default 0"
+                  },
+                  "bop": {
+                    "type": "number",
+                    "description": "default 10"
+                  },
+                  "brp": {
+                    "type": "number",
+                    "description": "default 7"
+                  }
+                },
+                "description": "Parameters in SI units. Unknown keys are kept and ignored (validator warns)."
+              },
+              "variant": {
+                "enum": ["switch", "latch", "omni", "linear"]
+              },
+              "pins": {
+                "type": "array",
+                "items": {
+                  "$ref": "#/$defs/point"
+                },
+                "minItems": 1,
+                "description": "pin order per variant: docs/DEVICES_EXT.md"
+              }
+            },
+            "description": "hall (extended type, docs/DEVICES_EXT.md)"
+          }
+        },
+        {
+          "if": {
+            "properties": {
+              "type": {
+                "const": "asensor"
+              }
+            },
+            "required": ["type"]
+          },
+          "then": {
+            "properties": {
+              "p": {
+                "type": "object",
+                "properties": {
+                  "x": {
+                    "type": "number",
+                    "description": "default 25"
+                  },
+                  "sens": {
+                    "type": "number",
+                    "description": "default 0.01"
+                  },
+                  "offset": {
+                    "type": "number",
+                    "description": "default 0"
+                  },
+                  "ratiometric": {
+                    "type": "number",
+                    "description": "default none"
+                  },
+                  "vcc_ref": {
+                    "type": "number",
+                    "description": "default none"
+                  },
+                  "rout": {
+                    "type": "number",
+                    "description": "default none"
+                  },
+                  "icc": {
+                    "type": "number",
+                    "description": "default none"
+                  },
+                  "tau": {
+                    "type": "number",
+                    "description": "default none"
+                  }
+                },
+                "description": "Parameters in SI units. Unknown keys are kept and ignored (validator warns)."
+              },
+              "variant": {
+                "enum": ["temp", "pressure", "humidity", "light", "accel", "generic"]
+              },
+              "pins": {
+                "type": "array",
+                "items": {
+                  "$ref": "#/$defs/point"
+                },
+                "minItems": 1,
+                "description": "pin order per variant: docs/DEVICES_EXT.md"
+              }
+            },
+            "description": "asensor (extended type, docs/DEVICES_EXT.md)"
+          }
+        },
+        {
+          "if": {
+            "properties": {
+              "type": {
+                "const": "bridge_sensor"
+              }
+            },
+            "required": ["type"]
+          },
+          "then": {
+            "properties": {
+              "p": {
+                "type": "object",
+                "properties": {
+                  "r_bridge": {
+                    "type": "number",
+                    "description": "default 350"
+                  },
+                  "sens": {
+                    "type": "number",
+                    "description": "default 2"
+                  },
+                  "x": {
+                    "type": "number",
+                    "description": "default 0"
+                  },
+                  "zero": {
+                    "type": "number",
+                    "description": "default none"
+                  }
+                },
+                "description": "Parameters in SI units. Unknown keys are kept and ignored (validator warns)."
+              },
+              "variant": {
+                "enum": ["loadcell", "pressure"]
+              },
+              "pins": {
+                "type": "array",
+                "items": {
+                  "$ref": "#/$defs/point"
+                },
+                "minItems": 1,
+                "description": "pin order per variant: docs/DEVICES_EXT.md"
+              }
+            },
+            "description": "bridge_sensor (extended type, docs/DEVICES_EXT.md)"
+          }
+        },
+        {
+          "if": {
+            "properties": {
+              "type": {
+                "const": "gas"
+              }
+            },
+            "required": ["type"]
+          },
+          "then": {
+            "properties": {
+              "p": {
+                "type": "object",
+                "properties": {
+                  "r_h": {
+                    "type": "number",
+                    "description": "default 33"
+                  },
+                  "ppm": {
+                    "type": "number",
+                    "description": "default 100"
+                  },
+                  "r0": {
+                    "type": "number",
+                    "description": "default none"
+                  },
+                  "ppm0": {
+                    "type": "number",
+                    "description": "default none"
+                  },
+                  "k": {
+                    "type": "number",
+                    "description": "default none"
+                  },
+                  "tau_heat": {
+                    "type": "number",
+                    "description": "default none"
+                  }
+                },
+                "description": "Parameters in SI units. Unknown keys are kept and ignored (validator warns)."
+              },
+              "variant": {
+                "enum": ["mq2", "mq135", "mq7"]
+              },
+              "pins": {
+                "type": "array",
+                "items": {
+                  "$ref": "#/$defs/point"
+                },
+                "minItems": 1,
+                "description": "pin order per variant: docs/DEVICES_EXT.md"
+              }
+            },
+            "description": "gas (extended type, docs/DEVICES_EXT.md)"
+          }
+        },
+        {
+          "if": {
+            "properties": {
+              "type": {
+                "const": "mic"
+              }
+            },
+            "required": ["type"]
+          },
+          "then": {
+            "properties": {
+              "p": {
+                "type": "object",
+                "properties": {
+                  "sens": {
+                    "type": "number",
+                    "description": "default -42"
+                  },
+                  "spl": {
+                    "type": "number",
+                    "description": "default 94"
+                  },
+                  "tone_f": {
+                    "type": "number",
+                    "description": "default 1000"
+                  },
+                  "i_d": {
+                    "type": "number",
+                    "description": "default none"
+                  },
+                  "vbias": {
+                    "type": "number",
+                    "description": "default none"
+                  }
+                },
+                "description": "Parameters in SI units. Unknown keys are kept and ignored (validator warns)."
+              },
+              "variant": {
+                "enum": ["electret", "mems_analog", "mems_pdm"]
+              },
+              "pins": {
+                "type": "array",
+                "items": {
+                  "$ref": "#/$defs/point"
+                },
+                "minItems": 1,
+                "description": "pin order per variant: docs/DEVICES_EXT.md"
+              }
+            },
+            "description": "mic (extended type, docs/DEVICES_EXT.md)"
+          }
+        },
+        {
+          "if": {
+            "properties": {
+              "type": {
+                "const": "touch"
+              }
+            },
+            "required": ["type"]
+          },
+          "then": {
+            "properties": {
+              "p": {
+                "type": "object",
+                "properties": {
+                  "touch": {
+                    "type": "number",
+                    "description": "default 0"
+                  },
+                  "t_resp": {
+                    "type": "number",
+                    "description": "default none"
+                  }
+                },
+                "description": "Parameters in SI units. Unknown keys are kept and ignored (validator warns)."
+              },
+              "pins": {
+                "type": "array",
+                "items": {
+                  "$ref": "#/$defs/point"
+                },
+                "minItems": 1,
+                "description": "pin order per variant: docs/DEVICES_EXT.md"
+              }
+            },
+            "description": "touch (extended type, docs/DEVICES_EXT.md)"
+          }
+        },
+        {
+          "if": {
+            "properties": {
+              "type": {
+                "const": "pir"
+              }
+            },
+            "required": ["type"]
+          },
+          "then": {
+            "properties": {
+              "p": {
+                "type": "object",
+                "properties": {
+                  "motion": {
+                    "type": "number",
+                    "description": "default 0"
+                  },
+                  "t_hold": {
+                    "type": "number",
+                    "description": "default 2"
+                  },
+                  "icc": {
+                    "type": "number",
+                    "description": "default none"
+                  }
+                },
+                "description": "Parameters in SI units. Unknown keys are kept and ignored (validator warns)."
+              },
+              "pins": {
+                "type": "array",
+                "items": {
+                  "$ref": "#/$defs/point"
+                },
+                "minItems": 1,
+                "description": "pin order per variant: docs/DEVICES_EXT.md"
+              }
+            },
+            "description": "pir (extended type, docs/DEVICES_EXT.md)"
+          }
+        },
+        {
+          "if": {
+            "properties": {
+              "type": {
+                "const": "ultrasonic"
+              }
+            },
+            "required": ["type"]
+          },
+          "then": {
+            "properties": {
+              "p": {
+                "type": "object",
+                "properties": {
+                  "dist": {
+                    "type": "number",
+                    "description": "default 0.5"
+                  },
+                  "icc": {
+                    "type": "number",
+                    "description": "default none"
+                  }
+                },
+                "description": "Parameters in SI units. Unknown keys are kept and ignored (validator warns)."
+              },
+              "pins": {
+                "type": "array",
+                "items": {
+                  "$ref": "#/$defs/point"
+                },
+                "minItems": 1,
+                "description": "pin order per variant: docs/DEVICES_EXT.md"
+              }
+            },
+            "description": "ultrasonic (extended type, docs/DEVICES_EXT.md)"
+          }
+        },
+        {
+          "if": {
+            "properties": {
+              "type": {
+                "const": "gate"
+              }
+            },
+            "required": ["type"]
+          },
+          "then": {
+            "properties": {
+              "p": {
+                "type": "object",
+                "properties": {
+                  "family": {
+                    "type": "string",
+                    "description": "default \"hc\""
+                  },
+                  "tpd": {
+                    "type": "number",
+                    "description": "default none"
+                  },
+                  "vcc": {
+                    "type": "number",
+                    "description": "default 5"
+                  },
+                  "od": {
+                    "type": "number",
+                    "description": "default none"
+                  }
+                },
+                "description": "Parameters in SI units. Unknown keys are kept and ignored (validator warns)."
+              },
+              "variant": {
+                "enum": ["and2", "and2_p", "and3", "and3_p", "and4", "and4_p", "and8", "and8_p", "nand2", "nand2_p", "nand3", "nand3_p", "nand4", "nand4_p", "nand8", "nand8_p", "or2", "or2_p", "or3", "or3_p", "or4", "or4_p", "or8", "or8_p", "nor2", "nor2_p", "nor3", "nor3_p", "nor4", "nor4_p", "nor8", "nor8_p", "xor2", "xor2_p", "xnor2", "xnor2_p", "buf", "buf_p", "inv", "inv_p", "buf_st", "buf_st_p", "inv_st", "inv_st_p", "tri_buf", "tri_buf_p", "tri_inv", "tri_inv_p"]
+              },
+              "pins": {
+                "type": "array",
+                "items": {
+                  "$ref": "#/$defs/point"
+                },
+                "minItems": 1,
+                "description": "pin order per variant: docs/DEVICES_EXT.md"
+              }
+            },
+            "description": "gate (extended type, docs/DEVICES_EXT.md)"
+          }
+        },
+        {
+          "if": {
+            "properties": {
+              "type": {
+                "const": "logic"
+              }
+            },
+            "required": ["type"]
+          },
+          "then": {
+            "properties": {
+              "p": {
+                "type": "object",
+                "properties": {
+                  "family": {
+                    "type": "string",
+                    "description": "default \"hc\""
+                  },
+                  "tpd": {
+                    "type": "number",
+                    "description": "default none"
+                  }
+                },
+                "description": "Parameters in SI units. Unknown keys are kept and ignored (validator warns)."
+              },
+              "variant": {
+                "enum": ["14", "32", "74", "86", "123", "125", "138", "151", "157", "161", "164", "165", "244", "245", "573", "574", "595", "4017", "4040", "4060", "4511", "00", "08", "02", "04", "1g00", "1g08", "1g32", "1g86", "1g04", "1g14", "1g125"]
+              },
+              "pins": {
+                "type": "array",
+                "items": {
+                  "$ref": "#/$defs/point"
+                },
+                "minItems": 1,
+                "description": "pin order per variant: docs/DEVICES_EXT.md"
+              }
+            },
+            "description": "logic (extended type, docs/DEVICES_EXT.md)"
+          }
+        },
+        {
+          "if": {
+            "properties": {
+              "type": {
+                "const": "lvlshift"
+              }
+            },
+            "required": ["type"]
+          },
+          "then": {
+            "properties": {
+              "p": {
+                "type": "object",
+                "properties": {
+                  "tpd": {
+                    "type": "number",
+                    "description": "default none"
+                  },
+                  "r_pu": {
+                    "type": "number",
+                    "description": "default none"
+                  },
+                  "family": {
+                    "type": "number",
+                    "description": "default none"
+                  }
+                },
+                "description": "Parameters in SI units. Unknown keys are kept and ignored (validator warns)."
+              },
+              "variant": {
+                "enum": ["txs2", "txs8", "1t45", "2t45"]
+              },
+              "pins": {
+                "type": "array",
+                "items": {
+                  "$ref": "#/$defs/point"
+                },
+                "minItems": 1,
+                "description": "pin order per variant: docs/DEVICES_EXT.md"
+              }
+            },
+            "description": "lvlshift (extended type, docs/DEVICES_EXT.md)"
+          }
+        },
+        {
+          "if": {
+            "properties": {
+              "type": {
+                "const": "rs485"
+              }
+            },
+            "required": ["type"]
+          },
+          "then": {
+            "properties": {
+              "p": {
+                "type": "object",
+                "properties": {
+                  "vod": {
+                    "type": "number",
+                    "description": "default none"
+                  },
+                  "rout": {
+                    "type": "number",
+                    "description": "default none"
+                  },
+                  "vth": {
+                    "type": "number",
+                    "description": "default none"
+                  },
+                  "rin": {
+                    "type": "number",
+                    "description": "default none"
+                  },
+                  "tpd": {
+                    "type": "number",
+                    "description": "default none"
+                  },
+                  "failsafe": {
+                    "type": "number",
+                    "description": "default none"
+                  }
+                },
+                "description": "Parameters in SI units. Unknown keys are kept and ignored (validator warns)."
+              },
+              "pins": {
+                "type": "array",
+                "items": {
+                  "$ref": "#/$defs/point"
+                },
+                "minItems": 1,
+                "description": "pin order per variant: docs/DEVICES_EXT.md"
+              }
+            },
+            "description": "rs485 (extended type, docs/DEVICES_EXT.md)"
+          }
+        },
+        {
+          "if": {
+            "properties": {
+              "type": {
+                "const": "can"
+              }
+            },
+            "required": ["type"]
+          },
+          "then": {
+            "properties": {
+              "p": {
+                "type": "object",
+                "properties": {
+                  "v_dom": {
+                    "type": "number",
+                    "description": "default none"
+                  },
+                  "rin": {
+                    "type": "number",
+                    "description": "default none"
+                  },
+                  "vth": {
+                    "type": "number",
+                    "description": "default none"
+                  },
+                  "tpd": {
+                    "type": "number",
+                    "description": "default none"
+                  }
+                },
+                "description": "Parameters in SI units. Unknown keys are kept and ignored (validator warns)."
+              },
+              "variant": {
+                "enum": ["5v", "3v3"]
+              },
+              "pins": {
+                "type": "array",
+                "items": {
+                  "$ref": "#/$defs/point"
+                },
+                "minItems": 1,
+                "description": "pin order per variant: docs/DEVICES_EXT.md"
+              }
+            },
+            "description": "can (extended type, docs/DEVICES_EXT.md)"
+          }
+        },
+        {
+          "if": {
+            "properties": {
+              "type": {
+                "const": "rs232"
+              }
+            },
+            "required": ["type"]
+          },
+          "then": {
+            "properties": {
+              "p": {
+                "type": "object",
+                "properties": {
+                  "v_pump": {
+                    "type": "number",
+                    "description": "default none"
+                  },
+                  "rout_pump": {
+                    "type": "number",
+                    "description": "default none"
+                  },
+                  "rin": {
+                    "type": "number",
+                    "description": "default none"
+                  },
+                  "vth": {
+                    "type": "number",
+                    "description": "default none"
+                  }
+                },
+                "description": "Parameters in SI units. Unknown keys are kept and ignored (validator warns)."
+              },
+              "variant": {
+                "enum": ["max232", "max3232"]
+              },
+              "pins": {
+                "type": "array",
+                "items": {
+                  "$ref": "#/$defs/point"
+                },
+                "minItems": 1,
+                "description": "pin order per variant: docs/DEVICES_EXT.md"
+              }
+            },
+            "description": "rs232 (extended type, docs/DEVICES_EXT.md)"
+          }
+        },
+        {
+          "if": {
+            "properties": {
+              "type": {
+                "const": "isolator"
+              }
+            },
+            "required": ["type"]
+          },
+          "then": {
+            "properties": {
+              "p": {
+                "type": "object",
+                "properties": {
+                  "tpd": {
+                    "type": "number",
+                    "description": "default none"
+                  },
+                  "fail_high": {
+                    "type": "number",
+                    "description": "default none"
+                  },
+                  "icc": {
+                    "type": "number",
+                    "description": "default none"
+                  }
+                },
+                "description": "Parameters in SI units. Unknown keys are kept and ignored (validator warns)."
+              },
+              "variant": {
+                "enum": ["2ch", "4ch", "i2c"]
+              },
+              "pins": {
+                "type": "array",
+                "items": {
+                  "$ref": "#/$defs/point"
+                },
+                "minItems": 1,
+                "description": "pin order per variant: docs/DEVICES_EXT.md"
+              }
+            },
+            "description": "isolator (extended type, docs/DEVICES_EXT.md)"
+          }
+        },
+        {
+          "if": {
+            "properties": {
+              "type": {
+                "const": "chip"
+              }
+            },
+            "required": ["type"]
+          },
+          "then": {
+            "properties": {
+              "p": {
+                "type": "object",
+                "properties": {
+                  "idd": {
+                    "type": "number",
+                    "description": "default 0.001"
+                  },
+                  "title": {
+                    "type": "number",
+                    "description": "default none"
+                  },
+                  "pinout": {
+                    "type": "number",
+                    "description": "default none"
+                  },
+                  "pullups": {
+                    "type": "string",
+                    "description": "default none"
+                  }
+                },
+                "description": "Parameters in SI units. Unknown keys are kept and ignored (validator warns)."
+              },
+              "variant": {
+                "enum": ["generic", "eeprom", "spi_flash", "i2c_dev", "spi_dev", "usb_uart", "rtc"]
+              },
+              "pins": {
+                "type": "array",
+                "items": {
+                  "$ref": "#/$defs/point"
+                },
+                "minItems": 1,
+                "description": "pin order per variant: docs/DEVICES_EXT.md"
+              }
+            },
+            "description": "chip (extended type, docs/DEVICES_EXT.md)"
+          }
+        },
+        {
+          "if": {
+            "properties": {
+              "type": {
+                "const": "mcu"
+              }
+            },
+            "required": ["type"]
+          },
+          "then": {
+            "properties": {
+              "p": {
+                "type": "object",
+                "properties": {
+                  "pinmap": {
+                    "type": "number",
+                    "description": "default none"
+                  },
+                  "code": {
+                    "type": "number",
+                    "description": "default none"
+                  },
+                  "vdd": {
+                    "type": "number",
+                    "description": "default none"
+                  },
+                  "idd": {
+                    "type": "number",
+                    "description": "default 0.01"
+                  },
+                  "fs": {
+                    "type": "number",
+                    "description": "default none"
+                  }
+                },
+                "description": "Parameters in SI units. Unknown keys are kept and ignored (validator warns)."
+              },
+              "variant": {
+                "enum": ["generic", "atmega328p_tqfp32", "attiny85_dip8", "stm32f103c8_lqfp48"]
+              },
+              "pins": {
+                "type": "array",
+                "items": {
+                  "$ref": "#/$defs/point"
+                },
+                "minItems": 1,
+                "description": "pin order per variant: docs/DEVICES_EXT.md"
+              }
+            },
+            "description": "mcu (extended type, docs/DEVICES_EXT.md)"
+          }
+        },
+        {
+          "if": {
+            "properties": {
+              "type": {
+                "const": "timer556"
+              }
+            },
+            "required": ["type"]
+          },
+          "then": {
+            "properties": {
+              "p": {
+                "type": "object",
+                "properties": {},
+                "description": "Parameters in SI units. Unknown keys are kept and ignored (validator warns)."
+              },
+              "pins": {
+                "type": "array",
+                "items": {
+                  "$ref": "#/$defs/point"
+                },
+                "minItems": 1,
+                "description": "pin order per variant: docs/DEVICES_EXT.md"
+              }
+            },
+            "description": "timer556 (extended type, docs/DEVICES_EXT.md)"
+          }
+        },
+        {
+          "if": {
+            "properties": {
+              "type": {
+                "const": "digipot"
+              }
+            },
+            "required": ["type"]
+          },
+          "then": {
+            "properties": {
+              "p": {
+                "type": "object",
+                "properties": {
+                  "r": {
+                    "type": "number",
+                    "description": "default 10000"
+                  },
+                  "steps": {
+                    "type": "number",
+                    "description": "default 100"
+                  },
+                  "code": {
+                    "type": "number",
+                    "description": "default 50"
+                  },
+                  "r_w": {
+                    "type": "number",
+                    "description": "default none"
+                  }
+                },
+                "description": "Parameters in SI units. Unknown keys are kept and ignored (validator warns)."
+              },
+              "variant": {
+                "enum": ["updown", "spi", "i2c"]
+              },
+              "pins": {
+                "type": "array",
+                "items": {
+                  "$ref": "#/$defs/point"
+                },
+                "minItems": 1,
+                "description": "pin order per variant: docs/DEVICES_EXT.md"
+              }
+            },
+            "description": "digipot (extended type, docs/DEVICES_EXT.md)"
+          }
+        },
+        {
+          "if": {
+            "properties": {
+              "type": {
+                "const": "conn"
+              }
+            },
+            "required": ["type"]
+          },
+          "then": {
+            "properties": {
+              "p": {
+                "type": "object",
+                "properties": {
+                  "n": {
+                    "type": "number",
+                    "description": "default 4"
+                  },
+                  "mate": {
+                    "type": "string",
+                    "description": "default none"
+                  },
+                  "mate_map": {
+                    "type": "number",
+                    "description": "default none"
+                  },
+                  "r_contact": {
+                    "type": "number",
+                    "description": "default none"
+                  },
+                  "title": {
+                    "type": "number",
+                    "description": "default none"
+                  }
+                },
+                "description": "Parameters in SI units. Unknown keys are kept and ignored (validator warns)."
+              },
+              "variant": {
+                "enum": ["1xN", "2xN", "usb_c", "usb_micro", "usb_a", "barrel", "trs", "trs_sw", "rj45", "sma", "microsd", "bat_holder", "banana"]
+              },
+              "pins": {
+                "type": "array",
+                "items": {
+                  "$ref": "#/$defs/point"
+                },
+                "minItems": 1,
+                "description": "pin order per variant: docs/DEVICES_EXT.md"
+              }
+            },
+            "description": "conn (extended type, docs/DEVICES_EXT.md)"
+          }
+        },
+        {
+          "if": {
+            "properties": {
+              "type": {
+                "const": "tp"
+              }
+            },
+            "required": ["type"]
+          },
+          "then": {
+            "properties": {
+              "p": {
+                "type": "object",
+                "properties": {
+                  "label": {
+                    "type": "number",
+                    "description": "default none"
+                  }
+                },
+                "description": "Parameters in SI units. Unknown keys are kept and ignored (validator warns)."
+              },
+              "variant": {
+                "enum": ["pad", "loop"]
+              },
+              "pins": {
+                "type": "array",
+                "items": {
+                  "$ref": "#/$defs/point"
+                },
+                "minItems": 1,
+                "description": "pin order per variant: docs/DEVICES_EXT.md"
+              }
+            },
+            "description": "tp (extended type, docs/DEVICES_EXT.md)"
+          }
+        },
+        {
+          "if": {
+            "properties": {
+              "type": {
+                "const": "mhole"
+              }
+            },
+            "required": ["type"]
+          },
+          "then": {
+            "properties": {
+              "p": {
+                "type": "object",
+                "properties": {},
+                "description": "Parameters in SI units. Unknown keys are kept and ignored (validator warns)."
+              },
+              "variant": {
+                "enum": ["pad", "np"]
+              },
+              "pins": {
+                "type": "array",
+                "items": {
+                  "$ref": "#/$defs/point"
+                },
+                "minItems": 1,
+                "description": "pin order per variant: docs/DEVICES_EXT.md"
+              }
+            },
+            "description": "mhole (extended type, docs/DEVICES_EXT.md)"
+          }
+        },
+        {
+          "if": {
+            "properties": {
+              "type": {
+                "const": "fiducial"
+              }
+            },
+            "required": ["type"]
+          },
+          "then": {
+            "properties": {
+              "p": {
+                "type": "object",
+                "properties": {},
+                "description": "Parameters in SI units. Unknown keys are kept and ignored (validator warns)."
+              },
+              "variant": {
+                "enum": ["global", "local"]
+              },
+              "pins": {
+                "type": "array",
+                "items": {
+                  "$ref": "#/$defs/point"
+                },
+                "minItems": 1,
+                "description": "pin order per variant: docs/DEVICES_EXT.md"
+              }
+            },
+            "description": "fiducial (extended type, docs/DEVICES_EXT.md)"
+          }
+        },
+        {
+          "if": {
+            "properties": {
+              "type": {
+                "const": "antenna"
+              }
+            },
+            "required": ["type"]
+          },
+          "then": {
+            "properties": {
+              "p": {
+                "type": "object",
+                "properties": {
+                  "r_rad": {
+                    "type": "number",
+                    "description": "default 50"
+                  },
+                  "x": {
+                    "type": "number",
+                    "description": "default none"
+                  },
+                  "f0": {
+                    "type": "number",
+                    "description": "default 2450000000"
+                  }
+                },
+                "description": "Parameters in SI units. Unknown keys are kept and ignored (validator warns)."
+              },
+              "variant": {
+                "enum": ["mono", "dipole", "chip", "pcb"]
+              },
+              "pins": {
+                "type": "array",
+                "items": {
+                  "$ref": "#/$defs/point"
+                },
+                "minItems": 1,
+                "description": "pin order per variant: docs/DEVICES_EXT.md"
+              }
+            },
+            "description": "antenna (extended type, docs/DEVICES_EXT.md)"
+          }
+        },
+        {
+          "if": {
+            "properties": {
+              "type": {
+                "const": "saw"
+              }
+            },
+            "required": ["type"]
+          },
+          "then": {
+            "properties": {
+              "p": {
+                "type": "object",
+                "properties": {
+                  "f0": {
+                    "type": "number",
+                    "description": "default 433920000"
+                  },
+                  "bw": {
+                    "type": "number",
+                    "description": "default 1000000"
+                  },
+                  "il_db": {
+                    "type": "number",
+                    "description": "default none"
+                  },
+                  "z0": {
+                    "type": "number",
+                    "description": "default none"
+                  }
+                },
+                "description": "Parameters in SI units. Unknown keys are kept and ignored (validator warns)."
+              },
+              "pins": {
+                "type": "array",
+                "items": {
+                  "$ref": "#/$defs/point"
+                },
+                "minItems": 1,
+                "description": "pin order per variant: docs/DEVICES_EXT.md"
+              }
+            },
+            "description": "saw (extended type, docs/DEVICES_EXT.md)"
+          }
+        },
+        {
+          "if": {
+            "properties": {
+              "type": {
+                "const": "balun"
+              }
+            },
+            "required": ["type"]
+          },
+          "then": {
+            "properties": {
+              "p": {
+                "type": "object",
+                "properties": {
+                  "ratio": {
+                    "type": "number",
+                    "description": "default none"
+                  },
+                  "lp": {
+                    "type": "number",
+                    "description": "default none"
+                  },
+                  "k": {
+                    "type": "number",
+                    "description": "default none"
+                  }
+                },
+                "description": "Parameters in SI units. Unknown keys are kept and ignored (validator warns)."
+              },
+              "variant": {
+                "enum": ["1:1", "1:2", "1:4"]
+              },
+              "pins": {
+                "type": "array",
+                "items": {
+                  "$ref": "#/$defs/point"
+                },
+                "minItems": 1,
+                "description": "pin order per variant: docs/DEVICES_EXT.md"
+              }
+            },
+            "description": "balun (extended type, docs/DEVICES_EXT.md)"
+          }
+        },
+        {
+          "if": {
+            "properties": {
+              "type": {
+                "const": "rfamp"
+              }
+            },
+            "required": ["type"]
+          },
+          "then": {
+            "properties": {
+              "p": {
+                "type": "object",
+                "properties": {
+                  "gain_db": {
+                    "type": "number",
+                    "description": "default 15"
+                  },
+                  "f3db": {
+                    "type": "number",
+                    "description": "default 3000000000"
+                  },
+                  "p1db": {
+                    "type": "number",
+                    "description": "default none"
+                  },
+                  "nf_db": {
+                    "type": "number",
+                    "description": "default none"
+                  },
+                  "icc": {
+                    "type": "number",
+                    "description": "default none"
+                  }
+                },
+                "description": "Parameters in SI units. Unknown keys are kept and ignored (validator warns)."
+              },
+              "pins": {
+                "type": "array",
+                "items": {
+                  "$ref": "#/$defs/point"
+                },
+                "minItems": 1,
+                "description": "pin order per variant: docs/DEVICES_EXT.md"
+              }
+            },
+            "description": "rfamp (extended type, docs/DEVICES_EXT.md)"
+          }
+        },
+        {
+          "if": {
+            "properties": {
+              "type": {
+                "const": "attenuator"
+              }
+            },
+            "required": ["type"]
+          },
+          "then": {
+            "properties": {
+              "p": {
+                "type": "object",
+                "properties": {
+                  "atten_db": {
+                    "type": "number",
+                    "description": "default 10"
+                  },
+                  "z0": {
+                    "type": "number",
+                    "description": "default none"
+                  }
+                },
+                "description": "Parameters in SI units. Unknown keys are kept and ignored (validator warns)."
+              },
+              "pins": {
+                "type": "array",
+                "items": {
+                  "$ref": "#/$defs/point"
+                },
+                "minItems": 1,
+                "description": "pin order per variant: docs/DEVICES_EXT.md"
+              }
+            },
+            "description": "attenuator (extended type, docs/DEVICES_EXT.md)"
           }
         }
       ]

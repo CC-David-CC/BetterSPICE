@@ -29,6 +29,13 @@ function paramSchema(t, d) {
 const allOf = [];
 for (const [t, d] of Object.entries(DEVICES)) {
   const then = { properties: { p: paramSchema(t, d) } };
+  if (d.ext) { // extended type (docs/DEVICES_EXT.md): pin count depends on the variant, checked by the validator
+    if (d.variants.length && !d.anyVariant) then.properties.variant = { enum: d.variants };
+    then.properties.pins = { type: 'array', items: { $ref: '#/$defs/point' }, minItems: 1, description: 'pin order per variant: docs/DEVICES_EXT.md' };
+    then.description = `${t} (extended type, docs/DEVICES_EXT.md)`;
+    allOf.push({ if: { properties: { type: { const: t } }, required: ['type'] }, then });
+    continue;
+  }
   if (d.variants) then.properties.variant = { enum: d.variants };
   else if (t !== 'ctrl') then.properties.variant = { description: `${t} has no variants` };
   if (t === 'nmos' || t === 'pmos') {
