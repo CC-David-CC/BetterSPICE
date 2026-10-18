@@ -134,6 +134,9 @@ fn mutated_examples_never_panic() {
         }
         let txt = std::fs::read_to_string(f).unwrap();
         let Ok(base) = serde_json::from_str::<Value>(&txt) else { continue };
+        // run each example over at most its own time scale: a nanosecond transmission-line example simulated for
+        // 20 us is 4000 GHz cycles (minutes in debug), which the watchdog would report as a hang
+        let stop = base.pointer("/sim/simulate/stop").and_then(|v| v.as_f64()).filter(|s| *s > 0.0).unwrap_or(2e-5).min(2e-5);
         for m in 0..per_file {
             let mut r = Rng(0x9E3779B97F4A7C15 ^ ((fi as u64) << 20) ^ m as u64);
             let mut v = base.clone();
@@ -153,9 +156,9 @@ fn mutated_examples_never_panic() {
             let res = std::panic::catch_unwind(|| {
                 let Ok(c) = load(&json) else { return };
                 let _ = analysis::op(&c);
-                let _ = analysis::tran(&c, 2e-5, 1e-6);
+                let _ = analysis::tran(&c, stop, (stop / 20.0).min(1e-6));
                 if let Ok(mut l) = Live::new(&c) {
-                    let _ = l.advance(2e-5, 1e3);
+                    let _ = l.advance(stop, 1e3);
                     let _ = l.edit(&c);
                 }
             });

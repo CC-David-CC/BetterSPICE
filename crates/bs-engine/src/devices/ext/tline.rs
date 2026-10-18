@@ -46,6 +46,10 @@
 
 use std::collections::VecDeque;
 
+/// Delays below this (1 ps, about 0.2 mm of line) do not limit the time step or schedule breakpoints: such a line
+/// (or a typo like len = 1e-300) acts as the wire it is; steps longer than the delay interpolate implicitly.
+const TD_WIRE: f64 = 1e-12;
+
 use super::common::*;
 use super::tline_geom::{cexp, resolve, Line, Mode};
 use crate::checks::DcInfo;
@@ -182,7 +186,8 @@ impl Hist {
     }
     /// Waves are travelling: some changed noticeably within the last few line delays.
     fn active(&self, t: f64) -> bool {
-        t - self.t_active < 4.0 * self.scale
+        // a delay under TD_WIRE (about 0.2 mm of line) is a wire: it never holds the step down
+        self.td >= TD_WIRE && t - self.t_active < 4.0 * self.scale
     }
     fn is_empty(&self) -> bool {
         self.buf.is_empty()
@@ -242,7 +247,7 @@ impl Hist {
                 ds > 0.2 * s1.abs().max(s2.abs()) && ds * hmax > 1e-4 * mag + 1e-6
             });
             let bp = t1 + self.td;
-            if corner && bp > t2 * (1.0 + 1e-12) + 1e-18 && self.bps.len() < MAX_BPS && self.bps.back().is_none_or(|&b| bp > b) {
+            if corner && self.td >= TD_WIRE && bp > t2 * (1.0 + 1e-12) + 1e-18 && self.bps.len() < MAX_BPS && self.bps.back().is_none_or(|&b| bp > b) {
                 self.bps.push_back(bp);
             }
         }
@@ -673,7 +678,7 @@ impl Device for TLine {
     /// than the delay interpolate implicitly, the line then acts as the wire it is at DC).
     fn step_limit(&self, t: f64) -> f64 {
         if self.secs.iter().any(|s| s.hist.active(t)) {
-            self.secs[0].hist.td
+            self.secs[0].hist.td.max(TD_WIRE)
         } else {
             f64::INFINITY
         }
@@ -985,7 +990,7 @@ impl Device for TLineDiff {
 
     fn step_limit(&self, t: f64) -> f64 {
         if self.hist.iter().any(|h| h.active(t)) {
-            self.hist[0].td.min(self.hist[1].td)
+            self.hist[0].td.min(self.hist[1].td).max(TD_WIRE)
         } else {
             f64::INFINITY
         }
