@@ -250,6 +250,17 @@ try {
     check('symbol editor: reopening loads the saved symbol', back.id === 'e2e-ldo' && back.pins === 5 && back.title === 'E2E' && !back.dlg, JSON.stringify(back));
   });
 
+  /* ---------------------------------------------------------- .bspart kinds -> device types */
+  await run('kinds', async () => {
+    const idx = JSON.parse(fs.readFileSync(path.join(root, 'parts', 'templates', 'index.json'), 'utf8'));
+    await page.waitForFunction(() => window.__bsState.U.userLibReady.peek(), { timeout: 20000 });
+    const r = await ev(() => ({ rep: window.__bsState.kindDeviceReport(), libErr: window.__bsState.U.userParts.peek().filter(p => p.source === 'library' && p.error).map(p => p.error) }));
+    const map = new Map(r.rep.map(x => [x.kind, x]));
+    const bad = idx.map(t => t.kind).filter(k => !map.get(k)?.known).map(k => `${k}→${map.get(k)?.type ?? 'unmapped'}`);
+    check(`every template kind (${idx.length}) maps to a device type of this build`, !bad.length, bad.join(', '));
+    check('every parts/library .bspart converts to a placeable part', !r.libErr.length, r.libErr.slice(0, 4).join(' | '));
+  });
+
   /* ---------------------------------------------------------- user part placement */
   await run('user part', async () => {
     await boot();

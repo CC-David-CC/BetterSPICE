@@ -169,25 +169,32 @@ function symbolDefFallback(): SymDef { return fb || (fb = symbolDef('__unknown__
 /* ------------------------------------------------------------ spatial hash */
 class Hash {
   cell = 40;
-  m = new Map<number, Rect[]>();
+  m = new Map<number, number[]>();
+  rects: Rect[] = [];
+  marks = new Int32Array(1024);
+  stamp = 0;
   key(i: number, j: number) { return i * 100003 + j; }
   add(r: Rect) {
-    const c = this.cell;
+    const c = this.cell, id = this.rects.length;
+    this.rects.push(r);
+    if (id >= this.marks.length) { const n = new Int32Array(this.marks.length * 2); n.set(this.marks); this.marks = n; }
     for (let i = Math.floor(r[0] / c); i <= Math.floor(r[2] / c); i++)
       for (let j = Math.floor(r[1] / c); j <= Math.floor(r[3] / c); j++) {
-        const k = this.key(i, j); let l = this.m.get(k); if (!l) this.m.set(k, l = []); l.push(r);
+        const k = this.key(i, j); let l = this.m.get(k); if (!l) this.m.set(k, l = []); l.push(id);
       }
   }
   count(r: Rect, stopAt = Infinity): number {
-    const c = this.cell, seen = new Set<Rect>();
+    const c = this.cell, st = ++this.stamp, marks = this.marks, rects = this.rects;
     let n = 0;
     for (let i = Math.floor(r[0] / c); i <= Math.floor(r[2] / c); i++)
       for (let j = Math.floor(r[1] / c); j <= Math.floor(r[3] / c); j++) {
         const l = this.m.get(this.key(i, j));
         if (!l) continue;
-        for (const o of l) {
-          if (seen.has(o)) continue;
-          seen.add(o);
+        for (let q = 0; q < l.length; q++) {
+          const id = l[q];
+          if (marks[id] === st) continue;
+          marks[id] = st;
+          const o = rects[id];
           if (o[0] < r[2] && o[2] > r[0] && o[1] < r[3] && o[3] > r[1]) { n++; if (n >= stopAt) return n; }
         }
       }

@@ -10,7 +10,7 @@ import * as S from '../state/sim';
 import { effect } from '@preact/signals';
 import { allSymbols, symbolSvg, placePins, CATALOG } from './symbols/index';
 import type { BscDoc, BscPart } from '../engine/types';
-import { normalizeWires } from './docops';
+import { stressDoc } from './stress';
 import { wasmAvailable } from '../engine/wasm';
 
 const qs = new URLSearchParams(location.search);
@@ -60,31 +60,7 @@ if (qs.get('lib')) {
   C.openDoc({ bsc: 1, name: 'symbols', sim: { dt: 1e-6, speed: 1e-3, vRange: 10 }, parts, wires: [], labels: [], probes: [] } as BscDoc);
   S.pause();
 }
-if (qs.get('stress')) {
-  // RC ladders: n parts, rows of cells (R in series along the top rail, C to the bottom rail)
-  const n = +qs.get('stress')!;
-  const parts: BscPart[] = [];
-  const wires: [number, number, number, number][] = [];
-  const perRow = 16, pitch = 6;
-  const rows = Math.ceil(n / 2 / perRow);
-  parts.push({ id: 'V1', type: 'vsin', pins: [[0, 0], [0, 4]], p: { amp: 10, freq: 50 } }, { id: 'GND1', type: 'gnd', pins: [[0, 4]] });
-  wires.push([0, 0, 2, 0], [0, 4, 1, 4]);
-  let k = 0;
-  for (let r = 0; r < rows; r++) {
-    const y = r * 9;
-    if (r) wires.push([2, y - 9, 2, y], [1, y - 5, 1, y + 4]);
-    wires.push([2, y, 4, y], [1, y + 4, 4, y + 4]);
-    for (let c = 0; c < perRow && k < n; c++) {
-      const x = 4 + c * pitch;
-      parts.push({ id: 'R' + (++k), type: 'res', pins: [[x, y], [x + 4, y]], p: { r: 100 + k } });
-      parts.push({ id: 'C' + (++k), type: 'cap', pins: [[x + 4, y], [x + 4, y + 4]], p: { c: 1e-6 } });
-      wires.push([x + 4, y, x + pitch, y], [x, y + 4, x + pitch, y + 4]);
-    }
-  }
-  const d = { bsc: 1, name: 'stress', sim: { dt: 50e-6, speed: 0.01, vRange: 10 }, parts, wires, labels: [], probes: [] } as BscDoc;
-  d.wires = normalizeWires(d);
-  C.openDoc(d);
-}
+if (qs.get('stress')) C.openDoc(stressDoc(+qs.get('stress')!));
 async function warm() {
   if (!qs.get('warm')) return;
   if (wasmAvailable() && qs.get('engine') !== 'js') await S.useEngine('wasm');
