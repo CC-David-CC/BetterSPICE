@@ -506,19 +506,10 @@ impl Engine {
             let mut finite = true;
             // round-off floor of the branch currents: they come out of KCL rows whose terms
             // (C/h * v at tiny steps) can be many orders larger than the current itself
-            let mut cur_floor = 0.0;
-            if mode == Mode::Tran && conv {
-                let mut smax = 0.0f64;
-                self.rref.clear();
-                self.rref.resize(nu, 0.0);
-                for (k, &(r, c)) in self.pat.pos.iter().enumerate().skip(1) {
-                    self.rref[r] += (self.vals[k] * self.rhs[c]).abs();
-                }
-                for &v in &self.rref[1..] {
-                    smax = smax.max(v);
-                }
-                cur_floor = 64.0 * f64::EPSILON * smax;
-            }
+            // round-off floor of the branch currents (computed only when a current misses its
+            // tolerance): they come out of KCL rows whose terms (C/h * v at tiny steps) can be
+            // many orders larger than the current itself
+            let mut cur_floor = -1.0f64;
             for k in 1..nu {
                 let xn = self.rhs[k];
                 if !xn.is_finite() {
@@ -529,12 +520,19 @@ impl Engine {
                 if conv {
                     let xo = self.xg[k];
                     let cur = self.unk[k].is_current;
-                    let mut tol = self.opts.reltol * xn.abs().max(xo.abs()) + if cur { self.opts.abstol } else { self.opts.vntol };
-                    if cur {
-                        tol = tol.max(cur_floor);
-                    }
-                    if (xn - xo).abs() > tol {
-                        conv = false;
+                    let tol = self.opts.reltol * xn.abs().max(xo.abs()) + if cur { self.opts.abstol } else { self.opts.vntol };
+                    let d = (xn - xo).abs();
+                    if d > tol {
+                        if cur && mode == Mode::Tran {
+                            if cur_floor < 0.0 {
+                                cur_floor = self.kcl_floor(nu);
+                            }
+                            if d > cur_floor {
+                                conv = false;
+                            }
+                        } else {
+                            conv = false;
+                        }
                     }
                 }
             }
@@ -574,18 +572,40 @@ impl Engine {
                 return Ok(it + 1);
             }
             if conv {
-                // device current tests share the round-off floor of the KCL rows
-                if cur_floor > self.opts.abstol {
-                    crate::num::set_conv_tol(self.opts.reltol, cur_floor);
+                let mut ok = self.devs.iter().all(|d| d.converged(&self.xg));
+                if !ok && mode == Mode::Tran && it >= 2 {
+                    // device current tests share the round-off floor of the KCL rows
+                    if cur_floor < 0.0 {
+                        cur_floor = self.kcl_floor_at(nu, true);
+                    }
+                    if cur_floor > self.opts.abstol {
+                        crate::num::set_conv_tol(self.opts.reltol, cur_floor);
+                        ok = self.devs.iter().all(|d| d.converged(&self.xg));
+                        crate::num::set_conv_tol(self.opts.reltol, self.opts.abstol);
+                    }
                 }
-                let ok = self.devs.iter().all(|d| d.converged(&self.xg));
-                crate::num::set_conv_tol(self.opts.reltol, self.opts.abstol);
                 if ok {
                     return Ok(it + 1);
                 }
             }
         }
         Err(NewtonFail::NoConv)
+    }
+
+    /// 64 eps * the largest |A_rj x_j| row sum at the new solution (still in `rhs`).
+    fn kcl_floor(&mut self, nu: usize) -> f64 {
+        self.kcl_floor_at(nu, false)
+    }
+
+    /// Same; `in_xg`: the solution was already moved to `xg`.
+    fn kcl_floor_at(&mut self, nu: usize, in_xg: bool) -> f64 {
+        self.rref.clear();
+        self.rref.resize(nu, 0.0);
+        let x = if in_xg { &self.xg } else { &self.rhs };
+        for (k, &(r, c)) in self.pat.pos.iter().enumerate().skip(1) {
+            self.rref[r] += (self.vals[k] * x[c]).abs();
+        }
+        64.0 * f64::EPSILON * self.rref[1..].iter().cloned().fold(0.0, f64::max)
     }
 
     /// Devices sorted by their largest update in the last Newton iteration.
@@ -1192,9 +1212,19 @@ impl Engine {
             eng(self.t, "s"),
             desc
         );
-        let fix = match names.first() {
-            Some(n) => format!("Check {n}: add a series resistance or slow its edges."),
-            None => "Increase rise and fall times of the sources.".into(),
+        // an ideal source straight on a transistor gate makes the gate charge current unbounded
+        let gate_src = who.iter().find_map(|&i| {
+            let p = &self.parts[i];
+            if !matches!(p.kind.as_str(), "nmos" | "pmos" | "igbt" | "njf" | "pjf") {
+                return None;
+            }
+            let g = *p.nets.get(1)?;
+            self.parts.iter().find(|q| matches!(q.kind.as_str(), "vcvs" | "vdc" | "vpulse" | "vsin" | "vpwl") && q.nets.iter().take(2).any(|&n| n == g && n != 0)).map(|q| (p.id.clone(), q.id.clone()))
+        });
+        let fix = match (gate_src, names.first()) {
+            (Some((m, src)), _) => format!("{src} drives the gate of {m} directly (ideal source): add a gate resistor (1-10 Ω) between them."),
+            (None, Some(n)) => format!("Check {n}: add a series resistance or slow its edges."),
+            (None, None) => "Increase rise and fall times of the sources.".into(),
         };
         let at: Vec<[i32; 2]> = who.iter().filter_map(|&i| self.parts[i].pins.first().copied()).collect();
         Diag::error(codes::E_TIMESTEP, msg, fix).with_parts(names).with_at(at).at_time(self.t)
