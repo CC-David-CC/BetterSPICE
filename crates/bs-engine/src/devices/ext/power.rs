@@ -81,7 +81,7 @@ pub fn pin_counts(kind: &str, variant: Option<&str>) -> Option<&'static [usize]>
 pub fn specs(kind: &str) -> Option<Vec<Spec>> {
     Some(match kind {
         "ldo" => vec![any("vset"), ge0("vdo"), gt0("ilim"), ge0("iq"), gt0("vref"), ge0("iadj"), ge0("ven_on"), ge0("psrr_db"), gt0("rout")],
-        "buckic" => vec![gt0("vref"), gt0("fsw"), gt0("ilim"), gt0("ron_hs"), gt0("ron_ls"), ge0("ss_time"), range("dmax", 0.05, 1.0), ge0("ven_on"), ge0("iq")],
+        "buckic" => vec![gt0("vref"), gt0("fsw"), gt0("ilim"), gt0("ron_hs"), gt0("ron_ls"), ge0("ss_time"), range("dmax", 0.05, 1.0), ge0("ven_on"), ge0("iq"), range("ripple", 0.0, 1.0), gt0("kp"), ge0("deadtime")],
         "loadsw" => vec![gt0("ron"), gt0("t_rise"), gt0("ilim"), gt0("k_ilim"), ge0("von"), ge0("iq"), range("qod", 0.0, 1.0), gt0("t_flt")],
         "ws2812" => vec![ge0("i_led"), gt0("t_th"), gt0("t_reset"), ge0("idd")],
         _ => return None,
@@ -332,6 +332,26 @@ fn buck_i(p: &BuckP, en: f64, vr: f64, v: &[f64], i: &mut [f64]) {
     i[4] = 0.0;
 }
 
+/// Switching (ripple) form, transient only: high side sh / ron_hs from VIN to SW, low side
+/// (sync) sl / ron_ls from SW to GND; the duty integrator node keeps its anti-windup.
+fn buck_sw_i(p: &BuckP, ron_ls: f64, sync: bool, sh: f64, sl: f64, v: &[f64], i: &mut [f64]) {
+    let (vin, vsw) = (v[0] - v[2], v[1] - v[2]);
+    let ih = sh / p.ron * (vin - vsw);
+    let il = sl / ron_ls * vsw;
+    // high-side body diode SW -> VIN
+    let ibd = ramp2(vsw - vin - 0.5, 0.05).0 / 0.1;
+    // sync: low-side body diode GND -> SW carries the inductor current in the dead time
+    let ibl = if sync { ramp2(-vsw - 0.5, 0.05).0 / 0.1 } else { 0.0 };
+    i[0] = ih - ibd;
+    i[1] = -ih + il + 1e-6 * vsw + ibd - ibl;
+    i[2] = -(i[0] + i[1]);
+    let c = v[3];
+    let w = 1e-3 * p.ilim;
+    let knee = |x: f64| ramp2(x, w).0;
+    i[3] = 10.0 * (knee(c - 1.1 * p.ilim) - knee(-0.1 * p.ilim - c));
+    i[4] = 0.0;
+}
+
 pub struct BuckIc {
     id: String,
     nets: Vec<usize>,
@@ -355,6 +375,18 @@ pub struct BuckIc {
     en_e: Edge,
     t_acc: f64,
     diags: Vec<Diag>,
+    /// switching form in the transient (`ripple` = 1): peak current mode at fsw
+    ripple: bool,
+    sync: bool,
+    t_per: f64,
+    ron_ls: f64,
+    dt: f64,
+    hs: Edge,
+    ls: Edge,
+    t_tick: f64,
+    t_next: f64,
+    hs_on: bool,
+    tran: bool,
 }
 
 impl BuckIc {
@@ -366,7 +398,7 @@ impl BuckIc {
         Ok(Box::new(BuckIc {
             id: p.id.clone(),
             nets: p.nets.clone(),
-            pv: BuckP { ron: p.num("ron_hs", 0.1), dmax: p.num("dmax", 0.95), kp: 2.0, ilim: p.num("ilim", 3.0) },
+            pv: BuckP { ron: p.num("ron_hs", 0.1), dmax: p.num("dmax", 0.95), kp: p.num("kp", 2.0), ilim: p.num("ilim", 3.0) },
             fd: FdLim::default(),
             dnode: 0,
             st: 0,
@@ -384,7 +416,59 @@ impl BuckIc {
             en_e: Edge::new(0.0, 1e-6),
             t_acc: 0.0,
             diags: Vec::new(),
+            ripple: p.num("ripple", 0.0) > 0.5,
+            sync: var == "sync",
+            t_per: 1.0 / p.num("fsw", 5e5),
+            ron_ls: p.num("ron_ls", 0.05),
+            dt: p.num("deadtime", 2e-8),
+            hs: Edge::new(0.0, 5e-9),
+            ls: Edge::new(0.0, 5e-9),
+            t_tick: 0.0,
+            t_next: 0.0,
+            hs_on: false,
+            tran: false,
         }))
+    }
+    /// Peak current command (A): the averaged model's current command kp e + C.
+    fn ipk(&self, x: &[f64], t: f64) -> f64 {
+        let n = &self.nets;
+        let e = self.vref_at(t, false) - (x[n[3]] - x[n[2]]);
+        (self.pv.kp * e + x[self.dnode]).clamp(0.0, self.pv.ilim)
+    }
+    fn peak_reached(&self, x: &[f64], t: f64) -> bool {
+        let n = &self.nets;
+        let ih = self.hs.value(t) / self.pv.ron * (x[n[0]] - x[n[1]]);
+        t >= self.t_tick + 1e-7 && ih > self.ipk(x, t)
+    }
+    /// Clock, peak-current and max-duty transitions of the switching form.
+    fn switching(&mut self, x: &[f64], t: f64) -> bool {
+        let eps = 1e-15 + 1e-12 * t.abs();
+        if !self.en_on {
+            let ch = self.hs_on || self.ls.target > 0.5;
+            self.hs_on = false;
+            self.hs.go(t, 0.0);
+            self.ls.go(t, 0.0);
+            return ch;
+        }
+        let mut ch = false;
+        if t >= self.t_next - eps {
+            self.t_tick = self.t_next.max(t - self.t_per);
+            self.t_next = self.t_tick + self.t_per;
+            if self.ipk(x, t) > 1e-3 * self.pv.ilim {
+                self.hs_on = true;
+                self.ls.go(t, 0.0);
+                self.hs.go_delayed(t, if self.sync { self.dt } else { 0.0 }, 1.0);
+            }
+            ch = true;
+        } else if self.hs_on && (t >= self.t_tick + self.pv.dmax * self.t_per - eps || self.peak_reached(x, t)) {
+            self.hs_on = false;
+            self.hs.go(t, 0.0);
+            if self.sync {
+                self.ls.go_delayed(t, self.dt, 1.0);
+            }
+            ch = true;
+        }
+        ch
     }
     fn vref_at(&self, t: f64, _dc: bool) -> f64 {
         if !self.en_on {
@@ -423,12 +507,19 @@ impl Device for BuckIc {
         let en = self.en_e.value(cx.t);
         let p = self.pv;
         let vr = self.vref_at(cx.t, cx.dc());
-        self.fd.load(cx, |v, i| buck_i(&p, en, vr, v, i));
+        if self.ripple && !cx.dc() {
+            let (sh, sl, rl, sy) = (self.hs.value(cx.t), self.ls.value(cx.t), self.ron_ls, self.sync);
+            self.fd.load(cx, |v, i| buck_sw_i(&p, rl, sy, sh, sl, v, i));
+        } else {
+            self.fd.load(cx, |v, i| buck_i(&p, en, vr, v, i));
+        }
         // duty integrator: tau dD/dt = (vref - V(FB)) * k, plus a tiny leak (well posed when clamped)
         let k = 1.0;
         let d = cx.x[self.dnode];
         // integral corner well below the output pole of typical loads
-        let tau = 5e-4;
+        // (the switching form regulates the peak, not the average: a faster integral corner
+        // takes out the half-ripple offset within a few switching periods)
+        let tau = if self.ripple { 5e-5 } else { 5e-4 };
         cx.m[self.h[0]] += 1e-9;
         cx.m[self.h[1]] += k;
         cx.m[self.h[2]] -= k;
@@ -455,11 +546,22 @@ impl Device for BuckIc {
         self.sup.current(cx, self.iq * th - gq * v);
     }
     fn event(&self, a: &AcceptCtx) -> bool {
-        !a.dc && (a.x[self.nets[4]] - a.x[self.nets[2]] > self.ven_on) != self.en_on
+        if a.dc {
+            return false;
+        }
+        (a.x[self.nets[4]] - a.x[self.nets[2]] > self.ven_on) != self.en_on || self.ripple && self.hs_on && self.peak_reached(a.x, a.t)
     }
     fn accept(&mut self, a: &AcceptCtx) -> bool {
         self.t_acc = a.t;
+        self.tran = !a.dc;
         let en = a.x[self.nets[4]] - a.x[self.nets[2]] > self.ven_on;
+        if self.ripple && !a.dc && en == self.en_on {
+            return self.switching(a.x, a.t);
+        }
+        if self.ripple && a.dc {
+            // the operating point is the averaged steady state; switching starts at t = 0
+            self.t_next = a.t;
+        }
         if en != self.en_on {
             self.en_on = en;
             // enabled at the operating point: soft start already over
@@ -479,8 +581,19 @@ impl Device for BuckIc {
     }
     fn next_breakpoint(&self, t: f64) -> f64 {
         let s = self.t_en + self.ss;
-        let b = if self.en_on && s > t { s } else { f64::INFINITY };
-        b.min(self.en_e.next_breakpoint(t))
+        let mut b = if self.en_on && s > t { s } else { f64::INFINITY };
+        b = b.min(self.en_e.next_breakpoint(t));
+        if self.ripple {
+            b = b.min(self.hs.next_breakpoint(t)).min(self.ls.next_breakpoint(t));
+            if self.en_on {
+                for x in [self.t_next, self.t_tick + self.pv.dmax * self.t_per, self.t_tick + 1e-7] {
+                    if x > t + 1e-15 {
+                        b = b.min(x);
+                    }
+                }
+            }
+        }
+        b
     }
     fn pin_currents(&self, x: &[f64], _st: &States, out: &mut [f64]) {
         for v in out.iter_mut() {
@@ -489,7 +602,11 @@ impl Device for BuckIc {
         let n = &self.nets;
         let v = [x[n[0]], x[n[1]], x[n[2]], x[self.dnode], x[n[3]]];
         let mut i = [0.0; 5];
-        buck_i(&self.pv, self.en_e.value(self.t_acc), self.vref_at(self.t_acc, false), &v, &mut i);
+        if self.ripple && self.tran {
+            buck_sw_i(&self.pv, self.ron_ls, self.sync, self.hs.value(self.t_acc), self.ls.value(self.t_acc), &v, &mut i);
+        } else {
+            buck_i(&self.pv, self.en_e.value(self.t_acc), self.vref_at(self.t_acc, false), &v, &mut i);
+        }
         out[0] += i[0];
         out[1] += i[1];
         out[2] += i[2];

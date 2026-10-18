@@ -289,3 +289,36 @@ fn efuse_enabled_at_the_operating_point() {
     );
     assert!((v(&op, "out") - 1.0).abs() < 2e-2, "{}", v(&op, "out"));
 }
+
+/// `ripple` = 1: the buck switches for real in the transient (peak current mode at fsw),
+/// starting from the averaged operating point; SW swings VIN .. -Vd (async) or GND (sync).
+#[test]
+fn buckic_ripple_switches_and_regulates() {
+    for (var, diode) in [("async", true), ("sync", false)] {
+        let mut parts: Vec<P> = vec![
+            ("V1", "vdc", &["in", "0"], r#"{"v":12}"#),
+            ("U1", "buckic", &["in", "sw", "0", "fb", "in", "bst"], r#"{"fsw":5e5,"ripple":1}"#),
+            ("CB", "cap", &["bst", "sw"], r#"{"c":1e-7}"#),
+            ("L1", "ind", &["sw", "out"], r#"{"l":10e-6}"#),
+            ("C1", "cap", &["out", "0"], r#"{"c":47e-6}"#),
+            ("RL", "res", &["out", "0"], r#"{"r":6.6}"#),
+            ("R1", "res", &["out", "fb"], r#"{"r":31600}"#),
+            ("R2", "res", &["fb", "0"], r#"{"r":10000}"#),
+        ];
+        if diode {
+            parts.push(("D1", "diode", &["0", "sw"], r#"{"is":3e-5,"n":1.1}"#));
+        }
+        if var == "sync" {
+            // sync has a PG pin
+            parts[1] = ("U1", "buckic", &["in", "sw", "0", "fb", "in", "bst", "pg"], r#"{"fsw":5e5,"ripple":1}"#);
+            parts.push(("RP", "res", &["pg", "in"], r#"{"r":1e5}"#));
+        }
+        let w = analysis::tran(&net_var(&parts, &[("U1", var)]), 4e-4, 1e-8).unwrap_or_else(|d| panic!("{d:#?}"));
+        let vo = avg_between(&w, "V(out)", 3.5e-4, 4e-4);
+        assert!(close(vo, 0.8 * (1.0 + 3.16), 1.5e-2), "{var}: {vo}");
+        let n = rising_crossings(&w, "V(sw)", 6.0).iter().filter(|&&t| t > 3e-4).count();
+        assert!((48..=52).contains(&n), "{var}: {n} pulses in 100 us");
+        let lo = w.t.iter().zip(wave(&w, "V(sw)")).filter(|(t, _)| **t > 1e-4).map(|(_, v)| *v).fold(f64::MAX, f64::min);
+        assert!(lo < 0.1 && lo > -0.8, "{var}: SW low {lo}");
+    }
+}
