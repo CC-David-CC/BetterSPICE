@@ -84,7 +84,7 @@ fn esc(s: &str) -> String {
 /// Render traces into an SVG string.
 pub fn chart(traces: &[Trace], ax: &Axes) -> String {
     let (w, h) = (ax.width, ax.height);
-    let (ml, mr, mt, mb) = (58.0, 12.0, if ax.title.is_empty() { 10.0 } else { 24.0 }, 28.0);
+    let (ml, mr, mt, mb) = (58.0, 26.0, if ax.title.is_empty() { 10.0 } else { 24.0 }, 28.0);
     let (pw, ph) = (w - ml - mr, h - mt - mb);
     let tx = |x: f64| if ax.log_x { x.max(1e-300).log10() } else { x };
     let (mut xlo, mut xhi, mut ylo, mut yhi) = (f64::INFINITY, f64::NEG_INFINITY, f64::INFINITY, f64::NEG_INFINITY);
