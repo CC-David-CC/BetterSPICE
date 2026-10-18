@@ -342,6 +342,71 @@ try {
     page.off('dialog', onDlg);
   });
 
+  /* ---------------------------------------------------------- B-08: File → Export SPICE netlist */
+  await run('netlist', async () => {
+    await boot();
+    const r = await ev(async () => {
+      let text = null; const o = URL.createObjectURL;
+      URL.createObjectURL = b => { b.text().then(t => { text = t; }); return o.call(URL, b); };
+      window.__bs.run('file.exportNetlist');
+      for (let k = 0; k < 50 && text === null; k++) await new Promise(r => setTimeout(r, 100));
+      URL.createObjectURL = o;
+      return text;
+    });
+    check('File → Export SPICE netlist downloads an ngspice deck from the engine', !!r && /\.end\b/i.test(r) && /^R\w*/im.test(r), r ? r.split('\n').slice(0, 3).join(' | ') : 'no download');
+  });
+
+  /* ---------------------------------------------------------- engine fallback: symbol-only parts keep WASM running */
+  await run('symbol only', async () => {
+    await boot();
+    const r = await ev(async () => {
+      const { C, S } = window.__bsState;
+      C.openDoc({ bsc: 1, name: 'symonly', sim: { dt: 1e-6, speed: 1e-3, vRange: 10 }, parts: [{ id: 'GND1', type: 'gnd', pins: [[2, 16]] }, { id: 'V1', type: 'vdc', pins: [[2, 10], [2, 16]], p: { v: 5 } }, { id: 'R1', type: 'res', pins: [[2, 10], [8, 10]], p: { r: 1000 } }, { id: 'R2', type: 'res', pins: [[8, 10], [8, 16]], p: { r: 1000 } }],
+        wires: [[2, 16, 8, 16]], labels: [], probes: [] });
+      await new Promise(r => setTimeout(r, 300));
+      C.applyOps({ op: 'add', part: { id: 'U9', type: 'nophysics_e2e', at: [20, 10], pins: [[20, 10], [24, 10]] } });
+      S.play(); await new Promise(r => setTimeout(r, 800)); S.pause();
+      const ds = S.diags.peek();
+      return { engine: S.engineName.peek(), i: S.partReading('R2')?.i, so: ds.filter(d => d.code === 'W_SYMBOL_ONLY').map(d => d.message), errs: ds.filter(d => d.severity === 'error').map(d => d.code + ' ' + d.message) };
+    });
+    check('a part the engine does not simulate is symbol only: WASM keeps running the rest, the diag names it', r.engine === 'wasm' && Math.abs(r.i - 0.0025) < 1e-4 && r.so.length === 1 && /U9/.test(r.so[0]) && !r.errs.length, JSON.stringify(r).slice(0, 400));
+  });
+
+  /* ---------------------------------------------------------- B-01: parameter step defaults to a part of the open circuit */
+  await run('param step', async () => {
+    await boot();
+    const json = fs.readFileSync(path.join(root, 'examples', 'filters', 'active-high-pass.bsc'), 'utf8');
+    const r = await ev(async json => {
+      const { C } = window.__bsState; C.openDoc(json, 'active-high-pass.bsc');
+      await new Promise(r => setTimeout(r, 200));
+      const a0 = window.__bs.analysis();
+      const param = a0.params.step.param;
+      const ok = C.doc.peek().parts.some(p => p.type === 'res' && param === p.id + '.r');
+      window.__bs.setAnalysisParam('step', 'values', '1k, 10k'); window.__bs.setAnalysisParam('tran', 'stop', '2m'); window.__bs.setAnalysisParam('tran', 'maxStep', '10u');
+      await window.__bs.runAnalysis('step');
+      const a1 = window.__bs.analysis();
+      window.__bs.setAnalysisParam('step', 'param', 'RL.r');
+      await window.__bs.runAnalysis('step');
+      const a2 = window.__bs.analysis();
+      return { param, ok, kind: a1.kind, err1: a1.error, err2: a2.error };
+    }, json);
+    check('Parameter step: default is the first resistor of the open circuit and runs', r.ok && r.kind === 'step' && !r.err1, JSON.stringify(r));
+    check('Parameter step: unknown part says "There is no part RL in this circuit."', r.err2 === 'There is no part RL in this circuit.', String(r.err2));
+  });
+
+  /* ---------------------------------------------------------- B-12: quick model renames the vendor model "(fitted)" */
+  await run('quick model', async () => {
+    await boot();
+    await ev(() => { const { C } = window.__bsState; C.openDoc({ bsc: 1, name: 'qm', sim: { dt: 1e-6, speed: 1e-3, vRange: 10 }, parts: [{ id: 'GND1', type: 'gnd', pins: [[2, 16]] }, { id: 'V1', type: 'vdc', pins: [[2, 10], [2, 16]], p: { v: 5 } }, { id: 'R1', type: 'res', pins: [[2, 10], [8, 10]], p: { r: 1000 } }, { id: 'D1', type: 'diode', variant: 'signal', pins: [[8, 10], [8, 16]], p: { model: '1N4148', lib: 'vendor/1n4148.lib', is: 2.5e-9, n: 1.75 } }], wires: [[2, 16, 8, 16]], labels: [], probes: [] }); });
+    await ev(() => window.__bs.model('D1', 'quick'));
+    await page.waitForFunction(() => [...document.querySelectorAll('.dlg button')].some(b => /^Apply to D1/.test(b.textContent) && !b.disabled), { timeout: 10000 });
+    await page.evaluate(() => [...document.querySelectorAll('.dlg button')].find(b => /^Apply to D1/.test(b.textContent)).click());
+    await sleep(200);
+    const p = await ev(() => window.__bsState.C.doc.peek().parts.find(x => x.id === 'D1').p);
+    check('Quick model on a vendor part: model becomes "1N4148 (fitted)" and the vendor lib is dropped', p.model === '1N4148 (fitted)' && p.lib === undefined, JSON.stringify(p));
+    await key('Escape');
+  });
+
   /* ---------------------------------------------------------- .bspart kinds -> device types */
   await run('kinds', async () => {
     const idx = JSON.parse(fs.readFileSync(path.join(root, 'parts', 'templates', 'index.json'), 'utf8'));

@@ -119,11 +119,17 @@ function QuickTab({ part, kind }: { part: Part; kind: QuickKind }) {
   useEffect(() => { let live = true; quickModel(kind, nums, part).then(r => { if (live) setFit(r); }); return () => { live = false; }; }, [nums, kind]);
   const apply = () => {
     if (!fit) return;
-    applyOps(Object.entries(fit.params).map(([key, value]) => ({ op: 'set' as const, id: part.id, key, value })), 'user', `Quick model for ${part.id} from datasheet values`);
-    showToast(`Quick model applied to ${part.id}`);
+    // the fitted parameters replace a vendor model: say so in the name and drop the vendor file reference, so the
+    // inspector, measurements, report and Simulate (ngspice) never claim or load the vendor model
+    const cur = typeof part.p?.model === 'string' ? (part.p.model as string).replace(/ \(fitted\)$/, '') : '';
+    const meta: { op: 'set'; id: string; key: string; value: unknown }[] = [];
+    if (cur) meta.push({ op: 'set', id: part.id, key: 'model', value: `${cur} (fitted)` });
+    for (const k of ['lib', 'modelId']) if (part.p?.[k] !== undefined) meta.push({ op: 'set', id: part.id, key: k, value: null });
+    applyOps([...Object.entries(fit.params).map(([key, value]) => ({ op: 'set' as const, id: part.id, key, value })), ...meta], 'user', `Quick model for ${part.id} from datasheet values`);
+    showToast(`Quick model applied to ${part.id}${cur ? `: ${cur} (fitted)` : ''}`);
   };
   const saveBspart = async () => {
-    const mpn = (typeof part.p?.model === 'string' && part.p.model) || `${part.id}-quick`;
+    const mpn = ((typeof part.p?.model === 'string' && part.p.model.replace(/ \(fitted\)$/, '')) || part.id) + '-quick';
     const j = { bspart: '1.0', kind: BSPART_KIND[kind], identity: { mpn, description: `Quick model from datasheet basics (${kind})` }, electrical: bspartElectrical(kind, nums),
       model: { live: { device: part.type, ...(part.variant ? { variant: part.variant } : {}), p: fit?.params ?? {} } },
       provenance: { author: 'BetterSPICE quick model', created: new Date().toISOString().replace(/\.\d+Z$/, 'Z'), tool: fit?.source === 'wasm' ? 'bs-parts quick_model' : 'ui local fit' } };

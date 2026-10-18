@@ -12,9 +12,20 @@ import { families, loadTaxonomy, shardKinds, partInfo, LEVEL_LABEL, type Family,
 import { VirtualList } from './VirtualList';
 import { examples, openExample, type ExampleEntry } from '@/panels/examples/data';
 import { MyPartsBody, placeLibraryItem } from './MyParts';
+import { onEngineCaps, probeSimulates } from '@/engine/wasm';
+import { placePartPins, CATALOG } from '@/editor/symbols/index';
 import { userParts, userPartSvg, type UserPart } from '@/editor/userlib';
 
 const query = signal('');
+/** Engine capability list (type -> variants with physics); null until the WASM engine loaded. */
+const caps = signal<Record<string, string[]> | null>(null);
+onEngineCaps(c => { caps.value = c; });
+function symbolOnly(p: TaxPart): boolean {
+  if (!caps.value || TOOL_ITEMS[p.type]) return false;
+  let pins: [number, number][];
+  try { pins = placePartPins({ type: p.type, variant: p.variant }, [0, 0]); } catch { return false; }
+  return probeSimulates(p.type, p.variant, pins, { ...(CATALOG[p.type]?.params || {}) }) === false;
+}
 export const openCats = signal<Set<string>>(new Set(['power', 'transistors', 'analog']));
 export function openAllCategories() { openCats.value = new Set(families.value.map(f => f.id)); }
 const chosen = signal<Record<string, number>>({});
@@ -45,11 +56,12 @@ function VariantGrid({ sub }: { sub: Subcategory }) {
     <div class="variants">
       {sub.parts.map((p, i) => {
         const info = partInfo(p);
+        const so = info.known && symbolOnly(p);
         return (
-          <button key={p.type + (p.variant ?? '') + i} class={'var' + (i === sel ? ' on' : '') + (info.known || TOOL_ITEMS[p.type] ? '' : ' planned')}
-            title={TOOL_ITEMS[p.type] ? (p.type === 'probe' ? `${info.label}: starts the probe tool (P). Click a net for its voltage or a two-pin part for its current.` : 'Starts the net label tool (N)') : info.known ? `Place ${info.label} (${p.type}${p.variant ? ', ' + p.variant : ''})` : `${info.label}: planned, not in the editor yet`}
+          <button key={p.type + (p.variant ?? '') + i} class={'var' + (i === sel ? ' on' : '') + (info.known || TOOL_ITEMS[p.type] ? '' : ' planned') + (so ? ' symonly' : '')}
+            title={so ? `${info.label}: symbol only. The engine has no simulation model for ${p.type}${p.variant ? ' ' + p.variant : ''} yet; it is drawn and exported but left out of the live simulation.` : TOOL_ITEMS[p.type] ? (p.type === 'probe' ? `${info.label}: starts the probe tool (P). Click a net for its voltage or a two-pin part for its current.` : 'Starts the net label tool (N)') : info.known ? `Place ${info.label} (${p.type}${p.variant ? ', ' + p.variant : ''})` : `${info.label}: planned, not in the editor yet`}
             onClick={() => { chosen.value = { ...chosen.value, [sub.id]: i }; placePart(p); }}>
-            <PartSym type={p.type} variant={p.variant} fallback={info.sym} /><span>{info.label}</span>
+            <PartSym type={p.type} variant={p.variant} fallback={info.sym} /><span>{info.label}</span>{so && <em class="so">symbol only</em>}
           </button>
         );
       })}

@@ -46,7 +46,49 @@ export function toDiags(e: unknown): Diag[] {
   return [engDiag(String(e))];
 }
 
+/** Engine capability list from the WASM pkg: type -> variants with real physics ([] = every variant). null until loaded / when the pkg has no capabilities(). */
+export let engineCaps: Record<string, string[]> | null = null;
+const capsCbs = new Set<(c: Record<string, string[]>) => void>();
+export function onEngineCaps(cb: (c: Record<string, string[]>) => void): () => void { if (engineCaps) cb(engineCaps); capsCbs.add(cb); return () => capsCbs.delete(cb); }
+/** True when the engine simulates this type / variant (true while the capability list is unknown). */
+export function engineSimulates(type: string, variant?: string): boolean {
+  if (!engineCaps) return true;
+  const vs = engineCaps[type];
+  if (!vs) return false;
+  return !vs.length || !variant || variant === 'default' || vs.includes(variant);
+}
+
+/** Parts named by load errors that say the engine has no model for their type / variant (symbol-only parts). */
+const UNSUPPORTED = /does not (support|simulate)|is unknown|not supported|no (simulation )?model for (type|variant)/i;
+function unsupportedParts(doc: BscDoc, diags: Diag[]): Map<string, string> {
+  const out = new Map<string, string>();
+  const ids = new Set(doc.parts.map(p => p.id));
+  for (const d of diags) {
+    if (d.severity !== 'error' || !/^E_(MODEL|PARAM)$/.test(d.code) || !UNSUPPORTED.test(d.message)) continue;
+    const named = d.parts.length ? d.parts : [/^(?:WASM engine: )?([A-Za-z_][\w.]*)/.exec(d.message)?.[1] ?? ''];
+    for (const id of named) if (ids.has(id)) out.set(id, d.message);
+  }
+  return out;
+}
+
 let modPromise: Promise<any> | null = null;
+let loadedMod: any = null;
+const probeCache = new Map<string, boolean>();
+/** Does the loaded WASM engine simulate this part? Loads a one-part circuit and checks for an "unsupported type /
+ *  variant" error (the capability list does not name every type yet). null while the engine is not loaded. */
+export function probeSimulates(type: string, variant: string | undefined, pins: Pt[], p: Record<string, unknown> = {}): boolean | null {
+  const k = type + '|' + (variant ?? '');
+  const c = probeCache.get(k);
+  if (c !== undefined) return c;
+  if (!loadedMod) return null;
+  if (engineCaps && engineCaps[type] && engineSimulates(type, variant)) { probeCache.set(k, true); return true; }
+  const doc = { bsc: 1, name: 'probe', sim: { dt: 1e-6, speed: 1e-3, vRange: 10 }, parts: [{ id: 'X1', type, ...(variant ? { variant } : {}), pins, p }, { id: 'GND1', type: 'gnd', pins: [pins[0] ?? [0, 0]] }], wires: [], labels: [], probes: [] };
+  let ok = true;
+  try { const e = new loadedMod.Engine(JSON.stringify(doc)); try { e.free?.(); } catch { /* freed */ } }
+  catch (err) { ok = !toDiags(err).some(d => d.severity === 'error' && /^E_(MODEL|PARAM)$/.test(d.code) && UNSUPPORTED.test(d.message)); }
+  probeCache.set(k, ok);
+  return ok;
+}
 export async function loadWasmModule(): Promise<any> {
   if (!modPromise) {
     const key = entryKey();
@@ -55,6 +97,10 @@ export async function loadWasmModule(): Promise<any> {
       const m: any = await PKG[key]();
       if (typeof m.default === 'function') await m.default();
       if (typeof m.Engine !== 'function') throw new Error(`WASM package ${key} has no Engine class`);
+      loadedMod = m;
+      if (typeof m.capabilities === 'function') {
+        try { const c = m.capabilities(); engineCaps = c instanceof Map ? Object.fromEntries(c) : { ...c }; for (const cb of capsCbs) cb(engineCaps!); } catch { /* older pkg */ }
+      }
       return m;
     })();
     modPromise.catch(() => { modPromise = null; });
@@ -83,18 +129,49 @@ export class WasmEngine implements LiveEngine {
     return this.create(doc);
   }
 
+  /** Parts the engine cannot simulate (id -> engine message): left out of the engine, drawn as symbols with no current. */
+  private symbolOnly = new Map<string, string>();
+  private engineDoc(doc: BscDoc): BscDoc {
+    return this.symbolOnly.size ? { ...doc, parts: doc.parts.filter(p => !this.symbolOnly.has(p.id)) } : doc;
+  }
+  private symbolOnlyDiags(doc: BscDoc): Diag[] {
+    const out: Diag[] = [];
+    for (const [id, why] of this.symbolOnly) {
+      const p = doc.parts.find(x => x.id === id);
+      if (!p) continue;
+      out.push({ severity: 'warning', code: 'W_SYMBOL_ONLY', source: 'wasm', parts: [id], at: [], time: null,
+        message: `${id} (${p.type}${p.variant ? ' ' + p.variant : ''}) is symbol only: the engine has no simulation model for it yet, so it is left unconnected and the rest of the circuit runs. Engine: ${why.replace(/^WASM engine: /, '')}`,
+        fix: `Replace ${id} with a simulated part for live results, or keep it for the drawing only.` });
+    }
+    return out;
+  }
+  /** Run fn on the engine doc; when it fails only because of unsupported parts, leave those out and retry. */
+  private withSymbolOnly(doc: BscDoc, fn: (d: BscDoc) => void): Diag[] | null {
+    for (const id of [...this.symbolOnly.keys()]) if (!doc.parts.some(p => p.id === id)) this.symbolOnly.delete(id);
+    for (let round = 0; round < 8; round++) {
+      try { fn(this.engineDoc(doc)); return null; } catch (e) {
+        const ds = toDiags(e);
+        const bad = unsupportedParts(doc, ds);
+        const fresh = [...bad.keys()].filter(id => !this.symbolOnly.has(id));
+        if (!fresh.length || ds.some(d => d.severity === 'error' && !d.parts.some(id => bad.has(id)) && !UNSUPPORTED.test(d.message))) return ds;
+        for (const id of fresh) this.symbolOnly.set(id, bad.get(id)!);
+      }
+    }
+    return [engDiag('The WASM engine could not load the circuit after leaving out the parts it does not simulate.')];
+  }
+
   private create(doc: BscDoc): Diag[] {
     this.doc = doc;
     this._dt = doc.sim?.dt || 1e-6;
-    try {
-      this.eng = new this.mod.Engine(JSON.stringify(doc));
-    } catch (e) {
+    this.symbolOnly = new Map();
+    const err = this.withSymbolOnly(doc, d => { this.eng = new this.mod.Engine(JSON.stringify(d)); });
+    if (err) {
       this.eng = null;
       this.ok = false;
       this._frame = { t: 0, nodeV: [], pinI: doc.parts.map(p => p.pins.map(() => 0)), netOfPoint: new Map() };
-      return toDiags(e);
+      return err;
     }
-    const d = this.readDiags();
+    const d = [...this.readDiags(), ...this.symbolOnlyDiags(doc)];
     this.ok = !d.some(x => x.severity === 'error');
     this.remap();
     this.pull();
@@ -189,19 +266,16 @@ export class WasmEngine implements LiveEngine {
       const d = this.edit(this.doc);
       return d.find(x => x.severity === 'error') || null;
     }
+    if (this.symbolOnly.has(id)) return null;
     try { this.eng.setParam(id, key, num); return null; } catch (e) { return toDiags(e)[0]; }
   }
 
   edit(doc: BscDoc): Diag[] {
     if (!this.eng) return this.create(doc);
     this.doc = doc;
-    try {
-      this.eng.edit(JSON.stringify(doc));
-    } catch (e) {
-      this.ok = false;
-      return toDiags(e);
-    }
-    const d = this.readDiags();
+    const err = this.withSymbolOnly(doc, d => { this.eng.edit(JSON.stringify(d)); });
+    if (err) { this.ok = false; return err; }
+    const d = [...this.readDiags(), ...this.symbolOnlyDiags(doc)];
     this.ok = !d.some(x => x.severity === 'error');
     this.remap();
     this.pull();
@@ -228,4 +302,32 @@ export class WasmEngine implements LiveEngine {
   dt() { return this._dt; }
   runnable() { return this.ok; }
   dispose() { try { this.eng?.free?.(); } catch { /* already freed */ } this.eng = null; }
+}
+
+/** ngspice netlist of a circuit through the WASM engine's exportSpice (File → Export SPICE netlist). Parts the engine
+ *  does not simulate are left out and listed in a comment at the top. Throws Diag[] (as an Error with .diags) on failure. */
+export async function exportSpiceNetlist(doc: BscDoc): Promise<{ text: string; left: string[] }> {
+  const m = await loadWasmModule();
+  if (typeof m.exportSpice !== 'function') throw Object.assign(new Error('This WASM engine build has no exportSpice; rebuild ui/src/engine/wasm/pkg (scripts/ensure-wasm.mjs).'), { diags: [] });
+  const left = new Map<string, string>();
+  for (let round = 0; round < 8; round++) {
+    const d = left.size ? { ...doc, parts: doc.parts.filter(p => !left.has(p.id)) } : doc;
+    try {
+      let text = String(m.exportSpice(JSON.stringify(d)));
+      const names = [...left.keys()].map(id => { const p = doc.parts.find(x => x.id === id)!; return `${id} (${p.type}${p.variant ? ' ' + p.variant : ''})`; });
+      if (names.length) {
+        const nl = text.indexOf('\n');
+        const note = `* Left out (symbol only, no simulation model): ${names.join(', ')}\n`;
+        text = nl >= 0 ? text.slice(0, nl + 1) + note + text.slice(nl + 1) : note + text;
+      }
+      return { text, left: names };
+    } catch (e) {
+      const ds = toDiags(e);
+      const bad = unsupportedParts(doc, ds);
+      const fresh = [...bad.keys()].filter(id => !left.has(id));
+      if (!fresh.length) throw Object.assign(new Error(ds.map(x => x.message).join(' ')), { diags: ds });
+      for (const id of fresh) left.set(id, bad.get(id)!);
+    }
+  }
+  throw Object.assign(new Error('Netlist export failed after leaving out the parts the engine does not simulate.'), { diags: [] });
 }
