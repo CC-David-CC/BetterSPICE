@@ -4,6 +4,7 @@ use crate::circuit::Part;
 use crate::device::Device;
 use crate::diag::{codes, Diag};
 
+pub mod ext;
 pub mod ics;
 pub mod logic;
 pub mod mixed;
@@ -21,6 +22,9 @@ pub fn is_linear(kind: &str) -> bool {
 
 /// Build the model for a part.
 pub fn build(p: &Part) -> Result<Box<dyn Device>, Diag> {
+    if let Some(d) = ext::build(p) {
+        return d;
+    }
     Ok(match p.kind.as_str() {
         "gnd" => Box::new(passive::Gnd),
         "res" => Box::new(passive::Res::new(p)),

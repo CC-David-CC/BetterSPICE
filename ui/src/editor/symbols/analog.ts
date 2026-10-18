@@ -20,7 +20,7 @@ function opLeads(s: SymState): Lead[] {
 export const analog: Record<string, SymDef> = {
   opamp: {
     leads: opLeads,
-    bbox: () => [-40, -40, 40, 40],
+    bbox: () => [-40, -40, 41, 40],
     draw(pen, s) {
       triangleBody(pen);
       if (s.pins.length === 6) { pen.begin(); pen.circle(20, 13, 3); pen.stroke(5, 1.6); }
@@ -30,7 +30,7 @@ export const analog: Record<string, SymDef> = {
   },
   comparator: {
     leads: opLeads,
-    bbox: () => [-40, -40, 40, 40],
+    bbox: () => [-40, -40, 41, 40],
     draw(pen) {
       triangleBody(pen);
       pen.begin(); pen.M(-14, 6); pen.L(-6, 6); pen.L(-6, -6); pen.L(4, -6); pen.stroke('body', 1.6);

@@ -2,7 +2,7 @@
 // Pin layouts come from pins.ts (single source of truth, also the source of docs/SYMBOLS.md).
 import type { Pt } from '../../engine/types';
 import type { IcSpec } from './iclayout';
-import { PINS, pinOffsets, pinNames as pinNamesOf } from './pins';
+import { PINS, EXT_BASE, pinOffsets, pinNames as pinNamesOf } from './pins';
 
 export interface VariantInfo { id: string; name: string }
 export interface TypeInfo {
@@ -118,7 +118,14 @@ const BASE: Record<string, Base> = {
   xor: { name: 'XOR gate', prefix: 'U', family: 'digital', params: { vdd: 5 } },
   dff: { name: 'D flip-flop', prefix: 'U', family: 'digital', params: { vdd: 5 } },
   counter4: { name: '4-bit counter', prefix: 'U', family: 'digital', params: { vdd: 5 } },
+  subckt: { name: 'Subcircuit / IC', prefix: 'X', family: 'analog', params: { pinout: '1:l 2:l 3:r 4:r', title: 'X' } },
 };
+// extension types (AG7 ext-pins.ts): base info from EXT_BASE when given, else a plain default
+for (const type of Object.keys(PINS)) {
+  if (BASE[type]) continue;
+  const e = EXT_BASE[type] || {};
+  BASE[type] = { name: e.name || type, prefix: e.prefix || 'U', family: e.family || 'analog', params: e.params || {}, variants: e.variants, key: e.key };
+}
 
 export const CATALOG: Record<string, TypeInfo> = {};
 for (const [type, b] of Object.entries(BASE)) {
