@@ -84,3 +84,16 @@ fn isolated_ground_island_is_a_warning() {
     let op = analysis::op(&c).unwrap();
     assert!(v(&op, "GND2").abs() < 1e-6);
 }
+
+#[test]
+fn probe_and_label_parts_are_inert() {
+    let c = net(&[
+        ("V1", "vdc", &["a", "0"], r#"{"v":5}"#),
+        ("R1", "res", &["a", "0"], r#"{"r":1000}"#),
+        ("PR1", "probe", &["a"], r#"{"kind":"v"}"#),
+        ("LA1", "label", &["a"], r#"{"name":"OUT"}"#),
+    ]);
+    assert!(!c.diags.iter().any(|d| d.is_error()), "{:#?}", c.diags);
+    let op = analysis::op(&c).unwrap();
+    assert!((v(&op, "a") - 5.0).abs() < 1e-9);
+}

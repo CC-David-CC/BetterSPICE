@@ -97,7 +97,7 @@ pub fn capabilities() -> Vec<(&'static str, Vec<&'static str>)> {
 /// Parts that never cause Newton trouble: connectors, switches, ties, open
 /// placeholders (only follow their nets in diagnostics).
 pub fn is_passthrough(kind: &str) -> bool {
-    matches!(kind, "conn" | "sw" | "switch" | "net_tie" | "jumper" | "testpoint" | "tp" | "mount" | "subckt" | "fuse" | "relay" | "relay_latch")
+    matches!(kind, "probe" | "label" | "conn" | "sw" | "switch" | "net_tie" | "jumper" | "testpoint" | "tp" | "mount" | "subckt" | "fuse" | "relay" | "relay_latch")
 }
 
 /// Build the model for a part.
@@ -146,6 +146,8 @@ pub fn build(p: &Part) -> Result<Box<dyn Device>, Diag> {
         "uvlo" => Box::new(blocks::Uvlo::new(p)),
         "ocp" => Box::new(blocks::Ocp::new(p)),
         "fsm" => Box::new(fsm::Fsm::new(p)?),
+        // probes / labels placed as parts are measurement markers: no physics
+        "probe" | "label" => Box::new(passive::Gnd),
         "subckt" => match subckt::equiv_part(p) {
             Some(Ok((inner, map))) => Box::new(subckt::Equiv::new(build(&inner)?, map)),
             Some(Err(d)) => return Err(d),
