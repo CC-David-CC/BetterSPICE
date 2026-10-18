@@ -1,0 +1,37 @@
+{
+  "bsc": 1,
+  "name": "Frequency doubler with an analog multiplier",
+  "category": "Op-amp circuits",
+  "description": "Feeding both multiplier inputs from the same 1 kHz, 5 V sine gives sin² = (1 − cos 2ωt)/2: a 2 kHz component of 1.25 V amplitude on a 1.25 V DC offset. Squarer, frequency doubler and power detector in one.",
+  "sim": {"dt":0.000002,"speed":0.0003333333333333333,"vRange":3,"simulate":{"stop":0.004,"maxStep":0.000004}},
+  "parts": [
+    {"id":"V1","type":"vsin","pins":[[8,6],[8,10]],"p":{"amp":5,"freq":1000}},
+    {"id":"GND1","type":"gnd","pins":[[8,10]]},
+    {"id":"VP","type":"vdc","pins":[[55,-1],[55,3]],"p":{"v":15}},
+    {"id":"GND2","type":"gnd","pins":[[55,3]]},
+    {"id":"VN","type":"vdc","pins":[[55,16],[55,20]],"p":{"v":15}},
+    {"id":"GND3","type":"gnd","pins":[[55,16]]},
+    {"id":"U1","type":"mult","pins":[[34,9],[34,11],[34,13],[34,15],[40,11],[40,13],[37,5],[37,19]],"p":{"scale":10}},
+    {"id":"GND4","type":"gnd","pins":[[34,11]]},
+    {"id":"GND5","type":"gnd","pins":[[34,15]]},
+    {"id":"GND6","type":"gnd","pins":[[40,11]]}
+  ],
+  "wires": [
+    [8,5,8,6], [55,-2,55,-1], [55,20,55,21], [33,9,34,9], [33,13,34,13], [40,13,41,13],
+    [37,4,37,5], [37,19,37,20]
+  ],
+  "labels": [
+    {"name":"X","at":[8,5]},
+    {"name":"VCC","at":[55,-2]},
+    {"name":"VEE","at":[55,21]},
+    {"name":"X","at":[33,9]},
+    {"name":"X","at":[33,13]},
+    {"name":"W","at":[41,13]},
+    {"name":"VCC","at":[37,4]},
+    {"name":"VEE","at":[37,20]}
+  ],
+  "probes": [
+    {"label":"V x","kind":"v","at":[8,5]},
+    {"label":"V w","kind":"v","at":[41,13]}
+  ]
+}

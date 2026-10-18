@@ -1,0 +1,45 @@
+{
+  "bsc": 1,
+  "name": "Comparator with hysteresis (noise immunity)",
+  "category": "Op-amp circuits",
+  "description": "R1/R2 feed part of the output back to the + input, giving thresholds near ±0.5 V (5 V × 1 kΩ/10 kΩ). A 1 kHz triangle with 0.3 V of 30 kHz noise switches the output once per edge instead of chattering at each noisy crossing.",
+  "sim": {"dt":0.000001,"speed":0.00025,"vRange":6,"simulate":{"stop":0.003,"maxStep":0.000002}},
+  "parts": [
+    {"id":"V1","type":"vfunc","pins":[[8,6],[8,10]],"p":{"wave":"triangle","freq":1000,"vpp":3,"levels":"centred"}},
+    {"id":"GND1","type":"gnd","pins":[[8,10]]},
+    {"id":"V2","type":"vsin","pins":[[8,-6],[8,-2]],"p":{"amp":0.3,"freq":30000}},
+    {"id":"VP","type":"vdc","pins":[[68,-6],[68,-2]],"p":{"v":5}},
+    {"id":"GND2","type":"gnd","pins":[[68,-2]]},
+    {"id":"VN","type":"vdc","pins":[[68,10],[68,14]],"p":{"v":5}},
+    {"id":"GND3","type":"gnd","pins":[[68,10]]},
+    {"id":"U1","type":"comparator","pins":[[44,9],[44,7],[50,8],[47,6],[47,10]],"p":{"hyst":0,"tpd":1e-7}},
+    {"id":"R1","type":"res","pins":[[29,30],[33,30]],"p":{"r":10000}},
+    {"id":"R2","type":"res","pins":[[31,48],[31,52]],"p":{"r":1000}},
+    {"id":"GND4","type":"gnd","pins":[[31,52]]}
+  ],
+  "wires": [
+    [8,5,8,6], [8,-7,8,-6], [8,-2,8,-1], [68,-7,68,-6], [68,14,68,15], [43,9,44,9],
+    [43,7,44,7], [50,8,51,8], [47,5,47,6], [47,10,47,11], [28,30,29,30], [33,30,34,30],
+    [31,47,31,48]
+  ],
+  "labels": [
+    {"name":"M","at":[8,5]},
+    {"name":"IN","at":[8,-7]},
+    {"name":"M","at":[8,-1]},
+    {"name":"VCC","at":[68,-7]},
+    {"name":"VEE","at":[68,15]},
+    {"name":"FB","at":[43,9]},
+    {"name":"IN","at":[43,7]},
+    {"name":"OUT","at":[51,8]},
+    {"name":"VCC","at":[47,5]},
+    {"name":"VEE","at":[47,11]},
+    {"name":"OUT","at":[28,30]},
+    {"name":"FB","at":[34,30]},
+    {"name":"FB","at":[31,47]}
+  ],
+  "probes": [
+    {"label":"V in","kind":"v","at":[8,-7]},
+    {"label":"V out","kind":"v","at":[51,8]},
+    {"label":"V fb","kind":"v","at":[43,9]}
+  ]
+}

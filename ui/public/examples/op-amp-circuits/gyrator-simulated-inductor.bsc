@@ -1,0 +1,42 @@
+{
+  "bsc": 1,
+  "name": "Gyrator: op-amp simulated inductor",
+  "category": "Op-amp circuits",
+  "description": "C1, R2 and a follower make node A look like R1 in series with L = R1·R2·C1 = 1 H (R1 = 100 Ω, R2 = 1 MΩ, C1 = 10 nF) to ground. Together with the 1 µF capacitor the resonance is near 160 Hz; a square wave excites it and it rings.",
+  "sim": {"dt":0.00002,"speed":0.008333333333333333,"vRange":2.5,"simulate":{"stop":0.1,"maxStep":0.00004},"ac":{"source":"V1","fStart":10,"fStop":10000,"ppd":20}},
+  "parts": [
+    {"id":"V1","type":"vsquare","pins":[[8,6],[8,10]],"p":{"vlo":0,"vhi":1,"freq":10}},
+    {"id":"GND1","type":"gnd","pins":[[8,10]]},
+    {"id":"RS","type":"res","pins":[[19,8],[23,8]],"p":{"r":10000}},
+    {"id":"CT","type":"cap","pins":[[31,29],[31,33]],"p":{"c":0.000001}},
+    {"id":"GND2","type":"gnd","pins":[[31,33]]},
+    {"id":"C1","type":"cap","pins":[[45,8],[49,8]],"p":{"c":1e-8}},
+    {"id":"R2","type":"res","pins":[[60,24],[60,28]],"p":{"r":1000000}},
+    {"id":"GND3","type":"gnd","pins":[[60,28]]},
+    {"id":"U1","type":"opamp","variant":"3pin","pins":[[73,9],[73,7],[79,8]],"p":{"gain":1000000,"gbw":10000000,"slew":10000000,"rail":0,"rout":10}},
+    {"id":"R1","type":"res","pins":[[74,-21],[78,-21]],"p":{"r":100}}
+  ],
+  "wires": [
+    [8,5,8,6], [18,8,19,8], [23,8,24,8], [31,28,31,29], [44,8,45,8], [49,8,50,8],
+    [60,23,60,24], [72,9,73,9], [72,7,73,7], [79,8,80,8], [73,-21,74,-21], [78,-21,79,-21]
+  ],
+  "labels": [
+    {"name":"SRC","at":[8,5]},
+    {"name":"SRC","at":[18,8]},
+    {"name":"A","at":[24,8]},
+    {"name":"A","at":[31,28]},
+    {"name":"A","at":[44,8]},
+    {"name":"B","at":[50,8]},
+    {"name":"B","at":[60,23]},
+    {"name":"B","at":[72,9]},
+    {"name":"Y","at":[72,7]},
+    {"name":"Y","at":[80,8]},
+    {"name":"Y","at":[73,-21]},
+    {"name":"A","at":[79,-21]}
+  ],
+  "probes": [
+    {"label":"V src","kind":"v","at":[8,5]},
+    {"label":"V a","kind":"v","at":[24,8]},
+    {"label":"V y","kind":"v","at":[72,7]}
+  ]
+}

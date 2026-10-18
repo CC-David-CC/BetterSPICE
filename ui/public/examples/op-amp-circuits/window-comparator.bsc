@@ -1,0 +1,55 @@
+{
+  "bsc": 1,
+  "name": "Window comparator",
+  "category": "Op-amp circuits",
+  "description": "Two comparators watch for the input leaving the 1 V to 3 V window; a diode-OR makes the output go high whenever Vin is outside it. The triangle sweeps 0-4 V so both limits are crossed in each cycle.",
+  "sim": {"dt":0.000002,"speed":0.0003333333333333333,"vRange":6,"simulate":{"stop":0.004,"maxStep":0.000004}},
+  "parts": [
+    {"id":"V1","type":"vfunc","pins":[[8,6],[8,10]],"p":{"wave":"triangle","freq":500,"vpp":4,"levels":"from0"}},
+    {"id":"GND1","type":"gnd","pins":[[8,10]]},
+    {"id":"VCC","type":"vdc","pins":[[8,23],[8,27]],"p":{"v":5}},
+    {"id":"GND2","type":"gnd","pins":[[8,27]]},
+    {"id":"VH","type":"vdc","pins":[[20,23],[20,27]],"p":{"v":3}},
+    {"id":"GND3","type":"gnd","pins":[[20,27]]},
+    {"id":"VL","type":"vdc","pins":[[30,23],[30,27]],"p":{"v":1}},
+    {"id":"GND4","type":"gnd","pins":[[30,27]]},
+    {"id":"UH","type":"comparator","pins":[[47,3],[47,1],[53,2],[50,0],[50,4]],"p":{"tpd":1e-7}},
+    {"id":"GND5","type":"gnd","pins":[[50,4]]},
+    {"id":"UL","type":"comparator","pins":[[47,22],[47,20],[53,21],[50,19],[50,23]],"p":{"tpd":1e-7}},
+    {"id":"GND6","type":"gnd","pins":[[50,23]]},
+    {"id":"D1","type":"diode","pins":[[62,2],[66,2]],"p":{"is":2.52e-9,"n":1.752,"rs":0.568,"bv":100,"cj0":4e-12}},
+    {"id":"D2","type":"diode","pins":[[62,21],[66,21]],"p":{"is":2.52e-9,"n":1.752,"rs":0.568,"bv":100,"cj0":4e-12}},
+    {"id":"RL","type":"res","pins":[[77,9],[77,13]],"p":{"r":10000}},
+    {"id":"GND7","type":"gnd","pins":[[77,13]]}
+  ],
+  "wires": [
+    [8,5,8,6], [8,22,8,23], [20,22,20,23], [30,22,30,23], [46,3,47,3], [46,1,47,1],
+    [53,2,54,2], [50,-1,50,0], [46,22,47,22], [46,20,47,20], [53,21,54,21], [50,18,50,19],
+    [61,2,62,2], [66,2,67,2], [61,21,62,21], [66,21,67,21], [77,8,77,9]
+  ],
+  "labels": [
+    {"name":"IN","at":[8,5]},
+    {"name":"VCC","at":[8,22]},
+    {"name":"THH","at":[20,22]},
+    {"name":"THL","at":[30,22]},
+    {"name":"IN","at":[46,3]},
+    {"name":"THH","at":[46,1]},
+    {"name":"AH","at":[54,2]},
+    {"name":"VCC","at":[50,-1]},
+    {"name":"THL","at":[46,22]},
+    {"name":"IN","at":[46,20]},
+    {"name":"AL","at":[54,21]},
+    {"name":"VCC","at":[50,18]},
+    {"name":"AH","at":[61,2]},
+    {"name":"OUT","at":[67,2]},
+    {"name":"AL","at":[61,21]},
+    {"name":"OUT","at":[67,21]},
+    {"name":"OUT","at":[77,8]}
+  ],
+  "probes": [
+    {"label":"V in","kind":"v","at":[8,5]},
+    {"label":"V out","kind":"v","at":[67,2]},
+    {"label":"V high","kind":"v","at":[54,2]},
+    {"label":"V low","kind":"v","at":[54,21]}
+  ]
+}

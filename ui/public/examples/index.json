@@ -736,6 +736,174 @@
     "file": "op-amp-circuits/opamp-with-real-supplies.bsc"
   },
   {
+    "category": "Op-amp circuits",
+    "family": "analog",
+    "slug": "voltage-follower",
+    "name": "Voltage follower (buffer)",
+    "description": "Unity-gain buffer: the output copies the input while drawing no current from it. A 10 kΩ source feeds a 1 kΩ load: directly the load would take 91% of the signal divided down to 0.09, with the follower the full signal arrives.",
+    "file": "op-amp-circuits/voltage-follower.bsc"
+  },
+  {
+    "category": "Op-amp circuits",
+    "family": "analog",
+    "slug": "precision-full-wave-rectifier",
+    "name": "Precision full-wave rectifier (absolute value)",
+    "description": "A1 is an inverting half-wave stage whose diodes keep the loop closed, A2 sums it with the input at a 2:1 ratio. The output is |Vin| for a 100 mV sine with no diode drop, impossible with plain diodes.",
+    "file": "op-amp-circuits/precision-full-wave-rectifier.bsc"
+  },
+  {
+    "category": "Op-amp circuits",
+    "family": "analog",
+    "slug": "precision-peak-detector",
+    "name": "Precision peak detector",
+    "description": "The diode sits inside the feedback loop of A1, so it charges C1 to the true peak with no 0.6 V drop, even for 100 mV signals. A2 buffers the held voltage. The amplitude steps up and down as the 5 Hz modulation moves.",
+    "file": "op-amp-circuits/precision-peak-detector.bsc"
+  },
+  {
+    "category": "Op-amp circuits",
+    "family": "analog",
+    "slug": "log-amplifier",
+    "name": "Logarithmic amplifier",
+    "description": "A diode in the feedback path of an inverting amplifier makes the output proportional to −ln(Vin): equal input ratios (a decade) give equal output steps of about 0.1 V. The input ramps from 0.01 V to 10 V.",
+    "file": "op-amp-circuits/log-amplifier.bsc"
+  },
+  {
+    "category": "Op-amp circuits",
+    "family": "analog",
+    "slug": "antilog-amplifier",
+    "name": "Antilogarithmic (exponential) amplifier",
+    "description": "The diode moves to the input of the inverting amplifier: the output is −R·Is·exp(Vin/nVt), growing roughly 10 times for each 100 mV of input. A 0-0.65 V ramp sweeps it from microvolts to a few volts.",
+    "file": "op-amp-circuits/antilog-amplifier.bsc"
+  },
+  {
+    "category": "Op-amp circuits",
+    "family": "analog",
+    "slug": "transimpedance-amplifier-compensated",
+    "name": "Transimpedance amplifier with feedback capacitor",
+    "description": "A photodiode (current source with 47 pF junction capacitance) feeds the virtual ground; Rf = 100 kΩ converts 10 µA to −1 V. Cf = 3.3 pF cancels the pole made by the diode capacitance and tames the overshoot on the 100 kHz square edges; try removing it.",
+    "file": "op-amp-circuits/transimpedance-amplifier-compensated.bsc"
+  },
+  {
+    "category": "Op-amp circuits",
+    "family": "analog",
+    "slug": "comparator-with-hysteresis",
+    "name": "Comparator with hysteresis (noise immunity)",
+    "description": "R1/R2 feed part of the output back to the + input, giving thresholds near ±0.5 V (5 V × 1 kΩ/10 kΩ). A 1 kHz triangle with 0.3 V of 30 kHz noise switches the output once per edge instead of chattering at each noisy crossing.",
+    "file": "op-amp-circuits/comparator-with-hysteresis.bsc"
+  },
+  {
+    "category": "Op-amp circuits",
+    "family": "analog",
+    "slug": "window-comparator",
+    "name": "Window comparator",
+    "description": "Two comparators watch for the input leaving the 1 V to 3 V window; a diode-OR makes the output go high whenever Vin is outside it. The triangle sweeps 0-4 V so both limits are crossed in each cycle.",
+    "file": "op-amp-circuits/window-comparator.bsc"
+  },
+  {
+    "category": "Op-amp circuits",
+    "family": "analog",
+    "slug": "zero-crossing-detector",
+    "name": "Zero-crossing detector",
+    "description": "A comparator with its reference at ground turns a 200 mV, 1 kHz sine into a clean 0-5 V square wave whose edges mark each zero crossing; the result is a timing reference for phase meters and PLLs.",
+    "file": "op-amp-circuits/zero-crossing-detector.bsc"
+  },
+  {
+    "category": "Op-amp circuits",
+    "family": "analog",
+    "slug": "howland-current-source",
+    "name": "Howland voltage-controlled current source",
+    "description": "With R1 = R2 = R3 = R4 = 1 kΩ the load current equals −Vin/1 kΩ no matter what the load is (here 470 Ω, a 2 V peak sine gives 2 mA peak and the amplifier output swings to 2 Vx − Vin).",
+    "file": "op-amp-circuits/howland-current-source.bsc"
+  },
+  {
+    "category": "Op-amp circuits",
+    "family": "analog",
+    "slug": "gyrator-simulated-inductor",
+    "name": "Gyrator: op-amp simulated inductor",
+    "description": "C1, R2 and a follower make node A look like R1 in series with L = R1·R2·C1 = 1 H (R1 = 100 Ω, R2 = 1 MΩ, C1 = 10 nF) to ground. Together with the 1 µF capacitor the resonance is near 160 Hz; a square wave excites it and it rings.",
+    "file": "op-amp-circuits/gyrator-simulated-inductor.bsc"
+  },
+  {
+    "category": "Op-amp circuits",
+    "family": "analog",
+    "slug": "sample-and-hold-opamp",
+    "name": "Sample-and-hold with op-amp buffers",
+    "description": "A switch driven by a short 10 µs pulse every 100 µs charges the 1 nF hold capacitor to the 500 Hz input; the output buffer holds the value between samples, giving a staircase that follows the sine. Droop is set by the 1 pA-class leakage.",
+    "file": "op-amp-circuits/sample-and-hold-opamp.bsc"
+  },
+  {
+    "category": "Op-amp circuits",
+    "family": "analog",
+    "slug": "voltage-to-current-converter-mosfet",
+    "name": "Voltage-to-current converter (grounded sense resistor)",
+    "description": "The op-amp drives a MOSFET until the voltage across Rs equals Vin, so the load current is Vin/Rs = 1 mA per volt no matter how the 1 kΩ load, 12 V rail and transistor vary. A 0-5 V ramp gives 0-5 mA.",
+    "file": "op-amp-circuits/voltage-to-current-converter-mosfet.bsc"
+  },
+  {
+    "category": "Op-amp circuits",
+    "family": "analog",
+    "slug": "pi-controller-opamp",
+    "name": "Op-amp PI controller step response",
+    "description": "Rin = 10 kΩ, Rf = 20 kΩ in series with Cf = 100 nF in the feedback path: gain −Rf/Rin = −2 plus an integral term (1/(Rin·Cf) = 1000 per second). A 1 V step in the error moves the (inverted) output by −2 V and then ramps down at 1000 V/s while the error persists.",
+    "file": "op-amp-circuits/pi-controller-opamp.bsc"
+  },
+  {
+    "category": "Op-amp circuits",
+    "family": "analog",
+    "slug": "single-supply-ac-amplifier",
+    "name": "Single-supply AC-coupled amplifier",
+    "description": "On a single 9 V rail the op-amp is biased at 4.5 V by two 100 kΩ resistors; C1 and C3 block DC. Gain 1 + Rf/R1 = 11 amplifies a 100 mV, 1 kHz signal to 1.1 V peak centred on half the supply, leaving headroom both ways.",
+    "file": "op-amp-circuits/single-supply-ac-amplifier.bsc"
+  },
+  {
+    "category": "Op-amp circuits",
+    "family": "analog",
+    "slug": "charge-amplifier",
+    "name": "Charge amplifier",
+    "description": "A 100 pF sensor capacitance (piezo-style) is stepped by 1 V through the virtual ground; the charge moves onto Cf = 1 nF, giving Vout = −Q/Cf = −0.1 V. Rf = 10 MΩ resets the output with τ = 10 ms, which sets the low-frequency limit.",
+    "file": "op-amp-circuits/charge-amplifier.bsc"
+  },
+  {
+    "category": "Op-amp circuits",
+    "family": "analog",
+    "slug": "opamp-gbw-slew-limits",
+    "name": "Op-amp bandwidth and slew-rate limits",
+    "description": "Gain-of-10 amplifier built with a 1 MHz gain-bandwidth, 0.5 V/µs part: closed-loop bandwidth is 100 kHz, so a 200 kHz sine has less than half the gain. A 10 V p-p, 50 kHz sine needs 1.6 V/µs, more than the slew rate, and turns into a triangle.",
+    "file": "op-amp-circuits/opamp-gbw-slew-limits.bsc"
+  },
+  {
+    "category": "Op-amp circuits",
+    "family": "analog",
+    "slug": "voltage-controlled-amplifier-multiplier",
+    "name": "Voltage-controlled gain with analog multiplier",
+    "description": "An AD633-type multiplier computes W = X·Y/10 V. With a 1 V, 5 kHz tone on X and a slow 0-10 V control ramp on Y, the output amplitude follows the control: an amplitude modulator or voltage-controlled attenuator.",
+    "file": "op-amp-circuits/voltage-controlled-amplifier-multiplier.bsc"
+  },
+  {
+    "category": "Op-amp circuits",
+    "family": "analog",
+    "slug": "frequency-doubler-multiplier",
+    "name": "Frequency doubler with an analog multiplier",
+    "description": "Feeding both multiplier inputs from the same 1 kHz, 5 V sine gives sin² = (1 − cos 2ωt)/2: a 2 kHz component of 1.25 V amplitude on a 1.25 V DC offset. Squarer, frequency doubler and power detector in one.",
+    "file": "op-amp-circuits/frequency-doubler-multiplier.bsc"
+  },
+  {
+    "category": "Op-amp circuits",
+    "family": "analog",
+    "slug": "precision-clamp-opamp",
+    "name": "Precision limiter (active clipper)",
+    "description": "Zeners in the feedback loop of an inverting amplifier (gain −2) limit the output to ±(Vz + 0.7) sharply, with no soft knee and low output impedance. A 3 V-peak sine becomes a flat-topped wave at about ±3.5 V.",
+    "file": "op-amp-circuits/precision-clamp-opamp.bsc"
+  },
+  {
+    "category": "Op-amp circuits",
+    "family": "analog",
+    "slug": "voltage-to-frequency-integrator",
+    "name": "Voltage-to-frequency converter (integrate and reset)",
+    "description": "An integrator fed from a 2 V reference ramps down at −Vin/(RC) = −2000 V/s; when it reaches about −3 V a comparator (with hysteresis) closes a reset switch that discharges C1, producing a sawtooth between roughly −4 V and −2 V whose frequency is proportional to the input voltage.",
+    "file": "op-amp-circuits/voltage-to-frequency-integrator.bsc"
+  },
+  {
     "category": "Oscillators",
     "family": "timing",
     "slug": "wien-bridge",

@@ -1,0 +1,43 @@
+{
+  "bsc": 1,
+  "name": "Sample-and-hold with op-amp buffers",
+  "category": "Op-amp circuits",
+  "description": "A switch driven by a short 10 µs pulse every 100 µs charges the 1 nF hold capacitor to the 500 Hz input; the output buffer holds the value between samples, giving a staircase that follows the sine. Droop is set by the 1 pA-class leakage.",
+  "sim": {"dt":5e-7,"speed":0.00016666666666666666,"vRange":2.5,"simulate":{"stop":0.002,"maxStep":0.000001}},
+  "parts": [
+    {"id":"V1","type":"vsin","pins":[[8,6],[8,10]],"p":{"amp":2,"freq":1000}},
+    {"id":"GND1","type":"gnd","pins":[[8,10]]},
+    {"id":"VCK","type":"vpulse","pins":[[8,23],[8,27]],"p":{"v1":0,"v2":5,"width":0.000015,"period":0.0001,"rise":1e-8,"fall":1e-8}},
+    {"id":"GND2","type":"gnd","pins":[[8,27]]},
+    {"id":"U1","type":"opamp","variant":"3pin","pins":[[28,9],[28,7],[34,8]],"p":{"gain":1000000,"gbw":10000000,"slew":10000000,"rail":0,"rout":10}},
+    {"id":"S1","type":"vswitch","pins":[[46,8],[50,8],[47,10],[49,10]],"p":{"von":2.5,"voff":2,"ron":50,"roff":1000000000000}},
+    {"id":"GND3","type":"gnd","pins":[[49,10]]},
+    {"id":"CH","type":"cap","pins":[[60,23],[60,27]],"p":{"c":1e-9}},
+    {"id":"GND4","type":"gnd","pins":[[60,27]]},
+    {"id":"U2","type":"opamp","variant":"3pin","pins":[[77,9],[77,7],[83,8]],"p":{"gain":1000000,"gbw":10000000,"slew":10000000,"rail":0,"rout":10}}
+  ],
+  "wires": [
+    [8,5,8,6], [8,22,8,23], [27,9,28,9], [27,7,28,7], [34,8,35,8], [45,8,46,8],
+    [50,8,51,8], [47,10,47,11], [60,22,60,23], [76,9,77,9], [76,7,77,7], [83,8,84,8]
+  ],
+  "labels": [
+    {"name":"IN","at":[8,5]},
+    {"name":"CK","at":[8,22]},
+    {"name":"IN","at":[27,9]},
+    {"name":"B","at":[27,7]},
+    {"name":"B","at":[35,8]},
+    {"name":"B","at":[45,8]},
+    {"name":"H","at":[51,8]},
+    {"name":"CK","at":[47,11]},
+    {"name":"H","at":[60,22]},
+    {"name":"H","at":[76,9]},
+    {"name":"OUT","at":[76,7]},
+    {"name":"OUT","at":[84,8]}
+  ],
+  "probes": [
+    {"label":"V in","kind":"v","at":[8,5]},
+    {"label":"V hold","kind":"v","at":[51,8]},
+    {"label":"V out","kind":"v","at":[76,7]},
+    {"label":"Clock","kind":"v","at":[8,22]}
+  ]
+}

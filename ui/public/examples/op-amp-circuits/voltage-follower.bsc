@@ -1,0 +1,39 @@
+{
+  "bsc": 1,
+  "name": "Voltage follower (buffer)",
+  "category": "Op-amp circuits",
+  "description": "Unity-gain buffer: the output copies the input while drawing no current from it. A 10 kΩ source feeds a 1 kΩ load: directly the load would take 91% of the signal divided down to 0.09, with the follower the full signal arrives.",
+  "sim": {"dt":0.000002,"speed":0.0003333333333333333,"vRange":2.5,"simulate":{"stop":0.004,"maxStep":0.000004},"ac":{"source":"V1","fStart":10,"fStop":10000000,"ppd":20}},
+  "parts": [
+    {"id":"V1","type":"vsin","pins":[[8,6],[8,10]],"p":{"amp":1,"freq":1000}},
+    {"id":"GND1","type":"gnd","pins":[[8,10]]},
+    {"id":"RS","type":"res","pins":[[19,8],[23,8]],"p":{"r":10000}},
+    {"id":"U1","type":"opamp","variant":"3pin","pins":[[38,9],[38,7],[44,8]],"p":{"gain":1000000,"gbw":10000000,"slew":10000000,"rail":0,"rout":10}},
+    {"id":"RL","type":"res","pins":[[54,18],[54,22]],"p":{"r":1000}},
+    {"id":"GND2","type":"gnd","pins":[[54,22]]},
+    {"id":"RD","type":"res","pins":[[19,34],[23,34]],"p":{"r":10000}},
+    {"id":"RLD","type":"res","pins":[[34,32],[34,36]],"p":{"r":1000}},
+    {"id":"GND3","type":"gnd","pins":[[34,36]]}
+  ],
+  "wires": [
+    [8,5,8,6], [18,8,19,8], [23,8,24,8], [37,9,38,9], [37,7,38,7], [44,8,45,8],
+    [54,17,54,18], [18,34,19,34], [23,34,24,34], [34,31,34,32]
+  ],
+  "labels": [
+    {"name":"SRC","at":[8,5]},
+    {"name":"SRC","at":[18,8]},
+    {"name":"IN","at":[24,8]},
+    {"name":"IN","at":[37,9]},
+    {"name":"OUT","at":[37,7]},
+    {"name":"OUT","at":[45,8]},
+    {"name":"OUT","at":[54,17]},
+    {"name":"SRC","at":[18,34]},
+    {"name":"DIV","at":[24,34]},
+    {"name":"DIV","at":[34,31]}
+  ],
+  "probes": [
+    {"label":"V source","kind":"v","at":[8,5]},
+    {"label":"V buffered","kind":"v","at":[37,7]},
+    {"label":"V unbuffered","kind":"v","at":[24,34]}
+  ]
+}
