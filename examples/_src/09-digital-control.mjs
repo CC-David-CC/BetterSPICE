@@ -165,7 +165,7 @@ export default function (def) {
 
   def({ slug: 'pwm-motor-speed-loop', category: cat, name: 'PWM motor speed loop (PI)',
     description: 'The DC motor is RA + LA + back-EMF E1. Its mechanics are an RC: E2 turns the current (via RS) into torque/B, RM-CM give the inertia time constant J/B = 0.1 s, and the SPEED node reads ω/100. U1 runs a PI loop that steps the speed target between 400 and 800 rad/s every second.',
-    sim: { dt: 2e-7, speed: 0.2, vRange: 12, simulate: { stop: 3, maxStep: 2e-6 } } }, c => {
+    sim: { dt: 2e-6, speed: 0.2, vRange: 12, simulate: { stop: 3, maxStep: 2e-6 } } }, c => {
     vert(c, 'V1', 'vdc', 2, 2, 22, { v: 12 });
     c.wire([2, 2], [16, 2]);
     // motor: RA, LA, E1 in series from +12 V down to the switch

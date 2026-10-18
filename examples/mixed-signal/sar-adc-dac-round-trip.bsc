@@ -1,0 +1,35 @@
+{
+  "bsc": 1,
+  "name": "SAR ADC to DAC round trip (8 bit)",
+  "category": "Mixed-signal",
+  "description": "An 8-bit SAR ADC samples the 50 Hz sine on every rising edge of the 2 kHz clock and puts the code on D0–D7 (open the logic analyzer to see the bits count). The 8-bit DAC turns the code back into a voltage: V DAC is a 40-step staircase copy of the input, delayed by up to one clock period, and the RF-CF low-pass (160 Hz) smooths it back into a sine.",
+  "sim": {"dt":0.000001,"speed":0.005,"vRange":5,"simulate":{"stop":0.04,"maxStep":0.00001}},
+  "parts": [
+    {"id":"VIN","type":"vsin","pins":[[3,11],[3,15]],"p":{"amp":2,"freq":50,"offset":2.5}},
+    {"id":"VCLK","type":"vpulse","pins":[[7,13],[7,17]],"p":{"v1":0,"v2":5,"rise":1e-8,"fall":1e-8,"width":0.00025,"period":0.0005}},
+    {"id":"U1","type":"adc","pins":[[11,11],[11,13],[17,5],[17,7],[17,9],[17,11],[17,13],[17,15],[17,17],[17,19],[14,22]],"p":{"bits":8,"fs":0,"vref":5,"vhi":5,"arch":"sar"}},
+    {"id":"U2","type":"dac","pins":[[21,5],[21,7],[21,9],[21,11],[21,13],[21,15],[21,17],[21,19],[27,12],[24,23]],"p":{"bits":8,"vref":5,"vhi":5,"tsettle":0.000001}},
+    {"id":"RF","type":"res","pins":[[28,12],[32,12]],"p":{"r":10000}},
+    {"id":"CF","type":"cap","pins":[[33,17],[33,21]],"p":{"c":1e-7}},
+    {"id":"GND1","type":"gnd","pins":[[10,25]]}
+  ],
+  "wires": [
+    [3,11,11,11], [3,15,3,25], [7,13,11,13], [7,17,7,25], [17,5,21,5], [17,7,21,7],
+    [17,9,21,9], [17,11,21,11], [17,13,21,13], [17,15,21,15], [17,17,21,17], [17,19,21,19],
+    [14,22,14,25], [24,23,24,25], [27,12,28,12], [32,12,33,12], [33,12,33,17], [33,21,33,25],
+    [3,25,7,25], [7,25,10,25], [10,25,14,25], [14,25,24,25], [24,25,33,25]
+  ],
+  "labels": [
+    {"name":"VIN","at":[11,11]},
+    {"name":"VDAC","at":[27,12]},
+    {"name":"VREC","at":[33,12]}
+  ],
+  "probes": [
+    {"label":"V in","kind":"v","at":[11,11]},
+    {"label":"V DAC","kind":"v","at":[27,12]},
+    {"label":"Reconstructed","kind":"v","at":[33,12]},
+    {"label":"Clock","kind":"v","at":[7,13]},
+    {"label":"D7 (MSB)","kind":"v","at":[19,19]},
+    {"label":"D0 (LSB)","kind":"v","at":[19,5]}
+  ]
+}

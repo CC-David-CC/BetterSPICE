@@ -886,5 +886,53 @@
     "name": "DIP-switch address into a 74HC138 decoder",
     "description": "Switches 1–3 of the DIP switch set the address A, B, C (pulled down by R1–R3 when open); the 74HC138 pulls the matching output low and that LED lights. The switch is set to 1 + 4 = address 5, so LED Y5 is on. Click the switches to change the address; switch 4 drives G2A and disables the decoder (all LEDs off).",
     "file": "electromechanical/dip-switch-decoder-138.bsc"
+  },
+  {
+    "category": "Mixed-signal",
+    "family": "mixed",
+    "slug": "pll-lock",
+    "name": "PLL locking a VCO to 10× the reference",
+    "description": "The phase-frequency detector compares the 10 kHz reference with the VCO divided by 10 and pulses UP or DN; the op-amp PI loop filter integrates UP − DN into V ctrl. V ctrl overshoots, then settles at 1 V with the VCO at exactly 100 kHz (20 kHz/V from f0 = 80 kHz) within about 2 ms. Once locked, UP and DN shrink to tiny correction pulses.",
+    "file": "mixed-signal/pll-lock.bsc"
+  },
+  {
+    "category": "Mixed-signal",
+    "family": "mixed",
+    "slug": "sar-adc-dac-round-trip",
+    "name": "SAR ADC to DAC round trip (8 bit)",
+    "description": "An 8-bit SAR ADC samples the 50 Hz sine on every rising edge of the 2 kHz clock and puts the code on D0–D7 (open the logic analyzer to see the bits count). The 8-bit DAC turns the code back into a voltage: V DAC is a 40-step staircase copy of the input, delayed by up to one clock period, and the RF-CF low-pass (160 Hz) smooths it back into a sine.",
+    "file": "mixed-signal/sar-adc-dac-round-trip.bsc"
+  },
+  {
+    "category": "Mixed-signal",
+    "family": "mixed",
+    "slug": "fsm-traffic-light",
+    "name": "State machine traffic light with pedestrian button",
+    "description": "The FSM block cycles red (30 ms) → green → yellow (10 ms) → red. Green lasts 80 ms unless the pedestrian button (in0) is pressed after the 20 ms minimum green: the press at 100 ms cuts green short, so the second green phase (no press) runs its full 80 ms. Edit the states and transitions in the inspector to make your own sequence.",
+    "file": "mixed-signal/fsm-traffic-light.bsc"
+  },
+  {
+    "category": "Mixed-signal",
+    "family": "mixed",
+    "slug": "digital-pid-motor-speed",
+    "name": "Digital PID block holding a motor’s speed",
+    "description": "No code: the PID block samples TACH (speed / 4) and the setpoint at 1 kHz and sets the PWM modulator’s duty (0–5 V = 0–100 %). The motor is modelled electrically (RA, LA, back-EMF E1; E2 + RM-CM give the 0.1 s mechanical time constant; SPEED volts = rad/s ÷ 100). The setpoint steps from 400 to 800 rad/s at 0.5 s and back at 1 s; watch SPEED climb from standstill and follow each step within about 0.3 s while the PID output (duty) settles.",
+    "file": "mixed-signal/digital-pid-motor-speed.bsc"
+  },
+  {
+    "category": "Mixed-signal",
+    "family": "mixed",
+    "slug": "deadtime-half-bridge",
+    "name": "Dead-time generator driving a half-bridge",
+    "description": "The dead-time block splits one 100 kHz PWM into complementary HIN / LIN with 200 ns gaps; E1 (floating, referenced to SW) and E2 stand in for the high- and low-side gate drivers. In each gap both MOSFETs are off and the inductor current flows through M2’s body diode, so SW dips to about −0.8 V before M2 turns on: zoom into an edge. The bridge works as a 24 V → about 11.5 V synchronous buck into 6 Ω.",
+    "file": "mixed-signal/deadtime-half-bridge.bsc"
+  },
+  {
+    "category": "Mixed-signal",
+    "family": "mixed",
+    "slug": "softstart-uvlo-sequencing",
+    "name": "UVLO and soft-start power sequencing",
+    "description": "VIN ramps to 12 V in 10 ms and falls back at 30–40 ms. UVLO1 enables soft-start SS1 only above 9 V; SS1 ramps the 5 V rail’s reference over 4 ms (op-amp + Q1 follower). UVLO2 watches RAIL1 and releases SS2 when it passes 4.5 V, so the 3.3 V rail starts strictly after the 5 V rail. When VIN falls below 8 V (34 ms) UVLO1 drops EN1, RAIL1 collapses and UVLO2 takes the 3.3 V rail down with it.",
+    "file": "mixed-signal/softstart-uvlo-sequencing.bsc"
   }
 ]

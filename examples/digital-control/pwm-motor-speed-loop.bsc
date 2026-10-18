@@ -3,7 +3,7 @@
   "name": "PWM motor speed loop (PI)",
   "category": "Digital control",
   "description": "The DC motor is RA + LA + back-EMF E1. Its mechanics are an RC: E2 turns the current (via RS) into torque/B, RM-CM give the inertia time constant J/B = 0.1 s, and the SPEED node reads ω/100. U1 runs a PI loop that steps the speed target between 400 and 800 rad/s every second.",
-  "sim": {"dt":2e-7,"speed":0.2,"vRange":12,"simulate":{"stop":3,"maxStep":0.000002}},
+  "sim": {"dt":0.000002,"speed":0.2,"vRange":12,"simulate":{"stop":3,"maxStep":0.000002}},
   "parts": [
     {"id":"V1","type":"vdc","pins":[[2,10],[2,14]],"p":{"v":12}},
     {"id":"RA","type":"res","pins":[[16,2],[16,5]],"p":{"r":1}},

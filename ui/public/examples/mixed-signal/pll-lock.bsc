@@ -1,0 +1,51 @@
+{
+  "bsc": 1,
+  "name": "PLL locking a VCO to 10× the reference",
+  "category": "Mixed-signal",
+  "description": "The phase-frequency detector compares the 10 kHz reference with the VCO divided by 10 and pulses UP or DN; the op-amp PI loop filter integrates UP − DN into V ctrl. V ctrl overshoots, then settles at 1 V with the VCO at exactly 100 kHz (20 kHz/V from f0 = 80 kHz) within about 2 ms. Once locked, UP and DN shrink to tiny correction pulses.",
+  "sim": {"dt":1e-7,"speed":0.0002,"vRange":5,"simulate":{"stop":0.006,"maxStep":2e-7}},
+  "parts": [
+    {"id":"VREF","type":"vpulse","pins":[[2,11],[2,15]],"p":{"v1":0,"v2":5,"rise":1e-8,"fall":1e-8,"width":0.00005,"period":0.0001}},
+    {"id":"U1","type":"pfd","pins":[[5,11],[5,13],[11,11],[11,13],[8,16]],"p":{"vhi":5}},
+    {"id":"U2","type":"opamp","variant":"5pin","pins":[[23,13],[23,11],[29,12],[26,10],[26,14]],"p":{"gain":200000,"gbw":1000000,"slew":1000000,"rail":0,"rout":50}},
+    {"id":"R1B","type":"res","pins":[[16,11],[20,11]],"p":{"r":10000}},
+    {"id":"R2B","type":"res","pins":[[20,7],[24,7]],"p":{"r":4700}},
+    {"id":"CB","type":"cap","pins":[[24,7],[28,7]],"p":{"c":1e-7}},
+    {"id":"R1A","type":"res","pins":[[16,13],[20,13]],"p":{"r":10000}},
+    {"id":"R2A","type":"res","pins":[[20,14],[20,18]],"p":{"r":4700}},
+    {"id":"CA","type":"cap","pins":[[20,20],[20,24]],"p":{"c":1e-7}},
+    {"id":"U3","type":"vco","pins":[[31,12],[39,12],[35,15]],"p":{"f0":80000,"kvco":20000,"vhi":5}},
+    {"id":"U4","type":"divider","pins":[[43,12],[51,12],[47,15]],"p":{"n":10,"vhi":5}},
+    {"id":"VCC","type":"vdc","pins":[[56,15],[56,19]],"p":{"v":5}},
+    {"id":"GND1","type":"gnd","pins":[[14,24]]}
+  ],
+  "wires": [
+    [2,15,2,24], [2,11,5,11], [4,13,5,13], [11,11,13,11], [11,13,13,13], [8,16,8,24],
+    [20,11,23,11], [20,7,20,11], [28,7,29,7], [29,7,29,12], [20,13,23,13], [20,13,20,14],
+    [20,18,20,19], [20,19,20,20], [26,9,26,10], [26,14,26,24], [29,12,31,12], [35,15,35,24],
+    [39,12,41,12], [41,12,43,12], [47,15,47,24], [51,12,53,12], [56,9,56,15], [56,19,56,24],
+    [2,24,8,24], [8,24,14,24], [14,24,20,24], [20,24,26,24], [26,24,35,24], [35,24,47,24],
+    [47,24,56,24]
+  ],
+  "labels": [
+    {"name":"FB","at":[4,13]},
+    {"name":"UP","at":[13,11]},
+    {"name":"DN","at":[13,13]},
+    {"name":"DN","at":[16,11]},
+    {"name":"UP","at":[16,13]},
+    {"name":"V5","at":[26,9]},
+    {"name":"FB","at":[53,12]},
+    {"name":"V5","at":[56,9]},
+    {"name":"VCTRL","at":[31,12]},
+    {"name":"FOUT","at":[41,12]},
+    {"name":"REF","at":[5,11]}
+  ],
+  "probes": [
+    {"label":"V ctrl","kind":"v","at":[31,12]},
+    {"label":"Reference","kind":"v","at":[5,11]},
+    {"label":"Divided VCO","kind":"v","at":[53,12]},
+    {"label":"VCO out","kind":"v","at":[41,12]},
+    {"label":"UP","kind":"v","at":[13,11]},
+    {"label":"DN","kind":"v","at":[13,13]}
+  ]
+}
