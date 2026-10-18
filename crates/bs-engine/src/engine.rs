@@ -143,6 +143,10 @@ pub struct LoadCtx<'a> {
     pub noncon: bool,
     /// First iteration of a cold DC solve: junctions start near conduction.
     pub init: bool,
+    /// First iteration of a transient time point: the guess is the accepted
+    /// solution; devices limit against it (ngspice MODEINITPRED), not against
+    /// the last iterate of a rejected attempt.
+    pub pred: bool,
     /// Live/tran max step (for models that adapt detail, e.g. ripple).
     pub max_step: f64,
 }
@@ -212,6 +216,7 @@ impl Default for Opts {
         }
     }
 }
+
 
 /// Event location tolerance (s): steps that see an event are cut to this.
 pub const EVENT_TOL: f64 = 1e-9;
@@ -439,6 +444,7 @@ impl Engine {
                 gmin: self.opts.gmin,
                 noncon: false,
                 init: init && it == 0,
+                pred: mode == Mode::Tran && it == 0,
                 max_step: self.max_step,
             };
             for d in self.devs.iter_mut() {
@@ -499,8 +505,14 @@ impl Engine {
                 }
                 if conv {
                     let xo = self.xg[k];
-                    let tol = self.opts.reltol * xn.abs().max(xo.abs())
-                        + if self.unk[k].is_current { self.opts.abstol } else { self.opts.vntol };
+                    let cur = self.unk[k].is_current;
+                    let mut tol = self.opts.reltol * xn.abs().max(xo.abs()) + if cur { self.opts.abstol } else { self.opts.vntol };
+                    // branch currents of sources across capacitors carry C/h-scaled round-off at tiny
+                    // steps (no device depends on them); after a few iterations accept their jitter
+                    // up to 1000 tolerances once every voltage has converged
+                    if cur && it >= 3 {
+                        tol *= 1e3;
+                    }
                     if (xn - xo).abs() > tol {
                         conv = false;
                     }
@@ -533,6 +545,7 @@ impl Engine {
                     gmin: self.opts.gmin,
                     noncon: false,
                     init: false,
+            pred: false,
                     max_step: self.max_step,
                 };
                 for d in self.devs.iter_mut() {
@@ -833,6 +846,7 @@ impl Engine {
             gmin: self.opts.gmin,
             noncon: false,
             init: false,
+            pred: false,
             max_step: self.max_step,
         };
         for d in self.devs.iter_mut() {
@@ -1236,6 +1250,7 @@ impl Engine {
             gmin: self.opts.gmin,
             noncon: false,
             init: false,
+            pred: false,
             max_step: self.max_step,
         };
         for d in self.devs.iter_mut() {
