@@ -7,9 +7,12 @@
 pub mod diag;
 pub mod ir;
 pub mod kicad;
+pub mod matcher;
 pub mod netlist;
 pub mod oracle;
 pub mod sexpr;
+pub mod symbols;
+pub mod values;
 
 use std::collections::HashMap;
 use std::path::{Path, PathBuf};
