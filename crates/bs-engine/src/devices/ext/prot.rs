@@ -382,6 +382,10 @@ impl Device for Crd {
         out[0] = i;
         out[1] = -i;
     }
+    fn readouts(&self, x: &[f64], out: &mut Vec<(&'static str, f64)>) {
+        out.push(("i", self.iv(self.g2.v(x)).0 - self.rev.current(x)));
+        out.push(("in_reg", (self.g2.v(x) > self.vk) as u8 as f64));
+    }
 }
 
 // --------------------------------------------------- thyristors (scr, triac)

@@ -289,6 +289,12 @@ impl Device for Chip {
             out[*g] += id;
         }
     }
+    fn readouts(&self, x: &[f64], out: &mut Vec<(&'static str, f64)>) {
+        // supply current drawn (sum over the supply pins) and the first supply voltage
+        let idd: f64 = self.sup.iter().map(|(g, _, _)| self.idd * (g.v(x) / 0.3).tanh()).sum();
+        out.push(("idd", idd));
+        out.push(("vdd", self.sup.first().map_or(0.0, |(g, _, _)| g.v(x))));
+    }
     fn take_diags(&mut self) -> Vec<Diag> {
         std::mem::take(&mut self.diags)
     }
