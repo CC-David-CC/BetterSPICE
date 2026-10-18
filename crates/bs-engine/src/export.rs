@@ -198,19 +198,12 @@ fn part_lines(c: &Circuit, p: &Part, out: &mut String, models: &mut String, ac: 
             }
         }
         "njf" | "pjf" => {
-            let pj = p.kind == "pjf";
+            let md = crate::devices::semi::JfetModel::from_part(p);
             let mname = format!("JM_{}", elem(id, 'J'));
-            out.push_str(&format!("{} {} {} {} {}\n", elem(id, 'J'), n(0), n(1), n(2), mname));
-            models.push_str(&format!(
-                ".model {} {}(VTO={} BETA={} LAMBDA={} IS={})\n",
-                mname,
-                if pj { "PJF" } else { "NJF" },
-                // ngspice JFET VTO is in n-channel convention (negative for depletion PJF too)
-                num(if pj { -p.num("vto", 2.0) } else { p.num("vto", -2.0) }),
-                num(p.num("beta", 1e-3)),
-                num(p.num("lambda", 0.0)),
-                num(p.num("is", 1e-14))
-            ));
+            out.push_str(&format!("{} {} {} {} {}{}
+", elem(id, 'J'), n(0), n(1), n(2), mname, md.spice_instance()));
+            models.push_str(&format!(".model {} {}({})
+", mname, if md.pjf { "PJF" } else { "NJF" }, md.spice_params()));
         }
         other => {
             let nets: Vec<String> = (0..p.nets.len()).map(n).collect();

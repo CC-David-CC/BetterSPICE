@@ -755,7 +755,6 @@ impl MosModel {
             dsdvbs = 0.0;
         }
         if vmax > 0.0 {
-            let gammd2 = gammad * gammad;
             let v1 = (vgsx - vbin) / eta + phi_min_vbs;
             let v2 = phi_min_vbs;
             let xv = vmax * leff / ueff;
@@ -1398,7 +1397,7 @@ impl Mos {
 
 impl Device for Mos {
     fn setup(&mut self, s: &mut Setup) {
-        let [d, g, sn, b, _, _] = self.n;
+        let [d, g, sn, _, _, _] = self.n;
         // ngspice mosXset.c: internal nodes only with a series resistance
         let dp = if self.t.gdr != 0.0 { s.internal("drain'") } else { d };
         let sp = if self.t.gsr != 0.0 { s.internal("source'") } else { sn };

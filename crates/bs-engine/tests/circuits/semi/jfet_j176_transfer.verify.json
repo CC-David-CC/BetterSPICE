@@ -1,0 +1,15 @@
+{
+ "note": "J176 card: Vds = -10 V through 10 Ohm, Vgs swept -0.5..5 V (into gate conduction).",
+ "analyses": [
+  {
+   "type": "op"
+  },
+  {
+   "type": "dc",
+   "source": "VG",
+   "start": -0.5,
+   "stop": 5,
+   "step": 0.025
+  }
+ ]
+}
