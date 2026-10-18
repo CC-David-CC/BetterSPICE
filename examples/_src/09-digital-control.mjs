@@ -1,0 +1,295 @@
+import { vert, horz } from './_h.mjs';
+import { D1N5819, IRLZ44N, OPA } from './_models.mjs';
+
+const SK = { ...D1N5819, is: 3e-5, rs: 0.03, bv: 60 };
+
+/** ctrl block with N inputs and M outputs, origin = ain0. Stubs of length 2 to the left (inputs) and right (outputs)
+ *  carry net labels so the controller can sit anywhere without long wires. */
+function controller(c, id, origin, ins, outs, p) {
+  const part = c.sym(id, 'ctrl', origin, 'r', { inputs: ins.length, outputs: outs.length, ...p });
+  ins.forEach((name, i) => { const q = c.pin(id, 'ain' + i); c.wire(q, [q[0] - 2, q[1]]); c.label(name, [q[0] - 2, q[1]]); });
+  outs.forEach((name, j) => { const q = c.pin(id, 'out' + j); c.wire(q, [q[0] + 2, q[1]]); c.label(name, [q[0] + 2, q[1]]); });
+  const g = c.pin(id, 'gnd');
+  c.gnd(g);
+  return part;
+}
+
+/** Floating gate driver for a high-side N-MOSFET: vcvs E (gain) with + on the gate (x, y-2) and − on the source node.
+ *  Uses the same geometry as highSide(): gate on top (orientation md), drain (x-2, y), source (x+2, y). Control input label `pwm`. */
+function highSideDriven(c, mid, eid, x, y, pwm, gain = 3) {
+  c.sym(mid, 'nmos', [x, y - 2], 'md', IRLZ44N, 'power');
+  c.sym(eid, 'vcvs', [x, y - 2], 'mx', { gain }); // + (x, y-2), − (x, y-6), c+ (x-4, y-3), c− (x-4, y-5)
+  c.wire([x, y - 6], [x + 3, y - 6], [x + 3, y]);
+  c.wire([x - 4, y - 3], [x - 6, y - 3]); c.label(pwm, [x - 6, y - 3]);
+  c.wire([x - 4, y - 5], [x - 7, y - 5]); c.gnd([x - 7, y - 5]);
+}
+
+export default function (def) {
+  const cat = 'Digital control';
+
+  def({ slug: 'digital-pi-buck', category: cat, name: 'Digital PI voltage loop for a buck converter',
+    description: 'U1 samples VOUT through the 30 k / 10 k divider at 20 kHz, runs a PI controller in code and sets the duty of a 100 kHz PWM. E1 is an isolated gate driver (×3). Watch VOUT settle at 5 V; change RL and see the integrator retune the duty.',
+    sim: { dt: 5e-8, speed: 2e-4, vRange: 12, simulate: { stop: 0.02, maxStep: 5e-8 } } }, c => {
+    vert(c, 'V1', 'vdc', 2, 4, 16, { v: 12 });
+    c.wire([2, 4], [12, 4]);
+    highSideDriven(c, 'M1', 'E1', 14, 4, 'PWM');
+    c.wire([16, 4], [20, 4]);
+    vert(c, 'D1', 'diode', 20, 4, 16, SK, { variant: 'schottky', flip: true });
+    horz(c, 'L1', 'ind', 4, 20, 28, { l: 47e-6, dcr: 0.03 });
+    c.wire([28, 4], [36, 4]);
+    vert(c, 'C1', 'cap', 28, 4, 16, { c: 100e-6, esr: 0.1 });
+    c.add('RA', 'res', [[32, 4], [32, 10]], { r: 30000 });
+    c.add('RB', 'res', [[32, 10], [32, 16]], { r: 10000 });
+    c.label('FB', [32, 10]);
+    vert(c, 'RL', 'res', 36, 4, 16, { r: 5 });
+    c.wire([2, 16], [36, 16]);
+    c.gnd([8, 16]);
+    controller(c, 'U1', [10, 20], ['FB'], ['PWM'], { fs: 20000, bits: 12, vref: 3.3, vhi: 3.3, code: [
+      '// Digital PI voltage loop: 12 V -> 5 V buck.',
+      '// ain[0] = VOUT / 4 (divider RA 30 k, RB 10 k). out0 = PWM to the isolated gate driver E1.',
+      'fn init(s) {',
+      '    s.target = 5.0;           // output set point, volts',
+      '    s.kp = 0.005;             // proportional gain, duty per volt of error',
+      '    s.ki = 150.0;             // integral gain, duty per volt-second',
+      '    s.dt = 1.0 / 20000.0;     // sample period = 1 / fs',
+      '    s.integ = 0.35;           // start below the expected duty (5/12) for a soft start',
+      '}',
+      'fn step(s, t, ain) {',
+      '    let vout = ain[0] * 4.0;                                  // undo the divider',
+      '    let err = s.target - vout;',
+      '    s.integ = clamp(s.integ + s.ki * err * s.dt, 0.0, 0.9);   // integrator with anti-windup clamp',
+      '    let duty = clamp(s.integ + s.kp * err, 0.0, 0.9);         // never 100 %: keeps the driver model honest',
+      '    pwm(0, 100000.0, duty);                                   // channel 0, 100 kHz',
+      '}',
+    ].join('\n') });
+    c.label('SW', [18, 4]).label('VOUT', [36, 4]);
+    c.v('V out', [36, 4]).v('V SW', [18, 4]).v('PWM', [20, 20]).i('I L1', 'L1');
+  });
+
+  def({ slug: 'adc-led-dimmer', category: cat, name: 'ADC-feedback LED current dimmer',
+    description: 'U1 measures the LED current on RS (10 Ω) and integrates the error into a DAC voltage on M1’s gate, so the current tracks a 2-second dimming ramp from 0 to 20 mA and back. The three LEDs fade together; the MOSFET absorbs the spare voltage.',
+    sim: { dt: 1e-5, speed: 0.5, vRange: 12, simulate: { stop: 4, maxStep: 1e-4 } } }, c => {
+    vert(c, 'V1', 'vdc', 2, 2, 22, { v: 12 });
+    c.wire([2, 2], [14, 2]);
+    c.add('D1', 'led', [[14, 2], [14, 5]], { color: 'red' });
+    c.add('D2', 'led', [[14, 5], [14, 8]], { color: 'red' });
+    c.add('D3', 'led', [[14, 8], [14, 11]], { color: 'red' });
+    c.wire([14, 11], [14, 12]);
+    c.sym('M1', 'nmos', [12, 14], 'r', IRLZ44N, 'power'); // d (14,12), g (12,14), s (14,16)
+    c.add('RS', 'res', [[14, 16], [14, 22]], { r: 10 });
+    c.wire([14, 16], [18, 16]); c.label('ISENSE', [18, 16]);
+    horz(c, 'RG', 'res', 14, 6, 12, { r: 100 });
+    c.label('GATE', [6, 14]);
+    c.wire([2, 22], [14, 22]);
+    c.gnd([8, 22]);
+    controller(c, 'U1', [24, 6], ['ISENSE'], ['GATE'], { fs: 10000, bits: 12, vref: 3.3, vhi: 3.3, code: [
+      '// LED current regulator with a slow dimming ramp.',
+      '// ain[0] = V(RS) = I_LED * 10 ohm. out0 = DAC voltage to the MOSFET gate (through RG).',
+      'fn init(s) {',
+      '    s.vg = 1.0;               // gate voltage, volts (starts below threshold)',
+      '    s.k = 2.0;                // integral gain: volts of gate per amp of error per sample',
+      '}',
+      'fn step(s, t, ain) {',
+      '    // target: triangle 0 -> 20 mA -> 0 over 2 s',
+      '    let phase = (t % 2.0) / 2.0;',
+      '    let target = if phase < 0.5 { phase * 2.0 * 0.020 } else { (1.0 - phase) * 2.0 * 0.020 };',
+      '    let i_led = ain[0] / 10.0;                               // R_SENSE = 10 ohm',
+      '    s.vg = clamp(s.vg + s.k * (target - i_led), 0.0, 3.3);   // integrate the current error',
+      '    dac(0, s.vg);',
+      '}',
+    ].join('\n') });
+    c.v('V gate', [12, 14]).v('V sense', [14, 16]).i('I LED', 'D1');
+  });
+
+  def({ slug: 'mppt-boost', category: cat, name: 'Perturb-and-observe MPPT boost into a 24 V battery',
+    description: 'The "solar panel" is 20 V behind 10 Ω, so it delivers most power (10 W) at 10 V. U1 measures panel voltage and current, nudges the boost duty every millisecond and reverses when the power drops. Watch V panel walk from 17 V down to about 10 V and the power settle near 10 W.',
+    sim: { dt: 5e-8, speed: 2e-3, vRange: 26, simulate: { stop: 0.1, maxStep: 1e-7 } } }, c => {
+    vert(c, 'VPV', 'vdc', 2, 2, 10, { v: 20 });
+    horz(c, 'RPV', 'res', 2, 2, 8, { r: 10 });
+    c.wire([8, 2], [12, 2]);
+    vert(c, 'CIN', 'cap', 10, 2, 14, { c: 100e-6 });
+    horz(c, 'L1', 'ind', 2, 12, 18, { l: 47e-6, dcr: 0.03 });
+    c.wire([18, 2], [18, 4]);
+    c.sym('M1', 'nmos', [16, 6], 'r', IRLZ44N, 'power'); // d (18,4), g (16,6), s (18,8)
+    c.wire([18, 8], [18, 14]);
+    c.wire([16, 6], [14, 6]); c.label('PWM', [14, 6]);
+    horz(c, 'D1', 'diode', 2, 18, 24, SK, { variant: 'schottky' });
+    c.wire([24, 2], [30, 2]);
+    vert(c, 'COUT', 'cap', 26, 2, 14, { c: 47e-6 });
+    vert(c, 'B1', 'battery', 30, 2, 14, { v: 24, r: 0.1, capacity_ah: 10 });
+    // panel return through the current shunt
+    c.add('RS', 'res', [[2, 10], [2, 14]], { r: 0.05 });
+    c.wire([2, 10], [4, 10]); c.label('PVN', [4, 10]);
+    c.wire([2, 14], [30, 14]);
+    c.gnd([20, 14]);
+    // sense: divider for voltage, vcvs as a current-sense amplifier: 20 × (0 − V(PVN)) = 20 × I·RS
+    c.add('RA', 'res', [[36, 2], [36, 6]], { r: 90000 });
+    c.add('RB', 'res', [[36, 6], [36, 10]], { r: 10000 });
+    c.wire([36, 2], [34, 2]); c.label('PV', [34, 2]);
+    c.wire([36, 10], [36, 12]); c.gnd([36, 12]);
+    c.wire([36, 6], [38, 6]); c.label('VSENSE', [38, 6]);
+    c.sym('E1', 'vcvs', [46, 14], 'r', { gain: 20 }); // + (46,14), − (46,18), c+ (42,15), c− (42,17)
+    c.wire([42, 15], [40, 15]); c.gnd([40, 15]);
+    c.wire([42, 17], [40, 17], [40, 19]); c.label('PVN', [40, 19]);
+    c.wire([46, 18], [46, 20]); c.gnd([46, 20]);
+    c.wire([46, 14], [48, 14]); c.label('ISENSE', [48, 14]);
+    c.label('PV', [10, 2]);
+    controller(c, 'U1', [42, 2], ['VSENSE', 'ISENSE'], ['PWM'], { fs: 10000, bits: 12, vref: 3.3, vhi: 5, code: [
+      '// Perturb-and-observe maximum power point tracking.',
+      '// ain[0] = V_PV / 10 (RA 90 k, RB 10 k); ain[1] = 20 * I_PV * 0.05 ohm (E1 sense amplifier).',
+      '// out0 = PWM to the boost switch M1. Boost: V_PV = V_BAT * (1 - duty), so more duty = lower panel voltage.',
+      'fn init(s) {',
+      '    s.duty = 0.30;            // start with the panel near open circuit',
+      '    s.p_last = 0.0;',
+      '    s.dir = 1.0;              // +1 = increase duty',
+      '    s.n = 0;',
+      '}',
+      'fn step(s, t, ain) {',
+      '    let v = ain[0] * 10.0;',
+      '    let i = ain[1] / (20.0 * 0.05);',
+      '    let p = v * i;',
+      '    s.n += 1;',
+      '    if s.n >= 10 {                              // perturb every 1 ms so the converter settles first',
+      '        s.n = 0;',
+      '        if p < s.p_last { s.dir = -s.dir; }     // power fell: go the other way',
+      '        s.p_last = p;',
+      '        s.duty = clamp(s.duty + 0.01 * s.dir, 0.05, 0.90);',
+      '    }',
+      '    pwm(0, 100000.0, s.duty);',
+      '}',
+    ].join('\n') });
+    c.v('V panel', [10, 2]).v('I panel (sense)', [48, 14]).i('I battery', 'B1').i('I L1', 'L1');
+  });
+
+  def({ slug: 'pwm-motor-speed-loop', category: cat, name: 'PWM motor speed loop (PI)',
+    description: 'The DC motor is RA + LA + back-EMF E1. Its mechanics are an RC: E2 turns the current (via RS) into torque/B, RM-CM give the inertia time constant J/B = 0.1 s, and the SPEED node reads ω/100. U1 runs a PI loop that steps the speed target between 400 and 800 rad/s every second.',
+    sim: { dt: 2e-7, speed: 0.2, vRange: 12, simulate: { stop: 3, maxStep: 2e-6 } } }, c => {
+    vert(c, 'V1', 'vdc', 2, 2, 22, { v: 12 });
+    c.wire([2, 2], [16, 2]);
+    // motor: RA, LA, E1 in series from +12 V down to the switch
+    c.add('RA', 'res', [[16, 2], [16, 5]], { r: 1 });
+    c.add('LA', 'ind', [[16, 5], [16, 8]], { l: 1e-3 });
+    c.sym('E1', 'vcvs', [16, 8], 'r', { gain: 1 }); // + (16,8), − (16,12), c+ (12,9), c− (12,11)
+    c.wire([12, 9], [10, 9]); c.label('SPEED', [10, 9]);
+    c.wire([12, 11], [10, 11]); c.gnd([10, 11]);
+    c.wire([16, 12], [16, 14]);
+    c.add('DF', 'diode', [[16, 14], [20, 14]], SK, 'schottky');
+    c.wire([20, 14], [20, 2]);
+    c.wire([16, 2], [20, 2]);
+    c.sym('M1', 'nmos', [14, 16], 'r', IRLZ44N, 'power'); // d (16,14), g (14,16), s (16,18)
+    c.wire([14, 16], [12, 16]); c.label('PWM', [12, 16]);
+    c.add('RS', 'res', [[16, 18], [16, 22]], { r: 0.1 });
+    c.wire([16, 18], [18, 18]); c.label('IM', [18, 18]);
+    c.wire([2, 22], [16, 22]);
+    c.gnd([8, 22]);
+    // mechanics: E2 = (Kt/B) * I = 50 V/A * I in scaled units (SPEED volts = rad/s / 100)
+    c.sym('E2', 'vcvs', [30, 4], 'r', { gain: 500 }); // + (30,4), − (30,8), c+ (26,5), c− (26,7)
+    c.wire([26, 5], [24, 5]); c.label('IM', [24, 5]);
+    c.wire([26, 7], [24, 7], [24, 9]); c.gnd([24, 9]);
+    c.wire([30, 8], [30, 10]); c.gnd([30, 10]);
+    c.wire([30, 4], [32, 4]);
+    horz(c, 'RM', 'res', 4, 32, 38, { r: 10000 });
+    c.wire([38, 4], [42, 4]);
+    vert(c, 'CM', 'cap', 38, 4, 10, { c: 10e-6 });
+    c.gnd([38, 10]);
+    c.label('SPEED', [42, 4]);
+    c.add('RT', 'res', [[42, 4], [42, 8]], { r: 300000 });
+    c.add('RB', 'res', [[42, 8], [42, 12]], { r: 100000 });
+    c.gnd([42, 12]);
+    c.wire([42, 8], [44, 8]); c.label('TACH', [44, 8]);
+    controller(c, 'U1', [30, 16], ['TACH'], ['PWM'], { fs: 1000, bits: 12, vref: 3.3, vhi: 5, code: [
+      '// PI speed loop. ain[0] = SPEED / 4 (RT 300 k, RB 100 k); SPEED volts = rad/s / 100.',
+      '// out0 = 20 kHz PWM to the low-side switch M1.',
+      'fn init(s) {',
+      '    s.kp = 0.05;              // duty per (rad/s / 100) of error',
+      '    s.ki = 0.8;               // duty per (rad/s / 100) per second',
+      '    s.dt = 1.0 / 1000.0;',
+      '    s.integ = 0.0;',
+      '}',
+      'fn step(s, t, ain) {',
+      '    let target = if (t % 2.0) < 1.0 { 4.0 } else { 8.0 };   // 400 / 800 rad/s',
+      '    let speed = ain[0] * 4.0;',
+      '    let err = target - speed;',
+      '    s.integ = clamp(s.integ + s.ki * err * s.dt, 0.0, 1.0);',
+      '    let duty = clamp(s.integ + s.kp * err, 0.0, 0.98);',
+      '    pwm(0, 20000.0, duty);',
+      '}',
+    ].join('\n') });
+    c.v('Speed (rad/s ÷ 100)', [42, 4]).i('I motor', 'RA').v('PWM', [40, 16]);
+  });
+
+  def({ slug: 'sigma-delta-modulator', category: cat, name: 'First-order sigma-delta modulator',
+    description: 'U1 accumulates the difference between the input and its own 1-bit output and outputs 1 whenever the sum is positive. The bit density follows the input sine; R1-C1 (and R2-C2) average the bit stream back into an analog copy.',
+    sim: { dt: 2e-7, speed: 5e-3, vRange: 3.3, simulate: { stop: 0.02, maxStep: 5e-7 } } }, c => {
+    vert(c, 'V1', 'vsin', 2, 4, 12, { amp: 1.2, freq: 200, offset: 1.65 });
+    c.wire([2, 4], [4, 4]); c.label('AIN', [4, 4]);
+    c.wire([2, 12], [6, 12]); c.gnd([6, 12]);
+    controller(c, 'U1', [12, 4], ['AIN'], ['BITS'], { fs: 200000, bits: 12, vref: 3.3, vhi: 3.3, code: [
+      '// First-order sigma-delta modulator at 200 kHz.',
+      '// ain[0] = analog input 0..3.3 V. out0 = 1-bit stream (3.3 V = 1).',
+      'fn init(s) {',
+      '    s.integ = 0.0;',
+      '    s.bit = false;',
+      '}',
+      'fn step(s, t, ain) {',
+      '    let fb = if s.bit { 3.3 } else { 0.0 };   // 1-bit DAC in the feedback path',
+      '    s.integ += ain[0] - fb;                    // sigma of the delta',
+      '    s.bit = s.integ > 0.0;                     // 1-bit quantizer',
+      '    dout(0, s.bit);',
+      '}',
+    ].join('\n') });
+    c.wire([22, 4], [24, 4]);
+    horz(c, 'R1', 'res', 4, 24, 30, { r: 1000 });
+    vert(c, 'C1', 'cap', 30, 4, 10, { c: 470e-9 });
+    horz(c, 'R2', 'res', 4, 30, 36, { r: 1000 });
+    vert(c, 'C2', 'cap', 36, 4, 10, { c: 470e-9 });
+    c.wire([30, 10], [36, 10]);
+    c.gnd([33, 10]);
+    c.label('AOUT', [36, 4]);
+    c.v('V in', [2, 4]).v('Bit stream', [22, 4]).v('V out (filtered)', [36, 4]);
+  });
+
+  def({ slug: 'analog-pwm-loop', category: cat, name: 'Analog voltage-mode buck: op-amp error amp + PWM modulator',
+    description: 'The classic analog loop: U1 integrates the difference between 1.25 V and the divided output (CF sets a 200 Hz crossover); U2 compares that control voltage with a 0..3 V sawtooth to make the 100 kHz PWM; E1 drives the high-side switch. VOUT regulates at 5 V.',
+    sim: { dt: 5e-8, speed: 2e-4, vRange: 12, simulate: { stop: 0.02, maxStep: 5e-8 } } }, c => {
+    vert(c, 'V1', 'vdc', 2, 4, 16, { v: 12 });
+    c.wire([2, 4], [12, 4]);
+    highSideDriven(c, 'M1', 'E1', 14, 4, 'PWM');
+    c.wire([16, 4], [20, 4]);
+    vert(c, 'D1', 'diode', 20, 4, 16, SK, { variant: 'schottky', flip: true });
+    horz(c, 'L1', 'ind', 4, 20, 28, { l: 47e-6, dcr: 0.03 });
+    c.wire([28, 4], [36, 4]);
+    vert(c, 'C1', 'cap', 28, 4, 16, { c: 100e-6, esr: 0.1 });
+    c.add('RA', 'res', [[32, 4], [32, 10]], { r: 30000 });
+    c.add('RB', 'res', [[32, 10], [32, 16]], { r: 10000 });
+    c.label('FB', [32, 10]);
+    vert(c, 'RL', 'res', 36, 4, 16, { r: 5 });
+    c.wire([2, 16], [36, 16]);
+    c.gnd([8, 16]);
+    // error amplifier (integrator) on a 5 V supply
+    c.sym('U1', 'opamp', [10, 23], 'r', OPA, '5pin'); // in- (10,22), in+ (10,24), out (14,23), v+ (12,21), v- (12,25)
+    horz(c, 'RI', 'res', 22, 2, 8, { r: 7500 });
+    c.label('FB', [2, 22]);
+    c.wire([8, 22], [10, 22]);
+    c.wire([8, 22], [8, 19]);
+    horz(c, 'CF', 'cap', 19, 8, 16, { c: 100e-9 });
+    c.wire([16, 19], [16, 23]);
+    c.wire([14, 23], [16, 23], [18, 23]);
+    c.add('VR', 'vref', [[6, 24], [6, 28]], { v: 1.25, rout: 0.1 });
+    c.wire([6, 24], [10, 24]);
+    c.wire([12, 25], [12, 28]);
+    c.wire([6, 28], [12, 28]);
+    c.gnd([9, 28]);
+    c.wire([12, 21], [12, 20]); c.label('V5', [12, 20]);
+    c.add('V5', 'vdc', [[40, 20], [40, 24]], { v: 5 });
+    c.label('V5', [40, 20]);
+    c.wire([40, 24], [40, 26]); c.gnd([40, 26]);
+    // PWM modulator
+    c.sym('U2', 'pwmgen', [18, 23], 'r', { freq: 100000, vramp_lo: 0, vramp_hi: 3, vhi: 3.3, rout: 10 }); // ctrl (18,23) out (26,23) gnd (22,27)
+    c.gnd([22, 27]);
+    c.wire([26, 23], [28, 23]); c.label('PWM', [28, 23]);
+    c.label('VCTRL', [18, 23]);
+    c.label('VOUT', [36, 4]);
+    c.v('V out', [36, 4]).v('V ctrl', [18, 23]).v('PWM', [28, 23]).i('I L1', 'L1');
+  });
+}

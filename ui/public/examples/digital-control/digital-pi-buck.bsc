@@ -1,0 +1,43 @@
+{
+  "bsc": 1,
+  "name": "Digital PI voltage loop for a buck converter",
+  "category": "Digital control",
+  "description": "U1 samples VOUT through the 30 k / 10 k divider at 20 kHz, runs a PI controller in code and sets the duty of a 100 kHz PWM. E1 is an isolated gate driver (×3). Watch VOUT settle at 5 V; change RL and see the integrator retune the duty.",
+  "sim": {"dt":5e-8,"speed":0.0002,"vRange":12,"simulate":{"stop":0.02,"maxStep":5e-8}},
+  "parts": [
+    {"id":"V1","type":"vdc","pins":[[2,8],[2,12]],"p":{"v":12}},
+    {"id":"M1","type":"nmos","variant":"power","pins":[[12,4],[14,2],[16,4]],"p":{"vto":1.5,"kp":11.4,"lambda":0.01,"bodyDiode":1,"cgs":1.5e-9,"cgd":1.5e-10}},
+    {"id":"E1","type":"vcvs","pins":[[14,2],[14,-2],[10,1],[10,-1]],"p":{"gain":3}},
+    {"id":"GND1","type":"gnd","pins":[[7,-1]]},
+    {"id":"D1","type":"diode","variant":"schottky","pins":[[20,12],[20,8]],"p":{"is":0.00003,"n":1.1,"rs":0.03,"bv":60,"cj0":1.1e-10}},
+    {"id":"L1","type":"ind","pins":[[22,4],[26,4]],"p":{"l":0.000047,"dcr":0.03}},
+    {"id":"C1","type":"cap","pins":[[28,8],[28,12]],"p":{"c":0.0001,"esr":0.1}},
+    {"id":"RA","type":"res","pins":[[32,4],[32,10]],"p":{"r":30000}},
+    {"id":"RB","type":"res","pins":[[32,10],[32,16]],"p":{"r":10000}},
+    {"id":"RL","type":"res","pins":[[36,8],[36,12]],"p":{"r":5}},
+    {"id":"GND2","type":"gnd","pins":[[8,16]]},
+    {"id":"U1","type":"ctrl","pins":[[10,20],[18,20],[14,22]],"p":{"inputs":1,"outputs":1,"fs":20000,"bits":12,"vref":3.3,"vhi":3.3,"code":"// Digital PI voltage loop: 12 V -> 5 V buck.\n// ain[0] = VOUT / 4 (divider RA 30 k, RB 10 k). out0 = PWM to the isolated gate driver E1.\nfn init(s) {\n    s.target = 5.0;           // output set point, volts\n    s.kp = 0.005;             // proportional gain, duty per volt of error\n    s.ki = 150.0;             // integral gain, duty per volt-second\n    s.dt = 1.0 / 20000.0;     // sample period = 1 / fs\n    s.integ = 0.35;           // start below the expected duty (5/12) for a soft start\n}\nfn step(s, t, ain) {\n    let vout = ain[0] * 4.0;                                  // undo the divider\n    let err = s.target - vout;\n    s.integ = clamp(s.integ + s.ki * err * s.dt, 0.0, 0.9);   // integrator with anti-windup clamp\n    let duty = clamp(s.integ + s.kp * err, 0.0, 0.9);         // never 100 %: keeps the driver model honest\n    pwm(0, 100000.0, duty);                                   // channel 0, 100 kHz\n}"}},
+    {"id":"GND3","type":"gnd","pins":[[14,22]]}
+  ],
+  "wires": [
+    [2,4,2,8], [2,12,2,16], [2,4,12,4], [14,-2,17,-2], [17,-2,17,4], [8,1,10,1],
+    [7,-1,10,-1], [16,4,17,4], [17,4,18,4], [18,4,20,4], [20,4,20,8], [20,12,20,16],
+    [20,4,22,4], [26,4,28,4], [28,4,32,4], [32,4,36,4], [28,4,28,8], [28,12,28,16],
+    [36,4,36,8], [36,12,36,16], [2,16,8,16], [8,16,20,16], [20,16,28,16], [28,16,32,16],
+    [32,16,36,16], [8,20,10,20], [18,20,20,20]
+  ],
+  "labels": [
+    {"name":"PWM","at":[8,1]},
+    {"name":"FB","at":[32,10]},
+    {"name":"FB","at":[8,20]},
+    {"name":"PWM","at":[20,20]},
+    {"name":"SW","at":[18,4]},
+    {"name":"VOUT","at":[36,4]}
+  ],
+  "probes": [
+    {"label":"V out","kind":"v","at":[36,4]},
+    {"label":"V SW","kind":"v","at":[18,4]},
+    {"label":"PWM","kind":"v","at":[20,20]},
+    {"label":"I L1","kind":"i","part":"L1"}
+  ]
+}

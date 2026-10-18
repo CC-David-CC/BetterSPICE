@@ -1,0 +1,34 @@
+{
+  "bsc": 1,
+  "name": "ADC-feedback LED current dimmer",
+  "category": "Digital control",
+  "description": "U1 measures the LED current on RS (10 Ω) and integrates the error into a DAC voltage on M1’s gate, so the current tracks a 2-second dimming ramp from 0 to 20 mA and back. The three LEDs fade together; the MOSFET absorbs the spare voltage.",
+  "sim": {"dt":0.00001,"speed":0.5,"vRange":12,"simulate":{"stop":4,"maxStep":0.0001}},
+  "parts": [
+    {"id":"V1","type":"vdc","pins":[[2,10],[2,14]],"p":{"v":12}},
+    {"id":"D1","type":"led","pins":[[14,2],[14,5]],"p":{"color":"red"}},
+    {"id":"D2","type":"led","pins":[[14,5],[14,8]],"p":{"color":"red"}},
+    {"id":"D3","type":"led","pins":[[14,8],[14,11]],"p":{"color":"red"}},
+    {"id":"M1","type":"nmos","variant":"power","pins":[[14,12],[12,14],[14,16]],"p":{"vto":1.5,"kp":11.4,"lambda":0.01,"bodyDiode":1,"cgs":1.5e-9,"cgd":1.5e-10}},
+    {"id":"RS","type":"res","pins":[[14,16],[14,22]],"p":{"r":10}},
+    {"id":"RG","type":"res","pins":[[7,14],[11,14]],"p":{"r":100}},
+    {"id":"GND1","type":"gnd","pins":[[8,22]]},
+    {"id":"U1","type":"ctrl","pins":[[24,6],[32,6],[28,8]],"p":{"inputs":1,"outputs":1,"fs":10000,"bits":12,"vref":3.3,"vhi":3.3,"code":"// LED current regulator with a slow dimming ramp.\n// ain[0] = V(RS) = I_LED * 10 ohm. out0 = DAC voltage to the MOSFET gate (through RG).\nfn init(s) {\n    s.vg = 1.0;               // gate voltage, volts (starts below threshold)\n    s.k = 2.0;                // integral gain: volts of gate per amp of error per sample\n}\nfn step(s, t, ain) {\n    // target: triangle 0 -> 20 mA -> 0 over 2 s\n    let phase = (t % 2.0) / 2.0;\n    let target = if phase < 0.5 { phase * 2.0 * 0.020 } else { (1.0 - phase) * 2.0 * 0.020 };\n    let i_led = ain[0] / 10.0;                               // R_SENSE = 10 ohm\n    s.vg = clamp(s.vg + s.k * (target - i_led), 0.0, 3.3);   // integrate the current error\n    dac(0, s.vg);\n}"}},
+    {"id":"GND2","type":"gnd","pins":[[28,8]]}
+  ],
+  "wires": [
+    [2,2,2,10], [2,14,2,22], [2,2,14,2], [14,11,14,12], [14,16,18,16], [6,14,7,14],
+    [11,14,12,14], [2,22,8,22], [8,22,14,22], [22,6,24,6], [32,6,34,6]
+  ],
+  "labels": [
+    {"name":"ISENSE","at":[18,16]},
+    {"name":"GATE","at":[6,14]},
+    {"name":"ISENSE","at":[22,6]},
+    {"name":"GATE","at":[34,6]}
+  ],
+  "probes": [
+    {"label":"V gate","kind":"v","at":[12,14]},
+    {"label":"V sense","kind":"v","at":[14,16]},
+    {"label":"I LED","kind":"i","part":"D1"}
+  ]
+}
