@@ -3,7 +3,7 @@
 import { effect, signal } from '@preact/signals';
 import type { BscDoc, BscPart, Diag, Pt } from '../engine/types';
 import { pkey } from '../engine/types';
-import { eng, TS } from '../engine/format';
+import { eng, engv, parseEng, TS } from '../engine/format';
 import { buildTopology, type Topology } from '../engine/topology';
 import * as C from '../state/circuit';
 import * as S from '../state/sim';
@@ -1092,6 +1092,23 @@ export class Editor {
   onDbl(_e: MouseEvent, [sx, sy]: [number, number]) {
     const t = C.tool.peek();
     if (t.kind === 'wire') { this.wireStart = null; this.markDirty(); return; }
+    // double-click a part's value label: edit its main value in place ("4k7", "10u", ...)
+    {
+      const [wx, wy] = this.toWorld(sx, sy);
+      for (const lb of this.ensureGeo().labels.values()) {
+        if (wx < lb.x || wx > lb.x + lb.w || wy < lb.y || wy > lb.y + lb.h) continue;
+        const part = C.doc.peek().parts.find(p => p.id === lb.owner);
+        const key = part ? MAIN_PARAM[part.type] : undefined;
+        if (!part || !key) break;
+        const cur = part.p?.[key] ?? CATALOG[part.type]?.params[key];
+        const txt = window.prompt(`${part.id} ${key}`, typeof cur === 'number' ? engv(cur, '').replace(TS, '') : String(cur ?? ''));
+        if (txt === null) return;
+        const v = parseEng(txt);
+        if (isFinite(v)) S.setParam(part.id, key, v);
+        else C.docDiags.value = [...C.docDiags.peek(), { severity: 'error', code: 'E_PARAM', message: `"${txt}" is not a number for ${part.id}.${key}.`, fix: 'Type a value such as 4.7k, 10u or 2.2e-3.', parts: [part.id], at: [], time: null, source: 'editor' }];
+        return;
+      }
+    }
     const hit = this.hitTest(sx, sy);
     if (hit && hit.startsWith('l:')) {
       // rename a net label
@@ -1204,6 +1221,9 @@ export class Editor {
     }
   }
 }
+
+/** Main value edited from the canvas label (double-click). */
+const MAIN_PARAM: Record<string, string> = { res: 'r', cap: 'c', ind: 'l', vdc: 'v', battery: 'v', vsin: 'amp', idc: 'i', isin: 'amp', reg: 'vset', vref: 'v', pot: 'r', fuse: 'itrip', vcvs: 'gain', vccs: 'gm', pwmgen: 'freq', ctrl: 'fs', opamp: 'gbw' };
 
 function isTyping(e: Event): boolean {
   const t = e.target as HTMLElement | null;
