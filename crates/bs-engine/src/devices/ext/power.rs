@@ -231,7 +231,7 @@ impl Device for Ldo {
     fn setup(&mut self, s: &mut Setup) {
         // OUT - REF is step-limited: in current limit and in sink limit the output is flat
         // (1 uS), and Newton otherwise bounces between the two (+600 kV / -1 kV)
-        self.fd = FdLim::new(s, &self.nets, &[(1, 2)], 1.0);
+        self.fd = FdLim::new(s, &self.nets, &[(1, 2), (0, 2)], 1.0);
         // EN input: 1 Mohm to the reference so an open EN is defined (low)
         self.en_g = G2::new(s, self.nets[3], self.nets[2]);
         if let Some((_, n, g)) = self.nc.as_mut() {
