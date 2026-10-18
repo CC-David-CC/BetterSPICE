@@ -27,6 +27,7 @@ pub mod iface;
 pub mod leds;
 pub mod ic;
 pub mod mech;
+pub mod modules;
 pub mod motors;
 pub mod opto;
 pub mod osc;
@@ -84,6 +85,7 @@ pub fn build(p: &Part) -> Option<Result<Box<dyn Device>, Diag>> {
         _ if prot::owns(p) => prot::build(p),
         k if analog::owns(k) => analog::build(p),
         k if power2::owns(k) => power2::build(p),
+        k if modules::owns(k) => modules::build(p),
         k if placeholder::owns(k) => placeholder::build(p),
         _ => return None,
     })
@@ -101,7 +103,7 @@ pub fn pin_counts(kind: &str, variant: Option<&str>) -> Option<&'static [usize]>
 
 /// Parameter ranges of an ext type.
 pub fn specs(kind: &str) -> Option<Vec<Spec>> {
-    relay::specs(kind).or_else(|| switch::specs(kind)).or_else(|| ssr::specs(kind)).or_else(|| opto::specs(kind)).or_else(|| amux::specs(kind)).or_else(|| thermal::specs(kind)).or_else(|| osc::specs(kind)).or_else(|| motors::specs(kind)).or_else(|| mech::specs(kind)).or_else(|| audio::specs(kind)).or_else(|| sensors::specs(kind)).or_else(|| digital::specs(kind)).or_else(|| iface::specs(kind)).or_else(|| board::specs(kind)).or_else(|| power::specs(kind)).or_else(|| prot::specs(kind)).or_else(|| ic::specs(kind)).or_else(|| leds::specs(kind)).or_else(|| analog::specs(kind)).or_else(|| power2::specs(kind)).or_else(|| placeholder::specs(kind))
+    relay::specs(kind).or_else(|| switch::specs(kind)).or_else(|| ssr::specs(kind)).or_else(|| opto::specs(kind)).or_else(|| amux::specs(kind)).or_else(|| thermal::specs(kind)).or_else(|| osc::specs(kind)).or_else(|| motors::specs(kind)).or_else(|| mech::specs(kind)).or_else(|| audio::specs(kind)).or_else(|| sensors::specs(kind)).or_else(|| digital::specs(kind)).or_else(|| iface::specs(kind)).or_else(|| board::specs(kind)).or_else(|| power::specs(kind)).or_else(|| prot::specs(kind)).or_else(|| ic::specs(kind)).or_else(|| leds::specs(kind)).or_else(|| analog::specs(kind)).or_else(|| power2::specs(kind)).or_else(|| modules::specs(kind)).or_else(|| placeholder::specs(kind))
 }
 
 /// Extra checks (variants, cross-parameter rules) for ext types.
@@ -153,6 +155,7 @@ pub fn dc_info(p: &Part) -> Option<DcInfo> {
         _ if prot::owns(p) => return prot::dc_info(p),
         k if analog::owns(k) => return analog::dc_info(p),
         k if power2::owns(k) => return power2::dc_info(p),
+        k if modules::owns(k) => return modules::dc_info(p),
         k if placeholder::owns(k) => return placeholder::dc_info(p),
         _ => return None,
     })
