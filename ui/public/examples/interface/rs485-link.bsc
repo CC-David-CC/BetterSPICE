@@ -1,0 +1,41 @@
+{
+  "bsc": 1,
+  "name": "RS-485 half-duplex link",
+  "category": "Interface",
+  "description": "U1 drives the bus (DE high) with a 500 kbit/s test pattern; U2 listens (nRE low). The driver (2 V into 54 Ω, here 60 Ω of terminations through its 25 Ω output) puts about ±1.1 V of differential signal on A/B, and U2’s receiver turns it back into logic at RX. Watch A − B swing symmetrically around 2.5 V common mode while RX copies TX 50 ns later.",
+  "sim": {"dt":1e-9,"speed":0.000002,"vRange":5,"simulate":{"stop":0.00002,"maxStep":5e-9}},
+  "parts": [
+    {"id":"U1","type":"rs485","pins":[[7,7],[7,9],[7,11],[7,13],[10,17],[13,9],[13,11],[10,3]],"p":{"vod":2,"tpd":5e-8}},
+    {"id":"U2","type":"rs485","pins":[[33,7],[33,9],[33,11],[33,13],[30,17],[27,9],[27,11],[30,3]],"p":{"vod":2,"tpd":5e-8}},
+    {"id":"RT1","type":"res","pins":[[16,9],[16,11]],"p":{"r":120}},
+    {"id":"RT2","type":"res","pins":[[24,9],[24,11]],"p":{"r":120}},
+    {"id":"VTX","type":"vpulse","pins":[[3,13],[3,17]],"p":{"v1":0,"v2":5,"rise":5e-9,"fall":5e-9,"width":0.000002,"period":0.000006}},
+    {"id":"GND1","type":"gnd","pins":[[35,13]]},
+    {"id":"VCC","type":"vdc","pins":[[40,9],[40,13]],"p":{"v":5}},
+    {"id":"GND2","type":"gnd","pins":[[20,19]]}
+  ],
+  "wires": [
+    [13,9,16,9], [16,9,20,9], [20,9,24,9], [24,9,27,9], [13,11,16,11], [16,11,20,11],
+    [20,11,24,11], [24,11,27,11], [5,9,7,9], [5,11,7,11], [5,9,5,11], [5,7,5,9],
+    [3,13,7,13], [3,17,3,19], [33,9,35,9], [33,11,35,11], [33,13,35,13], [35,9,35,11],
+    [35,11,35,13], [33,7,37,7], [10,2,10,3], [30,2,30,3], [10,2,30,2], [30,2,40,2],
+    [40,2,40,9], [40,13,40,19], [10,17,10,19], [30,17,30,19], [3,19,10,19], [10,19,20,19],
+    [20,19,30,19], [30,19,40,19]
+  ],
+  "labels": [
+    {"name":"V5","at":[5,7]},
+    {"name":"RO1","at":[7,7]},
+    {"name":"RX","at":[37,7]},
+    {"name":"V5","at":[40,2]},
+    {"name":"TX","at":[7,13]},
+    {"name":"A","at":[20,9]},
+    {"name":"B","at":[20,11]}
+  ],
+  "probes": [
+    {"label":"TX","kind":"v","at":[7,13]},
+    {"label":"A","kind":"v","at":[20,9]},
+    {"label":"B","kind":"v","at":[20,11]},
+    {"label":"A − B","kind":"vd","at":[20,9],"ref":[20,11]},
+    {"label":"RX","kind":"v","at":[37,7]}
+  ]
+}

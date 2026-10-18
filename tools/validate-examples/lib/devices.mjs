@@ -173,3 +173,16 @@ function extParams() {
     for (const k of ['coeffs', 'table', 'states', 'transitions']) DEVICES[t].p[k] ??= ['any', null];
   }
 }
+
+// Base types refined by docs/DEVICES_EXT.md (extra variants and parameters).
+{
+  const add = (t, variants, params) => {
+    const d = DEVICES[t];
+    d.variants = [...new Set([...(d.variants || []), ...variants])];
+    for (const [k, ty] of Object.entries(params)) d.p[k] ??= [ty, null];
+  };
+  add('fuse', ['fast', 'slow', 'breaker', 'thermal', 'thermostat'], { irated: N, i2t: N, vrated: N, r_hot: N, roff: N, imag: N, t_open: N, t_close: N, link: S, blown: N });
+  add('diode', ['tvs_bi'], {});
+  add('battery', ['liion', 'lifepo4', 'nimh', 'alkaline', 'coin', 'leadacid'], { cells: N, soc: N, r_int: N });
+  add('pot', ['lin', 'log', 'rlog', 'trimmer', 'slide', 'rheostat'], { r_end: N, pmax: N });
+}
