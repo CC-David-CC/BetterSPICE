@@ -134,6 +134,26 @@ pub struct SimSettings {
     pub v_range: Option<f64>,
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub simulate: Option<SimulateSettings>,
+    /// Default AC analysis: `{ "source": "V1", "fStart": 10, "fStop": 1e6, "ppd": 20 }`.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub ac: Option<AcSettings>,
+    #[serde(flatten)]
+    pub extra: Map<String, Value>,
+}
+
+#[derive(Clone, Debug, Default, Serialize, Deserialize)]
+#[serde(rename_all = "camelCase")]
+pub struct AcSettings {
+    /// Id of the source used as the 1 V (or 1 A) AC stimulus.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub source: Option<String>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub f_start: Option<f64>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub f_stop: Option<f64>,
+    /// Points per decade.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub ppd: Option<u32>,
     #[serde(flatten)]
     pub extra: Map<String, Value>,
 }
