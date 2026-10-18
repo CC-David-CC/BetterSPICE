@@ -1,0 +1,22 @@
+{
+ "note": "KP301B pchan VDMOS card: source at 10 V, 1 kOhm load, gate swept 0..10 V; AC at mid-swing.",
+ "analyses": [
+  {
+   "type": "op"
+  },
+  {
+   "type": "dc",
+   "source": "VG",
+   "start": 0,
+   "stop": 10,
+   "step": 0.05
+  },
+  {
+   "type": "ac",
+   "source": "VG",
+   "fstart": 10,
+   "fstop": 1000000000.0,
+   "ppd": 10
+  }
+ ]
+}

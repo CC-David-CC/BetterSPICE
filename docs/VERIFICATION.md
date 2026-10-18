@@ -104,7 +104,7 @@ a wire stub ending in a net label or a ground symbol.
 | current_sources | idc, isin (sign convention): op, tran, ac |
 | rc_ladder50 | 50-node RC ladder: op, ac |
 | hier/hier_flags | hierarchical sheets, power flags, globals (net-name mapping): op, dc |
-| semi/ (33, AG18) | full ngspice diode (14) and Gummel-Poon BJT (19) cards: 1N4007, 1N4148, 1N5819, zeners, 2N3904, 2N3906, BC547B, 2N3055, MJE3055, TIP31C, 2SA1576A, full card, temperature -40 / 100 °C: op, dc, ac, tran |
+| semi/ (89, AG18) | full ngspice diode, Gummel-Poon BJT, MOSFET level 1 / 2 / 3 and VDMOS cards: 1N4007, 1N4148, 1N5819, zeners, 2N3904, 2N3906, BC547B, 2N3055, MJE3055, TIP31C, 2SA1576A, full card, temperature -40 / 100 °C: op, dc, ac, tran |
 
 `bspice verify <dir> --all` also runs circuits without a sidecar: op, a transient from `sim.simulate` (or
 3 periods of the slowest periodic source) and AC on the first sine source. Circuits with approximate-class
@@ -112,7 +112,7 @@ parts are listed as SKIP with the parts named.
 
 ## Current results
 
-Latest (main after the AG10 step-control fixes): suite 61 / 61 circuits pass (28 + 33 AG18 semi circuits; lc_highq included); examples 43 / 44 exact-class circuits pass (12 signals as PASS~, the one FAIL is ngspice stopping on h-bridge-motor); vendor 12 / 12.
+Latest (main after the AG10 step-control fixes): suite 117 / 117 circuits pass (28 + 89 AG18 semi circuits: diode, BJT, MOSFET level 1-3, VDMOS; lc_highq included); examples 43 / 44 exact-class circuits pass (12 signals as PASS~, the one FAIL is ngspice stopping on h-bridge-motor); vendor 12 / 12.
 
 ### First run (2026-10-18, main with the merged engine, before the fixes)
 

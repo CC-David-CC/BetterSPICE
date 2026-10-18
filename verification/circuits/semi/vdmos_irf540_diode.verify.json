@@ -1,0 +1,13 @@
+{
+ "note": "IRF540 body diode (TT 230 ns, CJO, RB) switched from 2 A forward to 20 V reverse through 10 Ohm by a pulse source.",
+ "analyses": [
+  {
+   "type": "op"
+  },
+  {
+   "type": "tran",
+   "stop": 2.5e-06,
+   "maxStep": 2e-09
+  }
+ ]
+}

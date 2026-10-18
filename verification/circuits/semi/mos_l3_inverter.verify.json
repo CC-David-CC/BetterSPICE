@@ -1,0 +1,22 @@
+{
+ "note": "Siliconix-style level-3 NMOS/PMOS core cards as an inverter at 10 V with 100 Ohm gate resistors; transfer and AC.",
+ "analyses": [
+  {
+   "type": "op"
+  },
+  {
+   "type": "dc",
+   "source": "VIN",
+   "start": 0,
+   "stop": 10,
+   "step": 0.05
+  },
+  {
+   "type": "ac",
+   "source": "VIN",
+   "fstart": 1000.0,
+   "fstop": 1000000000.0,
+   "ppd": 10
+  }
+ ]
+}
