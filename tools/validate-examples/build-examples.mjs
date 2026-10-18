@@ -34,6 +34,12 @@ const AC = {
   'differential-pair': ['V1', 10, 1e9], 'emitter-follower': ['V1', 10, 1e9], 'jfet-source-follower': ['V1', 10, 1e9],
   'mosfet-common-source': ['V1', 10, 1e9], 'lm386-audio-amp': ['VIN', 10, 1e6],
 };
+// Digital, mixed-signal, control, sensor, motor, audio and hobby categories (examples/_src/3x-*.mjs)
+CATEGORY_ORDER.push('Combinational logic', 'Latches and flip-flops', 'Counters and registers', 'State machines', 'Logic families',
+  'Data converters', 'PLL and clocking', 'Control systems', 'Motors', 'LED drivers', 'Hobby circuits');
+Object.assign(FAMILY, { 'Combinational logic': 'logic', 'Latches and flip-flops': 'logic', 'Counters and registers': 'logic',
+  'State machines': 'logic', 'Logic families': 'logic', 'Data converters': 'mixed', 'PLL and clocking': 'mixed',
+  'Control systems': 'mcu', 'Motors': 'motors', 'LED drivers': 'displays', 'Hobby circuits': 'timing' });
 const all = [];
 const define = (meta, fn) => {
   const ac = meta.ac || AC[meta.slug];

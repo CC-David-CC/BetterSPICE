@@ -1286,5 +1286,21 @@
     "name": "Active buzzer switched by a transistor",
     "description": "An active buzzer has its own oscillator: it only needs DC. A 5 V logic pin cannot supply its 30 mA, so Q1 switches it from the 12 V rail when BEEP goes high (three 100 ms beeps). D1 protects Q1 from the buzzer coil’s turn-off spike. Watch the buzzer current switch on and off with BEEP.",
     "file": "audio/active-buzzer-driver.bsc"
+  },
+  {
+    "category": "Combinational logic",
+    "family": "logic",
+    "slug": "all-gates-truth-table",
+    "name": "All basic gates side by side",
+    "description": "Two square waves (A at 1 kHz, B at 500 Hz) step through all four input combinations. AND, OR, NAND, NOR, XOR and XNOR each show their truth table on an LED: open the logic analyzer to compare the traces.",
+    "file": "combinational-logic/all-gates-truth-table.bsc"
+  },
+  {
+    "category": "Combinational logic",
+    "family": "logic",
+    "slug": "half-adder",
+    "name": "Half adder",
+    "description": "An XOR gate gives the sum bit and an AND gate the carry: 1 + 1 = 10 in binary. A and B count through 00, 01, 10, 11 while the LEDs show SUM and CARRY.",
+    "file": "combinational-logic/half-adder.bsc"
   }
 ]
