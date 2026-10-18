@@ -8,7 +8,7 @@ description = "wasm-bindgen wrapper around bs-engine for the live view in the we
 crate-type = ["cdylib", "rlib"]
 
 [features]
-default = []
+default = ["engine"]
 # Link the real engine. Without it the crate builds an API-compatible stub that throws E_ENGINE_MISSING.
 engine = []
 

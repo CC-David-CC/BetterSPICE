@@ -13,8 +13,8 @@ name = "bspice"
 path = "src/main.rs"
 
 [features]
-default = []
-# Link the real simulation engine (crates/bs-engine). Off until AG1's public API lands on main.
+default = ["engine"]
+# Link the real simulation engine (crates/bs-engine).
 engine = []
 # bs_engine::export::to_spice (bspice export-spice). Needs the engine exporter on main.
 spice-export = ["engine"]

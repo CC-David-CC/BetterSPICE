@@ -535,6 +535,7 @@ pub fn native(method: &str, p: &Value) -> Option<Result<Value, RpcError>> {
             Some(d) => Ok(serde_json::to_value(crate::examples::list_examples(&d)).unwrap_or(Value::Null)),
             None => Err(RpcError::new(-32010, "No examples folder found; set BSPICE_EXAMPLES to the folder holding the .bsc examples.")),
         }),
+        "list_parts" | "create_part" => Some(crate::mcp::Headless::default().call(method, p)),
         "validate" => {
             let j = p.get("json").map(|v| if v.is_string() { v.as_str().unwrap().to_string() } else { v.to_string() })?;
             Some(Ok(json!({"diags": crate::sim::validate(&j)})))
