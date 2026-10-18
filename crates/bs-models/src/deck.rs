@@ -1,0 +1,242 @@
+//! Self-contained model decks: the definition of one model or subcircuit plus everything it needs
+//! (models and subcircuits it instantiates, AKO bases, the file's global `.param` / `.func` cards),
+//! extracted from a [`Library`] so a test bench never loads the rest of a (possibly broken)
+//! vendor library. Every emitted line keeps its origin (file, line) for error messages.
+
+use crate::parse::{split_tokens, DefRef, Library};
+use std::collections::BTreeSet;
+
+/// Lines of a deck with their origin in the library (None for generated lines).
+#[derive(Clone, Debug, Default)]
+pub struct Deck {
+    pub lines: Vec<String>,
+    pub origin: Vec<Option<(usize, usize)>>,
+    /// Names referenced but defined nowhere: (name, file index, line).
+    pub missing: Vec<(String, usize, usize)>,
+    /// The deck contains encrypted content (`(file, line, marker)`).
+    pub encrypted: Option<(usize, usize, String)>,
+}
+
+impl Deck {
+    pub fn push(&mut self, s: impl Into<String>, origin: Option<(usize, usize)>) {
+        self.lines.push(s.into());
+        self.origin.push(origin);
+    }
+    pub fn text(&self) -> String {
+        let mut s = self.lines.join("\n");
+        s.push('\n');
+        s
+    }
+    /// Find the origin of the first deck line that mentions `needle` (case-insensitive).
+    pub fn locate(&self, needle: &str) -> Option<(usize, usize, String)> {
+        let n = needle.to_ascii_lowercase();
+        if n.trim().is_empty() {
+            return None;
+        }
+        for (i, l) in self.lines.iter().enumerate() {
+            if l.to_ascii_lowercase().contains(&n) {
+                if let Some((f, ln)) = self.origin[i] {
+                    return Some((f, ln, l.clone()));
+                }
+            }
+        }
+        None
+    }
+}
+
+/// Collect the transitive closure of `root` in dependency order and emit it.
+pub fn closure(lib: &Library, root: DefRef) -> Deck {
+    let mut models: BTreeSet<usize> = BTreeSet::new();
+    let mut subckts: Vec<usize> = Vec::new();
+    let mut deck = Deck::default();
+    let root_file = match root {
+        DefRef::Model(i) => lib.models[i].file,
+        DefRef::Subckt(i) => lib.subckts[i].file,
+    };
+    let mut files: BTreeSet<usize> = BTreeSet::new();
+    files.insert(root_file);
+    let mut work: Vec<DefRef> = vec![root];
+    let mut seen_sub: BTreeSet<usize> = BTreeSet::new();
+    while let Some(d) = work.pop() {
+        match d {
+            DefRef::Model(i) => {
+                if !models.insert(i) {
+                    continue;
+                }
+                let m = &lib.models[i];
+                files.insert(m.file);
+                if let Some(base) = &m.ako {
+                    match lib.find_model(base, Some(m.file)) {
+                        Some(b) => work.push(DefRef::Model(b)),
+                        None => deck.missing.push((base.clone(), m.file, m.line)),
+                    }
+                }
+            }
+            DefRef::Subckt(i) => {
+                if !seen_sub.insert(i) {
+                    continue;
+                }
+                let s = &lib.subckts[i];
+                files.insert(s.file);
+                if let Some((ln, mk)) = &s.encrypted {
+                    if deck.encrypted.is_none() {
+                        deck.encrypted = Some((s.file, *ln, mk.clone()));
+                    }
+                }
+                subckts.push(i);
+                // names defined locally in this body (nested .model / .subckt)
+                let mut local: BTreeSet<String> = BTreeSet::new();
+                for c in &s.body {
+                    let w = c.text.split_whitespace().next().unwrap_or("").to_ascii_lowercase();
+                    if w == ".model" || w == ".subckt" {
+                        if let Some(n) = c.text.split_whitespace().nth(1) {
+                            local.insert(n.to_ascii_lowercase());
+                        }
+                    }
+                }
+                for c in &s.body {
+                    for name in references(&c.text) {
+                        let ln = name.to_ascii_lowercase();
+                        if local.contains(&ln) {
+                            continue;
+                        }
+                        let is_x = c.text.trim_start().starts_with(['x', 'X']);
+                        if is_x {
+                            if let Some(j) = lib.find_subckt(&name, Some(s.file)) {
+                                if lib.subckts[j].parent.is_none() || lib.subckts[j].parent == Some(i) {
+                                    work.push(DefRef::Subckt(j));
+                                }
+                                continue;
+                            }
+                        }
+                        if let Some(j) = lib.find_model(&name, Some(s.file)) {
+                            if lib.models[j].parent.is_none() {
+                                work.push(DefRef::Model(j));
+                            }
+                        } else if is_x && is_last_ref(&c.text, &name) {
+                            deck.missing.push((name.clone(), c.file, c.line));
+                        }
+                    }
+                }
+            }
+        }
+    }
+    // globals of the files involved (in file order)
+    for g in &lib.globals {
+        if files.contains(&g.file) {
+            let w = g.text.split_whitespace().next().unwrap_or("").to_ascii_lowercase();
+            if matches!(w.as_str(), ".param" | ".func" | ".csparam") {
+                deck.push(g.text.clone(), Some((g.file, g.line)));
+            }
+        }
+    }
+    for &i in &models {
+        let m = &lib.models[i];
+        if m.parent.is_none() {
+            deck.push(m.card.clone(), Some((m.file, m.line)));
+        }
+    }
+    // dependencies first (reverse discovery order)
+    for &i in subckts.iter().rev() {
+        let s = &lib.subckts[i];
+        if s.parent.is_some() && seen_sub.contains(&s.parent.unwrap()) {
+            continue; // emitted inside its parent body
+        }
+        deck.push(s.header.clone(), Some((s.file, s.line)));
+        for c in &s.body {
+            deck.push(c.text.clone(), Some((c.file, c.line)));
+        }
+        deck.push(".ends", Some((s.file, if s.end_line == usize::MAX { s.line } else { s.end_line })));
+    }
+    deck
+}
+
+/// Candidate model / subcircuit names on an element card (tokens after the instance name that
+/// are not numbers, nodes with `=`, or keywords).
+pub fn references(card: &str) -> Vec<String> {
+    let t = card.trim();
+    let first = t.chars().next().unwrap_or(' ').to_ascii_lowercase();
+    if !first.is_ascii_alphabetic() {
+        return vec![];
+    }
+    if matches!(first, 'b' | 'e' | 'g' | 'f' | 'h' | 'r' | 'c' | 'l' | 'v' | 'i' | 'k' | 't') {
+        // R/C/L may carry a model name too (rare); E/G/F/H/B are expressions
+        if !matches!(first, 'r' | 'c' | 'l') {
+            return vec![];
+        }
+    }
+    let toks = split_tokens(t);
+    let mut out = Vec::new();
+    for (k, tok) in toks.iter().enumerate().skip(1) {
+        let lower = tok.to_ascii_lowercase();
+        if lower == "params:" {
+            break;
+        }
+        if tok.contains('=') || tok.starts_with('{') || tok.starts_with('(') || tok.starts_with('%') || tok.starts_with('[') {
+            continue;
+        }
+        if crate::text::spice_num(tok).is_some() && k > 1 {
+            // numbers can be names of nodes, never of models we resolve except digit-led models
+            // like 1N4148: keep tokens with letters after digits
+            if !tok.chars().any(|c| c.is_ascii_alphabetic()) {
+                continue;
+            }
+        }
+        out.push(tok.clone());
+    }
+    out
+}
+
+/// Is `name` the subcircuit name of an X card (the last token before params)?
+fn is_last_ref(card: &str, name: &str) -> bool {
+    let toks = split_tokens(card);
+    let mut last = None;
+    for t in toks.iter().skip(1) {
+        if t.eq_ignore_ascii_case("params:") || t.contains('=') {
+            break;
+        }
+        last = Some(t);
+    }
+    last.map(|l| l.eq_ignore_ascii_case(name)).unwrap_or(false)
+}
+
+/// The subcircuit name of an `X` card.
+pub fn x_subckt_name(card: &str) -> Option<String> {
+    let toks = split_tokens(card);
+    let mut last = None;
+    for t in toks.iter().skip(1) {
+        if t.eq_ignore_ascii_case("params:") || t.contains('=') {
+            break;
+        }
+        last = Some(t.clone());
+    }
+    last
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use std::path::Path;
+
+    #[test]
+    fn closure_pulls_dependencies_only() {
+        let mut lib = Library::new();
+        lib.load_text(
+            Path::new("mem/c.lib"),
+            ".param K=2\n.model DA D(IS=1n)\n.model DB D(IS=2n)\n.model DC ako:DA D(N=2)\n\
+             .subckt INNER a b\nD1 a b DC\n.ends\n.subckt TOP 1 2\nX1 1 2 INNER\nD2 1 2 DA\nX2 1 2 NOWHERE\n.ends\n.subckt OTHER 1\nD1 1 0 DB\n.ends\n",
+        );
+        let top = lib.find_subckt("TOP", None).unwrap();
+        let d = closure(&lib, DefRef::Subckt(top));
+        let t = d.text();
+        assert!(t.contains(".param K=2"));
+        assert!(t.contains(".model DA") && t.contains(".model DC"), "{t}");
+        assert!(!t.contains(".model DB"), "{t}");
+        assert!(!t.contains("OTHER"), "{t}");
+        assert!(t.find(".subckt INNER").unwrap() < t.find(".subckt TOP").unwrap());
+        assert_eq!(d.missing.len(), 1);
+        assert_eq!(d.missing[0].0, "NOWHERE");
+        assert_eq!(d.missing[0].2, 11);
+        assert_eq!(d.locate("NOWHERE").map(|x| x.1), Some(11));
+    }
+}

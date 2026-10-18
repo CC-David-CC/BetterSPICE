@@ -244,6 +244,17 @@ dependencies = [
 ]
 
 [[package]]
+name = "bs-models"
+version = "0.1.0"
+dependencies = [
+ "bs-engine",
+ "bs-ngspice",
+ "bs-parts",
+ "serde",
+ "serde_json",
+]
+
+[[package]]
 name = "bs-ngspice"
 version = "0.1.0"
 dependencies = [
