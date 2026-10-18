@@ -60,7 +60,8 @@ const STYLE = `
 type Drag =
   | { kind: 'pan'; sx: number; sy: number; ox: number; oy: number; moved: boolean; button: number }
   | { kind: 'move'; sx: number; sy: number; start: Pt; ids: string[]; dx: number; dy: number; moved: boolean; clickId: string | null; additive: boolean }
-  | { kind: 'box'; sx: number; sy: number; x2: number; y2: number; additive: boolean };
+  | { kind: 'box'; sx: number; sy: number; x2: number; y2: number; additive: boolean }
+  | { kind: 'wire'; sx: number; sy: number; start: Pt; moved: boolean };
 
 /** Draft-part hotkeys (docs/ARCHITECTURE.md "Draft parts"): key -> [type, type with Shift]. */
 const KEY_TYPES: Record<string, [string, string?]> = {
@@ -725,6 +726,14 @@ export class Editor {
       const p = this.snap(m[0], m[1]);
       if (this.isConnection(p)) { ctx.strokeStyle = T.sel; ctx.lineWidth = 2 * lw; ctx.beginPath(); ctx.arc(p[0] * G, p[1] * G, 7, 0, 6.2832); ctx.stroke(); }
     }
+    if (this.drag && this.drag.kind === 'wire' && this.drag.moved && m) {
+      const a = this.drag.start, b = this.snap(m[0], m[1]);
+      const c: Pt = this.wireVia === 'vh' ? [a[0], b[1]] : [b[0], a[1]];
+      ctx.strokeStyle = T.sel; ctx.lineWidth = 2; ctx.setLineDash([6, 4]);
+      ctx.beginPath(); ctx.moveTo(a[0] * G, a[1] * G); ctx.lineTo(c[0] * G, c[1] * G); ctx.lineTo(b[0] * G, b[1] * G); ctx.stroke();
+      ctx.setLineDash([]);
+      if (this.isConnection(b)) { ctx.lineWidth = 2 * lw; ctx.beginPath(); ctx.arc(b[0] * G, b[1] * G, 7, 0, 6.2832); ctx.stroke(); }
+    }
     if (t.kind === 'wire' && this.wireStart && m) {
       const a = this.wireStart, b = this.snap(m[0], m[1]);
       const c: Pt = this.wireVia === 'vh' ? [a[0], b[1]] : [b[0], a[1]];
@@ -734,7 +743,7 @@ export class Editor {
     }
     if (this.drag && this.drag.kind === 'box') {
       const [x0, y0] = this.toWorld(this.drag.sx, this.drag.sy), [x1, y1] = this.toWorld(this.drag.x2, this.drag.y2);
-      ctx.strokeStyle = T.sel; ctx.lineWidth = lw; ctx.setLineDash([4 * lw, 3 * lw]);
+      ctx.strokeStyle = T.sel; ctx.lineWidth = lw; ctx.setLineDash(this.drag.x2 < this.drag.sx ? [4 * lw, 3 * lw] : []);
       ctx.strokeRect(Math.min(x0, x1), Math.min(y0, y1), Math.abs(x1 - x0), Math.abs(y1 - y0));
       ctx.setLineDash([]);
       ctx.globalAlpha = 0.06; ctx.fillStyle = T.sel; ctx.fillRect(Math.min(x0, x1), Math.min(y0, y1), Math.abs(x1 - x0), Math.abs(y1 - y0)); ctx.globalAlpha = 1;
@@ -918,8 +927,17 @@ export class Editor {
     // clicking a pinned note dismisses it
     const note = this.noteAt(sx, sy);
     if (note !== null) { C.removeAnnotation(note); return; }
-    const hit = this.hitTest(sx, sy);
     const additive = e.shiftKey || e.ctrlKey || e.metaKey;
+    // press on a pin / wire end (within 6 screen px) and drag: draw a wire from it
+    if (!additive) {
+      const p = this.snap(sx, sy);
+      const d = Math.hypot(this.ox + p[0] * G * this.scale - sx, this.oy + p[1] * G * this.scale - sy);
+      if (d <= 6 && this.scale * G >= 10 && C.topology.peek().degree.has(pkey(p[0], p[1]))) {
+        this.drag = { kind: 'wire', sx, sy, start: p, moved: false };
+        return;
+      }
+    }
+    const hit = this.hitTest(sx, sy);
     if (hit) {
       let ids = C.selection.peek();
       if (additive) {
@@ -952,6 +970,12 @@ export class Editor {
           }
         }
       } else if (dr.kind === 'box') { dr.x2 = sx; dr.y2 = sy; }
+      else if (dr.kind === 'wire') {
+        if (Math.abs(sx - dr.sx) + Math.abs(sy - dr.sy) > 3) dr.moved = true;
+        const p = this.snap(sx, sy), a = dr.start;
+        if (p[0] === a[0] && p[1] === a[1]) this.wireVia = null;
+        else if (!this.wireVia) this.wireVia = Math.abs(p[0] - a[0]) >= Math.abs(p[1] - a[1]) ? 'hv' : 'vh';
+      }
       this.mouse = [sx, sy];
       this.markDirty();
       return;
@@ -969,6 +993,12 @@ export class Editor {
     this.hoverDiag = dh ? dh.d : null;
     const h = !dh && (t.kind === 'select' || t.kind === 'probe') ? this.hitTest(sx, sy) : null;
     if (h !== this.hover) { this.hover = h; this.baseDirty = true; }
+    if (t.kind === 'select') {
+      const p = this.snap(sx, sy);
+      const near = this.scale * G >= 10 && Math.hypot(this.ox + p[0] * G * this.scale - sx, this.oy + p[1] * G * this.scale - sy) <= 6 && C.topology.peek().degree.has(pkey(p[0], p[1]));
+      const cur = near ? 'crosshair' : h ? 'pointer' : 'default';
+      if (this.canvas.style.cursor !== cur) this.canvas.style.cursor = cur;
+    }
     this.needDraw = true;
   }
 
@@ -1012,14 +1042,25 @@ export class Editor {
         }
         C.select([dr.clickId]);
       }
+    } else if (dr.kind === 'wire') {
+      const b = this.snap(sx, sy), a = dr.start;
+      if (dr.moved && (a[0] !== b[0] || a[1] !== b[1])) C.applyOps({ op: 'wire', a, b, via: this.wireVia || 'hv' });
+      else { const hit = this.hitTest(sx, sy); C.select(hit ? [hit] : []); }
+      this.wireVia = null;
     } else if (dr.kind === 'box') {
       const [x0, y0] = this.toWorld(Math.min(dr.sx, sx), Math.min(dr.sy, sy)), [x1, y1] = this.toWorld(Math.max(dr.sx, sx), Math.max(dr.sy, sy));
       if (Math.abs(sx - dr.sx) + Math.abs(sy - dr.sy) > 4) {
         const geo = this.ensureGeo(), doc = C.doc.peek();
+        // left-to-right selects what is fully inside, right-to-left also what the box touches (CAD convention)
+        const crossing = sx < dr.sx;
         const inR = (x: number, y: number) => x >= x0 && x <= x1 && y >= y0 && y <= y1;
+        const touches = (r: Rect) => r[0] <= x1 && r[2] >= x0 && r[1] <= y1 && r[3] >= y0;
         const ids: string[] = [];
-        for (const g of geo.parts) if (inR((g.box[0] + g.box[2]) / 2, (g.box[1] + g.box[3]) / 2)) ids.push(g.part.id);
-        for (const w of doc.wires) if (inR(w[0] * G, w[1] * G) && inR(w[2] * G, w[3] * G)) ids.push(wireId(w));
+        for (const g of geo.parts) if (crossing ? touches(g.box) : inR(g.box[0], g.box[1]) && inR(g.box[2], g.box[3])) ids.push(g.part.id);
+        for (const w of doc.wires) {
+          const r: Rect = [Math.min(w[0], w[2]) * G, Math.min(w[1], w[3]) * G, Math.max(w[0], w[2]) * G, Math.max(w[1], w[3]) * G];
+          if (crossing ? touches(r) : inR(w[0] * G, w[1] * G) && inR(w[2] * G, w[3] * G)) ids.push(wireId(w));
+        }
         for (const l of doc.labels) if (inR(l.at[0] * G, l.at[1] * G)) ids.push(labelId(l));
         C.select(dr.additive ? [...C.selection.peek(), ...ids] : ids);
       }
