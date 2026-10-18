@@ -106,7 +106,8 @@ pub fn dc_info(p: &Part) -> Option<DcInfo> {
     let names = pin_names(&p.kind, p.variant.as_deref())?;
     let n = p.pins.len().min(names.len());
     // BST is tied to SW inside the buck model (1 Mohm), so a bootstrap cap on it has a DC path
-    let optional = (0..n).filter(|&k| matches!(names[k], "NC" | "PG") || names[k] == "BST" && p.kind != "buckic").collect::<Vec<_>>();
+    // (ldo NC carries a 1 nS leak to GND: often a bypass / noise cap pin, e.g. RT9193 BP)
+    let optional = (0..n).filter(|&k| names[k] == "PG" || names[k] == "NC" && p.kind != "ldo" || names[k] == "BST" && p.kind != "buckic").collect::<Vec<_>>();
     let groups = vec![(0..n).filter(|k| !optional.contains(k)).collect()];
     Some(DcInfo { groups, vbranches: vec![], ibranches: vec![], optional })
 }
@@ -319,7 +320,7 @@ fn buck_i(p: &BuckP, en: f64, vr: f64, v: &[f64], i: &mut [f64]) {
     // wind up against the 1 nS leak to ~1e8 and the op did not converge
     let c = v[3];
     let w = 1e-3 * p.ilim;
-    let knee = |x: f64| 0.5 * (x + (x * x + w * w).sqrt());
+    let knee = |x: f64| ramp2(x, w).0;
     i[3] = 10.0 * (knee(c - 1.1 * p.ilim) - knee(-0.1 * p.ilim - c));
     i[4] = 0.0;
 }

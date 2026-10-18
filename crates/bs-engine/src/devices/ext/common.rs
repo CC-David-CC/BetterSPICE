@@ -989,3 +989,16 @@ impl FdLim {
         }
     }
 }
+
+/// C1 soft ramp: 0 below 0, x^2 / (2 w) on 0 .. w, x - w / 2 above (no tail
+/// below the knee, unlike the hyperbola). Returns (value, slope).
+#[inline]
+pub fn ramp2(x: f64, w: f64) -> (f64, f64) {
+    if x <= 0.0 {
+        (0.0, 0.0)
+    } else if x < w {
+        (x * x / (2.0 * w), x / w)
+    } else {
+        (x - 0.5 * w, 1.0)
+    }
+}
