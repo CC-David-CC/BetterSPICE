@@ -231,6 +231,58 @@ function fmtParam(type: string, key: string, v: unknown): string {
   return engv(v, unit[key] || '');
 }
 
+/** True when the polyline touches anything it must not: a connection point other than its two ends, or a wire except
+ *  where it crosses one square (interior to interior) or meets it at its own two ends. Touching would join nets. */
+function routeClash(poly: Pt[], F: Pt, M: Pt, wires: BscWire[], pts: Set<string>): boolean {
+  const own = (x: number, y: number) => (x === F[0] && y === F[1]) || (x === M[0] && y === M[1]);
+  for (let i = 0; i + 1 < poly.length; i++) {
+    const [ax, ay] = poly[i], [bx, by] = poly[i + 1];
+    if (ax === bx && ay === by) continue;
+    const x0 = Math.min(ax, bx), x1 = Math.max(ax, bx), y0 = Math.min(ay, by), y1 = Math.max(ay, by);
+    if (x0 === x1) { for (let y = y0; y <= y1; y++) if (!own(x0, y) && pts.has(pkey(x0, y))) return true; }
+    else for (let x = x0; x <= x1; x++) if (!own(x, y0) && pts.has(pkey(x, y0))) return true;
+    for (const w of wires) {
+      if (w[0] !== w[2] && w[1] !== w[3]) continue; // diagonal drawing wires never join
+      const ix0 = Math.max(x0, Math.min(w[0], w[2])), ix1 = Math.min(x1, Math.max(w[0], w[2]));
+      const iy0 = Math.max(y0, Math.min(w[1], w[3])), iy1 = Math.min(y1, Math.max(w[1], w[3]));
+      if (ix0 > ix1 || iy0 > iy1) continue;
+      if (ix0 !== ix1 || iy0 !== iy1) return true; // runs along the wire
+      if (own(ix0, iy0)) continue;
+      const endOfRoute = (ix0 === ax && iy0 === ay) || (ix0 === bx && iy0 === by);
+      const endOfWire = (ix0 === w[0] && iy0 === w[1]) || (ix0 === w[2] && iy0 === w[3]);
+      if (endOfRoute || endOfWire) return true;
+    }
+  }
+  return false;
+}
+
+/**
+ * Route a wire between the fixed end F and the moved end M (not on one line): an L bend (the first run along the
+ * wire's original direction `hv`), the other L, then Z routes with the middle run in a free column or row. The first
+ * route that touches no other wire or connection point wins: a route that touched one would join nets (two inputs of
+ * an op-amp dragged down used to run into each other and short). `bodies` are segments no route may touch (the line
+ * between the two pins of a moved part: a wire along it would run through the symbol). When every route is blocked
+ * the plain L is used.
+ */
+export function routeWire(F: Pt, M: Pt, hv: boolean, wires: BscWire[], pts: Set<string>, bodies: BscWire[] = []): Pt[] {
+  const c1: Pt = hv ? [M[0], F[1]] : [F[0], M[1]], c2: Pt = hv ? [F[0], M[1]] : [M[0], F[1]];
+  const first: Pt[] = [F, c1, M];
+  // only wires near the two ends can be in the way: filter once instead of per candidate
+  const m = 6, bx0 = Math.min(F[0], M[0]) - m, bx1 = Math.max(F[0], M[0]) + m, by0 = Math.min(F[1], M[1]) - m, by1 = Math.max(F[1], M[1]) + m;
+  const near = wires.filter(w => Math.max(w[0], w[2]) >= bx0 && Math.min(w[0], w[2]) <= bx1 && Math.max(w[1], w[3]) >= by0 && Math.min(w[1], w[3]) <= by1).concat(bodies);
+  if (!routeClash(first, F, M, near, pts)) return first;
+  const cand: Pt[][] = [[F, c2, M]];
+  const span = (a: number, b: number) => {
+    const lo = Math.min(a, b), hi = Math.max(a, b), mid = (a + b) / 2, out: number[] = [];
+    for (let v = lo - 4; v <= hi + 4; v++) if (v !== a && v !== b) out.push(v);
+    return out.sort((p, q) => Math.abs(p - mid) - Math.abs(q - mid));
+  };
+  for (const x of span(F[0], M[0])) cand.push([F, [x, F[1]], [x, M[1]], M]);
+  for (const y of span(F[1], M[1])) cand.push([F, [F[0], y], [M[0], y], M]);
+  for (const c of cand) if (!routeClash(c, F, M, near, pts)) return c;
+  return first;
+}
+
 /* ------------------------------------------------------------ selection transform with rubber-band wires */
 type PtMap = (p: Pt) => Pt;
 
@@ -272,35 +324,18 @@ function transformSelection(doc: BscDoc, ids: string[], f: PtMap): BscDoc {
     for (const sp of sh.pins) { const p = sheetPinAt(sh, sp); moved.set(pkey(p[0], p[1]), [p[0] + dx, p[1] + dy]); }
     return { ...sh, at: [sh.at[0] + dx, sh.at[1] + dy] as Pt };
   }) : undefined;
-  // wires with one moved end bend at a corner: keep the fixed end's direction, then turn. Two such wires from different
-  // pins can pick the same corner (a series part rotated in place: both wires bend at the part's centre), which would
-  // short the part; those wires take the other corner (turn first, then run straight) instead.
-  const bends: { fixed: Pt; mov: Pt; c1: Pt; c2: Pt; both: boolean }[] = [];
+  // Wires with one moved end are re-routed from their fixed end to the moved end (rubber band); so are the unselected
+  // pins / labels that touched a moved point (they keep their connection through a new wire). The routes are chosen
+  // after everything else is placed, so they can keep clear of it (see routeWire).
+  const bends: { fixed: Pt; mov: Pt; hv: boolean }[] = [];
   doc.wires.forEach((w, i) => {
     if (selWires.has(i)) { const a = f([w[0], w[1]]), b = f([w[2], w[3]]); wires.push([a[0], a[1], b[0], b[1]]); return; }
     const ma = moved.get(pkey(w[0], w[1])), mb = moved.get(pkey(w[2], w[3]));
     if (!ma && !mb) { wires.push(w); return; }
     const a: Pt = ma || [w[0], w[1]], b: Pt = mb || [w[2], w[3]];
     if (a[0] === b[0] || a[1] === b[1]) { wires.push([a[0], a[1], b[0], b[1]]); return; }
-    const horiz = w[1] === w[3];
-    const fixed = ma ? b : a, mov = ma ? a : b;
-    const c1: Pt = horiz ? [mov[0], fixed[1]] : [fixed[0], mov[1]];
-    const c2: Pt = horiz ? [fixed[0], mov[1]] : [mov[0], fixed[1]];
-    bends.push({ fixed, mov, c1, c2, both: !!(ma && mb) });
+    bends.push({ fixed: ma ? b : a, mov: ma ? a : b, hv: w[1] === w[3] });
   });
-  if (bends.length) {
-    // who claims a point: the wire ends that bend there, and every new position of a moved connection point
-    const claims = new Map<string, Set<string>>();
-    const claim = (p: Pt, owner: Pt) => { const k = pkey(p[0], p[1]); let s = claims.get(k); if (!s) claims.set(k, s = new Set()); s.add(pkey(owner[0], owner[1])); };
-    for (const np of moved.values()) claim(np, np);
-    for (const b of bends) claim(b.c1, b.mov);
-    const clash = (p: Pt) => (claims.get(pkey(p[0], p[1]))?.size || 0) > 1;
-    for (const b of bends) {
-      const c = !b.both && clash(b.c1) ? b.c2 : b.c1;
-      wires.push([b.fixed[0], b.fixed[1], c[0], c[1]], [c[0], c[1], b.mov[0], b.mov[1]]);
-    }
-  }
-  // pins of parts / labels that stay put but touched a moved point keep their connection through a new wire
   const stay = new Set<string>();
   for (const p of doc.parts) if (!sel.has(p.id)) for (const q of p.pins) stay.add(pkey(q[0], q[1]));
   for (const l of doc.labels) if (!sel.has(labelId(l))) stay.add(pkey(l.at[0], l.at[1]));
@@ -313,7 +348,21 @@ function transformSelection(doc: BscDoc, ids: string[], f: PtMap): BscDoc {
     const [ox, oy] = k.split(',').map(Number);
     if (ox === np[0] && oy === np[1]) continue;
     if (ox === np[0] || oy === np[1]) wires.push([ox, oy, np[0], np[1]]);
-    else wires.push([ox, oy, np[0], oy], [np[0], oy, np[0], np[1]]);
+    else bends.push({ fixed: [ox, oy], mov: np, hv: true });
+  }
+  if (bends.length) {
+    const pts = new Set<string>();
+    for (const p of parts) for (const q of p.pins) pts.add(pkey(q[0], q[1]));
+    for (const l of labels) pts.add(pkey(l.at[0], l.at[1]));
+    for (const o of [...(power || []), ...(globals || []), ...(ports || [])]) pts.add(pkey(o.at[0], o.at[1]));
+    for (const sh of sheets || []) for (const sp of sh.pins || []) { const q = sheetPinAt(sh, sp); pts.add(pkey(q[0], q[1])); }
+    for (const bd of bends) pts.add(pkey(bd.fixed[0], bd.fixed[1])); // a route must not run through another wire's fixed end
+    const bodies: BscWire[] = [];
+    for (const p of parts) if (sel.has(p.id) && p.pins.length === 2 && (p.pins[0][0] === p.pins[1][0] || p.pins[0][1] === p.pins[1][1])) bodies.push([p.pins[0][0], p.pins[0][1], p.pins[1][0], p.pins[1][1]]);
+    for (const bd of bends) {
+      const route = routeWire(bd.fixed, bd.mov, bd.hv, wires, pts, bodies);
+      for (let i = 0; i + 1 < route.length; i++) wires.push([route[i][0], route[i][1], route[i + 1][0], route[i + 1][1]]);
+    }
   }
   const probes = doc.probes.map(pr => {
     const out = { ...pr };
@@ -361,11 +410,27 @@ export function selectionMap(doc: BscDoc, op: { op: 'move'; ids: string[]; dx: n
   if (op.op === 'move') return q => [q[0] + op.dx, q[1] + op.dy];
   const pts = selectionPoints(doc, op.ids);
   if (!pts.length) return null;
-  const [cx, cy] = center(pts);
-  const dir = op.op === 'rotate' ? (op.dir || 1) : 1;
-  return op.op === 'rotate'
-    ? (q => (dir > 0 ? [cx - (q[1] - cy), cy + (q[0] - cx)] : [cx + (q[1] - cy), cy - (q[0] - cx)]))
-    : (q => [2 * cx - q[0], q[1]]);
+  let x0 = Infinity, y0 = Infinity, x1 = -Infinity, y1 = -Infinity;
+  for (const p of pts) { x0 = Math.min(x0, p[0]); y0 = Math.min(y0, p[1]); x1 = Math.max(x1, p[0]); y1 = Math.max(y1, p[1]); }
+  const whole = pts.every(p => Number.isInteger(p[0]) && Number.isInteger(p[1])); // graphics may sit on fractional points
+  if (op.op === 'mirror') {
+    // about the exact centre of the selection: x -> (x0 + x1) - x stays on the grid and mirroring twice is the identity
+    const sx = whole ? x0 + x1 : 2 * Math.round((x0 + x1) / 2);
+    return q => [sx - q[0], q[1]];
+  }
+  // A quarter turn about (cx, cy) keeps grid points on the grid only when cx and cy are both whole or both half
+  // numbers. The exact centre of the selection is used when it qualifies, so turning four times returns every
+  // point to where it started. Otherwise (odd width with even height or the reverse) the turn is about the anchor of
+  // the first part, which stays put however often the selection is turned, or about a rounded centre.
+  let cx = (x0 + x1) / 2, cy = (y0 + y1) / 2;
+  if (!whole) [cx, cy] = center(pts);
+  else if (((x0 + x1) & 1) !== ((y0 + y1) & 1)) {
+    const anchored = doc.parts.find(p => op.ids.includes(p.id) && partOrient(p));
+    const o = anchored ? partOrient(anchored) : null;
+    [cx, cy] = o ? o.off : center(pts);
+  }
+  const dir = op.dir || 1;
+  return q => (dir > 0 ? [cx - (q[1] - cy), cy + (q[0] - cx)] : [cx + (q[1] - cy), cy - (q[0] - cx)]);
 }
 
 /** Every selectable element id of a document (parts, wires, labels, flags, graphics, sheets, buses; probes on request). */
@@ -522,7 +587,7 @@ export function applyOp(doc: BscDoc, op: Op): OpResult {
         np = { ...part, variant: v, p };
         const pins = relayout(part, v, p);
         if (pins && (pins.length !== part.pins.length || pins.some((q, k) => !eqPt(q, part.pins[k])))) { np.pins = pins; kind = 'topology'; }
-        else kind = part.type === 'reg' ? 'params' : 'meta';
+        else kind = 'params'; // some variants change the physics (body diode, pin function): the live engine must rebuild the part
       } else if (op.key === 'pins') {
         np = { ...part, pins: (op.value as Pt[]).map(q => [q[0], q[1]] as Pt) };
         kind = 'topology';
