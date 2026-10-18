@@ -362,3 +362,29 @@ fn zero_ohm_resistor_is_a_link() {
     let (_, d) = one(&b);
     assert_eq!((d.ty.as_str(), d.variant.as_deref()), ("jumper", Some("link0")));
 }
+
+/// B-16: a Wurth part number in the Value field is not a capacitance.
+#[test]
+fn part_number_in_value_field_keeps_the_default_and_warns() {
+    let mut b = B::new();
+    b.sym("C1", "Device:C", "865080545012", 1, &[("1", "~", "passive"), ("2", "~", "passive")], &[]);
+    let (_, d) = one(&b);
+    assert_eq!(d.ty, "cap");
+    assert!(d.p.get("c").is_none(), "c must stay the default, got {:?}", d.p.get("c"));
+    assert_eq!(d.p["mpn"], "865080545012");
+    assert_eq!(d.warnings.len(), 1, "{:?}", d.warnings);
+    assert!(d.warnings[0].contains("C1") && d.warnings[0].contains("865080545012"), "{}", d.warnings[0]);
+    // implausible values by kind
+    use bs_import::values::Kind;
+    assert!(matcher::implausible_value("2", Kind::Cap, Some(2.0), false).is_some());
+    assert!(matcher::implausible_value("2", Kind::Cap, Some(2.0), true).is_none(), "supercaps may exceed 1 F");
+    assert!(matcher::implausible_value("10T", Kind::Res, Some(1e13), false).is_some());
+    assert!(matcher::implausible_value("2k", Kind::Ind, Some(2e3), false).is_some());
+    assert!(matcher::implausible_value("4k7", Kind::Res, Some(4.7e3), false).is_none());
+    assert!(matcher::implausible_value("12345678", Kind::Res, Some(1.2345678e7), false).is_none(), "8 digits is still a value");
+    // a real value still works
+    let mut b2 = B::new();
+    b2.sym("R1", "Device:R", "4k7", 1, &[("1", "~", "passive"), ("2", "~", "passive")], &[]);
+    let (_, d2) = one(&b2);
+    assert!(d2.warnings.is_empty());
+}
