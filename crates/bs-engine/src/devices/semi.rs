@@ -61,7 +61,18 @@ pub struct DiodeModel {
 
 impl DiodeModel {
     pub fn from_part(p: &Part, led: bool) -> DiodeModel {
-        let (is, n, rs) = if led { (1e-18, 1.9, 2.0) } else { (1e-14, 1.0, 0.0) };
+        let (is, n, rs) = if led {
+            // defaults by colour (about 1.9 / 2.0 / 2.2 / 3.2 V at 20 mA)
+            match p.str("color").unwrap_or("red").to_ascii_lowercase().as_str() {
+                "orange" | "yellow" | "amber" => (1e-19, 1.9, 2.0),
+                "green" => (1e-20, 2.0, 2.0),
+                "blue" | "white" | "uv" | "violet" | "pink" => (1e-22, 2.6, 2.0),
+                "ir" | "infrared" => (1e-16, 1.6, 1.0),
+                _ => (1e-18, 1.9, 2.0),
+            }
+        } else {
+            (1e-14, 1.0, 0.0)
+        };
         let bv = if p.has("bv") && p.num("bv", f64::INFINITY).is_finite() { Some(p.num("bv", 0.0)) } else { None };
         DiodeModel {
             is: p.num("is", is),
@@ -569,7 +580,8 @@ impl Mos {
     /// Drain current eval (ngspice MOS1 Shichman-Hodges). Returns (cdrain, gm, gds, gmbs, von).
     fn ids(&self, vgs: f64, vds: f64, vbs: f64, vbd: f64, vgd: f64, mode: f64) -> (f64, f64, f64, f64, f64) {
         let tphi = self.phi;
-        let tvbi = self.vto - self.gamma * tphi.sqrt();
+        // ngspice MOS1temp: tVbi = vto - type * gamma * sqrt(phi)
+        let tvbi = self.vto - self.ty * self.gamma * tphi.sqrt();
         let vb = if mode > 0.0 { vbs } else { vbd };
         let sarg = if vb <= 0.0 {
             (tphi - vb).sqrt()

@@ -1,17 +1,15 @@
 //! Mixed-signal control: `pwmgen` (analog PWM modulator) and `ctrl`
 //! (programmable controller running Rhai code).
 
-use std::cell::RefCell;
-use std::rc::Rc;
 
-use rhai::{Dynamic, Engine as Rhai, EvalAltResult, Map, Position, Scope, AST};
 
 use crate::circuit::Part;
 use crate::device::{Device, DigitalValue, Edge, G2};
-use crate::diag::{codes, eng, Diag};
+use crate::diag::Diag;
 use crate::engine::{AcceptCtx, LoadCtx, Setup, States};
 
 /// Tolerance for "the step landed on this instant".
+#[cfg_attr(not(feature = "script"), allow(dead_code))]
 fn at_instant(t: f64, inst: f64) -> bool {
     (t - inst).abs() <= 1e-12 + 1e-9 * inst.abs()
 }
@@ -127,6 +125,16 @@ impl Device for PwmGen {
     }
 }
 
+#[cfg(feature = "script")]
+pub use script::*;
+
+#[cfg(feature = "script")]
+mod script {
+use super::*;
+use rhai::{Dynamic, Engine as Rhai, EvalAltResult, Map, Position, Scope, AST};
+use std::cell::RefCell;
+use std::rc::Rc;
+use crate::diag::{codes, eng};
 // ---------------------------------------------------------------- ctrl
 
 #[derive(Clone, Debug)]
@@ -560,4 +568,5 @@ impl Device for Ctrl {
     fn update(&mut self, _p: &Part) -> Result<bool, Diag> {
         Ok(false)
     }
+}
 }
