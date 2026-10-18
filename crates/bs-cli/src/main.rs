@@ -42,15 +42,19 @@ struct Args {
     opts: Vec<(String, String)>,
     #[allow(dead_code)]
     flags: Vec<String>,
+    /// every option / switch name as typed (`--stp`, `-x`), for the unknown-option error
+    typed: Vec<(String, String)>,
 }
 
 impl Args {
     fn parse(v: &[String]) -> Args {
-        let mut a = Args { pos: vec![], opts: vec![], flags: vec![] };
+        let mut a = Args { pos: vec![], opts: vec![], flags: vec![], typed: vec![] };
         let mut i = 0;
         while i < v.len() {
             let s = &v[i];
             if let Some(name) = s.strip_prefix("--").or_else(|| if s.len() == 2 && s.starts_with('-') { Some(&s[1..]) } else { None }) {
+                let bare = name.split_once('=').map_or(name, |(k, _)| k);
+                a.typed.push((bare.to_string(), s.split_once('=').map_or(s.as_str(), |(k, _)| k).to_string()));
                 if let Some((k, val)) = name.split_once('=') {
                     a.opts.push((k.to_string(), val.to_string()));
                 } else if i + 1 < v.len() && !(v[i + 1].starts_with("--")) && !is_flag(name) {
@@ -69,6 +73,39 @@ impl Args {
     fn opt(&self, names: &[&str]) -> Option<&str> {
         self.opts.iter().rev().find(|(k, _)| names.contains(&k.as_str())).map(|(_, v)| v.as_str())
     }
+}
+
+/// Options and switches each command reads (`None` = free-form: tline-calc takes geometry keys).
+/// Anything else is a typo (`--stp 10m`) that would silently run with the default.
+fn known_options(cmd: &str, a: &Args) -> Option<&'static [&'static str]> {
+    Some(match cmd {
+        "validate" | "verify-status" | "mcp" => &[],
+        "op" => &["out", "o"],
+        "tran" => &["stop", "tstop", "max-step", "maxstep", "step", "out", "o"],
+        "ac" => &["source", "src", "fstart", "f-start", "fstop", "f-stop", "ppd", "pts-per-dec", "points", "out", "o"],
+        "dc" => &["source", "src", "start", "stop", "step", "out", "o"],
+        "render" => &["png", "o", "out", "scale"],
+        "export-spice" => &["o", "out"],
+        "ngspice" => &["analysis", "a", "out", "o"],
+        "verify" => &["all", "grid", "failures", "html", "json"],
+        "verify-vendor" => &["models", "html"],
+        "verify-approx" => &["models", "json"],
+        "report" => &["html", "o", "out", "svg", "fft"],
+        "tline-calc" if a.pos.first().is_some_and(|f| f.ends_with(".bsc")) => &["part", "p"],
+        "parts" => &["query", "q", "template", "t", "kind", "o", "out"],
+        "import" => &["schematic", "s", "out", "o", "report", "r", "no-supplies", "flat", "quiet", "q"],
+        "models" => &["kind", "k", "limit", "n", "jobs", "j", "force", "retry-broken", "mpn", "catalog", "timeout", "models-only", "progress"],
+        "serve" => &["port", "p"],
+        _ => return None,
+    })
+}
+
+/// First option or switch `cmd` does not know, as typed (`--stp`).
+fn unknown_option(cmd: &str, a: &Args) -> Option<String> {
+    let known = known_options(cmd, a)?;
+    let names = a.opts.iter().map(|(k, _)| k).chain(&a.flags);
+    let bad = names.filter(|n| !matches!(n.as_str(), "help" | "h")).find(|n| !known.contains(&n.as_str()))?;
+    Some(a.typed.iter().find(|(k, _)| k == bad).map_or_else(|| format!("--{bad}"), |(_, t)| t.clone()))
 }
 
 fn is_flag(name: &str) -> bool {
@@ -105,6 +142,11 @@ fn main() -> ExitCode {
         return ExitCode::from(2);
     };
     let args = Args::parse(&argv[1..]);
+    if let Some(o) = unknown_option(&cmd, &args) {
+        let known = known_options(&cmd, &args).unwrap_or(&[]);
+        let list = if known.is_empty() { "it takes no options".to_string() } else { format!("known: {}", known.iter().map(|k| if k.len() == 1 { format!("-{k}") } else { format!("--{k}") }).collect::<Vec<_>>().join(", ")) };
+        return usage_err(&format!("unknown option `{o}` for `{cmd}` ({list})"));
+    }
     match cmd.as_str() {
         "help" | "--help" | "-h" => {
             println!("{USAGE}");
@@ -605,6 +647,23 @@ mod tests {
             assert!(a.flags.iter().any(|f| format!("--{f}") == sw), "{sw} should be a flag");
             assert_eq!(a.opt(&["out"]), Some("x.bsc"));
         }
+    }
+
+    #[test]
+    fn unknown_options_are_reported() {
+        let a = args(&["f.bsc", "--stp", "10m"]);
+        assert_eq!(unknown_option("tran", &a).as_deref(), Some("--stp"));
+        let a = args(&["f.bsc", "--stop", "10m", "--max-step=1u", "-o", "w.csv"]);
+        assert_eq!(unknown_option("tran", &a), None);
+        // a stray switch, a single-letter typo, an option on a command that takes none
+        assert_eq!(unknown_option("op", &args(&["f.bsc", "--quiet"])).as_deref(), Some("--quiet"));
+        assert_eq!(unknown_option("dc", &args(&["f.bsc", "-x", "1"])).as_deref(), Some("-x"));
+        assert_eq!(unknown_option("validate", &args(&["dir", "--all"])).as_deref(), Some("--all"));
+        assert_eq!(unknown_option("verify", &args(&["dir", "--all", "--failures"])), None);
+        // tline-calc geometry keys are free-form; with a .bsc only --part
+        assert_eq!(unknown_option("tline-calc", &args(&["microstrip", "--w", "3m"])), None);
+        assert_eq!(unknown_option("tline-calc", &args(&["f.bsc", "--w", "3m"])).as_deref(), Some("--w"));
+        assert_eq!(unknown_option("tran", &args(&["f.bsc", "--help"])), None);
     }
 
     #[test]
