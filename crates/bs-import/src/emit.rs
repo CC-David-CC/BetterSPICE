@@ -82,12 +82,14 @@ fn gp(p: Pt, g: i64) -> Gp {
     (((p.0 as f64) / g as f64).round() as i32, ((p.1 as f64) / g as f64).round() as i32)
 }
 
-/// Pick the grid size so no two different nets land on one grid point.
+/// Pick the grid: the coarsest of 1.27 / 0.635 / 0.254 / 0.127 mm that keeps every connection point exactly on
+/// the grid (KiCad's 50 mil grid lands on ours 1:1); otherwise the one with the fewest net collisions.
 fn choose_grid(ir: &Ir, nl: &Netlist) -> (i64, usize) {
     let base = ir.iu_per_grid.max(1);
     let mut best = (base, usize::MAX);
     for div in [1i64, 2, 5, 10] {
         let g = base / div;
+        let off = nl.point_net.keys().filter(|(_, p)| p.0 % g != 0 || p.1 % g != 0).count();
         let mut seen: HashMap<(usize, Gp), usize> = HashMap::new();
         let mut conflicts = 0;
         for (&(s, p), &n) in &nl.point_net {
@@ -96,12 +98,16 @@ fn choose_grid(ir: &Ir, nl: &Netlist) -> (i64, usize) {
                 _ => {}
             }
         }
-        if conflicts == 0 {
+        if off == 0 && conflicts == 0 {
             return (g, 0);
         }
         if conflicts < best.1 {
             best = (g, conflicts);
         }
+    }
+    if best.1 == 0 {
+        // nothing exact: the finest grid keeps the drawing closest to the source
+        return (base / 10, 0);
     }
     best
 }
@@ -255,6 +261,13 @@ pub fn build(ir: &Ir, nl: &Netlist, ms: &[Matched], opts: &Options) -> Built {
             } else {
                 place_fixed(&mut placer, &layout.pins, &src_pt, &place_nets, gp(anchor.at, g), orient_of(anchor))
             };
+            if std::env::var("BSI_PLACE").map(|v| v == d.id).unwrap_or(false) {
+                for (k, sp) in src_pt.iter().enumerate() {
+                    if let Some(q) = sp {
+                        eprintln!("{} pin {k}: src {:?} net {} occ {:?} wire_in {:?} taken {:?} -> placed {:?}", d.id, q, place_nets[k], placer.occ.get(q), placer.wire_in.get(q), placer.pins_taken.get(q), pins[k]);
+                    }
+                }
+            }
             for (k, &p) in pins.iter().enumerate() {
                 placer.pins_taken.insert(p, place_nets[k]);
                 if nets[k] != NO_NET {
@@ -332,6 +345,10 @@ pub fn build(ir: &Ir, nl: &Netlist, ms: &[Matched], opts: &Options) -> Built {
     let mut gnd_k = 0;
     for (si, s) in ir.syms.iter().enumerate() {
         let Some(_) = &s.power else { continue };
+        // PWR_FLAG and friends (no power-input pin) are ERC markers, not nets
+        if !s.pins.iter().any(|p| p.etype == "power_in") {
+            continue;
+        }
         let name = netlist::power_net_name(s);
         for (pi, p) in s.pins.iter().enumerate() {
             let q = gp(p.at, g);
@@ -586,8 +603,22 @@ fn add_supplies(ir: &Ir, nl: &Netlist, docs: &mut [EDoc], diags: &mut Vec<Diag>)
     }
     // the root drawing extent, to put the sources beside it
     let root = &mut docs[0];
-    let maxx = root.wires.iter().map(|w| w[0].max(w[2])).chain(root.parts.iter().flat_map(|p| p.pins.iter().map(|q| q.0))).max().unwrap_or(0);
-    let miny = root.wires.iter().map(|w| w[1].min(w[3])).chain(root.parts.iter().flat_map(|p| p.pins.iter().map(|q| q.1))).min().unwrap_or(0);
+    let mut xs: Vec<i32> = Vec::new();
+    let mut ys: Vec<i32> = Vec::new();
+    for w in &root.wires {
+        xs.extend([w[0], w[2]]);
+        ys.extend([w[1], w[3]]);
+    }
+    for q in root.parts.iter().flat_map(|p| p.pins.iter()).chain(root.labels.iter().map(|l| &l.1)).chain(root.globals.iter().map(|l| &l.1)).chain(root.power.iter().map(|l| &l.1)).chain(root.occ.keys()) {
+        xs.push(q.0);
+        ys.push(q.1);
+    }
+    for sh in &root.sheets {
+        xs.push(sh.at.0 + sh.size.0);
+        ys.push(sh.at.1);
+    }
+    let maxx = xs.iter().copied().max().unwrap_or(0);
+    let miny = ys.iter().copied().min().unwrap_or(0);
     let mut out = Vec::new();
     let mut k = 0;
     for (nm, net) in names {
