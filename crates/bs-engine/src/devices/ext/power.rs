@@ -140,16 +140,25 @@ fn ldo_i(p: &LdoP, v: &[f64], i: &mut [f64]) {
     let (vin, vout, vr) = (s * vin, s * vout, s * vref_n);
     let target = if p.adj { p.vref } else { p.vset };
     let en = if p.has_en { sigmoid((ven - vref_n - p.ven_on) / 0.05) } else { 1.0 };
-    let w = 1e-3 * p.ilim;
+    let w = 1e-4 * p.ilim;
     let ireg = (target - (vout - vr)) / p.rout;
     let ido = (vin - vout) / p.rdo;
     let ip = smin(smin(ireg, ido, w), p.ilim, w);
-    let ip = en * smax(ip, 0.0, w);
+    // the pass element only sources, but the error amplifier can pull OUT down by a small
+    // isink (output stage / feedback divider): with no DC load (ceramic caps only, a common
+    // board case) OUT stays in regulation with slope 1/rout instead of floating up on the
+    // smooth-max tail (singular / runaway op)
+    // (the window is >> w so the dropout corner, where smin dips w / 2 below zero, stays inside)
+    let isink = 1e-3_f64.min(0.05 * p.ilim);
+    let ip = en * smax(ip, -isink, 0.1 * isink);
     let iq = p.iq * (vin - vr).max(0.0).min(1.0);
+    // internal feedback divider / active discharge: 1 Mohm OUT -> REF, so a disabled or
+    // unpowered regulator still defines OUT (LP5907-style output discharge)
+    let ipd = 1e-6 * (vout - vr);
     // currents into the part: IN gives ip + iq, OUT takes ip, REF takes iq (adj: iadj out of ADJ)
     i[0] = s * (ip + iq);
-    i[1] = -s * ip;
-    i[2] = -s * iq;
+    i[1] = -s * ip + s * ipd;
+    i[2] = -s * iq - s * ipd;
     if p.adj {
         // LM317: the quiescent current leaves through OUT, iadj out of ADJ
         i[1] -= s * iq;
@@ -171,8 +180,10 @@ pub struct Ldo {
     p: LdoP,
     pins: [Option<usize>; 5],
     nets: [usize; 5],
-    fd: FdBlock,
+    fd: FdLim,
     en_g: G2,
+    /// NC pin: 1 nS to the reference so a stub net on it is defined
+    nc: Option<(usize, usize, G2)>,
     v: [f64; 5],
     i: [f64; 5],
 }
@@ -204,21 +215,30 @@ impl Ldo {
             iq: p.num("iq", 50e-6),
             iadj: p.num("iadj", 50e-6),
         };
-        Ok(Box::new(Ldo { p: lp, pins, nets, fd: FdBlock::default(), en_g: G2::default(), v: [0.0; 5], i: [0.0; 5] }))
+        let nc = idx(names, "NC").filter(|&k| k < p.nets.len()).map(|k| (k, p.nets[k], G2::default()));
+        Ok(Box::new(Ldo { p: lp, pins, nets, fd: FdLim::default(), en_g: G2::default(), nc, v: [0.0; 5], i: [0.0; 5] }))
     }
 }
 
 impl Device for Ldo {
     fn setup(&mut self, s: &mut Setup) {
-        self.fd = FdBlock::new(s, &self.nets);
+        // OUT - REF is step-limited: in current limit and in sink limit the output is flat
+        // (1 uS), and Newton otherwise bounces between the two (+600 kV / -1 kV)
+        self.fd = FdLim::new(s, &self.nets, &[(1, 2)], 1.0);
         // EN input: 1 Mohm to the reference so an open EN is defined (low)
         self.en_g = G2::new(s, self.nets[3], self.nets[2]);
+        if let Some((_, n, g)) = self.nc.as_mut() {
+            *g = G2::new(s, *n, self.nets[2]);
+        }
     }
     fn load(&mut self, cx: &mut LoadCtx) {
         let p = self.p;
         self.fd.load(cx, |v, i| ldo_i(&p, v, i));
         if self.p.has_en {
             self.en_g.conductance(cx, 1e-6);
+        }
+        if let Some((_, _, g)) = &self.nc {
+            g.conductance(cx, 1e-9);
         }
     }
     fn pin_currents(&self, x: &[f64], _st: &States, out: &mut [f64]) {
@@ -240,6 +260,11 @@ impl Device for Ldo {
             let ie = (x[self.nets[3]] - x[self.nets[2]]) * 1e-6;
             out[e] += ie;
             out[r] -= ie;
+        }
+        if let (Some((k, n, _)), Some(r)) = (&self.nc, self.pins[2]) {
+            let i = (x[*n] - x[self.nets[2]]) * 1e-9;
+            out[*k] += i;
+            out[r] -= i;
         }
         let _ = (self.v, self.i);
     }
@@ -268,8 +293,10 @@ fn buck_core(p: &BuckP, en: f64, vr: f64, v: &[f64]) -> (f64, f64) {
     let e = vr - vfb;
     let w = 1e-4 * p.ilim;
     let ic = smin(smax(p.kp * e + c, 0.0, w), p.ilim, w);
-    let comp = sigmoid((p.dmax * vin - vsw) / 0.05);
-    let i = en * ic * comp;
+    // compliance: V(SW) cannot exceed dmax V(IN): the headroom acts as a 10 S source
+    // impedance (the old sigmoid let a lightly loaded output in dropout rise above VIN)
+    let head = 10.0 * (p.dmax * vin - vsw);
+    let i = en * smax(smin(ic, head, w), 0.0, w);
     (i, (vsw / vin.max(0.1)).clamp(0.0, 1.0))
 }
 
@@ -280,7 +307,13 @@ fn buck_i(p: &BuckP, en: f64, vr: f64, v: &[f64], i: &mut [f64]) {
     i[1] = -isrc + 1e-9 * vsw;
     i[0] = isrc * vsw.max(0.0) / vin + isrc * isrc * p.ron / vin;
     i[2] = -(i[0] + i[1]);
-    i[3] = 0.0;
+    // anti-windup: the integrator state (amps) is held within -0.1 .. 1.1 ilim by 10 S beyond
+    // a hyperbolic knee; in dropout (Vout setpoint above dmax VIN) or with no load it used to
+    // wind up against the 1 nS leak to ~1e8 and the op did not converge
+    let c = v[3];
+    let w = 1e-3 * p.ilim;
+    let knee = |x: f64| 0.5 * (x + (x * x + w * w).sqrt());
+    i[3] = 10.0 * (knee(c - 1.1 * p.ilim) - knee(-0.1 * p.ilim - c));
     i[4] = 0.0;
 }
 
@@ -288,7 +321,7 @@ pub struct BuckIc {
     id: String,
     nets: Vec<usize>,
     pv: BuckP,
-    fd: FdBlock,
+    fd: FdLim,
     dnode: usize,
     st: usize,
     h: [usize; 3],
@@ -315,7 +348,7 @@ impl BuckIc {
             id: p.id.clone(),
             nets: p.nets.clone(),
             pv: BuckP { ron: p.num("ron_hs", 0.1), dmax: p.num("dmax", 0.95), kp: 2.0, ilim: p.num("ilim", 3.0) },
-            fd: FdBlock::default(),
+            fd: FdLim::default(),
             dnode: 0,
             st: 0,
             h: [0; 3],
@@ -347,7 +380,9 @@ impl Device for BuckIc {
     fn setup(&mut self, s: &mut Setup) {
         self.dnode = s.internal("duty");
         let n = &self.nets;
-        self.fd = FdBlock::new(s, &[n[0], n[1], n[2], self.dnode, n[3]]);
+        // SW and the integrator state are step-limited: the switch current is flat at 0 and at
+        // ilim, and Newton otherwise jumps the output by kV from either clamp (board op failures)
+        self.fd = FdLim::new(s, &[n[0], n[1], n[2], self.dnode, n[3]], &[(1, 2), (3, 2)], 1.0);
         self.st = s.state_charge();
         self.h = [s.entry(self.dnode, self.dnode), s.entry(self.dnode, n[3]), s.entry(self.dnode, n[2])];
         if let Some((pg, g)) = self.pg.as_mut() {
