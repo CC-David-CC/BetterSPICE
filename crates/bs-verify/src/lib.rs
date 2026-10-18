@@ -411,10 +411,12 @@ fn diags_text(d: &[bs_engine::Diag]) -> String {
 }
 
 fn ng_text(e: &bs_ngspice::NgError) -> String {
-    if e.log.is_empty() {
+    // the message carries ngspice's reasons; add the last log lines for context
+    let n = e.log.len();
+    if n == 0 {
         e.message.clone()
     } else {
-        format!("{} ({})", e.message, e.log.join(" | "))
+        format!("{} (ngspice log, last lines: {})", e.message, e.log[n.saturating_sub(6)..].join(" | "))
     }
 }
 
