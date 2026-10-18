@@ -1,0 +1,29 @@
+{
+  "bsc": 1,
+  "name": "TVS diode clamping a surge on a 24 V line",
+  "category": "Protection",
+  "description": "A 500 V, 8/20 µs-shaped surge (VS) rides on the 24 V supply line through 2 Ω of wiring. D1, an SMBJ24A-class TVS (breakdown ≈ 27 V), stays off at 24 V and clamps the surge to under 45 V at the load while it conducts over 200 A for a few microseconds. Delete D1 to see the full 500 V reach the load.",
+  "sim": {"dt":1e-8,"speed":0.00002,"vRange":50,"simulate":{"stop":0.00015,"maxStep":2e-8}},
+  "parts": [
+    {"id":"VS","type":"vpwl","pins":[[2,4],[2,9]],"p":{"points":[[0,0],[0.00002,0],[0.000028,500],[0.00004,250],[0.00007,60],[0.00011,0],[0.00015,0]]}},
+    {"id":"VDC","type":"vdc","pins":[[2,9],[2,14]],"p":{"v":24}},
+    {"id":"RW","type":"res","pins":[[5,4],[9,4]],"p":{"r":2}},
+    {"id":"D1","type":"diode","variant":"tvs","pins":[[12,13],[12,9]],"p":{"is":1e-12,"n":1.5,"bv":27,"ibv":0.001,"rs":0.07,"cj0":5e-10}},
+    {"id":"RL","type":"res","pins":[[18,9],[18,13]],"p":{"r":24}},
+    {"id":"GND1","type":"gnd","pins":[[8,18]]}
+  ],
+  "wires": [
+    [2,14,2,18], [2,4,4,4], [4,4,5,4], [9,4,10,4], [10,4,12,4], [12,4,18,4],
+    [12,4,12,9], [12,13,12,18], [18,4,18,9], [18,13,18,18], [2,18,8,18], [8,18,12,18],
+    [12,18,18,18]
+  ],
+  "labels": [
+    {"name":"VLINE","at":[2,4]},
+    {"name":"VLOAD","at":[18,4]}
+  ],
+  "probes": [
+    {"label":"Line (source side)","kind":"v","at":[2,4]},
+    {"label":"V load","kind":"v","at":[18,4]},
+    {"label":"I TVS","kind":"i","part":"D1"}
+  ]
+}

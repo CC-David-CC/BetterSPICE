@@ -381,7 +381,20 @@ mod imp {
     }
     pub fn ac(json: &str, source: &str, f_start: f64, f_stop: f64, pts_per_dec: u32) -> Result<JsValue, JsValue> {
         let c = load(json)?;
-        e::analysis::ac(&c, source, f_start, f_stop, pts_per_dec).map(|r| to_js(&r)).map_err(|d| throw(&d))
+        let r = e::analysis::ac(&c, source, f_start, f_stop, pts_per_dec).map_err(|d| throw(&d))?;
+        let js = to_js(&r);
+        // series with no AC response at all (magnitude clamped at -300 dB): flags: ["zero"]
+        if let Ok(series) = Reflect::get(&js, &JsValue::from_str("series")) {
+            let arr = Array::from(&series);
+            for (k, s) in r.series.iter().enumerate() {
+                let fl = Array::new();
+                if s.is_zero() {
+                    fl.push(&JsValue::from_str("zero"));
+                }
+                let _ = Reflect::set(&arr.get(k as u32), &JsValue::from_str("flags"), &fl);
+            }
+        }
+        Ok(js)
     }
     pub fn dc_sweep(json: &str, source: &str, start: f64, stop: f64, step: f64) -> Result<JsValue, JsValue> {
         let c = load(json)?;
@@ -553,6 +566,7 @@ pub fn import_file(bytes: &[u8], name: &str, options: Option<String>) -> Result<
     let opts = bs_import::Options {
         add_supplies: o.get("addSupplies").and_then(|v| v.as_bool()).unwrap_or(true),
         flat: o.get("flat").and_then(|v| v.as_bool()).unwrap_or(false),
+        schematic: o.get("schematic").and_then(|v| v.as_str()).map(|s| s.to_string()),
     };
     let files = bs_import::MemFiles::default();
     match bs_import::import(name, bytes, &files, &opts) {

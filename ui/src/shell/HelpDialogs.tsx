@@ -3,6 +3,7 @@ import { dialog, closeDialog } from '@/state/ui';
 import { allCommands, commandsVersion } from './commands';
 import { MENUS } from './MenuBar';
 import { EDITOR_KEYS } from '@/editor/keys';
+import { appInfo } from '@/agent/desktop-shell';
 
 export function HelpDialogs() {
   commandsVersion.value;
@@ -13,7 +14,7 @@ export function HelpDialogs() {
           <div class="dlg-h"><h2>BetterSPICE</h2><span class="x">Esc to close</span></div>
           <div class="about-b">
             <p>A live circuit simulator with a real MNA engine, accurate SPICE runs through ngspice, a part standard you can fill from a datasheet, and an AI agent that works in the same view you do.</p>
-            <p class="muted">Version 0.1.0 · UI shell preview</p>
+            <AboutVersions />
           </div>
           <div class="dlg-f"><span class="grow" /><button class="btn2 pri" onClick={closeDialog}>Close</button></div>
         </div>
@@ -42,5 +43,24 @@ export function HelpDialogs() {
         </div>
       </div>
     </div>
+  );
+}
+
+/** Versions of the app, engines and runtime (desktop: from the Tauri `app_info` command, AG14). */
+function AboutVersions() {
+  const v = appInfo.value;
+  const rows: [string, string | undefined][] = [
+    ['Version', `${v.version}${v.mode === 'browser' ? ' (browser)' : ''}`],
+    ['Engine', v.engine],
+    ['ngspice', v.ngspice],
+    ['WebView2', v.webview],
+    ['Tauri', v.tauri],
+    ['System', v.os],
+    ['Settings and parts', v.configDir],
+  ];
+  return (
+    <table class="about-v muted" style={{ fontSize: '12px', borderCollapse: 'collapse', marginTop: '8px' }}>
+      <tbody>{rows.filter(r => r[1]).map(([k, val]) => <tr key={k}><td style={{ paddingRight: '14px', whiteSpace: 'nowrap' }}>{k}</td><td style={{ userSelect: 'text', wordBreak: 'break-all' }}>{val}</td></tr>)}</tbody>
+    </table>
   );
 }

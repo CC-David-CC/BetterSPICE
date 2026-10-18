@@ -430,8 +430,8 @@ fn looks_numeric(n: &str) -> bool {
 
 /// Model reference from the project (KiCad Sim.Library/Sim.Name, legacy Spice_Lib_File/Spice_Model).
 fn model_ref(s: &Sym) -> Option<(String, Option<String>)> {
-    let lib = field(s, &["Sim.Library", "Spice_Lib_File", "SpiceLibFile"]).map(|x| x.to_string());
-    let name = field(s, &["Sim.Name", "Spice_Model"]).map(|x| x.to_string());
+    let lib = field(s, &["Sim.Library", "Spice_Lib_File", "SpiceLibFile", "Spice Library", "SPICE Library", "SpiceLib"]).map(|x| x.to_string());
+    let name = field(s, &["Sim.Name", "Spice_Model", "Spice Model", "SPICEMODEL", "SPICE Model"]).map(|x| x.to_string());
     match (name, lib) {
         (Some(n), l) if !n.contains('(') && !n.contains(' ') && !looks_numeric(&n) => Some((n, l)),
         (None, Some(l)) => Some((String::new(), Some(l))),
@@ -815,11 +815,63 @@ pub fn box_dev(ir: &Ir, c: &Comp, ty: &str, title: &str, per_unit: Option<usize>
         })
         .collect();
     v.sort_by_key(|x| (match x.0 { 'l' => 0, 't' => 1, 'r' => 2, _ => 3 }, x.1, x.2));
+    // Keep the source spacing: KiCad / EasyEDA pin pitch (2.54 mm) equals our box pitch (2 grid units), so filler
+    // pins ("·", left open) in the gaps make our box pins land on the source pins row by row, and both sides of a
+    // pair share one range so left and right rows line up.
+    let items: Vec<(char, Option<usize>)> = {
+        let g = ir.iu_per_grid.max(1) as f64;
+        let plain: Vec<(char, Option<usize>)> = v.iter().map(|x| (x.0, Some(x.2))).collect();
+        let mut ok = true;
+        let mut pos: BTreeMap<char, Vec<(i64, usize)>> = BTreeMap::new();
+        for &(side, along, i) in &v {
+            let a = along as f64 / g;
+            if (a - a.round()).abs() > 0.05 {
+                ok = false;
+            }
+            pos.entry(side).or_default().push((a.round() as i64, i));
+        }
+        let mut out: Vec<(char, Option<usize>)> = Vec::new();
+        for pair in [['l', 'r'], ['t', 'b']] {
+            let all: Vec<i64> = pair.iter().flat_map(|s| pos.get(s).map(|v| v.iter().map(|x| x.0).collect::<Vec<_>>()).unwrap_or_default()).collect();
+            if all.is_empty() {
+                continue;
+            }
+            let both = pair.iter().all(|s| pos.get(s).map(|v| !v.is_empty()).unwrap_or(false));
+            for s in pair {
+                let Some(list) = pos.get(&s) else { continue };
+                let (lo, hi) = if both { (*all.iter().min().unwrap(), *all.iter().max().unwrap()) } else { (list.iter().map(|x| x.0).min().unwrap(), list.iter().map(|x| x.0).max().unwrap()) };
+                let mut seen = HashSet::new();
+                for &(p, _) in list {
+                    if (p - lo).rem_euclid(2) != 0 || !seen.insert(p) {
+                        ok = false;
+                    }
+                }
+                let mut y = lo;
+                while y <= hi {
+                    out.push((s, list.iter().find(|x| x.0 == y).map(|x| x.1)));
+                    y += 2;
+                }
+            }
+        }
+        let fillers = out.iter().filter(|x| x.1.is_none()).count();
+        if ok && fillers <= 2 * plain.len() + 4 {
+            // order like the editor: l, r, t, b (each side top-to-bottom / left-to-right)
+            out
+        } else {
+            plain
+        }
+    };
     let mut used: HashSet<String> = HashSet::new();
     let mut names = Vec::new();
     let mut pinout = Vec::new();
     let mut map = Vec::new();
-    for (side, _, i) in v {
+    for (side, slot) in items {
+        let Some(i) = slot else {
+            pinout.push(format!("\u{b7}:{side}"));
+            names.push("\u{b7}".to_string());
+            map.push(vec![]);
+            continue;
+        };
         let p = &c.pins[i];
         let base0 = clean_name(&p.name);
         let base0 = if base0.is_empty() || base0 == "~" { p.number.clone() } else { base0 };
@@ -959,8 +1011,8 @@ fn classify(ctx: &MatchCtx, c: &Comp, f: &Feat, notes: &mut Vec<String>) -> Outc
     let sim_type = field(s, &["Sim.Type"]).unwrap_or("").to_string();
     let sim_params = field(s, &["Sim.Params"]).unwrap_or("").to_string();
     let sim_pin_map = field(s, &["Sim.Pins"]).map(sim_pins);
-    let legacy_prim = field(s, &["Spice_Primitive"]).map(|x| x.to_ascii_uppercase());
-    let legacy_model = field(s, &["Spice_Model"]).map(|x| x.to_string());
+    let legacy_prim = field(s, &["Spice_Primitive", "SPICEPREFIX", "Spice Prefix", "SPICE Prefix"]).map(|x| x.to_ascii_uppercase());
+    let legacy_model = field(s, &["Spice_Model", "Spice Model", "SPICEMODEL", "SPICE Model"]).map(|x| x.to_string());
     let model = model_ref(s);
     if let Some(sd) = sim_dev.clone().or_else(|| legacy_prim.clone().map(|p| match p.as_str() {
         "Q" => if pnp(f) { "PNP".into() } else { "NPN".into() },
@@ -978,7 +1030,7 @@ fn classify(ctx: &MatchCtx, c: &Comp, f: &Feat, notes: &mut Vec<String>) -> Outc
                     }
                 }
             }
-            if let Some(seq) = field(s, &["Spice_Node_Sequence"]) {
+            if let Some(seq) = field(s, &["Spice_Node_Sequence", "Spice Pin Order", "SPICEPINORDER", "spicePinOrder", "Spice Node Sequence"]) {
                 let order: Vec<&str> = seq.split(|ch: char| ch.is_whitespace() || ch == ',').filter(|x| !x.is_empty()).collect();
                 if let Ok(k) = fallback_num.parse::<usize>() {
                     if let Some(sp) = order.get(k - 1) {
@@ -1901,7 +1953,7 @@ fn switch_dev(ctx: &MatchCtx, f: &Feat, c: &Comp, idx: &[usize]) -> Option<Dev> 
     None
 }
 
-fn conn_dev(ir: &Ir, f: &Feat, c: &Comp) -> Option<Dev> {
+fn conn_dev(ir: &Ir, _f: &Feat, c: &Comp) -> Option<Dev> {
     let idx = all_idx(c);
     let n = idx.len();
     let names: HashSet<&str> = idx.iter().map(|&i| c.pins[i].norm.as_str()).collect();
@@ -1923,9 +1975,38 @@ fn conn_dev(ir: &Ir, f: &Feat, c: &Comp) -> Option<Dev> {
     let mut sorted = nums.clone();
     sorted.sort();
     let contiguous = sorted.len() == n && sorted.iter().enumerate().all(|(k, &v)| v == k + 1);
-    if contiguous && (1..=40).contains(&n) {
+    // our 1xN / 2xN layouts only fit a source drawn the same way: one row in pin order, or two facing rows with
+    // odd pins on one side and even on the other; anything else keeps the source shape as a pass-through box
+    let geom_fits = {
+        let sp = |i: usize| &ir.syms[c.pins[i].sym].pins[c.pins[i].pin];
+        let num = |i: usize| c.pins[i].number.parse::<i64>().unwrap_or(0);
+        let mut by_num: Vec<usize> = idx.clone();
+        by_num.sort_by_key(|&i| num(i));
+        let sides: HashSet<char> = idx.iter().map(|&i| sp(i).side).collect();
+        let along = |i: usize| -> i64 {
+            let s = sp(i);
+            if s.side == 'l' || s.side == 'r' {
+                s.at.1
+            } else {
+                s.at.0
+            }
+        };
+        let monotonic = |v: &[usize]| v.windows(2).all(|w| along(w[1]) > along(w[0])) || v.windows(2).all(|w| along(w[1]) < along(w[0]));
+        if sides.len() == 1 {
+            monotonic(&by_num)
+        } else if sides.len() == 2 && n % 2 == 0 {
+            let odd: Vec<usize> = by_num.iter().copied().filter(|&i| num(i) % 2 == 1).collect();
+            let even: Vec<usize> = by_num.iter().copied().filter(|&i| num(i) % 2 == 0).collect();
+            let s_odd: HashSet<char> = odd.iter().map(|&i| sp(i).side).collect();
+            let s_even: HashSet<char> = even.iter().map(|&i| sp(i).side).collect();
+            s_odd.len() == 1 && s_even.len() == 1 && s_odd != s_even && monotonic(&odd) && monotonic(&even)
+        } else {
+            false
+        }
+    };
+    if contiguous && (1..=40).contains(&n) && geom_fits {
         let sides: HashSet<char> = idx.iter().map(|&i| ir.syms[c.pins[i].sym].pins[c.pins[i].pin].side).collect();
-        let two_rows = sides.len() == 2 && n % 2 == 0 && (has_any(&f.all, &["2x", "02x", "odd_even", "double", "dual"]) || sides.contains(&'l') && sides.contains(&'r'));
+        let two_rows = sides.len() == 2 && n % 2 == 0;
         let (variant, cnt) = if two_rows && n / 2 <= 40 { ("2xN", n / 2) } else { ("1xN", n) };
         let mut names = Vec::new();
         let mut map = Vec::new();

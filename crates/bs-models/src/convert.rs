@@ -194,6 +194,8 @@ pub fn convert(lib: &Library, src: &Deck, dialect: &str) -> Converted {
                     cx.emit(k, line);
                 } else if split_tokens(&line).get(9).map(|t| t.eq_ignore_ascii_case("ota")).unwrap_or(false) {
                     convert_ota(&mut cx, k, &line);
+                } else if split_tokens(&line).get(9).map(|t| matches!(t.to_ascii_lowercase().as_str(), "schmitt" | "and" | "or" | "xor" | "buf" | "inv")).unwrap_or(false) {
+                    convert_ltgate(&mut cx, k, &line);
                 } else {
                     let ty = split_tokens(&line).into_iter().find(|t| is_ltspice_a_type(t)).unwrap_or_else(|| "?".into());
                     cx.err(k, format!("LTspice A-device `{}` ({}) has no ngspice equivalent in the converter.", line.split_whitespace().next().unwrap_or("A"), ty), &line);
@@ -768,6 +770,16 @@ fn convert_eg(cx: &mut Ctx, k: usize, line: &str) {
         cx.emit(k, format!("* unsupported: {line}"));
         return;
     }
+    // `POLY 1 ...` (count without parentheses) -> `POLY(1) ...`
+    if let Some((i, rest)) = after_keyword(line, "poly") {
+        let r = rest.trim_start();
+        let n: String = r.chars().take_while(|c| c.is_ascii_digit()).collect();
+        if !n.is_empty() && !r.starts_with('(') {
+            cx.rule("POLY n->POLY(n)");
+            cx.emit(k, format!("{}POLY({}){}", &line[..i], n, &r[n.len()..]));
+            return;
+        }
+    }
     if after_keyword(line, "freq").is_some() {
         cx.rule("FREQ kept (ngspice xfer)");
     }
@@ -1132,6 +1144,77 @@ fn convert_ota(cx: &mut Ctx, k: usize, line: &str) {
     cx.note(k, format!("{name}: LTspice OTA converted to a behavioural transconductor; LTspice's exact OTA equations are undocumented, so this conversion is approximate."), line);
 }
 
+/// LTspice SCHMITT and AND/OR/XOR/BUF/INV A-devices (pins in1..in5 (SCHMITT: inp inn nc nc nc), outn,
+/// outp, common), best-effort: SCHMITT = ngspice hysteresis switch on V(inp,inn) (on at Vt+Vh,
+/// off at Vt-Vh); gates = smooth logic on the inputs not tied to the common pin with threshold
+/// Ref (default (Vhigh+Vlow)/2). Outputs Vlow..Vhigh (defaults 0 / 1 V) through Rout (1 Ω) with
+/// an RC edge from Trise. Td, Tau and Vh of gates are not modelled.
+fn convert_ltgate(cx: &mut Ctx, k: usize, line: &str) {
+    let t = tokens(line);
+    let name = t[0].clone();
+    let ty = t[9].to_ascii_lowercase();
+    let pins: Vec<String> = t[1..9].to_vec();
+    let mut pv = |key: &str| -> Option<String> {
+        t[10..].iter().find_map(|tok| tok.split_once('=').filter(|(a, _)| a.eq_ignore_ascii_case(key)).map(|(_, v)| strip_braces(v)))
+    };
+    let vhigh = pv("vhigh").unwrap_or_else(|| "1".into());
+    let vlow = pv("vlow").unwrap_or_else(|| "0".into());
+    let rout = pv("rout").unwrap_or_else(|| "1".into());
+    let trise = pv("trise").or_else(|| pv("tfall"));
+    let gnd = pins[7].clone();
+    let (outn, outp) = (pins[5].clone(), pins[6].clone());
+    let x = format!("{name}_lx");
+    if ty == "schmitt" {
+        let vt = pv("vt").unwrap_or_else(|| "0.5".into());
+        let vh = pv("vh").unwrap_or_else(|| "0".into());
+        cx.emit(k, format!("V{x}hi {x}hi {gnd} {{{vhigh}}}"));
+        cx.emit(k, format!("V{x}lo {x}lo {gnd} {{{vlow}}}"));
+        cx.emit(k, format!("R{x}pd {x}h {x}lo 1meg"));
+        cx.emit(k, format!("S{x} {x}h {x}hi {} {} {x}sw", pins[0], pins[1]));
+        cx.emit(k, format!(".model {x}sw SW(VT={{{vt}}} VH={{abs({vh})}} RON=1 ROFF=1e12)"));
+    } else {
+        let refv = pv("ref").unwrap_or_else(|| format!("(({vhigh})+({vlow}))/2"));
+        let used: Vec<&String> = pins[..5].iter().filter(|p| **p != gnd).collect();
+        if used.is_empty() {
+            cx.emit(k, format!("* LTspice {ty} gate without inputs dropped: {line}"));
+            return;
+        }
+        let st = |p: &str| format!("(0.5+0.5*tanh((V({p},{gnd})-({refv}))/1m))");
+        let f = match ty.as_str() {
+            "and" => used.iter().map(|p| st(p)).collect::<Vec<_>>().join("*"),
+            "or" => format!("(1-{})", used.iter().map(|p| format!("(1-{})", st(p))).collect::<Vec<_>>().join("*")),
+            "xor" => {
+                // parity of soft bits: x XOR y = x + y - 2xy, folded
+                let mut acc = st(used[0]);
+                for p in &used[1..] {
+                    let b = st(p);
+                    acc = format!("(({acc})+({b})-2*({acc})*({b}))");
+                }
+                acc
+            }
+            "inv" => format!("(1-{})", st(used[0])),
+            _ => st(used[0]),
+        };
+        cx.emit(k, format!("B{x} {x}h {gnd} V=({vlow})+(({vhigh})-({vlow}))*{f}"));
+    }
+    // outputs through Rout (+ RC edge)
+    let cap = trise.map(|tr| format!("{{({tr})/2.2/({rout})}}"));
+    for (o, inverted) in [(&outp, false), (&outn, true)] {
+        if *o == gnd {
+            continue;
+        }
+        let src = if inverted { format!("B{x}n {x}o_n {gnd} V=({vhigh})+({vlow})-V({x}h,{gnd})") } else { format!("E{x}p {x}o_p {gnd} {x}h {gnd} 1") };
+        let node = if inverted { format!("{x}o_n") } else { format!("{x}o_p") };
+        cx.emit(k, src);
+        cx.emit(k, format!("R{x}{} {node} {o} {{{rout}}}", if inverted { "rn" } else { "rp" }));
+        if let Some(c) = &cap {
+            cx.emit(k, format!("C{x}{} {o} {gnd} {c}", if inverted { "cn" } else { "cp" }));
+        }
+    }
+    cx.rule("LTspice SCHMITT/gate->switch/B-source (approximate)");
+    cx.note(k, format!("{name}: LTspice {} A-device converted to a behavioural equivalent (thresholds, levels, Rout and Trise kept; Td/Tau not modelled); approximate.", ty.to_ascii_uppercase()), line);
+}
+
 fn convert_switch(cx: &mut Ctx, k: usize, line: &str) {
     let toks = tokens(line);
     let name = toks[0].clone();
@@ -1226,6 +1309,41 @@ mod tests {
         assert!(t.contains(".model Q2 NPN(is=1e-14 bf=300)"), "{t}");
         assert!(t.contains("AS1 %vd(b 0) %gd(a 0) S1"), "{t}");
         assert!(t.contains("aswitch(cntl_off=1 cntl_on=2 r_off=1MEG r_on=1 log=TRUE)"), "{t}");
+    }
+
+    #[test]
+    fn ltspice_adevices_and_laplace_run_in_ngspice() {
+        if bs_ngspice::find_library().is_none() {
+            return;
+        }
+        let c = conv(
+            ".subckt T in out o2 o3
+A1 in 0 0 0 0 0 o2 0 SCHMITT Vt=0.5 Vh=0.1 Vhigh=5 Vlow=0
+A2 in 0 0 0 0 0 o3 0 OTA G=1m Iout=1m Rout=1k Vhigh=10 Vlow=-10
+E1 out 0 LAPLACE {V(in)} = {2/(1+s/1k)}
+.ends
+",
+            "T",
+        );
+        assert!(c.unsupported().is_none(), "{:?}", c.diags);
+        let mut lines = vec!["* t".to_string()];
+        lines.extend(c.deck.lines.iter().cloned());
+        lines.extend(["VIN in 0 DC 1 AC 1", "XT in out o2 o3 T", "RL out 0 1meg", ".op", ".end"].iter().map(|s| s.to_string()));
+        let p = crate::ng::run(&lines, crate::ng::Mode::Native, std::time::Duration::from_secs(10)).unwrap_or_else(|e| panic!("{e:?}
+{}", lines.join("
+")));
+        let v = |n: &str| p.get(n).unwrap_or_else(|| panic!("{n}: {:?}", p.v.keys()))[0];
+        assert!((v("v(out)") - 2.0).abs() < 1e-6, "LAPLACE DC gain {}", v("v(out)"));
+        assert!((v("v(o2)") - 5.0).abs() < 0.05, "SCHMITT high {}", v("v(o2)"));
+        // OTA: Iout*tanh(G*1/Iout) into 1k = tanh(1) V
+        assert!((v("v(o3)") - (1.0f64).tanh()).abs() < 1e-3, "OTA {}", v("v(o3)"));
+        // LAPLACE in AC: |H(j 2π·1k/2π)| at the pole (w = 1k rad/s, f = 159.15 Hz) is 2/sqrt(2)
+        let n = lines.len();
+        lines[n - 2] = ".ac lin 1 159.1549 159.1549".into();
+        let p = crate::ng::run(&lines, crate::ng::Mode::Native, std::time::Duration::from_secs(10)).unwrap();
+        let c = p.cget("v(out)").unwrap()[0];
+        assert!((c.0.hypot(c.1) - 2f64.sqrt()).abs() < 1e-4, "{c:?}");
+        assert!((c.1.atan2(c.0).to_degrees() + 45.0).abs() < 0.01, "{c:?}");
     }
 
     #[test]

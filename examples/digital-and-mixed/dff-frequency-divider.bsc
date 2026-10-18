@@ -2,7 +2,7 @@
   "bsc": 1,
   "name": "D flip-flop ripple divider (÷2, ÷4)",
   "category": "Digital and mixed",
-  "description": "Each D flip-flop has its inverted output fed back to D, so it toggles on every rising clock edge and halves the frequency. Two in series turn a 10 kHz clock into 5 kHz and 2.5 kHz.",
+  "description": "Each D flip-flop has its inverted output fed back to D (the NQ1 / NQ2 labels close the loops), so it toggles on every rising clock edge and halves the frequency. Two in series turn a 10 kHz clock into 5 kHz and 2.5 kHz.",
   "sim": {"dt":1e-7,"speed":0.0005,"vRange":5,"simulate":{"stop":0.002,"maxStep":2e-7}},
   "parts": [
     {"id":"U1","type":"dff","pins":[[9,7],[9,9],[15,7],[15,9]],"p":{"vdd":5,"tpd":1e-8}},
@@ -11,11 +11,14 @@
     {"id":"GND1","type":"gnd","pins":[[6,16]]}
   ],
   "wires": [
-    [4,9,4,11], [4,15,4,16], [4,9,9,9], [15,9,17,9], [17,4,17,9], [7,4,17,4],
-    [7,4,7,7], [7,7,9,7], [15,7,19,7], [19,7,19,9], [19,9,21,9], [27,9,29,9],
-    [29,4,29,9], [20,4,29,4], [20,4,20,7], [20,7,21,7], [27,7,31,7], [4,16,6,16]
+    [4,9,4,11], [4,15,4,16], [4,9,9,9], [15,9,17,9], [7,7,9,7], [15,7,19,7],
+    [19,7,19,9], [19,9,21,9], [27,9,29,9], [20,7,21,7], [27,7,31,7], [4,16,6,16]
   ],
   "labels": [
+    {"name":"NQ1","at":[17,9]},
+    {"name":"NQ1","at":[7,7]},
+    {"name":"NQ2","at":[29,9]},
+    {"name":"NQ2","at":[20,7]},
     {"name":"DIV2","at":[15,7]},
     {"name":"DIV4","at":[31,7]},
     {"name":"CLK","at":[4,9]}

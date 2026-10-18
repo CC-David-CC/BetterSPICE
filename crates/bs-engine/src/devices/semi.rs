@@ -182,6 +182,10 @@ impl Device for Diode {
     fn load(&mut self, cx: &mut LoadCtx) {
         let vte = self.md.vte();
         let mut vd = cx.x[self.ap] - cx.x[self.k];
+        if cx.pred {
+            // first iteration of a time point: limit against the accepted point (ngspice MODEINITPRED)
+            self.vd = vd;
+        }
         if cx.init {
             vd = self.vcrit;
         } else if let Some(bv) = self.tbv.filter(|&bv| vd < (0.0f64).min(-bv + 10.0 * vte)) {
@@ -403,6 +407,10 @@ impl Device for Bjt {
         } else {
             vbe = t * (x[bp] - x[e]);
             vbc = t * (x[bp] - x[c]);
+            if cx.pred {
+                self.vbe = vbe;
+                self.vbc = vbc;
+            }
             let (v1, l1) = pnjlim(vbe, self.vbe, VT, self.vcrit);
             let (v2, l2) = pnjlim(vbc, self.vbc, VT, self.vcrit);
             vbe = v1;
@@ -674,6 +682,11 @@ impl Device for Mos {
             vgs = g0;
             vds = d0;
             vbs = b0;
+            if cx.pred {
+                self.vgs = vgs;
+                self.vds = vds;
+                self.vbs = vbs;
+            }
             let mut vgd = vgs - vds;
             let vgdo = self.vgs - self.vds;
             let von = self.von;
@@ -949,6 +962,10 @@ impl Device for Jfet {
         } else {
             vgs = t * (cx.x[g] - cx.x[s]);
             vgd = t * (cx.x[g] - cx.x[d]);
+            if cx.pred {
+                self.vgs = vgs;
+                self.vgd = vgd;
+            }
             let (a, l1) = pnjlim(vgs, self.vgs, VT, self.vcrit);
             let (b, l2) = pnjlim(vgd, self.vgd, VT, self.vcrit);
             cx.noncon |= l1 || l2;

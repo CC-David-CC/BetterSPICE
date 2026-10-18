@@ -129,6 +129,13 @@ pub struct AcResult {
     pub diags: Vec<Diag>,
 }
 
+impl AcSeries {
+    /// No AC response at any frequency (every point at the -300 dB floor).
+    pub fn is_zero(&self) -> bool {
+        !self.mag_db.is_empty() && self.mag_db.iter().all(|&m| m <= -300.0)
+    }
+}
+
 impl AcResult {
     pub fn get(&self, name: &str) -> Option<&AcSeries> {
         self.series.iter().find(|s| s.name == name)

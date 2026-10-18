@@ -1,0 +1,7 @@
+{"bsc":1,"name":"High-Q LC tank (Q = 1e4), rings from 1 V","parts":[
+ {"id":"C1","type":"cap","pins":[[0,0],[0,4]],"p":{"c":1e-9,"ic":1}},
+ {"id":"L1","type":"ind","pins":[[4,0],[4,4]],"p":{"l":1e-6}},
+ {"id":"R1","type":"res","pins":[[0,0],[4,0]],"p":{"r":0.00316}},
+ {"id":"G","type":"gnd","pins":[[0,4]]}],
+ "wires":[[0,4,4,4]],"labels":[{"name":"T","at":[0,0]}],
+ "sim":{"simulate":{"stop":2e-4,"maxStep":5e-9}}}
