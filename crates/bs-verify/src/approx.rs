@@ -854,7 +854,7 @@ pub fn fixtures() -> Vec<Fixture> {
             ]),
             analysis: ".tran 10n 5m",
             ac_source: "",
-            metrics: vec![Mean { sig: "V(VOUT)", t0: 4.5e-3, t1: 5e-3 }, Pp { sig: "V(VOUT)", t0: 4.8e-3, t1: 5e-3 }, Mean { sig: "I(V1)", t0: 4.5e-3, t1: 5e-3 }],
+            metrics: vec![Mean { sig: "V(VOUT)", t0: 4.5e-3, t1: 5e-3 }, Pp { sig: "V(VOUT)", t0: 4.8e-3, t1: 5e-3 }, Mean { sig: "I(V1)", t0: 4.5e-3, t1: 5e-3 }, Pp { sig: "I(L1)", t0: 4.8e-3, t1: 5e-3 }],
             note: "EXT_MODELS: Vout and ripple. The reference is an open-loop switching stage with its duty (0.54) set for the same output; at 100 mA it runs in discontinuous conduction.",
         },
         Fixture {
