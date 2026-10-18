@@ -60,10 +60,16 @@ pub struct DeviceStatus {
     pub analyses_pass: usize,
     pub worst: String,
     pub date: String,
+    /// Approximate class: worst measured error against the reference (percent).
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub approx_pct: Option<f64>,
+    /// Approximate class: fixtures measured / total and the reference used.
+    #[serde(default, skip_serializing_if = "String::is_empty")]
+    pub approx_note: String,
 }
 
 /// Compact per-device status written by `bspice verify --html` next to the report.
-pub fn status_json(rs: &[crate::CircuitResult]) -> String {
+pub fn status_json(rs: &[crate::CircuitResult], approx: &[crate::approx::ApproxResult]) -> String {
     let sm = crate::summarize(rs);
     let date = now_utc();
     let v: Vec<DeviceStatus> = sm
@@ -83,9 +89,34 @@ pub fn status_json(rs: &[crate::CircuitResult]) -> String {
             if d.dc_max_v > 0.0 {
                 w.push(format!("dc {}", fmt(d.dc_max_v, "V")));
             }
-            DeviceStatus { device: d.device.clone(), class: d.class.clone(), circuits: d.circuits, analyses: d.analyses, analyses_pass: d.analyses_pass, worst: w.join(", "), date: date.clone() }
+            DeviceStatus {
+                device: d.device.clone(),
+                class: d.class.clone(),
+                circuits: d.circuits,
+                analyses: d.analyses,
+                analyses_pass: d.analyses_pass,
+                worst: w.join(", "),
+                date: date.clone(),
+                approx_pct: None,
+                approx_note: String::new(),
+            }
         })
         .collect();
+    let mut v = v;
+    for (dev, worst, ok, n) in crate::approx::by_device(approx) {
+        let refs: Vec<String> = approx.iter().filter(|r| r.device == dev && r.error.is_none()).map(|r| r.reference.clone()).collect();
+        v.push(DeviceStatus {
+            device: dev.clone(),
+            class: "approximate".into(),
+            circuits: n,
+            analyses: n,
+            analyses_pass: ok,
+            worst: format!("approximate ±{worst:.1} %"),
+            date: date.clone(),
+            approx_pct: if ok > 0 { Some(worst) } else { None },
+            approx_note: format!("{ok} / {n} fixtures measured; references: {}", refs.join("; ")),
+        });
+    }
     serde_json::to_string_pretty(&v).unwrap_or_default()
 }
 
@@ -579,6 +610,15 @@ pub fn build_circuit(c: Circuit, file: &str, o: &ReportOptions) -> Result<String
     for k in &kinds {
         let st = status.iter().find(|s| &s.device == k);
         let (cls, txt, worst, date) = match st {
+            Some(s) if s.class == "approximate" => (
+                s.class.clone(),
+                match s.approx_pct {
+                    Some(p) => format!("<span class=\"warn\">approximate ±{p:.1} %</span> <span class=\"sub\">{}</span>", esc(&s.approx_note)),
+                    None => format!("<span class=\"warn\">not measured</span> <span class=\"sub\">{}</span>", esc(&s.approx_note)),
+                },
+                s.worst.clone(),
+                s.date.clone(),
+            ),
             Some(s) => (
                 s.class.clone(),
                 if s.analyses_pass == s.analyses {

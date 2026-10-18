@@ -20,6 +20,8 @@ USAGE
                                              circuits without a .verify.json (auto spec, e.g. examples/)
   bspice verify-vendor [--models <KiCad-Spice-Library dir>] [--html out.html]
                                              vendor models: converted + pin-mapped vs direct ngspice
+  bspice verify-approx [--models <dir>] [--json out.json]
+                                             approximate-class blocks vs vendor / transistor-level references
   bspice report <file.bsc> [--html out.html] [--fft <probe label>] [--svg schematic.svg]
                                              circuit report (self-contained HTML, prints to PDF)
   bspice parts list [dir] | show <file.bspart|name> | new --template <kind> [-o file]
@@ -112,6 +114,7 @@ fn main() -> ExitCode {
         "ngspice" => cmd_ngspice(&args),
         "verify" => cmd_verify(&args),
         "verify-vendor" => cmd_verify_vendor(&args),
+        "verify-approx" => cmd_verify_approx(&args),
         "report" => cmd_report(&args),
         "parts" => bs_cli::parts_cmd::run(&args.pos, &args.opts),
         "mcp" => bs_cli::mcp::run_stdio(),
@@ -401,7 +404,9 @@ fn cmd_verify(args: &Args) -> ExitCode {
         println!("PASS* = within tolerance of ngspice run at reltol 1e-10; ngspice at the suite reltol had not converged that far itself.");
     }
     if let Some(h) = args.opt(&["html"]) {
-        let page = bs_verify::html::verify_report(&results, "BetterSPICE verification against ngspice");
+        // approximate-class measurements go with the curated suite report
+        let approx = if all { vec![] } else { bs_verify::approx::run_all(bs_verify::vendor::default_library().as_deref()) };
+        let page = bs_verify::html::verify_report_with(&results, &approx, "BetterSPICE verification against ngspice");
         if let Err(e) = std::fs::write(h, page) {
             print_diags(Some(h), &[DiagJson::error("E_FILE", format!("Cannot write {h}: {e}."), "Check the folder exists and is writable.")]);
             return ExitCode::from(1);
@@ -410,7 +415,7 @@ fn cmd_verify(args: &Args) -> ExitCode {
         // the per-device status that `bspice report` shows comes from the curated suite only
         if !all {
             let st = Path::new(h).with_file_name("status.json");
-            if std::fs::write(&st, bs_verify::report::status_json(&results)).is_ok() {
+            if std::fs::write(&st, bs_verify::report::status_json(&results, &approx)).is_ok() {
                 eprintln!("wrote {}", st.display());
             }
         }
@@ -492,4 +497,21 @@ fn cmd_report(args: &Args) -> ExitCode {
             ExitCode::from(1)
         }
     }
+}
+
+fn cmd_verify_approx(args: &Args) -> ExitCode {
+    let lib = args.opt(&["models"]).map(PathBuf::from).or_else(bs_verify::vendor::default_library);
+    let results = bs_verify::approx::run_all(lib.as_deref());
+    print!("{}", bs_verify::approx::text_table(&results));
+    println!();
+    for (d, w, ok, n) in bs_verify::approx::by_device(&results) {
+        println!("{d}: approximate ±{w:.1} % ({ok} / {n} fixtures measured)");
+    }
+    if let Some(j) = args.opt(&["json"]) {
+        if let Err(e) = std::fs::write(j, serde_json::to_string_pretty(&results).unwrap_or_default()) {
+            print_diags(Some(j), &[DiagJson::error("E_FILE", format!("Cannot write {j}: {e}."), "Check the folder exists and is writable.")]);
+            return ExitCode::from(1);
+        }
+    }
+    ExitCode::SUCCESS
 }

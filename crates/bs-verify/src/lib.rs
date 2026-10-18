@@ -5,6 +5,7 @@
 //!
 //! Suite layout: `verification/circuits/<name>.bsc` + `<name>.verify.json` (the analyses to run).
 
+pub mod approx;
 pub mod compare;
 pub mod html;
 pub mod measure;
@@ -1195,4 +1196,28 @@ pub fn versions() -> (String, String) {
         None => "ngspice not found (run scripts/fetch-ngspice.ps1)".into(),
     };
     (ours, ng)
+}
+
+/// SPICE number with suffix ("10n", "4.7k", "1meg", "2e-3"); NaN if unreadable.
+pub fn si(s: &str) -> f64 {
+    let l = s.trim().to_ascii_lowercase();
+    let split = l.find(|c: char| !(c.is_ascii_digit() || c == '.' || c == '-' || c == '+' || c == 'e')).unwrap_or(l.len());
+    // "1e7" keeps the e; "1meg" splits at m
+    let (num, suf) = l.split_at(split);
+    let mult = if suf.starts_with("meg") {
+        1e6
+    } else {
+        match suf.chars().next() {
+            Some('f') => 1e-15,
+            Some('p') => 1e-12,
+            Some('n') => 1e-9,
+            Some('u') => 1e-6,
+            Some('m') => 1e-3,
+            Some('k') => 1e3,
+            Some('g') => 1e9,
+            Some('t') => 1e12,
+            _ => 1.0,
+        }
+    };
+    num.parse::<f64>().map(|v| v * mult).unwrap_or(f64::NAN)
 }
