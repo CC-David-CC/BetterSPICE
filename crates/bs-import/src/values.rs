@@ -159,6 +159,11 @@ pub fn eia(code: &str, kind: Kind) -> Option<f64> {
 /// Value encoded in common capacitor / resistor part numbers. `None` when the pattern is not recognised.
 pub fn from_mpn(mpn: &str, kind: Kind) -> Option<f64> {
     let u = mpn.trim().to_ascii_uppercase();
+    // the patterns below slice by byte offset: a part number with a non-ASCII character (a Chinese
+    // description in the MPN field, a µ) is no known pattern, and slicing it would panic
+    if !u.is_ascii() {
+        return None;
+    }
     match kind {
         Kind::Cap => {
             // Samsung CL05A105KA5NQNC: CL + size(2) + dielectric(1) + code(3)
@@ -304,6 +309,15 @@ mod tests {
         assert!(close(from_mpn("RC0201FR-0733RL", Kind::Res), 33.0));
         assert!(close(from_mpn("0402WGF1002TCE", Kind::Res), 10e3));
         assert!(close(from_mpn("T491D107K016AT", Kind::Cap), 100e-6));
+    }
+    #[test]
+    fn non_ascii_part_numbers_do_not_panic() {
+        for s in ["CL0123é45", "GRM033R6é1A104", "CC0402KRX7R7BΩ", "C1005X7R1é104K050BC", "T49é1D107", "RC0402FR-é7", "0402WGF1é02TCE", "贴片电阻 10K", "CLµµµµµµµ"] {
+            for k in [Kind::Cap, Kind::Res, Kind::Ind, Kind::Other] {
+                let _ = from_mpn(s, k);
+                let _ = parse(s, k);
+            }
+        }
     }
     #[test]
     fn volts() {
