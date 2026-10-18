@@ -105,10 +105,12 @@ function findCommand(n: string): Command | undefined {
  * Install the global hotkey handler. Two phases: priority commands (and everything while a dialog / menu is open)
  * run in the capture phase before the editor; the rest run after it and skip keys the editor already handled.
  */
-export function installHotkeys(isBlocked: () => boolean): () => void {
+export function installHotkeys(isBlocked: () => boolean, isSuspended: () => boolean = () => false): () => void {
   const handle = (e: KeyboardEvent, capture: boolean) => {
     const hk = eventToHotkey(e);
     if (!hk) return;
+    // a modal editor outside the shell (the symbol editor) owns the keyboard; only Esc still reaches it
+    if (hk !== 'Esc' && isSuspended()) return;
     const typing = isTyping(e.target);
     if (typing && !hk.startsWith('Ctrl') && !/^F\d+$/.test(hk) && hk !== 'Esc') return;
     const blocked = isBlocked();
