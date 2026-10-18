@@ -1,0 +1,58 @@
+{
+  "bsc": 1,
+  "name": "Class D amplifier: PWM half-bridge and LC filter",
+  "category": "Transistor amplifiers",
+  "description": "A comparator compares a 1 kHz, 2 V-peak sine with a 200 kHz triangle to make a PWM signal that drives a P/N MOSFET half-bridge from 12 V. The 100 µH / 1 µF output filter (cut-off about 16 kHz) removes the switching and leaves the 1 kHz sine on the 8 Ω load (a coupling capacitor removes the 6 V mid-rail offset).",
+  "sim": {"dt":2e-8,"speed":0.0005,"vRange":14,"simulate":{"stop":0.003,"maxStep":4e-8}},
+  "parts": [
+    {"id":"VCC","type":"vdc","pins":[[8,6],[8,10]],"p":{"v":12}},
+    {"id":"GND1","type":"gnd","pins":[[8,10]]},
+    {"id":"V1","type":"vsin","pins":[[8,24],[8,28]],"p":{"amp":2,"freq":1000,"offset":6}},
+    {"id":"GND2","type":"gnd","pins":[[8,28]]},
+    {"id":"V2","type":"vfunc","pins":[[21,24],[21,28]],"p":{"wave":"triangle","freq":200000,"vpp":6,"levels":"custom","offset":6}},
+    {"id":"GND3","type":"gnd","pins":[[21,28]]},
+    {"id":"U1","type":"comparator","pins":[[40,12],[40,10],[46,11],[43,9],[43,13]],"p":{"tpd":5e-8}},
+    {"id":"GND4","type":"gnd","pins":[[43,13]]},
+    {"id":"MP","type":"pmos","pins":[[71,2],[68,4],[71,6]],"p":{"vto":-3,"kp":6,"lambda":0.02,"bodyDiode":1,"cgs":1.5e-9,"cgd":2e-10}},
+    {"id":"MN","type":"nmos","pins":[[71,20],[68,22],[71,24]],"p":{"vto":3,"kp":8,"lambda":0.01,"bodyDiode":1,"cgs":1.5e-9,"cgd":1.5e-10}},
+    {"id":"GND5","type":"gnd","pins":[[71,24]]},
+    {"id":"L1","type":"ind","pins":[[83,13],[87,13]],"p":{"l":0.0001}},
+    {"id":"C1","type":"cap","pins":[[95,23],[95,27]],"p":{"c":0.000001}},
+    {"id":"GND6","type":"gnd","pins":[[95,27]]},
+    {"id":"CB","type":"cap","pins":[[98,13],[102,13]],"p":{"c":0.0001}},
+    {"id":"RL","type":"res","pins":[[112,23],[112,27]],"p":{"r":8}},
+    {"id":"GND7","type":"gnd","pins":[[112,27]]}
+  ],
+  "wires": [
+    [8,5,8,6], [8,23,8,24], [21,23,21,24], [39,12,40,12], [39,10,40,10], [46,11,47,11],
+    [43,8,43,9], [71,1,71,2], [67,4,68,4], [71,6,71,7], [71,19,71,20], [67,22,68,22],
+    [82,13,83,13], [87,13,88,13], [95,22,95,23], [97,13,98,13], [102,13,103,13], [112,22,112,23]
+  ],
+  "labels": [
+    {"name":"VCC","at":[8,5]},
+    {"name":"SIN","at":[8,23]},
+    {"name":"TRI","at":[21,23]},
+    {"name":"SIN","at":[39,12]},
+    {"name":"TRI","at":[39,10]},
+    {"name":"PWM","at":[47,11]},
+    {"name":"VCC","at":[43,8]},
+    {"name":"SW","at":[71,1]},
+    {"name":"PWM","at":[67,4]},
+    {"name":"VCC","at":[71,7]},
+    {"name":"SW","at":[71,19]},
+    {"name":"PWM","at":[67,22]},
+    {"name":"SW","at":[82,13]},
+    {"name":"OUT","at":[88,13]},
+    {"name":"OUT","at":[95,22]},
+    {"name":"OUT","at":[97,13]},
+    {"name":"LD","at":[103,13]},
+    {"name":"LD","at":[112,22]}
+  ],
+  "probes": [
+    {"label":"V sine","kind":"v","at":[8,23]},
+    {"label":"V pwm","kind":"v","at":[47,11]},
+    {"label":"V switch","kind":"v","at":[71,1]},
+    {"label":"V out","kind":"v","at":[88,13]},
+    {"label":"V load","kind":"v","at":[103,13]}
+  ]
+}

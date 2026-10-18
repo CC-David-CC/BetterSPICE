@@ -1,0 +1,46 @@
+{
+  "bsc": 1,
+  "name": "Class C tuned RF amplifier",
+  "category": "Transistor amplifiers",
+  "description": "The base is self-biased negative by the drive, so the transistor conducts for only short pulses at the peaks of the 1 MHz drive. The LC tank (10 µH, 2.53 nF, resonant at 1 MHz) rings between the pulses and restores a clean sine of nearly 2 × VCC peak-to-peak on the collector.",
+  "sim": {"dt":4e-9,"speed":0.00001,"vRange":26,"simulate":{"stop":0.00003,"maxStep":8e-9}},
+  "parts": [
+    {"id":"VCC","type":"vdc","pins":[[8,20],[8,24]],"p":{"v":12}},
+    {"id":"GND1","type":"gnd","pins":[[8,24]]},
+    {"id":"V1","type":"vsin","pins":[[8,6],[8,10]],"p":{"amp":3,"freq":1000000}},
+    {"id":"GND2","type":"gnd","pins":[[8,10]]},
+    {"id":"CIN","type":"cap","pins":[[20,12],[24,12]],"p":{"c":1e-9}},
+    {"id":"RB","type":"res","pins":[[32,23],[32,27]],"p":{"r":4700}},
+    {"id":"GND3","type":"gnd","pins":[[32,27]]},
+    {"id":"Q1","type":"npn","pins":[[48,10],[45,12],[48,14]],"p":{"is":6.734e-15,"bf":200,"br":0.7371,"vaf":74,"cje":4.5e-12,"cjc":3.6e-12}},
+    {"id":"GND4","type":"gnd","pins":[[48,14]]},
+    {"id":"L1","type":"ind","pins":[[60,-14],[60,-10]],"p":{"l":0.00001}},
+    {"id":"C1","type":"cap","pins":[[70,-14],[70,-10]],"p":{"c":2.53e-9}},
+    {"id":"RP","type":"res","pins":[[79,-14],[79,-10]],"p":{"r":20000}}
+  ],
+  "wires": [
+    [8,19,8,20], [8,5,8,6], [19,12,20,12], [24,12,25,12], [32,22,32,23], [48,9,48,10],
+    [44,12,45,12], [60,-15,60,-14], [60,-10,60,-9], [70,-15,70,-14], [70,-10,70,-9], [79,-15,79,-14],
+    [79,-10,79,-9]
+  ],
+  "labels": [
+    {"name":"VCC","at":[8,19]},
+    {"name":"SRC","at":[8,5]},
+    {"name":"SRC","at":[19,12]},
+    {"name":"B","at":[25,12]},
+    {"name":"B","at":[32,22]},
+    {"name":"C","at":[48,9]},
+    {"name":"B","at":[44,12]},
+    {"name":"VCC","at":[60,-15]},
+    {"name":"C","at":[60,-9]},
+    {"name":"VCC","at":[70,-15]},
+    {"name":"C","at":[70,-9]},
+    {"name":"VCC","at":[79,-15]},
+    {"name":"C","at":[79,-9]}
+  ],
+  "probes": [
+    {"label":"V drive","kind":"v","at":[8,5]},
+    {"label":"V base","kind":"v","at":[25,12]},
+    {"label":"V collector","kind":"v","at":[48,9]}
+  ]
+}

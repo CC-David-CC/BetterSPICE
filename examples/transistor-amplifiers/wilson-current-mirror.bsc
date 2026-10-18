@@ -1,0 +1,46 @@
+{
+  "bsc": 1,
+  "name": "Wilson current mirror",
+  "category": "Transistor amplifiers",
+  "description": "Three NPNs: Q3 is the diode, Q2 mirrors it, and Q1 sits in the output with its base on the reference node. The feedback holds the output current within a fraction of a percent of 1 mA at a much higher output resistance than the simple mirror, for any collector voltage from 2 to 14 V.",
+  "sim": {"dt":0.0001,"speed":0.002,"vRange":15,"simulate":{"stop":0.02,"maxStep":0.0002}},
+  "parts": [
+    {"id":"VCC","type":"vdc","pins":[[8,6],[8,10]],"p":{"v":15}},
+    {"id":"GND1","type":"gnd","pins":[[8,10]]},
+    {"id":"RREF","type":"res","pins":[[22,6],[22,10]],"p":{"r":13600}},
+    {"id":"Q1","type":"npn","pins":[[43,10],[40,12],[43,14]],"p":{"is":6.734e-15,"bf":200,"br":0.7371,"vaf":74,"cje":4.5e-12,"cjc":3.6e-12}},
+    {"id":"Q2","type":"npn","pins":[[26,24],[23,26],[26,28]],"p":{"is":6.734e-15,"bf":200,"br":0.7371,"vaf":74,"cje":4.5e-12,"cjc":3.6e-12}},
+    {"id":"GND2","type":"gnd","pins":[[26,28]]},
+    {"id":"Q3","type":"npn","pins":[[43,24],[40,26],[43,28]],"p":{"is":6.734e-15,"bf":200,"br":0.7371,"vaf":74,"cje":4.5e-12,"cjc":3.6e-12}},
+    {"id":"GND3","type":"gnd","pins":[[43,28]]},
+    {"id":"V2","type":"vfunc","pins":[[57,19],[57,23]],"p":{"wave":"triangle","freq":100,"vpp":12,"levels":"custom","offset":8}},
+    {"id":"GND4","type":"gnd","pins":[[57,23]]},
+    {"id":"RL","type":"res","pins":[[57,0],[57,4]],"p":{"r":100}}
+  ],
+  "wires": [
+    [8,5,8,6], [22,5,22,6], [22,10,22,11], [43,9,43,10], [39,12,40,12], [43,14,43,15],
+    [26,23,26,24], [22,26,23,26], [43,23,43,24], [39,26,40,26], [57,18,57,19], [57,-1,57,0],
+    [57,4,57,5]
+  ],
+  "labels": [
+    {"name":"VCC","at":[8,5]},
+    {"name":"VCC","at":[22,5]},
+    {"name":"A","at":[22,11]},
+    {"name":"OUT","at":[43,9]},
+    {"name":"A","at":[39,12]},
+    {"name":"C","at":[43,15]},
+    {"name":"A","at":[26,23]},
+    {"name":"C","at":[22,26]},
+    {"name":"C","at":[43,23]},
+    {"name":"C","at":[39,26]},
+    {"name":"VT","at":[57,18]},
+    {"name":"VT","at":[57,-1]},
+    {"name":"OUT","at":[57,5]}
+  ],
+  "probes": [
+    {"label":"V out node","kind":"v","at":[43,9]},
+    {"label":"V ref node","kind":"v","at":[22,11]},
+    {"label":"I out","kind":"i","part":"RL"},
+    {"label":"I ref","kind":"i","part":"RREF"}
+  ]
+}

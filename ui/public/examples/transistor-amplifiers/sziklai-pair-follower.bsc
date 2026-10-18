@@ -1,0 +1,40 @@
+{
+  "bsc": 1,
+  "name": "Sziklai (complementary feedback) pair follower",
+  "category": "Transistor amplifiers",
+  "description": "An NPN drives a PNP in a feedback loop: the pair behaves like one NPN with β ≈ β1·β2 but only a single V_BE (about 0.7 V) between input and output, instead of the Darlington's 1.3 V. A 3 V sine at the base appears at the emitter minus 0.65 V.",
+  "sim": {"dt":0.000002,"speed":0.0003333333333333333,"vRange":12,"simulate":{"stop":0.004,"maxStep":0.000004}},
+  "parts": [
+    {"id":"VCC","type":"vdc","pins":[[8,20],[8,24]],"p":{"v":12}},
+    {"id":"GND1","type":"gnd","pins":[[8,24]]},
+    {"id":"V1","type":"vsin","pins":[[8,5],[8,9]],"p":{"amp":3,"freq":1000,"offset":6}},
+    {"id":"GND2","type":"gnd","pins":[[8,9]]},
+    {"id":"Q1","type":"npn","pins":[[34,10],[31,12],[34,14]],"p":{"is":6.734e-15,"bf":200,"br":0.7371,"vaf":74,"cje":4.5e-12,"cjc":3.6e-12}},
+    {"id":"Q2","type":"pnp","pins":[[54,-4],[51,-2],[54,0]],"p":{"is":1.41e-15,"bf":180,"br":4.977,"vaf":18.7,"cje":8.06e-12,"cjc":4.95e-12}},
+    {"id":"R1","type":"res","pins":[[43,24],[43,28]],"p":{"r":10000}},
+    {"id":"RL","type":"res","pins":[[65,20],[65,24]],"p":{"r":1000}},
+    {"id":"GND3","type":"gnd","pins":[[65,24]]}
+  ],
+  "wires": [
+    [8,19,8,20], [8,4,8,5], [34,9,34,10], [30,12,31,12], [34,14,34,15], [54,-5,54,-4],
+    [50,-2,51,-2], [54,0,54,1], [43,23,43,24], [43,28,43,29], [65,19,65,20]
+  ],
+  "labels": [
+    {"name":"VCC","at":[8,19]},
+    {"name":"IN","at":[8,4]},
+    {"name":"K","at":[34,9]},
+    {"name":"IN","at":[30,12]},
+    {"name":"OUT","at":[34,15]},
+    {"name":"OUT","at":[54,-5]},
+    {"name":"K","at":[50,-2]},
+    {"name":"VCC","at":[54,1]},
+    {"name":"VCC","at":[43,23]},
+    {"name":"K","at":[43,29]},
+    {"name":"OUT","at":[65,19]}
+  ],
+  "probes": [
+    {"label":"V in","kind":"v","at":[8,4]},
+    {"label":"V out","kind":"v","at":[34,15]},
+    {"label":"V Q1 collector","kind":"v","at":[34,9]}
+  ]
+}

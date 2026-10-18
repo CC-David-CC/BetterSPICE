@@ -1,0 +1,51 @@
+{
+  "bsc": 1,
+  "name": "Emitter-coupled Schmitt trigger",
+  "category": "Transistor amplifiers",
+  "description": "Two transistors share RE; the divider from Q1's collector sets Q2's base. As the input triangle rises Q1 takes over and the output snaps low; on the way down it snaps back at a lower input level, so the two thresholds differ by about 0.7 V.",
+  "sim": {"dt":0.000002,"speed":0.0003333333333333333,"vRange":13,"simulate":{"stop":0.004,"maxStep":0.000004}},
+  "parts": [
+    {"id":"VCC","type":"vdc","pins":[[8,20],[8,24]],"p":{"v":12}},
+    {"id":"GND1","type":"gnd","pins":[[8,24]]},
+    {"id":"V1","type":"vfunc","pins":[[8,7],[8,11]],"p":{"wave":"triangle","freq":500,"vpp":8,"levels":"from0"}},
+    {"id":"GND2","type":"gnd","pins":[[8,11]]},
+    {"id":"RC1","type":"res","pins":[[32,-5],[32,-1]],"p":{"r":1000}},
+    {"id":"Q1","type":"npn","pins":[[50,10],[47,12],[50,14]],"p":{"is":6.734e-15,"bf":200,"br":0.7371,"vaf":74,"cje":4.5e-12,"cjc":3.6e-12}},
+    {"id":"RA","type":"res","pins":[[61,-5],[65,-5]],"p":{"r":2200}},
+    {"id":"RB","type":"res","pins":[[63,23],[63,27]],"p":{"r":4700}},
+    {"id":"GND3","type":"gnd","pins":[[63,27]]},
+    {"id":"Q2","type":"npn","pins":[[80,10],[77,12],[80,14]],"p":{"is":6.734e-15,"bf":200,"br":0.7371,"vaf":74,"cje":4.5e-12,"cjc":3.6e-12}},
+    {"id":"RC2","type":"res","pins":[[91,-5],[91,-1]],"p":{"r":1000}},
+    {"id":"RE","type":"res","pins":[[102,23],[102,27]],"p":{"r":470}},
+    {"id":"GND4","type":"gnd","pins":[[102,27]]}
+  ],
+  "wires": [
+    [8,19,8,20], [8,6,8,7], [32,-6,32,-5], [32,-1,32,0], [50,9,50,10], [46,12,47,12],
+    [50,14,50,15], [60,-5,61,-5], [65,-5,66,-5], [63,22,63,23], [80,9,80,10], [76,12,77,12],
+    [80,14,80,15], [91,-6,91,-5], [91,-1,91,0], [102,22,102,23]
+  ],
+  "labels": [
+    {"name":"VCC","at":[8,19]},
+    {"name":"IN","at":[8,6]},
+    {"name":"VCC","at":[32,-6]},
+    {"name":"C1","at":[32,0]},
+    {"name":"C1","at":[50,9]},
+    {"name":"IN","at":[46,12]},
+    {"name":"E","at":[50,15]},
+    {"name":"C1","at":[60,-5]},
+    {"name":"B2","at":[66,-5]},
+    {"name":"B2","at":[63,22]},
+    {"name":"OUT","at":[80,9]},
+    {"name":"B2","at":[76,12]},
+    {"name":"E","at":[80,15]},
+    {"name":"VCC","at":[91,-6]},
+    {"name":"OUT","at":[91,0]},
+    {"name":"E","at":[102,22]}
+  ],
+  "probes": [
+    {"label":"V in","kind":"v","at":[8,6]},
+    {"label":"V c1","kind":"v","at":[32,0]},
+    {"label":"V out","kind":"v","at":[80,9]},
+    {"label":"V emitter","kind":"v","at":[50,15]}
+  ]
+}

@@ -1,0 +1,55 @@
+{
+  "bsc": 1,
+  "name": "Class A amplifier with choke load",
+  "category": "Transistor amplifiers",
+  "description": "A 100 mH choke feeds the collector of a single transistor biased at about 20 mA. The choke carries the DC and, since its current cannot change instantly, lets the collector swing above the 12 V rail as well as below it (here from 8 V to nearly 14 V for a 50 mV input; the theoretical limit is 2 VCC), which a resistor load cannot do.",
+  "sim": {"dt":0.000002,"speed":0.0003333333333333333,"vRange":26,"simulate":{"stop":0.004,"maxStep":0.000004}},
+  "parts": [
+    {"id":"VCC","type":"vdc","pins":[[8,20],[8,24]],"p":{"v":12}},
+    {"id":"GND1","type":"gnd","pins":[[8,24]]},
+    {"id":"V1","type":"vsin","pins":[[8,3],[8,7]],"p":{"amp":0.05,"freq":1000}},
+    {"id":"GND2","type":"gnd","pins":[[8,7]]},
+    {"id":"CIN","type":"cap","pins":[[20,8],[24,8]],"p":{"c":0.00001}},
+    {"id":"R1","type":"res","pins":[[33,-7],[33,-3]],"p":{"r":4700}},
+    {"id":"R2","type":"res","pins":[[33,20],[33,24]],"p":{"r":820}},
+    {"id":"GND3","type":"gnd","pins":[[33,24]]},
+    {"id":"Q1","type":"npn","pins":[[51,10],[48,12],[51,14]],"p":{"is":6.734e-15,"bf":100,"br":0.7371,"vaf":74,"cje":4.5e-12,"cjc":3.6e-12}},
+    {"id":"L1","type":"ind","pins":[[63,-7],[63,-3]],"p":{"l":0.1,"dcr":2}},
+    {"id":"RE","type":"res","pins":[[63,21],[63,25]],"p":{"r":47}},
+    {"id":"GND4","type":"gnd","pins":[[63,25]]},
+    {"id":"CE","type":"cap","pins":[[71,21],[71,25]],"p":{"c":0.00047}},
+    {"id":"GND5","type":"gnd","pins":[[71,25]]},
+    {"id":"COUT","type":"cap","pins":[[79,12],[83,12]],"p":{"c":0.000047}},
+    {"id":"RL","type":"res","pins":[[91,20],[91,24]],"p":{"r":100}},
+    {"id":"GND6","type":"gnd","pins":[[91,24]]}
+  ],
+  "wires": [
+    [8,19,8,20], [8,2,8,3], [19,8,20,8], [24,8,25,8], [33,-8,33,-7], [33,-3,33,-2],
+    [33,19,33,20], [51,9,51,10], [47,12,48,12], [51,14,51,15], [63,-8,63,-7], [63,-3,63,-2],
+    [63,20,63,21], [71,20,71,21], [78,12,79,12], [83,12,84,12], [91,19,91,20]
+  ],
+  "labels": [
+    {"name":"VCC","at":[8,19]},
+    {"name":"SRC","at":[8,2]},
+    {"name":"SRC","at":[19,8]},
+    {"name":"B","at":[25,8]},
+    {"name":"VCC","at":[33,-8]},
+    {"name":"B","at":[33,-2]},
+    {"name":"B","at":[33,19]},
+    {"name":"C","at":[51,9]},
+    {"name":"B","at":[47,12]},
+    {"name":"E","at":[51,15]},
+    {"name":"VCC","at":[63,-8]},
+    {"name":"C","at":[63,-2]},
+    {"name":"E","at":[63,20]},
+    {"name":"E","at":[71,20]},
+    {"name":"C","at":[78,12]},
+    {"name":"OUT","at":[84,12]},
+    {"name":"OUT","at":[91,19]}
+  ],
+  "probes": [
+    {"label":"V in","kind":"v","at":[8,2]},
+    {"label":"V collector","kind":"v","at":[51,9]},
+    {"label":"V out","kind":"v","at":[84,12]}
+  ]
+}

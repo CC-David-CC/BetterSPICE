@@ -1,0 +1,53 @@
+{
+  "bsc": 1,
+  "name": "JFET common-source amplifier (self-bias)",
+  "category": "Transistor amplifiers",
+  "description": "The 1 MΩ gate resistor holds the gate at 0 V; the source resistor makes V_GS negative by the drain-current drop (self-bias). With the source bypassed the gain is gm·RD, here about 10: 0.1 V in, about 1 V out inverted, with very high input resistance.",
+  "sim": {"dt":0.000002,"speed":0.0003333333333333333,"vRange":16,"simulate":{"stop":0.004,"maxStep":0.000004},"ac":{"source":"V1","fStart":10,"fStop":100000000,"ppd":20}},
+  "parts": [
+    {"id":"VCC","type":"vdc","pins":[[8,20],[8,24]],"p":{"v":15}},
+    {"id":"GND1","type":"gnd","pins":[[8,24]]},
+    {"id":"V1","type":"vsin","pins":[[8,5],[8,9]],"p":{"amp":0.1,"freq":1000}},
+    {"id":"GND2","type":"gnd","pins":[[8,9]]},
+    {"id":"CIN","type":"cap","pins":[[20,8],[24,8]],"p":{"c":1e-7}},
+    {"id":"RG","type":"res","pins":[[32,23],[32,27]],"p":{"r":1000000}},
+    {"id":"GND3","type":"gnd","pins":[[32,27]]},
+    {"id":"J1","type":"njf","pins":[[48,10],[45,12],[48,14]],"p":{"vto":-2,"beta":0.0013,"lambda":0.002}},
+    {"id":"RD","type":"res","pins":[[60,-5],[60,-1]],"p":{"r":4700}},
+    {"id":"RS","type":"res","pins":[[60,23],[60,27]],"p":{"r":1000}},
+    {"id":"GND4","type":"gnd","pins":[[60,27]]},
+    {"id":"CS","type":"cap","pins":[[70,23],[70,27]],"p":{"c":0.0001}},
+    {"id":"GND5","type":"gnd","pins":[[70,27]]},
+    {"id":"COUT","type":"cap","pins":[[68,5],[72,5]],"p":{"c":0.000001}},
+    {"id":"RL","type":"res","pins":[[79,16],[79,20]],"p":{"r":100000}},
+    {"id":"GND6","type":"gnd","pins":[[79,20]]}
+  ],
+  "wires": [
+    [8,19,8,20], [8,4,8,5], [19,8,20,8], [24,8,25,8], [32,22,32,23], [48,9,48,10],
+    [44,12,45,12], [48,14,48,15], [60,-6,60,-5], [60,-1,60,0], [60,22,60,23], [70,22,70,23],
+    [67,5,68,5], [72,5,73,5], [79,15,79,16]
+  ],
+  "labels": [
+    {"name":"VCC","at":[8,19]},
+    {"name":"SRC","at":[8,4]},
+    {"name":"SRC","at":[19,8]},
+    {"name":"G","at":[25,8]},
+    {"name":"G","at":[32,22]},
+    {"name":"D","at":[48,9]},
+    {"name":"G","at":[44,12]},
+    {"name":"S","at":[48,15]},
+    {"name":"VCC","at":[60,-6]},
+    {"name":"D","at":[60,0]},
+    {"name":"S","at":[60,22]},
+    {"name":"S","at":[70,22]},
+    {"name":"D","at":[67,5]},
+    {"name":"OUT","at":[73,5]},
+    {"name":"OUT","at":[79,15]}
+  ],
+  "probes": [
+    {"label":"V in","kind":"v","at":[8,4]},
+    {"label":"V drain","kind":"v","at":[48,9]},
+    {"label":"V source","kind":"v","at":[48,15]},
+    {"label":"V out","kind":"v","at":[73,5]}
+  ]
+}

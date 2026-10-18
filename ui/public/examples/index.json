@@ -1024,6 +1024,206 @@
     "file": "transistor-amplifiers/cascode-amplifier.bsc"
   },
   {
+    "category": "Transistor amplifiers",
+    "family": "transistors",
+    "slug": "bjt-bias-fixed-vs-divider",
+    "name": "BJT bias stability: fixed bias versus divider bias",
+    "description": "Top row: base resistor from the rail (fixed bias). Bottom row: divider plus emitter resistor. Left column uses β = 100, right column β = 300. When β triples the fixed-bias collector voltage falls from about 6 V into saturation, while the divider-biased collector moves by only about 0.1 V.",
+    "file": "transistor-amplifiers/bjt-bias-fixed-vs-divider.bsc"
+  },
+  {
+    "category": "Transistor amplifiers",
+    "family": "transistors",
+    "slug": "common-base-amplifier",
+    "name": "Common-base amplifier",
+    "description": "The signal enters at the emitter and leaves at the collector while the base is held at AC ground by C2. The stage has high voltage gain (about gm·RC‖RL ≈ 120, non-inverting), a low input resistance (1/gm ≈ 26 Ω) and wide bandwidth: 5 mV in gives about 0.6 V out.",
+    "file": "transistor-amplifiers/common-base-amplifier.bsc"
+  },
+  {
+    "category": "Transistor amplifiers",
+    "family": "transistors",
+    "slug": "common-emitter-degenerated",
+    "name": "Common-emitter amplifier with emitter degeneration",
+    "description": "Leaving RE unbypassed gives local feedback: the gain falls to about −RC‖RL/(RE + r_e) = −3 but becomes stable and linear, with a much higher input resistance. Compare the output of this 0.5 V input with the bypassed amplifier, whose gain depends on the 1/gm of the transistor.",
+    "file": "transistor-amplifiers/common-emitter-degenerated.bsc"
+  },
+  {
+    "category": "Transistor amplifiers",
+    "family": "transistors",
+    "slug": "two-stage-rc-coupled-amplifier",
+    "name": "Two-stage RC-coupled common-emitter amplifier",
+    "description": "Two partially bypassed common-emitter stages (100 Ω unbypassed in each emitter) in cascade: the stage gains of about −23 multiply to roughly 500, so 2 mV in gives about 1 V out, in phase overall. The coupling capacitors set the low-frequency limit.",
+    "file": "transistor-amplifiers/two-stage-rc-coupled-amplifier.bsc"
+  },
+  {
+    "category": "Transistor amplifiers",
+    "family": "transistors",
+    "slug": "darlington-emitter-follower",
+    "name": "Darlington emitter follower",
+    "description": "Two transistors in cascade give β ≈ β1·β2 and a V_BE of about 1.3 V. The base draws about 1/10 000 of the load current, so the 1 kΩ load is driven from a 100 kΩ source: the 235 kΩ bias divider, not the transistors, now sets the input resistance.",
+    "file": "transistor-amplifiers/darlington-emitter-follower.bsc"
+  },
+  {
+    "category": "Transistor amplifiers",
+    "family": "transistors",
+    "slug": "sziklai-pair-follower",
+    "name": "Sziklai (complementary feedback) pair follower",
+    "description": "An NPN drives a PNP in a feedback loop: the pair behaves like one NPN with β ≈ β1·β2 but only a single V_BE (about 0.7 V) between input and output, instead of the Darlington's 1.3 V. A 3 V sine at the base appears at the emitter minus 0.65 V.",
+    "file": "transistor-amplifiers/sziklai-pair-follower.bsc"
+  },
+  {
+    "category": "Transistor amplifiers",
+    "family": "transistors",
+    "slug": "widlar-current-source",
+    "name": "Widlar current source",
+    "description": "The emitter resistor RE (1 kΩ) in the mirror output transistor lets a 1 mA reference produce only about 65 µA: V_T·ln(Iref/Iout) = Iout·RE. While the supply sweeps 5-15 V the reference current changes by 3:1 but the output current only by about ±20%.",
+    "file": "transistor-amplifiers/widlar-current-source.bsc"
+  },
+  {
+    "category": "Transistor amplifiers",
+    "family": "transistors",
+    "slug": "wilson-current-mirror",
+    "name": "Wilson current mirror",
+    "description": "Three NPNs: Q3 is the diode, Q2 mirrors it, and Q1 sits in the output with its base on the reference node. The feedback holds the output current within a fraction of a percent of 1 mA at a much higher output resistance than the simple mirror, for any collector voltage from 2 to 14 V.",
+    "file": "transistor-amplifiers/wilson-current-mirror.bsc"
+  },
+  {
+    "category": "Transistor amplifiers",
+    "family": "transistors",
+    "slug": "cascode-current-mirror",
+    "name": "Cascode current mirror",
+    "description": "Q3 and Q4 are stacked on the Q1/Q2 mirror and keep Q2's collector voltage nearly constant, so the output current ignores the Early effect: the 1 mA reference is copied within a fraction of a percent while the output terminal moves from 2 V to 14 V.",
+    "file": "transistor-amplifiers/cascode-current-mirror.bsc"
+  },
+  {
+    "category": "Transistor amplifiers",
+    "family": "transistors",
+    "slug": "mosfet-current-mirror",
+    "name": "MOSFET current mirror",
+    "description": "M1 is diode-connected and M2 shares its V_GS, so a 1 mA reference is copied to the output (to within the channel-length modulation) while the output terminal sweeps 2-14 V. The small ramp in the output current is the λ·V_DS term.",
+    "file": "transistor-amplifiers/mosfet-current-mirror.bsc"
+  },
+  {
+    "category": "Transistor amplifiers",
+    "family": "transistors",
+    "slug": "led-referenced-current-source",
+    "name": "LED-referenced constant-current source",
+    "description": "A red LED holds the base at about 1.9 V; V_BE drops 0.65 V so RE = 1 kΩ carries about 1.05 mA and the collector current follows. The supply ramps 5 V to 15 V and the load current stays flat (the LED also acts as a temperature-compensation junction).",
+    "file": "transistor-amplifiers/led-referenced-current-source.bsc"
+  },
+  {
+    "category": "Transistor amplifiers",
+    "family": "transistors",
+    "slug": "class-b-push-pull-crossover",
+    "name": "Class B push-pull stage: crossover distortion",
+    "description": "A complementary emitter-follower pair with no bias: neither transistor conducts while |Vin| < 0.65 V, leaving a dead zone around each zero crossing. A 3 V sine into 100 Ω comes out with flat notches; the class AB circuit removes them.",
+    "file": "transistor-amplifiers/class-b-push-pull-crossover.bsc"
+  },
+  {
+    "category": "Transistor amplifiers",
+    "family": "transistors",
+    "slug": "class-ab-vbe-multiplier",
+    "name": "Class AB output stage with V_BE multiplier bias",
+    "description": "Q3 with R3/R4 (1 kΩ each) forms a 1.3 V bias source between the bases of the output pair, which stops them from switching off and removes the crossover notch. The 3 V sine into 100 Ω is reproduced smoothly; the emitter resistors share current and stabilise the idle current.",
+    "file": "transistor-amplifiers/class-ab-vbe-multiplier.bsc"
+  },
+  {
+    "category": "Transistor amplifiers",
+    "family": "transistors",
+    "slug": "class-a-inductor-load-amplifier",
+    "name": "Class A amplifier with choke load",
+    "description": "A 100 mH choke feeds the collector of a single transistor biased at about 20 mA. The choke carries the DC and, since its current cannot change instantly, lets the collector swing above the 12 V rail as well as below it (here from 8 V to nearly 14 V for a 50 mV input; the theoretical limit is 2 VCC), which a resistor load cannot do.",
+    "file": "transistor-amplifiers/class-a-inductor-load-amplifier.bsc"
+  },
+  {
+    "category": "Transistor amplifiers",
+    "family": "transistors",
+    "slug": "class-c-tuned-amplifier",
+    "name": "Class C tuned RF amplifier",
+    "description": "The base is self-biased negative by the drive, so the transistor conducts for only short pulses at the peaks of the 1 MHz drive. The LC tank (10 µH, 2.53 nF, resonant at 1 MHz) rings between the pulses and restores a clean sine of nearly 2 × VCC peak-to-peak on the collector.",
+    "file": "transistor-amplifiers/class-c-tuned-amplifier.bsc"
+  },
+  {
+    "category": "Transistor amplifiers",
+    "family": "transistors",
+    "slug": "class-d-half-bridge-amplifier",
+    "name": "Class D amplifier: PWM half-bridge and LC filter",
+    "description": "A comparator compares a 1 kHz, 2 V-peak sine with a 200 kHz triangle to make a PWM signal that drives a P/N MOSFET half-bridge from 12 V. The 100 µH / 1 µF output filter (cut-off about 16 kHz) removes the switching and leaves the 1 kHz sine on the 8 Ω load (a coupling capacitor removes the 6 V mid-rail offset).",
+    "file": "transistor-amplifiers/class-d-half-bridge-amplifier.bsc"
+  },
+  {
+    "category": "Transistor amplifiers",
+    "family": "transistors",
+    "slug": "mosfet-source-follower",
+    "name": "MOSFET common-drain (source follower)",
+    "description": "The source follows the gate one V_GS below (about 1.5-2 V) with a gain just under 1 and a very high input resistance. Here a 100 kΩ source drives a 4.7 kΩ load through the follower without loss.",
+    "file": "transistor-amplifiers/mosfet-source-follower.bsc"
+  },
+  {
+    "category": "Transistor amplifiers",
+    "family": "transistors",
+    "slug": "mosfet-common-gate-amplifier",
+    "name": "MOSFET common-gate amplifier",
+    "description": "Signal in at the source, out at the drain, gate bypassed to AC ground: a non-inverting stage with gain ≈ gm·RD, low input resistance (1/gm) and good high-frequency behaviour, the MOSFET counterpart of the common-base amplifier.",
+    "file": "transistor-amplifiers/mosfet-common-gate-amplifier.bsc"
+  },
+  {
+    "category": "Transistor amplifiers",
+    "family": "transistors",
+    "slug": "cmos-inverter-transfer-curve",
+    "name": "CMOS inverter: transfer curve and shoot-through current",
+    "description": "A slow 0-5 V triangle on the input of a complementary pair. The output flips near VDD/2 and the supply current has a sharp spike there, where both transistors conduct (shoot-through); outside the transition the current is zero.",
+    "file": "transistor-amplifiers/cmos-inverter-transfer-curve.bsc"
+  },
+  {
+    "category": "Transistor amplifiers",
+    "family": "transistors",
+    "slug": "cmos-inverter-load-capacitance",
+    "name": "CMOS inverter driving a capacitive load",
+    "description": "A 100 kHz square wave into the pair, which drives 2 nF: the edges become exponentials set by the transistors' on-resistance (the high-side P-channel is the weaker one, so the rise is slower than the fall). The supply current pulses charge and discharge the load.",
+    "file": "transistor-amplifiers/cmos-inverter-load-capacitance.bsc"
+  },
+  {
+    "category": "Transistor amplifiers",
+    "family": "transistors",
+    "slug": "jfet-common-source-amplifier",
+    "name": "JFET common-source amplifier (self-bias)",
+    "description": "The 1 MΩ gate resistor holds the gate at 0 V; the source resistor makes V_GS negative by the drain-current drop (self-bias). With the source bypassed the gain is gm·RD, here about 10: 0.1 V in, about 1 V out inverted, with very high input resistance.",
+    "file": "transistor-amplifiers/jfet-common-source-amplifier.bsc"
+  },
+  {
+    "category": "Transistor amplifiers",
+    "family": "transistors",
+    "slug": "jfet-current-regulator",
+    "name": "JFET constant-current regulator",
+    "description": "A JFET with its gate tied to the source through RS (220 Ω) acts as a two-terminal current limiter: the current settles near 2.5 mA once the drain voltage exceeds the pinch-off region (about 2 V) and stays there while the supply sweeps from 0 to 15 V.",
+    "file": "transistor-amplifiers/jfet-current-regulator.bsc"
+  },
+  {
+    "category": "Transistor amplifiers",
+    "family": "transistors",
+    "slug": "bjt-schmitt-trigger",
+    "name": "Emitter-coupled Schmitt trigger",
+    "description": "Two transistors share RE; the divider from Q1's collector sets Q2's base. As the input triangle rises Q1 takes over and the output snaps low; on the way down it snaps back at a lower input level, so the two thresholds differ by about 0.7 V.",
+    "file": "transistor-amplifiers/bjt-schmitt-trigger.bsc"
+  },
+  {
+    "category": "Transistor amplifiers",
+    "family": "transistors",
+    "slug": "bjt-phase-splitter",
+    "name": "Unity-gain phase splitter",
+    "description": "With RC = RE = 1 kΩ the same collector current gives opposite signals at the collector (inverted) and emitter (in phase), each about 0.95 of the input: a single-transistor way to drive a push-pull stage from one input.",
+    "file": "transistor-amplifiers/bjt-phase-splitter.bsc"
+  },
+  {
+    "category": "Transistor amplifiers",
+    "family": "transistors",
+    "slug": "mosfet-voltage-controlled-resistor",
+    "name": "MOSFET as a voltage-controlled resistor",
+    "description": "For small drain-source signals the transistor works in the triode region as a resistor controlled by the gate: Rds ≈ 1/(kp·(Vgs − Vt)). A 20 Hz gate ramp (3-8 V) slides it from about 500 Ω to 100 Ω, so the 5 kHz, 0.1 V tone through the 1 kΩ divider changes amplitude.",
+    "file": "transistor-amplifiers/mosfet-voltage-controlled-resistor.bsc"
+  },
+  {
     "category": "Power and drives",
     "family": "motors",
     "slug": "h-bridge-motor",

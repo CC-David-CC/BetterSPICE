@@ -1,0 +1,32 @@
+{
+  "bsc": 1,
+  "name": "MOSFET as a voltage-controlled resistor",
+  "category": "Transistor amplifiers",
+  "description": "For small drain-source signals the transistor works in the triode region as a resistor controlled by the gate: Rds ≈ 1/(kp·(Vgs − Vt)). A 20 Hz gate ramp (3-8 V) slides it from about 500 Ω to 100 Ω, so the 5 kHz, 0.1 V tone through the 1 kΩ divider changes amplitude.",
+  "sim": {"dt":0.00001,"speed":0.005,"vRange":0.3,"simulate":{"stop":0.05,"maxStep":0.00002}},
+  "parts": [
+    {"id":"V1","type":"vsin","pins":[[8,6],[8,10]],"p":{"amp":0.1,"freq":5000}},
+    {"id":"GND1","type":"gnd","pins":[[8,10]]},
+    {"id":"R1","type":"res","pins":[[20,8],[24,8]],"p":{"r":1000}},
+    {"id":"M1","type":"nmos","pins":[[41,12],[38,14],[41,16]],"p":{"vto":2,"kp":0.002,"lambda":0}},
+    {"id":"GND2","type":"gnd","pins":[[41,16]]},
+    {"id":"V2","type":"vfunc","pins":[[25,23],[25,27]],"p":{"wave":"triangle","freq":20,"vpp":5,"levels":"custom","offset":5.5}},
+    {"id":"GND3","type":"gnd","pins":[[25,27]]}
+  ],
+  "wires": [
+    [8,5,8,6], [19,8,20,8], [24,8,25,8], [41,11,41,12], [37,14,38,14], [25,22,25,23]
+  ],
+  "labels": [
+    {"name":"IN","at":[8,5]},
+    {"name":"IN","at":[19,8]},
+    {"name":"OUT","at":[25,8]},
+    {"name":"OUT","at":[41,11]},
+    {"name":"G","at":[37,14]},
+    {"name":"G","at":[25,22]}
+  ],
+  "probes": [
+    {"label":"V in","kind":"v","at":[8,5]},
+    {"label":"V out","kind":"v","at":[25,8]},
+    {"label":"V gate","kind":"v","at":[37,14]}
+  ]
+}

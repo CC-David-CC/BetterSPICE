@@ -1,0 +1,42 @@
+{
+  "bsc": 1,
+  "name": "Widlar current source",
+  "category": "Transistor amplifiers",
+  "description": "The emitter resistor RE (1 kΩ) in the mirror output transistor lets a 1 mA reference produce only about 65 µA: V_T·ln(Iref/Iout) = Iout·RE. While the supply sweeps 5-15 V the reference current changes by 3:1 but the output current only by about ±20%.",
+  "sim": {"dt":0.0001,"speed":0.002,"vRange":15,"simulate":{"stop":0.02,"maxStep":0.0002}},
+  "parts": [
+    {"id":"V1","type":"vfunc","pins":[[8,6],[8,10]],"p":{"wave":"triangle","freq":100,"vpp":10,"levels":"custom","offset":10}},
+    {"id":"GND1","type":"gnd","pins":[[8,10]]},
+    {"id":"RREF","type":"res","pins":[[22,-1],[22,3]],"p":{"r":11300}},
+    {"id":"Q1","type":"npn","pins":[[37,10],[34,12],[37,14]],"p":{"is":6.734e-15,"bf":200,"br":0.7371,"vaf":74,"cje":4.5e-12,"cjc":3.6e-12}},
+    {"id":"GND2","type":"gnd","pins":[[37,14]]},
+    {"id":"Q2","type":"npn","pins":[[54,10],[51,12],[54,14]],"p":{"is":6.734e-15,"bf":200,"br":0.7371,"vaf":74,"cje":4.5e-12,"cjc":3.6e-12}},
+    {"id":"RE","type":"res","pins":[[63,24],[63,28]],"p":{"r":1000}},
+    {"id":"GND3","type":"gnd","pins":[[63,28]]},
+    {"id":"RL","type":"res","pins":[[63,-5],[63,-1]],"p":{"r":47000}}
+  ],
+  "wires": [
+    [8,5,8,6], [22,-2,22,-1], [22,3,22,4], [37,9,37,10], [33,12,34,12], [54,9,54,10],
+    [50,12,51,12], [54,14,54,15], [63,23,63,24], [63,-6,63,-5], [63,-1,63,0]
+  ],
+  "labels": [
+    {"name":"VCC","at":[8,5]},
+    {"name":"VCC","at":[22,-2]},
+    {"name":"REF","at":[22,4]},
+    {"name":"REF","at":[37,9]},
+    {"name":"REF","at":[33,12]},
+    {"name":"LOAD","at":[54,9]},
+    {"name":"REF","at":[50,12]},
+    {"name":"E2","at":[54,15]},
+    {"name":"E2","at":[63,23]},
+    {"name":"VCC","at":[63,-6]},
+    {"name":"LOAD","at":[63,0]}
+  ],
+  "probes": [
+    {"label":"V supply","kind":"v","at":[8,5]},
+    {"label":"V ref","kind":"v","at":[22,4]},
+    {"label":"V load","kind":"v","at":[54,9]},
+    {"label":"I load","kind":"i","part":"RL"},
+    {"label":"I ref","kind":"i","part":"RREF"}
+  ]
+}

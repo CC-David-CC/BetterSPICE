@@ -54,7 +54,7 @@ export function sch(c, o = {}) {
       for (const q of part.pins) { x0 = Math.min(x0, q[0]); x1 = Math.max(x1, q[0]); y0 = Math.min(y0, q[1]); y1 = Math.max(y1, q[1]); }
       if (!dev.two) { x0 = Math.min(x0, org[0] - 2.2); x1 = Math.max(x1, org[0] + 2.2); y0 = Math.min(y0, org[1] - 2.2); y1 = Math.max(y1, org[1] + 2.2); }
       const box = [x0 - 1.5, y0 - 1.5, x1 + 1.5, y1 + 1.5];
-      for (const b of boxes) if (Math.min(b.r[2], box[2]) - Math.max(b.r[0], box[0]) > 0 && Math.min(b.r[3], box[3]) - Math.max(b.r[1], box[1]) > 0) throw new Error(`${c.meta.slug}: ${id} overlaps ${b.id} (cells too close)`);
+      for (const b of boxes) if (Math.min(b.r[2], box[2]) - Math.max(b.r[0], box[0]) > 0 && Math.min(b.r[3], box[3]) - Math.max(b.r[1], box[1]) > 0) { const m = `${c.meta.slug}: ${id} overlaps ${b.id} (cells too close)`; if (process.env.OVL === 'warn') console.log(m); else throw new Error(m); }
       boxes.push({ id, r: box });
       return part;
     },

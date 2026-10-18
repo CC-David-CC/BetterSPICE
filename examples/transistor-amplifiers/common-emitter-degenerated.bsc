@@ -1,0 +1,52 @@
+{
+  "bsc": 1,
+  "name": "Common-emitter amplifier with emitter degeneration",
+  "category": "Transistor amplifiers",
+  "description": "Leaving RE unbypassed gives local feedback: the gain falls to about −RC‖RL/(RE + r_e) = −3 but becomes stable and linear, with a much higher input resistance. Compare the output of this 0.5 V input with the bypassed amplifier, whose gain depends on the 1/gm of the transistor.",
+  "sim": {"dt":0.000002,"speed":0.0003333333333333333,"vRange":12,"simulate":{"stop":0.004,"maxStep":0.000004},"ac":{"source":"V1","fStart":10,"fStop":100000000,"ppd":20}},
+  "parts": [
+    {"id":"VCC","type":"vdc","pins":[[8,20],[8,24]],"p":{"v":12}},
+    {"id":"GND1","type":"gnd","pins":[[8,24]]},
+    {"id":"V1","type":"vsin","pins":[[8,5],[8,9]],"p":{"amp":0.5,"freq":1000}},
+    {"id":"GND2","type":"gnd","pins":[[8,9]]},
+    {"id":"CIN","type":"cap","pins":[[20,8],[24,8]],"p":{"c":0.00001}},
+    {"id":"R1","type":"res","pins":[[30,-7],[30,-3]],"p":{"r":47000}},
+    {"id":"R2","type":"res","pins":[[30,20],[30,24]],"p":{"r":10000}},
+    {"id":"GND3","type":"gnd","pins":[[30,24]]},
+    {"id":"Q1","type":"npn","pins":[[48,10],[45,12],[48,14]],"p":{"is":6.734e-15,"bf":200,"br":0.7371,"vaf":74,"cje":4.5e-12,"cjc":3.6e-12}},
+    {"id":"RC","type":"res","pins":[[60,-5],[60,-1]],"p":{"r":4700}},
+    {"id":"RE","type":"res","pins":[[60,21],[60,25]],"p":{"r":1000}},
+    {"id":"GND4","type":"gnd","pins":[[60,25]]},
+    {"id":"COUT","type":"cap","pins":[[68,12],[72,12]],"p":{"c":0.00001}},
+    {"id":"RL","type":"res","pins":[[79,20],[79,24]],"p":{"r":10000}},
+    {"id":"GND5","type":"gnd","pins":[[79,24]]}
+  ],
+  "wires": [
+    [8,19,8,20], [8,4,8,5], [19,8,20,8], [24,8,25,8], [30,-8,30,-7], [30,-3,30,-2],
+    [30,19,30,20], [48,9,48,10], [44,12,45,12], [48,14,48,15], [60,-6,60,-5], [60,-1,60,0],
+    [60,20,60,21], [67,12,68,12], [72,12,73,12], [79,19,79,20]
+  ],
+  "labels": [
+    {"name":"VCC","at":[8,19]},
+    {"name":"SRC","at":[8,4]},
+    {"name":"SRC","at":[19,8]},
+    {"name":"B","at":[25,8]},
+    {"name":"VCC","at":[30,-8]},
+    {"name":"B","at":[30,-2]},
+    {"name":"B","at":[30,19]},
+    {"name":"C","at":[48,9]},
+    {"name":"B","at":[44,12]},
+    {"name":"E","at":[48,15]},
+    {"name":"VCC","at":[60,-6]},
+    {"name":"C","at":[60,0]},
+    {"name":"E","at":[60,20]},
+    {"name":"C","at":[67,12]},
+    {"name":"OUT","at":[73,12]},
+    {"name":"OUT","at":[79,19]}
+  ],
+  "probes": [
+    {"label":"V in","kind":"v","at":[8,4]},
+    {"label":"V collector","kind":"v","at":[48,9]},
+    {"label":"V out","kind":"v","at":[73,12]}
+  ]
+}

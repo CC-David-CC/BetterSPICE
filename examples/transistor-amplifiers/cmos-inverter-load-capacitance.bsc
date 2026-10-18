@@ -1,0 +1,37 @@
+{
+  "bsc": 1,
+  "name": "CMOS inverter driving a capacitive load",
+  "category": "Transistor amplifiers",
+  "description": "A 100 kHz square wave into the pair, which drives 2 nF: the edges become exponentials set by the transistors' on-resistance (the high-side P-channel is the weaker one, so the rise is slower than the fall). The supply current pulses charge and discharge the load.",
+  "sim": {"dt":1e-8,"speed":0.00001,"vRange":6,"simulate":{"stop":0.00003,"maxStep":2e-8}},
+  "parts": [
+    {"id":"VDD","type":"vdc","pins":[[8,6],[8,10]],"p":{"v":5}},
+    {"id":"GND1","type":"gnd","pins":[[8,10]]},
+    {"id":"V1","type":"vsquare","pins":[[8,24],[8,28]],"p":{"vlo":0,"vhi":5,"freq":100000}},
+    {"id":"GND2","type":"gnd","pins":[[8,28]]},
+    {"id":"MP","type":"pmos","pins":[[37,2],[34,4],[37,6]],"p":{"vto":-1.5,"kp":0.15,"lambda":0.02,"cgs":2e-11,"cgd":6e-12}},
+    {"id":"MN","type":"nmos","pins":[[37,20],[34,22],[37,24]],"p":{"vto":1.3,"kp":0.2,"lambda":0.02,"cgs":2.1e-11,"cgd":6e-12}},
+    {"id":"GND3","type":"gnd","pins":[[37,24]]},
+    {"id":"CL","type":"cap","pins":[[51,23],[51,27]],"p":{"c":2e-9}},
+    {"id":"GND4","type":"gnd","pins":[[51,27]]}
+  ],
+  "wires": [
+    [8,5,8,6], [8,23,8,24], [37,1,37,2], [33,4,34,4], [37,6,37,7], [37,19,37,20],
+    [33,22,34,22], [51,22,51,23]
+  ],
+  "labels": [
+    {"name":"VDD","at":[8,5]},
+    {"name":"IN","at":[8,23]},
+    {"name":"OUT","at":[37,1]},
+    {"name":"IN","at":[33,4]},
+    {"name":"VDD","at":[37,7]},
+    {"name":"OUT","at":[37,19]},
+    {"name":"IN","at":[33,22]},
+    {"name":"OUT","at":[51,22]}
+  ],
+  "probes": [
+    {"label":"V in","kind":"v","at":[8,23]},
+    {"label":"V out","kind":"v","at":[37,1]},
+    {"label":"I VDD","kind":"i","part":"VDD"}
+  ]
+}

@@ -1,0 +1,59 @@
+{
+  "bsc": 1,
+  "name": "Unity-gain phase splitter",
+  "category": "Transistor amplifiers",
+  "description": "With RC = RE = 1 kΩ the same collector current gives opposite signals at the collector (inverted) and emitter (in phase), each about 0.95 of the input: a single-transistor way to drive a push-pull stage from one input.",
+  "sim": {"dt":0.000002,"speed":0.0003333333333333333,"vRange":12,"simulate":{"stop":0.004,"maxStep":0.000004}},
+  "parts": [
+    {"id":"VCC","type":"vdc","pins":[[8,20],[8,24]],"p":{"v":12}},
+    {"id":"GND1","type":"gnd","pins":[[8,24]]},
+    {"id":"V1","type":"vsin","pins":[[8,5],[8,9]],"p":{"amp":2,"freq":1000}},
+    {"id":"GND2","type":"gnd","pins":[[8,9]]},
+    {"id":"CIN","type":"cap","pins":[[20,8],[24,8]],"p":{"c":0.00001}},
+    {"id":"R1","type":"res","pins":[[32,-5],[32,-1]],"p":{"r":47000}},
+    {"id":"R2","type":"res","pins":[[32,21],[32,25]],"p":{"r":22000}},
+    {"id":"GND3","type":"gnd","pins":[[32,25]]},
+    {"id":"Q1","type":"npn","pins":[[50,10],[47,12],[50,14]],"p":{"is":6.734e-15,"bf":200,"br":0.7371,"vaf":74,"cje":4.5e-12,"cjc":3.6e-12}},
+    {"id":"RC","type":"res","pins":[[61,-5],[61,-1]],"p":{"r":1000}},
+    {"id":"RE","type":"res","pins":[[61,23],[61,27]],"p":{"r":1000}},
+    {"id":"GND4","type":"gnd","pins":[[61,27]]},
+    {"id":"C2","type":"cap","pins":[[69,5],[73,5]],"p":{"c":0.00001}},
+    {"id":"RL1","type":"res","pins":[[81,13],[81,17]],"p":{"r":10000}},
+    {"id":"GND5","type":"gnd","pins":[[81,17]]},
+    {"id":"C3","type":"cap","pins":[[69,25],[73,25]],"p":{"c":0.00001}},
+    {"id":"RL2","type":"res","pins":[[81,33],[81,37]],"p":{"r":10000}},
+    {"id":"GND6","type":"gnd","pins":[[81,37]]}
+  ],
+  "wires": [
+    [8,19,8,20], [8,4,8,5], [19,8,20,8], [24,8,25,8], [32,-6,32,-5], [32,-1,32,0],
+    [32,20,32,21], [50,9,50,10], [46,12,47,12], [50,14,50,15], [61,-6,61,-5], [61,-1,61,0],
+    [61,22,61,23], [68,5,69,5], [73,5,74,5], [81,12,81,13], [68,25,69,25], [73,25,74,25],
+    [81,32,81,33]
+  ],
+  "labels": [
+    {"name":"VCC","at":[8,19]},
+    {"name":"SRC","at":[8,4]},
+    {"name":"SRC","at":[19,8]},
+    {"name":"B","at":[25,8]},
+    {"name":"VCC","at":[32,-6]},
+    {"name":"B","at":[32,0]},
+    {"name":"B","at":[32,20]},
+    {"name":"C","at":[50,9]},
+    {"name":"B","at":[46,12]},
+    {"name":"E","at":[50,15]},
+    {"name":"VCC","at":[61,-6]},
+    {"name":"C","at":[61,0]},
+    {"name":"E","at":[61,22]},
+    {"name":"C","at":[68,5]},
+    {"name":"OUTC","at":[74,5]},
+    {"name":"OUTC","at":[81,12]},
+    {"name":"E","at":[68,25]},
+    {"name":"OUTE","at":[74,25]},
+    {"name":"OUTE","at":[81,32]}
+  ],
+  "probes": [
+    {"label":"V in","kind":"v","at":[8,4]},
+    {"label":"V collector","kind":"v","at":[74,5]},
+    {"label":"V emitter","kind":"v","at":[74,25]}
+  ]
+}

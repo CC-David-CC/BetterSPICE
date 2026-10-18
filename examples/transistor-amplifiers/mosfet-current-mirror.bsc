@@ -1,0 +1,41 @@
+{
+  "bsc": 1,
+  "name": "MOSFET current mirror",
+  "category": "Transistor amplifiers",
+  "description": "M1 is diode-connected and M2 shares its V_GS, so a 1 mA reference is copied to the output (to within the channel-length modulation) while the output terminal sweeps 2-14 V. The small ramp in the output current is the λ·V_DS term.",
+  "sim": {"dt":0.0001,"speed":0.002,"vRange":15,"simulate":{"stop":0.02,"maxStep":0.0002}},
+  "parts": [
+    {"id":"VCC","type":"vdc","pins":[[8,6],[8,10]],"p":{"v":15}},
+    {"id":"GND1","type":"gnd","pins":[[8,10]]},
+    {"id":"RREF","type":"res","pins":[[22,6],[22,10]],"p":{"r":13300}},
+    {"id":"M1","type":"nmos","pins":[[43,13],[40,15],[43,17]],"p":{"vto":2,"kp":0.1,"lambda":0.01}},
+    {"id":"GND2","type":"gnd","pins":[[43,17]]},
+    {"id":"M2","type":"nmos","pins":[[59,13],[56,15],[59,17]],"p":{"vto":2,"kp":0.1,"lambda":0.01}},
+    {"id":"GND3","type":"gnd","pins":[[59,17]]},
+    {"id":"V2","type":"vfunc","pins":[[77,16],[77,20]],"p":{"wave":"triangle","freq":100,"vpp":12,"levels":"custom","offset":8}},
+    {"id":"GND4","type":"gnd","pins":[[77,20]]},
+    {"id":"RL","type":"res","pins":[[77,-1],[77,3]],"p":{"r":100}}
+  ],
+  "wires": [
+    [8,5,8,6], [22,5,22,6], [22,10,22,11], [43,12,43,13], [39,15,40,15], [59,12,59,13],
+    [55,15,56,15], [77,15,77,16], [77,-2,77,-1], [77,3,77,4]
+  ],
+  "labels": [
+    {"name":"VCC","at":[8,5]},
+    {"name":"VCC","at":[22,5]},
+    {"name":"G","at":[22,11]},
+    {"name":"G","at":[43,12]},
+    {"name":"G","at":[39,15]},
+    {"name":"OUT","at":[59,12]},
+    {"name":"G","at":[55,15]},
+    {"name":"VT","at":[77,15]},
+    {"name":"VT","at":[77,-2]},
+    {"name":"OUT","at":[77,4]}
+  ],
+  "probes": [
+    {"label":"V gate","kind":"v","at":[22,11]},
+    {"label":"V out node","kind":"v","at":[59,12]},
+    {"label":"I out","kind":"i","part":"RL"},
+    {"label":"I ref","kind":"i","part":"RREF"}
+  ]
+}

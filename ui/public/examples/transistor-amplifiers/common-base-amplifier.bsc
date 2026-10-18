@@ -1,0 +1,55 @@
+{
+  "bsc": 1,
+  "name": "Common-base amplifier",
+  "category": "Transistor amplifiers",
+  "description": "The signal enters at the emitter and leaves at the collector while the base is held at AC ground by C2. The stage has high voltage gain (about gm·RC‖RL ≈ 120, non-inverting), a low input resistance (1/gm ≈ 26 Ω) and wide bandwidth: 5 mV in gives about 0.6 V out.",
+  "sim": {"dt":0.000002,"speed":0.0003333333333333333,"vRange":12,"simulate":{"stop":0.004,"maxStep":0.000004},"ac":{"source":"V1","fStart":100,"fStop":1000000000,"ppd":20}},
+  "parts": [
+    {"id":"VCC","type":"vdc","pins":[[8,20],[8,24]],"p":{"v":12}},
+    {"id":"GND1","type":"gnd","pins":[[8,24]]},
+    {"id":"V1","type":"vsin","pins":[[8,5],[8,9]],"p":{"amp":0.005,"freq":1000}},
+    {"id":"GND2","type":"gnd","pins":[[8,9]]},
+    {"id":"CIN","type":"cap","pins":[[20,8],[24,8]],"p":{"c":0.00001}},
+    {"id":"RE","type":"res","pins":[[30,20],[30,24]],"p":{"r":2200}},
+    {"id":"GND3","type":"gnd","pins":[[30,24]]},
+    {"id":"R1","type":"res","pins":[[42,-1],[42,3]],"p":{"r":33000}},
+    {"id":"R2","type":"res","pins":[[42,20],[42,24]],"p":{"r":10000}},
+    {"id":"GND4","type":"gnd","pins":[[42,24]]},
+    {"id":"C2","type":"cap","pins":[[51,20],[51,24]],"p":{"c":0.00001}},
+    {"id":"GND5","type":"gnd","pins":[[51,24]]},
+    {"id":"Q1","type":"npn","pins":[[61,10],[58,12],[61,14]],"p":{"is":6.734e-15,"bf":200,"br":0.7371,"vaf":74,"cje":4.5e-12,"cjc":3.6e-12}},
+    {"id":"RC","type":"res","pins":[[72,-5],[72,-1]],"p":{"r":4700}},
+    {"id":"COUT","type":"cap","pins":[[79,12],[83,12]],"p":{"c":0.00001}},
+    {"id":"RL","type":"res","pins":[[91,20],[91,24]],"p":{"r":10000}},
+    {"id":"GND6","type":"gnd","pins":[[91,24]]}
+  ],
+  "wires": [
+    [8,19,8,20], [8,4,8,5], [19,8,20,8], [24,8,25,8], [30,19,30,20], [42,-2,42,-1],
+    [42,3,42,4], [42,19,42,20], [51,19,51,20], [61,9,61,10], [57,12,58,12], [61,14,61,15],
+    [72,-6,72,-5], [72,-1,72,0], [78,12,79,12], [83,12,84,12], [91,19,91,20]
+  ],
+  "labels": [
+    {"name":"VCC","at":[8,19]},
+    {"name":"SRC","at":[8,4]},
+    {"name":"SRC","at":[19,8]},
+    {"name":"E","at":[25,8]},
+    {"name":"E","at":[30,19]},
+    {"name":"VCC","at":[42,-2]},
+    {"name":"B","at":[42,4]},
+    {"name":"B","at":[42,19]},
+    {"name":"B","at":[51,19]},
+    {"name":"C","at":[61,9]},
+    {"name":"B","at":[57,12]},
+    {"name":"E","at":[61,15]},
+    {"name":"VCC","at":[72,-6]},
+    {"name":"C","at":[72,0]},
+    {"name":"C","at":[78,12]},
+    {"name":"OUT","at":[84,12]},
+    {"name":"OUT","at":[91,19]}
+  ],
+  "probes": [
+    {"label":"V in","kind":"v","at":[8,4]},
+    {"label":"V emitter","kind":"v","at":[25,8]},
+    {"label":"V out","kind":"v","at":[84,12]}
+  ]
+}
