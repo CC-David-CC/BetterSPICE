@@ -104,13 +104,14 @@ async function main() {
   let total = 0;
   const errors = [];
   try {
-    const page = await browser.newPage();
-    globalThis.page = page;
+    let page = await browser.newPage();
+    const fresh = async () => { try { await page.close(); } catch { /* gone */ } page = await browser.newPage(); page.on('pageerror', e => errors.push(`page error: ${e.message}`)); };
     page.on('pageerror', e => errors.push(`page error: ${e.message}`));
     for (const [w, h] of sizes) {
       await page.setViewport({ width: w, height: h, deviceScaleFactor: 1 });
       for (const sc of SCENARIOS) {
         if (only && !sc.name.includes(only)) continue;
+        try {
         await page.goto(server.url + '?audit=1' + (sc.query ? '&' + sc.query : ''), { waitUntil: 'networkidle0' });
         await page.evaluate(() => document.fonts.ready);
         await page.waitForFunction(() => !!window.__bs, { timeout: 5000 });
@@ -126,6 +127,11 @@ async function main() {
           for (const p of probs) console.log(`   [${p.kind}] ${p.where}  “${p.text}”${p.detail ? '  (' + p.detail + ')' : ''}`);
         } else console.log(`✓ ${tag}`);
         if (shots) await page.screenshot({ path: path.join(shotDir, `${w}x${h}-${sc.name}.png`) });
+        } catch (e) {
+          errors.push(`${w}x${h} ${sc.name}: scenario failed: ${e.message}`);
+          console.log(`! ${w}x${h} ${sc.name}: ${e.message}`);
+          await fresh(); await page.setViewport({ width: w, height: h, deviceScaleFactor: 1 });
+        }
       }
     }
   } finally {
