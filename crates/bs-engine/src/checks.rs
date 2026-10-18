@@ -6,6 +6,9 @@ use crate::circuit::Circuit;
 use crate::diag::{codes, Diag};
 use crate::params;
 
+/// Warning: a floating island that is normal on real boards (isolated ground, open connector).
+pub const W_FLOATING_NET: &str = "W_FLOATING_NET";
+
 /// Pin index meaning "internally tied to ground" in DC groups.
 pub const GND: usize = usize::MAX;
 
@@ -481,7 +484,18 @@ fn check_floating(c: &Circuit, out: &mut Vec<Diag>) {
             format!("{} and nets {} have no DC path to ground.", c.net_desc(first), others.join(", "))
         };
         let fix = fix_for_floating(c, first);
-        out.push(Diag::error(codes::E_FLOATING_NET, msg, fix).with_parts(parts).with_at(at));
+        // isolated grounds / shields and nets held only by open or no-model pins (connectors,
+        // placeholder ICs) are normal on imported boards: warn, the engine ties them to ground
+        // with gmin and the rest simulates
+        let benign = nets.iter().any(|&n| {
+            let nm = c.net_name(n).to_ascii_uppercase();
+            nm.contains("GND") || nm.contains("SHIELD") || nm.contains("EARTH") || c.nets[n].pins.iter().any(|r| crate::devices::is_passthrough(&c.parts[r.part].kind))
+        });
+        if benign {
+            out.push(Diag::warning(W_FLOATING_NET, format!("{msg} It is held at 0 V by gmin (1e-12 S)."), fix).with_parts(parts).with_at(at));
+        } else {
+            out.push(Diag::error(codes::E_FLOATING_NET, msg, fix).with_parts(parts).with_at(at));
+        }
     }
 }
 
