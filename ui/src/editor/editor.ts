@@ -1127,7 +1127,11 @@ export class Editor {
       if ((k === 'z' && e.shiftKey) || k === 'y') { C.redo(); return handled(); }
       if (k === 'c') { C.copySelection(); return handled(); }
       if (k === 'x') { C.cutSelection(); return handled(); }
-      if (k === 'v') { C.paste(this.mouse ? this.snap(this.mouse[0], this.mouse[1]) : undefined); return handled(); }
+      if (k === 'v') {
+        const at = this.mouse ? this.snap(this.mouse[0], this.mouse[1]) : undefined;
+        if (!C.paste(at).length) C.pasteFromSystem(at);
+        return handled();
+      }
       if (k === 'd') { C.duplicateSelection(); return handled(); }
       if (k === 's') { saveFile(e.shiftKey); return handled(); }
       if (k === 'o') { openFile(); return handled(); }

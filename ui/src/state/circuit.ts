@@ -394,6 +394,20 @@ export function paste(at?: Pt, author: Author = 'user'): string[] {
   return ids;
 }
 export function hasClipboard() { return !!clip; }
+/** Paste from the system clipboard: an editor copy ({ bscClip: 1, ... }) or a whole .bsc document (its parts are added). */
+export async function pasteFromSystem(at?: Pt, author: Author = 'user'): Promise<string[]> {
+  let text = '';
+  try { text = await navigator.clipboard.readText(); } catch { return []; }
+  let o: any;
+  try { o = JSON.parse(text); } catch { return []; }
+  if (!o || typeof o !== 'object' || (!o.bscClip && o.bsc !== 1)) return [];
+  const parts = Array.isArray(o.parts) ? o.parts : [], wires = Array.isArray(o.wires) ? o.wires : [], labels = Array.isArray(o.labels) ? o.labels : [];
+  const pts: Pt[] = [...parts.flatMap((p: any) => p.pins || []), ...wires.flatMap((w: any) => [[w[0], w[1]], [w[2], w[3]]]), ...labels.map((l: any) => l.at)];
+  const bb = bboxOf(pts);
+  if (!bb) return [];
+  clip = { parts, wires, labels, origin: o.origin || [bb[0], bb[1]] };
+  return paste(at, author);
+}
 export function duplicateSelection(author: Author = 'user'): string[] {
   const c = gather(selection.peek());
   if (!c) return [];
