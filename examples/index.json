@@ -469,6 +469,48 @@
     "file": "transistor-amplifiers/cascode-amplifier.bsc"
   },
   {
+    "category": "Power and drives",
+    "slug": "h-bridge-motor",
+    "name": "Discrete H-bridge reversing a DC motor",
+    "description": "M1 + M4 drive the motor forward for 10 ms, then M3 + M2 drive it backwards, with 0.2 ms dead time between. Watch the motor current reverse and, in each dead time, flow on through the body diodes back into the supply.",
+    "file": "power-and-drives/h-bridge-motor.bsc"
+  },
+  {
+    "category": "Power and drives",
+    "slug": "totem-pole-gate-driver",
+    "name": "Totem-pole gate driver vs resistor drive",
+    "description": "Both MOSFETs get the same 0/12 V, 20 kHz signal through 1 kΩ. M1’s gate charges directly through the resistor and switches slowly (tens of µs plateau); for M2 the Q1/Q2 emitter followers supply amps of gate current and the drain switches in well under 1 µs.",
+    "file": "power-and-drives/totem-pole-gate-driver.bsc"
+  },
+  {
+    "category": "Power and drives",
+    "slug": "inductive-load-flyback",
+    "name": "Relay coil: flyback diode vs diode + zener",
+    "description": "Two 100 mH relay coils are switched off together. D1 alone clamps coil 1 at about 12.7 V but lets its current decay slowly (τ = L/R = 1 ms); adding the 24 V zener D3 to coil 2 lets the drain rise to about 37 V and kills the current about three times faster, so the relay releases sooner.",
+    "file": "power-and-drives/inductive-load-flyback.bsc"
+  },
+  {
+    "category": "Power and drives",
+    "slug": "electronic-load",
+    "name": "Op-amp electronic load (constant-current sink)",
+    "description": "U1 drives M1 until the voltage on RS equals the set voltage, so I = V_SET / RS regardless of the source voltage. V_SET steps between 0.2 V and 0.5 V (200 mA / 500 mA); the 12 V source with 1 Ω internal resistance sags accordingly.",
+    "file": "power-and-drives/electronic-load.bsc"
+  },
+  {
+    "category": "Power and drives",
+    "slug": "solenoid-pwm-hold",
+    "name": "Solenoid pull-in then PWM hold (OR gate)",
+    "description": "U1 ORs a 30 ms pull-in pulse with a 20 kHz, 30 % PWM. The coil gets full current to pull in, then the PWM holds it at about a third of the current, cutting the coil dissipation by almost 90 %. D1 carries the coil current between PWM pulses.",
+    "file": "power-and-drives/solenoid-pwm-hold.bsc"
+  },
+  {
+    "category": "Power and drives",
+    "slug": "pmos-reverse-polarity",
+    "name": "P-MOSFET reverse-polarity protection",
+    "description": "M1 sits in the supply line with its body diode pointing forward. With correct polarity the gate is pulled 12 V below the source, the channel shorts the diode and the load sees almost the full supply (I·R_DS(on) drop only). When V1 reverses, the gate is above the source and the body diode blocks: the load stays at 0 V.",
+    "file": "power-and-drives/pmos-reverse-polarity.bsc"
+  },
+  {
     "category": "Digital control",
     "slug": "digital-pi-buck",
     "name": "Digital PI voltage loop for a buck converter",
