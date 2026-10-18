@@ -1,6 +1,7 @@
 // Pure document operations. Every edit (user, hotkey, AI) is one of these ops; applyOp returns a new doc.
 import type { BscDoc, BscLabel, BscPart, BscProbe, BscWire, Pt, BscPower, BscGlobal, BscGraphic, BscSheet, BscPort } from '../engine/types';
 import { sheetPinAt } from '../engine/types';
+import { buildTopology } from '../engine/topology';
 import { pkey } from '../engine/types';
 import { CATALOG, defaultVariant, fitOrient, placePins, xform, type Orient } from './symbols/catalog';
 import { engv } from '../engine/format';
@@ -20,7 +21,8 @@ export type Op =
   | { op: 'global'; name: string; at: Pt }
   | { op: 'port'; name: string; at: Pt }
   | { op: 'graphic'; g: BscGraphic }
-  | { op: 'sheet'; sheet: Partial<BscSheet> & { name: string; at: Pt } };
+  | { op: 'sheet'; sheet: Partial<BscSheet> & { name: string; at: Pt } }
+  | { op: 'subcircuit'; ids: string[]; name?: string };
 
 /** Change class, used by the live engine: params only -> setParam, otherwise edit (topology). */
 export type ChangeKind = 'params' | 'topology' | 'meta' | 'load';
@@ -452,6 +454,10 @@ export function applyOp(doc: BscDoc, op: Op): OpResult {
       nd.wires = normalizeWires(nd);
       return { doc: nd, summary: `Sheet ${id} (${sh.name})`, partIds: [], kind: 'topology', added: [id] };
     }
+    case 'subcircuit': {
+      const r = subcircuitFromSelection(doc, op.ids, op.name || 'Subcircuit');
+      return { doc: r.doc, summary: `Created sheet ${r.sheetId} (${op.name || 'Subcircuit'}) from ${describeIds(op.ids)}`, partIds: op.ids.filter(i => !i.includes(':')), kind: 'topology', added: [r.sheetId] };
+    }
     case 'probe': {
       let label = op.probe.label || 'probe';
       const used = new Set(doc.probes.map(p => p.label));
@@ -525,6 +531,154 @@ export function cloneOps(doc: BscDoc, src: ClipSrc, dx: number, dy: number): { o
     ids.push(graphicId(gi++));
   }
   return { ops, ids };
+}
+
+
+/* ------------------------------------------------------------ create subcircuit from selection */
+/**
+ * Move the selected parts (+ wires fully between them, labels, power flags, globals, graphics) into a new child
+ * sheet. Every net that crosses the selection boundary gets a port in the child and a pin on the new sheet
+ * symbol; the outside wiring is rubber-banded from the old connection point to that pin.
+ */
+export function subcircuitFromSelection(doc: BscDoc, ids: string[], name = 'Subcircuit'): { doc: BscDoc; sheetId: string } {
+  const sel = new Set(ids);
+  const inParts = doc.parts.filter(p => sel.has(p.id));
+  if (!inParts.length) throw new Error('Select at least one part to create a subcircuit.');
+  const inPartIds = new Set(inParts.map(p => p.id));
+  // points owned by the selection
+  const own = new Set<string>();
+  for (const p of inParts) for (const q of p.pins) own.add(pkey(q[0], q[1]));
+  const inWire = (w: BscWire) => sel.has(wireId(w)) || (own.has(pkey(w[0], w[1])) && own.has(pkey(w[2], w[3])));
+  // grow along selected wires so wire-connected interior points count as owned
+  for (let changed = true; changed;) {
+    changed = false;
+    for (const w of doc.wires) if (sel.has(wireId(w))) for (const k of [pkey(w[0], w[1]), pkey(w[2], w[3])]) if (!own.has(k)) { own.add(k); changed = true; }
+  }
+  const inWires = doc.wires.filter(inWire);
+  const inLabels = doc.labels.filter(l => sel.has(labelId(l)));
+  const inPower = (doc.power || []).filter(p => sel.has(powerId(p)));
+  const inGlobals = (doc.globals || []).filter(g => sel.has(globalId(g)));
+  const inGraphics = (doc.graphics || []).filter((_, i) => sel.has(graphicId(i)));
+
+  // boundary: a net touched by both the selection and the outside
+  const topo = buildTopology(doc);
+  const inside = new Set<number>(), outside = new Set<number>();
+  doc.parts.forEach((p, i) => topo.pinNets[i].forEach(n => (inPartIds.has(p.id) ? inside : outside).add(n)));
+  doc.wires.forEach((w, i) => (inWire(w) ? inside : outside).add(topo.wireNet[i]));
+  for (const l of doc.labels) (sel.has(labelId(l)) ? inside : outside).add(topo.netOf.get(pkey(l.at[0], l.at[1]))!);
+  for (const p of doc.power || []) (sel.has(powerId(p)) ? inside : outside).add(topo.netOf.get(pkey(p.at[0], p.at[1]))!);
+  for (const g of doc.globals || []) (sel.has(globalId(g)) ? inside : outside).add(topo.netOf.get(pkey(g.at[0], g.at[1]))!);
+  const childHasGround = inParts.some(p => p.type === 'gnd') || inPower.some(p => p.style === 'gnd' || /^(gnd|0)$/i.test(p.net));
+  const boundary = [...inside].filter(n => outside.has(n) && !(n === 0 && topo.hasGround && childHasGround));
+
+  // bounding box of the selection
+  const pts: Pt[] = [];
+  for (const p of inParts) pts.push(...p.pins);
+  for (const w of inWires) pts.push([w[0], w[1]], [w[2], w[3]]);
+  let bx0 = Math.min(...pts.map(p => p[0])), by0 = Math.min(...pts.map(p => p[1])), bx1 = Math.max(...pts.map(p => p[0])), by1 = Math.max(...pts.map(p => p[1]));
+  // child coordinates: selection moved so its corner sits at (6, 4)
+  const cdx = 6 - bx0, cdy = 4 - by0;
+  const C = (q: Pt): Pt => [q[0] + cdx, q[1] + cdy];
+
+  // one port / sheet pin per boundary net, named after the net when it has a name
+  const usedNames = new Set<string>();
+  const ports: { name: string; inner: Pt; outer: Pt[]; dir: Pt }[] = [];
+  let auto = 1;
+  for (const n of boundary) {
+    let nm = topo.netNames.get(n) || (n === 0 ? 'GND' : '');
+    if (!nm || usedNames.has(nm)) { while (usedNames.has('N' + auto)) auto++; nm = nm && !usedNames.has(nm) ? nm : 'N' + auto++; }
+    usedNames.add(nm);
+    // inner point: a selection point on this net; outer points: where outside things touch it
+    let inner: Pt | null = null;
+    const outer: Pt[] = [];
+    let dir: Pt = [-1, 0];
+    for (const k of own) if (topo.netOf.get(k) === n) {
+      const q = k.split(',').map(Number) as Pt;
+      if (!inner) inner = q;
+      const touchesOutside = doc.wires.some(w => !inWire(w) && ((w[0] === q[0] && w[1] === q[1]) || (w[2] === q[0] && w[3] === q[1])))
+        || doc.parts.some(p => !inPartIds.has(p.id) && p.pins.some(pp => pp[0] === q[0] && pp[1] === q[1]));
+      if (touchesOutside) {
+        outer.push(q); inner = q;
+        const w = doc.wires.find(w => !inWire(w) && ((w[0] === q[0] && w[1] === q[1]) || (w[2] === q[0] && w[3] === q[1])));
+        if (w) { const o: Pt = w[0] === q[0] && w[1] === q[1] ? [w[2], w[3]] : [w[0], w[1]]; dir = [Math.sign(o[0] - q[0]), Math.sign(o[1] - q[1])]; }
+      }
+    }
+    if (inner) ports.push({ name: nm, inner, outer, dir });
+  }
+
+  // sheet box over the selection, pins on the side facing the outside wiring
+  const sheetIds = new Set((doc.sheets || []).map(s => s.id));
+  let sid = ''; for (let k = 1; !sid; k++) if (!sheetIds.has('S' + k)) sid = 'S' + k;
+  const pinsL: typeof ports = [], pinsR: typeof ports = [], pinsT: typeof ports = [], pinsB: typeof ports = [];
+  for (const p of ports) {
+    if (Math.abs(p.dir[0]) >= Math.abs(p.dir[1])) (p.dir[0] > 0 ? pinsR : pinsL).push(p); else (p.dir[1] > 0 ? pinsB : pinsT).push(p);
+  }
+  const W = Math.max(8, Math.max(pinsT.length, pinsB.length) * 2 + 2, bx1 - bx0 >= 8 ? Math.min(bx1 - bx0, 16) : 8);
+  const H = Math.max(6, Math.max(pinsL.length, pinsR.length) * 2 + 2);
+  const sx = Math.round((bx0 + bx1) / 2 - W / 2), sy = Math.round((by0 + by1) / 2 - H / 2);
+  const sheetPins: { name: string; side: 'l' | 'r' | 't' | 'b'; offset: number }[] = [];
+  const pinPos = new Map<string, Pt>();
+  const lay = (list: typeof ports, side: 'l' | 'r' | 't' | 'b') => {
+    const sorted = list.slice().sort((a, b) => (side === 'l' || side === 'r' ? a.inner[1] - b.inner[1] : a.inner[0] - b.inner[0]));
+    sorted.forEach((p, k) => {
+      const offset = 2 + 2 * k;
+      sheetPins.push({ name: p.name, side, offset });
+      pinPos.set(p.name, side === 'l' ? [sx, sy + offset] : side === 'r' ? [sx + W, sy + offset] : side === 't' ? [sx + offset, sy] : [sx + offset, sy + H]);
+    });
+  };
+  lay(pinsL, 'l'); lay(pinsR, 'r'); lay(pinsT, 't'); lay(pinsB, 'b');
+
+  // child document
+  const child: BscDoc = {
+    bsc: 1, name, sim: { ...doc.sim },
+    parts: inParts.map(p => ({ ...p, pins: p.pins.map(C) })),
+    wires: inWires.map(w => [w[0] + cdx, w[1] + cdy, w[2] + cdx, w[3] + cdy] as BscWire),
+    labels: inLabels.map(l => ({ ...l, at: C(l.at) })),
+    probes: doc.probes.filter(pr => pr.part && inPartIds.has(pr.part)),
+    power: inPower.map(p => ({ ...p, at: C(p.at) })),
+    globals: inGlobals.map(g => ({ ...g, at: C(g.at) })),
+    graphics: inGraphics.map(g => ({ ...g, at: [g.at[0] + cdx, g.at[1] + cdy] as [number, number], ...(g.to ? { to: [g.to[0] + cdx, g.to[1] + cdy] as [number, number] } : {}), ...(g.pts ? { pts: g.pts.map(q => [q[0] + cdx, q[1] + cdy] as [number, number]) } : {}) })),
+    ports: ports.map(p => ({ name: p.name, at: C(p.inner) })),
+  };
+  child.wires = normalizeWires(child);
+
+  // parent: remove the selection, rubber-band outside wiring from each old point to its sheet pin
+  const moved = new Map<string, Pt>();
+  for (const p of ports) { const pp = pinPos.get(p.name)!; for (const q of p.outer) moved.set(pkey(q[0], q[1]), pp); }
+  const keepWires: BscWire[] = [];
+  for (const w of doc.wires) {
+    if (inWire(w)) continue;
+    const ma = moved.get(pkey(w[0], w[1])), mb = moved.get(pkey(w[2], w[3]));
+    if (!ma && !mb) { keepWires.push(w); continue; }
+    const a: Pt = ma || [w[0], w[1]], b: Pt = mb || [w[2], w[3]];
+    if (a[0] === b[0] || a[1] === b[1]) { keepWires.push([a[0], a[1], b[0], b[1]]); continue; }
+    const horiz = w[1] === w[3], fixed = ma ? b : a, mov = ma ? a : b;
+    const corner: Pt = horiz ? [mov[0], fixed[1]] : [fixed[0], mov[1]];
+    keepWires.push([fixed[0], fixed[1], corner[0], corner[1]], [corner[0], corner[1], mov[0], mov[1]]);
+  }
+  // outside parts that touched the selection pin-to-pin get a wire to the sheet pin
+  for (const p of doc.parts) {
+    if (inPartIds.has(p.id)) continue;
+    for (const q of p.pins) {
+      const m = moved.get(pkey(q[0], q[1]));
+      if (!m) continue;
+      if (q[0] === m[0] || q[1] === m[1]) keepWires.push([q[0], q[1], m[0], m[1]]);
+      else keepWires.push([q[0], q[1], m[0], q[1]], [m[0], q[1], m[0], m[1]]);
+    }
+  }
+  const parent: BscDoc = {
+    ...doc,
+    parts: doc.parts.filter(p => !inPartIds.has(p.id)),
+    wires: keepWires,
+    labels: doc.labels.filter(l => !sel.has(labelId(l))),
+    probes: doc.probes.filter(pr => !(pr.part && inPartIds.has(pr.part))),
+    sheets: [...(doc.sheets || []), { id: sid, name, at: [sx, sy] as Pt, size: [W, H] as [number, number], pins: sheetPins, doc: child }],
+  };
+  if (doc.power) parent.power = doc.power.filter(p => !sel.has(powerId(p)));
+  if (doc.globals) parent.globals = doc.globals.filter(g => !sel.has(globalId(g)));
+  if (doc.graphics) parent.graphics = doc.graphics.filter((_, i) => !sel.has(graphicId(i)));
+  parent.wires = normalizeWires(parent);
+  return { doc: parent, sheetId: sid };
 }
 
 export { xform };

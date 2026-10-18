@@ -6,7 +6,8 @@ import { pkey } from '../engine/types';
 import { wireCurrents } from '../engine/topology';
 import { JsEngine } from '../engine/js/JsEngine';
 import { WasmEngine, wasmAvailable, loadWasmModule } from '../engine/wasm';
-import { doc, docDiags, topology, onChange, applyOps, type Author } from './circuit';
+import { doc, root, sheetPath, docDiags, topology, onChange, applyOps, type Author } from './circuit';
+import { flatten, hasSheets, pathPrefix, type FlatResult } from '../editor/flatten';
 
 export interface LiveFrame extends Frame {
   /** wire currents, index = doc.wires index, positive from end a to end b */
@@ -66,8 +67,39 @@ let nextSample = 0;
 let lastSlow = 0;
 let lastTraceSig = 0;
 
+/** The document the engine runs: the root, flattened when it has sheets. */
+let engineDoc: BscDoc = root.peek();
+let flat: FlatResult | null = null;
+let flatIndex = new Map<string, number>();
+function engineInput(r: BscDoc): BscDoc {
+  if (hasSheets(r)) {
+    flat = flatten(r);
+    flatIndex = new Map(flat.doc.parts.map((p, i) => [p.id, i]));
+    engineDoc = flat.doc;
+  } else { flat = null; engineDoc = r; }
+  return engineDoc;
+}
+
+/** Engine frame mapped onto the sheet being viewed (identity for the root). */
+function viewFrame(f: Frame): Frame {
+  const path = sheetPath.peek();
+  if (!flat || !path.length) return f;
+  const prefix = pathPrefix(path), off = flat.offsets.get(prefix);
+  if (!off) return { ...f, netOfPoint: new Map(), pinI: doc.peek().parts.map(p => p.pins.map(() => NaN)) };
+  const net = new Map<string, number>();
+  for (const k of topology.peek().netOf.keys()) {
+    const [x, y] = k.split(',').map(Number);
+    const n = f.netOfPoint.get(pkey(x + off[0], y + off[1]));
+    if (n !== undefined) net.set(k, n);
+  }
+  const pinI = doc.peek().parts.map(p => { const i = flatIndex.get(prefix + p.id); return i !== undefined && f.pinI[i] ? f.pinI[i] : p.pins.map(() => 0); });
+  const extra: Record<string, Record<string, number>> = {};
+  if (f.extra) for (const p of doc.peek().parts) { const e = f.extra[prefix + p.id]; if (e) extra[p.id] = e; }
+  return { ...f, netOfPoint: net, pinI, extra };
+}
+
 function publishFrame(force = false) {
-  const f = engine.frame();
+  const f = viewFrame(engine.frame());
   const d = doc.peek();
   wireBuf = wireCurrents(d, topology.peek(), f.pinI, wireBuf);
   const lf: LiveFrame = { ...f, wireI: wireBuf, seq: ++seq };
@@ -83,7 +115,8 @@ function publishFrame(force = false) {
 let preferred: 'js' | 'wasm' = 'js';
 let wasmMod: any = null;
 
-function loadEngine(d: BscDoc) {
+function loadEngine(r: BscDoc) {
+  const d = engineInput(r);
   if (preferred === 'wasm' && wasmMod && engine.name !== 'wasm') { engine.dispose?.(); engine = new WasmEngine(wasmMod); }
   let ld = engine.load(d);
   let ed: Diag[] = [];
@@ -111,8 +144,8 @@ function loadEngine(d: BscDoc) {
   publishFrame(true);
 }
 
-function editEngine(d: BscDoc) {
-  const ld = engine.edit(d);
+function editEngine(r: BscDoc) {
+  const ld = engine.edit(engineInput(r));
   // while paused, one timestep refreshes pin currents so readouts are not stale
   if (!running.peek() && engine.runnable()) { const r = engine.advance(engine.dt(), 50); if (r.diags.length) runDiags.value = [...runDiags.peek(), ...r.diags]; }
   batch(() => {
@@ -126,7 +159,7 @@ function editEngine(d: BscDoc) {
 
 /** Switch engines (e.g. 'wasm' when the pkg is present). Reloads the document. */
 export async function useEngine(prefer?: 'js' | 'wasm') {
-  if (prefer === 'js') { preferred = 'js'; engine.dispose?.(); engine = new JsEngine(); loadEngine(doc.peek()); return; }
+  if (prefer === 'js') { preferred = 'js'; engine.dispose?.(); engine = new JsEngine(); loadEngine(root.peek()); return; }
   try {
     wasmMod = await loadWasmModule();
     preferred = 'wasm';
@@ -135,12 +168,12 @@ export async function useEngine(prefer?: 'js' | 'wasm') {
     engineDiags.value = [{ severity: 'warning', code: 'E_ENGINE', message: `WASM engine failed to load: ${e instanceof Error ? e.message : e}. Using the JS live engine.`, fix: 'Rebuild ui/src/engine/wasm/pkg with scripts/build-wasm.ps1.', parts: [], at: [], time: null, source: 'editor' }];
     return;
   }
-  loadEngine(doc.peek());
+  loadEngine(root.peek());
 }
 
 /* ------------------------------------------------------------ traces */
 function resetTraces() {
-  const d = doc.peek();
+  const d = engineDoc;
   traces.value = { probes: d.probes, store: newStore(d.probes.length), window: traces.peek().window, version: traces.peek().version + 1 };
   nextSample = 0;
 }
@@ -153,7 +186,7 @@ function syncProbes(d: BscDoc) {
 }
 
 /** Value of a probe in a frame (NaN when it cannot be resolved). */
-export function probeValue(p: BscProbe, f: Frame, d: BscDoc = doc.peek()): number {
+export function probeValue(p: BscProbe, f: Frame, d: BscDoc = engineDoc): number {
   const v = (at?: Pt) => { if (!at) return NaN; const n = f.netOfPoint.get(pkey(at[0], at[1])); return n === undefined ? NaN : f.nodeV[n]; };
   if (p.kind === 'v') return v(p.at);
   if (p.kind === 'vd') return v(p.at) - v(p.ref);
@@ -166,7 +199,7 @@ function sample(force = false) {
   const f = engine.frame();
   if (!force && f.t < nextSample) return;
   nextSample = f.t + tr.window / H;
-  const s = tr.store, h = s.head, d = doc.peek();
+  const s = tr.store, h = s.head, d = engineDoc;
   s.t[h] = f.t;
   tr.probes.forEach((p, j) => { s.v[j][h] = probeValue(p, f, d); });
   s.head = (h + 1) % H;
@@ -188,7 +221,7 @@ export function step(n = 50) {
   bumpTraces();
 }
 /** Restart from t = 0 with the current document. */
-export function reset() { loadEngine(doc.peek()); }
+export function reset() { loadEngine(root.peek()); }
 export function setSpeed(s: number) {
   speed.value = Math.max(1e-7, Math.min(10, s));
   const t = traces.peek();
@@ -216,18 +249,20 @@ function bumpTraces() {
 
 /* ------------------------------------------------------------ document follow */
 onChange(e => {
-  const d = e.doc;
+  const d = e.root;
   if (e.kind === 'load') {
     batch(() => { if (d.sim.speed) setSpeed(d.sim.speed); });
     loadEngine(d);
     return;
   }
-  if (e.kind === 'topology') { editEngine(d); syncProbes(d); return; }
+  if (e.kind === 'topology') { editEngine(d); syncProbes(engineDoc); return; }
   if (e.kind === 'params') {
     let bad: Diag | null = null;
+    const prefix = flat ? pathPrefix(e.path) : '';
+    if (flat) engineInput(d); // keep the flat copy (ids, probes) in step with the root
     for (const op of e.ops) {
       if (op.op !== 'set') continue;
-      const r = engine.setParam(op.id, op.key, op.value);
+      const r = engine.setParam(prefix + op.id, op.key, op.value);
       if (r) bad = r;
     }
     if (!e.ops.length) { editEngine(d); return; } // reload with param-only changes
@@ -238,9 +273,11 @@ onChange(e => {
     if (!running.peek()) publishFrame(true);
     return;
   }
-  // meta: probes, sim settings
-  syncProbes(d);
-  if (d.sim !== e.prev.sim && d.sim.speed && d.sim.speed !== e.prev.sim.speed) setSpeed(d.sim.speed);
+  // meta: probes, sim settings, sheet navigation (view changed: remap the frame)
+  if (flat || hasSheets(d)) engineInput(d); else engineDoc = d;
+  syncProbes(engineDoc);
+  if (!e.ops.length) publishFrame(true);
+  if (e.doc.sim !== e.prev.sim && e.doc.sim.speed && e.doc.sim.speed !== e.prev.sim.speed) setSpeed(e.doc.sim.speed);
 });
 
 /* ------------------------------------------------------------ loop */
@@ -291,7 +328,7 @@ function tick(now: number) {
 }
 
 // start
-loadEngine(doc.peek());
+loadEngine(root.peek());
 if (typeof requestAnimationFrame === 'function') requestAnimationFrame(tick);
 if (wasmAvailable() && !(typeof location !== 'undefined' && /[?&]engine=js/.test(location.search))) useEngine('wasm').catch(e => {
   engineDiags.value = [{ severity: 'warning', code: 'E_ENGINE', message: `WASM engine failed: ${e instanceof Error ? e.message : e}`, fix: 'Using the JS live engine.', parts: [], at: [], time: null, source: 'editor' }];
