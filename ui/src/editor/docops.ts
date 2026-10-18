@@ -112,7 +112,40 @@ export function normalizeWires(doc: BscDoc): BscWire[] {
     for (const p of inner) { push([prev[0], prev[1], p[0], p[1]]); prev = p; }
     push([prev[0], prev[1], x2, y2]);
   }
-  return out;
+  return mergeCollinear(out, doc);
+}
+
+/** Join two collinear wires that meet end to end at a point nothing else touches (keeps documents tidy after moves). */
+function mergeCollinear(wires: BscWire[], doc: BscDoc): BscWire[] {
+  const keep = new Set<string>();
+  for (const p of doc.parts) for (const q of p.pins) keep.add(pkey(q[0], q[1]));
+  for (const l of doc.labels) keep.add(pkey(l.at[0], l.at[1]));
+  for (const pr of doc.probes) { if (pr.at) keep.add(pkey(pr.at[0], pr.at[1])); if (pr.ref) keep.add(pkey(pr.ref[0], pr.ref[1])); }
+  let ws = wires.slice();
+  for (let guard = 0; guard < 10000; guard++) {
+    const ends = new Map<string, number[]>();
+    ws.forEach((w, i) => {
+      for (const k of [pkey(w[0], w[1]), pkey(w[2], w[3])]) { let l = ends.get(k); if (!l) ends.set(k, l = []); l.push(i); }
+    });
+    let done = true;
+    for (const [k, l] of ends) {
+      if (l.length !== 2 || keep.has(k)) continue;
+      const a = ws[l[0]], b = ws[l[1]];
+      const ha = a[1] === a[3], hb = b[1] === b[3], va = a[0] === a[2], vb = b[0] === b[2];
+      if (!((ha && hb && a[1] === b[1]) || (va && vb && a[0] === b[0]))) continue;
+      const [px, py] = k.split(',').map(Number);
+      const oa: Pt = a[0] === px && a[1] === py ? [a[2], a[3]] : [a[0], a[1]];
+      const ob: Pt = b[0] === px && b[1] === py ? [b[2], b[3]] : [b[0], b[1]];
+      // the far ends must lie on opposite sides (no overlap)
+      if ((oa[0] - px) * (ob[0] - px) + (oa[1] - py) * (ob[1] - py) >= 0) continue;
+      ws = ws.filter((_, i) => i !== l[0] && i !== l[1]);
+      ws.push([oa[0], oa[1], ob[0], ob[1]]);
+      done = false;
+      break;
+    }
+    if (done) break;
+  }
+  return ws;
 }
 
 /** Orientation of a multi-pin part (or null when its pins match no orientation of the symbol). */
