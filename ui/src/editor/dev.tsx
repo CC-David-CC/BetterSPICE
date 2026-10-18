@@ -11,6 +11,9 @@ import type { BscDoc, BscPart } from '../engine/types';
 import { normalizeWires } from './docops';
 
 const qs = new URLSearchParams(location.search);
+if (qs.get('symdoc')) {
+  import('./symbols/symdoc').then(m => { const pre = document.createElement('pre'); pre.id = 'symdoc'; pre.textContent = m.symbolsMarkdown(); pre.style.cssText = 'position:absolute;inset:0;z-index:20;background:#fff;color:#000;overflow:auto;margin:0;padding:8px;font:12px monospace'; document.body.appendChild(pre); });
+}
 (window as any).C = C; (window as any).S = S; (window as any).CAT = { placePins, CATALOG };
 
 if (qs.get('lib')) {
