@@ -170,7 +170,7 @@ export function applyOps(ops: Op[] | Op | any[], author: Author = 'user', opts: 
     // a renamed part stays selected; entries that no longer exist are dropped
     const renamed = list.filter((o): o is Extract<Op, { op: 'set' }> => o.op === 'set' && o.key === 'id' && typeof o.value === 'string');
     if (renamed.length) { const m = new Map(renamed.map(o => [o.id, String(o.value)])); selection.value = selection.peek().map(x => m.get(x) ?? x); }
-    pruneSelection(d);
+    pruneSelection(d, prev);
     if (partIds.size) { const la = { ...lastAuthor.peek() }; partIds.forEach(id => { la[id] = author; }); lastAuthor.value = la; }
     syncHist();
   });
@@ -218,10 +218,13 @@ function mergeKind(a: ChangeKind | null, b: ChangeKind): ChangeKind {
   return !a || rank[b] > rank[a] ? b : a;
 }
 
-function pruneSelection(d: BscDoc) {
+function pruneSelection(d: BscDoc, before?: BscDoc) {
   const sel = selection.peek();
   if (!sel.length) return;
   const ids = new Set(elementIds(d));
+  // graphics are named by their index: when one is removed (or put back by undo) the later ones shift, and a stale
+  // "gr:2" would select a different drawing, so graphics leave the selection whenever their number changes
+  if (before && (before.graphics?.length ?? 0) !== (d.graphics?.length ?? 0)) for (const k of [...ids]) if (k.startsWith('gr:')) ids.delete(k);
   const keep = sel.filter(s => ids.has(s));
   if (keep.length !== sel.length) selection.value = keep;
 }
@@ -237,7 +240,7 @@ function restore(r: BscDoc, path: SheetRef[], author: Author, summary: string) {
   if (!d) { p = []; d = r; }
   const view = d;
   const moved = JSON.stringify(p) !== JSON.stringify(sheetPath.peek());
-  batch(() => { root.value = r; sheetPath.value = p; doc.value = view; dirty.value = true; pruneSelection(view); syncHist(); if (moved) fitRequest.value++; });
+  batch(() => { root.value = r; sheetPath.value = p; doc.value = view; dirty.value = true; pruneSelection(view, prev); syncHist(); if (moved) fitRequest.value++; });
   record(author, summary, [], []);
   emit({ ops: [], author, kind: 'topology', doc: view, prev, history: true, root: r, path: p });
 }
@@ -311,18 +314,18 @@ export function reloadDoc(json: string | object, author: Author = 'file'): strin
   redoStack.length = 0;
   let vp = sheetPath.peek(), view = resolvePath(d, vp);
   if (!view) { vp = []; view = d; }
-  const v = view;
+  const v = view, prevView = doc.peek();
   batch(() => {
     clearDocDiags('E_FILE');
     root.value = d;
     sheetPath.value = vp;
     doc.value = v;
-    pruneSelection(v);
+    pruneSelection(v, prevView);
     flash.value = { ids: changed, until: performance.now() + 1600 };
     syncHist();
   });
   record(author, `Reloaded: ${changed.length ? changed.slice(0, 6).join(', ') + (changed.length > 6 ? '…' : '') + ' changed' : 'no part changes'}`, changed, []);
-  emit({ ops: [], author, kind: topo ? 'topology' : 'params', doc: v, prev: doc.peek(), root: d, path: vp });
+  emit({ ops: [], author, kind: topo ? 'topology' : 'params', doc: v, prev: prevView, root: d, path: vp });
   return changed;
 }
 
