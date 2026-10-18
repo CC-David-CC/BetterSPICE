@@ -16,7 +16,7 @@ import { CanvasPen, CATALOG, drawSymbol, ledRgb, placePins, type CanvasTheme } f
 import { buildGeometry, partGeom, distSeg, G, LABEL_LINE, type Geometry, type PartGeom, type Rect } from './geometry';
 
 import { hotkeysEnabled, uiRequest, reducedMotion } from './signals';
-import { showPartMenu, closeMenu, openModelDialog, MENU_STYLE } from './menu';
+import { showPartMenu, showNetMenu, closeMenu, openModelDialog, MENU_STYLE } from './menu';
 export { hotkeysEnabled, uiRequest };
 
 interface Theme {
@@ -1223,7 +1223,9 @@ export class Editor {
         else if (C.tool.peek().kind !== 'select') C.setTool('select');
         else {
           const hit = this.hitTest(sx, sy);
-          if (hit && !isWireId(hit) && !hit.startsWith('l:')) showPartMenu(this.host, sx, sy, hit);
+          if (hit && isWireId(hit)) { const w = parseWireId(hit)!; showNetMenu(this.host, sx, sy, [w[0], w[1]], this.netNameAt([w[0], w[1]])); }
+          else if (hit && /^(l|pw|g|po):/.test(hit)) { const m = /@(-?\d+),(-?\d+)$/.exec(hit)!; const at: Pt = [+m[1], +m[2]]; showNetMenu(this.host, sx, sy, at, this.netNameAt(at)); }
+          else if (hit && !hit.startsWith('p:') && !hit.startsWith('gr:') && !hit.startsWith('sh:')) showPartMenu(this.host, sx, sy, hit);
         }
       }
     } else if (dr.kind === 'move') {

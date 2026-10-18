@@ -195,6 +195,17 @@ export class WasmEngine implements LiveEngine {
     return d;
   }
 
+  digitalChannels(): { name: string; width: number; part: string }[] {
+    if (!this.eng || typeof this.eng.digitalChannels !== 'function') return [];
+    try { const r = this.eng.digitalChannels(); return Array.isArray(r) ? r.map((c: any) => ({ name: String(c.name), width: Number(c.width) || 1, part: String(c.part ?? '') })) : []; } catch { return []; }
+  }
+  takeDigital(): { t: ArrayLike<number>; ch: ArrayLike<number>; value: ArrayLike<number> } {
+    if (!this.eng || typeof this.eng.takeDigital !== 'function') return { t: [], ch: [], value: [] };
+    const r = this.eng.takeDigital();
+    return r && r.t ? r : { t: [], ch: [], value: [] };
+  }
+  /** True when the loaded pkg exports the digital channel API. */
+  hasDigital() { return !!this.eng && typeof this.eng.digitalChannels === 'function' && typeof this.eng.takeDigital === 'function'; }
   dt() { return this._dt; }
   runnable() { return this.ok; }
   dispose() { try { this.eng?.free?.(); } catch { /* already freed */ } this.eng = null; }

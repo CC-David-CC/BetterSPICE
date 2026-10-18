@@ -241,7 +241,7 @@ export function buildGeometry(doc: BscDoc, measure: Measure): Geometry {
           else if (side === 't') { r = [cx - w / 2 + sh, y0 - gap - h, cx + w / 2 + sh, y0 - gap]; align = 'center'; }
           else { r = [cx - w / 2 + sh, y1 + gap, cx + w / 2 + sh, y1 + gap + h]; align = 'center'; }
           if (hard.count(r, 1)) continue;
-          const cost = si * 3 + Math.abs(sh) * 0.08 + gi * 4 + soft.count(r) * 6;
+          const cost = si * 3 + Math.abs(sh) * 0.08 + gi * 4 + soft.count(r) * 14;
           if (!best || cost < best.cost) best = { r, align, cost };
         }
       }
