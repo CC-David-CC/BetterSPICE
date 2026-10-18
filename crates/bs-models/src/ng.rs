@@ -42,6 +42,9 @@ pub struct NgFail {
     pub message: String,
     /// 1-based line of the loaded deck ngspice complained about.
     pub deck_line: Option<usize>,
+    /// Every line number ngspice mentioned (in ltpsa mode the first can point past the deck because
+    /// ngspice inserts its compatibility `.func` prelude).
+    pub lines: Vec<usize>,
     /// ngspice became unusable in this process ("cannot recover"): the worker must restart.
     pub fatal: bool,
 }
@@ -60,7 +63,8 @@ fn parse_line_no(s: &str) -> Option<usize> {
 
 fn fail_from(kind: &'static str, e: &bs_ngspice::NgError) -> NgFail {
     let fatal = e.log.iter().chain(std::iter::once(&e.message)).any(|l| l.contains("cannot recover"));
-    let deck_line = e.log.iter().chain(std::iter::once(&e.message)).find_map(|l| parse_line_no(l));
+    let lines: Vec<usize> = e.log.iter().chain(std::iter::once(&e.message)).filter_map(|l| parse_line_no(l)).collect();
+    let deck_line = lines.first().copied();
     let msg = e
         .log
         .iter()
@@ -74,12 +78,12 @@ fn fail_from(kind: &'static str, e: &bs_ngspice::NgError) -> NgFail {
         }
     }
     let message = if dedup.is_empty() { e.message.clone() } else { dedup.join(" | ") };
-    NgFail { kind: if fatal && kind == "run" { "fatal" } else { kind }, message, deck_line, fatal }
+    NgFail { kind: if fatal && kind == "run" { "fatal" } else { kind }, message, deck_line, lines, fatal }
 }
 
 /// Load `lines` (title first; `.end` appended when missing) in `mode` and run its analysis.
 pub fn run(lines: &[String], mode: Mode, timeout: Duration) -> Result<Plot, NgFail> {
-    let ng = bs_ngspice::NgSpice::get(None).map_err(|e| NgFail { kind: "dll", message: e.to_string(), deck_line: None, fatal: true })?;
+    let ng = bs_ngspice::NgSpice::get(None).map_err(|e| NgFail { kind: "dll", message: e.to_string(), deck_line: None, lines: vec![], fatal: true })?;
     let mut s = ng.session();
     let mode_cmd = match mode {
         Mode::Ltpsa => "set ngbehavior=ltpsa",
@@ -92,14 +96,16 @@ pub fn run(lines: &[String], mode: Mode, timeout: Duration) -> Result<Plot, NgFa
         if e.code == "NG_TIMEOUT" {
             let _ = s.halt();
             let _ = s.wait(Duration::from_secs(5));
-            return Err(NgFail { kind: "timeout", message: format!("ngspice did not finish within {:.0} s.", timeout.as_secs_f64()), deck_line: None, fatal: false });
+            // a halted background run leaves ngspice's bg thread in a state where later runs can hang:
+            // treat it as fatal so the worker process restarts
+            return Err(NgFail { kind: "timeout", message: format!("ngspice did not finish within {:.0} s.", timeout.as_secs_f64()), deck_line: None, lines: vec![], fatal: true });
         }
         return Err(fail_from("run", &e));
     }
     let plot = s.current_plot();
     let names = s.vector_names(Some(&plot));
     if names.is_empty() || plot.to_ascii_lowercase().starts_with("const") {
-        return Err(NgFail { kind: "run", message: "ngspice produced no result vectors (the analysis did not run).".into(), deck_line: None, fatal: false });
+        return Err(NgFail { kind: "run", message: "ngspice produced no result vectors (the analysis did not run).".into(), deck_line: None, lines: vec![], fatal: false });
     }
     let mut p = Plot::default();
     let lower_plot = plot.to_ascii_lowercase();

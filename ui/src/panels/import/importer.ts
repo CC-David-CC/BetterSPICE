@@ -1,18 +1,35 @@
-// File -> Import (KiCad / EasyEDA Pro / LTspice). Calls importFile from '@/import' (AG8) when that module exists.
+// File -> Import (KiCad / EasyEDA Pro). Calls importFile from '@/import' (AG8) when that module exists.
 // Expected shape (tolerant): importFile(file: File) -> { doc | bsc, name?, report?: { matched?: [], unmatched?: [], pinMaps?: [], warnings?: [] } }
 import { signal } from '@preact/signals';
 import { openDialog, showToast, logActivity } from '@/state/ui';
 import { openDoc } from '@/shell/adapters';
 import { pickFile } from '@/shell/files';
+import * as C from '@/state/circuit';
+/** File types bs-import reads (same list as IMPORT_ACCEPT in @/import; no LTspice reader exists). */
+const IMPORT_ACCEPT = '.kicad_sch,.kicad_pro,.epro,.epro2,.eprj,.zip';
 
 const mod = import.meta.glob('../../import/index.ts');
 export const importReport = signal<{ file: string; report: Record<string, unknown> } | null>(null);
 export function importAvailable() { return Object.keys(mod).length > 0; }
 
+/** Device types that drive a circuit (a board with none runs live at 0 V everywhere). */
+const SOURCES = new Set(['vdc', 'vsin', 'vpulse', 'vpwl', 'idc', 'isin', 'battery', 'solar']);
+/** After an import: a board without any source gets a warning that says so and how to fix it. */
+export function noSourceHint(d: any) {
+  const parts: any[] = [];
+  const walk = (x: any, depth: number) => { if (!x || depth > 8) return; parts.push(...(x.parts ?? [])); for (const sh of x.sheets ?? []) walk(sh?.doc, depth + 1); };
+  walk(d, 0);
+  if (!parts.length || parts.some(p => SOURCES.has(p?.type))) return;
+  const msg = 'This imported circuit has no supply or signal source, so every voltage and current is 0. Schematics usually show supplies as power flags only.';
+  C.docDiags.value = [...C.docDiags.peek().filter(x => x.code !== 'W_NO_SOURCE'),
+    { severity: 'warning', code: 'W_NO_SOURCE', message: msg, fix: 'Place a DC source (V) on the supply net, e.g. between +3V3 and GND, or import with supplies added for rails named like a voltage.', parts: [], at: [], time: null, source: 'editor' }];
+  showToast('No supply in the imported circuit: add a DC source (see Diagnostics)');
+}
+
 export async function runImport() {
   const key = Object.keys(mod)[0];
   if (!key) { showToast('Import is not in this build yet (KiCad / EasyEDA Pro importer, @/import).'); return; }
-  const f = await pickFile('.kicad_sch,.kicad_pro,.sch,.json,.epro,.epro2,.eprj,.asc,.zip');
+  const f = await pickFile(IMPORT_ACCEPT);
   if (!f) return;
   try {
     const m = (await mod[key]()) as { importFile?: (file: File) => Promise<any> };
@@ -22,6 +39,7 @@ export async function runImport() {
     const name = (r?.name ?? f.name.replace(/\.[^.]+$/, '')) + '.bsc';
     if (!openDoc(d, name, { newTab: true })) throw new Error('the converted circuit did not open; see Diagnostics');
     importReport.value = { file: f.name, report: r?.report ?? {} };
+    noSourceHint(d);
     logActivity('user', `Imported ${f.name}`);
     openDialog('import');
   } catch (e) {

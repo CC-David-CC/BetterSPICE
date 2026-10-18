@@ -18,6 +18,7 @@ import { buildGeometry, partGeom, partGeomCached, obstacles, distSeg, partsInVie
 import { hotkeysEnabled, uiRequest, reducedMotion } from './signals';
 import { Minimap } from './minimap';
 import { showPartMenu, showNetMenu, closeMenu, openModelDialog, MENU_STYLE } from './menu';
+import { inlineEdit, validName, nextName, setInlineHost } from './inline';
 export { hotkeysEnabled, uiRequest };
 
 interface Theme {
@@ -143,6 +144,7 @@ export class Editor {
       const st = document.createElement('style'); st.id = 'bs-editor-style'; st.textContent = STYLE + MENU_STYLE; document.head.appendChild(st);
     }
     host.classList.add('bs-editor');
+    setInlineHost(host);
     this.canvas = document.createElement('canvas');
     this.canvas.tabIndex = 0;
     this.canvas.setAttribute('aria-label', 'Schematic');
@@ -587,7 +589,7 @@ export class Editor {
       const g = geo.byId.get(id);
       if (g) { markRect(g.hit, solid); return; }
       const nl = geo.netLabels.find(n => n.id === id);
-      if (nl) { markRect([nl.x - 4, nl.y, nl.x + nl.w, nl.y + nl.h], solid); return; }
+      if (nl) { markRect([nl.x - 2, nl.y - 2, nl.x + nl.w + 2, nl.y + nl.h + 2], solid); return; }
       const ex = geo.extras.find(x => x.id === id);
       if (ex) markRect(ex.box, solid);
     };
@@ -703,14 +705,21 @@ export class Editor {
     // net labels
     for (const nl of geo.netLabels) {
       const x = nl.at[0] * G, y = nl.at[1] * G;
-      if (x > vx1 || x + nl.w < vx0 || y < vy0 || y > vy1) continue;
+      if (nl.x > vx1 || nl.x + nl.w < vx0 || nl.y > vy1 || nl.y + nl.h < vy0) continue;
       const c = this.vcol(vAt(pkey(nl.at[0], nl.at[1])));
-      ctx.beginPath(); ctx.moveTo(x, y); ctx.lineTo(x + 6, y - 9); ctx.lineTo(x + nl.w + 4, y - 9); ctx.lineTo(x + nl.w + 4, y + 9); ctx.lineTo(x + 6, y + 9); ctx.closePath();
+      // flag drawn along +x in a local frame: right as is, left mirrored (text stays upright), up / down rotated
+      const L = nl.len, dir = nl.dir || 'r';
+      ctx.save(); ctx.translate(x, y);
+      // vertical flags both read bottom-to-top: down = rotated like up, mirrored
+      if (dir === 'u' || dir === 'd') ctx.rotate(-Math.PI / 2);
+      const sx = dir === 'l' || dir === 'd' ? -1 : 1;
+      ctx.beginPath(); ctx.moveTo(0, 0); ctx.lineTo(6 * sx, -9); ctx.lineTo(L * sx, -9); ctx.lineTo(L * sx, 9); ctx.lineTo(6 * sx, 9); ctx.closePath();
       ctx.fillStyle = T.bg; ctx.fill(); ctx.strokeStyle = c; ctx.lineWidth = 1.5; ctx.stroke();
       if (px >= LOD_TEXT_PX || ex) {
-        ctx.font = `600 11px ${T.font}`; ctx.fillStyle = T.value; ctx.textAlign = 'left'; ctx.textBaseline = 'middle';
-        ctx.fillText(nl.name, x + 10, y + 0.5);
+        ctx.font = `600 11px ${T.font}`; ctx.fillStyle = T.value; ctx.textAlign = sx < 0 ? 'right' : 'left'; ctx.textBaseline = 'middle';
+        ctx.fillText(nl.name, 10 * sx, 0.5);
       }
+      ctx.restore();
       ctx.fillStyle = c; ctx.beginPath(); ctx.arc(x, y, 3, 0, 6.2832); ctx.fill();
     }
 
@@ -751,13 +760,23 @@ export class Editor {
       const ax = anchor[0] * G, ay = anchor[1] * G;
       const tw = Math.ceil(ctx.measureText(p.label).width) + 10, th = 14;
       let best: Rect | null = null;
-      for (const k of [1, 2, 3]) {
+      // nearest free spot: diagonals first, then straight out, stepping away from the ring
+      const cands: Rect[] = [];
+      for (const k of [1, 2, 3, 4, 5, 6, 8, 10, 12]) {
         for (const [dx, dy] of [[1, -1], [-1, -1], [1, 1], [-1, 1]]) {
           const x = dx > 0 ? ax + 8 * k : ax - 8 * k - tw, y = dy > 0 ? ay + 8 * k : ay - 8 * k - th;
-          const r: Rect = [x, y, x + tw, y + th];
-          if (free(r)) { best = r; break; }
+          cands.push([x, y, x + tw, y + th]);
         }
-        if (best) break;
+        cands.push([ax + 8 * k + 2, ay - th / 2, ax + 8 * k + 2 + tw, ay + th / 2], [ax - 8 * k - 2 - tw, ay - th / 2, ax - 8 * k - 2, ay + th / 2],
+          [ax - tw / 2, ay - 8 * k - 2 - th, ax + tw / 2, ay - 8 * k - 2], [ax - tw / 2, ay + 8 * k + 2, ax + tw / 2, ay + 8 * k + 2 + th]);
+      }
+      for (const r of cands) if (free(r)) { best = r; break; }
+      if (!best) { // nothing free: the spot covering the least of other things
+        let bestA = Infinity;
+        for (const r of cands) {
+          const a = fixedObst.area(r) + obst.reduce((s, o) => s + Math.max(0, Math.min(o[2], r[2]) - Math.max(o[0], r[0])) * Math.max(0, Math.min(o[3], r[3]) - Math.max(o[1], r[1])), 0);
+          if (a < bestA) { bestA = a; best = r; }
+        }
       }
       if (!best) best = [ax + 9, ay - 9 - th, ax + 9 + tw, ay - 9];
       obst.push(best);
@@ -1035,7 +1054,7 @@ export class Editor {
     const flagHit = hitExtras(geo.extras.filter(x => x.kind === 'power' || x.kind === 'global' || x.kind === 'port'), C.doc.peek(), wx, wy, tol);
     if (flagHit) return flagHit;
     if (!skipProbes) for (const ph of this.probeHits) if (wx >= ph.r[0] && wx <= ph.r[2] && wy >= ph.r[1] && wy <= ph.r[3]) return ph.id;
-    for (const nl of geo.netLabels) if (wx >= nl.x - 6 && wx <= nl.x + nl.w && wy >= nl.y && wy <= nl.y + nl.h) return nl.id;
+    for (const nl of geo.netLabels) if ((wx >= nl.x - 3 && wx <= nl.x + nl.w + 3 && wy >= nl.y - 3 && wy <= nl.y + nl.h + 3) || Math.hypot(wx - nl.at[0] * G, wy - nl.at[1] * G) <= 7) return nl.id;
     let best: string | null = null, bestArea = Infinity;
     for (const g of partsInView(geo, [wx - tol - 1, wy - tol - 1, wx + tol + 1, wy + tol + 1])) {
       const r = g.hit;
@@ -1158,14 +1177,16 @@ export class Editor {
       return;
     }
     if (t.kind === 'global' || t.kind === 'port') {
-      const name = t.name || window.prompt(t.kind === 'global' ? 'Global label name' : 'Port name', t.kind === 'global' ? 'SDA' : 'IN');
-      if (name) C.applyOps(t.kind === 'global' ? { op: 'global', name, at: this.snap(sx, sy) } : { op: 'port', name, at: this.snap(sx, sy) });
+      const at = this.snap(sx, sy), kind = t.kind;
+      const put = (name: string) => C.applyOps(kind === 'global' ? { op: 'global', name, at } : { op: 'port', name, at });
+      if (t.name) { put(t.name); return; }
+      inlineEdit(this.host, sx, sy, { label: kind === 'global' ? 'Global label name' : 'Sheet port name', value: kind === 'global' ? 'SDA' : 'IN', validate: validName, hint: 'Enter to place · Esc to cancel', onCommit: put });
       return;
     }
     if (t.kind === 'graphic') {
       if (t.g === 'text') {
-        const text = window.prompt('Text', '');
-        if (text) C.applyOps({ op: 'graphic', g: { kind: 'text', at: this.snap(sx, sy), text, size: 0.6 } });
+        const at = this.snap(sx, sy);
+        inlineEdit(this.host, sx, sy, { label: 'Text', value: '', placeholder: 'Note on the schematic', hint: 'Enter to place · Esc to cancel', onCommit: text => C.applyOps({ op: 'graphic', g: { kind: 'text', at, text, size: 0.6 } }) });
         return;
       }
       this.drag = { kind: 'gfx', g: t.g, start: this.snap(sx, sy) };
@@ -1173,9 +1194,11 @@ export class Editor {
     }
     if (t.kind === 'label') {
       const at = this.snap(sx, sy);
-      let name: string | null = t.name;
-      if (!name) name = window.prompt('Net label name', 'NET1');
-      if (name) C.applyOps({ op: 'label', name, at });
+      if (t.name) { C.applyOps({ op: 'label', name: t.name, at }); return; }
+      inlineEdit(this.host, sx, sy, {
+        label: 'Net label name', value: suggestLabel(), validate: validName, hint: 'Enter to place · Esc to cancel',
+        onCommit: name => { C.applyOps({ op: 'label', name, at }); lastLabel = name; },
+      });
       return;
     }
     // Analysis view: clicks request traces (cross-probing) instead of selecting
@@ -1356,11 +1379,13 @@ export class Editor {
         const key = part ? MAIN_PARAM[part.type] : undefined;
         if (!part || !key) break;
         const cur = part.p?.[key] ?? CATALOG[part.type]?.params[key];
-        const txt = window.prompt(`${part.id} ${key}`, typeof cur === 'number' ? engv(cur, '').replace(TS, '') : String(cur ?? ''));
-        if (txt === null) return;
-        const v = parseEng(txt);
-        if (isFinite(v)) S.setParam(part.id, key, v);
-        else C.docDiags.value = [...C.docDiags.peek(), { severity: 'error', code: 'E_PARAM', message: `"${txt}" is not a number for ${part.id}.${key}.`, fix: 'Type a value such as 4.7k, 10u or 2.2e-3.', parts: [part.id], at: [], time: null, source: 'editor' }];
+        const [lx, ly] = [lb.x * this.scale + this.ox, (lb.y + lb.h) * this.scale + this.oy];
+        inlineEdit(this.host, lx - 8, ly - 4, {
+          label: `${part.id} ${PARAM_NAME[key] ?? key}`, value: typeof cur === 'number' ? engv(cur, '').replace(TS, '') : String(cur ?? ''), kind: 'value',
+          hint: 'For example 4.7k, 10u or 2.2e-3 · Enter to apply',
+          validate: txt => (txt && isFinite(parseEng(txt)) ? null : `"${txt}" is not a number. Type a value such as 4.7k, 10u or 2.2e-3.`),
+          onCommit: txt => S.setParam(part.id, key, parseEng(txt)),
+        });
         return;
       }
     }
@@ -1369,8 +1394,11 @@ export class Editor {
       // rename a net label
       const m = /^l:(.*)@(-?\d+),(-?\d+)$/.exec(hit);
       if (!m) return;
-      const name = window.prompt('Net label name', m[1]);
-      if (name && name !== m[1]) C.applyOps([{ op: 'del', ids: [hit] }, { op: 'label', name, at: [+m[2], +m[3]] }], 'user', { summary: `Renamed net ${m[1]} to ${name}` });
+      const at: Pt = [+m[2], +m[3]];
+      inlineEdit(this.host, at[0] * G * this.scale + this.ox, at[1] * G * this.scale + this.oy, {
+        label: `Rename net ${m[1]}`, value: m[1], validate: validName,
+        onCommit: name => { if (name !== m[1]) C.applyOps([{ op: 'del', ids: [hit] }, { op: 'label', name, at }], 'user', { summary: `Renamed net ${m[1]} to ${name}` }); },
+      });
       return;
     }
     if (hit && hit.startsWith('sh:')) { openSheetById(hit.slice(3)); return; }
@@ -1514,7 +1542,7 @@ export class Editor {
     if (!e.shiftKey && k === 't') { C.startGraphic('text'); return handled(); }
     if (k === 'w') { C.setTool('wire'); return handled(); }
     if (k === 'p') { C.setTool('probe'); return handled(); }
-    if (k === 'n') { const name = window.prompt('Net label name', 'NET1'); if (name) C.setTool('label', name); return handled(); }
+    if (k === 'n') { C.setTool('label', ''); return handled(); }
     const kt = KEY_TYPES[k];
     const type = kt ? (e.shiftKey && kt[1] ? kt[1] : kt[0]) : undefined;
     if (type) {
@@ -1527,6 +1555,15 @@ export class Editor {
 }
 
 /** Main value edited from the canvas label (double-click). */
+const PARAM_NAME: Record<string, string> = { r: 'resistance', c: 'capacitance', l: 'inductance', v: 'voltage', amp: 'amplitude', i: 'current', vset: 'output voltage', itrip: 'trip current', gain: 'gain', gm: 'transconductance', freq: 'frequency', fs: 'sample rate', gbw: 'gain-bandwidth' };
+/** Net label tool: the name suggested for the next label (NET1, then one past the last placed name). */
+let lastLabel = '';
+function suggestLabel(): string {
+  const used = new Set(C.doc.peek().labels.map(l => l.name));
+  let n = lastLabel ? nextName(lastLabel) : 'NET1';
+  for (let k = 0; used.has(n) && k < 999; k++) n = nextName(n);
+  return n;
+}
 const MAIN_PARAM: Record<string, string> = { res: 'r', cap: 'c', ind: 'l', vdc: 'v', battery: 'v', vsin: 'amp', idc: 'i', isin: 'amp', reg: 'vset', vref: 'v', pot: 'r', fuse: 'itrip', vcvs: 'gain', vccs: 'gm', pwmgen: 'freq', ctrl: 'fs', opamp: 'gbw' };
 
 function isTyping(e: Event): boolean {
@@ -1544,7 +1581,7 @@ function shiftLabelId(id: string, dx: number, dy: number): string {
 function buildGeometryLite(doc: BscDoc): Geometry {
   useDocSymbols(doc);
   const parts = doc.parts.map((p, i) => partGeomCached(p, i));
-  return { parts, byId: new Map(parts.map(g => [g.part.id, g])), labels: new Map(), netLabels: doc.labels.map(l => ({ id: labelId(l), name: l.name, at: l.at, x: l.at[0] * G + 4, y: l.at[1] * G - 9, w: l.name.length * 7 + 18, h: 18 })), extras: layoutExtras(doc, (t, _w, sz) => t.length * sz * 0.6), bounds: null };
+  return { parts, byId: new Map(parts.map(g => [g.part.id, g])), labels: new Map(), netLabels: doc.labels.map(l => ({ id: labelId(l), name: l.name, at: l.at, x: l.at[0] * G + 2, y: l.at[1] * G - 9, w: l.name.length * 7 + 20, h: 18, dir: 'r' as const, len: l.name.length * 7 + 22 })), extras: layoutExtras(doc, (t, _w, sz) => t.length * sz * 0.6), bounds: null };
 }
 
 export type { PartGeom };

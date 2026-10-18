@@ -13,6 +13,40 @@ import { Icon } from '@/shell/icons';
 import { wiz, patch, setValue, resetWizard, STEPS, type PinRow } from './state';
 import { buildBspart, runChecks, fileName, isFilled, toJson, fieldNumbers } from './build';
 import { TYPE_SYM } from '@/panels/inspector/params';
+import { saveUserPart } from '@/editor/userlib';
+import { symbolDocSvg } from '@/editor/symbols/index';
+
+/** Opens the symbol editor on the wizard's package pins; "Use in part" stores the symbol in the wizard state. */
+export async function editWizardSymbol() {
+  const st = wiz.value;
+  const { openSymbolEditor } = await import('@/symbol-editor/index');
+  openSymbolEditor({
+    kind: 'pins', mpn: st.identity.mpn.trim() || st.identity.family.trim() || 'part',
+    pins: st.pkg.pins.filter(p => p.number.trim()).map(p => ({ number: p.number.trim(), name: p.name.trim() || p.function.toUpperCase(), function: p.function || undefined })),
+    symbol: st.symbol ?? undefined,
+    onSave: sym => { patch({ symbol: sym }); showToast(`Symbol ${sym.name || sym.id} added to the part`); },
+  });
+}
+
+function SymbolCard() {
+  const sym = wiz.value.symbol;
+  const svg = useMemo(() => { try { return sym ? symbolDocSvg(sym, { width: 120, height: 84 }) : ''; } catch { return ''; } }, [sym]);
+  return (
+    <div class="fgrp"><h4>Symbol</h4>
+      <div class="idrow">
+        <span class="nm">Schematic symbol</span>
+        <span class="wiz-sym">
+          {sym ? <span class="wiz-sym-img" role="img" aria-label={`Symbol ${sym.name || sym.id}`} dangerouslySetInnerHTML={{ __html: svg }} /> : <span class="wiz-sym-none">Built-in symbol of the device type</span>}
+          <span class="wiz-sym-btns">
+            <button class="btn2 sm" onClick={() => { editWizardSymbol(); }}>Edit symbol…</button>
+            {sym && <button class="btn2 sm" onClick={() => patch({ symbol: null })}>Use built-in</button>}
+          </span>
+        </span>
+        <span class="hint"><span>Draw a custom symbol from the pin list above (Symbol editor). It is written into the part's symbol section.</span></span>
+      </div>
+    </div>
+  );
+}
 
 const useTemplate = () => templates.value.find(t => t.name === wiz.value.template);
 
@@ -148,6 +182,7 @@ function StepPins({ t }: { t: Template }) {
       ))}
       <button class="btn2 sm addpin" onClick={() => setPins([...pk.pins, { number: String(pk.pins.length + 1), name: '', function: '' }])}>+ Add pin</button>
     </div>
+    <SymbolCard />
     <FieldTable fields={t.fields.filter(f => sectionOf(f.group) === 'package')} />
   </>;
 }
@@ -177,6 +212,13 @@ function StepModel({ t }: { t: Template }) {
   </>;
 }
 
+async function savePartToLibrary(json: string) {
+  try {
+    const it = await saveUserPart(JSON.parse(json));
+    logActivity('user', `Saved part ${it.file} to My parts`); showToast(`Saved ${it.name} to My parts`);
+  } catch (e) { showToast(`Could not save to My parts: ${e instanceof Error ? e.message : String(e)}`); }
+}
+
 async function savePart(name: string, json: string) {
   try {
     if (D.isDesktop()) {
@@ -196,6 +238,7 @@ function StepSave({ json, name, errors }: { json: string; name: string; errors: 
       {errors > 0 ? <p class="wiz-p badtxt">{errors} check(s) still fail. You can save a draft, but it will not validate until they are fixed.</p> : <p class="wiz-p">All required fields are filled and every check passes.</p>}
       <div class="save-row">
         <button class="btn2 pri" onClick={() => savePart(name, json)}>{D.isDesktop() ? 'Save' : 'Download'} {name}</button>
+        <button class="btn2" onClick={() => savePartToLibrary(json)}>Save to My parts</button>
         <button class="btn2" onClick={() => { navigator.clipboard?.writeText(json).then(() => showToast('Copied JSON')).catch(() => showToast('Clipboard not available')); }}>Copy JSON</button>
         <button class="btn2" onClick={() => { if (confirm('Clear every field and start a new part?')) resetWizard(); }}>Start over</button>
       </div>

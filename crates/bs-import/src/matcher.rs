@@ -50,6 +50,8 @@ pub struct Dev {
     pub anchor: usize,
     pub confidence: f32,
     pub rule: String,
+    /// Import warnings about this part (W_IMPORT_VALUE ...), one sentence each.
+    pub warnings: Vec<String>,
 }
 
 #[derive(Clone, Debug)]
@@ -237,7 +239,7 @@ const IN_N: &[&str] = &["-", "IN-", "-IN", "INN", "IN_N", "INV", "I", "VIN-", "-
 const OUTS: &[&str] = &["OUT", "~", "VOUT", "O", "OUTPUT", "VO", "Q"];
 
 fn dev(id: &str, ty: &str, variant: Option<&str>, names: &[&str], map: Vec<Vec<usize>>, anchor: usize, conf: f32, rule: String) -> Dev {
-    Dev { id: id.to_string(), ty: ty.to_string(), variant: variant.map(|s| s.to_string()), p: Map::new(), map, names: names.iter().map(|s| s.to_string()).collect(), anchor, confidence: conf, rule }
+    Dev { id: id.to_string(), ty: ty.to_string(), variant: variant.map(|s| s.to_string()), p: Map::new(), map, names: names.iter().map(|s| s.to_string()).collect(), anchor, confidence: conf, rule, warnings: vec![] }
 }
 
 fn roles_dev(c: &Comp, idx: &[usize], roles: &[Role], ty: &str, variant: Option<&str>, rule: &str) -> Option<Dev> {
@@ -446,6 +448,45 @@ fn is_zero_ohm(v: &str) -> bool {
     let t = v.trim().to_lowercase();
     let head: String = t.chars().take_while(|c| !matches!(c, ',' | '_' | ' ' | '/')).collect();
     matches!(head.as_str(), "0" | "0r" | "0ω" | "0ohm" | "0.0" | "0r0" | "0e")
+}
+
+/// Why a Value field cannot be the part's value (B-16): a bare integer of 9 or more digits is a part
+/// number (Wurth "865080545012"), and C > 1 F (unless a supercap), R > 1 TOhm, L > 1 kH are not
+/// physical. None = plausible.
+pub fn implausible_value(text: &str, kind: Kind, v: Option<f64>, supercap: bool) -> Option<String> {
+    let t = text.trim();
+    if t.len() >= 9 && t.chars().all(|c| c.is_ascii_digit()) {
+        return Some(format!("a bare {}-digit number, which reads as a part number", t.len()));
+    }
+    let v = v?;
+    match kind {
+        Kind::Cap if v > 1.0 && !supercap => Some(format!("{v:e} F is not a plausible capacitance (over 1 F and the part is not a supercap)")),
+        Kind::Res if v > 1e12 => Some(format!("{v:e} Ohm is not a plausible resistance (over 1 TOhm)")),
+        Kind::Ind if v > 1e3 => Some(format!("{v:e} H is not a plausible inductance (over 1 kH)")),
+        _ => None,
+    }
+}
+
+/// `value_param` with the B-16 plausibility rule: an implausible value keeps the default, the text is
+/// stored as `mpn` and the part gets an import warning naming the ref and the text.
+fn checked_value(f: &Feat, kind: Kind, d: &mut Dev) -> Option<f64> {
+    let v = value_param(f, kind);
+    let supercap = has_any(&f.all, &["supercap", "super cap", "ultracap", "edlc", "超级电容", "gold cap", "goldcap"]);
+    match implausible_value(&f.value, kind, v, supercap) {
+        None => v,
+        Some(why) => {
+            if !d.p.contains_key("mpn") {
+                d.p.insert("mpn".into(), Value::String(f.value.trim().to_string()));
+            }
+            d.warnings.push(format!(
+                "{}: Value \"{}\" is {why}; kept the default value and stored the text as mpn",
+                d.id,
+                f.value.trim()
+            ));
+            d.rule.push_str("; value field read as a part number");
+            None
+        }
+    }
 }
 
 fn value_param(f: &Feat, kind: Kind) -> Option<f64> {
@@ -727,7 +768,7 @@ fn gates(f: &Feat, c: &Comp) -> Option<Vec<Dev>> {
         map.push(vcc.clone());
         map.push(gnd.clone());
         let id = if n_groups > 1 && !tag.is_empty() { format!("{}{}", c.reference, tag) } else { c.reference.clone() };
-        let mut d = Dev { id, ty: "gate".into(), variant: Some(variant.clone()), p: Map::new(), map, names, anchor: si, confidence: 0.85, rule: format!("logic {fam} gate (part number); pins by name") };
+        let mut d = Dev { id, ty: "gate".into(), variant: Some(variant.clone()), p: Map::new(), map, names, anchor: si, confidence: 0.85, rule: format!("logic {fam} gate (part number); pins by name"), warnings: vec![] };
         if let Some(fm) = logic_family(f) {
             d.p.insert("family".into(), json!(fm));
         }
@@ -888,7 +929,7 @@ pub fn box_dev(ir: &Ir, c: &Comp, ty: &str, title: &str, per_unit: Option<usize>
         names.push(nm);
         map.push(vec![i]);
     }
-    let mut d = Dev { id: c.reference.clone(), ty: ty.to_string(), variant: None, p: Map::new(), map, names, anchor, confidence: 0.0, rule: "generic box".into() };
+    let mut d = Dev { id: c.reference.clone(), ty: ty.to_string(), variant: None, p: Map::new(), map, names, anchor, confidence: 0.0, rule: "generic box".into(), warnings: vec![] };
     if ty == "chip" {
         d.variant = Some("generic".into());
     }
@@ -1241,7 +1282,8 @@ fn classify(ctx: &MatchCtx, c: &Comp, f: &Feat, notes: &mut Vec<String>) -> Outc
                 }
                 let nm: Vec<&str> = names.iter().map(|s| s.as_str()).collect();
                 let mut d = dev(&c.reference, "rnet", Some(variant), &nm, map, c.syms[0], 0.8, "resistor array (pin j to pin 2n+1-j)".into());
-                num_param(&mut d.p, "r", value_param(f, Kind::Res));
+                let v = checked_value(f, Kind::Res, &mut d);
+                num_param(&mut d.p, "r", v);
                 return Outcome::Devices(vec![d]);
             }
         }
@@ -1250,14 +1292,15 @@ fn classify(ctx: &MatchCtx, c: &Comp, f: &Feat, notes: &mut Vec<String>) -> Outc
     if is_pot && idx.len() == 3 {
         let roles = [r("a", &["1", "A", "CW"], &["1"]), r("b", &["3", "B", "CCW"], &["3"]), r("wiper", &["2", "W", "WIPER", "S"], &["2"])];
         if let Some(mut d) = roles_dev(c, &idx, &roles, "pot", None, "potentiometer") {
-            num_param(&mut d.p, "r", value_param(f, Kind::Res));
+            let v = checked_value(f, Kind::Res, &mut d);
+            num_param(&mut d.p, "r", v);
             return Outcome::Devices(vec![d]);
         }
     }
     let res_like = (pre == "R" && !has_any(&f.all, &["thermistor", "ntc", "ptc", "varistor", "ldr", "photo"])) || lib_is(&["r", "r_small", "r_us", "resistor"]);
     if res_like && two_pin {
         if let Some(mut d) = roles_dev(c, &idx, TWO, "res", None, "resistor") {
-            let v = value_param(f, Kind::Res);
+            let v = checked_value(f, Kind::Res, &mut d);
             if v == Some(0.0) || (v.is_none() && is_zero_ohm(&f.value)) {
                 // 0 Ω link (docs/CATEGORIES: res with r = 0 is a jumper:link0)
                 d.ty = "jumper".into();
@@ -1277,7 +1320,7 @@ fn classify(ctx: &MatchCtx, c: &Comp, f: &Feat, notes: &mut Vec<String>) -> Outc
         let pol = is_polarized_cap(f);
         let roles = if pol { [r("a", &["+", "1", "A", "P"], &["1"]), r("b", &["-", "2", "B", "N"], &["2"])] } else { [TWO[0], TWO[1]] };
         if let Some(mut d) = roles_dev(c, &idx, &roles, "cap", if pol { Some("polarized") } else { None }, if pol { "polarized capacitor (pin 1 / '+' = a)" } else { "capacitor" }) {
-            let v = value_param(f, Kind::Cap);
+            let v = checked_value(f, Kind::Cap, &mut d);
             num_param(&mut d.p, "c", v);
             if v.is_none() {
                 d.confidence = 0.7;
@@ -1291,7 +1334,7 @@ fn classify(ctx: &MatchCtx, c: &Comp, f: &Feat, notes: &mut Vec<String>) -> Outc
     }
     if (pre == "L" || lib_is(&["l", "l_small", "inductor", "l_core"])) && two_pin && !has_any(&f.all, &["ferrite", "磁珠", "bead"]) {
         if let Some(mut d) = roles_dev(c, &idx, TWO, "ind", None, "inductor") {
-            let v = value_param(f, Kind::Ind);
+            let v = checked_value(f, Kind::Ind, &mut d);
             num_param(&mut d.p, "l", v);
             return Outcome::Devices(vec![d]);
         }
@@ -2200,9 +2243,9 @@ fn apply_row(f: &Feat, c: &Comp, hit: &crate::pinouts::Hit, ty_hint: Option<&str
         }
         let first = map.iter().flatten().next().copied()?;
         let id = if tag.is_empty() { c.reference.clone() } else { format!("{}{}", c.reference, tag) };
-        let mut d = Dev { id, ty: ty.clone(), variant: variant.clone(), p: p.clone(), map, names: layout.names.clone(), anchor: c.pins[first].sym, confidence: conf, rule: rule.clone() };
+        let mut d = Dev { id, ty: ty.clone(), variant: variant.clone(), p: p.clone(), map, names: layout.names.clone(), anchor: c.pins[first].sym, confidence: conf, rule: rule.clone(), warnings: vec![] };
         if ty == "res" {
-            let v = value_param(f, Kind::Res);
+            let v = checked_value(f, Kind::Res, &mut d);
             if v.is_none() && is_zero_ohm(&f.value) {
                 d.ty = "jumper".into();
                 d.variant = Some("link0".into());
@@ -2212,10 +2255,12 @@ fn apply_row(f: &Feat, c: &Comp, hit: &crate::pinouts::Hit, ty_hint: Option<&str
             }
         }
         if ty == "cap" {
-            num_param(&mut d.p, "c", value_param(f, Kind::Cap));
+            let v = checked_value(f, Kind::Cap, &mut d);
+            num_param(&mut d.p, "c", v);
         }
         if ty == "ind" {
-            num_param(&mut d.p, "l", value_param(f, Kind::Ind));
+            let v = checked_value(f, Kind::Ind, &mut d);
+            num_param(&mut d.p, "l", v);
         }
         Some(d)
     };

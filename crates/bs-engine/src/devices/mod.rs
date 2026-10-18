@@ -91,6 +91,13 @@ pub fn capabilities() -> Vec<(&'static str, Vec<&'static str>)> {
     if cfg!(feature = "script") {
         v.push(("ctrl", none()));
     }
+    // ext types with their modelled variants (devices/ext); ext wins for types it owns
+    for (k, vs) in ext::capabilities() {
+        match v.iter_mut().find(|(t, _)| *t == k) {
+            Some(e) => e.1 = vs,
+            None => v.push((k, vs)),
+        }
+    }
     v
 }
 

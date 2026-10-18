@@ -1,6 +1,7 @@
 // Document geometry for rendering and hit testing: per-part transforms, body boxes, current-dot paths,
 // collision-free label placement (id + value never overlap symbols or each other).
 import type { BscDoc, BscPart, Pt } from '../engine/types';
+import { pkey } from '../engine/types';
 import { engv } from '../engine/format';
 import { CATALOG, REG_KINDS, symbolDef, symbolBBox, xform, fitOrient, partSymbol, useDocSymbols, findSymbol, type SymDef, type SymState, type SymbolDoc } from './symbols/index';
 import { partOrient, labelId } from './docops';
@@ -40,7 +41,43 @@ export interface PartGeom {
 }
 
 export interface LabelBox { owner: string; x: number; y: number; w: number; h: number; id: string; value: string; align: 'left' | 'center' | 'right' }
-export interface NetLabelBox { id: string; name: string; at: Pt; x: number; y: number; w: number; h: number }
+/** Net label flag: box (world px, for hit tests and collisions), the direction the flag points from its anchor and its length. */
+export interface NetLabelBox { id: string; name: string; at: Pt; x: number; y: number; w: number; h: number; dir: 'r' | 'l' | 'u' | 'd'; len: number }
+
+/** Box of a net label flag of length len pointing dir from the anchor (ax, ay), world px. */
+export function netLabelRect(ax: number, ay: number, dir: NetLabelBox['dir'], len: number): Rect {
+  // the first 6 px are the flag's pointed tip (a narrow triangle): the box starts where it is half height
+  const t = 4;
+  if (dir === 'r') return [ax + t, ay - 9, ax + len, ay + 9];
+  if (dir === 'l') return [ax - len, ay - 9, ax - t, ay + 9];
+  if (dir === 'u') return [ax - 9, ay - len, ax + 9, ay - t];
+  return [ax - 9, ay + t, ax + 9, ay + len];
+}
+
+/** Per label anchor: how strongly each direction runs into its own wires / the part it touches (0 = free). */
+function labelSides(doc: BscDoc): Map<string, Record<NetLabelBox['dir'], number>> {
+  const out = new Map<string, Record<NetLabelBox['dir'], number>>();
+  for (const l of doc.labels) out.set(pkey(l.at[0], l.at[1]), { r: 0, l: 0, u: 0, d: 0 });
+  if (!out.size) return out;
+  const hit = (x: number, y: number, dx: number, dy: number) => {
+    const o = out.get(pkey(x, y));
+    if (!o) return;
+    if (dx > 0) o.r++; else if (dx < 0) o.l++; else if (dy < 0) o.u++; else if (dy > 0) o.d++;
+  };
+  for (const w of doc.wires) {
+    hit(w[0], w[1], Math.sign(w[2] - w[0]), Math.sign(w[3] - w[1]));
+    hit(w[2], w[3], Math.sign(w[0] - w[2]), Math.sign(w[1] - w[3]));
+  }
+  for (const p of doc.parts) {
+    if (!p.pins.length) continue;
+    const cx = p.pins.reduce((a, q) => a + q[0], 0) / p.pins.length, cy = p.pins.reduce((a, q) => a + q[1], 0) / p.pins.length;
+    for (const q of p.pins) {
+      const dx = cx - q[0], dy = cy - q[1];
+      if (Math.abs(dx) >= Math.abs(dy)) hit(q[0], q[1], Math.sign(dx), 0); else hit(q[0], q[1], 0, Math.sign(dy));
+    }
+  }
+  return out;
+}
 
 export interface Geometry {
   parts: PartGeom[];
@@ -77,8 +114,13 @@ export function valueText(part: BscPart): string {
     case 'vccs': return engv(p.gm ?? 1e-3, 'S');
     case 'switch': return p.closed === 0 || p.closed === false ? 'Open' : 'Closed';
     case 'fuse': return engv(p.itrip ?? 1, 'A');
-    case 'diode': return part.variant ? part.variant[0].toUpperCase() + part.variant.slice(1) : 'Diode';
-    case 'led': { const c = String(p.color || 'red'); return c[0].toUpperCase() + c.slice(1); }
+    case 'diode': {
+      // breakdown parts show their voltage; others the catalog name of the variant (never a raw id like "tvs_bi")
+      const v = part.variant || '';
+      if ((v === 'zener' || v.startsWith('tvs')) && typeof p.bv === 'number') return (v === 'zener' ? 'Vz ' : v === 'tvs_bi' ? 'TVS bi ' : 'TVS ') + engv(p.bv, 'V');
+      return CATALOG.diode?.variants?.find(x => x.id === v)?.name ?? (v ? v[0].toUpperCase() + v.slice(1).replace(/_/g, ' ') : 'Diode');
+    }
+    case 'led': { if (part.variant === 'laser') return 'Laser'; const c = String(p.color || 'red'); return c[0].toUpperCase() + c.slice(1); }
     case 'nmos': case 'pmos': return 'Vth ' + engv(p.vto ?? (part.type === 'nmos' ? 2 : -2), 'V');
     case 'reg': return kindName(part.variant || p.kind) + ' ' + engv(p.vset ?? 5, 'V');
     case 'vref': return engv(p.v ?? 2.5, 'V');
@@ -194,6 +236,25 @@ class Hash {
         const k = this.key(i, j); let l = this.m.get(k); if (!l) this.m.set(k, l = []); l.push(id);
       }
   }
+  /** Total intersection area of r with the stored rects (each rect once). */
+  area(r: Rect): number {
+    const c = this.cell, st = ++this.stamp, marks = this.marks, rects = this.rects;
+    let a = 0;
+    for (let i = Math.floor(r[0] / c); i <= Math.floor(r[2] / c); i++)
+      for (let j = Math.floor(r[1] / c); j <= Math.floor(r[3] / c); j++) {
+        const l = this.m.get(this.key(i, j));
+        if (!l) continue;
+        for (let q = 0; q < l.length; q++) {
+          const id = l[q];
+          if (marks[id] === st) continue;
+          marks[id] = st;
+          const o = rects[id];
+          const w = Math.min(o[2], r[2]) - Math.max(o[0], r[0]), h = Math.min(o[3], r[3]) - Math.max(o[1], r[1]);
+          if (w > 0 && h > 0) a += w * h;
+        }
+      }
+    return a;
+  }
   count(r: Rect, stopAt = Infinity): number {
     const c = this.cell, st = ++this.stamp, marks = this.marks, rects = this.rects;
     let n = 0;
@@ -223,7 +284,9 @@ export function buildGeometry(doc: BscDoc, measure: Measure, prev?: Geometry | n
   const parts = doc.parts.map((p, i) => partGeomCached(p, i));
   const byId = new Map(parts.map(g => [g.part.id, g]));
   const hard = new Hash(), soft = new Hash();
-  for (const g of parts) hard.add([g.box[0] - 2, g.box[1] - 2, g.box[2] + 2, g.box[3] + 2]);
+  /** part bodies and leads with a thin margin (net label flags may sit closer to IC leads than part labels) */
+  const bodies = new Hash();
+  for (const g of parts) { hard.add([g.box[0] - 2, g.box[1] - 2, g.box[2] + 2, g.box[3] + 2]); bodies.add([g.box[0] - 2, g.box[1] - 2, g.box[2] + 2, g.box[3] + 2]); }
   for (const w of doc.wires) {
     const x0 = Math.min(w[0], w[2]) * G, x1 = Math.max(w[0], w[2]) * G, y0 = Math.min(w[1], w[3]) * G, y1 = Math.max(w[1], w[3]) * G;
     soft.add([x0 - 2, y0 - 2, x1 + 2, y1 + 2]);
@@ -237,18 +300,32 @@ export function buildGeometry(doc: BscDoc, measure: Measure, prev?: Geometry | n
     } else {
       // IC boxes may print a live readout (duty %) above their leads: keep labels clear of that band too
       const e = CATALOG[g.part.type]?.ic ? 13 : 3;
+      for (const d of g.dots) for (let k = 0; k + 3 < d.pts.length; k += 2) bodies.add([Math.min(d.pts[k], d.pts[k + 2]) - 3, Math.min(d.pts[k + 1], d.pts[k + 3]) - 3, Math.max(d.pts[k], d.pts[k + 2]) + 3, Math.max(d.pts[k + 1], d.pts[k + 3]) + 3]);
       for (const d of g.dots) for (let k = 0; k + 3 < d.pts.length; k += 2) hard.add([Math.min(d.pts[k], d.pts[k + 2]) - e, Math.min(d.pts[k + 1], d.pts[k + 3]) - e, Math.max(d.pts[k], d.pts[k + 2]) + e, Math.max(d.pts[k + 1], d.pts[k + 3]) + e]);
     }
   }
   // power flags, globals, ports, sheets and text graphics keep part labels away; graphic lines only discourage them
   const extras = layoutExtras(doc, measure);
-  for (const e of extras) (e.hard ? hard : soft).add(e.box);
+  for (const e of extras) { (e.hard ? hard : soft).add(e.box); if (e.hard) bodies.add(e.box); }
   // net labels first (fixed positions)
+  // net labels: the flag points away from its wire (right, left, up or down), on the side free of part bodies,
+  // flags and earlier net labels; part labels are placed after them and avoid them
+  const away = labelSides(doc);
+  const placed = new Hash();
   const netLabels: NetLabelBox[] = doc.labels.map(l => {
-    const w = measure(l.name, 600, 11) + 12;
-    const nb: NetLabelBox = { id: labelId(l), name: l.name, at: l.at, x: l.at[0] * G + 4, y: l.at[1] * G - 9, w: w + 6, h: 18 };
-    hard.add([nb.x, nb.y, nb.x + nb.w, nb.y + nb.h]);
-    return nb;
+    const len = measure(l.name, 600, 11) + 22;
+    const ax = l.at[0] * G, ay = l.at[1] * G;
+    const pen = away.get(pkey(l.at[0], l.at[1])) || { r: 0, l: 0, u: 0, d: 0 };
+    let best: { dir: NetLabelBox['dir']; r: Rect; cost: number } | null = null;
+    for (const [dir, base] of [['r', 0], ['l', 2], ['u', 6], ['d', 7]] as [NetLabelBox['dir'], number][]) {
+      const r = netLabelRect(ax, ay, dir, len);
+      const cost = (bodies.count(r) ? 1000 + bodies.area(r) * 4 : 0) + placed.area(r) * 8 + pen[dir] * 60 + soft.count(r) * 25 + (hard.count(r) ? 20 : 0) + base;
+      if (!best || cost < best.cost) best = { dir, r, cost };
+    }
+    const b = best!;
+    placed.add(b.r);
+    hard.add(b.r);
+    return { id: labelId(l), name: l.name, at: l.at, x: b.r[0], y: b.r[1], w: b.r[2] - b.r[0], h: b.r[3] - b.r[1], dir: b.dir, len };
   });
   const labels = new Map<string, LabelBox>();
   // big parts first: they have fewer good spots
@@ -375,7 +452,7 @@ export function wiresNear(_geo: Geometry, doc: BscDoc, r: Rect): BscDoc['wires']
 
 const obstIx = new WeakMap<Geometry, Hash>();
 /** Part bodies, part labels and net labels of a geometry as a spatial hash (diagnostic tags, probe tags, notes). */
-export function obstacles(geo: Geometry, bodies: 'box' | 'hit' = 'box'): { hits: (r: Rect) => boolean } {
+export function obstacles(geo: Geometry, bodies: 'box' | 'hit' = 'box'): { hits: (r: Rect) => boolean; area: (r: Rect) => number } {
   const key = bodies === 'box' ? geo : (geo as any).__hitKey || ((geo as any).__hitKey = {});
   let h = obstIx.get(key);
   if (!h) {
@@ -383,8 +460,9 @@ export function obstacles(geo: Geometry, bodies: 'box' | 'hit' = 'box'): { hits:
     for (const g of geo.parts) h.add(bodies === 'box' ? g.box : g.hit);
     for (const l of geo.labels.values()) h.add([l.x, l.y, l.x + l.w, l.y + l.h]);
     for (const n of geo.netLabels) h.add([n.x, n.y, n.x + n.w, n.y + n.h]);
+    for (const e of geo.extras) if (e.hard) h.add(e.box);
     obstIx.set(key, h);
   }
   const hh = h;
-  return { hits: r => hh.count(r, 1) > 0 };
+  return { hits: r => hh.count(r, 1) > 0, area: r => hh.area(r) };
 }

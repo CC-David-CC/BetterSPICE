@@ -69,9 +69,14 @@ export async function engineOp(src: BscDoc): Promise<AnalysisResult> {
 
 export async function engineStep(src: BscDoc, p: Params, tran: Params): Promise<AnalysisResult> {
   const t0 = performance.now();
-  const [id, key] = (p.param || '').split('.');
+  const param = (p.param || '').trim();
+  const ex = src.parts.find(x => x.type === 'res')?.id ?? src.parts.find(x => x.type !== 'gnd')?.id ?? 'R1';
+  if (!param) throw new AnalysisError(`Choose the parameter to step, written as part.key, for example ${ex}.r.`);
+  const dot = param.indexOf('.');
+  const id = dot > 0 ? param.slice(0, dot) : param, key = dot > 0 ? param.slice(dot + 1) : '';
   const part = src.parts.find(x => x.id === id);
-  if (!part || !key) throw new AnalysisError(`Parameter "${p.param}" does not name a part and key, for example RL.r.`);
+  if (!part) throw new AnalysisError(`There is no part ${id} in this circuit.`);
+  if (!key) throw new AnalysisError(`Add the value to step after the part id, for example ${id}.r (part.key).`);
   const values = (p.values || '').split(',').map(s => parseEng(s)).filter(v => isFinite(v)).slice(0, 12);
   if (!values.length) throw new AnalysisError('Give at least one value, for example 100, 220, 470.');
   const stop = num(tran.stop, 0.2), maxStep = num(tran.maxStep, 1e-6);

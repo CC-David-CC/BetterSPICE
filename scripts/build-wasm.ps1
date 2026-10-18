@@ -35,9 +35,14 @@ New-Item -ItemType Directory -Force $out | Out-Null
 wasm-bindgen $wasm --out-dir $out --target web --typescript
 if ($LASTEXITCODE -ne 0) { throw "wasm-bindgen failed on $wasm." }
 
-$opt = Get-Command wasm-opt -ErrorAction SilentlyContinue
+# wasm-opt: prefer the npm `binaryen` package in ui/ (installed as a devDependency), else one on PATH.
+$opt = $null
+$npmOpt = 'ui/node_modules/binaryen/bin/wasm-opt'
+if (Test-Path $npmOpt) { $opt = 'npm' } elseif (Get-Command wasm-opt -ErrorAction SilentlyContinue) { $opt = 'path' }
+$optFlags = @('-O3', '--enable-bulk-memory', '--enable-nontrapping-float-to-int', '--enable-sign-ext', '--enable-mutable-globals', '--enable-reference-types', '--enable-multivalue')
 if ($opt -and -not $Debug) {
-  wasm-opt -O3 "$out/bs_wasm_bg.wasm" -o "$out/bs_wasm_bg.wasm"
+  if ($opt -eq 'npm') { node $npmOpt @optFlags "$out/bs_wasm_bg.wasm" -o "$out/bs_wasm_bg.wasm" }
+  else { wasm-opt @optFlags "$out/bs_wasm_bg.wasm" -o "$out/bs_wasm_bg.wasm" }
   if ($LASTEXITCODE -ne 0) { Write-Warning "wasm-opt failed; keeping the unoptimised .wasm." }
 }
 

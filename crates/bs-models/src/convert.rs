@@ -211,7 +211,110 @@ pub fn convert(lib: &Library, src: &Deck, dialect: &str) -> Converted {
     }
     let _ = needs_prelude;
     apply_renames(&mut cx);
+    order_params(&mut cx.out);
     cx.out
+}
+
+/// LTspice allows `.param` cards in any order (forward references); ngspice evaluates them in
+/// order. Within each scope (top level, every subcircuit body), move the `.param` cards to the
+/// start of the scope in dependency order.
+fn order_params(out: &mut Converted) {
+    let lines = std::mem::take(&mut out.deck.lines);
+    let origin = std::mem::take(&mut out.deck.origin);
+    let mut res: Vec<(String, Option<(usize, usize)>)> = Vec::with_capacity(lines.len());
+    // scope stack: (index in res where the scope's params go, params collected)
+    let mut stack: Vec<(usize, Vec<(String, Option<(usize, usize)>)>)> = vec![(0, vec![])];
+    let mut moved = false;
+    for (l, o) in lines.into_iter().zip(origin) {
+        let w = first_lower(&l);
+        if w == ".param" {
+            stack.last_mut().unwrap().1.push((l, o));
+            continue;
+        }
+        if w == ".ends" {
+            let (at, ps) = stack.pop().unwrap_or((0, vec![]));
+            moved |= insert_ordered(&mut res, at, ps);
+            if stack.is_empty() {
+                stack.push((res.len(), vec![]));
+            }
+            res.push((l, o));
+            continue;
+        }
+        res.push((l, o));
+        if w == ".subckt" {
+            stack.push((res.len(), vec![]));
+        }
+    }
+    while let Some((at, ps)) = stack.pop() {
+        let at = at.min(res.len());
+        moved |= insert_ordered(&mut res, at, ps);
+    }
+    if moved {
+        *out.rules.entry("params reordered (forward references)".into()).or_insert(0) += 1;
+    }
+    for (l, o) in res {
+        out.deck.push(l, o);
+    }
+}
+
+/// Insert `.param` cards at `at` sorted so every card comes after the cards defining the names it
+/// uses. Returns true when the order changed.
+fn insert_ordered(res: &mut Vec<(String, Option<(usize, usize)>)>, at: usize, ps: Vec<(String, Option<(usize, usize)>)>) -> bool {
+    if ps.is_empty() {
+        return false;
+    }
+    let defs: Vec<Vec<String>> = ps.iter().map(|(l, _)| param_assignments(l).into_iter().map(|(a, _)| a.to_ascii_lowercase()).collect()).collect();
+    let uses: Vec<Vec<String>> = ps
+        .iter()
+        .map(|(l, _)| {
+            let rhs: String = param_assignments(l).into_iter().map(|(_, b)| b).collect::<Vec<_>>().join(" ");
+            let mut v = vec![];
+            let mut cur = String::new();
+            for c in rhs.chars().chain(std::iter::once(' ')) {
+                if c.is_ascii_alphanumeric() || c == '_' {
+                    cur.push(c.to_ascii_lowercase());
+                } else if !cur.is_empty() {
+                    if !cur.chars().next().unwrap().is_ascii_digit() {
+                        v.push(std::mem::take(&mut cur));
+                    }
+                    cur.clear();
+                }
+            }
+            v
+        })
+        .collect();
+    let n = ps.len();
+    let mut done = vec![false; n];
+    let mut order = vec![];
+    for _ in 0..n {
+        let mut progressed = false;
+        for i in 0..n {
+            if done[i] {
+                continue;
+            }
+            let ready = uses[i].iter().all(|u| (0..n).all(|j| j == i || done[j] || !defs[j].contains(u)));
+            if ready {
+                done[i] = true;
+                order.push(i);
+                progressed = true;
+            }
+        }
+        if !progressed {
+            break;
+        }
+    }
+    for i in 0..n {
+        if !done[i] {
+            order.push(i); // cycle: keep the vendor order
+        }
+    }
+    let changed = order.iter().enumerate().any(|(k, i)| k != *i);
+    let mut ps: Vec<Option<(String, Option<(usize, usize)>)>> = ps.into_iter().map(Some).collect();
+    let ins: Vec<(String, Option<(usize, usize)>)> = order.into_iter().map(|i| ps[i].take().unwrap()).collect();
+    let tail = res.split_off(at);
+    res.extend(ins);
+    res.extend(tail);
+    changed
 }
 
 /// Rewrite `I(old)` -> `I(new)` in the lines emitted since the current subcircuit started.
@@ -322,6 +425,11 @@ fn merge_ako(lib: &Library, src: &Deck, name: &str, mtype: &str, ako: Option<&st
 /// Lexical normalisation of a non-model card.
 fn lexical(cx: &mut Ctx, _k: usize, line: &str, _prelude: &mut bool) -> String {
     let mut s = line.to_string();
+    // µ (Latin-1 micro sign) as a scale factor inside expressions: 5µ -> 5u
+    if s.contains('µ') {
+        s = s.replace('µ', "u");
+        cx.rule("µ->u");
+    }
     // {{x}} -> {(x)}
     if s.contains("{{") {
         s = s.replace("{{", "{(").replace("}}", ")}");
@@ -1154,7 +1262,7 @@ fn convert_ltgate(cx: &mut Ctx, k: usize, line: &str) {
     let name = t[0].clone();
     let ty = t[9].to_ascii_lowercase();
     let pins: Vec<String> = t[1..9].to_vec();
-    let mut pv = |key: &str| -> Option<String> {
+    let pv = |key: &str| -> Option<String> {
         t[10..].iter().find_map(|tok| tok.split_once('=').filter(|(a, _)| a.eq_ignore_ascii_case(key)).map(|(_, v)| strip_braces(v)))
     };
     let vhigh = pv("vhigh").unwrap_or_else(|| "1".into());

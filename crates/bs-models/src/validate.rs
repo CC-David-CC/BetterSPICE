@@ -116,13 +116,12 @@ pub fn assemble(dut: &Deck, title: &str, bench_lines: &[String]) -> Assembled {
 
 /// "file:line" of an ngspice failure, plus the offending text.
 fn locate(lib: &Library, a: &Assembled, f: &NgFail) -> (String, String) {
-    if let Some(n) = f.deck_line {
+    for &n in &f.lines {
         if n >= 1 && n <= a.lines.len() {
             let text = a.lines[n - 1].clone();
             if let Some((fi, ln)) = a.origin[n - 1] {
                 return (format!("{}:{}", lib.display(fi), ln), text);
             }
-            return (String::new(), text);
         }
     }
     // name-based: an ngspice message usually quotes the instance or model
