@@ -89,6 +89,9 @@ function isTyping(t: EventTarget | null): boolean {
   return el.tagName === 'INPUT' || el.tagName === 'TEXTAREA' || el.tagName === 'SELECT' || el.isContentEditable;
 }
 
+/** Editor-scope hotkeys that still work while a text field has focus (file operations). */
+const TYPING_OK = new Set(['Ctrl+S', 'Ctrl+Shift+S', 'Ctrl+O']);
+
 function findCommand(n: string): Command | undefined {
   for (const c of registry.values()) {
     if (!c.hotkey) continue;
@@ -110,6 +113,9 @@ export function installHotkeys(isBlocked: () => boolean): () => void {
     const blocked = isBlocked();
     const c = findCommand(normalise(hk));
     if (!c) return;
+    // Canvas-level commands (undo, select all, copy / cut / paste, duplicate, rotate, ...) never run from a text field:
+    // the field owns those keys (native select-all, copy, undo). Only the file keys keep working while typing.
+    if (typing && c.scope === 'editor' && !TYPING_OK.has(normalise(hk))) return;
     const prio = typeof c.priority === 'function' ? c.priority() : !!c.priority;
     if (capture) {
       if (!prio && !blocked) return;
