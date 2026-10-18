@@ -8,6 +8,7 @@ import { partSymbol, placePartPins, registerDocSymbols, findSymbol, useDocSymbol
 import { bspartToDraft, draftPart } from './bspart';
 import { engv } from '../engine/format';
 import { retypePart } from './retype';
+import { flatten } from './flatten';
 
 export type Op =
   | { op: 'add'; part: Partial<BscPart> & { type: string; at?: Pt; rot?: number; mirror?: boolean } }
@@ -772,9 +773,61 @@ export function cloneOps(doc: BscDoc, src: ClipSrc, dx: number, dy: number): { o
  * symbol; the outside wiring is rubber-banded from the old connection point to that pin.
  */
 export function subcircuitFromSelection(doc: BscDoc, ids: string[], name = 'Subcircuit'): { doc: BscDoc; sheetId: string } {
+  // The new sheet box and its pins go where the selection was. Wiring and labels that stay behind can sit on a pin or
+  // under the box and join nets that must stay apart, so every result is checked against the original connections
+  // (flattened, pin by pin) and the sheet is moved aside until nothing is joined or lost.
+  const shifts: Pt[] = [[0, 0]];
+  for (let d = 4; d <= 48; d += 4) shifts.push([d, 0], [-d, 0], [0, d], [0, -d]);
+  for (const link of ['wires', 'labels'] as const) for (const sh of shifts) {
+    const r = buildSubcircuit(doc, ids, name, sh, link);
+    if (sameConnections(doc, r.doc, r.inside, r.sheetId)) return { doc: r.doc, sheetId: r.sheetId };
+  }
+  throw new Error('This selection cannot be moved into a sheet without changing the connections around it (wires or labels that stay behind run into the new sheet). Select the whole block, wires and labels included, or move it to an empty area first.');
+}
+
+/** Pin-by-pin connectivity of two documents is the same when every part of `inside` is read as living in sheet `sid`. */
+export function sameConnections(before: BscDoc, after: BscDoc, inside: Set<string>, sid: string): boolean {
+  const classes = (d: BscDoc, rename: (id: string) => string) => {
+    const t = buildTopology(d), g = new Map<number, string[]>();
+    d.parts.forEach((p, i) => p.pins.forEach((_, j) => { const n = t.pinNets[i][j]; let l = g.get(n); if (!l) g.set(n, l = []); l.push(rename(p.id) + ':' + j); }));
+    return [...g.values()].map(l => l.sort().join('|')).sort().join(';');
+  };
+  const flat = flatten(after).doc;
+  // `before` is flattened too: it may already hold sheets, whose parts the flat copy of `after` also has
+  return classes(flatten(before).doc, id => (inside.has(id) ? sid + '/' + id : id)) === classes(flat, id => id);
+}
+
+export function buildSubcircuit(doc: BscDoc, ids: string[], name: string, shift: Pt, link: 'wires' | 'labels' = 'wires'): { doc: BscDoc; sheetId: string; inside: Set<string> } {
   const sel = new Set(ids);
   const inParts = doc.parts.filter(p => sel.has(p.id));
   if (!inParts.length) throw new Error('Select at least one part to create a subcircuit.');
+  // A wire net that touches only selected parts (and labels / flags, which are names, not structure) belongs to the
+  // selection even when its wires and labels were not clicked: selecting just the parts would otherwise leave their
+  // wiring outside, tangled with the pins of the new sheet.
+  {
+    const mine = new Set<string>(), foreign = new Set<string>();
+    for (const p of doc.parts) for (const q of p.pins) (sel.has(p.id) ? mine : foreign).add(pkey(q[0], q[1]));
+    for (const p of doc.ports || []) foreign.add(pkey(p.at[0], p.at[1]));
+    for (const sh of doc.sheets || []) for (const sp of sh.pins || []) { const q = sheetPinAt(sh, sp); foreign.add(pkey(q[0], q[1])); }
+    const root = new Map<string, string>();
+    const find = (k: string): string => { let r = root.get(k) ?? k; while (root.has(r) && root.get(r) !== r) r = root.get(r)!; root.set(k, r); return r; };
+    for (const w of doc.wires) { const a = find(pkey(w[0], w[1])), b = find(pkey(w[2], w[3])); if (a !== b) root.set(a, b); }
+    const comp = new Map<string, { wires: BscWire[]; mine: boolean; foreign: boolean }>();
+    for (const w of doc.wires) {
+      const r = find(pkey(w[0], w[1]));
+      let c = comp.get(r); if (!c) comp.set(r, c = { wires: [], mine: false, foreign: false });
+      c.wires.push(w);
+      for (const k of [pkey(w[0], w[1]), pkey(w[2], w[3])]) { if (mine.has(k)) c.mine = true; if (foreign.has(k)) c.foreign = true; }
+    }
+    const goes = new Set<string>();
+    for (const c of comp.values()) if (c.mine && !c.foreign) for (const w of c.wires) { sel.add(wireId(w)); goes.add(find(pkey(w[0], w[1]))); }
+    if (goes.size) {
+      const inNet = (at: Pt) => goes.has(find(pkey(at[0], at[1])));
+      for (const l of doc.labels) if (inNet(l.at)) sel.add(labelId(l));
+      for (const p of doc.power || []) if (inNet(p.at)) sel.add(powerId(p));
+      for (const g of doc.globals || []) if (inNet(g.at)) sel.add(globalId(g));
+    }
+  }
   const inPartIds = new Set(inParts.map(p => p.id));
   // points owned by the selection
   const own = new Set<string>();
@@ -786,6 +839,10 @@ export function subcircuitFromSelection(doc: BscDoc, ids: string[], name = 'Subc
     for (const w of doc.wires) if (sel.has(wireId(w))) for (const k of [pkey(w[0], w[1]), pkey(w[2], w[3])]) if (!own.has(k)) { own.add(k); changed = true; }
   }
   const inWires = doc.wires.filter(inWire);
+  // names and flags move only when what they name moves: one on a wire or pin that stays behind stays with it
+  for (const l of doc.labels) if (!own.has(pkey(l.at[0], l.at[1]))) sel.delete(labelId(l));
+  for (const p of doc.power || []) if (!own.has(pkey(p.at[0], p.at[1]))) sel.delete(powerId(p));
+  for (const g of doc.globals || []) if (!own.has(pkey(g.at[0], g.at[1]))) sel.delete(globalId(g));
   const inLabels = doc.labels.filter(l => sel.has(labelId(l)));
   const inPower = (doc.power || []).filter(p => sel.has(powerId(p)));
   const inGlobals = (doc.globals || []).filter(g => sel.has(globalId(g)));
@@ -813,7 +870,7 @@ export function subcircuitFromSelection(doc: BscDoc, ids: string[], name = 'Subc
 
   // one port / sheet pin per boundary net, named after the net when it has a name
   const usedNames = new Set<string>();
-  const ports: { name: string; inner: Pt; outer: Pt[]; dir: Pt }[] = [];
+  const ports: { name: string; inner: Pt; outer: Pt[]; dir: Pt; net: string; n: number }[] = [];
   let auto = 1;
   for (const n of boundary) {
     let nm = topo.netNames.get(n) || (n === 0 ? 'GND' : '');
@@ -834,7 +891,7 @@ export function subcircuitFromSelection(doc: BscDoc, ids: string[], name = 'Subc
         if (w) { const o: Pt = w[0] === q[0] && w[1] === q[1] ? [w[2], w[3]] : [w[0], w[1]]; dir = [Math.sign(o[0] - q[0]), Math.sign(o[1] - q[1])]; }
       }
     }
-    if (inner) ports.push({ name: nm, inner, outer, dir });
+    if (inner) ports.push({ name: nm, inner, outer, dir, net: topo.netNames.get(n) || '', n });
   }
 
   // sheet box over the selection, pins on the side facing the outside wiring
@@ -846,7 +903,7 @@ export function subcircuitFromSelection(doc: BscDoc, ids: string[], name = 'Subc
   }
   const W = Math.max(8, Math.max(pinsT.length, pinsB.length) * 2 + 2, bx1 - bx0 >= 8 ? Math.min(bx1 - bx0, 16) : 8);
   const H = Math.max(6, Math.max(pinsL.length, pinsR.length) * 2 + 2);
-  const sx = Math.round((bx0 + bx1) / 2 - W / 2), sy = Math.round((by0 + by1) / 2 - H / 2);
+  const sx = Math.round((bx0 + bx1) / 2 - W / 2) + shift[0], sy = Math.round((by0 + by1) / 2 - H / 2) + shift[1];
   const sheetPins: { name: string; side: 'l' | 'r' | 't' | 'b'; offset: number }[] = [];
   const pinPos = new Map<string, Pt>();
   const lay = (list: typeof ports, side: 'l' | 'r' | 't' | 'b') => {
@@ -874,23 +931,35 @@ export function subcircuitFromSelection(doc: BscDoc, ids: string[], name = 'Subc
     ports: ports.flatMap(p => (p.outer.length ? p.outer : [p.inner]).map(q => ({ name: p.name, at: C(q) }))),
   };
   child.wires = normalizeWires(child);
+  {
+    // A net can reach the outside only through a name (a label left behind next to a pin): every part of it inside must
+    // still reach a port, so each piece of the net that has none gets one (ports of one name join inside the sheet).
+    const ct = buildTopology(child);
+    const have = new Map<string, Set<number>>();
+    const note = (name: string, at: Pt) => { const cn = ct.netOf.get(pkey(at[0], at[1])); if (cn === undefined) return false; let h = have.get(name); if (!h) have.set(name, h = new Set()); if (h.has(cn)) return false; h.add(cn); return true; };
+    for (const po of child.ports || []) note(po.name, po.at);
+    for (const p of ports) for (const k of own) if (topo.netOf.get(k) === p.n) {
+      const q = C(k.split(',').map(Number) as Pt);
+      if (note(p.name, q)) child.ports!.push({ name: p.name, at: q });
+    }
+  }
   // custom symbols used inside travel with the child (file-backed sheets stay self-contained)
   const usedSyms = new Set(inParts.map(p => (p as any).symbol).filter((x: unknown) => typeof x === 'string'));
   if (usedSyms.size && doc.symbols) child.symbols = Object.fromEntries(Object.entries(doc.symbols as object).filter(([k]) => usedSyms.has(k)));
 
   // parent: remove the selection, rubber-band outside wiring from each old point to its sheet pin
   const moved = new Map<string, Pt>();
-  for (const p of ports) { const pp = pinPos.get(p.name)!; for (const q of p.outer) moved.set(pkey(q[0], q[1]), pp); }
+  // link 'labels': the outside stays exactly where it is and is tied to the sheet pins by net labels (no wires to route)
+  if (link === 'wires') for (const p of ports) { const pp = pinPos.get(p.name)!; for (const q of p.outer) moved.set(pkey(q[0], q[1]), pp); }
   const keepWires: BscWire[] = [];
+  const bends: { fixed: Pt; mov: Pt; hv: boolean }[] = [];
   for (const w of doc.wires) {
     if (inWire(w)) continue;
     const ma = moved.get(pkey(w[0], w[1])), mb = moved.get(pkey(w[2], w[3]));
     if (!ma && !mb) { keepWires.push(w); continue; }
     const a: Pt = ma || [w[0], w[1]], b: Pt = mb || [w[2], w[3]];
     if (a[0] === b[0] || a[1] === b[1]) { keepWires.push([a[0], a[1], b[0], b[1]]); continue; }
-    const horiz = w[1] === w[3], fixed = ma ? b : a, mov = ma ? a : b;
-    const corner: Pt = horiz ? [mov[0], fixed[1]] : [fixed[0], mov[1]];
-    keepWires.push([fixed[0], fixed[1], corner[0], corner[1]], [corner[0], corner[1], mov[0], mov[1]]);
+    bends.push({ fixed: ma ? b : a, mov: ma ? a : b, hv: w[1] === w[3] });
   }
   // outside parts that touched the selection pin-to-pin get a wire to the sheet pin
   for (const p of doc.parts) {
@@ -899,14 +968,41 @@ export function subcircuitFromSelection(doc: BscDoc, ids: string[], name = 'Subc
       const m = moved.get(pkey(q[0], q[1]));
       if (!m) continue;
       if (q[0] === m[0] || q[1] === m[1]) keepWires.push([q[0], q[1], m[0], m[1]]);
-      else keepWires.push([q[0], q[1], m[0], q[1]], [m[0], q[1], m[0], m[1]]);
+      else bends.push({ fixed: q, mov: m, hv: true });
+    }
+  }
+  const parentLabels = doc.labels.filter(l => !sel.has(labelId(l)));
+  // a net that reached the outside only through a label name keeps doing so: the label goes on the sheet pin
+  for (const p of ports) if (p.net && parentLabels.some(l => l.name === p.net) && !/^(gnd|0)$/i.test(p.net)) parentLabels.push({ name: p.net, at: pinPos.get(p.name)! });
+  if (link === 'labels') {
+    const taken = new Set([...parentLabels.map(l => l.name), ...(doc.power || []).map(x => x.net), ...(doc.globals || []).map(x => x.name)]);
+    for (const p of ports) {
+      if (!p.outer.length) continue;
+      let ln = p.net && !/^(gnd|0)$/i.test(p.net) && !sel.has('l:' + p.net) ? p.net : '';
+      if (!ln) { ln = `${sid}_${p.name}`; while (taken.has(ln)) ln += '_'; taken.add(ln); }
+      parentLabels.push({ name: ln, at: pinPos.get(p.name)! });
+      for (const q of p.outer) parentLabels.push({ name: ln, at: [q[0], q[1]] });
+    }
+  }
+  if (bends.length) {
+    // the new wiring is routed clear of everything else (a plain L bend ran into other pins and wires and joined nets)
+    const keepPts = new Set<string>();
+    for (const p of doc.parts) if (!inPartIds.has(p.id)) for (const q of p.pins) keepPts.add(pkey(q[0], q[1]));
+    for (const l of parentLabels) keepPts.add(pkey(l.at[0], l.at[1]));
+    for (const o of [...(doc.power || []).filter(x => !sel.has(powerId(x))), ...(doc.globals || []).filter(x => !sel.has(globalId(x))), ...(doc.ports || [])]) keepPts.add(pkey(o.at[0], o.at[1]));
+    for (const sh of doc.sheets || []) for (const sp of sh.pins || []) { const q = sheetPinAt(sh, sp); keepPts.add(pkey(q[0], q[1])); }
+    for (const pp of pinPos.values()) keepPts.add(pkey(pp[0], pp[1]));
+    for (const bd of bends) keepPts.add(pkey(bd.fixed[0], bd.fixed[1]));
+    for (const bd of bends) {
+      const route = routeWire(bd.fixed, bd.mov, bd.hv, keepWires, keepPts);
+      for (let i = 0; i + 1 < route.length; i++) keepWires.push([route[i][0], route[i][1], route[i + 1][0], route[i + 1][1]]);
     }
   }
   const parent: BscDoc = {
     ...doc,
     parts: doc.parts.filter(p => !inPartIds.has(p.id)),
     wires: keepWires,
-    labels: doc.labels.filter(l => !sel.has(labelId(l))),
+    labels: parentLabels,
     probes: doc.probes.filter(pr => !((pr.part && inPartIds.has(pr.part)) || (pr.at && own.has(pkey(pr.at[0], pr.at[1])) && (!pr.ref || own.has(pkey(pr.ref[0], pr.ref[1])))))),
     sheets: [...(doc.sheets || []), { id: sid, name, at: [sx, sy] as Pt, size: [W, H] as [number, number], pins: sheetPins, doc: child }],
   };
@@ -914,7 +1010,7 @@ export function subcircuitFromSelection(doc: BscDoc, ids: string[], name = 'Subc
   if (doc.globals) parent.globals = doc.globals.filter(g => !sel.has(globalId(g)));
   if (doc.graphics) parent.graphics = doc.graphics.filter((_, i) => !sel.has(graphicId(i)));
   parent.wires = normalizeWires(parent);
-  return { doc: parent, sheetId: sid };
+  return { doc: parent, sheetId: sid, inside: inPartIds };
 }
 
 export { xform };
