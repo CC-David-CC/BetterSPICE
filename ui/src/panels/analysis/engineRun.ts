@@ -24,6 +24,8 @@ function probesOf(d: BscDoc): BscProbe[] {
 
 /** Runs a transient on a copy of the document. */
 export async function engineTran(src: BscDoc, stop: number, maxStep: number, start = 0, extra: BscProbe[] = [], only = false): Promise<{ t: Float64Array; series: Series[] }> {
+  if (!(maxStep > 0)) throw new AnalysisError('The maximum step must be greater than zero (for example 1u).');
+  if (!(stop > 0)) throw new AnalysisError('"Simulate for" must be greater than zero (for example 200m).');
   const d: BscDoc = structuredClone(src);
   d.sim = { ...d.sim, dt: Math.min(d.sim.dt && d.sim.dt > 0 ? d.sim.dt : 20e-6, maxStep) };
   const eng = new JsEngine();
@@ -31,7 +33,10 @@ export async function engineTran(src: BscDoc, stop: number, maxStep: number, sta
   const errs = ld.filter(x => x.severity === 'error');
   if (errs.length || !eng.runnable()) throw new AnalysisError(errs[0]?.message ?? 'The circuit cannot be simulated; see Diagnostics.');
   const probes = only ? extra : [...probesOf(d), ...extra.filter(x => !d.probes.some(p => p.label === x.label))];
-  const n = Math.min(4_000_000, Math.ceil((stop - start) / eng.dt()) + 2);
+  const steps = Math.ceil((stop - start) / eng.dt()) + 2;
+  // the sample buffers hold at most 4 M points; running on past that would only burn time with nothing recorded
+  if (steps > 4_000_000) throw new AnalysisError(`This run needs ${steps.toLocaleString('en-US')} steps of ${eng.dt().toPrecision(3)} s (the limit is 4,000,000). Shorten "Simulate for" or raise the maximum step.`);
+  const n = Math.min(4_000_000, steps);
   const t = new Float64Array(n);
   const vals = probes.map(() => new Float64Array(n));
   let k = 0;

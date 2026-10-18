@@ -13,6 +13,7 @@ import { families, loadTaxonomy, shardKinds, partInfo, LEVEL_LABEL, type Family,
 import { VirtualList } from './VirtualList';
 import { examples, openExample, type ExampleEntry } from '@/panels/examples/data';
 import { MyPartsBody, placeLibraryItem } from './MyParts';
+import { modelParams } from '@/panels/model/ModelDialog';
 import { onEngineCaps, probeSimulates } from '@/engine/wasm';
 import { placePartPins, CATALOG } from '@/editor/symbols/index';
 import { userParts, userPartSvg, type UserPart } from '@/editor/userlib';
@@ -39,7 +40,8 @@ function placePart(p: TaxPart) {
   if (cmd) { runCommand(cmd); return; }
   activeTool.value = 'place'; editor.place(p.type, p.variant);
 }
-function placeModel(m: Model) { activeTool.value = 'place'; editor.place(m.type, m.variant, m.mpn); }
+// the part gets what Assign model would give it (library file for Simulate, fitted values, pin map), not just a name
+function placeModel(m: Model) { activeTool.value = 'place'; editor.place(m.type, m.variant, m.mpn, modelParams({ type: m.type, variant: m.variant, p: {} }, m)); }
 const fmtCount = (n: number) => n.toLocaleString('en-US');
 
 /** Active hotkey of a part type (from the command registry), so the tree only shows keys that really work. */
@@ -93,7 +95,7 @@ function SubBody({ sub }: { sub: Subcategory }) {
       <h5><span>{sub.label}</span>{key && <kbd>{key}</kbd>}<em class={'lvl ' + sub.level}>{LEVEL_LABEL[sub.level] ?? sub.level}</em></h5>
       <VariantGrid sub={sub} />
       {list.length > 0 && <>
-        {list.slice(0, 3).map(m => <ModelRow key={m.mpn + m.dialect} m={m} />)}
+        {list.slice(0, 3).map((m, i) => <ModelRow key={m.mpn + '|' + m.dialect + '|' + i} m={m} />)}
         <button class="more" onClick={() => { showAll.value = { label: sub.label, kinds }; }}>Show all {fmtCount(Math.max(all.length, countForKinds(kinds)))} →</button>
       </>}
     </div>

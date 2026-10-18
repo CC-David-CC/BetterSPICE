@@ -2,6 +2,7 @@
 // For the shared live scope.
 import { signal, effect } from '@preact/signals';
 import { setProbeScopeDefault } from '@/editor/docops';
+import { onChange } from '@/state/circuit';
 
 export type ScaleMode = 'auto' | 'max' | 'fixed';
 export type TriggerEdge = 'rise' | 'fall';
@@ -44,6 +45,8 @@ export function clearHeldRanges(scope?: number) {
   if (scope === undefined) { heldRanges.clear(); return; }
   for (const k of [...heldRanges.keys()]) if (k.startsWith(scope + '|')) heldRanges.delete(k);
 }
+// another document (open, tab switch): the remembered ranges belong to the old traces
+onChange(e => { if (e.kind === 'load') heldRanges.clear(); });
 
 export interface TraceStats { min: number; max: number; avg: number; rms: number; pp: number; freq: number; duty: number }
 

@@ -9,13 +9,14 @@ import * as C from '../state/circuit';
 import * as S from '../state/sim';
 import { openFile, saveFile, isDesktop } from './file';
 import { readText } from '../agent/desktop';
-import { applyOp, wireId, labelId, isWireId, parseWireId } from './docops';
+import { applyOp, wireId, labelId, isWireId, parseWireId, elementIds } from './docops';
 import { layoutExtras, drawGraphics, drawConnectors, drawBuses, hitExtras, type ExtraTheme } from './extras';
 import { pathPrefix } from './flatten';
 import { CanvasPen, CATALOG, drawSymbol, ledRgb, placePartPins, useDocSymbols, type CanvasTheme } from './symbols/index';
 import { buildGeometry, partGeom, partGeomCached, obstacles, distSeg, partsInView, wiresNear, G, LABEL_LINE, type Geometry, type PartGeom, type Rect } from './geometry';
 
 import { hotkeysEnabled, uiRequest, reducedMotion, currentSpeed } from './signals';
+import { latinKey } from './keymap';
 import { Minimap } from './minimap';
 import { showPartMenu, showNetMenu, closeMenu, openModelDialog, MENU_STYLE } from './menu';
 import { inlineEdit, validName, nextName, setInlineHost } from './inline';
@@ -91,6 +92,9 @@ const KEY_TYPES: Record<string, [string, string?]> = {
   r: ['res'], c: ['cap'], l: ['ind'], d: ['diode', 'led'], q: ['npn', 'pnp'], m: ['nmos', 'pmos'], j: ['njf'], u: ['opamp'],
   k: ['relay', 'relay_latch'], s: ['switch'], v: ['vdc'], a: ['vsin'], i: ['idc'], b: ['reg'], x: ['subckt'], g: ['gnd'],
 };
+
+/** The shared view (C.view) was set by an earlier canvas, and the fit request it answered. */
+let viewKept = false, fitSeen = -1;
 
 export class Editor {
   canvas: HTMLCanvasElement;
@@ -176,7 +180,7 @@ export class Editor {
     this.disposers.push(effect(() => this.renderCrumbs(C.sheetPath.value, C.root.value.name)));
     this.disposers.push(effect(() => { C.doc.value; C.selection.value; C.highlights.value; C.tool.value; S.diags.value; C.flash.value; this.markDirty(); }));
     this.disposers.push(effect(() => { const v = C.view.value; if (v !== this.lastView) this.onViewSignal(v); }));
-    this.disposers.push(effect(() => { C.fitRequest.value; if (this.w) this.fit(true); }));
+    this.disposers.push(effect(() => { C.fitRequest.value; if (this.w) { this.fit(true); fitSeen = C.fitRequest.peek(); } }));
     this.disposers.push(effect(() => {
       const ai = C.aiCursor.value;
       this.markDirty();
@@ -231,7 +235,12 @@ export class Editor {
     this.canvas.style.width = this.w + 'px'; this.canvas.style.height = this.h + 'px';
     C.viewport.value = { w: this.w, h: this.h };
     if (had) { this.ox = this.w / 2 - cx * this.scale; this.oy = this.h / 2 - cy * this.scale; }
-    if (!this.fitted && r.width > 10 && r.height > 10) { this.fit(false); this.fitted = true; }
+    if (!this.fitted && r.width > 10 && r.height > 10) {
+      // a canvas mounted again (Analysis view and back) keeps the view the last one had, unless a document was opened since
+      if (viewKept && C.fitRequest.peek() === fitSeen) { const v = C.view.peek(); this.setView(v.zoom, v.cx, v.cy); this.lastView = v; }
+      else this.fit(false);
+      this.fitted = true; viewKept = true; fitSeen = C.fitRequest.peek();
+    }
     this.markDirty();
   }
   toWorld(sx: number, sy: number): [number, number] { return [(sx - this.ox) / this.scale, (sy - this.oy) / this.scale]; }
@@ -991,9 +1000,10 @@ export class Editor {
   updateTip(doc: BscDoc, geo: Geometry) {
     const h = this.hover, tip = this.tip, m = this.mouse;
     const f = S.frame.peek();
+    // names come from the document (imports, AI): never markup
+    const esc = (x: string) => String(x).replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;');
     if (this.hoverDiag && m && !this.drag) {
       const d = this.hoverDiag;
-      const esc = (x: string) => x.replace(/&/g, '&amp;').replace(/</g, '&lt;');
       const html = `<b style="color:var(${d.severity === 'error' ? '--danger' : '--warn'})">${esc(d.code)}</b><span style="white-space:normal;max-width:320px;color:var(--text)">${esc(d.message)}</span>${d.fix ? `<span style="white-space:normal;max-width:320px">${esc(d.fix)}</span>` : ''}`;
       if (html !== this.tipHtml) { tip.innerHTML = html; this.tipHtml = html; }
       this.placeTip(m);
@@ -1005,42 +1015,42 @@ export class Editor {
       const m = /^(pw|g|po):(.*)@(-?\d+),(-?\d+)$/.exec(h);
       const n = m ? f.netOfPoint.get(pkey(+m[3], +m[4])) : undefined;
       const kind = m?.[1] === 'pw' ? 'Power flag' : m?.[1] === 'g' ? 'Global label' : 'Sheet port';
-      html = `<b>Net ${m ? m[2] : ''}</b><span>${kind}</span><i>V</i><em>${eng(n === undefined ? NaN : f.nodeV[n], 'V')}</em>`;
+      html = `<b>Net ${m ? esc(m[2]) : ''}</b><span>${kind}</span><i>V</i><em>${eng(n === undefined ? NaN : f.nodeV[n], 'V')}</em>`;
     } else if (h.startsWith('sh:')) {
       const sh = (doc.sheets || []).find(x => 'sh:' + x.id === h);
-      html = `<b>${sh ? sh.name : h.slice(3)}</b><span>Sheet ${h.slice(3)}${sh?.file ? ' · ' + sh.file : ''} · double-click to open</span>`;
-      for (const sp of sh?.pins || []) { const q = sheetPinAt(sh!, sp); const n = f.netOfPoint.get(pkey(q[0], q[1])); html += `<i>${sp.name}</i><em>${eng(n === undefined ? NaN : f.nodeV[n], 'V')}</em>`; }
+      html = `<b>${esc(sh ? sh.name : h.slice(3))}</b><span>Sheet ${esc(h.slice(3))}${sh?.file ? ' · ' + esc(sh.file) : ''} · double-click to open</span>`;
+      for (const sp of sh?.pins || []) { const q = sheetPinAt(sh!, sp); const n = f.netOfPoint.get(pkey(q[0], q[1])); html += `<i>${esc(sp.name)}</i><em>${eng(n === undefined ? NaN : f.nodeV[n], 'V')}</em>`; }
     } else if (h.startsWith('gr:')) {
       if (tip.classList.contains('on')) tip.classList.remove('on');
       return;
     } else if (h.startsWith('p:')) {
       const pr = doc.probes.find(q => 'p:' + q.label === h);
       const v = pr ? S.probeValue(pr, f, doc) : NaN;
-      html = `<b>${h.slice(2)}</b><span>Probe · ${pr?.kind === 'i' ? 'current into ' + pr.part : pr?.kind === 'vd' ? 'differential voltage' : 'node voltage'} · Del removes</span><i>${pr?.kind === 'i' ? 'I' : 'V'}</i><em>${eng(v, pr?.kind === 'i' ? 'A' : 'V')}</em>`;
+      html = `<b>${esc(h.slice(2))}</b><span>Probe · ${pr?.kind === 'i' ? 'current into ' + esc(String(pr.part)) : pr?.kind === 'vd' ? 'differential voltage' : 'node voltage'} · Del removes</span><i>${pr?.kind === 'i' ? 'I' : 'V'}</i><em>${eng(v, pr?.kind === 'i' ? 'A' : 'V')}</em>`;
     } else if (h.startsWith('l:')) {
       const m = /^l:(.*)@(-?\d+),(-?\d+)$/.exec(h);
       const n = m ? f.netOfPoint.get(pkey(+m[2], +m[3])) : undefined;
-      html = `<b>Net ${m ? m[1] : ''}</b><span>Net label</span><i>V</i><em>${eng(n === undefined ? NaN : f.nodeV[n], 'V')}</em>`;
+      html = `<b>Net ${m ? esc(m[1]) : ''}</b><span>Net label</span><i>V</i><em>${eng(n === undefined ? NaN : f.nodeV[n], 'V')}</em>`;
     } else if (isWireId(h)) {
       const i = this.wireIndex.get(h);
       const w = parseWireId(h)!;
       const n = f.netOfPoint.get(pkey(w[0], w[1]));
       const name = n !== undefined ? (C.topology.peek().netNames.get(n) || 'N' + n) : 'net';
-      html = `<b>Net ${name}</b><span>Wire</span><i>V</i><em>${eng(n === undefined ? NaN : f.nodeV[n], 'V')}</em><i>I</i><em>${eng(i !== undefined ? f.wireI[i] : NaN, 'A')}</em>`;
+      html = `<b>Net ${esc(name)}</b><span>Wire</span><i>V</i><em>${eng(n === undefined ? NaN : f.nodeV[n], 'V')}</em><i>I</i><em>${eng(i !== undefined ? f.wireI[i] : NaN, 'A')}</em>`;
     } else {
       const g = geo.byId.get(h);
       if (!g) { tip.classList.remove('on'); return; }
       const r = S.partReading(h, f);
       if (!r) { tip.classList.remove('on'); return; }
       const name = CATALOG[g.part.type]?.name || g.part.type;
-      html = `<b>${h}</b><span>${name}${g.value ? ' · ' + g.value : ''}</span>`;
+      html = `<b>${esc(h)}</b><span>${esc(name)}${g.value ? ' · ' + esc(g.value) : ''}</span>`;
       if (g.part.type === 'gnd') html += `<i>V</i><em>${eng(r.pinV[0], 'V')}</em><i>I</i><em>${eng(-r.pinI[0], 'A')}</em>`;
       else html += `<i>V</i><em>${eng(r.v, 'V')}</em><i>I</i><em>${eng(r.i, 'A')}</em><i>P</i><em>${eng(r.p, 'W')}</em>`;
       const ex = f.extra?.[h];
       if (ex && typeof ex.duty === 'number') html += `<i>DUTY</i><em>${(ex.duty * 100).toFixed(1)}${TS}%</em>`;
       if (g.part.pins.length > 2 && g.part.pins.length <= 10) {
         const names = CATALOG[g.part.type]?.pinNames(g.part.variant, g.part.p) || [];
-        g.part.pins.forEach((_, k) => { html += `<i>${(names[k] || String(k + 1)).toUpperCase()}</i><em>${eng(r.pinV[k], 'V')} · ${eng(r.pinI[k] ?? NaN, 'A')}</em>`; });
+        g.part.pins.forEach((_, k) => { html += `<i>${esc((names[k] || String(k + 1)).toUpperCase())}</i><em>${eng(r.pinV[k], 'V')} · ${eng(r.pinI[k] ?? NaN, 'A')}</em>`; });
       }
     }
     if (html !== this.tipHtml) { tip.innerHTML = html; this.tipHtml = html; }
@@ -1135,6 +1145,12 @@ export class Editor {
       this.scale = ns; this.anim = null;
       this.writeView(); this.viewChanged();
     }, { passive: false });
+    // the window lost focus (Alt+Tab, a dialog of the OS): a held Space or a drag would never see its key / mouse release
+    on(window, 'blur', () => {
+      this.spaceDown = false;
+      if (this.pressed) { const id = this.pressed; this.pressed = null; S.pressParam(id, 'state', 0); }
+      if (this.drag) { this.drag = null; this.preview = null; this.markDirty(); }
+    });
     on(window, 'keydown', e => this.onKey(e));
     on(window, 'keyup', e => {
       if (e.key === ' ' && this.spaceDown) {
@@ -1343,10 +1359,8 @@ export class Editor {
     } else if (dr.kind === 'move') {
       this.preview = null;
       if (dr.moved && (dr.dx || dr.dy)) {
-        const ids = dr.ids;
-        C.applyOps({ op: 'move', ids, dx: dr.dx, dy: dr.dy });
-        // keep moved wires selected under their new ids
-        C.select(ids.map(id => { const w = parseWireId(id); return w ? wireId([w[0] + dr.dx, w[1] + dr.dy, w[2] + dr.dx, w[3] + dr.dy]) : id.startsWith('l:') ? shiftLabelId(id, dr.dx, dr.dy) : id; }));
+        // moved wires, labels and flags stay selected under their new ids
+        C.moveElements(dr.ids, dr.dx, dr.dy);
       } else if (!dr.moved && dr.clickId && !dr.additive) {
         const part = C.doc.peek().parts.find(p => p.id === dr.clickId);
         if (part && part.type === 'switch') {
@@ -1390,6 +1404,9 @@ export class Editor {
           if (crossing ? touches(r) : inR(w[0] * G, w[1] * G) && inR(w[2] * G, w[3] * G)) ids.push(wireId(w));
         }
         for (const l of doc.labels) if (inR(l.at[0] * G, l.at[1] * G)) ids.push(labelId(l));
+        // power flags, global labels, ports, sheets, graphics and buses: a block box-selected and moved takes them along
+        // (left behind, they would only stay connected through stretched wires)
+        for (const x of geo.extras) if (crossing ? touches(x.box) : inR(x.box[0], x.box[1]) && inR(x.box[2], x.box[3])) ids.push(x.id);
         C.select(dr.additive ? [...C.selection.peek(), ...ids] : ids);
       }
     }
@@ -1502,7 +1519,7 @@ export class Editor {
 
   onKey(e: KeyboardEvent) {
     if (isTyping(e) || !hotkeysEnabled.peek() || e.defaultPrevented) return;
-    const k = e.key.length === 1 ? e.key.toLowerCase() : e.key;
+    const lk = latinKey(e), k = lk.length === 1 ? lk.toLowerCase() : lk;
     const mod = e.ctrlKey || e.metaKey;
     const t = C.tool.peek();
     const handled = () => { e.preventDefault(); this.markDirty(); };
@@ -1530,8 +1547,7 @@ export class Editor {
         return handled();
       }
       if (k === 'a') {
-        const d = C.doc.peek();
-        C.select([...d.parts.map(p => p.id), ...d.wires.map(wireId), ...d.labels.map(labelId)]);
+        C.select(elementIds(C.doc.peek(), false));
         return handled();
       }
       return;
@@ -1555,9 +1571,7 @@ export class Editor {
     if ((k === 'ArrowLeft' || k === 'ArrowRight' || k === 'ArrowUp' || k === 'ArrowDown') && C.selection.peek().length && t.kind === 'select') {
       const step = e.shiftKey ? 5 : 1;
       const dx = k === 'ArrowLeft' ? -step : k === 'ArrowRight' ? step : 0, dy = k === 'ArrowUp' ? -step : k === 'ArrowDown' ? step : 0;
-      const ids = C.selection.peek();
-      C.applyOps({ op: 'move', ids, dx, dy }, 'user', { merge: 'nudge:' + ids.join(',') });
-      C.select(ids.map(id => { const w = parseWireId(id); return w ? wireId([w[0] + dx, w[1] + dy, w[2] + dx, w[3] + dy]) : id.startsWith('l:') ? shiftLabelId(id, dx, dy) : id; }));
+      C.nudgeSelection(dx, dy);
       return handled();
     }
     if (k === '.') { S.step(); return handled(); }
@@ -1600,11 +1614,6 @@ function isTyping(e: Event): boolean {
   const t = e.target as HTMLElement | null;
   if (!t || !t.tagName) return false;
   return /^(INPUT|TEXTAREA|SELECT)$/.test(t.tagName) || t.isContentEditable;
-}
-
-function shiftLabelId(id: string, dx: number, dy: number): string {
-  const m = /^l:(.*)@(-?\d+),(-?\d+)$/.exec(id);
-  return m ? `l:${m[1]}@${+m[2] + dx},${+m[3] + dy}` : id;
 }
 
 /** Geometry without label placement (fast, for drag previews). */

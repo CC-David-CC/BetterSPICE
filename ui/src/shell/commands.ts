@@ -1,6 +1,7 @@
 // Command registry: one source for menus, toolbar, palette and global hotkeys.
 // The editor (AG4) registers its own commands here via `register`.
 import { signal } from '@preact/signals';
+import { latinKey } from '@/editor/keymap';
 
 export interface Command {
   id: string;
@@ -64,7 +65,7 @@ export function eventToHotkey(e: KeyboardEvent): string {
   const parts: string[] = [];
   if (e.ctrlKey || e.metaKey) parts.push('Ctrl');
   if (e.altKey) parts.push('Alt');
-  let k = e.key;
+  let k = latinKey(e);
   if (k === ' ') k = 'Space';
   else if (k === 'Escape') k = 'Esc';
   else if (k === 'Delete') k = 'Del';
@@ -89,6 +90,9 @@ function isTyping(t: EventTarget | null): boolean {
   return el.tagName === 'INPUT' || el.tagName === 'TEXTAREA' || el.tagName === 'SELECT' || el.isContentEditable;
 }
 
+/** Editor-scope hotkeys that still work while a text field has focus (file operations). */
+const TYPING_OK = new Set(['Ctrl+S', 'Ctrl+Shift+S', 'Ctrl+O']);
+
 function findCommand(n: string): Command | undefined {
   for (const c of registry.values()) {
     if (!c.hotkey) continue;
@@ -101,15 +105,20 @@ function findCommand(n: string): Command | undefined {
  * Install the global hotkey handler. Two phases: priority commands (and everything while a dialog / menu is open)
  * run in the capture phase before the editor; the rest run after it and skip keys the editor already handled.
  */
-export function installHotkeys(isBlocked: () => boolean): () => void {
+export function installHotkeys(isBlocked: () => boolean, isSuspended: () => boolean = () => false): () => void {
   const handle = (e: KeyboardEvent, capture: boolean) => {
     const hk = eventToHotkey(e);
     if (!hk) return;
+    // a modal editor outside the shell (the symbol editor) owns the keyboard; only Esc still reaches it
+    if (hk !== 'Esc' && isSuspended()) return;
     const typing = isTyping(e.target);
     if (typing && !hk.startsWith('Ctrl') && !/^F\d+$/.test(hk) && hk !== 'Esc') return;
     const blocked = isBlocked();
     const c = findCommand(normalise(hk));
     if (!c) return;
+    // Canvas-level commands (undo, select all, copy / cut / paste, duplicate, rotate, ...) never run from a text field:
+    // the field owns those keys (native select-all, copy, undo). Only the file keys keep working while typing.
+    if (typing && c.scope === 'editor' && !TYPING_OK.has(normalise(hk))) return;
     const prio = typeof c.priority === 'function' ? c.priority() : !!c.priority;
     if (capture) {
       if (!prio && !blocked) return;

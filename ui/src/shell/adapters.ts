@@ -4,7 +4,7 @@ import { signal, computed, effect, type Signal } from '@preact/signals';
 import * as C from '@/state/circuit';
 import * as S from '@/state/sim';
 import type { BscDoc, BscPart, Diag as EDiag } from '@/engine/types';
-import { logActivity, docTitle, docSaved, highlight as uiHighlight, activeTool, agentPresence, followAI, type Author } from '@/state/ui';
+import { logActivity, docTitle, docSaved, highlight as uiHighlight, activeTool, agentPresence, followAI, lastAuthor as uiLastAuthor, type Author } from '@/state/ui';
 import type { AnalysisKind, AnalysisResult, Params } from '@/panels/analysis/types';
 import { synthesize } from '@/panels/analysis/synthetic';
 import { engineTran, engineOp, engineStep, engineFft } from '@/panels/analysis/engineRun';
@@ -64,6 +64,8 @@ C.onActivity(a => {
   }
 });
 effect(() => { const c = C.aiCursor.value; if (c?.action) aiActive(c.name, c.action); });
+// "last edited by AI" badges belong to the document that was open
+C.onChange(e => { if (e.kind === 'load') uiLastAuthor.value = {}; });
 
 effect(() => {
   const p = C.filePath.value;
@@ -160,9 +162,9 @@ export const scope = computed(() => {
 // ---------- editor ----------
 export const editorReady = true;
 export const editor = {
-  place(type: string, variant?: string, model?: string): boolean {
+  place(type: string, variant?: string, model?: string, params?: Record<string, unknown>): boolean {
     activeTool.value = 'place';
-    C.startPlacing(type, variant, model ? { model } : undefined);
+    C.startPlacing(type, variant, model || params ? { ...(model ? { model } : {}), ...(params || {}) } : undefined);
     return true;
   },
   highlight(parts: string[], points: [number, number][] = []) { C.highlight(parts, points); uiHighlight.value = { parts, points }; },

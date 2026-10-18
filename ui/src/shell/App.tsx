@@ -65,7 +65,7 @@ export function App() {
     const d = q.get('dialog'); if (d) dialog.value = d as typeof dialog.value;
     const m = q.get('mode'); if (m) viewMode.value = m as typeof viewMode.value;
     const mn = q.get('menu'); if (mn) openMenu.value = mn;
-    return installHotkeys(() => dialog.value !== null || openMenu.value !== null);
+    return installHotkeys(() => dialog.value !== null || openMenu.value !== null, () => !hotkeysEnabled.peek() && dialog.value === null && openMenu.value === null);
   }, []);
   // requests from the editor: double-click a part -> inspector; place a power block -> library section
   useEffect(() => uiRequest.subscribe(r => {

@@ -13,7 +13,10 @@ export function CodeTab({ part }: { part: Part }) {
   const saved = typeof pp.code === 'string' && pp.code ? (pp.code as string) : DEFAULT_CODE;
   const [text, setText] = useState(saved);
   const [lastPart, setLastPart] = useState(part.id);
-  if (lastPart !== part.id) { setLastPart(part.id); setText(saved); }
+  const [lastSaved, setLastSaved] = useState(saved);
+  if (lastPart !== part.id) { setLastPart(part.id); setLastSaved(saved); setText(saved); }
+  // the code changed behind the editor (undo, redo, an AI edit, a reload): show it, unless there are unsaved edits here
+  else if (lastSaved !== saved) { setLastSaved(saved); if (text === lastSaved) setText(saved); }
   const hl = useRef<HTMLPreElement>(null);
   const gut = useRef<HTMLDivElement>(null);
   const errs = diags.value.filter(d => d.code === 'E_SCRIPT' && d.parts.includes(part.id))

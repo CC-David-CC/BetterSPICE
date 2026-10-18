@@ -91,7 +91,7 @@ export function inlineEdit(host: HTMLElement, x: number, y: number, a: InlineAsk
   });
   inp.addEventListener('input', () => { if (msg.classList.contains('bad')) { msg.classList.remove('bad'); inp.classList.remove('bad'); msg.textContent = hint; } });
   el.addEventListener('mousedown', e => e.stopPropagation());
-  setTimeout(() => window.addEventListener('mousedown', outside, true));
+  setTimeout(() => { if (!done) window.addEventListener('mousedown', outside, true); });
   open = { el, cancel };
   const focus = () => { inp.focus(); if (a.selectAll !== false) inp.select(); };
   focus();

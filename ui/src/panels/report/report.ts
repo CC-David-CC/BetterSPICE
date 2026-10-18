@@ -42,8 +42,13 @@ function plotSvg(t: ArrayLike<number>, s: Series, colour: string): string {
   if (!(hi > lo)) { hi = lo + 1; lo -= 1; }
   const t0 = t[0], t1 = t[n - 1], step = Math.max(1, Math.floor(n / 1500));
   const X = (x: number) => 50 + ((x - t0) / (t1 - t0 || 1)) * (W - 60), Y = (y: number) => 10 + (1 - (y - lo) / (hi - lo)) * (H - 34);
-  let d = '';
-  for (let i = 0; i < n; i += step) d += (i ? 'L' : 'M') + X(t[i]).toFixed(1) + ' ' + Y(s.values[i]).toFixed(1);
+  let d = '', pen = false;
+  // a gap (NaN sample) lifts the pen: "NaN" in a path makes the whole trace invalid
+  for (let i = 0; i < n; i += step) {
+    const y = s.values[i];
+    if (!isFinite(y) || !isFinite(t[i])) { pen = false; continue; }
+    d += (pen ? 'L' : 'M') + X(t[i]).toFixed(1) + ' ' + Y(y).toFixed(1); pen = true;
+  }
   return `<svg viewBox="0 0 ${W} ${H}" width="100%"><rect x="50" y="10" width="${W - 60}" height="${H - 34}" fill="none" stroke="#ccc"/>`
     + `<text x="44" y="16" text-anchor="end">${esc(eng(hi, s.unit))}</text><text x="44" y="${H - 24}" text-anchor="end">${esc(eng(lo, s.unit))}</text>`
     + `<text x="50" y="${H - 6}">${esc(eng(t0, 's'))}</text><text x="${W - 10}" y="${H - 6}" text-anchor="end">${esc(eng(t1, 's'))}</text>`

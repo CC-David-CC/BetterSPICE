@@ -37,7 +37,10 @@ export function probePart(id: string) {
 }
 
 let open: HTMLDivElement | null = null;
-export function closeMenu() { if (open) { open.remove(); open = null; } }
+/** Removes the window listeners of the open menu (outside click, Esc). */
+let release: (() => void) | null = null;
+export function closeMenu() { release?.(); release = null; if (open) { open.remove(); open = null; } }
+const escHtml = (t: string) => t.replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;');
 
 /** Show the part context menu at host-relative CSS px. */
 export function showPartMenu(host: HTMLElement, x: number, y: number, partId: string) {
@@ -56,7 +59,7 @@ export function showPartMenu(host: HTMLElement, x: number, y: number, partId: st
   const m = document.createElement('div');
   m.className = 'bs-menu';
   m.setAttribute('role', 'menu');
-  m.innerHTML = `<div class="bs-menu-head">${partId}</div>` + items.map(([l, k], i) => `<button role="menuitem" data-i="${i}"><span>${l}</span>${k ? `<kbd>${k}</kbd>` : ''}</button>`).join('');
+  m.innerHTML = `<div class="bs-menu-head">${escHtml(partId)}</div>` + items.map(([l, k], i) => `<button role="menuitem" data-i="${i}"><span>${l}</span>${k ? `<kbd>${k}</kbd>` : ''}</button>`).join('');
   host.appendChild(m);
   const r = host.getBoundingClientRect();
   const w = m.offsetWidth, h = m.offsetHeight;
@@ -70,9 +73,13 @@ export function showPartMenu(host: HTMLElement, x: number, y: number, partId: st
     closeMenu();
     it[2]();
   });
-  const off = (e: Event) => { if (!m.contains(e.target as Node)) { closeMenu(); window.removeEventListener('mousedown', off, true); window.removeEventListener('keydown', esc, true); } };
-  const esc = (e: KeyboardEvent) => { if (e.key === 'Escape') { e.preventDefault(); e.stopPropagation(); closeMenu(); window.removeEventListener('mousedown', off, true); window.removeEventListener('keydown', esc, true); } };
-  setTimeout(() => { window.addEventListener('mousedown', off, true); window.addEventListener('keydown', esc, true); });
+  const off = (e: Event) => { if (!m.contains(e.target as Node)) closeMenu(); };
+  const esc = (e: KeyboardEvent) => { if (e.key === 'Escape') { e.preventDefault(); e.stopPropagation(); closeMenu(); } };
+  // armed on the next tick so the click that opened the menu does not close it; closeMenu() (item click, another menu,
+  // editor teardown) always removes both listeners, so an Escape later is not swallowed by a menu that is already gone
+  let armed = true;
+  setTimeout(() => { if (!armed) return; window.addEventListener('mousedown', off, true); window.addEventListener('keydown', esc, true); });
+  release = () => { armed = false; window.removeEventListener('mousedown', off, true); window.removeEventListener('keydown', esc, true); };
   (m.querySelector('button') as HTMLButtonElement | null)?.focus();
   open = m;
 }
@@ -104,8 +111,10 @@ function showMenu(host: HTMLElement, x: number, y: number, head: string, items: 
   m.style.top = Math.max(4, Math.min(y, r.height - m.offsetHeight - 4)) + 'px';
   m.addEventListener('mousedown', e => e.stopPropagation());
   m.addEventListener('click', e => { const b = (e.target as HTMLElement).closest('button'); if (!b) return; const it = items[+b.dataset.i!]; closeMenu(); it[2](); });
-  const off = (e: Event) => { if (!m.contains(e.target as Node)) { closeMenu(); window.removeEventListener('mousedown', off, true); } };
-  setTimeout(() => window.addEventListener('mousedown', off, true));
+  const off = (e: Event) => { if (!m.contains(e.target as Node)) closeMenu(); };
+  let armed = true;
+  setTimeout(() => { if (armed) window.addEventListener('mousedown', off, true); });
+  release = () => { armed = false; window.removeEventListener('mousedown', off, true); };
   open = m;
 }
 

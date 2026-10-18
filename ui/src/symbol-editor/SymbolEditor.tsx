@@ -7,6 +7,7 @@ import { useEffect, useMemo, useRef, useState } from 'preact/hooks';
 import { SvgPen, CanvasPen, drawSymbol, userSymDef, auditSymbol, symLayout, graphicBox, PIN_ROLES, PIN_SHAPES, type SymbolDoc, type SymPin, type SymGraphic, type PinSide } from '../editor/symbols/index';
 import type { SymState } from '../editor/symbols/types';
 import { hotkeysEnabled } from '../editor/signals';
+import { latinKey } from '../editor/keymap';
 import { saveUserPart, saveUserSymbol } from '../editor/userlib';
 import { blankSymbol, fitBody, hitSymbol, icBox, moveGraphic, nextPinNumber, parsePinList, problemIndex, round, sideFor, type PinSpec, type Sel } from './model';
 import { SYMED_STYLE } from './style';
@@ -278,14 +279,15 @@ export function SymbolEditor({ target, onClose }: { target: SymbolEditorTarget; 
       const typing = /^(INPUT|TEXTAREA|SELECT)$/.test((e.target as HTMLElement)?.tagName || '');
       if (e.key === 'Escape') { if (draft) { setDraft(null); return; } if (tool !== 'select') { setTool('select'); return; } e.stopPropagation(); onClose(); return; }
       if (typing) return;
-      if ((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === 'z') { e.preventDefault(); e.shiftKey ? redo() : undo(); return; }
-      if ((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === 'y') { e.preventDefault(); redo(); return; }
+      const lk = latinKey(e).toLowerCase();
+      if ((e.ctrlKey || e.metaKey) && lk === 'z') { e.preventDefault(); e.shiftKey ? redo() : undo(); return; }
+      if ((e.ctrlKey || e.metaKey) && lk === 'y') { e.preventDefault(); redo(); return; }
       if (e.key === 'Delete' || e.key === 'Backspace') { e.preventDefault(); del(); return; }
       if (e.key === 'Enter' && draft?.pts) { finishPolyline(); return; }
       if (e.ctrlKey || e.metaKey || e.altKey) return;
-      const t = TOOLS.find(x => x.key.toLowerCase() === e.key.toLowerCase());
+      const t = TOOLS.find(x => x.key.toLowerCase() === lk);
       if (t) { setTool(t.id); setDraft(null); e.preventDefault(); }
-      if (e.key.toLowerCase() === 'f') fitView();
+      if (lk === 'f') fitView();
     };
     window.addEventListener('keydown', k, true);
     return () => window.removeEventListener('keydown', k, true);
