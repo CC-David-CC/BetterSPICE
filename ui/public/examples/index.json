@@ -1920,6 +1920,54 @@
     "file": "batteries-and-charging/powerbank-boost.bsc"
   },
   {
+    "category": "Batteries and charging",
+    "family": "power",
+    "slug": "tp4056-liion-charger",
+    "name": "TP4056 single-cell Li-ion charger",
+    "description": "A TP4056-class linear charger: R_PROG = 1.2 kΩ sets 1 A (I = 1200/R). The discharged cell (3.2 V) is charged in constant current, then constant voltage at 4.2 V, and the charge-done output toggles when the current falls below 10 % of the programmed value. The cell is a tiny 0.1 mAh model so that a full charge takes a fraction of a second of simulated time.",
+    "file": "batteries-and-charging/tp4056-liion-charger.bsc"
+  },
+  {
+    "category": "Batteries and charging",
+    "family": "power",
+    "slug": "lm317-nimh-constant-current-charger",
+    "name": "LM317 constant-current NiMH charger",
+    "description": "An LM317 with R1 = 12.5 Ω forces 100 mA into a 2-cell NiMH pack (2.4 V nominal) regardless of its voltage: the cell voltage climbs as the 200 mAh pack charges (a 0.05 mAh model, so it fills in about a second), the current stays constant. A diode blocks reverse current when the supply is off.",
+    "file": "batteries-and-charging/lm317-nimh-constant-current-charger.bsc"
+  },
+  {
+    "category": "Batteries and charging",
+    "family": "power",
+    "slug": "solar-cell-iv-power-curve",
+    "name": "Solar panel I-V and power curve",
+    "description": "A 36-cell panel (Isc 1 A, Voc 21.6 V) loaded by a ramping electronic load: the current is flat (current source region) until the knee near 17 V, then collapses to zero at Voc. Multiplying V by I along the sweep gives the power curve, which peaks at the maximum power point (about 14 W).",
+    "file": "batteries-and-charging/solar-cell-iv-power-curve.bsc"
+  },
+  {
+    "category": "Batteries and charging",
+    "family": "power",
+    "slug": "li-ion-discharge-curve",
+    "name": "Li-ion cell discharge curve under constant load",
+    "description": "A tiny 1 mAh Li-ion cell (4.2 V full) feeds a 100 Ω load: the terminal voltage follows the chemistry's open-circuit curve (the plateau near 3.7 V, then the knee below 3.4 V) minus the I·R drop; the state of charge is integrated from the current. Simulated time is compressed for viewing.",
+    "file": "batteries-and-charging/li-ion-discharge-curve.bsc"
+  },
+  {
+    "category": "Batteries and charging",
+    "family": "power",
+    "slug": "supercap-backup-ride-through",
+    "name": "Supercapacitor backup (ride-through) with diode OR",
+    "description": "A 10 F-class supercapacitor (scaled to 1 F here) charges through a 10 Ω resistor from the 5 V rail and powers the load through a second diode when the rail disappears at 40 ms: the load voltage sags only by the discharge slope I/C and the diode drop instead of dropping out.",
+    "file": "batteries-and-charging/supercap-backup-ride-through.bsc"
+  },
+  {
+    "category": "Batteries and charging",
+    "family": "power",
+    "slug": "two-cell-shunt-balancing",
+    "name": "Two-cell series charger with zener shunt balancing",
+    "description": "Two Li-ion cells at different states of charge (50 % and 95 %) are charged in series from a current-limited supply. Each cell has a 4.1 V zener shunt: when the fuller cell reaches 4.1 V its zener diverts the charge current while the other cell continues to charge to the same level.",
+    "file": "batteries-and-charging/two-cell-shunt-balancing.bsc"
+  },
+  {
     "category": "Electromechanical",
     "family": "electromech",
     "slug": "relay-driver-flyback",
@@ -2166,6 +2214,78 @@
     "name": "SCR crowbar overvoltage protection",
     "description": "The supply slowly rises from 5 V towards 8 V (a failed regulator). Above about 6.3 V DZ (5.6 V) conducts, RG2 develops the SCR’s gate voltage and SCR1 fires, shorting the rail. The short current blows F1 within milliseconds, so the 5 V load never sees more than about 6.3 V. An SCR stays on once fired, which is exactly what a crowbar wants.",
     "file": "protection/scr-crowbar.bsc"
+  },
+  {
+    "category": "Protection",
+    "family": "protection",
+    "slug": "ntc-inrush-current-limiter",
+    "name": "NTC thermistor inrush limiter",
+    "description": "A 170 V DC bus is switched onto a 470 µF reservoir. Top branch: a 10 Ω NTC in series limits the peak current to about 17 A, (over the following seconds the thermistor self-heats and its resistance falls to a fraction of an ohm, which this short run does not reach). Bottom branch: only 0.1 Ω of wiring, so the peak current is in the hundreds of amps.",
+    "file": "protection/ntc-inrush-current-limiter.bsc"
+  },
+  {
+    "category": "Protection",
+    "family": "protection",
+    "slug": "mosfet-soft-start-inrush-limiter",
+    "name": "P-MOSFET soft-start (slow gate turn-on)",
+    "description": "A 12 V supply steps on at 1 ms. The gate of the series P-MOSFET follows the source through C1 and is then pulled down through R1, so V_SG rises over ~20 ms: the transistor turns on gradually and the 1000 µF load capacitor charges at a limited current instead of a surge.",
+    "file": "protection/mosfet-soft-start-inrush-limiter.bsc"
+  },
+  {
+    "category": "Protection",
+    "family": "protection",
+    "slug": "overvoltage-disconnect-pmos",
+    "name": "Overvoltage disconnect (zener-triggered P-MOSFET switch)",
+    "description": "A 15 V Zener clamps the base of Q2; when the input exceeds about 15.7 V the PNP turns on, pulls the gate of the series P-MOSFET up to the input and switches it off. The input ramps 5-25 V and back: the load sees the input until the threshold, then is cut off.",
+    "file": "protection/overvoltage-disconnect-pmos.bsc"
+  },
+  {
+    "category": "Protection",
+    "family": "protection",
+    "slug": "efuse-current-limit-and-shutdown",
+    "name": "Electronic fuse (eFuse): current limit and thermal shutdown",
+    "description": "A TPS2595-class eFuse passes 12 V to a 10 Ω load (1.2 A) with R_ILIM = 50 kΩ setting a 2 A limit. At 6 ms a 1 Ω fault is switched in: the output current is clamped at 2 A, the voltage collapses, and after the fault timer (1 ms) the device latches off. Unlike a fuse it can be re-enabled.",
+    "file": "protection/efuse-current-limit-and-shutdown.bsc"
+  },
+  {
+    "category": "Protection",
+    "family": "protection",
+    "slug": "esd-array-surge-clamp",
+    "name": "ESD protection array on a data line",
+    "description": "A 1.5 kV, 100 ns ESD-like pulse (330 Ω source, about 4.5 A) reaches an I/O pin protected by a 2-channel ESD array (5 V working voltage). The steering diodes and TVS clamp the pin at about 8-12 V while the 3.3 V signal on the other channel is undisturbed in normal operation.",
+    "file": "protection/esd-array-surge-clamp.bsc"
+  },
+  {
+    "category": "Protection",
+    "family": "protection",
+    "slug": "uvlo-comparator-load-disconnect",
+    "name": "Undervoltage lockout with hysteresis (load disconnect)",
+    "description": "A comparator watches the battery through a divider and feedback resistor Rh: the load switch closes only above about 9.5 V and opens again below about 8.2 V, so a sagging battery cannot make the load chatter on and off. The supply sweeps 6-12 V and back.",
+    "file": "protection/uvlo-comparator-load-disconnect.bsc"
+  },
+  {
+    "category": "Protection",
+    "family": "protection",
+    "slug": "three-stage-surge-protection",
+    "name": "Coordinated three-stage surge protection (GDT, inductor, TVS)",
+    "description": "A 4 kV, 1.2/50 µs-style surge hits a 24 V line. The gas discharge tube fires at about 90 V and shunts most of the energy, the 10 µH inductor decouples it from the fast clamp, and the 33 V TVS takes the remaining spike. The protected node stays below about 48 V while the unprotected line would see kilovolts.",
+    "file": "protection/three-stage-surge-protection.bsc"
+  },
+  {
+    "category": "Protection",
+    "family": "protection",
+    "slug": "inductive-kickback-clamp-comparison",
+    "name": "Inductive kickback: bare, diode-clamped, and zener-clamped",
+    "description": "Three identical 10 mH / 20 Ω coils switched by the same pulse. With no clamp the drain spikes to kilovolts (in reality limited by transistor avalanche, off the scale here); a plain diode limits the spike to 0.7 V but slows the current decay; a diode with a 24 V Zener in series releases the coil much faster at the price of a flyback pulse of about 39 V.",
+    "file": "protection/inductive-kickback-clamp-comparison.bsc"
+  },
+  {
+    "category": "Protection",
+    "family": "protection",
+    "slug": "automotive-load-dump-clamp",
+    "name": "Automotive load-dump transient and TVS",
+    "description": "A 12 V automotive supply suffers a load dump: the alternator output jumps to 80 V and decays over 200 ms with 0.5 Ω of source resistance. The 33 V TVS (SM8S33-class) clamps the module supply at about 46 V (the TVS dynamic resistance plus the 0.5 Ω source) so downstream 60 V-rated converters survive.",
+    "file": "protection/automotive-load-dump-clamp.bsc"
   },
   {
     "category": "Interface",

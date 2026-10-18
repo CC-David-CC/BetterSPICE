@@ -1,0 +1,41 @@
+{
+  "bsc": 1,
+  "name": "Coordinated three-stage surge protection (GDT, inductor, TVS)",
+  "category": "Protection",
+  "description": "A 4 kV, 1.2/50 µs-style surge hits a 24 V line. The gas discharge tube fires at about 90 V and shunts most of the energy, the 10 µH inductor decouples it from the fast clamp, and the 33 V TVS takes the remaining spike. The protected node stays below about 48 V while the unprotected line would see kilovolts.",
+  "sim": {"dt":2e-8,"speed":0.00001,"vRange":60,"simulate":{"stop":0.00012,"maxStep":4e-8}},
+  "parts": [
+    {"id":"V0","type":"vdc","pins":[[8,20],[8,24]],"p":{"v":24}},
+    {"id":"GND1","type":"gnd","pins":[[8,24]]},
+    {"id":"VS","type":"vpwl","pins":[[8,0],[8,4]],"p":{"points":[[0,0],[0.00001,0],[0.000014,4000],[0.000025,2000],[0.00006,300],[0.0001,0],[0.00012,0]]}},
+    {"id":"RS","type":"res","pins":[[26,-13],[30,-13]],"p":{"r":20}},
+    {"id":"G1","type":"gdt","pins":[[44,9],[44,13]]},
+    {"id":"GND2","type":"gnd","pins":[[44,13]]},
+    {"id":"L1","type":"ind","pins":[[59,-13],[63,-13]],"p":{"l":0.00001,"dcr":0.05}},
+    {"id":"D1","type":"diode","variant":"tvs","pins":[[77,10],[77,14]],"p":{"is":1e-12,"n":1.5,"rs":0.3,"bv":33,"ibv":0.005}},
+    {"id":"GND3","type":"gnd","pins":[[77,10]]},
+    {"id":"RL","type":"res","pins":[[88,10],[88,14]],"p":{"r":100}},
+    {"id":"GND4","type":"gnd","pins":[[88,14]]}
+  ],
+  "wires": [
+    [8,19,8,20], [8,-1,8,0], [8,4,8,5], [25,-13,26,-13], [30,-13,31,-13], [44,8,44,9],
+    [58,-13,59,-13], [63,-13,64,-13], [77,14,77,15], [88,9,88,10]
+  ],
+  "labels": [
+    {"name":"DC","at":[8,19]},
+    {"name":"SRC","at":[8,-1]},
+    {"name":"DC","at":[8,5]},
+    {"name":"SRC","at":[25,-13]},
+    {"name":"LINE","at":[31,-13]},
+    {"name":"LINE","at":[44,8]},
+    {"name":"LINE","at":[58,-13]},
+    {"name":"PRO","at":[64,-13]},
+    {"name":"PRO","at":[77,15]},
+    {"name":"PRO","at":[88,9]}
+  ],
+  "probes": [
+    {"label":"V line","kind":"v","at":[31,-13]},
+    {"label":"V protected","kind":"v","at":[64,-13]},
+    {"label":"V source","kind":"v","at":[8,-1]}
+  ]
+}

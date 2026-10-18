@@ -1,0 +1,50 @@
+{
+  "bsc": 1,
+  "name": "Undervoltage lockout with hysteresis (load disconnect)",
+  "category": "Protection",
+  "description": "A comparator watches the battery through a divider and feedback resistor Rh: the load switch closes only above about 9.5 V and opens again below about 8.2 V, so a sagging battery cannot make the load chatter on and off. The supply sweeps 6-12 V and back.",
+  "sim": {"dt":0.00005,"speed":0.01,"vRange":14,"simulate":{"stop":0.1,"maxStep":0.0001}},
+  "parts": [
+    {"id":"V1","type":"vfunc","pins":[[8,13],[8,17]],"p":{"wave":"triangle","freq":10,"vpp":6,"levels":"custom","offset":9}},
+    {"id":"GND1","type":"gnd","pins":[[8,17]]},
+    {"id":"R1","type":"res","pins":[[26,-8],[26,-4]],"p":{"r":10000}},
+    {"id":"R2","type":"res","pins":[[26,33],[26,37]],"p":{"r":10000}},
+    {"id":"GND2","type":"gnd","pins":[[26,37]]},
+    {"id":"RH","type":"res","pins":[[40,-12],[44,-12]],"p":{"r":220000}},
+    {"id":"VR","type":"vdc","pins":[[14,48],[14,52]],"p":{"v":4.5}},
+    {"id":"GND3","type":"gnd","pins":[[14,52]]},
+    {"id":"U1","type":"comparator","pins":[[55,16],[55,14],[61,15],[58,13],[58,17]],"p":{"tpd":0.000001}},
+    {"id":"GND4","type":"gnd","pins":[[58,17]]},
+    {"id":"S1","type":"vswitch","pins":[[79,-2],[83,-2],[80,0],[82,0]],"p":{"von":4.5,"voff":3.6,"ron":0.05,"roff":1000000000}},
+    {"id":"GND5","type":"gnd","pins":[[82,0]]},
+    {"id":"RL","type":"res","pins":[[91,24],[91,28]],"p":{"r":47}},
+    {"id":"GND6","type":"gnd","pins":[[91,28]]}
+  ],
+  "wires": [
+    [8,12,8,13], [26,-9,26,-8], [26,-4,26,-3], [26,32,26,33], [39,-12,40,-12], [44,-12,45,-12],
+    [14,47,14,48], [54,16,55,16], [54,14,55,14], [61,15,62,15], [58,12,58,13], [78,-2,79,-2],
+    [83,-2,84,-2], [80,0,80,1], [91,23,91,24]
+  ],
+  "labels": [
+    {"name":"VIN","at":[8,12]},
+    {"name":"VIN","at":[26,-9]},
+    {"name":"DIV","at":[26,-3]},
+    {"name":"DIV","at":[26,32]},
+    {"name":"OUT1","at":[39,-12]},
+    {"name":"DIV","at":[45,-12]},
+    {"name":"REF","at":[14,47]},
+    {"name":"DIV","at":[54,16]},
+    {"name":"REF","at":[54,14]},
+    {"name":"OUT1","at":[62,15]},
+    {"name":"VIN","at":[58,12]},
+    {"name":"VIN","at":[78,-2]},
+    {"name":"LD","at":[84,-2]},
+    {"name":"OUT1","at":[80,1]},
+    {"name":"LD","at":[91,23]}
+  ],
+  "probes": [
+    {"label":"V in","kind":"v","at":[8,12]},
+    {"label":"V sense","kind":"v","at":[26,-3]},
+    {"label":"V load","kind":"v","at":[84,-2]}
+  ]
+}

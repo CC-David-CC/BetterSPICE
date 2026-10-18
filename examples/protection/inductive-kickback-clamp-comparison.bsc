@@ -1,0 +1,59 @@
+{
+  "bsc": 1,
+  "name": "Inductive kickback: bare, diode-clamped, and zener-clamped",
+  "category": "Protection",
+  "description": "Three identical 10 mH / 20 Ω coils switched by the same pulse. With no clamp the drain spikes to kilovolts (in reality limited by transistor avalanche, off the scale here); a plain diode limits the spike to 0.7 V but slows the current decay; a diode with a 24 V Zener in series releases the coil much faster at the price of a flyback pulse of about 39 V.",
+  "sim": {"dt":0.000002,"speed":0.0004,"vRange":80,"simulate":{"stop":0.004,"maxStep":0.000004}},
+  "parts": [
+    {"id":"V1","type":"vdc","pins":[[8,23],[8,27]],"p":{"v":12}},
+    {"id":"GND1","type":"gnd","pins":[[8,27]]},
+    {"id":"VG","type":"vpulse","pins":[[8,54],[8,58]],"p":{"v1":0,"v2":10,"delay":0.0005,"width":0.0015,"period":0.004,"rise":1e-7,"fall":1e-7}},
+    {"id":"GND2","type":"gnd","pins":[[8,58]]},
+    {"id":"LA","type":"ind","pins":[[29,-5],[29,-1]],"p":{"l":0.01,"dcr":20}},
+    {"id":"MA","type":"nmos","pins":[[38,20],[35,22],[38,24]],"p":{"vto":3,"kp":5,"lambda":0.01,"cgs":5e-10,"cgd":5e-11}},
+    {"id":"GND3","type":"gnd","pins":[[38,24]]},
+    {"id":"LB","type":"ind","pins":[[58,-5],[58,-1]],"p":{"l":0.01,"dcr":20}},
+    {"id":"MB","type":"nmos","pins":[[68,20],[65,22],[68,24]],"p":{"vto":3,"kp":5,"lambda":0.01,"cgs":5e-10,"cgd":5e-11}},
+    {"id":"GND4","type":"gnd","pins":[[68,24]]},
+    {"id":"DB","type":"diode","pins":[[77,5],[77,9]],"p":{"is":7e-9,"n":1.98,"rs":0.042,"bv":1000,"cj0":2.6e-11}},
+    {"id":"LC","type":"ind","pins":[[88,-5],[88,-1]],"p":{"l":0.01,"dcr":20}},
+    {"id":"MC","type":"nmos","pins":[[97,20],[94,22],[97,24]],"p":{"vto":3,"kp":5,"lambda":0.01,"cgs":5e-10,"cgd":5e-11}},
+    {"id":"GND5","type":"gnd","pins":[[97,24]]},
+    {"id":"DC","type":"diode","pins":[[106,-1],[106,3]],"p":{"is":7e-9,"n":1.98,"rs":0.042,"bv":1000,"cj0":2.6e-11}},
+    {"id":"ZC","type":"diode","variant":"zener","pins":[[106,17],[106,21]],"p":{"is":1e-14,"n":1.5,"rs":3,"bv":24,"ibv":0.005}}
+  ],
+  "wires": [
+    [8,22,8,23], [8,53,8,54], [29,-6,29,-5], [29,-1,29,0], [38,19,38,20], [34,22,35,22],
+    [58,-6,58,-5], [58,-1,58,0], [68,19,68,20], [64,22,65,22], [77,4,77,5], [77,9,77,10],
+    [88,-6,88,-5], [88,-1,88,0], [97,19,97,20], [93,22,94,22], [106,-2,106,-1], [106,3,106,4],
+    [106,16,106,17], [106,21,106,22]
+  ],
+  "labels": [
+    {"name":"VCC","at":[8,22]},
+    {"name":"G","at":[8,53]},
+    {"name":"VCC","at":[29,-6]},
+    {"name":"XA","at":[29,0]},
+    {"name":"XA","at":[38,19]},
+    {"name":"G","at":[34,22]},
+    {"name":"VCC","at":[58,-6]},
+    {"name":"XB","at":[58,0]},
+    {"name":"XB","at":[68,19]},
+    {"name":"G","at":[64,22]},
+    {"name":"XB","at":[77,4]},
+    {"name":"VCC","at":[77,10]},
+    {"name":"VCC","at":[88,-6]},
+    {"name":"XC","at":[88,0]},
+    {"name":"XC","at":[97,19]},
+    {"name":"G","at":[93,22]},
+    {"name":"XC","at":[106,-2]},
+    {"name":"ZZ","at":[106,4]},
+    {"name":"VCC","at":[106,16]},
+    {"name":"ZZ","at":[106,22]}
+  ],
+  "probes": [
+    {"label":"V drain bare","kind":"v","at":[29,0]},
+    {"label":"V drain diode","kind":"v","at":[58,0]},
+    {"label":"V drain zener","kind":"v","at":[88,0]},
+    {"label":"V gate","kind":"v","at":[8,53]}
+  ]
+}
