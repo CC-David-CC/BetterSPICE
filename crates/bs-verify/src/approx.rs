@@ -461,6 +461,23 @@ pub fn fixtures() -> Vec<Fixture> {
             note: "7805 datasheet: dropout 2 V, quiescent 5 mA.",
         },
         Fixture {
+            name: "adjustable LDO (ldo adj3) vs LM317 transistor-level model: 240 / 720 Ohm, 100 mA",
+            device: "ldo",
+            parts: &[
+                ("VIN", "vdc", &["IN", "0"], r#"{"v":12}"#),
+                ("U1", "ldo:adj3", &["ADJ", "OUT", "IN"], r#"{"vref":1.25,"iadj":5e-5,"vdo":2.0,"ilim":1.5,"iq":0.005}"#),
+                ("R1", "res", &["OUT", "ADJ"], r#"{"r":240}"#),
+                ("R2", "res", &["ADJ", "0"], r#"{"r":720}"#),
+                ("RL", "res", &["OUT", "0"], r#"{"r":50}"#),
+            ],
+            block: "U1",
+            reference: Reference::Vendor { file: "uncategorized/Bordodynovs Electronics Lib/sub/regulators.lib", model: "LM317", instance: "XU1 IN ADJ OUT LM317" },
+            analysis: ".dc VIN 0 15 0.05",
+            ac_source: "",
+            metrics: vec![DcAt { sig: "V(OUT)", x: 12.0 }, DcAt { sig: "V(OUT)", x: 6.5 }, DcAt { sig: "I(VIN)", x: 12.0 }],
+            note: "LM317 datasheet numbers: Vref 1.25 V, Iadj 50 uA, dropout about 2 V.",
+        },
+        Fixture {
             name: "series reference / shunt vref vs TL431: 2:1 divider, 1 k from 12 V",
             device: "vref",
             parts: &[
@@ -519,6 +536,34 @@ pub fn fixtures() -> Vec<Fixture> {
             note: "Averaged block (vset, efficiency, triangle ripple) against a real switching stage with the same L, C and load; the reference duty is set open-loop for 5 V.",
         },
         Fixture {
+            name: "buck IC (buckic async, 150 kHz) vs switching buck: 12 V to 5 V, 1 A",
+            device: "buckic",
+            parts: &[
+                ("V1", "vdc", &["IN", "0"], r#"{"v":12}"#),
+                ("U1", "buckic:async", &["IN", "SW", "0", "FB", "IN", "BST"], r#"{"fsw":150000,"vref":0.8,"ss_time":5e-4,"ron_hs":0.08}"#),
+                ("D1", "diode", &["0", "SW"], r#"{"is":3e-5,"n":1.1,"rs":0.03}"#),
+                ("L1", "ind", &["SW", "VOUT"], r#"{"l":4.7e-5,"dcr":0.03}"#),
+                ("C1", "cap", &["VOUT", "0"], r#"{"c":1e-4}"#),
+                ("RL", "res", &["VOUT", "0"], r#"{"r":5}"#),
+                ("R1", "res", &["VOUT", "FB"], r#"{"r":52500}"#),
+                ("R2", "res", &["FB", "0"], r#"{"r":10000}"#),
+            ],
+            block: "U1",
+            reference: Reference::Circuit(&[
+                ("V1", "vdc", &["IN", "0"], r#"{"v":12}"#),
+                ("VG", "vpulse", &["G", "SW"], r#"{"v1":0,"v2":10,"delay":0,"rise":2e-8,"fall":2e-8,"width":2.9e-6,"period":6.6667e-6}"#),
+                ("M1", "nmos", &["IN", "G", "SW"], r#"{"vto":1.5,"kp":11.4,"lambda":0.01}"#),
+                ("D1", "diode", &["0", "SW"], r#"{"is":3e-5,"n":1.1,"rs":0.03}"#),
+                ("L1", "ind", &["SW", "VOUT"], r#"{"l":4.7e-5,"dcr":0.03}"#),
+                ("C1", "cap", &["VOUT", "0"], r#"{"c":1e-4}"#),
+                ("RL", "res", &["VOUT", "0"], r#"{"r":5}"#),
+            ]),
+            analysis: ".tran 50n 4m",
+            ac_source: "",
+            metrics: vec![Mean { sig: "V(VOUT)", t0: 3e-3, t1: 4e-3 }, Pp { sig: "V(VOUT)", t0: 3.5e-3, t1: 4e-3 }, Mean { sig: "I(V1)", t0: 3e-3, t1: 4e-3 }],
+            note: "Closed-loop buck IC model against an open-loop switching stage set to the same output (duty 0.435 at 150 kHz).",
+        },
+        Fixture {
             name: "555 astable vs closed form (1 k, 10 k, 10 nF)",
             device: "timer555",
             parts: &[
@@ -560,17 +605,17 @@ pub fn by_device(rs: &[ApproxResult]) -> Vec<(String, f64, usize, usize)> {
 }
 
 pub fn text_table(rs: &[ApproxResult]) -> String {
-    let mut s = String::from("fixture                                                       metric                                    ours            reference       error\n");
+    let mut s = String::from("fixture                                                                           metric                                    ours            reference       error\n");
     for r in rs {
         if let Some(e) = &r.error {
-            s.push_str(&format!("{:<62}{}\n", r.name, e));
+            s.push_str(&format!("{:<84}{}\n", r.name, e));
             continue;
         }
         for m in &r.metrics {
             match &m.error {
-                Some(e) => s.push_str(&format!("{:<62}{:<42}{}\n", r.name, m.label, e)),
+                Some(e) => s.push_str(&format!("{:<84}{:<42}{}\n", r.name, m.label, e)),
                 None => s.push_str(&format!(
-                    "{:<62}{:<42}{:<16}{:<16}{:.2} %\n",
+                    "{:<84}{:<42}{:<16}{:<16}{:.2} %\n",
                     r.name,
                     m.label,
                     fmt_metric(m.ours, &m.unit),
