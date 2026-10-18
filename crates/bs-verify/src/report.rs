@@ -19,6 +19,9 @@ pub struct ReportOptions {
     pub fft_probe: Option<String>,
     /// PNG of the schematic (from `bs_cli::render`); omitted when None.
     pub schematic_png: Option<Vec<u8>>,
+    /// SVG of the schematic exactly as the editor draws it (ui/src/editor exportSvg); preferred over
+    /// the PNG when given.
+    pub schematic_svg: Option<String>,
     /// Transient settings override (stop, max step).
     pub tran: Option<(f64, f64)>,
     /// AC settings override.
@@ -110,6 +113,40 @@ fn load_status(o: &ReportOptions) -> Vec<DeviceStatus> {
         }
     }
     serde_json::from_str(BUILTIN_STATUS).unwrap_or_default()
+}
+
+/// Inline an SVG from the editor: only the `<svg>` element, no scripts, event handlers or external
+/// references (the report stays self-contained and inert). None when it is not an SVG.
+fn safe_svg(s: &str) -> Option<String> {
+    let start = s.find("<svg")?;
+    let end = s.rfind("</svg>")? + 6;
+    let mut v = s[start..end].to_string();
+    while let Some(a) = v.to_ascii_lowercase().find("<script") {
+        let b = v.to_ascii_lowercase()[a..].find("</script>").map(|k| a + k + 9).unwrap_or(v.len());
+        v.replace_range(a..b, "");
+    }
+    // drop on*= handlers and javascript: / external hrefs
+    let mut out = String::with_capacity(v.len());
+    let mut rest = v.as_str();
+    while let Some(k) = rest.find(" on") {
+        let (head, tail) = rest.split_at(k);
+        out.push_str(head);
+        let after = &tail[3..];
+        let is_handler = after.chars().take_while(|c| c.is_ascii_alphabetic()).count() > 0 && after.trim_start_matches(|c: char| c.is_ascii_alphabetic()).starts_with('=');
+        if is_handler {
+            let eq = after.find('=').unwrap_or(0);
+            let val = &after[eq + 1..];
+            let q = val.chars().next().unwrap_or(' ');
+            let skip = if q == '"' || q == '\'' { val[1..].find(q).map(|e| e + 2).unwrap_or(val.len()) } else { val.find(' ').unwrap_or(val.len()) };
+            rest = &val[skip..];
+        } else {
+            out.push_str(" on");
+            rest = after;
+        }
+    }
+    out.push_str(rest);
+    let out = out.replace("javascript:", "");
+    Some(out)
 }
 
 fn b64(data: &[u8]) -> String {
@@ -236,8 +273,12 @@ fn model_source(kind: &str, p: &serde_json::Map<String, Value>) -> String {
 /// Build the report. `file` names the circuit in messages and the header.
 pub fn build(json: &str, file: &str, o: &ReportOptions) -> Result<String, String> {
     let parsed = bs_engine::parse(json).map_err(|d| format!("{file} cannot be parsed: {}", d.iter().map(|x| x.message.clone()).collect::<Vec<_>>().join(" | ")))?;
-    let diags = bs_engine::validate(&parsed);
-    let c = parsed;
+    build_circuit(parsed, file, o)
+}
+
+/// Report of an already netlisted circuit (e.g. from `bs_engine::load_path`, child sheets resolved).
+pub fn build_circuit(c: Circuit, file: &str, o: &ReportOptions) -> Result<String, String> {
+    let diags = bs_engine::validate(&c);
     let has_err = diags.iter().any(|d| d.is_error());
     let (ev, nv) = crate::versions();
     let title = if c.file.name.is_empty() { file.to_string() } else { c.file.name.clone() };
@@ -257,7 +298,10 @@ pub fn build(json: &str, file: &str, o: &ReportOptions) -> Result<String, String
         c.nets.len()
     ));
 
-    if let Some(png) = &o.schematic_png {
+    if let Some(svg) = o.schematic_svg.as_ref().and_then(|s| safe_svg(s)) {
+        h.push_str("<h2>Schematic</h2>");
+        h.push_str(&format!("<div class=\"schsvg\">{svg}</div>"));
+    } else if let Some(png) = &o.schematic_png {
         h.push_str("<h2>Schematic</h2>");
         h.push_str(&format!("<img class=\"sch\" alt=\"schematic of {}\" src=\"data:image/png;base64,{}\">", esc(&title), b64(png)));
     }
@@ -562,6 +606,12 @@ pub fn build(json: &str, file: &str, o: &ReportOptions) -> Result<String, String
 
 #[cfg(test)]
 mod tests {
+    #[test]
+    fn svg_is_sanitised() {
+        let s = super::safe_svg(r#"<?xml?><svg onload="x()" width="10"><script>alert(1)</script><rect onclick='y' x="1"/></svg>"#).unwrap();
+        assert!(!s.contains("script") && !s.contains("onload") && !s.contains("onclick") && s.contains("<rect"), "{s}");
+    }
+
     #[test]
     fn base64() {
         assert_eq!(super::b64(b"Man"), "TWFu");

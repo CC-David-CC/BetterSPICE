@@ -213,6 +213,7 @@ version = "0.1.0"
 dependencies = [
  "base64 0.22.1",
  "bs-engine",
+ "bs-import",
  "bs-ngspice",
  "bs-parts",
  "bs-verify",
@@ -237,6 +238,7 @@ version = "0.1.0"
 dependencies = [
  "bs-engine",
  "miniz_oxide 0.8.9",
+ "regex",
  "serde",
  "serde_json",
 ]

@@ -1,37 +1,50 @@
-// Left library: search, vendor / dialect chips, category tree with symbol variants and model rows,
+// Left library: search, vendor / dialect chips, taxonomy tree (families -> subcategories -> symbol variants -> models),
 // flat virtualized results for search and "Show all".
 import { signal, computed } from '@preact/signals';
 import { useEffect } from 'preact/hooks';
 import { editor } from '@/shell/adapters';
 import { activeTool } from '@/state/ui';
 import { Icon } from '@/shell/icons';
-import { CATEGORIES, type Category, type Variant } from './categories';
-import { Sym, PartSym } from './symbols';
-import { countsByCat, chips, CHIPS, toggleChip, filterModels, loadCatalog, ensureKinds, ensureAll, CATEGORY_KINDS, totalModels, catalogLoading, type Model } from './catalog';
+import { getCommand, commandsVersion } from '@/shell/commands';
+import { PartSym } from './symbols';
+import { chips, CHIPS, toggleChip, filterModels, loadCatalog, ensureKinds, ensureAll, totalModels, catalogLoading, countForKinds, type Model } from './catalog';
+import { families, loadTaxonomy, shardKinds, partInfo, LEVEL_LABEL, type Family, type Subcategory, type TaxPart } from './taxonomy';
 import { VirtualList } from './VirtualList';
 import { examples, openExample, type ExampleEntry } from '@/panels/examples/data';
 
 const query = signal('');
-export const openCats = signal<Set<string>>(new Set(['power', 'mosfet', 'opamp']));
-export function openAllCategories() { openCats.value = new Set(CATEGORIES.map(c => c.id)); }
-const chosen = signal<Record<string, number>>({ power: 0, mosfet: 0, opamp: 1 });
-const showAll = signal<number | null>(null);
+export const openCats = signal<Set<string>>(new Set(['power', 'transistors', 'analog']));
+export function openAllCategories() { openCats.value = new Set(families.value.map(f => f.id)); }
+const chosen = signal<Record<string, number>>({});
+const showAll = signal<{ label: string; kinds: string[] } | null>(null);
 
-function placeVariant(v: Variant) { activeTool.value = 'place'; editor.place(v.type, v.variant); }
+function placePart(p: TaxPart) { activeTool.value = 'place'; editor.place(p.type, p.variant); }
 function placeModel(m: Model) { activeTool.value = 'place'; editor.place(m.type, m.variant, m.mpn); }
-
 const fmtCount = (n: number) => n.toLocaleString('en-US');
 
-function VariantGrid({ cat }: { cat: Category }) {
-  const sel = chosen.value[cat.id] ?? -1;
+/** Active hotkey of a part type (from the command registry), so the tree only shows keys that really work. */
+function activeKey(type: string): string | undefined {
+  commandsVersion.value;
+  const id = { res: 'place.res', cap: 'place.cap', ind: 'place.ind', diode: 'place.diode', led: 'place.led', npn: 'place.npn', pnp: 'place.pnp', nmos: 'place.nmos', pmos: 'place.pmos',
+    njf: 'place.njf', opamp: 'place.opamp', subckt: 'place.subckt', reg: 'place.reg', relay: 'place.relay', switch: 'place.switch', vdc: 'place.vdc', vsin: 'place.vsin',
+    vpulse: 'place.vpulse', idc: 'place.idc', gnd: 'tool.gnd' }[type];
+  return id ? getCommand(id)?.hotkey?.split(' / ')[0] : undefined;
+}
+
+function VariantGrid({ sub }: { sub: Subcategory }) {
+  const sel = chosen.value[sub.id] ?? -1;
   return (
     <div class="variants">
-      {cat.variants.map((v, i) => (
-        <button key={v.label} class={'var' + (i === sel ? ' on' : '')} title={`Place ${v.label} (${v.type}${v.variant ? ', ' + v.variant : ''})`}
-          onClick={() => { chosen.value = { ...chosen.value, [cat.id]: i }; placeVariant(v); }}>
-          <PartSym type={v.type} variant={v.variant} fallback={v.sym} /><span>{v.label}</span>
-        </button>
-      ))}
+      {sub.parts.map((p, i) => {
+        const info = partInfo(p);
+        return (
+          <button key={p.type + (p.variant ?? '') + i} class={'var' + (i === sel ? ' on' : '') + (info.known ? '' : ' planned')}
+            title={info.known ? `Place ${info.label} (${p.type}${p.variant ? ', ' + p.variant : ''})` : `${info.label}: planned, not in the editor yet`}
+            onClick={() => { chosen.value = { ...chosen.value, [sub.id]: i }; placePart(p); }}>
+            <PartSym type={p.type} variant={p.variant} fallback={info.sym} /><span>{info.label}</span>
+          </button>
+        );
+      })}
     </div>
   );
 }
@@ -46,44 +59,54 @@ function ModelRow({ m }: { m: Model }) {
   );
 }
 
-function CatBody({ cat, ci }: { cat: Category; ci: number }) {
-  useEffect(() => { ensureKinds(CATEGORY_KINDS[cat.id] ?? []); }, [cat.id]);
-  const sel = chosen.value[cat.id];
-  const v = sel !== undefined ? cat.variants[sel] : undefined;
-  const all = cat.modelCats.length ? filterModels('', ci, chips.value) : [];
-  const byType = v ? all.filter(m => m.type === v.type) : all;
+function SubBody({ sub }: { sub: Subcategory }) {
+  const kinds = shardKinds(sub.models);
+  const sel = chosen.value[sub.id];
+  const v = sel !== undefined ? sub.parts[sel] : undefined;
+  const all = kinds.length ? filterModels('', kinds, chips.value) : [];
+  const byType = v ? all.filter(m => m.type === v.type && (!v.variant || !m.variant || m.variant === v.variant)) : all;
   const list = byType.length ? byType : all;
-  const heading = byType.length && v && byType.length !== all.length ? `Models · ${v.label}` : 'Models';
+  const key = sub.parts[0] ? activeKey(sub.parts[0].type) : undefined;
   return (
-    <div class="sub">
-      {cat.modelCats.length > 0 && <h5>Symbol</h5>}
-      <VariantGrid cat={cat} />
-      {cat.note && <div class="note">{cat.note}</div>}
+    <div class="subc">
+      <h5><span>{sub.label}</span>{key && <kbd>{key}</kbd>}<em class={'lvl ' + sub.level}>{LEVEL_LABEL[sub.level] ?? sub.level}</em></h5>
+      <VariantGrid sub={sub} />
       {list.length > 0 && <>
-        <h5>{heading}</h5>
         {list.slice(0, 3).map(m => <ModelRow key={m.mpn + m.dialect} m={m} />)}
-        <button class="more" onClick={() => { showAll.value = ci; }}>Show all {fmtCount(Math.max(all.length, countsByCat.value[ci]))} →</button>
+        <button class="more" onClick={() => { showAll.value = { label: sub.label, kinds }; }}>Show all {fmtCount(Math.max(all.length, countForKinds(kinds)))} →</button>
       </>}
     </div>
   );
 }
 
+function FamilyBody({ fam }: { fam: Family }) {
+  useEffect(() => { ensureKinds([...new Set(fam.subcategories.flatMap(s => shardKinds(s.models)))]); }, [fam.id]);
+  return <div class="sub">{fam.subcategories.map(s => <SubBody key={s.id} sub={s} />)}</div>;
+}
+
+const FAMILY_SYM: Record<string, [string, string?]> = {
+  passives: ['res'], sources: ['vsin'], diodes: ['diode'], transistors: ['nmos', 'enh'], analog: ['opamp', '3pin'], power: ['reg', 'ldo'], electromech: ['switch'],
+  protection: ['fuse'], opto: ['led'], sensors: ['ntc'], logic: ['nand'], interface: ['amux'], timing: ['timer555'], mixed: ['adc'], mcu: ['ctrl'],
+  connectors: ['header'], rf: ['antenna'], audio: ['speaker'], motors: ['motor_dc'], displays: ['seg7'], measure: ['probe'],
+};
+
 function Tree() {
-  const counts = countsByCat.value;
   return (
     <div class="tree">
-      {CATEGORIES.map((c, ci) => {
-        const open = openCats.value.has(c.id);
-        const n = counts[ci];
-        const meta = [c.summary, n > 0 ? fmtCount(n) : c.summary ? '' : `${c.variants.length} symbols`].filter(Boolean).join(' · ');
+      {families.value.map(f => {
+        const open = openCats.value.has(f.id);
+        const kinds = [...new Set(f.subcategories.flatMap(s => shardKinds(s.models)))];
+        const n = kinds.length ? countForKinds(kinds) : 0;
+        const meta = n > 0 ? fmtCount(n) : `${f.subcategories.length} groups`;
+        const [st, sv] = FAMILY_SYM[f.id] ?? [f.subcategories[0]?.parts[0]?.type ?? 'subckt'];
         return (
-          <div key={c.id}>
-            <button class={'cat' + (open ? ' open' : '')} aria-expanded={open} onClick={() => {
-              const s = new Set(openCats.value); open ? s.delete(c.id) : s.add(c.id); openCats.value = s;
+          <div key={f.id}>
+            <button class={'cat' + (open ? ' open' : '')} aria-expanded={open} title={f.summary} onClick={() => {
+              const s = new Set(openCats.value); open ? s.delete(f.id) : s.add(f.id); openCats.value = s;
             }}>
-              <span class="car">{open ? '▾' : '▸'}</span><Sym name={c.sym} w={22} h={16} /><span class="cl">{c.label}</span><em>{meta}</em>
+              <span class="car">{open ? '▾' : '▸'}</span><PartSym type={st} variant={sv} fallback={partInfo({ type: st, variant: sv }).sym} w={22} h={16} /><span class="cl">{f.label}</span><em>{meta}</em>
             </button>
-            {open && <CatBody cat={c} ci={ci} />}
+            {open && <FamilyBody fam={f} />}
           </div>
         );
       })}
@@ -93,23 +116,29 @@ function Tree() {
 
 type Row =
   | { k: 'h'; text: string }
-  | { k: 'v'; v: Variant; cat: string }
+  | { k: 'v'; p: TaxPart; label: string; cat: string; sym: string }
   | { k: 'm'; m: Model }
   | { k: 'e'; e: ExampleEntry };
 
 const results = computed<Row[]>(() => {
   const q = query.value.trim();
-  const ci = showAll.value;
+  const sa = showAll.value;
   const rows: Row[] = [];
   if (q) {
     const ql = q.toLowerCase();
     const vs: Row[] = [];
-    CATEGORIES.forEach(c => c.variants.forEach(v => { if (`${v.label} ${c.label} ${v.type}`.toLowerCase().includes(ql)) vs.push({ k: 'v', v, cat: c.label }); }));
+    const seen = new Set<string>();
+    for (const f of families.value) for (const s of f.subcategories) for (const p of s.parts) {
+      const info = partInfo(p);
+      const k = p.type + '|' + (p.variant ?? '');
+      if (seen.has(k)) continue;
+      if (`${info.label} ${s.label} ${f.label} ${p.type}`.toLowerCase().includes(ql)) { seen.add(k); vs.push({ k: 'v', p, label: info.label, cat: s.label, sym: info.sym }); }
+    }
     if (vs.length) rows.push({ k: 'h', text: `Symbols · ${vs.length}` }, ...vs.slice(0, 12));
     const ex = examples.value.filter(e => `${e.name} ${e.description} ${e.category}`.toLowerCase().includes(ql));
     if (ex.length) rows.push({ k: 'h', text: `Examples · ${ex.length}` }, ...ex.slice(0, 6).map(e => ({ k: 'e' as const, e })));
   }
-  const ms = filterModels(q, q ? null : ci, chips.value);
+  const ms = filterModels(q, q ? null : sa?.kinds ?? null, chips.value);
   const ld = catalogLoading.value;
   rows.push({ k: 'h', text: `Models · ${fmtCount(ms.length)}${ld ? ` · loading catalog ${ld.done} of ${ld.total}` : ''}` });
   for (const m of ms) rows.push({ k: 'm', m });
@@ -117,16 +146,15 @@ const results = computed<Row[]>(() => {
 });
 
 function Results() {
-  const ci = showAll.value;
+  const sa = showAll.value;
+  useEffect(() => { if (sa) ensureKinds(sa.kinds); }, [sa]);
   return (
     <div class="results">
-      {ci !== null && !query.value && (
-        <button class="back" onClick={() => { showAll.value = null; }}>← {CATEGORIES[ci].label}</button>
-      )}
-      <VirtualList items={results.value} resetOn={results.value} rowHeight={44} label="Search results" class="tree-v" render={r => {
+      {sa && !query.value && <button class="back" onClick={() => { showAll.value = null; }}>← {sa.label}</button>}
+      <VirtualList items={results.value} resetOn={sa ?? query.value} rowHeight={44} label="Search results" class="tree-v" render={r => {
         if (r.k === 'h') return <div class="rh">{r.text}</div>;
         if (r.k === 'm') return <ModelRow m={r.m} />;
-        if (r.k === 'v') return <button class="mrow vres" onClick={() => placeVariant(r.v)}><PartSym type={r.v.type} variant={r.v.variant} fallback={r.v.sym} w={34} h={24} /><b>{r.v.label}</b><span class="d">{r.cat} symbol</span></button>;
+        if (r.k === 'v') return <button class="mrow vres" onClick={() => placePart(r.p)}><PartSym type={r.p.type} variant={r.p.variant} fallback={r.sym} w={34} h={24} /><b>{r.label}</b><span class="d">{r.cat}</span></button>;
         return <button class="mrow vres" onClick={() => openExample(r.e, false)}><span class="exi">EX</span><b>{r.e.name}</b><span class="d">{r.e.category}</span></button>;
       }} />
     </div>
@@ -134,7 +162,7 @@ function Results() {
 }
 
 export function Library() {
-  useEffect(() => { loadCatalog(); }, []);
+  useEffect(() => { loadCatalog(); loadTaxonomy(); }, []);
   useEffect(() => { if (query.value.trim()) ensureAll(); }, [query.value.trim() !== '']);
   const flat = query.value.trim() !== '' || showAll.value !== null;
   const total = totalModels.value;

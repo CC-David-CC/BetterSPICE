@@ -492,6 +492,14 @@ impl Device for Amux {
         out[self.vss] -= i;
     }
 
+    fn readouts(&self, x: &[f64], out: &mut Vec<(&'static str, f64)>) {
+        let _ = x;
+        const NAMES: [&str; 4] = ["ch0", "ch1", "ch2", "ch3"];
+        for (i, s) in self.sections.iter().enumerate() {
+            let name = if self.sections.len() == 1 { "ch" } else { NAMES[i] };
+            out.push((name, s.cur.map_or(-1.0, |c| c as f64)));
+        }
+    }
     fn ui_state(&self, _x: &[f64]) -> f64 {
         self.sections[0].cur.map_or(-1.0, |c| c as f64)
     }

@@ -1,20 +1,719 @@
-//! Vendor-model check.
+//! Vendor-model check (ARCHITECTURE.md, "Vendor model" class).
+//!
+//! Vendor models always run in ngspice, so they match ngspice by construction; what can go wrong is
+//! our side of the path: reading the file (encodings, CR line ends, `+` continuations), extracting
+//! the named `.model` / `.subckt` with everything it depends on, converting dialect-only constructs,
+//! and mapping our device pins (docs/DEVICES.md order) to the model's node order (`.bspart`
+//! `model.spice.pins`). Each fixture builds a small circuit, swaps the built-in device for the vendor
+//! model through that path (self-contained netlist, model text inlined), and compares it with a
+//! direct ngspice run that `.include`s the untouched vendor file with a hand-written instance line.
+
 use std::path::{Path, PathBuf};
 
-#[derive(Clone, Debug, Default, serde::Serialize)]
-pub struct VendorResult {
+use serde::Serialize;
+
+use crate::compare::{interp, stats, union_grid};
+use crate::html::{esc, now_utc, page_head};
+use crate::plot::{chart, Axes, Trace};
+
+/// Read a model file: UTF-8, UTF-16 (BOM or NUL-byte ratio) or Latin-1; CR / CRLF line ends.
+pub fn read_model_file(p: &Path) -> Result<String, String> {
+    let b = std::fs::read(p).map_err(|e| format!("Cannot read {}: {e}.", p.display()))?;
+    let nul = b.iter().take(4096).filter(|&&c| c == 0).count();
+    let text = if b.starts_with(&[0xFF, 0xFE]) || (nul * 4 > b.len().min(4096) && b.len() > 1 && b[1] == 0) {
+        let start = if b.starts_with(&[0xFF, 0xFE]) { 2 } else { 0 };
+        let u: Vec<u16> = b[start..].chunks(2).map(|c| u16::from_le_bytes([c[0], *c.get(1).unwrap_or(&0)])).collect();
+        String::from_utf16_lossy(&u)
+    } else if b.starts_with(&[0xFE, 0xFF]) {
+        let u: Vec<u16> = b[2..].chunks(2).map(|c| u16::from_be_bytes([c[0], *c.get(1).unwrap_or(&0)])).collect();
+        String::from_utf16_lossy(&u)
+    } else {
+        let b = if b.starts_with(&[0xEF, 0xBB, 0xBF]) { &b[3..] } else { &b[..] };
+        match std::str::from_utf8(b) {
+            Ok(s) => s.to_string(),
+            Err(_) => b.iter().map(|&c| c as char).collect(), // Latin-1
+        }
+    };
+    Ok(text.replace("\r\n", "\n").replace('\r', "\n"))
+}
+
+/// Logical lines: `+` continuations joined, full-line `*` comments dropped, `;` and `$ ` tail
+/// comments removed (with their line number of origin, 1-based).
+pub fn logical_lines(text: &str) -> Vec<(usize, String)> {
+    let mut out: Vec<(usize, String)> = vec![];
+    for (i, raw) in text.lines().enumerate() {
+        let l = raw.trim_end();
+        let t = l.trim_start();
+        if t.is_empty() || t.starts_with('*') {
+            continue;
+        }
+        let mut body = t.to_string();
+        if let Some(k) = body.find(';') {
+            body.truncate(k);
+        }
+        if let Some(k) = body.find(" $ ") {
+            body.truncate(k);
+        }
+        if let Some(rest) = body.strip_prefix('+') {
+            if let Some(last) = out.last_mut() {
+                last.1.push(' ');
+                last.1.push_str(rest.trim());
+                continue;
+            }
+        }
+        out.push((i + 1, body.trim().to_string()));
+    }
+    out
+}
+
+fn first_word_lower(l: &str) -> String {
+    l.split_whitespace().next().unwrap_or("").to_ascii_lowercase()
+}
+
+/// Name of the `.model` (second token) / `.subckt` card.
+fn card_name(l: &str) -> String {
+    l.split_whitespace().nth(1).unwrap_or("").to_ascii_lowercase()
+}
+
+/// The text block that defines `name` (`.model` line, or `.subckt` .. `.ends`) plus every top-level
+/// `.model` / `.subckt` it references, recursively. Errors name the file and the missing piece.
+pub fn extract(text: &str, name: &str, file: &str) -> Result<Vec<String>, String> {
+    let lines = logical_lines(text);
+    if text.contains("LTspice Encrypted File") || text.contains("$CDNENCSTART") {
+        return Err(format!("{file} is encrypted; it cannot be converted (Simulate falls back to the live model)."));
+    }
+    // index top-level definitions
+    let mut defs: Vec<(String, Vec<String>)> = vec![];
+    let mut k = 0;
+    while k < lines.len() {
+        let w = first_word_lower(&lines[k].1);
+        if w == ".subckt" {
+            let nm = card_name(&lines[k].1);
+            let mut block = vec![lines[k].1.clone()];
+            let mut depth = 1;
+            k += 1;
+            while k < lines.len() && depth > 0 {
+                let w2 = first_word_lower(&lines[k].1);
+                if w2 == ".subckt" {
+                    depth += 1;
+                } else if w2 == ".ends" {
+                    depth -= 1;
+                }
+                block.push(lines[k].1.clone());
+                k += 1;
+            }
+            if depth > 0 {
+                return Err(format!("{file}: .subckt {nm} (line {}) has no .ends.", lines.get(k.saturating_sub(1)).map(|l| l.0).unwrap_or(0)));
+            }
+            defs.push((nm, block));
+            continue;
+        }
+        if w == ".model" {
+            defs.push((card_name(&lines[k].1), vec![lines[k].1.clone()]));
+        }
+        k += 1;
+    }
+    let lname = name.to_ascii_lowercase();
+    let mut want = vec![lname.clone()];
+    let mut done: Vec<String> = vec![];
+    let mut out: Vec<String> = vec![];
+    while let Some(n) = want.pop() {
+        if done.contains(&n) {
+            continue;
+        }
+        done.push(n.clone());
+        let Some((_, block)) = defs.iter().find(|(d, _)| *d == n) else {
+            if n == lname {
+                return Err(format!("{file} has no .model or .subckt named {name}."));
+            }
+            continue; // referenced name not defined at top level: a local model or a built-in
+        };
+        // AKO: `.model NEW ako: BASE TYPE params` / `ako:BASE`
+        if block.len() == 1 {
+            let toks: Vec<&str> = block[0].split_whitespace().collect();
+            if let Some(pos) = toks.iter().position(|t| t.to_ascii_lowercase().starts_with("ako:")) {
+                let base = if toks[pos].len() > 4 { toks[pos][4..].to_string() } else { toks.get(pos + 1).unwrap_or(&"").to_string() };
+                want.push(base.to_ascii_lowercase());
+            }
+        }
+        // names referenced from inside a subckt: models of D/Q/M/J and subckts of X lines
+        let local: Vec<String> = block.iter().filter(|l| first_word_lower(l) == ".model").map(|l| card_name(l)).collect();
+        for l in block.iter().skip(1) {
+            let toks: Vec<&str> = l.split_whitespace().collect();
+            let Some(first) = toks.first() else { continue };
+            let c0 = first.chars().next().unwrap_or(' ').to_ascii_lowercase();
+            let model_tok = match c0 {
+                'd' => toks.get(3),
+                'q' => toks.iter().skip(4).take(2).find(|t| !t.contains('=') && t.parse::<f64>().is_err()),
+                'm' | 'j' => toks.iter().skip(4).take(2).find(|t| !t.contains('=') && t.parse::<f64>().is_err()),
+                'x' => toks.iter().skip(1).filter(|t| !t.contains('=') && !t.eq_ignore_ascii_case("params:")).last(),
+                _ => None,
+            };
+            if let Some(m) = model_tok {
+                let m = m.to_ascii_lowercase();
+                if !local.contains(&m) {
+                    want.push(m);
+                }
+            }
+        }
+        out.extend(block.iter().cloned());
+    }
+    Ok(out)
+}
+
+/// LTspice-only informational model parameters that ngspice does not know.
+const LT_INFO: &[&str] = &["mfg", "type", "iave", "vpk", "vceo", "icrating", "vds", "ron", "qg", "ipk", "vbr", "pwr"];
+
+/// Dialect conversion of extracted lines (the subset this check needs): drop LTspice informational
+/// parameters, expand `ako:` into the base model's parameters.
+pub fn convert(lines: &[String]) -> Vec<String> {
+    let mut out: Vec<String> = vec![];
+    for l in lines {
+        if first_word_lower(l) != ".model" {
+            out.push(l.clone());
+            continue;
+        }
+        // split "name=value" tokens even inside parentheses
+        let mut s = l.replace('(', " ( ").replace(')', " ) ");
+        // tokens like "Is = 2" -> "Is=2"
+        while s.contains(" =") || s.contains("= ") {
+            s = s.replace(" =", "=").replace("= ", "=");
+        }
+        let toks: Vec<String> = s
+            .split_whitespace()
+            .filter(|t| match t.split_once('=') {
+                Some((k, _)) => !LT_INFO.contains(&k.to_ascii_lowercase().as_str()),
+                None => true,
+            })
+            .map(|t| t.to_string())
+            .collect();
+        out.push(toks.join(" ").replace("( ", "(").replace(" )", ")"));
+    }
+    // AKO expansion
+    let snapshot = out.clone();
+    for l in out.iter_mut() {
+        let toks: Vec<String> = l.split_whitespace().map(|s| s.to_string()).collect();
+        if let Some(pos) = toks.iter().position(|t| t.to_ascii_lowercase().starts_with("ako:")) {
+            let base = if toks[pos].len() > 4 { toks[pos][4..].to_string() } else { toks.get(pos + 1).cloned().unwrap_or_default() };
+            if let Some(b) = snapshot.iter().find(|x| first_word_lower(x) == ".model" && card_name(x) == base.to_ascii_lowercase()) {
+                let btoks: Vec<&str> = b.split_whitespace().collect();
+                let extra: Vec<String> = toks.iter().skip(pos + 1).filter(|t| t.contains('=')).cloned().collect();
+                let body = btoks[2..].join(" ");
+                let body = body.trim_end_matches(')').to_string();
+                *l = format!(".model {} {} {}{}", toks[1], body, extra.join(" "), if b.contains('(') { ")" } else { "" });
+            }
+        }
+    }
+    out
+}
+
+/// One vendor-model fixture.
+pub struct Fixture {
+    pub name: &'static str,
+    /// Path inside KiCad-Spice-Library/Models.
+    pub file: &'static str,
+    pub model: &'static str,
+    /// "model" (D / Q / M element) or "subckt".
+    pub kind: &'static str,
+    /// SPICE letter of the instance for `.model` kinds.
+    pub letter: char,
+    /// Device pin names of our part in the model's node order (`.bspart` model.spice.pins mapped
+    /// through live.pins); for `.model` kinds the SPICE element order.
+    pub node_order: &'static [&'static str],
+    /// Our part type and its pins in DEVICES.md order (pin names).
+    pub device: &'static str,
+    pub device_pins: &'static [&'static str],
+    /// Test circuit: (id, type, nets in DEVICES.md order, params JSON); one part is `vendor_part`.
+    pub parts: &'static [(&'static str, &'static str, &'static [&'static str], &'static str)],
+    pub vendor_part: &'static str,
+    /// Hand-written native instance line for the direct run (net names as in `parts`).
+    pub direct_line: &'static str,
+    pub analysis: &'static str,
+    pub signals: &'static [&'static str],
+}
+
+pub fn fixtures() -> Vec<Fixture> {
+    vec![
+        Fixture {
+            name: "1N4148 rectifier",
+            file: "Diode/DIODE2.lib",
+            model: "1N4148",
+            kind: "model",
+            letter: 'D',
+            node_order: &["anode", "cathode"],
+            device: "diode",
+            device_pins: &["anode", "cathode"],
+            parts: &[("V1", "vsin", &["IN", "0"], r#"{"amp":5,"freq":100000}"#), ("D1", "diode", &["IN", "OUT"], "{}"), ("R1", "res", &["OUT", "0"], r#"{"r":1000}"#), ("C1", "cap", &["OUT", "0"], r#"{"c":1e-9}"#)],
+            vendor_part: "D1",
+            direct_line: "D1 IN OUT 1N4148",
+            analysis: ".tran 10n 30u",
+            signals: &["V(OUT)", "I(V1)"],
+        },
+        Fixture {
+            name: "1N4007 forward/reverse sweep",
+            file: "Diode/DIODE2.lib",
+            model: "1N4007",
+            kind: "model",
+            letter: 'D',
+            node_order: &["anode", "cathode"],
+            device: "diode",
+            device_pins: &["anode", "cathode"],
+            parts: &[("V1", "vdc", &["IN", "0"], r#"{"v":1}"#), ("R1", "res", &["IN", "A"], r#"{"r":10}"#), ("D1", "diode", &["A", "0"], "{}")],
+            vendor_part: "D1",
+            direct_line: "D1 A 0 1N4007",
+            analysis: ".dc V1 -5 2 0.01",
+            signals: &["V(A)", "I(V1)"],
+        },
+        Fixture {
+            name: "1N5819 Schottky",
+            file: "Diode/DIODE2.lib",
+            model: "1N5819",
+            kind: "model",
+            letter: 'D',
+            node_order: &["anode", "cathode"],
+            device: "diode",
+            device_pins: &["anode", "cathode"],
+            parts: &[("V1", "vdc", &["IN", "0"], r#"{"v":1}"#), ("R1", "res", &["IN", "A"], r#"{"r":1}"#), ("D1", "diode", &["A", "0"], "{}")],
+            vendor_part: "D1",
+            direct_line: "D1 A 0 1N5819",
+            analysis: ".dc V1 -10 1.5 0.01",
+            signals: &["V(A)", "I(V1)"],
+        },
+        Fixture {
+            name: "1N4733A zener (subckt)",
+            file: "Diode/zener.lib",
+            model: "DI_1N4733A",
+            kind: "subckt",
+            letter: 'X',
+            node_order: &["anode", "cathode"],
+            device: "diode",
+            device_pins: &["anode", "cathode"],
+            parts: &[("V1", "vdc", &["IN", "0"], r#"{"v":10}"#), ("R1", "res", &["IN", "K"], r#"{"r":100}"#), ("D1", "diode", &["0", "K"], "{}")],
+            vendor_part: "D1",
+            direct_line: "XD1 0 K DI_1N4733A",
+            analysis: ".dc V1 -2 12 0.02",
+            signals: &["V(K)", "I(V1)"],
+        },
+        Fixture {
+            name: "2N2222 common emitter",
+            file: "Transistor/BJT/BJT.lib",
+            model: "2N2222",
+            kind: "model",
+            letter: 'Q',
+            node_order: &["c", "b", "e"],
+            device: "npn",
+            device_pins: &["c", "b", "e"],
+            parts: &[
+                ("VCC", "vdc", &["VCC", "0"], r#"{"v":12}"#),
+                ("V1", "vsin", &["IN", "0"], r#"{"amp":0.5,"freq":10000,"offset":1.2}"#),
+                ("RB", "res", &["IN", "B"], r#"{"r":4700}"#),
+                ("RC", "res", &["VCC", "C"], r#"{"r":1000}"#),
+                ("Q1", "npn", &["C", "B", "0"], "{}"),
+            ],
+            vendor_part: "Q1",
+            direct_line: "Q1 C B 0 2N2222",
+            analysis: ".tran 0.1u 300u",
+            signals: &["V(C)", "V(B)", "I(VCC)"],
+        },
+        Fixture {
+            name: "2N3906 PNP switch",
+            file: "Transistor/BJT/BJT.lib",
+            model: "2N3906",
+            kind: "model",
+            letter: 'Q',
+            node_order: &["c", "b", "e"],
+            device: "pnp",
+            device_pins: &["c", "b", "e"],
+            parts: &[
+                ("VCC", "vdc", &["VCC", "0"], r#"{"v":5}"#),
+                ("V1", "vpulse", &["DRV", "0"], r#"{"v1":5,"v2":0,"delay":1e-6,"rise":1e-8,"fall":1e-8,"width":4e-6,"period":1e-5}"#),
+                ("RB", "res", &["DRV", "B"], r#"{"r":4700}"#),
+                ("Q1", "pnp", &["OUT", "B", "VCC"], "{}"),
+                ("RL", "res", &["OUT", "0"], r#"{"r":1000}"#),
+            ],
+            vendor_part: "Q1",
+            direct_line: "Q1 OUT B VCC 2N3906",
+            analysis: ".tran 5n 20u",
+            signals: &["V(OUT)", "V(B)", "I(VCC)"],
+        },
+        Fixture {
+            name: "BC547B output curves",
+            file: "Transistor/BJT/BJT.lib",
+            model: "BC547B",
+            kind: "model",
+            letter: 'Q',
+            node_order: &["c", "b", "e"],
+            device: "npn",
+            device_pins: &["c", "b", "e"],
+            parts: &[("VC", "vdc", &["C", "0"], r#"{"v":5}"#), ("IB", "idc", &["B", "0"], r#"{"i":2e-5}"#), ("Q1", "npn", &["C", "B", "0"], "{}")],
+            vendor_part: "Q1",
+            direct_line: "Q1 C B 0 BC547B",
+            analysis: ".dc VC 0 10 0.02",
+            signals: &["V(B)", "I(VC)"],
+        },
+        Fixture {
+            name: "2N7002 VDMOS load switch",
+            file: "Transistor/FET/MOS.lib",
+            model: "2N7002",
+            kind: "model",
+            letter: 'M',
+            node_order: &["d", "g", "s"],
+            device: "nmos",
+            device_pins: &["d", "g", "s"],
+            parts: &[
+                ("VDD", "vdc", &["VDD", "0"], r#"{"v":10}"#),
+                ("V1", "vpulse", &["G0", "0"], r#"{"v1":0,"v2":5,"delay":1e-6,"rise":2e-8,"fall":2e-8,"width":4e-6,"period":1e-5}"#),
+                ("RG", "res", &["G0", "G"], r#"{"r":100}"#),
+                ("RD", "res", &["VDD", "D"], r#"{"r":100}"#),
+                ("M1", "nmos", &["D", "G", "0"], "{}"),
+            ],
+            vendor_part: "M1",
+            direct_line: "M1 D G 0 2N7002",
+            analysis: ".tran 5n 20u",
+            signals: &["V(D)", "V(G)", "I(VDD)"],
+        },
+        Fixture {
+            name: "BSS84 P-channel VDMOS",
+            file: "Transistor/FET/MOS.lib",
+            model: "BSS84",
+            kind: "model",
+            letter: 'M',
+            node_order: &["d", "g", "s"],
+            device: "pmos",
+            device_pins: &["d", "g", "s"],
+            parts: &[("VDD", "vdc", &["VDD", "0"], r#"{"v":10}"#), ("VG", "vdc", &["G", "0"], r#"{"v":10}"#), ("M1", "pmos", &["D", "G", "VDD"], "{}"), ("RD", "res", &["D", "0"], r#"{"r":1000}"#)],
+            vendor_part: "M1",
+            direct_line: "M1 D G VDD BSS84",
+            analysis: ".dc VG 0 10 0.02",
+            signals: &["V(D)", "I(VDD)"],
+        },
+        Fixture {
+            name: "AO3400 subckt MOSFET (pins d g s = 4 1 2)",
+            file: "Transistor/FET/AO3400.lib",
+            model: "AO3400",
+            kind: "subckt",
+            letter: 'X',
+            // .SUBCKT AO3400 4 1 2: node 4 = drain, 1 = gate, 2 = source
+            node_order: &["d", "g", "s"],
+            device: "nmos",
+            device_pins: &["d", "g", "s"],
+            parts: &[("VDD", "vdc", &["VDD", "0"], r#"{"v":5}"#), ("VG", "vdc", &["G", "0"], r#"{"v":0}"#), ("RD", "res", &["VDD", "D"], r#"{"r":10}"#), ("M1", "nmos", &["D", "G", "0"], "{}")],
+            vendor_part: "M1",
+            direct_line: "XM1 D G 0 AO3400",
+            analysis: ".dc VG 0 4 0.01",
+            signals: &["V(D)", "I(VDD)"],
+        },
+        Fixture {
+            name: "LM358 inverting amplifier (subckt pins 1 2 99 50 28)",
+            file: "Operational Amplifier/Lm358.mod",
+            model: "LM358/NS",
+            kind: "subckt",
+            letter: 'X',
+            // .SUBCKT LM358/NS 1 2 99 50 28: in+ in- v+ v- out
+            node_order: &["in+", "in-", "v+", "v-", "out"],
+            device: "opamp",
+            device_pins: &["in+", "in-", "out", "v+", "v-"],
+            parts: &[
+                ("VCC", "vdc", &["VCC", "0"], r#"{"v":15}"#),
+                ("VEE", "vdc", &["0", "VEE"], r#"{"v":15}"#),
+                ("V1", "vsin", &["IN", "0"], r#"{"amp":0.5,"freq":1000}"#),
+                ("R1", "res", &["IN", "INN"], r#"{"r":10000}"#),
+                ("R2", "res", &["INN", "OUT"], r#"{"r":100000}"#),
+                ("U1", "opamp", &["0", "INN", "OUT", "VCC", "VEE"], "{}"),
+                ("RL", "res", &["OUT", "0"], r#"{"r":10000}"#),
+            ],
+            vendor_part: "U1",
+            direct_line: "XU1 0 INN VCC VEE OUT LM358/NS",
+            analysis: ".tran 1u 3m",
+            signals: &["V(OUT)", "V(INN)", "I(VCC)"],
+        },
+        Fixture {
+            name: "TL072 follower (subckt pins 1 2 3 4 5)",
+            file: "Operational Amplifier/Tl072.mod",
+            model: "TL072",
+            kind: "subckt",
+            letter: 'X',
+            node_order: &["in+", "in-", "v+", "v-", "out"],
+            device: "opamp",
+            device_pins: &["in+", "in-", "out", "v+", "v-"],
+            parts: &[
+                ("VCC", "vdc", &["VCC", "0"], r#"{"v":15}"#),
+                ("VEE", "vdc", &["0", "VEE"], r#"{"v":15}"#),
+                ("V1", "vpulse", &["IN", "0"], r#"{"v1":-5,"v2":5,"delay":1e-6,"rise":1e-8,"fall":1e-8,"width":1e-5,"period":2e-5}"#),
+                ("U1", "opamp", &["IN", "OUT", "OUT", "VCC", "VEE"], "{}"),
+                ("RL", "res", &["OUT", "0"], r#"{"r":2000}"#),
+            ],
+            vendor_part: "U1",
+            direct_line: "XU1 IN OUT VCC VEE OUT TL072",
+            analysis: ".tran 10n 40u",
+            signals: &["V(OUT)", "I(VCC)"],
+        },
+    ]
+}
+
+/// Build a `.bsc` JSON from a compact part list (pins via net labels, "0" = ground).
+fn bsc(parts: &[(&str, &str, &[&str], &str)]) -> String {
+    let mut ps = vec![];
+    let mut labels = vec![];
+    let mut x = 0;
+    let mut g = 0;
+    for (id, ty, nets, p) in parts {
+        let mut pins = vec![];
+        for n in nets.iter() {
+            x += 2;
+            pins.push(format!("[{x},0]"));
+            if *n == "0" {
+                g += 1;
+                ps.push(format!(r#"{{"id":"GND{g}","type":"gnd","pins":[[{x},0]]}}"#));
+            } else {
+                labels.push(format!(r#"{{"name":"{n}","at":[{x},0]}}"#));
+            }
+        }
+        ps.push(format!(r#"{{"id":"{id}","type":"{ty}","pins":[{}],"p":{p}}}"#, pins.join(",")));
+    }
+    format!(r#"{{"bsc":1,"name":"vendor check","parts":[{}],"wires":[],"labels":[{}]}}"#, ps.join(","), labels.join(","))
+}
+
+/// Remove the built-in export of `id` (its element line, its `.model` card, and helper elements
+/// such as body diodes) from an exported netlist.
+fn strip_part(net: &str, id: &str) -> String {
+    let up = id.to_ascii_uppercase();
+    net.lines()
+        .filter(|l| {
+            let t = l.trim_start();
+            let first = t.split_whitespace().next().unwrap_or("").to_ascii_uppercase();
+            // the element itself, or helpers the exporter adds (DM1_BODY, CM1_GS, RC1_ESR)
+            let elem = first == up || first.starts_with(&format!("{up}_")) || (first.len() > 1 && first[1..].starts_with(&format!("{up}_")));
+            let model = t.to_ascii_lowercase().starts_with(".model") && t.split_whitespace().nth(1).map(|n| n.to_ascii_uppercase().ends_with(&format!("_{up}"))).unwrap_or(false);
+            let comment = t.starts_with(&format!("* {id} "));
+            !(elem || model || comment)
+        })
+        .map(|l| format!("{l}\n"))
+        .collect()
+}
+
+#[derive(Clone, Debug, Default, Serialize)]
+pub struct VendorSignal {
+    pub name: String,
+    pub max_abs: f64,
+    pub range: f64,
     pub pass: bool,
 }
 
+#[derive(Clone, Debug, Default, Serialize)]
+pub struct VendorResult {
+    pub name: String,
+    pub file: String,
+    pub model: String,
+    pub analysis: String,
+    /// Instance line our path produced and the direct one.
+    pub ours_line: String,
+    pub direct_line: String,
+    /// Extracted + converted model text (what our path inlines).
+    pub model_text: String,
+    pub signals: Vec<VendorSignal>,
+    #[serde(skip)]
+    pub plot: Option<(Vec<f64>, Vec<f64>, Vec<f64>, String)>,
+    pub error: Option<String>,
+    pub pass: bool,
+}
+
+/// Tolerance: same simulator on the same equations, so differences are numerical noise only.
+pub const VENDOR_REL: f64 = 1e-6;
+
+/// Default library location: sources/models/KiCad-Spice-Library in this or a parent / sibling
+/// repository checkout.
 pub fn default_library() -> Option<PathBuf> {
+    let mut roots = vec![];
+    if let Ok(cwd) = std::env::current_dir() {
+        roots.extend(cwd.ancestors().map(|p| p.to_path_buf()));
+    }
+    if let Ok(exe) = std::env::current_exe() {
+        roots.extend(exe.ancestors().map(|p| p.to_path_buf()));
+    }
+    for r in roots {
+        for cand in [r.join("sources/models/KiCad-Spice-Library"), r.join("BetterSPICE/sources/models/KiCad-Spice-Library")] {
+            if cand.join("Models").is_dir() {
+                return Some(cand);
+            }
+        }
+    }
     None
 }
-pub fn run_all(_dir: &Path) -> Vec<VendorResult> {
-    vec![]
+
+pub fn run_fixture(lib: &Path, f: &Fixture) -> VendorResult {
+    let mut r = VendorResult { name: f.name.into(), file: f.file.into(), model: f.model.into(), analysis: f.analysis.into(), direct_line: f.direct_line.into(), ..Default::default() };
+    let path = lib.join("Models").join(f.file);
+    let fail = |mut r: VendorResult, m: String| {
+        r.error = Some(m);
+        r
+    };
+    let text = match read_model_file(&path) {
+        Ok(t) => t,
+        Err(e) => return fail(r, e),
+    };
+    let lines = match extract(&text, f.model, f.file) {
+        Ok(l) => l,
+        Err(e) => return fail(r, e),
+    };
+    let conv = convert(&lines);
+    r.model_text = conv.join("\n");
+    let c = match bs_engine::load(&bsc(f.parts)) {
+        Ok(c) => c,
+        Err(d) => return fail(r, format!("fixture {} does not load: {}", f.name, d.iter().map(|x| x.message.clone()).collect::<Vec<_>>().join(" | "))),
+    };
+    let Some(p) = c.part(f.vendor_part) else { return fail(r, format!("fixture {} has no part {}", f.name, f.vendor_part)) };
+    // pin mapping: model node k <- our pin named node_order[k]
+    let mut nodes = vec![];
+    for want in f.node_order {
+        let Some(k) = f.device_pins.iter().position(|d| d == want) else {
+            return fail(r, format!("{}: model node function {want} is not a pin of {} ({:?})", f.name, f.device, f.device_pins));
+        };
+        nodes.push(bs_engine::export::spice_net_name(&c, p.nets[k]));
+    }
+    let inst = format!("{}{}", f.letter, f.vendor_part.to_ascii_uppercase());
+    r.ours_line = format!("{inst} {} {}", nodes.join(" "), f.model);
+    let base = strip_part(&bs_engine::export::to_spice(&c), f.vendor_part);
+    // vendor models run with ngspice's default tolerances, as Simulate runs them (some macromodels,
+    // e.g. LM358/NS, stop with "timestep too small" at reltol 1e-6 in a direct run as well)
+    let opts = "* default ngspice options";
+    let ours_deck = format!("{base}{}\n* vendor model {} from {} (extracted, converted)\n{}\n{opts}\n{}\n.end\n", r.ours_line, f.model, f.file, r.model_text, f.analysis);
+    let direct_deck = format!("{base}{}\n.include \"{}\"\n{opts}\n{}\n.end\n", f.direct_line, path.to_string_lossy().replace('\\', "/"), f.analysis);
+    if let Ok(dir) = std::env::var("BSPICE_VENDOR_DUMP") {
+        let stem: String = f.model.chars().map(|c| if c.is_ascii_alphanumeric() { c } else { '_' }).collect();
+        let _ = std::fs::write(Path::new(&dir).join(format!("{stem}.ours.cir")), &ours_deck);
+        let _ = std::fs::write(Path::new(&dir).join(format!("{stem}.direct.cir")), &direct_deck);
+    }
+    let ours = match bs_ngspice::run_ngspice(&ours_deck, None) {
+        Ok(w) => w,
+        Err(e) => return fail(r, format!("ngspice rejects our converted netlist for {}: {} ({})", f.model, e.message, e.log.join(" | "))),
+    };
+    let direct = match bs_ngspice::run_ngspice(&direct_deck, None) {
+        Ok(w) => w,
+        Err(e) => return fail(r, format!("ngspice rejects the direct run of {} ({}): {} ({})", f.model, f.file, e.message, e.log.join(" | "))),
+    };
+    if !f.analysis.starts_with(".op") && (ours.x.len() < 2 || direct.x.len() < 2) {
+        return fail(r, format!("{}: the analysis `{}` produced {} / {} points (ours / direct); nothing to compare.", f.name, f.analysis, ours.x.len(), direct.x.len()));
+    }
+    let mut all = true;
+    for s in f.signals {
+        let (Some(a), Some(b)) = (ours.get(s), direct.get(s)) else {
+            all = false;
+            r.signals.push(VendorSignal { name: s.to_string(), max_abs: f64::NAN, ..Default::default() });
+            continue;
+        };
+        // dc sweeps may run downward: sort both on x
+        let sorted = |x: &[f64], y: &[f64]| -> (Vec<f64>, Vec<f64>) {
+            let mut idx: Vec<usize> = (0..x.len()).collect();
+            idx.sort_by(|&i, &j| x[i].partial_cmp(&x[j]).unwrap_or(std::cmp::Ordering::Equal));
+            (idx.iter().map(|&i| x[i]).collect(), idx.iter().map(|&i| y[i]).collect())
+        };
+        let (oxs, oys) = sorted(&ours.x, &a.values);
+        let (dxs, dys) = sorted(&direct.x, &b.values);
+        let g = union_grid(&oxs, &dxs);
+        let (ya, yb): (Vec<f64>, Vec<f64>) = if ours.x.is_empty() {
+            (a.values.clone(), b.values.clone())
+        } else {
+            (g.iter().map(|&x| interp(&oxs, &oys, x)).collect(), g.iter().map(|&x| interp(&dxs, &dys, x)).collect())
+        };
+        let st = stats(if g.is_empty() { &[0.0] } else { &g }, &ya, &yb);
+        let floor: f64 = if s.starts_with("I(") { 1e-12 } else { 1e-9 };
+        let pass = st.max_abs <= floor.max(VENDOR_REL * st.range.max(st.max_ref));
+        all &= pass;
+        if r.plot.is_none() && !g.is_empty() {
+            r.plot = Some((g.clone(), ya.clone(), yb.clone(), s.to_string()));
+        }
+        r.signals.push(VendorSignal { name: s.to_string(), max_abs: st.max_abs, range: st.range, pass });
+    }
+    r.pass = all && !r.signals.is_empty();
+    r
 }
-pub fn text_table(_r: &[VendorResult]) -> String {
-    String::new()
+
+pub fn run_all(lib: &Path) -> Vec<VendorResult> {
+    fixtures().iter().map(|f| run_fixture(lib, f)).collect()
 }
-pub fn html(_r: &[VendorResult]) -> String {
-    String::new()
+
+pub fn text_table(rs: &[VendorResult]) -> String {
+    let mut s = String::from("model                                               signal      max |ours - direct|   range         result\n");
+    for r in rs {
+        if let Some(e) = &r.error {
+            s.push_str(&format!("{:<52}{:<12}{}  FAIL\n", r.name, "-", e));
+            continue;
+        }
+        for v in &r.signals {
+            s.push_str(&format!("{:<52}{:<12}{:<22}{:<14}{}\n", r.name, v.name, format!("{:.3e}", v.max_abs), format!("{:.3e}", v.range), if v.pass { "PASS" } else { "FAIL" }));
+        }
+    }
+    s
+}
+
+pub fn html(rs: &[VendorResult]) -> String {
+    let mut h = page_head("BetterSPICE vendor-model check");
+    let (_, nv) = crate::versions();
+    let pass = rs.iter().filter(|r| r.pass).count();
+    h.push_str("<main><h1>Vendor-model check</h1>");
+    h.push_str(&format!(
+        "<div class=\"sub\">Generated {} · {} · models from KiCad-Spice-Library · {} / {} pass</div>",
+        now_utc(),
+        esc(&nv),
+        pass,
+        rs.len()
+    ));
+    h.push_str("<p>Each model is used in a small circuit through our vendor path (file read with encoding detection, the named <code>.model</code> / <code>.subckt</code> extracted with its dependencies, LTspice-only parameters removed, <code>ako:</code> expanded, our DEVICES.md pins mapped to the model's node order) and compared with a direct ngspice run that <code>.include</code>s the untouched vendor file with a hand-written instance line. Both run in ngspice, so they must agree to numerical noise: tolerance 1e-6 of the signal range.</p>");
+    h.push_str("<table><tr><th>fixture</th><th>file</th><th>analysis</th><th>signals</th><th>worst |ours − direct|</th><th>result</th></tr>");
+    for r in rs {
+        let worst = r.signals.iter().map(|s| s.max_abs).fold(0.0f64, f64::max);
+        h.push_str(&format!(
+            "<tr><td>{}</td><td class=\"sub\">{}</td><td>{}</td><td>{}</td><td class=\"n\">{}</td><td>{}</td></tr>",
+            esc(&r.name),
+            esc(&r.file),
+            esc(&r.analysis),
+            esc(&r.signals.iter().map(|s| s.name.clone()).collect::<Vec<_>>().join(", ")),
+            match &r.error {
+                Some(e) => esc(e),
+                None => format!("{worst:.3e}"),
+            },
+            if r.pass { "<span class=\"pass\">PASS</span>" } else { "<span class=\"fail\">FAIL</span>" }
+        ));
+    }
+    h.push_str("</table>");
+    for r in rs {
+        h.push_str(&format!("<h2>{}</h2><div class=\"kv\"><div>our instance</div><div><code>{}</code></div><div>direct instance</div><div><code>{}</code></div></div>", esc(&r.name), esc(&r.ours_line), esc(&r.direct_line)));
+        if let Some((x, a, b, s)) = &r.plot {
+            let (dx, dy) = crate::compare::decimate(x, &[a, b], 300);
+            let logx = false;
+            h.push_str(&format!(
+                "<div class=\"plot\">{}</div>",
+                chart(
+                    &[
+                        Trace { x: &dx, y: &dy[0], color: "var(--tr1)", dashed: false, width: 2.0, label: "our vendor path" },
+                        Trace { x: &dx, y: &dy[1], color: "var(--ng)", dashed: true, width: 1.2, label: "direct ngspice" },
+                    ],
+                    &Axes { log_x: logx, x_unit: if r.analysis.starts_with(".tran") { "s" } else { "V" }, y_unit: if s.starts_with("I(") { "A" } else { "V" }, title: s, ..Axes::default() }
+                )
+            ));
+        }
+        h.push_str(&format!("<details><summary>Extracted and converted model text</summary><pre>{}</pre></details>", esc(&r.model_text)));
+    }
+    h.push_str("</main></body></html>\n");
+    h
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn extract_with_dependencies_and_conversion() {
+        let lib = "* test\r\n.model DX D(IS=1e-14)\r\n.SUBCKT FOO 1 2\r\nD1 1 2 DX\r\nX1 1 2 BAR\r\n.ENDS\r\n.subckt BAR a b\r\nR1 a b 1k\r\n.ends BAR\r\n.model Q1 NPN(IS=1e-14 BF=100\r\n+ mfg=Acme Vceo=40)\r\n.model Q2 ako: Q1 NPN Vceo=30\r\n";
+        let text = lib.replace("\r\n", "\n");
+        let l = extract(&text, "foo", "t.lib").unwrap();
+        let joined = l.join("\n").to_ascii_lowercase();
+        assert!(joined.contains(".model dx") && joined.contains(".subckt bar") && joined.contains(".subckt foo"), "{joined}");
+        let q = convert(&extract(&text, "Q2", "t.lib").unwrap());
+        let qj = q.join("\n");
+        assert!(!qj.to_ascii_lowercase().contains("mfg") && !qj.to_ascii_lowercase().contains("vceo"), "{qj}");
+        assert!(qj.contains(".model Q2 NPN"), "{qj}");
+        assert!(extract(&text, "nothere", "t.lib").unwrap_err().contains("no .model or .subckt named nothere"));
+    }
 }

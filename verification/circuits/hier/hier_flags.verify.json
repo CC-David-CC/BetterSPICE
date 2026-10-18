@@ -1,0 +1,1 @@
+{"note":"Hierarchical netlist: an embedded and a file sheet, power flags, a global label; checks net-name mapping (S1/..., S1/N@x,y) to ngspice nodes.","analyses":[{"type":"op"},{"type":"dc","source":"V1","start":0,"stop":10,"step":0.5}]}

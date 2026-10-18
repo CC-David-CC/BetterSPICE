@@ -1,6 +1,6 @@
 // Engineering number formatting and parsing ("4.7k", "10 µ", "1e-6").
 const PREFIX: [number, string][] = [[1e12, 'T'], [1e9, 'G'], [1e6, 'M'], [1e3, 'k'], [1, ''], [1e-3, 'm'], [1e-6, 'µ'], [1e-9, 'n'], [1e-12, 'p'], [1e-15, 'f']];
-export const TS = ' '; // thin space between figure and unit
+export const TS = '⁠ ⁠'; // thin space held by word joiners: figure and unit never split across lines
 
 export function eng(v: number, unit = '', digits = 3): string {
   if (v === undefined || v === null || !isFinite(v)) return '–';

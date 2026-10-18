@@ -18,6 +18,7 @@ const browser = await puppeteer.launch({ executablePath: process.env.CHROME ?? '
 const page = await browser.newPage();
 await page.goto(url, { waitUntil: 'load' });
 await page.waitForFunction(() => !!window.__bs, { timeout: 15000 });
+await new Promise(r => setTimeout(r, 2000)); // taxonomy hotkeys register after taxonomy.json loads
 const { cmds, ekeys } = await page.evaluate(() => ({ cmds: window.__bs.commands(), ekeys: window.__bs.editorKeys() }));
 await browser.close();
 
@@ -58,6 +59,13 @@ for (const r of rows) {
   const m = /^Shift\+([A-Z])$/.exec(r.key);
   if (m && r.scope !== 'editor' && edPlain.has(m[1]) && !edPlain.has(r.key)) problems.push(`${r.key}: shell command ${r.id}, but the editor treats Shift+${m[1]} like ${m[1]} (${edPlain.get(m[1])})`);
   if (m && r.scope === 'editor' && !edPlain.has(r.key)) problems.push(`${r.key}: ${r.id} expects the editor to handle it`);
+}
+
+// The editor's Ctrl handler ignores Alt and Shift for its Ctrl+letter keys (except where it lists the Shift variant).
+for (const r of rows) {
+  const m = /^Ctrl\+(Alt\+)?(Shift\+)?([A-Z])$/.exec(r.key);
+  if (!m || (!m[1] && !m[2]) || r.scope === 'editor') continue;
+  if (edPlain.has('Ctrl+' + m[3]) && !edPlain.has(r.key)) problems.push(`${r.key}: shell command ${r.id}, but the editor's Ctrl+${m[3]} (${edPlain.get('Ctrl+' + m[3])}) catches it`);
 }
 
 const esc = s => s.replace(/\|/g, '\|');

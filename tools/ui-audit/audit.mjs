@@ -72,6 +72,7 @@ const SCENARIOS = [
   { name: 'dock-bode', steps: [bs(() => window.__bs.run('view.bode'))] },
   { name: 'dock-fft', steps: [bs(() => window.__bs.run('view.fft'))] },
   { name: 'dock-cursors', steps: [click('.scope-h .r .tb:nth-child(3)')] },
+  { name: 'dock-logic', steps: [bs(() => window.__bs.run('view.logic'))] },
   { name: 'dock-console', steps: [bs(() => window.__bs.demoConsole())] },
   { name: 'dock-diagnostics', steps: [bs(() => window.__bs.demoDiags())] },
   { name: 'dock-activity', steps: [bs(() => window.__bs.demoActivity())] },
@@ -83,10 +84,12 @@ const SCENARIOS = [
   { name: 'analysis-op', steps: [bs(() => window.__bs.runAnalysis('op'))] },
   { name: 'analysis-step', steps: [bs(() => window.__bs.runAnalysis('step'))] },
   { name: 'analysis-fft', steps: [bs(() => window.__bs.runAnalysis('fft'))] },
+  { name: 'split-crossprobe', steps: [bs(() => window.__bs.runAnalysis('tran')), bs(() => window.__bs.run('view.split')), bs(() => window.__bs.crossProbe()), async () => sleep(5000)] },
   { name: 'split', steps: [bs(() => window.__bs.runAnalysis('tran')), bs(() => window.__bs.run('view.split'))] },
   ...['tran', 'ac', 'dc', 'op', 'step', 'fft'].map(k => ({ name: `setup-${k}`, steps: [bs(k2 => window.__bs.setup(k2), k)] })),
   ...[0, 1, 2, 3, 4, 5, 6].map(i => ({ name: `wizard-step${i + 1}`, steps: [bs(n => window.__bs.wizard(n), i)] })),
   ...[['D1', 'library'], ['D1', 'quick'], ['U1', 'advanced'], ['RL', 'quick'], ['C1', 'library']].map(([id, tab]) => ({ name: `model-${id}-${tab}`, steps: [bs((i, t) => window.__bs.model(i, t), id, tab)] })),
+  { name: 'export-image', steps: [bs(() => window.__bs.run('file.exportPng'))] },
   { name: 'import-report', steps: [bs(() => window.__bs.importDemo())] },
   { name: 'shortcuts', steps: [bs(() => window.__bs.run('help.shortcuts'))] },
   { name: 'about', steps: [bs(() => window.__bs.run('help.about'))] },
@@ -102,13 +105,14 @@ async function main() {
   let total = 0;
   const errors = [];
   try {
-    const page = await browser.newPage();
-    globalThis.page = page;
+    let page = await browser.newPage();
+    const fresh = async () => { try { await page.close(); } catch { /* gone */ } page = await browser.newPage(); page.on('pageerror', e => errors.push(`page error: ${e.message}`)); };
     page.on('pageerror', e => errors.push(`page error: ${e.message}`));
     for (const [w, h] of sizes) {
       await page.setViewport({ width: w, height: h, deviceScaleFactor: 1 });
       for (const sc of SCENARIOS) {
         if (only && !sc.name.includes(only)) continue;
+        try {
         await page.goto(server.url + '?audit=1' + (sc.query ? '&' + sc.query : ''), { waitUntil: 'networkidle0' });
         await page.evaluate(() => document.fonts.ready);
         await page.waitForFunction(() => !!window.__bs, { timeout: 5000 });
@@ -124,6 +128,11 @@ async function main() {
           for (const p of probs) console.log(`   [${p.kind}] ${p.where}  “${p.text}”${p.detail ? '  (' + p.detail + ')' : ''}`);
         } else console.log(`✓ ${tag}`);
         if (shots) await page.screenshot({ path: path.join(shotDir, `${w}x${h}-${sc.name}.png`) });
+        } catch (e) {
+          errors.push(`${w}x${h} ${sc.name}: scenario failed: ${e.message}`);
+          console.log(`! ${w}x${h} ${sc.name}: ${e.message}`);
+          await fresh(); await page.setViewport({ width: w, height: h, deviceScaleFactor: 1 });
+        }
       }
     }
   } finally {
