@@ -1,0 +1,13 @@
+{
+ "note": "+5 / -5 V square wave into 1 kOhm and the 1N4148 card (TT 20 ns, CJO 4 pF).",
+ "analyses": [
+  {
+   "type": "op"
+  },
+  {
+   "type": "tran",
+   "stop": 1.4e-06,
+   "maxStep": 1e-09
+  }
+ ]
+}

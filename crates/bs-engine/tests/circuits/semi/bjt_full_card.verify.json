@@ -1,0 +1,22 @@
+{
+ "note": "BC547B card with CJS/ISS substrate, AREA/AREAB/AREAC, TLEV 1 / TLEVC 1 coefficients at 80 C (TNOM 40); 2N3904 with TLEV 3 at 60 C; lateral-substrate PNP and SUBS=-1 NPN.",
+ "analyses": [
+  {
+   "type": "op"
+  },
+  {
+   "type": "dc",
+   "source": "VB",
+   "start": 0,
+   "stop": 1.2,
+   "step": 0.01
+  },
+  {
+   "type": "ac",
+   "source": "VB",
+   "fstart": 10,
+   "fstop": 1000000000.0,
+   "ppd": 10
+  }
+ ]
+}

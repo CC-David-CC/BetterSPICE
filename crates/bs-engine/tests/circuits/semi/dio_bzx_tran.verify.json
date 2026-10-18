@@ -1,0 +1,10 @@
+{
+ "note": "10 V 10 kHz sine through 1 kOhm into the BZX84C5V1 card: breakdown, forward and junction charge.",
+ "analyses": [
+  {
+   "type": "tran",
+   "stop": 0.0002,
+   "maxStep": 2e-07
+  }
+ ]
+}

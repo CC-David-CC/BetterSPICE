@@ -1,0 +1,22 @@
+{
+ "note": "The synthetic card at 100 C with TNOM 50 C: TLEV 1 + TLEVC 1, and TLEV 2 + TLEVC 0 with GAP1/GAP2, TM1, TTT1, TRS.",
+ "analyses": [
+  {
+   "type": "op"
+  },
+  {
+   "type": "dc",
+   "source": "V1",
+   "start": -14,
+   "stop": 1.2,
+   "step": 0.02
+  },
+  {
+   "type": "ac",
+   "source": "V1",
+   "fstart": 1000.0,
+   "fstop": 1000000000.0,
+   "ppd": 10
+  }
+ ]
+}

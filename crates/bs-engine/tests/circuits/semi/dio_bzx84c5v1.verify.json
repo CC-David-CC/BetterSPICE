@@ -1,0 +1,15 @@
+{
+ "note": "BZX84C5V1 vendor card (IKF, BV knee matched to IBV = 108 mA): 0..15 V through 470 Ohm into the cathode.",
+ "analyses": [
+  {
+   "type": "op"
+  },
+  {
+   "type": "dc",
+   "source": "V1",
+   "start": -2,
+   "stop": 15,
+   "step": 0.05
+  }
+ ]
+}

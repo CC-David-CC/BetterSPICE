@@ -1048,6 +1048,46 @@
     "file": "power-management/ldo-power-good-sequencing.bsc"
   },
   {
+    "category": "Power management",
+    "family": "power",
+    "slug": "uc3843-boost-12v-to-24v",
+    "name": "UC3843 current-mode boost 12 V → 24 V",
+    "description": "U1 (UC3843-class peak-current-mode controller, 100 kHz) turns M1 on at every clock tick and off when the current-sense voltage on RS reaches (COMP − 1.4 V) / 3. Slope compensation (30 mV/µs) keeps the inner loop stable at 50 % duty and 150 ns of leading-edge blanking hides the turn-on spike. The error amplifier compares FB with 2.5 V: R1/R2 set 2.5 × (1 + 86.4k/10k) = 24 V; RC/CC/CP compensate the outer loop. Watch I L1 ramp up and down every cycle and V out settle at 24 V after the 2 ms soft start.",
+    "file": "power-management/uc3843-boost-12v-to-24v.bsc"
+  },
+  {
+    "category": "Power management",
+    "family": "power",
+    "slug": "tl494-buck-12v-to-5v",
+    "name": "TL494 voltage-mode buck 12 V → 5 V",
+    "description": "U1 (TL494-class voltage-mode PWM, 100 kHz) compares COMP with its 2 V sawtooth: the duty is (COMP − 0.5 V) / 2 V. S1 (the switch it drives) chops 12 V, D1 freewheels and L1/C1 average it to 5 V for the 5 Ω load. The error amplifier integrates FB − 0.8 V on CC (680 nF, a slow loop that stays below the 2.3 kHz LC resonance); the reference ramps up over 1 ms (soft start). V out reaches 5.0 V in about 6 ms without overshoot.",
+    "file": "power-management/tl494-buck-12v-to-5v.bsc"
+  },
+  {
+    "category": "Power management",
+    "family": "power",
+    "slug": "tps40200-buck-bootstrap-driver",
+    "name": "Buck controller with a bootstrapped high-side NMOS",
+    "description": "A TPS40200-class voltage-mode controller (U1, 200 kHz, 0.7 V reference) drives an N-channel high-side switch through U2, a high-side gate driver (high_boot): HO swings between HS (= SW) and VB, and CB is recharged by U2’s internal bootstrap diode from VDD each time SW falls below ground while D1 freewheels. R1/R2 set 0.7 × (1 + 37.4k/10k) = 3.32 V at 1 A. Compare V(HO) with V(SW): the gate rides 11 V above the switch node.",
+    "file": "power-management/tps40200-buck-bootstrap-driver.bsc"
+  },
+  {
+    "category": "Power management",
+    "family": "power",
+    "slug": "pfc-transition-mode-boost",
+    "name": "Transition-mode PFC: line current follows the sine",
+    "description": "An L6562-class transition-mode PFC (U1) boosts the rectified 120 V line into a 400 V bus (VO stands for the bus capacitor held by the next stage). COMP is held at 1.5 V, so every on-time lasts 5 µs; the next cycle starts when the inductor current returns to zero (RSH → E1 → ZCD on RT). The peak inductor current is then Vin(t) · ton / L, and its average, Vin(t) · ton / (2 L), follows the line voltage: a sinusoidal input current at power factor ≈ 1. The switching frequency drops near the line peak and rises near the zero crossings.",
+    "file": "power-management/pfc-transition-mode-boost.bsc"
+  },
+  {
+    "category": "Power management",
+    "family": "power",
+    "slug": "llc-half-bridge-resonance",
+    "name": "LLC half bridge at resonance",
+    "description": "U1 (pwmctl llc, 13-pin form) drives a half bridge (S1 high side, S2 low side, D1/D2 body diodes) at 50 % duty with 100 ns dead time. The square wave on SW feeds the series resonant tank Lr (50 µH) / Cr (50 nF), resonant at 1/(2π√(Lr·Cr)) = 100.7 kHz, with Lm (250 µH) and the 100 Ω load in parallel. Running at resonance the tank current is a clean sine and the load sees close to the fundamental, 2·Vbus/π = 64 V peak (about 59 V here, after the dead time and the body diodes). Change fmin/fmax (the frequency range of U1) below or above 100 kHz to see the LLC gain curve: more gain below resonance, less above.",
+    "file": "power-management/llc-half-bridge-resonance.bsc"
+  },
+  {
     "category": "Protection",
     "family": "protection",
     "slug": "tvs-surge-clamp",
