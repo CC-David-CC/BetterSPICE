@@ -8,7 +8,7 @@ Set NGSPICE_DIR to the folder holding ngspice.dll (default: KiCad 10).
 import ctypes, json, math, os, subprocess, sys
 from ctypes import c_int, c_char_p, c_void_p, c_bool, c_double, c_short, POINTER, Structure, CFUNCTYPE
 
-KICAD = r"C:\Program Files\KiCad\10.0\bin"
+KICAD = os.environ.get("NGSPICE_DIR", r"C:\Program Files\KiCad\10.0\bin")
 os.add_dll_directory(KICAD)
 dll = ctypes.CDLL(os.path.join(KICAD, "ngspice.dll"))
 
