@@ -1,0 +1,28 @@
+{
+  "bsc": 1,
+  "name": "Battery internal resistance under pulsed load",
+  "category": "Batteries and charging",
+  "description": "A Li-ion cell (3.7 V, 50 mΩ internal resistance) feeds a 10 Ω standby load; every 50 ms a 1 Ω load is added for 20 ms. The terminal voltage drops by I·R ≈ 0.2 V during the pulses: the drop you see when a phone transmits.",
+  "sim": {"dt":0.00001,"speed":0.05,"vRange":4,"simulate":{"stop":0.2,"maxStep":0.00002}},
+  "parts": [
+    {"id":"B1","type":"battery","pins":[[2,6],[2,10]],"p":{"v":3.7,"r":0.05,"capacity_ah":2}},
+    {"id":"R1","type":"res","pins":[[8,6],[8,10]],"p":{"r":10}},
+    {"id":"R2","type":"res","pins":[[14,2],[14,6]],"p":{"r":1}},
+    {"id":"S1","type":"vswitch","pins":[[14,6],[14,10],[12,7],[12,9]],"p":{"von":2.5,"voff":2.4,"ron":0.005}},
+    {"id":"VP","type":"vpulse","pins":[[18,8],[18,12]],"p":{"v1":0,"v2":5,"delay":0.01,"width":0.02,"period":0.05,"rise":0.00001,"fall":0.00001}},
+    {"id":"GND1","type":"gnd","pins":[[12,12]]},
+    {"id":"GND2","type":"gnd","pins":[[5,14]]}
+  ],
+  "wires": [
+    [2,2,2,6], [2,10,2,14], [2,2,8,2], [8,2,14,2], [8,2,8,6], [8,10,8,14],
+    [14,10,14,14], [11,7,12,7], [11,4,11,7], [11,4,20,4], [20,4,20,8], [18,8,20,8],
+    [12,9,12,12], [18,12,18,14], [2,14,5,14], [5,14,8,14], [8,14,14,14], [14,14,18,14]
+  ],
+  "labels": [
+    {"name":"VBAT","at":[8,2]}
+  ],
+  "probes": [
+    {"label":"V terminal","kind":"v","at":[8,2]},
+    {"label":"I battery","kind":"i","part":"B1"}
+  ]
+}

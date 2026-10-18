@@ -1,0 +1,28 @@
+{
+  "bsc": 1,
+  "name": "Power bank: Li-ion cell to 5 V with a boost block",
+  "category": "Batteries and charging",
+  "description": "A behavioural boost module (92 % efficient) makes 5 V for a 1 A USB load from a 3.7 V cell. The cell supplies P_out / (η·V_cell) ≈ 1.5 A, so the cell current is 50 % higher than the load current; watch both.",
+  "sim": {"dt":0.000001,"speed":0.002,"vRange":5.5,"simulate":{"stop":0.01,"maxStep":0.000002}},
+  "parts": [
+    {"id":"B1","type":"battery","pins":[[2,5],[2,9]],"p":{"v":3.7,"r":0.05,"capacity_ah":5}},
+    {"id":"U1","type":"reg","pins":[[6,2],[14,2],[10,5]],"p":{"kind":"boost","vset":5,"eff":0.92,"fsw":1000000,"ripple":0.01,"tau":0.00005,"ilim":2.5,"iq":0.0001}},
+    {"id":"C1","type":"cap","pins":[[17,5],[17,9]],"p":{"c":0.000022,"esr":0.01}},
+    {"id":"RL","type":"res","pins":[[20,5],[20,9]],"p":{"r":5}},
+    {"id":"GND1","type":"gnd","pins":[[6,12]]}
+  ],
+  "wires": [
+    [2,2,2,5], [2,9,2,12], [2,2,6,2], [10,5,10,12], [14,2,17,2], [17,2,20,2],
+    [17,2,17,5], [17,9,17,12], [20,2,20,5], [20,9,20,12], [2,12,6,12], [6,12,10,12],
+    [10,12,17,12], [17,12,20,12]
+  ],
+  "labels": [
+    {"name":"VUSB","at":[20,2]}
+  ],
+  "probes": [
+    {"label":"V cell","kind":"v","at":[2,2]},
+    {"label":"V USB","kind":"v","at":[20,2]},
+    {"label":"I cell","kind":"i","part":"B1"},
+    {"label":"I load","kind":"i","part":"RL"}
+  ]
+}
