@@ -1,0 +1,32 @@
+// QA: a sample of hotkeys pressed on the canvas like a user, checking the effect of each.
+//   node tools/qa/keys.mjs [--url …]
+import { launch, sleep, gridToScreen, uiState, writeJson } from './lib.mjs';
+const { browser, page, boot, ev, takeErrors } = await launch({ width: 1600, height: 1000 });
+const res = [];
+const check = (n, ok, d = '') => { res.push({ n, ok, d }); console.log(`${ok ? 'PASS' : 'FAIL'}  ${n} ${d}`); };
+const press = async (k, mods = []) => { for (const m of mods) await page.keyboard.down(m); await page.keyboard.press(k); for (const m of mods.reverse()) await page.keyboard.up(m); await sleep(300); };
+await boot();
+const [x, y] = await ev(() => { const r = window.__bsEditor.canvas.getBoundingClientRect(); return [r.left + 80, r.top + 80]; });
+await page.mouse.click(x, y); await press('Escape');
+const n0 = (await uiState(page)).parts;
+const run0 = await ev(() => window.__bsState.S.running.peek());
+await press('Space'); check('Space toggles run/pause', (await ev(() => window.__bsState.S.running.peek())) !== run0);
+for (const [k, type] of [['r', 'res'], ['c', 'cap'], ['d', 'diode'], ['q', 'npn'], ['u', 'opamp'], ['v', 'vdc'], ['g', 'gnd']]) {
+  await press(k); await page.mouse.move(x + 3, y); await page.mouse.move(x, y); await page.mouse.click(x, y); await sleep(150); await press('Escape');
+  const last = await ev(n => { const d = window.__bsState.C.doc.peek(); return d.parts.length > n ? d.parts[d.parts.length - 1]?.type : 'nothing placed'; }, n0);
+  check(`${k.toUpperCase()} places ${type}`, last === type, `got ${last}`);
+  await press('z', ['Control']);
+}
+check('Ctrl+Z undid every placement', (await uiState(page)).parts === n0, `${(await uiState(page)).parts} vs ${n0}`);
+await press('e'); check('E opens examples', (await uiState(page)).dlg.length > 0, (await uiState(page)).dlg.join()); await press('Escape');
+check('Esc closes it', !(await uiState(page)).dlg.length);
+await press('k', ['Control']); check('Ctrl+K opens the palette', (await uiState(page)).dlg.length > 0); await press('Escape');
+await press('?'); check('? opens shortcuts', (await uiState(page)).dlg.length > 0, (await uiState(page)).dlg.join()); await press('Escape');
+await press('2', ['Control']); check('Ctrl+2 analysis view', (await uiState(page)).mode === 'Analysis'); await press('1', ['Control']);
+await ev(() => window.__bsState.C.select(['RL']));
+await press('Delete'); check('Del deletes the selection', !(await ev(() => window.__bsState.C.doc.peek().parts.some(p => p.id === 'RL'))));
+await press('z', ['Control']); check('Ctrl+Z restores it', await ev(() => window.__bsState.C.doc.peek().parts.some(p => p.id === 'RL')));
+await press('F9'); await sleep(1500); check('F9 operating point switches to the analysis view', (await uiState(page)).mode !== 'Schematic', (await uiState(page)).mode);
+const errs = takeErrors().filter(e => !/404/.test(e)); check('no page errors', !errs.length, errs.join(' | '));
+writeJson('keys', res);
+await browser.close();
