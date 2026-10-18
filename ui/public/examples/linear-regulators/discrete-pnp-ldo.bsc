@@ -1,0 +1,52 @@
+{
+  "bsc": 1,
+  "name": "Discrete low-dropout regulator (PNP pass transistor)",
+  "category": "Linear regulators",
+  "description": "An op-amp compares half the output with a 1.65 V reference and drives a PNP pass transistor, giving a 3.3 V output with dropout of only a few hundred millivolts (collector in the output, not an emitter follower). The input ramps down from 6 V to 3 V: the output follows 3.3 V until about 3.5 V in, then tracks the input.",
+  "sim": {"dt":0.0001,"speed":0.004,"vRange":8,"simulate":{"stop":0.04,"maxStep":0.0002}},
+  "parts": [
+    {"id":"V1","type":"vfunc","pins":[[8,13],[8,17]],"p":{"wave":"triangle","freq":25,"vpp":3,"levels":"custom","offset":4.5}},
+    {"id":"GND1","type":"gnd","pins":[[8,17]]},
+    {"id":"VR","type":"vdc","pins":[[21,40],[21,44]],"p":{"v":1.65}},
+    {"id":"GND2","type":"gnd","pins":[[21,44]]},
+    {"id":"U1","type":"opamp","variant":"5pin","pins":[[39,16],[39,14],[45,15],[42,13],[42,17]],"p":{"gain":100000,"gbw":1000000,"slew":500000,"rail":0.05}},
+    {"id":"GND3","type":"gnd","pins":[[42,17]]},
+    {"id":"RD","type":"res","pins":[[52,-6],[56,-6]],"p":{"r":470}},
+    {"id":"Q1","type":"pnp","pins":[[72,12],[69,14],[72,16]],"p":{"is":1.41e-15,"bf":100,"br":4.977,"vaf":18.7,"cje":8.06e-12,"cjc":4.95e-12}},
+    {"id":"RF1","type":"res","pins":[[82,-6],[86,-6]],"p":{"r":10000}},
+    {"id":"RF2","type":"res","pins":[[84,27],[84,31]],"p":{"r":10000}},
+    {"id":"GND4","type":"gnd","pins":[[84,31]]},
+    {"id":"C1","type":"cap","pins":[[95,27],[95,31]],"p":{"c":0.00001}},
+    {"id":"GND5","type":"gnd","pins":[[95,31]]},
+    {"id":"RL","type":"res","pins":[[105,27],[105,31]],"p":{"r":33}},
+    {"id":"GND6","type":"gnd","pins":[[105,31]]}
+  ],
+  "wires": [
+    [8,12,8,13], [21,39,21,40], [38,16,39,16], [38,14,39,14], [45,15,46,15], [42,12,42,13],
+    [51,-6,52,-6], [56,-6,57,-6], [72,11,72,12], [68,14,69,14], [72,16,72,17], [81,-6,82,-6],
+    [86,-6,87,-6], [84,26,84,27], [95,26,95,27], [105,26,105,27]
+  ],
+  "labels": [
+    {"name":"VIN","at":[8,12]},
+    {"name":"REF","at":[21,39]},
+    {"name":"FB","at":[38,16]},
+    {"name":"REF","at":[38,14]},
+    {"name":"DRV","at":[46,15]},
+    {"name":"VIN","at":[42,12]},
+    {"name":"DRV","at":[51,-6]},
+    {"name":"BP","at":[57,-6]},
+    {"name":"OUT","at":[72,11]},
+    {"name":"BP","at":[68,14]},
+    {"name":"VIN","at":[72,17]},
+    {"name":"OUT","at":[81,-6]},
+    {"name":"FB","at":[87,-6]},
+    {"name":"FB","at":[84,26]},
+    {"name":"OUT","at":[95,26]},
+    {"name":"OUT","at":[105,26]}
+  ],
+  "probes": [
+    {"label":"V in","kind":"v","at":[8,12]},
+    {"label":"V out","kind":"v","at":[72,11]},
+    {"label":"V drive","kind":"v","at":[46,15]}
+  ]
+}

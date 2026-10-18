@@ -1,0 +1,59 @@
+{
+  "bsc": 1,
+  "name": "LM317 with an external PNP pass transistor for high current",
+  "category": "Linear regulators",
+  "description": "R1 senses the regulator current: when it exceeds about 0.7 V / 10 Ω = 70 mA the PNP turns on and carries the rest of the load, so the LM317 itself only passes a fraction while the output delivers an amp. 5 V output, load stepped between 50 Ω and 5 Ω.",
+  "sim": {"dt":0.00001,"speed":0.002,"vRange":16,"simulate":{"stop":0.02,"maxStep":0.00002}},
+  "parts": [
+    {"id":"V1","type":"vdc","pins":[[8,13],[8,17]],"p":{"v":12}},
+    {"id":"GND1","type":"gnd","pins":[[8,17]]},
+    {"id":"RB","type":"res","pins":[[25,-8],[25,-4]],"p":{"r":10}},
+    {"id":"U1","type":"ldo","variant":"adj3","pins":[[54,18],[59,15],[49,15]],"p":{"vset":5,"vdo":2,"ilim":1.5,"vref":1.25,"iadj":0.00005}},
+    {"id":"Q1","type":"pnp","pins":[[37,31],[34,33],[37,35]],"p":{"is":1.41e-15,"bf":50,"br":4.977,"vaf":18.7,"cje":8.06e-12,"cjc":4.95e-12}},
+    {"id":"R1","type":"res","pins":[[69,1],[73,1]],"p":{"r":240}},
+    {"id":"R2","type":"res","pins":[[68,33],[68,37]],"p":{"r":720}},
+    {"id":"GND2","type":"gnd","pins":[[68,37]]},
+    {"id":"C1","type":"cap","pins":[[81,33],[81,37]],"p":{"c":0.000022}},
+    {"id":"GND3","type":"gnd","pins":[[81,37]]},
+    {"id":"RL1","type":"res","pins":[[91,33],[91,37]],"p":{"r":50}},
+    {"id":"GND4","type":"gnd","pins":[[91,37]]},
+    {"id":"SW","type":"vswitch","pins":[[100,14],[104,14],[101,16],[103,16]],"p":{"von":2.5,"voff":2,"ron":0.05,"roff":1000000000}},
+    {"id":"GND5","type":"gnd","pins":[[103,16]]},
+    {"id":"RL2","type":"res","pins":[[106,33],[106,37]],"p":{"r":5.6}},
+    {"id":"GND6","type":"gnd","pins":[[106,37]]},
+    {"id":"VP","type":"vpulse","pins":[[117,33],[117,37]],"p":{"v1":0,"v2":5,"delay":0.005,"width":0.005,"period":0.01,"rise":0.000001,"fall":0.000001}},
+    {"id":"GND7","type":"gnd","pins":[[117,37]]}
+  ],
+  "wires": [
+    [8,12,8,13], [25,-9,25,-8], [25,-4,25,-3], [54,18,54,19], [59,15,60,15], [48,15,49,15],
+    [37,30,37,31], [33,33,34,33], [37,35,37,36], [68,1,69,1], [73,1,74,1], [68,32,68,33],
+    [81,32,81,33], [91,32,91,33], [99,14,100,14], [104,14,105,14], [101,16,101,17], [106,32,106,33],
+    [117,32,117,33]
+  ],
+  "labels": [
+    {"name":"VIN","at":[8,12]},
+    {"name":"VIN","at":[25,-9]},
+    {"name":"IN2","at":[25,-3]},
+    {"name":"ADJ","at":[54,19]},
+    {"name":"OUT","at":[60,15]},
+    {"name":"IN2","at":[48,15]},
+    {"name":"OUT","at":[37,30]},
+    {"name":"IN2","at":[33,33]},
+    {"name":"VIN","at":[37,36]},
+    {"name":"OUT","at":[68,1]},
+    {"name":"ADJ","at":[74,1]},
+    {"name":"ADJ","at":[68,32]},
+    {"name":"OUT","at":[81,32]},
+    {"name":"OUT","at":[91,32]},
+    {"name":"OUT","at":[99,14]},
+    {"name":"LD","at":[105,14]},
+    {"name":"CK","at":[101,17]},
+    {"name":"LD","at":[106,32]},
+    {"name":"CK","at":[117,32]}
+  ],
+  "probes": [
+    {"label":"V out","kind":"v","at":[60,15]},
+    {"label":"V in2","kind":"v","at":[25,-3]},
+    {"label":"I rb","kind":"i","part":"RB"}
+  ]
+}

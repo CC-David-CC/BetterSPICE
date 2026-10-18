@@ -1,0 +1,54 @@
+{
+  "bsc": 1,
+  "name": "Two-transistor series regulator with zener reference",
+  "category": "Linear regulators",
+  "description": "Q2 compares a divider sample of the output with the 5.1 V Zener (plus V_BE) and steers Q1's base current; Q1 is the pass element. Output = (5.1 + 0.65)·(1 + R3/R4) = about 11.7 V from a 15-20 V swept input, with the 220 Ω load.",
+  "sim": {"dt":0.0001,"speed":0.004,"vRange":22,"simulate":{"stop":0.04,"maxStep":0.0002}},
+  "parts": [
+    {"id":"V1","type":"vfunc","pins":[[8,13],[8,17]],"p":{"wave":"triangle","freq":50,"vpp":5,"levels":"custom","offset":17.5}},
+    {"id":"GND1","type":"gnd","pins":[[8,17]]},
+    {"id":"Q1","type":"npn","pins":[[44,9],[41,11],[44,13]],"p":{"is":6.734e-15,"bf":80,"br":0.7371,"vaf":74,"cje":4.5e-12,"cjc":3.6e-12}},
+    {"id":"R1","type":"res","pins":[[30,-11],[30,-7]],"p":{"r":2200}},
+    {"id":"Q2","type":"npn","pins":[[50,30],[47,32],[50,34]],"p":{"is":6.734e-15,"bf":200,"br":0.7371,"vaf":74,"cje":4.5e-12,"cjc":3.6e-12}},
+    {"id":"Z1","type":"diode","variant":"zener","pins":[[61,38],[61,42]],"p":{"is":1e-14,"n":1.5,"rs":8,"bv":5.1,"ibv":0.005}},
+    {"id":"GND2","type":"gnd","pins":[[61,38]]},
+    {"id":"R2","type":"res","pins":[[61,20],[61,24]],"p":{"r":1000}},
+    {"id":"R3","type":"res","pins":[[74,-2],[74,2]],"p":{"r":1000}},
+    {"id":"R4","type":"res","pins":[[74,38],[74,42]],"p":{"r":1000}},
+    {"id":"GND3","type":"gnd","pins":[[74,42]]},
+    {"id":"C1","type":"cap","pins":[[86,23],[86,27]],"p":{"c":0.00001}},
+    {"id":"GND4","type":"gnd","pins":[[86,27]]},
+    {"id":"RL","type":"res","pins":[[98,23],[98,27]],"p":{"r":220}},
+    {"id":"GND5","type":"gnd","pins":[[98,27]]}
+  ],
+  "wires": [
+    [8,12,8,13], [44,8,44,9], [40,11,41,11], [44,13,44,14], [30,-12,30,-11], [30,-7,30,-6],
+    [50,29,50,30], [46,32,47,32], [50,34,50,35], [61,42,61,43], [61,19,61,20], [61,24,61,25],
+    [74,-3,74,-2], [74,2,74,3], [74,37,74,38], [86,22,86,23], [98,22,98,23]
+  ],
+  "labels": [
+    {"name":"VIN","at":[8,12]},
+    {"name":"VIN","at":[44,8]},
+    {"name":"B1","at":[40,11]},
+    {"name":"OUT","at":[44,14]},
+    {"name":"VIN","at":[30,-12]},
+    {"name":"B1","at":[30,-6]},
+    {"name":"B1","at":[50,29]},
+    {"name":"S","at":[46,32]},
+    {"name":"E2","at":[50,35]},
+    {"name":"E2","at":[61,43]},
+    {"name":"OUT","at":[61,19]},
+    {"name":"E2","at":[61,25]},
+    {"name":"OUT","at":[74,-3]},
+    {"name":"S","at":[74,3]},
+    {"name":"S","at":[74,37]},
+    {"name":"OUT","at":[86,22]},
+    {"name":"OUT","at":[98,22]}
+  ],
+  "probes": [
+    {"label":"V in","kind":"v","at":[8,12]},
+    {"label":"V out","kind":"v","at":[44,14]},
+    {"label":"V base","kind":"v","at":[40,11]},
+    {"label":"V sample","kind":"v","at":[46,32]}
+  ]
+}

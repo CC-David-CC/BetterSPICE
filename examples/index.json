@@ -656,6 +656,78 @@
     "file": "linear-regulators/tl431-shunt.bsc"
   },
   {
+    "category": "Linear regulators",
+    "family": "power",
+    "slug": "lm317-adjustable-regulator",
+    "name": "LM317 adjustable regulator, 5 V from a swept input",
+    "description": "R1 = 240 Ω and R2 = 720 Ω set Vout = 1.25 V × (1 + R2/R1) = 5 V. The input ramps 8-18 V and back: the output stays at 5 V (line regulation) as long as the input is 2-3 V above it. The 100 Ω load takes 50 mA.",
+    "file": "linear-regulators/lm317-adjustable-regulator.bsc"
+  },
+  {
+    "category": "Linear regulators",
+    "family": "power",
+    "slug": "lm317-constant-current-source",
+    "name": "LM317 as a 10 mA constant-current source",
+    "description": "Wire R1 = 125 Ω between OUT and ADJ and connect the load from ADJ to ground: the regulator holds 1.25 V across R1, so the current is 1.25 V / 125 Ω = 10 mA whatever the load. A swept voltage source (0-8 V) stands in for the load: the current stays flat at about 10 mA until the input headroom runs out.",
+    "file": "linear-regulators/lm317-constant-current-source.bsc"
+  },
+  {
+    "category": "Linear regulators",
+    "family": "power",
+    "slug": "discrete-two-transistor-regulator",
+    "name": "Two-transistor series regulator with zener reference",
+    "description": "Q2 compares a divider sample of the output with the 5.1 V Zener (plus V_BE) and steers Q1's base current; Q1 is the pass element. Output = (5.1 + 0.65)·(1 + R3/R4) = about 11.7 V from a 15-20 V swept input, with the 220 Ω load.",
+    "file": "linear-regulators/discrete-two-transistor-regulator.bsc"
+  },
+  {
+    "category": "Linear regulators",
+    "family": "power",
+    "slug": "series-regulator-current-limit",
+    "name": "Series regulator with transistor current limit",
+    "description": "A zener-referenced emitter follower (6.8 V reference gives about 6 V out) with a 4.7 Ω sense resistor: when the load current produces 0.6 V across it (about 150 mA) Q2 steals the base drive from Q1 and holds the current. The load steps from 100 Ω to a 4 Ω overload at 10 ms: the output collapses but the current stays near 150 mA.",
+    "file": "linear-regulators/series-regulator-current-limit.bsc"
+  },
+  {
+    "category": "Linear regulators",
+    "family": "power",
+    "slug": "bandgap-reference-brokaw",
+    "name": "Bandgap voltage reference (Brokaw cell)",
+    "description": "Two diode-connected transistors with an 8:1 emitter-area ratio carry equal currents, forced by the op-amp. Their V_BE difference (ΔV_BE = V_T·ln 8 ≈ 54 mV) across R3 sets the current; V_ref = V_BE1 + (R1/R3)·ΔV_BE ≈ 0.65 + 0.54 = 1.2 V. The supply ramps from 4 to 14 V and the output does not move.",
+    "file": "linear-regulators/bandgap-reference-brokaw.bsc"
+  },
+  {
+    "category": "Linear regulators",
+    "family": "power",
+    "slug": "discrete-pnp-ldo",
+    "name": "Discrete low-dropout regulator (PNP pass transistor)",
+    "description": "An op-amp compares half the output with a 1.65 V reference and drives a PNP pass transistor, giving a 3.3 V output with dropout of only a few hundred millivolts (collector in the output, not an emitter follower). The input ramps down from 6 V to 3 V: the output follows 3.3 V until about 3.5 V in, then tracks the input.",
+    "file": "linear-regulators/discrete-pnp-ldo.bsc"
+  },
+  {
+    "category": "Linear regulators",
+    "family": "power",
+    "slug": "negative-regulator-79xx",
+    "name": "Negative regulator (7905 style) from a -12 V rail",
+    "description": "A three-terminal negative regulator holds the output at −5 V from an input that wanders between −9 V and −15 V. The input and output are both below ground; the 10 µF capacitors are the usual stabilisation.",
+    "file": "linear-regulators/negative-regulator-79xx.bsc"
+  },
+  {
+    "category": "Linear regulators",
+    "family": "power",
+    "slug": "lm317-external-pass-transistor",
+    "name": "LM317 with an external PNP pass transistor for high current",
+    "description": "R1 senses the regulator current: when it exceeds about 0.7 V / 10 Ω = 70 mA the PNP turns on and carries the rest of the load, so the LM317 itself only passes a fraction while the output delivers an amp. 5 V output, load stepped between 50 Ω and 5 Ω.",
+    "file": "linear-regulators/lm317-external-pass-transistor.bsc"
+  },
+  {
+    "category": "Linear regulators",
+    "family": "power",
+    "slug": "ldo-load-transient",
+    "name": "LDO load-transient response",
+    "description": "A 3.3 V LDO with a 10 µF output capacitor (0.1 Ω ESR) sees the load jump between 20 mA and 500 mA every 100 µs at fast edges. The output dips by about 10 mV and recovers with the loop time constant: the classic output-capacitor selection test.",
+    "file": "linear-regulators/ldo-load-transient.bsc"
+  },
+  {
     "category": "Op-amp circuits",
     "family": "analog",
     "slug": "inverting-amplifier",
