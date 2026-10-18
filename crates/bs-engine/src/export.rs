@@ -85,10 +85,9 @@ fn part_lines(c: &Circuit, p: &Part, out: &mut String, models: &mut String, ac: 
         "gnd" => {}
         "res" => out.push_str(&format!("{} {} {} {}\n", elem(id, 'R'), n(0), n(1), num(p.num("r", 1000.0)))),
         "pot" => {
-            let r = p.num("r", 1e4);
-            let pos = p.num("pos", 0.5).clamp(0.0, 1.0);
-            out.push_str(&format!("{}A {} {} {}\n", elem(id, 'R'), n(0), n(2), num((r * pos).max(1e-3))));
-            out.push_str(&format!("{}B {} {} {}\n", elem(id, 'R'), n(2), n(1), num((r * (1.0 - pos)).max(1e-3))));
+            let (ra, rb) = crate::devices::passive::pot_split(p.variant.as_deref(), p.num("r", 1e4), p.num("pos", 0.5), p.num("r_end", 0.0).max(0.0));
+            out.push_str(&format!("{}A {} {} {}\n", elem(id, 'R'), n(0), n(2), num(ra)));
+            out.push_str(&format!("{}B {} {} {}\n", elem(id, 'R'), n(2), n(1), num(rb)));
         }
         "cap" => {
             let esr = p.num("esr", 0.0);
