@@ -4,4 +4,13 @@ import './styles/tokens.css';
 import { App } from './shell/App';
 import './agent/bridge'; // AI control API bridge (AG2): lets agents drive this UI
 
+// No browser / WebView2 context menu (the white "Back, Reload, Inspect" popup): the app has its own menus. On Windows
+// contextmenu fires after mouseup, by which time our menu may already be under the cursor, so this must be global.
+// Text fields keep the native menu for cut / copy / paste.
+document.addEventListener('contextmenu', e => {
+  const t = e.target as HTMLElement | null;
+  if (t && (t.closest('input, textarea, [contenteditable="true"]') && !(t as HTMLInputElement).type?.match(/^(range|checkbox|radio|button)$/))) return;
+  e.preventDefault();
+}, true);
+
 render(<App />, document.getElementById('app')!);
