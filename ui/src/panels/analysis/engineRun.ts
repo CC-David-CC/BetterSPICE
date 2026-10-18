@@ -23,14 +23,14 @@ function probesOf(d: BscDoc): BscProbe[] {
 }
 
 /** Runs a transient on a copy of the document. */
-export async function engineTran(src: BscDoc, stop: number, maxStep: number, start = 0): Promise<{ t: Float64Array; series: Series[] }> {
+export async function engineTran(src: BscDoc, stop: number, maxStep: number, start = 0, extra: BscProbe[] = [], only = false): Promise<{ t: Float64Array; series: Series[] }> {
   const d: BscDoc = structuredClone(src);
   d.sim = { ...d.sim, dt: Math.min(d.sim.dt && d.sim.dt > 0 ? d.sim.dt : 20e-6, maxStep) };
   const eng = new JsEngine();
   const ld = eng.load(d);
   const errs = ld.filter(x => x.severity === 'error');
   if (errs.length || !eng.runnable()) throw new AnalysisError(errs[0]?.message ?? 'The circuit cannot be simulated; see Diagnostics.');
-  const probes = probesOf(d);
+  const probes = only ? extra : [...probesOf(d), ...extra.filter(x => !d.probes.some(p => p.label === x.label))];
   const n = Math.min(4_000_000, Math.ceil((stop - start) / eng.dt()) + 2);
   const t = new Float64Array(n);
   const vals = probes.map(() => new Float64Array(n));

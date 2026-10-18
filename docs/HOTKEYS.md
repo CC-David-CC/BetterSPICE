@@ -49,12 +49,17 @@ Scopes: **shell** keys work everywhere outside text fields; **editor** keys are 
 | `right drag, two-finger scroll` | Pan | editor |  |
 | `Right-click part` | Context menu | editor |  |
 | `S` | Switch | editor | Place |
+| `Shift+D` | Place LED | editor |  |
+| `Shift+E` | Bus entry tool (R turns it) | editor |  |
+| `Shift+F` | Place fuse | editor |  |
 | `Shift+G` | Power flag | editor | Place |
+| `Shift+K` | Place latching relay | editor |  |
 | `Shift+L` | Line | editor | Place |
 | `Shift+M` | P-channel MOSFET | editor | Place |
 | `Shift+N` | Global label | editor | Place |
 | `Shift+Q` | PNP transistor | editor | Place |
 | `Shift+R` | Rectangle | editor | Place |
+| `Shift+W` | Bus tool | editor |  |
 | `Space` | Run / pause live simulation | editor | Simulate |
 | `T` | Text | editor | Place |
 | `U` | Op-amp | editor | Place |
@@ -76,10 +81,15 @@ Scopes: **shell** keys work everywhere outside text fields; **editor** keys are 
 | `Alt+3` | FFT | shell | View |
 | `Alt+4` | Diagnostics | shell | View |
 | `Alt+5` | Activity | shell | View |
+| `Alt+6` | Logic analyzer | shell | View |
 | `Alt+A` | Pulse source | shell | Place |
 | `Alt+C` | Circle | shell | Place |
 | `Alt+D` | LED | shell | Place |
+| `Alt+G` | Gates and inverters | shell | Place |
+| `Alt+L` | Classic 74xx / 4000 packages | shell | Place |
+| `Alt+M` | DC motors, fans, vibration motors | shell | Place |
 | `Alt+P` | Sheet port | shell | Place |
+| `Alt+T` | Transformers | shell | Place |
 | `Ctrl+-` | Zoom out | shell | View |
 | `Ctrl+=` | Zoom in | shell | View |
 | `Ctrl+1` | Schematic view | shell | View |
@@ -90,6 +100,7 @@ Scopes: **shell** keys work everywhere outside text fields; **editor** keys are 
 | `Ctrl+Alt+L` | Clear activity log | shell | Tools |
 | `Ctrl+Alt+N` | Export SPICE netlist… | shell | File |
 | `Ctrl+F5` | Run last analysis again | shell | Analysis |
+| `Ctrl+G` | Create subcircuit from selection | shell | Edit |
 | `Ctrl+I` | Import KiCad / EasyEDA Pro / LTspice… | shell | File |
 | `Ctrl+K` | Command palette | shell | View |
 | `Ctrl+M` | Assign model… | shell | Edit |
@@ -97,11 +108,11 @@ Scopes: **shell** keys work everywhere outside text fields; **editor** keys are 
 | `Ctrl+Shift+Backspace` | Reset to t = 0 | shell | Simulate |
 | `Ctrl+Shift+F` | Follow AI | shell | View |
 | `Ctrl+Shift+G` | Generate report… | shell | File |
+| `Ctrl+Shift+K` | Design voltage colours | shell | View |
 | `Ctrl+Shift+L` | Light theme | shell | View |
 | `Ctrl+Shift+M` | Quick model from datasheet… | shell | Edit |
 | `Ctrl+Shift+N` | Part Wizard… | shell | Tools |
-| `Ctrl+Shift+P` | Export picture (PNG)… | shell | File |
-| `Ctrl+Shift+V` | Design voltage colours | shell | View |
+| `Ctrl+Shift+P` | Export image (SVG / PNG)… | shell | File |
 | `Ctrl+Shift+W` | Show waveform viewer | shell | Analysis |
 | `E` | Browse examples… | shell | Examples |
 | `F10` | Open the menu bar | shell | View |
@@ -110,6 +121,13 @@ Scopes: **shell** keys work everywhere outside text fields; **editor** keys are 
 | `F7` | AC sweep (.ac)… | shell | Analysis |
 | `F8` | DC sweep… | shell | Analysis |
 | `F9` | Operating point | shell | Analysis |
+| `H` | Headers, terminals and board connectors | shell | Place |
 | `Shift+F5` | Transient… | shell | Analysis |
 | `Shift+F7` | Parameter step (.step)… | shell | Analysis |
 | `Shift+F8` | FFT… | shell | Analysis |
+| `Shift+H` | Test points | shell | Place |
+| `Shift+O` | Optocouplers | shell | Place |
+| `Shift+Y` | Oscillator modules (XO, TCXO, VCXO, MEMS) | shell | Place |
+| `Shift+Z` | Magnetic and Hall sensors | shell | Place |
+| `Y` | Crystals | shell | Place |
+| `Z` | Generic analog sensor | shell | Place |
