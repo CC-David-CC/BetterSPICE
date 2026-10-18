@@ -17,9 +17,10 @@ import { Diagnostics } from '@/panels/diagnostics/Diagnostics';
 import { Activity } from '@/panels/activity/Activity';
 import { Console } from '@/panels/console/Console';
 import { scopeCursors, scopeZoom, scopeReset } from './scope-state';
-import { bodePanes } from '@/panels/analysis/AnalysisView';
+import { bodePanes, AnalysisView } from '@/panels/analysis/AnalysisView';
 import { ScopeMenu } from './ScopeMenu';
-import { scopeOptsAll, optsOf, setOpts, heldRanges, traceStats, findTrigger, fftTrace, activeScope } from './scope-options';
+import { scopeOptsAll, optsOf, setOpts, heldRanges, clearHeldRanges, traceStats, findTrigger, fftTrace, activeScope } from './scope-options';
+import { clearTraces } from '@/state/sim';
 import { scopesShown, addScope, removeScope, moveTrace } from './scopes';
 import * as C from '@/state/circuit';
 import { popouts, homeOf, popOut, dockBack, sendScope, dockOut } from './popout';
@@ -42,6 +43,32 @@ function rangeOf(series: { values: ArrayLike<number> }[]): [number, number] | nu
 
 /** All scope panes stacked vertically; each shows the probes whose `scope` is its index. */
 /** The scope panes that live in one place: `home` 0 = the dock (main window or whole-dock pop-out), else a pop-out id. */
+/** Auto scale that does not jump: the range is rounded out to tick steps, grows at once when the visible traces need
+ *  more room, and shrinks only after they have used less than half of it for a second. Hidden traces do not count. */
+const autoRanges = new Map<string, { r: [number, number]; small: number }>();
+function niceStep(span: number) {
+  const p = Math.pow(10, Math.floor(Math.log10(span))), m = span / p;
+  return (m <= 1 ? 1 : m <= 2 ? 2 : m <= 5 ? 5 : 10) * p;
+}
+function stableRange(key: string, now: [number, number] | null): [number, number] | null {
+  if (!now) { autoRanges.delete(key); return null; }
+  let [lo, hi] = now;
+  if (!(hi > lo)) { const m = Math.abs(hi) * 0.1 || 1; lo -= m; hi += m; }
+  const step = niceStep((hi - lo) / 4);
+  const want: [number, number] = [Math.floor(lo / step) * step, Math.ceil(hi / step) * step];
+  const prev = autoRanges.get(key), t = performance.now();
+  if (!prev) { autoRanges.set(key, { r: want, small: 0 }); return want; }
+  const [a, b] = prev.r;
+  if (want[0] < a || want[1] > b) { const r: [number, number] = [Math.min(a, want[0]), Math.max(b, want[1])]; autoRanges.set(key, { r, small: 0 }); return r; }
+  const used = (want[1] - want[0]) / (b - a);
+  if (used < 0.5) {
+    if (!prev.small) prev.small = t;
+    else if (t - prev.small > 1000) { autoRanges.set(key, { r: want, small: 0 }); return want; }
+  } else prev.small = 0;
+  return prev.r;
+}
+export function clearAutoRanges() { autoRanges.clear(); }
+
 function ScopeStack({ home = 0 }: { home?: number }) {
   const n = scopesShown.value;
   popouts.value; // re-render when windows open / close
@@ -83,6 +110,7 @@ function ScopePane({ i, n, home }: { i: number; n: number; home: number }) {
   const panes = groups.map(g => {
     const key = `${i}|${o.stacked ? (g[0]?.name ?? '') : '*'}`;
     let yRange: [number, number] | undefined;
+    if (o.scale === 'auto' && !o.hold) yRange = stableRange(key, rangeOf(g)) ?? undefined;
     if (o.scale !== 'auto') {
       const now = rangeOf(g), prev = heldRanges.get(key);
       const r = o.scale === 'fixed' ? (prev ?? now) : (now && prev ? [Math.min(prev[0], now[0]), Math.max(prev[1], now[1])] as [number, number] : (now ?? prev));
@@ -158,7 +186,7 @@ const errCount = computed(() => diags.value.length);
 /** Pop-out windows: their content is rendered from here into the other window's document (same state). */
 export function Popouts() {
   return <>{popouts.value.map(p => createPortal(
-    p.kind === 'dock' ? <Dock popout={p.id} /> : <PopScopes id={p.id} />, p.root))}</>;
+    p.kind === 'dock' ? <Dock popout={p.id} /> : p.kind === 'analysis' ? <AnalysisView popout={p.id} /> : <PopScopes id={p.id} />, p.root))}</>;
 }
 
 function PopScopes({ id }: { id: number }) {
@@ -174,7 +202,8 @@ function PopScopes({ id }: { id: number }) {
           <button class="tb" title="Zoom in" aria-label="Zoom in" onClick={() => { scopeZoom.value = { n: scopeZoom.value.n + 1, dir: 1 }; }}><Icon name="zin" /></button>
           <button class="tb" title="Zoom out" aria-label="Zoom out" onClick={() => { scopeZoom.value = { n: scopeZoom.value.n + 1, dir: -1 }; }}><Icon name="zout" /></button>
           <button class={'tb' + (scopeCursors.value ? ' on' : '')} title="Cursors" aria-label="Cursors" aria-pressed={scopeCursors.value} onClick={() => { scopeCursors.value = !scopeCursors.value; }}><Icon name="cursor" /></button>
-          <button class="tb" title="Fit" aria-label="Fit" onClick={() => { scopeReset.value++; }}><Icon name="fit" /></button>
+          <button class="tb" title="Fit" aria-label="Fit" onClick={() => { scopeReset.value++; clearAutoRanges(); }}><Icon name="fit" /></button>
+          <button class="tb wide-tb" title="Clear the scope history (all scopes) and restart the auto scale" aria-label="Clear scope" onClick={() => { clearTraces(); clearAutoRanges(); clearHeldRanges(); }}><Icon name="del" size={14} />Clear</button>
           <button class="tb wide-tb" title="Put these scopes back in the main window and close this window" aria-label="Dock back" onClick={() => dockBack(id)}><Icon name="dockin" size={14} />Dock back</button>
         </div>
       </div>
@@ -212,7 +241,8 @@ export function Dock({ popout }: { popout?: number } = {}) {
             <button class="tb" title="Zoom in" aria-label="Zoom in" onClick={() => { scopeZoom.value = { n: scopeZoom.value.n + 1, dir: 1 }; }}><Icon name="zin" /></button>
             <button class="tb" title="Zoom out" aria-label="Zoom out" onClick={() => { scopeZoom.value = { n: scopeZoom.value.n + 1, dir: -1 }; }}><Icon name="zout" /></button>
             <button class={'tb' + (scopeCursors.value ? ' on' : '')} title="Cursors" aria-label="Cursors" aria-pressed={scopeCursors.value} onClick={() => { scopeCursors.value = !scopeCursors.value; }}><Icon name="cursor" /></button>
-            <button class="tb" title="Fit" aria-label="Fit" onClick={() => { scopeReset.value++; }}><Icon name="fit" /></button>
+            <button class="tb" title="Fit" aria-label="Fit" onClick={() => { scopeReset.value++; clearAutoRanges(); }}><Icon name="fit" /></button>
+            {tab === 'scope' && <button class="tb wide-tb" title="Clear the scope history (all scopes) and restart the auto scale" aria-label="Clear scope" onClick={() => { clearTraces(); clearAutoRanges(); clearHeldRanges(); }}><Icon name="del" size={14} />Clear</button>}
           </div>
         )}
         <div class="r pop-r">

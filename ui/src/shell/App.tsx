@@ -1,6 +1,6 @@
 // App frame: the approved grid (the design mockup): menu, toolbar, library, canvas, side, dock, status.
 import { Popouts } from '@/panels/scope/Dock';
-import { dockOut } from '@/panels/scope/popout';
+import { dockOut, analysisOut } from '@/panels/scope/popout';
 import { Resizer } from '@/shell/Resizer';
 import { useEffect } from 'preact/hooks';
 import { lazyComponent } from './lazy';
@@ -78,13 +78,13 @@ export function App() {
 
   const m = viewMode.value;
   return (
-    <div class={`app m-${m}` + (dockOut.value && m !== 'split' ? ' dock-out' : '')}>
+    <div class={`app m-${m === 'split' && analysisOut.value ? 'schematic' : m}` + (dockOut.value && (m !== 'split' || analysisOut.value) ? ' dock-out' : '')}>
       <MenuBar />
       <Toolbar />
       <Library />
       <Center />
       <Side />
-      {m === 'split' ? <div class="split-an"><Resizer v="--split-h" edge="top" min={120} max={() => window.innerHeight - 260} label="the split view" /><AnalysisView /></div> : <Dock />}
+      {m === 'split' && !analysisOut.value ? <div class="split-an"><Resizer v="--split-h" edge="top" min={120} max={() => window.innerHeight - 260} label="the split view" /><AnalysisView /></div> : <Dock />}
       <StatusBar />
       <Popouts />
       {dialog.value === 'palette' && <Palette />}

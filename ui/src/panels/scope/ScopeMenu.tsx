@@ -5,7 +5,7 @@ import { optsOf, setOpts, clearHeldRanges, fftTrace, activeScope, type ScaleMode
 import { scopeCursors, scopeReset } from './scope-state';
 import { addScope, removeScope, moveTrace, scopesShown } from './scopes';
 import { popouts, popOut, sendScope, homeOf } from './popout';
-import { setWindow, traces } from '@/state/sim';
+import { setWindow, traces, clearTraces } from '@/state/sim';
 import * as C from '@/state/circuit';
 import { scopeTab } from '@/state/ui';
 import { downloadText } from '@/shell/files';
@@ -95,6 +95,7 @@ export function ScopeMenu({ at, doc, home, scope, count, traces: list, x, onClos
       <button onClick={act(() => setWindow(win / 2))}><span />Faster (window ÷ 2)<span /></button>
       <button onClick={act(() => setWindow(win * 2))}><span />Slower (window × 2)<span /></button>
       <button onClick={act(() => { scopeReset.value++; clearHeldRanges(); })}><span />Reset zoom<span /></button>
+      <button onClick={act(() => { clearTraces(); clearHeldRanges(); })}><span />Clear scope history<span /></button>
       <hr />
       <div class="ctx-h">Trigger</div>
       <button onClick={act(() => set({ trigger: { ...o.trigger, on: false } }))}>{ck(!o.trigger.on)}Off (free running)<span /></button>

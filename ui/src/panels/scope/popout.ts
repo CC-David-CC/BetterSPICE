@@ -10,7 +10,7 @@ import { showToast } from '@/state/ui';
 
 export interface Popout {
   id: number;
-  kind: 'dock' | 'scopes';
+  kind: 'dock' | 'scopes' | 'analysis';
   win: Window;
   /** element in the pop-out document the portal renders into */
   root: HTMLElement;
@@ -21,6 +21,8 @@ export const popouts = signal<Popout[]>([]);
 export const scopeHome = signal<Record<number, number>>({});
 /** the whole dock lives in a pop-out */
 export const dockOut = computed(() => popouts.value.find(p => p.kind === 'dock') ?? null);
+/** the Analysis (Simulate results) view lives in a pop-out */
+export const analysisOut = computed(() => popouts.value.find(p => p.kind === 'analysis') ?? null);
 
 let nextId = 1;
 
@@ -38,10 +40,11 @@ function copyRootAttrs(from: HTMLElement, to: HTMLElement) {
 }
 
 /** Open a pop-out window; `scopes` = scope indices to move into it (kind 'scopes'). Returns its id or null. */
-export function popOut(kind: 'dock' | 'scopes', scopes: number[] = [], title?: string): number | null {
+export function popOut(kind: 'dock' | 'scopes' | 'analysis', scopes: number[] = [], title?: string): number | null {
   if (kind === 'dock' && dockOut.peek()) { dockOut.peek()!.win.focus(); return dockOut.peek()!.id; }
+  if (kind === 'analysis' && analysisOut.peek()) { analysisOut.peek()!.win.focus(); return analysisOut.peek()!.id; }
   const id = nextId++;
-  const w = kind === 'dock' ? 1100 : 820, h = kind === 'dock' ? 560 : Math.min(900, 260 + 220 * Math.max(0, scopes.length - 1));
+  const w = kind === 'analysis' ? 1200 : kind === 'dock' ? 1100 : 820, h = kind === 'analysis' ? 720 : kind === 'dock' ? 560 : Math.min(900, 260 + 220 * Math.max(0, scopes.length - 1));
   const left = Math.round((window.screenX || 0) + (window.outerWidth || 1600) - w - 40), top = Math.round((window.screenY || 0) + 120);
   const win = window.open('about:blank', `bs-popout-${id}`, `popup,width=${w},height=${h},left=${left},top=${top}`);
   if (!win) {
@@ -50,7 +53,7 @@ export function popOut(kind: 'dock' | 'scopes', scopes: number[] = [], title?: s
   }
   const d = win.document;
   d.open(); d.write('<!doctype html><html><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"></head><body></body></html>'); d.close();
-  d.title = title ?? (kind === 'dock' ? 'BetterSPICE · Scopes and analysis' : `BetterSPICE · ${scopes.length > 1 ? 'Scopes ' + scopes.map(s => s + 1).join(', ') : 'Scope ' + (scopes[0] + 1)}`);
+  d.title = title ?? (kind === 'analysis' ? 'BetterSPICE · Analysis (Simulate results)' : kind === 'dock' ? 'BetterSPICE · Scopes and analysis' : `BetterSPICE · ${scopes.length > 1 ? 'Scopes ' + scopes.map(s => s + 1).join(', ') : 'Scope ' + (scopes[0] + 1)}`);
   copyHead(document, d);
   copyRootAttrs(document.documentElement, d.documentElement);
   d.body.className = 'popout-body';

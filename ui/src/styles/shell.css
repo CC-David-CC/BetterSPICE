@@ -192,3 +192,5 @@ body.popout-body { margin: 0; height: 100vh; overflow: hidden; background: var(-
 .popout-root { height: 100vh; display: flex; flex-direction: column; }
 .popout-root > .scope { flex: 1; min-height: 0; border-top: 0; }
 .scope-h .pop-r { margin-left: 4px; }
+
+.popout-root > .analysis { flex: 1; min-height: 0; }

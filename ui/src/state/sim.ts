@@ -423,6 +423,8 @@ export async function useEngine(prefer?: 'js' | 'wasm') {
 }
 
 /* ------------------------------------------------------------ traces */
+/** Clear the scope history (the Clear button): traces restart from now, probes and windows stay. */
+export function clearTraces() { resetTraces(); }
 function resetTraces() {
   const d = engineDoc;
   traces.value = { probes: d.probes, store: newStore(d.probes.length), window: traces.peek().window, version: traces.peek().version + 1 };

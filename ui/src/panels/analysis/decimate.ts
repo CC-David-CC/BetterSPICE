@@ -1,9 +1,19 @@
 // Min/max pyramid decimation: draw millions of points at one min/max pair per pixel column.
 type Arr = ArrayLike<number>;
 
-interface Pyramid { levels: { block: number; min: Float32Array; max: Float32Array }[] }
+interface Pyramid { levels: { block: number; min: Float32Array; max: Float32Array }[]; n: number; sig: number }
 const cache = new WeakMap<object, Pyramid>();
 const FACTOR = 8;
+
+/** Cheap fingerprint of an array's contents: length plus 32 evenly spaced samples. Live buffers are rewritten in place
+ *  (the scope scrolls every frame), so a cache keyed only by the array object would serve stale min/max envelopes. */
+function signature(v: Arr): number {
+  const n = v.length;
+  let h = n;
+  if (!n) return h;
+  for (let k = 0; k < 32; k++) { const x = v[Math.min(n - 1, Math.floor((k * (n - 1)) / 31))]; h = (h * 31 + (isFinite(x) ? Math.round(x * 1e6) : 7)) | 0; }
+  return h;
+}
 
 function build(v: Arr): Pyramid {
   const levels: Pyramid['levels'] = [];
@@ -21,13 +31,13 @@ function build(v: Arr): Pyramid {
     levels.push({ block, min: mn, max: mx });
     srcMin = mn; srcMax = mx;
   }
-  return { levels };
+  return { levels, n: v.length, sig: signature(v) };
 }
 
 export function pyramid(v: Arr): Pyramid {
-  if (typeof v !== 'object') return { levels: [] };
+  if (typeof v !== 'object') return { levels: [], n: 0, sig: 0 };
   let p = cache.get(v as object);
-  if (!p) { p = build(v); cache.set(v as object, p); }
+  if (!p || p.n !== v.length || p.sig !== signature(v)) { p = build(v); cache.set(v as object, p); }
   return p;
 }
 

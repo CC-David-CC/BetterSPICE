@@ -42,6 +42,14 @@ const results = [];
 const check = (name, ok, detail = '') => { results.push({ name, ok, detail }); console.log(`${ok ? 'PASS' : 'FAIL'}  ${name}${detail ? '  — ' + detail : ''}`); };
 const browser = await puppeteer.launch({ executablePath: CHROME, headless: !has('--headful'), args: ['--window-size=1600,1000'] });
 const page = await browser.newPage();
+// downloads the checks trigger (netlist / CSV export) go to a temp folder, not the user's Downloads
+{
+  const os = await import('node:os');
+  const dl = fs.mkdtempSync(path.join(os.tmpdir(), 'bs-e2e-dl-'));
+  const cdp = await page.createCDPSession();
+  await cdp.send('Browser.setDownloadBehavior', { behavior: 'allow', downloadPath: dl }).catch(() => cdp.send('Page.setDownloadBehavior', { behavior: 'allow', downloadPath: dl }));
+  process.on('exit', () => { try { fs.rmSync(dl, { recursive: true, force: true }); } catch { /* ignore */ } });
+}
 await page.setViewport({ width: 1600, height: 1000 });
 const pageErrors = [];
 page.on('pageerror', e => pageErrors.push(e.message));

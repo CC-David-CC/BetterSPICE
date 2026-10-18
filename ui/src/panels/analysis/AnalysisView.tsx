@@ -1,4 +1,5 @@
 // Analysis view (mode switch): analysis kind bar, run / setup, waveform viewer with panes, cursors, Bode, FFT, OP table.
+import { analysisOut, popOut, dockBack } from '@/panels/scope/popout';
 import { useMemo, useState } from 'preact/hooks';
 import { openDialog, viewMode } from '@/state/ui';
 import { Icon } from '@/shell/icons';
@@ -60,7 +61,19 @@ function toCsv(x: ArrayLike<number>, xName: string, cols: { name: string; values
 
 const KINDS: AnalysisKind[] = ['tran', 'ac', 'dc', 'op', 'step', 'fft'];
 
-export function AnalysisView() {
+export function AnalysisView({ popout }: { popout?: number } = {}) {
+  if (!popout && analysisOut.value) {
+    return (
+      <main class="analysis" aria-label="Analysis">
+        <div class="an-empty"><b>The Analysis view is in its own window</b>
+          <span><button class="linkbtn" onClick={() => analysisOut.peek()?.win.focus()}>Show it</button> or <button class="linkbtn" onClick={() => { const p = analysisOut.peek(); if (p) dockBack(p.id); }}>bring it back here</button>.</span></div>
+      </main>
+    );
+  }
+  return <AnalysisBody popout={popout} />;
+}
+
+function AnalysisBody({ popout }: { popout?: number }) {
   const r = analysisResult.value;
   const [cursors, setCursors] = useState(false);
   const [reset, setReset] = useState(0);
@@ -92,6 +105,9 @@ export function AnalysisView() {
         <button class="btn2 sm pri" disabled={analysisBusy.value} onClick={runCurrentAnalysis}><Icon name="simgo" size={16} />{analysisBusy.value ? 'Running…' : `Run ${kindInText(analysisKind.value)}`}</button>
       </div>
       <div class="an-tools">
+        {popout
+          ? <button class="tb wide-tb" title="Put the Analysis view back in the main window" aria-label="Dock back" onClick={() => dockBack(popout)}><Icon name="dockin" size={14} />Dock back</button>
+          : <button class="tb" title="Pop the Analysis view out into its own window" aria-label="Pop out the Analysis view" onClick={() => popOut('analysis')}><Icon name="popout" /></button>}
         <button class={'tb' + (cursors ? ' on' : '')} title="Cursors" aria-label="Cursors" aria-pressed={cursors} onClick={() => setCursors(!cursors)}><Icon name="cursor" /></button>
         <button class={'tb' + (split ? ' on' : '')} title="One pane per unit" aria-label="One pane per unit" aria-pressed={split} onClick={() => setSplit(!split)}><Icon name="pane" /></button>
         <button class="tb" title="Fit" aria-label="Fit" onClick={() => setReset(reset + 1)}><Icon name="fit" /></button>
