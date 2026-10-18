@@ -659,6 +659,52 @@ impl Family {
         let (l, h) = self.levels(vcc);
         0.5 * (l + h)
     }
+    /// Output resistances (high side, low side) at supply vcc.
+    pub fn rout(self, vcc: f64) -> (f64, f64) {
+        match self {
+            Family::Hc | Family::Hct => (50.0, 40.0),
+            Family::Ahc => (25.0, 20.0),
+            Family::Lvc => (15.0, 12.0),
+            Family::Cd4000 => {
+                let r = 500.0 * 5.0 / vcc.max(1.0);
+                (r, r)
+            }
+            Family::Ls => (100.0, 25.0),
+        }
+    }
+    /// Edge time at supply vcc.
+    pub fn tr(self, vcc: f64) -> f64 {
+        match self {
+            Family::Hc | Family::Hct => 6e-9,
+            Family::Ahc => 3e-9,
+            Family::Lvc => 2e-9,
+            Family::Cd4000 => 50e-9 * 5.0 / vcc.max(1.0),
+            Family::Ls => 8e-9,
+        }
+    }
+    /// Typical propagation delay at supply vcc.
+    pub fn tpd(self, vcc: f64) -> f64 {
+        match self {
+            Family::Hc => 9e-9,
+            Family::Hct => 12e-9,
+            Family::Ahc => 5e-9,
+            Family::Lvc => 4e-9,
+            Family::Cd4000 => 100e-9 * 5.0 / vcc.max(1.0),
+            Family::Ls => 10e-9,
+        }
+    }
+    /// Quiescent supply current.
+    pub fn icc(self) -> f64 {
+        match self {
+            Family::Hc | Family::Hct | Family::Ahc => 2e-6,
+            Family::Lvc | Family::Cd4000 => 1e-6,
+            Family::Ls => 4e-3,
+        }
+    }
+    /// 5 V tolerant inputs (no clamp to VCC).
+    pub fn tolerant(self) -> bool {
+        matches!(self, Family::Lvc | Family::Ls)
+    }
     /// Supply range (min, max).
     pub fn vrange(self) -> (f64, f64) {
         match self {
