@@ -9,7 +9,7 @@ export const EDITOR_KEYS: EditorKey[] = [
   { keys: 'M', action: 'Place N-channel MOSFET' }, { keys: 'Shift+M', action: 'Place P-channel MOSFET' }, { keys: 'J', action: 'Place JFET' },
   { keys: 'U', action: 'Place op-amp' }, { keys: 'K', action: 'Place relay' }, { keys: 'Shift+K', action: 'Place latching relay' }, { keys: 'S', action: 'Place switch' },
   { keys: 'V', action: 'Place DC voltage source' }, { keys: 'A', action: 'Place AC (sine) source' }, { keys: 'I', action: 'Place current source' },
-  { keys: 'B', action: 'Place power block (opens Power blocks)' }, { keys: 'X', action: 'Place subcircuit / IC' }, { keys: 'G', action: 'Place ground' },
+  { keys: 'B', action: 'Place power block (opens Power blocks)' }, { keys: 'X', action: 'Place subcircuit / IC' }, { keys: 'G', action: 'Place ground' }, { keys: 'Shift+F', action: 'Place fuse' },
   // tools
   { keys: 'W', action: 'Wire tool' }, { keys: 'P', action: 'Probe tool' }, { keys: 'N', action: 'Net label tool' },
   { keys: 'Shift+N', action: 'Global label tool' }, { keys: 'Shift+G', action: 'Power flag tool (VCC)' },
