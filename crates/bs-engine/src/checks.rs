@@ -107,6 +107,7 @@ pub fn dc_info(part: &crate::circuit::Part) -> DcInfo {
         "counter4" => d.groups = g(&[&[1, GND], &[2, GND], &[3, GND], &[4, GND]]),
         "pwmgen" => d.groups = g(&[&[1, 2]]),
         "ctrl" => d.groups = vec![(0..n).collect()],
+        "probe" | "label" => d.optional = (0..n).collect(),
         "subckt" => match crate::devices::subckt::equiv_part(part) {
             Some(Ok((inner, map))) => {
                 let di = dc_info(&inner);
@@ -470,11 +471,11 @@ fn check_floating(c: &Circuit, infos: &[DcInfo], out: &mut Vec<Diag>) {
             .pins
             .iter()
             .filter(|pr| {
-                let _p = &c.parts[pr.part];
                 !infos[pr.part].optional.contains(&pr.pin)
             })
             .collect();
-        if real.len() <= 1 {
+        // (a net with one real pin plus open connector / optional pins still floats: report it, as a warning below)
+        if real.len() <= 1 && (real.is_empty() || c.nets[n].pins.len() <= 1) {
             continue;
         }
         comps.entry(r).or_default().push(n);

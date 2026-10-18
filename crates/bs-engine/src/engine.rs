@@ -504,6 +504,21 @@ impl Engine {
             // rhs now holds the new solution
             let mut conv = !noncon && (it > 0 || self.all_linear);
             let mut finite = true;
+            // round-off floor of the branch currents: they come out of KCL rows whose terms
+            // (C/h * v at tiny steps) can be many orders larger than the current itself
+            let mut cur_floor = 0.0;
+            if mode == Mode::Tran && conv {
+                let mut smax = 0.0f64;
+                self.rref.clear();
+                self.rref.resize(nu, 0.0);
+                for (k, &(r, c)) in self.pat.pos.iter().enumerate().skip(1) {
+                    self.rref[r] += (self.vals[k] * self.rhs[c]).abs();
+                }
+                for &v in &self.rref[1..] {
+                    smax = smax.max(v);
+                }
+                cur_floor = 64.0 * f64::EPSILON * smax;
+            }
             for k in 1..nu {
                 let xn = self.rhs[k];
                 if !xn.is_finite() {
@@ -515,11 +530,8 @@ impl Engine {
                     let xo = self.xg[k];
                     let cur = self.unk[k].is_current;
                     let mut tol = self.opts.reltol * xn.abs().max(xo.abs()) + if cur { self.opts.abstol } else { self.opts.vntol };
-                    // branch currents of sources across capacitors carry C/h-scaled round-off at tiny
-                    // steps (no device depends on them); after a few iterations accept their jitter
-                    // up to 1000 tolerances once every voltage has converged
-                    if cur && it >= 3 {
-                        tol *= 1e3;
+                    if cur {
+                        tol = tol.max(cur_floor);
                     }
                     if (xn - xo).abs() > tol {
                         conv = false;
@@ -675,7 +687,30 @@ impl Engine {
 
     /// DC operating point. On success `x` holds the solution and states are frozen.
     pub fn op(&mut self) -> Result<&'static str, Diag> {
-        self.op_from(false)
+        match self.op_from(false) {
+            Err(d) if d.code == codes::E_SINGULAR && self.node_shunt == 0.0 => {
+                // a net held only by open / no-model pins and capacitors: retry with gmin from
+                // every net to ground (ngspice rshunt) and say so
+                self.node_shunt = self.opts.gmin;
+                let r = self.op_from(false);
+                if r.is_ok() {
+                    self.diags.push(
+                        Diag::warning(
+                            "W_GMIN_SHUNT",
+                            format!("{} Solved with {} from every net to ground (like ngspice rshunt).", d.message, eng(self.opts.gmin, "S")),
+                            d.fix.clone(),
+                        )
+                        .with_parts(d.parts.clone())
+                        .with_at(d.at.clone()),
+                    );
+                } else {
+                    self.node_shunt = 0.0;
+                    return Err(d);
+                }
+                r
+            }
+            r => r,
+        }
     }
 
     /// DC operating point; `warm` starts from the present `x`.

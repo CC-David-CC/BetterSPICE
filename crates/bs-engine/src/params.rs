@@ -48,7 +48,7 @@ pub fn pin_names(kind: &str, variant: Option<&str>) -> Option<&'static [&'static
         "dff" => &["d", "clk", "q", "qn"],
         "counter4" => &["clk", "q0", "q1", "q2", "q3"],
         "pwmgen" => &["ctrl", "out", "gnd"],
-        "ctrl" | "fsm" | "adc" | "dac" | "subckt" => &[],
+        "ctrl" | "fsm" | "adc" | "dac" | "subckt" | "probe" | "label" => &[],
         "sh" => &["in", "ctrl", "out", "gnd"],
         "vco" => &["ctrl", "out", "gnd"],
         "pfd" => &["ref", "fb", "up", "dn", "gnd"],
@@ -105,7 +105,7 @@ pub fn pin_counts(kind: &str, variant: Option<&str>) -> &'static [usize] {
 
 /// Types whose pin list depends on parameters (inputs/outputs, bits, pinout).
 pub fn dynamic_pins(kind: &str) -> bool {
-    matches!(kind, "ctrl" | "fsm" | "adc" | "dac" | "subckt")
+    matches!(kind, "ctrl" | "fsm" | "adc" | "dac" | "subckt" | "probe" | "label")
 }
 
 fn int_p(p: &Part, key: &str, d: f64) -> usize {
@@ -145,6 +145,8 @@ pub fn pin_names_of(p: &Part) -> Option<Vec<String>> {
             // importers' fallback: any number of pins, named by number
             _ => (1..=p.pins.len()).map(|i| i.to_string()).collect(),
         },
+        // measurement markers placed as parts: no physics, any pin count
+        "probe" | "label" => (1..=p.pins.len()).map(|i| i.to_string()).collect(),
         _ => pin_names(&p.kind, p.variant.as_deref())?.iter().take(p.pins.len().max(1)).map(|s| s.to_string()).collect(),
     })
 }

@@ -68,3 +68,20 @@ fn high_q_lc_keeps_its_amplitude() {
     let want = (-2e-4f64 * 0.00316 / 2e-6).exp();
     assert!((amp / want - 1.0).abs() < 3e-3, "amplitude {amp} vs {want}");
 }
+
+#[test]
+fn breakpoint_just_before_stop_is_hit() {
+    // pulse corner 1 ns before tstop: the run must land on it and on tstop
+    for gap in [1e-9, 1e-12, 3e-6] {
+        let p = format!(r#"{{"v1":0,"v2":1,"delay":{},"rise":1e-9,"fall":1e-9,"width":1,"period":2}}"#, 1e-3 - gap);
+        let c = bs_engine::load(&format!(
+            r#"{{"bsc":1,"parts":[{{"id":"V1","type":"vpulse","pins":[[0,0],[0,4]],"p":{p}}},{{"id":"R1","type":"res","pins":[[0,0],[4,0]]}},{{"id":"C1","type":"cap","pins":[[4,0],[0,4]],"p":{{"c":1e-9}}}},{{"id":"G","type":"gnd","pins":[[0,4]]}}]}}"#
+        ))
+        .unwrap();
+        let w = analysis::tran(&c, 1e-3, 1e-5).unwrap();
+        let last = *w.t.last().unwrap();
+        assert!((last - 1e-3).abs() < 1e-15, "gap {gap}: last point {last}");
+        let corner = 1e-3 - gap;
+        assert!(w.t.iter().any(|&t| (t - corner).abs() < 1e-15 * 1e3 + 1e-18) || gap < 1e-11, "gap {gap}: corner {corner} not a time point: {:?}", &w.t[w.t.len().saturating_sub(5)..]);
+    }
+}

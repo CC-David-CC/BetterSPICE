@@ -42,7 +42,6 @@ pub fn from_file(file: BscFile) -> Result<Circuit, Vec<Diag>> {
         return Err(d);
     }
     c.diags = d;
-    c.checked = true;
     Ok(c)
 }
 

@@ -518,6 +518,29 @@ pub fn validate(bsc_json: &str) -> JsValue {
     imp::validate(bsc_json)
 }
 
+/// ngspice netlist of a circuit (File -> Export SPICE netlist). Throws EngineError when it does not load.
+#[cfg(feature = "engine")]
+#[wasm_bindgen(js_name = exportSpice)]
+pub fn export_spice(bsc_json: &str) -> Result<String, JsValue> {
+    let c = bs_engine::load(bsc_json).map_err(|d| imp::throw(&d))?;
+    Ok(bs_engine::export::to_spice_deck(&c, &[]))
+}
+
+/// Types the engine simulates: `{ "res": [], "diode": ["rectifier", ...], ... }`; any other type is symbol only.
+#[cfg(feature = "engine")]
+#[wasm_bindgen]
+pub fn capabilities() -> JsValue {
+    let o = Object::new();
+    for (t, vs) in bs_engine::devices::capabilities() {
+        let a = Array::new();
+        for v in vs {
+            a.push(&JsValue::from_str(v));
+        }
+        set(&o, t, &a);
+    }
+    o.into()
+}
+
 /// Crate version and whether the real engine is linked.
 #[wasm_bindgen]
 pub fn version() -> String {
