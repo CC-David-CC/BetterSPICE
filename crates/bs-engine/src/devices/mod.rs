@@ -91,17 +91,11 @@ pub fn capabilities() -> Vec<(&'static str, Vec<&'static str>)> {
     if cfg!(feature = "script") {
         v.push(("ctrl", none()));
     }
-    // ext types (DEVICES_EXT.md) that the ext module recognises; variants: all of them
-    const EXT: &[&str] = &[
-        "relay", "relay_latch", "ssr", "sw", "amux", "opto", "fuse", "pptc", "ntc", "ptc", "rtd", "tcouple", "xtal", "resonator", "xo", "dcmotor",
-        "stepper", "servo", "bldc", "solenoid", "buzzer", "speaker", "encoder", "conn", "tp", "net_tie", "jumper", "rnet", "ferrite", "cmc", "cap3",
-        "strain", "fiducial", "mhole", "ldo", "loadsw", "lvlshift", "hall", "photodiode", "led_rgb", "lamp", "digipot", "pot_dual", "xfmr_multi",
-        "triac", "scr", "diac", "timer556", "segments", "antenna", "attenuator", "balun", "mic", "audioamp", "logic", "buckic", "gatedrv", "pwmctl",
-        "ledctl", "chgctl", "hbridge", "supervisor",
-    ];
-    for &k in EXT {
-        if !v.iter().any(|(t, _)| *t == k) && ext::pin_names(k, None).is_some() {
-            v.push((k, none()));
+    // ext types with their modelled variants (devices/ext); ext wins for types it owns
+    for (k, vs) in ext::capabilities() {
+        match v.iter_mut().find(|(t, _)| *t == k) {
+            Some(e) => e.1 = vs,
+            None => v.push((k, vs)),
         }
     }
     v
