@@ -353,3 +353,11 @@ fn test_point_and_mounting_hole_pass_through() {
     let (_, d) = one(&b);
     assert_eq!(d.ty, "tp");
 }
+
+#[test]
+fn zero_ohm_resistor_is_a_link() {
+    let mut b = B::new();
+    b.sym("R9", "Device:R", "0R", 1, &[("1", "~", "passive"), ("2", "~", "passive")], &[]);
+    let (_, d) = one(&b);
+    assert_eq!((d.ty.as_str(), d.variant.as_deref()), ("jumper", Some("link0")));
+}

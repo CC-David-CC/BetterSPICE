@@ -441,6 +441,13 @@ fn model_ref(s: &Sym) -> Option<(String, Option<String>)> {
 
 // ------------------------------------------------------------------------------------------------ rules
 
+/// "0", "0R", "0Ω", "0 ohm", "0R_0402": a 0 Ω link.
+fn is_zero_ohm(v: &str) -> bool {
+    let t = v.trim().to_lowercase();
+    let head: String = t.chars().take_while(|c| !matches!(c, ',' | '_' | ' ' | '/')).collect();
+    matches!(head.as_str(), "0" | "0r" | "0ω" | "0ohm" | "0.0" | "0r0" | "0e")
+}
+
 fn value_param(f: &Feat, kind: Kind) -> Option<f64> {
     let s = f.s;
     // explicit value first, then MPN-coded value, then the symbol name (many libraries put the value there)
@@ -1199,6 +1206,13 @@ fn classify(ctx: &MatchCtx, c: &Comp, f: &Feat, notes: &mut Vec<String>) -> Outc
     if res_like && two_pin {
         if let Some(mut d) = roles_dev(c, &idx, TWO, "res", None, "resistor") {
             let v = value_param(f, Kind::Res);
+            if v == Some(0.0) || (v.is_none() && is_zero_ohm(&f.value)) {
+                // 0 Ω link (docs/CATEGORIES: res with r = 0 is a jumper:link0)
+                d.ty = "jumper".into();
+                d.variant = Some("link0".into());
+                d.rule.push_str("; 0 Ω link");
+                return Outcome::Devices(vec![d]);
+            }
             num_param(&mut d.p, "r", v);
             if v.is_none() {
                 d.confidence = 0.7;
@@ -2107,7 +2121,14 @@ fn apply_row(f: &Feat, c: &Comp, hit: &crate::pinouts::Hit, ty_hint: Option<&str
         let id = if tag.is_empty() { c.reference.clone() } else { format!("{}{}", c.reference, tag) };
         let mut d = Dev { id, ty: ty.clone(), variant: variant.clone(), p: p.clone(), map, names: layout.names.clone(), anchor: c.pins[first].sym, confidence: conf, rule: rule.clone() };
         if ty == "res" {
-            num_param(&mut d.p, "r", value_param(f, Kind::Res));
+            let v = value_param(f, Kind::Res);
+            if v.is_none() && is_zero_ohm(&f.value) {
+                d.ty = "jumper".into();
+                d.variant = Some("link0".into());
+                d.rule.push_str("; 0 ohm link");
+            } else {
+                num_param(&mut d.p, "r", v);
+            }
         }
         if ty == "cap" {
             num_param(&mut d.p, "c", value_param(f, Kind::Cap));
