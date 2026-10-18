@@ -1,0 +1,39 @@
+{
+  "bsc": 1,
+  "name": "High-side P-channel load switch with logic-level control",
+  "category": "Electromechanical",
+  "description": "To switch the positive side of a 12 V load, a PMOS is pulled off by a resistor to the supply and turned on by pulling its gate down. A small NPN lets a 3.3 V logic signal do that: EN high saturates the NPN, the gate falls to near ground and the PMOS connects the 12 V rail to the load. The 3.3 V signal cannot drive the PMOS gate directly because the gate sits at 12 V when off.",
+  "sim": {"dt":0.000005,"speed":0.001,"vRange":12,"simulate":{"stop":0.01,"maxStep":0.0000125}},
+  "parts": [
+    {"id":"V12","type":"vdc","pins":[[4,8],[4,12]],"p":{"v":12}},
+    {"id":"VE","type":"vsquare","pins":[[4,17],[4,21]],"p":{"vlo":0,"vhi":3.3,"freq":200}},
+    {"id":"Q1","type":"pmos","variant":"power","pins":[[31,22],[28,20],[31,18]],"p":{"vto":-2,"kp":10,"lambda":0.01,"bodyDiode":1}},
+    {"id":"R1","type":"res","pins":[[22,8],[22,14]],"p":{"r":100000}},
+    {"id":"Q2","type":"npn","pins":[[23,32],[20,34],[23,36]]},
+    {"id":"R2","type":"res","pins":[[10,34],[18,34]],"p":{"r":2200}},
+    {"id":"RL","type":"res","pins":[[39,28],[39,34]],"p":{"r":100}},
+    {"id":"GND1","type":"gnd","pins":[[4,13]]},
+    {"id":"GND2","type":"gnd","pins":[[4,22]]},
+    {"id":"GND3","type":"gnd","pins":[[23,37]]},
+    {"id":"GND4","type":"gnd","pins":[[39,35]]}
+  ],
+  "wires": [
+    [4,12,4,13], [4,21,4,22], [23,36,23,37], [39,34,39,35], [4,6,4,8], [31,16,31,18],
+    [22,6,22,8], [18,34,20,34], [31,22,31,23], [31,23,39,23], [39,23,39,28], [4,16,4,17],
+    [4,16,5,16], [5,16,5,34], [5,34,10,34], [22,20,23,20], [23,20,28,20], [22,14,22,20],
+    [23,20,23,32]
+  ],
+  "labels": [
+    {"name":"V12","at":[4,6]},
+    {"name":"V12","at":[31,16]},
+    {"name":"V12","at":[22,6]},
+    {"name":"LOAD","at":[31,22]},
+    {"name":"EN","at":[4,17]},
+    {"name":"GATE","at":[28,20]}
+  ],
+  "probes": [
+    {"label":"EN","kind":"v","at":[4,17]},
+    {"label":"GATE","kind":"v","at":[28,20]},
+    {"label":"LOAD","kind":"v","at":[31,22]}
+  ]
+}

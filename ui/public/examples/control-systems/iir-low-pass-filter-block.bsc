@@ -1,0 +1,27 @@
+{
+  "bsc": 1,
+  "name": "IIR low-pass filter block (digital first-order)",
+  "category": "Control systems",
+  "description": "The digital equivalent of an RC filter: y[n] = 0.1·x[n] + 0.9·y[n−1] at 1 kHz sampling, a time constant of about ten samples (10 ms). The 10 Hz square wave with a 200 Hz interferer comes out smoothed with an exponential response, using only one multiplication per sample.",
+  "sim": {"dt":0.00002,"speed":0.02,"vRange":5,"simulate":{"stop":0.2,"maxStep":0.00005}},
+  "parts": [
+    {"id":"V1","type":"vsquare","pins":[[8,14],[8,18]],"p":{"vlo":1,"vhi":4,"freq":10}},
+    {"id":"V2","type":"vsin","pins":[[8,23],[8,27]],"p":{"amp":0.5,"freq":200,"offset":0}},
+    {"id":"RB","type":"res","pins":[[14,14],[20,14]],"p":{"r":1}},
+    {"id":"U1","type":"filter","pins":[[26,16],[34,16],[30,19]],"p":{"kind":"iir","fs":1000,"coeffs":{"b":[0.1],"a":[1,-0.9]}}},
+    {"id":"GND1","type":"gnd","pins":[[8,28]]},
+    {"id":"GND2","type":"gnd","pins":[[30,20]]}
+  ],
+  "wires": [
+    [8,27,8,28], [30,19,30,20], [34,16,36,16], [8,18,8,23], [8,13,8,14], [8,13,9,13],
+    [9,13,9,14], [9,14,14,14], [20,14,21,14], [21,14,21,16], [21,16,26,16]
+  ],
+  "labels": [
+    {"name":"OUT","at":[36,16]},
+    {"name":"IN","at":[20,14]}
+  ],
+  "probes": [
+    {"label":"IN","kind":"v","at":[20,14]},
+    {"label":"OUT","kind":"v","at":[36,16]}
+  ]
+}

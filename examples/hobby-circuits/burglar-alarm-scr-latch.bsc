@@ -1,0 +1,41 @@
+{
+  "bsc": 1,
+  "name": "Burglar alarm with an SCR latch",
+  "category": "Hobby circuits",
+  "description": "The loop wire shorts the SCR gate to ground while it is intact. Cutting (or briefly breaking) it lets the gate resistor pull current into the gate, the SCR fires and its anode current runs the siren; the SCR then stays on even after the loop is restored, because a thyristor only turns off when its current is interrupted. Here the loop is broken for 2 ms at 5 ms and the alarm keeps sounding.",
+  "sim": {"dt":0.00001,"speed":0.003,"vRange":9,"simulate":{"stop":0.03,"maxStep":0.000025}},
+  "parts": [
+    {"id":"V9","type":"vdc","pins":[[12,6],[12,10]],"p":{"v":9}},
+    {"id":"VL","type":"vpwl","pins":[[12,15],[12,19]],"p":{"points":[[0,5],[0.005,5],[0.005001,0],[0.007,0],[0.007001,5],[0.03,5]]}},
+    {"id":"S1","type":"vswitch","pins":[[18,16],[22,16],[19,18],[21,18]],"p":{"von":2.5,"voff":2.5,"ron":1,"roff":1000000000}},
+    {"id":"RG","type":"res","pins":[[26,6],[26,12]],"p":{"r":330}},
+    {"id":"BZ1","type":"buzzer","pins":[[34,6],[34,12]],"p":{"vrated":9}},
+    {"id":"Q1","type":"scr","pins":[[32,20],[36,20],[35,22]]},
+    {"id":"GND1","type":"gnd","pins":[[12,11]]},
+    {"id":"GND2","type":"gnd","pins":[[12,20]]},
+    {"id":"GND3","type":"gnd","pins":[[23,17]]},
+    {"id":"GND4","type":"gnd","pins":[[21,19]]},
+    {"id":"GND5","type":"gnd","pins":[[37,21]]}
+  ],
+  "wires": [
+    [12,10,12,11], [12,19,12,20], [22,16,23,16], [23,16,23,17], [21,18,21,19], [36,20,37,20],
+    [37,20,37,21], [12,4,12,6], [26,4,26,6], [34,4,34,6], [12,14,12,15], [12,14,13,14],
+    [13,14,13,19], [13,19,19,19], [19,18,19,19], [34,12,34,13], [31,13,34,13], [31,13,31,20],
+    [31,20,32,20], [17,16,18,16], [17,14,17,16], [17,14,26,14], [26,12,26,14], [26,14,27,14],
+    [27,14,27,23], [27,23,36,23], [36,22,36,23], [35,22,36,22]
+  ],
+  "labels": [
+    {"name":"V9","at":[12,4]},
+    {"name":"V9","at":[26,4]},
+    {"name":"V9","at":[34,4]},
+    {"name":"LOOPV","at":[12,15]},
+    {"name":"AN","at":[34,12]},
+    {"name":"GATE","at":[18,16]}
+  ],
+  "probes": [
+    {"label":"I siren","kind":"i","part":"BZ1"},
+    {"label":"LOOPV","kind":"v","at":[12,15]},
+    {"label":"GATE","kind":"v","at":[18,16]},
+    {"label":"AN","kind":"v","at":[34,12]}
+  ]
+}

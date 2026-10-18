@@ -1,0 +1,47 @@
+{
+  "bsc": 1,
+  "name": "Edge detectors (rising, falling, both)",
+  "category": "PLL and clocking",
+  "description": "Comparing a signal with a slightly delayed copy of itself finds its edges: AND with the inverted delayed copy pulses on rising edges, AND of the inverted signal with the delayed copy pulses on falling edges, XOR pulses on both. The 1 µs delay sets the pulse width. A 5 kHz square wave is the input.",
+  "sim": {"dt":5e-8,"speed":0.00005,"vRange":5,"simulate":{"stop":0.0004,"maxStep":1e-7}},
+  "parts": [
+    {"id":"VI","type":"vsquare","pins":[[7,14],[7,18]],"p":{"vlo":0,"vhi":5,"freq":5000,"duty":0.4}},
+    {"id":"B1","type":"gate","variant":"buf","pins":[[13,16],[19,16]],"p":{"tpd":0.000001}},
+    {"id":"N1","type":"gate","variant":"inv","pins":[[25,24],[31,24]]},
+    {"id":"N2","type":"gate","variant":"inv","pins":[[25,32],[31,32]]},
+    {"id":"A1","type":"gate","variant":"and2","pins":[[37,15],[37,17],[43,16]]},
+    {"id":"A2","type":"gate","variant":"and2","pins":[[37,27],[37,29],[43,28]]},
+    {"id":"X1","type":"gate","variant":"xor2","pins":[[37,39],[37,41],[43,40]]},
+    {"id":"RD1","type":"res","pins":[[46,16],[49,16]],"p":{"r":330}},
+    {"id":"D1","type":"led","pins":[[49,16],[53,16]],"p":{"color":"green"}},
+    {"id":"RD2","type":"res","pins":[[46,28],[49,28]],"p":{"r":330}},
+    {"id":"D2","type":"led","pins":[[49,28],[53,28]],"p":{"color":"red"}},
+    {"id":"RD3","type":"res","pins":[[46,40],[49,40]],"p":{"r":330}},
+    {"id":"D3","type":"led","pins":[[49,40],[53,40]],"p":{"color":"yellow"}},
+    {"id":"GND1","type":"gnd","pins":[[7,19]]},
+    {"id":"GND2","type":"gnd","pins":[[54,17]]},
+    {"id":"GND3","type":"gnd","pins":[[54,29]]},
+    {"id":"GND4","type":"gnd","pins":[[54,41]]}
+  ],
+  "wires": [
+    [7,18,7,19], [53,16,54,16], [54,16,54,17], [53,28,54,28], [54,28,54,29], [53,40,54,40],
+    [54,40,54,41], [43,16,46,16], [43,28,46,28], [43,40,46,40], [31,32,32,32], [32,27,32,32],
+    [32,27,37,27], [31,24,32,24], [32,17,32,24], [32,17,37,17], [19,16,20,16], [20,16,20,24],
+    [20,24,24,24], [24,24,25,24], [24,24,24,29], [24,29,35,29], [35,29,37,29], [35,29,35,41],
+    [35,41,37,41], [7,13,7,14], [7,13,8,13], [8,13,8,14], [8,14,8,16], [8,16,13,16],
+    [8,14,19,14], [19,14,19,15], [19,15,23,15], [23,15,37,15], [23,15,23,32], [23,32,24,32],
+    [24,32,25,32], [24,32,24,39], [24,39,37,39]
+  ],
+  "labels": [
+    {"name":"RISE","at":[43,16]},
+    {"name":"FALL","at":[43,28]},
+    {"name":"BOTH","at":[43,40]},
+    {"name":"IN","at":[7,14]}
+  ],
+  "probes": [
+    {"label":"IN","kind":"v","at":[7,14]},
+    {"label":"RISE","kind":"v","at":[43,16]},
+    {"label":"FALL","kind":"v","at":[43,28]},
+    {"label":"BOTH","kind":"v","at":[43,40]}
+  ]
+}

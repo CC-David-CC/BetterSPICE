@@ -1,0 +1,28 @@
+{
+  "bsc": 1,
+  "name": "Sequence detector for 1011",
+  "category": "State machines",
+  "description": "A synchronous state machine watches a serial bit stream and raises DET for one clock after each 1011, including overlapping occurrences (1011011 contains two). Five states remember how much of the pattern has been seen: the textbook Moore-machine example.",
+  "sim": {"dt":0.00002,"speed":0.001,"vRange":5,"simulate":{"stop":0.015,"maxStep":0.00004}},
+  "parts": [
+    {"id":"VD","type":"vpwl","pins":[[10,14],[10,18]],"p":{"points":[[0,0],[0.001498,0],[0.0015,5],[0.0024980000000000002,5],[0.0025,0],[0.0034980000000000002,0],[0.0035,5],[0.005497999999999999,5],[0.0055,0],[0.006498,0],[0.006500000000000001,5],[0.008498,5],[0.0085,0],[0.010498,0],[0.0105,5],[0.011498,5],[0.0115,0],[0.012498,0],[0.0125,5],[0.0145,5],[0.015,0]]}},
+    {"id":"U1","type":"fsm","pins":[[16,16],[24,16],[20,19]],"p":{"vhi":5,"initial":"A","clk":1000,"states":[{"name":"A","out":[0]},{"name":"B","out":[0]},{"name":"C","out":[0]},{"name":"D","out":[0]},{"name":"E","out":[1]}],"transitions":[{"after":0.0005,"from":"A","to":"B","when":"in0"},{"after":0.0005,"from":"B","to":"B","when":"in0"},{"after":0.0005,"from":"B","to":"C"},{"after":0.0005,"from":"C","to":"D","when":"in0"},{"after":0.0005,"from":"C","to":"A"},{"after":0.0005,"from":"D","to":"E","when":"in0"},{"after":0.0005,"from":"D","to":"C"},{"after":0.0005,"from":"E","to":"B","when":"in0"},{"after":0.0005,"from":"E","to":"C"}],"inputs":1,"outputs":1}},
+    {"id":"RD1","type":"res","pins":[[30,16],[33,16]],"p":{"r":330}},
+    {"id":"D1","type":"led","pins":[[33,16],[37,16]],"p":{"color":"green"}},
+    {"id":"GND1","type":"gnd","pins":[[10,19]]},
+    {"id":"GND2","type":"gnd","pins":[[20,20]]},
+    {"id":"GND3","type":"gnd","pins":[[38,17]]}
+  ],
+  "wires": [
+    [10,18,10,19], [20,19,20,20], [37,16,38,16], [38,16,38,17], [24,16,30,16], [10,13,10,14],
+    [10,13,11,13], [11,13,11,16], [11,16,16,16]
+  ],
+  "labels": [
+    {"name":"DET","at":[24,16]},
+    {"name":"DATA","at":[10,14]}
+  ],
+  "probes": [
+    {"label":"DATA","kind":"v","at":[10,14]},
+    {"label":"DET","kind":"v","at":[24,16]}
+  ]
+}

@@ -1,0 +1,46 @@
+{
+  "bsc": 1,
+  "name": "Delta modulator",
+  "category": "Data converters",
+  "description": "A comparator checks whether the input is above the staircase approximation, a flip-flop samples that bit at 50 kHz and an op-amp integrator steps the approximation up or down by a fixed amount: the 1-bit stream D is the whole digital output. The approximation follows the sine as long as its slope stays below the step size over the sample time (slope overload otherwise).",
+  "sim": {"dt":4e-7,"speed":0.0004,"vRange":5,"simulate":{"stop":0.002,"maxStep":0.000001}},
+  "parts": [
+    {"id":"VI","type":"vsin","pins":[[15,10],[15,14]],"p":{"amp":1,"freq":1000,"offset":2.5}},
+    {"id":"VM","type":"vdc","pins":[[15,19],[15,23]],"p":{"v":2.5}},
+    {"id":"VS","type":"vdc","pins":[[15,28],[15,32]],"p":{"v":5}},
+    {"id":"VC","type":"vsquare","pins":[[15,37],[15,41]],"p":{"vlo":0,"vhi":5,"freq":50000}},
+    {"id":"U1","type":"comparator","pins":[[21,21],[21,19],[27,20],[24,18],[24,22]]},
+    {"id":"FF","type":"dff","pins":[[33,19],[33,21],[39,19],[39,21]],"p":{"tpd":2e-8}},
+    {"id":"R1","type":"res","pins":[[45,22],[51,22]],"p":{"r":25000}},
+    {"id":"U2","type":"opamp","variant":"3pin","pins":[[58,23],[58,21],[64,22]]},
+    {"id":"C1","type":"cap","pins":[[53,10],[67,10]],"p":{"c":1e-8,"ic":0}},
+    {"id":"GND1","type":"gnd","pins":[[15,15]]},
+    {"id":"GND2","type":"gnd","pins":[[15,24]]},
+    {"id":"GND3","type":"gnd","pins":[[15,33]]},
+    {"id":"GND4","type":"gnd","pins":[[15,42]]},
+    {"id":"GND5","type":"gnd","pins":[[25,23]]}
+  ],
+  "wires": [
+    [15,14,15,15], [15,23,15,24], [15,32,15,33], [15,41,15,42], [24,22,25,22], [25,22,25,23],
+    [15,26,15,28], [24,18,26,18], [39,21,41,21], [27,20,28,20], [28,19,28,20], [28,19,33,19],
+    [39,19,42,19], [42,19,42,22], [42,22,45,22], [15,9,15,10], [15,9,16,9], [16,9,16,19],
+    [16,19,21,19], [15,36,15,37], [15,36,27,36], [27,21,27,36], [27,21,33,21], [15,17,15,19],
+    [15,17,53,17], [53,17,53,23], [53,23,58,23], [51,22,52,22], [52,21,52,22], [52,21,54,21],
+    [54,21,58,21], [54,16,54,21], [52,16,54,16], [52,10,52,16], [52,10,53,10], [20,21,21,21],
+    [20,21,20,25], [20,25,65,25], [65,22,65,25], [64,22,65,22], [65,22,68,22], [68,10,68,22],
+    [67,10,68,10]
+  ],
+  "labels": [
+    {"name":"VCC","at":[15,26]},
+    {"name":"VCC","at":[26,18]},
+    {"name":"NC_FF_qn","at":[41,21]},
+    {"name":"D","at":[39,19]},
+    {"name":"VIN","at":[15,10]},
+    {"name":"APPROX","at":[21,21]}
+  ],
+  "probes": [
+    {"label":"VIN","kind":"v","at":[15,10]},
+    {"label":"D","kind":"v","at":[39,19]},
+    {"label":"APPROX","kind":"v","at":[21,21]}
+  ]
+}

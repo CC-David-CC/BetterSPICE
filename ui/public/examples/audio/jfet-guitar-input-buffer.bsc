@@ -1,0 +1,40 @@
+{
+  "bsc": 1,
+  "name": "JFET source-follower input buffer for a guitar",
+  "category": "Audio",
+  "description": "Guitar pickups need a very high input impedance. A JFET source follower (1 MΩ gate resistor, 4.7 kΩ source resistor) loads the pickup with 1 MΩ and still drives the next stage with a low impedance. The gain is slightly below one (about 0.85) and the stage adds no phase inversion. The input is a 440 Hz, 0.5 V tone.",
+  "sim": {"dt":0.00001,"speed":0.001,"vRange":9,"simulate":{"stop":0.01,"maxStep":0.000025}},
+  "parts": [
+    {"id":"VS","type":"vdc","pins":[[10,14],[10,18]],"p":{"v":9}},
+    {"id":"VI","type":"vsin","pins":[[10,23],[10,27]],"p":{"amp":0.5,"freq":440,"offset":0}},
+    {"id":"CI","type":"cap","pins":[[16,14],[22,14]],"p":{"c":2.2e-8}},
+    {"id":"RG","type":"res","pins":[[26,20],[26,26]],"p":{"r":1000000}},
+    {"id":"Q1","type":"njf","pins":[[31,16],[28,18],[31,20]],"p":{"vto":-2,"beta":0.001}},
+    {"id":"RS","type":"res","pins":[[34,24],[34,30]],"p":{"r":4700}},
+    {"id":"CO","type":"cap","pins":[[38,22],[44,22]],"p":{"c":0.00001}},
+    {"id":"RL","type":"res","pins":[[48,22],[48,28]],"p":{"r":100000}},
+    {"id":"GND1","type":"gnd","pins":[[10,19]]},
+    {"id":"GND2","type":"gnd","pins":[[10,28]]},
+    {"id":"GND3","type":"gnd","pins":[[26,27]]},
+    {"id":"GND4","type":"gnd","pins":[[34,31]]},
+    {"id":"GND5","type":"gnd","pins":[[48,29]]}
+  ],
+  "wires": [
+    [10,18,10,19], [10,27,10,28], [26,26,26,27], [34,30,34,31], [48,28,48,29], [10,12,10,14],
+    [31,14,31,16], [44,22,45,22], [45,21,45,22], [45,21,48,21], [48,21,48,22], [10,22,10,23],
+    [10,22,11,22], [11,14,11,22], [11,14,16,14], [31,20,31,21], [31,21,34,21], [34,21,34,22],
+    [34,22,34,24], [34,22,38,22], [22,14,26,14], [26,14,26,18], [26,18,26,20], [26,18,28,18]
+  ],
+  "labels": [
+    {"name":"V9","at":[10,12]},
+    {"name":"V9","at":[31,14]},
+    {"name":"OUT","at":[44,22]},
+    {"name":"IN","at":[10,23]},
+    {"name":"S","at":[31,20]}
+  ],
+  "probes": [
+    {"label":"IN","kind":"v","at":[10,23]},
+    {"label":"S","kind":"v","at":[31,20]},
+    {"label":"OUT","kind":"v","at":[44,22]}
+  ]
+}

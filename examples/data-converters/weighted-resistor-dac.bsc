@@ -1,0 +1,43 @@
+{
+  "bsc": 1,
+  "name": "Binary-weighted resistor DAC",
+  "category": "Data converters",
+  "description": "Four resistors 10 k, 20 k, 40 k and 80 k carry the four counter bits into the summing node of an inverting op-amp, so each bit adds a current half the size of the bit above it. The output is −(5 V)(b3 + b2/2 + b1/4 + b0/8): a 16-step staircase going negative. Precision resistors limit this design beyond about 8 bits, which is why R-2R ladders replace it.",
+  "sim": {"dt":0.000005,"speed":0.002,"vRange":5,"simulate":{"stop":0.016,"maxStep":0.00001}},
+  "parts": [
+    {"id":"VC","type":"vsquare","pins":[[7,8],[7,12]],"p":{"vlo":0,"vhi":5,"freq":1000}},
+    {"id":"UC","type":"counter4","pins":[[13,22],[19,19],[19,21],[19,23],[19,25]]},
+    {"id":"R0","type":"res","pins":[[25,14],[33,14]],"p":{"r":10000}},
+    {"id":"R1","type":"res","pins":[[25,19],[33,19]],"p":{"r":20000}},
+    {"id":"R2","type":"res","pins":[[25,24],[33,24]],"p":{"r":40000}},
+    {"id":"R3","type":"res","pins":[[25,29],[33,29]],"p":{"r":80000}},
+    {"id":"U1","type":"opamp","variant":"3pin","pins":[[46,25],[46,23],[52,24]]},
+    {"id":"RF","type":"res","pins":[[37,8],[51,8]],"p":{"r":10000}},
+    {"id":"GND1","type":"gnd","pins":[[7,13]]},
+    {"id":"GND2","type":"gnd","pins":[[45,26]]}
+  ],
+  "wires": [
+    [7,12,7,13], [45,25,46,25], [45,25,45,26], [19,21,21,21], [21,21,21,24], [21,24,25,24],
+    [19,23,23,23], [23,19,23,23], [23,19,25,19], [19,19,22,19], [22,19,22,29], [22,29,25,29],
+    [19,25,20,25], [20,25,20,28], [11,28,20,28], [11,14,11,28], [11,14,25,14], [52,24,53,24],
+    [53,8,53,24], [51,8,53,8], [7,7,7,8], [7,7,8,7], [8,7,8,22], [8,22,13,22],
+    [33,14,34,14], [34,14,34,19], [33,19,34,19], [34,19,34,23], [34,23,34,24], [33,24,34,24],
+    [34,24,34,29], [33,29,34,29], [34,8,34,14], [34,8,37,8], [34,23,46,23]
+  ],
+  "labels": [
+    {"name":"B1","at":[19,21]},
+    {"name":"B2","at":[19,23]},
+    {"name":"B0","at":[19,19]},
+    {"name":"B3","at":[19,25]},
+    {"name":"VOUT","at":[52,24]},
+    {"name":"CLK","at":[7,8]}
+  ],
+  "probes": [
+    {"label":"CLK","kind":"v","at":[7,8]},
+    {"label":"B3","kind":"v","at":[19,25]},
+    {"label":"B2","kind":"v","at":[19,23]},
+    {"label":"B1","kind":"v","at":[19,21]},
+    {"label":"B0","kind":"v","at":[19,19]},
+    {"label":"VOUT","kind":"v","at":[52,24]}
+  ]
+}

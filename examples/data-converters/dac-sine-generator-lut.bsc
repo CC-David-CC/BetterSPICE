@@ -1,0 +1,36 @@
+{
+  "bsc": 1,
+  "name": "Sine generator from a counter, DAC and look-up table",
+  "category": "Data converters",
+  "description": "A 4-bit counter steps a DAC through a 16-level staircase ramp; a look-up table maps that ramp voltage onto one period of a sine and an RC filter smooths the 16 steps. A 16 kHz clock gives a 1 kHz sine, the direct-digital-synthesis idea in miniature: change the table and you change the waveform.",
+  "sim": {"dt":0.000003,"speed":0.001,"vRange":5,"simulate":{"stop":0.005,"maxStep":0.000006}},
+  "parts": [
+    {"id":"VC","type":"vsquare","pins":[[7,14],[7,18]],"p":{"vlo":0,"vhi":5,"freq":16000}},
+    {"id":"UC","type":"counter4","pins":[[13,20],[19,17],[19,19],[19,21],[19,23]]},
+    {"id":"U1","type":"dac","pins":[[25,17],[25,19],[25,21],[25,23],[31,20],[28,27]],"p":{"bits":4,"vref":5,"vhi":5,"tsettle":1e-7}},
+    {"id":"U2","type":"lut","pins":[[37,20],[45,20],[41,23]],"p":{"table":[[0,2.5],[0.1563,2.9682],[0.3125,3.4184],[0.4688,3.8334],[0.625,4.1971],[0.7813,4.4955],[0.9375,4.7173],[1.0938,4.8539],[1.25,4.9],[1.4063,4.8539],[1.5625,4.7173],[1.7188,4.4955],[1.875,4.1971],[2.0313,3.8334],[2.1875,3.4184],[2.3438,2.9682],[2.5,2.5],[2.6563,2.0318],[2.8125,1.5816],[2.9688,1.1666],[3.125,0.8029],[3.2813,0.5045],[3.4375,0.2827],[3.5938,0.1461],[3.75,0.1],[3.9063,0.1461],[4.0625,0.2827],[4.2188,0.5045],[4.375,0.8029],[4.5313,1.1666],[4.6875,1.5816],[4.8438,2.0318],[5,2.5]],"interp":"linear"}},
+    {"id":"R1","type":"res","pins":[[51,20],[57,20]],"p":{"r":1000}},
+    {"id":"C1","type":"cap","pins":[[57,20],[57,24]],"p":{"c":2.2e-8}},
+    {"id":"GND1","type":"gnd","pins":[[7,19]]},
+    {"id":"GND2","type":"gnd","pins":[[28,28]]},
+    {"id":"GND3","type":"gnd","pins":[[41,24]]},
+    {"id":"GND4","type":"gnd","pins":[[57,25]]}
+  ],
+  "wires": [
+    [7,18,7,19], [28,27,28,28], [41,23,41,24], [57,24,57,25], [19,17,25,17], [19,19,25,19],
+    [19,21,25,21], [19,23,25,23], [31,20,37,20], [45,20,51,20], [7,13,7,14], [7,13,8,13],
+    [8,13,8,20], [8,20,13,20]
+  ],
+  "labels": [
+    {"name":"OUT","at":[57,20]},
+    {"name":"RAMP","at":[31,20]},
+    {"name":"SINE","at":[45,20]},
+    {"name":"CLK","at":[7,14]}
+  ],
+  "probes": [
+    {"label":"CLK","kind":"v","at":[7,14]},
+    {"label":"RAMP","kind":"v","at":[31,20]},
+    {"label":"SINE","kind":"v","at":[45,20]},
+    {"label":"OUT","kind":"v","at":[57,20]}
+  ]
+}

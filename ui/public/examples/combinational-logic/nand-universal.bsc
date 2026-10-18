@@ -1,0 +1,52 @@
+{
+  "bsc": 1,
+  "name": "NAND is universal: NOT, AND, OR from NAND gates",
+  "category": "Combinational logic",
+  "description": "Any logic function can be built from NAND gates alone. A NAND with its inputs tied together is a NOT; a NAND followed by that NOT is an AND; inverting both inputs of a NAND gives an OR. A and B step through all four combinations.",
+  "sim": {"dt":0.000005,"speed":0.0005,"vRange":5,"simulate":{"stop":0.002,"maxStep":0.00001}},
+  "parts": [
+    {"id":"VA","type":"vsquare","pins":[[7,12],[7,16]],"p":{"vlo":0,"vhi":5,"freq":1000}},
+    {"id":"VB","type":"vsquare","pins":[[7,21],[7,25]],"p":{"vlo":0,"vhi":5,"freq":500}},
+    {"id":"U1","type":"gate","variant":"nand2","pins":[[13,13],[13,15],[19,14]]},
+    {"id":"RD1","type":"res","pins":[[22,14],[25,14]],"p":{"r":330}},
+    {"id":"D1","type":"led","pins":[[25,14],[29,14]],"p":{"color":"red"}},
+    {"id":"U2","type":"gate","variant":"nand2","pins":[[13,21],[13,23],[19,22]]},
+    {"id":"U3","type":"gate","variant":"nand2","pins":[[25,21],[25,23],[31,22]]},
+    {"id":"RD2","type":"res","pins":[[34,22],[37,22]],"p":{"r":330}},
+    {"id":"D2","type":"led","pins":[[37,22],[41,22]],"p":{"color":"green"}},
+    {"id":"U4","type":"gate","variant":"nand2","pins":[[13,29],[13,31],[19,30]]},
+    {"id":"U5","type":"gate","variant":"nand2","pins":[[13,33],[13,35],[19,34]]},
+    {"id":"U6","type":"gate","variant":"nand2","pins":[[25,31],[25,33],[31,32]]},
+    {"id":"RD3","type":"res","pins":[[34,32],[37,32]],"p":{"r":330}},
+    {"id":"D3","type":"led","pins":[[37,32],[41,32]],"p":{"color":"yellow"}},
+    {"id":"GND1","type":"gnd","pins":[[7,17]]},
+    {"id":"GND2","type":"gnd","pins":[[7,26]]},
+    {"id":"GND3","type":"gnd","pins":[[30,15]]},
+    {"id":"GND4","type":"gnd","pins":[[42,23]]},
+    {"id":"GND5","type":"gnd","pins":[[42,33]]}
+  ],
+  "wires": [
+    [7,16,7,17], [7,25,7,26], [29,14,30,14], [30,14,30,15], [41,22,42,22], [42,22,42,23],
+    [41,32,42,32], [42,32,42,33], [19,14,22,14], [31,22,34,22], [31,32,34,32], [19,30,20,30],
+    [20,30,20,31], [20,31,25,31], [19,34,20,34], [20,33,20,34], [20,33,25,33], [19,22,20,22],
+    [20,21,20,22], [20,21,25,21], [20,22,20,23], [20,23,25,23], [7,20,7,21], [7,20,8,20],
+    [8,20,8,23], [8,23,11,23], [11,23,13,23], [11,23,11,33], [11,33,12,33], [12,33,13,33],
+    [12,33,12,35], [12,35,13,35], [7,11,7,12], [7,11,8,11], [8,11,8,13], [8,13,12,13],
+    [12,13,13,13], [12,13,12,15], [12,15,13,15], [12,15,12,21], [12,21,13,21], [10,21,12,21],
+    [10,21,10,29], [10,29,12,29], [12,29,13,29], [12,29,12,31], [12,31,13,31]
+  ],
+  "labels": [
+    {"name":"NOTA","at":[19,14]},
+    {"name":"AND","at":[31,22]},
+    {"name":"OR","at":[31,32]},
+    {"name":"B","at":[7,21]},
+    {"name":"A","at":[7,12]}
+  ],
+  "probes": [
+    {"label":"A","kind":"v","at":[7,12]},
+    {"label":"B","kind":"v","at":[7,21]},
+    {"label":"NOT A","kind":"v","at":[19,14]},
+    {"label":"AND","kind":"v","at":[31,22]},
+    {"label":"OR","kind":"v","at":[31,32]}
+  ]
+}

@@ -1,0 +1,53 @@
+{
+  "bsc": 1,
+  "name": "First-order sigma-delta modulator (discrete)",
+  "category": "Data converters",
+  "description": "An op-amp integrator sums the input and the fed-back output bit, a comparator checks its sign and a D flip-flop samples it at 100 kHz: the feedback forces the average of the bit stream to equal the input. Density of ones follows the 1 kHz sine; the RC low-pass on the right averages the 1-bit stream back into an analog signal.",
+  "sim": {"dt":2e-7,"speed":0.0004,"vRange":5,"simulate":{"stop":0.002,"maxStep":5e-7}},
+  "parts": [
+    {"id":"VI","type":"vsin","pins":[[18,8],[18,12]],"p":{"amp":1.2,"freq":1000,"offset":2.5}},
+    {"id":"VM","type":"vdc","pins":[[18,17],[18,21]],"p":{"v":2.5}},
+    {"id":"VS","type":"vdc","pins":[[18,26],[18,30]],"p":{"v":5}},
+    {"id":"VC","type":"vsquare","pins":[[18,35],[18,39]],"p":{"vlo":0,"vhi":5,"freq":100000}},
+    {"id":"R1","type":"res","pins":[[24,18],[30,18]],"p":{"r":10000}},
+    {"id":"R2","type":"res","pins":[[24,28],[30,28]],"p":{"r":10000}},
+    {"id":"U1","type":"opamp","variant":"3pin","pins":[[37,21],[37,19],[43,20]]},
+    {"id":"C1","type":"cap","pins":[[32,8],[46,8]],"p":{"c":1e-9,"ic":0}},
+    {"id":"U2","type":"comparator","pins":[[52,21],[52,19],[58,20],[55,18],[55,22]]},
+    {"id":"FF","type":"dff","pins":[[64,19],[64,21],[70,19],[70,21]],"p":{"tpd":2e-8}},
+    {"id":"RF","type":"res","pins":[[76,20],[82,20]],"p":{"r":10000}},
+    {"id":"CF","type":"cap","pins":[[82,20],[82,24]],"p":{"c":2.2e-8}},
+    {"id":"GND1","type":"gnd","pins":[[18,13]]},
+    {"id":"GND2","type":"gnd","pins":[[18,22]]},
+    {"id":"GND3","type":"gnd","pins":[[18,31]]},
+    {"id":"GND4","type":"gnd","pins":[[18,40]]},
+    {"id":"GND5","type":"gnd","pins":[[56,23]]},
+    {"id":"GND6","type":"gnd","pins":[[82,25]]}
+  ],
+  "wires": [
+    [18,12,18,13], [18,21,18,22], [18,30,18,31], [18,39,18,40], [55,22,56,22], [56,22,56,23],
+    [82,24,82,25], [18,24,18,26], [55,18,57,18], [58,20,59,20], [59,19,59,20], [59,19,64,19],
+    [70,21,71,21], [71,20,71,21], [71,20,76,20], [18,7,18,8], [18,7,19,7], [19,7,19,18],
+    [19,18,24,18], [70,19,71,19], [18,34,18,35], [18,34,58,34], [58,21,58,34], [58,21,64,21],
+    [43,20,44,20], [44,20,44,21], [44,21,47,21], [47,21,52,21], [47,8,47,21], [46,8,47,8],
+    [18,16,18,17], [18,16,32,16], [32,16,32,17], [32,17,32,21], [32,21,37,21], [32,17,43,17],
+    [43,17,43,19], [43,19,52,19], [30,18,31,18], [31,18,31,19], [31,19,37,19], [31,19,31,28],
+    [30,28,31,28], [31,8,31,18], [31,8,32,8]
+  ],
+  "labels": [
+    {"name":"VCC","at":[18,24]},
+    {"name":"VCC","at":[57,18]},
+    {"name":"AVG","at":[82,20]},
+    {"name":"BITN","at":[70,21]},
+    {"name":"VIN","at":[18,8]},
+    {"name":"BIT","at":[71,19]},
+    {"name":"BIT","at":[24,28]},
+    {"name":"INT","at":[43,20]}
+  ],
+  "probes": [
+    {"label":"VIN","kind":"v","at":[18,8]},
+    {"label":"INT","kind":"v","at":[43,20]},
+    {"label":"BITN","kind":"v","at":[70,21]},
+    {"label":"AVG","kind":"v","at":[82,20]}
+  ]
+}

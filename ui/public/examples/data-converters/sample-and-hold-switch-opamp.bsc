@@ -1,0 +1,36 @@
+{
+  "bsc": 1,
+  "name": "Sample and hold from a switch, capacitor and buffer",
+  "category": "Data converters",
+  "description": "The textbook circuit: a switch connects the input to a 1 nF hold capacitor while SAMPLE is high, and a voltage-follower op-amp reads the capacitor without loading it so the held voltage barely droops. When SAMPLE falls the capacitor keeps the value the input had at that moment.",
+  "sim": {"dt":0.000002,"speed":0.0005,"vRange":5,"simulate":{"stop":0.004,"maxStep":0.000004}},
+  "parts": [
+    {"id":"VI","type":"vsin","pins":[[14,15],[14,19]],"p":{"amp":2,"freq":500,"offset":2.5}},
+    {"id":"VS","type":"vsquare","pins":[[14,24],[14,28]],"p":{"vlo":0,"vhi":5,"freq":5000,"duty":0.2}},
+    {"id":"S1","type":"vswitch","pins":[[20,18],[24,18],[21,20],[23,20]],"p":{"von":2.5,"voff":2.5,"ron":100,"roff":10000000000}},
+    {"id":"CH","type":"cap","pins":[[30,20],[30,24]],"p":{"c":1e-9}},
+    {"id":"U1","type":"opamp","variant":"3pin","pins":[[36,19],[36,17],[42,18]]},
+    {"id":"GND1","type":"gnd","pins":[[14,20]]},
+    {"id":"GND2","type":"gnd","pins":[[14,29]]},
+    {"id":"GND3","type":"gnd","pins":[[23,21]]},
+    {"id":"GND4","type":"gnd","pins":[[30,25]]}
+  ],
+  "wires": [
+    [14,19,14,20], [14,28,14,29], [23,20,23,21], [30,24,30,25], [35,17,36,17], [35,15,35,17],
+    [35,15,43,15], [43,15,43,18], [42,18,43,18], [14,14,14,15], [14,14,15,14], [15,14,15,18],
+    [15,18,20,18], [14,23,14,24], [14,23,21,23], [21,20,21,23], [24,18,30,18], [30,18,30,19],
+    [30,19,30,20], [30,19,36,19]
+  ],
+  "labels": [
+    {"name":"OUT","at":[36,17]},
+    {"name":"VIN","at":[14,15]},
+    {"name":"SAMPLE","at":[14,24]},
+    {"name":"HOLD","at":[24,18]}
+  ],
+  "probes": [
+    {"label":"VIN","kind":"v","at":[14,15]},
+    {"label":"SAMPLE","kind":"v","at":[14,24]},
+    {"label":"HOLD","kind":"v","at":[24,18]},
+    {"label":"OUT","kind":"v","at":[36,17]}
+  ]
+}

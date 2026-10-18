@@ -1,0 +1,33 @@
+{
+  "bsc": 1,
+  "name": "PWM DAC with RC filtering",
+  "category": "Data converters",
+  "description": "A PWM block turns a control voltage into a 20 kHz square wave whose duty cycle equals that voltage (0 to 1 V = 0 to 100 %). Two cascaded RC low-pass stages average it into a DC output of 5 V × duty. The control steps through 0.2, 0.5 and 0.8 V so OUT settles to about 1, 2.5 and 4 V; more filtering means less ripple but a slower response.",
+  "sim": {"dt":0.000004,"speed":0.004,"vRange":5,"simulate":{"stop":0.03,"maxStep":0.000008}},
+  "parts": [
+    {"id":"VC","type":"vpwl","pins":[[10,14],[10,18]],"p":{"points":[[0,0.2],[0.01,0.2],[0.010001,0.5],[0.02,0.5],[0.020001,0.8],[0.03,0.8]]}},
+    {"id":"U1","type":"pwmgen","pins":[[16,16],[24,16],[20,19]],"p":{"freq":20000,"vramp_lo":0,"vramp_hi":1,"vhi":5}},
+    {"id":"R1","type":"res","pins":[[30,16],[36,16]],"p":{"r":4700}},
+    {"id":"C1","type":"cap","pins":[[36,16],[36,20]],"p":{"c":1e-7}},
+    {"id":"R2","type":"res","pins":[[42,16],[48,16]],"p":{"r":4700}},
+    {"id":"C2","type":"cap","pins":[[48,16],[48,20]],"p":{"c":1e-7}},
+    {"id":"GND1","type":"gnd","pins":[[10,19]]},
+    {"id":"GND2","type":"gnd","pins":[[20,20]]},
+    {"id":"GND3","type":"gnd","pins":[[36,21]]},
+    {"id":"GND4","type":"gnd","pins":[[48,21]]}
+  ],
+  "wires": [
+    [10,18,10,19], [20,19,20,20], [36,20,36,21], [48,20,48,21], [24,16,30,16], [10,13,10,14],
+    [10,13,11,13], [11,13,11,16], [11,16,16,16], [36,16,42,16]
+  ],
+  "labels": [
+    {"name":"OUT","at":[48,16]},
+    {"name":"PWM","at":[24,16]},
+    {"name":"CTRL","at":[10,14]}
+  ],
+  "probes": [
+    {"label":"CTRL","kind":"v","at":[10,14]},
+    {"label":"PWM","kind":"v","at":[24,16]},
+    {"label":"OUT","kind":"v","at":[48,16]}
+  ]
+}

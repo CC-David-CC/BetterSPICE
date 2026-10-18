@@ -1,0 +1,40 @@
+{
+  "bsc": 1,
+  "name": "Motor soft start with an RC on the MOSFET gate",
+  "category": "Motors",
+  "description": "Switching a motor on hard draws the full stall current while the rotor is still. A resistor and capacitor on the gate make the MOSFET turn on slowly (the gate rises over about 30 ms), so the voltage across the motor, and therefore its starting current, ramps up and the motor accelerates smoothly. The diode absorbs the turn-off spike.",
+  "sim": {"dt":0.00002,"speed":0.015,"vRange":12,"simulate":{"stop":0.15,"maxStep":0.00005}},
+  "parts": [
+    {"id":"V12","type":"vdc","pins":[[10,8],[10,12]],"p":{"v":12}},
+    {"id":"VE","type":"vpwl","pins":[[10,17],[10,21]],"p":{"points":[[0,0],[0.01,0],[0.010001,12],[0.1,12],[0.100001,0],[0.15,0]]}},
+    {"id":"RG","type":"res","pins":[[16,16],[24,16]],"p":{"r":10000}},
+    {"id":"CG","type":"cap","pins":[[22,20],[22,24]],"p":{"c":0.0000022}},
+    {"id":"M1","type":"dcmotor","variant":"brushed","pins":[[32,8],[32,16]],"p":{"v_rated":12,"rpm_noload":3000,"i_stall":1,"tau_mech":0.05}},
+    {"id":"D1","type":"diode","variant":"rectifier","pins":[[40,8],[40,16]]},
+    {"id":"Q1","type":"nmos","variant":"power","pins":[[33,24],[30,26],[33,28]],"p":{"vto":3,"kp":5,"lambda":0.01}},
+    {"id":"GND1","type":"gnd","pins":[[10,13]]},
+    {"id":"GND2","type":"gnd","pins":[[10,22]]},
+    {"id":"GND3","type":"gnd","pins":[[22,25]]},
+    {"id":"GND4","type":"gnd","pins":[[33,29]]}
+  ],
+  "wires": [
+    [10,12,10,13], [10,21,10,22], [22,24,22,25], [33,28,33,29], [10,6,10,8], [32,6,32,8],
+    [40,16,40,18], [10,16,10,17], [10,16,16,16], [24,16,25,16], [25,16,25,17], [22,17,25,17],
+    [22,17,22,20], [25,17,26,17], [26,17,26,26], [26,26,30,26], [32,16,32,17], [32,17,33,17],
+    [33,17,33,24], [33,7,33,17], [33,7,40,7], [40,7,40,8]
+  ],
+  "labels": [
+    {"name":"V12","at":[10,6]},
+    {"name":"V12","at":[32,6]},
+    {"name":"V12","at":[40,18]},
+    {"name":"EN","at":[10,17]},
+    {"name":"GATE","at":[24,16]},
+    {"name":"DRAIN","at":[32,16]}
+  ],
+  "probes": [
+    {"label":"I motor","kind":"i","part":"M1"},
+    {"label":"EN","kind":"v","at":[10,17]},
+    {"label":"GATE","kind":"v","at":[24,16]},
+    {"label":"DRAIN","kind":"v","at":[32,16]}
+  ]
+}

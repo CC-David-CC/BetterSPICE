@@ -1,0 +1,28 @@
+{
+  "bsc": 1,
+  "name": "Relay buzzer (self-interrupting coil)",
+  "category": "Electromechanical",
+  "description": "The coil current runs through the relay’s own normally-closed contact: when the relay pulls in, the contact opens and cuts the current, the armature falls back, the contact closes again, and the cycle repeats: an electromechanical oscillator whose pitch is set by the armature’s motion and the coil’s L/R time (a few kilohertz in this model). It is how the first electric doorbells buzzed.",
+  "sim": {"dt":0.000004,"speed":0.002,"vRange":12,"simulate":{"stop":0.02,"maxStep":0.000009999999999999999}},
+  "parts": [
+    {"id":"V12","type":"vdc","pins":[[12,19],[12,23]],"p":{"v":12}},
+    {"id":"K1","type":"relay","variant":"spst_nc","pins":[[24,19],[24,25],[28,25],[28,19]],"p":{"vcoil":12,"rcoil":400,"t_op":0.005,"t_rel":0.003,"lcoil":0.02}},
+    {"id":"D1","type":"diode","variant":"rectifier","pins":[[18,30],[18,24]]},
+    {"id":"GND1","type":"gnd","pins":[[12,24]]},
+    {"id":"GND2","type":"gnd","pins":[[28,18]]}
+  ],
+  "wires": [
+    [12,23,12,24], [28,18,28,19], [12,17,12,19], [24,17,24,19], [18,22,18,24], [24,25,24,26],
+    [24,26,28,26], [28,25,28,26], [23,26,24,26], [23,26,23,31], [18,31,23,31], [18,30,18,31]
+  ],
+  "labels": [
+    {"name":"V12","at":[12,17]},
+    {"name":"V12","at":[24,17]},
+    {"name":"V12","at":[18,22]},
+    {"name":"COILN","at":[24,25]}
+  ],
+  "probes": [
+    {"label":"I coil","kind":"i","part":"K1","pin":0},
+    {"label":"COILN","kind":"v","at":[24,25]}
+  ]
+}

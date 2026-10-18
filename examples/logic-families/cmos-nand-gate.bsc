@@ -1,0 +1,44 @@
+{
+  "bsc": 1,
+  "name": "CMOS NAND gate (4 transistors)",
+  "category": "Logic families",
+  "description": "Two parallel PMOS transistors pull the output up when either input is low; two series NMOS transistors pull it down only when both inputs are high. A and B step through all four combinations and OUT follows the NAND truth table at full rail-to-rail levels.",
+  "sim": {"dt":0.000005,"speed":0.0005,"vRange":5,"simulate":{"stop":0.002,"maxStep":0.00001}},
+  "parts": [
+    {"id":"VA","type":"vsquare","pins":[[16,14],[16,18]],"p":{"vlo":0,"vhi":5,"freq":1000}},
+    {"id":"VB","type":"vsquare","pins":[[16,23],[16,27]],"p":{"vlo":0,"vhi":5,"freq":500}},
+    {"id":"VS","type":"vdc","pins":[[16,32],[16,36]],"p":{"v":5}},
+    {"id":"PA","type":"pmos","pins":[[25,18],[22,16],[25,14]],"p":{"vto":-1,"kp":0.02,"lambda":0.01}},
+    {"id":"PB","type":"pmos","pins":[[37,18],[34,16],[37,14]],"p":{"vto":-1,"kp":0.02,"lambda":0.01}},
+    {"id":"NA","type":"nmos","pins":[[29,26],[26,28],[29,30]],"p":{"vto":1,"kp":0.02,"lambda":0.01}},
+    {"id":"NB","type":"nmos","pins":[[29,34],[26,36],[29,38]],"p":{"vto":1,"kp":0.02,"lambda":0.01}},
+    {"id":"CL","type":"cap","pins":[[43,22],[43,26]],"p":{"c":1e-11}},
+    {"id":"GND1","type":"gnd","pins":[[16,19]]},
+    {"id":"GND2","type":"gnd","pins":[[16,28]]},
+    {"id":"GND3","type":"gnd","pins":[[16,37]]},
+    {"id":"GND4","type":"gnd","pins":[[30,39]]},
+    {"id":"GND5","type":"gnd","pins":[[43,27]]}
+  ],
+  "wires": [
+    [16,18,16,19], [16,27,16,28], [16,36,16,37], [29,38,30,38], [30,38,30,39], [43,26,43,27],
+    [16,30,16,32], [25,14,27,14], [37,14,39,14], [29,30,30,30], [30,30,30,34], [29,34,30,34],
+    [16,13,16,14], [16,13,17,13], [17,13,17,16], [17,16,21,16], [21,16,22,16], [21,16,21,28],
+    [21,28,26,28], [16,22,16,23], [16,22,17,22], [17,22,17,36], [17,36,26,36], [17,21,17,22],
+    [17,21,27,21], [27,16,27,21], [27,16,34,16], [25,18,26,18], [26,18,26,19], [26,19,30,19],
+    [30,19,38,19], [38,18,38,19], [37,18,38,18], [30,19,30,26], [29,26,30,26], [38,19,43,19],
+    [43,19,43,22]
+  ],
+  "labels": [
+    {"name":"VCC","at":[16,30]},
+    {"name":"VCC","at":[27,14]},
+    {"name":"VCC","at":[39,14]},
+    {"name":"A","at":[16,14]},
+    {"name":"B","at":[16,23]},
+    {"name":"Y","at":[25,18]}
+  ],
+  "probes": [
+    {"label":"A","kind":"v","at":[16,14]},
+    {"label":"B","kind":"v","at":[16,23]},
+    {"label":"Y","kind":"v","at":[25,18]}
+  ]
+}

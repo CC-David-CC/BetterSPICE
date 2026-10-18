@@ -1,0 +1,43 @@
+{
+  "bsc": 1,
+  "name": "Bidirectional MOSFET level shifter (3.3 V / 5 V)",
+  "category": "Logic families",
+  "description": "A single small N-channel MOSFET (BSS138 style) with its gate at 3.3 V and a pull-up on each side translates logic levels in both directions. Pulled low on the 3.3 V side the MOSFET conducts and pulls the 5 V side low; pulled low on the 5 V side the body diode and channel pull the 3.3 V side low. Here the 3.3 V side is driven and the 5 V side follows.",
+  "sim": {"dt":0.000002,"speed":0.0002,"vRange":5,"simulate":{"stop":0.002,"maxStep":0.000004}},
+  "parts": [
+    {"id":"VA","type":"vsquare","pins":[[14,10],[14,14]],"p":{"vlo":0,"vhi":3.3,"freq":1000}},
+    {"id":"V33","type":"vdc","pins":[[14,19],[14,23]],"p":{"v":3.3}},
+    {"id":"V5","type":"vdc","pins":[[14,28],[14,32]],"p":{"v":5}},
+    {"id":"RD","type":"res","pins":[[20,14],[24,14]],"p":{"r":100}},
+    {"id":"R1","type":"res","pins":[[30,10],[30,14]],"p":{"r":10000}},
+    {"id":"Q1","type":"nmos","pins":[[39,24],[36,26],[39,28]],"p":{"vto":1.3,"kp":0.05,"bodyDiode":1}},
+    {"id":"R2","type":"res","pins":[[45,10],[45,14]],"p":{"r":10000}},
+    {"id":"RH","type":"res","pins":[[51,14],[51,18]],"p":{"r":100000}},
+    {"id":"GND1","type":"gnd","pins":[[14,15]]},
+    {"id":"GND2","type":"gnd","pins":[[14,24]]},
+    {"id":"GND3","type":"gnd","pins":[[14,33]]},
+    {"id":"GND4","type":"gnd","pins":[[51,19]]}
+  ],
+  "wires": [
+    [14,14,14,15], [14,23,14,24], [14,32,14,33], [51,18,51,19], [14,17,14,19], [30,8,30,10],
+    [34,26,36,26], [14,26,14,28], [45,8,45,10], [14,9,14,10], [14,9,15,9], [15,9,15,14],
+    [15,14,20,14], [39,24,45,24], [45,14,45,15], [45,15,45,24], [45,15,46,15], [46,13,46,15],
+    [46,13,51,13], [51,13,51,14], [24,14,25,14], [25,14,25,15], [25,15,30,15], [30,14,30,15],
+    [30,15,31,15], [31,15,31,29], [31,29,40,29], [40,28,40,29], [39,28,40,28]
+  ],
+  "labels": [
+    {"name":"V33","at":[14,17]},
+    {"name":"V33","at":[30,8]},
+    {"name":"V33","at":[34,26]},
+    {"name":"V5","at":[14,26]},
+    {"name":"V5","at":[45,8]},
+    {"name":"DRV","at":[14,10]},
+    {"name":"HV","at":[39,24]},
+    {"name":"LV","at":[24,14]}
+  ],
+  "probes": [
+    {"label":"DRV","kind":"v","at":[14,10]},
+    {"label":"LV","kind":"v","at":[24,14]},
+    {"label":"HV","kind":"v","at":[39,24]}
+  ]
+}

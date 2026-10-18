@@ -1,0 +1,49 @@
+{
+  "bsc": 1,
+  "name": "Open-collector outputs and wired-AND",
+  "category": "Logic families",
+  "description": "Two open-drain NAND gates share one output line with a single 1 kΩ pull-up. Either gate can pull the line low but neither can pull it high, so the line is the AND of the two gate outputs: the wired-AND used on buses such as I²C and for shared interrupt lines.",
+  "sim": {"dt":0.000005,"speed":0.0005,"vRange":5,"simulate":{"stop":0.008,"maxStep":0.00001}},
+  "parts": [
+    {"id":"VA","type":"vsquare","pins":[[23,12],[23,16]],"p":{"vlo":0,"vhi":5,"freq":1000}},
+    {"id":"VB","type":"vsquare","pins":[[23,21],[23,25]],"p":{"vlo":0,"vhi":5,"freq":500}},
+    {"id":"VC","type":"vsquare","pins":[[23,30],[23,34]],"p":{"vlo":0,"vhi":5,"freq":250}},
+    {"id":"VD","type":"vsquare","pins":[[23,39],[23,43]],"p":{"vlo":0,"vhi":5,"freq":125}},
+    {"id":"VS","type":"vdc","pins":[[23,48],[23,52]],"p":{"v":5}},
+    {"id":"G1","type":"gate","variant":"nand2","pins":[[29,15],[29,17],[35,16]],"p":{"od":1}},
+    {"id":"G2","type":"gate","variant":"nand2","pins":[[29,25],[29,27],[35,26]],"p":{"od":1}},
+    {"id":"RP","type":"res","pins":[[41,12],[41,16]],"p":{"r":1000}},
+    {"id":"RD1","type":"res","pins":[[47,20],[50,20]],"p":{"r":330}},
+    {"id":"D1","type":"led","pins":[[50,20],[54,20]],"p":{"color":"green"}},
+    {"id":"GND1","type":"gnd","pins":[[23,17]]},
+    {"id":"GND2","type":"gnd","pins":[[23,26]]},
+    {"id":"GND3","type":"gnd","pins":[[23,35]]},
+    {"id":"GND4","type":"gnd","pins":[[23,44]]},
+    {"id":"GND5","type":"gnd","pins":[[23,53]]},
+    {"id":"GND6","type":"gnd","pins":[[55,21]]}
+  ],
+  "wires": [
+    [23,16,23,17], [23,25,23,26], [23,34,23,35], [23,43,23,44], [23,52,23,53], [54,20,55,20],
+    [55,20,55,21], [23,46,23,48], [41,10,41,12], [23,11,23,12], [23,11,24,11], [24,11,24,15],
+    [24,15,29,15], [23,20,23,21], [23,20,24,20], [24,17,24,20], [24,17,29,17], [23,29,23,30],
+    [23,29,24,29], [24,25,24,29], [24,25,29,25], [23,38,23,39], [23,38,25,38], [25,27,25,38],
+    [25,27,29,27], [35,16,36,16], [36,16,36,17], [36,17,41,17], [41,16,41,17], [41,17,41,20],
+    [41,20,47,20], [36,17,36,26], [35,26,36,26]
+  ],
+  "labels": [
+    {"name":"VCC","at":[23,46]},
+    {"name":"VCC","at":[41,10]},
+    {"name":"A","at":[23,12]},
+    {"name":"B","at":[23,21]},
+    {"name":"C","at":[23,30]},
+    {"name":"D","at":[23,39]},
+    {"name":"BUS","at":[35,16]}
+  ],
+  "probes": [
+    {"label":"A","kind":"v","at":[23,12]},
+    {"label":"B","kind":"v","at":[23,21]},
+    {"label":"C","kind":"v","at":[23,30]},
+    {"label":"D","kind":"v","at":[23,39]},
+    {"label":"BUS","kind":"v","at":[35,16]}
+  ]
+}

@@ -1,0 +1,61 @@
+{
+  "bsc": 1,
+  "name": "4-bit LFSR pseudo-random generator",
+  "category": "Counters and registers",
+  "description": "A linear-feedback shift register: four flip-flops shift right and XNOR(Q3, Q2) is fed back into the first. It steps through 15 different states in a fixed pseudo-random order before repeating, a cheap noise or code generator. XNOR feedback makes the all-zero state legal, so it starts from reset.",
+  "sim": {"dt":0.000005,"speed":0.002,"vRange":5,"simulate":{"stop":0.032,"maxStep":0.00001}},
+  "parts": [
+    {"id":"VC","type":"vsquare","pins":[[3,13],[3,17]],"p":{"vlo":0,"vhi":5,"freq":1000}},
+    {"id":"G1","type":"gate","variant":"xnor2","pins":[[9,27],[9,29],[15,28]]},
+    {"id":"F0","type":"dff","pins":[[21,15],[21,17],[27,15],[27,17]]},
+    {"id":"RD0","type":"res","pins":[[26,23],[26,26]],"p":{"r":330}},
+    {"id":"D0","type":"led","pins":[[26,26],[26,30]],"p":{"color":"red"}},
+    {"id":"F1","type":"dff","pins":[[33,15],[33,17],[39,15],[39,17]]},
+    {"id":"RD1","type":"res","pins":[[38,23],[38,26]],"p":{"r":330}},
+    {"id":"D1","type":"led","pins":[[38,26],[38,30]],"p":{"color":"yellow"}},
+    {"id":"F2","type":"dff","pins":[[45,15],[45,17],[51,15],[51,17]]},
+    {"id":"RD2","type":"res","pins":[[50,23],[50,26]],"p":{"r":330}},
+    {"id":"D2","type":"led","pins":[[50,26],[50,30]],"p":{"color":"green"}},
+    {"id":"F3","type":"dff","pins":[[57,15],[57,17],[63,15],[63,17]]},
+    {"id":"RD3","type":"res","pins":[[62,23],[62,26]],"p":{"r":330}},
+    {"id":"D3","type":"led","pins":[[62,26],[62,30]],"p":{"color":"blue"}},
+    {"id":"GND1","type":"gnd","pins":[[3,18]]},
+    {"id":"GND2","type":"gnd","pins":[[26,31]]},
+    {"id":"GND3","type":"gnd","pins":[[38,31]]},
+    {"id":"GND4","type":"gnd","pins":[[50,31]]},
+    {"id":"GND5","type":"gnd","pins":[[62,31]]}
+  ],
+  "wires": [
+    [3,17,3,18], [26,30,26,31], [38,30,38,31], [50,30,50,31], [62,30,62,31], [27,17,29,17],
+    [39,17,41,17], [51,17,53,17], [63,17,65,17], [15,28,16,28], [16,15,16,28], [16,15,21,15],
+    [27,15,30,15], [30,15,33,15], [30,15,30,19], [26,19,30,19], [26,19,26,23], [39,15,42,15],
+    [42,15,45,15], [42,15,42,19], [38,19,42,19], [38,19,38,23], [62,22,62,23], [63,15,64,15],
+    [8,29,9,29], [8,29,8,32], [8,32,39,32], [39,22,39,32], [39,22,50,22], [50,22,50,23],
+    [50,22,54,22], [54,15,54,22], [51,15,54,15], [54,15,57,15], [3,12,3,13], [3,12,4,12],
+    [4,12,4,17], [4,17,20,17], [20,17,21,17], [20,17,20,20], [20,20,31,20], [31,17,31,20],
+    [31,17,33,17], [31,20,43,20], [43,17,43,19], [43,19,43,20], [43,17,45,17], [43,19,56,19],
+    [56,17,56,19], [56,17,57,17]
+  ],
+  "labels": [
+    {"name":"NC_F0_qn","at":[29,17]},
+    {"name":"NC_F1_qn","at":[41,17]},
+    {"name":"NC_F2_qn","at":[53,17]},
+    {"name":"NC_F3_qn","at":[65,17]},
+    {"name":"FB","at":[15,28]},
+    {"name":"Q0","at":[27,15]},
+    {"name":"Q1","at":[39,15]},
+    {"name":"Q3","at":[62,22]},
+    {"name":"Q3","at":[64,15]},
+    {"name":"Q3","at":[9,27]},
+    {"name":"Q2","at":[9,29]},
+    {"name":"CLK","at":[3,13]}
+  ],
+  "probes": [
+    {"label":"CLK","kind":"v","at":[3,13]},
+    {"label":"Q0","kind":"v","at":[27,15]},
+    {"label":"Q1","kind":"v","at":[39,15]},
+    {"label":"Q2","kind":"v","at":[9,29]},
+    {"label":"Q3","kind":"v","at":[9,27]},
+    {"label":"FB","kind":"v","at":[15,28]}
+  ]
+}

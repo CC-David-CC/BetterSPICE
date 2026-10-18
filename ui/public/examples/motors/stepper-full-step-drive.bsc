@@ -1,0 +1,44 @@
+{
+  "bsc": 1,
+  "name": "Bipolar stepper in full-step mode",
+  "category": "Motors",
+  "description": "A bipolar stepper has two coils, each driven by one H-bridge channel. The controller reverses coil A, then coil B, then A again, in the sequence (A+ B+), (A− B+), (A− B−), (A+ B−): the two winding currents are square waves 90° apart, and every state moves the rotor one full step (1.8°). 100 steps per second here.",
+  "sim": {"dt":0.00002,"speed":0.008,"vRange":12,"simulate":{"stop":0.08,"maxStep":0.00005}},
+  "parts": [
+    {"id":"V12","type":"vdc","pins":[[9,16],[9,20]],"p":{"v":12}},
+    {"id":"VS","type":"vdc","pins":[[9,25],[9,29]],"p":{"v":5}},
+    {"id":"U1","type":"ctrl","pins":[[15,24],[21,21],[21,23],[21,25],[21,27],[18,31]],"p":{"inputs":1,"outputs":4,"fs":10000,"vhi":5,"vref":5,"code":"fn init(s) { s.n = 0; s.t = [[1, 0, 1, 0], [0, 1, 1, 0], [0, 1, 0, 1], [1, 0, 0, 1]]; }\nfn step(s, t, ain) {\n  let k = (t / 0.01).to_int() % s.t.len();\n  let row = s.t[k];\n  for i in 0..4 { dout(i, row[i] == 1); }\n}"}},
+    {"id":"U2","type":"hbridge2","variant":"in_in","pins":[[27,20],[27,22],[27,24],[27,26],[35,21],[35,23],[35,25],[35,27],[31,16],[31,32],[27,28]]},
+    {"id":"M1","type":"stepper","variant":"bipolar","pins":[[41,21],[41,23],[41,25],[41,27]],"p":{"i_rated":1,"r_phase":6,"l_phase":0.005}},
+    {"id":"GND1","type":"gnd","pins":[[9,21]]},
+    {"id":"GND2","type":"gnd","pins":[[9,30]]},
+    {"id":"GND3","type":"gnd","pins":[[14,25]]},
+    {"id":"GND4","type":"gnd","pins":[[18,32]]},
+    {"id":"GND5","type":"gnd","pins":[[31,33]]}
+  ],
+  "wires": [
+    [9,20,9,21], [9,29,9,30], [14,24,15,24], [14,24,14,25], [18,31,18,32], [31,32,31,33],
+    [9,14,9,16], [31,14,31,16], [9,23,9,25], [25,28,27,28], [35,21,41,21], [35,23,41,23],
+    [35,25,41,25], [35,27,41,27], [21,21,22,21], [22,20,22,21], [22,20,27,20], [21,23,22,23],
+    [22,22,22,23], [22,22,27,22], [21,25,22,25], [22,24,22,25], [22,24,27,24], [21,27,22,27],
+    [22,26,22,27], [22,26,27,26]
+  ],
+  "labels": [
+    {"name":"V12","at":[9,14]},
+    {"name":"V12","at":[31,14]},
+    {"name":"VCC","at":[9,23]},
+    {"name":"VCC","at":[25,28]},
+    {"name":"AIN1","at":[21,21]},
+    {"name":"AIN2","at":[21,23]},
+    {"name":"BIN1","at":[21,25]},
+    {"name":"BIN2","at":[21,27]}
+  ],
+  "probes": [
+    {"label":"I coil A","kind":"i","part":"M1","pin":0},
+    {"label":"I coil B","kind":"i","part":"M1","pin":2},
+    {"label":"AIN1","kind":"v","at":[21,21]},
+    {"label":"AIN2","kind":"v","at":[21,23]},
+    {"label":"BIN1","kind":"v","at":[21,25]},
+    {"label":"BIN2","kind":"v","at":[21,27]}
+  ]
+}

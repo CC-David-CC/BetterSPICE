@@ -1,0 +1,37 @@
+{
+  "bsc": 1,
+  "name": "PLL frequency multiplier (x4)",
+  "category": "PLL and clocking",
+  "description": "A divide-by-4 block in the feedback path forces the VCO to run at four times the reference: the XOR phase detector locks the divided VCO to the 10 kHz reference, so the VCO output settles at 40 kHz. This is how a clock synthesiser makes a fast, stable clock from a slow reference.",
+  "sim": {"dt":0.000001,"speed":0.004,"vRange":5,"simulate":{"stop":0.04,"maxStep":0.000002}},
+  "parts": [
+    {"id":"VR","type":"vsquare","pins":[[11,14],[11,18]],"p":{"vlo":0,"vhi":5,"freq":10000}},
+    {"id":"X1","type":"gate","variant":"xor2","pins":[[17,15],[17,17],[23,16]]},
+    {"id":"R1","type":"res","pins":[[29,16],[35,16]],"p":{"r":10000}},
+    {"id":"C1","type":"cap","pins":[[35,16],[35,20]],"p":{"c":1e-7}},
+    {"id":"U1","type":"vco","pins":[[41,16],[49,16],[45,19]],"p":{"f0":30000,"kvco":5000,"vhi":5}},
+    {"id":"U2","type":"divider","pins":[[41,28],[49,28],[45,31]],"p":{"n":4,"vhi":5}},
+    {"id":"GND1","type":"gnd","pins":[[11,19]]},
+    {"id":"GND2","type":"gnd","pins":[[35,21]]},
+    {"id":"GND3","type":"gnd","pins":[[45,20]]},
+    {"id":"GND4","type":"gnd","pins":[[45,32]]}
+  ],
+  "wires": [
+    [11,18,11,19], [35,20,35,21], [45,19,45,20], [45,31,45,32], [23,16,29,16], [11,13,11,14],
+    [11,13,12,13], [12,13,12,15], [12,15,17,15], [49,16,50,16], [50,16,50,18], [40,18,50,18],
+    [40,18,40,28], [40,28,41,28], [16,17,17,17], [16,17,16,30], [16,30,50,30], [50,28,50,30],
+    [49,28,50,28], [35,16,41,16]
+  ],
+  "labels": [
+    {"name":"REF","at":[11,14]},
+    {"name":"VOUT","at":[49,16]},
+    {"name":"FB","at":[17,17]},
+    {"name":"CTRL","at":[35,16]}
+  ],
+  "probes": [
+    {"label":"REF","kind":"v","at":[11,14]},
+    {"label":"FB","kind":"v","at":[17,17]},
+    {"label":"VOUT","kind":"v","at":[49,16]},
+    {"label":"CTRL","kind":"v","at":[35,16]}
+  ]
+}

@@ -1,6 +1,6 @@
 // QA sweep: opens N examples (deterministic random pick, or --all), runs each live, checks for engine errors / halts,
 // probes present with finite traces, and overlapping part labels / net labels; saves a screenshot per example.
-//   node tools/qa/examples.mjs [--url …] [--n 30] [--seed 7] [--all]
+//   node tools/qa/examples.mjs [--url …] [--n 30] [--seed 7] [--all] [--only <regex on the example path>]
 import fs from 'node:fs';
 import path from 'node:path';
 import { launch, sleep, writeJson, opt, has, root, OUT } from './lib.mjs';
@@ -12,8 +12,10 @@ const all = [];
 const walk = d => { for (const e of fs.readdirSync(d, { withFileTypes: true })) { const p = path.join(d, e.name); if (e.isDirectory()) { if (e.name !== '_src') walk(p); } else if (e.name.endsWith('.bsc')) all.push(path.relative(path.join(root, 'examples'), p).replace(/\\/g, '/')); } };
 walk(path.join(root, 'examples'));
 all.sort();
+const ONLY = opt('--only', '');
 let pick = all.slice();
-if (!has('--all')) { pick = []; const pool = all.slice(); while (pick.length < N && pool.length) pick.push(pool.splice(Math.floor(rnd() * pool.length), 1)[0]); }
+if (ONLY) { const re = new RegExp(ONLY); pick = all.filter(f => re.test(f)); }
+if (!has('--all') && !ONLY) { pick = []; const pool = all.slice(); while (pick.length < N && pool.length) pick.push(pool.splice(Math.floor(rnd() * pool.length), 1)[0]); }
 console.log(`${all.length} examples, checking ${pick.length}`);
 
 const { browser, page, boot, takeErrors } = await launch({ width: 1920, height: 1080 });

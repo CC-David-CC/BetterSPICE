@@ -1,0 +1,44 @@
+{
+  "bsc": 1,
+  "name": "Ultrasonic tone generator (mosquito and pest repeller style)",
+  "category": "Hobby circuits",
+  "description": "A 555 astable with small timing parts runs at about 19 kHz, above the hearing of most adults, and drives a piezo speaker. The same circuit at lower frequencies makes audible beepers; here a 10 nF timing capacitor and 1 kΩ / 3.3 kΩ resistors give the high frequency. Output is the square wave on the piezo through a coupling capacitor.",
+  "sim": {"dt":2e-7,"speed":0.00005,"vRange":9,"simulate":{"stop":0.0005,"maxStep":5e-7}},
+  "parts": [
+    {"id":"V9","type":"vdc","pins":[[10,10],[10,14]],"p":{"v":9}},
+    {"id":"UA","type":"timer555","pins":[[29,28],[26,20],[34,22],[29,16],[31,28],[26,22],[26,24],[31,16]]},
+    {"id":"R1A","type":"res","pins":[[16,10],[16,15]],"p":{"r":1000}},
+    {"id":"R2A","type":"res","pins":[[20,18],[20,23]],"p":{"r":3300}},
+    {"id":"CA","type":"cap","pins":[[24,26],[24,30]],"p":{"c":1e-8}},
+    {"id":"CCA","type":"cap","pins":[[32,32],[32,36]],"p":{"c":1e-8}},
+    {"id":"CO","type":"cap","pins":[[40,14],[46,14]],"p":{"c":1e-7}},
+    {"id":"RS","type":"res","pins":[[48,14],[52,14]],"p":{"r":47}},
+    {"id":"LS","type":"speaker","pins":[[54,14],[54,20]]},
+    {"id":"GND1","type":"gnd","pins":[[10,15]]},
+    {"id":"GND2","type":"gnd","pins":[[29,29]]},
+    {"id":"GND3","type":"gnd","pins":[[24,31]]},
+    {"id":"GND4","type":"gnd","pins":[[32,37]]},
+    {"id":"GND5","type":"gnd","pins":[[54,21]]}
+  ],
+  "wires": [
+    [10,14,10,15], [29,28,29,29], [24,30,24,31], [32,36,32,37], [54,20,54,21], [10,8,10,10],
+    [29,14,29,16], [31,14,31,16], [16,8,16,10], [46,14,48,14], [52,14,53,14], [53,13,53,14],
+    [53,13,54,13], [54,13,54,14], [31,28,31,29], [31,29,32,29], [32,29,32,32], [34,22,35,22],
+    [35,14,35,22], [35,14,40,14], [24,24,26,24], [24,17,24,24], [20,17,24,17], [20,17,20,18],
+    [20,16,20,17], [16,16,20,16], [16,15,16,16], [25,20,26,20], [25,20,25,22], [25,22,26,22],
+    [25,22,25,23], [22,23,25,23], [22,23,22,24], [22,24,22,25], [22,25,24,25], [24,25,24,26],
+    [20,24,22,24], [20,23,20,24]
+  ],
+  "labels": [
+    {"name":"VCC","at":[10,8]},
+    {"name":"VCC","at":[29,14]},
+    {"name":"VCC","at":[31,14]},
+    {"name":"VCC","at":[16,8]},
+    {"name":"SP","at":[52,14]},
+    {"name":"OUT","at":[34,22]}
+  ],
+  "probes": [
+    {"label":"OUT","kind":"v","at":[34,22]},
+    {"label":"SP","kind":"v","at":[52,14]}
+  ]
+}

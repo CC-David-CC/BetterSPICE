@@ -1,0 +1,41 @@
+{
+  "bsc": 1,
+  "name": "PWM to 0-10 V analog output converter",
+  "category": "Interface",
+  "description": "Industrial controllers expect 0 to 10 V. A PWM signal (here made from a slow 0 to 1 V ramp by a modulator) is averaged by a two-stage RC filter and a gain-of-two op-amp stage scales the 0 to 5 V average to 0 to 10 V. The output follows the duty cycle with a lag of a few milliseconds.",
+  "sim": {"dt":0.000002,"speed":0.01,"vRange":5,"simulate":{"stop":0.1,"maxStep":0.0000049999999999999996}},
+  "parts": [
+    {"id":"VC","type":"vpwl","pins":[[10,8],[10,12]],"p":{"points":[[0,0],[0.1,1]]}},
+    {"id":"U1","type":"pwmgen","pins":[[16,16],[24,16],[20,19]],"p":{"freq":10000,"vramp_lo":0,"vramp_hi":1,"vhi":5}},
+    {"id":"R1","type":"res","pins":[[28,16],[34,16]],"p":{"r":10000}},
+    {"id":"C1","type":"cap","pins":[[34,16],[34,20]],"p":{"c":1e-7}},
+    {"id":"R2","type":"res","pins":[[40,16],[46,16]],"p":{"r":10000}},
+    {"id":"C2","type":"cap","pins":[[46,16],[46,20]],"p":{"c":1e-7}},
+    {"id":"U2","type":"opamp","variant":"3pin","pins":[[59,19],[59,17],[65,18]]},
+    {"id":"RF","type":"res","pins":[[58,8],[68,8]],"p":{"r":10000}},
+    {"id":"RG","type":"res","pins":[[52,26],[52,30]],"p":{"r":10000}},
+    {"id":"GND1","type":"gnd","pins":[[10,13]]},
+    {"id":"GND2","type":"gnd","pins":[[20,20]]},
+    {"id":"GND3","type":"gnd","pins":[[34,21]]},
+    {"id":"GND4","type":"gnd","pins":[[46,21]]},
+    {"id":"GND5","type":"gnd","pins":[[52,31]]}
+  ],
+  "wires": [
+    [10,12,10,13], [20,19,20,20], [34,20,34,21], [46,20,46,21], [52,30,52,31], [24,16,28,16],
+    [65,18,69,18], [69,8,69,18], [68,8,69,8], [10,7,10,8], [10,7,11,7], [11,7,11,16],
+    [11,16,16,16], [34,16,40,16], [46,16,47,16], [47,16,47,19], [47,19,59,19], [57,17,59,17],
+    [57,8,57,17], [57,8,58,8], [57,17,57,18], [52,18,57,18], [52,18,52,26]
+  ],
+  "labels": [
+    {"name":"PWM","at":[24,16]},
+    {"name":"OUT","at":[65,18]},
+    {"name":"CTRL","at":[10,8]},
+    {"name":"F2","at":[46,16]}
+  ],
+  "probes": [
+    {"label":"CTRL","kind":"v","at":[10,8]},
+    {"label":"PWM","kind":"v","at":[24,16]},
+    {"label":"F2","kind":"v","at":[46,16]},
+    {"label":"OUT","kind":"v","at":[65,18]}
+  ]
+}

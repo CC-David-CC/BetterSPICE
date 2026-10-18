@@ -1,0 +1,34 @@
+{
+  "bsc": 1,
+  "name": "Constant-current LED driver from two transistors",
+  "category": "LED drivers",
+  "description": "Q2 senses the voltage across the 33 Ω resistor and steals base drive from the pass transistor Q1 as soon as it reaches 0.6 V, so the current settles at 0.6 V / 33 Ω ≈ 18 mA whatever the supply does. The supply ramps from 6 V to 15 V: a plain resistor would change the LED current by a factor of three, this circuit by a few percent.",
+  "sim": {"dt":0.00001,"speed":0.001,"vRange":12,"simulate":{"stop":0.01,"maxStep":0.000025}},
+  "parts": [
+    {"id":"VS","type":"vpwl","pins":[[8,6],[8,10]],"p":{"points":[[0,6],[0.01,15]]}},
+    {"id":"D1","type":"led","pins":[[20,6],[20,12]],"p":{"color":"red"}},
+    {"id":"Q1","type":"npn","pins":[[31,18],[28,20],[31,22]]},
+    {"id":"RB","type":"res","pins":[[14,6],[14,12]],"p":{"r":4700}},
+    {"id":"Q2","type":"npn","pins":[[21,28],[18,30],[21,32]]},
+    {"id":"RS","type":"res","pins":[[31,22],[31,28]],"p":{"r":33}},
+    {"id":"GND1","type":"gnd","pins":[[8,11]]},
+    {"id":"GND2","type":"gnd","pins":[[21,33]]},
+    {"id":"GND3","type":"gnd","pins":[[31,29]]}
+  ],
+  "wires": [
+    [8,10,8,11], [21,32,21,33], [31,28,31,29], [20,12,20,13], [20,13,31,13], [31,13,31,18],
+    [17,30,18,30], [8,5,8,6], [8,5,14,5], [14,5,14,6], [14,5,20,5], [20,5,20,6],
+    [21,20,28,20], [21,20,21,28], [21,19,21,20], [14,19,21,19], [14,12,14,19]
+  ],
+  "labels": [
+    {"name":"C1","at":[20,12]},
+    {"name":"E1","at":[17,30]},
+    {"name":"E1","at":[31,22]},
+    {"name":"VIN","at":[8,6]}
+  ],
+  "probes": [
+    {"label":"I LED","kind":"i","part":"D1"},
+    {"label":"VIN","kind":"v","at":[8,6]},
+    {"label":"C1","kind":"v","at":[20,12]}
+  ]
+}

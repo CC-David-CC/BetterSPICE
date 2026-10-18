@@ -1,0 +1,38 @@
+{
+  "bsc": 1,
+  "name": "1-Wire bus reset and presence pulse",
+  "category": "Interface",
+  "description": "A 1-Wire bus is one open-drain data line with a 4.7 kΩ pull-up. The master starts a transaction by pulling the line low for 480 µs (reset), releases it, and a slave answers 70 µs later by pulling it low for about 150 µs: the presence pulse. The line is the wired-AND of the two drivers.",
+  "sim": {"dt":2e-7,"speed":0.0001,"vRange":5,"simulate":{"stop":0.001,"maxStep":5e-7}},
+  "parts": [
+    {"id":"VS","type":"vdc","pins":[[17,10],[17,14]],"p":{"v":5}},
+    {"id":"VM","type":"vpwl","pins":[[17,19],[17,23]],"p":{"points":[[0,5],[0.0001,5],[0.00010001,0],[0.00058,0],[0.00058001,5],[0.001,5]]}},
+    {"id":"VSL","type":"vpwl","pins":[[17,28],[17,32]],"p":{"points":[[0,0],[0.00065,0],[0.00065001,5],[0.0008,5],[0.00080001,0],[0.001,0]]}},
+    {"id":"GM","type":"gate","variant":"buf","pins":[[23,16],[29,16]],"p":{"od":1}},
+    {"id":"GS","type":"gate","variant":"inv","pins":[[23,26],[29,26]],"p":{"od":1}},
+    {"id":"RP","type":"res","pins":[[35,10],[35,14]],"p":{"r":4700}},
+    {"id":"CB","type":"cap","pins":[[41,14],[41,18]],"p":{"c":2e-10}},
+    {"id":"GND1","type":"gnd","pins":[[17,15]]},
+    {"id":"GND2","type":"gnd","pins":[[17,24]]},
+    {"id":"GND3","type":"gnd","pins":[[17,33]]},
+    {"id":"GND4","type":"gnd","pins":[[41,19]]}
+  ],
+  "wires": [
+    [17,14,17,15], [17,23,17,24], [17,32,17,33], [41,18,41,19], [17,8,17,10], [35,8,35,10],
+    [17,26,17,28], [17,26,23,26], [17,16,17,19], [17,16,23,16], [29,16,30,16], [30,16,35,16],
+    [35,14,35,15], [35,15,35,16], [35,15,36,15], [36,13,36,15], [36,13,41,13], [41,13,41,14],
+    [30,16,30,26], [29,26,30,26]
+  ],
+  "labels": [
+    {"name":"VCC","at":[17,8]},
+    {"name":"VCC","at":[35,8]},
+    {"name":"SP","at":[17,28]},
+    {"name":"MR","at":[17,19]},
+    {"name":"BUS","at":[29,16]}
+  ],
+  "probes": [
+    {"label":"MR","kind":"v","at":[17,19]},
+    {"label":"SP","kind":"v","at":[17,28]},
+    {"label":"BUS","kind":"v","at":[29,16]}
+  ]
+}

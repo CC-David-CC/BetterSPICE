@@ -1,0 +1,50 @@
+{
+  "bsc": 1,
+  "name": "DTL NAND gate",
+  "category": "Logic families",
+  "description": "Diode-transistor logic: two input diodes and a pull-up form an AND of the inputs, two level-shifting diodes keep the transistor off until the AND node is high, and the transistor inverts. OUT is low only when A and B are both high.",
+  "sim": {"dt":0.000005,"speed":0.0005,"vRange":5,"simulate":{"stop":0.002,"maxStep":0.00001}},
+  "parts": [
+    {"id":"VA","type":"vsquare","pins":[[16,12],[16,16]],"p":{"vlo":0,"vhi":5,"freq":1000}},
+    {"id":"VB","type":"vsquare","pins":[[16,21],[16,25]],"p":{"vlo":0,"vhi":5,"freq":500}},
+    {"id":"VS","type":"vdc","pins":[[16,30],[16,34]],"p":{"v":5}},
+    {"id":"R1","type":"res","pins":[[30,12],[30,16]],"p":{"r":2000}},
+    {"id":"DA","type":"diode","variant":"signal","pins":[[22,20],[26,20]]},
+    {"id":"DB","type":"diode","variant":"signal","pins":[[22,26],[26,26]]},
+    {"id":"D1","type":"diode","variant":"signal","pins":[[34,20],[38,20]]},
+    {"id":"D2","type":"diode","variant":"signal","pins":[[42,20],[46,20]]},
+    {"id":"Q1","type":"npn","pins":[[55,22],[52,24],[55,26]]},
+    {"id":"RB","type":"res","pins":[[50,28],[50,32]],"p":{"r":5000}},
+    {"id":"RC","type":"res","pins":[[55,12],[55,16]],"p":{"r":470}},
+    {"id":"RDL","type":"res","pins":[[62,18],[65,18]],"p":{"r":2200}},
+    {"id":"DL","type":"led","pins":[[65,18],[69,18]],"p":{"color":"green"}},
+    {"id":"GND1","type":"gnd","pins":[[16,17]]},
+    {"id":"GND2","type":"gnd","pins":[[16,26]]},
+    {"id":"GND3","type":"gnd","pins":[[16,35]]},
+    {"id":"GND4","type":"gnd","pins":[[55,27]]},
+    {"id":"GND5","type":"gnd","pins":[[50,33]]},
+    {"id":"GND6","type":"gnd","pins":[[70,19]]}
+  ],
+  "wires": [
+    [16,16,16,17], [16,25,16,26], [16,34,16,35], [55,26,55,27], [50,32,50,33], [69,18,70,18],
+    [70,18,70,19], [16,28,16,30], [30,10,30,12], [55,10,55,12], [38,20,42,20], [16,20,16,21],
+    [16,20,17,20], [17,20,17,21], [17,21,27,21], [27,21,27,26], [26,26,27,26], [16,11,16,12],
+    [16,11,27,11], [27,11,27,20], [26,20,27,20], [55,16,55,18], [55,18,55,22], [55,18,62,18],
+    [46,20,47,20], [47,20,47,24], [47,24,50,24], [50,24,52,24], [50,24,50,28], [30,16,30,19],
+    [30,19,30,20], [30,20,34,20], [21,19,30,19], [21,19,21,20], [21,20,22,20], [21,20,21,26],
+    [21,26,22,26]
+  ],
+  "labels": [
+    {"name":"VCC","at":[16,28]},
+    {"name":"VCC","at":[30,10]},
+    {"name":"VCC","at":[55,10]},
+    {"name":"B","at":[16,21]},
+    {"name":"A","at":[16,12]},
+    {"name":"Y","at":[55,22]}
+  ],
+  "probes": [
+    {"label":"A","kind":"v","at":[16,12]},
+    {"label":"B","kind":"v","at":[16,21]},
+    {"label":"Y","kind":"v","at":[55,22]}
+  ]
+}

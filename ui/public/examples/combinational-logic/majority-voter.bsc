@@ -1,0 +1,41 @@
+{
+  "bsc": 1,
+  "name": "Majority (2-of-3 voter) circuit",
+  "category": "Combinational logic",
+  "description": "Y is high when at least two of A, B, C are high: Y = AB + BC + AC, three AND gates into an OR gate. The voter masks any single wrong input, the principle of triple modular redundancy.",
+  "sim": {"dt":0.000005,"speed":0.0005,"vRange":5,"simulate":{"stop":0.004,"maxStep":0.00001}},
+  "parts": [
+    {"id":"VA","type":"vsquare","pins":[[11,12],[11,16]],"p":{"vlo":0,"vhi":5,"freq":1000}},
+    {"id":"VB","type":"vsquare","pins":[[11,21],[11,25]],"p":{"vlo":0,"vhi":5,"freq":500}},
+    {"id":"VC","type":"vsquare","pins":[[11,30],[11,34]],"p":{"vlo":0,"vhi":5,"freq":250}},
+    {"id":"G1","type":"gate","variant":"and2","pins":[[17,13],[17,15],[23,14]]},
+    {"id":"G2","type":"gate","variant":"and2","pins":[[17,19],[17,21],[23,20]]},
+    {"id":"G3","type":"gate","variant":"and2","pins":[[17,25],[17,27],[23,26]]},
+    {"id":"O","type":"gate","variant":"or3","pins":[[29,18],[29,20],[29,22],[35,20]]},
+    {"id":"RD1","type":"res","pins":[[38,20],[41,20]],"p":{"r":330}},
+    {"id":"D1","type":"led","pins":[[41,20],[45,20]],"p":{"color":"green"}},
+    {"id":"GND1","type":"gnd","pins":[[11,17]]},
+    {"id":"GND2","type":"gnd","pins":[[11,26]]},
+    {"id":"GND3","type":"gnd","pins":[[11,35]]},
+    {"id":"GND4","type":"gnd","pins":[[46,21]]}
+  ],
+  "wires": [
+    [11,16,11,17], [11,25,11,26], [11,34,11,35], [45,20,46,20], [46,20,46,21], [35,20,38,20],
+    [23,20,29,20], [23,14,24,14], [24,14,24,18], [24,18,29,18], [23,26,24,26], [24,22,24,26],
+    [24,22,29,22], [11,19,11,21], [11,19,16,19], [16,19,17,19], [16,15,16,19], [16,15,17,15],
+    [11,27,11,30], [11,27,15,27], [15,27,17,27], [15,21,15,27], [15,21,17,21], [11,11,11,12],
+    [11,11,12,11], [12,11,12,13], [12,13,14,13], [14,13,17,13], [14,13,14,25], [14,25,17,25]
+  ],
+  "labels": [
+    {"name":"Y","at":[35,20]},
+    {"name":"B","at":[11,21]},
+    {"name":"C","at":[11,30]},
+    {"name":"A","at":[11,12]}
+  ],
+  "probes": [
+    {"label":"A","kind":"v","at":[11,12]},
+    {"label":"B","kind":"v","at":[11,21]},
+    {"label":"C","kind":"v","at":[11,30]},
+    {"label":"Y","kind":"v","at":[35,20]}
+  ]
+}

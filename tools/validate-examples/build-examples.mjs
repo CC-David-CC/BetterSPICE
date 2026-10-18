@@ -34,13 +34,21 @@ const AC = {
   'differential-pair': ['V1', 10, 1e9], 'emitter-follower': ['V1', 10, 1e9], 'jfet-source-follower': ['V1', 10, 1e9],
   'mosfet-common-source': ['V1', 10, 1e9], 'lm386-audio-amp': ['VIN', 10, 1e6],
 };
+// Digital, mixed-signal, control, sensor, motor, audio and hobby categories (examples/_src/3x-*.mjs)
+const NEW_CATEGORIES = ['Combinational logic', 'Latches and flip-flops', 'Counters and registers', 'State machines', 'Logic families',
+  'Data converters', 'PLL and clocking', 'Control systems', 'Motors', 'LED drivers', 'Hobby circuits'];
+CATEGORY_ORDER.push('Combinational logic', 'Latches and flip-flops', 'Counters and registers', 'State machines', 'Logic families',
+  'Data converters', 'PLL and clocking', 'Control systems', 'Motors', 'LED drivers', 'Hobby circuits');
+Object.assign(FAMILY, { 'Combinational logic': 'logic', 'Latches and flip-flops': 'logic', 'Counters and registers': 'logic',
+  'State machines': 'logic', 'Logic families': 'logic', 'Data converters': 'mixed', 'PLL and clocking': 'mixed',
+  'Control systems': 'mcu', 'Motors': 'motors', 'LED drivers': 'displays', 'Hobby circuits': 'timing' });
 const all = [];
+let genErrors = 0;
 const define = (meta, fn) => {
   const ac = meta.ac || AC[meta.slug];
   if (ac && !meta.sim.ac) meta.sim = { ...meta.sim, ac: { source: ac[0], fStart: ac[1], fStop: ac[2], ppd: 20 } };
   const c = new Circuit(meta);
-  fn(c);
-  all.push(c);
+  try { fn(c); all.push(c); } catch (e) { console.log(`${meta.slug}: BUILD ERROR: ${e.message.replace(/^.*?: layout: /, 'layout: ')}`); genErrors++; }
 };
 for (const f of readdirSync(src).filter(n => n.endsWith('.mjs') && !n.startsWith('_')).sort()) {
   const mod = await import(pathToFileURL(join(src, f)).href);
@@ -62,6 +70,8 @@ for (const c of all) {
   const doc = c.build();
   const r = checkCircuit(doc);
   r.errors.push(...(c.throughPins || []));
+  // net-driven layouts (examples/_src/3x-*.mjs) must never short two named nets together
+  if (m.lay) r.errors.push(...r.warnings.filter(w => /shorted together/.test(w)));
   for (const e of r.errors) console.log(`${m.slug}: error: ${e}`);
   if (r.errors.length) bad++;
   const dir = slugify(m.category);
@@ -80,7 +90,15 @@ for (const n of readdirSync(join(root, 'examples'))) {
   if (n.startsWith('_') || n.endsWith('.mjs')) continue;
   cpSync(join(root, 'examples', n), join(ui, n), { recursive: true });
 }
+// net names -> pin points for the layout-generated circuits (tools/validate-examples/behave.mjs reads unlabelled nets from it)
+{
+  const nm = {}, rs = {};
+  for (const c of all) { if (c.netPins) nm[c.meta.slug] = c.netPins; if (c.routeStats) rs[c.meta.slug] = c.routeStats; }
+  mkdirSync(join(root, 'target'), { recursive: true });
+  writeFileSync(join(root, 'target/netmap.json'), JSON.stringify(nm));
+  writeFileSync(join(root, 'target/route-stats.json'), JSON.stringify(rs, null, 1));
+}
 const counts = {};
 for (const e of index) counts[e.category] = (counts[e.category] || 0) + 1;
 console.log(`${index.length} examples (${bad} with errors):`, counts);
-process.exit(bad ? 1 : 0);
+process.exit(bad || genErrors ? 1 : 0);

@@ -1,0 +1,41 @@
+{
+  "bsc": 1,
+  "name": "LED strip: series strings in parallel from 12 V",
+  "category": "LED drivers",
+  "description": "A 12 V strip is built from identical strings of three white LEDs (about 3.1 V each) with one 47 Ω resistor per string: (12 V − 9.3 V) / 47 Ω ≈ 57 mA per string. Because every string has its own resistor the strings do not steal current from each other the way directly paralleled LEDs would.",
+  "sim": {"dt":0.00001,"speed":0.0002,"vRange":12,"simulate":{"stop":0.002,"maxStep":0.000025}},
+  "parts": [
+    {"id":"V12","type":"vdc","pins":[[12,6],[12,10]],"p":{"v":12}},
+    {"id":"R0","type":"res","pins":[[18,6],[18,10]],"p":{"r":47}},
+    {"id":"D0a","type":"led","pins":[[18,10],[18,14]],"p":{"color":"white"}},
+    {"id":"D0b","type":"led","pins":[[18,14],[18,18]],"p":{"color":"white"}},
+    {"id":"D0c","type":"led","pins":[[18,18],[18,22]],"p":{"color":"white"}},
+    {"id":"R1","type":"res","pins":[[24,6],[24,10]],"p":{"r":47}},
+    {"id":"D1a","type":"led","pins":[[24,10],[24,14]],"p":{"color":"white"}},
+    {"id":"D1b","type":"led","pins":[[24,14],[24,18]],"p":{"color":"white"}},
+    {"id":"D1c","type":"led","pins":[[24,18],[24,22]],"p":{"color":"white"}},
+    {"id":"R2","type":"res","pins":[[30,6],[30,10]],"p":{"r":47}},
+    {"id":"D2a","type":"led","pins":[[30,10],[30,14]],"p":{"color":"white"}},
+    {"id":"D2b","type":"led","pins":[[30,14],[30,18]],"p":{"color":"white"}},
+    {"id":"D2c","type":"led","pins":[[30,18],[30,22]],"p":{"color":"white"}},
+    {"id":"GND1","type":"gnd","pins":[[12,11]]},
+    {"id":"GND2","type":"gnd","pins":[[18,23]]},
+    {"id":"GND3","type":"gnd","pins":[[24,23]]},
+    {"id":"GND4","type":"gnd","pins":[[30,23]]}
+  ],
+  "wires": [
+    [12,10,12,11], [18,22,18,23], [24,22,24,23], [30,22,30,23], [12,4,12,6], [18,4,18,6],
+    [24,4,24,6], [30,4,30,6]
+  ],
+  "labels": [
+    {"name":"V12","at":[12,4]},
+    {"name":"V12","at":[18,4]},
+    {"name":"V12","at":[24,4]},
+    {"name":"V12","at":[30,4]}
+  ],
+  "probes": [
+    {"label":"I string 1","kind":"i","part":"R0"},
+    {"label":"I string 2","kind":"i","part":"R1"},
+    {"label":"I string 3","kind":"i","part":"R2"}
+  ]
+}

@@ -1944,6 +1944,86 @@
     "file": "sensors/slot-interrupter-schmitt.bsc"
   },
   {
+    "category": "Sensors",
+    "family": "sensors",
+    "slug": "lm35-temperature-gain-stage",
+    "name": "Linear temperature sensor with a gain stage",
+    "description": "An LM35-style sensor outputs 10 mV per degree Celsius. At 40 degrees that is only 0.4 V, so a non-inverting op-amp with gain 1 + 40 k / 10 k = 5 scales it to 50 mV per degree for an ADC input: OUT = 2.0 V at 40 degrees. Change the sensor temperature in the inspector to see the output move.",
+    "file": "sensors/lm35-temperature-gain-stage.bsc"
+  },
+  {
+    "category": "Sensors",
+    "family": "sensors",
+    "slug": "ntc-bridge-amplifier",
+    "name": "NTC thermistor bridge with a differential amplifier",
+    "description": "A Wheatstone bridge of three 10 kΩ resistors and a 10 kΩ NTC thermistor is balanced at 25 degrees. At 40 degrees the NTC drops to about 5.3 kΩ, the bridge unbalances and an instrumentation amplifier with gain 3 turns the difference into a single-ended output of 2.3 V. The bridge makes the output zero at the reference temperature.",
+    "file": "sensors/ntc-bridge-amplifier.bsc"
+  },
+  {
+    "category": "Sensors",
+    "family": "sensors",
+    "slug": "current-loop-4-20ma-transmitter",
+    "name": "4-20 mA current-loop transmitter and receiver",
+    "description": "Industrial sensors send their value as a current: 4 mA for zero, 20 mA for full scale, so a broken wire (0 mA) is detectable and the line resistance does not matter. An op-amp and a transistor regulate the loop current through a 50 Ω sense resistor to 4 mA + 16 mA × VIN, and the receiver turns it back into 1 to 5 V across 250 Ω. VIN ramps from 0 to 1 V.",
+    "file": "sensors/current-loop-4-20ma-transmitter.bsc"
+  },
+  {
+    "category": "Sensors",
+    "family": "sensors",
+    "slug": "load-cell-instrumentation-amplifier",
+    "name": "Load cell with an instrumentation amplifier",
+    "description": "A load cell is a bridge of strain gauges producing only 2 mV per volt of excitation at full scale. At half load and 5 V excitation that is 5 mV riding on 2.5 V of common-mode voltage, which an instrumentation amplifier with Rg = 100 Ω (gain 1 + 2·24.7 k / Rg = 495) lifts to about 2.5 V while rejecting the common mode.",
+    "file": "sensors/load-cell-instrumentation-amplifier.bsc"
+  },
+  {
+    "category": "Sensors",
+    "family": "sensors",
+    "slug": "microphone-preamp-envelope-detector",
+    "name": "Electret microphone preamp with envelope detector",
+    "description": "An electret microphone needs a bias resistor to the supply. A coupling capacitor passes its few millivolts of 1 kHz sound to an inverting op-amp stage with gain 200 centred on 2.5 V, and a diode peak detector turns the amplified tone into a DC envelope that a comparator uses to switch the SOUND lamp when the level passes a threshold.",
+    "file": "sensors/microphone-preamp-envelope-detector.bsc"
+  },
+  {
+    "category": "Sensors",
+    "family": "sensors",
+    "slug": "ultrasonic-distance-echo-timer",
+    "name": "Ultrasonic distance sensor with an echo timer",
+    "description": "A 10 µs pulse on TRIG makes the HC-SR04 module send a burst and raise ECHO for the round-trip time: 2.9 ms for a target 0.5 m away (2 × 0.5 m / 343 m/s). A gate passes 100 kHz clock pulses to a CD4040 counter while ECHO is high, so the counter holds about 291 counts, 10 µs per count, i.e. 1.7 mm per count. The counter is cleared before each measurement.",
+    "file": "sensors/ultrasonic-distance-echo-timer.bsc"
+  },
+  {
+    "category": "Sensors",
+    "family": "sensors",
+    "slug": "hall-current-sensor-acs712",
+    "name": "Hall-effect current sensor (ACS712 style)",
+    "description": "A Hall sensor measures current without touching the conductor: the primary current flows through a 1.2 mΩ path inside the package and a galvanically isolated output gives 2.5 V plus 185 mV per ampere (the 5 A part). A 50 Hz alternating current of ±5 A produces an output swinging 2.5 V ± 0.93 V, which an ADC can read directly.",
+    "file": "sensors/hall-current-sensor-acs712.bsc"
+  },
+  {
+    "category": "Sensors",
+    "family": "sensors",
+    "slug": "log-amplifier-photodiode-decades",
+    "name": "Logarithmic amplifier for wide-range light measurement",
+    "description": "A diode in the feedback path of an op-amp makes the output proportional to the logarithm of the input current: about −60 mV per decade. The photocurrent here sweeps four decades, 100 pA to 1 µA (a voltage ramp through 10 MΩ stands for the photodiode), yet the output moves only 0.24 V in equal steps per decade: a light meter that covers moonlight to sunshine without range switching.",
+    "file": "sensors/log-amplifier-photodiode-decades.bsc"
+  },
+  {
+    "category": "Sensors",
+    "family": "sensors",
+    "slug": "thermistor-linearisation-lut",
+    "name": "Thermistor divider linearised with a look-up table",
+    "description": "An NTC divider gives a strongly non-linear voltage. A look-up table (as a microcontroller would use) maps the divider voltage to 10 mV per degree, a straight scale, over −10 to 100 degrees. At 40 degrees the divider reads about 1.7 V and the table output is 0.40 V.",
+    "file": "sensors/thermistor-linearisation-lut.bsc"
+  },
+  {
+    "category": "Sensors",
+    "family": "sensors",
+    "slug": "solar-cell-iv-curve",
+    "name": "Solar cell I-V curve",
+    "description": "A single-diode solar cell model (Isc 100 mA, Voc 0.6 V) is swept from short circuit to open circuit by a voltage ramp: the current stays near 100 mA, then bends sharply down around 0.5 V (the knee) and reaches zero at Voc. The power peak (the maximum power point) sits just before the knee; MPPT converters track it.",
+    "file": "sensors/solar-cell-iv-curve.bsc"
+  },
+  {
     "category": "Transmission lines",
     "family": "rf",
     "slug": "tline-matched",
@@ -2280,6 +2360,70 @@
     "file": "electromechanical/rotary-encoder-direction.bsc"
   },
   {
+    "category": "Electromechanical",
+    "family": "electromech",
+    "slug": "relay-self-hold-start-stop",
+    "name": "Relay self-holding circuit (start / stop)",
+    "description": "The classic motor-starter circuit: a short START pulse energises the relay through a diode, its own contact then feeds the coil from the supply through the normally-closed STOP button, so it stays on after START is released. Opening STOP (the supply dips to 0 for a moment) drops it out, and it stays off until START is pressed again.",
+    "file": "electromechanical/relay-self-hold-start-stop.bsc"
+  },
+  {
+    "category": "Electromechanical",
+    "family": "electromech",
+    "slug": "two-relay-interlock",
+    "name": "Two-relay electrical interlock (forward / reverse)",
+    "description": "Contactors for forward and reverse must never be energised together or the supply is shorted through the motor reversing contacts. Each coil is fed through the other relay’s normally-closed contact, so once K1 (forward) is on, pressing REV does nothing until FWD is released; then K2 takes over. FWD is held 5 to 40 ms, REV 20 to 70 ms.",
+    "file": "electromechanical/two-relay-interlock.bsc"
+  },
+  {
+    "category": "Electromechanical",
+    "family": "electromech",
+    "slug": "relay-timer-555-monostable",
+    "name": "Timed relay with a 555 monostable",
+    "description": "A 555 in monostable mode turns a 1 ms active-low trigger pulse into a 30 ms output pulse (1.1 × 27 kΩ × 1 µF) that holds a relay in; the relay contact switches the lamp for exactly that time. A diode across the coil absorbs the turn-off spike. The same circuit with a bigger capacitor gives timers of minutes.",
+    "file": "electromechanical/relay-timer-555-monostable.bsc"
+  },
+  {
+    "category": "Electromechanical",
+    "family": "electromech",
+    "slug": "relay-buzzer-self-interrupting",
+    "name": "Relay buzzer (self-interrupting coil)",
+    "description": "The coil current runs through the relay’s own normally-closed contact: when the relay pulls in, the contact opens and cuts the current, the armature falls back, the contact closes again, and the cycle repeats: an electromechanical oscillator whose pitch is set by the armature’s motion and the coil’s L/R time (a few kilohertz in this model). It is how the first electric doorbells buzzed.",
+    "file": "electromechanical/relay-buzzer-self-interrupting.bsc"
+  },
+  {
+    "category": "Electromechanical",
+    "family": "electromech",
+    "slug": "relay-logic-gates-and-or-not",
+    "name": "Relay logic: AND, OR and NOT",
+    "description": "Before transistors, logic was built from relays. Contacts in series pass current only if both relays are on (AND), contacts in parallel if either is (OR), and a normally-closed contact inverts (NOT). Inputs A and B are 12 V levels stepping through all four combinations, the lamps show the three results.",
+    "file": "electromechanical/relay-logic-gates-and-or-not.bsc"
+  },
+  {
+    "category": "Electromechanical",
+    "family": "electromech",
+    "slug": "high-side-pmos-load-switch",
+    "name": "High-side P-channel load switch with logic-level control",
+    "description": "To switch the positive side of a 12 V load, a PMOS is pulled off by a resistor to the supply and turned on by pulling its gate down. A small NPN lets a 3.3 V logic signal do that: EN high saturates the NPN, the gate falls to near ground and the PMOS connects the 12 V rail to the load. The 3.3 V signal cannot drive the PMOS gate directly because the gate sits at 12 V when off.",
+    "file": "electromechanical/high-side-pmos-load-switch.bsc"
+  },
+  {
+    "category": "Electromechanical",
+    "family": "electromech",
+    "slug": "low-side-nmos-load-switch",
+    "name": "Low-side N-channel load switch with flyback diode",
+    "description": "A logic-level NMOS switches the ground side of a 12 V relay coil: the 3.3 V enable signal drives the gate through 100 Ω, a 100 kΩ resistor keeps the gate low when the driver is off, and a diode across the coil catches the inductive spike when the MOSFET turns off. The drain falls to a few millivolts when on.",
+    "file": "electromechanical/low-side-nmos-load-switch.bsc"
+  },
+  {
+    "category": "Electromechanical",
+    "family": "electromech",
+    "slug": "uln2003-relay-bank",
+    "name": "Relay bank driven by a ULN2003 Darlington array",
+    "description": "A ULN2003 has seven open-collector Darlington outputs with built-in flyback diodes (the COM pin goes to the relay supply), so seven logic signals can switch seven 12 V relays directly. Three relays are shown, driven by three square waves of different frequency; each lamp lights while its relay is on.",
+    "file": "electromechanical/uln2003-relay-bank.bsc"
+  },
+  {
     "category": "Mixed-signal",
     "family": "mixed",
     "slug": "pll-lock",
@@ -2560,6 +2704,94 @@
     "file": "interface/analog-switch-4066-gate.bsc"
   },
   {
+    "category": "Interface",
+    "family": "interface",
+    "slug": "i2c-bus-pull-ups-rise-time",
+    "name": "I2C bus: open-drain lines, pull-ups and rise time",
+    "description": "I2C lines are open drain: devices only pull the wire low and 4.7 kΩ pull-ups bring it high, so the rising edges are slow RC curves set by the bus capacitance (100 pF here: 10-90 % rise of about 1 µs). The slave acknowledges by pulling SDA low during the ninth clock; the wired-AND of the two drivers shows it. SCL runs at 100 kHz.",
+    "file": "interface/i2c-bus-pull-ups-rise-time.bsc"
+  },
+  {
+    "category": "Interface",
+    "family": "interface",
+    "slug": "i2c-master-write-byte",
+    "name": "I2C master writing a byte (bit-banged)",
+    "description": "A controller bit-bangs an I2C write: START (SDA falls while SCL is high), the address byte 0x90 (device 0x48, write), the data byte 0x5A, and STOP, each byte followed by a ninth clock in which the slave pulls SDA low to acknowledge. Both lines go through open-drain drivers with 4.7 kΩ pull-ups; the logic analyzer shows the framing.",
+    "file": "interface/i2c-master-write-byte.bsc"
+  },
+  {
+    "category": "Interface",
+    "family": "interface",
+    "slug": "spi-master-mode0-byte",
+    "name": "SPI master sending a byte in mode 0",
+    "description": "A controller sends 0xA5 over SPI mode 0: chip select goes low, MOSI changes while SCK is low and the slave samples it on each rising SCK edge, most significant bit first. A 74HC164 shift register plays the slave: after eight clocks its parallel outputs hold 10100101.",
+    "file": "interface/spi-master-mode0-byte.bsc"
+  },
+  {
+    "category": "Interface",
+    "family": "interface",
+    "slug": "uart-transmit-8n1-ctrl",
+    "name": "UART transmitter (9600 baud, 8N1, letter A)",
+    "description": "A controller shifts out the ASCII letter \"A\" (0x41) as a UART frame: an idle-high line, a low start bit, eight data bits LSB first (1, 0, 0, 0, 0, 0, 1, 0) and a high stop bit, 104 µs per bit at 9600 baud. The frame repeats; the logic analyzer decodes it as 0x41.",
+    "file": "interface/uart-transmit-8n1-ctrl.bsc"
+  },
+  {
+    "category": "Interface",
+    "family": "interface",
+    "slug": "rs232-level-shifter-max3232",
+    "name": "RS-232 level shifting with a MAX3232",
+    "description": "RS-232 uses ±3 to ±15 V with inverted logic. The MAX3232 makes the negative and boosted positive rails from 3.3 V with four 100 nF pump capacitors (watch V+ and V− settle at about ±5.5 V) and the driver inverts the 3.3 V logic into ±5 V. The receiver in the same package inverts it back through the loopback cable: R1OUT repeats TX.",
+    "file": "interface/rs232-level-shifter-max3232.bsc"
+  },
+  {
+    "category": "Interface",
+    "family": "interface",
+    "slug": "optocoupler-24v-plc-input",
+    "name": "Optocoupler 24 V digital input (PLC style)",
+    "description": "Industrial inputs are 24 V and must be isolated from the logic. A 4.7 kΩ resistor limits the LED current of an optocoupler to about 5 mA when the 24 V field signal is on; the transistor side pulls the 5 V logic line low. The logic output is therefore the inverted, isolated copy of the input. A 1 MΩ resistor stands for the isolation barrier and gives the field side a reference.",
+    "file": "interface/optocoupler-24v-plc-input.bsc"
+  },
+  {
+    "category": "Interface",
+    "family": "interface",
+    "slug": "optocoupler-6n137-high-speed",
+    "name": "High-speed logic optocoupler (6N137)",
+    "description": "The 6N137 is a logic-output optocoupler built for fast serial links: a 11 mA LED current from the 330 Ω resistor switches its open-collector output, which the 1 kΩ pull-up turns into a logic level. OUT is the inverted, isolated copy of the 200 kHz input, delayed by the optocoupler (about half a microsecond in this model).",
+    "file": "interface/optocoupler-6n137-high-speed.bsc"
+  },
+  {
+    "category": "Interface",
+    "family": "interface",
+    "slug": "manchester-encoder-xor",
+    "name": "Manchester encoder from a single XOR gate",
+    "description": "Manchester coding sends the data XOR the clock: every bit has a transition in its middle, so the receiver can recover the clock from the data stream itself. One XOR of the 10 kHz clock and the NRZ data does the encoding; a 0 gives a high-to-low and a 1 a low-to-high transition in mid-bit (or the opposite, depending on convention).",
+    "file": "interface/manchester-encoder-xor.bsc"
+  },
+  {
+    "category": "Interface",
+    "family": "interface",
+    "slug": "pwm-to-0-10v-converter",
+    "name": "PWM to 0-10 V analog output converter",
+    "description": "Industrial controllers expect 0 to 10 V. A PWM signal (here made from a slow 0 to 1 V ramp by a modulator) is averaged by a two-stage RC filter and a gain-of-two op-amp stage scales the 0 to 5 V average to 0 to 10 V. The output follows the duty cycle with a lag of a few milliseconds.",
+    "file": "interface/pwm-to-0-10v-converter.bsc"
+  },
+  {
+    "category": "Interface",
+    "family": "interface",
+    "slug": "one-wire-reset-presence-pulse",
+    "name": "1-Wire bus reset and presence pulse",
+    "description": "A 1-Wire bus is one open-drain data line with a 4.7 kΩ pull-up. The master starts a transaction by pulling the line low for 480 µs (reset), releases it, and a slave answers 70 µs later by pulling it low for about 150 µs: the presence pulse. The line is the wired-AND of the two drivers.",
+    "file": "interface/one-wire-reset-presence-pulse.bsc"
+  },
+  {
+    "category": "Interface",
+    "family": "interface",
+    "slug": "level-shifter-74lvc1t45",
+    "name": "Dual-supply level translator (74LVC1T45)",
+    "description": "A 74LVC1T45 translates between two supply domains: side A runs from 3.3 V, side B from 5 V, and with DIR high the 3.3 V logic on A appears with full 5 V levels on B. Each side has its own supply pin, which is why the part works for any pair of voltages from 1.65 V to 5.5 V.",
+    "file": "interface/level-shifter-74lvc1t45.bsc"
+  },
+  {
     "category": "Timing",
     "family": "timing",
     "slug": "crystal-oscillator-pierce",
@@ -2616,6 +2848,54 @@
     "file": "displays/rgb-led-pwm-mixing.bsc"
   },
   {
+    "category": "Displays",
+    "family": "displays",
+    "slug": "charlieplexing-3-pins-6-leds",
+    "name": "Charlieplexing: 3 pins drive 6 LEDs",
+    "description": "Charlieplexing uses three-state outputs to light n(n−1) LEDs from n pins: three lines carry six LEDs, one in each direction between every pair. For each step one line is driven high, one low and the third is switched to high impedance by its tri-state buffer, so exactly one LED conducts. A controller steps through all six at 6 kHz (the eye sees them all lit).",
+    "file": "displays/charlieplexing-3-pins-6-leds.bsc"
+  },
+  {
+    "category": "Displays",
+    "family": "displays",
+    "slug": "led-matrix-8x8-row-scan",
+    "name": "8x8 LED matrix with row scanning (heart)",
+    "description": "A matrix needs only 16 pins instead of 64: the controller raises one row at a time while the 330 Ω-limited columns sink current for the pixels that should be lit in that row, and scans all eight rows 1000 times a second so persistence of vision builds a heart-shaped picture. The probes show the one-hot row scan and the column drive pattern (a column is low where its pixel is lit).",
+    "file": "displays/led-matrix-8x8-row-scan.bsc"
+  },
+  {
+    "category": "Displays",
+    "family": "displays",
+    "slug": "seven-segment-4-digit-multiplex",
+    "name": "4-digit 7-segment display with multiplexing",
+    "description": "Four digits share one set of segment lines: the controller puts the segment pattern of one digit on a–g, pulls that digit’s common cathode low and moves on after 250 µs, refreshing all four digits 1000 times a second, so 12 pins show \"1234\" instead of 32. The digit-select lines are low for 25 % of the time each.",
+    "file": "displays/seven-segment-4-digit-multiplex.bsc"
+  },
+  {
+    "category": "Displays",
+    "family": "displays",
+    "slug": "keypad-4x4-matrix-scan",
+    "name": "4x4 keypad matrix scanning",
+    "description": "Sixteen keys need only eight pins: the controller drives the four column lines high one after another and reads the four row lines (held low by 10 kΩ resistors); a pressed key connects its column to its row. Here the key in row 1, column 2 is held down, so the scan finds it and reports its number 6 on the four code LEDs.",
+    "file": "displays/keypad-4x4-matrix-scan.bsc"
+  },
+  {
+    "category": "Displays",
+    "family": "displays",
+    "slug": "led-bar-graph-level-meter",
+    "name": "LED bar graph level meter (LM3914 style)",
+    "description": "A ladder of nine equal resistors makes eight reference levels, eight comparators compare the input with each and drive one LED of a bar graph through a 330 Ω resistor: the bar grows with the input voltage, one more LED for every 0.56 V. The input sweeps from 0 to 5 V and back. This is the dot/bar principle of the LM3914 and of VU meters.",
+    "file": "displays/led-bar-graph-level-meter.bsc"
+  },
+  {
+    "category": "Displays",
+    "family": "displays",
+    "slug": "ws2812-chain-ctrl",
+    "name": "WS2812 addressable LED chain driven by a controller",
+    "description": "Each WS2812 takes the first 24 bits (green, red, blue) from its data input, then passes everything that follows on to the next LED with regenerated timing. One data pin from the controller sets three LEDs (red, green, blue): a 0 bit is a 0.375 µs high pulse in a 1.25 µs slot, a 1 bit is 0.875 µs high, and a 60 µs low latches the frame. DOUT1 carries 48 pulses, DOUT2 24.",
+    "file": "displays/ws2812-chain-ctrl.bsc"
+  },
+  {
     "category": "Audio",
     "family": "audio",
     "slug": "lm386-audio-amp",
@@ -2630,6 +2910,78 @@
     "name": "Active buzzer switched by a transistor",
     "description": "An active buzzer has its own oscillator: it only needs DC. A 5 V logic pin cannot supply its 30 mA, so Q1 switches it from the 12 V rail when BEEP goes high (three 100 ms beeps). D1 protects Q1 from the buzzer coil’s turn-off spike. Watch the buzzer current switch on and off with BEEP.",
     "file": "audio/active-buzzer-driver.bsc"
+  },
+  {
+    "category": "Audio",
+    "family": "audio",
+    "slug": "jfet-guitar-input-buffer",
+    "name": "JFET source-follower input buffer for a guitar",
+    "description": "Guitar pickups need a very high input impedance. A JFET source follower (1 MΩ gate resistor, 4.7 kΩ source resistor) loads the pickup with 1 MΩ and still drives the next stage with a low impedance. The gain is slightly below one (about 0.85) and the stage adds no phase inversion. The input is a 440 Hz, 0.5 V tone.",
+    "file": "audio/jfet-guitar-input-buffer.bsc"
+  },
+  {
+    "category": "Audio",
+    "family": "audio",
+    "slug": "class-d-amplifier-half-bridge",
+    "name": "Class-D audio amplifier (comparator + half-bridge + LC)",
+    "description": "A comparator compares the 1 kHz audio with a 100 kHz triangle, producing a PWM signal whose duty cycle follows the audio. A CMOS half-bridge switches the 12 V supply with it (almost no power is lost in the switches) and an LC low-pass filter removes the 100 kHz carrier, leaving an amplified copy of the audio at the 8 Ω load. The output is inverted relative to the input.",
+    "file": "audio/class-d-amplifier-half-bridge.bsc"
+  },
+  {
+    "category": "Audio",
+    "family": "audio",
+    "slug": "audio-mixer-three-inputs",
+    "name": "Three-input audio mixer (inverting summing amplifier)",
+    "description": "The virtual ground at the op-amp’s inverting input keeps the three sources from loading each other: each 10 kΩ input resistor adds its own current into the summing node and the 10 kΩ feedback resistor turns the sum into a voltage, OUT = −(IN1 + IN2 + IN3) for equal resistors. Changing one input resistor changes only that channel’s level.",
+    "file": "audio/audio-mixer-three-inputs.bsc"
+  },
+  {
+    "category": "Audio",
+    "family": "audio",
+    "slug": "tremolo-lfo-multiplier",
+    "name": "Tremolo: audio multiplied by a low-frequency oscillator",
+    "description": "Tremolo is amplitude modulation: an analog multiplier (AD633 style) multiplies the 1 kHz tone by a control voltage that swings between 1 V and 9 V at 8 Hz, so the output level rises and falls between 10 % and 90 % of the input eight times a second. The LFO would normally come from an oscillator; here it is a sine source riding on a DC level.",
+    "file": "audio/tremolo-lfo-multiplier.bsc"
+  },
+  {
+    "category": "Audio",
+    "family": "audio",
+    "slug": "overdrive-diode-clipping-stage",
+    "name": "Overdrive: op-amp gain stage with diode clipping",
+    "description": "The Tube Screamer principle: a non-inverting op-amp stage with a gain of 22 amplifies the guitar signal until two anti-parallel silicon diodes across the feedback resistor start to conduct and clamp it. Loud notes are flattened into a soft-edged square-ish wave (harmonic distortion) while quiet ones stay almost clean. A 0.3 V, 1 kHz input is already clipped hard.",
+    "file": "audio/overdrive-diode-clipping-stage.bsc"
+  },
+  {
+    "category": "Audio",
+    "family": "audio",
+    "slug": "speaker-crossover-lc-2way",
+    "name": "Two-way loudspeaker crossover (3 kHz, 12 dB/octave)",
+    "description": "A second-order Butterworth crossover splits the amplifier signal at 3 kHz: an L-C low-pass (0.6 mH series, 9.4 µF shunt) feeds the 8 Ω woofer and a C-L high-pass (4.7 µF series, 0.3 mH shunt) feeds the 8 Ω tweeter. At the crossover frequency both are 3 dB down and 90° apart; run the AC analysis to see the two responses cross.",
+    "file": "audio/speaker-crossover-lc-2way.bsc"
+  },
+  {
+    "category": "Audio",
+    "family": "audio",
+    "slug": "headphone-amplifier-buffer",
+    "name": "Headphone amplifier: op-amp buffer with an output resistor",
+    "description": "A unity-gain op-amp buffer drives 32 Ω headphones through a 47 Ω series resistor, which isolates the op-amp from cable capacitance and limits the current. The resistor and the headphone form a divider, so the headphone voltage is 32 / (47 + 32) = 0.41 of the buffer output: a 1 V peak input gives 0.41 V peak and about 5 mW of power per ear.",
+    "file": "audio/headphone-amplifier-buffer.bsc"
+  },
+  {
+    "category": "Audio",
+    "family": "audio",
+    "slug": "audio-envelope-follower",
+    "name": "Audio envelope follower",
+    "description": "An envelope follower turns an audio signal into a slowly changing voltage that shows its loudness, the control signal for compressors, auto-wah and noise gates. A 2 kHz tone whose level is swept at 10 Hz (by an analog multiplier) goes through a diode peak detector with a 10 ms RC: ENV follows the level of the tone, not the tone itself.",
+    "file": "audio/audio-envelope-follower.bsc"
+  },
+  {
+    "category": "Audio",
+    "family": "audio",
+    "slug": "diode-soft-limiter",
+    "name": "Diode limiter protecting an audio input",
+    "description": "Two anti-parallel silicon diodes to ground after a 1 kΩ series resistor limit any signal to about ±0.6 V: below that they hardly conduct and the signal passes unchanged, above it they shunt the excess to ground. A 2 V tone at the input is clipped to ±0.6 V; the same trick, with LEDs or Schottky diodes, protects ADC and microphone inputs.",
+    "file": "audio/diode-soft-limiter.bsc"
   },
   {
     "category": "RF",
@@ -2726,5 +3078,1101 @@
     "name": "FM generation with a VCO and diode-pump frequency demodulation",
     "description": "A 1 kHz message (2.5 V ± 1 V) tunes a VCO block (100 kHz centre, 20 kHz per volt, so ±20 kHz deviation). A capacitor-diode pump turns every cycle into a fixed charge packet, so the filtered average voltage is proportional to the instantaneous frequency and recovers the message.",
     "file": "rf/fm-vco-and-frequency-to-voltage.bsc"
+  },
+  {
+    "category": "Combinational logic",
+    "family": "logic",
+    "slug": "all-gates-truth-table",
+    "name": "All basic gates side by side",
+    "description": "Two square waves (A at 1 kHz, B at 500 Hz) step through all four input combinations. AND, OR, NAND, NOR, XOR and XNOR each show their truth table on an LED: open the logic analyzer to compare the traces.",
+    "file": "combinational-logic/all-gates-truth-table.bsc"
+  },
+  {
+    "category": "Combinational logic",
+    "family": "logic",
+    "slug": "nand-universal",
+    "name": "NAND is universal: NOT, AND, OR from NAND gates",
+    "description": "Any logic function can be built from NAND gates alone. A NAND with its inputs tied together is a NOT; a NAND followed by that NOT is an AND; inverting both inputs of a NAND gives an OR. A and B step through all four combinations.",
+    "file": "combinational-logic/nand-universal.bsc"
+  },
+  {
+    "category": "Combinational logic",
+    "family": "logic",
+    "slug": "half-adder",
+    "name": "Half adder",
+    "description": "An XOR gate gives the sum bit and an AND gate the carry: 1 + 1 = 10 in binary. A and B count through 00, 01, 10, 11 while the LEDs show SUM and CARRY.",
+    "file": "combinational-logic/half-adder.bsc"
+  },
+  {
+    "category": "Combinational logic",
+    "family": "logic",
+    "slug": "full-adder",
+    "name": "Full adder",
+    "description": "Two half adders and an OR gate add A + B + carry-in. All eight input combinations run in turn; the sum and carry-out LEDs show the binary result, from 0 + 0 + 0 = 00 up to 1 + 1 + 1 = 11.",
+    "file": "combinational-logic/full-adder.bsc"
+  },
+  {
+    "category": "Combinational logic",
+    "family": "logic",
+    "slug": "ripple-carry-adder-4bit",
+    "name": "4-bit ripple-carry adder",
+    "description": "Four full adders chained carry-to-carry add the constant A = 0110 (6) to a counter B that runs 0 to 15. S3..S0 and the carry out show 6 + B in binary; the carry has to ripple through every stage, which is why long adders are slow.",
+    "file": "combinational-logic/ripple-carry-adder-4bit.bsc"
+  },
+  {
+    "category": "Combinational logic",
+    "family": "logic",
+    "slug": "adder-subtractor-4bit",
+    "name": "4-bit adder / subtractor",
+    "description": "XOR gates in front of one adder input flip B when M = 1, and M also feeds the carry-in: that adds the two’s complement, so S = A - B. A is fixed at 0101 (5), B counts 0 to 15 twice; M is low for the first 16 ms (A + B) and high for the next 16 ms (A - B).",
+    "file": "combinational-logic/adder-subtractor-4bit.bsc"
+  },
+  {
+    "category": "Combinational logic",
+    "family": "logic",
+    "slug": "comparator-2bit",
+    "name": "2-bit magnitude comparator",
+    "description": "Gates compare A1A0 with B1B0 and light one of three LEDs: A > B, A = B or A < B. Equality uses XNOR gates; A > B is decided at the most significant bit first and only looked at the next bit when the top bits are equal. All 16 input pairs run in turn.",
+    "file": "combinational-logic/comparator-2bit.bsc"
+  },
+  {
+    "category": "Combinational logic",
+    "family": "logic",
+    "slug": "comparator-4bit",
+    "name": "4-bit magnitude comparator (7485 style)",
+    "description": "A counter supplies A (0 to 15) and B is fixed at 1001 (9). XNOR gates find equal bit pairs; A > B is the OR of \"this bit wins and every higher bit is equal\" terms, the way a 7485 works. A=B lights for one count, A>B for the six counts above it.",
+    "file": "combinational-logic/comparator-4bit.bsc"
+  },
+  {
+    "category": "Combinational logic",
+    "family": "logic",
+    "slug": "mux-2to1-gates",
+    "name": "2-to-1 multiplexer from gates",
+    "description": "AND gates gate each data input with the select line (one through an inverter) and an OR gate merges them: Y = D1 when S is high, D0 when S is low. D0 and D1 are fast square waves of different frequency, S switches every 4 ms, so the output visibly changes source.",
+    "file": "combinational-logic/mux-2to1-gates.bsc"
+  },
+  {
+    "category": "Combinational logic",
+    "family": "logic",
+    "slug": "mux-4to1",
+    "name": "4-to-1 multiplexer",
+    "description": "Two select lines S1 S0 count through 0..3 and pick one of four data inputs, here the fixed pattern D = 1, 0, 1, 1. Four AND gates decode the selects and an OR gate merges them, so Y reads out the data word one bit after another.",
+    "file": "combinational-logic/mux-4to1.bsc"
+  },
+  {
+    "category": "Combinational logic",
+    "family": "logic",
+    "slug": "mux-8to1-74hc151",
+    "name": "8-to-1 multiplexer (74HC151)",
+    "description": "The 74HC151 passes one of eight data inputs to Y, selected by A, B, C. The data word is fixed at D7..D0 = 1011 0010 and the select lines count 0..7, so Y plays the word back bit by bit, with W as the complement.",
+    "file": "combinational-logic/mux-8to1-74hc151.bsc"
+  },
+  {
+    "category": "Combinational logic",
+    "family": "logic",
+    "slug": "demux-1to4-gates",
+    "name": "1-to-4 demultiplexer",
+    "description": "The data input DIN is steered to one of four outputs chosen by S1 S0: each output is an AND of DIN and a decoded select. Only the addressed output carries the 2 kHz data bursts, the others stay low.",
+    "file": "combinational-logic/demux-1to4-gates.bsc"
+  },
+  {
+    "category": "Combinational logic",
+    "family": "logic",
+    "slug": "decoder-3to8-74hc138",
+    "name": "3-to-8 decoder (74HC138)",
+    "description": "A, B, C count 0 to 7 and the 74HC138 pulls exactly one of its eight active-low outputs low. The LEDs sit between VCC and the outputs, so the one lit LED walks along the row as the input code counts. Enable pins G1, nG2A, nG2B are tied active.",
+    "file": "combinational-logic/decoder-3to8-74hc138.bsc"
+  },
+  {
+    "category": "Combinational logic",
+    "family": "logic",
+    "slug": "priority-encoder-4to2",
+    "name": "4-to-2 priority encoder",
+    "description": "Four request lines I0..I3 are encoded into a 2-bit number, and the highest active request wins: A1 = I3 + I2, A0 = I3 + I1 and not I2. V flags that any request is active. All 16 request patterns run in turn.",
+    "file": "combinational-logic/priority-encoder-4to2.bsc"
+  },
+  {
+    "category": "Combinational logic",
+    "family": "logic",
+    "slug": "bcd-to-7segment-4511",
+    "name": "BCD counter to 7-segment display (4511)",
+    "description": "A 4-bit counter feeds a CD4511 BCD-to-seven-segment decoder that drives a common-cathode display through 330 Ω resistors. The digit counts 0 to 9; for counts 10 to 15 the 4511 blanks the display.",
+    "file": "combinational-logic/bcd-to-7segment-4511.bsc"
+  },
+  {
+    "category": "Combinational logic",
+    "family": "logic",
+    "slug": "parity-generator-checker",
+    "name": "Even parity generator and checker",
+    "description": "An XOR tree makes the parity bit P of three data bits so that D0 D1 D2 P always holds an even number of ones. A second XOR tree on the receiving side raises FLAG if the count is odd. ERR flips data bit D1 in transit during the second half of the run: the checker flags every word while ERR is high.",
+    "file": "combinational-logic/parity-generator-checker.bsc"
+  },
+  {
+    "category": "Combinational logic",
+    "family": "logic",
+    "slug": "majority-voter",
+    "name": "Majority (2-of-3 voter) circuit",
+    "description": "Y is high when at least two of A, B, C are high: Y = AB + BC + AC, three AND gates into an OR gate. The voter masks any single wrong input, the principle of triple modular redundancy.",
+    "file": "combinational-logic/majority-voter.bsc"
+  },
+  {
+    "category": "Combinational logic",
+    "family": "logic",
+    "slug": "binary-to-gray",
+    "name": "Binary to Gray code converter",
+    "description": "Each Gray bit is the XOR of two neighbouring binary bits (G3 = B3, G2 = B3 xor B2, ...). A counter runs through binary 0..15 and the LEDs show how only one Gray bit changes from one count to the next.",
+    "file": "combinational-logic/binary-to-gray.bsc"
+  },
+  {
+    "category": "Combinational logic",
+    "family": "logic",
+    "slug": "gray-to-binary",
+    "name": "Gray code to binary converter",
+    "description": "A counter and a binary-to-Gray stage generate Gray code; the converter on the right undoes it with a chain of XORs: R3 = G3, R2 = R3 xor G2, R1 = R2 xor G1, R0 = R1 xor G0. The recovered binary word R follows the original counter.",
+    "file": "combinational-logic/gray-to-binary.bsc"
+  },
+  {
+    "category": "Combinational logic",
+    "family": "logic",
+    "slug": "alu-slice-1bit",
+    "name": "1-bit ALU slice (AND, OR, XOR, ADD)",
+    "description": "One arithmetic-logic slice: AND, OR, XOR and a full adder all see A and B, and a 4-to-1 selector driven by S1 S0 passes one result to F (00 AND, 01 OR, 10 XOR, 11 ADD with carry-in). Five inputs sweep all 32 combinations; COUT only matters in ADD mode.",
+    "file": "combinational-logic/alu-slice-1bit.bsc"
+  },
+  {
+    "category": "Combinational logic",
+    "family": "logic",
+    "slug": "tri-state-bus",
+    "name": "Tri-state shared bus",
+    "description": "Two tri-state buffers drive one wire. The select line enables one buffer at a time (the other is switched to high impedance), so the shared bus carries D1 while SEL is low and D2 while SEL is high. Never enable both at once: they would fight.",
+    "file": "combinational-logic/tri-state-bus.bsc"
+  },
+  {
+    "category": "Combinational logic",
+    "family": "logic",
+    "slug": "multiplier-2x2",
+    "name": "2-bit by 2-bit multiplier",
+    "description": "A1A0 times B1B0 gives a 4-bit product P3..P0. Four AND gates form the partial products and two half adders add them up, exactly like long multiplication on paper. All 16 operand pairs run in turn.",
+    "file": "combinational-logic/multiplier-2x2.bsc"
+  },
+  {
+    "category": "Latches and flip-flops",
+    "family": "logic",
+    "slug": "sr-latch-nor",
+    "name": "SR latch from two NOR gates",
+    "description": "Two cross-coupled NOR gates remember one bit. A pulse on S sets Q high, a pulse on R resets it, and with both inputs low the latch holds its state. S = R = 1 is the forbidden input (both outputs low), left out of this run.",
+    "file": "latches-and-flip-flops/sr-latch-nor.bsc"
+  },
+  {
+    "category": "Latches and flip-flops",
+    "family": "logic",
+    "slug": "gated-d-latch",
+    "name": "Gated D latch from NAND gates",
+    "description": "While EN is high the latch is transparent and Q follows D; when EN goes low it holds the last value, however D wiggles. Four NAND gates and an inverter: the first pair steers D into the cross-coupled output pair.",
+    "file": "latches-and-flip-flops/gated-d-latch.bsc"
+  },
+  {
+    "category": "Latches and flip-flops",
+    "family": "logic",
+    "slug": "master-slave-d-flip-flop",
+    "name": "Master-slave D flip-flop from gates",
+    "description": "Two gated D latches on opposite clock phases make an edge-triggered flip-flop: the master follows D while CLK is low, the slave copies the master while CLK is high, so Q only changes on the rising clock edge and shows the value D had just before it.",
+    "file": "latches-and-flip-flops/master-slave-d-flip-flop.bsc"
+  },
+  {
+    "category": "Latches and flip-flops",
+    "family": "logic",
+    "slug": "dff-74hc74",
+    "name": "D flip-flop 74HC74 with preset and clear",
+    "description": "A 74HC74 dual D flip-flop. FF1 captures D on each rising clock edge and is forced low by a pulse on nCLR. FF2 has D tied low and a pulse on nPRE sets it high asynchronously, then the next clock edge returns it to 0. Asynchronous inputs override the clock.",
+    "file": "latches-and-flip-flops/dff-74hc74.bsc"
+  },
+  {
+    "category": "Latches and flip-flops",
+    "family": "logic",
+    "slug": "jk-flip-flop",
+    "name": "JK flip-flop from a D flip-flop and gates",
+    "description": "D = J·Q′ + K′·Q turns a D flip-flop into a JK: J=K=0 holds, J=1 K=0 sets, J=0 K=1 resets, J=K=1 toggles. J and K are slow square waves that step through all four combinations while the clock runs.",
+    "file": "latches-and-flip-flops/jk-flip-flop.bsc"
+  },
+  {
+    "category": "Latches and flip-flops",
+    "family": "logic",
+    "slug": "t-flip-flop-enable",
+    "name": "T flip-flop with enable",
+    "description": "An XOR gate feeds Q back to D: while T is high the flip-flop toggles on every clock edge (a divide-by-two), while T is low it holds. T is a slow square wave so you see bursts of toggling separated by held states.",
+    "file": "latches-and-flip-flops/t-flip-flop-enable.bsc"
+  },
+  {
+    "category": "Latches and flip-flops",
+    "family": "logic",
+    "slug": "divide-by-3-counter",
+    "name": "Divide-by-3 counter",
+    "description": "Two flip-flops with feedback form a three-state cycle 00, 01, 10: D0 = NOR(Q0, Q1) and D1 = Q0. Q1 is high for one clock in three, so a 3 kHz clock gives a 1 kHz output. Any divide-by-N is the same idea with a different feedback.",
+    "file": "latches-and-flip-flops/divide-by-3-counter.bsc"
+  },
+  {
+    "category": "Latches and flip-flops",
+    "family": "logic",
+    "slug": "synchronizer-two-flip-flops",
+    "name": "Two-flip-flop synchroniser",
+    "description": "An asynchronous input changes at arbitrary moments relative to the clock. Two flip-flops in series give the first one a full clock period to settle if it goes metastable, so the second output SYNC changes only on a clock edge, one to two cycles after ASYNC.",
+    "file": "latches-and-flip-flops/synchronizer-two-flip-flops.bsc"
+  },
+  {
+    "category": "Latches and flip-flops",
+    "family": "logic",
+    "slug": "monostable-74hc123",
+    "name": "One-shot with 74HC123",
+    "description": "The retriggerable monostable 74HC123 turns each rising edge on B into an output pulse of about 0.45·R·C = 1 ms (22 kΩ and 100 nF on the REXT/CEXT pins), independent of the trigger width. Q is high for the pulse, nQ low.",
+    "file": "latches-and-flip-flops/monostable-74hc123.bsc"
+  },
+  {
+    "category": "Latches and flip-flops",
+    "family": "logic",
+    "slug": "octal-register-74hc574",
+    "name": "Octal D register 74HC574",
+    "description": "On every rising edge of CLK the 74HC574 copies its eight inputs to the outputs and holds them. D1..D4 come from a fast free-running counter and D5..D8 are fixed at 0101: the outputs Q change only once per clock, a snapshot of the counter.",
+    "file": "latches-and-flip-flops/octal-register-74hc574.bsc"
+  },
+  {
+    "category": "Latches and flip-flops",
+    "family": "logic",
+    "slug": "octal-latch-74hc573",
+    "name": "Octal transparent latch 74HC573",
+    "description": "While LE is high the 74HC573 is transparent and Q1..Q4 follow the fast counter on D1..D4; when LE falls the outputs freeze. The outputs therefore update in bursts during each LE pulse and stay constant in between.",
+    "file": "latches-and-flip-flops/octal-latch-74hc573.bsc"
+  },
+  {
+    "category": "Latches and flip-flops",
+    "family": "logic",
+    "slug": "toggle-button-debounced",
+    "name": "Push-on push-off button with debounce",
+    "description": "A push button bounces for a couple of milliseconds, which would clock a toggle flip-flop several times. An RC filter and a Schmitt-trigger inverter clean the contact up, and a flip-flop with its inverted output fed back turns each press into a change of the lamp: press once on, press again off. The BTN source replays two presses with contact bounce.",
+    "file": "latches-and-flip-flops/toggle-button-debounced.bsc"
+  },
+  {
+    "category": "Latches and flip-flops",
+    "family": "logic",
+    "slug": "clock-gating-glitch-free",
+    "name": "Glitch-free clock gating with a latch",
+    "description": "Switching a clock off with a plain AND gate chops the clock into a runt pulse whenever EN changes while CLK is high (GCLK_BAD). Passing EN through a latch that is transparent only while CLK is low (GCLK_OK) keeps every gated pulse whole.",
+    "file": "latches-and-flip-flops/clock-gating-glitch-free.bsc"
+  },
+  {
+    "category": "Latches and flip-flops",
+    "family": "logic",
+    "slug": "ripple-counter-decode-glitch",
+    "name": "Ripple counter decode glitches",
+    "description": "In a ripple counter the bits change one after another, so the counter passes through wrong intermediate states and a decoder on its outputs glitches. The decode of count 0 (all outputs low) spikes at the 1 to 2 transition of the ripple counter (DEC_RIPPLE), because Q0 falls before Q1 rises; the same decode on a synchronous counter (DEC_SYNC) stays clean.",
+    "file": "latches-and-flip-flops/ripple-counter-decode-glitch.bsc"
+  },
+  {
+    "category": "Counters and registers",
+    "family": "logic",
+    "slug": "ripple-counter-4bit-up",
+    "name": "4-bit ripple up counter",
+    "description": "Four D flip-flops each divide by two (inverted output fed back to D). The inverted output of each stage clocks the next, so the stages ripple: Q0 toggles every clock, Q1 every second clock and so on, and the LEDs count 0 to 15 in binary.",
+    "file": "counters-and-registers/ripple-counter-4bit-up.bsc"
+  },
+  {
+    "category": "Counters and registers",
+    "family": "logic",
+    "slug": "ripple-counter-4bit-down",
+    "name": "4-bit ripple down counter",
+    "description": "The same four toggling flip-flops, but each stage is clocked by the true output Q of the previous one instead of the inverted output: the count goes down from 15 to 0 and wraps. Swapping Q and Q-bar is all it takes to change the counting direction.",
+    "file": "counters-and-registers/ripple-counter-4bit-down.bsc"
+  },
+  {
+    "category": "Counters and registers",
+    "family": "logic",
+    "slug": "sync-counter-3bit",
+    "name": "3-bit synchronous counter",
+    "description": "All flip-flops share the clock, so every output changes at the same moment and decoding the count never shows ripple glitches. Each stage toggles when all lower bits are 1: D0 = Q0′, D1 = Q1 ⊕ Q0, D2 = Q2 ⊕ (Q1·Q0).",
+    "file": "counters-and-registers/sync-counter-3bit.bsc"
+  },
+  {
+    "category": "Counters and registers",
+    "family": "logic",
+    "slug": "sync-up-down-counter",
+    "name": "Synchronous up/down counter",
+    "description": "A direction input steers the toggle logic of a 3-bit synchronous counter: T1 = Q0 ⊕ DOWN and T2 = T1 · (Q1 ⊕ DOWN). With DOWN low it counts up, with DOWN high it counts down. DOWN flips every 8 clocks so you see one full up count and one full down count.",
+    "file": "counters-and-registers/sync-up-down-counter.bsc"
+  },
+  {
+    "category": "Counters and registers",
+    "family": "logic",
+    "slug": "bcd-decade-counter-74hc161",
+    "name": "BCD decade counter (74HC161)",
+    "description": "A 74HC161 binary counter becomes a decade counter by loading 0000 on the clock edge that follows count 9: nLOAD = NAND(Q3, Q0) detects 9. The outputs run 0 to 9 and repeat; counts 10 to 15 never appear.",
+    "file": "counters-and-registers/bcd-decade-counter-74hc161.bsc"
+  },
+  {
+    "category": "Counters and registers",
+    "family": "logic",
+    "slug": "divide-by-n-preset-counter",
+    "name": "Programmable divide-by-N counter",
+    "description": "The carry output RCO of a 74HC161 reloads the counter with a preset value on the next clock. Preset 6 (0110) makes it count 6 to 15, ten states, so RCO pulses once every ten clocks: the input frequency divided by 10. Change the A..D tie-offs for another ratio N = 16 - preset.",
+    "file": "counters-and-registers/divide-by-n-preset-counter.bsc"
+  },
+  {
+    "category": "Counters and registers",
+    "family": "logic",
+    "slug": "gray-code-counter-3bit",
+    "name": "3-bit Gray code counter",
+    "description": "A synchronous counter whose output sequence 000, 001, 011, 010, 110, 111, 101, 100 changes exactly one bit per step, so a decoder or shaft encoder never sees a wrong intermediate value. Next-state logic: D0 = XNOR(Q1, Q2), D1 = Q0·Q2′ + Q1·Q0′, D2 = Q1·Q0′ + Q2·Q0.",
+    "file": "counters-and-registers/gray-code-counter-3bit.bsc"
+  },
+  {
+    "category": "Counters and registers",
+    "family": "logic",
+    "slug": "johnson-counter-4stage",
+    "name": "Johnson (twisted ring) counter, 4 stages",
+    "description": "A shift register whose last inverted output feeds the first input: 0000, 0001, 0011, 0111, 1111, 1110, 1100, 1000 and back, so four flip-flops make a mod-8 counter with only one bit changing per step.",
+    "file": "counters-and-registers/johnson-counter-4stage.bsc"
+  },
+  {
+    "category": "Counters and registers",
+    "family": "logic",
+    "slug": "johnson-counter-decoded",
+    "name": "Johnson counter with decoded outputs",
+    "description": "Each of the eight Johnson states is recognised by a two-input AND of adjacent bits, so eight LEDs light one at a time in a clean, glitch-free chaser: a \"walking\" LED sequence from just four flip-flops and eight AND gates.",
+    "file": "counters-and-registers/johnson-counter-decoded.bsc"
+  },
+  {
+    "category": "Counters and registers",
+    "family": "logic",
+    "slug": "ring-counter-self-start",
+    "name": "Self-starting ring counter",
+    "description": "A one-hot ring counter circulates a single 1 through four flip-flops. Feeding D0 from NOR(Q0, Q1, Q2) instead of Q3 makes it self-correcting: from 0000 or any illegal pattern it falls into the single-1 sequence within a few clocks.",
+    "file": "counters-and-registers/ring-counter-self-start.bsc"
+  },
+  {
+    "category": "Counters and registers",
+    "family": "logic",
+    "slug": "shift-register-74hc164",
+    "name": "Serial-in parallel-out shift register 74HC164",
+    "description": "A 74HC164 shifts the serial input one place to the right on every clock edge. A three-clock-wide pulse train on A walks through QA..QH, so the LEDs show a bar of three lit LEDs marching along the row. B is tied high so A alone gates the input.",
+    "file": "counters-and-registers/shift-register-74hc164.bsc"
+  },
+  {
+    "category": "Counters and registers",
+    "family": "logic",
+    "slug": "shift-register-74hc165",
+    "name": "Parallel-in serial-out shift register 74HC165",
+    "description": "Eight data bits A..H (here 10110010) are loaded in parallel while SH/nLD is low, then shifted out on QH, most significant bit first, one per clock. A low pulse on SH/nLD every 12 clocks reloads the word, so the same byte is sent over and over.",
+    "file": "counters-and-registers/shift-register-74hc165.bsc"
+  },
+  {
+    "category": "Counters and registers",
+    "family": "logic",
+    "slug": "lfsr-4bit",
+    "name": "4-bit LFSR pseudo-random generator",
+    "description": "A linear-feedback shift register: four flip-flops shift right and XNOR(Q3, Q2) is fed back into the first. It steps through 15 different states in a fixed pseudo-random order before repeating, a cheap noise or code generator. XNOR feedback makes the all-zero state legal, so it starts from reset.",
+    "file": "counters-and-registers/lfsr-4bit.bsc"
+  },
+  {
+    "category": "Counters and registers",
+    "family": "logic",
+    "slug": "lfsr-8bit-74hc164",
+    "name": "8-bit maximal-length LFSR noise source",
+    "description": "A 74HC164 shift register with XNOR feedback from taps 8, 6, 5 and 4 (polynomial x^8 + x^6 + x^5 + x^4 + 1) cycles through all 255 non-lock-up states before repeating. The serial output QH is a pseudo-random bit stream with a flat spectrum, the digital noise source used in test equipment and spread-spectrum links.",
+    "file": "counters-and-registers/lfsr-8bit-74hc164.bsc"
+  },
+  {
+    "category": "Counters and registers",
+    "family": "logic",
+    "slug": "counter-4040-divider-chain",
+    "name": "12-stage ripple counter CD4040 divider chain",
+    "description": "The CD4040 divides its clock by 2 at Q1, by 4 at Q2, up to 4096 at Q12. A 4 kHz clock gives 2 kHz, 1 kHz, 500 Hz, 250 Hz ... on the successive outputs; the LEDs on Q4 to Q7 blink at the slower rates. Reset (RST) is held low.",
+    "file": "counters-and-registers/counter-4040-divider-chain.bsc"
+  },
+  {
+    "category": "Counters and registers",
+    "family": "logic",
+    "slug": "shift-register-74hc595-leds",
+    "name": "8-LED display driver with 74HC595",
+    "description": "A 74HC595 shifts serial data in on SRCLK and copies it to the output latch on RCLK, so the LEDs only update once per byte and never show the data while it is shifting. SER carries one 1 in every four bits; RCLK strobes every eight clocks.",
+    "file": "counters-and-registers/shift-register-74hc595-leds.bsc"
+  },
+  {
+    "category": "Counters and registers",
+    "family": "logic",
+    "slug": "frequency-counter-gated",
+    "name": "Frequency counter with gate time",
+    "description": "A gate pulse G of 1 ms lets the unknown signal reach the 74HC161 counter, which is cleared just before each window. When G falls, an octal register captures the count: Q1..Q4 hold the number of SIG edges that arrived in the window (7.4 kHz gives 7 or 8 counts), the principle of every frequency counter.",
+    "file": "counters-and-registers/frequency-counter-gated.bsc"
+  },
+  {
+    "category": "Counters and registers",
+    "family": "logic",
+    "slug": "clock-divider-chain-74hc74",
+    "name": "Clock divider chain from two 74HC74",
+    "description": "Four D flip-flops (two 74HC74 packages) each wired as divide-by-two give f/2, f/4, f/8 and f/16 from a 16 kHz clock. LEDs on every stage and probes for the logic analyzer show the frequencies halving along the chain.",
+    "file": "counters-and-registers/clock-divider-chain-74hc74.bsc"
+  },
+  {
+    "category": "Counters and registers",
+    "family": "logic",
+    "slug": "digital-pwm-generator-counter",
+    "name": "Digital PWM generator from a counter",
+    "description": "A free-running 4-bit counter sets an SR latch when it wraps to 0 and a four-XNOR equality detector resets it when the count reaches the duty value N = 5. The output PWM is therefore high for 5 of every 16 clocks (31 % duty). Change the tie-offs on N for another duty cycle.",
+    "file": "counters-and-registers/digital-pwm-generator-counter.bsc"
+  },
+  {
+    "category": "Counters and registers",
+    "family": "logic",
+    "slug": "serial-adder",
+    "name": "Serial adder",
+    "description": "One full adder and a carry flip-flop add two numbers a bit at a time, least significant bit first. A = 0101 (5) and B = 0011 (3) arrive as serial streams, the sum bits shift into a 74HC164 register and after four clocks it holds 1000 (8). The carry flip-flop remembers the carry between bit times.",
+    "file": "counters-and-registers/serial-adder.bsc"
+  },
+  {
+    "category": "Counters and registers",
+    "family": "logic",
+    "slug": "shift-register-delay-line",
+    "name": "Shift register as an 8-clock delay line",
+    "description": "A 74HC164 delays a serial bit stream by one clock per stage: the QH output is the input pattern 8 clocks later. A short pulse pattern IN appears again on QH after exactly 8 clock periods, a digital delay line used for timing alignment and echo effects.",
+    "file": "counters-and-registers/shift-register-delay-line.bsc"
+  },
+  {
+    "category": "Counters and registers",
+    "family": "logic",
+    "slug": "digital-stopwatch-seconds",
+    "name": "Two-digit counter 00 to 59 on 7-segment displays",
+    "description": "Two cascaded 74HC161 counters: the units digit counts 0 to 9 (reset on 10), its carry clocks the tens digit that counts 0 to 5 (reset on 6), so the display runs 00 to 59 like the seconds of a clock. Two CD4511 decoders drive the two seven-segment digits. (Run at 1 kHz here, so 60 counts take 60 ms.)",
+    "file": "counters-and-registers/digital-stopwatch-seconds.bsc"
+  },
+  {
+    "category": "State machines",
+    "family": "logic",
+    "slug": "traffic-light-counter-gates",
+    "name": "Traffic light from a counter and gates",
+    "description": "A two-bit counter steps through four states and three gates decode the lamps: green for states 0 and 1, yellow for state 2, red for state 3 (G = Q1′, Y = Q1·Q0′, R = Q1·Q0). The simplest sequencer: a counter plus decoding logic, with no state-machine block at all.",
+    "file": "state-machines/traffic-light-counter-gates.bsc"
+  },
+  {
+    "category": "State machines",
+    "family": "logic",
+    "slug": "pedestrian-crossing-controller",
+    "name": "Pedestrian crossing controller",
+    "description": "Cars have green until a pedestrian presses REQ. The light then goes yellow, red with WALK for the pedestrians, and back to green; the machine only reacts to a request after the cars have had a minimum green time. State-machine block with five outputs: car red, yellow, green and pedestrian WALK / DONT WALK.",
+    "file": "state-machines/pedestrian-crossing-controller.bsc"
+  },
+  {
+    "category": "State machines",
+    "family": "logic",
+    "slug": "sequence-detector-1011",
+    "name": "Sequence detector for 1011",
+    "description": "A synchronous state machine watches a serial bit stream and raises DET for one clock after each 1011, including overlapping occurrences (1011011 contains two). Five states remember how much of the pattern has been seen: the textbook Moore-machine example.",
+    "file": "state-machines/sequence-detector-1011.bsc"
+  },
+  {
+    "category": "State machines",
+    "family": "logic",
+    "slug": "vending-machine-controller",
+    "name": "Vending machine controller",
+    "description": "A snack costs 15 cents. The machine accepts nickels (5) and dimes (10), keeps the credit in its state, dispenses when 15 cents are reached and also returns a nickel in change when a dime takes the credit to 20. Outputs: DISPENSE, CHANGE and a CREDIT lamp.",
+    "file": "state-machines/vending-machine-controller.bsc"
+  },
+  {
+    "category": "State machines",
+    "family": "logic",
+    "slug": "turnstile-controller",
+    "name": "Turnstile controller",
+    "description": "A coin unlocks the turnstile and a push locks it again. Pushing a locked turnstile or dropping more coins into an unlocked one changes nothing. Two states and two inputs: the classic first finite-state-machine example. The stimulus tries PUSH, COIN, COIN, PUSH, PUSH in turn.",
+    "file": "state-machines/turnstile-controller.bsc"
+  },
+  {
+    "category": "State machines",
+    "family": "logic",
+    "slug": "combination-lock-fsm",
+    "name": "Combination lock (2-1-3)",
+    "description": "Three keys K1, K2, K3 must be pressed in the order 2, 1, 3 to open the lock; any wrong key sends the machine back to the start. When the code is right, UNLOCK stays on for 4 ms (the solenoid) and the lock re-arms. The stimulus tries a wrong code first (2, 3) and then the right one.",
+    "file": "state-machines/combination-lock-fsm.bsc"
+  },
+  {
+    "category": "State machines",
+    "family": "logic",
+    "slug": "led-dice-fsm",
+    "name": "Electronic dice",
+    "description": "Hold the ROLL button and a six-state machine cycles through the faces 1 to 6 at 5 kHz, far too fast to follow; release it and the dice stops on a random-looking face. Seven LEDs in the pattern of a die show the pips (corners, sides, centre). Two rolls are played in the run.",
+    "file": "state-machines/led-dice-fsm.bsc"
+  },
+  {
+    "category": "State machines",
+    "family": "logic",
+    "slug": "knight-rider-scanner",
+    "name": "Knight Rider scanner",
+    "description": "A ten-state machine moves one lit LED along a row of six and back again, bouncing at the ends like the scanner on KITT: 1, 2, 3, 4, 5, 6, 5, 4, 3, 2 and round again. One state per clock; the logic analyzer shows the six outputs as a back-and-forth staircase.",
+    "file": "state-machines/knight-rider-scanner.bsc"
+  },
+  {
+    "category": "State machines",
+    "family": "logic",
+    "slug": "two-way-traffic-light",
+    "name": "Two-way intersection traffic lights",
+    "description": "Six timed states run a crossing: north-south green, yellow, all red, then east-west green, yellow, all red. The all-red gaps clear the junction so the two directions are never green together. Outputs are the six lamps NS red / yellow / green and EW red / yellow / green.",
+    "file": "state-machines/two-way-traffic-light.bsc"
+  },
+  {
+    "category": "State machines",
+    "family": "logic",
+    "slug": "elevator-door-controller",
+    "name": "Elevator door controller",
+    "description": "The OPEN button starts the door motor opening; the door stays open for 4 ms and then closes. If the light-curtain SENSOR is interrupted while the door is closing, the controller reverses and opens it again. Outputs drive the open and close motor windings.",
+    "file": "state-machines/elevator-door-controller.bsc"
+  },
+  {
+    "category": "State machines",
+    "family": "logic",
+    "slug": "washing-machine-cycle",
+    "name": "Washing machine cycle controller",
+    "description": "A START pulse runs the timed programme fill, wash, drain, spin and done. Each state switches a different output: the inlet valve, the drum motor, the drain pump and the DONE lamp. The step times are scaled to milliseconds so the whole cycle fits in the simulation.",
+    "file": "state-machines/washing-machine-cycle.bsc"
+  },
+  {
+    "category": "Logic families",
+    "family": "logic",
+    "slug": "cmos-inverter-transfer",
+    "name": "CMOS inverter and its transfer curve",
+    "description": "A PMOS pulls the output to VDD and an NMOS pulls it to ground, never both at once, so the inverter only draws current while it switches. A slow triangle on IN sweeps the input from 0 to 5 V and back: the output flips near VDD/2 with a sharp, nearly rectangular transfer curve.",
+    "file": "logic-families/cmos-inverter-transfer.bsc"
+  },
+  {
+    "category": "Logic families",
+    "family": "logic",
+    "slug": "cmos-nand-gate",
+    "name": "CMOS NAND gate (4 transistors)",
+    "description": "Two parallel PMOS transistors pull the output up when either input is low; two series NMOS transistors pull it down only when both inputs are high. A and B step through all four combinations and OUT follows the NAND truth table at full rail-to-rail levels.",
+    "file": "logic-families/cmos-nand-gate.bsc"
+  },
+  {
+    "category": "Logic families",
+    "family": "logic",
+    "slug": "cmos-nor-gate",
+    "name": "CMOS NOR gate (4 transistors)",
+    "description": "The dual of the NAND: two series PMOS pull the output up only when both inputs are low, and two parallel NMOS pull it down when either input is high. With A and B stepping through all combinations OUT is high only for A = B = 0.",
+    "file": "logic-families/cmos-nor-gate.bsc"
+  },
+  {
+    "category": "Logic families",
+    "family": "logic",
+    "slug": "cmos-transmission-gate",
+    "name": "CMOS transmission gate",
+    "description": "An NMOS and a PMOS in parallel form an analog switch that passes the full 0 to 5 V range: the NMOS passes low voltages well and the PMOS high ones. EN switches the 1 kHz sine through to the load every 2.5 ms; an inverter makes the complementary gate drive.",
+    "file": "logic-families/cmos-transmission-gate.bsc"
+  },
+  {
+    "category": "Logic families",
+    "family": "logic",
+    "slug": "cmos-xor-transmission-gates",
+    "name": "CMOS XOR from transmission gates",
+    "description": "Two transmission gates select between B and its complement: when A = 0 the first gate passes B, when A = 1 the second gate passes B inverted, which is exactly A XOR B. Eight transistors (plus two inverters) instead of a dozen gate-level ones.",
+    "file": "logic-families/cmos-xor-transmission-gates.bsc"
+  },
+  {
+    "category": "Logic families",
+    "family": "logic",
+    "slug": "cmos-schmitt-trigger-6t",
+    "name": "CMOS Schmitt trigger (6 transistors)",
+    "description": "Positive feedback through two extra transistors moves the switching threshold: once the output has gone low the NMOS stack needs a higher input to flip it back, and once high a lower one. A slow triangle on IN shows the output falling at a higher voltage than it rises: the hysteresis that cleans up slow or noisy edges.",
+    "file": "logic-families/cmos-schmitt-trigger-6t.bsc"
+  },
+  {
+    "category": "Logic families",
+    "family": "logic",
+    "slug": "ttl-nand-gate-discrete",
+    "name": "TTL NAND gate (7400 style) from discrete parts",
+    "description": "Input diodes AND the inputs on the 4 k base resistor, a phase splitter Q2 drives the totem-pole output (Q3 pulls up through a diode, Q4 pulls down). With both inputs high Q2 saturates and OUT goes low; if either input is low OUT is about 3.4 V. The output swing is the classic 0.2 V / 3.4 V of TTL.",
+    "file": "logic-families/ttl-nand-gate-discrete.bsc"
+  },
+  {
+    "category": "Logic families",
+    "family": "logic",
+    "slug": "rtl-nor-gate",
+    "name": "RTL NOR gate",
+    "description": "Resistor-transistor logic, the first integrated logic family: each input drives a transistor base through a resistor, and the collectors share one pull-up. If either input is high a transistor saturates and pulls OUT low, so OUT = NOT(A OR B). Simple, but it burns current whenever the output is low.",
+    "file": "logic-families/rtl-nor-gate.bsc"
+  },
+  {
+    "category": "Logic families",
+    "family": "logic",
+    "slug": "dtl-nand-gate",
+    "name": "DTL NAND gate",
+    "description": "Diode-transistor logic: two input diodes and a pull-up form an AND of the inputs, two level-shifting diodes keep the transistor off until the AND node is high, and the transistor inverts. OUT is low only when A and B are both high.",
+    "file": "logic-families/dtl-nand-gate.bsc"
+  },
+  {
+    "category": "Logic families",
+    "family": "logic",
+    "slug": "open-collector-wired-and",
+    "name": "Open-collector outputs and wired-AND",
+    "description": "Two open-drain NAND gates share one output line with a single 1 kΩ pull-up. Either gate can pull the line low but neither can pull it high, so the line is the AND of the two gate outputs: the wired-AND used on buses such as I²C and for shared interrupt lines.",
+    "file": "logic-families/open-collector-wired-and.bsc"
+  },
+  {
+    "category": "Logic families",
+    "family": "logic",
+    "slug": "cmos-tri-state-inverter",
+    "name": "CMOS tri-state inverter",
+    "description": "Two extra series transistors turn the inverter into a tri-state output: with EN high it inverts IN, with EN low both the PMOS and NMOS stacks are open and the output floats (here held near mid-rail by two 1 MΩ resistors so you can see it is neither high nor low).",
+    "file": "logic-families/cmos-tri-state-inverter.bsc"
+  },
+  {
+    "category": "Logic families",
+    "family": "logic",
+    "slug": "mosfet-level-shifter-3v3-5v",
+    "name": "Bidirectional MOSFET level shifter (3.3 V / 5 V)",
+    "description": "A single small N-channel MOSFET (BSS138 style) with its gate at 3.3 V and a pull-up on each side translates logic levels in both directions. Pulled low on the 3.3 V side the MOSFET conducts and pulls the 5 V side low; pulled low on the 5 V side the body diode and channel pull the 3.3 V side low. Here the 3.3 V side is driven and the 5 V side follows.",
+    "file": "logic-families/mosfet-level-shifter-3v3-5v.bsc"
+  },
+  {
+    "category": "Logic families",
+    "family": "logic",
+    "slug": "cmos-d-latch-transmission-gates",
+    "name": "CMOS D latch from transmission gates",
+    "description": "A latch as it is built inside CMOS chips: one transmission gate lets D into the storage loop while EN is high, two inverters hold it, and a second transmission gate closes the feedback loop when EN is low. Q follows D while EN is high and freezes when EN falls.",
+    "file": "logic-families/cmos-d-latch-transmission-gates.bsc"
+  },
+  {
+    "category": "Logic families",
+    "family": "logic",
+    "slug": "cmos-ring-oscillator",
+    "name": "CMOS ring oscillator (3 inverters)",
+    "description": "An odd number of inverters in a loop cannot settle and oscillates at a frequency set by the total propagation delay: the delay of each stage here comes from the transistors charging a 100 pF load. Ring oscillators are used to measure process speed and as the heart of on-chip clocks and VCOs.",
+    "file": "logic-families/cmos-ring-oscillator.bsc"
+  },
+  {
+    "category": "Data converters",
+    "family": "mixed",
+    "slug": "flash-adc-3bit",
+    "name": "3-bit flash ADC",
+    "description": "A resistor ladder makes seven reference voltages (k/8 of 5 V) and seven comparators compare the input with every one of them at once, giving a thermometer code T1..T7. A priority encoder turns it into the 3-bit result B2 B1 B0. The fastest ADC architecture, but it needs 2^N − 1 comparators. The input ramps from 0 to 5 V.",
+    "file": "data-converters/flash-adc-3bit.bsc"
+  },
+  {
+    "category": "Data converters",
+    "family": "mixed",
+    "slug": "sar-adc-4bit-ctrl",
+    "name": "4-bit successive-approximation ADC",
+    "description": "A SAR ADC finds the code by binary search: the controller (a ctrl block) tries the MSB, a DAC turns the trial code into a voltage and a comparator says whether the input is higher. The bit is kept or dropped and the next one is tried: 4 comparisons for 4 bits. The result R3..R0 updates after every conversion; the input slowly ramps.",
+    "file": "data-converters/sar-adc-4bit-ctrl.bsc"
+  },
+  {
+    "category": "Data converters",
+    "family": "mixed",
+    "slug": "dual-slope-adc",
+    "name": "Dual-slope integrating ADC",
+    "description": "Phase 1 integrates the unknown input for a fixed 2 ms, phase 2 integrates a −2.5 V reference until the integrator output returns to zero: the time that takes is proportional to the input, and the controller counts it. Component values drop out of the result, which is why bench multimeters use this. VIN steps from 0.5 V to 1.5 V to 2.4 V; the DAC shows the digital result.",
+    "file": "data-converters/dual-slope-adc.bsc"
+  },
+  {
+    "category": "Data converters",
+    "family": "mixed",
+    "slug": "sigma-delta-modulator-discrete",
+    "name": "First-order sigma-delta modulator (discrete)",
+    "description": "An op-amp integrator sums the input and the fed-back output bit, a comparator checks its sign and a D flip-flop samples it at 100 kHz: the feedback forces the average of the bit stream to equal the input. Density of ones follows the 1 kHz sine; the RC low-pass on the right averages the 1-bit stream back into an analog signal.",
+    "file": "data-converters/sigma-delta-modulator-discrete.bsc"
+  },
+  {
+    "category": "Data converters",
+    "family": "mixed",
+    "slug": "ramp-adc-counter",
+    "name": "Counter (ramp) ADC",
+    "description": "A 4-bit counter drives a DAC that makes a staircase ramp; a comparator compares it with the input and the counter clock is gated off when the staircase reaches the input. The count then equals the input voltage in steps of 5/16 V. The counter is cleared every 5 ms to start the next conversion; the input is 3.1 V.",
+    "file": "data-converters/ramp-adc-counter.bsc"
+  },
+  {
+    "category": "Data converters",
+    "family": "mixed",
+    "slug": "weighted-resistor-dac",
+    "name": "Binary-weighted resistor DAC",
+    "description": "Four resistors 10 k, 20 k, 40 k and 80 k carry the four counter bits into the summing node of an inverting op-amp, so each bit adds a current half the size of the bit above it. The output is −(5 V)(b3 + b2/2 + b1/4 + b0/8): a 16-step staircase going negative. Precision resistors limit this design beyond about 8 bits, which is why R-2R ladders replace it.",
+    "file": "data-converters/weighted-resistor-dac.bsc"
+  },
+  {
+    "category": "Data converters",
+    "family": "mixed",
+    "slug": "pwm-dac-rc-filter",
+    "name": "PWM DAC with RC filtering",
+    "description": "A PWM block turns a control voltage into a 20 kHz square wave whose duty cycle equals that voltage (0 to 1 V = 0 to 100 %). Two cascaded RC low-pass stages average it into a DC output of 5 V × duty. The control steps through 0.2, 0.5 and 0.8 V so OUT settles to about 1, 2.5 and 4 V; more filtering means less ripple but a slower response.",
+    "file": "data-converters/pwm-dac-rc-filter.bsc"
+  },
+  {
+    "category": "Data converters",
+    "family": "mixed",
+    "slug": "dac-sine-generator-lut",
+    "name": "Sine generator from a counter, DAC and look-up table",
+    "description": "A 4-bit counter steps a DAC through a 16-level staircase ramp; a look-up table maps that ramp voltage onto one period of a sine and an RC filter smooths the 16 steps. A 16 kHz clock gives a 1 kHz sine, the direct-digital-synthesis idea in miniature: change the table and you change the waveform.",
+    "file": "data-converters/dac-sine-generator-lut.bsc"
+  },
+  {
+    "category": "Data converters",
+    "family": "mixed",
+    "slug": "sample-and-hold-block",
+    "name": "Sample and hold",
+    "description": "A sample-and-hold follows the input while its control pin is high and freezes the last value while it is low, so a 500 Hz sine becomes a staircase that an ADC could digitise at leisure. The 5 kHz sample pulse is high for 20 % of the time; the output holds in between with a small droop.",
+    "file": "data-converters/sample-and-hold-block.bsc"
+  },
+  {
+    "category": "Data converters",
+    "family": "mixed",
+    "slug": "sample-and-hold-switch-opamp",
+    "name": "Sample and hold from a switch, capacitor and buffer",
+    "description": "The textbook circuit: a switch connects the input to a 1 nF hold capacitor while SAMPLE is high, and a voltage-follower op-amp reads the capacitor without loading it so the held voltage barely droops. When SAMPLE falls the capacitor keeps the value the input had at that moment.",
+    "file": "data-converters/sample-and-hold-switch-opamp.bsc"
+  },
+  {
+    "category": "Data converters",
+    "family": "mixed",
+    "slug": "delta-modulator",
+    "name": "Delta modulator",
+    "description": "A comparator checks whether the input is above the staircase approximation, a flip-flop samples that bit at 50 kHz and an op-amp integrator steps the approximation up or down by a fixed amount: the 1-bit stream D is the whole digital output. The approximation follows the sine as long as its slope stays below the step size over the sample time (slope overload otherwise).",
+    "file": "data-converters/delta-modulator.bsc"
+  },
+  {
+    "category": "Data converters",
+    "family": "mixed",
+    "slug": "adc-oversampling-moving-average",
+    "name": "ADC with oversampling and a moving-average filter",
+    "description": "An 8-bit ADC samples a 200 Hz sine that carries a strong 7 kHz interferer at 40 kHz, a DAC reconstructs the samples and a digital moving-average filter block (FIR, 8 taps) averages eight consecutive samples. The 7 kHz component is attenuated to about a quarter and the 200 Hz signal passes: FILT is the clean signal, DACOUT the raw converted one.",
+    "file": "data-converters/adc-oversampling-moving-average.bsc"
+  },
+  {
+    "category": "PLL and clocking",
+    "family": "mixed",
+    "slug": "pll-xor-phase-detector",
+    "name": "PLL with an XOR phase detector",
+    "description": "A phase-locked loop in its simplest form: an XOR gate compares the 10 kHz reference with the VCO output and its average (an RC loop filter) steers the VCO. The VCO free-runs at 8 kHz plus 1 kHz per volt of control; the loop pulls it to exactly 10 kHz by settling at a control voltage of 2 V, with the VCO a fixed phase behind the reference.",
+    "file": "pll-and-clocking/pll-xor-phase-detector.bsc"
+  },
+  {
+    "category": "PLL and clocking",
+    "family": "mixed",
+    "slug": "pll-frequency-multiplier-x4",
+    "name": "PLL frequency multiplier (x4)",
+    "description": "A divide-by-4 block in the feedback path forces the VCO to run at four times the reference: the XOR phase detector locks the divided VCO to the 10 kHz reference, so the VCO output settles at 40 kHz. This is how a clock synthesiser makes a fast, stable clock from a slow reference.",
+    "file": "pll-and-clocking/pll-frequency-multiplier-x4.bsc"
+  },
+  {
+    "category": "PLL and clocking",
+    "family": "mixed",
+    "slug": "phase-detector-xor-vs-pfd",
+    "name": "Phase detectors compared: XOR and PFD",
+    "description": "The same two 10 kHz signals, SIG lagging REF by 60 degrees, go into an XOR gate and into a phase-frequency detector. The XOR output is high for a third of each cycle (average 1.67 V = 60/180 of 5 V); the PFD produces UP pulses 60/360 of each cycle (average 0.83 V) and, unlike the XOR, would also tell the loop which signal is faster when the frequencies differ.",
+    "file": "pll-and-clocking/phase-detector-xor-vs-pfd.bsc"
+  },
+  {
+    "category": "PLL and clocking",
+    "family": "mixed",
+    "slug": "non-overlapping-two-phase-clock",
+    "name": "Two-phase non-overlapping clock generator",
+    "description": "Switched-capacitor and dynamic-logic circuits need two clocks that are never high together. Two cross-coupled NOR gates with delay inverters in the feedback paths make PHI1 and PHI2: each can only rise after the other has fallen and its delay has elapsed, leaving a dead time between the phases.",
+    "file": "pll-and-clocking/non-overlapping-two-phase-clock.bsc"
+  },
+  {
+    "category": "PLL and clocking",
+    "family": "mixed",
+    "slug": "clock-doubler-xor-delay",
+    "name": "Clock doubler from an XOR and a delay",
+    "description": "XOR-ing a clock with a copy of itself delayed by a quarter period gives a pulse at every edge, so the output runs at twice the input frequency (10 kHz in, 20 kHz out, 50 % duty). The delay is a pair of buffers set to 25 µs. Delay-based multipliers are cheap but only work over a narrow frequency range.",
+    "file": "pll-and-clocking/clock-doubler-xor-delay.bsc"
+  },
+  {
+    "category": "PLL and clocking",
+    "family": "mixed",
+    "slug": "quadrature-clock-generator",
+    "name": "Quadrature (I/Q) clock from two flip-flops",
+    "description": "Two flip-flops in a twisted ring (Q1 feeds Q0 inverted) divide the 40 kHz master clock by four and give two 10 kHz square waves exactly 90 degrees apart: I and Q. Quadrature clocks drive mixers, phase detectors and image-reject receivers.",
+    "file": "pll-and-clocking/quadrature-clock-generator.bsc"
+  },
+  {
+    "category": "PLL and clocking",
+    "family": "mixed",
+    "slug": "duty-cycle-restorer-divide-by-2",
+    "name": "Duty-cycle corrector (divide by two)",
+    "description": "A toggle flip-flop divides by two and, because it only reacts to rising edges, its output is always a 50 % duty square wave whatever the duty cycle of the input: here a 20 kHz clock with 20 % duty becomes a 10 kHz clock with exactly 50 %. Used wherever a clean 50 % clock is required.",
+    "file": "pll-and-clocking/duty-cycle-restorer-divide-by-2.bsc"
+  },
+  {
+    "category": "PLL and clocking",
+    "family": "mixed",
+    "slug": "edge-detector-xor-delay",
+    "name": "Edge detectors (rising, falling, both)",
+    "description": "Comparing a signal with a slightly delayed copy of itself finds its edges: AND with the inverted delayed copy pulses on rising edges, AND of the inverted signal with the delayed copy pulses on falling edges, XOR pulses on both. The 1 µs delay sets the pulse width. A 5 kHz square wave is the input.",
+    "file": "pll-and-clocking/edge-detector-xor-delay.bsc"
+  },
+  {
+    "category": "Control systems",
+    "family": "mcu",
+    "slug": "pid-temperature-controller",
+    "name": "PID temperature controller with a thermal model",
+    "description": "A PID block holds a heated body at the setpoint. The plant is an electrical model of a heater and a thermal mass: heater drive through 1 kΩ into a 10 µF heat capacity that leaks to ambient through 1 kΩ, time constant 5 ms (the time scale is compressed). The setpoint steps from 1 V to 2 V; the integral term removes the error left by the proportional part.",
+    "file": "control-systems/pid-temperature-controller.bsc"
+  },
+  {
+    "category": "Control systems",
+    "family": "mcu",
+    "slug": "bang-bang-thermostat-hysteresis",
+    "name": "Bang-bang thermostat with hysteresis",
+    "description": "The simplest controller: a comparator with hysteresis switches the heater fully on when the temperature falls below the setpoint minus half the hysteresis and fully off above it. The temperature never settles but cycles inside a band around 1.5 V (a limit cycle), and the heater duty cycle adjusts itself to the heat loss.",
+    "file": "control-systems/bang-bang-thermostat-hysteresis.bsc"
+  },
+  {
+    "category": "Control systems",
+    "family": "mcu",
+    "slug": "p-vs-pi-control-steady-state-error",
+    "name": "Proportional vs PI control: steady-state error",
+    "description": "Two identical heated bodies, one with a P-only controller (kp = 4) and one with PI. A proportional controller needs an error to produce any output, so it settles short of the 1.5 V setpoint (TP stops at 1.0 V, a one-third error for this plant). Adding the integral term makes TPI creep up until the error is exactly zero.",
+    "file": "control-systems/p-vs-pi-control-steady-state-error.bsc"
+  },
+  {
+    "category": "Control systems",
+    "family": "mcu",
+    "slug": "cruise-control-pid-disturbance",
+    "name": "Cruise control with a hill disturbance",
+    "description": "The vehicle is a first-order lag: throttle drive and the hill force both act on the speed node through 1 kΩ, drag leaks through 2 kΩ. The PI controller holds the 1.2 V speed setpoint; when the hill starts at 100 ms the speed dips and the integrator raises the throttle until the speed is back on target.",
+    "file": "control-systems/cruise-control-pid-disturbance.bsc"
+  },
+  {
+    "category": "Control systems",
+    "family": "mcu",
+    "slug": "tank-level-on-off-control",
+    "name": "Tank level control with a hysteresis pump controller",
+    "description": "The tank level is the voltage on a capacitor: the pump charges it through 10 kΩ, a drain resistor discharges it. A comparator with hysteresis starts the pump below 1.75 V and stops it above 2.25 V, so the level saws up and down inside the dead band instead of the pump chattering on and off at the setpoint.",
+    "file": "control-systems/tank-level-on-off-control.bsc"
+  },
+  {
+    "category": "Control systems",
+    "family": "mcu",
+    "slug": "fir-moving-average-filter",
+    "name": "FIR moving-average filter block",
+    "description": "A 5-tap moving-average filter (each tap 0.2, sampled at 1 kHz) averages the last five samples: it smooths the 300 Hz interference riding on a 20 Hz square wave to about a quarter of its size while the square wave only gets slightly slower edges (five samples). The simplest digital low-pass filter.",
+    "file": "control-systems/fir-moving-average-filter.bsc"
+  },
+  {
+    "category": "Control systems",
+    "family": "mcu",
+    "slug": "iir-low-pass-filter-block",
+    "name": "IIR low-pass filter block (digital first-order)",
+    "description": "The digital equivalent of an RC filter: y[n] = 0.1·x[n] + 0.9·y[n−1] at 1 kHz sampling, a time constant of about ten samples (10 ms). The 10 Hz square wave with a 200 Hz interferer comes out smoothed with an exponential response, using only one multiplication per sample.",
+    "file": "control-systems/iir-low-pass-filter-block.bsc"
+  },
+  {
+    "category": "Control systems",
+    "family": "mcu",
+    "slug": "biquad-notch-50hz",
+    "name": "Digital notch filter against 50 Hz hum",
+    "description": "A 10 Hz signal is contaminated by 50 Hz mains hum of the same size. A biquad (second-order IIR) notch filter sampled at 1 kHz has zeros on the unit circle at 50 Hz and poles just inside: it removes the hum and leaves the 10 Hz signal almost untouched. The same structure with other coefficients makes low-pass, high-pass and band-pass sections.",
+    "file": "control-systems/biquad-notch-50hz.bsc"
+  },
+  {
+    "category": "Control systems",
+    "family": "mcu",
+    "slug": "step-response-ziegler-nichols",
+    "name": "Plant step response for Ziegler-Nichols tuning",
+    "description": "Before tuning a controller you measure the plant: three buffered RC lags (5 ms each) model a heater with sensor delay. The open-loop 2 V step gives the S-shaped curve whose tangent at the inflection point yields the delay L and the time T used by the Ziegler-Nichols rules (Kp = 1.2·T/(K·L) for a PID).",
+    "file": "control-systems/step-response-ziegler-nichols.bsc"
+  },
+  {
+    "category": "Control systems",
+    "family": "mcu",
+    "slug": "lead-compensator-network",
+    "name": "Passive lead compensator",
+    "description": "A resistor in parallel with a capacitor in series with a second resistor to ground gives a lead network: H(s) = R2/(R1+R2) · (1 + sR1C)/(1 + sC·R1R2/(R1+R2)), a zero at 1 kHz and a pole at 10 kHz. In the AC analysis the phase rises by up to 55° around 3 kHz while the gain climbs 20 dB, the phase boost a control loop uses to gain stability margin. Run the AC sweep to see the Bode plot.",
+    "file": "control-systems/lead-compensator-network.bsc"
+  },
+  {
+    "category": "Control systems",
+    "family": "mcu",
+    "slug": "fan-speed-temperature-control",
+    "name": "Temperature-controlled fan with PWM",
+    "description": "A controller reads an LM35-style temperature sensor (10 mV per degree, simulated here by a ramp from 25 to 60 degrees) and sets a 25 kHz PWM duty from 20 % at 30 degrees up to 100 % at 50 degrees. A low-side MOSFET with a flyback diode drives the 12 V fan: it speeds up as the temperature climbs.",
+    "file": "control-systems/fan-speed-temperature-control.bsc"
+  },
+  {
+    "category": "Control systems",
+    "family": "mcu",
+    "slug": "servo-position-loop",
+    "name": "Position servo loop (integrator plant)",
+    "description": "A motor driving a load is a speed lag followed by an integrator (position is the integral of speed). A proportional position controller closes the loop: when the setpoint jumps from 1 V to 3 V the position follows in a slightly under-damped step and settles on the target without steady-state error, because the plant itself integrates.",
+    "file": "control-systems/servo-position-loop.bsc"
+  },
+  {
+    "category": "Motors",
+    "family": "motors",
+    "slug": "discrete-mosfet-h-bridge-motor",
+    "name": "Discrete MOSFET H-bridge for a DC motor",
+    "description": "Two CMOS half-bridges (a PMOS above an NMOS, gates tied) drive the motor between OUTA and OUTB. A = 0, B = 1 puts the supply across the motor one way, A = 1, B = 0 the other way, and A = B shorts both motor terminals to the same rail for braking. The sequence is brake, forward, brake, reverse; the motor current changes sign with the direction.",
+    "file": "motors/discrete-mosfet-h-bridge-motor.bsc"
+  },
+  {
+    "category": "Motors",
+    "family": "motors",
+    "slug": "h-bridge-speed-direction-ramp",
+    "name": "H-bridge driver with PWM speed and direction",
+    "description": "A controller sweeps the motor speed sinusoidally through zero: while the demand is positive it puts PWM on IN1 and holds IN2 low, while negative it swaps them, so the H-bridge IC drives the motor forward with a growing duty cycle, slows it down, and reverses. The motor voltage is the difference OUT1 − OUT2 and its average follows the demand.",
+    "file": "motors/h-bridge-speed-direction-ramp.bsc"
+  },
+  {
+    "category": "Motors",
+    "family": "motors",
+    "slug": "stepper-full-step-drive",
+    "name": "Bipolar stepper in full-step mode",
+    "description": "A bipolar stepper has two coils, each driven by one H-bridge channel. The controller reverses coil A, then coil B, then A again, in the sequence (A+ B+), (A− B+), (A− B−), (A+ B−): the two winding currents are square waves 90° apart, and every state moves the rotor one full step (1.8°). 100 steps per second here.",
+    "file": "motors/stepper-full-step-drive.bsc"
+  },
+  {
+    "category": "Motors",
+    "family": "motors",
+    "slug": "stepper-half-step-drive",
+    "name": "Bipolar stepper in half-step mode",
+    "description": "Half-stepping inserts a state in which only one coil is energised (the other H-bridge is switched off, coasting), giving eight states per electrical cycle and 0.9° per step with smoother motion and less resonance. The winding currents are three-level waves (+, 0, −) shifted by two states.",
+    "file": "motors/stepper-half-step-drive.bsc"
+  },
+  {
+    "category": "Motors",
+    "family": "motors",
+    "slug": "stepper-driver-step-dir-a4988",
+    "name": "Stepper driver module (A4988 style) with STEP and DIR",
+    "description": "A step/direction driver turns each rising edge on STEP into one step of the motor and regulates the winding current itself with a chopper, so the controller only needs two pins. DIR is high for the first 12 steps (60 ms) and then reverses; the coil currents (chopped at the 1 A limit) show the rotation direction as the phase order of the two windings.",
+    "file": "motors/stepper-driver-step-dir-a4988.bsc"
+  },
+  {
+    "category": "Motors",
+    "family": "motors",
+    "slug": "motor-soft-start-rc-gate",
+    "name": "Motor soft start with an RC on the MOSFET gate",
+    "description": "Switching a motor on hard draws the full stall current while the rotor is still. A resistor and capacitor on the gate make the MOSFET turn on slowly (the gate rises over about 30 ms), so the voltage across the motor, and therefore its starting current, ramps up and the motor accelerates smoothly. The diode absorbs the turn-off spike.",
+    "file": "motors/motor-soft-start-rc-gate.bsc"
+  },
+  {
+    "category": "Motors",
+    "family": "motors",
+    "slug": "vibration-motor-pulse-driver",
+    "name": "Vibration motor driven in pulses",
+    "description": "A coin vibration motor (an off-centre weight on a small DC motor) is switched by a logic-level NMOS with a flyback diode. The controller pulses it 60 ms on, 140 ms off for a haptic buzz pattern; each turn-on shows the inrush peak of the motor current before it falls to the running value as the rotor speeds up.",
+    "file": "motors/vibration-motor-pulse-driver.bsc"
+  },
+  {
+    "category": "LED drivers",
+    "family": "displays",
+    "slug": "constant-current-led-two-transistors",
+    "name": "Constant-current LED driver from two transistors",
+    "description": "Q2 senses the voltage across the 33 Ω resistor and steals base drive from the pass transistor Q1 as soon as it reaches 0.6 V, so the current settles at 0.6 V / 33 Ω ≈ 18 mA whatever the supply does. The supply ramps from 6 V to 15 V: a plain resistor would change the LED current by a factor of three, this circuit by a few percent.",
+    "file": "led-drivers/constant-current-led-two-transistors.bsc"
+  },
+  {
+    "category": "LED drivers",
+    "family": "displays",
+    "slug": "lm317-constant-current-led-source",
+    "name": "LM317 as a constant-current LED source",
+    "description": "An adjustable regulator keeps 1.25 V between its OUT and ADJ pins, so a resistor between them sets a constant current of 1.25 V / 62 Ω = 20 mA that flows on into the load (the ADJ pin current is negligible). Three red LEDs in series run from a 9 V supply, and the current stays 20 mA if you swap them for different LEDs or change the supply.",
+    "file": "led-drivers/lm317-constant-current-led-source.bsc"
+  },
+  {
+    "category": "LED drivers",
+    "family": "displays",
+    "slug": "led-pwm-dimmer-comparator-triangle",
+    "name": "LED PWM dimmer from a comparator and a triangle wave",
+    "description": "A comparator compares a 1 kHz triangle with a control voltage; its output is a PWM signal whose duty cycle follows the control voltage. A MOSFET switches the LED, so brightness (the average current) is proportional to the duty cycle without the colour shift and heat of analog dimming. The control sweeps from 0.5 V to 4.5 V.",
+    "file": "led-drivers/led-pwm-dimmer-comparator-triangle.bsc"
+  },
+  {
+    "category": "LED drivers",
+    "family": "displays",
+    "slug": "bicolor-led-polarity-drive",
+    "name": "Bicolor LED driven by polarity reversal",
+    "description": "A two-lead bicolor LED holds a red and a green LED back to back, so the colour depends on the polarity of the voltage across it. Two gate outputs driven in opposite phase swing the voltage across the 330 Ω and the pair both ways: red while OUT1 is high, green while OUT2 is, and an alternating 2 Hz-style flash if the clock is slow.",
+    "file": "led-drivers/bicolor-led-polarity-drive.bsc"
+  },
+  {
+    "category": "LED drivers",
+    "family": "displays",
+    "slug": "rgb-led-colour-cycle-ctrl",
+    "name": "RGB LED colour cycle with PWM channels",
+    "description": "A controller drives the three colours of a common-cathode RGB LED with three PWM channels whose duty cycles are sine waves 120° apart, so the mixed colour glides around the colour wheel (red, yellow, green, cyan, blue, magenta) once every 50 ms (compressed; a real fade takes seconds). Three 330 Ω resistors set the currents.",
+    "file": "led-drivers/rgb-led-colour-cycle-ctrl.bsc"
+  },
+  {
+    "category": "LED drivers",
+    "family": "displays",
+    "slug": "led-strip-series-parallel-12v",
+    "name": "LED strip: series strings in parallel from 12 V",
+    "description": "A 12 V strip is built from identical strings of three white LEDs (about 3.1 V each) with one 47 Ω resistor per string: (12 V − 9.3 V) / 47 Ω ≈ 57 mA per string. Because every string has its own resistor the strings do not steal current from each other the way directly paralleled LEDs would.",
+    "file": "led-drivers/led-strip-series-parallel-12v.bsc"
+  },
+  {
+    "category": "Hobby circuits",
+    "family": "timing",
+    "slug": "led-flasher-555-alternating",
+    "name": "555 LED flasher with two alternating LEDs",
+    "description": "A 555 astable oscillates at about 1.5 Hz (1.44 / ((1 kΩ + 2 × 47 kΩ) × 10 µF)). One LED sits between the output and ground and lights while the output is high, the other between the supply and the output and lights while it is low, so they blink alternately. The simplest 555 project and the standard first test of the chip.",
+    "file": "hobby-circuits/led-flasher-555-alternating.bsc"
+  },
+  {
+    "category": "Hobby circuits",
+    "family": "timing",
+    "slug": "led-chaser-555-cd4017",
+    "name": "LED chaser: 555 clock and CD4017 decade counter",
+    "description": "A 555 astable makes a 7 Hz clock and the CD4017 decade counter moves a single high output along Q0 to Q9, so ten LEDs light one after another and the light \"chases\" round the row. Wire Q6 to the RESET pin to shorten the sequence to six LEDs; the same chip with a sine-ish mapping gives Knight-Rider sweeps.",
+    "file": "hobby-circuits/led-chaser-555-cd4017.bsc"
+  },
+  {
+    "category": "Hobby circuits",
+    "family": "timing",
+    "slug": "metronome-555-speaker",
+    "name": "Electronic metronome with a 555 and a speaker",
+    "description": "A 555 astable at about 1.9 Hz (114 beats per minute) is coupled through a 10 µF capacitor to an 8 Ω speaker: every edge of the output makes a click. A potentiometer in place of the 33 kΩ resistor sets the tempo from slow to fast. The click is the charging current of the coupling capacitor flowing through the speaker.",
+    "file": "hobby-circuits/metronome-555-speaker.bsc"
+  },
+  {
+    "category": "Hobby circuits",
+    "family": "timing",
+    "slug": "siren-two-555-modulated",
+    "name": "Police siren from two 555 timers",
+    "description": "A slow 555 (about 4 Hz) feeds its square wave through a resistor into the control pin of a second 555 that runs at about 1.4 kHz: shifting the control voltage moves the comparator thresholds and so the audio frequency, so the tone jumps between two pitches (the wail of a siren). The second output drives a speaker through a capacitor.",
+    "file": "hobby-circuits/siren-two-555-modulated.bsc"
+  },
+  {
+    "category": "Hobby circuits",
+    "family": "timing",
+    "slug": "water-level-alarm-darlington",
+    "name": "Water level alarm with a Darlington transistor",
+    "description": "Two exposed contacts in a tank are bridged by the water, which conducts a little current (here a 20 kΩ path) into the base of a Darlington pair; the pair switches the buzzer on. The Darlington’s very high gain lets even water with a high resistance sound the alarm. The water rises at 5 ms and drops again at 20 ms.",
+    "file": "hobby-circuits/water-level-alarm-darlington.bsc"
+  },
+  {
+    "category": "Hobby circuits",
+    "family": "timing",
+    "slug": "battery-level-indicator-comparators",
+    "name": "Battery level indicator with three comparators",
+    "description": "A 12 V lead-acid battery discharges from 12.6 V to 9 V. Three comparators watch it through voltage dividers against a 2.5 V reference: the green LED stays on above 11 V, the yellow one above 10 V, and the red LED lights below 10 V. Each divider scales the threshold voltage to 2.5 V so all three use the same reference.",
+    "file": "hobby-circuits/battery-level-indicator-comparators.bsc"
+  },
+  {
+    "category": "Hobby circuits",
+    "family": "timing",
+    "slug": "burglar-alarm-scr-latch",
+    "name": "Burglar alarm with an SCR latch",
+    "description": "The loop wire shorts the SCR gate to ground while it is intact. Cutting (or briefly breaking) it lets the gate resistor pull current into the gate, the SCR fires and its anode current runs the siren; the SCR then stays on even after the loop is restored, because a thyristor only turns off when its current is interrupted. Here the loop is broken for 2 ms at 5 ms and the alarm keeps sounding.",
+    "file": "hobby-circuits/burglar-alarm-scr-latch.bsc"
+  },
+  {
+    "category": "Hobby circuits",
+    "family": "timing",
+    "slug": "morse-code-practice-oscillator",
+    "name": "Morse code practice oscillator",
+    "description": "A 555 astable at about 600 Hz is enabled by the key: its RESET pin is held low until the key closes, so the speaker only sounds while the key is pressed. The key line here replays \"S O\" (three dots, three dashes) with dot and dash lengths scaled to 30 ms and 90 ms.",
+    "file": "hobby-circuits/morse-code-practice-oscillator.bsc"
+  },
+  {
+    "category": "Hobby circuits",
+    "family": "timing",
+    "slug": "ultrasonic-tone-generator-555",
+    "name": "Ultrasonic tone generator (mosquito and pest repeller style)",
+    "description": "A 555 astable with small timing parts runs at about 19 kHz, above the hearing of most adults, and drives a piezo speaker. The same circuit at lower frequencies makes audible beepers; here a 10 nF timing capacitor and 1 kΩ / 3.3 kΩ resistors give the high frequency. Output is the square wave on the piezo through a coupling capacitor.",
+    "file": "hobby-circuits/ultrasonic-tone-generator-555.bsc"
   }
 ]

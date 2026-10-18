@@ -1,0 +1,58 @@
+{
+  "bsc": 1,
+  "name": "Charlieplexing: 3 pins drive 6 LEDs",
+  "category": "Displays",
+  "description": "Charlieplexing uses three-state outputs to light n(n−1) LEDs from n pins: three lines carry six LEDs, one in each direction between every pair. For each step one line is driven high, one low and the third is switched to high impedance by its tri-state buffer, so exactly one LED conducts. A controller steps through all six at 6 kHz (the eye sees them all lit).",
+  "sim": {"dt":5e-7,"speed":0.00012,"vRange":5,"simulate":{"stop":0.0012,"maxStep":0.0000012499999999999999}},
+  "parts": [
+    {"id":"U1","type":"ctrl","pins":[[17,24],[23,19],[23,21],[23,23],[23,25],[23,27],[23,29],[20,33]],"p":{"inputs":1,"outputs":6,"fs":6000,"vhi":5,"vref":5,"code":"fn init(s) { s.n = 0; s.hi = [0, 1, 0, 2, 1, 2]; s.lo = [1, 0, 2, 0, 2, 1]; }\nfn step(s, t, ain) {\n  let k = s.n % 6;\n  let h = s.hi[k]; let l = s.lo[k];\n  for i in 0..3 { dout(i, i == h); dout(3 + i, !(i == h || i == l)); }\n  s.n += 1;\n}"}},
+    {"id":"T0","type":"gate","variant":"tri_buf","pins":[[29,14],[32,12],[35,14]]},
+    {"id":"T1","type":"gate","variant":"tri_buf","pins":[[29,26],[32,24],[35,26]]},
+    {"id":"T2","type":"gate","variant":"tri_buf","pins":[[29,38],[32,36],[35,38]]},
+    {"id":"R0","type":"res","pins":[[41,12],[44,12]],"p":{"r":330}},
+    {"id":"D01","type":"led","pins":[[44,12],[48,12]],"p":{"color":"red"}},
+    {"id":"R1","type":"res","pins":[[54,12],[57,12]],"p":{"r":330}},
+    {"id":"D10","type":"led","pins":[[57,12],[61,12]],"p":{"color":"green"}},
+    {"id":"R2","type":"res","pins":[[67,12],[70,12]],"p":{"r":330}},
+    {"id":"D02","type":"led","pins":[[70,12],[74,12]],"p":{"color":"red"}},
+    {"id":"R3","type":"res","pins":[[41,24],[44,24]],"p":{"r":330}},
+    {"id":"D20","type":"led","pins":[[44,24],[48,24]],"p":{"color":"green"}},
+    {"id":"R4","type":"res","pins":[[54,24],[57,24]],"p":{"r":330}},
+    {"id":"D12","type":"led","pins":[[57,24],[61,24]],"p":{"color":"red"}},
+    {"id":"R5","type":"res","pins":[[67,24],[70,24]],"p":{"r":330}},
+    {"id":"D21","type":"led","pins":[[70,24],[74,24]],"p":{"color":"green"}},
+    {"id":"GND1","type":"gnd","pins":[[16,25]]},
+    {"id":"GND2","type":"gnd","pins":[[20,34]]}
+  ],
+  "wires": [
+    [16,24,17,24], [16,24,16,25], [20,33,20,34], [23,19,24,19], [24,14,24,19], [24,14,29,14],
+    [23,21,25,21], [25,21,25,26], [25,26,29,26], [23,27,26,27], [26,23,26,27], [26,23,32,23],
+    [32,23,32,24], [23,29,32,29], [32,29,32,36], [23,23,24,23], [24,22,24,23], [24,22,27,22],
+    [27,22,27,38], [27,38,29,38], [32,11,32,12], [35,14,36,14], [36,12,36,14], [36,12,40,12],
+    [40,12,41,12], [40,12,40,13], [40,13,49,13], [49,13,49,24], [48,24,49,24], [49,13,62,13],
+    [62,12,62,13], [61,12,62,12], [62,12,67,12], [35,26,50,26], [50,24,50,26], [50,24,52,24],
+    [52,24,53,24], [53,24,54,24], [52,11,52,12], [52,12,52,24], [52,11,53,11], [53,11,53,12],
+    [53,12,54,12], [48,12,52,12], [53,24,53,25], [53,25,75,25], [75,24,75,25], [74,24,75,24],
+    [35,38,37,38], [37,24,37,38], [37,24,40,24], [40,24,41,24], [40,23,40,24], [40,23,62,23],
+    [62,23,62,24], [61,24,62,24], [62,24,66,24], [66,24,67,24], [66,23,66,24], [66,23,75,23],
+    [75,12,75,23], [74,12,75,12]
+  ],
+  "labels": [
+    {"name":"E0","at":[32,11]},
+    {"name":"E0","at":[23,25]},
+    {"name":"L0","at":[35,14]},
+    {"name":"L1","at":[35,26]},
+    {"name":"L2","at":[35,38]}
+  ],
+  "probes": [
+    {"label":"I LED 01","kind":"i","part":"D01"},
+    {"label":"I LED 10","kind":"i","part":"D10"},
+    {"label":"I LED 02","kind":"i","part":"D02"},
+    {"label":"I LED 20","kind":"i","part":"D20"},
+    {"label":"I LED 12","kind":"i","part":"D12"},
+    {"label":"I LED 21","kind":"i","part":"D21"},
+    {"label":"L0","kind":"v","at":[35,14]},
+    {"label":"L1","kind":"v","at":[35,26]},
+    {"label":"L2","kind":"v","at":[35,38]}
+  ]
+}

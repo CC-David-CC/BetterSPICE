@@ -1,0 +1,51 @@
+{
+  "bsc": 1,
+  "name": "Parallel-in serial-out shift register 74HC165",
+  "category": "Counters and registers",
+  "description": "Eight data bits A..H (here 10110010) are loaded in parallel while SH/nLD is low, then shifted out on QH, most significant bit first, one per clock. A low pulse on SH/nLD every 12 clocks reloads the word, so the same byte is sent over and over.",
+  "sim": {"dt":0.000005,"speed":0.002,"vRange":5,"simulate":{"stop":0.024,"maxStep":0.00001}},
+  "parts": [
+    {"id":"VC","type":"vsquare","pins":[[20,13],[20,17]],"p":{"vlo":0,"vhi":5,"freq":1000}},
+    {"id":"VL","type":"vpulse","pins":[[20,22],[20,26]],"p":{"v1":5,"v2":0,"delay":0.0007,"width":0.0006,"period":0.012,"rise":1e-8,"fall":1e-8}},
+    {"id":"VS","type":"vdc","pins":[[20,31],[20,35]],"p":{"v":5}},
+    {"id":"U1","type":"logic","variant":"165","pins":[[26,17],[26,19],[26,21],[26,23],[26,25],[26,27],[34,27],[30,43],[34,29],[26,29],[26,31],[26,33],[26,35],[26,37],[26,39],[30,13]]},
+    {"id":"RD1","type":"res","pins":[[38,28],[41,28]],"p":{"r":330}},
+    {"id":"D1","type":"led","pins":[[41,28],[45,28]],"p":{"color":"green"}},
+    {"id":"GND1","type":"gnd","pins":[[20,18]]},
+    {"id":"GND2","type":"gnd","pins":[[20,27]]},
+    {"id":"GND3","type":"gnd","pins":[[20,36]]},
+    {"id":"GND4","type":"gnd","pins":[[25,26]]},
+    {"id":"GND5","type":"gnd","pins":[[30,44]]},
+    {"id":"GND6","type":"gnd","pins":[[25,30]]},
+    {"id":"GND7","type":"gnd","pins":[[25,32]]},
+    {"id":"GND8","type":"gnd","pins":[[25,36]]},
+    {"id":"GND9","type":"gnd","pins":[[25,38]]},
+    {"id":"GND10","type":"gnd","pins":[[25,40]]},
+    {"id":"GND11","type":"gnd","pins":[[46,29]]}
+  ],
+  "wires": [
+    [20,17,20,18], [20,26,20,27], [20,35,20,36], [25,25,26,25], [25,25,25,26], [30,43,30,44],
+    [25,29,26,29], [25,29,25,30], [25,31,26,31], [25,31,25,32], [25,35,26,35], [25,35,25,36],
+    [25,37,26,37], [25,37,25,38], [25,39,26,39], [25,39,25,40], [45,28,46,28], [46,28,46,29],
+    [20,29,20,31], [24,21,26,21], [24,23,26,23], [24,27,26,27], [24,33,26,33], [30,11,30,13],
+    [34,27,36,27], [34,29,35,29], [35,28,35,29], [35,28,38,28], [20,21,20,22], [20,21,21,21],
+    [21,17,21,21], [21,17,26,17], [20,12,20,13], [20,12,22,12], [22,12,22,19], [22,19,26,19]
+  ],
+  "labels": [
+    {"name":"VCC","at":[20,29]},
+    {"name":"VCC","at":[24,21]},
+    {"name":"VCC","at":[24,23]},
+    {"name":"VCC","at":[24,27]},
+    {"name":"VCC","at":[24,33]},
+    {"name":"VCC","at":[30,11]},
+    {"name":"NQH","at":[36,27]},
+    {"name":"QH","at":[34,29]},
+    {"name":"NLD","at":[20,22]},
+    {"name":"CLK","at":[20,13]}
+  ],
+  "probes": [
+    {"label":"CLK","kind":"v","at":[20,13]},
+    {"label":"NLD","kind":"v","at":[20,22]},
+    {"label":"QH","kind":"v","at":[34,29]}
+  ]
+}

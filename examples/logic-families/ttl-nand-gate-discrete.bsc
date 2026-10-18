@@ -1,0 +1,58 @@
+{
+  "bsc": 1,
+  "name": "TTL NAND gate (7400 style) from discrete parts",
+  "category": "Logic families",
+  "description": "Input diodes AND the inputs on the 4 k base resistor, a phase splitter Q2 drives the totem-pole output (Q3 pulls up through a diode, Q4 pulls down). With both inputs high Q2 saturates and OUT goes low; if either input is low OUT is about 3.4 V. The output swing is the classic 0.2 V / 3.4 V of TTL.",
+  "sim": {"dt":0.000005,"speed":0.0005,"vRange":5,"simulate":{"stop":0.002,"maxStep":0.00001}},
+  "parts": [
+    {"id":"VA","type":"vsquare","pins":[[14,12],[14,16]],"p":{"vlo":0,"vhi":5,"freq":1000}},
+    {"id":"VB","type":"vsquare","pins":[[14,21],[14,25]],"p":{"vlo":0,"vhi":5,"freq":500}},
+    {"id":"VS","type":"vdc","pins":[[14,30],[14,34]],"p":{"v":5}},
+    {"id":"R1","type":"res","pins":[[30,12],[30,16]],"p":{"r":4000}},
+    {"id":"DA","type":"diode","variant":"signal","pins":[[20,20],[24,20]]},
+    {"id":"DB","type":"diode","variant":"signal","pins":[[20,26],[24,26]]},
+    {"id":"DC","type":"diode","variant":"signal","pins":[[30,16],[34,16]]},
+    {"id":"R2","type":"res","pins":[[42,12],[42,16]],"p":{"r":1600}},
+    {"id":"Q2","type":"npn","pins":[[41,22],[38,24],[41,26]]},
+    {"id":"R3","type":"res","pins":[[41,30],[41,34]],"p":{"r":1000}},
+    {"id":"R4","type":"res","pins":[[51,12],[51,18]],"p":{"r":130}},
+    {"id":"Q3","type":"npn","pins":[[51,18],[48,20],[51,22]]},
+    {"id":"DO","type":"diode","variant":"signal","pins":[[51,22],[51,26]]},
+    {"id":"Q4","type":"npn","pins":[[51,32],[48,34],[51,36]]},
+    {"id":"CL","type":"cap","pins":[[60,26],[60,30]],"p":{"c":1e-11}},
+    {"id":"RD1","type":"res","pins":[[58,14],[61,14]],"p":{"r":1000}},
+    {"id":"D1","type":"led","pins":[[61,14],[65,14]],"p":{"color":"green"}},
+    {"id":"GND1","type":"gnd","pins":[[14,17]]},
+    {"id":"GND2","type":"gnd","pins":[[14,26]]},
+    {"id":"GND3","type":"gnd","pins":[[14,35]]},
+    {"id":"GND4","type":"gnd","pins":[[41,35]]},
+    {"id":"GND5","type":"gnd","pins":[[51,37]]},
+    {"id":"GND6","type":"gnd","pins":[[60,31]]},
+    {"id":"GND7","type":"gnd","pins":[[66,15]]}
+  ],
+  "wires": [
+    [14,16,14,17], [14,25,14,26], [14,34,14,35], [41,34,41,35], [51,36,51,37], [60,30,60,31],
+    [65,14,66,14], [66,14,66,15], [14,28,14,30], [30,10,30,12], [42,10,42,12], [51,10,51,12],
+    [34,16,35,16], [35,16,35,24], [35,24,38,24], [14,20,14,21], [14,20,15,20], [15,20,15,21],
+    [15,21,25,21], [25,21,25,26], [24,26,25,26], [14,11,14,12], [14,11,25,11], [25,11,25,20],
+    [24,20,25,20], [42,16,42,17], [41,17,42,17], [41,17,41,20], [41,20,41,22], [41,20,48,20],
+    [41,26,41,29], [41,29,41,30], [41,29,42,29], [42,29,42,34], [42,34,48,34], [30,16,30,17],
+    [19,17,30,17], [19,17,19,20], [19,20,20,20], [19,20,19,26], [19,26,20,26], [51,26,51,27],
+    [51,27,51,32], [51,27,52,27], [52,25,52,27], [52,25,57,25], [57,25,60,25], [60,25,60,26],
+    [57,14,57,25], [57,14,58,14]
+  ],
+  "labels": [
+    {"name":"VCC","at":[14,28]},
+    {"name":"VCC","at":[30,10]},
+    {"name":"VCC","at":[42,10]},
+    {"name":"VCC","at":[51,10]},
+    {"name":"B","at":[14,21]},
+    {"name":"A","at":[14,12]},
+    {"name":"Y","at":[51,26]}
+  ],
+  "probes": [
+    {"label":"A","kind":"v","at":[14,12]},
+    {"label":"B","kind":"v","at":[14,21]},
+    {"label":"Y","kind":"v","at":[51,26]}
+  ]
+}

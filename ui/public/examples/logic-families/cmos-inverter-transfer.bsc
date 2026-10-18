@@ -1,0 +1,34 @@
+{
+  "bsc": 1,
+  "name": "CMOS inverter and its transfer curve",
+  "category": "Logic families",
+  "description": "A PMOS pulls the output to VDD and an NMOS pulls it to ground, never both at once, so the inverter only draws current while it switches. A slow triangle on IN sweeps the input from 0 to 5 V and back: the output flips near VDD/2 with a sharp, nearly rectangular transfer curve.",
+  "sim": {"dt":0.00002,"speed":0.001,"vRange":5,"simulate":{"stop":0.01,"maxStep":0.00004}},
+  "parts": [
+    {"id":"VI","type":"vpwl","pins":[[14,14],[14,18]],"p":{"points":[[0,0],[0.005,5],[0.01,0]]}},
+    {"id":"VS","type":"vdc","pins":[[14,23],[14,27]],"p":{"v":5}},
+    {"id":"MP","type":"pmos","pins":[[23,18],[20,16],[23,14]],"p":{"vto":-1,"kp":0.02,"lambda":0.01}},
+    {"id":"MN","type":"nmos","pins":[[23,24],[20,26],[23,28]],"p":{"vto":1,"kp":0.02,"lambda":0.01}},
+    {"id":"CL","type":"cap","pins":[[29,20],[29,24]],"p":{"c":1e-11}},
+    {"id":"GND1","type":"gnd","pins":[[14,19]]},
+    {"id":"GND2","type":"gnd","pins":[[14,28]]},
+    {"id":"GND3","type":"gnd","pins":[[24,29]]},
+    {"id":"GND4","type":"gnd","pins":[[29,25]]}
+  ],
+  "wires": [
+    [14,18,14,19], [14,27,14,28], [23,28,24,28], [24,28,24,29], [29,24,29,25], [14,21,14,23],
+    [23,14,25,14], [23,18,24,18], [24,18,24,19], [24,19,24,24], [23,24,24,24], [24,19,29,19],
+    [29,19,29,20], [14,13,14,14], [14,13,15,13], [15,13,15,16], [15,16,19,16], [19,16,20,16],
+    [19,16,19,26], [19,26,20,26]
+  ],
+  "labels": [
+    {"name":"VCC","at":[14,21]},
+    {"name":"VCC","at":[25,14]},
+    {"name":"OUT","at":[23,18]},
+    {"name":"IN","at":[14,14]}
+  ],
+  "probes": [
+    {"label":"IN","kind":"v","at":[14,14]},
+    {"label":"OUT","kind":"v","at":[23,18]}
+  ]
+}

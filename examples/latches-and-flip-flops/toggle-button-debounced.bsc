@@ -1,0 +1,38 @@
+{
+  "bsc": 1,
+  "name": "Push-on push-off button with debounce",
+  "category": "Latches and flip-flops",
+  "description": "A push button bounces for a couple of milliseconds, which would clock a toggle flip-flop several times. An RC filter and a Schmitt-trigger inverter clean the contact up, and a flip-flop with its inverted output fed back turns each press into a change of the lamp: press once on, press again off. The BTN source replays two presses with contact bounce.",
+  "sim": {"dt":0.00002,"speed":0.02,"vRange":5,"simulate":{"stop":0.12,"maxStep":0.00004}},
+  "parts": [
+    {"id":"VB","type":"vpwl","pins":[[4,8],[4,12]],"p":{"points":[[0,0],[0.01,0],[0.0101,5],[0.0106,5],[0.0107,0],[0.0114,0],[0.0115,5],[0.0121,5],[0.0122,0],[0.0126,0],[0.0127,5],[0.04,5],[0.040100000000000004,0],[0.0405,0],[0.040600000000000004,5],[0.041,5],[0.0411,0],[0.06,0],[0.0601,5],[0.0606,5],[0.0607,0],[0.061399999999999996,0],[0.0615,5],[0.062099999999999995,5],[0.0622,0],[0.0626,0],[0.06269999999999999,5],[0.09,5],[0.0901,0],[0.0905,0],[0.0906,5],[0.091,5],[0.0911,0],[0.12,0]]}},
+    {"id":"R1","type":"res","pins":[[10,12],[14,12]],"p":{"r":10000}},
+    {"id":"C1","type":"cap","pins":[[14,12],[14,16]],"p":{"c":4.7e-7}},
+    {"id":"SI","type":"gate","variant":"inv_st","pins":[[20,12],[26,12]]},
+    {"id":"SJ","type":"gate","variant":"inv","pins":[[30,12],[36,12]]},
+    {"id":"FF","type":"dff","pins":[[42,13],[42,15],[48,13],[48,15]]},
+    {"id":"RDL","type":"res","pins":[[53,8],[53,11]],"p":{"r":330}},
+    {"id":"DL","type":"led","pins":[[53,11],[53,15]],"p":{"color":"yellow"}},
+    {"id":"GND1","type":"gnd","pins":[[4,13]]},
+    {"id":"GND2","type":"gnd","pins":[[14,17]]},
+    {"id":"GND3","type":"gnd","pins":[[53,16]]}
+  ],
+  "wires": [
+    [4,12,4,13], [14,16,14,17], [53,15,53,16], [26,12,30,12], [41,13,42,13], [41,11,41,13],
+    [41,11,50,11], [50,11,50,15], [48,15,50,15], [36,12,37,12], [37,12,37,15], [37,15,42,15],
+    [4,7,4,8], [4,7,5,7], [5,7,5,12], [5,12,10,12], [48,13,49,13], [49,7,49,13],
+    [49,7,53,7], [53,7,53,8], [14,12,20,12]
+  ],
+  "labels": [
+    {"name":"CK","at":[36,12]},
+    {"name":"BTN","at":[4,8]},
+    {"name":"Q","at":[48,13]},
+    {"name":"RC","at":[14,12]}
+  ],
+  "probes": [
+    {"label":"BTN","kind":"v","at":[4,8]},
+    {"label":"RC","kind":"v","at":[14,12]},
+    {"label":"CK","kind":"v","at":[36,12]},
+    {"label":"Q","kind":"v","at":[48,13]}
+  ]
+}

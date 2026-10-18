@@ -1,0 +1,39 @@
+{
+  "bsc": 1,
+  "name": "Elevator door controller",
+  "category": "State machines",
+  "description": "The OPEN button starts the door motor opening; the door stays open for 4 ms and then closes. If the light-curtain SENSOR is interrupted while the door is closing, the controller reverses and opens it again. Outputs drive the open and close motor windings.",
+  "sim": {"dt":0.00002,"speed":0.004,"vRange":5,"simulate":{"stop":0.04,"maxStep":0.00004}},
+  "parts": [
+    {"id":"VB","type":"vpwl","pins":[[13,13],[13,17]],"p":{"points":[[0,0],[0.002,0],[0.002002,5],[0.0025,5],[0.002502,0],[0.04,0]]}},
+    {"id":"VS","type":"vpwl","pins":[[13,22],[13,26]],"p":{"points":[[0,0],[0.0115,0],[0.011502,5],[0.0125,5],[0.012502000000000001,0],[0.04,0]]}},
+    {"id":"U1","type":"fsm","pins":[[19,15],[19,17],[25,15],[25,17],[22,20]],"p":{"vhi":5,"initial":"closed","clk":0,"states":[{"name":"closed","out":"00"},{"name":"opening","out":"10"},{"name":"open","out":"00"},{"name":"closing","out":"01"}],"transitions":[{"from":"closed","to":"opening","when":"in0"},{"from":"opening","to":"open","after":0.003},{"from":"open","to":"closing","after":0.004},{"from":"closing","to":"opening","when":"in1"},{"from":"closing","to":"closed","after":0.003}],"inputs":2,"outputs":2}},
+    {"id":"RD1","type":"res","pins":[[31,14],[34,14]],"p":{"r":330}},
+    {"id":"D1","type":"led","pins":[[34,14],[38,14]],"p":{"color":"green"}},
+    {"id":"RD2","type":"res","pins":[[31,18],[34,18]],"p":{"r":330}},
+    {"id":"D2","type":"led","pins":[[34,18],[38,18]],"p":{"color":"red"}},
+    {"id":"GND1","type":"gnd","pins":[[13,18]]},
+    {"id":"GND2","type":"gnd","pins":[[13,27]]},
+    {"id":"GND3","type":"gnd","pins":[[22,21]]},
+    {"id":"GND4","type":"gnd","pins":[[39,15]]},
+    {"id":"GND5","type":"gnd","pins":[[39,19]]}
+  ],
+  "wires": [
+    [13,17,13,18], [13,26,13,27], [22,20,22,21], [38,14,39,14], [39,14,39,15], [38,18,39,18],
+    [39,18,39,19], [25,15,26,15], [26,14,26,15], [26,14,31,14], [25,17,26,17], [26,17,26,18],
+    [26,18,31,18], [13,12,13,13], [13,12,14,12], [14,12,14,15], [14,15,19,15], [13,21,13,22],
+    [13,21,14,21], [14,17,14,21], [14,17,19,17]
+  ],
+  "labels": [
+    {"name":"MOTOR_OPEN","at":[25,15]},
+    {"name":"MOTOR_CLOSE","at":[25,17]},
+    {"name":"OPEN","at":[13,13]},
+    {"name":"SENSOR","at":[13,22]}
+  ],
+  "probes": [
+    {"label":"OPEN","kind":"v","at":[13,13]},
+    {"label":"SENSOR","kind":"v","at":[13,22]},
+    {"label":"MOTOR_OPEN","kind":"v","at":[25,15]},
+    {"label":"MOTOR_CLOSE","kind":"v","at":[25,17]}
+  ]
+}

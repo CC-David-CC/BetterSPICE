@@ -17,7 +17,8 @@ function paramSchema(t, d) {
     if (ty === 'number') s = { type: 'number' };
     else if (ty === 'string') s = { type: 'string' };
     else if (ty === 'bool') s = { type: ['number', 'boolean'] };
-    else s = { type: 'array' };
+    // 'any' takes any JSON value (filter coeffs are a list for fir/biquad and {b, a} for iir); everything else is a list
+    else s = ty === 'any' ? {} : { type: 'array' };
     const dv = def === Infinity ? 'inf' : def === null ? 'none' : JSON.stringify(def);
     s.description = `default ${dv}`;
     if (t === 'reg' && k === 'kind') s.enum = d.kinds;

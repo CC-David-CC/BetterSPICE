@@ -1,0 +1,57 @@
+{
+  "bsc": 1,
+  "name": "Even parity generator and checker",
+  "category": "Combinational logic",
+  "description": "An XOR tree makes the parity bit P of three data bits so that D0 D1 D2 P always holds an even number of ones. A second XOR tree on the receiving side raises FLAG if the count is odd. ERR flips data bit D1 in transit during the second half of the run: the checker flags every word while ERR is high.",
+  "sim": {"dt":0.000005,"speed":0.0005,"vRange":5,"simulate":{"stop":0.008,"maxStep":0.00001}},
+  "parts": [
+    {"id":"VD0","type":"vsquare","pins":[[11,12],[11,16]],"p":{"vlo":0,"vhi":5,"freq":1000}},
+    {"id":"VD1","type":"vsquare","pins":[[11,21],[11,25]],"p":{"vlo":0,"vhi":5,"freq":500}},
+    {"id":"VD2","type":"vsquare","pins":[[11,30],[11,34]],"p":{"vlo":0,"vhi":5,"freq":250}},
+    {"id":"VERR","type":"vsquare","pins":[[11,39],[11,43]],"p":{"vlo":0,"vhi":5,"freq":125}},
+    {"id":"X1","type":"gate","variant":"xor2","pins":[[17,13],[17,15],[23,14]]},
+    {"id":"X2","type":"gate","variant":"xor2","pins":[[29,13],[29,15],[35,14]]},
+    {"id":"XE","type":"gate","variant":"xor2","pins":[[17,21],[17,23],[23,22]]},
+    {"id":"C1","type":"gate","variant":"xor2","pins":[[29,23],[29,25],[35,24]]},
+    {"id":"C2","type":"gate","variant":"xor2","pins":[[41,23],[41,25],[47,24]]},
+    {"id":"C3","type":"gate","variant":"xor2","pins":[[53,23],[53,25],[59,24]]},
+    {"id":"RD1","type":"res","pins":[[40,14],[43,14]],"p":{"r":330}},
+    {"id":"D1","type":"led","pins":[[43,14],[47,14]],"p":{"color":"green"}},
+    {"id":"RD2","type":"res","pins":[[62,24],[65,24]],"p":{"r":330}},
+    {"id":"D2","type":"led","pins":[[65,24],[69,24]],"p":{"color":"red"}},
+    {"id":"GND1","type":"gnd","pins":[[11,17]]},
+    {"id":"GND2","type":"gnd","pins":[[11,26]]},
+    {"id":"GND3","type":"gnd","pins":[[11,35]]},
+    {"id":"GND4","type":"gnd","pins":[[11,44]]},
+    {"id":"GND5","type":"gnd","pins":[[48,15]]},
+    {"id":"GND6","type":"gnd","pins":[[70,25]]}
+  ],
+  "wires": [
+    [11,16,11,17], [11,25,11,26], [11,34,11,35], [11,43,11,44], [47,14,48,14], [48,14,48,15],
+    [69,24,70,24], [70,24,70,25], [59,24,62,24], [23,14,24,14], [24,13,24,14], [24,13,29,13],
+    [35,24,36,24], [36,23,36,24], [36,23,41,23], [47,24,48,24], [48,23,48,24], [48,23,53,23],
+    [23,22,24,22], [24,22,24,25], [24,25,29,25], [11,38,11,39], [11,38,12,38], [12,23,12,38],
+    [12,23,17,23], [11,20,11,21], [11,20,12,20], [12,20,12,21], [12,21,16,21], [16,21,17,21],
+    [16,15,16,21], [16,15,17,15], [11,11,11,12], [11,11,12,11], [12,11,12,13], [12,13,15,13],
+    [15,13,17,13], [15,13,15,17], [15,17,25,17], [25,17,25,23], [25,23,29,23], [35,14,39,14],
+    [39,14,40,14], [39,13,39,14], [39,13,49,13], [49,13,49,25], [49,25,53,25], [11,29,11,30],
+    [10,29,11,29], [10,19,10,29], [10,19,23,19], [23,15,23,19], [23,15,28,15], [28,15,29,15],
+    [28,15,28,17], [28,17,37,17], [37,17,37,25], [37,25,41,25]
+  ],
+  "labels": [
+    {"name":"FLAG","at":[59,24]},
+    {"name":"ERR","at":[11,39]},
+    {"name":"D1","at":[11,21]},
+    {"name":"D0","at":[11,12]},
+    {"name":"P","at":[35,14]},
+    {"name":"D2","at":[11,30]}
+  ],
+  "probes": [
+    {"label":"D0","kind":"v","at":[11,12]},
+    {"label":"D1","kind":"v","at":[11,21]},
+    {"label":"D2","kind":"v","at":[11,30]},
+    {"label":"P","kind":"v","at":[35,14]},
+    {"label":"ERR","kind":"v","at":[11,39]},
+    {"label":"FLAG","kind":"v","at":[59,24]}
+  ]
+}
