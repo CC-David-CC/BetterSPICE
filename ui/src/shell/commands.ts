@@ -14,6 +14,8 @@ export interface Command {
   group?: number;
   enabled?: () => boolean;
   checked?: () => boolean;
+  /** who handles the key: 'shell' (default), 'editor' (the canvas handles it first; the entry adds menu and palette rows), 'dialog' (only while an overlay is open) */
+  scope?: 'shell' | 'editor' | 'dialog';
   /** handled before the editor's own key handling (capture phase) */
   priority?: boolean | (() => boolean);
 }
