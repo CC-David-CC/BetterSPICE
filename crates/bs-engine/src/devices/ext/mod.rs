@@ -254,7 +254,7 @@ pub fn capabilities() -> Vec<(&'static str, Vec<&'static str>)> {
         ("chgctl", l(ctrl::CHG_VARIANTS)),
     ];
     for &k in analog::ANALOG_TYPES.iter().chain(power2::TYPES).chain(modules::TYPES) {
-        let mut v = tv(k);
+        let v = tv(k);
         if k == "display" {
             continue; // placeholder plus a backlight LED
         }

@@ -84,3 +84,26 @@ fn hall_switch_hysteresis_and_linear() {
     // 2.5 V + 14 mV/mT * 50 mT = 3.2 V (behind 100 ohm into 1 M)
     assert!(close(v(&op, "o"), 3.2 * 1e6 / (1e6 + 100.0), 1e-4), "{}", v(&op, "o"));
 }
+
+/// Optical `link`: a 10 mA LED adds link_gain x I = 1e5 x 10 mA = 1000 lx to the photodiode
+/// (and to a phototransistor), which then conducts s_lux x (lux + 1000).
+#[test]
+fn optical_link_led_drives_photodiode_and_phototr() {
+    let op = analysis::op(&net_var(
+        &[
+            ("I1", "idc", &["0", "la"], r#"{"i":0.01}"#),
+            ("D1", "led", &["la", "0"], "{}"),
+            ("V1", "vdc", &["v", "0"], r#"{"v":5}"#),
+            ("PD", "photodiode", &["0", "k"], r#"{"lux":100,"link":"D1"}"#),
+            ("RL", "res", &["v", "k"], r#"{"r":1000}"#),
+            ("Q1", "phototr", &["c", "0"], r#"{"lux":0,"link":"D1"}"#),
+            ("RC", "res", &["v", "c"], r#"{"r":1000}"#),
+        ],
+        &[],
+    ))
+    .unwrap();
+    let ipd = (5.0 - v(&op, "k")) / 1000.0;
+    assert!(close(ipd, 5e-8 * 1100.0, 2e-2), "{ipd}");
+    let iq = (5.0 - v(&op, "c")) / 1000.0;
+    assert!(close(iq, 1e-6 * 1000.0, 5e-2), "{iq}");
+}

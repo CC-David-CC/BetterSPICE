@@ -309,6 +309,8 @@ impl Engine {
         let mut devs: Vec<Box<dyn Device>> = Vec::with_capacity(c.parts.len());
         let mut diags = Vec::new();
         for p in &c.parts {
+            let linked = crate::devices::ext::sensors::with_link(c, p);
+            let p = linked.as_ref().unwrap_or(p);
             match crate::devices::build(p) {
                 Ok(d) => devs.push(d),
                 Err(d) => diags.push(d),
