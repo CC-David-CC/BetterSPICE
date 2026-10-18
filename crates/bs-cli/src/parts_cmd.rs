@@ -97,19 +97,20 @@ pub fn resolve(name: &str) -> Option<PathBuf> {
     })
 }
 
-/// Validate a `.bspart` text. Without the `parts` feature only JSON syntax and required keys are checked.
+/// Validate a `.bspart` text with crates/bs-parts (errors and warnings, each naming the JSON path).
 pub fn validate_text(text: &str) -> Vec<DiagJson> {
-    let v: Value = match serde_json::from_str(text) {
-        Ok(v) => v,
-        Err(e) => return vec![DiagJson::error("E_PARSE", format!("The part is not valid JSON: {e}."), "Fix the JSON at that line and column.")],
-    };
-    let mut d = vec![];
-    for k in ["bspart", "kind"] {
-        if v.get(k).is_none() {
-            d.push(DiagJson::error("E_PART", format!("The part has no \"{k}\" field."), format!("Add \"{k}\" (see docs/BSPART.md).")));
+    let conv = |i: &bs_parts::Issue| {
+        let fix = format!("Correct `{}` (see docs/BSPART.md and the template for this kind).", i.path);
+        if i.is_error() {
+            DiagJson::error("E_PART", i.message.clone(), fix)
+        } else {
+            DiagJson::warning("W_PART", i.message.clone(), fix)
         }
+    };
+    match bs_parts::load_with_warnings(text) {
+        Ok((_, warnings)) => warnings.iter().map(conv).collect(),
+        Err(issues) => issues.iter().map(conv).collect(),
     }
-    d
 }
 
 pub fn run(pos: &[String], opts: &[(String, String)]) -> ExitCode {
@@ -194,15 +195,39 @@ pub fn run(pos: &[String], opts: &[(String, String)]) -> ExitCode {
     }
 }
 
-/// A skeleton `.bspart` for a template kind.
+/// A skeleton `.bspart` for a template (matched by template name or kind, e.g. `ldo`, `regulator.ldo`).
 pub fn template(kind: &str) -> Result<Value, String> {
     let k = kind.to_ascii_lowercase();
-    Ok(json!({
+    let all = bs_parts::templates();
+    let t = all
+        .iter()
+        .find(|t| t.name.eq_ignore_ascii_case(&k) || t.kind.eq_ignore_ascii_case(&k))
+        .or_else(|| all.iter().find(|t| t.kind.to_ascii_lowercase().ends_with(&format!(".{k}"))))
+        .ok_or_else(|| {
+            format!(
+                "No part template `{kind}`. Templates: {}.",
+                all.iter().map(|t| t.name.as_str()).collect::<Vec<_>>().join(", ")
+            )
+        })?;
+    let mut sections: serde_json::Map<String, Value> = serde_json::Map::new();
+    for f in &t.fields {
+        let entry = json!({ "typ": null, "unit": f.unit, "note": format!("{} ({}): {}", f.label, if f.required { "required" } else { "optional" }, f.datasheet_hint) });
+        let sec = f.section();
+        if sec == "package.fields" {
+            continue;
+        }
+        sections.entry(sec.to_string()).or_insert_with(|| json!({}))[&f.key] = entry;
+    }
+    let pins: Vec<Value> = t.pins.iter().enumerate().map(|(i, p)| json!({ "number": (i + 1).to_string(), "name": p, "function": p })).collect();
+    let mut v = json!({
         "bspart": "1.0",
-        "kind": k,
+        "kind": t.kind,
         "identity": { "mpn": "", "manufacturer": "", "description": "" },
-        "package": { "name": "", "pins": [] },
-        "electrical": {},
-        "provenance": { "note": format!("Created by `bspice parts new --template {k}`; fill the fields from the datasheet (see docs/BSPART.md).") }
-    }))
+        "package": { "name": "", "pins": pins },
+        "provenance": { "note": format!("Created by `bspice parts new --template {}`; fill every value from the datasheet (hints in each field's note).", t.name) }
+    });
+    for (k, s) in sections {
+        v[k] = s;
+    }
+    Ok(v)
 }
