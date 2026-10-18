@@ -194,3 +194,9 @@ body.popout-body { margin: 0; height: 100vh; overflow: hidden; background: var(-
 .scope-h .pop-r { margin-left: 4px; }
 
 .popout-root > .analysis { flex: 1; min-height: 0; }
+
+/* menu fly-out submenus (MenuItems: a menuPath with three parts) */
+.msub { position: relative; }
+.msub-btn { width: 100%; }
+.msub-arrow { color: var(--muted); font-size: 11px; text-align: right; }
+.drop .msub-drop { position: fixed; min-width: 280px; z-index: 40; max-height: calc(100vh - 16px); overflow: auto; }

@@ -1,4 +1,4 @@
-import { useEffect, useRef } from 'preact/hooks';
+import { useEffect, useRef, useState } from 'preact/hooks';
 import { openMenu, viewMode, docTitle, docSaved, followAI, type ViewMode } from '@/state/ui';
 import { commandsVersion, menuCommands, type Command } from './commands';
 import { Logo } from './icons';
@@ -6,20 +6,62 @@ import { exampleMenuExtras } from '@/panels/examples/menu';
 
 export const MENUS = ['File', 'Edit', 'View', 'Place', 'Simulate', 'Analysis', 'Tools', 'Examples', 'Help'] as const;
 
+/** Fly-out submenu: opens on hover or click, placed with position: fixed beside its row so the scrolling menu panel
+ *  cannot clip it; flips to the left near the window edge. */
+function SubMenu({ label, kids, item }: { label: string; kids: Command[]; item: (c: Command, label?: string) => preact.JSX.Element }) {
+  const [pos, setPos] = useState<{ x: number; y: number; left: boolean } | null>(null);
+  const ref = useRef<HTMLDivElement>(null);
+  const open = () => {
+    const r = ref.current!.getBoundingClientRect();
+    const left = r.right + 280 > window.innerWidth;
+    setPos({ x: left ? r.left : r.right, y: Math.min(r.top - 6, window.innerHeight - 40 * kids.length - 20), left });
+  };
+  return (
+    <div ref={ref} class="msub" role="none" onMouseEnter={open} onMouseLeave={() => setPos(null)}>
+      <button role="menuitem" aria-haspopup="menu" aria-expanded={!!pos} class={'msub-btn' + (pos ? ' hi' : '')} onClick={() => (pos ? setPos(null) : open())}>
+        <span class="ck" /><span>{label}</span><span class="msub-arrow">▸</span>
+      </button>
+      {pos && (
+        <div class="drop msub-drop" role="menu" aria-label={label} style={{ left: pos.left ? undefined : pos.x + 'px', right: pos.left ? (window.innerWidth - pos.x) + 'px' : undefined, top: Math.max(8, pos.y) + 'px' }}>
+          {kids.map((k, i) => {
+            const q = k.menuPath!.split('/');
+            const prev = i > 0 ? kids[i - 1].menuPath!.split('/') : null;
+            return [prev && q.length > 3 && prev.length <= 3 ? <hr key={'h' + k.id} /> : null, item(k, q.length > 3 ? `${q[2]}: ${q[q.length - 1]}` : q[2])];
+          })}
+        </div>
+      )}
+    </div>
+  );
+}
+
 export function MenuItems({ cmds, onDone }: { cmds: Command[]; onDone: () => void }) {
   const out: preact.JSX.Element[] = [];
   let g: number | undefined;
+  const item = (c: Command, label = c.label) => {
+    const dis = c.enabled ? !c.enabled() : false;
+    return (
+      <button key={c.id} role="menuitem" disabled={dis} data-cmd={c.id} onClick={() => { onDone(); c.run(); }}>
+        <span class="ck">{c.checked?.() ? '✓' : ''}</span>
+        <span>{label}</span>
+        {c.hotkey ? <kbd>{c.hotkey.split(' / ')[0]}</kbd> : <span />}
+      </button>
+    );
+  };
+  // a menuPath with three parts ("Place/Transmission line/Coax cable") goes into a fly-out submenu
+  const done = new Set<string>();
   for (const c of cmds) {
     if (g !== undefined && c.group !== g) out.push(<hr key={'hr' + c.id} />);
     g = c.group;
-    const dis = c.enabled ? !c.enabled() : false;
-    out.push(
-      <button key={c.id} role="menuitem" disabled={dis} data-cmd={c.id} onClick={() => { onDone(); c.run(); }}>
-        <span class="ck">{c.checked?.() ? '✓' : ''}</span>
-        <span>{c.label}</span>
-        {c.hotkey ? <kbd>{c.hotkey.split(' / ')[0]}</kbd> : <span />}
-      </button>,
-    );
+    const parts = c.menuPath?.split('/') ?? [];
+    if (parts.length >= 3) {
+      const sub = parts[1];
+      if (done.has(sub)) continue;
+      done.add(sub);
+      const kids = cmds.filter(k => { const q = k.menuPath?.split('/') ?? []; return q.length >= 3 && q[1] === sub; });
+      out.push(<SubMenu key={'sub-' + sub} label={sub} kids={kids} item={item} />);
+      continue;
+    }
+    out.push(item(c));
   }
   return <>{out}</>;
 }
