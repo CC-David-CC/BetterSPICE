@@ -3,7 +3,7 @@
   "name": "Twin-T notch, 50 Hz hum filter",
   "category": "Filters",
   "description": "The twin-T (R = 10 kΩ, C = 318 nF) cancels 50 Hz: watch the hum on V in vanish at V out while the 1 kHz tone passes. U1 buffers the notch so the load does not detune it.",
-  "sim": {"dt":0.000005,"speed":0.01,"vRange":1.5,"simulate":{"stop":0.2,"maxStep":0.00001}},
+  "sim": {"dt":0.000005,"speed":0.01,"vRange":1.5,"simulate":{"stop":0.2,"maxStep":0.00001},"ac":{"source":"V1","fStart":1,"fStop":100000,"ppd":20}},
   "parts": [
     {"id":"V1","type":"vsin","pins":[[2,6],[2,10]],"p":{"amp":1,"freq":50}},
     {"id":"V2","type":"vsin","pins":[[2,10],[2,14]],"p":{"amp":0.2,"freq":1000}},
@@ -32,7 +32,8 @@
     {"name":"VEE","at":[29,8]},
     {"name":"VCC","at":[38,4]},
     {"name":"VEE","at":[38,12]},
-    {"name":"VOUT","at":[34,5]}
+    {"name":"VOUT","at":[34,5]},
+    {"name":"IN","at":[4,6]}
   ],
   "probes": [
     {"label":"V in","kind":"v","at":[4,6]},

@@ -54,3 +54,18 @@ fn behavioural_equivalent() {
     let e = net_unchecked(&[("X1", "subckt", &["a", "b"], r#"{"pinout":"A:l B:r C:r"}"#), ("R", "res", &["a", "b"], "{}")]).unwrap_err();
     assert!(e.iter().any(|d| d.message == "X1 (subckt) has 2 pins; its pinout lists 3."), "{e:#?}");
 }
+
+#[test]
+fn diagnostics_use_the_variant_pin_names() {
+    let c = net_var(
+        &[
+            ("V1", "vdc", &["a", "0"], r#"{"v":5}"#),
+            ("R1", "res", &["a", "k"], r#"{"r":1000}"#),
+            ("U1", "vref", &["k", "0", "k"], "{}"),
+        ],
+        &[("U1", "shunt")],
+    );
+    let e = bs_engine::engine::Engine::new(&c).unwrap();
+    let k = c.part_index("U1").unwrap();
+    assert_eq!(e.parts[k].pin_names, vec!["cathode", "anode", "ref"]);
+}

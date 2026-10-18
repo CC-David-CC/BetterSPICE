@@ -220,7 +220,7 @@ pub fn check_and_repair(b: &mut Built, nl: &Netlist) -> (CheckResult, Vec<Diag>)
                     if std::env::var("BSI_DBG3").is_ok() {
                         // which emitted items carry each source net in this merged root
                         for (si, d) in b.docs.iter().enumerate() {
-                            for (pi, p) in d.parts.iter().enumerate() {
+                            for (_pi, p) in d.parts.iter().enumerate() {
                                 for (k, q) in p.pins.iter().enumerate() {
                                     let i = *f.pts.get(&(si, *q)).unwrap();
                                     if f.uf.find(i) == *r {

@@ -61,7 +61,7 @@ pub fn check_part(p: &Part, out: &mut Vec<Diag>) {
     }
 }
 
-fn names_of(p: &Part) -> Vec<String> {
+pub fn names_of(p: &Part) -> Vec<String> {
     if any_count(&p.kind, p.variant.as_deref()) {
         if let Some(po) = p.str("pinout") {
             let v: Vec<String> = po.split_whitespace().map(|t| t.rsplit_once(':').map_or(t, |x| x.0).to_string()).collect();

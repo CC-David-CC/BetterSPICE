@@ -9,6 +9,7 @@ import { Icon } from './icons';
 import { running, speed, simTime, dt, sim } from './adapters';
 import { eng, parseEng } from './format';
 import { EngInput } from './EngInput';
+import { haltReason } from './CanvasSlot';
 import { MenuItems } from './MenuBar';
 import { analysisParams, setParam } from '@/panels/analysis/state';
 
@@ -51,8 +52,11 @@ const GROUPS: Group[] = [
   { id: 'graphics', prio: 2.5, cmds: ['tool.text', 'tool.line', 'tool.rect', 'tool.circle'], render: () => <>
     <TB cmd="tool.text" icon="text" /><TB cmd="tool.line" icon="line" /><TB cmd="tool.rect" icon="rect" /><TB cmd="tool.circle" icon="circle" /></> },
   { id: 'run', prio: 11, cls: 'wide', cmds: ['sim.toggle', 'sim.step', 'sim.reset'], render: () => <>
-    <button class="run" aria-label="Run or pause (Space)" title="Run or pause (Space)" onClick={() => runCommand('sim.toggle')}>
-      <Icon name={running.value ? 'pause' : 'play'} size={16} />{running.value ? 'Pause' : 'Run'}</button>
+    {haltReason.value
+      ? <button class="run halt" aria-label={`Halted on ${haltReason.value}: open Diagnostics`} title={`The engine stopped on ${haltReason.value}: open Diagnostics`} onClick={() => runCommand('view.diagnostics')}>
+          <Icon name="close" size={16} />Halted</button>
+      : <button class="run" aria-label="Run or pause (Space)" title="Run or pause (Space)" onClick={() => runCommand('sim.toggle')}>
+          <Icon name={running.value ? 'pause' : 'play'} size={16} />{running.value ? 'Pause' : 'Run'}</button>}
     <TB cmd="sim.step" icon="step" /><TB cmd="sim.reset" icon="reset" />
     <div class="read"><small>Sim time</small><span class="figure">{simTimeText}</span></div></> },
   { id: 'speed', prio: 6, cls: 'wide', cmds: ['sim.speed1000', 'sim.speed100', 'sim.speed10', 'sim.speed1'], render: () => (

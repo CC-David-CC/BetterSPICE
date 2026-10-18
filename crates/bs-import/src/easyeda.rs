@@ -187,6 +187,16 @@ fn ls_max_y(comps: &[(String, Vec<Value>)]) -> f64 {
     comps.iter().map(|(_, c)| c.get(4).map(f).unwrap_or(0.0)).fold(f64::MIN, f64::max).max(0.0)
 }
 
+fn nearest_on_seg(p: (f64, f64), a: (f64, f64), b: (f64, f64)) -> (f64, f64) {
+    let (dx, dy) = (b.0 - a.0, b.1 - a.1);
+    let l2 = dx * dx + dy * dy;
+    if l2 == 0.0 {
+        return a;
+    }
+    let t = (((p.0 - a.0) * dx + (p.1 - a.1) * dy) / l2).clamp(0.0, 1.0);
+    (a.0 + t * dx, a.1 + t * dy)
+}
+
 /// Resolve "={Manufacturer Part}" style references.
 fn resolve(v: &str, attrs: &BTreeMap<String, String>) -> String {
     let t = v.trim();
@@ -222,6 +232,7 @@ pub fn to_ir(p: &Project, file: &str, format: &str, which: Option<usize>) -> Res
     // one IR sheet; pages side by side (EasyEDA net names join across pages)
     ir.sheets.push(SheetInst { path: "/".into(), file: file.into(), name: sch_name.clone(), parent: None, bbox: None });
     let mut x_off: i64 = 0;
+    let mut canon: HashMap<String, String> = HashMap::new();
     let mut short_k = 0;
     for (page_name, text) in pages {
         let ls = lines(text);
@@ -309,8 +320,38 @@ pub fn to_ir(p: &Project, file: &str, format: &str, which: Option<usize>) -> Res
         ir.meta.entry(format!("page_label:{}", page_name)).or_insert_with(|| format!("{},{}", iu(dx + minx), 0));
         // wires and their nets
         for (wid, w) in &wires {
-            let net = attrs.get(wid).and_then(|v| v.iter().find(|a| a.get(3).map(s).as_deref() == Some("NET"))).map(|a| a.get(4).map(s).unwrap_or_default());
-            let net = net.filter(|n| !n.trim().is_empty() && !n.starts_with('$'));
+            let net_attr = attrs.get(wid).and_then(|v| v.iter().find(|a| a.get(3).map(s).as_deref() == Some("NET")).cloned());
+            let net = net_attr.as_ref().map(|a| a.get(4).map(s).unwrap_or_default());
+            let net = net.filter(|n| !n.trim().is_empty() && !n.starts_with('$')).map(|n| {
+                // one spelling per name (EasyEDA names are case-insensitive)
+                canon.entry(n.to_lowercase()).or_insert(n).clone()
+            });
+            // a visible NET attribute is the user's net label: keep it as a label on the nearest wire point
+            if let (Some(n), Some(a)) = (&net, &net_attr) {
+                if a.get(6).map(truthy).unwrap_or(false) {
+                    let (ax, ay) = (a.get(7).map(f).unwrap_or(0.0), a.get(8).map(f).unwrap_or(0.0));
+                    let mut best: Option<(f64, (f64, f64))> = None;
+                    for poly in w.get(2).and_then(|g| g.as_array()).cloned().unwrap_or_default() {
+                        let v: Vec<f64> = poly.as_array().cloned().unwrap_or_default().iter().map(f).collect();
+                        let pts: Vec<(f64, f64)> = v.chunks(2).filter(|c| c.len() == 2).map(|c| (c[0], c[1])).collect();
+                        for seg in pts.windows(2) {
+                            let q = nearest_on_seg((ax, ay), seg[0], seg[1]);
+                            let d = (q.0 - ax).powi(2) + (q.1 - ay).powi(2);
+                            if best.map(|b| d < b.0).unwrap_or(true) {
+                                best = Some((d, q));
+                            }
+                        }
+                        if pts.len() == 1 {
+                            best = Some((0.0, pts[0]));
+                        }
+                    }
+                    if let Some((_, q)) = best {
+                        // snap to the 5-unit grid along the wire
+                        let q = ((q.0 / 5.0).round() * 5.0, (q.1 / 5.0).round() * 5.0);
+                        ir.labels.push(Label { sheet: 0, name: n.clone(), kind: LabelKind::Local, at: pt(q.0, q.1) });
+                    }
+                }
+            }
             for poly in w.get(2).and_then(|g| g.as_array()).cloned().unwrap_or_default() {
                 let v: Vec<f64> = poly.as_array().cloned().unwrap_or_default().iter().map(f).collect();
                 let pts: Vec<Pt> = v.chunks(2).filter(|c| c.len() == 2).map(|c| pt(c[0], c[1])).collect();

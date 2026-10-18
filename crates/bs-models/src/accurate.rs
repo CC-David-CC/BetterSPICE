@@ -1,0 +1,337 @@
+//! Accurate-mode decks: our circuit exported for ngspice with every part that carries a vendor
+//! model replaced by the vendor definition (extracted with its dependencies) and an instance on the
+//! part's nets in the model's pin order.
+//!
+//! Part contract (`.bsc` part `p`):
+//! - `model`: the vendor `.subckt` or `.model` name,
+//! - `lib`: the model file (absolute, or relative to `base_dir`), or `modelId`: a catalog id
+//!   (`ui/public/catalog`), resolved to the file and name,
+//! - `pinmap` (optional): `pinmap[k]` = index of the subcircuit pin our pin k connects to (as in
+//!   `model-params` fits); default identity. Subcircuit pins not reached by the map are tied to
+//!   ground through 1 GΩ (with a warning).
+//!
+//! Discrete parts (diode, npn, nmos, ...) whose vendor model is a `.model` card keep their own
+//! SPICE element (`D`, `Q`, `M`, `J`) with the vendor card instead of the exported default card.
+
+use crate::catalog::{default_search_dirs, Catalog};
+use crate::deck::closure;
+use crate::parse::{DefRef, Library};
+use bs_engine::{Circuit, Diag};
+use std::collections::BTreeSet;
+use std::path::{Path, PathBuf};
+
+/// Does this part ask for a vendor model?
+pub fn has_vendor_model(p: &bs_engine::Part) -> bool {
+    p.p.get("model").and_then(|v| v.as_str()).map(|s| !s.is_empty()).unwrap_or(false) && (p.p.contains_key("lib") || p.p.contains_key("modelId"))
+        || p.p.get("modelId").and_then(|v| v.as_str()).map(|s| !s.is_empty()).unwrap_or(false)
+}
+
+/// True when Simulate must use the accurate path: a part has a vendor model, or is an
+/// accurate-only kind (`subckt`).
+pub fn needs_accurate(c: &Circuit) -> bool {
+    c.parts.iter().any(|p| has_vendor_model(p) || p.kind == "subckt")
+}
+
+fn err(msg: String, fix: &str, part: &str) -> Diag {
+    Diag::error(bs_engine::codes::E_MODEL, msg, fix).with_parts([part.to_string()])
+}
+
+fn warn(msg: String, fix: &str, part: &str) -> Diag {
+    Diag::warning(bs_engine::codes::E_MODEL, msg, fix).with_parts([part.to_string()])
+}
+
+/// Resolve `(file, model name)` of a part.
+fn resolve(p: &bs_engine::Part, base_dir: &Path, cat: &mut Option<Option<Catalog>>) -> Result<(PathBuf, String), Diag> {
+    let model = p.p.get("model").and_then(|v| v.as_str()).unwrap_or("").to_string();
+    if let Some(lib) = p.p.get("lib").and_then(|v| v.as_str()) {
+        let path = if Path::new(lib).is_absolute() { PathBuf::from(lib) } else { base_dir.join(lib) };
+        if !path.is_file() {
+            return Err(err(format!("{}: model file {} (p.lib) does not exist.", p.id, path.display()), "Fix the path in the part's lib field or pick the model again.", &p.id));
+        }
+        if model.is_empty() {
+            return Err(err(format!("{}: p.lib is set but p.model (the .subckt / .model name) is empty.", p.id), "Set the model name.", &p.id));
+        }
+        return Ok((path, model));
+    }
+    let id = p.p.get("modelId").and_then(|v| v.as_str()).unwrap_or("");
+    let c = cat.get_or_insert_with(|| Catalog::find_default().and_then(|d| Catalog::open(&d).ok()));
+    let Some(c) = c.as_ref() else {
+        return Err(err(format!("{}: modelId {id} needs the model catalog (ui/public/catalog), which was not found.", p.id), "Set p.lib to the model file instead.", &p.id));
+    };
+    for k in c.kinds() {
+        if let Ok(es) = c.entries(&k) {
+            if let Some(e) = es.iter().find(|e| e.id == id) {
+                if let Some(path) = c.path_of(e) {
+                    return Ok((path, if model.is_empty() { e.mpn.clone() } else { model }));
+                }
+            }
+        }
+    }
+    Err(err(format!("{}: modelId {id} is not in the model catalog.", p.id), "Pick the model again in Assign model.", &p.id))
+}
+
+/// Netlist for ngspice (no analysis cards, no `.end`) plus warnings. Errors when a vendor model
+/// cannot be found or is encrypted.
+pub fn prepare_accurate(c: &Circuit, base_dir: &Path) -> Result<(String, Vec<Diag>), Vec<Diag>> {
+    prepare_accurate_ac(c, base_dir, None)
+}
+
+/// Like [`prepare_accurate`], with `AC 1` on the source `ac_source` (for `.ac`).
+pub fn prepare_accurate_ac(c: &Circuit, base_dir: &Path, ac_source: Option<&str>) -> Result<(String, Vec<Diag>), Vec<Diag>> {
+    let mut diags = vec![];
+    let mut errors = vec![];
+    let mut cat: Option<Option<Catalog>> = None;
+    let mut vendor: Vec<(usize, PathBuf, String)> = vec![];
+    for (i, p) in c.parts.iter().enumerate() {
+        if has_vendor_model(p) {
+            match resolve(p, base_dir, &mut cat) {
+                Ok((f, m)) => vendor.push((i, f, m)),
+                Err(d) => errors.push(d),
+            }
+        } else if p.kind == "subckt" {
+            errors.push(err(format!("{} is a subcircuit part without a vendor model (p.model / p.lib).", p.id), "Assign a model to it (Assign model…).", &p.id));
+        }
+    }
+    if !errors.is_empty() {
+        return Err(errors);
+    }
+    // export everything else with the engine's exact-class exporter
+    let mut rest = c.clone();
+    let vset: BTreeSet<usize> = vendor.iter().map(|v| v.0).collect();
+    rest.parts = c.parts.iter().enumerate().filter(|(i, _)| !vset.contains(i)).map(|(_, p)| p.clone()).collect();
+    let base = bs_engine::export::to_spice_ac(&rest, ac_source);
+    let mut out = String::new();
+    out.push_str(&base);
+    for p in &rest.parts {
+        if !matches!(p.kind.as_str(), "gnd" | "res" | "cap" | "ind" | "pot" | "xfmr" | "switch" | "vdc" | "vsin" | "vpulse" | "vpwl" | "battery" | "idc" | "isin" | "vcvs" | "vccs" | "diode" | "led" | "npn" | "pnp" | "nmos" | "pmos" | "njf" | "pjf") {
+            diags.push(warn(
+                format!("{} ({}) has no vendor model; it is left out of the accurate (ngspice) run.", p.id, p.kind),
+                "Assign a vendor model to it, or use the live view for this circuit.",
+                &p.id,
+            ));
+        }
+    }
+    // vendor definitions (one library per file) and instances
+    let mut libs: Vec<(PathBuf, Library)> = vec![];
+    let mut emitted: BTreeSet<String> = BTreeSet::new();
+    let mut defs = String::new();
+    let mut inst = String::new();
+    for (i, path, model) in &vendor {
+        let p = &c.parts[*i];
+        let li = match libs.iter().position(|(q, _)| q == path) {
+            Some(k) => k,
+            None => {
+                let mut lib = Library::with_search(default_search_dirs());
+                lib.load_file(path);
+                libs.push((path.clone(), lib));
+                libs.len() - 1
+            }
+        };
+        let lib = &libs[li].1;
+        let fid = lib.file_index(path).unwrap_or(0);
+        let def = lib.find_subckt(model, Some(fid)).map(DefRef::Subckt).or_else(|| lib.find_model(model, Some(fid)).map(DefRef::Model));
+        let Some(def) = def else {
+            errors.push(err(format!("{}: no .subckt or .model named {} in {}.", p.id, model, path.display()), "Check the model name (bspice models parse <file> lists them).", &p.id));
+            continue;
+        };
+        if let Some((line, m)) = &lib.files[fid].encrypted {
+            errors.push(err(format!("{}: {} is encrypted ({m}, {}:{line}); ngspice cannot run it.", p.id, model, path.display()), "Pick an unencrypted model of the same part (the catalog lists PSpice versions too).", &p.id));
+            continue;
+        }
+        let deck = closure(lib, def);
+        if let Some((f, l, m)) = &deck.encrypted {
+            errors.push(err(format!("{}: {} contains an encrypted block ({m}, {}:{l}).", p.id, model, lib.display(*f)), "Pick an unencrypted model of the same part.", &p.id));
+            continue;
+        }
+        if let Some((n, f, l)) = deck.missing.first() {
+            errors.push(err(format!("{}: {} uses `{n}` ({}:{l}), defined nowhere in the file or its includes.", p.id, model, lib.display(*f)), "Add the missing library to the model folder.", &p.id));
+            continue;
+        }
+        let key = format!("{}|{}", path.display(), model.to_ascii_lowercase());
+        if emitted.insert(key) {
+            defs.push_str(&format!("* vendor model {} from {}\n", model, path.display()));
+            for l in &deck.lines {
+                defs.push_str(l);
+                defs.push('\n');
+            }
+        }
+        let nets: Vec<String> = p.nets.iter().map(|&n| bs_engine::export::spice_net_name(c, n)).collect();
+        let id_clean: String = p.id.to_ascii_uppercase().chars().map(|ch| if ch.is_ascii_alphanumeric() || ch == '_' { ch } else { '_' }).collect();
+        match def {
+            DefRef::Model(mi) => {
+                let mt = lib.models[mi].mtype.clone();
+                let prefix = match mt.as_str() {
+                    "D" => 'D',
+                    "NPN" | "PNP" | "LPNP" => 'Q',
+                    "NMOS" | "PMOS" | "VDMOS" => 'M',
+                    "NJF" | "PJF" => 'J',
+                    other => {
+                        errors.push(err(format!("{}: {} is a .model of type {other}, which is not a device the part can instantiate.", p.id, model), "Use a D/NPN/PNP/NMOS/PMOS/VDMOS/NJF/PJF model.", &p.id));
+                        continue;
+                    }
+                };
+                let mut nodes = nets.clone();
+                if prefix == 'M' && mt != "VDMOS" && nodes.len() == 3 {
+                    nodes.push(nodes[2].clone()); // bulk to source
+                }
+                if prefix == 'M' && mt == "VDMOS" {
+                    nodes.truncate(3);
+                }
+                inst.push_str(&format!("{prefix}{id_clean} {} {model}\n", nodes.join(" ")));
+            }
+            DefRef::Subckt(si) => {
+                let npins = lib.subckts[si].pins.len();
+                let map: Vec<usize> = match p.p.get("pinmap").and_then(|v| v.as_array()) {
+                    Some(a) => a.iter().filter_map(|x| x.as_u64().map(|u| u as usize)).collect(),
+                    None => (0..nets.len().min(npins)).collect(),
+                };
+                let mut nodes: Vec<Option<String>> = vec![None; npins];
+                for (k, &sp) in map.iter().enumerate() {
+                    if sp < npins && k < nets.len() {
+                        nodes[sp] = Some(nets[k].clone());
+                    } else if sp >= npins {
+                        errors.push(err(format!("{}: pinmap[{k}] = {sp} but {} has only {npins} pins.", p.id, model), "Fix the pin map in Assign model.", &p.id));
+                    }
+                }
+                let mut ties = vec![];
+                let nodes: Vec<String> = nodes
+                    .into_iter()
+                    .enumerate()
+                    .map(|(k, n)| {
+                        n.unwrap_or_else(|| {
+                            let nn = format!("{id_clean}_nc{k}");
+                            ties.push(format!("R{id_clean}_NC{k} {nn} 0 1e9\n"));
+                            nn
+                        })
+                    })
+                    .collect();
+                if !ties.is_empty() {
+                    diags.push(warn(
+                        format!("{}: {} subcircuit pin(s) of {} are not connected by the pin map; tied to ground through 1 GΩ.", p.id, ties.len(), model),
+                        "Check the pin map if the part has enable / supply pins.",
+                        &p.id,
+                    ));
+                }
+                inst.push_str(&format!("X{id_clean} {} {model}\n", nodes.join(" ")));
+                for t in ties {
+                    inst.push_str(&t);
+                }
+            }
+        }
+    }
+    if !errors.is_empty() {
+        return Err(errors);
+    }
+    out.push_str("* vendor-model instances\n");
+    out.push_str(&inst);
+    out.push_str(&defs);
+    Ok((out, diags))
+}
+
+/// `prepare_accurate` + analysis cards + `.end`.
+pub fn accurate_deck(c: &Circuit, base_dir: &Path, analyses: &[&str]) -> Result<(String, Vec<Diag>), Vec<Diag>> {
+    let (mut s, d) = prepare_accurate(c, base_dir)?;
+    for a in analyses {
+        s.push_str(a);
+        s.push('\n');
+    }
+    s.push_str(".end\n");
+    Ok((s, d))
+}
+
+fn spice_src(id: &str) -> String {
+    let up: String = id.to_ascii_uppercase().chars().map(|ch| if ch.is_ascii_alphanumeric() || ch == '_' { ch } else { '_' }).collect();
+    if up.starts_with('V') || up.starts_with('I') {
+        up
+    } else {
+        format!("V{up}")
+    }
+}
+
+/// Accurate-mode Simulate: `.bsc` JSON -> vendor-model deck -> ngspice. `analysis`: op | tran |
+/// ac | dc with `params` like the live Simulate (`stop`, `maxStep`, `source`, `fStart`, `fStop`,
+/// `ptsPerDec`, `start`, `step`). Returns `{engine, analysis, netlist, waves, diags}` or Diags.
+pub fn simulate_accurate(json: &str, analysis: &str, params: &serde_json::Value, base_dir: &Path) -> Result<serde_json::Value, Vec<Diag>> {
+    let c = bs_engine::load(json)?;
+    let num = |keys: &[&str]| keys.iter().find_map(|k| params.get(*k)).and_then(|v| v.as_f64().or_else(|| v.as_str().and_then(crate::text::spice_num)));
+    let text = |keys: &[&str]| keys.iter().find_map(|k| params.get(*k)).and_then(|v| v.as_str()).map(|s| s.to_string());
+    let first_src = || c.parts.iter().find(|p| matches!(p.kind.as_str(), "vsin" | "vdc" | "vpulse" | "isin" | "idc")).map(|p| p.id.clone());
+    let bad = |m: &str| vec![Diag::error(bs_engine::codes::E_PARAM, m.to_string(), "Pass the missing analysis parameter.")];
+    let (card, ac) = match analysis.to_ascii_lowercase().as_str() {
+        "op" | "dc_op" => (".op".to_string(), None),
+        "tran" | "transient" => {
+            let sim = c.file.sim.simulate.clone().unwrap_or_default();
+            let stop = num(&["stop", "tstop"]).or(sim.stop).ok_or_else(|| bad("Transient needs a stop time."))?;
+            let step = num(&["maxStep", "max_step", "tstep"]).or(sim.max_step).unwrap_or(stop / 1000.0);
+            (format!(".tran {} {} 0 {}", crate::text::fmt_num(step), crate::text::fmt_num(stop), crate::text::fmt_num(step)), None)
+        }
+        "ac" => {
+            let src = text(&["source", "src"]).or_else(first_src).ok_or_else(|| bad("AC needs a source part."))?;
+            let f1 = num(&["fStart", "fstart", "f_start"]).unwrap_or(1.0);
+            let f2 = num(&["fStop", "fstop", "f_stop"]).unwrap_or(1e6);
+            let ppd = num(&["ptsPerDec", "ppd", "pts_per_dec"]).unwrap_or(20.0);
+            (format!(".ac dec {} {} {}", ppd as u32, crate::text::fmt_num(f1), crate::text::fmt_num(f2)), Some(src))
+        }
+        "dc" => {
+            let src = text(&["source", "src"]).ok_or_else(|| bad("DC sweep needs a source part."))?;
+            let a = num(&["start"]).ok_or_else(|| bad("DC sweep needs start."))?;
+            let b = num(&["stop"]).ok_or_else(|| bad("DC sweep needs stop."))?;
+            let st = num(&["step"]).unwrap_or((b - a) / 100.0);
+            (format!(".dc {} {} {} {}", spice_src(&src), crate::text::fmt_num(a), crate::text::fmt_num(b), crate::text::fmt_num(st)), None)
+        }
+        other => return Err(bad(&format!("Unknown analysis `{other}` (op, tran, ac, dc)."))),
+    };
+    let (mut deck, diags) = prepare_accurate_ac(&c, base_dir, ac.as_deref())?;
+    deck.push_str(&card);
+    deck.push_str("
+.end
+");
+    let w = bs_ngspice::run_ngspice(&deck, None).map_err(|e| {
+        vec![Diag::error(bs_engine::codes::E_MODEL, format!("ngspice (accurate mode) failed: {}", if e.log.is_empty() { e.message.clone() } else { e.log.join(" | ") }), e.fix.clone())]
+    })?;
+    Ok(serde_json::json!({ "engine": "ngspice", "analysis": analysis, "netlist": deck, "waves": w, "diags": diags }))
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn replaces_vendor_parts() {
+        let dir = std::env::temp_dir().join(format!("bs-models-acc-{}", std::process::id()));
+        std::fs::create_dir_all(&dir).unwrap();
+        std::fs::write(dir.join("v.lib"), "* vendor\n.model DV D(IS=1n N=1.5)\n.subckt BUF in out vcc vee\nE1 out 0 in 0 1\nR1 vcc vee 10k\n.ends\n").unwrap();
+        let json = r#"{"bsc":1,"name":"acc","parts":[
+          {"id":"V1","type":"vdc","pins":[[0,0],[0,4]],"p":{"v":1}},
+          {"id":"D1","type":"diode","pins":[[0,0],[4,0]],"p":{"model":"DV","lib":"v.lib"}},
+          {"id":"R1","type":"res","pins":[[4,0],[0,4]],"p":{"r":1000}},
+          {"id":"U1","type":"subckt","pins":[[0,0],[8,0],[0,4],[0,4]],"p":{"model":"BUF","lib":"v.lib","pinmap":[0,1,2,3]}},
+          {"id":"R2","type":"res","pins":[[8,0],[0,4]],"p":{"r":1000}},
+          {"id":"G","type":"gnd","pins":[[0,4]]}],"wires":[],"labels":[{"name":"OUT","at":[8,0]}]}"#;
+        let c = bs_engine::parse(json).unwrap();
+        assert!(needs_accurate(&c));
+        let (deck, d) = accurate_deck(&c, &dir, &[".op"]).unwrap_or_else(|e| panic!("{e:?}"));
+        assert!(d.is_empty(), "{d:?}");
+        assert!(deck.contains("DD1 "), "{deck}");
+        assert!(deck.contains(" DV\n"), "{deck}");
+        assert!(deck.contains(".model DV D(IS=1n N=1.5)"), "{deck}");
+        assert!(deck.contains("XU1 ") && deck.contains(" BUF\n") && deck.contains(".subckt BUF"), "{deck}");
+        assert!(!deck.contains("DM_D1"), "{deck}");
+        if bs_ngspice::find_library().is_some() {
+            let w = bs_ngspice::run_ngspice(&deck, None).unwrap_or_else(|e| panic!("{e}\n{deck}"));
+            // U1 buffers V1 (1 V) into R2
+            let v = w.get("V(OUT)").unwrap_or_else(|| panic!("no V(OUT) in {deck}")).values[0];
+            assert!((v - 1.0).abs() < 1e-6, "{v}");
+        }
+        // missing model: exact message
+        let bad = json.replace("\"model\":\"DV\"", "\"model\":\"NOPE\"");
+        let c = bs_engine::parse(&bad).unwrap();
+        let e = prepare_accurate(&c, &dir).unwrap_err();
+        assert!(e[0].message.contains("NOPE") && e[0].message.contains("v.lib"), "{:?}", e[0]);
+    }
+}
+
+/// [`needs_accurate`] on `.bsc` JSON.
+pub fn needs_accurate_json(json: &str) -> Result<bool, Vec<Diag>> {
+    Ok(needs_accurate(&bs_engine::parse(json)?))
+}

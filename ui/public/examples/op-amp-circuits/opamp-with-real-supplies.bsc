@@ -3,7 +3,7 @@
   "name": "Non-inverting amp with ±12 V supplies and clipping",
   "category": "Op-amp circuits",
   "description": "The same gain-of-11 amplifier on a TL072 with real ±12 V supplies (1.5 V headroom). Raise V1 above about 0.9 V peak and the output clips near ±10 V; the supply current is drawn from VP and VN.",
-  "sim": {"dt":0.000001,"speed":0.002,"vRange":13,"simulate":{"stop":0.005,"maxStep":0.000001}},
+  "sim": {"dt":0.000001,"speed":0.002,"vRange":13,"simulate":{"stop":0.005,"maxStep":0.000001},"ac":{"source":"V1","fStart":10,"fStop":10000000,"ppd":20}},
   "parts": [
     {"id":"V1","type":"vsin","pins":[[2,9],[2,13]],"p":{"amp":1.2,"freq":1000}},
     {"id":"U1","type":"opamp","variant":"5pin","pins":[[14,6],[14,8],[20,7],[17,9],[17,5]],"p":{"gain":200000,"gbw":3000000,"slew":13000000,"vos":0,"rail":1.5,"iq":0.0014,"rout":100}},
@@ -26,7 +26,8 @@
     {"name":"VEE","at":[17,4]},
     {"name":"VCC","at":[32,6]},
     {"name":"VEE","at":[32,14]},
-    {"name":"VOUT","at":[26,7]}
+    {"name":"VOUT","at":[26,7]},
+    {"name":"IN","at":[2,6]}
   ],
   "probes": [
     {"label":"V in","kind":"v","at":[2,6]},

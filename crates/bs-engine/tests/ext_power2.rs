@@ -1,0 +1,157 @@
+//! boostic, charger, batprot, psu_module, hbridge2, stepdrv (DEVICES_EXT B3, B5).
+mod common;
+use bs_engine::analysis;
+use bs_engine::*;
+use common::*;
+
+type P<'a> = (&'a str, &'a str, &'a [&'a str], &'a str);
+
+fn op_of(parts: &[P], var: &[(&str, &str)]) -> OpResult {
+    analysis::op(&net_var(parts, var)).unwrap_or_else(|d| panic!("{d:#?}"))
+}
+
+#[test]
+fn boost_3v7_to_5v() {
+    // MT3608-style: SW, GND, FB, EN, VIN; FB divider 73.3 k / 10 k for 5 V at vref 0.6
+    let c = net_var(
+        &[
+            ("V1", "vdc", &["vin", "0"], r#"{"v":3.7}"#),
+            ("L1", "ind", &["vin", "sw"], r#"{"l":22e-6}"#),
+            ("U1", "boostic", &["sw", "0", "fb", "vin", "vin"], r#"{"fsw":500e3,"ss_time":2e-4}"#),
+            ("D1", "diode", &["sw", "out"], "{}"),
+            ("C1", "cap", &["out", "0"], r#"{"c":22e-6}"#),
+            ("RL", "res", &["out", "0"], r#"{"r":50}"#),
+            ("R1", "res", &["out", "fb"], r#"{"r":73333}"#),
+            ("R2", "res", &["fb", "0"], r#"{"r":10000}"#),
+        ],
+        &[("U1", "async")],
+    );
+    let w = analysis::tran(&c, 4e-3, 1e-6).unwrap();
+    let avg = avg_between(&w, "V(out)", 3.5e-3, 4e-3);
+    assert!(close(avg, 5.0, 3e-2), "{avg}");
+}
+
+fn tp4056(vbat: f64, rprog: f64) -> OpResult {
+    let (sb, sr) = (format!(r#"{{"v":{vbat}}}"#), format!(r#"{{"r":{rprog}}}"#));
+    op_of(
+        &[
+            ("V1", "vdc", &["vcc", "0"], r#"{"v":5}"#),
+            ("VB", "vdc", &["bat", "0"], &sb),
+            ("RP", "res", &["prog", "0"], &sr),
+            ("RC", "res", &["vcc", "chrg"], r#"{"r":10000}"#),
+            ("RS", "res", &["vcc", "stdby"], r#"{"r":10000}"#),
+            ("U1", "charger", &["0", "prog", "0", "vcc", "bat", "stdby", "chrg", "vcc"], "{}"),
+        ],
+        &[("U1", "tp4056")],
+    )
+}
+
+#[test]
+fn charger_cc_trickle_status() {
+    // 1.2 k on PROG -> 1 A constant current into a 3.7 V cell
+    let op = tp4056(3.7, 1200.0);
+    let k = op.part_ids.iter().position(|p| p == "U1").unwrap();
+    let ib = -op.pin_i[k][4];
+    assert!(close(ib, 1.0, 2e-2), "{ib}");
+    // CHRG low while charging, STDBY released
+    assert!(v(&op, "chrg") < 0.1 && v(&op, "stdby") > 4.9);
+    // trickle below 2.9 V: 0.1 Ichg
+    let op = tp4056(2.5, 1200.0);
+    let ib = -op.pin_i[k][4];
+    assert!(close(ib, 0.1, 3e-2), "{ib}");
+    // 2.4 k -> 0.5 A
+    let op = tp4056(3.7, 2400.0);
+    assert!(close(-op.pin_i[k][4], 0.5, 2e-2));
+}
+
+#[test]
+fn batprot_overdischarge_cuts_od() {
+    let c = net(&[
+        ("V1", "vpwl", &["vcc", "0"], r#"{"points":[[0,3.7],[0.01,3.7],[0.011,2.2]]}"#),
+        ("U1", "batprot", &["od", "0", "oc", "", "vcc", "0"], "{}"),
+        ("R1", "res", &["od", "0"], r#"{"r":1e6}"#),
+        ("R2", "res", &["oc", "0"], r#"{"r":1e6}"#),
+    ]);
+    let w = analysis::tran(&c, 0.08, 1e-4).unwrap();
+    assert!(wave_at(&w, "V(od)", 0.009) > 3.6);
+    // t_od = 40 ms after the drop
+    assert!(wave_at(&w, "V(od)", 0.04) > 2.0, "{}", wave_at(&w, "V(od)", 0.04));
+    assert!(wave_at(&w, "V(od)", 0.06) < 0.1, "{}", wave_at(&w, "V(od)", 0.06));
+    assert!(wave_at(&w, "V(oc)", 0.06) > 2.0);
+}
+
+#[test]
+fn psu_module_dcdc_power_balance() {
+    let op = op_of(&[("V1", "vdc", &["vin", "0"], r#"{"v":12}"#), ("U1", "psu_module", &["vin", "0", "vout", ""], "{}"), ("RL", "res", &["vout", "0"], r#"{"r":10}"#)], &[("U1", "dcdc")]);
+    let vo = v(&op, "vout");
+    assert!(close(vo, 5.0 * 10.0 / 10.05, 1e-3), "{vo}");
+    let k = op.part_ids.iter().position(|p| p == "U1").unwrap();
+    let iin = op.pin_i[k][0];
+    assert!(close(iin, vo * vo / 10.0 / (0.75 * 12.0), 2e-2), "{iin}");
+}
+
+#[test]
+fn hbridge_truth_table() {
+    for (a1, a2, want) in [(3.3, 0.0, 1.0), (0.0, 3.3, -1.0), (3.3, 3.3, 0.0), (0.0, 0.0, 0.0)] {
+        let (s1, s2) = (format!(r#"{{"v":{a1}}}"#), format!(r#"{{"v":{a2}}}"#));
+        let op = op_of(
+            &[
+                ("VM", "vdc", &["vm", "0"], r#"{"v":10}"#),
+                ("V1", "vdc", &["ain1", "0"], &s1),
+                ("V2", "vdc", &["ain2", "0"], &s2),
+                ("U1", "hbridge2", &["ain1", "ain2", "0", "0", "o1", "o2", "", "", "vm", "0", "vm"], "{}"),
+                ("RL", "res", &["o1", "o2"], r#"{"r":10}"#),
+            ],
+            &[("U1", "in_in")],
+        );
+        let i = (v(&op, "o1") - v(&op, "o2")) / 10.0;
+        assert!(close(i, want * 10.0 / 10.36, 2e-2) || (want == 0.0 && i.abs() < 1e-3), "{a1} {a2}: {i}");
+    }
+}
+
+#[test]
+fn stepdrv_full_steps() {
+    // full step mode (MS = 000), 1 A limit, STEP pulses with DIR high
+    let c = net_var(
+        &[
+            ("VM", "vdc", &["vm", "0"], r#"{"v":12}"#),
+            ("VD", "vdc", &["vdd", "0"], r#"{"v":3.3}"#),
+            ("VS", "vpulse", &["step", "0"], r#"{"v1":0,"v2":3.3,"delay":1e-3,"rise":1e-7,"fall":1e-7,"width":1e-4,"period":2e-3}"#),
+            ("U1", "stepdrv", &["0", "0", "0", "0", "vdd", "vdd", "step", "vdd", "vm", "0", "a1", "b1", "a2", "b2", "vdd", ""], "{}"),
+            ("L1", "ind", &["a1", "m1"], r#"{"l":3e-3}"#),
+            ("R1", "res", &["m1", "b1"], r#"{"r":2.8}"#),
+            ("L2", "ind", &["a2", "m2"], r#"{"l":3e-3}"#),
+            ("R2", "res", &["m2", "b2"], r#"{"r":2.8}"#),
+        ],
+        &[("U1", "a4988")],
+    );
+    let w = analysis::tran(&c, 2.9e-3, 1e-5).unwrap();
+    let ia = |t: f64| wave_at(&w, "I(L1)", t);
+    let ib = |t: f64| wave_at(&w, "I(L2)", t);
+    let r = std::f64::consts::FRAC_1_SQRT_2;
+    // home 45 deg: both +0.707 A; after one step: 135 deg: A -0.707, B +0.707
+    assert!(close(ia(0.9e-3), r, 1e-2) && close(ib(0.9e-3), r, 1e-2), "{} {}", ia(0.9e-3), ib(0.9e-3));
+    assert!(close(ia(2.8e-3), -r, 2e-2) && close(ib(2.8e-3), r, 2e-2), "{} {}", ia(2.8e-3), ib(2.8e-3));
+}
+
+#[test]
+fn offline_switch_current_and_feedback() {
+    // FB below vfb: the switch passes ilim / 2 (averaged) from D to S into the load; above: off
+    for (fb, want) in [(0.0, 0.125), (3.0, 0.0)] {
+        let sf = format!(r#"{{"v":{fb}}}"#);
+        let op = op_of(
+            &[
+                ("VD", "vdc", &["d", "0"], r#"{"v":100}"#),
+                ("RL", "res", &["s", "0"], r#"{"r":100}"#),
+                ("VF", "vdc", &["fb", "s"], &sf),
+                ("CB", "res", &["bp", "s"], r#"{"r":1e6}"#),
+                ("U1", "offline", &["d", "s", "fb", "bp"], "{}"),
+            ],
+            &[("U1", "buck")],
+        );
+        let i = v(&op, "s") / 100.0;
+        assert!((i - want).abs() < 2e-3, "fb {fb}: {i}");
+        // BP regulated at 5.85 V from the drain
+        assert!(close(v(&op, "bp") - v(&op, "s"), 5.85, 1e-2), "{}", v(&op, "bp") - v(&op, "s"));
+    }
+}

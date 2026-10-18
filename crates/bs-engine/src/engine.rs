@@ -143,6 +143,10 @@ pub struct LoadCtx<'a> {
     pub noncon: bool,
     /// First iteration of a cold DC solve: junctions start near conduction.
     pub init: bool,
+    /// First iteration of a transient time point: the guess is the accepted
+    /// solution; devices limit against it (ngspice MODEINITPRED), not against
+    /// the last iterate of a rejected attempt.
+    pub pred: bool,
     /// Live/tran max step (for models that adapt detail, e.g. ripple).
     pub max_step: f64,
 }
@@ -213,12 +217,15 @@ impl Default for Opts {
     }
 }
 
+
 /// Event location tolerance (s): steps that see an event are cut to this.
 pub const EVENT_TOL: f64 = 1e-9;
 
 pub struct PartRef {
     pub id: String,
     pub kind: String,
+    /// Declared pin names (variant- and parameter-aware), for diagnostics.
+    pub pin_names: Vec<String>,
     pub nets: Vec<usize>,
     pub pins: Vec<[i32; 2]>,
 }
@@ -243,6 +250,8 @@ pub struct Engine {
     pub x_prev: Vec<f64>,
     xg: Vec<f64>,
     xold: Vec<f64>,
+    /// scratch: residual for iterative refinement
+    rref: Vec<f64>,
     pub st: States,
     gmin_h: Vec<usize>,
     /// Nets without any DC path to ground: always shunted with gmin.
@@ -257,6 +266,10 @@ pub struct Engine {
     pub max_step: f64,
     dev_max_step: f64,
     order1: bool,
+    /// ngspice CKTsaveDelta: the step that was cut to land on a breakpoint.
+    save_delta: f64,
+    /// ngspice CKTdelmin: smallest step (1e-11 * max step).
+    delmin: f64,
     /// Accepted points since the last integration restart.
     npts: usize,
     times: [f64; 4],
@@ -339,7 +352,13 @@ impl Engine {
             parts: c
                 .parts
                 .iter()
-                .map(|p| PartRef { id: p.id.clone(), kind: p.kind.clone(), nets: p.nets.clone(), pins: p.pins.clone() })
+                .map(|p| PartRef {
+                    id: p.id.clone(),
+                    kind: p.kind.clone(),
+                    pin_names: (0..p.nets.len()).map(|k| crate::params::pin_name_of(p, k)).collect(),
+                    nets: p.nets.clone(),
+                    pins: p.pins.clone(),
+                })
                 .collect(),
             net_names: c.nets.iter().map(|n| n.name.clone()).collect(),
             devs,
@@ -353,6 +372,7 @@ impl Engine {
             x_prev: vec![0.0; nu],
             xg: vec![0.0; nu],
             xold: vec![0.0; nu],
+            rref: Vec::with_capacity(nu),
             st,
             gmin_h,
             weak_h,
@@ -363,6 +383,8 @@ impl Engine {
             max_step: f64::INFINITY,
             dev_max_step,
             order1: true,
+            save_delta: f64::INFINITY,
+            delmin: 1e-15,
             npts: 0,
             times: [0.0; 4],
             bp_devs,
@@ -404,6 +426,7 @@ impl Engine {
             }
         };
         let nu = self.unk.len();
+        crate::num::set_conv_tol(self.opts.reltol, self.opts.abstol);
         for it in 0..maxit {
             self.vals.iter_mut().for_each(|v| *v = 0.0);
             self.rhs.iter_mut().for_each(|v| *v = 0.0);
@@ -421,6 +444,7 @@ impl Engine {
                 gmin: self.opts.gmin,
                 noncon: false,
                 init: init && it == 0,
+                pred: mode == Mode::Tran && it == 0,
                 max_step: self.max_step,
             };
             for d in self.devs.iter_mut() {
@@ -447,7 +471,26 @@ impl Engine {
                     self.lu_key = Some(key);
                 }
             }
+            // (also from the third iteration on: round-off then limits convergence)
+            // tiny steps make capacitor conductances (C/h) dwarf the rest: one step of
+            // iterative refinement keeps ideal-source rows exact (no LU round-off noise in
+            // the charges, which the truncation-error estimate would read as curvature)
+            let refine = mode == Mode::Tran && (it >= 2 || self.max_step.is_finite() && ag0 * self.max_step > 1e4);
+            if refine {
+                self.rref.clear();
+                self.rref.extend_from_slice(&self.rhs);
+            }
             self.lu.solve(&mut self.rhs);
+            if refine {
+                for (k, &(r, c)) in self.pat.pos.iter().enumerate().skip(1) {
+                    self.rref[r] -= self.vals[k] * self.rhs[c];
+                }
+                self.rref[0] = 0.0;
+                self.lu.solve(&mut self.rref);
+                for k in 1..nu {
+                    self.rhs[k] += self.rref[k];
+                }
+            }
             self.iters = it + 1;
             self.total_iters += 1;
             // rhs now holds the new solution
@@ -462,8 +505,14 @@ impl Engine {
                 }
                 if conv {
                     let xo = self.xg[k];
-                    let tol = self.opts.reltol * xn.abs().max(xo.abs())
-                        + if self.unk[k].is_current { self.opts.abstol } else { self.opts.vntol };
+                    let cur = self.unk[k].is_current;
+                    let mut tol = self.opts.reltol * xn.abs().max(xo.abs()) + if cur { self.opts.abstol } else { self.opts.vntol };
+                    // branch currents of sources across capacitors carry C/h-scaled round-off at tiny
+                    // steps (no device depends on them); after a few iterations accept their jitter
+                    // up to 1000 tolerances once every voltage has converged
+                    if cur && it >= 3 {
+                        tol *= 1e3;
+                    }
                     if (xn - xo).abs() > tol {
                         conv = false;
                     }
@@ -496,6 +545,7 @@ impl Engine {
                     gmin: self.opts.gmin,
                     noncon: false,
                     init: false,
+            pred: false,
                     max_step: self.max_step,
                 };
                 for d in self.devs.iter_mut() {
@@ -545,7 +595,7 @@ impl Engine {
         let p = &self.parts[i];
         let mut s = Vec::new();
         for (k, &n) in p.nets.iter().enumerate() {
-            let pin = crate::params::pin_name(&p.kind, None, k);
+            let pin = &p.pin_names[k];
             s.push(format!("{} {} on {}", pin, eng(x[n], "V"), self.net_names[n]));
         }
         format!("{} ({})", p.id, s.join(", "))
@@ -558,7 +608,7 @@ impl Engine {
             let pins: Vec<String> = self
                 .parts
                 .iter()
-                .flat_map(|p| p.nets.iter().enumerate().filter(move |(_, &n)| n == net).map(move |(k, _)| format!("{} pin {}", p.id, crate::params::pin_name(&p.kind, None, k))))
+                .flat_map(|p| p.nets.iter().enumerate().filter(move |(_, &n)| n == net).map(move |(k, _)| format!("{} pin {}", p.id, p.pin_names[k])))
                 .take(4)
                 .collect();
             Diag::error(
@@ -759,6 +809,21 @@ impl Engine {
         Ok(method)
     }
 
+    /// ngspice `.tran ... uic`: no operating point; every node starts at 0 V,
+    /// capacitors and inductors with `ic` start at their initial condition
+    /// (others at 0) and the first time point is solved from there.
+    pub fn uic_start(&mut self) {
+        let zero = vec![0.0; self.x.len()];
+        self.t = 0.0;
+        self.init_from(&zero);
+        self.times = [0.0; 4];
+        let a = AcceptCtx { x: &self.x, x_prev: &self.x_prev, st: &self.st, t: 0.0, t_prev: 0.0, dc: true };
+        for d in self.devs.iter_mut() {
+            d.accept(&a);
+        }
+        self.record_digital();
+    }
+
     /// Initialize from a given guess without solving (Live::edit).
     pub fn init_from(&mut self, x: &[f64]) {
         self.x.copy_from_slice(x);
@@ -781,6 +846,7 @@ impl Engine {
             gmin: self.opts.gmin,
             noncon: false,
             init: false,
+            pred: false,
             max_step: self.max_step,
         };
         for d in self.devs.iter_mut() {
@@ -845,16 +911,27 @@ impl Engine {
         self.max_step.min(self.dev_max_step)
     }
 
-    /// Prepare the first transient step after `op`/`init_from`.
+    /// Prepare the first transient step after `op`/`init_from` (no stop time known: live view).
     pub fn start_tran(&mut self, max_step: f64) {
+        self.start_tran_until(max_step, f64::INFINITY);
+    }
+
+    /// Prepare the first transient step like ngspice's DCtran: delta =
+    /// min(tstop/100, tstep)/10 with tstep = max step, then (t = 0 is a
+    /// breakpoint) delta = min(delta, 0.1 min(saveDelta, next break)), and
+    /// /10 on the very first point; order 1; no truncation check on it.
+    pub fn start_tran_until(&mut self, max_step: f64, stop: f64) {
         self.max_step = if max_step > 0.0 { max_step } else { f64::INFINITY };
         let ms = self.effective_max();
-        let bp = self.next_breakpoint() - self.t;
-        let mut h = if ms.is_finite() { ms * 0.1 } else { 1e-6 };
-        if bp.is_finite() {
-            h = h.min(0.1 * bp);
-        }
-        self.h = h.max(1e-12);
+        let tstep = if ms.is_finite() { ms } else if stop.is_finite() { stop / 50.0 } else { 1e-6 };
+        let mut delta = (if stop.is_finite() { stop / 100.0 } else { f64::INFINITY }).min(tstep) / 10.0;
+        self.save_delta = if stop.is_finite() { stop / 50.0 } else { tstep };
+        let nb = self.next_breakpoint();
+        let gap = if nb.is_finite() { nb - self.t } else { f64::INFINITY };
+        delta = delta.min(0.1 * self.save_delta.min(gap));
+        delta /= 10.0;
+        self.h = delta.max(1e-18);
+        self.delmin = if ms.is_finite() { (1e-11 * ms).min(self.opts.hmin) } else { self.opts.hmin };
         self.order1 = true;
         self.npts = 0;
     }
@@ -863,12 +940,17 @@ impl Engine {
     pub fn set_max_step(&mut self, max_step: f64) {
         self.max_step = if max_step > 0.0 { max_step } else { f64::INFINITY };
         self.h = self.h.min(self.effective_max());
+        let ms = self.effective_max();
+        self.delmin = if ms.is_finite() { (1e-11 * ms).min(self.opts.hmin) } else { self.opts.hmin };
     }
 
-    /// LTE-based step proposal for the step just solved (h).
-    fn lte_step(&mut self, h: f64) -> f64 {
+    /// LTE-based step proposal for the step just solved (h), ngspice CKTterr:
+    /// order 1 (backward Euler) needs two past points, order 2 (trapezoidal)
+    /// three. Returns INFINITY when there is not enough history.
+    fn lte_step(&mut self, h: f64, trap: bool) -> f64 {
         let ns = self.st.kind.len();
-        if ns == 0 || self.npts < 2 {
+        let need = if trap { 2 } else { 1 };
+        if ns == 0 || self.npts < need {
             self.lte_dev = None;
             return f64::INFINITY;
         }
@@ -877,23 +959,19 @@ impl Engine {
         let ts = [tn, self.times[0], self.times[1], self.times[2]];
         let mut best = f64::INFINITY;
         let mut who = None;
-        let use_trap = !self.order1 && !self.force_be && self.npts >= 3;
         for i in 0..ns {
             let q = [self.st.q[0][i], self.st.q[1][i], self.st.q[2][i], self.st.q[3][i]];
             let c0 = self.st.c[0][i];
             let c1 = self.st.c[1][i];
-            let atol = match self.st.kind[i] {
-                StKind::Charge => o.abstol,
-                StKind::Flux => o.vntol,
-            };
-            let tol = (atol + o.reltol * c0.abs().max(c1.abs())).max(o.reltol * q[0].abs().max(q[1].abs()).max(o.chgtol) / h);
+            // cktterr.c: volttol = abstol + reltol max(|ccap0|, |ccap1|) for charges and fluxes alike
+            let tol = (o.abstol + o.reltol * c0.abs().max(c1.abs())).max(o.reltol * q[0].abs().max(q[1].abs()).max(o.chgtol) / h);
             // divided differences
             let d1 = [(q[0] - q[1]) / (ts[0] - ts[1]), (q[1] - q[2]) / (ts[1] - ts[2]), (q[2] - q[3]) / (ts[2] - ts[3])];
             let d2a = (d1[0] - d1[1]) / (ts[0] - ts[2]);
-            let hn = if use_trap {
+            let hn = if trap {
                 let d2b = (d1[1] - d1[2]) / (ts[1] - ts[3]);
                 let d3 = (d2a - d2b) / (ts[0] - ts[3]);
-                // ngspice CKTterr: trapCoeff[1] = 1/12, del = sqrt(trtol tol / max(abstol, f |dd3|))
+                // trapCoeff[1] = 1/12, del = sqrt(trtol tol / max(abstol, f |dd3|))
                 let e = (d3.abs() / 12.0).max(o.abstol);
                 if !e.is_finite() {
                     continue;
@@ -915,23 +993,35 @@ impl Engine {
         best
     }
 
-    /// Advance one accepted step (with internal retries). Returns false and
-    /// pushes a diag when the step size collapsed.
+    /// Advance one accepted step (with internal retries), following ngspice
+    /// DCtran: land exactly on breakpoints (saving the step), truncation
+    /// check on every step but the first, reject to the LTE proposal,
+    /// Newton failure divides the step by 8 and drops to order 1, growth
+    /// limited to 2x, order raised to 2 only when the order-2 estimate
+    /// allows a longer step, after a breakpoint order 1 and
+    /// delta = min(delta, 0.1 min(saveDelta, gap to the next break)).
     pub fn step(&mut self) -> Result<(), Diag> {
-        let mut h = self.h.min(self.effective_max());
+        let ms = self.effective_max();
+        let mut h = self.h.min(ms);
         let bp = self.next_breakpoint();
         let mut hit_bp = false;
         if bp.is_finite() && self.t + h >= bp - 1e-15 * (1.0 + bp.abs()) {
+            self.save_delta = h;
             h = bp - self.t;
             hit_bp = true;
         } else if bp.is_finite() && self.t + 2.0 * h > bp {
-            // avoid a tiny leftover step before a breakpoint
+            // XSPICE/ngspice: split the remaining gap in two instead of a tiny leftover step
             h = 0.5 * (bp - self.t);
         }
-        let mut fails = 0;
+        let mut at_min = false;
         loop {
-            if h < self.opts.hmin {
-                return Err(self.timestep_diag(h));
+            if h < self.delmin {
+                if at_min {
+                    return Err(self.timestep_diag(h));
+                }
+                at_min = true;
+                h = self.delmin;
+                hit_bp = false;
             }
             let tn = self.t + h;
             let trap = !self.order1 && !self.force_be;
@@ -939,13 +1029,11 @@ impl Engine {
             match self.newton(Mode::Tran, tn, h, trap, 1.0, 0.0, self.opts.itl_tran, false) {
                 Err(NewtonFail::Singular(s)) => return Err(self.singular_diag(s, Some(tn))),
                 Err(NewtonFail::NoConv) => {
-                    fails += 1;
                     self.rejected += 1;
                     self.last_fail_devs = self.worst_devices();
-                    h *= 0.25;
+                    h /= 8.0;
                     hit_bp = false;
                     self.order1 = true;
-                    let _ = fails;
                     continue;
                 }
                 Ok(_) => {}
@@ -961,12 +1049,27 @@ impl Engine {
                 hit_bp = false;
                 continue;
             }
-            let hl = self.lte_step(h);
-            if hl < 0.9 * h && !ev && h > 4.0 * self.opts.hmin {
+            let hl = self.lte_step(h, trap);
+            if hl <= 0.9 * h && !ev && !at_min {
                 self.rejected += 1;
-                h = (0.9 * hl).max(h * 0.1);
+                h = hl;
                 hit_bp = false;
                 continue;
+            }
+            // order for the next step (ngspice: try order 2, keep 1 unless it allows > 1.05 h)
+            let mut hn = hl.min(2.0 * h);
+            let mut next_order1 = self.order1;
+            if self.order1 && !self.force_be {
+                let h2 = self.lte_step(h, true);
+                if h2.is_finite() && h2 > 1.05 * h {
+                    next_order1 = false;
+                    hn = h2.min(2.0 * h);
+                }
+            }
+            if self.npts == 0 {
+                // first point after the DC point / a restart: no truncation check, keep delta (dctran.c "firsttime")
+                hn = h;
+                next_order1 = true;
             }
             // accept
             self.st.rotate();
@@ -988,21 +1091,26 @@ impl Engine {
             };
             self.collect_dev_diags();
             self.record_digital();
-            let mut hn = if hl.is_finite() { (0.9 * hl).min(2.0 * h) } else { 2.0 * h };
-            hn = hn.min(self.effective_max());
-            if hit_bp || changed {
+            self.order1 = next_order1;
+            if hit_bp {
+                // first point after a breakpoint: order 1, delta limited (dctran.c 580)
                 self.order1 = true;
-                self.npts = 1;
                 let nb = self.next_breakpoint();
-                let span = if nb.is_finite() { nb - self.t } else { f64::INFINITY };
-                hn = hn.min(0.1 * span).min(if changed { h.max(EVENT_TOL) } else { f64::INFINITY });
-                if hit_bp {
-                    hn = hn.min(h.max(1e-12) * 2.0).max(1e-14);
-                }
-            } else {
-                self.order1 = false;
+                let gap = if nb.is_finite() { nb - self.t } else { f64::INFINITY };
+                hn = hn.min(0.1 * self.save_delta.min(gap));
             }
-            self.h = hn.max(self.opts.hmin * 10.0);
+            if changed {
+                // a device changed a discrete state: restart integration without history across it
+                self.order1 = true;
+                self.npts = 0;
+                hn = hn.min(h.max(EVENT_TOL));
+                let nb = self.next_breakpoint();
+                if nb.is_finite() {
+                    hn = hn.min(0.1 * (nb - self.t)).max(EVENT_TOL.min(nb - self.t));
+                }
+            }
+            hn = hn.min(ms);
+            self.h = hn.max(self.delmin);
             return Ok(());
         }
     }
@@ -1017,7 +1125,7 @@ impl Engine {
         let desc = who.first().map(|&i| self.describe_dev(i, &self.xg)).unwrap_or_else(|| "no single device".into());
         let msg = format!(
             "The time step fell below {} at t = {}; Newton fails at {}.",
-            eng(self.opts.hmin.max(h), "s"),
+            eng(self.delmin.max(h), "s"),
             eng(self.t, "s"),
             desc
         );
@@ -1142,6 +1250,7 @@ impl Engine {
             gmin: self.opts.gmin,
             noncon: false,
             init: false,
+            pred: false,
             max_step: self.max_step,
         };
         for d in self.devs.iter_mut() {

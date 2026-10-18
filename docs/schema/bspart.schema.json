@@ -205,6 +205,9 @@
           "type": "string"
         }
       }
+    },
+    "symbol": {
+      "$ref": "#/$defs/symbol"
     }
   },
   "allOf": [
@@ -7616,6 +7619,238 @@
         },
         "function": {
           "type": "string"
+        }
+      }
+    },
+    "symbol": {
+      "type": "object",
+      "required": ["body", "pins"],
+      "description": "Custom schematic symbol, docs/SYMBOL_FORMAT.md (id defaults to the MPN in lowercase)",
+      "properties": {
+        "bssym": {
+          "const": 1
+        },
+        "id": {
+          "type": "string",
+          "pattern": "^[a-z0-9][a-z0-9._-]*$"
+        },
+        "name": {
+          "type": "string"
+        },
+        "description": {
+          "type": "string"
+        },
+        "body": {
+          "type": "array",
+          "items": {
+            "type": "number"
+          },
+          "minItems": 4,
+          "maxItems": 4,
+          "description": "[x0, y0, x1, y1], x1 > x0, y1 > y0"
+        },
+        "title": {
+          "type": ["string", "null"]
+        },
+        "titleAt": {
+          "type": "array",
+          "items": {
+            "type": "number"
+          },
+          "minItems": 2,
+          "maxItems": 2
+        },
+        "pinNames": {
+          "enum": ["inside", "hidden"]
+        },
+        "pinNumbers": {
+          "enum": ["outside", "hidden"]
+        },
+        "pins": {
+          "type": "array",
+          "items": {
+            "$ref": "#/$defs/symPin"
+          },
+          "minItems": 1
+        },
+        "graphics": {
+          "type": "array",
+          "items": {
+            "$ref": "#/$defs/symGraphic"
+          }
+        },
+        "labels": {
+          "type": "object",
+          "properties": {
+            "ref": {
+              "type": "object",
+              "properties": {
+                "at": {
+                  "type": "array",
+                  "items": {
+                    "type": "number"
+                  },
+                  "minItems": 2,
+                  "maxItems": 2
+                },
+                "align": {
+                  "enum": ["left", "center", "right"]
+                }
+              }
+            }
+          }
+        },
+        "variants": {
+          "type": "object",
+          "additionalProperties": {
+            "type": "object",
+            "properties": {
+              "name": {
+                "type": "string"
+              },
+              "body": {
+                "type": "array",
+                "items": {
+                  "type": "number"
+                },
+                "minItems": 4,
+                "maxItems": 4,
+                "description": "[x0, y0, x1, y1], x1 > x0, y1 > y0"
+              },
+              "title": {
+                "type": ["string", "null"]
+              },
+              "pins": {
+                "type": "array",
+                "items": {
+                  "$ref": "#/$defs/symPin"
+                },
+                "minItems": 1
+              },
+              "graphics": {
+                "type": "array",
+                "items": {
+                  "$ref": "#/$defs/symGraphic"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "symPin": {
+      "type": "object",
+      "required": ["number", "at", "side"],
+      "properties": {
+        "name": {
+          "type": "string"
+        },
+        "number": {
+          "type": "string",
+          "minLength": 1,
+          "description": "package pin number, unique in the symbol"
+        },
+        "at": {
+          "type": "array",
+          "items": {
+            "type": "integer"
+          },
+          "minItems": 2,
+          "maxItems": 2,
+          "description": "connection point in whole grid units (1 unit = 20 px)"
+        },
+        "side": {
+          "enum": ["l", "r", "t", "b"]
+        },
+        "role": {
+          "enum": ["in", "out", "bidir", "tristate", "passive", "power_in", "power_out", "open_collector", "open_emitter", "nc", "unspecified"]
+        },
+        "length": {
+          "type": "number",
+          "minimum": 0
+        },
+        "shape": {
+          "enum": ["line", "inverted", "clock", "inverted_clock"]
+        },
+        "hideName": {
+          "type": "boolean"
+        }
+      }
+    },
+    "symGraphic": {
+      "type": "object",
+      "required": ["kind"],
+      "properties": {
+        "kind": {
+          "enum": ["line", "polyline", "rect", "circle", "arc", "text"]
+        },
+        "at": {
+          "type": "array",
+          "items": {
+            "type": "number"
+          },
+          "minItems": 2,
+          "maxItems": 2
+        },
+        "to": {
+          "type": "array",
+          "items": {
+            "type": "number"
+          },
+          "minItems": 2,
+          "maxItems": 2
+        },
+        "pts": {
+          "type": "array",
+          "items": {
+            "type": "array",
+            "items": {
+              "type": "number"
+            },
+            "minItems": 2,
+            "maxItems": 2
+          },
+          "minItems": 2
+        },
+        "closed": {
+          "type": "boolean"
+        },
+        "r": {
+          "type": "number",
+          "exclusiveMinimum": 0
+        },
+        "start": {
+          "type": "number"
+        },
+        "end": {
+          "type": "number"
+        },
+        "text": {
+          "type": "string"
+        },
+        "size": {
+          "type": "number"
+        },
+        "align": {
+          "enum": ["left", "center", "right"]
+        },
+        "weight": {
+          "type": "string"
+        },
+        "style": {
+          "enum": ["label", "value"]
+        },
+        "width": {
+          "type": "number",
+          "minimum": 0,
+          "maximum": 4
+        },
+        "dash": {
+          "type": "boolean"
+        },
+        "fill": {
+          "const": "none",
+          "description": "symbols are outline only"
         }
       }
     }
