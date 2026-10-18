@@ -13,6 +13,7 @@
 
 mod agent_api;
 mod commands;
+mod import; // AG8: import_file
 mod report;
 mod watcher;
 
@@ -31,6 +32,7 @@ pub fn run() {
             commands::write_text,
             commands::simulate,
             commands::validate,
+            import::import_file,
             report::report,
             commands::list_examples,
             watcher::watch_file,
