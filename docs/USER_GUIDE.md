@@ -1,0 +1,189 @@
+# BetterSPICE user guide
+
+This guide covers what works in the build of 2026-10-18. Every section was tried in the app by the QA pass. When
+something is known to be broken, the guide says so.
+
+## 1. The window
+
+| Area | What it is |
+|---|---|
+| Menu bar | File, Edit, View, Place, Simulate, Analysis, Tools, Examples, Help. On the right: **Follow AI**, the file name and saved state, and the view switch **Schematic / Analysis / Split** (Ctrl+1 / Ctrl+2 / Ctrl+3) |
+| Toolbar | file and edit buttons, drawing tools, **Run / Pause**, step, reset, sim time, speed (1/1000, 1/100, 1/10, 1×), and the accurate **Simulate** group: *Simulate for*, *max step*, **Simulate (F5)** |
+| Library (left) | search box (**/**), source chips (All, BSPART, LTspice, PSpice, TI, ADI, HSPICE, Verified only), then the part tree: 21 families → subcategories → symbol variants → models |
+| Canvas | the schematic. While it runs, wire colour shows voltage and moving dots show current. Hover a part for a V / I / P readout |
+| Inspector (right) | the selected part: live V / I / P, model, main parameters (editable while it runs), **Assign model…**, **Quick model from datasheet**, **All N parameters**, **Add to scope**, **Delete**. Programmable `ctrl` blocks get a **Code** tab |
+| Measurements (right) | every part's value, V, I and P, live |
+| Dock (bottom) | Scope, Bode, FFT, Logic, Console, Diagnostics, Activity |
+| Status bar | engine (`Live MNA · WASM` is the fast one; `· JS` is the fallback), ngspice state, step, cost per step, node count, frame rate, diagnostics count |
+
+**Ctrl+K** opens the command palette (every command, searchable). **?** lists all shortcuts. **F10** opens the menu
+bar from the keyboard. Light theme: **Ctrl+Shift+L**.
+
+## 2. Drawing
+
+- **Place a part**: press its key, move the mouse, click. While placing, **R** rotates and **X** mirrors.
+  **Esc** returns to the select tool.
+
+  | Key | Part | Key | Part |
+  |---|---|---|---|
+  | R | resistor | Q / Shift+Q | NPN / PNP |
+  | C | capacitor | M / Shift+M | N- / P-MOSFET |
+  | L | inductor | J | JFET |
+  | D / Shift+D | diode / LED | U | op-amp |
+  | V | DC source | A / Alt+A | sine / pulse source |
+  | I | current source | B | power block (LDO, buck, boost …) |
+  | K / Shift+K | relay / latching relay | S | switch |
+  | X | subcircuit / IC | G | ground |
+  | Shift+F | fuse | Y / Shift+Y | crystal / oscillator module |
+  | H / Shift+H | headers, connectors / test points | Alt+G / Alt+L | logic gates / 74xx packages |
+  | Alt+T | transformers | Shift+O | optocouplers |
+  | Z / Shift+Z | analog sensor / Hall sensor | Alt+M | DC motors |
+
+- **From the library**: open a family, click a variant tile (or a model row), then click on the canvas.
+  Search with **/**: it finds parts, variants, vendor models and examples.
+- **Wires**: drag from a pin, or press **W** and click points. A wire that ends on another wire makes a junction.
+  Right-click ends a wire chain.
+- **Labels**: **N** net label (same name = same net), **Shift+N** global label, **Shift+G** power flag,
+  **G** ground. **N** and renaming a label ask for the name in a small browser prompt (QA B-07).
+- **Graphics** (no electrical meaning): **T** text, **Shift+L** line, **Shift+R** rectangle, **Alt+C** circle.
+  Buses: **Shift+W** bus, **Shift+E** bus entry.
+- **Edit**: select with a click or a drag box. Then Ctrl+R rotates, Ctrl+E mirrors, Del deletes, Ctrl+D duplicates,
+  and the arrow keys nudge (Shift = 5 grid). Ctrl+C / Ctrl+X / Ctrl+V, Ctrl+Z / Ctrl+Y.
+- **Edit a value**: double-click the value label ("4k7", "10u"), or type into the inspector.
+- **Right-click a part**: Properties, Assign model…, Quick model…, Add probe, Add to logic analyzer…, Rotate,
+  Mirror, Create subcircuit from selection, Delete.
+- **View**: wheel zooms at the cursor. Middle or right drag pans, and so does a two-finger scroll. **F** fits.
+  The **Overview** button opens a minimap.
+- **Hierarchy**: select parts → **Ctrl+G** makes a sheet. Double-click a sheet to open it in a tab. **Alt+P** places
+  a sheet port.
+
+## 3. Live simulation
+
+The circuit runs as you draw. **Space** runs or pauses, **.** steps one timestep, and **Ctrl+Shift+Backspace**
+resets to t = 0. **1 / 2 / 3 / 4** set the speed to 1/1000, 1/100, 1/10 or real time. Edits take effect
+immediately, with no restart; parameter edits keep the circuit's state.
+
+- **Probes**: **P** then click a net (voltage) or a part (current), or select a part → **Add to scope**. Probes
+  appear in the Scope tab with their colour and live value.
+- **Diagnostics**: when the engine cannot go on it stops with a red *Halted* button. **Alt+4** lists every
+  problem with its code, a sentence naming the part and net, and the fix. Click a row to highlight the parts.
+  Examples: `E_NO_GROUND`, `E_FLOATING_NET`, `E_VSRC_LOOP`, `E_NEWTON`.
+- A few part types are not simulated by the fast engine yet: gate drivers, H-bridges, LED controllers and
+  supervisors. With one of these in the circuit, the whole circuit runs on the slower JS engine, and the status
+  bar says `· JS` (QA B-03).
+
+## 4. Simulate and analyses
+
+**Simulate (F5)** runs an accurate transient for *Simulate for* with *max step* from the toolbar and shows it in
+the Analysis view. In the desktop app it runs natively, and in ngspice when the circuit has vendor subcircuit
+models. In the browser it runs the WASM engine.
+
+| Analysis | Key | Notes |
+|---|---|---|
+| Transient | Shift+F5 | stop time, max step |
+| AC sweep | F7 | source, start / stop frequency, points per decade. The Bode view shows −3 dB points and gain / phase crossovers |
+| DC sweep | F8 | source, start, stop, step |
+| Operating point | F9 | table of node voltages and currents |
+| Parameter step | Shift+F7 | repeats another analysis for a list of values of `part.key` (e.g. `R1.r` = `100, 220, 470, 1k`). **Type a part that exists**: the default `RL.r` fails on most circuits (QA B-01) |
+| FFT | Shift+F8 | spectrum of a probe |
+
+**F6** opens Simulation setup with one tab per analysis, an explanation for each field, and **Run**. In the
+Analysis view: drag a box to zoom, use the wheel to zoom, Ctrl-drag to pan, and double-click to reset. The
+toolbar there toggles cursors and exports the data. In **Split** view (Ctrl+3), clicking a net or part on the
+schematic adds its trace. **Ctrl+F5** runs the last analysis again.
+
+## 5. Models
+
+Double-click a part (or right-click → **Assign model…**, or **Ctrl+M**) to open the model dialog. It filters to
+models that fit the part.
+
+- **Library**: about 200 k indexed vendor models plus the `.bspart` library, with search and filters for maker and
+  format. Click a row, then **Assign <name>**. The pin map and parameters are set for you.
+- **Quick model** (Ctrl+Shift+M): type datasheet numbers (diode Vf @ If, BJT hFE @ Ic, MOSFET Vth and Rds(on), op-amp
+  GBW and slew, …), then **Apply to <part>**. The parameters are fitted. **Save as .bspart** keeps the result.
+  The model name stays the vendor's after a fit (QA B-12).
+- **Advanced**: every raw parameter of the device model.
+
+The inspector shows the assigned model. Discrete vendor models (diodes, BJTs, MOSFETs, JFETs) run in the live view
+with ngspice's equations. Subcircuit models (op-amps, regulators) run in ngspice under Simulate in the desktop app.
+
+## 6. Part Wizard and `.bspart`
+
+**Tools → Part Wizard… (Ctrl+Shift+N)** turns a datasheet into a part file in seven steps: *Part type* (131
+templates, e.g. LDO), *Identity* (MPN, maker, datasheet), *Electrical* (min / typ / max with page numbers),
+*Pins and package*, *Thermal*, *Model and verify*, *Save*. It writes `<mpn>.bspart`. The browser downloads it,
+and the file can go in `parts/library/`. Progress is kept if you close the wizard. The format is described in
+[BSPART.md](BSPART.md). From the command line: `bspice parts new --template ldo -o my.bspart`.
+
+## 7. Symbol editor and My parts
+
+The symbol editor (pin and graphics tools, IC-box generator, auto-place from a pin list, live audit) and the
+"My parts" user library are built, but **they cannot be opened from the menus or the library in this build**
+(QA B-06). Today, parts and symbols reach the user library through an AI agent (`create_symbol`,
+`create_part`, `place_part`). The symbol format is described in [SYMBOL_FORMAT.md](SYMBOL_FORMAT.md).
+
+## 8. Import KiCad and EasyEDA Pro
+
+**File → Import… (Ctrl+I)** reads:
+
+- KiCad 6–10: `.kicad_sch`, `.kicad_pro` or a `.zip` of the project.
+- EasyEDA Pro: `.epro`, `.epro2` or a local `.eprj`.
+
+The circuit opens in a new tab. The **Import report** lists matched parts (with the rule and pin map), parts
+kept as boxes, and warnings. CLI: `bspice import <file> --out x.bsc --report r.json`.
+
+Real boards import and draw. Most of them do not solve a DC operating point yet, because ICs without a model leave
+nets undetermined (QA B-10). Boards without a supply run at 0 V. Assign models to the important ICs, or add a
+source. LTspice `.asc` is in the file picker and the menu label but is not supported (QA B-15).
+Details: [IMPORT.md](IMPORT.md).
+
+## 9. Examples
+
+Press **E** (or use the Examples menu) to browse 150 circuits in 23 categories: basics, filters, op-amp circuits,
+switching converters, regulators, oscillators, digital, digital control, sensors, batteries, transmission lines
+and more. Each opens running, with probes on the signals worth watching.
+
+## 10. Logic analyzer and digital control
+
+**Alt+6** opens the Logic tab: digital channels and buses with their states. Right-click a net → **Add to logic
+analyzer…** adds a channel with a threshold. Programmable `ctrl` blocks (Rhai code: `init`, `step`, ADC inputs,
+PWM / digital / DAC outputs) show their code in the inspector's **Code** tab. `log()` output goes to the
+**Console** tab, and script errors show up as `E_SCRIPT` diagnostics with the line and column. Try
+`examples/digital-control/`.
+
+## 11. Working with an AI agent
+
+Connect Claude Code through MCP ([GETTING_STARTED.md](GETTING_STARTED.md#7-connect-claude-code-mcp)). The agent
+edits the same document you see, with the same operations as your own clicks.
+
+- The top bar reads **Following AI: <name> · <what it is doing>**, and its labelled cursor moves to each part it
+  touches.
+- **Esc** or **Take over** stops it. Turning **Follow AI** off (Ctrl+Shift+F) keeps your view where it is while
+  its edits still appear.
+- **Activity** (Alt+5) logs every edit and run by `user` or `ai:<name>`. Click an entry to highlight what it
+  touched. Parts last changed by an agent carry an **AI** badge in the inspector.
+- Agents can also run analyses, read measurements and waveforms, take screenshots, build reports, verify against
+  ngspice, create parts and symbols, open examples and import projects ([AGENT_API.md](AGENT_API.md)).
+
+## 12. Files, export and reports
+
+- **.bsc** files are plain JSON ([ARCHITECTURE.md](ARCHITECTURE.md)). Use Ctrl+N new, Ctrl+O open, Ctrl+S save
+  and Ctrl+Shift+S save as. The browser saves by download. The desktop app uses native dialogs, keeps recent
+  files, and reloads a file in place when it changes on disk.
+- **Export image** (Ctrl+Shift+P): SVG or PNG, with print (light) / dark / as-on-screen themes, optional live
+  values and diagnostics, and a filled or transparent background.
+- **Generate report** (Ctrl+Shift+G): one self-contained HTML file (print it to PDF). It has the schematic, the
+  part list with model sources, the operating point, every probe's waveform with min / max / mean / RMS / p-p /
+  frequency, the analysis results, diagnostics and the verification status of each device class. CLI:
+  `bspice report f.bsc --html out.html`.
+- **Export SPICE netlist** (Ctrl+Alt+N) is not implemented in the UI yet (QA B-08). Use
+  `bspice export-spice f.bsc -o out.cir`.
+
+## 13. Verification
+
+Every exact-class device (R, C, L, sources, switch, diode, BJT, MOSFET level 1, JFET, controlled sources,
+transformer) is compared with ngspice-47 on the same netlist: `bspice verify verification/circuits --html
+verification/report.html`. The report has overlay plots (ours solid, ngspice dashed) and an error table. The
+current result is 27/27 circuits and 406/406 signals within tolerance. Approximate-class blocks (power blocks,
+controller ICs, op-amp macromodels) are marked "approximate" in reports. Details:
+[VERIFICATION.md](VERIFICATION.md).
