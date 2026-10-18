@@ -515,7 +515,12 @@ async function handle(req: AgentRequest): Promise<{ result?: Json; error?: Json 
 let emitFn: (event: string, data: Json) => void = () => {};
 
 function wireEvents() {
-  C.onChange(e => emitFn('circuit.changed', { ops: e.ops, author: e.author, kind: e.kind, history: !!e.history }));
+  C.onChange(e => {
+    // a different document: the last run belongs to the old one (get_measurements / get_waveform would answer with its data;
+    // the headless server drops its results in open_circuit the same way)
+    if (e.kind === 'load') lastSimulation.value = null;
+    emitFn('circuit.changed', { ops: e.ops, author: e.author, kind: e.kind, history: !!e.history });
+  });
   fn(C, 'onActivity')?.((a: any) => emitFn('activity', { author: a.author, summary: a.summary, partIds: a.partIds, time: a.time }));
   let first = true;
   effect(() => { const ids = C.selection.value; if (!first) emitFn('selection.changed', { ids }); });

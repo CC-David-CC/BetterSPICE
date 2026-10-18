@@ -112,7 +112,7 @@ Requests are JSON-RPC 2.0. Params are objects. MCP tools have the same names and
 | `parts.get` (MCP `parts_get`) | `{id}` (id, file name or MPN) | the item plus `data` (the .bspart / .bssym) |
 | `symbols.list` (MCP `symbols_list`) | `{builtin?}` | `{symbols: [{id, name, source, file?}], builtin?: [{type, variant, name}]}` |
 | `list_examples` | | `[{path, file, name, category, description}]` |
-| `open_example` | `{path}` or `{name}` (path, file name or title) | as `get_circuit` |
+| `open_example` | `{path}` or `{name}` (path, file name or title) | as `get_circuit`; the example opens as an unsaved copy (no file path), so edits and `save_circuit` never write to the shipped file (`save_circuit {path}` saves a copy) |
 | `import_file` | `{path}` or `{name, base64}`; `flat?`, `addSupplies?` (true), `open?` (true) | `{opened, name, report: {matched, unmatched, warnings, ...}, diags, counts}`: KiCad / EasyEDA Pro via bs-import |
 | `run_analysis` | as `simulate`, plus `out` (AC output net) | runs in the Analysis view the user sees (switches to split view when Follow AI is on); `{analysis, shown, elapsedMs, signals, points, measurements}`; `get_waveform` reads it |
 | `get_report` | `{out?, fftProbe?, maxChars? (12000), html?}` | `{out, bytes, text}`: the self-contained HTML report (`bspice report`), written to `out` (MCP default: next to the circuit or the temp folder), `text` = its readable content |
@@ -143,7 +143,7 @@ Notifications `{"jsonrpc":"2.0","method":"<event>","params":{…}}` after `subsc
 
 ## Errors
 
-JSON-RPC errors carry a full sentence naming the element and what to do. Codes: `-32601` unknown method, `-32602` bad params, `-32001` not authenticated (message gives the token path), `-32002` no window connected, `-32003` the window did not answer within 30 s, `-32010` the tool ran and failed (`data.diags` holds the Diags). MCP returns tool failures as results with `isError: true` and the same text.
+JSON-RPC errors carry a full sentence naming the element and what to do. Codes: `-32601` unknown method, `-32602` bad params, `-32001` not authenticated (message gives the token path), `-32002` no window connected, `-32003` the window did not answer within 30 s (600 s for `simulate` / `run_analysis`), `-32010` the tool ran and failed (`data.diags` holds the Diags). MCP returns tool failures as results with `isError: true` and the same text.
 
 ## The user's side
 

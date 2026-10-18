@@ -555,8 +555,15 @@ try {
       const proto = [];
       for (const m of ['constructor', 'toString', '__proto__', 'hasOwnProperty']) proto.push(code(await B.callAsAgent(m, {}, 'test')));
       C.clearDocDiags();
-      return { same, full, proto };
+      // results of a run belong to the document they were made on
+      B.lastSimulation.value = { analysis: 'tran', result: { t: [0, 1], series: [{ name: 'V(A)', unit: 'V', values: [0, 1] }] }, author: 'ai:test', time: 0 };
+      const before = code(await B.callAsAgent('get_waveform', { name: 'V(A)' }, 'test'));
+      C.openDoc({ bsc: 1, name: 'other', sim: { dt: 1e-6, speed: 1e-3, vRange: 10 }, parts: [], wires: [], labels: [], probes: [] });
+      const after = code(await B.callAsAgent('get_waveform', { name: 'V(A)' }, 'test'));
+      const meas = await B.callAsAgent('get_measurements', {}, 'test');
+      return { same, full, proto, stale: { before, after, last: meas.result?.last ?? null } };
     });
+    check('AI results are dropped when another document is opened', r.stale.before.startsWith('ok:') && r.stale.after === '-32010' && r.stale.last === null, JSON.stringify(r.stale));
     check('AI apply: a repeated invalid batch is rejected every time', r.same.every(c => c === '-32010'), r.same.join(', '));
     check('AI apply: rejection is reported even when the diagnostics list is full', r.full === '-32010', r.full);
     check('AI bridge: Object.prototype names are not methods', r.proto.every(c => c === '-32601'), r.proto.join(', '));

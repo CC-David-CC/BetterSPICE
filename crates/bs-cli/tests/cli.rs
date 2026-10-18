@@ -302,6 +302,14 @@ fn import_switch_before_the_file_keeps_the_file() {
     assert!(err.contains("cannot read") && err.contains("board.kicad_sch"), "the file argument was lost: {err}");
 }
 
+/// `bspice parts list <missing folder>` answered "0 part(s)" with exit 0, which looks like an empty library.
+#[test]
+fn parts_list_of_a_missing_folder_fails() {
+    let out = Command::new(bin()).args(["parts", "list", "no/such/folder"]).output().unwrap();
+    assert_eq!(out.status.code(), Some(1), "{}", String::from_utf8_lossy(&out.stderr));
+    assert!(String::from_utf8_lossy(&out.stderr).contains("not a folder"));
+}
+
 /// `--fstop inf` reached bs-engine and panicked (exit 101); it is a usage error now.
 #[test]
 fn ac_with_an_infinite_limit_is_a_diag_not_a_panic() {

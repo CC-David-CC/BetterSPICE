@@ -296,9 +296,15 @@ impl Headless {
                 return Err(e);
             }
         };
+        // the app's shape (docs/AGENT_API.md): {applied: true, summary, added}; `applied` used to be the list of
+        // summaries here, which `if (r.applied)`-style checks read as true even for an empty batch
+        let steps: Vec<String> = outs.iter().map(|o| o.summary.clone()).collect();
+        let summary = if steps.len() > 3 { format!("{} (+{})", steps[..3].join("; "), steps.len() - 3) } else { steps.join("; ") };
         Ok(json!({
-            "applied": outs.iter().map(|o| o.summary.clone()).collect::<Vec<_>>(),
+            "applied": !steps.is_empty(),
+            "summary": if steps.is_empty() { "No change (the ops left the circuit as it was).".to_string() } else { summary },
             "added": outs.iter().flat_map(|o| o.added.clone()).collect::<Vec<_>>(),
+            "steps": steps,
             "savedTo": saved,
         }))
     }
@@ -333,11 +339,12 @@ impl Headless {
                     self.path = Some(PathBuf::from(p));
                     self.no_save = false;
                 }
-                if self.path.is_none() {
-                    return Err(tool_err("save_circuit needs `path`: this circuit has never been saved."));
+                if self.path.is_none() || self.no_save {
+                    return Err(tool_err("save_circuit needs `path`: this circuit has never been saved (an opened example is an unsaved copy; pass `path` to save it)."));
                 }
                 self.doc_mut()?;
-                Ok(json!({"savedTo": self.persist()?}))
+                let saved = self.persist()?;
+                Ok(json!({"saved": saved.is_some(), "path": saved, "savedTo": saved}))
             }
             "apply" => {
                 let ops = a.get("ops").and_then(|v| v.as_array()).cloned().ok_or_else(|| tool_err("apply needs `ops`: an array of op objects."))?;
@@ -372,7 +379,10 @@ impl Headless {
             }
             "get_measurements" => {
                 let last = self.last.as_ref().ok_or_else(|| tool_err("No simulation results yet: call simulate first."))?;
-                Ok(measurements(last, a.get("names")))
+                // same shape as the app (docs/AGENT_API.md): {live, last: {analysis, measurements}}; the flat
+                // `analysis` / `measurements` keys stay for callers written against the headless-only form
+                let m = measurements(last, a.get("names"));
+                Ok(json!({"live": null, "last": {"analysis": m["analysis"], "measurements": m["measurements"]}, "analysis": m["analysis"], "measurements": m["measurements"]}))
             }
             "get_waveform" => {
                 let last = self.last.as_ref().ok_or_else(|| tool_err("No simulation results yet: call simulate first."))?;
@@ -1210,6 +1220,40 @@ mod platform_tests {
         h.call("add_part", &json!({"type": "res", "at": [30, 0]})).unwrap();
         assert!(std::fs::read_to_string(&copy).unwrap().contains("\"R3\""), "after save_circuit(path) edits are saved again");
         assert_eq!(std::fs::read_to_string(&ex).unwrap(), original);
+        let _ = std::fs::remove_dir_all(&dir);
+    }
+
+    /// Headless `get_measurements` has the shape the app returns (and docs/AGENT_API.md documents): `{live, last: {...}}`.
+    #[test]
+    fn get_measurements_has_the_same_shape_headless_and_in_the_app() {
+        let mut h = Headless::default();
+        h.last = Some(json!({"analysis": "tran", "t": [0.0, 1.0], "series": [{"name": "V(OUT)", "unit": "V", "values": [0.0, 2.0]}]}));
+        let r = h.call("get_measurements", &json!({})).unwrap();
+        assert_eq!(r["last"]["analysis"], "tran");
+        assert_eq!(r["last"]["measurements"]["V(OUT)"]["max"], 2.0);
+        assert!(r["live"].is_null());
+        assert_eq!(r["measurements"]["V(OUT)"]["final"], 2.0, "flat keys kept for existing callers");
+    }
+
+    /// `apply` and `save_circuit` answer with the fields docs/AGENT_API.md lists for the app: `applied` is a boolean
+    /// (it was the array of summaries) and `save_circuit` returns `{saved, path}`.
+    #[test]
+    fn apply_and_save_circuit_have_the_apps_shape() {
+        let dir = std::env::temp_dir().join(format!("bs-shape-{}", std::process::id()));
+        std::fs::create_dir_all(&dir).unwrap();
+        let mut h = Headless::default();
+        h.call("open_circuit", &json!({"json": {"bsc": 1, "name": "t", "parts": [], "wires": [], "labels": [], "probes": [], "sim": {}}})).unwrap();
+        let r = h.call("add_part", &json!({"type": "res", "at": [0, 0]})).unwrap();
+        assert_eq!(r["applied"], true, "{r}");
+        assert_eq!(r["summary"], "Added R1");
+        assert_eq!(r["added"], json!(["R1"]));
+        let none = h.call("apply", &json!({"ops": []})).unwrap();
+        assert_eq!(none["applied"], false, "{none}");
+        assert!(h.call("save_circuit", &json!({})).unwrap_err().message.contains("needs `path`"));
+        let f = dir.join("c.bsc");
+        let s = h.call("save_circuit", &json!({"path": f.to_string_lossy()})).unwrap();
+        assert_eq!(s["saved"], true, "{s}");
+        assert_eq!(s["path"], json!(f.to_string_lossy()));
         let _ = std::fs::remove_dir_all(&dir);
     }
 

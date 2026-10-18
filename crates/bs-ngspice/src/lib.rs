@@ -291,12 +291,16 @@ pub fn find_library() -> Option<PathBuf> {
     None
 }
 
-/// `\\?\C:\x` -> `C:\x` (canonicalize on Windows returns verbatim paths, which some loaders dislike).
+/// `\\?\C:\x` -> `C:\x` and `\\?\UNC\srv\share\x` -> `\\srv\share\x` (canonicalize on Windows returns verbatim
+/// paths, which LOAD_WITH_ALTERED_SEARCH_PATH and some loaders dislike; a DLL on a network share kept the prefix).
 fn strip_verbatim(p: PathBuf) -> PathBuf {
     let s = p.to_string_lossy();
+    if let Some(rest) = s.strip_prefix(r"\\?\UNC\") {
+        return PathBuf::from(format!(r"\\{rest}"));
+    }
     match s.strip_prefix(r"\\?\") {
-        Some(rest) if !rest.starts_with("UNC") => PathBuf::from(rest),
-        _ => p,
+        Some(rest) => PathBuf::from(rest),
+        None => p,
     }
 }
 
@@ -843,6 +847,13 @@ mod tests {
         }
         let last = *v.last().unwrap();
         assert!((last - (1.0 - (-5.0f64).exp())).abs() < 0.01, "final {last}");
+    }
+
+    #[test]
+    fn verbatim_prefix_is_stripped_for_drives_and_shares() {
+        assert_eq!(strip_verbatim(PathBuf::from(r"\\?\C:\a b\ngspice.dll")), PathBuf::from(r"C:\a b\ngspice.dll"));
+        assert_eq!(strip_verbatim(PathBuf::from(r"\\?\UNC\srv\share\ngspice.dll")), PathBuf::from(r"\\srv\share\ngspice.dll"));
+        assert_eq!(strip_verbatim(PathBuf::from(r"C:\plain\ngspice.dll")), PathBuf::from(r"C:\plain\ngspice.dll"));
     }
 
     /// A failed load (wrong path, DLL not installed yet) used to be cached for the life of the process: after

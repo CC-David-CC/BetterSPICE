@@ -167,6 +167,10 @@ pub fn run(pos: &[String], opts: &[(String, String)]) -> ExitCode {
                 eprintln!("bspice parts list: no parts/ folder found above the working directory; pass a folder or set BSPICE_PARTS.");
                 return ExitCode::from(1);
             };
+            if !dir.is_dir() {
+                eprintln!("bspice parts list: {} is not a folder. Pass an existing parts folder, or no argument to use the repository's parts/.", dir.display());
+                return ExitCode::from(1);
+            }
             let items = list(&dir, opt(&["query", "q"]).as_deref());
             for i in &items {
                 println!("{i}");
