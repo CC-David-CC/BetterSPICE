@@ -1,0 +1,22 @@
+{
+ "note": "2N3904, BC547B, TIP31C and 2N3906 at TEMP = -40 C (XTB, EG/XTI, ISE/NE, junction potentials).",
+ "analyses": [
+  {
+   "type": "op"
+  },
+  {
+   "type": "dc",
+   "source": "VB",
+   "start": 0,
+   "stop": 5,
+   "step": 0.05
+  },
+  {
+   "type": "ac",
+   "source": "VB",
+   "fstart": 10,
+   "fstop": 100000000.0,
+   "ppd": 10
+  }
+ ]
+}

@@ -1,0 +1,13 @@
+{
+ "note": "TIP31C card: 0/5 V pulse through 1 kOhm into the base, 20 Ohm collector load to 10 V (storage time, TF/TR).",
+ "analyses": [
+  {
+   "type": "op"
+  },
+  {
+   "type": "tran",
+   "stop": 4e-06,
+   "maxStep": 2e-09
+  }
+ ]
+}

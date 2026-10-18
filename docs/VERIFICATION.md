@@ -104,6 +104,7 @@ a wire stub ending in a net label or a ground symbol.
 | current_sources | idc, isin (sign convention): op, tran, ac |
 | rc_ladder50 | 50-node RC ladder: op, ac |
 | hier/hier_flags | hierarchical sheets, power flags, globals (net-name mapping): op, dc |
+| semi/ (33, AG18) | full ngspice diode (14) and Gummel-Poon BJT (19) cards: 1N4007, 1N4148, 1N5819, zeners, 2N3904, 2N3906, BC547B, 2N3055, MJE3055, TIP31C, 2SA1576A, full card, temperature -40 / 100 °C: op, dc, ac, tran |
 
 `bspice verify <dir> --all` also runs circuits without a sidecar: op, a transient from `sim.simulate` (or
 3 periods of the slowest periodic source) and AC on the first sine source. Circuits with approximate-class
@@ -111,7 +112,7 @@ parts are listed as SKIP with the parts named.
 
 ## Current results
 
-Latest (main after the AG10 step-control fixes): suite 28 / 28 circuits, 61 / 61 analyses, 409 / 409 signals pass (lc_highq added); examples 43 / 44 exact-class circuits pass (12 signals as PASS~, the one FAIL is ngspice stopping on h-bridge-motor); vendor 12 / 12.
+Latest (main after the AG10 step-control fixes): suite 61 / 61 circuits pass (28 + 33 AG18 semi circuits; lc_highq included); examples 43 / 44 exact-class circuits pass (12 signals as PASS~, the one FAIL is ngspice stopping on h-bridge-motor); vendor 12 / 12.
 
 ### First run (2026-10-18, main with the merged engine, before the fixes)
 
@@ -175,7 +176,7 @@ vref ±0.0 %, timer555 ±1.2 %. EXT_MODELS.md reference checks (closed forms or 
 tcouple, xtal, bridge, mov, inamp, mult, dcmotor, relay (coil current and contact time), solar,
 photodiode, led_rgb, lamp, digipot, charger; opto 0.33 %; timer556 1.2 %; audioamp 2.5 %; fuse 3.3 %
 (hot-resistance effect); boostic:async 8.8 %; darr:uln2003 14 % (F14); ota 78 % (F15). The full list with
-values is in verification/FINDINGS.md ("Approximate class"). Controllers: pwmctl:vmode (fsw, dmax) and supervisor:reset (delay) exact to 0.01 %, gatedrv:low 6.3 % (tpd plus the output edge).
+values is in verification/FINDINGS.md ("Approximate class"). Controllers: pwmctl:vmode (fsw, dmax; TL494 / TPS40200 examples within 0.04 % of their design Vout), pwmctl:cmode 0.42 % (UC3843 example), pwmctl:pfc_tm 7.1 % (on-time), pwmctl:llc 7.9 % (load amplitude vs ideal first harmonic), supervisor:reset 0.00 %, gatedrv:low 6.3 % (tpd plus the output edge).
 
 ## Reports
 

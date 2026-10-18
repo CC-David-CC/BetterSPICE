@@ -1,0 +1,15 @@
+{
+ "note": "Synthetic card with sidewall (JSW/NS/CJP/IKP), IKF/IKR, ISR/NR, tunnelling, AREA/PJ and NBV; sweep -14..1.2 V.",
+ "analyses": [
+  {
+   "type": "op"
+  },
+  {
+   "type": "dc",
+   "source": "V1",
+   "start": -14,
+   "stop": 1.2,
+   "step": 0.02
+  }
+ ]
+}

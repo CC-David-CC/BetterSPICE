@@ -37,6 +37,10 @@ pub enum Metric {
     AcPeakF { sig: &'static str },
     /// Value of a signal at a time (linear interpolation).
     At { sig: &'static str, t: f64 },
+    /// Mean width of the high pulses (mid-level crossings) between two times.
+    PulseWidth { sig: &'static str, t0: f64, t1: f64 },
+    /// Half the peak-to-peak value (amplitude) between two times.
+    Amp { sig: &'static str, t0: f64, t1: f64 },
 }
 
 impl Metric {
@@ -54,6 +58,8 @@ impl Metric {
             Metric::Duty { sig, .. } => format!("duty cycle of {sig}"),
             Metric::AcPeakF { sig } => format!("frequency of the |{sig}| peak"),
             Metric::At { sig, t } => format!("{sig} at {}", eng(*t, "s")),
+            Metric::PulseWidth { sig, .. } => format!("mean high-pulse width of {sig}"),
+            Metric::Amp { sig, t0, t1 } => format!("amplitude of {sig} {}..{}", eng(*t0, "s"), eng(*t1, "s")),
         }
     }
     pub fn unit(&self) -> &'static str {
@@ -68,7 +74,7 @@ impl Metric {
             Metric::AcDb { .. } => "dB",
             Metric::F3db { .. } | Metric::Freq { .. } | Metric::AcPeakF { .. } => "Hz",
             Metric::Slew { .. } => "V/s",
-            Metric::Delay { .. } => "s",
+            Metric::Delay { .. } | Metric::PulseWidth { .. } => "s",
             Metric::Duty { .. } => "",
             _ => "V",
         }
@@ -165,6 +171,31 @@ pub fn eval(m: &Metric, d: &Data) -> Result<f64, String> {
             measure(&x, &y).freq.ok_or_else(|| format!("{sig} does not oscillate between {t0} and {t1} s"))
         }
         Metric::At { sig, t } => Ok(crate::compare::interp(&d.x, need(sig)?, *t)),
+        Metric::Amp { sig, t0, t1 } => {
+            let (x, y) = window(&d.x, need(sig)?, *t0, *t1);
+            Ok(0.5 * measure(&x, &y).pp)
+        }
+        Metric::PulseWidth { sig, t0, t1 } => {
+            let (x, y) = window(&d.x, need(sig)?, *t0, *t1);
+            let m = measure(&x, &y);
+            let mid = 0.5 * (m.max + m.min);
+            let mut widths = vec![];
+            let mut up: Option<f64> = None;
+            for k in 1..x.len() {
+                let (a, b) = (y[k - 1], y[k]);
+                if a < mid && b >= mid {
+                    up = Some(x[k - 1] + (mid - a) / (b - a) * (x[k] - x[k - 1]));
+                } else if a >= mid && b < mid {
+                    if let Some(u) = up.take() {
+                        widths.push(x[k - 1] + (mid - a) / (b - a) * (x[k] - x[k - 1]) - u);
+                    }
+                }
+            }
+            if widths.is_empty() {
+                return Err(format!("{sig} has no complete high pulse between {t0} and {t1} s"));
+            }
+            Ok(widths.iter().sum::<f64>() / widths.len() as f64)
+        }
         Metric::AcPeakF { sig } => {
             let db = d.get_db(sig).ok_or_else(|| format!("no AC signal {sig}"))?;
             let k = (0..db.len()).max_by(|&i, &j| db[i].partial_cmp(&db[j]).unwrap_or(std::cmp::Ordering::Equal)).ok_or("empty AC data")?;
@@ -202,6 +233,8 @@ pub struct Fixture {
     /// Our circuit (compact parts list, "0" = ground); the block under test is `block`.
     pub parts: &'static [(&'static str, &'static str, &'static [&'static str], &'static str)],
     pub block: &'static str,
+    /// Run this circuit file (repository-relative, e.g. an example) instead of `parts`.
+    pub file: Option<&'static str>,
     pub reference: Reference,
     /// ".tran ..", ".ac dec ppd f0 f1" (source = `ac_source`) or ".dc SRC a b step".
     pub analysis: &'static str,
@@ -304,7 +337,14 @@ fn bsc(parts: &[(&str, &str, &[&str], &str)]) -> String {
 
 pub fn run_fixture(lib: Option<&Path>, f: &Fixture) -> ApproxResult {
     let mut r = ApproxResult { name: f.name.into(), device: f.device.into(), note: f.note.into(), ..Default::default() };
-    let c = match bs_engine::load(&bsc(f.parts)) {
+    let loaded = match f.file {
+        Some(rel) => {
+            let path = crate::repo_root().map(|r| r.join(rel)).unwrap_or_else(|| std::path::PathBuf::from(rel));
+            bs_engine::load_path(&path)
+        }
+        None => bs_engine::load(&bsc(f.parts)),
+    };
+    let c = match loaded {
         Ok(c) => c,
         Err(d) => {
             r.error = Some(format!("fixture does not load: {}", d.iter().map(|x| x.message.clone()).collect::<Vec<_>>().join(" | ")));
@@ -406,6 +446,7 @@ pub fn fixtures() -> Vec<Fixture> {
                 ("RL", "res", &["OUT", "0"], r#"{"r":10000}"#),
             ],
             block: "U1",
+            file: None,
             reference: Reference::Vendor { file: "Operational Amplifier/Lm358.mod", model: "LM358/NS", instance: "XU1 IN INN VCC VEE OUT LM358/NS" },
             analysis: ".ac dec 20 10 1e7",
             ac_source: "V1",
@@ -423,6 +464,7 @@ pub fn fixtures() -> Vec<Fixture> {
                 ("RL", "res", &["OUT", "0"], r#"{"r":10000}"#),
             ],
             block: "U1",
+            file: None,
             reference: Reference::Vendor { file: "Operational Amplifier/Lm358.mod", model: "LM358/NS", instance: "XU1 IN OUT VCC VEE OUT LM358/NS" },
             analysis: ".tran 10n 60u",
             ac_source: "",
@@ -442,6 +484,7 @@ pub fn fixtures() -> Vec<Fixture> {
                 ("RL", "res", &["OUT", "0"], r#"{"r":2000}"#),
             ],
             block: "U1",
+            file: None,
             reference: Reference::Vendor { file: "Operational Amplifier/Tl072.mod", model: "TL072", instance: "XU1 0 INN VCC VEE OUT TL072" },
             analysis: ".tran 2n 20u",
             ac_source: "",
@@ -459,6 +502,7 @@ pub fn fixtures() -> Vec<Fixture> {
                 ("RP", "res", &["OUT", "VCC"], r#"{"r":5000}"#),
             ],
             block: "U1",
+            file: None,
             reference: Reference::Vendor { file: "uncategorized/Bordodynovs Electronics Lib/sub/Occomp.lib", model: "LM393", instance: "XU1 INP INN VCC 0 OUT LM393" },
             analysis: ".tran 10n 60u",
             ac_source: "",
@@ -474,6 +518,7 @@ pub fn fixtures() -> Vec<Fixture> {
                 ("RL", "res", &["OUT", "0"], r#"{"r":10}"#),
             ],
             block: "U1",
+            file: None,
             reference: Reference::Vendor { file: "uncategorized/Bordodynovs Electronics Lib/sub/LM78xx.txt", model: "LM7805", instance: "XU1 IN 0 OUT LM7805" },
             analysis: ".dc VIN 0 15 0.05",
             ac_source: "",
@@ -491,6 +536,7 @@ pub fn fixtures() -> Vec<Fixture> {
                 ("RL", "res", &["OUT", "0"], r#"{"r":50}"#),
             ],
             block: "U1",
+            file: None,
             reference: Reference::Vendor { file: "uncategorized/Bordodynovs Electronics Lib/sub/regulators.lib", model: "LM317", instance: "XU1 IN ADJ OUT LM317" },
             analysis: ".dc VIN 0 15 0.05",
             ac_source: "",
@@ -508,6 +554,7 @@ pub fn fixtures() -> Vec<Fixture> {
                 ("R3", "res", &["R", "0"], r#"{"r":10000}"#),
             ],
             block: "U1",
+            file: None,
             reference: Reference::Vendor { file: "uncategorized/Bordodynovs Electronics Lib/sub/Sborka.lib", model: "TL431AS", instance: "XU1 K 0 R TL431AS" },
             analysis: ".dc VIN 0 15 0.05",
             ac_source: "",
@@ -525,6 +572,7 @@ pub fn fixtures() -> Vec<Fixture> {
                 ("RL2", "res", &["OUT2", "0"], r#"{"r":100}"#),
             ],
             block: "U1",
+            file: None,
             reference: Reference::Analytic(&[2.5 * 1000.0 / 1000.1, 2.5 * 100.0 / 100.1], "Vout = v * RL / (RL + rout)"),
             analysis: ".dc VIN 4 6 1",
             ac_source: "",
@@ -541,6 +589,7 @@ pub fn fixtures() -> Vec<Fixture> {
                 ("RL", "res", &["VOUT", "0"], r#"{"r":5}"#),
             ],
             block: "U1",
+            file: None,
             reference: Reference::Circuit(&[
                 ("V1", "vdc", &["IN", "0"], r#"{"v":12}"#),
                 ("VG", "vpulse", &["G", "SW"], r#"{"v1":0,"v2":10,"delay":0,"rise":2e-8,"fall":2e-8,"width":4.36e-6,"period":1e-5}"#),
@@ -569,6 +618,7 @@ pub fn fixtures() -> Vec<Fixture> {
                 ("R2", "res", &["FB", "0"], r#"{"r":10000}"#),
             ],
             block: "U1",
+            file: None,
             reference: Reference::Circuit(&[
                 ("V1", "vdc", &["IN", "0"], r#"{"v":12}"#),
                 ("VG", "vpulse", &["G", "SW"], r#"{"v1":0,"v2":10,"delay":0,"rise":2e-8,"fall":2e-8,"width":2.9e-6,"period":6.6667e-6}"#),
@@ -592,6 +642,7 @@ pub fn fixtures() -> Vec<Fixture> {
                 ("T1", "ntc", &["M", "0"], r#"{"r25":10000,"beta":3950,"t_amb":50}"#),
             ],
             block: "T1",
+            file: None,
             reference: Reference::Analytic(&[0.2640664091974305], "R(T) = r25 exp(B (1/T - 1/T25)) = 3588.18 Ohm; V = 1 V R / (R + 10 k)"),
             analysis: ".dc V1 0.5 1.5 0.5",
             ac_source: "",
@@ -607,6 +658,7 @@ pub fn fixtures() -> Vec<Fixture> {
                 ("T1", "rtd", &["M", "0"], r#"{"t_amb":100}"#),
             ],
             block: "T1",
+            file: None,
             reference: Reference::Analytic(&[0.12165553877429665], "R = r0 (1 + A T + B T^2) = 138.5055 Ohm (IEC 60751: 138.5055 Ohm)"),
             analysis: ".dc V1 0.5 1.5 0.5",
             ac_source: "",
@@ -623,6 +675,7 @@ pub fn fixtures() -> Vec<Fixture> {
                 ("RX", "res", &["X", "0"], r#"{"r":1000}"#),
             ],
             block: "TC1",
+            file: None,
             reference: Reference::Analytic(&[3.096e-3 * 1e6 / (1e6 + 10.0)], "NIST ITS-90 type K: E(100 °C) - E(25 °C) = 4.096 - 1.000 mV, 10 Ohm loop into 1 MOhm"),
             analysis: ".dc V1 0 1 1",
             ac_source: "",
@@ -639,6 +692,7 @@ pub fn fixtures() -> Vec<Fixture> {
                 ("RM", "res", &["B", "0"], r#"{"r":1}"#),
             ],
             block: "X1",
+            file: None,
             reference: Reference::Analytic(&[15997333.777703715], "fs = freq / (1 + cm / (2 (c0 + cl)))"),
             analysis: ".ac dec 20000 15.99e6 16.01e6",
             ac_source: "V1",
@@ -663,6 +717,7 @@ pub fn fixtures() -> Vec<Fixture> {
                 ("RO2", "res", &["OUT2", "0"], r#"{"r":10000}"#),
             ],
             block: "U1",
+            file: None,
             reference: Reference::Analytic(&[6871.4354428640145], "f = 1 / (ln2 (RA + 2 RB) C)"),
             analysis: ".tran 100n 3m",
             ac_source: "",
@@ -679,6 +734,7 @@ pub fn fixtures() -> Vec<Fixture> {
                 ("VC", "vdc", &["C", "0"], r#"{"v":5}"#),
             ],
             block: "U1",
+            file: None,
             reference: Reference::Analytic(&[1.2, -0.01], "LED drop vf at if_test; collector current ctr x if (IF = (5 - 1.2) / 380 = 10 mA)"),
             analysis: ".dc V1 0 6 0.05",
             ac_source: "",
@@ -696,6 +752,7 @@ pub fn fixtures() -> Vec<Fixture> {
                 ("RX", "res", &["X", "0"], r#"{"r":1000}"#),
             ],
             block: "B1",
+            file: None,
             reference: Reference::Analytic(&[1.0], "the + output is shorted to - : 1 A flows ac1 -> + (one forward diode, vf = 1.0 V at 1 A)"),
             analysis: ".dc V1 0 1 1",
             ac_source: "",
@@ -712,6 +769,7 @@ pub fn fixtures() -> Vec<Fixture> {
                 ("RX", "res", &["X", "0"], r#"{"r":1000}"#),
             ],
             block: "M1",
+            file: None,
             reference: Reference::Analytic(&[470.001], "V = v1ma + r_bulk x 1 mA"),
             analysis: ".dc V1 0 1 1",
             ac_source: "",
@@ -731,6 +789,7 @@ pub fn fixtures() -> Vec<Fixture> {
                 ("RL", "res", &["OUT", "0"], r#"{"r":10000}"#),
             ],
             block: "U1",
+            file: None,
             reference: Reference::Analytic(&[1.01], "out = ref + (1 + 2 rf / Rg) (V+ - V-) = 101 x 10 mV"),
             analysis: ".dc VP 2.0 2.02 0.01",
             ac_source: "",
@@ -745,6 +804,7 @@ pub fn fixtures() -> Vec<Fixture> {
                 ("M1", "dcmotor", &["P", "0"], r#"{"v_rated":12,"rpm_noload":3000,"i_stall":1.0,"i_noload":0.05}"#),
             ],
             block: "M1",
+            file: None,
             reference: Reference::Analytic(&[-0.05], "steady state at rated voltage draws i_noload (derived ke, b reproduce it exactly)"),
             analysis: ".dc V1 6 12 6",
             ac_source: "",
@@ -761,6 +821,7 @@ pub fn fixtures() -> Vec<Fixture> {
                 ("RL", "res", &["VCC", "OUT"], r#"{"r":55.5}"#),
             ],
             block: "U1",
+            file: None,
             reference: Reference::Analytic(&[0.9], "datasheet / model parameter vce_sat = 0.9 V at 200 mA (load 55.5 Ohm from 12 V: (12 - 0.9) / 55.5 = 200 mA)"),
             analysis: ".dc VIN 0 5 0.05",
             ac_source: "",
@@ -781,6 +842,7 @@ pub fn fixtures() -> Vec<Fixture> {
                 ("R2", "res", &["FB", "0"], r#"{"r":10000}"#),
             ],
             block: "U1",
+            file: None,
             reference: Reference::Circuit(&[
                 ("V1", "vdc", &["IN", "0"], r#"{"v":5}"#),
                 ("VG", "vpulse", &["G", "0"], r#"{"v1":0,"v2":5,"delay":0,"rise":5e-9,"fall":5e-9,"width":4.5e-7,"period":8.3333e-7}"#),
@@ -805,6 +867,7 @@ pub fn fixtures() -> Vec<Fixture> {
                 ("RL", "res", &["OUT", "0"], r#"{"r":1000}"#),
             ],
             block: "K1",
+            file: None,
             reference: Reference::Analytic(&[-0.035958192586327896, 0.005740210257942779], "i = V/R (1 - exp(-t R/L)); pick at i = vpick/R (t = 0.9902 ms), NO closes 0.95 t_op later (EXT_MODELS rate rule)"),
             analysis: ".tran 1u 8m",
             ac_source: "",
@@ -820,6 +883,7 @@ pub fn fixtures() -> Vec<Fixture> {
                 ("RL", "res", &["B", "0"], r#"{"r":10}"#),
             ],
             block: "F1",
+            file: None,
             reference: Reference::Analytic(&[0.029960177357881597], "t = -tau ln(1 - i2t / (i^2 tau)), tau = i2t / itrip^2, i = 50 V / 10.1 Ohm (cold r 0.1 Ohm)"),
             analysis: ".tran 10u 60m",
             ac_source: "",
@@ -838,6 +902,7 @@ pub fn fixtures() -> Vec<Fixture> {
                 ("RX", "res", &["X", "0"], r#"{"r":1000}"#),
             ],
             block: "S1",
+            file: None,
             reference: Reference::Analytic(&[0.6, 0.1], "datasheet Voc and Isc the single-diode model is fitted to (rsh 1 kOhm takes 0.6 mA at Voc)"),
             analysis: ".dc V1 0 1 1",
             ac_source: "",
@@ -852,6 +917,7 @@ pub fn fixtures() -> Vec<Fixture> {
                 ("D1", "photodiode", &["0", "K"], r#"{"s_lux":5e-8,"lux":100,"i_dark":2e-9}"#),
             ],
             block: "D1",
+            file: None,
             reference: Reference::Analytic(&[-(5e-8 * 100.0 + 2e-9)], "light current s_lux x lux plus dark current, flowing cathode -> anode (out of V1's + pin: negative)"),
             analysis: ".dc V1 4 5 1",
             ac_source: "",
@@ -870,6 +936,7 @@ pub fn fixtures() -> Vec<Fixture> {
                 ("RX", "res", &["X", "0"], r#"{"r":1000}"#),
             ],
             block: "D1",
+            file: None,
             reference: Reference::Analytic(&[2.0], "vf_r at if_test (is fitted to it)"),
             analysis: ".dc V1 0 1 1",
             ac_source: "",
@@ -884,6 +951,7 @@ pub fn fixtures() -> Vec<Fixture> {
                 ("L1", "lamp", &["A", "0"], r#"{"v_rated":12,"p_rated":5,"tau":0.05}"#),
             ],
             block: "L1",
+            file: None,
             reference: Reference::Analytic(&[-5.0 / 12.0], "steady current P / V at rated voltage"),
             analysis: ".tran 100u 0.6",
             ac_source: "",
@@ -902,6 +970,7 @@ pub fn fixtures() -> Vec<Fixture> {
                 ("RL", "res", &["W", "0"], r#"{"r":10000}"#),
             ],
             block: "U1",
+            file: None,
             reference: Reference::Analytic(&[0.6], "W = (X1 - X2)(Y1 - Y2) / 10 + Z"),
             analysis: ".dc VX 1 2 1",
             ac_source: "",
@@ -918,6 +987,7 @@ pub fn fixtures() -> Vec<Fixture> {
                 ("RL", "res", &["OUT", "0"], r#"{"r":8}"#),
             ],
             block: "U1",
+            file: None,
             reference: Reference::Analytic(&[26.020599913279625], "20 log10(20) dB"),
             analysis: ".ac dec 10 100 10000",
             ac_source: "V1",
@@ -933,6 +1003,7 @@ pub fn fixtures() -> Vec<Fixture> {
                 ("RL", "res", &["W", "0"], r#"{"r":1e9}"#),
             ],
             block: "U1",
+            file: None,
             reference: Reference::Analytic(&[5.0 * 50.0 / 99.0], "100 taps = 99 segments (X9C103 datasheet): wiper at code / (steps - 1) of the track, 5 V x 50 / 99"),
             analysis: ".dc VCC 4 5 1",
             ac_source: "",
@@ -951,6 +1022,7 @@ pub fn fixtures() -> Vec<Fixture> {
                 ("R2", "res", &["CHG", "VCC"], r#"{"r":10000}"#),
             ],
             block: "U1",
+            file: None,
             reference: Reference::Analytic(&[1.0], "Ichg = k_prog / R_PROG = 1200 V / 1200 Ohm, flowing into the battery's + pin (pin currents are into the part: I(VB) = +1 A)"),
             analysis: ".dc VB 3.6 3.7 0.1",
             ac_source: "",
@@ -969,6 +1041,7 @@ pub fn fixtures() -> Vec<Fixture> {
                 ("RL", "res", &["OUT", "0"], r#"{"r":1000}"#),
             ],
             block: "U1",
+            file: None,
             reference: Reference::Analytic(&[0.0019328790304788037], "Iout = Iabc tanh(dV / 2VT) into 1 k (VT at 27 °C)"),
             analysis: ".dc VP 0 0.001 0.001",
             ac_source: "",
@@ -984,6 +1057,7 @@ pub fn fixtures() -> Vec<Fixture> {
                 ("RL", "res", &["OUT", "0"], r#"{"r":100000}"#),
             ],
             block: "U1",
+            file: None,
             reference: Reference::Analytic(&[1e-3 + 0.84e-6 + 2e-3], "VIN crosses vth 4.2 V at 1 ms + 0.84 us, OUT releases `delay` = 2 ms later"),
             analysis: ".tran 1u 5m",
             ac_source: "",
@@ -1000,6 +1074,7 @@ pub fn fixtures() -> Vec<Fixture> {
                 ("RL", "res", &["OUT", "0"], r#"{"r":1000}"#),
             ],
             block: "U1",
+            file: None,
             reference: Reference::Analytic(&[5e-8], "output crosses VDD / 2 tpd after the input edge (edge time not included)"),
             analysis: ".tran 1n 3e-5",
             ac_source: "",
@@ -1008,7 +1083,7 @@ pub fn fixtures() -> Vec<Fixture> {
         },
         Fixture {
             name: "PWM controller (pwmctl vmode) open loop at max duty: frequency and dmax",
-            device: "pwmctl",
+            device: "pwmctl:vmode",
             parts: &[
                 ("VIN", "vdc", &["VIN", "0"], r#"{"v":12}"#),
                 ("U1", "pwmctl:vmode", &["VIN", "0", "0", "COMP", "0", "GATE", "SS", "VIN", "RT"], r#"{"fsw":200000,"dmax":0.9,"ss_time":0}"#),
@@ -1018,11 +1093,72 @@ pub fn fixtures() -> Vec<Fixture> {
                 ("RT", "res", &["RT", "0"], r#"{"r":10000}"#),
             ],
             block: "U1",
+            file: None,
             reference: Reference::Analytic(&[200000.0, 0.9], "FB at 0 V: the error amplifier saturates and the duty clamps at dmax; frequency fsw"),
             analysis: ".tran 10n 1e-4",
             ac_source: "",
             metrics: vec![Freq { sig: "V(GATE)", t0: 5e-5, t1: 1e-4 }, Duty { sig: "V(GATE)", t0: 5e-5, t1: 1e-4 }],
             note: "DEVICES.md pwmctl: fsw, dmax.",
+        },
+        Fixture {
+            name: "example TL494-class buck 12 V -> 5 V (pwmctl vmode, 100 kHz)",
+            device: "pwmctl:vmode",
+            parts: &[],
+            block: "U1",
+            file: Some("examples/power-management/tl494-buck-12v-to-5v.bsc"),
+            reference: Reference::Analytic(&[5.0, 100000.0], "design targets: Vout = 0.8 V x (1 + 52.5 k / 10 k), fsw"),
+            analysis: ".tran 2e-7 8e-3",
+            ac_source: "",
+            metrics: vec![Mean { sig: "V(VOUT)", t0: 7e-3, t1: 8e-3 }, Freq { sig: "V(SW)", t0: 7e-3, t1: 8e-3 }],
+            note: "Controller example (docs: reaches 5.0 V in about 6 ms).",
+        },
+        Fixture {
+            name: "example TPS40200-class buck + bootstrap driver 12 V -> 3.32 V (200 kHz)",
+            device: "pwmctl:vmode",
+            parts: &[],
+            block: "U1",
+            file: Some("examples/power-management/tps40200-buck-bootstrap-driver.bsc"),
+            reference: Reference::Analytic(&[3.318, 200000.0], "design targets: Vout = 0.7 V x (1 + 37.4 k / 10 k), fsw"),
+            analysis: ".tran 1e-7 8e-3",
+            ac_source: "",
+            metrics: vec![Mean { sig: "V(VOUT)", t0: 7e-3, t1: 8e-3 }, Freq { sig: "V(SW)", t0: 7e-3, t1: 8e-3 }],
+            note: "Controller + gatedrv high_boot example.",
+        },
+        Fixture {
+            name: "example UC3843-class current-mode boost 12 V -> 24 V (100 kHz)",
+            device: "pwmctl:cmode",
+            parts: &[],
+            block: "U1",
+            file: Some("examples/power-management/uc3843-boost-12v-to-24v.bsc"),
+            reference: Reference::Analytic(&[24.0, 100000.0], "design targets: Vout = 2.5 V x (1 + 86.4 k / 10 k), fsw"),
+            analysis: ".tran 2e-7 1e-2",
+            ac_source: "",
+            metrics: vec![Mean { sig: "V(VOUT)", t0: 9e-3, t1: 1e-2 }, Freq { sig: "V(GATE)", t0: 9e-3, t1: 1e-2 }],
+            note: "Peak-current-mode example.",
+        },
+        Fixture {
+            name: "example L6562-class transition-mode PFC: on-time at COMP 1.5 V",
+            device: "pwmctl:pfc_tm",
+            parts: &[],
+            block: "U1",
+            file: Some("examples/power-management/pfc-transition-mode-boost.bsc"),
+            reference: Reference::Analytic(&[5e-6], "the example's design: COMP held at 1.5 V gives a 5 us on-time"),
+            analysis: ".tran 5e-7 1e-2",
+            ac_source: "",
+            metrics: vec![PulseWidth { sig: "V(GATE)", t0: 2e-3, t1: 1e-2 }],
+            note: "Transition-mode PFC example.",
+        },
+        Fixture {
+            name: "example LLC half bridge at resonance (Lr 50 uH, Cr 50 nF)",
+            device: "pwmctl:llc",
+            parts: &[],
+            block: "U1",
+            file: Some("examples/power-management/llc-half-bridge-resonance.bsc"),
+            reference: Reference::Analytic(&[100658.42420897409, 63.66197723675813], "f0 = 1 / (2 pi sqrt(Lr Cr)); first-harmonic load amplitude 2 Vbus / pi"),
+            analysis: ".tran 2e-7 6e-4",
+            ac_source: "",
+            metrics: vec![Freq { sig: "V(SW)", t0: 3e-4, t1: 6e-4 }, Amp { sig: "V(VO)", t0: 4e-4, t1: 6e-4 }],
+            note: "LLC example (docs: about 59 V after dead time and body diodes, vs the ideal 63.7 V).",
         },
         Fixture {
             name: "555 astable vs closed form (1 k, 10 k, 10 nF)",
@@ -1037,6 +1173,7 @@ pub fn fixtures() -> Vec<Fixture> {
                 ("RO", "res", &["OUT", "0"], r#"{"r":10000}"#),
             ],
             block: "U1",
+            file: None,
             reference: Reference::Analytic(&[1.0 / (0.693 * (1000.0 + 2.0 * 10000.0) * 1e-8), (1000.0 + 10000.0) / (1000.0 + 2.0 * 10000.0)], "f = 1 / (ln2 (RA + 2 RB) C), duty = (RA + RB) / (RA + 2 RB)"),
             analysis: ".tran 100n 3m",
             ac_source: "",

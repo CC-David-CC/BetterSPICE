@@ -1491,3 +1491,16 @@ pub fn si(s: &str) -> f64 {
     };
     num.parse::<f64>().map(|v| v * mult).unwrap_or(f64::NAN)
 }
+
+/// Repository root: the first ancestor of the working directory (or the executable) that holds
+/// `examples/` and `Cargo.toml`.
+pub fn repo_root() -> Option<PathBuf> {
+    let mut c: Vec<PathBuf> = vec![];
+    if let Ok(d) = std::env::current_dir() {
+        c.extend(d.ancestors().map(|p| p.to_path_buf()));
+    }
+    if let Ok(e) = std::env::current_exe() {
+        c.extend(e.ancestors().map(|p| p.to_path_buf()));
+    }
+    c.into_iter().find(|p| p.join("examples").is_dir() && p.join("Cargo.toml").is_file())
+}
