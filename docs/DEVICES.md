@@ -138,6 +138,12 @@ All digital outputs are sources with finite edge time; digital buses and states 
 | `amux` | `1x8` (4051), `2x4` (4052), `3x2` (4053), `1x16`, `spst_quad` (4066) | per channel I/O pins, common pins, select pins S0…, EN (active low), VDD, VSS | `ron` (100), `roff` (1e9), `vth` (vdd/2), `tsw` (1e-7) | select pins decoded each step; EN high opens all channels; on-resistance between selected channel and common |
 | `opto` | `transistor`, `darlington`, `triac` | anode, cathode, collector, emitter (triac: mt1, mt2) | `ctr` (1.0), `vf` (1.2), `vce_sat` (0.2) | LED drives a CTR-scaled collector current |
 
+## Generic subcircuit / IC
+
+| type | pins | params | physics |
+|---|---|---|---|
+| `subckt` | from `pinout` ("name:side name:side …", sides l/r/t/b), drawn as the generic IC box | `title`, `model` (vendor `.subckt` name), `lib` (file), `pinmap` (our pin index → subckt node order), `pinout` | with a vendor model: runs in ngspice (accurate mode; the live view uses the behavioural equivalent if one exists for the model's kind, otherwise shows "accurate-only" and is excluded from live with a clear Diag `E_MODEL` naming the part). Without a model: no physics, pins left open, warning Diag "X3 has no model: assign one". Importers use it for unrecognised symbols. |
+
 ## Measurement (no physics)
 
 `probe` (kind v / i / vd), `label` (net name). Both live in `.bsc` under `probes` / `labels`, not `parts`.
