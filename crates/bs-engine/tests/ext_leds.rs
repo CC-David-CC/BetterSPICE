@@ -1,7 +1,6 @@
 //! LED assemblies and lamps (DEVICES_EXT B6).
 mod common;
 use bs_engine::analysis;
-use bs_engine::*;
 use common::*;
 
 #[test]
