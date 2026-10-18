@@ -1,0 +1,15 @@
+{
+ "note": "L1NSUB card (level 1): Vds = 3 V through 1 Ohm, Vgs swept -1..4 V; body to source.",
+ "analyses": [
+  {
+   "type": "op"
+  },
+  {
+   "type": "dc",
+   "source": "VG",
+   "start": -1,
+   "stop": 4,
+   "step": 0.025
+  }
+ ]
+}

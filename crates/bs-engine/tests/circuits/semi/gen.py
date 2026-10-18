@@ -297,6 +297,153 @@ def bjt_set():
     )
 
 
+# ------------------------------------------------------------------ MOSFETs
+# vendor cards (PSpice-only extras such as RG/RB/RDS/N dropped, as the model mapper does;
+# model-card L/W go on the instance)
+DN2530 = {"level": 3, "rs": 0.25, "nsub": 5.0e14, "delta": 0.1, "kappa": 0.20, "tpg": 1, "cgdo": 3.1716e-10, "rd": 7.0, "vto": -2.20, "vmax": 1.0e7, "eta": 0.0223089, "nfs": 6.6e10, "tox": 750e-10, "ld": 1.698e-9, "uo": 862.425, "xj": 6.4666e-7, "theta": 1.0e-5, "cgso": 2.50e-9, "l": 3.0e-6, "w": 59e-3, "kp": 12e-6}
+LND150 = {"level": 3, "rs": 150.0, "nsub": 5.0e13, "delta": 0.1, "kappa": 1.0, "tpg": 1, "cgdo": 2.1716e-12, "rd": 40.0, "vto": -2.0, "vmax": 1.0e8, "eta": 0.1, "nfs": 6.6e10, "tox": 1.0e-7, "ld": 1.698e-9, "uo": 862.425, "xj": 6.4666e-7, "theta": 1.0e-5, "cgso": 5.09e-10, "l": 10.0e-6, "w": 600e-6}
+MCORE = {"level": 3, "vmax": 2537.44, "theta": 0.239872, "eta": 0.0160853, "vto": 3.40431, "kp": 142.441, "tnom": 25, "is": 1e-30, "kappa": 0.10591, "nsub": 3.04475e13, "gamma": 0.303769, "phi": 0.482277, "rd": 0.011728, "rs": 0.00112659}
+IXFH58 = {"level": 3, "l": 2e-6, "w": 58, "kp": 1.043e-6, "rs": 10e-3, "rd": 24.491e-3, "vto": 3.6288, "tox": 2e-6, "cgso": 154.48e-12, "cgdo": 7.6e-12, "cbd": 3.6792e-9, "mj": 1.0215, "pb": 3, "is": 11.429e-6, "gamma": 0, "kappa": 0}
+SILM1 = {"level": 3, "kp": 5.6117e-1, "vto": 1.000010}
+SILM1P = {"level": 3, "kp": 8.3042e-2, "vto": -9.996929e-1}
+HC_N = {"level": 2, "kp": 45.3e-6, "vto": 0.72, "tox": 51.5e-9, "nsub": 2800e12, "gamma": 0.94, "phi": 0.65, "vmax": 150e3, "rs": 40, "rd": 40, "xj": 110e-9, "ld": 520e-9, "delta": 0.315, "cj": 0.71e-3, "cgso": 10e-9, "cgdo": 10e-9, "cgbo": 10e-9, "cjsw": 2e-9, "l": 5e-6, "w": 50e-6, "ad": 2e-10, "as": 2e-10, "pd": 60e-6, "ps": 60e-6}
+HC_P = {"level": 2, "kp": 22.1e-6, "vto": -0.71, "tox": 51.5e-9, "nsub": 33000e12, "gamma": 0.92, "phi": 0.65, "vmax": 970e3, "rs": 80, "rd": 80, "xj": 630e-9, "ld": 230e-9, "delta": 2.24, "cj": 0.71e-3, "cgso": 10e-9, "cgdo": 10e-9, "cgbo": 10e-9, "cjsw": 2e-9, "l": 5e-6, "w": 100e-6, "ad": 4e-10, "as": 4e-10, "pd": 110e-6, "ps": 110e-6}
+L1FULL = {"level": 1, "vto": 0.8, "kp": 1.1e-4, "gamma": 0.45, "phi": 0.7, "lambda": 0.03, "rd": 15, "rs": 12, "is": 1e-15, "pb": 0.75, "cgso": 2e-10, "cgdo": 2e-10, "cgbo": 1e-10,
+          "cj": 3e-4, "mj": 0.45, "cjsw": 3e-10, "mjsw": 0.3, "js": 1e-4, "tox": 2e-8, "ld": 0.2e-6, "fc": 0.5, "l": 2e-6, "w": 40e-6, "ad": 1e-10, "as": 1e-10, "pd": 50e-6, "ps": 50e-6}
+L1NSUB = {"level": 1, "tox": 25e-9, "nsub": 1e16, "nss": 1e10, "tpg": 1, "uo": 550, "lambda": 0.02, "rsh": 20, "nrd": 2, "nrs": 1.5, "l": 1e-6, "w": 20e-6}
+L2NFS = {"level": 2, "vto": 0.9, "tox": 40e-9, "nsub": 5e15, "uo": 650, "ucrit": 5e4, "uexp": 0.15, "nfs": 1e11, "xj": 0.4e-6, "neff": 2, "delta": 0.5, "l": 3e-6, "w": 30e-6, "cgso": 3e-10, "cgdo": 3e-10}
+
+
+def mos_set():
+    for key, ty, card, vg, vd in [
+        ("dn2530", "nmos", DN2530, (-3, 3), 10),
+        ("lnd150", "nmos", LND150, (-3, 2), 20),
+        ("mcore", "nmos", MCORE, (0, 8), 10),
+        ("ixfh58", "nmos", IXFH58, (0, 8), 10),
+        ("silm1", "nmos", SILM1, (0, 5), 10),
+        ("hc_n", "nmos", HC_N, (0, 5), 5),
+        ("l1full", "nmos", L1FULL, (0, 5), 5),
+        ("l1nsub", "nmos", L1NSUB, (-1, 4), 3),
+        ("l2nfs", "nmos", L2NFS, (0, 4), 5),
+    ]:
+        write(
+            f"mos_{key}_transfer",
+            f"MOSFET {key.upper()} transfer",
+            f"{key.upper()} card (level {card['level']}): Vds = {vd} V through 1 Ohm, Vgs swept {vg[0]}..{vg[1]} V; body to source.",
+            [("VD", "vdc", ["DD", "0"], {"v": vd}), ("RD", "res", ["DD", "D"], {"r": 1}), ("VG", "vdc", ["G", "0"], {"v": (vg[0] + vg[1]) / 2}), ("M1", ty, ["D", "G", "0", "0"], card)],
+            [op(), dc("VG", vg[0], vg[1], (vg[1] - vg[0]) / 200)],
+        )
+        write(
+            f"mos_{key}_output",
+            f"MOSFET {key.upper()} output",
+            f"{key.upper()} card: Vgs = {vg[1]} V, Vds swept -1..{vd} V through 1 Ohm (linear, saturation, reverse mode).",
+            [("VD", "vdc", ["DD", "0"], {"v": vd / 2}), ("RD", "res", ["DD", "D"], {"r": 1}), ("VG", "vdc", ["G", "0"], {"v": vg[1]}), ("M1", ty, ["D", "G", "0", "0"], card)],
+            [op(), dc("VD", -1, vd, vd / 100)],
+        )
+    # body effect: bulk at -2 V
+    for key, card in [("l1full", L1FULL), ("hc_n", HC_N), ("dn2530", DN2530), ("l2nfs", L2NFS)]:
+        write(
+            f"mos_{key}_body",
+            f"MOSFET {key.upper()} body effect",
+            f"{key.upper()} card: source at 0, bulk swept 0..-3 V, Vgs 3 V, Vds 2 V (GAMMA/NSUB threshold shift).",
+            [("VD", "vdc", ["D", "0"], {"v": 2}), ("VG", "vdc", ["G", "0"], {"v": 3}), ("VB", "vdc", ["B", "0"], {"v": -1}), ("M1", "nmos", ["D", "G", "0", "B"], card)],
+            [op(), dc("VB", -3, 0.3, 0.03)],
+        )
+    # CMOS inverter with the CD4069UB-style level-2 pair: DC transfer, AC around the switching point, transient
+    write(
+        "mos_cmos_l2_inverter",
+        "CMOS inverter, level 2",
+        "HC_NMOS / HC_PMOS level-2 cards (CD4069UB style) at 5 V: transfer curve, AC at 2.5 V, 1 MHz square drive into 10 pF.",
+        [
+            ("VDD", "vdc", ["VDD", "0"], {"v": 5}),
+            ("VIN", "vdc", ["IN", "0"], {"v": 2.5}),
+            ("MP", "pmos", ["OUT", "IN", "VDD", "VDD"], HC_P),
+            ("MN", "nmos", ["OUT", "IN", "0", "0"], HC_N),
+            ("CL", "cap", ["OUT", "0"], {"c": 10e-12}),
+        ],
+        [op(), dc("VIN", 0, 5, 0.02), ac("VIN", 1e3, 1e10, 10)],
+    )
+    write(
+        "mos_cmos_l2_tran",
+        "CMOS inverter switching, level 2",
+        "HC level-2 inverter driven by a 0/5 V 1 MHz pulse (20 ns edges) into 10 pF: Meyer, overlap and junction charges.",
+        [
+            ("VDD", "vdc", ["VDD", "0"], {"v": 5}),
+            ("VIN", "vpulse", ["IN", "0"], {"v1": 0, "v2": 5, "delay": 1e-7, "rise": 2e-8, "fall": 2e-8, "width": 4.8e-7, "period": 1e-6}),
+            ("MP", "pmos", ["OUT", "IN", "VDD", "VDD"], HC_P),
+            ("MN", "nmos", ["OUT", "IN", "0", "0"], HC_N),
+            ("CL", "cap", ["OUT", "0"], {"c": 10e-12}),
+        ],
+        [op(), tran(2.5e-6, 2e-9)],
+    )
+    # level-3 PMOS / NMOS inverter (Siliconix core cards)
+    write(
+        "mos_l3_inverter",
+        "Inverter, level 3 cores",
+        "Siliconix-style level-3 NMOS/PMOS core cards as an inverter at 10 V with 100 Ohm gate resistors; transfer and AC.",
+        [
+            ("VDD", "vdc", ["VDD", "0"], {"v": 10}),
+            ("VIN", "vdc", ["IN", "0"], {"v": 5}),
+            ("RG", "res", ["IN", "G"], {"r": 100}),
+            ("MP", "pmos", ["OUT", "G", "VDD", "VDD"], dict(SILM1P, w=1e-3)),
+            ("MN", "nmos", ["OUT", "G", "0", "0"], dict(SILM1, w=1e-4)),
+            ("RL", "res", ["OUT", "0"], {"r": 1e5}),
+        ],
+        [op(), dc("VIN", 0, 10, 0.05), ac("VIN", 1e3, 1e9, 10)],
+    )
+    # common-source amplifier, AC and transient (level 1 full and level 3 depletion)
+    for key, card, vgs, rl in [("l1full", L1FULL, 1.6, 5e3), ("dn2530", DN2530, -1.0, 20), ("l2nfs", L2NFS, 1.6, 5e3)]:
+        write(
+            f"mos_{key}_cs",
+            f"CS amplifier {key.upper()}",
+            f"{key.upper()} card: gate bias {vgs} V + 10 mV 10 kHz, {rl} Ohm drain load to 10 V; AC to 1 GHz and transient.",
+            [
+                ("VDD", "vdc", ["VDD", "0"], {"v": 10}),
+                ("VG", "vsin", ["G", "0"], {"amp": 0.01, "freq": 1e4, "offset": vgs, "phase": 90}),
+                ("RL", "res", ["VDD", "D"], {"r": rl}),
+                ("M1", "nmos", ["D", "G", "0", "0"], card),
+            ],
+            [op(), ac("VG", 10, 1e9, 10), tran(2e-4, 2e-7)],
+        )
+    # switching with gate resistance (power level-3 core)
+    write(
+        "mos_mcore_switch",
+        "Power MOSFET core switching",
+        "mcoremod level-3 core (TNOM 25) with external 1 nF / 200 pF gate caps: 0/10 V gate pulse through 10 Ohm, 10 Ohm load to 20 V.",
+        [
+            ("VDD", "vdc", ["VDD", "0"], {"v": 20}),
+            ("VG", "vpulse", ["IN", "0"], {"v1": 0, "v2": 10, "delay": 1e-7, "rise": 1e-8, "fall": 1e-8, "width": 1e-6, "period": 2e-6}),
+            ("RG", "res", ["IN", "G"], {"r": 10}),
+            ("RL", "res", ["VDD", "D"], {"r": 10}),
+            ("M1", "nmos", ["D", "G", "0", "0"], dict(MCORE, cgs=1e-9, cgd=2e-10)),
+        ],
+        [op(), tran(3e-6, 2e-9)],
+    )
+    # (an IXFH58N20 switching bench is not included: ngspice-47 itself stops with
+    # "timestep too small" on that card at the first gate edge)
+    # temperature
+    for tdeg in (-40, 100):
+        write(
+            f"mos_temp_{'m' if tdeg < 0 else ''}{abs(tdeg)}",
+            f"MOSFETs at {tdeg} C",
+            f"Level 1 (full), level 2 (HC_NMOS) and level 3 (DN2530) at TEMP = {tdeg} C, Vds 3 V through 100 Ohm, Vgs swept.",
+            [
+                ("VD", "vdc", ["DD", "0"], {"v": 3}),
+                ("VG", "vdc", ["G", "0"], {"v": 2}),
+                ("R1", "res", ["DD", "D1"], {"r": 100}),
+                ("M1", "nmos", ["D1", "G", "0", "0"], dict(L1FULL, temp=tdeg)),
+                ("R2", "res", ["DD", "D2"], {"r": 100}),
+                ("M2", "nmos", ["D2", "G", "0", "0"], dict(HC_N, temp=tdeg)),
+                ("R3", "res", ["DD", "D3"], {"r": 100}),
+                ("M3", "nmos", ["D3", "G", "0", "0"], dict(DN2530, temp=tdeg)),
+                ("R4", "res", ["DD", "D4"], {"r": 100}),
+                ("M4", "nmos", ["D4", "G", "0", "0"], dict(L1NSUB, temp=tdeg, tnom=40)),
+            ],
+            [op(), dc("VG", -3, 5, 0.04)],
+        )
+
+
 if __name__ == "__main__":
     diode_set()
     bjt_set()
+    mos_set()

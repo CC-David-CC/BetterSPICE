@@ -25,7 +25,7 @@ mod mos;
 pub use bjt::{Bjt, BjtModel};
 pub use diode::{Diode, DiodeModel};
 pub use jfet::Jfet;
-pub use mos::Mos;
+pub use mos::{Mos, MosModel};
 
 use crate::device::Device;
 use crate::engine::{LoadCtx, Setup, States};
