@@ -389,3 +389,18 @@ export function partById(id: string): BscPart | undefined { return doc.peek().pa
 export function zoomBy(f: number) { const v = view.peek(); view.value = { zoom: Math.min(5, Math.max(0.1, v.zoom * f)), cx: v.cx, cy: v.cy, animate: true }; }
 export function zoomIn() { zoomBy(1.25); }
 export function zoomOut() { zoomBy(1 / 1.25); }
+
+/* ------------------------------------------------------------ annotations (pinned notes) */
+export interface Annotation { id: number; at: Pt; text: string; author: Author; time: number }
+/** Pinned notes on the canvas (AI `annotate`, or the user). Drawn by the editor; click a note to dismiss it. */
+export const annotations = signal<Annotation[]>([]);
+let annSeq = 0;
+/** Pin a note at a grid point. Returns its id. (The agent bridge calls this for `annotate`.) */
+export function annotate(at: Pt, text: string, author: Author = 'user'): number {
+  const a: Annotation = { id: ++annSeq, at: [at[0], at[1]], text: String(text), author, time: Date.now() };
+  annotations.value = [...annotations.peek(), a];
+  if (author.startsWith('ai:')) moveAiCursor(author.slice(3), a.at, `Note: ${a.text.length > 40 ? a.text.slice(0, 37) + '…' : a.text}`);
+  return a.id;
+}
+export function removeAnnotation(id: number) { annotations.value = annotations.peek().filter(a => a.id !== id); }
+export function clearAnnotations() { annotations.value = []; }

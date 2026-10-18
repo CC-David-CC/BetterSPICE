@@ -1,8 +1,8 @@
 // WasmEngine: adapter over the Rust engine compiled with wasm-bindgen (crates/bs-wasm -> ui/src/engine/wasm/pkg,
 // built by scripts/build-wasm.ps1 with --target web). API (AG2, crates/bs-wasm/src/lib.rs):
 //   new Engine(json)            throws EngineError { message, diags }
-//   advance(simSec, maxWallMs)  -> { steps, rejected, t, advanced, budget_hit, wall_ms, diags, stopped }
-//   frame()                     -> { t, dt, iters, nodeV, pinI (flat), pinOffsets, power, state }
+//   advance(simSec, maxSteps)   -> { steps, rejected, t, advanced, budget_hit, wall_ms, diags, stopped }
+//   frame()                     -> { t, dt, iters, nodeV, pinI (per part), pinIFlat, pinOffsets, power, state, netOfPoint }
 //   netOfPoint()                -> { "x,y": net }   (changes only on edit)
 //   partIds()                   -> engine part order (order of pinOffsets)
 //   setParam(id, key, number)   throws EngineError;  edit(json) throws EngineError;  diags() -> Diag[]
@@ -74,6 +74,7 @@ export class WasmEngine implements LiveEngine {
   private map: number[] = [];
   private zero: number[][] = [];
   iters = 0;
+  private usPerStep = 20;
 
   constructor(private mod: any) {}
 
@@ -122,10 +123,13 @@ export class WasmEngine implements LiveEngine {
     if (!this.eng) return;
     const f = this.eng.frame();
     if (!f) return;
-    const flat: ArrayLike<number> = f.pinI || [];
+    const per: ArrayLike<number>[] | null = Array.isArray(f.pinI) ? f.pinI : null;
+    const flat: ArrayLike<number> = per ? (f.pinIFlat || []) : (f.pinI || []);
     const off: ArrayLike<number> = f.pinOffsets || [];
     const pinI = this.map.map((k, i) => {
-      if (k < 0 || off[k] === undefined) return this.zero[i];
+      if (k < 0) return this.zero[i];
+      if (per) return per[k] || this.zero[i];
+      if (off[k] === undefined) return this.zero[i];
       const a = off[k], b = off[k + 1] ?? a;
       return (flat as any).subarray ? (flat as Float64Array).subarray(a, b) : Array.prototype.slice.call(flat, a, b);
     });
@@ -138,8 +142,10 @@ export class WasmEngine implements LiveEngine {
     const rep: AdvanceReport = { steps: 0, simTime: 0, wallMs: 0, diags: [] };
     if (!this.eng || !this.ok) { rep.halted = true; return rep; }
     const t0 = performance.now(), t1 = this._frame.t;
+    // the engine takes a step budget: derive it from the measured cost per step
+    const maxSteps = Math.max(1, Math.floor((maxMs * 1000) / Math.max(0.2, this.usPerStep)));
     try {
-      const r = this.eng.advance(simSec, maxMs);
+      const r = this.eng.advance(simSec, maxSteps);
       if (r && typeof r === 'object') {
         if (typeof r.steps === 'number') rep.steps = r.steps;
         if (Array.isArray(r.diags)) rep.diags.push(...r.diags.map(asDiag));
@@ -152,6 +158,7 @@ export class WasmEngine implements LiveEngine {
     try { this.pull(); } catch (e) { rep.diags.push(...toDiags(e)); rep.halted = true; }
     rep.simTime = this._frame.t - t1;
     rep.wallMs = performance.now() - t0;
+    if (rep.steps > 0) this.usPerStep = 0.7 * this.usPerStep + 0.3 * ((rep.wallMs * 1000) / rep.steps);
     if (rep.halted || rep.diags.some(d => d.severity === 'error')) { rep.halted = true; this.ok = false; }
     return rep;
   }

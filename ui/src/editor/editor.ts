@@ -98,6 +98,8 @@ export class Editor {
   drawMs = 0;
   tipHtml = '';
   wireIndex = new Map<string, number>();
+  notes: { id: number; x: number; y: number; w: number; h: number; lines: string[]; ax: number; ay: number; ai: boolean }[] = [];
+  notesKey: [Geometry | null, unknown] = [null, null];
 
   constructor(public host: HTMLElement) {
     if (!document.getElementById('bs-editor-style')) {
@@ -125,6 +127,7 @@ export class Editor {
     this.disposers.push(() => mo.disconnect());
     this.bind();
     // react to state
+    this.disposers.push(effect(() => { C.annotations.value; this.needDraw = true; }));
     this.disposers.push(effect(() => { C.doc.value; C.selection.value; C.highlights.value; C.tool.value; S.diags.value; C.flash.value; this.needDraw = true; }));
     this.disposers.push(effect(() => { const v = C.view.value; if (v !== this.lastView) this.onViewSignal(v); }));
     this.disposers.push(effect(() => { C.fitRequest.value; if (this.w) this.fit(true); }));
@@ -457,6 +460,9 @@ export class Editor {
     // diagnostics, highlights, flash
     this.drawDiags(S.diags.peek(), geo, now);
 
+    // pinned notes
+    this.drawNotes(mainGeo);
+
     // overlays
     this.drawOverlays(doc, geo);
 
@@ -526,6 +532,64 @@ export class Editor {
       for (const id of fl.ids) { const g = geo.byId.get(id); if (g) { const r = g.hit; ctx.strokeRect(r[0] - 8, r[1] - 8, r[2] - r[0] + 16, r[3] - r[1] + 16); } }
       ctx.globalAlpha = 1;
     }
+  }
+
+  layoutNotes(geo: Geometry) {
+    const anns = C.annotations.peek();
+    if (this.notesKey[0] === geo && this.notesKey[1] === anns) return;
+    this.notesKey = [geo, anns];
+    const ctx = this.ctx;
+    ctx.save(); ctx.setTransform(1, 0, 0, 1, 0, 0);
+    ctx.font = `500 11px ${this.theme.font}`;
+    const obstacles: Rect[] = [];
+    for (const g of geo.parts) obstacles.push(g.hit);
+    for (const l of geo.labels.values()) obstacles.push([l.x, l.y, l.x + l.w, l.y + l.h]);
+    for (const n of geo.netLabels) obstacles.push([n.x, n.y, n.x + n.w, n.y + n.h]);
+    const hits = (r: Rect) => obstacles.some(o => o[0] < r[2] + 4 && o[2] > r[0] - 4 && o[1] < r[3] + 4 && o[3] > r[1] - 4);
+    this.notes = anns.map(a => {
+      // wrap to 200 px
+      const words = a.text.split(/\s+/), lines: string[] = [];
+      let cur = '';
+      for (const w of words) { const t = cur ? cur + ' ' + w : w; if (cur && ctx.measureText(t).width > 200) { lines.push(cur); cur = w; } else cur = t; }
+      if (cur) lines.push(cur);
+      const w = Math.ceil(Math.max(...lines.map(l => ctx.measureText(l).width), 20)) + 16, h = lines.length * 14 + 10;
+      const ax = a.at[0] * G, ay = a.at[1] * G;
+      let best: Rect | null = null;
+      outer: for (const k of [1, 2, 3, 4, 6]) {
+        for (const [dx, dy] of [[1, -1], [1, 1], [-1, -1], [-1, 1]]) {
+          const x = dx > 0 ? ax + 14 * k : ax - 14 * k - w, y = dy > 0 ? ay + 14 * k : ay - 14 * k - h;
+          const r: Rect = [x, y, x + w, y + h];
+          if (!hits(r)) { best = r; break outer; }
+        }
+      }
+      if (!best) { let y = ay - 20 - h; let r: Rect = [ax + 14, y, ax + 14 + w, y + h]; for (let i = 0; i < 40 && hits(r); i++) { y -= 12; r = [ax + 14, y, ax + 14 + w, y + h]; } best = r; }
+      obstacles.push(best);
+      return { id: a.id, x: best[0], y: best[1], w, h, lines, ax, ay, ai: a.author.startsWith('ai:') };
+    });
+    ctx.restore();
+  }
+
+  drawNotes(geo: Geometry) {
+    if (!C.annotations.peek().length) { this.notes = []; return; }
+    this.layoutNotes(geo);
+    const ctx = this.ctx, T = this.theme, lw = 1 / this.scale;
+    for (const n of this.notes) {
+      const cx = Math.max(n.x, Math.min(n.x + n.w, n.ax)), cy = Math.max(n.y, Math.min(n.y + n.h, n.ay));
+      ctx.strokeStyle = n.ai ? T.ai : T.muted; ctx.lineWidth = lw;
+      ctx.beginPath(); ctx.moveTo(n.ax, n.ay); ctx.lineTo(cx, cy); ctx.stroke();
+      ctx.fillStyle = n.ai ? T.ai : T.muted; ctx.beginPath(); ctx.arc(n.ax, n.ay, 3, 0, 6.2832); ctx.fill();
+      ctx.fillStyle = T.surface; ctx.fillRect(n.x, n.y, n.w, n.h);
+      ctx.strokeStyle = T.rule; ctx.strokeRect(n.x, n.y, n.w, n.h);
+      ctx.fillStyle = n.ai ? T.ai : T.accent; ctx.fillRect(n.x, n.y, 2, n.h);
+      ctx.font = `500 11px ${T.font}`; ctx.fillStyle = T.text; ctx.textAlign = 'left'; ctx.textBaseline = 'middle';
+      n.lines.forEach((l, i) => ctx.fillText(l, n.x + 9, n.y + 12 + i * 14));
+    }
+  }
+
+  noteAt(sx: number, sy: number): number | null {
+    const [wx, wy] = this.toWorld(sx, sy);
+    for (const n of this.notes) if (wx >= n.x && wx <= n.x + n.w && wy >= n.y && wy <= n.y + n.h) return n.id;
+    return null;
   }
 
   drawOverlays(doc: BscDoc, _geo: Geometry) {
@@ -714,7 +778,9 @@ export class Editor {
       if (name) C.applyOps({ op: 'label', name, at });
       return;
     }
-    // select tool
+    // select tool: clicking a pinned note dismisses it
+    const note = this.noteAt(sx, sy);
+    if (note !== null) { C.removeAnnotation(note); return; }
     const hit = this.hitTest(sx, sy);
     const additive = e.shiftKey || e.ctrlKey || e.metaKey;
     if (hit) {

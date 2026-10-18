@@ -1,17 +1,12 @@
-// Open / save .bsc. Desktop (Tauri): native dialogs through the app's commands (open_file, save_file — src-tauri/src/commands.rs).
+// Open / save .bsc. Desktop (Tauri): native dialogs through ui/src/agent/desktop.ts (AG2's command wrappers).
+// File watching / reload in place is done by the agent bridge (calls circuit.reloadDoc).
 // Browser: file input + download. Errors become E_FILE diagnostics through circuit.openDoc / docDiags; nothing is swallowed.
 import * as C from '../state/circuit';
+import * as D from '../agent/desktop';
 
 const FILTERS = [{ name: 'BetterSPICE circuit', extensions: ['bsc', 'json'] }];
 
-export function isDesktop(): boolean {
-  return typeof window !== 'undefined' && !!((window as any).__TAURI_INTERNALS__ || (window as any).__TAURI__);
-}
-
-async function invoke<T>(cmd: string, args?: Record<string, unknown>): Promise<T> {
-  const { invoke } = await import('@tauri-apps/api/core');
-  return invoke<T>(cmd, args);
-}
+export const isDesktop = D.isDesktop;
 
 function pick(accept: string): Promise<File | null> {
   return new Promise(resolve => {
@@ -43,7 +38,7 @@ function fileError(action: string, e: unknown) {
 export async function openFile(): Promise<boolean> {
   try {
     if (isDesktop()) {
-      const r = await invoke<{ path: string; text: string } | null>('open_file', { title: 'Open circuit', filters: FILTERS });
+      const r = await D.openFile('Open circuit', FILTERS);
       if (!r) return false;
       return C.openDoc(r.text, r.path);
     }
@@ -59,7 +54,7 @@ export async function saveFile(saveAs = false): Promise<string | null> {
   const name = (C.filePath.peek() || `${C.doc.peek().name || 'circuit'}.bsc`).split(/[\\/]/).pop()!;
   try {
     if (isDesktop()) {
-      const path = await invoke<string | null>('save_file', { text, path: saveAs ? undefined : C.filePath.peek() ?? undefined, suggestedName: name, filters: FILTERS });
+      const path = await D.saveFile(text, saveAs ? undefined : C.filePath.peek(), name, FILTERS);
       if (path) C.markSaved(path);
       return path;
     }
