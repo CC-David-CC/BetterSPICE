@@ -83,6 +83,7 @@ const SCENARIOS = [
   { name: 'analysis-op', steps: [bs(() => window.__bs.runAnalysis('op'))] },
   { name: 'analysis-step', steps: [bs(() => window.__bs.runAnalysis('step'))] },
   { name: 'analysis-fft', steps: [bs(() => window.__bs.runAnalysis('fft'))] },
+  { name: 'split-crossprobe', steps: [bs(() => window.__bs.runAnalysis('tran')), bs(() => window.__bs.run('view.split')), bs(() => window.__bs.crossProbe()), async () => sleep(5000)] },
   { name: 'split', steps: [bs(() => window.__bs.runAnalysis('tran')), bs(() => window.__bs.run('view.split'))] },
   ...['tran', 'ac', 'dc', 'op', 'step', 'fft'].map(k => ({ name: `setup-${k}`, steps: [bs(k2 => window.__bs.setup(k2), k)] })),
   ...[0, 1, 2, 3, 4, 5, 6].map(i => ({ name: `wizard-step${i + 1}`, steps: [bs(n => window.__bs.wizard(n), i)] })),

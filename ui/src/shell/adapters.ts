@@ -10,6 +10,19 @@ import { synthesize } from '@/panels/analysis/synthetic';
 import { engineTran, engineOp, engineStep, engineFft } from '@/panels/analysis/engineRun';
 import { parseEng } from './format';
 import * as D from '@/agent/desktop';
+import { flatten, hasSheets, pathPrefix } from '@/editor/flatten';
+import type { BscProbe } from '@/engine/types';
+
+function resampleTo(t: ArrayLike<number>, v: ArrayLike<number>, to: ArrayLike<number>): Float64Array {
+  const out = new Float64Array(to.length);
+  let j = 0;
+  for (let i = 0; i < to.length; i++) {
+    while (j < t.length - 2 && t[j + 1] < to[i]) j++;
+    const f = (to[i] - t[j]) / ((t[j + 1] - t[j]) || 1);
+    out[i] = v[j] + (v[j + 1] - v[j]) * Math.max(0, Math.min(1, f));
+  }
+  return out;
+}
 
 // ---------- document ----------
 export type Part = BscPart;
@@ -166,15 +179,35 @@ export const editor = {
 effect(() => { activeTool.value = C.tool.value.kind; });
 
 // ---------- analyses (Simulate button; real call goes through Tauri / WASM, AG2) ----------
-export async function runAnalysis(kind: AnalysisKind, params: Params, tran: Params = params): Promise<AnalysisResult> {
+/** The document analyses run on: the root, flattened when it has sheets (same as the live engine). */
+export function analysisDoc(): { doc: Doc; offset: (at: [number, number]) => [number, number] } {
+  const r = C.root.peek();
+  if (!hasSheets(r)) return { doc: r, offset: at => at };
+  const f = flatten(r);
+  const o = f.offsets.get(pathPrefix(C.sheetPath.peek())) ?? [0, 0];
+  return { doc: f.doc, offset: at => [at[0] + o[0], at[1] + o[1]] };
+}
+
+export async function runAnalysis(kind: AnalysisKind, params: Params, tran: Params = params, extra: BscProbe[] = []): Promise<AnalysisResult> {
   await new Promise(r => setTimeout(r, 0));
-  const d = C.doc.peek();
+  const d = analysisDoc().doc;
   const n = (s: string | undefined, def: number) => { const v = parseEng(s ?? ''); return isFinite(v) ? v : def; };
-  if (D.isDesktop() && (kind === 'tran' || kind === 'op' || kind === 'ac' || kind === 'dc')) return nativeAnalysis(kind, params);
+  if (D.isDesktop() && (kind === 'tran' || kind === 'op' || kind === 'ac' || kind === 'dc')) {
+    const r = await nativeAnalysis(kind, params, d);
+    // traces the native run did not record (cross-probe requests) come from the JS engine on the same circuit
+    if (r.kind === 'tran' && extra.length) {
+      const missing = extra.filter(x => !r.waves.series.some(s => s.name === x.label));
+      if (missing.length) {
+        const j = await engineTran(d, n(params.stop, 0.2), n(params.maxStep, 1e-6), n(params.start, 0), missing, true);
+        for (const s of j.series) r.waves.series.push({ ...s, values: resampleTo(j.t, s.values, r.waves.t) });
+      }
+    }
+    return r;
+  }
   switch (kind) {
     case 'tran': {
       const t0 = performance.now();
-      const r = await engineTran(d, n(params.stop, 0.2), n(params.maxStep, 1e-6), n(params.start, 0));
+      const r = await engineTran(d, n(params.stop, 0.2), n(params.maxStep, 1e-6), n(params.start, 0), extra);
       return { kind, waves: { t: r.t, xUnit: 's', series: r.series }, elapsedMs: performance.now() - t0 };
     }
     case 'op': return engineOp(d);
@@ -185,14 +218,14 @@ export async function runAnalysis(kind: AnalysisKind, params: Params, tran: Para
 }
 
 /** Native engine (bs-engine on a worker thread in the desktop app, AG2's `simulate` command). */
-async function nativeAnalysis(kind: 'tran' | 'op' | 'ac' | 'dc', p: Params): Promise<AnalysisResult> {
+async function nativeAnalysis(kind: 'tran' | 'op' | 'ac' | 'dc', p: Params, d: Doc): Promise<AnalysisResult> {
   const t0 = performance.now();
   const args: Record<string, unknown> =
     kind === 'tran' ? { stop: p.stop, maxStep: p.maxStep } :
     kind === 'ac' ? { source: p.source, fStart: p.fStart, fStop: p.fStop, ptsPerDec: Number(p.ppd) || 20 } :
     kind === 'dc' ? { source: p.source, start: p.start, stop: p.stop, step: p.step } : {};
   let r: any;
-  try { r = await D.simulate(C.serialize(), kind, args); }
+  try { r = await D.simulate(JSON.stringify(d), kind, args); }
   catch (e) {
     const ds = Array.isArray(e) ? (e as Diag[]) : D.normalizeDiags(e);
     C.docDiags.value = [...C.docDiags.peek().filter(x => x.source !== 'native'), ...ds];

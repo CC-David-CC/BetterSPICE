@@ -2,7 +2,7 @@
 import { runCommand, allCommands } from './commands';
 import { EDITOR_KEYS } from '@/editor/keys';
 import { selection, applyOps, doc, sim } from './adapters';
-import { docDiags, openDoc as openStress } from '@/state/circuit';
+import { docDiags, openDoc as openStress, probeRequest } from '@/state/circuit';
 import { normalizeWires } from '@/editor/docops';
 import { agentPresence, logActivity, pushConsole, dialog, viewMode } from '@/state/ui';
 import { dockExtra } from '@/panels/dock-state';
@@ -55,6 +55,7 @@ export function installTestHooks() {
       importReport.value = { file: 'power-board.kicad_sch', report: { parts: 14, matched: [{ ref: 'U1', model: 'AP2112K-3.3', pins: '1→in, 2→gnd, 3→en, 5→out' }, { ref: 'D1', model: '1N4007' }], unmatched: [{ ref: 'J1', reason: 'connector: no simulation model, kept as a net label' }], warnings: ['Hierarchical sheet "MCU" flattened into the root sheet.'] } };
       dialog.value = 'import';
     },
+    crossProbe: () => { probeRequest.value = { kind: 'v', at: [57, 4], label: 'V(R3 top)', t: Date.now() }; },
     presence: () => { agentPresence.value = { name: 'claude', action: 'Raising C1 to 1000 µF to cut the ripple on V rect' }; },
     runAnalysis: async (k: AnalysisKind) => { analysisKind.value = k; await runCurrentAnalysis(); viewMode.value = 'analysis'; },
     setup: (k: AnalysisKind) => { analysisKind.value = k; dialog.value = 'simsetup'; },
