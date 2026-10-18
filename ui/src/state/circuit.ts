@@ -53,6 +53,8 @@ export const highlights = signal<{ parts: string[]; points: Pt[]; code?: string 
 export const flash = signal<{ ids: string[]; until: number } | null>(null);
 /** AI pointer drawn on the canvas. `at` in grid units. */
 export const aiCursor = signal<{ name: string; at: Pt; action?: string } | null>(null);
+/** When true the canvas pans to keep the AI pointer in view (the shell's "Follow AI" toggle). */
+export const followAi = signal(true);
 
 /** Shared view: zoom 1 = 20 px per grid unit; center in grid units. The canvas reads and writes it. */
 export const view = signal<{ zoom: number; cx: number; cy: number; animate?: boolean }>({ zoom: 1, cx: 30, cy: 10 });
@@ -150,8 +152,21 @@ export function applyOps(ops: Op[] | Op, author: Author = 'user', opts: ApplyOpt
     syncHist();
   });
   if (!opts.silent) record(author, summary, [...partIds], list);
+  if (author.startsWith('ai:')) {
+    // the AI pointer moves to whatever it touched
+    const pts = selectionPoints(d, [...partIds]);
+    const last = list[list.length - 1] as any;
+    const at: Pt | undefined = pts.length ? centerOf(pts) : last?.b || last?.at || last?.probe?.at;
+    if (at) moveAiCursor(author.slice(3), at, summary.length > 60 ? summary.slice(0, 57) + '…' : summary);
+  }
   emit({ ops: list, author, kind: kind || 'meta', doc: d, prev });
   return summary;
+}
+
+function centerOf(pts: Pt[]): Pt {
+  let x0 = Infinity, y0 = Infinity, x1 = -Infinity, y1 = -Infinity;
+  for (const p of pts) { x0 = Math.min(x0, p[0]); y0 = Math.min(y0, p[1]); x1 = Math.max(x1, p[0]); y1 = Math.max(y1, p[1]); }
+  return [(x0 + x1) / 2, (y0 + y1) / 2];
 }
 
 function mergeKind(a: ChangeKind | null, b: ChangeKind): ChangeKind {

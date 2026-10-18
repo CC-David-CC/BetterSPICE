@@ -128,7 +128,14 @@ export class Editor {
     this.disposers.push(effect(() => { C.doc.value; C.selection.value; C.highlights.value; C.tool.value; S.diags.value; C.flash.value; this.needDraw = true; }));
     this.disposers.push(effect(() => { const v = C.view.value; if (v !== this.lastView) this.onViewSignal(v); }));
     this.disposers.push(effect(() => { C.fitRequest.value; if (this.w) this.fit(true); }));
-    this.disposers.push(effect(() => { C.aiCursor.value; this.needDraw = true; }));
+    this.disposers.push(effect(() => {
+      const ai = C.aiCursor.value;
+      this.needDraw = true;
+      if (!ai || !C.followAi.peek() || !this.w) return;
+      // follow the AI: pan (keep zoom) when its pointer leaves the visible area
+      const sx = this.ox + ai.at[0] * G * this.scale, sy = this.oy + ai.at[1] * G * this.scale, m = 60;
+      if (sx < m || sy < m || sx > this.w - m || sy > this.h - m) C.view.value = { zoom: this.scale, cx: ai.at[0], cy: ai.at[1], animate: true };
+    }));
     this.disposers.push(effect(() => { const t = C.tool.value; this.canvas.style.cursor = t.kind === 'select' ? 'default' : 'crosshair'; if (t.kind !== 'wire') this.wireStart = null; }));
     if ((document as any).fonts?.ready) (document as any).fonts.ready.then(() => { this.geoDoc = null; this.needDraw = true; });
     this.resize();
@@ -540,6 +547,10 @@ export class Editor {
       const p = this.snap(m[0], m[1]);
       ctx.strokeStyle = T.sel; ctx.lineWidth = lw;
       ctx.strokeRect(p[0] * G - 5, p[1] * G - 5, 10, 10);
+    }
+    if (t.kind === 'wire' && m && !this.drag) {
+      const p = this.snap(m[0], m[1]);
+      if (this.isConnection(p)) { ctx.strokeStyle = T.sel; ctx.lineWidth = 2 * lw; ctx.beginPath(); ctx.arc(p[0] * G, p[1] * G, 7, 0, 6.2832); ctx.stroke(); }
     }
     if (t.kind === 'wire' && this.wireStart && m) {
       const a = this.wireStart, b = this.snap(m[0], m[1]);
