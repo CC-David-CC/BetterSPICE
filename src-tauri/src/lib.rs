@@ -7,7 +7,7 @@
 //! - `simulate({ json, analysis, params }) -> result` (engine on a worker thread; rejects with Diag[])
 //! - `validate({ json }) -> Diag[]`
 //! - `list_examples() -> ExampleInfo[]`
-//! - `report({ json, path?, out?, fftProbe? }) -> html` (self-contained circuit report, see report.rs)
+//! - `report({ json, path?, out?, fftProbe?, schematicSvg? }) -> html` (self-contained circuit report, see report.rs)
 //! - `watch_file({ path })` / `unwatch_file()`: emits `file://changed` `{ path, text }` on external writes
 //! - `agent_reply`, `agent_emit`, `agent_info`: the in-webview side of the control API (see agent_api.rs)
 

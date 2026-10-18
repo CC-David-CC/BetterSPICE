@@ -1,0 +1,130 @@
+{
+  "template": 1,
+  "name": "led_rgb",
+  "kind": "opto.led_rgb",
+  "label": "Optoelectronics · RGB LED",
+  "device": "led_rgb",
+  "variants": [
+    "cc",
+    "ca"
+  ],
+  "groups": [
+    "Optical",
+    "Package"
+  ],
+  "pins": [
+    "r",
+    "g",
+    "b",
+    "com"
+  ],
+  "pins_by_variant": {
+    "cc": [
+      "r",
+      "g",
+      "b",
+      "com"
+    ],
+    "ca": [
+      "r",
+      "g",
+      "b",
+      "com"
+    ]
+  },
+  "fields": [
+    {
+      "key": "vf_r",
+      "label": "Red forward voltage",
+      "symbol": "V_F(R)",
+      "unit": "V",
+      "columns": [
+        "typ",
+        "max"
+      ],
+      "required": true,
+      "group": "Optical",
+      "range": [
+        1.5,
+        3
+      ],
+      "datasheet_hint": "Electro-optical table, red column, \"V_F\" at 20 mA.",
+      "param": "vf_r",
+      "tier": "B"
+    },
+    {
+      "key": "vf_g",
+      "label": "Green forward voltage",
+      "symbol": "V_F(G)",
+      "unit": "V",
+      "columns": [
+        "typ",
+        "max"
+      ],
+      "required": true,
+      "group": "Optical",
+      "range": [
+        1.8,
+        4
+      ],
+      "datasheet_hint": "Green column.",
+      "param": "vf_g",
+      "tier": "B"
+    },
+    {
+      "key": "vf_b",
+      "label": "Blue forward voltage",
+      "symbol": "V_F(B)",
+      "unit": "V",
+      "columns": [
+        "typ",
+        "max"
+      ],
+      "required": true,
+      "group": "Optical",
+      "range": [
+        2.5,
+        4
+      ],
+      "datasheet_hint": "Blue column.",
+      "param": "vf_b",
+      "tier": "B"
+    },
+    {
+      "key": "if_test",
+      "label": "Test current",
+      "symbol": "I_F",
+      "unit": "A",
+      "columns": [
+        "typ"
+      ],
+      "required": false,
+      "group": "Optical",
+      "range": [
+        0.001,
+        0.1
+      ],
+      "datasheet_hint": "Condition of the V_F rows.",
+      "param": "if_test",
+      "tier": "Q"
+    },
+    {
+      "key": "pin_count",
+      "label": "Pin count",
+      "symbol": "N_pins",
+      "unit": "",
+      "columns": [
+        "typ"
+      ],
+      "required": false,
+      "group": "Package",
+      "range": [
+        1,
+        2000
+      ],
+      "datasheet_hint": "Package / Pin Configuration drawing on page 1 or 2; count every terminal including the exposed pad.",
+      "tier": "A"
+    }
+  ],
+  "curves": []
+}

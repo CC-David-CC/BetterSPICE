@@ -1,0 +1,210 @@
+{
+  "template": 1,
+  "name": "stepper",
+  "kind": "motors.stepper",
+  "label": "Motors · Stepper motor",
+  "device": "stepper",
+  "variants": [
+    "bipolar",
+    "unipolar6",
+    "unipolar5"
+  ],
+  "groups": [
+    "Mechanical",
+    "Electrical",
+    "Package"
+  ],
+  "pins": [
+    "a+",
+    "a−",
+    "b+",
+    "b−"
+  ],
+  "pins_by_variant": {
+    "bipolar": [
+      "a+",
+      "a−",
+      "b+",
+      "b−"
+    ],
+    "unipolar6": [
+      "a1",
+      "acom",
+      "a2",
+      "b1",
+      "bcom",
+      "b2"
+    ],
+    "unipolar5": [
+      "com",
+      "a1",
+      "b1",
+      "a2",
+      "b2"
+    ]
+  },
+  "fields": [
+    {
+      "key": "step_angle",
+      "label": "Step angle",
+      "symbol": "θ_step",
+      "unit": "deg",
+      "columns": [
+        "typ"
+      ],
+      "required": true,
+      "group": "Mechanical",
+      "range": [
+        0.1,
+        90
+      ],
+      "datasheet_hint": "Specification table, \"Step angle\" (1.8° → 200 steps).",
+      "param": "steps",
+      "tier": "B"
+    },
+    {
+      "key": "i_rated",
+      "label": "Rated current per phase",
+      "symbol": "I_N",
+      "unit": "A",
+      "columns": [
+        "typ"
+      ],
+      "required": true,
+      "group": "Electrical",
+      "range": [
+        0.01,
+        20
+      ],
+      "datasheet_hint": "Specification table, \"Rated current\" / \"Current per phase\".",
+      "param": "i_rated",
+      "tier": "B"
+    },
+    {
+      "key": "r_phase",
+      "label": "Phase resistance",
+      "symbol": "R_ph",
+      "unit": "Ohm",
+      "columns": [
+        "typ"
+      ],
+      "required": true,
+      "group": "Electrical",
+      "range": [
+        0.1,
+        1000
+      ],
+      "datasheet_hint": "Specification table, \"Phase resistance\".",
+      "param": "r_phase",
+      "tier": "B"
+    },
+    {
+      "key": "l_phase",
+      "label": "Phase inductance",
+      "symbol": "L_ph",
+      "unit": "H",
+      "columns": [
+        "typ"
+      ],
+      "required": false,
+      "group": "Electrical",
+      "range": [
+        1e-05,
+        1
+      ],
+      "datasheet_hint": "Specification table, \"Phase inductance\".",
+      "param": "l_phase",
+      "tier": "Q"
+    },
+    {
+      "key": "t_hold",
+      "label": "Holding torque",
+      "symbol": "T_H",
+      "unit": "N·m",
+      "columns": [
+        "typ"
+      ],
+      "required": false,
+      "group": "Mechanical",
+      "range": [
+        0.0001,
+        50
+      ],
+      "datasheet_hint": "Specification table, \"Holding torque\" (kg·cm × 0.098).",
+      "param": "t_hold",
+      "tier": "Q"
+    },
+    {
+      "key": "t_detent",
+      "label": "Detent torque",
+      "symbol": "T_D",
+      "unit": "N·m",
+      "columns": [
+        "typ"
+      ],
+      "required": false,
+      "group": "Mechanical",
+      "range": [
+        0,
+        5
+      ],
+      "datasheet_hint": "\"Detent torque\".",
+      "param": "t_detent",
+      "tier": "A"
+    },
+    {
+      "key": "j",
+      "label": "Rotor inertia",
+      "symbol": "J",
+      "unit": "kg·m²",
+      "columns": [
+        "typ"
+      ],
+      "required": false,
+      "group": "Mechanical",
+      "range": [
+        1e-09,
+        0.01
+      ],
+      "datasheet_hint": "\"Rotor inertia\" (g·cm² × 1e-7).",
+      "param": "j",
+      "tier": "Q"
+    },
+    {
+      "key": "gear",
+      "label": "Gear ratio",
+      "symbol": "i",
+      "unit": "",
+      "columns": [
+        "typ"
+      ],
+      "required": false,
+      "group": "Mechanical",
+      "range": [
+        1,
+        1000
+      ],
+      "datasheet_hint": "Geared steppers (28BYJ-48: 63.68).",
+      "param": "gear",
+      "tier": "Q"
+    },
+    {
+      "key": "pin_count",
+      "label": "Pin count",
+      "symbol": "N_pins",
+      "unit": "",
+      "columns": [
+        "typ"
+      ],
+      "required": false,
+      "group": "Package",
+      "range": [
+        1,
+        2000
+      ],
+      "datasheet_hint": "Package / Pin Configuration drawing on page 1 or 2; count every terminal including the exposed pad.",
+      "tier": "A"
+    }
+  ],
+  "curves": []
+}

@@ -1,0 +1,175 @@
+{
+  "template": 1,
+  "name": "esd",
+  "kind": "protection.esd",
+  "label": "Protection · ESD / TVS array",
+  "device": "esd",
+  "variants": [
+    "2ch",
+    "1ch",
+    "4ch",
+    "2ch_vbus",
+    "4ch_vbus",
+    "usblc6"
+  ],
+  "groups": [
+    "Electrical",
+    "Package"
+  ],
+  "pins": [
+    "io1",
+    "io2",
+    "gnd"
+  ],
+  "pins_by_variant": {
+    "2ch": [
+      "io1",
+      "io2",
+      "gnd"
+    ],
+    "1ch": [
+      "io",
+      "gnd"
+    ],
+    "4ch": [
+      "io1",
+      "io2",
+      "io3",
+      "io4",
+      "gnd"
+    ],
+    "2ch_vbus": [
+      "io1",
+      "io2",
+      "vbus",
+      "gnd"
+    ],
+    "4ch_vbus": [
+      "io1",
+      "io2",
+      "io3",
+      "io4",
+      "vbus",
+      "gnd"
+    ],
+    "usblc6": [
+      "io1a",
+      "gnd",
+      "io2a",
+      "io2b",
+      "vbus",
+      "io1b"
+    ]
+  },
+  "fields": [
+    {
+      "key": "vrwm",
+      "label": "Reverse working voltage",
+      "symbol": "V_RWM",
+      "unit": "V",
+      "columns": [
+        "max"
+      ],
+      "required": true,
+      "group": "Electrical",
+      "range": [
+        1,
+        100
+      ],
+      "datasheet_hint": "Electrical characteristics, row \"Reverse working voltage V_RWM\".",
+      "param": "vrwm",
+      "tier": "B"
+    },
+    {
+      "key": "vbr",
+      "label": "Breakdown voltage",
+      "symbol": "V_BR",
+      "unit": "V",
+      "columns": [
+        "min"
+      ],
+      "required": false,
+      "group": "Electrical",
+      "range": [
+        1,
+        200
+      ],
+      "datasheet_hint": "Row \"Breakdown voltage V_BR\" at I_T.",
+      "param": "vbr",
+      "tier": "Q"
+    },
+    {
+      "key": "vc",
+      "label": "Clamping voltage",
+      "symbol": "V_C",
+      "unit": "V",
+      "columns": [
+        "max"
+      ],
+      "required": false,
+      "group": "Electrical",
+      "range": [
+        1,
+        300
+      ],
+      "datasheet_hint": "Row \"Clamping voltage\" at I_PP (8/20 µs).",
+      "param": "vc",
+      "tier": "Q"
+    },
+    {
+      "key": "ipp",
+      "label": "Peak pulse current",
+      "symbol": "I_PP",
+      "unit": "A",
+      "columns": [
+        "max"
+      ],
+      "required": false,
+      "group": "Electrical",
+      "range": [
+        0.1,
+        200
+      ],
+      "datasheet_hint": "Same row, I_PP.",
+      "param": "ipp",
+      "tier": "A"
+    },
+    {
+      "key": "cj",
+      "label": "Line capacitance",
+      "symbol": "C_J",
+      "unit": "F",
+      "columns": [
+        "typ",
+        "max"
+      ],
+      "required": false,
+      "group": "Electrical",
+      "range": [
+        1e-13,
+        1e-09
+      ],
+      "datasheet_hint": "Row \"Line capacitance / Junction capacitance\" (I/O to GND).",
+      "param": "cj",
+      "tier": "B"
+    },
+    {
+      "key": "pin_count",
+      "label": "Pin count",
+      "symbol": "N_pins",
+      "unit": "",
+      "columns": [
+        "typ"
+      ],
+      "required": false,
+      "group": "Package",
+      "range": [
+        1,
+        2000
+      ],
+      "datasheet_hint": "Package / Pin Configuration drawing on page 1 or 2; count every terminal including the exposed pad.",
+      "tier": "A"
+    }
+  ],
+  "curves": []
+}

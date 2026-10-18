@@ -1,0 +1,203 @@
+{
+  "template": 1,
+  "name": "inamp",
+  "kind": "analog.inamp",
+  "label": "Analog · Instrumentation amplifier",
+  "device": "inamp",
+  "variants": [
+    "rg",
+    "fixed",
+    "diff"
+  ],
+  "groups": [
+    "Electrical",
+    "Package"
+  ],
+  "pins": [
+    "in+",
+    "in−",
+    "rg1",
+    "rg2",
+    "ref",
+    "out",
+    "v+",
+    "v−"
+  ],
+  "pins_by_variant": {
+    "rg": [
+      "in+",
+      "in−",
+      "rg1",
+      "rg2",
+      "ref",
+      "out",
+      "v+",
+      "v−"
+    ],
+    "fixed": [
+      "in+",
+      "in−",
+      "ref",
+      "out",
+      "v+",
+      "v−"
+    ],
+    "diff": [
+      "in+",
+      "in−",
+      "ref",
+      "out",
+      "v+",
+      "v−"
+    ]
+  },
+  "fields": [
+    {
+      "key": "rf",
+      "label": "Gain-equation resistor",
+      "symbol": "R_F",
+      "unit": "Ohm",
+      "columns": [
+        "typ"
+      ],
+      "required": false,
+      "group": "Electrical",
+      "range": [
+        1000,
+        200000.0
+      ],
+      "datasheet_hint": "Gain equation: G = 1 + 49.4 kΩ / R_G → R_F = 24.7 kΩ (AD620); INA128: 50 kΩ / R_G → 25 kΩ.",
+      "param": "rf",
+      "tier": "B"
+    },
+    {
+      "key": "gain",
+      "label": "Fixed gain",
+      "symbol": "G",
+      "unit": "V/V",
+      "columns": [
+        "typ"
+      ],
+      "required": false,
+      "group": "Electrical",
+      "range": [
+        0.1,
+        10000
+      ],
+      "datasheet_hint": "Fixed-gain parts / difference amps: \"Gain\".",
+      "param": "gain",
+      "tier": "Q"
+    },
+    {
+      "key": "gbw",
+      "label": "Gain-bandwidth",
+      "symbol": "GBW",
+      "unit": "Hz",
+      "columns": [
+        "typ"
+      ],
+      "required": false,
+      "group": "Electrical",
+      "range": [
+        1000.0,
+        1000000000.0
+      ],
+      "datasheet_hint": "\"Bandwidth\" at G = 1 or GBW.",
+      "param": "gbw",
+      "tier": "B"
+    },
+    {
+      "key": "slew",
+      "label": "Slew rate",
+      "symbol": "SR",
+      "unit": "V/s",
+      "columns": [
+        "typ"
+      ],
+      "required": false,
+      "group": "Electrical",
+      "range": [
+        1000.0,
+        1000000000.0
+      ],
+      "datasheet_hint": "\"Slew rate\" (V/µs × 1e6).",
+      "param": "slew",
+      "tier": "Q"
+    },
+    {
+      "key": "vos",
+      "label": "Input offset voltage",
+      "symbol": "V_OS",
+      "unit": "V",
+      "columns": [
+        "typ",
+        "max"
+      ],
+      "required": false,
+      "group": "Electrical",
+      "range": [
+        0,
+        0.01
+      ],
+      "datasheet_hint": "\"Input offset voltage\" (RTI).",
+      "param": "vos",
+      "tier": "Q"
+    },
+    {
+      "key": "cmrr",
+      "label": "CMRR",
+      "symbol": "CMRR",
+      "unit": "dB",
+      "columns": [
+        "min",
+        "typ"
+      ],
+      "required": false,
+      "group": "Electrical",
+      "range": [
+        40,
+        160
+      ],
+      "datasheet_hint": "\"Common-mode rejection\" at your gain.",
+      "param": "cmrr_db",
+      "tier": "A"
+    },
+    {
+      "key": "iq",
+      "label": "Quiescent current",
+      "symbol": "I_Q",
+      "unit": "A",
+      "columns": [
+        "typ",
+        "max"
+      ],
+      "required": false,
+      "group": "Electrical",
+      "range": [
+        1e-06,
+        0.05
+      ],
+      "datasheet_hint": "\"Quiescent current\".",
+      "param": "iq",
+      "tier": "A"
+    },
+    {
+      "key": "pin_count",
+      "label": "Pin count",
+      "symbol": "N_pins",
+      "unit": "",
+      "columns": [
+        "typ"
+      ],
+      "required": false,
+      "group": "Package",
+      "range": [
+        1,
+        2000
+      ],
+      "datasheet_hint": "Package / Pin Configuration drawing on page 1 or 2; count every terminal including the exposed pad.",
+      "tier": "A"
+    }
+  ],
+  "curves": []
+}

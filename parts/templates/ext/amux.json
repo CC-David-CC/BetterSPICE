@@ -1,0 +1,326 @@
+{
+  "template": 1,
+  "name": "amux",
+  "kind": "interface.amux",
+  "label": "Interface · Analog switch / multiplexer",
+  "device": "amux",
+  "variants": [
+    "1x8",
+    "1x4",
+    "1x16",
+    "2x4",
+    "3x2",
+    "spst_quad",
+    "spst",
+    "spdt",
+    "dual_spdt"
+  ],
+  "groups": [
+    "Electrical",
+    "Package"
+  ],
+  "pins": [
+    "Y0",
+    "Y1",
+    "Y2",
+    "Y3",
+    "Y4",
+    "Y5",
+    "Y6",
+    "Y7",
+    "Z",
+    "S0",
+    "S1",
+    "S2",
+    "EN",
+    "VDD",
+    "VSS",
+    "VEE"
+  ],
+  "pins_by_variant": {
+    "1x8": [
+      "Y0",
+      "Y1",
+      "Y2",
+      "Y3",
+      "Y4",
+      "Y5",
+      "Y6",
+      "Y7",
+      "Z",
+      "S0",
+      "S1",
+      "S2",
+      "EN",
+      "VDD",
+      "VSS",
+      "VEE"
+    ],
+    "1x4": [
+      "Y0",
+      "Y1",
+      "Y2",
+      "Y3",
+      "Z",
+      "S0",
+      "S1",
+      "EN",
+      "VDD",
+      "VSS"
+    ],
+    "1x16": [
+      "Y0",
+      "Y1",
+      "Y2",
+      "Y3",
+      "Y4",
+      "Y5",
+      "Y6",
+      "Y7",
+      "Y8",
+      "Y9",
+      "Y10",
+      "Y11",
+      "Y12",
+      "Y13",
+      "Y14",
+      "Y15",
+      "Z",
+      "S0",
+      "S1",
+      "S2",
+      "S3",
+      "EN",
+      "VDD",
+      "VSS"
+    ],
+    "2x4": [
+      "X0",
+      "X1",
+      "X2",
+      "X3",
+      "Y0",
+      "Y1",
+      "Y2",
+      "Y3",
+      "X",
+      "Y",
+      "S0",
+      "S1",
+      "EN",
+      "VDD",
+      "VSS",
+      "VEE"
+    ],
+    "3x2": [
+      "X0",
+      "X1",
+      "Y0",
+      "Y1",
+      "Z0",
+      "Z1",
+      "X",
+      "Y",
+      "Z",
+      "S0",
+      "S1",
+      "S2",
+      "EN",
+      "VDD",
+      "VSS",
+      "VEE"
+    ],
+    "spst_quad": [
+      "Y0",
+      "Z0",
+      "C0",
+      "Y1",
+      "Z1",
+      "C1",
+      "Y2",
+      "Z2",
+      "C2",
+      "Y3",
+      "Z3",
+      "C3",
+      "VDD",
+      "VSS"
+    ],
+    "spst": [
+      "NO",
+      "COM",
+      "IN",
+      "VDD",
+      "GND"
+    ],
+    "spdt": [
+      "NO",
+      "NC",
+      "COM",
+      "IN",
+      "VDD",
+      "GND"
+    ],
+    "dual_spdt": [
+      "NO1",
+      "NC1",
+      "COM1",
+      "IN1",
+      "NO2",
+      "NC2",
+      "COM2",
+      "IN2",
+      "VDD",
+      "GND"
+    ]
+  },
+  "fields": [
+    {
+      "key": "ron",
+      "label": "On resistance",
+      "symbol": "R_ON",
+      "unit": "Ohm",
+      "columns": [
+        "typ",
+        "max"
+      ],
+      "required": true,
+      "group": "Electrical",
+      "range": [
+        0.1,
+        10000
+      ],
+      "datasheet_hint": "Electrical Characteristics, row \"ON Resistance\" (R_ON) at the supply you use; read the typ / max at V_IS = mid supply.",
+      "param": "ron",
+      "tier": "B"
+    },
+    {
+      "key": "ron_vdd",
+      "label": "Supply for R_ON",
+      "symbol": "V_DD(R_ON)",
+      "unit": "V",
+      "columns": [
+        "typ"
+      ],
+      "required": false,
+      "group": "Electrical",
+      "range": [
+        1,
+        36
+      ],
+      "datasheet_hint": "Condition column of the R_ON row (V_CC / V_DD).",
+      "param": "ron_vdd",
+      "tier": "Q"
+    },
+    {
+      "key": "ron_flat",
+      "label": "R_ON flatness",
+      "symbol": "R_FLAT",
+      "unit": "Ohm",
+      "columns": [
+        "typ",
+        "max"
+      ],
+      "required": false,
+      "group": "Electrical",
+      "range": [
+        0,
+        1000
+      ],
+      "datasheet_hint": "Row \"ON-resistance flatness\" (ΔR_ON over the signal range); converted to the relative ron_flat.",
+      "param": "ron_flat",
+      "tier": "A"
+    },
+    {
+      "key": "ton",
+      "label": "Turn-on / switching time",
+      "symbol": "t_ON",
+      "unit": "s",
+      "columns": [
+        "typ",
+        "max"
+      ],
+      "required": false,
+      "group": "Electrical",
+      "range": [
+        1e-10,
+        0.0001
+      ],
+      "datasheet_hint": "Switching Characteristics, row \"t_ON\" / \"Propagation delay, select to output\".",
+      "param": "tsw",
+      "tier": "Q"
+    },
+    {
+      "key": "qinj",
+      "label": "Charge injection",
+      "symbol": "Q_INJ",
+      "unit": "C",
+      "columns": [
+        "typ"
+      ],
+      "required": false,
+      "group": "Electrical",
+      "range": [
+        0,
+        1e-09
+      ],
+      "datasheet_hint": "Row \"Charge Injection\" (pC).",
+      "param": "qinj",
+      "tier": "A"
+    },
+    {
+      "key": "cs_off",
+      "label": "Off capacitance (channel)",
+      "symbol": "C_S(OFF)",
+      "unit": "F",
+      "columns": [
+        "typ"
+      ],
+      "required": false,
+      "group": "Electrical",
+      "range": [
+        0,
+        1e-09
+      ],
+      "datasheet_hint": "Row \"Source OFF capacitance\" / \"C_IS\".",
+      "param": "cs",
+      "tier": "A"
+    },
+    {
+      "key": "vdd",
+      "label": "Supply range",
+      "symbol": "V_DD",
+      "unit": "V",
+      "columns": [
+        "min",
+        "max"
+      ],
+      "required": false,
+      "group": "Electrical",
+      "range": [
+        1,
+        36
+      ],
+      "datasheet_hint": "Recommended Operating Conditions, row \"Supply Voltage\".",
+      "tier": "A"
+    },
+    {
+      "key": "pin_count",
+      "label": "Pin count",
+      "symbol": "N_pins",
+      "unit": "",
+      "columns": [
+        "typ"
+      ],
+      "required": false,
+      "group": "Package",
+      "range": [
+        1,
+        2000
+      ],
+      "datasheet_hint": "Package / Pin Configuration drawing on page 1 or 2; count every terminal including the exposed pad.",
+      "tier": "A"
+    }
+  ],
+  "curves": []
+}

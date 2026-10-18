@@ -1,0 +1,127 @@
+{
+  "template": 1,
+  "name": "encoder",
+  "kind": "electromech.encoder",
+  "label": "Electromechanical · Rotary encoder",
+  "device": "encoder",
+  "variants": [
+    "3pin",
+    "5pin"
+  ],
+  "groups": [
+    "Electrical",
+    "Mechanical",
+    "Package"
+  ],
+  "pins": [
+    "A",
+    "C",
+    "B"
+  ],
+  "pins_by_variant": {
+    "3pin": [
+      "A",
+      "C",
+      "B"
+    ],
+    "5pin": [
+      "A",
+      "C",
+      "B",
+      "S1",
+      "S2"
+    ]
+  },
+  "fields": [
+    {
+      "key": "ppr",
+      "label": "Pulses per revolution",
+      "symbol": "PPR",
+      "unit": "",
+      "columns": [
+        "typ"
+      ],
+      "required": true,
+      "group": "Electrical",
+      "range": [
+        1,
+        1000
+      ],
+      "datasheet_hint": "Specifications: \"Resolution\" / \"Pulses / 360°\" (per channel).",
+      "param": "ppr",
+      "tier": "B"
+    },
+    {
+      "key": "detents",
+      "label": "Detents",
+      "symbol": "N_det",
+      "unit": "",
+      "columns": [
+        "typ"
+      ],
+      "required": false,
+      "group": "Mechanical",
+      "range": [
+        0,
+        1000
+      ],
+      "datasheet_hint": "Specifications: \"Detent\" / \"Click\" count per revolution.",
+      "param": "detents",
+      "tier": "Q"
+    },
+    {
+      "key": "r_contact",
+      "label": "Contact resistance",
+      "symbol": "R_contact",
+      "unit": "Ohm",
+      "columns": [
+        "max"
+      ],
+      "required": false,
+      "group": "Electrical",
+      "range": [
+        0,
+        100
+      ],
+      "datasheet_hint": "Electrical: \"Contact Resistance\" (max).",
+      "param": "ron",
+      "tier": "A"
+    },
+    {
+      "key": "bounce",
+      "label": "Chattering / bounce",
+      "symbol": "t_bounce",
+      "unit": "s",
+      "columns": [
+        "max"
+      ],
+      "required": false,
+      "group": "Electrical",
+      "range": [
+        0,
+        0.01
+      ],
+      "datasheet_hint": "Electrical: \"Chattering\" or \"Bounce\" (ms at a given speed).",
+      "param": "bounce",
+      "tier": "A"
+    },
+    {
+      "key": "pin_count",
+      "label": "Pin count",
+      "symbol": "N_pins",
+      "unit": "",
+      "columns": [
+        "typ"
+      ],
+      "required": false,
+      "group": "Package",
+      "range": [
+        1,
+        2000
+      ],
+      "datasheet_hint": "Package / Pin Configuration drawing on page 1 or 2; count every terminal including the exposed pad.",
+      "tier": "A"
+    }
+  ],
+  "curves": []
+}

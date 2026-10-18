@@ -3,6 +3,7 @@ use bs_cli::diag::{any_error, DiagJson};
 use serde_json::{json, Value};
 use std::path::{Path, PathBuf};
 use std::process::ExitCode;
+mod import_cmd; // AG8: bspice import (crates/bs-import)
 
 const USAGE: &str = "bspice: BetterSPICE command line
 
@@ -15,11 +16,14 @@ USAGE
   bspice render <file.bsc> --png <out.png> [--scale 20]
   bspice export-spice <file.bsc> [-o out.cir]   ngspice netlist of the circuit
   bspice ngspice <netlist.cir> [--analysis \".tran 1u 1m\"] [--out csv|json|<path>]
-  bspice verify <dir|file.bsc> [--html verification/report.html] [--json out.json] [--failures]
-                                             engine vs ngspice (exit 1 on any FAIL)
+  bspice verify <dir|file.bsc> [--html verification/report.html] [--json out.json] [--failures] [--all]
+                                             engine vs ngspice (exit 1 on any FAIL); --all also runs
+                                             circuits without a .verify.json (auto spec, e.g. examples/)
   bspice verify-vendor [--models <KiCad-Spice-Library dir>] [--html out.html]
                                              vendor models: converted + pin-mapped vs direct ngspice
-  bspice report <file.bsc> [--html out.html] [--fft <probe label>]  circuit report (self-contained HTML)
+  bspice report <file.bsc> [--html out.html] [--fft <probe label>] [--svg schematic.svg]
+                                             circuit report (self-contained HTML, prints to PDF)
+  bspice import <file.kicad_sch|.zip|.epro|.epro2|.eprj> [--out x.bsc] [--report r.json] [--no-supplies]
   bspice parts list [dir] | show <file.bspart|name> | new --template <kind> [-o file]
   bspice mcp                                 MCP server on stdio (for AI agents)
   bspice serve [--port 47800]                control-API relay for the browser UI (dev mode)
@@ -62,7 +66,7 @@ impl Args {
 }
 
 fn is_flag(name: &str) -> bool {
-    matches!(name, "quiet" | "q" | "pretty" | "help" | "h" | "warnings" | "failures")
+    matches!(name, "quiet" | "q" | "pretty" | "help" | "h" | "warnings" | "failures" | "all")
 }
 
 fn usage_err(msg: &str) -> ExitCode {
@@ -112,6 +116,7 @@ fn main() -> ExitCode {
         "verify-vendor" => cmd_verify_vendor(&args),
         "report" => cmd_report(&args),
         "parts" => bs_cli::parts_cmd::run(&args.pos, &args.opts),
+        "import" => import_cmd::run(&args.pos, &args.opts, &args.flags),
         "mcp" => bs_cli::mcp::run_stdio(),
         "serve" => {
             let port = args.opt(&["port", "p"]).and_then(|s| s.parse().ok()).unwrap_or(bs_cli::hub::DEFAULT_PORT);
@@ -150,7 +155,7 @@ fn cmd_validate(args: &Args) -> ExitCode {
     for f in &files {
         let fs = f.to_string_lossy().to_string();
         let d = match std::fs::read_to_string(f) {
-            Ok(t) => bs_cli::sim::validate(&t),
+            Ok(_) => bs_cli::sim::validate_path(f),
             Err(e) => vec![DiagJson::error("E_FILE", format!("Cannot read {fs}: {e}."), "Check file permissions.")],
         };
         let errs = d.iter().filter(|x| x.is_error()).count();
@@ -191,7 +196,8 @@ fn cmd_sim(cmd: &str, args: &Args) -> ExitCode {
         Ok(t) => t,
         Err(c) => return c,
     };
-    match bs_cli::sim::simulate(&text, cmd, &sim_params(cmd, args)) {
+    let _ = &text;
+    match bs_cli::sim::simulate_path(Path::new(file), cmd, &sim_params(cmd, args)) {
         Ok(v) => {
             for d in v.get("diags").and_then(|d| d.as_array()).into_iter().flatten() {
                 eprintln!("{d}");
@@ -316,7 +322,8 @@ fn cmd_export_spice(args: &Args) -> ExitCode {
         Ok(t) => t,
         Err(c) => return c,
     };
-    match bs_cli::sim::export_spice(&text) {
+    let _ = &text;
+    match bs_cli::sim::export_spice_path(Path::new(file)) {
         Ok(net) => match args.opt(&["o", "out"]) {
             Some(p) => match std::fs::write(p, net) {
                 Ok(()) => {
@@ -375,7 +382,8 @@ fn cmd_verify(args: &Args) -> ExitCode {
         print_diags(Some(target), &[DiagJson::error("E_FILE", format!("{target} does not exist."), "Pass verification/circuits or a .bsc file (paths are relative to the current directory).")]);
         return ExitCode::from(1);
     }
-    let files = bs_verify::collect(p);
+    let all = args.flags.iter().any(|f| f == "all");
+    let files = if all && p.is_dir() { bs_verify::collect_all(p) } else { bs_verify::collect(p) };
     if files.is_empty() {
         print_diags(Some(target), &[DiagJson::error("E_FILE", format!("No .bsc file with a .verify.json sidecar found in {target}."), "Add <name>.verify.json next to each circuit (see docs/VERIFICATION.md).")]);
         return ExitCode::from(1);
@@ -402,9 +410,12 @@ fn cmd_verify(args: &Args) -> ExitCode {
             return ExitCode::from(1);
         }
         eprintln!("wrote {h}");
-        let st = Path::new(h).with_file_name("status.json");
-        if std::fs::write(&st, bs_verify::report::status_json(&results)).is_ok() {
-            eprintln!("wrote {}", st.display());
+        // the per-device status that `bspice report` shows comes from the curated suite only
+        if !all {
+            let st = Path::new(h).with_file_name("status.json");
+            if std::fs::write(&st, bs_verify::report::status_json(&results)).is_ok() {
+                eprintln!("wrote {}", st.display());
+            }
         }
     }
     if let Some(j) = args.opt(&["json"]) {
@@ -457,8 +468,18 @@ fn cmd_report(args: &Args) -> ExitCode {
         let p = Path::new(file);
         p.with_extension("report.html").to_string_lossy().to_string()
     });
-    let opts = bs_verify::report::ReportOptions { fft_probe: args.opt(&["fft"]).map(|s| s.to_string()), ..Default::default() };
-    match bs_cli::report::generate(&text, file, &opts) {
+    let schematic_svg = match args.opt(&["svg"]) {
+        Some(p) => match std::fs::read_to_string(p) {
+            Ok(t) => Some(t),
+            Err(e) => {
+                print_diags(Some(p), &[DiagJson::error("E_FILE", format!("Cannot read the schematic SVG {p}: {e}."), "Pass an SVG exported by the editor, or drop --svg to use the built-in render.")]);
+                return ExitCode::from(1);
+            }
+        },
+        None => None,
+    };
+    let opts = bs_verify::report::ReportOptions { fft_probe: args.opt(&["fft"]).map(|s| s.to_string()), schematic_svg, ..Default::default() };
+    match bs_cli::report::generate_path(&text, Path::new(file), &opts) {
         Ok(page) => match std::fs::write(&out, page) {
             Ok(()) => {
                 eprintln!("wrote {out}");

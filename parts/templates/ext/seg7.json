@@ -1,0 +1,142 @@
+{
+  "template": 1,
+  "name": "seg7",
+  "kind": "displays.seg7",
+  "label": "Displays · 7-segment display",
+  "device": "seg7",
+  "variants": [
+    "cc",
+    "ca"
+  ],
+  "groups": [
+    "Optical",
+    "Electrical",
+    "Package"
+  ],
+  "pins": [
+    "a",
+    "b",
+    "c",
+    "d",
+    "e",
+    "f",
+    "g",
+    "dp",
+    "com"
+  ],
+  "pins_by_variant": {
+    "cc": [
+      "a",
+      "b",
+      "c",
+      "d",
+      "e",
+      "f",
+      "g",
+      "dp",
+      "com"
+    ],
+    "ca": [
+      "a",
+      "b",
+      "c",
+      "d",
+      "e",
+      "f",
+      "g",
+      "dp",
+      "com"
+    ]
+  },
+  "fields": [
+    {
+      "key": "vf",
+      "label": "Forward voltage",
+      "symbol": "V_F",
+      "unit": "V",
+      "columns": [
+        "typ",
+        "max"
+      ],
+      "required": true,
+      "group": "Optical",
+      "range": [
+        1,
+        5
+      ],
+      "datasheet_hint": "Electro-optical characteristics, \"Forward voltage\" at I_F (per colour / segment).",
+      "param": "vf",
+      "tier": "B"
+    },
+    {
+      "key": "if_test",
+      "label": "Test current",
+      "symbol": "I_F",
+      "unit": "A",
+      "columns": [
+        "typ"
+      ],
+      "required": false,
+      "group": "Optical",
+      "range": [
+        0.0001,
+        1
+      ],
+      "datasheet_hint": "Condition of the V_F row (10 mA / 20 mA).",
+      "param": "if_test",
+      "tier": "Q"
+    },
+    {
+      "key": "if_max",
+      "label": "Max forward current",
+      "symbol": "I_F(max)",
+      "unit": "A",
+      "columns": [
+        "max"
+      ],
+      "required": false,
+      "group": "Optical",
+      "range": [
+        0.001,
+        2
+      ],
+      "datasheet_hint": "Absolute maximum, \"Forward current\" (W_RATING).",
+      "tier": "A"
+    },
+    {
+      "key": "common",
+      "label": "Common anode / cathode",
+      "symbol": "CA/CC",
+      "unit": "",
+      "columns": [
+        "typ"
+      ],
+      "required": true,
+      "group": "Electrical",
+      "range": [
+        0,
+        1
+      ],
+      "datasheet_hint": "Part number / internal circuit drawing (…AS = cathode, …BS = anode for 5161) → variant.",
+      "tier": "B"
+    },
+    {
+      "key": "pin_count",
+      "label": "Pin count",
+      "symbol": "N_pins",
+      "unit": "",
+      "columns": [
+        "typ"
+      ],
+      "required": false,
+      "group": "Package",
+      "range": [
+        1,
+        2000
+      ],
+      "datasheet_hint": "Package / Pin Configuration drawing on page 1 or 2; count every terminal including the exposed pad.",
+      "tier": "A"
+    }
+  ],
+  "curves": []
+}

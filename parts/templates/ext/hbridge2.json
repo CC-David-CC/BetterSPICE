@@ -1,0 +1,153 @@
+{
+  "template": 1,
+  "name": "hbridge2",
+  "kind": "motors.hbridge2",
+  "label": "Motors · Dual H-bridge driver",
+  "device": "hbridge2",
+  "variants": [
+    "in_in",
+    "pwm_dir"
+  ],
+  "groups": [
+    "Electrical",
+    "Package",
+    "Thermal"
+  ],
+  "pins": [
+    "AIN1",
+    "AIN2",
+    "BIN1",
+    "BIN2",
+    "AOUT1",
+    "AOUT2",
+    "BOUT1",
+    "BOUT2",
+    "VM",
+    "GND",
+    "nSLEEP"
+  ],
+  "pins_by_variant": {
+    "in_in": [
+      "AIN1",
+      "AIN2",
+      "BIN1",
+      "BIN2",
+      "AOUT1",
+      "AOUT2",
+      "BOUT1",
+      "BOUT2",
+      "VM",
+      "GND",
+      "nSLEEP"
+    ],
+    "pwm_dir": [
+      "AIN1",
+      "AIN2",
+      "PWMA",
+      "BIN1",
+      "BIN2",
+      "PWMB",
+      "STBY",
+      "AO1",
+      "AO2",
+      "BO1",
+      "BO2",
+      "VM",
+      "VCC",
+      "GND"
+    ]
+  },
+  "fields": [
+    {
+      "key": "ron",
+      "label": "Output on resistance (HS + LS)",
+      "symbol": "R_DS(on)",
+      "unit": "Ohm",
+      "columns": [
+        "typ",
+        "max"
+      ],
+      "required": true,
+      "group": "Electrical",
+      "range": [
+        0.01,
+        10
+      ],
+      "datasheet_hint": "Electrical characteristics, \"HS + LS on resistance\".",
+      "param": "ron",
+      "tier": "B"
+    },
+    {
+      "key": "ilim",
+      "label": "Output current / limit",
+      "symbol": "I_OUT",
+      "unit": "A",
+      "columns": [
+        "max"
+      ],
+      "required": false,
+      "group": "Electrical",
+      "range": [
+        0.05,
+        20
+      ],
+      "datasheet_hint": "\"Continuous output current\" or \"Overcurrent protection\".",
+      "param": "ilim",
+      "tier": "Q"
+    },
+    {
+      "key": "vm",
+      "label": "Motor supply range",
+      "symbol": "V_M",
+      "unit": "V",
+      "columns": [
+        "min",
+        "max"
+      ],
+      "required": false,
+      "group": "Electrical",
+      "range": [
+        1,
+        60
+      ],
+      "datasheet_hint": "Recommended operating conditions, \"VM\".",
+      "tier": "A"
+    },
+    {
+      "key": "pin_count",
+      "label": "Pin count",
+      "symbol": "N_pins",
+      "unit": "",
+      "columns": [
+        "typ"
+      ],
+      "required": false,
+      "group": "Package",
+      "range": [
+        1,
+        2000
+      ],
+      "datasheet_hint": "Package / Pin Configuration drawing on page 1 or 2; count every terminal including the exposed pad.",
+      "tier": "A"
+    },
+    {
+      "key": "theta_ja",
+      "label": "Thermal resistance, junction to ambient",
+      "symbol": "θ_JA",
+      "unit": "C/W",
+      "columns": [
+        "typ",
+        "max"
+      ],
+      "required": false,
+      "group": "Thermal",
+      "range": [
+        0.1,
+        2000
+      ],
+      "datasheet_hint": "Thermal characteristics table, \"Thermal resistance junction to ambient\".",
+      "tier": "A"
+    }
+  ],
+  "curves": []
+}

@@ -1,0 +1,123 @@
+{
+  "template": 1,
+  "name": "resonator",
+  "kind": "timing.resonator",
+  "label": "Timing · Ceramic resonator",
+  "device": "resonator",
+  "variants": [
+    "3pin",
+    "2pin"
+  ],
+  "groups": [
+    "Electrical",
+    "Package"
+  ],
+  "pins": [
+    "in",
+    "gnd",
+    "out"
+  ],
+  "pins_by_variant": {
+    "3pin": [
+      "in",
+      "gnd",
+      "out"
+    ],
+    "2pin": [
+      "a",
+      "b"
+    ]
+  },
+  "fields": [
+    {
+      "key": "freq",
+      "label": "Oscillation frequency",
+      "symbol": "f_osc",
+      "unit": "Hz",
+      "columns": [
+        "typ"
+      ],
+      "required": true,
+      "group": "Electrical",
+      "range": [
+        100000.0,
+        100000000.0
+      ],
+      "datasheet_hint": "Ordering table, \"Oscillating frequency\".",
+      "param": "freq",
+      "tier": "B"
+    },
+    {
+      "key": "cl_int",
+      "label": "Built-in load capacitance",
+      "symbol": "C_L1, C_L2",
+      "unit": "F",
+      "columns": [
+        "typ"
+      ],
+      "required": false,
+      "group": "Electrical",
+      "range": [
+        0,
+        1e-10
+      ],
+      "datasheet_hint": "Ordering table, \"Built-in load capacitance\" (each side).",
+      "param": "cl_int",
+      "tier": "B"
+    },
+    {
+      "key": "rm",
+      "label": "Resonant resistance",
+      "symbol": "R_1",
+      "unit": "Ohm",
+      "columns": [
+        "max"
+      ],
+      "required": false,
+      "group": "Electrical",
+      "range": [
+        1,
+        1000
+      ],
+      "datasheet_hint": "Equivalent circuit constants table, \"R1\".",
+      "param": "rm",
+      "tier": "A"
+    },
+    {
+      "key": "tol",
+      "label": "Frequency tolerance",
+      "symbol": "Δf/f",
+      "unit": "%",
+      "columns": [
+        "max"
+      ],
+      "required": false,
+      "group": "Electrical",
+      "range": [
+        0,
+        5
+      ],
+      "datasheet_hint": "\"Initial tolerance\".",
+      "param": "tol",
+      "tier": "A"
+    },
+    {
+      "key": "pin_count",
+      "label": "Pin count",
+      "symbol": "N_pins",
+      "unit": "",
+      "columns": [
+        "typ"
+      ],
+      "required": false,
+      "group": "Package",
+      "range": [
+        1,
+        2000
+      ],
+      "datasheet_hint": "Package / Pin Configuration drawing on page 1 or 2; count every terminal including the exposed pad.",
+      "tier": "A"
+    }
+  ],
+  "curves": []
+}

@@ -1,0 +1,156 @@
+{
+  "template": 1,
+  "name": "chip",
+  "kind": "interface.chip",
+  "label": "Interface · IC placeholder",
+  "device": "chip",
+  "variants": [
+    "generic",
+    "eeprom",
+    "spi_flash",
+    "i2c_dev",
+    "spi_dev",
+    "usb_uart",
+    "rtc"
+  ],
+  "groups": [
+    "Electrical",
+    "Package"
+  ],
+  "pins": [
+    "1",
+    "2",
+    "3",
+    "4"
+  ],
+  "pins_by_variant": {
+    "generic": [
+      "1",
+      "2",
+      "3",
+      "4"
+    ],
+    "eeprom": [
+      "A0",
+      "A1",
+      "A2",
+      "VSS",
+      "SDA",
+      "SCL",
+      "WP",
+      "VCC"
+    ],
+    "spi_flash": [
+      "nCS",
+      "DO",
+      "nWP",
+      "GND",
+      "DI",
+      "CLK",
+      "nHOLD",
+      "VCC"
+    ],
+    "i2c_dev": [
+      "VDD",
+      "GND",
+      "SCL",
+      "SDA",
+      "INT",
+      "ADDR"
+    ],
+    "spi_dev": [
+      "VDD",
+      "GND",
+      "SCK",
+      "MOSI",
+      "MISO",
+      "CS",
+      "INT"
+    ],
+    "usb_uart": [
+      "GND",
+      "TXD",
+      "RXD",
+      "V3",
+      "UD+",
+      "UD−",
+      "NC1",
+      "NC2",
+      "CTS",
+      "DSR",
+      "RI",
+      "DCD",
+      "DTR",
+      "RTS",
+      "R232",
+      "VCC"
+    ],
+    "rtc": [
+      "32K",
+      "VCC",
+      "INT",
+      "RST",
+      "GND",
+      "VBAT",
+      "SDA",
+      "SCL"
+    ]
+  },
+  "fields": [
+    {
+      "key": "idd",
+      "label": "Supply current",
+      "symbol": "I_DD",
+      "unit": "A",
+      "columns": [
+        "typ",
+        "max"
+      ],
+      "required": false,
+      "group": "Electrical",
+      "range": [
+        1e-09,
+        5
+      ],
+      "datasheet_hint": "Electrical characteristics, \"Supply / operating current\" in your mode.",
+      "param": "idd",
+      "tier": "B"
+    },
+    {
+      "key": "vdd",
+      "label": "Supply range",
+      "symbol": "V_DD",
+      "unit": "V",
+      "columns": [
+        "min",
+        "max"
+      ],
+      "required": false,
+      "group": "Electrical",
+      "range": [
+        0.5,
+        60
+      ],
+      "datasheet_hint": "Recommended operating conditions.",
+      "tier": "A"
+    },
+    {
+      "key": "pin_count",
+      "label": "Pin count",
+      "symbol": "N_pins",
+      "unit": "",
+      "columns": [
+        "typ"
+      ],
+      "required": false,
+      "group": "Package",
+      "range": [
+        1,
+        2000
+      ],
+      "datasheet_hint": "Package / Pin Configuration drawing on page 1 or 2; count every terminal including the exposed pad.",
+      "tier": "A"
+    }
+  ],
+  "curves": []
+}

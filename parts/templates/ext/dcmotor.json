@@ -1,0 +1,219 @@
+{
+  "template": 1,
+  "name": "dcmotor",
+  "kind": "motors.dcmotor",
+  "label": "Motors · DC motor",
+  "device": "dcmotor",
+  "variants": [
+    "brushed",
+    "fan",
+    "vibration",
+    "gear"
+  ],
+  "groups": [
+    "Electrical",
+    "Mechanical",
+    "Package"
+  ],
+  "pins": [
+    "+",
+    "−"
+  ],
+  "pins_by_variant": {
+    "brushed": [
+      "+",
+      "−"
+    ],
+    "fan": [
+      "+",
+      "−"
+    ],
+    "vibration": [
+      "+",
+      "−"
+    ],
+    "gear": [
+      "+",
+      "−"
+    ]
+  },
+  "fields": [
+    {
+      "key": "v_rated",
+      "label": "Rated voltage",
+      "symbol": "V_N",
+      "unit": "V",
+      "columns": [
+        "typ"
+      ],
+      "required": true,
+      "group": "Electrical",
+      "range": [
+        0.5,
+        400
+      ],
+      "datasheet_hint": "Specification table, \"Rated voltage\".",
+      "param": "v_rated",
+      "tier": "B"
+    },
+    {
+      "key": "rpm_noload",
+      "label": "No-load speed",
+      "symbol": "n_0",
+      "unit": "rpm",
+      "columns": [
+        "typ"
+      ],
+      "required": true,
+      "group": "Mechanical",
+      "range": [
+        1,
+        100000
+      ],
+      "datasheet_hint": "Specification table, \"No-load speed\".",
+      "param": "rpm_noload",
+      "tier": "B"
+    },
+    {
+      "key": "i_noload",
+      "label": "No-load current",
+      "symbol": "I_0",
+      "unit": "A",
+      "columns": [
+        "typ"
+      ],
+      "required": false,
+      "group": "Electrical",
+      "range": [
+        0.0001,
+        100
+      ],
+      "datasheet_hint": "Specification table, \"No-load current\".",
+      "param": "i_noload",
+      "tier": "Q"
+    },
+    {
+      "key": "i_stall",
+      "label": "Stall current",
+      "symbol": "I_S",
+      "unit": "A",
+      "columns": [
+        "typ"
+      ],
+      "required": true,
+      "group": "Electrical",
+      "range": [
+        0.001,
+        1000
+      ],
+      "datasheet_hint": "Specification table, \"Stall current\" (or rated voltage / terminal resistance).",
+      "param": "i_stall",
+      "tier": "B"
+    },
+    {
+      "key": "t_stall",
+      "label": "Stall torque",
+      "symbol": "T_S",
+      "unit": "N·m",
+      "columns": [
+        "typ"
+      ],
+      "required": false,
+      "group": "Mechanical",
+      "range": [
+        1e-06,
+        100
+      ],
+      "datasheet_hint": "Specification table, \"Stall torque\" (mN·m, g·cm × 9.81e-5).",
+      "tier": "Q"
+    },
+    {
+      "key": "r_term",
+      "label": "Terminal resistance",
+      "symbol": "R",
+      "unit": "Ohm",
+      "columns": [
+        "typ"
+      ],
+      "required": false,
+      "group": "Electrical",
+      "range": [
+        0.01,
+        1000
+      ],
+      "datasheet_hint": "\"Terminal resistance\" (overrides V/I_stall).",
+      "tier": "A"
+    },
+    {
+      "key": "l",
+      "label": "Terminal inductance",
+      "symbol": "L",
+      "unit": "H",
+      "columns": [
+        "typ"
+      ],
+      "required": false,
+      "group": "Electrical",
+      "range": [
+        1e-06,
+        1
+      ],
+      "datasheet_hint": "\"Terminal inductance\".",
+      "param": "l",
+      "tier": "Q"
+    },
+    {
+      "key": "j",
+      "label": "Rotor inertia",
+      "symbol": "J",
+      "unit": "kg·m²",
+      "columns": [
+        "typ"
+      ],
+      "required": false,
+      "group": "Mechanical",
+      "range": [
+        1e-10,
+        1
+      ],
+      "datasheet_hint": "\"Rotor inertia\" (g·cm² × 1e-7).",
+      "tier": "A"
+    },
+    {
+      "key": "gear",
+      "label": "Gear ratio",
+      "symbol": "i",
+      "unit": "",
+      "columns": [
+        "typ"
+      ],
+      "required": false,
+      "group": "Mechanical",
+      "range": [
+        1,
+        10000
+      ],
+      "datasheet_hint": "Gear motors: \"Reduction ratio\".",
+      "param": "gear",
+      "tier": "Q"
+    },
+    {
+      "key": "pin_count",
+      "label": "Pin count",
+      "symbol": "N_pins",
+      "unit": "",
+      "columns": [
+        "typ"
+      ],
+      "required": false,
+      "group": "Package",
+      "range": [
+        1,
+        2000
+      ],
+      "datasheet_hint": "Package / Pin Configuration drawing on page 1 or 2; count every terminal including the exposed pad.",
+      "tier": "A"
+    }
+  ],
+  "curves": []
+}

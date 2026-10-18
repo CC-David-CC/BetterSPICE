@@ -294,7 +294,7 @@ impl Headless {
             "simulate" => {
                 let analysis = s("analysis").unwrap_or_else(|| "op".into());
                 let d = self.doc_mut()?.to_string();
-                let r = crate::sim::simulate(&d, &analysis, a).map_err(diags_err)?;
+                let r = crate::sim::simulate_in(&d, self.path.as_deref(), &analysis, a).map_err(diags_err)?;
                 let summary = sim_summary(&r);
                 self.last = Some(r);
                 Ok(summary)
@@ -310,7 +310,7 @@ impl Headless {
             }
             "get_diags" => {
                 let d = self.doc_mut()?.to_string();
-                Ok(json!({"diags": crate::sim::validate(&d)}))
+                Ok(json!({"diags": crate::sim::validate_in(&d, self.path.as_deref())}))
             }
             "screenshot" => {
                 let d = self.doc_mut()?.clone();

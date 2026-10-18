@@ -1,0 +1,234 @@
+{
+  "template": 1,
+  "name": "ldo",
+  "kind": "power.ldo",
+  "label": "Power · LDO regulator IC",
+  "device": "ldo",
+  "variants": [
+    "fixed3",
+    "adj3",
+    "en5",
+    "en_pg",
+    "neg3",
+    "ams1117"
+  ],
+  "groups": [
+    "Electrical",
+    "Noise and ripple",
+    "Package",
+    "Thermal"
+  ],
+  "pins": [
+    "IN",
+    "GND",
+    "OUT"
+  ],
+  "pins_by_variant": {
+    "fixed3": [
+      "IN",
+      "GND",
+      "OUT"
+    ],
+    "adj3": [
+      "ADJ",
+      "OUT",
+      "IN"
+    ],
+    "en5": [
+      "IN",
+      "GND",
+      "EN",
+      "NC",
+      "OUT"
+    ],
+    "en_pg": [
+      "IN",
+      "OUT",
+      "EN",
+      "PG",
+      "GND"
+    ],
+    "neg3": [
+      "GND",
+      "IN",
+      "OUT"
+    ],
+    "ams1117": [
+      "GND",
+      "OUT",
+      "IN"
+    ]
+  },
+  "fields": [
+    {
+      "key": "vout",
+      "label": "Output voltage",
+      "symbol": "V_OUT",
+      "unit": "V",
+      "columns": [
+        "min",
+        "typ",
+        "max"
+      ],
+      "required": true,
+      "group": "Electrical",
+      "range": [
+        0.5,
+        60
+      ],
+      "datasheet_hint": "Electrical characteristics, \"Output voltage\" (fixed option in the part number).",
+      "param": "vset",
+      "tier": "B"
+    },
+    {
+      "key": "vref",
+      "label": "Reference / ADJ voltage",
+      "symbol": "V_REF",
+      "unit": "V",
+      "columns": [
+        "min",
+        "typ",
+        "max"
+      ],
+      "required": false,
+      "group": "Electrical",
+      "range": [
+        0.5,
+        2
+      ],
+      "datasheet_hint": "Adjustable parts: \"Reference voltage\" (V_OUT − V_ADJ, 1.25 V for LM317 / AMS1117-ADJ).",
+      "param": "vref",
+      "tier": "Q"
+    },
+    {
+      "key": "vdo",
+      "label": "Dropout voltage",
+      "symbol": "V_DO",
+      "unit": "V",
+      "columns": [
+        "typ",
+        "max"
+      ],
+      "required": false,
+      "group": "Electrical",
+      "range": [
+        0.01,
+        3
+      ],
+      "datasheet_hint": "\"Dropout voltage\" at the stated load (use the row at your current).",
+      "param": "vdo",
+      "tier": "B"
+    },
+    {
+      "key": "ilim",
+      "label": "Output current / limit",
+      "symbol": "I_LIM",
+      "unit": "A",
+      "columns": [
+        "min",
+        "typ"
+      ],
+      "required": false,
+      "group": "Electrical",
+      "range": [
+        0.01,
+        10
+      ],
+      "datasheet_hint": "\"Output current limit\" or \"Maximum output current\".",
+      "param": "ilim",
+      "tier": "B"
+    },
+    {
+      "key": "iq",
+      "label": "Quiescent current",
+      "symbol": "I_Q",
+      "unit": "A",
+      "columns": [
+        "typ",
+        "max"
+      ],
+      "required": false,
+      "group": "Electrical",
+      "range": [
+        1e-07,
+        0.02
+      ],
+      "datasheet_hint": "\"Quiescent / ground current\" at no load.",
+      "param": "iq",
+      "tier": "Q"
+    },
+    {
+      "key": "ven",
+      "label": "Enable threshold",
+      "symbol": "V_EN",
+      "unit": "V",
+      "columns": [
+        "min",
+        "max"
+      ],
+      "required": false,
+      "group": "Electrical",
+      "range": [
+        0.2,
+        5
+      ],
+      "datasheet_hint": "\"EN input high threshold\".",
+      "param": "ven_on",
+      "tier": "Q"
+    },
+    {
+      "key": "psrr",
+      "label": "PSRR",
+      "symbol": "PSRR",
+      "unit": "dB",
+      "columns": [
+        "typ"
+      ],
+      "required": false,
+      "group": "Noise and ripple",
+      "range": [
+        10,
+        120
+      ],
+      "datasheet_hint": "\"PSRR\" at 1 kHz.",
+      "param": "psrr_db",
+      "tier": "A"
+    },
+    {
+      "key": "pin_count",
+      "label": "Pin count",
+      "symbol": "N_pins",
+      "unit": "",
+      "columns": [
+        "typ"
+      ],
+      "required": false,
+      "group": "Package",
+      "range": [
+        1,
+        2000
+      ],
+      "datasheet_hint": "Package / Pin Configuration drawing on page 1 or 2; count every terminal including the exposed pad.",
+      "tier": "A"
+    },
+    {
+      "key": "theta_ja",
+      "label": "Thermal resistance, junction to ambient",
+      "symbol": "θ_JA",
+      "unit": "C/W",
+      "columns": [
+        "typ",
+        "max"
+      ],
+      "required": false,
+      "group": "Thermal",
+      "range": [
+        0.1,
+        2000
+      ],
+      "datasheet_hint": "Thermal characteristics table, \"Thermal resistance junction to ambient\".",
+      "tier": "A"
+    }
+  ],
+  "curves": []
+}

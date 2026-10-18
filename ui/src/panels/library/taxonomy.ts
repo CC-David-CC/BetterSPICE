@@ -1,0 +1,57 @@
+// Library taxonomy: ui/public/catalog/taxonomy.json (AG7, docs/CATEGORIES.md): families -> subcategories -> parts.
+// Falls back to the built-in categories (categories.ts) when the file is missing.
+import { signal } from '@preact/signals';
+import { CATALOG } from '@/editor';
+import { CATEGORIES } from './categories';
+
+export type Level = 'exact' | 'behavioural' | 'pass-through' | 'placeholder';
+export interface TaxPart { type: string; variant?: string }
+export interface Subcategory {
+  id: string; label: string; parts: TaxPart[]; hotkey: string | null; hotkey_suggested?: boolean | null;
+  models: string[]; templates?: string[]; level: Level; status: string; note?: string;
+}
+export interface Family { id: string; label: string; summary?: string; subcategories: Subcategory[] }
+
+/** Catalog shard kinds for a taxonomy model kind. */
+const MODEL_KINDS: Record<string, string[]> = {
+  mosfet: ['nmos', 'pmos'], bjt: ['npn', 'pnp'], ldo: ['regulator'], switcher: ['regulator'], regulator: ['regulator'], driver: ['other'],
+  diode: ['diode'], zener: ['zener'], schottky: ['schottky'], led: ['led'], nmos: ['nmos'], pmos: ['pmos'], npn: ['npn'], pnp: ['pnp'],
+  jfet: ['jfet'], opamp: ['opamp'], comparator: ['comparator'], reference: ['reference'], timer: ['timer'], logic: ['logic'],
+};
+export function shardKinds(models: string[]): string[] { return [...new Set(models.flatMap(m => MODEL_KINDS[m] ?? []))]; }
+
+function fallback(): Family[] {
+  return CATEGORIES.map(c => ({
+    id: c.id, label: c.label, summary: c.summary,
+    subcategories: [{ id: c.id, label: c.label, parts: c.variants.map(v => ({ type: v.type, variant: v.variant })), hotkey: null, models: c.modelCats, level: 'behavioural' as Level, status: 'engine', note: c.note }],
+  }));
+}
+
+export const families = signal<Family[]>(fallback());
+export const taxonomySource = signal<'builtin' | 'taxonomy'>('builtin');
+
+let p: Promise<void> | null = null;
+export function loadTaxonomy(): Promise<void> {
+  return (p ??= (async () => {
+    try {
+      const base = (import.meta.env.BASE_URL || '/').replace(/\/?$/, '/');
+      const r = await fetch(base + 'catalog/taxonomy.json');
+      if (!r.ok || !(r.headers.get('content-type') ?? '').includes('json')) return;
+      const j = await r.json();
+      if (Array.isArray(j.families) && j.families.length) { families.value = j.families; taxonomySource.value = 'taxonomy'; }
+    } catch { /* keep built-in */ }
+  })());
+}
+
+/** Label and design symbol of a taxonomy part: the built-in drawing when one exists, else the editor's symbol. */
+const builtin = new Map<string, { label: string; sym: string }>();
+for (const c of CATEGORIES) for (const v of c.variants) { const k = `${v.type}|${v.variant ?? ''}`; if (!builtin.has(k)) builtin.set(k, { label: v.label, sym: v.sym }); }
+export function partInfo(p: TaxPart): { label: string; sym: string; known: boolean } {
+  const b = builtin.get(`${p.type}|${p.variant ?? ''}`);
+  const info = CATALOG[p.type];
+  const vname = p.variant ? info?.variants?.find(v => v.id === p.variant)?.name : undefined;
+  const label = b?.label ?? (vname ? (vname.length < 18 ? vname : vname.split(/[,(]/)[0].trim()) : info?.name ?? p.type.replace(/_/g, ' '));
+  return { label, sym: b?.sym ?? 'ic', known: !!info };
+}
+
+export const LEVEL_LABEL: Record<Level, string> = { exact: 'Exact', behavioural: 'Behavioural', 'pass-through': 'Pass-through', placeholder: 'Placeholder' };
