@@ -1,0 +1,146 @@
+{
+  "bspart": "1.0",
+  "kind": "controller.pwm",
+  "identity": {
+    "mpn": "LM5116",
+    "manufacturer": "Texas Instruments",
+    "family": "LM5116",
+    "variant": "cmode",
+    "description": "6 V to 100 V synchronous buck controller, emulated peak current mode"
+  },
+  "package": {
+    "name": "HTSSOP-20",
+    "mounting": "smd",
+    "pins": [
+      {
+        "number": "1",
+        "name": "VIN",
+        "function": "vin"
+      },
+      {
+        "number": "2",
+        "name": "UVLO",
+        "function": "en"
+      },
+      {
+        "number": "3",
+        "name": "RT/SYNC",
+        "function": "rt"
+      },
+      {
+        "number": "4",
+        "name": "EN",
+        "function": "en"
+      },
+      {
+        "number": "5",
+        "name": "RAMP",
+        "function": "other"
+      },
+      {
+        "number": "6",
+        "name": "CS",
+        "function": "cs"
+      },
+      {
+        "number": "7",
+        "name": "CSG",
+        "function": "other"
+      },
+      {
+        "number": "8",
+        "name": "AGND",
+        "function": "gnd"
+      },
+      {
+        "number": "9",
+        "name": "SS",
+        "function": "ss"
+      },
+      {
+        "number": "10",
+        "name": "FB",
+        "function": "fb"
+      },
+      {
+        "number": "11",
+        "name": "COMP",
+        "function": "comp"
+      },
+      {
+        "number": "12",
+        "name": "VOUT",
+        "function": "other"
+      },
+      {
+        "number": "13",
+        "name": "DEMB",
+        "function": "other"
+      },
+      {
+        "number": "14",
+        "name": "VCCX",
+        "function": "other"
+      },
+      {
+        "number": "15",
+        "name": "PGND",
+        "function": "gnd"
+      },
+      {
+        "number": "16",
+        "name": "LO",
+        "function": "gate"
+      },
+      {
+        "number": "17",
+        "name": "VCC",
+        "function": "other"
+      },
+      {
+        "number": "18",
+        "name": "SW",
+        "function": "other"
+      },
+      {
+        "number": "19",
+        "name": "HO",
+        "function": "other"
+      },
+      {
+        "number": "20",
+        "name": "HB",
+        "function": "other"
+      }
+    ],
+    "fields": {
+      "pin_count": { "typ": 20, "unit": "" }
+    }
+  },
+  "electrical": {
+    "vref": { "min": 1.199, "typ": 1.215, "max": 1.231, "unit": "V" },
+    "fsw": { "min": 50000.0, "max": 1000000.0, "unit": "Hz", "note": "programmed with RT" },
+    "dmax": { "typ": 0.85, "unit": "", "unverified": true, "note": "limited by the forced off-time" },
+    "ea_gain": { "typ": 70, "unit": "dB", "unverified": true },
+    "ea_gbw": { "typ": 3000000.0, "unit": "Hz", "unverified": true },
+    "cs_limit": { "typ": 0.12, "unit": "V", "unverified": true },
+    "ss_time": { "typ": 0.005, "unit": "s", "unverified": true },
+    "uvlo_on": { "typ": 1.215, "unit": "V", "unverified": true, "note": "UVLO pin threshold, divider from VIN" },
+    "gate_source": { "typ": 1.8, "unit": "A", "unverified": true },
+    "gate_sink": { "typ": 3.5, "unit": "A", "unverified": true },
+    "deadtime": { "typ": 8e-08, "unit": "s", "unverified": true },
+    "vin": { "min": 6, "max": 100, "unit": "V" },
+    "iq": { "typ": 0.0045, "unit": "A", "unverified": true }
+  },
+  "thermal": {
+    "tj_max": { "max": 150, "unit": "C" }
+  },
+  "provenance": {
+    "author": "BetterSPICE AG5 (from published datasheet values)",
+    "created": "2026-10-18T06:00:00Z",
+    "tool": "parts/library/_src/build_library.py",
+    "datasheet": {
+      "url": "https://www.ti.com/lit/ds/symlink/lm5116.pdf"
+    }
+  }
+}

@@ -1,0 +1,31 @@
+{
+  "bsc": 1,
+  "name": "MOSFET common-source amplifier",
+  "category": "Transistor amplifiers",
+  "description": "RG1/RG2 bias the gate at 2.4 V, just above threshold, so a 50 mV gate signal modulates the drain current and the 4.7 kΩ drain resistor turns it into a larger, inverted output. The gate draws no DC current, so the bias resistors can be large.",
+  "sim": {"dt":0.000001,"speed":0.002,"vRange":12,"simulate":{"stop":0.01,"maxStep":0.000001}},
+  "parts": [
+    {"id":"VDD","type":"vdc","pins":[[2,8],[2,12]],"p":{"v":12}},
+    {"id":"V1","type":"vsin","pins":[[6,12],[6,16]],"p":{"amp":0.05,"freq":1000}},
+    {"id":"CIN","type":"cap","pins":[[7,10],[11,10]],"p":{"c":0.000001}},
+    {"id":"RG1","type":"res","pins":[[12,2],[12,10]],"p":{"r":400000}},
+    {"id":"RG2","type":"res","pins":[[12,10],[12,18]],"p":{"r":100000}},
+    {"id":"M1","type":"nmos","variant":"enh","pins":[[18,8],[15,10],[18,12]],"p":{"vto":2,"kp":0.02,"lambda":0.01}},
+    {"id":"RD","type":"res","pins":[[18,3],[18,7]],"p":{"r":4700}},
+    {"id":"RS","type":"res","pins":[[18,12],[18,18]],"p":{"r":100}},
+    {"id":"GND1","type":"gnd","pins":[[9,18]]}
+  ],
+  "wires": [
+    [2,2,12,2], [12,2,18,2], [2,18,6,18], [6,18,9,18], [9,18,12,18], [12,18,18,18],
+    [2,2,2,8], [2,12,2,18], [6,10,6,12], [6,16,6,18], [6,10,7,10], [11,10,12,10],
+    [12,10,15,10], [18,2,18,3], [18,7,18,8], [18,8,24,8]
+  ],
+  "labels": [
+    {"name":"VOUT","at":[24,8]}
+  ],
+  "probes": [
+    {"label":"V in","kind":"v","at":[6,10]},
+    {"label":"V drain","kind":"v","at":[18,8]},
+    {"label":"I drain","kind":"i","part":"RD"}
+  ]
+}

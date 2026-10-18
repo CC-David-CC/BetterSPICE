@@ -1,0 +1,20 @@
+{
+ "note": "MOS level 1: cutoff, saturation and triode regions with lambda.",
+ "analyses": [
+  {
+   "type": "op"
+  },
+  {
+   "type": "tran",
+   "stop": 4e-06,
+   "maxStep": 2e-09
+  },
+  {
+   "type": "dc",
+   "source": "V1",
+   "start": 0,
+   "stop": 5,
+   "step": 0.02
+  }
+ ]
+}

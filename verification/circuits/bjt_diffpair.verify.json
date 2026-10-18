@@ -1,0 +1,22 @@
+{
+ "note": "High-gain node: NPN and PNP Gummel-Poon with Early effect; the sweep crosses the balanced point.",
+ "analyses": [
+  {
+   "type": "op"
+  },
+  {
+   "type": "dc",
+   "source": "VIN",
+   "start": -0.1,
+   "stop": 0.1,
+   "step": 0.002
+  },
+  {
+   "type": "ac",
+   "source": "VIN",
+   "fstart": 1,
+   "fstop": 1000000.0,
+   "ppd": 10
+  }
+ ]
+}

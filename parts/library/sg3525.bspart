@@ -1,0 +1,125 @@
+{
+  "bspart": "1.0",
+  "kind": "controller.pwm",
+  "identity": {
+    "mpn": "SG3525A",
+    "manufacturer": "STMicroelectronics",
+    "family": "SG3525",
+    "variant": "vmode",
+    "description": "Regulating PWM controller, 5.1 V reference, soft-start, totem-pole push-pull outputs",
+    "aliases": ["SG3525AN", "KA3525"]
+  },
+  "package": {
+    "name": "PDIP-16",
+    "mounting": "tht",
+    "pins": [
+      {
+        "number": "1",
+        "name": "INV IN",
+        "function": "fb"
+      },
+      {
+        "number": "2",
+        "name": "NI IN",
+        "function": "other"
+      },
+      {
+        "number": "3",
+        "name": "SYNC",
+        "function": "other"
+      },
+      {
+        "number": "4",
+        "name": "OSC OUT",
+        "function": "other"
+      },
+      {
+        "number": "5",
+        "name": "CT",
+        "function": "rt"
+      },
+      {
+        "number": "6",
+        "name": "RT",
+        "function": "rt"
+      },
+      {
+        "number": "7",
+        "name": "DISCHARGE",
+        "function": "other"
+      },
+      {
+        "number": "8",
+        "name": "SOFT START",
+        "function": "ss"
+      },
+      {
+        "number": "9",
+        "name": "COMP",
+        "function": "comp"
+      },
+      {
+        "number": "10",
+        "name": "SHUTDOWN",
+        "function": "en"
+      },
+      {
+        "number": "11",
+        "name": "OUT A",
+        "function": "gate"
+      },
+      {
+        "number": "12",
+        "name": "GND",
+        "function": "gnd"
+      },
+      {
+        "number": "13",
+        "name": "VC",
+        "function": "other"
+      },
+      {
+        "number": "14",
+        "name": "OUT B",
+        "function": "other"
+      },
+      {
+        "number": "15",
+        "name": "VCC",
+        "function": "vin"
+      },
+      {
+        "number": "16",
+        "name": "VREF",
+        "function": "other"
+      }
+    ],
+    "fields": {
+      "pin_count": { "typ": 16, "unit": "" }
+    }
+  },
+  "electrical": {
+    "vref": { "min": 5.0, "typ": 5.1, "max": 5.2, "unit": "V" },
+    "fsw": { "typ": 100000.0, "unit": "Hz", "unverified": true, "note": "f = 1 / (CT·(0.7·RT + 3·RD))" },
+    "dmax": { "typ": 0.49, "unit": "", "unverified": true, "note": "per output (push-pull)" },
+    "ea_gain": { "min": 60, "typ": 75, "unit": "dB" },
+    "ea_gbw": { "min": 1000000.0, "typ": 2000000.0, "unit": "Hz" },
+    "ss_time": { "typ": 0.01, "unit": "s", "unverified": true, "note": "50 µA into C_SS; 10 ms with about 1 µF" },
+    "uvlo_on": { "typ": 7.0, "unit": "V", "unverified": true },
+    "gate_source": { "typ": 0.5, "unit": "A", "note": "±500 mA peak, ±400 mA continuous per stage" },
+    "gate_sink": { "typ": 0.5, "unit": "A" },
+    "vin": { "min": 8, "max": 35, "unit": "V" },
+    "iq": { "typ": 0.014, "max": 0.02, "unit": "A" }
+  },
+  "thermal": {
+    "tj_max": { "max": 150, "unit": "C" }
+  },
+  "provenance": {
+    "author": "BetterSPICE AG5 (from published datasheet values)",
+    "created": "2026-10-18T06:00:00Z",
+    "tool": "parts/library/_src/build_library.py",
+    "datasheet": {
+      "url": "https://www.st.com/resource/en/datasheet/sg2525.pdf"
+    }
+  }
+}

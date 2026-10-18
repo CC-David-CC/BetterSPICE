@@ -188,8 +188,38 @@ pub fn run(pos: &[String], opts: &[(String, String)]) -> ExitCode {
                 }
             }
         }
+        Some("quick") => {
+            // bspice parts quick <kind> vf=1.0 if=1 ...   |   bspice parts quick defaults <type> [variant]   (owned by AG5, bs-parts quick.rs)
+            if pos.get(1).map(|s| s.as_str()) == Some("defaults") {
+                let Some(t) = pos.get(2) else {
+                    eprintln!("bspice parts quick defaults: pass a device type, e.g. `defaults diode zener`.");
+                    return ExitCode::from(2);
+                };
+                return match bs_parts::basic_defaults(t, pos.get(3).map(|s| s.as_str())) {
+                    Some(m) => { println!("{}", Value::Object(m)); ExitCode::SUCCESS }
+                    None => { eprintln!("bspice parts quick defaults: no basic defaults for {t} {}.", pos.get(3).map(|s| s.as_str()).unwrap_or("")); ExitCode::from(1) }
+                };
+            }
+            let Some(kind) = pos.get(1) else {
+                let kinds: Vec<String> = bs_parts::QUICK_KINDS.iter().map(|(k, f)| format!("  {k}: {f}")).collect();
+                eprintln!("bspice parts quick <kind> key=value ...  (SI units)\n{}", kinds.join("\n"));
+                return ExitCode::from(2);
+            };
+            let mut fields = serde_json::Map::new();
+            for kv in &pos[2..] {
+                let Some((k, v)) = kv.split_once('=') else {
+                    eprintln!("bspice parts quick: `{kv}` is not key=value (for example vf=0.7).");
+                    return ExitCode::from(2);
+                };
+                fields.insert(k.to_string(), v.parse::<f64>().map(Value::from).unwrap_or_else(|_| Value::from(v)));
+            }
+            match bs_parts::quick_model(kind, &fields) {
+                Ok(q) => { println!("{}", serde_json::to_string_pretty(&q).unwrap_or_default()); ExitCode::SUCCESS }
+                Err(d) => { eprintln!("{}", serde_json::to_string(&d).unwrap_or_default()); ExitCode::from(1) }
+            }
+        }
         _ => {
-            eprintln!("usage: bspice parts list [dir] [--query text] | show <file.bspart|MPN> | new --template <kind> [-o file.bspart]");
+            eprintln!("usage: bspice parts list [dir] [--query text] | show <file.bspart|MPN> | new --template <kind> [-o file.bspart] | quick <kind> key=value ... | quick defaults <type> [variant]");
             ExitCode::from(2)
         }
     }

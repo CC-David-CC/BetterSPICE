@@ -94,6 +94,13 @@ impl<T: Scalar> Lu<T> {
             Lu::Sparse(s) => s.n,
         }
     }
+    /// Stored LU entries including fill (sparse), n^2 (dense).
+    pub fn lu_nnz(&self) -> usize {
+        match self {
+            Lu::Dense(d) => d.n * d.n,
+            Lu::Sparse(s) => s.cols.len(),
+        }
+    }
     /// Number of re-orderings done so far (sparse only).
     pub fn reorders(&self) -> u32 {
         match self {
@@ -209,7 +216,6 @@ pub struct SparseLu<T: Scalar> {
     /// handle -> index into lu
     scat: Vec<usize>,
     work: Vec<T>,
-    rowmax: Vec<f64>,
     pub reorders: u32,
 }
 
@@ -232,7 +238,6 @@ impl<T: Scalar> SparseLu<T> {
             lu: vec![],
             scat: vec![],
             work: vec![T::zero(); n],
-            rowmax: vec![0.0; n],
             reorders: 0,
         }
     }
@@ -409,50 +414,45 @@ impl<T: Scalar> SparseLu<T> {
     /// Numeric factorization with the stored order. Err(step) on a bad pivot.
     fn numeric(&mut self, vals: &[T]) -> Result<(), usize> {
         let n = self.n;
-        for x in self.lu.iter_mut() {
+        let lu = &mut self.lu;
+        let cols = &self.cols;
+        let rowptr = &self.rowptr;
+        let diag = &self.diag;
+        let w = &mut self.work;
+        for x in lu.iter_mut() {
             *x = T::zero();
         }
-        for x in self.rowmax.iter_mut() {
-            *x = 0.0;
-        }
-        for (h, &k) in self.scat.iter().enumerate() {
+        for (&k, &v) in self.scat.iter().zip(vals) {
             if k != usize::MAX {
-                self.lu[k] += vals[h];
+                lu[k] += v;
             }
         }
         for i in 0..n {
-            let (a, b) = (self.rowptr[i], self.rowptr[i + 1]);
+            let (a, b, d) = (rowptr[i], rowptr[i + 1], diag[i]);
             let mut rm = 0.0f64;
-            for p in a..b {
-                rm = rm.max(self.lu[p].mag());
+            for (&c, &v) in cols[a..b].iter().zip(&lu[a..b]) {
+                w[c] = v;
+                let m = v.mag();
+                if m > rm {
+                    rm = m;
+                }
             }
-            self.rowmax[i] = rm;
-        }
-        let w = &mut self.work;
-        for i in 0..n {
-            let (a, b, d) = (self.rowptr[i], self.rowptr[i + 1], self.diag[i]);
-            for p in a..b {
-                w[self.cols[p]] = self.lu[p];
-            }
-            for p in a..d {
-                let k = self.cols[p];
-                let l = w[k] / self.lu[self.diag[k]];
+            for &k in &cols[a..d] {
+                let l = w[k] / lu[diag[k]];
                 w[k] = l;
                 if l != T::zero() {
-                    for q in self.diag[k] + 1..self.rowptr[k + 1] {
-                        let j = self.cols[q];
-                        let u = self.lu[q];
+                    let (ks, ke) = (diag[k] + 1, rowptr[k + 1]);
+                    for (&j, &u) in cols[ks..ke].iter().zip(&lu[ks..ke]) {
                         w[j] -= l * u;
                     }
                 }
             }
-            for p in a..b {
-                let c = self.cols[p];
-                self.lu[p] = w[c];
+            for (&c, x) in cols[a..b].iter().zip(lu[a..b].iter_mut()) {
+                *x = w[c];
                 w[c] = T::zero();
             }
-            let pv = self.lu[d].mag();
-            if pv == 0.0 || !pv.is_finite() || pv < 1e-14 * self.rowmax[i] {
+            let pv = lu[d].mag();
+            if pv == 0.0 || !pv.is_finite() || pv < 1e-14 * rm {
                 return Err(i);
             }
         }
@@ -462,23 +462,25 @@ impl<T: Scalar> SparseLu<T> {
     fn solve(&mut self, b: &mut [T]) {
         let n = self.n;
         let w = &mut self.work;
+        let (lu, cols, rowptr, diag) = (&self.lu, &self.cols, &self.rowptr, &self.diag);
         for i in 0..n {
             w[i] = b[self.rperm[i] + 1];
         }
         for i in 0..n {
             let mut s = w[i];
-            for p in self.rowptr[i]..self.diag[i] {
-                s -= self.lu[p] * w[self.cols[p]];
+            let (a, d) = (rowptr[i], diag[i]);
+            for (&c, &v) in cols[a..d].iter().zip(&lu[a..d]) {
+                s -= v * w[c];
             }
             w[i] = s;
         }
         for i in (0..n).rev() {
-            let d = self.diag[i];
+            let (d, e) = (diag[i], rowptr[i + 1]);
             let mut s = w[i];
-            for p in d + 1..self.rowptr[i + 1] {
-                s -= self.lu[p] * w[self.cols[p]];
+            for (&c, &v) in cols[d + 1..e].iter().zip(&lu[d + 1..e]) {
+                s -= v * w[c];
             }
-            w[i] = s / self.lu[d];
+            w[i] = s / lu[d];
         }
         for i in 0..n {
             b[self.cperm[i] + 1] = w[i];

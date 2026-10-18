@@ -11,4 +11,5 @@ pub mod ngspice;
 pub mod parts_cmd;
 pub mod relay;
 pub mod render;
+pub mod report;
 pub mod sim;

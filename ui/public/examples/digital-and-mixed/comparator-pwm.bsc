@@ -1,0 +1,35 @@
+{
+  "bsc": 1,
+  "name": "PWM from a comparator and a triangle wave",
+  "category": "Digital and mixed",
+  "description": "The comparator outputs high whenever the slow 50 Hz control signal is above the 5 kHz triangle, so the duty cycle follows the control voltage. R1-C1 average the PWM back into a copy of the 50 Hz sine: the principle of every class-D amplifier.",
+  "sim": {"dt":2e-7,"speed":0.005,"vRange":5,"simulate":{"stop":0.04,"maxStep":5e-7}},
+  "parts": [
+    {"id":"U1","type":"comparator","pins":[[10,8],[10,10],[16,9],[13,11],[13,7]],"p":{"hyst":0.01,"tpd":1e-7}},
+    {"id":"VC","type":"vsin","pins":[[4,11],[4,15]],"p":{"amp":1.8,"freq":50,"offset":2.5}},
+    {"id":"VT","type":"vpulse","pins":[[8,13],[8,17]],"p":{"v1":0.3,"v2":4.7,"rise":0.0001,"fall":0.0001,"width":0,"period":0.0002}},
+    {"id":"GND1","type":"gnd","pins":[[13,5]]},
+    {"id":"R1","type":"res","pins":[[19,9],[23,9]],"p":{"r":33000}},
+    {"id":"C1","type":"cap","pins":[[24,12],[24,16]],"p":{"c":4.7e-8}},
+    {"id":"VDD","type":"vdc","pins":[[30,12],[30,16]],"p":{"v":5}},
+    {"id":"GND2","type":"gnd","pins":[[20,18]]}
+  ],
+  "wires": [
+    [4,8,4,11], [4,15,4,18], [4,8,10,8], [8,12,8,13], [8,17,8,18], [8,10,8,12],
+    [8,10,10,10], [13,11,13,12], [13,5,13,7], [16,9,18,9], [18,9,19,9], [23,9,24,9],
+    [24,9,24,12], [24,16,24,18], [30,9,30,12], [30,16,30,18], [4,18,8,18], [8,18,20,18],
+    [20,18,24,18], [24,18,30,18]
+  ],
+  "labels": [
+    {"name":"V5","at":[13,12]},
+    {"name":"V5","at":[30,9]},
+    {"name":"PWM","at":[18,9]},
+    {"name":"AVG","at":[24,9]}
+  ],
+  "probes": [
+    {"label":"Control","kind":"v","at":[4,8]},
+    {"label":"Triangle","kind":"v","at":[8,12]},
+    {"label":"PWM","kind":"v","at":[18,9]},
+    {"label":"Filtered","kind":"v","at":[24,9]}
+  ]
+}

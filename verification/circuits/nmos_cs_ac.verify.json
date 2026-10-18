@@ -1,0 +1,20 @@
+{
+ "note": "Small-signal gm and gds of level 1, with external gate capacitances (Miller pole).",
+ "analyses": [
+  {
+   "type": "op"
+  },
+  {
+   "type": "ac",
+   "source": "V1",
+   "fstart": 10,
+   "fstop": 100000000.0,
+   "ppd": 20
+  },
+  {
+   "type": "tran",
+   "stop": 0.0003,
+   "maxStep": 2e-07
+  }
+ ]
+}
