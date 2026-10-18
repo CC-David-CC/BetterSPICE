@@ -1,0 +1,169 @@
+{
+ "bsc": 1,
+ "name": "VDMOS IRFZ44N transfer",
+ "category": "Verification",
+ "description": "IRFZ44N VDMOS card: Vds = 15.0 V through 0.1 Ohm, Vgs swept 0..10 V (subthreshold KSUBTHRES, RS/RD/RG).",
+ "parts": [
+  {
+   "id": "GND",
+   "type": "gnd",
+   "pins": [
+    [
+     4,
+     0
+    ]
+   ]
+  },
+  {
+   "id": "VD",
+   "type": "vdc",
+   "pins": [
+    [
+     2,
+     0
+    ],
+    [
+     4,
+     0
+    ]
+   ],
+   "p": {
+    "v": 15.0
+   }
+  },
+  {
+   "id": "RD",
+   "type": "res",
+   "pins": [
+    [
+     6,
+     0
+    ],
+    [
+     8,
+     0
+    ]
+   ],
+   "p": {
+    "r": 0.1
+   }
+  },
+  {
+   "id": "VG",
+   "type": "vdc",
+   "pins": [
+    [
+     10,
+     0
+    ],
+    [
+     12,
+     0
+    ]
+   ],
+   "p": {
+    "v": 6.0
+   }
+  },
+  {
+   "id": "M1",
+   "type": "nmos",
+   "pins": [
+    [
+     14,
+     0
+    ],
+    [
+     16,
+     0
+    ],
+    [
+     18,
+     0
+    ]
+   ],
+   "p": {
+    "vdmos": 1,
+    "rg": 1.94,
+    "vto": 4,
+    "rd": 0.005,
+    "rs": 0.0,
+    "rb": 0.0068,
+    "kp": 19,
+    "cgdmax": 2e-09,
+    "cgdmin": 8e-11,
+    "cgs": 1.4e-09,
+    "cjo": 9e-10,
+    "is": 1.5e-12,
+    "tt": 6.3e-08,
+    "ksubthres": 0.1
+   }
+  }
+ ],
+ "wires": [],
+ "labels": [
+  {
+   "name": "DD",
+   "at": [
+    2,
+    0
+   ]
+  },
+  {
+   "name": "0",
+   "at": [
+    4,
+    0
+   ]
+  },
+  {
+   "name": "DD",
+   "at": [
+    6,
+    0
+   ]
+  },
+  {
+   "name": "D",
+   "at": [
+    8,
+    0
+   ]
+  },
+  {
+   "name": "G",
+   "at": [
+    10,
+    0
+   ]
+  },
+  {
+   "name": "0",
+   "at": [
+    12,
+    0
+   ]
+  },
+  {
+   "name": "D",
+   "at": [
+    14,
+    0
+   ]
+  },
+  {
+   "name": "G",
+   "at": [
+    16,
+    0
+   ]
+  },
+  {
+   "name": "0",
+   "at": [
+    18,
+    0
+   ]
+  }
+ ]
+}

@@ -13,7 +13,7 @@ HERE = os.path.dirname(os.path.abspath(__file__))
 ROOT = os.path.abspath(os.path.join(HERE, "..", "..", "..", "..", ".."))
 exe = os.path.join(ROOT, "target", "release", "bspice.exe" if os.name == "nt" else "bspice")
 tmp = os.path.join(tempfile.gettempdir(), "bs_semi_golden.json")
-subprocess.run([exe, "verify", HERE, "--json", tmp], cwd=ROOT, stdout=subprocess.DEVNULL)
+subprocess.run([exe, "verify", HERE, "--json", tmp], cwd=ROOT, stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
 d = json.load(open(tmp))
 out = {}
 for r in d["results"]:

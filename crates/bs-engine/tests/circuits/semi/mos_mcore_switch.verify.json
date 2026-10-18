@@ -1,0 +1,13 @@
+{
+ "note": "mcoremod level-3 core (TNOM 25) with external 1 nF / 200 pF gate caps: 0/10 V gate pulse through 10 Ohm, 10 Ohm load to 20 V.",
+ "analyses": [
+  {
+   "type": "op"
+  },
+  {
+   "type": "tran",
+   "stop": 3e-06,
+   "maxStep": 2e-09
+  }
+ ]
+}

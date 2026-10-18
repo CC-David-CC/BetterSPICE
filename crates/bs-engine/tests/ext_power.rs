@@ -262,3 +262,30 @@ fn ldo_en5_ferrite_rc_input_board_topology() {
     );
     assert!((v(&op, "out") - 3.3).abs() < 5e-3, "{}", v(&op, "out"));
 }
+
+/// AG13 report: an eFuse with EN tied to VIN failed the operating point (the switch turns on
+/// in the settle pass after the first solve, a big step plain Newton did not make).
+#[test]
+fn efuse_enabled_at_the_operating_point() {
+    let op = op_v(
+        &[
+            ("V1", "vdc", &["in", "0"], r#"{"v":5}"#),
+            ("U1", "loadsw", &["in", "out", "in", "il", "0"], r#"{"t_rise":1e-4}"#),
+            ("RI", "res", &["il", "0"], r#"{"r":1e5}"#),
+            ("RL", "res", &["out", "0"], r#"{"r":10}"#),
+        ],
+        &[("U1", "efuse")],
+    );
+    assert!((v(&op, "out") - (5.0 - 0.5 * 0.03)).abs() < 2e-3, "{}", v(&op, "out"));
+    // 1 A limit (k_ilim / R_ILIM = 1e5 / 1e5) into 1 ohm
+    let op = op_v(
+        &[
+            ("V1", "vdc", &["in", "0"], r#"{"v":5}"#),
+            ("U1", "loadsw", &["in", "out", "in", "il", "0"], r#"{"t_rise":1e-4}"#),
+            ("RI", "res", &["il", "0"], r#"{"r":1e5}"#),
+            ("RL", "res", &["out", "0"], r#"{"r":1}"#),
+        ],
+        &[("U1", "efuse")],
+    );
+    assert!((v(&op, "out") - 1.0).abs() < 2e-2, "{}", v(&op, "out"));
+}

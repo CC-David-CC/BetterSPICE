@@ -1,0 +1,173 @@
+{
+ "bsc": 1,
+ "name": "P-channel VDMOS BS250P",
+ "category": "Verification",
+ "description": "BS250P pchan VDMOS card: source at 10 V, 1 kOhm load, gate swept 0..10 V; AC at mid-swing.",
+ "parts": [
+  {
+   "id": "GND",
+   "type": "gnd",
+   "pins": [
+    [
+     4,
+     0
+    ]
+   ]
+  },
+  {
+   "id": "VS",
+   "type": "vdc",
+   "pins": [
+    [
+     2,
+     0
+    ],
+    [
+     4,
+     0
+    ]
+   ],
+   "p": {
+    "v": 10
+   }
+  },
+  {
+   "id": "VG",
+   "type": "vdc",
+   "pins": [
+    [
+     6,
+     0
+    ],
+    [
+     8,
+     0
+    ]
+   ],
+   "p": {
+    "v": 6
+   }
+  },
+  {
+   "id": "RL",
+   "type": "res",
+   "pins": [
+    [
+     10,
+     0
+    ],
+    [
+     12,
+     0
+    ]
+   ],
+   "p": {
+    "r": 1000
+   }
+  },
+  {
+   "id": "M1",
+   "type": "pmos",
+   "pins": [
+    [
+     14,
+     0
+    ],
+    [
+     16,
+     0
+    ],
+    [
+     18,
+     0
+    ]
+   ],
+   "p": {
+    "vdmos": 1,
+    "rg": 160,
+    "vto": -3.193,
+    "rs": 2.041,
+    "rd": 0.697,
+    "is": 2e-13,
+    "kp": 0.277,
+    "cjo": 1.05e-10,
+    "pb": 1,
+    "lambda": 0.012,
+    "rb": 0.309,
+    "rds": 120000000.0,
+    "cgdmax": 5.7e-11,
+    "cgdmin": 5e-12,
+    "cgs": 4.7e-11,
+    "tt": 8.656e-08,
+    "bv": 45,
+    "ibv": 1e-05
+   }
+  }
+ ],
+ "wires": [],
+ "labels": [
+  {
+   "name": "S",
+   "at": [
+    2,
+    0
+   ]
+  },
+  {
+   "name": "0",
+   "at": [
+    4,
+    0
+   ]
+  },
+  {
+   "name": "G",
+   "at": [
+    6,
+    0
+   ]
+  },
+  {
+   "name": "0",
+   "at": [
+    8,
+    0
+   ]
+  },
+  {
+   "name": "D",
+   "at": [
+    10,
+    0
+   ]
+  },
+  {
+   "name": "0",
+   "at": [
+    12,
+    0
+   ]
+  },
+  {
+   "name": "D",
+   "at": [
+    14,
+    0
+   ]
+  },
+  {
+   "name": "G",
+   "at": [
+    16,
+    0
+   ]
+  },
+  {
+   "name": "S",
+   "at": [
+    18,
+    0
+   ]
+  }
+ ]
+}
