@@ -815,11 +815,63 @@ pub fn box_dev(ir: &Ir, c: &Comp, ty: &str, title: &str, per_unit: Option<usize>
         })
         .collect();
     v.sort_by_key(|x| (match x.0 { 'l' => 0, 't' => 1, 'r' => 2, _ => 3 }, x.1, x.2));
+    // Keep the source spacing: KiCad / EasyEDA pin pitch (2.54 mm) equals our box pitch (2 grid units), so filler
+    // pins ("·", left open) in the gaps make our box pins land on the source pins row by row, and both sides of a
+    // pair share one range so left and right rows line up.
+    let items: Vec<(char, Option<usize>)> = {
+        let g = ir.iu_per_grid.max(1) as f64;
+        let plain: Vec<(char, Option<usize>)> = v.iter().map(|x| (x.0, Some(x.2))).collect();
+        let mut ok = true;
+        let mut pos: BTreeMap<char, Vec<(i64, usize)>> = BTreeMap::new();
+        for &(side, along, i) in &v {
+            let a = along as f64 / g;
+            if (a - a.round()).abs() > 0.05 {
+                ok = false;
+            }
+            pos.entry(side).or_default().push((a.round() as i64, i));
+        }
+        let mut out: Vec<(char, Option<usize>)> = Vec::new();
+        for pair in [['l', 'r'], ['t', 'b']] {
+            let all: Vec<i64> = pair.iter().flat_map(|s| pos.get(s).map(|v| v.iter().map(|x| x.0).collect::<Vec<_>>()).unwrap_or_default()).collect();
+            if all.is_empty() {
+                continue;
+            }
+            let both = pair.iter().all(|s| pos.get(s).map(|v| !v.is_empty()).unwrap_or(false));
+            for s in pair {
+                let Some(list) = pos.get(&s) else { continue };
+                let (lo, hi) = if both { (*all.iter().min().unwrap(), *all.iter().max().unwrap()) } else { (list.iter().map(|x| x.0).min().unwrap(), list.iter().map(|x| x.0).max().unwrap()) };
+                let mut seen = HashSet::new();
+                for &(p, _) in list {
+                    if (p - lo).rem_euclid(2) != 0 || !seen.insert(p) {
+                        ok = false;
+                    }
+                }
+                let mut y = lo;
+                while y <= hi {
+                    out.push((s, list.iter().find(|x| x.0 == y).map(|x| x.1)));
+                    y += 2;
+                }
+            }
+        }
+        let fillers = out.iter().filter(|x| x.1.is_none()).count();
+        if ok && fillers <= 2 * plain.len() + 4 {
+            // order like the editor: l, r, t, b (each side top-to-bottom / left-to-right)
+            out
+        } else {
+            plain
+        }
+    };
     let mut used: HashSet<String> = HashSet::new();
     let mut names = Vec::new();
     let mut pinout = Vec::new();
     let mut map = Vec::new();
-    for (side, _, i) in v {
+    for (side, slot) in items {
+        let Some(i) = slot else {
+            pinout.push(format!("\u{b7}:{side}"));
+            names.push("\u{b7}".to_string());
+            map.push(vec![]);
+            continue;
+        };
         let p = &c.pins[i];
         let base0 = clean_name(&p.name);
         let base0 = if base0.is_empty() || base0 == "~" { p.number.clone() } else { base0 };
