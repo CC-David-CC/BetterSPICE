@@ -22,6 +22,12 @@ export interface ExportOptions {
 const live = new Set<Editor>();
 export function registerEditor(e: Editor) { live.add(e); return () => live.delete(e); }
 
+/** The mounted editor's view as one canvas (GPU + Canvas2D layers), null when no editor is mounted. */
+export function viewCanvas(): HTMLCanvasElement | null {
+  const first = live.values().next().value as Editor | undefined;
+  return first && first.w > 1 ? first.viewCanvas() : null;
+}
+
 /** Use a mounted editor, or a hidden temporary one (when no canvas is on screen). */
 function withEditor<T>(fn: (e: Editor) => T): T {
   const first = live.values().next().value as Editor | undefined;

@@ -176,9 +176,15 @@ function liveProbes(): Record<string, number> {
 }
 
 async function screenshot(p: Json = {}): Promise<Json> {
-  // the schematic canvas the user looks at (editor canvas first, never the minimap / plots)
+  // the schematic the user looks at: the mounted editor's GPU + Canvas2D layers composed
+  if (p.source !== 'export') {
+    const { viewCanvas } = await import('../editor/export');
+    const v = viewCanvas();
+    if (v && v.width >= 64 && v.height >= 64) return { png: v.toDataURL('image/png'), width: v.width, height: v.height, source: "canvas (the user's view)" };
+  }
+  // otherwise the editor canvas (never the minimap / plots)
   const canvases = (Array.from(document.querySelectorAll('.bs-editor > canvas, .bs-editor canvas')) as HTMLCanvasElement[])
-    .filter(c => !c.closest('.bs-minimap') && c.width >= 64 && c.height >= 64);
+    .filter(c => !c.closest('.bs-minimap') && !c.classList.contains('bs-gl') && c.width >= 64 && c.height >= 64);
   if (canvases.length && p.source !== 'export') {
     const c = canvases.reduce((a, b) => (b.width * b.height > a.width * a.height ? b : a));
     return { png: c.toDataURL('image/png'), width: c.width, height: c.height, source: 'canvas (the user\'s view)' };
