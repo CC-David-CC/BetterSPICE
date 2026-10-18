@@ -44,8 +44,8 @@ fn spdt_dpdt_toggle_slide() {
     assert!(!on(&op, "a") && on(&op, "b"));
     let op = op_sw("dpdt", &["c1", "a1", "b1", "c2", "a2", "b2"], r#"{"state":1}"#, &["a1", "b1", "a2", "b2"], &["c1", "c2"]);
     assert!(!on(&op, "a1") && on(&op, "b1") && !on(&op, "a2") && on(&op, "b2"));
-    let op = op_sw("toggle", &["c", "a"], r#"{"state":1}"#, &["a"], &["c"]);
-    assert!(on(&op, "a"));
+    let op = op_sw("toggle", &["c", "a", "b"], r#"{"state":1}"#, &["a", "b"], &["c"]);
+    assert!(!on(&op, "a") && on(&op, "b"));
     let op = op_sw("slide", &["c", "a", "b"], r#"{"state":1}"#, &["a", "b"], &["c"]);
     assert!(!on(&op, "a") && on(&op, "b"));
 }
@@ -76,12 +76,44 @@ fn dip_bank_bits() {
 
 #[test]
 fn rotary_positions() {
-    let pins = ["c", "p1", "p2", "p3", "p4", "p5"];
+    let pins = ["c", "p1", "p2", "p3", "p4", "p5", "p6", "p7", "p8"];
     for pos in 0..5 {
-        let op = op_sw("rotary", &pins, &format!(r#"{{"state":{pos}}}"#), &pins[1..], &["c"]);
-        for k in 0..5 {
+        let op = op_sw("rotary", &pins, &format!(r#"{{"state":{pos},"positions":5}}"#), &pins[1..], &["c"]);
+        for k in 0..8 {
             assert_eq!(on(&op, pins[k + 1]), k == pos, "pos {pos} pin {k}");
         }
+    }
+}
+
+#[test]
+fn tact4_micro_reed() {
+    // tact4: a1-a2 and b1-b2 always joined, pressed joins a to b
+    let op = op_sw("tact4", &["c", "a2", "b1", "b2"], "{}", &["a2", "b1", "b2"], &["c"]);
+    assert!(close(v(&op, "a2"), 5.0 * 1000.0 / 1000.02, 1e-6));
+    assert!(v(&op, "b1").abs() < 1e-5 && v(&op, "b2").abs() < 1e-5);
+    let op = op_sw("tact4", &["c", "a2", "b1", "b2"], r#"{"state":1}"#, &["a2", "b1", "b2"], &["c"]);
+    assert!(v(&op, "b1") > 4.9 && v(&op, "b2") > 4.9);
+    // micro: released com-nc, pressed com-no
+    let op = op_sw("micro", &["c", "nc", "no"], "{}", &["nc", "no"], &["c"]);
+    assert!(on(&op, "nc") && !on(&op, "no"));
+    let op = op_sw("micro", &["c", "nc", "no"], r#"{"state":1}"#, &["nc", "no"], &["c"]);
+    assert!(!on(&op, "nc") && on(&op, "no"));
+    // reed: closed by a field above b_close
+    assert!(!on(&op_sw("reed", &["c", "a"], r#"{"b_field":0.5e-3}"#, &["a"], &["c"]), "a"));
+    assert!(on(&op_sw("reed", &["c", "a"], r#"{"b_field":2e-3}"#, &["a"], &["c"]), "a"));
+}
+
+#[test]
+fn reed_field_hysteresis_live() {
+    let c = net_var(
+        &[("V1", "vdc", &["c", "0"], r#"{"v":5}"#), ("S1", "sw", &["c", "a"], "{}"), ("R1", "res", &["a", "0"], r#"{"r":1000}"#)],
+        &[("S1", "reed")],
+    );
+    let mut l = Live::new(&c).unwrap();
+    for (b, want) in [(0.8e-3, false), (1.1e-3, true), (0.7e-3, true), (0.5e-3, false)] {
+        l.set_param("S1", "b_field", b).unwrap();
+        l.advance(1e-3, 1000.0);
+        assert_eq!(node(&l, "a") > 2.5, want, "b = {b}");
     }
 }
 
@@ -106,9 +138,9 @@ fn live_click_toggles_with_break_before_make() {
     l.advance(1e-3, 1000.0);
     assert!(node(&l, "a") > 4.9 && node(&l, "b") < 0.01);
     l.set_param("S1", "state", 1.0).unwrap();
-    // 1 step later: a is opening, b not closed yet
-    l.advance(1e-6, 1000.0);
-    assert!(node(&l, "b") < 0.01, "b {}", node(&l, "b"));
+    // break before make: a opens at once, b closes t_break = 1 ms later
+    l.advance(0.5e-3, 1000.0);
+    assert!(node(&l, "a") < 0.01 && node(&l, "b") < 0.01, "a {} b {}", node(&l, "a"), node(&l, "b"));
     l.advance(1e-3, 1000.0);
     assert!(node(&l, "a") < 0.01 && node(&l, "b") > 4.9);
     assert_eq!(l.frame().state[2], 1.0);

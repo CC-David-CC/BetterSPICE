@@ -24,6 +24,30 @@ pub const fn range(key: &'static str, min: f64, max: f64) -> Spec {
     Spec { key, min, max, open_min: false }
 }
 
+/// Diagnostic codes added by DEVICES_EXT.md section 0.4.
+pub mod wcodes {
+    pub const W_RATING: &str = "W_RATING";
+    pub const W_FUSE_BLOWN: &str = "W_FUSE_BLOWN";
+    pub const W_LATCH_MARGIN: &str = "W_LATCH_MARGIN";
+    pub const W_LATCH_BOTH: &str = "W_LATCH_BOTH";
+    pub const W_SUPPLY: &str = "W_SUPPLY";
+    pub const W_NO_MODEL: &str = "W_NO_MODEL";
+}
+
+/// Contact transition time (DEVICES_EXT 0.3 `t_edge`).
+pub const T_EDGE: f64 = 1e-6;
+
+/// `W_RATING` warning: "K1 contact current 12 A exceeds imax = 10 A."
+pub fn rating(id: &str, what: &str, value: f64, unit: &str, key: &str, limit: f64, t: f64) -> Diag {
+    Diag::warning(
+        wcodes::W_RATING,
+        format!("{id} {what} {} exceeds {key} = {}.", eng(value, unit), eng(limit, unit)),
+        format!("Reduce the {what} of {id} or pick a part with a higher {key}."),
+    )
+    .with_parts([id.to_string()])
+    .at_time(t)
+}
+
 /// `E_PARAM` naming part, type, key, value and the allowed range.
 pub fn param_err(p: &Part, key: &str, msg: impl Into<String>, fix: impl Into<String>) -> Diag {
     let _ = key;
@@ -115,6 +139,11 @@ impl Contact {
     pub fn current(&self, x: &[f64]) -> f64 {
         self.g2.v(x) * self.g_at(self.t_acc)
     }
+    /// Current a -> b at solution x and time t.
+    #[inline]
+    pub fn current_at(&self, x: &[f64], t: f64) -> f64 {
+        self.g2.v(x) * self.g_at(t)
+    }
     /// Target state (true = closed or closing).
     pub fn closed(&self) -> bool {
         self.final_target() > 0.5
@@ -152,8 +181,9 @@ impl Contact {
             self.push(t, v);
             return;
         }
-        // decaying bounce train: closed, open, closed, open, closed
-        const F: [(f64, f64); 5] = [(0.0, 1.0), (0.35, 0.0), (0.55, 1.0), (0.8, 0.0), (0.9, 1.0)];
+        // DEVICES_EXT 0.3: three bounce openings inside [t, t + bounce] at
+        // 10-25 %, 45-55 % and 75-80 % of the window
+        const F: [(f64, f64); 7] = [(0.0, 1.0), (0.10, 0.0), (0.25, 1.0), (0.45, 0.0), (0.55, 1.0), (0.75, 0.0), (0.80, 1.0)];
         for (f, x) in F {
             self.push(t + f * bounce, x);
         }
@@ -218,16 +248,21 @@ impl Coil {
     }
     #[inline]
     pub fn load(&self, cx: &mut LoadCtx) {
+        self.load_l(cx, self.l);
+    }
+    /// Stamp with inductance `l` (flux state l * i: a changing L acts as d(L i)/dt).
+    #[inline]
+    pub fn load_l(&self, cx: &mut LoadCtx, l: f64) {
         let h = &self.h;
         cx.m[h[0]] += 1.0;
         cx.m[h[1]] -= 1.0;
         cx.m[h[2]] += 1.0;
         cx.m[h[3]] -= 1.0;
         let i = cx.x[self.br];
-        let f = self.l * i;
+        let f = l * i;
         let (c, ag0) = cx.integrate(self.st, f);
         // tiny series resistance keeps an ideal coil well posed at DC
-        cx.m[h[4]] -= self.r.max(1e-6) + ag0 * self.l;
+        cx.m[h[4]] -= self.r.max(1e-6) + ag0 * l;
         cx.rhs[self.br] += c - ag0 * f;
     }
     /// Current into pin a.
@@ -259,6 +294,12 @@ impl Led {
     pub fn new(a: usize, k: usize, vf: f64, iref: f64, n: f64) -> Led {
         let vte = n * VT;
         let is = iref / (vf / vte).exp();
+        let vcrit = vte * (vte / (std::f64::consts::SQRT_2 * is)).ln();
+        Led { a, k, is, vte, vcrit, ..Led::default() }
+    }
+    /// Junction with a given saturation current and emission coefficient.
+    pub fn with_is(a: usize, k: usize, is: f64, n: f64) -> Led {
+        let vte = n * VT;
         let vcrit = vte * (vte / (std::f64::consts::SQRT_2 * is)).ln();
         Led { a, k, is, vte, vcrit, ..Led::default() }
     }
@@ -309,4 +350,123 @@ impl Led {
 #[inline]
 pub fn level(v: f64, vth: f64) -> bool {
     v > vth
+}
+
+// ----------------------------------------------------------------- armature
+
+/// Mechanical actuator position `a` in [0, 1] (DEVICES_EXT 0.3): moves at
+/// 1/t_up towards 1 or 1/t_dn towards 0, piecewise linear in time, so every
+/// threshold crossing time is exact (a breakpoint).
+#[derive(Clone, Copy, Debug)]
+pub struct Armature {
+    pub a0: f64,
+    pub t0: f64,
+    /// +1 towards 1, -1 towards 0, 0 held.
+    pub dir: i8,
+    pub t_up: f64,
+    pub t_dn: f64,
+}
+
+/// NC contacts are closed while a < NC_LEVEL, NO contacts while a > NO_LEVEL.
+pub const NC_LEVEL: f64 = 0.4;
+pub const NO_LEVEL: f64 = 0.95;
+/// Small overshoot so a breakpoint lands just past a contact level.
+const OVER: f64 = 1e-7;
+
+impl Armature {
+    pub fn new(a: f64, t_up: f64, t_dn: f64) -> Armature {
+        Armature { a0: a, t0: 0.0, dir: 0, t_up: t_up.max(1e-9), t_dn: t_dn.max(1e-9) }
+    }
+    pub fn value(&self, t: f64) -> f64 {
+        let dt = (t - self.t0).max(0.0);
+        match self.dir {
+            1 => (self.a0 + dt / self.t_up).min(1.0),
+            -1 => (self.a0 - dt / self.t_dn).max(0.0),
+            _ => self.a0,
+        }
+    }
+    /// Change the drive at time t (continuous position).
+    pub fn drive(&mut self, t: f64, dir: i8) {
+        if dir == self.dir {
+            return;
+        }
+        self.a0 = self.value(t);
+        self.t0 = t;
+        self.dir = dir;
+    }
+    pub fn set_now(&mut self, a: f64) {
+        self.a0 = a;
+        self.dir = 0;
+    }
+    /// Is the armature still travelling at t?
+    pub fn moving(&self, t: f64) -> bool {
+        let a = self.value(t);
+        (self.dir == 1 && a < 1.0) || (self.dir == -1 && a > 0.0)
+    }
+    /// Time at which `a` reaches `x` in the present motion (if after t).
+    fn time_to(&self, x: f64) -> f64 {
+        match self.dir {
+            1 if x > self.a0 && x <= 1.0 => self.t0 + (x - self.a0) * self.t_up,
+            -1 if x < self.a0 && x >= 0.0 => self.t0 + (self.a0 - x) * self.t_dn,
+            _ => f64::INFINITY,
+        }
+    }
+    /// Next time after t at which a crosses a contact level or reaches an end.
+    pub fn next_breakpoint(&self, t: f64) -> f64 {
+        if self.dir == 0 {
+            return f64::INFINITY;
+        }
+        let d = self.dir as f64 * OVER;
+        let mut b = f64::INFINITY;
+        for x in [NC_LEVEL + d, NO_LEVEL + d, 0.0, 1.0] {
+            let tx = self.time_to(x.clamp(0.0, 1.0));
+            if tx > t && tx < b {
+                b = tx;
+            }
+        }
+        b
+    }
+}
+
+// ------------------------------------------------------------- thermal node
+
+/// Thermal node (DEVICES_EXT 0.3) as an internal unknown holding T in degC:
+/// `cth dT/dt = P_self - (T - t_amb)/rth`. The caller stamps P_self (and its
+/// Jacobian) into row `n`.
+#[derive(Clone, Copy, Debug, Default)]
+pub struct Thermal {
+    pub n: usize,
+    pub rth: f64,
+    pub cth: f64,
+    pub t_amb: f64,
+    st: usize,
+    hnn: usize,
+}
+
+impl Thermal {
+    pub fn new(rth: f64, cth: f64, t_amb: f64) -> Thermal {
+        Thermal { rth, cth, t_amb, ..Thermal::default() }
+    }
+    pub fn setup(&mut self, s: &mut Setup) {
+        self.n = s.internal("T");
+        self.hnn = s.entry(self.n, self.n);
+        self.st = s.state_charge();
+    }
+    /// Stamp the heat capacity and the loss to ambient.
+    pub fn load(&self, cx: &mut LoadCtx) {
+        let g = 1.0 / self.rth;
+        let t = cx.x[self.n];
+        cx.m[self.hnn] += g;
+        cx.rhs[self.n] += g * self.t_amb;
+        let q = self.cth * t;
+        let (cq, ag0) = cx.integrate(self.st, q);
+        if ag0 != 0.0 {
+            cx.m[self.hnn] += ag0 * self.cth;
+            cx.rhs[self.n] -= cq - ag0 * self.cth * t;
+        }
+    }
+    #[inline]
+    pub fn t(&self, x: &[f64]) -> f64 {
+        x[self.n]
+    }
 }

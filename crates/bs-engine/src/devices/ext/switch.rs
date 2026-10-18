@@ -1,14 +1,14 @@
-//! `sw`: manual switches. spst, spdt, dpst, dpdt, momentary push buttons
-//! (push_no, push_nc), toggle and slide (2 pins = spst, 3 pins = spdt), DIP
-//! banks (dip4, dip8) and rotary switches (com + 2..12 positions).
+//! `sw`: mechanical switches (DEVICES_EXT A4).
 //!
-//! `state` is the lever position (spst/dpst: 1 = closed; spdt/dpdt/toggle/
-//! slide: 0 = com-a, 1 = com-b; dip: bit k = switch k+1 on; rotary: position
-//! index from 0). Push buttons read `pressed` (falls back to `state`): the
-//! UI holds it at 1 while the mouse is down. A change set through
-//! `Live::set_param` is applied at the next accepted time point; contacts
-//! that open start at once, contacts that close start `tsw` later (break
-//! before make) and bounce for `bounce` seconds.
+//! `state` is the lever position: spst/dpst 1 = closed; spdt/toggle/slide/
+//! dpdt 0 = com-a, 1 = com-b; push_no/push_nc/tact4/micro 1 = pressed (the
+//! UI holds it while the mouse is down; `pressed` is accepted as an alias);
+//! reed 1 = magnet present (or `b_field` >= `b_close`, release below 0.6 x);
+//! dipN bit k = switch k+1 on; rotary 0..positions-1 joins com-p(state+1).
+//! A change set through `Live::set_param` applies at the next accepted time
+//! point. Contacts that open start at once; on spdt/dpdt/rotary transfers
+//! the closing contact starts `t_break` later (break before make). Every
+//! closing bounces for `bounce` seconds (common::Contact).
 
 use super::common::*;
 use crate::checks::DcInfo;
@@ -17,27 +17,41 @@ use crate::device::{Device, DigitalValue};
 use crate::diag::Diag;
 use crate::engine::{AcceptCtx, LoadCtx, Setup, States};
 
-pub const VARIANTS: &[&str] = &["spst", "spdt", "dpst", "dpdt", "push_no", "push_nc", "toggle", "slide", "dip4", "dip8", "rotary"];
+pub const VARIANTS: &[&str] = &[
+    "spst", "spdt", "toggle", "slide", "dpst", "dpdt", "push_no", "push_nc", "tact4", "micro", "reed", "dip1", "dip2", "dip3", "dip4",
+    "dip5", "dip6", "dip7", "dip8", "dip9", "dip10", "rotary",
+];
 
 const P_SPST: &[&str] = &["com", "a"];
 const P_SPDT: &[&str] = &["com", "a", "b"];
 const P_DPST: &[&str] = &["com1", "a1", "com2", "a2"];
 const P_DPDT: &[&str] = &["com1", "a1", "b1", "com2", "a2", "b2"];
+const P_TACT: &[&str] = &["a1", "a2", "b1", "b2"];
+const P_MICRO: &[&str] = &["com", "nc", "no"];
 const P_DIP: &[&str] = &[
-    "com1", "a1", "com2", "a2", "com3", "a3", "com4", "a4", "com5", "a5", "com6", "a6", "com7", "a7", "com8", "a8",
+    "com1", "a1", "com2", "a2", "com3", "a3", "com4", "a4", "com5", "a5", "com6", "a6", "com7", "a7", "com8", "a8", "com9", "a9", "com10", "a10",
 ];
-const P_ROT: &[&str] = &["com", "p1", "p2", "p3", "p4", "p5", "p6", "p7", "p8", "p9", "p10", "p11", "p12"];
+const P_ROT: &[&str] = &["com", "p1", "p2", "p3", "p4", "p5", "p6", "p7", "p8"];
+const DIP_COUNTS: [[usize; 1]; 10] = [[2], [4], [6], [8], [10], [12], [14], [16], [18], [20]];
+
+fn dip_n(variant: Option<&str>) -> Option<usize> {
+    let n: usize = variant?.strip_prefix("dip")?.parse().ok()?;
+    (1..=10).contains(&n).then_some(n)
+}
 
 pub fn pin_names(kind: &str, variant: Option<&str>) -> Option<&'static [&'static str]> {
     if kind != "sw" {
         return None;
     }
+    if let Some(n) = dip_n(variant) {
+        return Some(&P_DIP[..2 * n]);
+    }
     Some(match variant {
         Some("spdt") | Some("toggle") | Some("slide") => P_SPDT,
         Some("dpst") => P_DPST,
         Some("dpdt") => P_DPDT,
-        Some("dip4") => &P_DIP[..8],
-        Some("dip8") => P_DIP,
+        Some("tact4") => P_TACT,
+        Some("micro") => P_MICRO,
         Some("rotary") => P_ROT,
         _ => P_SPST,
     })
@@ -47,15 +61,15 @@ pub fn pin_counts(kind: &str, variant: Option<&str>) -> Option<&'static [usize]>
     if kind != "sw" {
         return None;
     }
-    Some(match variant {
-        Some("spdt") => &[3],
-        Some("toggle") | Some("slide") => &[2, 3],
-        Some("dpst") => &[4],
-        Some("dpdt") => &[6],
-        Some("dip4") => &[8],
-        Some("dip8") => &[16],
-        Some("rotary") => &[3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13],
-        _ => &[2],
+    if let Some(n) = dip_n(variant) {
+        return Some(&DIP_COUNTS[n - 1]);
+    }
+    Some(match pin_names(kind, variant)?.len() {
+        2 => &[2],
+        3 => &[3],
+        4 => &[4],
+        6 => &[6],
+        _ => &[9],
     })
 }
 
@@ -63,15 +77,27 @@ pub fn specs(kind: &str) -> Option<Vec<Spec>> {
     if kind != "sw" {
         return None;
     }
-    Some(vec![gt0("ron"), gt0("roff"), range("state", 0.0, 255.0), range("pressed", 0.0, 1.0), ge0("bounce"), gt0("tsw")])
+    Some(vec![
+        range("state", 0.0, 1023.0),
+        gt0("ron"),
+        gt0("roff"),
+        ge0("bounce"),
+        range("positions", 2.0, 8.0),
+        gt0("b_close"),
+        ge0("b_field"),
+        gt0("imax"),
+        ge0("t_break"),
+        range("pressed", 0.0, 1.0),
+    ])
 }
 
-/// Number of lever states for a variant with `n` pins.
-fn positions(variant: Option<&str>, n: usize) -> u32 {
-    match variant {
-        Some("dip4") => 16,
-        Some("dip8") => 256,
-        Some("rotary") => (n.max(2) - 1) as u32,
+/// Number of lever states.
+fn positions(p: &Part) -> u32 {
+    if let Some(n) = dip_n(p.variant.as_deref()) {
+        return 1 << n;
+    }
+    match p.variant.as_deref() {
+        Some("rotary") => p.num("positions", 8.0).round().clamp(2.0, 8.0) as u32,
         _ => 2,
     }
 }
@@ -84,12 +110,18 @@ pub fn check_part(p: &Part, out: &mut Vec<Diag>) {
         }
     }
     let s = p.num("state", 0.0);
-    let np = positions(p.variant.as_deref(), p.pins.len());
-    if (0.0..=255.0).contains(&s) && (s.fract() != 0.0 || s >= np as f64) {
+    let np = positions(p);
+    if (0.0..=1023.0).contains(&s) && (s.fract() != 0.0 || s >= np as f64) {
         out.push(param_err(
             p,
             "state",
-            format!("{} (sw {}) parameter state = {} is out of range; allowed 0 to {} (whole numbers).", p.id, p.variant.as_deref().unwrap_or("spst"), fmt(s), np - 1),
+            format!(
+                "{} (sw {}) parameter state = {} is out of range; allowed 0 to {} (whole numbers).",
+                p.id,
+                p.variant.as_deref().unwrap_or("spst"),
+                fmt(s),
+                np - 1
+            ),
             format!("Set {} state to a whole number from 0 to {}.", p.id, np - 1),
         ));
     }
@@ -101,10 +133,12 @@ pub fn check_part(p: &Part, out: &mut Vec<Diag>) {
 
 pub fn dc_info(p: &Part) -> DcInfo {
     let n = p.pins.len();
-    let groups: Vec<Vec<usize>> = match p.variant.as_deref() {
-        Some("dpst") | Some("dip4") | Some("dip8") => (0..n / 2).map(|k| vec![2 * k, 2 * k + 1]).collect(),
-        Some("dpdt") => vec![vec![0, 1, 2], vec![3, 4, 5]],
-        _ => vec![(0..n).collect()],
+    let groups: Vec<Vec<usize>> = if dip_n(p.variant.as_deref()).is_some() || p.variant.as_deref() == Some("dpst") {
+        (0..n / 2).map(|k| vec![2 * k, 2 * k + 1]).collect()
+    } else if p.variant.as_deref() == Some("dpdt") {
+        vec![vec![0, 1, 2], vec![3, 4, 5]]
+    } else {
+        vec![(0..n).collect()]
     };
     DcInfo { groups, vbranches: vec![], ibranches: vec![], optional: vec![] }
 }
@@ -115,6 +149,8 @@ enum Rule {
     Bit(u32),
     /// Closed when the state equals the value.
     Eq(u32),
+    /// Always closed (tact4 internal joins).
+    On,
 }
 
 impl Rule {
@@ -122,22 +158,38 @@ impl Rule {
         match self {
             Rule::Bit(k) => (s >> k) & 1 == 1,
             Rule::Eq(v) => s == v,
+            Rule::On => true,
         }
     }
 }
 
-pub struct Sw {
-    contacts: Vec<(Contact, Rule, usize, usize)>,
-    push: bool,
-    state: u32,
-    want: u32,
-    tsw: f64,
-    bounce: f64,
-    width: u8,
+struct Pole {
+    c: Contact,
+    rule: Rule,
+    a: usize,
+    b: usize,
 }
 
-fn read_state(p: &Part, push: bool) -> u32 {
-    let s = if push { p.num("pressed", p.num("state", 0.0)) } else { p.num("state", 0.0) };
+pub struct Sw {
+    id: String,
+    poles: Vec<Pole>,
+    momentary: bool,
+    reed: bool,
+    b_close: f64,
+    magnet: bool,
+    state: u32,
+    want: u32,
+    /// Break-before-make gap on transfers (0 for independent contacts).
+    t_break: f64,
+    bounce: f64,
+    imax: f64,
+    width: u8,
+    warned: bool,
+    diags: Vec<Diag>,
+}
+
+fn read_state(p: &Part, momentary: bool) -> u32 {
+    let s = if momentary && !p.has("state") { p.num("pressed", 0.0) } else { p.num("state", 0.0) };
     s.max(0.0).round() as u32
 }
 
@@ -150,76 +202,110 @@ impl Sw {
             }
         }
         let n = p.nets.len();
-        let push = matches!(var, Some("push_no") | Some("push_nc"));
-        let state = read_state(p, push);
-        let (ron, roff, tsw) = (p.num("ron", 0.02), p.num("roff", 1e9), p.num("tsw", 1e-5));
-        // (com, other, rule)
+        let momentary = matches!(var, Some("push_no") | Some("push_nc") | Some("tact4") | Some("micro"));
+        let reed = var == Some("reed");
+        let lever = read_state(p, momentary);
+        let (ron, roff) = (p.num("ron", 0.02), p.num("roff", 1e9));
         let mut list: Vec<(usize, usize, Rule)> = Vec::new();
-        match var {
-            Some("spdt") => list.extend([(0, 1, Rule::Eq(0)), (0, 2, Rule::Eq(1))]),
-            Some("toggle") | Some("slide") if n == 3 => list.extend([(0, 1, Rule::Eq(0)), (0, 2, Rule::Eq(1))]),
-            Some("dpst") => list.extend([(0, 1, Rule::Bit(0)), (2, 3, Rule::Bit(0))]),
-            Some("dpdt") => list.extend([(0, 1, Rule::Eq(0)), (0, 2, Rule::Eq(1)), (3, 4, Rule::Eq(0)), (3, 5, Rule::Eq(1))]),
-            Some("push_nc") => list.push((0, 1, Rule::Eq(0))),
-            Some("dip4") | Some("dip8") => {
-                for k in 0..n / 2 {
-                    list.push((2 * k, 2 * k + 1, Rule::Bit(k as u32)));
-                }
+        let mut transfer = false;
+        if dip_n(var).is_some() {
+            for k in 0..n / 2 {
+                list.push((2 * k, 2 * k + 1, Rule::Bit(k as u32)));
             }
-            Some("rotary") => {
-                for k in 1..n {
-                    list.push((0, k, Rule::Eq(k as u32 - 1)));
+        } else {
+            match var {
+                Some("spdt") | Some("toggle") | Some("slide") | Some("micro") => {
+                    list.extend([(0, 1, Rule::Eq(0)), (0, 2, Rule::Eq(1))]);
+                    transfer = true;
                 }
+                Some("dpst") => list.extend([(0, 1, Rule::Bit(0)), (2, 3, Rule::Bit(0))]),
+                Some("dpdt") => {
+                    list.extend([(0, 1, Rule::Eq(0)), (0, 2, Rule::Eq(1)), (3, 4, Rule::Eq(0)), (3, 5, Rule::Eq(1))]);
+                    transfer = true;
+                }
+                Some("push_nc") => list.push((0, 1, Rule::Eq(0))),
+                Some("tact4") => list.extend([(0, 1, Rule::On), (2, 3, Rule::On), (0, 2, Rule::Bit(0))]),
+                Some("rotary") => {
+                    let np = positions(p) as usize;
+                    for k in 1..n.min(np + 1) {
+                        list.push((0, k, Rule::Eq(k as u32 - 1)));
+                    }
+                    transfer = true;
+                }
+                _ => list.push((0, 1, Rule::Bit(0))),
             }
-            _ => list.push((0, 1, Rule::Bit(0))),
         }
-        let contacts = list
+        let b_close = p.num("b_close", 1e-3);
+        let magnet = reed && p.num("b_field", 0.0) >= b_close;
+        let state = if magnet { 1 } else { lever };
+        let poles = list
             .into_iter()
-            .map(|(a, b, r)| (Contact::new(p.nets[a], p.nets[b], ron, roff, tsw, r.closed(state)), r, a, b))
+            .map(|(a, b, r)| Pole { c: Contact::new(p.nets[a], p.nets[b], ron, roff, T_EDGE, r.closed(state)), rule: r, a, b })
             .collect();
-        let width = match var {
-            Some("dip4") => 4,
-            Some("dip8") => 8,
-            Some("rotary") => 4,
+        let small = (momentary && var != Some("micro")) || dip_n(var).is_some();
+        let width = match (dip_n(var), var) {
+            (Some(k), _) => k as u8,
+            (_, Some("rotary")) => 3,
             _ => 1,
         };
-        Ok(Box::new(Sw { contacts, push, state, want: state, tsw, bounce: p.num("bounce", 0.0), width }))
+        Ok(Box::new(Sw {
+            id: p.id.clone(),
+            poles,
+            momentary,
+            reed,
+            b_close,
+            magnet,
+            state,
+            want: state,
+            t_break: if transfer { p.num("t_break", 1e-3) } else { 0.0 },
+            bounce: p.num("bounce", 0.0),
+            imax: p.num("imax", if small { 0.05 } else { 3.0 }),
+            width,
+            warned: false,
+            diags: Vec::new(),
+        }))
     }
 }
 
 impl Device for Sw {
     fn setup(&mut self, s: &mut Setup) {
-        for (c, _, _, _) in self.contacts.iter_mut() {
-            c.setup(s);
+        for p in self.poles.iter_mut() {
+            p.c.setup(s);
         }
     }
     fn load(&mut self, cx: &mut LoadCtx) {
-        for (c, _, _, _) in &self.contacts {
-            c.load(cx);
+        for p in &self.poles {
+            p.c.load(cx);
         }
     }
     fn accept(&mut self, a: &AcceptCtx) -> bool {
         let t = a.t;
+        if !self.warned {
+            if let Some(i) = self.poles.iter().map(|p| p.c.current_at(a.x, t).abs()).find(|&i| i > self.imax) {
+                self.warned = true;
+                self.diags.push(rating(&self.id, "contact current", i, "A", "imax", self.imax, t));
+            }
+        }
         let mut ch = false;
         if self.want != self.state {
             self.state = self.want;
             let s = self.state;
-            for (c, r, _, _) in self.contacts.iter_mut() {
-                let want = r.closed(s);
+            for p in self.poles.iter_mut() {
+                let want = p.rule.closed(s);
                 if a.dc {
-                    c.set_now(want);
-                } else if want != c.closed() {
+                    p.c.set_now(want);
+                } else if want != p.c.closed() {
                     if want {
-                        c.go(t + self.tsw, true, self.bounce);
+                        p.c.go(t + self.t_break, true, self.bounce);
                     } else {
-                        c.go(t, false, 0.0);
+                        p.c.go(t, false, 0.0);
                     }
                 }
             }
             ch = true;
         }
-        for (c, _, _, _) in self.contacts.iter_mut() {
-            ch |= c.accept(t);
+        for p in self.poles.iter_mut() {
+            ch |= p.c.accept(t);
         }
         ch
     }
@@ -227,16 +313,16 @@ impl Device for Sw {
         true
     }
     fn next_breakpoint(&self, t: f64) -> f64 {
-        self.contacts.iter().map(|c| c.0.next_breakpoint(t)).fold(f64::INFINITY, f64::min)
+        self.poles.iter().map(|p| p.c.next_breakpoint(t)).fold(f64::INFINITY, f64::min)
     }
     fn pin_currents(&self, x: &[f64], _st: &States, out: &mut [f64]) {
         for v in out.iter_mut() {
             *v = 0.0;
         }
-        for (c, _, a, b) in &self.contacts {
-            let i = c.current(x);
-            out[*a] += i;
-            out[*b] -= i;
+        for p in &self.poles {
+            let i = p.c.current(x);
+            out[p.a] += i;
+            out[p.b] -= i;
         }
     }
     fn ui_state(&self, _x: &[f64]) -> f64 {
@@ -249,13 +335,25 @@ impl Device for Sw {
             out.push(DigitalValue::bus("state", self.width, self.state as u64));
         }
     }
+    fn take_diags(&mut self) -> Vec<Diag> {
+        std::mem::take(&mut self.diags)
+    }
     fn update(&mut self, p: &Part) -> Result<bool, Diag> {
-        self.want = read_state(p, self.push);
+        let lever = read_state(p, self.momentary);
+        if self.reed {
+            let b = p.num("b_field", 0.0);
+            self.b_close = p.num("b_close", 1e-3);
+            if b >= self.b_close {
+                self.magnet = true;
+            } else if b < 0.6 * self.b_close {
+                self.magnet = false;
+            }
+        }
+        self.want = if self.magnet { 1 } else { lever };
         self.bounce = p.num("bounce", 0.0);
-        self.tsw = p.num("tsw", 1e-5);
         let (ron, roff) = (p.num("ron", 0.02), p.num("roff", 1e9));
-        for (c, _, _, _) in self.contacts.iter_mut() {
-            c.set_r(ron, roff);
+        for q in self.poles.iter_mut() {
+            q.c.set_r(ron, roff);
         }
         Ok(true)
     }
