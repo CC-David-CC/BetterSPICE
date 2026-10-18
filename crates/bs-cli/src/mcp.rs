@@ -284,9 +284,18 @@ impl Headless {
     }
 
     fn apply(&mut self, ops: Vec<Value>) -> Result<Value, hub::RpcError> {
+        let backup = self.doc.clone();
         let d = self.doc_mut()?;
         let outs = crate::doc::apply_ops(d, &ops).map_err(tool_err)?;
-        let saved = self.persist()?;
+        let saved = match self.persist() {
+            Ok(s) => s,
+            Err(e) => {
+                // the error says the edit failed, so it must not stay in the document: the agent's retry
+                // would otherwise add the part (or move it) a second time
+                self.doc = backup;
+                return Err(e);
+            }
+        };
         Ok(json!({
             "applied": outs.iter().map(|o| o.summary.clone()).collect::<Vec<_>>(),
             "added": outs.iter().flat_map(|o| o.added.clone()).collect::<Vec<_>>(),
@@ -1201,6 +1210,23 @@ mod platform_tests {
         h.call("add_part", &json!({"type": "res", "at": [30, 0]})).unwrap();
         assert!(std::fs::read_to_string(&copy).unwrap().contains("\"R3\""), "after save_circuit(path) edits are saved again");
         assert_eq!(std::fs::read_to_string(&ex).unwrap(), original);
+        let _ = std::fs::remove_dir_all(&dir);
+    }
+
+    /// An edit that could not be saved is reported as failed AND not kept in memory (a retry used to add the part twice).
+    #[test]
+    fn a_failed_save_rolls_the_edit_back() {
+        let dir = std::env::temp_dir().join(format!("bs-save-fail-{}", std::process::id()));
+        std::fs::create_dir_all(&dir).unwrap();
+        let mut h = Headless::default();
+        h.call("open_circuit", &json!({"json": {"bsc": 1, "name": "t", "parts": [], "wires": [], "labels": [], "probes": [], "sim": {}}})).unwrap();
+        h.path = Some(dir.clone()); // a folder: writing the "file" fails
+        let e = h.call("add_part", &json!({"type": "res", "at": [0, 0]})).unwrap_err();
+        assert!(e.message.contains("Cannot write"), "{}", e.message);
+        assert_eq!(h.doc.as_ref().unwrap()["parts"].as_array().unwrap().len(), 0, "the failed edit stayed in memory");
+        h.path = Some(dir.join("ok.bsc"));
+        let r = h.call("add_part", &json!({"type": "res", "at": [0, 0]})).unwrap();
+        assert_eq!(r["added"], json!(["R1"]));
         let _ = std::fs::remove_dir_all(&dir);
     }
 
