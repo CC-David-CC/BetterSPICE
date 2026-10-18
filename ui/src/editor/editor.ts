@@ -414,6 +414,35 @@ export class Editor {
     this.updateTip(doc, geo);
   }
 
+  exportOpts: { live: boolean; background?: string; diagnostics?: boolean } | null = null;
+  /** Render the whole open sheet into a target context (canvas or SvgContext) for export. Returns the size used. */
+  renderExport(target: any, opts: { scale?: number; margin?: number; live?: boolean; background?: string; diagnostics?: boolean; theme?: 'current' | 'light' | 'dark' } = {}, measureOnly = false): { w: number; h: number } {
+    const geo = this.ensureGeo();
+    const b = geo.bounds || [0, 0, 400, 300];
+    const sc = opts.scale ?? 1, m = (opts.margin ?? 20) * sc;
+    const w = Math.ceil((b[2] - b[0]) * sc + 2 * m), h = Math.ceil((b[3] - b[1]) * sc + 2 * m);
+    if (measureOnly) return { w, h };
+    const keep = { ctx: this.ctx, w: this.w, h: this.h, ox: this.ox, oy: this.oy, scale: this.scale, dpr: this.dpr, theme: this.theme, cache: this.colorCache };
+    if (opts.theme && opts.theme !== 'current') {
+      const el = document.documentElement, prev = el.getAttribute('data-ground');
+      el.setAttribute('data-ground', opts.theme);
+      this.theme = readTheme(this.host);
+      if (prev === null) el.removeAttribute('data-ground'); else el.setAttribute('data-ground', prev);
+      this.applyThemeToPen(); this.colorCache = [];
+    }
+    this.ctx = target; this.pen.ctx = target;
+    this.w = w; this.h = h; this.scale = sc; this.dpr = 1;
+    this.ox = m - b[0] * sc; this.oy = m - b[1] * sc;
+    this.exportOpts = { live: opts.live ?? true, background: opts.background, diagnostics: opts.diagnostics };
+    try { this.drawBase(performance.now()); }
+    finally {
+      this.exportOpts = null;
+      Object.assign(this, { ctx: keep.ctx, w: keep.w, h: keep.h, ox: keep.ox, oy: keep.oy, scale: keep.scale, dpr: keep.dpr, theme: keep.theme, colorCache: keep.cache });
+      this.pen.ctx = keep.ctx; this.applyThemeToPen(); this.markDirty();
+    }
+    return { w, h };
+  }
+
   /** Static layer: grid, wires, symbols, labels, probes, diagnostics, notes. Cached while only dots move. */
   drawBase(now: number) {
     const ctx = this.ctx, T = this.theme, d = this.dpr, s = this.scale;
@@ -423,17 +452,17 @@ export class Editor {
     const doc = pv ? pv.doc : main;
     const geo = pv ? pv.geo : mainGeo;
     const topo = pv ? pv.topo : C.topology.peek();
-    const f = S.frame.peek();
+    const ex = this.exportOpts; const f = ex && !ex.live ? null : S.frame.peek();
     const vAt = (k: string) => { if (!f) return NaN; const n = f.netOfPoint.get(k); return n === undefined ? NaN : f.nodeV[n]; };
 
     ctx.setTransform(d, 0, 0, d, 0, 0);
-    ctx.fillStyle = T.bg; ctx.fillRect(0, 0, this.w, this.h);
-    // grid
+    if (!ex || ex.background !== 'transparent') { ctx.fillStyle = ex && ex.background && ex.background !== 'theme' ? ex.background : T.bg; ctx.fillRect(0, 0, this.w, this.h); }
+    // grid (not exported)
     const px = G * s;
     const step = px >= 9 ? 1 : px >= 2.5 ? 5 : 25;
     const [gx0, gy0] = this.toWorld(0, 0), [gx1, gy1] = this.toWorld(this.w, this.h);
     ctx.fillStyle = T.grid; ctx.beginPath();
-    const sz = px >= 9 ? 1.5 : 1.2;
+    const sz = ex ? 0 : px >= 9 ? 1.5 : 1.2;
     for (let gx = Math.floor(gx0 / G / step) * step; gx * G <= gx1; gx += step)
       for (let gy = Math.floor(gy0 / G / step) * step; gy * G <= gy1; gy += step)
         ctx.rect(this.ox + gx * px - sz / 2, this.oy + gy * px - sz / 2, sz, sz);
@@ -443,7 +472,7 @@ export class Editor {
     ctx.lineCap = 'square'; ctx.lineJoin = 'miter';
     const vx0 = gx0 - 40, vy0 = gy0 - 40, vx1 = gx1 + 40, vy1 = gy1 + 40;
     const visible = (r: Rect) => r[2] >= vx0 && r[0] <= vx1 && r[3] >= vy0 && r[1] <= vy1;
-    const sel = new Set(C.selection.peek());
+    const sel = new Set(ex ? [] : C.selection.peek());
     const lw = 1 / s;
 
     // graphics (decorations, imported frames and notes) under everything
@@ -474,10 +503,10 @@ export class Editor {
       if (ex) markRect(ex.box, solid);
     };
     for (const id of sel) { mark(id, true); marked.add(id); }
-    if (this.hover && !marked.has(this.hover) && !this.drag) mark(this.hover, false);
+    if (!ex && this.hover && !marked.has(this.hover) && !this.drag) mark(this.hover, false);
 
     // net / part emphasised from the waveform viewer (trace hover)
-    const nh = C.netHighlight.peek();
+    const nh = ex ? null : C.netHighlight.peek();
     if (nh) {
       let net: number | undefined;
       if (nh.at) net = topo.netOf.get(pkey(nh.at[0], nh.at[1]));
@@ -588,7 +617,7 @@ export class Editor {
     this.drawProbes(doc, geo, mainGeo, sel);
 
     // diagnostics, highlights, flash
-    this.drawDiags(S.diags.peek(), geo, now);
+    if (!ex || ex.diagnostics) this.drawDiags(S.diags.peek(), geo, now);
 
     // pinned notes
     this.drawNotes(mainGeo);
