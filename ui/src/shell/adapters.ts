@@ -5,9 +5,10 @@ import * as C from '@/state/circuit';
 import * as S from '@/state/sim';
 import type { BscDoc, BscPart, Diag as EDiag } from '@/engine/types';
 import { logActivity, docTitle, docSaved, highlight as uiHighlight, activeTool, agentPresence, followAI, lastAuthor as uiLastAuthor, type Author } from '@/state/ui';
-import type { AnalysisKind, AnalysisResult, Params } from '@/panels/analysis/types';
+import type { AnalysisKind, AnalysisResult, Params, Series } from '@/panels/analysis/types';
 import { synthesize } from '@/panels/analysis/synthetic';
 import { engineTran, engineOp, engineStep, engineFft } from '@/panels/analysis/engineRun';
+import { probeFromSeries, type NetMap } from '@/panels/analysis/tranCore';
 import { parseEng } from './format';
 import * as D from '@/agent/desktop';
 import { wasmAvailable, loadWasmModule, toDiags } from '@/engine/wasm';
@@ -206,9 +207,10 @@ export async function runAnalysis(kind: AnalysisKind, params: Params, tran: Para
   const n = (s: string | undefined, def: number) => { const v = parseEng(s ?? ''); return isFinite(v) ? v : def; };
   if (D.isDesktop() && (kind === 'tran' || kind === 'op' || kind === 'ac' || kind === 'dc')) {
     const r = await nativeAnalysis(kind, params, d);
-    // traces the native run did not record (cross-probe requests) come from the JS engine on the same circuit
+    // cross-probe requests read the native run's own series; only a probe that resolves to none is run again
+    // in the analysis pool on the same circuit
     if (r.kind === 'tran' && extra.length) {
-      const missing = extra.filter(x => !r.waves.series.some(s => s.name === x.label));
+      const missing = await probedFromSeries(r.waves.series, r.waves.t.length, extra, d);
       if (missing.length) {
         const j = await engineTran(d, n(params.stop, 0.2), n(params.maxStep, 1e-6), n(params.start, 0), missing, true);
         for (const s of j.series) r.waves.series.push({ ...s, values: resampleTo(j.t, s.values, r.waves.t) });
@@ -231,6 +233,27 @@ export async function runAnalysis(kind: AnalysisKind, params: Params, tran: Para
     }
     default: return { ...synthesize(kind, params), synthetic: true } as AnalysisResult;
   }
+}
+
+/** Cross-probe traces ("I D_B1", "V N@…") from a full engine run (native / WASM tran: every net and part current),
+ *  pushed onto `series` under the probe's label with the engine's own values; returns the probes no series resolves. */
+export async function probedFromSeries(series: Series[], len: number, extra: BscProbe[], d: Doc): Promise<BscProbe[]> {
+  const find = (name: string) => (name.endsWith('.') ? series.find(s => s.name.startsWith(name)) : series.find(s => s.name === name))?.values as Float64Array | undefined;
+  const map = extra.some(x => x.kind !== 'i') ? await netMapOf(d) : null;
+  const missing: BscProbe[] = [];
+  for (const x of extra) {
+    if (series.some(s => s.name === x.label)) continue;
+    const values = probeFromSeries(x, d, map, find, len);
+    if (values) series.push({ name: x.label, unit: x.kind === 'i' ? 'A' : 'V', values }); else missing.push(x);
+  }
+  return missing;
+}
+
+/** bs-engine's net map of the circuit (WASM netMap), null when the pkg is missing or fails. */
+async function netMapOf(d: Doc): Promise<NetMap | null> {
+  if (!wasmAvailable()) return null;
+  try { const m = await loadWasmModule(); return typeof m.netMap === 'function' ? m.netMap(JSON.stringify(d)) : null; }
+  catch { return null; }
 }
 
 /** AC / DC sweep on the Rust engine compiled to WASM (bs-wasm `ac`, `dcSweep`). Null when the package is absent. */

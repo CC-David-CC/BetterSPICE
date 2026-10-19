@@ -407,6 +407,23 @@ try {
     check('a part the engine does not simulate is symbol only: WASM keeps running the rest, the diag names it', r.engine === 'wasm' && Math.abs(r.i - 0.0025) < 1e-4 && r.so.length === 1 && /U9/.test(r.so[0]) && !r.errs.length, JSON.stringify(r).slice(0, 400));
   });
 
+  /* ---------------------------------------------------------- cross-probed traces on the desktop read the native run's series */
+  await run('cross-probe series', async () => {
+    await boot();
+    const r = await ev(async () => {
+      const { C } = window.__bsState;
+      // 12 V -> 10 k -> two diodes in series (the big-board's BAV99 bias string): about 1 mA through each diode
+      C.openDoc({ bsc: 1, name: 'xprobe', sim: { dt: 1e-6, speed: 1e-3, vRange: 15 }, parts: [{ id: 'GND1', type: 'gnd', pins: [[2, 16]] }, { id: 'V1', type: 'vdc', pins: [[2, 10], [2, 16]], p: { v: 12 } },
+        { id: 'R1', type: 'res', pins: [[2, 10], [8, 10]], p: { r: 10000 } }, { id: 'D1', type: 'diode', variant: 'signal', pins: [[8, 10], [8, 13]], p: { is: 2.52e-9, n: 1.752, rs: 0.568 } },
+        { id: 'D2', type: 'diode', variant: 'signal', pins: [[8, 13], [8, 16]], p: { is: 2.52e-9, n: 1.752, rs: 0.568 } }], wires: [[2, 16, 8, 16]], labels: [], probes: [] });
+      await new Promise(r => setTimeout(r, 300));
+      return window.__bs.probedFinals([{ label: 'I D1', kind: 'i', part: 'D1' }, { label: 'V mid', kind: 'v', at: [8, 13] }, { label: 'I NOPE', kind: 'i', part: 'NOPE' }], 1e-3, 1e-5);
+    });
+    const f = r.final, i = f['I D1'], ie = f['I(D1)'], vn = Object.keys(f).find(k => /^V\(N@8,13\)$/.test(k));
+    check('desktop cross-probe: "I D1" is the engine\'s I(D1) (≈ 1 mA), "V mid" its net voltage, an unknown part is left to the pool',
+      Math.abs(i - ie) <= 1e-3 * Math.abs(ie) && ie > 0.9e-3 && ie < 1.1e-3 && !!vn && f['V mid'] === f[vn] && r.missing.join() === 'I NOPE', JSON.stringify({ i, ie, vmid: f['V mid'], vn, missing: r.missing }));
+  });
+
   /* ---------------------------------------------------------- B-01: parameter step defaults to a part of the open circuit */
   await run('param step', async () => {
     await boot();

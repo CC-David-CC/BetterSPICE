@@ -26,48 +26,57 @@ async function wasmAnalysis(): Promise<any | null> {
   catch { return null; }
 }
 
+/** bs-engine netMap: probe point "x,y" -> net index, net index -> name (0 = ground). */
+export interface NetMap { netOfPoint: Record<string, number>; netNames: string[] }
+type SeriesRef = string | 'gnd' | null;
+
+/** The engine series a probe reads (the names bs-engine gives them): V(net) by its point ('gnd' for ground), I(part)
+ *  for a two-pin part, the prefix "I(part." for a multi-pin part (its first series: the current into pin 0); a vd
+ *  probe also reads `b`. Null when it cannot be resolved (no such part, point off the netlist, no net map). */
+export function probeSeries(p: BscProbe, d: BscDoc, map: NetMap | null): { a: SeriesRef; b: SeriesRef } {
+  if (p.kind === 'i') {
+    const part = d.parts.find(q => q.id === p.part);
+    return { a: part ? (part.pins.length === 2 ? `I(${part.id})` : `I(${part.id}.`) : null, b: null };
+  }
+  const vAt = (at?: [number, number]): SeriesRef => {
+    if (!at || !map) return null;
+    const n = map.netOfPoint[at[0] + ',' + at[1]];
+    return n === undefined ? null : n === 0 ? 'gnd' : `V(${map.netNames[n]})`;
+  };
+  return { a: vAt(p.at), b: p.kind === 'vd' ? vAt(p.ref) : null };
+}
+
+/** A probe's waveform from engine series looked up by name (`find`, n points); null when a series it needs is missing. */
+export function probeFromSeries(p: BscProbe, d: BscDoc, map: NetMap | null, find: (name: string) => Float64Array | null | undefined, n: number): Float64Array | null {
+  const s = probeSeries(p, d, map);
+  const col = (r: SeriesRef) => r === 'gnd' ? new Float64Array(n) : r === null ? null : find(r) ?? null;
+  const a = col(s.a);
+  if (!a || p.kind !== 'vd') return a;
+  const b = col(s.b);
+  return b ? a.map((v, i) => v - b[i]) : null;
+}
+
 /** Transient on the Rust engine: one netMap (probe point -> net name) and one tranPick for the probed series. */
 function rustTran(m: any, job: TranJob): TranOut {
   const { stop, maxStep, start, extra, only } = job;
   const d = job.doc;
   const json = JSON.stringify(d);
   const fail = (e: unknown): never => { const ds = toDiags(e); const x = ds.find(q => q.severity === 'error') ?? ds[0]; throw new TranError(x ? `${x.message}${x.fix ? ' ' + x.fix : ''}` : String(e)); };
-  let map: { netOfPoint: Record<string, number>; netNames: string[] };
+  let map: NetMap;
   try { map = m.netMap(json); } catch (e) { fail(e); }
   const probes = only ? extra : [...probesOf(d), ...extra.filter(x => !d.probes.some(p => p.label === x.label))];
-  // a probe reads one or two series: V(net) by its point, I(part) / I(part.pin 0) by its part
+  // a probe reads one or two series; "I(id." (multi-pin part) makes tranPick return the first series with that prefix
   const names: string[] = [];
-  const idx = (name: string) => { let k = names.indexOf(name); if (k < 0) { k = names.length; names.push(name); } return k; };
-  const vAt = (at?: [number, number]): number | 'gnd' | null => {
-    if (!at) return null;
-    const n = map!.netOfPoint[at[0] + ',' + at[1]];
-    if (n === undefined) return null;
-    return n === 0 ? 'gnd' : idx(`V(${map!.netNames[n]})`);
-  };
-  const plan = probes.map(p => {
-    if (p.kind === 'i') {
-      const part = d.parts.find(q => q.id === p.part);
-      return { a: part ? idx(part.pins.length === 2 ? `I(${part.id})` : `I(${part.id}.`) : null, b: null as number | 'gnd' | null };
-    }
-    return { a: vAt(p.at), b: p.kind === 'vd' ? vAt(p.ref) : null };
-  });
-  // "I(id." (multi-pin part) picks the first series with that prefix: the current into pin 0
+  for (const p of probes) { const s = probeSeries(p, d, map!); for (const x of [s.a, s.b]) if (x && x !== 'gnd' && !names.includes(x)) names.push(x); }
   let r: { t: Float64Array; series: (Float64Array | null)[] };
   try { r = m.tranPick(json, stop, maxStep, names); } catch (e) { fail(e); }
   const t0 = start > 0 ? r!.t.findIndex(x => x + 1e-15 >= start) : 0;
   const from = t0 < 0 ? r!.t.length : t0;
   const t = r!.t.slice(from);
-  const col = (k: number | 'gnd' | null, n: number): Float64Array | null => k === 'gnd' ? new Float64Array(n) : k === null ? null : r!.series[k]?.slice(from) ?? null;
+  const find = (name: string) => { const k = names.indexOf(name); return k < 0 ? null : r!.series[k]?.slice(from); };
   return {
     t,
-    series: probes.map((p, j) => {
-      const a = col(plan[j].a, t.length);
-      let values: Float64Array;
-      if (!a) values = new Float64Array(t.length).fill(NaN);
-      else if (p.kind === 'vd') { const b = col(plan[j].b, t.length); values = b ? a.map((v, i) => v - b[i]) : new Float64Array(t.length).fill(NaN); }
-      else values = a;
-      return { name: p.label, unit: p.kind === 'i' ? 'A' : 'V', values };
-    }),
+    series: probes.map(p => ({ name: p.label, unit: p.kind === 'i' ? 'A' : 'V', values: probeFromSeries(p, d, map!, find, t.length) ?? new Float64Array(t.length).fill(NaN) })),
   };
 }
 

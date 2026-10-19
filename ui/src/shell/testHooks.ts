@@ -6,7 +6,9 @@ import { docDiags, openDoc as openStress, probeRequest } from '@/state/circuit';
 import * as C from '@/state/circuit';
 import * as S from '@/state/sim';
 import { openExample } from '@/panels/examples/data';
-import { openDoc } from './adapters';
+import { openDoc, probedFromSeries, analysisDoc } from './adapters';
+import { loadWasmModule } from '@/engine/wasm';
+import type { BscProbe } from '@/engine/types';
 import { normalizeWires } from '@/editor/docops';
 import { agentPresence, logActivity, pushConsole, dialog, viewMode, scopeTab, theme, voltageColours, activity, followAI } from '@/state/ui';
 import { dockExtra } from '@/panels/dock-state';
@@ -126,6 +128,15 @@ export function installTestHooks() {
     wizState: () => wiz.value,
     /** UI state a QA sweep compares before / after a command (tool, theme, toggles, dock tab, activity count, speed) */
     uiState: () => ({ tool: C.tool.peek(), theme: theme.value, vcolor: voltageColours.value, followAI: followAI.value, scopeTab: scopeTab.value, dock: dockExtra.value, activity: activity.value.length, speed: S.speed.peek() }),
+    /** The desktop app's cross-probe path without Tauri: a full WASM transient (every net and part current, as the
+     *  native run returns) plus the probed traces read from it; the final value of every series by name. */
+    probedFinals: async (extra: BscProbe[], stop: number, maxStep: number) => {
+      const d = analysisDoc().doc, m = await loadWasmModule();
+      const r = m.tran(JSON.stringify(d), stop, maxStep);
+      const series = (r.series as { name: string; unit: string; values: ArrayLike<number> }[]).map(s => ({ name: s.name, unit: s.unit, values: Float64Array.from(s.values) }));
+      const missing = await probedFromSeries(series, r.t.length, extra, d);
+      return { missing: missing.map(x => x.label), final: Object.fromEntries(series.map(s => [s.name, s.values[s.values.length - 1]])) };
+    },
     analysis: () => ({ params: analysisParams.value, kind: analysisResult.value?.kind ?? null, error: analysisError.value }),
     wizard: (step: number) => {
       patch({ template: 'ldo', step, identity: { ...wiz.value.identity, mpn: 'AP2112K-3.3TRG1', manufacturer: 'Diodes Incorporated', datasheetFile: 'AP2112.pdf' },
