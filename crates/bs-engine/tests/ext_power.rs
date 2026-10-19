@@ -147,6 +147,31 @@ fn buck_regulates_with_the_external_divider() {
 }
 
 #[test]
+fn buck_module_fpwm_sinks_with_ilim_neg() {
+    // output precharged to 5 V above a 3.3 V setpoint, no load: a PFM / diode-emulation buck (ilim_neg 0) cannot pull
+    // it down; a forced-PWM one (LMR51450FN: -2.5 A negative limit) sinks it back to 3.3 V
+    let run = |ineg: f64| {
+        let c = net_var(
+            &[
+                ("V1", "vdc", &["in", "0"], r#"{"v":12}"#),
+                ("U1", "buckic", &["in", "sw", "0", "fb", "in", ""], &format!(r#"{{"ss_time":1e-4,"ilim":8,"ilim_neg":{ineg}}}"#)),
+                ("L1", "ind", &["sw", "out"], r#"{"l":15e-6}"#),
+                ("C1", "cap", &["out", "0"], r#"{"c":47e-6,"ic":5}"#),
+                ("R1", "res", &["out", "fb"], r#"{"r":31250}"#),
+                ("R2", "res", &["fb", "0"], r#"{"r":10000}"#),
+            ],
+            &[("U1", "module")],
+        );
+        let w = analysis::tran(&c, 3e-3, 1e-5).unwrap();
+        (wave_at(&w, "V(out)", 3e-3), wave(&w, "I(L1)").iter().cloned().fold(0.0, f64::min))
+    };
+    let (v0, imin0) = run(0.0);
+    assert!(v0 > 4.9 && imin0 > -0.01, "PFM: {v0} V, {imin0} A");
+    let (v1, imin1) = run(2.5);
+    assert!(close(v1, 3.3, 5e-3) && imin1 < -0.1 && imin1 > -2.6, "FPWM: {v1} V, {imin1} A");
+}
+
+#[test]
 fn load_switch_efuse_ideal_diode() {
     let c = net_var(
         &[

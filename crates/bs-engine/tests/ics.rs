@@ -34,6 +34,22 @@ fn opamp_rails_and_three_pin() {
 }
 
 #[test]
+fn opamp_rail_to_rail_buffer_near_gnd() {
+    // single 5 V supply, rail 0: a follower of 8 mV must give 8 mV (was ~26 mV with the 100 mV soft clamp)
+    for vin in [0.008, 0.002] {
+        let c = net(&[
+            ("VCC", "vdc", &["vp", "0"], r#"{"v":5}"#),
+            ("VIN", "vdc", &["in", "0"], &format!(r#"{{"v":{vin}}}"#)),
+            ("U1", "opamp", &["in", "out", "out", "vp", "0"], r#"{"gain":1.97e6,"rail":0}"#),
+            ("RL", "res", &["out", "0"], r#"{"r":200000}"#),
+        ]);
+        let op = analysis::op(&c).unwrap();
+        let vo = v(&op, "out");
+        assert!((vo - vin).abs() < 0.5e-3, "vin {vin}: {vo}");
+    }
+}
+
+#[test]
 fn opamp_gbw_and_slew() {
     let c = net(&[
         ("VCC", "vdc", &["vp", "0"], r#"{"v":15}"#),

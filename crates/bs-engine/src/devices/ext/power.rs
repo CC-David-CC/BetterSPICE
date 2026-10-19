@@ -84,7 +84,7 @@ pub fn pin_counts(kind: &str, variant: Option<&str>) -> Option<&'static [usize]>
 pub fn specs(kind: &str) -> Option<Vec<Spec>> {
     Some(match kind {
         "ldo" => vec![any("vset"), ge0("vdo"), gt0("ilim"), ge0("iq"), gt0("vref"), ge0("iadj"), ge0("ven_on"), ge0("psrr_db"), gt0("rout"), gt0("gm")],
-        "buckic" => vec![gt0("vref"), gt0("fsw"), gt0("ilim"), gt0("ron_hs"), gt0("ron_ls"), ge0("ss_time"), range("dmax", 0.05, 1.0), ge0("ven_on"), ge0("iq"), range("ripple", 0.0, 1.0), gt0("kp"), ge0("deadtime")],
+        "buckic" => vec![gt0("vref"), gt0("fsw"), gt0("ilim"), gt0("ron_hs"), gt0("ron_ls"), ge0("ss_time"), range("dmax", 0.05, 1.0), ge0("ven_on"), ge0("iq"), range("ripple", 0.0, 1.0), gt0("kp"), ge0("deadtime"), ge0("ilim_neg")],
         "loadsw" => vec![gt0("ron"), gt0("t_rise"), gt0("ilim"), gt0("k_ilim"), ge0("von"), ge0("iq"), range("qod", 0.0, 1.0), gt0("t_flt")],
         "ws2812" => vec![ge0("i_led"), gt0("t_th"), gt0("t_reset"), ge0("idd")],
         _ => return None,
@@ -311,10 +311,12 @@ struct BuckP {
     dmax: f64,
     kp: f64,
     ilim: f64,
+    /// forced-PWM negative (sink) current limit, A; 0 = the inductor current never reverses (PFM / diode emulation)
+    ineg: f64,
 }
 
 /// Averaged current-mode buck. Nodes: VIN, SW, GND, C (integrator), FB.
-/// The switch node sources the inductor current I = clamp(kp e + C, 0, ilim)
+/// The switch node sources the inductor current I = clamp(kp e + C, -ineg, ilim)
 /// (e = vref - V(FB)) as long as V(SW) stays below dmax V(IN); the input
 /// draws I V(SW) / V(IN) (+ I^2 ron / V(IN) losses), so power balances.
 fn buck_core(p: &BuckP, en: f64, vr: f64, v: &[f64]) -> (f64, f64) {
@@ -322,11 +324,11 @@ fn buck_core(p: &BuckP, en: f64, vr: f64, v: &[f64]) -> (f64, f64) {
     let _ = vg;
     let e = vr - vfb;
     let w = 1e-4 * p.ilim;
-    let ic = smin(smax(p.kp * e + c, 0.0, w), p.ilim, w);
+    let ic = smin(smax(p.kp * e + c, -p.ineg, w), p.ilim, w);
     // compliance: V(SW) cannot exceed dmax V(IN): the headroom acts as a 10 S source
     // impedance (the old sigmoid let a lightly loaded output in dropout rise above VIN)
     let head = 10.0 * (p.dmax * vin - vsw);
-    let i = en * smax(smin(ic, head, w), 0.0, w);
+    let i = en * smax(smin(ic, head, w), -p.ineg, w);
     (i, (vsw / vin.max(0.1)).clamp(0.0, 1.0))
 }
 
@@ -347,7 +349,7 @@ fn buck_i(p: &BuckP, en: f64, vr: f64, v: &[f64], i: &mut [f64]) {
     let c = v[3];
     let w = 1e-3 * p.ilim;
     let knee = |x: f64| ramp2(x, w).0;
-    i[3] = 10.0 * (knee(c - 1.1 * p.ilim) - knee(-0.1 * p.ilim - c));
+    i[3] = 10.0 * (knee(c - 1.1 * p.ilim) - knee(-0.1 * p.ilim - p.ineg - c));
     i[4] = 0.0;
 }
 
@@ -417,7 +419,7 @@ impl BuckIc {
         Ok(Box::new(BuckIc {
             id: p.id.clone(),
             nets: p.nets.clone(),
-            pv: BuckP { ron: p.num("ron_hs", 0.1), dmax: p.num("dmax", 0.95), kp: p.num("kp", 2.0), ilim: p.num("ilim", 3.0) },
+            pv: BuckP { ron: p.num("ron_hs", 0.1), dmax: p.num("dmax", 0.95), kp: p.num("kp", 2.0), ilim: p.num("ilim", 3.0), ineg: p.num("ilim_neg", 0.0) },
             fd: FdLim::default(),
             dnode: 0,
             st: 0,
