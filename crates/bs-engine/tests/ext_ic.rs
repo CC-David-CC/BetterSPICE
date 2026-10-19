@@ -52,6 +52,22 @@ fn chip_placeholder_draws_idd_and_leaks() {
 }
 
 #[test]
+fn csa_small_signal_near_gnd() {
+    // INA240A1 (gain 20, swing to GND 1 mV): 0.25 mV across the shunt reads 5 mV, not the rounded rail
+    let op = op_of(
+        &[
+            ("V3", "vdc", &["vs", "0"], r#"{"v":3.3}"#),
+            ("VB", "vdc", &["bus", "0"], r#"{"v":12}"#),
+            ("VI", "vdc", &["bus", "load"], r#"{"v":0.25e-3}"#),
+            ("U1", "csa", &["bus", "load", "out", "vs", "0", "0", "0"], r#"{"gain":20,"vos":0,"rail":0.001,"ib":0}"#),
+            ("RO", "res", &["out", "0"], r#"{"r":1e5}"#),
+        ],
+        &[("U1", "hs")],
+    );
+    assert!(close(v(&op, "out"), 5e-3, 2e-3), "{}", v(&op, "out"));
+}
+
+#[test]
 fn csa_gain_and_reference() {
     // INA180-style: 50 V/V, 10 mV across the shunt -> 0.5 V (vos 100 uV -> 0.495 V)
     let op = op_of(

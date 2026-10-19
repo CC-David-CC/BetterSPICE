@@ -319,7 +319,9 @@ fn csa_target(p: &CsaP, v: &[f64], i: &mut [f64]) {
         _ => 0.5 * (v[5] + v[6]),
     };
     let raw = p.gain * (ip - im - p.vos) + vref;
-    let t = crate::num::sclamp(raw, vg + p.rail, vs - p.rail, 0.02);
+    // the output rounds into its swing limit over half the rail headroom (at most 20 mV): an INA240 with a 1 mV
+    // swing to GND stays linear down to a few mV instead of reading ~10 mV at zero current
+    let t = crate::num::sclamp(raw, vg + p.rail, vs - p.rail, (0.5 * p.rail).clamp(1e-4, 0.02));
     for x in i.iter_mut() {
         *x = 0.0;
     }
