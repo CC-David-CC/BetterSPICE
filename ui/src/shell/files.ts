@@ -7,6 +7,11 @@ export function downloadText(name: string, text: string, type = 'application/jso
   setTimeout(() => URL.revokeObjectURL(url), 1000);
 }
 
+/** One CSV field (RFC 4180): quoted when it holds a comma, quote or line break (net names like V(N@13,36) do). */
+export function csvField(s: string): string {
+  return /[",\r\n]/.test(s) ? `"${s.replace(/"/g, '""')}"` : s;
+}
+
 export function pickFile(accept: string): Promise<File | null> {
   return new Promise(resolve => {
     const i = document.createElement('input');

@@ -4,7 +4,7 @@ import { useMemo, useState } from 'preact/hooks';
 import { openDialog, viewMode } from '@/state/ui';
 import { Icon } from '@/shell/icons';
 import { eng } from '@/shell/format';
-import { downloadText } from '@/shell/files';
+import { downloadText, csvField } from '@/shell/files';
 import { WaveView, type Pane } from './WaveView';
 import { analysisKind, analysisResult, analysisBusy, runCurrentAnalysis, hoverTrace, extraProbes, clearExtraTraces } from './state';
 import { KIND_LABEL, kindInText } from './fields';
@@ -53,7 +53,7 @@ function panesByUnit(w: Waves): Pane[] {
 }
 
 function toCsv(x: ArrayLike<number>, xName: string, cols: { name: string; values: ArrayLike<number> }[]): string {
-  const lines = [[xName, ...cols.map(c => c.name)].join(',')];
+  const lines = [[xName, ...cols.map(c => c.name)].map(csvField).join(',')];
   const step = Math.max(1, Math.floor(x.length / 200000));
   for (let i = 0; i < x.length; i += step) lines.push([x[i], ...cols.map(c => c.values[i])].join(','));
   return lines.join('\n');

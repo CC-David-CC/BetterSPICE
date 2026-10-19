@@ -19,7 +19,7 @@
 //! eng.diags();                              // Diag[]: load warnings + diags of the last advance
 //! eng.netOfPoint();                         // { "x,y": netId }   (changes only on edit)
 //! eng.netNames(); eng.partIds();
-//! op(json); tran(json, stop, maxStep); ac(json, source, fStart, fStop, ptsPerDec);
+//! op(json); tran(json, stop, maxStep); tranPick(json, stop, maxStep, names); netMap(json); ac(json, source, fStart, fStop, ptsPerDec);
 //! dcSweep(json, source, start, stop, step); validate(json)  // plain JS objects; analyses throw EngineError
 //! ```
 //!
@@ -408,6 +408,31 @@ mod imp {
         let c = load(json)?;
         e::analysis::tran(&c, stop, max_step).map(|r| to_js(&r)).map_err(|d| throw(&d))
     }
+    pub fn tran_pick(json: &str, stop: f64, max_step: f64, names: &Array) -> Result<JsValue, JsValue> {
+        let c = load(json)?;
+        let w = e::analysis::tran(&c, stop, max_step).map_err(|d| throw(&d))?;
+        let o = Object::new();
+        set(&o, "t", &Float64Array::from(&w.t[..]).into());
+        let out = Array::new();
+        for n in names.iter() {
+            let n = n.as_string().unwrap_or_default();
+            // a name ending in "." is a prefix: "I(U1." is the first pin current of U1 (pin 0)
+            match w.series.iter().find(|s| s.name == n || (n.ends_with('.') && s.name.starts_with(&n))) {
+                Some(s) => out.push(&Float64Array::from(&s.values[..]).into()),
+                None => out.push(&JsValue::NULL),
+            };
+        }
+        set(&o, "series", &out.into());
+        set(&o, "diags", &to_js(&w.diags));
+        Ok(o.into())
+    }
+    pub fn net_map(json: &str) -> Result<JsValue, JsValue> {
+        let c = load(json)?;
+        let o = Object::new();
+        set(&o, "netOfPoint", &to_js(&c.net_of_point));
+        set(&o, "netNames", &to_js(&c.nets.iter().map(|n| n.name.clone()).collect::<Vec<_>>()));
+        Ok(o.into())
+    }
     pub fn ac(json: &str, source: &str, f_start: f64, f_stop: f64, pts_per_dec: u32) -> Result<JsValue, JsValue> {
         let c = load(json)?;
         let r = e::analysis::ac(&c, source, f_start, f_stop, pts_per_dec).map_err(|d| throw(&d))?;
@@ -507,6 +532,12 @@ mod imp {
     pub fn tran(_j: &str, _a: f64, _b: f64) -> Result<JsValue, JsValue> {
         Err(missing())
     }
+    pub fn tran_pick(_j: &str, _a: f64, _b: f64, _n: &Array) -> Result<JsValue, JsValue> {
+        Err(missing())
+    }
+    pub fn net_map(_j: &str) -> Result<JsValue, JsValue> {
+        Err(missing())
+    }
     pub fn ac(_j: &str, _s: &str, _a: f64, _b: f64, _c: u32) -> Result<JsValue, JsValue> {
         Err(missing())
     }
@@ -530,6 +561,22 @@ pub fn op(bsc_json: &str) -> Result<JsValue, JsValue> {
 #[wasm_bindgen]
 pub fn tran(bsc_json: &str, stop: f64, max_step: f64) -> Result<JsValue, JsValue> {
     imp::tran(bsc_json, stop, max_step)
+}
+
+/// Transient 0..stop like `tran`, returning only the named series (`"V(OUT)"`, `"I(R1)"`) as typed
+/// arrays: `{ t: Float64Array, series: (Float64Array | null)[], diags }` (null = no such series; a name
+/// ending in "." matches the first series with that prefix, e.g. "I(U1." = pin 0 of U1). Avoids
+/// serializing every node and pin current of a large circuit. Throws EngineError.
+#[wasm_bindgen(js_name = tranPick)]
+pub fn tran_pick(bsc_json: &str, stop: f64, max_step: f64, names: &Array) -> Result<JsValue, JsValue> {
+    imp::tran_pick(bsc_json, stop, max_step, names)
+}
+
+/// `{ netOfPoint: { "x,y": netId }, netNames: string[] }` without solving: maps probe points to the
+/// `V(name)` series of `tran` / `dcSweep`. Throws EngineError when the circuit does not load.
+#[wasm_bindgen(js_name = netMap)]
+pub fn net_map(bsc_json: &str) -> Result<JsValue, JsValue> {
+    imp::net_map(bsc_json)
 }
 
 /// Small-signal AC (AcResult). Throws EngineError.

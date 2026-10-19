@@ -8,7 +8,7 @@ import { popouts, popOut, sendScope, homeOf } from './popout';
 import { setWindow, traces, clearTraces } from '@/state/sim';
 import * as C from '@/state/circuit';
 import { scopeTab } from '@/state/ui';
-import { downloadText } from '@/shell/files';
+import { downloadText, csvField } from '@/shell/files';
 
 export interface MenuTrace { name: string; unit: string; values: ArrayLike<number> }
 
@@ -49,7 +49,7 @@ export function ScopeMenu({ at, doc, home, scope, count, traces: list, x, onClos
     set({ trigger: { ...o.trigger, trace: list[(i + 1) % list.length].name, level: null } });
   };
   const exportCsv = () => {
-    const rows = ['t,' + list.map(t => `"${t.name} (${t.unit})"`).join(',')];
+    const rows = ['t,' + list.map(t => csvField(`${t.name} (${t.unit})`)).join(',')];
     for (let k = 0; k < x.length; k++) rows.push([Number(x[k]).toPrecision(9), ...list.map(t => (isFinite(t.values[k]) ? t.values[k].toPrecision(7) : ''))].join(','));
     downloadText(`scope${scope + 1}.csv`, rows.join('\n'), 'text/csv');
   };

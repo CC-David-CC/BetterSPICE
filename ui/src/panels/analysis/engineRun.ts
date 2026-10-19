@@ -1,9 +1,11 @@
-// Offline analyses on the real live engine (separate JsEngine instances in the analysis worker pool, so the live view
-// keeps running and a parameter step uses one core per value).
+// Offline analyses on the Rust engine (bs-engine analysis through the WASM pkg, in the analysis worker pool, so the live
+// view keeps running and a parameter step uses one core per value); the JS live engine only when the pkg is missing.
 // Transient, operating point, parameter step and FFT are real; AC and DC sweep use the preview generator until
 // the engine exposes small-signal analysis (bs-engine analysis::ac / dc_sweep via WASM or Tauri).
 import { signal } from '@preact/signals';
 import { JsEngine, type BscDoc, type BscProbe } from '@/engine';
+import type { Frame } from '@/engine/types';
+import { wasmAvailable, loadWasmModule, toDiags } from '@/engine/wasm';
 import { probeValue } from '@/engine/probe';
 import { probesOf, TranError } from './tranCore';
 import { runTrans } from './pool';
@@ -26,13 +28,36 @@ export async function engineTran(src: BscDoc, stop: number, maxStep: number, sta
   } finally { analysisProgress.value = null; }
 }
 
+/** Operating point on the Rust engine (WASM `op`, as the CLI / desktop app), as a frame the probes can read. Null
+ *  when the pkg is missing or has no netMap. */
+async function rustOpFrame(src: BscDoc): Promise<Frame | null> {
+  if (!wasmAvailable()) return null;
+  let m: any;
+  try { m = await loadWasmModule(); } catch { return null; }
+  if (typeof m.op !== 'function' || typeof m.netMap !== 'function') return null;
+  const json = JSON.stringify(src);
+  let r: any, map: any;
+  try { map = m.netMap(json); r = m.op(json); }
+  catch (e) { const x = toDiags(e)[0]; throw new AnalysisError(x ? `${x.message}${x.fix ? ' ' + x.fix : ''}` : String(e)); }
+  const at = new Map<string, number>((r.part_ids as string[]).map((id, i) => [id, i]));
+  return {
+    t: 0, nodeV: r.node_v, netOfPoint: new Map(Object.entries(map.netOfPoint as Record<string, number>)),
+    pinI: src.parts.map(p => { const i = at.get(p.id); return i === undefined ? [] : r.pin_i[i]; }),
+  };
+}
+
 export async function engineOp(src: BscDoc): Promise<AnalysisResult> {
   const t0 = performance.now();
-  const eng = new JsEngine();
-  const ld = eng.load(structuredClone(src));
-  const errs = ld.filter(x => x.severity === 'error');
-  if (errs.length) throw new AnalysisError(errs[0].message);
-  const f = eng.frame();
+  let f = await rustOpFrame(src);
+  if (!f) {
+    const eng = new JsEngine();
+    const ld = eng.load(structuredClone(src));
+    const errs = ld.filter(x => x.severity === 'error');
+    if (errs.length) throw new AnalysisError(errs[0].message);
+    const open = ld.find(x => x.code === 'E_MODEL' && /has no model/.test(x.message));
+    if (open) throw new AnalysisError(`${open.message} The WASM engine is not loaded (ui/src/engine/wasm/pkg missing or out of date), so this operating point would be wrong; rebuild it with scripts/build-wasm.ps1.`);
+    f = eng.frame();
+  }
   const rows: { name: string; value: number; unit: string }[] = [];
   for (const p of probesOf(src)) rows.push({ name: p.label, value: probeValue(p, f, src), unit: p.kind === 'i' ? 'A' : 'V' });
   src.parts.forEach((p, i) => {

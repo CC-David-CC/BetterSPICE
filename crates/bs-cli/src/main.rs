@@ -319,6 +319,16 @@ fn cmd_sim(cmd: &str, args: &Args) -> ExitCode {
     }
 }
 
+/// One CSV field (RFC 4180): quoted when it holds a comma, quote or line break (net names like
+/// `V(N@13,36)` do), with inner quotes doubled.
+fn csv_field(s: &str) -> std::borrow::Cow<'_, str> {
+    if s.contains([',', '"', '\n', '\r']) {
+        format!("\"{}\"", s.replace('"', "\"\"")).into()
+    } else {
+        s.into()
+    }
+}
+
 /// Waves (`t` + `series`) or AcResult (`f` + `series` mag/phase) -> CSV.
 fn to_csv(v: &Value) -> Option<String> {
     let series = v.get("series")?.as_array()?;
@@ -327,7 +337,7 @@ fn to_csv(v: &Value) -> Option<String> {
         out.push_str("frequency");
         for s in series {
             let n = s["name"].as_str().unwrap_or("?");
-            out.push_str(&format!(",{n} dB,{n} deg"));
+            out.push_str(&format!(",{},{}", csv_field(&format!("{n} dB")), csv_field(&format!("{n} deg"))));
         }
         out.push('\n');
         for (i, fi) in f.iter().enumerate() {
@@ -341,10 +351,10 @@ fn to_csv(v: &Value) -> Option<String> {
     }
     let t = v.get("t")?.as_array()?;
     let xname = v.get("x_name").and_then(|x| x.as_str()).filter(|s| !s.is_empty()).unwrap_or("time");
-    out.push_str(xname);
+    out.push_str(&csv_field(xname));
     for s in series {
         out.push(',');
-        out.push_str(s["name"].as_str().unwrap_or("?"));
+        out.push_str(&csv_field(s["name"].as_str().unwrap_or("?")));
     }
     out.push('\n');
     for (i, ti) in t.iter().enumerate() {
@@ -637,6 +647,18 @@ mod tests {
 
     fn args(v: &[&str]) -> Args {
         Args::parse(&v.iter().map(|s| s.to_string()).collect::<Vec<_>>())
+    }
+
+    #[test]
+    fn csv_header_quotes_names_with_commas() {
+        let v = serde_json::json!({ "t": [0.0, 1e-3], "series": [
+            { "name": "V(N@13,36)", "values": [1.0, 2.0] }, { "name": "V(OUT)", "values": [3.0, 4.0] }, { "name": "say \"hi\"", "values": [5.0, 6.0] } ] });
+        let csv = to_csv(&v).unwrap();
+        let mut lines = csv.lines();
+        assert_eq!(lines.next(), Some("time,\"V(N@13,36)\",V(OUT),\"say \"\"hi\"\"\""));
+        assert_eq!(lines.next(), Some("0.0,1.0,3.0,5.0"));
+        let ac = serde_json::json!({ "f": [10.0], "series": [{ "name": "V(N@1,2)", "mag_db": [-3.0], "phase_deg": [45.0] }] });
+        assert_eq!(to_csv(&ac).unwrap().lines().next(), Some("frequency,\"V(N@1,2) dB\",\"V(N@1,2) deg\""));
     }
 
     #[test]
