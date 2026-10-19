@@ -1,5 +1,5 @@
 {
-  "generated": "2026-10-18T23:55:15Z",
+  "generated": "2026-10-19T00:23:50Z",
   "kinds": {
     "comparator": {
       "counts": {
@@ -90,10 +90,10 @@
         "class:exact": 16408,
         "converted": 1070,
         "encrypted": 357,
-        "engine:fail": 460,
-        "engine:pass": 15784,
-        "exact:fail": 460,
-        "exact:pass": 15783,
+        "engine:fail": 188,
+        "engine:pass": 16056,
+        "exact:fail": 188,
+        "exact:pass": 16055,
         "fit": 28646,
         "total": 52147,
         "works": 47222
@@ -111,10 +111,10 @@
         "class:approx": 4441,
         "class:exact": 18367,
         "converted": 120,
-        "engine:fail": 884,
-        "engine:pass": 19240,
-        "exact:fail": 214,
-        "exact:pass": 18118,
+        "engine:fail": 689,
+        "engine:pass": 19435,
+        "exact:fail": 19,
+        "exact:pass": 18313,
         "fit": 2645,
         "total": 28439,
         "works": 28086
@@ -168,10 +168,10 @@
         "class:exact": 3243,
         "converted": 42,
         "encrypted": 61,
-        "engine:fail": 53,
-        "engine:pass": 3143,
-        "exact:fail": 53,
-        "exact:pass": 3142,
+        "engine:fail": 13,
+        "engine:pass": 3183,
+        "exact:fail": 13,
+        "exact:pass": 3182,
         "fit": 3310,
         "total": 8852,
         "works": 8347
@@ -186,11 +186,11 @@
         "class:accurate-only": 56,
         "class:approx": 2548,
         "class:exact": 12186,
-        "engine:fail": 636,
-        "engine:pass": 12858,
-        "exact:fail": 57,
-        "exact:pass": 12120,
-        "fit": 1232,
+        "engine:fail": 584,
+        "engine:pass": 12910,
+        "exact:fail": 7,
+        "exact:pass": 12170,
+        "fit": 1230,
         "total": 15695,
         "works": 15618
       },

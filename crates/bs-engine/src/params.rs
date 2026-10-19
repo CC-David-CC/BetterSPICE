@@ -285,8 +285,9 @@ pub fn specs(kind: &str) -> Vec<Spec> {
             gt0("br"),
             gt0("nf"),
             gt0("nr"),
-            gt0("vaf"),
-            gt0("var"),
+            // VAF/VAR = 0: no Early effect (ngspice: infinite)
+            ge0("vaf"),
+            ge0("var"),
             ge0("ikf"),
             ge0("ikr"),
             ge0("ise"),
@@ -303,12 +304,13 @@ pub fn specs(kind: &str) -> Vec<Spec> {
             ge0("cjs"),
             gt0("vje"),
             gt0("vjc"),
-            range("mje", 0.0, 0.999),
-            range("mjc", 0.0, 0.999),
+            // MJE/MJC above 0.999 and FC above 0.9999 are clamped there (bjt.rs, as ngspice bjttemp.c)
+            ge0("mje"),
+            ge0("mjc"),
             range("xcjc", 0.0, 1.0),
             ge0("tf"),
             ge0("tr"),
-            range("fc", 0.0, 0.9999),
+            ge0("fc"),
             gt0("area"),
             gt0("mult"),
             range("temp", -273.0, 1000.0),
@@ -326,7 +328,8 @@ pub fn specs(kind: &str) -> Vec<Spec> {
             ge0("rd"),
             ge0("rs"),
             ge0("rg"),
-            gt0("tox"),
+            // TOX = 0: not given (ngspice mos1temp.c; mos.rs)
+            ge0("tox"),
             gt0("phi"),
             ge0("gamma"),
             ge0("is"),
@@ -385,10 +388,27 @@ pub fn specs(kind: &str) -> Vec<Spec> {
     }
 }
 
+/// Parameter ranges of a part: `specs` of its type, adjusted for the model it selects.
+pub fn specs_of(part: &Part) -> Vec<Spec> {
+    let mut v = specs(&part.kind);
+    if matches!(part.kind.as_str(), "nmos" | "pmos") && crate::devices::semi::is_vdmos(part) {
+        // VDMOS: RD/RS/RG <= 0 means no resistor and KP = 0 no channel current (ngspice
+        // vdmosset.c/vdmostemp.c; vdmos.rs does the same). Fitted cards use negative RD.
+        for s in v.iter_mut() {
+            match s.key {
+                "rd" | "rs" | "rg" => *s = any(s.key),
+                "kp" => *s = ge0(s.key),
+                _ => {}
+            }
+        }
+    }
+    v
+}
+
 /// Check every parameter of a part against its range.
 pub fn check_part(part: &Part, out: &mut Vec<Diag>) {
     crate::devices::ext::check_part(part, out);
-    for s in specs(&part.kind) {
+    for s in specs_of(part) {
         let Some(v) = part.p.get(s.key) else { continue };
         let x = match v {
             serde_json::Value::Number(n) => n.as_f64(),

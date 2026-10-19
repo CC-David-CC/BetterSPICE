@@ -154,3 +154,45 @@ fn timestep_failure_names_device() {
     assert!(x.message.contains("D1"), "{}", x.message);
     assert!(x.time.is_some());
 }
+
+#[test]
+fn vdmos_accepts_ngspice_resistances() {
+    // IRLZ44N catalog card: RD < 0 means no drain resistor in ngspice VDMOS; RS/RG <= 0 likewise
+    let card = r#"{"vdmos":1,"vto":2.13,"kp":681.267,"ksubthres":0.1,"rd":-0.0041,"rs":0.02356,"rg":21.086,"rb":0.0076,
+        "is":9.69e-13,"cjo":2.72e-10,"tt":8.141e-08,"cgs":1.57e-09,"cgdmin":1e-10,"cgdmax":3.5e-09}"#;
+    let c = net(&[
+        ("V1", "vdc", &["vdd", "0"], r#"{"v":12}"#),
+        ("V2", "vdc", &["g", "0"], r#"{"v":5}"#),
+        ("R1", "res", &["vdd", "d"], r#"{"r":1}"#),
+        ("M1", "nmos", &["d", "g", "0"], card),
+    ]);
+    let op = analysis::op(&c).unwrap();
+    // ngspice 0.282699 V (no drain' node)
+    let vd = v(&op, "d");
+    assert!(close(vd, 0.282699, 1e-3), "V(d) = {vd}");
+    let card = r#"{"vdmos":1,"vto":-1.2,"kp":0.075,"rd":7.9,"rs":-2,"rg":-0.27}"#;
+    assert!(net_unchecked(&[("V1", "vdc", &["d", "0"], "{}"), ("M1", "nmos", &["d", "d", "0"], card)]).is_ok());
+    // level 1-3: a negative RD is still a negative resistor, so it stays an error
+    let d = err(net_unchecked(&[("V1", "vdc", &["d", "0"], "{}"), ("M1", "nmos", &["d", "d", "0"], r#"{"rd":-1}"#)]));
+    find(&d, codes::E_PARAM);
+}
+
+#[test]
+fn bjt_accepts_ngspice_clamped_junction_params() {
+    // MJE/MJC >= 1 and FC >= 1 are clamped (0.999 / 0.9999) and VAR = 0 is no Early effect, as in ngspice
+    let card = r#"{"is":1e-15,"bf":100,"vaf":0,"var":0,"cje":2e-12,"mje":2.19,"cjc":1e-12,"mjc":1.44,"fc":5,"tf":3e-10}"#;
+    let c = net(&[
+        ("V1", "vdc", &["vcc", "0"], r#"{"v":5}"#),
+        ("V2", "vpulse", &["in", "0"], r#"{"v1":0,"v2":5,"rise":1e-8,"fall":1e-8,"width":5e-7,"period":1e-6}"#),
+        ("RB", "res", &["in", "b"], r#"{"r":10000}"#),
+        ("RC", "res", &["vcc", "c"], r#"{"r":1000}"#),
+        ("Q1", "npn", &["c", "b", "0"], card),
+    ]);
+    let w = analysis::tran(&c, 2e-6, 1e-9).unwrap();
+    assert!(wave(&w, "V(c)").iter().all(|x| x.is_finite()), "non-finite V(c)");
+    // the clamped B-E cap (~1e4 CJE near FC*VJE) holds the base at 0.75 V; ngspice: V(b) 0.75088, V(c) 0.9461
+    for t in [4e-7, 9e-7] {
+        let (vb, vc) = (wave_at(&w, "V(b)", t), wave_at(&w, "V(c)", t));
+        assert!(close(vb, 0.75088, 1e-3) && close(vc, 0.9461, 0.01), "t {t}: V(b) {vb}, V(c) {vc}");
+    }
+}
