@@ -246,7 +246,11 @@ export async function runAnalysis(kind: AnalysisKind, params: Params, tran: Para
 /** Cross-probe traces ("I D_B1", "V N@…") from a full engine run (native / WASM tran: every net and part current),
  *  pushed onto `series` under the probe's label with the engine's own values; returns the probes no series resolves. */
 export async function probedFromSeries(series: Series[], len: number, extra: BscProbe[], d: Doc): Promise<BscProbe[]> {
-  const find = (name: string) => (name.endsWith('.') ? series.find(s => s.name.startsWith(name)) : series.find(s => s.name === name))?.values as Float64Array | undefined;
+  // ngspice upper-cases node names (INA_REF_1k -> V(INA_REF_1K)): exact match first, then case-insensitive
+  const up = (s: string) => s.toUpperCase();
+  const find = (name: string) => (name.endsWith('.')
+    ? series.find(s => s.name.startsWith(name)) ?? series.find(s => up(s.name).startsWith(up(name)))
+    : series.find(s => s.name === name) ?? series.find(s => up(s.name) === up(name)))?.values as Float64Array | undefined;
   const map = extra.some(x => x.kind !== 'i') ? await netMapOf(d) : null;
   const missing: BscProbe[] = [];
   for (const x of extra) {
