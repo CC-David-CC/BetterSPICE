@@ -18,8 +18,47 @@ use libloading::Library;
 use std::ffi::{c_char, c_int, c_void, CStr, CString};
 use std::path::{Path, PathBuf};
 use std::sync::mpsc::{channel, Receiver, Sender};
+use std::sync::atomic::{AtomicBool, AtomicUsize, Ordering};
 use std::sync::{Condvar, Mutex, MutexGuard, OnceLock};
 use std::time::{Duration, Instant};
+
+// ---------- progress / cancel of the current run_ngspice (one at a time: the session mutex) ----------
+
+static ACTIVE: AtomicBool = AtomicBool::new(false);
+static CANCEL: AtomicBool = AtomicBool::new(false);
+static QUEUED: AtomicUsize = AtomicUsize::new(0);
+static STARTED: Mutex<Option<Instant>> = Mutex::new(None);
+
+/// What the simulator is doing right now, for progress bars: `busy` while a [`run_ngspice`] runs, `queued`
+/// callers waiting for it, ngspice's own status line (`"tran: 37.2%"`), its percentage when it gives one,
+/// and the time since the run started.
+#[derive(Debug, Clone, serde::Serialize)]
+pub struct Progress {
+    pub busy: bool,
+    pub queued: usize,
+    pub status: String,
+    pub percent: Option<f64>,
+    pub elapsed_ms: u64,
+}
+
+/// Progress of the run in flight (cheap; safe to poll from any thread while another thread simulates).
+pub fn progress() -> Progress {
+    let status = shared().status.lock().map(|s| s.clone()).unwrap_or_default();
+    let percent = status.rsplit(':').next().and_then(|t| t.trim().trim_end_matches('%').trim().parse::<f64>().ok()).filter(|p| (0.0..=100.0).contains(p));
+    let elapsed_ms = STARTED.lock().ok().and_then(|s| *s).map(|t| t.elapsed().as_millis() as u64).unwrap_or(0);
+    let busy = ACTIVE.load(Ordering::SeqCst);
+    Progress { busy, queued: QUEUED.load(Ordering::SeqCst), status: if busy { status } else { String::new() }, percent: if busy { percent } else { None }, elapsed_ms: if busy { elapsed_ms } else { 0 } }
+}
+
+/// Ask the run in flight to stop (it returns `NG_CANCELLED`). False when nothing is running.
+pub fn cancel() -> bool {
+    if ACTIVE.load(Ordering::SeqCst) {
+        CANCEL.store(true, Ordering::SeqCst);
+        true
+    } else {
+        false
+    }
+}
 
 // ---------- errors ----------
 
@@ -731,7 +770,29 @@ fn normalise_vec_name(raw: &str) -> (String, String) {
 /// Errors carry ngspice's error text verbatim (`NgError::log`, first line also in `message`).
 pub fn run_ngspice(netlist: &str, analysis: Option<&str>) -> Result<NgWaves, NgError> {
     let ng = NgSpice::get(None)?;
+    QUEUED.fetch_add(1, Ordering::SeqCst);
     let mut s = ng.session();
+    QUEUED.fetch_sub(1, Ordering::SeqCst);
+    // progress() reports this run until the guard drops (also on every early return)
+    struct Active;
+    impl Drop for Active {
+        fn drop(&mut self) {
+            ACTIVE.store(false, Ordering::SeqCst);
+            CANCEL.store(false, Ordering::SeqCst);
+            if let Ok(mut t) = STARTED.lock() {
+                *t = None;
+            }
+        }
+    }
+    CANCEL.store(false, Ordering::SeqCst);
+    if let Ok(mut t) = STARTED.lock() {
+        *t = Some(Instant::now());
+    }
+    if let Ok(mut st) = shared().status.lock() {
+        st.clear();
+    }
+    ACTIVE.store(true, Ordering::SeqCst);
+    let _active = Active;
     let mut lines: Vec<String> = netlist.lines().map(|l| l.to_string()).collect();
     if let Some(card) = analysis {
         let card = card.trim();
@@ -743,7 +804,30 @@ pub fn run_ngspice(netlist: &str, analysis: Option<&str>) -> Result<NgWaves, NgE
     }
     s.load_netlist(&lines)?;
     s.take_output();
-    s.ng.raw_command("run")?;
+    // background thread so progress() / cancel() work while it runs (a foreground `run` blocks the caller)
+    *shared().running.lock().unwrap() = true;
+    s.ng.raw_command("bg_run")?;
+    let sh = shared();
+    loop {
+        let still = *sh.running.lock().unwrap() || unsafe { (s.ng.running)() };
+        if !still {
+            break;
+        }
+        if CANCEL.load(Ordering::SeqCst) {
+            let _ = s.ng.raw_command("bg_halt");
+            let t0 = Instant::now();
+            while unsafe { (s.ng.running)() } && t0.elapsed() < Duration::from_secs(5) {
+                std::thread::sleep(Duration::from_millis(20));
+            }
+            *sh.running.lock().unwrap() = false;
+            s.take_output();
+            let _ = s.ng.raw_command("destroy all");
+            let _ = s.ng.raw_command("remcirc");
+            return Err(err("NG_CANCELLED", "Simulation cancelled.", "Press Simulate to run it again."));
+        }
+        let r = sh.running.lock().unwrap();
+        let _ = sh.cv.wait_timeout(r, Duration::from_millis(50)).unwrap();
+    }
     let out = s.take_output();
     let errs = error_reasons(&out);
     if !errs.is_empty() {

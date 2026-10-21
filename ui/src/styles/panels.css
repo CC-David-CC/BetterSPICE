@@ -225,6 +225,17 @@ table.meas tr.sel td { color: var(--accent-text); }
 .an-tools .tb { width: 30px; height: 28px; }
 .an-hint { margin-left: 12px; color: var(--faint); font-size: 11px; white-space: nowrap; }
 @media (max-width: 1600px) { .an-hint, .an-meta { display: none; } }
+/* run in flight: progress bar (ngspice percentage, or an indeterminate sweep) + elapsed time */
+.an-run { flex: none; display: flex; align-items: center; gap: 12px; padding: 6px 14px; border-bottom: 1px solid var(--rule); background: var(--surface); }
+.an-run-bar { position: relative; flex: 0 0 240px; height: 6px; border-radius: 3px; background: var(--rule); overflow: hidden; }
+.an-run-bar i { position: absolute; left: 0; top: 0; bottom: 0; background: var(--accent); border-radius: 3px; transition: width .2s linear; }
+.an-run-bar.indet i { animation: an-sweep 1.2s ease-in-out infinite; }
+@keyframes an-sweep { 0% { left: -30%; } 100% { left: 100%; } }
+.an-run-txt { color: var(--accent-text); font-size: 12px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+/* last run failed: stays until dismissed or the next run */
+.an-error { flex: none; display: flex; align-items: flex-start; gap: 10px; padding: 8px 14px; border-bottom: 1px solid var(--danger); background: color-mix(in srgb, var(--danger) 12%, transparent); color: var(--text, inherit); font-size: 12px; }
+.an-error b { color: var(--danger); white-space: nowrap; }
+.an-error span { flex: 1; min-width: 0; overflow-wrap: anywhere; }
 .an-body { flex: 1; position: relative; min-height: 0; min-width: 0; }
 .an-empty { position: absolute; inset: 0; display: grid; place-content: center; gap: 6px; text-align: center; color: var(--muted); padding: 16px; }
 .an-empty b { color: var(--text); font-size: 15px; }

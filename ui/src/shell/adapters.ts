@@ -207,6 +207,14 @@ export async function runAnalysis(kind: AnalysisKind, params: Params, tran: Para
   const n = (s: string | undefined, def: number) => { const v = parseEng(s ?? ''); return isFinite(v) ? v : def; };
   if (D.isDesktop() && (kind === 'tran' || kind === 'op' || kind === 'ac' || kind === 'dc')) {
     const r = await nativeAnalysis(kind, params, d);
+    // an accurate-mode (ngspice) transient: show the circuit's probes, named as in the schematic, instead of every
+    // net at once (supplies and signals on one axis); clicking a net still adds its trace (cross-probe below)
+    if (r.kind === 'tran' && (r as any).ngspice && Array.isArray((d as any).probes) && (d as any).probes.length) {
+      const all = [...r.waves.series];
+      const n0 = all.length;
+      await probedFromSeries(all, r.waves.t.length, (d as any).probes as BscProbe[], d);
+      if (all.length > n0) r.waves.series = all.slice(n0);
+    }
     // cross-probe requests read the native run's own series; only a probe that resolves to none is run again
     // in the analysis pool on the same circuit
     if (r.kind === 'tran' && extra.length) {
@@ -321,8 +329,12 @@ async function nativeAnalysis(kind: 'tran' | 'op' | 'ac' | 'dc', p: Params, d: D
     });
     return { kind, elapsedMs: ms, op: { rows } };
   }
-  return { kind, elapsedMs: ms, waves: { t: Float64Array.from(r.t ?? []), xUnit: kind === 'tran' ? 's' : (C.doc.peek().parts.find(q => q.id === p.source)?.type?.startsWith('i') ? 'A' : 'V'),
-    series: (r.series ?? []).map((s: any) => ({ name: s.name, unit: s.unit, values: Float64Array.from(s.values ?? []) })) } };
+  // accurate-mode (ngspice) runs return every node and source inside the vendor subcircuits too
+  // (V(XU9_A.21), V(A.XU9_A.XCLAWN.AG1#BRANCH_1_0), I(B.XU9_A.XCL_AMP.BGVO+), hundreds per op-amp): keep the
+  // circuit's own nets and parts, so the plot shows the probes instead of a wall of model internals
+  const internal = (name: string) => /^[VI]\((?:[AB]\.)?X[^.()]*\./i.test(name);
+  return { kind, elapsedMs: ms, ngspice: r.engine === 'ngspice', waves: { t: Float64Array.from(r.t ?? []), xUnit: kind === 'tran' ? 's' : (C.doc.peek().parts.find(q => q.id === p.source)?.type?.startsWith('i') ? 'A' : 'V'),
+    series: (r.series ?? []).filter((s: any) => !internal(String(s.name))).map((s: any) => ({ name: s.name, unit: s.unit, values: Float64Array.from(s.values ?? []) })) } } as AnalysisResult;
 }
 
 // Another circuit (open, example, tab switch): results and errors of analyses on the previous one no longer apply.

@@ -55,10 +55,11 @@ export function logActivity(author: Author, summary: string, partIds: string[] =
   return e;
 }
 
-export function showToast(text: string) {
+/** Show a toast for `ms` (default 2.4 s; failures and warnings pass longer so they are read, not missed). */
+export function showToast(text: string, ms = 2400) {
   toast.value = { text, at: Date.now() };
   const at = toast.value.at;
-  setTimeout(() => { if (toast.value?.at === at) toast.value = null; }, 2400);
+  setTimeout(() => { if (toast.value?.at === at) toast.value = null; }, ms);
 }
 
 export function openDialog(d: DialogId) { openMenu.value = null; dialog.value = d; }

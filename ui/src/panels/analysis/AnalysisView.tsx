@@ -6,7 +6,7 @@ import { Icon } from '@/shell/icons';
 import { eng } from '@/shell/format';
 import { downloadText, csvField } from '@/shell/files';
 import { WaveView, type Pane } from './WaveView';
-import { analysisKind, analysisResult, analysisBusy, runCurrentAnalysis, hoverTrace, extraProbes, clearExtraTraces } from './state';
+import { analysisKind, analysisResult, analysisBusy, analysisError, runStatus, runCurrentAnalysis, cancelAnalysis, hoverTrace, extraProbes, clearExtraTraces } from './state';
 import { KIND_LABEL, kindInText } from './fields';
 import { analysisProgress } from './engineRun';
 import type { AnalysisKind, BodeResult, Waves } from './types';
@@ -102,8 +102,31 @@ function AnalysisBody({ popout }: { popout?: number }) {
         {analysisProgress.value !== null && <span class="an-meta">Running · {(analysisProgress.value * 100).toFixed(0)} %</span>}
         {r && analysisProgress.value === null && <span class="an-meta">{KIND_LABEL[r.kind]}{r.synthetic ? ' (preview data, engine AC / DC arrive with the native build)' : ''} · {points ? `${points.toLocaleString('en-US')} points · ` : ''}{r.elapsedMs.toFixed(0)} ms</span>}
         <button class="btn2 sm" onClick={() => openDialog('simsetup')}><Icon name="setup" size={16} />Setup <kbd>F6</kbd></button>
-        <button class="btn2 sm pri" disabled={analysisBusy.value} onClick={runCurrentAnalysis}><Icon name="simgo" size={16} />{analysisBusy.value ? 'Running…' : `Run ${kindInText(analysisKind.value)}`}</button>
+        {analysisBusy.value
+          ? <button class="btn2 sm" onClick={cancelAnalysis} title="Stop the running simulation">Cancel</button>
+          : <button class="btn2 sm pri" onClick={runCurrentAnalysis}><Icon name="simgo" size={16} />{`Run ${kindInText(analysisKind.value)}`}</button>}
       </div>
+      {analysisBusy.value && (() => {
+        const s = runStatus.value;
+        const pct = s?.percent ?? null;
+        const secs = s ? s.elapsedMs / 1000 : 0;
+        return (
+          <div class="an-run" role="status" aria-live="polite">
+            <div class={'an-run-bar' + (pct == null ? ' indet' : '')}><i style={{ width: pct == null ? '30%' : `${pct}%` }} /></div>
+            <span class="an-run-txt">
+              Simulating{s?.ngspice ? ' in ngspice (vendor models)' : ''}
+              {pct != null ? ` · ${pct.toFixed(0)} %` : ''} · {secs.toFixed(1)} s
+              {secs > 15 ? ' · long run: Cancel stops it' : ''}
+            </span>
+          </div>
+        );
+      })()}
+      {!analysisBusy.value && analysisError.value && (
+        <div class="an-error" role="alert">
+          <b>Simulation failed:</b> <span>{analysisError.value}</span>
+          <button class="btn2 sm" onClick={() => { analysisError.value = null; }}>Dismiss</button>
+        </div>
+      )}
       <div class="an-tools">
         {popout
           ? <button class="tb wide-tb" title="Put the Analysis view back in the main window" aria-label="Dock back" onClick={() => dockBack(popout)}><Icon name="dockin" size={14} />Dock back</button>

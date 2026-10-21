@@ -167,6 +167,20 @@ pub async fn simulate(json: Option<String>, doc: Option<Value>, analysis: String
     }
 }
 
+/// Progress of the ngspice run in flight (accurate-mode Simulate): `{busy, queued, status, percent, elapsed_ms}`.
+/// Polled by the UI's progress bar; cheap and safe while `simulate` runs on its worker thread.
+#[tauri::command]
+pub fn simulate_progress() -> Value {
+    serde_json::to_value(bs_ngspice::progress()).unwrap_or(Value::Null)
+}
+
+/// Cancel the ngspice run in flight; its `simulate` call then rejects with "Simulation cancelled.".
+/// Returns false when nothing was running.
+#[tauri::command]
+pub fn simulate_cancel() -> bool {
+    bs_ngspice::cancel()
+}
+
 /// Validate a circuit: every Diag (errors and warnings) as JSON.
 #[tauri::command]
 pub async fn validate(json: String) -> Result<Value, String> {

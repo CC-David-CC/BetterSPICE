@@ -83,6 +83,8 @@ pub fn run() {
             commands::read_text,
             commands::write_text,
             commands::simulate,
+            commands::simulate_progress,
+            commands::simulate_cancel,
             models::simulate_accurate, models::needs_accurate,
             commands::validate,
             import::import_file,

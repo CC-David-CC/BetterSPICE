@@ -37,6 +37,11 @@ export async function simulate(json: string, analysis: string, params: Record<st
     throw normalizeDiags(e);
   }
 }
+/** Progress of the ngspice run in flight (accurate-mode Simulate). `percent` is null until ngspice reports one. */
+export interface SimProgress { busy: boolean; queued: number; status: string; percent: number | null; elapsed_ms: number }
+export const simulateProgress = () => call<SimProgress>('simulate_progress');
+/** Cancel the ngspice run in flight (its simulate() then rejects with "Simulation cancelled."). False when idle. */
+export const simulateCancel = () => call<boolean>('simulate_cancel');
 /**
  * The document as the engines must see it (same as the live engine, state/sim.ts engineInput): hierarchical
  * documents flattened, the extra package pins of custom symbols (symPins: several GND pins, exposed pad) tied to

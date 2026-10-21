@@ -13,7 +13,7 @@ import { eng, parseEng } from './format';
 import { EngInput } from './EngInput';
 import { haltReason } from './CanvasSlot';
 import { MenuItems } from './MenuBar';
-import { analysisParams, setParam } from '@/panels/analysis/state';
+import { analysisParams, setParam, analysisBusy, runStatus, cancelAnalysis } from '@/panels/analysis/state';
 
 function TB({ cmd, icon, on }: { cmd: string; icon: string; on?: boolean }) {
   const c = getCommand(cmd);
@@ -145,7 +145,11 @@ const GROUPS: Group[] = [
       <EngInput class="simfield" label="Simulate for" unit="s" value={p.stop} onChange={v => setParam('tran', 'stop', v)} />
       <span class="simlab">max step</span>
       <EngInput class="simfield" label="Maximum step" unit="s" value={p.maxStep} onChange={v => setParam('tran', 'maxStep', v)} />
-      <button class="simbtn" title="Run an accurate transient (F5)" onClick={() => runCommand('sim.simulate')}><Icon name="simgo" size={16} />Simulate <kbd>F5</kbd></button>
+      {analysisBusy.value
+        ? <button class="simbtn busy" title="A simulation is running: click to cancel it" onClick={cancelAnalysis}>
+            <span class="simspin" />{runStatus.value?.percent != null ? `${runStatus.value.percent.toFixed(0)} %` : 'Running'} · {((runStatus.value?.elapsedMs ?? 0) / 1000).toFixed(0)} s · Cancel
+          </button>
+        : <button class="simbtn" title="Run an accurate transient (F5)" onClick={() => runCommand('sim.simulate')}><Icon name="simgo" size={16} />Simulate <kbd>F5</kbd></button>}
     </div>;
   } },
   { id: 'ac', prio: 1, cmds: ['analysis.ac'], render: () => <button class="anbtn" title="AC sweep setup (F7)" onClick={() => runCommand('analysis.ac')}><code>.ac</code>{acLabel()}</button> },

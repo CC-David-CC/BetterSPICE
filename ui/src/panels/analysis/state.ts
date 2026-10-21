@@ -5,6 +5,7 @@ import { showToast, logActivity, viewMode } from '@/state/ui';
 import { crossProbe, probeRequest, netHighlight, onChange, root, activeDoc, docs } from '@/state/circuit';
 import type { BscProbe, Pt } from '@/engine/types';
 import { defaults, KIND_LABEL, kindInText } from './fields';
+import * as D from '@/agent/desktop';
 import type { AnalysisKind, AnalysisResult, Params } from './types';
 
 export const analysisKind = signal<AnalysisKind>('tran');
@@ -25,20 +26,70 @@ export function setParam(kind: AnalysisKind, key: string, value: string) {
   analysisParams.value = { ...analysisParams.value, [kind]: { ...analysisParams.value[kind], [key]: value } };
 }
 
+/** The run in flight, for the progress bar: elapsed time always; ngspice's own percentage and status line when
+ *  the run is an accurate-mode (vendor model) Simulate in the desktop app. Null when idle. */
+export interface RunStatus { startedAt: number; elapsedMs: number; percent: number | null; status: string; ngspice: boolean }
+export const runStatus = signal<RunStatus | null>(null);
+
 export async function runCurrentAnalysis() {
   const kind = analysisKind.value;
+  // never start a second run silently behind the first: say what is running and how to stop it
+  if (analysisBusy.peek()) {
+    const s = runStatus.peek();
+    const what = s ? ` (${(s.elapsedMs / 1000).toFixed(0)} s${s.percent != null ? `, ${s.percent.toFixed(0)} %` : ''})` : '';
+    showToast(`A simulation is already running${what}. Press Cancel to stop it, then Simulate again.`, 6000);
+    if (viewMode.peek() === 'schematic') viewMode.value = 'split';
+    return;
+  }
   analysisBusy.value = true;
+  analysisError.value = null;
+  const startedAt = Date.now();
+  runStatus.value = { startedAt, elapsedMs: 0, percent: null, status: '', ngspice: false };
+  let polling = false;
+  const timer = setInterval(async () => {
+    if (polling || !runStatus.peek()) return;
+    polling = true;
+    let next: RunStatus = { ...runStatus.peek()!, elapsedMs: Date.now() - startedAt };
+    if (D.isDesktop()) {
+      try {
+        const p = await D.simulateProgress();
+        if (p.busy) next = { ...next, ngspice: true, percent: p.percent, status: p.status };
+      } catch { /* an older desktop build without simulate_progress: elapsed time only */ }
+    }
+    if (runStatus.peek()) runStatus.value = next;
+    polling = false;
+  }, 250);
   try {
     const r = await runAnalysis(kind, analysisParams.value[kind], analysisParams.value.tran, extraProbes.value);
     analysisResult.value = r;
     analysisError.value = null;
     logActivity('user', `Ran ${kindInText(kind)} in ${r.elapsedMs.toFixed(0)} ms`);
   } catch (e) {
-    analysisError.value = (e as Error).message;
-    showToast(`${KIND_LABEL[kind]} failed: ${(e as Error).message}`);
+    const msg = (e as Error).message || String(e);
+    if (/cancelled/i.test(msg)) {
+      analysisError.value = null;
+      showToast(`${KIND_LABEL[kind]} cancelled`, 3000);
+      logActivity('user', `Cancelled ${kindInText(kind)} after ${((Date.now() - startedAt) / 1000).toFixed(1)} s`);
+    } else {
+      analysisError.value = msg;
+      showToast(`${KIND_LABEL[kind]} failed: ${msg}`, 8000);
+    }
   } finally {
+    clearInterval(timer);
+    runStatus.value = null;
     analysisBusy.value = false;
   }
+}
+
+/** Stop the run in flight. ngspice (accurate-mode) runs stop at once; a bs-engine run cannot be interrupted and
+ *  says so instead of ignoring the click. */
+export async function cancelAnalysis() {
+  if (!analysisBusy.peek()) return;
+  if (D.isDesktop()) {
+    const ok = await D.simulateCancel().catch(() => false);
+    if (ok) { showToast('Cancelling the simulation…', 3000); return; }
+  }
+  showToast('This run uses the built-in engine and cannot be cancelled; it stops by itself when it reaches the stop time.', 6000);
 }
 
 // cross-probing: canvas clicks request traces while the Analysis view is visible
