@@ -119,6 +119,15 @@ const num = (v: any, d?: number): number | undefined => {
   }
   return d;
 };
+/** A numeric analysis parameter: absent (undefined / null / "") -> `d`; given but not a number -> an error that names it
+ *  (a typo such as stop "1O m" used to run silently with the default, like the CLI and headless MCP before). */
+const numP = (p: Json, key: string, d?: number): number | undefined => {
+  const v = p?.[key];
+  if (v === undefined || v === null || (typeof v === 'string' && !v.trim())) return d;
+  const x = num(v, NaN);
+  if (typeof x !== 'number' || !Number.isFinite(x)) throw new RpcError(E_PARAMS, `The ${key} parameter is ${JSON.stringify(v)}, which is not a number. Use a number, optionally with an SI suffix: 10m, 1u, 4.7k, 1meg.`);
+  return x;
+};
 
 async function runAnalysis(analysis: string, p: Json): Promise<Json> {
   const json = JSON.stringify(engineInputDoc());
@@ -131,12 +140,12 @@ async function runAnalysis(analysis: string, p: Json): Promise<Json> {
     switch (analysis) {
       case 'op': return { analysis, ...m.op(json) };
       case 'tran': {
-        const stop = num(p.stop, d.sim.simulate?.stop as number | undefined);
+        const stop = numP(p, 'stop', d.sim.simulate?.stop as number | undefined);
         if (!stop) throw new RpcError(E_PARAMS, 'tran needs stop (seconds, e.g. "10m"), or sim.simulate.stop in the circuit.');
-        return { analysis, ...m.tran(json, stop, num(p.maxStep, (d.sim.simulate?.maxStep as number) || stop / 1000)) };
+        return { analysis, ...m.tran(json, stop, numP(p, 'maxStep', (d.sim.simulate?.maxStep as number) || stop / 1000)) };
       }
-      case 'ac': return { analysis, ...m.ac(json, need(p.source, 'source'), num(p.fStart, 1), num(p.fStop, 1e6), Math.round(num(p.ptsPerDec, 20)!)) };
-      case 'dc': return { analysis, ...m.dcSweep(json, need(p.source, 'source'), need(num(p.start), 'start'), need(num(p.stop), 'stop'), num(p.step, 0.01)) };
+      case 'ac': return { analysis, ...m.ac(json, need(p.source, 'source'), numP(p, 'fStart', 1), numP(p, 'fStop', 1e6), Math.round(numP(p, 'ptsPerDec', 20)!)) };
+      case 'dc': return { analysis, ...m.dcSweep(json, need(p.source, 'source'), need(numP(p, 'start'), 'start'), need(numP(p, 'stop'), 'stop'), numP(p, 'step', 0.01)) };
     }
   } catch (e: any) {
     if (e instanceof RpcError) throw e;
@@ -425,6 +434,7 @@ const methods: Record<string, (p: Json, author: string) => Json | Promise<Json>>
     const A = await import('../panels/analysis/state');
     const { runAnalysis: shellRun } = await import('../shell/adapters');
     const kind = analysis as 'op' | 'tran' | 'ac' | 'dc';
+    for (const k of ['stop', 'maxStep', 'fStart', 'fStop', 'ptsPerDec', 'start', 'step']) numP(p, k); // a typo is an error, not a default
     const cur = { ...A.analysisParams.peek()[kind] };
     for (const [k, v] of Object.entries(withoutAuthor(p))) if (k !== 'analysis' && v !== undefined && v !== null) cur[k === 'ptsPerDec' ? 'ppd' : k] = String(v);
     A.analysisParams.value = { ...A.analysisParams.peek(), [kind]: cur };

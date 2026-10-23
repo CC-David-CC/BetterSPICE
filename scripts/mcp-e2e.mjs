@@ -177,6 +177,10 @@ check(!r.err, 'run_analysis tran', r.err || `${r.v.points} points, signals ${(r.
 r = await tool('simulate', { analysis: 'op' });
 const vout = r.v?.measurements?.['V(VOUT)'] ?? r.v?.nodeVoltages?.['V(VOUT)'];
 check(!r.err && Math.abs(vout - 3.3) < 0.1, 'op: V(VOUT) = 3.3 V', r.err || `V(VOUT) = ${vout}`);
+r = await tool('simulate', { analysis: 'tran', stop: 'abc', maxStep: '10u' });
+check(!!r.err && /not a number/.test(r.err), 'simulate with stop "abc" is an error, not the default', r.err?.slice(0, 100));
+r = await tool('run_analysis', { analysis: 'tran', stop: '2m', maxStep: 'x' });
+check(!!r.err && /not a number/.test(r.err), 'run_analysis with maxStep "x" is an error', r.err?.slice(0, 100));
 r = await tool('simulate', { analysis: 'tran', stop: '2m', maxStep: '10u' });
 check(!r.err, 'simulate tran', r.err);
 r = await tool('get_measurements', { names: ['V(VOUT)'] });
