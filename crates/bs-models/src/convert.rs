@@ -2835,8 +2835,7 @@ fn convert_switch(cx: &mut Ctx, k: usize, line: &str) {
     let (mt, ps) = cx.models.get(&model.to_ascii_lowercase()).cloned().unwrap_or_default();
     // ngspice 47's XSPICE aswitch does not hold r_on / r_off beyond the thresholds, it keeps interpolating
     // (measured, cntl_off=0.4 cntl_on=0.5 r_on=5: 1e-9 Ω at a control of 1 V, 3e32 Ω below the off
-    // threshold), where PSpice's VSWITCH / ISWITCH hold RON / ROFF. The control is clamped to the threshold
-    // range by a B-source first.
+    // threshold), where PSpice's VSWITCH / ISWITCH hold RON / ROFF. The switch is a B-source with PSpice's law.
     let pv = |key: &str, d: f64| {
         let v = ps.iter().find(|p| p.key == key).and_then(|p| p.value.clone()).unwrap_or_else(|| fmt_num(d));
         if spice_num(&v).is_some() { v } else { format!("{{{}}}", strip_braces(&v)) }
@@ -2850,9 +2849,14 @@ fn convert_switch(cx: &mut Ctx, k: usize, line: &str) {
     };
     match ctl {
         Some((x, on, off)) => {
-            cx.emit(k, format!("B{name}_ctl {name}_ctl 0 V=min(max({x}, min({on}, {off})), max({on}, {off}))"));
-            cx.emit(k, format!("A{} %v({name}_ctl) %gd({} {}) {}", name, toks[1], toks[2], model));
-            cx.rule("switch control clamped to its thresholds");
+            // PSpice's own switch law (PSpice reference, VSWITCH / ISWITCH): with Lm = ln(sqrt(RON·ROFF)),
+            // Lr = ln(RON/ROFF), Vm = (VON+VOFF)/2, Vd = VON-VOFF and u = (Vc-Vm)/Vd held to ±1/2,
+            // R = exp(Lm + Lr·(1.5u - 2u³)): RON / ROFF beyond the thresholds and a continuous slope at them (a
+            // log-linear aswitch with a clamped control stalled the transient of TI / ADI latch models)
+            let (ron, roff) = (pv("ron", 1.0), pv("roff", 1e6));
+            let u = format!("min(max((({x})-(({on})+({off}))/2)/(({on})-({off})), -0.5), 0.5)");
+            cx.emit(k, format!("B{name} {} {} I=V({},{})/exp(0.5*ln(({ron})*({roff})) + ln(({ron})/({roff}))*(1.5*{u} - 2*pow({u},3)))", toks[1], toks[2], toks[1], toks[2]));
+            cx.rule(if is_w { "ISWITCH->B-source (PSpice switch law)" } else { "VSWITCH->B-source (PSpice switch law)" });
         }
         None => cx.emit(k, line.to_string()),
     }
@@ -2993,7 +2997,7 @@ mod tests {
         let t = c.deck.text();
         assert!(t.contains(".model Q2 NPN(is=1e-14 bf=300)"), "{t}");
         // the control is clamped to the threshold range (ngspice's aswitch extrapolates beyond it)
-        assert!(t.contains("BS1_ctl S1_ctl 0 V=min(max(V(b,0), min(2, 1)), max(2, 1))") && t.contains("AS1 %v(S1_ctl) %gd(a 0) S1"), "{t}");
+        assert!(t.contains("BS1 a 0 I=V(a,0)/exp(") && t.contains("V(b,0)"), "{t}");
         assert!(t.contains("aswitch(cntl_off=1 cntl_on=2 r_off=1MEG r_on=1 log=TRUE)"), "{t}");
     }
 
