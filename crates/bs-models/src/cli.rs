@@ -420,6 +420,12 @@ fn smoke_cmd(opts: &[(String, String)]) -> i32 {
     let t0 = Instant::now();
     let rs = crate::smoke::smoke(&cat, &ks, per, jobs, timeout, &exe, opt(opts, &["mpn"]));
     let sum = crate::smoke::summary(&rs);
+    // the report first: printing into a closed pipe (`| head`) ends the process
+    if let Some(out) = opt(opts, &["out", "o"]) {
+        if let Err(e) = std::fs::write(out, serde_json::to_string_pretty(&json!({ "generated": now_utc(), "summary": sum, "results": rs })).unwrap_or_default()) {
+            eprintln!("bspice models smoke: cannot write {out}: {e}");
+        }
+    }
     println!("models smoke: {} models in {:.0} s", rs.len(), t0.elapsed().as_secs_f64());
     println!("| kind | run | pass | check | run error | timeout | crash |
 |---|---|---|---|---|---|---|");
@@ -435,9 +441,6 @@ fn smoke_cmd(opts: &[(String, String)]) -> i32 {
     println!("| **all** | {} | {} | {} | {} | {} | {} |", tot.values().sum::<usize>(), g("pass"), g("check"), g("run"), g("timeout"), g("crash"));
     for r in rs.iter().filter(|r| r.verdict != "pass") {
         println!("  {} {} [{} as {}] {} ({}): {}", r.verdict, r.mpn, r.kind, r.placed, r.id, r.source, crate::parse::shorten(&r.error, 220));
-    }
-    if let Some(out) = opt(opts, &["out", "o"]) {
-        let _ = std::fs::write(out, serde_json::to_string_pretty(&json!({ "generated": now_utc(), "summary": sum, "results": rs })).unwrap_or_default());
     }
     if rs.iter().all(|r| r.verdict == "pass") {
         0
@@ -472,6 +475,15 @@ fn check_cmd(opts: &[(String, String)]) -> i32 {
             return 1;
         }
     };
+    if let Some(out) = opt(opts, &["out", "o"]) {
+        // written before anything is printed: printing into a closed pipe (`| head`) ends the process
+        let mut v = serde_json::to_value(&rep).unwrap_or(Value::Null);
+        v["generated"] = json!(now_utc());
+        if let Err(e) = std::fs::write(out, serde_json::to_string(&v).unwrap_or_default()) {
+            eprintln!("bspice models check: cannot write {out}: {e}");
+            return 1;
+        }
+    }
     println!("models check: {} entries in {} files, {} ok, {:.0} s", rep.entries, rep.files, rep.ok, rep.seconds);
     for (c, about) in crate::check::CLASSES {
         let n = rep.by_class.get(*c).copied().unwrap_or(0);
