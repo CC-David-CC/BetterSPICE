@@ -83,6 +83,19 @@ pub fn table_expr(x: &str, pts: &[String]) -> String {
         let (lo, hi) = if x0 <= xn { (&pts[0], &pts[2 * (n - 1)]) } else { (&pts[2 * (n - 1)], &pts[0]) };
         return format!("pwl(min(max({x}, {lo}), {hi}), {})", pts.join(", "));
     }
+    table_chain(x, &pts)
+}
+
+/// [`table_expr`] as a chain of ternaries (also for literal points).
+pub fn table_chain(x: &str, pts: &[String]) -> String {
+    let pts: Vec<String> = pts.iter().map(|p| {
+        let t = p.trim();
+        if t.starts_with('{') && t.ends_with('}') { format!("({})", &t[1..t.len() - 1]) } else { t.to_string() }
+    }).collect();
+    if pts.len() < 2 || pts.len() % 2 != 0 {
+        return format!("pwl({}, {})", x, pts.join(", "));
+    }
+    let n = pts.len() / 2;
     let xs: Vec<&String> = pts.iter().step_by(2).collect();
     let ys: Vec<&String> = pts.iter().skip(1).step_by(2).collect();
     let mut e = format!("({})", ys[n - 1]);
@@ -165,9 +178,15 @@ fn map_call(name: &str, a: &[String], rules: &mut Vec<&'static str>, bad: &mut V
             rules.push("inv->ternary");
             format!("(({}) > 0.5 ? 0 : 1)", a[0])
         }
-        ("table", n) if n >= 3 => {
+        // `tbl()` is LTspice's other name for table()
+        ("table" | "tbl", n) if n >= 3 => {
             rules.push("table()->pwl()");
             table_expr(&a[0], &a[1..])
+        }
+        // a table in a `.param` (numparam has no pwl(): "Undefined parameter [pwl]"): always the ternary chain
+        ("tablechain", n) if n >= 3 => {
+            rules.push("table() in .param->ternaries");
+            table_chain(&a[0], &a[1..])
         }
         ("uplim", 3) => {
             // LTspice soft upper limit (formula of ngspice's ltspice_compat, BSD-3)

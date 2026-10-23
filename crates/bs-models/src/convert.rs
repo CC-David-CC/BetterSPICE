@@ -1000,9 +1000,19 @@ fn merge_ako(lib: &Library, src: &Deck, name: &str, mtype: &str, ako: Option<&st
     (ty, out)
 }
 
+/// LTspice / HSPICE named physical constants (CODATA 2018 exact values), as LTspice defines them.
+const PHYS_CONSTS: &[(&str, &str)] = &[("boltz", "1.380649e-23"), ("echarge", "1.602176634e-19"), ("planck", "6.62607015e-34"), ("kelvin", "-273.15")];
+
 /// Lexical normalisation of a non-model card.
 fn lexical(cx: &mut Ctx, _k: usize, line: &str, _prelude: &mut bool) -> String {
     let mut s = line.to_string();
+    // tables inside `.param` values are evaluated by numparam, which has no pwl()
+    if first_lower(&s) == ".param" {
+        let lower = s.to_ascii_lowercase();
+        if lower.contains("table(") || lower.contains("tbl(") || lower.contains("pwl(") {
+            s = rename_calls(&s, &["table", "tbl", "pwl"], "tablechain");
+        }
+    }
     // µ (Latin-1 micro sign) as a scale factor inside expressions: 5µ -> 5u
     if s.contains('µ') {
         s = s.replace('µ', "u");
@@ -1070,11 +1080,15 @@ fn lexical(cx: &mut Ctx, _k: usize, line: &str, _prelude: &mut bool) -> String {
     let dynamic_ctx = matches!(c0, Some('r' | 'c' | 'l' | 'v' | 'i'));
     let param_ctx = dynamic_ctx || c0 == Some('x') || w0 == ".param" || w0 == ".func";
     let own = |n: &str| cx.env.contains_key(n);
-    let consts: Vec<(&str, &str)> = if dynamic_ctx {
+    let mut consts: Vec<(&str, &str)> = if dynamic_ctx {
         [("temp", "temper"), ("pi", "3.141592653589793")].into_iter().filter(|(n, _)| !own(n)).collect()
     } else {
         [("temper", "27"), ("temp", "27"), ("pi", "3.141592653589793")].into_iter().filter(|(n, _)| param_ctx && !own(n)).collect()
     };
+    // LTspice / HSPICE physical constants (`boltz*(27+273.15)/echarge`, Microsemi zeners): numparam has none
+    if param_ctx {
+        consts.extend(PHYS_CONSTS.iter().copied().filter(|(n, _)| !own(n)));
+    }
     // rewrite expressions inside braces
     if s.contains('{') {
         let consts2 = consts.clone();
@@ -1130,6 +1144,37 @@ fn lexical(cx: &mut Ctx, _k: usize, line: &str, _prelude: &mut bool) -> String {
             out.push(c[i]);
         }
         s = out;
+    }
+    // `.param` values written without braces that hold spaces (`R1_PZ1=1.0/(alpha_PZ1*(zero_PZ1/pole_PZ1 - 1.0))`,
+    // `x=a + b`; ADI LTspice op-amps, ~280 failing decks): ngspice cuts the value at the space ("Closing \")\"
+    // not found"). Every non-numeric value gets braces.
+    if first_lower(&s) == ".param" && s.contains('=') {
+        let toks = split_tokens(&s);
+        let mut kvs: Vec<(String, String)> = vec![];
+        let mut ok = true;
+        for t in &toks[1..] {
+            match t.split_once('=') {
+                Some((k, v)) if !k.is_empty() && k.chars().all(|c| c.is_ascii_alphanumeric() || c == '_') => kvs.push((k.to_string(), v.to_string())),
+                _ => match kvs.last_mut() {
+                    Some(last) if !t.contains('=') => {
+                        last.1.push(' ');
+                        last.1.push_str(t);
+                    }
+                    _ => {
+                        ok = false;
+                        break;
+                    }
+                },
+            }
+        }
+        let needs = |v: &str| {
+            let v = v.trim();
+            !(spice_num(v).is_some() || (v.starts_with('{') && v.ends_with('}') && balanced(&v[1..v.len() - 1])) || (v.starts_with('\'') && v.ends_with('\'')))
+        };
+        if ok && !kvs.is_empty() && kvs.iter().any(|(_, v)| v.contains(' ') && needs(v)) {
+            s = format!(".param {}", kvs.iter().map(|(k, v)| if needs(v) { format!("{k}={{{}}}", v.trim()) } else { format!("{k}={}", v.trim()) }).collect::<Vec<_>>().join(" "));
+            cx.rule(".param expressions with spaces->braced");
+        }
     }
     // .param / .func right sides without braces (LTspice, HSPICE)
     let w = first_lower(&s);
@@ -1314,7 +1359,7 @@ fn model_value(cx: &mut Ctx, k: usize, v: &str) -> String {
     if !r.contains('{') {
         return r;
     }
-    let map: Vec<(&str, &str)> = [("temp", "temper"), ("pi", "3.141592653589793")].into_iter().filter(|(n, _)| !cx.env.contains_key(*n)).collect();
+    let map: Vec<(&str, &str)> = [("temp", "temper"), ("pi", "3.141592653589793")].into_iter().chain(PHYS_CONSTS.iter().copied()).filter(|(n, _)| !cx.env.contains_key(*n)).collect();
     let r2 = replace_ident(&r, &map);
     if r2 != r {
         cx.rule("TEMP->temper (.model parameters)");
@@ -1335,6 +1380,20 @@ fn convert_model(cx: &mut Ctx, k: usize, line: &str) {
     if mtype == "LPNP" {
         mtype = "PNP".into();
         cx.rule("LPNP->PNP");
+    }
+    // a parameter without its value glued to the next one (`LEVEL= TNOM=27`, ON Semi SDUR diodes: the card read
+    // as level={TNOM=27}): the empty one is dropped, the next one kept
+    if params.iter().any(|p| p.value.as_deref().map(|v| v.split_once('=').map(|(a, _)| !a.is_empty() && a.chars().all(|c| c.is_ascii_alphanumeric() || c == '_')).unwrap_or(false) && !v.starts_with('{')).unwrap_or(false)) {
+        let mut out = vec![];
+        for p in params.drain(..) {
+            match p.value.as_deref().and_then(|v| v.split_once('=')).filter(|(a, _)| !a.is_empty() && a.chars().all(|c| c.is_ascii_alphanumeric() || c == '_')) {
+                Some((a, b)) => out.push(Param { key: a.to_ascii_lowercase(), value: Some(b.to_string()) }),
+                None => out.push(p),
+            }
+        }
+        params = out;
+        cx.rule("empty .model parameter dropped");
+        cx.note(k, format!(".model {name}: a parameter without a value was dropped (vendor typo `KEY= KEY2=value`)."), line);
     }
     let level = params.iter().find(|p| p.key == "level").and_then(|p| p.value.as_deref()).and_then(spice_num);
     // unsupported model types
@@ -1481,7 +1540,9 @@ fn bexpr(cx: &mut Ctx, k: usize, e: &str) -> String {
     if guarded {
         cx.rule("x^-c->pow(max(x,1e-30),-c)");
     }
-    replace_ident(&r, &[("temp", "temper"), ("time", "time")])
+    let mut map: Vec<(&str, &str)> = vec![("temp", "temper"), ("time", "time")];
+    map.extend(PHYS_CONSTS.iter().copied().filter(|(n, _)| !cx.env.contains_key(*n)));
+    replace_ident(&r, &map)
 }
 
 /// `base^-c` with a non-integer constant c: ngspice stops on 0^-c ("0, -0.32209 out of range for ^") even in a
@@ -1576,6 +1637,32 @@ fn replace_ident(s: &str, map: &[(&str, &str)]) -> String {
             match map.iter().find(|(a, _)| a.eq_ignore_ascii_case(&w)) {
                 Some((_, b)) if !next_paren && prev_ok => out.push_str(b),
                 _ => out.push_str(&w),
+            }
+            continue;
+        }
+        out.push(c[i]);
+        i += 1;
+    }
+    out
+}
+
+/// Rename calls `f(` of the functions `from` (case-insensitive, whole word) to `to(`.
+fn rename_calls(s: &str, from: &[&str], to: &str) -> String {
+    let c: Vec<char> = s.chars().collect();
+    let mut out = String::with_capacity(s.len());
+    let mut i = 0;
+    while i < c.len() {
+        if c[i].is_ascii_alphabetic() || c[i] == '_' {
+            let st = i;
+            while i < c.len() && (c[i].is_ascii_alphanumeric() || c[i] == '_') {
+                i += 1;
+            }
+            let w: String = c[st..i].iter().collect();
+            let prev_ok = st == 0 || !(c[st - 1] == '.' || c[st - 1].is_ascii_alphanumeric());
+            if prev_ok && c.get(i) == Some(&'(') && from.iter().any(|f| f.eq_ignore_ascii_case(&w)) {
+                out.push_str(to);
+            } else {
+                out.push_str(&w);
             }
             continue;
         }

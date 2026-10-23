@@ -187,6 +187,24 @@ fn r_model_order_mos_nrg_and_ltspice_source_limits() {
     assert!(v(&p, "v(c)") > 1e9, "{}", v(&p, "v(c)"));
 }
 
+/// `.param` expressions with spaces (ADI op-amps), tables in `.param` (numparam has no pwl), LTspice `tbl()`,
+/// `boltz` / `echarge`, and the vendor typo `LEVEL= TNOM=27` on a diode card.
+#[test]
+fn param_spaces_param_tables_constants_and_empty_model_params() {
+    let c = conv(
+        ".subckt PS a b c d\n.param al=1.0e-3 po=150k ze=700k R1=1.0/(al*(ze/po - 1.0))\n.param m={table(2, 0,0, 4,8)}\n.param vt={boltz*(27+273.15)/echarge}\nR1 a 0 {R1}\nR2 b 0 {m*1k}\nR3 c 0 {vt*1k}\nD1 d 0 DS\n.model DS D(LEVEL= TNOM=27 is=1e-14)\n.ends\n",
+        "PS",
+    );
+    if !have_ngspice() {
+        return;
+    }
+    let p = ngrun(&c, &["X1 a b c d PS", "I1 0 a 1m", "I2 0 b 1m", "I3 0 c 1m", "I4 0 d 1m", ".op"]);
+    assert!((v(&p, "v(a)") - 1e-3 / (1e-3 * (700.0 / 150.0 - 1.0))).abs() < 1e-9, "{}\n{}", v(&p, "v(a)"), c.deck.text());
+    assert!((v(&p, "v(b)") - 4.0).abs() < 1e-9, "{}", v(&p, "v(b)"));
+    assert!((v(&p, "v(c)") - 0.025865).abs() < 1e-5, "{}", v(&p, "v(c)"));
+    assert!(v(&p, "v(d)") > 0.5 && v(&p, "v(d)") < 0.8, "{}", v(&p, "v(d)"));
+}
+
 /// Monte-Carlo functions take their nominal value: LTspice mc(470, tol) (EPCOS PTCs), gauss(3) (sky130
 /// mismatch parameters), HSPICE agauss(nom, var, sigma).
 #[test]
