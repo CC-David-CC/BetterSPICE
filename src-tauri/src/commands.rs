@@ -251,3 +251,46 @@ pub async fn verify_circuit(json: String, path: Option<String>) -> Result<Value,
         .await
         .map_err(|e| format!("The verification worker stopped unexpectedly: {e}."))
 }
+
+#[cfg(test)]
+mod simulate_tests {
+    use super::*;
+    use serde_json::json;
+
+    /// The UI's Simulate path end to end: `simulate` on a vendor-model circuit (ngspice through the accurate deck)
+    /// returns the circuit's own nets and currents only, a plain circuit runs in bs-engine, missing input is a Diag
+    /// list, and progress / cancel answer while idle.
+    #[test]
+    fn simulate_command_shapes_and_idle_progress() {
+        let dir = std::env::temp_dir().join(format!("bs-tauri-sim-{}", std::process::id()));
+        std::fs::create_dir_all(&dir).unwrap();
+        std::fs::write(dir.join("v.lib"), "* vendor\n.subckt BUF in out vcc vee\nE1 mid 0 in 0 1\nR9 mid out 1\nR1 vcc vee 10k\n.ends\n").unwrap();
+        let file = dir.join("c.bsc");
+        let vendor = r#"{"bsc":1,"name":"acc","parts":[
+          {"id":"V1","type":"vdc","pins":[[0,0],[0,4]],"p":{"v":1}},
+          {"id":"U1","type":"subckt","pins":[[0,0],[8,0],[0,4],[0,4]],"p":{"model":"BUF","lib":"v.lib","pinmap":[0,1,2,3]}},
+          {"id":"R2","type":"res","pins":[[8,0],[0,4]],"p":{"r":1000}},
+          {"id":"G","type":"gnd","pins":[[0,4]]}],"wires":[],"labels":[{"name":"out_1k","at":[8,0]}]}"#;
+        let rt = tauri::async_runtime::block_on;
+        assert_eq!(simulate_progress()["busy"], json!(false));
+        assert!(!simulate_cancel(), "nothing to cancel while idle");
+        if bs_ngspice::find_library().is_some() {
+            let r = rt(simulate(Some(vendor.into()), None, "tran".into(), Some(json!({"stop": "1m", "maxStep": "10u"})), Some(file.to_string_lossy().into()))).unwrap_or_else(|e| panic!("{e}"));
+            assert_eq!(r["engine"], "ngspice");
+            let names: Vec<String> = r["series"].as_array().unwrap().iter().map(|s| s["name"].as_str().unwrap().to_string()).collect();
+            assert!(names.iter().all(|n| !n.contains('.')), "subcircuit internals in {names:?}");
+            // the lower-case label comes back upper-cased, the resistor current under its element name
+            assert!(names.iter().any(|n| n == "V(OUT_1K)") && names.iter().any(|n| n == "I(R2)") && names.iter().any(|n| n == "I(V1)"), "{names:?}");
+            assert_eq!(simulate_progress()["busy"], json!(false));
+        } else {
+            eprintln!("ngspice not found: the vendor-model part of this test was skipped");
+        }
+        let plain = r#"{"bsc":1,"name":"rc","parts":[{"id":"V1","type":"vdc","pins":[[0,0],[0,4]],"p":{"v":1}},{"id":"R1","type":"res","pins":[[0,0],[4,4]],"p":{"r":1000}},{"id":"G","type":"gnd","pins":[[0,4]]}],"wires":[[4,4,0,4]],"labels":[]}"#;
+        let r = rt(simulate(Some(plain.into()), None, "op".into(), None, None)).unwrap_or_else(|e| panic!("{e}"));
+        assert_ne!(r["engine"], "ngspice");
+        assert!(r["node_v"].as_array().is_some_and(|v| !v.is_empty()), "{r}");
+        let e = rt(simulate(None, None, "op".into(), None, None)).unwrap_err();
+        assert!(e[0]["message"].as_str().unwrap().contains("needs the circuit"), "{e}");
+        let _ = std::fs::remove_dir_all(&dir);
+    }
+}
