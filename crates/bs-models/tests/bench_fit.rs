@@ -73,6 +73,11 @@ fn benches_fit_the_part() {
     assert!(o.status == "works" || o.status == "converted", "{o:?}");
     assert_eq!(o.m.get("single_supply"), Some(&5.0), "{:?}", o.m);
 
+    // nested subcircuit definitions are emitted with their cards (TI RNOISE_FREE inside the op-amp)
+    let o = w.validate(&job("ic.lib", "OPNEST", "opamp"));
+    assert!(o.status == "works" || o.status == "converted", "{o:?}");
+    assert!(o.m["a0_db"] > 90.0 && (o.m["gbw"] / 1e6 - 1.0).abs() < 0.1, "{:?}", o.m);
+
     // open-drain comparator: switches at the reference with the pull-up
     let o = w.validate(&job("ic.lib", "CMPOD", "comparator"));
     assert!(o.status == "works" || o.status == "converted", "{o:?}");

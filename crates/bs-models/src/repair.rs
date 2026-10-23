@@ -62,13 +62,15 @@ fn drop_zero_bv(c: &mut Converted) {
 
 /// Remove `key=0` (any spacing around `=`, value 0 / 0.0 / 0e0) for the given keys.
 fn remove_zero_param(line: &str, keys: &[&str]) -> String {
+    // byte scan: keys, '=', spaces and the number are ASCII, so every cut is a char boundary
     let b = line.as_bytes();
     let low = line.to_ascii_lowercase();
-    let mut out = String::with_capacity(line.len());
+    let lb = low.as_bytes();
+    let mut cuts: Vec<(usize, usize)> = vec![];
     let mut i = 0;
     'outer: while i < b.len() {
         for k in keys {
-            if low[i..].starts_with(k) && (i == 0 || !is_ident(b[i - 1] as char)) {
+            if lb[i..].starts_with(k.as_bytes()) && (i == 0 || !is_ident(b[i - 1] as char)) {
                 let mut j = i + k.len();
                 while j < b.len() && b[j] == b' ' {
                     j += 1;
@@ -79,20 +81,27 @@ fn remove_zero_param(line: &str, keys: &[&str]) -> String {
                         j += 1;
                     }
                     let s = j;
-                    while j < b.len() && ((b[j] as char).is_ascii_alphanumeric() || b[j] == b'.' || b[j] == b'+' || b[j] == b'-') {
+                    while j < b.len() && (b[j].is_ascii_alphanumeric() || b[j] == b'.' || b[j] == b'+' || b[j] == b'-') {
                         j += 1;
                     }
                     let v = &line[s..j];
                     if !v.is_empty() && crate::text::spice_num(v).map(|x| x == 0.0).unwrap_or(false) {
+                        cuts.push((i, j));
                         i = j;
                         continue 'outer;
                     }
                 }
             }
         }
-        out.push(b[i] as char);
         i += 1;
     }
+    let mut out = String::with_capacity(line.len());
+    let mut last = 0;
+    for (a, z) in cuts {
+        out.push_str(&line[last..a]);
+        last = z;
+    }
+    out.push_str(&line[last..]);
     out
 }
 
@@ -245,6 +254,7 @@ mod tests {
         assert_eq!(remove_zero_param(".model dm D(is=1e-14 bv=5.1 ibv=1m)", &["bv"]), ".model dm D(is=1e-14 bv=5.1 ibv=1m)");
         assert_eq!(remove_zero_param(".model dm D(ibv=0 vb = 0.0)", &["bv", "vb"]), ".model dm D(ibv=0 )");
         assert_eq!(remove_zero_param(".model m NMOS(vto=3 nsub=0 nss=0)", &["nsub"]), ".model m NMOS(vto=3  nss=0)");
+        assert_eq!(remove_zero_param(".model dé D(bv=0 is=1)", &["bv"]), ".model dé D( is=1)");
         let z: HashSet<String> = ["c3".to_string()].into_iter().collect();
         assert_eq!(guard_line("BE3 a b V=V(a,b) - q3(V(a,b))/c3", &z), "BE3 a b V=V(a,b) - q3(V(a,b))/(c3+1e-30)");
         assert_eq!(guard_line("BE3 a b V=x/c3x + y/ c3", &z), "BE3 a b V=x/c3x + y/(c3+1e-30)");

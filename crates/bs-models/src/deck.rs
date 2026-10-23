@@ -207,12 +207,33 @@ pub fn closure(lib: &Library, root: DefRef) -> Deck {
             continue; // emitted inside its parent body
         }
         deck.push(s.header.clone(), Some((s.file, s.line)));
-        for c in &s.body {
-            deck.push(c.text.clone(), Some((c.file, c.line)));
-        }
+        emit_body(lib, i, &mut deck, 0);
         deck.push(".ends", Some((s.file, if s.end_line == usize::MAX { s.line } else { s.end_line })));
     }
     deck
+}
+
+/// Body cards of subcircuit `i`. A nested `.subckt` keeps only its header and `.ends` in the parent's
+/// body (its cards are in its own body), so its cards are emitted after its header here; before, a
+/// nested definition came out empty (TI noiseless resistors `RNOISE_FREE_*` inside OPA170 & co.).
+/// BENCH hook (validation found it: buffers read 0 V).
+fn emit_body(lib: &Library, i: usize, deck: &mut Deck, depth: usize) {
+    let body = &lib.subckts[i].body;
+    for (n, c) in body.iter().enumerate() {
+        deck.push(c.text.clone(), Some((c.file, c.line)));
+        if depth < 8 && c.text.trim_start().get(..7).map(|w| w.eq_ignore_ascii_case(".subckt")).unwrap_or(false) {
+            if let Some(k) = lib.subckts.iter().position(|x| x.parent == Some(i) && x.file == c.file && x.line == c.line) {
+                // only when the parent does not carry the nested cards itself
+                let inline = match (body.get(n + 1), lib.subckts[k].body.first()) {
+                    (Some(a), Some(b)) => a.file == b.file && a.line == b.line,
+                    _ => true,
+                };
+                if !inline {
+                    emit_body(lib, k, deck, depth + 1);
+                }
+            }
+        }
+    }
 }
 
 /// Lower-case identifiers of a card.
