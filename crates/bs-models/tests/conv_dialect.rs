@@ -75,6 +75,10 @@ fn parameterised_subckt_names_with_punctuation_are_renamed() {
     }
     let p = ngrun(&c, &["XDUT n 0 S20K175/SIE", "I1 0 n 1m", ".op"]);
     assert!((v(&p, "v(n)") - 2.0).abs() < 1e-9, "{}", v(&p, "v(n)"));
+    // a body `.param` makes it parameterised as well (Würth MLCCs)
+    let w = conv(".subckt 0402X5R_2-2uF_8850 1 2\n.param Rs=2k\nR1 1 2 {Rs}\n.ends\n", "0402X5R_2-2uF_8850");
+    let p = ngrun(&w, &["XDUT n 0 0402X5R_2-2uF_8850", "I1 0 n 1m", ".op"]);
+    assert!((v(&p, "v(n)") - 2.0).abs() < 1e-9, "{}", w.deck.text());
 }
 
 /// TI `.PARAM name value` without `=` (CSD MOSFETs), `TC=a,b` on capacitors (INA301), `POLY(1)` with a single
@@ -161,6 +165,26 @@ fn positional_areas_numeric_model_names_and_mos_level_7() {
     assert!((v(&p, "v(b)") - 0.025865 * (1e-3f64 / 1.6e-14).ln()).abs() < 3e-3 && v(&p, "v(c)") > 0.1, "{} {}", v(&p, "v(b)"), v(&p, "v(c)"));
     let p = ngrun(&n, &["QDUT c b 0 m_40236", "VC c 0 2", "VB b 0 0.7", ".op"]);
     assert!(p.get("i(vc)").is_some());
+}
+
+/// R value before its model (`RE 13 20 .78 RMODE`), HSPICE MOS nrg/nrb, LTspice G vto/dir and max/min limits.
+#[test]
+fn r_model_order_mos_nrg_and_ltspice_source_limits() {
+    let c = conv(
+        ".subckt RM a b c d\nRE a 0 .78 RMODE\n.model RMODE R(tc1=.6M)\nG7 b 0 b 0 1m vto=1 dir=1\nR2 b 0 1G\ng0 c 0 poly(1) c 0 0 1m max=3m min=-1m\nR3 c 0 1G\nM1 d d 0 0 NM l=1u w=10u nrg=25 nrb=35\n.model NM NMOS(level=1 vto=1 kp=1m)\n.ends\n",
+        "RM",
+    );
+    let t = c.deck.text();
+    assert!(t.contains("RE a 0 RMODE .78") && !t.contains("nrg") && t.contains("BG7 b 0 I="), "{t}");
+    if !have_ngspice() {
+        return;
+    }
+    let p = ngrun(&c, &["X1 a b c d RM", "I1 0 a 1", "I2 0 b 10m", "I3 0 c 10", "I4 0 d 1m", ".op"]);
+    assert!((v(&p, "v(a)") - 0.78).abs() < 1e-9, "{}", v(&p, "v(a)"));
+    // 10 mA into a 1 mS conductance that starts at 1 V: 1 V + 10 V
+    assert!((v(&p, "v(b)") - 11.0).abs() < 1e-3, "{}", v(&p, "v(b)"));
+    // the poly current is limited to 3 mA, the rest flows in 1 GΩ
+    assert!(v(&p, "v(c)") > 1e9, "{}", v(&p, "v(c)"));
 }
 
 /// Monte-Carlo functions take their nominal value: LTspice mc(470, tol) (EPCOS PTCs), gauss(3) (sky130

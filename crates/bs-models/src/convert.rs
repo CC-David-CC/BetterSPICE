@@ -233,6 +233,13 @@ pub fn convert(lib: &Library, src: &Deck, dialect: &str) -> Converted {
             's' | 'w' => convert_switch(&mut cx, k, &line),
             'x' => convert_x(&mut cx, k, &line),
             'd' => convert_diode(&mut cx, k, &line),
+            // HSPICE MOS instance parameters ngspice's MOSFETs do not have (`nrg=25 nrb=35`, gate / bulk
+            // resistance squares used only with HSPICE RGATEMOD: "unknown parameter (nrg)")
+            'm' if line.to_ascii_lowercase().contains(" nrg=") || line.to_ascii_lowercase().contains(" nrb=") => {
+                let kept: Vec<&str> = line.split_whitespace().filter(|t| !matches!(t.to_ascii_lowercase().split('=').next(), Some("nrg" | "nrb")) || !t.contains('=')).collect();
+                cx.rule("HSPICE MOS nrg/nrb removed");
+                cx.emit(k, kept.join(" "));
+            }
             'f' | 'h' => {
                 let l2 = poly_pad(&mut cx, &line, 1);
                 cx.emit(k, l2);
@@ -436,12 +443,30 @@ fn rename_param_subckts(src: &Deck) -> Option<Deck> {
     let bad = |n: &str| n.chars().any(|c| !(c.is_ascii_alphanumeric() || c == '_'));
     let mut map: Vec<(String, String)> = vec![];
     let mut taken: std::collections::HashSet<String> = src.lines.iter().filter(|l| first_lower(l) == ".subckt").filter_map(|l| l.split_whitespace().nth(1).map(|s| s.to_ascii_lowercase())).collect();
+    // a `.param` card in the body makes ngspice treat the subcircuit as parameterised too (Würth MLCCs:
+    // `.subckt 0402X5R_2-2uF_885012105007 1 2` + `.param C0=...`)
+    let mut body_params: std::collections::HashSet<String> = Default::default();
+    let mut stack: Vec<String> = vec![];
+    for l in &src.lines {
+        match first_lower(l).as_str() {
+            ".subckt" => stack.push(l.split_whitespace().nth(1).unwrap_or("").to_ascii_lowercase()),
+            ".ends" => {
+                stack.pop();
+            }
+            ".param" => {
+                if let Some(s) = stack.last() {
+                    body_params.insert(s.clone());
+                }
+            }
+            _ => {}
+        }
+    }
     for l in &src.lines {
         if first_lower(l) != ".subckt" {
             continue;
         }
         let Some((name, _, _, params)) = parse_subckt_header(l) else { continue };
-        if params.is_empty() || !bad(&name) || map.iter().any(|(a, _)| a.eq_ignore_ascii_case(&name)) {
+        if (params.is_empty() && !body_params.contains(&name.to_ascii_lowercase())) || !bad(&name) || map.iter().any(|(a, _)| a.eq_ignore_ascii_case(&name)) {
             continue;
         }
         let base: String = name.chars().map(|c| if c.is_ascii_alphanumeric() || c == '_' { c } else { '_' }).collect();
@@ -1614,6 +1639,9 @@ fn convert_eg(cx: &mut Ctx, k: usize, line: &str) {
     let is_g = name.to_ascii_lowercase().starts_with('g');
     let (np, nm) = (toks[1].clone(), toks[2].clone());
     let lower = line.to_ascii_lowercase();
+    if lt_controlled_source(cx, k, &toks, is_g) {
+        return;
+    }
     // VALUE= / VOL= / CUR=
     for kw in ["value", "vol", "cur"] {
         if let Some((_, rest)) = after_keyword(line, kw) {
@@ -1694,6 +1722,61 @@ fn convert_eg(cx: &mut Ctx, k: usize, line: &str) {
         cx.rule("FREQ kept (ngspice xfer)");
     }
     cx.emit(k, line.to_string());
+}
+
+/// LTspice instance parameters on linear and POLY(1) E/G sources: `G7 3 N6 5 3 10m vto=-10m dir=1` (a
+/// one-sided transconductance: conducts only past the threshold, in the direction of `dir`) and `max=` /
+/// `min=` output limits (`g0 17 0 poly(1) 303 0 0 1.71e-06 -3.3e-07 max=3e-06 min=-1e-06`), in LTspice's
+/// own models of ADI / LT parts (~150 failing decks: "MIF-ERROR ... Bad real value"). ngspice has neither;
+/// the source becomes a B-source. LTspice does not document vto / dir, so that part is approximate.
+fn lt_controlled_source(cx: &mut Ctx, k: usize, toks: &[String], is_g: bool) -> bool {
+    let kv = |key: &str| toks.iter().find_map(|t| t.split_once('=').filter(|(a, _)| a.eq_ignore_ascii_case(key)).map(|(_, b)| b.to_string()));
+    let (vto, dir, mx, mn) = (kv("vto"), kv("dir"), kv("max"), kv("min"));
+    if vto.is_none() && dir.is_none() && mx.is_none() && mn.is_none() {
+        return false;
+    }
+    let pos: Vec<&String> = toks.iter().filter(|t| !t.contains('=')).collect();
+    let name = &toks[0];
+    let (np, nm) = (&toks[1], &toks[2]);
+    let num = |t: &str| if spice_num(t).is_some() { t.to_string() } else { format!("({})", strip_braces(t)) };
+    let y = if pos.get(3).map(|t| t.to_ascii_lowercase() == "poly(1)").unwrap_or(false) && pos.len() >= 7 {
+        let x = format!("V({},{})", pos[4], pos[5]);
+        let terms: Vec<String> = pos[6..].iter().enumerate().map(|(i, c)| match i {
+            0 => num(c),
+            1 => format!("{}*{x}", num(c)),
+            _ => format!("{}*pow({x},{i})", num(c)),
+        }).collect();
+        terms.join(" + ")
+    } else if pos.len() == 6 && spice_num(pos[5]).is_some() || (pos.len() == 6 && pos[5].starts_with('{')) {
+        let x = format!("V({},{})", pos[3], pos[4]);
+        let g = num(pos[5]);
+        match (&vto, &dir) {
+            (None, None) => format!("{g}*{x}"),
+            _ => {
+                let vt = vto.clone().map(|v| num(&v)).unwrap_or_else(|| "0".into());
+                let d = dir.clone().and_then(|d| spice_num(&d)).unwrap_or(1.0);
+                cx.rule("LTspice E/G vto/dir->B-source (approximate)");
+                if d < 0.0 {
+                    format!("{g}*min({x}-{vt},0)")
+                } else {
+                    format!("{g}*max({x}-{vt},0)")
+                }
+            }
+        }
+    } else {
+        return false;
+    };
+    let mut y = y;
+    if let Some(m) = &mx {
+        y = format!("min({y},{})", num(m));
+    }
+    if let Some(m) = &mn {
+        y = format!("max({y},{})", num(m));
+    }
+    cx.rule("LTspice E/G max/min/vto->B-source");
+    cx.renames.push((name.clone(), format!("B{name}")));
+    cx.emit(k, format!("B{name} {np} {nm} {}={y}", if is_g { "I" } else { "V" }));
+    true
 }
 
 /// The values of a TABLE point list: `(0,0) (1,1m)`, `0.0, 0.0 1e-10, 2.6e-10`, `(5 0,7 96.2m)`,
@@ -2069,6 +2152,16 @@ fn convert_passive(cx: &mut Ctx, k: usize, line: &str) {
             continue;
         }
         rest.push(t.clone());
+    }
+    // value before the model name (`RE 13 20 .78 RMODE`, `R1 4 3 .018 RTEMP` with `.model RTEMP R(tc1=...)`,
+    // Micro-Cap / Siliconix): ngspice 47 takes only `R a b model value` ("unknown parameter (rmode)")
+    if matches!(first, 'r' | 'c' | 'l') && rest.len() >= 2 && !rest[0].contains('=') && !rest[1].contains('=') {
+        let is_pmodel = |t: &str| cx.models.get(&t.to_ascii_lowercase()).map(|(mt, _)| matches!(mt.as_str(), "RES" | "CAP" | "IND" | "R" | "C" | "L")).unwrap_or(false);
+        if is_pmodel(&rest[1]) && !is_pmodel(&rest[0]) {
+            rest.swap(0, 1);
+            changed = true;
+            cx.rule("R/C/L value model->model value");
+        }
     }
     // PSpice RES/CAP/IND model on R/C/L: R1 a b RMOD 1k
     if matches!(first, 'r' | 'c' | 'l') && rest.len() >= 2 {
