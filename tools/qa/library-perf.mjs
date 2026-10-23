@@ -57,6 +57,13 @@ for (const q of ['', 'lm317']) {
     await sleep(60);
   }
 }
+// empty state: a search with no model says what was searched and offers a way out
+const emptyText = async s => { await setQuery(s); await sleep(250); return page.evaluate(() => document.querySelector('.lib-empty')?.innerText ?? ''); };
+out.empty = { trimmed: await emptyText('lm317xyzq'), nothing: await emptyText('qqzzxxwwv') };
+await page.evaluate(() => { [...document.querySelectorAll('.lib .chip')].find(x => x.textContent === 'HSPICE').click(); });
+out.empty.filtered = await emptyText('tl072');
+await page.evaluate(() => { [...document.querySelectorAll('.lib .chip')].find(x => x.textContent === 'All').click(); });
+out.emptyOk = /lm317/i.test(out.empty.trimmed) && /Nothing close/.test(out.empty.nothing) && /match without filters/.test(out.empty.filtered);
 out.errors = takeErrors();
 // a shard that fails to load must be reported above the results, not skipped silently
 await page.setRequestInterception(true);

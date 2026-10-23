@@ -76,6 +76,19 @@ function VariantGrid({ sub }: { sub: Subcategory }) {
   );
 }
 
+function EmptyModels({ r }: { r: Extract<Row, { k: 'z' }> }) {
+  const set = (t: string) => { query.value = t; };
+  return (
+    <div class="lib-empty" role="status">
+      <b>No model matches “{r.q}”{r.filtered ? ` with the ${chips.value.join(' + ')} filter${chips.value.length > 1 ? 's' : ''}` : ''}.</b>
+      {r.filtered && r.withoutFilters > 0 && <span>{r.withoutFilters.toLocaleString('en-US')} match without filters{r.near.length ? `: ${r.near.join(', ')}` : ''}. <button class="more" onClick={() => toggleChip('All')}>Clear filters</button></span>}
+      {r.shorter && <span>Nearest search with results: <button class="more" onClick={() => set(r.shorter!)}>{r.shorter}</button></span>}
+      {!r.withoutFilters && !r.shorter && <span>Nothing close either. Check the part number, search by function ("ldo 3.3", "opamp rail") or by maker, or build a Quick model from datasheet values (Assign model → Quick model).</span>}
+      <button class="more" onClick={() => set('')}>Clear search</button>
+    </div>
+  );
+}
+
 function ModelRow({ m }: { m: Model }) {
   const st = statusText(m);
   const bad = !!m.issue || m.status === 'bad' || m.status === 'enc';
@@ -158,7 +171,24 @@ type Row =
   | { k: 'v'; p: TaxPart; label: string; cat: string; sym: string }
   | { k: 'm'; m: Model }
   | { k: 'e'; e: ExampleEntry }
-  | { k: 'u'; u: UserPart };
+  | { k: 'u'; u: UserPart }
+  | { k: 'z'; q: string; filtered: boolean; withoutFilters: number; near: string[]; shorter?: string };
+
+/** What to offer when a search finds no model: how many match without the filters, part numbers one or two edits
+ *  away, or the longest shorter query that matches ("lm317xyz" -> "lm317"). */
+function emptyState(q: string, active: string[]): Row {
+  const filtered = !active.includes('All');
+  const all = filtered ? filterModels(q, null, ['All']) : [];
+  const near = [...new Set((all.length ? all : []).map(m => m.mpn))].slice(0, 5);
+  let shorter: string | undefined;
+  if (!all.length) {
+    for (let n = q.length - 1; n >= 3 && !shorter; n--) {
+      const t = q.slice(0, n).trim();
+      if (t && filterModels(t, null, active).length) shorter = t;
+    }
+  }
+  return { k: 'z', q, filtered, withoutFilters: all.length, near, shorter };
+}
 
 const results = computed<Row[]>(() => {
   const q = query.value.trim();
@@ -186,6 +216,7 @@ const results = computed<Row[]>(() => {
   if (ce.length) rows.push({ k: 'h', text: `${ce.length} catalog file${ce.length > 1 ? 's' : ''} did not load, so some models are missing: ${ce.slice(0, 2).join('; ')}` });
   rows.push({ k: 'h', text: `Models · ${fmtCount(ms.length)}${ld ? ` · loading catalog ${ld.done} of ${ld.total}` : ''}` });
   for (const m of ms) rows.push({ k: 'm', m });
+  if (q && !ms.length && !ld) rows.push(emptyState(q, chips.value));
   return rows;
 });
 
@@ -198,6 +229,7 @@ function Results() {
       <VirtualList items={results.value} resetOn={sa ?? query.value} rowHeight={44} label="Search results" class="tree-v" render={r => {
         if (r.k === 'h') return <div class="rh">{r.text}</div>;
         if (r.k === 'm') return <ModelRow m={r.m} />;
+        if (r.k === 'z') return <EmptyModels r={r} />;
         if (r.k === 'u') return <button class="mrow vres" title={r.u.error ?? `Place ${r.u.name}`} onClick={() => placeLibraryItem(r.u)}><span class="usym" aria-hidden="true" dangerouslySetInnerHTML={{ __html: userPartSvg(r.u.id, { width: 34, height: 24 }) }} /><b>{r.u.name}</b><span class="d">{r.u.source === 'user' ? 'My parts' : 'Part library'}{r.u.description ? ' · ' + r.u.description : ''}</span></button>;
         if (r.k === 'v') return <button class="mrow vres" onClick={() => placePart(r.p)}><PartSym type={r.p.type} variant={r.p.variant} fallback={r.sym} w={34} h={24} /><b>{r.label}</b><span class="d">{r.cat}</span></button>;
         return <button class="mrow vres" onClick={() => openExample(r.e, false)}><span class="exi">EX</span><b>{r.e.name}</b><span class="d">{r.e.category}</span></button>;

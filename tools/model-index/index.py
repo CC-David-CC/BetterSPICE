@@ -638,6 +638,19 @@ def _scan_job(job):
     return out, st
 
 
+def portable_root(name, root):
+    """`library/raw`, `sources/models/...` relative to a model base, `${LOCALAPPDATA}/LTspice/lib` for the install."""
+    r = os.path.abspath(root).replace("\\", "/")
+    la = os.environ.get("LOCALAPPDATA", "").replace("\\", "/")
+    if la and r.lower().startswith(la.lower() + "/"):
+        return "${LOCALAPPDATA}" + r[len(la):]
+    for base in (REPO, MAIN):
+        b = os.path.abspath(base).replace("\\", "/")
+        if r.lower().startswith(b.lower() + "/"):
+            return r[len(b) + 1:]
+    return r
+
+
 def main():
     ap = argparse.ArgumentParser()
     ap.add_argument("--out", default=os.path.join(REPO, "ui", "public", "catalog"))
@@ -709,7 +722,9 @@ def main():
         "total": len(entries),
         "kinds": dict(Counter(e["kind"] for e in entries).most_common()),
         "dialects": dict(Counter(e["dialect"] for e in entries).most_common()),
-        "sources": {k: {"count": sum(1 for e in entries if e["source"] == k), "root": v} for k, v in used_sources.items()},
+        # portable roots (no user folder in the catalog): resolved at runtime through BSPICE_MODELS, the repository,
+        # %APPDATA%\\BetterSPICE\\models (bs-models catalog::resolve_root)
+        "sources": {k: {"count": sum(1 for e in entries if e["source"] == k), "root": portable_root(k, v)} for k, v in used_sources.items()},
         "encrypted": sum(1 for e in entries if e["encrypted"]),
         "manufacturers": dict(Counter(e["manufacturer"] or "unknown" for e in entries).most_common(80)),
         "by_kind_dialect": {k: dict(Counter(e["dialect"] for e in v)) for k, v in sorted(by_kind.items())},
