@@ -191,7 +191,7 @@ export default function (def) {
   // closed-loop buck with a controller block: S1 is a voltage-controlled switch driven by GATE
   const ctlBuck = (slug, name, description, variant, ctl, comp) => def({ slug, category: cat, name, description,
     sim: { dt: 1e-7, speed: 1e-3, vRange: 14, simulate: { stop: 0.006, maxStep: 2e-7 } } }, c => {
-    const S = sch(c, { W: 14, H: 14 });
+    const S = sch(c, { W: 14, H: 14, gap: 6 }); // room for the COMP / SS net labels between V1 and U1
     S.DC('V1', 'VCC', 12, 0, 0.5);
     S.p('U1', 'pwmctl', 2.0, 0.5, 'r', ['VCC', 0, 'FB', 'COMP', 'CSN', 'GATE', 'SS', 'VCC', 'RT'], ctl, variant);
     S.C('CSS', 'SS', 0, 1e-7, 0.8, 2.6, 'v'); S.R('RRT', 'RT', 0, 10000, 1.6, 2.6, 'v');
