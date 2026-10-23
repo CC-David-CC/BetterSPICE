@@ -36,6 +36,9 @@ fn norm(p: &str) -> String {
 /// Supply pin by name: Some(5.0) positive, Some(0.0) ground.
 pub fn supply_role(pin: &str) -> Option<f64> {
     let n = norm(pin);
+    if n == "0" {
+        return Some(0.0);
+    }
     let n = n.trim_end_matches(|c: char| c.is_ascii_digit());
     match n {
         "vcc" | "vdd" | "v+" | "vplus" | "dpwr" | "pwr" | "vcca" | "vccb" | "vccio" | "vddio" | "vs" | "vp" | "vcc_" | "vddd" | "avdd" | "dvdd" => Some(VCC),
@@ -80,7 +83,7 @@ fn probe_bench(pins: &[String], pull_to: Option<&str>) -> Bench {
 const T_STATE: f64 = 1e-6;
 const N_BITS: usize = 6;
 
-fn tran_bench(pins: &[String], inputs: &[usize], outputs: &[usize]) -> Bench {
+fn tran_bench(pins: &[String], inputs: &[usize], outputs: &[usize], tr: f64) -> Bench {
     let mut els = vec![v("VBSCC", "bsvcc", "0", Src::Dc(VCC))];
     for (i, p) in pins.iter().enumerate() {
         match supply_role(p) {
@@ -92,7 +95,6 @@ fn tran_bench(pins: &[String], inputs: &[usize], outputs: &[usize]) -> Bench {
     for (k, &i) in inputs.iter().enumerate() {
         let b = k % N_BITS;
         let half = T_STATE * (1u64 << b) as f64;
-        let tr = 2e-9;
         // bits beyond the sixth input repeat the pattern inverted
         let (v1, v2) = if (k / N_BITS) % 2 == 0 { (0.0, VCC) } else { (VCC, 0.0) };
         els.push(v(&format!("VI{i}"), &format!("bsi{i}"), "0", Src::Pulse { v1, v2, td: half - tr / 2.0, tr, pw: half - tr, per: 2.0 * half }));
@@ -299,26 +301,40 @@ pub fn validate_logic(w: &mut Worker, job: &Job, lib: &Library, deck: &Deck, con
     }
     o.m.insert("n_in".into(), inputs.len() as f64);
     o.m.insert("n_out".into(), outputs.len() as f64);
-    let tb = tran_bench(pins, &inputs, &outputs);
+    // roles are certain when the outputs come from the U / A device structure; otherwise (transistor-level
+    // or behavioural models, numbered pins) the functional result is reported but does not set the status
+    let confident = structural.is_some();
     let (mode, use_deck) = if o.status == "converted" { (Mode::Native, &conv.deck) } else { (Mode::Ltpsa, deck) };
     let saved = w.timeout;
     w.timeout = w.timeout.max(std::time::Duration::from_secs(40));
-    let mut res = run_in(w, use_deck, &tb, name, mode);
-    if res.is_err() && mode == Mode::Ltpsa && conv.unsupported().is_none() && !w.dead {
-        // the raw text runs the operating point but not the transient: try the converted deck
-        if let Ok(p) = run_in(w, &conv.deck, &tb, name, Mode::Native) {
-            o.status = "converted".into();
-            o.rules = conv.rules.keys().cloned().collect();
-            res = Ok(p);
+    let mut res = Err(String::new());
+    // 2 ns input edges, then 20 ns (switch / behavioural models that stall on fast edges)
+    for tr in [2e-9, 20e-9] {
+        let tb = tran_bench(pins, &inputs, &outputs, tr);
+        res = run_in(w, use_deck, &tb, name, mode);
+        if res.is_err() && mode == Mode::Ltpsa && conv.unsupported().is_none() && !w.dead {
+            // the raw text runs the operating point but not the transient: try the converted deck
+            if let Ok(p) = run_in(w, &conv.deck, &tb, name, Mode::Native) {
+                o.status = "converted".into();
+                o.rules = conv.rules.keys().cloned().collect();
+                res = Ok(p);
+            }
+        }
+        if res.is_ok() || w.dead {
+            break;
         }
     }
     w.timeout = saved;
     let p = match res {
         Ok(p) => p,
         Err(e) => {
-            o.status = "broken".into();
-            o.reason = format!("Operating point runs, but the digital transient bench fails: {e}");
-            o.m.clear();
+            if confident {
+                o.status = "broken".into();
+                o.reason = format!("Operating point runs, but the digital transient bench fails: {e}");
+                o.m.clear();
+            } else {
+                o.reason = format!("Digital bench (pin roles from probing; not used for the status): the transient fails: {}", crate::parse::shorten(&e, 300));
+            }
             return o;
         }
     };
@@ -377,8 +393,12 @@ pub fn validate_logic(w: &mut Worker, job: &Job, lib: &Library, deck: &Deck, con
         notes.push(format!("tpd {:.1} ns", t * 1e9));
     }
     if levels_ok < 0.5 {
-        o.status = "broken".into();
-        o.reason = format!("Digital bench: the outputs sit between the logic levels ({}).", notes.join(", "));
+        if confident {
+            o.status = "broken".into();
+            o.reason = format!("Digital bench: the outputs sit between the logic levels ({}).", notes.join(", "));
+        } else {
+            o.reason = format!("Digital bench (pin roles from probing; not used for the status): outputs between the logic levels ({}).", notes.join(", "));
+        }
         return o;
     }
     // truth table of named gates
@@ -404,10 +424,12 @@ pub fn validate_logic(w: &mut Worker, job: &Job, lib: &Library, deck: &Deck, con
             o.m.insert("tt".into(), if all { 1.0 } else { 0.0 });
             if all {
                 notes.push(format!("truth table {}{} met", f.to_ascii_uppercase(), if k > 1 { k.to_string() } else { String::new() }));
-            } else if toggles > 0 {
+            } else if toggles > 0 && confident {
                 o.status = "broken".into();
                 o.reason = format!("Digital bench: the outputs do not follow the {}{} truth table ({}).", f.to_ascii_uppercase(), if k > 1 { k.to_string() } else { String::new() }, notes.join(", "));
                 return o;
+            } else if toggles > 0 {
+                notes.push(format!("{} truth table not met with the probed pin roles (not used for the status)", f.to_ascii_uppercase()));
             } else {
                 notes.push(format!("{} truth table not checked (no output responds)", f.to_ascii_uppercase()));
             }
@@ -442,7 +464,7 @@ pub fn validate_logic(w: &mut Worker, job: &Job, lib: &Library, deck: &Deck, con
     if toggles == 0 {
         notes.push("no output responded to the input pattern".into());
     }
-    o.reason = format!("Digital bench: {}.", notes.join(", "));
+    o.reason = format!("Digital bench{}: {}.", if confident { "" } else { " (pin roles from probing)" }, notes.join(", "));
     o
 }
 
