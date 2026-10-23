@@ -1,0 +1,485 @@
+// QA: analyses plot only what the user probed, in the browser (WASM engine) and the desktop path (Tauri `simulate`
+// mocked with ngspice-shaped results), plus All signals, cross-probing, progress / cancel, errors, stale runs,
+// cursors / zoom / CSV / PNG and a large accurate-mode result.
+//   node tools/qa/analysis.mjs [--url http://localhost:4401/] [--fixture <ngspice result json>] [--only <regex on test name>]
+// Start the UI first: cd ui && npx vite build && npx vite preview --port 4401
+// The large-result test reads the dump of crates/bs-models/tests/accurate_big.rs (BS_DUMP=<file>); skipped without it.
+import fs from 'node:fs';
+import path from 'node:path';
+import { launch, sleep, opt, root, writeJson } from './lib.mjs';
+
+const ONLY = new RegExp(opt('--only', '.'));
+const FIXTURE = opt('--fixture', process.env.BS_FIXTURE ?? '');
+const results = [];
+let failed = 0;
+const { browser, page, boot, takeErrors, shot } = await launch({ width: 1600, height: 1000 });
+await boot();
+
+async function test(name, fn) {
+  if (!ONLY.test(name)) return;
+  takeErrors();
+  const t0 = Date.now();
+  const r = { name, ok: true, notes: [] };
+  const check = (cond, msg) => { if (!cond) { r.ok = false; r.notes.push('FAIL ' + msg); } };
+  try { await fn(check, m => r.notes.push(m)); }
+  catch (e) { r.ok = false; r.notes.push('THREW ' + (e?.stack || e)); }
+  const errs = takeErrors().filter(e => !/favicon/.test(e));
+  if (errs.length) { r.ok = false; r.notes.push('page errors: ' + errs.join(' | ')); }
+  r.ms = Date.now() - t0;
+  if (!r.ok) { failed++; await shot('analysis-fail-' + name.replace(/\W+/g, '_')).catch(() => {}); }
+  results.push(r);
+  console.log(`${r.ok ? 'ok  ' : 'FAIL'} ${name} (${r.ms} ms)${r.notes.length ? '\n     ' + r.notes.join('\n     ') : ''}`);
+}
+
+// ---------- page helpers ----------
+await page.evaluate(() => {
+  const A = () => window.__bs.A;
+  window.__qa = {
+    async run(kind) {
+      await window.__bs.runAnalysis(kind);
+      await new Promise(r => setTimeout(r, 120));
+      return window.__qa.res();
+    },
+    res() {
+      const r = A().analysisResult.value;
+      const legend = [...document.querySelectorAll('main.analysis .wave-legend .lg')].map(e => e.textContent);
+      const hint = document.querySelector('main.analysis .an-noprobe')?.textContent ?? null;
+      const err = document.querySelector('main.analysis .an-error')?.textContent ?? null;
+      if (!r) return { kind: null, legend, hint, err, error: A().analysisError.value };
+      const base = { kind: r.kind, legend, hint, err, missing: r.missing ?? [], ngspice: !!r.ngspice, error: A().analysisError.value, elapsedMs: r.elapsedMs };
+      if (r.kind === 'op') return { ...base, rows: r.op.rows.map(x => x.name), vals: Object.fromEntries(r.op.rows.map(x => [x.name, x.value])) };
+      if (r.kind === 'ac') return { ...base, series: r.bode.series.map(s => s.name), all: r.bode.all?.map(s => s.name) ?? null, points: r.bode.f.length };
+      return { ...base, series: r.waves.series.map(s => s.name), all: r.waves.all?.map(s => s.name) ?? null, points: r.waves.t.length,
+        finals: Object.fromEntries(r.waves.series.map(s => [s.name, s.values[s.values.length - 1]])) };
+    },
+    idle: async (ms = 60000) => { const t0 = performance.now(); while (A().analysisBusy.value && performance.now() - t0 < ms) await new Promise(r => setTimeout(r, 30)); return !A().analysisBusy.value; },
+    toasts: [],
+    doc: () => JSON.parse(JSON.stringify(window.__bsState.C.doc.peek())),
+    open: async (d, name = 'qa.bsc') => { window.__bs.openDocJson(d, name); await new Promise(r => setTimeout(r, 150)); },
+    // downloads (CSV / PNG) are captured instead of saved
+    downloads: [],
+  };
+  const orig = URL.createObjectURL.bind(URL), blobs = new Map();
+  URL.createObjectURL = b => { const u = orig(b); blobs.set(u, b); return u; };
+  HTMLAnchorElement.prototype.click = function () { if (this.download) window.__qa.downloads.push({ name: this.download, blob: blobs.get(this.href) }); };
+  // toasts: watch the toast host
+  new MutationObserver(() => { for (const t of document.querySelectorAll('#toast')) { const s = t.textContent; if (s && !window.__qa.toasts.includes(s)) window.__qa.toasts.push(s); } })
+    .observe(document.body, { childList: true, subtree: true, characterData: true });
+});
+const ev = (fn, ...a) => page.evaluate(fn, ...a);
+const run = kind => ev(k => window.__qa.run(k), kind);
+const openEx = async f => { await ev(async f => { window.__bsState.S.pause(); await window.__bs.openExamplePath(f); }, f); await sleep(300); };
+const same = (a, b) => JSON.stringify([...a].sort()) === JSON.stringify([...b].sort());
+const engineName = s => /^[VI]\(/.test(s);
+
+const EX = 'basics/rc-charge.bsc';
+await openEx(EX);
+const probes = await ev(() => window.__qa.doc().probes.map(p => p.label));
+console.log(`${EX}: probes ${probes.join(', ')}`);
+
+// ---------- browser (WASM) path ----------
+await test('with probes: every analysis plots only the probes', async (check, note) => {
+  await openEx(EX);
+  const tr = await run('tran');
+  check(same(tr.series, probes), `tran series ${tr.series} != probes ${probes}`);
+  check(same(tr.legend, probes), `tran legend ${tr.legend}`);
+  check(tr.all === null, 'a WASM transient computes only the probes by default');
+  const ac = await run('ac');
+  check(same([...ac.series, ...ac.missing], probes), `ac series ${ac.series} + missing ${ac.missing} != probes`);
+  check(ac.series.length >= 2 && ac.legend.every(l => !engineName(l.replace(/^[|∠]|\|$/g, ''))), `ac legend ${ac.legend}`);
+  check(ac.all && ac.all.length >= ac.series.length, 'ac keeps all signals for the toggle');
+  note(`ac: ${ac.series.join(', ')}; not in AC: ${ac.missing.join(', ') || 'none'}`);
+  const dc = await run('dc');
+  check(same([...dc.series, ...dc.missing], probes), `dc ${dc.series} + ${dc.missing}`);
+  check(dc.legend.every(l => probes.includes(l)), `dc legend ${dc.legend}`);
+  const st = await run('step');
+  check(st.series.length === probes.length * 5 && st.series.every(n => probes.some(p => n.startsWith(p + ' · '))), `step ${st.series}`);
+  const ff = await run('fft');
+  check(ff.series.length === 1 && ff.series[0] === `|${probes[0]}|`, `fft ${ff.series}`);
+  const op = await run('op');
+  check(probes.every((p, i) => op.rows[i] === p), `op rows start with the probes: ${op.rows.slice(0, 5)}`);
+  check(op.rows.some(r => r.startsWith('V(')), 'op table also lists net voltages');
+  for (const r of [tr, ac, dc, st, ff, op]) check(!r.error && !r.err, `${r.kind}: error ${r.error}`);
+});
+
+await test('step: Probe to plot narrows the step; a wrong label says so', async check => {
+  await openEx(EX);
+  await ev(() => window.__bs.setAnalysisParam('step', 'signal', 'v c1'));
+  const st = await run('step');
+  check(st.series.length === 5 && st.series.every(n => n.startsWith('V C1 · R1.r = ')), `step ${st.series}`);
+  await ev(() => window.__bs.setAnalysisParam('step', 'signal', 'V nope'));
+  const bad = await run('step');
+  check(/no probe "V nope"/.test(bad.error ?? '') && /V in/.test(bad.error), `error: ${bad.error}`);
+  check(bad.err && /V nope/.test(bad.err), 'error banner shown');
+  await ev(() => window.__bs.setAnalysisParam('step', 'signal', ''));
+  // B-01: the default parameter names the circuit's first resistor
+  const p = await ev(() => window.__bs.analysis().params.step.param);
+  check(p === 'R1.r', `default step parameter ${p}`);
+  await ev(() => { window.__bs.setAnalysisParam('step', 'base', 'ac'); });
+  const sa = await run('step');
+  check(sa.kind === 'ac' && sa.series.length >= 10 && sa.series.every(n => / · R1\.r = /.test(n)), `step over AC: ${sa.kind} ${sa.series.slice(0, 4)}`);
+  await ev(() => { window.__bs.setAnalysisParam('step', 'base', 'dc'); });
+  const sd = await run('step');
+  check(sd.kind === 'step' && sd.series.length >= 10 && !sd.error, `step over DC: ${sd.series.length} ${sd.error}`);
+  await ev(() => { window.__bs.setAnalysisParam('step', 'base', 'tran'); });
+});
+
+await test('step default parameter on every circuit category (B-01)', async (check, note) => {
+  const exs = ['filters/active-high-pass.bsc', 'op-amp-circuits/inverting-amplifier.bsc', 'linear-regulators/lm317-adjustable.bsc', 'diode-circuits/half-wave-rectifier.bsc'];
+  const all = fs.readdirSync(path.join(root, 'examples'), { recursive: true }).filter(f => String(f).endsWith('.bsc')).map(f => String(f).replace(/\\/g, '/'));
+  const pick = exs.filter(e => all.includes(e));
+  for (const f of all) if (pick.length < 8 && /amplifier|regulator|filter/.test(f) && !pick.includes(f)) pick.push(f);
+  for (const f of pick) {
+    await openEx(f);
+    await ev(() => { window.__bs.setAnalysisParam('tran', 'stop', '2m'); window.__bs.setAnalysisParam('tran', 'maxStep', '10u'); window.__bs.setAnalysisParam('step', 'values', '1k, 2k'); });
+    const r = await run('step');
+    const hasRes = await ev(() => window.__qa.doc().parts.some(p => p.type === 'res'));
+    if (hasRes) check(!r.error && r.series.length >= 2, `${f}: ${r.error ?? r.series.length + ' series'}`);
+    else check(/Choose the parameter/.test(r.error ?? ''), `${f}: no resistor -> ${r.error}`);
+    note(`${f}: ${r.error ?? r.series.length + ' traces'}`);
+  }
+});
+
+await test('All signals toggle shows everything, off again shows the probes', async check => {
+  await openEx(EX);
+  await run('tran');
+  await page.click('main.analysis .an-tools button[aria-pressed]:not(.tb)');
+  await ev(() => window.__qa.idle());
+  await sleep(150);
+  let r = await ev(() => window.__qa.res());
+  check(r.all && r.all.length > probes.length && r.legend.length === r.all.length, `all on: legend ${r.legend.length}, all ${r.all?.length}`);
+  check(r.legend.includes('V(IN)'), `engine names in all view: ${r.legend.slice(0, 6)}`);
+  await page.click('main.analysis .an-tools button[aria-pressed="true"]:not(.tb)');
+  await sleep(150);
+  r = await ev(() => window.__qa.res());
+  check(same(r.legend, probes), `all off: ${r.legend}`);
+  await run('ac');
+  await page.click('main.analysis .an-tools button[aria-pressed]:not(.tb)');
+  await sleep(150);
+  r = await ev(() => window.__qa.res());
+  check(r.legend.length === 2 * r.all.length, `ac all: ${r.legend.length} legend vs ${r.all.length}`);
+  await ev(() => window.__bs.A.setShowAll(false));
+});
+
+const noProbeDoc = await ev(() => { const d = window.__qa.doc(); d.probes = []; d.name = 'no probes'; return d; });
+
+await test('no probes: nothing plotted, the hint says how to add one', async check => {
+  await ev(d => window.__qa.open(d), noProbeDoc);
+  for (const k of ['tran', 'ac', 'dc', 'step', 'fft']) {
+    const r = await run(k);
+    check(!r.error, `${k}: error ${r.error}`);
+    check(r.series.length === 0 && r.legend.length === 0, `${k}: plotted ${r.series}`);
+    check(r.hint && r.hint.includes('No probes — press P and click a net, or click a net/part to add a trace'), `${k}: hint ${r.hint}`);
+  }
+  const op = await run('op');
+  check(op.rows.length > 2 && op.rows.includes('V(IN)'), `op table still lists values: ${op.rows}`);
+  await shot('analysis-no-probes');
+});
+
+await test('cross-probe: clicking a net / part adds exactly that trace', async check => {
+  await ev(d => window.__qa.open(d), noProbeDoc);
+  await run('tran');
+  const at = noProbeDoc.labels.find(l => l.name === 'IN').at;
+  await ev(at => { window.__bsState.C.probeRequest.value = { kind: 'v', at, net: 'IN', label: 'V(IN)', t: Date.now() }; }, at);
+  await sleep(100); await ev(() => window.__qa.idle());
+  let r = await ev(() => window.__qa.res());
+  check(same(r.series, ['V(IN)']) && same(r.legend, ['V(IN)']), `after net click: ${r.series}`);
+  await ev(() => { window.__bsState.C.probeRequest.value = { kind: 'i', part: 'R1', label: 'I(R1)', t: Date.now() }; });
+  await sleep(100); await ev(() => window.__qa.idle());
+  r = await ev(() => window.__qa.res());
+  check(same(r.series, ['V(IN)', 'I(R1)']), `after part click: ${r.series}`);
+  check(Math.abs(r.finals['I(R1)']) < 1 && isFinite(r.finals['I(R1)']), `I(R1) final ${r.finals['I(R1)']}`);
+  // a second click on the same net does not duplicate it
+  await ev(at => { window.__bsState.C.probeRequest.value = { kind: 'v', at, net: 'IN', label: 'V(IN)', t: Date.now() }; }, at);
+  await sleep(100); await ev(() => window.__qa.idle());
+  r = await ev(() => window.__qa.res());
+  check(r.series.length === 2, `no duplicate: ${r.series}`);
+  await page.evaluate(() => [...document.querySelectorAll('main.analysis button')].find(b => /Remove 2 probed traces/.test(b.textContent))?.click());
+  await sleep(150);
+  r = await ev(() => window.__qa.res());
+  check(r.series.length === 0 && r.hint, `after Remove: ${r.series}`);
+  // AC keeps every signal: a click adds the trace without running again
+  await run('ac');
+  const before = await ev(() => window.__bs.A.analysisResult.value.elapsedMs);
+  const c1 = noProbeDoc.labels.find(l => l.name === 'C1').at;
+  let ran = false;
+  await ev(() => { window.__qaRan = false; const s = window.__bs.A.analysisBusy.subscribe(v => { if (v) window.__qaRan = true; }); window.__qaUnsub = s; });
+  await ev(at => { window.__bsState.C.probeRequest.value = { kind: 'v', at, net: 'C1', label: 'V(C1)', t: Date.now() }; }, c1);
+  await sleep(200);
+  ran = await ev(() => { window.__qaUnsub(); return window.__qaRan; });
+  r = await ev(() => window.__qa.res());
+  check(r.series.includes('V(C1)') && r.legend.includes('|V(C1)|'), `ac after click: ${r.series}`);
+  check(!ran && r.elapsedMs === before, 'ac cross-probe reads the existing result (no new run)');
+});
+
+await test('Scope (live) shows the same probes', async check => {
+  await openEx(EX);
+  const live = await ev(async () => { const S = window.__bsState.S; S.pause(); for (let i = 0; i < 20; i++) await S.step(50); return S.traceSeries().map(s => s.label); });
+  check(same(live, probes), `live scope ${live}`);
+  await ev(d => window.__qa.open(d), noProbeDoc);
+  const none = await ev(async () => { const S = window.__bsState.S; for (let i = 0; i < 5; i++) await S.step(50); return S.traceSeries().map(s => s.label); });
+  check(none.length === 0, `live scope without probes: ${none}`);
+});
+
+await test('cursors, zoom, pan, reset, CSV and PNG export', async check => {
+  await openEx(EX);
+  await run('tran');
+  const hash = () => ev(() => { const c = document.querySelector('main.analysis canvas[aria-label="Waveform plot"]'); const d = c.getContext('2d').getImageData(0, 0, c.width, c.height).data; let h = 0; for (let i = 0; i < d.length; i += 97) h = (h * 31 + d[i]) | 0; return h; });
+  await page.mouse.move(5, 5); await sleep(100);
+  const h0 = await hash();
+  const box = await page.$eval('main.analysis .wave-plot', e => { const r = e.getBoundingClientRect(); return { x: r.left, y: r.top, w: r.width, h: r.height }; });
+  const cx = box.x + box.w / 2, cy = box.y + box.h / 3;
+  await page.mouse.move(cx, cy); await page.mouse.wheel({ deltaY: -400 }); await sleep(150);
+  await page.mouse.move(5, 5); await sleep(100);
+  const h1 = await hash();
+  check(h1 !== h0, 'wheel zoom redraws');
+  await page.keyboard.down('Control'); await page.mouse.move(cx, cy); await page.mouse.down(); await page.mouse.move(cx + 120, cy, { steps: 4 }); await page.mouse.up(); await page.keyboard.up('Control');
+  await page.mouse.move(5, 5); await sleep(100);
+  check((await hash()) !== h1, 'ctrl-drag pans');
+  await page.mouse.click(cx, cy, { count: 2 }); await page.mouse.move(5, 5); await sleep(150);
+  const h2 = await hash();
+  await page.click('main.analysis button[aria-label="Fit"]'); await page.mouse.move(5, 5); await sleep(150);
+  const h3 = await hash();
+  // the first frame can differ from a reset one by antialiasing only: compare the two reset views
+  check(h2 === h3 && h2 !== h1, `double-click resets the view like Fit (${h1} ${h2} fit ${h3})`);
+  await page.click('main.analysis button[aria-label="Cursors"]'); await sleep(150);
+  const rows = await ev(() => [...document.querySelectorAll('main.analysis .wave-read tbody tr')].map(r => r.firstElementChild.textContent));
+  check(probes.every(p => rows.includes(p)), `cursor readout rows ${rows}`);
+  await page.click('main.analysis button[aria-label="Cursors"]');
+  await ev(() => { window.__qa.downloads.length = 0; });
+  await page.click('main.analysis button[aria-label="Export CSV"]'); await sleep(200);
+  await page.click('main.analysis button[aria-label="Export PNG"]'); await sleep(600);
+  const dl = await ev(async () => Promise.all(window.__qa.downloads.map(async d => ({ name: d.name, type: d.blob?.type, size: d.blob?.size, head: d.blob?.type?.startsWith('text') ? (await d.blob.text()).split('\n')[0] : '' }))));
+  const csv = dl.find(d => d.name === 'tran.csv'), png = dl.find(d => d.name === 'tran.png');
+  check(csv && csv.head === ['s', ...probes].join(','), `csv header ${csv?.head}`);
+  check(png && png.type === 'image/png' && png.size > 5000, `png ${JSON.stringify(png)}`);
+  const op = await run('op');
+  await ev(() => { window.__qa.downloads.length = 0; });
+  await page.click('main.analysis button[aria-label="Export CSV"]'); await sleep(200);
+  const opc = await ev(async () => { const d = window.__qa.downloads[0]; return d ? { name: d.name, text: await d.blob.text() } : null; });
+  check(opc && opc.name === 'operating-point.csv' && opc.text.split('\n').length === op.rows.length + 1, `op csv ${opc?.name}`);
+});
+
+await test('WASM run: Cancel stops it, the next run works, a second Simulate while busy says so', async (check, note) => {
+  await openEx(EX);
+  await ev(() => { window.__bs.setAnalysisParam('tran', 'stop', '20'); window.__bs.setAnalysisParam('tran', 'maxStep', '2u'); window.__qa.toasts.length = 0; });
+  const t0 = Date.now();
+  await ev(() => { window.__bs.A.analysisKind.value = 'tran'; window.__qaP = window.__bs.A.runCurrentAnalysis(); });
+  await sleep(700);
+  check(await ev(() => window.__bs.A.analysisBusy.value), 'busy while running');
+  const bar = await ev(() => document.querySelector('main.analysis .an-run-txt')?.textContent ?? '');
+  check(/Simulating/.test(bar), `progress text ${bar}`);
+  await ev(() => window.__bs.A.runCurrentAnalysis());
+  await sleep(100);
+  await page.evaluate(() => [...document.querySelectorAll('main.analysis button')].find(b => b.textContent === 'Cancel')?.click());
+  await ev(() => window.__qaP);
+  const ms = Date.now() - t0;
+  const toasts = await ev(() => window.__qa.toasts.slice());
+  check(toasts.some(t => /already running/.test(t)), `second Simulate toast: ${toasts}`);
+  check(toasts.some(t => /cancelled/i.test(t)), `cancel toast: ${toasts}`);
+  check(ms < 5000, `cancelled after ${ms} ms`);
+  check(!(await ev(() => window.__bs.A.analysisError.value)), 'no error banner after cancel');
+  note(`cancelled after ${ms} ms`);
+  await ev(() => { window.__bs.setAnalysisParam('tran', 'stop', '5m'); window.__bs.setAnalysisParam('tran', 'maxStep', '10u'); });
+  const r = await run('tran');
+  check(same(r.series, probes) && r.points > 10, `run after cancel: ${r.series} ${r.points}`);
+  // run twice in a row
+  const [a, b] = await ev(async () => { const A = window.__bs.A; A.analysisKind.value = 'tran'; const p1 = A.runCurrentAnalysis(); const p2 = A.runCurrentAnalysis(); await p1; await p2; return [A.analysisResult.value?.kind, A.analysisBusy.value]; });
+  check(a === 'tran' && b === false, `twice: ${a} ${b}`);
+});
+
+await test('switching circuits mid-run discards the stale result', async (check, note) => {
+  await openEx(EX);
+  await ev(() => { window.__bs.setAnalysisParam('tran', 'stop', '20'); window.__bs.setAnalysisParam('tran', 'maxStep', '2u'); window.__qa.toasts.length = 0; });
+  await ev(() => { window.__bs.A.analysisKind.value = 'tran'; window.__qaP = window.__bs.A.runCurrentAnalysis(); });
+  await sleep(500);
+  await openEx('basics/voltage-divider.bsc');
+  await ev(() => window.__qaP);
+  const r = await ev(() => window.__qa.res());
+  check(r.kind === null, `stale result shown: ${r.kind} ${r.series}`);
+  check(!r.error, `error: ${r.error}`);
+  check(!(await ev(() => window.__bs.A.analysisBusy.value)), 'not busy after the switch');
+  const r2 = await run('tran');
+  const p2 = await ev(() => window.__qa.doc().probes.map(p => p.label));
+  check(same(r2.series, p2), `new circuit runs: ${r2.series} vs ${p2}`);
+});
+
+// ---------- desktop path: Tauri `simulate` mocked with ngspice-shaped results from the WASM engine ----------
+// ngspice upper-cases names, sanitises nets (N@12,4 -> N_12_4), names element currents I(RLOAD), and (without the
+// deck's .save cards) adds hundreds of subcircuit-internal vectors: all of these must still map to the probes.
+async function installMock(opts = {}) {
+  await ev(o => {
+    const st = window.__mock = { calls: [], cancels: 0, delay: o.delay ?? 0, fail: o.fail ?? null, fixture: null, pending: null, started: 0 };
+    const clean = s => s.replace(/[^A-Za-z0-9_]/g, '_').toUpperCase();
+    const pref = { res: 'R', cap: 'C', ind: 'L', vdc: 'V', vsin: 'V', vpulse: 'V', battery: 'V', idc: 'I' };
+    const ngNames = (d, map) => {
+      const net = n => { const i = map.netNames.indexOf(n); return i > 0 && (!map.netNames[i] || map.netNames[i] === '0') ? `N${i}` : clean(n); };
+      const elem = id => { const p = d.parts.find(x => x.id === id); const L = p && pref[p.type]; if (!L) return null; const c = clean(id); return c.startsWith(L) ? c : L + c; };
+      return name => { let m = /^V\((.*)\)$/.exec(name); if (m) return `V(${net(m[1])})`; m = /^I\(([^.]*)\)$/.exec(name); if (m) { const e = elem(m[1]); return e ? `I(${e})` : null; } return null; };
+    };
+    const internals = (n, len, ac) => Array.from({ length: n }, (_, k) => ({ name: [`V(XU1.N${k})`, `V(A.XU1.XCLAWN.AG${k}#BRANCH_1_0)`, `I(B.XU1.XAMP.BG${k}+)`][k % 3], unit: 'V', ...(ac ? { mag_db: new Array(len).fill(-20), phase_deg: new Array(len).fill(0) } : { values: new Array(len).fill(1e3) }) }));
+    async function simulate(args) {
+      const m = await window.__bs.wasm();
+      const json = args.json, d = JSON.parse(json), map = m.netMap(json), to = ngNames(d, map);
+      const p = args.params || {}, num = (v, x) => { const n = window.__bs.adapters.parseEngNum?.(v); return typeof v === 'number' ? v : parseFloat(v) || x; };
+      if (st.fixture) return st.fixture;
+      if (args.analysis === 'op') {
+        const r = m.op(json);
+        const names = ['0'], v = [0], currents = {};
+        r.net_names.forEach((n, i) => { if (i) { names.push(to(`V(${n})`).slice(2, -1)); v.push(r.node_v[i]); } });
+        d.parts.forEach(q => { const k = r.part_ids.indexOf(q.id); const e = to(`I(${q.id})`); if (k >= 0 && e && r.pin_i[k]?.length) currents[e] = r.pin_i[k][0]; });
+        for (let k = 0; k < 30; k++) { names.push(`XU1.N${k}`); v.push(7); }
+        return { analysis: 'op', net_names: names, node_v: v, part_ids: [], pin_i: [], power: [], currents, engine: 'ngspice', diags: [] };
+      }
+      if (args.analysis === 'ac') {
+        const r = m.ac(json, p.source, 1, 1e6, 20);
+        const series = r.series.map(s => ({ ...s, name: to(s.name) })).filter(s => s.name);
+        return { analysis: 'ac', f: Array.from(r.f), series: [...series.map(s => ({ name: s.name, mag_db: Array.from(s.mag_db ?? s.magDb), phase_deg: Array.from(s.phase_deg ?? s.phaseDeg) })), ...internals(60, r.f.length, true)], engine: 'ngspice', diags: [] };
+      }
+      const r = args.analysis === 'dc' ? m.dcSweep(json, p.source, 0, 5, 0.1) : m.tran(json, o.stop ?? 5e-3, o.maxStep ?? 1e-5);
+      const series = r.series.map(s => ({ name: to(s.name), unit: s.unit, values: Array.from(s.values) })).filter(s => s.name);
+      return { analysis: args.analysis, t: Array.from(r.t), x_name: 'time', series: [...series, ...internals(300, r.t.length)], engine: 'ngspice', diags: [] };
+    }
+    window.__TAURI_INTERNALS__ = {
+      transformCallback: () => 0, unregisterCallback: () => {}, convertFileSrc: s => s,
+      invoke: async (cmd, args) => {
+        st.calls.push(cmd);
+        if (cmd === 'simulate') {
+          st.started = performance.now();
+          if (st.fail) throw st.fail;
+          const out = await simulate(args);
+          if (st.delay) {
+            await new Promise((res, rej) => { const t = setTimeout(res, st.delay); st.pending = () => { clearTimeout(t); rej([{ severity: 'Error', code: 'E_MODEL', message: 'ngspice (accurate mode) failed: Simulation cancelled.', fix: 'Press Simulate to run it again.', parts: [], at: [], time: null }]); }; });
+            st.pending = null;
+          }
+          return out;
+        }
+        if (cmd === 'simulate_progress') return st.pending ? { busy: true, queued: 0, status: 'tran 42 %', percent: Math.min(99, (performance.now() - st.started) / st.delay * 100), elapsed_ms: performance.now() - st.started } : { busy: false, queued: 0, status: '', percent: null, elapsed_ms: 0 };
+        if (cmd === 'simulate_cancel') { st.cancels++; if (st.pending) { st.pending(); return true; } return false; }
+        return null;
+      },
+    };
+  }, opts);
+}
+const removeMock = () => ev(() => { delete window.__TAURI_INTERNALS__; });
+
+// the same circuit with ngspice-unfriendly names: a lowercase net label, an unnamed net, a vd probe
+await openEx(EX);
+const tricky = await ev(() => {
+  const d = window.__qa.doc();
+  d.name = 'ngspice names';
+  const c1 = d.labels.find(l => l.name === 'C1');
+  c1.name = 'out_1k';
+  d.labels = d.labels.filter(l => l.name !== 'IN');
+  const r1 = d.parts.find(p => p.id === 'R1');
+  d.probes.push({ label: 'V R1', kind: 'vd', at: r1.pins[0], ref: r1.pins[1] }, { label: 'I R1', kind: 'i', part: 'R1' });
+  return d;
+});
+const trickyProbes = tricky.probes.map(p => p.label);
+
+await test('desktop (ngspice-shaped): probes resolve by upper-cased, sanitised names; internals never plotted', async (check, note) => {
+  await ev(d => window.__qa.open(d), tricky);
+  await ev(() => { window.__bs.setAnalysisParam('tran', 'stop', '5m'); window.__bs.setAnalysisParam('tran', 'maxStep', '10u'); });
+  const ref = await run('tran'); // browser engine: the reference values
+  check(same(ref.series, trickyProbes), `browser ${ref.series}`);
+  await installMock();
+  try {
+    const r = await run('tran');
+    check(r.ngspice, 'mock result is an ngspice run');
+    check(same(r.series, trickyProbes) && same(r.legend, trickyProbes), `ngspice tran plotted ${r.series} (missing ${r.missing})`);
+    for (const p of trickyProbes) check(Math.abs(r.finals[p] - ref.finals[p]) <= 1e-6 * (1 + Math.abs(ref.finals[p])), `${p}: ${r.finals[p]} vs ${ref.finals[p]}`);
+    check(r.all && r.all.every(n => !n.includes('.')), `all keeps no internals: ${r.all?.filter(n => n.includes('.')).slice(0, 3)}`);
+    note(`all signals: ${r.all?.join(', ')}`);
+    const ac = await run('ac');
+    check(ac.series.includes('V in') && ac.series.includes('V C1') && ac.series.includes('V R1'), `ngspice ac ${ac.series} missing ${ac.missing}`);
+    check(ac.legend.every(l => !/XU1/.test(l)), 'ac: no internals');
+    const dc = await run('dc');
+    check(['V in', 'V C1', 'V R1'].every(p => dc.series.includes(p)) && dc.legend.every(l => !/XU1/.test(l)), `ngspice dc ${dc.series} missing ${dc.missing}`);
+    const op = await run('op');
+    check(trickyProbes.slice(0, 2).every((p, i) => op.rows[i] === p) && !op.rows.some(x => x.includes('XU1')), `ngspice op rows ${op.rows.slice(0, 8)}`);
+    check(op.rows.some(x => /^I\(/.test(x)), `ngspice op lists branch currents: ${op.rows}`);
+    // cross-probe on the native result: read from it, no second ngspice run
+    await run('tran');
+    const n0 = await ev(() => window.__mock.calls.filter(c => c === 'simulate').length);
+    const at = tricky.parts.find(p => p.id === 'V1').pins[0];
+    await ev(at => { window.__bsState.C.probeRequest.value = { kind: 'v', at, label: 'V(V1 +)', t: Date.now() }; }, at);
+    await sleep(200); await ev(() => window.__qa.idle());
+    const x = await ev(() => window.__qa.res());
+    const n1 = await ev(() => window.__mock.calls.filter(c => c === 'simulate').length);
+    check(x.series.includes('V(V1 +)') && n1 === n0, `cross-probe: ${x.series}, simulate calls ${n0} -> ${n1}`);
+    // no probes: nothing plotted in the desktop path either
+    await ev(d => { d.probes = []; return window.__qa.open(d); }, tricky);
+    const np = await run('tran');
+    check(np.series.length === 0 && np.hint && np.all.length > 0, `desktop no probes: ${np.series} hint ${!!np.hint}`);
+  } finally { await removeMock(); }
+});
+
+await test('desktop: progress bar, Cancel, run after cancel, error banner, stale run on circuit switch', async (check, note) => {
+  await openEx(EX);
+  await installMock({ delay: 2500 });
+  try {
+    await ev(() => { window.__qa.toasts.length = 0; window.__bs.A.analysisKind.value = 'tran'; window.__qaP = window.__bs.A.runCurrentAnalysis(); });
+    await sleep(900);
+    const txt = await ev(() => document.querySelector('main.analysis .an-run-txt')?.textContent ?? '');
+    check(/ngspice/.test(txt) && /\d+ %/.test(txt), `progress text: ${txt}`);
+    await page.evaluate(() => [...document.querySelectorAll('main.analysis button')].find(b => b.textContent === 'Cancel')?.click());
+    await ev(() => window.__qaP);
+    const s = await ev(() => ({ err: window.__bs.A.analysisError.value, busy: window.__bs.A.analysisBusy.value, toasts: window.__qa.toasts.slice(), cancels: window.__mock.cancels }));
+    check(!s.err && !s.busy && s.cancels === 1 && s.toasts.some(t => /cancelled/i.test(t)), `after cancel ${JSON.stringify(s)}`);
+    await ev(() => { window.__mock.delay = 0; });
+    const r = await run('tran');
+    check(same(r.series, probes), `run after cancel: ${r.series}`);
+    // error: banner + Diagnostics, no silent failure
+    await ev(() => { window.__mock.fail = [{ severity: 'Error', code: 'E_MODEL', message: 'ngspice (accurate mode) failed: singular matrix at node XU1.21', fix: 'Check U1.', parts: ['U1'], at: [], time: null }]; });
+    const e = await run('tran');
+    check(e.err && /singular matrix/.test(e.err), `error banner: ${e.err}`);
+    const dg = await ev(() => window.__bsState.C.docDiags.peek().filter(d => d.source === 'native').map(d => d.message));
+    check(dg.some(m => /singular matrix/.test(m)), `diagnostics: ${dg}`);
+    await ev(() => { window.__mock.fail = null; });
+    const ok = await run('tran');
+    check(!ok.err && !(await ev(() => window.__bsState.C.docDiags.peek().some(d => d.source === 'native'))), 'a good run clears the error');
+    // switching circuits while ngspice runs: the run is cancelled and its result never shows
+    await ev(() => { window.__mock.delay = 3000; window.__mock.cancels = 0; window.__bs.A.analysisKind.value = 'tran'; window.__qaP = window.__bs.A.runCurrentAnalysis(); });
+    await sleep(400);
+    await openEx('basics/voltage-divider.bsc');
+    await ev(() => window.__qaP);
+    const st = await ev(() => ({ r: window.__bs.A.analysisResult.value?.kind ?? null, busy: window.__bs.A.analysisBusy.value, cancels: window.__mock.cancels, err: window.__bs.A.analysisError.value }));
+    check(st.r === null && !st.busy && st.cancels === 1 && !st.err, `switch mid-run: ${JSON.stringify(st)}`);
+  } finally { await removeMock(); }
+});
+
+await test('large accurate-mode result (ref-buffer demo: 5 probes, 94 vectors after .save)', async (check, note) => {
+  const fx = FIXTURE || path.join(process.env.TEMP ?? '', 'claude/C--Users-user-Documents-BetterSPICE/a23fe5dd-84ac-48bd-a1a8-4bc2985484be/scratchpad/an/refbuf.json');
+  const bsc = path.join(root, 'projects/big-board/sims/ref-buffer/ref-buffer-demo.bsc');
+  if (!fs.existsSync(fx) || !fs.existsSync(bsc)) { note(`skipped: no fixture ${fx}`); return; }
+  const raw = JSON.parse(fs.readFileSync(fx, 'utf8'));
+  // the desktop's engine shape (bs-cli accurate_engine_shape): t + series
+  const shaped = { analysis: 'tran', t: raw.waves.x, x_name: 'time', series: raw.waves.series.map(s => ({ name: s.name, unit: s.unit, values: s.values })), engine: 'ngspice', diags: [] };
+  const doc = JSON.parse(fs.readFileSync(bsc, 'utf8'));
+  await ev(d => window.__qa.open(d, 'ref-buffer-demo.bsc'), doc);
+  await installMock();
+  try {
+    await page.evaluate(f => { window.__mock.fixture = f; }, shaped);
+    const t = await ev(async () => {
+      const t0 = performance.now();
+      await window.__bs.runAnalysis('tran');
+      while (!document.querySelector('main.analysis .wave-legend')) await new Promise(r => requestAnimationFrame(r));
+      await new Promise(r => requestAnimationFrame(() => requestAnimationFrame(r)));
+      return performance.now() - t0;
+    });
+    const r = await ev(() => window.__qa.res());
+    const want = doc.probes.map(p => p.label);
+    check(same(r.series, want) && same(r.legend, want), `plotted ${r.legend} vs ${want} (missing ${r.missing})`);
+    check(r.all.length === shaped.series.length, `all ${r.all.length}`);
+    // the lower-case net INA_REF_1k is V(INA_REF_1K) in ngspice
+    const v = r.finals['INA_REF 1k'], want1k = shaped.series.find(s => s.name === 'V(INA_REF_1K)').values.at(-1);
+    check(v === want1k, `INA_REF 1k final ${v} vs V(INA_REF_1K) ${want1k}`);
+    note(`time to plot (UI side, ${shaped.series.length} vectors x ${shaped.t.length} points): ${t.toFixed(0)} ms`);
+    await shot('analysis-ref-buffer');
+  } finally { await removeMock(); }
+});
+
+writeJson('analysis', results);
+console.log(`\n${results.length - failed}/${results.length} passed`);
+await browser.close();
+process.exit(failed ? 1 : 0);

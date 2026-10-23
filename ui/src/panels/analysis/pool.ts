@@ -20,15 +20,36 @@ function spawn(): Worker | null {
   catch (e) { console.error('analysis worker could not start; running analyses on the UI thread:', e); broken = true; return null; }
 }
 
+/** Rejecters of the jobs in flight (cancelPool rejects them). */
+const active = new Set<(e: Error) => void>();
+/** Set by cancelPool while UI-thread fallback runs are going: their next progress tick throws. */
+let cancelInline = false;
+
+/** Stop every analysis in flight: workers are terminated (a WASM transient cannot be interrupted any other way) and
+ *  their runs reject with "Simulation cancelled.". False when nothing was running. */
+export function cancelPool(): boolean {
+  if (!active.size && !inlineRuns) return false;
+  const err = new TranError('Simulation cancelled.');
+  for (const rej of [...active]) rej(err);
+  active.clear();
+  workers.forEach(w => w.terminate()); workers = [];
+  if (inlineRuns) cancelInline = true;
+  return true;
+}
+let inlineRuns = 0;
+
 function runOn(w: Worker, job: TranJob, progress: (p: number) => void): Promise<TranOut> {
   const id = ++seq;
-  return new Promise((res, rej) => {
+  return new Promise((res, rej0) => {
+    const rej = (e: unknown) => { active.delete(rej); rej0(e); };
+    active.add(rej);
     const onMsg = (e: MessageEvent<any>) => {
       const m = e.data;
       if (m.id !== id) return;
       if (typeof m.progress === 'number') { progress(m.progress); return; }
       w.removeEventListener('message', onMsg); w.removeEventListener('error', onErr);
-      if (m.error !== undefined) rej(new TranError(m.error)); else res(m.result);
+      active.delete(rej);
+      if (m.error !== undefined) rej0(new TranError(m.error)); else res(m.result);
     };
     const onErr = (e: ErrorEvent) => { w.removeEventListener('message', onMsg); w.removeEventListener('error', onErr); rej(Object.assign(new Error(e.message || 'analysis worker failed'), { workerFailed: true })); };
     w.addEventListener('message', onMsg);
@@ -44,21 +65,23 @@ export async function runTrans(jobs: TranJob[], progress: (p: number) => void = 
   const report = () => progress(prog.reduce((a, b) => a + b, 0) / Math.max(1, jobs.length));
   const inline = async (k: number) => {
     const yieldUi = () => new Promise(r => setTimeout(r, 0));
-    return runTran(jobs[k], p => { prog[k] = p; report(); return yieldUi(); });
+    inlineRuns++;
+    try { return await runTran(jobs[k], p => { if (cancelInline) throw new TranError('Simulation cancelled.'); prog[k] = p; report(); return yieldUi(); }); }
+    finally { if (--inlineRuns === 0) cancelInline = false; }
   };
   if (broken) { const out: TranOut[] = []; for (let k = 0; k < jobs.length; k++) out.push(await inline(k)); return out; }
   const n = Math.min(jobs.length, poolSize());
   while (workers.length < n) { const w = spawn(); if (!w) break; workers.push(w); }
   if (!workers.length) return runTrans(jobs, progress);
   const out: TranOut[] = new Array(jobs.length);
-  let next = 0;
+  let next = 0, stopped = false;
   const lane = async (w: Worker) => {
-    while (next < jobs.length) {
+    while (next < jobs.length && !stopped) {
       const k = next++;
       try { out[k] = await runOn(w, jobs[k], p => { prog[k] = p; report(); }); }
       catch (e) {
         if ((e as any)?.workerFailed) { broken = true; out[k] = await inline(k); }
-        else throw e;
+        else { stopped = true; throw e; }
       }
       prog[k] = 1; report();
     }
@@ -66,6 +89,7 @@ export async function runTrans(jobs: TranJob[], progress: (p: number) => void = 
   try { await Promise.all(workers.slice(0, n).map(lane)); }
   finally {
     if (broken) { workers.forEach(w => w.terminate()); workers = []; }
+    if (idleTimer) clearTimeout(idleTimer);
     idleTimer = setTimeout(() => { workers.forEach(w => w.terminate()); workers = []; idleTimer = null; }, IDLE_MS);
   }
   return out;

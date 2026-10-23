@@ -1,11 +1,12 @@
 // Analysis view state: chosen kind, parameters per kind, last result, cross-probed traces.
 import { signal, effect } from '@preact/signals';
-import { runAnalysis, analysisDoc } from '@/shell/adapters';
+import { runAnalysis, analysisDoc, addTracesFromAll } from '@/shell/adapters';
 import { showToast, logActivity, viewMode } from '@/state/ui';
 import { crossProbe, probeRequest, netHighlight, onChange, root, activeDoc, docs } from '@/state/circuit';
 import type { BscProbe, Pt } from '@/engine/types';
 import { defaults, KIND_LABEL, kindInText } from './fields';
 import * as D from '@/agent/desktop';
+import { cancelPool } from './pool';
 import type { AnalysisKind, AnalysisResult, Params } from './types';
 
 export const analysisKind = signal<AnalysisKind>('tran');
@@ -16,6 +17,9 @@ export const analysisResult = signal<AnalysisResult | null>(null);
 export const analysisBusy = signal(false);
 /** Message of the last failed run (null after a successful one). */
 export const analysisError = signal<string | null>(null);
+/** "All signals": plot every signal the run returned instead of only the probes (off by default: one trace per net
+ *  and part current at once is unreadable). */
+export const showAllSignals = signal(false);
 
 /** Traces added by clicking nets / parts on the canvas while the Analysis view is shown (flat coordinates). */
 export const extraProbes = signal<BscProbe[]>([]);
@@ -31,8 +35,12 @@ export function setParam(kind: AnalysisKind, key: string, value: string) {
 export interface RunStatus { startedAt: number; elapsedMs: number; percent: number | null; status: string; ngspice: boolean }
 export const runStatus = signal<RunStatus | null>(null);
 
+/** Bumped when another circuit is loaded (open, example, tab switch): a run started on the previous one is stale. */
+let runGen = 0;
+
 export async function runCurrentAnalysis() {
   const kind = analysisKind.value;
+  const gen = runGen;
   // never start a second run silently behind the first: say what is running and how to stop it
   if (analysisBusy.peek()) {
     const s = runStatus.peek();
@@ -60,13 +68,17 @@ export async function runCurrentAnalysis() {
     polling = false;
   }, 250);
   try {
-    const r = await runAnalysis(kind, analysisParams.value[kind], analysisParams.value.tran, extraProbes.value);
+    const p = analysisParams.value;
+    const r = await runAnalysis(kind, p[kind], p.tran, extraProbes.value, { all: showAllSignals.value, sweep: kind === 'step' && (p.step.base === 'ac' || p.step.base === 'dc') ? p[p.step.base] : undefined });
+    // the circuit changed while it ran: its waveforms belong to the previous circuit
+    if (gen !== runGen) { showToast(`The circuit changed while the ${kindInText(kind)} ran; its result was discarded.`, 5000); return; }
     analysisResult.value = r;
     analysisError.value = null;
     logActivity('user', `Ran ${kindInText(kind)} in ${r.elapsedMs.toFixed(0)} ms`);
   } catch (e) {
     const msg = (e as Error).message || String(e);
-    if (/cancelled/i.test(msg)) {
+    if (gen !== runGen) { if (!/cancelled/i.test(msg)) showToast(`The ${kindInText(kind)} of the previous circuit failed: ${msg}`, 6000); }
+    else if (/cancelled/i.test(msg)) {
       analysisError.value = null;
       showToast(`${KIND_LABEL[kind]} cancelled`, 3000);
       logActivity('user', `Cancelled ${kindInText(kind)} after ${((Date.now() - startedAt) / 1000).toFixed(1)} s`);
@@ -83,13 +95,16 @@ export async function runCurrentAnalysis() {
 
 /** Stop the run in flight. ngspice (accurate-mode) runs stop at once; a bs-engine run cannot be interrupted and
  *  says so instead of ignoring the click. */
-export async function cancelAnalysis() {
+export function cancelAnalysis() { return stopRun(false); }
+async function stopRun(quiet: boolean) {
   if (!analysisBusy.peek()) return;
   if (D.isDesktop()) {
     const ok = await D.simulateCancel().catch(() => false);
-    if (ok) { showToast('Cancelling the simulation…', 3000); return; }
+    if (ok) { if (!quiet) showToast('Cancelling the simulation…', 3000); return; }
   }
-  showToast('This run uses the built-in engine and cannot be cancelled; it stops by itself when it reaches the stop time.', 6000);
+  // analyses in the worker pool (WASM engine) stop by terminating their workers
+  if (cancelPool()) { if (!quiet) showToast('Cancelling the simulation…', 3000); return; }
+  if (!quiet) showToast('This run uses the built-in engine and cannot be cancelled; it stops by itself when it reaches the stop time.', 6000);
 }
 
 // cross-probing: canvas clicks request traces while the Analysis view is visible
@@ -115,10 +130,32 @@ probeRequest.subscribe(req => {
   if (probe.kind === 'v' && !probe.at) { showToast(`Cannot place a trace for ${req.label}: no point on the net`); return; }
   traceTargets.set(req.label, target);
   extraProbes.value = [...extraProbes.peek(), probe];
-  const k = analysisKind.peek();
-  if (k === 'tran' || analysisResult.peek()?.kind === 'tran') { analysisKind.value = 'tran'; runCurrentAnalysis(); }
-  else showToast(`${req.label} added; it appears in the next transient run`);
+  addTrace(probe);
 });
+
+/** Show a cross-probed trace: read from the last run when it kept every signal (no new run: an accurate-mode run can
+ *  take half a minute), else run the analysis again with the trace. */
+async function addTrace(probe: BscProbe) {
+  const r = analysisResult.peek();
+  if (r && !analysisBusy.peek()) {
+    const got = await addTracesFromAll(r, [probe]).catch(() => null);
+    if (got && analysisResult.peek() === r) {
+      if (got.missing.length) showToast(`${probe.label}: this run has no signal for it`, 5000);
+      else analysisResult.value = { ...got.result, missing: r.missing };
+      return;
+    }
+  }
+  const k = analysisKind.peek();
+  if (k === 'tran' || k === 'ac' || k === 'dc' || r?.kind === 'tran') { if (k !== 'ac' && k !== 'dc') analysisKind.value = 'tran'; runCurrentAnalysis(); }
+  else showToast(`${probe.label} added; it appears in the next run`);
+}
+
+/** Turn "All signals" on or off; a run that computed only the probes runs again in full. */
+export function setShowAll(on: boolean) {
+  showAllSignals.value = on;
+  const r = analysisResult.peek();
+  if (on && r && (r.kind === 'tran' || r.kind === 'dc') && !r.waves.all && !analysisBusy.peek()) { analysisKind.value = r.kind; runCurrentAnalysis(); }
+}
 
 /** Hovering a trace highlights its net or part on the canvas. */
 export function hoverTrace(name: string | null) {
@@ -132,6 +169,17 @@ export function hoverTrace(name: string | null) {
 }
 
 export function clearExtraTraces() { extraProbes.value = []; traceTargets.clear(); }
+
+/** "Remove probed traces": drops the cross-probed traces from the plot at once (no new run). */
+export function removeExtraTraces() {
+  const gone = new Set(extraProbes.peek().map(p => p.label));
+  clearExtraTraces();
+  const r = analysisResult.peek();
+  if (!r) return;
+  if (r.kind === 'ac') analysisResult.value = { ...r, bode: { ...r.bode, series: r.bode.series.filter(s => !gone.has(s.name)) } };
+  else if (r.kind !== 'op') analysisResult.value = { ...r, waves: { ...r.waves, series: r.waves.series.filter(s => !gone.has(s.name)) } };
+  else analysisResult.value = { ...r, op: { rows: r.op.rows.filter(x => !gone.has(x.name)) } };
+}
 
 /** Per-circuit defaults: doc.sim.simulate (transient) and doc.sim.ac (AC sweep) fill the setup when a circuit opens. */
 function applyDocDefaults(d: { sim?: { simulate?: { stop?: number; maxStep?: number }; ac?: { source?: string; fStart?: number; fStop?: number; ppd?: number; out?: string } } }) {
@@ -167,5 +215,8 @@ onChange(e => {
   for (const id of [...tabParams.keys()]) if (!docs.peek().some(t => t.id === id)) tabParams.delete(id);
   if (kept) { tabParams.delete(tab); analysisParams.value = kept; } else applyDocDefaults(e.root ?? e.doc);
   analysisResult.value = null; clearExtraTraces();
+  // a run in flight belongs to the previous circuit: stop it (ngspice / worker pool) and drop its result
+  runGen++;
+  if (analysisBusy.peek()) stopRun(true);
 });
 applyDocDefaults(root.peek());

@@ -15,6 +15,8 @@ import { dockExtra } from '@/panels/dock-state';
 import { openAllCategories } from '@/panels/library/Library';
 import { analysisKind, runCurrentAnalysis, setParam as setAnalysisParam, analysisParams, analysisResult, analysisError } from '@/panels/analysis/state';
 import type { AnalysisKind } from '@/panels/analysis/types';
+import * as AnalysisState from '@/panels/analysis/state';
+import * as Adapters from './adapters';
 import { wiz, patch } from '@/panels/wizard/state';
 import { openModelDialog } from '@/panels/model/ModelDialog';
 import { importReport } from '@/panels/import/importer';
@@ -138,6 +140,8 @@ export function installTestHooks() {
       return { missing: missing.map(x => x.label), final: Object.fromEntries(series.map(s => [s.name, s.values[s.values.length - 1]])) };
     },
     analysis: () => ({ params: analysisParams.value, kind: analysisResult.value?.kind ?? null, error: analysisError.value }),
+    /** the Analysis view's state and the shell adapters (tools/qa/analysis.mjs) */
+    A: AnalysisState, adapters: Adapters, wasm: loadWasmModule,
     wizard: (step: number) => {
       patch({ template: 'ldo', step, identity: { ...wiz.value.identity, mpn: 'AP2112K-3.3TRG1', manufacturer: 'Diodes Incorporated', datasheetFile: 'AP2112.pdf' },
         values: { vout: { min: '3.25', typ: '3.3', max: '3.35', page: '4' }, vdo: { typ: '250m', max: '400m', page: '4' }, iout_max: { max: '600m' }, iq: { typ: '55u', max: '80u' }, vin: { min: '2.5', max: '6' } },

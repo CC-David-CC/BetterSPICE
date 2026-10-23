@@ -1,0 +1,135 @@
+// What an analysis plots: the circuit's probes (doc.probes, placed with the probe tool) plus the traces cross-probed
+// from the Analysis view, read out of the engine's full result by name. Every engine names its vectors a little
+// differently (bs-engine `V(N@12,4)` / `I(R1)`, ngspice upper-cased and sanitised `V(N_12_4)` / `I(RLOAD)`), so the
+// lookup is case-insensitive and also knows the ngspice deck's net and element names (bs-engine export.rs).
+import type { BscDoc, BscProbe } from '@/engine/types';
+import { probeSeries, type NetMap } from './tranCore';
+import type { BodeSeries, Series } from './types';
+
+const up = (s: string) => s.toUpperCase();
+const clean = (s: string) => s.replace(/[^A-Za-z0-9_]/g, '_');
+
+/** The ngspice deck's node names (bs-engine export.rs spice_net_names): sanitised, `n<k>` for an empty / 0 / gnd
+ *  name, `_<k>` appended when two nets sanitise to the same name (ngspice is case-insensitive). */
+export function spiceNetNames(netNames: string[]): string[] {
+  const cleaned = netNames.map(clean);
+  const count = new Map<string, number>();
+  cleaned.forEach((s, k) => { if (k) count.set(s.toLowerCase(), (count.get(s.toLowerCase()) ?? 0) + 1); });
+  return cleaned.map((s, k) => {
+    if (!k) return '0';
+    let o = s;
+    if (!o || o === '0' || o.toLowerCase() === 'gnd') o = `n${k}`;
+    if ((count.get(s.toLowerCase()) ?? 0) > 1) o = `${o}_${k}`;
+    return o;
+  });
+}
+
+/** SPICE element letter of a part type in the exported deck (bs-engine export.rs), for its branch current. */
+function elemPrefix(type: string): string | null {
+  if (type === 'res') return 'R';
+  if (type === 'cap') return 'C';
+  if (type === 'ind' || type === 'wireseg') return 'L';
+  if (/^(vdc|vsin|vpulse|vpwl|vfunc|vsquare|battery)$/.test(type)) return 'V';
+  if (/^(idc|isin|ifunc)$/.test(type)) return 'I';
+  if (type === 'diode' || type === 'led') return 'D';
+  return null;
+}
+/** The deck's element name of a part (bs-engine export.rs `elem`): upper case, sanitised, prefixed with its letter. */
+export function spiceElem(id: string, type: string): string | null {
+  const p = elemPrefix(type);
+  if (!p) return null;
+  const c = clean(up(id));
+  return c.startsWith(p) ? c : p + c;
+}
+
+/** Series lookup by engine name: exact, then case-insensitive, then the ngspice deck's name of the same net / part.
+ *  A name ending in "." matches the first series with that prefix (bs-engine's multi-pin currents "I(U1.1)"). */
+export function seriesFinder<T extends { name: string }>(series: T[], d: BscDoc | null, map: NetMap | null): (name: string) => T | undefined {
+  const exact = new Map<string, T>(), loose = new Map<string, T>();
+  for (const s of series) { if (!exact.has(s.name)) exact.set(s.name, s); const u = up(s.name); if (!loose.has(u)) loose.set(u, s); }
+  // bs-engine name -> ngspice name (upper case), built on first need
+  let alias: Map<string, string> | null = null;
+  const aliases = () => {
+    if (alias) return alias;
+    alias = new Map();
+    if (map) {
+      const sp = spiceNetNames(map.netNames);
+      map.netNames.forEach((n, k) => { if (k) alias!.set(up(`V(${n})`), up(`V(${sp[k]})`)); });
+    }
+    for (const p of d?.parts ?? []) { const e = spiceElem(p.id, p.type); if (e) alias!.set(up(`I(${p.id})`), `I(${e})`); }
+    return alias;
+  };
+  return (name: string) => {
+    if (name.endsWith('.')) {
+      const u = up(name);
+      return series.find(s => s.name.startsWith(name)) ?? series.find(s => up(s.name).startsWith(u));
+    }
+    const hit = exact.get(name) ?? loose.get(up(name));
+    if (hit) return hit;
+    const a = aliases().get(up(name));
+    return a ? loose.get(a) : undefined;
+  };
+}
+
+/** The probes' waveforms out of a full result (`series`, `len` points), under the probe labels with V / A units;
+ *  `missing` lists the probes no series resolves (a net the engine did not save, a part with no current vector). */
+export function pickProbes(series: Series[], len: number, probes: BscProbe[], d: BscDoc, map: NetMap | null): { out: Series[]; missing: BscProbe[] } {
+  const find = seriesFinder(series, d, map);
+  const col = (r: string | null): Float64Array | null => {
+    if (r === 'gnd') return new Float64Array(len);
+    if (r === null) return null;
+    const s = find(r);
+    return s ? (s.values instanceof Float64Array ? s.values : Float64Array.from(s.values)) : null;
+  };
+  const out: Series[] = [], missing: BscProbe[] = [];
+  const seen = new Set<string>();
+  for (const p of probes) {
+    if (seen.has(p.label)) continue;
+    seen.add(p.label);
+    const s = probeSeries(p, d, map);
+    const a = col(s.a);
+    let v: Float64Array | null = a;
+    if (a && p.kind === 'vd') { const b = col(s.b); v = b ? a.map((x, i) => x - b[i]) : null; }
+    if (v) out.push({ name: p.label, unit: p.kind === 'i' ? 'A' : 'V', values: v }); else missing.push(p);
+  }
+  return { out, missing };
+}
+
+/** An AC node with a small-signal response: supply rails and ground-tied nets sit at the engine floor (about -6000 dB). */
+export const acLive = (x: { magDb: ArrayLike<number> }) => { for (let i = 0; i < x.magDb.length; i++) if (x.magDb[i] > -200) return true; return false; };
+
+/** The probes' small-signal responses out of a full AC result: V(at), V(at) − V(ref) as a complex difference, I(part). */
+export function pickBodeProbes(series: BodeSeries[], nf: number, probes: BscProbe[], d: BscDoc, map: NetMap | null): { out: BodeSeries[]; missing: BscProbe[] } {
+  const find = seriesFinder(series, d, map);
+  const zero = () => ({ magDb: new Float64Array(nf).fill(-Infinity), phaseDeg: new Float64Array(nf) });
+  const col = (r: string | null) => (r === 'gnd' ? zero() : r === null ? null : find(r) ?? null);
+  const out: BodeSeries[] = [], missing: BscProbe[] = [];
+  const seen = new Set<string>();
+  for (const p of probes) {
+    if (seen.has(p.label)) continue;
+    seen.add(p.label);
+    const s = probeSeries(p, d, map);
+    const a = col(s.a);
+    if (!a) { missing.push(p); continue; }
+    if (p.kind !== 'vd') { out.push({ name: p.label, magDb: a.magDb, phaseDeg: a.phaseDeg }); continue; }
+    const b = col(s.b);
+    if (!b) { missing.push(p); continue; }
+    const magDb = new Float64Array(nf), phaseDeg = new Float64Array(nf);
+    for (let i = 0; i < nf; i++) {
+      const ma = Math.pow(10, a.magDb[i] / 20), mb = Math.pow(10, b.magDb[i] / 20);
+      const pa = a.phaseDeg[i] * Math.PI / 180, pb = b.phaseDeg[i] * Math.PI / 180;
+      const re = ma * Math.cos(pa) - mb * Math.cos(pb), im = ma * Math.sin(pa) - mb * Math.sin(pb);
+      magDb[i] = 20 * Math.log10(Math.max(Math.hypot(re, im), 1e-300));
+      phaseDeg[i] = Math.atan2(im, re) * 180 / Math.PI;
+    }
+    out.push({ name: p.label, magDb, phaseDeg });
+  }
+  return { out, missing };
+}
+
+/** Subcircuit-internal vectors of an ngspice run (`V(XU9_A.21)`, `V(A.XU9_A.XCLAWN.AG1#BRANCH_1_0)`,
+ *  `I(B.XU9_A.XCL_AMP.BGVO+)`, `@R.XU1.R3[I]`): hundreds per vendor op-amp, never what the user probed. */
+export const internalVector = (name: string) => /^(?:[VI]\((?:[A-Z]\.)?X[^.()]*\.|@[A-Z]?\.?X[^.\[]*\.)/i.test(name);
+
+/** Analysis-view hint when a run has nothing to plot. */
+export const NO_PROBES_HINT = 'No probes — press P and click a net, or click a net/part to add a trace';

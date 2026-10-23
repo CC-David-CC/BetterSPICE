@@ -6,16 +6,18 @@ import { probeValue } from '@/engine/probe';
 import { wasmAvailable, loadWasmModule, toDiags } from '@/engine/wasm';
 import type { BscDoc, BscProbe } from '@/engine/types';
 
-export interface TranJob { doc: BscDoc; stop: number; maxStep: number; start: number; extra: BscProbe[]; only: boolean }
-export interface TranOut { t: Float64Array; series: { name: string; unit: string; values: Float64Array }[] }
+/** `all`: also return every signal of the run (the "All signals" view), not only the probed ones. */
+export interface TranJob { doc: BscDoc; stop: number; maxStep: number; start: number; extra: BscProbe[]; only: boolean; all?: boolean }
+export interface TranOut { t: Float64Array; series: { name: string; unit: string; values: Float64Array }[]; all?: { name: string; unit: string; values: Float64Array }[] }
 
 export class TranError extends Error {}
 
-export function probesOf(d: BscDoc): BscProbe[] {
-  if (d.probes.length) return d.probes;
-  // no probes: every labelled net, else the first pins of up to six parts
-  const out: BscProbe[] = d.labels.map(l => ({ label: `V(${l.name})`, kind: 'v' as const, at: l.at }));
-  if (!out.length) for (const p of d.parts.slice(0, 6)) if (p.type !== 'gnd' && p.pins[0]) out.push({ label: `V ${p.id}`, kind: 'v', at: p.pins[0] });
+/** What a run plots: the circuit's probes, then the extra (cross-probed) traces not already among them; with `only`,
+ *  just the extras. No probes and no extras means nothing to plot (the view says how to add one), never every net. */
+export function plotted(d: BscDoc, extra: BscProbe[], only = false): BscProbe[] {
+  if (only) return extra;
+  const out = [...(d.probes ?? [])];
+  for (const x of extra) if (!out.some(p => p.label === x.label)) out.push(x);
   return out;
 }
 
@@ -64,7 +66,8 @@ function rustTran(m: any, job: TranJob): TranOut {
   const fail = (e: unknown): never => { const ds = toDiags(e); const x = ds.find(q => q.severity === 'error') ?? ds[0]; throw new TranError(x ? `${x.message}${x.fix ? ' ' + x.fix : ''}` : String(e)); };
   let map: NetMap;
   try { map = m.netMap(json); } catch (e) { fail(e); }
-  const probes = only ? extra : [...probesOf(d), ...extra.filter(x => !d.probes.some(p => p.label === x.label))];
+  const probes = plotted(d, extra, only);
+  if (job.all) return rustTranAll(m, job, json, map!, probes);
   // a probe reads one or two series; "I(id." (multi-pin part) makes tranPick return the first series with that prefix
   const names: string[] = [];
   for (const p of probes) { const s = probeSeries(p, d, map!); for (const x of [s.a, s.b]) if (x && x !== 'gnd' && !names.includes(x)) names.push(x); }
@@ -78,6 +81,22 @@ function rustTran(m: any, job: TranJob): TranOut {
     t,
     series: probes.map(p => ({ name: p.label, unit: p.kind === 'i' ? 'A' : 'V', values: probeFromSeries(p, d, map!, find, t.length) ?? new Float64Array(t.length).fill(NaN) })),
   };
+}
+
+/** Full transient (every net voltage and part current, bs-engine `tran`) for the "All signals" view; the probes are
+ *  read out of it by name. */
+function rustTranAll(m: any, job: TranJob, json: string, map: NetMap, probes: BscProbe[]): TranOut {
+  const fail = (e: unknown): never => { const ds = toDiags(e); const x = ds.find(q => q.severity === 'error') ?? ds[0]; throw new TranError(x ? `${x.message}${x.fix ? ' ' + x.fix : ''}` : String(e)); };
+  let r: any;
+  try { r = m.tran(json, job.stop, job.maxStep); } catch (e) { fail(e); }
+  const tt = Float64Array.from(r.t as ArrayLike<number>);
+  const i0 = job.start > 0 ? tt.findIndex(x => x + 1e-15 >= job.start) : 0;
+  const from = i0 < 0 ? tt.length : i0;
+  const t = tt.slice(from);
+  const all = (r.series as { name: string; unit: string; values: ArrayLike<number> }[]).map(s => ({ name: s.name, unit: s.unit, values: Float64Array.from(s.values).slice(from) }));
+  const byName = new Map(all.map(s => [s.name, s.values]));
+  const find = (name: string) => name.endsWith('.') ? all.find(s => s.name.startsWith(name))?.values : byName.get(name);
+  return { t, all, series: probes.map(p => ({ name: p.label, unit: p.kind === 'i' ? 'A' : 'V', values: probeFromSeries(p, job.doc, map, find, t.length) ?? new Float64Array(t.length).fill(NaN) })) };
 }
 
 /** Runs a transient on a copy of the document. `tick` is called about every 30 ms with the progress (0..1); when it
@@ -97,7 +116,7 @@ export async function runTran(job: TranJob, tick?: (progress: number) => void | 
   // a part the JS engine has no model for is left open: the waveforms would be silently wrong
   const open = ld.find(x => x.code === 'E_MODEL' && /has no model/.test(x.message));
   if (open) throw new TranError(`${open.message.replace(/; (it is|they are) left open\.?$/, '')}, so this transient would be wrong. The WASM engine is not loaded (ui/src/engine/wasm/pkg missing or out of date); rebuild it with scripts/build-wasm.ps1.`);
-  const probes = only ? extra : [...probesOf(d), ...extra.filter(x => !d.probes.some(p => p.label === x.label))];
+  const probes = plotted(d, extra, only);
   const steps = Math.ceil((stop - start) / eng.dt()) + 2;
   // the sample buffers hold at most 4 M points; running on past that would only burn time with nothing recorded
   if (steps > 4_000_000) throw new TranError(`This run needs ${steps.toLocaleString('en-US')} steps of ${eng.dt().toPrecision(3)} s (the limit is 4,000,000). Shorten "Simulate for" or raise the maximum step.`);

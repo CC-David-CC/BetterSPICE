@@ -498,8 +498,10 @@ async function symbolsList(p: Json) {
 /** shell AnalysisResult -> the engine result shape (`t`/`f` + `series`) used by measure / get_waveform. */
 function shellToEngine(analysis: string, r: any): Json {
   if (r?.kind === 'op') return { analysis, rows: r.op.rows };
-  if (r?.kind === 'ac') return { analysis, f: Array.from(r.bode.f), series: r.bode.series.map((s: any) => ({ name: s.name, mag_db: Array.from(s.magDb), phase_deg: Array.from(s.phaseDeg) })) };
-  return { analysis, t: Array.from(r.waves.t), series: r.waves.series.map((s: any) => ({ name: s.name, unit: s.unit, values: Array.from(s.values) })) };
+  // the plot shows only the probes; the agent gets the probes first, then every other signal of the run (`all`)
+  const withAll = (shown: any[], all: any[] | undefined) => [...shown, ...(all ?? []).filter(a => !shown.some(s => s.name === a.name))];
+  if (r?.kind === 'ac') return { analysis, f: Array.from(r.bode.f), series: withAll(r.bode.series, r.bode.all).map((s: any) => ({ name: s.name, mag_db: Array.from(s.magDb), phase_deg: Array.from(s.phaseDeg) })) };
+  return { analysis, t: Array.from(r.waves.t), series: withAll(r.waves.series, r.waves.all).map((s: any) => ({ name: s.name, unit: s.unit, values: Array.from(s.values) })) };
 }
 
 /** Readable text of an HTML report (styles, scripts and embedded images dropped), at most `max` chars. */

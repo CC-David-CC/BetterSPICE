@@ -7,8 +7,9 @@ import type { BscDoc, BscPart, Diag as EDiag } from '@/engine/types';
 import { logActivity, docTitle, docSaved, highlight as uiHighlight, activeTool, agentPresence, followAI, lastAuthor as uiLastAuthor, type Author } from '@/state/ui';
 import type { AnalysisKind, AnalysisResult, Params, Series } from '@/panels/analysis/types';
 import { synthesize } from '@/panels/analysis/synthetic';
-import { engineTran, engineOp, engineStep, engineFft } from '@/panels/analysis/engineRun';
-import { probeFromSeries, type NetMap } from '@/panels/analysis/tranCore';
+import { engineTran, engineOp, engineStep, engineFft, stepPlan, withParam, chosen } from '@/panels/analysis/engineRun';
+import { plotted, type NetMap } from '@/panels/analysis/tranCore';
+import { pickProbes, pickBodeProbes, seriesFinder, internalVector, acLive } from '@/panels/analysis/probed';
 import { parseEng } from './format';
 import * as D from '@/agent/desktop';
 import { wasmAvailable, loadWasmModule, toDiags } from '@/engine/wasm';
@@ -201,64 +202,125 @@ export function analysisDoc(): { doc: Doc; offset: (at: [number, number]) => [nu
   return { doc: f.doc, offset: at => [at[0] + o[0], at[1] + o[1]] };
 }
 
-export async function runAnalysis(kind: AnalysisKind, params: Params, tran: Params = params, extra: BscProbe[] = []): Promise<AnalysisResult> {
+/** `all`: also keep every signal of the run for the "All signals" view (a WASM transient then runs in full instead of
+ *  computing only the probed series). `sweep`: the AC / DC tab's setup, for a parameter step that repeats that sweep. */
+export interface RunOpts { all?: boolean; sweep?: Params }
+
+/** Run an analysis on the open circuit. The result's plotted series are the circuit's probes plus `extra` (traces
+ *  cross-probed from the Analysis view), never every net at once; `waves.all` / `bode.all` keep the full set when
+ *  the engine returned it, `missing` names probes the result has no signal for. */
+export async function runAnalysis(kind: AnalysisKind, params: Params, tran: Params = params, extra: BscProbe[] = [], opts: RunOpts = {}): Promise<AnalysisResult> {
   await new Promise(r => setTimeout(r, 0));
   const d = analysisDoc().doc;
   const n = (s: string | undefined, def: number) => { const v = parseEng(s ?? ''); return isFinite(v) ? v : def; };
+  const probes = plotted(d, extra);
   if (D.isDesktop() && (kind === 'tran' || kind === 'op' || kind === 'ac' || kind === 'dc')) {
-    const r = await nativeAnalysis(kind, params, d);
-    // an accurate-mode (ngspice) transient: show the circuit's probes, named as in the schematic, instead of every
-    // net at once (supplies and signals on one axis); clicking a net still adds its trace (cross-probe below)
-    if (r.kind === 'tran' && (r as any).ngspice && Array.isArray((d as any).probes) && (d as any).probes.length) {
-      const all = [...r.waves.series];
-      const n0 = all.length;
-      await probedFromSeries(all, r.waves.t.length, (d as any).probes as BscProbe[], d);
-      if (all.length > n0) r.waves.series = all.slice(n0);
-    }
-    // cross-probe requests read the native run's own series; only a probe that resolves to none is run again
-    // in the analysis pool on the same circuit
-    if (r.kind === 'tran' && extra.length) {
-      const missing = await probedFromSeries(r.waves.series, r.waves.t.length, extra, d);
-      if (missing.length) {
-        const j = await engineTran(d, n(params.stop, 0.2), n(params.maxStep, 1e-6), n(params.start, 0), missing, true);
-        for (const s of j.series) r.waves.series.push({ ...s, values: resampleTo(j.t, s.values, r.waves.t) });
-      }
+    const r = await withProbes(await nativeAnalysis(kind, params, d), d, probes, params);
+    // a probe the native bs-engine run has no series for (a pin current of a multi-pin part) runs again in the
+    // analysis pool on the same circuit; never for an ngspice (vendor model) run, whose models the pool lacks
+    if (r.kind === 'tran' && !r.ngspice && r.missing?.length) {
+      const missing = probes.filter(p => r.missing!.includes(p.label));
+      const j = await engineTran(d, n(params.stop, 0.2), n(params.maxStep, 1e-6), n(params.start, 0), missing, true);
+      for (const s of j.series) if (s.values.some(v => isFinite(v))) r.waves.series.push({ ...s, values: resampleTo(j.t, s.values, r.waves.t) });
+      r.missing = r.missing.filter(l => !r.waves.series.some(s => s.name === l));
     }
     return r;
   }
   switch (kind) {
     case 'tran': {
       const t0 = performance.now();
-      const r = await engineTran(d, n(params.stop, 0.2), n(params.maxStep, 1e-6), n(params.start, 0), extra);
-      return { kind, waves: { t: r.t, xUnit: 's', series: r.series }, elapsedMs: performance.now() - t0 };
+      const r = await engineTran(d, n(params.stop, 0.2), n(params.maxStep, 1e-6), n(params.start, 0), extra, false, !!opts.all);
+      const missing = r.series.filter(s => !s.values.some(v => isFinite(v))).map(s => s.name);
+      return { kind, waves: { t: r.t, xUnit: 's', series: r.series.filter(s => !missing.includes(s.name)), all: r.all }, elapsedMs: performance.now() - t0, ...(missing.length ? { missing } : {}) };
     }
-    case 'op': return engineOp(d);
-    case 'step': return engineStep(d, params, tran);
-    case 'fft': return engineFft(d, params, tran);
+    case 'op': return withProbes(await engineOp(d), d, extra, params);
+    case 'step': return params.base === 'ac' || params.base === 'dc' ? stepSweep(params.base, d, params, probes, opts.sweep ?? {}) : engineStep(d, params, tran, extra);
+    case 'fft': return engineFft(d, params, tran, extra);
     case 'ac': case 'dc': {
       const r = await wasmSweep(kind, params, d);
-      return r ?? ({ ...synthesize(kind, params), synthetic: true } as AnalysisResult);
+      return r ? withProbes(r, d, probes, params) : ({ ...synthesize(kind, params), synthetic: true } as AnalysisResult);
     }
     default: return { ...synthesize(kind, params), synthetic: true } as AnalysisResult;
   }
 }
 
+/** Parameter step over an AC or DC sweep (WASM engine, the sweep's own setup): every probe once per value. */
+async function stepSweep(base: 'ac' | 'dc', d: Doc, p: Params, probes: BscProbe[], sweep: Params): Promise<AnalysisResult> {
+  const t0 = performance.now();
+  const { id, key, values } = stepPlan(d, p);
+  const runs: AnalysisResult[] = [];
+  for (const v of values) {
+    const dv = withParam(d, id, key, v);
+    const r = await wasmSweep(base, sweep, dv);
+    if (!r) throw new Error('A parameter step over an AC / DC sweep needs the WASM engine (ui/src/engine/wasm/pkg); rebuild it with scripts/build-wasm.ps1.');
+    runs.push(await withProbes(r, dv, probes, sweep));
+  }
+  const tag = (name: string, k: number) => `${name} · ${id}.${key} = ${values[k]}`;
+  if (base === 'ac') {
+    const bodes = runs.map(r => (r as Extract<AnalysisResult, { kind: 'ac' }>).bode);
+    const series = bodes.flatMap((b, k) => chosen(b.series, p.signal).map(s => ({ ...s, name: tag(s.name, k) })));
+    // shown as a Bode plot (magnitude and phase panes)
+    return { kind: 'ac', bode: { f: bodes[0].f, series }, elapsedMs: performance.now() - t0 };
+  }
+  const ws = runs.map(r => (r as Extract<AnalysisResult, { waves: unknown }>).waves);
+  const series = ws.flatMap((w, k) => chosen(w.series, p.signal).map(s => ({ ...s, name: tag(s.name, k), values: w.t.length === ws[0].t.length ? s.values : resampleTo(w.t, s.values, ws[0].t) })));
+  return { kind: 'step', waves: { t: ws[0].t, xUnit: ws[0].xUnit, series }, elapsedMs: performance.now() - t0 };
+}
+
+/** Narrow a full engine result to the probes (plus the setup's AC / DC "Output node"); the full set stays in `all`. */
+async function withProbes(r: AnalysisResult, d: Doc, probes: BscProbe[], params: Params): Promise<AnalysisResult> {
+  if (r.synthetic) return r;
+  const map = probes.some(x => x.kind !== 'i') ? await netMapOf(d) : null;
+  const want = (params.out || '').trim();
+  const byOut = <T extends { name: string }>(all: T[]) => { const f = seriesFinder(all, d, map); return f(want) ?? f(`V(${want})`); };
+  if (r.kind === 'op') {
+    // the table keeps every row; the probes go on top under their schematic labels
+    const rows = r.op.rows;
+    const { out } = pickProbes(rows.map(x => ({ name: x.name, unit: x.unit, values: [x.value] })), 1, probes, d, map);
+    const top = out.filter(s => !rows.some(x => x.name === s.name)).map(s => ({ name: s.name, value: Number(s.values[0]), unit: s.unit }));
+    return { ...r, op: { rows: [...top, ...rows] } };
+  }
+  if (r.kind === 'ac') {
+    const { out, missing } = pickBodeProbes(r.bode.series, r.bode.f.length, probes, d, map);
+    if (want) { const s = byOut(r.bode.series); if (!s) missing.push({ label: want, kind: 'v' }); else if (!out.some(x => x.name === s.name)) out.push(s); }
+    // "All signals" leaves out nodes with no small-signal response (supply rails, ground-tied nets, at the engine
+    // floor near -6000 dB); a probe on one still shows it
+    return { ...r, bode: { ...r.bode, series: out, all: r.bode.series.filter(acLive) }, missing: missing.map(x => x.label) };
+  }
+  if (r.kind === 'tran' || r.kind === 'dc') {
+    const all = r.waves.series;
+    const { out, missing } = pickProbes(all, r.waves.t.length, probes, d, map);
+    if (want && r.kind === 'dc') { const s = byOut(all); if (!s) missing.push({ label: want, kind: 'v' }); else if (!out.some(x => x.name === s.name)) out.push(s); }
+    return { ...r, waves: { ...r.waves, series: out, all }, missing: missing.map(x => x.label) };
+  }
+  return r;
+}
+
 /** Cross-probe traces ("I D_B1", "V N@…") from a full engine run (native / WASM tran: every net and part current),
  *  pushed onto `series` under the probe's label with the engine's own values; returns the probes no series resolves. */
 export async function probedFromSeries(series: Series[], len: number, extra: BscProbe[], d: Doc): Promise<BscProbe[]> {
-  // ngspice upper-cases node names (INA_REF_1k -> V(INA_REF_1K)): exact match first, then case-insensitive
-  const up = (s: string) => s.toUpperCase();
-  const find = (name: string) => (name.endsWith('.')
-    ? series.find(s => s.name.startsWith(name)) ?? series.find(s => up(s.name).startsWith(up(name)))
-    : series.find(s => s.name === name) ?? series.find(s => up(s.name) === up(name)))?.values as Float64Array | undefined;
   const map = extra.some(x => x.kind !== 'i') ? await netMapOf(d) : null;
-  const missing: BscProbe[] = [];
-  for (const x of extra) {
-    if (series.some(s => s.name === x.label)) continue;
-    const values = probeFromSeries(x, d, map, find, len);
-    if (values) series.push({ name: x.label, unit: x.kind === 'i' ? 'A' : 'V', values }); else missing.push(x);
-  }
+  const todo = extra.filter(x => !series.some(s => s.name === x.label));
+  const { out, missing } = pickProbes(series, len, todo, d, map);
+  series.push(...out);
   return missing;
+}
+
+/** Cross-probe from a finished run that kept every signal (`all`): the new traces without running again. Null when the
+ *  result has no full set (the caller runs the analysis again with the trace). */
+export async function addTracesFromAll(r: AnalysisResult, extra: BscProbe[]): Promise<{ result: AnalysisResult; missing: string[] } | null> {
+  const d = analysisDoc().doc;
+  const map = extra.some(x => x.kind !== 'i') ? await netMapOf(d) : null;
+  if ((r.kind === 'tran' || r.kind === 'dc') && r.waves.all) {
+    const { out, missing } = pickProbes(r.waves.all, r.waves.t.length, extra.filter(x => !r.waves.series.some(s => s.name === x.label)), d, map);
+    return { result: { ...r, waves: { ...r.waves, series: [...r.waves.series, ...out] } }, missing: missing.map(x => x.label) };
+  }
+  if (r.kind === 'ac' && r.bode.all) {
+    // the full AC set (r.bode.all) drops dead nodes; look the trace up in it
+    const { out, missing } = pickBodeProbes(r.bode.all, r.bode.f.length, extra.filter(x => !r.bode.series.some(s => s.name === x.label)), d, map);
+    return { result: { ...r, bode: { ...r.bode, series: [...r.bode.series, ...out] } }, missing: missing.map(x => x.label) };
+  }
+  return null;
 }
 
 /** bs-engine's net map of the circuit (WASM netMap), null when the pkg is missing or fails. */
@@ -268,7 +330,8 @@ async function netMapOf(d: Doc): Promise<NetMap | null> {
   catch { return null; }
 }
 
-/** AC / DC sweep on the Rust engine compiled to WASM (bs-wasm `ac`, `dcSweep`). Null when the package is absent. */
+/** AC / DC sweep on the Rust engine compiled to WASM (bs-wasm `ac`, `dcSweep`): every node and current it returns
+ *  (withProbes narrows the plot to the probes). Null when the package is absent. */
 async function wasmSweep(kind: 'ac' | 'dc', p: Params, d: Doc): Promise<AnalysisResult | null> {
   if (!wasmAvailable()) return null;
   const m = await loadWasmModule();
@@ -288,23 +351,16 @@ async function wasmSweep(kind: 'ac' | 'dc', p: Params, d: Doc): Promise<Analysis
     throw new Error(ds[0]?.message ?? 'The engine could not run the sweep.');
   }
   if (typeof r === 'string') r = JSON.parse(r);
+  // a successful run clears the previous run's errors
+  if (C.docDiags.peek().some(x => x.source === 'wasm-analysis')) C.docDiags.value = C.docDiags.peek().filter(x => x.source !== 'wasm-analysis');
   const ms = performance.now() - t0;
-  const pick = <T extends { name: string }>(all: T[]): T[] => {
-    // the requested output, else named nets (labels / probes), else the first few nodes
-    const want = (p.out || '').trim();
-    const byOut = all.filter(x => want && (x.name === want || x.name === `V(${want})` || x.name.toLowerCase() === want.toLowerCase()));
-    if (byOut.length) return byOut;
-    const named = all.filter(x => !/^V\(N@/.test(x.name) && !/^I\(/.test(x.name));
-    return (named.length ? named : all).slice(0, 6);
-  };
-  // nodes with no small-signal response (supply rails, ground-tied nets) sit at the engine floor (about -6000 dB): leave them out
-  const live = (x: { magDb: Float64Array }) => { let mx = -Infinity; for (const v of x.magDb) if (v > mx) mx = v; return mx > -200; };
-  if (kind === 'ac') return { kind, elapsedMs: ms, bode: { f: Float64Array.from(r.f ?? []), series: pick((r.series ?? []).map((s: any) => ({ name: s.name, magDb: Float64Array.from(s.mag_db ?? s.magDb ?? []), phaseDeg: Float64Array.from(s.phase_deg ?? s.phaseDeg ?? []) })).filter(live)) } };
+  if (kind === 'ac') return { kind, elapsedMs: ms, bode: { f: Float64Array.from(r.f ?? []), series: (r.series ?? []).map((s: any) => ({ name: s.name, magDb: Float64Array.from(s.mag_db ?? s.magDb ?? []), phaseDeg: Float64Array.from(s.phase_deg ?? s.phaseDeg ?? []) })) } };
   const unit = d.parts.find(x => x.id === src)?.type.startsWith('i') ? 'A' : 'V';
-  return { kind, elapsedMs: ms, waves: { t: Float64Array.from(r.t ?? []), xUnit: unit, series: pick((r.series ?? []).map((s: any) => ({ name: s.name, unit: s.unit, values: Float64Array.from(s.values ?? []) }))) } };
+  return { kind, elapsedMs: ms, waves: { t: Float64Array.from(r.t ?? []), xUnit: unit, series: (r.series ?? []).map((s: any) => ({ name: s.name, unit: s.unit, values: Float64Array.from(s.values ?? []) })) } };
 }
 
-/** Native engine (bs-engine on a worker thread in the desktop app, AG2's `simulate` command). */
+/** Native engine (bs-engine on a worker thread in the desktop app, AG2's `simulate` command; ngspice for circuits with
+ *  vendor models). Every signal of the run except ngspice's subcircuit internals; withProbes picks the probes. */
 async function nativeAnalysis(kind: 'tran' | 'op' | 'ac' | 'dc', p: Params, d: Doc): Promise<AnalysisResult> {
   const t0 = performance.now();
   const args: Record<string, unknown> =
@@ -321,24 +377,26 @@ async function nativeAnalysis(kind: 'tran' | 'op' | 'ac' | 'dc', p: Params, d: D
   // a successful run clears the previous run's errors
   if (C.docDiags.peek().some(x => x.source === 'native')) C.docDiags.value = C.docDiags.peek().filter(x => x.source !== 'native');
   const ms = performance.now() - t0;
+  const ngspice = r.engine === 'ngspice';
+  // accurate-mode (ngspice) runs can return every node and source inside the vendor subcircuits too
+  // (V(XU9_A.21), V(A.XU9_A.XCLAWN.AG1#BRANCH_1_0), I(B.XU9_A.XCL_AMP.BGVO+), hundreds per op-amp): never kept
+  const keep = (s: any) => !internalVector(String(s.name));
   if (kind === 'ac') {
-    return { kind, elapsedMs: ms, bode: { f: Float64Array.from(r.f ?? []), series: (r.series ?? []).map((s: any) => ({ name: s.name, magDb: Float64Array.from(s.mag_db ?? []), phaseDeg: Float64Array.from(s.phase_deg ?? []) })) } };
+    return { kind, elapsedMs: ms, ngspice, bode: { f: Float64Array.from(r.f ?? []), series: (r.series ?? []).filter(keep).map((s: any) => ({ name: s.name, magDb: Float64Array.from(s.mag_db ?? []), phaseDeg: Float64Array.from(s.phase_deg ?? []) })) } };
   }
   if (kind === 'op') {
     const rows: { name: string; value: number; unit: string }[] = [];
-    (r.net_names ?? []).forEach((nm: string, i: number) => { if (nm && i > 0) rows.push({ name: `V(${nm})`, value: r.node_v[i], unit: 'V' }); });
+    (r.net_names ?? []).forEach((nm: string, i: number) => { if (nm && i > 0 && !internalVector(`V(${nm})`)) rows.push({ name: `V(${nm})`, value: r.node_v[i], unit: 'V' }); });
     (r.part_ids ?? []).forEach((id: string, i: number) => {
       const pi = r.pin_i?.[i]; if (pi?.length) rows.push({ name: `I(${id})`, value: pi[0], unit: 'A' });
       if (typeof r.power?.[i] === 'number') rows.push({ name: `P(${id})`, value: r.power[i], unit: 'W' });
     });
-    return { kind, elapsedMs: ms, op: { rows } };
+    // ngspice reports branch currents by vector name (I(V1), I(RLOAD)), not per part
+    for (const [nm, v] of Object.entries(r.currents ?? {})) if (!internalVector(nm) && typeof v === 'number') rows.push({ name: nm, value: v, unit: 'A' });
+    return { kind, elapsedMs: ms, ngspice, op: { rows } };
   }
-  // accurate-mode (ngspice) runs return every node and source inside the vendor subcircuits too
-  // (V(XU9_A.21), V(A.XU9_A.XCLAWN.AG1#BRANCH_1_0), I(B.XU9_A.XCL_AMP.BGVO+), hundreds per op-amp): keep the
-  // circuit's own nets and parts, so the plot shows the probes instead of a wall of model internals
-  const internal = (name: string) => /^[VI]\((?:[AB]\.)?X[^.()]*\./i.test(name);
-  return { kind, elapsedMs: ms, ngspice: r.engine === 'ngspice', waves: { t: Float64Array.from(r.t ?? []), xUnit: kind === 'tran' ? 's' : (C.doc.peek().parts.find(q => q.id === p.source)?.type?.startsWith('i') ? 'A' : 'V'),
-    series: (r.series ?? []).filter((s: any) => !internal(String(s.name))).map((s: any) => ({ name: s.name, unit: s.unit, values: Float64Array.from(s.values ?? []) })) } } as AnalysisResult;
+  return { kind, elapsedMs: ms, ngspice, waves: { t: Float64Array.from(r.t ?? []), xUnit: kind === 'tran' ? 's' : (d.parts.find(q => q.id === p.source)?.type?.startsWith('i') ? 'A' : 'V'),
+    series: (r.series ?? []).filter(keep).map((s: any) => ({ name: s.name, unit: s.unit, values: Float64Array.from(s.values ?? []) })) } } as AnalysisResult;
 }
 
 // Another circuit (open, example, tab switch): results and errors of analyses on the previous one no longer apply.

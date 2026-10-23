@@ -239,6 +239,7 @@ table.meas tr.sel td { color: var(--accent-text); }
 .an-body { flex: 1; position: relative; min-height: 0; min-width: 0; }
 .an-empty { position: absolute; inset: 0; display: grid; place-content: center; gap: 6px; text-align: center; color: var(--muted); padding: 16px; }
 .an-empty b { color: var(--text); font-size: 15px; }
+.an-missing { position: absolute; right: 10px; bottom: 28px; padding: 2px 8px; border-radius: 4px; background: color-mix(in srgb, var(--warn) 14%, var(--panel, transparent)); color: var(--text); font-size: 11px; pointer-events: none; }
 .op-wrap { position: absolute; inset: 0; overflow: auto; padding: 14px 18px; }
 table.meas.op { max-width: 420px; }
 
