@@ -147,6 +147,17 @@ fn main() -> ExitCode {
         let list = if known.is_empty() { "it takes no options".to_string() } else { format!("known: {}", known.iter().map(|k| if k.len() == 1 { format!("-{k}") } else { format!("--{k}") }).collect::<Vec<_>>().join(", ")) };
         return usage_err(&format!("unknown option `{o}` for `{cmd}` ({list})"));
     }
+    // a second file (`bspice op a.bsc b.bsc`) was silently ignored
+    let max_pos = match cmd.as_str() {
+        "op" | "tran" | "ac" | "dc" | "render" | "export-spice" | "ngspice" | "report" | "verify" => Some(1),
+        "verify-status" | "verify-vendor" | "verify-approx" | "mcp" | "serve" | "help" | "version" | "--version" => Some(0),
+        _ => None, // validate takes several targets; tline-calc takes key=value words; parts / import / models parse their own
+    };
+    if let Some(n) = max_pos {
+        if args.pos.len() > n {
+            return usage_err(&format!("`{cmd}` takes {} but got: {}", if n == 0 { "no file arguments".to_string() } else { "one file".to_string() }, args.pos.join(" ")));
+        }
+    }
     // `bspice tran --help` printed "tran needs a .bsc file" (exit 2); show the usage instead
     if args.flags.iter().any(|f| f == "help" || f == "h") && !matches!(cmd.as_str(), "parts" | "import" | "models") {
         println!("{USAGE}");
@@ -249,21 +260,27 @@ fn collect_bsc(p: &Path, out: &mut Vec<PathBuf>) {
 }
 
 fn cmd_validate(args: &Args) -> ExitCode {
-    let Some(target) = args.pos.first() else { return usage_err("validate needs a .bsc file or a folder") };
-    let p = Path::new(target);
-    if !p.exists() {
-        print_diags(Some(target), &[DiagJson::error("E_FILE", format!("{target} does not exist."), "Pass an existing .bsc file or folder (paths are relative to the current directory).")]);
-        return ExitCode::from(1);
+    if args.pos.is_empty() {
+        return usage_err("validate needs a .bsc file or a folder");
     }
+    let target = args.pos.join(" ");
     let mut files = vec![];
-    if p.is_file() {
-        // a file named on the command line is always validated, whatever its extension
-        files.push(p.to_path_buf());
-    } else {
-        collect_bsc(p, &mut files);
+    // every file or folder named (`validate a.bsc b.bsc` used to check only a.bsc)
+    for t in &args.pos {
+        let p = Path::new(t);
+        if !p.exists() {
+            print_diags(Some(t), &[DiagJson::error("E_FILE", format!("{t} does not exist."), "Pass an existing .bsc file or folder (paths are relative to the current directory).")]);
+            return ExitCode::from(1);
+        }
+        if p.is_file() {
+            // a file named on the command line is always validated, whatever its extension
+            files.push(p.to_path_buf());
+        } else {
+            collect_bsc(p, &mut files);
+        }
     }
     if files.is_empty() {
-        print_diags(Some(target), &[DiagJson::warning("E_FILE", format!("No .bsc files found in {target}."), "Point validate at a folder containing .bsc circuits.")]);
+        print_diags(Some(&target), &[DiagJson::warning("E_FILE", format!("No .bsc files found in {target}."), "Point validate at a folder containing .bsc circuits.")]);
         return ExitCode::SUCCESS;
     }
     let (mut n_err, mut n_warn, mut bad_files) = (0, 0, 0);

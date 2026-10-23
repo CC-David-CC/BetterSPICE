@@ -391,6 +391,18 @@ fn malformed_numbers_are_errors_not_defaults() {
 }
 
 #[test]
+fn extra_and_multiple_file_arguments() {
+    let f = fixture("rc.bsc");
+    let (code, _, err) = run(&["op", &f, "other.bsc"]);
+    assert_eq!(code, Some(2), "{err}");
+    assert!(err.contains("other.bsc"));
+    // validate checks every target named
+    let (code, out, _) = run(&["validate", &f, &fixture("noground.bsc")]);
+    assert_eq!(code, Some(1), "{out}");
+    assert!(out.contains("E_NO_GROUND"));
+}
+
+#[test]
 fn subcommand_help_prints_usage() {
     let (code, out, _) = run(&["tran", "--help"]);
     assert_eq!(code, Some(0));
