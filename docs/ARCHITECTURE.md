@@ -101,6 +101,7 @@ Required codes (detect **before** solving where possible):
 | `E_NEWTON` | Newton did not converge: names the device(s) with the largest update, their pin voltages, time and step |
 | `E_TIMESTEP` | step fell below minimum: names the device driving it and the time |
 | `E_MODEL` | model missing or unsupported construct (names file, line, construct) |
+| `E_NUMERIC` | a result is not a finite number (a model overflowed, e.g. a parameter near 1e308 / 1e-308): names the part and pin, or the net; op, tran and live stop instead of returning NaN |
 
 Before reporting `E_NEWTON` the engine must have tried: voltage limiting, step halving down to 1e-15 s, gmin stepping and source stepping (for the DC point).
 
