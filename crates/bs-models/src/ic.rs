@@ -875,7 +875,12 @@ pub fn validate_ic(w: &mut Worker, job: &Job, lib: &Library, deck: &Deck, conv: 
         let b = generic_bench(pins.len());
         let mut o = w.run_status(job, lib, deck, conv, &b, 'X', name, missing);
         let _ = w.take_plots();
-        o.reason = if o.status == "works" || o.status == "converted" { format!("Runs (operating point); no pin roles for a {class:?} bench with {} pins.", pins.len()) } else { o.reason };
+        if o.status == "works" || o.status == "converted" {
+            // only an operating point ran: no class behaviour shown, not a pass (mostly building blocks
+            // filed under an IC kind)
+            o.reason = format!("Runs ({}, operating point only), but no pin roles for a {class:?} bench with {} pins ({}).", o.status, pins.len(), pins.join(" "));
+            o.status = "broken".into();
+        }
         return o;
     }
     match class {
