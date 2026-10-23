@@ -282,6 +282,16 @@ fn easyeda_v2_and_v3_give_the_same_circuit() {
 }
 
 #[test]
+fn report_without_modelled_components_has_no_share() {
+    // one resistor whose library symbol has no pins: skipped, nothing needs a model ("0 matched (100%)" read wrong)
+    let sch = r#"(kicad_sch (version 20231120) (generator "eeschema") (uuid "u1") (paper "A4") (lib_symbols (symbol "Device:R")) (symbol (lib_id "Device:R") (at 100 50 0) (unit 1) (uuid "a1") (property "Reference" "R1" (at 100 40 0)) (property "Value" "10k" (at 100 60 0))))"#;
+    let r = import("only-skipped.kicad_sch", sch.as_bytes(), &MemFiles::default(), &Options { add_supplies: false, flat: true, schematic: None }).unwrap_or_else(|d| panic!("{:?}", d.iter().map(|x| x.message.clone()).collect::<Vec<_>>()));
+    let s = r.report["summary"].as_str().unwrap();
+    assert!(s.contains("0 matched (none needs a model)"), "{s}");
+    assert!(r.report["matchedPercent"].is_null(), "{}", r.report["matchedPercent"]);
+}
+
+#[test]
 #[ignore]
 fn dump_synthetic_easyeda() {
     std::fs::write(std::env::temp_dir().join("bs_div.epro"), zip(&v2_entries())).unwrap();
