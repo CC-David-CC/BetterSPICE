@@ -258,6 +258,11 @@ fn verify_circuit_reports_bad_input_as_a_result() {
     let v = block(commands::verify_circuit("{".into(), None)).unwrap();
     assert_eq!(v["pass"], false, "{v}");
     assert!(v["error"].as_str().is_some_and(|m| !m.is_empty()), "{v}");
+    if bs_ngspice::find_library().is_some() {
+        // structured diags, not Rust debug text
+        assert!(v["diags"].is_array() && v["diags"][0]["code"].is_string(), "{v}");
+        assert!(v["error"].as_str().unwrap().contains("not valid"), "{v}");
+    }
     let v = block(commands::verify_circuit(RC.into(), Some("Z:/no/such/dir/x.bsc".into()))).unwrap();
     assert!(v.is_object(), "{v}");
 }

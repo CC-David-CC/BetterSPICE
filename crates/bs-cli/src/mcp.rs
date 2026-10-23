@@ -842,11 +842,11 @@ pub fn verify_doc(json: &str, path: Option<&std::path::Path>) -> Value {
         Ok(mut f) => {
             let d = bs_engine::hier::resolve_sheet_files(&mut f, base, 0);
             if bs_engine::diag::has_errors(&d) {
-                return json!({"file": file, "pass": false, "error": "The circuit's sheet files do not load; fix them first (get_diags).", "diags": format!("{d:?}")});
+                return json!({"file": file, "pass": false, "error": format!("The circuit's sheet files do not load: {}", first_message(&d)), "diags": diag_values(&d)});
             }
             bs_engine::circuit::netlist(f)
         }
-        Err(d) => return json!({"file": file, "pass": false, "error": "The circuit does not load in bs-engine; fix the errors from get_diags first.", "diags": format!("{d:?}")}),
+        Err(d) => return json!({"file": file, "pass": false, "error": format!("The circuit does not load in bs-engine: {}", first_message(&d)), "diags": diag_values(&d)}),
     };
     let sidecar = path.map(bs_verify::spec_path).filter(|p| p.is_file());
     let spec = match &sidecar {
@@ -893,6 +893,13 @@ pub fn accurate_needed(json: &str) -> bool {
 
 fn diag_values(d: &[bs_engine::Diag]) -> Value {
     serde_json::to_value(d).unwrap_or(Value::Array(vec![]))
+}
+
+/// The first error's message and fix (verify_circuit used to return the diags as Rust debug text).
+fn first_message(d: &[bs_engine::Diag]) -> String {
+    let v = diag_values(d);
+    let first = v.as_array().and_then(|a| a.iter().find(|x| x["severity"] == "Error").or(a.first()).cloned()).unwrap_or(Value::Null);
+    format!("{} {}", first["message"].as_str().unwrap_or("see diags"), first["fix"].as_str().unwrap_or("")).trim().to_string()
 }
 
 /// Run `analysis` on the vendor-model deck. Err = Diag[] as JSON (the shape the native path rejects with).

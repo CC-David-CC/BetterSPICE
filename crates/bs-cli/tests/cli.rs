@@ -539,19 +539,22 @@ fn mcp_says_why_it_works_headless_when_the_app_is_unreachable() {
 fn hub_fails_waiting_requests_when_the_window_goes_away() {
     use bs_cli::hub::{Hub, UiLink, UiRequest, E_NO_UI};
     use std::sync::Arc;
-    struct Silent;
+    // never answers; tells the test when the request has reached the window
+    struct Silent(std::sync::Mutex<std::sync::mpsc::Sender<()>>);
     impl UiLink for Silent {
         fn send(&self, _req: &UiRequest) -> Result<(), String> {
+            let _ = self.0.lock().unwrap().send(());
             Ok(())
         }
     }
+    let (sent_tx, sent_rx) = std::sync::mpsc::channel();
     let hub = Hub::new("secret-token-123456".into(), None, false, "test");
-    hub.set_ui(Arc::new(Silent));
+    hub.set_ui(Arc::new(Silent(std::sync::Mutex::new(sent_tx))));
     hub.emit("bridge.ready", json!({}));
     let h = hub.clone();
     let t0 = std::time::Instant::now();
     let waiter = std::thread::spawn(move || h.request_ui("simulate", json!({}), "ai:t", Duration::from_secs(600)));
-    std::thread::sleep(Duration::from_millis(200));
+    sent_rx.recv_timeout(Duration::from_secs(10)).expect("the request reached the window");
     hub.emit("bridge.closed", json!({}));
     let r = waiter.join().unwrap();
     let e = r.expect_err("the request must fail");
