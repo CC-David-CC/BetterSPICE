@@ -20,6 +20,8 @@ await page.evaluateOnNewDocument(rc => {
     unregisterCallback(id) { cbs.delete(id); },
     async invoke(cmd, args) {
       calls.push([cmd, args]);
+      if (window.__mock.fail?.[cmd]) throw window.__mock.fail[cmd];
+      if (cmd === 'save_file' && window.__mock.cancelSave) return null;
       switch (cmd) {
         case 'plugin:event|listen': { const l = listeners.get(args.event) || []; l.push(args.handler); listeners.set(args.event, l); return args.handler; }
         case 'plugin:event|unlisten': return null;
@@ -76,6 +78,23 @@ await ev(() => { window.__mock.calls.length = 0; window.__mock.emit('app://save-
 await sleep(1500);
 const closeCalls = await ev(() => window.__mock.calls.map(c => c[0]).filter(c => c === 'save_file' || c === 'close_now'));
 res.saveThenClose = closeCalls.includes('save_file') && closeCalls[closeCalls.length - 1] === 'close_now';
+// Save cancelled in the Save As dialog: the window stays open and says so
+await ev(() => {
+  const C = window.__bsState.C;
+  C.applyOps([{ op: 'set', id: 'R1', key: 'r', value: 3300 }], 'user');
+  window.__mock.calls.length = 0; window.__mock.cancelSave = true;
+  window.__mock.emit('app://save-and-close', null);
+});
+await sleep(1200);
+const c2 = await ev(() => window.__mock.calls.map(c => c[0]));
+res.cancelledSaveKeepsWindow = c2.includes('save_file') && !c2.includes('close_now') && await ev(() => document.body.innerText.includes('Close cancelled'));
+// the guard cannot be armed: say so once
+await ev(() => { window.__mock.cancelSave = false; window.__mock.fail = { set_dirty: 'mock IPC failure' };
+  const C = window.__bsState.C; const clean = C.docs.peek().find(t => !t.dirty); if (clean) C.switchTab(clean.id);
+  C.applyOps([{ op: 'set', id: 'R1', key: 'r', value: 4700 }], 'user'); });
+await sleep(600);
+res.guardFailureToast = await ev(() => document.body.innerText.includes('Unsaved-changes protection is off'));
+await ev(() => { window.__mock.fail = {}; });
 const errors = takeErrors();
 console.log(JSON.stringify({ res, dirtyCalls: dirtyCalls.slice(0, 3), tabs: s.tabs, errors }, null, 1));
 await browser.close();
