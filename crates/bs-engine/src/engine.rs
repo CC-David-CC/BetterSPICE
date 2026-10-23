@@ -1011,7 +1011,8 @@ impl Engine {
         // before is a cycle (a comparator and the switch it drives in a relaxation oscillator has no
         // stable DC point): stop there with a warning instead of 20 rounds of the full ladder (a DC
         // sweep of voltage-to-frequency-integrator spent 110 000 Newton iterations per point on it)
-        let mut seen: Vec<Vec<f64>> = Vec::new();
+        // the states the solve above used count as seen: A -> B -> A is caught after one re-solve
+        let mut seen: Vec<Vec<f64>> = vec![self.devs.iter().flat_map(|d| d.save()).collect()];
         for _round in 0..20 {
             let a = AcceptCtx { x: &self.x, x_prev: &self.x_prev, st: &self.st, t: 0.0, t_prev: 0.0, dc: true };
             let mut changed = false;
