@@ -19,11 +19,27 @@ for (let i = 0; i < RUNS; i++) {
   cdp.on('Network.loadingFinished', e => { const r = reqs.get(e.requestId); if (r) { r.t1 = e.timestamp; r.bytes = e.encodedDataLength; } });
   let navT0 = 0;
   cdp.on('Network.requestWillBeSent', e => { if (!navT0 && e.type === 'Document') navT0 = e.timestamp; });
+  const prof = has('--profile') && i === 0;
+  if (prof) { await cdp.send('Profiler.enable'); await cdp.send('Profiler.setSamplingInterval', { interval: 200 }); await cdp.send('Profiler.start'); }
   const t0 = Date.now();
   await page.goto(URL0 + '?e2e=1', { waitUntil: 'load', timeout: 60000 });
   await page.waitForFunction(() => !!window.__bs && !!window.__bsState && !!window.__bsEditor, { timeout: 30000, polling: 10 });
   const ready = Date.now() - t0;
   const engine = await page.waitForFunction(() => window.__bsState.S.engineName.peek() === 'wasm', { timeout: 30000, polling: 10 }).then(() => Date.now() - t0).catch(() => NaN);
+  if (prof) {
+    // top self time on the main thread from navigation to engine ready, by function and by script
+    const { profile: p } = await cdp.send('Profiler.stop');
+    const byId = new Map(p.nodes.map(x => [x.id, x]));
+    const fn = new Map(), file = new Map(); let total = 0;
+    p.samples.forEach((id, k) => {
+      const nd = byId.get(id), d = p.timeDeltas[k] || 0, cf = nd.callFrame; total += d;
+      const f = (cf.url.split('/').pop() || '(native)').replace(/-[\w-]{8}\.js$/, '.js');
+      const key = `${cf.functionName || '(anon)'} ${f}:${cf.lineNumber + 1}`;
+      fn.set(key, (fn.get(key) || 0) + d); file.set(f, (file.get(f) || 0) + d);
+    });
+    const top = (m, n) => [...m].sort((a, b) => b[1] - a[1]).slice(0, n).map(([k, v]) => `  ${(v / 1000).toFixed(0).padStart(5)} ms  ${k}`).join('\n');
+    console.log(`profile (${(total / 1000).toFixed(0)} ms sampled)\nby script:\n${top(file, 12)}\nby function:\n${top(fn, 20)}`);
+  }
   await sleep(1500); // let lazy loads that follow startup (catalog, examples) show up in the request list
   const nav = await page.evaluate(() => {
     const n = performance.getEntriesByType('navigation')[0];

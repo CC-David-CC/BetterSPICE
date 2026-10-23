@@ -41,7 +41,9 @@ function placePart(p: TaxPart) {
   activeTool.value = 'place'; editor.place(p.type, p.variant);
 }
 // the part gets what Assign model would give it (library file for Simulate, fitted values, pin map), not just a name
-const fmtCount = (n: number) => n.toLocaleString('en-US');
+// one formatter: toLocaleString builds a new one per call (~10 ms of the library's first render at startup)
+const COUNT_FMT = new Intl.NumberFormat('en-US');
+const fmtCount = (n: number) => COUNT_FMT.format(n);
 
 /** Active hotkey of a part type (from the command registry), so the tree only shows keys that really work. */
 function activeKey(type: string): string | undefined {
