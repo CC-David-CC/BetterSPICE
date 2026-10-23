@@ -11,7 +11,7 @@ import fs from 'node:fs';
 import path from 'node:path';
 import { launch, sleep, writeJson, opt, root } from './lib.mjs';
 
-const only = (opt('--only', '') || 'roundtrip,fuzz,ops,ctx,empty,big').split(',');
+const only = (opt('--only', '') || 'roundtrip,fuzz,ops,ctx,empty,big,panels').split(',');
 let seed = Number(opt('--seed', 3));
 const rnd = () => ((seed = (seed * 1103515245 + 12345) % 2147483648) / 2147483648);
 const pick = a => a[Math.floor(rnd() * a.length)];
@@ -287,6 +287,45 @@ if (only.includes('empty') || only.includes('big')) {
     out[which] = res;
   }
   fs.rmSync(dl, { recursive: true, force: true });
+}
+
+/* ------------------------------------------------------------ panels: overview minimap, split, dock tabs */
+if (only.includes('panels')) {
+  const big = fs.readFileSync(path.join(root, 'projects/big-board/replica/big-board-fixed.bsc'), 'utf8');
+  await boot();
+  await ev(big => { window.__bsState.S.pause(); window.__bsState.C.openDoc(big, 'MainBoard (read-only QA copy)'); }, big);
+  await sleep(800);
+  const mm = await ev(() => { const m = document.querySelector('.bs-minimap'); const r = m?.getBoundingClientRect(); return r && r.width ? { x: r.left, y: r.top, w: r.width, h: r.height } : null; });
+  report(!!mm, 'overview minimap shows by itself on a 341-part sheet');
+  if (mm) {
+    const v0 = await ev(() => JSON.stringify(window.__bsState.C.view.peek()));
+    await page.mouse.click(mm.x + 15, mm.y + 15); await sleep(300);
+    const v1 = await ev(() => JSON.stringify(window.__bsState.C.view.peek()));
+    report(v0 !== v1, 'clicking the minimap moves the view');
+    await page.mouse.move(mm.x + 20, mm.y + 20); await page.mouse.down();
+    for (let i = 1; i <= 5; i++) { await page.mouse.move(mm.x + 20 + i * 20, mm.y + 20 + i * 15); await sleep(30); }
+    await page.mouse.up(); await sleep(200);
+    report(v1 !== await ev(() => JSON.stringify(window.__bsState.C.view.peek())), 'dragging in the minimap moves the view');
+    await shot('qa-minimap-big');
+  }
+  // split view and back, dock tabs, with the big sheet open: no errors, canvas keeps a size
+  for (const id of ['view.split', 'view.bode', 'view.fft', 'view.logic', 'view.diagnostics', 'view.activity', 'view.scope', 'view.analysis', 'view.schematic']) {
+    await ev(async id => { await window.__bs.run(id); }, id); await sleep(350);
+    const sz = await ev(() => { const c = window.__bsEditor?.canvas.getBoundingClientRect(); return c ? [Math.round(c.width), Math.round(c.height)] : null; });
+    const errs = takeErrors();
+    report(!errs.length, `big sheet: ${id}`, `canvas ${sz} ${errs.join(' / ')}`);
+  }
+  await ev(async () => { await window.__bs.openExamplePath('basics/rc-charge.bsc'); }); await sleep(500);
+  const mstate = () => ev(() => { const m = document.querySelector('.bs-minimap'), t = document.querySelector('.bs-maptoggle'); return { map: !!m && m.getBoundingClientRect().width > 0, toggle: !!t && t.getBoundingClientRect().width > 0 }; });
+  const s0 = await mstate();
+  report(!s0.map && s0.toggle, 'small sheet: minimap hidden, Overview toggle offered', JSON.stringify(s0));
+  await page.click('.bs-maptoggle').catch(() => {}); await sleep(300);
+  const s1 = await mstate();
+  report(s1.map && !s1.toggle, 'Overview shows the minimap', JSON.stringify(s1));
+  await page.click('.bs-minimap .bar button').catch(() => {}); await sleep(300);
+  const s2 = await mstate();
+  report(!s2.map && s2.toggle, 'Hide hides it again', JSON.stringify(s2));
+  takeErrors();
 }
 
 writeJson('editor', out);
