@@ -798,6 +798,27 @@ try {
     check('user parts "LM358/A" and "LM358-A" get their own files (saving one does not overwrite the other)', u.files[0] !== u.files[1] && u.files[2] === u.files[0] && u.both.join() === 'E2ELM358-A,E2ELM358/A', JSON.stringify(u));
   });
 
+  /* ---------------------------------------------------------- big group transforms stay fast */
+  await run('big rotate', async () => {
+    await boot();
+    // the big-board replica (341 parts, 941 wires), read from disk and never saved: rotating every part as a group
+    // re-routes hundreds of long wires through a dense sheet; that took 52 s before the route search had a budget
+    const big = fs.readFileSync(path.join(root, 'projects', 'big-board', 'replica', 'big-board-fixed.bsc'), 'utf8');
+    const r = await ev(big => {
+      const { C, S } = window.__bsState;
+      C.openDoc(big, 'MainBoard (read-only e2e copy)'); S.pause();
+      const before = JSON.stringify(C.root.peek());
+      C.select(C.doc.peek().parts.map(p => p.id)); // parts only: every attached wire is re-routed (rubber band)
+      const t0 = performance.now(); C.rotateSelection(); const ms = performance.now() - t0;
+      const changed = JSON.stringify(C.root.peek()) !== before;
+      C.undo();
+      const restored = JSON.stringify(C.root.peek()) === before;
+      C.newDoc();
+      return { ms: Math.round(ms), changed, restored };
+    }, big);
+    check('rotating the 341 parts of the big-board replica as a group takes under 3 s and undoes exactly', r.ms < 3000 && r.changed && r.restored, JSON.stringify(r));
+  });
+
   /* ---------------------------------------------------------- lazily loaded dialogs open a second time */
   await run('lazy dialogs reopen', async () => {
     await boot();
