@@ -565,3 +565,73 @@ fn hub_fails_waiting_requests_when_the_window_goes_away() {
     let e = hub.request_ui("get_circuit", json!({}), "ai:t", Duration::from_secs(600)).unwrap_err();
     assert_eq!(e.code, E_NO_UI);
 }
+
+/// `bspice report --fft <label>` with a probe the circuit does not have silently analysed the first probe.
+#[test]
+fn report_fft_with_an_unknown_probe_lists_the_probes() {
+    let d = scratch("fft");
+    let ex = PathBuf::from(env!("CARGO_MANIFEST_DIR")).join("../../examples/basics/rc-charge.bsc");
+    let ex = ex.to_string_lossy().to_string();
+    let out = d.join("r.html").to_string_lossy().to_string();
+    let (code, o, _) = run(&["report", &ex, "--html", &out, "--fft", "NOPE"]);
+    assert_eq!(code, Some(1), "{o}");
+    assert!(o.contains("NOPE") && o.contains("V C1") && o.contains("I C1"), "{o}");
+    let (code, o, e) = run(&["report", &ex, "--html", &out, "--fft", "V C1"]);
+    assert_eq!(code, Some(0), "{o}{e}");
+    let _ = std::fs::remove_dir_all(&d);
+}
+
+/// `bspice parts new --template X` wrote nulls and empty strings that `parts validate` answered with a generic
+/// error per field (18 for ldo, optional ones included). Now every template's file has only the required values,
+/// as "TODO", and validate names each one with what to fill in; filling them in makes the file valid.
+#[test]
+fn every_part_template_lists_exactly_what_to_fill_in() {
+    let d = scratch("tpl");
+    let names: Vec<String> = bs_parts::templates().iter().map(|t| t.name.clone()).collect();
+    assert!(names.len() > 10, "{names:?}");
+    for name in &names {
+        let f = d.join(format!("{name}.bspart"));
+        let fs = f.to_string_lossy().to_string();
+        let (code, _, err) = run(&["parts", "new", "--template", name, "-o", &fs]);
+        assert_eq!(code, Some(0), "{name}: {err}");
+        let (code, out, _) = run(&["parts", "validate", &fs]);
+        assert_eq!(code, Some(1), "{name}: a TODO file must not pass");
+        let diags: Vec<Value> = out.lines().filter_map(|l| serde_json::from_str(l).ok()).collect();
+        // nothing but TODO diagnostics, each naming its path and what belongs there
+        let other: Vec<&Value> = diags.iter().filter(|x| x["code"] != "E_PART_TODO").collect();
+        assert!(other.is_empty(), "{name}: diagnostics other than TODO: {other:?}");
+        assert!(diags.iter().any(|x| x["message"].as_str().unwrap().starts_with("identity.mpn: still TODO")), "{name}");
+        // fill every TODO with a plausible value: the file then validates without errors
+        let mut v: Value = serde_json::from_str(&std::fs::read_to_string(&f).unwrap()).unwrap();
+        fn fill(v: &mut Value, tpl: &bs_parts::Template) {
+            if let Value::Object(m) = v {
+                let keys: Vec<String> = m.keys().cloned().collect();
+                for k in keys {
+                    let x = m.get_mut(&k).unwrap();
+                    if x.as_str() == Some("TODO") {
+                        *x = if k == "typ" { json!(1.0) } else { json!("X1") };
+                    } else {
+                        fill(x, tpl);
+                    }
+                }
+            }
+        }
+        let tpl = bs_parts::templates().iter().find(|t| &t.name == name).unwrap();
+        fill(&mut v, tpl);
+        // put each required value inside its allowed range
+        for fld in tpl.fields.iter().filter(|f| f.required) {
+            let mid = if fld.range[0] > 0.0 { (fld.range[0] * fld.range[1]).sqrt() } else { (fld.range[0] + fld.range[1]) / 2.0 };
+            let mid = if fld.unit.is_empty() || fld.key == "n" { mid.round().max(1.0) } else { mid };
+            match fld.section() {
+                "package.fields" => v["package"]["fields"][&fld.key]["typ"] = json!(mid),
+                s => v[s][&fld.key]["typ"] = json!(mid),
+            }
+        }
+        std::fs::write(&f, serde_json::to_string_pretty(&v).unwrap()).unwrap();
+        let (code, out, _) = run(&["parts", "validate", &fs]);
+        let errs: Vec<&str> = out.lines().filter(|l| l.contains("\"Error\"")).collect();
+        assert!(errs.is_empty(), "{name}: still invalid after filling every TODO: {errs:?}");
+        let _ = code;
+    }
+    let _ = std::fs::remove_dir_all(&d);
+}

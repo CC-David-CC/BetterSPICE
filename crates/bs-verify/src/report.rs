@@ -359,6 +359,17 @@ pub fn build_circuit(c: Circuit, file: &str, o: &ReportOptions) -> Result<String
     h.push_str("<h2>Diagnostics</h2>");
     let mut run_diags: Vec<bs_engine::Diag> = diags.clone();
     let (probes, probe_problems) = resolve_probes(&c);
+    // an fft probe that is not in the circuit used to fall back to the first probe without a word
+    if let Some(l) = &o.fft_probe {
+        if !probes.iter().any(|p| &p.label == l) {
+            let have: Vec<&str> = probes.iter().map(|p| p.label.as_str()).collect();
+            return Err(if have.is_empty() {
+                format!("The FFT probe `{l}` does not exist: the circuit has no probes. Add a probe or drop the FFT option.")
+            } else {
+                format!("The FFT probe `{l}` is not in the circuit; probes: {}.", have.join(", "))
+            });
+        }
+    }
     if diags.is_empty() && probe_problems.is_empty() {
         h.push_str("<p class=\"pass\">No problems found by the pre-solve checks.</p>");
     }
