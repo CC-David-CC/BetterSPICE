@@ -100,13 +100,19 @@ $b = "target\release\bspice.exe"
 | Schematic picture | `& $b render <file.bsc> --png out.png` |
 | HTML report | `& $b report <file.bsc> --html report.html` |
 | ngspice netlist | `& $b export-spice <file.bsc> -o out.cir` |
-| Engine vs ngspice | `& $b verify verification\circuits --html verification\report.html` |
+| Run a netlist in ngspice | `& $b ngspice out.cir [--analysis ".tran 1u 1m"] [--out csv]` (exit 1 when the netlist has no analysis card) |
+| Engine vs ngspice | `& $b verify verification\circuits --html verification\report.html` (`--grid union\|ngspice`, `--all`, `--failures`) |
+| Vendor models / approximate blocks | `& $b verify-vendor [--models <KiCad-Spice-Library>]`, `& $b verify-approx [--json out.json]`, `& $b verify-status` |
+| Transmission line calculator | `& $b tline-calc microstrip w=3m h=1.6m er=4.5` or `& $b tline-calc <file.bsc> --part T1` |
 | Import KiCad / EasyEDA Pro | `& $b import "C:\path\board.kicad_sch" --out board.bsc --report report.json` |
 | Parts | `& $b parts list`, `& $b parts show 1N4148`, `& $b parts new --template ldo -o my.bspart` |
 | MCP server | `& $b mcp` |
 | Browser relay for agents | `& $b serve [--port 47800]` |
 
 Numbers take SI suffixes (`10m`, `1u`, `4.7k`, `1meg`). Exit codes: 0 OK, 1 diagnostics with errors, 2 usage error.
+A value that is not a number (`--stop abc`, `--scale 0`, `--port 99999`) or an unknown option (`--stp`) is an error,
+never a silent default. `bspice <command> --help` prints the usage. Files may start with a UTF-8 byte-order mark
+(Notepad); folders, binary, UTF-16 and non-UTF-8 files are named as such in the error.
 
 ## 7. Connect Claude Code (MCP)
 
@@ -141,14 +147,26 @@ Tools: `open_circuit`, `get_circuit`, `apply`, `add_part`, `add_wire`, `set_para
 `screenshot`, `create_symbol`, `create_part`, `place_part`, `parts_list`, `list_examples`, `open_example`,
 `import_file`, `get_report`, `verify_circuit` and more. Reference: [AGENT_API.md](AGENT_API.md).
 
-Check the whole chain: `node scripts/mcp-e2e.mjs` (desktop app running) or `node tools/qa/ai-bridge.mjs`
-(starts `bspice serve` and a headless browser tab itself; needs `ui` built and served, see section 8).
+Check the whole chain: `node scripts/mcp-e2e.mjs` (desktop app running), `node scripts/mcp-e2e.mjs --headless`
+(no app: also calls every tool with empty and malformed arguments) or `node tools/qa/ai-bridge.mjs [--bspice <exe>]
+[--port 47816]` (starts `bspice serve` and a headless browser tab itself; needs `ui` built and served, see section 8).
+
+If the app runs but the MCP server cannot use it (stale token, no window on the relay, another program on the port),
+the server works headless and says so on stderr and in every tool result ("NOT in the BetterSPICE window: ...").
 
 ## 8. Tests
 
 | What | Command | Result on 2026-10-18 |
 |---|---|---|
 | Rust unit + integration tests | `cargo test --workspace --no-fail-fast` | 386 pass, 3 fail (see QA report) |
+| Desktop commands (Tauri mock runtime, no window) | `cargo test -p betterspice` | 25 pass (2026-10-23) |
+| CLI + MCP end to end | `cargo test -p bs-cli` | pass (2026-10-23) |
+| Startup time (cold, headless Chrome) | `node tools/qa/startup.mjs --url <served ui> [--runs 5] [--list] [--profile]` | app ready ~0.6 s (2026-10-23) |
+| Desktop glue on a mocked Tauri IPC | `node tools/qa/desktop-shell.mjs --url <served ui>` | 11/11 (2026-10-23) |
+| JS heap over repeated loads (leak check) | `node tools/qa/dk-leak.mjs --url <served ui>` | +0.1 MB over 5 rounds (2026-10-23) |
+
+The desktop app writes what it cannot show anywhere else (control API start failure, watcher and settings errors) to
+`%APPDATA%\BetterSPICE\betterspice.log`.
 | UI typecheck | `cd ui; npm run typecheck` | pass |
 | Browser end-to-end | `node tools/e2e/run.mjs` (builds and serves the UI itself) | 31/31 |
 | Clipped / overlapping text | `node tools/ui-audit/audit.mjs` | pass |

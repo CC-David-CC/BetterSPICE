@@ -119,6 +119,15 @@ const num = (v: any, d?: number): number | undefined => {
   }
   return d;
 };
+/** A numeric analysis parameter: absent (undefined / null / "") -> `d`; given but not a number -> an error that names it
+ *  (a typo such as stop "1O m" used to run silently with the default, like the CLI and headless MCP before). */
+const numP = (p: Json, key: string, d?: number): number | undefined => {
+  const v = p?.[key];
+  if (v === undefined || v === null || (typeof v === 'string' && !v.trim())) return d;
+  const x = num(v, NaN);
+  if (typeof x !== 'number' || !Number.isFinite(x)) throw new RpcError(E_PARAMS, `The ${key} parameter is ${JSON.stringify(v)}, which is not a number. Use a number, optionally with an SI suffix: 10m, 1u, 4.7k, 1meg.`);
+  return x;
+};
 
 async function runAnalysis(analysis: string, p: Json): Promise<Json> {
   const json = JSON.stringify(engineInputDoc());
@@ -131,12 +140,12 @@ async function runAnalysis(analysis: string, p: Json): Promise<Json> {
     switch (analysis) {
       case 'op': return { analysis, ...m.op(json) };
       case 'tran': {
-        const stop = num(p.stop, d.sim.simulate?.stop as number | undefined);
+        const stop = numP(p, 'stop', d.sim.simulate?.stop as number | undefined);
         if (!stop) throw new RpcError(E_PARAMS, 'tran needs stop (seconds, e.g. "10m"), or sim.simulate.stop in the circuit.');
-        return { analysis, ...m.tran(json, stop, num(p.maxStep, (d.sim.simulate?.maxStep as number) || stop / 1000)) };
+        return { analysis, ...m.tran(json, stop, numP(p, 'maxStep', (d.sim.simulate?.maxStep as number) || stop / 1000)) };
       }
-      case 'ac': return { analysis, ...m.ac(json, need(p.source, 'source'), num(p.fStart, 1), num(p.fStop, 1e6), Math.round(num(p.ptsPerDec, 20)!)) };
-      case 'dc': return { analysis, ...m.dcSweep(json, need(p.source, 'source'), need(num(p.start), 'start'), need(num(p.stop), 'stop'), num(p.step, 0.01)) };
+      case 'ac': return { analysis, ...m.ac(json, need(p.source, 'source'), numP(p, 'fStart', 1), numP(p, 'fStop', 1e6), Math.round(numP(p, 'ptsPerDec', 20)!)) };
+      case 'dc': return { analysis, ...m.dcSweep(json, need(p.source, 'source'), need(numP(p, 'start'), 'start'), need(numP(p, 'stop'), 'stop'), numP(p, 'step', 0.01)) };
     }
   } catch (e: any) {
     if (e instanceof RpcError) throw e;
@@ -336,7 +345,14 @@ const methods: Record<string, (p: Json, author: string) => Json | Promise<Json>>
   },
   get_measurements(p) {
     const last = lastSimulation.peek();
-    return { live: { t: S.time.peek(), probes: liveProbes() }, last: last ? { analysis: last.analysis, measurements: measure(last.result, p.names) } : null };
+    const out: Json = { live: { t: S.time.peek(), probes: liveProbes() }, last: last ? { analysis: last.analysis, measurements: measure(last.result, p.names) } : null };
+    // names the last run does not have came back as an empty object without a word (same as headless MCP now)
+    if (last && Array.isArray(p.names)) {
+      const have = Object.keys(out.last.measurements).map(k => k.toLowerCase());
+      const missing = p.names.map((n: any) => String(n)).filter((n: string) => !have.includes(n.toLowerCase()));
+      if (missing.length) { out.missing = missing; out.note = `No signal named ${missing.join(', ')} in the last run; signals: ${(last.result?.series || []).map((s: any) => s.name).join(', ')}.`; }
+    }
+    return out;
   },
   get_waveform(p) {
     const last = lastSimulation.peek();
@@ -347,6 +363,8 @@ const methods: Record<string, (p: Json, author: string) => Json | Promise<Json>>
     if (!s) throw new RpcError(E_TOOL, `No signal "${name}" in the last ${last.analysis} run. Signals: ${series.map(x => x.name).join(', ')}.`);
     const x: number[] = last.result.t || last.result.f || [];
     const max = Math.max(2, p.maxPoints || 500);
+    if (p.from !== undefined && p.to !== undefined && !(p.from < p.to)) throw new RpcError(E_PARAMS, `get_waveform: \`from\` (${p.from}) must be below \`to\` (${p.to}).`);
+    if (x.length && ((p.from !== undefined && p.from > x[x.length - 1]) || (p.to !== undefined && p.to < x[0]))) throw new RpcError(E_PARAMS, `get_waveform: the window lies outside the run, which spans ${x[0]} to ${x[x.length - 1]}.`);
     const idx = x.map((_, i) => i).filter(i => (p.from === undefined || x[i] >= p.from) && (p.to === undefined || x[i] <= p.to));
     const step = Math.max(1, idx.length / max);
     const pick: number[] = [];
@@ -425,6 +443,7 @@ const methods: Record<string, (p: Json, author: string) => Json | Promise<Json>>
     const A = await import('../panels/analysis/state');
     const { runAnalysis: shellRun } = await import('../shell/adapters');
     const kind = analysis as 'op' | 'tran' | 'ac' | 'dc';
+    for (const k of ['stop', 'maxStep', 'fStart', 'fStop', 'ptsPerDec', 'start', 'step']) numP(p, k); // a typo is an error, not a default
     const cur = { ...A.analysisParams.peek()[kind] };
     // all: every signal of the run instead of the probed ones (the plot the user sees keeps showing the probes)
     const all = p.all === true || p.all === 'true';
@@ -577,10 +596,19 @@ function wireEvents() {
 async function startTauri() {
   const { listen } = await import('@tauri-apps/api/event');
   const { invoke } = await import('@tauri-apps/api/core');
-  emitFn = (event, data) => { invoke('agent_emit', { event, data }).catch(() => {}); };
+  let emitWarned = false;
+  emitFn = (event, data) => {
+    invoke('agent_emit', { event, data }).catch(e => { if (!emitWarned) { emitWarned = true; console.warn(`agent bridge: events to AI agents are failing (${event}): ${e}`); } });
+  };
   await listen<AgentRequest>('agent://request', async ev => {
     const r = await handle(ev.payload);
-    invoke('agent_reply', { rid: ev.payload.rid, result: r.result ?? null, error: r.error ?? null }).catch(err => console.error('agent_reply failed', err));
+    // A result the IPC cannot carry (a cyclic object, a BigInt) used to leave the agent waiting for its timeout:
+    // answer with the reason instead.
+    invoke('agent_reply', { rid: ev.payload.rid, result: r.result ?? null, error: r.error ?? null }).catch(err => {
+      console.error('agent_reply failed', err);
+      invoke('agent_reply', { rid: ev.payload.rid, result: null, error: { code: -32603, message: `${ev.payload.method}: the window could not send its answer (${err?.message || err}).` } })
+        .catch(e2 => console.error('agent_reply (error answer) failed too', e2));
+    });
   });
   // External writes to the open file (an agent editing the .bsc, a text editor, git) reload in place.
   let unwatch: (() => void) | null = null;
@@ -592,7 +620,12 @@ async function startTauri() {
     if (!path) return;
     // The watcher follows exactly this file (one watch at a time), and our own saves are filtered out in Rust.
     // `mine`: a watch that finished starting after the file changed again must not replace the newer one's handle.
-    D.watchFile(path, text => { if (text !== C.serialize()) C.reloadDoc(text, 'file'); }).then(u => { if (mine === watchSeq) unwatch = u; else u(); }).catch(e => console.warn(`File watch for ${path} not started: ${e}`));
+    D.watchFile(path, text => { if (text !== C.serialize()) C.reloadDoc(text, 'file'); }, msg => {
+      try { U.showToast(`${path} changed on disk but could not be reloaded: ${msg}`); } catch { /* ui.ts not loaded */ }
+    }).then(u => { if (mine === watchSeq) unwatch = u; else u(); }).catch(e => {
+      console.warn(`File watch for ${path} not started: ${e}`);
+      try { U.showToast(`Changes made to ${path} outside BetterSPICE will not reload automatically: ${e}`); } catch { /* ui.ts not loaded */ }
+    });
   });
   window.addEventListener('beforeunload', () => emitFn('bridge.closed', {}));
   bridgeState.value = { ...bridgeState.peek(), transport: 'tauri', connected: true };
@@ -605,11 +638,18 @@ function startRelay() {
   let off = false;
   try { off = localStorage.getItem('bspice.agentRelay') === 'off'; } catch { /* storage blocked */ }
   if (off) return;
-  const port = (() => { try { return Number(localStorage.getItem('bspice.agentPort')) || 47800; } catch { return 47800; } })();
+  const port = (() => {
+    let raw: string | null = null;
+    try { raw = localStorage.getItem('bspice.agentPort'); } catch { /* storage blocked */ }
+    const n = Number(raw);
+    // an out-of-range value made new WebSocket() throw and the relay silently never connected
+    if (raw !== null && !(Number.isInteger(n) && n > 0 && n < 65536)) { console.warn(`bspice.agentPort=${raw} is not a TCP port; using 47800`); return 47800; }
+    return n || 47800;
+  })();
   let delay = 3000;
   let ws: WebSocket | null = null;
   const connect = () => {
-    try { ws = new WebSocket(`ws://127.0.0.1:${port}/ui`); } catch { return; }
+    try { ws = new WebSocket(`ws://127.0.0.1:${port}/ui`); } catch (e) { console.warn(`agent relay: cannot connect to ws://127.0.0.1:${port}/ui: ${e}`); return; }
     ws.onopen = () => {
       delay = 3000;
       bridgeState.value = { ...bridgeState.peek(), transport: 'relay', connected: true };
@@ -640,7 +680,11 @@ export function startBridge() {
   if (started || typeof window === 'undefined') return;
   started = true;
   wireEvents();
-  if (D.isDesktop()) startTauri().catch(e => console.error('agent bridge (desktop) failed to start', e));
+  if (D.isDesktop()) startTauri().catch(e => {
+    console.error('agent bridge (desktop) failed to start', e);
+    bridgeState.value = { ...bridgeState.peek(), transport: 'tauri', connected: false };
+    try { U.showToast(`The AI control API could not connect to this window: ${e?.message || e}`); } catch { /* ui.ts not loaded */ }
+  });
   else startRelay();
 }
 

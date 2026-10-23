@@ -3,7 +3,7 @@
 // Transient, operating point, parameter step and FFT are real; AC and DC sweep use the preview generator until
 // the engine exposes small-signal analysis (bs-engine analysis::ac / dc_sweep via WASM or Tauri).
 import { signal } from '@preact/signals';
-import { JsEngine, type BscDoc, type BscProbe } from '@/engine';
+import type { BscDoc, BscProbe } from '@/engine';
 import type { Frame } from '@/engine/types';
 import { wasmAvailable, loadWasmModule, toDiags } from '@/engine/wasm';
 import { probeValue } from '@/engine/probe';
@@ -54,6 +54,8 @@ export async function engineOp(src: BscDoc): Promise<AnalysisResult> {
   const t0 = performance.now();
   let f = await rustOpFrame(src);
   if (!f) {
+    // the JS engine only when the WASM engine is not there (loaded on demand)
+    const { JsEngine } = await import('@/engine/js/JsEngine');
     const eng = new JsEngine();
     const ld = eng.load(structuredClone(src));
     const errs = ld.filter(x => x.severity === 'error');

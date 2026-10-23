@@ -56,7 +56,7 @@ mod path_tests {
 
 /// Show the native Open dialog and read the chosen file. `null` when the user cancels.
 #[tauri::command]
-pub async fn open_file(app: tauri::AppHandle, title: Option<String>, filters: Option<Vec<Filter>>) -> Result<Option<OpenedFile>, String> {
+pub async fn open_file<R: tauri::Runtime>(app: tauri::AppHandle<R>, title: Option<String>, filters: Option<Vec<Filter>>) -> Result<Option<OpenedFile>, String> {
     let mut d = app.dialog().file().set_title(title.unwrap_or_else(|| "Open circuit".into()));
     for f in filters.unwrap_or_else(default_filters) {
         let ext: Vec<&str> = f.extensions.iter().map(|s| s.as_str()).collect();
@@ -66,16 +66,15 @@ pub async fn open_file(app: tauri::AppHandle, title: Option<String>, filters: Op
     let path = fp
         .into_path()
         .map_err(|e| format!("The chosen file is not a local path ({e}); pick a file on a local or mapped drive."))?;
-    let text = std::fs::read_to_string(&path)
-        .map_err(|e| format!("Cannot read {}: {e}. Check the file exists and is not locked by another program.", path.display()))?;
+    let text = read_text_file(&path)?;
     crate::desktop::note_recent(&app, &path);
     Ok(Some(OpenedFile { path: norm(&path), text }))
 }
 
 /// Write `text` to `path`, or (no path) show the Save dialog first. Returns the written path, `null` on cancel.
 #[tauri::command]
-pub async fn save_file(
-    app: tauri::AppHandle,
+pub async fn save_file<R: tauri::Runtime>(
+    app: tauri::AppHandle<R>,
     text: String,
     path: Option<String>,
     suggested_name: Option<String>,
@@ -98,32 +97,35 @@ pub async fn save_file(
         }
     };
     crate::watcher::note_own_write(&app, &target, &text);
-    std::fs::write(&target, text)
-        .map_err(|e| format!("Cannot write {}: {e}. Check the folder exists and you have write permission.", target.display()))?;
+    write_text_file(&target, &text)?;
     if target.extension().map(|e| e == "bsc").unwrap_or(false) {
         crate::desktop::note_recent(&app, &target);
     }
     Ok(Some(norm(&target)))
 }
 
-#[tauri::command]
-pub async fn read_text(path: String) -> Result<String, String> {
-    std::fs::read_to_string(&path).map_err(|e| format!("Cannot read {path}: {e}. Check the path is correct and the file is not locked."))
+/// Read a UTF-8 text file for the window (bs_cli::fsx::read_text): errors name a folder, a missing file, UTF-16,
+/// binary, non-UTF-8 or oversized files; a UTF-8 byte-order mark is dropped so the JSON parses.
+pub fn read_text_file(path: &std::path::Path) -> Result<String, String> {
+    bs_cli::fsx::read_text(path)
+}
+
+/// Atomic write through a staging file (bs_cli::fsx::write_text): a crash or a full disk mid-save no longer
+/// truncates the circuit; read-only files and folders are refused with a reason.
+pub fn write_text_file(path: &std::path::Path, text: &str) -> Result<(), String> {
+    bs_cli::fsx::write_text(path, text)
 }
 
 #[tauri::command]
-pub async fn write_text(app: tauri::AppHandle, path: String, text: String) -> Result<(), String> {
+pub async fn read_text(path: String) -> Result<String, String> {
+    read_text_file(std::path::Path::new(&path))
+}
+
+#[tauri::command]
+pub async fn write_text<R: tauri::Runtime>(app: tauri::AppHandle<R>, path: String, text: String) -> Result<(), String> {
     let p = std::path::PathBuf::from(&path);
-    if let Some(dir) = p.parent() {
-        if !dir.as_os_str().is_empty() && !dir.is_dir() {
-            return Err(format!(
-                "Cannot write {path}: folder {} does not exist. Create it first or choose another folder.",
-                dir.display()
-            ));
-        }
-    }
     crate::watcher::note_own_write(&app, &p, &text);
-    std::fs::write(&p, text).map_err(|e| format!("Cannot write {path}: {e}. Check you have write permission and the file is not open read-only."))
+    write_text_file(&p, &text)
 }
 
 /// Run analysis `analysis` (`op` | `tran` | `ac` | `dc`) on a worker thread.
@@ -291,8 +293,10 @@ mod simulate_tests {
           {"id":"R2","type":"res","pins":[[8,0],[0,4]],"p":{"r":1000}},
           {"id":"G","type":"gnd","pins":[[0,4]]}],"wires":[],"labels":[{"name":"out_1k","at":[8,0]}]}"#;
         let rt = tauri::async_runtime::block_on;
-        assert_eq!(simulate_progress()["busy"], json!(false));
-        assert!(!simulate_cancel(), "nothing to cancel while idle");
+        // (idle checks are only meaningful when no other test runs ngspice at this moment)
+        if simulate_progress()["busy"] == json!(false) {
+            assert!(!simulate_cancel(), "nothing to cancel while idle");
+        }
         if bs_ngspice::find_library().is_some() {
             let r = rt(simulate(Some(vendor.into()), None, "tran".into(), Some(json!({"stop": "1m", "maxStep": "10u"})), Some(file.to_string_lossy().into()))).unwrap_or_else(|e| panic!("{e}"));
             assert_eq!(r["engine"], "ngspice");
@@ -300,6 +304,11 @@ mod simulate_tests {
             assert!(names.iter().all(|n| !n.contains('.')), "subcircuit internals in {names:?}");
             // the lower-case label comes back upper-cased, the resistor current under its element name
             assert!(names.iter().any(|n| n == "V(OUT_1K)") && names.iter().any(|n| n == "I(R2)") && names.iter().any(|n| n == "I(V1)"), "{names:?}");
+            // other tests in this binary run ngspice in parallel (one shared ngspice): wait for idle, do not race them
+            let t0 = std::time::Instant::now();
+            while simulate_progress()["busy"] == json!(true) && t0.elapsed() < std::time::Duration::from_secs(20) {
+                std::thread::sleep(std::time::Duration::from_millis(20));
+            }
             assert_eq!(simulate_progress()["busy"], json!(false));
         } else {
             eprintln!("ngspice not found: the vendor-model part of this test was skipped");

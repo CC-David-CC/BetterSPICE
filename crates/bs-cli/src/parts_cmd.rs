@@ -55,7 +55,14 @@ pub fn list(dir: &Path, query: Option<&str>) -> Vec<Value> {
     files
         .into_iter()
         .filter_map(|p| {
-            let text = std::fs::read_to_string(&p).ok()?;
+            // an unreadable part used to vanish from the list without a word
+            let text = match crate::fsx::read_text(&p) {
+                Ok(t) => t,
+                Err(e) => {
+                    eprintln!("bspice parts list: skipped {e}");
+                    return None;
+                }
+            };
             let v: Value = serde_json::from_str(&text).unwrap_or(Value::Null);
             let id = &v["identity"];
             let item = json!({
@@ -108,10 +115,84 @@ pub fn validate_text(text: &str) -> Vec<DiagJson> {
             DiagJson::warning("W_PART", msg, fix)
         }
     };
-    match bs_parts::load_with_warnings(text) {
-        Ok((_, warnings)) => warnings.iter().map(conv).collect(),
-        Err(issues) => issues.iter().map(conv).collect(),
+    // fields a template left as "TODO" (`bspice parts new`): one diagnostic each saying what to fill in, instead of
+    // the validator's generic complaint about the same path
+    let parsed = serde_json::from_str::<Value>(text).ok();
+    let todos = parsed.as_ref().map(todo_fields).unwrap_or_default();
+    // the validator sees the file without the TODO quantities (a "TODO" where a number belongs fails its whole shape);
+    // what it then says about those paths is covered by the TODO diagnostics
+    let checked: String = match &parsed {
+        Some(v) if !todos.is_empty() => {
+            let mut v = v.clone();
+            strip_todo_quantities(&mut v);
+            serde_json::to_string(&v).unwrap_or_else(|_| text.to_string())
+        }
+        _ => text.to_string(),
+    };
+    let text = checked.as_str();
+    let mut out: Vec<DiagJson> = todos
+        .iter()
+        .map(|(path, what)| DiagJson::error("E_PART_TODO", format!("{path}: still TODO; fill in {what}"), format!("Replace \"TODO\" at `{path}` with the datasheet value (docs/BSPART.md).")))
+        .collect();
+    let covered = |p: &str| todos.iter().any(|(t, _)| p == t || p.starts_with(&format!("{t}.")));
+    let rest: Vec<DiagJson> = match bs_parts::load_with_warnings(text) {
+        Ok((_, warnings)) => warnings.iter().filter(|i| !covered(&i.path)).map(conv).collect(),
+        Err(issues) => issues.iter().filter(|i| !covered(&i.path)).map(conv).collect(),
+    };
+    out.extend(rest);
+    out
+}
+
+/// Remove every quantity object whose min / typ / max is "TODO".
+fn strip_todo_quantities(v: &mut Value) {
+    match v {
+        Value::Object(m) => {
+            m.retain(|_, x| !x.as_object().is_some_and(|q| ["typ", "min", "max"].iter().any(|k| q.get(*k).and_then(|y| y.as_str()) == Some("TODO"))));
+            for x in m.values_mut() {
+                strip_todo_quantities(x);
+            }
+        }
+        Value::Array(a) => a.iter_mut().for_each(strip_todo_quantities),
+        _ => {}
     }
+}
+
+/// Paths whose value is the placeholder "TODO", with what belongs there (a field's `note`, else the path).
+/// A quantity's `typ: "TODO"` is reported as the quantity (`electrical.vout`).
+pub fn todo_fields(v: &Value) -> Vec<(String, String)> {
+    fn walk(v: &Value, path: &str, out: &mut Vec<(String, String)>) {
+        match v {
+            Value::Object(m) => {
+                for (k, x) in m {
+                    let p = if path.is_empty() { k.clone() } else { format!("{path}.{k}") };
+                    if x.as_str() == Some("TODO") {
+                        if k == "typ" || k == "min" || k == "max" {
+                            let what = m.get("note").and_then(|n| n.as_str()).map(|n| match m.get("unit").and_then(|u| u.as_str()).filter(|u| !u.is_empty()) {
+                                Some(u) => format!("{n} [{u}]"),
+                                None => n.to_string(),
+                            });
+                            if !out.iter().any(|(q, _)| q == path) {
+                                out.push((path.to_string(), what.unwrap_or_else(|| format!("a number at {p}"))));
+                            }
+                        } else {
+                            out.push((p, k.replace('_', " ")));
+                        }
+                    } else {
+                        walk(x, &p, out);
+                    }
+                }
+            }
+            Value::Array(a) => {
+                for (i, x) in a.iter().enumerate() {
+                    walk(x, &format!("{path}[{i}]"), out);
+                }
+            }
+            _ => {}
+        }
+    }
+    let mut out = vec![];
+    walk(v, "", &mut out);
+    out
 }
 
 pub fn run(pos: &[String], opts: &[(String, String)]) -> ExitCode {
@@ -137,9 +218,9 @@ pub fn run(pos: &[String], opts: &[(String, String)]) -> ExitCode {
             let (mut errs, mut warns) = (0, 0);
             for f in &files {
                 let fs = f.to_string_lossy().replace('\\', "/");
-                let d = match std::fs::read_to_string(f) {
+                let d = match crate::fsx::read_text(f) {
                     Ok(t) => validate_text(&t),
-                    Err(e) => vec![DiagJson::error("E_FILE", format!("Cannot read {fs}: {e}."), "Check the file permissions.")],
+                    Err(e) => vec![DiagJson::error("E_FILE", e, "Pass a .bspart file (UTF-8 JSON).")],
                 };
                 for x in &d {
                     let mut v = x.to_value();
@@ -187,7 +268,7 @@ pub fn run(pos: &[String], opts: &[(String, String)]) -> ExitCode {
                 eprintln!("bspice parts show: no part file or MPN `{name}` found in the parts folder. Run `bspice parts list` to see what exists.");
                 return ExitCode::from(1);
             };
-            match std::fs::read_to_string(&p) {
+            match crate::fsx::read_text(&p) {
                 Ok(t) => {
                     println!("{t}");
                     let d = validate_text(&t);
@@ -288,25 +369,44 @@ pub fn template(kind: &str) -> Result<Value, String> {
                 all.iter().map(|t| t.name.as_str()).collect::<Vec<_>>().join(", ")
             )
         })?;
+    // Required values are the placeholder "TODO" (`parts validate` lists each with what to fill in); optional ones
+    // are not in the file (a null left there failed validation as "has none of min, typ, max") but named in the
+    // provenance note so they can be added. The empty strings and nulls of the old template gave 18 generic errors.
     let mut sections: serde_json::Map<String, Value> = serde_json::Map::new();
+    let mut optional = vec![];
+    let mut pkg_fields = serde_json::Map::new();
     for f in &t.fields {
-        let entry = json!({ "typ": null, "unit": f.unit, "note": format!("{} ({}): {}", f.label, if f.required { "required" } else { "optional" }, f.datasheet_hint) });
         let sec = f.section();
         if sec == "package.fields" {
+            if f.required {
+                pkg_fields.insert(f.key.clone(), json!({ "typ": "TODO", "unit": f.unit, "note": format!("{}: {}", f.label, f.datasheet_hint) }));
+            }
             continue;
         }
+        if !f.required {
+            optional.push(format!("{sec}.{} ({}, {})", f.key, f.label, if f.unit.is_empty() { "-" } else { f.unit.as_str() }));
+            continue;
+        }
+        let entry = json!({ "typ": "TODO", "unit": f.unit, "note": format!("{}: {}", f.label, f.datasheet_hint) });
         sections.entry(sec.to_string()).or_insert_with(|| json!({}))[&f.key] = entry;
     }
     let pins: Vec<Value> = t.pins.iter().enumerate().map(|(i, p)| json!({ "number": (i + 1).to_string(), "name": p, "function": p })).collect();
+    let mut note = format!("Created by `bspice parts new --template {}`; replace every \"TODO\" with the datasheet value (hints in each field's note), then run `bspice parts validate`.", t.name);
+    if !optional.is_empty() {
+        note.push_str(&format!(" Optional fields you may add: {}.", optional.join("; ")));
+    }
     let mut v = json!({
         "bspart": "1.0",
         "kind": t.kind,
-        "identity": { "mpn": "", "manufacturer": "", "description": "" },
-        "package": { "name": "", "pins": pins },
-        "provenance": { "note": format!("Created by `bspice parts new --template {}`; fill every value from the datasheet (hints in each field's note).", t.name) }
+        "identity": { "mpn": "TODO", "manufacturer": "TODO", "description": "TODO" },
+        "package": { "name": "TODO", "pins": pins },
+        "provenance": { "note": note }
     });
     for (k, s) in sections {
         v[k] = s;
+    }
+    if !pkg_fields.is_empty() {
+        v["package"]["fields"] = Value::Object(pkg_fields);
     }
     Ok(v)
 }

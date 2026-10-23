@@ -38,13 +38,14 @@ pub fn run(pos: &[String], opts: &[(String, String)], flags: &[String]) -> ExitC
         PathBuf::from(format!("{stem}.bsc"))
     });
     let text = serde_json::to_string_pretty(&res.doc).unwrap_or_default();
-    if let Err(e) = std::fs::write(&out, text) {
-        eprintln!("bspice import: cannot write {}: {e}.", out.display());
+    // atomic: re-importing over an existing .bsc must not leave a half-written circuit when the write fails
+    if let Err(e) = bs_cli::fsx::write_text(&out, &text) {
+        eprintln!("bspice import: {e}");
         return ExitCode::from(1);
     }
     if let Some(rp) = opt(&["report", "r"]) {
-        if let Err(e) = std::fs::write(&rp, serde_json::to_string_pretty(&res.report).unwrap_or_default()) {
-            eprintln!("bspice import: cannot write {rp}: {e}.");
+        if let Err(e) = bs_cli::fsx::write_text(std::path::Path::new(&rp), &serde_json::to_string_pretty(&res.report).unwrap_or_default()) {
+            eprintln!("bspice import: {e}");
             return ExitCode::from(1);
         }
     }

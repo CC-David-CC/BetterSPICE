@@ -90,7 +90,12 @@ pub fn tools() -> Vec<Value> {
         tool("parts_list", "User parts library + parts/library (.bspart and .bssym): id, kind, source (user / library), file, name, type, symbol. `query` filters, `kind`: part (default), symbol or all.", json!({"query": {"type": "string"}, "kind": {"type": "string", "enum": ["part", "symbol", "all"]}, "source": {"type": "string", "enum": ["user", "library"]}}), &[]),
         tool("parts_get", "One library item with its full .bspart / .bssym data, by id (user:<file>, lib:<file>), file name or part number.", json!({"id": {"type": "string"}}), &["id"]),
         tool("symbols_list", "Custom symbols: in the open document, the user library and parts/library. `builtin: true` adds the built-in device symbols (app).", json!({"builtin": {"type": "boolean"}}), &[]),
-        tool("list_examples", "Example circuits (path, name, category, description).", json!({}), &[]),
+        tool(
+            "list_examples",
+            "Example circuits (path, file, name, category, description). Filter with `query` (words in the name, category or description) and / or `category`; page with `offset` / `limit`.",
+            json!({"query": {"type": "string"}, "category": {"type": "string"}, "offset": {"type": "integer", "minimum": 0}, "limit": {"type": "integer", "minimum": 1}}),
+            &[],
+        ),
         tool("open_example", "Open an example circuit by `path` (from list_examples), file name (rc_lowpass.bsc) or name.", json!({"path": {"type": "string"}, "name": {"type": "string"}}), &[]),
         tool(
             "import_file",
@@ -130,26 +135,49 @@ struct AppConn {
     events: Vec<Value>,
 }
 
+/// Why the MCP server works headless although something answers on the control-API port.
+#[derive(Debug, PartialEq)]
+enum ConnectFail {
+    /// Nothing listens on the port: the app is not running. Headless is the expected mode, nothing to report.
+    NotRunning,
+    /// Something listens but the connection failed (no token file, token rejected, not a BetterSPICE server,
+    /// no window connected to the relay): the agent would otherwise edit files while the user watches the app.
+    Problem(String),
+}
+
 impl AppConn {
-    fn connect(port: u16, agent: &str) -> Option<AppConn> {
-        let token = hub::read_token()?;
+    fn connect(port: u16, agent: &str) -> Result<AppConn, ConnectFail> {
         let addr = std::net::SocketAddr::from(([127, 0, 0, 1], port));
-        let tcp = TcpStream::connect_timeout(&addr, Duration::from_millis(300)).ok()?;
+        // a refused connect on Windows only fails after its timeout (no RST for a closed localhost port): 300 ms here
+        // cost every headless tool call (re-tried every 2 s) that long; a listening port answers in well under 1 ms
+        let tcp = TcpStream::connect_timeout(&addr, Duration::from_millis(60)).map_err(|_| ConnectFail::NotRunning)?;
+        let token = hub::read_token().ok_or_else(|| {
+            ConnectFail::Problem(format!("something listens on 127.0.0.1:{port} but there is no agent token at {} (start the BetterSPICE app once to create it)", hub::token_path().display()))
+        })?;
         let _ = tcp.set_nodelay(true);
         let url = agent_url(port, &token, agent);
-        let (ws, _) = tungstenite::client(url.as_str(), MaybeTlsStream::Plain(tcp)).ok()?;
+        let (ws, _) = tungstenite::client(url.as_str(), MaybeTlsStream::Plain(tcp))
+            .map_err(|e| ConnectFail::Problem(format!("127.0.0.1:{port} is not a BetterSPICE control API ({e}); another program may own the port, set BSPICE_PORT")))?;
         let mut c = AppConn { ws, next: 1, events: vec![] };
-        let hello = c.call("hello", json!({"agent": agent}), Duration::from_secs(3)).ok()?;
+        let hello = c.call("hello", json!({"agent": agent}), Duration::from_secs(3)).map_err(|e| {
+            ConnectFail::Problem(format!("BetterSPICE on 127.0.0.1:{port} refused the connection: {} (the token in {} may be stale; restart the app)", e.message, hub::token_path().display()))
+        })?;
         if !hello.get("ui").and_then(|v| v.as_bool()).unwrap_or(false) {
-            return None; // server up but no window connected: work headless
+            let app = hello.get("app").and_then(|v| v.as_str()).unwrap_or("BetterSPICE");
+            return Err(ConnectFail::Problem(format!("{app} answers on 127.0.0.1:{port} but no window is connected to it (open or reload the BetterSPICE window)")));
         }
-        let _ = c.call("subscribe", json!({"events": ["circuit.changed", "selection.changed", "view.changed", "sim.state", "sim.diags", "file.changed"]}), Duration::from_secs(3));
-        Some(c)
+        if let Err(e) = c.call("subscribe", json!({"events": ["circuit.changed", "selection.changed", "view.changed", "sim.state", "sim.diags", "file.changed"]}), Duration::from_secs(3)) {
+            eprintln!("bspice mcp: event subscription failed ({}); get_events will stay empty", e.message);
+        }
+        Ok(c)
     }
 
     fn set_timeout(&mut self, d: Option<Duration>) {
         if let MaybeTlsStream::Plain(s) = self.ws.get_mut() {
-            let _ = s.set_read_timeout(d);
+            // without the timeout a read blocks for good and the tool call never returns: say so
+            if let Err(e) = s.set_read_timeout(d) {
+                eprintln!("bspice mcp: cannot set the read timeout on the app connection ({e}); calls may block");
+            }
         }
     }
 
@@ -278,8 +306,8 @@ impl Headless {
         if self.no_save {
             return Ok(None);
         }
-        let text = serde_json::to_string_pretty(d).unwrap_or_default();
-        std::fs::write(p, text).map_err(|e| tool_err(format!("Cannot write {}: {e}. Check the file is not read-only.", p.display())))?;
+        let text = serde_json::to_string_pretty(d).map_err(|e| tool_err(format!("Cannot serialise the circuit: {e}.")))?;
+        crate::fsx::write_text(p, &text).map_err(tool_err)?;
         Ok(Some(p.to_string_lossy().to_string()))
     }
 
@@ -314,7 +342,7 @@ impl Headless {
         match name {
             "open_circuit" => {
                 let (mut doc, path) = if let Some(p) = s("path") {
-                    let text = std::fs::read_to_string(&p).map_err(|e| tool_err(format!("Cannot read {p}: {e}. Pass an absolute path or one relative to {}.", std::env::current_dir().map(|d| d.display().to_string()).unwrap_or_default())))?;
+                    let text = crate::fsx::read_text(std::path::Path::new(&p)).map_err(|e| tool_err(format!("{e} Pass an absolute path or one relative to {}.", std::env::current_dir().map(|d| d.display().to_string()).unwrap_or_default())))?;
                     let v: Value = serde_json::from_str(&text).map_err(|e| tool_err(format!("{p} is not valid JSON: {e}.")))?;
                     (v, Some(PathBuf::from(p)))
                 } else if let Some(j) = a.get("json") {
@@ -335,6 +363,9 @@ impl Headless {
                 Ok(json!({"path": self.path.as_ref().map(|p| p.to_string_lossy().to_string()), "circuit": crate::doc::summary(&d), "mode": "headless"}))
             }
             "save_circuit" => {
+                // a save to a path that fails (missing folder, read-only file) must not become the document's path:
+                // every later edit then failed with the same "Cannot write" although the circuit file was fine
+                let (old_path, old_no_save) = (self.path.clone(), self.no_save);
                 if let Some(p) = s("path") {
                     self.path = Some(PathBuf::from(p));
                     self.no_save = false;
@@ -343,8 +374,14 @@ impl Headless {
                     return Err(tool_err("save_circuit needs `path`: this circuit has never been saved (an opened example is an unsaved copy; pass `path` to save it)."));
                 }
                 self.doc_mut()?;
-                let saved = self.persist()?;
-                Ok(json!({"saved": saved.is_some(), "path": saved, "savedTo": saved}))
+                match self.persist() {
+                    Ok(saved) => Ok(json!({"saved": saved.is_some(), "path": saved, "savedTo": saved})),
+                    Err(e) => {
+                        self.path = old_path;
+                        self.no_save = old_no_save;
+                        Err(e)
+                    }
+                }
             }
             "apply" => {
                 let ops = a.get("ops").and_then(|v| v.as_array()).cloned().ok_or_else(|| tool_err("apply needs `ops`: an array of op objects."))?;
@@ -382,7 +419,12 @@ impl Headless {
                 // same shape as the app (docs/AGENT_API.md): {live, last: {analysis, measurements}}; the flat
                 // `analysis` / `measurements` keys stay for callers written against the headless-only form
                 let m = measurements(last, a.get("names"));
-                Ok(json!({"live": null, "last": {"analysis": m["analysis"], "measurements": m["measurements"]}, "analysis": m["analysis"], "measurements": m["measurements"]}))
+                let mut out = json!({"live": null, "last": {"analysis": m["analysis"], "measurements": m["measurements"]}, "analysis": m["analysis"], "measurements": m["measurements"]});
+                if m.get("missing").is_some() {
+                    out["missing"] = m["missing"].clone();
+                    out["note"] = m["note"].clone();
+                }
+                Ok(out)
             }
             "get_waveform" => {
                 let last = self.last.as_ref().ok_or_else(|| tool_err("No simulation results yet: call simulate first."))?;
@@ -588,7 +630,7 @@ pub fn user_parts_dir() -> Result<PathBuf, hub::RpcError> {
 
 fn save_user_file(file: &str, text: &str) -> Result<String, hub::RpcError> {
     let p = user_parts_dir()?.join(file);
-    std::fs::write(&p, text).map_err(|e| tool_err(format!("Cannot write {}: {e}.", p.display())))?;
+    crate::fsx::write_text(&p, text).map_err(tool_err)?;
     Ok(p.to_string_lossy().to_string())
 }
 
@@ -672,7 +714,11 @@ fn library_items(kind: &str, query: Option<&str>, source: Option<&str>, with_dat
             if (kind == "part" && is_sym) || (kind == "symbol" && !is_sym) {
                 continue;
             }
-            let text = std::fs::read_to_string(&p).unwrap_or_default();
+            // an unreadable file (locked, not UTF-8) is named as such, not as "not valid JSON"
+            let (text, read_err) = match crate::fsx::read_text(&p) {
+                Ok(t) => (t, None),
+                Err(e) => (String::new(), Some(e)),
+            };
             let v: Value = serde_json::from_str(&text).unwrap_or(Value::Null);
             let (name, desc, ty, sym) = if is_sym {
                 (v["name"].as_str().or(v["id"].as_str()).unwrap_or(&file).to_string(), v["description"].clone(), json!("subckt"), v["id"].clone())
@@ -692,7 +738,9 @@ fn library_items(kind: &str, query: Option<&str>, source: Option<&str>, with_dat
             }
             let id = format!("{}:{file}", if src == "user" { "user" } else { "lib" });
             let mut it = json!({"id": id, "kind": if is_sym { "symbol" } else { "part" }, "source": src, "file": file, "path": p.to_string_lossy(), "name": name, "description": desc, "type": ty, "symbol": sym});
-            if v.is_null() {
+            if let Some(e) = read_err {
+                it["error"] = json!(e);
+            } else if v.is_null() {
                 it["error"] = json!(format!("{file} is not valid JSON."));
             }
             if with_data {
@@ -797,11 +845,11 @@ pub fn verify_doc(json: &str, path: Option<&std::path::Path>) -> Value {
         Ok(mut f) => {
             let d = bs_engine::hier::resolve_sheet_files(&mut f, base, 0);
             if bs_engine::diag::has_errors(&d) {
-                return json!({"file": file, "pass": false, "error": "The circuit's sheet files do not load; fix them first (get_diags).", "diags": format!("{d:?}")});
+                return json!({"file": file, "pass": false, "error": format!("The circuit's sheet files do not load: {}", first_message(&d)), "diags": diag_values(&d)});
             }
             bs_engine::circuit::netlist(f)
         }
-        Err(d) => return json!({"file": file, "pass": false, "error": "The circuit does not load in bs-engine; fix the errors from get_diags first.", "diags": format!("{d:?}")}),
+        Err(d) => return json!({"file": file, "pass": false, "error": format!("The circuit does not load in bs-engine: {}", first_message(&d)), "diags": diag_values(&d)}),
     };
     let sidecar = path.map(bs_verify::spec_path).filter(|p| p.is_file());
     let spec = match &sidecar {
@@ -848,6 +896,13 @@ pub fn accurate_needed(json: &str) -> bool {
 
 fn diag_values(d: &[bs_engine::Diag]) -> Value {
     serde_json::to_value(d).unwrap_or(Value::Array(vec![]))
+}
+
+/// The first error's message and fix (verify_circuit used to return the diags as Rust debug text).
+fn first_message(d: &[bs_engine::Diag]) -> String {
+    let v = diag_values(d);
+    let first = v.as_array().and_then(|a| a.iter().find(|x| x["severity"] == "Error").or(a.first()).cloned()).unwrap_or(Value::Null);
+    format!("{} {}", first["message"].as_str().unwrap_or("see diags"), first["fix"].as_str().unwrap_or("")).trim().to_string()
 }
 
 /// Run `analysis` on the vendor-model deck. Err = Diag[] as JSON (the shape the native path rejects with).
@@ -933,7 +988,24 @@ fn measurements(r: &Value, names: Option<&Value>) -> Value {
             m.insert(format!("V({})", n.as_str().unwrap_or("?")), v.clone());
         }
     }
-    json!({"analysis": r.get("analysis"), "measurements": m})
+    let mut out = json!({"analysis": r.get("analysis"), "measurements": m});
+    // names asked for that the run does not have used to come back as an empty object without a word
+    if want.is_some() {
+        let asked: Vec<String> = names.and_then(|n| n.as_array()).map(|a| a.iter().filter_map(|x| x.as_str().map(|s| s.to_string())).collect()).unwrap_or_default();
+        let missing: Vec<&String> = asked.iter().filter(|n| !m.keys().any(|k| k.eq_ignore_ascii_case(n))).collect();
+        if !missing.is_empty() {
+            out["missing"] = json!(missing);
+            out["note"] = json!(format!("No signal named {} in the last run; signals: {}.", missing.iter().map(|s| s.as_str()).collect::<Vec<_>>().join(", "), signal_names(r).join(", ")));
+        }
+    }
+    out
+}
+
+fn signal_names(r: &Value) -> Vec<String> {
+    match r.get("series").and_then(|x| x.as_array()) {
+        Some(s) => s.iter().filter_map(|s| s["name"].as_str().map(|n| n.to_string())).collect(),
+        None => r.get("net_names").and_then(|x| x.as_array()).map(|a| a.iter().map(|n| format!("V({})", n.as_str().unwrap_or("?"))).collect()).unwrap_or_default(),
+    }
 }
 
 fn waveform(r: &Value, name: &str, a: &Value) -> Result<Value, hub::RpcError> {
@@ -946,6 +1018,15 @@ fn waveform(r: &Value, name: &str, a: &Value) -> Result<Value, hub::RpcError> {
     let max = a.get("maxPoints").and_then(|v| v.as_u64()).unwrap_or(500) as usize;
     let from = a.get("from").and_then(|v| v.as_f64());
     let to = a.get("to").and_then(|v| v.as_f64());
+    let (x0, x1) = (x.first().copied().unwrap_or(0.0), x.last().copied().unwrap_or(0.0));
+    if let (Some(f), Some(t)) = (from, to) {
+        if f >= t {
+            return Err(tool_err(format!("get_waveform: `from` ({f}) must be below `to` ({t}).")));
+        }
+    }
+    if from.is_some_and(|f| f > x1) || to.is_some_and(|t| t < x0) {
+        return Err(tool_err(format!("get_waveform: the window from {} to {} lies outside the run, which spans {x0} to {x1}.", from.map_or("start".into(), |f| f.to_string()), to.map_or("end".into(), |t| t.to_string()))));
+    }
     let num = |k: &str| -> Vec<f64> { s[k].as_array().map(|a| a.iter().filter_map(|x| x.as_f64()).collect()).unwrap_or_default() };
     if s.get("values").is_some() {
         let (ox, oy) = decimate(&x, &num("values"), max, from, to);
@@ -965,18 +1046,44 @@ struct Server {
     app: Option<AppConn>,
     last_try: Option<Instant>,
     headless: Headless,
+    /// The app seems to run but the connection failed: said once on stderr and with every headless result, so
+    /// the agent does not believe its edits reach the window the user is watching.
+    app_problem: Option<String>,
 }
 
 impl Server {
+    fn new(agent: String, port: u16) -> Server {
+        Server { agent, port, app: None, last_try: None, headless: Headless::default(), app_problem: None }
+    }
+
     fn app(&mut self) -> Option<&mut AppConn> {
         if self.app.is_none() && self.last_try.map(|t| t.elapsed() > Duration::from_secs(2)).unwrap_or(true) {
             self.last_try = Some(Instant::now());
-            self.app = AppConn::connect(self.port, &self.agent);
-            if self.app.is_some() {
-                eprintln!("bspice mcp: connected to BetterSPICE on 127.0.0.1:{} as ai:{}", self.port, self.agent);
+            match AppConn::connect(self.port, &self.agent) {
+                Ok(c) => {
+                    eprintln!("bspice mcp: connected to BetterSPICE on 127.0.0.1:{} as ai:{}", self.port, self.agent);
+                    self.app = Some(c);
+                    self.app_problem = None;
+                }
+                Err(ConnectFail::NotRunning) => self.app_problem = None,
+                Err(ConnectFail::Problem(why)) => {
+                    if self.app_problem.as_deref() != Some(why.as_str()) {
+                        eprintln!("bspice mcp: working headless: {why}");
+                    }
+                    self.app_problem = Some(why);
+                }
             }
         }
         self.app.as_mut()
+    }
+
+    /// The error for a tool that only exists in the app's window.
+    fn app_only_err(&self, name: &str) -> hub::RpcError {
+        let why = match &self.app_problem {
+            Some(p) => format!("the app could not be reached: {p}"),
+            None => format!("none is running on 127.0.0.1:{}", self.port),
+        };
+        tool_err(format!("`{name}` acts on the user's view, which needs the BetterSPICE app (or `bspice serve` with a browser tab); {why}. Start the app and call it again."))
     }
 
     fn call_tool(&mut self, name: &str, args: &Value) -> Result<(Value, &'static str), hub::RpcError> {
@@ -1018,10 +1125,15 @@ impl Server {
                     Ok(v) => return Ok((v, "app")),
                     Err(e) if e.code == hub::E_NO_UI => {
                         self.app = None; // app went away: fall back to headless below
+                        self.app_problem = Some(format!("the connection to the app was lost ({})", e.message));
+                        eprintln!("bspice mcp: {}; working headless", e.message);
                     }
                     Err(e) => return Err(e),
                 }
             }
+        }
+        if APP_ONLY.contains(&name) {
+            return Err(self.app_only_err(name));
         }
         self.headless.call(name, args).map(|v| (v, "headless"))
     }
@@ -1037,17 +1149,41 @@ fn content_for(name: &str, v: &Value, mode: &str) -> Value {
             return json!({"content": [{"type": "image", "data": b, "mimeType": "image/png"}, {"type": "text", "text": format!("screenshot ({mode})")}]});
         }
     }
+    const MAX: usize = 200_000;
     let mut text = serde_json::to_string(v).unwrap_or_default();
-    if text.len() > 200_000 {
-        // never cut inside a multi-byte character (part names, units like "Ω" or "µ" are not ASCII)
-        let mut cut = 200_000;
-        while !text.is_char_boundary(cut) {
-            cut -= 1;
-        }
-        text.truncate(cut);
-        text.push_str(" ... (truncated; use get_waveform with maxPoints)");
+    if text.len() <= MAX {
+        return json!({"content": [{"type": "text", "text": text}]});
     }
-    json!({"content": [{"type": "text", "text": text}]})
+    // Too big for one result. A cut through the JSON text left the agent with JSON it cannot parse (list_examples
+    // with 500+ examples did): a list keeps as many whole items as fit, anything else becomes a valid object.
+    if let Some(items) = v.as_array() {
+        let (mut lo, mut hi) = (0usize, items.len());
+        while lo < hi {
+            let mid = (lo + hi + 1) / 2;
+            if serde_json::to_string(&items[..mid]).map(|t| t.len()).unwrap_or(usize::MAX) <= MAX {
+                lo = mid;
+            } else {
+                hi = mid - 1;
+            }
+        }
+        let shown = serde_json::to_string(&items[..lo]).unwrap_or_default();
+        let note = format!("Showing the first {lo} of {} items (the full list is too large for one result). Narrow it with the tool's filters (query, category) or page with offset / limit.", items.len());
+        return json!({"content": [{"type": "text", "text": shown}, {"type": "text", "text": note}]});
+    }
+    // never cut inside a multi-byte character (part names, units like "Ω" or "µ" are not ASCII)
+    let mut cut = MAX;
+    while !text.is_char_boundary(cut) {
+        cut -= 1;
+    }
+    let size = text.len();
+    text.truncate(cut);
+    let wrapped = json!({
+        "truncated": true,
+        "bytes": size,
+        "note": format!("The {name} result is {size} bytes, more than one result holds; `partial` is its first {cut} bytes of JSON text. Use get_waveform with maxPoints / from / to, or narrower arguments."),
+        "partial": text,
+    });
+    json!({"content": [{"type": "text", "text": wrapped.to_string()}]})
 }
 
 fn handle(srv: &mut Server, msg: &Value) -> Option<Value> {
@@ -1082,7 +1218,13 @@ fn handle(srv: &mut Server, msg: &Value) -> Option<Value> {
                 Err(hub::RpcError::new(hub::E_PARAMS, format!("Unknown tool `{name}`. Call tools/list for the available tools.")))
             } else {
                 match srv.call_tool(&name, &args) {
-                    Ok((v, mode)) => Ok(content_for(&name, &v, mode)),
+                    Ok((v, mode)) => {
+                        let mut c = content_for(&name, &v, mode);
+                        if let (Some(p), "headless", Some(items)) = (&srv.app_problem, mode, c["content"].as_array_mut()) {
+                            items.push(json!({"type": "text", "text": format!("Note: this ran headless on files, NOT in the BetterSPICE window: {p}.")}));
+                        }
+                        Ok(c)
+                    }
                     // Tool errors are results with isError so the model sees the message.
                     Err(e) => {
                         let mut text = e.message.clone();
@@ -1102,15 +1244,42 @@ fn handle(srv: &mut Server, msg: &Value) -> Option<Value> {
     Some(hub::rpc_response(&id, result))
 }
 
+/// `BSPICE_PORT`, or the default port; a value that is not a port is reported instead of silently ignored.
+pub fn env_port() -> u16 {
+    match std::env::var("BSPICE_PORT") {
+        Ok(s) => match s.trim().parse::<u16>() {
+            Ok(p) if p > 0 => p,
+            _ => {
+                eprintln!("bspice: BSPICE_PORT={s} is not a TCP port (1-65535); using {DEFAULT_PORT}");
+                DEFAULT_PORT
+            }
+        },
+        Err(_) => DEFAULT_PORT,
+    }
+}
+
 pub fn run_stdio() -> ExitCode {
-    let port = std::env::var("BSPICE_PORT").ok().and_then(|s| s.parse().ok()).unwrap_or(DEFAULT_PORT);
+    let port = env_port();
     let agent = std::env::var("BSPICE_AGENT_NAME").map(|s| hub::sanitize_agent(&s)).unwrap_or_else(|_| "agent".into());
-    let mut srv = Server { agent, port, app: None, last_try: None, headless: Headless::default() };
+    let mut srv = Server::new(agent, port);
     let stdin = std::io::stdin();
     let mut stdout = std::io::stdout();
-    for line in stdin.lock().lines() {
-        let Ok(line) = line else { break };
-        let line = line.trim();
+    let mut input = stdin.lock();
+    let mut raw = Vec::new();
+    loop {
+        // bytes, not `lines()`: one line that is not UTF-8 used to end the server (exit 0) without a word
+        raw.clear();
+        match input.read_until(b'\n', &mut raw) {
+            Ok(0) => break,
+            Ok(_) => {}
+            Err(e) => {
+                eprintln!("bspice mcp: cannot read stdin: {e}");
+                return ExitCode::from(1);
+            }
+        }
+        let text = String::from_utf8_lossy(&raw);
+        // a client that writes a UTF-8 byte-order mark first (PowerShell pipes) got a parse error for its first request
+        let line = text.trim().trim_start_matches('\u{feff}');
         if line.is_empty() {
             continue;
         }
@@ -1127,8 +1296,10 @@ pub fn run_stdio() -> ExitCode {
             Err(e) => Some(json!({"jsonrpc": "2.0", "id": null, "error": {"code": -32700, "message": format!("Parse error: {e}")}})),
         };
         if let Some(r) = reply {
-            let _ = writeln!(stdout, "{r}");
-            let _ = stdout.flush();
+            // the client closed its end: nothing more can be answered
+            if writeln!(stdout, "{r}").and_then(|_| stdout.flush()).is_err() {
+                break;
+            }
         }
     }
     ExitCode::SUCCESS
@@ -1171,8 +1342,17 @@ mod platform_tests {
         let v = json!({"s": "\u{20ac}".repeat(90_000)});
         let c = content_for("get_waveform", &v, "app");
         let t = c["content"][0]["text"].as_str().unwrap();
-        assert!(t.ends_with("(truncated; use get_waveform with maxPoints)"), "{}", &t[t.len().saturating_sub(60)..]);
-        assert!(t.len() < 200_100);
+        // still JSON the agent can parse, saying what happened
+        let w: Value = serde_json::from_str(t).expect("valid JSON");
+        assert_eq!(w["truncated"], true);
+        assert!(w["note"].as_str().unwrap().contains("maxPoints"));
+        assert!(t.len() < 260_000);
+        // a long list keeps whole items
+        let list: Vec<Value> = (0..5000).map(|i| json!({"name": format!("example {i}"), "description": "x".repeat(60)})).collect();
+        let c = content_for("list_examples", &Value::Array(list), "headless");
+        let items: Vec<Value> = serde_json::from_str(c["content"][0]["text"].as_str().unwrap()).expect("valid JSON list");
+        assert!(items.len() > 1000 && items.len() < 5000, "{}", items.len());
+        assert!(c["content"][1]["text"].as_str().unwrap().contains("of 5000 items"));
     }
 
     #[test]
@@ -1190,7 +1370,7 @@ mod platform_tests {
 
     #[test]
     fn json_rpc_responses_from_the_client_get_no_reply() {
-        let mut srv = Server { agent: "t".into(), port: 1, app: None, last_try: None, headless: Headless::default() };
+        let mut srv = Server::new("t".into(), 1);
         assert!(handle(&mut srv, &json!({"jsonrpc": "2.0", "id": 7, "result": {}})).is_none());
         assert!(handle(&mut srv, &json!({"jsonrpc": "2.0", "id": 7, "error": {"code": -1, "message": "x"}})).is_none());
         let bad = handle(&mut srv, &json!({"jsonrpc": "2.0", "id": 8})).unwrap();
@@ -1258,6 +1438,29 @@ mod platform_tests {
     }
 
     /// An edit that could not be saved is reported as failed AND not kept in memory (a retry used to add the part twice).
+    #[test]
+    fn a_failed_save_as_keeps_the_documents_own_path() {
+        let dir = std::env::temp_dir().join(format!("bs-saveas-fail-{}", std::process::id()));
+        let _ = std::fs::remove_dir_all(&dir);
+        std::fs::create_dir_all(&dir).unwrap();
+        let mut h = Headless::default();
+        h.call("open_circuit", &json!({"json": {"bsc": 1, "name": "t", "parts": [], "wires": [], "labels": [], "probes": [], "sim": {}}})).unwrap();
+        h.call("save_circuit", &json!({"path": dir.join("a.bsc").to_string_lossy()})).unwrap();
+        let e = h.call("save_circuit", &json!({"path": dir.join("no/dir/b.bsc").to_string_lossy()})).unwrap_err();
+        assert!(e.message.contains("does not exist"), "{}", e.message);
+        // edits still save to a.bsc
+        h.call("add_part", &json!({"type": "res", "at": [0, 0]})).unwrap();
+        assert!(std::fs::read_to_string(dir.join("a.bsc")).unwrap().contains("\"R1\""));
+        // asked-for signals that do not exist are named; a window outside the run is an error
+        h.call("simulate", &json!({"analysis": "op"})).ok();
+        h.last = Some(json!({"analysis": "tran", "t": [0.0, 1.0], "series": [{"name": "V(OUT)", "unit": "V", "values": [0.0, 2.0]}]}));
+        let m = h.call("get_measurements", &json!({"names": ["V(OUT)", "V(NOPE)"]})).unwrap();
+        assert_eq!(m["missing"], json!(["V(NOPE)"]), "{m}");
+        assert!(h.call("get_waveform", &json!({"name": "V(OUT)", "from": 0.8, "to": 0.2})).unwrap_err().message.contains("below"));
+        assert!(h.call("get_waveform", &json!({"name": "V(OUT)", "from": 5.0})).unwrap_err().message.contains("outside the run"));
+        let _ = std::fs::remove_dir_all(&dir);
+    }
+
     #[test]
     fn a_failed_save_rolls_the_edit_back() {
         let dir = std::env::temp_dir().join(format!("bs-save-fail-{}", std::process::id()));

@@ -1,12 +1,14 @@
 // UI-thread side of the live engine: starts the Web Worker (live.worker.ts) and falls back to running the same
 // LiveCore on the UI thread when a worker cannot start (no Worker support, blocked script, ?worker=0).
-import { LiveCore } from './core';
+// LiveCore (and the JS engine it falls back on) is loaded only for the inline mode: with the worker it lives in the
+// worker's bundle, and importing it here put ~80 kB of engine code on the UI thread's startup path.
+import type { LiveCore } from './core';
 import type { FromCore, ToCore } from './protocol';
 
 export class LiveClient {
   mode: 'worker' | 'inline' = 'inline';
   private worker: Worker | null = null;
-  private core: LiveCore | null = null;
+  private core: Promise<LiveCore> | null = null;
   private chain: Promise<void> = Promise.resolve();
   private alive = false;
 
@@ -40,12 +42,12 @@ export class LiveClient {
 
   private startInline() {
     this.mode = 'inline';
-    this.core = new LiveCore(m => setTimeout(() => this.onMsg(m), 0));
+    this.core = import('./core').then(({ LiveCore }) => new LiveCore(m => setTimeout(() => this.onMsg(m), 0)));
   }
 
   send(m: ToCore, transfer: Transferable[] = []) {
     if (this.worker) { this.worker.postMessage(m, transfer); return; }
     const core = this.core!;
-    this.chain = this.chain.then(() => core.handle(m)).catch(err => console.error('live engine:', err));
+    this.chain = this.chain.then(async () => (await core).handle(m)).catch(err => console.error('live engine:', err));
   }
 }

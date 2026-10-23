@@ -17,14 +17,23 @@
 //!   (events `app://recent`, `app://open-files`, `app://save-and-close`); window state and single instance
 //! - `agent_reply`, `agent_emit`, `agent_info`: the in-webview side of the control API (see agent_api.rs)
 
+/// `eprintln!` plus a line in `%APPDATA%/BetterSPICE/betterspice.log`: the release app has no console (windows
+/// subsystem), so everything it reported on stderr used to vanish. The log is the place to look (About shows it).
+macro_rules! log {
+    ($($t:tt)*) => { $crate::desktop::log_line(&format!($($t)*)) };
+}
+
 mod accurate;
 mod agent_api;
 mod commands;
 mod desktop;
 mod import; // AG8: import_file
 mod models;
+mod packed;
 mod report;
 mod watcher;
+#[cfg(test)]
+mod tests;
 
 /// The main window is built here (not from tauri.conf.json, where it has `create: false`) so it can allow
 /// `window.open("about:blank")`: the UI pops scopes out into such windows and renders into them itself (same
@@ -36,6 +45,7 @@ fn create_main_window(app: &tauri::AppHandle) -> tauri::Result<()> {
     let app_ = app.clone();
     let next = AtomicU32::new(1);
     tauri::WebviewWindowBuilder::from_config(app, &cfg)?
+        .visible(false)
         .on_new_window(move |url, features| {
             if url.as_str() != "about:blank" {
                 return NewWindowResponse::Deny;
@@ -53,7 +63,7 @@ fn create_main_window(app: &tauri::AppHandle) -> tauri::Result<()> {
             {
                 Ok(window) => NewWindowResponse::Create { window },
                 Err(e) => {
-                    eprintln!("BetterSPICE could not open a pop-out window: {e}");
+                    log!("BetterSPICE could not open a pop-out window: {e}");
                     NewWindowResponse::Deny
                 }
             }
@@ -70,10 +80,28 @@ pub fn run() {
         .manage(watcher::WatchState::default())
         .manage(desktop::DesktopState::default())
         .setup(|app| {
+            // Everything here runs on the main thread before the event loop starts, i.e. before the window can paint.
+            // Timed into betterspice.log so a slow start can be told apart from a slow page.
+            use tauri::Manager;
+            let t0 = std::time::Instant::now();
             create_main_window(app.handle())?;
+            let t_window = t0.elapsed();
+            // the window is built hidden and shown once it has its saved size and place (it used to appear centred
+            // and then jump)
             desktop::restore_window(app.handle());
+            if let Some(w) = app.get_webview_window("main") {
+                if let Err(e) = w.show() {
+                    log!("BetterSPICE: cannot show the main window: {e}");
+                }
+            }
+            let t_shown = t0.elapsed();
             desktop::queue_startup_files(app.handle());
-            agent_api::start(app.handle().clone());
+            // the control API (token file, socket bind) starts off the main thread: nothing in it is needed to paint
+            let h = app.handle().clone();
+            if let Err(e) = std::thread::Builder::new().name("bs-control-api".into()).spawn(move || agent_api::start(h)) {
+                log!("BetterSPICE control API disabled: cannot start its thread: {e}");
+            }
+            log!("BetterSPICE startup: window built {t_window:?}, shown {t_shown:?}, setup done {:?} (main thread)", t0.elapsed());
             Ok(())
         })
         .on_window_event(desktop::on_window_event)
@@ -85,6 +113,7 @@ pub fn run() {
             commands::simulate,
             commands::simulate_progress,
             commands::simulate_cancel,
+            packed::simulate_packed,
             models::simulate_accurate, models::needs_accurate,
             commands::validate,
             import::import_file,
@@ -110,7 +139,7 @@ pub fn run() {
         ])
         .run(tauri::generate_context!())
         .unwrap_or_else(|e| {
-            eprintln!(
+            log!(
                 "BetterSPICE failed to start the desktop window: {e}. Check that WebView2 is installed (https://developer.microsoft.com/microsoft-edge/webview2/)."
             );
             std::process::exit(1);

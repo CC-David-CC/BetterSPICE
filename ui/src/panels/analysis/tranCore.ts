@@ -1,7 +1,6 @@
 // Offline transient (pure: runs in the analysis worker pool, or on the UI thread as a fallback). The Rust engine's
 // transient (bs-engine analysis::tran through the WASM pkg, the same code the CLI and the desktop app run) is used
 // when the pkg is there; the JS live engine only when it is missing, and then a part it has no model for is an error.
-import { JsEngine } from '@/engine/js/JsEngine';
 import { probeValue } from '@/engine/probe';
 import { wasmAvailable, loadWasmModule, toDiags } from '@/engine/wasm';
 import type { BscDoc, BscProbe } from '@/engine/types';
@@ -118,6 +117,7 @@ export async function runTran(job: TranJob, tick?: (progress: number) => void | 
   if (m) return rustTran(m, job);
   const d: BscDoc = structuredClone(job.doc);
   d.sim = { ...d.sim, dt: Math.min(d.sim.dt && d.sim.dt > 0 ? d.sim.dt : 20e-6, maxStep) };
+  const { JsEngine } = await import('@/engine/js/JsEngine'); // fallback only: loaded when WASM is not there
   const eng = new JsEngine();
   const ld = eng.load(d);
   const errs = ld.filter(x => x.severity === 'error');

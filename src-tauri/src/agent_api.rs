@@ -29,11 +29,11 @@ impl UiLink for WebviewLink {
 }
 
 pub fn start(app: tauri::AppHandle) {
-    let port = std::env::var("BSPICE_PORT").ok().and_then(|s| s.parse().ok()).unwrap_or(bs_cli::hub::DEFAULT_PORT);
+    let port = bs_cli::mcp::env_port();
     let (token, path) = match bs_cli::hub::load_or_create_token() {
         Ok(t) => t,
         Err(e) => {
-            eprintln!("BetterSPICE control API disabled: {e}");
+            log!("BetterSPICE control API disabled: {e}");
             let _ = START_ERROR.set(e);
             return;
         }
@@ -41,10 +41,10 @@ pub fn start(app: tauri::AppHandle) {
     let hub = Hub::new(token, Some(path), false, "BetterSPICE desktop");
     hub.set_ui(Arc::new(WebviewLink(app.clone())));
     if let Err(e) = hub.listen(port) {
-        eprintln!("BetterSPICE control API disabled: {e}");
+        log!("BetterSPICE control API disabled: {e}");
         let _ = START_ERROR.set(e);
     } else {
-        eprintln!("BetterSPICE control API listening on ws://127.0.0.1:{port}");
+        log!("BetterSPICE control API listening on ws://127.0.0.1:{port}");
     }
     let _ = HUB.set(hub);
 }
@@ -58,8 +58,13 @@ pub fn agent_reply(rid: u64, result: Option<Value>, error: Option<Value>) {
 }
 
 /// Bridge -> hub: an editor event (`circuit.changed`, `sim.frame`, ...). `bridge.ready` marks the UI as connected.
+/// `bridge.closed` (the page unloads: reload or close) also sends files from later Explorer launches back to the
+/// queue until the reloaded page collects them (`take_open_requests`), instead of to a page that no longer listens.
 #[tauri::command]
-pub fn agent_emit(event: String, data: Value) {
+pub fn agent_emit<R: tauri::Runtime>(app: tauri::AppHandle<R>, event: String, data: Value) {
+    if event == "bridge.closed" {
+        crate::desktop::page_unloading(&app);
+    }
     if let Some(h) = hub() {
         h.emit(&event, data);
     }
@@ -71,12 +76,14 @@ pub fn agent_info() -> Value {
     match hub() {
         Some(h) => json!({
             "listening": START_ERROR.get().is_none(),
-            "port": std::env::var("BSPICE_PORT").ok().and_then(|s| s.parse::<u16>().ok()).unwrap_or(bs_cli::hub::DEFAULT_PORT),
+            "port": bs_cli::mcp::env_port(),
             "tokenPath": h.token_path.as_ref().map(|p| p.to_string_lossy().to_string()),
             "agents": h.agent_count(),
             "uiReady": h.ui_connected(),
             "error": START_ERROR.get(),
         }),
+        // still starting on its thread (setup spawns it): not an error yet
+        None if START_ERROR.get().is_none() => json!({"listening": null, "starting": true}),
         None => json!({"listening": false, "error": START_ERROR.get()}),
     }
 }

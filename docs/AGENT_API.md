@@ -100,8 +100,8 @@ Requests are JSON-RPC 2.0. Params are objects. MCP tools have the same names and
 | `run_live` | `{speed?}` (sim seconds per wall second) | `{running, speed}` |
 | `pause` | | `{running: false, t}` |
 | `simulate` | `{analysis: op\|tran\|ac\|dc, stop?, maxStep?, source?, fStart?, fStop?, ptsPerDec?, start?, step?}`; numbers may be SI strings (`"10m"`) | `{analysis, signals, points, measurements, diags}`; data via `get_waveform` |
-| `get_measurements` | `{names?}` | `{live: {t, probes}, last: {analysis, measurements: {<signal>: {min, max, mean, rms, pp, final, points}}}}` |
-| `get_waveform` | `{name, maxPoints? (500), from?, to?}` | tran/dc `{name, unit, x, y}`, ac `{name, f, magDb, phaseDeg}` |
+| `get_measurements` | `{names?}` | `{live: {t, probes}, last: {analysis, measurements: {<signal>: {min, max, mean, rms, pp, final, points}}}, missing?, note?}`; `missing` lists asked-for names the run does not have |
+| `get_waveform` | `{name, maxPoints? (500), from?, to?}` | tran/dc `{name, unit, x, y}`, ac `{name, f, magDb, phaseDeg}`; `from >= to` or a window outside the run is an error |
 | `get_diags` | | `{diags: Diag[]}` (code, message, fix, parts, at, time) |
 | `screenshot` | | `{png: <data URL or base64>, width, height, source}` |
 | `list_parts` | `{query?}` | `{parts: [{path, mpn, manufacturer, kind, description}]}` (the repo `parts/` tree) |
@@ -111,7 +111,7 @@ Requests are JSON-RPC 2.0. Params are objects. MCP tools have the same names and
 | `parts.list` (MCP `parts_list`) | `{query?, kind?: part\|symbol\|all, source?: user\|library}` | `{location, parts: [{id, kind, source, file, name, description, type, variant, symbol, error?}], docParts}`; ids `user:<file>` / `lib:<file>` |
 | `parts.get` (MCP `parts_get`) | `{id}` (id, file name or MPN) | the item plus `data` (the .bspart / .bssym) |
 | `symbols.list` (MCP `symbols_list`) | `{builtin?}` | `{symbols: [{id, name, source, file?}], builtin?: [{type, variant, name}]}` |
-| `list_examples` | | `[{path, file, name, category, description}]` |
+| `list_examples` | `{query?, category?, offset?, limit?}` (`query`: every word must appear in the name, file, category or description) | `[{path, file, name, category, description}]` |
 | `open_example` | `{path}` or `{name}` (path, file name or title) | as `get_circuit`; the example opens as an unsaved copy (no file path), so edits and `save_circuit` never write to the shipped file (`save_circuit {path}` saves a copy) |
 | `import_file` | `{path}` or `{name, base64}`; `flat?`, `addSupplies?` (true), `open?` (true) | `{opened, name, report: {matched, unmatched, warnings, ...}, diags, counts}`: KiCad / EasyEDA Pro via bs-import |
 | `run_analysis` | as `simulate`, plus `out` (AC output net), `all` (true: every signal of the run) | runs in the Analysis view the user sees (switches to split view when Follow AI is on); `{analysis, shown, elapsedMs, signals, points, measurements, missing?, note?}`: the probed signals (as plotted), every node voltage and current with `all: true`; `get_waveform` reads it |
@@ -120,11 +120,13 @@ Requests are JSON-RPC 2.0. Params are objects. MCP tools have the same names and
 | `get_engine_input` | | `{path, doc}`: the document the engines run (root flattened, tied package pins as labels) |
 | `get_events` (MCP only) | | events received since the last call |
 
-View methods (`select`, `view_*`, `open_panel`, `set_mode`, `show_trace`, `annotate`, `run_live`, `pause`) and `place_part` (the symbol geometry lives in the editor) need a window; headless MCP explains that in the error. Headless MCP implements `create_symbol` / `create_part` (document + user library files), `parts_*`, `symbols_list`, `open_example`, `import_file`, `run_analysis` (= `simulate`). `get_report` and `verify_circuit` are always computed by the MCP server itself (bs-verify + ngspice), on the app's `get_engine_input` document when a window is connected; through the raw control API they need the desktop app.
+View methods (`select`, `view_*`, `open_panel`, `set_mode`, `show_trace`, `annotate`, `run_live`, `pause`) and `place_part` (the symbol geometry lives in the editor) need a window; headless MCP explains that in the error.
+
+When something answers on the control-API port but the MCP server cannot use it (no token file, the token is rejected, the port belongs to another program, or a `bspice serve` relay has no browser tab), it works headless and says why: once on stderr, in app-only tool errors, and as an extra `Note: this ran headless on files, NOT in the BetterSPICE window: <reason>` text item on every headless result, so an agent never believes its edits reach the window the user is watching. With nothing listening (the app is closed) headless mode is silent. A result larger than 200 kB stays valid JSON: lists keep their first whole items plus a note (filter or page with the tool's arguments), other results become `{truncated: true, bytes, note, partial}`. `BSPICE_PORT` that is not a port is reported and the default 47800 is used. Headless MCP implements `create_symbol` / `create_part` (document + user library files), `parts_*`, `symbols_list`, `open_example`, `import_file`, `run_analysis` (= `simulate`). `get_report` and `verify_circuit` are always computed by the MCP server itself (bs-verify + ngspice), on the app's `get_engine_input` document when a window is connected; through the raw control API they need the desktop app.
 
 Parts and symbols an agent creates land in the user library: desktop `%APPDATA%\BetterSPICE\parts\` (`.bspart` / `.bssym` files, also written by headless MCP), browser IndexedDB `betterspice-parts`.
 
-End-to-end check: `node scripts/mcp-e2e.mjs [--port 47800] [--headless]` creates a symbol and a part, places and wires it, runs it, reads measurements, takes a screenshot (saved to `target/mcp-e2e/`), builds the report and verifies. `list_examples`, `list_parts`, `create_part` and (with `json`) `validate` / `simulate` are answered by the server itself when no window is connected.
+End-to-end check: `node scripts/mcp-e2e.mjs [--port 47800] [--headless]` creates a symbol and a part, places and wires it, runs it, reads measurements, takes a screenshot (saved to `target/mcp-e2e/`), builds the report and verifies. Headless it also calls every tool with no and with wrongly typed arguments (each must answer with a result or an error sentence), checks that invalid JSON and non-UTF-8 input lines do not stop the server, and keeps its user parts library under the output folder instead of `%APPDATA%`. `list_examples`, `list_parts`, `create_part` and (with `json`) `validate` / `simulate` are answered by the server itself when no window is connected.
 
 ## Events
 
@@ -143,7 +145,7 @@ Notifications `{"jsonrpc":"2.0","method":"<event>","params":{…}}` after `subsc
 
 ## Errors
 
-JSON-RPC errors carry a full sentence naming the element and what to do. Codes: `-32601` unknown method, `-32602` bad params, `-32001` not authenticated (message gives the token path), `-32002` no window connected, `-32003` the window did not answer within 30 s (600 s for `simulate` / `run_analysis`), `-32010` the tool ran and failed (`data.diags` holds the Diags). MCP returns tool failures as results with `isError: true` and the same text.
+JSON-RPC errors carry a full sentence naming the element and what to do. Codes: `-32700` not JSON, `-32600` invalid request (no string `method`, or a batch: send one request per message), `-32601` unknown method, `-32602` bad params, `-32001` not authenticated (message gives the token path), `-32002` no window connected (also sent at once to every waiting request when the window reloads or closes, or the relay's browser tab disconnects), `-32003` the window did not answer within 30 s (600 s for `simulate` / `run_analysis`), `-32010` the tool ran and failed (`data.diags` holds the Diags). MCP returns tool failures as results with `isError: true` and the same text.
 
 ## The user's side
 

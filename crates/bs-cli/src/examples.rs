@@ -48,9 +48,17 @@ pub fn find_examples_dir() -> Option<PathBuf> {
 pub fn list_examples(dir: &Path) -> Vec<ExampleInfo> {
     let mut files = vec![];
     collect(dir, &mut files);
-    let mut out: Vec<ExampleInfo> = files
-        .into_iter()
-        .map(|p| {
+    // the name / category / description of 500+ files: read on every core and parsed into just those three fields
+    // (a full serde_json::Value per file, one file at a time, took ~0.4 s; the desktop asks at every start)
+    #[derive(serde::Deserialize)]
+    struct Head {
+        name: Option<String>,
+        category: Option<String>,
+        description: Option<String>,
+    }
+    let mut out: Vec<ExampleInfo> = bs_verify::par::map(&files, |p| {
+        let p = p.as_path();
+        {
             let file = p.file_name().map(|s| s.to_string_lossy().to_string()).unwrap_or_default();
             let mut info = ExampleInfo {
                 path: p.to_string_lossy().replace('\\', "/"),
@@ -64,22 +72,22 @@ pub fn list_examples(dir: &Path) -> Vec<ExampleInfo> {
                     .unwrap_or_default(),
                 description: String::new(),
             };
-            if let Ok(text) = std::fs::read_to_string(&p) {
-                if let Ok(v) = serde_json::from_str::<serde_json::Value>(&text) {
-                    if let Some(s) = v.get("name").and_then(|x| x.as_str()) {
-                        info.name = s.to_string();
+            if let Ok(text) = crate::fsx::read_text(p) {
+                if let Ok(h) = serde_json::from_str::<Head>(&text) {
+                    if let Some(s) = h.name {
+                        info.name = s;
                     }
-                    if let Some(s) = v.get("category").and_then(|x| x.as_str()) {
-                        info.category = s.to_string();
+                    if let Some(s) = h.category {
+                        info.category = s;
                     }
-                    if let Some(s) = v.get("description").and_then(|x| x.as_str()) {
-                        info.description = s.to_string();
+                    if let Some(s) = h.description {
+                        info.description = s;
                     }
                 }
             }
             info
-        })
-        .collect();
+        }
+    });
     out.sort_by(|a, b| (a.category.as_str(), a.name.as_str()).cmp(&(b.category.as_str(), b.name.as_str())));
     out
 }

@@ -32,10 +32,30 @@ export const listExamples = () => call<ExampleInfo[]>('list_examples');
 export async function simulate(json: string, analysis: string, params: Record<string, unknown> = {}, path?: string | null): Promise<any> {
   try {
     const file = path === undefined ? (await import('../state/circuit')).filePath.peek() : path;
-    return await call<any>('simulate', { json: await engineInputJson(json), analysis, params, path: file ?? undefined });
+    const args = { json: await engineInputJson(json), analysis, params, path: file ?? undefined };
+    return await simulateTransfer(args);
   } catch (e) {
     throw normalizeDiags(e);
   }
+}
+
+/** Long results come back as one binary buffer (simulate_packed: ~8 bytes per number instead of ~19 of JSON text,
+ *  no JSON.parse of tens of MB); an older desktop build without that command answers through `simulate`. */
+let packedMissing = false;
+async function simulateTransfer(args: Record<string, unknown>): Promise<any> {
+  if (!packedMissing) {
+    try {
+      const r = await call<unknown>('simulate_packed', args);
+      if (r instanceof ArrayBuffer) return (await import('./packed')).unpackResult(r);
+      if (r && typeof r === 'object' && !Array.isArray(r)) return r; // already an object (IPC without binary support)
+      throw new Error('simulate_packed returned an unexpected value');
+    } catch (e) {
+      // only "no such command" falls back; a simulation error (Diag[]) is the answer
+      if (!/simulate_packed.*not found|command .*not found|unknown command/i.test(String((e as any)?.message ?? e))) throw e;
+      packedMissing = true;
+    }
+  }
+  return call<any>('simulate', args);
 }
 /** Progress of the ngspice run in flight (accurate-mode Simulate). `percent` is null until ngspice reports one. */
 export interface SimProgress { busy: boolean; queued: number; status: string; percent: number | null; elapsed_ms: number }
@@ -61,15 +81,20 @@ export const validate = (json: string) => call<Diag[]>('validate', { json }).the
 
 /** Watch the open file; `cb` runs with the new text on every external write (agent, editor, git). */
 let watchGen = 0;
-export async function watchFile(path: string, cb: (text: string, path: string) => void): Promise<() => void> {
+export async function watchFile(path: string, cb: (text: string, path: string) => void, onError?: (message: string, path: string) => void): Promise<() => void> {
   // The Rust side watches one file at a time (a new watch_file replaces the old one). Switching files quickly used
   // to leave the earlier listener registered (its unlisten function was overwritten) and its late unwatch_file could
   // cancel the newer watch: `gen` makes only the newest call live. The listener goes first so no write is missed.
   const gen = ++watchGen;
   const { listen } = await import('@tauri-apps/api/event');
-  const un = await listen<{ path: string; text: string }>('file://changed', ev => { if (gen === watchGen) cb(ev.payload.text, ev.payload.path); });
+  const un0 = await listen<{ path: string; text: string }>('file://changed', ev => { if (gen === watchGen) cb(ev.payload.text, ev.payload.path); });
+  // an external change that cannot be read back (locked, not UTF-8, too large): the window must not keep showing the
+  // old circuit as if nothing happened
+  const unErr = await listen<{ path: string; message: string }>('file://error', ev => { if (gen === watchGen) onError?.(ev.payload.message, ev.payload.path); });
+  const un = () => { un0(); unErr(); };
   try { await call<void>('watch_file', { path }); } catch (e) { un(); throw e; }
   if (gen !== watchGen) { un(); return () => {}; } // superseded while the watch was starting
+  // unwatch failing only means the watch already ended (window closing); nothing to tell the user
   return () => { un(); if (gen === watchGen) call('unwatch_file').catch(() => {}); };
 }
 
