@@ -541,6 +541,21 @@ await test('live scope: drag a trace chip onto another scope', async check => {
   await page.evaluate(() => window.__bs.run('view.analysis'));
 });
 
+await test('agent run_analysis returns the probed signals, all: true every signal', async check => {
+  await openEx(EX);
+  await ev(() => { window.__bs.setAnalysisParam('tran', 'stop', '20m'); window.__bs.setAnalysisParam('tran', 'maxStep', '10u'); });
+  const a = await ev(() => window.__bs.agent('run_analysis', { analysis: 'tran' }));
+  check(a.result && same(a.result.signals, probes) && a.result.points > 10 && !a.result.note, `default: ${JSON.stringify(a.error ?? a.result?.signals)}`);
+  const b = await ev(() => window.__bs.agent('run_analysis', { analysis: 'tran', all: true }));
+  check(b.result && b.result.signals.length > probes.length && probes.every((p, i) => b.result.signals[i] === p) && b.result.signals.includes('V(IN)'), `all: ${JSON.stringify(b.error ?? b.result?.signals)}`);
+  check(await ev(() => window.__bs.analysis().params.tran.all === undefined), 'all is not stored as an analysis setting');
+  const c = await ev(() => window.__bs.agent('run_analysis', { analysis: 'ac' }));
+  check(c.result && same(c.result.signals, probes), `ac default: ${JSON.stringify(c.error ?? c.result?.signals)}`);
+  await ev(d => window.__qa.open(d), noProbeDoc);
+  const n = await ev(() => window.__bs.agent('run_analysis', { analysis: 'tran' }));
+  check(n.result && n.result.signals.length === 0 && /no probes/.test(n.result.note ?? ''), `no probes: ${JSON.stringify(n.result)}`.slice(0, 300));
+});
+
 await test('Scope (live) shows the same probes', async check => {
   await openEx(EX);
   const live = await ev(async () => { const S = window.__bsState.S; S.pause(); for (let i = 0; i < 20; i++) await S.step(50); return S.traceSeries().map(s => s.label); });

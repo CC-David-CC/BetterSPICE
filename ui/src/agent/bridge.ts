@@ -426,19 +426,23 @@ const methods: Record<string, (p: Json, author: string) => Json | Promise<Json>>
     const { runAnalysis: shellRun } = await import('../shell/adapters');
     const kind = analysis as 'op' | 'tran' | 'ac' | 'dc';
     const cur = { ...A.analysisParams.peek()[kind] };
-    for (const [k, v] of Object.entries(withoutAuthor(p))) if (k !== 'analysis' && v !== undefined && v !== null) cur[k === 'ptsPerDec' ? 'ppd' : k] = String(v);
+    // all: every signal of the run instead of the probed ones (the plot the user sees keeps showing the probes)
+    const all = p.all === true || p.all === 'true';
+    for (const [k, v] of Object.entries(withoutAuthor(p))) if (k !== 'analysis' && k !== 'all' && v !== undefined && v !== null) cur[k === 'ptsPerDec' ? 'ppd' : k] = String(v);
     A.analysisParams.value = { ...A.analysisParams.peek(), [kind]: cur };
     A.analysisKind.value = kind;
     if (U.viewMode.peek() === 'schematic' && following()) U.viewMode.value = 'split';
     A.analysisBusy.value = true;
     let r: any;
-    try { r = await shellRun(kind, cur, A.analysisParams.peek().tran, A.extraProbes.peek()); }
+    try { r = await shellRun(kind, cur, A.analysisParams.peek().tran, A.extraProbes.peek(), { all }); }
     catch (e: any) { throw new RpcError(E_TOOL, `${analysis} failed: ${e?.message || e}`, { diags: C.docDiags.peek().filter(d => d.source === 'native' || d.source === 'wasm-analysis') }); }
     finally { A.analysisBusy.value = false; }
     A.analysisResult.value = r;
-    const result = shellToEngine(analysis, r);
+    const result = shellToEngine(analysis, r, all);
     lastSimulation.value = { analysis, result, author, time: Date.now() };
-    return { analysis, shown: true, elapsedMs: Math.round(r.elapsedMs ?? 0), synthetic: !!r.synthetic, signals: (result.series || []).map((s: any) => s.name), points: (result.t || result.f || []).length, measurements: measure(result) };
+    const none = analysis !== 'op' && !all && !(result.series || []).length;
+    return { analysis, shown: true, elapsedMs: Math.round(r.elapsedMs ?? 0), synthetic: !!r.synthetic, signals: (result.series || []).map((s: any) => s.name), points: (result.t || result.f || []).length, measurements: measure(result),
+      ...(r.missing?.length ? { missing: r.missing } : {}), ...(none ? { note: 'The circuit has no probes: add some (the apply op "probe") or pass all: true for every node voltage and current.' } : {}) };
   },
   async get_report(p, author) {
     if (!D.isDesktop()) throw new RpcError(E_TOOL, 'get_report runs bs-verify natively: use the desktop app, or `bspice mcp` (it builds the report itself), or `bspice report <file.bsc>`.');
@@ -496,10 +500,10 @@ async function symbolsList(p: Json) {
 }
 
 /** shell AnalysisResult -> the engine result shape (`t`/`f` + `series`) used by measure / get_waveform. */
-function shellToEngine(analysis: string, r: any): Json {
+function shellToEngine(analysis: string, r: any, wantAll = false): Json {
   if (r?.kind === 'op') return { analysis, rows: r.op.rows };
-  // the plot shows only the probes; the agent gets the probes first, then every other signal of the run (`all`)
-  const withAll = (shown: any[], all: any[] | undefined) => [...shown, ...(all ?? []).filter(a => !shown.some(s => s.name === a.name))];
+  // the probed signals, like the plot; with `all`, the probes first, then every other signal of the run
+  const withAll = (shown: any[], all: any[] | undefined) => wantAll ? [...shown, ...(all ?? []).filter(a => !shown.some(s => s.name === a.name))] : shown;
   if (r?.kind === 'ac') return { analysis, f: Array.from(r.bode.f), series: withAll(r.bode.series, r.bode.all).map((s: any) => ({ name: s.name, mag_db: Array.from(s.magDb), phase_deg: Array.from(s.phaseDeg) })) };
   return { analysis, t: Array.from(r.waves.t), series: withAll(r.waves.series, r.waves.all).map((s: any) => ({ name: s.name, unit: s.unit, values: Array.from(s.values) })) };
 }
