@@ -412,6 +412,32 @@ fn close_asks_only_with_unsaved_work() {
     assert_eq!(desktop::close_prompt(&st), None);
 }
 
+/// What the window waits for at startup on the Rust side, timed: the app's setup work (token, control API listen,
+/// queued files) and the first commands the page calls (app_info, recent_files, take_open_requests, list_examples).
+#[test]
+fn startup_commands_are_fast() {
+    let a = app();
+    let h = a.handle().clone();
+    let t = Instant::now();
+    let (tok, _) = bs_cli::hub::load_or_create_token().unwrap();
+    let hub = bs_cli::hub::Hub::new(tok, None, false, "t");
+    hub.listen(47997).unwrap();
+    let setup = t.elapsed();
+    let t = Instant::now();
+    let _ = block(desktop::app_info(h.clone()));
+    let info = t.elapsed();
+    let t = Instant::now();
+    let _ = block(desktop::recent_files(h.clone()));
+    let _ = desktop::take_open_requests(h.state::<desktop::DesktopState>());
+    let small = t.elapsed();
+    let t = Instant::now();
+    let ex = block(commands::list_examples()).unwrap();
+    let examples = t.elapsed();
+    eprintln!("startup ({} build): setup {setup:?}, app_info {info:?}, recent+open requests {small:?}, list_examples ({} files) {examples:?}", if cfg!(debug_assertions) { "debug" } else { "release" }, ex.len());
+    assert!(setup + info + small < Duration::from_secs(2));
+    assert!(examples < Duration::from_secs(10));
+}
+
 #[test]
 fn app_info_and_agent_commands_without_a_hub() {
     let a = app();

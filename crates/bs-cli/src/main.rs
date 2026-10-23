@@ -23,7 +23,7 @@ USAGE
                                              vendor models: converted + pin-mapped vs direct ngspice
   bspice verify-approx [--models <dir>] [--json out.json]
                                              approximate-class blocks vs vendor / transistor-level references
-  bspice verify-status                       per-device verification status (exact / approximate Â±x %) as JSON
+  bspice verify-status                       per-device verification status (exact / approximate ±x %) as JSON
   bspice report <file.bsc> [--html out.html] [--fft <probe label>] [--svg schematic.svg]
                                              circuit report (self-contained HTML, prints to PDF)
   bspice import <file.kicad_sch|.zip|.epro|.epro2|.eprj> [--out x.bsc] [--report r.json] [--no-supplies] [--flat] [--schematic <name>]
@@ -724,7 +724,7 @@ fn cmd_verify_approx(args: &Args) -> ExitCode {
     print!("{}", bs_verify::approx::text_table(&results));
     println!();
     for (d, w, ok, n) in bs_verify::approx::by_device(&results) {
-        println!("{d}: approximate Â±{} % ({ok} / {n} fixtures measured)", bs_verify::approx::pct(w));
+        println!("{d}: approximate ±{} % ({ok} / {n} fixtures measured)", bs_verify::approx::pct(w));
     }
     if let Some(j) = args.opt(&["json"]) {
         if let Err(e) = std::fs::write(j, serde_json::to_string_pretty(&results).unwrap_or_default()) {
