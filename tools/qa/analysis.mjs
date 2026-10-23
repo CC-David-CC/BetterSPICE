@@ -84,11 +84,21 @@ await test('with probes: every analysis plots only the probes', async (check, no
   check(same(tr.series, probes), `tran series ${tr.series} != probes ${probes}`);
   check(same(tr.legend, probes), `tran legend ${tr.legend}`);
   check(tr.all === null, 'a WASM transient computes only the probes by default');
+  // hovering a probe's legend entry highlights its point on the schematic
+  await page.hover('main.analysis .wave-legend .lg:nth-child(2)');
+  const hl = await ev(() => window.__bsState.C.netHighlight.peek());
+  const p2 = await ev(() => window.__qa.doc().probes[1]);
+  check(hl && JSON.stringify(hl.at) === JSON.stringify(p2.at), `hover ${p2.label}: highlight ${JSON.stringify(hl)}`);
+  await page.mouse.move(5, 5);
   const ac = await run('ac');
   check(same([...ac.series, ...ac.missing], probes), `ac series ${ac.series} + missing ${ac.missing} != probes`);
   check(ac.series.length >= 2 && ac.legend.every(l => !engineName(l.replace(/^[|∠]|\|$/g, ''))), `ac legend ${ac.legend}`);
-  check(ac.all && ac.all.length >= ac.series.length, 'ac keeps all signals for the toggle');
+  check(ac.all && ac.all.length >= 2, 'ac keeps all signals for the toggle');
   note(`ac: ${ac.series.join(', ')}; not in AC: ${ac.missing.join(', ') || 'none'}`);
+  // the capacitor current from its pin voltages: jwC / (1 + jwRC) for 1 V at IN, R = 1k, C = 1u
+  const ic = await ev(() => { const b = window.__bs.A.analysisResult.value.bode; const s = b.series.find(x => x.name === 'I C1'); return s && { f0: b.f[0], f1: b.f[b.f.length - 1], lo: s.magDb[0], hi: s.magDb[s.magDb.length - 1], ph0: s.phaseDeg[0] }; });
+  const want = f => { const w = 2 * Math.PI * f, re = 1, im = w * 1e-3; return 20 * Math.log10(w * 1e-6 / Math.hypot(re, im)); };
+  check(ic && Math.abs(ic.lo - want(ic.f0)) < 0.2 && Math.abs(ic.hi - want(ic.f1)) < 0.2 && Math.abs(ic.ph0 - 90) < 2, `AC I C1: ${JSON.stringify(ic)} want ${want(ic?.f0)} / ${want(ic?.f1)} dB`);
   const dc = await run('dc');
   check(same([...dc.series, ...dc.missing], probes), `dc ${dc.series} + ${dc.missing}`);
   check(dc.legend.every(l => probes.includes(l)), `dc legend ${dc.legend}`);
@@ -300,6 +310,20 @@ await test('errors reach the user: banner for every failing analysis, none silen
   await sleep(100);
   check(!(await ev(() => document.querySelector('main.analysis .an-error'))), 'Dismiss hides the banner');
   await ev(() => window.__bs.setAnalysisParam('tran', 'stop', '20m'));
+});
+
+await test('Measurements panel (live) agrees with the operating point', async check => {
+  await openEx('basics/voltage-divider.bsc');
+  await ev(async () => { const S = window.__bsState.S; for (let i = 0; i < 40; i++) await S.step(50); });
+  await sleep(400);
+  const meas = await ev(() => Object.fromEntries([...document.querySelectorAll('.meas-panel .mrow2:not(.mhd)')].map(r => { const c = [...r.children].map(x => x.textContent.replace(/⁠/g, '')); return [c[0], { v: c[2], i: c[3], p: c[4] }]; })));
+  const op = await run('op');
+  const num = s => { const m = /(-?[\d.]+)\s*([µmkMn]?)/.exec(s); return m ? parseFloat(m[1]) * ({ µ: 1e-6, m: 1e-3, k: 1e3, M: 1e6, n: 1e-9 }[m[2]] ?? 1) : NaN; };
+  for (const id of ['R1', 'R2', 'RL']) {
+    const live = num(meas[id]?.i), dc = op.vals[`I(${id})`];
+    check(Math.abs(live - dc) <= 0.01 * Math.abs(dc) + 1e-9, `${id}: live ${meas[id]?.i} vs op ${dc}`);
+  }
+  check(Math.abs(num(meas.R1.v) - (10 - op.vals['V(VOUT)'])) < 0.02, `R1 voltage ${meas.R1.v}`);
 });
 
 await test('Scope (live) shows the same probes', async check => {

@@ -343,7 +343,7 @@ async function withProbes(r: AnalysisResult, d: Doc, probes: BscProbe[], params:
     return { ...r, op: { rows: [...top, ...rows] } };
   }
   if (r.kind === 'ac') {
-    const { out, missing } = pickBodeProbes(r.bode.series, r.bode.f.length, probes, d, map);
+    const { out, missing } = pickBodeProbes(r.bode.series, r.bode.f, probes, d, map);
     if (want) { const s = byOut(r.bode.series); if (!s) missing.push({ label: want, kind: 'v' }); else if (!out.some(x => x.name === s.name)) out.push(s); }
     // "All signals" leaves out nodes with no small-signal response (supply rails, ground-tied nets, at the engine
     // floor near -6000 dB); a probe on one still shows it
@@ -379,7 +379,7 @@ export async function addTracesFromAll(r: AnalysisResult, extra: BscProbe[]): Pr
   }
   if (r.kind === 'ac' && r.bode.all) {
     // the full AC set (r.bode.all) drops dead nodes; look the trace up in it
-    const { out, missing } = pickBodeProbes(r.bode.all, r.bode.f.length, extra.filter(x => !r.bode.series.some(s => s.name === x.label)), d, map);
+    const { out, missing } = pickBodeProbes(r.bode.all, r.bode.f, extra.filter(x => !r.bode.series.some(s => s.name === x.label)), d, map);
     return { result: { ...r, bode: { ...r.bode, series: [...r.bode.series, ...out] } }, missing: missing.map(x => x.label) };
   }
   return null;

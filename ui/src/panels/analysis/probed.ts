@@ -98,8 +98,35 @@ export function pickProbes(series: Series[], len: number, probes: BscProbe[], d:
 /** An AC node with a small-signal response: supply rails and ground-tied nets sit at the engine floor (about -6000 dB). */
 export const acLive = (x: { magDb: ArrayLike<number> }) => { for (let i = 0; i < x.magDb.length; i++) if (x.magDb[i] > -200) return true; return false; };
 
-/** The probes' small-signal responses out of a full AC result: V(at), V(at) − V(ref) as a complex difference, I(part). */
-export function pickBodeProbes(series: BodeSeries[], nf: number, probes: BscProbe[], d: BscDoc, map: NetMap | null): { out: BodeSeries[]; missing: BscProbe[] } {
+/** Complex a − b of two Bode responses, scaled by the complex admittance y(i) when given (current through a part). */
+function phasorDiff(a: { magDb: ArrayLike<number>; phaseDeg: ArrayLike<number> }, b: { magDb: ArrayLike<number>; phaseDeg: ArrayLike<number> }, nf: number, y?: (i: number) => [number, number]): { magDb: Float64Array; phaseDeg: Float64Array } {
+  const magDb = new Float64Array(nf), phaseDeg = new Float64Array(nf);
+  for (let i = 0; i < nf; i++) {
+    const ma = Math.pow(10, a.magDb[i] / 20), mb = Math.pow(10, b.magDb[i] / 20);
+    const pa = a.phaseDeg[i] * Math.PI / 180, pb = b.phaseDeg[i] * Math.PI / 180;
+    let re = ma * Math.cos(pa) - mb * Math.cos(pb), im = ma * Math.sin(pa) - mb * Math.sin(pb);
+    if (y) { const [yr, yi] = y(i); [re, im] = [re * yr - im * yi, re * yi + im * yr]; }
+    magDb[i] = 20 * Math.log10(Math.max(Math.hypot(re, im), 1e-300));
+    phaseDeg[i] = Math.atan2(im, re) * 180 / Math.PI;
+  }
+  return { magDb, phaseDeg };
+}
+
+/** Small-signal admittance of a two-pin passive at frequency f (resistor, capacitor with its ESR, inductor with its
+ *  DCR, as bs-engine exports them), null for any other part. */
+function admittance(type: string, p: Record<string, unknown>): ((f: number) => [number, number]) | null {
+  const n = (k: string, d: number) => (typeof p[k] === 'number' && isFinite(p[k] as number) ? p[k] as number : d);
+  const inv = (re: number, im: number): [number, number] => { const m = re * re + im * im || 1e-300; return [re / m, -im / m]; };
+  if (type === 'res') { const r = n('r', 1000); return () => inv(r, 0); }
+  if (type === 'cap') { const c = n('c', 1e-6), esr = n('esr', 0); return f => inv(esr, -1 / (2 * Math.PI * f * c)); }
+  if (type === 'ind') { const l = n('l', 1e-3), dcr = n('dcr', 0); return f => inv(dcr, 2 * Math.PI * f * l); }
+  return null;
+}
+
+/** The probes' small-signal responses out of a full AC result: V(at), V(at) − V(ref) as a complex difference, I(part)
+ *  (from the engine, else for a resistor / capacitor / inductor from its pin voltages and its admittance). */
+export function pickBodeProbes(series: BodeSeries[], f: ArrayLike<number>, probes: BscProbe[], d: BscDoc, map: NetMap | null): { out: BodeSeries[]; missing: BscProbe[] } {
+  const nf = f.length;
   const find = seriesFinder(series, d, map);
   const zero = () => ({ magDb: new Float64Array(nf).fill(-Infinity), phaseDeg: new Float64Array(nf) });
   const col = (r: string | null) => (r === 'gnd' ? zero() : r === null ? null : find(r) ?? null);
@@ -110,19 +137,19 @@ export function pickBodeProbes(series: BodeSeries[], nf: number, probes: BscProb
     seen.add(p.label);
     const s = probeSeries(p, d, map);
     const a = col(s.a);
+    if (!a && p.kind === 'i') {
+      // AC results carry node voltages only: a passive's current is (V(pin 0) − V(pin 1)) · Y(f)
+      const part = d.parts.find(q => q.id === p.part);
+      const y = part && part.pins.length === 2 ? admittance(part.type, part.p ?? {}) : null;
+      const vAt = (at: [number, number]) => { const k = map?.netOfPoint[at[0] + ',' + at[1]]; return k === undefined ? null : col(k === 0 ? 'gnd' : `V(${map!.netNames[k]})`); };
+      const va = y ? vAt(part!.pins[0]) : null, vb = y ? vAt(part!.pins[1]) : null;
+      if (va && vb) { out.push({ name: p.label, ...phasorDiff(va, vb, nf, i => y!(Number(f[i]))) }); continue; }
+    }
     if (!a) { missing.push(p); continue; }
     if (p.kind !== 'vd') { out.push({ name: p.label, magDb: a.magDb, phaseDeg: a.phaseDeg }); continue; }
     const b = col(s.b);
     if (!b) { missing.push(p); continue; }
-    const magDb = new Float64Array(nf), phaseDeg = new Float64Array(nf);
-    for (let i = 0; i < nf; i++) {
-      const ma = Math.pow(10, a.magDb[i] / 20), mb = Math.pow(10, b.magDb[i] / 20);
-      const pa = a.phaseDeg[i] * Math.PI / 180, pb = b.phaseDeg[i] * Math.PI / 180;
-      const re = ma * Math.cos(pa) - mb * Math.cos(pb), im = ma * Math.sin(pa) - mb * Math.sin(pb);
-      magDb[i] = 20 * Math.log10(Math.max(Math.hypot(re, im), 1e-300));
-      phaseDeg[i] = Math.atan2(im, re) * 180 / Math.PI;
-    }
-    out.push({ name: p.label, magDb, phaseDeg });
+    out.push({ name: p.label, ...phasorDiff(a, b, nf) });
   }
   return { out, missing };
 }

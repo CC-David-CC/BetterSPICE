@@ -2,7 +2,7 @@
 import { signal, effect } from '@preact/signals';
 import { runAnalysis, analysisDoc, addTracesFromAll } from '@/shell/adapters';
 import { showToast, logActivity, viewMode } from '@/state/ui';
-import { crossProbe, probeRequest, netHighlight, onChange, root, activeDoc, docs } from '@/state/circuit';
+import { crossProbe, probeRequest, netHighlight, onChange, root, activeDoc, docs, doc } from '@/state/circuit';
 import type { BscProbe, Pt } from '@/engine/types';
 import { defaults, KIND_LABEL, kindInText } from './fields';
 import * as D from '@/agent/desktop';
@@ -161,9 +161,12 @@ export function setShowAll(on: boolean) {
 /** Hovering a trace highlights its net or part on the canvas. */
 export function hoverTrace(name: string | null) {
   if (!name) { netHighlight.value = null; return; }
-  const base = name.replace(/^[|∠]|[|]$/g, '');
+  const base = name.replace(/^[|∠]|[|]$/g, '').replace(/ · .*$/, '');
   const t = traceTargets.get(name) ?? traceTargets.get(base);
   if (t) { netHighlight.value = t; return; }
+  // a probe of the open sheet: its point (voltage) or part (current)
+  const pr = doc.peek().probes.find(p => p.label === base);
+  if (pr) { netHighlight.value = pr.kind === 'i' ? { part: pr.part } : { at: pr.at }; return; }
   const m = /^V\((.+)\)$/.exec(base) ?? /^I\((.+)\)$/.exec(base);
   if (m) netHighlight.value = base.startsWith('I(') ? { part: m[1] } : { net: m[1] };
   else netHighlight.value = null;
