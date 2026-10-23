@@ -42,6 +42,9 @@
 .st { width: 8px; height: 8px; border-radius: 50%; background: var(--ok); }
 .st.enc { background: var(--warn); } .st.cv { background: var(--info); } .st.bad { background: var(--danger); }
 .mrow.issue .d { color: var(--danger); }
+.lib-empty { display: flex; flex-direction: column; gap: 6px; padding: 10px 4px; color: var(--muted); font-size: 12px; line-height: 1.4; }
+.lib-empty b { color: var(--text, inherit); font-weight: 600; overflow-wrap: anywhere; }
+.lib-empty .more { display: inline; padding: 0; }
 .note { color: var(--muted); font-size: 11px; line-height: 1.4; padding: 2px 2px 0; }
 .more { display: block; padding: 6px 0 0; border: 0; background: none; color: var(--accent-text); font-weight: 600; font-size: 12px; }
 .more:hover { color: var(--accent-hi); }
