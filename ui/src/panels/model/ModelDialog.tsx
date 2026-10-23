@@ -10,8 +10,9 @@ import { Icon } from '@/shell/icons';
 import { downloadText } from '@/shell/files';
 import * as D from '@/agent/desktop';
 import { CATALOG } from '@/editor';
-import { models, partDocs, loadCatalog, ensureKinds, ensureAll, kindsForType, type Model } from '@/panels/library/catalog';
-import { fitOf, loadFit, placeAs } from '@/panels/library/fits';
+import { models, partDocs, loadCatalog, ensureKinds, ensureAll, kindsForType, statusText, type Model } from '@/panels/library/catalog';
+import { fitOf, fitsReady, loadFit, placeAs } from '@/panels/library/fits';
+import { rolePinmap, icPinout } from '@/panels/library/pinroles';
 import { VirtualList } from '@/panels/library/VirtualList';
 import { PARAMS, TYPE_NAME, type ParamDef } from '@/panels/inspector/params';
 import { QUICK, kindOf, quickModel, fieldsFromBspart, fitLocal, bspartElectrical, BSPART_KIND, type QuickKind } from './quick';
@@ -33,7 +34,8 @@ function compatible(part: Part): Model[] {
 
 function specRows(m: Model): [string, string][] {
   const j = partDocs.get(m.mpn);
-  const rows: [string, string][] = [['Manufacturer', m.mfr || '–'], ['Model format', m.dialect], ['Status', m.status === 'ok' ? 'Verified' : m.status === 'enc' ? 'Encrypted (ngspice only)' : 'Converted']];
+  const rows: [string, string][] = [['Manufacturer', m.mfr || '–'], ['Model format', m.dialect], ['Status', statusText(m)]];
+  if (m.pins?.length) rows.push(['Pins', m.pins.join(' ')]);
   if (j) {
     for (const sec of ['electrical', 'noise', 'thermal'] as const) {
       for (const [k, q] of Object.entries<any>(j[sec] ?? {}).slice(0, 10)) {
@@ -45,6 +47,7 @@ function specRows(m: Model): [string, string][] {
   } else if (m.file) rows.push(['File', m.file]);
   const fit = fitOf(m);
   if (fit) rows.push(['Live view', fit.class === 'exact' ? 'Vendor model card, exact' : 'Fitted from the vendor model']);
+  else if (m.dialect !== 'BSPART' && fitsReady(m.kind)) rows.push(['Live view', m.card === 'subckt' ? 'No fit: left out of the live view, Simulate (ngspice) only' : 'No mapping: generic values in the live view, vendor card in Simulate']);
   return rows;
 }
 
@@ -58,7 +61,9 @@ export function modelParams(part: Pick<Part, 'type' | 'variant' | 'p'>, m: Model
     Object.assign(params, fit.params);
     if (Array.isArray(fit.pinmap)) params.pinmap = fit.pinmap;
   }
-  const j = partDocs.get(m.mpn);
+  // a .bspart's values and package pin map belong to that part only, not to a vendor model that shares its name (a
+  // TL431 from the catalog got the TL431.bspart's {function: pin number} map, which Simulate cannot use)
+  const j = m.dialect === 'BSPART' ? partDocs.get(m.mpn) : undefined;
   const kind = kindOf(part);
   if (j && kind) Object.assign(params, fitLocal(kind, { ...Object.fromEntries(QUICK[kind].map(f => [f.key, f.def])), ...fieldsFromBspart(j, kind) }));
   if (j && Array.isArray(j.package?.pins)) {
@@ -71,17 +76,53 @@ export function modelParams(part: Pick<Part, 'type' | 'variant' | 'p'>, m: Model
   return params;
 }
 
-/** Type, variant and parameters to place catalog model `m` with, after loading its live-view fit. */
-export async function placementOf(m: Model): Promise<{ type: string; variant?: string; params: Record<string, unknown> }> {
-  const { type, variant } = placeAs(m, await loadFit(m));
-  return { type, variant, params: modelParams({ type, variant, p: {} }, m) };
+/** Subcircuit pins a live-view device must not drop: supplies, inputs and enables. */
+const DRIVE_PIN = /^(v?in\w*|vcc\w*|vdd\w*|v\+|vs\+?|vpos|vbat|vbus|en\w*|shdn\w*|sd|on|ctrl)$/i;
+
+/** Type, variant and parameters to place catalog model `m` with, after loading its live-view fit. `note` says what the
+ *  user should know (no live-view fit, placed as its own IC box, encrypted, broken); the caller shows it. */
+export async function placementOf(m: Model): Promise<{ type: string; variant?: string; params: Record<string, unknown>; note?: string }> {
+  const fit = await loadFit(m);
+  let { type, variant } = placeAs(m, fit);
+  let params = modelParams({ type, variant, p: {} }, m);
+  const notes: string[] = [];
+  const pins = m.pins ?? [];
+  const isSub = m.card === 'subckt' && m.dialect !== 'BSPART';
+  const fitted = !!fit && fit.type === type;
+  // a reference or regulator symbol has nothing but its supply / input to drop, whatever the vendor calls the pin ("104")
+  const dropped = fitted && Array.isArray(fit.pinmap) ? pins.filter((p, i) => !fit.pinmap!.includes(i) && (DRIVE_PIN.test(p.trim()) || fit.type === "vref" || fit.type === "reg")) : [];
+  if (isSub && dropped.length) {
+    // the live-view device has no pin for a supply / input / enable of the vendor part (a series reference's VIN): Simulate
+    // would leave it on 1 GΩ, so draw the part with its own pins instead
+    type = 'subckt'; variant = undefined;
+    params = { ...modelParams({ type, p: {} }, m), pinout: icPinout(pins), title: m.mpn };
+    delete params.pinmap;
+    notes.push(`The live-view ${fit!.type} has no pin for ${dropped.join(', ')}, so ${m.mpn} is placed with its own ${pins.length} pins; the live view leaves it out and Simulate runs the vendor model in ngspice`);
+  } else if (isSub && !fitted) {
+    // no fitted record: the device's pin order is unknown, so map pins by name or draw the subcircuit's own pins
+    const map = CATALOG[type] && type !== 'subckt' ? rolePinmap(type, variant, pins) : null;
+    if (map) params.pinmap = map;
+    else if (pins.length) {
+      type = 'subckt'; variant = undefined;
+      params = { ...modelParams({ type, p: {} }, m), pinout: icPinout(pins), title: m.mpn };
+      delete params.pinmap;
+    }
+    notes.push(`${m.mpn} has no live-view model${map ? '' : `, so it is placed with its own ${pins.length} pins`}; the live view leaves it out and Simulate runs the vendor model in ngspice`);
+  } else if (!isSub && m.dialect !== 'BSPART' && !fit && m.id) {
+    notes.push(`${m.mpn} has no live-view parameters, so the live view uses generic ${CATALOG[type]?.name ?? type} values; Simulate uses the vendor model card`);
+  }
+  if (m.status === 'enc') notes.push('it is encrypted and runs only in the vendor\'s simulator, so Simulate will refuse it');
+  else if (m.issue) notes.push(`it cannot be simulated as listed: ${m.issue}`);
+  else if (m.status === 'bad') notes.push('it failed validation in ngspice, so Simulate will probably fail on it');
+  return { type, variant, params, note: notes.length ? notes.join('. ').replace(/^./, c => c.toUpperCase()) + '.' : undefined };
 }
 
 /** Place a library model: waits for its fit (normally prefetched with the list), then starts placing. */
 export async function placeModel(m: Model) {
-  const { type, variant, params } = await placementOf(m);
+  const { type, variant, params, note } = await placementOf(m);
   activeTool.value = 'place';
   editor.place(type, variant, m.mpn, params);
+  if (note) showToast(note, 7000);
 }
 
 /** Assigns through circuit.assignModel (one undo step; wires follow pins when the variant changes). */
@@ -90,8 +131,16 @@ async function assign(part: Part, m: Model) {
   const params = modelParams(part, m);
   const want = fit?.type === part.type && fit.variant ? fit.variant : m.variant;
   const variant = want && want !== part.variant && CATALOG[part.type]?.variants?.some(v => v.id === want) ? want : undefined;
+  let warn = '';
+  if (m.card === 'subckt' && m.dialect !== 'BSPART' && !(fit && fit.type === part.type) && part.type !== 'subckt') {
+    // no fitted pin map: map by pin names, or say which subcircuit pins Simulate cannot connect
+    const map = m.pins ? rolePinmap(part.type, variant ?? part.variant, m.pins) : null;
+    if (map) params.pinmap = map;
+    else warn = ` · its ${m.pins?.length ?? '?'} pins (${(m.pins ?? []).join(' ')}) do not match this ${CATALOG[part.type]?.name ?? part.type}: Simulate may wire it wrongly. Place ${m.mpn} from the library to get its own pins`;
+  }
+  if (part.type === 'subckt' && m.pins?.length && m.card === 'subckt') { params.pinout = icPinout(m.pins); params.title = m.mpn; }
   assignModel(part.id, m.mpn, { variant, params });
-  showToast(`${m.mpn} assigned to ${part.id}`);
+  showToast(`${m.mpn} assigned to ${part.id}${warn}${m.status === 'enc' ? ' · encrypted: Simulate cannot run it' : m.issue ? ` · ${m.issue}` : ''}`, warn || m.issue || m.status === 'enc' ? 8000 : 2400);
 }
 
 function LibraryTab({ part }: { part: Part }) {
@@ -123,7 +172,7 @@ function LibraryTab({ part }: { part: Part }) {
         {list.length === 0 ? <div class="empty">No compatible model{q ? ` matches “${q}”` : ' in the catalog yet'}. Use the Quick model tab to build one from datasheet values.</div> :
           <VirtualList items={list} resetOn={list} rowHeight={44} label="Compatible models" class="md-v" render={m => (
             <button class={'mrow' + (pick?.mpn === m.mpn ? ' on' : '')} onClick={() => setSel(m)} onDblClick={() => { assign(part, m); closeDialog(); }}>
-              <b>{m.mpn}{m.mpn === cur ? ' · current' : ''}</b><span class="d">{m.desc}{m.mfr ? ' · ' + m.mfr : ''}</span><em class="tag">{m.dialect}</em><i class={'st ' + m.status} />
+              <b>{m.mpn}{m.mpn === cur ? ' · current' : ''}</b><span class="d">{m.desc}{m.mfr ? ' · ' + m.mfr : ''}</span><em class="tag">{m.dialect}</em><i class={'st ' + (m.issue ? 'bad' : m.status)} title={statusText(m)} />
             </button>
           )} />}
       </div>

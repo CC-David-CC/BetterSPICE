@@ -110,6 +110,13 @@ pub fn prepare_accurate(c: &Circuit, base_dir: &Path) -> Result<(String, Vec<Dia
 
 /// Like [`prepare_accurate`], with `AC 1` on the source `ac_source` (for `.ac`).
 pub fn prepare_accurate_ac(c: &Circuit, base_dir: &Path, ac_source: Option<&str>) -> Result<(String, Vec<Diag>), Vec<Diag>> {
+    prepare_inner(c, base_dir, ac_source, false)
+}
+
+/// `converted`: emit the converter's ngspice-native text of every vendor definition instead of the raw vendor text.
+/// Models whose raw text ngspice rejects (status `converted` in model-status, 36 k catalog entries: LTspice `Rser=` on
+/// inductors, PSpice `TABLE`, ...) only run this way; [`simulate_accurate`] falls back to it when the raw deck fails.
+fn prepare_inner(c: &Circuit, base_dir: &Path, ac_source: Option<&str>, converted: bool) -> Result<(String, Vec<Diag>), Vec<Diag>> {
     let mut diags = vec![];
     let mut errors = vec![];
     let mut cat: Option<Option<Catalog>> = None;
@@ -179,9 +186,10 @@ pub fn prepare_accurate_ac(c: &Circuit, base_dir: &Path, ac_source: Option<&str>
             errors.push(err(format!("{}: {} uses `{n}` ({}:{l}), defined nowhere in the file or its includes.", p.id, model, lib.display(*f)), "Add the missing library to the model folder.", &p.id));
             continue;
         }
+        let deck = if converted { crate::convert::convert(lib, &deck, lib.files[fid].features.dialect()).deck } else { deck };
         let key = format!("{}|{}", path.display(), model.to_ascii_lowercase());
         if emitted.insert(key) {
-            defs.push_str(&format!("* vendor model {} from {}\n", model, path.display()));
+            defs.push_str(&format!("* vendor model {} from {}{}\n", model, path.display(), if converted { " (converted to ngspice syntax)" } else { "" }));
             for l in &deck.lines {
                 defs.push_str(l);
                 defs.push('\n');
@@ -313,14 +321,34 @@ pub fn simulate_accurate(json: &str, analysis: &str, params: &serde_json::Value,
         }
         other => return Err(bad(&format!("Unknown analysis `{other}` (op, tran, ac, dc)."))),
     };
-    let (mut deck, diags) = prepare_accurate_ac(&c, base_dir, ac.as_deref())?;
+    let (mut deck, mut diags) = prepare_accurate_ac(&c, base_dir, ac.as_deref())?;
     deck.push_str(&card);
     deck.push_str("
 .end
 ");
-    let w = bs_ngspice::run_ngspice(&deck, None).map_err(|e| {
-        vec![Diag::error(bs_engine::codes::E_MODEL, format!("ngspice (accurate mode) failed: {}", if e.log.is_empty() { e.message.clone() } else { e.log.join(" | ") }), e.fix.clone())]
-    })?;
+    let fail = |e: &bs_ngspice::NgError| Diag::error(bs_engine::codes::E_MODEL, format!("ngspice (accurate mode) failed: {}", if e.log.is_empty() { e.message.clone() } else { e.log.join(" | ") }), e.fix.clone());
+    let w = match bs_ngspice::run_ngspice(&deck, None) {
+        Ok(w) => w,
+        Err(e) => {
+            // the raw vendor text failed: run the converter's ngspice-native text (what validation calls `converted`)
+            let (mut conv, d2) = prepare_inner(&c, base_dir, ac.as_deref(), true)?;
+            conv.push_str(&card);
+            conv.push_str("\n.end\n");
+            match bs_ngspice::run_ngspice(&conv, None) {
+                Ok(w) => {
+                    diags = d2;
+                    diags.push(Diag::warning(
+                        bs_engine::codes::E_MODEL,
+                        format!("The vendor model text does not run in ngspice as written ({}); Simulate ran the BetterSPICE conversion of it to ngspice syntax.", crate::parse::shorten(&fail(&e).message, 200)),
+                        "Nothing to do; docs/MODELS.md (converter rules) lists what is rewritten.",
+                    ));
+                    deck = conv;
+                    w
+                }
+                Err(e2) => return Err(vec![fail(&e), Diag::error(bs_engine::codes::E_MODEL, format!("The converted model failed too: {}", fail(&e2).message), e2.fix.clone())]),
+            }
+        }
+    };
     Ok(serde_json::json!({ "engine": "ngspice", "analysis": analysis, "netlist": deck, "waves": w, "diags": diags }))
 }
 

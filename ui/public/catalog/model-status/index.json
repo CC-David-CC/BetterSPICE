@@ -1,15 +1,15 @@
 {
-  "generated": "2026-10-23T15:22:08Z",
+  "generated": "2026-10-23T15:44:29Z",
   "kinds": {
     "comparator": {
       "counts": {
         "broken": 221,
-        "class:approx": 240,
+        "class:approx": 236,
         "converted": 26,
         "encrypted": 660,
-        "fit": 240,
-        "total": 1987,
-        "works": 1080
+        "fit": 236,
+        "total": 1983,
+        "works": 1076
       },
       "files": [
         "comparator.json"
@@ -84,19 +84,19 @@
     },
     "nmos": {
       "counts": {
-        "broken": 2870,
+        "broken": 2851,
         "class:accurate-only": 794,
-        "class:approx": 16184,
+        "class:approx": 16624,
         "class:exact": 8777,
-        "converted": 679,
-        "encrypted": 357,
+        "converted": 677,
+        "encrypted": 355,
         "engine:fail": 179,
         "engine:pass": 8482,
         "exact:fail": 179,
         "exact:pass": 8481,
-        "fit": 16183,
-        "total": 30339,
-        "works": 26433
+        "fit": 16623,
+        "total": 30696,
+        "works": 26813
       },
       "files": [
         "nmos-1.json",
@@ -124,13 +124,13 @@
     },
     "opamp": {
       "counts": {
-        "broken": 1581,
-        "class:approx": 8071,
-        "converted": 255,
-        "encrypted": 198,
-        "fit": 8071,
-        "total": 12526,
-        "works": 10492
+        "broken": 1595,
+        "class:approx": 8091,
+        "converted": 257,
+        "encrypted": 216,
+        "fit": 8091,
+        "total": 12596,
+        "works": 10528
       },
       "files": [
         "opamp.json"
@@ -138,13 +138,13 @@
     },
     "other": {
       "counts": {
-        "broken": 15970,
+        "broken": 15969,
         "class:approx": 3,
         "converted": 33123,
-        "encrypted": 41383,
+        "encrypted": 41367,
         "fit": 3,
-        "total": 201054,
-        "works": 110578
+        "total": 200976,
+        "works": 110517
       },
       "files": [
         "other-1.json",
@@ -160,9 +160,9 @@
     },
     "pmos": {
       "counts": {
-        "broken": 330,
+        "broken": 355,
         "class:accurate-only": 708,
-        "class:approx": 2039,
+        "class:approx": 2234,
         "class:exact": 1941,
         "converted": 20,
         "encrypted": 61,
@@ -170,9 +170,9 @@
         "engine:pass": 1899,
         "exact:fail": 13,
         "exact:pass": 1898,
-        "fit": 2038,
-        "total": 5549,
-        "works": 5138
+        "fit": 2233,
+        "total": 6116,
+        "works": 5680
       },
       "files": [
         "pmos.json"
@@ -212,13 +212,13 @@
     },
     "regulator": {
       "counts": {
-        "broken": 1621,
+        "broken": 1594,
         "class:approx": 465,
-        "converted": 226,
+        "converted": 218,
         "encrypted": 2110,
         "fit": 465,
-        "total": 9972,
-        "works": 6015
+        "total": 9060,
+        "works": 5138
       },
       "files": [
         "regulator.json"

@@ -1,20 +1,20 @@
 {
- "generated": "2026-10-23T15:21:17Z",
+ "generated": "2026-10-23T15:40:26Z",
  "total": 350123,
  "kinds": {
-  "other": 201054,
-  "nmos": 30339,
+  "other": 200976,
+  "nmos": 30696,
   "diode": 24713,
   "npn": 19894,
   "zener": 14013,
-  "opamp": 12526,
+  "opamp": 12596,
   "pnp": 11655,
-  "regulator": 9972,
+  "regulator": 9060,
+  "pmos": 6116,
   "logic": 6006,
-  "pmos": 5549,
   "schottky": 5127,
   "jfet": 4976,
-  "comparator": 1987,
+  "comparator": 1983,
   "led": 1549,
   "reference": 650,
   "timer": 113
@@ -129,7 +129,7 @@
  "by_kind_dialect": {
   "comparator": {
    "ltspice": 58,
-   "pspice": 1609,
+   "pspice": 1605,
    "generic": 300,
    "hspice": 20
   },
@@ -157,10 +157,10 @@
    "hspice": 131
   },
   "nmos": {
-   "pspice": 13356,
-   "ltspice": 9119,
-   "generic": 7529,
-   "hspice": 335
+   "pspice": 13916,
+   "ltspice": 9111,
+   "generic": 7331,
+   "hspice": 338
   },
   "npn": {
    "ltspice": 8252,
@@ -169,22 +169,22 @@
    "hspice": 23
   },
   "opamp": {
-   "ltspice": 1333,
-   "generic": 4531,
-   "pspice": 6587,
-   "hspice": 75
+   "ltspice": 1334,
+   "generic": 4536,
+   "pspice": 6650,
+   "hspice": 76
   },
   "other": {
-   "ltspice": 52717,
-   "pspice": 95974,
-   "generic": 52151,
-   "hspice": 212
+   "ltspice": 52716,
+   "pspice": 95930,
+   "generic": 52125,
+   "hspice": 205
   },
   "pmos": {
-   "pspice": 1933,
-   "ltspice": 1792,
-   "generic": 1553,
-   "hspice": 271
+   "pspice": 2269,
+   "ltspice": 1801,
+   "generic": 1772,
+   "hspice": 274
   },
   "pnp": {
    "pspice": 4031,
@@ -198,9 +198,9 @@
    "ltspice": 66
   },
   "regulator": {
-   "pspice": 8870,
+   "pspice": 7959,
    "generic": 248,
-   "ltspice": 854
+   "ltspice": 853
   },
   "schottky": {
    "pspice": 546,
@@ -293,7 +293,9 @@
   "type"
  ],
  "optional_fields": {
-  "copies": "number of identical definitions across sources (only the best-ranked copy is listed)"
+  "copies": "number of identical definitions across sources (only the best-ranked copy is listed)",
+  "st": "validation status: w works, c converted, e encrypted, b broken (bake.py)",
+  "issue": "why the entry cannot be used as listed (bspice models check, bake.py)"
  },
  "scan": {
   "binary": 33165,
@@ -306,5 +308,13 @@
   "files": 129248,
   "models_ignored": 30322,
   "skipped_size": 82
+ },
+ "status_counts": {
+  "w": 242720,
+  "c": 36100,
+  "e": 44886,
+  "b": 26417,
+  "none": 0,
+  "issue": 3751
  }
 }

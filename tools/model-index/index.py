@@ -262,7 +262,7 @@ SUB_PATTERNS = [
 ]
 MOSFET_NAME = re.compile(r"^(IPP|IPB|IPD|IPA|IPW|IPI|IPT|IPZ|IPL|IPN|ISC|ISZ|BSC|BSZ|BSS|BSP|BSD|BSO|BSF|IRF|IRL|IRFB|IRFP|IRFS|IRFR|IRFU|IRLR|IRLB|SPP|SPB|SPA|SPD|SPW|SPI|STP|STB|STD|STF|STW|STL|STH|FDP|FDS|FDD|FDB|FDN|FDC|FDMS|FDMC|FQP|FQD|FQA|AO\d|AON|AOD|AOT|SI\d|SIR|SIS|SIA|SQ[JSDM]|NTD|NTB|NTMFS|NVD|NVMFS|DMN|DMP|DMG|CSD|TK\d|TPH|TPN|TPC|TPW|EPC|GS6|IGT|IGO|IGLD|SCT|C2M|C3M|UJ\d|NVH|NTH|IXF|IXT|PSMN|BUK|PMV|PMN|2N7|NX\d)", re.I)
 PCH_NAME = re.compile(r"(\dP\d|^IRF9|^IRFR9|^IRFU9|^IRLML6402|^IRLML2244|^BSS84|^BSS83P|^DMP|^AO\d\d0[1-9]$|^AO34|^FDN3\d\dP|^FDS\d+P|^NTR41|^SI\d+\w*DS?P|P-?CH|PMOS|^SQ\w+EP)", re.I)
-TVS_NAME = re.compile(r"^(SMAJ|SMBJ|SMCJ|SMDJ|P4SMA|P6SMB|P6KE|1\.5KE|1\.5SMC|BZW|BZT|SA\d|SMF\d|TPSM|ESD\d|PESD|TVS|5KP|15KP|SMLJ|LCE|TPD\d)", re.I)
+TVS_NAME = re.compile(r"^(SMAJ|SMBJ|SMCJ|SMDJ|P4SMA|P6SMB|P6KE|1\.5KE|1\.5SMC|BZW|BZT|SA\d|SMF\d|TPSM|ESD\d|PESD|TVS(?!OP)|5KP|15KP|SMLJ|LCE|TPD\d)", re.I)  # TVSOP = TI package parasitics
 SUB_BY_PINNAMES = [
     ("nmos", {"d", "g", "s"}), ("npn", {"c", "b", "e"}),
 ]
@@ -284,7 +284,7 @@ def classify_model(mtype, name, params):
         n = name.upper()
         if re.match(r"(LED|L-|LTST|LTL|SML|HLMP|KP-|KA-|WP\d|NSPW|NSSM|QTLP|LXHL|LUXEON|CREE|XPE|XRE|LW|LR|LY|LG|LS|LB)", n) or "LED" in n:
             return "led"
-        if re.match(r"(BZX|BZT|BZV|BZD|1N47\d\d|1N52\d\d|1N53\d\d|1N59\d\d|1N46\d\d|1N7\d\d$|1N9\d\d|MMSZ|MMBZ|ZMM|ZPD|DZ\d|BZY|BZW|PLVA|UDZ|EDZ|TZM|ZM\d|SMAJ|SMBJ|SMCJ|P6KE|1\.5KE|P4SMA|SA\d|SMF\d|ESD\d|TVS|PESD|SMDJ|TPSM)", n):
+        if re.match(r"(BZX|BZT|BZV|BZD|1N47\d\d|1N52\d\d|1N53\d\d|1N59\d\d|1N46\d\d|1N7\d\d$|1N9\d\d|MMSZ|MMBZ|ZMM|ZPD|DZ\d|BZY|BZW|PLVA|UDZ|EDZ|TZM|ZM\d|SMAJ|SMBJ|SMCJ|P6KE|1\.5KE|P4SMA|SA\d|SMF\d|ESD\d|TVS(?!OP)|PESD|SMDJ|TPSM)", n):
             return "zener"
         if re.match(r"(BAT|BAS[1-9]?[0-9]?[- ]?[0-9]*S|SS\d|1N58\d\d|1N57\d\d|1N6263|SB\d|SR\d|MBR|MBRS|SK\d|STPS|PMEG|RB\d|BAT\d|CUS\d|SBR|B\d\d0|SBRT|NSR|DSS|RSX|10BQ|30BQ|40BQ|VS-\d|SL\d\d|PDS|DFLS|CDBA|CMS\d|CRS\d|SDM|BYS|SD\d)", n):
             return "schottky"
@@ -317,13 +317,41 @@ def classify_subckt(name, pins, inner_kinds, header):
     return k if lo <= len(pins) <= hi else "other"
 
 
+OPAMP_PIN_ROLES = [r"^(in\+|\+in|inp|in_p|vinp|vin\+|non_?inv\w*|ninv|noninv|plus|vp|ip|\+)$",
+                   r"^(in-|-in|inn|in_n|inm|vinn|vinm|vin-|inv\w*|minus|vn|im|-)$",
+                   r"^(out|vout|output|vo|o)$",
+                   r"^(v\+|vcc|vdd|vs\+|\+vs|vpos|vs|vsp|v_pos|pos|supp\+|vplus|\+v|avdd)$",
+                   r"^(v-|vee|vss|vs-|-vs|vneg|vsn|v_neg|neg|gnd|supp-|vminus|-v|avss)$"]
+
+
+def opamp_pins(pins):
+    """Five pins named like an op-amp's (in+, in-, out, v+, v-; the UI's pinroles.ts uses the same names)."""
+    if len(pins) != 5:
+        return False
+    left = [p.strip() for p in pins]
+    for rx in OPAMP_PIN_ROLES:
+        hits = [p for p in left if re.match(rx, p, re.I)]
+        if len(hits) != 1:
+            return False
+        left.remove(hits[0])
+    return True
+
+
 def classify_subckt_raw(name, pins, inner_kinds, header):
     n = name.upper()
     for kind, rx in SUB_PATTERNS:
         if rx.search(n):
             if kind == "opamp" and len(pins) < 3:
                 continue
+            # LT1xxx / LTC1xxx / MAX4xxx name both regulators and op-amps: op-amp pin names decide (LT1028 is an op-amp)
+            if kind == "regulator" and opamp_pins(pins):
+                return "opamp"
             return kind
+    if opamp_pins(pins):
+        return "opamp"
+    # a MOSFET in a file whose header talks about regulators is still a MOSFET (FQD5N20L in an onsemi regulator zip)
+    if len(pins) in (3, 4, 5) and MOSFET_NAME.search(n) and (not inner_kinds or inner_kinds & {"nmos", "pmos"}):
+        return "pmos" if PCH_NAME.search(n) or "pmos" in inner_kinds and "nmos" not in inner_kinds else "nmos"
     h = header.lower()
     for word, kind in (("comparator", "comparator"), ("operational amplifier", "opamp"), ("op amp", "opamp"),
                        ("opamp", "opamp"), ("voltage reference", "reference"), ("shunt regulator", "reference"),
@@ -664,6 +692,12 @@ def main():
     }
     with open(os.path.join(a.out, "categories.json"), "w", encoding="utf-8", newline="\n") as fh:
         json.dump(cats, fh, ensure_ascii=False, indent=1)
+    # keep the validation status / check issues on the rebuilt shards (bake.py; -I keeps HERE off sys.path)
+    import importlib.util
+    spec = importlib.util.spec_from_file_location("bake", os.path.join(HERE, "bake.py"))
+    bake_mod = importlib.util.module_from_spec(spec)
+    spec.loader.exec_module(bake_mod)
+    bake_mod.bake(a.out, os.path.join(HERE, "check-report.json"))
     print(f"\n{len(entries)} definitions from {stats['files']} files in {time.time() - t0:.1f}s")
     print("kinds:    " + ", ".join(f"{k} {v}" for k, v in cats["kinds"].items()))
     print("dialects: " + ", ".join(f"{k} {v}" for k, v in cats["dialects"].items()))

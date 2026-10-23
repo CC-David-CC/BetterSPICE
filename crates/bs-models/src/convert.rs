@@ -975,6 +975,7 @@ fn convert_b(cx: &mut Ctx, k: usize, line: &str) {
                     kind = key.to_ascii_uppercase();
                     ex = v.to_string();
                 }
+                "rpar" | "cpar" if spice_num(v) == Some(0.0) => {} // 0 = not there (LTspice)
                 "rpar" | "cpar" => extras.push((key.to_ascii_lowercase(), v.to_string())),
                 "laplace" => lap = Some(v.to_string()),
                 "tripdv" | "tripdt" | "window" | "nfft" | "mtol" | "ic" | "noiseless" => {
@@ -1053,6 +1054,12 @@ fn convert_passive(cx: &mut Ctx, k: usize, line: &str) {
         let lower = t.to_ascii_lowercase();
         if let Some((key, v)) = t.split_once('=') {
             let key = key.to_ascii_lowercase();
+            // LTspice reads Rser=0 / Rpar=0 / Lser=0 / Cpar=0 as "not there" (Würth / TDK inductors carry
+            // `rpar=0 rser=0`); emitting a 0 Ω parallel resistor shorted the inductor (singular matrix)
+            if matches!(key.as_str(), "rser" | "lser" | "rpar" | "cpar") && spice_num(v) == Some(0.0) {
+                changed = true;
+                continue;
+            }
             match key.as_str() {
                 "rser" => {
                     rser = Some(v.to_string());
@@ -1404,6 +1411,15 @@ mod tests {
         assert!(t.contains("RB1_rpar a b 1k"), "{t}");
         assert!(t.contains("R1 a b 4700"), "{t}");
         assert!(t.contains("AD1 %gd(a b) DI") && t.contains("sidiode(ron=1 roff=1meg vfwd=0.6)"), "{t}");
+    }
+
+    #[test]
+    fn zero_rser_rpar_mean_absent() {
+        // TDK B82472 (community-reg): `rpar=0 rser=0` became a 0 Ω resistor across the inductor
+        let c = conv(".subckt IND a b\nL1 a b 150u rpar=0 rser=0\nB1 a b I=V(a)*1m Rpar=0\n.ends\n", "IND");
+        let t = c.deck.text();
+        assert!(t.contains("L1 a b 150u"), "{t}");
+        assert!(!t.contains("_par") && !t.contains("_ser") && !t.contains("_rpar"), "{t}");
     }
 
     #[test]

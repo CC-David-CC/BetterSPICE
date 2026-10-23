@@ -20,6 +20,9 @@ pub const USAGE: &str = "bspice models: vendor SPICE model pipeline (docs/MODELS
   bspice models check [--kind K|all] [--jobs N] [--out report.json] [--show 5]
         every catalog entry resolves: file, definition at its line, type, include closure,
         pins, encrypted flag; counts per class, source folder and vendor/dialect bucket
+  bspice models smoke [--kind K|all] [--n 20] [--jobs 8] [--mpn X] [--out smoke.json] [--timeout 60]
+        place sampled validated models like the library does and run each in a small working circuit
+        through the accurate path (vendor model in ngspice, .op), checking the operating point
   bspice models reshard                   file model-status / model-params records under the catalog's
                                           current kinds, drop records of ids no longer in the catalog
   bspice models stats [--kind K]          counts per kind and status from the shards
@@ -48,6 +51,11 @@ pub fn run(pos: &[String], opts: &[(String, String)], flags: &[String]) -> i32 {
         "stats" => stats(opts),
         "check" => check_cmd(opts),
         "reshard" => reshard(opts),
+        "smoke" => smoke_cmd(opts),
+        "smoke-one" => match pos.get(1) {
+            Some(f) => crate::smoke::smoke_one(Path::new(f)),
+            None => 2,
+        },
         "parse" => parse_cmd(pos),
         "convert" => convert_cmd(pos),
         "show" => show(pos, opts),
@@ -279,7 +287,7 @@ fn write_index(sd: &Path) -> std::io::Result<()> {
 }
 
 /// Every record of every shard in `dir` (model-status or model-params), whatever kind it was filed under.
-fn load_all_records(dir: &Path) -> (BTreeMap<String, Value>, u64) {
+fn load_all_records(dir: &Path) -> (BTreeMap<String, (String, Value)>, u64) {
     let mut out = BTreeMap::new();
     let mut bytes = 0;
     if let Ok(rd) = std::fs::read_dir(dir) {
@@ -291,9 +299,10 @@ fn load_all_records(dir: &Path) -> (BTreeMap<String, Value>, u64) {
             bytes += e.metadata().map(|m| m.len()).unwrap_or(0);
             let Ok(t) = std::fs::read_to_string(e.path()) else { continue };
             let Ok(v) = serde_json::from_str::<Value>(&t) else { continue };
+            let kind = v.get("kind").and_then(|k| k.as_str()).unwrap_or("").to_string();
             if let Some(m) = v.get("models").and_then(|m| m.as_object()) {
                 for (k, x) in m {
-                    out.insert(k.clone(), x.clone());
+                    out.insert(k.clone(), (kind.clone(), x.clone()));
                 }
             }
         }
@@ -308,6 +317,8 @@ fn dir_json_bytes(dir: &Path) -> u64 {
 /// `bspice models reshard`: file every model-status / model-params record under the kind its catalog entry has now
 /// (a catalog rebuild can move an entry, e.g. a 4-pin "op-amp" building block to `other`) and drop records of ids that
 /// are no longer in the catalog (deduplicated or removed definitions), so nothing is lost or downloaded for nothing.
+/// An entry whose kind changed loses its records: it was benched as the old kind (an op-amp benched as a regulator
+/// has no op-amp fit), so `bspice models validate` runs it again as the new kind.
 fn reshard(opts: &[(String, String)]) -> i32 {
     let cat = match catalog(opts) {
         Ok(c) => c,
@@ -321,6 +332,7 @@ fn reshard(opts: &[(String, String)]) -> i32 {
     let (status, sb) = load_all_records(&sd);
     let (params, pb) = load_all_records(&pd);
     let mut kept = (0usize, 0usize);
+    let mut rebench = 0usize;
     let mut kinds_now = std::collections::BTreeSet::new();
     let mut ids_seen = std::collections::HashSet::new();
     let mut by_kind: BTreeMap<String, (BTreeMap<String, Value>, BTreeMap<String, Value>)> = BTreeMap::new();
@@ -336,11 +348,15 @@ fn reshard(opts: &[(String, String)]) -> i32 {
         let slot = by_kind.entry(k.clone()).or_default();
         for e in es {
             ids_seen.insert(e.id.clone());
-            if let Some(s) = status.get(&e.id) {
+            if let Some((old, s)) = status.get(&e.id) {
+                if *old != k {
+                    rebench += 1;
+                    continue;
+                }
                 slot.0.insert(e.id.clone(), s.clone());
                 kept.0 += 1;
             }
-            if let Some(p) = params.get(&e.id) {
+            if let Some((_, p)) = params.get(&e.id) {
                 slot.1.insert(e.id.clone(), p.clone());
                 kept.1 += 1;
             }
@@ -366,12 +382,60 @@ fn reshard(opts: &[(String, String)]) -> i32 {
         }
     }
     let _ = write_index(&sd);
-    let missing = ids_seen.iter().filter(|i| !status.contains_key(*i)).count();
+    let missing = ids_seen.iter().filter(|i| !status.contains_key(*i)).count() + rebench;
     println!(
-        "models reshard: status {} -> {} records ({} dropped, {:.1} -> {:.1} MB), params {} -> {} ({:.1} -> {:.1} MB); {missing} catalog entries have no status yet (run `bspice models validate`)",
+        "models reshard: status {} -> {} records ({} dropped, {:.1} -> {:.1} MB), params {} -> {} ({:.1} -> {:.1} MB); {missing} catalog entries ({rebench} that changed kind) have no status yet (run `bspice models validate`)",
         status.len(), kept.0, status.len() - kept.0, sb as f64 / 1e6, dir_json_bytes(&sd) as f64 / 1e6, params.len(), kept.1, pb as f64 / 1e6, dir_json_bytes(&pd) as f64 / 1e6
     );
     0
+}
+
+fn smoke_cmd(opts: &[(String, String)]) -> i32 {
+    let cat = match catalog(opts) {
+        Ok(c) => c,
+        Err(e) => {
+            eprintln!("bspice models smoke: {e}");
+            return 1;
+        }
+    };
+    let per: usize = opt(opts, &["limit", "n"]).and_then(|s| s.parse().ok()).unwrap_or(20);
+    let jobs: usize = opt(opts, &["jobs", "j"]).and_then(|s| s.parse().ok()).unwrap_or(8);
+    let timeout = Duration::from_secs(opt(opts, &["timeout"]).and_then(|s| s.parse().ok()).unwrap_or(60));
+    let exe = match std::env::current_exe() {
+        Ok(e) => e,
+        Err(e) => {
+            eprintln!("bspice models smoke: cannot find the bspice executable: {e}");
+            return 1;
+        }
+    };
+    let ks = kinds(&cat, opts);
+    let t0 = Instant::now();
+    let rs = crate::smoke::smoke(&cat, &ks, per, jobs, timeout, &exe, opt(opts, &["mpn"]));
+    let sum = crate::smoke::summary(&rs);
+    println!("models smoke: {} models in {:.0} s", rs.len(), t0.elapsed().as_secs_f64());
+    println!("| kind | run | pass | check | run error | timeout | crash |
+|---|---|---|---|---|---|---|");
+    let mut tot: BTreeMap<String, usize> = BTreeMap::new();
+    for (k, c) in &sum {
+        let g = |n: &str| c.get(n).copied().unwrap_or(0);
+        for (kk, v) in c {
+            *tot.entry(kk.clone()).or_insert(0) += v;
+        }
+        println!("| {k} | {} | {} | {} | {} | {} | {} |", c.values().sum::<usize>(), g("pass"), g("check"), g("run"), g("timeout"), g("crash"));
+    }
+    let g = |n: &str| tot.get(n).copied().unwrap_or(0);
+    println!("| **all** | {} | {} | {} | {} | {} | {} |", tot.values().sum::<usize>(), g("pass"), g("check"), g("run"), g("timeout"), g("crash"));
+    for r in rs.iter().filter(|r| r.verdict != "pass") {
+        println!("  {} {} [{} as {}] {} ({}): {}", r.verdict, r.mpn, r.kind, r.placed, r.id, r.source, crate::parse::shorten(&r.error, 220));
+    }
+    if let Some(out) = opt(opts, &["out", "o"]) {
+        let _ = std::fs::write(out, serde_json::to_string_pretty(&json!({ "generated": now_utc(), "summary": sum, "results": rs })).unwrap_or_default());
+    }
+    if rs.iter().all(|r| r.verdict == "pass") {
+        0
+    } else {
+        1
+    }
 }
 
 fn check_cmd(opts: &[(String, String)]) -> i32 {

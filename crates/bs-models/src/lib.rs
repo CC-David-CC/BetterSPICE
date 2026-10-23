@@ -21,3 +21,4 @@ pub mod validate;
 pub mod cli;
 pub mod pool;
 pub mod accurate;
+pub mod smoke;
