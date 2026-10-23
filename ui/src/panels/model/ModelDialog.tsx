@@ -152,7 +152,9 @@ function LibraryTab({ part }: { part: Part }) {
   const dias = useMemo(() => [...new Set(all.map(m => m.dialect))].sort(), [all]);
   const list = useMemo(() => {
     const t = q.toLowerCase().split(/\s+/).filter(Boolean);
-    return all.filter(m => (!mfr || m.mfr === mfr) && (!dia || m.dialect === dia) && t.every(x => m.hay.includes(x)));
+    // models that run first (a broken copy of the same part listed first was picked by default)
+    const rankQ = (m: Model) => (m.dialect === 'BSPART' ? 0 : m.issue || m.status === 'bad' ? 3 : m.status === 'enc' ? 2 : 1);
+    return all.filter(m => (!mfr || m.mfr === mfr) && (!dia || m.dialect === dia) && t.every(x => m.hay.includes(x))).sort((a, b) => rankQ(a) - rankQ(b));
   }, [all, q, mfr, dia]);
   const cur = typeof part.p?.model === 'string' ? part.p.model : '';
   const [sel, setSel] = useState<Model | null>(null);

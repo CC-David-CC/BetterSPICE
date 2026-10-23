@@ -134,7 +134,7 @@ export function statusText(m: Pick<Model, 'status' | 'issue' | 'dialect'>): stri
   if (m.issue) return `Cannot be used as listed: ${m.issue}`;
   if (m.dialect === 'BSPART') return 'BetterSPICE part, verified';
   return m.status === 'ok' ? 'Verified: runs in ngspice unmodified' : m.status === 'cv' ? 'Verified after conversion to ngspice syntax'
-    : m.status === 'enc' ? 'Encrypted vendor model: runs only in the vendor\'s simulator (PSpice / LTspice), not in BetterSPICE' : 'Fails in ngspice (see Assign model for the reason)';
+    : m.status === 'enc' ? 'Encrypted vendor model: runs only in the vendor\'s simulator (PSpice / LTspice), not in BetterSPICE' : 'Failed validation in ngspice: Simulate will probably fail on it (bspice models show <name> gives the reason)';
 }
 
 /** Load the shard files of these catalog kinds (no-op when already loaded or no catalog), and start loading their
