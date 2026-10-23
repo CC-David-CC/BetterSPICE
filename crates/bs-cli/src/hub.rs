@@ -573,7 +573,21 @@ pub fn native(method: &str, p: &Value) -> Option<Result<Value, RpcError>> {
     };
     match method {
         "list_examples" => Some(match crate::examples::find_examples_dir() {
-            Some(d) => Ok(serde_json::to_value(crate::examples::list_examples(&d)).unwrap_or(Value::Null)),
+            Some(d) => {
+                // 500+ examples with descriptions exceed the MCP text limit (the JSON got cut and no longer
+                // parsed): without a `category` / `query` filter (or `full: true`) each entry is file, name, category.
+                let low = |k: &str| p.get(k).and_then(|v| v.as_str()).map(|s| s.trim().to_lowercase()).filter(|s| !s.is_empty());
+                let (cat, q) = (low("category"), low("query"));
+                let full = cat.is_some() || q.is_some() || p.get("full").and_then(|v| v.as_bool()).unwrap_or(false);
+                let slug = |s: &str| s.to_lowercase().split(|c: char| !c.is_ascii_alphanumeric()).filter(|w| !w.is_empty()).collect::<Vec<_>>().join("-");
+                let list: Vec<Value> = crate::examples::list_examples(&d)
+                    .into_iter()
+                    .filter(|e| cat.as_ref().map_or(true, |c| slug(&e.category) == slug(c)))
+                    .filter(|e| q.as_ref().map_or(true, |q| [&e.name, &e.file, &e.description].iter().any(|s| s.to_lowercase().contains(q.as_str()))))
+                    .map(|e| if full { serde_json::to_value(e).unwrap_or(Value::Null) } else { json!({"file": e.file, "name": e.name, "category": e.category}) })
+                    .collect();
+                Ok(Value::Array(list))
+            }
             None => Err(RpcError::new(-32010, "No examples folder found; set BSPICE_EXAMPLES to the folder holding the .bsc examples.")),
         }),
         "list_parts" | "create_part" => Some(crate::mcp::Headless::default().call(method, p)),
@@ -587,5 +601,27 @@ pub fn native(method: &str, p: &Value) -> Option<Result<Value, RpcError>> {
             Some(crate::sim::simulate(&j, a, p.get("params").unwrap_or(p)).map_err(diag_err))
         }
         _ => None,
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn list_examples_fits_the_mcp_text_limit_and_filters() {
+        let all = native("list_examples", &json!({})).unwrap().unwrap();
+        let n = all.as_array().unwrap().len();
+        assert!(n > 100, "{n} examples");
+        assert!(all.to_string().len() < 200_000, "unfiltered list is {} bytes", all.to_string().len());
+        assert!(all[0].get("description").is_none() && all[0]["file"].is_string());
+        // folder slug or the category's display name
+        let cat = native("list_examples", &json!({"category": "switching-converters"})).unwrap().unwrap();
+        let cat = cat.as_array().unwrap();
+        assert!(!cat.is_empty() && cat.len() < n);
+        assert_eq!(cat.len(), native("list_examples", &json!({"category": "Switching converters"})).unwrap().unwrap().as_array().unwrap().len());
+        assert!(cat.iter().all(|e| e["category"] == "Switching converters" && e["description"].is_string() && e["path"].is_string()));
+        let q = native("list_examples", &json!({"query": "constant on-time"})).unwrap().unwrap();
+        assert!(q.as_array().unwrap().iter().any(|e| e["file"] == "buck-constant-on-time.bsc"), "{q}");
     }
 }

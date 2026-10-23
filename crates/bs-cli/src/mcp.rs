@@ -90,7 +90,12 @@ pub fn tools() -> Vec<Value> {
         tool("parts_list", "User parts library + parts/library (.bspart and .bssym): id, kind, source (user / library), file, name, type, symbol. `query` filters, `kind`: part (default), symbol or all.", json!({"query": {"type": "string"}, "kind": {"type": "string", "enum": ["part", "symbol", "all"]}, "source": {"type": "string", "enum": ["user", "library"]}}), &[]),
         tool("parts_get", "One library item with its full .bspart / .bssym data, by id (user:<file>, lib:<file>), file name or part number.", json!({"id": {"type": "string"}}), &["id"]),
         tool("symbols_list", "Custom symbols: in the open document, the user library and parts/library. `builtin: true` adds the built-in device symbols (app).", json!({"builtin": {"type": "boolean"}}), &[]),
-        tool("list_examples", "Example circuits (path, name, category, description).", json!({}), &[]),
+        tool(
+            "list_examples",
+            "Example circuits. Without a filter: file, name, category of every example. With `category` (folder, e.g. switching-converters) or `query` (text in name / file / description), or `full: true`: path, file, name, category, description.",
+            json!({"category": {"type": "string"}, "query": {"type": "string"}, "full": {"type": "boolean"}}),
+            &[],
+        ),
         tool("open_example", "Open an example circuit by `path` (from list_examples), file name (rc_lowpass.bsc) or name.", json!({"path": {"type": "string"}, "name": {"type": "string"}}), &[]),
         tool(
             "import_file",
