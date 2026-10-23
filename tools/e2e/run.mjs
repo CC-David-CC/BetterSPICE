@@ -883,6 +883,22 @@ try {
     check('a rejected edit of the user (rename R1 to an id in use) shows why', /Edit rejected \(user\).*C1/.test(t2), t2);
   });
 
+  /* ---------------------------------------------------------- narrow centre: the dock header stays inside it */
+  await run('narrow dock header', async () => {
+    const over = await ev(async () => {
+      const res = {};
+      for (const w of [500, 700]) {
+        document.documentElement.style.setProperty('--side-w', w + 'px'); window.dispatchEvent(new Event('resize'));
+        await new Promise(r => setTimeout(r, 300));
+        const h = document.querySelector('.scope-h').getBoundingClientRect();
+        res[w] = [...document.querySelectorAll('.scope-h button')].filter(b => { const r = b.getBoundingClientRect(); return r.width > 0 && r.right > h.right + 1; }).map(b => b.getAttribute('aria-label') || b.textContent);
+      }
+      document.documentElement.style.removeProperty('--side-w'); window.dispatchEvent(new Event('resize'));
+      return res;
+    });
+    check('with a wide side panel the dock header buttons stay inside the centre column', !over[500].length && !over[700].length, JSON.stringify(over));
+  });
+
   /* ---------------------------------------------------------- saved state follows undo / redo */
   await run('dirty after undo', async () => {
     const r = await ev(async () => {
