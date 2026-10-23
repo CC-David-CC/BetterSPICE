@@ -233,7 +233,7 @@ function AnalysisBody({ popout }: { popout?: number }) {
             <span>{r.missing?.length ? `The run has no signal for ${r.missing.join(', ')}. ` : ''}{canAll && !all ? <>Or <button class="linkbtn" onClick={() => setShowAll(true)}>show all signals{allCount ? ` (${allCount})` : ''}</button>.</> : ''}</span></div>
         )}
         {view && <WaveView x={view.x} xUnit={view.xUnit} xLog={view.xLog} panes={view.panes} cursors={cursors} resetKey={reset} legend onSeriesHover={hoverTrace} />}
-        {view && !all && (r?.missing?.length || r?.note) ? <div class="an-missing" role="note">{r.missing?.length ? `Not in this run: ${r.missing.join(', ')}` : ''}{r.missing?.length && r.note ? ' · ' : ''}{r.note ?? ''}</div> : null}
+        {view && ((!all && r?.missing?.length) || r?.note) ? <div class="an-missing" role="note">{!all && r?.missing?.length ? `Not in this run: ${r.missing.join(', ')}` : ''}{!all && r?.missing?.length && r?.note ? ' · ' : ''}{r?.note ?? ''}</div> : null}
         {view && all && (allCount ?? 0) > ALL_CAP ? <div class="an-missing" role="note">Showing {ALL_CAP} of {allCount!.toLocaleString('en-US')} signals: click a net or part to plot it, or press P to probe it</div> : null}
       </div>
     </main>

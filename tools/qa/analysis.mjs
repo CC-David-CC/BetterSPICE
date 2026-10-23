@@ -184,6 +184,17 @@ await test('FFT: a 1 kHz sine peaks at 1 kHz although the transient steps are un
   check(Math.abs(pk.db) < 1, `1 V peak sine reads ${pk.db} dBV (rect window)`);
 });
 
+await test('All signals on a run too big to hold falls back to the probes and says why', async (check, note) => {
+  await openEx(EX);
+  await ev(() => { window.__bs.setAnalysisParam('tran', 'stop', '5'); window.__bs.setAnalysisParam('tran', 'maxStep', '1u'); window.__bs.A.showAllSignals.value = true; });
+  const t0 = Date.now();
+  const r = await run('tran');
+  const n = await ev(() => document.querySelector('main.analysis .an-missing')?.textContent ?? '');
+  check(!r.error && r.all === null && same(r.series, probes) && /All signals skipped/.test(n), `big all: ${r.error ?? r.series} all ${r.all?.length} note "${n}"`);
+  note(`${r.points.toLocaleString('en-US')} points in ${Date.now() - t0} ms`);
+  await ev(() => { window.__bs.A.showAllSignals.value = false; window.__bs.setAnalysisParam('tran', 'stop', '20m'); window.__bs.setAnalysisParam('tran', 'maxStep', '10u'); });
+});
+
 await test('AC with only current probes (resistor strings)', async check => {
   await openEx('led-drivers/led-strip-series-parallel-12v.bsc');
   const r = await run('ac');

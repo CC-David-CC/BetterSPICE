@@ -8,7 +8,10 @@ import type { BscDoc, BscProbe } from '@/engine/types';
 
 /** `all`: also return every signal of the run (the "All signals" view), not only the probed ones. */
 export interface TranJob { doc: BscDoc; stop: number; maxStep: number; start: number; extra: BscProbe[]; only: boolean; all?: boolean }
-export interface TranOut { t: Float64Array; series: { name: string; unit: string; values: Float64Array }[]; all?: { name: string; unit: string; values: Float64Array }[] }
+export interface TranOut { t: Float64Array; series: { name: string; unit: string; values: Float64Array }[]; all?: { name: string; unit: string; values: Float64Array }[]; note?: string }
+
+/** Most values (points x signals) an "All signals" transient may hold: 30 M doubles, 240 MB. */
+export const ALL_BUDGET = 3e7;
 
 export class TranError extends Error {}
 
@@ -67,7 +70,13 @@ function rustTran(m: any, job: TranJob): TranOut {
   let map: NetMap;
   try { map = m.netMap(json); } catch (e) { fail(e); }
   const probes = plotted(d, extra, only);
-  if (job.all) return rustTranAll(m, job, json, map!, probes);
+  if (job.all) {
+    // every net and part current for the whole run must fit in memory; past the budget only the probes run
+    const est = Math.ceil(stop / maxStep) * (map!.netNames.length + d.parts.length);
+    if (est <= ALL_BUDGET) return rustTranAll(m, job, json, map!, probes);
+    const r = rustTran(m, { ...job, all: false });
+    return { ...r, note: `All signals skipped: this run would hold about ${(est / 1e6).toFixed(0)} M values (${map!.netNames.length + d.parts.length} signals x ${Math.ceil(stop / maxStep).toLocaleString('en-US')} steps). Click the nets you need, or shorten the run.` };
+  }
   // a probe reads one or two series; "I(id." (multi-pin part) makes tranPick return the first series with that prefix
   const names: string[] = [];
   for (const p of probes) { const s = probeSeries(p, d, map!); for (const x of [s.a, s.b]) if (x && x !== 'gnd' && !names.includes(x)) names.push(x); }

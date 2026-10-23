@@ -234,7 +234,7 @@ export async function runAnalysis(kind: AnalysisKind, params: Params, tran: Para
       const t0 = performance.now();
       const r = await engineTran(d, n(params.stop, 0.2), n(params.maxStep, 1e-6), n(params.start, 0), extra, false, !!opts.all);
       const missing = r.series.filter(s => !s.values.some(v => isFinite(v))).map(s => s.name);
-      return withSetupNote({ kind, waves: { t: r.t, xUnit: 's', series: r.series.filter(s => !missing.includes(s.name)), all: r.all }, elapsedMs: performance.now() - t0, ...(missing.length ? { missing } : {}) }, kind, params);
+      return withSetupNote({ kind, waves: { t: r.t, xUnit: 's', series: r.series.filter(s => !missing.includes(s.name)), all: r.all }, elapsedMs: performance.now() - t0, ...(missing.length ? { missing } : {}), ...(r.note ? { note: r.note } : {}) }, kind, params);
     }
     case 'op': {
       const r = await withProbes(await engineOp(d), d, extra, params);
@@ -324,7 +324,7 @@ function withSetupNote(r: AnalysisResult, kind: AnalysisKind, p: Params): Analys
   if (kind !== 'tran' || r.ngspice) return r;
   const m = (p.method || 'trap').toLowerCase(), uic = (p.uic || 'no').toLowerCase() === 'yes';
   if (m === 'trap' && !uic) return r;
-  return { ...r, note: `${m !== 'trap' ? `Integration method "${m}"` : ''}${m !== 'trap' && uic ? ' and ' : ''}${uic ? '"Start from initial conditions"' : ''} apply to accurate-mode (ngspice) runs only; the built-in engine uses trapezoidal with backward-Euler restarts and starts from capacitor / inductor ic values when the circuit sets them.` };
+  return { ...r, note: (r.note ? r.note + ' ' : '') + `${m !== 'trap' ? `Integration method "${m}"` : ''}${m !== 'trap' && uic ? ' and ' : ''}${uic ? '"Start from initial conditions"' : ''} apply to accurate-mode (ngspice) runs only; the built-in engine uses trapezoidal with backward-Euler restarts and starts from capacitor / inductor ic values when the circuit sets them.` };
 }
 
 /** Parameter step over an AC or DC sweep (the sweep's own setup): every probe once per value. */
