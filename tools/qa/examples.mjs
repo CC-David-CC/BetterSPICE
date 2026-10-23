@@ -1,6 +1,7 @@
 // QA sweep: opens N examples (deterministic random pick, or --all), runs each live, checks for engine errors / halts,
 // probes present with finite traces, and overlapping part labels / net labels; saves a screenshot per example.
 //   node tools/qa/examples.mjs [--url …] [--n 30] [--seed 7] [--all] [--only <regex on the example path>]
+//        [--theme light|dark] [--size 1440x900] [--sheet]  (--sheet: contact sheets of the canvas, 30 per page)
 import fs from 'node:fs';
 import path from 'node:path';
 import { launch, sleep, writeJson, opt, has, root, OUT } from './lib.mjs';
@@ -18,13 +19,17 @@ if (ONLY) { const re = new RegExp(ONLY); pick = all.filter(f => re.test(f)); }
 if (!has('--all') && !ONLY) { pick = []; const pool = all.slice(); while (pick.length < N && pool.length) pick.push(pool.splice(Math.floor(rnd() * pool.length), 1)[0]); }
 console.log(`${all.length} examples, checking ${pick.length}`);
 
-const { browser, page, boot, takeErrors } = await launch({ width: 1920, height: 1080 });
-const shotDir = path.join(OUT, 'examples');
+const [SW, SH] = opt('--size', '1920x1080').split('x').map(Number);
+const THEME = opt('--theme', '');
+const { browser, page, boot, takeErrors } = await launch({ width: SW, height: SH });
+const tag = (THEME ? '-' + THEME : '') + (SW !== 1920 ? '-' + SW : '');
+const shotDir = path.join(OUT, 'examples' + tag);
+const setTheme = async () => { if (!THEME) return; for (let i = 0; i < 3 && (await page.evaluate(() => window.__bs.uiState().theme)) !== THEME; i++) await page.evaluate(() => window.__bs.run('view.theme')); };
 fs.mkdirSync(shotDir, { recursive: true });
 const results = [];
 let k = 0;
 for (const ex of pick) {
-  if (k++ % 15 === 0) await boot();
+  if (k++ % 15 === 0) { await boot(); await setTheme(); }
   takeErrors();
   const r = { ex };
   try {
@@ -59,6 +64,7 @@ for (const ex of pick) {
     await sleep(300);
     r.shot = path.join(shotDir, ex.replace(/[\/\\]/g, '__').replace('.bsc', '.png'));
     await page.screenshot({ path: r.shot });
+    if (has('--sheet')) { const c = await page.evaluate(() => { const b = window.__bsEditor.canvas.getBoundingClientRect(); return { x: b.left, y: b.top, width: b.width, height: b.height }; }); r.thumb = await page.screenshot({ clip: c, encoding: 'base64', type: 'jpeg', quality: 70 }); }
   } catch (e) { r.fail = String(e.message || e); }
   r.pageErrors = takeErrors();
   const flags = [r.fail, r.halted && 'HALTED', r.errors?.length && 'errors', !r.probes && 'no probes', r.badTraces?.length && 'bad traces', r.nOverlaps && `${r.nOverlaps} overlaps`, r.simT < r.target * 0.5 && 'slow', r.pageErrors.length && 'page errors'].filter(Boolean);
@@ -66,6 +72,20 @@ for (const ex of pick) {
   results.push(r);
   console.log(`${flags.length ? 'BAD ' : 'ok  '} ${ex}  parts=${r.parts} probes=${r.probes} t=${r.simT?.toExponential(2)}/${r.target?.toExponential(2)} wall=${r.wall}ms ${flags.join(', ')} ${(r.errors || []).join(' | ').slice(0, 250)} ${(r.overlaps || []).slice(0, 4).join('; ')} ${r.pageErrors.join(' | ').slice(0, 200)}`);
 }
-writeJson('examples', results);
+if (has('--sheet')) {
+  // contact sheets: 30 canvases per page with the example path under each
+  const per = 30;
+  for (let p = 0; p * per < results.length; p++) {
+    const items = results.slice(p * per, (p + 1) * per).filter(r => r.thumb);
+    const html = '<body style="margin:0;background:#888;font:11px sans-serif"><div style="display:grid;grid-template-columns:repeat(6,1fr);gap:4px;padding:4px">' + items.map(r => '<div style="background:#fff"><img style="width:100%;display:block" src="data:image/jpeg;base64,' + r.thumb + '"><div style="padding:2px 4px;' + (r.flags.length ? 'color:#c00' : '') + '">' + r.ex + (r.flags.length ? ' · ' + r.flags.join(', ') : '') + '</div></div>').join('') + '</div></body>';
+    const sp = await browser.newPage();
+    await sp.setViewport({ width: 2400, height: 1200 });
+    await sp.setContent(html, { waitUntil: 'load' });
+    await sp.screenshot({ path: path.join(OUT, 'examples' + tag + '-sheet-' + (p + 1) + '.png'), fullPage: true });
+    await sp.close();
+  }
+  for (const r of results) delete r.thumb;
+}
+writeJson('examples' + tag, results);
 console.log(`\n${results.length} examples, ${results.filter(r => r.flags.length).length} flagged`);
 await browser.close();
