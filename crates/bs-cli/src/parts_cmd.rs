@@ -55,7 +55,14 @@ pub fn list(dir: &Path, query: Option<&str>) -> Vec<Value> {
     files
         .into_iter()
         .filter_map(|p| {
-            let text = std::fs::read_to_string(&p).ok()?;
+            // an unreadable part used to vanish from the list without a word
+            let text = match crate::fsx::read_text(&p) {
+                Ok(t) => t,
+                Err(e) => {
+                    eprintln!("bspice parts list: skipped {e}");
+                    return None;
+                }
+            };
             let v: Value = serde_json::from_str(&text).unwrap_or(Value::Null);
             let id = &v["identity"];
             let item = json!({
@@ -137,9 +144,9 @@ pub fn run(pos: &[String], opts: &[(String, String)]) -> ExitCode {
             let (mut errs, mut warns) = (0, 0);
             for f in &files {
                 let fs = f.to_string_lossy().replace('\\', "/");
-                let d = match std::fs::read_to_string(f) {
+                let d = match crate::fsx::read_text(f) {
                     Ok(t) => validate_text(&t),
-                    Err(e) => vec![DiagJson::error("E_FILE", format!("Cannot read {fs}: {e}."), "Check the file permissions.")],
+                    Err(e) => vec![DiagJson::error("E_FILE", e, "Pass a .bspart file (UTF-8 JSON).")],
                 };
                 for x in &d {
                     let mut v = x.to_value();
@@ -187,7 +194,7 @@ pub fn run(pos: &[String], opts: &[(String, String)]) -> ExitCode {
                 eprintln!("bspice parts show: no part file or MPN `{name}` found in the parts folder. Run `bspice parts list` to see what exists.");
                 return ExitCode::from(1);
             };
-            match std::fs::read_to_string(&p) {
+            match crate::fsx::read_text(&p) {
                 Ok(t) => {
                     println!("{t}");
                     let d = validate_text(&t);

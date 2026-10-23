@@ -24,6 +24,9 @@ if (!exe || !existsSync(exe)) { console.error('bspice not built: run cargo build
 mkdirSync(outDir, { recursive: true });
 
 const env = { ...process.env, BSPICE_PORT: headless ? '1' : port, BSPICE_AGENT_NAME: 'e2e' };
+// headless runs keep their user parts library (create_part / create_symbol) and token in the output folder, not in
+// the real %APPDATA%/BetterSPICE where the e2e part used to land in the user's own library
+if (headless) { const cfg = join(outDir, 'appdata'); mkdirSync(cfg, { recursive: true }); env.APPDATA = cfg; env.XDG_CONFIG_HOME = cfg; }
 const srv = spawn(exe, ['mcp'], { env, stdio: ['pipe', 'pipe', 'inherit'] });
 let buf = '', next = 1;
 const waiting = new Map();
@@ -92,10 +95,37 @@ check(names.every(n => /^[a-zA-Z0-9_-]{1,64}$/.test(n)), 'tool names are valid M
 
 let r = await tool('list_examples');
 check(!r.err && Array.isArray(r.v) && r.v.length > 0, 'list_examples', r.err || `${r.v.length} examples`);
+r = await tool('list_examples', { query: 'rc filter', limit: 3 });
+check(!r.err && Array.isArray(r.v) && r.v.length > 0 && r.v.length <= 3, 'list_examples with query + limit', r.err || r.v.map(e => e.file).join(', '));
 r = await tool('open_circuit', { json: { bsc: 1, name: 'e2e ldo', sim: { dt: 1e-6, speed: 1e-3, vRange: 10, simulate: { stop: 2e-3, maxStep: 1e-5 } }, parts: [], wires: [], labels: [], probes: [] } });
 check(!r.err, 'open_circuit (empty document)', r.err);
 const mode = (await rpc('tools/call', { name: 'get_events', arguments: {} })).result.content[0].text.includes('"app"') ? 'app' : 'headless';
 console.log(`      mode: ${mode}`);
+
+if (mode === 'headless') {
+  // every tool with no arguments and with wrongly typed ones: an answer (result or isError with a sentence) within
+  // the timeout, never a crash or a protocol error; then the server must still answer. Headless only: in the app
+  // these calls would act on the user's open circuit.
+  const junk = { path: 42, json: '{', ops: 'x', ids: 'U1', name: [], analysis: 7, at: 'here', id: {}, partRef: null, symbol: 'x', bspart: 3, maxPoints: -5, query: { a: 1 } };
+  let swept = 0;
+  for (const t of tl.result.tools) {
+    for (const args of [{}, junk]) {
+      const m = await rpc('tools/call', { name: t.name, arguments: args });
+      const txt = m.result?.content?.find(c => c.type === 'text')?.text ?? '';
+      if (m.error || (m.result.isError && txt.length < 10)) check(false, `tool ${t.name} answers ${JSON.stringify(args).slice(0, 40)}`, JSON.stringify(m).slice(0, 300));
+      swept++;
+    }
+  }
+  check(swept > 20, 'every tool answers empty and malformed arguments', `${swept} calls`);
+  const unk = await rpc('tools/call', { name: 'no_such_tool', arguments: {} });
+  check(!!unk.error && /Unknown tool/.test(unk.error.message), 'unknown tool is a clear error', unk.error?.message);
+  srv.stdin.write('{not json\n');
+  srv.stdin.write(Buffer.from([0x7b, 0xff, 0xfe, 0x7d, 0x0a])); // a line that is not UTF-8 used to end the server
+  const ping = await rpc('ping', {});
+  check(!!ping.result, 'server survives invalid JSON and non-UTF-8 input', JSON.stringify(ping));
+  r = await tool('open_circuit', { json: { bsc: 1, name: 'e2e ldo', sim: { dt: 1e-6, speed: 1e-3, vRange: 10, simulate: { stop: 2e-3, maxStep: 1e-5 } }, parts: [], wires: [], labels: [], probes: [] } });
+  check(!r.err, 'open_circuit again after the sweep', r.err);
+}
 
 r = await tool('create_symbol', { symbol: SYMBOL, replace: true });
 check(!r.err, 'create_symbol', r.err || r.v.summary);
@@ -147,6 +177,10 @@ check(!r.err, 'run_analysis tran', r.err || `${r.v.points} points, signals ${(r.
 r = await tool('simulate', { analysis: 'op' });
 const vout = r.v?.measurements?.['V(VOUT)'] ?? r.v?.nodeVoltages?.['V(VOUT)'];
 check(!r.err && Math.abs(vout - 3.3) < 0.1, 'op: V(VOUT) = 3.3 V', r.err || `V(VOUT) = ${vout}`);
+r = await tool('simulate', { analysis: 'tran', stop: 'abc', maxStep: '10u' });
+check(!!r.err && /not a number/.test(r.err), 'simulate with stop "abc" is an error, not the default', r.err?.slice(0, 100));
+r = await tool('run_analysis', { analysis: 'tran', stop: '2m', maxStep: 'x' });
+check(!!r.err && /not a number/.test(r.err), 'run_analysis with maxStep "x" is an error', r.err?.slice(0, 100));
 r = await tool('simulate', { analysis: 'tran', stop: '2m', maxStep: '10u' });
 check(!r.err, 'simulate tran', r.err);
 r = await tool('get_measurements', { names: ['V(VOUT)'] });
@@ -154,6 +188,10 @@ const m = r.v?.last?.measurements?.['V(VOUT)'] ?? r.v?.measurements?.['V(VOUT)']
 check(!r.err && m && Math.abs(m.final - 3.3) < 0.1, 'get_measurements V(VOUT) final 3.3 V', r.err || JSON.stringify(m));
 r = await tool('get_waveform', { name: 'V(VOUT)', maxPoints: 50 });
 check(!r.err && (r.v.y || []).length > 10, 'get_waveform V(VOUT)', r.err || `${r.v.y.length} points`);
+r = await tool('get_measurements', { names: ['V(VOUT)', 'V(NOPE)'] });
+check(!r.err && (r.v.missing || []).includes('V(NOPE)'), 'get_measurements names a signal the run does not have', JSON.stringify(r.v?.missing ?? r.err));
+r = await tool('get_waveform', { name: 'V(VOUT)', from: 1e-3, to: 1e-4 });
+check(!!r.err && /below/.test(r.err), 'get_waveform with from > to is an error', r.err?.slice(0, 80));
 if (mode === 'app') await tool('view_focus', { ids: ['U1', 'V1', 'RL'] });
 r = await tool('screenshot');
 check(!!r.image && r.image.length > 1000, 'screenshot', r.err || r.text);

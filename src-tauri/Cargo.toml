@@ -26,6 +26,10 @@ bs-engine = { path = "../crates/bs-engine" }
 bs-ngspice = { path = "../crates/bs-ngspice" }
 tauri-plugin-single-instance = "2"
 
+[dev-dependencies]
+# Tauri's mock runtime: the commands are called from Rust tests without a window (src/tests.rs)
+tauri = { version = "2", features = ["test"] }
+
 [features]
 # Turned on by `tauri build` / `tauri dev` (production custom protocol for frontendDist).
 custom-protocol = ["tauri/custom-protocol"]

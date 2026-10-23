@@ -39,7 +39,7 @@ export async function openPath(path: string): Promise<boolean> {
   if (already) { C.switchTab(already.id); return true; }
   const fresh = C.docs.peek().length === 1 && !C.dirty.peek() && !C.filePath.peek() && C.activity.peek().length === 0;
   const ok = fresh ? C.openDoc(text, path) : C.openTab(text, path) !== null;
-  if (ok) invoke('add_recent', { path }).catch(() => {});
+  if (ok) invoke('add_recent', { path }).catch(e => toast(`${path} opened, but the recent files list could not be updated: ${e}`));
   return ok;
 }
 
@@ -85,19 +85,36 @@ export async function startDesktopShell() {
   started = true;
   if (!D.isDesktop()) return;
   const { listen } = await import('@tauri-apps/api/event');
-  try { appInfo.value = { ...(await invoke<any>('app_info')), mode: 'desktop' }; } catch (e) { console.warn('app_info failed', e); }
+  try {
+    const info = await invoke<any>('app_info');
+    appInfo.value = { ...info, mode: 'desktop' };
+    // the release app has no console: a control API that could not start (port taken) must be said here
+    const api = info?.controlApi;
+    if (api && api.listening === false) await toast(`AI agents cannot connect: the control API is off (${api.error ?? 'not started'}). Details: ${info.logFile ?? 'betterspice.log'}`);
+  } catch (e) { console.warn('app_info failed', e); appInfo.value = { ...appInfo.peek(), mode: 'desktop', engine: `unknown (app_info failed: ${e})` }; }
 
   // recent files
   await listen<RecentFile[]>('app://recent', ev => { recentFiles.value = ev.payload; });
   effect(() => { syncRecentMenu(recentFiles.value).catch(e => console.warn('recent menu', e)); });
-  invoke<RecentFile[]>('recent_files').then(l => { recentFiles.value = l; }).catch(e => console.warn('recent_files failed', e));
+  invoke<RecentFile[]>('recent_files').then(l => { recentFiles.value = l; }).catch(e => toast(`The recent files list could not be loaded: ${e}`));
 
   // files from Explorer / the command line
   await listen<{ paths: string[] }>('app://open-files', async ev => { for (const p of ev.payload.paths) await openPath(p); });
-  for (const p of await invoke<string[]>('take_open_requests').catch(() => [] as string[])) await openPath(p);
+  // a file double-clicked in Explorer must never vanish silently: say so when the hand-over fails
+  const requested = await invoke<string[]>('take_open_requests').catch(e => { toast(`Files passed to BetterSPICE could not be collected: ${e}. Open them with File > Open.`); return [] as string[]; });
+  for (const p of requested) await openPath(p);
 
   // unsaved changes: the Rust close handler asks, then tells us to save
-  effect(() => { const t = dirtyTitles(); invoke('set_dirty', { dirty: t.length > 0, titles: t }).catch(() => {}); });
+  // if the close guard cannot be armed, closing the window would discard unsaved work without asking: warn once
+  let dirtyWarned = false;
+  effect(() => {
+    const t = dirtyTitles();
+    invoke('set_dirty', { dirty: t.length > 0, titles: t }).catch(e => {
+      if (dirtyWarned) return;
+      dirtyWarned = true;
+      toast(`Unsaved-changes protection is off (${e}): save before closing the window.`);
+    });
+  });
   await listen('app://save-and-close', () => { saveAllAndClose().catch(e => toast(`Saving before close failed: ${e}`)); });
 }
 

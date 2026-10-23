@@ -17,6 +17,12 @@
 //!   (events `app://recent`, `app://open-files`, `app://save-and-close`); window state and single instance
 //! - `agent_reply`, `agent_emit`, `agent_info`: the in-webview side of the control API (see agent_api.rs)
 
+/// `eprintln!` plus a line in `%APPDATA%/BetterSPICE/betterspice.log`: the release app has no console (windows
+/// subsystem), so everything it reported on stderr used to vanish. The log is the place to look (About shows it).
+macro_rules! log {
+    ($($t:tt)*) => { $crate::desktop::log_line(&format!($($t)*)) };
+}
+
 mod accurate;
 mod agent_api;
 mod commands;
@@ -25,6 +31,8 @@ mod import; // AG8: import_file
 mod models;
 mod report;
 mod watcher;
+#[cfg(test)]
+mod tests;
 
 /// The main window is built here (not from tauri.conf.json, where it has `create: false`) so it can allow
 /// `window.open("about:blank")`: the UI pops scopes out into such windows and renders into them itself (same
@@ -53,7 +61,7 @@ fn create_main_window(app: &tauri::AppHandle) -> tauri::Result<()> {
             {
                 Ok(window) => NewWindowResponse::Create { window },
                 Err(e) => {
-                    eprintln!("BetterSPICE could not open a pop-out window: {e}");
+                    log!("BetterSPICE could not open a pop-out window: {e}");
                     NewWindowResponse::Deny
                 }
             }
@@ -110,7 +118,7 @@ pub fn run() {
         ])
         .run(tauri::generate_context!())
         .unwrap_or_else(|e| {
-            eprintln!(
+            log!(
                 "BetterSPICE failed to start the desktop window: {e}. Check that WebView2 is installed (https://developer.microsoft.com/microsoft-edge/webview2/)."
             );
             std::process::exit(1);

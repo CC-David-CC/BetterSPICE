@@ -171,6 +171,16 @@ fn hub_forwards_and_streams_events() {
         });
     }
 
+    // malformed requests get Invalid Request, not "no window" (or silence)
+    {
+        let (mut ws, _) = tungstenite::connect(format!("ws://127.0.0.1:{port}/?token=secret-token-123456")).unwrap();
+        for raw in [r#"{"id":1}"#, r#"{"id":2,"method":5}"#, "[]", "{}"] {
+            ws.send(tungstenite::Message::text(raw)).unwrap();
+            let r: Value = serde_json::from_str(&ws.read().unwrap().into_text().unwrap()).unwrap();
+            assert_eq!(r["error"]["code"], -32600, "{raw}: {r}");
+        }
+    }
+
     // wrong token
     let (mut bad, _) = tungstenite::connect(format!("ws://127.0.0.1:{port}/?token=wrong")).unwrap();
     bad.send(tungstenite::Message::text(json!({"jsonrpc":"2.0","id":1,"method":"get_circuit"}).to_string())).unwrap();
@@ -316,4 +326,242 @@ fn ac_with_an_infinite_limit_is_a_diag_not_a_panic() {
     let out = Command::new(bin()).args(["ac", &fixture("rc.bsc"), "--source", "V1", "--fstop", "inf"]).output().unwrap();
     assert_eq!(out.status.code(), Some(1), "{}{}", String::from_utf8_lossy(&out.stdout), String::from_utf8_lossy(&out.stderr));
     assert!(String::from_utf8_lossy(&out.stdout).contains("E_PARAM"));
+}
+
+fn scratch(name: &str) -> PathBuf {
+    let d = std::env::temp_dir().join(format!("bs-cli-{name}-{}", std::process::id()));
+    let _ = std::fs::remove_dir_all(&d);
+    std::fs::create_dir_all(&d).unwrap();
+    d
+}
+
+fn run(args: &[&str]) -> (Option<i32>, String, String) {
+    let o = Command::new(bin()).args(args).output().unwrap();
+    (o.status.code(), String::from_utf8_lossy(&o.stdout).into_owned(), String::from_utf8_lossy(&o.stderr).into_owned())
+}
+
+/// A .bsc saved by Notepad starts with a UTF-8 byte-order mark: validate / op reported "not valid JSON at line 1,
+/// column 1". Non-UTF-8 files and folders got "stream did not contain valid UTF-8 ... Check file permissions" and
+/// "Access is denied".
+#[test]
+fn bom_non_utf8_and_folder_inputs() {
+    let d = scratch("enc");
+    let bom = d.join("bom.bsc");
+    std::fs::write(&bom, [&[0xEF, 0xBB, 0xBF][..], std::fs::read(fixture("rc.bsc")).unwrap().as_slice()].concat()).unwrap();
+    let b = bom.to_string_lossy().to_string();
+    assert_eq!(run(&["validate", &b]).0, Some(0));
+    let (code, out, _) = run(&["op", &b]);
+    assert_eq!(code, Some(0), "{out}");
+    assert!(out.contains("\"node_v\""));
+    assert_eq!(run(&["export-spice", &b]).0, Some(0));
+
+    let latin = d.join("latin.bsc");
+    std::fs::write(&latin, b"{\"name\":\"caf\xE9\"}").unwrap();
+    let (code, out, _) = run(&["validate", &latin.to_string_lossy()]);
+    assert_eq!(code, Some(1));
+    assert!(out.contains("not UTF-8") && !out.contains("permissions"), "{out}");
+
+    let (code, out, _) = run(&["op", &d.to_string_lossy()]);
+    assert_eq!(code, Some(1));
+    assert!(out.contains("is a folder"), "{out}");
+    let _ = std::fs::remove_dir_all(&d);
+}
+
+/// A typo in a number (`--stop abc`) silently ran with the default and exited 0; `--ppd 0` was turned into 1.
+#[test]
+fn malformed_numbers_are_errors_not_defaults() {
+    let f = fixture("rc.bsc");
+    for args in [
+        vec!["tran", f.as_str(), "--stop", "abc"],
+        vec!["tran", f.as_str(), "--stop", "1m", "--max-step", "1x"],
+        vec!["ac", f.as_str(), "--ppd", "0"],
+        vec!["ac", f.as_str(), "--fstart", "low"],
+        vec!["dc", f.as_str(), "--source", "V1", "--start", "x", "--stop", "1"],
+    ] {
+        let (code, out, err) = run(&args);
+        assert_eq!(code, Some(1), "{args:?}: {out}{err}");
+        assert!(out.contains("E_PARAM"), "{args:?}: {out}");
+    }
+    // render scale, serve port, verify grid: usage errors (exit 2), and serve must not start on the default port
+    for args in [
+        vec!["render", f.as_str(), "--png", "x.png", "--scale", "abc"],
+        vec!["render", f.as_str(), "--png", "x.png", "--scale", "0"],
+        vec!["serve", "--port", "abc"],
+        vec!["serve", "--port", "99999"],
+        vec!["verify", f.as_str(), "--grid", "bogus"],
+    ] {
+        let t0 = std::time::Instant::now();
+        let (code, _, err) = run(&args);
+        assert_eq!(code, Some(2), "{args:?}: {err}");
+        assert!(t0.elapsed() < Duration::from_secs(20), "{args:?} kept running");
+    }
+    let (code, out, _) = run(&["verify-vendor", "--models", "no/such/lib"]);
+    assert_eq!(code, Some(1));
+    assert!(out.contains("is not a folder"), "{out}");
+}
+
+#[test]
+fn extra_and_multiple_file_arguments() {
+    let f = fixture("rc.bsc");
+    let (code, _, err) = run(&["op", &f, "other.bsc"]);
+    assert_eq!(code, Some(2), "{err}");
+    assert!(err.contains("other.bsc"));
+    // validate checks every target named
+    let (code, out, _) = run(&["validate", &f, &fixture("noground.bsc")]);
+    assert_eq!(code, Some(1), "{out}");
+    assert!(out.contains("E_NO_GROUND"));
+}
+
+#[test]
+fn subcommand_help_prints_usage() {
+    let (code, out, _) = run(&["tran", "--help"]);
+    assert_eq!(code, Some(0));
+    assert!(out.contains("USAGE"));
+}
+
+/// A netlist without an analysis card "succeeded" with ngspice's constants plot (exit 0).
+#[test]
+fn ngspice_without_an_analysis_is_an_error() {
+    if bs_ngspice::find_library().is_none() {
+        return;
+    }
+    let d = scratch("ng");
+    let f = d.join("nojob.cir");
+    std::fs::write(&f, "* no job\nV1 in 0 1\nR1 in 0 1k\n.end\n").unwrap();
+    let (code, out, _) = run(&["ngspice", &f.to_string_lossy()]);
+    assert_eq!(code, Some(1), "{out}");
+    assert!(out.contains("no analysis card"), "{out}");
+    let (code, _, _) = run(&["ngspice", &f.to_string_lossy(), "--analysis", ".op"]);
+    assert_eq!(code, Some(0));
+    let _ = std::fs::remove_dir_all(&d);
+}
+
+/// One `bspice mcp` session: send requests, read replies (one per line).
+struct Mcp {
+    child: std::process::Child,
+    out: BufReader<std::process::ChildStdout>,
+    next: u64,
+}
+
+impl Mcp {
+    fn start(env: &[(&str, &str)]) -> Mcp {
+        let mut cmd = Command::new(bin());
+        cmd.arg("mcp").stdin(Stdio::piped()).stdout(Stdio::piped()).stderr(Stdio::null());
+        for (k, v) in env {
+            cmd.env(k, v);
+        }
+        let mut child = cmd.spawn().unwrap();
+        let out = BufReader::new(child.stdout.take().unwrap());
+        Mcp { child, out, next: 1 }
+    }
+    fn call(&mut self, method: &str, params: Value) -> Value {
+        let id = self.next;
+        self.next += 1;
+        let stdin = self.child.stdin.as_mut().unwrap();
+        writeln!(stdin, "{}", json!({"jsonrpc": "2.0", "id": id, "method": method, "params": params})).unwrap();
+        stdin.flush().unwrap();
+        let mut line = String::new();
+        self.out.read_line(&mut line).unwrap();
+        serde_json::from_str(&line).unwrap_or_else(|e| panic!("{e}: {line}"))
+    }
+    fn tool_text(&mut self, name: &str, args: Value) -> String {
+        let r = self.call("tools/call", json!({"name": name, "arguments": args}));
+        r["result"]["content"].as_array().unwrap_or_else(|| panic!("{name}: {r}")).iter().filter_map(|c| c["text"].as_str()).collect::<Vec<_>>().join("\n")
+    }
+}
+
+impl Drop for Mcp {
+    fn drop(&mut self) {
+        let _ = self.child.kill();
+    }
+}
+
+/// The MCP server used to fall back to headless silently whenever connecting to the app failed for any reason
+/// (stale token, a relay without a window): the agent then edited files while the user watched the app. Now a
+/// reachable-but-unusable app is named on every headless result and in app-only tool errors; with nothing
+/// listening, headless stays quiet.
+#[test]
+fn mcp_says_why_it_works_headless_when_the_app_is_unreachable() {
+    let cfg_a = scratch("mcp-a");
+    let cfg_b = scratch("mcp-b");
+    let (a, b) = (cfg_a.to_string_lossy().to_string(), cfg_b.to_string_lossy().to_string());
+    let port = "47993";
+    struct Kill(std::process::Child);
+    impl Drop for Kill {
+        fn drop(&mut self) {
+            let _ = self.0.kill();
+        }
+    }
+    let serve = Kill(
+        Command::new(bin())
+            .args(["serve", "--port", port])
+            .env("APPDATA", &a)
+            .env("XDG_CONFIG_HOME", &a)
+            .stdout(Stdio::null())
+            .stderr(Stdio::null())
+            .spawn()
+            .unwrap(),
+    );
+    std::thread::sleep(Duration::from_millis(800));
+
+    // same token, relay without a browser tab
+    let mut m = Mcp::start(&[("BSPICE_PORT", port), ("APPDATA", &a), ("XDG_CONFIG_HOME", &a)]);
+    m.call("initialize", json!({"protocolVersion": "2025-06-18", "capabilities": {}}));
+    let t = m.tool_text("list_examples", json!({"limit": 1}));
+    assert!(t.contains("NOT in the BetterSPICE window") && t.contains("no window is connected"), "{t}");
+    let t = m.tool_text("select", json!({"ids": ["R1"]}));
+    assert!(t.contains("no window is connected"), "{t}");
+    drop(m);
+
+    // another token file (a second config folder): the relay rejects it, and the agent is told
+    std::fs::create_dir_all(cfg_b.join("BetterSPICE")).unwrap();
+    std::fs::write(cfg_b.join("BetterSPICE").join("agent-token"), "0123456789abcdef0123456789abcdef").unwrap();
+    let mut m = Mcp::start(&[("BSPICE_PORT", port), ("APPDATA", &b), ("XDG_CONFIG_HOME", &b)]);
+    let t = m.tool_text("list_examples", json!({"limit": 1}));
+    assert!(t.contains("NOT in the BetterSPICE window") && t.contains("refused"), "{t}");
+    drop(m);
+    drop(serve);
+
+    // nothing listening: plain headless, no note
+    let mut m = Mcp::start(&[("BSPICE_PORT", "47994"), ("APPDATA", &a), ("XDG_CONFIG_HOME", &a)]);
+    let t = m.tool_text("list_examples", json!({"limit": 1}));
+    assert!(!t.contains("NOT in the BetterSPICE window"), "{t}");
+    let t = m.tool_text("select", json!({"ids": ["R1"]}));
+    assert!(t.contains("none is running on 127.0.0.1:47994"), "{t}");
+    drop(m);
+    let _ = std::fs::remove_dir_all(&cfg_a);
+    let _ = std::fs::remove_dir_all(&cfg_b);
+}
+
+/// A window that reloads (or a browser tab that closes) mid-request never answers: the agent waited for the full
+/// timeout, 600 s for an analysis. bridge.closed now answers every waiting request at once.
+#[test]
+fn hub_fails_waiting_requests_when_the_window_goes_away() {
+    use bs_cli::hub::{Hub, UiLink, UiRequest, E_NO_UI};
+    use std::sync::Arc;
+    // never answers; tells the test when the request has reached the window
+    struct Silent(std::sync::Mutex<std::sync::mpsc::Sender<()>>);
+    impl UiLink for Silent {
+        fn send(&self, _req: &UiRequest) -> Result<(), String> {
+            let _ = self.0.lock().unwrap().send(());
+            Ok(())
+        }
+    }
+    let (sent_tx, sent_rx) = std::sync::mpsc::channel();
+    let hub = Hub::new("secret-token-123456".into(), None, false, "test");
+    hub.set_ui(Arc::new(Silent(std::sync::Mutex::new(sent_tx))));
+    hub.emit("bridge.ready", json!({}));
+    let h = hub.clone();
+    let t0 = std::time::Instant::now();
+    let waiter = std::thread::spawn(move || h.request_ui("simulate", json!({}), "ai:t", Duration::from_secs(600)));
+    sent_rx.recv_timeout(Duration::from_secs(10)).expect("the request reached the window");
+    hub.emit("bridge.closed", json!({}));
+    let r = waiter.join().unwrap();
+    let e = r.expect_err("the request must fail");
+    assert_eq!(e.code, E_NO_UI);
+    assert!(e.message.contains("reloaded or closed"), "{}", e.message);
+    assert!(t0.elapsed() < Duration::from_secs(5));
+    // and the next request says no window is connected right away
+    let e = hub.request_ui("get_circuit", json!({}), "ai:t", Duration::from_secs(600)).unwrap_err();
+    assert_eq!(e.code, E_NO_UI);
 }

@@ -5,6 +5,7 @@
 pub mod diag;
 pub mod doc;
 pub mod examples;
+pub mod fsx;
 pub mod hub;
 pub mod mcp;
 pub mod ngspice;

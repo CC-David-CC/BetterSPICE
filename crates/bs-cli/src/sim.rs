@@ -5,6 +5,7 @@ use serde_json::Value;
 
 /// Validate a `.bsc` document. Returns every Diag (errors and warnings).
 pub fn validate(json: &str) -> Vec<DiagJson> {
+    let json = json.strip_prefix('\u{feff}').unwrap_or(json);
     if let Err(e) = serde_json::from_str::<Value>(json) {
         return vec![DiagJson::error(
             "E_PARSE",
@@ -26,8 +27,8 @@ pub fn simulate(json: &str, analysis: &str, params: &Value) -> Result<Value, Vec
 
 /// Validate a `.bsc` file from disk, resolving its child sheet files (`bs_engine::load_path`).
 pub fn validate_path(path: &std::path::Path) -> Vec<DiagJson> {
-    match std::fs::read_to_string(path) {
-        Err(e) => vec![DiagJson::error("E_FILE", format!("Cannot read {}: {e}.", path.display()), "Check the path.")],
+    match read_file(path) {
+        Err(d) => d,
         Ok(t) => {
             let d = validate(&t);
             if d.iter().any(|x| x.code == "E_PARSE") {
@@ -35,7 +36,10 @@ pub fn validate_path(path: &std::path::Path) -> Vec<DiagJson> {
             }
             #[cfg(feature = "engine")]
             {
-                imp::validate_path(path)
+                match imp::load_in(&t, &base_of(path)) {
+                    Ok(c) => imp::conv(bs_engine::validate(&c)),
+                    Err(d) => d,
+                }
             }
             #[cfg(not(feature = "engine"))]
             {
@@ -76,15 +80,30 @@ pub fn validate_in(json: &str, path: Option<&std::path::Path>) -> Vec<DiagJson> 
     validate(json)
 }
 
+/// A `.bsc` file's text (bs_cli::fsx::read_text: BOM dropped, folders / binary / non-UTF-8 files named), as a Diag.
+pub fn read_file(path: &std::path::Path) -> Result<String, Vec<DiagJson>> {
+    crate::fsx::read_text(path).map_err(|m| vec![DiagJson::error("E_FILE", m, "Pass an existing .bsc file (paths are relative to the current directory).")])
+}
+
+/// The base folder for a file's sheet / model references: its parent, `.` for a bare file name.
+#[allow(dead_code)]
+fn base_of(path: &std::path::Path) -> std::path::PathBuf {
+    match path.parent() {
+        Some(p) if !p.as_os_str().is_empty() => p.to_path_buf(),
+        _ => std::path::PathBuf::from("."),
+    }
+}
+
 /// `simulate` for a file on disk (child sheets resolved).
 pub fn simulate_path(path: &std::path::Path, analysis: &str, params: &Value) -> Result<Value, Vec<DiagJson>> {
+    let t = read_file(path)?;
     #[cfg(feature = "engine")]
     {
-        imp::simulate_path(path, analysis, params)
+        let c = imp::load_in(&t, &base_of(path))?;
+        imp::simulate_circuit(&c, analysis, params)
     }
     #[cfg(not(feature = "engine"))]
     {
-        let t = std::fs::read_to_string(path).map_err(|e| vec![DiagJson::error("E_FILE", format!("Cannot read {}: {e}.", path.display()), "Check the path.")])?;
         imp::simulate(&t, analysis, params)
     }
 }
@@ -93,7 +112,7 @@ pub fn simulate_path(path: &std::path::Path, analysis: &str, params: &Value) -> 
 pub fn export_spice_path(path: &std::path::Path) -> Result<String, Vec<DiagJson>> {
     #[cfg(feature = "spice-export")]
     {
-        let c = bs_engine::load_path(path).map_err(imp::conv)?;
+        let c = imp::load_in(&read_file(path)?, &base_of(path))?;
         if c.parts.iter().any(|p| p.kind == "subckt" && p.str("model").map(|m| !m.is_empty()).unwrap_or(false)) {
             let lib = bs_verify::vendor::default_library();
             return bs_verify::vendor::export_with_vendor(&c, path.parent(), lib.as_deref(), None)
@@ -103,8 +122,7 @@ pub fn export_spice_path(path: &std::path::Path) -> Result<String, Vec<DiagJson>
     }
     #[cfg(not(feature = "spice-export"))]
     {
-        let t = std::fs::read_to_string(path).map_err(|e| vec![DiagJson::error("E_FILE", format!("Cannot read {}: {e}.", path.display()), "Check the path.")])?;
-        export_spice(&t)
+        export_spice(&read_file(path)?)
     }
 }
 
@@ -119,6 +137,23 @@ pub fn num(params: &Value, keys: &[&str]) -> Option<f64> {
         Value::String(s) => parse_si(s),
         _ => None,
     })
+}
+
+/// `num`, but a value that is given and is not a number is an error instead of silently running with the default
+/// (`--stop abc` used to run a transient to the file's stop time and exit 0). `null` / `""` count as not given.
+pub fn num_strict(params: &Value, keys: &[&str], analysis: &str) -> Result<Option<f64>, Vec<DiagJson>> {
+    let Some((k, v)) = keys.iter().find_map(|k| params.get(*k).map(|v| (*k, v))) else { return Ok(None) };
+    match v {
+        Value::Null => Ok(None),
+        Value::String(s) if s.trim().is_empty() => Ok(None),
+        _ => num(params, &[k]).map(Some).ok_or_else(|| {
+            vec![DiagJson::error(
+                "E_PARAM",
+                format!("The {analysis} parameter `{k}` is {v}, which is not a number."),
+                "Use a number, optionally with an SI suffix: 10m, 1u, 4.7k, 1meg.",
+            )]
+        }),
+    }
 }
 
 pub fn text<'a>(params: &'a Value, keys: &[&str]) -> Option<&'a str> {
@@ -222,13 +257,6 @@ mod imp {
         Ok(v)
     }
 
-    pub fn validate_path(path: &std::path::Path) -> Vec<DiagJson> {
-        match e::load_path(path) {
-            Err(d) => conv(d),
-            Ok(c) => conv(e::validate(&c)),
-        }
-    }
-
     pub fn simulate(json: &str, analysis: &str, params: &Value) -> Result<Value, Vec<DiagJson>> {
         let c = e::load(json).map_err(conv)?;
         simulate_circuit(&c, analysis, params)
@@ -244,11 +272,6 @@ mod imp {
         e::from_file(f).map_err(conv)
     }
 
-    pub fn simulate_path(path: &std::path::Path, analysis: &str, params: &Value) -> Result<Value, Vec<DiagJson>> {
-        let c = e::load_path(path).map_err(conv)?;
-        simulate_circuit(&c, analysis, params)
-    }
-
     pub fn simulate_circuit(c: &e::Circuit, analysis: &str, params: &Value) -> Result<Value, Vec<DiagJson>> {
         let c = c.clone();
         match analysis.to_ascii_lowercase().as_str() {
@@ -258,10 +281,10 @@ mod imp {
             }
             "tran" | "transient" => {
                 let sim = c.file.sim.simulate.clone().unwrap_or_default();
-                let stop = num(params, &["stop", "tstop"]).or(sim.stop).ok_or_else(|| {
+                let stop = num_strict(params, &["stop", "tstop"], "transient")?.or(sim.stop).ok_or_else(|| {
                     bad("stop", "transient", "Pass a stop time (for example --stop 10m) or set sim.simulate.stop in the .bsc file.")
                 })?;
-                let max_step = num(params, &["maxStep", "max_step", "tstep"]).or(sim.max_step).unwrap_or(stop / 1000.0);
+                let max_step = num_strict(params, &["maxStep", "max_step", "tstep"], "transient")?.or(sim.max_step).unwrap_or(stop / 1000.0);
                 if !(stop > 0.0 && stop.is_finite()) || !(max_step > 0.0 && max_step.is_finite()) {
                     return Err(vec![DiagJson::error(
                         "E_PARAM",
@@ -279,9 +302,17 @@ mod imp {
                     .ok_or_else(|| {
                         bad("source", "AC", "Name the input source id (for example --source V1); the circuit has no voltage or current source.")
                     })?;
-                let f_start = num(params, &["fStart", "f_start", "fstart"]).unwrap_or(1.0);
-                let f_stop = num(params, &["fStop", "f_stop", "fstop"]).unwrap_or(1e6);
-                let ppd = num(params, &["ptsPerDec", "pts_per_dec", "points"]).unwrap_or(20.0).max(1.0) as u32;
+                let f_start = num_strict(params, &["fStart", "f_start", "fstart"], "AC")?.unwrap_or(1.0);
+                let f_stop = num_strict(params, &["fStop", "f_stop", "fstop"], "AC")?.unwrap_or(1e6);
+                let ppd = num_strict(params, &["ptsPerDec", "pts_per_dec", "points"], "AC")?.unwrap_or(20.0);
+                if !(ppd >= 1.0 && ppd.is_finite()) {
+                    return Err(vec![DiagJson::error(
+                        "E_PARAM",
+                        format!("AC points per decade must be at least 1, got {ppd}."),
+                        "Use for example --ppd 20.",
+                    )]);
+                }
+                let ppd = ppd.min(u32::MAX as f64) as u32;
                 if !(f_start > 0.0 && f_stop > f_start && f_stop.is_finite()) {
                     return Err(vec![DiagJson::error(
                         "E_PARAM",
@@ -297,9 +328,9 @@ mod imp {
                     .map(|s| s.to_string())
                     .or_else(|| first_source(&c, &["vdc", "idc"]))
                     .ok_or_else(|| bad("source", "DC sweep", "Name the swept source id (for example --source V1)."))?;
-                let start = num(params, &["start"]).ok_or_else(|| bad("start", "DC sweep", "Pass --start <value>."))?;
-                let stop = num(params, &["stop"]).ok_or_else(|| bad("stop", "DC sweep", "Pass --stop <value>."))?;
-                let step = num(params, &["step"]).unwrap_or((stop - start) / 100.0);
+                let start = num_strict(params, &["start"], "DC sweep")?.ok_or_else(|| bad("start", "DC sweep", "Pass --start <value>."))?;
+                let stop = num_strict(params, &["stop"], "DC sweep")?.ok_or_else(|| bad("stop", "DC sweep", "Pass --stop <value>."))?;
+                let step = num_strict(params, &["step"], "DC sweep")?.unwrap_or((stop - start) / 100.0);
                 if !(start.is_finite() && stop.is_finite() && step.is_finite()) || step == 0.0 || (stop - start) / step < 0.0 {
                     return Err(vec![DiagJson::error(
                         "E_PARAM",

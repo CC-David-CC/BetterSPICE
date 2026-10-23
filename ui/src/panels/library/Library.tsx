@@ -8,7 +8,7 @@ import { activeTool } from '@/state/ui';
 import { Icon } from '@/shell/icons';
 import { getCommand, commandsVersion, runCommand } from '@/shell/commands';
 import { PartSym } from './symbols';
-import { chips, CHIPS, toggleChip, filterModels, loadCatalog, ensureKinds, ensureAll, totalModels, catalogLoading, countForKinds, type Model } from './catalog';
+import { chips, CHIPS, toggleChip, filterModels, loadCatalog, ensureKinds, ensureAll, totalModels, catalogLoading, countForKinds, whenIdle, type Model } from './catalog';
 import { families, loadTaxonomy, shardKinds, partInfo, LEVEL_LABEL, type Family, type Subcategory, type TaxPart } from './taxonomy';
 import { VirtualList } from './VirtualList';
 import { examples, openExample, type ExampleEntry } from '@/panels/examples/data';
@@ -41,7 +41,9 @@ function placePart(p: TaxPart) {
   activeTool.value = 'place'; editor.place(p.type, p.variant);
 }
 // the part gets what Assign model would give it (library file for Simulate, fitted values, pin map), not just a name
-const fmtCount = (n: number) => n.toLocaleString('en-US');
+// one formatter: toLocaleString builds a new one per call (~10 ms of the library's first render at startup)
+const COUNT_FMT = new Intl.NumberFormat('en-US');
+const fmtCount = (n: number) => COUNT_FMT.format(n);
 
 /** Active hotkey of a part type (from the command registry), so the tree only shows keys that really work. */
 function activeKey(type: string): string | undefined {
@@ -102,7 +104,8 @@ function SubBody({ sub }: { sub: Subcategory }) {
 }
 
 function FamilyBody({ fam }: { fam: Family }) {
-  useEffect(() => { ensureKinds([...new Set(fam.subcategories.flatMap(s => shardKinds(s.models)))]); }, [fam.id]);
+  // idle: the open family's catalog shards (MB of JSON) used to load in the same burst as the WASM engine at startup
+  useEffect(() => whenIdle(() => { void ensureKinds([...new Set(fam.subcategories.flatMap(s => shardKinds(s.models)))]); }, 1500), [fam.id]);
   return <div class="sub">{fam.subcategories.map(s => <SubBody key={s.id} sub={s} />)}</div>;
 }
 

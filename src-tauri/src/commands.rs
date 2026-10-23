@@ -56,7 +56,7 @@ mod path_tests {
 
 /// Show the native Open dialog and read the chosen file. `null` when the user cancels.
 #[tauri::command]
-pub async fn open_file(app: tauri::AppHandle, title: Option<String>, filters: Option<Vec<Filter>>) -> Result<Option<OpenedFile>, String> {
+pub async fn open_file<R: tauri::Runtime>(app: tauri::AppHandle<R>, title: Option<String>, filters: Option<Vec<Filter>>) -> Result<Option<OpenedFile>, String> {
     let mut d = app.dialog().file().set_title(title.unwrap_or_else(|| "Open circuit".into()));
     for f in filters.unwrap_or_else(default_filters) {
         let ext: Vec<&str> = f.extensions.iter().map(|s| s.as_str()).collect();
@@ -66,16 +66,15 @@ pub async fn open_file(app: tauri::AppHandle, title: Option<String>, filters: Op
     let path = fp
         .into_path()
         .map_err(|e| format!("The chosen file is not a local path ({e}); pick a file on a local or mapped drive."))?;
-    let text = std::fs::read_to_string(&path)
-        .map_err(|e| format!("Cannot read {}: {e}. Check the file exists and is not locked by another program.", path.display()))?;
+    let text = read_text_file(&path)?;
     crate::desktop::note_recent(&app, &path);
     Ok(Some(OpenedFile { path: norm(&path), text }))
 }
 
 /// Write `text` to `path`, or (no path) show the Save dialog first. Returns the written path, `null` on cancel.
 #[tauri::command]
-pub async fn save_file(
-    app: tauri::AppHandle,
+pub async fn save_file<R: tauri::Runtime>(
+    app: tauri::AppHandle<R>,
     text: String,
     path: Option<String>,
     suggested_name: Option<String>,
@@ -98,32 +97,35 @@ pub async fn save_file(
         }
     };
     crate::watcher::note_own_write(&app, &target, &text);
-    std::fs::write(&target, text)
-        .map_err(|e| format!("Cannot write {}: {e}. Check the folder exists and you have write permission.", target.display()))?;
+    write_text_file(&target, &text)?;
     if target.extension().map(|e| e == "bsc").unwrap_or(false) {
         crate::desktop::note_recent(&app, &target);
     }
     Ok(Some(norm(&target)))
 }
 
-#[tauri::command]
-pub async fn read_text(path: String) -> Result<String, String> {
-    std::fs::read_to_string(&path).map_err(|e| format!("Cannot read {path}: {e}. Check the path is correct and the file is not locked."))
+/// Read a UTF-8 text file for the window (bs_cli::fsx::read_text): errors name a folder, a missing file, UTF-16,
+/// binary, non-UTF-8 or oversized files; a UTF-8 byte-order mark is dropped so the JSON parses.
+pub fn read_text_file(path: &std::path::Path) -> Result<String, String> {
+    bs_cli::fsx::read_text(path)
+}
+
+/// Atomic write through a staging file (bs_cli::fsx::write_text): a crash or a full disk mid-save no longer
+/// truncates the circuit; read-only files and folders are refused with a reason.
+pub fn write_text_file(path: &std::path::Path, text: &str) -> Result<(), String> {
+    bs_cli::fsx::write_text(path, text)
 }
 
 #[tauri::command]
-pub async fn write_text(app: tauri::AppHandle, path: String, text: String) -> Result<(), String> {
+pub async fn read_text(path: String) -> Result<String, String> {
+    read_text_file(std::path::Path::new(&path))
+}
+
+#[tauri::command]
+pub async fn write_text<R: tauri::Runtime>(app: tauri::AppHandle<R>, path: String, text: String) -> Result<(), String> {
     let p = std::path::PathBuf::from(&path);
-    if let Some(dir) = p.parent() {
-        if !dir.as_os_str().is_empty() && !dir.is_dir() {
-            return Err(format!(
-                "Cannot write {path}: folder {} does not exist. Create it first or choose another folder.",
-                dir.display()
-            ));
-        }
-    }
     crate::watcher::note_own_write(&app, &p, &text);
-    std::fs::write(&p, text).map_err(|e| format!("Cannot write {path}: {e}. Check you have write permission and the file is not open read-only."))
+    write_text_file(&p, &text)
 }
 
 /// Run analysis `analysis` (`op` | `tran` | `ac` | `dc`) on a worker thread.

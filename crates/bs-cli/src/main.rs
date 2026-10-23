@@ -119,8 +119,8 @@ fn usage_err(msg: &str) -> ExitCode {
 }
 
 fn read(path: &str) -> Result<String, ExitCode> {
-    std::fs::read_to_string(path).map_err(|e| {
-        print_diags(Some(path), &[DiagJson::error("E_FILE", format!("Cannot read {path}: {e}."), "Check the path; run from the repository root or pass an absolute path.")]);
+    bs_cli::fsx::read_text(Path::new(path)).map_err(|m| {
+        print_diags(Some(path), &[DiagJson::error("E_FILE", m, "Check the path; run from the repository root or pass an absolute path.")]);
         ExitCode::from(1)
     })
 }
@@ -146,6 +146,22 @@ fn main() -> ExitCode {
         let known = known_options(&cmd, &args).unwrap_or(&[]);
         let list = if known.is_empty() { "it takes no options".to_string() } else { format!("known: {}", known.iter().map(|k| if k.len() == 1 { format!("-{k}") } else { format!("--{k}") }).collect::<Vec<_>>().join(", ")) };
         return usage_err(&format!("unknown option `{o}` for `{cmd}` ({list})"));
+    }
+    // a second file (`bspice op a.bsc b.bsc`) was silently ignored
+    let max_pos = match cmd.as_str() {
+        "op" | "tran" | "ac" | "dc" | "render" | "export-spice" | "ngspice" | "report" | "verify" => Some(1),
+        "verify-status" | "verify-vendor" | "verify-approx" | "mcp" | "serve" | "help" | "version" | "--version" => Some(0),
+        _ => None, // validate takes several targets; tline-calc takes key=value words; parts / import / models parse their own
+    };
+    if let Some(n) = max_pos {
+        if args.pos.len() > n {
+            return usage_err(&format!("`{cmd}` takes {} but got: {}", if n == 0 { "no file arguments".to_string() } else { "one file".to_string() }, args.pos.join(" ")));
+        }
+    }
+    // `bspice tran --help` printed "tran needs a .bsc file" (exit 2); show the usage instead
+    if args.flags.iter().any(|f| f == "help" || f == "h") && !matches!(cmd.as_str(), "parts" | "import" | "models") {
+        println!("{USAGE}");
+        return ExitCode::SUCCESS;
     }
     match cmd.as_str() {
         "help" | "--help" | "-h" => {
@@ -175,7 +191,14 @@ fn main() -> ExitCode {
         "models" => bs_cli::models_cmd::run(&args.pos, &args.opts, &args.flags),
         "mcp" => bs_cli::mcp::run_stdio(),
         "serve" => {
-            let port = args.opt(&["port", "p"]).and_then(|s| s.parse().ok()).unwrap_or(bs_cli::hub::DEFAULT_PORT);
+            // `--port abc` / `--port 99999` used to start silently on the default port (and take it from the app)
+            let port = match args.opt(&["port", "p"]) {
+                None => bs_cli::hub::DEFAULT_PORT,
+                Some(s) => match s.parse::<u16>() {
+                    Ok(p) if p > 0 => p,
+                    _ => return usage_err(&format!("--port {s} is not a TCP port (1-65535)")),
+                },
+            };
             bs_cli::relay::serve(port)
         }
         other => usage_err(&format!("unknown command `{other}`")),
@@ -237,29 +260,32 @@ fn collect_bsc(p: &Path, out: &mut Vec<PathBuf>) {
 }
 
 fn cmd_validate(args: &Args) -> ExitCode {
-    let Some(target) = args.pos.first() else { return usage_err("validate needs a .bsc file or a folder") };
-    let p = Path::new(target);
-    if !p.exists() {
-        print_diags(Some(target), &[DiagJson::error("E_FILE", format!("{target} does not exist."), "Pass an existing .bsc file or folder (paths are relative to the current directory).")]);
-        return ExitCode::from(1);
+    if args.pos.is_empty() {
+        return usage_err("validate needs a .bsc file or a folder");
     }
+    let target = args.pos.join(" ");
     let mut files = vec![];
-    if p.is_file() {
-        // a file named on the command line is always validated, whatever its extension
-        files.push(p.to_path_buf());
-    } else {
-        collect_bsc(p, &mut files);
+    // every file or folder named (`validate a.bsc b.bsc` used to check only a.bsc)
+    for t in &args.pos {
+        let p = Path::new(t);
+        if !p.exists() {
+            print_diags(Some(t), &[DiagJson::error("E_FILE", format!("{t} does not exist."), "Pass an existing .bsc file or folder (paths are relative to the current directory).")]);
+            return ExitCode::from(1);
+        }
+        if p.is_file() {
+            // a file named on the command line is always validated, whatever its extension
+            files.push(p.to_path_buf());
+        } else {
+            collect_bsc(p, &mut files);
+        }
     }
     if files.is_empty() {
-        print_diags(Some(target), &[DiagJson::warning("E_FILE", format!("No .bsc files found in {target}."), "Point validate at a folder containing .bsc circuits.")]);
+        print_diags(Some(&target), &[DiagJson::warning("E_FILE", format!("No .bsc files found in {target}."), "Point validate at a folder containing .bsc circuits.")]);
         return ExitCode::SUCCESS;
     }
     let (mut n_err, mut n_warn, mut bad_files) = (0, 0, 0);
     // files validate in parallel (one per core); diagnostics print in file order
-    let all = bs_verify::par::map(&files, |f| match std::fs::read_to_string(f) {
-        Ok(_) => bs_cli::sim::validate_path(f),
-        Err(e) => vec![DiagJson::error("E_FILE", format!("Cannot read {}: {e}.", f.to_string_lossy()), "Check file permissions.")],
-    });
+    let all = bs_verify::par::map(&files, |f| bs_cli::sim::validate_path(f));
     for (f, d) in files.iter().zip(all) {
         let fs = f.to_string_lossy().to_string();
         let errs = d.iter().filter(|x| x.is_error()).count();
@@ -357,11 +383,20 @@ fn to_csv(v: &Value) -> Option<String> {
         out.push_str(&csv_field(s["name"].as_str().unwrap_or("?")));
     }
     out.push('\n');
+    // columns looked up once and numbers written in place (a lookup and a String per cell made a 1.7 M-cell
+    // transient take 0.45 s longer than its JSON)
+    use std::fmt::Write as _;
+    let cols: Vec<&[Value]> = series.iter().map(|s| s["values"].as_array().map(|a| a.as_slice()).unwrap_or(&[])).collect();
+    out.reserve(t.len() * (cols.len() + 1) * 12);
     for (i, ti) in t.iter().enumerate() {
-        out.push_str(&ti.to_string());
-        for s in series {
-            out.push(',');
-            out.push_str(&s["values"][i].to_string());
+        let _ = write!(out, "{ti}");
+        for c in &cols {
+            match c.get(i) {
+                Some(x) => {
+                    let _ = write!(out, ",{x}");
+                }
+                None => out.push_str(",null"),
+            }
         }
         out.push('\n');
     }
@@ -417,7 +452,15 @@ fn cmd_render(args: &Args) -> ExitCode {
             return ExitCode::from(1);
         }
     };
-    let opt = bs_cli::render::RenderOptions { scale: args.opt(&["scale"]).and_then(|s| s.parse().ok()).unwrap_or(20.0), ..Default::default() };
+    // a typo (`--scale 2O`) or 0 used to render silently at the default scale / an empty picture
+    let scale = match args.opt(&["scale"]) {
+        None => 20.0,
+        Some(s) => match bs_engine::params::parse_value(s) {
+            Some(v) if v > 0.0 && v.is_finite() => v,
+            _ => return usage_err(&format!("--scale {s} is not a positive number (pixels per grid unit, e.g. --scale 20)")),
+        },
+    };
+    let opt = bs_cli::render::RenderOptions { scale: scale as f32, ..Default::default() };
     match bs_cli::render::render_png(&doc, &opt).and_then(|b| std::fs::write(png, b).map_err(|e| format!("Cannot write {png}: {e}."))) {
         Ok(()) => {
             eprintln!("wrote {png}");
@@ -467,10 +510,21 @@ fn cmd_ngspice(args: &Args) -> ExitCode {
         Ok(t) => t,
         Err(c) => return c,
     };
-    match bs_cli::ngspice::run_ngspice(&text, args.opt(&["analysis", "a"])) {
+    let card = args.opt(&["analysis", "a"]);
+    if let Some(c) = card {
+        if let Some(own) = analysis_cards(&text).first() {
+            eprintln!("bspice ngspice: the netlist already has `{own}`; --analysis `{c}` runs as well and the result shows the plot ngspice made last.");
+        }
+    }
+    match bs_cli::ngspice::run_ngspice(&text, card) {
         Ok(w) => {
             for l in &w.warnings {
                 eprintln!("ngspice warning: {l}");
+            }
+            // no analysis card: ngspice only "ran" its constants plot; that is not a result
+            if w.analysis == "const" {
+                print_diags(Some(file), &[DiagJson::error("E_NGSPICE", "The netlist has no analysis card (.op, .tran, .ac, .dc), so ngspice produced no results.", "Add an analysis line before .end, or pass --analysis \".tran 1u 1m\".")]);
+                return ExitCode::from(1);
             }
             let v = serde_json::to_value(&w).unwrap_or(Value::Null);
             let csvable = json!({
@@ -489,6 +543,19 @@ fn cmd_ngspice(args: &Args) -> ExitCode {
     }
 }
 
+/// The analysis cards (`.tran ...`, `.op`, ...) in a netlist, as written.
+fn analysis_cards(netlist: &str) -> Vec<String> {
+    netlist
+        .lines()
+        .map(|l| l.trim())
+        .filter(|l| {
+            let w = l.split_whitespace().next().unwrap_or("").to_ascii_lowercase();
+            matches!(w.as_str(), ".op" | ".tran" | ".ac" | ".dc" | ".noise" | ".tf" | ".sens" | ".pz" | ".disto")
+        })
+        .map(|l| l.to_string())
+        .collect()
+}
+
 fn cmd_verify(args: &Args) -> ExitCode {
     let Some(target) = args.pos.first() else { return usage_err("verify needs a folder of .bsc + .verify.json files, or one .bsc file") };
     let p = Path::new(target);
@@ -498,6 +565,9 @@ fn cmd_verify(args: &Args) -> ExitCode {
     }
     let all = args.flags.iter().any(|f| f == "all");
     if let Some(g) = args.opt(&["grid"]) {
+        if !matches!(g, "union" | "ngspice") {
+            return usage_err(&format!("--grid {g} is not a grid; use --grid union or --grid ngspice"));
+        }
         bs_verify::set_grid_ngspice(g == "ngspice");
     }
     let files = if all && p.is_dir() { bs_verify::collect_all(p) } else { bs_verify::collect(p) };
@@ -540,8 +610,12 @@ fn cmd_verify(args: &Args) -> ExitCode {
             // merged, not replaced: a run of one circuit or a sub-folder must not drop the other devices' status
             let old = std::fs::read_to_string(&st).ok();
             let fresh = bs_verify::report::status_json(&results, &approx);
-            if std::fs::write(&st, bs_verify::report::merge_status_json(old.as_deref(), &fresh)).is_ok() {
-                eprintln!("wrote {}", st.display());
+            match std::fs::write(&st, bs_verify::report::merge_status_json(old.as_deref(), &fresh)) {
+                Ok(()) => eprintln!("wrote {}", st.display()),
+                Err(e) => {
+                    print_diags(Some(&st.to_string_lossy()), &[DiagJson::error("E_FILE", format!("Cannot write {}: {e}.", st.display()), "The device status the inspector and reports show is now out of date; check the folder is writable and run again.")]);
+                    return ExitCode::from(1);
+                }
             }
         }
     }
@@ -560,8 +634,24 @@ fn cmd_verify(args: &Args) -> ExitCode {
     }
 }
 
+/// `--models <dir>` must name an existing folder (a typo used to run every fixture into a "Cannot read" row).
+fn models_dir_arg(args: &Args) -> Result<Option<PathBuf>, ExitCode> {
+    match args.opt(&["models"]) {
+        Some(m) if !Path::new(m).is_dir() => {
+            print_diags(None, &[DiagJson::error("E_FILE", format!("--models {m} is not a folder."), "Pass the KiCad-Spice-Library folder, or drop --models to use sources/models/KiCad-Spice-Library.")]);
+            Err(ExitCode::from(1))
+        }
+        Some(m) => Ok(Some(PathBuf::from(m))),
+        None => Ok(None),
+    }
+}
+
 fn cmd_verify_vendor(args: &Args) -> ExitCode {
-    let dir = args.opt(&["models"]).map(PathBuf::from).or_else(bs_verify::vendor::default_library);
+    let dir = match models_dir_arg(args) {
+        Ok(d) => d,
+        Err(c) => return c,
+    };
+    let dir = dir.or_else(bs_verify::vendor::default_library);
     let Some(dir) = dir else {
         print_diags(None, &[DiagJson::error("E_FILE", "KiCad-Spice-Library not found (looked for sources/models/KiCad-Spice-Library here and in the parent repositories).", "Pass --models <path to KiCad-Spice-Library>.")]);
         return ExitCode::from(1);
@@ -625,7 +715,11 @@ fn cmd_report(args: &Args) -> ExitCode {
 }
 
 fn cmd_verify_approx(args: &Args) -> ExitCode {
-    let lib = args.opt(&["models"]).map(PathBuf::from).or_else(bs_verify::vendor::default_library);
+    let lib = match models_dir_arg(args) {
+        Ok(d) => d,
+        Err(c) => return c,
+    };
+    let lib = lib.or_else(bs_verify::vendor::default_library);
     let results = bs_verify::approx::run_all(lib.as_deref());
     print!("{}", bs_verify::approx::text_table(&results));
     println!();
@@ -637,6 +731,7 @@ fn cmd_verify_approx(args: &Args) -> ExitCode {
             print_diags(Some(j), &[DiagJson::error("E_FILE", format!("Cannot write {j}: {e}."), "Check the folder exists and is writable.")]);
             return ExitCode::from(1);
         }
+        eprintln!("wrote {j}");
     }
     ExitCode::SUCCESS
 }
