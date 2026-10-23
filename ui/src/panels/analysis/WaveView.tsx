@@ -295,7 +295,7 @@ export function WaveView(props: WaveViewProps) {
               {xUnit === 's' && <tr><td>1/Δ</td><td /><td /><td>{eng(1 / Math.abs(cur[1] - cur[0] || 1e-30), 'Hz')}</td></tr>}
               {allSeries.map(({ s, ci }) => {
                 const a = interpAt(x, s.values, cur[0]), b = interpAt(x, s.values, cur[1]);
-                return <tr key={s.name + ci}><td><i class="sw" style={{ background: `var(${TRVARS[ci % 6]})` }} />{s.name}</td><td>{eng(a, s.unit)}</td><td>{eng(b, s.unit)}</td><td>{eng(b - a, s.unit)}</td></tr>;
+                return <tr key={s.name + ci}><td><i class="sw" style={{ background: s.color ?? `var(${TRVARS[ci % 6]})` }} />{s.name}</td><td>{eng(a, s.unit)}</td><td>{eng(b, s.unit)}</td><td>{eng(b - a, s.unit)}</td></tr>;
               })}
             </tbody>
           </table>

@@ -332,7 +332,7 @@ async function stepSweep(base: 'ac' | 'dc', d: Doc, p: Params, probes: BscProbe[
 /** Narrow a full engine result to the probes (plus the setup's AC / DC "Output node"); the full set stays in `all`. */
 async function withProbes(r: AnalysisResult, d: Doc, probes: BscProbe[], params: Params): Promise<AnalysisResult> {
   if (r.synthetic) return r;
-  const map = probes.some(x => x.kind !== 'i') ? await netMapOf(d) : null;
+  const map = probes.length ? await netMapOf(d) : null; // current probes need it too (AC currents from pin voltages)
   const want = (params.out || '').trim();
   const byOut = <T extends { name: string }>(all: T[]) => { const f = seriesFinder(all, d, map); return f(want) ?? f(`V(${want})`); };
   if (r.kind === 'op') {
@@ -361,7 +361,7 @@ async function withProbes(r: AnalysisResult, d: Doc, probes: BscProbe[], params:
 /** Cross-probe traces ("I D_B1", "V N@…") from a full engine run (native / WASM tran: every net and part current),
  *  pushed onto `series` under the probe's label with the engine's own values; returns the probes no series resolves. */
 export async function probedFromSeries(series: Series[], len: number, extra: BscProbe[], d: Doc): Promise<BscProbe[]> {
-  const map = extra.some(x => x.kind !== 'i') ? await netMapOf(d) : null;
+  const map = extra.length ? await netMapOf(d) : null;
   const todo = extra.filter(x => !series.some(s => s.name === x.label));
   const { out, missing } = pickProbes(series, len, todo, d, map);
   series.push(...out);
@@ -372,7 +372,7 @@ export async function probedFromSeries(series: Series[], len: number, extra: Bsc
  *  result has no full set (the caller runs the analysis again with the trace). */
 export async function addTracesFromAll(r: AnalysisResult, extra: BscProbe[]): Promise<{ result: AnalysisResult; missing: string[] } | null> {
   const d = analysisDoc().doc;
-  const map = extra.some(x => x.kind !== 'i') ? await netMapOf(d) : null;
+  const map = extra.length ? await netMapOf(d) : null;
   if ((r.kind === 'tran' || r.kind === 'dc') && r.waves.all) {
     const { out, missing } = pickProbes(r.waves.all, r.waves.t.length, extra.filter(x => !r.waves.series.some(s => s.name === x.label)), d, map);
     return { result: { ...r, waves: { ...r.waves, series: [...r.waves.series, ...out] } }, missing: missing.map(x => x.label) };
@@ -390,7 +390,7 @@ export async function addTracesFromAll(r: AnalysisResult, extra: BscProbe[]): Pr
 export async function reprobe(r: AnalysisResult, extra: BscProbe[]): Promise<AnalysisResult | null> {
   const d = analysisDoc().doc;
   const probes = plotted(d, extra);
-  const map = probes.some(x => x.kind !== 'i') ? await netMapOf(d) : null;
+  const map = probes.length ? await netMapOf(d) : null;
   if ((r.kind === 'tran' || r.kind === 'dc') && r.waves.all) {
     const { out, missing } = pickProbes(r.waves.all, r.waves.t.length, probes, d, map);
     return { ...r, waves: { ...r.waves, series: out }, missing: missing.map(x => x.label) };

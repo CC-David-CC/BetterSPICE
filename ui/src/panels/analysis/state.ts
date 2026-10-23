@@ -198,6 +198,10 @@ function applyDocDefaults(d: { sim?: { simulate?: { stop?: number; maxStep?: num
   // parameter step / sweeps / FFT name parts and probes of the open circuit, never a fixed example id
   const parts: { id: string; type: string; p?: Record<string, unknown> }[] = (d as any).parts ?? [];
   p.step = { ...defaults('step'), param: defaultStepParam(parts) };
+  // the default values (100 .. 2.2k) suit a resistor; any other value is stepped around its own: half, as is, double
+  const [sid, skey] = p.step.param.split('.');
+  const cur = parts.find(x => x.id === sid)?.p?.[skey];
+  if (skey && skey !== 'r' && typeof cur === 'number' && isFinite(cur) && cur !== 0) p.step.values = [cur / 2, cur, cur * 2].map(v => String(+v.toPrecision(4))).join(', ');
   const src = (types: string[]) => parts.find(x => types.includes(x.type))?.id;
   if (!a?.source && !parts.some(x => x.id === p.ac.source)) p.ac.source = src(['vsin', 'vfunc', 'vsquare', 'vdc', 'vpulse', 'isin', 'ifunc', 'idc', 'battery']) ?? '';
   p.dc = { ...defaults('dc') };

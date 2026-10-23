@@ -184,6 +184,12 @@ await test('FFT: a 1 kHz sine peaks at 1 kHz although the transient steps are un
   check(Math.abs(pk.db) < 1, `1 V peak sine reads ${pk.db} dBV (rect window)`);
 });
 
+await test('AC with only current probes (resistor strings)', async check => {
+  await openEx('led-drivers/led-strip-series-parallel-12v.bsc');
+  const r = await run('ac');
+  check(!r.error && same(r.series, ['I string 1', 'I string 2', 'I string 3']), `ac: ${r.error ?? r.series} missing ${r.missing}`);
+});
+
 await test('All signals toggle shows everything, off again shows the probes', async check => {
   await openEx(EX);
   await run('tran');
