@@ -302,3 +302,26 @@ S1 DISCH GND qn GND SDIS
     assert!((f / 6.86e3 - 1.0).abs() < 0.15, "{f} {o:?}");
     let _ = std::fs::remove_dir_all(&dir);
 }
+
+/// Simulate runs PSpice U-devices through the conversion (IO model levels), not ngspice's ps mode
+/// (0 / 3.3 V outputs).
+#[test]
+fn simulate_uses_the_converted_udevices() {
+    if !have_ngspice() {
+        return;
+    }
+    let dir = std::env::temp_dir().join(format!("bs-dig-acc-{}", std::process::id()));
+    std::fs::create_dir_all(&dir).unwrap();
+    std::fs::write(dir.join("x00.lib"), NAND).unwrap();
+    let json = r#"{"bsc":1,"name":"nand","parts":[
+      {"id":"U1","type":"subckt","pins":[[0,4],[0,4],[8,0]],"p":{"model":"X00","lib":"x00.lib","pinout":"A:l B:l Y:r"}},
+      {"id":"R1","type":"res","pins":[[8,0],[0,4]],"p":{"r":100000}},
+      {"id":"G","type":"gnd","pins":[[0,4]]}],"wires":[],"labels":[{"name":"Y","at":[8,0]}]}"#;
+    let r = bs_models::accurate::simulate_accurate(json, "op", &serde_json::json!({}), &dir).unwrap_or_else(|e| panic!("{e:?}"));
+    let w: bs_ngspice::NgWaves = serde_json::from_value(r["waves"].clone()).unwrap();
+    let v = w.get("V(Y)").unwrap_or_else(|| panic!("no V(Y): {r}")).values[0];
+    // inputs low: NAND high, TTL output 1.4 V below the 5 V supply through 96.4 ohm into 100 kohm
+    assert!((v - 3.6 * 1e5 / (1e5 + 96.4)).abs() < 0.02, "{v} {}", r["diags"]);
+    assert!(r["diags"].to_string().contains("XSPICE"), "{}", r["diags"]);
+    let _ = std::fs::remove_dir_all(&dir);
+}

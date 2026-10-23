@@ -517,6 +517,26 @@ pub fn simulate_accurate(json: &str, analysis: &str, params: &serde_json::Value,
 .end
 ");
     let fail = |e: &bs_ngspice::NgError| Diag::error(bs_engine::codes::E_MODEL, format!("ngspice (accurate mode) failed: {}", if e.log.is_empty() { e.message.clone() } else { e.log.join(" | ") }), e.fix.clone());
+    // PSpice digital U-devices: ngspice's own ps-mode translation ignores the IO models and the digital
+    // supply (0-3.3 V outputs); the conversion (crate::digital) honours them, so it runs first
+    if deck.lines().any(crate::digital::is_udevice) {
+        if let Ok((mut conv, d2)) = prepare_inner(&c, base_dir, ac.as_deref(), true) {
+            conv.push_str(&cards(&list));
+            conv.push_str(&card);
+            conv.push_str("\n.end\n");
+            if let Ok(w) = bs_ngspice::run_ngspice(&conv, None) {
+                let kept: Vec<Diag> = diags.iter().filter(|d| d.code == "W_SAVE_PROBES").cloned().collect();
+                let mut diags = d2;
+                diags.extend(kept);
+                diags.push(Diag::warning(
+                    bs_engine::codes::E_MODEL,
+                    "PSpice digital U-devices ran as XSPICE digital primitives with their IO models (BetterSPICE conversion).".to_string(),
+                    "Nothing to do; docs/MODELS.md (converter rules) lists what is rewritten.",
+                ));
+                return Ok(serde_json::json!({ "engine": "ngspice", "analysis": analysis, "netlist": conv, "waves": w, "diags": diags }));
+            }
+        }
+    }
     let w = match bs_ngspice::run_ngspice(&deck, None) {
         Ok(w) => w,
         // the user pressed Cancel (bs_ngspice::cancel): say so, not "failed", and don't retry

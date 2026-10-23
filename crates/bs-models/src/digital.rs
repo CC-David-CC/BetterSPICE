@@ -1705,11 +1705,42 @@ pub fn fix_digital_params(src: &Deck) -> Option<(Deck, BTreeMap<String, usize>)>
             }
         }
     }
+    // every name a deck defines (global / local .param, subcircuit header parameters)
+    let mut defined = globals.clone();
+    for l in &src.lines {
+        let t = l.trim_start().to_ascii_lowercase();
+        if t.starts_with(".subckt") || t.starts_with(".param") {
+            for tok in split_tokens(&t).iter().skip(1) {
+                if let Some((a, _)) = tok.split_once('=') {
+                    defined.insert(a.trim().trim_start_matches('{').to_string());
+                }
+            }
+            let ws: Vec<&str> = t.split_whitespace().collect();
+            if ws.len() == 3 && ws[0] == ".param" && !t.contains('=') {
+                defined.insert(ws[1].to_string());
+            }
+        }
+    }
     let mut rules: BTreeMap<String, usize> = BTreeMap::new();
     let mut out = Deck { missing: src.missing.clone(), encrypted: src.encrypted.clone(), implicit: src.implicit.clone(), ..Default::default() };
     let mut changed = false;
-    for (k, l) in src.lines.iter().enumerate() {
-        let w = l.split_whitespace().next().unwrap_or("").to_ascii_lowercase();
+    for (k, l0) in src.lines.iter().enumerate() {
+        let w = l0.split_whitespace().next().unwrap_or("").to_ascii_lowercase();
+        // LTspice `.param name value` (no `=`)
+        let fixed;
+        let l = {
+            let ws: Vec<&str> = l0.split_whitespace().collect();
+            if w == ".param" && ws.len() == 3 && !l0.contains('=') {
+                fixed = format!(".param {}={{{}}}", ws[1], ws[2].trim_matches(['{', '}']));
+                *rules.entry("LTspice .param name value->name={value}".into()).or_insert(0) += 1;
+                &fixed
+            } else {
+                l0
+            }
+        };
+        if !std::ptr::eq(l, l0) {
+            changed = true;
+        }
         let is_hdr = w == ".subckt";
         let is_param = w == ".param";
         let is_x = w.starts_with('x');
@@ -1740,8 +1771,38 @@ pub fn fix_digital_params(src: &Deck) -> Option<(Deck, BTreeMap<String, usize>)>
                 v2 = f;
                 *rules.entry("{x} inside an expression->{expr}".into()).or_insert(0) += 1;
             }
-            if is_param && (v2.contains("boltz") || v2.contains("echarge")) {
-                v2 = v2.replace("boltz", "1.380649e-23").replace("echarge", "1.602176634e-19");
+            if is_param {
+                // symbol parameters the library never defines (`.param Ron 7.5*(5/VCC)**0.5`)
+                let mut e = String::new();
+                let mut cur = String::new();
+                let mut hit = false;
+                for c in v2.chars().chain(std::iter::once(' ')) {
+                    if c.is_ascii_alphanumeric() || c == '_' {
+                        cur.push(c);
+                        continue;
+                    }
+                    if !cur.is_empty() {
+                        let lc = cur.to_ascii_lowercase();
+                        match symbol_default(&lc) {
+                            Some(d) if !defined.contains(&lc) && !cur.starts_with(|ch: char| ch.is_ascii_digit()) => {
+                                e.push_str(&fmt_num(d));
+                                hit = true;
+                            }
+                            _ => e.push_str(&cur),
+                        }
+                        cur.clear();
+                    }
+                    e.push(c);
+                }
+                if hit {
+                    v2 = e.trim_end().to_string();
+                    *rules.entry("LTspice symbol parameter default (vcc/vdd=5, speed=1, tripdt=1n)".into()).or_insert(0) += 1;
+                }
+            }
+            let lv = v2.to_ascii_lowercase();
+            if is_param && (lv.contains("boltz") || lv.contains("echarge")) {
+                let e = lv.replace("boltz", "1.380649e-23").replace("echarge", "1.602176634e-19");
+                v2 = if e.starts_with('{') { e } else { format!("{{{e}}}") };
                 *rules.entry("boltz/echarge->numbers".into()).or_insert(0) += 1;
             }
             if v2 != v {
