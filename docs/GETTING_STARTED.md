@@ -83,6 +83,14 @@ This downloads the official ngspice-47 DLL package from SourceForge into `vendor
 found automatically from the repo, or set `BSPICE_NGSPICE` to the DLL or its folder. The status bar shows
 "Accurate ngspice 47 ready" when it is available.
 
+### Installer
+
+`node ui/node_modules/@tauri-apps/cli/tauri.js build --config src-tauri/tauri.bundle.json` (from the repository
+root) builds `target/release/bundle/nsis/BetterSPICE_0.1.0_x64-setup.exe` with ngspice (`vendor/ngspice/bin`, run
+`scripts/fetch-ngspice.ps1` first) and `bspice.exe` next to `betterspice.exe`; `scripts/prepare-bundle.mjs` builds
+bspice and stops when ngspice is missing. Vendor model files (`library/raw`) are not bundled: catalog models whose
+file is not installed say so when simulated.
+
 ## 6. The `bspice` command line
 
 ```powershell
