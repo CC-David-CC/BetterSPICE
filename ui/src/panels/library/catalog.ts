@@ -64,9 +64,11 @@ const KIND_MAP: Record<string, [string, string, string?]> = {
 export const partDocs = new Map<string, any>();
 async function loadParts(): Promise<Model[]> {
   const out: Model[] = [];
-  for (const k of Object.keys(partFiles)) {
+  // all part files at once (one request each, ~30): awaited one by one they took ~250 ms of serial round trips
+  const texts = await Promise.all(Object.keys(partFiles).map(k => partFiles[k]().then(t => [k, t as string] as const, () => [k, ''] as const)));
+  for (const [k, text] of texts) {
     try {
-      const j = JSON.parse((await partFiles[k]()) as string);
+      const j = JSON.parse(text);
       const m = KIND_MAP[j.kind as string];
       if (!m) continue;
       if (j.identity?.mpn) partDocs.set(j.identity.mpn, j);
@@ -109,7 +111,9 @@ function fromCatalog(r: Raw, kind: string): Model {
 export function ensureKinds(kinds: string[], prefetchFits = true): Promise<void> {
   const idx = catalogIndex.peek();
   if (!idx) return Promise.resolve();
-  if (prefetchFits) for (const k of kinds) if (idx.files[k]) void ensureFits(k);
+  // the fits (several MB per kind) are only needed once a model is placed: fetch them when the browser is idle, not
+  // in the same burst as the shards and the WASM engine at startup
+  if (prefetchFits) whenIdle(() => { for (const k of kinds) if (idx.files[k]) void ensureFits(k); }, 4000);
   return Promise.all(kinds.filter(k => idx.files[k] && !loadedKinds.has(k)).map(k => {
     let p = loadingKinds.get(k);
     if (!p) {
@@ -128,6 +132,17 @@ export function ensureKinds(kinds: string[], prefetchFits = true): Promise<void>
     }
     return p;
   })).then(() => {});
+}
+
+/** Run `fn` when the browser is idle (at the latest after `timeout` ms). Returns a cancel function. */
+export function whenIdle(fn: () => void, timeout = 2000): () => void {
+  const w = globalThis as any;
+  if (typeof w.requestIdleCallback === 'function') {
+    const id = w.requestIdleCallback(fn, { timeout });
+    return () => w.cancelIdleCallback(id);
+  }
+  const id = setTimeout(fn, Math.min(timeout, 300));
+  return () => clearTimeout(id);
 }
 
 /** Load every shard (search across everything), reporting progress. */

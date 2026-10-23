@@ -8,7 +8,7 @@ import { activeTool } from '@/state/ui';
 import { Icon } from '@/shell/icons';
 import { getCommand, commandsVersion, runCommand } from '@/shell/commands';
 import { PartSym } from './symbols';
-import { chips, CHIPS, toggleChip, filterModels, loadCatalog, ensureKinds, ensureAll, totalModels, catalogLoading, countForKinds, type Model } from './catalog';
+import { chips, CHIPS, toggleChip, filterModels, loadCatalog, ensureKinds, ensureAll, totalModels, catalogLoading, countForKinds, whenIdle, type Model } from './catalog';
 import { families, loadTaxonomy, shardKinds, partInfo, LEVEL_LABEL, type Family, type Subcategory, type TaxPart } from './taxonomy';
 import { VirtualList } from './VirtualList';
 import { examples, openExample, type ExampleEntry } from '@/panels/examples/data';
@@ -102,7 +102,8 @@ function SubBody({ sub }: { sub: Subcategory }) {
 }
 
 function FamilyBody({ fam }: { fam: Family }) {
-  useEffect(() => { ensureKinds([...new Set(fam.subcategories.flatMap(s => shardKinds(s.models)))]); }, [fam.id]);
+  // idle: the open family's catalog shards (MB of JSON) used to load in the same burst as the WASM engine at startup
+  useEffect(() => whenIdle(() => { void ensureKinds([...new Set(fam.subcategories.flatMap(s => shardKinds(s.models)))]); }, 1500), [fam.id]);
   return <div class="sub">{fam.subcategories.map(s => <SubBody key={s.id} sub={s} />)}</div>;
 }
 
