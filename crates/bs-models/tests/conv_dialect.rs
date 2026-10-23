@@ -228,6 +228,27 @@ fn inverse_sqrt_s_laplace() {
     assert!((v(&p, "v(n)") - 0.16).abs() < 1e-3, "DC: R1 = 0.16 Ω: {}", v(&p, "v(n)"));
 }
 
+/// LTspice `idt(x, ic)`, PSpice `SDT(x)` and `delay(x, td)` inside behavioural sources.
+#[test]
+fn integrators_and_delays_in_behavioural_sources() {
+    let c = conv(".subckt ID in o1 o2 o3 params: k=2\nB1 o1 0 V=idt(k*V(in), 0.5)\nE2 o2 0 VALUE={SDT(V(in))}\nB3 o3 0 V=delay(V(in), 1m)\n.ends\n", "ID");
+    assert!(c.unsupported().is_none(), "{:?}", c.diags);
+    if !have_ngspice() {
+        return;
+    }
+    let p = ngrun(&c, &["V1 in 0 PWL(0 0 1u 1 10 1)", "X1 in o1 o2 o3 ID", ".tran 10u 3m 0 10u"]);
+    let t = &p.x;
+    let at = |n: &str, tt: f64| {
+        let ys = p.get(n).unwrap();
+        let i = t.iter().position(|x| *x >= tt).unwrap();
+        ys[i]
+    };
+    // idt: 0.5 + 2·t, sdt: t (input 1 V after 1 µs), delay: 0 before 1 ms and 1 after
+    assert!((at("v(o1)", 2e-3) - (0.5 + 2.0 * 2e-3)).abs() < 1e-5, "{}", at("v(o1)", 2e-3));
+    assert!((at("v(o2)", 2e-3) - 2e-3).abs() < 1e-5, "{}", at("v(o2)", 2e-3));
+    assert!(at("v(o3)", 0.9e-3).abs() < 1e-6 && (at("v(o3)", 1.5e-3) - 1.0).abs() < 1e-6, "{} {}", at("v(o3)", 0.9e-3), at("v(o3)", 1.5e-3));
+}
+
 /// Monte-Carlo functions take their nominal value: LTspice mc(470, tol) (EPCOS PTCs), gauss(3) (sky130
 /// mismatch parameters), HSPICE agauss(nom, var, sigma).
 #[test]

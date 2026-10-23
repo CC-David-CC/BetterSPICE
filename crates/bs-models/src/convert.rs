@@ -114,6 +114,8 @@ struct Ctx<'a> {
     /// Elements renamed in the current subcircuit (E1 -> BE1): `I(E1)` references are rewritten at `.ends`.
     renames: Vec<(String, String)>,
     sub_start: usize,
+    /// Counter for auxiliary element names (integrators, delay lines).
+    aux: usize,
 }
 
 impl Ctx<'_> {
@@ -159,7 +161,7 @@ pub fn convert(lib: &Library, src: &Deck, dialect: &str) -> Converted {
     let src = renamed.as_ref().unwrap_or(src);
     let numeric = rename_numeric_models(src);
     let src = numeric.as_ref().map(|(d, _)| d).unwrap_or(src);
-    let mut cx = Ctx { lib, src, dialect, out: Converted::default(), models: HashMap::new(), env: HashMap::new(), subst: vec![], cur_model: String::new(), renames: vec![], sub_start: 0 };
+    let mut cx = Ctx { lib, src, dialect, out: Converted::default(), models: HashMap::new(), env: HashMap::new(), subst: vec![], cur_model: String::new(), renames: vec![], sub_start: 0, aux: 0 };
     if inlined.is_some() {
         cx.rule("node-voltage .param->inlined");
     }
@@ -1092,10 +1094,15 @@ fn lexical(cx: &mut Ctx, _k: usize, line: &str, _prelude: &mut bool) -> String {
     // rewrite expressions inside braces
     if s.contains('{') {
         let consts2 = consts.clone();
+        // behavioural sources: integrators / delays are realised later by `bexpr` (which reports what it cannot do)
+        let behav = matches!(c0, Some('b' | 'e' | 'g'));
         s = map_braces(&s, move |inner| {
             let mut rules = vec![];
             let mut bad = vec![];
             let r = rewrite_functions(inner, &mut rules, &mut bad);
+            if behav {
+                bad.retain(|b| !matches!(b.as_str(), "idt()" | "sdt()" | "delay()" | "absdelay()"));
+            }
             let r = fix_booleans(&r, &mut rules);
             let r2 = if consts2.is_empty() { r.clone() } else { replace_ident(&r, &consts2) };
             if r2 != r {
@@ -1528,6 +1535,7 @@ fn bexpr(cx: &mut Ctx, k: usize, e: &str) -> String {
     let mut rules = vec![];
     let mut bad = vec![];
     let e = strip_braces(e);
+    let e = aux_calls(cx, k, &e);
     let r = rewrite_functions(&e, &mut rules, &mut bad);
     let r = fix_booleans(&r, &mut rules);
     for x in rules {
@@ -1543,6 +1551,106 @@ fn bexpr(cx: &mut Ctx, k: usize, e: &str) -> String {
     let mut map: Vec<(&str, &str)> = vec![("temp", "temper"), ("time", "time")];
     map.extend(PHYS_CONSTS.iter().copied().filter(|(n, _)| !cx.env.contains_key(*n)));
     replace_ident(&r, &map)
+}
+
+/// Integrators and delays inside a behavioural expression, which ngspice B-sources lack: LTspice `idt(x[, ic])`,
+/// PSpice `SDT(x)` / LTspice `sdt(x[, ic])` -> an XSPICE `int` code model (exact in DC: the output is ic, AC:
+/// 1/s, and transient) fed by a B-source; `delay(x, td)` / `absdelay(x, td)` with a constant td -> a matched
+/// lossless line driven by an ideal source (v_out(t) = x(t - td) exactly; AC exp(-s·td)). The call becomes
+/// V(aux node). Reset arguments and variable delays stay unsupported (reported by `rewrite_functions`).
+fn aux_calls(cx: &mut Ctx, k: usize, e: &str) -> String {
+    let c: Vec<char> = e.chars().collect();
+    let mut out = String::with_capacity(e.len());
+    let mut i = 0;
+    while i < c.len() {
+        if c[i].is_ascii_alphabetic() || c[i] == '_' {
+            let st = i;
+            while i < c.len() && (c[i].is_ascii_alphanumeric() || c[i] == '_') {
+                i += 1;
+            }
+            let w: String = c[st..i].iter().collect::<String>().to_ascii_lowercase();
+            let prev_ok = st == 0 || !(c[st - 1] == '.' || c[st - 1].is_ascii_alphanumeric());
+            let mut j = i;
+            while j < c.len() && c[j] == ' ' {
+                j += 1;
+            }
+            if prev_ok && matches!(w.as_str(), "idt" | "sdt" | "delay" | "absdelay") && c.get(j) == Some(&'(') {
+                // arguments at depth 1
+                let mut depth = 0;
+                let mut args: Vec<String> = vec![];
+                let mut cur = String::new();
+                let mut end = None;
+                for (q, &ch) in c.iter().enumerate().skip(j) {
+                    match ch {
+                        '(' | '{' => {
+                            depth += 1;
+                            if depth > 1 {
+                                cur.push(ch);
+                            }
+                        }
+                        ')' | '}' => {
+                            depth -= 1;
+                            if depth == 0 {
+                                args.push(cur.trim().to_string());
+                                end = Some(q);
+                                break;
+                            }
+                            cur.push(ch);
+                        }
+                        ',' if depth == 1 => args.push(std::mem::take(&mut cur).trim().to_string()),
+                        _ => cur.push(ch),
+                    }
+                }
+                if let Some(end) = end {
+                    let mut args: Vec<String> = args;
+                    if let Some(a0) = args.first().cloned() {
+                        args[0] = bexpr(cx, k, &a0);
+                    }
+                    let n = cx.aux;
+                    let node = format!("aux{n}_{}", w);
+                    let done = match (w.as_str(), args.len()) {
+                        ("idt" | "sdt", 1 | 2) => {
+                            cx.aux += 1;
+                            let ic = args.get(1).cloned().unwrap_or_else(|| "0".into());
+                            let ic = if spice_num(&ic).is_some() { ic } else { format!("{{{ic}}}") };
+                            cx.emit(k, format!("B{node}_in {node}_in 0 V={}", args[0]));
+                            cx.emit(k, format!("A{node} {node}_in {node} {node}_m"));
+                            cx.emit(k, format!(".model {node}_m int(gain=1 out_ic={ic} out_lower_limit=-1e30 out_upper_limit=1e30)"));
+                            cx.rule("idt()/sdt()->XSPICE int");
+                            true
+                        }
+                        ("delay" | "absdelay", 2) if !has_v_or_i(&args[1]) => {
+                            cx.aux += 1;
+                            let td = if spice_num(&args[1]).is_some() { args[1].clone() } else { format!("{{{}}}", args[1]) };
+                            cx.emit(k, format!("B{node}_in {node}_in 0 V={}", args[0]));
+                            cx.emit(k, format!("T{node} {node}_in 0 {node} 0 Z0=1 TD={td}"));
+                            cx.emit(k, format!("R{node} {node} 0 1"));
+                            cx.rule("delay()->matched lossless line");
+                            true
+                        }
+                        _ => false,
+                    };
+                    if done {
+                        out.push_str(&format!("V({node})"));
+                        i = end + 1;
+                        continue;
+                    }
+                }
+            }
+            out.push_str(&c[st..i].iter().collect::<String>());
+            continue;
+        }
+        out.push(c[i]);
+        i += 1;
+    }
+    out
+}
+
+/// The expression reads a node voltage or a branch current.
+fn has_v_or_i(s: &str) -> bool {
+    let l = s.to_ascii_lowercase();
+    let b = l.as_bytes();
+    (0..b.len()).any(|i| (b[i] == b'v' || b[i] == b'i') && b.get(i + 1) == Some(&b'(') && (i == 0 || !(b[i - 1].is_ascii_alphanumeric() || b[i - 1] == b'_')))
 }
 
 /// `base^-c` with a non-integer constant c: ngspice stops on 0^-c ("0, -0.32209 out of range for ^") even in a
