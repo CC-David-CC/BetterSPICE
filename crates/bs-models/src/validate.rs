@@ -151,11 +151,14 @@ pub struct Worker {
     pub timeout: Duration,
     /// Set after ngspice reported it cannot recover: the process must exit.
     pub dead: bool,
+    /// Worker process: announce every ngspice run on stdout (`@@>bench<TAB>mode`) so the pool can say where
+    /// ngspice crashed and retry a raw-text crash with the converted deck alone.
+    pub crumbs: bool,
 }
 
 impl Worker {
     pub fn new(search: Vec<PathBuf>) -> Worker {
-        Worker { lib: None, last_plots: None, search, timeout: Duration::from_secs(12), dead: false }
+        Worker { lib: None, last_plots: None, search, timeout: Duration::from_secs(12), dead: false, crumbs: false }
     }
 
     fn take_library(&mut self, path: &PathBuf) -> (PathBuf, Library) {
@@ -174,6 +177,12 @@ impl Worker {
         let mut plots = vec![];
         for b in benches {
             let a = assemble(deck, &format!("bspice model bench {} {}", model, b.name), &b.spice_lines(prefix, model));
+            if self.crumbs {
+                use std::io::Write;
+                let mut so = std::io::stdout();
+                let _ = writeln!(so, "@@>{}	{:?}", b.name, mode);
+                let _ = so.flush();
+            }
             match ng::run(&a.lines, mode, self.timeout) {
                 Ok(p) => plots.push(p),
                 Err(f) => {

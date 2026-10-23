@@ -80,7 +80,7 @@ pub fn table_expr(x: &str, pts: &[String]) -> String {
     if nums.iter().all(|v| v.is_some()) {
         let x0 = nums[0].unwrap();
         let xn = nums[2 * (n - 1)].unwrap();
-        let (lo, hi) = (if x0 <= xn { (&pts[0], &pts[2 * (n - 1)]) } else { (&pts[2 * (n - 1)], &pts[0]) });
+        let (lo, hi) = if x0 <= xn { (&pts[0], &pts[2 * (n - 1)]) } else { (&pts[2 * (n - 1)], &pts[0]) };
         return format!("pwl(min(max({x}, {lo}), {hi}), {})", pts.join(", "));
     }
     let xs: Vec<&String> = pts.iter().step_by(2).collect();

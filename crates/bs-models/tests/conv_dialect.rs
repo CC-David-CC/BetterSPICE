@@ -121,6 +121,26 @@ fn tables_clamp_and_take_expressions() {
     }
 }
 
+/// LTspice charge / flux forms (`C Q=f(x)` Würth MLCCs, `L flux=f(x)` Vishay IHLP): a linear charge must behave
+/// like the plain capacitor / inductor in AC (RC and RL corners at 1/(2π·1k·1µ) and 1k/(2π·1m)).
+#[test]
+fn ltspice_charge_and_flux_forms() {
+    let c = conv(".subckt QC a\nC1 a 0 Q=1u*x\n.ends\n.subckt FL a\nL1 a 0 flux=1m*27*tanh(x/27) Rser=1m\n.ends\n", "QC");
+    let t = c.deck.text();
+    assert!(t.contains("BC1_q C1_q 0 V=1u*V(a,0)") && t.contains("FC1 a 0 VC1_s 1"), "{t}");
+    let l = conv(".subckt FL a\nL1 a 0 flux=1m*27*tanh(x/27) Rser=1m\n.ends\n", "FL");
+    assert!(l.deck.text().contains("I(VL1_i)"), "{}", l.deck.text());
+    if !have_ngspice() {
+        return;
+    }
+    let p = ngrun(&c, &["V1 in 0 DC 0 AC 1", "R1 in a 1k", "X1 a QC", ".ac lin 1 159.15494 159.15494"]);
+    let z = p.cget("v(a)").unwrap()[0];
+    assert!((z.0.hypot(z.1) - 0.5f64.sqrt()).abs() < 1e-4, "RC corner {z:?}");
+    let p = ngrun(&l, &["V1 in 0 DC 1 AC 1", "R1 in a 1k", "X1 a FL", ".ac lin 1 159154.94 159154.94"]);
+    let z = p.cget("v(a)").unwrap()[0];
+    assert!((z.0.hypot(z.1) - 0.5f64.sqrt()).abs() < 1e-3, "RL corner {z:?}");
+}
+
 /// Monte-Carlo functions take their nominal value: LTspice mc(470, tol) (EPCOS PTCs), gauss(3) (sky130
 /// mismatch parameters), HSPICE agauss(nom, var, sigma).
 #[test]

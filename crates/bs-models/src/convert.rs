@@ -1929,6 +1929,9 @@ fn convert_passive(cx: &mut Ctx, k: usize, line: &str) {
             let key = key.to_ascii_lowercase();
             // LTspice reads Rser=0 / Rpar=0 / Lser=0 / Cpar=0 as "not there" (Würth / TDK inductors carry
             // `rpar=0 rser=0`); emitting a 0 Ω parallel resistor shorted the inductor (singular matrix)
+            if (first == 'c' && key == "q") || (first == 'l' && key == "flux") {
+                changed = true;
+            }
             if matches!(key.as_str(), "rser" | "lser" | "rpar" | "cpar") && spice_num(v) == Some(0.0) {
                 changed = true;
                 continue;
@@ -2035,6 +2038,43 @@ fn convert_passive(cx: &mut Ctx, k: usize, line: &str) {
         return;
     }
     cx.rule("LTspice Rser/Rpar/Cpar->elements");
+    // LTspice charge / flux forms: `C1 a b Q=f(x)` (x = V(a,b); Würth / TDK MLCC models with DC bias,
+    // ~550 entries) and `L1 a b flux=f(x)` (x = I(L1); Vishay IHLP and Coilcraft saturating inductors, ~600
+    // entries): ngspice has neither ("Undefined parameter [x]", "no such parameter"). Exact B-source forms:
+    // i = d/dt Q(V(a,b)), and v = d/dt flux(I) with a 0 V sense source for the current.
+    let qf = rest.first().and_then(|t| t.split_once('=')).filter(|(k, _)| (first == 'c' && k.eq_ignore_ascii_case("q")) || (first == 'l' && k.eq_ignore_ascii_case("flux"))).map(|(_, v)| v.to_string());
+    let charge_form = qf.map(|v0| {
+        let mut e = v0;
+        for t in rest.iter().skip(1).take_while(|t| !t.contains('=')) {
+            e.push(' ');
+            e.push_str(t);
+        }
+        e
+    });
+    let emit_main = |cx: &mut Ctx, top: &str, bottom: &str, rest: &[String]| {
+        if let Some(e) = &charge_form {
+            // B-source ddt() has no AC part in ngspice (measured: an RC with Q=1u*x showed no corner), so the
+            // derivative is taken by a 1 F capacitor / 1 H inductor on an auxiliary node, which is exact in DC,
+            // AC and transient
+            if first == 'c' {
+                let ex = bexpr(cx, k, &replace_ident(e, &[("x", &format!("V({top},{bottom})"))]));
+                cx.emit(k, format!("B{name}_q {name}_q 0 V={ex}"));
+                cx.emit(k, format!("V{name}_s {name}_q {name}_c 0"));
+                cx.emit(k, format!("C{name}_1 {name}_c 0 1"));
+                cx.emit(k, format!("F{name} {top} {bottom} V{name}_s 1"));
+                cx.rule("LTspice C Q=f(x)->charge network");
+            } else {
+                let ex = bexpr(cx, k, &replace_ident(e, &[("x", &format!("I(V{name}_i)"))]));
+                cx.emit(k, format!("V{name}_i {top} {name}_m 0"));
+                cx.emit(k, format!("B{name}_f 0 {name}_l I={ex}"));
+                cx.emit(k, format!("L{name}_1 {name}_l 0 1"));
+                cx.emit(k, format!("E{name} {name}_m {bottom} {name}_l 0 1"));
+                cx.rule("LTspice L flux=f(x)->flux network");
+            }
+        } else {
+            cx.emit(k, format!("{name} {top} {bottom} {}", rest.join(" ")));
+        }
+    };
     // series chain: a -> element -> [Lser] -> [Rser] -> b
     let mut top = a.clone();
     let mut bottom = b.clone();
@@ -2055,7 +2095,7 @@ fn convert_passive(cx: &mut Ctx, k: usize, line: &str) {
         }
         return;
     }
-    cx.emit(k, format!("{name} {top} {bottom} {}", rest.join(" ")));
+    emit_main(cx, &top, &bottom, &rest);
     if let Some(l) = &lser {
         let next = if rser.is_some() { format!("{name}_s2") } else { b.clone() };
         cx.emit(k, format!("L{name}_ser {bottom} {next} {}", fix_value(l)));

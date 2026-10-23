@@ -17,6 +17,7 @@ use std::time::{Duration, Instant};
 /// Entry point of a worker process: jobs on stdin, outcomes on stdout.
 pub fn worker_main(search: Vec<PathBuf>) -> i32 {
     let mut w = Worker::new(search);
+    w.crumbs = true;
     let stdin = std::io::stdin();
     let mut out = std::io::stdout();
     for line in stdin.lock().lines() {
@@ -126,7 +127,18 @@ pub fn run(jobs: Vec<Job>, o: PoolOpts, mut on_result: impl FnMut(Outcome, usize
                         continue;
                     }
                     let t0 = Instant::now();
-                    match c.rx.recv_timeout(o.job_timeout) {
+                    // `@@>bench<TAB>mode` breadcrumbs: the last one says which run a crash or hang happened in
+                    let mut crumb = String::new();
+                    let answer = loop {
+                        let left = o.job_timeout.saturating_sub(t0.elapsed());
+                        match c.rx.recv_timeout(left) {
+                            Ok(Some(j)) if j.starts_with('>') => crumb = j[1..].to_string(),
+                            other => break other,
+                        }
+                    };
+                    let (cb, cm) = crumb.split_once('\t').map(|(b, m)| (b.to_string(), m.to_string())).unwrap_or_default();
+                    let during = if cb.is_empty() { String::new() } else { format!(" during the {cb} bench ({})", if cm == "Native" { "converted deck" } else { "raw vendor text" }) };
+                    match answer {
                         Ok(Some(j)) => {
                             let mut out: Outcome = serde_json::from_str(&j).unwrap_or_else(|e| Outcome { status: "broken".into(), reason: format!("Unreadable worker answer: {e}."), ..Default::default() });
                             if out.id.is_empty() {
@@ -157,11 +169,20 @@ pub fn run(jobs: Vec<Job>, o: PoolOpts, mut on_result: impl FnMut(Outcome, usize
                         Ok(None) => {
                             let code = c.child.wait().ok().and_then(|s| s.code());
                             cur = None;
+                            let reason = format!("ngspice crashed the worker process on this model{during} (exit code {}).", code.map(|c| c.to_string()).unwrap_or_else(|| "none".into()));
+                            // a crash on the raw text: run the converted deck alone in a fresh worker (as after
+                            // ngspice's "cannot recover"); the conversion often avoids the crashing construct
+                            if cm != "Native" && !cb.is_empty() && job.raw_failed.is_none() {
+                                let mut j2 = job.clone();
+                                j2.raw_failed = Some((reason, String::new(), String::new()));
+                                q.lock().unwrap().push_front(vec![j2]);
+                                continue;
+                            }
                             let _ = tx.send(Outcome {
                                 id: job.id.clone(),
                                 mpn: job.mpn.clone(),
                                 status: "broken".into(),
-                                reason: format!("ngspice crashed the worker process on this model (exit code {}).", code.map(|c| c.to_string()).unwrap_or_else(|| "none".into())),
+                                reason,
                                 ms: t0.elapsed().as_millis() as u64,
                                 ..Default::default()
                             });
@@ -174,7 +195,7 @@ pub fn run(jobs: Vec<Job>, o: PoolOpts, mut on_result: impl FnMut(Outcome, usize
                                 id: job.id.clone(),
                                 mpn: job.mpn.clone(),
                                 status: "broken".into(),
-                                reason: format!("No answer within {:.0} s (ngspice hung on this model); the worker was killed.", o.job_timeout.as_secs_f64()),
+                                reason: format!("No answer within {:.0} s (ngspice hung on this model{during}); the worker was killed.", o.job_timeout.as_secs_f64()),
                                 ms: t0.elapsed().as_millis() as u64,
                                 ..Default::default()
                             });
