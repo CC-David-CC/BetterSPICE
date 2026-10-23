@@ -148,6 +148,19 @@ export function pickBodeProbes(series: BodeSeries[], f: ArrayLike<number>, probe
   return { out, missing };
 }
 
+/** The ngspice result names the probes read (`V(N_4_2)`, `I(RLOAD)`): what a long accurate-mode run keeps when it
+ *  cannot keep everything (bs_models::accurate::save_for_run). */
+export function probeVectors(probes: BscProbe[], d: BscDoc, map: NetMap | null): string[] {
+  const sp = map ? spiceNetNames(map.netNames) : [];
+  const v = (at?: [number, number]) => { const k = at && map ? map.netOfPoint[at[0] + ',' + at[1]] : undefined; return k ? `V(${sp[k]})` : null; };
+  const out: string[] = [];
+  for (const p of probes) {
+    if (p.kind === 'i') { const q = d.parts.find(x => x.id === p.part); const e = q && spiceElem(q.id, q.type); if (e) out.push(`I(${e})`); continue; }
+    for (const n of [v(p.at), p.kind === 'vd' ? v(p.ref) : null]) if (n && !out.includes(n)) out.push(n);
+  }
+  return out;
+}
+
 /** Subcircuit-internal vectors of an ngspice run (`V(XU9_A.21)`, `V(A.XU9_A.XCLAWN.AG1#BRANCH_1_0)`,
  *  `I(B.XU9_A.XCL_AMP.BGVO+)`, `@R.XU1.R3[I]`): hundreds per vendor op-amp, never what the user probed. */
 export const internalVector = (name: string) => /^(?:[VI]\((?:[A-Z]\.)?X[^.()]*\.|@[A-Z]?\.?X[^.\[]*\.)/i.test(name);

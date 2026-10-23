@@ -443,7 +443,7 @@ await test('switching circuits mid-run discards the stale result', async (check,
 // deck's .save cards) adds hundreds of subcircuit-internal vectors: all of these must still map to the probes.
 async function installMock(opts = {}) {
   await ev(o => {
-    const st = window.__mock = { calls: [], cancels: 0, delay: o.delay ?? 0, fail: o.fail ?? null, fixture: null, pending: null, started: 0 };
+    const st = window.__mock = { calls: [], cancels: 0, delay: o.delay ?? 0, fail: o.fail ?? null, fixture: null, pending: null, started: 0, limit: false, params: [] };
     const clean = s => s.replace(/[^A-Za-z0-9_]/g, '_').toUpperCase();
     const pref = { res: 'R', cap: 'C', ind: 'L', vdc: 'V', vsin: 'V', vpulse: 'V', battery: 'V', idc: 'I' };
     const ngNames = (d, map) => {
@@ -472,6 +472,12 @@ async function installMock(opts = {}) {
       }
       const r = args.analysis === 'dc' ? m.dcSweep(json, p.source, 0, 5, 0.1) : m.tran(json, o.stop ?? 5e-3, o.maxStep ?? 1e-5);
       const series = r.series.map(s => ({ name: to(s.name), unit: s.unit, values: Array.from(s.values) })).filter(s => s.name);
+      // a "long run": ngspice kept only the vectors the UI named in params.probes (bs_models::accurate::save_for_run)
+      if (st.limit) {
+        const want = (p.probes ?? []).map(x => x.toUpperCase());
+        return { analysis: args.analysis, t: Array.from(r.t), x_name: 'time', series: series.filter(s => want.includes(s.name.toUpperCase())), engine: 'ngspice',
+          diags: [{ severity: 'Warning', code: 'W_SAVE_PROBES', message: 'Long run (about 2000000 points): only the probed signals were kept.', fix: 'Click a net to add it.', parts: [], at: [], time: null }] };
+      }
       return { analysis: args.analysis, t: Array.from(r.t), x_name: 'time', series: [...series, ...internals(300, r.t.length)], engine: 'ngspice', diags: [] };
     }
     window.__TAURI_INTERNALS__ = {
@@ -479,6 +485,7 @@ async function installMock(opts = {}) {
       invoke: async (cmd, args) => {
         st.calls.push(cmd);
         if (cmd === 'simulate') {
+          st.params.push(args.params ?? {});
           st.started = performance.now();
           if (st.fail) throw st.fail;
           const out = await simulate(args);
@@ -545,6 +552,31 @@ await test('desktop (ngspice-shaped): probes resolve by upper-cased, sanitised n
     await ev(d => { d.probes = []; return window.__qa.open(d); }, tricky);
     const np = await run('tran');
     check(np.series.length === 0 && np.hint && np.all.length > 0, `desktop no probes: ${np.series} hint ${!!np.hint}`);
+  } finally { await removeMock(); }
+});
+
+await test('desktop, long vendor-model run: only the probes are kept, a clicked net runs again with it', async (check, note) => {
+  const vend = JSON.parse(JSON.stringify(tricky));
+  vend.parts.find(p => p.id === 'R1').p = { r: 1000, model: 'RVENDOR', lib: 'vendor.lib' };
+  await ev(d => window.__qa.open(d), vend);
+  await installMock();
+  try {
+    await ev(() => { window.__mock.limit = true; window.__bs.setAnalysisParam('tran', 'stop', '5m'); });
+    const r = await run('tran');
+    const sent = await ev(() => window.__mock.params.at(-1).probes);
+    note(`probes sent: ${sent}`);
+    check(Array.isArray(sent) && sent.some(s => /^V\(out_1k\)$/i.test(s)) && sent.includes('I(R1)') && sent.some(s => /^V\(N_\d+_\d+\)$/.test(s)), `params.probes ${sent}`);
+    check(same(r.series, trickyProbes), `limited run plots the probes: ${r.series} missing ${r.missing}`);
+    const warn = await ev(() => window.__bsState.C.docDiags.peek().filter(d => d.code === 'W_SAVE_PROBES').length);
+    check(warn === 1, 'the "kept only the probes" warning is in Diagnostics');
+    const n0 = await ev(() => window.__mock.calls.filter(c => c === 'simulate').length);
+    // V1's current was not kept (both nets are probed, so a net click is still read from the result)
+    await ev(() => { window.__bsState.C.probeRequest.value = { kind: 'i', part: 'V1', label: 'I V1', t: Date.now() }; });
+    await sleep(200); await ev(() => window.__qa.idle());
+    const x = await ev(() => window.__qa.res());
+    const n1 = await ev(() => window.__mock.calls.filter(c => c === 'simulate').length);
+    const again = await ev(() => window.__mock.params.at(-1).probes);
+    check(n1 === n0 + 1 && x.series.includes('I V1') && again.includes('I(V1)'), `click after a limited run: ${n1 - n0} new runs, ${x.series}, sent ${again}`);
   } finally { await removeMock(); }
 });
 

@@ -10,7 +10,7 @@ import { synthesize, fftOf } from '@/panels/analysis/synthetic';
 import { engineTran, engineOp, engineStep, engineFft, stepPlan, withParam, chosen, analysisProgress } from '@/panels/analysis/engineRun';
 import { plotted, type NetMap } from '@/panels/analysis/tranCore';
 import { runCall } from '@/panels/analysis/pool';
-import { pickProbes, pickBodeProbes, seriesFinder, internalVector, acLive } from '@/panels/analysis/probed';
+import { pickProbes, pickBodeProbes, seriesFinder, internalVector, acLive, probeVectors } from '@/panels/analysis/probed';
 import { parseEng } from './format';
 import * as D from '@/agent/desktop';
 import { wasmAvailable, loadWasmModule, toDiags } from '@/engine/wasm';
@@ -216,7 +216,7 @@ export async function runAnalysis(kind: AnalysisKind, params: Params, tran: Para
   const n = (s: string | undefined, def: number) => { const v = parseEng(s ?? ''); return isFinite(v) ? v : def; };
   const probes = plotted(d, extra);
   if (D.isDesktop() && (kind === 'tran' || kind === 'op' || kind === 'ac' || kind === 'dc')) {
-    const r = await withProbes(await nativeAnalysis(kind, params, d), d, probes, params);
+    const r = await withProbes(await nativeAnalysis(kind, params, d, probes), d, probes, params);
     // a probe the native bs-engine run has no series for (a pin current of a multi-pin part) runs again in the
     // analysis pool on the same circuit; never for an ngspice (vendor model) run, whose models the pool lacks
     if (r.kind === 'tran' && !r.ngspice && r.missing?.length) {
@@ -271,7 +271,7 @@ async function stepNative(d: Doc, p: Params, tran: Params, probes: BscProbe[]): 
     for (let k = 0; k < values.length; k++) {
       analysisProgress.value = k / values.length;
       const dv = withParam(d, id, key, values[k]);
-      const r = await withProbes(await nativeAnalysis('tran', tran, dv), dv, probes, {});
+      const r = await withProbes(await nativeAnalysis('tran', tran, dv, probes), dv, probes, {});
       if (r.kind !== 'tran') continue;
       const w = r.waves;
       if (!tRef) tRef = w.t;
@@ -285,7 +285,7 @@ async function stepNative(d: Doc, p: Params, tran: Params, probes: BscProbe[]): 
 async function fftNative(d: Doc, p: Params, tran: Params, probes: BscProbe[]): Promise<AnalysisResult> {
   const t0 = performance.now();
   if (!probes.length) return { kind: 'fft', waves: { t: new Float64Array(0), xUnit: 'Hz', xLog: true, series: [] }, elapsedMs: 0 };
-  const r = await withProbes(await nativeAnalysis('tran', tran, d), d, probes, {});
+  const r = await withProbes(await nativeAnalysis('tran', tran, d, probes), d, probes, {});
   if (r.kind !== 'tran') throw new Error('The transient for the FFT returned no waveform.');
   const stop = parseEng(tran.stop ?? ''), from0 = parseEng(p.from ?? '');
   const from = Math.min(isFinite(from0) ? from0 : 0.1, (isFinite(stop) ? stop : Number(r.waves.t[r.waves.t.length - 1])) * 0.5);
@@ -299,8 +299,8 @@ async function fftNative(d: Doc, p: Params, tran: Params, probes: BscProbe[]): P
 }
 
 /** One AC / DC sweep for a parameter step: native (ngspice) for a vendor-model circuit in the desktop app, else WASM. */
-async function sweepOnce(kind: 'ac' | 'dc', p: Params, d: Doc): Promise<AnalysisResult | null> {
-  return accurateDesktop(d) ? nativeAnalysis(kind, p, d) : wasmSweep(kind, p, d);
+async function sweepOnce(kind: 'ac' | 'dc', p: Params, d: Doc, probes: BscProbe[]): Promise<AnalysisResult | null> {
+  return accurateDesktop(d) ? nativeAnalysis(kind, p, d, probes) : wasmSweep(kind, p, d);
 }
 
 /** Parameter step over an AC or DC sweep (the sweep's own setup): every probe once per value. */
@@ -312,7 +312,7 @@ async function stepSweep(base: 'ac' | 'dc', d: Doc, p: Params, probes: BscProbe[
     for (let k = 0; k < values.length; k++) {
       analysisProgress.value = k / values.length;
       const dv = withParam(d, id, key, values[k]);
-      const r = await sweepOnce(base, sweep, dv);
+      const r = await sweepOnce(base, sweep, dv, probes);
       if (!r) throw new Error('A parameter step over an AC / DC sweep needs the WASM engine (ui/src/engine/wasm/pkg); rebuild it with scripts/build-wasm.ps1.');
       runs.push(await withProbes(r, dv, probes, sweep));
     }
@@ -428,12 +428,14 @@ async function wasmSweep(kind: 'ac' | 'dc', p: Params, d: Doc): Promise<Analysis
 
 /** Native engine (bs-engine on a worker thread in the desktop app, AG2's `simulate` command; ngspice for circuits with
  *  vendor models). Every signal of the run except ngspice's subcircuit internals; withProbes picks the probes. */
-async function nativeAnalysis(kind: 'tran' | 'op' | 'ac' | 'dc', p: Params, d: Doc): Promise<AnalysisResult> {
+async function nativeAnalysis(kind: 'tran' | 'op' | 'ac' | 'dc', p: Params, d: Doc, probes: BscProbe[] = []): Promise<AnalysisResult> {
   const t0 = performance.now();
   const args: Record<string, unknown> =
     kind === 'tran' ? { stop: p.stop, maxStep: p.maxStep } :
     kind === 'ac' ? { source: p.source, fStart: p.fStart, fStop: p.fStop, ptsPerDec: Number(p.ppd) || 20 } :
     kind === 'dc' ? { source: p.source, start: p.start, stop: p.stop, step: p.step } : {};
+  // ngspice keeps only these when a long run would return too much (bs_models::accurate::save_for_run)
+  if (kind !== 'op' && probes.length && needsAccurate(d)) args.probes = probeVectors(probes, d, await netMapOf(d));
   let r: any;
   try { r = await D.simulate(JSON.stringify(d), kind, args); }
   catch (e) {
@@ -441,8 +443,11 @@ async function nativeAnalysis(kind: 'tran' | 'op' | 'ac' | 'dc', p: Params, d: D
     C.docDiags.value = [...C.docDiags.peek().filter(x => x.source !== 'native'), ...ds.map(x => ({ ...x, source: 'native' as const }))];
     throw new Error(ds[0]?.message ?? 'The native engine failed.');
   }
-  // a successful run clears the previous run's errors
-  if (C.docDiags.peek().some(x => x.source === 'native')) C.docDiags.value = C.docDiags.peek().filter(x => x.source !== 'native');
+  // a successful run clears the previous run's errors and shows its warnings (ngspice's "timestep too small", a long
+  // run that kept only the probed signals)
+  const warns = D.normalizeDiags(r.diags ?? []).filter(x => x.severity === 'warning');
+  if (warns.length || C.docDiags.peek().some(x => x.source === 'native')) C.docDiags.value = [...C.docDiags.peek().filter(x => x.source !== 'native'), ...warns];
+  const limited = warns.some(x => x.code === 'W_SAVE_PROBES');
   const ms = performance.now() - t0;
   const ngspice = r.engine === 'ngspice';
   // accurate-mode (ngspice) runs can return every node and source inside the vendor subcircuits too
@@ -450,7 +455,7 @@ async function nativeAnalysis(kind: 'tran' | 'op' | 'ac' | 'dc', p: Params, d: D
   // (only ngspice names them so: bs-engine nets keep their label text, which may contain a dot)
   const keep = (s: any) => !ngspice || !internalVector(String(s.name));
   if (kind === 'ac') {
-    return { kind, elapsedMs: ms, ngspice, bode: { f: Float64Array.from(r.f ?? []), series: (r.series ?? []).filter(keep).map((s: any) => ({ name: s.name, magDb: Float64Array.from(s.mag_db ?? []), phaseDeg: Float64Array.from(s.phase_deg ?? []) })) } };
+    return { kind, elapsedMs: ms, ngspice, limited, bode: { f: Float64Array.from(r.f ?? []), series: (r.series ?? []).filter(keep).map((s: any) => ({ name: s.name, magDb: Float64Array.from(s.mag_db ?? []), phaseDeg: Float64Array.from(s.phase_deg ?? []) })) } };
   }
   if (kind === 'op') {
     const rows: { name: string; value: number; unit: string }[] = [];
@@ -463,7 +468,7 @@ async function nativeAnalysis(kind: 'tran' | 'op' | 'ac' | 'dc', p: Params, d: D
     for (const [nm, v] of Object.entries(r.currents ?? {})) if (keep({ name: nm }) && typeof v === 'number') rows.push({ name: nm, value: v, unit: 'A' });
     return { kind, elapsedMs: ms, ngspice, op: { rows } };
   }
-  return { kind, elapsedMs: ms, ngspice, waves: { t: Float64Array.from(r.t ?? []), xUnit: kind === 'tran' ? 's' : (d.parts.find(q => q.id === p.source)?.type?.startsWith('i') ? 'A' : 'V'),
+  return { kind, elapsedMs: ms, ngspice, limited, waves: { t: Float64Array.from(r.t ?? []), xUnit: kind === 'tran' ? 's' : (d.parts.find(q => q.id === p.source)?.type?.startsWith('i') ? 'A' : 'V'),
     series: (r.series ?? []).filter(keep).map((s: any) => ({ name: s.name, unit: s.unit, values: Float64Array.from(s.values ?? []) })) } } as AnalysisResult;
 }
 

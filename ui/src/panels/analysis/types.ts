@@ -18,6 +18,7 @@ export type AnalysisResult = (
 ) & {
   /** produced by the preview generator, not the engine */ synthetic?: boolean;
   /** an accurate-mode (ngspice, vendor models) run */ ngspice?: boolean;
+  /** a long accurate-mode run kept only the probed signals: a cross-probed trace needs another run */ limited?: boolean;
   /** labels of probes / traces the result has no signal for (shown under the plot, never dropped silently) */ missing?: string[];
 };
 

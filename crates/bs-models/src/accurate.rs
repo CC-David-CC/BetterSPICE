@@ -286,6 +286,22 @@ fn spice_src(id: &str) -> String {
 /// model internals, 433 MB as JSON) where the circuit has 56. `ac`: device currents (`@R1[i]`) are not saved in an
 /// AC run (ngspice has them for DC / transient only); source and inductor branches are.
 pub fn save_cards(c: &Circuit, deck: &str, ac: bool) -> String {
+    cards(&save_list(c, deck, ac))
+}
+
+/// `.save` lines for vectors in ngspice syntax (`v(out)`, `i(v1)`, `@r2[i]`), 12 per line.
+fn cards(v: &[String]) -> String {
+    let mut out = String::new();
+    for chunk in v.chunks(12) {
+        out.push_str(".save ");
+        out.push_str(&chunk.join(" "));
+        out.push('\n');
+    }
+    out
+}
+
+/// What [`save_cards`] saves, in ngspice syntax: the circuit's nets, then its element currents.
+pub fn save_list(c: &Circuit, deck: &str, ac: bool) -> Vec<String> {
     let nets = bs_engine::export::spice_net_names(c);
     let mut tokens: BTreeSet<String> = BTreeSet::new();
     let mut saves: Vec<String> = vec![];
@@ -320,21 +336,64 @@ pub fn save_cards(c: &Circuit, deck: &str, ac: bool) -> String {
     let mut v: Vec<String> = nets.iter().skip(1).filter(|n| tokens.contains(&n.to_ascii_lowercase())).map(|n| format!("v({n})")).collect();
     v.dedup();
     v.extend(saves);
-    if v.is_empty() {
-        return String::new();
+    v
+}
+
+/// Values (points x vectors) above which a run saves only the probed signals: about 120 MB of result JSON. The
+/// desktop UI receives the result as one JSON string, and V8 strings stop at about 512 MB (a 100 ms transient of the
+/// ref-buffer demo at its 0.5 us step, 94 vectors, would be ~400 MB).
+pub const SAVE_BUDGET: f64 = 6.0e6;
+
+/// The `.save` list for a run of about `points` points: everything ([`save_list`]) when it fits [`SAVE_BUDGET`], else
+/// only the vectors named in `probes` (the UI's probed signals, as result names `V(OUT)` / `I(R2)`), matched
+/// case-insensitively. Returns (list, true when narrowed to the probes).
+pub fn save_for_run(full: Vec<String>, probes: &[String], points: f64) -> (Vec<String>, bool) {
+    if points * full.len() as f64 <= SAVE_BUDGET || probes.is_empty() {
+        return (full, false);
     }
-    let mut out = String::new();
-    for chunk in v.chunks(12) {
-        out.push_str(".save ");
-        out.push_str(&chunk.join(" "));
-        out.push('\n');
+    let mut keep: Vec<String> = vec![];
+    for p in probes {
+        let u = p.to_ascii_lowercase();
+        let hit = full.iter().find(|f| {
+            let f = f.to_ascii_lowercase();
+            if let Some(n) = u.strip_prefix("v(").and_then(|s| s.strip_suffix(')')) {
+                return f == format!("v({n})");
+            }
+            if let Some(e) = u.strip_prefix("i(").and_then(|s| s.strip_suffix(')')) {
+                return f == format!("i({e})") || f == format!("@{e}[i]") || f == format!("@{e}[id]");
+            }
+            false
+        });
+        if let Some(h) = hit {
+            if !keep.contains(h) {
+                keep.push(h.clone());
+            }
+        }
     }
-    out
+    if keep.is_empty() || keep.len() >= full.len() {
+        return (full, false);
+    }
+    (keep, true)
+}
+
+/// Points an analysis card produces, roughly: `.tran step stop` about stop / step (ngspice adds points at edges),
+/// `.dc src a b st` (b - a) / st, `.ac dec n f1 f2` n per decade; 1 for anything else.
+pub fn estimated_points(card: &str) -> f64 {
+    let t: Vec<&str> = card.split_whitespace().collect();
+    let n = |i: usize| t.get(i).and_then(|s| crate::text::spice_num(s)).unwrap_or(f64::NAN);
+    let p = match t.first().map(|s| s.to_ascii_lowercase()) {
+        Some(c) if c == ".tran" => 1.5 * n(2) / n(1),
+        Some(c) if c == ".dc" => ((n(3) - n(2)) / n(4)).abs() + 1.0,
+        Some(c) if c == ".ac" => n(2) * (n(4) / n(3)).log10().max(0.0) + 1.0,
+        _ => 1.0,
+    };
+    if p.is_finite() { p.max(1.0) } else { 1.0 }
 }
 
 /// Accurate-mode Simulate: `.bsc` JSON -> vendor-model deck -> ngspice. `analysis`: op | tran |
 /// ac | dc with `params` like the live Simulate (`stop`, `maxStep`, `source`, `fStart`, `fStop`,
-/// `ptsPerDec`, `start`, `step`). Returns `{engine, analysis, netlist, waves, diags}` or Diags.
+/// `ptsPerDec`, `start`, `step`; `probes`: the probed signals as result names, kept alone when a long run would
+/// otherwise return too much). Returns `{engine, analysis, netlist, waves, diags}` or Diags.
 pub fn simulate_accurate(json: &str, analysis: &str, params: &serde_json::Value, base_dir: &Path) -> Result<serde_json::Value, Vec<Diag>> {
     let c = bs_engine::load(json)?;
     let num = |keys: &[&str]| keys.iter().find_map(|k| params.get(*k)).and_then(|v| v.as_f64().or_else(|| v.as_str().and_then(crate::text::spice_num)));
@@ -365,8 +424,21 @@ pub fn simulate_accurate(json: &str, analysis: &str, params: &serde_json::Value,
         }
         other => return Err(bad(&format!("Unknown analysis `{other}` (op, tran, ac, dc)."))),
     };
-    let (mut deck, diags) = prepare_accurate_ac(&c, base_dir, ac.as_deref())?;
-    deck.push_str(&save_cards(&c, &deck, ac.is_some()));
+    let (mut deck, mut diags) = prepare_accurate_ac(&c, base_dir, ac.as_deref())?;
+    // a long run saves only the probed signals (params.probes, result names) so the result stays transferable
+    let probes: Vec<String> = params.get("probes").and_then(|v| v.as_array()).map(|a| a.iter().filter_map(|x| x.as_str().map(|s| s.to_string())).collect()).unwrap_or_default();
+    let points = estimated_points(&card);
+    let full = save_list(&c, &deck, ac.is_some());
+    let total = full.len();
+    let (list, narrowed) = save_for_run(full, &probes, points);
+    if narrowed {
+        diags.push(Diag::warning(
+            "W_SAVE_PROBES",
+            format!("Long run (about {} points): only the {} probed signals were kept, not all {total} nets and currents, so the result stays small.", points.round(), list.len()),
+            "Click a net or part to add its trace (the run repeats with it), or shorten the run / raise the maximum step to keep everything.",
+        ));
+    }
+    deck.push_str(&cards(&list));
     deck.push_str(&card);
     deck.push_str("
 .end
@@ -438,6 +510,25 @@ mod tests {
             let w: bs_ngspice::NgWaves = serde_json::from_value(dc["waves"].clone()).unwrap();
             let o = &w.get("V(OUT)").expect("V(OUT) in the DC sweep").values;
             assert!((o[o.len() - 1] - 2.0).abs() < 1e-6 && w.get("I(R2)").is_some(), "{o:?}");
+        }
+        // a long run keeps only the probed signals (and says so); a short one keeps everything
+        assert!((estimated_points(".tran 1e-6 1e0 0 1e-6") - 1.5e6).abs() < 1.0);
+        assert!((estimated_points(".dc V1 0 5 0.5") - 11.0).abs() < 1e-9);
+        assert!((estimated_points(".ac dec 20 1e0 1e6") - 121.0).abs() < 1e-9);
+        let full = save_list(&c, &deck, false);
+        let probes = vec!["V(out)".to_string(), "I(R2)".to_string(), "V(NOPE)".to_string()];
+        assert_eq!(save_for_run(full.clone(), &probes, 10.0), (full.clone(), false));
+        let (k, narrowed) = save_for_run(full.clone(), &probes, 1e7);
+        assert!(narrowed && k == vec!["v(OUT)".to_string(), "@r2[i]".to_string()], "{k:?}");
+        assert_eq!(save_for_run(full.clone(), &[], 1e7), (full, false), "no probes: keep everything");
+        if bs_ngspice::find_library().is_some() {
+            let long = json.replacen("\"name\":\"acc\"", "\"name\":\"acc\",\"sim\":{\"simulate\":{\"stop\":1,\"maxStep\":1e-6}}", 1);
+            let r = simulate_accurate(&long, "tran", &serde_json::json!({"probes": ["V(OUT)", "I(R2)"]}), &dir).unwrap_or_else(|e| panic!("{e:?}"));
+            let w: bs_ngspice::NgWaves = serde_json::from_value(r["waves"].clone()).unwrap();
+            let names: Vec<&str> = w.series.iter().map(|s| s.name.as_str()).collect();
+            assert_eq!(names.len(), 2, "{names:?}");
+            assert!(w.get("V(OUT)").is_some() && w.get("I(R2)").is_some(), "{names:?}");
+            assert!(r["diags"].as_array().unwrap().iter().any(|d| d["code"] == "W_SAVE_PROBES"), "{}", r["diags"]);
         }
         // missing model: exact message
         let bad = json.replace("\"model\":\"DV\"", "\"model\":\"NOPE\"");

@@ -140,11 +140,13 @@ async function addTrace(probe: BscProbe) {
   const r = analysisResult.peek();
   if (r && !analysisBusy.peek()) {
     const got = await addTracesFromAll(r, [probe]).catch(() => null);
-    if (got && analysisResult.peek() === r) {
+    // a long accurate-mode run kept only the probes: a new trace needs another run (below)
+    if (got && analysisResult.peek() === r && !(got.missing.length && r.limited)) {
       if (got.missing.length) showToast(`${probe.label}: this run has no signal for it`, 5000);
       else analysisResult.value = { ...got.result, missing: r.missing };
       return;
     }
+    if (r.limited) showToast(`${probe.label}: the last run kept only the probed signals; running it again with this trace`, 5000);
   }
   const k = analysisKind.peek();
   if (k === 'tran' || k === 'ac' || k === 'dc' || r?.kind === 'tran') { if (k !== 'ac' && k !== 'dc') analysisKind.value = 'tran'; runCurrentAnalysis(); }
