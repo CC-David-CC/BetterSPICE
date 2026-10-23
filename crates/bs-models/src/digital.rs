@@ -116,6 +116,8 @@ struct Io {
     ecl: Option<(f64, f64)>,
     /// LTspice A-device output: levels and edges (expressions), relative to the common pin.
     lt: Option<LtOut>,
+    /// PULLUP (true) / PULLDN (false): a resistive driver
+    pull: Option<bool>,
 }
 
 #[derive(Clone, Debug)]
@@ -191,7 +193,7 @@ fn io_for(name: &str, models: &HashMap<String, (String, HashMap<String, f64>)>) 
         Threshold::Abs(1.4)
     };
     let voh_drop = if cmos || ecl { 0.0 } else { 1.4 };
-    Io { rh: rh.max(1e-3), rl: rl.max(1e-3), oc, th, voh_drop, ecl: if ecl { Some((-0.9, -1.75)) } else { None }, lt: None }
+    Io { rh: rh.max(1e-3), rl: rl.max(1e-3), oc, th, voh_drop, ecl: if ecl { Some((-0.9, -1.75)) } else { None }, lt: None, pull: None }
 }
 
 // ---------------------------------------------------------------- timing
@@ -333,7 +335,7 @@ pub fn lower_udevices(src: &Deck) -> Option<Lowering> {
         }
         if let Some((name, mtype, _, params)) = parse_model_card(l) {
             let t = mtype.to_ascii_lowercase();
-            if matches!(t.as_str(), "ugate" | "utgate" | "ueff" | "ugff" | "udly" | "uio") {
+            if matches!(t.as_str(), "ugate" | "utgate" | "ueff" | "ugff" | "udly" | "uio" | "dig") {
                 let mut m = HashMap::new();
                 for p in params {
                     if let Some(v) = p.value.as_deref().and_then(|v| spice_num(v.trim_matches('"'))) {
@@ -546,7 +548,9 @@ fn lower_one(line: &str, k: usize, models: &HashMap<String, (String, HashMap<Str
     let (toks, params) = u_tokens(&tail);
     let sel = sel_of(&params);
     // power pins first, then nodes, then the timing model and the IO model
-    let nio = if matches!(prim.as_str(), "pullup" | "pulldn") { 1 } else { 2 };
+    // Xyce U devices name one DIG model (no timing / IO pair)
+    let xyce = toks.last().and_then(|t| models.get(&t.to_ascii_lowercase())).map(|(t, _)| t == "dig").unwrap_or(false);
+    let nio = if matches!(prim.as_str(), "pullup" | "pulldn") || xyce { 1 } else { 2 };
     if toks.len() < 2 + nio {
         return Err("nodes".into());
     }
@@ -730,6 +734,8 @@ fn lower_one(line: &str, k: usize, models: &HashMap<String, (String, HashMap<Str
             if nodes.len() != m {
                 return Err("nodes".into());
             }
+            let mut io = io.clone();
+            io.pull = Some(prim == "pullup");
             for (i, nd) in nodes.iter().enumerate() {
                 let data = sc.net(nd);
                 sc.cells.push((k, Cell { name: format!("{name}_{i}"), ports: vec![Port::Out(data.clone())], model: format!("{name}_m"), mtype: if prim == "pullup" { "d_pullup" } else { "d_pulldown" }, params: vec![] }));
@@ -858,7 +864,7 @@ fn lower_stim(name: &str, args: &[usize], tail: &str, k: usize, models: &HashMap
     if args.first().copied().unwrap_or(1) != 1 {
         return Err("multi-bit stim".into());
     }
-    let toks: Vec<String> = tail.split_whitespace().map(|s| s.to_string()).collect();
+    let toks: Vec<String> = tail.split_whitespace().filter(|t| !t.contains('=')).map(|s| s.to_string()).collect();
     if toks.len() < 4 {
         return Err("nodes".into());
     }
@@ -866,7 +872,34 @@ fn lower_stim(name: &str, args: &[usize], tail: &str, k: usize, models: &HashMap
     let io = io_for(&toks[3], models);
     let mut t_abs = 0.0;
     let mut pwl: Vec<(f64, f64)> = vec![];
-    let rest = &toks[4..];
+    // expand REPEAT FOREVER / REPEAT n TIMES ... ENDREPEAT (FOREVER: up to 2000 transitions)
+    let mut flat: Vec<String> = vec![];
+    let mut i = 0;
+    let rest0 = &toks[4..];
+    while i < rest0.len() {
+        if rest0[i].eq_ignore_ascii_case("repeat") {
+            let (count, skip) = match rest0.get(i + 1).map(|s| s.to_ascii_lowercase()) {
+                Some(f) if f == "forever" => (usize::MAX, 2),
+                Some(n) => (n.parse::<usize>().map_err(|_| "stim repeat")?, 3),
+                None => return Err("stim repeat".into()),
+            };
+            let end = rest0[i..].iter().position(|t| t.eq_ignore_ascii_case("endrepeat")).ok_or("stim repeat")? + i;
+            let body: Vec<String> = rest0[i + skip..end].to_vec();
+            if body.is_empty() || body.iter().any(|t| !t.starts_with('+')  && t.chars().next().map(|c| c.is_ascii_digit()).unwrap_or(false) && body.iter().position(|x| x == t).map(|p| p % 2 == 0).unwrap_or(false)) {
+                return Err("stim repeat with absolute times".into());
+            }
+            let mut n = 0;
+            while n < count && flat.len() < 4000 {
+                flat.extend(body.iter().cloned());
+                n += 1;
+            }
+            i = end + 1;
+            continue;
+        }
+        flat.push(rest0[i].clone());
+        i += 1;
+    }
+    let rest = &flat[..];
     if rest.len() % 2 != 0 {
         return Err("stim format".into());
     }
@@ -1275,9 +1308,24 @@ fn finish_scope(sc: Scope, analog: &BTreeSet<String>, first_u: Option<usize>, ou
     let mut stage = 0usize;
     let mut models_needed: BTreeSet<&'static str> = BTreeSet::new();
     let supply_of = |n: &str| -> String { n.to_string() };
-    for (target, ds) in &by_target {
+    for (target, ds_all) in &by_target {
         // a driven node no digital input reads must be used by something analogue
         let is_analog = analog.contains(target) || supply_default(target).is_some() || !sc.readers.contains(target);
+        // pull-ups / pull-downs are resistive: overridden by any other driver; on an analogue node a 10 kΩ resistor
+        let strong: Vec<usize> = ds_all.iter().copied().filter(|&i| sc.drivers[i].io.pull.is_none()).collect();
+        let weak: Vec<usize> = ds_all.iter().copied().filter(|&i| sc.drivers[i].io.pull.is_some()).collect();
+        if is_analog {
+            for &i in &weak {
+                let d = &sc.drivers[i];
+                let (pw, gn) = sc.card_sup.get(&d.k).cloned().unwrap_or_else(|| ("bs_g_dpwr".into(), "bs_g_dgnd".into()));
+                stage += 1;
+                lines.push((format!("rbsp{stage} {} {} 10k", d.target, if d.io.pull == Some(true) { pw } else { gn }), d.k));
+            }
+            if strong.is_empty() {
+                continue;
+            }
+        }
+        let ds = if strong.is_empty() { &weak } else { &strong };
         let single_pp = ds.len() == 1 && sc.drivers[ds[0]].enable.is_none() && !sc.drivers[ds[0]].io.oc;
         if !is_analog {
             if single_pp {

@@ -831,7 +831,7 @@ fn convert_model(cx: &mut Ctx, k: usize, line: &str) {
             cx.emit(k, format!("* unsupported: {line}"));
             return;
         }
-        "UGATE" | "UTGATE" | "UEFF" | "UGFF" | "UDLY" | "UIO" | "DINPUT" | "DOUTPUT" | "UROM" | "URAM" | "UPLD" | "UBTG" | "UWDTH" | "USUHD" => {
+        "UGATE" | "UTGATE" | "UEFF" | "UGFF" | "UDLY" | "UIO" | "DIG" | "DINPUT" | "DOUTPUT" | "UROM" | "URAM" | "UPLD" | "UBTG" | "UWDTH" | "USUHD" => {
             // digital timing models: only used by U-devices (reported there)
             cx.emit(k, format!("* pspice digital model: {}", super::parse::shorten(line, 100)));
             return;

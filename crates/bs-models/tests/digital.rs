@@ -325,3 +325,30 @@ fn simulate_uses_the_converted_udevices() {
     assert!(r["diags"].to_string().contains("XSPICE"), "{}", r["diags"]);
     let _ = std::fs::remove_dir_all(&dir);
 }
+
+const STIM: &str = "* TI-style internal clock (STIM with REPEAT FOREVER) and an input pull-down
+.subckt CLKBUF EN Y
++ optional: DPWR=$G_DPWR DGND=$G_DGND
+U_CLK STIM(1,1) $G_DPWR $G_DGND DCLK IO_STM IO_LEVEL=0 0 0 +0us 1 REPEAT FOREVER +50ns 0 +50ns 1 ENDREPEAT
+UPD pulldn(1) DPWR DGND EN IO_STD
+U1 and(2) DPWR DGND DCLK EN Y D0_GATE IO_HC
+.ends
+";
+
+#[test]
+fn stim_repeat_and_pulldown() {
+    if !have_ngspice() {
+        return;
+    }
+    // EN open (pulled down): Y low; EN driven high: Y is the 10 MHz clock
+    let (p, _) = run(STIM, "CLKBUF", "pspice", &["X1 en y CLKBUF", "RL y 0 1meg", "REN en 0 1meg", ".tran 1n 1u"]);
+    assert!(p.get("v(y)").unwrap().iter().all(|v| *v < 0.1), "EN pulled down: Y must stay low");
+    let (p, _) = run(STIM, "CLKBUF", "pspice", &["VEN en 0 5", "X1 en y CLKBUF", "RL y 0 1meg", ".tran 1n 1u"]);
+    let mut n = 0;
+    let mut t = 0.0;
+    while let Some(x) = cross(&p, "v(y)", 2.5, t) {
+        n += 1;
+        t = x + 1e-9;
+    }
+    assert!((18..=21).contains(&n), "{n} edges in 1 us (10 MHz)");
+}
