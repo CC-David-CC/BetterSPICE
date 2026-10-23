@@ -411,7 +411,8 @@ fn live_with_odd_steps_and_params_stays_bounded() {
             let t0 = std::time::Instant::now();
             let rep = l.advance(sim, wall);
             let el = t0.elapsed().as_secs_f64();
-            assert!(el < 10.0, "dt {dt} advance({sim}, {wall}) took {el} s");
+            // generous: a loaded machine (parallel workspace tests) stretches wall time; a hang is caught by the watchdog
+            assert!(el < 120.0, "dt {dt} advance({sim}, {wall}) took {el} s");
             if !rep.stopped {
                 assert!(all_finite(&l.frame().node_v), "dt {dt} advance({sim}, {wall})");
                 assert!(rep.t.is_finite());

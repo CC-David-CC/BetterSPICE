@@ -221,6 +221,9 @@ impl Default for Opts {
 }
 
 
+/// Unknown count below which a failed DC solve is retried with the dense LU.
+const SPARSE_DC_FALLBACK: usize = 40;
+
 /// Event location tolerance (s): steps that see an event are cut to this.
 pub const EVENT_TOL: f64 = 1e-9;
 
@@ -840,6 +843,21 @@ impl Engine {
     /// Newton, then gmin stepping, source stepping and pseudo-transient continuation, from
     /// `start` (`cold`: devices take their initial junction guesses). The solution is in `xg`.
     fn dc_solve(&mut self, start: Vec<f64>, cold: bool) -> Result<&'static str, Diag> {
+        let r = self.dc_solve_with(start.clone(), cold);
+        // a small circuit whose DC point the sparse LU (static pivot order) cannot finish: retry with the
+        // dense LU (partial pivoting on every factorization) and keep it. pi-controller-opamp's DC sweep
+        // (op-amp saturated at -15 V, no DC feedback) stopped with E_NEWTON at 1.27 V on the sparse LU
+        if r.is_err() && self.lu.n() < SPARSE_DC_FALLBACK && matches!(self.lu, Lu::Sparse(_)) {
+            self.lu = Lu::new_dense(self.lu.n(), &self.pat);
+            self.lu_key = None;
+            if let Ok(m) = self.dc_solve_with(start, cold) {
+                return Ok(m);
+            }
+        }
+        r
+    }
+
+    fn dc_solve_with(&mut self, start: Vec<f64>, cold: bool) -> Result<&'static str, Diag> {
         let warm = !cold;
         let g0 = self.opts.gmin;
         let itl = self.opts.itl_dc;
