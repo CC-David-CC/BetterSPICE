@@ -857,15 +857,17 @@ impl Worker {
     #[allow(clippy::too_many_arguments)]
     fn validate_discrete_subckt_inner(&mut self, job: &Job, lib: &Library, deck: &Deck, conv: &crate::convert::Converted, class: Class, perm: Vec<Option<usize>>, name: &str, pins: &[String]) -> Outcome {
         // the catalog kind can have the wrong polarity (P-channel parts filed under nmos): try both
-        let try_classes: Vec<Class> = match class {
-            Class::Jfet { .. } => vec![Class::Jfet { pch: false }, Class::Jfet { pch: true }],
-            Class::Mos { pch, vdmos } => vec![Class::Mos { pch, vdmos }, Class::Mos { pch: !pch, vdmos }],
-            Class::Bjt { pnp } => vec![Class::Bjt { pnp }, Class::Bjt { pnp: !pnp }],
-            c => vec![c],
+        let try_classes: Vec<(Class, Vec<Option<usize>>)> = match class {
+            Class::Jfet { .. } => vec![(Class::Jfet { pch: false }, perm.clone()), (Class::Jfet { pch: true }, perm.clone())],
+            Class::Mos { pch, vdmos } => vec![(Class::Mos { pch, vdmos }, perm.clone()), (Class::Mos { pch: !pch, vdmos }, perm.clone())],
+            Class::Bjt { pnp } => vec![(Class::Bjt { pnp }, perm.clone()), (Class::Bjt { pnp: !pnp }, perm.clone())],
+            // numbered 2-pin diode macros: anode first is a guess, the other orientation is tried too
+            Class::Diode if perm.len() == 2 => vec![(Class::Diode, perm.clone()), (Class::Diode, vec![perm[1], perm[0]])],
+            c => vec![(c, perm.clone())],
         };
         let mut first: Option<Outcome> = None;
         let mut tried: Vec<String> = vec![];
-        for cl in try_classes {
+        for (cl, perm) in try_classes {
             let benches: Vec<Bench> = crate::bench::discrete_subckt(cl).iter().map(|b| {
                 let mut b = remap_bench(b, &perm, pins);
                 b.reltol = 1e-4;

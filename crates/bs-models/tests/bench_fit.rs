@@ -43,6 +43,12 @@ fn benches_fit_the_part() {
     assert_eq!(o.status, "broken", "{o:?}");
     assert!(o.reason.starts_with("Runs (") && o.reason.contains("does not behave like a nmos"), "{}", o.reason);
 
+    // numbered diode macro with the cathode first: found in the other orientation
+    let o = w.validate(&job("power_mos.lib", "DREV", "diode"));
+    assert!(o.status == "works" || o.status == "converted", "{o:?}");
+    assert!((0.4..0.9).contains(&o.m["vf_10m"]), "{:?}", o.m);
+    assert_eq!(o.fit.as_ref().map(|f| f.pinmap.clone()), Some(vec![1, 0]), "{o:?}");
+
     // BV=0 varactor: the raw text hangs ngspice's reverse bench (the pool reruns it with the converted
     // deck in a fresh worker); the converted card has no BV=0
     {
