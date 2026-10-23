@@ -148,7 +148,9 @@ enum ConnectFail {
 impl AppConn {
     fn connect(port: u16, agent: &str) -> Result<AppConn, ConnectFail> {
         let addr = std::net::SocketAddr::from(([127, 0, 0, 1], port));
-        let tcp = TcpStream::connect_timeout(&addr, Duration::from_millis(300)).map_err(|_| ConnectFail::NotRunning)?;
+        // a refused connect on Windows only fails after its timeout (no RST for a closed localhost port): 300 ms here
+        // cost every headless tool call (re-tried every 2 s) that long; a listening port answers in well under 1 ms
+        let tcp = TcpStream::connect_timeout(&addr, Duration::from_millis(60)).map_err(|_| ConnectFail::NotRunning)?;
         let token = hub::read_token().ok_or_else(|| {
             ConnectFail::Problem(format!("something listens on 127.0.0.1:{port} but there is no agent token at {} (start the BetterSPICE app once to create it)", hub::token_path().display()))
         })?;
