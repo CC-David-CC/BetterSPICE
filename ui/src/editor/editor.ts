@@ -13,7 +13,7 @@ import { previewMove, wireId, labelId, isWireId, parseWireId, elementIds } from 
 import { layoutExtras, drawGraphics, drawConnectors, drawBuses, hitExtras, type ExtraTheme } from './extras';
 import { pathPrefix } from './flatten';
 import { CanvasPen, CATALOG, drawSymbol, ledRgb, placePartPins, useDocSymbols, type CanvasTheme } from './symbols/index';
-import { buildGeometry, partGeom, partGeomCached, obstacles, distSeg, partsInView, wiresNear, G, LABEL_LINE, type Geometry, type PartGeom, type Rect } from './geometry';
+import { buildGeometry, patchGeometry, partGeom, partGeomCached, obstacles, distSeg, partsInView, wiresNear, G, LABEL_LINE, type Geometry, type PartGeom, type Rect } from './geometry';
 
 import { hotkeysEnabled, uiRequest, reducedMotion, currentSpeed } from './signals';
 import { latinKey } from './keymap';
@@ -119,6 +119,7 @@ export class Editor {
   penTheme: CanvasTheme;
   geo: Geometry | null = null;
   geoDoc: BscDoc | null = null;
+  geoRefine: ReturnType<typeof setTimeout> | undefined = undefined;
   preview: { doc: BscDoc; geo: Geometry; topo: Topology; dx: number; dy: number; ids: Set<string> } | null = null;
   /** drag offset waiting for the next frame: the preview (a whole move op + topology) is built once per frame, not per mousemove */
   pendingPreview: { ids: string[]; dx: number; dy: number } | null = null;
@@ -312,7 +313,12 @@ export class Editor {
     const d = C.doc.peek();
     if (this.geoDoc !== d || !this.geo) {
       this.ctx.save(); this.ctx.setTransform(1, 0, 0, 1, 0, 0);
-      this.geo = buildGeometry(d, this.measure, this.geo);
+      // parameter-only edits (slider drags) patch the changed parts instead of re-placing every label of the sheet
+      const patched = this.geo && this.geoDoc ? patchGeometry(this.geo, this.geoDoc, d, this.measure) : null;
+      this.geo = patched || buildGeometry(d, this.measure, this.geo);
+      // after the last patch (the slider stopped) one full build re-places the labels the patches only stretched
+      clearTimeout(this.geoRefine);
+      if (patched) this.geoRefine = setTimeout(() => { if (this.geoDoc === C.doc.peek()) { this.geoDoc = null; this.markDirty(); } }, 300);
       this.ctx.restore();
       this.geoDoc = d;
       if (this.wirePos.length !== d.wires.length) this.wirePos = new Float64Array(d.wires.length);

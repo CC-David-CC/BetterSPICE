@@ -409,6 +409,43 @@ export function buildGeometry(doc: BscDoc, measure: Measure, prev?: Geometry | n
   return { parts, byId, labels, netLabels, extras, bounds };
 }
 
+const sameRef = (a: unknown, b: unknown) => a === b || (a == null && b == null);
+/**
+ * Geometry after an edit that changed only part parameters (a slider drag, a value typed in the inspector): the
+ * changed parts get a new PartGeom, their labels keep their place (a wider text grows the box about its anchor; the
+ * caller re-places all labels once the edits stop). Returns null when anything else changed (wires, labels, flags,
+ * graphics, pins, type, variant, symbol, a body): the caller then rebuilds the whole sheet. A full rebuild of the big-board replica took ~9 ms per edit.
+ */
+export function patchGeometry(prev: Geometry, prevDoc: BscDoc, doc: BscDoc, measure: Measure): Geometry | null {
+  if (prevDoc.parts.length !== doc.parts.length) return null;
+  for (const k of ['wires', 'labels', 'power', 'globals', 'ports', 'graphics', 'sheets', 'buses', 'busEntries', 'symbols'] as const)
+    if (!sameRef((prevDoc as any)[k], (doc as any)[k])) return null;
+  let parts: PartGeom[] | null = null, labels: Map<string, LabelBox> | null = null, byId: Map<string, PartGeom> | null = null;
+  for (let i = 0; i < doc.parts.length; i++) {
+    const a = prevDoc.parts[i], b = doc.parts[i];
+    if (a === b) continue;
+    if (a.id !== b.id || a.type !== b.type || a.variant !== b.variant || a.pins !== b.pins || (a as any).symbol !== (b as any).symbol
+      || (a as any).symVariant !== (b as any).symVariant || (a as any).symPins !== (b as any).symPins) return null;
+    const og = prev.parts[i];
+    if (!og || og.part !== a) return null;
+    const g = partGeomCached(b, i);
+    if (g.box.some((v, k) => v !== og.box[k]) || g.hit.some((v, k) => v !== og.hit[k])) return null;
+    const lb = prev.labels.get(b.id);
+    if (lb && g.value !== lb.value) {
+      const live = b.type === 'reg' ? ' · out 00.00 V' : '';
+      const w = Math.ceil(Math.max(measure(b.id, 500, 11), g.value ? measure(g.value + live, 600, 11) : 0)) + 2;
+      if ((g.value ? LABEL_LINE * 2 : LABEL_LINE) !== lb.h) return null;
+      // a wider text grows the box about its anchor; the caller re-places labels properly once the edits stop
+      const nw = Math.max(w, lb.w), dx = lb.align === 'center' ? (lb.w - nw) / 2 : lb.align === 'right' ? lb.w - nw : 0;
+      (labels ??= new Map(prev.labels)).set(b.id, { ...lb, x: lb.x + dx, w: nw, value: g.value });
+    }
+    (parts ??= prev.parts.slice())[i] = g;
+    (byId ??= new Map(prev.byId)).set(b.id, g);
+  }
+  if (!parts) return { ...prev };
+  return { ...prev, parts, byId: byId!, labels: labels ?? prev.labels };
+}
+
 /** Distance from point to segment. */
 export function distSeg(px: number, py: number, ax: number, ay: number, bx: number, by: number): number {
   const dx = bx - ax, dy = by - ay, L = dx * dx + dy * dy || 1;

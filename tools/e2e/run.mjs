@@ -883,6 +883,26 @@ try {
     check('a rejected edit of the user (rename R1 to an id in use) shows why', /Edit rejected \(user\).*C1/.test(t2), t2);
   });
 
+  /* ---------------------------------------------------------- parameter edits patch the geometry */
+  await run('param edit geometry', async () => {
+    const r = await ev(async () => {
+      const { C } = window.__bsState, ed = window.__bsEditor;
+      await window.__bs.openExamplePath('basics/rc-charge.bsc');
+      const g0 = ed.ensureGeo(), y0 = g0.labels.get('R1').y;
+      C.applyOps({ op: 'set', id: 'R1', key: 'r', value: 3300 }, 'user', { merge: 'slider:R1' });
+      const g1 = ed.ensureGeo(), lb = g1.labels.get('R1');
+      const patched = g1.netLabels === g0.netLabels;
+      // once the edits stop, one full build re-places the labels
+      await new Promise(res => setTimeout(res, 450)); ed.ensureGeo();
+      const refined = ed.ensureGeo().netLabels !== g1.netLabels;
+      // a wire edit rebuilds at once
+      const g3 = ed.ensureGeo();
+      C.applyOps({ op: 'wire', a: [60, 40], b: [64, 40] });
+      return { value: lb.value, sameRow: lb.y === y0, patched, refined, rebuilt: ed.ensureGeo().netLabels !== g3.netLabels };
+    });
+    check('a parameter edit patches only that part (new value in place), a full build follows when edits stop, a wire edit rebuilds', /^3.3/.test(r.value) && r.sameRow && r.patched && r.refined && r.rebuilt, JSON.stringify(r));
+  });
+
   /* ---------------------------------------------------------- narrow centre: the dock header stays inside it */
   await run('narrow dock header', async () => {
     const over = await ev(async () => {
