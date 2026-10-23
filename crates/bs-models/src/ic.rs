@@ -298,6 +298,28 @@ pub fn candidates(class: Class, pins: &[String], ladder: Option<Vec<&'static str
             if named_k {
                 v.push(named.iter().map(|r| r.unwrap_or("x")).collect());
             }
+            // series references named by their 8-pin package pins (ADI REF19x / AD780 / AD587 / ADR,
+            // TI REF50xx): 2 = VIN, 4 = GND, 6 = VOUT; pin 3 is SLEEP (active low) on REF19x, TEMP elsewhere
+            if ["2", "4", "6"].iter().all(|q| pins.iter().any(|p| p == q)) {
+                let by_num = |three: &'static str| -> Vec<&'static str> {
+                    pins.iter()
+                        .map(|p| match p.as_str() {
+                            "2" => "in",
+                            "4" => "gnd",
+                            "6" => "out",
+                            "3" => three,
+                            _ => "x",
+                        })
+                        .collect()
+                };
+                v.push(by_num("x"));
+                if pins.iter().any(|p| p == "3") {
+                    v.push(by_num("in"));
+                }
+            }
+            if named.contains(&Some("in")) && named.contains(&Some("out")) && named.contains(&Some("gnd")) {
+                v.push(named.iter().map(|r| r.unwrap_or("x")).collect());
+            }
             if n == 3 {
                 v.push(vec!["ref", "a", "k"]);
                 v.push(vec!["k", "a", "ref"]);
@@ -1382,6 +1404,10 @@ IQ 3 4 1m
         let d: Vec<String> = ["* 5 --> - SUPPLY (VEE)", "* 4 --> + SUPPLY (VCC)", "* 6 --> OUTPUT", "* 2 --> (-) INPUT", "* 3 --> (+) INPUT"].iter().map(|s| s.to_string()).collect();
         let pins5: Vec<String> = ["3", "2", "4", "5", "6"].iter().map(|s| s.to_string()).collect();
         assert_eq!(explicit_roles(&d, &pins5, Class::Opamp), Some(vec!["inp", "inn", "vp", "vn", "out"]));
+        // ADI series references named by package pins
+        let r: Vec<String> = ["2", "3", "4", "6"].iter().map(|s| s.to_string()).collect();
+        let c = candidates(Class::Reference, &r, None);
+        assert!(c.contains(&vec!["in", "x", "gnd", "out"]) && c.contains(&vec!["in", "in", "gnd", "out"]), "{c:?}");
         let pins: Vec<String> = ["IN+", "IN-", "VCC", "VEE", "OUT"].iter().map(|s| s.to_string()).collect();
         let cands = candidates(Class::Opamp, &pins, None);
         assert_eq!(cands[0], vec!["inp", "inn", "vp", "vn", "out"]);
