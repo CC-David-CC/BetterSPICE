@@ -30,7 +30,13 @@ export interface Model {
   kind: string;
   /** catalog id (model-params / model-status key, Simulate's modelId) and source root of `file` */
   id?: string; source?: string;
+  /** a broken or encrypted entry's working copy of the same part (tools/model-index/replace.py, baked by bake.py):
+   *  placing or assigning this entry uses that one */
+  replacedBy?: Replacement;
 }
+
+/** The working catalog entry that stands in for a broken / encrypted one. */
+export interface Replacement { id: string; mpn: string; kind?: string; origin?: string; reason?: string }
 
 type Raw = Record<string, unknown>;
 const str = (v: unknown) => (typeof v === 'string' ? v : v == null ? '' : String(v));
@@ -125,14 +131,34 @@ function fromCatalog(r: Raw, kind: string): Model {
   if (Array.isArray(r.pins)) m.pins = (r.pins as unknown[]).map(str);
   m.card = str(r.type);
   if (r.issue) m.issue = str(r.issue);
+  const rb = r.replacedBy as Raw | undefined;
+  if (rb && typeof rb === 'object' && rb.id) m.replacedBy = { id: str(rb.id), mpn: str(rb.mpn), kind: str(rb.kind) || undefined, origin: str(rb.origin) || undefined, reason: str(rb.reason) || undefined };
   if (typeof r.line === 'number') m.line = r.line;
   const src = str(r.source);
   m.origin = src === 'raw' ? str(r.file).split('/')[0] : src === 'kicad' ? 'KiCad library' : src === 'ltspice' ? 'LTspice library' : src || undefined;
   return m;
 }
 
+/** "replaced by BZX84C9V1TS from microcap-12" for an entry with a working stand-in, else undefined. */
+export function replacedText(m: Pick<Model, 'replacedBy'>): string | undefined {
+  const r = m.replacedBy;
+  return r ? `replaced by ${r.mpn}${r.origin ? ` from ${r.origin}` : ''}` : undefined;
+}
+
+/** The working stand-in of a broken / encrypted entry, loading its kind's shards when needed. */
+export async function replacementOf(m: Pick<Model, 'replacedBy'>): Promise<Model | undefined> {
+  const r = m.replacedBy;
+  if (!r) return undefined;
+  const find = () => models.peek().find(x => x.id === r.id);
+  let hit = find();
+  if (!hit && r.kind) { await ensureKinds([r.kind]); hit = find(); }
+  return hit;
+}
+
 /** What a status means, for row tooltips and the model dialog. */
-export function statusText(m: Pick<Model, 'status' | 'issue' | 'dialect'>): string {
+export function statusText(m: Pick<Model, 'status' | 'issue' | 'dialect'> & Partial<Pick<Model, 'replacedBy'>>): string {
+  const rep = replacedText(m);
+  if (rep) return `${m.issue ? `Cannot be used as listed (${m.issue})` : m.status === 'enc' ? 'Encrypted vendor model' : 'Failed validation in ngspice'}: ${rep}${m.replacedBy?.reason ? ` (${m.replacedBy.reason})` : ''}, which is placed instead`;
   if (m.issue) return `Cannot be used as listed: ${m.issue}`;
   if (m.dialect === 'BSPART') return 'BetterSPICE part, verified';
   return m.status === 'ok' ? 'Verified: runs in ngspice unmodified' : m.status === 'cv' ? 'Verified after conversion to ngspice syntax'

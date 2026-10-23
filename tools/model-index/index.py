@@ -5,6 +5,7 @@ Scans SPICE model folders, finds every .model and .subckt definition and writes 
 
     ui/public/catalog/models-<kind>[-<n>].json   arrays of entries, each file < 8 MB
     ui/public/catalog/categories.json            counts per kind / dialect / source / manufacturer + file list
+    ui/public/catalog/fragments.json             building blocks left out of the shards (is_fragment)
 
 Entry: {id, mpn, kind, manufacturer, dialect, encrypted, pins, file, line, description, source, type}
   kind     diode/zener/schottky/led/npn/pnp/nmos/pmos/jfet/opamp/comparator/regulator/reference/timer/logic/other
@@ -511,8 +512,52 @@ def scan_file(src_name, root, path, out, stats):
                 e["encrypted"] = True
                 enc.add(e["mpn"].lower())
                 changed = True
+    # fragments: building blocks of a macromodel that only work inside their parent (see is_fragment)
+    parents = defaultdict(set)
+    for e in file_entries:
+        for x in e["_x"]:
+            if x != e["mpn"].lower():
+                parents[x].add(e["mpn"].lower())
+    for e in file_entries:
+        if is_fragment(e, parents.get(e["mpn"].lower(), set())):
+            e["_frag"] = sorted(parents.get(e["mpn"].lower(), set()))[:3] or ["(building block)"]
     for e in file_entries:
         del e["_x"]
+
+
+# ---------------------------------------------------------------- fragments
+# A fragment is a building-block subcircuit of a vendor macromodel (TI `AOL_1_TMCS1133x4A`, `TPS74701_S1`,
+# `LOGIC_INPUT_HC_1i_NAND_PP_ST_SN74HCS04`, Infineon `S4_34_m_var`, Wolfspeed `CAK_E6D40065G`): it only works inside
+# its parent, so it is not a part a user places. Fragments are left out of the user-facing shards (listed in
+# fragments.json instead); the dependency resolver still finds them by name in their files.
+DEVICE_KINDS = {"diode", "zener", "schottky", "led", "npn", "pnp", "nmos", "pmos", "jfet", "opamp", "comparator", "regulator", "reference", "timer"}
+# a parent that is a test bench or demo does not make its child a fragment
+BENCH_RE = re.compile(r"test|bench|demo|example|^tb_|_tb$|^sim|^top|^main|circuit", re.I)
+# a plain part number (OP15B, LM358A, 2N3904, TL072C-2): a device that another subcircuit of the file wraps (a package
+# pin-out variant) is still a part in its own right
+PART_RE = re.compile(r"[A-Za-z]{0,6}\d{1,}[A-Za-z0-9]*(-[A-Za-z0-9]+)?|[A-Za-z]{1,6}\d+[A-Za-z0-9]*")
+# TI shared building blocks that come without their parent in the same file
+BLOCK_RE = re.compile(r"_BASIC_GEN|BASIC_GEN_|_BASIC\d|BASIC1V", re.I)
+# OrCAD Capture hierarchical blocks exported as subcircuits (`<block>_S12`, `_U4_S16`, `_F3`, `_H1`, `_HT1`: TI, onsemi,
+# Maxim, Torex macromodels); in encrypted libraries their parent's X cards are hidden, so the name is the only sign.
+# One or two digits only: `FDB9406_F085` / `FDP053N08B_F102` are onsemi part numbers (automotive suffix).
+ORCAD_RE = re.compile(r"_(U\d+_)*[SFH]\d{1,2}$|_HT\d{1,2}$", re.I)
+
+
+def is_fragment(e, parents):
+    if e["type"] != "subckt":
+        return False
+    if parents:
+        if all(BENCH_RE.search(p) for p in parents):
+            return False
+        if e["kind"] in DEVICE_KINDS and PART_RE.fullmatch(e["mpn"]):
+            return False
+        return True
+    # (discrete parts keep their name: Infineon `IPB80N06S2_H5` is the part IPB80N06S2-H5, not a block)
+    return (e["kind"] in ("other", "logic") and bool(BLOCK_RE.search(e["mpn"]))) or (e["kind"] not in DISCRETE and bool(ORCAD_RE.search(e["mpn"])))
+
+
+DISCRETE = {"diode", "zener", "schottky", "led", "npn", "pnp", "nmos", "pmos", "jfet"}
 
 
 def mos_model_token(card):
@@ -621,6 +666,9 @@ def dedupe(entries, stats):
         idxs.sort(key=lambda i: (priority(entries[i]), len(entries[i]["file"]), entries[i]["file"], entries[i]["line"]))
         keep = entries[idxs[0]]
         keep["copies"] = len(idxs)
+        # an identical definition that stands alone in another file is a part: the group is no fragment
+        if "_frag" in keep and any("_frag" not in entries[i] for i in idxs):
+            del keep["_frag"]
         drop.update(idxs[1:])
     stats["deduped"] = len(drop)
     return [e for i, e in enumerate(entries) if i not in drop]
@@ -690,6 +738,11 @@ def main():
         seen[e["id"]] += 1
         if seen[e["id"]] > 1:
             e["id"] += f"-{seen[e['id']]}"
+    # fragments leave the user-facing catalog (fragments.json lists them; the resolver finds them by name)
+    fragments = [e for e in entries if "_frag" in e]
+    entries = [e for e in entries if "_frag" not in e]
+    stats["fragments"] = len(fragments)
+    print(f"fragments (building blocks used only inside a parent): {len(fragments)} left out of the shards")
     os.makedirs(a.out, exist_ok=True)
     for fn in os.listdir(a.out):
         if fn.startswith("models") and fn.endswith(".json"):
@@ -733,8 +786,13 @@ def main():
         "optional_fields": {"copies": "number of identical definitions across sources (only the best-ranked copy is listed)"},
         "scan": {k: v for k, v in sorted(stats.items())},
     }
+    cats["fragments"] = len(fragments)
     with open(os.path.join(a.out, "categories.json"), "w", encoding="utf-8", newline="\n") as fh:
         json.dump(cats, fh, ensure_ascii=False, indent=1)
+    with open(os.path.join(a.out, "fragments.json"), "w", encoding="utf-8", newline="\n") as fh:
+        json.dump([{"id": e["id"], "mpn": e["mpn"], "kind": e["kind"], "source": e["source"], "file": e["file"], "line": e["line"],
+                    "pins": e["pins"], "parents": e["_frag"]} for e in sorted(fragments, key=lambda e: (e["source"], e["file"], e["line"]))],
+                  fh, ensure_ascii=False, separators=(",", ":"))
     # keep the validation status / check issues on the rebuilt shards (bake.py; -I keeps HERE off sys.path)
     import importlib.util
     spec = importlib.util.spec_from_file_location("bake", os.path.join(HERE, "bake.py"))
