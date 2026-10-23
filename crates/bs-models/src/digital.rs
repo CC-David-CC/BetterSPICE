@@ -914,12 +914,21 @@ fn lower_stim(name: &str, args: &[usize], tail: &str, k: usize, models: &HashMap
             "1" | "Z" => 1.0,
             _ => return Err("stim value".into()),
         };
-        if let Some(&(pt, pv)) = pwl.last() {
-            if t_abs > pt {
-                pwl.push((t_abs - 1e-12_f64.max((t_abs - pt) * 1e-3), pv));
+        match pwl.last().copied() {
+            // same time again (`0 0 +0us 1`): the later value wins
+            Some((pt, _)) if t_abs <= pt => {
+                let n = pwl.len();
+                pwl[n - 1].1 = v;
             }
+            Some((pt, pv)) => {
+                let eps = 1e-12_f64.min((t_abs - pt) / 2.0);
+                if pv != v {
+                    pwl.push((t_abs - eps, pv));
+                    pwl.push((t_abs, v));
+                }
+            }
+            None => pwl.push((t_abs, v)),
         }
-        pwl.push((t_abs, v));
     }
     if pwl.is_empty() {
         return Err("stim empty".into());
@@ -1493,6 +1502,19 @@ fn finish_scope(sc: Scope, analog: &BTreeSet<String>, first_u: Option<usize>, ou
     }
     if models_needed.contains("tri") {
         lines.push((".model bs_dtri d_tristate(delay=1e-12)".into(), k0));
+    }
+    // supply nodes of U cards that are neither pins nor used by anything analogue (a local `DPWR` the
+    // library never connects): PSpice's digital default, 5 V / 0 V
+    let used_sup: BTreeSet<(String, String)> = sc.card_sup.values().cloned().collect();
+    for (pw, gn) in used_sup {
+        // LTspice A-devices carry (com, com): only the ground side
+        let pairs = if pw == gn { vec![(gn, 0.0)] } else { vec![(pw, 5.0), (gn, 0.0)] };
+        for (n, v) in pairs {
+            let l = n.to_ascii_lowercase();
+            if l != "0" && !analog.contains(&l) && supply_default(&l).is_none() && !sc.supplies.contains_key(&n) && !sc.drivers.iter().any(|d| d.target == l) {
+                sc.supplies.insert(n, v);
+            }
+        }
     }
     for (s, v) in &sc.supplies {
         if *v != 0.0 || !s.contains("gnd") {
