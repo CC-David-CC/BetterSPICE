@@ -522,6 +522,25 @@ await test('live scope: stats table, trigger, hold, time /2 x2, scale modes, sev
   await page.evaluate(() => window.__bs.run('view.analysis'));
 });
 
+await test('live scope: drag a trace chip onto another scope', async check => {
+  await openEx(EX);
+  await page.evaluate(() => window.__bs.run('view.schematic'));
+  await page.evaluate(() => [...document.querySelectorAll('.scope-h button')].find(b => b.getAttribute('aria-label') === 'Add scope')?.click()); await sleep(200);
+  const moved = await ev(async () => {
+    const panes = [...document.querySelectorAll('.scope-stack .sp')];
+    const chip = [...panes[0].querySelectorAll('.sp-legend .lg')].find(l => l.textContent.startsWith('V C1'));
+    const dt = new DataTransfer();
+    chip.dispatchEvent(new DragEvent('dragstart', { bubbles: true, dataTransfer: dt }));
+    panes[1].dispatchEvent(new DragEvent('dragover', { bubbles: true, cancelable: true, dataTransfer: dt }));
+    panes[1].dispatchEvent(new DragEvent('drop', { bubbles: true, cancelable: true, dataTransfer: dt }));
+    await new Promise(r => setTimeout(r, 300));
+    return window.__bsState.C.doc.peek().probes.find(p => p.label === 'V C1')?.scope;
+  });
+  check(moved === 1, `V C1 scope after the drop: ${moved}`);
+  await ev(() => window.__bs.scopes.removeScope(1));
+  await page.evaluate(() => window.__bs.run('view.analysis'));
+});
+
 await test('Scope (live) shows the same probes', async check => {
   await openEx(EX);
   const live = await ev(async () => { const S = window.__bsState.S; S.pause(); for (let i = 0; i < 20; i++) await S.step(50); return S.traceSeries().map(s => s.label); });
