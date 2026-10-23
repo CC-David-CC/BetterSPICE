@@ -345,11 +345,12 @@ export function PartWizard() {
           </div>
         </div>
         <div class="dlg-f wiz-f">
-          <span>Fields marked <b class="req">*</b> are required for simulation. Everything else improves accuracy.</span>
+          {/* a disabled Next said nothing about why */}
+          {canNext ? <span>Fields marked <b class="req">*</b> are required for simulation. Everything else improves accuracy.</span> : <span>Pick a part type above to start.</span>}
           <span class="grow" />
           <button class="btn2" disabled={st.step === 0} onClick={() => go(st.step - 1)}>Back</button>
           {st.step >= 2 && st.step < 6 && <button class="btn2" onClick={() => go(st.step + 1)}>Skip optional</button>}
-          {st.step < 6 ? <button class="btn2 pri" disabled={!canNext} onClick={() => go(st.step + 1)}>Next: {STEPS[st.step + 1].toLowerCase()}</button>
+          {st.step < 6 ? <button class="btn2 pri" disabled={!canNext} title={canNext ? undefined : 'Pick a part type first'} onClick={() => go(st.step + 1)}>Next: {STEPS[st.step + 1].toLowerCase()}</button>
             : <button class="btn2 pri" onClick={() => savePart(name, json)}>Save {name}</button>}
         </div>
       </div>
