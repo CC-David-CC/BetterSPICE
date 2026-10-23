@@ -6,7 +6,7 @@
 // The large-result test reads the dump of crates/bs-models/tests/accurate_big.rs (BS_DUMP=<file>); skipped without it.
 import fs from 'node:fs';
 import path from 'node:path';
-import { launch, sleep, opt, root, writeJson } from './lib.mjs';
+import { launch, sleep, opt, root, writeJson, gridToScreen } from './lib.mjs';
 
 const ONLY = new RegExp(opt('--only', '.'));
 const FIXTURE = opt('--fixture', process.env.BS_FIXTURE ?? '');
@@ -246,6 +246,62 @@ await test('cross-probe: clicking a net / part adds exactly that trace', async c
   check(!ran && r.elapsedMs === before, 'ac cross-probe reads the existing result (no new run)');
 });
 
+await test('cross-probe by clicking the schematic in split view', async check => {
+  await ev(d => window.__qa.open(d), noProbeDoc);
+  await run('tran');
+  await page.evaluate(() => window.__bs.run('view.split'));
+  await sleep(300);
+  const mode = await ev(() => document.querySelector('.viewsw [aria-selected="true"]')?.textContent?.trim());
+  await ev(() => window.__bsEditor.fit(false));
+  await sleep(300);
+  const r1 = noProbeDoc.parts.find(p => p.id === 'R1');
+  const mid = [(r1.pins[0][0] + r1.pins[1][0]) / 2, (r1.pins[0][1] + r1.pins[1][1]) / 2];
+  const [x, y] = await gridToScreen(page, mid[0], mid[1]);
+  await page.mouse.click(x, y);
+  await sleep(200); await ev(() => window.__qa.idle());
+  const r = await ev(() => window.__qa.res());
+  check(r.series.includes('I R1') && r.series.length === 1, `split view (${mode}) click on R1: ${r.series}`);
+  const w = noProbeDoc.wires[0];
+  const [wx, wy] = await gridToScreen(page, (w[0] + w[2]) / 2, (w[1] + w[3]) / 2);
+  await page.mouse.click(wx, wy);
+  await sleep(200); await ev(() => window.__qa.idle());
+  const r2 = await ev(() => window.__qa.res());
+  check(r2.series.length === 2 && r2.series.some(n => n.startsWith('V ')), `click on a wire: ${r2.series}`);
+  await page.evaluate(() => window.__bs.run('view.analysis'));
+});
+
+await test('errors reach the user: banner for every failing analysis, none silent', async (check, note) => {
+  // no ground, no source for AC, bad setup values
+  const bad = { bsc: 1, name: 'broken', sim: { dt: 1e-6, speed: 1e-3, vRange: 10 }, parts: [
+    { id: 'R1', type: 'res', pins: [[0, 0], [4, 0]], p: { r: 1000 } }, { id: 'C1', type: 'cap', pins: [[4, 0], [4, 4]], p: { c: 1e-6 } }],
+    wires: [], labels: [], probes: [{ label: 'V a', kind: 'v', at: [4, 0] }] };
+  await ev(d => window.__qa.open(d), bad);
+  for (const k of ['tran', 'ac', 'dc', 'op', 'fft']) {
+    const r = await run(k);
+    const plotted = (r.series?.length ?? 0) > 0 || (r.rows?.length ?? 0) > 0;
+    check(!!r.err || plotted, `${k}: neither a result nor an error banner`);
+    note(`${k}: ${r.err ? r.err.replace(/Dismiss$/, '').slice(0, 110) : `result ${r.series ?? r.rows}`}`);
+  }
+  await openEx(EX);
+  await ev(() => window.__bs.setAnalysisParam('tran', 'stop', '0'));
+  let r = await run('tran');
+  check(r.err && /greater than zero/.test(r.err), `stop 0: ${r.err}`);
+  await ev(() => { window.__bs.setAnalysisParam('tran', 'stop', '20m'); window.__bs.setAnalysisParam('tran', 'maxStep', 'abc'); });
+  r = await run('tran');
+  check(!r.err || /step/i.test(r.err), `max step abc: ${r.err ?? 'ran with the default step'}`);
+  await ev(() => { window.__bs.setAnalysisParam('tran', 'maxStep', '10u'); window.__bs.setAnalysisParam('ac', 'source', 'NOPE'); });
+  r = await run('ac');
+  check(r.err && /no part NOPE.*sources: V1/.test(r.err), `ac source NOPE: ${r.err ?? 'ran with ' + r.series}`);
+  await ev(() => window.__bs.setAnalysisParam('ac', 'source', 'V1'));
+  // Dismiss clears the banner
+  await ev(() => window.__bs.setAnalysisParam('tran', 'stop', '-1'));
+  await run('tran');
+  await page.evaluate(() => [...document.querySelectorAll('main.analysis .an-error button')].find(b => /Dismiss/.test(b.textContent))?.click());
+  await sleep(100);
+  check(!(await ev(() => document.querySelector('main.analysis .an-error'))), 'Dismiss hides the banner');
+  await ev(() => window.__bs.setAnalysisParam('tran', 'stop', '20m'));
+});
+
 await test('Scope (live) shows the same probes', async check => {
   await openEx(EX);
   const live = await ev(async () => { const S = window.__bsState.S; S.pause(); for (let i = 0; i < 20; i++) await S.step(50); return S.traceSeries().map(s => s.label); });
@@ -320,6 +376,26 @@ await test('WASM run: Cancel stops it, the next run works, a second Simulate whi
   // run twice in a row
   const [a, b] = await ev(async () => { const A = window.__bs.A; A.analysisKind.value = 'tran'; const p1 = A.runCurrentAnalysis(); const p2 = A.runCurrentAnalysis(); await p1; await p2; return [A.analysisResult.value?.kind, A.analysisBusy.value]; });
   check(a === 'tran' && b === false, `twice: ${a} ${b}`);
+});
+
+await test('a slow DC sweep runs off the UI thread and Cancel stops it', async (check, note) => {
+  // the engine needs ~0.13 s per point here (1201 points at the default 10 mV step): it used to freeze the page
+  await openEx('op-amp-circuits/voltage-to-frequency-integrator.bsc');
+  await ev(() => { window.__qa.toasts.length = 0; window.__bs.A.analysisKind.value = 'dc'; window.__qaP = window.__bs.A.runCurrentAnalysis(); });
+  await sleep(1200);
+  const t0 = Date.now();
+  const busy = await ev(() => window.__bs.A.analysisBusy.value);
+  const lag = Date.now() - t0;
+  check(busy && lag < 500, `UI answers while the sweep runs (busy ${busy}, ${lag} ms)`);
+  const t1 = Date.now();
+  await page.evaluate(() => [...document.querySelectorAll('main.analysis button')].find(b => b.textContent === 'Cancel')?.click());
+  await ev(() => window.__qaP);
+  const s = await ev(() => ({ err: window.__bs.A.analysisError.value, toasts: window.__qa.toasts.slice(), diags: window.__bsState.C.docDiags.peek().filter(d => d.source === 'wasm-analysis').length }));
+  check(Date.now() - t1 < 3000 && !s.err && !s.diags && s.toasts.some(t => /cancelled/i.test(t)), `cancel: ${JSON.stringify(s)} after ${Date.now() - t1} ms`);
+  await ev(() => { window.__bs.setAnalysisParam('dc', 'step', '1'); });
+  const r = await run('dc');
+  check(!r.error && r.points === 13, `coarse sweep after cancel: ${r.error ?? r.points + ' points'}`);
+  note(`UI lag while sweeping ${lag} ms; cancel ${Date.now() - t1} ms`);
 });
 
 await test('switching circuits mid-run discards the stale result', async (check, note) => {

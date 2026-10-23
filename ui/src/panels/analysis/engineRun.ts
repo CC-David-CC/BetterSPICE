@@ -8,7 +8,7 @@ import type { Frame } from '@/engine/types';
 import { wasmAvailable, loadWasmModule, toDiags } from '@/engine/wasm';
 import { probeValue } from '@/engine/probe';
 import { plotted, TranError, type TranOut } from './tranCore';
-import { runTrans } from './pool';
+import { runTrans, runCall } from './pool';
 import { parseEng } from '@/shell/format';
 import type { AnalysisResult, Params, Series } from './types';
 import { fftOf } from './synthetic';
@@ -37,8 +37,12 @@ async function rustOpFrame(src: BscDoc): Promise<(Frame & { netNames?: string[] 
   if (typeof m.op !== 'function' || typeof m.netMap !== 'function') return null;
   const json = JSON.stringify(src);
   let r: any, map: any;
-  try { map = m.netMap(json); r = m.op(json); }
-  catch (e) { const x = toDiags(e)[0]; throw new AnalysisError(x ? `${x.message}${x.fix ? ' ' + x.fix : ''}` : String(e)); }
+  // in a pool worker: an operating point can take 100k+ Newton iterations and must stay cancellable
+  try { [map, r] = await Promise.all([runCall('netMap', [json]), runCall('op', [json])]); }
+  catch (e) {
+    if (/cancelled/i.test((e as Error)?.message ?? '')) throw e;
+    const x = toDiags(e)[0]; throw new AnalysisError(x ? `${x.message}${x.fix ? ' ' + x.fix : ''}` : String(e));
+  }
   const at = new Map<string, number>((r.part_ids as string[]).map((id, i) => [id, i]));
   return {
     t: 0, nodeV: r.node_v, netOfPoint: new Map(Object.entries(map.netOfPoint as Record<string, number>)), netNames: map.netNames,

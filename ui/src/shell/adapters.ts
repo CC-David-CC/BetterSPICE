@@ -9,6 +9,7 @@ import type { AnalysisKind, AnalysisResult, Params, Series, Waves } from '@/pane
 import { synthesize, fftOf } from '@/panels/analysis/synthetic';
 import { engineTran, engineOp, engineStep, engineFft, stepPlan, withParam, chosen, analysisProgress } from '@/panels/analysis/engineRun';
 import { plotted, type NetMap } from '@/panels/analysis/tranCore';
+import { runCall } from '@/panels/analysis/pool';
 import { pickProbes, pickBodeProbes, seriesFinder, internalVector, acLive } from '@/panels/analysis/probed';
 import { parseEng } from './format';
 import * as D from '@/agent/desktop';
@@ -395,18 +396,23 @@ async function netMapOf(d: Doc): Promise<NetMap | null> {
  *  (withProbes narrows the plot to the probes). Null when the package is absent. */
 async function wasmSweep(kind: 'ac' | 'dc', p: Params, d: Doc): Promise<AnalysisResult | null> {
   if (!wasmAvailable()) return null;
-  const m = await loadWasmModule();
   const t0 = performance.now();
   const n = (s: string | undefined, def: number) => { const v = parseEng(s ?? ''); return isFinite(v) ? v : def; };
   const sources = d.parts.filter(x => /^(vdc|vsin|vpulse|vpwl|idc|isin|battery)$/.test(x.type));
-  const src = d.parts.some(x => x.id === p.source) ? p.source : (kind === 'dc' ? sources.find(x => x.type === 'vdc' || x.type === 'idc') ?? sources[0] : sources[0])?.id;
+  const want = (p.source ?? '').trim();
+  // a source named in the setup must exist (it used to fall back to another source silently)
+  const named = want ? d.parts.find(x => x.id === want) ?? d.parts.find(x => x.id.toLowerCase() === want.toLowerCase()) : undefined;
+  if (want && !named) throw new Error(`There is no part ${want} in this circuit to ${kind === 'ac' ? 'drive the AC sweep' : 'sweep'}; sources: ${sources.map(x => x.id).join(', ') || 'none'}. Fix the source in the setup (F6).`);
+  const src = named?.id ?? (kind === 'dc' ? sources.find(x => x.type === 'vdc' || x.type === 'idc') ?? sources[0] : sources[0])?.id;
   if (!src) throw new Error(`The circuit has no source to ${kind === 'ac' ? 'drive the AC sweep' : 'sweep'}; add one or name it in the setup.`);
   const json = JSON.stringify(d);
   let r: any;
   try {
-    r = kind === 'ac' ? m.ac(json, src, n(p.fStart, 1), n(p.fStop, 1e6), Math.max(1, Math.round(n(p.ppd, 50))))
-      : m.dcSweep(json, src, n(p.start, 0), n(p.stop, 12), n(p.step, 0.01));
+    // in a pool worker: a sweep can take minutes (slow convergence at every point) and must stay cancellable
+    r = kind === 'ac' ? await runCall('ac', [json, src, n(p.fStart, 1), n(p.fStop, 1e6), Math.max(1, Math.round(n(p.ppd, 50)))])
+      : await runCall('dcSweep', [json, src, n(p.start, 0), n(p.stop, 12), n(p.step, 0.01)]);
   } catch (e) {
+    if (/cancelled/i.test((e as Error)?.message ?? '')) throw e;
     const ds = toDiags(e);
     C.docDiags.value = [...C.docDiags.peek().filter(x => x.source !== 'wasm-analysis'), ...ds.map(x => ({ ...x, source: 'wasm-analysis' }))];
     throw new Error(ds[0]?.message ?? 'The engine could not run the sweep.');

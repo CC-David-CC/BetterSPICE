@@ -1,7 +1,10 @@
 // Worker pool for offline analyses: a parameter step runs its transients side by side, one per core (the live
-// engine worker and the UI thread keep theirs). Single transients / FFT runs also leave the UI thread. Falls back to
+// engine worker and the UI thread keep theirs). Single transients / FFT runs, AC / DC sweeps and the operating point
+// also leave the UI thread. Falls back to
 // running on the UI thread (yielding every 30 ms) when workers are unavailable or fail to start.
 import { runTran, TranError, type TranJob, type TranOut } from './tranCore';
+import { loadWasmModule } from '@/engine/wasm';
+import type { CallJob } from './analysis.worker';
 
 const IDLE_MS = 30_000;
 let workers: Worker[] = [];
@@ -38,7 +41,7 @@ export function cancelPool(): boolean {
 }
 let inlineRuns = 0;
 
-function runOn(w: Worker, job: TranJob, progress: (p: number) => void): Promise<TranOut> {
+function runOn<T = TranOut>(w: Worker, job: TranJob | CallJob, progress: (p: number) => void): Promise<T> {
   const id = ++seq;
   return new Promise((res, rej0) => {
     const rej = (e: unknown) => { active.delete(rej); rej0(e); };
@@ -49,13 +52,34 @@ function runOn(w: Worker, job: TranJob, progress: (p: number) => void): Promise<
       if (typeof m.progress === 'number') { progress(m.progress); return; }
       w.removeEventListener('message', onMsg); w.removeEventListener('error', onErr);
       active.delete(rej);
-      if (m.error !== undefined) rej0(new TranError(m.error)); else res(m.result);
+      // the engine's Diag list travels with the error (toDiags reads `diags`)
+      if (m.error !== undefined) rej0(Object.assign(new TranError(m.error), m.diags ? { diags: m.diags } : {})); else res(m.result);
     };
     const onErr = (e: ErrorEvent) => { w.removeEventListener('message', onMsg); w.removeEventListener('error', onErr); rej(Object.assign(new Error(e.message || 'analysis worker failed'), { workerFailed: true })); };
     w.addEventListener('message', onMsg);
     w.addEventListener('error', onErr);
     w.postMessage({ id, job });
   });
+}
+
+function idleLater() {
+  if (idleTimer) clearTimeout(idleTimer);
+  idleTimer = setTimeout(() => { workers.forEach(w => w.terminate()); workers = []; idleTimer = null; }, IDLE_MS);
+}
+
+/** One WASM engine analysis call (`ac`, `dcSweep`, `op`, `netMap` with their arguments) in a pool worker: a sweep
+ *  that takes minutes (an engine converging slowly at every point) leaves the UI responsive and Cancel stops it.
+ *  Runs on the UI thread when workers are unavailable. Rejects with the engine's error (its `diags` attached). */
+export async function runCall<T = any>(call: CallJob['call'], args: unknown[]): Promise<T> {
+  if (idleTimer) { clearTimeout(idleTimer); idleTimer = null; }
+  const inline = async () => { const m = await loadWasmModule(); const r = m[call](...args); return (typeof r === 'string' ? JSON.parse(r) : r) as T; };
+  if (broken) return inline();
+  if (!workers.length) { const w = spawn(); if (!w) return inline(); workers.push(w); }
+  try { return await runOn<T>(workers[0], { call, args }, () => {}); }
+  catch (e) {
+    if ((e as any)?.workerFailed) { broken = true; workers.forEach(w => w.terminate()); workers = []; return inline(); }
+    throw e;
+  } finally { idleLater(); }
 }
 
 /** Run transients in parallel; results in job order. progress(0..1) is the mean over all jobs. */
@@ -89,8 +113,7 @@ export async function runTrans(jobs: TranJob[], progress: (p: number) => void = 
   try { await Promise.all(workers.slice(0, n).map(lane)); }
   finally {
     if (broken) { workers.forEach(w => w.terminate()); workers = []; }
-    if (idleTimer) clearTimeout(idleTimer);
-    idleTimer = setTimeout(() => { workers.forEach(w => w.terminate()); workers = []; idleTimer = null; }, IDLE_MS);
+    idleLater();
   }
   return out;
 }
