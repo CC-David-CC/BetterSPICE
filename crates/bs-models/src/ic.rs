@@ -178,6 +178,81 @@ pub fn header_comments(lib: &Library, file: usize, line: usize) -> Vec<String> {
     out
 }
 
+/// Comment lines right after a subcircuit header (`* 5 --> - SUPPLY (VEE)` designations inside the
+/// body, before the first element), up to 25.
+pub fn body_comments(lib: &Library, file: usize, line: usize) -> Vec<String> {
+    let Ok(raw) = std::fs::read(&lib.files[file].path) else { return vec![] };
+    let (text, _) = crate::text::decode(&raw);
+    let mut out = vec![];
+    for l in text.lines().skip(line).take(40) {
+        let t = l.trim();
+        if t.starts_with('+') || t.is_empty() {
+            continue;
+        }
+        if !t.starts_with('*') {
+            break;
+        }
+        out.push(t.to_string());
+        if out.len() >= 25 {
+            break;
+        }
+    }
+    out
+}
+
+/// Role of a pin description ("(+) INPUT", "- SUPPLY (VEE)", "non-inverting input", "output").
+fn describe_role(d: &str, class: Class) -> Option<&'static str> {
+    let l = d.to_ascii_lowercase();
+    let has = |k: &str| l.contains(k);
+    match class {
+        Class::Opamp | Class::Comparator => {
+            if has("non-inv") || has("noninv") || (has("input") && (has("(+)") || has("+ input") || has("+input") || has("positive"))) {
+                Some("inp")
+            } else if has("inverting") || (has("input") && (has("(-)") || has("- input") || has("-input") || has("negative"))) {
+                Some("inn")
+            } else if (has("supply") || has("power") || has("rail")) && (has("+") || has("positive") || has("vcc") || has("v+") || has("vdd")) {
+                Some("vp")
+            } else if (has("supply") || has("power") || has("rail") || has("ground") || has("gnd")) && (has("-") || has("negative") || has("vee") || has("v-") || has("vss") || has("ground") || has("gnd")) {
+                Some("vn")
+            } else if has("output") {
+                Some("out")
+            } else {
+                None
+            }
+        }
+        _ => None,
+    }
+}
+
+/// Roles from explicit pin designations in the header / body comments: `* 5 --> - SUPPLY (VEE)`,
+/// `* 3 = (+) INPUT`, `* pin 6: output` (the National / Boyle listing style). Every subckt pin
+/// named in a designation gets that role; Some only when the class's core roles are all found.
+pub fn explicit_roles(comments: &[String], pins: &[String], class: Class) -> Option<Vec<&'static str>> {
+    if !matches!(class, Class::Opamp | Class::Comparator) {
+        return None;
+    }
+    let mut roles: Vec<&'static str> = vec!["x"; pins.len()];
+    for c in comments {
+        let t = c.trim_start_matches('*').trim();
+        let t = t.strip_prefix("pin").map(|x| x.trim()).unwrap_or(t);
+        let Some(pos) = ["-->", "->", "=", ":"].iter().filter_map(|sep| t.find(sep).map(|p| (p, sep.len()))).min() else { continue };
+        let (tok, rest) = (t[..pos.0].trim(), &t[pos.0 + pos.1..]);
+        if tok.is_empty() || tok.contains(' ') {
+            continue;
+        }
+        let Some(k) = pins.iter().position(|p| p.eq_ignore_ascii_case(tok)) else { continue };
+        if let Some(r) = describe_role(rest, class) {
+            roles[k] = r;
+        }
+    }
+    let core = ["inp", "inn", "vp", "vn", "out"];
+    if core.iter().all(|r| roles.iter().filter(|x| *x == r).count() == 1) {
+        Some(roles)
+    } else {
+        None
+    }
+}
+
 /// Candidate role assignments (role per subckt pin) to try, best first.
 pub fn candidates(class: Class, pins: &[String], ladder: Option<Vec<&'static str>>) -> Vec<Vec<&'static str>> {
     let n = pins.len();
@@ -790,7 +865,11 @@ pub fn validate_ic(w: &mut Worker, job: &Job, lib: &Library, deck: &Deck, conv: 
     let (sfile, sline) = deck.origin.iter().rev().flatten().next().copied().map(|_| ()).map(|_| (0usize, 0usize)).unwrap_or((0, 0));
     let _ = (sfile, sline);
     let def_line = lib.subckts.iter().find(|s| s.name.eq_ignore_ascii_case(name) && s.parent.is_none()).map(|s| (s.file, s.line));
-    let ladder = def_line.and_then(|(f, l)| ladder_roles(&header_comments(lib, f, l), pins.len()));
+    let ladder = def_line.and_then(|(f, l)| {
+        let mut c = header_comments(lib, f, l);
+        c.extend(body_comments(lib, f, l));
+        explicit_roles(&c, pins, class).or_else(|| ladder_roles(&header_comments(lib, f, l), pins.len()))
+    });
     let cands = candidates(class, pins, ladder);
     if cands.is_empty() {
         let b = generic_bench(pins.len());
@@ -1294,6 +1373,10 @@ IQ 3 4 1m
             "*                | | | | output".to_string(),
         ];
         assert_eq!(ladder_roles(&c, 5), Some(vec!["inp", "inn", "vp", "vn", "out"]));
+        // National-style designations inside the body, not in pin order (LM1875)
+        let d: Vec<String> = ["* 5 --> - SUPPLY (VEE)", "* 4 --> + SUPPLY (VCC)", "* 6 --> OUTPUT", "* 2 --> (-) INPUT", "* 3 --> (+) INPUT"].iter().map(|s| s.to_string()).collect();
+        let pins5: Vec<String> = ["3", "2", "4", "5", "6"].iter().map(|s| s.to_string()).collect();
+        assert_eq!(explicit_roles(&d, &pins5, Class::Opamp), Some(vec!["inp", "inn", "vp", "vn", "out"]));
         let pins: Vec<String> = ["IN+", "IN-", "VCC", "VEE", "OUT"].iter().map(|s| s.to_string()).collect();
         let cands = candidates(Class::Opamp, &pins, None);
         assert_eq!(cands[0], vec!["inp", "inn", "vp", "vn", "out"]);
