@@ -39,6 +39,8 @@ export function ExportImage() {
   const base = (doc.peek().name || 'schematic').replace(/[^\w.-]+/g, '_').toLowerCase();
 
   const save = async () => {
+    const d0 = doc.peek();
+    if (!d0.parts.length && !d0.wires.length && !(d0.graphics?.length)) { showToast('Nothing to export: the sheet is empty.'); return; }
     try {
       if (fmt === 'svg') {
         const name = base + '.svg';
