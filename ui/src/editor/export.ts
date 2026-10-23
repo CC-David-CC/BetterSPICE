@@ -50,11 +50,21 @@ export function exportSvg(opts: ExportOptions = {}): string {
   });
 }
 
-/** PNG of the open sheet as a Blob. */
+/** Largest PNG the browser can encode reliably: 16384 px a side, 120 Mpx in all (Chrome refuses bigger canvases). */
+export const PNG_MAX_SIDE = 16384, PNG_MAX_AREA = 120e6;
+/** Scale the last exportPng really used (smaller than asked when the sheet would exceed the PNG limits). */
+let lastPngScale = 2;
+export const pngScaleUsed = () => lastPngScale;
+
+/** PNG of the open sheet as a Blob. A scale whose image would exceed the PNG limits is reduced to fit (see
+ *  lastPngScale): 4× of a big merged sheet used to fail with "PNG encoding failed". */
 export function exportPng(scale = 2, opts: ExportOptions = {}): Promise<Blob> {
   const canvas = withEditor(e => {
-    const o = { ...opts, scale };
-    const size = e.renderExport(null, o, true);
+    let o = { ...opts, scale };
+    let size = e.renderExport(null, o, true);
+    const k = Math.min(1, PNG_MAX_SIDE / size.w, PNG_MAX_SIDE / size.h, Math.sqrt(PNG_MAX_AREA / Math.max(1, size.w * size.h)));
+    if (k < 1) { o = { ...opts, scale: Math.floor(scale * k * 100) / 100 }; size = e.renderExport(null, o, true); }
+    lastPngScale = o.scale;
     const c = document.createElement('canvas');
     c.width = size.w; c.height = size.h;
     e.renderExport(c.getContext('2d')!, o);

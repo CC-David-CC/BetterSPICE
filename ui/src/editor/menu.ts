@@ -112,9 +112,12 @@ function showMenu(host: HTMLElement, x: number, y: number, head: string, items: 
   m.addEventListener('mousedown', e => e.stopPropagation());
   m.addEventListener('click', e => { const b = (e.target as HTMLElement).closest('button'); if (!b) return; const it = items[+b.dataset.i!]; closeMenu(); it[2](); });
   const off = (e: Event) => { if (!m.contains(e.target as Node)) closeMenu(); };
+  // Escape closes it like the part menu (it used to stay open until the next click)
+  const escKey = (e: KeyboardEvent) => { if (e.key === 'Escape') { e.preventDefault(); e.stopPropagation(); closeMenu(); } };
   let armed = true;
-  setTimeout(() => { if (armed) window.addEventListener('mousedown', off, true); });
-  release = () => { armed = false; window.removeEventListener('mousedown', off, true); };
+  setTimeout(() => { if (armed) { window.addEventListener('mousedown', off, true); window.addEventListener('keydown', escKey, true); } });
+  release = () => { armed = false; window.removeEventListener('mousedown', off, true); window.removeEventListener('keydown', escKey, true); };
+  (m.querySelector('button') as HTMLButtonElement | null)?.focus();
   open = m;
 }
 

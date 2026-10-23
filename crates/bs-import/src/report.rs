@@ -67,11 +67,13 @@ pub fn build(ir: &Ir, ms: &[Matched], b: &Built, chk: &CheckResult, diags: &[Dia
         }
     }
     let total = n_match + n_un;
-    let pct = if total > 0 { (1000.0 * n_match as f64 / total as f64).round() / 10.0 } else { 100.0 };
+    // share of the components that need a model; with none (only skipped parts) there is no share: "0 matched (100%)" read wrong
+    let pct = if total > 0 { Some((1000.0 * n_match as f64 / total as f64).round() / 10.0) } else { None };
+    let pct_txt = match pct { Some(p) => format!("{p}%"), None => "none needs a model".to_string() };
     let warnings: Vec<Value> = diags.iter().map(|d| serde_json::to_value(d).unwrap_or(Value::Null)).collect();
     let errors = diags.iter().filter(|d| d.is_error()).count();
     let summary = format!(
-        "{}: {} components, {} matched ({pct}%), {} as boxes, {} skipped; {} parts; {} nets; {} sheet(s); {} warnings, {} errors{}.",
+        "{}: {} components, {} matched ({pct_txt}), {} as boxes, {} skipped; {} parts; {} nets; {} sheet(s); {} warnings, {} errors{}.",
         ir.file,
         n_match + n_un + n_skip,
         n_match,

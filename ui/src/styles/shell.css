@@ -143,6 +143,19 @@
 
 .legend-float { display: none; position: absolute; left: 70px; top: 6px; z-index: 2; gap: 14px; flex-wrap: wrap; padding: 3px 8px; background: var(--scope-bg); border: 1px solid var(--rule); border-radius: var(--radius-surface); pointer-events: none; }
 @container (max-width: 1000px) { .scope-h .legend { visibility: hidden; } .legend-float { display: flex; } }
+/* a narrow centre (wide inspector or library): the dock header ran into the side panel ("Clear" over "Measurements") */
+@container (max-width: 880px) {
+  .scope-h { gap: 10px; padding: 0 10px; }
+  .stabs { gap: 11px; }
+  .scope .scope-h .r .tb.wide-tb { font-size: 0; gap: 0; padding: 0 7px; }
+}
+@container (max-width: 760px) {
+  .stabs { gap: 9px; flex: 0 1 auto; min-width: 0; overflow-x: auto; scrollbar-width: none; } /* still too narrow: the tabs scroll, the buttons stay */
+  .stabs button { font-size: 12px; }
+  .stabs .sep { display: none; }
+  .scope-h .r { gap: 3px; }
+  .scope-h .r .tb { width: 26px; }
+}
 .follow-ai { height: 22px; padding: 0 9px; border: 1px solid var(--rule); border-radius: var(--radius-pill); background: none; color: var(--muted); font-size: 11px; font-weight: 500; display: inline-flex; align-items: center; gap: 6px; white-space: nowrap; flex: none; }
 .follow-ai i { width: 7px; height: 7px; border-radius: 50%; background: var(--faint); }
 .follow-ai.on { color: var(--text); border-color: var(--ai); }

@@ -310,7 +310,17 @@ export function buildGeometry(doc: BscDoc, measure: Measure, prev?: Geometry | n
   }
   // power flags, globals, ports, sheets and text graphics keep part labels away; graphic lines only discourage them
   const extras = layoutExtras(doc, measure);
-  for (const e of extras) { (e.hard ? hard : soft).add(e.box); if (e.hard) bodies.add(e.box); }
+  for (const e of extras) {
+    const gr = e.kind === 'graphic' ? doc.graphics?.[+e.id.slice(3)] : undefined;
+    if (gr?.kind === 'rect') {
+      // a drawn rectangle (a dashed group outline) only discourages labels on its border, not over its whole area:
+      // filling the hash with the area also cost thousands of cells per frame on big sheets
+      const [x0, y0, x1, y1] = e.box;
+      for (const r of [[x0, y0, x1, y0 + 4], [x0, y1 - 4, x1, y1], [x0, y0, x0 + 4, y1], [x1 - 4, y0, x1, y1]] as Rect[]) soft.add(r);
+      continue;
+    }
+    (e.hard ? hard : soft).add(e.box); if (e.hard) bodies.add(e.box);
+  }
   // net labels first (fixed positions)
   // net labels: the flag points away from its wire (right, left, up or down), on the side free of part bodies,
   // flags and earlier net labels; part labels are placed after them and avoid them

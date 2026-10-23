@@ -798,6 +798,180 @@ try {
     check('user parts "LM358/A" and "LM358-A" get their own files (saving one does not overwrite the other)', u.files[0] !== u.files[1] && u.files[2] === u.files[0] && u.both.join() === 'E2ELM358-A,E2ELM358/A', JSON.stringify(u));
   });
 
+  /* ---------------------------------------------------------- big group transforms stay fast */
+  await run('big rotate', async () => {
+    await boot();
+    // the big-board replica (341 parts, 941 wires), read from disk and never saved: rotating every part as a group
+    // re-routes hundreds of long wires through a dense sheet; that took 52 s before the route search had a budget
+    const big = fs.readFileSync(path.join(root, 'projects', 'big-board', 'replica', 'big-board-fixed.bsc'), 'utf8');
+    const r = await ev(big => {
+      const { C, S } = window.__bsState;
+      C.openDoc(big, 'MainBoard (read-only e2e copy)'); S.pause();
+      const before = JSON.stringify(C.root.peek());
+      C.select(C.doc.peek().parts.map(p => p.id)); // parts only: every attached wire is re-routed (rubber band)
+      const t0 = performance.now(); C.rotateSelection(); const ms = performance.now() - t0;
+      const changed = JSON.stringify(C.root.peek()) !== before;
+      C.undo();
+      const restored = JSON.stringify(C.root.peek()) === before;
+      C.newDoc();
+      return { ms: Math.round(ms), changed, restored };
+    }, big);
+    check('rotating the 341 parts of the big-board replica as a group takes under 3 s and undoes exactly', r.ms < 3000 && r.changed && r.restored, JSON.stringify(r));
+    const x = await ev(async big => {
+      const { C } = window.__bsState;
+      C.openDoc(big, 'MainBoard (read-only e2e copy)');
+      const t0 = performance.now(); const svg = window.__bsState.exportSvg({}); const svgMs = performance.now() - t0;
+      let png = 0, err = '';
+      try { png = (await window.__bsState.exportPngDataUrl(4)).length; } catch (e) { err = e.message; }
+      C.newDoc();
+      return { svgMB: +(svg.length / 1e6).toFixed(2), svgMs: Math.round(svgMs), png, err };
+    }, big);
+    check('big sheet exports: SVG without grid bloat (< 5 MB), 4x PNG reduced to fit instead of failing', x.svgMB < 5 && x.png > 0 && !x.err, JSON.stringify(x));
+  });
+
+  /* ---------------------------------------------------------- copy a whole circuit into a new tab */
+  await run('copy circuit with probes', async () => {
+    await boot();
+    const r = await ev(async () => {
+      const { C } = window.__bsState;
+      await window.__bs.openExamplePath('basics/rc-charge.bsc');
+      const src = C.doc.peek();
+      C.select(C.doc.peek().parts.map(p => p.id).concat(src.wires.map(w => `w:${w.join(',')}`), src.labels.map(l => `l:${l.name}@${l.at}`)));
+      C.copySelection();
+      C.openTab({ bsc: 1, name: 'paste', sim: {}, parts: [], wires: [], labels: [], probes: [] }, null);
+      C.paste([0, 0]);
+      const d = C.doc.peek(), ids = new Set(d.parts.map(p => p.id));
+      return { want: src.probes.length, got: d.probes.length, partsOk: d.probes.every(p => !p.part || ids.has(p.part)), labels: d.probes.map(p => p.label) };
+    });
+    check('copying a whole circuit into a new tab takes its probes along', r.want > 0 && r.got === r.want && r.partsOk, JSON.stringify(r));
+  });
+
+  /* ---------------------------------------------------------- inspector: text that is not a value */
+  await run('inspector bad value', async () => {
+    await ev(async () => { await window.__bs.openExamplePath('basics/rc-charge.bsc'); window.__bsState.C.select(['R1']); });
+    await sleep(400);
+    const before = await ev(() => window.__bsState.C.doc.peek().parts.find(p => p.id === 'R1').p.r);
+    await page.click('#f-r'); await key('a', ['Control']); await page.keyboard.type('abc'); await page.keyboard.press('Enter'); await sleep(250);
+    const r = await ev(() => ({ r: window.__bsState.C.doc.peek().parts.find(p => p.id === 'R1').p.r, toast: document.getElementById('toast')?.textContent ?? '' }));
+    check('typing text that is not a value into the inspector keeps the value and says why', r.r === before && /is not a value/.test(r.toast), JSON.stringify(r));
+    await page.click('#f-r'); await key('a', ['Control']); await page.keyboard.type('2k2'); await page.keyboard.press('Enter'); await sleep(250);
+    const r2 = await ev(() => window.__bsState.C.doc.peek().parts.find(p => p.id === 'R1').p.r);
+    check('typing 2k2 sets 2.2 kΩ', r2 === 2200, String(r2));
+  });
+
+  /* ---------------------------------------------------------- File → Open of a damaged file */
+  await run('open damaged file', async () => {
+    const os = await import('node:os');
+    const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'bs-e2e-open-'));
+    const f = path.join(dir, 'damaged.bsc');
+    fs.writeFileSync(f, '{"bsc":1, broken');
+    await ev(() => window.__bsEditor.canvas.focus());
+    const chooser = page.waitForFileChooser({ timeout: 5000 });
+    await key('o', ['Control']);
+    await (await chooser).accept([f]);
+    await sleep(1200);
+    const t = await ev(() => document.getElementById('toast')?.textContent ?? '');
+    fs.rmSync(dir, { recursive: true, force: true });
+    check('opening a damaged .bsc says why at once (toast), not only as a diagnostic', /Cannot open damaged\.bsc: The file is not valid JSON/.test(t), t);
+    const t2 = await ev(async () => {
+      const { C } = window.__bsState;
+      await window.__bs.openExamplePath('basics/rc-charge.bsc');
+      C.applyOps({ op: 'set', id: 'R1', key: 'id', value: 'C1' });
+      await new Promise(r => setTimeout(r, 100));
+      return document.getElementById('toast')?.textContent ?? '';
+    });
+    check('a rejected edit of the user (rename R1 to an id in use) shows why', /Edit rejected \(user\).*C1/.test(t2), t2);
+  });
+
+  /* ---------------------------------------------------------- narrow centre: the dock header stays inside it */
+  await run('narrow dock header', async () => {
+    const over = await ev(async () => {
+      const res = {};
+      for (const w of [500, 700]) {
+        document.documentElement.style.setProperty('--side-w', w + 'px'); window.dispatchEvent(new Event('resize'));
+        await new Promise(r => setTimeout(r, 300));
+        const h = document.querySelector('.scope-h').getBoundingClientRect();
+        res[w] = [...document.querySelectorAll('.scope-h button')].filter(b => { const r = b.getBoundingClientRect(); return r.width > 0 && r.right > h.right + 1; }).map(b => b.getAttribute('aria-label') || b.textContent);
+      }
+      document.documentElement.style.removeProperty('--side-w'); window.dispatchEvent(new Event('resize'));
+      return res;
+    });
+    check('with a wide side panel the dock header buttons stay inside the centre column', !over[500].length && !over[700].length, JSON.stringify(over));
+  });
+
+  /* ---------------------------------------------------------- saved state follows undo / redo */
+  await run('dirty after undo', async () => {
+    const r = await ev(async () => {
+      const { C } = window.__bsState;
+      await window.__bs.openExamplePath('basics/rc-charge.bsc');
+      const s = [];
+      C.applyOps({ op: 'add', part: { type: 'res', at: [60, 30] } }); s.push(C.dirty.peek());
+      C.undo(); s.push(C.dirty.peek());
+      C.redo(); s.push(C.dirty.peek());
+      C.markSaved('rc.bsc'); s.push(C.dirty.peek());
+      C.undo(); s.push(C.dirty.peek());
+      C.redo(); s.push(C.dirty.peek());
+      return s;
+    });
+    check('undo back to the opened / saved state clears the unsaved mark, redo away sets it', r.join() === 'true,false,true,false,true,false', r.join());
+  });
+
+  /* ---------------------------------------------------------- autosave + recovery */
+  await run('autosave', async () => {
+    await page.goto(url + '?e2e=1&autosave=1', { waitUntil: 'networkidle0', timeout: 60000 });
+    await page.waitForFunction(() => !!window.__bsState && !!window.__bsEditor, { timeout: 30000 });
+    await sleep(500);
+    const edited = await ev(async () => {
+      const { C } = window.__bsState;
+      C.applyOps({ op: 'add', part: { type: 'res', id: 'RAUTO', at: [70, 40] } });
+      await new Promise(r => setTimeout(r, 2200));
+      const s = localStorage.getItem('bspice.autosave.v1');
+      return { saved: !!s && s.includes('RAUTO'), text: C.serialize() };
+    });
+    // a second window of the same app (same storage) starts: the unsaved circuit comes back in its own tab, unsaved
+    const p2 = await browser.newPage();
+    await p2.setViewport({ width: 1600, height: 1000 });
+    await p2.goto(url + '?e2e=1&autosave=1', { waitUntil: 'networkidle0', timeout: 60000 });
+    await p2.waitForFunction(() => !!window.__bsState && !!window.__bsEditor, { timeout: 30000 });
+    await sleep(500);
+    const rec = await p2.evaluate(async () => {
+      const { C } = window.__bsState;
+      const r = { tabs: C.docs.peek().length, dirty: C.dirty.peek(), text: C.serialize(), toast: document.body.innerText.includes('Recovered 1 unsaved circuit') };
+      C.markSaved('recovered.bsc');
+      await new Promise(r => setTimeout(r, 2200));
+      r.clearedAfterSave = !localStorage.getItem('bspice.autosave.v1');
+      return r;
+    });
+    await p2.close();
+    check('autosave keeps an unsaved circuit and the next start reopens it (unsaved, same content); saving clears the copy',
+      edited.saved && rec.tabs === 2 && rec.dirty && rec.text === edited.text && rec.toast && rec.clearedAfterSave, JSON.stringify({ ...rec, text: rec.text === edited.text, saved: edited.saved }));
+    // leaving the page with unsaved edits asks first (browser)
+    let asked = '';
+    const onDlg = d => { asked = d.type(); d.accept().catch(() => {}); };
+    page.on('dialog', onDlg);
+    await page.click('canvas').catch(() => {}); // a leave prompt needs a user gesture on the page
+    await boot();
+    page.off('dialog', onDlg);
+    check('leaving the page with unsaved edits asks first', asked === 'beforeunload', asked || 'no prompt');
+  });
+
+  /* ---------------------------------------------------------- lazily loaded dialogs open a second time */
+  await run('lazy dialogs reopen', async () => {
+    await boot();
+    const before = pageErrors.length;
+    const seen = [];
+    for (const cmd of ['sim.setup', 'file.exportPng', 'tools.wizard']) {
+      for (let k = 0; k < 2; k++) {
+        await ev(async c => { await window.__bs.run(c); }, cmd).catch(e => seen.push(cmd + ': ' + e.message));
+        await sleep(400);
+        seen.push(cmd + '#' + k + ':' + await ev(() => [...document.querySelectorAll('[role="dialog"]')].filter(d => d.getBoundingClientRect().width > 0).length));
+        await key('Escape'); await sleep(200);
+      }
+    }
+    const errs = pageErrors.slice(before);
+    check('lazily loaded dialogs (simulation setup, export image, part wizard) open again after closing', !errs.length && seen.every(s => !/:0$/.test(s)), errs.slice(0, 2).join(' | ') + ' ' + seen.join(', '));
+  });
+
   check('no page errors', !pageErrors.length, pageErrors.slice(0, 5).join(' | '));
 } catch (e) {
   check('suite', false, 'exception: ' + (e && e.stack ? e.stack : String(e)));

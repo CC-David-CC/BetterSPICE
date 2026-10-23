@@ -57,6 +57,8 @@ export function logActivity(author: Author, summary: string, partIds: string[] =
 
 /** Show a toast for `ms` (default 2.4 s; failures and warnings pass longer so they are read, not missed). */
 export function showToast(text: string, ms = 2400) {
+  // long messages (failures with their reason) stay long enough to read: about 45 ms per character, up to 10 s
+  ms = Math.max(ms, Math.min(10000, 1000 + text.length * 45));
   toast.value = { text, at: Date.now() };
   const at = toast.value.at;
   setTimeout(() => { if (toast.value?.at === at) toast.value = null; }, ms);

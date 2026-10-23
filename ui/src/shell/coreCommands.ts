@@ -45,7 +45,10 @@ async function exportNetlist() {
   } catch (e) {
     const ds: Diag[] = (e as any)?.diags || [];
     if (ds.length) C.docDiags.value = [...C.docDiags.peek().filter(x => x.code !== 'E_EXPORT'), ...ds.map(x => ({ ...x, code: x.code || 'E_EXPORT' }))];
-    showToast(`Netlist export failed: ${e instanceof Error ? e.message : String(e)}`);
+    // the reason first: a big board's 60 "has no model" warnings used to fill the toast before the one error
+    const errs = ds.filter(x => x.severity === 'error');
+    const why = errs.length ? errs.slice(0, 2).map(x => `${x.message}${x.fix ? ' ' + x.fix : ''}`).join(' ') + (errs.length > 2 ? ` (+${errs.length - 2} more)` : '') : e instanceof Error ? e.message : String(e);
+    showToast(`Netlist export failed: ${why}${ds.length > errs.length ? ' · details in Diagnostics' : ''}`, 9000);
   }
 }
 
@@ -59,6 +62,8 @@ const place = (type: string, variant?: string) => () => { activeTool.value = 'pl
 const tool = (t: string) => () => { activeTool.value = t; editor.setTool(t); };
 const setDock = (t: typeof scopeTab.value) => () => { if (viewMode.value === 'analysis') viewMode.value = 'schematic'; scopeTab.value = t; dockExtra.value = 'none'; };
 const hasSel = () => selection.value.length > 0;
+/** set the current-dot speed and say it: paused, the dots do not move, so the change was invisible */
+const dotSpeed = (v: number) => { setCurrentSpeed(v); showToast(`Current dots ${+currentSpeed.peek().toPrecision(2)}×`, 1500); };
 
 function escape() {
   if (dialog.value) { closeDialog(); return; }
@@ -87,10 +92,10 @@ export function registerCoreCommands() {
     { id: 'edit.paste', label: 'Paste', hotkey: 'Ctrl+V', scope: 'editor', menuPath: 'Edit/Paste', group: 1, enabled: () => editor.hasClipboard(), run: () => editor.paste() },
     { id: 'edit.delete', label: 'Delete', hotkey: 'Del / Backspace', scope: 'editor', menuPath: 'Edit/Delete', group: 1, enabled: hasSel, run: () => editor.deleteSelection() },
     { id: 'edit.duplicate', label: 'Duplicate', hotkey: 'Ctrl+D', scope: 'editor', menuPath: 'Edit/Duplicate', group: 1, enabled: hasSel, run: () => { C.duplicateSelection(); } },
-    { id: 'edit.subcircuit', label: 'Create subcircuit from selection', hotkey: 'Ctrl+G', menuPath: 'Edit/Subcircuit', group: 4, enabled: hasSel, run: () => { inlineAsk({ label: 'Subcircuit sheet name', value: 'Subcircuit', hint: 'Enter to create · Esc to cancel', onCommit: n => C.createSubcircuitFromSelection(n) }); } },
+    { id: 'edit.subcircuit', label: 'Create subcircuit from selection', hotkey: 'Ctrl+G', menuPath: 'Edit/Subcircuit', group: 4, enabled: hasSel, disabledHint: 'Select the parts for the subcircuit first (drag a box around them).', run: () => { inlineAsk({ label: 'Subcircuit sheet name', value: 'Subcircuit', hint: 'Enter to create · Esc to cancel', onCommit: n => C.createSubcircuitFromSelection(n) }); } },
     { id: 'edit.selectAll', label: 'Select all', hotkey: 'Ctrl+A', scope: 'editor', menuPath: 'Edit/Select all', group: 2, run: () => { selection.value = elementIds(doc.value, false); } },
-    { id: 'part.assignModel', label: 'Assign model…', hotkey: 'Ctrl+M', menuPath: 'Edit/Assign model', group: 4, enabled: () => selection.value.some(id => doc.value.parts.some(p => p.id === id)), run: () => { const id = selection.value.find(i => doc.value.parts.some(p => p.id === i)); if (id) openModelDialog(id, 'library'); } },
-    { id: 'part.quickModel', label: 'Quick model from datasheet…', hotkey: 'Ctrl+Shift+M', menuPath: 'Edit/Quick model', group: 4, enabled: () => selection.value.some(id => doc.value.parts.some(p => p.id === id)), run: () => { const id = selection.value.find(i => doc.value.parts.some(p => p.id === i)); if (id) openModelDialog(id, 'quick'); } },
+    { id: 'part.assignModel', label: 'Assign model…', hotkey: 'Ctrl+M', menuPath: 'Edit/Assign model', group: 4, disabledHint: 'Select a part first, then assign its model (or double-click the part).', enabled: () => selection.value.some(id => doc.value.parts.some(p => p.id === id)), run: () => { const id = selection.value.find(i => doc.value.parts.some(p => p.id === i)); if (id) openModelDialog(id, 'library'); } },
+    { id: 'part.quickModel', label: 'Quick model from datasheet…', hotkey: 'Ctrl+Shift+M', menuPath: 'Edit/Quick model', group: 4, disabledHint: 'Select a part first, then fit a quick model from its datasheet.', enabled: () => selection.value.some(id => doc.value.parts.some(p => p.id === id)), run: () => { const id = selection.value.find(i => doc.value.parts.some(p => p.id === i)); if (id) openModelDialog(id, 'quick'); } },
     { id: 'edit.rotate', label: 'Rotate', hotkey: 'Ctrl+R', scope: 'editor', menuPath: 'Edit/Rotate', group: 3, enabled: hasSel, run: () => editor.rotate() },
     { id: 'edit.mirror', label: 'Mirror', hotkey: 'Ctrl+E', scope: 'editor', menuPath: 'Edit/Mirror', group: 3, enabled: hasSel, run: () => editor.mirror() },
     { id: 'escape', label: 'Close dialog / menu, take over from the AI', hotkey: 'Esc', scope: 'dialog', run: escape, priority: () => !!(dialog.value || openMenu.value || agentPresence.value) },
@@ -101,11 +106,11 @@ export function registerCoreCommands() {
     { id: 'view.zoomIn', label: 'Zoom in', hotkey: 'Ctrl+=', menuPath: 'View/Zoom in', group: 1, run: () => editor.zoomIn() },
     { id: 'view.zoomOut', label: 'Zoom out', hotkey: 'Ctrl+-', menuPath: 'View/Zoom out', group: 1, run: () => editor.zoomOut() },
     { id: 'view.fit', label: 'Zoom to fit', hotkey: 'F', scope: 'editor', menuPath: 'View/Fit', group: 1, run: () => editor.zoomFit() },
-    { id: 'view.currentFaster', label: 'Current dots faster', hotkey: ']', menuPath: 'View/Current dots faster', group: 1.5, run: () => setCurrentSpeed(currentSpeed.peek() * 1.5) },
-    { id: 'view.currentSlower', label: 'Current dots slower', hotkey: '[', menuPath: 'View/Current dots slower', group: 1.5, run: () => setCurrentSpeed(currentSpeed.peek() / 1.5) },
-    { id: 'view.currentFit', label: 'Fit current dot speed to selection', hotkey: 'Shift+]', menuPath: 'View/Fit current dots to selection', group: 1.5, run: () => fitCurrentSpeed() },
+    { id: 'view.currentFaster', label: 'Current dots faster', hotkey: ']', menuPath: 'View/Current dots faster', group: 1.5, run: () => dotSpeed(currentSpeed.peek() * 1.5) },
+    { id: 'view.currentSlower', label: 'Current dots slower', hotkey: '[', menuPath: 'View/Current dots slower', group: 1.5, run: () => dotSpeed(currentSpeed.peek() / 1.5) },
+    { id: 'view.currentFit', label: 'Fit current dot speed to selection', hotkey: 'Shift+]', menuPath: 'View/Fit current dots to selection', group: 1.5, run: () => { const before = currentSpeed.peek(); fitCurrentSpeed(); if (currentSpeed.peek() === before) showToast('Fit current dots: run the circuit first (no currents yet).'); else dotSpeed(currentSpeed.peek()); } },
     { id: 'view.resetLayout', label: 'Reset pane sizes', menuPath: 'View/Reset pane sizes', group: 9, run: () => resetLayout() },
-    { id: 'view.currentReset', label: 'Reset current dot speed', menuPath: 'View/Reset current dot speed', group: 1.5, run: () => setCurrentSpeed(1) },
+    { id: 'view.currentReset', label: 'Reset current dot speed', menuPath: 'View/Reset current dot speed', group: 1.5, run: () => dotSpeed(1) },
     { id: 'view.scope', label: 'Scope', hotkey: 'Alt+1', menuPath: 'View/Scope', group: 2, run: setDock('scope') },
     { id: 'view.bode', label: 'Bode plot', hotkey: 'Alt+2', menuPath: 'View/Bode', group: 2, run: setDock('bode') },
     { id: 'view.fft', label: 'FFT', hotkey: 'Alt+3', menuPath: 'View/FFT', group: 2, run: setDock('fft') },
@@ -124,7 +129,7 @@ export function registerCoreCommands() {
     { id: 'tool.busEntry', label: 'Bus entry', hotkey: 'Shift+E', scope: 'editor', menuPath: 'Place/Bus entry', group: 0, run: () => C.startBusEntry('ne'), checked: () => activeTool.value === 'busEntry' },
     { id: 'tool.label', label: 'Net label', hotkey: 'N', scope: 'editor', menuPath: 'Place/Net label', group: 0, run: () => { activeTool.value = 'label'; C.setTool('label', ''); }, checked: () => activeTool.value === 'label' },
     { id: 'tool.global', label: 'Global label', hotkey: 'Shift+N', scope: 'editor', menuPath: 'Place/Global label', group: 0, run: () => C.startGlobal('') },
-    { id: 'tool.port', label: 'Sheet port', hotkey: 'Alt+P', menuPath: 'Place/Port', group: 0, run: () => C.startPort('') },
+    { id: 'tool.port', label: 'Sheet port', hotkey: 'Alt+P', menuPath: 'Place/Port', group: 0, run: () => { C.startPort(''); if (!C.sheetPath.peek().length) showToast('Sheet ports connect a child sheet to its parent. On the top sheet a net label or global label does that job.', 6000); } },
     { id: 'tool.power', label: 'Power flag', hotkey: 'Shift+G', scope: 'editor', menuPath: 'Place/Power flag', group: 0, run: () => C.startPower('VCC', 'bar') },
     { id: 'tool.gnd', label: 'Ground', hotkey: 'G', scope: 'editor', menuPath: 'Place/Ground', group: 0, run: place('gnd') },
     { id: 'tool.probe', label: 'Probe', hotkey: 'P', scope: 'editor', menuPath: 'Place/Probe', group: 0, run: tool('probe'), checked: () => activeTool.value === 'probe' },

@@ -248,6 +248,7 @@ function routeClash(poly: Pt[], F: Pt, M: Pt, wires: BscWire[], pts: Set<string>
     const [ax, ay] = poly[i], [bx, by] = poly[i + 1];
     if (ax === bx && ay === by) continue;
     const x0 = Math.min(ax, bx), x1 = Math.max(ax, bx), y0 = Math.min(ay, by), y1 = Math.max(ay, by);
+    routeBudget -= wires.length + x1 - x0 + y1 - y0;
     if (x0 === x1) { for (let y = y0; y <= y1; y++) if (!own(x0, y) && pts.has(pkey(x0, y))) return true; }
     else for (let x = x0; x <= x1; x++) if (!own(x, y0) && pts.has(pkey(x, y0))) return true;
     for (const w of wires) {
@@ -276,6 +277,7 @@ function routeClash(poly: Pt[], F: Pt, M: Pt, wires: BscWire[], pts: Set<string>
 export function routeWire(F: Pt, M: Pt, hv: boolean, wires: BscWire[], pts: Set<string>, bodies: BscWire[] = []): Pt[] {
   const c1: Pt = hv ? [M[0], F[1]] : [F[0], M[1]], c2: Pt = hv ? [F[0], M[1]] : [M[0], F[1]];
   const first: Pt[] = [F, c1, M];
+  if (routeBudget <= 0) return first; // this edit has searched enough (see ROUTE_BUDGET)
   // only wires near the two ends can be in the way: filter once instead of per candidate
   const m = 6, bx0 = Math.min(F[0], M[0]) - m, bx1 = Math.max(F[0], M[0]) + m, by0 = Math.min(F[1], M[1]) - m, by1 = Math.max(F[1], M[1]) + m;
   const near = wires.filter(w => Math.max(w[0], w[2]) >= bx0 && Math.min(w[0], w[2]) <= bx1 && Math.max(w[1], w[3]) >= by0 && Math.min(w[1], w[3]) <= by1).concat(bodies);
@@ -284,7 +286,8 @@ export function routeWire(F: Pt, M: Pt, hv: boolean, wires: BscWire[], pts: Set<
   const span = (a: number, b: number) => {
     const lo = Math.min(a, b), hi = Math.max(a, b), mid = (a + b) / 2, out: number[] = [];
     for (let v = lo - 4; v <= hi + 4; v++) if (v !== a && v !== b) out.push(v);
-    return out.sort((p, q) => Math.abs(p - mid) - Math.abs(q - mid));
+    // the columns / rows nearest the middle: a long move used to try hundreds, each against every nearby wire
+    return out.sort((p, q) => Math.abs(p - mid) - Math.abs(q - mid)).slice(0, 24);
   };
   for (const x of span(F[0], M[0])) cand.push([F, [x, F[1]], [x, M[1]], M]);
   for (const y of span(F[1], M[1])) cand.push([F, [F[0], y], [M[0], y], M]);
@@ -295,7 +298,13 @@ export function routeWire(F: Pt, M: Pt, hv: boolean, wires: BscWire[], pts: Set<
 /* ------------------------------------------------------------ selection transform with rubber-band wires */
 type PtMap = (p: Pt) => Pt;
 
+/** Work allowed for the route search of one edit (wire comparisons + grid steps). Rotating 340 parts of a big sheet
+ *  as a group re-routes hundreds of long wires; unbounded, that took 52 s. Past the budget the plain L is used. */
+const ROUTE_BUDGET = 4e6;
+let routeBudget = ROUTE_BUDGET;
+
 function transformSelection(doc: BscDoc, ids: string[], f: PtMap): BscDoc {
+  routeBudget = ROUTE_BUDGET;
   const sel = new Set(ids);
   const moved = new Map<string, Pt>(); // original point key -> new point (for attached wires)
   const parts = doc.parts.map(p => {
@@ -387,9 +396,19 @@ function transformSelection(doc: BscDoc, ids: string[], f: PtMap): BscDoc {
   if (sheets) nd.sheets = sheets;
   if (buses) nd.buses = buses;
   if (busEntries) nd.busEntries = busEntries;
+  // the drag preview skips the clean-up (split at T points, merge, splice into a wire): the drop does it
+  if (fastPreview) return nd;
   nd.wires = normalizeWires(nd);
   nd.wires = spliceParts(nd, ids, wires);
   return nd;
+}
+
+let fastPreview = false;
+/** The document as it would look with `ids` moved by (dx, dy), for the drag preview only (no wire clean-up). */
+export function previewMove(doc: BscDoc, ids: string[], dx: number, dy: number): BscDoc {
+  if (!dx && !dy) return doc;
+  fastPreview = true;
+  try { return transformSelection(doc, ids, q => [q[0] + dx, q[1] + dy]); } finally { fastPreview = false; }
 }
 
 /** Bounding box (grid) of the selected elements' points. */
@@ -746,13 +765,14 @@ export function describeIds(ids: string[]): string {
 }
 
 /** Ops that recreate the selected elements shifted by (dx, dy) with fresh ids. */
-export interface ClipSrc { parts: BscPart[]; wires: BscWire[]; labels: BscLabel[]; power?: BscPower[]; globals?: BscGlobal[]; graphics?: BscGraphic[]; ports?: BscPort[]; buses?: BscWire[]; busEntries?: { at: Pt; to: Pt }[]; sheets?: BscSheet[] }
+export interface ClipSrc { parts: BscPart[]; wires: BscWire[]; labels: BscLabel[]; power?: BscPower[]; globals?: BscGlobal[]; graphics?: BscGraphic[]; ports?: BscPort[]; buses?: BscWire[]; busEntries?: { at: Pt; to: Pt }[]; sheets?: BscSheet[]; probes?: BscProbe[] }
 export function cloneOps(doc: BscDoc, src: ClipSrc, dx: number, dy: number): { ops: Op[]; ids: string[] } {
   const taken = new Set(doc.parts.map(p => p.id));
   const ops: Op[] = [], ids: string[] = [];
+  const renamed = new Map<string, string>();
   for (const p of src.parts) {
     const id = nextId(doc, p.type, taken);
-    taken.add(id); ids.push(id);
+    taken.add(id); ids.push(id); renamed.set(p.id, id);
     ops.push({ op: 'add', part: { ...JSON.parse(JSON.stringify(p)), id, pins: p.pins.map(q => [q[0] + dx, q[1] + dy] as Pt) } });
   }
   for (const w of src.wires) { ops.push({ op: 'wire', a: [w[0] + dx, w[1] + dy], b: [w[2] + dx, w[3] + dy] }); ids.push(wireId([w[0] + dx, w[1] + dy, w[2] + dx, w[3] + dy])); }
@@ -776,6 +796,20 @@ export function cloneOps(doc: BscDoc, src: ClipSrc, dx: number, dy: number): { o
     const sh = (q: [number, number]) => [q[0] + dx, q[1] + dy] as [number, number];
     ops.push({ op: 'graphic', g: { ...g, at: sh(g.at), ...(g.to ? { to: sh(g.to) } : {}), ...(g.pts ? { pts: g.pts.map(sh) } : {}) } });
     ids.push(graphicId(gi++));
+  }
+  // probes travel with a whole copied circuit: part probes follow the renamed part ("I R1" -> "I R3"), point
+  // probes move with the paste; the probe op makes a label that is already used unique
+  for (const pr of src.probes || []) {
+    const np: BscProbe = JSON.parse(JSON.stringify(pr));
+    if (pr.part) {
+      const nid = renamed.get(pr.part);
+      if (!nid) continue;
+      np.part = nid;
+      np.label = pr.label.replace(/[A-Za-z0-9_]+/g, t => (t === pr.part ? nid : t));
+    }
+    if (pr.at) np.at = [pr.at[0] + dx, pr.at[1] + dy];
+    if (pr.ref) np.ref = [pr.ref[0] + dx, pr.ref[1] + dy];
+    ops.push({ op: 'probe', probe: np });
   }
   return { ops, ids };
 }
@@ -1001,6 +1035,7 @@ export function buildSubcircuit(doc: BscDoc, ids: string[], name: string, shift:
   }
   if (bends.length) {
     // the new wiring is routed clear of everything else (a plain L bend ran into other pins and wires and joined nets)
+    routeBudget = ROUTE_BUDGET;
     const keepPts = new Set<string>();
     for (const p of doc.parts) if (!inPartIds.has(p.id)) for (const q of p.pins) keepPts.add(pkey(q[0], q[1]));
     for (const l of parentLabels) keepPts.add(pkey(l.at[0], l.at[1]));

@@ -52,6 +52,8 @@ export const topology = computed(() => buildTopology(doc.value));
 /** File name / path of the open document, and whether it has unsaved edits. */
 export const filePath = signal<string | null>(null);
 export const dirty = signal(false);
+/** The root as last opened or saved: undo / redo back to it clears `dirty` (steps restore the same objects). */
+let savedRoot: BscDoc | null = null;
 export const canUndo = signal(false);
 export const canRedo = signal(false);
 /** Last N activity entries (newest last). AG3's activity panel can read this or subscribe with onActivity. */
@@ -250,7 +252,7 @@ function restore(r: BscDoc, path: SheetRef[], author: Author, summary: string) {
   if (!d) { p = []; d = r; }
   const view = d;
   const moved = JSON.stringify(p) !== JSON.stringify(sheetPath.peek());
-  batch(() => { root.value = r; sheetPath.value = p; doc.value = view; dirty.value = true; pruneSelection(view, prev); syncHist(); if (moved) fitRequest.value++; });
+  batch(() => { root.value = r; sheetPath.value = p; doc.value = view; dirty.value = r !== savedRoot; pruneSelection(view, prev); syncHist(); if (moved) fitRequest.value++; });
   record(author, summary, [], []);
   emit({ ops: [], author, kind: 'topology', doc: view, prev, history: true, root: r, path: p });
 }
@@ -297,6 +299,7 @@ export function openDoc(json: string | object, path: string | null = null, autho
     lastAuthor.value = {}; annotations.value = []; // belong to the document that was open
     filePath.value = path;
     dirty.value = false;
+    savedRoot = d;
     syncHist();
     fitRequest.value++;
   });
@@ -347,7 +350,9 @@ export function serialize(d: BscDoc = root.peek()): string {
   return s.replace(/\[\s+(-?[\d.e+-]+),\s+(-?[\d.e+-]+)\s+\]/g, '[$1, $2]')
     .replace(/\[\s+(-?\d+),\s+(-?\d+),\s+(-?\d+),\s+(-?\d+)\s+\]/g, '[$1, $2, $3, $4]') + '\n';
 }
-export function markSaved(path?: string) { if (path) filePath.value = path; dirty.value = false; }
+/** The open document is not on disk (a recovered autosave copy): no undo step leads back to a saved state. */
+export function markUnsaved() { savedRoot = null; dirty.value = true; }
+export function markSaved(path?: string) { if (path) filePath.value = path; dirty.value = false; savedRoot = root.peek(); }
 
 /* ------------------------------------------------------------ selection, tools, view */
 export function select(ids: string[], author: Author = 'user') {
@@ -454,10 +459,21 @@ function gather(ids: string[]): Clip | null {
   const buses = (d.buses || []).filter(w => sel.has(busId(w)));
   const busEntries = (d.busEntries || []).filter(e => sel.has(busEntryId(e)));
   const sheets = (d.sheets || []).filter(sh => sel.has(sheetId(sh)));
+  // copying the whole circuit (every part, Ctrl+A) takes its probes along: a circuit pasted into a new tab kept no
+  // scope traces before. Probes of a partial copy stay behind (a duplicated resistor does not grow a probe).
+  const all = d.parts.length > 0 && d.parts.every(p => sel.has(p.id));
+  const onCopy = new Set<string>();
+  if (all) {
+    for (const p of parts) for (const q of p.pins) onCopy.add(q[0] + ',' + q[1]);
+    for (const w of wires) { onCopy.add(w[0] + ',' + w[1]); onCopy.add(w[2] + ',' + w[3]); }
+    for (const l of labels) onCopy.add(l.at[0] + ',' + l.at[1]);
+  }
+  const on = (q?: Pt) => !!q && onCopy.has(q[0] + ',' + q[1]);
+  const probes = all ? d.probes.filter(pr => (pr.part ? sel.has(pr.part) : on(pr.at) && (!pr.ref || on(pr.ref)))) : [];
   const pts = selectionPoints(d, ids);
   const bb = bboxOf(pts);
   if (!bb) return null;
-  return { parts, wires, labels, power, globals, graphics, ports, buses, busEntries, sheets, origin: [Math.floor(bb[0]), Math.floor(bb[1])] };
+  return { parts, wires, labels, power, globals, graphics, ports, buses, busEntries, sheets, probes, origin: [Math.floor(bb[0]), Math.floor(bb[1])] };
 }
 export function copySelection(): boolean {
   const c = gather(selection.peek());
@@ -597,7 +613,7 @@ export function createSubcircuitFromSelection(name = 'Subcircuit', author: Autho
 
 /* ------------------------------------------------------------ document tabs */
 export interface DocTab { id: number; title: string; path: string | null; dirty: boolean }
-interface TabState { root: BscDoc; path: SheetRef[]; file: string | null; dirty: boolean; undo: Step[]; redo: Step[]; view: { zoom: number; cx: number; cy: number }; selection: string[] }
+interface TabState { root: BscDoc; path: SheetRef[]; file: string | null; dirty: boolean; saved: BscDoc | null; undo: Step[]; redo: Step[]; view: { zoom: number; cx: number; cy: number }; selection: string[] }
 const tabStates = new Map<number, TabState>();
 let tabSeq = 1;
 const titleOf = (path: string | null, d: BscDoc) => (path ? path.split(/[\/]/).pop()! : (d.name || 'untitled').replace(/[^\w.-]+/g, '_').toLowerCase() + '.bsc');
@@ -617,7 +633,7 @@ effect(() => { filePath.value; dirty.value; refreshTabInfo(); });
 
 function stashActive() {
   tabStates.set(activeDoc.peek(), {
-    root: root.peek(), path: sheetPath.peek(), file: filePath.peek(), dirty: dirty.peek(),
+    root: root.peek(), path: sheetPath.peek(), file: filePath.peek(), dirty: dirty.peek(), saved: savedRoot,
     undo: undoStack.splice(0), redo: redoStack.splice(0), view: { ...view.peek() }, selection: selection.peek(),
   });
   refreshTabInfo();
@@ -633,13 +649,24 @@ function restoreTab(id: number) {
   undoStack.push(...st.undo); redoStack.push(...st.redo);
   batch(() => {
     root.value = st.root; sheetPath.value = resolvePath(st.root, st.path) ? st.path : []; doc.value = v;
-    filePath.value = st.file; dirty.value = st.dirty; selection.value = st.selection; highlights.value = null;
+    filePath.value = st.file; dirty.value = st.dirty; savedRoot = st.saved; selection.value = st.selection; highlights.value = null;
     lastAuthor.value = {}; annotations.value = [];
     view.value = { ...st.view, animate: false };
     syncHist();
   });
   emit({ ops: [], author: 'user', kind: 'load', doc: v, prev, root: st.root, path: sheetPath.peek() });
   refreshTabInfo();
+}
+
+/** Every open document with unsaved edits (active tab and background tabs), serialised: what autosave keeps. */
+export function dirtyDocs(): { title: string; path: string | null; text: string }[] {
+  const out: { title: string; path: string | null; text: string }[] = [];
+  for (const t of docs.peek()) {
+    if (t.id === activeDoc.peek()) { if (dirty.peek()) out.push({ title: t.title, path: filePath.peek(), text: serialize(root.peek()) }); continue; }
+    const st = tabStates.get(t.id);
+    if (st?.dirty) out.push({ title: t.title, path: st.file, text: serialize(st.root) });
+  }
+  return out;
 }
 
 /** Open a document in a new tab (examples, imports). Returns the tab id, or null when the document is invalid. */

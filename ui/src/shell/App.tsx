@@ -13,6 +13,10 @@ import { installHotkeys } from './commands';
 import { hotkeysEnabled, uiRequest } from '@/editor';
 import { openCats } from '@/panels/library/Library';
 import { registerCoreCommands } from './coreCommands';
+import { installAutosave } from '@/state/autosave';
+import { docDiags } from '@/state/circuit';
+import { showToast } from '@/state/ui';
+import { isDesktop } from '@/agent/desktop';
 import { MenuBar } from './MenuBar';
 import { Toolbar } from './Toolbar';
 import { StatusBar } from './StatusBar';
@@ -63,6 +67,9 @@ export function App() {
   useEffect(() => {
     loadExamples();
     const q = new URLSearchParams(location.search);
+    // automated runs (puppeteer: navigator.webdriver, ?e2e=1) reload pages with edits on purpose: no recovery or
+    // leave prompt unless ?autosave=1
+    if (!(navigator.webdriver || q.has('e2e')) || q.has('autosave')) installAutosave({ desktop: isDesktop() });
     const d = q.get('dialog'); if (d) dialog.value = d as typeof dialog.value;
     const m = q.get('mode'); if (m) viewMode.value = m as typeof viewMode.value;
     const mn = q.get('menu'); if (mn) openMenu.value = mn;
@@ -72,6 +79,16 @@ export function App() {
     return installHotkeys(() => dialog.value !== null || openMenu.value !== null, () => !hotkeysEnabled.peek() && dialog.value === null && openMenu.value === null);
   }, []);
   // requests from the editor: double-click a part -> inspector; place a power block -> library section
+  // a file that cannot be opened / reloaded / saved: say so at once (the diagnostic alone was only a badge count)
+  useEffect(() => {
+    let seen = new Set<object>();
+    return docDiags.subscribe(list => {
+      // and an edit of the user's that was rejected (an AI agent gets its rejection back through the API)
+      const now = new Set<object>(list.filter(d => d.code === 'E_FILE' || (d.code === 'E_OP' && d.message.startsWith('Edit rejected (user)'))));
+      for (const d of now) if (!seen.has(d)) showToast((d as { message: string }).message, 8000);
+      seen = now;
+    });
+  }, []);
   useEffect(() => uiRequest.subscribe(r => {
     if (!r) return;
     if (r.kind === 'edit') requestAnimationFrame(() => document.querySelector<HTMLElement>('.insp-fields input, .insp-fields select')?.focus());

@@ -54,10 +54,11 @@ for (const f of readdirSync(src).filter(n => n.endsWith('.mjs') && !n.startsWith
   const mod = await import(pathToFileURL(join(src, f)).href);
   mod.default(define);
 }
-// wipe generated category folders (keep _src, _drafts)
+// wipe generated category folders only (keep _src, _drafts and hand-written folders such as agent-demos)
+const generatedDirs = new Set(CATEGORY_ORDER.map(slugify));
 for (const n of readdirSync(join(root, 'examples'))) {
   const p = join(root, 'examples', n);
-  if (!n.startsWith('_') && !n.includes('.')) rmSync(p, { recursive: true, force: true });
+  if (generatedDirs.has(n)) rmSync(p, { recursive: true, force: true });
 }
 const index = [];
 let bad = 0;
@@ -87,7 +88,7 @@ const ui = join(root, 'ui/public/examples');
 if (existsSync(ui)) rmSync(ui, { recursive: true, force: true });
 mkdirSync(ui, { recursive: true });
 for (const n of readdirSync(join(root, 'examples'))) {
-  if (n.startsWith('_') || n.endsWith('.mjs')) continue;
+  if (n.startsWith('_') || n.endsWith('.mjs') || (!n.includes('.') && !generatedDirs.has(n))) continue;
   cpSync(join(root, 'examples', n), join(ui, n), { recursive: true });
 }
 // net names -> pin points for the layout-generated circuits (tools/validate-examples/behave.mjs reads unlabelled nets from it)

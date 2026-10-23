@@ -9,7 +9,7 @@ import * as C from '../state/circuit';
 import * as S from '../state/sim';
 import { openFile, saveFile, isDesktop } from './file';
 import { readText } from '../agent/desktop';
-import { applyOp, wireId, labelId, isWireId, parseWireId, elementIds } from './docops';
+import { previewMove, wireId, labelId, isWireId, parseWireId, elementIds } from './docops';
 import { layoutExtras, drawGraphics, drawConnectors, drawBuses, hitExtras, type ExtraTheme } from './extras';
 import { pathPrefix } from './flatten';
 import { CanvasPen, CATALOG, drawSymbol, ledRgb, placePartPins, useDocSymbols, type CanvasTheme } from './symbols/index';
@@ -120,6 +120,8 @@ export class Editor {
   geo: Geometry | null = null;
   geoDoc: BscDoc | null = null;
   preview: { doc: BscDoc; geo: Geometry; topo: Topology; dx: number; dy: number; ids: Set<string> } | null = null;
+  /** drag offset waiting for the next frame: the preview (a whole move op + topology) is built once per frame, not per mousemove */
+  pendingPreview: { ids: string[]; dx: number; dy: number } | null = null;
   mouse: [number, number] | null = null;
   hover: string | null = null;
   drag: Drag | null = null;
@@ -347,6 +349,11 @@ export class Editor {
     // a pan / zoom just paused: one more frame re-renders the cached layer crisp at the final view
     if (this.lastPan && now - this.lastPan > 160 && (this.baseView.scale !== this.scale || this.baseView.ox !== this.ox || this.baseView.oy !== this.oy)) { this.lastPan = 0; this.needDraw = true; this.baseDirty = true; }
     if (C.highlights.peek()) this.needDraw = true; // pulsing (the base layer redraws while a highlight exists)
+    if (this.pendingPreview) {
+      const pp = this.pendingPreview;
+      this.pendingPreview = null;
+      if (this.drag?.kind === 'move') { this.updatePreview(pp.ids, pp.dx, pp.dy); this.needDraw = true; }
+    }
     if (this.needDraw) {
       this.needDraw = false;
       const t0 = performance.now();
@@ -649,9 +656,10 @@ export class Editor {
     const px = G * s;
     const step = px >= 9 ? 1 : px >= 2.5 ? 5 : 25;
     const [gx0, gy0] = this.toWorld(0, 0), [gx1, gy1] = this.toWorld(this.w, this.h);
-    if (!gpu) {
+    // exports draw no grid at all: they used to emit one empty rect per grid point (a 23 MB SVG path on a big sheet)
+    if (!gpu && !ex) {
       ctx.fillStyle = T.grid; ctx.beginPath();
-      const sz = ex ? 0 : px >= 9 ? 1.5 : 1.2;
+      const sz = px >= 9 ? 1.5 : 1.2;
       for (let gx = Math.floor(gx0 / G / step) * step; gx * G <= gx1; gx += step)
         for (let gy = Math.floor(gy0 / G / step) * step; gy * G <= gy1; gy += step)
           ctx.rect(this.ox + gx * px - sz / 2, this.oy + gy * px - sz / 2, sz, sz);
@@ -1379,7 +1387,7 @@ export class Editor {
           const dx = p[0] - dr.start[0], dy = p[1] - dr.start[1];
           if (dx !== dr.dx || dy !== dr.dy) {
             dr.dx = dx; dr.dy = dy;
-            this.updatePreview(dr.ids, dx, dy);
+            this.pendingPreview = { ids: dr.ids, dx, dy };
           }
         }
       } else if (dr.kind === 'box') { dr.x2 = sx; dr.y2 = sy; }
@@ -1419,7 +1427,7 @@ export class Editor {
   updatePreview(ids: string[], dx: number, dy: number) {
     if (!dx && !dy) { this.preview = null; return; }
     try {
-      const r = applyOp(C.doc.peek(), { op: 'move', ids, dx, dy });
+      const r = { doc: previewMove(C.doc.peek(), ids, dx, dy) };
       this.ctx.save(); this.ctx.setTransform(1, 0, 0, 1, 0, 0);
       const geo = buildGeometryLite(r.doc);
       this.ctx.restore();
@@ -1445,7 +1453,7 @@ export class Editor {
         }
       }
     } else if (dr.kind === 'move') {
-      this.preview = null;
+      this.preview = null; this.pendingPreview = null;
       if (dr.moved && (dr.dx || dr.dy)) {
         // moved wires, labels and flags stay selected under their new ids
         C.moveElements(dr.ids, dr.dx, dr.dy);
