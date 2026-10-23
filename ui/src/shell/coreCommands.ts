@@ -62,6 +62,8 @@ const place = (type: string, variant?: string) => () => { activeTool.value = 'pl
 const tool = (t: string) => () => { activeTool.value = t; editor.setTool(t); };
 const setDock = (t: typeof scopeTab.value) => () => { if (viewMode.value === 'analysis') viewMode.value = 'schematic'; scopeTab.value = t; dockExtra.value = 'none'; };
 const hasSel = () => selection.value.length > 0;
+/** set the current-dot speed and say it: paused, the dots do not move, so the change was invisible */
+const dotSpeed = (v: number) => { setCurrentSpeed(v); showToast(`Current dots ${+currentSpeed.peek().toPrecision(2)}×`, 1500); };
 
 function escape() {
   if (dialog.value) { closeDialog(); return; }
@@ -104,11 +106,11 @@ export function registerCoreCommands() {
     { id: 'view.zoomIn', label: 'Zoom in', hotkey: 'Ctrl+=', menuPath: 'View/Zoom in', group: 1, run: () => editor.zoomIn() },
     { id: 'view.zoomOut', label: 'Zoom out', hotkey: 'Ctrl+-', menuPath: 'View/Zoom out', group: 1, run: () => editor.zoomOut() },
     { id: 'view.fit', label: 'Zoom to fit', hotkey: 'F', scope: 'editor', menuPath: 'View/Fit', group: 1, run: () => editor.zoomFit() },
-    { id: 'view.currentFaster', label: 'Current dots faster', hotkey: ']', menuPath: 'View/Current dots faster', group: 1.5, run: () => setCurrentSpeed(currentSpeed.peek() * 1.5) },
-    { id: 'view.currentSlower', label: 'Current dots slower', hotkey: '[', menuPath: 'View/Current dots slower', group: 1.5, run: () => setCurrentSpeed(currentSpeed.peek() / 1.5) },
-    { id: 'view.currentFit', label: 'Fit current dot speed to selection', hotkey: 'Shift+]', menuPath: 'View/Fit current dots to selection', group: 1.5, run: () => fitCurrentSpeed() },
+    { id: 'view.currentFaster', label: 'Current dots faster', hotkey: ']', menuPath: 'View/Current dots faster', group: 1.5, run: () => dotSpeed(currentSpeed.peek() * 1.5) },
+    { id: 'view.currentSlower', label: 'Current dots slower', hotkey: '[', menuPath: 'View/Current dots slower', group: 1.5, run: () => dotSpeed(currentSpeed.peek() / 1.5) },
+    { id: 'view.currentFit', label: 'Fit current dot speed to selection', hotkey: 'Shift+]', menuPath: 'View/Fit current dots to selection', group: 1.5, run: () => { const before = currentSpeed.peek(); fitCurrentSpeed(); if (currentSpeed.peek() === before) showToast('Fit current dots: run the circuit first (no currents yet).'); else dotSpeed(currentSpeed.peek()); } },
     { id: 'view.resetLayout', label: 'Reset pane sizes', menuPath: 'View/Reset pane sizes', group: 9, run: () => resetLayout() },
-    { id: 'view.currentReset', label: 'Reset current dot speed', menuPath: 'View/Reset current dot speed', group: 1.5, run: () => setCurrentSpeed(1) },
+    { id: 'view.currentReset', label: 'Reset current dot speed', menuPath: 'View/Reset current dot speed', group: 1.5, run: () => dotSpeed(1) },
     { id: 'view.scope', label: 'Scope', hotkey: 'Alt+1', menuPath: 'View/Scope', group: 2, run: setDock('scope') },
     { id: 'view.bode', label: 'Bode plot', hotkey: 'Alt+2', menuPath: 'View/Bode', group: 2, run: setDock('bode') },
     { id: 'view.fft', label: 'FFT', hotkey: 'Alt+3', menuPath: 'View/FFT', group: 2, run: setDock('fft') },

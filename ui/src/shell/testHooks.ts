@@ -1,6 +1,7 @@
 // Hooks used by tools/ui-audit (and handy in the dev console): window.__bs.
 import { runCommand, allCommands } from './commands';
 import { EDITOR_KEYS } from '@/editor/keys';
+import { currentSpeed } from '@/editor/signals';
 import { selection, applyOps, doc, sim, diags, editor } from './adapters';
 import { docDiags, openDoc as openStress, probeRequest } from '@/state/circuit';
 import * as C from '@/state/circuit';
@@ -127,7 +128,7 @@ export function installTestHooks() {
     setup: (k: AnalysisKind) => { analysisKind.value = k; dialog.value = 'simsetup'; },
     wizState: () => wiz.value,
     /** UI state a QA sweep compares before / after a command (tool, theme, toggles, dock tab, activity count, speed) */
-    uiState: () => ({ tool: C.tool.peek(), theme: theme.value, vcolor: voltageColours.value, followAI: followAI.value, scopeTab: scopeTab.value, dock: dockExtra.value, activity: activity.value.length, speed: S.speed.peek() }),
+    uiState: () => ({ tool: C.tool.peek(), theme: theme.value, vcolor: voltageColours.value, followAI: followAI.value, scopeTab: scopeTab.value, dock: dockExtra.value, activity: activity.value.length, speed: S.speed.peek(), dots: currentSpeed.peek() }),
     /** The desktop app's cross-probe path without Tauri: a full WASM transient (every net and part current, as the
      *  native run returns) plus the probed traces read from it; the final value of every series by name. */
     probedFinals: async (extra: BscProbe[], stop: number, maxStep: number) => {
