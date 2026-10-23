@@ -44,8 +44,8 @@ pub fn run(pos: &[String], opts: &[(String, String)], flags: &[String]) -> ExitC
         return ExitCode::from(1);
     }
     if let Some(rp) = opt(&["report", "r"]) {
-        if let Err(e) = std::fs::write(&rp, serde_json::to_string_pretty(&res.report).unwrap_or_default()) {
-            eprintln!("bspice import: cannot write {rp}: {e}.");
+        if let Err(e) = bs_cli::fsx::write_text(std::path::Path::new(&rp), &serde_json::to_string_pretty(&res.report).unwrap_or_default()) {
+            eprintln!("bspice import: {e}");
             return ExitCode::from(1);
         }
     }

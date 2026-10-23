@@ -186,9 +186,10 @@ pub fn queue_startup_files<R: Runtime>(app: &tauri::AppHandle<R>) {
 pub fn on_second_instance<R: Runtime>(app: &tauri::AppHandle<R>, argv: Vec<String>, cwd: String) {
     let files = file_args(&argv.into_iter().skip(1).collect::<Vec<_>>(), Path::new(&cwd));
     if let Some(w) = app.get_webview_window("main") {
-        let _ = w.unminimize();
-        let _ = w.show();
-        let _ = w.set_focus();
+        // the user double-clicked a file: if the window cannot come to the front, at least leave a trace
+        if let Err(e) = w.unminimize().and_then(|_| w.show()).and_then(|_| w.set_focus()) {
+            log!("BetterSPICE: cannot bring the window to the front for a second launch: {e}");
+        }
     }
     if files.is_empty() {
         return;
@@ -249,10 +250,12 @@ pub fn restore_window<R: Runtime>(app: &tauri::AppHandle<R>) {
     if !on_screen(&s, &mons) {
         return; // monitor unplugged or resolution changed: keep the centred default
     }
-    let _ = w.set_size(tauri::PhysicalSize::new(s.w, s.h));
-    let _ = w.set_position(tauri::PhysicalPosition::new(s.x, s.y));
-    if s.maximized {
-        let _ = w.maximize();
+    let placed = w
+        .set_size(tauri::PhysicalSize::new(s.w, s.h))
+        .and_then(|_| w.set_position(tauri::PhysicalPosition::new(s.x, s.y)))
+        .and_then(|_| if s.maximized { w.maximize() } else { Ok(()) });
+    if let Err(e) = placed {
+        log!("BetterSPICE: cannot restore the window size and position ({e}); using the default placement");
     }
 }
 
