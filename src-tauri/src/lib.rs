@@ -128,6 +128,7 @@ pub fn run() {
             desktop::add_recent,
             desktop::clear_recent,
             desktop::take_open_requests,
+            desktop::take_autosave_discarded,
             desktop::set_dirty,
             desktop::close_now,
             desktop::app_info,

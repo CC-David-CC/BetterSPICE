@@ -55,10 +55,20 @@ export function recoverAutosave(): number {
 
 /** Start autosaving (and, unless `recover` is false, reopen what an earlier session left unsaved). */
 export function installAutosave(opts: { recover?: boolean; desktop?: boolean } = {}) {
-  if (opts.recover !== false) recoverAutosave();
-  C.onChange(() => schedule());
-  // saving, closing or switching documents changes `dirty` / `docs` without a document change
-  C.docs.subscribe(() => schedule());
+  const start = () => {
+    if (opts.recover !== false) recoverAutosave();
+    C.onChange(() => schedule());
+    // saving, closing or switching documents changes `dirty` / `docs` without a document change
+    C.docs.subscribe(() => schedule());
+  };
+  if (opts.desktop) {
+    // desktop: after "Don't save" on close the Rust side leaves a marker; the copy is then dropped, not recovered
+    import('@tauri-apps/api/core')
+      .then(({ invoke }) => invoke<boolean>('take_autosave_discarded'))
+      .then(discarded => { if (discarded) { try { localStorage.removeItem(AUTOSAVE_KEY); } catch { /* storage unavailable */ } } })
+      .catch(e => console.warn('take_autosave_discarded failed; recovering the autosave copy', e))
+      .finally(start);
+  } else start();
   if (!opts.desktop) {
     window.addEventListener('beforeunload', e => {
       autosaveNow();

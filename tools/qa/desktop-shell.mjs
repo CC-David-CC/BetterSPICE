@@ -28,6 +28,7 @@ await page.evaluateOnNewDocument(rc => {
         case 'plugin:event|unlisten': return null;
         case 'app_info': return { app: 'BetterSPICE', version: '0.1.0', engine: 'bs-engine', ngspice: 'ngspice not found (run scripts/fetch-ngspice.ps1)', ngspiceFound: false, configDir: 'C:/mock', logFile: 'C:/mock/betterspice.log', controlApi: { listening: false, error: 'Cannot listen on 127.0.0.1:47800: address in use' } };
         case 'recent_files': return [];
+        case 'take_autosave_discarded': return localStorage.getItem('mock.discarded') === '1';
         case 'take_open_requests': return ['C:/mock/explorer.bsc'];
         case 'read_text': if (String(args.path).endsWith('explorer.bsc') || String(args.path).endsWith('second.bsc')) return rc; throw `Cannot read ${args.path}: the file does not exist.`;
         case 'list_examples': return [];
@@ -116,6 +117,17 @@ await ev(() => { window.__mock.cancelSave = false; window.__mock.fail = { set_di
 await sleep(600);
 res.guardFailureToast = await ev(() => document.body.innerText.includes('Unsaved-changes protection is off'));
 await ev(() => { window.__mock.fail = {}; });
+// autosave copy after a close: "Don't save" (Rust marker) drops it, a crash (no marker) reopens it
+const base = new URL('?e2e=1&autosave=1', process.argv.includes('--url') ? process.argv[process.argv.indexOf('--url') + 1] : 'http://localhost:4390/').href;
+for (const discarded of ['1', '0']) {
+  await ev((rc, d) => { localStorage.setItem('bspice.autosave.v1', JSON.stringify({ time: Date.now(), docs: [{ title: 'lost.bsc', path: null, text: rc }] })); localStorage.setItem('mock.discarded', d); }, RC, discarded);
+  await page.goto(base, { waitUntil: 'load' });
+  await page.waitForFunction(() => !!window.__bsState, { timeout: 30000 });
+  await sleep(900);
+  const st = await ev(() => ({ dirtyTabs: window.__bsState.C.docs.peek().filter(t => t.dirty).length, copy: !!localStorage.getItem('bspice.autosave.v1'), asked: window.__mock.calls.some(c => c[0] === 'take_autosave_discarded') }));
+  if (discarded === '1') res.dontSaveDropsAutosave = st.asked && !st.copy && st.dirtyTabs === 0;
+  else res.crashRecoversAutosave = st.asked && st.dirtyTabs === 1;
+}
 const errors = takeErrors();
 console.log(JSON.stringify({ res, dirtyCalls: dirtyCalls.slice(0, 3), tabs: s.tabs, errors }, null, 1));
 await browser.close();

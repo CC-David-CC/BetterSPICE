@@ -18,6 +18,7 @@ const runs = [
   ['editor', ['tools/qa/editor.mjs', '--url', url], /(\d+) failure\(s\)/],
   ['audit', ['tools/ui-audit/audit.mjs', url, '--no-shots'], /(PASS|FAIL): (\d+) problem/],
   ['hotkeys', ['tools/ui-audit/hotkeys.mjs', url, '--check'], /(\d+) conflict/],
+  ['desktop', ['tools/qa/desktop-shell.mjs', '--url', url], null],
   ['ai-bridge', ['tools/qa/ai-bridge.mjs', '--url', url, '--port', '47861'], /mcp-e2e \(\w+\): (\d+) passed, (\d+) failed/],
 ];
 let bad = 0;
