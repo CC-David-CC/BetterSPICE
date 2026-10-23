@@ -389,6 +389,12 @@ mod tests {
         assert!(!on_screen(&WinState { x: 5000, y: 10, w: 1600, h: 1000, maximized: false }, &mons));
         assert!(!on_screen(&WinState { x: 100, y: 1070, w: 1600, h: 1000, maximized: false }, &mons));
         assert!(!on_screen(&WinState { x: 0, y: 0, w: 100, h: 100, maximized: false }, &mons));
+        // a monitor left of / above the primary one has negative coordinates
+        let left = [(-2560, -200, 2560, 1440), (0, 0, 1920, 1080)];
+        assert!(on_screen(&WinState { x: -2400, y: -150, w: 1600, h: 1000, maximized: false }, &left));
+        assert!(!on_screen(&WinState { x: -5000, y: 0, w: 1600, h: 1000, maximized: false }, &left));
+        // no monitors reported (headless / remote session start): keep the default placement
+        assert!(!on_screen(&WinState { x: 100, y: 50, w: 1600, h: 1000, maximized: false }, &[]));
     }
 
     #[test]
@@ -398,9 +404,13 @@ mod tests {
         std::fs::write(dir.join("a.bsc"), "{}").unwrap();
         std::fs::write(dir.join("b.bspart"), "{}").unwrap();
         std::fs::write(dir.join("c.txt"), "").unwrap();
+        std::fs::write(dir.join("Ω фильтр.BSC"), "{}").unwrap();
         let got = file_args(&["a.bsc".into(), "--flag".into(), "b.bspart".into(), "c.txt".into(), "missing.bsc".into()], &dir);
         assert_eq!(got.len(), 2, "{got:?}");
         assert!(got[0].ends_with("a.bsc") && got[1].ends_with("b.bspart"));
+        // Explorer passes absolute paths with spaces, non-ASCII names and any case of the extension
+        let abs = dir.join("Ω фильтр.BSC").to_string_lossy().to_string();
+        assert_eq!(file_args(&[abs.clone()], Path::new("C:\\Windows\\System32")), vec![abs]);
         let _ = std::fs::remove_dir_all(&dir);
     }
 }
