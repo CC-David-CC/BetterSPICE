@@ -12,7 +12,7 @@ pub const USAGE: &str = "bspice models: vendor SPICE model pipeline (docs/MODELS
 
   bspice models validate [--kind diode,npn|all] [--limit N] [--jobs 24] [--force] [--retry-broken]
                          [--mpn NAME] [--catalog ui/public/catalog] [--timeout 60]
-                         [--models-only] [--progress FILE]
+                         [--models-only] [--progress FILE] [--ids FILE]
         run the device-class benches in ngspice (parallel, resumable), write
         ui/public/catalog/model-status/<kind>[-n].json and model-params/<kind>[-n].json;
         --models-only skips subcircuits; --progress FILE lists finished ids so an
@@ -115,6 +115,8 @@ fn validate(opts: &[(String, String)], flags: &[String]) -> i32 {
     let force = flag(opts, flags, "force");
     let retry = flag(opts, flags, "retry-broken");
     let mpn = opt(opts, &["mpn"]).map(|s| s.to_ascii_lowercase());
+    // --ids FILE: rerun exactly these catalog ids (one per line), e.g. the entries a resolver fix made complete
+    let only_ids: Option<std::collections::HashSet<String>> = opt(opts, &["ids"]).map(|f| std::fs::read_to_string(f).unwrap_or_default().lines().map(|l| l.trim().to_string()).filter(|l| !l.is_empty()).collect());
     let models_only = flag(opts, flags, "models-only");
     let progress = opt(opts, &["progress"]).map(std::path::PathBuf::from);
     let done: std::collections::HashSet<String> = progress.as_ref().and_then(|p| std::fs::read_to_string(p).ok()).map(|t| t.lines().map(|l| l.trim().to_string()).collect()).unwrap_or_default();
@@ -141,8 +143,9 @@ fn validate(opts: &[(String, String)], flags: &[String]) -> i32 {
         let mut jobs: Vec<Job> = entries
             .iter()
             .filter(|e| mpn.as_ref().map(|m| e.mpn.to_ascii_lowercase() == *m || e.id == *m).unwrap_or(true))
+            .filter(|e| only_ids.as_ref().map(|s| s.contains(&e.id)).unwrap_or(true))
             .filter(|e| match status.get(&e.id) {
-                _ if force => true,
+                _ if force || only_ids.is_some() => true,
                 None => true,
                 Some(v) => retry && v.get("s").and_then(|s| s.as_str()) == Some("broken"),
             })

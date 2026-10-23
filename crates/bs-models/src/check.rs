@@ -172,7 +172,7 @@ fn check_file(path: &PathBuf, es: &[Entry], out: &mut Vec<Finding>, ok: &mut Vec
             }
             continue;
         };
-        let deck = crate::deck::closure(&lib, def);
+        let deck = crate::deck::closure_full(&mut lib, def);
         let def_enc = match def {
             DefRef::Subckt(i) => lib.subckts[i].encrypted.is_some(),
             DefRef::Model(i) => lib.models[i].encrypted,

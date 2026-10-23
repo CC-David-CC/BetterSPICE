@@ -15,6 +15,8 @@ pub struct Deck {
     pub missing: Vec<(String, usize, usize)>,
     /// The deck contains encrypted content (`(file, line, marker)`).
     pub encrypted: Option<(usize, usize, String)>,
+    /// Models taken from LTspice's implicit standard libraries ([`closure_full`]).
+    pub implicit: Vec<String>,
 }
 
 impl Deck {
@@ -42,6 +44,20 @@ impl Deck {
         }
         None
     }
+}
+
+/// [`closure`], and when something is missing, again after loading LTspice's implicit standard libraries
+/// ([`Library::load_implicit`]); `implicit` lists the names taken from them.
+pub fn closure_full(lib: &mut Library, root: DefRef) -> Deck {
+    let d = closure(lib, root);
+    if d.missing.is_empty() || lib.load_implicit() == 0 {
+        return d;
+    }
+    let mut d = closure(lib, root);
+    let mut names: Vec<String> = d.origin.iter().zip(d.lines.iter()).filter(|(o, _)| o.map(|(f, _)| lib.is_implicit(f)).unwrap_or(false)).filter_map(|(_, l)| l.split_whitespace().nth(1).map(|s| s.to_string())).collect();
+    names.dedup();
+    d.implicit = names;
+    d
 }
 
 /// Collect the transitive closure of `root` in dependency order and emit it.
@@ -100,15 +116,15 @@ pub fn closure(lib: &Library, root: DefRef) -> Deck {
                     let p0 = c.text.trim_start().chars().next().unwrap_or(' ').to_ascii_lowercase();
                     if matches!(p0, 'd' | 'q' | 'm' | 'j' | 'z') {
                         let toks = split_tokens(&c.text);
-                        let pos = match p0 {
-                            'd' => 3,
-                            'j' | 'z' => 4,
-                            _ => 4,
-                        };
                         let any = refs.iter().any(|n| local.contains(&n.to_ascii_lowercase()) || lib.find_model(n, Some(s.file)).map(|j| lib.models[j].parent.is_none()).unwrap_or(false) || lib.find_subckt(n, Some(s.file)).is_some());
                         if !any {
-                            if let Some(t) = toks.get(pos).or(toks.last()) {
-                                deck.missing.push((t.clone(), c.file, c.line));
+                            // name the model token: the last word before the `k=v` parameters that is not a number
+                            // (area) or OFF; a fixed position named the bulk node of 4-terminal MOSFETs
+                            // (`net-_m1-pad3_` in the eSim libraries) instead of the missing model
+                            let head: Vec<&String> = toks.iter().skip(1).take_while(|t| !t.contains('=')).collect();
+                            let model = head.iter().rev().find(|t| crate::text::spice_num(t).is_none() && !t.eq_ignore_ascii_case("off")).or(head.last());
+                            if let Some(t) = model {
+                                deck.missing.push(((*t).clone(), c.file, c.line));
                             }
                         }
                     }

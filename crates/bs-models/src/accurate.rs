@@ -14,7 +14,6 @@
 //! SPICE element (`D`, `Q`, `M`, `J`) with the vendor card instead of the exported default card.
 
 use crate::catalog::{default_search_dirs, Catalog};
-use crate::deck::closure;
 use crate::parse::{DefRef, Library};
 use bs_engine::{Circuit, Diag};
 use std::collections::BTreeSet;
@@ -166,7 +165,7 @@ fn prepare_inner(c: &Circuit, base_dir: &Path, ac_source: Option<&str>, converte
                 libs.len() - 1
             }
         };
-        let lib = &libs[li].1;
+        let lib = &mut libs[li].1;
         let fid = lib.file_index(path).unwrap_or(0);
         let def = lib.find_subckt(model, Some(fid)).map(DefRef::Subckt).or_else(|| lib.find_model(model, Some(fid)).map(DefRef::Model));
         let Some(def) = def else {
@@ -177,7 +176,16 @@ fn prepare_inner(c: &Circuit, base_dir: &Path, ac_source: Option<&str>, converte
             errors.push(err(format!("{}: {} is encrypted ({m}, {}:{line}); ngspice cannot run it.", p.id, model, path.display()), "Pick an unencrypted model of the same part (the catalog lists PSpice versions too).", &p.id));
             continue;
         }
-        let deck = closure(lib, def);
+        // LTspice subcircuits use standard.bjt / .dio / ... models without an .include (Q2N2222, 1N4148)
+        let deck = crate::deck::closure_full(lib, def);
+        let lib: &Library = lib;
+        if !deck.implicit.is_empty() {
+            diags.push(warn(
+                format!("{}: {} uses {} from LTspice's standard library (loaded implicitly, as LTspice does).", p.id, model, deck.implicit.join(", ")),
+                "Nothing to do; add the vendor's own model file to the folder to use it instead.",
+                &p.id,
+            ));
+        }
         if let Some((f, l, m)) = &deck.encrypted {
             errors.push(err(format!("{}: {} contains an encrypted block ({m}, {}:{l}).", p.id, model, lib.display(*f)), "Pick an unencrypted model of the same part.", &p.id));
             continue;

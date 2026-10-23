@@ -197,6 +197,9 @@ pub struct Library {
     model_idx: HashMap<String, Vec<usize>>,
     subckt_idx: HashMap<String, Vec<usize>>,
     loaded: HashMap<PathBuf, usize>,
+    /// Files loaded by [`Library::load_implicit`] (LTspice's standard.* libraries).
+    implicit: Vec<usize>,
+    implicit_tried: bool,
 }
 
 /// Split one physical text into logical cards: (line, text). Handles `+` continuation (also after
@@ -850,6 +853,34 @@ impl Library {
 
     pub fn display(&self, fid: usize) -> &str {
         &self.files[fid].display
+    }
+
+    /// LTspice reads `lib/cmp/standard.bjt`, `.dio`, `.mos` and `.jft` without an `.include`, so LTspice
+    /// subcircuits use Q2N2222, 1N4148, ... without defining them (543 catalog entries used Q2N2222 alone). Loads
+    /// those files from the search directories once; returns how many were loaded. Definitions found later in them
+    /// are reported by [`Library::is_implicit`].
+    pub fn load_implicit(&mut self) -> usize {
+        if self.implicit_tried {
+            return 0;
+        }
+        self.implicit_tried = true;
+        let dirs: Vec<PathBuf> = self.search.iter().filter(|d| d.file_name().map(|n| n.eq_ignore_ascii_case("cmp")).unwrap_or(false)).cloned().collect();
+        for d in dirs {
+            for ext in ["bjt", "dio", "mos", "jft"] {
+                let p = d.join(format!("standard.{ext}"));
+                if p.is_file() {
+                    if let Some(f) = self.load_file(&p) {
+                        self.implicit.push(f);
+                    }
+                }
+            }
+        }
+        self.implicit.len()
+    }
+
+    /// Was file `fid` loaded implicitly (LTspice standard library)?
+    pub fn is_implicit(&self, fid: usize) -> bool {
+        self.implicit.contains(&fid)
     }
 
     /// Index of a file already loaded.

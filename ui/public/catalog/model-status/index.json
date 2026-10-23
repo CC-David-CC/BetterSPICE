@@ -1,5 +1,5 @@
 {
-  "generated": "2026-10-23T16:14:27Z",
+  "generated": "2026-10-23T16:24:58Z",
   "kinds": {
     "comparator": {
       "counts": {
@@ -212,13 +212,13 @@
     },
     "regulator": {
       "counts": {
-        "broken": 1594,
-        "class:approx": 465,
+        "broken": 1593,
+        "class:approx": 466,
         "converted": 218,
         "encrypted": 2110,
-        "fit": 465,
+        "fit": 466,
         "total": 9060,
-        "works": 5138
+        "works": 5139
       },
       "files": [
         "regulator.json"

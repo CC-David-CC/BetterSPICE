@@ -7,7 +7,7 @@
 
 use crate::bench::{self, compared, discrete, engine_pins, put, x_at, y_at, Bench, Class};
 use crate::convert::convert;
-use crate::deck::{closure, Deck};
+use crate::deck::Deck;
 use crate::map::{map_model, numeric, Mapped};
 use crate::ng::{self, Mode, NgFail, Plot};
 use crate::parse::{DefRef, Library};
@@ -208,13 +208,13 @@ impl Worker {
         if !path.is_file() {
             return Outcome::broken(job, format!("Model file {} does not exist (catalog out of date).", path.display()), String::new());
         }
-        let (p, lib) = self.take_library(&path);
-        let o = self.validate_lib(job, &lib, &path);
+        let (p, mut lib) = self.take_library(&path);
+        let o = self.validate_lib(job, &mut lib, &path);
         self.lib = Some((p, lib));
         o
     }
 
-    fn validate_lib(&mut self, job: &Job, lib: &Library, path: &PathBuf) -> Outcome {
+    fn validate_lib(&mut self, job: &Job, lib: &mut Library, path: &PathBuf) -> Outcome {
         let path = path.clone();
         let Some(fid) = lib.file_index(&path).or(if lib.files.is_empty() { None } else { Some(0) }) else {
             return Outcome::broken(job, format!("Cannot read {}.", path.display()), String::new());
@@ -232,7 +232,8 @@ impl Worker {
         let Some(def) = def else {
             return Outcome::broken(job, format!("No .model / .subckt `{}` at {}:{}.", job.mpn, lib.display(fid), job.line), format!("{}:{}", lib.display(fid), job.line));
         };
-        let deck = closure(lib, def);
+        let deck = crate::deck::closure_full(lib, def);
+        let lib: &Library = lib;
         if let Some((f, l, m)) = &deck.encrypted {
             return Outcome { id: job.id.clone(), mpn: job.mpn.clone(), status: "encrypted".into(), reason: format!("{m}: the model body is encrypted."), at: format!("{}:{}", lib.display(*f), l), ..Default::default() };
         }
