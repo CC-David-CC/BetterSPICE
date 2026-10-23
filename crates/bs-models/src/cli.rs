@@ -17,6 +17,11 @@ pub const USAGE: &str = "bspice models: vendor SPICE model pipeline (docs/MODELS
         ui/public/catalog/model-status/<kind>[-n].json and model-params/<kind>[-n].json;
         --models-only skips subcircuits; --progress FILE lists finished ids so an
         interrupted --force run resumes where it stopped
+  bspice models check [--kind K|all] [--jobs N] [--out report.json] [--show 5]
+        every catalog entry resolves: file, definition at its line, type, include closure,
+        pins, encrypted flag; counts per class, source folder and vendor/dialect bucket
+  bspice models reshard                   file model-status / model-params records under the catalog's
+                                          current kinds, drop records of ids no longer in the catalog
   bspice models stats [--kind K]          counts per kind and status from the shards
   bspice models parse <file>              models, subcircuits and diags of a library file (JSON)
   bspice models convert <file> <name>     ngspice-native deck of one model + rules + diags
@@ -41,6 +46,8 @@ pub fn run(pos: &[String], opts: &[(String, String)], flags: &[String]) -> i32 {
         "worker" => pool::worker_main(default_search_dirs()),
         "validate" => validate(opts, flags),
         "stats" => stats(opts),
+        "check" => check_cmd(opts),
+        "reshard" => reshard(opts),
         "parse" => parse_cmd(pos),
         "convert" => convert_cmd(pos),
         "show" => show(pos, opts),
@@ -269,6 +276,180 @@ fn write_index(sd: &Path) -> std::io::Result<()> {
         }
     }
     std::fs::write(sd.join("index.json"), serde_json::to_string_pretty(&json!({ "generated": now_utc(), "kinds": kinds })).unwrap_or_default())
+}
+
+/// Every record of every shard in `dir` (model-status or model-params), whatever kind it was filed under.
+fn load_all_records(dir: &Path) -> (BTreeMap<String, Value>, u64) {
+    let mut out = BTreeMap::new();
+    let mut bytes = 0;
+    if let Ok(rd) = std::fs::read_dir(dir) {
+        for e in rd.flatten() {
+            let n = e.file_name().to_string_lossy().to_string();
+            if !n.ends_with(".json") || n == "index.json" {
+                continue;
+            }
+            bytes += e.metadata().map(|m| m.len()).unwrap_or(0);
+            let Ok(t) = std::fs::read_to_string(e.path()) else { continue };
+            let Ok(v) = serde_json::from_str::<Value>(&t) else { continue };
+            if let Some(m) = v.get("models").and_then(|m| m.as_object()) {
+                for (k, x) in m {
+                    out.insert(k.clone(), x.clone());
+                }
+            }
+        }
+    }
+    (out, bytes)
+}
+
+fn dir_json_bytes(dir: &Path) -> u64 {
+    std::fs::read_dir(dir).map(|rd| rd.flatten().filter(|e| e.file_name().to_string_lossy().ends_with(".json")).map(|e| e.metadata().map(|m| m.len()).unwrap_or(0)).sum()).unwrap_or(0)
+}
+
+/// `bspice models reshard`: file every model-status / model-params record under the kind its catalog entry has now
+/// (a catalog rebuild can move an entry, e.g. a 4-pin "op-amp" building block to `other`) and drop records of ids that
+/// are no longer in the catalog (deduplicated or removed definitions), so nothing is lost or downloaded for nothing.
+fn reshard(opts: &[(String, String)]) -> i32 {
+    let cat = match catalog(opts) {
+        Ok(c) => c,
+        Err(e) => {
+            eprintln!("bspice models reshard: {e}");
+            return 1;
+        }
+    };
+    let sd = cat.dir.join("model-status");
+    let pd = cat.dir.join("model-params");
+    let (status, sb) = load_all_records(&sd);
+    let (params, pb) = load_all_records(&pd);
+    let mut kept = (0usize, 0usize);
+    let mut kinds_now = std::collections::BTreeSet::new();
+    let mut ids_seen = std::collections::HashSet::new();
+    let mut by_kind: BTreeMap<String, (BTreeMap<String, Value>, BTreeMap<String, Value>)> = BTreeMap::new();
+    for k in cat.kinds() {
+        let es = match cat.entries(&k) {
+            Ok(e) => e,
+            Err(e) => {
+                eprintln!("bspice models reshard: {e}");
+                return 1;
+            }
+        };
+        kinds_now.insert(k.clone());
+        let slot = by_kind.entry(k.clone()).or_default();
+        for e in es {
+            ids_seen.insert(e.id.clone());
+            if let Some(s) = status.get(&e.id) {
+                slot.0.insert(e.id.clone(), s.clone());
+                kept.0 += 1;
+            }
+            if let Some(p) = params.get(&e.id) {
+                slot.1.insert(e.id.clone(), p.clone());
+                kept.1 += 1;
+            }
+        }
+    }
+    // remove shards of kinds the catalog no longer has, then write every kind
+    for dir in [&sd, &pd] {
+        if let Ok(rd) = std::fs::read_dir(dir) {
+            for e in rd.flatten() {
+                let n = e.file_name().to_string_lossy().to_string();
+                let stem = n.trim_end_matches(".json");
+                let base = stem.rsplit_once('-').filter(|(_, d)| d.chars().all(|c| c.is_ascii_digit())).map(|(b, _)| b).unwrap_or(stem);
+                if n.ends_with(".json") && n != "index.json" && !kinds_now.contains(base) {
+                    let _ = std::fs::remove_file(e.path());
+                }
+            }
+        }
+    }
+    for (k, (s, p)) in &by_kind {
+        if let Err(e) = write_all(&sd, &pd, k, s, p) {
+            eprintln!("bspice models reshard: cannot write {k}: {e}");
+            return 1;
+        }
+    }
+    let _ = write_index(&sd);
+    let missing = ids_seen.iter().filter(|i| !status.contains_key(*i)).count();
+    println!(
+        "models reshard: status {} -> {} records ({} dropped, {:.1} -> {:.1} MB), params {} -> {} ({:.1} -> {:.1} MB); {missing} catalog entries have no status yet (run `bspice models validate`)",
+        status.len(), kept.0, status.len() - kept.0, sb as f64 / 1e6, dir_json_bytes(&sd) as f64 / 1e6, params.len(), kept.1, pb as f64 / 1e6, dir_json_bytes(&pd) as f64 / 1e6
+    );
+    0
+}
+
+fn check_cmd(opts: &[(String, String)]) -> i32 {
+    let cat = match catalog(opts) {
+        Ok(c) => c,
+        Err(e) => {
+            eprintln!("bspice models check: {e}");
+            return 1;
+        }
+    };
+    let jobs: usize = opt(opts, &["jobs", "j"]).and_then(|s| s.parse().ok()).unwrap_or_else(|| std::thread::available_parallelism().map(|n| n.get()).unwrap_or(4));
+    let show: usize = opt(opts, &["show"]).and_then(|s| s.parse().ok()).unwrap_or(5);
+    let ks = kinds(&cat, opts);
+    let last = std::sync::Mutex::new(Instant::now());
+    let prog = |d: usize, n: usize| {
+        let mut l = last.lock().unwrap();
+        if l.elapsed() > Duration::from_secs(5) || d == n {
+            eprintln!("  models check: {d}/{n} files");
+            *l = Instant::now();
+        }
+    };
+    let rep = match crate::check::check(&cat, &ks, jobs, &prog) {
+        Ok(r) => r,
+        Err(e) => {
+            eprintln!("bspice models check: {e}");
+            return 1;
+        }
+    };
+    println!("models check: {} entries in {} files, {} ok, {:.0} s", rep.entries, rep.files, rep.ok, rep.seconds);
+    for (c, about) in crate::check::CLASSES {
+        let n = rep.by_class.get(*c).copied().unwrap_or(0);
+        println!("  {c:<20} {n:>7}  {about}");
+        for f in rep.findings.iter().filter(|f| f.class == *c).take(show) {
+            println!("      {} [{}] {} | {} | {}", f.mpn, f.kind, f.id, f.detail, f.at);
+        }
+    }
+    let table = |title: &str, m: &BTreeMap<String, BTreeMap<String, usize>>| {
+        println!("
+| {title} | entries | ok | {} |", crate::check::CLASSES.iter().map(|c| c.0).collect::<Vec<_>>().join(" | "));
+        println!("|---|---|---|{}", "---|".repeat(crate::check::CLASSES.len()));
+        for (g, c) in m {
+            let tot: usize = c.values().sum();
+            let cells: Vec<String> = crate::check::CLASSES.iter().map(|k| c.get(k.0).copied().unwrap_or(0).to_string()).collect();
+            println!("| {g} | {tot} | {} | {} |", c.get("ok").copied().unwrap_or(0), cells.join(" | "));
+        }
+    };
+    // buckets for findings: recompute from the entries (findings carry only the group)
+    let mut by_bucket = rep.by_bucket.clone();
+    let mut ids: std::collections::HashMap<&str, &str> = std::collections::HashMap::new();
+    for f in &rep.findings {
+        ids.insert(f.id.as_str(), f.class);
+    }
+    for k in &ks {
+        for e in cat.entries(k).unwrap_or_default() {
+            if let Some(c) = ids.get(e.id.as_str()) {
+                for b in crate::check::buckets_of(&e) {
+                    *by_bucket.entry(b.into()).or_default().entry((*c).into()).or_insert(0) += 1;
+                }
+            }
+        }
+    }
+    table("bucket", &by_bucket);
+    table("source folder", &rep.by_group);
+    if let Some(out) = opt(opts, &["out", "o"]) {
+        let mut v = serde_json::to_value(&rep).unwrap_or(Value::Null);
+        v["by_bucket"] = json!(by_bucket);
+        v["generated"] = json!(now_utc());
+        if let Err(e) = std::fs::write(out, serde_json::to_string(&v).unwrap_or_default()) {
+            eprintln!("bspice models check: cannot write {out}: {e}");
+            return 1;
+        }
+        eprintln!("report: {out}");
+    }
+    if rep.ok == rep.entries {
+        0
+    } else {
+        1
+    }
 }
 
 fn stats(opts: &[(String, String)]) -> i32 {

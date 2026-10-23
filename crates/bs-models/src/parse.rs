@@ -206,6 +206,9 @@ pub fn logical_lines(text: &str) -> Vec<(usize, String)> {
     let mut out: Vec<(usize, String)> = Vec::new();
     let mut in_enc = false;
     let mut in_protect = false;
+    // ICAP/Intusoft libraries (KiCad's Digital Logic/*.LIB) continue the `*FAMILY TTLin ...` metadata comment
+    // with `+ TTLout ...` lines; those belong to the comment, not to the `.subckt` card above it
+    let mut meta_comment = false;
     for (i, raw) in text.lines().enumerate() {
         let ln = i + 1;
         let t = raw.trim_start_matches('\u{feff}');
@@ -233,7 +236,15 @@ pub fn logical_lines(text: &str) -> Vec<(usize, String)> {
             out.push((ln, "$ENCRYPTED .protect".into()));
             continue;
         }
-        if trimmed.is_empty() || trimmed.starts_with('*') || trimmed.starts_with(';') || trimmed.starts_with("//") || trimmed.starts_with('#') {
+        if trimmed.starts_with('*') {
+            meta_comment = upper.starts_with("*FAMILY");
+            continue;
+        }
+        if meta_comment && trimmed.starts_with('+') {
+            continue;
+        }
+        meta_comment = false;
+        if trimmed.is_empty() || trimmed.starts_with(';') || trimmed.starts_with("//") || trimmed.starts_with('#') {
             continue;
         }
         let body = strip_inline_comment(trimmed);
@@ -933,6 +944,16 @@ R1 1 2 1k
         let (_, t, _, p) = parse_model_card(".model Z D IS=1n N=2").unwrap();
         assert_eq!(t, "D");
         assert_eq!(p.len(), 2);
+    }
+
+    #[test]
+    fn family_comment_continuation_is_not_pins() {
+        // KiCad Digital Logic/5400.LIB (ICAP): `+` after `*FAMILY` continues the comment
+        let mut lib = Library::new();
+        let src = ".subckt 54100 c d1 q1\n*FAMILY TTLin TTLin\n+ TTLout TTLout\nR1 c q1 1k\n.ends\n.model Q1 NPN(IS=1e-14\n* comment between continuation lines\n+ BF=200)\n";
+        lib.load_text(Path::new("mem/5400.lib"), src);
+        assert_eq!(lib.subckts[0].pins, vec!["c", "d1", "q1"]);
+        assert_eq!(lib.models[0].get("bf"), Some("200"));
     }
 
     #[test]
