@@ -5,9 +5,9 @@ import * as C from '@/state/circuit';
 import * as S from '@/state/sim';
 import type { BscDoc, BscPart, Diag as EDiag } from '@/engine/types';
 import { logActivity, docTitle, docSaved, highlight as uiHighlight, activeTool, agentPresence, followAI, lastAuthor as uiLastAuthor, type Author } from '@/state/ui';
-import type { AnalysisKind, AnalysisResult, Params, Series } from '@/panels/analysis/types';
-import { synthesize } from '@/panels/analysis/synthetic';
-import { engineTran, engineOp, engineStep, engineFft, stepPlan, withParam, chosen } from '@/panels/analysis/engineRun';
+import type { AnalysisKind, AnalysisResult, Params, Series, Waves } from '@/panels/analysis/types';
+import { synthesize, fftOf } from '@/panels/analysis/synthetic';
+import { engineTran, engineOp, engineStep, engineFft, stepPlan, withParam, chosen, analysisProgress } from '@/panels/analysis/engineRun';
 import { plotted, type NetMap } from '@/panels/analysis/tranCore';
 import { pickProbes, pickBodeProbes, seriesFinder, internalVector, acLive } from '@/panels/analysis/probed';
 import { parseEng } from './format';
@@ -234,8 +234,10 @@ export async function runAnalysis(kind: AnalysisKind, params: Params, tran: Para
       return { kind, waves: { t: r.t, xUnit: 's', series: r.series.filter(s => !missing.includes(s.name)), all: r.all }, elapsedMs: performance.now() - t0, ...(missing.length ? { missing } : {}) };
     }
     case 'op': return withProbes(await engineOp(d), d, extra, params);
-    case 'step': return params.base === 'ac' || params.base === 'dc' ? stepSweep(params.base, d, params, probes, opts.sweep ?? {}) : engineStep(d, params, tran, extra);
-    case 'fft': return engineFft(d, params, tran, extra);
+    case 'step':
+      if (params.base === 'ac' || params.base === 'dc') return stepSweep(params.base, d, params, probes, opts.sweep ?? {});
+      return accurateDesktop(d) ? stepNative(d, params, tran, probes) : engineStep(d, params, tran, extra);
+    case 'fft': return accurateDesktop(d) ? fftNative(d, params, tran, probes) : engineFft(d, params, tran, extra);
     case 'ac': case 'dc': {
       const r = await wasmSweep(kind, params, d);
       return r ? withProbes(r, d, probes, params) : ({ ...synthesize(kind, params), synthetic: true } as AnalysisResult);
@@ -244,17 +246,76 @@ export async function runAnalysis(kind: AnalysisKind, params: Params, tran: Para
   }
 }
 
-/** Parameter step over an AC or DC sweep (WASM engine, the sweep's own setup): every probe once per value. */
+/** Parts with vendor models (as Rust bs_models::accurate::needs_accurate): the desktop app runs such a circuit in
+ *  ngspice with the vendor definitions, which the WASM engine does not have. */
+export function needsAccurate(d: Doc): boolean {
+  return d.parts.some(p => {
+    const q = (p.p ?? {}) as Record<string, unknown>;
+    const s = (k: string) => typeof q[k] === 'string' && q[k] !== '';
+    return (s('model') && ('lib' in q || 'modelId' in q)) || s('modelId') || p.type === 'subckt';
+  });
+}
+/** In the desktop app a parameter step / FFT of a vendor-model circuit runs the same ngspice transient as Simulate
+ *  (the WASM pool would silently use the built-in approximations of those parts). */
+const accurateDesktop = (d: Doc) => D.isDesktop() && needsAccurate(d);
+
+/** Parameter step of a transient in the desktop app's native engine (ngspice for vendor models), one value after the
+ *  other: every probe (or the chosen one) once per value. */
+async function stepNative(d: Doc, p: Params, tran: Params, probes: BscProbe[]): Promise<AnalysisResult> {
+  const t0 = performance.now();
+  const { id, key, values } = stepPlan(d, p);
+  let tRef: Waves['t'] | null = null;
+  const series: Series[] = [];
+  try {
+    for (let k = 0; k < values.length; k++) {
+      analysisProgress.value = k / values.length;
+      const dv = withParam(d, id, key, values[k]);
+      const r = await withProbes(await nativeAnalysis('tran', tran, dv), dv, probes, {});
+      if (r.kind !== 'tran') continue;
+      const w = r.waves;
+      if (!tRef) tRef = w.t;
+      for (const s of chosen(w.series, p.signal)) series.push({ ...s, name: `${s.name} · ${id}.${key} = ${values[k]}`, values: w.t.length === tRef.length ? s.values : resampleTo(w.t, s.values, tRef) });
+    }
+  } finally { analysisProgress.value = null; }
+  return { kind: 'step', ngspice: true, waves: { t: tRef ?? new Float64Array(0), xUnit: 's', series }, elapsedMs: performance.now() - t0 };
+}
+
+/** FFT of a probe from the desktop app's native transient (ngspice for vendor models). */
+async function fftNative(d: Doc, p: Params, tran: Params, probes: BscProbe[]): Promise<AnalysisResult> {
+  const t0 = performance.now();
+  if (!probes.length) return { kind: 'fft', waves: { t: new Float64Array(0), xUnit: 'Hz', xLog: true, series: [] }, elapsedMs: 0 };
+  const r = await withProbes(await nativeAnalysis('tran', tran, d), d, probes, {});
+  if (r.kind !== 'tran') throw new Error('The transient for the FFT returned no waveform.');
+  const stop = parseEng(tran.stop ?? ''), from0 = parseEng(p.from ?? '');
+  const from = Math.min(isFinite(from0) ? from0 : 0.1, (isFinite(stop) ? stop : Number(r.waves.t[r.waves.t.length - 1])) * 0.5);
+  const s = p.signal?.trim() ? chosen(r.waves.series, p.signal)[0] : r.waves.series[0];
+  if (!s) throw new Error(`No signal for ${probes[0].label} in the transient${r.missing?.length ? ` (missing: ${r.missing.join(', ')})` : ''}.`);
+  const t = r.waves.t, i0 = Math.max(0, Array.prototype.findIndex.call(t, (x: number) => x + 1e-15 >= from));
+  if (t.length - i0 < 16) throw new Error('Not enough data for an FFT: use a longer stop time or an earlier "Use data from".');
+  const w = fftOf(Array.prototype.slice.call(t, i0), Array.prototype.slice.call(s.values, i0), p.window || 'hann', Math.max(16, parseEng(p.points ?? '') || 65536));
+  w.series[0].name = `|${s.name}|`;
+  return { kind: 'fft', ngspice: true, waves: w, elapsedMs: performance.now() - t0 };
+}
+
+/** One AC / DC sweep for a parameter step: native (ngspice) for a vendor-model circuit in the desktop app, else WASM. */
+async function sweepOnce(kind: 'ac' | 'dc', p: Params, d: Doc): Promise<AnalysisResult | null> {
+  return accurateDesktop(d) ? nativeAnalysis(kind, p, d) : wasmSweep(kind, p, d);
+}
+
+/** Parameter step over an AC or DC sweep (the sweep's own setup): every probe once per value. */
 async function stepSweep(base: 'ac' | 'dc', d: Doc, p: Params, probes: BscProbe[], sweep: Params): Promise<AnalysisResult> {
   const t0 = performance.now();
   const { id, key, values } = stepPlan(d, p);
   const runs: AnalysisResult[] = [];
-  for (const v of values) {
-    const dv = withParam(d, id, key, v);
-    const r = await wasmSweep(base, sweep, dv);
-    if (!r) throw new Error('A parameter step over an AC / DC sweep needs the WASM engine (ui/src/engine/wasm/pkg); rebuild it with scripts/build-wasm.ps1.');
-    runs.push(await withProbes(r, dv, probes, sweep));
-  }
+  try {
+    for (let k = 0; k < values.length; k++) {
+      analysisProgress.value = k / values.length;
+      const dv = withParam(d, id, key, values[k]);
+      const r = await sweepOnce(base, sweep, dv);
+      if (!r) throw new Error('A parameter step over an AC / DC sweep needs the WASM engine (ui/src/engine/wasm/pkg); rebuild it with scripts/build-wasm.ps1.');
+      runs.push(await withProbes(r, dv, probes, sweep));
+    }
+  } finally { analysisProgress.value = null; }
   const tag = (name: string, k: number) => `${name} · ${id}.${key} = ${values[k]}`;
   if (base === 'ac') {
     const bodes = runs.map(r => (r as Extract<AnalysisResult, { kind: 'ac' }>).bode);

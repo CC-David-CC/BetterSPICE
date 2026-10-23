@@ -448,6 +448,28 @@ await test('desktop (ngspice-shaped): probes resolve by upper-cased, sanitised n
   } finally { await removeMock(); }
 });
 
+await test('desktop, vendor-model circuit: parameter step and FFT run the native (ngspice) transient', async (check, note) => {
+  // R1 "has a vendor model": the desktop app would run this circuit in ngspice, so step / FFT must too
+  const vend = JSON.parse(JSON.stringify(tricky));
+  vend.parts.find(p => p.id === 'R1').p = { r: 1000, model: 'RVENDOR', lib: 'vendor.lib' };
+  await ev(d => window.__qa.open(d), vend);
+  await installMock();
+  try {
+    await ev(() => { const s = window.__bs.setAnalysisParam; s('step', 'param', 'C1.c'); s('step', 'values', '1u, 2u, 4u'); s('step', 'signal', 'V C1'); s('tran', 'stop', '5m'); s('fft', 'from', '0'); s('fft', 'signal', ''); });
+    const n0 = await ev(() => window.__mock.calls.filter(c => c === 'simulate').length);
+    const st = await run('step');
+    const n1 = await ev(() => window.__mock.calls.filter(c => c === 'simulate').length);
+    check(!st.error && st.ngspice && st.series.length === 3 && st.series.every(n => n.startsWith('V C1 · C1.c = ')), `step ${st.error ?? st.series}`);
+    check(n1 - n0 === 3, `one native run per value: ${n1 - n0}`);
+    const vals = await ev(() => window.__bs.A.analysisResult.value.waves.series.map(s => s.values[Math.floor(s.values.length / 4)]));
+    check(new Set(vals.map(v => v.toFixed(6))).size === 3, `the three values differ: ${vals}`);
+    const ff = await run('fft');
+    const n2 = await ev(() => window.__mock.calls.filter(c => c === 'simulate').length);
+    check(!ff.error && ff.ngspice && ff.series[0] === '|V in|' && n2 - n1 === 1, `fft ${ff.error ?? ff.series} (${n2 - n1} runs)`);
+    note(`step ${st.series.length} traces, fft ${ff.points} bins`);
+  } finally { await removeMock(); await ev(() => { window.__bs.setAnalysisParam('step', 'signal', ''); }); }
+});
+
 await test('desktop: progress bar, Cancel, run after cancel, error banner, stale run on circuit switch', async (check, note) => {
   await openEx(EX);
   await installMock({ delay: 2500 });
