@@ -873,6 +873,14 @@ try {
     const t = await ev(() => document.getElementById('toast')?.textContent ?? '');
     fs.rmSync(dir, { recursive: true, force: true });
     check('opening a damaged .bsc says why at once (toast), not only as a diagnostic', /Cannot open damaged\.bsc: The file is not valid JSON/.test(t), t);
+    const t2 = await ev(async () => {
+      const { C } = window.__bsState;
+      await window.__bs.openExamplePath('basics/rc-charge.bsc');
+      C.applyOps({ op: 'set', id: 'R1', key: 'id', value: 'C1' });
+      await new Promise(r => setTimeout(r, 100));
+      return document.getElementById('toast')?.textContent ?? '';
+    });
+    check('a rejected edit of the user (rename R1 to an id in use) shows why', /Edit rejected \(user\).*C1/.test(t2), t2);
   });
 
   /* ---------------------------------------------------------- saved state follows undo / redo */

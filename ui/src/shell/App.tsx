@@ -83,7 +83,8 @@ export function App() {
   useEffect(() => {
     let seen = new Set<object>();
     return docDiags.subscribe(list => {
-      const now = new Set<object>(list.filter(d => d.code === 'E_FILE'));
+      // and an edit of the user's that was rejected (an AI agent gets its rejection back through the API)
+      const now = new Set<object>(list.filter(d => d.code === 'E_FILE' || (d.code === 'E_OP' && d.message.startsWith('Edit rejected (user)'))));
       for (const d of now) if (!seen.has(d)) showToast((d as { message: string }).message, 8000);
       seen = now;
     });
