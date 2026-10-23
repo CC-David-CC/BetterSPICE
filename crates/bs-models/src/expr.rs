@@ -104,6 +104,17 @@ fn map_call(name: &str, a: &[String], rules: &mut Vec<&'static str>, bad: &mut V
             rules.push("pwrs->sgn*pow");
             format!("(sgn({0})*pow(abs({0}), {1}))", a[0], a[1])
         }
+        // PSpice ARCTAN / LTspice atan2: 318 + 12 broken catalog entries ("no such function 'arctan'")
+        ("arctan", 1) => {
+            rules.push("arctan->atan");
+            format!("atan({})", a[0])
+        }
+        ("atan2", 2) => {
+            rules.push("atan2->expression");
+            // quadrant-correct atan2(y, x) from atan (ngspice has no atan2)
+            let (y, x) = (&a[0], &a[1]);
+            format!("((({x}) > 0) ? atan(({y})/({x})) : ((({x}) < 0) ? (atan(({y})/({x})) + ((({y}) >= 0) ? 3.141592653589793 : -3.141592653589793)) : ((({y}) >= 0) ? 1.5707963267948966 : -1.5707963267948966)))")
+        }
         ("stp", 1) => {
             rules.push("stp->ternary");
             format!("(({}) >= 0 ? 1 : 0)", a[0])

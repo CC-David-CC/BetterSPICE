@@ -473,14 +473,26 @@ fn lexical(cx: &mut Ctx, _k: usize, line: &str, _prelude: &mut bool) -> String {
             s = out;
         }
     }
+    // parameter expressions (R/C/L values, X instance parameters, .param / .func) are evaluated once by ngspice's
+    // numparam, which knows neither `temper` / PSpice `TEMP` nor `pi` ("Undefined parameter [temper]" / "[pi]":
+    // 237 + 245 broken catalog entries); behavioural sources keep them (ngspice B-sources have both)
+    let w0 = first_lower(&s);
+    let param_ctx = matches!(w0.chars().next(), Some('r' | 'c' | 'l' | 'x')) || w0 == ".param" || w0 == ".func";
+    let own = |n: &str| cx.env.contains_key(n);
+    let consts: Vec<(&str, &str)> = [("temper", "27"), ("temp", "27"), ("pi", "3.141592653589793")].into_iter().filter(|(n, _)| param_ctx && !own(n)).collect();
     // rewrite expressions inside braces
     if s.contains('{') {
-        s = map_braces(&s, |inner| {
+        let consts2 = consts.clone();
+        s = map_braces(&s, move |inner| {
             let mut rules = vec![];
             let mut bad = vec![];
             let r = rewrite_functions(inner, &mut rules, &mut bad);
             let r = fix_booleans(&r, &mut rules);
-            (r, rules, bad)
+            let r2 = if consts2.is_empty() { r.clone() } else { replace_ident(&r, &consts2) };
+            if r2 != r {
+                rules.push("temper/pi in parameter expressions->constants");
+            }
+            (r2, rules, bad)
         }, cx, _k);
     }
     // .param / .func right sides without braces (LTspice, HSPICE)
@@ -489,6 +501,7 @@ fn lexical(cx: &mut Ctx, _k: usize, line: &str, _prelude: &mut bool) -> String {
         let mut rules = vec![];
         let mut bad = vec![];
         let r = rewrite_functions(&s, &mut rules, &mut bad);
+        let r = if consts.is_empty() { r } else { replace_ident(&r, &consts) };
         for x in rules {
             cx.rule(x);
         }
@@ -1460,6 +1473,15 @@ mod tests {
         let c = conv(".subckt SIOV 1 2 {T=1 C=1p}\nR1 1 2 {1k*T}\nC1 1 2 {C}\n.ends\n.subckt S10K130 1 2 {TOL=0}\nX1 1 2 SIOV {T=1+TOL/100 C=400pF}\n.ends\n", "S10K130");
         let t = c.deck.text();
         assert!(t.contains("X1 1 2 SIOV T={1+TOL/100} C=400pF"), "{t}");
+    }
+
+    #[test]
+    fn numparam_constants_and_arctan() {
+        let c = conv(".subckt T a b\n.param r0=1k\nR1 a b {r0*(1+0.004*(TEMP-27))}\nB1 a b I=arctan(V(a))*1m + 1m*TEMP\nC1 a b {1n*pi}\n.ends\n", "T");
+        let t = c.deck.text();
+        assert!(t.contains("R1 a b {r0*(1+0.004*(27-27))}"), "{t}");
+        assert!(t.contains("C1 a b {1n*3.141592653589793}"), "{t}");
+        assert!(t.contains("atan(V(a))") && t.contains("temper"), "B-sources keep temper: {t}");
     }
 
     #[test]
