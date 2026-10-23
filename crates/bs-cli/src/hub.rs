@@ -450,8 +450,19 @@ impl Hub {
                         let _ = tx.send(json!({"jsonrpc":"2.0","id":null,"error":{"code":-32700,"message":"Parse error: the message is not valid JSON."}}).to_string());
                         continue;
                     };
+                    if v.is_array() {
+                        let _ = tx.send(json!({"jsonrpc":"2.0","id":null,"error":{"code":-32600,"message":"Batch requests are not supported: send one JSON-RPC request per message."}}).to_string());
+                        continue;
+                    }
                     let rid = v.get("id").cloned().unwrap_or(Value::Null);
-                    let method = v.get("method").and_then(|m| m.as_str()).unwrap_or("").to_string();
+                    // a request without a string `method` was forwarded to the window as `` and answered "no window
+                    // is connected" (or nothing at all)
+                    let Some(method) = v.get("method").and_then(|m| m.as_str()).filter(|m| !m.is_empty()).map(|m| m.to_string()) else {
+                        if !rid.is_null() || v.get("result").is_none() && v.get("error").is_none() {
+                            let _ = tx.send(json!({"jsonrpc":"2.0","id":rid,"error":{"code":-32600,"message":"Invalid Request: the message needs a string `method` (see docs/AGENT_API.md)."}}).to_string());
+                        }
+                        continue;
+                    };
                     let params = v.get("params").cloned().unwrap_or(Value::Null);
                     if !authed {
                         if method == "auth" && params.get("token").and_then(|t| t.as_str()) == Some(self.token.as_str()) {

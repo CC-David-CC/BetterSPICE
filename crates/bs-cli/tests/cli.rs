@@ -171,6 +171,16 @@ fn hub_forwards_and_streams_events() {
         });
     }
 
+    // malformed requests get Invalid Request, not "no window" (or silence)
+    {
+        let (mut ws, _) = tungstenite::connect(format!("ws://127.0.0.1:{port}/?token=secret-token-123456")).unwrap();
+        for raw in [r#"{"id":1}"#, r#"{"id":2,"method":5}"#, "[]", "{}"] {
+            ws.send(tungstenite::Message::text(raw)).unwrap();
+            let r: Value = serde_json::from_str(&ws.read().unwrap().into_text().unwrap()).unwrap();
+            assert_eq!(r["error"]["code"], -32600, "{raw}: {r}");
+        }
+    }
+
     // wrong token
     let (mut bad, _) = tungstenite::connect(format!("ws://127.0.0.1:{port}/?token=wrong")).unwrap();
     bad.send(tungstenite::Message::text(json!({"jsonrpc":"2.0","id":1,"method":"get_circuit"}).to_string())).unwrap();
