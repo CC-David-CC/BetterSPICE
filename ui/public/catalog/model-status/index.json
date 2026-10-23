@@ -1,5 +1,5 @@
 {
-  "generated": "2026-10-23T17:19:13Z",
+  "generated": "2026-10-23T17:25:57Z",
   "kinds": {
     "comparator": {
       "counts": {
@@ -138,16 +138,17 @@
     },
     "other": {
       "counts": {
-        "broken": 14795,
+        "broken": 14300,
         "class:approx": 3,
-        "converted": 34297,
+        "converted": 34791,
         "encrypted": 41367,
         "fit": 3,
         "total": 201064,
-        "works": 110605
+        "works": 110606
       },
       "files": [
         "other-1.json",
+        "other-10.json",
         "other-2.json",
         "other-3.json",
         "other-4.json",

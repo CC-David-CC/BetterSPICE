@@ -866,7 +866,86 @@ fn bexpr(cx: &mut Ctx, k: usize, e: &str) -> String {
     for b in bad {
         cx.err(k, format!("`{b}` in a behavioural source has no ngspice equivalent."), &e.clone());
     }
+    let (r, guarded) = guard_negative_powers(&r);
+    if guarded {
+        cx.rule("x^-c->pow(max(x,1e-30),-c)");
+    }
     replace_ident(&r, &[("temp", "temper"), ("time", "time")])
+}
+
+/// `base^-c` with a non-integer constant c: ngspice stops on 0^-c ("0, -0.32209 out of range for ^") even in a
+/// term that is multiplied by 0, which Micro-Cap / LTspice evaluate to 0 (Ayumi tube models gate such terms with
+/// U()). The base is clamped to 1e-30 (a negative base is an error for a non-integer power anyway).
+fn guard_negative_powers(s: &str) -> (String, bool) {
+    let c: Vec<char> = s.chars().collect();
+    let mut i = 0;
+    while i < c.len() {
+        if c[i] != '^' {
+            i += 1;
+            continue;
+        }
+        // exponent: optional spaces, '-', a number literal (with a fraction or an exponent)
+        let mut j = i + 1;
+        while j < c.len() && c[j] == ' ' {
+            j += 1;
+        }
+        if j >= c.len() || c[j] != '-' {
+            i += 1;
+            continue;
+        }
+        let ns = j;
+        j += 1;
+        while j < c.len() && (c[j].is_ascii_digit() || c[j] == '.' || c[j] == 'e' || c[j] == 'E' || ((c[j] == '-' || c[j] == '+') && matches!(c[j - 1], 'e' | 'E'))) {
+            j += 1;
+        }
+        let num: String = c[ns..j].iter().collect();
+        let integer = num[1..].chars().all(|d| d.is_ascii_digit());
+        if num.len() < 2 || integer || crate::text::spice_num(&num).is_none() {
+            i += 1;
+            continue;
+        }
+        // base: a parenthesised group (with its function name) or an identifier / number token
+        let mut b = i;
+        while b > 0 && c[b - 1] == ' ' {
+            b -= 1;
+        }
+        let end = b;
+        if b > 0 && c[b - 1] == ')' {
+            let mut depth = 0;
+            let mut p = b;
+            while p > 0 {
+                p -= 1;
+                if c[p] == ')' {
+                    depth += 1;
+                } else if c[p] == '(' {
+                    depth -= 1;
+                    if depth == 0 {
+                        break;
+                    }
+                }
+            }
+            b = p;
+            while b > 0 && (c[b - 1].is_ascii_alphanumeric() || c[b - 1] == '_') {
+                b -= 1;
+            }
+        } else {
+            while b > 0 && (c[b - 1].is_ascii_alphanumeric() || c[b - 1] == '_' || c[b - 1] == '.') {
+                b -= 1;
+            }
+        }
+        if b == end {
+            i += 1;
+            continue;
+        }
+        let base: String = c[b..end].iter().collect();
+        let rep = format!("pow(max({base}, 1e-30), {num})");
+        let mut out: String = c[..b].iter().collect();
+        out.push_str(&rep);
+        out.extend(&c[j..]);
+        let (rest, _) = guard_negative_powers(&out);
+        return (rest, true);
+    }
+    (s.to_string(), false)
 }
 
 fn replace_ident(s: &str, map: &[(&str, &str)]) -> String {
@@ -1589,6 +1668,13 @@ mod tests {
         assert!(t.contains("V(G,K)") && t.contains("V(A,K)"), "macros expanded into the B-source: {t}");
         assert!(t.to_ascii_lowercase().contains("rx=1k"), "plain params stay: {t}");
         assert!(c.rules.contains_key("node-voltage .param->inlined"));
+    }
+
+    #[test]
+    fn negative_fractional_powers_are_guarded() {
+        assert_eq!(guard_negative_powers("((0.01*max(V(a),0))^-0.322)*2").0, "(pow(max((0.01*max(V(a),0)), 1e-30), -0.322))*2");
+        assert_eq!(guard_negative_powers("x^-2 + y^2").0, "x^-2 + y^2", "integer powers stay");
+        assert_eq!(guard_negative_powers("ep^-1.5e-1").0, "pow(max(ep, 1e-30), -1.5e-1)");
     }
 
     #[test]
