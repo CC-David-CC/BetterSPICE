@@ -5,6 +5,16 @@ import { runCommand } from './commands';
 import { tool } from '@/state/circuit';
 import { CATALOG } from '@/editor/symbols/index';
 import { isDesktop } from '@/agent/desktop';
+import { appInfo } from '@/agent/desktop-shell';
+
+/** The accurate engine as the backend reports it (desktop: ngspice found or not, from app_info). */
+const accurate = computed(() => {
+  if (!isDesktop()) return { text: 'built-in engine', ok: true, tip: 'In the browser Simulate (F5) runs the built-in engine; ngspice comes with the desktop app' };
+  const i = appInfo.value as { mode?: string; ngspiceFound?: boolean; ngspice?: string };
+  if (i.mode !== 'desktop') return { text: 'checking…', ok: true, tip: 'Asking the desktop app whether ngspice is installed' };
+  if (i.ngspiceFound === false) return { text: 'ngspice not found', ok: false, tip: `${i.ngspice ?? 'ngspice is missing'}. Circuits with vendor subcircuit models cannot run in Simulate until ngspice.dll is next to betterspice.exe (vendor\\ngspice\\bin) or BSPICE_NGSPICE points to its folder; the installer ships it.` };
+  return { text: `${i.ngspice?.replace(/^ngspice-?/i, 'ngspice ') ?? 'ngspice'} ready`, ok: true, tip: 'Simulate (F5) runs ngspice for circuits with vendor models' };
+});
 
 /** What the active placing / drawing tool does and how to leave it (null for the select tool). */
 const toolHint = computed<string | null>(() => {
@@ -32,7 +42,7 @@ export function StatusBar() {
   return (
     <footer class={'status' + (toolHint.value ? ' tooling' : '')}>
       <span>Engine <b>Live MNA · {engineName.value === 'wasm' ? 'WASM' : 'JS'}{halted.value ? ' · halted' : ''}</b></span>
-      <span title={isDesktop() ? 'Simulate (F5) runs ngspice 47 for circuits with vendor models' : 'In the browser Simulate (F5) runs the built-in engine; ngspice comes with the desktop app'}>Accurate <b>{isDesktop() ? 'ngspice 47 ready' : 'built-in engine'}</b></span>
+      <span title={accurate.value.tip} class={accurate.value.ok ? undefined : 'warn'}>Accurate <b>{accurate.value.text}</b></span>
       <span class="opt">Step <b>{eng(dt.value, 's')}</b></span><span class="opt">Cost <b>{usPerStep.value ? usPerStep.value.toFixed(1) + ' µs/step' : '–'}</b></span>
       <span class="opt">Nodes <b>{nodeCount.value}</b></span>
       <span class="opt">Render <b>{fps.value ? `${fps.value} fps` : '–'}</b></span>

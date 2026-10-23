@@ -374,6 +374,8 @@ pub async fn app_info<R: Runtime>(app: tauri::AppHandle<R>) -> Value {
         "version": app.package_info().version.to_string(),
         "engine": engine,
         "ngspice": ngspice,
+        // the status bar's "ngspice ready / not found" (it used to say ready either way)
+        "ngspiceFound": bs_ngspice::find_library().is_some(),
         "webview": tauri::webview_version().unwrap_or_else(|e| format!("unknown ({e})")),
         "tauri": tauri::VERSION,
         "os": format!("{} {}", std::env::consts::OS, std::env::consts::ARCH),

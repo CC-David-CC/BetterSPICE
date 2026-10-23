@@ -1662,7 +1662,8 @@ export class Editor {
       C.nudgeSelection(dx, dy);
       return handled();
     }
-    if (k === '.') { S.step(); return handled(); }
+    // one timestep, like Simulate > Step (adapters sim.step) and docs/HOTKEYS.md; S.step() defaults to 50
+    if (k === '.') { S.step(1); return handled(); }
     if (e.shiftKey && k === 'f') { C.startPlacing('fuse'); return handled(); }
     if (e.shiftKey && k === 'w') { C.startBus(); return handled(); }
     if (e.shiftKey && k === 'e') { C.startBusEntry('ne'); return handled(); }
