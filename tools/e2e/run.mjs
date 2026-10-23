@@ -819,6 +819,45 @@ try {
     check('rotating the 341 parts of the big-board replica as a group takes under 3 s and undoes exactly', r.ms < 3000 && r.changed && r.restored, JSON.stringify(r));
   });
 
+  /* ---------------------------------------------------------- autosave + recovery */
+  await run('autosave', async () => {
+    await page.goto(url + '?e2e=1&autosave=1', { waitUntil: 'networkidle0', timeout: 60000 });
+    await page.waitForFunction(() => !!window.__bsState && !!window.__bsEditor, { timeout: 30000 });
+    await sleep(500);
+    const edited = await ev(async () => {
+      const { C } = window.__bsState;
+      C.applyOps({ op: 'add', part: { type: 'res', id: 'RAUTO', at: [70, 40] } });
+      await new Promise(r => setTimeout(r, 2200));
+      const s = localStorage.getItem('bspice.autosave.v1');
+      return { saved: !!s && s.includes('RAUTO'), text: C.serialize() };
+    });
+    // a second window of the same app (same storage) starts: the unsaved circuit comes back in its own tab, unsaved
+    const p2 = await browser.newPage();
+    await p2.setViewport({ width: 1600, height: 1000 });
+    await p2.goto(url + '?e2e=1&autosave=1', { waitUntil: 'networkidle0', timeout: 60000 });
+    await p2.waitForFunction(() => !!window.__bsState && !!window.__bsEditor, { timeout: 30000 });
+    await sleep(500);
+    const rec = await p2.evaluate(async () => {
+      const { C } = window.__bsState;
+      const r = { tabs: C.docs.peek().length, dirty: C.dirty.peek(), text: C.serialize(), toast: document.body.innerText.includes('Recovered 1 unsaved circuit') };
+      C.markSaved('recovered.bsc');
+      await new Promise(r => setTimeout(r, 2200));
+      r.clearedAfterSave = !localStorage.getItem('bspice.autosave.v1');
+      return r;
+    });
+    await p2.close();
+    check('autosave keeps an unsaved circuit and the next start reopens it (unsaved, same content); saving clears the copy',
+      edited.saved && rec.tabs === 2 && rec.dirty && rec.text === edited.text && rec.toast && rec.clearedAfterSave, JSON.stringify({ ...rec, text: rec.text === edited.text, saved: edited.saved }));
+    // leaving the page with unsaved edits asks first (browser)
+    let asked = '';
+    const onDlg = d => { asked = d.type(); d.accept().catch(() => {}); };
+    page.on('dialog', onDlg);
+    await page.click('canvas').catch(() => {}); // a leave prompt needs a user gesture on the page
+    await boot();
+    page.off('dialog', onDlg);
+    check('leaving the page with unsaved edits asks first', asked === 'beforeunload', asked || 'no prompt');
+  });
+
   /* ---------------------------------------------------------- lazily loaded dialogs open a second time */
   await run('lazy dialogs reopen', async () => {
     await boot();

@@ -13,6 +13,8 @@ import { installHotkeys } from './commands';
 import { hotkeysEnabled, uiRequest } from '@/editor';
 import { openCats } from '@/panels/library/Library';
 import { registerCoreCommands } from './coreCommands';
+import { installAutosave } from '@/state/autosave';
+import { isDesktop } from '@/agent/desktop';
 import { MenuBar } from './MenuBar';
 import { Toolbar } from './Toolbar';
 import { StatusBar } from './StatusBar';
@@ -63,6 +65,9 @@ export function App() {
   useEffect(() => {
     loadExamples();
     const q = new URLSearchParams(location.search);
+    // automated runs (puppeteer: navigator.webdriver, ?e2e=1) reload pages with edits on purpose: no recovery or
+    // leave prompt unless ?autosave=1
+    if (!(navigator.webdriver || q.has('e2e')) || q.has('autosave')) installAutosave({ desktop: isDesktop() });
     const d = q.get('dialog'); if (d) dialog.value = d as typeof dialog.value;
     const m = q.get('mode'); if (m) viewMode.value = m as typeof viewMode.value;
     const mn = q.get('menu'); if (mn) openMenu.value = mn;

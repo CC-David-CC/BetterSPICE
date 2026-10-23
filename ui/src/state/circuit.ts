@@ -642,6 +642,17 @@ function restoreTab(id: number) {
   refreshTabInfo();
 }
 
+/** Every open document with unsaved edits (active tab and background tabs), serialised: what autosave keeps. */
+export function dirtyDocs(): { title: string; path: string | null; text: string }[] {
+  const out: { title: string; path: string | null; text: string }[] = [];
+  for (const t of docs.peek()) {
+    if (t.id === activeDoc.peek()) { if (dirty.peek()) out.push({ title: t.title, path: filePath.peek(), text: serialize(root.peek()) }); continue; }
+    const st = tabStates.get(t.id);
+    if (st?.dirty) out.push({ title: t.title, path: st.file, text: serialize(st.root) });
+  }
+  return out;
+}
+
 /** Open a document in a new tab (examples, imports). Returns the tab id, or null when the document is invalid. */
 export function openTab(json: string | object, path: string | null = null, author: Author = 'user'): number | null {
   const prevId = activeDoc.peek();
