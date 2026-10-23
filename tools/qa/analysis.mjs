@@ -55,6 +55,8 @@ await page.evaluate(() => {
     idle: async (ms = 60000) => { const t0 = performance.now(); while (A().analysisBusy.value && performance.now() - t0 < ms) await new Promise(r => setTimeout(r, 30)); return !A().analysisBusy.value; },
     toasts: [],
     doc: () => JSON.parse(JSON.stringify(window.__bsState.C.doc.peek())),
+    // run the live simulation until sim time `until` (seconds), at most 15 s of wall time
+    advance: async until => { const S = window.__bsState.S; S.pause(); const t0 = performance.now(); while (S.time.peek() < until && performance.now() - t0 < 15000) await S.step(500); return S.time.peek(); },
     open: async (d, name = 'qa.bsc') => { window.__bs.openDocJson(d, name); await new Promise(r => setTimeout(r, 150)); },
     // downloads (CSV / PNG) are captured instead of saved
     downloads: [],
@@ -430,6 +432,94 @@ await test('scope stats against known signals (even and uneven sampling)', async
   }
   check(res.flat.freq == null && res.flat.pp === 0 && near(res.flat.avg, 3.3, 1e-12), `flat ${JSON.stringify(res.flat)}`);
   note(`uneven square: avg ${res.sqUneven.avg.toFixed(4)}, rms ${res.sqUneven.rms.toFixed(4)}`);
+});
+
+await test('live scope: stats table, trigger, hold, time /2 x2, scale modes, several scopes, hide', async (check, note) => {
+  await openEx(EX); // V1: 0-5 V pulse, 100 Hz, 50 % duty
+  await page.evaluate(() => window.__bs.run('view.schematic'));
+  await sleep(200);
+  const tab = async name => { await page.evaluate(n => [...document.querySelectorAll('.scope-h .stabs button')].find(b => b.textContent.startsWith(n))?.click(), name); await sleep(150); };
+  await tab('Scope');
+  const win0 = await ev(() => window.__bsState.S.traces.peek().window);
+  // real time, as the user sees it (the live core bins samples at window / 2400; a manual step records coarser)
+  await ev(() => window.__bsState.S.play());
+  await sleep(Math.min(9000, (win0 * 1.3 / (await ev(() => window.__bsState.S.speed.peek()))) * 1000));
+  await ev(() => window.__bsState.S.pause());
+  await ev(() => window.__bs.scopeOpts.setOpts(0, { stats: true }));
+  await sleep(400);
+  const stats = await ev(() => Object.fromEntries([...document.querySelectorAll('.scope-stats tbody tr')].map(r => { const c = [...r.children].map(x => x.textContent.replace(/⁠/g, '')); return [c[0], c.slice(1)]; })));
+  const vin = stats['V in'];
+  note(`window ${win0} s; V in stats ${vin?.join(' | ')}`);
+  const num = s => parseFloat(s);
+  check(vin && /^5\s*V$/.test(vin[0]) && /^0\s*V$/.test(vin[1]) && /^5\s*V$/.test(vin[4]), `V in max/min/p-p: ${vin}`);
+  check(vin && Math.abs(num(vin[5]) - 100) <= 0.5 && /Hz$/.test(vin[5]) && Math.abs(num(vin[6]) - 50) <= 0.5, `V in freq ${vin?.[5]} (100 Hz), duty ${vin?.[6]} (50 %)`);
+  // the window holds about three periods, not a whole number: the average is close to 2.5 V, the RMS to 3.54 V
+  check(vin && Math.abs(num(vin[2]) - 2.5) <= 0.15 && Math.abs(num(vin[3]) - 3.536) <= 0.15, `V in avg ${vin?.[2]} rms ${vin?.[3]}`);
+  // trigger: the newest rising / falling edge that leaves 75 % of a window after it
+  const trig = await ev(() => {
+    const { findTrigger } = window.__bs.scopeOpts;
+    const sc = window.__bsState.S.traceSeries().find(s => s.label === 'V in');
+    const x = sc.t, v = sc.v, w = 0.01;
+    const out = {};
+    for (const edge of ['rise', 'fall']) {
+      const k = findTrigger(x, v, 2.5, edge, w * 0.75);
+      out[edge] = k < 0 ? null : { before: v[k - 1], at: v[k], left: x[x.length - 1] - x[k] };
+    }
+    return out;
+  });
+  check(trig.rise && trig.rise.before < 2.5 && trig.rise.at >= 2.5 && trig.rise.left >= 0.0075, `rising trigger ${JSON.stringify(trig.rise)}`);
+  check(trig.fall && trig.fall.before > 2.5 && trig.fall.at <= 2.5 && trig.fall.left >= 0.0075, `falling trigger ${JSON.stringify(trig.fall)}`);
+  // hold: the legend's last values stop changing while the simulation runs on
+  const legendVals = () => ev(() => [...document.querySelectorAll('.sp .sp-legend .lg b')].map(b => b.textContent).join('|'));
+  await ev(() => window.__bs.scopeOpts.setOpts(0, { hold: true }));
+  await sleep(150);
+  const h0 = await legendVals();
+  await ev(() => window.__qa.advance(window.__bsState.S.time.peek() + 0.0037)); await sleep(300);
+  const h1 = await legendVals();
+  await ev(() => window.__bs.scopeOpts.setOpts(0, { hold: false })); await sleep(300);
+  const h2 = await legendVals();
+  check(h0 === h1 && h1 !== h2, `hold freezes the picture: ${h0} / ${h1} / after release ${h2}`);
+  // time /2 and x2 from the scope menu
+  const menu = async item => {
+    const b = await (await page.$('.sp-plot .wave-plot')).boundingBox();
+    await page.mouse.click(b.x + b.width / 2, b.y + b.height / 2, { button: 'right' }); await sleep(150);
+    await page.evaluate(t => [...document.querySelectorAll('.ctx-menu button')].find(x => x.textContent.includes(t))?.click(), item); await sleep(150);
+  };
+  await menu('Faster');
+  const w1 = await ev(() => window.__bsState.S.traces.peek().window);
+  await menu('Slower'); await menu('Slower');
+  const w2 = await ev(() => window.__bsState.S.traces.peek().window);
+  check(Math.abs(w1 - win0 / 2) < 1e-12 && Math.abs(w2 - win0 * 2) < 1e-12, `window ${win0} -> /2 ${w1} -> x2 x2 ${w2}`);
+  await menu('Faster');
+  // scale: fixed keeps the range, max grows only
+  await menu('Fix current scale'); await sleep(200);
+  const fixedR = await ev(() => [...window.__bs.scopeOpts.heldRanges.entries()].filter(([k]) => k.startsWith('0|')).map(([, r]) => r)[0]);
+  await ev(() => window.__qa.advance(window.__bsState.S.time.peek() + 0.004)); await sleep(300);
+  const fixedR2 = await ev(() => [...window.__bs.scopeOpts.heldRanges.entries()].filter(([k]) => k.startsWith('0|')).map(([, r]) => r)[0]);
+  check(fixedR && JSON.stringify(fixedR) === JSON.stringify(fixedR2), `fixed scale ${JSON.stringify(fixedR)} -> ${JSON.stringify(fixedR2)}`);
+  await menu('Max hold'); await sleep(200);
+  check(await ev(() => window.__bs.scopeOpts.optsOf(0).scale === 'max'), 'max-hold scale set');
+  await menu('Auto fit');
+  // several scopes: + Scope, move a trace, hide one
+  await page.evaluate(() => [...document.querySelectorAll('.scope-h button')].find(b => b.getAttribute('aria-label') === 'Add scope')?.click()); await sleep(200);
+  const panes = await ev(() => document.querySelectorAll('.scope-stack .sp').length);
+  await ev(() => window.__bs.scopes.moveTrace('V C1', 1)); await sleep(300);
+  const legends = await ev(() => [...document.querySelectorAll('.scope-stack .sp')].map(p => [...p.querySelectorAll('.sp-legend .lg')].map(l => l.firstChild?.nextSibling?.textContent ?? l.textContent)));
+  check(panes === 2 && legends[1]?.some(t => /V C1/.test(t)) && !legends[0]?.some(t => /V C1/.test(t)), `two scopes, V C1 moved: ${JSON.stringify(legends)}`);
+  await page.evaluate(() => [...document.querySelectorAll('.scope-stack .sp')][0].querySelector('.sp-legend .lg')?.click()); await sleep(150);
+  check(await ev(() => window.__bs.scopeOpts.optsOf(0).hidden.length === 1 && !!document.querySelector('.scope-stack .sp .lg.off')), 'click a legend chip hides the trace');
+  await ev(() => window.__bs.scopes.removeScope(1)); await sleep(200);
+  check(await ev(() => document.querySelectorAll('.scope-stack .sp').length === 1 && window.__bsState.C.doc.peek().probes.every(p => !p.scope)), 'removing scope 2 moves its traces back');
+  await ev(() => window.__bs.scopeOpts.setOpts(0, { stats: false, hidden: [] }));
+  // Bode and FFT tabs
+  await run('ac'); await page.evaluate(() => window.__bs.run('view.schematic')); await sleep(200);
+  await tab('Bode');
+  check(await ev(() => !!document.querySelector('.dock-body canvas[aria-label="Waveform plot"]') && !/No AC result/.test(document.querySelector('.dock-body').textContent)), 'Bode tab plots the AC result');
+  await tab('FFT');
+  await ev(() => window.__qa.advance(window.__bsState.S.time.peek() + 0.03)); await sleep(400);
+  check(await ev(() => !!document.querySelector('.dock-body canvas[aria-label="Waveform plot"]')), 'FFT tab shows a spectrum');
+  await tab('Scope');
+  await page.evaluate(() => window.__bs.run('view.analysis'));
 });
 
 await test('Scope (live) shows the same probes', async check => {
