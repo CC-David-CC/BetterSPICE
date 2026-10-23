@@ -100,8 +100,11 @@ if (only.includes('fuzz')) {
   const results = [];
   const starts = ['basics/rc-charge.bsc', 'filters/active-high-pass.bsc', 'switching-converters/buck-constant-on-time.bsc', null, 'digital-and-mixed/' + (fs.readdirSync(path.join(root, 'examples/digital-and-mixed'))[0]), 'op-amp-circuits/' + fs.readdirSync(path.join(root, 'examples/op-amp-circuits'))[2]];
   for (let round = 0; round < ROUNDS; round++) {
-    const start = starts[round % starts.length];
-    await ev(async f => { window.__bsState.S.pause(); if (f) await window.__bs.openExamplePath(f); else window.__bsState.C.newDoc(); window.__bsState.C.tool.value = { kind: 'select' }; }, start);
+    // --start <repo file>: fuzz that document instead (opened from its text, never saved), e.g. the big-board replica
+    const startFile = opt('--start', '');
+    const start = startFile || starts[round % starts.length];
+    const text = startFile ? fs.readFileSync(path.join(root, startFile), 'utf8') : null;
+    await ev(async (f, text) => { window.__bsState.S.pause(); if (text) window.__bsState.C.openDoc(text, 'fuzz (read-only copy)'); else if (f) await window.__bs.openExamplePath(f); else window.__bsState.C.newDoc(); window.__bsState.C.tool.value = { kind: 'select' }; }, start, text);
     await sleep(400);
     await ev(() => window.__bsEditor.fit(false));
     await sleep(200);
