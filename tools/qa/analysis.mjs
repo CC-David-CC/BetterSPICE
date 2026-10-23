@@ -326,6 +326,21 @@ await test('Measurements panel (live) agrees with the operating point', async ch
   check(Math.abs(num(meas.R1.v) - (10 - op.vals['V(VOUT)'])) < 0.02, `R1 voltage ${meas.R1.v}`);
 });
 
+await test('placing a probe with a result on screen updates the plot', async check => {
+  await ev(d => window.__qa.open(d), noProbeDoc);
+  await run('ac');
+  const at = noProbeDoc.labels.find(l => l.name === 'C1').at;
+  await ev(at => window.__bsState.S.addProbe({ label: 'V cap', kind: 'v', at }), at);
+  await sleep(300);
+  let r = await ev(() => window.__qa.res());
+  check(same(r.series, ['V cap']) && r.legend.includes('|V cap|'), `ac after placing a probe: ${r.series}`);
+  await run('tran');
+  await ev(at => window.__bsState.S.addProbe({ label: 'V in2', kind: 'v', at }), noProbeDoc.labels.find(l => l.name === 'IN').at);
+  await sleep(300); await ev(() => window.__qa.idle()); await sleep(100);
+  r = await ev(() => window.__qa.res());
+  check(same(r.series, ['V cap', 'V in2']), `tran after placing a probe (quick re-run): ${r.series}`);
+});
+
 await test('Scope (live) shows the same probes', async check => {
   await openEx(EX);
   const live = await ev(async () => { const S = window.__bsState.S; S.pause(); for (let i = 0; i < 20; i++) await S.step(50); return S.traceSeries().map(s => s.label); });

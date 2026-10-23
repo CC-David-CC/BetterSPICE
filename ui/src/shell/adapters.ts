@@ -385,6 +385,23 @@ export async function addTracesFromAll(r: AnalysisResult, extra: BscProbe[]): Pr
   return null;
 }
 
+/** The plotted traces again after the circuit's probes changed (a probe placed or deleted with the result on screen),
+ *  read from a result that kept every signal; null when it did not (the caller runs the analysis again). */
+export async function reprobe(r: AnalysisResult, extra: BscProbe[]): Promise<AnalysisResult | null> {
+  const d = analysisDoc().doc;
+  const probes = plotted(d, extra);
+  const map = probes.some(x => x.kind !== 'i') ? await netMapOf(d) : null;
+  if ((r.kind === 'tran' || r.kind === 'dc') && r.waves.all) {
+    const { out, missing } = pickProbes(r.waves.all, r.waves.t.length, probes, d, map);
+    return { ...r, waves: { ...r.waves, series: out }, missing: missing.map(x => x.label) };
+  }
+  if (r.kind === 'ac' && r.bode.all) {
+    const { out, missing } = pickBodeProbes(r.bode.all, r.bode.f, probes, d, map);
+    return { ...r, bode: { ...r.bode, series: out }, missing: missing.map(x => x.label) };
+  }
+  return null;
+}
+
 /** bs-engine's net map of the circuit (WASM netMap), null when the pkg is missing or fails. */
 async function netMapOf(d: Doc): Promise<NetMap | null> {
   if (!wasmAvailable()) return null;

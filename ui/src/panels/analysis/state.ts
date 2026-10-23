@@ -1,6 +1,6 @@
 // Analysis view state: chosen kind, parameters per kind, last result, cross-probed traces.
 import { signal, effect } from '@preact/signals';
-import { runAnalysis, analysisDoc, addTracesFromAll } from '@/shell/adapters';
+import { runAnalysis, analysisDoc, addTracesFromAll, reprobe } from '@/shell/adapters';
 import { showToast, logActivity, viewMode } from '@/state/ui';
 import { crossProbe, probeRequest, netHighlight, onChange, root, activeDoc, docs, doc } from '@/state/circuit';
 import type { BscProbe, Pt } from '@/engine/types';
@@ -207,6 +207,25 @@ function applyDocDefaults(d: { sim?: { simulate?: { stop?: number; maxStep?: num
   if (!probes.some(x => x.label === p.fft.signal)) p.fft.signal = probes[0]?.label ?? '';
   analysisParams.value = p;
 }
+// A probe placed or deleted (P / Add to scope / Delete) while a result is on screen: the plot follows at once, read
+// from the result when it kept every signal, else by running again when the last run was quick (< 2 s).
+// (compared by content: an edit may copy the document, and with it the probe list)
+const probeKey = () => JSON.stringify(root.peek().probes ?? []);
+let probesSeen = probeKey();
+onChange(e => {
+  if (e.kind === 'load') { probesSeen = probeKey(); return; }
+  const now = probeKey();
+  if (now === probesSeen) return;
+  probesSeen = now;
+  const r = analysisResult.peek();
+  if (!r || r.kind === 'op' || analysisBusy.peek()) return;
+  reprobe(r, extraProbes.peek()).then(nr => {
+    if (analysisResult.peek() !== r) return;
+    if (nr) analysisResult.value = nr;
+    else if (r.elapsedMs < 2000 && (r.kind === 'tran' || r.kind === 'step' || r.kind === 'fft')) { analysisKind.value = r.kind; runCurrentAnalysis(); }
+  }).catch(() => {});
+});
+
 /** Setup of each open document tab: switching tabs (also a 'load') brings back what was typed there, not the defaults. */
 const tabParams = new Map<number, Record<AnalysisKind, Params>>();
 let paramsTab = activeDoc.peek();
