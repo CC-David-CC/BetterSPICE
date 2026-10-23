@@ -4,7 +4,7 @@ import { signal, computed, effect, type Signal } from '@preact/signals';
 import * as C from '@/state/circuit';
 import * as S from '@/state/sim';
 import type { BscDoc, BscPart, Diag as EDiag } from '@/engine/types';
-import { logActivity, docTitle, docSaved, highlight as uiHighlight, activeTool, agentPresence, followAI, lastAuthor as uiLastAuthor, type Author } from '@/state/ui';
+import { logActivity, docTitle, docSaved, highlight as uiHighlight, activeTool, agentPresence, followAI, lastAuthor as uiLastAuthor, showToast, type Author } from '@/state/ui';
 import type { AnalysisKind, AnalysisResult, Params, Series, Waves } from '@/panels/analysis/types';
 import { synthesize, fftOf } from '@/panels/analysis/synthetic';
 import { engineTran, engineOp, engineStep, engineFft, stepPlan, withParam, chosen, analysisProgress } from '@/panels/analysis/engineRun';
@@ -442,7 +442,7 @@ async function netMapOf(d: Doc): Promise<NetMap | null> {
   if (netMaps.has(d)) return netMaps.get(d)!;
   let map: NetMap | null = null;
   try { const m = await loadWasmModule(); map = typeof m.netMap === 'function' ? m.netMap(JSON.stringify(d)) : null; }
-  catch { map = null; }
+  catch (e) { map = null; showToast(`The engine could not map the circuit's nets (${(e as Error)?.message || e}); probes on nets show as not in this run.`, 6000); }
   netMaps.set(d, map);
   return map;
 }

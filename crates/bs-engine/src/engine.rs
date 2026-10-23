@@ -1545,7 +1545,30 @@ impl Engine {
         Ok((g, c))
     }
 
+    /// Device `k`'s share of [`Engine::linearize`] (its G and C entries at the operating point, no gmin shunts): the
+    /// small-signal current through one part in an AC analysis (a diode's or LED's dynamic conductance and junction
+    /// capacitance, which the node voltages alone do not give).
+    pub fn linearize_device(&mut self, k: usize) -> (Vec<f64>, Vec<f64>) {
+        let x = self.x.clone();
+        self.xg.copy_from_slice(&x);
+        let saved = self.st.clone();
+        self.st.freeze();
+        self.load_at_only(Mode::Tran, f64::INFINITY, Some(k));
+        let g = self.vals.clone();
+        self.st.freeze();
+        self.load_at_only(Mode::Tran, 1.0, Some(k));
+        let gc = self.vals.clone();
+        self.st = saved;
+        let c: Vec<f64> = gc.iter().zip(&g).map(|(a, b)| a - b).collect();
+        (g, c)
+    }
+
     fn load_at(&mut self, mode: Mode, h: f64) {
+        self.load_at_only(mode, h, None)
+    }
+
+    /// `load_at` of every device, or of device `only` alone (then without the gmin shunts).
+    fn load_at_only(&mut self, mode: Mode, h: f64, only: Option<usize>) {
         self.vals.iter_mut().for_each(|v| *v = 0.0);
         self.rhs.iter_mut().for_each(|v| *v = 0.0);
         let mut cx = LoadCtx {
@@ -1566,11 +1589,15 @@ impl Engine {
             uic: false,
             max_step: self.max_step,
         };
-        for d in self.devs.iter_mut() {
-            d.load(&mut cx);
+        for (i, d) in self.devs.iter_mut().enumerate() {
+            if only.is_none_or(|k| k == i) {
+                d.load(&mut cx);
+            }
         }
-        for &hh in &self.weak_h {
-            self.vals[hh] += self.opts.gmin;
+        if only.is_none() {
+            for &hh in &self.weak_h {
+                self.vals[hh] += self.opts.gmin;
+            }
         }
         self.vals[0] = 0.0;
     }

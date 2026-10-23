@@ -9,6 +9,77 @@ use crate::matrix::Lu;
 use crate::num::C64;
 use crate::types::{AcResult, AcSeries, OpResult, Series, Waves};
 
+/// Progress and cancel of the batch transients / DC sweeps running in this process, for the desktop app's progress bar
+/// and Cancel button (the Tauri `simulate_progress` / `simulate_cancel` commands). Any thread may poll or cancel.
+pub mod run_state {
+    use std::sync::atomic::{AtomicBool, AtomicU64, AtomicUsize, Ordering};
+    // std::time::Instant::now panics on wasm32-unknown-unknown (the WASM build runs these analyses too)
+    #[cfg(not(target_arch = "wasm32"))]
+    use std::time::Instant;
+    #[cfg(target_arch = "wasm32")]
+    #[derive(Clone, Copy)]
+    struct Instant;
+    #[cfg(target_arch = "wasm32")]
+    impl Instant {
+        fn now() -> Instant {
+            Instant
+        }
+        fn elapsed(&self) -> std::time::Duration {
+            std::time::Duration::ZERO
+        }
+    }
+    use std::sync::Mutex;
+
+    static ACTIVE: AtomicUsize = AtomicUsize::new(0);
+    static CANCEL: AtomicBool = AtomicBool::new(false);
+    static FRAC: AtomicU64 = AtomicU64::new(0);
+    static STARTED: Mutex<Option<Instant>> = Mutex::new(None);
+
+    /// (fraction done 0..1, ms since the first run started) while a run is going; None when idle.
+    pub fn progress() -> Option<(f64, u64)> {
+        if ACTIVE.load(Ordering::SeqCst) == 0 {
+            return None;
+        }
+        let ms = STARTED.lock().ok().and_then(|s| *s).map(|t| t.elapsed().as_millis() as u64).unwrap_or(0);
+        Some((f64::from_bits(FRAC.load(Ordering::SeqCst)), ms))
+    }
+
+    /// Ask the running runs to stop (they return "Simulation cancelled."). False when nothing runs.
+    pub fn cancel() -> bool {
+        if ACTIVE.load(Ordering::SeqCst) == 0 {
+            return false;
+        }
+        CANCEL.store(true, Ordering::SeqCst);
+        true
+    }
+
+    pub(crate) struct Run;
+    impl Drop for Run {
+        fn drop(&mut self) {
+            if ACTIVE.fetch_sub(1, Ordering::SeqCst) == 1 {
+                CANCEL.store(false, Ordering::SeqCst);
+            }
+        }
+    }
+    pub(crate) fn begin() -> Run {
+        if ACTIVE.fetch_add(1, Ordering::SeqCst) == 0 {
+            CANCEL.store(false, Ordering::SeqCst);
+            FRAC.store(0f64.to_bits(), Ordering::SeqCst);
+            if let Ok(mut s) = STARTED.lock() {
+                *s = Some(Instant::now());
+            }
+        }
+        Run
+    }
+    pub(crate) fn tick(frac: f64) -> bool {
+        FRAC.store(frac.clamp(0.0, 1.0).to_bits(), Ordering::SeqCst);
+        CANCEL.load(Ordering::SeqCst)
+    }
+    pub(crate) fn cancelled() -> Vec<crate::diag::Diag> {
+        vec![crate::diag::Diag::error(crate::diag::codes::E_PARAM, "Simulation cancelled.", "Press Simulate to run it again.")]
+    }
+}
+
 /// Integration method for the transient.
 #[derive(Clone, Copy, Debug, Default, PartialEq, Eq, Serialize, Deserialize)]
 #[serde(rename_all = "lowercase")]
@@ -147,6 +218,7 @@ pub fn tran_with(c: &Circuit, stop: f64, max_step: f64, o: &SimOptions) -> Resul
     if !stop.is_finite() || stop <= 0.0 {
         return Err(vec![Diag::error(codes::E_PARAM, format!("Transient stop time {stop} must be a finite number > 0."), "Set a positive, finite stop time.")]);
     }
+    let _run = run_state::begin();
     let mut e = engine(c, o)?;
     let ms = if max_step > 0.0 { max_step } else { stop / 50.0 };
     // a step floor (user max step, or a source / block asking for a tiny one) that cannot be
@@ -217,6 +289,9 @@ pub fn tran_with(c: &Circuit, stop: f64, max_step: f64, o: &SimOptions) -> Resul
             return Err(ds);
         }
         n_steps += 1;
+        if n_steps % 256 == 0 && run_state::tick(e.t / stop) {
+            return Err(run_state::cancelled());
+        }
         if n_steps % 1_000_000 == 0 {
             let per_step = (e.t - t_mark) / 1e6;
             let left = (stop - e.t) / per_step.max(f64::MIN_POSITIVE);
@@ -327,6 +402,24 @@ pub fn ac_with(c: &Circuit, source: &str, f_start: f64, f_stop: f64, pts_per_dec
     for net in 1..nn {
         out.series.push(AcSeries { name: format!("V({})", c.nets[net].name), mag_db: vec![], phase_deg: vec![] });
     }
+    // diode / LED currents I(id): the node voltages alone do not give them (their small-signal conductance and
+    // junction capacitance depend on the operating point), so keep each one's linearized row at its pin-0 node
+    // (pin 1 with the sign flipped when pin 0 is ground): I = sum (G + jwC)[row][col] * x[col]
+    let pos = e.pattern().pos.clone();
+    let mut dev_rows: Vec<(usize, f64, Vec<(usize, f64, f64)>)> = vec![];
+    for (i, p) in c.parts.iter().enumerate() {
+        if !matches!(p.kind.as_str(), "diode" | "led") || p.nets.len() != 2 {
+            continue;
+        }
+        let (row, sign) = if p.nets[0] != 0 { (p.nets[0], 1.0) } else { (p.nets[1], -1.0) };
+        if row == 0 {
+            continue;
+        }
+        let (gd, cd) = e.linearize_device(i);
+        let ent: Vec<(usize, f64, f64)> = (1..pos.len()).filter(|&h| pos[h].0 == row && (gd[h] != 0.0 || cd[h] != 0.0)).map(|h| (pos[h].1, gd[h], cd[h])).collect();
+        out.series.push(AcSeries { name: format!("I({})", p.id), mag_db: vec![], phase_deg: vec![] });
+        dev_rows.push((out.series.len() - 1, sign, ent));
+    }
     let br = e.devs[si].branch();
     let (pa, pb) = (c.parts[si].nets[0], c.parts[si].nets[1]);
     let mut vals = vec![C64::default(); g.len()];
@@ -359,6 +452,16 @@ pub fn ac_with(c: &Circuit, source: &str, f_start: f64, f_stop: f64, pts_per_dec
             let s = &mut out.series[net - 1];
             s.mag_db.push((20.0 * v.norm().max(1e-300).log10()).max(-300.0));
             s.phase_deg.push(v.arg().to_degrees());
+        }
+        for (si, sign, ent) in &dev_rows {
+            let mut i = C64::default();
+            for &(col, gv, cv) in ent {
+                i += C64::new(gv, w * cv) * rhs[col];
+            }
+            i = i * C64::new(*sign, 0.0);
+            let s = &mut out.series[*si];
+            s.mag_db.push((20.0 * i.norm().max(1e-300).log10()).max(-300.0));
+            s.phase_deg.push(i.arg().to_degrees());
         }
     }
     out.diags = std::mem::take(&mut e.diags);
@@ -393,7 +496,11 @@ pub fn dc_sweep_with(c: &Circuit, source: &str, start: f64, stop: f64, step: f64
     }
     let npts = ((stop - start) / step + 1e-9).floor() as usize + 1;
     let mut pin_i = Vec::new();
+    let _run = run_state::begin();
     for k in 0..npts {
+        if run_state::tick(k as f64 / npts as f64) {
+            return Err(run_state::cancelled());
+        }
         let v = start + step * k as f64;
         if !e.devs[si].set_dc(v) {
             return Err(vec![Diag::error(codes::E_PARAM, format!("{source} cannot be swept."), "Pick an independent source.").with_parts([source.to_string()])]);

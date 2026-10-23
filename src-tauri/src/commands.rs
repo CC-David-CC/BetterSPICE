@@ -169,18 +169,31 @@ pub async fn simulate(json: Option<String>, doc: Option<Value>, analysis: String
     }
 }
 
-/// Progress of the ngspice run in flight (accurate-mode Simulate): `{busy, queued, status, percent, elapsed_ms}`.
-/// Polled by the UI's progress bar; cheap and safe while `simulate` runs on its worker thread.
+/// Progress of the run in flight: `{busy, queued, status, percent, elapsed_ms, engine}`, `engine` "ngspice"
+/// (accurate mode) or "bs-engine" (a plain circuit's transient / DC sweep). Polled by the UI's progress bar; cheap and
+/// safe while `simulate` runs on its worker thread.
 #[tauri::command]
 pub fn simulate_progress() -> Value {
-    serde_json::to_value(bs_ngspice::progress()).unwrap_or(Value::Null)
+    let ng = bs_ngspice::progress();
+    if !ng.busy {
+        if let Some((frac, ms)) = bs_engine::analysis::run_state::progress() {
+            return serde_json::json!({ "busy": true, "queued": 0, "status": "", "percent": frac * 100.0, "elapsed_ms": ms, "engine": "bs-engine" });
+        }
+    }
+    let mut v = serde_json::to_value(ng).unwrap_or(Value::Null);
+    if let Some(o) = v.as_object_mut() {
+        o.insert("engine".into(), Value::from("ngspice"));
+    }
+    v
 }
 
-/// Cancel the ngspice run in flight; its `simulate` call then rejects with "Simulation cancelled.".
-/// Returns false when nothing was running.
+/// Cancel the run in flight (ngspice, or a plain circuit's bs-engine transient / DC sweep); its `simulate` call then
+/// rejects with "Simulation cancelled.". Returns false when nothing was running.
 #[tauri::command]
 pub fn simulate_cancel() -> bool {
-    bs_ngspice::cancel()
+    let ng = bs_ngspice::cancel();
+    let be = bs_engine::analysis::run_state::cancel();
+    ng || be
 }
 
 /// Validate a circuit: every Diag (errors and warnings) as JSON.
@@ -254,6 +267,11 @@ pub async fn verify_circuit(json: String, path: Option<String>) -> Result<Value,
         .map_err(|e| format!("The verification worker stopped unexpectedly: {e}."))
 }
 
+/// Tests that run simulations take turns: ngspice and bs-engine progress are process-global and simulate_cancel stops
+/// every run.
+#[cfg(test)]
+pub(crate) static SIM_TEST_LOCK: std::sync::Mutex<()> = std::sync::Mutex::new(());
+
 #[cfg(test)]
 mod simulate_tests {
     use super::*;
@@ -264,6 +282,7 @@ mod simulate_tests {
     /// list, and progress / cancel answer while idle.
     #[test]
     fn simulate_command_shapes_and_idle_progress() {
+        let _one = super::SIM_TEST_LOCK.lock().unwrap_or_else(|e| e.into_inner());
         let dir = std::env::temp_dir().join(format!("bs-tauri-sim-{}", std::process::id()));
         std::fs::create_dir_all(&dir).unwrap();
         std::fs::write(dir.join("v.lib"), "* vendor\n.subckt BUF in out vcc vee\nE1 mid 0 in 0 1\nR9 mid out 1\nR1 vcc vee 10k\n.ends\n").unwrap();
@@ -300,6 +319,24 @@ mod simulate_tests {
         assert!(r["node_v"].as_array().is_some_and(|v| !v.is_empty()), "{r}");
         let e = rt(simulate(None, None, "op".into(), None, None)).unwrap_err();
         assert!(e[0]["message"].as_str().unwrap().contains("needs the circuit"), "{e}");
+        // a plain circuit's long transient: progress from bs-engine, Cancel stops it, the next run works
+        let rc = r#"{"bsc":1,"name":"rc","parts":[{"id":"V1","type":"vpulse","pins":[[0,0],[0,4]],"p":{"v1":0,"v2":1,"period":1e-5}},{"id":"R1","type":"res","pins":[[0,0],[4,0]],"p":{"r":1000}},{"id":"C1","type":"cap","pins":[[4,0],[4,4]],"p":{"c":1e-9}},{"id":"G","type":"gnd","pins":[[0,4]]}],"wires":[[0,4,4,4]],"labels":[]}"#;
+        let h = std::thread::spawn(move || tauri::async_runtime::block_on(simulate(Some(rc.into()), None, "tran".into(), Some(json!({"stop": "2", "maxStep": "1u"})), None)));
+        let t0 = std::time::Instant::now();
+        let p = loop {
+            let p = simulate_progress();
+            if p["busy"] == json!(true) && p["percent"].as_f64().is_some_and(|x| x > 0.0) {
+                break p;
+            }
+            assert!(t0.elapsed() < std::time::Duration::from_secs(20), "no progress");
+            std::thread::sleep(std::time::Duration::from_millis(5));
+        };
+        assert_eq!(p["engine"], "bs-engine", "{p}");
+        assert!(simulate_cancel());
+        let e = h.join().unwrap().expect_err("cancelled");
+        assert!(e[0]["message"].as_str().unwrap().contains("cancelled"), "{e}");
+        assert_eq!(simulate_progress()["busy"], json!(false));
+        assert!(rt(simulate(Some(rc.into()), None, "tran".into(), Some(json!({"stop": "100u", "maxStep": "1u"})), None)).is_ok());
         let _ = std::fs::remove_dir_all(&dir);
     }
 }
