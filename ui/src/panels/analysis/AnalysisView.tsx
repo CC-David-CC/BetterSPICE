@@ -54,8 +54,8 @@ function panesByUnit(w: Waves): Pane[] {
   return [...map.values()];
 }
 
-/** Save a CSV: the Save dialog in the desktop app, a download in the browser. */
-async function saveCsv(name: string, text: string) {
+/** Save a CSV: the Save dialog in the desktop app, a download in the browser (analysis plots, OP table, live scopes). */
+export async function saveCsv(name: string, text: string) {
   try {
     if (D.isDesktop()) { const p = await D.saveFile(text, null, name, [{ name: 'CSV', extensions: ['csv'] }]); if (p) showToast(`Saved ${p}`); }
     else { downloadText(name, text, 'text/csv'); showToast(`Saved ${name}`); }

@@ -530,6 +530,7 @@ async function installMock(opts = {}) {
         }
         if (cmd === 'simulate_progress') return st.pending ? { busy: true, queued: 0, status: 'tran 42 %', percent: Math.min(99, (performance.now() - st.started) / st.delay * 100), elapsed_ms: performance.now() - st.started } : { busy: false, queued: 0, status: '', percent: null, elapsed_ms: 0 };
         if (cmd === 'simulate_cancel') { st.cancels++; if (st.pending) { st.pending(); return true; } return false; }
+        if (cmd === 'save_file') { st.saved = args; return 'C:/out/' + (args.suggestedName ?? 'x'); }
         return null;
       },
     };
@@ -633,6 +634,34 @@ await test('desktop, vendor-model circuit: parameter step and FFT run the native
     check(!ff.error && ff.ngspice && ff.series[0] === '|V in|' && n2 - n1 === 1, `fft ${ff.error ?? ff.series} (${n2 - n1} runs)`);
     note(`step ${st.series.length} traces, fft ${ff.points} bins`);
   } finally { await removeMock(); await ev(() => { window.__bs.setAnalysisParam('step', 'signal', ''); }); }
+});
+
+await test('desktop: CSV export of a plot and of a live scope goes through the Save dialog', async check => {
+  await openEx(EX);
+  await installMock();
+  try {
+    await run('tran');
+    await ev(() => { window.__qa.toasts.length = 0; window.__qa.downloads.length = 0; });
+    await page.click('main.analysis button[aria-label="Export CSV"]'); await sleep(300);
+    const s = await ev(() => ({ saved: window.__mock.saved, toasts: window.__qa.toasts.slice(), dl: window.__qa.downloads.length }));
+    check(s.saved?.suggestedName === 'tran.csv' && s.saved.text.split('\n')[0] === ['s', ...probes].join(',') && s.dl === 0, `analysis CSV: ${JSON.stringify({ ...s, saved: s.saved?.suggestedName })}`);
+    check(s.toasts.some(t => /Saved C:\/out\/tran\.csv/.test(t)), `toast ${s.toasts}`);
+    // live scope: right-click menu, Export CSV
+    await page.evaluate(() => window.__bs.run('view.schematic'));
+    await ev(async () => { const S = window.__bsState.S; for (let i = 0; i < 10; i++) await S.step(50); });
+    await sleep(300);
+    const plot = await page.$('.sp-plot .wave-plot');
+    if (plot) {
+      const b = await plot.boundingBox();
+      await page.mouse.click(b.x + b.width / 2, b.y + b.height / 2, { button: 'right' });
+      await sleep(200);
+      await page.evaluate(() => [...document.querySelectorAll('.ctx-menu button')].find(x => /Export CSV/.test(x.textContent))?.click());
+      await sleep(300);
+    }
+    const sc = await ev(() => window.__mock.saved);
+    check(!!plot && sc?.suggestedName === 'scope1.csv' && /^t,/.test(sc.text), `scope CSV: ${sc?.suggestedName}`);
+    await page.evaluate(() => window.__bs.run('view.analysis'));
+  } finally { await removeMock(); }
 });
 
 await test('desktop: progress bar, Cancel, run after cancel, error banner, stale run on circuit switch', async (check, note) => {
