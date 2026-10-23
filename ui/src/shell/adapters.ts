@@ -445,7 +445,8 @@ async function nativeAnalysis(kind: 'tran' | 'op' | 'ac' | 'dc', p: Params, d: D
   }
   // a successful run clears the previous run's errors and shows its warnings (ngspice's "timestep too small", a long
   // run that kept only the probed signals)
-  const warns = D.normalizeDiags(r.diags ?? []).filter(x => x.severity === 'warning');
+  // (ngspice runs only: a bs-engine run repeats the live engine's own validation warnings, already in Diagnostics)
+  const warns = r.engine === 'ngspice' ? D.normalizeDiags(r.diags ?? []).filter(x => x.severity === 'warning') : [];
   if (warns.length || C.docDiags.peek().some(x => x.source === 'native')) C.docDiags.value = [...C.docDiags.peek().filter(x => x.source !== 'native'), ...warns];
   const limited = warns.some(x => x.code === 'W_SAVE_PROBES');
   const ms = performance.now() - t0;
