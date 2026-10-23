@@ -395,6 +395,24 @@ pub fn ac_with(c: &Circuit, source: &str, f_start: f64, f_stop: f64, pts_per_dec
     for net in 1..nn {
         out.series.push(AcSeries { name: format!("V({})", c.nets[net].name), mag_db: vec![], phase_deg: vec![] });
     }
+    // diode / LED currents I(id): the node voltages alone do not give them (their small-signal conductance and
+    // junction capacitance depend on the operating point), so keep each one's linearized row at its pin-0 node
+    // (pin 1 with the sign flipped when pin 0 is ground): I = sum (G + jwC)[row][col] * x[col]
+    let pos = e.pattern().pos.clone();
+    let mut dev_rows: Vec<(usize, f64, Vec<(usize, f64, f64)>)> = vec![];
+    for (i, p) in c.parts.iter().enumerate() {
+        if !matches!(p.kind.as_str(), "diode" | "led") || p.nets.len() != 2 {
+            continue;
+        }
+        let (row, sign) = if p.nets[0] != 0 { (p.nets[0], 1.0) } else { (p.nets[1], -1.0) };
+        if row == 0 {
+            continue;
+        }
+        let (gd, cd) = e.linearize_device(i);
+        let ent: Vec<(usize, f64, f64)> = (1..pos.len()).filter(|&h| pos[h].0 == row && (gd[h] != 0.0 || cd[h] != 0.0)).map(|h| (pos[h].1, gd[h], cd[h])).collect();
+        out.series.push(AcSeries { name: format!("I({})", p.id), mag_db: vec![], phase_deg: vec![] });
+        dev_rows.push((out.series.len() - 1, sign, ent));
+    }
     let br = e.devs[si].branch();
     let (pa, pb) = (c.parts[si].nets[0], c.parts[si].nets[1]);
     let mut vals = vec![C64::default(); g.len()];
@@ -427,6 +445,16 @@ pub fn ac_with(c: &Circuit, source: &str, f_start: f64, f_stop: f64, pts_per_dec
             let s = &mut out.series[net - 1];
             s.mag_db.push((20.0 * v.norm().max(1e-300).log10()).max(-300.0));
             s.phase_deg.push(v.arg().to_degrees());
+        }
+        for (si, sign, ent) in &dev_rows {
+            let mut i = C64::default();
+            for &(col, gv, cv) in ent {
+                i += C64::new(gv, w * cv) * rhs[col];
+            }
+            i = i * C64::new(*sign, 0.0);
+            let s = &mut out.series[*si];
+            s.mag_db.push((20.0 * i.norm().max(1e-300).log10()).max(-300.0));
+            s.phase_deg.push(i.arg().to_degrees());
         }
     }
     out.diags = std::mem::take(&mut e.diags);

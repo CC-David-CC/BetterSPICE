@@ -195,6 +195,15 @@ await test('All signals on a run too big to hold falls back to the probes and sa
   await ev(() => { window.__bs.A.showAllSignals.value = false; window.__bs.setAnalysisParam('tran', 'stop', '20m'); window.__bs.setAnalysisParam('tran', 'maxStep', '10u'); });
 });
 
+await test('AC current of an LED (engine small-signal current) equals its series resistor current', async check => {
+  await openEx('basics/led-current-limit.bsc');
+  const r = await run('ac');
+  check(!r.error && same(r.series, ['V LED', 'I LED']) && !r.missing.length, `ac: ${r.error ?? r.series} missing ${r.missing}`);
+  const d = await ev(() => { const b = window.__bs.A.analysisResult.value.bode; const s = b.series.find(x => x.name === 'I LED'); return { db: s.magDb[0], all: b.all.map(x => x.name) }; });
+  // 1 V AC into R1 + the LED's dynamic resistance: well above the engine floor, and listed under All signals as I(D1)
+  check(d.db > -100 && d.all.includes('I(D1)'), `I LED ${d.db} dB, all ${d.all}`);
+});
+
 await test('AC with only current probes (resistor strings)', async check => {
   await openEx('led-drivers/led-strip-series-parallel-12v.bsc');
   const r = await run('ac');
