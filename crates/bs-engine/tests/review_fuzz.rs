@@ -153,18 +153,34 @@ fn mutated_examples_never_panic() {
             if std::env::var("FUZZ_TRACE").is_ok() {
                 eprintln!("RUN {} :: {}", f.file_name().unwrap().to_string_lossy(), what.join("; "));
             }
-            let res = std::panic::catch_unwind(|| {
-                let Ok(c) = load(&json) else { return };
-                let _ = analysis::op(&c);
-                let _ = analysis::tran(&c, stop, (stop / 20.0).min(1e-6));
+            // Ok(None): fine; Ok(Some(what)): a result that claims success holds NaN / inf (silent failure)
+            let res = std::panic::catch_unwind(|| -> Option<&'static str> {
+                let fin = |v: &[f64]| v.iter().all(|x| x.is_finite());
+                let Ok(c) = load(&json) else { return None };
+                if let Ok(op) = analysis::op(&c) {
+                    if !fin(&op.node_v) || !op.pin_i.iter().all(|p| fin(p)) {
+                        return Some("op");
+                    }
+                }
+                if let Ok(w) = analysis::tran(&c, stop, (stop / 20.0).min(1e-6)) {
+                    if !w.series.iter().all(|s| fin(&s.values)) {
+                        return Some("tran");
+                    }
+                }
                 if let Ok(mut l) = Live::new(&c) {
-                    let _ = l.advance(stop, 1e3);
+                    let r = l.advance(stop, 1e3);
+                    if !r.stopped && !fin(&l.frame().node_v) {
+                        return Some("live");
+                    }
                     let _ = l.edit(&c);
                 }
+                None
             });
             runs += 1;
-            if res.is_err() {
-                bad.push(format!("{} :: {}", f.file_name().unwrap().to_string_lossy(), what.join("; ")));
+            match res {
+                Err(_) => bad.push(format!("{} :: {}", f.file_name().unwrap().to_string_lossy(), what.join("; "))),
+                Ok(Some(a)) => bad.push(format!("{} :: {} :: {a} result holds NaN / inf without an error", f.file_name().unwrap().to_string_lossy(), what.join("; "))),
+                Ok(None) => {}
             }
         }
     }
