@@ -108,7 +108,10 @@ fn store_recent<R: Runtime>(app: &tauri::AppHandle<R>, st: &DesktopState, list: 
     }
     let dir = config_dir();
     std::fs::create_dir_all(&dir)
-        .and_then(|_| std::fs::write(recent_path(), serde_json::to_string_pretty(&list).unwrap_or_default()))
+        .map_err(|e| e.to_string())
+        // atomic: a reader (another window state save, a second process) never sees a half-written list, which then
+        // looked damaged and was set aside
+        .and_then(|_| bs_cli::fsx::write_text(&recent_path(), &serde_json::to_string_pretty(&list).unwrap_or_default()))
         .map_err(|e| format!("Cannot save the recent files list {}: {e}. Check that {} is writable.", recent_path().display(), dir.display()))
 }
 
@@ -265,7 +268,7 @@ pub fn save_window<R: Runtime>(w: &tauri::Window<R>) {
             s.h = z.height;
         }
     }
-    if let Err(e) = std::fs::create_dir_all(config_dir()).and_then(|_| std::fs::write(win_path(), serde_json::to_string(&s).unwrap_or_default())) {
+    if let Err(e) = std::fs::create_dir_all(config_dir()).map_err(|e| e.to_string()).and_then(|_| bs_cli::fsx::write_text(&win_path(), &serde_json::to_string(&s).unwrap_or_default())) {
         log!("BetterSPICE: cannot save the window position to {}: {e}", win_path().display());
     }
 }

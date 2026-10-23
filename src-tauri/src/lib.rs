@@ -29,6 +29,7 @@ mod commands;
 mod desktop;
 mod import; // AG8: import_file
 mod models;
+mod packed;
 mod report;
 mod watcher;
 #[cfg(test)]
@@ -93,6 +94,7 @@ pub fn run() {
             commands::simulate,
             commands::simulate_progress,
             commands::simulate_cancel,
+            packed::simulate_packed,
             models::simulate_accurate, models::needs_accurate,
             commands::validate,
             import::import_file,
