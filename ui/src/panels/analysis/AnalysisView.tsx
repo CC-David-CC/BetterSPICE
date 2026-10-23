@@ -97,6 +97,28 @@ function toCsv(x: ArrayLike<number>, xName: string, cols: { name: string; values
   return lines.join('\n');
 }
 
+const OP_PAGE = 300;
+/** Most traces "All signals" draws at once. */
+const ALL_CAP = 120;
+/** Operating-point table: every row (probes first), filterable; a board-sized circuit (thousands of rows) renders the
+ *  first rows until asked, so the table appears at once. */
+function OpTable({ rows }: { rows: { name: string; value: number; unit: string }[] }) {
+  const [q, setQ] = useState('');
+  const [all, setAll] = useState(false);
+  const f = q.trim().toLowerCase();
+  const hit = f ? rows.filter(x => x.name.toLowerCase().includes(f)) : rows;
+  const show = all ? hit : hit.slice(0, OP_PAGE);
+  return (
+    <div class="op-wrap">
+      {rows.length > 12 && <input class="op-filter" type="search" placeholder={`Filter ${rows.length.toLocaleString('en-US')} values (net, part)`} aria-label="Filter the operating point" value={q} onInput={e => setQ((e.currentTarget as HTMLInputElement).value)} />}
+      <table class="meas op"><thead><tr><th>Quantity</th><th>Value</th></tr></thead>
+        <tbody>{show.map(row => <tr key={row.name}><td class="m-id">{row.name}</td><td class="fig">{eng(row.value, row.unit, 4)}</td></tr>)}</tbody></table>
+      {hit.length > show.length && <button class="linkbtn op-more" onClick={() => setAll(true)}>Show all {hit.length.toLocaleString('en-US')} rows</button>}
+      {f && !hit.length && <div class="op-more">Nothing matches "{q}".</div>}
+    </div>
+  );
+}
+
 const KINDS: AnalysisKind[] = ['tran', 'ac', 'dc', 'op', 'step', 'fft'];
 
 export function AnalysisView({ popout }: { popout?: number } = {}) {
@@ -120,8 +142,10 @@ function AnalysisBody({ popout }: { popout?: number }) {
   // the plot shows the probes (and cross-probed traces); "All signals" shows everything the run returned
   const shown = useMemo(() => {
     if (!r || r.kind === 'op') return null;
-    if (r.kind === 'ac') return { ...r.bode, series: all && r.bode.all ? r.bode.all : r.bode.series };
-    return { ...r.waves, series: all && r.waves.all ? r.waves.all : r.waves.series };
+    // "All signals" on a board-sized circuit is thousands of traces (seconds per redraw, an unreadable legend):
+    // the first ALL_CAP are drawn and the note says how many there are
+    if (r.kind === 'ac') return { ...r.bode, series: all && r.bode.all ? r.bode.all.slice(0, ALL_CAP) : r.bode.series };
+    return { ...r.waves, series: all && r.waves.all ? r.waves.all.slice(0, ALL_CAP) : r.waves.series };
   }, [r, all]);
   const view = useMemo(() => {
     if (!r || !shown || !shown.series.length) return null;
@@ -202,18 +226,14 @@ function AnalysisBody({ popout }: { popout?: number }) {
         </div>); })()}
       <div class="an-body">
         {!r && <div class="an-empty"><b>No results yet</b><span>Press Simulate (F5) for a transient, or pick an analysis above and press Run.</span></div>}
-        {r?.kind === 'op' && (
-          <div class="op-wrap">
-            <table class="meas op"><thead><tr><th>Quantity</th><th>Value</th></tr></thead>
-              <tbody>{r.op.rows.map(row => <tr key={row.name}><td class="m-id">{row.name}</td><td class="fig">{eng(row.value, row.unit, 4)}</td></tr>)}</tbody></table>
-          </div>
-        )}
+        {r?.kind === 'op' && <OpTable rows={r.op.rows} />}
         {r && shown && !shown.series.length && (
           <div class="an-empty an-noprobe" role="status"><b>{NO_PROBES_HINT}</b>
             <span>{r.missing?.length ? `The run has no signal for ${r.missing.join(', ')}. ` : ''}{canAll && !all ? <>Or <button class="linkbtn" onClick={() => setShowAll(true)}>show all signals{allCount ? ` (${allCount})` : ''}</button>.</> : ''}</span></div>
         )}
         {view && <WaveView x={view.x} xUnit={view.xUnit} xLog={view.xLog} panes={view.panes} cursors={cursors} resetKey={reset} legend onSeriesHover={hoverTrace} />}
         {view && !all && r?.missing?.length ? <div class="an-missing" role="note">Not in this run: {r.missing.join(', ')}</div> : null}
+        {view && all && (allCount ?? 0) > ALL_CAP ? <div class="an-missing" role="note">Showing {ALL_CAP} of {allCount!.toLocaleString('en-US')} signals: click a net or part to plot it, or press P to probe it</div> : null}
       </div>
     </main>
   );

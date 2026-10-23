@@ -242,6 +242,8 @@ table.meas tr.sel td { color: var(--accent-text); }
 .an-missing { position: absolute; right: 10px; bottom: 28px; padding: 2px 8px; border-radius: 4px; background: color-mix(in srgb, var(--warn) 14%, var(--panel, transparent)); color: var(--text); font-size: 11px; pointer-events: none; }
 .op-wrap { position: absolute; inset: 0; overflow: auto; padding: 14px 18px; }
 table.meas.op { max-width: 420px; }
+.op-filter { display: block; width: 100%; max-width: 420px; margin: 0 0 10px; padding: 5px 8px; border: 1px solid var(--rule); border-radius: 4px; background: var(--surface); color: var(--text); font: inherit; font-size: 12px; }
+.op-more { display: block; margin-top: 10px; color: var(--muted); font-size: 12px; }
 
 /* ---------- simulation setup ---------- */
 .dlg.setup { width: 760px; }
