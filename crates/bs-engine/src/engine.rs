@@ -221,6 +221,9 @@ impl Default for Opts {
 }
 
 
+/// Unknown count below which a failed DC solve is retried with the dense LU.
+const SPARSE_DC_FALLBACK: usize = 40;
+
 /// Event location tolerance (s): steps that see an event are cut to this.
 pub const EVENT_TOL: f64 = 1e-9;
 
@@ -563,6 +566,14 @@ impl Engine {
                     }
                 }
             }
+            // a transient Newton solve that has not converged after 8 iterations is usually caught in
+            // a 2-cycle between two junction linearisations (bridge diodes at the 1e-17 s steps after a
+            // gate-edge breakpoint): from then on take half of each update, which breaks the cycle
+            if mode == Mode::Tran && it >= 8 && !conv && finite {
+                for k in 1..nu {
+                    self.rhs[k] = 0.5 * (self.rhs[k] + self.xg[k]);
+                }
+            }
             std::mem::swap(&mut self.xold, &mut self.xg);
             self.xg.copy_from_slice(&self.rhs);
             self.xg[0] = 0.0;
@@ -832,6 +843,21 @@ impl Engine {
     /// Newton, then gmin stepping, source stepping and pseudo-transient continuation, from
     /// `start` (`cold`: devices take their initial junction guesses). The solution is in `xg`.
     fn dc_solve(&mut self, start: Vec<f64>, cold: bool) -> Result<&'static str, Diag> {
+        let r = self.dc_solve_with(start.clone(), cold);
+        // a small circuit whose DC point the sparse LU (static pivot order) cannot finish: retry with the
+        // dense LU (partial pivoting on every factorization) and keep it. pi-controller-opamp's DC sweep
+        // (op-amp saturated at -15 V, no DC feedback) stopped with E_NEWTON at 1.27 V on the sparse LU
+        if r.is_err() && self.lu.n() < SPARSE_DC_FALLBACK && matches!(self.lu, Lu::Sparse(_)) {
+            self.lu = Lu::new_dense(self.lu.n(), &self.pat);
+            self.lu_key = None;
+            if let Ok(m) = self.dc_solve_with(start, cold) {
+                return Ok(m);
+            }
+        }
+        r
+    }
+
+    fn dc_solve_with(&mut self, start: Vec<f64>, cold: bool) -> Result<&'static str, Diag> {
         let warm = !cold;
         let g0 = self.opts.gmin;
         let itl = self.opts.itl_dc;
@@ -999,16 +1025,44 @@ impl Engine {
         self.order1 = true;
         self.npts = 0;
         self.times = [0.0; 4];
-        // discrete devices settle: accept, re-solve while any state changes
+        // discrete devices settle: accept, re-solve while any state changes. A set of states seen
+        // before is a cycle (a comparator and the switch it drives in a relaxation oscillator has no
+        // stable DC point): stop there with a warning instead of 20 rounds of the full ladder (a DC
+        // sweep of voltage-to-frequency-integrator spent 110 000 Newton iterations per point on it)
+        // the states the solve above used count as seen: A -> B -> A is caught after one re-solve
+        let mut seen: Vec<Vec<f64>> = vec![self.devs.iter().flat_map(|d| d.save()).collect()];
         for _round in 0..20 {
             let a = AcceptCtx { x: &self.x, x_prev: &self.x_prev, st: &self.st, t: 0.0, t_prev: 0.0, dc: true };
             let mut changed = false;
-            for d in self.devs.iter_mut() {
-                changed |= d.accept(&a);
+            let mut who = Vec::new();
+            for (i, d) in self.devs.iter_mut().enumerate() {
+                if d.accept(&a) {
+                    changed = true;
+                    who.push(i);
+                }
             }
             if !changed {
                 break;
             }
+            let sig: Vec<f64> = self.devs.iter().flat_map(|d| d.save()).collect();
+            if !sig.is_empty() && seen.contains(&sig) {
+                let ids: Vec<String> = who.iter().map(|&i| self.parts[i].id.clone()).collect();
+                if !self.diags.iter().any(|d| d.code == "W_DC_CYCLE") {
+                    self.diags.push(
+                        Diag::warning(
+                            "W_DC_CYCLE",
+                            format!(
+                                "{} keep switching at the DC operating point: the circuit has no stable DC state (an oscillator); the point uses the last state.",
+                                crate::checks::join_and(&ids)
+                            ),
+                            "Use a transient analysis for this circuit, or break the feedback loop for the DC analysis.",
+                        )
+                        .with_parts(ids),
+                    );
+                }
+                break;
+            }
+            seen.push(sig);
             self.xg.copy_from_slice(&self.x);
             match self.newton(Mode::Dc, 0.0, 0.0, false, 1.0, 0.0, itl, false) {
                 Ok(_) => {}

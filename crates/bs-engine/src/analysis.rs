@@ -468,6 +468,24 @@ pub fn ac_with(c: &Circuit, source: &str, f_start: f64, f_stop: f64, pts_per_dec
     Ok(out)
 }
 
+/// Solve at source value `to` starting from the solution at `from` (in `e.x`), halving the source
+/// step where a warm solve fails (DC sweep continuation, at most 2^10 sub-steps).
+fn dc_walk(e: &mut Engine, si: usize, from: f64, to: f64, depth: u32) -> Result<&'static str, Diag> {
+    e.devs[si].set_dc(to);
+    match e.op_from(true) {
+        Ok(m) => Ok(m),
+        Err(d) if depth >= 10 || d.code == codes::E_SINGULAR => Err(d),
+        Err(_) => {
+            let mid = 0.5 * (from + to);
+            dc_walk(e, si, from, mid, depth + 1)?;
+            dc_walk(e, si, mid, to, depth + 1)
+        }
+    }
+}
+
+/// Most points one DC sweep may have (each is an operating point).
+pub const MAX_DC_POINTS: f64 = 1e6;
+
 /// DC sweep of a source value (`v` of a voltage source, `i` of a current source).
 pub fn dc_sweep(c: &Circuit, source: &str, start: f64, stop: f64, step: f64) -> Result<Waves, Vec<Diag>> {
     dc_sweep_with(c, source, start, stop, step, &SimOptions::default())
@@ -477,12 +495,29 @@ pub fn dc_sweep_with(c: &Circuit, source: &str, start: f64, stop: f64, step: f64
     let Some(si) = c.part_index(source) else {
         return Err(vec![Diag::error(codes::E_PARAM, format!("Sweep source {source} is not in the circuit."), "Pick a voltage or current source id.")]);
     };
-    if !(start.is_finite() && stop.is_finite() && step.is_finite()) || step == 0.0 || ((stop - start) / step) < 0.0 || ((stop - start) / step) > 1e6 {
-        return Err(vec![Diag::error(
-            codes::E_PARAM,
-            format!("DC sweep from {start} to {stop} with step {step} has no valid points."),
-            "Use a non-zero step with the sign of stop - start.",
-        )]);
+    // each refusal says its own reason (a tiny step used to read "has no valid points")
+    let refuse = |msg: String, fix: &str| Err(vec![Diag::error(codes::E_PARAM, msg, fix).with_parts([source.to_string()])]);
+    if !(start.is_finite() && stop.is_finite() && step.is_finite()) {
+        return refuse(format!("DC sweep of {source}: start {start}, stop {stop} and step {step} must be finite numbers."), "Enter finite numbers for start, stop and step.");
+    }
+    if step == 0.0 {
+        return refuse(format!("DC sweep of {source}: the step is 0."), "Use a non-zero step.");
+    }
+    let count = (stop - start) / step;
+    if count < 0.0 {
+        return refuse(
+            format!("DC sweep of {source} from {start} to {stop}: the step {step} points away from the stop value."),
+            if step > 0.0 { "Use a negative step, or swap start and stop." } else { "Use a positive step, or swap start and stop." },
+        );
+    }
+    if count > MAX_DC_POINTS {
+        return refuse(
+            format!(
+                "DC sweep of {source} from {start} to {stop} with step {step} would need {:.3e} points; the limit is {MAX_DC_POINTS:.0e}.",
+                count.floor() + 1.0
+            ),
+            &format!("Use a step of at least {} for this range.", crate::diag::eng((stop - start).abs() / MAX_DC_POINTS, "")),
+        );
     }
     let mut e = engine(c, o)?;
     let cur = current_names(c);
@@ -507,7 +542,22 @@ pub fn dc_sweep_with(c: &Circuit, source: &str, start: f64, stop: f64, step: f64
         }
         // the first point is a full operating point: with op()'s gmin-shunt retry for an island the
         // LU calls singular (the shunt then stays for the rest of the sweep)
-        let r = if k == 0 { e.op() } else { e.op_from(true) };
+        let r = if k == 0 {
+            // a cold operating point at an extreme first value (a -12 V supply on CMOS logic) can fail
+            // where the unpowered circuit (source at 0) solves at once: walk from there
+            e.op().or_else(|d| {
+                if v == 0.0 || !e.devs[si].set_dc(0.0) || e.op().is_err() {
+                    e.devs[si].set_dc(v);
+                    return Err(d);
+                }
+                dc_walk(&mut e, si, 0.0, v, 0).map_err(|_| d)
+            })
+        } else {
+            // continuation from the previous point; when that fails, approach this value in
+            // smaller source steps from the last solved one
+            let prev = start + step * (k - 1) as f64;
+            e.op_from(true).or_else(|d| dc_walk(&mut e, si, prev, v, 1).map_err(|_| d))
+        };
         r.map_err(|mut d| {
             d.message = format!("{} (sweep {} = {})", d.message.trim_end_matches('.'), source, v);
             vec![d]
