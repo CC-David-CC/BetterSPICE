@@ -187,14 +187,18 @@ edits the same document you see, with the same operations as your own clicks.
 - **.bsc** files are plain JSON ([ARCHITECTURE.md](ARCHITECTURE.md)). Use Ctrl+N new, Ctrl+O open, Ctrl+S save
   and Ctrl+Shift+S save as. The browser saves by download. The desktop app uses native dialogs, keeps recent
   files, and reloads a file in place when it changes on disk.
+- **Autosave:** every circuit with unsaved edits is copied (browser storage) a moment after each change. If the
+  window closes, crashes or reloads before you save, the next start reopens those circuits in their own tabs, marked
+  unsaved, and says so. Saving or closing a circuit drops its copy. In a browser, leaving the page with unsaved
+  edits asks first.
 - **Export image** (Ctrl+Shift+P): SVG or PNG, with print (light) / dark / as-on-screen themes, optional live
   values and diagnostics, and a filled or transparent background.
 - **Generate report** (Ctrl+Shift+G): one self-contained HTML file (print it to PDF). It has the schematic, the
   part list with model sources, the operating point, every probe's waveform with min / max / mean / RMS / p-p /
   frequency, the analysis results, diagnostics and the verification status of each device class. CLI:
   `bspice report f.bsc --html out.html`.
-- **Export SPICE netlist** (Ctrl+Alt+N) is not implemented in the UI yet (QA B-08). Use
-  `bspice export-spice f.bsc -o out.cir`.
+- **Export SPICE netlist** (Ctrl+Alt+N) saves <name>.cir (parts without a SPICE equivalent are listed in a
+  comment). CLI: `bspice export-spice f.bsc -o out.cir`.
 
 ## 13. Verification
 
