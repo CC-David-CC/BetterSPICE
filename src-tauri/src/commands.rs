@@ -104,9 +104,6 @@ pub async fn save_file<R: tauri::Runtime>(
     Ok(Some(norm(&target)))
 }
 
-/// Largest text file the window reads (bs_cli::fsx: a mistaken pick of a disk image must not freeze the webview).
-pub const MAX_TEXT_BYTES: u64 = bs_cli::fsx::MAX_TEXT_BYTES;
-
 /// Read a UTF-8 text file for the window (bs_cli::fsx::read_text): errors name a folder, a missing file, UTF-16,
 /// binary, non-UTF-8 or oversized files; a UTF-8 byte-order mark is dropped so the JSON parses.
 pub fn read_text_file(path: &std::path::Path) -> Result<String, String> {

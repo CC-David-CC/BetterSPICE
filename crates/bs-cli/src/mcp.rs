@@ -90,7 +90,12 @@ pub fn tools() -> Vec<Value> {
         tool("parts_list", "User parts library + parts/library (.bspart and .bssym): id, kind, source (user / library), file, name, type, symbol. `query` filters, `kind`: part (default), symbol or all.", json!({"query": {"type": "string"}, "kind": {"type": "string", "enum": ["part", "symbol", "all"]}, "source": {"type": "string", "enum": ["user", "library"]}}), &[]),
         tool("parts_get", "One library item with its full .bspart / .bssym data, by id (user:<file>, lib:<file>), file name or part number.", json!({"id": {"type": "string"}}), &["id"]),
         tool("symbols_list", "Custom symbols: in the open document, the user library and parts/library. `builtin: true` adds the built-in device symbols (app).", json!({"builtin": {"type": "boolean"}}), &[]),
-        tool("list_examples", "Example circuits (path, name, category, description).", json!({}), &[]),
+        tool(
+            "list_examples",
+            "Example circuits (path, file, name, category, description). Filter with `query` (words in the name, category or description) and / or `category`; page with `offset` / `limit`.",
+            json!({"query": {"type": "string"}, "category": {"type": "string"}, "offset": {"type": "integer", "minimum": 0}, "limit": {"type": "integer", "minimum": 1}}),
+            &[],
+        ),
         tool("open_example", "Open an example circuit by `path` (from list_examples), file name (rc_lowpass.bsc) or name.", json!({"path": {"type": "string"}, "name": {"type": "string"}}), &[]),
         tool(
             "import_file",
@@ -130,21 +135,39 @@ struct AppConn {
     events: Vec<Value>,
 }
 
+/// Why the MCP server works headless although something answers on the control-API port.
+#[derive(Debug, PartialEq)]
+enum ConnectFail {
+    /// Nothing listens on the port: the app is not running. Headless is the expected mode, nothing to report.
+    NotRunning,
+    /// Something listens but the connection failed (no token file, token rejected, not a BetterSPICE server,
+    /// no window connected to the relay): the agent would otherwise edit files while the user watches the app.
+    Problem(String),
+}
+
 impl AppConn {
-    fn connect(port: u16, agent: &str) -> Option<AppConn> {
-        let token = hub::read_token()?;
+    fn connect(port: u16, agent: &str) -> Result<AppConn, ConnectFail> {
         let addr = std::net::SocketAddr::from(([127, 0, 0, 1], port));
-        let tcp = TcpStream::connect_timeout(&addr, Duration::from_millis(300)).ok()?;
+        let tcp = TcpStream::connect_timeout(&addr, Duration::from_millis(300)).map_err(|_| ConnectFail::NotRunning)?;
+        let token = hub::read_token().ok_or_else(|| {
+            ConnectFail::Problem(format!("something listens on 127.0.0.1:{port} but there is no agent token at {} (start the BetterSPICE app once to create it)", hub::token_path().display()))
+        })?;
         let _ = tcp.set_nodelay(true);
         let url = agent_url(port, &token, agent);
-        let (ws, _) = tungstenite::client(url.as_str(), MaybeTlsStream::Plain(tcp)).ok()?;
+        let (ws, _) = tungstenite::client(url.as_str(), MaybeTlsStream::Plain(tcp))
+            .map_err(|e| ConnectFail::Problem(format!("127.0.0.1:{port} is not a BetterSPICE control API ({e}); another program may own the port, set BSPICE_PORT")))?;
         let mut c = AppConn { ws, next: 1, events: vec![] };
-        let hello = c.call("hello", json!({"agent": agent}), Duration::from_secs(3)).ok()?;
+        let hello = c.call("hello", json!({"agent": agent}), Duration::from_secs(3)).map_err(|e| {
+            ConnectFail::Problem(format!("BetterSPICE on 127.0.0.1:{port} refused the connection: {} (the token in {} may be stale; restart the app)", e.message, hub::token_path().display()))
+        })?;
         if !hello.get("ui").and_then(|v| v.as_bool()).unwrap_or(false) {
-            return None; // server up but no window connected: work headless
+            let app = hello.get("app").and_then(|v| v.as_str()).unwrap_or("BetterSPICE");
+            return Err(ConnectFail::Problem(format!("{app} answers on 127.0.0.1:{port} but no window is connected to it (open or reload the BetterSPICE window)")));
         }
-        let _ = c.call("subscribe", json!({"events": ["circuit.changed", "selection.changed", "view.changed", "sim.state", "sim.diags", "file.changed"]}), Duration::from_secs(3));
-        Some(c)
+        if let Err(e) = c.call("subscribe", json!({"events": ["circuit.changed", "selection.changed", "view.changed", "sim.state", "sim.diags", "file.changed"]}), Duration::from_secs(3)) {
+            eprintln!("bspice mcp: event subscription failed ({}); get_events will stay empty", e.message);
+        }
+        Ok(c)
     }
 
     fn set_timeout(&mut self, d: Option<Duration>) {
@@ -965,18 +988,44 @@ struct Server {
     app: Option<AppConn>,
     last_try: Option<Instant>,
     headless: Headless,
+    /// The app seems to run but the connection failed: said once on stderr and with every headless result, so
+    /// the agent does not believe its edits reach the window the user is watching.
+    app_problem: Option<String>,
 }
 
 impl Server {
+    fn new(agent: String, port: u16) -> Server {
+        Server { agent, port, app: None, last_try: None, headless: Headless::default(), app_problem: None }
+    }
+
     fn app(&mut self) -> Option<&mut AppConn> {
         if self.app.is_none() && self.last_try.map(|t| t.elapsed() > Duration::from_secs(2)).unwrap_or(true) {
             self.last_try = Some(Instant::now());
-            self.app = AppConn::connect(self.port, &self.agent);
-            if self.app.is_some() {
-                eprintln!("bspice mcp: connected to BetterSPICE on 127.0.0.1:{} as ai:{}", self.port, self.agent);
+            match AppConn::connect(self.port, &self.agent) {
+                Ok(c) => {
+                    eprintln!("bspice mcp: connected to BetterSPICE on 127.0.0.1:{} as ai:{}", self.port, self.agent);
+                    self.app = Some(c);
+                    self.app_problem = None;
+                }
+                Err(ConnectFail::NotRunning) => self.app_problem = None,
+                Err(ConnectFail::Problem(why)) => {
+                    if self.app_problem.as_deref() != Some(why.as_str()) {
+                        eprintln!("bspice mcp: working headless: {why}");
+                    }
+                    self.app_problem = Some(why);
+                }
             }
         }
         self.app.as_mut()
+    }
+
+    /// The error for a tool that only exists in the app's window.
+    fn app_only_err(&self, name: &str) -> hub::RpcError {
+        let why = match &self.app_problem {
+            Some(p) => format!("the app could not be reached: {p}"),
+            None => format!("none is running on 127.0.0.1:{}", self.port),
+        };
+        tool_err(format!("`{name}` acts on the user's view, which needs the BetterSPICE app (or `bspice serve` with a browser tab); {why}. Start the app and call it again."))
     }
 
     fn call_tool(&mut self, name: &str, args: &Value) -> Result<(Value, &'static str), hub::RpcError> {
@@ -1018,10 +1067,15 @@ impl Server {
                     Ok(v) => return Ok((v, "app")),
                     Err(e) if e.code == hub::E_NO_UI => {
                         self.app = None; // app went away: fall back to headless below
+                        self.app_problem = Some(format!("the connection to the app was lost ({})", e.message));
+                        eprintln!("bspice mcp: {}; working headless", e.message);
                     }
                     Err(e) => return Err(e),
                 }
             }
+        }
+        if APP_ONLY.contains(&name) {
+            return Err(self.app_only_err(name));
         }
         self.headless.call(name, args).map(|v| (v, "headless"))
     }
@@ -1037,17 +1091,41 @@ fn content_for(name: &str, v: &Value, mode: &str) -> Value {
             return json!({"content": [{"type": "image", "data": b, "mimeType": "image/png"}, {"type": "text", "text": format!("screenshot ({mode})")}]});
         }
     }
+    const MAX: usize = 200_000;
     let mut text = serde_json::to_string(v).unwrap_or_default();
-    if text.len() > 200_000 {
-        // never cut inside a multi-byte character (part names, units like "Ω" or "µ" are not ASCII)
-        let mut cut = 200_000;
-        while !text.is_char_boundary(cut) {
-            cut -= 1;
-        }
-        text.truncate(cut);
-        text.push_str(" ... (truncated; use get_waveform with maxPoints)");
+    if text.len() <= MAX {
+        return json!({"content": [{"type": "text", "text": text}]});
     }
-    json!({"content": [{"type": "text", "text": text}]})
+    // Too big for one result. A cut through the JSON text left the agent with JSON it cannot parse (list_examples
+    // with 500+ examples did): a list keeps as many whole items as fit, anything else becomes a valid object.
+    if let Some(items) = v.as_array() {
+        let (mut lo, mut hi) = (0usize, items.len());
+        while lo < hi {
+            let mid = (lo + hi + 1) / 2;
+            if serde_json::to_string(&items[..mid]).map(|t| t.len()).unwrap_or(usize::MAX) <= MAX {
+                lo = mid;
+            } else {
+                hi = mid - 1;
+            }
+        }
+        let shown = serde_json::to_string(&items[..lo]).unwrap_or_default();
+        let note = format!("Showing the first {lo} of {} items (the full list is too large for one result). Narrow it with the tool's filters (query, category) or page with offset / limit.", items.len());
+        return json!({"content": [{"type": "text", "text": shown}, {"type": "text", "text": note}]});
+    }
+    // never cut inside a multi-byte character (part names, units like "Ω" or "µ" are not ASCII)
+    let mut cut = MAX;
+    while !text.is_char_boundary(cut) {
+        cut -= 1;
+    }
+    let size = text.len();
+    text.truncate(cut);
+    let wrapped = json!({
+        "truncated": true,
+        "bytes": size,
+        "note": format!("The {name} result is {size} bytes, more than one result holds; `partial` is its first {cut} bytes of JSON text. Use get_waveform with maxPoints / from / to, or narrower arguments."),
+        "partial": text,
+    });
+    json!({"content": [{"type": "text", "text": wrapped.to_string()}]})
 }
 
 fn handle(srv: &mut Server, msg: &Value) -> Option<Value> {
@@ -1082,7 +1160,13 @@ fn handle(srv: &mut Server, msg: &Value) -> Option<Value> {
                 Err(hub::RpcError::new(hub::E_PARAMS, format!("Unknown tool `{name}`. Call tools/list for the available tools.")))
             } else {
                 match srv.call_tool(&name, &args) {
-                    Ok((v, mode)) => Ok(content_for(&name, &v, mode)),
+                    Ok((v, mode)) => {
+                        let mut c = content_for(&name, &v, mode);
+                        if let (Some(p), "headless", Some(items)) = (&srv.app_problem, mode, c["content"].as_array_mut()) {
+                            items.push(json!({"type": "text", "text": format!("Note: this ran headless on files, NOT in the BetterSPICE window: {p}.")}));
+                        }
+                        Ok(c)
+                    }
                     // Tool errors are results with isError so the model sees the message.
                     Err(e) => {
                         let mut text = e.message.clone();
@@ -1102,15 +1186,42 @@ fn handle(srv: &mut Server, msg: &Value) -> Option<Value> {
     Some(hub::rpc_response(&id, result))
 }
 
+/// `BSPICE_PORT`, or the default port; a value that is not a port is reported instead of silently ignored.
+pub fn env_port() -> u16 {
+    match std::env::var("BSPICE_PORT") {
+        Ok(s) => match s.trim().parse::<u16>() {
+            Ok(p) if p > 0 => p,
+            _ => {
+                eprintln!("bspice: BSPICE_PORT={s} is not a TCP port (1-65535); using {DEFAULT_PORT}");
+                DEFAULT_PORT
+            }
+        },
+        Err(_) => DEFAULT_PORT,
+    }
+}
+
 pub fn run_stdio() -> ExitCode {
-    let port = std::env::var("BSPICE_PORT").ok().and_then(|s| s.parse().ok()).unwrap_or(DEFAULT_PORT);
+    let port = env_port();
     let agent = std::env::var("BSPICE_AGENT_NAME").map(|s| hub::sanitize_agent(&s)).unwrap_or_else(|_| "agent".into());
-    let mut srv = Server { agent, port, app: None, last_try: None, headless: Headless::default() };
+    let mut srv = Server::new(agent, port);
     let stdin = std::io::stdin();
     let mut stdout = std::io::stdout();
-    for line in stdin.lock().lines() {
-        let Ok(line) = line else { break };
-        let line = line.trim();
+    let mut input = stdin.lock();
+    let mut raw = Vec::new();
+    loop {
+        // bytes, not `lines()`: one line that is not UTF-8 used to end the server (exit 0) without a word
+        raw.clear();
+        match input.read_until(b'\n', &mut raw) {
+            Ok(0) => break,
+            Ok(_) => {}
+            Err(e) => {
+                eprintln!("bspice mcp: cannot read stdin: {e}");
+                return ExitCode::from(1);
+            }
+        }
+        let text = String::from_utf8_lossy(&raw);
+        // a client that writes a UTF-8 byte-order mark first (PowerShell pipes) got a parse error for its first request
+        let line = text.trim().trim_start_matches('\u{feff}');
         if line.is_empty() {
             continue;
         }
@@ -1127,8 +1238,10 @@ pub fn run_stdio() -> ExitCode {
             Err(e) => Some(json!({"jsonrpc": "2.0", "id": null, "error": {"code": -32700, "message": format!("Parse error: {e}")}})),
         };
         if let Some(r) = reply {
-            let _ = writeln!(stdout, "{r}");
-            let _ = stdout.flush();
+            // the client closed its end: nothing more can be answered
+            if writeln!(stdout, "{r}").and_then(|_| stdout.flush()).is_err() {
+                break;
+            }
         }
     }
     ExitCode::SUCCESS
@@ -1171,8 +1284,17 @@ mod platform_tests {
         let v = json!({"s": "\u{20ac}".repeat(90_000)});
         let c = content_for("get_waveform", &v, "app");
         let t = c["content"][0]["text"].as_str().unwrap();
-        assert!(t.ends_with("(truncated; use get_waveform with maxPoints)"), "{}", &t[t.len().saturating_sub(60)..]);
-        assert!(t.len() < 200_100);
+        // still JSON the agent can parse, saying what happened
+        let w: Value = serde_json::from_str(t).expect("valid JSON");
+        assert_eq!(w["truncated"], true);
+        assert!(w["note"].as_str().unwrap().contains("maxPoints"));
+        assert!(t.len() < 260_000);
+        // a long list keeps whole items
+        let list: Vec<Value> = (0..5000).map(|i| json!({"name": format!("example {i}"), "description": "x".repeat(60)})).collect();
+        let c = content_for("list_examples", &Value::Array(list), "headless");
+        let items: Vec<Value> = serde_json::from_str(c["content"][0]["text"].as_str().unwrap()).expect("valid JSON list");
+        assert!(items.len() > 1000 && items.len() < 5000, "{}", items.len());
+        assert!(c["content"][1]["text"].as_str().unwrap().contains("of 5000 items"));
     }
 
     #[test]
@@ -1190,7 +1312,7 @@ mod platform_tests {
 
     #[test]
     fn json_rpc_responses_from_the_client_get_no_reply() {
-        let mut srv = Server { agent: "t".into(), port: 1, app: None, last_try: None, headless: Headless::default() };
+        let mut srv = Server::new("t".into(), 1);
         assert!(handle(&mut srv, &json!({"jsonrpc": "2.0", "id": 7, "result": {}})).is_none());
         assert!(handle(&mut srv, &json!({"jsonrpc": "2.0", "id": 7, "error": {"code": -1, "message": "x"}})).is_none());
         let bad = handle(&mut srv, &json!({"jsonrpc": "2.0", "id": 8})).unwrap();

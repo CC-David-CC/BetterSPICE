@@ -98,7 +98,7 @@ fn read_text_refuses_huge_files_quickly() {
     let d = tmp("huge");
     let f = d.join("disk.img");
     // sparse: set_len does not write the bytes
-    std::fs::File::create(&f).unwrap().set_len(commands::MAX_TEXT_BYTES + 1).unwrap();
+    std::fs::File::create(&f).unwrap().set_len(bs_cli::fsx::MAX_TEXT_BYTES + 1).unwrap();
     let t0 = Instant::now();
     let e = block(commands::read_text(s(&f))).unwrap_err();
     assert!(e.contains("too large") && e.contains("MB"), "{e}");

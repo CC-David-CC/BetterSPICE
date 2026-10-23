@@ -413,3 +413,100 @@ fn ngspice_without_an_analysis_is_an_error() {
     assert_eq!(code, Some(0));
     let _ = std::fs::remove_dir_all(&d);
 }
+
+/// One `bspice mcp` session: send requests, read replies (one per line).
+struct Mcp {
+    child: std::process::Child,
+    out: BufReader<std::process::ChildStdout>,
+    next: u64,
+}
+
+impl Mcp {
+    fn start(env: &[(&str, &str)]) -> Mcp {
+        let mut cmd = Command::new(bin());
+        cmd.arg("mcp").stdin(Stdio::piped()).stdout(Stdio::piped()).stderr(Stdio::null());
+        for (k, v) in env {
+            cmd.env(k, v);
+        }
+        let mut child = cmd.spawn().unwrap();
+        let out = BufReader::new(child.stdout.take().unwrap());
+        Mcp { child, out, next: 1 }
+    }
+    fn call(&mut self, method: &str, params: Value) -> Value {
+        let id = self.next;
+        self.next += 1;
+        let stdin = self.child.stdin.as_mut().unwrap();
+        writeln!(stdin, "{}", json!({"jsonrpc": "2.0", "id": id, "method": method, "params": params})).unwrap();
+        stdin.flush().unwrap();
+        let mut line = String::new();
+        self.out.read_line(&mut line).unwrap();
+        serde_json::from_str(&line).unwrap_or_else(|e| panic!("{e}: {line}"))
+    }
+    fn tool_text(&mut self, name: &str, args: Value) -> String {
+        let r = self.call("tools/call", json!({"name": name, "arguments": args}));
+        r["result"]["content"].as_array().unwrap_or_else(|| panic!("{name}: {r}")).iter().filter_map(|c| c["text"].as_str()).collect::<Vec<_>>().join("\n")
+    }
+}
+
+impl Drop for Mcp {
+    fn drop(&mut self) {
+        let _ = self.child.kill();
+    }
+}
+
+/// The MCP server used to fall back to headless silently whenever connecting to the app failed for any reason
+/// (stale token, a relay without a window): the agent then edited files while the user watched the app. Now a
+/// reachable-but-unusable app is named on every headless result and in app-only tool errors; with nothing
+/// listening, headless stays quiet.
+#[test]
+fn mcp_says_why_it_works_headless_when_the_app_is_unreachable() {
+    let cfg_a = scratch("mcp-a");
+    let cfg_b = scratch("mcp-b");
+    let (a, b) = (cfg_a.to_string_lossy().to_string(), cfg_b.to_string_lossy().to_string());
+    let port = "47993";
+    struct Kill(std::process::Child);
+    impl Drop for Kill {
+        fn drop(&mut self) {
+            let _ = self.0.kill();
+        }
+    }
+    let serve = Kill(
+        Command::new(bin())
+            .args(["serve", "--port", port])
+            .env("APPDATA", &a)
+            .env("XDG_CONFIG_HOME", &a)
+            .stdout(Stdio::null())
+            .stderr(Stdio::null())
+            .spawn()
+            .unwrap(),
+    );
+    std::thread::sleep(Duration::from_millis(800));
+
+    // same token, relay without a browser tab
+    let mut m = Mcp::start(&[("BSPICE_PORT", port), ("APPDATA", &a), ("XDG_CONFIG_HOME", &a)]);
+    m.call("initialize", json!({"protocolVersion": "2025-06-18", "capabilities": {}}));
+    let t = m.tool_text("list_examples", json!({"limit": 1}));
+    assert!(t.contains("NOT in the BetterSPICE window") && t.contains("no window is connected"), "{t}");
+    let t = m.tool_text("select", json!({"ids": ["R1"]}));
+    assert!(t.contains("no window is connected"), "{t}");
+    drop(m);
+
+    // another token file (a second config folder): the relay rejects it, and the agent is told
+    std::fs::create_dir_all(cfg_b.join("BetterSPICE")).unwrap();
+    std::fs::write(cfg_b.join("BetterSPICE").join("agent-token"), "0123456789abcdef0123456789abcdef").unwrap();
+    let mut m = Mcp::start(&[("BSPICE_PORT", port), ("APPDATA", &b), ("XDG_CONFIG_HOME", &b)]);
+    let t = m.tool_text("list_examples", json!({"limit": 1}));
+    assert!(t.contains("NOT in the BetterSPICE window") && t.contains("refused"), "{t}");
+    drop(m);
+    drop(serve);
+
+    // nothing listening: plain headless, no note
+    let mut m = Mcp::start(&[("BSPICE_PORT", "47994"), ("APPDATA", &a), ("XDG_CONFIG_HOME", &a)]);
+    let t = m.tool_text("list_examples", json!({"limit": 1}));
+    assert!(!t.contains("NOT in the BetterSPICE window"), "{t}");
+    let t = m.tool_text("select", json!({"ids": ["R1"]}));
+    assert!(t.contains("none is running on 127.0.0.1:47994"), "{t}");
+    drop(m);
+    let _ = std::fs::remove_dir_all(&cfg_a);
+    let _ = std::fs::remove_dir_all(&cfg_b);
+}

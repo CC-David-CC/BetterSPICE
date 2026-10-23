@@ -29,7 +29,7 @@ impl UiLink for WebviewLink {
 }
 
 pub fn start(app: tauri::AppHandle) {
-    let port = std::env::var("BSPICE_PORT").ok().and_then(|s| s.parse().ok()).unwrap_or(bs_cli::hub::DEFAULT_PORT);
+    let port = bs_cli::mcp::env_port();
     let (token, path) = match bs_cli::hub::load_or_create_token() {
         Ok(t) => t,
         Err(e) => {
@@ -71,7 +71,7 @@ pub fn agent_info() -> Value {
     match hub() {
         Some(h) => json!({
             "listening": START_ERROR.get().is_none(),
-            "port": std::env::var("BSPICE_PORT").ok().and_then(|s| s.parse::<u16>().ok()).unwrap_or(bs_cli::hub::DEFAULT_PORT),
+            "port": bs_cli::mcp::env_port(),
             "tokenPath": h.token_path.as_ref().map(|p| p.to_string_lossy().to_string()),
             "agents": h.agent_count(),
             "uiReady": h.ui_connected(),

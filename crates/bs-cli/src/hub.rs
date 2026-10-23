@@ -566,6 +566,24 @@ pub fn sanitize_agent(a: &str) -> String {
 }
 
 /// Headless fallbacks used when no UI is connected (or the UI does not implement the method).
+/// `list_examples` filters: `query` (every word must appear in the name, file, category or description),
+/// `category` (exact, case-insensitive), then `offset` / `limit`.
+pub fn filter_examples(list: Vec<crate::examples::ExampleInfo>, p: &Value) -> Vec<crate::examples::ExampleInfo> {
+    let words: Vec<String> = p.get("query").and_then(|v| v.as_str()).unwrap_or("").to_lowercase().split_whitespace().map(|s| s.to_string()).collect();
+    let cat = p.get("category").and_then(|v| v.as_str()).map(|s| s.to_lowercase());
+    let offset = p.get("offset").and_then(|v| v.as_u64()).unwrap_or(0) as usize;
+    let limit = p.get("limit").and_then(|v| v.as_u64()).map(|n| n as usize).unwrap_or(usize::MAX);
+    list.into_iter()
+        .filter(|e| cat.as_ref().is_none_or(|c| e.category.to_lowercase() == *c))
+        .filter(|e| {
+            let hay = format!("{} {} {} {}", e.name, e.file, e.category, e.description).to_lowercase();
+            words.iter().all(|w| hay.contains(w.as_str()))
+        })
+        .skip(offset)
+        .take(limit)
+        .collect()
+}
+
 pub fn native(method: &str, p: &Value) -> Option<Result<Value, RpcError>> {
     let diag_err = |d: Vec<crate::diag::DiagJson>| {
         let first = d.iter().find(|x| x.is_error()).or(d.first()).map(|x| format!("{} {}", x.message, x.fix)).unwrap_or_default();
@@ -573,7 +591,7 @@ pub fn native(method: &str, p: &Value) -> Option<Result<Value, RpcError>> {
     };
     match method {
         "list_examples" => Some(match crate::examples::find_examples_dir() {
-            Some(d) => Ok(serde_json::to_value(crate::examples::list_examples(&d)).unwrap_or(Value::Null)),
+            Some(d) => Ok(serde_json::to_value(filter_examples(crate::examples::list_examples(&d), p)).unwrap_or(Value::Null)),
             None => Err(RpcError::new(-32010, "No examples folder found; set BSPICE_EXAMPLES to the folder holding the .bsc examples.")),
         }),
         "list_parts" | "create_part" => Some(crate::mcp::Headless::default().call(method, p)),
