@@ -87,7 +87,7 @@ Benches (all in `bench.rs` / `ic.rs`):
 | op-amp | unity buffer DC sweep (rails + 0.5 V, 10 kΩ load), open loop (1 GH feedback, 1 kF to ground: DC closed, AC open), open-loop Zout, step (length from GBW and slew); supplies ±5, ±15, ±2.5 V, single 0–5 V, ±0.9 V, ±40 V, input at mid-supply | `vos`, `iq`, `vout_max/min` (from mid-supply), `headroom`, `a0_db`, `gbw`, `pm`, `zout`, `slew`, `vs`, `single_supply` |
 | comparator | supplies 5 V, ±5 V, 12 V, 3.3 V, 1.8 V; In− at mid-supply (0 V split), 10 kΩ pull-up to V+ (open-drain outputs): threshold sweep ±0.5 V and a ±0.1 V step | `vth`, `vol`, `voh`, `iq`, `tpd`, `vp`, `vn` |
 | regulator | line (0 to ±15 V, 500 Ω, LM317 240/720 Ω divider on an ADJ / FB pin); load (0–100 mA at Vout + 3 V); pins by name: EN / CE / SHDN to the input, active-low enables (`ON/OFF`-bar, `INH`, `EN_N`) to ground, `SENSE` to the output, power-good / flag pulled up 100 kΩ, SS / NR / BYP floating (1 GΩ), numbered copies (`VIN_0`, `GND2`) share the role | `vout`, `vdo`, `line_reg`, `iq`, `rout`, `vnom`, `negative` |
-| reference | shunt (2.2 kΩ from a 0–15 V sweep, ref to cathode) or series (input sweep, 10 kΩ load) | `vref`, `rout` / `line_reg` |
+| reference | shunt (2.2 kΩ from a 0–15 V sweep, ref to cathode) or series (input sweep, 10 kΩ load); series parts named by 8-pin package pins use 2 = VIN, 4 = GND, 6 = VOUT (pin 3 SLEEP / TEMP floating or tied to VIN) | `vref`, `rout` / `line_reg` |
 | other subckt | every pin to ground through 1 MΩ, `.op` | – |
 
 Pin roles come from the vendor comment ladder above the `.subckt` (`* non-inverting input / | inverting input / ...`), then from pin names, then from the conventional orders (Boyle `+in −in V+ V− out`, the same order with the inputs swapped, ...). For op-amps, comparators and regulators the first order and supply that behave win, so the bench also checks the pin order; a convergence failure of one order does not end the search (only a netlist error does, it does not depend on the pins). Unknown pins get 1 MΩ to ground.
@@ -101,13 +101,13 @@ Running is not enough. An entry that runs in ngspice but does not behave like it
 | MOSFET subckt | off at Vgs = 0 (< 1 % of the maximum), at least 1 mA at a 10 V gate drive, no unphysical current (> 100 kA), Id not falling by more than 5 % while the gate drive rises, Vth(250 µA) 0.05–12 V |
 | BJT subckt | current gain above 1.5 (Gummel hFE, or Ic/Ib on the 100 µA output bench for pre-biased and Darlington parts that never reach 1 mA in the Gummel sweep) |
 | JFET subckt | Idss 0.1 µA–1 kA |
-| diode subckt | a forward drop of 0.05–5 V at 1–10 mA, or a reverse breakdown |
+| diode subckt | a forward drop of 0.05–5 V at 1–10 mA, or a reverse breakdown (numbered 2-pin macros are tried in both orientations) |
 | op-amp | unity follower: Vout within 0.2 V of Vin at mid-supply and ±0.5 V (±0.25 V below 3 V supply), gain 0.9–1.1 |
 | comparator | high output above 80 % of V+, swing above 60 % of V+, threshold within 100 mV of the reference |
 | regulator | Vout 0.5–14 V, line regulation < 5 %/V, and within 10 % of the voltage in a fixed part's name (`LP5907_3P8` 3.8 V, `LT1963-1.5`, `LP2985-33` 3.3 V); switching regulators and controllers (SW / LX / BOOT / COMP pins) cannot regulate in a DC bench without their inductor and are named as such |
 | reference | 0.5–12 V and holding it: shunt dynamic resistance < 100 Ω, series line regulation < 5 %/V |
 
-`.model` cards (ngspice's own device equations) are not sanity-checked: a card with IC-scale W/L defaults is a valid card.
+An op-amp, comparator, regulator or reference subcircuit whose pins give no roles for its bench (only an operating point could run, mostly building blocks filed under an IC kind) is broken the same way. `.model` cards (ngspice's own device equations) are not sanity-checked: a card with IC-scale W/L defaults is a valid card.
 
 ### Convergence retries and hangs
 
