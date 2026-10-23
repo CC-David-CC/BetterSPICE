@@ -280,6 +280,58 @@ fn spice_src(id: &str) -> String {
     }
 }
 
+/// `.save` cards for an accurate deck: every node of the circuit itself and the branch current of every top-level
+/// element (`i(V1)`, `@R1[i]`), never the nodes and sources inside the vendor subcircuits. Without them ngspice keeps
+/// every vector of every subcircuit instance: the 15 INA240A1 + 5 TLV9062 demo returned 3856 vectors (3800 of them
+/// model internals, 433 MB as JSON) where the circuit has 56. `ac`: device currents (`@R1[i]`) are not saved in an
+/// AC run (ngspice has them for DC / transient only); source and inductor branches are.
+pub fn save_cards(c: &Circuit, deck: &str, ac: bool) -> String {
+    let nets = bs_engine::export::spice_net_names(c);
+    let mut tokens: BTreeSet<String> = BTreeSet::new();
+    let mut saves: Vec<String> = vec![];
+    let mut depth = 0usize;
+    for line in deck.lines() {
+        let l = line.trim();
+        let low = l.to_ascii_lowercase();
+        if low.starts_with(".subckt") {
+            depth += 1;
+            continue;
+        }
+        if low.starts_with(".ends") {
+            depth = depth.saturating_sub(1);
+            continue;
+        }
+        if depth > 0 || l.is_empty() || l.starts_with('*') || l.starts_with('.') || l.starts_with('+') {
+            continue;
+        }
+        let mut it = l.split_whitespace();
+        let Some(name) = it.next() else { continue };
+        for t in it {
+            tokens.insert(t.to_ascii_lowercase());
+        }
+        let lname = name.to_ascii_lowercase();
+        match lname.as_bytes()[0] {
+            b'v' | b'l' | b'e' | b'h' => saves.push(format!("i({lname})")),
+            b'r' | b'c' if !ac => saves.push(format!("@{lname}[i]")),
+            b'd' if !ac => saves.push(format!("@{lname}[id]")),
+            _ => {}
+        }
+    }
+    let mut v: Vec<String> = nets.iter().skip(1).filter(|n| tokens.contains(&n.to_ascii_lowercase())).map(|n| format!("v({n})")).collect();
+    v.dedup();
+    v.extend(saves);
+    if v.is_empty() {
+        return String::new();
+    }
+    let mut out = String::new();
+    for chunk in v.chunks(12) {
+        out.push_str(".save ");
+        out.push_str(&chunk.join(" "));
+        out.push('\n');
+    }
+    out
+}
+
 /// Accurate-mode Simulate: `.bsc` JSON -> vendor-model deck -> ngspice. `analysis`: op | tran |
 /// ac | dc with `params` like the live Simulate (`stop`, `maxStep`, `source`, `fStart`, `fStop`,
 /// `ptsPerDec`, `start`, `step`). Returns `{engine, analysis, netlist, waves, diags}` or Diags.
@@ -314,6 +366,7 @@ pub fn simulate_accurate(json: &str, analysis: &str, params: &serde_json::Value,
         other => return Err(bad(&format!("Unknown analysis `{other}` (op, tran, ac, dc)."))),
     };
     let (mut deck, diags) = prepare_accurate_ac(&c, base_dir, ac.as_deref())?;
+    deck.push_str(&save_cards(&c, &deck, ac.is_some()));
     deck.push_str(&card);
     deck.push_str("
 .end
@@ -354,6 +407,33 @@ mod tests {
             // U1 buffers V1 (1 V) into R2
             let v = w.get("V(OUT)").unwrap_or_else(|| panic!("no V(OUT) in {deck}")).values[0];
             assert!((v - 1.0).abs() < 1e-6, "{v}");
+        }
+        // .save: the circuit's nets and element currents only, same values as a full run
+        let saves = save_cards(&c, &deck, false);
+        assert!(saves.contains("v(OUT)") && saves.contains("@r2[i]") && saves.contains("i(v1)") && saves.contains("@dd1[id]"), "{saves}");
+        assert!(!saves.to_ascii_lowercase().contains("e1"), "subcircuit element saved: {saves}");
+        assert!(save_cards(&c, &deck, true).find('@').is_none(), "AC run saves no device currents");
+        if bs_ngspice::find_library().is_some() {
+            let json_t = json.replacen("\"name\":\"acc\"", "\"name\":\"acc\",\"sim\":{\"simulate\":{\"stop\":1e-3,\"maxStep\":1e-5}}", 1);
+            let r = simulate_accurate(&json_t, "tran", &serde_json::json!({}), &dir).unwrap_or_else(|e| panic!("{e:?}"));
+            let w: bs_ngspice::NgWaves = serde_json::from_value(r["waves"].clone()).unwrap();
+            let names: Vec<&str> = w.series.iter().map(|s| s.name.as_str()).collect();
+            assert!(names.iter().all(|n| !n.contains('.')), "{names:?}");
+            let out = w.get("V(OUT)").unwrap_or_else(|| panic!("{names:?}")).values.clone();
+            let ir2 = w.get("I(R2)").unwrap_or_else(|| panic!("no I(R2) in {names:?}")).values.clone();
+            assert!(w.get("I(V1)").is_some() && w.get("I(DD1)").is_some(), "{names:?}");
+            assert!(out.iter().zip(&ir2).all(|(v, i)| (v / 1000.0 - i).abs() < 1e-9), "I(R2) = V(OUT) / 1k");
+            // the same deck without .save: identical node voltages
+            let full = bs_ngspice::run_ngspice(&r["netlist"].as_str().unwrap().lines().filter(|l| !l.starts_with(".save")).collect::<Vec<_>>().join("\n"), None).unwrap();
+            assert_eq!(full.get("V(OUT)").unwrap().values, out);
+            // AC and DC runs with the .save cards
+            let a = simulate_accurate(json, "ac", &serde_json::json!({"source": "V1", "fStart": 10, "fStop": 1e3}), &dir).unwrap_or_else(|e| panic!("{e:?}"));
+            let w: bs_ngspice::NgWaves = serde_json::from_value(a["waves"].clone()).unwrap();
+            assert!(w.get("V(OUT)").is_some() && w.x.len() > 10, "{:?}", w.series.iter().map(|s| &s.name).collect::<Vec<_>>());
+            let dc = simulate_accurate(json, "dc", &serde_json::json!({"source": "V1", "start": 0, "stop": 2, "step": 0.5}), &dir).unwrap_or_else(|e| panic!("{e:?}"));
+            let w: bs_ngspice::NgWaves = serde_json::from_value(dc["waves"].clone()).unwrap();
+            let o = &w.get("V(OUT)").expect("V(OUT) in the DC sweep").values;
+            assert!((o[o.len() - 1] - 2.0).abs() < 1e-6 && w.get("I(R2)").is_some(), "{o:?}");
         }
         // missing model: exact message
         let bad = json.replace("\"model\":\"DV\"", "\"model\":\"NOPE\"");

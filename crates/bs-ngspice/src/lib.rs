@@ -753,6 +753,12 @@ fn normalise_vec_name(raw: &str) -> (String, String) {
     if let Some(dev) = lower.strip_suffix("#branch") {
         return (format!("I({})", dev.to_ascii_uppercase()), "A".into());
     }
+    // a saved device current (`.save @r1[i]`, `@d1[id]`): the element's current, named like a branch current
+    if let Some(dev) = lower.strip_prefix('@').and_then(|s| s.strip_suffix("[i]").or_else(|| s.strip_suffix("[id]"))) {
+        if !dev.contains('.') {
+            return (format!("I({})", dev.to_ascii_uppercase()), "A".into());
+        }
+    }
     if lower.starts_with("i(") || lower.starts_with('@') {
         return (raw.to_ascii_uppercase(), "A".into());
     }
