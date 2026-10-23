@@ -87,6 +87,7 @@ pub fn bench(e: &Entry, t: &str, variant: Option<&str>, pinmap: Option<&[usize]>
     p.insert("lib".into(), json!(e.file));
     p.insert("libSource".into(), json!(e.source));
     p.insert("modelId".into(), json!(e.id));
+    p.insert("modelLine".into(), json!(e.line));
     if let Some(pm) = pinmap {
         p.insert("pinmap".into(), json!(pm));
     }

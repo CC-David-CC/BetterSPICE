@@ -6,6 +6,8 @@
 //! - `model`: the vendor `.subckt` or `.model` name,
 //! - `lib`: the model file (absolute, or relative to `base_dir`), or `modelId`: a catalog id
 //!   (`ui/public/catalog`), resolved to the file and name,
+//! - `modelLine` (optional): line of the definition in the file (the catalog entry's), for files that define the
+//!   name more than once,
 //! - `pinmap` (optional): `pinmap[k]` = index of the subcircuit pin our pin k connects to (as in
 //!   `model-params` fits); default identity. Subcircuit pins not reached by the map are tied to
 //!   ground through 1 GΩ (with a warning).
@@ -167,7 +169,13 @@ fn prepare_inner(c: &Circuit, base_dir: &Path, ac_source: Option<&str>, converte
         };
         let lib = &mut libs[li].1;
         let fid = lib.file_index(path).unwrap_or(0);
-        let def = lib.find_subckt(model, Some(fid)).map(DefRef::Subckt).or_else(|| lib.find_model(model, Some(fid)).map(DefRef::Model));
+        // `modelLine` (the catalog entry's line) picks the definition the user chose when a file defines the name more
+        // than once (2,873 catalog entries: a broken MAX9922 at line 4, the working one at line 8); else the first one
+        let at_line = p.p.get("modelLine").and_then(|v| v.as_u64()).and_then(|ln| lib.at_line(fid, ln as usize)).filter(|d| match *d {
+            DefRef::Subckt(i) => lib.subckts[i].name.eq_ignore_ascii_case(model),
+            DefRef::Model(i) => lib.models[i].name.eq_ignore_ascii_case(model),
+        });
+        let def = at_line.or_else(|| lib.find_subckt(model, Some(fid)).map(DefRef::Subckt)).or_else(|| lib.find_model(model, Some(fid)).map(DefRef::Model));
         let Some(def) = def else {
             errors.push(err(format!("{}: no .subckt or .model named {} in {}.", p.id, model, path.display()), "Check the model name (bspice models parse <file> lists them).", &p.id));
             continue;

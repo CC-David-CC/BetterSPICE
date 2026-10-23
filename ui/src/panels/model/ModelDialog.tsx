@@ -72,7 +72,7 @@ export function modelParams(part: Pick<Part, 'type' | 'variant' | 'p'>, m: Model
     params.pinmap = map;
   }
   // lib is relative to the model's catalog source root (LTspice library, library/raw, KiCad); the simulator resolves it there
-  if (m.file && m.dialect !== 'BSPART') { params.lib = m.file; if (m.source) params.libSource = m.source; if (m.id) params.modelId = m.id; }
+  if (m.file && m.dialect !== 'BSPART') { params.lib = m.file; if (m.source) params.libSource = m.source; if (m.id) params.modelId = m.id; if (m.line) params.modelLine = m.line; }
   return params;
 }
 
@@ -205,7 +205,7 @@ function QuickTab({ part, kind }: { part: Part; kind: QuickKind }) {
     const cur = typeof part.p?.model === 'string' ? (part.p.model as string).replace(/ \(fitted\)$/, '') : '';
     const meta: { op: 'set'; id: string; key: string; value: unknown }[] = [];
     if (cur) meta.push({ op: 'set', id: part.id, key: 'model', value: `${cur} (fitted)` });
-    for (const k of ['lib', 'modelId']) if (part.p?.[k] !== undefined) meta.push({ op: 'set', id: part.id, key: k, value: null });
+    for (const k of ['lib', 'libSource', 'modelId', 'modelLine']) if (part.p?.[k] !== undefined) meta.push({ op: 'set', id: part.id, key: k, value: null });
     applyOps([...Object.entries(fit.params).map(([key, value]) => ({ op: 'set' as const, id: part.id, key, value })), ...meta], 'user', `Quick model for ${part.id} from datasheet values`);
     showToast(`Quick model applied to ${part.id}${cur ? `: ${cur} (fitted)` : ''}`);
   };

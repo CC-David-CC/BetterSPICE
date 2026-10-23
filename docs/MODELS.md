@@ -109,6 +109,7 @@ The UI applies these records (`ui/src/panels/library/fits.ts`): placing a catalo
 
 `bs_models::accurate::prepare_accurate(&Circuit, base_dir) -> (netlist, warnings)`. It exports the circuit with `bs_engine::export::to_spice`. Every part with `p.model` + `p.lib` (path, absolute or relative to `base_dir`), or with `p.modelId` (catalog id), is replaced:
 
+- the definition: `p.modelLine` (the catalog line, set when placing from the library) picks it in files that define the name more than once (2,873 catalog entries), else the first definition of `p.model`;
 - **subcircuit:** `X<id>` on the part's nets in subcircuit pin order (`p.pinmap`, as in model-params; default identity; unmapped subckt pins get 1 GΩ to ground plus a warning);
 - **`.model` card:** the part's own element (`D`, `Q`, `M`, `J`) on the vendor card.
 

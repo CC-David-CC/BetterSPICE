@@ -48,6 +48,30 @@ fn unmapped_case_pin_is_held_at_25c() {
     let _ = std::fs::remove_dir_all(&dir);
 }
 
+/// A file that defines the same name twice (2,873 catalog entries): `modelLine` picks the one the user placed.
+#[test]
+fn model_line_picks_the_placed_definition() {
+    if bs_ngspice::find_library().is_none() {
+        return;
+    }
+    let dir = std::env::temp_dir().join(format!("bs-acc-line-{}", std::process::id()));
+    std::fs::create_dir_all(&dir).unwrap();
+    std::fs::write(dir.join("d.lib"), "* two versions\n.subckt DUP a b\nR1 a b 1k\n.ends\n.subckt DUP a b\nR1 a b 3k\n.ends\n").unwrap();
+    let doc = |line: u32| format!(r#"{{"bsc":1,"name":"l","parts":[
+      {{"id":"V1","type":"vdc","pins":[[0,0],[0,4]],"p":{{"v":4}}}},
+      {{"id":"R1","type":"res","pins":[[0,0],[4,0]],"p":{{"r":1000}}}},
+      {{"id":"U1","type":"subckt","pins":[[4,0],[0,4]],"p":{{"model":"DUP","lib":"d.lib","modelLine":{line},"pinout":"a:l b:r"}}}},
+      {{"id":"G","type":"gnd","pins":[[0,4]]}}],"wires":[],"labels":[{{"name":"A","at":[4,0]}}]}}"#);
+    let v = |line| {
+        let r = bs_models::accurate::simulate_accurate(&doc(line), "op", &serde_json::json!({}), &dir).unwrap_or_else(|e| panic!("{e:?}"));
+        let w: bs_ngspice::NgWaves = serde_json::from_value(r["waves"].clone()).unwrap();
+        w.get("V(A)").unwrap().values[0]
+    };
+    assert!((v(2) - 2.0).abs() < 1e-6, "line 2: 1k");
+    assert!((v(5) - 3.0).abs() < 1e-6, "line 5: 3k");
+    let _ = std::fs::remove_dir_all(&dir);
+}
+
 /// INA240A1 (TI, catalog id 04e3c42265d9db34) has no live-view fit; the library places it with its own seven pins
 /// (OUT INP INN REF1 REF2 VCC GND, identity order). Simulate must give the datasheet gain: 20 V/V around REF.
 #[test]

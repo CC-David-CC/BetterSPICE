@@ -60,7 +60,7 @@ for (const t of sample) {
     if (placed.type !== pl.type) r.problems.push(`placed as ${placed.type}, wanted ${pl.type}`);
     const pp = placed.p || {};
     if (pp.model !== t.mpn) r.problems.push(`model ${pp.model}`);
-    if (t.dialect !== 'BSPART' && (!pp.lib || !pp.modelId || !pp.libSource)) r.problems.push('no lib/modelId/libSource');
+    if (t.dialect !== 'BSPART' && (!pp.lib || !pp.modelId || !pp.libSource || !pp.modelLine)) r.problems.push('no lib/modelId/libSource/modelLine');
     const np = (t.pins || []).length;
     if (t.card === 'subckt') {
       if (placed.type === 'subckt') { if (placed.pins.length !== np) r.problems.push(`IC box has ${placed.pins.length} pins, subckt ${np}`); }

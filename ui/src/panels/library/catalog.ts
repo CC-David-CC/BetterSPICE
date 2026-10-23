@@ -15,6 +15,8 @@ export interface Model {
   card?: string;
   /** why the entry cannot be used as listed (bspice models check: missing include, malformed header) */
   issue?: string;
+  /** line of the definition in `file` (Simulate picks it when the file defines the name more than once) */
+  line?: number;
   /** where the model file comes from (library/raw folder, "KiCad library", "LTspice library"): tells copies apart */
   origin?: string;
   cat: string; type: string; variant?: string; file?: string;
@@ -121,6 +123,7 @@ function fromCatalog(r: Raw, kind: string): Model {
   if (Array.isArray(r.pins)) m.pins = (r.pins as unknown[]).map(str);
   m.card = str(r.type);
   if (r.issue) m.issue = str(r.issue);
+  if (typeof r.line === 'number') m.line = r.line;
   const src = str(r.source);
   m.origin = src === 'raw' ? str(r.file).split('/')[0] : src === 'kicad' ? 'KiCad library' : src === 'ltspice' ? 'LTspice library' : src || undefined;
   return m;
