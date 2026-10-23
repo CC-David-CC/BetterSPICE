@@ -137,6 +137,8 @@ impl Ctx<'_> {
 pub fn convert(lib: &Library, src: &Deck, dialect: &str) -> Converted {
     let inlined = inline_node_params(src);
     let src = inlined.as_ref().unwrap_or(src);
+    let unclashed = rename_clashing_models(src);
+    let src = unclashed.as_ref().unwrap_or(src);
     let mut cx = Ctx { lib, src, dialect, out: Converted::default(), models: HashMap::new(), env: HashMap::new(), subst: vec![], cur_model: String::new(), renames: vec![], sub_start: 0 };
     if inlined.is_some() {
         cx.rule("node-voltage .param->inlined");
@@ -381,6 +383,70 @@ fn is_xspice_a(cx: &Ctx, line: &str) -> bool {
 }
 
 /// `.param a=1 b={x}` -> [(a, 1), (b, {x})].
+/// A device named like its own model inside a subcircuit (`DBD S D DBD 1838480u` + `.MODEL DBD D(...)` in the
+/// Vishay MOSFET models) makes ngspice's subcircuit expansion lose the model ("could not find a valid modelname");
+/// the model is renamed `<name>_mdl` in that subcircuit. Returns None when nothing clashes.
+fn rename_clashing_models(src: &Deck) -> Option<Deck> {
+    // subcircuit ranges (top level only; nested bodies are scanned with their parent)
+    let mut ranges: Vec<(usize, usize)> = vec![];
+    let mut depth = 0;
+    let mut start = 0;
+    for (k, l) in src.lines.iter().enumerate() {
+        match first_lower(l).as_str() {
+            ".subckt" => {
+                if depth == 0 {
+                    start = k;
+                }
+                depth += 1;
+            }
+            ".ends" if depth > 0 => {
+                depth -= 1;
+                if depth == 0 {
+                    ranges.push((start, k));
+                }
+            }
+            _ => {}
+        }
+    }
+    let mut lines = src.lines.clone();
+    let mut any = false;
+    for (a, b) in ranges {
+        let models: Vec<String> = (a..=b).filter(|&k| first_lower(&lines[k]) == ".model").filter_map(|k| lines[k].split_whitespace().nth(1).map(|s| s.to_ascii_lowercase())).collect();
+        let elems: Vec<String> = (a + 1..b).filter(|&k| !lines[k].starts_with('.') && !lines[k].starts_with('*')).filter_map(|k| lines[k].split_whitespace().next().map(|s| s.to_ascii_lowercase())).collect();
+        let clash: Vec<&String> = models.iter().filter(|m| elems.contains(m)).collect();
+        for m in clash {
+            let new = format!("{m}_mdl");
+            for k in a..=b {
+                let toks: Vec<&str> = lines[k].split_whitespace().collect();
+                if toks.is_empty() {
+                    continue;
+                }
+                let is_model_card = toks[0].eq_ignore_ascii_case(".model") && toks.get(1).map(|t| t.eq_ignore_ascii_case(m)).unwrap_or(false);
+                let p0 = toks[0].chars().next().unwrap_or(' ').to_ascii_lowercase();
+                // element cards: rename the model token (any token after the name that equals the model)
+                // the model token: card name for `.model`, else the last word before `k=v` that is not a number
+                let at = if is_model_card {
+                    Some(1)
+                } else if matches!(p0, 'd' | 'q' | 'm' | 'j' | 'z') && toks.len() > 2 {
+                    let head = toks.iter().take_while(|t| !t.contains('=')).count();
+                    (1..head).rev().find(|&i| spice_num(toks[i]).is_none() && !toks[i].eq_ignore_ascii_case("off"))
+                } else {
+                    None
+                };
+                if let Some(at) = at {
+                    let rebuilt: Vec<String> = toks.iter().enumerate().map(|(i, t)| if i == at && t.eq_ignore_ascii_case(m) { new.clone() } else { t.to_string() }).collect();
+                    let r = rebuilt.join(" ");
+                    if r != toks.join(" ") {
+                        lines[k] = r;
+                        any = true;
+                    }
+                }
+            }
+        }
+    }
+    any.then(|| Deck { lines, origin: src.origin.clone(), missing: src.missing.clone(), encrypted: src.encrypted.clone(), implicit: src.implicit.clone() })
+}
+
 /// Micro-Cap / LTspice-forum models define `.param` cards from node voltages inside a subcircuit and use them in
 /// B-sources (Ayumi tube models: `.param EP {URAMP(V(A,K))}` ... `BIAK A K I=URAMP(IK-IG)`; 500+ catalog entries).
 /// ngspice evaluates `.param` once at parse time ("Undefined parameter [ig]"), so such parameters are macros:
@@ -1668,6 +1734,14 @@ mod tests {
         assert!(t.contains("V(G,K)") && t.contains("V(A,K)"), "macros expanded into the B-source: {t}");
         assert!(t.to_ascii_lowercase().contains("rx=1k"), "plain params stay: {t}");
         assert!(c.rules.contains_key("node-voltage .param->inlined"));
+    }
+
+    #[test]
+    fn model_named_like_its_device_is_renamed() {
+        // Vishay *_HS MOSFETs: `DBD S D DBD 1838480u` with `.MODEL DBD D(...)` in the same subcircuit
+        let c = conv(".subckt Q D G S\nM1 D G S S NM\nDBD S D DBD 2\n.model NM NMOS(VTO=2 KP=1)\n.MODEL DBD D(IS=1e-12)\n.ends\n", "Q");
+        let t = c.deck.text();
+        assert!(t.contains("DBD S D dbd_mdl 2") && t.to_ascii_lowercase().contains(".model dbd_mdl d"), "{t}");
     }
 
     #[test]

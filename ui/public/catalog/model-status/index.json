@@ -1,5 +1,5 @@
 {
-  "generated": "2026-10-23T17:37:59Z",
+  "generated": "2026-10-23T17:53:28Z",
   "kinds": {
     "comparator": {
       "counts": {
@@ -124,9 +124,9 @@
     },
     "opamp": {
       "counts": {
-        "broken": 1580,
+        "broken": 1579,
         "class:approx": 8097,
-        "converted": 274,
+        "converted": 275,
         "encrypted": 216,
         "fit": 8097,
         "total": 12596,
@@ -138,13 +138,13 @@
     },
     "other": {
       "counts": {
-        "broken": 14300,
+        "broken": 14213,
         "class:approx": 3,
-        "converted": 34791,
+        "converted": 34869,
         "encrypted": 41367,
         "fit": 3,
         "total": 201064,
-        "works": 110606
+        "works": 110615
       },
       "files": [
         "other-1.json",
