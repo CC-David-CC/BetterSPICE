@@ -1,5 +1,5 @@
 {
-  "generated": "2026-10-23T16:24:58Z",
+  "generated": "2026-10-23T16:35:18Z",
   "kinds": {
     "comparator": {
       "counts": {
@@ -84,17 +84,17 @@
     },
     "nmos": {
       "counts": {
-        "broken": 2851,
+        "broken": 2776,
         "class:accurate-only": 794,
-        "class:approx": 16624,
+        "class:approx": 16670,
         "class:exact": 8777,
-        "converted": 677,
+        "converted": 752,
         "encrypted": 355,
         "engine:fail": 179,
         "engine:pass": 8482,
         "exact:fail": 179,
         "exact:pass": 8481,
-        "fit": 16623,
+        "fit": 16669,
         "total": 30696,
         "works": 26813
       },
@@ -124,11 +124,11 @@
     },
     "opamp": {
       "counts": {
-        "broken": 1595,
-        "class:approx": 8091,
-        "converted": 257,
+        "broken": 1586,
+        "class:approx": 8097,
+        "converted": 266,
         "encrypted": 216,
-        "fit": 8091,
+        "fit": 8097,
         "total": 12596,
         "works": 10528
       },
@@ -138,9 +138,9 @@
     },
     "other": {
       "counts": {
-        "broken": 15969,
+        "broken": 15085,
         "class:approx": 3,
-        "converted": 33123,
+        "converted": 34007,
         "encrypted": 41367,
         "fit": 3,
         "total": 201064,
@@ -160,17 +160,17 @@
     },
     "pmos": {
       "counts": {
-        "broken": 355,
+        "broken": 348,
         "class:accurate-only": 708,
-        "class:approx": 2234,
+        "class:approx": 2237,
         "class:exact": 1941,
-        "converted": 20,
+        "converted": 27,
         "encrypted": 61,
         "engine:fail": 13,
         "engine:pass": 1899,
         "exact:fail": 13,
         "exact:pass": 1898,
-        "fit": 2233,
+        "fit": 2236,
         "total": 6116,
         "works": 5680
       },
@@ -212,9 +212,9 @@
     },
     "regulator": {
       "counts": {
-        "broken": 1593,
+        "broken": 1590,
         "class:approx": 466,
-        "converted": 218,
+        "converted": 221,
         "encrypted": 2110,
         "fit": 466,
         "total": 9060,
@@ -257,11 +257,11 @@
     },
     "zener": {
       "counts": {
-        "broken": 162,
+        "broken": 159,
         "class:accurate-only": 129,
         "class:approx": 3701,
         "class:exact": 8135,
-        "converted": 8,
+        "converted": 11,
         "encrypted": 12,
         "engine:fail": 1328,
         "engine:pass": 8650,

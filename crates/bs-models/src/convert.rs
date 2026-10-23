@@ -188,6 +188,7 @@ pub fn convert(lib: &Library, src: &Deck, dialect: &str) -> Converted {
             'b' => convert_b(&mut cx, k, &line),
             'c' | 'l' | 'r' | 'v' | 'i' => convert_passive(&mut cx, k, &line),
             's' | 'w' => convert_switch(&mut cx, k, &line),
+            'x' => convert_x(&mut cx, k, &line),
             'd' => convert_diode(&mut cx, k, &line),
             'a' => {
                 if line.contains('%') || line.contains('[') || is_xspice_a(&cx, &line) {
@@ -1016,6 +1017,32 @@ fn convert_b(cx: &mut Ctx, k: usize, line: &str) {
     }
 }
 
+/// SIMetrix / Micro-Cap instance parameters in one brace group (`X1 1 2 SIOV {T=1+TOL/100 C=400pF L=12nH}`, the
+/// EPCOS SIOV varistors and Siemens inductors: about 650 catalog entries) -> ngspice `k=v` instance parameters,
+/// expressions in braces.
+fn convert_x(cx: &mut Ctx, k: usize, line: &str) {
+    let toks = split_tokens(line);
+    let group = |t: &str| t.len() > 2 && t.starts_with('{') && t.ends_with('}') && split_tokens(&t[1..t.len() - 1]).iter().all(|kv| kv.split_once('=').map(|(a, _)| !a.is_empty() && a.chars().all(|c| c.is_ascii_alphanumeric() || c == '_')).unwrap_or(false));
+    if !toks.iter().skip(2).any(|t| group(t)) {
+        cx.emit(k, line.to_string());
+        return;
+    }
+    let mut out: Vec<String> = vec![];
+    for t in &toks {
+        if out.len() >= 2 && group(t) {
+            for kv in split_tokens(&t[1..t.len() - 1]) {
+                let (a, b) = kv.split_once('=').unwrap();
+                let b = if spice_num(b).is_some() || (b.starts_with('{') && b.ends_with('}')) { b.to_string() } else { format!("{{{b}}}") };
+                out.push(format!("{a}={b}"));
+            }
+        } else {
+            out.push(t.clone());
+        }
+    }
+    cx.rule("{k=v} instance params->k=v");
+    cx.emit(k, out.join(" "));
+}
+
 fn fix_value(v: &str) -> String {
     match spice_num(v) {
         Some(x) if v.chars().any(|c| c.is_ascii_digit()) => {
@@ -1136,6 +1163,17 @@ fn convert_passive(cx: &mut Ctx, k: usize, line: &str) {
                 cx.rule("RES/CAP/IND model folded");
             }
         }
+    }
+    // HSPICE positional temperature coefficients `R1 D 3 1.504e-02 6.679e-03 2.023e-05` (Vishay MOSFET models,
+    // 199 catalog entries): ngspice wants tc1= / tc2=
+    if first == 'r' && (2..=3).contains(&rest.len()) && spice_num(&rest[0]).is_some() && rest[1..].iter().all(|t| !t.contains('=') && spice_num(t).is_some()) {
+        let mut nr = vec![rest[0].clone(), format!("tc1={}", rest[1])];
+        if let Some(t2) = rest.get(2) {
+            nr.push(format!("tc2={t2}"));
+        }
+        rest = nr;
+        changed = true;
+        cx.rule("positional TC->tc1/tc2");
     }
     if let Some(v) = rest.first().cloned() {
         let f = fix_value(&v);
@@ -1411,6 +1449,17 @@ mod tests {
         assert!(t.contains("RB1_rpar a b 1k"), "{t}");
         assert!(t.contains("R1 a b 4700"), "{t}");
         assert!(t.contains("AD1 %gd(a b) DI") && t.contains("sidiode(ron=1 roff=1meg vfwd=0.6)"), "{t}");
+    }
+
+    #[test]
+    fn positional_tc_and_brace_instance_params() {
+        // Vishay *_HS MOSFET models; EPCOS SIOV varistors (SIMetrix brace groups)
+        let c = conv(".subckt M D G S\nR1 D 3 1.504e-02 6.679e-03 2.023e-05\nM1 3 G S S NM\n.model NM NMOS(VTO=2 KP=1)\n.ends\n", "M");
+        let t = c.deck.text();
+        assert!(t.contains("R1 D 3 1.504e-02 tc1=6.679e-03 tc2=2.023e-05"), "{t}");
+        let c = conv(".subckt SIOV 1 2 {T=1 C=1p}\nR1 1 2 {1k*T}\nC1 1 2 {C}\n.ends\n.subckt S10K130 1 2 {TOL=0}\nX1 1 2 SIOV {T=1+TOL/100 C=400pF}\n.ends\n", "S10K130");
+        let t = c.deck.text();
+        assert!(t.contains("X1 1 2 SIOV T={1+TOL/100} C=400pF"), "{t}");
     }
 
     #[test]
