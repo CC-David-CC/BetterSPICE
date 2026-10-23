@@ -360,6 +360,9 @@ impl Headless {
                 Ok(json!({"path": self.path.as_ref().map(|p| p.to_string_lossy().to_string()), "circuit": crate::doc::summary(&d), "mode": "headless"}))
             }
             "save_circuit" => {
+                // a save to a path that fails (missing folder, read-only file) must not become the document's path:
+                // every later edit then failed with the same "Cannot write" although the circuit file was fine
+                let (old_path, old_no_save) = (self.path.clone(), self.no_save);
                 if let Some(p) = s("path") {
                     self.path = Some(PathBuf::from(p));
                     self.no_save = false;
@@ -368,8 +371,14 @@ impl Headless {
                     return Err(tool_err("save_circuit needs `path`: this circuit has never been saved (an opened example is an unsaved copy; pass `path` to save it)."));
                 }
                 self.doc_mut()?;
-                let saved = self.persist()?;
-                Ok(json!({"saved": saved.is_some(), "path": saved, "savedTo": saved}))
+                match self.persist() {
+                    Ok(saved) => Ok(json!({"saved": saved.is_some(), "path": saved, "savedTo": saved})),
+                    Err(e) => {
+                        self.path = old_path;
+                        self.no_save = old_no_save;
+                        Err(e)
+                    }
+                }
             }
             "apply" => {
                 let ops = a.get("ops").and_then(|v| v.as_array()).cloned().ok_or_else(|| tool_err("apply needs `ops`: an array of op objects."))?;
@@ -407,7 +416,12 @@ impl Headless {
                 // same shape as the app (docs/AGENT_API.md): {live, last: {analysis, measurements}}; the flat
                 // `analysis` / `measurements` keys stay for callers written against the headless-only form
                 let m = measurements(last, a.get("names"));
-                Ok(json!({"live": null, "last": {"analysis": m["analysis"], "measurements": m["measurements"]}, "analysis": m["analysis"], "measurements": m["measurements"]}))
+                let mut out = json!({"live": null, "last": {"analysis": m["analysis"], "measurements": m["measurements"]}, "analysis": m["analysis"], "measurements": m["measurements"]});
+                if m.get("missing").is_some() {
+                    out["missing"] = m["missing"].clone();
+                    out["note"] = m["note"].clone();
+                }
+                Ok(out)
             }
             "get_waveform" => {
                 let last = self.last.as_ref().ok_or_else(|| tool_err("No simulation results yet: call simulate first."))?;
@@ -964,7 +978,23 @@ fn measurements(r: &Value, names: Option<&Value>) -> Value {
             m.insert(format!("V({})", n.as_str().unwrap_or("?")), v.clone());
         }
     }
-    json!({"analysis": r.get("analysis"), "measurements": m})
+    let mut out = json!({"analysis": r.get("analysis"), "measurements": m});
+    // names asked for that the run does not have used to come back as an empty object without a word
+    if let Some(w) = &want {
+        let missing: Vec<&String> = w.iter().filter(|n| !m.keys().any(|k| k.eq_ignore_ascii_case(n))).collect();
+        if !missing.is_empty() {
+            out["missing"] = json!(missing);
+            out["note"] = json!(format!("No signal named {} in the last run; signals: {}.", missing.iter().map(|s| s.as_str()).collect::<Vec<_>>().join(", "), signal_names(r).join(", ")));
+        }
+    }
+    out
+}
+
+fn signal_names(r: &Value) -> Vec<String> {
+    match r.get("series").and_then(|x| x.as_array()) {
+        Some(s) => s.iter().filter_map(|s| s["name"].as_str().map(|n| n.to_string())).collect(),
+        None => r.get("net_names").and_then(|x| x.as_array()).map(|a| a.iter().map(|n| format!("V({})", n.as_str().unwrap_or("?"))).collect()).unwrap_or_default(),
+    }
 }
 
 fn waveform(r: &Value, name: &str, a: &Value) -> Result<Value, hub::RpcError> {
@@ -977,6 +1007,15 @@ fn waveform(r: &Value, name: &str, a: &Value) -> Result<Value, hub::RpcError> {
     let max = a.get("maxPoints").and_then(|v| v.as_u64()).unwrap_or(500) as usize;
     let from = a.get("from").and_then(|v| v.as_f64());
     let to = a.get("to").and_then(|v| v.as_f64());
+    let (x0, x1) = (x.first().copied().unwrap_or(0.0), x.last().copied().unwrap_or(0.0));
+    if let (Some(f), Some(t)) = (from, to) {
+        if f >= t {
+            return Err(tool_err(format!("get_waveform: `from` ({f}) must be below `to` ({t}).")));
+        }
+    }
+    if from.is_some_and(|f| f > x1) || to.is_some_and(|t| t < x0) {
+        return Err(tool_err(format!("get_waveform: the window from {} to {} lies outside the run, which spans {x0} to {x1}.", from.map_or("start".into(), |f| f.to_string()), to.map_or("end".into(), |t| t.to_string()))));
+    }
     let num = |k: &str| -> Vec<f64> { s[k].as_array().map(|a| a.iter().filter_map(|x| x.as_f64()).collect()).unwrap_or_default() };
     if s.get("values").is_some() {
         let (ox, oy) = decimate(&x, &num("values"), max, from, to);
@@ -1388,6 +1427,29 @@ mod platform_tests {
     }
 
     /// An edit that could not be saved is reported as failed AND not kept in memory (a retry used to add the part twice).
+    #[test]
+    fn a_failed_save_as_keeps_the_documents_own_path() {
+        let dir = std::env::temp_dir().join(format!("bs-saveas-fail-{}", std::process::id()));
+        let _ = std::fs::remove_dir_all(&dir);
+        std::fs::create_dir_all(&dir).unwrap();
+        let mut h = Headless::default();
+        h.call("open_circuit", &json!({"json": {"bsc": 1, "name": "t", "parts": [], "wires": [], "labels": [], "probes": [], "sim": {}}})).unwrap();
+        h.call("save_circuit", &json!({"path": dir.join("a.bsc").to_string_lossy()})).unwrap();
+        let e = h.call("save_circuit", &json!({"path": dir.join("no/dir/b.bsc").to_string_lossy()})).unwrap_err();
+        assert!(e.message.contains("does not exist"), "{}", e.message);
+        // edits still save to a.bsc
+        h.call("add_part", &json!({"type": "res", "at": [0, 0]})).unwrap();
+        assert!(std::fs::read_to_string(dir.join("a.bsc")).unwrap().contains("\"R1\""));
+        // asked-for signals that do not exist are named; a window outside the run is an error
+        h.call("simulate", &json!({"analysis": "op"})).ok();
+        h.last = Some(json!({"analysis": "tran", "t": [0.0, 1.0], "series": [{"name": "V(OUT)", "unit": "V", "values": [0.0, 2.0]}]}));
+        let m = h.call("get_measurements", &json!({"names": ["V(OUT)", "V(NOPE)"]})).unwrap();
+        assert_eq!(m["missing"], json!(["v(nope)"]), "{m}");
+        assert!(h.call("get_waveform", &json!({"name": "V(OUT)", "from": 0.8, "to": 0.2})).unwrap_err().message.contains("below"));
+        assert!(h.call("get_waveform", &json!({"name": "V(OUT)", "from": 5.0})).unwrap_err().message.contains("outside the run"));
+        let _ = std::fs::remove_dir_all(&dir);
+    }
+
     #[test]
     fn a_failed_save_rolls_the_edit_back() {
         let dir = std::env::temp_dir().join(format!("bs-save-fail-{}", std::process::id()));
