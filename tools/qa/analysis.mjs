@@ -376,6 +376,22 @@ await test('F5 Simulate and the toolbar button plot the probes in split view', a
   await page.evaluate(() => window.__bs.run('view.analysis'));
 });
 
+await test('Analysis view popped out into its own window shows the same probes', async check => {
+  await openEx(EX);
+  await run('tran');
+  const target = new Promise(res => browser.once('targetcreated', res));
+  await page.click('main.analysis button[aria-label="Pop out the Analysis view"]');
+  const t = await Promise.race([target, sleep(5000).then(() => null)]);
+  const pop = t ? await t.page() : null;
+  await sleep(800);
+  const legend = pop ? await pop.evaluate(() => [...document.querySelectorAll('main.analysis .wave-legend .lg')].map(e => e.textContent)) : null;
+  check(legend && same(legend, probes), `popout legend ${legend}`);
+  const mainNote = await ev(() => document.querySelector('main.analysis .an-empty')?.textContent ?? '');
+  check(/in its own window/.test(mainNote), `main window says where it went: ${mainNote}`);
+  if (pop) { await pop.evaluate(() => [...document.querySelectorAll('button')].find(b => /Dock back/.test(b.textContent))?.click()); await sleep(500); }
+  check(await ev(() => !!document.querySelector('main.analysis .wave-legend')), 'docked back');
+});
+
 await test('Scope (live) shows the same probes', async check => {
   await openEx(EX);
   const live = await ev(async () => { const S = window.__bsState.S; S.pause(); for (let i = 0; i < 20; i++) await S.step(50); return S.traceSeries().map(s => s.label); });
