@@ -396,9 +396,19 @@ function transformSelection(doc: BscDoc, ids: string[], f: PtMap): BscDoc {
   if (sheets) nd.sheets = sheets;
   if (buses) nd.buses = buses;
   if (busEntries) nd.busEntries = busEntries;
+  // the drag preview skips the clean-up (split at T points, merge, splice into a wire): the drop does it
+  if (fastPreview) return nd;
   nd.wires = normalizeWires(nd);
   nd.wires = spliceParts(nd, ids, wires);
   return nd;
+}
+
+let fastPreview = false;
+/** The document as it would look with `ids` moved by (dx, dy), for the drag preview only (no wire clean-up). */
+export function previewMove(doc: BscDoc, ids: string[], dx: number, dy: number): BscDoc {
+  if (!dx && !dy) return doc;
+  fastPreview = true;
+  try { return transformSelection(doc, ids, q => [q[0] + dx, q[1] + dy]); } finally { fastPreview = false; }
 }
 
 /** Bounding box (grid) of the selected elements' points. */

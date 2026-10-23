@@ -9,7 +9,7 @@ import * as C from '../state/circuit';
 import * as S from '../state/sim';
 import { openFile, saveFile, isDesktop } from './file';
 import { readText } from '../agent/desktop';
-import { applyOp, wireId, labelId, isWireId, parseWireId, elementIds } from './docops';
+import { applyOp, previewMove, wireId, labelId, isWireId, parseWireId, elementIds } from './docops';
 import { layoutExtras, drawGraphics, drawConnectors, drawBuses, hitExtras, type ExtraTheme } from './extras';
 import { pathPrefix } from './flatten';
 import { CanvasPen, CATALOG, drawSymbol, ledRgb, placePartPins, useDocSymbols, type CanvasTheme } from './symbols/index';
@@ -1427,7 +1427,7 @@ export class Editor {
   updatePreview(ids: string[], dx: number, dy: number) {
     if (!dx && !dy) { this.preview = null; return; }
     try {
-      const r = applyOp(C.doc.peek(), { op: 'move', ids, dx, dy });
+      const r = { doc: previewMove(C.doc.peek(), ids, dx, dy) };
       this.ctx.save(); this.ctx.setTransform(1, 0, 0, 1, 0, 0);
       const geo = buildGeometryLite(r.doc);
       this.ctx.restore();
