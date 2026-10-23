@@ -20,3 +20,8 @@ BFQ32	m	raw	ltspice-yahoo-group/lib/standard.bjt/standard.bjt	1	9072816ac14cc8bc
 LM7805C	s	raw	ltspice-yahoo-group/lib/Lib/IXDD404/IXDD404lt.lib	1	70eee86f124aca8e
 BZX84C9V1/ZTX	m	raw	kraus-spice-model-cd/Vendor List/Spice-Models-collection/Zetex.lib	1	bc0bcb87216d8605
 BZX84C4V7/ZTX	m	raw	kraus-spice-model-cd/Vendor List/Spice-Models-collection/Zetex.lib	1	1d037ef78ffb6ee7
+BFS17	s	raw	ltspice-yahoo-group/messages/Files sorted by message number/msg_38065/BFS17_SPICE.txt	1	b1325e281f56c864
+BFS17	m	kicad	Transistor/BJT/BJT.lib	1	51aeda7f85abf019
+sky130_fd_pr__diode_pw2nd_05v5__extended_drain	m	raw	gh-chrisklaus83188-sky130-ngspice-models/libs.ref/sky130_fd_pr/spice/sky130_fd_pr__diode_pw2nd_05v5__extended_drain.model.spice	1	b222f8b16574ee51
+Q2N2219	m	kicad	uncategorized/spice_complete/cadlab.lib	1	1eafbbaefff37247
+Q2N2905	m	kicad	uncategorized/spice_complete/cadlab.lib	1	6e37d2170e4cd5be
