@@ -1,0 +1,2021 @@
+{
+ "failed": [],
+ "taken": {
+  "window": {
+   "w": 1600,
+   "h": 1000,
+   "errors": []
+  },
+  "window-light": {
+   "w": 1600,
+   "h": 1000,
+   "errors": []
+  },
+  "menu-file": {
+   "w": 316,
+   "h": 313,
+   "errors": []
+  },
+  "menu-edit": {
+   "w": 333,
+   "h": 481,
+   "errors": []
+  },
+  "menu-view": {
+   "w": 620,
+   "h": 422,
+   "errors": []
+  },
+  "menu-place": {
+   "w": 920,
+   "h": 534,
+   "errors": []
+  },
+  "menu-simulate": {
+   "w": 285,
+   "h": 343,
+   "errors": []
+  },
+  "menu-analysis": {
+   "w": 295,
+   "h": 304,
+   "errors": []
+  },
+  "menu-tools": {
+   "w": 352,
+   "h": 244,
+   "errors": []
+  },
+  "menu-examples": {
+   "w": 620,
+   "h": 604,
+   "errors": []
+  },
+  "menu-help": {
+   "w": 280,
+   "h": 124,
+   "errors": []
+  },
+  "palette": {
+   "w": 1600,
+   "h": 1000,
+   "errors": []
+  },
+  "shortcuts": {
+   "w": 1600,
+   "h": 1000,
+   "errors": []
+  },
+  "about": {
+   "w": 1600,
+   "h": 1000,
+   "errors": []
+  },
+  "toolbar": {
+   "w": 1600,
+   "h": 50,
+   "errors": []
+  },
+  "statusbar": {
+   "w": 1600,
+   "h": 30,
+   "errors": []
+  },
+  "library": {
+   "w": 280,
+   "h": 600,
+   "errors": []
+  },
+  "library-search": {
+   "w": 280,
+   "h": 600,
+   "errors": []
+  },
+  "library-search-mosfet": {
+   "w": 280,
+   "h": 600,
+   "errors": []
+  },
+  "placing": {
+   "w": 1600,
+   "h": 1000,
+   "errors": []
+  },
+  "context-menu": {
+   "w": 1600,
+   "h": 1000,
+   "errors": []
+  },
+  "inspector": {
+   "w": 320,
+   "h": 560,
+   "errors": []
+  },
+  "inspector-resistor": {
+   "w": 320,
+   "h": 560,
+   "errors": []
+  },
+  "measurements": {
+   "w": 319,
+   "h": 470,
+   "errors": []
+  },
+  "overview": {
+   "w": 1600,
+   "h": 1000,
+   "errors": []
+  },
+  "hierarchy": {
+   "w": 1600,
+   "h": 1000,
+   "errors": []
+  },
+  "voltage-colours": {
+   "w": 1600,
+   "h": 1000,
+   "errors": []
+  },
+  "live-run": {
+   "w": 1600,
+   "h": 1000,
+   "errors": []
+  },
+  "scope": {
+   "w": 1000,
+   "h": 294,
+   "errors": []
+  },
+  "scope-menu": {
+   "w": 1600,
+   "h": 1000,
+   "errors": []
+  },
+  "bode-dock": {
+   "w": 1600,
+   "h": 1000,
+   "errors": []
+  },
+  "fft-dock": {
+   "w": 1600,
+   "h": 1000,
+   "errors": []
+  },
+  "logic": {
+   "w": 1600,
+   "h": 1000,
+   "errors": []
+  },
+  "diagnostics": {
+   "w": 1600,
+   "h": 1000,
+   "errors": []
+  },
+  "console-code": {
+   "w": 1600,
+   "h": 1000,
+   "errors": []
+  },
+  "tline": {
+   "w": 320,
+   "h": 560,
+   "errors": []
+  },
+  "tline-diff": {
+   "w": 320,
+   "h": 560,
+   "errors": []
+  },
+  "setup-tran": {
+   "w": 1600,
+   "h": 1000,
+   "errors": []
+  },
+  "setup-ac": {
+   "w": 1600,
+   "h": 1000,
+   "errors": []
+  },
+  "setup-dc": {
+   "w": 1600,
+   "h": 1000,
+   "errors": []
+  },
+  "setup-op": {
+   "w": 1600,
+   "h": 1000,
+   "errors": []
+  },
+  "setup-step": {
+   "w": 1600,
+   "h": 1000,
+   "errors": []
+  },
+  "setup-fft": {
+   "w": 1600,
+   "h": 1000,
+   "errors": []
+  },
+  "analysis-tran": {
+   "w": 1600,
+   "h": 1000,
+   "errors": []
+  },
+  "analysis-ac": {
+   "w": 1600,
+   "h": 1000,
+   "errors": []
+  },
+  "analysis-dc": {
+   "w": 1600,
+   "h": 1000,
+   "errors": []
+  },
+  "analysis-op": {
+   "w": 1600,
+   "h": 1000,
+   "errors": []
+  },
+  "analysis-step": {
+   "w": 1600,
+   "h": 1000,
+   "errors": []
+  },
+  "analysis-fft": {
+   "w": 1600,
+   "h": 1000,
+   "errors": []
+  },
+  "simulate-f5": {
+   "w": 1600,
+   "h": 1000,
+   "errors": []
+  },
+  "split-crossprobe": {
+   "w": 1600,
+   "h": 1000,
+   "errors": []
+  },
+  "model-library": {
+   "w": 1600,
+   "h": 1000,
+   "errors": []
+  },
+  "model-quick": {
+   "w": 1600,
+   "h": 1000,
+   "errors": []
+  },
+  "model-advanced": {
+   "w": 1600,
+   "h": 1000,
+   "errors": []
+  },
+  "wizard-0": {
+   "w": 1600,
+   "h": 1000,
+   "errors": []
+  },
+  "wizard-1": {
+   "w": 1600,
+   "h": 1000,
+   "errors": []
+  },
+  "wizard-2": {
+   "w": 1600,
+   "h": 1000,
+   "errors": []
+  },
+  "wizard-3": {
+   "w": 1600,
+   "h": 1000,
+   "errors": []
+  },
+  "wizard-4": {
+   "w": 1600,
+   "h": 1000,
+   "errors": []
+  },
+  "wizard-5": {
+   "w": 1600,
+   "h": 1000,
+   "errors": []
+  },
+  "wizard-6": {
+   "w": 1600,
+   "h": 1000,
+   "errors": []
+  },
+  "symbol-editor": {
+   "w": 1600,
+   "h": 1000,
+   "errors": []
+  },
+  "my-parts": {
+   "w": 1600,
+   "h": 1000,
+   "errors": []
+  },
+  "examples": {
+   "w": 1600,
+   "h": 1000,
+   "errors": []
+  },
+  "import-report": {
+   "w": 1600,
+   "h": 1000,
+   "errors": []
+  },
+  "export-image": {
+   "w": 1600,
+   "h": 1000,
+   "errors": []
+  },
+  "export-netlist": {
+   "w": 1600,
+   "h": 1000,
+   "errors": []
+  },
+  "report-dialog": {
+   "w": 1600,
+   "h": 1000,
+   "errors": []
+  },
+  "ai-presence": {
+   "w": 1600,
+   "h": 1000,
+   "errors": []
+  }
+ },
+ "regions": {
+  "menu": {
+   "x": 0,
+   "y": 0,
+   "w": 1600,
+   "h": 34
+  },
+  "viewsw": {
+   "x": 1391.453125,
+   "y": 3.5,
+   "w": 198.546875,
+   "h": 26
+  },
+  "toolbar": {
+   "x": 0,
+   "y": 34,
+   "w": 1600,
+   "h": 50
+  },
+  "simgrp": {
+   "x": 864.71875,
+   "y": 42.5,
+   "w": 399.640625,
+   "h": 32
+  },
+  "library": {
+   "x": 0,
+   "y": 84,
+   "w": 280,
+   "h": 890
+  },
+  "canvas": {
+   "x": 280,
+   "y": 84,
+   "w": 1000,
+   "h": 654
+  },
+  "inspector": {
+   "x": 1281,
+   "y": 84,
+   "w": 319,
+   "h": 569.59375
+  },
+  "measurements": {
+   "x": 1281,
+   "y": 653.59375,
+   "w": 319,
+   "h": 320.40625
+  },
+  "dock": {
+   "x": 280,
+   "y": 738,
+   "w": 1000,
+   "h": 236
+  },
+  "status": {
+   "x": 0,
+   "y": 974,
+   "w": 1600,
+   "h": 26
+  }
+ },
+ "commands": [
+  {
+   "id": "file.new",
+   "label": "New circuit",
+   "hotkey": "Ctrl+N",
+   "scope": "shell",
+   "menu": "File"
+  },
+  {
+   "id": "file.open",
+   "label": "Open…",
+   "hotkey": "Ctrl+O",
+   "scope": "editor",
+   "menu": "File"
+  },
+  {
+   "id": "file.save",
+   "label": "Save",
+   "hotkey": "Ctrl+S",
+   "scope": "editor",
+   "menu": "File"
+  },
+  {
+   "id": "file.saveAs",
+   "label": "Save as…",
+   "hotkey": "Ctrl+Shift+S",
+   "scope": "editor",
+   "menu": "File"
+  },
+  {
+   "id": "file.report",
+   "label": "Generate report…",
+   "hotkey": "Ctrl+Shift+G",
+   "scope": "shell",
+   "menu": "File"
+  },
+  {
+   "id": "file.import",
+   "label": "Import KiCad / EasyEDA Pro…",
+   "hotkey": "Ctrl+I",
+   "scope": "shell",
+   "menu": "File"
+  },
+  {
+   "id": "file.exportNetlist",
+   "label": "Export SPICE netlist…",
+   "hotkey": "Ctrl+Alt+N",
+   "scope": "shell",
+   "menu": "File"
+  },
+  {
+   "id": "file.exportPng",
+   "label": "Export image (SVG / PNG)…",
+   "hotkey": "Ctrl+Shift+P",
+   "scope": "shell",
+   "menu": "File"
+  },
+  {
+   "id": "edit.undo",
+   "label": "Undo",
+   "hotkey": "Ctrl+Z",
+   "scope": "editor",
+   "menu": "Edit"
+  },
+  {
+   "id": "edit.redo",
+   "label": "Redo",
+   "hotkey": "Ctrl+Y / Ctrl+Shift+Z",
+   "scope": "editor",
+   "menu": "Edit"
+  },
+  {
+   "id": "edit.cut",
+   "label": "Cut",
+   "hotkey": "Ctrl+X",
+   "scope": "editor",
+   "menu": "Edit"
+  },
+  {
+   "id": "edit.copy",
+   "label": "Copy",
+   "hotkey": "Ctrl+C",
+   "scope": "editor",
+   "menu": "Edit"
+  },
+  {
+   "id": "edit.paste",
+   "label": "Paste",
+   "hotkey": "Ctrl+V",
+   "scope": "editor",
+   "menu": "Edit"
+  },
+  {
+   "id": "edit.delete",
+   "label": "Delete",
+   "hotkey": "Del / Backspace",
+   "scope": "editor",
+   "menu": "Edit"
+  },
+  {
+   "id": "edit.duplicate",
+   "label": "Duplicate",
+   "hotkey": "Ctrl+D",
+   "scope": "editor",
+   "menu": "Edit"
+  },
+  {
+   "id": "edit.subcircuit",
+   "label": "Create subcircuit from selection",
+   "hotkey": "Ctrl+G",
+   "scope": "shell",
+   "menu": "Edit"
+  },
+  {
+   "id": "edit.selectAll",
+   "label": "Select all",
+   "hotkey": "Ctrl+A",
+   "scope": "editor",
+   "menu": "Edit"
+  },
+  {
+   "id": "part.assignModel",
+   "label": "Assign model…",
+   "hotkey": "Ctrl+M",
+   "scope": "shell",
+   "menu": "Edit"
+  },
+  {
+   "id": "part.quickModel",
+   "label": "Quick model from datasheet…",
+   "hotkey": "Ctrl+Shift+M",
+   "scope": "shell",
+   "menu": "Edit"
+  },
+  {
+   "id": "edit.rotate",
+   "label": "Rotate",
+   "hotkey": "Ctrl+R",
+   "scope": "editor",
+   "menu": "Edit"
+  },
+  {
+   "id": "edit.mirror",
+   "label": "Mirror",
+   "hotkey": "Ctrl+E",
+   "scope": "editor",
+   "menu": "Edit"
+  },
+  {
+   "id": "escape",
+   "label": "Close dialog / menu, take over from the AI",
+   "hotkey": "Esc",
+   "scope": "dialog",
+   "menu": ""
+  },
+  {
+   "id": "view.schematic",
+   "label": "Schematic view",
+   "hotkey": "Ctrl+1",
+   "scope": "shell",
+   "menu": "View"
+  },
+  {
+   "id": "view.analysis",
+   "label": "Analysis view",
+   "hotkey": "Ctrl+2",
+   "scope": "shell",
+   "menu": "View"
+  },
+  {
+   "id": "view.split",
+   "label": "Split view",
+   "hotkey": "Ctrl+3",
+   "scope": "shell",
+   "menu": "View"
+  },
+  {
+   "id": "view.zoomIn",
+   "label": "Zoom in",
+   "hotkey": "Ctrl+=",
+   "scope": "shell",
+   "menu": "View"
+  },
+  {
+   "id": "view.zoomOut",
+   "label": "Zoom out",
+   "hotkey": "Ctrl+-",
+   "scope": "shell",
+   "menu": "View"
+  },
+  {
+   "id": "view.fit",
+   "label": "Zoom to fit",
+   "hotkey": "F",
+   "scope": "editor",
+   "menu": "View"
+  },
+  {
+   "id": "view.currentFaster",
+   "label": "Current dots faster",
+   "hotkey": "]",
+   "scope": "shell",
+   "menu": "View"
+  },
+  {
+   "id": "view.currentSlower",
+   "label": "Current dots slower",
+   "hotkey": "[",
+   "scope": "shell",
+   "menu": "View"
+  },
+  {
+   "id": "view.currentFit",
+   "label": "Fit current dot speed to selection",
+   "hotkey": "Shift+]",
+   "scope": "shell",
+   "menu": "View"
+  },
+  {
+   "id": "view.resetLayout",
+   "label": "Reset pane sizes",
+   "hotkey": "",
+   "scope": "shell",
+   "menu": "View"
+  },
+  {
+   "id": "view.currentReset",
+   "label": "Reset current dot speed",
+   "hotkey": "",
+   "scope": "shell",
+   "menu": "View"
+  },
+  {
+   "id": "view.scope",
+   "label": "Scope",
+   "hotkey": "Alt+1",
+   "scope": "shell",
+   "menu": "View"
+  },
+  {
+   "id": "view.bode",
+   "label": "Bode plot",
+   "hotkey": "Alt+2",
+   "scope": "shell",
+   "menu": "View"
+  },
+  {
+   "id": "view.fft",
+   "label": "FFT",
+   "hotkey": "Alt+3",
+   "scope": "shell",
+   "menu": "View"
+  },
+  {
+   "id": "view.logic",
+   "label": "Logic analyzer",
+   "hotkey": "Alt+6",
+   "scope": "shell",
+   "menu": "View"
+  },
+  {
+   "id": "view.diagnostics",
+   "label": "Diagnostics",
+   "hotkey": "Alt+4",
+   "scope": "shell",
+   "menu": "View"
+  },
+  {
+   "id": "view.activity",
+   "label": "Activity",
+   "hotkey": "Alt+5",
+   "scope": "shell",
+   "menu": "View"
+  },
+  {
+   "id": "view.followAI",
+   "label": "Follow AI",
+   "hotkey": "Ctrl+Shift+F",
+   "scope": "shell",
+   "menu": "View"
+  },
+  {
+   "id": "view.theme",
+   "label": "Light theme",
+   "hotkey": "Ctrl+Shift+L",
+   "scope": "shell",
+   "menu": "View"
+  },
+  {
+   "id": "view.vcolor",
+   "label": "Design voltage colours",
+   "hotkey": "Ctrl+Shift+K",
+   "scope": "shell",
+   "menu": "View"
+  },
+  {
+   "id": "palette",
+   "label": "Command palette",
+   "hotkey": "Ctrl+K",
+   "scope": "shell",
+   "menu": "View"
+  },
+  {
+   "id": "view.menuBar",
+   "label": "Open the menu bar",
+   "hotkey": "F10",
+   "scope": "shell",
+   "menu": "View"
+  },
+  {
+   "id": "tool.select",
+   "label": "Select tool",
+   "hotkey": "Esc",
+   "scope": "editor",
+   "menu": "Place"
+  },
+  {
+   "id": "tool.wire",
+   "label": "Wire",
+   "hotkey": "W",
+   "scope": "editor",
+   "menu": "Place"
+  },
+  {
+   "id": "tool.bus",
+   "label": "Bus",
+   "hotkey": "Shift+W",
+   "scope": "editor",
+   "menu": "Place"
+  },
+  {
+   "id": "tool.busEntry",
+   "label": "Bus entry",
+   "hotkey": "Shift+E",
+   "scope": "editor",
+   "menu": "Place"
+  },
+  {
+   "id": "tool.label",
+   "label": "Net label",
+   "hotkey": "N",
+   "scope": "editor",
+   "menu": "Place"
+  },
+  {
+   "id": "tool.global",
+   "label": "Global label",
+   "hotkey": "Shift+N",
+   "scope": "editor",
+   "menu": "Place"
+  },
+  {
+   "id": "tool.port",
+   "label": "Sheet port",
+   "hotkey": "Alt+P",
+   "scope": "shell",
+   "menu": "Place"
+  },
+  {
+   "id": "tool.power",
+   "label": "Power flag",
+   "hotkey": "Shift+G",
+   "scope": "editor",
+   "menu": "Place"
+  },
+  {
+   "id": "tool.gnd",
+   "label": "Ground",
+   "hotkey": "G",
+   "scope": "editor",
+   "menu": "Place"
+  },
+  {
+   "id": "tool.probe",
+   "label": "Probe",
+   "hotkey": "P",
+   "scope": "editor",
+   "menu": "Place"
+  },
+  {
+   "id": "tool.text",
+   "label": "Text",
+   "hotkey": "T",
+   "scope": "editor",
+   "menu": "Place"
+  },
+  {
+   "id": "tool.line",
+   "label": "Line",
+   "hotkey": "Shift+L",
+   "scope": "editor",
+   "menu": "Place"
+  },
+  {
+   "id": "tool.rect",
+   "label": "Rectangle",
+   "hotkey": "Shift+R",
+   "scope": "editor",
+   "menu": "Place"
+  },
+  {
+   "id": "tool.circle",
+   "label": "Circle",
+   "hotkey": "Alt+C",
+   "scope": "shell",
+   "menu": "Place"
+  },
+  {
+   "id": "place.res",
+   "label": "Resistor",
+   "hotkey": "R",
+   "scope": "editor",
+   "menu": "Place"
+  },
+  {
+   "id": "place.cap",
+   "label": "Capacitor",
+   "hotkey": "C",
+   "scope": "editor",
+   "menu": "Place"
+  },
+  {
+   "id": "place.ind",
+   "label": "Inductor",
+   "hotkey": "L",
+   "scope": "editor",
+   "menu": "Place"
+  },
+  {
+   "id": "place.diode",
+   "label": "Diode",
+   "hotkey": "D",
+   "scope": "editor",
+   "menu": "Place"
+  },
+  {
+   "id": "place.led",
+   "label": "LED",
+   "hotkey": "Shift+D",
+   "scope": "editor",
+   "menu": "Place"
+  },
+  {
+   "id": "place.npn",
+   "label": "NPN transistor",
+   "hotkey": "Q",
+   "scope": "editor",
+   "menu": "Place"
+  },
+  {
+   "id": "place.pnp",
+   "label": "PNP transistor",
+   "hotkey": "Shift+Q",
+   "scope": "editor",
+   "menu": "Place"
+  },
+  {
+   "id": "place.nmos",
+   "label": "N-channel MOSFET",
+   "hotkey": "M",
+   "scope": "editor",
+   "menu": "Place"
+  },
+  {
+   "id": "place.pmos",
+   "label": "P-channel MOSFET",
+   "hotkey": "Shift+M",
+   "scope": "editor",
+   "menu": "Place"
+  },
+  {
+   "id": "place.njf",
+   "label": "JFET",
+   "hotkey": "J",
+   "scope": "editor",
+   "menu": "Place"
+  },
+  {
+   "id": "place.opamp",
+   "label": "Op-amp",
+   "hotkey": "U",
+   "scope": "editor",
+   "menu": "Place"
+  },
+  {
+   "id": "place.subckt",
+   "label": "Subcircuit / IC",
+   "hotkey": "X",
+   "scope": "editor",
+   "menu": "Place"
+  },
+  {
+   "id": "place.reg",
+   "label": "Power block",
+   "hotkey": "B",
+   "scope": "editor",
+   "menu": "Place"
+  },
+  {
+   "id": "place.relay",
+   "label": "Relay",
+   "hotkey": "K",
+   "scope": "editor",
+   "menu": "Place"
+  },
+  {
+   "id": "place.switch",
+   "label": "Switch",
+   "hotkey": "S",
+   "scope": "editor",
+   "menu": "Place"
+  },
+  {
+   "id": "place.vdc",
+   "label": "DC voltage source",
+   "hotkey": "V",
+   "scope": "editor",
+   "menu": "Place"
+  },
+  {
+   "id": "place.vsin",
+   "label": "AC (sine) source",
+   "hotkey": "A",
+   "scope": "editor",
+   "menu": "Place"
+  },
+  {
+   "id": "place.vpulse",
+   "label": "Pulse source",
+   "hotkey": "Alt+A",
+   "scope": "shell",
+   "menu": "Place"
+  },
+  {
+   "id": "place.wireseg",
+   "label": "Wire (length, gauge): R + L, no ground",
+   "hotkey": "",
+   "scope": "shell",
+   "menu": "Place"
+  },
+  {
+   "id": "place.tline.ideal",
+   "label": "Transmission line: Ideal line (Z0, delay)",
+   "hotkey": "",
+   "scope": "shell",
+   "menu": "Place"
+  },
+  {
+   "id": "place.tline.microstrip",
+   "label": "Transmission line: PCB trace (microstrip)",
+   "hotkey": "",
+   "scope": "shell",
+   "menu": "Place"
+  },
+  {
+   "id": "place.tline.stripline",
+   "label": "Transmission line: PCB trace (stripline)",
+   "hotkey": "",
+   "scope": "shell",
+   "menu": "Place"
+  },
+  {
+   "id": "place.tline.cpwg",
+   "label": "Transmission line: PCB coplanar waveguide",
+   "hotkey": "",
+   "scope": "shell",
+   "menu": "Place"
+  },
+  {
+   "id": "place.tline.wire",
+   "label": "Transmission line: Wire over ground",
+   "hotkey": "",
+   "scope": "shell",
+   "menu": "Place"
+  },
+  {
+   "id": "place.tline.pair",
+   "label": "Transmission line: Wire pair",
+   "hotkey": "",
+   "scope": "shell",
+   "menu": "Place"
+  },
+  {
+   "id": "place.tline.coax",
+   "label": "Transmission line: Coax cable",
+   "hotkey": "",
+   "scope": "shell",
+   "menu": "Place"
+  },
+  {
+   "id": "place.tline.twisted",
+   "label": "Transmission line: Twisted pair",
+   "hotkey": "",
+   "scope": "shell",
+   "menu": "Place"
+  },
+  {
+   "id": "place.tline_diff.microstrip",
+   "label": "Differential pair: PCB microstrip",
+   "hotkey": "",
+   "scope": "shell",
+   "menu": "Place"
+  },
+  {
+   "id": "place.tline_diff.stripline",
+   "label": "Differential pair: PCB stripline",
+   "hotkey": "",
+   "scope": "shell",
+   "menu": "Place"
+  },
+  {
+   "id": "place.tline_diff.twisted",
+   "label": "Differential pair: Twisted pair",
+   "hotkey": "",
+   "scope": "shell",
+   "menu": "Place"
+  },
+  {
+   "id": "place.tline_diff.wires",
+   "label": "Differential pair: Wires over ground",
+   "hotkey": "",
+   "scope": "shell",
+   "menu": "Place"
+  },
+  {
+   "id": "place.tline_diff.ideal",
+   "label": "Differential pair: Ideal pair",
+   "hotkey": "",
+   "scope": "shell",
+   "menu": "Place"
+  },
+  {
+   "id": "place.idc",
+   "label": "Current source",
+   "hotkey": "I",
+   "scope": "editor",
+   "menu": "Place"
+  },
+  {
+   "id": "sim.toggle",
+   "label": "Run / pause live simulation",
+   "hotkey": "Space",
+   "scope": "editor",
+   "menu": "Simulate"
+  },
+  {
+   "id": "sim.step",
+   "label": "Step one timestep",
+   "hotkey": ".",
+   "scope": "editor",
+   "menu": "Simulate"
+  },
+  {
+   "id": "sim.reset",
+   "label": "Reset to t = 0",
+   "hotkey": "Ctrl+Shift+Backspace",
+   "scope": "shell",
+   "menu": "Simulate"
+  },
+  {
+   "id": "sim.speed1000",
+   "label": "Speed 1/1000",
+   "hotkey": "1",
+   "scope": "shell",
+   "menu": "Simulate"
+  },
+  {
+   "id": "sim.speed100",
+   "label": "Speed 1/100",
+   "hotkey": "2",
+   "scope": "shell",
+   "menu": "Simulate"
+  },
+  {
+   "id": "sim.speed10",
+   "label": "Speed 1/10",
+   "hotkey": "3",
+   "scope": "shell",
+   "menu": "Simulate"
+  },
+  {
+   "id": "sim.speed1",
+   "label": "Speed 1× (real time)",
+   "hotkey": "4",
+   "scope": "shell",
+   "menu": "Simulate"
+  },
+  {
+   "id": "sim.simulate",
+   "label": "Simulate (transient, accurate)",
+   "hotkey": "F5",
+   "scope": "shell",
+   "menu": "Simulate"
+  },
+  {
+   "id": "sim.setup",
+   "label": "Simulation setup…",
+   "hotkey": "F6",
+   "scope": "shell",
+   "menu": "Simulate"
+  },
+  {
+   "id": "analysis.tran",
+   "label": "Transient…",
+   "hotkey": "Shift+F5",
+   "scope": "shell",
+   "menu": "Analysis"
+  },
+  {
+   "id": "analysis.ac",
+   "label": "AC sweep (.ac)…",
+   "hotkey": "F7",
+   "scope": "shell",
+   "menu": "Analysis"
+  },
+  {
+   "id": "analysis.dc",
+   "label": "DC sweep…",
+   "hotkey": "F8",
+   "scope": "shell",
+   "menu": "Analysis"
+  },
+  {
+   "id": "analysis.op",
+   "label": "Operating point",
+   "hotkey": "F9",
+   "scope": "shell",
+   "menu": "Analysis"
+  },
+  {
+   "id": "analysis.step",
+   "label": "Parameter step (.step)…",
+   "hotkey": "Shift+F7",
+   "scope": "shell",
+   "menu": "Analysis"
+  },
+  {
+   "id": "analysis.fft",
+   "label": "FFT…",
+   "hotkey": "Shift+F8",
+   "scope": "shell",
+   "menu": "Analysis"
+  },
+  {
+   "id": "analysis.view",
+   "label": "Show waveform viewer",
+   "hotkey": "Ctrl+Shift+W",
+   "scope": "shell",
+   "menu": "Analysis"
+  },
+  {
+   "id": "analysis.rerun",
+   "label": "Run last analysis again",
+   "hotkey": "Ctrl+F5",
+   "scope": "shell",
+   "menu": "Analysis"
+  },
+  {
+   "id": "tools.wizard",
+   "label": "Part Wizard…",
+   "hotkey": "Ctrl+Shift+N",
+   "scope": "shell",
+   "menu": "Tools"
+  },
+  {
+   "id": "tools.symbolEditor",
+   "label": "Symbol editor…",
+   "hotkey": "Ctrl+Alt+B",
+   "scope": "shell",
+   "menu": "Tools"
+  },
+  {
+   "id": "tools.myParts",
+   "label": "My parts (library)",
+   "hotkey": "Ctrl+Alt+M",
+   "scope": "shell",
+   "menu": "Tools"
+  },
+  {
+   "id": "tools.search",
+   "label": "Search models and parts",
+   "hotkey": "/",
+   "scope": "shell",
+   "menu": "Tools"
+  },
+  {
+   "id": "tools.aiDemo",
+   "label": "Simulate an AI agent session (demo)",
+   "hotkey": "Ctrl+Alt+I",
+   "scope": "shell",
+   "menu": "Tools"
+  },
+  {
+   "id": "tools.clearActivity",
+   "label": "Clear activity log",
+   "hotkey": "Ctrl+Alt+L",
+   "scope": "shell",
+   "menu": "Tools"
+  },
+  {
+   "id": "examples.open",
+   "label": "Browse examples…",
+   "hotkey": "E",
+   "scope": "shell",
+   "menu": "Examples"
+  },
+  {
+   "id": "help.shortcuts",
+   "label": "Keyboard shortcuts",
+   "hotkey": "?",
+   "scope": "shell",
+   "menu": "Help"
+  },
+  {
+   "id": "help.about",
+   "label": "About BetterSPICE",
+   "hotkey": "Ctrl+Alt+H",
+   "scope": "shell",
+   "menu": "Help"
+  },
+  {
+   "id": "place.tax.transformer",
+   "label": "Transformers",
+   "hotkey": "Alt+T",
+   "scope": "shell",
+   "menu": "Place"
+  },
+  {
+   "id": "place.tax.optocoupler",
+   "label": "Optocouplers",
+   "hotkey": "Shift+O",
+   "scope": "shell",
+   "menu": "Place"
+  },
+  {
+   "id": "place.tax.magnetic",
+   "label": "Magnetic and Hall sensors",
+   "hotkey": "Shift+Z",
+   "scope": "shell",
+   "menu": "Place"
+  },
+  {
+   "id": "place.tax.generic",
+   "label": "Generic analog sensor",
+   "hotkey": "Z",
+   "scope": "shell",
+   "menu": "Place"
+  },
+  {
+   "id": "place.tax.gates",
+   "label": "Gates and inverters",
+   "hotkey": "Alt+G",
+   "scope": "shell",
+   "menu": "Place"
+  },
+  {
+   "id": "place.tax.packages",
+   "label": "Classic 74xx / 4000 packages",
+   "hotkey": "Alt+L",
+   "scope": "shell",
+   "menu": "Place"
+  },
+  {
+   "id": "place.tax.crystal",
+   "label": "Crystals",
+   "hotkey": "Y",
+   "scope": "shell",
+   "menu": "Place"
+  },
+  {
+   "id": "place.tax.oscillator",
+   "label": "Oscillator modules (XO, TCXO, VCXO, MEMS)",
+   "hotkey": "Shift+Y",
+   "scope": "shell",
+   "menu": "Place"
+  },
+  {
+   "id": "place.tax.header",
+   "label": "Headers, terminals and board connectors",
+   "hotkey": "H",
+   "scope": "shell",
+   "menu": "Place"
+  },
+  {
+   "id": "place.tax.testpoint",
+   "label": "Test points",
+   "hotkey": "Shift+H",
+   "scope": "shell",
+   "menu": "Place"
+  },
+  {
+   "id": "place.tax.dc",
+   "label": "DC motors, fans, vibration motors",
+   "hotkey": "Alt+M",
+   "scope": "shell",
+   "menu": "Place"
+  }
+ ],
+ "examples": [
+  {
+   "category": "agent-demos",
+   "files": []
+  },
+  {
+   "category": "audio",
+   "files": [
+    "active-buzzer-driver.bsc",
+    "audio-envelope-follower.bsc",
+    "audio-mixer-three-inputs.bsc",
+    "class-d-amplifier-half-bridge.bsc",
+    "diode-soft-limiter.bsc",
+    "headphone-amplifier-buffer.bsc",
+    "jfet-guitar-input-buffer.bsc",
+    "lm386-audio-amp.bsc",
+    "overdrive-diode-clipping-stage.bsc",
+    "speaker-crossover-lc-2way.bsc",
+    "tremolo-lfo-multiplier.bsc"
+   ]
+  },
+  {
+   "category": "basics",
+   "files": [
+    "capacitor-charge-sharing.bsc",
+    "lc-tank.bsc",
+    "led-current-limit.bsc",
+    "potentiometer-dimmer.bsc",
+    "power-factor-correction-capacitor.bsc",
+    "rc-charge.bsc",
+    "rc-integrator-differentiator-square-wave.bsc",
+    "rl-step.bsc",
+    "rlc-damping-comparison.bsc",
+    "rlc-series-resonance.bsc",
+    "superposition.bsc",
+    "transformer-impedance-reflection.bsc",
+    "voltage-divider.bsc",
+    "wheatstone-bridge-null-detector.bsc"
+   ]
+  },
+  {
+   "category": "batteries-and-charging",
+   "files": [
+    "battery-internal-resistance.bsc",
+    "diode-or-power-path.bsc",
+    "li-ion-discharge-curve.bsc",
+    "linear-cccv-charger.bsc",
+    "lm317-nimh-constant-current-charger.bsc",
+    "low-battery-monitor.bsc",
+    "powerbank-boost.bsc",
+    "solar-blocking-diode.bsc",
+    "solar-cell-iv-power-curve.bsc",
+    "supercap-backup-ride-through.bsc",
+    "tp4056-liion-charger.bsc",
+    "two-cell-shunt-balancing.bsc"
+   ]
+  },
+  {
+   "category": "charge-pumps",
+   "files": [
+    "chargepump-block-inverter.bsc",
+    "dickson-4-stage.bsc",
+    "diode-doubler-pump.bsc",
+    "diode-inverter-pump.bsc",
+    "regulated-pump-zener.bsc"
+   ]
+  },
+  {
+   "category": "combinational-logic",
+   "files": [
+    "adder-subtractor-4bit.bsc",
+    "all-gates-truth-table.bsc",
+    "alu-slice-1bit.bsc",
+    "bcd-to-7segment-4511.bsc",
+    "binary-to-gray.bsc",
+    "comparator-2bit.bsc",
+    "comparator-4bit.bsc",
+    "decoder-3to8-74hc138.bsc",
+    "demux-1to4-gates.bsc",
+    "full-adder.bsc",
+    "gray-to-binary.bsc",
+    "half-adder.bsc",
+    "majority-voter.bsc",
+    "multiplier-2x2.bsc",
+    "mux-2to1-gates.bsc",
+    "mux-4to1.bsc",
+    "mux-8to1-74hc151.bsc",
+    "nand-universal.bsc",
+    "parity-generator-checker.bsc",
+    "priority-encoder-4to2.bsc",
+    "ripple-carry-adder-4bit.bsc",
+    "tri-state-bus.bsc"
+   ]
+  },
+  {
+   "category": "control-systems",
+   "files": [
+    "bang-bang-thermostat-hysteresis.bsc",
+    "biquad-notch-50hz.bsc",
+    "cruise-control-pid-disturbance.bsc",
+    "fan-speed-temperature-control.bsc",
+    "fir-moving-average-filter.bsc",
+    "iir-low-pass-filter-block.bsc",
+    "lead-compensator-network.bsc",
+    "p-vs-pi-control-steady-state-error.bsc",
+    "pid-temperature-controller.bsc",
+    "servo-position-loop.bsc",
+    "step-response-ziegler-nichols.bsc",
+    "tank-level-on-off-control.bsc"
+   ]
+  },
+  {
+   "category": "counters-and-registers",
+   "files": [
+    "bcd-decade-counter-74hc161.bsc",
+    "clock-divider-chain-74hc74.bsc",
+    "counter-4040-divider-chain.bsc",
+    "digital-pwm-generator-counter.bsc",
+    "digital-stopwatch-seconds.bsc",
+    "divide-by-n-preset-counter.bsc",
+    "frequency-counter-gated.bsc",
+    "gray-code-counter-3bit.bsc",
+    "johnson-counter-4stage.bsc",
+    "johnson-counter-decoded.bsc",
+    "lfsr-4bit.bsc",
+    "lfsr-8bit-74hc164.bsc",
+    "ring-counter-self-start.bsc",
+    "ripple-counter-4bit-down.bsc",
+    "ripple-counter-4bit-up.bsc",
+    "serial-adder.bsc",
+    "shift-register-74hc164.bsc",
+    "shift-register-74hc165.bsc",
+    "shift-register-74hc595-leds.bsc",
+    "shift-register-delay-line.bsc",
+    "sync-counter-3bit.bsc",
+    "sync-up-down-counter.bsc"
+   ]
+  },
+  {
+   "category": "data-converters",
+   "files": [
+    "adc-oversampling-moving-average.bsc",
+    "dac-sine-generator-lut.bsc",
+    "delta-modulator.bsc",
+    "dual-slope-adc.bsc",
+    "flash-adc-3bit.bsc",
+    "pwm-dac-rc-filter.bsc",
+    "ramp-adc-counter.bsc",
+    "sample-and-hold-block.bsc",
+    "sample-and-hold-switch-opamp.bsc",
+    "sar-adc-4bit-ctrl.bsc",
+    "sigma-delta-modulator-discrete.bsc",
+    "weighted-resistor-dac.bsc"
+   ]
+  },
+  {
+   "category": "digital-and-mixed",
+   "files": [
+    "binary-counter-leds.bsc",
+    "cd4017-led-chaser.bsc",
+    "comparator-pwm.bsc",
+    "dff-frequency-divider.bsc",
+    "nand-sr-latch.bsc",
+    "r2r-dac-staircase.bsc",
+    "switch-debounce.bsc",
+    "xor-edge-detector.bsc"
+   ]
+  },
+  {
+   "category": "digital-control",
+   "files": [
+    "adc-led-dimmer.bsc",
+    "analog-pwm-loop.bsc",
+    "digital-pi-buck.bsc",
+    "mppt-boost.bsc",
+    "pwm-motor-speed-loop.bsc",
+    "sigma-delta-modulator.bsc"
+   ]
+  },
+  {
+   "category": "diode-circuits",
+   "files": [
+    "bridge-lc-choke-input-filter.bsc",
+    "bridge-rectifier-filtered.bsc",
+    "bridge-rectifier-transformer.bsc",
+    "center-tap-dual-rail-supply.bsc",
+    "cockcroft-walton-x4.bsc",
+    "cockcroft-walton-x6.bsc",
+    "dc-restorer-biased.bsc",
+    "diode-and-gate.bsc",
+    "diode-biased-clipper.bsc",
+    "diode-clamper.bsc",
+    "diode-clipper.bsc",
+    "diode-iv-curve.bsc",
+    "diode-limiter-opamp-input.bsc",
+    "diode-or-gate.bsc",
+    "diode-reverse-recovery.bsc",
+    "full-wave-center-tap.bsc",
+    "half-wave-rectifier-filtered.bsc",
+    "half-wave-rectifier.bsc",
+    "led-colors-forward-voltage.bsc",
+    "peak-detector-diode.bsc",
+    "polarity-guard-bridge.bsc",
+    "rectifier-ripple-vs-capacitance.bsc",
+    "schottky-vs-silicon-drop.bsc",
+    "voltage-doubler.bsc",
+    "zener-double-clipper.bsc",
+    "zener-iv-curve.bsc",
+    "zener-regulator-load-step.bsc",
+    "zener-shunt-regulator.bsc"
+   ]
+  },
+  {
+   "category": "displays",
+   "files": [
+    "595-shift-register-led-bar.bsc",
+    "charlieplexing-3-pins-6-leds.bsc",
+    "keypad-4x4-matrix-scan.bsc",
+    "led-bar-graph-level-meter.bsc",
+    "led-matrix-8x8-row-scan.bsc",
+    "rgb-led-pwm-mixing.bsc",
+    "seven-segment-4-digit-multiplex.bsc",
+    "seven-segment-counter.bsc",
+    "ws2812-chain-ctrl.bsc"
+   ]
+  },
+  {
+   "category": "electromechanical",
+   "files": [
+    "dip-switch-decoder-138.bsc",
+    "dpdt-motor-reversing.bsc",
+    "high-side-pmos-load-switch.bsc",
+    "latching-relay-set-reset.bsc",
+    "low-side-nmos-load-switch.bsc",
+    "mux-scanner-4051.bsc",
+    "ntc-thermal-shutdown.bsc",
+    "optocoupler-isolated-switch.bsc",
+    "pptc-short-circuit.bsc",
+    "relay-buzzer-self-interrupting.bsc",
+    "relay-driver-flyback.bsc",
+    "relay-logic-gates-and-or-not.bsc",
+    "relay-self-hold-start-stop.bsc",
+    "relay-timer-555-monostable.bsc",
+    "rotary-encoder-direction.bsc",
+    "ssr-zero-cross-lamp.bsc",
+    "two-relay-interlock.bsc",
+    "uln2003-relay-bank.bsc"
+   ]
+  },
+  {
+   "category": "filters",
+   "files": [
+    "active-high-pass.bsc",
+    "active-twin-t-notch-60hz.bsc",
+    "all-pass-first-order.bsc",
+    "chebyshev-3rd-order-active-low-pass.bsc",
+    "fm-de-emphasis-network.bsc",
+    "lc-butterworth-low-pass-3.bsc",
+    "lc-chebyshev-low-pass-5.bsc",
+    "lc-double-tuned-band-pass.bsc",
+    "lc-high-pass-3.bsc",
+    "lc-pi-filter-supply-ripple.bsc",
+    "lc-rejector-trap.bsc",
+    "lc-wave-trap.bsc",
+    "mfb-band-pass.bsc",
+    "mfb-high-pass.bsc",
+    "mfb-low-pass.bsc",
+    "rc-high-pass.bsc",
+    "rc-ladder-3rd-order.bsc",
+    "rc-low-pass.bsc",
+    "rl-high-pass.bsc",
+    "rl-low-pass.bsc",
+    "rlc-band-pass.bsc",
+    "sallen-key-bessel-low-pass.bsc",
+    "sallen-key-butterworth-4th-order.bsc",
+    "sallen-key-chebyshev-low-pass.bsc",
+    "sallen-key-high-pass.bsc",
+    "sallen-key-low-pass.bsc",
+    "scope-probe-compensation.bsc",
+    "speaker-crossover-2nd-order.bsc",
+    "state-variable-filter.bsc",
+    "switched-capacitor-resistor.bsc",
+    "tow-thomas-biquad.bsc",
+    "twin-t-notch.bsc",
+    "wien-network-frequency-response.bsc"
+   ]
+  },
+  {
+   "category": "hobby-circuits",
+   "files": [
+    "battery-level-indicator-comparators.bsc",
+    "burglar-alarm-scr-latch.bsc",
+    "led-chaser-555-cd4017.bsc",
+    "led-flasher-555-alternating.bsc",
+    "metronome-555-speaker.bsc",
+    "morse-code-practice-oscillator.bsc",
+    "siren-two-555-modulated.bsc",
+    "ultrasonic-tone-generator-555.bsc",
+    "water-level-alarm-darlington.bsc"
+   ]
+  },
+  {
+   "category": "interface",
+   "files": [
+    "analog-switch-4066-gate.bsc",
+    "can-bus-link.bsc",
+    "digital-isolator-ground-shift.bsc",
+    "i2c-bus-pull-ups-rise-time.bsc",
+    "i2c-level-shifter-txs0102.bsc",
+    "i2c-master-write-byte.bsc",
+    "level-shifter-74lvc1t45.bsc",
+    "manchester-encoder-xor.bsc",
+    "one-wire-reset-presence-pulse.bsc",
+    "optocoupler-24v-plc-input.bsc",
+    "optocoupler-6n137-high-speed.bsc",
+    "pwm-to-0-10v-converter.bsc",
+    "rs232-level-shifter-max3232.bsc",
+    "rs485-link.bsc",
+    "spi-master-mode0-byte.bsc",
+    "uart-transmit-8n1-ctrl.bsc"
+   ]
+  },
+  {
+   "category": "latches-and-flip-flops",
+   "files": [
+    "clock-gating-glitch-free.bsc",
+    "dff-74hc74.bsc",
+    "divide-by-3-counter.bsc",
+    "gated-d-latch.bsc",
+    "jk-flip-flop.bsc",
+    "master-slave-d-flip-flop.bsc",
+    "monostable-74hc123.bsc",
+    "octal-latch-74hc573.bsc",
+    "octal-register-74hc574.bsc",
+    "ripple-counter-decode-glitch.bsc",
+    "sr-latch-nor.bsc",
+    "synchronizer-two-flip-flops.bsc",
+    "t-flip-flop-enable.bsc",
+    "toggle-button-debounced.bsc"
+   ]
+  },
+  {
+   "category": "led-drivers",
+   "files": [
+    "bicolor-led-polarity-drive.bsc",
+    "constant-current-led-two-transistors.bsc",
+    "led-pwm-dimmer-comparator-triangle.bsc",
+    "led-strip-series-parallel-12v.bsc",
+    "lm317-constant-current-led-source.bsc",
+    "rgb-led-colour-cycle-ctrl.bsc"
+   ]
+  },
+  {
+   "category": "linear-regulators",
+   "files": [
+    "bandgap-reference-brokaw.bsc",
+    "bridge-7805.bsc",
+    "discrete-pnp-ldo.bsc",
+    "discrete-two-transistor-regulator.bsc",
+    "ldo-load-transient.bsc",
+    "ldo-ripple-and-dropout.bsc",
+    "lm317-adjustable-regulator.bsc",
+    "lm317-constant-current-source.bsc",
+    "lm317-external-pass-transistor.bsc",
+    "negative-regulator-79xx.bsc",
+    "opamp-series-regulator.bsc",
+    "series-regulator-current-limit.bsc",
+    "tl431-shunt.bsc",
+    "zener-bjt-pass.bsc"
+   ]
+  },
+  {
+   "category": "logic-families",
+   "files": [
+    "cmos-d-latch-transmission-gates.bsc",
+    "cmos-inverter-transfer.bsc",
+    "cmos-nand-gate.bsc",
+    "cmos-nor-gate.bsc",
+    "cmos-ring-oscillator.bsc",
+    "cmos-schmitt-trigger-6t.bsc",
+    "cmos-transmission-gate.bsc",
+    "cmos-tri-state-inverter.bsc",
+    "cmos-xor-transmission-gates.bsc",
+    "dtl-nand-gate.bsc",
+    "mosfet-level-shifter-3v3-5v.bsc",
+    "open-collector-wired-and.bsc",
+    "rtl-nor-gate.bsc",
+    "ttl-nand-gate-discrete.bsc"
+   ]
+  },
+  {
+   "category": "mixed-signal",
+   "files": [
+    "deadtime-half-bridge.bsc",
+    "digital-pid-motor-speed.bsc",
+    "fsm-traffic-light.bsc",
+    "pll-lock.bsc",
+    "sar-adc-dac-round-trip.bsc",
+    "softstart-uvlo-sequencing.bsc"
+   ]
+  },
+  {
+   "category": "motors",
+   "files": [
+    "discrete-mosfet-h-bridge-motor.bsc",
+    "h-bridge-speed-direction-ramp.bsc",
+    "motor-soft-start-rc-gate.bsc",
+    "stepper-driver-step-dir-a4988.bsc",
+    "stepper-full-step-drive.bsc",
+    "stepper-half-step-drive.bsc",
+    "vibration-motor-pulse-driver.bsc"
+   ]
+  },
+  {
+   "category": "op-amp-circuits",
+   "files": [
+    "antilog-amplifier.bsc",
+    "charge-amplifier.bsc",
+    "comparator-with-hysteresis.bsc",
+    "difference-amplifier.bsc",
+    "differentiator.bsc",
+    "frequency-doubler-multiplier.bsc",
+    "gyrator-simulated-inductor.bsc",
+    "howland-current-source.bsc",
+    "instrumentation-amplifier.bsc",
+    "integrator.bsc",
+    "inverting-amplifier.bsc",
+    "log-amplifier.bsc",
+    "non-inverting-amplifier.bsc",
+    "opamp-gbw-slew-limits.bsc",
+    "opamp-with-real-supplies.bsc",
+    "pi-controller-opamp.bsc",
+    "precision-clamp-opamp.bsc",
+    "precision-full-wave-rectifier.bsc",
+    "precision-peak-detector.bsc",
+    "precision-rectifier.bsc",
+    "sample-and-hold-opamp.bsc",
+    "schmitt-trigger.bsc",
+    "single-supply-ac-amplifier.bsc",
+    "summing-amplifier.bsc",
+    "transimpedance-amplifier-compensated.bsc",
+    "voltage-controlled-amplifier-multiplier.bsc",
+    "voltage-follower.bsc",
+    "voltage-to-current-converter-mosfet.bsc",
+    "voltage-to-frequency-integrator.bsc",
+    "window-comparator.bsc",
+    "zero-crossing-detector.bsc"
+   ]
+  },
+  {
+   "category": "oscillators",
+   "files": [
+    "555-astable.bsc",
+    "555-low-duty-astable.bsc",
+    "555-monostable.bsc",
+    "555-sawtooth-oscillator.bsc",
+    "555-schmitt-trigger.bsc",
+    "555-voltage-controlled-oscillator.bsc",
+    "bjt-astable-multivibrator.bsc",
+    "bjt-bistable-flip-flop.bsc",
+    "bjt-monostable-multivibrator.bsc",
+    "clapp-oscillator-bjt.bsc",
+    "colpitts-oscillator-bjt.bsc",
+    "diac-relaxation-oscillator.bsc",
+    "hartley-oscillator-bjt.bsc",
+    "joule-thief.bsc",
+    "neon-lamp-relaxation-oscillator.bsc",
+    "opamp-relaxation.bsc",
+    "rc-phase-shift.bsc",
+    "ring-oscillator.bsc",
+    "triangle-square-function-generator.bsc",
+    "vco-block-voltage-to-frequency.bsc",
+    "wien-bridge-diode-limited.bsc",
+    "wien-bridge.bsc"
+   ]
+  },
+  {
+   "category": "pll-and-clocking",
+   "files": [
+    "clock-doubler-xor-delay.bsc",
+    "duty-cycle-restorer-divide-by-2.bsc",
+    "edge-detector-xor-delay.bsc",
+    "non-overlapping-two-phase-clock.bsc",
+    "phase-detector-xor-vs-pfd.bsc",
+    "pll-frequency-multiplier-x4.bsc",
+    "pll-xor-phase-detector.bsc",
+    "quadrature-clock-generator.bsc"
+   ]
+  },
+  {
+   "category": "power-and-drives",
+   "files": [
+    "electronic-load.bsc",
+    "h-bridge-motor.bsc",
+    "high-side-pmos-switch-level-shifter.bsc",
+    "inductive-load-flyback.bsc",
+    "mosfet-gate-resistor-switching-speed.bsc",
+    "pmos-reverse-polarity.bsc",
+    "push-pull-inverter-12v-to-120v.bsc",
+    "scr-half-wave-phase-control.bsc",
+    "servo-pwm-sweep.bsc",
+    "solenoid-pwm-hold.bsc",
+    "spwm-full-bridge-inverter.bsc",
+    "stepper-uln2003.bsc",
+    "three-phase-inverter-six-step.bsc",
+    "totem-pole-gate-driver.bsc",
+    "triac-lamp-dimmer.bsc"
+   ]
+  },
+  {
+   "category": "power-management",
+   "files": [
+    "ams1117-from-usb.bsc",
+    "buck-ic-12v-to-3v3-load-step.bsc",
+    "ideal-diode-oring.bsc",
+    "ldo-power-good-sequencing.bsc",
+    "llc-half-bridge-resonance.bsc",
+    "load-switch-soft-start.bsc",
+    "pfc-transition-mode-boost.bsc",
+    "tl494-buck-12v-to-5v.bsc",
+    "tps40200-buck-bootstrap-driver.bsc",
+    "uc3843-boost-12v-to-24v.bsc"
+   ]
+  },
+  {
+   "category": "protection",
+   "files": [
+    "automotive-load-dump-clamp.bsc",
+    "efuse-current-limit-and-shutdown.bsc",
+    "esd-array-surge-clamp.bsc",
+    "fuse-blow-on-short.bsc",
+    "inductive-kickback-clamp-comparison.bsc",
+    "mosfet-soft-start-inrush-limiter.bsc",
+    "mov-mains-surge.bsc",
+    "ntc-inrush-current-limiter.bsc",
+    "overvoltage-disconnect-pmos.bsc",
+    "reverse-polarity-nmos.bsc",
+    "scr-crowbar.bsc",
+    "three-stage-surge-protection.bsc",
+    "tvs-surge-clamp.bsc",
+    "uvlo-comparator-load-disconnect.bsc"
+   ]
+  },
+  {
+   "category": "rf",
+   "files": [
+    "am-modulator-multiplier-with-detector.bsc",
+    "bias-tee.bsc",
+    "crystal-radio-am-receiver.bsc",
+    "crystal-resonance-sweep.bsc",
+    "fm-vco-and-frequency-to-voltage.bsc",
+    "l-match-50-to-200-ohm.bsc",
+    "lumped-quarter-wave-transformer.bsc",
+    "lumped-wilkinson-power-divider.bsc",
+    "multiplier-mixer-downconversion.bsc",
+    "pi-and-t-attenuator-10db.bsc",
+    "single-diode-mixer.bsc",
+    "tuned-if-amplifier-10p7mhz.bsc"
+   ]
+  },
+  {
+   "category": "sensors",
+   "files": [
+    "bss138-level-shifter.bsc",
+    "current-loop-4-20ma-transmitter.bsc",
+    "hall-current-sensor-acs712.bsc",
+    "hall-switch-and-linear.bsc",
+    "ldr-night-light.bsc",
+    "lm35-temperature-gain-stage.bsc",
+    "load-cell-instrumentation-amplifier.bsc",
+    "log-amplifier-photodiode-decades.bsc",
+    "low-side-current-sense.bsc",
+    "microphone-preamp-envelope-detector.bsc",
+    "ntc-bridge-amplifier.bsc",
+    "ntc-thermostat.bsc",
+    "photodiode-tia.bsc",
+    "rtd-pt100.bsc",
+    "slot-interrupter-schmitt.bsc",
+    "solar-cell-iv-curve.bsc",
+    "thermistor-linearisation-lut.bsc",
+    "thermocouple-amplifier.bsc",
+    "thermocouple-k-amplifier.bsc",
+    "ultrasonic-distance-echo-timer.bsc",
+    "wheatstone-strain-gauge.bsc"
+   ]
+  },
+  {
+   "category": "state-machines",
+   "files": [
+    "combination-lock-fsm.bsc",
+    "elevator-door-controller.bsc",
+    "knight-rider-scanner.bsc",
+    "led-dice-fsm.bsc",
+    "pedestrian-crossing-controller.bsc",
+    "sequence-detector-1011.bsc",
+    "traffic-light-counter-gates.bsc",
+    "turnstile-controller.bsc",
+    "two-way-traffic-light.bsc",
+    "vending-machine-controller.bsc",
+    "washing-machine-cycle.bsc"
+   ]
+  },
+  {
+   "category": "switching-converters",
+   "files": [
+    "bidirectional-half-bridge-converter.bsc",
+    "boost-5v-to-12v.bsc",
+    "boost-discontinuous-mode.bsc",
+    "buck-12v-to-5v.bsc",
+    "buck-constant-on-time.bsc",
+    "buck-discontinuous-mode.bsc",
+    "buck-hysteretic-control.bsc",
+    "buck-module-block.bsc",
+    "buck-switch-node-ringing-snubber.bsc",
+    "cuk.bsc",
+    "flyback-rcd-clamp.bsc",
+    "flyback.bsc",
+    "forward-converter-single-switch.bsc",
+    "half-bridge-converter.bsc",
+    "interleaved-three-phase-buck.bsc",
+    "inverting-buck-boost.bsc",
+    "led-driver-buck-constant-current.bsc",
+    "phase-shift-full-bridge.bsc",
+    "push-pull-converter.bsc",
+    "sepic.bsc",
+    "sync-buck.bsc",
+    "two-phase-buck.bsc"
+   ]
+  },
+  {
+   "category": "timing",
+   "files": [
+    "555-pwm-dimmer.bsc",
+    "cd4060-rc-oscillator-divider.bsc",
+    "crystal-oscillator-pierce.bsc",
+    "xo-clock-divider-74hc74.bsc"
+   ]
+  },
+  {
+   "category": "transistor-amplifiers",
+   "files": [
+    "bjt-bias-fixed-vs-divider.bsc",
+    "bjt-phase-splitter.bsc",
+    "bjt-schmitt-trigger.bsc",
+    "cascode-amplifier.bsc",
+    "cascode-current-mirror.bsc",
+    "class-a-inductor-load-amplifier.bsc",
+    "class-ab-push-pull.bsc",
+    "class-ab-vbe-multiplier.bsc",
+    "class-b-push-pull-crossover.bsc",
+    "class-c-tuned-amplifier.bsc",
+    "class-d-half-bridge-amplifier.bsc",
+    "cmos-inverter-load-capacitance.bsc",
+    "cmos-inverter-transfer-curve.bsc",
+    "common-base-amplifier.bsc",
+    "common-emitter-degenerated.bsc",
+    "common-emitter.bsc",
+    "current-mirror.bsc",
+    "darlington-emitter-follower.bsc",
+    "differential-pair.bsc",
+    "emitter-follower.bsc",
+    "jfet-common-source-amplifier.bsc",
+    "jfet-current-regulator.bsc",
+    "jfet-source-follower.bsc",
+    "led-referenced-current-source.bsc",
+    "mosfet-common-gate-amplifier.bsc",
+    "mosfet-common-source.bsc",
+    "mosfet-current-mirror.bsc",
+    "mosfet-source-follower.bsc",
+    "mosfet-voltage-controlled-resistor.bsc",
+    "sziklai-pair-follower.bsc",
+    "transistor-switch-led.bsc",
+    "two-stage-rc-coupled-amplifier.bsc",
+    "widlar-current-source.bsc",
+    "wilson-current-mirror.bsc"
+   ]
+  },
+  {
+   "category": "transmission-lines",
+   "files": [
+    "long-coax-cable.bsc",
+    "lvds-diff-pair.bsc",
+    "pcb-trace-cmos-ringing.bsc",
+    "quarter-wave-stub.bsc",
+    "tline-ac-termination.bsc",
+    "tline-capacitive-discontinuity-tdr.bsc",
+    "tline-diode-clamp-termination.bsc",
+    "tline-impedance-step-50-to-75.bsc",
+    "tline-inductive-discontinuity-tdr.bsc",
+    "tline-lc-ladder-vs-ideal-delay-line.bsc",
+    "tline-lossy-microstrip-edge-degradation.bsc",
+    "tline-low-impedance-driver-open-end.bsc",
+    "tline-matched.bsc",
+    "tline-open-end.bsc",
+    "tline-quarter-wave-transformer.bsc",
+    "tline-series-termination.bsc",
+    "tline-shorted-end.bsc",
+    "tline-terminations.bsc",
+    "tline-thevenin-termination.bsc",
+    "tline-unmatched-loads.bsc"
+   ]
+  },
+  {
+   "category": "_plan",
+   "files": []
+  },
+  {
+   "category": "_src",
+   "files": []
+  }
+ ]
+}
