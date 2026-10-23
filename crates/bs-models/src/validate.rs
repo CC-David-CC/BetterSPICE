@@ -168,11 +168,15 @@ pub struct Worker {
     /// Highest relax level a passing bench needed in the current job, and its description.
     pub used_level: u8,
     pub used_note: String,
+    /// Highest relax level to try (pin-order searches retry less).
+    pub max_level: u8,
+    /// Kind of the last bench failure (`run` = convergence / analysis, `load` = netlist, `timeout`, ...).
+    pub last_fail_kind: &'static str,
 }
 
 impl Worker {
     pub fn new(search: Vec<PathBuf>) -> Worker {
-        Worker { lib: None, last_plots: None, search, timeout: Duration::from_secs(12), dead: false, start_level: 0, used_level: 0, used_note: String::new() }
+        Worker { lib: None, last_plots: None, search, timeout: Duration::from_secs(12), dead: false, start_level: 0, used_level: 0, used_note: String::new(), max_level: u8::MAX, last_fail_kind: "" }
     }
 
     fn take_library(&mut self, path: &PathBuf) -> (PathBuf, Library) {
@@ -202,6 +206,9 @@ impl Worker {
         let ladder: &[u8] = if self.start_level >= 3 { &crate::bench::RELAX_LADDER_TIMEOUT } else { &crate::bench::RELAX_LADDER };
         let mut first: Option<(NgFail, Assembled)> = None;
         for &level in ladder {
+            if level > self.max_level && first.is_some() {
+                break;
+            }
             let (lines, rev, note) = match crate::bench::relaxed(b, level) {
                 None => (b.spice_lines(prefix, model), false, ""),
                 Some((nb, opts, rev, note)) => (nb.spice_lines_opts(prefix, model, &opts), rev, note),
@@ -244,7 +251,9 @@ impl Worker {
                 }
             }
         }
-        Err(first.unwrap())
+        let f = first.unwrap();
+        self.last_fail_kind = f.0.kind;
+        Err(f)
     }
 
     pub fn validate(&mut self, job: &Job) -> Outcome {
