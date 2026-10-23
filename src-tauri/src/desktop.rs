@@ -283,6 +283,33 @@ pub fn set_dirty(state: tauri::State<'_, DesktopState>, dirty: bool, titles: Opt
     *lock(&state.dirty) = (dirty, titles.unwrap_or_default());
 }
 
+/* ------------------------------------------------------------ autosave after "Don't save" */
+
+/// The UI keeps a copy of unsaved circuits (WebView storage) and reopens it on the next start (crash recovery).
+/// After "Don't save" the user discarded them on purpose: this marker tells the next start to drop the copy. A file,
+/// not an event: the window is gone before an event could reach the page.
+fn discard_marker(dir: &std::path::Path) -> PathBuf {
+    dir.join("autosave-discarded")
+}
+pub fn mark_autosave_discarded(dir: &std::path::Path) {
+    if let Err(e) = std::fs::create_dir_all(dir).and_then(|_| std::fs::write(discard_marker(dir), b"1")) {
+        log!("BetterSPICE: cannot note that unsaved changes were discarded ({e}); the next start offers them again");
+    }
+}
+/// True once after "Don't save": the UI then clears its autosave copy instead of recovering it.
+pub fn take_autosave_discarded_in(dir: &std::path::Path) -> bool {
+    let p = discard_marker(dir);
+    let was = p.exists();
+    if was {
+        let _ = std::fs::remove_file(&p);
+    }
+    was
+}
+#[tauri::command]
+pub fn take_autosave_discarded() -> bool {
+    take_autosave_discarded_in(&config_dir())
+}
+
 /// Close the window without asking again (after the UI saved).
 #[tauri::command]
 pub fn close_now<R: Runtime>(app: tauri::AppHandle<R>, state: tauri::State<'_, DesktopState>) {
@@ -344,8 +371,8 @@ pub fn on_window_event<R: Runtime>(w: &tauri::Window<R>, ev: &tauri::WindowEvent
         match r {
             MessageDialogResult::Yes => save_and_close(&app),
             MessageDialogResult::Custom(ref s) if s == "Save" => save_and_close(&app),
-            MessageDialogResult::No => close_now(app.clone(), st),
-            MessageDialogResult::Custom(ref s) if s == "Don't save" => close_now(app.clone(), st),
+            MessageDialogResult::No => { mark_autosave_discarded(&config_dir()); close_now(app.clone(), st) }
+            MessageDialogResult::Custom(ref s) if s == "Don't save" => { mark_autosave_discarded(&config_dir()); close_now(app.clone(), st) }
             _ => {}
         }
     });
@@ -388,6 +415,17 @@ pub async fn app_info<R: Runtime>(app: tauri::AppHandle<R>) -> Value {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn dont_save_marker_is_taken_once() {
+        let dir = std::env::temp_dir().join(format!("bs-discard-{}", std::process::id()));
+        let _ = std::fs::remove_dir_all(&dir);
+        assert!(!take_autosave_discarded_in(&dir), "no marker before Don't save");
+        mark_autosave_discarded(&dir);
+        assert!(take_autosave_discarded_in(&dir), "Don't save leaves the marker");
+        assert!(!take_autosave_discarded_in(&dir), "the next start takes it; a later crash recovers again");
+        let _ = std::fs::remove_dir_all(&dir);
+    }
 
     #[test]
     fn window_state_must_be_on_a_monitor() {
