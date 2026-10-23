@@ -1,9 +1,24 @@
-import { defineConfig } from 'vite';
+import { defineConfig, type Plugin } from 'vite';
 import preact from '@preact/preset-vite';
+import { rmSync } from 'node:fs';
+import { join, resolve } from 'node:path';
 import { fileURLToPath, URL } from 'node:url';
 
+// public/catalog/model-status (139 MB) is the `bspice models validate` cache: the pipeline reads it from
+// ui/public/catalog on disk and the page never fetches it. Copied into dist it doubled the bundle and was embedded
+// (compressed) into the desktop exe, adding minutes to every release build.
+function dropPipelineData(): Plugin {
+  let outDir = 'dist';
+  return {
+    name: 'betterspice-drop-pipeline-data',
+    apply: 'build',
+    configResolved(c) { outDir = resolve(c.root, c.build.outDir); },
+    closeBundle() { rmSync(join(outDir, 'catalog', 'model-status'), { recursive: true, force: true }); },
+  };
+}
+
 export default defineConfig({
-  plugins: [preact()],
+  plugins: [preact(), dropPipelineData()],
   resolve: { alias: { '@': fileURLToPath(new URL('./src', import.meta.url)) } },
   server: { port: 5173, strictPort: true, fs: { allow: ['..'] } },
   clearScreen: false,

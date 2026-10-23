@@ -695,7 +695,11 @@ fn library_items(kind: &str, query: Option<&str>, source: Option<&str>, with_dat
             if (kind == "part" && is_sym) || (kind == "symbol" && !is_sym) {
                 continue;
             }
-            let text = std::fs::read_to_string(&p).unwrap_or_default();
+            // an unreadable file (locked, not UTF-8) is named as such, not as "not valid JSON"
+            let (text, read_err) = match crate::fsx::read_text(&p) {
+                Ok(t) => (t, None),
+                Err(e) => (String::new(), Some(e)),
+            };
             let v: Value = serde_json::from_str(&text).unwrap_or(Value::Null);
             let (name, desc, ty, sym) = if is_sym {
                 (v["name"].as_str().or(v["id"].as_str()).unwrap_or(&file).to_string(), v["description"].clone(), json!("subckt"), v["id"].clone())
@@ -715,7 +719,9 @@ fn library_items(kind: &str, query: Option<&str>, source: Option<&str>, with_dat
             }
             let id = format!("{}:{file}", if src == "user" { "user" } else { "lib" });
             let mut it = json!({"id": id, "kind": if is_sym { "symbol" } else { "part" }, "source": src, "file": file, "path": p.to_string_lossy(), "name": name, "description": desc, "type": ty, "symbol": sym});
-            if v.is_null() {
+            if let Some(e) = read_err {
+                it["error"] = json!(e);
+            } else if v.is_null() {
                 it["error"] = json!(format!("{file} is not valid JSON."));
             }
             if with_data {

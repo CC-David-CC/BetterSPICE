@@ -58,8 +58,13 @@ pub fn agent_reply(rid: u64, result: Option<Value>, error: Option<Value>) {
 }
 
 /// Bridge -> hub: an editor event (`circuit.changed`, `sim.frame`, ...). `bridge.ready` marks the UI as connected.
+/// `bridge.closed` (the page unloads: reload or close) also sends files from later Explorer launches back to the
+/// queue until the reloaded page collects them (`take_open_requests`), instead of to a page that no longer listens.
 #[tauri::command]
-pub fn agent_emit(event: String, data: Value) {
+pub fn agent_emit<R: tauri::Runtime>(app: tauri::AppHandle<R>, event: String, data: Value) {
+    if event == "bridge.closed" {
+        crate::desktop::page_unloading(&app);
+    }
     if let Some(h) = hub() {
         h.emit(&event, data);
     }

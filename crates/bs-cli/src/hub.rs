@@ -270,6 +270,15 @@ impl Hub {
         }
     }
 
+    /// Answer every request still waiting for the window with `why` (E_NO_UI): a reloaded or closed window never
+    /// replies, and agents used to wait for the full timeout (up to 600 s for an analysis).
+    pub fn fail_pending(&self, why: &str) {
+        let waiting: Vec<_> = self.pending.lock().unwrap_or_else(|e| e.into_inner()).drain().collect();
+        for (_, tx) in waiting {
+            let _ = tx.send(Err(RpcError::new(E_NO_UI, why))); // the waiter may have timed out already
+        }
+    }
+
     /// The UI's reply to request `rid`.
     pub fn reply(&self, rid: u64, result: Option<Value>, error: Option<Value>) {
         if let Some(tx) = self.pending.lock().unwrap().remove(&rid) {
@@ -287,6 +296,7 @@ impl Hub {
             self.ui_ready.store(true, Ordering::SeqCst);
         } else if event == "bridge.closed" {
             self.ui_ready.store(false, Ordering::SeqCst);
+            self.fail_pending("the BetterSPICE window reloaded or closed before it answered; call again once it is back");
         }
         let msg = json!({"jsonrpc": "2.0", "method": event, "params": data}).to_string();
         let mut cl = self.clients.lock().unwrap();
@@ -379,7 +389,9 @@ impl Hub {
             .spawn(move || {
                 for s in l.incoming().flatten() {
                     let h = hub.clone();
-                    let _ = std::thread::Builder::new().name("bs-agent-conn".into()).spawn(move || h.connection(s));
+                    if let Err(e) = std::thread::Builder::new().name("bs-agent-conn".into()).spawn(move || h.connection(s)) {
+                        eprintln!("BetterSPICE control API: cannot start a thread for a new connection ({e}); it was dropped");
+                    }
                 }
             })
             .map_err(|e| format!("Cannot start the control API thread: {e}."))?;
@@ -529,6 +541,8 @@ impl Hub {
         if ui.as_ref().map(|(i, _)| *i == link_id).unwrap_or(false) {
             *ui = None;
             self.ui_ready.store(false, Ordering::SeqCst);
+            drop(ui);
+            self.fail_pending("the browser tab disconnected before it answered; call again once it is back");
         }
         eprintln!("bspice serve: browser UI disconnected");
     }

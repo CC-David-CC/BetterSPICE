@@ -305,6 +305,17 @@ fn accurate_mode_commands_reject_malformed_input() {
     assert!(r.is_err());
     let r = block(models::simulate_accurate(RC.into(), "bogus".into(), Some(json!({"stop": "x"})), Some("Z:/nope".into())));
     assert!(r.is_err() || r.is_ok(), "must return, not panic");
+    // a vendor-model part whose model file is missing: the error names the part and the file
+    let missing = r#"{"bsc":1,"name":"m","parts":[
+      {"id":"V1","type":"vdc","pins":[[0,0],[0,4]],"p":{"v":1}},
+      {"id":"U1","type":"subckt","pins":[[0,0],[8,0],[0,4],[0,4]],"p":{"model":"BUF","lib":"no-such-model.lib","pinmap":[0,1,2,3]}},
+      {"id":"G","type":"gnd","pins":[[0,4]]}],"wires":[],"labels":[]}"#;
+    assert!(block(models::needs_accurate(missing.into())).unwrap());
+    let e = block(models::simulate_accurate(missing.into(), "op".into(), None, Some(s(&std::env::temp_dir())))).unwrap_err();
+    assert!(e.to_string().contains("no-such-model.lib"), "{e}");
+    // the desktop `simulate` path (accurate.rs) says the same
+    let e = crate::accurate::simulate(missing, "op", &json!({}), &std::env::temp_dir()).unwrap_err();
+    assert!(e.to_string().contains("no-such-model.lib"), "{e}");
 }
 
 /* ------------------------------------------------------------ desktop: recent, open requests, close */
@@ -372,6 +383,12 @@ fn second_launch_files_wait_until_the_window_is_ready() {
     assert!(desktop::take_open_requests(st).is_empty());
     // no files: nothing sent
     desktop::on_second_instance(&h, vec!["betterspice.exe".into()], s(&d));
+    // the page reloads: files queue again until the new page collects them
+    crate::agent_api::agent_emit(h.clone(), "bridge.closed".into(), json!({}));
+    desktop::on_second_instance(&h, vec!["betterspice.exe".into(), "x.bsc".into()], s(&d));
+    std::thread::sleep(Duration::from_millis(100));
+    assert_eq!(got.lock().unwrap().len(), 1, "sent to an unloading page");
+    assert_eq!(desktop::take_open_requests(h.state::<desktop::DesktopState>()).len(), 1);
     let _ = std::fs::remove_dir_all(&d);
 }
 
@@ -404,7 +421,7 @@ fn app_info_and_agent_commands_without_a_hub() {
     }
     // the control API never started in tests: replies and events are dropped, status says why
     crate::agent_api::agent_reply(1, Some(json!(1)), None);
-    crate::agent_api::agent_emit("bridge.ready".into(), json!({}));
+    crate::agent_api::agent_emit(a.handle().clone(), "bridge.ready".into(), json!({}));
     assert_eq!(crate::agent_api::agent_info()["listening"], false);
 }
 

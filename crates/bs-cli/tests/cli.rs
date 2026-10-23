@@ -510,3 +510,33 @@ fn mcp_says_why_it_works_headless_when_the_app_is_unreachable() {
     let _ = std::fs::remove_dir_all(&cfg_a);
     let _ = std::fs::remove_dir_all(&cfg_b);
 }
+
+/// A window that reloads (or a browser tab that closes) mid-request never answers: the agent waited for the full
+/// timeout, 600 s for an analysis. bridge.closed now answers every waiting request at once.
+#[test]
+fn hub_fails_waiting_requests_when_the_window_goes_away() {
+    use bs_cli::hub::{Hub, UiLink, UiRequest, E_NO_UI};
+    use std::sync::Arc;
+    struct Silent;
+    impl UiLink for Silent {
+        fn send(&self, _req: &UiRequest) -> Result<(), String> {
+            Ok(())
+        }
+    }
+    let hub = Hub::new("secret-token-123456".into(), None, false, "test");
+    hub.set_ui(Arc::new(Silent));
+    hub.emit("bridge.ready", json!({}));
+    let h = hub.clone();
+    let t0 = std::time::Instant::now();
+    let waiter = std::thread::spawn(move || h.request_ui("simulate", json!({}), "ai:t", Duration::from_secs(600)));
+    std::thread::sleep(Duration::from_millis(200));
+    hub.emit("bridge.closed", json!({}));
+    let r = waiter.join().unwrap();
+    let e = r.expect_err("the request must fail");
+    assert_eq!(e.code, E_NO_UI);
+    assert!(e.message.contains("reloaded or closed"), "{}", e.message);
+    assert!(t0.elapsed() < Duration::from_secs(5));
+    // and the next request says no window is connected right away
+    let e = hub.request_ui("get_circuit", json!({}), "ai:t", Duration::from_secs(600)).unwrap_err();
+    assert_eq!(e.code, E_NO_UI);
+}

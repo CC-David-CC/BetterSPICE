@@ -66,7 +66,10 @@ pub fn write_text(path: &Path, text: &str) -> Result<(), String> {
     // a symbolic link is written through (replacing it would swap the link for a plain file)
     if !link {
         let name = path.file_name().map(|n| n.to_string_lossy().to_string()).unwrap_or_else(|| "file".into());
-        let tmp = path.with_file_name(format!(".{name}.{}.tmp", std::process::id()));
+        // unique per write: two saves of the same file at once (a tab and an agent) must not share a staging file
+        static SEQ: std::sync::atomic::AtomicU64 = std::sync::atomic::AtomicU64::new(0);
+        let n = SEQ.fetch_add(1, std::sync::atomic::Ordering::Relaxed);
+        let tmp = path.with_file_name(format!(".{name}.{}-{n}.tmp", std::process::id()));
         if std::fs::write(&tmp, text).and_then(|_| std::fs::rename(&tmp, path)).is_ok() {
             return Ok(());
         }
@@ -92,6 +95,28 @@ mod tests {
         assert!(decode(&[0xFF, 0xFE, b'{', 0]).unwrap_err().contains("UTF-16"));
         assert!(decode(&[0x89, b'P', 0, 0xFF]).unwrap_err().contains("binary"));
         assert_eq!(decode(b"").unwrap(), "");
+    }
+
+    #[test]
+    fn concurrent_writes_to_one_file_all_succeed_and_leave_no_staging_files() {
+        let d = std::env::temp_dir().join(format!("bs-fsx-conc-{}", std::process::id()));
+        let _ = std::fs::remove_dir_all(&d);
+        std::fs::create_dir_all(&d).unwrap();
+        let f = d.join("c.bsc");
+        let hs: Vec<_> = (0..16)
+            .map(|i| {
+                let f = f.clone();
+                std::thread::spawn(move || write_text(&f, &format!("{{\"v\":{i}}}")))
+            })
+            .collect();
+        for h in hs {
+            h.join().unwrap().unwrap();
+        }
+        let t = read_text(&f).unwrap();
+        assert!(t.starts_with("{\"v\":") && t.ends_with('}'), "{t}");
+        let left: Vec<_> = std::fs::read_dir(&d).unwrap().flatten().map(|e| e.file_name()).collect();
+        assert_eq!(left.len(), 1, "{left:?}");
+        let _ = std::fs::remove_dir_all(&d);
     }
 
     #[test]

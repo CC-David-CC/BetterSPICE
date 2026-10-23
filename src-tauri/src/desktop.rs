@@ -183,6 +183,13 @@ pub fn on_second_instance<R: Runtime>(app: &tauri::AppHandle<R>, argv: Vec<Strin
     }
 }
 
+/// The page is unloading (reload or close): queue Explorer files again until the next `take_open_requests`.
+pub fn page_unloading<R: Runtime>(app: &tauri::AppHandle<R>) {
+    if let Some(st) = app.try_state::<DesktopState>() {
+        *lock(&st.ui_ready) = false;
+    }
+}
+
 #[tauri::command]
 pub fn take_open_requests(state: tauri::State<'_, DesktopState>) -> Vec<String> {
     *lock(&state.ui_ready) = true;

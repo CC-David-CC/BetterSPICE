@@ -16,7 +16,7 @@ pub async fn report(json: String, path: Option<String>, out: Option<String>, fft
             bs_cli::report::generate(&json, &file, &opts)?
         };
         if let Some(o) = out {
-            std::fs::write(&o, &html).map_err(|e| format!("Cannot write the report to {o}: {e}. Pick a folder you can write to."))?;
+            bs_cli::fsx::write_text(std::path::Path::new(&o), &html).map_err(|e| format!("Cannot write the report: {e}"))?;
         }
         Ok(html)
     })
