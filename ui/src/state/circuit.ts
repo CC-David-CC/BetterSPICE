@@ -454,10 +454,21 @@ function gather(ids: string[]): Clip | null {
   const buses = (d.buses || []).filter(w => sel.has(busId(w)));
   const busEntries = (d.busEntries || []).filter(e => sel.has(busEntryId(e)));
   const sheets = (d.sheets || []).filter(sh => sel.has(sheetId(sh)));
+  // copying the whole circuit (every part, Ctrl+A) takes its probes along: a circuit pasted into a new tab kept no
+  // scope traces before. Probes of a partial copy stay behind (a duplicated resistor does not grow a probe).
+  const all = d.parts.length > 0 && d.parts.every(p => sel.has(p.id));
+  const onCopy = new Set<string>();
+  if (all) {
+    for (const p of parts) for (const q of p.pins) onCopy.add(q[0] + ',' + q[1]);
+    for (const w of wires) { onCopy.add(w[0] + ',' + w[1]); onCopy.add(w[2] + ',' + w[3]); }
+    for (const l of labels) onCopy.add(l.at[0] + ',' + l.at[1]);
+  }
+  const on = (q?: Pt) => !!q && onCopy.has(q[0] + ',' + q[1]);
+  const probes = all ? d.probes.filter(pr => (pr.part ? sel.has(pr.part) : on(pr.at) && (!pr.ref || on(pr.ref)))) : [];
   const pts = selectionPoints(d, ids);
   const bb = bboxOf(pts);
   if (!bb) return null;
-  return { parts, wires, labels, power, globals, graphics, ports, buses, busEntries, sheets, origin: [Math.floor(bb[0]), Math.floor(bb[1])] };
+  return { parts, wires, labels, power, globals, graphics, ports, buses, busEntries, sheets, probes, origin: [Math.floor(bb[0]), Math.floor(bb[1])] };
 }
 export function copySelection(): boolean {
   const c = gather(selection.peek());

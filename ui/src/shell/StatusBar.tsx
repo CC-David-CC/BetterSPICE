@@ -1,5 +1,5 @@
 import { computed } from '@preact/signals';
-import { diags, dt, usPerStep, nodeCount, fps, engineName, halted } from './adapters';
+import { diags, dt, usPerStep, nodeCount, fps, engineName, halted, running } from './adapters';
 import { eng } from './format';
 import { runCommand } from './commands';
 import { tool } from '@/state/circuit';
@@ -35,7 +35,8 @@ export function StatusBar() {
       <span title={isDesktop() ? 'Simulate (F5) runs ngspice 47 for circuits with vendor models' : 'In the browser Simulate (F5) runs the built-in engine; ngspice comes with the desktop app'}>Accurate <b>{isDesktop() ? 'ngspice 47 ready' : 'built-in engine'}</b></span>
       <span class="opt">Step <b>{eng(dt.value, 's')}</b></span><span class="opt">Cost <b>{usPerStep.value ? usPerStep.value.toFixed(1) + ' µs/step' : '–'}</b></span>
       <span class="opt">Nodes <b>{nodeCount.value}</b></span>
-      <span class="opt">Render <b>{fps.value ? `${fps.value} fps` : '–'}</b></span>
+      {/* paused, the canvas only redraws on demand: a frame count then reads as "2 fps", which looks broken */}
+      <span class="opt">Render <b>{fps.value && running.value ? `${fps.value} fps` : '–'}</b></span>
       <button class="diag" title="Show diagnostics (Alt+4)" onClick={() => runCommand('view.diagnostics')}>
         Diagnostics
         {errs.value > 0 && <span class="count" aria-label={`${errs.value} errors`}>{errs.value}</span>}

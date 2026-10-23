@@ -819,6 +819,23 @@ try {
     check('rotating the 341 parts of the big-board replica as a group takes under 3 s and undoes exactly', r.ms < 3000 && r.changed && r.restored, JSON.stringify(r));
   });
 
+  /* ---------------------------------------------------------- copy a whole circuit into a new tab */
+  await run('copy circuit with probes', async () => {
+    await boot();
+    const r = await ev(async () => {
+      const { C } = window.__bsState;
+      await window.__bs.openExamplePath('basics/rc-charge.bsc');
+      const src = C.doc.peek();
+      C.select(C.doc.peek().parts.map(p => p.id).concat(src.wires.map(w => `w:${w.join(',')}`), src.labels.map(l => `l:${l.name}@${l.at}`)));
+      C.copySelection();
+      C.openTab({ bsc: 1, name: 'paste', sim: {}, parts: [], wires: [], labels: [], probes: [] }, null);
+      C.paste([0, 0]);
+      const d = C.doc.peek(), ids = new Set(d.parts.map(p => p.id));
+      return { want: src.probes.length, got: d.probes.length, partsOk: d.probes.every(p => !p.part || ids.has(p.part)), labels: d.probes.map(p => p.label) };
+    });
+    check('copying a whole circuit into a new tab takes its probes along', r.want > 0 && r.got === r.want && r.partsOk, JSON.stringify(r));
+  });
+
   /* ---------------------------------------------------------- autosave + recovery */
   await run('autosave', async () => {
     await page.goto(url + '?e2e=1&autosave=1', { waitUntil: 'networkidle0', timeout: 60000 });

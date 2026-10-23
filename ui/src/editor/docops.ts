@@ -755,13 +755,14 @@ export function describeIds(ids: string[]): string {
 }
 
 /** Ops that recreate the selected elements shifted by (dx, dy) with fresh ids. */
-export interface ClipSrc { parts: BscPart[]; wires: BscWire[]; labels: BscLabel[]; power?: BscPower[]; globals?: BscGlobal[]; graphics?: BscGraphic[]; ports?: BscPort[]; buses?: BscWire[]; busEntries?: { at: Pt; to: Pt }[]; sheets?: BscSheet[] }
+export interface ClipSrc { parts: BscPart[]; wires: BscWire[]; labels: BscLabel[]; power?: BscPower[]; globals?: BscGlobal[]; graphics?: BscGraphic[]; ports?: BscPort[]; buses?: BscWire[]; busEntries?: { at: Pt; to: Pt }[]; sheets?: BscSheet[]; probes?: BscProbe[] }
 export function cloneOps(doc: BscDoc, src: ClipSrc, dx: number, dy: number): { ops: Op[]; ids: string[] } {
   const taken = new Set(doc.parts.map(p => p.id));
   const ops: Op[] = [], ids: string[] = [];
+  const renamed = new Map<string, string>();
   for (const p of src.parts) {
     const id = nextId(doc, p.type, taken);
-    taken.add(id); ids.push(id);
+    taken.add(id); ids.push(id); renamed.set(p.id, id);
     ops.push({ op: 'add', part: { ...JSON.parse(JSON.stringify(p)), id, pins: p.pins.map(q => [q[0] + dx, q[1] + dy] as Pt) } });
   }
   for (const w of src.wires) { ops.push({ op: 'wire', a: [w[0] + dx, w[1] + dy], b: [w[2] + dx, w[3] + dy] }); ids.push(wireId([w[0] + dx, w[1] + dy, w[2] + dx, w[3] + dy])); }
@@ -785,6 +786,20 @@ export function cloneOps(doc: BscDoc, src: ClipSrc, dx: number, dy: number): { o
     const sh = (q: [number, number]) => [q[0] + dx, q[1] + dy] as [number, number];
     ops.push({ op: 'graphic', g: { ...g, at: sh(g.at), ...(g.to ? { to: sh(g.to) } : {}), ...(g.pts ? { pts: g.pts.map(sh) } : {}) } });
     ids.push(graphicId(gi++));
+  }
+  // probes travel with a whole copied circuit: part probes follow the renamed part ("I R1" -> "I R3"), point
+  // probes move with the paste; the probe op makes a label that is already used unique
+  for (const pr of src.probes || []) {
+    const np: BscProbe = JSON.parse(JSON.stringify(pr));
+    if (pr.part) {
+      const nid = renamed.get(pr.part);
+      if (!nid) continue;
+      np.part = nid;
+      np.label = pr.label.replace(/[A-Za-z0-9_]+/g, t => (t === pr.part ? nid : t));
+    }
+    if (pr.at) np.at = [pr.at[0] + dx, pr.at[1] + dy];
+    if (pr.ref) np.ref = [pr.ref[0] + dx, pr.ref[1] + dy];
+    ops.push({ op: 'probe', probe: np });
   }
   return { ops, ids };
 }
