@@ -140,7 +140,8 @@ probeRequest.subscribe(req => {
 async function addTrace(probe: BscProbe) {
   const r = analysisResult.peek();
   if (r && !analysisBusy.peek()) {
-    const got = await addTracesFromAll(r, [probe]).catch(() => null);
+    // a failed read is said (with its reason) and the run repeats with the trace instead of dropping it silently
+    const got = await addTracesFromAll(r, [probe]).catch(e => { showToast(`${probe.label}: could not read it from the last run (${(e as Error)?.message || e}); running again`, 6000); return null; });
     // a long accurate-mode run kept only the probes: a new trace needs another run (below)
     if (got && analysisResult.peek() === r && !(got.missing.length && r.limited)) {
       if (got.missing.length) showToast(`${probe.label}: this run has no signal for it`, 5000);
@@ -228,7 +229,7 @@ onChange(e => {
     if (analysisResult.peek() !== r) return;
     if (nr) analysisResult.value = nr;
     else if (r.elapsedMs < 2000 && (r.kind === 'tran' || r.kind === 'step' || r.kind === 'fft')) { analysisKind.value = r.kind; runCurrentAnalysis(); }
-  }).catch(() => {});
+  }).catch(e => showToast(`Could not update the plot for the changed probes: ${(e as Error)?.message || e}. Run the analysis again.`, 6000));
 });
 
 /** Setup of each open document tab: switching tabs (also a 'load') brings back what was typed there, not the defaults. */

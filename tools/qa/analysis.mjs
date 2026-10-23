@@ -718,6 +718,8 @@ async function installMock(opts = {}) {
     window.__TAURI_INTERNALS__ = {
       transformCallback: () => 0, unregisterCallback: () => {}, convertFileSrc: s => s,
       invoke: async (cmd, args) => {
+        // the desktop answers through simulate_packed (DK's binary transfer; an object reply is accepted too)
+        if (cmd === 'simulate_packed') cmd = 'simulate';
         st.calls.push(cmd);
         if (cmd === 'simulate') {
           st.params.push(args.params ?? {});
