@@ -55,7 +55,7 @@ pub fn watch_file<R: Runtime>(app: tauri::AppHandle<R>, state: tauri::State<'_, 
         let ev = match res {
             Ok(ev) => ev,
             Err(e) => {
-                eprintln!("BetterSPICE: file watcher error for {}: {e}", tgt.display());
+                log!("BetterSPICE: file watcher error for {}: {e}", tgt.display());
                 return;
             }
         };
@@ -80,7 +80,9 @@ pub fn watch_file<R: Runtime>(app: tauri::AppHandle<R>, state: tauri::State<'_, 
             Ok(t) => t,
             Err(e) => {
                 if tgt.exists() {
-                    eprintln!("BetterSPICE: the open file changed on disk but cannot be reloaded: {e}");
+                    log!("BetterSPICE: the open file changed on disk but cannot be reloaded: {e}");
+                    // the window says so: otherwise it keeps showing the old circuit as if nothing happened
+                    let _ = app2.emit("file://error", serde_json::json!({ "path": crate::commands::plain_path(&tgt), "message": e }));
                 }
                 return;
             }
@@ -104,7 +106,7 @@ pub fn watch_file<R: Runtime>(app: tauri::AppHandle<R>, state: tauri::State<'_, 
             h.emit("file.changed", serde_json::json!({ "path": path }));
         }
         if let Err(e) = app2.emit("file://changed", Changed { path, text }) {
-            eprintln!("BetterSPICE: cannot tell the window that {} changed: {e}", tgt.display());
+            log!("BetterSPICE: cannot tell the window that {} changed: {e}", tgt.display());
         }
     })
     .map_err(|e| format!("Cannot start the file watcher for {path}: {e}."))?;

@@ -85,7 +85,13 @@ export async function startDesktopShell() {
   started = true;
   if (!D.isDesktop()) return;
   const { listen } = await import('@tauri-apps/api/event');
-  try { appInfo.value = { ...(await invoke<any>('app_info')), mode: 'desktop' }; } catch (e) { console.warn('app_info failed', e); appInfo.value = { ...appInfo.peek(), mode: 'desktop', engine: `unknown (app_info failed: ${e})` }; }
+  try {
+    const info = await invoke<any>('app_info');
+    appInfo.value = { ...info, mode: 'desktop' };
+    // the release app has no console: a control API that could not start (port taken) must be said here
+    const api = info?.controlApi;
+    if (api && api.listening === false) await toast(`AI agents cannot connect: the control API is off (${api.error ?? 'not started'}). Details: ${info.logFile ?? 'betterspice.log'}`);
+  } catch (e) { console.warn('app_info failed', e); appInfo.value = { ...appInfo.peek(), mode: 'desktop', engine: `unknown (app_info failed: ${e})` }; }
 
   // recent files
   await listen<RecentFile[]>('app://recent', ev => { recentFiles.value = ev.payload; });

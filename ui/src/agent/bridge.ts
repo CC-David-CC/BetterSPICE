@@ -595,7 +595,9 @@ async function startTauri() {
     if (!path) return;
     // The watcher follows exactly this file (one watch at a time), and our own saves are filtered out in Rust.
     // `mine`: a watch that finished starting after the file changed again must not replace the newer one's handle.
-    D.watchFile(path, text => { if (text !== C.serialize()) C.reloadDoc(text, 'file'); }).then(u => { if (mine === watchSeq) unwatch = u; else u(); }).catch(e => {
+    D.watchFile(path, text => { if (text !== C.serialize()) C.reloadDoc(text, 'file'); }, msg => {
+      try { U.showToast(`${path} changed on disk but could not be reloaded: ${msg}`); } catch { /* ui.ts not loaded */ }
+    }).then(u => { if (mine === watchSeq) unwatch = u; else u(); }).catch(e => {
       console.warn(`File watch for ${path} not started: ${e}`);
       try { U.showToast(`Changes made to ${path} outside BetterSPICE will not reload automatically: ${e}`); } catch { /* ui.ts not loaded */ }
     });

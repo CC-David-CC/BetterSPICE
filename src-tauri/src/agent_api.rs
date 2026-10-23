@@ -33,7 +33,7 @@ pub fn start(app: tauri::AppHandle) {
     let (token, path) = match bs_cli::hub::load_or_create_token() {
         Ok(t) => t,
         Err(e) => {
-            eprintln!("BetterSPICE control API disabled: {e}");
+            log!("BetterSPICE control API disabled: {e}");
             let _ = START_ERROR.set(e);
             return;
         }
@@ -41,10 +41,10 @@ pub fn start(app: tauri::AppHandle) {
     let hub = Hub::new(token, Some(path), false, "BetterSPICE desktop");
     hub.set_ui(Arc::new(WebviewLink(app.clone())));
     if let Err(e) = hub.listen(port) {
-        eprintln!("BetterSPICE control API disabled: {e}");
+        log!("BetterSPICE control API disabled: {e}");
         let _ = START_ERROR.set(e);
     } else {
-        eprintln!("BetterSPICE control API listening on ws://127.0.0.1:{port}");
+        log!("BetterSPICE control API listening on ws://127.0.0.1:{port}");
     }
     let _ = HUB.set(hub);
 }

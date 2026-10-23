@@ -457,6 +457,18 @@ fn watcher_reports_external_writes_but_not_our_own() {
     assert!(!ev.is_empty(), "external write not reported");
     assert_eq!(ev.last().unwrap()["text"], "{\"v\":2}");
     assert!(!ev[0]["path"].as_str().unwrap().starts_with(r"\\?\"), "{ev:?}");
+    // an external write the window cannot read back: an error event (and a log line), not silence
+    let errs = Arc::new(Mutex::new(Vec::<Value>::new()));
+    let e2 = errs.clone();
+    h.listen("file://error", move |e| e2.lock().unwrap().push(serde_json::from_str(e.payload()).unwrap()));
+    std::fs::write(&f, b"{\"name\":\"caf\xE9\"}").unwrap();
+    let t0 = Instant::now();
+    while errs.lock().unwrap().is_empty() && t0.elapsed() < Duration::from_secs(6) {
+        std::thread::sleep(Duration::from_millis(20));
+    }
+    let ev = errs.lock().unwrap().clone();
+    assert!(!ev.is_empty() && ev[0]["message"].as_str().unwrap().contains("UTF-8"), "{ev:?}");
+    assert!(std::fs::read_to_string(desktop::log_path()).unwrap_or_default().contains("cannot be reloaded"));
     assert!(watcher::unwatch_file(st.clone()).is_some());
     assert!(watcher::unwatch_file(st).is_none());
     let _ = std::fs::remove_dir_all(&d);

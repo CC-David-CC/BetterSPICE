@@ -45,6 +45,25 @@ fn lock<T>(m: &Mutex<T>) -> MutexGuard<'_, T> {
     m.lock().unwrap_or_else(|e| e.into_inner())
 }
 
+/// The desktop log (`betterspice.log` in the config folder).
+pub fn log_path() -> PathBuf {
+    config_dir().join("betterspice.log")
+}
+
+/// One timestamped line on stderr and in the log; the log is started over (old one kept as .old) past 1 MB.
+pub fn log_line(msg: &str) {
+    eprintln!("{msg}");
+    use std::io::Write as _;
+    let p = log_path();
+    if std::fs::metadata(&p).map(|m| m.len() > 1 << 20).unwrap_or(false) {
+        let _ = std::fs::rename(&p, p.with_extension("log.old"));
+    }
+    let _ = std::fs::create_dir_all(config_dir());
+    if let Ok(mut f) = std::fs::OpenOptions::new().create(true).append(true).open(&p) {
+        let _ = writeln!(f, "{} {msg}", now());
+    }
+}
+
 fn recent_path() -> PathBuf {
     config_dir().join("recent.json")
 }
@@ -60,14 +79,14 @@ pub fn parse_recent(path: &Path) -> Vec<Recent> {
         Ok(t) => t,
         Err(e) if e.kind() == std::io::ErrorKind::NotFound => return vec![],
         Err(e) => {
-            eprintln!("BetterSPICE: cannot read the recent files list {}: {e}", path.display());
+            log!("BetterSPICE: cannot read the recent files list {}: {e}", path.display());
             return vec![];
         }
     };
     match serde_json::from_str::<Vec<Recent>>(&text) {
         Ok(l) => l,
         Err(e) => {
-            eprintln!("BetterSPICE: the recent files list {} is damaged ({e}); starting a new one, the old one is kept as recent.json.bad", path.display());
+            log!("BetterSPICE: the recent files list {} is damaged ({e}); starting a new one, the old one is kept as recent.json.bad", path.display());
             let _ = std::fs::rename(path, path.with_extension("json.bad"));
             vec![]
         }
@@ -85,7 +104,7 @@ fn load_recent(st: &DesktopState) -> Vec<Recent> {
 fn store_recent<R: Runtime>(app: &tauri::AppHandle<R>, st: &DesktopState, list: Vec<Recent>) -> Result<(), String> {
     *lock(&st.recent) = Some(list.clone());
     if let Err(e) = app.emit("app://recent", list.clone()) {
-        eprintln!("BetterSPICE: cannot send the recent files list to the window: {e}");
+        log!("BetterSPICE: cannot send the recent files list to the window: {e}");
     }
     let dir = config_dir();
     std::fs::create_dir_all(&dir)
@@ -97,7 +116,7 @@ fn store_recent<R: Runtime>(app: &tauri::AppHandle<R>, st: &DesktopState, list: 
 /// logged: the open or save that triggered it succeeded and must not be reported as failed.
 pub fn note_recent<R: Runtime>(app: &tauri::AppHandle<R>, path: &Path) {
     if let Err(e) = try_note_recent(app, path) {
-        eprintln!("BetterSPICE: {e}");
+        log!("BetterSPICE: {e}");
     }
 }
 
@@ -178,7 +197,7 @@ pub fn on_second_instance<R: Runtime>(app: &tauri::AppHandle<R>, argv: Vec<Strin
         return;
     }
     if let Err(e) = app.emit("app://open-files", json!({ "paths": files })) {
-        eprintln!("BetterSPICE: cannot pass {files:?} to the window ({e}); they open when the window asks next");
+        log!("BetterSPICE: cannot pass {files:?} to the window ({e}); they open when the window asks next");
         lock(&st.pending).extend(files);
     }
 }
@@ -247,7 +266,7 @@ pub fn save_window<R: Runtime>(w: &tauri::Window<R>) {
         }
     }
     if let Err(e) = std::fs::create_dir_all(config_dir()).and_then(|_| std::fs::write(win_path(), serde_json::to_string(&s).unwrap_or_default())) {
-        eprintln!("BetterSPICE: cannot save the window position to {}: {e}", win_path().display());
+        log!("BetterSPICE: cannot save the window position to {}: {e}", win_path().display());
     }
 }
 
@@ -264,7 +283,7 @@ pub fn close_now<R: Runtime>(app: tauri::AppHandle<R>, state: tauri::State<'_, D
     *lock(&state.closing) = true;
     if let Some(w) = app.get_webview_window("main") {
         if let Err(e) = w.close() {
-            eprintln!("BetterSPICE: closing the window failed ({e}); destroying it");
+            log!("BetterSPICE: closing the window failed ({e}); destroying it");
             let _ = w.destroy();
         }
     }
@@ -353,6 +372,7 @@ pub async fn app_info<R: Runtime>(app: tauri::AppHandle<R>) -> Value {
         "tauri": tauri::VERSION,
         "os": format!("{} {}", std::env::consts::OS, std::env::consts::ARCH),
         "configDir": config_dir().to_string_lossy(),
+        "logFile": log_path().to_string_lossy(),
         "controlApi": crate::agent_api::agent_info(),
     })
 }
