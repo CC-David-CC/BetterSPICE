@@ -249,6 +249,51 @@ fn integrators_and_delays_in_behavioural_sources() {
     assert!(at("v(o3)", 0.9e-3).abs() < 1e-6 && (at("v(o3)", 1.5e-3) - 1.0).abs() < 1e-6, "{} {}", at("v(o3)", 0.9e-3), at("v(o3)", 1.5e-3));
 }
 
+/// Small LTspice / PSpice / Micro-Cap forms: `.backanno`, `.IC V(n )`, a 3-terminal MOSFET on an NMOS card,
+/// duplicate element names, `I n+ n- tbl(v i ...)`, `R ... TC a b`, `R ... inf`, the 4-node `laplace(H)`, an
+/// `A` element on a VSWITCH model.
+#[test]
+fn small_dialect_forms() {
+    let c = conv(
+        ".subckt SF a b c d e f\n.backanno\nM1 a a 0 NM\n.model NM NMOS(level=1 vto=1 kp=1m)\nR1 b 0 1k\nR1 b 0 1k\nICC c 0 tbl(0 0 2 180u 100v 185u)\nR3 d 0 1 TC 0 0\nR4 d 0 inf\nE1 e 0 d 0 laplace(2/(1+s*1u))\nAS1a f 0 d 0 SMOD\n.model SMOD VSWITCH(RON=1 ROFF=1MEG VON=0.5 VOFF=0.4)\n.ic V(a )=0\n.ends\n",
+        "SF",
+    );
+    let t = c.deck.text();
+    assert!(!t.lines().any(|l| l.trim() == ".backanno") && t.contains("M1 a a 0 0 NM") && t.contains("R1_dup2") && t.contains(".ic V(a)=0"), "{t}");
+    if !have_ngspice() {
+        return;
+    }
+    let p = ngrun(&c, &["X1 a b c d e f SF", "I1 0 a 1m", "I2 0 b 1m", "V3 c 0 1", "I4 0 d 1", "I6 0 f 1m", ".op"]);
+    // M1 diode-connected at 1 mA: Vgs = 1 + sqrt(2·1m/1m) = 2.414
+    assert!((v(&p, "v(a)") - (1.0 + 2f64.sqrt())).abs() < 1e-3, "{}", v(&p, "v(a)"));
+    assert!((v(&p, "v(b)") - 0.5).abs() < 1e-9, "two 1k in parallel: {}", v(&p, "v(b)"));
+    assert!((p.get("i(v3)").unwrap()[0] + 90e-6).abs() < 1e-9, "tbl current at 1 V: {:?}", p.get("i(v3)"));
+    assert!((v(&p, "v(d)") - 1.0).abs() < 1e-6 && (v(&p, "v(e)") - 2.0).abs() < 1e-6, "{} {}", v(&p, "v(d)"), v(&p, "v(e)"));
+    // switch on (V(d) = 1 V > VON): 1 mA into RON = 1 Ω
+    assert!((v(&p, "v(f)") - 1e-3).abs() < 1e-5, "{}", v(&p, "v(f)"));
+}
+
+/// Regressions found on a sample of 3,145 `converted` entries: B-sources keep `{p}` groups, a behavioural R
+/// value `R={R0}/V(ion)**0.75` stays as written, TABLE pairs written without spaces `(0, 0)(1,2m)`, XSPICE
+/// `[ ... ]` arrays keep their braces, an IND model named like its inductor.
+#[test]
+fn converted_entries_regressions() {
+    let c = conv(
+        ".subckt RG a b c d params: gx=2 r0=1k\nB1 a 0 I=-{gx}*1m+0*{gx}\nR_ion b 0 R={R0}/max(V(b),1)**0\nG60 0 c TABLE { V(a,0) } ((0, 0)(10,10m))\nRc c 0 1\nL_L2 d 0 L_L2 1u\n.model L_L2 IND L=2\nRd d 0 1\n.ends\n",
+        "RG",
+    );
+    let t = c.deck.text();
+    assert!(t.contains("{gx}") && t.contains("R={R0}/max(V(b),1)**0") && t.contains("BG60"), "{t}");
+    if !have_ngspice() {
+        return;
+    }
+    let p = ngrun(&c, &["X1 a b c d RG", "Ra a 0 1k", "I2 0 b 1m", "I4 0 d 1", ".tran 1u 10u"]);
+    let last = |n: &str| *p.get(n).unwrap().last().unwrap();
+    assert!((last("v(a)") - 2.0).abs() < 1e-6 && (last("v(b)") - 1.0).abs() < 1e-6 && (last("v(c)") - 2e-3).abs() < 1e-6, "{} {} {}", last("v(a)"), last("v(b)"), last("v(c)"));
+    // the inductor (L=1u·2) is a short at the end of the run
+    assert!(last("v(d)").abs() < 1e-6 && t.contains("L_L2 d 0 {(1u)*(2)}"), "{}\n{t}", last("v(d)"));
+}
+
 /// Monte-Carlo functions take their nominal value: LTspice mc(470, tol) (EPCOS PTCs), gauss(3) (sky130
 /// mismatch parameters), HSPICE agauss(nom, var, sigma).
 #[test]

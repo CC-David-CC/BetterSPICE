@@ -151,6 +151,8 @@ pub fn convert(lib: &Library, src: &Deck, dialect: &str) -> Converted {
     let src = inlined.as_ref().unwrap_or(src);
     let unclashed = rename_clashing_models(src);
     let src = unclashed.as_ref().unwrap_or(src);
+    let dups = rename_duplicate_elements(src);
+    let src = dups.as_ref().unwrap_or(src);
     let dollars = rename_dollar_nodes(src);
     let src = dollars.as_ref().unwrap_or(src);
     let reserved = rename_reserved_params(src);
@@ -164,6 +166,9 @@ pub fn convert(lib: &Library, src: &Deck, dialect: &str) -> Converted {
     let mut cx = Ctx { lib, src, dialect, out: Converted::default(), models: HashMap::new(), env: HashMap::new(), subst: vec![], cur_model: String::new(), renames: vec![], sub_start: 0, aux: 0 };
     if inlined.is_some() {
         cx.rule("node-voltage .param->inlined");
+    }
+    if dups.is_some() {
+        cx.rule("duplicate element names->_dupN");
     }
     if dollars.is_some() {
         cx.rule("$ node names->dlr_ ($G_ global)");
@@ -224,7 +229,29 @@ pub fn convert(lib: &Library, src: &Deck, dialect: &str) -> Converted {
         }
         let line = lexical(&mut cx, k, &line, &mut needs_prelude);
         if w.starts_with('.') {
-            cx.emit(k, line);
+            match w.as_str() {
+                // LTspice schematic back-annotation marker ("unimplemented dot command '.backanno'", Würth / ADI
+                // LTspice models: 537 failing entries); `.lib` / `.include` left in a definition (the parser
+                // resolved what it could; an absolute LTspice install path on another PC stops ngspice)
+                ".backanno" => {
+                    cx.rule(".backanno removed");
+                    cx.emit(k, format!("* {line}"));
+                }
+                ".lib" | ".include" | ".inc" => {
+                    cx.rule("unresolved .lib/.include removed");
+                    cx.emit(k, format!("* {line}"));
+                }
+                // `.IC V(COMP )=0` (TI): ngspice wants V(COMP)
+                ".ic" | ".nodeset" if line.contains(" )") || line.contains("( ") => {
+                    cx.rule(".ic spaces in V()");
+                    let mut l2 = line.clone();
+                    while l2.contains(" )") || l2.contains("( ") {
+                        l2 = l2.replace(" )", ")").replace("( ", "(");
+                    }
+                    cx.emit(k, l2);
+                }
+                _ => cx.emit(k, line),
+            }
             continue;
         }
         let line = apply_subst(&cx.subst, &line);
@@ -237,14 +264,32 @@ pub fn convert(lib: &Library, src: &Deck, dialect: &str) -> Converted {
             'd' => convert_diode(&mut cx, k, &line),
             // HSPICE MOS instance parameters ngspice's MOSFETs do not have (`nrg=25 nrb=35`, gate / bulk
             // resistance squares used only with HSPICE RGATEMOD: "unknown parameter (nrg)")
-            'm' if line.to_ascii_lowercase().contains(" nrg=") || line.to_ascii_lowercase().contains(" nrb=") => {
-                let kept: Vec<&str> = line.split_whitespace().filter(|t| !matches!(t.to_ascii_lowercase().split('=').next(), Some("nrg" | "nrb")) || !t.contains('=')).collect();
-                cx.rule("HSPICE MOS nrg/nrb removed");
-                cx.emit(k, kept.join(" "));
+            'm' => {
+                let mut toks: Vec<String> = line.split_whitespace().map(|t| t.to_string()).collect();
+                if toks.iter().any(|t| matches!(t.to_ascii_lowercase().split_once('=').map(|x| x.0), Some("nrg" | "nrb"))) {
+                    toks.retain(|t| !matches!(t.to_ascii_lowercase().split_once('=').map(|x| x.0), Some("nrg" | "nrb")));
+                    cx.rule("HSPICE MOS nrg/nrb removed");
+                }
+                // a 3-terminal MOSFET on an NMOS / PMOS card (`M1 DD GG 0 N-MOSFET`, Diotec / Nexperia LTspice
+                // models: "not enough nodes"; LTspice ties the bulk to the source): bulk = source
+                if toks.len() >= 5 {
+                    let m3 = cx.models.get(&toks[4].to_ascii_lowercase()).map(|m| m.0.clone());
+                    let m4 = toks.get(5).and_then(|t| cx.models.get(&t.to_ascii_lowercase())).map(|m| m.0.clone());
+                    if matches!(m3.as_deref(), Some("NMOS" | "PMOS")) && m4.is_none() {
+                        let s = toks[3].clone();
+                        toks.insert(4, s);
+                        cx.rule("3-terminal MOSFET->bulk at source");
+                    }
+                }
+                cx.emit(k, toks.join(" "));
             }
             'f' | 'h' => {
                 let l2 = poly_pad(&mut cx, &line, 1);
                 cx.emit(k, l2);
+            }
+            // `AS1a 6 12 13 8 S1AMOD` with a VSWITCH model (Fairchild HUF MOSFETs): a voltage-controlled switch
+            'a' if split_tokens(&line).get(5).and_then(|m| cx.models.get(&m.to_ascii_lowercase())).map(|m| m.0 == "VSWITCH").unwrap_or(false) && !line.contains('%') => {
+                convert_switch(&mut cx, k, &line);
             }
             'a' => {
                 if line.contains('%') || line.contains('[') || is_xspice_a(&cx, &line) {
@@ -794,6 +839,40 @@ fn rename_numeric_models(src: &Deck) -> Option<(Deck, Vec<(String, String)>)> {
     Some((Deck { lines, origin: src.origin.clone(), missing: src.missing.clone(), encrypted: src.encrypted.clone(), implicit: src.implicit.clone() }, map))
 }
 
+/// The same element name twice in one subcircuit (`D3` in Diotec bridge rectifiers, `R1` in ADI DACs): ngspice
+/// stops ("device already exists, bail out"), PSpice / LTspice keep both. The later ones get a `_dupN` suffix.
+fn rename_duplicate_elements(src: &Deck) -> Option<Deck> {
+    let mut lines = src.lines.clone();
+    let mut scopes: Vec<std::collections::HashMap<String, usize>> = vec![Default::default()];
+    let mut any = false;
+    for l in lines.iter_mut() {
+        let w = first_lower(l);
+        if w == ".subckt" {
+            scopes.push(Default::default());
+            continue;
+        }
+        if w == ".ends" {
+            if scopes.len() > 1 {
+                scopes.pop();
+            }
+            continue;
+        }
+        if w.is_empty() || w.starts_with('.') || w.starts_with('*') || w.starts_with('+') {
+            continue;
+        }
+        let Some(name) = l.split_whitespace().next().map(|s| s.to_string()) else { continue };
+        let scope = scopes.last_mut().unwrap();
+        let n = scope.entry(name.to_ascii_lowercase()).or_insert(0);
+        *n += 1;
+        if *n > 1 {
+            let new = format!("{name}_dup{}", *n);
+            *l = format!("{new}{}", &l[l.find(&name).unwrap_or(0) + name.len()..]);
+            any = true;
+        }
+    }
+    any.then(|| Deck { lines, origin: src.origin.clone(), missing: src.missing.clone(), encrypted: src.encrypted.clone(), implicit: src.implicit.clone() })
+}
+
 fn rename_clashing_models(src: &Deck) -> Option<Deck> {
     // subcircuit ranges (top level only; nested bodies are scanned with their parent)
     let mut ranges: Vec<(usize, usize)> = vec![];
@@ -835,7 +914,8 @@ fn rename_clashing_models(src: &Deck) -> Option<Deck> {
                 // the model token: card name for `.model`, else the last word before `k=v` that is not a number
                 let at = if is_model_card {
                     Some(1)
-                } else if matches!(p0, 'd' | 'q' | 'm' | 'j' | 'z') && toks.len() > 2 {
+                } else if matches!(p0, 'd' | 'q' | 'm' | 'j' | 'z' | 'r' | 'c' | 'l') && toks.len() > 2 {
+                    // (R / C / L: `L_L2 1 _SR L_L2 0.47uH` with `.model L_L2 IND L=1`, TI TPSM modules)
                     let head = toks.iter().take_while(|t| !t.contains('=')).count();
                     (1..head).rev().find(|&i| spice_num(toks[i]).is_none() && !toks[i].eq_ignore_ascii_case("off"))
                 } else {
@@ -1025,8 +1105,10 @@ fn lexical(cx: &mut Ctx, _k: usize, line: &str, _prelude: &mut bool) -> String {
         s = s.replace("{{", "{(").replace("}}", ")}");
         cx.rule("{{}}->{()}");
     }
-    if s.contains('{') {
-        let f = flatten_braces(&s);
+    // (behavioural lines keep several `{p}` groups: numparam substitutes each one there, and `(p)` would be an
+    // unknown name to the B-source; XSPICE `[ ... ]` arrays are left alone)
+    if s.contains('{') && !s.contains('[') && !matches!(first_lower(&s).chars().next(), Some('b' | 'e' | 'g' | 'a' | 'f' | 'h')) {
+        let f = flatten_braces(&s, true);
         if f != s {
             s = f;
             cx.rule("nested {} in expressions->()");
@@ -1205,7 +1287,7 @@ fn lexical(cx: &mut Ctx, _k: usize, line: &str, _prelude: &mut bool) -> String {
 /// (`trise1=6e-9*4.0/({vcc3}-0.5)*{speed3}`, Nexperia 74HC logic: "Syntax error: letter [{]"); ngspice wants
 /// one group per value. Inner braces become parentheses and a `k=v` value made of several groups is wrapped in
 /// one.
-fn flatten_braces(s: &str) -> String {
+fn flatten_braces(s: &str, merge: bool) -> String {
     let mut out = String::with_capacity(s.len());
     let mut depth = 0;
     for c in s.chars() {
@@ -1224,6 +1306,9 @@ fn flatten_braces(s: &str) -> String {
     if depth != 0 {
         return s.to_string();
     }
+    if !merge {
+        return out;
+    }
     // k=v values with more than one top-level group or text outside the group
     let toks = split_tokens(&out);
     let mut changed = false;
@@ -1231,7 +1316,8 @@ fn flatten_braces(s: &str) -> String {
         .iter()
         .map(|t| {
             let Some((k, v)) = t.split_once('=') else { return t.clone() };
-            if !v.contains('{') || k.contains('{') {
+            // behavioural values (`R={R0}/V(ion)**0.75`) stay as written: ngspice makes them B-sources
+            if !v.contains('{') || k.contains('{') || has_v_or_i(v) {
                 return t.clone();
             }
             let single = v.starts_with('{') && v.ends_with('}') && v[1..v.len() - 1].chars().all(|c| c != '{' && c != '}');
@@ -1333,8 +1419,8 @@ fn fix_param_value(cx: &mut Ctx, k: usize, v: &str) -> String {
         v = format!("{{{}}}", &v[1..v.len() - 1]);
         cx.rule("'expr'->{expr}");
     }
-    if v.contains('{') {
-        let f = flatten_braces(&format!("x={v}"));
+    if v.contains('{') && !v.contains('[') {
+        let f = flatten_braces(&format!("x={v}"), true);
         if let Some(r) = f.strip_prefix("x=") {
             if r != v {
                 v = r.to_string();
@@ -1878,7 +1964,16 @@ fn convert_eg(cx: &mut Ctx, k: usize, line: &str) {
         cx.emit(k, format!("B{} {} {} {}={}", name, np, nm, if is_g { "I" } else { "V" }, crate::expr::table_expr(&ex, &pts)));
         return;
     }
-    if let Some((_, rest)) = after_keyword(line, "laplace") {
+    if let Some((li, rest)) = after_keyword(line, "laplace") {
+        // LTspice 4-node form `E1 out 0 in 0 Laplace=1/(1+s*tau)` / `laplace(H)`: input V(nc+, nc-)
+        let head = split_tokens(&line[..li]);
+        if head.len() >= 5 {
+            let h = rest.trim().trim_start_matches('=').trim();
+            let h = strip_braces(h);
+            cx.renames.push((name.clone(), format!("B{name}")));
+            laplace(cx, k, line, &name, &np, &nm, is_g, &format!("V({},{})", head[3], head[4]), &h);
+            return;
+        }
         let Some((input, rest)) = brace_group(rest) else {
             cx.err(k, format!("{name}: LAPLACE without an input expression."), line);
             cx.emit(k, format!("* unsupported: {line}"));
@@ -1986,6 +2081,10 @@ fn table_points(s: &str) -> Vec<String> {
         for &ch in &c {
             match ch {
                 '(' | '{' => {
+                    // adjacent groups `(0, 0)(500M,16E-18)` are separate items
+                    if depth == 0 && (cur.ends_with(')') || cur.ends_with('}')) {
+                        out.push(std::mem::take(&mut cur));
+                    }
                     depth += 1;
                     cur.push(ch);
                 }
@@ -2304,6 +2403,23 @@ fn convert_passive(cx: &mut Ctx, k: usize, line: &str) {
     let name = toks[0].clone();
     let first = name.chars().next().unwrap().to_ascii_lowercase();
     let (a, b) = (toks[1].clone(), toks[2].clone());
+    // LTspice current source given as a table of the voltage across it (`ICC VP VN tbl(0 0 2 180u 100v 185u)`,
+    // LTspice's LM324 / LM393 supply-current models: "unknown parameter (tbl)")
+    if first == 'i' {
+        let rest_s = toks[3..].join(" ");
+        let rest = rest_s.trim();
+        let lr = rest.to_ascii_lowercase();
+        if let Some(body) = ["tbl=", "tbl", "table=", "table"].iter().find_map(|p| lr.strip_prefix(p).map(|_| rest[p.len()..].trim())) {
+            let pts = table_points(body.trim_start_matches('='));
+            if pts.len() >= 2 && pts.len() % 2 == 0 {
+                let pts: Vec<String> = pts.iter().map(|p| if spice_num(p).is_some() { p.clone() } else { bexpr(cx, k, p) }).collect();
+                cx.rule("LTspice I tbl=(V,I)->B-source");
+                cx.renames.push((name.clone(), format!("B{name}")));
+                cx.emit(k, format!("B{name} {a} {b} I={}", crate::expr::table_expr(&format!("V({a},{b})"), &pts)));
+                return;
+            }
+        }
+    }
     // V / I source whose value uses the temperature (`TEMP` became `temper` in `lexical`): ngspice evaluates
     // source values once and does not know `temper` there ("Undefined parameter [temper]"); a B-source keeps the
     // temperature dependence. Other source forms fall back to the nominal 27 °C.
@@ -2394,6 +2510,25 @@ fn convert_passive(cx: &mut Ctx, k: usize, line: &str) {
             }
         }
         if lower == "noiseless" {
+            changed = true;
+            continue;
+        }
+        // `R21 3 11 1 TC 504u 2.33u` (Microchip): TC as a keyword followed by the coefficients
+        if lower == "tc" && matches!(first, 'r' | 'c' | 'l') && toks.get(idx).map(|n| spice_num(n).is_some()).unwrap_or(false) {
+            rest.push(format!("tc1={}", toks[idx]));
+            idx += 1;
+            if let Some(n) = toks.get(idx).filter(|n| !n.contains('=') && spice_num(n).is_some()) {
+                rest.push(format!("tc2={n}"));
+                idx += 1;
+            }
+            cx.rule("TC=a,b->TC1/TC2");
+            changed = true;
+            continue;
+        }
+        // `RG mid 0 inf` (Micro-Cap open circuit)
+        if first == 'r' && rest.is_empty() && lower == "inf" {
+            rest.push("1e30".into());
+            cx.rule("R inf->1e30");
             changed = true;
             continue;
         }
@@ -2691,13 +2826,29 @@ fn convert_switch(cx: &mut Ctx, k: usize, line: &str) {
         cx.emit(k, line.to_string());
         return;
     };
-    let mt = cx.models.get(&model.to_ascii_lowercase()).map(|m| m.0.clone()).unwrap_or_default();
-    if mt == "VSWITCH" && !is_w {
-        cx.emit(k, format!("A{} %vd({} {}) %gd({} {}) {}", name, toks[3], toks[4], toks[1], toks[2], model));
+    let (mt, ps) = cx.models.get(&model.to_ascii_lowercase()).cloned().unwrap_or_default();
+    // ngspice 47's XSPICE aswitch does not hold r_on / r_off beyond the thresholds, it keeps interpolating
+    // (measured, cntl_off=0.4 cntl_on=0.5 r_on=5: 1e-9 Ω at a control of 1 V, 3e32 Ω below the off
+    // threshold), where PSpice's VSWITCH / ISWITCH hold RON / ROFF. The control is clamped to the threshold
+    // range by a B-source first.
+    let pv = |key: &str, d: f64| {
+        let v = ps.iter().find(|p| p.key == key).and_then(|p| p.value.clone()).unwrap_or_else(|| fmt_num(d));
+        if spice_num(&v).is_some() { v } else { format!("{{{}}}", strip_braces(&v)) }
+    };
+    let ctl = if mt == "VSWITCH" && !is_w {
+        Some((format!("V({},{})", toks[3], toks[4]), pv("von", 1.0), pv("voff", 0.0)))
     } else if mt == "ISWITCH" && is_w {
-        cx.emit(k, format!("A{} %vnam {} %gd({} {}) {}", name, toks[3], toks[1], toks[2], model));
+        Some((format!("I({})", toks[3]), pv("ion", 1e-3), pv("ioff", 0.0)))
     } else {
-        cx.emit(k, line.to_string());
+        None
+    };
+    match ctl {
+        Some((x, on, off)) => {
+            cx.emit(k, format!("B{name}_ctl {name}_ctl 0 V=min(max({x}, min({on}, {off})), max({on}, {off}))"));
+            cx.emit(k, format!("A{} %v({name}_ctl) %gd({} {}) {}", name, toks[1], toks[2], model));
+            cx.rule("switch control clamped to its thresholds");
+        }
+        None => cx.emit(k, line.to_string()),
     }
 }
 
@@ -2835,7 +2986,8 @@ mod tests {
         );
         let t = c.deck.text();
         assert!(t.contains(".model Q2 NPN(is=1e-14 bf=300)"), "{t}");
-        assert!(t.contains("AS1 %vd(b 0) %gd(a 0) S1"), "{t}");
+        // the control is clamped to the threshold range (ngspice's aswitch extrapolates beyond it)
+        assert!(t.contains("BS1_ctl S1_ctl 0 V=min(max(V(b,0), min(2, 1)), max(2, 1))") && t.contains("AS1 %v(S1_ctl) %gd(a 0) S1"), "{t}");
         assert!(t.contains("aswitch(cntl_off=1 cntl_on=2 r_off=1MEG r_on=1 log=TRUE)"), "{t}");
     }
 
