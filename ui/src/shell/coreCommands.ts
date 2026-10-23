@@ -129,7 +129,7 @@ export function registerCoreCommands() {
     { id: 'tool.busEntry', label: 'Bus entry', hotkey: 'Shift+E', scope: 'editor', menuPath: 'Place/Bus entry', group: 0, run: () => C.startBusEntry('ne'), checked: () => activeTool.value === 'busEntry' },
     { id: 'tool.label', label: 'Net label', hotkey: 'N', scope: 'editor', menuPath: 'Place/Net label', group: 0, run: () => { activeTool.value = 'label'; C.setTool('label', ''); }, checked: () => activeTool.value === 'label' },
     { id: 'tool.global', label: 'Global label', hotkey: 'Shift+N', scope: 'editor', menuPath: 'Place/Global label', group: 0, run: () => C.startGlobal('') },
-    { id: 'tool.port', label: 'Sheet port', hotkey: 'Alt+P', menuPath: 'Place/Port', group: 0, run: () => C.startPort('') },
+    { id: 'tool.port', label: 'Sheet port', hotkey: 'Alt+P', menuPath: 'Place/Port', group: 0, run: () => { C.startPort(''); if (!C.sheetPath.peek().length) showToast('Sheet ports connect a child sheet to its parent. On the top sheet a net label or global label does that job.', 6000); } },
     { id: 'tool.power', label: 'Power flag', hotkey: 'Shift+G', scope: 'editor', menuPath: 'Place/Power flag', group: 0, run: () => C.startPower('VCC', 'bar') },
     { id: 'tool.gnd', label: 'Ground', hotkey: 'G', scope: 'editor', menuPath: 'Place/Ground', group: 0, run: place('gnd') },
     { id: 'tool.probe', label: 'Probe', hotkey: 'P', scope: 'editor', menuPath: 'Place/Probe', group: 0, run: tool('probe'), checked: () => activeTool.value === 'probe' },
