@@ -4,6 +4,8 @@ For every entry of ui/public/catalog/models-*.json:
     st     "w" works | "c" converted | "e" encrypted | "b" broken  (bspice models validate, model-status/*.json)
     issue  why the entry cannot be used as listed, from `bspice models check --out <report>` (undefined
            dependencies, malformed header, definition not found); absent when the check found nothing
+    replacedBy  {id, mpn, kind, origin, reason} of the working entry of the same part (replace.py ->
+           tools/model-index/replacements.json), on broken / encrypted / issue entries only
 
 Usage (after index.py, `bspice models reshard`, `bspice models validate` and `bspice models check --out tools/model-index/check-report.json`):
     python -I tools/model-index/bake.py [--catalog ui/public/catalog] [--check tools/model-index/check-report.json]
@@ -50,12 +52,20 @@ def load_issues(path):
     return out
 
 
-def bake(cat, check=None, quiet=False):
+def load_replacements(path):
+    if not path or not os.path.isfile(path):
+        return {}
+    with open(path, encoding="utf-8") as fh:
+        return json.load(fh).get("replacements", {})
+
+
+def bake(cat, check=None, quiet=False, replacements=os.path.join(HERE, "replacements.json")):
     with open(os.path.join(cat, "categories.json"), encoding="utf-8") as fh:
         cats = json.load(fh)
     status = load_status(cat)
     issues = load_issues(check)
-    counts = {"w": 0, "c": 0, "e": 0, "b": 0, "none": 0, "issue": 0}
+    repl = load_replacements(replacements)
+    counts = {"w": 0, "c": 0, "e": 0, "b": 0, "none": 0, "issue": 0, "replaced": 0}
     for kind, files in cats["files"].items():
         for fn in files:
             p = os.path.join(cat, fn)
@@ -73,10 +83,18 @@ def bake(cat, check=None, quiet=False):
                     counts["issue"] += 1
                 elif check:
                     e.pop("issue", None)
+                # a working copy of the same part stands in for a broken / encrypted entry (replace.py)
+                r = repl.get(e["id"]) if s in ("b", "e") or e.get("issue") or e.get("encrypted") else None
+                if r:
+                    e["replacedBy"] = r
+                    counts["replaced"] += 1
+                else:
+                    e.pop("replacedBy", None)
             with open(p, "w", encoding="utf-8", newline="\n") as fh:
                 json.dump(arr, fh, ensure_ascii=False, separators=(",", ":"))
     cats.setdefault("optional_fields", {})["st"] = "validation status: w works, c converted, e encrypted, b broken (bake.py)"
     cats["optional_fields"]["issue"] = "why the entry cannot be used as listed (bspice models check, bake.py)"
+    cats["optional_fields"]["replacedBy"] = "{id, mpn, kind, origin, reason}: the working entry of the same part that is placed instead (replace.py, bake.py)"
     cats["status_counts"] = counts
     with open(os.path.join(cat, "categories.json"), "w", encoding="utf-8", newline="\n") as fh:
         json.dump(cats, fh, ensure_ascii=False, indent=1)
@@ -89,5 +107,6 @@ if __name__ == "__main__":
     ap = argparse.ArgumentParser()
     ap.add_argument("--catalog", default=os.path.join(REPO, "ui", "public", "catalog"))
     ap.add_argument("--check", default=os.path.join(HERE, "check-report.json"))
+    ap.add_argument("--replacements", default=os.path.join(HERE, "replacements.json"))
     a = ap.parse_args()
-    bake(a.catalog, a.check)
+    bake(a.catalog, a.check, replacements=a.replacements)

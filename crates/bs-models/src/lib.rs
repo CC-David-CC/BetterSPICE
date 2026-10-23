@@ -8,6 +8,7 @@ pub mod catalog;
 pub mod check;
 pub mod convert;
 pub mod deck;
+pub mod resolve;
 pub mod bench;
 pub mod expr;
 pub mod ic;

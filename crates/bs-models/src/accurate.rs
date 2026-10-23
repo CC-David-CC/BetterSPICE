@@ -207,6 +207,15 @@ fn prepare_inner(c: &Circuit, base_dir: &Path, ac_source: Option<&str>, converte
                 &p.id,
             ));
         }
+        // dependencies the vendor file uses without defining them, found by the resolver (the same ones validation used)
+        if !deck.resolved.is_empty() {
+            let list: Vec<String> = deck.resolved.iter().map(|r| format!("{} from {} ({})", r.name, lib.display(r.file), r.how)).collect();
+            diags.push(warn(
+                format!("{}: {} uses models its file does not define; taken from: {}.", p.id, model, list.join("; ")),
+                "Nothing to do; put the vendor's own library next to the model file to use it instead.",
+                &p.id,
+            ));
+        }
         if let Some((f, l, m)) = &deck.encrypted {
             errors.push(err(format!("{}: {} contains an encrypted block ({m}, {}:{l}).", p.id, model, lib.display(*f)), "Pick an unencrypted model of the same part.", &p.id));
             continue;
