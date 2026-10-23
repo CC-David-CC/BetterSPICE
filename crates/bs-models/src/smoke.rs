@@ -69,7 +69,7 @@ fn device_pins(t: &str, variant: Option<&str>) -> usize {
 
 /// A `.bsc` with one vendor part (id DUT) in a working circuit for its type. Nets sit on the x axis (net k at x = 4k,
 /// net 0 = ground); `checks` are (net label, min V, max V) the operating point must satisfy.
-pub fn bench(e: &Entry, t: &str, variant: Option<&str>, pinmap: Option<&[usize]>) -> (String, Vec<(String, f64, f64)>) {
+pub fn bench(e: &Entry, t: &str, variant: Option<&str>, pinmap: Option<&[usize]>, vs: f64) -> (String, Vec<(String, f64, f64)>) {
     let mut parts: Vec<Value> = vec![];
     let mut labels: Vec<Value> = vec![];
     let pt = |n: usize| json!([n as i32 * 4, 0]);
@@ -141,8 +141,8 @@ pub fn bench(e: &Entry, t: &str, variant: Option<&str>, pinmap: Option<&[usize]>
         }
         "opamp" | "comparator" => {
             let (vp, vn, inp, out) = (new_net("VP", &mut labels), new_net("VN", &mut labels), new_net("INP", &mut labels), new_net("OUT", &mut labels));
-            vsrc(&mut parts, "VP1", vp, 5.0);
-            vsrc(&mut parts, "VN1", vn, if t == "opamp" { -5.0 } else { 0.0 });
+            vsrc(&mut parts, "VP1", vp, if t == "opamp" { vs } else { 5.0 });
+            vsrc(&mut parts, "VN1", vn, if t == "opamp" { -vs } else { 0.0 });
             if t == "opamp" {
                 vsrc(&mut parts, "VI", inp, 1.0);
                 res(&mut parts, "RL", out, 0, 10e3);
@@ -285,7 +285,9 @@ pub fn smoke(cat: &Catalog, kinds: &[String], per: usize, jobs: usize, timeout: 
         for i in 0..n {
             let e = pool[(i as f64 * pool.len() as f64 / n as f64) as usize].clone();
             let (t, v, pm) = placement(&e, params.get(&e.id));
-            let (doc, checks) = bench(&e, &t, v.as_deref(), pm.as_deref());
+            // op-amps run at the supply their fit was measured at (validation tries ±5 V, ±15 V, ±2.5 V)
+            let vs = params.get(&e.id).and_then(|f| f.get("at")).and_then(|a| a.get("vs")).and_then(|v| v.as_f64()).unwrap_or(5.0);
+            let (doc, checks) = bench(&e, &t, v.as_deref(), pm.as_deref(), vs);
             let f = tmp.join(format!("{}.json", e.id));
             let _ = std::fs::write(&f, json!({ "doc": doc, "checks": checks }).to_string());
             let s = st(&e);
