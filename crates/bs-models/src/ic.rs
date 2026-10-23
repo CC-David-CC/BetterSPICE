@@ -1087,7 +1087,8 @@ pub fn validate_ic(w: &mut Worker, job: &Job, lib: &Library, deck: &Deck, conv: 
                     }
                     let vout = m.get("vout").copied().unwrap_or(0.0);
                     let near_nom = vnom.map(|v| (vout - v).abs() <= 0.1 * v).unwrap_or(true);
-                    let reg_ok = vout > 0.5 && vout < 14.0 && m.get("line_reg").map(|l| *l < 0.05).unwrap_or(false) && near_nom;
+                    // 0.9 V minimum: a diode / transistor clamp through the 500 Ω load also gives a flat 0.5-0.7 V
+                    let reg_ok = vout > 0.9 && vout < 14.0 && m.get("line_reg").map(|l| *l < 0.05).unwrap_or(false) && near_nom;
                     if !reg_ok {
                         continue;
                     }
@@ -1101,6 +1102,11 @@ pub fn validate_ic(w: &mut Worker, job: &Job, lib: &Library, deck: &Deck, conv: 
                         }
                         plots.push(p);
                         m = regulator_measures(&plots);
+                    }
+                    // and it holds the output under load: below 10 Ω from 0 to 100 mA (a clamp or a resistive
+                    // path measures kΩ)
+                    if !m.get("rout").map(|r| *r < 10.0).unwrap_or(false) {
+                        continue;
                     }
                     let mut o = o;
                     o.m = m.clone();
