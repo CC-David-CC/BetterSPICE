@@ -9,6 +9,8 @@ use crate::types::{Frame, Report};
 pub const DEFAULT_DT: f64 = 1e-5;
 /// Steps per wall millisecond assumed when no clock is available (wasm).
 pub const STEPS_PER_MS: f64 = 200.0;
+/// Smallest live max step (s): below it one wall-clock frame would not move time at all.
+pub const MIN_DT: f64 = 1e-15;
 
 /// Live transient simulation. Call `advance` every UI frame.
 pub struct Live {
@@ -24,7 +26,7 @@ pub struct Live {
 
 fn live_dt(c: &Circuit) -> f64 {
     match (c.file.sim.dt, c.file.sim.speed) {
-        (Some(dt), _) if dt > 0.0 => dt,
+        (Some(dt), _) if dt > 0.0 => dt.max(MIN_DT),
         (None, Some(sp)) if sp > 0.0 => (sp / 600.0).clamp(1e-12, 1e-2),
         _ => DEFAULT_DT,
     }
@@ -53,6 +55,9 @@ impl Live {
         l.frame.net_of_point = c.net_of_point.clone();
         l.frame.net_names = c.nets.iter().map(|n| n.name.clone()).collect();
         l.refresh();
+        if let Some(d) = l.eng.nonfinite_diag(&l.frame.pin_i) {
+            return Err(vec![d]);
+        }
         Ok(l)
     }
 
@@ -68,9 +73,13 @@ impl Live {
         self.explicit_budget = true;
     }
 
-    /// Change the live max step.
+    /// Change the live max step. 0, negative or NaN keep the present one; values below
+    /// `MIN_DT` are raised to it (a 1e-300 s step never reaches the next frame).
     pub fn set_dt(&mut self, dt: f64) {
-        self.eng.set_max_step(dt);
+        if !(dt > 0.0) {
+            return;
+        }
+        self.eng.set_max_step(dt.max(MIN_DT));
     }
 
     fn now_ms(&mut self) -> Option<f64> {
@@ -88,6 +97,8 @@ impl Live {
             rep.diags.push(d.clone());
             return rep;
         }
+        // NaN or negative wall budget: one batch of steps (never an endless loop on `now - s >= NaN`)
+        let max_wall_ms = if max_wall_ms >= 0.0 { max_wall_ms } else { 0.0 };
         let t0 = self.eng.t;
         let target = t0 + sim_seconds.max(0.0);
         let start = self.now_ms();
@@ -125,6 +136,14 @@ impl Live {
                 rep.diags.push(d);
             }
         }
+        self.refresh();
+        if self.stopped.is_none() {
+            if let Some(d) = self.eng.nonfinite_diag(&self.frame.pin_i) {
+                self.stopped = Some(d.clone());
+                rep.stopped = true;
+                rep.diags.push(d);
+            }
+        }
         rep.steps = n as u32;
         rep.rejected = (self.eng.rejected - rej0) as u32;
         rep.t = self.eng.t;
@@ -132,7 +151,6 @@ impl Live {
         if let (Some(s), Some(now)) = (start, self.now_ms()) {
             rep.wall_ms = now - s;
         }
-        self.refresh();
         rep
     }
 

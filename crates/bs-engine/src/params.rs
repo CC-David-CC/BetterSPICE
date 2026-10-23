@@ -228,8 +228,27 @@ const fn range(key: &'static str, min: f64, max: f64) -> Spec {
     Spec { key, min, max, open_min: false }
 }
 
+/// Highest frequency any part may be set to (Hz): 1 PHz, a period of the 1 fs minimum time step.
+/// Faster parts put a breakpoint on every femtosecond and a 20 ns run takes 2e7 steps.
+pub const MAX_FREQ: f64 = 1e15;
+
+/// Frequency-like keys: capped at `MAX_FREQ` in every part's spec.
+fn is_freq_key(k: &str) -> bool {
+    matches!(k, "freq" | "fsw" | "f0" | "fc" | "bw" | "gbw" | "clk" | "fclk" | "baud" | "fosc")
+}
+
 /// Parameter ranges per type (only numeric keys that have limits).
 pub fn specs(kind: &str) -> Vec<Spec> {
+    let mut v = specs_raw(kind);
+    for s in v.iter_mut() {
+        if is_freq_key(s.key) && s.max > MAX_FREQ {
+            s.max = MAX_FREQ;
+        }
+    }
+    v
+}
+
+fn specs_raw(kind: &str) -> Vec<Spec> {
     if let Some(s) = crate::devices::ext::specs(kind) {
         return s;
     }
@@ -244,13 +263,15 @@ pub fn specs(kind: &str) -> Vec<Spec> {
         "vswitch" => vec![gt0("ron"), gt0("roff"), any("von"), any("voff")],
         "fuse" => vec![gt0("r"), gt0("itrip")],
         "vdc" => vec![any("v")],
-        "vsin" => vec![any("amp"), ge0("freq"), any("offset"), any("phase")],
-        "vpulse" => vec![any("v1"), any("v2"), ge0("delay"), ge0("rise"), ge0("fall"), ge0("width"), gt0("period")],
+        // frequencies up to 1 PHz (periods from 1 fs, the smallest time step): faster is below the
+        // time resolution and every step would sit on a breakpoint
+        "vsin" => vec![any("amp"), range("freq", 0.0, 1e15), any("offset"), any("phase")],
+        "vpulse" => vec![any("v1"), any("v2"), ge0("delay"), ge0("rise"), ge0("fall"), ge0("width"), range("period", 1e-15, INF)],
         "idc" => vec![any("i")],
-        "isin" => vec![any("amp"), ge0("freq"), any("offset")],
-        "vsquare" => vec![any("vlo"), any("vhi"), gt0("freq"), range("duty", 0.0, 1.0)],
-        "vfunc" => vec![gt0("freq"), any("vpp"), any("offset"), range("duty", 0.0, 1.0), ge0("rise"), ge0("fall"), any("phase"), ge0("delay")],
-        "ifunc" => vec![gt0("freq"), any("ipp"), any("offset"), range("duty", 0.0, 1.0), ge0("rise"), ge0("fall"), any("phase"), ge0("delay")],
+        "isin" => vec![any("amp"), range("freq", 0.0, 1e15), any("offset")],
+        "vsquare" => vec![any("vlo"), any("vhi"), Spec { key: "freq", min: 0.0, max: 1e15, open_min: true }, range("duty", 0.0, 1.0)],
+        "vfunc" => vec![Spec { key: "freq", min: 0.0, max: 1e15, open_min: true }, any("vpp"), any("offset"), range("duty", 0.0, 1.0), ge0("rise"), ge0("fall"), any("phase"), ge0("delay")],
+        "ifunc" => vec![Spec { key: "freq", min: 0.0, max: 1e15, open_min: true }, any("ipp"), any("offset"), range("duty", 0.0, 1.0), ge0("rise"), ge0("fall"), any("phase"), ge0("delay")],
         "vcvs" => vec![any("gain")],
         "vccs" => vec![any("gm")],
         "battery" => vec![any("v"), ge0("r"), gt0("capacity_ah")],
@@ -280,6 +301,9 @@ pub fn specs(kind: &str) -> Vec<Spec> {
         ],
         "led" => vec![gt0("is"), gt0("n"), ge0("rs")],
         "npn" | "pnp" => vec![
+            // prebias variant: base series and base-emitter resistors (r2 = 0: none)
+            gt0("r1"),
+            ge0("r2"),
             gt0("is"),
             gt0("bf"),
             gt0("br"),
@@ -430,7 +454,9 @@ pub fn check_part(part: &Part, out: &mut Vec<Diag>) {
                 .with_at(at),
             ),
             Some(x) => {
-                let bad = !x.is_finite() && !(x == INF && s.max == INF)
+                // "inf" / "nan" written as text are never accepted: no model uses an infinite value
+                // as a setting (SPICE writes "none" as 0), and inf * 0 in a stamp is a silent NaN
+                let bad = !x.is_finite()
                     || x < s.min
                     || (s.open_min && x <= s.min)
                     || x > s.max;
@@ -445,6 +471,23 @@ pub fn check_part(part: &Part, out: &mut Vec<Diag>) {
                         .with_at(at),
                     );
                 }
+            }
+        }
+    }
+    // any other numeric text that is not finite ("nan", "inf"): the models read it as the default,
+    // so say so instead of running with a value the user did not write
+    for (k, v) in &part.p {
+        if let serde_json::Value::String(t) = v {
+            if parse_value(t).is_some_and(|x| !x.is_finite()) && !specs_of(part).iter().any(|s| s.key == k.as_str()) {
+                out.push(
+                    Diag::error(
+                        codes::E_PARAM,
+                        format!("{} parameter {} = {} is not a finite number.", part.id, k, t),
+                        format!("Set {} {} to a finite number.", part.id, k),
+                    )
+                    .with_parts([part.id.clone()])
+                    .with_at(part.pins.first().copied()),
+                );
             }
         }
     }

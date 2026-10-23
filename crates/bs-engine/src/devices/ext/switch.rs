@@ -97,7 +97,8 @@ fn positions(p: &Part) -> u32 {
         return 1 << n;
     }
     match p.variant.as_deref() {
-        Some("rotary") => p.num("positions", 8.0).round().clamp(2.0, 8.0) as u32,
+        // NaN (reported as E_PARAM by the range check) must not become 0 positions here
+        Some("rotary") => p.num("positions", 8.0).round().max(2.0).min(8.0) as u32,
         _ => 2,
     }
 }

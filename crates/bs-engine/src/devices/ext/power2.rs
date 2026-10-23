@@ -2,6 +2,7 @@
 //! model), `charger` (CC/CV Li-ion), `batprot` (DW01A), `psu_module`,
 //! `hbridge2` and `stepdrv`.
 
+use crate::num::ClampF;
 use super::common::*;
 use super::tables;
 use crate::checks::DcInfo;
@@ -222,8 +223,8 @@ impl Device for BoostIc {
             // the switch opens at the command (peak current mode) or at dmax
             let vr = self.vref * ((t - self.t_en) / self.ss.max(1e-12)).clamp(0.0, 1.0);
             let e = vr - self.v(a.x, self.fb);
-            self.integ = (self.integ + e * self.ilim * self.period / 1e-4).clamp(0.0, self.ilim);
-            self.icmd = (2.0 * self.ilim * e + self.integ).clamp(0.0, self.ilim);
+            self.integ = (self.integ + e * self.ilim * self.period / 1e-4).clampf(0.0, self.ilim);
+            self.icmd = (2.0 * self.ilim * e + self.integ).clampf(0.0, self.ilim);
             self.t_cycle = t + self.period;
             if self.icmd > 1e-3 * self.ilim {
                 self.t_off = t + self.dmax * self.period;

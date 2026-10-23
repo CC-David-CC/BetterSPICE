@@ -55,10 +55,11 @@ pub fn capabilities() -> Vec<(&'static str, Vec<&'static str>)> {
         ("vccs", none()),
         ("gnd", none()),
         ("battery", none()),
-        ("diode", vec!["rectifier", "signal", "schottky", "zener", "tvs", "varactor"]),
+        // every diode variant is the same level-1 model (the variant is the symbol, DEVICES.md)
+        ("diode", none()),
         ("led", none()),
-        ("npn", vec!["darlington"]),
-        ("pnp", vec!["darlington"]),
+        ("npn", vec!["darlington", "prebias"]),
+        ("pnp", vec!["darlington", "prebias"]),
         ("nmos", vec!["enh", "dep", "4pin", "power", "gan", "sic"]),
         ("pmos", vec!["enh", "dep", "4pin", "power", "gan", "sic"]),
         ("njf", none()),
@@ -97,10 +98,20 @@ pub fn capabilities() -> Vec<(&'static str, Vec<&'static str>)> {
     if cfg!(feature = "script") {
         v.push(("ctrl", none()));
     }
-    // ext types with their modelled variants (devices/ext); ext wins for types it owns
+    // ext types with their modelled variants (devices/ext). A type both list keeps the core
+    // variants too: ext only adds some (cap: supercap, diode: tvs_bi), and replacing the list
+    // made every ceramic capacitor and rectifier diode look "symbol only" to the library.
+    // An empty core list means the core builds every variant the same way, so it stays empty.
     for (k, vs) in ext::capabilities() {
         match v.iter_mut().find(|(t, _)| *t == k) {
-            Some(e) => e.1 = vs,
+            Some(e) if e.1.is_empty() => {}
+            Some(e) => {
+                for x in vs {
+                    if !e.1.contains(&x) {
+                        e.1.push(x);
+                    }
+                }
+            }
             None => v.push((k, vs)),
         }
     }
@@ -135,6 +146,7 @@ pub fn build(p: &Part) -> Result<Box<dyn Device>, Diag> {
         "vccs" => Box::new(sources::VccsDev::new(p)),
         "diode" => Box::new(semi::Diode::new(p, false)),
         "led" => Box::new(semi::Diode::new(p, true)),
+        "npn" | "pnp" if p.variant.as_deref() == Some("prebias") => Box::new(semi::PreBias::new(p)),
         "npn" | "pnp" => Box::new(semi::Bjt::new(p)),
         "nmos" | "pmos" => semi::mosfet(p),
         "njf" | "pjf" => Box::new(semi::Jfet::new(p)),

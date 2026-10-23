@@ -320,3 +320,25 @@ pub fn pos(x: f64, w: f64) -> f64 {
         x - 0.5 * w
     }
 }
+
+/// `clamp` that never panics: odd parameters can put the upper bound below the lower one (or make
+/// a bound NaN), where `f64::clamp` panics; then the lower bound wins. A NaN value stays NaN.
+pub trait ClampF {
+    fn clampf(self, lo: f64, hi: f64) -> f64;
+}
+
+impl ClampF for f64 {
+    #[inline]
+    fn clampf(self, lo: f64, hi: f64) -> f64 {
+        if self.is_nan() {
+            self
+        } else {
+            let x = if self > hi { hi } else { self };
+            if x < lo || x.is_nan() {
+                lo
+            } else {
+                x
+            }
+        }
+    }
+}

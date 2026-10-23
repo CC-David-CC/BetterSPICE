@@ -114,6 +114,9 @@ pub fn op_with(c: &Circuit, o: &SimOptions) -> Result<OpResult, Vec<Diag>> {
     let mut e = engine(c, o)?;
     let method = e.op().map_err(|d| vec![d])?;
     let pin_i = e.pin_currents();
+    if let Some(d) = e.nonfinite_diag(&pin_i) {
+        return Err(vec![d]);
+    }
     Ok(OpResult {
         node_v: e.node_v(),
         net_names: c.nets.iter().map(|n| n.name.clone()).collect(),
@@ -182,20 +185,24 @@ pub fn tran_with(c: &Circuit, stop: f64, max_step: f64, o: &SimOptions) -> Resul
         w.series.push(Series { name: name.clone(), unit: "A".into(), values: vec![] });
     }
     let mut pin_i: Vec<Vec<f64>> = Vec::new();
-    let record = |e: &Engine, w: &mut Waves, pin_i: &mut Vec<Vec<f64>>| {
+    let record = |e: &Engine, w: &mut Waves, pin_i: &mut Vec<Vec<f64>>| -> Result<(), Vec<Diag>> {
+        e.pin_currents_into(pin_i);
+        if let Some(d) = e.nonfinite_diag(pin_i) {
+            return Err(vec![d]);
+        }
         w.t.push(e.t);
         for n in 1..nn {
             w.series[n - 1].values.push(e.x[n]);
         }
-        e.pin_currents_into(pin_i);
         for (k, (pi, pin, _)) in cur.iter().enumerate() {
             w.series[nn - 1 + k].values.push(pin_i[*pi][*pin]);
         }
+        Ok(())
     };
     // with uic (ic on a cap / inductor) there is no t = 0 solution, like ngspice: the first
     // point is the first time step
     if !needs_uic(c) {
-        record(&e, &mut w, &mut pin_i);
+        record(&e, &mut w, &mut pin_i)?;
     }
     let tol = stop * 1e-12;
     let spacing = if o.max_points > 1 { stop / o.max_points as f64 } else { 0.0 };
@@ -235,7 +242,7 @@ pub fn tran_with(c: &Circuit, stop: f64, max_step: f64, o: &SimOptions) -> Resul
             t_mark = e.t;
         }
         if e.t >= next_rec || e.t >= stop - tol {
-            record(&e, &mut w, &mut pin_i);
+            record(&e, &mut w, &mut pin_i)?;
             next_rec = e.t + spacing;
         }
         if e.diags.iter().any(|d| d.is_error()) {

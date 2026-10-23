@@ -9,6 +9,7 @@
 //! derivative. Encoder contacts follow the shaft angle with exact
 //! breakpoints at every quadrature edge.
 
+use crate::num::ClampF;
 use super::common::*;
 use crate::checks::DcInfo;
 use crate::circuit::Part;
@@ -141,7 +142,7 @@ impl Solenoid {
         Ok(Box::new(Solenoid { coil: Coil::new(p.nets[0], p.nets[1], r, l_out), stroke, l_out, dl, f0, k, m, x: 0.0, v: 0.0, t_acc: 0.0, t_move }))
     }
     fn x_at(&self, t: f64) -> f64 {
-        (self.x + self.v * (t - self.t_acc).max(0.0)).clamp(0.0, self.stroke)
+        (self.x + self.v * (t - self.t_acc).max(0.0)).clampf(0.0, self.stroke)
     }
     fn force(&self, i: f64, x: f64) -> f64 {
         0.5 * i * i * self.dl - (self.f0 + self.k * x)
@@ -371,7 +372,7 @@ impl Device for Servo {
                         _ => {
                             let tg = (pw - self.pw_min) / (self.pw_max - self.pw_min) * self.range;
                             if (tg - self.target).abs() > self.deadband / (self.pw_max - self.pw_min) * self.range {
-                                self.target = tg.clamp(-0.1 * self.range, 1.1 * self.range);
+                                self.target = tg.clampf(-0.1 * self.range, 1.1 * self.range);
                             }
                         }
                     }
