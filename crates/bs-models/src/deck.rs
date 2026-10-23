@@ -65,6 +65,13 @@ pub fn closure_full(lib: &mut Library, root: DefRef) -> Deck {
     if d.missing.is_empty() && pdk_params_wanted(lib, &d).is_empty() {
         return d;
     }
+    // BSPICE_NO_RESOLVE=1: the closure as before the resolver (implicit LTspice libraries only), for comparisons
+    if std::env::var_os("BSPICE_NO_RESOLVE").is_some() {
+        if !d.missing.is_empty() && lib.load_implicit() > 0 {
+            d = closure(lib, root);
+        }
+        return d;
+    }
     if !d.missing.is_empty() && crate::resolve::load_body_includes(lib, &d.subckt_defs) > 0 {
         d = closure(lib, root);
     }

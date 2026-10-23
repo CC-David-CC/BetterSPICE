@@ -45,6 +45,7 @@ type FileDefs = Vec<(String, bool, String)>;
 struct Cache {
     files: HashMap<PathBuf, Arc<FileDefs>>,
     dirs: HashMap<(PathBuf, bool), Arc<Vec<PathBuf>>>,
+    names: HashMap<(PathBuf, bool), Arc<HashMap<String, Vec<usize>>>>,
 }
 
 fn cache() -> &'static Mutex<Cache> {
@@ -274,13 +275,21 @@ fn bind_if_defined(lib: &mut Library, fid: usize, w: &Want) -> Option<usize> {
 /// Find and load a definition of `w` for a deck whose root definition lives in `root_path`. Returns (file, how).
 pub fn resolve(lib: &mut Library, root_path: &Path, w: &Want) -> Option<(usize, String)> {
     let k = key(w);
+    // not a SPICE name (scrambled HSPICE bodies, a node picked as a model): nothing to search for
+    if w.name.is_empty() || w.name.chars().any(|c| "$%\\<>[]^`~'\"#{}();=".contains(c)) {
+        return None;
+    }
     if let Some(&f) = lib.dep_binds.get(&k) {
         return Some((f, lib.dep_files.get(&f).cloned().unwrap_or_default()));
     }
     if lib.dep_failed.contains(&k) {
         return None;
     }
+    let t0 = std::time::Instant::now();
     let found = search(lib, root_path, w);
+    if std::env::var_os("BSPICE_RESOLVE_TRACE").is_some() {
+        eprintln!("resolve {} {} from {}: {:?} in {} ms", k, w.prefix, root_path.display(), found.as_ref().map(|f| lib.display(f.0).to_string()), t0.elapsed().as_millis());
+    }
     if found.is_none() {
         lib.dep_failed.insert(k);
     }
@@ -288,22 +297,57 @@ pub fn resolve(lib: &mut Library, root_path: &Path, w: &Want) -> Option<(usize, 
 }
 
 /// First file of `files` (after the one named like the wanted definition) that defines it; loads and binds it.
-fn first_defining(lib: &mut Library, files: &[PathBuf], root_path: &Path, w: &Want, how: &str) -> Option<(usize, String)> {
+/// Name index of a folder's files (lower-case name, and the base name of binned models `x.0` -> `x`) -> file indices.
+fn dir_names(dir: &Path, recursive: bool) -> (Arc<Vec<PathBuf>>, Arc<HashMap<String, Vec<usize>>>) {
+    let files = dir_files(dir, recursive);
+    let key = (dir.to_path_buf(), recursive);
+    if let Some(v) = cache().lock().unwrap().names.get(&key) {
+        return (files, v.clone());
+    }
+    let mut m: HashMap<String, Vec<usize>> = HashMap::new();
+    for (i, p) in files.iter().enumerate() {
+        for (n, _, _) in file_defs(p).iter() {
+            let mut push = |k: &str| {
+                let v = m.entry(k.to_string()).or_default();
+                if v.last() != Some(&i) {
+                    v.push(i);
+                }
+            };
+            push(n);
+            if let Some((b, k)) = n.rsplit_once('.') {
+                if !b.is_empty() && !k.is_empty() && k.bytes().all(|c| c.is_ascii_digit()) {
+                    push(b);
+                }
+            }
+        }
+    }
+    let v = Arc::new(m);
+    cache().lock().unwrap().names.insert(key, v.clone());
+    (files, v)
+}
+
+fn first_defining(lib: &mut Library, dir: &Path, recursive: bool, root_path: &Path, w: &Want, how: &str) -> Option<(usize, String)> {
     let lname = w.name.to_ascii_lowercase();
     // outside the definition's own folder, a part-local placeholder name (`DX`, `DMOD`, `D1`) means a different part's
     // model: never borrowed from there
     let own_dir = root_path.parent();
-    let mut files: Vec<&PathBuf> = files.iter().filter(|p| p.as_path() != root_path).collect();
+    let (all, names) = dir_names(dir, recursive);
+    let Some(hits) = names.get(&lname) else { return None };
+    let mut files: Vec<&PathBuf> = hits.iter().map(|&i| &all[i]).filter(|p| p.as_path() != root_path).collect();
     files.sort_by_key(|p| p.file_stem().map(|s| s.to_string_lossy().to_ascii_lowercase() != lname).unwrap_or(true));
     if w.prefix == 'p' {
         // PDK parameters exist once per process corner: the typical corner first (`tt`, `typical`, `invariant`, `nom`)
-        files.sort_by_key(|p| {
+        files.sort_by_cached_key(|p| {
             let s = p.to_string_lossy().to_ascii_lowercase().replace('\\', "/");
             !["/tt", "_tt", "tt.", "typical", "invariant", "nom"].iter().any(|k| s.contains(k))
         });
     }
     for p in files {
         if !w.subckt && placeholder(&w.name) && p.parent() != own_dir {
+            continue;
+        }
+        // a PDK's corner library (`sky130.lib.spice`) includes the whole PDK from its `.lib` sections
+        if w.prefix == 'p' && p.to_string_lossy().to_ascii_lowercase().ends_with(".lib.spice") {
             continue;
         }
         let defs = file_defs(p);
@@ -350,13 +394,32 @@ fn catalog_roots() -> &'static BTreeMap<String, PathBuf> {
     R.get_or_init(|| crate::catalog::Catalog::find_default().and_then(|d| crate::catalog::Catalog::open(&d).ok()).map(|c| c.roots).unwrap_or_default())
 }
 
+/// `data/generic.lib` (loaded once per library).
+fn generic(lib: &mut Library, w: &Want) -> Option<(usize, String)> {
+    let gid = match lib.dep_files.iter().find(|(_, h)| h.as_str() == "generic").map(|(f, _)| *f) {
+        Some(f) => f,
+        None => {
+            let f = lib.load_text(Path::new(GENERIC_PATH), GENERIC_LIB);
+            lib.dep_files.insert(f, "generic".into());
+            f
+        }
+    };
+    bind_if_defined(lib, gid, w).map(|f| (f, "generic".to_string()))
+}
+
 fn search(lib: &mut Library, root_path: &Path, w: &Want) -> Option<(usize, String)> {
     let root_path = root_path.to_path_buf();
-    let coll = collection_root(&root_path);
+    // the Monte Carlo switches live in the PDK's corner library (sky130.lib.spice), whose .lib sections include the whole
+    // PDK: generic.lib has their nominal value
+    let mc_switch = w.prefix == 'p' && w.name.to_ascii_lowercase().starts_with("mc_") && w.name.to_ascii_lowercase().ends_with("_switch");
+    let coll = if mc_switch { None } else { collection_root(&root_path) };
+    if mc_switch {
+        return generic(lib, w);
+    }
     // 2. own folder, then parents up to the collection root
     let mut dir = root_path.parent().map(|p| p.to_path_buf());
     while let Some(d) = dir {
-        if let Some(r) = first_defining(lib, &dir_files(&d, false), &root_path, w, "folder") {
+        if let Some(r) = first_defining(lib, &d, false, &root_path, w, "folder") {
             return Some(r);
         }
         let at_root = match &coll {
@@ -372,7 +435,7 @@ fn search(lib: &mut Library, root_path: &Path, w: &Want) -> Option<(usize, Strin
         // 2b. the whole collection, when it is one author's small library
         let all = dir_files(r, true);
         if all.len() <= SMALL_COLLECTION {
-            if let Some(x) = first_defining(lib, &all, &root_path, w, "collection") {
+            if let Some(x) = first_defining(lib, r, true, &root_path, w, "collection") {
                 return Some(x);
             }
         }
@@ -380,7 +443,7 @@ fn search(lib: &mut Library, root_path: &Path, w: &Want) -> Option<(usize, Strin
         for (c, dirs) in STANDARD_LIBS {
             if c.eq_ignore_ascii_case(name) {
                 for sub in dirs.iter() {
-                    if let Some(x) = first_defining(lib, &dir_files(&r.join(sub), true), &root_path, w, "standard") {
+                    if let Some(x) = first_defining(lib, &r.join(sub), true, &root_path, w, "standard") {
                         return Some(x);
                     }
                 }
@@ -392,23 +455,15 @@ fn search(lib: &mut Library, root_path: &Path, w: &Want) -> Option<(usize, Strin
     if w.subckt {
         for d in crate::catalog::default_search_dirs() {
             if d.file_name().map(|n| n.eq_ignore_ascii_case("sub")).unwrap_or(false) {
-                if let Some(x) = first_defining(lib, &dir_files(&d, false), &root_path, w, "ltspice-lib") {
+                if let Some(x) = first_defining(lib, &d, false, &root_path, w, "ltspice-lib") {
                     return Some(x);
                 }
             }
         }
     }
     // 4. curated generic models
-    let gid = match lib.dep_files.iter().find(|(_, h)| h.as_str() == "generic").map(|(f, _)| *f) {
-        Some(f) => f,
-        None => {
-            let f = lib.load_text(Path::new(GENERIC_PATH), GENERIC_LIB);
-            lib.dep_files.insert(f, "generic".into());
-            f
-        }
-    };
-    if let Some(f) = bind_if_defined(lib, gid, w) {
-        return Some((f, "generic".into()));
+    if let Some(x) = generic(lib, w) {
+        return Some(x);
     }
     // 4b. the catalog-wide index of generic parts
     let n = w.name.to_ascii_lowercase();
