@@ -613,11 +613,18 @@ function startRelay() {
   let off = false;
   try { off = localStorage.getItem('bspice.agentRelay') === 'off'; } catch { /* storage blocked */ }
   if (off) return;
-  const port = (() => { try { return Number(localStorage.getItem('bspice.agentPort')) || 47800; } catch { return 47800; } })();
+  const port = (() => {
+    let raw: string | null = null;
+    try { raw = localStorage.getItem('bspice.agentPort'); } catch { /* storage blocked */ }
+    const n = Number(raw);
+    // an out-of-range value made new WebSocket() throw and the relay silently never connected
+    if (raw !== null && !(Number.isInteger(n) && n > 0 && n < 65536)) { console.warn(`bspice.agentPort=${raw} is not a TCP port; using 47800`); return 47800; }
+    return n || 47800;
+  })();
   let delay = 3000;
   let ws: WebSocket | null = null;
   const connect = () => {
-    try { ws = new WebSocket(`ws://127.0.0.1:${port}/ui`); } catch { return; }
+    try { ws = new WebSocket(`ws://127.0.0.1:${port}/ui`); } catch (e) { console.warn(`agent relay: cannot connect to ws://127.0.0.1:${port}/ui: ${e}`); return; }
     ws.onopen = () => {
       delay = 3000;
       bridgeState.value = { ...bridgeState.peek(), transport: 'relay', connected: true };
