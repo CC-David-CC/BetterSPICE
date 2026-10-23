@@ -10,7 +10,7 @@ import { Icon } from '@/shell/icons';
 import { downloadText } from '@/shell/files';
 import * as D from '@/agent/desktop';
 import { CATALOG } from '@/editor';
-import { models, partDocs, loadCatalog, ensureKinds, ensureAll, kindsForType, statusText, type Model } from '@/panels/library/catalog';
+import { models, partDocs, loadCatalog, ensureKinds, ensureAll, kindsForType, statusText, replacedText, replacementOf, type Model } from '@/panels/library/catalog';
 import { fitOf, fitsReady, loadFit, placeAs } from '@/panels/library/fits';
 import { rolePinmap, icPinout } from '@/panels/library/pinroles';
 import { VirtualList } from '@/panels/library/VirtualList';
@@ -117,16 +117,29 @@ export async function placementOf(m: Model): Promise<{ type: string; variant?: s
   return { type, variant, params, note: notes.length ? notes.join('. ').replace(/^./, c => c.toUpperCase()) + '.' : undefined };
 }
 
+/** The model to place or assign for library entry `m`: its working stand-in when `m` is broken or encrypted and the
+ *  catalog names one (`replacedBy`, tools/model-index/replace.py), with the toast text that says so; else `m`. */
+export async function placementTarget(m: Model): Promise<{ model: Model; note?: string }> {
+  if (!m.replacedBy || (m.status !== 'bad' && m.status !== 'enc' && !m.issue)) return { model: m };
+  const r = await replacementOf(m);
+  if (!r) return { model: m };
+  const why = m.status === 'enc' ? 'is encrypted' : m.issue ? 'cannot be used as listed' : 'fails in ngspice';
+  return { model: r, note: `${m.mpn}${m.origin ? ` (${m.origin})` : ''} ${why}: ${replacedText(m)} instead` };
+}
+
 /** Place a library model: waits for its fit (normally prefetched with the list), then starts placing. */
 export async function placeModel(m: Model) {
-  const { type, variant, params, note } = await placementOf(m);
+  const { model, note: rep } = await placementTarget(m);
+  const { type, variant, params, note } = await placementOf(model);
   activeTool.value = 'place';
-  editor.place(type, variant, m.mpn, params);
-  if (note) showToast(note, 7000);
+  editor.place(type, variant, model.mpn, params);
+  const msg = [rep, note].filter(Boolean).join('. ');
+  if (msg) showToast(msg, 7000);
 }
 
 /** Assigns through circuit.assignModel (one undo step; wires follow pins when the variant changes). */
-async function assign(part: Part, m: Model) {
+async function assign(part: Part, picked: Model) {
+  const { model: m, note: rep } = await placementTarget(picked);
   const fit = await loadFit(m);
   const params = modelParams(part, m);
   const want = fit?.type === part.type && fit.variant ? fit.variant : m.variant;
@@ -140,7 +153,7 @@ async function assign(part: Part, m: Model) {
   }
   if (part.type === 'subckt' && m.pins?.length && m.card === 'subckt') { params.pinout = icPinout(m.pins); params.title = m.mpn; }
   assignModel(part.id, m.mpn, { variant, params });
-  showToast(`${m.mpn} assigned to ${part.id}${warn}${m.status === 'enc' ? ' · encrypted: Simulate cannot run it' : m.issue ? ` · ${m.issue}` : ''}`, warn || m.issue || m.status === 'enc' ? 8000 : 2400);
+  showToast(`${rep ? rep + '. ' : ''}${m.mpn} assigned to ${part.id}${warn}${m.status === 'enc' ? ' · encrypted: Simulate cannot run it' : m.issue ? ` · ${m.issue}` : ''}`, rep || warn || m.issue || m.status === 'enc' ? 8000 : 2400);
 }
 
 function LibraryTab({ part }: { part: Part }) {
@@ -174,7 +187,7 @@ function LibraryTab({ part }: { part: Part }) {
         {list.length === 0 ? <div class="empty">No compatible model{q ? ` matches “${q}”` : ' in the catalog yet'}. Use the Quick model tab to build one from datasheet values.</div> :
           <VirtualList items={list} resetOn={list} rowHeight={44} label="Compatible models" class="md-v" render={m => (
             <button class={'mrow' + (pick?.mpn === m.mpn ? ' on' : '')} onClick={() => setSel(m)} onDblClick={() => { assign(part, m); closeDialog(); }}>
-              <b>{m.mpn}{m.mpn === cur ? ' · current' : ''}</b><span class="d">{m.issue ?? <>{m.desc}{m.mfr ? ' · ' + m.mfr : ''}{m.origin ? ' · ' + m.origin : ''}</>}</span><em class="tag">{m.dialect}</em><i class={'st ' + (m.issue ? 'bad' : m.status)} title={statusText(m)} />
+              <b>{m.mpn}{m.mpn === cur ? ' · current' : ''}</b><span class="d">{replacedText(m) ?? m.issue ?? <>{m.desc}{m.mfr ? ' · ' + m.mfr : ''}{m.origin ? ' · ' + m.origin : ''}</>}</span><em class="tag">{m.dialect}</em><i class={'st ' + (m.issue ? 'bad' : m.status)} title={statusText(m)} />
             </button>
           )} />}
       </div>
