@@ -7,6 +7,7 @@ import type { BscProbe, Pt } from '@/engine/types';
 import { defaults, KIND_LABEL, kindInText } from './fields';
 import * as D from '@/agent/desktop';
 import { cancelPool } from './pool';
+import { defaultStepParam } from './engineRun';
 import type { AnalysisKind, AnalysisResult, Params } from './types';
 
 export const analysisKind = signal<AnalysisKind>('tran');
@@ -190,9 +191,8 @@ function applyDocDefaults(d: { sim?: { simulate?: { stop?: number; maxStep?: num
   p.ac = { ...defaults('ac'), ...(a?.source ? { source: a.source } : {}), ...(num(a?.fStart) ? { fStart: num(a?.fStart)! } : {}), ...(num(a?.fStop) ? { fStop: num(a?.fStop)! } : {}),
     ...(num(a?.ppd) ? { ppd: num(a?.ppd)! } : {}), ...(a?.out ? { out: a.out } : {}) };
   // parameter step / sweeps / FFT name parts and probes of the open circuit, never a fixed example id
-  const parts: { id: string; type: string }[] = (d as any).parts ?? [];
-  const res = parts.find(x => x.type === 'res');
-  p.step = { ...defaults('step'), param: res ? `${res.id}.r` : '' };
+  const parts: { id: string; type: string; p?: Record<string, unknown> }[] = (d as any).parts ?? [];
+  p.step = { ...defaults('step'), param: defaultStepParam(parts) };
   const src = (types: string[]) => parts.find(x => types.includes(x.type))?.id;
   if (!a?.source && !parts.some(x => x.id === p.ac.source)) p.ac.source = src(['vsin', 'vfunc', 'vsquare', 'vdc', 'vpulse', 'isin', 'ifunc', 'idc', 'battery']) ?? '';
   p.dc = { ...defaults('dc') };

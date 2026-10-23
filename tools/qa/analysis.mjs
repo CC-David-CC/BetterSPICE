@@ -112,7 +112,16 @@ await test('step: Probe to plot narrows the step; a wrong label says so', async 
   check(/no probe "V nope"/.test(bad.error ?? '') && /V in/.test(bad.error), `error: ${bad.error}`);
   check(bad.err && /V nope/.test(bad.err), 'error banner shown');
   await ev(() => window.__bs.setAnalysisParam('step', 'signal', ''));
-  // B-01: the default parameter names the circuit's first resistor
+  // a value the part does not have would plot the same trace five times: refused with the part's values
+  await ev(() => window.__bs.setAnalysisParam('step', 'param', 'R1.x'));
+  const nokey = await run('step');
+  check(/R1 has no value "x"; its values: r/.test(nokey.error ?? ''), `unknown key: ${nokey.error}`);
+  await ev(() => window.__bs.setAnalysisParam('step', 'param', 'r1.r'));
+  const lower = await run('step');
+  check(!lower.error && lower.series.length === 15, `part id case-insensitive: ${lower.error}`);
+  await ev(() => window.__bs.setAnalysisParam('step', 'param', 'R1.r'));
+  // B-01: the default parameter names the circuit's first resistor (a fresh open sets the defaults)
+  await openEx('basics/voltage-divider.bsc'); await openEx(EX);
   const p = await ev(() => window.__bs.analysis().params.step.param);
   check(p === 'R1.r', `default step parameter ${p}`);
   await ev(() => { window.__bs.setAnalysisParam('step', 'base', 'ac'); });
@@ -129,14 +138,16 @@ await test('step default parameter on every circuit category (B-01)', async (che
   const all = fs.readdirSync(path.join(root, 'examples'), { recursive: true }).filter(f => String(f).endsWith('.bsc')).map(f => String(f).replace(/\\/g, '/'));
   const pick = exs.filter(e => all.includes(e));
   for (const f of all) if (pick.length < 8 && /amplifier|regulator|filter/.test(f) && !pick.includes(f)) pick.push(f);
+  // circuits without a resistor: the default steps a capacitor / source value instead
+  for (const f of ['digital-and-mixed/dff-frequency-divider.bsc', 'linear-regulators/ldo-load-transient.bsc', 'logic-families/cmos-ring-oscillator.bsc']) if (all.includes(f)) pick.push(f);
   for (const f of pick) {
     await openEx(f);
-    await ev(() => { window.__bs.setAnalysisParam('tran', 'stop', '2m'); window.__bs.setAnalysisParam('tran', 'maxStep', '10u'); window.__bs.setAnalysisParam('step', 'values', '1k, 2k'); });
+    const param = await ev(() => window.__bs.analysis().params.step.param);
+    const vals = { r: '1k, 2k', c: '1u, 2u', l: '1m, 2m', v: '1, 2' }[param.split('.')[1]] ?? '1, 2';
+    await ev(v => { window.__bs.setAnalysisParam('tran', 'stop', '2m'); window.__bs.setAnalysisParam('tran', 'maxStep', '10u'); window.__bs.setAnalysisParam('step', 'values', v); }, vals);
     const r = await run('step');
-    const hasRes = await ev(() => window.__qa.doc().parts.some(p => p.type === 'res'));
-    if (hasRes) check(!r.error && r.series.length >= 2, `${f}: ${r.error ?? r.series.length + ' series'}`);
-    else check(/Choose the parameter/.test(r.error ?? ''), `${f}: no resistor -> ${r.error}`);
-    note(`${f}: ${r.error ?? r.series.length + ' traces'}`);
+    check(param && !r.error && r.series.length >= 2, `${f}: ${param}: ${r.error ?? r.series.length + ' series'}`);
+    note(`${f}: ${param}: ${r.error ?? r.series.length + ' traces'}`);
   }
 });
 

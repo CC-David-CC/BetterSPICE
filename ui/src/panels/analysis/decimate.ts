@@ -1,4 +1,5 @@
-// Min/max pyramid decimation: draw millions of points at one min/max pair per pixel column.
+// Min/max pyramid decimation: draw millions of points at one min/max pair per pixel column. Infinite values are
+// skipped (they cannot be drawn), NaN fails every comparison and is skipped too.
 type Arr = ArrayLike<number>;
 
 interface Pyramid { levels: { block: number; min: Float32Array; max: Float32Array }[]; n: number; sig: number }
@@ -24,7 +25,7 @@ function build(v: Arr): Pyramid {
     for (let b = 0; b < n; b++) {
       let lo = Infinity, hi = -Infinity;
       const e = Math.min(srcMin.length, (b + 1) * FACTOR);
-      for (let i = b * FACTOR; i < e; i++) { const a = srcMin[i], c = srcMax[i]; if (a < lo) lo = a; if (c > hi) hi = c; }
+      for (let i = b * FACTOR; i < e; i++) { const a = srcMin[i], c = srcMax[i]; if (a < lo && a !== -Infinity) lo = a; if (c > hi && c !== Infinity) hi = c; }
       mn[b] = lo; mx[b] = hi;
     }
     block *= FACTOR;
@@ -41,22 +42,23 @@ export function pyramid(v: Arr): Pyramid {
   return p;
 }
 
-/** Min and max of v over [i0, i1). */
+/** Min and max of v over [i0, i1), finite values only (a dead AC node at -Infinity dB or a NaN gap must not blow up
+ *  the axis of the traces beside it). */
 export function rangeMinMax(v: Arr, i0: number, i1: number): [number, number] {
   let lo = Infinity, hi = -Infinity;
   if (i1 - i0 < 64) {
-    for (let i = i0; i < i1; i++) { const a = v[i]; if (a < lo) lo = a; if (a > hi) hi = a; }
+    for (let i = i0; i < i1; i++) { const a = v[i]; if (a < lo && a !== -Infinity) lo = a; if (a > hi && a !== Infinity) hi = a; }
     return [lo, hi];
   }
   const p = pyramid(v);
   let L = -1;
   for (let k = p.levels.length - 1; k >= 0; k--) if (p.levels[k].block * 4 <= i1 - i0) { L = k; break; }
-  if (L < 0) { for (let i = i0; i < i1; i++) { const a = v[i]; if (a < lo) lo = a; if (a > hi) hi = a; } return [lo, hi]; }
+  if (L < 0) { for (let i = i0; i < i1; i++) { const a = v[i]; if (a < lo && a !== -Infinity) lo = a; if (a > hi && a !== Infinity) hi = a; } return [lo, hi]; }
   const { block, min, max } = p.levels[L];
   const b0 = Math.ceil(i0 / block), b1 = Math.floor(i1 / block);
-  for (let i = i0; i < b0 * block; i++) { const a = v[i]; if (a < lo) lo = a; if (a > hi) hi = a; }
+  for (let i = i0; i < b0 * block; i++) { const a = v[i]; if (a < lo && a !== -Infinity) lo = a; if (a > hi && a !== Infinity) hi = a; }
   for (let b = b0; b < b1; b++) { if (min[b] < lo) lo = min[b]; if (max[b] > hi) hi = max[b]; }
-  for (let i = b1 * block; i < i1; i++) { const a = v[i]; if (a < lo) lo = a; if (a > hi) hi = a; }
+  for (let i = b1 * block; i < i1; i++) { const a = v[i]; if (a < lo && a !== -Infinity) lo = a; if (a > hi && a !== Infinity) hi = a; }
   return [lo, hi];
 }
 

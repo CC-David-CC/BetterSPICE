@@ -11,6 +11,7 @@ import { eng } from '@/shell/format';
 import { WaveView } from '@/panels/analysis/WaveView';
 import { fftMag } from '@/panels/analysis/synthetic';
 import { analysisResult } from '@/panels/analysis/state';
+import { NO_PROBES_HINT } from '@/panels/analysis/probed';
 import { dockExtra } from '@/panels/dock-state';
 import { runCommand } from '@/shell/commands';
 import { Diagnostics } from '@/panels/diagnostics/Diagnostics';
@@ -168,6 +169,8 @@ function ScopePane({ i, n, home }: { i: number; n: number; home: number }) {
 function BodeBody() {
   const r = analysisResult.value;
   if (r?.kind !== 'ac') return <div class="empty pad">No AC result yet. <button class="linkbtn" onClick={() => runCommand('analysis.ac')}>Set up an AC sweep (F7)</button> to see gain and phase here.</div>;
+  // the Bode plot shows the probes, like the Analysis view
+  if (!r.bode.series.length) return <div class="empty pad">{NO_PROBES_HINT}{r.missing?.length ? ` (the AC run has no signal for ${r.missing.join(', ')})` : ''}.</div>;
   return <WaveView x={r.bode.f} xUnit="Hz" xLog panes={bodePanes(r.bode)} cursors={scopeCursors.value} readout={scopeCursors.value} resetKey={scopeReset.value} zoomCmd={scopeZoom.value} />;
 }
 

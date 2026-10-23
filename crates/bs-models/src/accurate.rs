@@ -372,6 +372,10 @@ pub fn simulate_accurate(json: &str, analysis: &str, params: &serde_json::Value,
 .end
 ");
     let w = bs_ngspice::run_ngspice(&deck, None).map_err(|e| {
+        // the user pressed Cancel (bs_ngspice::cancel): say so, not "failed"
+        if e.code == "NG_CANCELLED" {
+            return vec![Diag::error(bs_engine::codes::E_MODEL, e.message.clone(), e.fix.clone())];
+        }
         vec![Diag::error(bs_engine::codes::E_MODEL, format!("ngspice (accurate mode) failed: {}", if e.log.is_empty() { e.message.clone() } else { e.log.join(" | ") }), e.fix.clone())]
     })?;
     Ok(serde_json::json!({ "engine": "ngspice", "analysis": analysis, "netlist": deck, "waves": w, "diags": diags }))

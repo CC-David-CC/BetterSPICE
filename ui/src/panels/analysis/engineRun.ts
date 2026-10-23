@@ -73,15 +73,33 @@ export async function engineOp(src: BscDoc): Promise<AnalysisResult> {
 }
 
 /** The parts of a parameter-step setup, checked: part, key, values (at most 12). Throws with what to fix. */
+/** A sensible parameter to step in this circuit: the first resistor's r, else a capacitor's c, an inductor's l, a DC
+ *  source's v, else the first numeric value of any part; '' when the circuit has none. */
+export function defaultStepParam(parts: { id: string; type: string; p?: Record<string, unknown> }[]): string {
+  for (const [type, key] of [['res', 'r'], ['cap', 'c'], ['ind', 'l'], ['vdc', 'v'], ['battery', 'v'], ['idc', 'i']] as const) {
+    const q = parts.find(x => x.type === type);
+    if (q) return `${q.id}.${key}`;
+  }
+  for (const q of parts) {
+    if (q.type === 'gnd') continue;
+    const k = Object.entries(q.p ?? {}).find(([, v]) => typeof v === 'number')?.[0];
+    if (k) return `${q.id}.${k}`;
+  }
+  return '';
+}
+
 export function stepPlan(src: BscDoc, p: Params): { id: string; key: string; values: number[] } {
   const param = (p.param || '').trim();
-  const ex = src.parts.find(x => x.type === 'res')?.id ?? src.parts.find(x => x.type !== 'gnd')?.id ?? 'R1';
-  if (!param) throw new AnalysisError(`Choose the parameter to step, written as part.key, for example ${ex}.r.`);
+  const ex = defaultStepParam(src.parts);
+  if (!param) throw new AnalysisError(ex ? `Choose the parameter to step, written as part.key, for example ${ex}.` : 'This circuit has no part value to step.');
   const dot = param.indexOf('.');
   const id = dot > 0 ? param.slice(0, dot) : param, key = dot > 0 ? param.slice(dot + 1) : '';
   const part = src.parts.find(x => x.id === id) ?? src.parts.find(x => x.id.toLowerCase() === id.toLowerCase());
   if (!part) throw new AnalysisError(`There is no part ${id} in this circuit.`);
-  if (!key) throw new AnalysisError(`Add the value to step after the part id, for example ${part.id}.r (part.key).`);
+  const numeric = Object.entries(part.p ?? {}).filter(([, v]) => typeof v === 'number').map(([k]) => k);
+  if (!key) throw new AnalysisError(`Add the value to step after the part id, for example ${part.id}.${numeric[0] ?? 'r'} (part.key).`);
+  // a key the part does not have would run the same circuit every time: say so instead of plotting identical traces
+  if (!(key in (part.p ?? {}))) throw new AnalysisError(`${part.id} has no value "${key}"${numeric.length ? `; its values: ${numeric.join(', ')}` : ''}. Set it in the inspector first, or step one of those.`);
   const values = (p.values || '').split(',').map(s => parseEng(s)).filter(v => isFinite(v)).slice(0, 12);
   if (!values.length) throw new AnalysisError('Give at least one value, for example 100, 220, 470.');
   return { id: part.id, key, values };
@@ -137,7 +155,8 @@ function resample(t: ArrayLike<number>, v: ArrayLike<number>, to: ArrayLike<numb
 
 export async function engineFft(src: BscDoc, p: Params, tran: Params, extra: BscProbe[] = []): Promise<AnalysisResult> {
   const t0 = performance.now();
-  const stop = num(tran.stop, 0.2), from = Math.min(num(p.from, 0.1), stop * 0.9);
+  // "Use data from" past the middle of the run would leave too little to transform: at most half the run is skipped
+  const stop = num(tran.stop, 0.2), from = Math.min(num(p.from, 0.1), stop * 0.5);
   // nothing probed: nothing to transform (the view shows how to add a probe)
   if (!plotted(src, extra).length) return { kind: 'fft', waves: { t: new Float64Array(0), xUnit: 'Hz', xLog: true, series: [] }, elapsedMs: 0 };
   const r = await engineTran(src, stop, num(tran.maxStep, 1e-6), from, extra);
