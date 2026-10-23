@@ -1760,7 +1760,9 @@ pub fn fix_digital_params(src: &Deck) -> Option<(Deck, BTreeMap<String, usize>)>
             if is_hdr {
                 if let Some(id) = ident_of(v) {
                     if !globals.contains(&id) {
-                        if let Some(d) = symbol_default(&id) {
+                        // internal blocks pass their delays down (`td1b={td1a}`): a header default the
+                        // parent always overrides, 1 ns when the block runs on its own
+                        if let Some(d) = symbol_default(&id).or_else(|| id.starts_with("td").then_some(1e-9)) {
                             v2 = fmt_num(d);
                             *rules.entry("LTspice symbol parameter default (vcc/vdd=5, speed=1, tripdt=1n)".into()).or_insert(0) += 1;
                         }
