@@ -571,10 +571,19 @@ function wireEvents() {
 async function startTauri() {
   const { listen } = await import('@tauri-apps/api/event');
   const { invoke } = await import('@tauri-apps/api/core');
-  emitFn = (event, data) => { invoke('agent_emit', { event, data }).catch(() => {}); };
+  let emitWarned = false;
+  emitFn = (event, data) => {
+    invoke('agent_emit', { event, data }).catch(e => { if (!emitWarned) { emitWarned = true; console.warn(`agent bridge: events to AI agents are failing (${event}): ${e}`); } });
+  };
   await listen<AgentRequest>('agent://request', async ev => {
     const r = await handle(ev.payload);
-    invoke('agent_reply', { rid: ev.payload.rid, result: r.result ?? null, error: r.error ?? null }).catch(err => console.error('agent_reply failed', err));
+    // A result the IPC cannot carry (a cyclic object, a BigInt) used to leave the agent waiting for its timeout:
+    // answer with the reason instead.
+    invoke('agent_reply', { rid: ev.payload.rid, result: r.result ?? null, error: r.error ?? null }).catch(err => {
+      console.error('agent_reply failed', err);
+      invoke('agent_reply', { rid: ev.payload.rid, result: null, error: { code: -32603, message: `${ev.payload.method}: the window could not send its answer (${err?.message || err}).` } })
+        .catch(e2 => console.error('agent_reply (error answer) failed too', e2));
+    });
   });
   // External writes to the open file (an agent editing the .bsc, a text editor, git) reload in place.
   let unwatch: (() => void) | null = null;
@@ -586,7 +595,10 @@ async function startTauri() {
     if (!path) return;
     // The watcher follows exactly this file (one watch at a time), and our own saves are filtered out in Rust.
     // `mine`: a watch that finished starting after the file changed again must not replace the newer one's handle.
-    D.watchFile(path, text => { if (text !== C.serialize()) C.reloadDoc(text, 'file'); }).then(u => { if (mine === watchSeq) unwatch = u; else u(); }).catch(e => console.warn(`File watch for ${path} not started: ${e}`));
+    D.watchFile(path, text => { if (text !== C.serialize()) C.reloadDoc(text, 'file'); }).then(u => { if (mine === watchSeq) unwatch = u; else u(); }).catch(e => {
+      console.warn(`File watch for ${path} not started: ${e}`);
+      try { U.showToast(`Changes made to ${path} outside BetterSPICE will not reload automatically: ${e}`); } catch { /* ui.ts not loaded */ }
+    });
   });
   window.addEventListener('beforeunload', () => emitFn('bridge.closed', {}));
   bridgeState.value = { ...bridgeState.peek(), transport: 'tauri', connected: true };
@@ -634,7 +646,11 @@ export function startBridge() {
   if (started || typeof window === 'undefined') return;
   started = true;
   wireEvents();
-  if (D.isDesktop()) startTauri().catch(e => console.error('agent bridge (desktop) failed to start', e));
+  if (D.isDesktop()) startTauri().catch(e => {
+    console.error('agent bridge (desktop) failed to start', e);
+    bridgeState.value = { ...bridgeState.peek(), transport: 'tauri', connected: false };
+    try { U.showToast(`The AI control API could not connect to this window: ${e?.message || e}`); } catch { /* ui.ts not loaded */ }
+  });
   else startRelay();
 }
 

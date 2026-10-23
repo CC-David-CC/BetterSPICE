@@ -1,0 +1,446 @@
+//! Every Tauri command called from Rust with normal, edge and malformed input, on Tauri's mock runtime (no window,
+//! no WebView2): no panics, no hangs, and errors that say what is wrong and what to do.
+//!
+//! The config folder (`%APPDATA%/BetterSPICE`: recent list, window state, agent token, user parts) is redirected to
+//! a temporary folder for the whole test binary, so the tests never touch the owner's real settings.
+use crate::{commands, desktop, import, models, report, watcher};
+use serde_json::{json, Value};
+use std::path::{Path, PathBuf};
+use std::sync::{Arc, Mutex, Once};
+use std::time::{Duration, Instant};
+use tauri::test::{mock_builder, mock_context, noop_assets, MockRuntime};
+use tauri::{Listener, Manager};
+
+static SETUP: Once = Once::new();
+
+fn setup() {
+    SETUP.call_once(|| {
+        let cfg = std::env::temp_dir().join(format!("bs-tauri-cfg-{}", std::process::id()));
+        std::fs::create_dir_all(&cfg).unwrap();
+        // every test sets the same value before any config path is read, so the race between tests is harmless
+        std::env::set_var("APPDATA", &cfg);
+        std::env::set_var("XDG_CONFIG_HOME", &cfg);
+    });
+}
+
+fn app() -> tauri::App<MockRuntime> {
+    setup();
+    mock_builder()
+        .manage(watcher::WatchState::default())
+        .manage(desktop::DesktopState::default())
+        .build(mock_context(noop_assets()))
+        .expect("mock app")
+}
+
+fn block<F: std::future::Future>(f: F) -> F::Output {
+    tauri::async_runtime::block_on(f)
+}
+
+/// A fresh scratch folder per test.
+fn tmp(name: &str) -> PathBuf {
+    let d = std::env::temp_dir().join(format!("bs-tauri-{name}-{}", std::process::id()));
+    let _ = std::fs::remove_dir_all(&d);
+    std::fs::create_dir_all(&d).unwrap();
+    d
+}
+
+fn s(p: &Path) -> String {
+    p.to_string_lossy().to_string()
+}
+
+const RC: &str = r#"{"bsc":1,"name":"rc","parts":[
+  {"id":"V1","type":"vdc","pins":[[0,0],[0,4]],"p":{"v":5}},
+  {"id":"R1","type":"res","pins":[[0,0],[4,0]],"p":{"r":1000}},
+  {"id":"R2","type":"res","pins":[[4,0],[0,4]],"p":{"r":1000}},
+  {"id":"G","type":"gnd","pins":[[0,4]]}],"wires":[],"labels":[{"name":"OUT","at":[4,0]}]}"#;
+
+/* ------------------------------------------------------------ read_text / write_text / save_file */
+
+#[test]
+fn read_text_normal_bom_and_errors() {
+    let d = tmp("read");
+    let f = d.join("a.bsc");
+    std::fs::write(&f, RC).unwrap();
+    assert_eq!(block(commands::read_text(s(&f))).unwrap(), RC);
+
+    // Notepad's UTF-8 byte-order mark is dropped so JSON.parse works
+    std::fs::write(&f, [&[0xEF, 0xBB, 0xBF][..], RC.as_bytes()].concat()).unwrap();
+    let t = block(commands::read_text(s(&f))).unwrap();
+    assert!(t.starts_with('{'), "BOM kept: {:?}", &t[..4]);
+    serde_json::from_str::<Value>(&t).unwrap();
+
+    // non-UTF-8 text, UTF-16, binary: say which
+    std::fs::write(&f, b"{\"name\":\"caf\xE9\"}").unwrap();
+    let e = block(commands::read_text(s(&f))).unwrap_err();
+    assert!(e.contains("not UTF-8") && e.contains("offset 12"), "{e}");
+    std::fs::write(&f, [0xFF, 0xFE, b'{', 0, b'}', 0]).unwrap();
+    assert!(block(commands::read_text(s(&f))).unwrap_err().contains("UTF-16"));
+    std::fs::write(&f, [0x89, b'P', b'N', b'G', 0, 0, 0xFF, 0xD8]).unwrap();
+    assert!(block(commands::read_text(s(&f))).unwrap_err().contains("binary"));
+
+    // missing file, a folder, an empty path
+    let e = block(commands::read_text(s(&d.join("missing.bsc")))).unwrap_err();
+    assert!(e.contains("does not exist"), "{e}");
+    let e = block(commands::read_text(s(&d))).unwrap_err();
+    assert!(e.contains("is a folder"), "{e}");
+    assert!(block(commands::read_text(String::new())).is_err());
+    // characters Windows forbids in names
+    assert!(block(commands::read_text(s(&d.join("a?*.bsc")))).is_err());
+
+    // an empty file is valid text (the UI reports the JSON error)
+    std::fs::write(&f, "").unwrap();
+    assert_eq!(block(commands::read_text(s(&f))).unwrap(), "");
+    let _ = std::fs::remove_dir_all(&d);
+}
+
+#[test]
+fn read_text_refuses_huge_files_quickly() {
+    let d = tmp("huge");
+    let f = d.join("disk.img");
+    // sparse: set_len does not write the bytes
+    std::fs::File::create(&f).unwrap().set_len(commands::MAX_TEXT_BYTES + 1).unwrap();
+    let t0 = Instant::now();
+    let e = block(commands::read_text(s(&f))).unwrap_err();
+    assert!(e.contains("too large") && e.contains("MB"), "{e}");
+    assert!(t0.elapsed() < Duration::from_secs(1), "the size check must not read the file");
+    let _ = std::fs::remove_dir_all(&d);
+}
+
+#[test]
+fn write_text_is_atomic_and_explains_failures() {
+    let a = app();
+    let h = a.handle().clone();
+    let d = tmp("write");
+    let f = d.join("w.bsc");
+    block(commands::write_text(h.clone(), s(&f), RC.into())).unwrap();
+    assert_eq!(std::fs::read_to_string(&f).unwrap(), RC);
+    // overwrite: no staging file left behind
+    block(commands::write_text(h.clone(), s(&f), "{}".into())).unwrap();
+    assert_eq!(std::fs::read_to_string(&f).unwrap(), "{}");
+    let left: Vec<_> = std::fs::read_dir(&d).unwrap().flatten().map(|e| e.file_name().to_string_lossy().to_string()).collect();
+    assert_eq!(left, vec!["w.bsc".to_string()], "staging files left: {left:?}");
+    // unicode names and text
+    let u = d.join("Ω-фильтр µ.bsc");
+    block(commands::write_text(h.clone(), s(&u), "{\"name\":\"Ω\"}".into())).unwrap();
+    assert_eq!(block(commands::read_text(s(&u))).unwrap(), "{\"name\":\"Ω\"}");
+
+    let e = block(commands::write_text(h.clone(), s(&d.join("no/such/dir/x.bsc")), "x".into())).unwrap_err();
+    assert!(e.contains("does not exist"), "{e}");
+    let e = block(commands::write_text(h.clone(), s(&d), "x".into())).unwrap_err();
+    assert!(e.contains("is a folder"), "{e}");
+
+    // a read-only file is not replaced behind the user's back
+    let ro = d.join("ro.bsc");
+    std::fs::write(&ro, "old").unwrap();
+    let mut perm = std::fs::metadata(&ro).unwrap().permissions();
+    perm.set_readonly(true);
+    std::fs::set_permissions(&ro, perm.clone()).unwrap();
+    let e = block(commands::write_text(h.clone(), s(&ro), "new".into())).unwrap_err();
+    assert!(e.contains("read-only"), "{e}");
+    assert_eq!(std::fs::read_to_string(&ro).unwrap(), "old");
+    #[allow(clippy::permissions_set_readonly_false)]
+    perm.set_readonly(false);
+    std::fs::set_permissions(&ro, perm).unwrap();
+    let _ = std::fs::remove_dir_all(&d);
+}
+
+#[test]
+fn write_text_to_a_file_open_in_another_program_still_saves() {
+    // Excel-style exclusive handles are rare; editors keep the file open with read sharing. The replace then fails
+    // (no delete sharing) and the fallback writes in place.
+    let a = app();
+    let d = tmp("open");
+    let f = d.join("held.bsc");
+    std::fs::write(&f, "old").unwrap();
+    let _held = std::fs::File::open(&f).unwrap();
+    block(commands::write_text(a.handle().clone(), s(&f), "new".into())).unwrap();
+    assert_eq!(std::fs::read_to_string(&f).unwrap(), "new");
+    drop(_held);
+    let _ = std::fs::remove_dir_all(&d);
+}
+
+#[test]
+fn save_file_with_a_path_writes_and_goes_on_the_recent_list() {
+    let a = app();
+    let h = a.handle().clone();
+    let d = tmp("save");
+    let f = d.join("saved.bsc");
+    let got = block(commands::save_file(h.clone(), RC.into(), Some(s(&f)), None, None)).unwrap();
+    assert_eq!(got.as_deref(), Some(s(&f).as_str()));
+    let rec = block(desktop::recent_files(h.clone())).unwrap();
+    assert!(rec.iter().any(|r| r.name == "saved.bsc"), "{rec:?}");
+    // a .bspart is saved but stays off the circuit list
+    let p = d.join("x.bspart");
+    block(commands::save_file(h.clone(), "{}".into(), Some(s(&p)), None, None)).unwrap();
+    assert!(!block(desktop::recent_files(h.clone())).unwrap().iter().any(|r| r.name == "x.bspart"));
+    let e = block(commands::save_file(h, "x".into(), Some(s(&d.join("nope/x.bsc"))), None, None)).unwrap_err();
+    assert!(e.contains("does not exist"), "{e}");
+    let _ = std::fs::remove_dir_all(&d);
+}
+
+/* ------------------------------------------------------------ folders and files */
+
+#[test]
+fn list_dir_and_remove_file_edges() {
+    let d = tmp("dir");
+    std::fs::write(d.join("b.bspart"), "{}").unwrap();
+    std::fs::write(d.join("A.bssym"), "{}").unwrap();
+    std::fs::create_dir(d.join("sub")).unwrap();
+    assert_eq!(block(commands::list_dir(s(&d))).unwrap(), vec!["A.bssym", "b.bspart"]);
+    assert!(block(commands::list_dir(s(&d.join("missing")))).unwrap_err().contains("Cannot list"));
+    assert!(block(commands::list_dir(s(&d.join("b.bspart")))).is_err(), "a file is not a folder");
+
+    block(commands::remove_file(s(&d.join("b.bspart")))).unwrap();
+    block(commands::remove_file(s(&d.join("b.bspart")))).unwrap(); // already gone: same result
+    assert!(block(commands::remove_file(s(&d.join("sub")))).unwrap_err().contains("folder"));
+    assert!(d.join("sub").is_dir());
+    let _ = std::fs::remove_dir_all(&d);
+}
+
+#[test]
+fn user_parts_dir_is_created_in_the_config_folder() {
+    setup();
+    let p = block(commands::user_parts_dir()).unwrap();
+    assert!(Path::new(&p).is_dir());
+    assert!(p.contains("bs-tauri-cfg-"), "tests must not use the real %APPDATA%: {p}");
+}
+
+/* ------------------------------------------------------------ engine-backed commands */
+
+#[test]
+fn validate_handles_malformed_documents() {
+    setup();
+    let ok = block(commands::validate(RC.into())).unwrap();
+    assert!(ok.as_array().unwrap().iter().all(|d| d["severity"] != "Error"), "{ok}");
+    for bad in ["", "{", "null", "[]", "42", "\"x\"", r#"{"bsc":1}"#, r#"{"parts":"nope"}"#, r#"{"bsc":1,"parts":[{"id":"R1","type":"res","pins":[[0,0]]}]}"#] {
+        let d = block(commands::validate(bad.into())).unwrap();
+        let arr = d.as_array().unwrap_or_else(|| panic!("{bad}: {d}"));
+        assert!(arr.iter().any(|x| x["severity"] == "Error"), "{bad:?} validated clean: {d}");
+        assert!(arr.iter().all(|x| x["message"].as_str().is_some_and(|m| !m.is_empty())), "{bad:?}: {d}");
+    }
+    // a deeply nested document must not overflow the stack
+    let deep = format!("{}{}", "[".repeat(100_000), "]".repeat(100_000));
+    assert!(block(commands::validate(deep)).is_ok());
+}
+
+#[test]
+fn concurrent_commands_do_not_block_each_other() {
+    setup();
+    let t0 = Instant::now();
+    let jobs: Vec<_> = (0..32)
+        .map(|i| {
+            tauri::async_runtime::spawn(async move {
+                if i % 2 == 0 {
+                    commands::validate(RC.into()).await.map(|_| ())
+                } else {
+                    commands::read_text("definitely/not/here.bsc".into()).await.map(|_| ()).or(Ok(()))
+                }
+            })
+        })
+        .collect();
+    for j in jobs {
+        block(j).unwrap().unwrap();
+    }
+    assert!(t0.elapsed() < Duration::from_secs(30));
+}
+
+#[test]
+fn list_examples_finds_the_repository_examples() {
+    setup();
+    let ex = block(commands::list_examples()).unwrap();
+    assert!(ex.len() > 10, "{}", ex.len());
+    assert!(ex.iter().all(|e| e.path.ends_with(".bsc") && !e.name.is_empty()));
+}
+
+#[test]
+fn verify_circuit_reports_bad_input_as_a_result() {
+    setup();
+    let v = block(commands::verify_circuit("{".into(), None)).unwrap();
+    assert_eq!(v["pass"], false, "{v}");
+    assert!(v["error"].as_str().is_some_and(|m| !m.is_empty()), "{v}");
+    let v = block(commands::verify_circuit(RC.into(), Some("Z:/no/such/dir/x.bsc".into()))).unwrap();
+    assert!(v.is_object(), "{v}");
+}
+
+#[test]
+fn report_errors_and_output() {
+    setup();
+    let e = block(report::report("{".into(), None, None, None, None)).unwrap_err();
+    assert!(!e.is_empty());
+    let d = tmp("report");
+    let out = d.join("r.html");
+    let html = block(report::report(RC.into(), None, Some(s(&out)), None, None)).unwrap();
+    assert!(html.contains("<html") && out.is_file());
+    let e = block(report::report(RC.into(), None, Some(s(&d.join("no/dir/r.html"))), None, None)).unwrap_err();
+    assert!(e.contains("Cannot write the report"), "{e}");
+    assert!(report::verification_status().is_ok());
+    let _ = std::fs::remove_dir_all(&d);
+}
+
+#[test]
+fn import_file_bad_input_is_a_diag() {
+    setup();
+    let diag = |v: Value| -> String {
+        let a = v.as_array().unwrap_or_else(|| panic!("not a Diag[]: {v}"));
+        a[0]["message"].as_str().unwrap().to_string()
+    };
+    let m = diag(block(import::import_file(None, None, None, None)).unwrap_err());
+    assert!(m.contains("path"), "{m}");
+    let m = diag(block(import::import_file(Some("Z:/no/such/board.kicad_sch".into()), None, None, None)).unwrap_err());
+    assert!(m.contains("Cannot read"), "{m}");
+    for (name, bytes) in [("x.kicad_sch", vec![]), ("x.zip", b"PK\x03\x04garbage".to_vec()), ("x.epro", vec![0xFF; 1000]), ("x.kicad_sch", b"(kicad_sch (version".to_vec()), ("x.txt", b"hello".to_vec())] {
+        let r = block(import::import_file(None, Some(name.into()), Some(bytes), Some(json!({"flat": "yes"}))));
+        if let Err(v) = r {
+            assert!(!diag(v).is_empty(), "{name}");
+        }
+    }
+}
+
+#[test]
+fn accurate_mode_commands_reject_malformed_input() {
+    setup();
+    assert!(block(models::needs_accurate("{".into())).is_err() || !block(models::needs_accurate("{".into())).unwrap());
+    assert!(!block(models::needs_accurate(RC.into())).unwrap());
+    let r = block(models::simulate_accurate("{".into(), "op".into(), None, None));
+    assert!(r.is_err());
+    let r = block(models::simulate_accurate(RC.into(), "bogus".into(), Some(json!({"stop": "x"})), Some("Z:/nope".into())));
+    assert!(r.is_err() || r.is_ok(), "must return, not panic");
+}
+
+/* ------------------------------------------------------------ desktop: recent, open requests, close */
+
+#[test]
+fn recent_list_dedupes_caps_and_survives_damage() {
+    let a = app();
+    let h = a.handle().clone();
+    let d = tmp("recent");
+    let e = block(desktop::add_recent(h.clone(), s(&d.join("missing.bsc")))).unwrap_err();
+    assert!(e.contains("not a file"), "{e}");
+    for i in 0..14 {
+        let f = d.join(format!("c{i}.bsc"));
+        std::fs::write(&f, "{}").unwrap();
+        block(desktop::add_recent(h.clone(), s(&f))).unwrap();
+    }
+    // the same file in another case goes to the top once
+    block(desktop::add_recent(h.clone(), s(&d.join("c3.bsc")).to_uppercase().replace(".BSC", ".bsc"))).ok();
+    let rec = block(desktop::recent_files(h.clone())).unwrap();
+    assert!(rec.len() <= 10, "{}", rec.len());
+    assert_eq!(rec.iter().filter(|r| r.name.eq_ignore_ascii_case("c3.bsc")).count(), 1, "{rec:?}");
+    // deleted files drop out of the list
+    std::fs::remove_file(d.join("c13.bsc")).unwrap();
+    assert!(!block(desktop::recent_files(h.clone())).unwrap().iter().any(|r| r.name == "c13.bsc"));
+    block(desktop::clear_recent(h.clone())).unwrap();
+    assert!(block(desktop::recent_files(h)).unwrap().is_empty());
+
+    // a damaged list file is set aside, not silently overwritten
+    let bad = d.join("recent.json");
+    std::fs::write(&bad, "[{\"path\": 12").unwrap();
+    assert!(desktop::parse_recent(&bad).is_empty());
+    assert!(d.join("recent.json.bad").is_file());
+    assert!(desktop::parse_recent(&d.join("none.json")).is_empty());
+    let _ = std::fs::remove_dir_all(&d);
+}
+
+#[test]
+fn second_launch_files_wait_until_the_window_is_ready() {
+    let a = app();
+    let h = a.handle().clone();
+    let d = tmp("second");
+    std::fs::write(d.join("x.bsc"), "{}").unwrap();
+    std::fs::write(d.join("y.BSC"), "{}").unwrap();
+    let got = Arc::new(Mutex::new(Vec::<String>::new()));
+    let g = got.clone();
+    h.listen("app://open-files", move |e| g.lock().unwrap().push(e.payload().to_string()));
+
+    // the window is still loading: the file must not be sent into the void
+    desktop::on_second_instance(&h, vec!["betterspice.exe".into(), "x.bsc".into()], s(&d));
+    assert!(got.lock().unwrap().is_empty());
+    let st = h.state::<desktop::DesktopState>();
+    let first = desktop::take_open_requests(st.clone());
+    assert_eq!(first.len(), 1, "{first:?}");
+    assert!(first[0].ends_with("x.bsc"));
+
+    // now it listens: later launches arrive as an event, upper-case extensions included
+    desktop::on_second_instance(&h, vec!["betterspice.exe".into(), s(&d.join("y.BSC")), "--flag".into(), "nope.bsc".into()], s(&d));
+    let t0 = Instant::now();
+    while got.lock().unwrap().is_empty() && t0.elapsed() < Duration::from_secs(5) {
+        std::thread::sleep(Duration::from_millis(10));
+    }
+    let ev = got.lock().unwrap().clone();
+    assert_eq!(ev.len(), 1, "{ev:?}");
+    assert!(ev[0].contains("y.BSC") && !ev[0].contains("nope"), "{ev:?}");
+    assert!(desktop::take_open_requests(st).is_empty());
+    // no files: nothing sent
+    desktop::on_second_instance(&h, vec!["betterspice.exe".into()], s(&d));
+    let _ = std::fs::remove_dir_all(&d);
+}
+
+#[test]
+fn close_asks_only_with_unsaved_work() {
+    let a = app();
+    let h = a.handle().clone();
+    let st = h.state::<desktop::DesktopState>();
+    assert_eq!(desktop::close_prompt(&st), None);
+    desktop::set_dirty(st.clone(), true, None);
+    assert_eq!(desktop::close_prompt(&st).as_deref(), Some("The circuit has unsaved changes."));
+    desktop::set_dirty(st.clone(), true, Some(vec!["a.bsc".into()]));
+    assert_eq!(desktop::close_prompt(&st).as_deref(), Some("a.bsc has unsaved changes."));
+    desktop::set_dirty(st.clone(), true, Some(vec!["a.bsc".into(), "b.bsc".into()]));
+    assert!(desktop::close_prompt(&st).unwrap().starts_with("2 circuits"));
+    desktop::set_dirty(st.clone(), false, Some(vec![]));
+    assert_eq!(desktop::close_prompt(&st), None);
+    // after the user chose Save / Don't save, the close goes through even if a tab is still dirty
+    desktop::set_dirty(st.clone(), true, None);
+    desktop::close_now(h.clone(), st.clone());
+    assert_eq!(desktop::close_prompt(&st), None);
+}
+
+#[test]
+fn app_info_and_agent_commands_without_a_hub() {
+    let a = app();
+    let v = block(desktop::app_info(a.handle().clone()));
+    for k in ["app", "version", "engine", "ngspice", "os", "configDir", "controlApi"] {
+        assert!(!v[k].is_null(), "{k} missing: {v}");
+    }
+    // the control API never started in tests: replies and events are dropped, status says why
+    crate::agent_api::agent_reply(1, Some(json!(1)), None);
+    crate::agent_api::agent_emit("bridge.ready".into(), json!({}));
+    assert_eq!(crate::agent_api::agent_info()["listening"], false);
+}
+
+/* ------------------------------------------------------------ file watcher */
+
+#[test]
+fn watcher_reports_external_writes_but_not_our_own() {
+    let a = app();
+    let h = a.handle().clone();
+    let d = tmp("watch");
+    let f = d.join("w.bsc");
+    std::fs::write(&f, "{\"v\":0}").unwrap();
+    let got = Arc::new(Mutex::new(Vec::<Value>::new()));
+    let g = got.clone();
+    h.listen("file://changed", move |e| g.lock().unwrap().push(serde_json::from_str(e.payload()).unwrap()));
+    let st = h.state::<watcher::WatchState>();
+    assert!(watcher::watch_file(h.clone(), st.clone(), s(&d.join("missing.bsc"))).unwrap_err().contains("does not exist"));
+    watcher::watch_file(h.clone(), st.clone(), s(&f)).unwrap();
+    std::thread::sleep(Duration::from_millis(200));
+
+    // our own save: no echo
+    block(commands::write_text(h.clone(), s(&f), "{\"v\":1}".into())).unwrap();
+    std::thread::sleep(Duration::from_millis(600));
+    assert!(got.lock().unwrap().is_empty(), "own write echoed: {:?}", got.lock().unwrap());
+
+    // an agent edits the file: one event with the new text and the plain path
+    std::fs::write(&f, "{\"v\":2}").unwrap();
+    let t0 = Instant::now();
+    while got.lock().unwrap().is_empty() && t0.elapsed() < Duration::from_secs(5) {
+        std::thread::sleep(Duration::from_millis(20));
+    }
+    let ev = got.lock().unwrap().clone();
+    assert!(!ev.is_empty(), "external write not reported");
+    assert_eq!(ev.last().unwrap()["text"], "{\"v\":2}");
+    assert!(!ev[0]["path"].as_str().unwrap().starts_with(r"\\?\"), "{ev:?}");
+    assert!(watcher::unwatch_file(st.clone()).is_some());
+    assert!(watcher::unwatch_file(st).is_none());
+    let _ = std::fs::remove_dir_all(&d);
+}

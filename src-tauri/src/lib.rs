@@ -25,6 +25,8 @@ mod import; // AG8: import_file
 mod models;
 mod report;
 mod watcher;
+#[cfg(test)]
+mod tests;
 
 /// The main window is built here (not from tauri.conf.json, where it has `create: false`) so it can allow
 /// `window.open("about:blank")`: the UI pops scopes out into such windows and renders into them itself (same

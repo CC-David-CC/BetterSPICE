@@ -6,7 +6,7 @@ use serde::Serialize;
 use std::path::{Path, PathBuf};
 use std::sync::{Arc, Mutex};
 use std::time::{Duration, Instant};
-use tauri::{Emitter, Manager};
+use tauri::{Emitter, Manager, Runtime};
 
 #[derive(Default)]
 pub struct WatchState {
@@ -26,9 +26,9 @@ struct Changed {
     text: String,
 }
 
-pub fn note_own_write(app: &tauri::AppHandle, path: &Path, text: &str) {
+pub fn note_own_write<R: Runtime>(app: &tauri::AppHandle<R>, path: &Path, text: &str) {
     if let Some(st) = app.try_state::<WatchState>() {
-        *st.own.lock().unwrap() = Some((canon(path), text.to_string()));
+        *st.own.lock().unwrap_or_else(|e| e.into_inner()) = Some((canon(path), text.to_string()));
     }
 }
 
@@ -37,7 +37,7 @@ fn canon(p: &Path) -> PathBuf {
 }
 
 #[tauri::command]
-pub fn watch_file(app: tauri::AppHandle, state: tauri::State<'_, WatchState>, path: String) -> Result<(), String> {
+pub fn watch_file<R: Runtime>(app: tauri::AppHandle<R>, state: tauri::State<'_, WatchState>, path: String) -> Result<(), String> {
     let target = canon(Path::new(&path));
     if !target.is_file() {
         return Err(format!("Cannot watch {path}: the file does not exist. Save the circuit first."));
@@ -52,24 +52,47 @@ pub fn watch_file(app: tauri::AppHandle, state: tauri::State<'_, WatchState>, pa
     let last = Mutex::new((Instant::now(), String::new()));
     // Watch the folder, not the file: editors and agents often write via rename, which drops file watches.
     let mut w = notify::recommended_watcher(move |res: notify::Result<notify::Event>| {
-        let Ok(ev) = res else { return };
+        let ev = match res {
+            Ok(ev) => ev,
+            Err(e) => {
+                eprintln!("BetterSPICE: file watcher error for {}: {e}", tgt.display());
+                return;
+            }
+        };
         if !matches!(ev.kind, notify::EventKind::Modify(_) | notify::EventKind::Create(_)) {
             return;
         }
         if !ev.paths.iter().any(|p| canon(p) == tgt) {
             return;
         }
-        // Writers may truncate then write: give them a moment, then read the final text.
+        // Writers may truncate then write: give them a moment, then read the final text. A writer that still holds
+        // the file locked (an editor saving a large file) gets a few more tries before the change is given up on.
         std::thread::sleep(Duration::from_millis(60));
-        let Ok(text) = std::fs::read_to_string(&tgt) else { return };
+        let mut read = crate::commands::read_text_file(&tgt);
+        for _ in 0..8 {
+            if read.is_ok() || !tgt.exists() {
+                break;
+            }
+            std::thread::sleep(Duration::from_millis(100));
+            read = crate::commands::read_text_file(&tgt);
+        }
+        let text = match read {
+            Ok(t) => t,
+            Err(e) => {
+                if tgt.exists() {
+                    eprintln!("BetterSPICE: the open file changed on disk but cannot be reloaded: {e}");
+                }
+                return;
+            }
+        };
         if text.trim().is_empty() {
             return; // mid-write
         }
-        if is_own_echo(&mut own.lock().unwrap(), &tgt, &text) {
+        if is_own_echo(&mut own.lock().unwrap_or_else(|e| e.into_inner()), &tgt, &text) {
             return;
         }
         {
-            let mut l = last.lock().unwrap();
+            let mut l = last.lock().unwrap_or_else(|e| e.into_inner());
             if l.1 == text && l.0.elapsed() < Duration::from_millis(1500) {
                 return; // duplicate event for the same write
             }
@@ -80,18 +103,20 @@ pub fn watch_file(app: tauri::AppHandle, state: tauri::State<'_, WatchState>, pa
         if let Some(h) = crate::agent_api::hub() {
             h.emit("file.changed", serde_json::json!({ "path": path }));
         }
-        let _ = app2.emit("file://changed", Changed { path, text });
+        if let Err(e) = app2.emit("file://changed", Changed { path, text }) {
+            eprintln!("BetterSPICE: cannot tell the window that {} changed: {e}", tgt.display());
+        }
     })
     .map_err(|e| format!("Cannot start the file watcher for {path}: {e}."))?;
     w.watch(&dir, RecursiveMode::NonRecursive)
         .map_err(|e| format!("Cannot watch folder {}: {e}.", dir.display()))?;
-    *state.inner.lock().unwrap() = Some(Active { path: target, _w: w });
+    *state.inner.lock().unwrap_or_else(|e| e.into_inner()) = Some(Active { path: target, _w: w });
     Ok(())
 }
 
 #[tauri::command]
 pub fn unwatch_file(state: tauri::State<'_, WatchState>) -> Option<String> {
-    state.inner.lock().unwrap().take().map(|a| crate::commands::plain_path(&a.path))
+    state.inner.lock().unwrap_or_else(|e| e.into_inner()).take().map(|a| crate::commands::plain_path(&a.path))
 }
 
 /// Is `text` what our own last write (`note_own_write`) put into `target`? Then the change notification is just

@@ -56,7 +56,7 @@ mod path_tests {
 
 /// Show the native Open dialog and read the chosen file. `null` when the user cancels.
 #[tauri::command]
-pub async fn open_file(app: tauri::AppHandle, title: Option<String>, filters: Option<Vec<Filter>>) -> Result<Option<OpenedFile>, String> {
+pub async fn open_file<R: tauri::Runtime>(app: tauri::AppHandle<R>, title: Option<String>, filters: Option<Vec<Filter>>) -> Result<Option<OpenedFile>, String> {
     let mut d = app.dialog().file().set_title(title.unwrap_or_else(|| "Open circuit".into()));
     for f in filters.unwrap_or_else(default_filters) {
         let ext: Vec<&str> = f.extensions.iter().map(|s| s.as_str()).collect();
@@ -66,16 +66,15 @@ pub async fn open_file(app: tauri::AppHandle, title: Option<String>, filters: Op
     let path = fp
         .into_path()
         .map_err(|e| format!("The chosen file is not a local path ({e}); pick a file on a local or mapped drive."))?;
-    let text = std::fs::read_to_string(&path)
-        .map_err(|e| format!("Cannot read {}: {e}. Check the file exists and is not locked by another program.", path.display()))?;
+    let text = read_text_file(&path)?;
     crate::desktop::note_recent(&app, &path);
     Ok(Some(OpenedFile { path: norm(&path), text }))
 }
 
 /// Write `text` to `path`, or (no path) show the Save dialog first. Returns the written path, `null` on cancel.
 #[tauri::command]
-pub async fn save_file(
-    app: tauri::AppHandle,
+pub async fn save_file<R: tauri::Runtime>(
+    app: tauri::AppHandle<R>,
     text: String,
     path: Option<String>,
     suggested_name: Option<String>,
@@ -98,32 +97,101 @@ pub async fn save_file(
         }
     };
     crate::watcher::note_own_write(&app, &target, &text);
-    std::fs::write(&target, text)
-        .map_err(|e| format!("Cannot write {}: {e}. Check the folder exists and you have write permission.", target.display()))?;
+    write_text_file(&target, &text)?;
     if target.extension().map(|e| e == "bsc").unwrap_or(false) {
         crate::desktop::note_recent(&app, &target);
     }
     Ok(Some(norm(&target)))
 }
 
-#[tauri::command]
-pub async fn read_text(path: String) -> Result<String, String> {
-    std::fs::read_to_string(&path).map_err(|e| format!("Cannot read {path}: {e}. Check the path is correct and the file is not locked."))
+/// Largest text file the window reads (circuits, parts, symbols are kilobytes; a mistaken pick of a video or a
+/// disk image must not freeze the webview while hundreds of megabytes cross the IPC bridge).
+pub const MAX_TEXT_BYTES: u64 = 64 * 1024 * 1024;
+
+/// Read a UTF-8 text file for the window, with errors that say what is wrong: a folder, a missing file, a binary
+/// or non-UTF-8 file, a file too large to be a circuit. A UTF-8 byte-order mark (Notepad adds one) is dropped so
+/// the JSON parses.
+pub fn read_text_file(path: &std::path::Path) -> Result<String, String> {
+    let shown = path.display();
+    let meta = std::fs::metadata(path).map_err(|e| match e.kind() {
+        std::io::ErrorKind::NotFound => format!("Cannot read {shown}: the file does not exist. Check the path; it may have been moved or deleted."),
+        std::io::ErrorKind::PermissionDenied => format!("Cannot read {shown}: access denied. Check that you may read the file."),
+        _ => format!("Cannot read {shown}: {e}. Check the path is correct and the file is not locked."),
+    })?;
+    if meta.is_dir() {
+        return Err(format!("Cannot read {shown}: it is a folder, not a file. Pick a file inside it."));
+    }
+    if meta.len() > MAX_TEXT_BYTES {
+        return Err(format!(
+            "Cannot read {shown}: it is {:.0} MB, too large for a circuit, part or symbol file (limit {} MB). Check that you picked the right file.",
+            meta.len() as f64 / 1048576.0,
+            MAX_TEXT_BYTES / 1048576
+        ));
+    }
+    let bytes = std::fs::read(path).map_err(|e| format!("Cannot read {shown}: {e}. Check the file is not locked by another program."))?;
+    let bytes = bytes.strip_prefix(&[0xEF, 0xBB, 0xBF]).unwrap_or(&bytes);
+    match std::str::from_utf8(bytes) {
+        Ok(t) => Ok(t.to_string()),
+        Err(e) => {
+            let what = if bytes.starts_with(&[0xFF, 0xFE]) || bytes.starts_with(&[0xFE, 0xFF]) {
+                "it is saved as UTF-16; save it as UTF-8".to_string()
+            } else if bytes.iter().take(8192).any(|&b| b == 0) {
+                "it is a binary file, not text".to_string()
+            } else {
+                format!("it is not UTF-8 text (invalid byte at offset {}); save it as UTF-8", e.valid_up_to())
+            };
+            Err(format!("Cannot read {shown}: {what}. BetterSPICE files are UTF-8 JSON."))
+        }
+    }
+}
+
+/// Write `text` to `path` without ever leaving a half-written file: the text goes to a temporary file next to it
+/// that then replaces the target (a crash, a full disk or a lost network share mid-save used to truncate the
+/// circuit). When the replace is not possible (another program holds the file open without delete sharing) the
+/// file is written in place as before.
+pub fn write_text_file(path: &std::path::Path, text: &str) -> Result<(), String> {
+    let shown = path.display();
+    if path.is_dir() {
+        return Err(format!("Cannot write {shown}: it is a folder. Choose a file name inside it."));
+    }
+    if let Some(dir) = path.parent() {
+        if !dir.as_os_str().is_empty() && !dir.is_dir() {
+            return Err(format!("Cannot write {shown}: folder {} does not exist. Create it first or choose another folder.", dir.display()));
+        }
+    }
+    let link = std::fs::symlink_metadata(path).map(|m| m.file_type().is_symlink()).unwrap_or(false);
+    if std::fs::metadata(path).map(|m| m.permissions().readonly()).unwrap_or(false) {
+        return Err(format!("Cannot write {shown}: the file is read-only. Clear its read-only attribute or save under another name."));
+    }
+    let name = path.file_name().map(|n| n.to_string_lossy().to_string()).unwrap_or_else(|| "file".into());
+    let tmp = path.with_file_name(format!(".{name}.{}.tmp", std::process::id()));
+    // a symbolic link is written through (replacing it would swap the link for a plain file)
+    if !link {
+        let staged = std::fs::write(&tmp, text).and_then(|_| std::fs::rename(&tmp, path));
+        if staged.is_ok() {
+            return Ok(());
+        }
+        let _ = std::fs::remove_file(&tmp); // best effort: the staging file may not exist when the first write failed
+    }
+    std::fs::write(path, text).map_err(|e| {
+        let hint = match e.kind() {
+            std::io::ErrorKind::PermissionDenied => "Check you have write permission, the file is not read-only and no other program has it open.",
+            _ => "Check the disk has space and the folder is still reachable.",
+        };
+        format!("Cannot write {shown}: {e}. {hint}")
+    })
 }
 
 #[tauri::command]
-pub async fn write_text(app: tauri::AppHandle, path: String, text: String) -> Result<(), String> {
+pub async fn read_text(path: String) -> Result<String, String> {
+    read_text_file(std::path::Path::new(&path))
+}
+
+#[tauri::command]
+pub async fn write_text<R: tauri::Runtime>(app: tauri::AppHandle<R>, path: String, text: String) -> Result<(), String> {
     let p = std::path::PathBuf::from(&path);
-    if let Some(dir) = p.parent() {
-        if !dir.as_os_str().is_empty() && !dir.is_dir() {
-            return Err(format!(
-                "Cannot write {path}: folder {} does not exist. Create it first or choose another folder.",
-                dir.display()
-            ));
-        }
-    }
     crate::watcher::note_own_write(&app, &p, &text);
-    std::fs::write(&p, text).map_err(|e| format!("Cannot write {path}: {e}. Check you have write permission and the file is not open read-only."))
+    write_text_file(&p, &text)
 }
 
 /// Run analysis `analysis` (`op` | `tran` | `ac` | `dc`) on a worker thread.

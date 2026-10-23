@@ -14,8 +14,8 @@ use crate::commands::config_dir;
 use serde::{Deserialize, Serialize};
 use serde_json::{json, Value};
 use std::path::{Path, PathBuf};
-use std::sync::Mutex;
-use tauri::{Emitter, Manager};
+use std::sync::{Mutex, MutexGuard};
+use tauri::{Emitter, Manager, Runtime};
 use tauri_plugin_dialog::{DialogExt, MessageDialogButtons, MessageDialogKind, MessageDialogResult};
 
 const MAX_RECENT: usize = 10;
@@ -32,9 +32,17 @@ pub struct Recent {
 pub struct DesktopState {
     recent: Mutex<Option<Vec<Recent>>>,
     pending: Mutex<Vec<String>>,
+    /// The window has collected its startup files (`take_open_requests`): files from later launches go to it as
+    /// `app://open-files`. Before that they queue in `pending` (an event sent while the page still loads is lost).
+    ui_ready: Mutex<bool>,
     dirty: Mutex<(bool, Vec<String>)>,
     /// Set once the user confirmed closing (or there was nothing to save): the next close goes through.
     closing: Mutex<bool>,
+}
+
+/// Lock that survives a panic in another holder (a poisoned lock must not take every later command down with it).
+fn lock<T>(m: &Mutex<T>) -> MutexGuard<'_, T> {
+    m.lock().unwrap_or_else(|e| e.into_inner())
 }
 
 fn recent_path() -> PathBuf {
@@ -45,27 +53,56 @@ fn now() -> u64 {
     std::time::SystemTime::now().duration_since(std::time::UNIX_EPOCH).map(|d| d.as_secs()).unwrap_or(0)
 }
 
+/// The saved recent list. A missing file is an empty list; an unreadable or damaged one is reported on stderr and
+/// set aside as `recent.json.bad` (so the next save does not silently destroy what may be hand-repairable).
+pub fn parse_recent(path: &Path) -> Vec<Recent> {
+    let text = match std::fs::read_to_string(path) {
+        Ok(t) => t,
+        Err(e) if e.kind() == std::io::ErrorKind::NotFound => return vec![],
+        Err(e) => {
+            eprintln!("BetterSPICE: cannot read the recent files list {}: {e}", path.display());
+            return vec![];
+        }
+    };
+    match serde_json::from_str::<Vec<Recent>>(&text) {
+        Ok(l) => l,
+        Err(e) => {
+            eprintln!("BetterSPICE: the recent files list {} is damaged ({e}); starting a new one, the old one is kept as recent.json.bad", path.display());
+            let _ = std::fs::rename(path, path.with_extension("json.bad"));
+            vec![]
+        }
+    }
+}
+
 fn load_recent(st: &DesktopState) -> Vec<Recent> {
-    let mut g = st.recent.lock().unwrap();
+    let mut g = lock(&st.recent);
     if g.is_none() {
-        let list: Vec<Recent> = std::fs::read_to_string(recent_path()).ok().and_then(|t| serde_json::from_str(&t).ok()).unwrap_or_default();
-        *g = Some(list);
+        *g = Some(parse_recent(&recent_path()));
     }
     g.clone().unwrap_or_default()
 }
 
-fn store_recent(app: &tauri::AppHandle, st: &DesktopState, list: Vec<Recent>) {
-    let _ = std::fs::create_dir_all(config_dir());
-    if let Err(e) = std::fs::write(recent_path(), serde_json::to_string_pretty(&list).unwrap_or_default()) {
-        eprintln!("BetterSPICE: cannot write the recent files list {}: {e}", recent_path().display());
+fn store_recent<R: Runtime>(app: &tauri::AppHandle<R>, st: &DesktopState, list: Vec<Recent>) -> Result<(), String> {
+    *lock(&st.recent) = Some(list.clone());
+    if let Err(e) = app.emit("app://recent", list.clone()) {
+        eprintln!("BetterSPICE: cannot send the recent files list to the window: {e}");
     }
-    *st.recent.lock().unwrap() = Some(list.clone());
-    let _ = app.emit("app://recent", list);
+    let dir = config_dir();
+    std::fs::create_dir_all(&dir)
+        .and_then(|_| std::fs::write(recent_path(), serde_json::to_string_pretty(&list).unwrap_or_default()))
+        .map_err(|e| format!("Cannot save the recent files list {}: {e}. Check that {} is writable.", recent_path().display(), dir.display()))
 }
 
-/// Put `path` at the top of the recent list (open_file / save_file call this).
-pub fn note_recent(app: &tauri::AppHandle, path: &Path) {
-    let Some(st) = app.try_state::<DesktopState>() else { return };
+/// Put `path` at the top of the recent list (open_file / save_file call this). A failure to store the list is only
+/// logged: the open or save that triggered it succeeded and must not be reported as failed.
+pub fn note_recent<R: Runtime>(app: &tauri::AppHandle<R>, path: &Path) {
+    if let Err(e) = try_note_recent(app, path) {
+        eprintln!("BetterSPICE: {e}");
+    }
+}
+
+fn try_note_recent<R: Runtime>(app: &tauri::AppHandle<R>, path: &Path) -> Result<(), String> {
+    let Some(st) = app.try_state::<DesktopState>() else { return Ok(()) };
     let p = std::fs::canonicalize(path).unwrap_or_else(|_| path.to_path_buf());
     let s = crate::commands::plain_path(&p);
     let name = p.file_name().map(|n| n.to_string_lossy().to_string()).unwrap_or_else(|| s.clone());
@@ -73,27 +110,30 @@ pub fn note_recent(app: &tauri::AppHandle, path: &Path) {
     list.retain(|r| !r.path.eq_ignore_ascii_case(&s));
     list.insert(0, Recent { path: s, name, time: now() });
     list.truncate(MAX_RECENT);
-    store_recent(app, &st, list);
+    store_recent(app, &st, list)
 }
 
-/// The recent list, files that no longer exist left out.
+/// The recent list, files that no longer exist left out. Async (off the main thread): checking a file on a
+/// network share that went away can take many seconds and used to freeze the window at startup.
 #[tauri::command]
-pub fn recent_files(state: tauri::State<'_, DesktopState>) -> Vec<Recent> {
-    load_recent(&state).into_iter().filter(|r| Path::new(&r.path).is_file()).collect()
+pub async fn recent_files<R: Runtime>(app: tauri::AppHandle<R>) -> Result<Vec<Recent>, String> {
+    let st = app.try_state::<DesktopState>().ok_or("the desktop state is not set up")?;
+    let list = load_recent(&st);
+    Ok(list.into_iter().filter(|r| Path::new(&r.path).is_file()).collect())
 }
 
 #[tauri::command]
-pub fn add_recent(app: tauri::AppHandle, path: String) -> Result<(), String> {
+pub async fn add_recent<R: Runtime>(app: tauri::AppHandle<R>, path: String) -> Result<(), String> {
     if !Path::new(&path).is_file() {
         return Err(format!("{path} is not a file; only existing files go on the recent list."));
     }
-    note_recent(&app, Path::new(&path));
-    Ok(())
+    try_note_recent(&app, Path::new(&path))
 }
 
 #[tauri::command]
-pub fn clear_recent(app: tauri::AppHandle, state: tauri::State<'_, DesktopState>) {
-    store_recent(&app, &state, vec![]);
+pub async fn clear_recent<R: Runtime>(app: tauri::AppHandle<R>) -> Result<(), String> {
+    let st = app.try_state::<DesktopState>().ok_or("the desktop state is not set up")?;
+    store_recent(&app, &st, vec![])
 }
 
 /* ------------------------------------------------------------ files from the command line */
@@ -108,31 +148,45 @@ pub fn file_args(args: &[String], cwd: &Path) -> Vec<String> {
         .collect()
 }
 
-pub fn queue_startup_files(app: &tauri::AppHandle) {
+pub fn queue_startup_files<R: Runtime>(app: &tauri::AppHandle<R>) {
     let args: Vec<String> = std::env::args().skip(1).collect();
     let cwd = std::env::current_dir().unwrap_or_default();
     let files = file_args(&args, &cwd);
     if let Some(st) = app.try_state::<DesktopState>() {
-        st.pending.lock().unwrap().extend(files);
+        lock(&st.pending).extend(files);
     }
 }
 
 /// Second launch (Explorer double-click while the app runs): forward its files and bring the window up.
-pub fn on_second_instance(app: &tauri::AppHandle, argv: Vec<String>, cwd: String) {
+/// While the window is still loading (it has not called `take_open_requests` yet) the files queue with the startup
+/// files: an `app://open-files` event sent before the page listens is dropped, and the double-clicked file
+/// silently never opened.
+pub fn on_second_instance<R: Runtime>(app: &tauri::AppHandle<R>, argv: Vec<String>, cwd: String) {
     let files = file_args(&argv.into_iter().skip(1).collect::<Vec<_>>(), Path::new(&cwd));
     if let Some(w) = app.get_webview_window("main") {
         let _ = w.unminimize();
         let _ = w.show();
         let _ = w.set_focus();
     }
-    if !files.is_empty() {
-        let _ = app.emit("app://open-files", json!({ "paths": files }));
+    if files.is_empty() {
+        return;
+    }
+    let Some(st) = app.try_state::<DesktopState>() else { return };
+    let ready = *lock(&st.ui_ready);
+    if !ready {
+        lock(&st.pending).extend(files);
+        return;
+    }
+    if let Err(e) = app.emit("app://open-files", json!({ "paths": files })) {
+        eprintln!("BetterSPICE: cannot pass {files:?} to the window ({e}); they open when the window asks next");
+        lock(&st.pending).extend(files);
     }
 }
 
 #[tauri::command]
 pub fn take_open_requests(state: tauri::State<'_, DesktopState>) -> Vec<String> {
-    std::mem::take(&mut *state.pending.lock().unwrap())
+    *lock(&state.ui_ready) = true;
+    std::mem::take(&mut *lock(&state.pending))
 }
 
 /* ------------------------------------------------------------ window state */
@@ -159,7 +213,7 @@ pub fn on_screen(s: &WinState, monitors: &[(i32, i32, u32, u32)]) -> bool {
     })
 }
 
-pub fn restore_window(app: &tauri::AppHandle) {
+pub fn restore_window<R: Runtime>(app: &tauri::AppHandle<R>) {
     let Some(w) = app.get_webview_window("main") else { return };
     let Some(s) = std::fs::read_to_string(win_path()).ok().and_then(|t| serde_json::from_str::<WinState>(&t).ok()) else { return };
     let mons: Vec<(i32, i32, u32, u32)> = w.available_monitors().unwrap_or_default().iter().map(|m| (m.position().x, m.position().y, m.size().width, m.size().height)).collect();
@@ -173,7 +227,7 @@ pub fn restore_window(app: &tauri::AppHandle) {
     }
 }
 
-pub fn save_window(w: &tauri::Window) {
+pub fn save_window<R: Runtime>(w: &tauri::Window<R>) {
     let maximized = w.is_maximized().unwrap_or(false);
     let mut s: WinState = std::fs::read_to_string(win_path()).ok().and_then(|t| serde_json::from_str(&t).ok()).unwrap_or_default();
     s.maximized = maximized;
@@ -185,28 +239,49 @@ pub fn save_window(w: &tauri::Window) {
             s.h = z.height;
         }
     }
-    let _ = std::fs::create_dir_all(config_dir());
-    let _ = std::fs::write(win_path(), serde_json::to_string(&s).unwrap_or_default());
+    if let Err(e) = std::fs::create_dir_all(config_dir()).and_then(|_| std::fs::write(win_path(), serde_json::to_string(&s).unwrap_or_default())) {
+        eprintln!("BetterSPICE: cannot save the window position to {}: {e}", win_path().display());
+    }
 }
 
 /* ------------------------------------------------------------ close with unsaved changes */
 
 #[tauri::command]
 pub fn set_dirty(state: tauri::State<'_, DesktopState>, dirty: bool, titles: Option<Vec<String>>) {
-    *state.dirty.lock().unwrap() = (dirty, titles.unwrap_or_default());
+    *lock(&state.dirty) = (dirty, titles.unwrap_or_default());
 }
 
 /// Close the window without asking again (after the UI saved).
 #[tauri::command]
-pub fn close_now(app: tauri::AppHandle, state: tauri::State<'_, DesktopState>) {
-    *state.closing.lock().unwrap() = true;
+pub fn close_now<R: Runtime>(app: tauri::AppHandle<R>, state: tauri::State<'_, DesktopState>) {
+    *lock(&state.closing) = true;
     if let Some(w) = app.get_webview_window("main") {
-        let _ = w.close();
+        if let Err(e) = w.close() {
+            eprintln!("BetterSPICE: closing the window failed ({e}); destroying it");
+            let _ = w.destroy();
+        }
     }
 }
 
+/// What a close request does: go through (`None`), or ask with this message (unsaved tabs, and the user has not
+/// confirmed closing yet).
+pub fn close_prompt(st: &DesktopState) -> Option<String> {
+    if *lock(&st.closing) {
+        return None;
+    }
+    let (dirty, titles) = lock(&st.dirty).clone();
+    if !dirty {
+        return None;
+    }
+    Some(match titles.len() {
+        0 => "The circuit has unsaved changes.".to_string(),
+        1 => format!("{} has unsaved changes.", titles[0]),
+        n => format!("{n} circuits have unsaved changes: {}.", titles.join(", ")),
+    })
+}
+
 /// Window event hook: remembers the window rectangle and asks before discarding unsaved work.
-pub fn on_window_event(w: &tauri::Window, ev: &tauri::WindowEvent) {
+pub fn on_window_event<R: Runtime>(w: &tauri::Window<R>, ev: &tauri::WindowEvent) {
     // pop-out windows (detached scopes) close on their own; when the main window goes, they go with it
     if w.label() != "main" {
         return;
@@ -223,19 +298,8 @@ pub fn on_window_event(w: &tauri::Window, ev: &tauri::WindowEvent) {
     save_window(w);
     let app = w.app_handle().clone();
     let Some(st) = app.try_state::<DesktopState>() else { return };
-    if *st.closing.lock().unwrap() {
-        return;
-    }
-    let (dirty, titles) = st.dirty.lock().unwrap().clone();
-    if !dirty {
-        return;
-    }
+    let Some(what) = close_prompt(&st) else { return };
     api.prevent_close();
-    let what = match titles.len() {
-        0 => "The circuit has unsaved changes.".to_string(),
-        1 => format!("{} has unsaved changes.", titles[0]),
-        n => format!("{n} circuits have unsaved changes: {}.", titles.join(", ")),
-    };
     std::thread::spawn(move || {
         let r = app
             .dialog()
@@ -246,12 +310,8 @@ pub fn on_window_event(w: &tauri::Window, ev: &tauri::WindowEvent) {
             .blocking_show_with_result();
         let st = app.state::<DesktopState>();
         match r {
-            MessageDialogResult::Yes => {
-                let _ = app.emit("app://save-and-close", ());
-            }
-            MessageDialogResult::Custom(ref s) if s == "Save" => {
-                let _ = app.emit("app://save-and-close", ());
-            }
+            MessageDialogResult::Yes => save_and_close(&app),
+            MessageDialogResult::Custom(ref s) if s == "Save" => save_and_close(&app),
             MessageDialogResult::No => close_now(app.clone(), st),
             MessageDialogResult::Custom(ref s) if s == "Don't save" => close_now(app.clone(), st),
             _ => {}
@@ -259,10 +319,23 @@ pub fn on_window_event(w: &tauri::Window, ev: &tauri::WindowEvent) {
     });
 }
 
+/// Ask the window to save its dirty tabs and close. When the window cannot be reached (its page crashed), say
+/// so instead of leaving the user with a window that ignores Save.
+fn save_and_close<R: Runtime>(app: &tauri::AppHandle<R>) {
+    if let Err(e) = app.emit("app://save-and-close", ()) {
+        app.dialog()
+            .message(format!("BetterSPICE could not ask the window to save ({e}). Your changes were NOT saved; close again and choose Don't save to quit anyway."))
+            .title("Save failed")
+            .kind(MessageDialogKind::Error)
+            .show(|_| {});
+    }
+}
+
 /* ------------------------------------------------------------ About */
 
+/// Async so the ngspice lookup and webview query run off the main thread.
 #[tauri::command]
-pub fn app_info(app: tauri::AppHandle) -> Value {
+pub async fn app_info<R: Runtime>(app: tauri::AppHandle<R>) -> Value {
     let (engine, ngspice) = bs_verify::versions();
     json!({
         "app": "BetterSPICE",
