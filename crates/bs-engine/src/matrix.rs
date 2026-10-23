@@ -56,8 +56,10 @@ pub enum Lu<T: Scalar> {
     Sparse(SparseLu<T>),
 }
 
-/// Size at which the sparse solver takes over.
-pub const SPARSE_MIN: usize = 40;
+/// Size at which the sparse solver takes over. MNA rows hold a handful of entries, so the sparse LU
+/// wins from a few unknowns on: at 40 the dense one cost 10.6 us per factor + solve on a 37-unknown
+/// circuit (sparse 0.9 us) and 0.63 us on 8 unknowns (sparse 0.2 us).
+pub const SPARSE_MIN: usize = 3;
 
 impl<T: Scalar> Lu<T> {
     pub fn new(n: usize, pat: &Pattern) -> Lu<T> {
@@ -226,6 +228,9 @@ pub struct SparseLu<T: Scalar> {
     lu: Vec<T>,
     /// handle -> index into lu
     scat: Vec<usize>,
+    /// per stored entry of the L part (row i, column k < i): index of U entry (k, i), usize::MAX
+    /// when (k, i) is not stored (the singularity reference without a search per update)
+    ut: Vec<usize>,
     work: Vec<T>,
     pub reorders: u32,
 }
@@ -248,6 +253,7 @@ impl<T: Scalar> SparseLu<T> {
             diag: vec![],
             lu: vec![],
             scat: vec![],
+            ut: vec![],
             work: vec![T::zero(); n],
             reorders: 0,
         }
@@ -425,6 +431,17 @@ impl<T: Scalar> SparseLu<T> {
             let k = row.binary_search(&j).expect("pattern entry");
             scat.push(rowptr[i] + k);
         }
+        let mut ut = vec![usize::MAX; cols.len()];
+        for i in 0..n {
+            for p in rowptr[i]..diag[i] {
+                let k = cols[p];
+                let (ks, ke) = (diag[k] + 1, rowptr[k + 1]);
+                if let Ok(q) = cols[ks..ke].binary_search(&i) {
+                    ut[p] = ks + q;
+                }
+            }
+        }
+        self.ut = ut;
         self.lu = vec![T::zero(); cols.len()];
         self.rperm = rperm;
         self.cperm = cperm;
@@ -461,7 +478,8 @@ impl<T: Scalar> SparseLu<T> {
             // 1e-14 of that is the round-off of a cancelled row (an island the LU cannot see). The row's
             // largest entry is no reference: a gain row [1, -1, -1e15] has a true pivot 1
             let mut pm = w[i].mag();
-            for &k in &cols[a..d] {
+            for p in a..d {
+                let k = cols[p];
                 let l = w[k] / lu[diag[k]];
                 w[k] = l;
                 if l != T::zero() {
@@ -469,8 +487,9 @@ impl<T: Scalar> SparseLu<T> {
                     for (&j, &u) in cols[ks..ke].iter().zip(&lu[ks..ke]) {
                         w[j] -= l * u;
                     }
-                    if let Ok(p) = cols[ks..ke].binary_search(&i) {
-                        pm += l.mag() * lu[ks + p].mag();
+                    let q = self.ut[p];
+                    if q != usize::MAX {
+                        pm += l.mag() * lu[q].mag();
                     }
                 }
             }

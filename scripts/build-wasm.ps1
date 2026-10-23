@@ -29,7 +29,9 @@ if ($NoEngine) { $featureArgs = @() }
 cargo build -p bs-wasm --target wasm32-unknown-unknown @profileArgs @featureArgs
 if ($LASTEXITCODE -ne 0) { throw "cargo build of crates/bs-wasm for wasm32 failed (see the compiler errors above)." }
 
-$wasm = "target/wasm32-unknown-unknown/$profileDir/bs_wasm.wasm"
+# honour CARGO_TARGET_DIR (parallel checkouts build into their own target dirs)
+$tdir = if ($env:CARGO_TARGET_DIR) { $env:CARGO_TARGET_DIR } else { "target" }
+$wasm = "$tdir/wasm32-unknown-unknown/$profileDir/bs_wasm.wasm"
 $out = 'ui/src/engine/wasm/pkg'
 New-Item -ItemType Directory -Force $out | Out-Null
 wasm-bindgen $wasm --out-dir $out --target web --typescript
