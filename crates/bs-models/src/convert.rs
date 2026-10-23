@@ -1951,7 +1951,13 @@ fn convert_eg(cx: &mut Ctx, k: usize, line: &str) {
             };
             (e, rest.to_string())
         };
-        let pts = table_points(list.trim().trim_start_matches('=').trim());
+        let mut pts = table_points(list.trim().trim_start_matches('=').trim());
+        // a bare word after the last pair (`+ VT` closing the IBIS-generated tables of the NVT4858HK models)
+        if pts.len() % 2 == 1 && pts.last().map(|w| w.chars().all(|c| c.is_ascii_alphabetic())).unwrap_or(false) {
+            pts.pop();
+            cx.rule("TABLE trailing word dropped");
+            cx.note(k, format!("{name}: a word after the last TABLE pair was ignored."), line);
+        }
         if pts.len() < 2 || pts.len() % 2 != 0 {
             cx.err(k, format!("{name}: TABLE has {} values; it needs (x, y) pairs.", pts.len()), line);
             cx.emit(k, format!("* unsupported: {line}"));

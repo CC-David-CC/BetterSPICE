@@ -294,6 +294,21 @@ fn converted_entries_regressions() {
     assert!(last("v(d)").abs() < 1e-6 && t.contains("L_L2 d 0 {(1u)*(2)}"), "{}\n{t}", last("v(d)"));
 }
 
+/// A subcircuit defined inside another one keeps its body in the extracted deck (Micro-Cap Rohm BD47xx: the
+/// nested `comp1` / `comp2` came out empty, the voltage detectors then had floating nodes).
+#[test]
+fn nested_subckt_bodies_are_kept() {
+    let c = conv(".subckt OUTER a b\n* c\n.subckt inner 1 2\n.model DZ D(Is=1n)\nR1 1 2 1k\nD1 1 2 DZ\n.ends inner\n*$\nX1 a b inner\n.ends\n", "OUTER");
+    let t = c.deck.text();
+    assert!(t.contains("R1 1 2 1k") && t.contains("D1 1 2 DZ"), "{t}");
+    assert_eq!(t.matches(".subckt inner").count(), 1, "{t}");
+    if !have_ngspice() {
+        return;
+    }
+    let p = ngrun(&c, &["X1 a 0 OUTER", "I1 0 a 1u", ".op"]);
+    assert!(v(&p, "v(a)") > 1e-4 && v(&p, "v(a)") < 2e-3, "{}", v(&p, "v(a)"));
+}
+
 /// Monte-Carlo functions take their nominal value: LTspice mc(470, tol) (EPCOS PTCs), gauss(3) (sky130
 /// mismatch parameters), HSPICE agauss(nom, var, sigma).
 #[test]
