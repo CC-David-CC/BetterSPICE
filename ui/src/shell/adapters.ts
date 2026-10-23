@@ -8,7 +8,7 @@ import { logActivity, docTitle, docSaved, highlight as uiHighlight, activeTool, 
 import type { AnalysisKind, AnalysisResult, Params, Series, Waves } from '@/panels/analysis/types';
 import { synthesize, fftOf } from '@/panels/analysis/synthetic';
 import { engineTran, engineOp, engineStep, engineFft, stepPlan, withParam, chosen, analysisProgress } from '@/panels/analysis/engineRun';
-import { plotted, type NetMap } from '@/panels/analysis/tranCore';
+import { plotted, ALL_BUDGET, type NetMap } from '@/panels/analysis/tranCore';
 import { runCall } from '@/panels/analysis/pool';
 import { pickProbes, pickBodeProbes, seriesFinder, internalVector, acLive, probeVectors } from '@/panels/analysis/probed';
 import { parseEng } from './format';
@@ -215,7 +215,14 @@ export async function runAnalysis(kind: AnalysisKind, params: Params, tran: Para
   const d = analysisDoc().doc;
   const n = (s: string | undefined, def: number) => { const v = parseEng(s ?? ''); return isFinite(v) ? v : def; };
   const probes = plotted(d, extra);
-  if (D.isDesktop() && (kind === 'tran' || kind === 'op' || kind === 'ac' || kind === 'dc')) {
+  // a long transient of a big plain circuit would come back from the native engine with every net and current
+  // (signals x steps doubles as one JSON string): the WASM pool computes only the probed series of the same engine
+  const huge = async () => {
+    if (kind !== 'tran' || needsAccurate(d)) return false;
+    const map = await netMapOf(d);
+    return Math.ceil(n(params.stop, 0.2) / n(params.maxStep, 1e-6)) * ((map?.netNames.length ?? 0) + d.parts.length) > ALL_BUDGET;
+  };
+  if (D.isDesktop() && (kind === 'tran' || kind === 'op' || kind === 'ac' || kind === 'dc') && !(await huge())) {
     const r = await withProbes(await nativeAnalysis(kind, params, d, probes), d, probes, params);
     // a probe the native bs-engine run has no series for (a pin current of a multi-pin part) runs again in the
     // analysis pool on the same circuit; never for an ngspice (vendor model) run, whose models the pool lacks

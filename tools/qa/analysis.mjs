@@ -679,6 +679,22 @@ await test('transient setup: start / method / initial conditions are honoured or
   await ev(() => window.__bs.setAnalysisParam('op', 'gmin', 'auto'));
 });
 
+await test('desktop: a huge plain transient runs the probes in the WASM pool instead of returning every signal', async check => {
+  await openEx(EX);
+  await installMock();
+  try {
+    await ev(() => { window.__bs.setAnalysisParam('tran', 'stop', '5'); window.__bs.setAnalysisParam('tran', 'maxStep', '1u'); });
+    const n0 = await ev(() => window.__mock.calls.filter(c => c === 'simulate').length);
+    const r = await run('tran');
+    const n1 = await ev(() => window.__mock.calls.filter(c => c === 'simulate').length);
+    check(n1 === n0 && !r.error && same(r.series, probes) && r.points > 1e6, `huge plain tran: ${n1 - n0} native calls, ${r.error ?? r.series}, ${r.points} points`);
+    await ev(() => { window.__bs.setAnalysisParam('tran', 'stop', '20m'); window.__bs.setAnalysisParam('tran', 'maxStep', '10u'); });
+    await run('tran');
+    const n2 = await ev(() => window.__mock.calls.filter(c => c === 'simulate').length);
+    check(n2 === n1 + 1, 'a normal run still uses the native engine');
+  } finally { await removeMock(); }
+});
+
 await test('desktop: CSV export of a plot and of a live scope goes through the Save dialog', async check => {
   await openEx(EX);
   await installMock();
