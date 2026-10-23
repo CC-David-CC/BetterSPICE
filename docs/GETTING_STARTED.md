@@ -161,7 +161,12 @@ the server works headless and says so on stderr and in every tool result ("NOT i
 | Rust unit + integration tests | `cargo test --workspace --no-fail-fast` | 386 pass, 3 fail (see QA report) |
 | Desktop commands (Tauri mock runtime, no window) | `cargo test -p betterspice` | 25 pass (2026-10-23) |
 | CLI + MCP end to end | `cargo test -p bs-cli` | pass (2026-10-23) |
-| Startup time (cold, headless Chrome) | `node tools/qa/startup.mjs --url <served ui> [--runs 5] [--list]` | app ready ~0.6 s (2026-10-23) |
+| Startup time (cold, headless Chrome) | `node tools/qa/startup.mjs --url <served ui> [--runs 5] [--list] [--profile]` | app ready ~0.6 s (2026-10-23) |
+| Desktop glue on a mocked Tauri IPC | `node tools/qa/desktop-shell.mjs --url <served ui>` | 11/11 (2026-10-23) |
+| JS heap over repeated loads (leak check) | `node tools/qa/dk-leak.mjs --url <served ui>` | +0.1 MB over 5 rounds (2026-10-23) |
+
+The desktop app writes what it cannot show anywhere else (control API start failure, watcher and settings errors) to
+`%APPDATA%\BetterSPICE\betterspice.log`.
 | UI typecheck | `cd ui; npm run typecheck` | pass |
 | Browser end-to-end | `node tools/e2e/run.mjs` (builds and serves the UI itself) | 31/31 |
 | Clipped / overlapping text | `node tools/ui-audit/audit.mjs` | pass |

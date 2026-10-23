@@ -145,7 +145,7 @@ Notifications `{"jsonrpc":"2.0","method":"<event>","params":{…}}` after `subsc
 
 ## Errors
 
-JSON-RPC errors carry a full sentence naming the element and what to do. Codes: `-32601` unknown method, `-32602` bad params, `-32001` not authenticated (message gives the token path), `-32002` no window connected, `-32003` the window did not answer within 30 s (600 s for `simulate` / `run_analysis`), `-32010` the tool ran and failed (`data.diags` holds the Diags). MCP returns tool failures as results with `isError: true` and the same text.
+JSON-RPC errors carry a full sentence naming the element and what to do. Codes: `-32700` not JSON, `-32600` invalid request (no string `method`, or a batch: send one request per message), `-32601` unknown method, `-32602` bad params, `-32001` not authenticated (message gives the token path), `-32002` no window connected (also sent at once to every waiting request when the window reloads or closes, or the relay's browser tab disconnects), `-32003` the window did not answer within 30 s (600 s for `simulate` / `run_analysis`), `-32010` the tool ran and failed (`data.diags` holds the Diags). MCP returns tool failures as results with `isError: true` and the same text.
 
 ## The user's side
 
