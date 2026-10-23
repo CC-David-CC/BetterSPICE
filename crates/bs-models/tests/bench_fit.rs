@@ -89,6 +89,21 @@ fn bench_helpers() {
     assert!(rev && opts.contains("method=gear") && opts.contains("rshunt=1e9"), "{opts}");
     assert!(matches!(b2.ana, Ana::Dc { start, stop, step, .. } if start == 5.5 && stop == -5.5 && step < 0.0));
     assert!(relaxed(&b, 0).is_none());
+    // split sweep from the source's DC value (0) out to both ends, joined in the original order
+    let mut bs = b.clone();
+    bs.els.push(bs_models::bench::El::V { name: "V1".into(), p: "a".into(), n: "0".into(), src: bs_models::bench::Src::Dc(0.0) });
+    let (lo, hi, _) = bs_models::bench::split_sweep(&bs).unwrap();
+    assert!(matches!(lo.ana, Ana::Dc { start, stop, step, .. } if start == 0.0 && stop == -5.5 && step < 0.0));
+    assert!(matches!(hi.ana, Ana::Dc { start, stop, step, .. } if start == 0.0 && stop == 5.5 && step > 0.0));
+    let mk = |x: Vec<f64>| {
+        let mut p = bs_models::ng::Plot::default();
+        p.v.insert("v(a)".into(), x.clone());
+        p.x = x;
+        p
+    };
+    let j = bs_models::bench::join_split(mk(vec![0.0, -1.0, -2.0]), mk(vec![0.0, 1.0, 2.0]));
+    assert_eq!(j.x, vec![-2.0, -1.0, 0.0, 1.0, 2.0]);
+    assert_eq!(j.v["v(a)"], vec![-2.0, -1.0, 0.0, 1.0, 2.0]);
     assert_eq!(bs_models::ic::nominal_vout("LP5907_3P8_TRANS"), Some(3.8));
     assert_eq!(bs_models::ic::nominal_vout("LT1963-1.5"), Some(1.5));
     assert_eq!(bs_models::ic::nominal_vout("LP2985-33"), Some(3.3));

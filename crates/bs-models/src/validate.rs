@@ -252,6 +252,28 @@ impl Worker {
             }
         }
         let f = first.unwrap();
+        // last resort for DC sweeps: from the easy midpoint out to both ends
+        if f.0.kind == "run" && !self.dead && self.max_level >= 2 {
+            if let Some((a, c, opts)) = crate::bench::split_sweep(b) {
+                let la = assemble(deck, &format!("bspice model bench {} {}", model, b.name), &a.spice_lines_opts(prefix, model, &opts));
+                match ng::run(&la.lines, mode, self.timeout) {
+                    Ok(pa) => {
+                        let lc = assemble(deck, &format!("bspice model bench {} {}", model, b.name), &c.spice_lines_opts(prefix, model, &opts));
+                        match ng::run(&lc.lines, mode, self.timeout) {
+                            Ok(pc) => {
+                                if self.used_level < 4 {
+                                    self.used_level = 4;
+                                    self.used_note = "gear, gmin 1e-10, rshunt 1e12, sweep split at the midpoint".into();
+                                }
+                                return Ok(crate::bench::join_split(pa, pc));
+                            }
+                            Err(e) => self.dead |= e.fatal,
+                        }
+                    }
+                    Err(e) => self.dead |= e.fatal,
+                }
+            }
+        }
         self.last_fail_kind = f.0.kind;
         Err(f)
     }

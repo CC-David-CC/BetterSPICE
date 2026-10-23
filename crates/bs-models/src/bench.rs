@@ -117,6 +117,42 @@ pub fn relaxed(b: &Bench, level: u8) -> Option<(Bench, String, bool, &'static st
     }
 }
 
+/// Last convergence retry of a DC sweep that starts at a hard point (an op-amp input driven 0.5 V
+/// past the rails): two sweeps from the swept source's own DC value (mid-supply, where the operating
+/// point is easy) out to each end, run with the level-1 options and joined. None when the DC value
+/// is not strictly inside the sweep.
+pub fn split_sweep(b: &Bench) -> Option<(Bench, Bench, String)> {
+    let Ana::Dc { src, start, stop, step } = &b.ana else { return None };
+    let v0 = b.els.iter().find_map(|e| match e {
+        El::V { name, src: Src::Dc(x), .. } if name == src => Some(*x),
+        _ => None,
+    })?;
+    let (lo, hi) = if start < stop { (*start, *stop) } else { (*stop, *start) };
+    if !(v0 > lo + step.abs() && v0 < hi - step.abs()) {
+        return None;
+    }
+    let mut a = b.clone();
+    a.ana = Ana::Dc { src: src.clone(), start: v0, stop: *start, step: if *start < v0 { -step.abs() } else { step.abs() } };
+    let mut c = b.clone();
+    c.ana = Ana::Dc { src: src.clone(), start: v0, stop: *stop, step: if *stop < v0 { -step.abs() } else { step.abs() } };
+    let (_, opts, _, _) = relaxed(b, 1)?;
+    Some((a, c, opts))
+}
+
+/// Join the two halves of `split_sweep` into one plot in the original sweep order (both halves
+/// start at the DC value; its second copy is dropped).
+pub fn join_split(mut a: crate::ng::Plot, c: crate::ng::Plot) -> crate::ng::Plot {
+    a.reverse();
+    for (k, v) in a.v.iter_mut() {
+        if let Some(cv) = c.v.get(k) {
+            v.extend(cv.iter().skip(1));
+        }
+    }
+    a.v.retain(|k, _| c.v.contains_key(k));
+    a.x.extend(c.x.iter().skip(1));
+    a
+}
+
 impl Bench {
     /// ngspice lines with another `.options` line (graded retries).
     pub fn spice_lines_opts(&self, dut_prefix: char, model: &str, opts: &str) -> Vec<String> {
