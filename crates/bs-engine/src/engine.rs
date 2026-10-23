@@ -563,6 +563,14 @@ impl Engine {
                     }
                 }
             }
+            // a transient Newton solve that has not converged after 8 iterations is usually caught in
+            // a 2-cycle between two junction linearisations (bridge diodes at the 1e-17 s steps after a
+            // gate-edge breakpoint): from then on take half of each update, which breaks the cycle
+            if mode == Mode::Tran && it >= 8 && !conv && finite {
+                for k in 1..nu {
+                    self.rhs[k] = 0.5 * (self.rhs[k] + self.xg[k]);
+                }
+            }
             std::mem::swap(&mut self.xold, &mut self.xg);
             self.xg.copy_from_slice(&self.rhs);
             self.xg[0] = 0.0;

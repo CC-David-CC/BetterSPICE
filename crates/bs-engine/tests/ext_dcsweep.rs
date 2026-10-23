@@ -58,6 +58,19 @@ fn dc_sweep_walks_to_a_hard_point_from_a_solved_one() {
     assert!(i[0] > 1000.0 && i.iter().all(|x| x.is_finite()), "{:?}", &i[..3]);
 }
 
+/// Post-breakpoint step collapse (F7 / F13 family): phase-shift-full-bridge at reltol 1e-6 stopped with
+/// E_TIMESTEP (339 / 439 / 860 us) when Newton fell into a 2-cycle between bridge-diode linearisations at
+/// the 1e-17 s steps after a gate-edge breakpoint; damped late Newton updates finish it (ngspice-47
+/// itself stops at 20 ns on this deck). ~1 min in a debug build: runs with `cargo test --release`.
+#[test]
+#[cfg_attr(debug_assertions, ignore)]
+fn phase_shift_full_bridge_completes_at_reltol_1e_6() {
+    let c = example("switching-converters/phase-shift-full-bridge.bsc");
+    let o = analysis::SimOptions { reltol: 1e-6, ..Default::default() };
+    let w = analysis::tran_with(&c, 1.2e-3, 1e-7, &o).unwrap_or_else(|d| panic!("{}", d[0].message));
+    assert!(*w.t.last().unwrap() >= 1.2e-3 * (1.0 - 1e-9));
+}
+
 #[test]
 fn dc_sweep_refusals_name_the_real_reason() {
     let c = net(&[("V1", "vdc", &["a", "0"], r#"{"v":1}"#), ("R1", "res", &["a", "0"], r#"{"r":1000}"#)]);
