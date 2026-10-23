@@ -798,6 +798,23 @@ try {
     check('user parts "LM358/A" and "LM358-A" get their own files (saving one does not overwrite the other)', u.files[0] !== u.files[1] && u.files[2] === u.files[0] && u.both.join() === 'E2ELM358-A,E2ELM358/A', JSON.stringify(u));
   });
 
+  /* ---------------------------------------------------------- lazily loaded dialogs open a second time */
+  await run('lazy dialogs reopen', async () => {
+    await boot();
+    const before = pageErrors.length;
+    const seen = [];
+    for (const cmd of ['sim.setup', 'file.exportPng', 'tools.wizard']) {
+      for (let k = 0; k < 2; k++) {
+        await ev(async c => { await window.__bs.run(c); }, cmd).catch(e => seen.push(cmd + ': ' + e.message));
+        await sleep(400);
+        seen.push(cmd + '#' + k + ':' + await ev(() => [...document.querySelectorAll('[role="dialog"]')].filter(d => d.getBoundingClientRect().width > 0).length));
+        await key('Escape'); await sleep(200);
+      }
+    }
+    const errs = pageErrors.slice(before);
+    check('lazily loaded dialogs (simulation setup, export image, part wizard) open again after closing', !errs.length && seen.every(s => !/:0$/.test(s)), errs.slice(0, 2).join(' | ') + ' ' + seen.join(', '));
+  });
+
   check('no page errors', !pageErrors.length, pageErrors.slice(0, 5).join(' | '));
 } catch (e) {
   check('suite', false, 'exception: ' + (e && e.stack ? e.stack : String(e)));
