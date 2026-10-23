@@ -1,5 +1,5 @@
 {
-  "generated": "2026-10-23T18:20:33Z",
+  "generated": "2026-10-23T18:47:13Z",
   "kinds": {
     "comparator": {
       "counts": {
@@ -84,17 +84,17 @@
     },
     "nmos": {
       "counts": {
-        "broken": 2616,
+        "broken": 2615,
         "class:accurate-only": 794,
-        "class:approx": 17141,
+        "class:approx": 17142,
         "class:exact": 8777,
-        "converted": 859,
+        "converted": 860,
         "encrypted": 355,
         "engine:fail": 179,
         "engine:pass": 8482,
         "exact:fail": 179,
         "exact:pass": 8481,
-        "fit": 17140,
+        "fit": 17141,
         "total": 30338,
         "works": 26508
       },
@@ -138,13 +138,13 @@
     },
     "other": {
       "counts": {
-        "broken": 14208,
+        "broken": 14205,
         "class:approx": 3,
         "converted": 34874,
         "encrypted": 41367,
         "fit": 3,
         "total": 201064,
-        "works": 110615
+        "works": 110618
       },
       "files": [
         "other-1.json",

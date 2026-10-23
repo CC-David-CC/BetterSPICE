@@ -943,7 +943,8 @@ fn bexpr(cx: &mut Ctx, k: usize, e: &str) -> String {
 /// term that is multiplied by 0, which Micro-Cap / LTspice evaluate to 0 (Ayumi tube models gate such terms with
 /// U()). The base is clamped to 1e-30 (a negative base is an error for a non-integer power anyway).
 fn guard_negative_powers(s: &str) -> (String, bool) {
-    let c: Vec<char> = s.chars().collect();
+    let mut c: Vec<char> = s.chars().collect();
+    let mut changed = false;
     let mut i = 0;
     while i < c.len() {
         if c[i] != '^' {
@@ -1004,14 +1005,14 @@ fn guard_negative_powers(s: &str) -> (String, bool) {
             continue;
         }
         let base: String = c[b..end].iter().collect();
-        let rep = format!("pow(max({base}, 1e-30), {num})");
-        let mut out: String = c[..b].iter().collect();
-        out.push_str(&rep);
-        out.extend(&c[j..]);
-        let (rest, _) = guard_negative_powers(&out);
-        return (rest, true);
+        let rep: Vec<char> = format!("pow(max({base}, 1e-30), {num})").chars().collect();
+        // iterative, scanning on after the replacement (a recursive rescan was quadratic on long expressions)
+        let n = rep.len();
+        c.splice(b..j, rep);
+        i = b + n;
+        changed = true;
     }
-    (s.to_string(), false)
+    (if changed { c.into_iter().collect() } else { s.to_string() }, changed)
 }
 
 fn replace_ident(s: &str, map: &[(&str, &str)]) -> String {
