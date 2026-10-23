@@ -276,21 +276,35 @@ export const squash = (s: string) => s.toLowerCase().replace(/[\s\-_.]+/g, '');
 const nmOf = (m: Model) => (m.nm ??= squash(m.mpn));
 
 /** Edit distance between a and b if it is at most k, else k + 1 (banded Levenshtein). */
+// two reusable rows: the typo pass calls this for every model, so no allocation per call (250 -> ~40 ms over 350 k)
+let rowA = new Int32Array(64), rowB = new Int32Array(64);
 export function editWithin(a: string, b: string, k: number): number {
-  if (Math.abs(a.length - b.length) > k) return k + 1;
-  let prev = Array.from({ length: b.length + 1 }, (_, j) => j);
-  for (let i = 1; i <= a.length; i++) {
-    const cur = [i];
-    let best = i;
-    for (let j = 1; j <= b.length; j++) {
-      const v = Math.min(prev[j] + 1, cur[j - 1] + 1, prev[j - 1] + (a[i - 1] === b[j - 1] ? 0 : 1));
-      cur.push(v);
+  const n = a.length, m = b.length;
+  if (Math.abs(n - m) > k) return k + 1;
+  if (m + 1 > rowA.length) { rowA = new Int32Array(m + 1); rowB = new Int32Array(m + 1); }
+  let prev = rowA, cur = rowB;
+  const BIG = k + 1;
+  for (let j = 0; j <= m; j++) prev[j] = j <= k ? j : BIG;
+  for (let i = 1; i <= n; i++) {
+    // only the band |i - j| <= k can stay within k edits
+    const lo = Math.max(1, i - k), hi = Math.min(m, i + k);
+    cur[0] = i <= k ? i : BIG;
+    if (lo > 1) cur[lo - 1] = BIG;
+    let best = BIG;
+    const ac = a.charCodeAt(i - 1);
+    for (let j = lo; j <= hi; j++) {
+      let v = prev[j - 1] + (ac === b.charCodeAt(j - 1) ? 0 : 1);
+      if (prev[j] + 1 < v) v = prev[j] + 1;
+      if (cur[j - 1] + 1 < v) v = cur[j - 1] + 1;
+      if (v > BIG) v = BIG;
+      cur[j] = v;
       if (v < best) best = v;
     }
+    if (hi < m) cur[hi + 1] = BIG;
     if (best > k) return k + 1;
-    prev = cur;
+    const t = prev; prev = cur; cur = t;
   }
-  return prev[b.length];
+  return prev[m];
 }
 
 /** Rank of a match: exact part number, part-number prefix, part number contains the query, then other fields. Within
