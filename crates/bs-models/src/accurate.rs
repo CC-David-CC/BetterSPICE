@@ -234,17 +234,34 @@ fn prepare_inner(c: &Circuit, base_dir: &Path, ac_source: Option<&str>, converte
                     }
                 }
                 let mut ties = vec![];
+                let mut case_pins = vec![];
+                let pin_names = lib.subckts[si].pins.clone();
                 let nodes: Vec<String> = nodes
                     .into_iter()
                     .enumerate()
                     .map(|(k, n)| {
                         n.unwrap_or_else(|| {
                             let nn = format!("{id_clean}_nc{k}");
-                            ties.push(format!("R{id_clean}_NC{k} {nn} 0 1e9\n"));
+                            // power-MOSFET thermal node (Infineon `drain gate source Tj Tcase`: volts = °C): the case
+                            // held at 25 °C like the validation benches; on 1 GΩ it floated and the models diverged
+                            // (V(D) = 4.8e10 V, "out of range for ^")
+                            if pin_names.get(k).map(|p| matches!(p.to_ascii_lowercase().as_str(), "tcase" | "tc" | "t_case" | "tamb" | "ta")).unwrap_or(false) {
+                                case_pins.push(pin_names[k].clone());
+                                inst.push_str(&format!("V{id_clean}_TC{k} {nn} 0 25\n"));
+                            } else {
+                                ties.push(format!("R{id_clean}_NC{k} {nn} 0 1e9\n"));
+                            }
                             nn
                         })
                     })
                     .collect();
+                if !case_pins.is_empty() {
+                    diags.push(warn(
+                        format!("{}: thermal pin {} of {} held at 25 °C (ideal heatsink).", p.id, case_pins.join(", "), model),
+                        "Draw the part with its own pins to model the heatsink.",
+                        &p.id,
+                    ));
+                }
                 if !ties.is_empty() {
                     diags.push(warn(
                         format!("{}: {} subcircuit pin(s) of {} are not connected by the pin map; tied to ground through 1 GΩ.", p.id, ties.len(), model),

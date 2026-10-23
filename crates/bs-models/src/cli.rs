@@ -333,6 +333,7 @@ fn reshard(opts: &[(String, String)]) -> i32 {
     let (params, pb) = load_all_records(&pd);
     let mut kept = (0usize, 0usize);
     let mut rebench = 0usize;
+    let mut sanitized = 0usize;
     let mut kinds_now = std::collections::BTreeSet::new();
     let mut ids_seen = std::collections::HashSet::new();
     let mut by_kind: BTreeMap<String, (BTreeMap<String, Value>, BTreeMap<String, Value>)> = BTreeMap::new();
@@ -357,7 +358,11 @@ fn reshard(opts: &[(String, String)]) -> i32 {
                 kept.0 += 1;
             }
             if let Some((_, p)) = params.get(&e.id) {
-                slot.1.insert(e.id.clone(), p.clone());
+                let mut p = p.clone();
+                if pool::sanitize_fit(&mut p) {
+                    sanitized += 1;
+                }
+                slot.1.insert(e.id.clone(), p);
                 kept.1 += 1;
             }
         }
@@ -384,7 +389,7 @@ fn reshard(opts: &[(String, String)]) -> i32 {
     let _ = write_index(&sd);
     let missing = ids_seen.iter().filter(|i| !status.contains_key(*i)).count() + rebench;
     println!(
-        "models reshard: status {} -> {} records ({} dropped, {:.1} -> {:.1} MB), params {} -> {} ({:.1} -> {:.1} MB); {missing} catalog entries ({rebench} that changed kind) have no status yet (run `bspice models validate`)",
+        "models reshard: status {} -> {} records ({} dropped, {:.1} -> {:.1} MB), params {} -> {} ({:.1} -> {:.1} MB); {missing} catalog entries ({rebench} that changed kind) have no status yet (run `bspice models validate`); {sanitized} fits sanitised",
         status.len(), kept.0, status.len() - kept.0, sb as f64 / 1e6, dir_json_bytes(&sd) as f64 / 1e6, params.len(), kept.1, pb as f64 / 1e6, dir_json_bytes(&pd) as f64 / 1e6
     );
     0

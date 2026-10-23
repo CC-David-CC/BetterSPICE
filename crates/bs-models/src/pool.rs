@@ -336,6 +336,7 @@ pub fn params_record(o: &Outcome) -> Option<Value> {
             // why the direct map of a .model card was not good enough
             v["note"] = json!(format!("{} Direct map: {}", v["note"].as_str().unwrap_or(""), mp.note));
         }
+        sanitize_fit(&mut v);
         return Some(v);
     }
     let mp = o.mapped.as_ref()?;
@@ -354,6 +355,55 @@ pub fn params_record(o: &Outcome) -> Option<Value> {
         v["note"] = json!(note);
     }
     Some(v)
+}
+
+/// Keep fitted live-view parameters inside what a real part can have. The benches measure whatever the vendor
+/// macromodel does, and some measurements are artefacts: an op-amp model without slew limiting measured 3e242 V/s,
+/// a broken supply bench 2.5e71 A of quiescent current, an instrumentation amplifier (INA122) "fitted" as an op-amp
+/// with an open-loop gain of 5. Out-of-range values are dropped (the engine default applies) or capped, a fixed-gain
+/// part loses its op-amp fit (class accurate-only: the library places it with its own pins, Simulate runs the vendor
+/// model), and `note` says what was changed. Returns true when the record changed.
+pub fn sanitize_fit(rec: &mut Value) -> bool {
+    let ty = rec.get("type").and_then(|t| t.as_str()).unwrap_or("").to_string();
+    let Some(p) = rec.get_mut("params").and_then(|p| p.as_object_mut()) else { return false };
+    let num = |p: &Map<String, Value>, k: &str| p.get(k).and_then(|v| v.as_f64());
+    let mut notes: Vec<String> = vec![];
+    if ty == "opamp" {
+        if let Some(g) = num(p, "gain").filter(|g| *g < 100.0) {
+            let note = format!("Not an op-amp in the live view: the vendor model's open-loop gain is {g:.3} (a fixed-gain or instrumentation amplifier); Simulate runs the vendor model.");
+            *rec = json!({ "type": "", "class": "accurate-only", "params": {}, "note": note });
+            return true;
+        }
+        match num(p, "slew") {
+            Some(s) if !s.is_finite() || s > 1e11 => {
+                p.insert("slew".into(), json!(1e11));
+                notes.push(format!("slew {s:.3e} V/s capped at 1e11 (the vendor model does not limit it)"));
+            }
+            Some(s) if s < 100.0 => {
+                p.remove("slew");
+                notes.push(format!("slew {s:.3e} V/s dropped (bench artefact)"));
+            }
+            _ => {}
+        }
+        if let Some(g) = num(p, "gbw").filter(|g| *g < 10.0 || *g > 1e11) {
+            p.remove("gbw");
+            notes.push(format!("gbw {g:.3e} Hz dropped (bench artefact)"));
+        }
+        if let Some(v) = num(p, "vos").filter(|v| v.abs() > 0.05) {
+            p.remove("vos");
+            notes.push(format!("vos {v:.3e} V dropped (more than 50 mV: bench artefact)"));
+        }
+    }
+    if let Some(i) = num(p, "iq").filter(|i| !i.is_finite() || *i > 1.0 || *i < 0.0) {
+        p.remove("iq");
+        notes.push(format!("iq {i:.3e} A dropped (bench artefact)"));
+    }
+    if notes.is_empty() {
+        return false;
+    }
+    let old = rec.get("note").and_then(|n| n.as_str()).unwrap_or("").to_string();
+    rec["note"] = json!(format!("{old} Sanitised: {}.", notes.join("; ")).trim().to_string());
+    true
 }
 
 /// 6 significant digits (keeps the shards small).
@@ -376,6 +426,23 @@ mod tests {
 
     fn records(ids: std::ops::Range<usize>) -> BTreeMap<String, Value> {
         ids.map(|i| (format!("{i:016x}"), json!({ "type": "npn", "params": { "is": 1e-14, "bf": i }, "class": "exact" }))).collect()
+    }
+
+    #[test]
+    fn fits_are_kept_physical() {
+        // HA5004 measured 3e242 V/s, an iq of 2.5e71 A, INA122 fitted as an op-amp with gain 5
+        let mut a = json!({ "type": "opamp", "class": "approx", "params": { "gain": 9133.0, "gbw": 4e8, "slew": 2.99e242, "iq": 2.46e71, "vos": -0.003 }, "note": "fit" });
+        assert!(sanitize_fit(&mut a));
+        assert_eq!(a["params"]["slew"], json!(1e11));
+        assert!(a["params"].get("iq").is_none() && a["params"]["vos"] == json!(-0.003));
+        assert!(a["note"].as_str().unwrap().contains("Sanitised"), "{a}");
+        assert!(!sanitize_fit(&mut a), "idempotent");
+        let mut ina = json!({ "type": "opamp", "class": "approx", "params": { "gain": 5.1, "gbw": 3e5 }, "pinmap": [0, 1, 2, 3, 4] });
+        assert!(sanitize_fit(&mut ina));
+        assert_eq!(ina["class"], json!("accurate-only"));
+        assert!(ina.get("pinmap").is_none());
+        let mut ok = json!({ "type": "opamp", "class": "approx", "params": { "gain": 2e5, "gbw": 1e7, "slew": 4.5e6, "iq": 5e-4, "vos": 3e-4 } });
+        assert!(!sanitize_fit(&mut ok));
     }
 
     #[test]

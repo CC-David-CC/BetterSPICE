@@ -1,12 +1,12 @@
 {
- "generated": "2026-10-23T15:40:26Z",
+ "generated": "2026-10-23T16:13:11Z",
  "total": 350123,
  "kinds": {
-  "other": 200976,
+  "other": 201064,
   "nmos": 30696,
   "diode": 24713,
   "npn": 19894,
-  "zener": 14013,
+  "zener": 13925,
   "opamp": 12596,
   "pnp": 11655,
   "regulator": 9060,
@@ -176,7 +176,7 @@
   },
   "other": {
    "ltspice": 52716,
-   "pspice": 95930,
+   "pspice": 96018,
    "generic": 52125,
    "hspice": 205
   },
@@ -213,7 +213,7 @@
    "pspice": 44
   },
   "zener": {
-   "pspice": 3538,
+   "pspice": 3450,
    "ltspice": 5032,
    "generic": 5430,
    "hspice": 13

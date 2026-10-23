@@ -58,6 +58,14 @@ for (const q of ['', 'lm317']) {
   }
 }
 out.errors = takeErrors();
+// a shard that fails to load must be reported above the results, not skipped silently
+await page.setRequestInterception(true);
+page.on('request', rq => (rq.url().includes('models-led.json') ? rq.respond({ status: 500, body: 'x' }) : rq.continue()));
+await boot();
+await setQuery('led');
+await page.waitForFunction(() => [...document.querySelectorAll('.lib .rh')].some(e => /did not load/.test(e.textContent)), { timeout: 60000 }).then(() => { out.shardErrorShown = true; }, () => { out.shardErrorShown = false; });
+out.shardErrorText = await page.evaluate(() => [...document.querySelectorAll('.lib .rh')].map(e => e.textContent).find(t => /did not load/.test(t)) ?? '');
+takeErrors();
 console.log(JSON.stringify(out, null, 1));
 writeJson('library-perf', out);
 await browser.close();
