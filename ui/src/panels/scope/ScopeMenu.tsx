@@ -8,7 +8,8 @@ import { popouts, popOut, sendScope, homeOf } from './popout';
 import { setWindow, traces, clearTraces } from '@/state/sim';
 import * as C from '@/state/circuit';
 import { scopeTab } from '@/state/ui';
-import { downloadText, csvField } from '@/shell/files';
+import { csvField } from '@/shell/files';
+import { saveCsv } from '@/panels/analysis/AnalysisView';
 
 export interface MenuTrace { name: string; unit: string; values: ArrayLike<number> }
 
@@ -51,7 +52,8 @@ export function ScopeMenu({ at, doc, home, scope, count, traces: list, x, onClos
   const exportCsv = () => {
     const rows = ['t,' + list.map(t => csvField(`${t.name} (${t.unit})`)).join(',')];
     for (let k = 0; k < x.length; k++) rows.push([Number(x[k]).toPrecision(9), ...list.map(t => (isFinite(t.values[k]) ? t.values[k].toPrecision(7) : ''))].join(','));
-    downloadText(`scope${scope + 1}.csv`, rows.join('\n'), 'text/csv');
+    // the Save dialog in the desktop app (a webview download has nowhere to go), a download in the browser
+    saveCsv(`scope${scope + 1}.csv`, rows.join('\n'));
   };
   const win = traces.peek().window;
   const others = Array.from({ length: count }, (_, i) => i).filter(i => i !== scope);

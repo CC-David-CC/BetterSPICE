@@ -753,6 +753,12 @@ fn normalise_vec_name(raw: &str) -> (String, String) {
     if let Some(dev) = lower.strip_suffix("#branch") {
         return (format!("I({})", dev.to_ascii_uppercase()), "A".into());
     }
+    // a saved device current (`.save @r1[i]`, `@d1[id]`): the element's current, named like a branch current
+    if let Some(dev) = lower.strip_prefix('@').and_then(|s| s.strip_suffix("[i]").or_else(|| s.strip_suffix("[id]"))) {
+        if !dev.contains('.') {
+            return (format!("I({})", dev.to_ascii_uppercase()), "A".into());
+        }
+    }
     if lower.starts_with("i(") || lower.starts_with('@') {
         return (raw.to_ascii_uppercase(), "A".into());
     }
@@ -910,6 +916,19 @@ mod tests {
             return false;
         }
         true
+    }
+
+    /// Result names: node voltages V(NAME), branch and saved device currents I(ELEMENT), subcircuit-internal
+    /// devices keep their raw name (the UI filters those out).
+    #[test]
+    fn vector_names_normalise() {
+        assert_eq!(normalise_vec_name("out"), ("V(OUT)".into(), "V".into()));
+        assert_eq!(normalise_vec_name("v(ina_ref_1k)"), ("V(INA_REF_1K)".into(), "V".into()));
+        assert_eq!(normalise_vec_name("v1#branch"), ("I(V1)".into(), "A".into()));
+        assert_eq!(normalise_vec_name("@r2[i]"), ("I(R2)".into(), "A".into()));
+        assert_eq!(normalise_vec_name("@dd1[id]"), ("I(DD1)".into(), "A".into()));
+        assert_eq!(normalise_vec_name("@r.xu1.r3[i]"), ("@R.XU1.R3[I]".into(), "A".into()));
+        assert_eq!(normalise_vec_name("i(l1)"), ("I(L1)".into(), "A".into()));
     }
 
     /// RC low-pass step response: v(out)(t) = 1 - exp(-t / RC), RC = 1 ms.

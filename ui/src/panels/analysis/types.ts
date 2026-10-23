@@ -2,16 +2,25 @@
 export type AnalysisKind = 'tran' | 'ac' | 'dc' | 'op' | 'step' | 'fft';
 
 export interface Series { name: string; unit: string; values: Float32Array | Float64Array | number[]; color?: string }
-/** x axis values in `t` (time, frequency or swept value). */
-export interface Waves { t: Float32Array | Float64Array | number[]; xUnit?: string; xLog?: boolean; series: Series[] }
+/** x axis values in `t` (time, frequency or swept value). `series` is what the plot shows: the circuit's probes and
+ *  the cross-probed traces; `all` is every signal the engine returned (the "All signals" view), absent when the run
+ *  only computed the probed ones. */
+export interface Waves { t: Float32Array | Float64Array | number[]; xUnit?: string; xLog?: boolean; series: Series[]; all?: Series[] }
 
-export interface BodeResult { f: Float64Array; series: { name: string; magDb: Float64Array; phaseDeg: Float64Array }[] }
+export interface BodeSeries { name: string; magDb: Float64Array; phaseDeg: Float64Array }
+export interface BodeResult { f: Float64Array; series: BodeSeries[]; all?: BodeSeries[] }
 export interface OpResult { rows: { name: string; value: number; unit: string }[] }
 
 export type AnalysisResult = (
   | { kind: 'tran' | 'dc' | 'step' | 'fft'; waves: Waves; elapsedMs: number }
   | { kind: 'ac'; bode: BodeResult; elapsedMs: number }
   | { kind: 'op'; op: OpResult; elapsedMs: number }
-) & { /** produced by the preview generator, not the engine */ synthetic?: boolean };
+) & {
+  /** produced by the preview generator, not the engine */ synthetic?: boolean;
+  /** an accurate-mode (ngspice, vendor models) run */ ngspice?: boolean;
+  /** a long accurate-mode run kept only the probed signals: a cross-probed trace needs another run */ limited?: boolean;
+  /** labels of probes / traces the result has no signal for (shown under the plot, never dropped silently) */ missing?: string[];
+  /** a setup choice this run could not honour, shown under the plot */ note?: string;
+};
 
 export type Params = Record<string, string>;

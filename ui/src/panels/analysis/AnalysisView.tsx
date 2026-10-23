@@ -1,12 +1,14 @@
 // Analysis view (mode switch): analysis kind bar, run / setup, waveform viewer with panes, cursors, Bode, FFT, OP table.
 import { analysisOut, popOut, dockBack } from '@/panels/scope/popout';
 import { useMemo, useState } from 'preact/hooks';
-import { openDialog, viewMode } from '@/state/ui';
+import { openDialog, viewMode, showToast } from '@/state/ui';
+import * as D from '@/agent/desktop';
 import { Icon } from '@/shell/icons';
 import { eng } from '@/shell/format';
 import { downloadText, csvField } from '@/shell/files';
 import { WaveView, type Pane } from './WaveView';
-import { analysisKind, analysisResult, analysisBusy, analysisError, runStatus, runCurrentAnalysis, cancelAnalysis, hoverTrace, extraProbes, clearExtraTraces } from './state';
+import { analysisKind, analysisResult, analysisBusy, analysisError, runStatus, runCurrentAnalysis, cancelAnalysis, hoverTrace, extraProbes, removeExtraTraces, showAllSignals, setShowAll } from './state';
+import { NO_PROBES_HINT } from './probed';
 import { KIND_LABEL, kindInText } from './fields';
 import { analysisProgress } from './engineRun';
 import type { AnalysisKind, BodeResult, Waves } from './types';
@@ -52,11 +54,70 @@ function panesByUnit(w: Waves): Pane[] {
   return [...map.values()];
 }
 
+/** Save a CSV: the Save dialog in the desktop app, a download in the browser (analysis plots, OP table, live scopes). */
+export async function saveCsv(name: string, text: string) {
+  try {
+    if (D.isDesktop()) { const p = await D.saveFile(text, null, name, [{ name: 'CSV', extensions: ['csv'] }]); if (p) showToast(`Saved ${p}`); }
+    else { downloadText(name, text, 'text/csv'); showToast(`Saved ${name}`); }
+  } catch (e) { showToast(`Could not save ${name}: ${(e as Error).message || e}`, 6000); }
+}
+
+/** The plot as a PNG (canvas + legend), downloaded. */
+export function exportPlotPng(host: Element | null, kind: string) {
+  const cv = host?.querySelector<HTMLCanvasElement>('canvas[aria-label="Waveform plot"]');
+  if (!cv) { showToast('Nothing to export: run an analysis first.'); return; }
+  const names = [...(host!.querySelectorAll('.wave-legend .lg') as NodeListOf<HTMLElement>)].map(e => ({ text: e.textContent ?? '', colour: getComputedStyle(e.querySelector('i')!).backgroundColor }));
+  const dpr = cv.width / Math.max(1, cv.clientWidth);
+  const lh = names.length ? 22 * dpr : 0;
+  const out = document.createElement('canvas');
+  out.width = cv.width; out.height = cv.height + lh;
+  const g = out.getContext('2d')!;
+  g.fillStyle = getComputedStyle(document.documentElement).getPropertyValue('--scope-bg').trim() || '#fff';
+  g.fillRect(0, 0, out.width, out.height);
+  g.font = `${11 * dpr}px Barlow, sans-serif`; g.textBaseline = 'middle';
+  let x = 8 * dpr;
+  for (const n of names) {
+    g.fillStyle = n.colour; g.fillRect(x, lh / 2 - 4 * dpr, 12 * dpr, 8 * dpr); x += 16 * dpr;
+    g.fillStyle = getComputedStyle(document.documentElement).getPropertyValue('--text').trim() || '#222'; g.fillText(n.text, x, lh / 2); x += g.measureText(n.text).width + 14 * dpr;
+  }
+  g.drawImage(cv, 0, lh);
+  out.toBlob(b => {
+    if (!b) { showToast('Could not encode the PNG.'); return; }
+    const url = URL.createObjectURL(b), a = document.createElement('a');
+    a.href = url; a.download = `${kind}.png`; document.body.appendChild(a); a.click(); a.remove();
+    setTimeout(() => URL.revokeObjectURL(url), 1000);
+    showToast(`Saved ${kind}.png`);
+  }, 'image/png');
+}
+
 function toCsv(x: ArrayLike<number>, xName: string, cols: { name: string; values: ArrayLike<number> }[]): string {
   const lines = [[xName, ...cols.map(c => c.name)].map(csvField).join(',')];
   const step = Math.max(1, Math.floor(x.length / 200000));
   for (let i = 0; i < x.length; i += step) lines.push([x[i], ...cols.map(c => c.values[i])].join(','));
   return lines.join('\n');
+}
+
+const OP_PAGE = 300;
+/** Most traces "All signals" draws at once. */
+const ALL_CAP = 120;
+/** Operating-point table: every row (probes first), filterable; a board-sized circuit (thousands of rows) renders the
+ *  first rows until asked, so the table appears at once. */
+function OpTable({ rows, note }: { rows: { name: string; value: number; unit: string }[]; note?: string }) {
+  const [q, setQ] = useState('');
+  const [all, setAll] = useState(false);
+  const f = q.trim().toLowerCase();
+  const hit = f ? rows.filter(x => x.name.toLowerCase().includes(f)) : rows;
+  const show = all ? hit : hit.slice(0, OP_PAGE);
+  return (
+    <div class="op-wrap">
+      {note && <div class="op-more op-note" role="note">{note}</div>}
+      {rows.length > 12 && <input class="op-filter" type="search" placeholder={`Filter ${rows.length.toLocaleString('en-US')} values (net, part)`} aria-label="Filter the operating point" value={q} onInput={e => setQ((e.currentTarget as HTMLInputElement).value)} />}
+      <table class="meas op"><thead><tr><th>Quantity</th><th>Value</th></tr></thead>
+        <tbody>{show.map(row => <tr key={row.name}><td class="m-id">{row.name}</td><td class="fig">{eng(row.value, row.unit, 4)}</td></tr>)}</tbody></table>
+      {hit.length > show.length && <button class="linkbtn op-more" onClick={() => setAll(true)}>Show all {hit.length.toLocaleString('en-US')} rows</button>}
+      {f && !hit.length && <div class="op-more">Nothing matches "{q}".</div>}
+    </div>
+  );
 }
 
 const KINDS: AnalysisKind[] = ['tran', 'ac', 'dc', 'op', 'step', 'fft'];
@@ -78,18 +139,32 @@ function AnalysisBody({ popout }: { popout?: number }) {
   const [cursors, setCursors] = useState(false);
   const [reset, setReset] = useState(0);
   const [split, setSplit] = useState(true);
-  const view = useMemo(() => {
+  const all = showAllSignals.value;
+  // the plot shows the probes (and cross-probed traces); "All signals" shows everything the run returned
+  const shown = useMemo(() => {
     if (!r || r.kind === 'op') return null;
-    if (r.kind === 'ac') return { x: r.bode.f, xUnit: 'Hz', xLog: true, panes: bodePanes(r.bode) };
-    const panes = split ? panesByUnit(r.waves) : [{ series: r.waves.series }];
-    return { x: r.waves.t, xUnit: r.waves.xUnit ?? 's', xLog: !!r.waves.xLog, panes };
-  }, [r, split]);
+    // "All signals" on a board-sized circuit is thousands of traces (seconds per redraw, an unreadable legend):
+    // the first ALL_CAP are drawn and the note says how many there are
+    if (r.kind === 'ac') return { ...r.bode, series: all && r.bode.all ? r.bode.all.slice(0, ALL_CAP) : r.bode.series };
+    return { ...r.waves, series: all && r.waves.all ? r.waves.all.slice(0, ALL_CAP) : r.waves.series };
+  }, [r, all]);
+  const view = useMemo(() => {
+    if (!r || !shown || !shown.series.length) return null;
+    if (r.kind === 'ac') return { x: r.bode.f, xUnit: 'Hz', xLog: true, panes: bodePanes(shown as BodeResult) };
+    const w = shown as Waves;
+    const panes = split ? panesByUnit(w) : [{ series: w.series }];
+    return { x: w.t, xUnit: w.xUnit ?? 's', xLog: !!w.xLog, panes };
+  }, [r, shown, split]);
+  const allCount = r && r.kind !== 'op' ? (r.kind === 'ac' ? r.bode.all?.length : r.waves.all?.length) : undefined;
+  const canAll = !!r && (r.kind === 'tran' || r.kind === 'dc' || (r.kind === 'ac' && !!r.bode.all));
 
+  // exports what the plot shows
   const exportCsv = () => {
-    if (!r || r.kind === 'op') return;
-    if (r.kind === 'ac') downloadText('bode.csv', toCsv(r.bode.f, 'f', r.bode.series.flatMap(s => [{ name: s.name + ' dB', values: s.magDb }, { name: s.name + ' deg', values: s.phaseDeg }])), 'text/csv');
-    else downloadText(`${r.kind}.csv`, toCsv(r.waves.t, r.waves.xUnit ?? 'x', r.waves.series), 'text/csv');
+    if (!r || !shown) return;
+    if (r.kind === 'ac') saveCsv('bode.csv', toCsv(r.bode.f, 'f', (shown as BodeResult).series.flatMap(s => [{ name: s.name + ' dB', values: s.magDb }, { name: s.name + ' deg', values: s.phaseDeg }])));
+    else if (r.kind !== 'op') saveCsv(`${r.kind}.csv`, toCsv(r.waves.t, r.waves.xUnit ?? 'x', (shown as Waves).series));
   };
+  const exportOpCsv = () => { if (r?.kind === 'op') saveCsv('operating-point.csv', ['Quantity,Value,Unit', ...r.op.rows.map(x => [csvField(x.name), x.value, x.unit].join(','))].join('\n')); };
 
   const points = r && r.kind !== 'op' ? (r.kind === 'ac' ? r.bode.f.length : r.waves.t.length) : 0;
   return (
@@ -134,8 +209,11 @@ function AnalysisBody({ popout }: { popout?: number }) {
         <button class={'tb' + (cursors ? ' on' : '')} title="Cursors" aria-label="Cursors" aria-pressed={cursors} onClick={() => setCursors(!cursors)}><Icon name="cursor" /></button>
         <button class={'tb' + (split ? ' on' : '')} title="One pane per unit" aria-label="One pane per unit" aria-pressed={split} onClick={() => setSplit(!split)}><Icon name="pane" /></button>
         <button class="tb" title="Fit" aria-label="Fit" onClick={() => setReset(reset + 1)}><Icon name="fit" /></button>
-        <button class="tb" title="Export CSV" aria-label="Export CSV" disabled={!view} onClick={exportCsv}><Icon name="download" /></button>
-        {extraProbes.value.length > 0 && <button class="btn2 sm" onClick={() => { clearExtraTraces(); runCurrentAnalysis(); }}>Remove {extraProbes.value.length} probed trace{extraProbes.value.length > 1 ? 's' : ''}</button>}
+        <button class="tb" title="Export CSV" aria-label="Export CSV" disabled={!view && r?.kind !== 'op'} onClick={r?.kind === 'op' ? exportOpCsv : exportCsv}><Icon name="download" /></button>
+        <button class="tb wide-tb" title="Save the plot as a PNG image" aria-label="Export PNG" disabled={!view} onClick={e => exportPlotPng((e.currentTarget as HTMLElement).closest('main.analysis'), r?.kind ?? 'plot')}>PNG</button>
+        <button class={'btn2 sm' + (all ? ' on' : '')} aria-pressed={all} disabled={!canAll && !all} title={all ? 'Plot only the probes again' : 'Plot every node voltage and current of the run (off: only the probes)'}
+          onClick={() => setShowAll(!all)}>{all ? 'Probes only' : `All signals${allCount ? ` (${allCount})` : ''}`}</button>
+        {extraProbes.value.length > 0 && <button class="btn2 sm" onClick={removeExtraTraces}>Remove {extraProbes.value.length} probed trace{extraProbes.value.length > 1 ? 's' : ''}</button>}
         <span class="an-hint">{viewMode.value === 'split' ? 'Click a net or part on the schematic to add its trace · ' : ''}Drag to zoom a box · wheel zooms · Ctrl drag pans · double-click resets</span>
       </div>
       {r?.kind === 'ac' && (() => { const m = bodeMargins(r.bode); if (!m) return null; return (
@@ -149,13 +227,14 @@ function AnalysisBody({ popout }: { popout?: number }) {
         </div>); })()}
       <div class="an-body">
         {!r && <div class="an-empty"><b>No results yet</b><span>Press Simulate (F5) for a transient, or pick an analysis above and press Run.</span></div>}
-        {r?.kind === 'op' && (
-          <div class="op-wrap">
-            <table class="meas op"><thead><tr><th>Quantity</th><th>Value</th></tr></thead>
-              <tbody>{r.op.rows.map(row => <tr key={row.name}><td class="m-id">{row.name}</td><td class="fig">{eng(row.value, row.unit, 4)}</td></tr>)}</tbody></table>
-          </div>
+        {r?.kind === 'op' && <OpTable rows={r.op.rows} note={r.note} />}
+        {r && shown && !shown.series.length && (
+          <div class="an-empty an-noprobe" role="status"><b>{NO_PROBES_HINT}</b>
+            <span>{r.missing?.length ? `The run has no signal for ${r.missing.join(', ')}. ` : ''}{canAll && !all ? <>Or <button class="linkbtn" onClick={() => setShowAll(true)}>show all signals{allCount ? ` (${allCount})` : ''}</button>.</> : ''}</span></div>
         )}
         {view && <WaveView x={view.x} xUnit={view.xUnit} xLog={view.xLog} panes={view.panes} cursors={cursors} resetKey={reset} legend onSeriesHover={hoverTrace} />}
+        {view && ((!all && r?.missing?.length) || r?.note) ? <div class="an-missing" role="note">{!all && r?.missing?.length ? `Not in this run: ${r.missing.join(', ')}` : ''}{!all && r?.missing?.length && r?.note ? ' · ' : ''}{r?.note ?? ''}</div> : null}
+        {view && all && (allCount ?? 0) > ALL_CAP ? <div class="an-missing" role="note">Showing {ALL_CAP} of {allCount!.toLocaleString('en-US')} signals: click a net or part to plot it, or press P to probe it</div> : null}
       </div>
     </main>
   );

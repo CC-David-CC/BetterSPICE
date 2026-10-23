@@ -34,7 +34,7 @@ export const FIELDS: Record<AnalysisKind, Field[]> = {
     { key: 'fStart', label: 'Start frequency', unit: 'Hz', def: '1', help: 'Lowest frequency in the sweep.' },
     { key: 'fStop', label: 'Stop frequency', unit: 'Hz', def: '1Meg', help: 'Highest frequency in the sweep.' },
     { key: 'ppd', label: 'Points per decade', def: '50', help: 'How many frequencies are computed per factor of ten. More points give smoother curves.' },
-    { key: 'out', label: 'Output node', def: '', help: 'Net name to plot, e.g. VOUT or V(VOUT). Empty plots every named net.' },
+    { key: 'out', label: 'Output node', def: '', help: 'Also plot this net, e.g. VOUT or V(VOUT). The plot always shows the probes (press P and click a net to add one).' },
   ],
   dc: [
     { key: 'source', label: 'Swept source', def: 'V1', help: 'The voltage or current source whose value is stepped.' },
@@ -50,9 +50,10 @@ export const FIELDS: Record<AnalysisKind, Field[]> = {
     { key: 'param', label: 'Parameter', def: '', ph: 'part.key, for example R1.r', help: 'Which part value to vary, written as part.key, for example R1.r or C1.c. Defaults to the first resistor of the circuit.' },
     { key: 'values', label: 'Values', def: '100, 220, 470, 1k, 2.2k', help: 'Comma-separated list of values, one run each.' },
     { key: 'base', label: 'Analysis to repeat', def: 'tran', options: ['tran', 'ac', 'dc'], help: 'The analysis that runs once per value with its own settings from its tab.' },
+    { key: 'signal', label: 'Probe to plot', def: '', ph: 'empty: every probe', help: 'The probe label to compare across the values, for example V out. Empty plots every probe once per value.' },
   ],
   fft: [
-    { key: 'signal', label: 'Signal', def: 'V rect', help: 'The transient waveform to analyse.' },
+    { key: 'signal', label: 'Signal', def: '', ph: 'empty: the first probe', help: 'The probe (its label) whose transient waveform is analysed.' },
     { key: 'window', label: 'Window', def: 'hann', options: ['hann', 'blackman', 'rect'], help: 'Tapers the capture edges to reduce leakage. Hann is a good default; rect keeps exact amplitudes for periodic signals.' },
     { key: 'points', label: 'Points', def: '65536', options: ['4096', '16384', '65536', '262144'], help: 'Number of samples resampled from the waveform. More points give finer frequency resolution.' },
     { key: 'from', label: 'Use data from', unit: 's', def: '100m', help: 'Skips start-up transients: only data after this time is analysed.' },

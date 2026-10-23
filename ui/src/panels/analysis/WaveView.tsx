@@ -31,6 +31,8 @@ export interface WaveViewProps {
   onContextMenu?: (e: MouseEvent) => void;
 }
 
+/** Most rows the hover readout lists (the cursor table lists every trace). */
+const TIP_ROWS = 16;
 const PAD_L = 56, PAD_R = 14, PAD_T = 10, PAD_B = 24, GAP = 18;
 type Range = [number, number];
 
@@ -271,14 +273,15 @@ export function WaveView(props: WaveViewProps) {
         {hov && n > 0 && allSeries.length > 0 && (() => {
           const tx = toX(hov[0]);
           const flip = hov[0] > size.w - 230;
-          const top = Math.max(4, Math.min(hov[1] + 12, size.h - 26 - 19 * (allSeries.length + 1)));
+          const top = Math.max(4, Math.min(hov[1] + 12, size.h - 26 - 19 * (Math.min(allSeries.length, TIP_ROWS + 1) + 1)));
           return (
             <div class={'wave-tip' + (flip ? ' flip' : '')} style={{ left: `${flip ? hov[0] - 12 : hov[0] + 12}px`, top: `${top}px` }} aria-hidden="true">
               <div class="wt-x">{live ? (Math.abs(tx - fullX[1]) < (vx[1] - vx[0]) * 1e-3 ? 'now' : eng(tx - fullX[1], xUnit, 4)) : eng(tx, xUnit, 4)}</div>
-              {allSeries.map(({ s, ci }) => {
+              {allSeries.slice(0, TIP_ROWS).map(({ s, ci }) => {
                 const v = interpAt(x, s.values, tx);
                 return <div key={s.name + ci} class="wt-row"><i style={{ background: seriesColor(host.current ?? document.body, s, ci) }} /><span>{s.name}</span><b>{isFinite(v) ? eng(v, s.unit, 4) : '–'}</b></div>;
               })}
+              {allSeries.length > TIP_ROWS && <div class="wt-row"><span>… {allSeries.length - TIP_ROWS} more (cursors list them all)</span></div>}
             </div>
           );
         })()}
@@ -295,7 +298,7 @@ export function WaveView(props: WaveViewProps) {
               {xUnit === 's' && <tr><td>1/Δ</td><td /><td /><td>{eng(1 / Math.abs(cur[1] - cur[0] || 1e-30), 'Hz')}</td></tr>}
               {allSeries.map(({ s, ci }) => {
                 const a = interpAt(x, s.values, cur[0]), b = interpAt(x, s.values, cur[1]);
-                return <tr key={s.name + ci}><td><i class="sw" style={{ background: `var(${TRVARS[ci % 6]})` }} />{s.name}</td><td>{eng(a, s.unit)}</td><td>{eng(b, s.unit)}</td><td>{eng(b - a, s.unit)}</td></tr>;
+                return <tr key={s.name + ci}><td><i class="sw" style={{ background: s.color ?? `var(${TRVARS[ci % 6]})` }} />{s.name}</td><td>{eng(a, s.unit)}</td><td>{eng(b, s.unit)}</td><td>{eng(b - a, s.unit)}</td></tr>;
               })}
             </tbody>
           </table>
