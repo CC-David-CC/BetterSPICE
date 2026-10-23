@@ -859,6 +859,22 @@ try {
     check('typing 2k2 sets 2.2 kΩ', r2 === 2200, String(r2));
   });
 
+  /* ---------------------------------------------------------- File → Open of a damaged file */
+  await run('open damaged file', async () => {
+    const os = await import('node:os');
+    const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'bs-e2e-open-'));
+    const f = path.join(dir, 'damaged.bsc');
+    fs.writeFileSync(f, '{"bsc":1, broken');
+    await ev(() => window.__bsEditor.canvas.focus());
+    const chooser = page.waitForFileChooser({ timeout: 5000 });
+    await key('o', ['Control']);
+    await (await chooser).accept([f]);
+    await sleep(1200);
+    const t = await ev(() => document.getElementById('toast')?.textContent ?? '');
+    fs.rmSync(dir, { recursive: true, force: true });
+    check('opening a damaged .bsc says why at once (toast), not only as a diagnostic', /Cannot open damaged\.bsc: The file is not valid JSON/.test(t), t);
+  });
+
   /* ---------------------------------------------------------- saved state follows undo / redo */
   await run('dirty after undo', async () => {
     const r = await ev(async () => {

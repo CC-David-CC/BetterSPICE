@@ -14,6 +14,8 @@ import { hotkeysEnabled, uiRequest } from '@/editor';
 import { openCats } from '@/panels/library/Library';
 import { registerCoreCommands } from './coreCommands';
 import { installAutosave } from '@/state/autosave';
+import { docDiags } from '@/state/circuit';
+import { showToast } from '@/state/ui';
 import { isDesktop } from '@/agent/desktop';
 import { MenuBar } from './MenuBar';
 import { Toolbar } from './Toolbar';
@@ -77,6 +79,15 @@ export function App() {
     return installHotkeys(() => dialog.value !== null || openMenu.value !== null, () => !hotkeysEnabled.peek() && dialog.value === null && openMenu.value === null);
   }, []);
   // requests from the editor: double-click a part -> inspector; place a power block -> library section
+  // a file that cannot be opened / reloaded / saved: say so at once (the diagnostic alone was only a badge count)
+  useEffect(() => {
+    let seen = new Set<object>();
+    return docDiags.subscribe(list => {
+      const now = new Set<object>(list.filter(d => d.code === 'E_FILE'));
+      for (const d of now) if (!seen.has(d)) showToast((d as { message: string }).message, 8000);
+      seen = now;
+    });
+  }, []);
   useEffect(() => uiRequest.subscribe(r => {
     if (!r) return;
     if (r.kind === 'edit') requestAnimationFrame(() => document.querySelector<HTMLElement>('.insp-fields input, .insp-fields select')?.focus());
