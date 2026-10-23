@@ -9,7 +9,7 @@ import * as C from '../state/circuit';
 import * as S from '../state/sim';
 import { openFile, saveFile, isDesktop } from './file';
 import { readText } from '../agent/desktop';
-import { applyOp, previewMove, wireId, labelId, isWireId, parseWireId, elementIds } from './docops';
+import { previewMove, wireId, labelId, isWireId, parseWireId, elementIds } from './docops';
 import { layoutExtras, drawGraphics, drawConnectors, drawBuses, hitExtras, type ExtraTheme } from './extras';
 import { pathPrefix } from './flatten';
 import { CanvasPen, CATALOG, drawSymbol, ledRgb, placePartPins, useDocSymbols, type CanvasTheme } from './symbols/index';
