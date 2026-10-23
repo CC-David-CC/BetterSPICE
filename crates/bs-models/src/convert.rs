@@ -1850,13 +1850,13 @@ E1 out 0 LAPLACE {V(in)} = {2/(1+s/1k)}
 
     #[test]
     fn unsupported_is_named_with_line() {
-        let c = conv(".subckt U a b\nE1 a 0 LAPLACE {V(b)} = {exp(-s*1u)}\nA1 a b 0 0 0 0 b 0 DFLOP\n.ends\n", "U");
+        let c = conv(".subckt U a b\nE1 a 0 LAPLACE {V(b)} = {exp(-s*1u)}\nA1 a b 0 0 0 0 b 0 SAMPLEHOLD\n.ends\n", "U");
         let e: Vec<&Diag> = c.diags.iter().filter(|d| d.severity == Severity::Error).collect();
         assert_eq!(e.len(), 2, "{:?}", c.diags);
         assert_eq!(e[0].line, 2);
         assert!(e[0].message.contains("not a rational function"));
         assert_eq!(e[1].line, 3);
-        assert!(e[1].message.contains("DFLOP"));
+        assert!(e[1].message.contains("SAMPLEHOLD"));
         assert_eq!(e[1].model, "U");
     }
 }

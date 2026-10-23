@@ -1721,7 +1721,7 @@ pub fn fix_digital_params(src: &Deck) -> Option<(Deck, BTreeMap<String, usize>)>
         let mut new_toks: Vec<String> = vec![];
         let mut any = false;
         for t in &toks {
-            let Some((a, v)) = t.split_once('=') else {
+            let Some((a, v)) = t.split_once('=').filter(|_| !t.starts_with('{')) else {
                 new_toks.push(t.clone());
                 continue;
             };
