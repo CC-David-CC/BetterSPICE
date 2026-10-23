@@ -317,3 +317,99 @@ fn ac_with_an_infinite_limit_is_a_diag_not_a_panic() {
     assert_eq!(out.status.code(), Some(1), "{}{}", String::from_utf8_lossy(&out.stdout), String::from_utf8_lossy(&out.stderr));
     assert!(String::from_utf8_lossy(&out.stdout).contains("E_PARAM"));
 }
+
+fn scratch(name: &str) -> PathBuf {
+    let d = std::env::temp_dir().join(format!("bs-cli-{name}-{}", std::process::id()));
+    let _ = std::fs::remove_dir_all(&d);
+    std::fs::create_dir_all(&d).unwrap();
+    d
+}
+
+fn run(args: &[&str]) -> (Option<i32>, String, String) {
+    let o = Command::new(bin()).args(args).output().unwrap();
+    (o.status.code(), String::from_utf8_lossy(&o.stdout).into_owned(), String::from_utf8_lossy(&o.stderr).into_owned())
+}
+
+/// A .bsc saved by Notepad starts with a UTF-8 byte-order mark: validate / op reported "not valid JSON at line 1,
+/// column 1". Non-UTF-8 files and folders got "stream did not contain valid UTF-8 ... Check file permissions" and
+/// "Access is denied".
+#[test]
+fn bom_non_utf8_and_folder_inputs() {
+    let d = scratch("enc");
+    let bom = d.join("bom.bsc");
+    std::fs::write(&bom, [&[0xEF, 0xBB, 0xBF][..], std::fs::read(fixture("rc.bsc")).unwrap().as_slice()].concat()).unwrap();
+    let b = bom.to_string_lossy().to_string();
+    assert_eq!(run(&["validate", &b]).0, Some(0));
+    let (code, out, _) = run(&["op", &b]);
+    assert_eq!(code, Some(0), "{out}");
+    assert!(out.contains("\"node_v\""));
+    assert_eq!(run(&["export-spice", &b]).0, Some(0));
+
+    let latin = d.join("latin.bsc");
+    std::fs::write(&latin, b"{\"name\":\"caf\xE9\"}").unwrap();
+    let (code, out, _) = run(&["validate", &latin.to_string_lossy()]);
+    assert_eq!(code, Some(1));
+    assert!(out.contains("not UTF-8") && !out.contains("permissions"), "{out}");
+
+    let (code, out, _) = run(&["op", &d.to_string_lossy()]);
+    assert_eq!(code, Some(1));
+    assert!(out.contains("is a folder"), "{out}");
+    let _ = std::fs::remove_dir_all(&d);
+}
+
+/// A typo in a number (`--stop abc`) silently ran with the default and exited 0; `--ppd 0` was turned into 1.
+#[test]
+fn malformed_numbers_are_errors_not_defaults() {
+    let f = fixture("rc.bsc");
+    for args in [
+        vec!["tran", f.as_str(), "--stop", "abc"],
+        vec!["tran", f.as_str(), "--stop", "1m", "--max-step", "1x"],
+        vec!["ac", f.as_str(), "--ppd", "0"],
+        vec!["ac", f.as_str(), "--fstart", "low"],
+        vec!["dc", f.as_str(), "--source", "V1", "--start", "x", "--stop", "1"],
+    ] {
+        let (code, out, err) = run(&args);
+        assert_eq!(code, Some(1), "{args:?}: {out}{err}");
+        assert!(out.contains("E_PARAM"), "{args:?}: {out}");
+    }
+    // render scale, serve port, verify grid: usage errors (exit 2), and serve must not start on the default port
+    for args in [
+        vec!["render", f.as_str(), "--png", "x.png", "--scale", "abc"],
+        vec!["render", f.as_str(), "--png", "x.png", "--scale", "0"],
+        vec!["serve", "--port", "abc"],
+        vec!["serve", "--port", "99999"],
+        vec!["verify", f.as_str(), "--grid", "bogus"],
+    ] {
+        let t0 = std::time::Instant::now();
+        let (code, _, err) = run(&args);
+        assert_eq!(code, Some(2), "{args:?}: {err}");
+        assert!(t0.elapsed() < Duration::from_secs(20), "{args:?} kept running");
+    }
+    let (code, out, _) = run(&["verify-vendor", "--models", "no/such/lib"]);
+    assert_eq!(code, Some(1));
+    assert!(out.contains("is not a folder"), "{out}");
+}
+
+#[test]
+fn subcommand_help_prints_usage() {
+    let (code, out, _) = run(&["tran", "--help"]);
+    assert_eq!(code, Some(0));
+    assert!(out.contains("USAGE"));
+}
+
+/// A netlist without an analysis card "succeeded" with ngspice's constants plot (exit 0).
+#[test]
+fn ngspice_without_an_analysis_is_an_error() {
+    if bs_ngspice::find_library().is_none() {
+        return;
+    }
+    let d = scratch("ng");
+    let f = d.join("nojob.cir");
+    std::fs::write(&f, "* no job\nV1 in 0 1\nR1 in 0 1k\n.end\n").unwrap();
+    let (code, out, _) = run(&["ngspice", &f.to_string_lossy()]);
+    assert_eq!(code, Some(1), "{out}");
+    assert!(out.contains("no analysis card"), "{out}");
+    let (code, _, _) = run(&["ngspice", &f.to_string_lossy(), "--analysis", ".op"]);
+    assert_eq!(code, Some(0));
+    let _ = std::fs::remove_dir_all(&d);
+}

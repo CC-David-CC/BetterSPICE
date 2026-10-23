@@ -278,8 +278,8 @@ impl Headless {
         if self.no_save {
             return Ok(None);
         }
-        let text = serde_json::to_string_pretty(d).unwrap_or_default();
-        std::fs::write(p, text).map_err(|e| tool_err(format!("Cannot write {}: {e}. Check the file is not read-only.", p.display())))?;
+        let text = serde_json::to_string_pretty(d).map_err(|e| tool_err(format!("Cannot serialise the circuit: {e}.")))?;
+        crate::fsx::write_text(p, &text).map_err(tool_err)?;
         Ok(Some(p.to_string_lossy().to_string()))
     }
 
@@ -314,7 +314,7 @@ impl Headless {
         match name {
             "open_circuit" => {
                 let (mut doc, path) = if let Some(p) = s("path") {
-                    let text = std::fs::read_to_string(&p).map_err(|e| tool_err(format!("Cannot read {p}: {e}. Pass an absolute path or one relative to {}.", std::env::current_dir().map(|d| d.display().to_string()).unwrap_or_default())))?;
+                    let text = crate::fsx::read_text(std::path::Path::new(&p)).map_err(|e| tool_err(format!("{e} Pass an absolute path or one relative to {}.", std::env::current_dir().map(|d| d.display().to_string()).unwrap_or_default())))?;
                     let v: Value = serde_json::from_str(&text).map_err(|e| tool_err(format!("{p} is not valid JSON: {e}.")))?;
                     (v, Some(PathBuf::from(p)))
                 } else if let Some(j) = a.get("json") {
@@ -588,7 +588,7 @@ pub fn user_parts_dir() -> Result<PathBuf, hub::RpcError> {
 
 fn save_user_file(file: &str, text: &str) -> Result<String, hub::RpcError> {
     let p = user_parts_dir()?.join(file);
-    std::fs::write(&p, text).map_err(|e| tool_err(format!("Cannot write {}: {e}.", p.display())))?;
+    crate::fsx::write_text(&p, text).map_err(tool_err)?;
     Ok(p.to_string_lossy().to_string())
 }
 
