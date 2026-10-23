@@ -341,6 +341,24 @@ await test('placing a probe with a result on screen updates the plot', async che
   check(same(r.series, ['V cap', 'V in2']), `tran after placing a probe (quick re-run): ${r.series}`);
 });
 
+await test('F5 Simulate and the toolbar button plot the probes in split view', async check => {
+  await openEx(EX);
+  await ev(() => { window.__bs.A.analysisResult.value = null; window.__bs.run('view.schematic'); });
+  await page.mouse.click(800, 500); // focus the canvas (no tool active, empty area click selects nothing)
+  await page.keyboard.press('F5');
+  await sleep(300); await ev(() => window.__qa.idle()); await sleep(200);
+  const r = await ev(() => window.__qa.res());
+  const mode = await ev(() => document.querySelector('.viewsw [aria-selected="true"]')?.textContent?.trim());
+  check(r.kind === 'tran' && same(r.series, probes) && same(r.legend, probes), `F5: ${r.kind} ${r.series} legend ${r.legend}`);
+  check(/split/i.test(mode ?? ''), `view after F5: ${mode}`);
+  await ev(() => { window.__bs.A.analysisResult.value = null; });
+  const btn = await page.$('button.simbtn');
+  if (btn) { await btn.click(); await sleep(300); await ev(() => window.__qa.idle()); await sleep(200); }
+  const r2 = await ev(() => window.__qa.res());
+  check(!!btn && r2.kind === 'tran' && same(r2.series, probes), `toolbar Simulate: ${!!btn} ${r2.series}`);
+  await page.evaluate(() => window.__bs.run('view.analysis'));
+});
+
 await test('Scope (live) shows the same probes', async check => {
   await openEx(EX);
   const live = await ev(async () => { const S = window.__bsState.S; S.pause(); for (let i = 0; i < 20; i++) await S.step(50); return S.traceSeries().map(s => s.label); });
