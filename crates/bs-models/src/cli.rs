@@ -28,6 +28,8 @@ pub const USAGE: &str = "bspice models: vendor SPICE model pipeline (docs/MODELS
   bspice models stats [--kind K]          counts per kind and status from the shards
   bspice models parse <file>              models, subcircuits and diags of a library file (JSON)
   bspice models convert <file> <name>     ngspice-native deck of one model + rules + diags
+  bspice models ngrun <deck.cir> [ltpsa]  run a deck (title line first) in ngspice, native mode unless
+                                          `ltpsa`; prints the vectors or ngspice's error (bisecting crashes)
   bspice models show <mpn|id> [--kind K]  status and live-view params of a catalog model
   bspice models worker                    (internal) validation worker on stdin/stdout";
 
@@ -57,6 +59,7 @@ pub fn run(pos: &[String], opts: &[(String, String)], flags: &[String]) -> i32 {
             None => 2,
         },
         "parse" => parse_cmd(pos),
+        "ngrun" => ngrun_cmd(pos),
         "convert" => convert_cmd(pos),
         "show" => show(pos, opts),
         "help" | "--help" => {
@@ -623,6 +626,32 @@ fn convert_cmd(pos: &[String]) -> i32 {
         1
     } else {
         0
+    }
+}
+
+fn ngrun_cmd(pos: &[String]) -> i32 {
+    let Some(f) = pos.get(1) else {
+        eprintln!("bspice models ngrun <deck.cir> [ltpsa]");
+        return 2;
+    };
+    let Ok(t) = std::fs::read_to_string(f) else {
+        eprintln!("bspice models ngrun: cannot read {f}");
+        return 1;
+    };
+    // the BSPICE_MODELS_DEBUG decks end with `* ngspice: <message>`: drop it
+    let lines: Vec<String> = t.lines().take_while(|l| !l.starts_with("* ngspice: ")).map(|l| l.to_string()).collect();
+    let mode = if pos.get(2).map(|m| m == "ltpsa").unwrap_or(false) { crate::ng::Mode::Ltpsa } else { crate::ng::Mode::Native };
+    match crate::ng::run(&lines, mode, Duration::from_secs(60)) {
+        Ok(p) => {
+            for (k, v) in &p.v {
+                println!("{k} = {:?}", &v[..v.len().min(4)]);
+            }
+            0
+        }
+        Err(e) => {
+            println!("FAIL {}: {}", e.kind, e.message);
+            1
+        }
     }
 }
 

@@ -139,9 +139,14 @@ pub fn convert(lib: &Library, src: &Deck, dialect: &str) -> Converted {
     let src = inlined.as_ref().unwrap_or(src);
     let unclashed = rename_clashing_models(src);
     let src = unclashed.as_ref().unwrap_or(src);
+    let renamed = rename_param_subckts(src);
+    let src = renamed.as_ref().unwrap_or(src);
     let mut cx = Ctx { lib, src, dialect, out: Converted::default(), models: HashMap::new(), env: HashMap::new(), subst: vec![], cur_model: String::new(), renames: vec![], sub_start: 0 };
     if inlined.is_some() {
         cx.rule("node-voltage .param->inlined");
+    }
+    if renamed.is_some() {
+        cx.rule("subckt name with -./ and params->identifier (vendor name kept as wrapper)");
     }
     cx.out.deck.missing = src.missing.clone();
     cx.out.deck.encrypted = src.encrypted.clone();
@@ -197,6 +202,10 @@ pub fn convert(lib: &Library, src: &Deck, dialect: &str) -> Converted {
             's' | 'w' => convert_switch(&mut cx, k, &line),
             'x' => convert_x(&mut cx, k, &line),
             'd' => convert_diode(&mut cx, k, &line),
+            'f' | 'h' => {
+                let l2 = poly_pad(&mut cx, &line, 1);
+                cx.emit(k, l2);
+            }
             'a' => {
                 if line.contains('%') || line.contains('[') || is_xspice_a(&cx, &line) {
                     cx.emit(k, line);
@@ -386,6 +395,83 @@ fn is_xspice_a(cx: &Ctx, line: &str) -> bool {
 /// A device named like its own model inside a subcircuit (`DBD S D DBD 1838480u` + `.MODEL DBD D(...)` in the
 /// Vishay MOSFET models) makes ngspice's subcircuit expansion lose the model ("could not find a valid modelname");
 /// the model is renamed `<name>_mdl` in that subcircuit. Returns None when nothing clashes.
+/// ngspice 47 cannot instantiate a subcircuit that has parameters when its name contains `-`, `.`, `/` or any
+/// other non-identifier character ("unknown subckt: x1 n 0 s20k175/sie 0", in every compat mode; the same
+/// subcircuit without parameters works). EPCOS / Siemens SIOV varistors `S20K175/SIE`, TDK `B72...`, many
+/// `NAME-Q1` parts: about 1,000 catalog entries. Such subcircuits get an identifier name (definition and every
+/// X reference in the deck); a top-level one keeps its vendor name as a parameterless wrapper, so benches and
+/// Simulate still instantiate the vendor name (with the parameter defaults).
+fn rename_param_subckts(src: &Deck) -> Option<Deck> {
+    let bad = |n: &str| n.chars().any(|c| !(c.is_ascii_alphanumeric() || c == '_'));
+    let mut map: Vec<(String, String)> = vec![];
+    let mut taken: std::collections::HashSet<String> = src.lines.iter().filter(|l| first_lower(l) == ".subckt").filter_map(|l| l.split_whitespace().nth(1).map(|s| s.to_ascii_lowercase())).collect();
+    for l in &src.lines {
+        if first_lower(l) != ".subckt" {
+            continue;
+        }
+        let Some((name, _, _, params)) = parse_subckt_header(l) else { continue };
+        if params.is_empty() || !bad(&name) || map.iter().any(|(a, _)| a.eq_ignore_ascii_case(&name)) {
+            continue;
+        }
+        let base: String = name.chars().map(|c| if c.is_ascii_alphanumeric() || c == '_' { c } else { '_' }).collect();
+        let mut new = format!("{base}_p");
+        let mut i = 2;
+        while taken.contains(&new.to_ascii_lowercase()) {
+            new = format!("{base}_p{i}");
+            i += 1;
+        }
+        taken.insert(new.to_ascii_lowercase());
+        map.push((name, new));
+    }
+    if map.is_empty() {
+        return None;
+    }
+    let find = |t: &str| map.iter().find(|(a, _)| a.eq_ignore_ascii_case(t)).map(|(_, b)| b.clone());
+    let mut out = Deck { lines: vec![], origin: vec![], missing: src.missing.clone(), encrypted: src.encrypted.clone(), implicit: src.implicit.clone() };
+    let mut depth = 0;
+    let mut wrap: Option<(String, Vec<String>, String, Option<(usize, usize)>)> = None;
+    for (l, o) in src.lines.iter().zip(src.origin.iter()) {
+        let w = first_lower(l);
+        let toks: Vec<&str> = l.split_whitespace().collect();
+        if w == ".subckt" {
+            depth += 1;
+            if let Some(new) = toks.get(1).and_then(|n| find(n)) {
+                if depth == 1 {
+                    let pins = parse_subckt_header(l).map(|h| h.1).unwrap_or_default();
+                    wrap = Some((toks[1].to_string(), pins, new.clone(), *o));
+                }
+                let mut t2: Vec<String> = toks.iter().map(|s| s.to_string()).collect();
+                t2[1] = new;
+                out.push(t2.join(" "), *o);
+                continue;
+            }
+        } else if w == ".ends" {
+            depth -= 1;
+            out.push(l.clone(), *o);
+            if depth == 0 {
+                if let Some((orig, pins, new, wo)) = wrap.take() {
+                    out.push(format!(".subckt {orig} {}", pins.join(" ")), wo);
+                    out.push(format!("X_{new}_w {} {new}", pins.join(" ")), wo);
+                    out.push(".ends".to_string(), wo);
+                }
+            }
+            continue;
+        } else if w.starts_with('x') && toks.len() > 2 {
+            // the subcircuit name: the last token before `params:` / the first `k=v`
+            let head = toks.iter().take_while(|t| !t.contains('=') && !t.to_ascii_lowercase().starts_with("params:")).count();
+            if head >= 2 {
+                if let Some(new) = find(toks[head - 1]) {
+                    let t2: Vec<String> = toks.iter().enumerate().map(|(i, s)| if i == head - 1 { new.clone() } else { s.to_string() }).collect();
+                    out.push(t2.join(" "), *o);
+                    continue;
+                }
+            }
+        }
+        out.push(l.clone(), *o);
+    }
+    Some(out)
+}
+
 fn rename_clashing_models(src: &Deck) -> Option<Deck> {
     // subcircuit ranges (top level only; nested bodies are scanned with their parent)
     let mut ranges: Vec<(usize, usize)> = vec![];
@@ -647,10 +733,21 @@ fn lexical(cx: &mut Ctx, _k: usize, line: &str, _prelude: &mut bool) -> String {
     // parameter expressions (R/C/L values, X instance parameters, .param / .func) are evaluated once by ngspice's
     // numparam, which knows neither `temper` / PSpice `TEMP` nor `pi` ("Undefined parameter [temper]" / "[pi]":
     // 237 + 245 broken catalog entries); behavioural sources keep them (ngspice B-sources have both)
+    // R / C / L values (and `.model` parameters, see `model_value`) are re-evaluated by ngspice at every
+    // temperature when they contain `temper` (tested: R = {1k*(1+0.01*temper)} gives 2k at .temp 100), so PSpice
+    // `TEMP` there becomes `temper` and keeps its meaning; V / I source values become B-sources in
+    // `convert_passive` when they use the temperature (`V_V3 N1 0 {TEMP}`, Vishay / Nexperia thermal networks);
+    // `.param`, `.func` and X instance parameters are evaluated once, so the nominal 27 °C is used there.
     let w0 = first_lower(&s);
-    let param_ctx = matches!(w0.chars().next(), Some('r' | 'c' | 'l' | 'x')) || w0 == ".param" || w0 == ".func";
+    let c0 = w0.chars().next();
+    let dynamic_ctx = matches!(c0, Some('r' | 'c' | 'l' | 'v' | 'i'));
+    let param_ctx = dynamic_ctx || c0 == Some('x') || w0 == ".param" || w0 == ".func";
     let own = |n: &str| cx.env.contains_key(n);
-    let consts: Vec<(&str, &str)> = [("temper", "27"), ("temp", "27"), ("pi", "3.141592653589793")].into_iter().filter(|(n, _)| param_ctx && !own(n)).collect();
+    let consts: Vec<(&str, &str)> = if dynamic_ctx {
+        [("temp", "temper"), ("pi", "3.141592653589793")].into_iter().filter(|(n, _)| !own(n)).collect()
+    } else {
+        [("temper", "27"), ("temp", "27"), ("pi", "3.141592653589793")].into_iter().filter(|(n, _)| param_ctx && !own(n)).collect()
+    };
     // rewrite expressions inside braces
     if s.contains('{') {
         let consts2 = consts.clone();
@@ -661,10 +758,20 @@ fn lexical(cx: &mut Ctx, _k: usize, line: &str, _prelude: &mut bool) -> String {
             let r = fix_booleans(&r, &mut rules);
             let r2 = if consts2.is_empty() { r.clone() } else { replace_ident(&r, &consts2) };
             if r2 != r {
-                rules.push("temper/pi in parameter expressions->constants");
+                rules.push(if dynamic_ctx { "TEMP->temper (R/C/L/V/I values)" } else { "temper/pi in parameter expressions->constants" });
             }
             (r2, rules, bad)
         }, cx, _k);
+    }
+    // TI / PSpice `.PARAM name value` without `=` (TI CSD MOSFETs `.PARAM pwidthP 0.8`, about 200 entries:
+    // ngspice drops the card, then "Undefined parameter [pwidthp]") -> `.param name=value`
+    if first_lower(&s) == ".param" && !s.contains('=') {
+        let toks = split_tokens(&s);
+        if toks.len() >= 3 && (toks.len() - 1) % 2 == 0 && toks[1..].chunks(2).all(|kv| kv[0].chars().all(|c| c.is_ascii_alphanumeric() || c == '_') && kv[0].chars().next().map(|c| c.is_ascii_alphabetic() || c == '_').unwrap_or(false)) {
+            let kvs: Vec<String> = toks[1..].chunks(2).map(|kv| format!("{}={}", kv[0], kv[1])).collect();
+            s = format!(".param {}", kvs.join(" "));
+            cx.rule(".PARAM name value->name=value");
+        }
     }
     // .param / .func right sides without braces (LTspice, HSPICE)
     let w = first_lower(&s);
@@ -783,6 +890,23 @@ fn fix_param_value(cx: &mut Ctx, k: usize, v: &str) -> String {
     v
 }
 
+/// A `.model` parameter value: expressions as in [`fix_param_value`], PSpice `TEMP` -> `temper` (ngspice
+/// re-evaluates model parameters that use `temper` at every temperature: `vto={-0.00232*TEMP+1.058}` in Fairchild
+/// / Vishay MOSFET cards, about 220 catalog entries failed with "Undefined parameter [temp]") and `pi` -> its value
+/// (numparam has no `pi`).
+fn model_value(cx: &mut Ctx, k: usize, v: &str) -> String {
+    let r = fix_param_value(cx, k, v);
+    if !r.contains('{') {
+        return r;
+    }
+    let map: Vec<(&str, &str)> = [("temp", "temper"), ("pi", "3.141592653589793")].into_iter().filter(|(n, _)| !cx.env.contains_key(*n)).collect();
+    let r2 = replace_ident(&r, &map);
+    if r2 != r {
+        cx.rule("TEMP->temper (.model parameters)");
+    }
+    r2
+}
+
 fn convert_model(cx: &mut Ctx, k: usize, line: &str) {
     let Some((name, _t, _a, _p)) = parse_model_card(line) else {
         cx.emit(k, line.to_string());
@@ -882,7 +1006,7 @@ fn convert_model(cx: &mut Ctx, k: usize, line: &str) {
         }
     }
     let plist: Vec<String> = params.iter().map(|p| match &p.value {
-        Some(v) => format!("{}={}", p.key, fix_param_value(cx, k, v)),
+        Some(v) => format!("{}={}", p.key, model_value(cx, k, v)),
         None => p.key.clone(),
     }).collect();
     cx.emit(k, format!(".model {} {}({})", name, mtype, plist.join(" ")));
@@ -1040,6 +1164,11 @@ fn replace_ident(s: &str, map: &[(&str, &str)]) -> String {
     out
 }
 
+/// `s` contains the identifier `id` (case-insensitive, whole word, not a function call).
+fn has_ident(s: &str, id: &str) -> bool {
+    replace_ident(s, &[(id, "\u{1}")]).contains('\u{1}')
+}
+
 /// Find a keyword (case-insensitive, whole word) and return the text after it.
 fn after_keyword<'a>(line: &'a str, kw: &str) -> Option<(usize, &'a str)> {
     let l = line.to_ascii_lowercase();
@@ -1149,14 +1278,45 @@ fn convert_eg(cx: &mut Ctx, k: usize, line: &str) {
         let n: String = r.chars().take_while(|c| c.is_ascii_digit()).collect();
         if !n.is_empty() && !r.starts_with('(') {
             cx.rule("POLY n->POLY(n)");
-            cx.emit(k, format!("{}POLY({}){}", &line[..i], n, &r[n.len()..]));
+            let l2 = format!("{}POLY({}){}", &line[..i], n, &r[n.len()..]);
+            let l3 = poly_pad(cx, &l2, 2);
+            cx.emit(k, l3);
             return;
         }
+        let l3 = poly_pad(cx, line, 2);
+        cx.emit(k, l3);
+        return;
     }
     if after_keyword(line, "freq").is_some() {
         cx.rule("FREQ kept (ngspice xfer)");
     }
     cx.emit(k, line.to_string());
+}
+
+/// `POLY(n)` with a single coefficient (`E_ICCSAT_HIGH ICC_OUT_HIGH 0 POLY(1) VCCP VCCN 0`, ST op-amp
+/// macromodels): ngspice's XSPICE poly needs at least two ("Too few values for parameter 'coef' ... fatal").
+/// The missing coefficients are 0, so a zero is appended. `per_input` = control tokens per input (2 nodes for
+/// E/G, 1 source name for F/H).
+fn poly_pad(cx: &mut Ctx, line: &str, per_input: usize) -> String {
+    let toks = split_tokens(line);
+    let Some(pi) = toks.iter().position(|t| t.to_ascii_lowercase().starts_with("poly(")) else { return line.to_string() };
+    let ninp: usize = toks[pi][5..].trim_end_matches(')').trim().parse().unwrap_or(0);
+    if ninp == 0 {
+        return line.to_string();
+    }
+    let start = pi + 1 + ninp * per_input;
+    // node pairs written as `(a,b)` would shift the count: leave those alone
+    if start > toks.len() || toks[pi + 1..start].iter().any(|t| t.contains(['(', ','])) {
+        return line.to_string();
+    }
+    let coefs = toks[start..].iter().take_while(|t| !t.contains('=')).count();
+    if coefs == 1 {
+        cx.rule("POLY single coefficient->padded with 0");
+        let mut t2 = toks.clone();
+        t2.insert(start + 1, "0".into());
+        return t2.join(" ");
+    }
+    line.to_string()
 }
 
 /// Realise H(s) driven by `input` as a controllable-canonical state-space network of B-sources
@@ -1332,6 +1492,27 @@ fn convert_passive(cx: &mut Ctx, k: usize, line: &str) {
     let name = toks[0].clone();
     let first = name.chars().next().unwrap().to_ascii_lowercase();
     let (a, b) = (toks[1].clone(), toks[2].clone());
+    // V / I source whose value uses the temperature (`TEMP` became `temper` in `lexical`): ngspice evaluates
+    // source values once and does not know `temper` there ("Undefined parameter [temper]"); a B-source keeps the
+    // temperature dependence. Other source forms fall back to the nominal 27 °C.
+    if (first == 'v' || first == 'i') && toks[3..].iter().any(|t| t.contains('{') && has_ident(t, "temper")) {
+        let val = match &toks[3..] {
+            [v] => Some(v.clone()),
+            [dc, v] if dc.eq_ignore_ascii_case("dc") => Some(v.clone()),
+            _ => None,
+        };
+        if let Some(v) = val.filter(|v| v.starts_with('{') && v.ends_with('}')) {
+            let e = bexpr(cx, k, &v);
+            cx.rule("V/I {TEMP}->B-source");
+            cx.renames.push((name.clone(), format!("B{name}")));
+            // I sources: current flows from n+ through the source to n-, as in a B-source
+            cx.emit(k, format!("B{name} {a} {b} {}={e}", if first == 'v' { "V" } else { "I" }));
+            return;
+        }
+        let l2 = replace_ident(line, &[("temper", "27")]);
+        cx.rule("temper/pi in parameter expressions->constants");
+        return convert_passive(cx, k, &l2);
+    }
     let mut rest: Vec<String> = vec![];
     let mut rser = None;
     let mut lser = None;
@@ -1382,7 +1563,8 @@ fn convert_passive(cx: &mut Ctx, k: usize, line: &str) {
                     cx.rule("LTspice instance metadata removed");
                     continue;
                 }
-                "tc" if first == 'r' => {
+                // ngspice R, C and L all take tc1 / tc2 (TI `C_C1 0 N1 75p TC=0,0`: "unknown parameter (tc)")
+                "tc" if matches!(first, 'r' | 'c' | 'l') => {
                     rest.push(format!("tc1={v}"));
                     // TC=a,b: the tokenizer split b off at the comma
                     if idx < toks.len() && !toks[idx].contains('=') && spice_num(&toks[idx]).is_some() {

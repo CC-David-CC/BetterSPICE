@@ -1,0 +1,100 @@
+//! Dialect conversions (agent CONV, 2026-10-24): each fixture is the construct that made catalog entries
+//! `broken`, reduced to a few lines. The converted deck must run in ngspice-native mode and keep the vendor
+//! model's meaning (checked numerically where the construct has a value).
+
+use bs_models::convert::{convert, Converted};
+use bs_models::deck::closure;
+use bs_models::ng::{run, Mode, Plot};
+use bs_models::Library;
+use std::path::Path;
+use std::time::Duration;
+
+fn conv(text: &str, root: &str) -> Converted {
+    let mut lib = Library::new();
+    lib.load_text(Path::new("mem/t.lib"), text);
+    let r = lib.find(root).unwrap_or_else(|| panic!("{root} not parsed: {:?}", lib.diags));
+    let d = closure(&lib, r);
+    let dialect = lib.files[0].features.dialect();
+    convert(&lib, &d, dialect)
+}
+
+fn have_ngspice() -> bool {
+    bs_ngspice::find_library().is_some()
+}
+
+/// Run the converted deck plus `bench` lines (instances, sources, analysis) natively.
+fn ngrun(c: &Converted, bench: &[&str]) -> Plot {
+    assert!(c.unsupported().is_none(), "{:?}", c.diags);
+    let mut lines = vec!["* conv fixture".to_string()];
+    lines.extend(c.deck.lines.iter().cloned());
+    lines.extend(bench.iter().map(|s| s.to_string()));
+    lines.push(".end".into());
+    run(&lines, Mode::Native, Duration::from_secs(20)).unwrap_or_else(|e| panic!("{e:?}\n{}", lines.join("\n")))
+}
+
+fn v(p: &Plot, n: &str) -> f64 {
+    p.get(n).unwrap_or_else(|| panic!("{n}: {:?}", p.v.keys()))[0]
+}
+
+/// PSpice `TEMP` in `.model` parameters, R values and V sources (Fairchild / Vishay MOSFET cards, Vishay
+/// thermal RC networks `V_V3 N1 0 {TEMP}`): about 220 entries failed with "Undefined parameter [temp]".
+#[test]
+fn pspice_temp_keeps_its_temperature_dependence() {
+    let c = conv(
+        ".SUBCKT TT a b c\nV_V3 a 0 {TEMP}\nR1 a 0 1k\nR2 b 0 {1k*(1+0.01*TEMP)}\nM1 c c 0 0 NM\n.MODEL NM NMOS(LEVEL=3 VTO={-0.002*TEMP+1.054} KP={2.5})\n.ENDS\n",
+        "TT",
+    );
+    let t = c.deck.text();
+    assert!(t.contains("BV_V3 a 0 V=temper"), "{t}");
+    assert!(t.contains("vto={-0.002*temper+1.054}"), "{t}");
+    if !have_ngspice() {
+        return;
+    }
+    for (temp, want_r) in [(27.0, 1270.0), (100.0, 2000.0)] {
+        let tl = format!(".temp {temp}");
+        let p = ngrun(&c, &[&tl, "X1 a b c TT", "I1 0 b 1m", "I2 0 c 1m", ".op"]);
+        assert!((v(&p, "v(a)") - temp).abs() < 1e-9, "V = TEMP at {temp}: {}", v(&p, "v(a)"));
+        assert!((v(&p, "v(b)") - want_r * 1e-3).abs() < 1e-9, "R(TEMP) at {temp}: {}", v(&p, "v(b)"));
+    }
+}
+
+/// ngspice cannot instantiate a parameterised subcircuit whose name has `-`, `.` or `/` (Siemens / EPCOS SIOV
+/// varistors `S20K175/SIE`, about 1,000 entries: "unknown subckt: xdut bsp0 bsp1 s20k175/sie 0").
+#[test]
+fn parameterised_subckt_names_with_punctuation_are_renamed() {
+    let c = conv(
+        ".SUBCKT SIOV 1 2 PARAMS: T=1 R=1k\nR1 1 2 {R*T}\n.ENDS\n.SUBCKT S20K175/SIE 1 2 PARAMS: TOL=0\nX1 1 2 SIOV-B PARAMS: T={1+TOL/100} R=2k\n.ENDS\n.SUBCKT SIOV-B 1 2 PARAMS: T=1 R=1k\nX1 1 2 SIOV PARAMS: T={T} R={R}\n.ENDS\n",
+        "S20K175/SIE",
+    );
+    let t = c.deck.text();
+    assert!(t.contains(".subckt S20K175_SIE_p 1 2"), "{t}");
+    assert!(t.contains(".subckt S20K175/SIE 1 2\nX_S20K175_SIE_p_w 1 2 S20K175_SIE_p\n.ends"), "{t}");
+    assert!(t.contains("SIOV_B_p"), "nested reference renamed: {t}");
+    if !have_ngspice() {
+        return;
+    }
+    let p = ngrun(&c, &["XDUT n 0 S20K175/SIE", "I1 0 n 1m", ".op"]);
+    assert!((v(&p, "v(n)") - 2.0).abs() < 1e-9, "{}", v(&p, "v(n)"));
+}
+
+/// TI `.PARAM name value` without `=` (CSD MOSFETs), `TC=a,b` on capacitors (INA301), `POLY(1)` with a single
+/// coefficient (ST TSV61x: "Too few values for parameter 'coef'").
+#[test]
+fn ti_param_without_equals_capacitor_tc_and_single_coefficient_poly() {
+    let c = conv(
+        ".SUBCKT TIP a b c\n.PARAM  pwidthP 0.8\n.PARAM  perimP  {2.1*pwidthP}\nR1 a 0 {perimP*1k}\nC_C1 a 0 75p TC=0,0\nE_SAT b 0 POLY(1) a 0 0\nR2 b 0 1k\nE_LIN c 0 POLY(1) a 0 0.5 2\nR3 c 0 1k\n.ENDS\n",
+        "TIP",
+    );
+    let t = c.deck.text();
+    assert!(t.contains(".param pwidthP=0.8"), "{t}");
+    assert!(t.contains("tc1=0 tc2=0"), "{t}");
+    assert!(t.contains("POLY(1) a 0 0 0"), "{t}");
+    assert!(t.contains("POLY(1) a 0 0.5 2\n"), "two coefficients unchanged: {t}");
+    if !have_ngspice() {
+        return;
+    }
+    let p = ngrun(&c, &["X1 a b c TIP", "I1 0 a 1m", ".op"]);
+    assert!((v(&p, "v(a)") - 1.68).abs() < 1e-9, "{}", v(&p, "v(a)"));
+    assert!(v(&p, "v(b)").abs() < 1e-12, "{}", v(&p, "v(b)"));
+    assert!((v(&p, "v(c)") - (0.5 + 2.0 * 1.68)).abs() < 1e-9, "{}", v(&p, "v(c)"));
+}
