@@ -365,6 +365,14 @@ pub fn params_record(o: &Outcome) -> Option<Value> {
 /// model), and `note` says what was changed. Returns true when the record changed.
 pub fn sanitize_fit(rec: &mut Value) -> bool {
     let ty = rec.get("type").and_then(|t| t.as_str()).unwrap_or("").to_string();
+    // a regulator / reference fit that misses the output voltage by more than 10 % shows a wrong supply in the live
+    // view (138 regulator fits did, one by 87 %): no live view, Simulate runs the vendor model
+    let vout_err = ["vout", "vref"].iter().filter_map(|k| rec.get("fit_err").and_then(|e| e.get(*k)).and_then(|x| x.as_f64())).fold(0.0f64, f64::max);
+    if (ty == "reg" || ty == "vref") && vout_err > 0.1 {
+        let note = format!("No live view: the fitted {ty} misses the vendor model's output voltage by {:.0} %; Simulate runs the vendor model.", vout_err * 100.0);
+        *rec = json!({ "type": "", "class": "accurate-only", "params": {}, "note": note });
+        return true;
+    }
     let Some(p) = rec.get_mut("params").and_then(|p| p.as_object_mut()) else { return false };
     let num = |p: &Map<String, Value>, k: &str| p.get(k).and_then(|v| v.as_f64());
     let mut notes: Vec<String> = vec![];
@@ -443,6 +451,11 @@ mod tests {
         assert!(ina.get("pinmap").is_none());
         let mut ok = json!({ "type": "opamp", "class": "approx", "params": { "gain": 2e5, "gbw": 1e7, "slew": 4.5e6, "iq": 5e-4, "vos": 3e-4 } });
         assert!(!sanitize_fit(&mut ok));
+        let mut reg = json!({ "type": "reg", "class": "approx", "params": { "vset": 1.04, "vdo": 11.2 }, "fit_err": { "vout": 0.87, "rout": 0.33 }, "pinmap": [0, 1, 2] });
+        assert!(sanitize_fit(&mut reg));
+        assert_eq!(reg["class"], json!("accurate-only"));
+        let mut reg_ok = json!({ "type": "reg", "class": "approx", "params": { "vset": 5.0 }, "fit_err": { "vout": 0.02, "vdo": 1.2 } });
+        assert!(!sanitize_fit(&mut reg_ok));
     }
 
     #[test]
