@@ -139,9 +139,25 @@ pub fn convert(lib: &Library, src: &Deck, dialect: &str) -> Converted {
     let src = inlined.as_ref().unwrap_or(src);
     let unclashed = rename_clashing_models(src);
     let src = unclashed.as_ref().unwrap_or(src);
+    // LTspice digital-library parameters, then PSpice U-devices / LTspice digital A-devices ->
+    // XSPICE digital primitives + IO-model bridges (crate::digital)
+    let dparams = crate::digital::fix_digital_params(src);
+    let src = dparams.as_ref().map(|d| &d.0).unwrap_or(src);
+    let lowered = crate::digital::lower_udevices(src);
+    let src = lowered.as_ref().map(|l| &l.deck).unwrap_or(src);
     let mut cx = Ctx { lib, src, dialect, out: Converted::default(), models: HashMap::new(), env: HashMap::new(), subst: vec![], cur_model: String::new(), renames: vec![], sub_start: 0 };
     if inlined.is_some() {
         cx.rule("node-voltage .param->inlined");
+    }
+    if let Some((_, r)) = &dparams {
+        for (r, n) in r {
+            *cx.out.rules.entry(r.clone()).or_insert(0) += n;
+        }
+    }
+    if let Some(l) = &lowered {
+        for (r, n) in &l.rules {
+            *cx.out.rules.entry(r.clone()).or_insert(0) += n;
+        }
     }
     cx.out.deck.missing = src.missing.clone();
     cx.out.deck.encrypted = src.encrypted.clone();
@@ -211,7 +227,7 @@ pub fn convert(lib: &Library, src: &Deck, dialect: &str) -> Converted {
                 }
             }
             'u' => {
-                cx.err(k, format!("PSpice digital U-device `{}` is not converted to ngspice-native syntax (ngbehavior=ps handles a subset).", line.split_whitespace().next().unwrap_or("U")), &line);
+                cx.err(k, crate::digital::unsupported_reason(&line), &line);
                 cx.emit(k, format!("* unsupported: {line}"));
             }
             _ => cx.emit(k, line),
@@ -788,6 +804,11 @@ fn convert_model(cx: &mut Ctx, k: usize, line: &str) {
         cx.emit(k, line.to_string());
         return;
     };
+    if crate::digital::is_xspice_digital_model(&_t) {
+        // XSPICE digital / bridge models (vendor or crate::digital): native already
+        cx.emit(k, line.to_string());
+        return;
+    }
     cx.cur_model = if cx.cur_model.is_empty() { name.clone() } else { cx.cur_model.clone() };
     let (mut mtype, mut params) = cx.models.get(&name.to_ascii_lowercase()).cloned().unwrap_or_default();
     if line.to_ascii_lowercase().contains("ako:") {

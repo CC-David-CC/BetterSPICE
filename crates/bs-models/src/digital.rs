@@ -1,0 +1,1739 @@
+//! Digital and mixed-signal devices -> ngspice-native XSPICE / behavioural equivalents.
+//!
+//! **PSpice U-devices.** ngspice-47's PSpice mode translates U instances itself, but (measured on the
+//! catalog) it only finds timing models defined inside the same subcircuit (most vendor libraries
+//! define them after `.ends`), it ignores the IO models and the digital supply (outputs swing
+//! 0-3.3 V, inputs switch at 1.65 V whatever the family), and the result only runs with
+//! `ngbehavior=ps`. [`lower_udevices`] rewrites every U instance of a deck into XSPICE digital
+//! primitives (`d_and`, `d_dff`, `d_jkff`, `d_srlatch`, `d_dlatch`, `d_tristate`, `d_pullup`, ...)
+//! that run in native mode:
+//!
+//! - gates `buf inv and nand or nor xor nxor`, arrays (`anda(n,m)` ...), `ao oa aoi oai`, tristate
+//!   gates (`buf3`, `and3(n)`, `buf3a(m)` ...), `dff jkff srff dltch` (n-bit), `pullup pulldn`,
+//!   `dlyline`, `logicexp` (boolean expressions with `~ & ^ |`), `pindly` (pin-to-pin delays and
+//!   TRISTATE enables; the delay of a CASE is the TRN_LH / TRN_HL branch, else the largest),
+//!   `constraint` (timing checks only: dropped);
+//! - delays from the timing models (`ugate utgate ueff ugff udly`): typical values, or MN/MX derived
+//!   with PSpice's DIGMNTYSCALE 0.4 / DIGTYMXSCALE 1.6; `MNTYMXDLY=1|3` on the instance picks min/max;
+//! - the analogue boundary honours the IO model: every node that is a subcircuit pin or touches an
+//!   analogue element gets an input stage (adc_bridge on the input normalised to the digital supply,
+//!   threshold by family: TTL 1.4 V, CMOS half supply, ECL VCC-1.29 V) or an output stage (a
+//!   behavioural current source pulling to the supply through DRVH / DRVL of the `uio` model or the
+//!   family default; open-collector `_OC` models only sink; tristate outputs are switched off by
+//!   their enable). Outputs follow the supply node (`$G_DPWR`, optional VDD pins), so a 4000-series
+//!   part at 10 V swings 10 V.
+//! - global digital supplies (`$G_DPWR`, `$G_DGND`, `$G_CD4000_VDD`, ...) become local sources inside
+//!   the subcircuit (5 V / 0 V; ECL VEE -5.2 V), as PSpice's default DIGIFPWR does.
+//!
+//! RAM/ROM, PLDs (`pland` ... with JEDEC files), `adc`/`dac` U-devices and `stim` stay unsupported.
+
+use crate::deck::Deck;
+use crate::parse::{parse_model_card, parse_subckt_header, split_tokens};
+use crate::text::{fmt_num, spice_num};
+use std::collections::{BTreeMap, BTreeSet, HashMap};
+
+/// Result of [`lower_udevices`].
+#[derive(Clone, Debug, Default)]
+pub struct Lowering {
+    pub deck: Deck,
+    pub rules: BTreeMap<String, usize>,
+    /// (deck line index, message, construct): W_CONVERT notes.
+    pub notes: Vec<(usize, String, String)>,
+}
+
+const GATES: &[&str] = &["buf", "inv", "and", "nand", "or", "nor", "xor", "nxor"];
+
+/// Is this card a PSpice digital U-device (and not a SPICE3 URC line `U1 a b c model`)?
+pub fn is_udevice(line: &str) -> bool {
+    let t = line.trim_start();
+    if !t.starts_with(['u', 'U']) {
+        return false;
+    }
+    let Some((prim, _, _)) = primitive(t) else { return false };
+    known_primitive(&prim) || unsupported_primitive(&prim)
+}
+
+fn known_primitive(p: &str) -> bool {
+    let base = p.trim_end_matches('a');
+    GATES.contains(&p)
+        || GATES.iter().any(|g| p == format!("{g}a"))
+        || GATES.iter().any(|g| p == format!("{g}3") || p == format!("{g}3a"))
+        || matches!(p, "ao" | "oa" | "aoi" | "oai" | "dff" | "jkff" | "srff" | "dltch" | "pullup" | "pulldn" | "dlyline" | "logicexp" | "pindly" | "constraint" | "wdthck" | "suhdck" | "stim")
+        || base.is_empty()
+}
+
+fn unsupported_primitive(p: &str) -> bool {
+    p.starts_with("pla") || p.starts_with("pld") || matches!(p, "ram" | "rom" | "adc" | "dac" | "fstim" | "inout")
+}
+
+/// Why a U-device stays unsupported (message for the converter's E_MODEL).
+pub fn unsupported_reason(line: &str) -> String {
+    let name = line.split_whitespace().next().unwrap_or("U");
+    match primitive(line.trim_start()) {
+        Some((p, _, _)) if unsupported_primitive(&p) => format!("PSpice digital U-device `{name}` ({}) has no ngspice equivalent (RAM/ROM, PLD with JEDEC file, ADC/DAC and stimulus U-devices are not converted).", p.to_ascii_uppercase()),
+        Some((p, _, _)) => format!("PSpice digital U-device `{name}` ({}) could not be converted (node count does not match the primitive).", p.to_ascii_uppercase()),
+        None => format!("PSpice digital U-device `{name}` could not be parsed."),
+    }
+}
+
+/// `U1 nand(2) ...` -> ("nand", [2], rest after the parenthesis).
+fn primitive(t: &str) -> Option<(String, Vec<usize>, String)> {
+    let rest = t.trim_start();
+    let sp = rest.find(char::is_whitespace)?;
+    let after = rest[sp..].trim_start();
+    let end = after.find(|c: char| c.is_whitespace() || c == '(').unwrap_or(after.len());
+    let prim = after[..end].to_ascii_lowercase();
+    if prim.is_empty() || !prim.chars().all(|c| c.is_ascii_alphanumeric() || c == '_') {
+        return None;
+    }
+    let mut tail = after[end..].trim_start();
+    let mut args = vec![];
+    if let Some(inner) = tail.strip_prefix('(') {
+        let close = inner.find(')')?;
+        for a in inner[..close].split(',') {
+            args.push(a.trim().parse::<usize>().ok()?);
+        }
+        tail = &inner[close + 1..];
+    }
+    Some((prim, args, tail.to_string()))
+}
+
+// ---------------------------------------------------------------- IO models
+
+#[derive(Clone, Debug)]
+struct Io {
+    /// Output drive resistances (high, low), ohms.
+    rh: f64,
+    rl: f64,
+    oc: bool,
+    th: Threshold,
+    /// Output high level below the supply (TTL totem pole ~1.5 V), volts.
+    voh_drop: f64,
+    /// ECL output levels relative to the positive supply (high, low).
+    ecl: Option<(f64, f64)>,
+    /// LTspice A-device output: levels and edges (expressions), relative to the common pin.
+    lt: Option<LtOut>,
+}
+
+#[derive(Clone, Debug)]
+struct LtOut {
+    vh: String,
+    vl: String,
+    rout: String,
+    trise: Option<String>,
+    tfall: Option<String>,
+    cout: Option<String>,
+}
+
+#[derive(Clone, Debug)]
+enum Threshold {
+    /// expression (volts above the common pin; LTspice `Ref`)
+    Expr(String),
+    /// volts above the digital ground
+    Abs(f64),
+    /// fraction of the supply
+    Rel(f64),
+    /// volts relative to the positive supply (ECL)
+    FromPwr(f64),
+}
+
+fn io_for(name: &str, models: &HashMap<String, (String, HashMap<String, f64>)>) -> Io {
+    let n = name.to_ascii_uppercase();
+    let oc = n.contains("_OC") || n.ends_with("OC") || n.contains("_OD");
+    let cmos = n.contains("4000") || n.contains("HC") || n.contains("AC") || n.contains("CMOS") || n.contains("LV") || n.contains("AHC") || n.contains("VHC") || n.contains("CD4") || n.contains("HEF");
+    let ttl_in = n.contains("HCT") || n.contains("ACT") || n.contains("FCT") || n.contains("ABT") || n.contains("BCT") || n.contains("LVT") || n.contains("TTL");
+    let ecl = n.contains("10K") || n.contains("100K") || n.contains("ECL");
+    let (mut rh, mut rl) = if n.contains("4000UB") {
+        (721.0, 721.0)
+    } else if n.contains("4000") {
+        (1443.0, 1443.0)
+    } else if n.contains("HC") {
+        (87.0, 87.0)
+    } else if n.contains("AC") || n.contains("CMOS") || n.contains("LV") {
+        (24.5, 18.7)
+    } else if n.contains("ALS") {
+        (35.3, 46.9)
+    } else if n.contains("AS") {
+        (19.9, 19.8)
+    } else if n.contains("LS") {
+        (108.0, 157.0)
+    } else if n.contains("IO_L") {
+        (381.0, 169.0)
+    } else if n.contains("IO_S") {
+        (72.7, 60.6)
+    } else if n.contains("IO_H") {
+        (45.0, 57.6)
+    } else if ecl {
+        (6.0, 100.0)
+    } else {
+        (96.4, 104.0)
+    };
+    if let Some((ty, p)) = models.get(&name.to_ascii_lowercase()) {
+        if ty == "uio" {
+            if let Some(h) = p.get("drvh").copied().filter(|x| *x > 0.0) {
+                rh = h;
+            }
+            if let Some(l) = p.get("drvl").copied().filter(|x| *x > 0.0) {
+                rl = l;
+            }
+        }
+    }
+    let th = if ecl {
+        Threshold::FromPwr(-1.29)
+    } else if ttl_in {
+        Threshold::Abs(1.4)
+    } else if cmos {
+        Threshold::Rel(0.5)
+    } else {
+        Threshold::Abs(1.4)
+    };
+    let voh_drop = if cmos || ecl { 0.0 } else { 1.4 };
+    Io { rh: rh.max(1e-3), rl: rl.max(1e-3), oc, th, voh_drop, ecl: if ecl { Some((-0.9, -1.75)) } else { None }, lt: None }
+}
+
+// ---------------------------------------------------------------- timing
+
+struct Timing<'a> {
+    p: Option<&'a HashMap<String, f64>>,
+    /// 1 min, 2 typ, 3 max
+    sel: u8,
+}
+
+impl Timing<'_> {
+    fn get(&self, base: &str) -> Option<f64> {
+        let p = self.p?;
+        let g = |s: &str| p.get(&format!("{base}{s}")).copied().filter(|x| *x >= 0.0);
+        let (mn, ty, mx) = (g("mn"), g("ty"), g("mx"));
+        let ty2 = ty.or_else(|| match (mn, mx) {
+            (Some(a), Some(b)) => Some((a + b) / 2.0),
+            (None, Some(b)) => Some(b / 1.6),
+            (Some(a), None) => Some(a / 0.4),
+            _ => None,
+        })?;
+        Some(match self.sel {
+            1 => mn.unwrap_or(ty2 * 0.4),
+            3 => mx.unwrap_or(ty2 * 1.6),
+            _ => ty2,
+        })
+    }
+    fn d(&self, base: &str) -> f64 {
+        self.get(base).unwrap_or(0.0)
+    }
+}
+
+fn delay(x: f64) -> String {
+    fmt_num(x.max(1e-12))
+}
+
+// ---------------------------------------------------------------- cells
+
+#[derive(Clone, Debug)]
+enum Port {
+    In(String),
+    Vec(Vec<String>),
+    Out(String),
+    Null,
+}
+
+#[derive(Clone, Debug)]
+struct Cell {
+    name: String,
+    ports: Vec<Port>,
+    model: String,
+    mtype: &'static str,
+    params: Vec<(String, String)>,
+}
+
+/// A U output that drives `target` from the digital net `data` (and an enable net when tristate).
+#[derive(Clone, Debug)]
+struct Driver {
+    target: String,
+    data: String,
+    enable: Option<String>,
+    io: Io,
+    /// line index of the U card
+    k: usize,
+}
+
+#[derive(Default)]
+struct Scope {
+    cells: Vec<(usize, Cell)>,
+    drivers: Vec<Driver>,
+    /// nodes read by digital inputs (original names, without `~`)
+    readers: BTreeSet<String>,
+    /// io model per read node (first reader's)
+    reader_io: HashMap<String, Io>,
+    counter: usize,
+    consts: BTreeSet<&'static str>,
+    supplies: BTreeMap<String, f64>,
+    /// supply pins (dpwr, dgnd) of the U card being lowered, per card and per read node
+    cur: (String, String),
+    /// extra lines (stimulus sources)
+    extra: Vec<(usize, String)>,
+    /// scope number: model names must be unique in the whole deck (the converter keys models by name)
+    id: usize,
+    card_sup: HashMap<usize, (String, String)>,
+    reader_sup: HashMap<String, (String, String)>,
+}
+
+impl Scope {
+    fn net(&mut self, hint: &str) -> String {
+        self.counter += 1;
+        format!("bsd{}_{}", self.counter, sanitize(hint))
+    }
+}
+
+fn sanitize(s: &str) -> String {
+    s.chars().map(|c| if c.is_ascii_alphanumeric() || c == '_' { c } else { '_' }).collect()
+}
+
+/// Node of a U card as used in the lowered deck: `$G_...` globals become `bs_g_...`, `$D_HI` / `$D_LO`
+/// constants, `$D_NC` no connection.
+fn node_name(n: &str) -> String {
+    let l = n.to_ascii_lowercase();
+    if let Some(r) = l.strip_prefix("$g_") {
+        return format!("bs_g_{}", sanitize(r));
+    }
+    if l.starts_with('$') {
+        return format!("bs_{}", sanitize(&l[1..]));
+    }
+    n.to_string()
+}
+
+fn supply_default(node: &str) -> Option<f64> {
+    let l = node.to_ascii_lowercase();
+    match l.as_str() {
+        "bs_d_hi" => return Some(5.0),
+        "bs_d_lo" => return Some(0.0),
+        _ => {}
+    }
+    let r = l.strip_prefix("bs_g_")?;
+    Some(if r.contains("vee") {
+        -5.2
+    } else if r.contains("gnd") || r.contains("vss") || (r.contains("ecl") && r.contains("vcc")) {
+        0.0
+    } else {
+        5.0
+    })
+}
+
+/// Lower every PSpice U-device of `src` (see the module docs). None when the deck has none.
+pub fn lower_udevices(src: &Deck) -> Option<Lowering> {
+    if !src.lines.iter().any(|l| is_udevice(l) || lt_adevice_type(l).is_some()) {
+        return None;
+    }
+    // timing and IO models of the deck
+    let mut models: HashMap<String, (String, HashMap<String, f64>)> = HashMap::new();
+    for l in &src.lines {
+        if !l.trim_start().to_ascii_lowercase().starts_with(".model") {
+            continue;
+        }
+        if let Some((name, mtype, _, params)) = parse_model_card(l) {
+            let t = mtype.to_ascii_lowercase();
+            if matches!(t.as_str(), "ugate" | "utgate" | "ueff" | "ugff" | "udly" | "uio") {
+                let mut m = HashMap::new();
+                for p in params {
+                    if let Some(v) = p.value.as_deref().and_then(|v| spice_num(v.trim_matches('"'))) {
+                        m.insert(p.key.to_ascii_lowercase(), v);
+                    }
+                }
+                models.insert(name.to_ascii_lowercase(), (t, m));
+            }
+        }
+    }
+    let mut out = Lowering::default();
+    // subcircuits with PSpice OPTIONAL: pins: (regular pins, optional pins)
+    let mut optional_of: HashMap<String, (usize, usize)> = HashMap::new();
+    for l in &src.lines {
+        if l.trim_start().to_ascii_lowercase().starts_with(".subckt") {
+            if let Some((name, pins, opt, _)) = parse_subckt_header(l) {
+                if !opt.is_empty() {
+                    optional_of.insert(name.to_ascii_lowercase(), (pins.len(), opt.len()));
+                }
+            }
+        }
+    }
+    // scopes: stack of (start line, pins, optional substitutions, scope)
+    struct Frame {
+        pins: Vec<String>,
+        subst: Vec<(String, String)>,
+        analog: BTreeSet<String>,
+        scope: Scope,
+        first_u: Option<usize>,
+        body: Vec<usize>,
+    }
+    let mut nscope = 0usize;
+    let mut stack: Vec<Frame> = vec![Frame { pins: vec![], subst: vec![], analog: BTreeSet::new(), scope: Scope::default(), first_u: None, body: vec![] }];
+    // first pass per scope is needed (analogue nodes are known only at .ends): buffer the lines of the
+    // current scope and flush at `.ends`
+    let mut pending: Vec<Vec<(String, Option<(usize, usize)>, usize)>> = vec![vec![]];
+    let n = src.lines.len();
+    for k in 0..n {
+        let line = &src.lines[k];
+        let w = line.split_whitespace().next().unwrap_or("").to_ascii_lowercase();
+        let origin = src.origin.get(k).copied().flatten();
+        if w == ".subckt" {
+            let (pins, optional) = match parse_subckt_header(line) {
+                Some((_, p, o, _)) => (p, o),
+                None => (vec![], vec![]),
+            };
+            let analog: BTreeSet<String> = pins.iter().map(|p| p.to_ascii_lowercase()).collect();
+            nscope += 1;
+            stack.push(Frame { pins, subst: optional, analog, scope: Scope { id: nscope, ..Default::default() }, first_u: None, body: vec![] });
+            pending.push(vec![(line.clone(), origin, k)]);
+            continue;
+        }
+        if w == ".ends" && stack.len() > 1 {
+            let f = stack.pop().unwrap();
+            let mut lines = pending.pop().unwrap();
+            let gen = finish_scope(f.scope, &f.analog, f.first_u, &mut out);
+            for (s, kk) in gen {
+                lines.push((s, src.origin.get(kk).copied().flatten(), kk));
+            }
+            let _ = (&f.pins, &f.body);
+            lines.push((line.clone(), origin, k));
+            pending.last_mut().unwrap().extend(lines);
+            continue;
+        }
+        let f = stack.last_mut().unwrap();
+        if is_udevice(line) || lt_adevice_type(line).is_some() {
+            let l2 = apply_subst(&f.subst, line);
+            let r = if is_udevice(line) { lower_one(&l2, k, &models, &mut f.scope) } else { lower_lta(&l2, k, &mut f.scope) };
+            match r {
+                Ok(rule) => {
+                    *out.rules.entry(rule).or_insert(0) += 1;
+                    if f.first_u.is_none() {
+                        f.first_u = Some(k);
+                    }
+                    pending.last_mut().unwrap().push((format!("* {}", crate::parse::shorten(line, 200)), origin, k));
+                }
+                Err(_) => pending.last_mut().unwrap().push((line.clone(), origin, k)),
+            }
+            continue;
+        }
+        let mut text = line.clone();
+        if w.starts_with('x') {
+            // an X card may connect the callee's OPTIONAL: pins explicitly; the converted header has
+            // only the regular pins, so the extra nodes (the parent's DPWR / DGND) are dropped
+            if let Some(sub) = crate::deck::x_subckt_name(line) {
+                if let Some((np, no)) = optional_of.get(&sub.to_ascii_lowercase()) {
+                    let toks = split_tokens(line);
+                    if let Some(pos) = toks.iter().position(|t| t.eq_ignore_ascii_case(&sub)) {
+                        let nn = pos.saturating_sub(1);
+                        if nn > *np && nn <= np + no {
+                            let mut v: Vec<String> = toks[..1 + np].to_vec();
+                            v.extend(toks[pos..].iter().cloned());
+                            text = v.join(" ");
+                            *out.rules.entry("OPTIONAL: pins passed explicitly->dropped".into()).or_insert(0) += 1;
+                        }
+                    }
+                }
+            }
+        }
+        let line = &text.clone();
+        if !w.starts_with('.') && !w.starts_with('*') && !w.is_empty() {
+            // analogue element: every token after the name may be a node; `$G_` globals and `$D_`
+            // constants are renamed (`$` starts a comment in ngspice's native mode)
+            let l2 = apply_subst(&f.subst, line);
+            if l2.contains('$') {
+                let toks: Vec<String> = l2
+                    .split_whitespace()
+                    .map(|t| {
+                        if t.starts_with('$') && t[1..].starts_with(|c: char| c.is_ascii_alphabetic()) {
+                            let n = node_name(t);
+                            if let Some(v) = supply_default(&n) {
+                                f.scope.supplies.insert(n.clone(), v);
+                                f.first_u.get_or_insert(k);
+                            }
+                            n
+                        } else {
+                            t.to_string()
+                        }
+                    })
+                    .collect();
+                text = toks.join(" ");
+            }
+            for t in split_tokens(&text).iter().skip(1) {
+                if !t.contains('=') {
+                    f.analog.insert(node_name(t).to_ascii_lowercase());
+                }
+            }
+        }
+        f.body.push(k);
+        pending.last_mut().unwrap().push((text, origin, k));
+    }
+    // unbalanced decks: close what is open
+    while stack.len() > 1 {
+        let f = stack.pop().unwrap();
+        let mut lines = pending.pop().unwrap();
+        for (s, kk) in finish_scope(f.scope, &f.analog, f.first_u, &mut out) {
+            lines.push((s, src.origin.get(kk).copied().flatten(), kk));
+        }
+        pending.last_mut().unwrap().extend(lines);
+    }
+    let f = stack.pop().unwrap();
+    let mut lines = pending.pop().unwrap();
+    for (s, kk) in finish_scope(f.scope, &f.analog, f.first_u, &mut out) {
+        lines.push((s, src.origin.get(kk).copied().flatten(), kk));
+    }
+    for (s, o, _) in lines {
+        out.deck.push(s, o);
+    }
+    out.deck.missing = src.missing.clone();
+    out.deck.encrypted = src.encrypted.clone();
+    out.deck.implicit = src.implicit.clone();
+    Some(out)
+}
+
+fn apply_subst(subst: &[(String, String)], line: &str) -> String {
+    if subst.is_empty() {
+        return line.to_string();
+    }
+    line.split_whitespace().map(|t| subst.iter().find(|(a, _)| a.eq_ignore_ascii_case(t)).map(|(_, b)| b.clone()).unwrap_or_else(|| t.to_string())).collect::<Vec<_>>().join(" ")
+}
+
+/// Split the node / model / parameter part of a U card (after the primitive).
+fn u_tokens(tail: &str) -> (Vec<String>, Vec<(String, String)>) {
+    let mut toks = vec![];
+    let mut params = vec![];
+    for t in split_tokens(tail) {
+        match t.split_once('=') {
+            Some((a, b)) => params.push((a.to_ascii_lowercase(), b.to_string())),
+            None => toks.push(t),
+        }
+    }
+    (toks, params)
+}
+
+fn sel_of(params: &[(String, String)]) -> u8 {
+    params.iter().find(|(k, _)| k == "mntymxdly").and_then(|(_, v)| v.trim().parse::<u8>().ok()).filter(|x| (1..=3).contains(x)).unwrap_or(2)
+}
+
+/// Lower one U card into cells and drivers of `sc`. Returns the rule id.
+fn lower_one(line: &str, k: usize, models: &HashMap<String, (String, HashMap<String, f64>)>, sc: &mut Scope) -> Result<String, String> {
+    let name = line.split_whitespace().next().unwrap_or("U").to_string();
+    let (prim, args, tail) = primitive(line.trim_start()).ok_or("parse")?;
+    if unsupported_primitive(&prim) {
+        return Err("unsupported".into());
+    }
+    match prim.as_str() {
+        "logicexp" => return lower_logicexp(&name, &args, &tail, k, models, sc),
+        "pindly" => return lower_pindly(&name, &args, &tail, k, models, sc),
+        "constraint" | "wdthck" | "suhdck" => return Ok("PSpice CONSTRAINT/WDTHCK/SUHDCK->dropped (timing checks only)".into()),
+        "stim" => return lower_stim(&name, &args, &tail, k, models, sc),
+        _ => {}
+    }
+    let (toks, params) = u_tokens(&tail);
+    let sel = sel_of(&params);
+    // power pins first, then nodes, then the timing model and the IO model
+    let nio = if matches!(prim.as_str(), "pullup" | "pulldn") { 1 } else { 2 };
+    if toks.len() < 2 + nio {
+        return Err("nodes".into());
+    }
+    let dpwr = node_name(&toks[0]);
+    let dgnd = node_name(&toks[1]);
+    let iom = toks[toks.len() - 1].clone();
+    let tm = if nio == 2 { Some(toks[toks.len() - 2].clone()) } else { None };
+    let nodes: Vec<String> = toks[2..toks.len() - nio].iter().map(|t| node_name(t)).collect();
+    let io = io_for(&iom, models);
+    for s in [&dpwr, &dgnd] {
+        if let Some(v) = supply_default(s) {
+            sc.supplies.insert(s.clone(), v);
+        }
+    }
+    sc.cur = (dpwr.clone(), dgnd.clone());
+    sc.card_sup.insert(k, sc.cur.clone());
+    let tmp = tm.as_ref().and_then(|t| models.get(&t.to_ascii_lowercase())).map(|(_, p)| p);
+    let tim = Timing { p: tmp, sel };
+    let a = |i: usize| args.get(i).copied();
+    let ctx = Ctx { k, dpwr: dpwr.clone(), dgnd: dgnd.clone(), io: io.clone() };
+    let base = prim.trim_end_matches('a');
+    // gates
+    let gate_of = |g: &str| -> Option<(&'static str, bool)> {
+        Some(match g {
+            "buf" => ("d_buffer", false),
+            "inv" => ("d_inverter", false),
+            "and" => ("d_and", true),
+            "nand" => ("d_nand", true),
+            "or" => ("d_or", true),
+            "nor" => ("d_nor", true),
+            "xor" => ("d_xor", false),
+            "nxor" => ("d_xnor", false),
+            _ => return None,
+        })
+    };
+    let rd = tim.d("tplh");
+    let fd = tim.d("tphl");
+    if let Some((mt, multi)) = gate_of(&prim) {
+        // single gate: buf/inv 1 input, others n inputs
+        let ni = if multi { a(0).unwrap_or(2) } else { fixed_n(&prim) };
+        if nodes.len() != ni + 1 {
+            return Err("nodes".into());
+        }
+        add_gate(sc, &ctx, &name, mt, &nodes[..ni], &nodes[ni], rd, fd, None);
+        return Ok(format!("U {}->{mt}", prim.to_ascii_uppercase()));
+    }
+    if prim.ends_with('a') && !prim.ends_with("3a") {
+        if let Some((mt, multi)) = gate_of(base) {
+            let (ni, m) = if multi { (a(0).unwrap_or(2), a(1).unwrap_or(1)) } else { (fixed_n(base), a(0).unwrap_or(1)) };
+            if nodes.len() != ni * m + m {
+                return Err("nodes".into());
+            }
+            for g in 0..m {
+                add_gate(sc, &ctx, &format!("{name}_{g}"), mt, &nodes[g * ni..(g + 1) * ni], &nodes[ni * m + g], rd, fd, None);
+            }
+            return Ok(format!("U {}->{mt}", prim.to_ascii_uppercase()));
+        }
+    }
+    // tristate gates: buf3 in en out | and3(n) in.. en out | buf3a(m) | and3a(n,m)
+    if let Some(g) = prim.strip_suffix("3a").or(prim.strip_suffix('3')) {
+        if let Some((mt, multi)) = gate_of(g) {
+            let arr = prim.ends_with("3a");
+            let (ni, m) = match (multi, arr) {
+                (false, false) => (fixed_n(g), 1),
+                (true, false) => (a(0).unwrap_or(2), 1),
+                (false, true) => (fixed_n(g), a(0).unwrap_or(1)),
+                (true, true) => (a(0).unwrap_or(2), a(1).unwrap_or(1)),
+            };
+            if nodes.len() != ni * m + 1 + m {
+                return Err("nodes".into());
+            }
+            let en = nodes[ni * m].clone();
+            let (ze, ez) = ((tim.d("tpzh") + tim.d("tpzl")) / 2.0, (tim.d("tphz") + tim.d("tplz")) / 2.0);
+            for g2 in 0..m {
+                add_gate(sc, &ctx, &format!("{name}_{g2}"), mt, &nodes[g2 * ni..(g2 + 1) * ni], &nodes[ni * m + 1 + g2], rd, fd, Some((en.clone(), ze, ez)));
+            }
+            return Ok(format!("U {}->{mt}+tristate", prim.to_ascii_uppercase()));
+        }
+    }
+    match prim.as_str() {
+        "ao" | "oa" | "aoi" | "oai" => {
+            let (ni, m) = (a(0).unwrap_or(2), a(1).unwrap_or(2));
+            if nodes.len() != ni * m + 1 {
+                return Err("nodes".into());
+            }
+            let (first, second) = match prim.as_str() {
+                "ao" => ("d_and", "d_or"),
+                "aoi" => ("d_and", "d_nor"),
+                "oa" => ("d_or", "d_and"),
+                _ => ("d_or", "d_nand"),
+            };
+            let mut mids = vec![];
+            for g in 0..m {
+                let mid = sc.net(&format!("{name}_{g}"));
+                let ins: Vec<Port> = nodes[g * ni..(g + 1) * ni].iter().map(|x| reader(sc, x, &io)).collect();
+                let port = if ins.len() == 1 { ins.into_iter().next().unwrap() } else { Port::Vec(ins.into_iter().map(port_text).collect()) };
+                sc.cells.push((k, Cell { name: format!("{name}_{g}"), ports: vec![port, Port::Out(mid.clone())], model: format!("{name}_m1"), mtype: if ni == 1 { "d_buffer" } else { first }, params: vec![("rise_delay".into(), delay(0.0)), ("fall_delay".into(), delay(0.0))] }));
+                mids.push(mid);
+            }
+            let data = sc.net(&nodes[ni * m]);
+            sc.cells.push((k, Cell { name: format!("{name}_o"), ports: vec![Port::Vec(mids), Port::Out(data.clone())], model: format!("{name}_m2"), mtype: second, params: vec![("rise_delay".into(), delay(rd)), ("fall_delay".into(), delay(fd))] }));
+            sc.drivers.push(Driver { target: nodes[ni * m].clone(), data, enable: None, io, k });
+            Ok(format!("U {}->d_and/d_or", prim.to_ascii_uppercase()))
+        }
+        "dff" | "jkff" | "srff" | "dltch" => {
+            let m = a(0).unwrap_or(1);
+            let per = match prim.as_str() {
+                "jkff" | "srff" => 4,
+                _ => 3,
+            };
+            if nodes.len() != 3 + per * m {
+                return Err("nodes".into());
+            }
+            let (preb, clrb, clk) = (nodes[0].clone(), nodes[1].clone(), nodes[2].clone());
+            let set = active_low(sc, &preb, &io);
+            let reset = active_low(sc, &clrb, &io);
+            let col = |c: usize, i: usize| nodes[3 + c * m + i].clone();
+            let (mtype, rule) = match prim.as_str() {
+                "dff" => ("d_dff", "U DFF->d_dff"),
+                "jkff" => ("d_jkff", "U JKFF->d_jkff (negative edge)"),
+                "srff" => ("d_srlatch", "U SRFF->d_srlatch"),
+                _ => ("d_dlatch", "U DLTCH->d_dlatch"),
+            };
+            let params: Vec<(String, String)> = match prim.as_str() {
+                "dff" | "jkff" => vec![
+                    ("clk_delay".into(), delay((tim.d("tpclkqlh") + tim.d("tpclkqhl")) / 2.0)),
+                    ("set_delay".into(), delay((tim.d("tppcqlh") + tim.d("tppcqhl")) / 2.0)),
+                    ("reset_delay".into(), delay((tim.d("tppcqlh") + tim.d("tppcqhl")) / 2.0)),
+                    ("rise_delay".into(), delay(0.0)),
+                    ("fall_delay".into(), delay(0.0)),
+                ],
+                "srff" => vec![
+                    ("sr_delay".into(), delay((tim.d("tpsrqlh") + tim.d("tpsrqhl")) / 2.0)),
+                    ("enable_delay".into(), delay((tim.d("tpgqlh") + tim.d("tpgqhl")) / 2.0)),
+                    ("set_delay".into(), delay((tim.d("tppcqlh") + tim.d("tppcqhl")) / 2.0)),
+                    ("reset_delay".into(), delay((tim.d("tppcqlh") + tim.d("tppcqhl")) / 2.0)),
+                    ("rise_delay".into(), delay(0.0)),
+                    ("fall_delay".into(), delay(0.0)),
+                ],
+                _ => vec![
+                    ("data_delay".into(), delay((tim.d("tpdqlh") + tim.d("tpdqhl")) / 2.0)),
+                    ("enable_delay".into(), delay((tim.d("tpgqlh") + tim.d("tpgqhl")) / 2.0)),
+                    ("set_delay".into(), delay((tim.d("tppcqlh") + tim.d("tppcqhl")) / 2.0)),
+                    ("reset_delay".into(), delay((tim.d("tppcqlh") + tim.d("tppcqhl")) / 2.0)),
+                    ("rise_delay".into(), delay(0.0)),
+                    ("fall_delay".into(), delay(0.0)),
+                ],
+            };
+            for i in 0..m {
+                let (q, qb) = match prim.as_str() {
+                    "jkff" | "srff" => (col(2, i), col(3, i)),
+                    _ => (col(1, i), col(2, i)),
+                };
+                let qn = out_net(sc, &q, &io, k);
+                let qbn = out_net(sc, &qb, &io, k);
+                let clkp = match prim.as_str() {
+                    "jkff" => invert(reader(sc, &clk, &io)),
+                    _ => reader(sc, &clk, &io),
+                };
+                let mut ports = match prim.as_str() {
+                    "jkff" | "srff" => vec![reader(sc, &col(0, i), &io), reader(sc, &col(1, i), &io)],
+                    _ => vec![reader(sc, &col(0, i), &io)],
+                };
+                ports.push(clkp);
+                ports.push(set.clone());
+                ports.push(reset.clone());
+                ports.push(qn);
+                ports.push(qbn);
+                sc.cells.push((k, Cell { name: format!("{name}_{i}"), ports, model: format!("{name}_m"), mtype, params: params.clone() }));
+            }
+            Ok(rule.into())
+        }
+        "pullup" | "pulldn" => {
+            let m = a(0).unwrap_or(1).max(1);
+            if nodes.len() != m {
+                return Err("nodes".into());
+            }
+            for (i, nd) in nodes.iter().enumerate() {
+                let data = sc.net(nd);
+                sc.cells.push((k, Cell { name: format!("{name}_{i}"), ports: vec![Port::Out(data.clone())], model: format!("{name}_m"), mtype: if prim == "pullup" { "d_pullup" } else { "d_pulldown" }, params: vec![] }));
+                sc.drivers.push(Driver { target: nd.clone(), data, enable: None, io: io.clone(), k });
+            }
+            Ok(format!("U {}->d_{}", prim.to_ascii_uppercase(), if prim == "pullup" { "pullup" } else { "pulldown" }))
+        }
+        "dlyline" => {
+            if nodes.len() != 2 {
+                return Err("nodes".into());
+            }
+            let d = tim.d("dly");
+            add_gate(sc, &ctx, &name, "d_buffer", &nodes[..1], &nodes[1], d, d, None);
+            Ok("U DLYLINE->d_buffer".into())
+        }
+        _ => Err("unsupported".into()),
+    }
+}
+
+/// Inputs of the gates without an input count: buf / inv 1, xor / nxor 2.
+fn fixed_n(g: &str) -> usize {
+    if g.starts_with("xor") || g.starts_with("nxor") {
+        2
+    } else {
+        1
+    }
+}
+
+struct Ctx {
+    k: usize,
+    #[allow(dead_code)]
+    dpwr: String,
+    #[allow(dead_code)]
+    dgnd: String,
+    io: Io,
+}
+
+fn port_text(p: Port) -> String {
+    match p {
+        Port::In(s) | Port::Out(s) => s,
+        Port::Vec(v) => format!("[{}]", v.join(" ")),
+        Port::Null => "NULL".into(),
+    }
+}
+
+fn invert(p: Port) -> Port {
+    match p {
+        Port::In(s) => Port::In(if let Some(r) = s.strip_prefix('~') { r.to_string() } else { format!("~{s}") }),
+        x => x,
+    }
+}
+
+/// Input port reading the original node `n` (resolved to a digital net in [`finish_scope`]).
+fn reader(sc: &mut Scope, n: &str, io: &Io) -> Port {
+    let l = n.to_ascii_lowercase();
+    match l.as_str() {
+        "bs_d_hi" => {
+            sc.consts.insert("hi");
+            return Port::In("bsd_hi".into());
+        }
+        "bs_d_lo" | "bs_d_x" | "bs_d_nc" => {
+            sc.consts.insert("lo");
+            return Port::In("bsd_lo".into());
+        }
+        _ => {}
+    }
+    sc.readers.insert(l.clone());
+    sc.reader_io.entry(l.clone()).or_insert_with(|| io.clone());
+    let cur = sc.cur.clone();
+    sc.reader_sup.entry(l.clone()).or_insert(cur);
+    Port::In(format!("@{l}"))
+}
+
+/// Active-low preset / clear pin -> XSPICE active-high set / reset port.
+fn active_low(sc: &mut Scope, n: &str, io: &Io) -> Port {
+    match n.to_ascii_lowercase().as_str() {
+        "bs_d_hi" | "bs_d_nc" => Port::Null,
+        _ => invert(reader(sc, n, io)),
+    }
+}
+
+/// Output port driving the original node `n`.
+fn out_net(sc: &mut Scope, n: &str, io: &Io, k: usize) -> Port {
+    if n.eq_ignore_ascii_case("bs_d_nc") {
+        return Port::Null;
+    }
+    let data = sc.net(n);
+    sc.drivers.push(Driver { target: n.to_ascii_lowercase(), data: data.clone(), enable: None, io: io.clone(), k });
+    Port::Out(data)
+}
+
+#[allow(clippy::too_many_arguments)]
+fn add_gate(sc: &mut Scope, cx: &Ctx, name: &str, mtype: &'static str, ins: &[String], out: &str, rd: f64, fd: f64, tri: Option<(String, f64, f64)>) {
+    let ports_in: Vec<Port> = ins.iter().map(|x| reader(sc, x, &cx.io)).collect();
+    let inport = if matches!(mtype, "d_buffer" | "d_inverter") || ports_in.len() == 1 {
+        ports_in.into_iter().next().unwrap_or(Port::Null)
+    } else {
+        Port::Vec(ports_in.into_iter().map(port_text).collect())
+    };
+    let mtype = if !matches!(mtype, "d_buffer" | "d_inverter") && matches!(inport, Port::In(_)) {
+        // one-input and/or/... gate
+        match mtype {
+            "d_nand" | "d_nor" | "d_xnor" => "d_inverter",
+            _ => "d_buffer",
+        }
+    } else {
+        mtype
+    };
+    if out.eq_ignore_ascii_case("bs_d_nc") {
+        return;
+    }
+    let data = sc.net(out);
+    sc.cells.push((cx.k, Cell { name: name.to_string(), ports: vec![inport, Port::Out(data.clone())], model: format!("{name}_m"), mtype, params: vec![("rise_delay".into(), delay(rd)), ("fall_delay".into(), delay(fd))] }));
+    let enable = tri.map(|(en, ze, ez)| {
+        let e = sc.net(&format!("{out}_en"));
+        let r = reader(sc, &en, &cx.io);
+        sc.cells.push((cx.k, Cell { name: format!("{name}_en"), ports: vec![r, Port::Out(e.clone())], model: format!("{name}_men"), mtype: "d_buffer", params: vec![("rise_delay".into(), delay(ze)), ("fall_delay".into(), delay(ez))] }));
+        e
+    });
+    sc.drivers.push(Driver { target: out.to_ascii_lowercase(), data, enable, io: cx.io.clone(), k: cx.k });
+}
+
+/// `STIM(1,n) dpwr dgnd node io  t0 v0  t1 v1 ...` (one-bit stimulus, e.g. a power-on clear) ->
+/// a PWL source and an adc_bridge. Labels, REPEAT and multi-bit values stay unsupported.
+fn lower_stim(name: &str, args: &[usize], tail: &str, k: usize, models: &HashMap<String, (String, HashMap<String, f64>)>, sc: &mut Scope) -> Result<String, String> {
+    if args.first().copied().unwrap_or(1) != 1 {
+        return Err("multi-bit stim".into());
+    }
+    let toks: Vec<String> = tail.split_whitespace().map(|s| s.to_string()).collect();
+    if toks.len() < 4 {
+        return Err("nodes".into());
+    }
+    let node = node_name(&toks[2]);
+    let io = io_for(&toks[3], models);
+    let mut t_abs = 0.0;
+    let mut pwl: Vec<(f64, f64)> = vec![];
+    let rest = &toks[4..];
+    if rest.len() % 2 != 0 {
+        return Err("stim format".into());
+    }
+    for pair in rest.chunks(2) {
+        let ts = pair[0].to_ascii_lowercase();
+        let rel = ts.starts_with('+');
+        let t = spice_num(ts.trim_start_matches('+')).ok_or("stim time")?;
+        t_abs = if rel { t_abs + t } else { t };
+        let v = match pair[1].to_ascii_uppercase().as_str() {
+            "0" | "X" => 0.0,
+            // Z releases the node (power-on clear pulses end with Z): read as inactive high
+            "1" | "Z" => 1.0,
+            _ => return Err("stim value".into()),
+        };
+        if let Some(&(pt, pv)) = pwl.last() {
+            if t_abs > pt {
+                pwl.push((t_abs - 1e-12_f64.max((t_abs - pt) * 1e-3), pv));
+            }
+        }
+        pwl.push((t_abs, v));
+    }
+    if pwl.is_empty() {
+        return Err("stim empty".into());
+    }
+    sc.counter += 1;
+    let a = format!("bsstim{}_{}", sc.counter, sanitize(name));
+    let pts: Vec<String> = pwl.iter().map(|(t, v)| format!("{} {}", fmt_num(*t), fmt_num(*v))).collect();
+    let data = sc.net(&node);
+    sc.extra.push((k, format!("v{a} {a} 0 PWL({})", pts.join(" "))));
+    sc.extra.push((k, format!("a{a} [{a}] [{data}] bs_stim_adc")));
+    sc.extra.push((k, ".model bs_stim_adc adc_bridge(in_low=0.5 in_high=0.5)".into()));
+    sc.drivers.push(Driver { target: node.to_ascii_lowercase(), data, enable: None, io, k });
+    Ok("U STIM->PWL source + adc_bridge".into())
+}
+
+// ---------------------------------------------------------------- LOGICEXP / PINDLY
+
+#[derive(Debug, Clone)]
+enum Ex {
+    Var(String),
+    Const(bool),
+    Not(Box<Ex>),
+    Op(char, Vec<Ex>),
+}
+
+fn lex(s: &str) -> Vec<String> {
+    let mut v = vec![];
+    let mut cur = String::new();
+    for c in s.chars() {
+        if matches!(c, '~' | '&' | '|' | '^' | '(' | ')') || c.is_whitespace() {
+            if !cur.is_empty() {
+                v.push(std::mem::take(&mut cur));
+            }
+            if !c.is_whitespace() {
+                v.push(c.to_string());
+            }
+        } else {
+            cur.push(c);
+        }
+    }
+    if !cur.is_empty() {
+        v.push(cur);
+    }
+    v
+}
+
+/// Precedence: ~ > & > ^ > |.
+fn parse_ex(t: &[String], i: &mut usize, lvl: u8) -> Option<Ex> {
+    if lvl == 3 {
+        let tok = t.get(*i)?.clone();
+        *i += 1;
+        return match tok.as_str() {
+            "~" => Some(Ex::Not(Box::new(parse_ex(t, i, 3)?))),
+            "(" => {
+                let e = parse_ex(t, i, 0)?;
+                if t.get(*i).map(|s| s == ")").unwrap_or(false) {
+                    *i += 1;
+                }
+                Some(e)
+            }
+            "'1" | "1" => Some(Ex::Const(true)),
+            "'0" | "0" => Some(Ex::Const(false)),
+            ")" | "&" | "|" | "^" => None,
+            _ => Some(Ex::Var(tok)),
+        };
+    }
+    let op = match lvl {
+        0 => "|",
+        1 => "^",
+        _ => "&",
+    };
+    let mut items = vec![parse_ex(t, i, lvl + 1)?];
+    while t.get(*i).map(|s| s == op).unwrap_or(false) {
+        *i += 1;
+        items.push(parse_ex(t, i, lvl + 1)?);
+    }
+    Some(if items.len() == 1 { items.pop().unwrap() } else { Ex::Op(op.chars().next().unwrap(), items) })
+}
+
+/// `name = { expr }` assignments of a section body.
+fn assignments(body: &str) -> Vec<(Vec<String>, String)> {
+    let mut v = vec![];
+    let mut rest = body;
+    while let Some(eq) = rest.find('=') {
+        let lhs: Vec<String> = rest[..eq].split_whitespace().map(|s| s.to_string()).collect();
+        let after = rest[eq + 1..].trim_start();
+        if let Some(inner) = after.strip_prefix('{') {
+            let mut depth = 1;
+            let mut end = inner.len();
+            for (j, c) in inner.char_indices() {
+                match c {
+                    '{' => depth += 1,
+                    '}' => {
+                        depth -= 1;
+                        if depth == 0 {
+                            end = j;
+                            break;
+                        }
+                    }
+                    _ => {}
+                }
+            }
+            v.push((lhs, inner[..end].to_string()));
+            rest = if end < inner.len() { &inner[end + 1..] } else { "" };
+        } else {
+            // `NODE = CLK` style (FREQ / WIDTH sections): value is one token
+            let tok_end = after.find(char::is_whitespace).unwrap_or(after.len());
+            v.push((lhs, after[..tok_end].to_string()));
+            rest = &after[tok_end..];
+        }
+    }
+    v
+}
+
+/// Split `text` at the PSpice section keywords (`LOGIC:`, `PINDLY:` ...): (keyword upper, body).
+fn sections(text: &str) -> (String, Vec<(String, String)>) {
+    const KW: &[&str] = &["LOGIC:", "BOOLEAN:", "PINDLY:", "TRISTATE:", "SETUP_HOLD:", "WIDTH:", "FREQ:", "GENERAL:"];
+    let up = text.to_ascii_uppercase();
+    let mut cuts: Vec<(usize, &str)> = vec![];
+    for kw in KW {
+        let mut from = 0;
+        while let Some(p) = up[from..].find(kw) {
+            let at = from + p;
+            let ok_before = at == 0 || !up.as_bytes()[at - 1].is_ascii_alphanumeric() && up.as_bytes()[at - 1] != b'_';
+            if ok_before {
+                cuts.push((at, kw));
+            }
+            from = at + kw.len();
+        }
+    }
+    cuts.sort();
+    let head = text[..cuts.first().map(|c| c.0).unwrap_or(text.len())].to_string();
+    let mut secs = vec![];
+    for (j, (at, kw)) in cuts.iter().enumerate() {
+        let end = cuts.get(j + 1).map(|c| c.0).unwrap_or(text.len());
+        secs.push((kw.trim_end_matches(':').to_string(), text[at + kw.len()..end].to_string()));
+    }
+    (head, secs)
+}
+
+fn lower_logicexp(name: &str, args: &[usize], tail: &str, k: usize, models: &HashMap<String, (String, HashMap<String, f64>)>, sc: &mut Scope) -> Result<String, String> {
+    let (head, secs) = sections(tail);
+    let (toks, params) = u_tokens(&head);
+    let (ni, no) = (*args.first().ok_or("args")?, *args.get(1).ok_or("args")?);
+    if toks.len() != 2 + ni + no + 2 {
+        return Err("nodes".into());
+    }
+    let _ = params;
+    let iom = toks[toks.len() - 1].clone();
+    let io = io_for(&iom, models);
+    for s in [&toks[0], &toks[1]] {
+        let s = node_name(s);
+        if let Some(v) = supply_default(&s) {
+            sc.supplies.insert(s, v);
+        }
+    }
+    sc.cur = (node_name(&toks[0]), node_name(&toks[1]));
+    sc.card_sup.insert(k, sc.cur.clone());
+    let tmp = models.get(&toks[toks.len() - 2].to_ascii_lowercase()).map(|(_, p)| p);
+    let tim = Timing { p: tmp, sel: 2 };
+    let (rd, fd) = (tim.d("tplh"), tim.d("tphl"));
+    let inputs: Vec<String> = toks[2..2 + ni].iter().map(|t| node_name(t)).collect();
+    let outputs: Vec<String> = toks[2 + ni..2 + ni + no].iter().map(|t| node_name(t).to_ascii_lowercase()).collect();
+    let body = secs.iter().find(|(kw, _)| kw == "LOGIC").map(|(_, b)| b.clone()).ok_or("logic")?;
+    // local names: assignment targets that are not outputs live in this device only
+    let assigns = assignments(&body);
+    let mut local: HashMap<String, String> = HashMap::new();
+    for (lhs, _) in &assigns {
+        for l in lhs {
+            let ll = l.to_ascii_lowercase();
+            if !outputs.contains(&ll) && !local.contains_key(&ll) {
+                let net = sc.net(&format!("{name}_{ll}"));
+                local.insert(ll, net);
+            }
+        }
+    }
+    let input_set: BTreeSet<String> = inputs.iter().map(|s| s.to_ascii_lowercase()).collect();
+    let mut gk = 0usize;
+    for (lhs, rhs) in assigns {
+        let toks = lex(&rhs);
+        let mut i = 0;
+        let ex = parse_ex(&toks, &mut i, 0).ok_or_else(|| format!("expression `{rhs}`"))?;
+        for l in lhs {
+            let ll = l.to_ascii_lowercase();
+            let is_out = outputs.contains(&ll);
+            let target_net = if is_out { sc.net(&ll) } else { local[&ll].clone() };
+            let src = build_ex(sc, &ex, name, &mut gk, &local, &input_set, &io, k);
+            let (mt, inp) = match src {
+                Port::In(s) if s.starts_with('~') => ("d_inverter", Port::In(s[1..].to_string())),
+                p => ("d_buffer", p),
+            };
+            let (r, f) = if is_out { (rd, fd) } else { (0.0, 0.0) };
+            gk += 1;
+            sc.cells.push((k, Cell { name: format!("{name}_x{gk}"), ports: vec![inp, Port::Out(target_net.clone())], model: format!("{name}_mx{gk}"), mtype: mt, params: vec![("rise_delay".into(), delay(r)), ("fall_delay".into(), delay(f))] }));
+            if is_out {
+                sc.drivers.push(Driver { target: ll, data: target_net, enable: None, io: io.clone(), k });
+            }
+        }
+    }
+    Ok("U LOGICEXP->d_and/d_or/d_xor/d_inverter".into())
+}
+
+#[allow(clippy::too_many_arguments)]
+fn build_ex(sc: &mut Scope, e: &Ex, name: &str, gk: &mut usize, local: &HashMap<String, String>, inputs: &BTreeSet<String>, io: &Io, k: usize) -> Port {
+    match e {
+        Ex::Const(b) => {
+            sc.consts.insert(if *b { "hi" } else { "lo" });
+            Port::In(if *b { "bsd_hi".into() } else { "bsd_lo".into() })
+        }
+        Ex::Var(v) => {
+            let l = node_name(v).to_ascii_lowercase();
+            if let Some(n) = local.get(&l) {
+                return Port::In(n.clone());
+            }
+            let _ = inputs;
+            reader(sc, &l, io)
+        }
+        Ex::Not(x) => invert(build_ex(sc, x, name, gk, local, inputs, io, k)),
+        Ex::Op(op, items) => {
+            let ins: Vec<String> = items.iter().map(|x| port_text(build_ex(sc, x, name, gk, local, inputs, io, k))).collect();
+            *gk += 1;
+            let net = sc.net(&format!("{name}_g{gk}"));
+            let mt = match op {
+                '&' => "d_and",
+                '|' => "d_or",
+                _ => "d_xor",
+            };
+            sc.cells.push((k, Cell { name: format!("{name}_g{gk}"), ports: vec![Port::Vec(ins), Port::Out(net.clone())], model: format!("{name}_mg{gk}"), mtype: mt, params: vec![("rise_delay".into(), delay(0.0)), ("fall_delay".into(), delay(0.0))] }));
+            Port::In(net)
+        }
+    }
+}
+
+/// DELAY(mn,ty,mx) values of a PINDLY expression with the CASE condition before each: (cond, typ).
+fn delays_of(expr: &str, sel: u8) -> Vec<(String, f64)> {
+    let up = expr.to_ascii_uppercase();
+    let mut v = vec![];
+    let mut from = 0;
+    let mut last_end = 0;
+    while let Some(p) = up[from..].find("DELAY(") {
+        let at = from + p;
+        let inner_start = at + 6;
+        let Some(close) = up[inner_start..].find(')') else { break };
+        let parts: Vec<f64> = up[inner_start..inner_start + close].split(',').map(|s| spice_num(s.trim()).unwrap_or(-1.0)).collect();
+        let cond = up[last_end..at].to_string();
+        if parts.len() == 3 {
+            let (mn, ty, mx) = (parts[0], parts[1], parts[2]);
+            let ty2 = if ty >= 0.0 {
+                ty
+            } else if mn >= 0.0 && mx >= 0.0 {
+                (mn + mx) / 2.0
+            } else if mx >= 0.0 {
+                mx / 1.6
+            } else if mn >= 0.0 {
+                mn / 0.4
+            } else {
+                -1.0
+            };
+            let x = match sel {
+                1 if mn >= 0.0 => mn,
+                3 if mx >= 0.0 => mx,
+                _ => ty2,
+            };
+            v.push((cond, x));
+        }
+        last_end = inner_start + close + 1;
+        from = last_end;
+    }
+    v
+}
+
+fn rise_fall(ds: &[(String, f64)]) -> (f64, f64, f64, f64) {
+    let pick = |pat: &[&str]| ds.iter().filter(|(c, x)| *x >= 0.0 && pat.iter().any(|p| c.contains(p))).map(|(_, x)| *x).fold(f64::NAN, f64::max);
+    let any = ds.iter().filter(|(_, x)| *x >= 0.0).map(|(_, x)| *x).fold(0.0, f64::max);
+    let or = |x: f64| if x.is_finite() { x } else { any };
+    let r = or(pick(&["TRN_LH"]));
+    let f = or(pick(&["TRN_HL"]));
+    let ze = or(pick(&["TRN_Z"]));
+    let ez = or(pick(&["Z,", "TRN_HZ", "TRN_LZ", "TRN_$Z"]));
+    (r, f, ze, ez)
+}
+
+fn lower_pindly(name: &str, args: &[usize], tail: &str, k: usize, models: &HashMap<String, (String, HashMap<String, f64>)>, sc: &mut Scope) -> Result<String, String> {
+    let (head, secs) = sections(tail);
+    let (toks, params) = u_tokens(&head);
+    let np = *args.first().ok_or("args")?;
+    let ne = args.get(1).copied().unwrap_or(0);
+    let nr = args.get(2).copied().unwrap_or(0);
+    if toks.len() != 2 + np + ne + nr + np + 1 {
+        return Err("nodes".into());
+    }
+    let sel = sel_of(&params);
+    let io = io_for(&toks[toks.len() - 1], models);
+    for s in [&toks[0], &toks[1]] {
+        let s = node_name(s);
+        if let Some(v) = supply_default(&s) {
+            sc.supplies.insert(s, v);
+        }
+    }
+    sc.cur = (node_name(&toks[0]), node_name(&toks[1]));
+    sc.card_sup.insert(k, sc.cur.clone());
+    let ins: Vec<String> = toks[2..2 + np].iter().map(|t| node_name(t)).collect();
+    let outs: Vec<String> = toks[2 + np + ne + nr..2 + np + ne + nr + np].iter().map(|t| node_name(t).to_ascii_lowercase()).collect();
+    // per output: (rise, fall, enable (node, active high), ze, ez)
+    let mut per: HashMap<String, (f64, f64, Option<(String, bool)>, f64, f64)> = HashMap::new();
+    for (kw, body) in &secs {
+        match kw.as_str() {
+            "PINDLY" => {
+                for (lhs, rhs) in assignments(body) {
+                    let (r, f, _, _) = rise_fall(&delays_of(&rhs, sel));
+                    for l in lhs {
+                        per.insert(node_name(&l).to_ascii_lowercase(), (r, f, None, 0.0, 0.0));
+                    }
+                }
+            }
+            "TRISTATE" => {
+                // ENABLE HI|LO [=] node, then assignments
+                let up = body.to_ascii_uppercase();
+                let mut en: Option<(String, bool)> = None;
+                let mut rest = body.as_str();
+                if let Some(p) = up.find("ENABLE") {
+                    let after = body[p + 6..].trim_start();
+                    let (hi, after) = if after.to_ascii_uppercase().starts_with("HI") {
+                        (true, &after[2..])
+                    } else if after.to_ascii_uppercase().starts_with("LO") {
+                        (false, &after[2..])
+                    } else {
+                        (true, after)
+                    };
+                    let after = after.trim_start().trim_start_matches('=').trim_start();
+                    let (node, rem) = if let Some(inner) = after.strip_prefix('{') {
+                        let close = inner.find('}').unwrap_or(inner.len());
+                        (inner[..close].trim().to_string(), &inner[(close + 1).min(inner.len())..])
+                    } else {
+                        let e = after.find(char::is_whitespace).unwrap_or(after.len());
+                        (after[..e].to_string(), &after[e..])
+                    };
+                    en = Some((node, hi));
+                    rest = rem;
+                }
+                for (lhs, rhs) in assignments(rest) {
+                    let (r, f, ze, ez) = rise_fall(&delays_of(&rhs, sel));
+                    for l in lhs {
+                        per.insert(node_name(&l).to_ascii_lowercase(), (r, f, en.clone(), ze, ez));
+                    }
+                }
+            }
+            _ => {}
+        }
+    }
+    for (i, o) in outs.iter().enumerate() {
+        let (r, f, en, ze, ez) = per.get(o).cloned().unwrap_or((0.0, 0.0, None, 0.0, 0.0));
+        let data = sc.net(o);
+        let inp = reader(sc, &ins[i], &io);
+        sc.cells.push((k, Cell { name: format!("{name}_{i}"), ports: vec![inp, Port::Out(data.clone())], model: format!("{name}_m{i}"), mtype: "d_buffer", params: vec![("rise_delay".into(), delay(r)), ("fall_delay".into(), delay(f))] }));
+        let enable = en.map(|(node, hi)| {
+            let (node, hi) = match node.trim().strip_prefix('~') {
+                Some(r) => (r.trim().to_string(), !hi),
+                None => (node.trim().to_string(), hi),
+            };
+            let e = sc.net(&format!("{o}_en"));
+            let r = reader(sc, &node_name(&node), &io);
+            sc.cells.push((k, Cell { name: format!("{name}_e{i}"), ports: vec![r, Port::Out(e.clone())], model: format!("{name}_me{i}"), mtype: if hi { "d_buffer" } else { "d_inverter" }, params: vec![("rise_delay".into(), delay(ze)), ("fall_delay".into(), delay(ez))] }));
+            e
+        });
+        sc.drivers.push(Driver { target: o.clone(), data, enable, io: io.clone(), k });
+    }
+    Ok("U PINDLY->d_buffer (delays)".into())
+}
+
+// ---------------------------------------------------------------- analogue boundary
+
+/// Emit the cells of a scope with resolved nets, plus bridges, output stages, constants and supplies.
+/// Returns (line, deck index for the origin).
+fn finish_scope(sc: Scope, analog: &BTreeSet<String>, first_u: Option<usize>, out: &mut Lowering) -> Vec<(String, usize)> {
+    let Some(k0) = first_u else { return vec![] };
+    let mut lines: Vec<(String, usize)> = vec![];
+    let mut sc = sc;
+    // drivers per target
+    let mut by_target: BTreeMap<String, Vec<usize>> = BTreeMap::new();
+    for (i, d) in sc.drivers.iter().enumerate() {
+        by_target.entry(d.target.clone()).or_default().push(i);
+    }
+    // resolution of a read node -> digital net
+    let mut resolve: HashMap<String, String> = HashMap::new();
+    let mut stage = 0usize;
+    let mut models_needed: BTreeSet<&'static str> = BTreeSet::new();
+    let supply_of = |n: &str| -> String { n.to_string() };
+    for (target, ds) in &by_target {
+        let is_analog = analog.contains(target) || supply_default(target).is_some();
+        let single_pp = ds.len() == 1 && sc.drivers[ds[0]].enable.is_none() && !sc.drivers[ds[0]].io.oc;
+        if !is_analog {
+            if single_pp {
+                resolve.insert(target.clone(), sc.drivers[ds[0]].data.clone());
+            } else {
+                // several / tristate drivers on a digital node: d_tristate per driver onto one net
+                let net = format!("bsd_{}", sanitize(target));
+                for &i in ds {
+                    let d = sc.drivers[i].clone();
+                    let en = d.enable.clone().unwrap_or_else(|| {
+                        sc.consts.insert("hi");
+                        "bsd_hi".into()
+                    });
+                    stage += 1;
+                    lines.push((format!("abst{stage} {} {} {net} bs_dtri", d.data, en), d.k));
+                    models_needed.insert("tri");
+                }
+                resolve.insert(target.clone(), net);
+            }
+            continue;
+        }
+        // analogue node: an output stage per driver
+        for &i in ds {
+            let d = sc.drivers[i].clone();
+            stage += 1;
+            let n01 = format!("bsa{stage}_d");
+            lines.push((format!("abso{stage} [{}] [{n01}] bs_dac01", d.data), d.k));
+            models_needed.insert("dac");
+            let en = match &d.enable {
+                Some(e) => {
+                    let e01 = format!("bsa{stage}_e");
+                    lines.push((format!("abse{stage} [{e}] [{e01}] bs_dac01", ), d.k));
+                    format!("v({e01})*")
+                }
+                None => String::new(),
+            };
+            let (pw, gn) = sc.card_sup.get(&d.k).cloned().unwrap_or_else(|| ("bs_g_dpwr".into(), "bs_g_dgnd".into()));
+            let pw = supply_of(&pw);
+            let gn = supply_of(&gn);
+            for s in [&pw, &gn] {
+                if let Some(v) = supply_default(s) {
+                    sc.supplies.insert(s.clone(), v);
+                }
+            }
+            let (vh, vl) = match d.io.ecl {
+                Some((h, l)) => (format!("(v({pw})+({}))", fmt_num(h)), format!("(v({pw})+({}))", fmt_num(l))),
+                None => (if d.io.voh_drop > 0.0 { format!("max(v({pw})-{},v({gn}))", fmt_num(d.io.voh_drop)) } else { format!("v({pw})") }, format!("v({gn})")),
+            };
+            let tn = d.target.clone();
+            if let Some(lt) = &d.io.lt {
+                // LTspice A-device output: Vlow..Vhigh above the common pin through Rout, edges from
+                // Trise / Tfall (dac_bridge), Cout / Tau
+                if lt.trise.is_some() || lt.tfall.is_some() {
+                    let m = format!("bs{}_dac{stage}", sc.id);
+                    let tr = lt.trise.clone().or(lt.tfall.clone()).unwrap();
+                    let tf = lt.tfall.clone().or(lt.trise.clone()).unwrap();
+                    let pos = lines.iter().rposition(|(l, _)| l.starts_with(&format!("abso{stage} "))).unwrap();
+                    lines[pos].0 = format!("abso{stage} [{}] [{n01}] {m}", d.data);
+                    lines.push((format!(".model {m} dac_bridge(out_low=0 out_high=1 out_undef=0.5 t_rise={tr} t_fall={tf})"), d.k));
+                }
+                lines.push((format!("bbso{stage} 0 {tn} I={en}(v({gn})+{}+v({n01})*({}-{})-v({tn}))/{}", lt.vl, lt.vh, lt.vl, lt.rout), d.k));
+                if let Some(c) = &lt.cout {
+                    lines.push((format!("cbso{stage} {tn} {gn} {c}"), d.k));
+                }
+                if d.enable.is_some() {
+                    lines.push((format!("rbso{stage} {tn} {gn} 1e9"), d.k));
+                }
+                continue;
+            }
+            let expr = if d.io.oc {
+                format!("{en}(1-v({n01}))*({vl}-v({tn}))/{}", fmt_num(d.io.rl))
+            } else {
+                format!("{en}(v({n01})*({vh}-v({tn}))/{}+(1-v({n01}))*({vl}-v({tn}))/{})", fmt_num(d.io.rh), fmt_num(d.io.rl))
+            };
+            lines.push((format!("bbso{stage} 0 {tn} I={{{expr}}}"), d.k));
+            if d.enable.is_some() || d.io.oc {
+                lines.push((format!("rbso{stage} {tn} {gn} 1e9"), d.k));
+            }
+        }
+        if single_pp {
+            resolve.insert(target.clone(), sc.drivers[ds[0]].data.clone());
+        }
+    }
+    // readers without a digital source: input stage from the analogue node
+    let readers: Vec<String> = sc.readers.iter().cloned().collect();
+    for r in readers {
+        if resolve.contains_key(&r) {
+            continue;
+        }
+        let io = sc.reader_io.get(&r).cloned().unwrap_or_else(|| io_for("IO_STD", &HashMap::new()));
+        let (pw, gn) = sc.reader_sup.get(&r).cloned().unwrap_or_else(|| ("bs_g_dpwr".into(), "bs_g_dgnd".into()));
+        for s in [&pw, &gn] {
+            if let Some(v) = supply_default(s) {
+                sc.supplies.insert(s.clone(), v);
+            }
+        }
+        stage += 1;
+        let nrm = format!("bsa{stage}_n");
+        let net = format!("bsd_in{stage}_{}", sanitize(&r));
+        let (expr, th) = match &io.th {
+            Threshold::Abs(v) => (format!("v({r})-v({gn})"), fmt_num(*v)),
+            Threshold::Rel(f) => (format!("(v({r})-v({gn}))/max(v({pw})-v({gn}),1e-3)"), fmt_num(*f)),
+            Threshold::FromPwr(v) => (format!("v({r})-v({pw})"), fmt_num(*v)),
+            Threshold::Expr(e) => (format!("v({r})-v({gn})"), e.clone()),
+        };
+        lines.push((format!("bbsi{stage} {nrm} 0 V={{{expr}}}"), k0));
+        let m = format!("bs{}_adc{stage}", sc.id);
+        lines.push((format!("absi{stage} [{nrm}] [{net}] {m}"), k0));
+        lines.push((format!(".model {m} adc_bridge(in_low={th} in_high={th})"), k0));
+        if !analog.contains(&r) && supply_default(&r).is_none() {
+            // read but driven by nothing: PSpice treats it as X; hold it low
+            lines.push((format!("rbsi{stage} {r} 0 1e6"), k0));
+            out.notes.push((k0, format!("Digital node `{r}` is read but driven by nothing; held low."), r.clone()));
+        }
+        resolve.insert(r.clone(), net);
+    }
+    // cells
+    let mut emitted: BTreeSet<String> = BTreeSet::new();
+    for (k, c) in &sc.cells {
+        let ports: Vec<String> = c
+            .ports
+            .iter()
+            .map(|p| {
+                let map = |s: &str| -> String {
+                    let (inv, body) = match s.strip_prefix('~') {
+                        Some(b) => ("~", b),
+                        None => ("", s),
+                    };
+                    match body.strip_prefix('@') {
+                        Some(n) => format!("{inv}{}", resolve.get(n).cloned().unwrap_or_else(|| n.to_string())),
+                        None => s.to_string(),
+                    }
+                };
+                match p {
+                    Port::In(s) => map(s),
+                    Port::Out(s) => s.clone(),
+                    Port::Vec(v) => format!("[{}]", v.iter().map(|s| map(s)).collect::<Vec<_>>().join(" ")),
+                    Port::Null => "NULL".into(),
+                }
+            })
+            .collect();
+        let mname = format!("bs{}_{}", sc.id, sanitize(&c.model));
+        lines.push((format!("a{} {} {mname}", sanitize(&c.name), ports.join(" ")), *k));
+        let ps: Vec<String> = c.params.iter().map(|(a, b)| format!("{a}={b}")).collect();
+        if emitted.insert(mname.clone()) {
+            lines.push((format!(".model {mname} {}({})", c.mtype, ps.join(" ")), *k));
+        }
+    }
+    let mut seen_extra: BTreeSet<String> = BTreeSet::new();
+    for (k, l) in &sc.extra {
+        if seen_extra.insert(l.clone()) {
+            lines.push((l.clone(), *k));
+        }
+    }
+    if sc.consts.contains("hi") {
+        lines.push(("absd_hi bsd_hi bs_dhi".into(), k0));
+        lines.push((".model bs_dhi d_pullup".into(), k0));
+    }
+    if sc.consts.contains("lo") {
+        lines.push(("absd_lo bsd_lo bs_dlo".into(), k0));
+        lines.push((".model bs_dlo d_pulldown".into(), k0));
+    }
+    if models_needed.contains("dac") {
+        lines.push((".model bs_dac01 dac_bridge(out_low=0 out_high=1 out_undef=0.5 t_rise=1e-10 t_fall=1e-10)".into(), k0));
+    }
+    if models_needed.contains("tri") {
+        lines.push((".model bs_dtri d_tristate(delay=1e-12)".into(), k0));
+    }
+    for (s, v) in &sc.supplies {
+        if *v != 0.0 || !s.contains("gnd") {
+            lines.push((format!("vbs_{} {s} 0 DC {}", sanitize(s), fmt_num(*v)), k0));
+        } else {
+            lines.push((format!("vbs_{} {s} 0 DC 0", sanitize(s)), k0));
+        }
+    }
+    *out.rules.entry("U-device IO model->bridges + output stages".into()).or_insert(0) += 1;
+    lines
+}
+
+
+// ---------------------------------------------------------------- LTspice A-devices
+
+/// The LTspice digital A-device type of a card (`A1 n1 .. n8 DFLOP ...`): DFLOP, SRFLOP, COUNTER,
+/// AND, OR, XOR, BUF, INV. SCHMITT, OTA and the analogue A-devices are converted elsewhere.
+pub fn lt_adevice_type(line: &str) -> Option<&'static str> {
+    let t = line.trim_start();
+    if !t.starts_with(['a', 'A']) || t.contains('[') || t.contains('%') {
+        return None;
+    }
+    let toks = split_tokens(t);
+    let ty = toks.get(9)?.to_ascii_lowercase();
+    Some(match ty.as_str() {
+        "dflop" => "DFLOP",
+        "srflop" => "SRFLOP",
+        "counter" => "COUNTER",
+        "and" => "AND",
+        "or" => "OR",
+        "xor" => "XOR",
+        "buf" => "BUF",
+        "inv" => "INV",
+        _ => return None,
+    })
+}
+
+/// A parameter value as an expression usable in models / B-sources: numbers normalised (`5V` -> 5),
+/// `{expr}` kept, anything else braced.
+fn lt_val(v: &str) -> String {
+    let v = v.trim();
+    if let Some(x) = spice_num(v) {
+        return fmt_num(x);
+    }
+    if v.starts_with('{') && v.ends_with('}') {
+        return v.to_string();
+    }
+    format!("{{{v}}}")
+}
+
+fn lower_lta(line: &str, k: usize, sc: &mut Scope) -> Result<String, String> {
+    let ty = lt_adevice_type(line).ok_or("type")?;
+    let toks = split_tokens(line);
+    let name = toks[0].clone();
+    let pins: Vec<String> = toks[1..9].iter().map(|t| node_name(t)).collect();
+    let mut params: HashMap<String, String> = HashMap::new();
+    for t in &toks[10..] {
+        if let Some((a, b)) = t.split_once('=') {
+            params.insert(a.to_ascii_lowercase(), b.to_string());
+        }
+    }
+    let p = |key: &str| params.get(key).map(|v| lt_val(v));
+    let com = pins[7].clone();
+    let vh = p("vhigh").unwrap_or_else(|| "1".into());
+    let vl = p("vlow").unwrap_or_else(|| "0".into());
+    let refv = p("ref").unwrap_or_else(|| match (spice_num(&vh), spice_num(&vl)) {
+        (Some(a), Some(b)) => fmt_num((a + b) / 2.0),
+        _ => format!("{{(({})+({}))/2}}", vh.trim_matches(['{', '}']), vl.trim_matches(['{', '}'])),
+    });
+    let td = p("td").unwrap_or_else(|| "0".into());
+    let rout = p("rout").unwrap_or_else(|| "1".into());
+    let cout = p("cout").or_else(|| match (p("tau"), spice_num(&rout)) {
+        (Some(t), Some(r)) => spice_num(&t).map(|t| fmt_num(t / r.max(1e-3))),
+        _ => None,
+    });
+    let lt = LtOut { vh, vl, rout, trise: p("trise"), tfall: p("tfall"), cout };
+    let mut io = io_for("IO_STD", &HashMap::new());
+    io.th = Threshold::Expr(refv);
+    io.lt = Some(lt);
+    sc.cur = (com.clone(), com.clone());
+    sc.card_sup.insert(k, sc.cur.clone());
+    let unused = |n: &str| n.eq_ignore_ascii_case(&com) || n == "0";
+    let dly = |x: &str| if spice_num(x).map(|v| v <= 0.0).unwrap_or(false) { "1e-12".to_string() } else { x.to_string() };
+    let (qn, q) = (pins[5].clone(), pins[6].clone());
+    let mname = format!("{}_m", sanitize(&name));
+    match ty {
+        "DFLOP" | "SRFLOP" => {
+            let lo = |sc: &mut Scope, n: &str| -> Port {
+                if unused(n) {
+                    sc.consts.insert("lo");
+                    Port::In("bsd_lo".into())
+                } else {
+                    reader(sc, n, &io)
+                }
+            };
+            let opt = |sc: &mut Scope, n: &str| -> Port { if unused(n) { Port::Null } else { reader(sc, n, &io) } };
+            let mut ports = if ty == "DFLOP" {
+                let d = lo(sc, &pins[0]);
+                let clk = lo(sc, &pins[2]);
+                let set = opt(sc, &pins[3]);
+                let rst = opt(sc, &pins[4]);
+                vec![d, clk, set, rst]
+            } else {
+                let s_ = lo(sc, &pins[0]);
+                let r_ = lo(sc, &pins[1]);
+                sc.consts.insert("hi");
+                vec![s_, r_, Port::In("bsd_hi".into()), Port::Null, Port::Null]
+            };
+            let qp = if unused(&q) { Port::Out(sc.net("q_nc")) } else { out_net(sc, &q, &io, k) };
+            let qnp = if unused(&qn) { Port::Null } else { out_net(sc, &qn, &io, k) };
+            ports.push(qp);
+            ports.push(qnp);
+            let t = dly(&td);
+            let (mtype, params) = if ty == "DFLOP" {
+                ("d_dff", vec![("clk_delay".to_string(), t.clone()), ("set_delay".into(), t.clone()), ("reset_delay".into(), t), ("rise_delay".into(), "1e-12".into()), ("fall_delay".into(), "1e-12".into())])
+            } else {
+                ("d_srlatch", vec![("sr_delay".to_string(), t.clone()), ("enable_delay".into(), t.clone()), ("set_delay".into(), t.clone()), ("reset_delay".into(), t), ("rise_delay".into(), "1e-12".into()), ("fall_delay".into(), "1e-12".into())])
+            };
+            sc.cells.push((k, Cell { name: name.clone(), ports, model: mname, mtype, params }));
+            Ok(format!("LTspice {ty}->{mtype}"))
+        }
+        "COUNTER" => {
+            let clk = if unused(&pins[0]) {
+                sc.consts.insert("lo");
+                Port::In("bsd_lo".into())
+            } else {
+                reader(sc, &pins[0], &io)
+            };
+            let cycles = params.get("cycles").and_then(|v| spice_num(v)).unwrap_or(2.0).round().max(1.0);
+            let duty = params.get("duty").and_then(|v| spice_num(v)).unwrap_or(0.5);
+            let high = (duty * cycles).round().clamp(1.0, cycles.max(1.0));
+            let data = sc.net(&format!("{name}_div"));
+            sc.cells.push((k, Cell { name: name.clone(), ports: vec![clk, Port::Out(data.clone())], model: mname.clone(), mtype: "d_fdiv", params: vec![("div_factor".into(), fmt_num(cycles)), ("high_cycles".into(), fmt_num(high))] }));
+            for (o, inv) in [(&q, false), (&qn, true)] {
+                if unused(o) {
+                    continue;
+                }
+                let n = sc.net(o);
+                let suffix = if inv { "n" } else { "p" };
+                sc.cells.push((k, Cell { name: format!("{name}_{suffix}"), ports: vec![Port::In(data.clone()), Port::Out(n.clone())], model: format!("{mname}{suffix}"), mtype: if inv { "d_inverter" } else { "d_buffer" }, params: vec![("rise_delay".into(), dly(&td)), ("fall_delay".into(), dly(&td))] }));
+                sc.drivers.push(Driver { target: o.to_ascii_lowercase(), data: n, enable: None, io: io.clone(), k });
+            }
+            Ok("LTspice COUNTER->d_fdiv".into())
+        }
+        _ => {
+            // gates: inputs tied to the common pin are ignored
+            let used: Vec<String> = pins[..5].iter().filter(|n| !unused(n)).cloned().collect();
+            if used.is_empty() {
+                return Ok("LTspice gate without inputs->dropped".into());
+            }
+            let ins: Vec<Port> = used.iter().map(|n| reader(sc, n, &io)).collect();
+            let (mt, mtn) = match ty {
+                "AND" => ("d_and", "d_nand"),
+                "OR" => ("d_or", "d_nor"),
+                "XOR" => ("d_xor", "d_xnor"),
+                "INV" => ("d_inverter", "d_buffer"),
+                _ => ("d_buffer", "d_inverter"),
+            };
+            let single = ins.len() == 1;
+            let t = dly(&td);
+            for (o, inv) in [(&q, false), (&qn, true)] {
+                if unused(o) {
+                    continue;
+                }
+                let mut mtype = if inv { mtn } else { mt };
+                if single && !matches!(mtype, "d_buffer" | "d_inverter") {
+                    mtype = if matches!(mtype, "d_nand" | "d_nor" | "d_xnor") { "d_inverter" } else { "d_buffer" };
+                }
+                let port = if single { ins[0].clone() } else { Port::Vec(ins.iter().cloned().map(port_text).collect()) };
+                let n = sc.net(o);
+                let suffix = if inv { "n" } else { "p" };
+                sc.cells.push((k, Cell { name: format!("{name}_{suffix}"), ports: vec![port, Port::Out(n.clone())], model: format!("{mname}{suffix}"), mtype, params: vec![("rise_delay".into(), t.clone()), ("fall_delay".into(), t.clone())] }));
+                sc.drivers.push(Driver { target: o.to_ascii_lowercase(), data: n, enable: None, io: io.clone(), k });
+            }
+            Ok(format!("LTspice {ty}->{mt} (Td as delay)"))
+        }
+    }
+}
+
+/// XSPICE digital primitives and bridges (their parameters must pass the converter untouched).
+pub fn is_xspice_digital_model(mtype: &str) -> bool {
+    let t = mtype.to_ascii_lowercase();
+    t.starts_with("d_") || matches!(t.as_str(), "adc_bridge" | "dac_bridge")
+}
+
+// ---------------------------------------------------------------- LTspice digital library parameters
+
+/// Default of an LTspice digital-library symbol parameter (the symbols' SpiceLine: `vcc=5 speed=1.0
+/// tripdt=1e-9`, CD4000: `vdd=5`), by name. None for anything else.
+fn symbol_default(name: &str) -> Option<f64> {
+    let l = name.to_ascii_lowercase();
+    if l.starts_with("vcc") || l.starts_with("vdd") {
+        Some(5.0)
+    } else if l.starts_with("speed") {
+        Some(1.0)
+    } else if l.starts_with("tripdt") {
+        Some(1e-9)
+    } else {
+        None
+    }
+}
+
+fn ident_of(v: &str) -> Option<String> {
+    let t = v.trim().trim_start_matches('{').trim_end_matches('}').trim();
+    if !t.is_empty() && t.chars().all(|c| c.is_ascii_alphanumeric() || c == '_') && t.starts_with(|c: char| c.is_ascii_alphabetic()) {
+        Some(t.to_ascii_lowercase())
+    } else {
+        None
+    }
+}
+
+/// `6e-9*4.0/({vcc3}-0.5)*{speed3}` (braces inside an unbraced expression, LTspice accepts them) ->
+/// `{6e-9*4.0/(vcc3-0.5)*speed3}`; the vendor typo `(vdd1}*{speed1}` gets its parenthesis closed.
+fn fix_inner_braces(v: &str) -> Option<String> {
+    let t = v.trim();
+    if !t.contains('{') && !t.contains('}') {
+        return None;
+    }
+    if t.starts_with('{') && t.ends_with('}') {
+        let inner = &t[1..t.len() - 1];
+        if !inner.contains('{') && !inner.contains('}') {
+            return None;
+        }
+    }
+    let mut e: String = t.chars().filter(|c| *c != '{' && *c != '}').collect();
+    let mut depth = 0i32;
+    let mut out = String::new();
+    for c in e.chars() {
+        match c {
+            '(' => depth += 1,
+            ')' => {
+                if depth == 0 {
+                    continue;
+                }
+                depth -= 1;
+            }
+            _ => {}
+        }
+        out.push(c);
+    }
+    for _ in 0..depth {
+        out.push(')');
+    }
+    e = out;
+    Some(format!("{{{e}}}"))
+}
+
+/// LTspice digital libraries (74HC_v, CD4000_v, Bordodynov's collections): subcircuit header defaults
+/// that name a symbol parameter the library never defines (`vcc1={vcc}`, `vcc3={vcc2}`) get the
+/// symbol's default; braces inside unbraced expressions are normalised; `boltz` / `echarge` in
+/// `.param` cards become numbers. Returns None when nothing changed.
+pub fn fix_digital_params(src: &Deck) -> Option<(Deck, BTreeMap<String, usize>)> {
+    let mut globals: BTreeSet<String> = BTreeSet::new();
+    for l in &src.lines {
+        if l.trim_start().to_ascii_lowercase().starts_with(".param") {
+            for t in split_tokens(l).iter().skip(1) {
+                if let Some((a, _)) = t.split_once('=') {
+                    globals.insert(a.trim().to_ascii_lowercase());
+                }
+            }
+        }
+    }
+    let mut rules: BTreeMap<String, usize> = BTreeMap::new();
+    let mut out = Deck { missing: src.missing.clone(), encrypted: src.encrypted.clone(), implicit: src.implicit.clone(), ..Default::default() };
+    let mut changed = false;
+    for (k, l) in src.lines.iter().enumerate() {
+        let w = l.split_whitespace().next().unwrap_or("").to_ascii_lowercase();
+        let is_hdr = w == ".subckt";
+        let is_param = w == ".param";
+        let is_x = w.starts_with('x');
+        if !(is_hdr || is_param || is_x) || !l.contains('=') {
+            out.push(l.clone(), src.origin[k]);
+            continue;
+        }
+        let toks = split_tokens(l);
+        let mut new_toks: Vec<String> = vec![];
+        let mut any = false;
+        for t in &toks {
+            let Some((a, v)) = t.split_once('=') else {
+                new_toks.push(t.clone());
+                continue;
+            };
+            let mut v2 = v.to_string();
+            if is_hdr {
+                if let Some(id) = ident_of(v) {
+                    if !globals.contains(&id) {
+                        if let Some(d) = symbol_default(&id) {
+                            v2 = fmt_num(d);
+                            *rules.entry("LTspice symbol parameter default (vcc/vdd=5, speed=1, tripdt=1n)".into()).or_insert(0) += 1;
+                        }
+                    }
+                }
+            }
+            if let Some(f) = fix_inner_braces(&v2) {
+                v2 = f;
+                *rules.entry("{x} inside an expression->{expr}".into()).or_insert(0) += 1;
+            }
+            if is_param && (v2.contains("boltz") || v2.contains("echarge")) {
+                v2 = v2.replace("boltz", "1.380649e-23").replace("echarge", "1.602176634e-19");
+                *rules.entry("boltz/echarge->numbers".into()).or_insert(0) += 1;
+            }
+            if v2 != v {
+                any = true;
+            }
+            new_toks.push(format!("{a}={v2}"));
+        }
+        if any {
+            changed = true;
+            out.push(new_toks.join(" "), src.origin[k]);
+        } else {
+            out.push(l.clone(), src.origin[k]);
+        }
+    }
+    if changed {
+        Some((out, rules))
+    } else {
+        None
+    }
+}
