@@ -115,7 +115,7 @@ if (only.includes('fuzz')) {
     let nUndo = 0;
     const countSteps = () => ev(() => window.__bsState.C.canUndo.peek());
     for (let s = 0; s < STEPS; s++) {
-      const act = pick(['place', 'place', 'wire', 'wire', 'select-drag', 'rotate', 'mirror', 'delete', 'copy-paste', 'duplicate', 'nudge', 'label', 'probe', 'box-select', 'power', 'text']);
+      const act = pick(['place', 'place', 'wire', 'wire', 'select-drag', 'rotate', 'mirror', 'delete', 'copy-paste', 'duplicate', 'nudge', 'label', 'probe', 'box-select', 'power', 'text', 'bus', 'global', 'rect', 'mirror-place']);
       const a = rg(), b = rg();
       log.push(act);
       try {
@@ -132,6 +132,10 @@ if (only.includes('fuzz')) {
           case 'label': { await key('n'); await clickG(...a); await sleep(80); const has = await ev(() => !!document.querySelector('.bs-inline input, input.bs-inline, .inline-edit input')); if (has) { await page.keyboard.type('N' + s); await key('Enter'); } await key('Escape'); break; }
           case 'probe': { const p = await partPt(); if (!p) break; await key('p'); await clickG(...p.pin); await key('Escape'); break; }
           case 'power': { await key('g', ['Shift']); await clickG(...a); await key('Escape'); break; }
+          case 'bus': { await key('w', ['Shift']); await clickG(...a); await clickG(b[0], a[1]); await clickG(b[0], a[1]); await key('Escape'); await key('Escape'); break; }
+          case 'global': { await key('n', ['Shift']); await clickG(...a); await sleep(80); if (await ev(() => document.activeElement?.tagName === 'INPUT')) { await page.keyboard.type('G' + s); await key('Enter'); } await key('Escape'); break; }
+          case 'rect': { await key('r', ['Shift']); await clickG(...a); await clickG(...b); await key('Escape'); await key('Escape'); break; }
+          case 'mirror-place': { await key('q'); await key('x'); await key('r'); await clickG(...a); await key('Escape'); break; }
           case 'text': { await key('t'); await clickG(...a); await sleep(80); const has = await ev(() => !!document.activeElement && document.activeElement.tagName === 'INPUT'); if (has) { await page.keyboard.type('note ' + s); await key('Enter'); } await key('Escape'); break; }
         }
       } catch (e) { log.push('error: ' + e.message); }
@@ -210,7 +214,7 @@ if (only.includes('ctx')) {
   const menuItems = () => ev(() => [...document.querySelectorAll('[role="menu"] [role="menuitem"], .ctxmenu button, .bs-ctx button')].filter(b => b.getBoundingClientRect().width > 0).map(b => ({ t: b.textContent.trim(), dis: b.disabled || b.getAttribute('aria-disabled') === 'true' })));
   const targets = async () => ev(() => {
     const d = window.__bsState.C.doc.peek();
-    const p = d.parts.find(x => x.type === 'res') ?? d.parts[0];
+    const p = d.parts.find(x => x.pins.length > 2) ?? d.parts.find(x => x.type === 'res') ?? d.parts[0]; // asymmetric: mirror visibly changes it
     const w = d.wires.find(w => Math.abs(w[0] - w[2]) + Math.abs(w[1] - w[3]) >= 4) ?? d.wires[0];
     const l = d.labels[0];
     const xs = p.pins.map(q => q[0]), ys = p.pins.map(q => q[1]);
