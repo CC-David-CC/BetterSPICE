@@ -82,10 +82,7 @@ export function pickProbes(series: Series[], len: number, probes: BscProbe[], d:
     return s ? (s.values instanceof Float64Array ? s.values : Float64Array.from(s.values)) : null;
   };
   const out: Series[] = [], missing: BscProbe[] = [];
-  const seen = new Set<string>();
   for (const p of probes) {
-    if (seen.has(p.label)) continue;
-    seen.add(p.label);
     const s = probeSeries(p, d, map);
     const a = col(s.a);
     let v: Float64Array | null = a;
@@ -131,10 +128,7 @@ export function pickBodeProbes(series: BodeSeries[], f: ArrayLike<number>, probe
   const zero = () => ({ magDb: new Float64Array(nf).fill(-Infinity), phaseDeg: new Float64Array(nf) });
   const col = (r: string | null) => (r === 'gnd' ? zero() : r === null ? null : find(r) ?? null);
   const out: BodeSeries[] = [], missing: BscProbe[] = [];
-  const seen = new Set<string>();
   for (const p of probes) {
-    if (seen.has(p.label)) continue;
-    seen.add(p.label);
     const s = probeSeries(p, d, map);
     const a = col(s.a);
     if (!a && p.kind === 'i') {

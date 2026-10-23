@@ -447,19 +447,20 @@ async function nativeAnalysis(kind: 'tran' | 'op' | 'ac' | 'dc', p: Params, d: D
   const ngspice = r.engine === 'ngspice';
   // accurate-mode (ngspice) runs can return every node and source inside the vendor subcircuits too
   // (V(XU9_A.21), V(A.XU9_A.XCLAWN.AG1#BRANCH_1_0), I(B.XU9_A.XCL_AMP.BGVO+), hundreds per op-amp): never kept
-  const keep = (s: any) => !internalVector(String(s.name));
+  // (only ngspice names them so: bs-engine nets keep their label text, which may contain a dot)
+  const keep = (s: any) => !ngspice || !internalVector(String(s.name));
   if (kind === 'ac') {
     return { kind, elapsedMs: ms, ngspice, bode: { f: Float64Array.from(r.f ?? []), series: (r.series ?? []).filter(keep).map((s: any) => ({ name: s.name, magDb: Float64Array.from(s.mag_db ?? []), phaseDeg: Float64Array.from(s.phase_deg ?? []) })) } };
   }
   if (kind === 'op') {
     const rows: { name: string; value: number; unit: string }[] = [];
-    (r.net_names ?? []).forEach((nm: string, i: number) => { if (nm && i > 0 && !internalVector(`V(${nm})`)) rows.push({ name: `V(${nm})`, value: r.node_v[i], unit: 'V' }); });
+    (r.net_names ?? []).forEach((nm: string, i: number) => { if (nm && i > 0 && keep({ name: `V(${nm})` })) rows.push({ name: `V(${nm})`, value: r.node_v[i], unit: 'V' }); });
     (r.part_ids ?? []).forEach((id: string, i: number) => {
       const pi = r.pin_i?.[i]; if (pi?.length) rows.push({ name: `I(${id})`, value: pi[0], unit: 'A' });
       if (typeof r.power?.[i] === 'number') rows.push({ name: `P(${id})`, value: r.power[i], unit: 'W' });
     });
     // ngspice reports branch currents by vector name (I(V1), I(RLOAD)), not per part
-    for (const [nm, v] of Object.entries(r.currents ?? {})) if (!internalVector(nm) && typeof v === 'number') rows.push({ name: nm, value: v, unit: 'A' });
+    for (const [nm, v] of Object.entries(r.currents ?? {})) if (keep({ name: nm }) && typeof v === 'number') rows.push({ name: nm, value: v, unit: 'A' });
     return { kind, elapsedMs: ms, ngspice, op: { rows } };
   }
   return { kind, elapsedMs: ms, ngspice, waves: { t: Float64Array.from(r.t ?? []), xUnit: kind === 'tran' ? 's' : (d.parts.find(q => q.id === p.source)?.type?.startsWith('i') ? 'A' : 'V'),
