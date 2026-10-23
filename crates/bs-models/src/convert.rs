@@ -135,7 +135,12 @@ impl Ctx<'_> {
 /// Convert an extracted deck (see [`crate::deck::closure`]) to ngspice-native syntax.
 /// `dialect` is the source file's feature vote ("pspice", "ltspice", "hspice", "generic").
 pub fn convert(lib: &Library, src: &Deck, dialect: &str) -> Converted {
+    let inlined = inline_node_params(src);
+    let src = inlined.as_ref().unwrap_or(src);
     let mut cx = Ctx { lib, src, dialect, out: Converted::default(), models: HashMap::new(), env: HashMap::new(), subst: vec![], cur_model: String::new(), renames: vec![], sub_start: 0 };
+    if inlined.is_some() {
+        cx.rule("node-voltage .param->inlined");
+    }
     cx.out.deck.missing = src.missing.clone();
     cx.out.deck.encrypted = src.encrypted.clone();
     // pass 1: models (AKO needs bases), numeric params
@@ -376,6 +381,106 @@ fn is_xspice_a(cx: &Ctx, line: &str) -> bool {
 }
 
 /// `.param a=1 b={x}` -> [(a, 1), (b, {x})].
+/// Micro-Cap / LTspice-forum models define `.param` cards from node voltages inside a subcircuit and use them in
+/// B-sources (Ayumi tube models: `.param EP {URAMP(V(A,K))}` ... `BIAK A K I=URAMP(IK-IG)`; 500+ catalog entries).
+/// ngspice evaluates `.param` once at parse time ("Undefined parameter [ig]"), so such parameters are macros:
+/// inlined as `(expr)` into the expressions that follow in the same subcircuit and their cards dropped. Returns
+/// None when the deck has none.
+fn inline_node_params(src: &Deck) -> Option<Deck> {
+    let node_ref = |v: &str| {
+        let l = v.to_ascii_lowercase();
+        let b = l.as_bytes();
+        (0..b.len()).any(|i| (b[i] == b'v' || b[i] == b'i') && (i == 0 || !(b[i - 1].is_ascii_alphanumeric() || b[i - 1] == b'_')) && l[i + 1..].trim_start().starts_with('('))
+    };
+    let mut scopes: Vec<Vec<(String, String)>> = vec![vec![]];
+    let mut out = Deck { missing: src.missing.clone(), encrypted: src.encrypted.clone(), implicit: src.implicit.clone(), ..Deck::default() };
+    let mut any = false;
+    let strip = |v: &str| {
+        let v = v.trim();
+        if v.starts_with('{') && v.ends_with('}') { v[1..v.len() - 1].to_string() } else { v.to_string() }
+    };
+    for (k, l) in src.lines.iter().enumerate() {
+        let w = first_lower(l);
+        let o = src.origin.get(k).copied().flatten();
+        if w == ".subckt" {
+            scopes.push(vec![]);
+            out.push(l.clone(), o);
+            continue;
+        }
+        if w == ".ends" {
+            if scopes.len() > 1 {
+                scopes.pop();
+            }
+            out.push(l.clone(), o);
+            continue;
+        }
+        let macros: Vec<(String, String)> = scopes.iter().flatten().cloned().collect();
+        let expand = |e: &str| -> String {
+            if macros.is_empty() {
+                return e.to_string();
+            }
+            let pairs: Vec<(&str, &str)> = macros.iter().map(|(a, b)| (a.as_str(), b.as_str())).collect();
+            replace_ident(e, &pairs)
+        };
+        if w == ".param" && scopes.len() > 1 {
+            let mut asg = param_assignments(l);
+            if asg.is_empty() {
+                // Micro-Cap `.param NAME {expr}` (no `=`)
+                let t = split_tokens(l);
+                if t.len() == 3 {
+                    asg = vec![(t[1].clone(), t[2].clone())];
+                }
+            }
+            if !asg.is_empty() && asg.iter().any(|(_, v)| node_ref(v) || macros.iter().any(|(m, _)| replace_ident(v, &[(m.as_str(), "\u{1}")]).contains('\u{1}'))) {
+                for (a, v) in asg {
+                    let e = format!("({})", expand(&strip(&v)));
+                    scopes.last_mut().unwrap().push((a, e));
+                }
+                out.push(format!("* inlined: {l}"), o);
+                any = true;
+                continue;
+            }
+        }
+        if macros.is_empty() || w.starts_with('.') && w != ".param" {
+            out.push(l.clone(), o);
+            continue;
+        }
+        // substitute only inside expressions: braces, and the right side of a B / E / G VALUE / V= / I=
+        let p0 = w.chars().next().unwrap_or(' ');
+        let line = if matches!(p0, 'b' | 'e' | 'g') {
+            match l.find('=') {
+                Some(eq) => format!("{}{}", &l[..=eq], expand(&l[eq + 1..])),
+                None => l.clone(),
+            }
+        } else {
+            let mut s = String::new();
+            let mut depth = 0;
+            let mut cur = String::new();
+            for c in l.chars() {
+                if c == '{' {
+                    depth += 1;
+                }
+                if depth > 0 {
+                    cur.push(c);
+                } else {
+                    s.push(c);
+                }
+                if c == '}' && depth > 0 {
+                    depth -= 1;
+                    if depth == 0 {
+                        s.push_str(&expand(&cur));
+                        cur.clear();
+                    }
+                }
+            }
+            s.push_str(&cur);
+            s
+        };
+        out.push(line, o);
+    }
+    any.then_some(out)
+}
+
 pub fn param_assignments(l: &str) -> Vec<(String, String)> {
     split_tokens(l).into_iter().skip(1).filter_map(|t| t.split_once('=').map(|(a, b)| (a.trim().to_string(), b.trim().to_string()))).collect()
 }
@@ -1473,6 +1578,17 @@ mod tests {
         let c = conv(".subckt SIOV 1 2 {T=1 C=1p}\nR1 1 2 {1k*T}\nC1 1 2 {C}\n.ends\n.subckt S10K130 1 2 {TOL=0}\nX1 1 2 SIOV {T=1+TOL/100 C=400pF}\n.ends\n", "S10K130");
         let t = c.deck.text();
         assert!(t.contains("X1 1 2 SIOV T={1+TOL/100} C=400pF"), "{t}");
+    }
+
+    #[test]
+    fn node_voltage_params_are_inlined() {
+        // Ayumi tube models (microcap-12/Ayumi_Triode.lib)
+        let c = conv(".SUBCKT T A G K\n.param GG {(V(G,K)+0.5)}\n.param EP {URAMP(V(A,K))}\n.param IK {(U(GG)*EP)}\n.param RX=1k\nBIAK A K I=URAMP(IK)+1e-10*V(A,K)\nR1 A K {RX}\n.ENDS\n", "T");
+        let t = c.deck.text();
+        assert!(!t.lines().any(|l| l.to_ascii_lowercase().starts_with(".param gg") || l.to_ascii_lowercase().starts_with(".param ik")), "{t}");
+        assert!(t.contains("V(G,K)") && t.contains("V(A,K)"), "macros expanded into the B-source: {t}");
+        assert!(t.to_ascii_lowercase().contains("rx=1k"), "plain params stay: {t}");
+        assert!(c.rules.contains_key("node-voltage .param->inlined"));
     }
 
     #[test]

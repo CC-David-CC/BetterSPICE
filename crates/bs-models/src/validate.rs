@@ -358,16 +358,21 @@ impl Worker {
         let mut o = Outcome { id: job.id.clone(), mpn: job.mpn.clone(), ..Default::default() };
         if let Some((reason, at, construct)) = &job.raw_failed {
             // second attempt: the raw text already killed ngspice, run only the converted deck
+            let mut conv_fail = String::new();
             if conv.unsupported().is_none() {
-                if let Ok(plots) = self.run_benches(&conv.deck, benches, prefix, name, Mode::Native) {
-                    o.status = "converted".into();
-                    o.rules = conv.rules.keys().cloned().collect();
-                    self.last_plots = Some(plots);
-                    return o;
+                match self.run_benches(&conv.deck, benches, prefix, name, Mode::Native) {
+                    Ok(plots) => {
+                        o.status = "converted".into();
+                        o.rules = conv.rules.keys().cloned().collect();
+                        self.last_plots = Some(plots);
+                        return o;
+                    }
+                    // keep why the converted deck failed too (only the raw failure was reported)
+                    Err((b, f, _)) => conv_fail = format!("; converted deck, {b} bench: {}", f.message),
                 }
             }
             o.status = "broken".into();
-            o.reason = reason.clone();
+            o.reason = format!("{reason}{conv_fail}");
             o.at = at.clone();
             o.construct = construct.clone();
             return o;

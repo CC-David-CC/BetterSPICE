@@ -1,5 +1,5 @@
 {
-  "generated": "2026-10-23T17:06:14Z",
+  "generated": "2026-10-23T17:19:13Z",
   "kinds": {
     "comparator": {
       "counts": {
@@ -84,17 +84,17 @@
     },
     "nmos": {
       "counts": {
-        "broken": 2747,
+        "broken": 2741,
         "class:accurate-only": 794,
-        "class:approx": 16699,
+        "class:approx": 16705,
         "class:exact": 8777,
-        "converted": 781,
+        "converted": 787,
         "encrypted": 355,
         "engine:fail": 179,
         "engine:pass": 8482,
         "exact:fail": 179,
         "exact:pass": 8481,
-        "fit": 16698,
+        "fit": 16704,
         "total": 30696,
         "works": 26813
       },
@@ -124,11 +124,11 @@
     },
     "opamp": {
       "counts": {
-        "broken": 1581,
-        "class:approx": 8097,
-        "converted": 271,
+        "broken": 1580,
+        "class:approx": 8098,
+        "converted": 272,
         "encrypted": 216,
-        "fit": 8097,
+        "fit": 8098,
         "total": 12596,
         "works": 10528
       },
@@ -138,9 +138,9 @@
     },
     "other": {
       "counts": {
-        "broken": 14798,
+        "broken": 14795,
         "class:approx": 3,
-        "converted": 34294,
+        "converted": 34297,
         "encrypted": 41367,
         "fit": 3,
         "total": 201064,
