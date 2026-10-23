@@ -205,6 +205,29 @@ fn param_spaces_param_tables_constants_and_empty_model_params() {
     assert!(v(&p, "v(d)") > 0.5 && v(&p, "v(d)") < 0.8, "{}", v(&p, "v(d)"));
 }
 
+/// `LAPLACE {V(3,B)/Rxa} = {1/sqrt(s/(2*pi))}` (EPCOS SIMID skin-effect term): pole-ladder approximation of
+/// 1/sqrt(s), checked in AC against the exact value at 1 kHz and 10 MHz; the full SIMID model also runs at DC.
+#[test]
+fn inverse_sqrt_s_laplace() {
+    let c = conv(".subckt SQ 3 B params: Rxa=1\nGRxa 3 B LAPLACE {V(3,B)*(1/Rxa)} = {1/sqrt(s/(2*3.14159))}\n.ends\n", "SQ");
+    if !have_ngspice() {
+        return;
+    }
+    // current source 1 A AC into the element: V = 1/Y = Rxa·sqrt(s/2π)
+    for f in [1e3, 1e7] {
+        let ac = format!(".ac lin 1 {f} {f}");
+        let p = ngrun(&c, &["I1 0 n DC 0 AC 1", "X1 n 0 SQ", "R1 n 0 1e12", &ac]);
+        let z = p.cget("v(n)").unwrap()[0];
+        let w = 2.0 * std::f64::consts::PI * f;
+        let want = (w / (2.0 * 3.14159)).sqrt(); // |sqrt(jw/2π)|
+        assert!((z.0.hypot(z.1) / want - 1.0).abs() < 2e-3, "{f}: {z:?} vs {want}");
+        assert!((z.1.atan2(z.0).to_degrees() - 45.0).abs() < 0.2, "{f}: phase {z:?}");
+    }
+    let simid = conv(".subckt SIMID_BASE3 A B PARAMS: L1a=1.e-12 R1a=1.e-12 Rxa=1.e-12 C1a=1.e-12 Rpa=1.e15\nL1a A 2 {L1a}\nR1a 2 3 {R1a}\nGRxa 3 B LAPLACE {V(3,B)*(1/Rxa)} {1/sqrt(s/(2*3.14159))}\nC1a A B {C1a}\nRpa A B {Rpa}\n.ends\n.subckt B82498-A3120-K A B PARAMS: L1=12.0000n R1=160.0000m Rx=1.0000f C1=2.6088p Rp=18.8470k\nX1 A B SIMID_BASE3 PARAMS: L1a={L1} R1a={R1} Rxa={Rx} C1a={C1} Rpa={Rp}\n.ends\n", "B82498-A3120-K");
+    let p = ngrun(&simid, &["I1 0 n 1", "XL n 0 B82498-A3120-K", ".op"]);
+    assert!((v(&p, "v(n)") - 0.16).abs() < 1e-3, "DC: R1 = 0.16 Ω: {}", v(&p, "v(n)"));
+}
+
 /// Monte-Carlo functions take their nominal value: LTspice mc(470, tol) (EPCOS PTCs), gauss(3) (sky130
 /// mismatch parameters), HSPICE agauss(nom, var, sigma).
 #[test]

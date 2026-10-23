@@ -1972,12 +1972,63 @@ fn poly_pad(cx: &mut Ctx, line: &str, per_input: usize) -> String {
     line.to_string()
 }
 
+/// `H(s) = K / sqrt(s)` (EPCOS / TDK SIMID inductors, skin effect: `LAPLACE {V(3,B)*(1/Rxa)} =
+/// {1/sqrt(s/(2*3.14159))}`, 222 entries): K when H(s)·sqrt(s) is the same constant at several s.
+fn inv_sqrt_gain(h: &str, env: &HashMap<String, f64>) -> Option<f64> {
+    let mut k0: Option<f64> = None;
+    for s in [0.5, 7.0, 1e3, 3e5] {
+        let mut e = env.clone();
+        e.insert("s".into(), s);
+        let v = eval_const(h, &e).ok()? * f64::sqrt(s);
+        if !v.is_finite() || v == 0.0 {
+            return None;
+        }
+        match k0 {
+            None => k0 = Some(v),
+            Some(k) if ((v - k) / k).abs() < 1e-9 => {}
+            _ => return None,
+        }
+    }
+    k0
+}
+
+/// Realise `K / sqrt(s)` driven by `input`: 1/sqrt(s) = (1/π)∫ x^-½/(s+x) dx, sampled at two poles per decade
+/// from 2π·1 nHz to 2π·100 PHz (trapezoid rule in ln x), each pole a first-order B-source/capacitor state
+/// scaled to the input's magnitude. Within 0.04 % in magnitude from 0.1 Hz to 1 THz (DC: a finite but very
+/// large gain where the exact one is infinite). An approximation, so marked as such.
+#[allow(clippy::too_many_arguments)]
+fn inv_sqrt_s(cx: &mut Ctx, k: usize, name: &str, np: &str, nm: &str, is_g: bool, input: &str, gain: f64) {
+    let inp = bexpr(cx, k, input);
+    let h = std::f64::consts::LN_10 / 2.0;
+    let (lo, hi) = ((2.0 * std::f64::consts::PI * 1e-9f64).ln(), (2.0 * std::f64::consts::PI * 1e17f64).ln());
+    let pre = format!("{name}_sq");
+    let mut terms = vec![];
+    let mut u = lo;
+    let mut i = 0;
+    while u <= hi + 1e-9 {
+        let p = u.exp();
+        let c = h / std::f64::consts::PI * (u / 2.0).exp();
+        // C dV/dt = u - V with C = 1/p: V = u·p/(s+p); the term c/(s+p)·u is (c/p)·V
+        cx.emit(k, format!("B{pre}{i} 0 {pre}{i} I=({inp})-V({pre}{i})"));
+        cx.emit(k, format!("C{pre}{i} {pre}{i} 0 {}", fmt_num(1.0 / p)));
+        terms.push(format!("{}*V({pre}{i})", fmt_num(gain * c / p)));
+        u += h;
+        i += 1;
+    }
+    cx.rule("LAPLACE K/sqrt(s)->pole ladder (approximate)");
+    cx.emit(k, format!("B{name} {np} {nm} {}={}", if is_g { "I" } else { "V" }, terms.join("+")));
+}
+
 /// Realise H(s) driven by `input` as a controllable-canonical state-space network of B-sources
 /// and capacitors (frequency-scaled for conditioning). Exact at DC, in AC and transient.
 #[allow(clippy::too_many_arguments)]
 fn laplace(cx: &mut Ctx, k: usize, line: &str, name: &str, np: &str, nm: &str, is_g: bool, input: &str, h: &str) {
     let r = match eval_rational(h, &cx.env, true) {
         Ok(r) => r,
+        Err(_) if inv_sqrt_gain(h, &cx.env).is_some() => {
+            inv_sqrt_s(cx, k, name, np, nm, is_g, input, inv_sqrt_gain(h, &cx.env).unwrap());
+            return;
+        }
         Err(e) => {
             cx.err(k, format!("{name}: LAPLACE transfer function `{}` is not a rational function of s ({e}); approximate it (Padé) by hand.", super::parse::shorten(h, 80)), line);
             cx.emit(k, format!("* unsupported: {line}"));
