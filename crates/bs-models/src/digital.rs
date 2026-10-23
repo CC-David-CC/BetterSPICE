@@ -407,7 +407,9 @@ pub fn lower_udevices(src: &Deck) -> Option<Lowering> {
         }
         let f = stack.last_mut().unwrap();
         if is_udevice(line) || lt_adevice_type(line).is_some() {
-            let l2 = apply_subst(&f.subst, line);
+            // `U1 AND(2)DPWR DGND ...`: the node glued to the primitive must be a token of its own
+            let spaced = if is_udevice(line) { line.replacen(')', ") ", 1) } else { line.clone() };
+            let l2 = apply_subst(&f.subst, &spaced);
             let r = if is_udevice(line) { lower_one(&l2, k, &models, &mut f.scope) } else { lower_lta(&l2, k, &mut f.scope) };
             match r {
                 Ok(rule) => {
@@ -533,6 +535,14 @@ fn sel_of(params: &[(String, String)]) -> u8 {
 
 /// Lower one U card into cells and drivers of `sc`. Returns the rule id.
 fn lower_one(line: &str, k: usize, models: &HashMap<String, (String, HashMap<String, f64>)>, sc: &mut Scope) -> Result<String, String> {
+    match lower_one_x(line, k, models, sc, false) {
+        // Xyce U devices name one DIG model; its .model may live in another file
+        Err(e) if e == "nodes" => lower_one_x(line, k, models, sc, true),
+        r => r,
+    }
+}
+
+fn lower_one_x(line: &str, k: usize, models: &HashMap<String, (String, HashMap<String, f64>)>, sc: &mut Scope, single_model: bool) -> Result<String, String> {
     let name = line.split_whitespace().next().unwrap_or("U").to_string();
     let (prim, args, tail) = primitive(line.trim_start()).ok_or("parse")?;
     if unsupported_primitive(&prim) {
@@ -549,7 +559,7 @@ fn lower_one(line: &str, k: usize, models: &HashMap<String, (String, HashMap<Str
     let sel = sel_of(&params);
     // power pins first, then nodes, then the timing model and the IO model
     // Xyce U devices name one DIG model (no timing / IO pair)
-    let xyce = toks.last().and_then(|t| models.get(&t.to_ascii_lowercase())).map(|(t, _)| t == "dig").unwrap_or(false);
+    let xyce = toks.last().and_then(|t| models.get(&t.to_ascii_lowercase())).map(|(t, _)| t == "dig").unwrap_or(false) || single_model;
     let nio = if matches!(prim.as_str(), "pullup" | "pulldn") || xyce { 1 } else { 2 };
     if toks.len() < 2 + nio {
         return Err("nodes".into());
