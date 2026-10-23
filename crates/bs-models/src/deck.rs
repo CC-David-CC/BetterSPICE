@@ -58,19 +58,19 @@ impl Deck {
 /// what it supplied and from where). Validation, `bspice models check` and Simulate all extract decks this way.
 pub fn closure_full(lib: &mut Library, root: DefRef) -> Deck {
     let mut d = closure(lib, root);
-    if d.missing.is_empty() {
+    let root_file = match root {
+        DefRef::Model(i) => lib.models[i].file,
+        DefRef::Subckt(i) => lib.subckts[i].file,
+    };
+    if d.missing.is_empty() && pdk_params_wanted(lib, &d).is_empty() {
         return d;
     }
-    if crate::resolve::load_body_includes(lib, &d.subckt_defs) > 0 {
+    if !d.missing.is_empty() && crate::resolve::load_body_includes(lib, &d.subckt_defs) > 0 {
         d = closure(lib, root);
     }
     if !d.missing.is_empty() && lib.load_implicit() > 0 {
         d = closure(lib, root);
     }
-    let root_file = match root {
-        DefRef::Model(i) => lib.models[i].file,
-        DefRef::Subckt(i) => lib.subckts[i].file,
-    };
     for _round in 0..8 {
         if d.missing.is_empty() {
             break;
@@ -87,6 +87,22 @@ pub fn closure_full(lib: &mut Library, root: DefRef) -> Deck {
             let from = if lib.dep_files.get(f).map(|h| h == "generic").unwrap_or(false) { root_file } else { *f };
             let p = lib.files[from].path.clone();
             crate::resolve::resolve(lib, &p, w);
+        }
+        if lib.dep_binds.len() == before {
+            break;
+        }
+        d = closure(lib, root);
+    }
+    // PDK parameters (`sky130_fd_pr__nfet_01v8__toxe_slope`): global `.param` cards of the PDK's parameter / corner files
+    for _round in 0..6 {
+        let wants = pdk_params_wanted(lib, &d);
+        if wants.is_empty() {
+            break;
+        }
+        let before = lib.dep_binds.len();
+        let p = lib.files[root_file].path.clone();
+        for n in wants {
+            crate::resolve::resolve(lib, &p, &crate::resolve::Want { name: n, subckt: false, prefix: 'p' });
         }
         if lib.dep_binds.len() == before {
             break;
@@ -125,6 +141,39 @@ pub fn closure_full(lib: &mut Library, root: DefRef) -> Deck {
     }
     d.resolved = res;
     d
+}
+
+/// Parameters a deck uses but nothing in it defines, restricted to PDK-style names (with `__`: sky130, gf180), which
+/// are never simulator functions or local names; the resolver looks for their global `.param` cards.
+fn pdk_params_wanted(lib: &Library, d: &Deck) -> Vec<String> {
+    let mut used: BTreeSet<String> = BTreeSet::new();
+    let mut defined: BTreeSet<String> = BTreeSet::new();
+    for l in &d.lines {
+        let t = l.trim_start();
+        if t.starts_with('*') {
+            continue;
+        }
+        if !l.contains("__") && !l.to_ascii_lowercase().contains("_switch") {
+            continue;
+        }
+        let w = t.split_whitespace().next().unwrap_or("").to_ascii_lowercase();
+        match w.as_str() {
+            ".param" | ".func" => defined.extend(defined_names(t)),
+            ".model" | ".subckt" => {
+                if let Some(n) = t.split_whitespace().nth(1) {
+                    let n = n.split('(').next().unwrap_or(n).to_ascii_lowercase();
+                    defined.insert(n.rsplit_once('.').filter(|(_, k)| k.chars().all(|c| c.is_ascii_digit())).map(|(b, _)| b.to_string()).unwrap_or_else(|| n.clone()));
+                    defined.insert(n);
+                }
+            }
+            _ => {}
+        }
+        idents(t, &mut used);
+    }
+    used.into_iter()
+        .filter(|n| (n.contains("__") || (n.starts_with("mc_") && n.ends_with("_switch"))) && !defined.contains(n))
+        .filter(|n| lib.find_model(n, None).is_none() && lib.find_subckt(n, None).is_none() && !lib.dep_failed.contains(&format!("p:{n}")) && !lib.dep_binds.contains_key(&format!("p:{n}")))
+        .collect()
 }
 
 /// Collect the transitive closure of `root` in dependency order and emit it.
@@ -256,10 +305,12 @@ pub fn closure(lib: &Library, root: DefRef) -> Deck {
             idents(&c.text, &mut used);
         }
     }
+    // and the parameter files the resolver bound PDK parameters to
+    let param_files: BTreeSet<usize> = lib.dep_binds.iter().filter(|(k, _)| k.starts_with("p:")).map(|(_, f)| *f).collect();
     let cands: Vec<&crate::parse::Card> = lib
         .globals
         .iter()
-        .filter(|g| files.contains(&g.file) && matches!(g.text.split_whitespace().next().unwrap_or("").to_ascii_lowercase().as_str(), ".param" | ".func" | ".csparam"))
+        .filter(|g| (files.contains(&g.file) || param_files.contains(&g.file)) && matches!(g.text.split_whitespace().next().unwrap_or("").to_ascii_lowercase().as_str(), ".param" | ".func" | ".csparam"))
         .collect();
     let mut take = vec![false; cands.len()];
     loop {
@@ -358,7 +409,7 @@ fn idents(s: &str, out: &mut BTreeSet<String>) {
 }
 
 /// Names a `.param a=1 b=2` / `.func f(x) {...}` card defines (lower case).
-fn defined_names(card: &str) -> Vec<String> {
+pub(crate) fn defined_names(card: &str) -> Vec<String> {
     let t = card.trim();
     let w = t.split_whitespace().next().unwrap_or("").to_ascii_lowercase();
     let rest = t[w.len().min(t.len())..].trim();

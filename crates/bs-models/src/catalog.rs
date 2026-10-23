@@ -27,6 +27,22 @@ pub struct Entry {
     /// `model:<TYPE>` or `subckt`.
     #[serde(rename = "type")]
     pub ty: String,
+    /// A broken / encrypted entry's working copy of the same part (tools/model-index/replace.py, bake.py).
+    #[serde(default, rename = "replacedBy", skip_serializing_if = "Option::is_none")]
+    pub replaced_by: Option<Replacement>,
+}
+
+/// The catalog entry the library places instead of a broken or encrypted one.
+#[derive(Clone, Debug, Deserialize, serde::Serialize)]
+pub struct Replacement {
+    pub id: String,
+    pub mpn: String,
+    #[serde(default)]
+    pub kind: String,
+    #[serde(default)]
+    pub origin: String,
+    #[serde(default)]
+    pub reason: String,
 }
 
 impl Entry {

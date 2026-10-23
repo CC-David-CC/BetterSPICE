@@ -85,6 +85,20 @@ fn binned_models_and_glued_instance_parameters() {
 }
 
 #[test]
+fn pdk_parameters_come_from_the_typical_corner() {
+    let root = tree("pdk");
+    write(&root.join("cells/nf.spice"), ".subckt NF d g s b\nm1 d g s b nf__model l=1 w=1\n.model nf__model nmos level=1 vto={0.5+pdk__vth_shift} kp=1e-4\n.ends\n");
+    write(&root.join("tech/corners/ff.spice"), ".param pdk__vth_shift=-0.1\n");
+    write(&root.join("tech/corners/tt.spice"), ".param pdk__vth_shift=0.0\n+ pdk__other=1\n");
+    let (lib, d) = deck_of(&root.join("cells/nf.spice"), "NF");
+    let t = d.text();
+    assert!(t.contains(".param pdk__vth_shift=0.0"), "{t}");
+    assert!(!t.contains("-0.1"), "{t}");
+    let r = d.resolved.iter().find(|r| r.how == "collection");
+    assert!(r.is_none() || lib.display(r.unwrap().file).ends_with("tt.spice"));
+}
+
+#[test]
 fn resolution_is_the_same_on_a_reused_library() {
     // validation workers keep one Library per file: a later entry must see the same binding, and a name bound to a
     // dependency file must not leak into plain lookups

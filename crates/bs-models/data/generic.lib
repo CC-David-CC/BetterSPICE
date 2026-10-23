@@ -56,6 +56,10 @@
 + Vtotc=-2.5m Is=222.4f Isr=2.177p N=1 Nr=2 Xti=3 Alpha=29.8u
 + Vk=400.1 Cgd=13.27p M=.4822 Pb=1 Fc=.5 Cgs=16.58p Kf=916.6E-18
 + Af=1)
+* SkyWater SKY130 Monte Carlo switches, nominal (off) as in every corner section of
+* library/raw/gh-chrisklaus83188-sky130-ngspice-models/libs.tech/ngspice/sky130.lib.spice (`.param mc_mm_switch=0`)
+.param mc_mm_switch=0
+.param mc_pr_switch=0
 * breakout.lib: PSpice breakout parts (SPICE default parameters)
 .model Dbreak D Is=1e-14 Cjo=.1pF Rs=.1
 .model Qbreakn NPN

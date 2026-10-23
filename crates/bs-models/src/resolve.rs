@@ -224,7 +224,7 @@ pub struct Want {
 }
 
 fn key(w: &Want) -> String {
-    format!("{}:{}", if w.subckt { "s" } else { "m" }, w.name.to_ascii_lowercase())
+    format!("{}:{}", if w.subckt { "s" } else if w.prefix == 'p' { "p" } else { "m" }, w.name.to_ascii_lowercase())
 }
 
 /// `def` is `want` itself or one of its binned models (`want.0`, `want.1`, ...).
@@ -258,6 +258,8 @@ fn bind_if_defined(lib: &mut Library, fid: usize, w: &Want) -> Option<usize> {
     let n = w.name.to_ascii_lowercase();
     let ok = if w.subckt {
         lib.subckts.iter().any(|s| s.file == fid && s.parent.is_none() && s.name.eq_ignore_ascii_case(&n))
+    } else if w.prefix == 'p' {
+        lib.globals.iter().any(|g| g.file == fid && g.text.trim_start().get(..6).map(|k| k.eq_ignore_ascii_case(".param")).unwrap_or(false) && crate::deck::defined_names(&g.text).contains(&n))
     } else {
         lib.models.iter().any(|m| m.file == fid && m.parent.is_none() && name_matches(&m.name, &n) && model_fits(w.prefix, &m.mtype))
     };
@@ -293,6 +295,13 @@ fn first_defining(lib: &mut Library, files: &[PathBuf], root_path: &Path, w: &Wa
     let own_dir = root_path.parent();
     let mut files: Vec<&PathBuf> = files.iter().filter(|p| p.as_path() != root_path).collect();
     files.sort_by_key(|p| p.file_stem().map(|s| s.to_string_lossy().to_ascii_lowercase() != lname).unwrap_or(true));
+    if w.prefix == 'p' {
+        // PDK parameters exist once per process corner: the typical corner first (`tt`, `typical`, `invariant`, `nom`)
+        files.sort_by_key(|p| {
+            let s = p.to_string_lossy().to_ascii_lowercase().replace('\\', "/");
+            !["/tt", "_tt", "tt.", "typical", "invariant", "nom"].iter().any(|k| s.contains(k))
+        });
+    }
     for p in files {
         if !w.subckt && placeholder(&w.name) && p.parent() != own_dir {
             continue;
@@ -346,7 +355,6 @@ fn search(lib: &mut Library, root_path: &Path, w: &Want) -> Option<(usize, Strin
     let coll = collection_root(&root_path);
     // 2. own folder, then parents up to the collection root
     let mut dir = root_path.parent().map(|p| p.to_path_buf());
-    let mut levels = 0;
     while let Some(d) = dir {
         if let Some(r) = first_defining(lib, &dir_files(&d, false), &root_path, w, "folder") {
             return Some(r);
@@ -358,7 +366,6 @@ fn search(lib: &mut Library, root_path: &Path, w: &Want) -> Option<(usize, Strin
         if at_root {
             break;
         }
-        levels += 1;
         dir = d.parent().map(|p| p.to_path_buf());
     }
     if let Some((r, name)) = &coll {
