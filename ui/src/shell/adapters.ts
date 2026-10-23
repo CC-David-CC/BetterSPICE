@@ -403,10 +403,17 @@ export async function reprobe(r: AnalysisResult, extra: BscProbe[]): Promise<Ana
 }
 
 /** bs-engine's net map of the circuit (WASM netMap), null when the pkg is missing or fails. */
+// one net map per document object: a run asks for it several times (probes, desktop save list, cross-probes), and the
+// documents are never mutated in place (an edit makes a new one)
+const netMaps = new WeakMap<object, NetMap | null>();
 async function netMapOf(d: Doc): Promise<NetMap | null> {
   if (!wasmAvailable()) return null;
-  try { const m = await loadWasmModule(); return typeof m.netMap === 'function' ? m.netMap(JSON.stringify(d)) : null; }
-  catch { return null; }
+  if (netMaps.has(d)) return netMaps.get(d)!;
+  let map: NetMap | null = null;
+  try { const m = await loadWasmModule(); map = typeof m.netMap === 'function' ? m.netMap(JSON.stringify(d)) : null; }
+  catch { map = null; }
+  netMaps.set(d, map);
+  return map;
 }
 
 /** AC / DC sweep on the Rust engine compiled to WASM (bs-wasm `ac`, `dcSweep`): every node and current it returns
@@ -420,8 +427,11 @@ async function wasmSweep(kind: 'ac' | 'dc', p: Params, d: Doc): Promise<Analysis
   // a source named in the setup must exist (it used to fall back to another source silently)
   const named = want ? d.parts.find(x => x.id === want) ?? d.parts.find(x => x.id.toLowerCase() === want.toLowerCase()) : undefined;
   if (want && !named) throw new Error(`There is no part ${want} in this circuit to ${kind === 'ac' ? 'drive the AC sweep' : 'sweep'}; sources: ${sources.map(x => x.id).join(', ') || 'none'}. Fix the source in the setup (F6).`);
-  const src = named?.id ?? (kind === 'dc' ? sources.find(x => x.type === 'vdc' || x.type === 'idc') ?? sources[0] : sources[0])?.id;
-  if (!src) throw new Error(`The circuit has no source to ${kind === 'ac' ? 'drive the AC sweep' : 'sweep'}; add one or name it in the setup.`);
+  // the engine sweeps independent sources only (a battery model has no settable DC value)
+  const sweepable = sources.filter(x => x.type !== 'battery');
+  if (kind === 'dc' && named?.type === 'battery') throw new Error(`${named.id} is a battery, which the DC sweep cannot step; sweep a DC voltage or current source (vdc, idc) instead${sweepable.length ? ` (${sweepable.map(x => x.id).join(', ')})` : ''}.`);
+  const src = named?.id ?? (kind === 'dc' ? sweepable.find(x => x.type === 'vdc' || x.type === 'idc') ?? sweepable[0] : sources[0])?.id;
+  if (!src) throw new Error(`The circuit has no source to ${kind === 'ac' ? 'drive the AC sweep' : 'sweep'}${kind === 'dc' && sources.length ? ' (a battery cannot be stepped; use a vdc / idc source)' : ''}; add one or name it in the setup.`);
   const json = JSON.stringify(d);
   let r: any;
   try {
