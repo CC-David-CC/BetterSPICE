@@ -82,6 +82,8 @@ pub fn agent_info() -> Value {
             "uiReady": h.ui_connected(),
             "error": START_ERROR.get(),
         }),
+        // still starting on its thread (setup spawns it): not an error yet
+        None if START_ERROR.get().is_none() => json!({"listening": null, "starting": true}),
         None => json!({"listening": false, "error": START_ERROR.get()}),
     }
 }

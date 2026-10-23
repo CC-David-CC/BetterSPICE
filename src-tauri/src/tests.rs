@@ -495,7 +495,8 @@ fn app_info_and_agent_commands_without_a_hub() {
     // the control API never started in tests: replies and events are dropped, status says why
     crate::agent_api::agent_reply(1, Some(json!(1)), None);
     crate::agent_api::agent_emit(a.handle().clone(), "bridge.ready".into(), json!({}));
-    assert_eq!(crate::agent_api::agent_info()["listening"], false);
+    // not started in tests: "starting" (null), never reported as listening
+    assert_ne!(crate::agent_api::agent_info()["listening"], true);
 }
 
 /* ------------------------------------------------------------ file watcher */
