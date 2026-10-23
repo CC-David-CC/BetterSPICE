@@ -117,7 +117,20 @@ pub fn specs(kind: &str) -> Option<Vec<Spec>> {
 }
 
 fn line_of(p: &Part) -> Result<Line, Diag> {
-    resolve(p.kind == "tline_diff", p.variant.as_deref(), &p.p).map_err(|e| {
+    // geometry values at the edge of double precision (h = 1e308, w = 1e-308) give a NaN / infinite
+    // impedance or delay; the history buffer then indexes with a NaN time
+    let finite = |m: &Mode| {
+        m.z0.is_finite() && m.z0 > 0.0 && m.v.is_finite() && m.v > 0.0 && [m.rdc, m.ks, m.r0, m.g0].iter().all(|x| x.is_finite())
+    };
+    let r = resolve(p.kind == "tline_diff", p.variant.as_deref(), &p.p).and_then(|l| {
+        let td = l.len / l.m.v;
+        if finite(&l.m) && l.even.as_ref().is_none_or(finite) && l.len.is_finite() && td.is_finite() && td > 0.0 {
+            Ok(l)
+        } else {
+            Err("the geometry gives no finite impedance and delay (a dimension near 1e308 or 1e-308)".to_string())
+        }
+    });
+    r.map_err(|e| {
         param_err(
             p,
             "",

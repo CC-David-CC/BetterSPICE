@@ -233,7 +233,8 @@ impl Part {
                     0.0
                 }
             }
-            Some(Value::String(s)) => crate::params::parse_value(s).unwrap_or(default),
+            // "nan" / "inf" text never reaches a model (check_part reports it as E_PARAM)
+            Some(Value::String(s)) => crate::params::parse_value(s).filter(|v| v.is_finite()).unwrap_or(default),
             _ => default,
         }
     }

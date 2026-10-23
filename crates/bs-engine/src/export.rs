@@ -185,8 +185,20 @@ fn part_lines(names: &[String], p: &Part, out: &mut String, models: &mut String,
         "npn" | "pnp" => {
             let md = crate::devices::semi::BjtModel::from_part(p);
             let mname = format!("QM_{}", elem(id, 'Q'));
+            // prebias: R1 in series with the base, R2 from the inner base to the emitter (devices/semi/bjt.rs PreBias)
+            let base = if p.variant.as_deref() == Some("prebias") {
+                let bi = format!("{}_bi", elem(id, 'Q'));
+                out.push_str(&format!("{}_R1 {} {} {}\n", elem(id, 'R'), n(1), bi, num(p.num("r1", 10e3).max(1e-3))));
+                let r2 = p.num("r2", 10e3);
+                if r2 > 0.0 {
+                    out.push_str(&format!("{}_R2 {} {} {}\n", elem(id, 'R'), bi, n(2), num(r2)));
+                }
+                bi
+            } else {
+                n(1)
+            };
             out.push_str(&format!("{} {} {} {} {}{}
-", elem(id, 'Q'), n(0), n(1), n(2), mname, md.spice_instance()));
+", elem(id, 'Q'), n(0), base, n(2), mname, md.spice_instance()));
             models.push_str(&format!(".model {} {}({})
 ", mname, p.kind.to_ascii_uppercase(), md.spice_params()));
         }

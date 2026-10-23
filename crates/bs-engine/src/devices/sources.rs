@@ -1,5 +1,6 @@
 //! Independent and controlled sources.
 
+use crate::num::ClampF;
 use std::f64::consts::PI;
 
 use crate::circuit::Part;
@@ -41,7 +42,7 @@ impl Wave {
                 let period = 1.0 / p.num("freq", 1e3).max(1e-12);
                 let duty = p.num("duty", 0.5).clamp(0.0, 1.0);
                 let edge = (1e-9f64).min(period * 1e-3);
-                let width = (duty * period - edge).clamp(0.0, (period - 2.0 * edge).max(0.0));
+                let width = (duty * period - edge).clampf(0.0, (period - 2.0 * edge).max(0.0));
                 Wave::Pulse { v1: p.num("vlo", 0.0), v2: p.num("vhi", 5.0), delay: 0.0, rise: edge, fall: edge, width, period }
             }
             "vpwl" => {
@@ -95,18 +96,18 @@ impl Wave {
         match wave.as_str() {
             "sine" | "sin" => Wave::Sin { amp: pp / 2.0, freq, offset: mid, phase: phase - 360.0 * freq * delay },
             "triangle" | "tri" => {
-                let rise = (duty * period).clamp(period * 1e-6, period * (1.0 - 1e-6));
+                let rise = (duty * period).clampf(period * 1e-6, period * (1.0 - 1e-6));
                 Wave::Pulse { v1: lo, v2: hi, delay: shift, rise, fall: period - rise, width: 0.0, period }
             }
             "sawtooth" | "saw" | "ramp" => {
-                let fall = p.num("fall", period * 1e-3).clamp(1e-12, period * 0.5);
+                let fall = p.num("fall", period * 1e-3).clampf(1e-12, period * 0.5);
                 Wave::Pulse { v1: lo, v2: hi, delay: shift, rise: period - fall, fall, width: 0.0, period }
             }
             _ => {
                 // square: duty measured at the 50 % level, edges of length rise / fall inside the period
-                let rise = p.num("rise", 1e-9).clamp(1e-12, period * 0.45);
-                let fall = p.num("fall", 1e-9).clamp(1e-12, period * 0.45);
-                let width = (duty * period - (rise + fall) / 2.0).clamp(0.0, (period - rise - fall).max(0.0));
+                let rise = p.num("rise", 1e-9).clampf(1e-12, period * 0.45);
+                let fall = p.num("fall", 1e-9).clampf(1e-12, period * 0.45);
+                let width = (duty * period - (rise + fall) / 2.0).clampf(0.0, (period - rise - fall).max(0.0));
                 Wave::Pulse { v1: lo, v2: hi, delay: shift, rise, fall, width, period }
             }
         }

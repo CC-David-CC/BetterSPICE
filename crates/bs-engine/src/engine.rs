@@ -1126,10 +1126,13 @@ impl Engine {
 
     fn next_breakpoint(&self) -> f64 {
         let t = self.t;
-        let mut b = if self.stop_bp > t + 1e-15 + t.abs() * 1e-13 { self.stop_bp } else { f64::INFINITY };
+        let after = t + 1e-15 + t.abs() * 1e-13;
+        let mut b = if self.stop_bp > after { self.stop_bp } else { f64::INFINITY };
         for &i in &self.bp_devs {
-            let x = self.devs[i].next_breakpoint(t + 1e-15 + t.abs() * 1e-13);
-            if x < b {
+            let x = self.devs[i].next_breakpoint(after);
+            // a breakpoint that does not lie ahead (round-off of a period far below the time
+            // resolution) would pin every step to the minimum: ignore it
+            if x < b && x >= after {
                 b = x;
             }
         }
@@ -1430,6 +1433,40 @@ impl Engine {
             out[i].resize(n, 0.0);
             d.pin_currents(&self.x, &self.st, &mut out[i]);
         }
+    }
+
+    /// E_NUMERIC naming the first part whose pin current (or a net voltage) is not a finite number:
+    /// a model overflowed (parameters near 1e308 or 1e-308). Results never carry NaN silently.
+    pub fn nonfinite_diag(&self, pin_i: &[Vec<f64>]) -> Option<Diag> {
+        let at_t = |d: Diag| if self.t > 0.0 { d.at_time(self.t) } else { d };
+        if let Some(n) = (1..self.nnodes).find(|&n| !self.x[n].is_finite()) {
+            return Some(at_t(Diag::error(
+                codes::E_NUMERIC,
+                format!("The voltage of net {} is not a finite number.", self.net_names[n]),
+                "Check the parameters of the parts on that net for values near 1e308 or 1e-308.",
+            )));
+        }
+        for (i, pi) in pin_i.iter().enumerate() {
+            if let Some(k) = pi.iter().position(|v| !v.is_finite()) {
+                let p = &self.parts[i];
+                return Some(at_t(
+                    Diag::error(
+                        codes::E_NUMERIC,
+                        format!(
+                            "The current of {} pin {} is not a finite number ({}): a parameter of {} is too large or too small to compute with.",
+                            p.id,
+                            p.pin_names.get(k).map(String::as_str).unwrap_or("?"),
+                            pi[k],
+                            p.id
+                        ),
+                        format!("Check the parameters of {} for values near 1e308 or 1e-308.", p.id),
+                    )
+                    .with_parts([p.id.clone()])
+                    .with_at(p.pins.first().copied()),
+                ));
+            }
+        }
+        None
     }
 
     /// Power absorbed per part from pin currents.

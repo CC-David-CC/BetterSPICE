@@ -26,6 +26,8 @@ pub mod codes {
     pub const E_SCRIPT: &str = "E_SCRIPT";
     /// File could not be parsed as `.bsc` JSON.
     pub const E_PARSE: &str = "E_PARSE";
+    /// A result that is not a finite number (overflow / 0 * inf in a model).
+    pub const E_NUMERIC: &str = "E_NUMERIC";
 }
 
 #[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]

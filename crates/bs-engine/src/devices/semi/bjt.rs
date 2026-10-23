@@ -1190,3 +1190,75 @@ impl Device for Bjt {
         Ok(true)
     }
 }
+
+/// Pre-biased ("digital") transistor, variant `prebias` (DTC114 / MMUN2211, DEVICES_EXT.md): the BJT
+/// with `r1` (10 kOhm) in series with the base and `r2` (10 kOhm, 0 = none) from the inner base to
+/// the emitter. Pins c, b, e as for `npn` / `pnp`. Before this the variant was drawn with its
+/// resistors but simulated as a bare transistor.
+pub struct PreBias {
+    q: Bjt,
+    b: usize,
+    e: usize,
+    bi: usize,
+    g1: f64,
+    g2: f64,
+    h1: [usize; 4],
+    h2: [usize; 4],
+}
+
+impl PreBias {
+    pub fn new(p: &Part) -> PreBias {
+        let r2 = p.num("r2", 10e3);
+        PreBias {
+            q: Bjt::new(p),
+            b: p.nets[1],
+            e: p.nets[2],
+            bi: 0,
+            g1: 1.0 / p.num("r1", 10e3).max(1e-3),
+            g2: if r2 > 0.0 { 1.0 / r2 } else { 0.0 },
+            h1: [0; 4],
+            h2: [0; 4],
+        }
+    }
+}
+
+impl Device for PreBias {
+    fn setup(&mut self, s: &mut Setup) {
+        self.bi = s.internal("base (behind R1)");
+        let (b, bi, e) = (self.b, self.bi, self.e);
+        self.h1 = [s.entry(b, b), s.entry(bi, bi), s.entry(b, bi), s.entry(bi, b)];
+        self.h2 = [s.entry(bi, bi), s.entry(e, e), s.entry(bi, e), s.entry(e, bi)];
+        // the transistor's base is the inner node
+        self.q.n[TB] = bi;
+        self.q.n[TBP] = bi;
+        self.q.setup(s);
+    }
+    fn load(&mut self, cx: &mut LoadCtx) {
+        self.q.load(cx);
+        for (h, g) in [(self.h1, self.g1), (self.h2, self.g2)] {
+            cx.m[h[0]] += g;
+            cx.m[h[1]] += g;
+            cx.m[h[2]] -= g;
+            cx.m[h[3]] -= g;
+        }
+    }
+    fn converged(&self, x: &[f64]) -> bool {
+        self.q.converged(x)
+    }
+    fn pin_currents(&self, x: &[f64], st: &States, out: &mut [f64]) {
+        let mut q = [0.0; 3];
+        self.q.pin_currents(x, st, &mut q);
+        out[0] = q[0];
+        out[1] = self.g1 * (x[self.b] - x[self.bi]);
+        out[2] = q[2] - self.g2 * (x[self.bi] - x[self.e]);
+    }
+    fn update(&mut self, p: &Part) -> Result<bool, Diag> {
+        let r2 = p.num("r2", 10e3);
+        if (r2 > 0.0) != (self.g2 > 0.0) || !self.q.update(p)? {
+            return Ok(false);
+        }
+        self.g1 = 1.0 / p.num("r1", 10e3).max(1e-3);
+        self.g2 = if r2 > 0.0 { 1.0 / r2 } else { 0.0 };
+        Ok(true)
+    }
+}

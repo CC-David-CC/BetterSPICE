@@ -25,7 +25,9 @@ rustup target list --installed | grep -q wasm32-unknown-unknown || rustup target
 cargo build -p bs-wasm --target wasm32-unknown-unknown ${prof_args[@]+"${prof_args[@]}"} ${feat_args[@]+"${feat_args[@]}"}
 out=ui/src/engine/wasm/pkg
 mkdir -p "$out"
-wasm-bindgen "target/wasm32-unknown-unknown/$profile/bs_wasm.wasm" --out-dir "$out" --target web --typescript
+# honour CARGO_TARGET_DIR (parallel checkouts build into their own target dirs)
+tdir="${CARGO_TARGET_DIR:-target}"
+wasm-bindgen "$tdir/wasm32-unknown-unknown/$profile/bs_wasm.wasm" --out-dir "$out" --target web --typescript
 if command -v wasm-opt >/dev/null && [ "$profile" = release ]; then
   wasm-opt -O3 "$out/bs_wasm_bg.wasm" -o "$out/bs_wasm_bg.wasm" || echo "wasm-opt failed; keeping the unoptimised .wasm"
 fi

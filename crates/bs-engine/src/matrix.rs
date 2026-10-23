@@ -56,8 +56,14 @@ pub enum Lu<T: Scalar> {
     Sparse(SparseLu<T>),
 }
 
-/// Size at which the sparse solver takes over.
-pub const SPARSE_MIN: usize = 40;
+/// Size at which the sparse solver takes over. MNA rows hold a handful of entries, so the sparse LU
+/// wins from a few unknowns on: at 40 the dense one cost 10.6 us per factor + solve on a 37-unknown
+/// circuit (sparse 0.9 us) and 0.63 us on 8 unknowns (sparse 0.2 us).
+pub const SPARSE_MIN: usize = 3;
+
+/// Pivot growth (largest multiplier |l|) above which a factorization re-orders, when it is also 100x
+/// the growth right after the last ordering.
+pub const MAX_GROWTH: f64 = 1e5;
 
 impl<T: Scalar> Lu<T> {
     pub fn new(n: usize, pat: &Pattern) -> Lu<T> {
@@ -226,8 +232,13 @@ pub struct SparseLu<T: Scalar> {
     lu: Vec<T>,
     /// handle -> index into lu
     scat: Vec<usize>,
+    /// per stored entry of the L part (row i, column k < i): index of U entry (k, i), usize::MAX
+    /// when (k, i) is not stored (the singularity reference without a search per update)
+    ut: Vec<usize>,
     work: Vec<T>,
     pub reorders: u32,
+    /// largest |l| of the first factorization after the last ordering (pivot growth reference)
+    growth0: f64,
 }
 
 impl<T: Scalar> SparseLu<T> {
@@ -248,21 +259,42 @@ impl<T: Scalar> SparseLu<T> {
             diag: vec![],
             lu: vec![],
             scat: vec![],
+            ut: vec![],
             work: vec![T::zero(); n],
             reorders: 0,
+            growth0: 1.0,
         }
     }
 
     fn factor(&mut self, vals: &[T]) -> Result<(), Singular> {
+        let mut fresh = false;
         if !self.ordered {
             self.order(vals)?;
+            fresh = true;
         }
         match self.numeric(vals) {
-            Ok(()) => Ok(()),
-            Err(_) => {
-                self.order(vals)?;
-                self.numeric(vals).map_err(|step| Singular { col: self.cperm[step] + 1 })
+            Ok(g) if fresh => {
+                self.growth0 = g;
+                Ok(())
             }
+            // the pivots chosen on earlier values have become poor (a BJT turning on in a DC sweep):
+            // the multipliers grew far past those of the ordering, and so does the round-off
+            // (dense partial pivoting never had this; at reltol 1e-6 Newton then could not converge).
+            // Re-order on the present values, like Sparse 1.3's threshold re-pivoting.
+            Ok(g) if g > MAX_GROWTH && g > 100.0 * self.growth0 => self.refactor(vals),
+            Ok(_) => Ok(()),
+            Err(_) => self.refactor(vals),
+        }
+    }
+
+    fn refactor(&mut self, vals: &[T]) -> Result<(), Singular> {
+        self.order(vals)?;
+        match self.numeric(vals) {
+            Ok(g) => {
+                self.growth0 = g;
+                Ok(())
+            }
+            Err(step) => Err(Singular { col: self.cperm[step] + 1 }),
         }
     }
 
@@ -425,6 +457,17 @@ impl<T: Scalar> SparseLu<T> {
             let k = row.binary_search(&j).expect("pattern entry");
             scat.push(rowptr[i] + k);
         }
+        let mut ut = vec![usize::MAX; cols.len()];
+        for i in 0..n {
+            for p in rowptr[i]..diag[i] {
+                let k = cols[p];
+                let (ks, ke) = (diag[k] + 1, rowptr[k + 1]);
+                if let Ok(q) = cols[ks..ke].binary_search(&i) {
+                    ut[p] = ks + q;
+                }
+            }
+        }
+        self.ut = ut;
         self.lu = vec![T::zero(); cols.len()];
         self.rperm = rperm;
         self.cperm = cperm;
@@ -436,8 +479,8 @@ impl<T: Scalar> SparseLu<T> {
         Ok(())
     }
 
-    /// Numeric factorization with the stored order. Err(step) on a bad pivot.
-    fn numeric(&mut self, vals: &[T]) -> Result<(), usize> {
+    /// Numeric factorization with the stored order: Ok(largest |l|), Err(step) on a bad pivot.
+    fn numeric(&mut self, vals: &[T]) -> Result<f64, usize> {
         let n = self.n;
         let lu = &mut self.lu;
         let cols = &self.cols;
@@ -452,6 +495,7 @@ impl<T: Scalar> SparseLu<T> {
                 lu[k] += v;
             }
         }
+        let mut growth = 0.0f64;
         for i in 0..n {
             let (a, b, d) = (rowptr[i], rowptr[i + 1], diag[i]);
             for (&c, &v) in cols[a..b].iter().zip(&lu[a..b]) {
@@ -461,16 +505,19 @@ impl<T: Scalar> SparseLu<T> {
             // 1e-14 of that is the round-off of a cancelled row (an island the LU cannot see). The row's
             // largest entry is no reference: a gain row [1, -1, -1e15] has a true pivot 1
             let mut pm = w[i].mag();
-            for &k in &cols[a..d] {
+            for p in a..d {
+                let k = cols[p];
                 let l = w[k] / lu[diag[k]];
                 w[k] = l;
                 if l != T::zero() {
+                    growth = growth.max(l.mag());
                     let (ks, ke) = (diag[k] + 1, rowptr[k + 1]);
                     for (&j, &u) in cols[ks..ke].iter().zip(&lu[ks..ke]) {
                         w[j] -= l * u;
                     }
-                    if let Ok(p) = cols[ks..ke].binary_search(&i) {
-                        pm += l.mag() * lu[ks + p].mag();
+                    let q = self.ut[p];
+                    if q != usize::MAX {
+                        pm += l.mag() * lu[q].mag();
                     }
                 }
             }
@@ -483,7 +530,7 @@ impl<T: Scalar> SparseLu<T> {
                 return Err(i);
             }
         }
-        Ok(())
+        Ok(growth)
     }
 
     fn solve(&mut self, b: &mut [T]) {
@@ -613,6 +660,27 @@ mod tests {
         let mut cb = vec![C64::new(1.0, 0.0); n + 1];
         clu.solve(&mut cb);
         assert!(cb[5].norm() > 0.0);
+    }
+
+    #[test]
+    fn sparse_reorders_when_old_pivots_become_poor() {
+        // ordered on [[1, 1], [1, 2]] (pivot a00), then a00 drops to 1e-9: keeping the old order makes
+        // the multiplier 1e9 and loses 7 digits; the LU re-orders instead (as dense partial pivoting does)
+        let (p, v) = build(&[&[1.0, 1.0], &[1.0, 2.0]]);
+        let mut lu: Lu<f64> = Lu::new_sparse(2, &p);
+        lu.factor(&v).unwrap();
+        assert_eq!(lu.reorders(), 1);
+        let (_, v2) = build(&[&[1e-9, 1.0], &[1.0, 1.0]]);
+        lu.factor(&v2).unwrap();
+        assert_eq!(lu.reorders(), 2, "a 1e9 multiplier re-orders");
+        let mut b = [0.0, 1.0, 2.0];
+        lu.solve(&mut b);
+        let r = [1e-9 * b[1] + b[2] - 1.0, b[1] + b[2] - 2.0];
+        assert!(r.iter().all(|x| x.abs() < 1e-15), "{r:?}");
+        // small value changes keep the order
+        let (_, v3) = build(&[&[2e-9, 1.0], &[1.0, 1.0]]);
+        lu.factor(&v3).unwrap();
+        assert_eq!(lu.reorders(), 2);
     }
 
     #[test]

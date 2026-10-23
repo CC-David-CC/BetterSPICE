@@ -22,6 +22,7 @@
 //! or 32 bits, then repeats DIN on DOUT, latches after a low longer than
 //! t_reset; draws idd + sum(colour) i_led / 255 from VDD.
 
+use crate::num::ClampF;
 use super::common::*;
 use crate::checks::DcInfo;
 use crate::circuit::Part;
@@ -454,7 +455,7 @@ impl BuckIc {
     fn ipk(&self, x: &[f64], t: f64) -> f64 {
         let n = &self.nets;
         let e = self.vref_at(t, false) - (x[n[3]] - x[n[2]]);
-        (self.pv.kp * e + x[self.dnode]).clamp(0.0, self.pv.ilim)
+        (self.pv.kp * e + x[self.dnode]).clampf(0.0, self.pv.ilim)
     }
     fn peak_reached(&self, x: &[f64], t: f64) -> bool {
         let n = &self.nets;

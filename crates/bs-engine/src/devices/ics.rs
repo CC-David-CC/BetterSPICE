@@ -1,6 +1,7 @@
 //! Analog IC macromodels (approximate class): opamp, comparator, vref,
 //! reg power blocks and the 555 timer.
 
+use crate::num::ClampF;
 use crate::circuit::Part;
 use crate::device::{Cap2, Device, DigitalValue, Edge, FdBlock, G2};
 use crate::diag::Diag;
@@ -72,7 +73,7 @@ impl Opamp {
         // output stage
         // the output rounds into its swing limit over half the rail headroom (1 mV for a rail-to-rail part, at most
         // 2 % of the supply span): a fixed 2 % (100 mV on 5 V) kept a TLV906x buffer of 8 mV at 26 mV
-        let w = (0.5 * self.rail).clamp(1e-3, 0.02 * (hi - lo).abs().max(0.1));
+        let w = (0.5 * self.rail).clampf(1e-3, 0.02 * (hi - lo).abs().max(0.1));
         let vt = sclamp(vni, lo, hi, w);
         let mut g = 1.0 / self.rout;
         if self.sd {

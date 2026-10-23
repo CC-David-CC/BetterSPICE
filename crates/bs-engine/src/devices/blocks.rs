@@ -23,6 +23,7 @@
 //! internally (the current returns through the gnd pin, so pins balance).
 //! Sample instants, conversion ends and edges are exact breakpoints.
 
+use crate::num::ClampF;
 use crate::circuit::Part;
 use crate::device::{Cap2, Device, DigitalValue, Edge, FdBlock, Vccs};
 use crate::diag::Diag;
@@ -140,7 +141,7 @@ impl Adc {
     fn quantize(&self, v: f64) -> u64 {
         let lsb = self.vref / (self.max_code() as f64 + 1.0);
         let c = (v / lsb + 0.5).floor();
-        c.clamp(0.0, self.max_code() as f64) as u64
+        c.clampf(0.0, self.max_code() as f64) as u64
     }
     fn tick_period(&self) -> f64 {
         if self.sd {
@@ -593,7 +594,7 @@ impl Vco {
         }
     }
     fn freq(&self, x: &[f64]) -> f64 {
-        (self.f0 + self.kvco * vrel(x, self.n[0], self.n[2])).clamp(self.fmin, self.fmax.max(self.fmin))
+        (self.f0 + self.kvco * vrel(x, self.n[0], self.n[2])).clampf(self.fmin, self.fmax.max(self.fmin))
     }
     fn target(&self) -> f64 {
         if self.high {
@@ -983,7 +984,7 @@ impl Device for Pid {
         let d = if a.dc { 0.0 } else { self.kd * (e - self.e_prev) / ts };
         let integ = self.integ + self.ki * e * ts;
         let u_raw = self.kp * e + integ + d;
-        let u = u_raw.clamp(self.lo, self.hi);
+        let u = u_raw.clampf(self.lo, self.hi);
         // anti-windup: only integrate when not pushing further into a limit
         if u == u_raw || (u_raw > self.hi && e < 0.0) || (u_raw < self.lo && e > 0.0) {
             self.integ = integ;
@@ -1505,8 +1506,18 @@ impl Device for SoftStart {
     fn next_breakpoint(&self, t: f64) -> f64 {
         self.out.edge.next_breakpoint(t)
     }
-    fn max_step(&self) -> f64 {
-        self.tss / 20.0
+    // the ramp is resolved with 20 steps while it runs; afterwards the output is flat and the
+    // step is free (a fixed tss / 20 limit made a 1 ps soft start cost 4e7 steps per 2 us)
+    fn has_step_limit(&self) -> bool {
+        true
+    }
+    fn step_limit(&self, t: f64) -> f64 {
+        let e = &self.out.edge;
+        if t < e.t0 + e.tr && e.from != e.target {
+            e.tr / 20.0
+        } else {
+            f64::INFINITY
+        }
     }
     fn pin_currents(&self, x: &[f64], _st: &States, out: &mut [f64]) {
         let i = self.lk[0].current(x);

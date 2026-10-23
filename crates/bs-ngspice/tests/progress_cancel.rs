@@ -1,7 +1,9 @@
 // run_ngspice reports progress while it runs, stops on cancel(), and the simulator works again right after.
 use std::time::{Duration, Instant};
 
-const LONG: &str = "* long rc\nV1 in 0 PULSE(0 1 0 1n 1n 5u 10u)\nR1 in out 1k\nC1 out 0 1n\n.tran 1n 200m\n.end\n";
+// tstep 1u: ngspice sizes its output for stop / tstep points up front (tstep 1n asked for 2e8 points = 6 GB and
+// failed with "memory required" whenever less RAM was free); the 1 ns pulse edges still keep the run long
+const LONG: &str = "* long rc\nV1 in 0 PULSE(0 1 0 1n 1n 5u 10u)\nR1 in out 1k\nC1 out 0 1n\n.tran 1u 200m\n.end\n";
 const SHORT: &str = "* short rc\nV1 in 0 DC 1\nR1 in out 1k\nC1 out 0 1u\n.tran 10u 5m\n.end\n";
 
 #[test]
@@ -20,9 +22,16 @@ fn progress_then_cancel_then_run_again() {
             seen = Some(p);
             break;
         }
+        if h.is_finished() {
+            break;
+        }
         std::thread::sleep(Duration::from_millis(50));
     }
-    let p = seen.expect("progress with a percentage while the run is going");
+    if seen.is_none() && h.is_finished() {
+        let r = h.join().unwrap();
+        panic!("the long run ended before any progress was seen: {:?}", r.map(|w| (w.x.len(), w.x.last().copied())));
+    }
+    let p = seen.unwrap_or_else(|| panic!("progress with a percentage while the run is going; last: {:?}", bs_ngspice::progress()));
     assert!(p.elapsed_ms > 0, "{p:?}");
     assert!(bs_ngspice::cancel());
     let r = h.join().unwrap();

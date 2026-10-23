@@ -18,6 +18,7 @@
 //! Every PWM edge, timer, trigger and sample instant is an engine
 //! breakpoint; comparator and edge crossings are located as events.
 
+use crate::num::ClampF;
 use std::cell::RefCell;
 use std::rc::Rc;
 
@@ -377,7 +378,7 @@ impl Ctrl {
 
     fn quantize_bits(&self, v: f64, bits: u32) -> f64 {
         let levels = (2f64.powi(bits as i32) - 1.0).max(1.0);
-        let code = (v.clamp(0.0, self.vref) / self.vref * levels).round();
+        let code = (v.clampf(0.0, self.vref) / self.vref * levels).round();
         code * self.vref / levels
     }
 
@@ -494,7 +495,7 @@ impl Ctrl {
                 Cmd::Dac(ch, v) => {
                     let Some(k) = self.out_idx(ch, t) else { continue };
                     self.release(k);
-                    let v = if v.is_finite() { v.clamp(0.0, vhi.max(0.0)) } else { 0.0 };
+                    let v = if v.is_finite() { v.clampf(0.0, vhi.max(0.0)) } else { 0.0 };
                     changed |= self.set_level(k, v, t, dc);
                 }
                 Cmd::Every(p, name) => {

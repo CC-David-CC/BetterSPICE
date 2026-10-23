@@ -8,6 +8,7 @@
 //! pole, and an output stage follows that node through rout, sourcing from
 //! the positive supply pin and sinking to the negative one (exact KCL).
 
+use crate::num::ClampF;
 use super::common::*;
 use super::{ic, tables};
 use crate::checks::DcInfo;
@@ -862,7 +863,7 @@ impl Digipot {
             r: p.num("r", 10e3),
             rw: p.num("r_w", 75.0),
             steps,
-            code: p.num("code", 50.0).clamp(0.0, steps - 1.0),
+            code: p.num("code", 50.0).clampf(0.0, steps - 1.0),
             code_param: p.num("code", 50.0),
             rest: Self::rest(p),
             mode,
@@ -930,7 +931,7 @@ impl Device for Digipot {
             // X9C: nINC falling while nCS low moves the wiper (U/nD high = up)
             if fell(0) && b >> 2 & 1 == 0 {
                 let up = b >> 1 & 1 == 1;
-                self.code = (self.code + if up { 1.0 } else { -1.0 }).clamp(0.0, self.steps - 1.0);
+                self.code = (self.code + if up { 1.0 } else { -1.0 }).clampf(0.0, self.steps - 1.0);
             }
         } else {
             // MCP41x1: 16-bit command on SCK rising while nCS low; 0000 00 dddddddddd = write wiper 0
@@ -948,7 +949,7 @@ impl Device for Digipot {
                 if self.nbits == 16 {
                     let cmd = self.shift >> 10;
                     if cmd == 0 {
-                        self.code = ((self.shift & 0x3ff) as f64).clamp(0.0, self.steps - 1.0);
+                        self.code = ((self.shift & 0x3ff) as f64).clampf(0.0, self.steps - 1.0);
                     }
                     self.nbits = 0;
                     self.shift = 0;
@@ -977,7 +978,7 @@ impl Device for Digipot {
         let code = p.num("code", 50.0);
         if code != self.code_param {
             self.code_param = code;
-            self.code = code.clamp(0.0, self.steps - 1.0);
+            self.code = code.clampf(0.0, self.steps - 1.0);
         }
         Ok(Self::rest(p) == self.rest)
     }
@@ -986,7 +987,7 @@ impl Device for Digipot {
     }
     fn restore(&mut self, s: &[f64]) {
         if let [code, lv, shift, nbits, ..] = *s {
-            self.code = code.clamp(0.0, self.steps - 1.0);
+            self.code = code.clampf(0.0, self.steps - 1.0);
             (self.lv, self.shift, self.nbits) = (lv as u8, shift as u32, nbits as u32);
         }
     }

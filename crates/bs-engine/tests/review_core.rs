@@ -42,8 +42,12 @@ fn tran_rejects_infinite_stop() {
 
 #[test]
 fn tran_refuses_runs_that_cannot_finish() {
-    // a 1e300 Hz source asks for a step of ~1e-302 s: this used to step (and allocate) for hours
-    let c = net(&[("V1", "vsin", &["a", "0"], r#"{"amp":1,"freq":1e300}"#), ("R1", "res", &["a", "0"], "{}")]);
+    // a 1e300 Hz source asks for a step of ~1e-302 s: this used to step (and allocate) for hours; it is
+    // now refused at load (frequencies above 1 PHz, params::MAX_FREQ)
+    let e = net_unchecked(&[("V1", "vsin", &["a", "0"], r#"{"amp":1,"freq":1e300}"#), ("R1", "res", &["a", "0"], "{}")]).unwrap_err();
+    assert!(e.iter().any(|d| d.code == codes::E_PARAM && d.message.contains("V1") && d.message.contains("freq")), "{e:?}");
+    // an allowed frequency that still needs too many steps for the stop time is refused by the transient
+    let c = net(&[("V1", "vsin", &["a", "0"], r#"{"amp":1,"freq":1e14}"#), ("R1", "res", &["a", "0"], "{}")]);
     let e = analysis::tran(&c, 1e-3, 1e-6).unwrap_err();
     assert_eq!(e[0].code, codes::E_PARAM);
     assert!(e[0].message.contains("V1") && e[0].fix.contains("V1"), "{}", e[0]);
@@ -56,8 +60,9 @@ fn tran_refuses_runs_that_cannot_finish() {
 
 #[test]
 fn tran_stops_when_a_part_keeps_the_steps_femtoseconds_long() {
-    // a pwm generator at 1e16 Hz puts a breakpoint every 100 as; no max_step announces it
-    let c = net(&[("VC", "vdc", &["c", "0"], r#"{"v":0.5}"#), ("P1", "pwmgen", &["c", "o", "0"], r#"{"freq":1e16}"#), ("RL", "res", &["o", "0"], r#"{"r":1e4}"#)]);
+    // a pwm generator at 1 PHz (the highest frequency a part may have) puts a breakpoint every fs; no
+    // max_step announces it (1e16 Hz is now refused at load, params::MAX_FREQ)
+    let c = net(&[("VC", "vdc", &["c", "0"], r#"{"v":0.5}"#), ("P1", "pwmgen", &["c", "o", "0"], r#"{"freq":1e15}"#), ("RL", "res", &["o", "0"], r#"{"r":1e4}"#)]);
     let t0 = std::time::Instant::now();
     let e = analysis::tran(&c, 1e-3, 1e-4).unwrap_err();
     assert_eq!(e[0].code, codes::E_TIMESTEP, "{}", e[0]);

@@ -3,6 +3,7 @@
 //! if_test) and `lamp` (incandescent filament with a radiative thermal node,
 //! or neon glow lamp).
 
+use crate::num::ClampF;
 use super::common::*;
 use super::ssr::Triac;
 use crate::checks::DcInfo;
@@ -248,7 +249,7 @@ impl Lamp {
         }))
     }
     fn r(&self, t: f64) -> (f64, f64) {
-        let t = t.clamp(T_AMB * 0.5, 4000.0);
+        let t = t.clampf(T_AMB * 0.5, 4000.0);
         let r = self.r0 * (t / T_AMB).powf(1.215);
         (r, r * 1.215 / t)
     }
@@ -276,7 +277,7 @@ impl Device for Lamp {
             t = self.t_last + 300.0 * dt.signum();
             cx.noncon = true;
         }
-        t = t.clamp(T_AMB * 0.5, 4000.0);
+        t = t.clampf(T_AMB * 0.5, 4000.0);
         self.t_last = t;
         let (r, dr) = self.r(t);
         let g = 1.0 / r;
