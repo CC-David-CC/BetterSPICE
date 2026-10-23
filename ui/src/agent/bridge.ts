@@ -345,7 +345,14 @@ const methods: Record<string, (p: Json, author: string) => Json | Promise<Json>>
   },
   get_measurements(p) {
     const last = lastSimulation.peek();
-    return { live: { t: S.time.peek(), probes: liveProbes() }, last: last ? { analysis: last.analysis, measurements: measure(last.result, p.names) } : null };
+    const out: Json = { live: { t: S.time.peek(), probes: liveProbes() }, last: last ? { analysis: last.analysis, measurements: measure(last.result, p.names) } : null };
+    // names the last run does not have came back as an empty object without a word (same as headless MCP now)
+    if (last && Array.isArray(p.names)) {
+      const have = Object.keys(out.last.measurements).map(k => k.toLowerCase());
+      const missing = p.names.map((n: any) => String(n)).filter((n: string) => !have.includes(n.toLowerCase()));
+      if (missing.length) { out.missing = missing; out.note = `No signal named ${missing.join(', ')} in the last run; signals: ${(last.result?.series || []).map((s: any) => s.name).join(', ')}.`; }
+    }
+    return out;
   },
   get_waveform(p) {
     const last = lastSimulation.peek();
@@ -356,6 +363,8 @@ const methods: Record<string, (p: Json, author: string) => Json | Promise<Json>>
     if (!s) throw new RpcError(E_TOOL, `No signal "${name}" in the last ${last.analysis} run. Signals: ${series.map(x => x.name).join(', ')}.`);
     const x: number[] = last.result.t || last.result.f || [];
     const max = Math.max(2, p.maxPoints || 500);
+    if (p.from !== undefined && p.to !== undefined && !(p.from < p.to)) throw new RpcError(E_PARAMS, `get_waveform: \`from\` (${p.from}) must be below \`to\` (${p.to}).`);
+    if (x.length && ((p.from !== undefined && p.from > x[x.length - 1]) || (p.to !== undefined && p.to < x[0]))) throw new RpcError(E_PARAMS, `get_waveform: the window lies outside the run, which spans ${x[0]} to ${x[x.length - 1]}.`);
     const idx = x.map((_, i) => i).filter(i => (p.from === undefined || x[i] >= p.from) && (p.to === undefined || x[i] <= p.to));
     const step = Math.max(1, idx.length / max);
     const pick: number[] = [];

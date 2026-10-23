@@ -188,6 +188,10 @@ const m = r.v?.last?.measurements?.['V(VOUT)'] ?? r.v?.measurements?.['V(VOUT)']
 check(!r.err && m && Math.abs(m.final - 3.3) < 0.1, 'get_measurements V(VOUT) final 3.3 V', r.err || JSON.stringify(m));
 r = await tool('get_waveform', { name: 'V(VOUT)', maxPoints: 50 });
 check(!r.err && (r.v.y || []).length > 10, 'get_waveform V(VOUT)', r.err || `${r.v.y.length} points`);
+r = await tool('get_measurements', { names: ['V(VOUT)', 'V(NOPE)'] });
+check(!r.err && (r.v.missing || []).includes('V(NOPE)'), 'get_measurements names a signal the run does not have', JSON.stringify(r.v?.missing ?? r.err));
+r = await tool('get_waveform', { name: 'V(VOUT)', from: 1e-3, to: 1e-4 });
+check(!!r.err && /below/.test(r.err), 'get_waveform with from > to is an error', r.err?.slice(0, 80));
 if (mode === 'app') await tool('view_focus', { ids: ['U1', 'V1', 'RL'] });
 r = await tool('screenshot');
 check(!!r.image && r.image.length > 1000, 'screenshot', r.err || r.text);

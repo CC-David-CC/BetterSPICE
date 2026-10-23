@@ -980,8 +980,9 @@ fn measurements(r: &Value, names: Option<&Value>) -> Value {
     }
     let mut out = json!({"analysis": r.get("analysis"), "measurements": m});
     // names asked for that the run does not have used to come back as an empty object without a word
-    if let Some(w) = &want {
-        let missing: Vec<&String> = w.iter().filter(|n| !m.keys().any(|k| k.eq_ignore_ascii_case(n))).collect();
+    if want.is_some() {
+        let asked: Vec<String> = names.and_then(|n| n.as_array()).map(|a| a.iter().filter_map(|x| x.as_str().map(|s| s.to_string())).collect()).unwrap_or_default();
+        let missing: Vec<&String> = asked.iter().filter(|n| !m.keys().any(|k| k.eq_ignore_ascii_case(n))).collect();
         if !missing.is_empty() {
             out["missing"] = json!(missing);
             out["note"] = json!(format!("No signal named {} in the last run; signals: {}.", missing.iter().map(|s| s.as_str()).collect::<Vec<_>>().join(", "), signal_names(r).join(", ")));
@@ -1444,7 +1445,7 @@ mod platform_tests {
         h.call("simulate", &json!({"analysis": "op"})).ok();
         h.last = Some(json!({"analysis": "tran", "t": [0.0, 1.0], "series": [{"name": "V(OUT)", "unit": "V", "values": [0.0, 2.0]}]}));
         let m = h.call("get_measurements", &json!({"names": ["V(OUT)", "V(NOPE)"]})).unwrap();
-        assert_eq!(m["missing"], json!(["v(nope)"]), "{m}");
+        assert_eq!(m["missing"], json!(["V(NOPE)"]), "{m}");
         assert!(h.call("get_waveform", &json!({"name": "V(OUT)", "from": 0.8, "to": 0.2})).unwrap_err().message.contains("below"));
         assert!(h.call("get_waveform", &json!({"name": "V(OUT)", "from": 5.0})).unwrap_err().message.contains("outside the run"));
         let _ = std::fs::remove_dir_all(&dir);
