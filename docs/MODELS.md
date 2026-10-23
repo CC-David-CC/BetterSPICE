@@ -135,6 +135,32 @@ Tauri: `simulate_accurate({ json, analysis, params?, baseDir? })` and `needs_acc
 
 Run it after every catalog rebuild; add folders to `library/raw`, re-index, re-validate (`bspice models validate` is resumable and only runs ids without a stored result).
 
+### Numbers after the QA pass (2026-10-23)
+
+350,123 catalog entries (1,592 XSPICE digital models that were listed as diodes are gone, 7,000+ entries moved to the kind their pins allow). `model-status` / `model-params` hold exactly the catalog's ids (`bspice models reshard`: 113,664 stale records dropped, 145 -> 114 MB and 49 -> 39 MB). Converter fixes this round (zero `Rser`/`Rpar`, HSPICE positional resistor TCs, SIMetrix brace instance parameters, `temper`/`pi` in parameter expressions, `arctan`/`atan2`, LTspice implicit standard libraries) moved about 1,300 entries from broken to converted; the diode map fix (IKF = 0, M > 0.999) made 1,995 cards run in the live engine. Exact-class engine fails: 2,143 -> 575.
+
+| kind | total | works | converted | encrypted | broken | exact (engine pass / fail) | approx (fitted) | accurate-only |
+|---|---|---|---|---|---|---|---|---|
+| comparator | 1983 | 1076 | 26 | 660 | 221 | 0 (0 / 0) | 236 (236) | 0 |
+| diode | 24713 | 21624 | 1492 | 0 | 1597 | 9606 (9324 / 223) | 8111 (7580) | 192 |
+| jfet | 4976 | 4946 | 0 | 0 | 30 | 47 (45 / 0) | 4891 (1295) | 8 |
+| led | 1549 | 1544 | 0 | 0 | 5 | 996 (994 / 1) | 400 (380) | 5 |
+| logic | 6006 | 4100 | 199 | 29 | 1678 | 0 (0 / 0) | 0 (0) | 0 |
+| nmos | 30696 | 26813 | 781 | 355 | 2747 | 8777 (8481 / 179) | 16699 (16698) | 794 |
+| npn | 19894 | 19646 | 61 | 0 | 187 | 14161 (14111 / 15) | 3160 (1868) | 87 |
+| opamp | 12596 | 10528 | 271 | 216 | 1581 | 0 (0 / 0) | 8097 (8097) | 0 |
+| other | 201064 | 110605 | 34294 | 41367 | 14798 | 0 (0 / 0) | 3 (3) | 0 |
+| pmos | 6116 | 5680 | 27 | 61 | 348 | 1941 (1898 / 13) | 2237 (2236) | 708 |
+| pnp | 11655 | 11583 | 0 | 0 | 72 | 9150 (9134 / 7) | 1835 (922) | 54 |
+| reference | 650 | 516 | 10 | 66 | 58 | 0 (0 / 0) | 352 (352) | 0 |
+| regulator | 9060 | 5139 | 221 | 2110 | 1590 | 0 (0 / 0) | 466 (466) | 0 |
+| schottky | 5127 | 5112 | 9 | 0 | 6 | 4819 (4787 / 30) | 200 (122) | 37 |
+| timer | 113 | 66 | 5 | 10 | 32 | 0 (0 / 0) | 0 (0) | 0 |
+| zener | 13925 | 13743 | 11 | 12 | 159 | 7931 (7819 / 107) | 3905 (1883) | 129 |
+| **all** | 350123 | 242721 | 37407 | 44886 | 25109 | 57428 (56593 / 575) | 50592 (42138) | 2014 |
+
+`bspice models check`: 346,415 of 350,123 entries clean (3,669 undefined dependencies, 36 malformed headers, 3 unparsable cards). `bspice models smoke --n 400`: 5,978 of 6,071 sampled validated models run in their working circuit through Simulate (the rest are convergence or supply-range limits of the generic benches, listed by the command).
+
 ### Numbers after the source expansion (2026-10-18)
 
 351,718 catalog entries from 104 source folders (about 972 k identical definitions removed by deduplication; 199,768 entries before). Every entry has a validation result (`bspice models validate --kind all`, ngspice 47, 20 workers, a debug build of `bspice`). Counts per catalog entry (the `model-status` shards still hold records for about 112 k ids that are no longer in the catalog, because they were deduplicated or re-ranked, so `bspice models stats` and `model-status/index.json` count more than the table below):
