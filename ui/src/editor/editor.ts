@@ -649,9 +649,10 @@ export class Editor {
     const px = G * s;
     const step = px >= 9 ? 1 : px >= 2.5 ? 5 : 25;
     const [gx0, gy0] = this.toWorld(0, 0), [gx1, gy1] = this.toWorld(this.w, this.h);
-    if (!gpu) {
+    // exports draw no grid at all: they used to emit one empty rect per grid point (a 23 MB SVG path on a big sheet)
+    if (!gpu && !ex) {
       ctx.fillStyle = T.grid; ctx.beginPath();
-      const sz = ex ? 0 : px >= 9 ? 1.5 : 1.2;
+      const sz = px >= 9 ? 1.5 : 1.2;
       for (let gx = Math.floor(gx0 / G / step) * step; gx * G <= gx1; gx += step)
         for (let gy = Math.floor(gy0 / G / step) * step; gy * G <= gy1; gy += step)
           ctx.rect(this.ox + gx * px - sz / 2, this.oy + gy * px - sz / 2, sz, sz);

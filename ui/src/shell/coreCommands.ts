@@ -45,7 +45,10 @@ async function exportNetlist() {
   } catch (e) {
     const ds: Diag[] = (e as any)?.diags || [];
     if (ds.length) C.docDiags.value = [...C.docDiags.peek().filter(x => x.code !== 'E_EXPORT'), ...ds.map(x => ({ ...x, code: x.code || 'E_EXPORT' }))];
-    showToast(`Netlist export failed: ${e instanceof Error ? e.message : String(e)}`);
+    // the reason first: a big board's 60 "has no model" warnings used to fill the toast before the one error
+    const errs = ds.filter(x => x.severity === 'error');
+    const why = errs.length ? errs.slice(0, 2).map(x => `${x.message}${x.fix ? ' ' + x.fix : ''}`).join(' ') + (errs.length > 2 ? ` (+${errs.length - 2} more)` : '') : e instanceof Error ? e.message : String(e);
+    showToast(`Netlist export failed: ${why}${ds.length > errs.length ? ' · details in Diagnostics' : ''}`, 9000);
   }
 }
 

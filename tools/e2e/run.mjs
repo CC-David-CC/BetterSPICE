@@ -817,6 +817,16 @@ try {
       return { ms: Math.round(ms), changed, restored };
     }, big);
     check('rotating the 341 parts of the big-board replica as a group takes under 3 s and undoes exactly', r.ms < 3000 && r.changed && r.restored, JSON.stringify(r));
+    const x = await ev(async big => {
+      const { C } = window.__bsState;
+      C.openDoc(big, 'MainBoard (read-only e2e copy)');
+      const t0 = performance.now(); const svg = window.__bsState.exportSvg({}); const svgMs = performance.now() - t0;
+      let png = 0, err = '';
+      try { png = (await window.__bsState.exportPngDataUrl(4)).length; } catch (e) { err = e.message; }
+      C.newDoc();
+      return { svgMB: +(svg.length / 1e6).toFixed(2), svgMs: Math.round(svgMs), png, err };
+    }, big);
+    check('big sheet exports: SVG without grid bloat (< 5 MB), 4x PNG reduced to fit instead of failing', x.svgMB < 5 && x.png > 0 && !x.err, JSON.stringify(x));
   });
 
   /* ---------------------------------------------------------- copy a whole circuit into a new tab */

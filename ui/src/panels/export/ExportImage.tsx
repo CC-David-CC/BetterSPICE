@@ -1,7 +1,7 @@
 // File -> Export image: SVG or PNG of the schematic, light / dark / current theme, with or without live colours.
 import { useEffect, useMemo, useState } from 'preact/hooks';
 import { closeDialog, showToast, logActivity } from '@/state/ui';
-import { exportSvg, exportPng, type ExportOptions } from '@/editor';
+import { exportSvg, exportPng, pngScaleUsed, type ExportOptions } from '@/editor';
 import { downloadText } from '@/shell/files';
 import { doc } from '@/shell/adapters';
 import * as D from '@/agent/desktop';
@@ -48,7 +48,7 @@ export function ExportImage() {
       } else {
         const name = `${base}@${scale}x.png`;
         downloadBlob(name, await exportPng(Number(scale), opts));
-        showToast(`Exported ${name}`); logActivity('user', `Exported ${name}`);
+        showToast(pngScaleUsed() < Number(scale) ? `Exported ${name} at ${pngScaleUsed()}× (the sheet is too large for ${scale}× as one PNG)` : `Exported ${name}`, pngScaleUsed() < Number(scale) ? 6000 : 2400); logActivity('user', `Exported ${name}`);
       }
       closeDialog();
     } catch (e) { showToast(`Export failed: ${(e as Error).message}`); }
