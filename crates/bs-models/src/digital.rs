@@ -39,6 +39,9 @@ pub struct Lowering {
     pub rules: BTreeMap<String, usize>,
     /// (deck line index, message, construct): W_CONVERT notes.
     pub notes: Vec<(usize, String, String)>,
+    /// Per subcircuit (lower-case name): its pins, the pins driven by digital outputs in its own body,
+    /// and its X instances (child, nodes) -- see [`output_pins`].
+    pub driven: HashMap<String, (Vec<String>, BTreeSet<String>, Vec<(String, Vec<String>)>)>,
 }
 
 const GATES: &[&str] = &["buf", "inv", "and", "nand", "or", "nor", "xor", "nxor"];
@@ -355,6 +358,8 @@ pub fn lower_udevices(src: &Deck) -> Option<Lowering> {
     }
     // scopes: stack of (start line, pins, optional substitutions, scope)
     struct Frame {
+        name: String,
+        xs: Vec<(String, Vec<String>)>,
         pins: Vec<String>,
         subst: Vec<(String, String)>,
         analog: BTreeSet<String>,
@@ -363,7 +368,7 @@ pub fn lower_udevices(src: &Deck) -> Option<Lowering> {
         body: Vec<usize>,
     }
     let mut nscope = 0usize;
-    let mut stack: Vec<Frame> = vec![Frame { pins: vec![], subst: vec![], analog: BTreeSet::new(), scope: Scope::default(), first_u: None, body: vec![] }];
+    let mut stack: Vec<Frame> = vec![Frame { name: String::new(), xs: vec![], pins: vec![], subst: vec![], analog: BTreeSet::new(), scope: Scope::default(), first_u: None, body: vec![] }];
     // first pass per scope is needed (analogue nodes are known only at .ends): buffer the lines of the
     // current scope and flush at `.ends`
     let mut pending: Vec<Vec<(String, Option<(usize, usize)>, usize)>> = vec![vec![]];
@@ -373,19 +378,22 @@ pub fn lower_udevices(src: &Deck) -> Option<Lowering> {
         let w = line.split_whitespace().next().unwrap_or("").to_ascii_lowercase();
         let origin = src.origin.get(k).copied().flatten();
         if w == ".subckt" {
-            let (pins, optional) = match parse_subckt_header(line) {
-                Some((_, p, o, _)) => (p, o),
-                None => (vec![], vec![]),
+            let (sname, pins, optional) = match parse_subckt_header(line) {
+                Some((n, p, o, _)) => (n.to_ascii_lowercase(), p, o),
+                None => (String::new(), vec![], vec![]),
             };
             let analog: BTreeSet<String> = pins.iter().map(|p| p.to_ascii_lowercase()).collect();
             nscope += 1;
-            stack.push(Frame { pins, subst: optional, analog, scope: Scope { id: nscope, ..Default::default() }, first_u: None, body: vec![] });
+            stack.push(Frame { name: sname, xs: vec![], pins, subst: optional, analog, scope: Scope { id: nscope, ..Default::default() }, first_u: None, body: vec![] });
             pending.push(vec![(line.clone(), origin, k)]);
             continue;
         }
         if w == ".ends" && stack.len() > 1 {
             let f = stack.pop().unwrap();
             let mut lines = pending.pop().unwrap();
+            let pl: Vec<String> = f.pins.iter().map(|p| p.to_ascii_lowercase()).collect();
+            let driven: BTreeSet<String> = f.scope.drivers.iter().map(|d| d.target.clone()).filter(|t| pl.contains(t)).collect();
+            out.driven.insert(f.name.clone(), (pl, driven, f.xs.clone()));
             let gen = finish_scope(f.scope, &f.analog, f.first_u, &mut out);
             for (s, kk) in gen {
                 lines.push((s, src.origin.get(kk).copied().flatten(), kk));
@@ -405,7 +413,7 @@ pub fn lower_udevices(src: &Deck) -> Option<Lowering> {
                     if f.first_u.is_none() {
                         f.first_u = Some(k);
                     }
-                    pending.last_mut().unwrap().push((format!("* {}", crate::parse::shorten(line, 200)), origin, k));
+                    pending.last_mut().unwrap().push((format!("* {} {} -> XSPICE (crate::digital)", line.split_whitespace().next().unwrap_or(""), line.split_whitespace().nth(1).unwrap_or("").split('(').next().unwrap_or("")), origin, k));
                 }
                 Err(_) => pending.last_mut().unwrap().push((line.clone(), origin, k)),
             }
@@ -431,6 +439,14 @@ pub fn lower_udevices(src: &Deck) -> Option<Lowering> {
             }
         }
         let line = &text.clone();
+        if w.starts_with('x') {
+            if let Some(sub) = crate::deck::x_subckt_name(line) {
+                let toks = split_tokens(&apply_subst(&f.subst, line));
+                if let Some(pos) = toks.iter().position(|t| t.eq_ignore_ascii_case(&sub)) {
+                    f.xs.push((sub.to_ascii_lowercase(), toks[1..pos].iter().map(|t| node_name(t).to_ascii_lowercase()).collect()));
+                }
+            }
+        }
         if !w.starts_with('.') && !w.starts_with('*') && !w.is_empty() {
             // analogue element: every token after the name may be a node; `$G_` globals and `$D_`
             // constants are renamed (`$` starts a comment in ngspice's native mode)
@@ -457,6 +473,10 @@ pub fn lower_udevices(src: &Deck) -> Option<Lowering> {
                 if !t.contains('=') {
                     f.analog.insert(node_name(t).to_ascii_lowercase());
                 }
+            }
+            // nodes inside behavioural expressions: V(a), V(a,b)
+            for n in expr_nodes(&text) {
+                f.analog.insert(node_name(&n).to_ascii_lowercase());
             }
         }
         f.body.push(k);
@@ -651,13 +671,19 @@ fn lower_one(line: &str, k: usize, models: &HashMap<String, (String, HashMap<Str
                 _ => ("d_dlatch", "U DLTCH->d_dlatch"),
             };
             let params: Vec<(String, String)> = match prim.as_str() {
-                "dff" | "jkff" => vec![
-                    ("clk_delay".into(), delay((tim.d("tpclkqlh") + tim.d("tpclkqhl")) / 2.0)),
-                    ("set_delay".into(), delay((tim.d("tppcqlh") + tim.d("tppcqhl")) / 2.0)),
-                    ("reset_delay".into(), delay((tim.d("tppcqlh") + tim.d("tppcqhl")) / 2.0)),
-                    ("rise_delay".into(), delay(0.0)),
-                    ("fall_delay".into(), delay(0.0)),
-                ],
+                "dff" | "jkff" => {
+                    // XSPICE adds rise_delay / fall_delay to clk_delay, set_delay and reset_delay
+                    let (lh, hl) = (tim.d("tpclkqlh"), tim.d("tpclkqhl"));
+                    let base = lh.min(hl);
+                    let (rise, fall) = (lh - base, hl - base);
+                    vec![
+                        ("clk_delay".into(), delay(base)),
+                        ("set_delay".into(), delay(tim.d("tppcqlh") - rise)),
+                        ("reset_delay".into(), delay(tim.d("tppcqhl") - fall)),
+                        ("rise_delay".into(), delay(rise)),
+                        ("fall_delay".into(), delay(fall)),
+                    ]
+                }
                 "srff" => vec![
                     ("sr_delay".into(), delay((tim.d("tpsrqlh") + tim.d("tpsrqhl")) / 2.0)),
                     ("enable_delay".into(), delay((tim.d("tpgqlh") + tim.d("tpgqhl")) / 2.0)),
@@ -871,7 +897,7 @@ fn lower_stim(name: &str, args: &[usize], tail: &str, k: usize, models: &HashMap
     let data = sc.net(&node);
     sc.extra.push((k, format!("v{a} {a} 0 PWL({})", pts.join(" "))));
     sc.extra.push((k, format!("a{a} [{a}] [{data}] bs_stim_adc")));
-    sc.extra.push((k, ".model bs_stim_adc adc_bridge(in_low=0.5 in_high=0.5)".into()));
+    sc.extra.push((k, ".model bs_stim_adc adc_bridge(in_low=0.5 in_high=0.5 rise_delay=1e-12 fall_delay=1e-12)".into()));
     sc.drivers.push(Driver { target: node.to_ascii_lowercase(), data, enable: None, io, k });
     Ok("U STIM->PWL source + adc_bridge".into())
 }
@@ -1250,7 +1276,8 @@ fn finish_scope(sc: Scope, analog: &BTreeSet<String>, first_u: Option<usize>, ou
     let mut models_needed: BTreeSet<&'static str> = BTreeSet::new();
     let supply_of = |n: &str| -> String { n.to_string() };
     for (target, ds) in &by_target {
-        let is_analog = analog.contains(target) || supply_default(target).is_some();
+        // a driven node no digital input reads must be used by something analogue
+        let is_analog = analog.contains(target) || supply_default(target).is_some() || !sc.readers.contains(target);
         let single_pp = ds.len() == 1 && sc.drivers[ds[0]].enable.is_none() && !sc.drivers[ds[0]].io.oc;
         if !is_analog {
             if single_pp {
@@ -1359,7 +1386,7 @@ fn finish_scope(sc: Scope, analog: &BTreeSet<String>, first_u: Option<usize>, ou
         lines.push((format!("bbsi{stage} {nrm} 0 V={{{expr}}}"), k0));
         let m = format!("bs{}_adc{stage}", sc.id);
         lines.push((format!("absi{stage} [{nrm}] [{net}] {m}"), k0));
-        lines.push((format!(".model {m} adc_bridge(in_low={th} in_high={th})"), k0));
+        lines.push((format!(".model {m} adc_bridge(in_low={th} in_high={th} rise_delay=1e-12 fall_delay=1e-12)"), k0));
         if !analog.contains(&r) && supply_default(&r).is_none() {
             // read but driven by nothing: PSpice treats it as X; hold it low
             lines.push((format!("rbsi{stage} {r} 0 1e6"), k0));
@@ -1483,10 +1510,8 @@ fn lower_lta(line: &str, k: usize, sc: &mut Scope) -> Result<String, String> {
     let com = pins[7].clone();
     let vh = p("vhigh").unwrap_or_else(|| "1".into());
     let vl = p("vlow").unwrap_or_else(|| "0".into());
-    let refv = p("ref").unwrap_or_else(|| match (spice_num(&vh), spice_num(&vl)) {
-        (Some(a), Some(b)) => fmt_num((a + b) / 2.0),
-        _ => format!("{{(({})+({}))/2}}", vh.trim_matches(['{', '}']), vl.trim_matches(['{', '}'])),
-    });
+    // LTspice's logic threshold `Ref` defaults to 0.5 V whatever Vhigh is
+    let refv = p("ref").unwrap_or_else(|| "0.5".into());
     let td = p("td").unwrap_or_else(|| "0".into());
     let rout = p("rout").unwrap_or_else(|| "1".into());
     let cout = p("cout").or_else(|| match (p("tau"), spice_num(&rout)) {
@@ -1736,4 +1761,60 @@ pub fn fix_digital_params(src: &Deck) -> Option<(Deck, BTreeMap<String, usize>)>
     } else {
         None
     }
+}
+
+/// Node names inside `V(a)` / `V(a,b)` of a behavioural expression.
+fn expr_nodes(line: &str) -> Vec<String> {
+    let low = line.to_ascii_lowercase();
+    let b = low.as_bytes();
+    let mut out = vec![];
+    let mut i = 0;
+    while i + 1 < b.len() {
+        if b[i] == b'v' && b[i + 1] == b'(' && (i == 0 || !(b[i - 1].is_ascii_alphanumeric() || b[i - 1] == b'_')) {
+            if let Some(close) = low[i + 2..].find(')') {
+                for n in low[i + 2..i + 2 + close].split(',') {
+                    let n = n.trim();
+                    if !n.is_empty() {
+                        out.push(line[i + 2..i + 2 + close].split(',').find(|x| x.trim().eq_ignore_ascii_case(n)).unwrap_or(n).trim().to_string());
+                    }
+                }
+                i += 2 + close;
+                continue;
+            }
+        }
+        i += 1;
+    }
+    out
+}
+
+/// Pins of subcircuit `sub` driven by digital outputs (PSpice U-devices / LTspice digital A-devices),
+/// directly or through child subcircuits. None when the deck has no digital devices or no such
+/// subcircuit.
+pub fn output_pins(src: &Deck, sub: &str) -> Option<BTreeSet<String>> {
+    let l = lower_udevices(src)?;
+    let mut driven: HashMap<String, BTreeSet<String>> = l.driven.iter().map(|(k, v)| (k.clone(), v.1.clone())).collect();
+    // fixpoint: a parent node on a child's driven pin is driven
+    for _ in 0..20 {
+        let mut changed = false;
+        for (name, (pins, _, xs)) in &l.driven {
+            for (child, nodes) in xs {
+                let Some((cpins, _, _)) = l.driven.get(child) else { continue };
+                let cd = driven.get(child).cloned().unwrap_or_default();
+                for (k, cp) in cpins.iter().enumerate() {
+                    if cd.contains(cp) {
+                        if let Some(n) = nodes.get(k) {
+                            if pins.contains(n) && driven.entry(name.clone()).or_default().insert(n.clone()) {
+                                changed = true;
+                            }
+                        }
+                    }
+                }
+            }
+        }
+        if !changed {
+            break;
+        }
+    }
+    l.driven.get(&sub.to_ascii_lowercase())?;
+    driven.remove(&sub.to_ascii_lowercase())
 }

@@ -33,6 +33,8 @@ pub enum Ana {
     Dc { src: String, start: f64, stop: f64, step: f64 },
     Ac { f1: f64, f2: f64, ppd: u32 },
     Tran { step: f64, stop: f64 },
+    /// Transient from zero initial conditions (`uic`): oscillators without a DC operating point.
+    TranUic { step: f64, stop: f64 },
 }
 
 impl Ana {
@@ -42,6 +44,7 @@ impl Ana {
             Ana::Dc { src, start, stop, step } => format!(".dc {src} {} {} {}", fmt_num(*start), fmt_num(*stop), fmt_num(*step)),
             Ana::Ac { f1, f2, ppd } => format!(".ac dec {ppd} {} {}", fmt_num(*f1), fmt_num(*f2)),
             Ana::Tran { step, stop } => format!(".tran {} {}", fmt_num(*step), fmt_num(*stop)),
+            Ana::TranUic { step, stop } => format!(".tran {} {} uic", fmt_num(*step), fmt_num(*stop)),
         }
     }
 }

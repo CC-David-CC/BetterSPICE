@@ -612,7 +612,7 @@ fn engine_measures(benches: &[Bench], ty: &str, variant: Option<&str>, params: &
                     p.c.insert(s.name.to_ascii_lowercase(), v);
                 }
             }
-            Ana::Op => {}
+            Ana::Op | Ana::TranUic { .. } => {}
         }
         plots.push(p);
     }
@@ -633,6 +633,18 @@ fn finish_fit(ty: &str, variant: Option<String>, params: BTreeMap<String, f64>, 
 /// Validate a subcircuit model: try role assignments until the class bench behaves, then fit.
 #[allow(clippy::too_many_arguments)]
 pub fn validate_ic(w: &mut Worker, job: &Job, lib: &Library, deck: &Deck, conv: &Converted, class: Class, name: &str, pins: &[String], missing: Option<(String, usize, usize)>) -> Outcome {
+    if class == Class::Generic && !pins.is_empty() {
+        // digital benches (crate::dbench): logic truth table / levels / tpd, 555 astable
+        match job.kind.as_str() {
+            "logic" => return crate::dbench::validate_logic(w, job, lib, deck, conv, name, pins, missing),
+            "timer" => {
+                if let Some(o) = crate::dbench::validate_timer(w, job, lib, deck, conv, name, pins, missing.clone()) {
+                    return o;
+                }
+            }
+            _ => {}
+        }
+    }
     if class == Class::Generic || pins.is_empty() {
         let b = generic_bench(pins.len());
         let mut o = w.run_status(job, lib, deck, conv, &b, 'X', name, missing);

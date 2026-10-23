@@ -7,6 +7,7 @@
 pub mod catalog;
 pub mod check;
 pub mod convert;
+pub mod dbench;
 pub mod deck;
 pub mod digital;
 pub mod bench;
