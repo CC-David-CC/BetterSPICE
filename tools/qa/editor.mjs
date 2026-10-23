@@ -11,7 +11,7 @@ import fs from 'node:fs';
 import path from 'node:path';
 import { launch, sleep, writeJson, opt, root } from './lib.mjs';
 
-const only = (opt('--only', '') || 'roundtrip,fuzz,ops,ctx,empty').split(',');
+const only = (opt('--only', '') || 'roundtrip,fuzz,ops,ctx,empty,big').split(',');
 let seed = Number(opt('--seed', 3));
 const rnd = () => ((seed = (seed * 1103515245 + 12345) % 2147483648) / 2147483648);
 const pick = a => a[Math.floor(rnd() * a.length)];
@@ -251,23 +251,42 @@ if (only.includes('ctx')) {
 }
 
 /* ------------------------------------------------------------ empty document */
-if (only.includes('empty')) {
-  await ev(() => { window.__bsState.S.pause(); window.__bsState.C.newDoc(); });
-  await sleep(300);
-  const cmds = await ev(() => window.__bs.commands().filter(c => /^(Edit|View|Simulate|Analysis)$/.test(c.menu)).map(c => c.id));
-  const res = [];
-  for (const id of cmds) {
-    await ev(() => { window.__bsState.C.newDoc(); });
-    let err = null;
-    try { await ev(async id => { await window.__bs.run(id); }, id); } catch (e) { err = e.message; }
-    await sleep(250);
-    const errs = takeErrors();
-    const banner = await ev(() => [...document.querySelectorAll('.toast, [role="alert"], [role="status"]')].map(t => t.textContent.trim()).filter(Boolean).slice(-2));
-    res.push({ id, err, errs, banner });
-    report(!err && !errs.length, `empty doc: ${id}`, [err, ...errs].filter(Boolean).join(' / '));
-    await page.keyboard.press('Escape'); await ev(() => { window.__bsState.S.pause(); });
+if (only.includes('empty') || only.includes('big')) {
+  // every menu command on an empty document and on the big-board replica (read from disk, never saved: Save / Save as
+  // are skipped there); each must run without page errors, and File / Tools commands must show something
+  const os = await import('node:os');
+  const dl = fs.mkdtempSync(path.join(os.tmpdir(), 'bs-qa-dl-'));
+  const cdp = await page.createCDPSession();
+  await cdp.send('Browser.setDownloadBehavior', { behavior: 'allow', downloadPath: dl }).catch(() => cdp.send('Page.setDownloadBehavior', { behavior: 'allow', downloadPath: dl }));
+  const big = fs.readFileSync(path.join(root, 'projects/big-board/replica/big-board-fixed.bsc'), 'utf8');
+  const cmds = await ev(() => window.__bs.commands().filter(c => /^(File|Edit|View|Simulate|Analysis|Tools|Help)$/.test(c.menu)).map(c => ({ id: c.id, menu: c.menu })));
+  for (const which of ['empty', 'big'].filter(w => only.includes(w))) {
+    const res = [];
+    for (const { id, menu } of cmds) {
+      if (which === 'big' && /^file.(save|saveAs)$/.test(id)) continue;
+      if (/^file.(open|import)$|^file.recent/.test(id)) continue; // native file pickers
+      await ev((which, big) => { window.__bsState.S.pause(); if (which === 'big') { window.__bsState.C.openDoc(big, 'MainBoard (read-only QA copy)'); window.__bsState.C.select(window.__bsState.C.doc.peek().parts.slice(0, 5).map(p => p.id)); } else window.__bsState.C.newDoc(); }, which, which === 'big' ? big : null);
+      const files0 = fs.readdirSync(dl).length;
+      const before = await ev(() => JSON.stringify([window.__bs.uiState(), document.body.innerText.length]));
+      let err = null;
+      const t0 = Date.now();
+      try { await ev(async id => { await window.__bs.run(id); }, id); } catch (e) { err = e.message; }
+      await sleep(which === 'big' ? 700 : 300);
+      const ms = Date.now() - t0;
+      const errs = takeErrors();
+      const vis = await ev(() => ({ toast: [...document.querySelectorAll('.toast, [role="alert"], [role="status"]')].map(t => t.textContent.trim()).filter(Boolean).slice(-2), dlg: [...document.querySelectorAll('[role="dialog"], [role="menu"]')].filter(d => d.getBoundingClientRect().width > 0).length }));
+      const after = await ev(() => JSON.stringify([window.__bs.uiState(), document.body.innerText.length]));
+      const downloaded = fs.readdirSync(dl).length > files0;
+      const effect = vis.dlg ? 'dialog' : downloaded ? 'download' : vis.toast.length ? 'toast: ' + vis.toast.join(' | ').slice(0, 80) : before !== after ? 'changed' : 'none';
+      res.push({ id, err, errs, effect, ms });
+      const needEffect = /^(File|Tools|Help)$/.test(menu);
+      report(!err && !errs.length && (!needEffect || effect !== 'none'), which + ' doc: ' + id, [effect, ms > 2000 ? ms + ' ms' : '', err, ...errs].filter(Boolean).join(' / '));
+      await page.keyboard.press('Escape'); await page.keyboard.press('Escape');
+      await ev(() => { window.__bsState.S.pause(); });
+    }
+    out[which] = res;
   }
-  out.empty = res;
+  fs.rmSync(dl, { recursive: true, force: true });
 }
 
 writeJson('editor', out);
