@@ -79,7 +79,7 @@ function ModelRow({ m }: { m: Model }) {
   const bad = !!m.issue || m.status === 'bad' || m.status === 'enc';
   return (
     <button class={'mrow' + (m.issue ? ' issue' : '')} title={`Place ${m.mpn}${bad ? `. ${st}` : ''}`} onClick={() => { void placeModel(m); }}>
-      <b>{m.mpn}</b><span class="d">{m.issue ? m.issue : <>{m.desc}{m.mfr ? ' · ' + m.mfr : ''}</>}</span>
+      <b>{m.mpn}</b><span class="d">{m.issue ? m.issue : <>{m.desc}{m.mfr ? ' · ' + m.mfr : ''}{m.origin ? ' · ' + m.origin : ''}</>}</span>
       <em class="tag">{m.dialect}</em><i class={'st ' + (m.issue ? 'bad' : m.status)} title={st} aria-label={st} />
     </button>
   );

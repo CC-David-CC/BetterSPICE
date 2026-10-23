@@ -15,6 +15,8 @@ export interface Model {
   card?: string;
   /** why the entry cannot be used as listed (bspice models check: missing include, malformed header) */
   issue?: string;
+  /** where the model file comes from (library/raw folder, "KiCad library", "LTspice library"): tells copies apart */
+  origin?: string;
   cat: string; type: string; variant?: string; file?: string;
   /** squashed part number (lower case, no spaces / dashes / underscores / dots), filled on first search */
   nm?: string;
@@ -119,6 +121,8 @@ function fromCatalog(r: Raw, kind: string): Model {
   if (Array.isArray(r.pins)) m.pins = (r.pins as unknown[]).map(str);
   m.card = str(r.type);
   if (r.issue) m.issue = str(r.issue);
+  const src = str(r.source);
+  m.origin = src === 'raw' ? str(r.file).split('/')[0] : src === 'kicad' ? 'KiCad library' : src === 'ltspice' ? 'LTspice library' : src || undefined;
   return m;
 }
 

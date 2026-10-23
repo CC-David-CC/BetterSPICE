@@ -172,7 +172,7 @@ function LibraryTab({ part }: { part: Part }) {
         {list.length === 0 ? <div class="empty">No compatible model{q ? ` matches “${q}”` : ' in the catalog yet'}. Use the Quick model tab to build one from datasheet values.</div> :
           <VirtualList items={list} resetOn={list} rowHeight={44} label="Compatible models" class="md-v" render={m => (
             <button class={'mrow' + (pick?.mpn === m.mpn ? ' on' : '')} onClick={() => setSel(m)} onDblClick={() => { assign(part, m); closeDialog(); }}>
-              <b>{m.mpn}{m.mpn === cur ? ' · current' : ''}</b><span class="d">{m.desc}{m.mfr ? ' · ' + m.mfr : ''}</span><em class="tag">{m.dialect}</em><i class={'st ' + (m.issue ? 'bad' : m.status)} title={statusText(m)} />
+              <b>{m.mpn}{m.mpn === cur ? ' · current' : ''}</b><span class="d">{m.issue ?? <>{m.desc}{m.mfr ? ' · ' + m.mfr : ''}{m.origin ? ' · ' + m.origin : ''}</>}</span><em class="tag">{m.dialect}</em><i class={'st ' + (m.issue ? 'bad' : m.status)} title={statusText(m)} />
             </button>
           )} />}
       </div>
