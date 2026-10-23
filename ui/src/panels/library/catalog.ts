@@ -200,18 +200,28 @@ export function kindsForType(type: string): string[] {
 let catalogPromise: Promise<void> | null = null;
 export function loadCatalog(): Promise<void> { return (catalogPromise ??= loadCatalogOnce()); }
 async function loadCatalogOnce() {
-  loadParts().then(ps => { if (ps.length) models.value = [...ps, ...models.value.filter(m => m.dialect !== 'BSPART')]; });
+  // .bspart parts load next to the index; loadCatalog() resolves when both are in, so a caller (placing, Assign model,
+  // the palette) never sees the catalog without its BetterSPICE parts
+  const parts = loadParts().then(ps => { if (ps.length) models.value = [...ps, ...models.value.filter(m => m.dialect !== 'BSPART')]; });
+  try { await loadIndex(); } finally { await parts; }
+}
+
+async function loadIndex() {
   const big = new URLSearchParams(location.search).get('bigcatalog');
   if (big) { models.value = synthBig(Number(big) || 50000); return; }
   try {
+    // without the index the library shows only the bundled sample: say so instead of looking like a small library
+    const fail = (why: string) => { catalogErrors.value = [...catalogErrors.peek(), `categories.json: ${why} (showing the built-in sample models only)`]; };
     const r = await fetch(base() + 'catalog/categories.json');
-    if (!r.ok || !(r.headers.get('content-type') ?? '').includes('json')) return;
+    if (!r.ok || !(r.headers.get('content-type') ?? '').includes('json')) { fail(r.ok ? 'not JSON' : `HTTP ${r.status}`); return; }
     const j = (await r.json()) as CatalogIndex;
-    if (!j.files || !j.kinds) return;
+    if (!j.files || !j.kinds) { fail('no files / kinds'); return; }
     catalogIndex.value = j;
     catalogSource.value = 'catalog';
     models.value = models.value.filter(m => m.dialect === 'BSPART'); // drop the bundled sample
-  } catch { /* keep sample */ }
+  } catch (e) {
+    catalogErrors.value = [...catalogErrors.peek(), `categories.json: ${e instanceof Error ? e.message : String(e)} (showing the built-in sample models only)`];
+  }
 }
 
 /** Stress-test catalog (?bigcatalog=50000) for the virtualized list. */
