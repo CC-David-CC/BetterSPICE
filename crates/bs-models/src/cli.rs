@@ -60,6 +60,7 @@ pub fn run(pos: &[String], opts: &[(String, String)], flags: &[String]) -> i32 {
         },
         "parse" => parse_cmd(pos),
         "ngrun" => ngrun_cmd(pos),
+        "convstat" => convstat_cmd(opts),
         "convert" => convert_cmd(pos),
         "show" => show(pos, opts),
         "help" | "--help" => {
@@ -627,6 +628,46 @@ fn convert_cmd(pos: &[String]) -> i32 {
     } else {
         0
     }
+}
+
+/// `bspice models convstat --ids FILE [--kind K]`: convert every listed catalog entry (no ngspice) and print
+/// `id <TAB> rules <TAB> first E_MODEL message <TAB> construct`, to cluster what the converter rejects.
+fn convstat_cmd(opts: &[(String, String)]) -> i32 {
+    let cat = match catalog(opts) {
+        Ok(c) => c,
+        Err(e) => {
+            eprintln!("bspice models convstat: {e}");
+            return 1;
+        }
+    };
+    let only: Option<std::collections::HashSet<String>> = opt(opts, &["ids"]).map(|f| std::fs::read_to_string(f).unwrap_or_default().lines().map(|l| l.trim().to_string()).filter(|l| !l.is_empty()).collect());
+    let mut libs: BTreeMap<PathBuf, crate::Library> = BTreeMap::new();
+    for kind in kinds(&cat, opts) {
+        let Ok(entries) = cat.entries(&kind) else { continue };
+        for e in entries {
+            if only.as_ref().map(|s| !s.contains(&e.id)).unwrap_or(false) {
+                continue;
+            }
+            let Some(path) = cat.path_of(&e) else { continue };
+            if libs.len() > 64 && !libs.contains_key(&path) {
+                libs.clear();
+            }
+            let lib = libs.entry(path.clone()).or_insert_with(|| {
+                let mut l = crate::Library::with_search(default_search_dirs());
+                l.load_file(&path);
+                l
+            });
+            let Some(fid) = lib.file_index(&path) else { continue };
+            let def = lib.at_line(fid, e.line).or_else(|| if e.ty == "subckt" { lib.find_subckt(&e.mpn, Some(fid)).map(crate::parse::DefRef::Subckt) } else { lib.find_model(&e.mpn, Some(fid)).map(crate::parse::DefRef::Model) });
+            let Some(def) = def else { continue };
+            let deck = crate::deck::closure_full(lib, def);
+            let c = crate::convert::convert(lib, &deck, lib.files[fid].features.dialect());
+            let rules: Vec<&String> = c.rules.keys().collect();
+            let (m, k) = c.unsupported().map(|d| (d.message.clone(), d.construct.clone())).unwrap_or_default();
+            println!("{}\t{}\t{}\t{}\t{}", e.id, kind, rules.iter().map(|s| s.as_str()).collect::<Vec<_>>().join(","), m.replace('\t', " "), crate::parse::shorten(&k, 160).replace('\t', " "));
+        }
+    }
+    0
 }
 
 fn ngrun_cmd(pos: &[String]) -> i32 {

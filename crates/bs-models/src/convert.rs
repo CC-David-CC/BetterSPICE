@@ -1546,24 +1546,31 @@ fn convert_eg(cx: &mut Ctx, k: usize, line: &str) {
             return;
         }
     }
-    if let Some((_, rest)) = after_keyword(line, "table") {
-        let Some((e, rest)) = brace_group(rest) else {
-            cx.err(k, format!("{name}: TABLE without an input expression."), line);
-            cx.emit(k, format!("* unsupported: {line}"));
-            return;
+    if let Some((ti, rest)) = after_keyword(line, "table") {
+        // LTspice / PSpice 4-node form `G1 0 N2 4 N2 table(0 0 10 {2*slew*Cout})`, `TABLE=(...)`, `TABLE={...}`:
+        // the input is V(nc+, nc-) and everything after the keyword is the point list
+        let head = split_tokens(&line[..ti]);
+        let (e, list) = if head.len() >= 5 {
+            (format!("V({},{})", head[3], head[4]), rest.to_string())
+        } else {
+            let Some((e, rest)) = brace_group(rest) else {
+                cx.err(k, format!("{name}: TABLE without an input expression."), line);
+                cx.emit(k, format!("* unsupported: {line}"));
+                return;
+            };
+            (e, rest.to_string())
         };
-        let pts: Vec<String> = rest.replace(['(', ')', '='], " ").split(|c: char| c == ',' || c.is_whitespace()).filter(|t| !t.is_empty()).map(|t| t.to_string()).collect();
+        let pts = table_points(list.trim().trim_start_matches('=').trim());
         if pts.len() < 2 || pts.len() % 2 != 0 {
             cx.err(k, format!("{name}: TABLE has {} values; it needs (x, y) pairs.", pts.len()), line);
             cx.emit(k, format!("* unsupported: {line}"));
             return;
         }
         let ex = bexpr(cx, k, &e);
-        let x0 = &pts[0];
-        let xn = &pts[pts.len() - 2];
+        let pts: Vec<String> = pts.iter().map(|p| if spice_num(p).is_some() { p.clone() } else { bexpr(cx, k, p) }).collect();
         cx.rule("TABLE->pwl");
         cx.renames.push((name.clone(), format!("B{name}")));
-        cx.emit(k, format!("B{} {} {} {}=pwl(min(max({}, {}), {}), {})", name, np, nm, if is_g { "I" } else { "V" }, ex, x0, xn, pts.join(", ")));
+        cx.emit(k, format!("B{} {} {} {}={}", name, np, nm, if is_g { "I" } else { "V" }, crate::expr::table_expr(&ex, &pts)));
         return;
     }
     if let Some((_, rest)) = after_keyword(line, "laplace") {
@@ -1605,6 +1612,86 @@ fn convert_eg(cx: &mut Ctx, k: usize, line: &str) {
         cx.rule("FREQ kept (ngspice xfer)");
     }
     cx.emit(k, line.to_string());
+}
+
+/// The values of a TABLE point list: `(0,0) (1,1m)`, `0.0, 0.0 1e-10, 2.6e-10`, `(5 0,7 96.2m)`,
+/// `{((-limit),(limit),0,0,(limit),(limit))}`, `(0 0 10 {2*slew*Cout})`. Groups that hold several items are
+/// dissolved; a group with one item (`(limit)`, `{2*slew*Cout}`) is an expression and kept.
+fn table_points(s: &str) -> Vec<String> {
+    fn items(s: &str) -> Vec<String> {
+        let c: Vec<char> = s.chars().collect();
+        let mut out = vec![];
+        let mut cur = String::new();
+        let mut depth = 0i32;
+        for &ch in &c {
+            match ch {
+                '(' | '{' => {
+                    depth += 1;
+                    cur.push(ch);
+                }
+                ')' | '}' => {
+                    depth -= 1;
+                    cur.push(ch);
+                }
+                ',' | ' ' | '\t' if depth == 0 => {
+                    if !cur.trim().is_empty() {
+                        out.push(std::mem::take(&mut cur));
+                    }
+                    cur.clear();
+                }
+                _ => cur.push(ch),
+            }
+        }
+        if !cur.trim().is_empty() {
+            out.push(cur);
+        }
+        out
+    }
+    let mut res = vec![];
+    for it in items(s) {
+        let t = it.trim();
+        let grouped = (t.starts_with('(') && t.ends_with(')')) || (t.starts_with('{') && t.ends_with('}'));
+        if grouped && t.len() >= 2 {
+            let inner = &t[1..t.len() - 1];
+            // the outer group must enclose the whole item
+            let mut d = 0i32;
+            let encloses = t.char_indices().all(|(i, ch)| {
+                match ch {
+                    '(' | '{' => d += 1,
+                    ')' | '}' => d -= 1,
+                    _ => {}
+                }
+                d > 0 || i == t.len() - 1
+            });
+            if encloses {
+                let sub = items(inner);
+                // a brace group is an expression unless it holds a comma list (`{2 * slew}` stays whole)
+                let mut d = 0i32;
+                let top_comma = inner.chars().any(|ch| {
+                    match ch {
+                        '(' | '{' => d += 1,
+                        ')' | '}' => d -= 1,
+                        _ => {}
+                    }
+                    ch == ',' && d == 0
+                });
+                let brace = t.starts_with('{');
+                if sub.len() > 1 && (!brace || top_comma) {
+                    res.extend(table_points(inner));
+                    continue;
+                }
+                if brace && sub.len() == 1 && sub[0].trim().starts_with('(') {
+                    let r = table_points(inner);
+                    if r.len() > 1 {
+                        res.extend(r);
+                        continue;
+                    }
+                }
+            }
+        }
+        res.push(t.to_string());
+    }
+    res
 }
 
 /// `POLY(n)` with a single coefficient (`E_ICCSAT_HIGH ICC_OUT_HIGH 0 POLY(1) VCCP VCCN 0`, ST op-amp

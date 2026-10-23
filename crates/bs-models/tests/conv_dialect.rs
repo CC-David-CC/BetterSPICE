@@ -99,6 +99,40 @@ fn ti_param_without_equals_capacitor_tc_and_single_coefficient_poly() {
     assert!((v(&p, "v(c)") - (0.5 + 2.0 * 1.68)).abs() < 1e-9, "{}", v(&p, "v(c)"));
 }
 
+/// Lookup tables: ngspice's pwl() extrapolates and takes only literal points; LTspice table() and PSpice TABLE
+/// hold the end values. 4-node LTspice `G ... nc+ nc- table(...)` and PSpice `TABLE={((-l),(l),0,0,(l),(l))}`.
+#[test]
+fn tables_clamp_and_take_expressions() {
+    let c = conv(
+        ".subckt TB in o1 o2 o3 o4 params: lim=2\n.func f(x) {2*x}\nB1 o1 0 V=table(V(in), 0, 0, 1, 1, 2, 3)\nB2 o2 0 V=table(V(in), 0, 0, 2, f(lim))\nG3 0 o3 in 0 table(0 0 10 {lim*5})\nR3 o3 0 1\nGout 0 o4 in 0 TABLE={((-lim),(-lim),0,0,(lim),(lim))}\nR4 o4 0 1\n.ends\n",
+        "TB",
+    );
+    let t = c.deck.text();
+    assert!(t.contains("pwl(min(max(V(in), 0), 2), 0, 0, 1, 1, 2, 3)"), "{t}");
+    if !have_ngspice() {
+        return;
+    }
+    for (vin, o1, o2, o3, o4) in [(5.0, 3.0, 4.0, 5.0, 2.0), (1.0, 1.0, 2.0, 1.0, 1.0), (-1.0, 0.0, 0.0, 0.0, -1.0)] {
+        let src = format!("VIN in 0 {vin}");
+        let p = ngrun(&c, &[&src, "X1 in o1 o2 o3 o4 TB", ".op"]);
+        for (n, want) in [("v(o1)", o1), ("v(o2)", o2), ("v(o3)", o3), ("v(o4)", o4)] {
+            assert!((v(&p, n) - want).abs() < 1e-9, "{n} at {vin}: {} (want {want})\n{t}", v(&p, n));
+        }
+    }
+}
+
+/// Monte-Carlo functions take their nominal value: LTspice mc(470, tol) (EPCOS PTCs), gauss(3) (sky130
+/// mismatch parameters), HSPICE agauss(nom, var, sigma).
+#[test]
+fn monte_carlo_functions_are_nominal() {
+    let c = conv(".subckt MC a params: tol=0.1\n.param m1={0 + (1/3)*gauss(3)} r0={agauss(1k, 10, 3)}\nR1 a 0 {mc(470,tol)+m1+r0}\n.ends\n", "MC");
+    if !have_ngspice() {
+        return;
+    }
+    let p = ngrun(&c, &["X1 a MC", "I1 0 a 1m", ".op"]);
+    assert!((v(&p, "v(a)") - 1.47).abs() < 1e-12, "{}\n{}", v(&p, "v(a)"), c.deck.text());
+}
+
 /// LTspice passes undeclared instance parameters into a subcircuit (Koren tube models: `.subckt Triodo 1 2 3`
 /// using `{MU}`, "Mismatch: 0 formal but 9 actual params").
 #[test]

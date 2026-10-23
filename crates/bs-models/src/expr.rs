@@ -57,6 +57,42 @@ fn rewrite_nested(s: &str, rules: &mut Vec<&'static str>, bad: &mut Vec<String>,
     out
 }
 
+/// A lookup table `x -> (x1,y1) (x2,y2) ...` (LTspice `table()`, PSpice `TABLE`) as an ngspice expression.
+/// Both dialects hold the end values outside the table; ngspice's `pwl()` extrapolates the end segments
+/// (measured: pwl(5, 0,0, 1,1, 2,3) = 9) and accepts only literal points ("PWL(expr, points...) only *literal*
+/// points are supported": Wolfspeed SiC MOSFETs, whose tables hold `.func` calls and parameters). Literal
+/// tables become `pwl()` of the clamped input; others a chain of ternaries that interpolates the same way.
+pub fn table_expr(x: &str, pts: &[String]) -> String {
+    let unbrace = |p: &str| -> String {
+        let t = p.trim();
+        if t.starts_with('{') && t.ends_with('}') {
+            format!("({})", &t[1..t.len() - 1])
+        } else {
+            t.to_string()
+        }
+    };
+    let pts: Vec<String> = pts.iter().map(|p| unbrace(p)).collect();
+    if pts.len() < 2 || pts.len() % 2 != 0 {
+        return format!("pwl({}, {})", x, pts.join(", "));
+    }
+    let nums: Vec<Option<f64>> = pts.iter().map(|p| crate::text::spice_num(p.trim_matches(|c| c == '(' || c == ')'))).collect();
+    let n = pts.len() / 2;
+    if nums.iter().all(|v| v.is_some()) {
+        let x0 = nums[0].unwrap();
+        let xn = nums[2 * (n - 1)].unwrap();
+        let (lo, hi) = (if x0 <= xn { (&pts[0], &pts[2 * (n - 1)]) } else { (&pts[2 * (n - 1)], &pts[0]) });
+        return format!("pwl(min(max({x}, {lo}), {hi}), {})", pts.join(", "));
+    }
+    let xs: Vec<&String> = pts.iter().step_by(2).collect();
+    let ys: Vec<&String> = pts.iter().skip(1).step_by(2).collect();
+    let mut e = format!("({})", ys[n - 1]);
+    for i in (1..n).rev() {
+        let seg = format!("(({y0}) + (({y1}) - ({y0})) * (({x}) - ({x0})) / (({x1}) - ({x0})))", y0 = ys[i - 1], y1 = ys[i], x0 = xs[i - 1], x1 = xs[i]);
+        e = format!("((({x}) <= ({})) ? {seg} : {e})", xs[i]);
+    }
+    format!("((({x}) <= ({})) ? ({}) : {e})", xs[0], ys[0])
+}
+
 /// Split the arguments of a call whose '(' is at `open`. Returns (args, index of ')').
 fn call_args(chars: &[char], open: usize) -> Option<(Vec<String>, usize)> {
     let mut depth = 0i32;
@@ -131,7 +167,7 @@ fn map_call(name: &str, a: &[String], rules: &mut Vec<&'static str>, bad: &mut V
         }
         ("table", n) if n >= 3 => {
             rules.push("table()->pwl()");
-            format!("pwl({})", a.join(", "))
+            table_expr(&a[0], &a[1..])
         }
         ("uplim", 3) => {
             // LTspice soft upper limit (formula of ngspice's ltspice_compat, BSD-3)
@@ -147,6 +183,19 @@ fn map_call(name: &str, a: &[String], rules: &mut Vec<&'static str>, bad: &mut V
         ("uramp", 1) => {
             rules.push("uramp->max");
             format!("max({}, 0)", a[0])
+        }
+        // Monte-Carlo / tolerance functions -> their nominal value (what a single, non-statistical run uses):
+        // LTspice mc(val, tol) = val·(1 ± tol) (Vishay / EPCOS PTC and NTC thermistors, 176 entries), gauss(σ) has
+        // mean 0 (sky130 / GF180 mismatch parameters `{0 + (1/3)*gauss(3)}`, 151 entries), HSPICE / ngspice
+        // agauss(nom, var, σ), gauss(nom, rel, σ), aunif(nom, var), unif(nom, rel) have mean nom, flat(x) mean 0.
+        // ngspice would draw random values here, which makes runs irreproducible.
+        ("mc", 2) | ("agauss", 3) | ("gauss", 3) | ("aunif", 2) | ("unif", 2) => {
+            rules.push("Monte-Carlo functions->nominal value");
+            format!("({})", a[0])
+        }
+        ("gauss", 1) | ("flat", 1) => {
+            rules.push("Monte-Carlo functions->nominal value");
+            "0".to_string()
         }
         ("delay" | "absdelay" | "idt" | "sdt" | "idtmod" | "white" | "rand" | "random" | "flat" | "gauss" | "mc" | "unif" | "aunif", _) => {
             bad.push(format!("{name}()"));
@@ -505,7 +554,8 @@ mod tests {
         assert_eq!(s, "((V(a)>1) ? (min(max(x, min(0, 5)), max(0, 5))) : (2))");
         assert!(r.contains(&"if->ternary"));
         let s = rewrite_functions("table(V(in), 0, 0, 1, 2)", &mut r, &mut bad);
-        assert_eq!(s, "pwl(V(in), 0, 0, 1, 2)");
+        // LTspice holds the end values; ngspice's pwl() would extrapolate
+        assert_eq!(s, "pwl(min(max(V(in), 0), 1), 0, 0, 1, 2)");
         rewrite_functions("delay(V(a), 1n)", &mut r, &mut bad);
         assert_eq!(bad, vec!["delay()"]);
         assert_eq!(fix_booleans("a & b | c && d", &mut r), "a && b || c && d");
