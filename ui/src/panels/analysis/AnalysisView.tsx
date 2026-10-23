@@ -102,7 +102,7 @@ const OP_PAGE = 300;
 const ALL_CAP = 120;
 /** Operating-point table: every row (probes first), filterable; a board-sized circuit (thousands of rows) renders the
  *  first rows until asked, so the table appears at once. */
-function OpTable({ rows }: { rows: { name: string; value: number; unit: string }[] }) {
+function OpTable({ rows, note }: { rows: { name: string; value: number; unit: string }[]; note?: string }) {
   const [q, setQ] = useState('');
   const [all, setAll] = useState(false);
   const f = q.trim().toLowerCase();
@@ -110,6 +110,7 @@ function OpTable({ rows }: { rows: { name: string; value: number; unit: string }
   const show = all ? hit : hit.slice(0, OP_PAGE);
   return (
     <div class="op-wrap">
+      {note && <div class="op-more op-note" role="note">{note}</div>}
       {rows.length > 12 && <input class="op-filter" type="search" placeholder={`Filter ${rows.length.toLocaleString('en-US')} values (net, part)`} aria-label="Filter the operating point" value={q} onInput={e => setQ((e.currentTarget as HTMLInputElement).value)} />}
       <table class="meas op"><thead><tr><th>Quantity</th><th>Value</th></tr></thead>
         <tbody>{show.map(row => <tr key={row.name}><td class="m-id">{row.name}</td><td class="fig">{eng(row.value, row.unit, 4)}</td></tr>)}</tbody></table>
@@ -226,7 +227,7 @@ function AnalysisBody({ popout }: { popout?: number }) {
         </div>); })()}
       <div class="an-body">
         {!r && <div class="an-empty"><b>No results yet</b><span>Press Simulate (F5) for a transient, or pick an analysis above and press Run.</span></div>}
-        {r?.kind === 'op' && <OpTable rows={r.op.rows} />}
+        {r?.kind === 'op' && <OpTable rows={r.op.rows} note={r.note} />}
         {r && shown && !shown.series.length && (
           <div class="an-empty an-noprobe" role="status"><b>{NO_PROBES_HINT}</b>
             <span>{r.missing?.length ? `The run has no signal for ${r.missing.join(', ')}. ` : ''}{canAll && !all ? <>Or <button class="linkbtn" onClick={() => setShowAll(true)}>show all signals{allCount ? ` (${allCount})` : ''}</button>.</> : ''}</span></div>

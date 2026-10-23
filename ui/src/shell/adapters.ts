@@ -236,7 +236,12 @@ export async function runAnalysis(kind: AnalysisKind, params: Params, tran: Para
       const missing = r.series.filter(s => !s.values.some(v => isFinite(v))).map(s => s.name);
       return withSetupNote({ kind, waves: { t: r.t, xUnit: 's', series: r.series.filter(s => !missing.includes(s.name)), all: r.all }, elapsedMs: performance.now() - t0, ...(missing.length ? { missing } : {}) }, kind, params);
     }
-    case 'op': return withProbes(await engineOp(d), d, extra, params);
+    case 'op': {
+      const r = await withProbes(await engineOp(d), d, extra, params);
+      // bs-engine always uses its own convergence aids
+      const off = [params.gmin === 'off' ? 'gmin stepping' : '', params.srcStep === 'off' ? 'source stepping' : ''].filter(Boolean);
+      return off.length ? { ...r, note: `Turning ${off.join(' and ')} off applies to accurate-mode (ngspice) runs only; the built-in engine uses them when it needs to.` } : r;
+    }
     case 'step':
       if (params.base === 'ac' || params.base === 'dc') return stepSweep(params.base, d, params, probes, opts.sweep ?? {});
       return accurateDesktop(d) ? stepNative(d, params, tran, probes) : engineStep(d, params, tran, extra);
@@ -479,7 +484,7 @@ async function nativeAnalysis(kind: 'tran' | 'op' | 'ac' | 'dc', p: Params, d: D
   const args: Record<string, unknown> =
     kind === 'tran' ? { stop: p.stop, maxStep: p.maxStep, method: p.method, uic: p.uic } :
     kind === 'ac' ? { source: p.source, fStart: p.fStart, fStop: p.fStop, ptsPerDec: Number(p.ppd) || 20 } :
-    kind === 'dc' ? { source: p.source, start: p.start, stop: p.stop, step: p.step } : {};
+    kind === 'dc' ? { source: p.source, start: p.start, stop: p.stop, step: p.step } : { gmin: p.gmin, srcStep: p.srcStep };
   // ngspice keeps only these when a long run would return too much (bs_models::accurate::save_for_run)
   if (kind !== 'op' && probes.length && needsAccurate(d)) args.probes = probeVectors(probes, d, await netMapOf(d));
   let r: any;

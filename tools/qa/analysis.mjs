@@ -661,6 +661,11 @@ await test('transient setup: start / method / initial conditions are honoured or
     await removeMock();
     await ev(() => { const s = window.__bs.setAnalysisParam; s('tran', 'method', 'trap'); s('tran', 'start', '0'); });
   }
+  await ev(() => window.__bs.setAnalysisParam('op', 'gmin', 'off'));
+  await run('op');
+  const opNote = await ev(() => document.querySelector('main.analysis .op-note')?.textContent ?? '');
+  check(/gmin stepping off applies to accurate-mode/.test(opNote), `op note "${opNote}"`);
+  await ev(() => window.__bs.setAnalysisParam('op', 'gmin', 'auto'));
 });
 
 await test('desktop: CSV export of a plot and of a live scope goes through the Save dialog', async check => {

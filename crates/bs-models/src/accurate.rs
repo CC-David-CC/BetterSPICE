@@ -402,7 +402,18 @@ pub fn simulate_accurate(json: &str, analysis: &str, params: &serde_json::Value,
     let first_src = || c.parts.iter().find(|p| matches!(p.kind.as_str(), "vsin" | "vdc" | "vpulse" | "isin" | "idc")).map(|p| p.id.clone());
     let bad = |m: &str| vec![Diag::error(bs_engine::codes::E_PARAM, m.to_string(), "Pass the missing analysis parameter.")];
     let (card, ac) = match analysis.to_ascii_lowercase().as_str() {
-        "op" | "dc_op" => (".op".to_string(), None),
+        "op" | "dc_op" => {
+            // the setup's convergence aids: gmin stepping / source stepping off
+            let off = |k: &str| text(&[k]).is_some_and(|s| s.eq_ignore_ascii_case("off"));
+            let mut o = String::new();
+            if off("gmin") {
+                o.push_str(".options gminsteps=0\n");
+            }
+            if off("srcStep") {
+                o.push_str(".options srcsteps=0\n");
+            }
+            (format!("{o}.op"), None)
+        }
         "tran" | "transient" => {
             let sim = c.file.sim.simulate.clone().unwrap_or_default();
             let stop = num(&["stop", "tstop"]).or(sim.stop).ok_or_else(|| bad("Transient needs a stop time."))?;
@@ -530,6 +541,8 @@ mod tests {
             let g = simulate_accurate(&short, "tran", &serde_json::json!({"method": "gear", "uic": "yes"}), &dir).unwrap_or_else(|e| panic!("{e:?}"));
             let deck = g["netlist"].as_str().unwrap();
             assert!(deck.contains(".options method=gear\n.tran") && deck.contains(" uic\n"), "{deck}");
+            let o = simulate_accurate(json, "op", &serde_json::json!({"gmin": "off", "srcStep": "off"}), &dir).unwrap_or_else(|e| panic!("{e:?}"));
+            assert!(o["netlist"].as_str().unwrap().contains(".options gminsteps=0\n.options srcsteps=0\n.op"), "{}", o["netlist"]);
             let b = simulate_accurate(&short, "tran", &serde_json::json!({"method": "be"}), &dir).unwrap_or_else(|e| panic!("{e:?}"));
             assert!(b["netlist"].as_str().unwrap().contains("maxord=1"));
             let t = simulate_accurate(&short, "tran", &serde_json::json!({"method": "trap", "uic": "no"}), &dir).unwrap_or_else(|e| panic!("{e:?}"));
