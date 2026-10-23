@@ -999,16 +999,43 @@ impl Engine {
         self.order1 = true;
         self.npts = 0;
         self.times = [0.0; 4];
-        // discrete devices settle: accept, re-solve while any state changes
+        // discrete devices settle: accept, re-solve while any state changes. A set of states seen
+        // before is a cycle (a comparator and the switch it drives in a relaxation oscillator has no
+        // stable DC point): stop there with a warning instead of 20 rounds of the full ladder (a DC
+        // sweep of voltage-to-frequency-integrator spent 110 000 Newton iterations per point on it)
+        let mut seen: Vec<Vec<f64>> = Vec::new();
         for _round in 0..20 {
             let a = AcceptCtx { x: &self.x, x_prev: &self.x_prev, st: &self.st, t: 0.0, t_prev: 0.0, dc: true };
             let mut changed = false;
-            for d in self.devs.iter_mut() {
-                changed |= d.accept(&a);
+            let mut who = Vec::new();
+            for (i, d) in self.devs.iter_mut().enumerate() {
+                if d.accept(&a) {
+                    changed = true;
+                    who.push(i);
+                }
             }
             if !changed {
                 break;
             }
+            let sig: Vec<f64> = self.devs.iter().flat_map(|d| d.save()).collect();
+            if !sig.is_empty() && seen.contains(&sig) {
+                let ids: Vec<String> = who.iter().map(|&i| self.parts[i].id.clone()).collect();
+                if !self.diags.iter().any(|d| d.code == "W_DC_CYCLE") {
+                    self.diags.push(
+                        Diag::warning(
+                            "W_DC_CYCLE",
+                            format!(
+                                "{} keep switching at the DC operating point: the circuit has no stable DC state (an oscillator); the point uses the last state.",
+                                crate::checks::join_and(&ids)
+                            ),
+                            "Use a transient analysis for this circuit, or break the feedback loop for the DC analysis.",
+                        )
+                        .with_parts(ids),
+                    );
+                }
+                break;
+            }
+            seen.push(sig);
             self.xg.copy_from_slice(&self.x);
             match self.newton(Mode::Dc, 0.0, 0.0, false, 1.0, 0.0, itl, false) {
                 Ok(_) => {}
