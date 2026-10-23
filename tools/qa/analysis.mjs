@@ -455,6 +455,11 @@ await test('live scope: stats table, trigger, hold, time /2 x2, scale modes, sev
   check(vin && Math.abs(num(vin[5]) - 100) <= 0.5 && /Hz$/.test(vin[5]) && Math.abs(num(vin[6]) - 50) <= 0.5, `V in freq ${vin?.[5]} (100 Hz), duty ${vin?.[6]} (50 %)`);
   // the window holds about three periods, not a whole number: the average is close to 2.5 V, the RMS to 3.54 V
   check(vin && Math.abs(num(vin[2]) - 2.5) <= 0.15 && Math.abs(num(vin[3]) - 3.536) <= 0.15, `V in avg ${vin?.[2]} rms ${vin?.[3]}`);
+  // cursors: the dock's cursor button opens the A / B readout with a row per trace and the 1/Δ frequency
+  await page.evaluate(() => document.querySelector('.scope-h button[aria-label="Cursors"]')?.click()); await sleep(200);
+  const cur = await ev(() => [...document.querySelectorAll('.sp .wave-read tbody tr')].map(r => r.firstElementChild.textContent));
+  check(['Time', '1/Δ', 'V in', 'V C1'].every(n => cur.includes(n)), `scope cursor rows ${cur}`);
+  await page.evaluate(() => document.querySelector('.scope-h button[aria-label="Cursors"]')?.click());
   // trigger: the newest rising / falling edge that leaves 75 % of a window after it
   const trig = await ev(() => {
     const { findTrigger } = window.__bs.scopeOpts;
