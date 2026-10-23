@@ -449,6 +449,8 @@ def scan_file(src_name, root, path, out, stats):
                     kind = classify_model(mtype, name, params)
                     if stack:
                         stack[-1]["inner"].add(kind) if kind else None
+                        if kind:
+                            stack[-1]["mkinds"][name.lower()] = kind
                         continue
                     if kind is None:
                         stats["models_ignored"] += 1
@@ -462,7 +464,7 @@ def scan_file(src_name, root, path, out, stats):
                     out.append(e)
             else:
                 stack.append({"name": name, "pins": header_pins(rest), "line": ln, "inner": set(), "comment": last_comment,
-                              "encrypted": top_protect, "li": li, "xrefs": set()})
+                              "encrypted": top_protect, "li": li, "xrefs": set(), "mkinds": {}, "first_m": None})
             last_comment = ""
             continue
         if stack and PROTECT_RE.match(st):
@@ -472,7 +474,7 @@ def scan_file(src_name, root, path, out, stats):
                 sc = stack.pop()
                 if not stack:
                     header = " ".join(header_lines) + " " + sc["comment"]
-                    kind = classify_subckt(sc["name"], sc["pins"], sc["inner"], header)
+                    kind = main_polarity(sc, classify_subckt(sc["name"], sc["pins"], sc["inner"], header))
                     e = entry(src_name, rel, sc["line"], sc["name"], kind, vendor_file, dialect,
                               file_encrypted or sc["encrypted"], sc["pins"], sc["comment"], "subckt")
                     e["_h"] = text_hash([x[1] for x in lines[sc["li"]:li + 1]])
@@ -482,6 +484,8 @@ def scan_file(src_name, root, path, out, stats):
                 elif sc["encrypted"]:
                     stack[-1]["encrypted"] = True
             continue
+        if stack and st[:1] in "mM" and stack[-1]["first_m"] is None:
+            stack[-1]["first_m"] = mos_model_token(st)
         if stack and st[:1] in "xX":
             r = x_target(st)
             if r:
@@ -490,7 +494,7 @@ def scan_file(src_name, root, path, out, stats):
             stack[-1]["encrypted"] = True  # hex payload = encrypted body
     for sc in stack:  # unterminated subckts (common in encrypted files)
         header = " ".join(header_lines) + " " + sc["comment"]
-        kind = classify_subckt(sc["name"], sc["pins"], sc["inner"], header)
+        kind = main_polarity(sc, classify_subckt(sc["name"], sc["pins"], sc["inner"], header))
         e = entry(src_name, rel, sc["line"], sc["name"], kind, vendor_file, dialect, file_encrypted or sc["encrypted"],
                   sc["pins"], sc["comment"], "subckt")
         e["_h"] = text_hash([x[1] for x in lines[sc["li"]:]][:20000])
@@ -509,6 +513,30 @@ def scan_file(src_name, root, path, out, stats):
                 changed = True
     for e in file_entries:
         del e["_x"]
+
+
+def mos_model_token(card):
+    """Model name of an `M` card: the last word before `k=v` parameters that is not a number."""
+    toks = strip_inline_comment(card).split()
+    head = []
+    for t in toks[1:]:
+        if "=" in t:
+            break
+        head.append(t)
+    for t in reversed(head):
+        if not re.fullmatch(r"[-+]?[\d.]+([eE][-+]?\d+)?[a-zA-Z]*", t):
+            return t.lower()
+    return None
+
+
+def main_polarity(sc, kind):
+    """A MOSFET subcircuit's channel is the one of its first transistor's model: Vishay macros define an NMOS and a
+    PMOS model (the second is a body trick), so `Si2367DS` (P-channel) was listed as nmos and drawn as an N-MOSFET."""
+    if kind in ("nmos", "pmos") and sc.get("first_m"):
+        k = sc["mkinds"].get(sc["first_m"])
+        if k in ("nmos", "pmos"):
+            return k
+    return kind
 
 
 def header_pins(rest):
