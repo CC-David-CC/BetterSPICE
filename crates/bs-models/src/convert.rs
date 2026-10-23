@@ -139,11 +139,26 @@ pub fn convert(lib: &Library, src: &Deck, dialect: &str) -> Converted {
     let src = inlined.as_ref().unwrap_or(src);
     let unclashed = rename_clashing_models(src);
     let src = unclashed.as_ref().unwrap_or(src);
+    let dollars = rename_dollar_nodes(src);
+    let src = dollars.as_ref().unwrap_or(src);
+    let reserved = rename_reserved_params(src);
+    let src = reserved.as_ref().unwrap_or(src);
+    let declared = declare_instance_params(src);
+    let src = declared.as_ref().unwrap_or(src);
     let renamed = rename_param_subckts(src);
     let src = renamed.as_ref().unwrap_or(src);
     let mut cx = Ctx { lib, src, dialect, out: Converted::default(), models: HashMap::new(), env: HashMap::new(), subst: vec![], cur_model: String::new(), renames: vec![], sub_start: 0 };
     if inlined.is_some() {
         cx.rule("node-voltage .param->inlined");
+    }
+    if dollars.is_some() {
+        cx.rule("$ node names->dlr_ ($G_ global)");
+    }
+    if reserved.is_some() {
+        cx.rule("params named like numparam functions->renamed");
+    }
+    if declared.is_some() {
+        cx.rule("undeclared instance params->subckt header params");
     }
     if renamed.is_some() {
         cx.rule("subckt name with -./ and params->identifier (vendor name kept as wrapper)");
@@ -472,6 +487,220 @@ fn rename_param_subckts(src: &Deck) -> Option<Deck> {
     Some(out)
 }
 
+/// LTspice (and Micro-Cap) pass instance parameters into a subcircuit that does not declare them
+/// (`.subckt Triodo 1 2 3` using `{MU}`, instantiated as `X1 1 2 3 Triodo MU=60 EX=1.35 ...`: the Koren tube
+/// libraries, about 450 entries). ngspice wants them in the header ("Mismatch: 0 formal but 9 actual params",
+/// then "Undefined parameter [kp]"). Undeclared keys passed by any instance are added to the header; the default
+/// is the first numeric value an instance passes (instances always override it).
+fn declare_instance_params(src: &Deck) -> Option<Deck> {
+    // subckt (lower) -> keys passed by instances, with a numeric value when one is seen
+    let mut passed: HashMap<String, Vec<(String, Option<String>)>> = HashMap::new();
+    for l in &src.lines {
+        if !first_lower(l).starts_with('x') {
+            continue;
+        }
+        let toks = split_tokens(l);
+        let head = toks.iter().take_while(|t| !t.contains('=') && !t.to_ascii_lowercase().starts_with("params:")).count();
+        if head < 2 || head == toks.len() {
+            continue;
+        }
+        let e = passed.entry(toks[head - 1].to_ascii_lowercase()).or_default();
+        for t in &toks[head..] {
+            let t = t.strip_prefix("params:").or_else(|| t.strip_prefix("PARAMS:")).unwrap_or(t);
+            if let Some((k, v)) = t.split_once('=') {
+                let k = k.trim();
+                if k.is_empty() || !k.chars().all(|c| c.is_ascii_alphanumeric() || c == '_') {
+                    continue;
+                }
+                let num = spice_num(v.trim()).map(|_| v.trim().to_string());
+                match e.iter_mut().find(|(a, _)| a.eq_ignore_ascii_case(k)) {
+                    Some(x) => {
+                        if x.1.is_none() {
+                            x.1 = num;
+                        }
+                    }
+                    None => e.push((k.to_string(), num)),
+                }
+            }
+        }
+    }
+    if passed.is_empty() {
+        return None;
+    }
+    let mut lines = src.lines.clone();
+    let mut any = false;
+    for l in lines.iter_mut() {
+        if first_lower(l) != ".subckt" {
+            continue;
+        }
+        let Some((name, _, _, params)) = parse_subckt_header(l) else { continue };
+        let Some(keys) = passed.get(&name.to_ascii_lowercase()) else { continue };
+        let missing: Vec<String> = keys.iter().filter(|(k, _)| !params.iter().any(|p| p.key.eq_ignore_ascii_case(k))).map(|(k, v)| format!("{k}={}", v.clone().unwrap_or_else(|| "1".into()))).collect();
+        if missing.is_empty() {
+            continue;
+        }
+        let has_kw = split_tokens(l).iter().any(|t| t.to_ascii_lowercase().starts_with("params:"));
+        *l = format!("{}{} {}", l.trim_end(), if has_kw || !params.is_empty() { "" } else { " params:" }, missing.join(" "));
+        any = true;
+    }
+    any.then(|| Deck { lines, origin: src.origin.clone(), missing: src.missing.clone(), encrypted: src.encrypted.clone(), implicit: src.implicit.clone() })
+}
+
+/// Parameter names that ngspice's numparam reads as its own functions: `.param var=20` then `{1+1/var}` is
+/// "Expression err" (tested one by one against ngspice 47; `is`, `if`, `and`, `time`, `temper` are fine).
+/// The avalanche BJT macros (`var`, the BJT reverse Early voltage) and tube models use them.
+const NUMPARAM_RESERVED: &[&str] = &[
+    "var", "exp", "ln", "sqr", "sqrt", "int", "log", "log10", "gauss", "agauss", "nint", "floor", "ceil", "unif", "aunif", "limit", "sgn", "pow", "pwr", "min", "max", "abs", "sin", "cos",
+    "tan", "atan", "arctan", "asin", "acos", "sinh", "cosh", "tanh", "ternary_fcn",
+];
+
+/// Rename parameters named like numparam functions (see [`NUMPARAM_RESERVED`]) to `<name>_p` in their
+/// declarations (`.param`, subcircuit headers, X instance parameters) and in every expression; `.model` keys
+/// and device instance keys are left alone (`VAR=` stays the BJT parameter).
+fn rename_reserved_params(src: &Deck) -> Option<Deck> {
+    let mut declared: Vec<String> = vec![];
+    for l in &src.lines {
+        let w = first_lower(l);
+        if w == ".param" {
+            declared.extend(param_assignments(l).into_iter().map(|(k, _)| k.to_ascii_lowercase()));
+        } else if w == ".subckt" {
+            if let Some((_, _, _, ps)) = parse_subckt_header(l) {
+                declared.extend(ps.into_iter().map(|p| p.key));
+            }
+        }
+    }
+    let hit: Vec<&str> = NUMPARAM_RESERVED.iter().copied().filter(|r| declared.iter().any(|d| d == r)).collect();
+    if hit.is_empty() {
+        return None;
+    }
+    let news: Vec<String> = hit.iter().map(|h| format!("{h}_p")).collect();
+    let map: Vec<(&str, &str)> = hit.iter().copied().zip(news.iter().map(|s| s.as_str())).collect();
+    let in_braces = |s: &str| -> String {
+        let mut out = String::new();
+        let mut depth = 0;
+        let mut seg = String::new();
+        for c in s.chars() {
+            match c {
+                '{' => {
+                    if depth == 0 {
+                        out.push_str(&seg);
+                        seg.clear();
+                    }
+                    depth += 1;
+                    if depth == 1 {
+                        out.push(c);
+                    } else {
+                        seg.push(c);
+                    }
+                }
+                '}' if depth > 0 => {
+                    depth -= 1;
+                    if depth == 0 {
+                        out.push_str(&replace_ident(&seg, &map));
+                        seg.clear();
+                        out.push(c);
+                    } else {
+                        seg.push(c);
+                    }
+                }
+                _ => seg.push(c),
+            }
+        }
+        if depth > 0 {
+            out.push_str(&replace_ident(&seg, &map));
+        } else {
+            out.push_str(&seg);
+        }
+        out
+    };
+    let lines: Vec<String> = src
+        .lines
+        .iter()
+        .map(|l| {
+            let w = first_lower(l);
+            if w == ".param" || w == ".func" || w.starts_with('x') {
+                // keys are parameter names here; the element name / nodes never equal a function name followed by `=`
+                let toks: Vec<String> = split_tokens(l);
+                let head = if w.starts_with('x') { toks.iter().take_while(|t| !t.contains('=') && !t.to_ascii_lowercase().starts_with("params:")).count() } else { 1 };
+                let mut t2: Vec<String> = toks[..head].to_vec();
+                t2.extend(toks[head..].iter().map(|t| replace_ident(t, &map)));
+                t2.join(" ")
+            } else if w == ".subckt" {
+                let toks: Vec<String> = split_tokens(l);
+                toks.iter().enumerate().map(|(i, t)| if i >= 2 && t.contains('=') { replace_ident(t, &map) } else { t.clone() }).collect::<Vec<_>>().join(" ")
+            } else if w.starts_with('b') {
+                // B-source: the expression after V= / I=
+                match l.find('=') {
+                    Some(i) => format!("{}{}", &l[..=i], replace_ident(&in_braces(&l[i + 1..]), &map)),
+                    None => l.clone(),
+                }
+            } else {
+                in_braces(l)
+            }
+        })
+        .collect();
+    (lines != src.lines).then(|| Deck { lines, origin: src.origin.clone(), missing: src.missing.clone(), encrypted: src.encrypted.clone(), implicit: src.implicit.clone() })
+}
+
+/// PSpice node names that start with `$` (`$G_IntVcc` global nets, `$N_0001` schematic nets): ngspice reads a
+/// `$` after whitespace as the start of a comment, so `C59 $G_IntVcc $G_IntGnd 4E-12` became `C59` ("too few
+/// nodes: c59", NXP / TI logic and interface models). `$x` -> `dlr_x`; PSpice `$G_` nets are global in every
+/// subcircuit, so they also get a `.global` card.
+fn rename_dollar_nodes(src: &Deck) -> Option<Deck> {
+    let mut globals: Vec<String> = vec![];
+    let mut any = false;
+    let mut lines = Vec::with_capacity(src.lines.len());
+    for l in &src.lines {
+        let w = first_lower(l);
+        let is_elem = !w.starts_with('.') && !w.starts_with('*') && !w.is_empty();
+        if !(is_elem || w == ".subckt") || !l.contains('$') {
+            lines.push(l.clone());
+            continue;
+        }
+        let mut depth = 0i32;
+        let mut out = String::with_capacity(l.len() + 8);
+        let c: Vec<char> = l.chars().collect();
+        let mut i = 0;
+        while i < c.len() {
+            let ch = c[i];
+            match ch {
+                '{' | '(' => depth += 1,
+                '}' | ')' => depth -= 1,
+                _ => {}
+            }
+            if ch == '$' && depth <= 0 && i > 0 && c[i - 1].is_whitespace() && c.get(i + 1).map(|n| n.is_ascii_alphanumeric() || *n == '_').unwrap_or(false) {
+                let mut j = i + 1;
+                while j < c.len() && !c[j].is_whitespace() && !matches!(c[j], '(' | ')' | ',' | '=') {
+                    j += 1;
+                }
+                let name: String = c[i + 1..j].iter().collect();
+                let new = format!("dlr_{name}");
+                if name.len() > 2 && name[..2].eq_ignore_ascii_case("g_") && !globals.iter().any(|g| g.eq_ignore_ascii_case(&new)) {
+                    globals.push(new.clone());
+                }
+                out.push_str(&new);
+                any = true;
+                i = j;
+                continue;
+            }
+            out.push(ch);
+            i += 1;
+        }
+        lines.push(out);
+    }
+    if !any {
+        return None;
+    }
+    let mut d = Deck { lines: vec![], origin: vec![], missing: src.missing.clone(), encrypted: src.encrypted.clone(), implicit: src.implicit.clone() };
+    if !globals.is_empty() {
+        d.push(format!(".global {}", globals.join(" ")), None);
+    }
+    for (l, o) in lines.into_iter().zip(src.origin.iter()) {
+        d.push(l, *o);
+    }
+    Some(d)
+}
+
 fn rename_clashing_models(src: &Deck) -> Option<Deck> {
     // subcircuit ranges (top level only; nested bodies are scanned with their parent)
     let mut ranges: Vec<(usize, usize)> = vec![];
@@ -693,6 +922,13 @@ fn lexical(cx: &mut Ctx, _k: usize, line: &str, _prelude: &mut bool) -> String {
         s = s.replace("{{", "{(").replace("}}", ")}");
         cx.rule("{{}}->{()}");
     }
+    if s.contains('{') {
+        let f = flatten_braces(&s);
+        if f != s {
+            s = f;
+            cx.rule("nested {} in expressions->()");
+        }
+    }
     // HSPICE 'expr' -> {expr} (parameter values only: preceded by '=' or whitespace)
     if s.contains('\'') {
         let mut out = String::new();
@@ -773,6 +1009,27 @@ fn lexical(cx: &mut Ctx, _k: usize, line: &str, _prelude: &mut bool) -> String {
             cx.rule(".PARAM name value->name=value");
         }
     }
+    // numbers with a trailing point (`x3=-0.8531559.`, Micro-Cap tube libraries): numparam stops with
+    // "Number format error"
+    if matches!(first_lower(&s).as_str(), ".param" | ".func") {
+        let c: Vec<char> = s.chars().collect();
+        let mut out = String::with_capacity(s.len());
+        for i in 0..c.len() {
+            if c[i] == '.' && i > 0 && c[i - 1].is_ascii_digit() && c.get(i + 1).map(|n| n.is_whitespace() || matches!(n, ',' | ')' | '}' | ';')).unwrap_or(true) {
+                // a number, not a name ending in a digit (`n1.` is not a thing in .param lines)
+                let mut j = i;
+                while j > 0 && (c[j - 1].is_ascii_digit() || c[j - 1] == '.') {
+                    j -= 1;
+                }
+                if j == 0 || !(c[j - 1].is_ascii_alphabetic() || c[j - 1] == '_') {
+                    cx.rule("trailing-point numbers");
+                    continue;
+                }
+            }
+            out.push(c[i]);
+        }
+        s = out;
+    }
     // .param / .func right sides without braces (LTspice, HSPICE)
     let w = first_lower(&s);
     if w == ".param" || w == ".func" {
@@ -789,6 +1046,54 @@ fn lexical(cx: &mut Ctx, _k: usize, line: &str, _prelude: &mut bool) -> String {
         s = r;
     }
     s
+}
+
+/// LTspice / SIMetrix accept braces inside expressions and several brace groups in one value
+/// (`trise1=6e-9*4.0/({vcc3}-0.5)*{speed3}`, Nexperia 74HC logic: "Syntax error: letter [{]"); ngspice wants
+/// one group per value. Inner braces become parentheses and a `k=v` value made of several groups is wrapped in
+/// one.
+fn flatten_braces(s: &str) -> String {
+    let mut out = String::with_capacity(s.len());
+    let mut depth = 0;
+    for c in s.chars() {
+        match c {
+            '{' => {
+                depth += 1;
+                out.push(if depth == 1 { '{' } else { '(' });
+            }
+            '}' if depth > 0 => {
+                out.push(if depth == 1 { '}' } else { ')' });
+                depth -= 1;
+            }
+            _ => out.push(c),
+        }
+    }
+    if depth != 0 {
+        return s.to_string();
+    }
+    // k=v values with more than one top-level group or text outside the group
+    let toks = split_tokens(&out);
+    let mut changed = false;
+    let fixed: Vec<String> = toks
+        .iter()
+        .map(|t| {
+            let Some((k, v)) = t.split_once('=') else { return t.clone() };
+            if !v.contains('{') || k.contains('{') {
+                return t.clone();
+            }
+            let single = v.starts_with('{') && v.ends_with('}') && v[1..v.len() - 1].chars().all(|c| c != '{' && c != '}');
+            if single {
+                return t.clone();
+            }
+            changed = true;
+            format!("{k}={{{}}}", v.replace('{', "(").replace('}', ")"))
+        })
+        .collect();
+    if changed {
+        fixed.join(" ")
+    } else {
+        out
+    }
 }
 
 fn map_braces(s: &str, f: impl Fn(&str) -> (String, Vec<&'static str>, Vec<String>), cx: &mut Ctx, k: usize) -> String {
@@ -874,6 +1179,15 @@ fn fix_param_value(cx: &mut Ctx, k: usize, v: &str) -> String {
     if v.starts_with('\'') && v.ends_with('\'') && v.len() >= 2 {
         v = format!("{{{}}}", &v[1..v.len() - 1]);
         cx.rule("'expr'->{expr}");
+    }
+    if v.contains('{') {
+        let f = flatten_braces(&format!("x={v}"));
+        if let Some(r) = f.strip_prefix("x=") {
+            if r != v {
+                v = r.to_string();
+                cx.rule("nested {} in expressions->()");
+            }
+        }
     }
     if v.contains('(') && !v.starts_with('{') && spice_num(&v).is_none() {
         v = format!("{{{v}}}");
@@ -1947,7 +2261,8 @@ mod tests {
     fn numparam_constants_and_arctan() {
         let c = conv(".subckt T a b\n.param r0=1k\nR1 a b {r0*(1+0.004*(TEMP-27))}\nB1 a b I=arctan(V(a))*1m + 1m*TEMP\nC1 a b {1n*pi}\n.ends\n", "T");
         let t = c.deck.text();
-        assert!(t.contains("R1 a b {r0*(1+0.004*(27-27))}"), "{t}");
+        // R / C / L values are re-evaluated per temperature by ngspice: TEMP stays a temperature
+        assert!(t.contains("R1 a b {r0*(1+0.004*(temper-27))}"), "{t}");
         assert!(t.contains("C1 a b {1n*3.141592653589793}"), "{t}");
         assert!(t.contains("atan(V(a))") && t.contains("temper"), "B-sources keep temper: {t}");
     }

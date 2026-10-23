@@ -98,3 +98,39 @@ fn ti_param_without_equals_capacitor_tc_and_single_coefficient_poly() {
     assert!(v(&p, "v(b)").abs() < 1e-12, "{}", v(&p, "v(b)"));
     assert!((v(&p, "v(c)") - (0.5 + 2.0 * 1.68)).abs() < 1e-9, "{}", v(&p, "v(c)"));
 }
+
+/// LTspice passes undeclared instance parameters into a subcircuit (Koren tube models: `.subckt Triodo 1 2 3`
+/// using `{MU}`, "Mismatch: 0 formal but 9 actual params").
+#[test]
+fn undeclared_instance_params_are_declared() {
+    let c = conv(".subckt Tri 1 2\nR1 1 2 {MU*1k}\n.ends\n.subckt T12 1 2\nX1 1 2 Tri MU=60\n.ends\n", "T12");
+    let t = c.deck.text();
+    assert!(t.to_ascii_lowercase().contains(".subckt tri 1 2 params: mu=60"), "{t}");
+    if !have_ngspice() {
+        return;
+    }
+    let p = ngrun(&c, &["X1 n 0 T12", "I1 0 n 1m", ".op"]);
+    assert!((v(&p, "v(n)") - 60.0).abs() < 1e-9, "{}", v(&p, "v(n)"));
+}
+
+/// Parameters named like numparam functions (`var`, the avalanche BJT macros), `$G_` / `$N_` PSpice node
+/// names (ngspice reads `$` as a comment: "too few nodes: c59"), nested braces (Nexperia 74HC: "Syntax error:
+/// letter [{]") and numbers with a trailing point (`x3=-0.85.`).
+#[test]
+fn reserved_names_dollar_nodes_nested_braces_trailing_points() {
+    let c = conv(
+        ".subckt SUBA 1\nR1 1 $G_VCC 1k\n.ends\n.subckt AV a b c params: speed=2\n.param var=20 x3=-0.5.\nR1 a 0 {1k*(1+var/20)}\nX1 b SUBA\nV1 $G_VCC 0 1\nR2 c $N_0001 {1k*({speed}+1)*{speed}}\nR3 $N_0001 0 1k\n.ends\n",
+        "AV",
+    );
+    let t = c.deck.text();
+    assert!(t.contains("var_p=20") && t.contains("var_p/20") && t.contains("x3=-0.5\n"), "{t}");
+    assert!(t.contains(".global dlr_G_VCC") && t.contains("dlr_N_0001"), "{t}");
+    assert!(t.contains("{1k*((speed)+1)*(speed)}"), "{t}");
+    if !have_ngspice() {
+        return;
+    }
+    let p = ngrun(&c, &["X1 a b c AV", "I1 0 a 1m", "I2 0 b 1m", "I3 0 c 1m", ".op"]);
+    assert!((v(&p, "v(a)") - 2.0).abs() < 1e-9, "{}", v(&p, "v(a)"));
+    assert!((v(&p, "v(b)") - 2.0).abs() < 1e-9, "global net through SUBA: {}", v(&p, "v(b)"));
+    assert!((v(&p, "v(c)") - 7.0).abs() < 1e-9, "{}", v(&p, "v(c)"));
+}
