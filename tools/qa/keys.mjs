@@ -18,6 +18,32 @@ for (const [k, type] of [['r', 'res'], ['c', 'cap'], ['d', 'diode'], ['q', 'npn'
   await press('z', ['Control']);
 }
 check('Ctrl+Z undid every placement', (await uiState(page)).parts === n0, `${(await uiState(page)).parts} vs ${n0}`);
+// every other placement key of the editor key table (docs/HOTKEYS.md), with Shift variants
+for (const [k, mods, types] of [['l', [], ['ind']], ['d', ['Shift'], ['led']], ['q', ['Shift'], ['pnp']], ['m', [], ['nmos']], ['m', ['Shift'], ['pmos']], ['j', [], ['njf']],
+  ['k', [], ['relay']], ['k', ['Shift'], ['relay_latch']], ['s', [], ['switch']], ['a', [], ['vsin']], ['i', [], ['idc']], ['x', [], ['subckt']], ['f', ['Shift'], ['fuse']]]) {
+  await press(k, [...mods]); await page.mouse.move(x + 3, y); await page.mouse.move(x, y); await page.mouse.click(x, y); await sleep(150); await press('Escape'); await press('Escape');
+  const last = await ev(n => { const d = window.__bsState.C.doc.peek(); return d.parts.length > n ? d.parts[d.parts.length - 1]?.type : 'nothing placed'; }, n0);
+  check(`${mods.length ? mods.join('+') + '+' : ''}${k.toUpperCase()} places ${types.join('/')}`, types.includes(last), `got ${last}`);
+  if (last !== 'nothing placed') await press('z', ['Control']);
+}
+// tool keys: the active tool changes, Esc goes back to select
+for (const [k, mods, kind] of [['w', [], 'wire'], ['w', ['Shift'], 'bus'], ['e', ['Shift'], 'busEntry'], ['p', [], 'probe'], ['n', [], 'label'], ['n', ['Shift'], 'global'], ['g', ['Shift'], 'power'], ['t', [], 'graphic'], ['l', ['Shift'], 'graphic'], ['r', ['Shift'], 'graphic']]) {
+  await page.mouse.move(x, y);
+  await press(k, [...mods]);
+  const t = await ev(() => window.__bsState.C.tool.peek().kind);
+  await press('Escape'); await press('Escape');
+  const back = await ev(() => window.__bsState.C.tool.peek().kind);
+  check(`${mods.length ? mods.join('+') + '+' : ''}${k.toUpperCase()} starts the ${kind} tool, Esc leaves it`, t === kind && back === 'select', `${t} -> ${back}`);
+}
+{
+  const v0 = await ev(() => JSON.stringify(window.__bsState.C.view.peek()));
+  await ev(() => { const C = window.__bsState.C; C.view.value = { ...C.view.peek(), zoom: 3, cx: 200, cy: 200 }; });
+  await sleep(200); await page.mouse.move(x, y); await press('f'); await sleep(500);
+  check('F fits the view', (await ev(() => JSON.stringify(window.__bsState.C.view.peek()))) !== JSON.stringify({ zoom: 3, cx: 200, cy: 200 }), v0);
+  await ev(() => window.__bsState.S.pause());
+  const t0 = await ev(() => window.__bsState.S.time.peek());
+  await press('.'); check('. steps the simulation', (await ev(() => window.__bsState.S.time.peek())) > t0);
+}
 await press('e'); check('E opens examples', (await uiState(page)).dlg.length > 0, (await uiState(page)).dlg.join()); await press('Escape');
 check('Esc closes it', !(await uiState(page)).dlg.length);
 await press('k', ['Control']); check('Ctrl+K opens the palette', (await uiState(page)).dlg.length > 0); await press('Escape');
