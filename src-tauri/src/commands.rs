@@ -274,8 +274,10 @@ mod simulate_tests {
           {"id":"R2","type":"res","pins":[[8,0],[0,4]],"p":{"r":1000}},
           {"id":"G","type":"gnd","pins":[[0,4]]}],"wires":[],"labels":[{"name":"out_1k","at":[8,0]}]}"#;
         let rt = tauri::async_runtime::block_on;
-        assert_eq!(simulate_progress()["busy"], json!(false));
-        assert!(!simulate_cancel(), "nothing to cancel while idle");
+        // (idle checks are only meaningful when no other test runs ngspice at this moment)
+        if simulate_progress()["busy"] == json!(false) {
+            assert!(!simulate_cancel(), "nothing to cancel while idle");
+        }
         if bs_ngspice::find_library().is_some() {
             let r = rt(simulate(Some(vendor.into()), None, "tran".into(), Some(json!({"stop": "1m", "maxStep": "10u"})), Some(file.to_string_lossy().into()))).unwrap_or_else(|e| panic!("{e}"));
             assert_eq!(r["engine"], "ngspice");
@@ -283,6 +285,11 @@ mod simulate_tests {
             assert!(names.iter().all(|n| !n.contains('.')), "subcircuit internals in {names:?}");
             // the lower-case label comes back upper-cased, the resistor current under its element name
             assert!(names.iter().any(|n| n == "V(OUT_1K)") && names.iter().any(|n| n == "I(R2)") && names.iter().any(|n| n == "I(V1)"), "{names:?}");
+            // other tests in this binary run ngspice in parallel (one shared ngspice): wait for idle, do not race them
+            let t0 = std::time::Instant::now();
+            while simulate_progress()["busy"] == json!(true) && t0.elapsed() < std::time::Duration::from_secs(20) {
+                std::thread::sleep(std::time::Duration::from_millis(20));
+            }
             assert_eq!(simulate_progress()["busy"], json!(false));
         } else {
             eprintln!("ngspice not found: the vendor-model part of this test was skipped");

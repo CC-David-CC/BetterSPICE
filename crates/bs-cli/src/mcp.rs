@@ -174,7 +174,10 @@ impl AppConn {
 
     fn set_timeout(&mut self, d: Option<Duration>) {
         if let MaybeTlsStream::Plain(s) = self.ws.get_mut() {
-            let _ = s.set_read_timeout(d);
+            // without the timeout a read blocks for good and the tool call never returns: say so
+            if let Err(e) = s.set_read_timeout(d) {
+                eprintln!("bspice mcp: cannot set the read timeout on the app connection ({e}); calls may block");
+            }
         }
     }
 

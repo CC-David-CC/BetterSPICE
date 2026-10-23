@@ -443,6 +443,48 @@ fn startup_commands_are_fast() {
     assert!(examples < Duration::from_secs(10));
 }
 
+/// What large IPC payloads cost on the Rust side (serialising the command's return value to the JSON the webview
+/// parses): the 1000-part MainBoard file through read_text and a long transient result through simulate.
+/// `cargo test --release -p betterspice ipc_payload_costs -- --ignored --nocapture`
+#[test]
+#[ignore]
+fn ipc_payload_costs() {
+    setup();
+    let root = Path::new(env!("CARGO_MANIFEST_DIR")).join("..");
+    let board = root.join("projects/big-board/replica/big-board-fixed.bsc");
+    if board.is_file() {
+        let t = Instant::now();
+        let text = block(commands::read_text(s(&board))).unwrap();
+        let read = t.elapsed();
+        let t = Instant::now();
+        let ipc = serde_json::to_string(&text).unwrap();
+        let ser = t.elapsed();
+        let t = Instant::now();
+        let back: String = serde_json::from_str(&ipc).unwrap();
+        let de = t.elapsed();
+        assert_eq!(back.len(), text.len());
+        eprintln!("MainBoard: {} kB text, read_text {read:?}, IPC serialise {ser:?} ({} kB), parse back {de:?}", text.len() / 1024, ipc.len() / 1024);
+    }
+    let buck = root.join("examples/switching-converters/buck-12v-to-5v.bsc");
+    let json = std::fs::read_to_string(&buck).unwrap();
+    let t = Instant::now();
+    let r = bs_cli::sim::simulate_in(&json, Some(&buck), "tran", &json!({})).unwrap();
+    let sim = t.elapsed();
+    let t = Instant::now();
+    let ipc = serde_json::to_string(&r).unwrap();
+    let ser = t.elapsed();
+    let pts = r["t"].as_array().map(|a| a.len()).unwrap_or(0);
+    let ns = r["series"].as_array().map(|a| a.len()).unwrap_or(0);
+    eprintln!("buck tran: {pts} points x {ns} series, simulate {sim:?}, IPC JSON {:.1} MB serialised in {ser:?} ({:.1} bytes per number; f64 binary would be {:.1} MB)", ipc.len() as f64 / 1048576.0, ipc.len() as f64 / (pts * (ns + 1)) as f64, (pts * (ns + 1) * 8) as f64 / 1048576.0);
+    std::fs::write(std::env::temp_dir().join("bs-ipc-buck.json"), &ipc).unwrap();
+    let t = Instant::now();
+    let packed = crate::packed::pack(&r);
+    let pk = t.elapsed();
+    eprintln!("buck tran packed (simulate_packed): {:.1} MB in {pk:?} (JSON: {:.1} MB in {ser:?})", packed.len() as f64 / 1048576.0, ipc.len() as f64 / 1048576.0);
+    assert_eq!(crate::packed::unpack(&packed).unwrap(), r, "packed result differs");
+    std::fs::write(std::env::temp_dir().join("bs-ipc-buck.bsp"), packed).unwrap();
+}
+
 #[test]
 fn app_info_and_agent_commands_without_a_hub() {
     let a = app();
@@ -453,7 +495,8 @@ fn app_info_and_agent_commands_without_a_hub() {
     // the control API never started in tests: replies and events are dropped, status says why
     crate::agent_api::agent_reply(1, Some(json!(1)), None);
     crate::agent_api::agent_emit(a.handle().clone(), "bridge.ready".into(), json!({}));
-    assert_eq!(crate::agent_api::agent_info()["listening"], false);
+    // not started in tests: "starting" (null), never reported as listening
+    assert_ne!(crate::agent_api::agent_info()["listening"], true);
 }
 
 /* ------------------------------------------------------------ file watcher */

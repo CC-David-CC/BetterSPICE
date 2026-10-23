@@ -108,7 +108,10 @@ fn store_recent<R: Runtime>(app: &tauri::AppHandle<R>, st: &DesktopState, list: 
     }
     let dir = config_dir();
     std::fs::create_dir_all(&dir)
-        .and_then(|_| std::fs::write(recent_path(), serde_json::to_string_pretty(&list).unwrap_or_default()))
+        .map_err(|e| e.to_string())
+        // atomic: a reader (another window state save, a second process) never sees a half-written list, which then
+        // looked damaged and was set aside
+        .and_then(|_| bs_cli::fsx::write_text(&recent_path(), &serde_json::to_string_pretty(&list).unwrap_or_default()))
         .map_err(|e| format!("Cannot save the recent files list {}: {e}. Check that {} is writable.", recent_path().display(), dir.display()))
 }
 
@@ -183,9 +186,10 @@ pub fn queue_startup_files<R: Runtime>(app: &tauri::AppHandle<R>) {
 pub fn on_second_instance<R: Runtime>(app: &tauri::AppHandle<R>, argv: Vec<String>, cwd: String) {
     let files = file_args(&argv.into_iter().skip(1).collect::<Vec<_>>(), Path::new(&cwd));
     if let Some(w) = app.get_webview_window("main") {
-        let _ = w.unminimize();
-        let _ = w.show();
-        let _ = w.set_focus();
+        // the user double-clicked a file: if the window cannot come to the front, at least leave a trace
+        if let Err(e) = w.unminimize().and_then(|_| w.show()).and_then(|_| w.set_focus()) {
+            log!("BetterSPICE: cannot bring the window to the front for a second launch: {e}");
+        }
     }
     if files.is_empty() {
         return;
@@ -246,10 +250,12 @@ pub fn restore_window<R: Runtime>(app: &tauri::AppHandle<R>) {
     if !on_screen(&s, &mons) {
         return; // monitor unplugged or resolution changed: keep the centred default
     }
-    let _ = w.set_size(tauri::PhysicalSize::new(s.w, s.h));
-    let _ = w.set_position(tauri::PhysicalPosition::new(s.x, s.y));
-    if s.maximized {
-        let _ = w.maximize();
+    let placed = w
+        .set_size(tauri::PhysicalSize::new(s.w, s.h))
+        .and_then(|_| w.set_position(tauri::PhysicalPosition::new(s.x, s.y)))
+        .and_then(|_| if s.maximized { w.maximize() } else { Ok(()) });
+    if let Err(e) = placed {
+        log!("BetterSPICE: cannot restore the window size and position ({e}); using the default placement");
     }
 }
 
@@ -265,7 +271,7 @@ pub fn save_window<R: Runtime>(w: &tauri::Window<R>) {
             s.h = z.height;
         }
     }
-    if let Err(e) = std::fs::create_dir_all(config_dir()).and_then(|_| std::fs::write(win_path(), serde_json::to_string(&s).unwrap_or_default())) {
+    if let Err(e) = std::fs::create_dir_all(config_dir()).map_err(|e| e.to_string()).and_then(|_| bs_cli::fsx::write_text(&win_path(), &serde_json::to_string(&s).unwrap_or_default())) {
         log!("BetterSPICE: cannot save the window position to {}: {e}", win_path().display());
     }
 }

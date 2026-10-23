@@ -29,6 +29,7 @@ mod commands;
 mod desktop;
 mod import; // AG8: import_file
 mod models;
+mod packed;
 mod report;
 mod watcher;
 #[cfg(test)]
@@ -44,6 +45,7 @@ fn create_main_window(app: &tauri::AppHandle) -> tauri::Result<()> {
     let app_ = app.clone();
     let next = AtomicU32::new(1);
     tauri::WebviewWindowBuilder::from_config(app, &cfg)?
+        .visible(false)
         .on_new_window(move |url, features| {
             if url.as_str() != "about:blank" {
                 return NewWindowResponse::Deny;
@@ -78,10 +80,28 @@ pub fn run() {
         .manage(watcher::WatchState::default())
         .manage(desktop::DesktopState::default())
         .setup(|app| {
+            // Everything here runs on the main thread before the event loop starts, i.e. before the window can paint.
+            // Timed into betterspice.log so a slow start can be told apart from a slow page.
+            use tauri::Manager;
+            let t0 = std::time::Instant::now();
             create_main_window(app.handle())?;
+            let t_window = t0.elapsed();
+            // the window is built hidden and shown once it has its saved size and place (it used to appear centred
+            // and then jump)
             desktop::restore_window(app.handle());
+            if let Some(w) = app.get_webview_window("main") {
+                if let Err(e) = w.show() {
+                    log!("BetterSPICE: cannot show the main window: {e}");
+                }
+            }
+            let t_shown = t0.elapsed();
             desktop::queue_startup_files(app.handle());
-            agent_api::start(app.handle().clone());
+            // the control API (token file, socket bind) starts off the main thread: nothing in it is needed to paint
+            let h = app.handle().clone();
+            if let Err(e) = std::thread::Builder::new().name("bs-control-api".into()).spawn(move || agent_api::start(h)) {
+                log!("BetterSPICE control API disabled: cannot start its thread: {e}");
+            }
+            log!("BetterSPICE startup: window built {t_window:?}, shown {t_shown:?}, setup done {:?} (main thread)", t0.elapsed());
             Ok(())
         })
         .on_window_event(desktop::on_window_event)
@@ -93,6 +113,7 @@ pub fn run() {
             commands::simulate,
             commands::simulate_progress,
             commands::simulate_cancel,
+            packed::simulate_packed,
             models::simulate_accurate, models::needs_accurate,
             commands::validate,
             import::import_file,

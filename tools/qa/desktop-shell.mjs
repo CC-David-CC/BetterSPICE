@@ -13,13 +13,14 @@ await page.evaluateOnNewDocument(rc => {
   const cbs = new Map(); const listeners = new Map(); let next = 1;
   const calls = [];
   window.__TAURI_EVENT_PLUGIN_INTERNALS__ = { unregisterListener(event, id) { listeners.set(event, (listeners.get(event) || []).filter(x => x !== id)); } };
-  window.__mock = { calls, emit(event, payload) { for (const id of listeners.get(event) || []) cbs.get(id)?.({ event, id: 0, payload }); } };
+  window.__mock = { agent: (m, p) => new Promise(res => { const rid = 900 + Math.floor(Math.random() * 1e6); window.__mock.pending.set(rid, res); window.__mock.emit('agent://request', { rid, method: m, params: p, author: 'ai:qa' }); }), pending: new Map(), calls, emit(event, payload) { for (const id of listeners.get(event) || []) cbs.get(id)?.({ event, id: 0, payload }); } };
   window.__TAURI_INTERNALS__ = {
     metadata: { currentWindow: { label: 'main' }, currentWebview: { windowLabel: 'main', label: 'main' } },
     transformCallback(cb) { const id = next++; cbs.set(id, cb); return id; },
     unregisterCallback(id) { cbs.delete(id); },
     async invoke(cmd, args) {
       calls.push([cmd, args]);
+      if (cmd === 'agent_reply' && window.__mock.pending.has(args.rid)) { window.__mock.pending.get(args.rid)(args); window.__mock.pending.delete(args.rid); }
       if (window.__mock.fail?.[cmd]) throw window.__mock.fail[cmd];
       if (cmd === 'save_file' && window.__mock.cancelSave) return null;
       switch (cmd) {
@@ -34,6 +35,19 @@ await page.evaluateOnNewDocument(rc => {
         case 'list_dir': return [];
         case 'watch_file': return null;
         case 'save_file': return args.path ?? 'C:/mock/saved.bsc';
+        case 'simulate_packed': {
+          if (window.__mock.noPacked) throw 'command simulate_packed not found';
+          // a packed tran result (src-tauri/src/packed.rs layout): 100 points, one series
+          const n = 100, nums = new Float64Array(2 * n);
+          for (let i = 0; i < n; i++) { nums[i] = i * 1e-5; nums[n + i] = Math.sin(i / 10); }
+          const header = new TextEncoder().encode(JSON.stringify({ analysis: 'tran', t: { $f64: [0, n] }, series: [{ name: 'V(OUT)', unit: 'V', values: { $f64: [n, n] } }], diags: [] }));
+          const data = Math.ceil((8 + header.length) / 8) * 8;
+          const buf = new ArrayBuffer(data + nums.byteLength), u8 = new Uint8Array(buf);
+          u8.set([0x42, 0x53, 0x50, 0x31]); new DataView(buf).setUint32(4, header.length, true); u8.set(header, 8);
+          new Float64Array(buf, data).set(nums);
+          return buf;
+        }
+        case 'simulate': return { analysis: 'tran', t: [0, 1e-3], series: [{ name: 'V(OUT)', unit: 'V', values: [0, 1] }], diags: [] };
         case 'write_text': return null;
         default: return null;
       }
@@ -78,6 +92,11 @@ await ev(() => { window.__mock.calls.length = 0; window.__mock.emit('app://save-
 await sleep(1500);
 const closeCalls = await ev(() => window.__mock.calls.map(c => c[0]).filter(c => c === 'save_file' || c === 'close_now'));
 res.saveThenClose = closeCalls.includes('save_file') && closeCalls[closeCalls.length - 1] === 'close_now';
+// simulate through the packed binary transfer, and the fallback to the JSON command for an older build
+const viaPacked = await ev(async () => (await window.__mock.agent('simulate', { analysis: 'tran', stop: '1m' })));
+res.packedSimulate = viaPacked?.result?.points === 100;
+const viaJson = await ev(async () => { window.__mock.noPacked = true; return window.__mock.agent('simulate', { analysis: 'tran', stop: '1m' }); });
+res.packedFallback = viaJson?.result?.points === 2;
 // Save cancelled in the Save As dialog: the window stays open and says so
 await ev(() => {
   const C = window.__bsState.C;
