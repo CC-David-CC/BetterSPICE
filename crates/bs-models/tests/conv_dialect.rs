@@ -141,6 +141,28 @@ fn ltspice_charge_and_flux_forms() {
     assert!((z.0.hypot(z.1) - 0.5f64.sqrt()).abs() < 1e-3, "RL corner {z:?}");
 }
 
+/// ngspice 47 reads a positional diode area as the model (optional thermal node), a signed BJT area `+1.60e+02`
+/// as the model, numeric `.model` names (`40236`) as nodes, and has no MOS LEVEL=7 (PSpice BSIM3v3).
+#[test]
+fn positional_areas_numeric_model_names_and_mos_level_7() {
+    let c = conv(".subckt DA a b c\nD60 a 0 DN1 1000\nQ13 b b 0 0 QN +1.60e+02 OFF\nM1 c c 0 0 NM W=10u L=1u\n.model DN1 D(is=1E-16)\n.model QN NPN(is=1e-16)\n.model NM NMOS(level=7 version=3.2)\n.ends\n", "DA");
+    let t = c.deck.text();
+    assert!(t.contains("D60 a 0 DN1 area=1e3") &&t.contains("QN 160 OFF") && t.to_ascii_lowercase().contains("level=8"), "{t}");
+    let n = conv(".model 40236 NPN(is=69.28E-18 bf=308.6)\n", "40236");
+    assert_eq!(n.native_name("40236"), "m_40236");
+    assert!(n.deck.text().contains(".model m_40236 NPN("), "{}", n.deck.text());
+    if !have_ngspice() {
+        return;
+    }
+    let p = ngrun(&c, &["X1 a b c DA", "I1 0 a 1m", "I2 0 b 1m", "I3 0 c 10u", ".op"]);
+    // 1 mA into area 1000 x 1e-16 A: Vf = Vt ln(1e-3/1e-13)
+    assert!((v(&p, "v(a)") - 0.025865 * (1e10f64).ln()).abs() < 2e-3, "{}", v(&p, "v(a)"));
+    // diode-connected BJT of area 160: Vbe = Vt ln(1 mA / (160 x 1e-16 A))
+    assert!((v(&p, "v(b)") - 0.025865 * (1e-3f64 / 1.6e-14).ln()).abs() < 3e-3 && v(&p, "v(c)") > 0.1, "{} {}", v(&p, "v(b)"), v(&p, "v(c)"));
+    let p = ngrun(&n, &["QDUT c b 0 m_40236", "VC c 0 2", "VB b 0 0.7", ".op"]);
+    assert!(p.get("i(vc)").is_some());
+}
+
 /// Monte-Carlo functions take their nominal value: LTspice mc(470, tol) (EPCOS PTCs), gauss(3) (sky130
 /// mismatch parameters), HSPICE agauss(nom, var, sigma).
 #[test]

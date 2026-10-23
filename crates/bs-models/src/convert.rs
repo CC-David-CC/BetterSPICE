@@ -33,6 +33,16 @@ pub struct Converted {
     pub rules: BTreeMap<String, usize>,
     /// W_CONVERT notes and E_MODEL errors (unsupported constructs).
     pub diags: Vec<Diag>,
+    /// `.model` cards renamed in the converted deck (vendor name, new name): names that read as numbers. A bench
+    /// that instantiates the model itself must use the new name with this deck.
+    pub model_renames: Vec<(String, String)>,
+}
+
+impl Converted {
+    /// The name to instantiate `name` by in the converted deck.
+    pub fn native_name<'a>(&'a self, name: &'a str) -> &'a str {
+        self.model_renames.iter().find(|(a, _)| a.eq_ignore_ascii_case(name)).map(|(_, b)| b.as_str()).unwrap_or(name)
+    }
 }
 
 impl Converted {
@@ -147,6 +157,8 @@ pub fn convert(lib: &Library, src: &Deck, dialect: &str) -> Converted {
     let src = declared.as_ref().unwrap_or(src);
     let renamed = rename_param_subckts(src);
     let src = renamed.as_ref().unwrap_or(src);
+    let numeric = rename_numeric_models(src);
+    let src = numeric.as_ref().map(|(d, _)| d).unwrap_or(src);
     let mut cx = Ctx { lib, src, dialect, out: Converted::default(), models: HashMap::new(), env: HashMap::new(), subst: vec![], cur_model: String::new(), renames: vec![], sub_start: 0 };
     if inlined.is_some() {
         cx.rule("node-voltage .param->inlined");
@@ -159,6 +171,10 @@ pub fn convert(lib: &Library, src: &Deck, dialect: &str) -> Converted {
     }
     if declared.is_some() {
         cx.rule("undeclared instance params->subckt header params");
+    }
+    if let Some((_, m)) = &numeric {
+        cx.rule("numeric .model names->m_<name>");
+        cx.out.model_renames = m.clone();
     }
     if renamed.is_some() {
         cx.rule("subckt name with -./ and params->identifier (vendor name kept as wrapper)");
@@ -701,6 +717,56 @@ fn rename_dollar_nodes(src: &Deck) -> Option<Deck> {
     Some(d)
 }
 
+/// `.model` names that read as numbers (`.model 40236 NPN(...)`, `.model 4148 D(...)`, `1616n`): an instance
+/// `Q1 c b e 40236` takes the number for a node or an area ("could not find a valid modelname"). They become
+/// `m_<name>` in the card and in every device line; the renames are returned so a bench can use the new name.
+fn rename_numeric_models(src: &Deck) -> Option<(Deck, Vec<(String, String)>)> {
+    let mut map: Vec<(String, String)> = vec![];
+    for l in &src.lines {
+        if first_lower(l) != ".model" {
+            continue;
+        }
+        if let Some(n) = l.split_whitespace().nth(1) {
+            let n = n.split('(').next().unwrap_or(n);
+            if spice_num(n).is_some() && !map.iter().any(|(a, _)| a.eq_ignore_ascii_case(n)) {
+                map.push((n.to_string(), format!("m_{n}")));
+            }
+        }
+    }
+    if map.is_empty() {
+        return None;
+    }
+    let find = |t: &str| map.iter().find(|(a, _)| a.eq_ignore_ascii_case(t)).map(|(_, b)| b.clone());
+    let lines: Vec<String> = src
+        .lines
+        .iter()
+        .map(|l| {
+            let w = first_lower(l);
+            let toks: Vec<&str> = l.split_whitespace().collect();
+            if w == ".model" {
+                if let Some(nm) = toks.get(1) {
+                    let head = nm.split('(').next().unwrap_or(nm);
+                    if let Some(new) = find(head) {
+                        let rest = &l[l.find(nm).unwrap_or(0) + head.len()..];
+                        let lead = &l[..l.find(nm).unwrap_or(0)];
+                        return format!("{lead}{new}{rest}");
+                    }
+                }
+                return l.clone();
+            }
+            if !matches!(w.chars().next(), Some('d' | 'q' | 'j' | 'm' | 'z')) || toks.len() < 4 {
+                return l.clone();
+            }
+            let head = toks.iter().take_while(|t| !t.contains('=')).count();
+            match (3..head).rev().find(|&i| find(toks[i]).is_some()) {
+                Some(i) => toks.iter().enumerate().map(|(j, t)| if j == i { find(t).unwrap() } else { t.to_string() }).collect::<Vec<_>>().join(" "),
+                None => l.clone(),
+            }
+        })
+        .collect();
+    Some((Deck { lines, origin: src.origin.clone(), missing: src.missing.clone(), encrypted: src.encrypted.clone(), implicit: src.implicit.clone() }, map))
+}
+
 fn rename_clashing_models(src: &Deck) -> Option<Deck> {
     // subcircuit ranges (top level only; nested bodies are scanned with their parent)
     let mut ranges: Vec<(usize, usize)> = vec![];
@@ -999,6 +1065,16 @@ fn lexical(cx: &mut Ctx, _k: usize, line: &str, _prelude: &mut bool) -> String {
             (r2, rules, bad)
         }, cx, _k);
     }
+    // a positional value with a sign or a signed exponent on a semiconductor (`Q13 5 113 4 0 NPN +1.60e+02 OFF`,
+    // Harris op-amps): ngspice 47 reads it as the model name ("could not find a valid modelname"; `160` runs)
+    if matches!(first_lower(&s).chars().next(), Some('q' | 'd' | 'j' | 'm' | 'z')) && s.contains('+') {
+        let toks: Vec<&str> = s.split_whitespace().collect();
+        let odd = |t: &str| !t.contains('=') && (t.starts_with('+') || t.to_ascii_lowercase().contains("e+")) && spice_num(t.trim_start_matches('+')).is_some();
+        if toks.iter().skip(1).any(|t| odd(t)) {
+            s = toks.iter().map(|t| if odd(t) { fmt_num(spice_num(t.trim_start_matches('+')).unwrap()) } else { t.to_string() }).collect::<Vec<_>>().join(" ");
+            cx.rule("signed positional value->plain number");
+        }
+    }
     // TI / PSpice `.PARAM name value` without `=` (TI CSD MOSFETs `.PARAM pwidthP 0.8`, about 200 entries:
     // ngspice drops the card, then "Undefined parameter [pwidthp]") -> `.param name=value`
     if first_lower(&s) == ".param" && !s.contains('=') {
@@ -1284,9 +1360,15 @@ fn convert_model(cx: &mut Ctx, k: usize, line: &str) {
     // MOS level remap
     if matches!(mtype.as_str(), "NMOS" | "PMOS") {
         if let Some(l) = level {
+            // ngspice 47 MOS levels (probed one by one): 1-6, 8-10, 14, 49, 54-58, 68, 73, 100-103. Levels it
+            // lacks go to the ngspice level of the same model family, whatever the file's dialect vote (TI CSD
+            // NexFET cards are PSpice LEVEL=7 BSIM3v3 in files the dialect vote calls generic: 253 failing decks)
             let new = match (cx.dialect, l as i64) {
-                ("pspice", 7) => Some(8.0),
-                ("hspice", 53) => Some(49.0),
+                (_, 7) => Some(8.0),   // PSpice BSIM3v3
+                (_, 53) => Some(49.0), // HSPICE BSIM3v3
+                (_, 47) => Some(8.0),  // HSPICE BSIM3v2
+                (_, 13) => Some(4.0),  // HSPICE BSIM1
+                (_, 39) => Some(5.0),  // HSPICE BSIM2
                 ("hspice", 57) => Some(10.0),
                 _ => None,
             };
@@ -2289,9 +2371,10 @@ fn convert_diode(cx: &mut Ctx, k: usize, line: &str) {
             cx.emit(k, format!("A{} %gd({} {}) {}", toks[0], toks[1], toks[2], model));
             return;
         }
-        // a positional area with a scale suffix (`DBD S D DBD 1838480u`, Vishay MOSFET body diodes) is read as the
-        // model name by native ngspice ("could not find a valid modelname"): write it as area=
-        if toks.len() == 5 && !toks[4].contains('=') && spice_num(&toks[4]).is_some() && toks[4].chars().last().map(|c| c.is_ascii_alphabetic()).unwrap_or(false) {
+        // a positional area (`DBD S D DBD 1838480u`, `D60 60 0 DN1 1000`) is read as the model name by ngspice 47,
+        // whose diode takes an optional thermal node (`D n+ n- [tj] model`): "could not find a valid modelname"
+        // (tested: `D1 n 0 DN1 1000` fails, `area=1000` runs). Write it as area=
+        if toks.len() == 5 && !toks[4].contains('=') && spice_num(&toks[4]).is_some() && (cx.models.contains_key(&toks[3].to_ascii_lowercase()) || toks[4].chars().last().map(|c| c.is_ascii_alphabetic()).unwrap_or(false)) {
             cx.rule("positional diode area->area=");
             cx.emit(k, format!("{} {} {} {} area={}", toks[0], toks[1], toks[2], toks[3], fmt_num(spice_num(&toks[4]).unwrap())));
             return;
@@ -2372,7 +2455,8 @@ mod tests {
         // Vishay *_HS MOSFETs: `DBD S D DBD 1838480u` with `.MODEL DBD D(...)` in the same subcircuit
         let c = conv(".subckt Q D G S\nM1 D G S S NM\nDBD S D DBD 2\n.model NM NMOS(VTO=2 KP=1)\n.MODEL DBD D(IS=1e-12)\n.ends\n", "Q");
         let t = c.deck.text();
-        assert!(t.contains("DBD S D dbd_mdl 2") && t.to_ascii_lowercase().contains(".model dbd_mdl d"), "{t}");
+        // ngspice 47 reads a positional diode area as the model: area=
+        assert!(t.contains("DBD S D dbd_mdl area=2") && t.to_ascii_lowercase().contains(".model dbd_mdl d"), "{t}");
         let c = conv(".subckt Q D S\nD1 S D DB 1838480u\n.model DB D(IS=1e-12)\n.ends\n", "Q");
         assert!(c.deck.text().contains("D1 S D DB area=1.83848"), "{}", c.deck.text());
     }
