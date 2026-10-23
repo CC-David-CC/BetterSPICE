@@ -8,7 +8,7 @@ import { activeTool } from '@/state/ui';
 import { Icon } from '@/shell/icons';
 import { getCommand, commandsVersion, runCommand } from '@/shell/commands';
 import { PartSym } from './symbols';
-import { chips, CHIPS, toggleChip, filterModels, loadCatalog, ensureKinds, ensureAll, totalModels, catalogLoading, countForKinds, statusText, models, type Model } from './catalog';
+import { chips, CHIPS, toggleChip, filterModels, loadCatalog, ensureKinds, ensureAll, totalModels, catalogLoading, catalogErrors, countForKinds, statusText, models, type Model } from './catalog';
 import { families, loadTaxonomy, shardKinds, partInfo, LEVEL_LABEL, type Family, type Subcategory, type TaxPart } from './taxonomy';
 import { VirtualList } from './VirtualList';
 import { examples, openExample, type ExampleEntry } from '@/panels/examples/data';
@@ -179,6 +179,8 @@ const results = computed<Row[]>(() => {
   }
   const ms = filterModels(q, q ? null : sa?.kinds ?? null, chips.value);
   const ld = catalogLoading.value;
+  const ce = catalogErrors.value;
+  if (ce.length) rows.push({ k: 'h', text: `${ce.length} catalog file${ce.length > 1 ? 's' : ''} did not load, so some models are missing: ${ce.slice(0, 2).join('; ')}` });
   rows.push({ k: 'h', text: `Models · ${fmtCount(ms.length)}${ld ? ` · loading catalog ${ld.done} of ${ld.total}` : ''}` });
   for (const m of ms) rows.push({ k: 'm', m });
   return rows;

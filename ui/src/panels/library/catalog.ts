@@ -92,6 +92,8 @@ export const catalogIndex = signal<CatalogIndex | null>(null);
 const loadedKinds = new Set<string>();
 const loadingKinds = new Map<string, Promise<void>>();
 export const catalogLoading = signal<{ done: number; total: number } | null>(null);
+/** Catalog shard files that could not be loaded (file: reason); the library shows them above the results. */
+export const catalogErrors = signal<string[]>([]);
 
 /** catalog kind -> [library model category, device type, variant] */
 const KIND_TO: Record<string, [string, string, string?]> = {
@@ -139,12 +141,18 @@ export function ensureKinds(kinds: string[], prefetchFits = true): Promise<void>
     if (!p) {
       p = (async () => {
         const out: Model[] = [];
-        for (const f of idx.files[k]) {
-          const r = await fetch(base() + 'catalog/' + f);
-          if (!r.ok) continue;
-          const arr = (await r.json()) as Raw[];
-          for (const x of arr) out.push(fromCatalog(x, k));
-        }
+        // shards of a kind load in parallel; a shard that fails is reported (catalogErrors), never skipped silently
+        const arrs = await Promise.all(idx.files[k].map(async f => {
+          try {
+            const r = await fetch(base() + 'catalog/' + f);
+            if (!r.ok) throw new Error(`HTTP ${r.status}`);
+            return (await r.json()) as Raw[];
+          } catch (e) {
+            catalogErrors.value = [...catalogErrors.peek(), `${f}: ${e instanceof Error ? e.message : String(e)}`];
+            return [] as Raw[];
+          }
+        }));
+        for (const arr of arrs) for (const x of arr) out.push(fromCatalog(x, k));
         loadedKinds.add(k);
         models.value = [...models.value, ...out];
       })();
@@ -161,7 +169,14 @@ export async function ensureAll() {
   const kinds = Object.keys(idx.files).filter(k => !loadedKinds.has(k));
   if (!kinds.length) return;
   catalogLoading.value = { done: 0, total: kinds.length };
-  for (const k of kinds) { await ensureKinds([k], false); catalogLoading.value = { done: (catalogLoading.peek()?.done ?? 0) + 1, total: kinds.length }; }
+  // four kinds in flight (fetch + parse overlap); one after the other took 2.2 s for the 350 k-entry catalog
+  const queue = [...kinds];
+  await Promise.all(Array.from({ length: Math.min(4, queue.length) }, async () => {
+    for (let k = queue.shift(); k; k = queue.shift()) {
+      await ensureKinds([k], false);
+      catalogLoading.value = { done: (catalogLoading.peek()?.done ?? 0) + 1, total: kinds.length };
+    }
+  }));
   catalogLoading.value = null;
 }
 
