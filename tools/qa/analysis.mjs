@@ -642,6 +642,27 @@ await test('desktop, vendor-model circuit: parameter step and FFT run the native
   } finally { await removeMock(); await ev(() => { window.__bs.setAnalysisParam('step', 'signal', ''); }); }
 });
 
+await test('transient setup: start / method / initial conditions are honoured or the plot says why not', async check => {
+  await openEx(EX);
+  await ev(() => { const s = window.__bs.setAnalysisParam; s('tran', 'stop', '20m'); s('tran', 'maxStep', '10u'); s('tran', 'method', 'gear'); s('tran', 'start', '5m'); });
+  const b = await run('tran');
+  const t0 = await ev(() => window.__bs.A.analysisResult.value.waves.t[0]);
+  const note = await ev(() => document.querySelector('main.analysis .an-missing')?.textContent ?? '');
+  check(t0 >= 5e-3 - 1e-12 && /Integration method "gear"/.test(note), `browser: t0 ${t0}, note "${note}"`);
+  await installMock();
+  try {
+    const r = await run('tran');
+    const sent = await ev(() => window.__mock.params.at(-1));
+    const t1 = await ev(() => window.__bs.A.analysisResult.value.waves.t[0]);
+    check(sent.method === 'gear' && sent.uic === 'no', `desktop params ${JSON.stringify(sent)}`);
+    check(t1 >= 5e-3 - 1e-12 && same(r.series, probes), `desktop start slice: t0 ${t1}, ${r.series}`);
+    check(!(await ev(() => window.__bs.A.analysisResult.value.note)), 'an ngspice run takes the method: no note');
+  } finally {
+    await removeMock();
+    await ev(() => { const s = window.__bs.setAnalysisParam; s('tran', 'method', 'trap'); s('tran', 'start', '0'); });
+  }
+});
+
 await test('desktop: CSV export of a plot and of a live scope goes through the Save dialog', async check => {
   await openEx(EX);
   await installMock();

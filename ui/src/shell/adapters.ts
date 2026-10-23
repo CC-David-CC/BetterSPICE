@@ -225,14 +225,16 @@ export async function runAnalysis(kind: AnalysisKind, params: Params, tran: Para
       for (const s of j.series) if (s.values.some(v => isFinite(v))) r.waves.series.push({ ...s, values: resampleTo(j.t, s.values, r.waves.t) });
       r.missing = r.missing.filter(l => !r.waves.series.some(s => s.name === l));
     }
-    return r;
+    // "Start saving at": the native engines return the run from t = 0
+    if (r.kind === 'tran' && n(params.start, 0) > 0) r.waves = sliceFrom(r.waves, n(params.start, 0));
+    return withSetupNote(r, kind, params);
   }
   switch (kind) {
     case 'tran': {
       const t0 = performance.now();
       const r = await engineTran(d, n(params.stop, 0.2), n(params.maxStep, 1e-6), n(params.start, 0), extra, false, !!opts.all);
       const missing = r.series.filter(s => !s.values.some(v => isFinite(v))).map(s => s.name);
-      return { kind, waves: { t: r.t, xUnit: 's', series: r.series.filter(s => !missing.includes(s.name)), all: r.all }, elapsedMs: performance.now() - t0, ...(missing.length ? { missing } : {}) };
+      return withSetupNote({ kind, waves: { t: r.t, xUnit: 's', series: r.series.filter(s => !missing.includes(s.name)), all: r.all }, elapsedMs: performance.now() - t0, ...(missing.length ? { missing } : {}) }, kind, params);
     }
     case 'op': return withProbes(await engineOp(d), d, extra, params);
     case 'step':
@@ -301,6 +303,23 @@ async function fftNative(d: Doc, p: Params, tran: Params, probes: BscProbe[]): P
 /** One AC / DC sweep for a parameter step: native (ngspice) for a vendor-model circuit in the desktop app, else WASM. */
 async function sweepOnce(kind: 'ac' | 'dc', p: Params, d: Doc, probes: BscProbe[]): Promise<AnalysisResult | null> {
   return accurateDesktop(d) ? nativeAnalysis(kind, p, d, probes) : wasmSweep(kind, p, d);
+}
+
+/** The waveforms from time `start` on. */
+function sliceFrom(w: Waves, start: number): Waves {
+  const i0 = Math.max(0, Array.prototype.findIndex.call(w.t, (x: number) => x + 1e-15 >= start));
+  const cut = (v: Series['values']) => Array.prototype.slice.call(v, i0) as number[];
+  const sl = (s: Series) => ({ ...s, values: Float64Array.from(cut(s.values)) });
+  return { ...w, t: Float64Array.from(cut(w.t)), series: w.series.map(sl), all: w.all?.map(sl) };
+}
+
+/** A transient on the built-in engine ignores the setup's integration method and "start from initial conditions"
+ *  (bs-engine picks them itself; only accurate-mode ngspice runs take them): say so instead of ignoring them. */
+function withSetupNote(r: AnalysisResult, kind: AnalysisKind, p: Params): AnalysisResult {
+  if (kind !== 'tran' || r.ngspice) return r;
+  const m = (p.method || 'trap').toLowerCase(), uic = (p.uic || 'no').toLowerCase() === 'yes';
+  if (m === 'trap' && !uic) return r;
+  return { ...r, note: `${m !== 'trap' ? `Integration method "${m}"` : ''}${m !== 'trap' && uic ? ' and ' : ''}${uic ? '"Start from initial conditions"' : ''} apply to accurate-mode (ngspice) runs only; the built-in engine uses trapezoidal with backward-Euler restarts and starts from capacitor / inductor ic values when the circuit sets them.` };
 }
 
 /** Parameter step over an AC or DC sweep (the sweep's own setup): every probe once per value. */
@@ -458,7 +477,7 @@ async function wasmSweep(kind: 'ac' | 'dc', p: Params, d: Doc): Promise<Analysis
 async function nativeAnalysis(kind: 'tran' | 'op' | 'ac' | 'dc', p: Params, d: Doc, probes: BscProbe[] = []): Promise<AnalysisResult> {
   const t0 = performance.now();
   const args: Record<string, unknown> =
-    kind === 'tran' ? { stop: p.stop, maxStep: p.maxStep } :
+    kind === 'tran' ? { stop: p.stop, maxStep: p.maxStep, method: p.method, uic: p.uic } :
     kind === 'ac' ? { source: p.source, fStart: p.fStart, fStop: p.fStop, ptsPerDec: Number(p.ppd) || 20 } :
     kind === 'dc' ? { source: p.source, start: p.start, stop: p.stop, step: p.step } : {};
   // ngspice keeps only these when a long run would return too much (bs_models::accurate::save_for_run)

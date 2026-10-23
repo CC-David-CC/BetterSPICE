@@ -379,7 +379,8 @@ pub fn save_for_run(full: Vec<String>, probes: &[String], points: f64) -> (Vec<S
 /// Points an analysis card produces, roughly: `.tran step stop` about stop / step (ngspice adds points at edges),
 /// `.dc src a b st` (b - a) / st, `.ac dec n f1 f2` n per decade; 1 for anything else.
 pub fn estimated_points(card: &str) -> f64 {
-    let t: Vec<&str> = card.split_whitespace().collect();
+    // the analysis line is the last one (an `.options` line may come first)
+    let t: Vec<&str> = card.lines().last().unwrap_or("").split_whitespace().collect();
     let n = |i: usize| t.get(i).and_then(|s| crate::text::spice_num(s)).unwrap_or(f64::NAN);
     let p = match t.first().map(|s| s.to_ascii_lowercase()) {
         Some(c) if c == ".tran" => 1.5 * n(2) / n(1),
@@ -406,7 +407,14 @@ pub fn simulate_accurate(json: &str, analysis: &str, params: &serde_json::Value,
             let sim = c.file.sim.simulate.clone().unwrap_or_default();
             let stop = num(&["stop", "tstop"]).or(sim.stop).ok_or_else(|| bad("Transient needs a stop time."))?;
             let step = num(&["maxStep", "max_step", "tstep"]).or(sim.max_step).unwrap_or(stop / 1000.0);
-            (format!(".tran {} {} 0 {}", crate::text::fmt_num(step), crate::text::fmt_num(stop), crate::text::fmt_num(step)), None)
+            // the setup's integration method (trap | gear | be = first-order gear) and "start from initial conditions"
+            let method = match text(&["method"]).unwrap_or_default().to_ascii_lowercase().as_str() {
+                "gear" => ".options method=gear\n",
+                "be" | "euler" => ".options method=gear maxord=1\n",
+                _ => "",
+            };
+            let uic = matches!(params.get("uic"), Some(serde_json::Value::Bool(true))) || text(&["uic"]).is_some_and(|s| s.eq_ignore_ascii_case("yes") || s == "true");
+            (format!("{method}.tran {} {} 0 {}{}", crate::text::fmt_num(step), crate::text::fmt_num(stop), crate::text::fmt_num(step), if uic { " uic" } else { "" }), None)
         }
         "ac" => {
             let src = text(&["source", "src"]).or_else(first_src).ok_or_else(|| bad("AC needs a source part."))?;
@@ -515,6 +523,18 @@ mod tests {
         assert!((estimated_points(".tran 1e-6 1e0 0 1e-6") - 1.5e6).abs() < 1.0);
         assert!((estimated_points(".dc V1 0 5 0.5") - 11.0).abs() < 1e-9);
         assert!((estimated_points(".ac dec 20 1e0 1e6") - 121.0).abs() < 1e-9);
+        assert!((estimated_points(".options method=gear\n.tran 1e-6 1e0 0 1e-6 uic") - 1.5e6).abs() < 1.0);
+        if bs_ngspice::find_library().is_some() {
+            // the setup's integration method and "start from initial conditions" reach the deck
+            let short = json.replacen("\"name\":\"acc\"", "\"name\":\"acc\",\"sim\":{\"simulate\":{\"stop\":1e-3,\"maxStep\":1e-5}}", 1);
+            let g = simulate_accurate(&short, "tran", &serde_json::json!({"method": "gear", "uic": "yes"}), &dir).unwrap_or_else(|e| panic!("{e:?}"));
+            let deck = g["netlist"].as_str().unwrap();
+            assert!(deck.contains(".options method=gear\n.tran") && deck.contains(" uic\n"), "{deck}");
+            let b = simulate_accurate(&short, "tran", &serde_json::json!({"method": "be"}), &dir).unwrap_or_else(|e| panic!("{e:?}"));
+            assert!(b["netlist"].as_str().unwrap().contains("maxord=1"));
+            let t = simulate_accurate(&short, "tran", &serde_json::json!({"method": "trap", "uic": "no"}), &dir).unwrap_or_else(|e| panic!("{e:?}"));
+            assert!(!t["netlist"].as_str().unwrap().contains(".options method") && !t["netlist"].as_str().unwrap().contains(" uic"));
+        }
         let full = save_list(&c, &deck, false);
         let probes = vec!["V(out)".to_string(), "I(R2)".to_string(), "V(NOPE)".to_string()];
         assert_eq!(save_for_run(full.clone(), &probes, 10.0), (full.clone(), false));
