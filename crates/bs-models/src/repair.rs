@@ -5,6 +5,8 @@
 //! - `BV=0` on a diode `.model`: Micro-Cap and PSpice listings write `BV=0` for "no breakdown";
 //!   ngspice takes it literally, and its breakdown-current fit at 0 V never finishes (the reverse
 //!   bench hung: Skyworks SMV varactors, 78 entries). Dropped.
+//! - `NSUB=0` on a MOS `.model` (Spice-complete / Micro-Cap listings write every parameter, 0 for
+//!   "not given"): ngspice stops with "Nsub < Ni" (IRF644, Toshiba 2SK cards). Dropped.
 //! - Division by a parameter that is exactly zero (Infineon CoolMOS charge models: `cdsa3={0p*act}`,
 //!   `cdsC3_0={1/2*cdsa3*...}`, then `V = ... - cdsQges3(U)/cdsC3_0` = 0/0): PSpice's ABM division
 //!   returns a finite value, ngspice's NaN made every operating point fail ("timestep too small").
@@ -24,23 +26,37 @@ fn rule(c: &mut Converted, r: &str) {
 
 fn drop_zero_bv(c: &mut Converted) {
     let mut n = 0;
+    let mut nsub = 0;
     for l in c.deck.lines.iter_mut() {
         let low = l.to_ascii_lowercase();
         if !low.starts_with(".model") {
             continue;
         }
         let toks: Vec<&str> = low.split(|ch: char| ch.is_whitespace() || ch == '(').filter(|t| !t.is_empty()).collect();
-        if toks.get(2).map(|t| *t != "d").unwrap_or(true) {
-            continue;
-        }
-        let new = remove_zero_param(l, &["bv", "vb", "vrb"]);
-        if new != *l {
-            *l = new;
-            n += 1;
+        match toks.get(2).copied() {
+            Some("d") => {
+                let new = remove_zero_param(l, &["bv", "vb", "vrb"]);
+                if new != *l {
+                    *l = new;
+                    n += 1;
+                }
+            }
+            // NSUB=0 is "not given" in PSpice / Micro-Cap listings; ngspice stops with "Nsub < Ni"
+            Some("nmos") | Some("pmos") => {
+                let new = remove_zero_param(l, &["nsub"]);
+                if new != *l {
+                    *l = new;
+                    nsub += 1;
+                }
+            }
+            _ => {}
         }
     }
     for _ in 0..n {
         rule(c, "diode BV=0 (no breakdown) removed");
+    }
+    for _ in 0..nsub {
+        rule(c, "MOS NSUB=0 (not given) removed");
     }
 }
 
@@ -228,6 +244,7 @@ mod tests {
         assert_eq!(remove_zero_param(".model dm D(is=1e-14 bv=0 ibv=1m)", &["bv"]), ".model dm D(is=1e-14  ibv=1m)");
         assert_eq!(remove_zero_param(".model dm D(is=1e-14 bv=5.1 ibv=1m)", &["bv"]), ".model dm D(is=1e-14 bv=5.1 ibv=1m)");
         assert_eq!(remove_zero_param(".model dm D(ibv=0 vb = 0.0)", &["bv", "vb"]), ".model dm D(ibv=0 )");
+        assert_eq!(remove_zero_param(".model m NMOS(vto=3 nsub=0 nss=0)", &["nsub"]), ".model m NMOS(vto=3  nss=0)");
         let z: HashSet<String> = ["c3".to_string()].into_iter().collect();
         assert_eq!(guard_line("BE3 a b V=V(a,b) - q3(V(a,b))/c3", &z), "BE3 a b V=V(a,b) - q3(V(a,b))/(c3+1e-30)");
         assert_eq!(guard_line("BE3 a b V=x/c3x + y/ c3", &z), "BE3 a b V=x/c3x + y/(c3+1e-30)");
