@@ -401,6 +401,37 @@ await test('Analysis view popped out into its own window shows the same probes',
   check(await ev(() => !!document.querySelector('main.analysis .wave-legend')), 'docked back');
 });
 
+await test('scope stats against known signals (even and uneven sampling)', async (check, note) => {
+  const res = await ev(() => {
+    const { traceStats } = window.__bs.scopeOpts;
+    const make = (f, T, dtOf) => { const x = [], v = []; for (let t = 0; t <= T; t += dtOf(t)) { x.push(t); v.push(f(t)); } return { x, v }; };
+    const sq = t => ((t * 1000) % 1) < 0.3 ? 5 : 0;
+    const sine = t => 1 + 2 * Math.sin(2 * Math.PI * 50 * t);
+    const out = {};
+    out.sqEven = traceStats(...Object.values(make(sq, 0.01, () => 1e-6)));
+    // uneven: 10x denser while high (an adaptive step crowding an edge region)
+    out.sqUneven = traceStats(...Object.values(make(sq, 0.01, t => (sq(t) ? 1e-6 : 1e-5))));
+    out.sineEven = traceStats(...Object.values(make(sine, 0.1, () => 1e-5)));
+    out.sineUneven = traceStats(...Object.values(make(sine, 0.1, t => (sine(t) > 1 ? 2e-6 : 2e-5))));
+    out.flat = traceStats([0, 1, 2], [3.3, 3.3, 3.3]);
+    return out;
+  });
+  const near = (a, b, tol) => Math.abs(a - b) <= tol * Math.max(1, Math.abs(b));
+  for (const k of ['sqEven', 'sqUneven']) {
+    const s = res[k];
+    check(near(s.min, 0, 1e-9) && near(s.max, 5, 1e-9) && near(s.pp, 5, 1e-9), `${k} min/max ${s.min} ${s.max}`);
+    const tol = k === 'sqEven' ? 0.01 : 0.03; // the uneven case steps 10 us across each edge
+    check(near(s.avg, 1.5, tol) && near(s.rms, Math.sqrt(7.5), tol), `${k} avg ${s.avg} (1.5) rms ${s.rms} (${Math.sqrt(7.5).toFixed(4)})`);
+    check(near(s.freq, 1000, 0.002) && near(s.duty, 0.3, 0.01), `${k} freq ${s.freq} duty ${s.duty}`);
+  }
+  for (const k of ['sineEven', 'sineUneven']) {
+    const s = res[k];
+    check(near(s.avg, 1, 0.01) && near(s.rms, Math.sqrt(3), 0.01) && near(s.pp, 4, 0.001) && near(s.freq, 50, 0.002) && near(s.duty, 0.5, 0.01), `${k} ${JSON.stringify(s)}`);
+  }
+  check(res.flat.freq == null && res.flat.pp === 0 && near(res.flat.avg, 3.3, 1e-12), `flat ${JSON.stringify(res.flat)}`);
+  note(`uneven square: avg ${res.sqUneven.avg.toFixed(4)}, rms ${res.sqUneven.rms.toFixed(4)}`);
+});
+
 await test('Scope (live) shows the same probes', async check => {
   await openEx(EX);
   const live = await ev(async () => { const S = window.__bsState.S; S.pause(); for (let i = 0; i < 20; i++) await S.step(50); return S.traceSeries().map(s => s.label); });
