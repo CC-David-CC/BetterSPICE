@@ -9,7 +9,7 @@ import { LogicAnalyzer, logicView } from '@/logic';
 import { Icon } from '@/shell/icons';
 import { eng } from '@/shell/format';
 import { WaveView } from '@/panels/analysis/WaveView';
-import { fftMag } from '@/panels/analysis/synthetic';
+import { fftMag, fftOf } from '@/panels/analysis/synthetic';
 import { analysisResult } from '@/panels/analysis/state';
 import { NO_PROBES_HINT } from '@/panels/analysis/probed';
 import { dockExtra } from '@/panels/dock-state';
@@ -184,9 +184,7 @@ function FftBody() {
   if (s0 && n >= 64) {
     const now = performance.now(), m = st.current;
     if (!m.out || now - m.at > 100) {
-      const vals = Array.from(s0.values, v => (isFinite(v) ? v : 0));
-      const dt = (sc.x[n - 1] - sc.x[0]) / (n - 1);
-      const w = fftMag(vals, dt, 'hann', 4096);
+      const w = fftOf(sc.x, s0.values, 'hann', 4096);
       const db = w.series[0].values as ArrayLike<number>;
       const key = `${s0.name}|${db.length}|${Number(w.t[1]).toPrecision(4)}`;
       if (key !== m.key || !m.pow) { m.key = key; m.pow = Float64Array.from(db, v => Math.pow(10, v / 10)); }

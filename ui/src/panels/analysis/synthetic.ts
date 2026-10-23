@@ -63,6 +63,26 @@ export function fftMag(x: ArrayLike<number>, dt: number, windowName: string, poi
   return { t: f, xUnit: 'Hz', xLog: true, series: [{ name: 'Magnitude', unit: 'dBV', values: mag }] };
 }
 
+/** Spectrum of a waveform sampled at times `t` (any spacing: the engines' transients take adaptive steps, from below a
+ *  nanosecond at an edge to the maximum step elsewhere): resampled onto a uniform grid in time first, so a 1 kHz sine
+ *  peaks at 1 kHz however unevenly it was sampled. */
+export function fftOf(t: ArrayLike<number>, v: ArrayLike<number>, windowName: string, points: number): Waves {
+  let n = 1; while (n < points) n <<= 1;
+  const m = t.length, t0 = Number(t[0]), t1 = Number(t[m - 1]);
+  const dt = (t1 - t0) / (n - 1);
+  const u = new Float64Array(n);
+  let j = 0;
+  for (let k = 0; k < n; k++) {
+    const tk = t0 + k * dt;
+    while (j < m - 2 && t[j + 1] < tk) j++;
+    const a = Number(t[j]), b = Number(t[j + 1] ?? a);
+    const f = b > a ? Math.max(0, Math.min(1, (tk - a) / (b - a))) : 0;
+    const va = v[j], vb = v[Math.min(m - 1, j + 1)];
+    u[k] = (isFinite(va) ? va : 0) * (1 - f) + (isFinite(vb) ? vb : 0) * f;
+  }
+  return fftMag(u, dt, windowName, n);
+}
+
 export function synthesize(kind: AnalysisKind, p: Params): AnalysisResult {
   const t0 = performance.now();
   // eslint-disable-next-line @typescript-eslint/no-explicit-any

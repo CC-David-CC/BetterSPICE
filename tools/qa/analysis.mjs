@@ -151,6 +151,29 @@ await test('step default parameter on every circuit category (B-01)', async (che
   }
 });
 
+await test('FFT: a 1 kHz sine peaks at 1 kHz although the transient steps are uneven', async (check, note) => {
+  // a fast pulse on a second loop makes the engine take sub-microsecond steps at its edges
+  const d = { bsc: 1, name: 'fft check', sim: { dt: 1e-6, speed: 1e-3, vRange: 10, simulate: { stop: 0.02, maxStep: 1e-5 } }, parts: [
+    { id: 'V1', type: 'vsin', pins: [[0, 0], [0, 4]], p: { amp: 1, freq: 1000 } },
+    { id: 'R1', type: 'res', pins: [[0, 0], [4, 0]], p: { r: 1000 } },
+    { id: 'R2', type: 'res', pins: [[4, 0], [4, 4]], p: { r: 1e9 } },
+    { id: 'V2', type: 'vpulse', pins: [[10, 0], [10, 4]], p: { v1: 0, v2: 5, period: 3.3e-3, duty: 0.5, rise: 1e-9, fall: 1e-9 } },
+    { id: 'R3', type: 'res', pins: [[10, 0], [14, 0]], p: { r: 100 } },
+    { id: 'C3', type: 'cap', pins: [[14, 0], [14, 4]], p: { c: 1e-9 } },
+    { id: 'G', type: 'gnd', pins: [[0, 4]] }],
+    wires: [[0, 4, 14, 4]], labels: [{ name: 'SIN', at: [0, 0] }], probes: [{ label: 'V sin', kind: 'v', at: [0, 0] }] };
+  await ev(d => window.__qa.open(d), d);
+  await ev(() => { const s = window.__bs.setAnalysisParam; s('tran', 'stop', '20m'); s('tran', 'maxStep', '10u'); s('fft', 'from', '0'); s('fft', 'window', 'rect'); s('fft', 'points', '65536'); });
+  await run('tran');
+  const steps = await ev(() => { const t = window.__bs.A.analysisResult.value.waves.t; let mn = Infinity, mx = 0; for (let i = 1; i < t.length; i++) { const d = t[i] - t[i - 1]; mn = Math.min(mn, d); mx = Math.max(mx, d); } return { mn, mx }; });
+  await run('fft');
+  const pk = await ev(() => { const w = window.__bs.A.analysisResult.value.waves; let k = 0; for (let i = 1; i < w.t.length; i++) if (w.series[0].values[i] > w.series[0].values[k]) k = i; return { f: w.t[k], db: w.series[0].values[k], name: w.series[0].name }; });
+  note(`steps ${steps.mn.toExponential(2)} .. ${steps.mx.toExponential(2)} s; peak ${pk.f.toFixed(1)} Hz at ${pk.db.toFixed(2)} dBV`);
+  check(steps.mx / steps.mn > 10, 'the transient is unevenly sampled (the case this checks)');
+  check(Math.abs(pk.f - 1000) <= 50, `peak at ${pk.f} Hz`);
+  check(Math.abs(pk.db) < 1, `1 V peak sine reads ${pk.db} dBV (rect window)`);
+});
+
 await test('All signals toggle shows everything, off again shows the probes', async check => {
   await openEx(EX);
   await run('tran');

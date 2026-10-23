@@ -11,7 +11,7 @@ import { plotted, TranError, type TranOut } from './tranCore';
 import { runTrans } from './pool';
 import { parseEng } from '@/shell/format';
 import type { AnalysisResult, Params, Series } from './types';
-import { fftMag } from './synthetic';
+import { fftOf } from './synthetic';
 
 export const analysisProgress = signal<number | null>(null);
 const num = (s: string | undefined, d: number) => { const v = parseEng(s ?? ''); return isFinite(v) ? v : d; };
@@ -164,8 +164,7 @@ export async function engineFft(src: BscDoc, p: Params, tran: Params, extra: Bsc
   const s = (want && r.series.find(x => x.name.toLowerCase() === want)) || (want ? null : r.series[0]);
   if (!s) throw new AnalysisError(`There is no probe "${p.signal}" in this circuit; probes: ${r.series.map(x => x.name).join(', ')}.`);
   if (r.t.length < 16) throw new AnalysisError('Not enough data for an FFT: use a longer stop time or an earlier "Use data from".');
-  const dt = (r.t[r.t.length - 1] - r.t[0]) / (r.t.length - 1);
-  const w = fftMag(Array.from(s.values), dt, p.window || 'hann', num(p.points, 65536));
+  const w = fftOf(r.t, s.values, p.window || 'hann', num(p.points, 65536));
   w.series[0].name = `|${s.name}|`;
   return { kind: 'fft', waves: w, elapsedMs: performance.now() - t0 };
 }
