@@ -561,7 +561,7 @@ async function installMock(opts = {}) {
           }
           return out;
         }
-        if (cmd === 'simulate_progress') return st.pending ? { busy: true, queued: 0, status: 'tran 42 %', percent: Math.min(99, (performance.now() - st.started) / st.delay * 100), elapsed_ms: performance.now() - st.started } : { busy: false, queued: 0, status: '', percent: null, elapsed_ms: 0 };
+        if (cmd === 'simulate_progress') return st.pending ? { busy: true, queued: 0, status: 'tran 42 %', percent: Math.min(99, (performance.now() - st.started) / st.delay * 100), elapsed_ms: performance.now() - st.started, engine: st.engine ?? 'ngspice' } : { busy: false, queued: 0, status: '', percent: null, elapsed_ms: 0, engine: 'ngspice' };
         if (cmd === 'simulate_cancel') { st.cancels++; if (st.pending) { st.pending(); return true; } return false; }
         if (cmd === 'save_file') { st.saved = args; return 'C:/out/' + (args.suggestedName ?? 'x'); }
         return null;
@@ -736,6 +736,22 @@ await test('desktop: CSV export of a plot and of a live scope goes through the S
     const sc = await ev(() => window.__mock.saved);
     check(!!plot && sc?.suggestedName === 'scope1.csv' && /^t,/.test(sc.text), `scope CSV: ${sc?.suggestedName}`);
     await page.evaluate(() => window.__bs.run('view.analysis'));
+  } finally { await removeMock(); }
+});
+
+await test('desktop, plain circuit: bs-engine progress and Cancel', async check => {
+  await openEx(EX);
+  await installMock({ delay: 2500 });
+  try {
+    await ev(() => { window.__mock.engine = 'bs-engine'; window.__qa.toasts.length = 0; window.__bs.A.analysisKind.value = 'tran'; window.__qaP = window.__bs.A.runCurrentAnalysis(); });
+    await sleep(900);
+    const txt = await ev(() => document.querySelector('main.analysis .an-run-txt')?.textContent ?? '');
+    const bar = await ev(() => document.querySelector('button.simbtn.busy')?.textContent ?? '');
+    check(/\d+ %/.test(txt) && !/ngspice/.test(txt) && /\d+ %/.test(bar), `progress "${txt}" toolbar "${bar}"`);
+    await page.click('button.simbtn.busy');
+    await ev(() => window.__qaP);
+    const s = await ev(() => ({ err: window.__bs.A.analysisError.value, busy: window.__bs.A.analysisBusy.value, toasts: window.__qa.toasts.slice(), cancels: window.__mock.cancels }));
+    check(!s.err && !s.busy && s.cancels === 1 && s.toasts.some(t => /cancelled/i.test(t)) && !s.toasts.some(t => /cannot be cancelled/.test(t)), `cancel ${JSON.stringify(s)}`);
   } finally { await removeMock(); }
 });
 

@@ -62,7 +62,8 @@ export async function runCurrentAnalysis() {
     if (D.isDesktop()) {
       try {
         const p = await D.simulateProgress();
-        if (p.busy) next = { ...next, ngspice: true, percent: p.percent, status: p.status };
+        // engine: "ngspice" (vendor models) or "bs-engine" (a plain circuit's native transient / DC sweep)
+        if (p.busy) next = { ...next, ngspice: (p as { engine?: string }).engine !== 'bs-engine', percent: p.percent, status: p.status };
       } catch { /* an older desktop build without simulate_progress: elapsed time only */ }
     }
     if (runStatus.peek()) runStatus.value = next;
