@@ -62,11 +62,20 @@ onChange(e => {
 
 export interface TraceStats { min: number; max: number; avg: number; rms: number; pp: number; freq: number; duty: number }
 
-/** Statistics of v[i0..i1) sampled at times x. Frequency and duty use crossings of the mid level. */
+/** Statistics of v[i0..i1) sampled at times x. Average and RMS are time-weighted (trapezoids between samples: the
+ *  engines take uneven steps, crowded at edges, and a plain sample mean then over-weights those stretches; a 30 %
+ *  duty square read avg 4.05 V instead of 1.5 V). Frequency and duty use crossings of the mid level. */
 export function traceStats(x: ArrayLike<number>, v: ArrayLike<number>, i0 = 0, i1 = v.length): TraceStats {
-  let min = Infinity, max = -Infinity, sum = 0, sq = 0, n = 0;
-  for (let k = i0; k < i1; k++) { const y = v[k]; if (!isFinite(y)) continue; if (y < min) min = y; if (y > max) max = y; sum += y; sq += y * y; n++; }
-  const avg = n ? sum / n : NaN, rms = n ? Math.sqrt(sq / n) : NaN;
+  let min = Infinity, max = -Infinity, sum = 0, sq = 0, n = 0, wsum = 0, wsq = 0, span = 0, py = NaN, pt = NaN;
+  for (let k = i0; k < i1; k++) {
+    const y = v[k]; if (!isFinite(y)) continue;
+    if (y < min) min = y; if (y > max) max = y; sum += y; sq += y * y; n++;
+    const t = Number(x[k]), dt = t - pt;
+    if (isFinite(py) && dt > 0) { wsum += (y + py) / 2 * dt; wsq += (y * y + py * py) / 2 * dt; span += dt; }
+    py = y; pt = t;
+  }
+  // a single sample (or no time span) falls back to the plain mean
+  const avg = span > 0 ? wsum / span : n ? sum / n : NaN, rms = span > 0 ? Math.sqrt(wsq / span) : n ? Math.sqrt(sq / n) : NaN;
   const mid = (min + max) / 2, pp = max - min;
   const rises: number[] = [];
   let prev = NaN, prevT = NaN;

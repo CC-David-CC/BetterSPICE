@@ -28,8 +28,12 @@ mkdir -p "$out"
 # honour CARGO_TARGET_DIR (parallel checkouts build into their own target dirs)
 tdir="${CARGO_TARGET_DIR:-target}"
 wasm-bindgen "$tdir/wasm32-unknown-unknown/$profile/bs_wasm.wasm" --out-dir "$out" --target web --typescript
-if command -v wasm-opt >/dev/null && [ "$profile" = release ]; then
-  wasm-opt -O3 "$out/bs_wasm_bg.wasm" -o "$out/bs_wasm_bg.wasm" || echo "wasm-opt failed; keeping the unoptimised .wasm"
+# wasm-opt: prefer the npm `binaryen` package in ui/ (a devDependency, as in build-wasm.ps1), else one on PATH
+opt_flags="-O3 --enable-bulk-memory --enable-nontrapping-float-to-int --enable-sign-ext --enable-mutable-globals --enable-reference-types --enable-multivalue"
+if [ -f ui/node_modules/binaryen/bin/wasm-opt ] && [ "$profile" = release ]; then
+  node ui/node_modules/binaryen/bin/wasm-opt $opt_flags "$out/bs_wasm_bg.wasm" -o "$out/bs_wasm_bg.wasm" || echo "wasm-opt failed; keeping the unoptimised .wasm"
+elif command -v wasm-opt >/dev/null && [ "$profile" = release ]; then
+  wasm-opt $opt_flags "$out/bs_wasm_bg.wasm" -o "$out/bs_wasm_bg.wasm" || echo "wasm-opt failed; keeping the unoptimised .wasm"
 fi
 size=$(wc -c < "$out/bs_wasm_bg.wasm")
 echo "Built $out/bs_wasm_bg.wasm: $size bytes"
