@@ -2,6 +2,7 @@
 // The editor (AG4) registers its own commands here via `register`.
 import { signal } from '@preact/signals';
 import { latinKey } from '@/editor/keymap';
+import { showToast } from '@/state/ui';
 
 export interface Command {
   id: string;
@@ -14,6 +15,8 @@ export interface Command {
   /** Menu group number; separators are drawn between groups. */
   group?: number;
   enabled?: () => boolean;
+  /** said (toast) when the command runs while disabled, e.g. its hotkey with nothing selected */
+  disabledHint?: string;
   checked?: () => boolean;
   /** who handles the key: 'shell' (default), 'editor' (the canvas handles it first; the entry adds menu and palette rows), 'dialog' (only while an overlay is open) */
   scope?: 'shell' | 'editor' | 'dialog';
@@ -47,7 +50,8 @@ export function allCommands(): Command[] { return [...registry.values()]; }
 
 export function runCommand(id: string): boolean {
   const c = registry.get(id);
-  if (!c || (c.enabled && !c.enabled())) return false;
+  if (!c) return false;
+  if (c.enabled && !c.enabled()) { if (c.disabledHint) showToast(c.disabledHint, 3500); return false; }
   c.run();
   return true;
 }
@@ -126,7 +130,7 @@ export function installHotkeys(isBlocked: () => boolean, isSuspended: () => bool
     } else {
       if (prio || blocked || e.defaultPrevented) return;
     }
-    if (c.enabled && !c.enabled()) return;
+    if (c.enabled && !c.enabled()) { if (c.disabledHint) { e.preventDefault(); showToast(c.disabledHint, 3500); } return; }
     e.preventDefault();
     c.run();
   };
