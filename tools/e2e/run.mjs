@@ -846,6 +846,19 @@ try {
     check('copying a whole circuit into a new tab takes its probes along', r.want > 0 && r.got === r.want && r.partsOk, JSON.stringify(r));
   });
 
+  /* ---------------------------------------------------------- inspector: text that is not a value */
+  await run('inspector bad value', async () => {
+    await ev(async () => { await window.__bs.openExamplePath('basics/rc-charge.bsc'); window.__bsState.C.select(['R1']); });
+    await sleep(400);
+    const before = await ev(() => window.__bsState.C.doc.peek().parts.find(p => p.id === 'R1').p.r);
+    await page.click('#f-r'); await key('a', ['Control']); await page.keyboard.type('abc'); await page.keyboard.press('Enter'); await sleep(250);
+    const r = await ev(() => ({ r: window.__bsState.C.doc.peek().parts.find(p => p.id === 'R1').p.r, toast: document.getElementById('toast')?.textContent ?? '' }));
+    check('typing text that is not a value into the inspector keeps the value and says why', r.r === before && /is not a value/.test(r.toast), JSON.stringify(r));
+    await page.click('#f-r'); await key('a', ['Control']); await page.keyboard.type('2k2'); await page.keyboard.press('Enter'); await sleep(250);
+    const r2 = await ev(() => window.__bsState.C.doc.peek().parts.find(p => p.id === 'R1').p.r);
+    check('typing 2k2 sets 2.2 kΩ', r2 === 2200, String(r2));
+  });
+
   /* ---------------------------------------------------------- saved state follows undo / redo */
   await run('dirty after undo', async () => {
     const r = await ev(async () => {
