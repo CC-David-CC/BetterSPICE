@@ -6,6 +6,8 @@
 //! - `model`: the vendor `.subckt` or `.model` name,
 //! - `lib`: the model file (absolute, or relative to `base_dir`), or `modelId`: a catalog id
 //!   (`ui/public/catalog`), resolved to the file and name,
+//! - `modelLine` (optional): line of the definition in the file (the catalog entry's), for files that define the
+//!   name more than once,
 //! - `pinmap` (optional): `pinmap[k]` = index of the subcircuit pin our pin k connects to (as in
 //!   `model-params` fits); default identity. Subcircuit pins not reached by the map are tied to
 //!   ground through 1 GΩ (with a warning).
@@ -14,7 +16,6 @@
 //! SPICE element (`D`, `Q`, `M`, `J`) with the vendor card instead of the exported default card.
 
 use crate::catalog::{default_search_dirs, Catalog};
-use crate::deck::closure;
 use crate::parse::{DefRef, Library};
 use bs_engine::{Circuit, Diag};
 use std::collections::BTreeSet;
@@ -123,6 +124,13 @@ pub fn prepare_accurate(c: &Circuit, base_dir: &Path) -> Result<(String, Vec<Dia
 
 /// Like [`prepare_accurate`], with `AC 1` on the source `ac_source` (for `.ac`).
 pub fn prepare_accurate_ac(c: &Circuit, base_dir: &Path, ac_source: Option<&str>) -> Result<(String, Vec<Diag>), Vec<Diag>> {
+    prepare_inner(c, base_dir, ac_source, false)
+}
+
+/// `converted`: emit the converter's ngspice-native text of every vendor definition instead of the raw vendor text.
+/// Models whose raw text ngspice rejects (status `converted` in model-status, 36 k catalog entries: LTspice `Rser=` on
+/// inductors, PSpice `TABLE`, ...) only run this way; [`simulate_accurate`] falls back to it when the raw deck fails.
+fn prepare_inner(c: &Circuit, base_dir: &Path, ac_source: Option<&str>, converted: bool) -> Result<(String, Vec<Diag>), Vec<Diag>> {
     let mut diags = vec![];
     let mut errors = vec![];
     let mut cat: Option<Option<Catalog>> = None;
@@ -172,9 +180,15 @@ pub fn prepare_accurate_ac(c: &Circuit, base_dir: &Path, ac_source: Option<&str>
                 libs.len() - 1
             }
         };
-        let lib = &libs[li].1;
+        let lib = &mut libs[li].1;
         let fid = lib.file_index(path).unwrap_or(0);
-        let def = lib.find_subckt(model, Some(fid)).map(DefRef::Subckt).or_else(|| lib.find_model(model, Some(fid)).map(DefRef::Model));
+        // `modelLine` (the catalog entry's line) picks the definition the user chose when a file defines the name more
+        // than once (2,873 catalog entries: a broken MAX9922 at line 4, the working one at line 8); else the first one
+        let at_line = p.p.get("modelLine").and_then(|v| v.as_u64()).and_then(|ln| lib.at_line(fid, ln as usize)).filter(|d| match *d {
+            DefRef::Subckt(i) => lib.subckts[i].name.eq_ignore_ascii_case(model),
+            DefRef::Model(i) => lib.models[i].name.eq_ignore_ascii_case(model),
+        });
+        let def = at_line.or_else(|| lib.find_subckt(model, Some(fid)).map(DefRef::Subckt)).or_else(|| lib.find_model(model, Some(fid)).map(DefRef::Model));
         let Some(def) = def else {
             errors.push(err(format!("{}: no .subckt or .model named {} in {}.", p.id, model, path.display()), "Check the model name (bspice models parse <file> lists them).", &p.id));
             continue;
@@ -183,7 +197,16 @@ pub fn prepare_accurate_ac(c: &Circuit, base_dir: &Path, ac_source: Option<&str>
             errors.push(err(format!("{}: {} is encrypted ({m}, {}:{line}); ngspice cannot run it.", p.id, model, path.display()), "Pick an unencrypted model of the same part (the catalog lists PSpice versions too).", &p.id));
             continue;
         }
-        let deck = closure(lib, def);
+        // LTspice subcircuits use standard.bjt / .dio / ... models without an .include (Q2N2222, 1N4148)
+        let deck = crate::deck::closure_full(lib, def);
+        let lib: &Library = lib;
+        if !deck.implicit.is_empty() {
+            diags.push(warn(
+                format!("{}: {} uses {} from LTspice's standard library (loaded implicitly, as LTspice does).", p.id, model, deck.implicit.join(", ")),
+                "Nothing to do; add the vendor's own model file to the folder to use it instead.",
+                &p.id,
+            ));
+        }
         if let Some((f, l, m)) = &deck.encrypted {
             errors.push(err(format!("{}: {} contains an encrypted block ({m}, {}:{l}).", p.id, model, lib.display(*f)), "Pick an unencrypted model of the same part.", &p.id));
             continue;
@@ -192,9 +215,10 @@ pub fn prepare_accurate_ac(c: &Circuit, base_dir: &Path, ac_source: Option<&str>
             errors.push(err(format!("{}: {} uses `{n}` ({}:{l}), defined nowhere in the file or its includes.", p.id, model, lib.display(*f)), "Add the missing library to the model folder.", &p.id));
             continue;
         }
+        let deck = if converted { crate::convert::convert(lib, &deck, lib.files[fid].features.dialect()).deck } else { deck };
         let key = format!("{}|{}", path.display(), model.to_ascii_lowercase());
         if emitted.insert(key) {
-            defs.push_str(&format!("* vendor model {} from {}\n", model, path.display()));
+            defs.push_str(&format!("* vendor model {} from {}{}\n", model, path.display(), if converted { " (converted to ngspice syntax)" } else { "" }));
             for l in &deck.lines {
                 defs.push_str(l);
                 defs.push('\n');
@@ -239,17 +263,34 @@ pub fn prepare_accurate_ac(c: &Circuit, base_dir: &Path, ac_source: Option<&str>
                     }
                 }
                 let mut ties = vec![];
+                let mut case_pins = vec![];
+                let pin_names = lib.subckts[si].pins.clone();
                 let nodes: Vec<String> = nodes
                     .into_iter()
                     .enumerate()
                     .map(|(k, n)| {
                         n.unwrap_or_else(|| {
                             let nn = format!("{id_clean}_nc{k}");
-                            ties.push(format!("R{id_clean}_NC{k} {nn} 0 1e9\n"));
+                            // power-MOSFET thermal node (Infineon `drain gate source Tj Tcase`: volts = °C): the case
+                            // held at 25 °C like the validation benches; on 1 GΩ it floated and the models diverged
+                            // (V(D) = 4.8e10 V, "out of range for ^")
+                            if pin_names.get(k).map(|p| matches!(p.to_ascii_lowercase().as_str(), "tcase" | "tc" | "t_case" | "tamb" | "ta")).unwrap_or(false) {
+                                case_pins.push(pin_names[k].clone());
+                                inst.push_str(&format!("V{id_clean}_TC{k} {nn} 0 25\n"));
+                            } else {
+                                ties.push(format!("R{id_clean}_NC{k} {nn} 0 1e9\n"));
+                            }
                             nn
                         })
                     })
                     .collect();
+                if !case_pins.is_empty() {
+                    diags.push(warn(
+                        format!("{}: thermal pin {} of {} held at 25 °C (ideal heatsink).", p.id, case_pins.join(", "), model),
+                        "Draw the part with its own pins to model the heatsink.",
+                        &p.id,
+                    ));
+                }
                 if !ties.is_empty() {
                     diags.push(warn(
                         format!("{}: {} subcircuit pin(s) of {} are not connected by the pin map; tied to ground through 1 GΩ.", p.id, ties.len(), model),
@@ -475,13 +516,35 @@ pub fn simulate_accurate(json: &str, analysis: &str, params: &serde_json::Value,
     deck.push_str("
 .end
 ");
-    let w = bs_ngspice::run_ngspice(&deck, None).map_err(|e| {
-        // the user pressed Cancel (bs_ngspice::cancel): say so, not "failed"
-        if e.code == "NG_CANCELLED" {
-            return vec![Diag::error(bs_engine::codes::E_MODEL, e.message.clone(), e.fix.clone())];
+    let fail = |e: &bs_ngspice::NgError| Diag::error(bs_engine::codes::E_MODEL, format!("ngspice (accurate mode) failed: {}", if e.log.is_empty() { e.message.clone() } else { e.log.join(" | ") }), e.fix.clone());
+    let w = match bs_ngspice::run_ngspice(&deck, None) {
+        Ok(w) => w,
+        // the user pressed Cancel (bs_ngspice::cancel): say so, not "failed", and don't retry
+        Err(e) if e.code == "NG_CANCELLED" => return Err(vec![Diag::error(bs_engine::codes::E_MODEL, e.message.clone(), e.fix.clone())]),
+        Err(e) => {
+            // the raw vendor text failed: run the converter's ngspice-native text (what validation calls `converted`)
+            let (mut conv, d2) = prepare_inner(&c, base_dir, ac.as_deref(), true)?;
+            conv.push_str(&cards(&list));
+            conv.push_str(&card);
+            conv.push_str("\n.end\n");
+            match bs_ngspice::run_ngspice(&conv, None) {
+                Ok(w) => {
+                    let kept: Vec<Diag> = diags.iter().filter(|d| d.code == "W_SAVE_PROBES").cloned().collect();
+                    diags = d2;
+                    diags.extend(kept);
+                    diags.push(Diag::warning(
+                        bs_engine::codes::E_MODEL,
+                        format!("The vendor model text does not run in ngspice as written ({}); Simulate ran the BetterSPICE conversion of it to ngspice syntax.", crate::parse::shorten(&fail(&e).message, 200)),
+                        "Nothing to do; docs/MODELS.md (converter rules) lists what is rewritten.",
+                    ));
+                    deck = conv;
+                    w
+                }
+                Err(e2) if e2.code == "NG_CANCELLED" => return Err(vec![Diag::error(bs_engine::codes::E_MODEL, e2.message.clone(), e2.fix.clone())]),
+                Err(e2) => return Err(vec![fail(&e), Diag::error(bs_engine::codes::E_MODEL, format!("The converted model failed too: {}", fail(&e2).message), e2.fix.clone())]),
+            }
         }
-        vec![Diag::error(bs_engine::codes::E_MODEL, format!("ngspice (accurate mode) failed: {}", if e.log.is_empty() { e.message.clone() } else { e.log.join(" | ") }), e.fix.clone())]
-    })?;
+    };
     Ok(serde_json::json!({ "engine": "ngspice", "analysis": analysis, "netlist": deck, "waves": w, "diags": diags }))
 }
 

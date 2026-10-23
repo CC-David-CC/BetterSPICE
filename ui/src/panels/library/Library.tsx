@@ -8,17 +8,20 @@ import { activeTool } from '@/state/ui';
 import { Icon } from '@/shell/icons';
 import { getCommand, commandsVersion, runCommand } from '@/shell/commands';
 import { PartSym } from './symbols';
-import { chips, CHIPS, toggleChip, filterModels, loadCatalog, ensureKinds, ensureAll, totalModels, catalogLoading, countForKinds, whenIdle, type Model } from './catalog';
+import { chips, CHIPS, toggleChip, filterModels, loadCatalog, ensureKinds, ensureAll, totalModels, catalogLoading, catalogErrors, countForKinds, whenIdle, statusText, models, type Model } from './catalog';
 import { families, loadTaxonomy, shardKinds, partInfo, LEVEL_LABEL, type Family, type Subcategory, type TaxPart } from './taxonomy';
 import { VirtualList } from './VirtualList';
 import { examples, openExample, type ExampleEntry } from '@/panels/examples/data';
 import { MyPartsBody, placeLibraryItem } from './MyParts';
-import { placeModel } from '@/panels/model/ModelDialog';
+import { placeModel, placementOf } from '@/panels/model/ModelDialog';
 import { onEngineCaps, probeSimulates } from '@/engine/wasm';
 import { placePartPins, CATALOG } from '@/editor/symbols/index';
 import { userParts, userPartSvg, type UserPart } from '@/editor/userlib';
 
 const query = signal('');
+// QA hooks (tools/qa/library-place.mjs, library-perf.mjs): placement and search over the real catalog
+if (typeof location !== 'undefined' && new URLSearchParams(location.search).has('e2e'))
+  (window as unknown as { __bsLib: unknown }).__bsLib = { placementOf, filterModels, models, ensureAll, loadCatalog, chips, query };
 /** Engine capability list (type -> variants with physics); null until the WASM engine loaded. */
 const caps = signal<Record<string, string[]> | null>(null);
 onEngineCaps(c => { caps.value = c; });
@@ -74,11 +77,12 @@ function VariantGrid({ sub }: { sub: Subcategory }) {
 }
 
 function ModelRow({ m }: { m: Model }) {
-  const st = m.status === 'ok' ? 'Verified' : m.status === 'enc' ? 'Encrypted, runs in ngspice only' : 'Converted from another dialect';
+  const st = statusText(m);
+  const bad = !!m.issue || m.status === 'bad' || m.status === 'enc';
   return (
-    <button class="mrow" title={`Place ${m.mpn}`} onClick={() => { void placeModel(m); }}>
-      <b>{m.mpn}</b><span class="d">{m.desc}{m.mfr ? ' · ' + m.mfr : ''}</span>
-      <em class="tag">{m.dialect}</em><i class={'st ' + m.status} title={st} aria-label={st} />
+    <button class={'mrow' + (m.issue ? ' issue' : '')} title={`Place ${m.mpn}${bad ? `. ${st}` : ''}`} onClick={() => { void placeModel(m); }}>
+      <b>{m.mpn}</b><span class="d">{m.issue ? m.issue : <>{m.desc}{m.mfr ? ' · ' + m.mfr : ''}{m.origin ? ' · ' + m.origin : ''}</>}</span>
+      <em class="tag">{m.dialect}</em><i class={'st ' + (m.issue ? 'bad' : m.status)} title={st} aria-label={st} />
     </button>
   );
 }
@@ -178,6 +182,8 @@ const results = computed<Row[]>(() => {
   }
   const ms = filterModels(q, q ? null : sa?.kinds ?? null, chips.value);
   const ld = catalogLoading.value;
+  const ce = catalogErrors.value;
+  if (ce.length) rows.push({ k: 'h', text: `${ce.length} catalog file${ce.length > 1 ? 's' : ''} did not load, so some models are missing: ${ce.slice(0, 2).join('; ')}` });
   rows.push({ k: 'h', text: `Models · ${fmtCount(ms.length)}${ld ? ` · loading catalog ${ld.done} of ${ld.total}` : ''}` });
   for (const m of ms) rows.push({ k: 'm', m });
   return rows;

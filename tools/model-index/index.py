@@ -198,6 +198,43 @@ PROTECT_RE = re.compile(r"\.protect(?![A-Za-z])", re.I)
 ENC_RE = re.compile(r"LTspice Encrypted|\$CDNENCSTART|\.protect\b|Begin Encrypted|ENCRYPTED BLOCK|\*\s*encrypted", re.I)
 
 
+MFG_ALIASES = {"diodesinc": "Diodes Incorporated", "diodes": "Diodes Incorporated", "onsemi": "ON Semiconductor",
+               "on semi": "ON Semiconductor", "on": "ON Semiconductor", "nsc": "Texas Instruments (National)",
+               "national": "Texas Instruments (National)", "national semi": "Texas Instruments (National)",
+               "ti": "Texas Instruments", "texas": "Texas Instruments", "texas instruments inc": "Texas Instruments",
+               "linear technology corporation": "Analog Devices (Linear Technology)", "ltc": "Analog Devices (Linear Technology)",
+               "linear tech": "Analog Devices (Linear Technology)", "adi": "Analog Devices", "st": "STMicroelectronics",
+               "stmicro": "STMicroelectronics", "ir": "International Rectifier", "irf": "International Rectifier",
+               "aos": "Alpha & Omega", "alpha omega": "Alpha & Omega", "ussr": "USSR", "nxp semiconductors": "NXP",
+               "philips semiconductors": "Philips", "linear systems": "Linear Systems", "vishay siliconix": "Vishay (Siliconix)"}
+_CANON = {v.lower(): VENDOR_ALIASES.get(v, v) for v in VENDORS}
+
+
+def norm_vendor(name):
+    """One spelling per manufacturer: `rohm`, `ROHM` -> Rohm, `International_Rectifier` -> International Rectifier,
+    `DiodesInc` -> Diodes Incorporated, `NSC` -> Texas Instruments (National). Unknown names keep their own spelling
+    with underscores turned into spaces (title-cased when they were all lower or all upper case)."""
+    if not name:
+        return None
+    n = re.sub(r"\s+", " ", name.replace("_", " ").strip().strip('"').strip())
+    if not n:
+        return None
+    low = n.lower().rstrip(".")
+    low = re.sub(r"\b(inc|corp|corporation|co|ltd|gmbh|ag)\b\.?", "", low).strip(" ,.")
+    if low in MFG_ALIASES:
+        return MFG_ALIASES[low]
+    if low in _CANON:
+        return _CANON[low]
+    if n in VENDOR_ALIASES:
+        return VENDOR_ALIASES[n]
+    for v in sorted(_CANON, key=len, reverse=True):  # "Infineon Technologies" -> Infineon
+        if len(v) > 3 and low.startswith(v + " ") and "(" not in low:
+            return _CANON[v]
+    if n.islower() or (n.isupper() and len(n) > 4):
+        n = n.title()
+    return n
+
+
 def find_vendor(text_head, path):
     parts = path.replace("\\", "/").split("/")
     for i, p in enumerate(parts):
@@ -225,7 +262,7 @@ SUB_PATTERNS = [
 ]
 MOSFET_NAME = re.compile(r"^(IPP|IPB|IPD|IPA|IPW|IPI|IPT|IPZ|IPL|IPN|ISC|ISZ|BSC|BSZ|BSS|BSP|BSD|BSO|BSF|IRF|IRL|IRFB|IRFP|IRFS|IRFR|IRFU|IRLR|IRLB|SPP|SPB|SPA|SPD|SPW|SPI|STP|STB|STD|STF|STW|STL|STH|FDP|FDS|FDD|FDB|FDN|FDC|FDMS|FDMC|FQP|FQD|FQA|AO\d|AON|AOD|AOT|SI\d|SIR|SIS|SIA|SQ[JSDM]|NTD|NTB|NTMFS|NVD|NVMFS|DMN|DMP|DMG|CSD|TK\d|TPH|TPN|TPC|TPW|EPC|GS6|IGT|IGO|IGLD|SCT|C2M|C3M|UJ\d|NVH|NTH|IXF|IXT|PSMN|BUK|PMV|PMN|2N7|NX\d)", re.I)
 PCH_NAME = re.compile(r"(\dP\d|^IRF9|^IRFR9|^IRFU9|^IRLML6402|^IRLML2244|^BSS84|^BSS83P|^DMP|^AO\d\d0[1-9]$|^AO34|^FDN3\d\dP|^FDS\d+P|^NTR41|^SI\d+\w*DS?P|P-?CH|PMOS|^SQ\w+EP)", re.I)
-TVS_NAME = re.compile(r"^(SMAJ|SMBJ|SMCJ|SMDJ|P4SMA|P6SMB|P6KE|1\.5KE|1\.5SMC|BZW|BZT|SA\d|SMF\d|TPSM|ESD\d|PESD|TVS|5KP|15KP|SMLJ|LCE|TPD\d)", re.I)
+TVS_NAME = re.compile(r"^(SMAJ|SMBJ|SMCJ|SMDJ|P4SMA|P6SMB|P6KE|1\.5KE|1\.5SMC|BZW|BZT|SA\d|SMF\d|TPSM|ESD\d|PESD|TVS(?!OP)|5KP|15KP|SMLJ|LCE|TPD\d)", re.I)  # TVSOP = TI package parasitics
 SUB_BY_PINNAMES = [
     ("nmos", {"d", "g", "s"}), ("npn", {"c", "b", "e"}),
 ]
@@ -247,7 +284,7 @@ def classify_model(mtype, name, params):
         n = name.upper()
         if re.match(r"(LED|L-|LTST|LTL|SML|HLMP|KP-|KA-|WP\d|NSPW|NSSM|QTLP|LXHL|LUXEON|CREE|XPE|XRE|LW|LR|LY|LG|LS|LB)", n) or "LED" in n:
             return "led"
-        if re.match(r"(BZX|BZT|BZV|BZD|1N47\d\d|1N52\d\d|1N53\d\d|1N59\d\d|1N46\d\d|1N7\d\d$|1N9\d\d|MMSZ|MMBZ|ZMM|ZPD|DZ\d|BZY|BZW|PLVA|UDZ|EDZ|TZM|ZM\d|SMAJ|SMBJ|SMCJ|P6KE|1\.5KE|P4SMA|SA\d|SMF\d|ESD\d|TVS|PESD|SMDJ|TPSM)", n):
+        if re.match(r"(BZX|BZT|BZV|BZD|1N47\d\d|1N52\d\d|1N53\d\d|1N59\d\d|1N46\d\d|1N7\d\d$|1N9\d\d|MMSZ|MMBZ|ZMM|ZPD|DZ\d|BZY|BZW|PLVA|UDZ|EDZ|TZM|ZM\d|SMAJ|SMBJ|SMCJ|P6KE|1\.5KE|P4SMA|SA\d|SMF\d|ESD\d|TVS(?!OP)|PESD|SMDJ|TPSM)", n):
             return "zener"
         if re.match(r"(BAT|BAS[1-9]?[0-9]?[- ]?[0-9]*S|SS\d|1N58\d\d|1N57\d\d|1N6263|SB\d|SR\d|MBR|MBRS|SK\d|STPS|PMEG|RB\d|BAT\d|CUS\d|SBR|B\d\d0|SBRT|NSR|DSS|RSX|10BQ|30BQ|40BQ|VS-\d|SL\d\d|PDS|DFLS|CDBA|CMS\d|CRS\d|SDM|BYS|SD\d)", n):
             return "schottky"
@@ -266,13 +303,55 @@ def classify_model(mtype, name, params):
     return None  # R, C, L, SW, CORE, ... not catalogued as devices
 
 
+# Pin counts a subcircuit of a kind can have. A kind is a placement promise (the library draws an op-amp symbol and
+# wires five pins), so a 4-pin "op-amp" building block or a 14-pin quad is listed as `other` and placed with its own
+# pins. `bspice models check` (kind_suspect) uses the same table.
+KIND_PINS = {"diode": (2, 4), "zener": (2, 4), "schottky": (2, 4), "led": (2, 4), "npn": (3, 6), "pnp": (3, 6),
+             "nmos": (3, 7), "pmos": (3, 7), "jfet": (3, 4), "opamp": (5, 12), "comparator": (4, 10),
+             "regulator": (2, 40), "reference": (2, 10), "timer": (6, 16)}
+
+
 def classify_subckt(name, pins, inner_kinds, header):
+    k = classify_subckt_raw(name, pins, inner_kinds, header)
+    lo, hi = KIND_PINS.get(k, (0, 10 ** 6))
+    return k if lo <= len(pins) <= hi else "other"
+
+
+OPAMP_PIN_ROLES = [r"^(in\+|\+in|inp|in_p|vinp|vin\+|non_?inv\w*|ninv|noninv|plus|vp|ip|\+)$",
+                   r"^(in-|-in|inn|in_n|inm|vinn|vinm|vin-|inv\w*|minus|vn|im|-)$",
+                   r"^(out|vout|output|vo|o)$",
+                   r"^(v\+|vcc|vdd|vs\+|\+vs|vpos|vs|vsp|v_pos|pos|supp\+|vplus|\+v|avdd)$",
+                   r"^(v-|vee|vss|vs-|-vs|vneg|vsn|v_neg|neg|gnd|supp-|vminus|-v|avss)$"]
+
+
+def opamp_pins(pins):
+    """Five pins named like an op-amp's (in+, in-, out, v+, v-; the UI's pinroles.ts uses the same names)."""
+    if len(pins) != 5:
+        return False
+    left = [p.strip() for p in pins]
+    for rx in OPAMP_PIN_ROLES:
+        hits = [p for p in left if re.match(rx, p, re.I)]
+        if len(hits) != 1:
+            return False
+        left.remove(hits[0])
+    return True
+
+
+def classify_subckt_raw(name, pins, inner_kinds, header):
     n = name.upper()
     for kind, rx in SUB_PATTERNS:
         if rx.search(n):
             if kind == "opamp" and len(pins) < 3:
                 continue
+            # LT1xxx / LTC1xxx / MAX4xxx name both regulators and op-amps: op-amp pin names decide (LT1028 is an op-amp)
+            if kind == "regulator" and opamp_pins(pins):
+                return "opamp"
             return kind
+    if opamp_pins(pins):
+        return "opamp"
+    # a MOSFET in a file whose header talks about regulators is still a MOSFET (FQD5N20L in an onsemi regulator zip)
+    if len(pins) in (3, 4, 5) and MOSFET_NAME.search(n) and (not inner_kinds or inner_kinds & {"nmos", "pmos"}):
+        return "pmos" if PCH_NAME.search(n) or "pmos" in inner_kinds and "nmos" not in inner_kinds else "nmos"
     h = header.lower()
     for word, kind in (("comparator", "comparator"), ("operational amplifier", "opamp"), ("op amp", "opamp"),
                        ("opamp", "opamp"), ("voltage reference", "reference"), ("shunt regulator", "reference"),
@@ -322,10 +401,14 @@ def scan_file(src_name, root, path, out, stats):
     stats["files"] += 1
     stats["enc_" + enc] += 1
     dialect = detect_dialect(text, path)
-    # file-level flag only when the marker sits in the header (first lines); inside a file the marker flags just the
-    # definition that contains it, so plain models next to encrypted ones in a shared library stay usable
-    file_encrypted = bool(ENC_RE.search(NL.join(text[:4000].split(NL)[:12])))
-    vendor_file = find_vendor(text[:4000], rel if src_name != "kicad" else rel)
+    # file-level flag only for whole-file encryption (LTspice "Encrypted File": nothing in it is readable); every other
+    # marker ($CDNENCSTART, .protect, hex payloads) flags just the definition that contains it, or uses one that does
+    # (propagated below), so plain models next to encrypted ones in a shared library stay usable. The old header test
+    # flagged every definition of a TI library whose first subcircuit started with $CDNENCSTART.
+    file_encrypted = bool(re.search(r"LTspice Encrypted", NL.join(text[:4000].split(NL)[:12]), re.I))
+    top_protect = False
+    file_entries = []
+    vendor_file = norm_vendor(find_vendor(text[:4000], rel))
     last_comment = ""
     header_lines = []
     stack = []  # open subckts: dict
@@ -334,6 +417,12 @@ def scan_file(src_name, root, path, out, stats):
         st = s.strip()
         if not st:
             continue
+        if top_protect and not stack:
+            # HSPICE .protect ... .unprotect around whole definitions: the parser cannot see inside either
+            if re.match(r"\.unprotect\b", st, re.I):
+                top_protect = False
+            elif not CARD_RE.match(st):
+                continue
         if st.startswith("*") or st.startswith("$") or st.startswith(";") or st.startswith("//"):
             c = st.lstrip("*$;/ ").strip()
             if c and not set(c) <= set("-=*#_~ "):
@@ -343,11 +432,15 @@ def scan_file(src_name, root, path, out, stats):
             if stack and ENC_RE.search(st):
                 stack[-1]["encrypted"] = True
             continue
+        if not stack and PROTECT_RE.match(st):
+            top_protect = True
+            continue
         m = CARD_RE.match(strip_inline_comment(st))
         if m:
             card, name, rest = m.group(1).lower(), m.group(2), m.group(3)
             if card == "model":
-                mm = re.match(r"\s*\(?\s*([A-Za-z]+)\s*(.*)$", rest)
+                # the type is a whole word: XSPICE digital types (d_flop, d_and, ...) are not diodes
+                mm = re.match(r"\s*\(?\s*([A-Za-z_]\w*)\s*(.*)$", rest)
                 if mm:
                     mtype, params = mm.group(1), mm.group(2)
                     # LTspice "ako:" form, PSpice "AKO:" form
@@ -356,27 +449,22 @@ def scan_file(src_name, root, path, out, stats):
                     kind = classify_model(mtype, name, params)
                     if stack:
                         stack[-1]["inner"].add(kind) if kind else None
+                        if kind:
+                            stack[-1]["mkinds"][name.lower()] = kind
                         continue
                     if kind is None:
                         stats["models_ignored"] += 1
                         continue
                     mfg = re.search(r"\bmfg\s*=\s*(?:\"([^\"]+)\"|([^\s)]+))", params, re.I)
                     mfg_name = (mfg.group(1) or mfg.group(2)).strip() if mfg else None
-                    vendor = (VENDOR_ALIASES.get(mfg_name, mfg_name) if mfg_name else None) or vendor_file
-                    e = entry(src_name, rel, ln, name, kind, vendor, dialect, file_encrypted, [], last_comment,
+                    vendor = norm_vendor(mfg_name) or vendor_file
+                    e = entry(src_name, rel, ln, name, kind, vendor, dialect, file_encrypted or top_protect, [], last_comment,
                               "model:" + mtype.upper())
                     e["_h"] = text_hash([s])
                     out.append(e)
             else:
-                toks = rest.split()
-                pins = []
-                for tok in toks:
-                    tl = tok.lower()
-                    if "=" in tok or tl.startswith("params:") or tl in ("params", "optional:", "text:"):
-                        break
-                    pins.append(tok)
-                stack.append({"name": name, "pins": pins, "line": ln, "inner": set(), "comment": last_comment,
-                              "encrypted": False, "li": li})
+                stack.append({"name": name, "pins": header_pins(rest), "line": ln, "inner": set(), "comment": last_comment,
+                              "encrypted": top_protect, "li": li, "xrefs": set(), "mkinds": {}, "first_m": None})
             last_comment = ""
             continue
         if stack and PROTECT_RE.match(st):
@@ -386,21 +474,97 @@ def scan_file(src_name, root, path, out, stats):
                 sc = stack.pop()
                 if not stack:
                     header = " ".join(header_lines) + " " + sc["comment"]
-                    kind = classify_subckt(sc["name"], sc["pins"], sc["inner"], header)
+                    kind = main_polarity(sc, classify_subckt(sc["name"], sc["pins"], sc["inner"], header))
                     e = entry(src_name, rel, sc["line"], sc["name"], kind, vendor_file, dialect,
                               file_encrypted or sc["encrypted"], sc["pins"], sc["comment"], "subckt")
                     e["_h"] = text_hash([x[1] for x in lines[sc["li"]:li + 1]])
+                    e["_x"] = sc["xrefs"]
                     out.append(e)
+                    file_entries.append(e)
+                elif sc["encrypted"]:
+                    stack[-1]["encrypted"] = True
             continue
+        if stack and st[:1] in "mM" and stack[-1]["first_m"] is None:
+            stack[-1]["first_m"] = mos_model_token(st)
+        if stack and st[:1] in "xX":
+            r = x_target(st)
+            if r:
+                stack[0]["xrefs"].add(r)
         if stack and not stack[-1]["encrypted"] and len(st) > 60 and re.fullmatch(r"[0-9A-Fa-f ]+", st):
             stack[-1]["encrypted"] = True  # hex payload = encrypted body
     for sc in stack:  # unterminated subckts (common in encrypted files)
         header = " ".join(header_lines) + " " + sc["comment"]
-        kind = classify_subckt(sc["name"], sc["pins"], sc["inner"], header)
+        kind = main_polarity(sc, classify_subckt(sc["name"], sc["pins"], sc["inner"], header))
         e = entry(src_name, rel, sc["line"], sc["name"], kind, vendor_file, dialect, file_encrypted or sc["encrypted"],
                   sc["pins"], sc["comment"], "subckt")
         e["_h"] = text_hash([x[1] for x in lines[sc["li"]:]][:20000])
+        e["_x"] = sc["xrefs"]
         out.append(e)
+        file_entries.append(e)
+    # a subcircuit that instantiates an encrypted subcircuit of the same file is just as unusable outside PSpice
+    enc = {e["mpn"].lower() for e in file_entries if e["encrypted"]}
+    changed = bool(enc)
+    while changed:
+        changed = False
+        for e in file_entries:
+            if not e["encrypted"] and any(x in enc for x in e["_x"]):
+                e["encrypted"] = True
+                enc.add(e["mpn"].lower())
+                changed = True
+    for e in file_entries:
+        del e["_x"]
+
+
+def mos_model_token(card):
+    """Model name of an `M` card: the last word before `k=v` parameters that is not a number."""
+    toks = strip_inline_comment(card).split()
+    head = []
+    for t in toks[1:]:
+        if "=" in t:
+            break
+        head.append(t)
+    for t in reversed(head):
+        if not re.fullmatch(r"[-+]?[\d.]+([eE][-+]?\d+)?[a-zA-Z]*", t):
+            return t.lower()
+    return None
+
+
+def main_polarity(sc, kind):
+    """A MOSFET subcircuit's channel is the one of its first transistor's model: Vishay macros define an NMOS and a
+    PMOS model (the second is a body trick), so `Si2367DS` (P-channel) was listed as nmos and drawn as an N-MOSFET."""
+    if kind in ("nmos", "pmos") and sc.get("first_m"):
+        k = sc["mkinds"].get(sc["first_m"])
+        if k in ("nmos", "pmos"):
+            return k
+    return kind
+
+
+def header_pins(rest):
+    """Pins of a `.subckt name ...` header (the text after the name): stops at `PARAMS:`, `OPTIONAL:`, `TEXT:`, a
+    `k=v` / `k = v` parameter (LTspice bare parameters, spaced `=`), or a SIMetrix `{k=v}` group, like bs-models'
+    parse_subckt_header. `tt =200n` used to list `tt` as a pin."""
+    toks = rest.split()
+    pins = []
+    for i, tok in enumerate(toks):
+        tl = tok.lower()
+        if "=" in tok or tok.startswith("{") or tl.startswith("params:") or tl in ("params", "optional:", "text:"):
+            break
+        if i + 1 < len(toks) and toks[i + 1].startswith("="):
+            break
+        pins.append(tok)
+    return pins
+
+
+def x_target(card):
+    """Subcircuit name of an `X` instance card: the last token before `PARAMS:` / `k=v` parameters."""
+    toks = strip_inline_comment(card).split()
+    out = None
+    for tok in toks[1:]:
+        tl = tok.lower()
+        if "=" in tok or tl.startswith("params:") or tok.startswith("{"):
+            break
+        out = tok
+    return out.lower() if out else None
 
 
 def entry(src, rel, line, name, kind, vendor, dialect, encrypted, pins, comment, typ):
@@ -556,6 +720,12 @@ def main():
     }
     with open(os.path.join(a.out, "categories.json"), "w", encoding="utf-8", newline="\n") as fh:
         json.dump(cats, fh, ensure_ascii=False, indent=1)
+    # keep the validation status / check issues on the rebuilt shards (bake.py; -I keeps HERE off sys.path)
+    import importlib.util
+    spec = importlib.util.spec_from_file_location("bake", os.path.join(HERE, "bake.py"))
+    bake_mod = importlib.util.module_from_spec(spec)
+    spec.loader.exec_module(bake_mod)
+    bake_mod.bake(a.out, os.path.join(HERE, "check-report.json"))
     print(f"\n{len(entries)} definitions from {stats['files']} files in {time.time() - t0:.1f}s")
     print("kinds:    " + ", ".join(f"{k} {v}" for k, v in cats["kinds"].items()))
     print("dialects: " + ", ".join(f"{k} {v}" for k, v in cats["dialects"].items()))

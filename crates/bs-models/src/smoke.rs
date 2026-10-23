@@ -1,0 +1,357 @@
+//! `bspice models smoke`: does a catalog model simulate the way the user gets it? Each sampled entry is placed like the
+//! library places it (device type + pin map from model-params, else the subcircuit's own pins as an IC box), wired
+//! into a small working circuit for its kind (diode forward bias, transistor switch, op-amp buffer, LDO with a load,
+//! shunt reference, ...), and run through the accurate path (`simulate_accurate`, `.op`, the real vendor model in
+//! ngspice). Each run is its own process (`models smoke-one`), so a hanging or crashing model cannot stop the sweep.
+
+use crate::catalog::{Catalog, Entry};
+use serde_json::{json, Map, Value};
+use std::collections::BTreeMap;
+use std::path::{Path, PathBuf};
+use std::sync::atomic::{AtomicUsize, Ordering};
+use std::sync::Mutex;
+use std::time::{Duration, Instant};
+
+/// How the library places an entry: device type, variant and pin map (None for an IC box with identity pins).
+pub fn placement(e: &Entry, fit: Option<&Value>) -> (String, Option<String>, Option<Vec<usize>>) {
+    let fit_type = fit.and_then(|f| f.get("type")).and_then(|t| t.as_str()).filter(|t| !t.is_empty());
+    let mut variant = fit.and_then(|f| f.get("variant")).and_then(|t| t.as_str()).map(|s| s.to_string());
+    let pinmap: Option<Vec<usize>> = fit.and_then(|f| f.get("pinmap")).and_then(|p| p.as_array()).map(|a| a.iter().filter_map(|x| x.as_u64().map(|u| u as usize)).collect());
+    let class = fit.and_then(|f| f.get("class")).and_then(|c| c.as_str()).unwrap_or("");
+    if !e.is_subckt() {
+        let t = match e.model_type() {
+            "D" => if e.kind == "led" { "led" } else { "diode" },
+            "NPN" => "npn",
+            "PNP" | "LPNP" => "pnp",
+            "NMOS" => "nmos",
+            "PMOS" => "pmos",
+            "VDMOS" => if e.kind == "pmos" { "pmos" } else { "nmos" },
+            "NJF" | "NMF" => "njf",
+            "PJF" | "PMF" => "pjf",
+            _ => "subckt",
+        };
+        return (fit_type.filter(|_| class != "accurate-only").unwrap_or(t).to_string(), variant, None);
+    }
+    match (fit_type, pinmap) {
+        (Some(t), Some(pm)) if class != "accurate-only" => {
+            // UI rule (fits.ts): a 2-pin shunt reference is drawn as the 2-pin series symbol
+            if t == "vref" && variant.as_deref() == Some("shunt") && pm.len() == 2 {
+                variant = None;
+            }
+            // UI rule (placementOf): a reference / regulator whose fit drops a pin is placed as its own IC box
+            if (t == "vref" || t == "reg") && pm.len() < e.pins.len() {
+                return ("subckt".into(), None, None);
+            }
+            (t.to_string(), variant, Some(pm))
+        }
+        _ => ("subckt".into(), None, None),
+    }
+}
+
+/// Device pin count for the bench (pins.ts order).
+fn device_pins(t: &str, variant: Option<&str>) -> usize {
+    match (t, variant) {
+        ("diode" | "led", _) => 2,
+        ("npn" | "pnp" | "njf" | "pjf", _) => 3,
+        ("nmos" | "pmos", Some("4pin")) => 4,
+        ("nmos" | "pmos", _) => 3,
+        ("opamp", Some("3pin")) => 3,
+        ("opamp", Some("8pin")) => 7,
+        ("opamp", Some("sd")) => 6,
+        ("opamp" | "comparator", _) => 5,
+        ("vref", Some("shunt")) => 3,
+        ("vref", _) => 2,
+        ("reg", _) => 3,
+        ("timer555", _) => 8,
+        _ => 0,
+    }
+}
+
+/// A `.bsc` with one vendor part (id DUT) in a working circuit for its type. Nets sit on the x axis (net k at x = 4k,
+/// net 0 = ground); `checks` are (net label, min V, max V) the operating point must satisfy.
+pub fn bench(e: &Entry, t: &str, variant: Option<&str>, pinmap: Option<&[usize]>, vs: f64) -> (String, Vec<(String, f64, f64)>) {
+    let mut parts: Vec<Value> = vec![];
+    let mut labels: Vec<Value> = vec![];
+    let pt = |n: usize| json!([n as i32 * 4, 0]);
+    let mut nets_used = 1usize;
+    let mut new_net = |name: &str, labels: &mut Vec<Value>| {
+        let k = nets_used;
+        nets_used += 1;
+        labels.push(json!({ "name": name, "at": [k as i32 * 4, 0] }));
+        k
+    };
+    let vsrc = |parts: &mut Vec<Value>, id: &str, plus: usize, v: f64| parts.push(json!({ "id": id, "type": "vdc", "pins": [pt(plus), pt(0)], "p": { "v": v } }));
+    let res = |parts: &mut Vec<Value>, id: &str, a: usize, b: usize, r: f64| parts.push(json!({ "id": id, "type": "res", "pins": [pt(a), pt(b)], "p": { "r": r } }));
+    let mut p = Map::new();
+    p.insert("model".into(), json!(e.mpn));
+    p.insert("lib".into(), json!(e.file));
+    p.insert("libSource".into(), json!(e.source));
+    p.insert("modelId".into(), json!(e.id));
+    p.insert("modelLine".into(), json!(e.line));
+    if let Some(pm) = pinmap {
+        p.insert("pinmap".into(), json!(pm));
+    }
+    let mut checks = vec![];
+    let dut_pins: Vec<usize> = match t {
+        "diode" | "led" => {
+            let (s, a) = (new_net("VS", &mut labels), new_net("A", &mut labels));
+            vsrc(&mut parts, "V1", s, 5.0);
+            res(&mut parts, "R1", s, a, 1000.0);
+            checks.push(("A".into(), 0.05, 4.95));
+            vec![a, 0]
+        }
+        "npn" | "pnp" => {
+            let (s, c, b) = (new_net("VS", &mut labels), new_net("C", &mut labels), new_net("B", &mut labels));
+            if t == "npn" {
+                vsrc(&mut parts, "V1", s, 5.0);
+                res(&mut parts, "RC", s, c, 1000.0);
+                res(&mut parts, "RB", s, b, 100e3);
+                checks.push(("C".into(), -0.1, 4.999));
+                vec![c, b, 0]
+            } else {
+                vsrc(&mut parts, "V1", s, 5.0);
+                res(&mut parts, "RC", c, 0, 1000.0);
+                res(&mut parts, "RB", b, 0, 100e3);
+                checks.push(("C".into(), 0.001, 5.1));
+                vec![c, b, s]
+            }
+        }
+        "nmos" | "pmos" | "njf" | "pjf" => {
+            let (s, d, g) = (new_net("VS", &mut labels), new_net("D", &mut labels), new_net("G", &mut labels));
+            let n_ch = t == "nmos" || t == "njf";
+            vsrc(&mut parts, "V1", s, 10.0);
+            let vg = match t {
+                "nmos" => 10.0,
+                "pmos" => 0.0,
+                _ => 0.0, // JFETs conduct at Vgs = 0
+            };
+            vsrc(&mut parts, "VG", g, if t == "pjf" { 10.0 } else { vg });
+            let mut pins = if n_ch {
+                res(&mut parts, "RD", s, d, 1000.0);
+                checks.push(("D".into(), -0.1, 9.99));
+                vec![d, g, 0]
+            } else {
+                res(&mut parts, "RD", d, 0, 1000.0);
+                checks.push(("D".into(), 0.01, 10.1));
+                vec![d, g, s]
+            };
+            if device_pins(t, variant) == 4 {
+                pins.push(pins[2]);
+            }
+            pins
+        }
+        "opamp" | "comparator" => {
+            let (vp, vn, inp, out) = (new_net("VP", &mut labels), new_net("VN", &mut labels), new_net("INP", &mut labels), new_net("OUT", &mut labels));
+            vsrc(&mut parts, "VP1", vp, if t == "opamp" { vs } else { 5.0 });
+            vsrc(&mut parts, "VN1", vn, if t == "opamp" { -vs } else { 0.0 });
+            if t == "opamp" {
+                vsrc(&mut parts, "VI", inp, 1.0);
+                res(&mut parts, "RL", out, 0, 10e3);
+                checks.push(("OUT".into(), 0.9, 1.1));
+                // in+ in- out v+ v-: unity buffer (in- = out)
+                vec![inp, out, out, vp, vn]
+            } else {
+                let inn = new_net("INN", &mut labels);
+                vsrc(&mut parts, "VI", inp, 3.0);
+                vsrc(&mut parts, "VR", inn, 2.0);
+                res(&mut parts, "RP", vp, out, 10e3);
+                checks.push(("OUT".into(), 2.5, 5.2));
+                vec![inp, inn, out, vp, vn]
+            }
+        }
+        "reg" => {
+            let (vin, out) = (new_net("VIN", &mut labels), new_net("OUT", &mut labels));
+            vsrc(&mut parts, "V1", vin, 12.0);
+            res(&mut parts, "RL", out, 0, 1000.0);
+            checks.push(("OUT".into(), 0.5, 12.0));
+            vec![vin, out, 0]
+        }
+        "vref" if variant == Some("shunt") => {
+            let (s, k) = (new_net("VS", &mut labels), new_net("K", &mut labels));
+            vsrc(&mut parts, "V1", s, 12.0);
+            res(&mut parts, "R1", s, k, 2200.0);
+            checks.push(("K".into(), 0.5, 11.9));
+            vec![k, 0, k]
+        }
+        "vref" => {
+            // 2-pin series symbol on a shunt part: cathode (out) through 2.2 kΩ from 12 V
+            let (s, k) = (new_net("VS", &mut labels), new_net("K", &mut labels));
+            vsrc(&mut parts, "V1", s, 12.0);
+            res(&mut parts, "R1", s, k, 2200.0);
+            checks.push(("K".into(), 0.5, 11.9));
+            vec![k, 0]
+        }
+        _ => {
+            // IC box / timer: every pin to ground through 1 MΩ, the first pin also fed from 5 V through 10 kΩ
+            let n = if t == "subckt" { e.pins.len() } else { device_pins(t, variant) };
+            let s = new_net("VS", &mut labels);
+            vsrc(&mut parts, "V1", s, 5.0);
+            (0..n)
+                .map(|k| {
+                    let net = new_net(&format!("P{k}"), &mut labels);
+                    res(&mut parts, &format!("RP{k}"), net, 0, 1e6);
+                    if k == 0 {
+                        res(&mut parts, "RS", s, net, 10e3);
+                    }
+                    net
+                })
+                .collect()
+        }
+    };
+    let mut dut_pins = dut_pins;
+    while t != "subckt" && dut_pins.len() < device_pins(t, variant) {
+        // extra pins of a variant (offset null, shutdown): 1 MΩ to ground, like the validation benches
+        let k = dut_pins.len();
+        let net = new_net(&format!("X{k}"), &mut labels);
+        res(&mut parts, &format!("RX{k}"), net, 0, 1e6);
+        dut_pins.push(net);
+    }
+    if t == "subckt" {
+        let pinout: Vec<String> = (0..dut_pins.len()).map(|k| format!("p{k}:{}", if k % 2 == 0 { "l" } else { "r" })).collect();
+        p.insert("pinout".into(), json!(pinout.join(" ")));
+    }
+    let mut dut = json!({ "id": "DUT", "type": t, "pins": dut_pins.iter().map(|&n| pt(n)).collect::<Vec<_>>(), "p": p });
+    if let Some(v) = variant {
+        dut["variant"] = json!(v);
+    }
+    parts.push(dut);
+    parts.push(json!({ "id": "GND", "type": "gnd", "pins": [pt(0)] }));
+    let doc = json!({ "bsc": 1, "name": format!("smoke {}", e.mpn), "parts": parts, "wires": [], "labels": labels });
+    (doc.to_string(), checks)
+}
+
+/// `models smoke-one <file.bsc.json> <checks.json>`: run one bench, print a JSON verdict.
+pub fn smoke_one(bsc: &Path) -> i32 {
+    let txt = std::fs::read_to_string(bsc).unwrap_or_default();
+    let v: Value = serde_json::from_str(&txt).unwrap_or(Value::Null);
+    let doc = v.get("doc").and_then(|d| d.as_str()).unwrap_or("");
+    let checks: Vec<(String, f64, f64)> = serde_json::from_value(v.get("checks").cloned().unwrap_or(json!([]))).unwrap_or_default();
+    let out = match crate::accurate::simulate_accurate(doc, "op", &json!({}), Path::new(".")) {
+        Err(d) => json!({ "ok": false, "stage": "run", "error": d.iter().map(|x| x.message.clone()).collect::<Vec<_>>().join(" | ") }),
+        Ok(r) => {
+            let waves: bs_ngspice::NgWaves = serde_json::from_value(r["waves"].clone()).unwrap_or_default();
+            let mut bad = vec![];
+            let mut got = Map::new();
+            for (n, lo, hi) in &checks {
+                match waves.get(&format!("V({})", n.to_ascii_uppercase())).and_then(|s| s.values.first().copied()) {
+                    Some(x) if x.is_finite() && x >= *lo && x <= *hi => {
+                        got.insert(n.clone(), json!(x));
+                    }
+                    Some(x) => {
+                        got.insert(n.clone(), json!(x));
+                        bad.push(format!("V({n}) = {x:.4} outside {lo}..{hi}"));
+                    }
+                    None => bad.push(format!("no V({n})")),
+                }
+            }
+            let nan = waves.series.iter().any(|s| s.values.iter().any(|x| !x.is_finite()));
+            if nan {
+                bad.push("non-finite node voltages".into());
+            }
+            json!({ "ok": bad.is_empty(), "stage": if bad.is_empty() { "pass" } else { "check" }, "error": bad.join("; "), "v": got, "warnings": r["diags"].as_array().map(|a| a.len()).unwrap_or(0) })
+        }
+    };
+    println!("{out}");
+    0
+}
+
+#[derive(Debug, Default, serde::Serialize)]
+pub struct SmokeResult {
+    pub id: String,
+    pub mpn: String,
+    pub kind: String,
+    pub source: String,
+    pub placed: String,
+    pub status: String,
+    pub verdict: String,
+    pub error: String,
+}
+
+/// Sample `per` entries of every kind (spread over the kind, not encrypted unless `with_enc`), run each bench.
+pub fn smoke(cat: &Catalog, kinds: &[String], per: usize, jobs: usize, timeout: Duration, exe: &Path, only: Option<&str>) -> Vec<SmokeResult> {
+    let tmp = std::env::temp_dir().join(format!("bs-smoke-{}", std::process::id()));
+    let _ = std::fs::create_dir_all(&tmp);
+    let mut work: Vec<(Entry, String, String, PathBuf)> = vec![];
+    for k in kinds {
+        let Ok(es) = cat.entries(k) else { continue };
+        let status = crate::pool::load_status(&cat.dir.join("model-status"), k);
+        let params = crate::pool::load_shards(&cat.dir.join("model-params"), k);
+        let st = |e: &Entry| status.get(&e.id).and_then(|v| v.get("s")).and_then(|s| s.as_str()).unwrap_or("?").to_string();
+        // models that validated (works / converted): a smoke failure there is a placement or accurate-path bug
+        let pool: Vec<&Entry> = es.iter().filter(|e| only.map(|o| e.id == o || e.mpn.eq_ignore_ascii_case(o)).unwrap_or(true)).filter(|e| only.is_some() || matches!(st(e).as_str(), "works" | "converted")).collect();
+        if pool.is_empty() {
+            continue;
+        }
+        let n = per.min(pool.len());
+        for i in 0..n {
+            let e = pool[(i as f64 * pool.len() as f64 / n as f64) as usize].clone();
+            let (t, v, pm) = placement(&e, params.get(&e.id));
+            // op-amps run at the supply their fit was measured at (validation tries ±5 V, ±15 V, ±2.5 V)
+            let vs = params.get(&e.id).and_then(|f| f.get("at")).and_then(|a| a.get("vs")).and_then(|v| v.as_f64()).unwrap_or(5.0);
+            let (doc, checks) = bench(&e, &t, v.as_deref(), pm.as_deref(), vs);
+            let f = tmp.join(format!("{}.json", e.id));
+            let _ = std::fs::write(&f, json!({ "doc": doc, "checks": checks }).to_string());
+            let s = st(&e);
+            work.push((e, format!("{t}{}", v.map(|x| format!("/{x}")).unwrap_or_default()), s, f));
+        }
+    }
+    let next = AtomicUsize::new(0);
+    let out = Mutex::new(vec![]);
+    let total = work.len();
+    std::thread::scope(|sc| {
+        for _ in 0..jobs.max(1) {
+            sc.spawn(|| loop {
+                let i = next.fetch_add(1, Ordering::Relaxed);
+                let Some((e, placed, s, f)) = work.get(i) else { break };
+                let (verdict, error) = run_child(exe, f, timeout);
+                let r = SmokeResult { id: e.id.clone(), mpn: e.mpn.clone(), kind: e.kind.clone(), source: crate::check::group_of(e), placed: placed.clone(), status: s.clone(), verdict, error };
+                eprintln!("  smoke {}/{total} {:<6} {} [{}] {} {}", i + 1, r.verdict, r.mpn, r.kind, r.placed, crate::parse::shorten(&r.error, 160));
+                out.lock().unwrap().push(r);
+            });
+        }
+    });
+    let _ = std::fs::remove_dir_all(&tmp);
+    let mut v = out.into_inner().unwrap();
+    v.sort_by(|a, b| (&a.kind, &a.mpn).cmp(&(&b.kind, &b.mpn)));
+    v
+}
+
+fn run_child(exe: &Path, f: &Path, timeout: Duration) -> (String, String) {
+    let mut child = match std::process::Command::new(exe).args(["models", "smoke-one"]).arg(f).stdout(std::process::Stdio::piped()).stderr(std::process::Stdio::null()).spawn() {
+        Ok(c) => c,
+        Err(e) => return ("error".into(), format!("cannot start {}: {e}", exe.display())),
+    };
+    let t0 = Instant::now();
+    loop {
+        match child.try_wait() {
+            Ok(Some(_)) => break,
+            Ok(None) if t0.elapsed() > timeout => {
+                let _ = child.kill();
+                let _ = child.wait();
+                return ("timeout".into(), format!("no result after {} s", timeout.as_secs()));
+            }
+            Ok(None) => std::thread::sleep(Duration::from_millis(20)),
+            Err(e) => return ("error".into(), e.to_string()),
+        }
+    }
+    let mut s = String::new();
+    if let Some(mut o) = child.stdout.take() {
+        use std::io::Read;
+        let _ = o.read_to_string(&mut s);
+    }
+    let v: Value = s.lines().rev().find_map(|l| serde_json::from_str(l).ok()).unwrap_or(Value::Null);
+    if v.is_null() {
+        return ("crash".into(), "ngspice process ended without a result".into());
+    }
+    let stage = v["stage"].as_str().unwrap_or("?").to_string();
+    (if stage == "pass" { "pass".into() } else { stage }, v["error"].as_str().unwrap_or("").to_string())
+}
+
+/// Counts per kind and verdict.
+pub fn summary(rs: &[SmokeResult]) -> BTreeMap<String, BTreeMap<String, usize>> {
+    let mut m: BTreeMap<String, BTreeMap<String, usize>> = BTreeMap::new();
+    for r in rs {
+        *m.entry(r.kind.clone()).or_default().entry(r.verdict.clone()).or_insert(0) += 1;
+    }
+    m
+}

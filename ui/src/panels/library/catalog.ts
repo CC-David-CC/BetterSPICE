@@ -6,9 +6,22 @@ import { ensureFits, fitOf, loadFit, type Fit } from './fits';
 
 export interface Model {
   mpn: string; desc: string; mfr: string; dialect: string;
-  /** ok = verified, enc = encrypted / vendor-only, cv = converted dialect */
-  status: 'ok' | 'enc' | 'cv';
+  /** Validation in ngspice (`bspice models validate`, baked into the catalog as `st`): ok = runs unmodified,
+   *  cv = runs after dialect conversion, enc = encrypted (PSpice / LTspice only, cannot run here), bad = fails */
+  status: 'ok' | 'enc' | 'cv' | 'bad';
+  /** subcircuit pin names in order (catalog entries) */
+  pins?: string[];
+  /** catalog SPICE card: `subckt` or `model:<TYPE>` */
+  card?: string;
+  /** why the entry cannot be used as listed (bspice models check: missing include, malformed header) */
+  issue?: string;
+  /** line of the definition in `file` (Simulate picks it when the file defines the name more than once) */
+  line?: number;
+  /** where the model file comes from (library/raw folder, "KiCad library", "LTspice library"): tells copies apart */
+  origin?: string;
   cat: string; type: string; variant?: string; file?: string;
+  /** squashed part number (lower case, no spaces / dashes / underscores / dots), filled on first search */
+  nm?: string;
   /** lower-case haystack for search */
   hay: string;
   /** index of the library category */
@@ -40,7 +53,7 @@ export function normalise(r: Raw): Model {
   const type = str(r.type ?? r.kind ?? '');
   const cat = str(r.cat ?? r.category ?? typeToCat[type] ?? '').toLowerCase();
   const s = str(r.status ?? (r.verified === true ? 'ok' : r.encrypted ? 'enc' : 'ok'));
-  const status = (s === 'enc' || s === 'encrypted' ? 'enc' : s === 'cv' || s === 'converted' ? 'cv' : 'ok') as Model['status'];
+  const status = (s === 'enc' || s === 'encrypted' ? 'enc' : s === 'cv' || s === 'converted' ? 'cv' : s === 'bad' || s === 'broken' ? 'bad' : 'ok') as Model['status'];
   const ci = catIndex.get(cat) ?? catIndex.get(typeToCat[type] ?? '') ?? -1;
   const kind = str(r.kind) || TYPE_KIND[`${type}|${str(r.variant)}`] || TYPE_KIND[type] || cat;
   return { mpn, desc, mfr, dialect, status, cat, type, kind, variant: str(r.variant) || undefined, file: str(r.file) || undefined, id: str(r.id) || undefined, source: str(r.source) || undefined, ci, hay: `${mpn} ${desc} ${mfr} ${dialect} ${cat}`.toLowerCase() };
@@ -85,6 +98,8 @@ export const catalogIndex = signal<CatalogIndex | null>(null);
 const loadedKinds = new Set<string>();
 const loadingKinds = new Map<string, Promise<void>>();
 export const catalogLoading = signal<{ done: number; total: number } | null>(null);
+/** Catalog shard files that could not be loaded (file: reason); the library shows them above the results. */
+export const catalogErrors = signal<string[]>([]);
 
 /** catalog kind -> [library model category, device type, variant] */
 const KIND_TO: Record<string, [string, string, string?]> = {
@@ -102,8 +117,26 @@ function fromCatalog(r: Raw, kind: string): Model {
   const pins = Array.isArray(r.pins) && r.pins.length ? ` · ${r.pins.length} pins` : '';
   let d0 = str(r.description).replace(/SYM=\S+/g, '').replace(/[|*=_#~]{2,}/g, ' ').trim();
   if (!/[a-z]{3}/i.test(d0)) d0 = '';
-  return normalise({ kind, mpn: r.mpn, desc: (d0 || (str(r.type).startsWith('model:') ? `${str(r.type).slice(6)} model` : 'Subcircuit')) + pins, mfr: r.manufacturer ?? '',
-    dialect: DIALECT[d] ?? (d || 'SPICE'), status: r.encrypted ? 'enc' : d === 'generic' ? 'ok' : 'cv', cat: k[0], type: k[1], variant: k[2], file: r.file, id: r.id, source: r.source });
+  // status is the ngspice validation result (bake.py `st`); the dialect says nothing about whether a model runs
+  const st = str(r.st);
+  const status = r.encrypted || st === 'e' ? 'enc' : st === 'b' ? 'bad' : st === 'c' ? 'cv' : st === 'w' ? 'ok' : 'cv';
+  const m = normalise({ kind, mpn: r.mpn, desc: (d0 || (str(r.type).startsWith('model:') ? `${str(r.type).slice(6)} model` : 'Subcircuit')) + pins, mfr: r.manufacturer ?? '',
+    dialect: DIALECT[d] ?? (d || 'SPICE'), status, cat: k[0], type: k[1], variant: k[2], file: r.file, id: r.id, source: r.source });
+  if (Array.isArray(r.pins)) m.pins = (r.pins as unknown[]).map(str);
+  m.card = str(r.type);
+  if (r.issue) m.issue = str(r.issue);
+  if (typeof r.line === 'number') m.line = r.line;
+  const src = str(r.source);
+  m.origin = src === 'raw' ? str(r.file).split('/')[0] : src === 'kicad' ? 'KiCad library' : src === 'ltspice' ? 'LTspice library' : src || undefined;
+  return m;
+}
+
+/** What a status means, for row tooltips and the model dialog. */
+export function statusText(m: Pick<Model, 'status' | 'issue' | 'dialect'>): string {
+  if (m.issue) return `Cannot be used as listed: ${m.issue}`;
+  if (m.dialect === 'BSPART') return 'BetterSPICE part, verified';
+  return m.status === 'ok' ? 'Verified: runs in ngspice unmodified' : m.status === 'cv' ? 'Verified after conversion to ngspice syntax'
+    : m.status === 'enc' ? 'Encrypted vendor model: runs only in the vendor\'s simulator (PSpice / LTspice), not in BetterSPICE' : 'Failed validation in ngspice: Simulate will probably fail on it (bspice models show <name> gives the reason)';
 }
 
 /** Load the shard files of these catalog kinds (no-op when already loaded or no catalog), and start loading their
@@ -119,12 +152,18 @@ export function ensureKinds(kinds: string[], prefetchFits = true): Promise<void>
     if (!p) {
       p = (async () => {
         const out: Model[] = [];
-        for (const f of idx.files[k]) {
-          const r = await fetch(base() + 'catalog/' + f);
-          if (!r.ok) continue;
-          const arr = (await r.json()) as Raw[];
-          for (const x of arr) out.push(fromCatalog(x, k));
-        }
+        // shards of a kind load in parallel; a shard that fails is reported (catalogErrors), never skipped silently
+        const arrs = await Promise.all(idx.files[k].map(async f => {
+          try {
+            const r = await fetch(base() + 'catalog/' + f);
+            if (!r.ok) throw new Error(`HTTP ${r.status}`);
+            return (await r.json()) as Raw[];
+          } catch (e) {
+            catalogErrors.value = [...catalogErrors.peek(), `${f}: ${e instanceof Error ? e.message : String(e)}`];
+            return [] as Raw[];
+          }
+        }));
+        for (const arr of arrs) for (const x of arr) out.push(fromCatalog(x, k));
         loadedKinds.add(k);
         models.value = [...models.value, ...out];
       })();
@@ -152,7 +191,14 @@ export async function ensureAll() {
   const kinds = Object.keys(idx.files).filter(k => !loadedKinds.has(k));
   if (!kinds.length) return;
   catalogLoading.value = { done: 0, total: kinds.length };
-  for (const k of kinds) { await ensureKinds([k], false); catalogLoading.value = { done: (catalogLoading.peek()?.done ?? 0) + 1, total: kinds.length }; }
+  // four kinds in flight (fetch + parse overlap); one after the other took 2.2 s for the 350 k-entry catalog
+  const queue = [...kinds];
+  await Promise.all(Array.from({ length: Math.min(4, queue.length) }, async () => {
+    for (let k = queue.shift(); k; k = queue.shift()) {
+      await ensureKinds([k], false);
+      catalogLoading.value = { done: (catalogLoading.peek()?.done ?? 0) + 1, total: kinds.length };
+    }
+  }));
   catalogLoading.value = null;
 }
 
@@ -169,18 +215,28 @@ export function kindsForType(type: string): string[] {
 let catalogPromise: Promise<void> | null = null;
 export function loadCatalog(): Promise<void> { return (catalogPromise ??= loadCatalogOnce()); }
 async function loadCatalogOnce() {
-  loadParts().then(ps => { if (ps.length) models.value = [...ps, ...models.value.filter(m => m.dialect !== 'BSPART')]; });
+  // .bspart parts load next to the index; loadCatalog() resolves when both are in, so a caller (placing, Assign model,
+  // the palette) never sees the catalog without its BetterSPICE parts
+  const parts = loadParts().then(ps => { if (ps.length) models.value = [...ps, ...models.value.filter(m => m.dialect !== 'BSPART')]; });
+  try { await loadIndex(); } finally { await parts; }
+}
+
+async function loadIndex() {
   const big = new URLSearchParams(location.search).get('bigcatalog');
   if (big) { models.value = synthBig(Number(big) || 50000); return; }
   try {
+    // without the index the library shows only the bundled sample: say so instead of looking like a small library
+    const fail = (why: string) => { catalogErrors.value = [...catalogErrors.peek(), `categories.json: ${why} (showing the built-in sample models only)`]; };
     const r = await fetch(base() + 'catalog/categories.json');
-    if (!r.ok || !(r.headers.get('content-type') ?? '').includes('json')) return;
+    if (!r.ok || !(r.headers.get('content-type') ?? '').includes('json')) { fail(r.ok ? 'not JSON' : `HTTP ${r.status}`); return; }
     const j = (await r.json()) as CatalogIndex;
-    if (!j.files || !j.kinds) return;
+    if (!j.files || !j.kinds) { fail('no files / kinds'); return; }
     catalogIndex.value = j;
     catalogSource.value = 'catalog';
     models.value = models.value.filter(m => m.dialect === 'BSPART'); // drop the bundled sample
-  } catch { /* keep sample */ }
+  } catch (e) {
+    catalogErrors.value = [...catalogErrors.peek(), `categories.json: ${e instanceof Error ? e.message : String(e)} (showing the built-in sample models only)`];
+  }
 }
 
 /** Stress-test catalog (?bigcatalog=50000) for the virtualized list. */
@@ -223,33 +279,105 @@ export function toggleChip(c: string) {
   chips.value = next.length ? next : ['All'];
 }
 
-const VENDOR_CHIPS: Record<string, string[]> = { TI: ['ti', 'texas instruments'], ADI: ['adi', 'analog devices', 'linear technology', 'maxim'] };
+// manufacturer names are normalised by tools/model-index (norm_vendor): "Texas Instruments (National)", "Analog Devices
+// (Linear Technology)", "Maxim" ...; match whole words so "ti" does not catch "Tianjin"
+const VENDOR_CHIPS: Record<string, string[]> = { TI: ['ti', 'texas instruments', 'burr-brown', 'national semiconductor'], ADI: ['adi', 'analog devices', 'linear technology', 'maxim'] };
+const vendorIs = (f: string, v: string) => f === v || f.startsWith(v + ' ') || f.startsWith(v + ',');
+
+/** "Verified only": the model ran in ngspice (as is or converted) and the catalog check found nothing wrong. */
+export const isVerified = (m: Model) => (m.status === 'ok' || m.status === 'cv') && !m.issue;
 
 export function passesChips(m: Model, active: string[]): boolean {
   if (active.includes('All')) return true;
-  if (active.includes('Verified only') && m.status !== 'ok') return false;
+  if (active.includes('Verified only') && !isVerified(m)) return false;
   const src = active.filter(a => a !== 'Verified only');
   if (!src.length) return true;
   const d = m.dialect.toLowerCase(), f = m.mfr.toLowerCase();
-  return src.some(a => VENDOR_CHIPS[a] ? VENDOR_CHIPS[a].some(v => f === v || f.startsWith(v) || d === a.toLowerCase()) : d === a.toLowerCase());
+  return src.some(a => VENDOR_CHIPS[a] ? VENDOR_CHIPS[a].some(v => vendorIs(f, v)) : d === a.toLowerCase());
 }
 
-/** Models matching a query, optionally limited to a library category index or a set of catalog kinds. */
+/** Part number without spaces, dashes, underscores and dots: "IRF 540", "irf-540" and "IRF540" are the same part. */
+export const squash = (s: string) => s.toLowerCase().replace(/[\s\-_.]+/g, '');
+const nmOf = (m: Model) => (m.nm ??= squash(m.mpn));
+
+/** Edit distance between a and b if it is at most k, else k + 1 (banded Levenshtein). */
+// two reusable rows: the typo pass calls this for every model, so no allocation per call (250 -> ~40 ms over 350 k)
+let rowA = new Int32Array(64), rowB = new Int32Array(64);
+export function editWithin(a: string, b: string, k: number): number {
+  const n = a.length, m = b.length;
+  if (Math.abs(n - m) > k) return k + 1;
+  if (m + 1 > rowA.length) { rowA = new Int32Array(m + 1); rowB = new Int32Array(m + 1); }
+  let prev = rowA, cur = rowB;
+  const BIG = k + 1;
+  for (let j = 0; j <= m; j++) prev[j] = j <= k ? j : BIG;
+  for (let i = 1; i <= n; i++) {
+    // only the band |i - j| <= k can stay within k edits
+    const lo = Math.max(1, i - k), hi = Math.min(m, i + k);
+    cur[0] = i <= k ? i : BIG;
+    if (lo > 1) cur[lo - 1] = BIG;
+    let best = BIG;
+    const ac = a.charCodeAt(i - 1);
+    for (let j = lo; j <= hi; j++) {
+      let v = prev[j - 1] + (ac === b.charCodeAt(j - 1) ? 0 : 1);
+      if (prev[j] + 1 < v) v = prev[j] + 1;
+      if (cur[j - 1] + 1 < v) v = cur[j - 1] + 1;
+      if (v > BIG) v = BIG;
+      cur[j] = v;
+      if (v < best) best = v;
+    }
+    if (hi < m) cur[hi + 1] = BIG;
+    if (best > k) return k + 1;
+    const t = prev; prev = cur; cur = t;
+  }
+  return prev[m];
+}
+
+/** Rank of a match: exact part number, part-number prefix, part number contains the query, then other fields. Within
+ *  a rank, models that run come before encrypted or broken ones, and BetterSPICE parts first. */
+function rank(m: Model, q: string, cq: string): number {
+  const nm = nmOf(m), ml = m.mpn.toLowerCase();
+  const r = ml === q || nm === cq ? 0 : nm.startsWith(cq) ? 1 : nm.includes(cq) ? 2 : 3;
+  const quality = m.dialect === 'BSPART' ? 0 : m.issue ? 3 : m.status === 'ok' || m.status === 'cv' ? 1 : 2;
+  return r * 4 + quality;
+}
+
+/** Models matching a query, optionally limited to a library category index or a set of catalog kinds. Every term must
+ *  appear (part number, description, maker, format); a query whose terms only match together ("irf 540") matches the
+ *  squashed part number. With no match at all, part numbers one or two edits away are returned (typos: "lm3l7"). */
 export function filterModels(q: string, scope: number | string[] | null, active: string[]): Model[] {
-  const terms = q.toLowerCase().split(/\s+/).filter(Boolean);
+  const ql = q.toLowerCase().trim();
+  const terms = ql.split(/\s+/).filter(Boolean);
+  const cq = squash(ql);
   const out: Model[] = [];
   const kinds = Array.isArray(scope) ? new Set(scope) : null;
+  const inScope = (m: Model) => !(typeof scope === 'number' && m.ci !== scope) && !(kinds && !kinds.has(m.kind)) && passesChips(m, active);
   for (const m of models.value) {
-    if (typeof scope === 'number' && m.ci !== scope) continue;
-    if (kinds && !kinds.has(m.kind)) continue;
-    if (!passesChips(m, active)) continue;
+    if (!inScope(m)) continue;
     let ok = true;
     for (const t of terms) if (!m.hay.includes(t)) { ok = false; break; }
+    if (!ok && terms.length > 1 && cq.length >= 3 && nmOf(m).includes(cq)) ok = true;
     if (ok) out.push(m);
   }
+  if (!out.length && cq.length >= 4 && terms.length <= 2) {
+    // typo tolerance: whole part number, or its first cq.length characters, within 1 edit (2 for long queries)
+    const k = cq.length >= 8 ? 2 : 1;
+    for (const m of models.value) {
+      if (!inScope(m)) continue;
+      const nm = nmOf(m);
+      if (Math.abs(nm.length - cq.length) <= k ? editWithin(cq, nm, k) <= k : nm.length > cq.length && editWithin(cq, nm.slice(0, cq.length), k) <= k) out.push(m);
+    }
+  }
   if (terms.length) {
-    const t0 = terms[0];
-    out.sort((a, b) => Number(!a.mpn.toLowerCase().startsWith(t0)) - Number(!b.mpn.toLowerCase().startsWith(t0)));
+    // counting sort on (rank, part-number length): linear, so a one-letter query over 350 k models stays fast
+    // (a comparison sort with a Map lookup took 210 ms for "a")
+    const key = (m: Model) => rank(m, ql, cq) * 64 + Math.min(m.mpn.length, 63);
+    const keys = new Uint16Array(out.length);
+    const count = new Uint32Array(16 * 64 + 1);
+    for (let i = 0; i < out.length; i++) { keys[i] = key(out[i]); count[keys[i] + 1]++; }
+    for (let k = 1; k < count.length; k++) count[k] += count[k - 1];
+    const sorted: Model[] = new Array(out.length);
+    for (let i = 0; i < out.length; i++) sorted[count[keys[i]]++] = out[i];
+    return sorted;
   }
   return out;
 }

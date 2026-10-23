@@ -39,6 +39,11 @@ export function ensureFits(kind: string): Promise<Record<string, Fit>> {
       if (first?.models) Object.assign(out, first.models);
       const parts = typeof first?.parts === 'number' ? first.parts : 1;
       for (let i = 2; i <= parts; i++) { const j = await fetchJson(`${kind}-${i}.json`); if (j?.models) Object.assign(out, j.models); }
+      for (const f of Object.values(out)) {
+        // a 2-pin shunt reference (LM4040: cathode, anode) fitted as the 3-pin TL431 symbol would leave our ref pin
+        // floating; the 2-pin series symbol (out, gnd) on the same pins clamps the same way in the live view
+        if (f.type === 'vref' && f.variant === 'shunt' && f.pinmap?.length === 2) f.variant = 'default';
+      }
       fits.set(kind, out);
       return out;
     })();
@@ -46,6 +51,9 @@ export function ensureFits(kind: string): Promise<Record<string, Fit>> {
   }
   return p;
 }
+
+/** True once the fits of a catalog kind are loaded (so a missing fit really means "none"). */
+export const fitsReady = (kind: string) => fits.has(kind);
 
 /** The usable fit of a catalog model, if its kind is loaded (accurate-only records carry no live parameters). */
 export function fitOf(m: Pick<Model, 'kind'> & { id?: string }): Fit | undefined {

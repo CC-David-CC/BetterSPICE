@@ -197,6 +197,9 @@ pub struct Library {
     model_idx: HashMap<String, Vec<usize>>,
     subckt_idx: HashMap<String, Vec<usize>>,
     loaded: HashMap<PathBuf, usize>,
+    /// Files loaded by [`Library::load_implicit`] (LTspice's standard.* libraries).
+    implicit: Vec<usize>,
+    implicit_tried: bool,
 }
 
 /// Split one physical text into logical cards: (line, text). Handles `+` continuation (also after
@@ -206,6 +209,9 @@ pub fn logical_lines(text: &str) -> Vec<(usize, String)> {
     let mut out: Vec<(usize, String)> = Vec::new();
     let mut in_enc = false;
     let mut in_protect = false;
+    // ICAP/Intusoft libraries (KiCad's Digital Logic/*.LIB) continue the `*FAMILY TTLin ...` metadata comment
+    // with `+ TTLout ...` lines; those belong to the comment, not to the `.subckt` card above it
+    let mut meta_comment = false;
     for (i, raw) in text.lines().enumerate() {
         let ln = i + 1;
         let t = raw.trim_start_matches('\u{feff}');
@@ -233,7 +239,15 @@ pub fn logical_lines(text: &str) -> Vec<(usize, String)> {
             out.push((ln, "$ENCRYPTED .protect".into()));
             continue;
         }
-        if trimmed.is_empty() || trimmed.starts_with('*') || trimmed.starts_with(';') || trimmed.starts_with("//") || trimmed.starts_with('#') {
+        if trimmed.starts_with('*') {
+            meta_comment = upper.starts_with("*FAMILY");
+            continue;
+        }
+        if meta_comment && trimmed.starts_with('+') {
+            continue;
+        }
+        meta_comment = false;
+        if trimmed.is_empty() || trimmed.starts_with(';') || trimmed.starts_with("//") || trimmed.starts_with('#') {
             continue;
         }
         let body = strip_inline_comment(trimmed);
@@ -841,6 +855,34 @@ impl Library {
         &self.files[fid].display
     }
 
+    /// LTspice reads `lib/cmp/standard.bjt`, `.dio`, `.mos` and `.jft` without an `.include`, so LTspice
+    /// subcircuits use Q2N2222, 1N4148, ... without defining them (543 catalog entries used Q2N2222 alone). Loads
+    /// those files from the search directories once; returns how many were loaded. Definitions found later in them
+    /// are reported by [`Library::is_implicit`].
+    pub fn load_implicit(&mut self) -> usize {
+        if self.implicit_tried {
+            return 0;
+        }
+        self.implicit_tried = true;
+        let dirs: Vec<PathBuf> = self.search.iter().filter(|d| d.file_name().map(|n| n.eq_ignore_ascii_case("cmp")).unwrap_or(false)).cloned().collect();
+        for d in dirs {
+            for ext in ["bjt", "dio", "mos", "jft"] {
+                let p = d.join(format!("standard.{ext}"));
+                if p.is_file() {
+                    if let Some(f) = self.load_file(&p) {
+                        self.implicit.push(f);
+                    }
+                }
+            }
+        }
+        self.implicit.len()
+    }
+
+    /// Was file `fid` loaded implicitly (LTspice standard library)?
+    pub fn is_implicit(&self, fid: usize) -> bool {
+        self.implicit.contains(&fid)
+    }
+
     /// Index of a file already loaded.
     pub fn file_index(&self, path: &Path) -> Option<usize> {
         let key = std::fs::canonicalize(path).unwrap_or_else(|_| path.to_path_buf());
@@ -933,6 +975,16 @@ R1 1 2 1k
         let (_, t, _, p) = parse_model_card(".model Z D IS=1n N=2").unwrap();
         assert_eq!(t, "D");
         assert_eq!(p.len(), 2);
+    }
+
+    #[test]
+    fn family_comment_continuation_is_not_pins() {
+        // KiCad Digital Logic/5400.LIB (ICAP): `+` after `*FAMILY` continues the comment
+        let mut lib = Library::new();
+        let src = ".subckt 54100 c d1 q1\n*FAMILY TTLin TTLin\n+ TTLout TTLout\nR1 c q1 1k\n.ends\n.model Q1 NPN(IS=1e-14\n* comment between continuation lines\n+ BF=200)\n";
+        lib.load_text(Path::new("mem/5400.lib"), src);
+        assert_eq!(lib.subckts[0].pins, vec!["c", "d1", "q1"]);
+        assert_eq!(lib.models[0].get("bf"), Some("200"));
     }
 
     #[test]

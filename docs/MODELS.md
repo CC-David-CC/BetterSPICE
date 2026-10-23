@@ -109,10 +109,13 @@ The UI applies these records (`ui/src/panels/library/fits.ts`): placing a catalo
 
 `bs_models::accurate::prepare_accurate(&Circuit, base_dir) -> (netlist, warnings)`. It exports the circuit with `bs_engine::export::to_spice`. Every part with `p.model` + `p.lib` (path, absolute or relative to `base_dir`), or with `p.modelId` (catalog id), is replaced:
 
+- the definition: `p.modelLine` (the catalog line, set when placing from the library) picks it in files that define the name more than once (2,873 catalog entries), else the first definition of `p.model`;
 - **subcircuit:** `X<id>` on the part's nets in subcircuit pin order (`p.pinmap`, as in model-params; default identity; unmapped subckt pins get 1 GΩ to ground plus a warning);
 - **`.model` card:** the part's own element (`D`, `Q`, `M`, `J`) on the vendor card.
 
 The vendor definitions are inlined as extracted closures rather than `.include`d whole files, so a broken neighbour cannot break the run. Missing, encrypted or unresolvable models are E_MODEL errors naming the part, model and file. `simulate_accurate(json, analysis, params, base_dir)` adds the analysis card and runs ngspice (`ngbehavior=ltpsa`).
+
+When the raw vendor text fails in ngspice, `simulate_accurate` runs the deck again with the converter's ngspice-native text of every vendor definition (`converted` status: about 36 k catalog entries, e.g. LTspice `Rser=` on inductors inside subcircuits, PSpice `TABLE`) and adds a warning saying so; before, every `converted` model failed in Simulate. Unmapped subcircuit pins named `Tcase` / `Tc` / `Tamb` (Infineon power-MOSFET thermal nodes, volts = °C) are held at 25 V like the validation benches instead of floating on 1 GΩ (those models diverged to 1e10 V).
 
 Tauri: `simulate_accurate({ json, analysis, params?, baseDir? })` and `needs_accurate({ json })` (`src-tauri/src/models.rs`). The UI's Simulate should call `needs_accurate` first and use `simulate_accurate` when it returns true. The response is `{ engine: "ngspice", analysis, netlist, waves (NgWaves), diags }`.
 
@@ -121,15 +124,42 @@ Tauri: `simulate_accurate({ json, analysis, params?, baseDir? })` and `needs_acc
 `python -I tools/model-index/index.py` rebuilds `ui/public/catalog/{categories.json, models-<kind>[-n].json}` in about three minutes (scanning uses a process pool, `--jobs N`). Sources: the KiCad-Spice-Library clone, the local LTspice `lib`, and **every folder under `library/raw`** (new folders are picked up automatically; `library/raw` is git-ignored, each folder carries a `SOURCE.md` with URLs and dates). Any file that is not an image, document or archive is read (extension-less and unknown extensions included; UTF-16 with or without BOM, Latin-1, `standard.bjt/.dio/.mos/.jft`, PSpice `.lib`/`.mod`/`.sub`, Micro-Cap `.lib`/`.mdl`).
 
 - **Deduplication.** Definitions with the same name, type and normalised text (comments, blank lines and spacing ignored) are listed once; the best-ranked copy wins: vendor downloads and the LTspice install first, then KiCad and Micro-Cap, then curated community mirrors (`bordodynov`, `kraus-spice-model-cd`, `ltspice-yahoo-group`, ...), then `gh-*` / `gl-*` clones. The kept entry carries `copies` (how many identical definitions exist). Ids (`sha1(source/file#name@line)`) of kept entries do not change, so `model-status` / `model-params` records stay valid.
-- **Encrypted models.** `encrypted: true` when the definition itself contains `$CDNENCSTART`, `.protect`, "LTspice Encrypted" or a hex payload, or when the file header (first 12 lines) says the whole file is encrypted. Plain models that share a file with encrypted ones are not flagged.
+- **Encrypted models.** `encrypted: true` when the definition itself contains `$CDNENCSTART`, `.protect` (also a top-level `.protect` region around whole definitions) or a hex payload, when it instantiates an encrypted subcircuit of the same file, or when the file is an LTspice "Encrypted File". Plain models that share a file with encrypted ones are not flagged.
+- **Kinds** must fit the pin count (`KIND_PINS` in `index.py`: op-amp 5-12 pins, comparator 4-10, diode 2-4, ...); anything else is `other` and placed with its own pins.
 - **Shards** stay below 7.5 MB (`models-nmos-1/2`, `models-other-1..n`); the UI loads them lazily per kind from the `files` map in `categories.json`.
-- **Manufacturer** comes from the `mfg=` parameter, the folder (`PATH_VENDORS` in `index.py`), the path or the file header.
+- **Manufacturer** comes from the `mfg=` parameter, the folder (`PATH_VENDORS` in `index.py`), the path or the file header, normalised by `norm_vendor` (one spelling per maker; the library's TI / ADI chips match these names).
 
 ### Jelly-bean coverage
 
 `tools/model-index/jellybeans.json` lists the commonly used parts per category (`core`: iconic parts, the first `headline_n[category]` of each category form the `headline` tier; `extended`: full families and second sources). `python -I tools/model-index/coverage.py` matches them against the catalog by name (exact, package/grade/vendor-prefix variant, or same family) and writes `docs/MODEL_COVERAGE.md` (per-category table, history of runs in `tools/model-index/coverage-history.json`, list of parts with no model anywhere). Names were written from memory: a part without a model that is also not a KiCad symbol name is reported as *unverified* instead of as a gap.
 
 Run it after every catalog rebuild; add folders to `library/raw`, re-index, re-validate (`bspice models validate` is resumable and only runs ids without a stored result).
+
+### Numbers after the QA pass (2026-10-23)
+
+350,123 catalog entries (1,592 XSPICE digital models that were listed as diodes are gone, 7,000+ entries moved to the kind their pins allow). `model-status` / `model-params` hold exactly the catalog's ids (`bspice models reshard`: 113,664 stale records dropped, 145 -> 114 MB and 49 -> 39 MB). Converter fixes this round (zero `Rser`/`Rpar`, HSPICE positional resistor TCs, SIMetrix brace instance parameters, `temper`/`pi` in parameter expressions, `arctan`/`atan2`, node-voltage `.param` macros, `x^-c` guards, device/model name clashes, LTspice implicit standard libraries) moved about 1,900 entries from broken to converted (broken 26,416 -> 24,514 on the rebuilt catalog; 28,020 on the old one); the diode map fix (IKF = 0, M > 0.999) made 1,995 cards run in the live engine (exact-class engine fails 2,143 -> 575). Simulate now runs every `converted` model (fallback to the converted text). Fit sanity: 285 op-amp fits capped or demoted, 138 regulator fits that miss Vout by more than 10 % demoted to Simulate-only.
+
+| kind | total | works | converted | encrypted | broken | exact (engine pass / fail) | approx (fitted) | accurate-only |
+|---|---|---|---|---|---|---|---|---|
+| comparator | 1983 | 1076 | 26 | 660 | 221 | 0 (0 / 0) | 236 (236) | 0 |
+| diode | 24713 | 21624 | 1492 | 0 | 1597 | 9606 (9324 / 223) | 8111 (7580) | 192 |
+| jfet | 4976 | 4946 | 0 | 0 | 30 | 47 (45 / 0) | 4891 (1295) | 8 |
+| led | 1549 | 1544 | 0 | 0 | 5 | 995 (993 / 1) | 401 (380) | 5 |
+| logic | 6006 | 4100 | 199 | 29 | 1678 | 0 (0 / 0) | 0 (0) | 0 |
+| nmos | 30696 | 26814 | 787 | 355 | 2740 | 8777 (8481 / 179) | 16707 (16706) | 794 |
+| npn | 19894 | 19646 | 61 | 0 | 187 | 14161 (14111 / 15) | 3160 (1868) | 87 |
+| opamp | 12596 | 10526 | 275 | 216 | 1579 | 0 (0 / 0) | 8097 (8097) | 0 |
+| other | 201064 | 110615 | 34869 | 41367 | 14213 | 0 (0 / 0) | 3 (3) | 0 |
+| pmos | 6116 | 5680 | 27 | 61 | 348 | 1941 (1898 / 13) | 2237 (2236) | 708 |
+| pnp | 11655 | 11583 | 0 | 0 | 72 | 9150 (9134 / 7) | 1835 (922) | 54 |
+| reference | 650 | 516 | 10 | 66 | 58 | 0 (0 / 0) | 352 (352) | 0 |
+| regulator | 9060 | 5140 | 221 | 2110 | 1589 | 0 (0 / 0) | 466 (466) | 0 |
+| schottky | 5127 | 5112 | 9 | 0 | 6 | 4819 (4787 / 30) | 200 (122) | 37 |
+| timer | 113 | 66 | 5 | 10 | 32 | 0 (0 / 0) | 0 (0) | 0 |
+| zener | 13925 | 13743 | 11 | 12 | 159 | 7931 (7819 / 107) | 3905 (1883) | 129 |
+| **all** | 350123 | 242731 | 37992 | 44886 | 24514 | 57427 (56592 / 575) | 50601 (42146) | 2014 |
+
+`bspice models check`: 346,415 of 350,123 entries clean (3,669 undefined dependencies, 36 malformed headers, 3 unparsable cards). `bspice models smoke --n 200`: 3,014 of 3,071 sampled validated models run in their working circuit through Simulate (29 operating points outside the generic window, 26 convergence failures in the generic benches, 1 timeout, 1 ngspice crash); `--n 400`: 5,978 of 6,071.
 
 ### Numbers after the source expansion (2026-10-18)
 
@@ -178,6 +208,53 @@ target/release/bspice models convert <file.lib> <name>     # ngspice-native deck
 ```
 
 `cargo run --release -p bs-models --example scan` checks parser coverage: every catalog entry must be found at its file:line.
+
+### Rebuilding the catalog (order matters)
+
+```
+python -I tools/model-index/index.py --jobs 12                    # catalog shards (also bakes status + issues)
+target/release/bspice models reshard                              # status/params follow each entry's kind, stale ids dropped, fits sanitised
+target/release/bspice models validate --kind all --jobs 16        # only ids without a result (new, or kind changed)
+target/release/bspice models check --out tools/model-index/check-report.json
+python -I tools/model-index/bake.py                               # st + issue into the shards
+python -I tools/model-index/coverage.py                           # docs/MODEL_COVERAGE.md
+target/release/bspice models smoke --n 120 --jobs 14              # accurate-path smoke over every kind
+```
+
+## Catalog integrity (`bspice models check`)
+
+Scans every catalog entry (350 k entries in 69 k files, 17-40 s on 16 threads, one `Library` per file) and files each entry under its most severe problem:
+
+| class | meaning |
+|---|---|
+| `file_missing` / `no_source` | file or source root gone |
+| `def_missing` | no `.model` / `.subckt` of that name in the file or its includes |
+| `type_mismatch` | the file defines a different card (subckt vs model, another model type) |
+| `encrypted_unflagged` / `encrypted_false` | the `encrypted` flag disagrees with the definition and everything it instantiates |
+| `closure_incomplete` | a model or subcircuit it uses is defined nowhere (vendor file without its include) |
+| `pins_mismatch` | the catalog pin list differs from the parsed `.subckt` header |
+| `kind_suspect` | the kind does not fit the card (pin count out of `KIND_PINS`, model type) |
+| `line_moved` | found, but not at the catalog line |
+
+Output: a table per class with examples, counts per vendor/dialect bucket (TI, ADI, LTspice, PSpice, HSPICE, SPICE generic, KiCad, LTspice install) and per source folder; `--out` writes every finding (JSON). `tools/model-index/check-report.json` is the current report; `bake.py` copies the user-facing classes into the shards as `issue`, and the library shows them (red dot, reason in the row, excluded from "Verified only").
+
+First run (2026-10-23): 339,332 of 351,718 entries clean. Index fixes since: XSPICE digital `.model` types (`d_flop`, `d_and`, ...) were catalogued as 1,592 diodes; spaced `k = v` and SIMetrix `{k=v}` header parameters were listed as pins; the header encryption test flagged plain definitions of TI libraries whose first subcircuit is encrypted, while subcircuits instantiating an encrypted one were not flagged; ICAP `*FAMILY` comment continuations became pins (parser); kinds now respect pin counts (6,685 4-pin "op-amps", 2-pin "NPNs", 3-pin "comparators" are `other`); op-amp pin names beat the LT1xxx regulator pattern (LT1028); MOSFET names beat file-header words; a MOSFET subcircuit takes the channel of its first transistor's model (Vishay macros define both an NMOS and a PMOS model, so P-channel parts were listed as nmos); TI `TVSOP` package models are not TVS diodes; one spelling per manufacturer (`rohm`/`Rohm`, `International_Rectifier`, `NSC`, `DiodesInc`, ...). Now: 346,372 of 350,123 clean; the rest are vendor files with undefined dependencies (3,712, mostly FOSSEE eSim subcircuits that expect models from another folder, tube libraries without their base triode), 36 malformed headers and 3 unparsable cards.
+
+## Status in the catalog (`bake.py`)
+
+`st` (`w` works, `c` converted, `e` encrypted, `b` broken) and `issue` sit on each catalog entry, so the library shows the real validation result without loading the 114 MB of `model-status`. The row dot is green (works), blue (converted), amber (encrypted: PSpice/LTspice only, Simulate refuses it) or red (broken or `issue`); "Verified only" keeps works + converted without an issue.
+
+## Placement from the library
+
+`placementOf` (`ui/src/panels/model/ModelDialog.tsx`): a fitted record gives the device type, variant and pin map. A subcircuit without a fit is mapped onto the device by pin names (`ui/src/panels/library/pinroles.ts`: in+/in−/out/v+/v−, D/G/S, C/B/E, A/K, IN/OUT/GND, the 555 pins) or, when the names do not give a one-to-one match, drawn as an IC box (`subckt`, `p.pinout` from the subcircuit's own pins: supplies on top, grounds at the bottom, outputs right) with identity pin order; a fit that drops a supply / input pin (series references' VIN) also gives the IC box; a 2-pin shunt reference fitted onto the 3-pin TL431 symbol uses the 2-pin symbol. A toast says when a part has no live view (Simulate only), is encrypted, broken or incomplete. `.bspart` values and package pin maps apply to that `.bspart` only, never to a catalog model of the same name. `tools/qa/library-place.mjs` places a seeded sample of every kind plus named parts and checks type, pin count, pin map, model reference and page errors (213 placements, 0 problems).
+
+## Fit sanity
+
+`pool::sanitize_fit` (applied when a fit is written and by `reshard` to stored records) keeps fitted parameters physical: op-amp slew above 1e11 V/s capped (HA5004 measured 3e242 V/s: the macromodel has no slew limit), slew below 100 V/s, GBW outside 10 Hz-100 GHz, |Vos| above 50 mV and Iq outside 0-1 A dropped (engine default), and an "op-amp" with an open-loop gain below 100 (INA122: 5, a fixed-gain amplifier) loses its fit (`accurate-only`, placed with its own pins). `note` lists what was changed.
+
+## Accurate-path smoke (`bspice models smoke`)
+
+Places sampled validated models (works / converted) of every kind the way the library does (fit type + pin map, else IC box) and runs each in a small working circuit through `simulate_accurate` (`.op`, one process per model, 60 s timeout): diode forward bias, BJT / MOSFET / JFET switch, op-amp unity buffer at ±5 V, comparator with pull-up, LDO into 1 kΩ, shunt reference from 2.2 kΩ, IC box with every pin on 1 MΩ. The operating point must be finite and inside a per-kind window.
 
 ## Known gaps (measured) and requests
 

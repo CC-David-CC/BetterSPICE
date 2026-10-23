@@ -135,7 +135,14 @@ impl Ctx<'_> {
 /// Convert an extracted deck (see [`crate::deck::closure`]) to ngspice-native syntax.
 /// `dialect` is the source file's feature vote ("pspice", "ltspice", "hspice", "generic").
 pub fn convert(lib: &Library, src: &Deck, dialect: &str) -> Converted {
+    let inlined = inline_node_params(src);
+    let src = inlined.as_ref().unwrap_or(src);
+    let unclashed = rename_clashing_models(src);
+    let src = unclashed.as_ref().unwrap_or(src);
     let mut cx = Ctx { lib, src, dialect, out: Converted::default(), models: HashMap::new(), env: HashMap::new(), subst: vec![], cur_model: String::new(), renames: vec![], sub_start: 0 };
+    if inlined.is_some() {
+        cx.rule("node-voltage .param->inlined");
+    }
     cx.out.deck.missing = src.missing.clone();
     cx.out.deck.encrypted = src.encrypted.clone();
     // pass 1: models (AKO needs bases), numeric params
@@ -188,6 +195,7 @@ pub fn convert(lib: &Library, src: &Deck, dialect: &str) -> Converted {
             'b' => convert_b(&mut cx, k, &line),
             'c' | 'l' | 'r' | 'v' | 'i' => convert_passive(&mut cx, k, &line),
             's' | 'w' => convert_switch(&mut cx, k, &line),
+            'x' => convert_x(&mut cx, k, &line),
             'd' => convert_diode(&mut cx, k, &line),
             'a' => {
                 if line.contains('%') || line.contains('[') || is_xspice_a(&cx, &line) {
@@ -375,6 +383,170 @@ fn is_xspice_a(cx: &Ctx, line: &str) -> bool {
 }
 
 /// `.param a=1 b={x}` -> [(a, 1), (b, {x})].
+/// A device named like its own model inside a subcircuit (`DBD S D DBD 1838480u` + `.MODEL DBD D(...)` in the
+/// Vishay MOSFET models) makes ngspice's subcircuit expansion lose the model ("could not find a valid modelname");
+/// the model is renamed `<name>_mdl` in that subcircuit. Returns None when nothing clashes.
+fn rename_clashing_models(src: &Deck) -> Option<Deck> {
+    // subcircuit ranges (top level only; nested bodies are scanned with their parent)
+    let mut ranges: Vec<(usize, usize)> = vec![];
+    let mut depth = 0;
+    let mut start = 0;
+    for (k, l) in src.lines.iter().enumerate() {
+        match first_lower(l).as_str() {
+            ".subckt" => {
+                if depth == 0 {
+                    start = k;
+                }
+                depth += 1;
+            }
+            ".ends" if depth > 0 => {
+                depth -= 1;
+                if depth == 0 {
+                    ranges.push((start, k));
+                }
+            }
+            _ => {}
+        }
+    }
+    let mut lines = src.lines.clone();
+    let mut any = false;
+    for (a, b) in ranges {
+        let models: Vec<String> = (a..=b).filter(|&k| first_lower(&lines[k]) == ".model").filter_map(|k| lines[k].split_whitespace().nth(1).map(|s| s.to_ascii_lowercase())).collect();
+        let elems: Vec<String> = (a + 1..b).filter(|&k| !lines[k].starts_with('.') && !lines[k].starts_with('*')).filter_map(|k| lines[k].split_whitespace().next().map(|s| s.to_ascii_lowercase())).collect();
+        let clash: Vec<&String> = models.iter().filter(|m| elems.contains(m)).collect();
+        for m in clash {
+            let new = format!("{m}_mdl");
+            for k in a..=b {
+                let toks: Vec<&str> = lines[k].split_whitespace().collect();
+                if toks.is_empty() {
+                    continue;
+                }
+                let is_model_card = toks[0].eq_ignore_ascii_case(".model") && toks.get(1).map(|t| t.eq_ignore_ascii_case(m)).unwrap_or(false);
+                let p0 = toks[0].chars().next().unwrap_or(' ').to_ascii_lowercase();
+                // element cards: rename the model token (any token after the name that equals the model)
+                // the model token: card name for `.model`, else the last word before `k=v` that is not a number
+                let at = if is_model_card {
+                    Some(1)
+                } else if matches!(p0, 'd' | 'q' | 'm' | 'j' | 'z') && toks.len() > 2 {
+                    let head = toks.iter().take_while(|t| !t.contains('=')).count();
+                    (1..head).rev().find(|&i| spice_num(toks[i]).is_none() && !toks[i].eq_ignore_ascii_case("off"))
+                } else {
+                    None
+                };
+                if let Some(at) = at {
+                    let rebuilt: Vec<String> = toks.iter().enumerate().map(|(i, t)| if i == at && t.eq_ignore_ascii_case(m) { new.clone() } else { t.to_string() }).collect();
+                    let r = rebuilt.join(" ");
+                    if r != toks.join(" ") {
+                        lines[k] = r;
+                        any = true;
+                    }
+                }
+            }
+        }
+    }
+    any.then(|| Deck { lines, origin: src.origin.clone(), missing: src.missing.clone(), encrypted: src.encrypted.clone(), implicit: src.implicit.clone() })
+}
+
+/// Micro-Cap / LTspice-forum models define `.param` cards from node voltages inside a subcircuit and use them in
+/// B-sources (Ayumi tube models: `.param EP {URAMP(V(A,K))}` ... `BIAK A K I=URAMP(IK-IG)`; 500+ catalog entries).
+/// ngspice evaluates `.param` once at parse time ("Undefined parameter [ig]"), so such parameters are macros:
+/// inlined as `(expr)` into the expressions that follow in the same subcircuit and their cards dropped. Returns
+/// None when the deck has none.
+fn inline_node_params(src: &Deck) -> Option<Deck> {
+    let node_ref = |v: &str| {
+        let l = v.to_ascii_lowercase();
+        let b = l.as_bytes();
+        (0..b.len()).any(|i| (b[i] == b'v' || b[i] == b'i') && (i == 0 || !(b[i - 1].is_ascii_alphanumeric() || b[i - 1] == b'_')) && l[i + 1..].trim_start().starts_with('('))
+    };
+    let mut scopes: Vec<Vec<(String, String)>> = vec![vec![]];
+    let mut out = Deck { missing: src.missing.clone(), encrypted: src.encrypted.clone(), implicit: src.implicit.clone(), ..Deck::default() };
+    let mut any = false;
+    let strip = |v: &str| {
+        let v = v.trim();
+        if v.starts_with('{') && v.ends_with('}') { v[1..v.len() - 1].to_string() } else { v.to_string() }
+    };
+    for (k, l) in src.lines.iter().enumerate() {
+        let w = first_lower(l);
+        let o = src.origin.get(k).copied().flatten();
+        if w == ".subckt" {
+            scopes.push(vec![]);
+            out.push(l.clone(), o);
+            continue;
+        }
+        if w == ".ends" {
+            if scopes.len() > 1 {
+                scopes.pop();
+            }
+            out.push(l.clone(), o);
+            continue;
+        }
+        let macros: Vec<(String, String)> = scopes.iter().flatten().cloned().collect();
+        let expand = |e: &str| -> String {
+            if macros.is_empty() {
+                return e.to_string();
+            }
+            let pairs: Vec<(&str, &str)> = macros.iter().map(|(a, b)| (a.as_str(), b.as_str())).collect();
+            replace_ident(e, &pairs)
+        };
+        if w == ".param" && scopes.len() > 1 {
+            let mut asg = param_assignments(l);
+            if asg.is_empty() {
+                // Micro-Cap `.param NAME {expr}` (no `=`)
+                let t = split_tokens(l);
+                if t.len() == 3 {
+                    asg = vec![(t[1].clone(), t[2].clone())];
+                }
+            }
+            if !asg.is_empty() && asg.iter().any(|(_, v)| node_ref(v) || macros.iter().any(|(m, _)| replace_ident(v, &[(m.as_str(), "\u{1}")]).contains('\u{1}'))) {
+                for (a, v) in asg {
+                    let e = format!("({})", expand(&strip(&v)));
+                    scopes.last_mut().unwrap().push((a, e));
+                }
+                out.push(format!("* inlined: {l}"), o);
+                any = true;
+                continue;
+            }
+        }
+        if macros.is_empty() || w.starts_with('.') && w != ".param" {
+            out.push(l.clone(), o);
+            continue;
+        }
+        // substitute only inside expressions: braces, and the right side of a B / E / G VALUE / V= / I=
+        let p0 = w.chars().next().unwrap_or(' ');
+        let line = if matches!(p0, 'b' | 'e' | 'g') {
+            match l.find('=') {
+                Some(eq) => format!("{}{}", &l[..=eq], expand(&l[eq + 1..])),
+                None => l.clone(),
+            }
+        } else {
+            let mut s = String::new();
+            let mut depth = 0;
+            let mut cur = String::new();
+            for c in l.chars() {
+                if c == '{' {
+                    depth += 1;
+                }
+                if depth > 0 {
+                    cur.push(c);
+                } else {
+                    s.push(c);
+                }
+                if c == '}' && depth > 0 {
+                    depth -= 1;
+                    if depth == 0 {
+                        s.push_str(&expand(&cur));
+                        cur.clear();
+                    }
+                }
+            }
+            s.push_str(&cur);
+            s
+        };
+        out.push(line, o);
+    }
+    any.then_some(out)
+}
+
 pub fn param_assignments(l: &str) -> Vec<(String, String)> {
     split_tokens(l).into_iter().skip(1).filter_map(|t| t.split_once('=').map(|(a, b)| (a.trim().to_string(), b.trim().to_string()))).collect()
 }
@@ -472,14 +644,26 @@ fn lexical(cx: &mut Ctx, _k: usize, line: &str, _prelude: &mut bool) -> String {
             s = out;
         }
     }
+    // parameter expressions (R/C/L values, X instance parameters, .param / .func) are evaluated once by ngspice's
+    // numparam, which knows neither `temper` / PSpice `TEMP` nor `pi` ("Undefined parameter [temper]" / "[pi]":
+    // 237 + 245 broken catalog entries); behavioural sources keep them (ngspice B-sources have both)
+    let w0 = first_lower(&s);
+    let param_ctx = matches!(w0.chars().next(), Some('r' | 'c' | 'l' | 'x')) || w0 == ".param" || w0 == ".func";
+    let own = |n: &str| cx.env.contains_key(n);
+    let consts: Vec<(&str, &str)> = [("temper", "27"), ("temp", "27"), ("pi", "3.141592653589793")].into_iter().filter(|(n, _)| param_ctx && !own(n)).collect();
     // rewrite expressions inside braces
     if s.contains('{') {
-        s = map_braces(&s, |inner| {
+        let consts2 = consts.clone();
+        s = map_braces(&s, move |inner| {
             let mut rules = vec![];
             let mut bad = vec![];
             let r = rewrite_functions(inner, &mut rules, &mut bad);
             let r = fix_booleans(&r, &mut rules);
-            (r, rules, bad)
+            let r2 = if consts2.is_empty() { r.clone() } else { replace_ident(&r, &consts2) };
+            if r2 != r {
+                rules.push("temper/pi in parameter expressions->constants");
+            }
+            (r2, rules, bad)
         }, cx, _k);
     }
     // .param / .func right sides without braces (LTspice, HSPICE)
@@ -488,6 +672,7 @@ fn lexical(cx: &mut Ctx, _k: usize, line: &str, _prelude: &mut bool) -> String {
         let mut rules = vec![];
         let mut bad = vec![];
         let r = rewrite_functions(&s, &mut rules, &mut bad);
+        let r = if consts.is_empty() { r } else { replace_ident(&r, &consts) };
         for x in rules {
             cx.rule(x);
         }
@@ -747,7 +932,87 @@ fn bexpr(cx: &mut Ctx, k: usize, e: &str) -> String {
     for b in bad {
         cx.err(k, format!("`{b}` in a behavioural source has no ngspice equivalent."), &e.clone());
     }
+    let (r, guarded) = guard_negative_powers(&r);
+    if guarded {
+        cx.rule("x^-c->pow(max(x,1e-30),-c)");
+    }
     replace_ident(&r, &[("temp", "temper"), ("time", "time")])
+}
+
+/// `base^-c` with a non-integer constant c: ngspice stops on 0^-c ("0, -0.32209 out of range for ^") even in a
+/// term that is multiplied by 0, which Micro-Cap / LTspice evaluate to 0 (Ayumi tube models gate such terms with
+/// U()). The base is clamped to 1e-30 (a negative base is an error for a non-integer power anyway).
+fn guard_negative_powers(s: &str) -> (String, bool) {
+    let mut c: Vec<char> = s.chars().collect();
+    let mut changed = false;
+    let mut i = 0;
+    while i < c.len() {
+        if c[i] != '^' {
+            i += 1;
+            continue;
+        }
+        // exponent: optional spaces, '-', a number literal (with a fraction or an exponent)
+        let mut j = i + 1;
+        while j < c.len() && c[j] == ' ' {
+            j += 1;
+        }
+        if j >= c.len() || c[j] != '-' {
+            i += 1;
+            continue;
+        }
+        let ns = j;
+        j += 1;
+        while j < c.len() && (c[j].is_ascii_digit() || c[j] == '.' || c[j] == 'e' || c[j] == 'E' || ((c[j] == '-' || c[j] == '+') && matches!(c[j - 1], 'e' | 'E'))) {
+            j += 1;
+        }
+        let num: String = c[ns..j].iter().collect();
+        let integer = num[1..].chars().all(|d| d.is_ascii_digit());
+        if num.len() < 2 || integer || crate::text::spice_num(&num).is_none() {
+            i += 1;
+            continue;
+        }
+        // base: a parenthesised group (with its function name) or an identifier / number token
+        let mut b = i;
+        while b > 0 && c[b - 1] == ' ' {
+            b -= 1;
+        }
+        let end = b;
+        if b > 0 && c[b - 1] == ')' {
+            let mut depth = 0;
+            let mut p = b;
+            while p > 0 {
+                p -= 1;
+                if c[p] == ')' {
+                    depth += 1;
+                } else if c[p] == '(' {
+                    depth -= 1;
+                    if depth == 0 {
+                        break;
+                    }
+                }
+            }
+            b = p;
+            while b > 0 && (c[b - 1].is_ascii_alphanumeric() || c[b - 1] == '_') {
+                b -= 1;
+            }
+        } else {
+            while b > 0 && (c[b - 1].is_ascii_alphanumeric() || c[b - 1] == '_' || c[b - 1] == '.') {
+                b -= 1;
+            }
+        }
+        if b == end {
+            i += 1;
+            continue;
+        }
+        let base: String = c[b..end].iter().collect();
+        let rep: Vec<char> = format!("pow(max({base}, 1e-30), {num})").chars().collect();
+        // iterative, scanning on after the replacement (a recursive rescan was quadratic on long expressions)
+        let n = rep.len();
+        c.splice(b..j, rep);
+        i = b + n;
+        changed = true;
+    }
+    (if changed { c.into_iter().collect() } else { s.to_string() }, changed)
 }
 
 fn replace_ident(s: &str, map: &[(&str, &str)]) -> String {
@@ -975,6 +1240,7 @@ fn convert_b(cx: &mut Ctx, k: usize, line: &str) {
                     kind = key.to_ascii_uppercase();
                     ex = v.to_string();
                 }
+                "rpar" | "cpar" if spice_num(v) == Some(0.0) => {} // 0 = not there (LTspice)
                 "rpar" | "cpar" => extras.push((key.to_ascii_lowercase(), v.to_string())),
                 "laplace" => lap = Some(v.to_string()),
                 "tripdv" | "tripdt" | "window" | "nfft" | "mtol" | "ic" | "noiseless" => {
@@ -1015,6 +1281,32 @@ fn convert_b(cx: &mut Ctx, k: usize, line: &str) {
     }
 }
 
+/// SIMetrix / Micro-Cap instance parameters in one brace group (`X1 1 2 SIOV {T=1+TOL/100 C=400pF L=12nH}`, the
+/// EPCOS SIOV varistors and Siemens inductors: about 650 catalog entries) -> ngspice `k=v` instance parameters,
+/// expressions in braces.
+fn convert_x(cx: &mut Ctx, k: usize, line: &str) {
+    let toks = split_tokens(line);
+    let group = |t: &str| t.len() > 2 && t.starts_with('{') && t.ends_with('}') && split_tokens(&t[1..t.len() - 1]).iter().all(|kv| kv.split_once('=').map(|(a, _)| !a.is_empty() && a.chars().all(|c| c.is_ascii_alphanumeric() || c == '_')).unwrap_or(false));
+    if !toks.iter().skip(2).any(|t| group(t)) {
+        cx.emit(k, line.to_string());
+        return;
+    }
+    let mut out: Vec<String> = vec![];
+    for t in &toks {
+        if out.len() >= 2 && group(t) {
+            for kv in split_tokens(&t[1..t.len() - 1]) {
+                let (a, b) = kv.split_once('=').unwrap();
+                let b = if spice_num(b).is_some() || (b.starts_with('{') && b.ends_with('}')) { b.to_string() } else { format!("{{{b}}}") };
+                out.push(format!("{a}={b}"));
+            }
+        } else {
+            out.push(t.clone());
+        }
+    }
+    cx.rule("{k=v} instance params->k=v");
+    cx.emit(k, out.join(" "));
+}
+
 fn fix_value(v: &str) -> String {
     match spice_num(v) {
         Some(x) if v.chars().any(|c| c.is_ascii_digit()) => {
@@ -1053,6 +1345,12 @@ fn convert_passive(cx: &mut Ctx, k: usize, line: &str) {
         let lower = t.to_ascii_lowercase();
         if let Some((key, v)) = t.split_once('=') {
             let key = key.to_ascii_lowercase();
+            // LTspice reads Rser=0 / Rpar=0 / Lser=0 / Cpar=0 as "not there" (Würth / TDK inductors carry
+            // `rpar=0 rser=0`); emitting a 0 Ω parallel resistor shorted the inductor (singular matrix)
+            if matches!(key.as_str(), "rser" | "lser" | "rpar" | "cpar") && spice_num(v) == Some(0.0) {
+                changed = true;
+                continue;
+            }
             match key.as_str() {
                 "rser" => {
                     rser = Some(v.to_string());
@@ -1129,6 +1427,17 @@ fn convert_passive(cx: &mut Ctx, k: usize, line: &str) {
                 cx.rule("RES/CAP/IND model folded");
             }
         }
+    }
+    // HSPICE positional temperature coefficients `R1 D 3 1.504e-02 6.679e-03 2.023e-05` (Vishay MOSFET models,
+    // 199 catalog entries): ngspice wants tc1= / tc2=
+    if first == 'r' && (2..=3).contains(&rest.len()) && spice_num(&rest[0]).is_some() && rest[1..].iter().all(|t| !t.contains('=') && spice_num(t).is_some()) {
+        let mut nr = vec![rest[0].clone(), format!("tc1={}", rest[1])];
+        if let Some(t2) = rest.get(2) {
+            nr.push(format!("tc2={t2}"));
+        }
+        rest = nr;
+        changed = true;
+        cx.rule("positional TC->tc1/tc2");
     }
     if let Some(v) = rest.first().cloned() {
         let f = fix_value(&v);
@@ -1357,6 +1666,13 @@ fn convert_diode(cx: &mut Ctx, k: usize, line: &str) {
             cx.emit(k, format!("A{} %gd({} {}) {}", toks[0], toks[1], toks[2], model));
             return;
         }
+        // a positional area with a scale suffix (`DBD S D DBD 1838480u`, Vishay MOSFET body diodes) is read as the
+        // model name by native ngspice ("could not find a valid modelname"): write it as area=
+        if toks.len() == 5 && !toks[4].contains('=') && spice_num(&toks[4]).is_some() && toks[4].chars().last().map(|c| c.is_ascii_alphabetic()).unwrap_or(false) {
+            cx.rule("positional diode area->area=");
+            cx.emit(k, format!("{} {} {} {} area={}", toks[0], toks[1], toks[2], toks[3], fmt_num(spice_num(&toks[4]).unwrap())));
+            return;
+        }
     }
     cx.emit(k, line.to_string());
 }
@@ -1404,6 +1720,63 @@ mod tests {
         assert!(t.contains("RB1_rpar a b 1k"), "{t}");
         assert!(t.contains("R1 a b 4700"), "{t}");
         assert!(t.contains("AD1 %gd(a b) DI") && t.contains("sidiode(ron=1 roff=1meg vfwd=0.6)"), "{t}");
+    }
+
+    #[test]
+    fn positional_tc_and_brace_instance_params() {
+        // Vishay *_HS MOSFET models; EPCOS SIOV varistors (SIMetrix brace groups)
+        let c = conv(".subckt M D G S\nR1 D 3 1.504e-02 6.679e-03 2.023e-05\nM1 3 G S S NM\n.model NM NMOS(VTO=2 KP=1)\n.ends\n", "M");
+        let t = c.deck.text();
+        assert!(t.contains("R1 D 3 1.504e-02 tc1=6.679e-03 tc2=2.023e-05"), "{t}");
+        let c = conv(".subckt SIOV 1 2 {T=1 C=1p}\nR1 1 2 {1k*T}\nC1 1 2 {C}\n.ends\n.subckt S10K130 1 2 {TOL=0}\nX1 1 2 SIOV {T=1+TOL/100 C=400pF}\n.ends\n", "S10K130");
+        let t = c.deck.text();
+        assert!(t.contains("X1 1 2 SIOV T={1+TOL/100} C=400pF"), "{t}");
+    }
+
+    #[test]
+    fn node_voltage_params_are_inlined() {
+        // Ayumi tube models (microcap-12/Ayumi_Triode.lib)
+        let c = conv(".SUBCKT T A G K\n.param GG {(V(G,K)+0.5)}\n.param EP {URAMP(V(A,K))}\n.param IK {(U(GG)*EP)}\n.param RX=1k\nBIAK A K I=URAMP(IK)+1e-10*V(A,K)\nR1 A K {RX}\n.ENDS\n", "T");
+        let t = c.deck.text();
+        assert!(!t.lines().any(|l| l.to_ascii_lowercase().starts_with(".param gg") || l.to_ascii_lowercase().starts_with(".param ik")), "{t}");
+        assert!(t.contains("V(G,K)") && t.contains("V(A,K)"), "macros expanded into the B-source: {t}");
+        assert!(t.to_ascii_lowercase().contains("rx=1k"), "plain params stay: {t}");
+        assert!(c.rules.contains_key("node-voltage .param->inlined"));
+    }
+
+    #[test]
+    fn model_named_like_its_device_is_renamed() {
+        // Vishay *_HS MOSFETs: `DBD S D DBD 1838480u` with `.MODEL DBD D(...)` in the same subcircuit
+        let c = conv(".subckt Q D G S\nM1 D G S S NM\nDBD S D DBD 2\n.model NM NMOS(VTO=2 KP=1)\n.MODEL DBD D(IS=1e-12)\n.ends\n", "Q");
+        let t = c.deck.text();
+        assert!(t.contains("DBD S D dbd_mdl 2") && t.to_ascii_lowercase().contains(".model dbd_mdl d"), "{t}");
+        let c = conv(".subckt Q D S\nD1 S D DB 1838480u\n.model DB D(IS=1e-12)\n.ends\n", "Q");
+        assert!(c.deck.text().contains("D1 S D DB area=1.83848"), "{}", c.deck.text());
+    }
+
+    #[test]
+    fn negative_fractional_powers_are_guarded() {
+        assert_eq!(guard_negative_powers("((0.01*max(V(a),0))^-0.322)*2").0, "(pow(max((0.01*max(V(a),0)), 1e-30), -0.322))*2");
+        assert_eq!(guard_negative_powers("x^-2 + y^2").0, "x^-2 + y^2", "integer powers stay");
+        assert_eq!(guard_negative_powers("ep^-1.5e-1").0, "pow(max(ep, 1e-30), -1.5e-1)");
+    }
+
+    #[test]
+    fn numparam_constants_and_arctan() {
+        let c = conv(".subckt T a b\n.param r0=1k\nR1 a b {r0*(1+0.004*(TEMP-27))}\nB1 a b I=arctan(V(a))*1m + 1m*TEMP\nC1 a b {1n*pi}\n.ends\n", "T");
+        let t = c.deck.text();
+        assert!(t.contains("R1 a b {r0*(1+0.004*(27-27))}"), "{t}");
+        assert!(t.contains("C1 a b {1n*3.141592653589793}"), "{t}");
+        assert!(t.contains("atan(V(a))") && t.contains("temper"), "B-sources keep temper: {t}");
+    }
+
+    #[test]
+    fn zero_rser_rpar_mean_absent() {
+        // TDK B82472 (community-reg): `rpar=0 rser=0` became a 0 Ω resistor across the inductor
+        let c = conv(".subckt IND a b\nL1 a b 150u rpar=0 rser=0\nB1 a b I=V(a)*1m Rpar=0\n.ends\n", "IND");
+        let t = c.deck.text();
+        assert!(t.contains("L1 a b 150u"), "{t}");
+        assert!(!t.contains("_par") && !t.contains("_ser") && !t.contains("_rpar"), "{t}");
     }
 
     #[test]

@@ -206,6 +206,19 @@ fn map_diode(list: &[(String, f64)], m: &BTreeMap<String, f64>, kind: &str) -> M
         pass.p.entry(k.into()).or_insert(d);
     }
     let mut unsupported = vec![];
+    // IKF / IKR = 0 mean "no high-injection knee" in ngspice (used only when > 0); the engine wants them absent for
+    // that and rejected 1,133 diode/zener/schottky cards ("ikf = 0 is out of range")
+    for k in ["ikf", "ikr"] {
+        if pass.p.get(k) == Some(&0.0) {
+            pass.p.remove(k);
+        }
+    }
+    // the live diode limits the grading coefficient to 0.999 (445 cards have M > 1, e.g. D02CZ3_9 M = 1.548):
+    // clamp it; DC is unchanged, the zero-bias junction capacitance curve is not
+    if let Some(mv) = pass.p.get("m").copied().filter(|v| *v > 0.999) {
+        pass.p.insert("m".into(), 0.999);
+        unsupported.push(format!("grading coefficient M = {mv} (clamped to 0.999)"));
+    }
     if level == 3.0 {
         unsupported.push("LEVEL 3 geometry (W/L, metal/poly capacitances)".to_string());
     }
@@ -419,6 +432,17 @@ mod tests {
     fn mapc(card: &str, kind: &str) -> Mapped {
         let (_, t, _, p) = parse_model_card(card).unwrap();
         map_model(&t, kind, &p, &HashMap::new())
+    }
+
+    #[test]
+    fn diode_ikf_zero_and_large_m() {
+        // RD36FB3-style cards: IKF=0 is "no knee" in ngspice; D02CZ3_9: M=1.548
+        let m = mapc(".model RD36 D(IS=1n N=1.5 IKF=0 BV=36 IBV=1m)", "zener");
+        assert_eq!(m.class, "exact", "{m:?}");
+        assert!(!m.params.contains_key("ikf"), "{m:?}");
+        let m = mapc(".model D02 D(IS=1n CJO=100p M=1.548)", "zener");
+        assert_eq!(m.class, "approx", "{m:?}");
+        assert_eq!(m.params["m"], 0.999);
     }
 
     #[test]

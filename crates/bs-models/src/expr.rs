@@ -98,11 +98,24 @@ fn map_call(name: &str, a: &[String], rules: &mut Vec<&'static str>, bad: &mut V
         }
         ("pwr", 2) => {
             rules.push("pwr->pow(abs)");
-            format!("pow(abs({}), {})", a[0], a[1])
+            // the base never reaches 0: PWR(x, -0.25) at x = 0 stops ngspice ("0, -0.25 out of range for ^", Infineon
+            // OptiMOS models), where PSpice goes on
+            format!("pow(max(abs({}), 1e-30), {})", a[0], a[1])
         }
         ("pwrs", 2) => {
             rules.push("pwrs->sgn*pow");
-            format!("(sgn({0})*pow(abs({0}), {1}))", a[0], a[1])
+            format!("(sgn({0})*pow(max(abs({0}), 1e-30), {1}))", a[0], a[1])
+        }
+        // PSpice ARCTAN / LTspice atan2: 318 + 12 broken catalog entries ("no such function 'arctan'")
+        ("arctan", 1) => {
+            rules.push("arctan->atan");
+            format!("atan({})", a[0])
+        }
+        ("atan2", 2) => {
+            rules.push("atan2->expression");
+            // quadrant-correct atan2(y, x) from atan (ngspice has no atan2)
+            let (y, x) = (&a[0], &a[1]);
+            format!("((({x}) > 0) ? atan(({y})/({x})) : ((({x}) < 0) ? (atan(({y})/({x})) + ((({y}) >= 0) ? 3.141592653589793 : -3.141592653589793)) : ((({y}) >= 0) ? 1.5707963267948966 : -1.5707963267948966)))")
         }
         ("stp", 1) => {
             rules.push("stp->ternary");

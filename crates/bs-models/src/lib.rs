@@ -5,6 +5,7 @@
 //! - [`deck`]: self-contained extraction of one model / subcircuit and its dependencies.
 
 pub mod catalog;
+pub mod check;
 pub mod convert;
 pub mod deck;
 pub mod bench;
@@ -20,3 +21,4 @@ pub mod validate;
 pub mod cli;
 pub mod pool;
 pub mod accurate;
+pub mod smoke;
