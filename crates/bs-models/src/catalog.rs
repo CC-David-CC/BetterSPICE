@@ -66,7 +66,10 @@ impl Catalog {
         let c: Categories = serde_json::from_str(&txt).map_err(|e| format!("{} is not a model catalog: {e}.", p.display()))?;
         Ok(Catalog {
             dir: dir.to_path_buf(),
-            roots: c.sources.into_iter().map(|(k, v)| (k, PathBuf::from(v.root))).collect(),
+            roots: {
+                let bases = model_bases(dir);
+                c.sources.into_iter().map(|(k, v)| (k, resolve_root(&v.root, &bases))).collect()
+            },
             files: c.files,
         })
     }
@@ -115,6 +118,59 @@ impl Catalog {
     }
 }
 
+/// Where model roots are looked for, in order: every folder in `BSPICE_MODELS` (`;`-separated), the repository
+/// the catalog lives in (`<repo>/ui/public/catalog`), `%APPDATA%\BetterSPICE\models`, and the working directory.
+pub fn model_bases(catalog_dir: &Path) -> Vec<PathBuf> {
+    let mut v: Vec<PathBuf> = vec![];
+    if let Some(m) = std::env::var_os("BSPICE_MODELS") {
+        v.extend(std::env::split_paths(&m).filter(|p| !p.as_os_str().is_empty()));
+    }
+    if let Some(repo) = catalog_dir.parent().and_then(|p| p.parent()).and_then(|p| p.parent()) {
+        v.push(repo.to_path_buf());
+    }
+    if let Some(a) = std::env::var_os("APPDATA") {
+        v.push(PathBuf::from(a).join("BetterSPICE").join("models"));
+    }
+    if let Ok(c) = std::env::current_dir() {
+        v.push(c);
+    }
+    v
+}
+
+/// A source root from `categories.json`. The catalog stores portable roots: relative to a model base
+/// (`library/raw`, `sources/models/KiCad-Spice-Library/Models`) or starting with `${VAR}` (`${LOCALAPPDATA}/LTspice/lib`,
+/// the LTspice install). The first base under which the root exists wins; when none has it, the first candidate is
+/// returned, so `bspice models check` reports the files as missing instead of failing to open the catalog. Old
+/// catalogs with absolute roots still work: an absolute root that does not exist on this machine is retried relative to
+/// each base by its tail after `library/raw`, `sources/models` or `LTspice/lib`.
+pub fn resolve_root(spec: &str, bases: &[PathBuf]) -> PathBuf {
+    let spec = spec.replace('\\', "/");
+    if let Some(rest) = spec.strip_prefix("${") {
+        if let Some((var, tail)) = rest.split_once('}') {
+            let base = std::env::var_os(var).map(PathBuf::from).unwrap_or_default();
+            return base.join(tail.trim_start_matches('/'));
+        }
+    }
+    let p = Path::new(&spec);
+    if p.is_absolute() {
+        if p.is_dir() {
+            return p.to_path_buf();
+        }
+        let low = spec.to_ascii_lowercase();
+        for marker in ["library/raw", "sources/models", "ltspice/lib"] {
+            if let Some(i) = low.find(marker) {
+                let rel = &spec[i..];
+                if let Some(b) = bases.iter().map(|b| b.join(rel)).find(|c| c.is_dir()) {
+                    return b;
+                }
+            }
+        }
+        return p.to_path_buf();
+    }
+    let cands: Vec<PathBuf> = bases.iter().map(|b| b.join(&spec)).collect();
+    cands.iter().find(|c| c.is_dir()).cloned().or_else(|| cands.first().cloned()).unwrap_or_else(|| PathBuf::from(&spec))
+}
+
 /// Default include search directories: the local LTspice library (`lib/sub`, `lib/cmp`) when present.
 pub fn default_search_dirs() -> Vec<PathBuf> {
     let mut v = Vec::new();
@@ -128,4 +184,40 @@ pub fn default_search_dirs() -> Vec<PathBuf> {
         }
     }
     v
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn portable_roots_resolve_through_the_search_list() {
+        let t = std::env::temp_dir().join(format!("bs-roots-{}", std::process::id()));
+        let (a, b) = (t.join("installed"), t.join("repo"));
+        std::fs::create_dir_all(b.join("library").join("raw")).unwrap();
+        std::fs::create_dir_all(a.join("sources").join("models").join("KiCad")).unwrap();
+        let bases = vec![a.clone(), b.clone()];
+        // relative: the first base that has it
+        assert_eq!(resolve_root("library/raw", &bases), b.join("library/raw"));
+        assert_eq!(resolve_root("sources/models/KiCad", &bases), a.join("sources/models/KiCad"));
+        // missing everywhere: first candidate (check reports the files missing)
+        assert_eq!(resolve_root("nowhere/x", &bases), a.join("nowhere/x"));
+        // an absolute root from another machine: retried by its tail
+        assert_eq!(resolve_root("D:\\Other\\BetterSPICE\\library\\raw", &bases), b.join("library/raw"));
+        // ${VAR}: environment expansion
+        std::env::set_var("BS_ROOT_TEST_VAR", &a);
+        assert_eq!(resolve_root("${BS_ROOT_TEST_VAR}/sources/models/KiCad", &bases), a.join("sources/models/KiCad"));
+        let _ = std::fs::remove_dir_all(&t);
+    }
+
+    #[test]
+    fn shipped_catalog_has_no_absolute_roots() {
+        let Some(dir) = Catalog::find_default() else { return };
+        let txt = std::fs::read_to_string(dir.join("categories.json")).unwrap();
+        let v: serde_json::Value = serde_json::from_str(&txt).unwrap();
+        for (k, s) in v["sources"].as_object().unwrap() {
+            let r = s["root"].as_str().unwrap();
+            assert!(!Path::new(r).is_absolute() && !r.contains(":\\") && !r.to_ascii_lowercase().contains("users"), "source {k} root {r} is machine-specific");
+        }
+    }
 }

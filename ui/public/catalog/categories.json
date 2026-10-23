@@ -28,19 +28,19 @@
  "sources": {
   "kicad": {
    "count": 38214,
-   "root": ".\\sources\\models\\KiCad-Spice-Library\\Models"
+   "root": "sources/models/KiCad-Spice-Library/Models"
   },
   "va-models": {
    "count": 0,
-   "root": ".\\sources\\models\\VA-Models"
+   "root": "sources/models/VA-Models"
   },
   "raw": {
    "count": 303718,
-   "root": ".\\library\\raw"
+   "root": "library/raw"
   },
   "ltspice": {
    "count": 8191,
-   "root": "C:\\Users\\user\\AppData\\Local\\LTspice\\lib"
+   "root": "${LOCALAPPDATA}/LTspice/lib"
   }
  },
  "encrypted": 44894,
