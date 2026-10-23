@@ -137,29 +137,29 @@ Run it after every catalog rebuild; add folders to `library/raw`, re-index, re-v
 
 ### Numbers after the QA pass (2026-10-23)
 
-350,123 catalog entries (1,592 XSPICE digital models that were listed as diodes are gone, 7,000+ entries moved to the kind their pins allow). `model-status` / `model-params` hold exactly the catalog's ids (`bspice models reshard`: 113,664 stale records dropped, 145 -> 114 MB and 49 -> 39 MB). Converter fixes this round (zero `Rser`/`Rpar`, HSPICE positional resistor TCs, SIMetrix brace instance parameters, `temper`/`pi` in parameter expressions, `arctan`/`atan2`, LTspice implicit standard libraries) moved about 1,300 entries from broken to converted; the diode map fix (IKF = 0, M > 0.999) made 1,995 cards run in the live engine. Exact-class engine fails: 2,143 -> 575.
+350,123 catalog entries (1,592 XSPICE digital models that were listed as diodes are gone, 7,000+ entries moved to the kind their pins allow). `model-status` / `model-params` hold exactly the catalog's ids (`bspice models reshard`: 113,664 stale records dropped, 145 -> 114 MB and 49 -> 39 MB). Converter fixes this round (zero `Rser`/`Rpar`, HSPICE positional resistor TCs, SIMetrix brace instance parameters, `temper`/`pi` in parameter expressions, `arctan`/`atan2`, node-voltage `.param` macros, `x^-c` guards, device/model name clashes, LTspice implicit standard libraries) moved about 1,900 entries from broken to converted (broken 26,416 -> 24,514 on the rebuilt catalog; 28,020 on the old one); the diode map fix (IKF = 0, M > 0.999) made 1,995 cards run in the live engine (exact-class engine fails 2,143 -> 575). Simulate now runs every `converted` model (fallback to the converted text). Fit sanity: 285 op-amp fits capped or demoted, 138 regulator fits that miss Vout by more than 10 % demoted to Simulate-only.
 
 | kind | total | works | converted | encrypted | broken | exact (engine pass / fail) | approx (fitted) | accurate-only |
 |---|---|---|---|---|---|---|---|---|
 | comparator | 1983 | 1076 | 26 | 660 | 221 | 0 (0 / 0) | 236 (236) | 0 |
 | diode | 24713 | 21624 | 1492 | 0 | 1597 | 9606 (9324 / 223) | 8111 (7580) | 192 |
 | jfet | 4976 | 4946 | 0 | 0 | 30 | 47 (45 / 0) | 4891 (1295) | 8 |
-| led | 1549 | 1544 | 0 | 0 | 5 | 996 (994 / 1) | 400 (380) | 5 |
+| led | 1549 | 1544 | 0 | 0 | 5 | 995 (993 / 1) | 401 (380) | 5 |
 | logic | 6006 | 4100 | 199 | 29 | 1678 | 0 (0 / 0) | 0 (0) | 0 |
-| nmos | 30696 | 26813 | 781 | 355 | 2747 | 8777 (8481 / 179) | 16699 (16698) | 794 |
+| nmos | 30696 | 26814 | 787 | 355 | 2740 | 8777 (8481 / 179) | 16707 (16706) | 794 |
 | npn | 19894 | 19646 | 61 | 0 | 187 | 14161 (14111 / 15) | 3160 (1868) | 87 |
-| opamp | 12596 | 10528 | 271 | 216 | 1581 | 0 (0 / 0) | 8097 (8097) | 0 |
-| other | 201064 | 110605 | 34294 | 41367 | 14798 | 0 (0 / 0) | 3 (3) | 0 |
+| opamp | 12596 | 10526 | 275 | 216 | 1579 | 0 (0 / 0) | 8097 (8097) | 0 |
+| other | 201064 | 110615 | 34869 | 41367 | 14213 | 0 (0 / 0) | 3 (3) | 0 |
 | pmos | 6116 | 5680 | 27 | 61 | 348 | 1941 (1898 / 13) | 2237 (2236) | 708 |
 | pnp | 11655 | 11583 | 0 | 0 | 72 | 9150 (9134 / 7) | 1835 (922) | 54 |
 | reference | 650 | 516 | 10 | 66 | 58 | 0 (0 / 0) | 352 (352) | 0 |
-| regulator | 9060 | 5139 | 221 | 2110 | 1590 | 0 (0 / 0) | 466 (466) | 0 |
+| regulator | 9060 | 5140 | 221 | 2110 | 1589 | 0 (0 / 0) | 466 (466) | 0 |
 | schottky | 5127 | 5112 | 9 | 0 | 6 | 4819 (4787 / 30) | 200 (122) | 37 |
 | timer | 113 | 66 | 5 | 10 | 32 | 0 (0 / 0) | 0 (0) | 0 |
 | zener | 13925 | 13743 | 11 | 12 | 159 | 7931 (7819 / 107) | 3905 (1883) | 129 |
-| **all** | 350123 | 242721 | 37407 | 44886 | 25109 | 57428 (56593 / 575) | 50592 (42138) | 2014 |
+| **all** | 350123 | 242731 | 37992 | 44886 | 24514 | 57427 (56592 / 575) | 50601 (42146) | 2014 |
 
-`bspice models check`: 346,415 of 350,123 entries clean (3,669 undefined dependencies, 36 malformed headers, 3 unparsable cards). `bspice models smoke --n 400`: 5,978 of 6,071 sampled validated models run in their working circuit through Simulate (the rest are convergence or supply-range limits of the generic benches, listed by the command).
+`bspice models check`: 346,415 of 350,123 entries clean (3,669 undefined dependencies, 36 malformed headers, 3 unparsable cards). `bspice models smoke --n 200`: 3,014 of 3,071 sampled validated models run in their working circuit through Simulate (29 operating points outside the generic window, 26 convergence failures in the generic benches, 1 timeout, 1 ngspice crash); `--n 400`: 5,978 of 6,071.
 
 ### Numbers after the source expansion (2026-10-18)
 
