@@ -816,16 +816,10 @@ pub fn validate_ic(w: &mut Worker, job: &Job, lib: &Library, deck: &Deck, conv: 
 }
 
 fn run_one(w: &mut Worker, deck: &Deck, b: &Bench, name: &str, mode: crate::ng::Mode) -> Option<Plot> {
-    let a = crate::validate::assemble(deck, &format!("bspice model bench {} {}", name, b.name), &b.spice_lines('X', name));
-    match crate::ng::run(&a.lines, mode, w.timeout) {
-        Ok(p) => Some(p),
-        Err(f) => {
-            if f.fatal {
-                w.dead = true;
-            }
-            None
-        }
+    if w.dead {
+        return None;
     }
+    w.run_bench(deck, b, 'X', name, mode).ok()
 }
 
 /// Engine pin order of `ty` -> indices into the subckt role list.
@@ -1000,7 +994,7 @@ IQ 3 4 1m
 ",
         )
         .unwrap();
-        let job = Job { id: "t".into(), mpn: "OP1".into(), kind: "opamp".into(), ty: "subckt".into(), path: f, line: 6, pins: vec![], raw_failed: None };
+        let job = Job { id: "t".into(), mpn: "OP1".into(), kind: "opamp".into(), ty: "subckt".into(), path: f, line: 6, pins: vec![], raw_failed: None, relax: 0 };
         let mut w = Worker::new(vec![]);
         let o = w.validate(&job);
         assert_eq!(o.status, "works", "{o:?}");
@@ -1058,7 +1052,10 @@ pub fn fit_discrete(class: Class, kind: &str, m: &BTreeMap<String, f64>, _benche
             (if pch { "pmos" } else { "nmos" }, vec![("vth_250u", 0.1), ("rds_on", 1e-3)])
         }
         Class::Bjt { pnp } => {
-            f.insert("hfe".into(), json!(*m.get("hfe_1m").or(m.get("hfe_10m"))?));
+            // pre-biased (resistor-input) transistors never reach 1 mA in the Gummel sweep: gain from the
+            // Ib = 100 µA output bench
+            let hob = m.get("ic_ib100u_5v").map(|i| i / 1e-4);
+            f.insert("hfe".into(), json!(m.get("hfe_1m").or(m.get("hfe_10m")).copied().or(hob)?));
             f.insert("ic".into(), json!(1e-3));
             f.insert("vce".into(), json!(2.0));
             if let Some(v) = m.get("vbe_1m") {

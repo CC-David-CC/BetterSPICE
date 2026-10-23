@@ -1,0 +1,241 @@
+//! Repairs of vendor model text that PSpice / Micro-Cap tolerate and ngspice does not, applied to the
+//! converter's ngspice-native deck (hook at the end of `convert::convert`). Owned by the bench /
+//! validation side (agent BENCH): each repair is a measured cause of bench failures.
+//!
+//! - `BV=0` on a diode `.model`: Micro-Cap and PSpice listings write `BV=0` for "no breakdown";
+//!   ngspice takes it literally, and its breakdown-current fit at 0 V never finishes (the reverse
+//!   bench hung: Skyworks SMV varactors, 78 entries). Dropped.
+//! - Division by a parameter that is exactly zero (Infineon CoolMOS charge models: `cdsa3={0p*act}`,
+//!   `cdsC3_0={1/2*cdsa3*...}`, then `V = ... - cdsQges3(U)/cdsC3_0` = 0/0): PSpice's ABM division
+//!   returns a finite value, ngspice's NaN made every operating point fail ("timestep too small").
+//!   The divisor becomes `(P+1e-30)`, so 0/0 is 0 and a non-zero numerator stays finite.
+
+use crate::convert::{param_assignments, Converted};
+use std::collections::{HashMap, HashSet};
+
+pub fn repair(c: &mut Converted) {
+    drop_zero_bv(c);
+    guard_zero_divisors(c);
+}
+
+fn rule(c: &mut Converted, r: &str) {
+    *c.rules.entry(r.to_string()).or_insert(0) += 1;
+}
+
+fn drop_zero_bv(c: &mut Converted) {
+    let mut n = 0;
+    for l in c.deck.lines.iter_mut() {
+        let low = l.to_ascii_lowercase();
+        if !low.starts_with(".model") {
+            continue;
+        }
+        let toks: Vec<&str> = low.split(|ch: char| ch.is_whitespace() || ch == '(').filter(|t| !t.is_empty()).collect();
+        if toks.get(2).map(|t| *t != "d").unwrap_or(true) {
+            continue;
+        }
+        let new = remove_zero_param(l, &["bv", "vb", "vrb"]);
+        if new != *l {
+            *l = new;
+            n += 1;
+        }
+    }
+    for _ in 0..n {
+        rule(c, "diode BV=0 (no breakdown) removed");
+    }
+}
+
+/// Remove `key=0` (any spacing around `=`, value 0 / 0.0 / 0e0) for the given keys.
+fn remove_zero_param(line: &str, keys: &[&str]) -> String {
+    let b = line.as_bytes();
+    let low = line.to_ascii_lowercase();
+    let mut out = String::with_capacity(line.len());
+    let mut i = 0;
+    'outer: while i < b.len() {
+        for k in keys {
+            if low[i..].starts_with(k) && (i == 0 || !is_ident(b[i - 1] as char)) {
+                let mut j = i + k.len();
+                while j < b.len() && b[j] == b' ' {
+                    j += 1;
+                }
+                if j < b.len() && b[j] == b'=' {
+                    j += 1;
+                    while j < b.len() && b[j] == b' ' {
+                        j += 1;
+                    }
+                    let s = j;
+                    while j < b.len() && ((b[j] as char).is_ascii_alphanumeric() || b[j] == b'.' || b[j] == b'+' || b[j] == b'-') {
+                        j += 1;
+                    }
+                    let v = &line[s..j];
+                    if !v.is_empty() && crate::text::spice_num(v).map(|x| x == 0.0).unwrap_or(false) {
+                        i = j;
+                        continue 'outer;
+                    }
+                }
+            }
+        }
+        out.push(b[i] as char);
+        i += 1;
+    }
+    out
+}
+
+fn is_ident(c: char) -> bool {
+    c.is_ascii_alphanumeric() || c == '_'
+}
+
+/// Split an expression at its top-level `*` / `/` (outside parentheses): (op before the factor, factor).
+fn top_factors(e: &str) -> Option<Vec<(char, String)>> {
+    let mut out = vec![];
+    let mut depth = 0i32;
+    let mut cur = String::new();
+    let mut op = '*';
+    let chars: Vec<char> = e.chars().collect();
+    let mut i = 0;
+    while i < chars.len() {
+        let ch = chars[i];
+        match ch {
+            '(' => depth += 1,
+            ')' => depth -= 1,
+            '+' | '-' if depth == 0 => {
+                // a sign after e/E in a number, or a leading sign, is not a sum
+                let prev = cur.trim_end().chars().last();
+                let is_exp = prev.map(|p| p == 'e' || p == 'E').unwrap_or(false) && cur.trim().chars().next().map(|c| c.is_ascii_digit() || c == '.').unwrap_or(false);
+                if !(cur.trim().is_empty() || is_exp) {
+                    return None;
+                }
+            }
+            '*' if depth == 0 => {
+                if chars.get(i + 1) == Some(&'*') {
+                    return None; // power
+                }
+                out.push((op, std::mem::take(&mut cur)));
+                op = '*';
+                i += 1;
+                continue;
+            }
+            '/' if depth == 0 => {
+                out.push((op, std::mem::take(&mut cur)));
+                op = '/';
+                i += 1;
+                continue;
+            }
+            _ => {}
+        }
+        cur.push(ch);
+        i += 1;
+    }
+    out.push((op, cur));
+    Some(out)
+}
+
+fn is_zero_expr(e: &str, zero: &HashSet<String>, env: &HashMap<String, f64>) -> bool {
+    let e = e.trim().trim_matches(|c| c == '{' || c == '}' || c == '\'').trim();
+    if let Ok(x) = crate::expr::eval_const(e, env) {
+        return x == 0.0;
+    }
+    let Some(f) = top_factors(e) else { return false };
+    f.iter().any(|(op, t)| {
+        let t = t.trim();
+        *op == '*' && (zero.contains(&t.to_ascii_lowercase()) || crate::text::spice_num(t).map(|x| x == 0.0).unwrap_or(false))
+    })
+}
+
+fn guard_zero_divisors(c: &mut Converted) {
+    // numeric values and zero-valued names of every .param and subckt default (scopes merged: a
+    // name is guarded only where it is used as a divisor, and guarding a non-zero divisor by
+    // 1e-30 changes nothing measurable)
+    let mut env: HashMap<String, f64> = HashMap::new();
+    let mut zero: HashSet<String> = HashSet::new();
+    let mut assigns: Vec<(String, String)> = vec![];
+    for l in &c.deck.lines {
+        let low = l.to_ascii_lowercase();
+        if low.starts_with(".param") {
+            assigns.extend(param_assignments(l));
+        } else if low.starts_with(".subckt") {
+            if let Some(p) = low.find("params:") {
+                assigns.extend(param_assignments(&format!(".param {}", &l[p + 7..])));
+            }
+        }
+    }
+    for _ in 0..4 {
+        for (k, v) in &assigns {
+            let kl = k.to_ascii_lowercase();
+            if let Ok(x) = crate::expr::eval_const(v, &env) {
+                env.entry(kl.clone()).or_insert(x);
+            }
+            if is_zero_expr(v, &zero, &env) {
+                zero.insert(kl);
+            }
+        }
+    }
+    // a name assigned both zero and non-zero somewhere is still guarded (harmless)
+    if zero.is_empty() {
+        return;
+    }
+    let mut n = 0;
+    for l in c.deck.lines.iter_mut() {
+        let first = l.trim_start().chars().next().map(|x| x.to_ascii_lowercase()).unwrap_or(' ');
+        let low = l.to_ascii_lowercase();
+        if !(first == 'b' || first == 'e' || first == 'g' || low.starts_with(".func")) || !l.contains('/') {
+            continue;
+        }
+        let new = guard_line(l, &zero);
+        if new != *l {
+            *l = new;
+            n += 1;
+        }
+    }
+    for _ in 0..n {
+        rule(c, "x/0 guard (divisor parameter is 0)");
+    }
+}
+
+fn guard_line(l: &str, zero: &HashSet<String>) -> String {
+    let chars: Vec<char> = l.chars().collect();
+    let mut out = String::with_capacity(l.len() + 16);
+    let mut i = 0;
+    while i < chars.len() {
+        out.push(chars[i]);
+        if chars[i] == '/' {
+            let mut j = i + 1;
+            while j < chars.len() && chars[j] == ' ' {
+                j += 1;
+            }
+            let s = j;
+            while j < chars.len() && is_ident(chars[j]) {
+                j += 1;
+            }
+            let name: String = chars[s..j].iter().collect();
+            let next = chars.get(j).copied();
+            if !name.is_empty() && !name.chars().next().unwrap().is_ascii_digit() && next != Some('(') && zero.contains(&name.to_ascii_lowercase()) {
+                out.push_str(&format!("({name}+1e-30)"));
+                i = j;
+                continue;
+            }
+        }
+        i += 1;
+    }
+    out
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn zero_bv_and_zero_divisors() {
+        assert_eq!(remove_zero_param(".model dm D(is=1e-14 bv=0 ibv=1m)", &["bv"]), ".model dm D(is=1e-14  ibv=1m)");
+        assert_eq!(remove_zero_param(".model dm D(is=1e-14 bv=5.1 ibv=1m)", &["bv"]), ".model dm D(is=1e-14 bv=5.1 ibv=1m)");
+        assert_eq!(remove_zero_param(".model dm D(ibv=0 vb = 0.0)", &["bv", "vb"]), ".model dm D(ibv=0 )");
+        let z: HashSet<String> = ["c3".to_string()].into_iter().collect();
+        assert_eq!(guard_line("BE3 a b V=V(a,b) - q3(V(a,b))/c3", &z), "BE3 a b V=V(a,b) - q3(V(a,b))/(c3+1e-30)");
+        assert_eq!(guard_line("BE3 a b V=x/c3x + y/ c3", &z), "BE3 a b V=x/c3x + y/(c3+1e-30)");
+        let env = HashMap::new();
+        let mut zs = HashSet::new();
+        zs.insert("cdsa3".to_string());
+        assert!(is_zero_expr("{1/2*cdsa3*(1+TANH((cdsvgg-cdsc3)/cdsb3))}", &zs, &env));
+        assert!(is_zero_expr("{0p*act}", &HashSet::new(), &env));
+        assert!(!is_zero_expr("{1+cdsa3}", &zs, &env));
+    }
+}

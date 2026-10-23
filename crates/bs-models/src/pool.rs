@@ -140,6 +140,9 @@ pub fn run(jobs: Vec<Job>, o: PoolOpts, mut on_result: impl FnMut(Outcome, usize
                                 let mut j2 = job.clone();
                                 j2.raw_failed = Some((out.reason.clone(), out.at.clone(), out.construct.clone()));
                                 q.lock().unwrap().push_front(vec![j2]);
+                            } else if let Some(j2) = relax_rerun(&job, &out) {
+                                // ngspice hung: once more in a fresh worker with relaxed options and coarser sweeps
+                                q.lock().unwrap().push_front(vec![j2]);
                             } else {
                                 let _ = tx.send(out);
                             }
@@ -170,6 +173,12 @@ pub fn run(jobs: Vec<Job>, o: PoolOpts, mut on_result: impl FnMut(Outcome, usize
                             let _ = c.child.kill();
                             let _ = c.child.wait();
                             cur = None;
+                            if job.relax == 0 {
+                                let mut j2 = job.clone();
+                                j2.relax = 3;
+                                q.lock().unwrap().push_front(vec![j2]);
+                                continue;
+                            }
                             let _ = tx.send(Outcome {
                                 id: job.id.clone(),
                                 mpn: job.mpn.clone(),
@@ -197,6 +206,18 @@ pub fn run(jobs: Vec<Job>, o: PoolOpts, mut on_result: impl FnMut(Outcome, usize
     for h in handles {
         let _ = h.join();
     }
+}
+
+/// A broken outcome caused by an ngspice timeout gets one more run in a fresh worker at the coarse relax
+/// level (`Job::relax`); the outcome of that run is final.
+pub fn relax_rerun(job: &Job, out: &Outcome) -> Option<Job> {
+    if job.relax != 0 || out.status != "broken" || !out.reason.contains("did not finish within") {
+        return None;
+    }
+    let mut j2 = job.clone();
+    j2.relax = 3;
+    j2.raw_failed = None;
+    Some(j2)
 }
 
 // ---------------------------------------------------------------- shards
@@ -304,6 +325,9 @@ pub fn status_record(o: &Outcome) -> Value {
     if !o.m.is_empty() {
         let mm: Map<String, Value> = o.m.iter().map(|(k, v)| (k.clone(), json!(sig(*v)))).collect();
         m.insert("m".into(), Value::Object(mm));
+    }
+    if !o.relaxed.is_empty() {
+        m.insert("relax".into(), json!(o.relaxed));
     }
     if let Some(x) = o.xcheck {
         m.insert("xcheck".into(), json!(sig(x)));

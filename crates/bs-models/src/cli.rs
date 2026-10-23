@@ -96,7 +96,7 @@ fn kinds(cat: &Catalog, opts: &[(String, String)]) -> Vec<String> {
 }
 
 fn job_of(cat: &Catalog, e: &Entry) -> Option<Job> {
-    Some(Job { id: e.id.clone(), mpn: e.mpn.clone(), kind: e.kind.clone(), ty: e.ty.clone(), path: cat.path_of(e)?, line: e.line, pins: e.pins.clone(), raw_failed: None })
+    Some(Job { id: e.id.clone(), mpn: e.mpn.clone(), kind: e.kind.clone(), ty: e.ty.clone(), path: cat.path_of(e)?, line: e.line, pins: e.pins.clone(), raw_failed: None, relax: 0 })
 }
 
 fn validate(opts: &[(String, String)], flags: &[String]) -> i32 {

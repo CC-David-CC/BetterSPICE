@@ -220,6 +220,8 @@ pub fn convert(lib: &Library, src: &Deck, dialect: &str) -> Converted {
     let _ = needs_prelude;
     apply_renames(&mut cx);
     order_params(&mut cx.out);
+    // BENCH hook: ngspice-intolerant vendor values (BV=0, 0/0 divisors), see repair.rs
+    crate::repair::repair(&mut cx.out);
     cx.out
 }
 

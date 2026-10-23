@@ -33,6 +33,14 @@ pub struct Job {
     /// The new worker then runs only the converted deck.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub raw_failed: Option<(String, String, String)>,
+    /// Set by the pool when ngspice hung on this model: the new worker starts at the coarse relax
+    /// level (`bench::RELAX_LADDER_TIMEOUT`) with longer timeouts.
+    #[serde(default, skip_serializing_if = "is_zero")]
+    pub relax: u8,
+}
+
+fn is_zero(x: &u8) -> bool {
+    *x == 0
 }
 
 /// Engine vs ngspice on the same benches.
@@ -84,6 +92,10 @@ pub struct Outcome {
     /// worker with `Job::raw_failed`.
     #[serde(default, skip_serializing_if = "std::ops::Not::not")]
     pub retry: bool,
+    /// The graded convergence retry that made the benches pass (`bench::relaxed`), e.g.
+    /// "L1: gear, gmin 1e-10, rshunt 1e12, reltol 1e-3"; empty when the plain bench ran.
+    #[serde(default, skip_serializing_if = "String::is_empty")]
+    pub relaxed: String,
 }
 
 impl Outcome {
@@ -151,11 +163,16 @@ pub struct Worker {
     pub timeout: Duration,
     /// Set after ngspice reported it cannot recover: the process must exit.
     pub dead: bool,
+    /// First relax level of the ladder (3 after a timeout, see `Job::relax`).
+    pub start_level: u8,
+    /// Highest relax level a passing bench needed in the current job, and its description.
+    pub used_level: u8,
+    pub used_note: String,
 }
 
 impl Worker {
     pub fn new(search: Vec<PathBuf>) -> Worker {
-        Worker { lib: None, last_plots: None, search, timeout: Duration::from_secs(12), dead: false }
+        Worker { lib: None, last_plots: None, search, timeout: Duration::from_secs(12), dead: false, start_level: 0, used_level: 0, used_note: String::new() }
     }
 
     fn take_library(&mut self, path: &PathBuf) -> (PathBuf, Library) {
@@ -173,9 +190,40 @@ impl Worker {
     fn run_benches(&mut self, deck: &Deck, benches: &[Bench], prefix: char, model: &str, mode: Mode) -> Result<Vec<Plot>, (String, NgFail, Assembled)> {
         let mut plots = vec![];
         for b in benches {
-            let a = assemble(deck, &format!("bspice model bench {} {}", model, b.name), &b.spice_lines(prefix, model));
-            match ng::run(&a.lines, mode, self.timeout) {
-                Ok(p) => plots.push(p),
+            plots.push(self.run_bench(deck, b, prefix, model, mode).map_err(|(f, a)| (b.name.clone(), f, a))?);
+        }
+        Ok(plots)
+    }
+
+    /// One bench with the graded convergence retries (`bench::relaxed`): a convergence failure
+    /// (not a netlist error, not a timeout) is retried at the next level. The level that made the
+    /// bench pass is kept in `used_level` / `used_note`.
+    pub(crate) fn run_bench(&mut self, deck: &Deck, b: &Bench, prefix: char, model: &str, mode: Mode) -> Result<Plot, (NgFail, Assembled)> {
+        let ladder: &[u8] = if self.start_level >= 3 { &crate::bench::RELAX_LADDER_TIMEOUT } else { &crate::bench::RELAX_LADDER };
+        let mut first: Option<(NgFail, Assembled)> = None;
+        for &level in ladder {
+            let (lines, rev, note) = match crate::bench::relaxed(b, level) {
+                None => (b.spice_lines(prefix, model), false, ""),
+                Some((nb, opts, rev, note)) => (nb.spice_lines_opts(prefix, model, &opts), rev, note),
+            };
+            let a = assemble(deck, &format!("bspice model bench {} {}", model, b.name), &lines);
+            if std::env::var_os("BSPICE_MODELS_DUMP").is_some() {
+                let d = std::env::var_os("BSPICE_MODELS_DUMP").unwrap();
+                let safe: String = model.chars().map(|c| if c.is_ascii_alphanumeric() { c } else { '_' }).collect();
+                let _ = std::fs::write(PathBuf::from(d).join(format!("{safe}-{}-{:?}-L{level}.cir", b.name, mode)), a.lines.join("\n"));
+            }
+            let timeout = if level >= 3 { self.timeout.mul_f64(1.5) } else { self.timeout };
+            match ng::run(&a.lines, mode, timeout) {
+                Ok(mut p) => {
+                    if rev {
+                        p.reverse();
+                    }
+                    if level > self.used_level {
+                        self.used_level = level;
+                        self.used_note = note.to_string();
+                    }
+                    return Ok(p);
+                }
                 Err(f) => {
                     if f.fatal {
                         self.dead = true;
@@ -183,23 +231,38 @@ impl Worker {
                     // BSPICE_MODELS_DEBUG=<dir>: keep failing decks for inspection
                     if let Some(d) = std::env::var_os("BSPICE_MODELS_DEBUG") {
                         let safe: String = model.chars().map(|c| if c.is_ascii_alphanumeric() { c } else { '_' }).collect();
-                        let _ = std::fs::write(PathBuf::from(d).join(format!("{safe}-{}-{:?}.cir", b.name, mode)), format!("{}
-* ngspice: {}
-", a.lines.join("
-"), f.message));
+                        let _ = std::fs::write(PathBuf::from(d).join(format!("{safe}-{}-{:?}-L{level}.cir", b.name, mode)), format!("{}\n* ngspice: {}\n", a.lines.join("\n"), f.message));
                     }
-                    return Err((b.name.clone(), f, a));
+                    // netlist errors do not depend on options; a dead ngspice cannot retry
+                    let retry = f.kind == "run" && !f.fatal;
+                    if first.is_none() {
+                        first = Some((f, a));
+                    }
+                    if !retry {
+                        break;
+                    }
                 }
             }
         }
-        Ok(plots)
+        Err(first.unwrap())
     }
 
     pub fn validate(&mut self, job: &Job) -> Outcome {
         let t0 = Instant::now();
+        self.start_level = job.relax;
+        self.used_level = 0;
+        self.used_note.clear();
+        let saved = self.timeout;
+        if job.relax > 0 {
+            self.timeout = self.timeout.mul_f64(1.5);
+        }
         let mut o = self.validate_inner(job);
+        self.timeout = saved;
         o.ms = t0.elapsed().as_millis() as u64;
         o.dead = self.dead;
+        if self.used_level > 0 && (o.status == "works" || o.status == "converted") {
+            o.relaxed = format!("L{}: {}", self.used_level, self.used_note);
+        }
         o
     }
 
@@ -288,7 +351,14 @@ impl Worker {
             };
             let nums = numeric(&params, &env).unwrap_or_default();
             let bv = ["bv", "vb", "vrb", "var"].iter().find_map(|k| nums.get(*k).copied());
-            let benches = discrete(class, bv);
+            let mut benches = discrete(class, bv);
+            if let Class::Mos { vdmos: true, .. } = class {
+                if let (Some(k), Some(vto)) = (nums.get("ksubthres"), nums.get("vto").or(nums.get("vth0"))) {
+                    if let Some(vg) = bench::vdmos_vg_limit(*vto, *k) {
+                        bench::limit_gate(&mut benches, vg);
+                    }
+                }
+            }
             let mapped = map_model(&mtype, &job.kind, &params, &env);
             let mut o = self.run_status(job, lib, &deck, &conv, &benches, class.prefix(), &name, missing);
             if !o.status.starts_with("broken") && o.status != "encrypted" {
@@ -685,6 +755,26 @@ pub fn discrete_subckt_class(kind: &str, pins: &[String]) -> Option<(Class, Vec<
     }
 }
 
+fn class_word(c: Class) -> &'static str {
+    match c {
+        Class::Mos { pch: false, .. } => "as N-channel",
+        Class::Mos { pch: true, .. } => "as P-channel",
+        Class::Bjt { pnp: false } => "as NPN",
+        Class::Bjt { pnp: true } => "as PNP",
+        Class::Jfet { pch: false } => "as N-JFET",
+        Class::Jfet { pch: true } => "as P-JFET",
+        _ => "as diode",
+    }
+}
+
+/// Thermal boundary pins of vendor electro-thermal models (volts = °C): Infineon `Tcase`,
+/// `Tsolder_joint`, `Tamb`, ... The junction node (`Tj`) is an output and stays on 1 MΩ.
+pub fn is_thermal_boundary_pin(p: &str) -> bool {
+    let p = p.to_ascii_lowercase().replace(['_', '-'], "");
+    matches!(p.as_str(), "tcase" | "tc" | "tamb" | "ta" | "temp" | "tref" | "case" | "tsj" | "tsp" | "ts" | "tb" | "th" | "ths")
+        || ["tcase", "tamb", "tsolder", "tboard", "tpcb", "theat", "tsink", "tambient", "tlead", "tmb"].iter().any(|k| p.starts_with(k))
+}
+
 /// Re-target a discrete bench at a subcircuit: the DUT node list follows the subckt pin order,
 /// unused pins get 1 MΩ to ground.
 pub fn remap_bench(b: &Bench, perm: &[Option<usize>], pins: &[String]) -> Bench {
@@ -700,7 +790,7 @@ pub fn remap_bench(b: &Bench, perm: &[Option<usize>], pins: &[String]) -> Bench 
                     Some(n) => n2.push(n),
                     None => {
                         let pn = pins.get(i).map(|s| s.to_ascii_lowercase()).unwrap_or_default();
-                        if matches!(pn.as_str(), "tcase" | "tc" | "tamb" | "ta" | "temp" | "tref" | "t_case" | "case") {
+                        if is_thermal_boundary_pin(&pn) {
                             // thermal pins of vendor power models (Infineon Tj/Tcase): case at 25 °C
                             if !tcase {
                                 extra.push(crate::bench::El::V { name: "VTCASE".into(), p: "bstc".into(), n: "0".into(), src: crate::bench::Src::Dc(25.0) });
@@ -743,8 +833,9 @@ impl Worker {
             c => vec![c],
         };
         let mut first: Option<Outcome> = None;
+        let mut tried: Vec<String> = vec![];
         for cl in try_classes {
-            let benches: Vec<Bench> = discrete(cl, None).iter().map(|b| {
+            let benches: Vec<Bench> = crate::bench::discrete_subckt(cl).iter().map(|b| {
                 let mut b = remap_bench(b, &perm, pins);
                 b.reltol = 1e-4;
                 // vendor subcircuits (thermal networks, ABM) are slow per point: coarser sweeps
@@ -755,17 +846,20 @@ impl Worker {
             }).collect();
             let mut o = self.run_status(job, lib, deck, conv, &benches, 'X', name, None);
             if o.status == "broken" || o.status == "encrypted" {
-                return first.unwrap_or(o);
+                if first.is_none() {
+                    return o;
+                }
+                tried.push(format!("{}: {}", class_word(cl), crate::parse::shorten(&o.reason, 200)));
+                if let Some(f) = first.as_mut() {
+                    f.reason = tried.join("; ");
+                }
+                break;
             }
             let Some(plots) = self.last_plots.take() else { return o };
             o.m = discrete_measures(cl, &plots);
-            let plausible = match cl {
-                Class::Jfet { .. } => o.m.get("idss").map(|i| *i > 1e-7).unwrap_or(false),
-                Class::Mos { .. } => o.m.get("id_max_vgs").map(|i| *i > 1e-4).unwrap_or(false),
-                Class::Bjt { .. } => o.m.get("hfe_1m").map(|h| *h > 1.0).unwrap_or(false),
-                _ => true,
-            };
-            if !plausible {
+            if let Err(why) = crate::bench::discrete_sane(cl, &o.m, &plots) {
+                tried.push(format!("{}: {why}", class_word(cl)));
+                o.reason = tried.join("; ");
                 if first.is_none() {
                     first = Some(o);
                 }
@@ -779,7 +873,11 @@ impl Worker {
         }
         let mut o = first.unwrap_or_else(|| Outcome::broken(job, "No bench ran.", ""));
         if o.status == "works" || o.status == "converted" {
-            o.reason = format!("Runs, but does not conduct like a {} with pins {} (no live-view fit).", job.kind, pins.join(" "));
+            // it runs, but the class bench does not show the device behaviour: not a pass
+            let why = if tried.is_empty() { o.reason.clone() } else { tried.join("; ") };
+            o.reason = format!("Runs ({}), but does not behave like a {} with pins {}: {}.", o.status, job.kind, pins.join(" "), why);
+            o.status = "broken".into();
+            o.fit = None;
         }
         o
     }
@@ -798,7 +896,7 @@ mod tests {
         std::fs::create_dir_all(&dir).unwrap();
         let f = dir.join("d.lib");
         std::fs::write(&f, "* d\n.MODEL  D1N4148  D (IS=2.52n RS=.568 N=1.752 CJO=4p M=.4 TT=20n mfg=OnSemi)\n").unwrap();
-        let job = Job { id: "d".into(), mpn: "D1N4148".into(), kind: "diode".into(), ty: "model:D".into(), path: f, line: 2, pins: vec![], raw_failed: None };
+        let job = Job { id: "d".into(), mpn: "D1N4148".into(), kind: "diode".into(), ty: "model:D".into(), path: f, line: 2, pins: vec![], raw_failed: None, relax: 0 };
         let mut w = Worker::new(vec![]);
         let o = w.validate(&job);
         assert_eq!(o.status, "works", "{o:?}");

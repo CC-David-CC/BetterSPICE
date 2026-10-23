@@ -14,6 +14,7 @@ pub mod ic;
 pub mod map;
 pub mod ng;
 pub mod parse;
+pub mod repair;
 pub mod text;
 
 pub use parse::{Diag, Library, Severity};
