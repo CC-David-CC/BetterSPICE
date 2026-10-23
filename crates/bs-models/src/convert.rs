@@ -1665,6 +1665,13 @@ fn convert_diode(cx: &mut Ctx, k: usize, line: &str) {
             cx.emit(k, format!("A{} %gd({} {}) {}", toks[0], toks[1], toks[2], model));
             return;
         }
+        // a positional area with a scale suffix (`DBD S D DBD 1838480u`, Vishay MOSFET body diodes) is read as the
+        // model name by native ngspice ("could not find a valid modelname"): write it as area=
+        if toks.len() == 5 && !toks[4].contains('=') && spice_num(&toks[4]).is_some() && toks[4].chars().last().map(|c| c.is_ascii_alphabetic()).unwrap_or(false) {
+            cx.rule("positional diode area->area=");
+            cx.emit(k, format!("{} {} {} {} area={}", toks[0], toks[1], toks[2], toks[3], fmt_num(spice_num(&toks[4]).unwrap())));
+            return;
+        }
     }
     cx.emit(k, line.to_string());
 }
@@ -1742,6 +1749,8 @@ mod tests {
         let c = conv(".subckt Q D G S\nM1 D G S S NM\nDBD S D DBD 2\n.model NM NMOS(VTO=2 KP=1)\n.MODEL DBD D(IS=1e-12)\n.ends\n", "Q");
         let t = c.deck.text();
         assert!(t.contains("DBD S D dbd_mdl 2") && t.to_ascii_lowercase().contains(".model dbd_mdl d"), "{t}");
+        let c = conv(".subckt Q D S\nD1 S D DB 1838480u\n.model DB D(IS=1e-12)\n.ends\n", "Q");
+        assert!(c.deck.text().contains("D1 S D DB area=1.83848"), "{}", c.deck.text());
     }
 
     #[test]

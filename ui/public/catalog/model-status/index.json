@@ -1,5 +1,5 @@
 {
-  "generated": "2026-10-23T17:53:28Z",
+  "generated": "2026-10-23T18:13:34Z",
   "kinds": {
     "comparator": {
       "counts": {
@@ -84,17 +84,17 @@
     },
     "nmos": {
       "counts": {
-        "broken": 2740,
+        "broken": 2651,
         "class:accurate-only": 794,
-        "class:approx": 16707,
+        "class:approx": 16783,
         "class:exact": 8777,
-        "converted": 787,
+        "converted": 876,
         "encrypted": 355,
         "engine:fail": 179,
         "engine:pass": 8482,
         "exact:fail": 179,
         "exact:pass": 8481,
-        "fit": 16706,
+        "fit": 16782,
         "total": 30696,
         "works": 26814
       },
@@ -138,9 +138,9 @@
     },
     "other": {
       "counts": {
-        "broken": 14213,
+        "broken": 14208,
         "class:approx": 3,
-        "converted": 34869,
+        "converted": 34874,
         "encrypted": 41367,
         "fit": 3,
         "total": 201064,
@@ -161,17 +161,17 @@
     },
     "pmos": {
       "counts": {
-        "broken": 348,
+        "broken": 327,
         "class:accurate-only": 708,
-        "class:approx": 2237,
+        "class:approx": 2243,
         "class:exact": 1941,
-        "converted": 27,
+        "converted": 48,
         "encrypted": 61,
         "engine:fail": 13,
         "engine:pass": 1899,
         "exact:fail": 13,
         "exact:pass": 1898,
-        "fit": 2236,
+        "fit": 2242,
         "total": 6116,
         "works": 5680
       },
