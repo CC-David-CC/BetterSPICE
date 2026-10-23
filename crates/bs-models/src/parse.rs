@@ -200,6 +200,13 @@ pub struct Library {
     /// Files loaded by [`Library::load_implicit`] (LTspice's standard.* libraries).
     implicit: Vec<usize>,
     implicit_tried: bool,
+    /// Dependency resolution (`deck::closure_full`): files loaded because a definition used a name its own file and
+    /// includes do not define (file -> how it was found), and which file supplies each such name (`m:`/`s:` + lower-case
+    /// name -> file). Definitions in these files are only used through `dep_binds`, never by a plain name lookup.
+    pub dep_files: HashMap<usize, String>,
+    pub dep_binds: HashMap<String, usize>,
+    /// Names the resolver already searched for without success (not searched again).
+    pub dep_failed: std::collections::HashSet<String>,
 }
 
 /// Split one physical text into logical cards: (line, text). Handles `+` continuation (also after
@@ -817,7 +824,8 @@ impl Library {
         None
     }
 
-    /// Definitions of a model name (any file), preferring `file`.
+    /// Definitions of a model name (any file), preferring `file`. Files loaded by the dependency resolver
+    /// ([`Library::dep_files`]) are only used when preferred, or through the name's binding in [`Library::dep_binds`].
     pub fn find_model(&self, name: &str, prefer_file: Option<usize>) -> Option<usize> {
         let v = self.model_idx.get(&name.to_ascii_lowercase())?;
         if let Some(f) = prefer_file {
@@ -825,7 +833,16 @@ impl Library {
                 return Some(i);
             }
         }
-        v.iter().copied().find(|&i| self.models[i].parent.is_none()).or_else(|| v.first().copied())
+        let plain = |i: &usize| !self.dep_files.contains_key(&self.models[*i].file);
+        if let Some(i) = v.iter().copied().filter(plain).find(|&i| self.models[i].parent.is_none()) {
+            return Some(i);
+        }
+        if let Some(&bf) = self.dep_binds.get(&format!("m:{}", name.to_ascii_lowercase())) {
+            if let Some(&i) = v.iter().find(|&&i| self.models[i].file == bf && self.models[i].parent.is_none()) {
+                return Some(i);
+            }
+        }
+        v.iter().copied().find(plain)
     }
 
     pub fn find_subckt(&self, name: &str, prefer_file: Option<usize>) -> Option<usize> {
@@ -835,7 +852,16 @@ impl Library {
                 return Some(i);
             }
         }
-        v.iter().copied().find(|&i| self.subckts[i].parent.is_none()).or_else(|| v.first().copied())
+        let plain = |i: &usize| !self.dep_files.contains_key(&self.subckts[*i].file);
+        if let Some(i) = v.iter().copied().filter(plain).find(|&i| self.subckts[i].parent.is_none()) {
+            return Some(i);
+        }
+        if let Some(&bf) = self.dep_binds.get(&format!("s:{}", name.to_ascii_lowercase())) {
+            if let Some(&i) = v.iter().find(|&&i| self.subckts[i].file == bf && self.subckts[i].parent.is_none()) {
+                return Some(i);
+            }
+        }
+        v.iter().copied().find(plain)
     }
 
     /// The model or subcircuit defined at `file:line` (catalog entries carry the line).

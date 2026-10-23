@@ -1,0 +1,70 @@
+* BetterSPICE generic models: the last step of the dependency resolver (crates/bs-models/src/resolve.rs).
+* A vendor subcircuit that uses one of these names without defining it (eSim, PSpice examples, KiCad and community
+* libraries that expected the simulator's standard library) gets this card. Each card is copied unchanged from the
+* file named above it (simulator metadata such as mfg= / Iave= / Vpk= / type= removed); nothing here is fitted or invented.
+*
+* PSpice standard library (MicroSim eval / breakout libraries), from
+*   library/raw/community-reg/electricant-electronics-libraries/spice-models/pspice/{bipolar,diode,jfet,breakout}.lib
+* LTspice standard library: %LOCALAPPDATA%/LTspice/lib/cmp/standard.dio
+
+* bipolar.lib:290 (National, TO18)
+.model Q2N2222 NPN(Is=14.34f Xti=3 Eg=1.11 Vaf=74.03 Bf=255.9 Ne=1.307
++ Ise=14.34f Ikf=.2847 Xtb=1.5 Br=6.092 Nc=2 Isc=0 Ikr=0 Rc=1
++ Cjc=7.306p Mjc=.3416 Vjc=.75 Fc=.5 Cje=22.01p Mje=.377 Vje=.75
++ Tr=46.91n Tf=411.1p Itf=.6 Vtf=1.7 Xtf=3 Rb=10)
+* library/raw/funet-spice/eval_lib.lib:101 (PSpice eval.lib, National, TO18)
+.model Q2N2222A NPN(Is=14.34f Xti=3 Eg=1.11 Vaf=74.03 Bf=255.9 Ne=1.307
++ Ise=14.34f Ikf=.2847 Xtb=1.5 Br=6.092 Nc=2 Isc=0 Ikr=0 Rc=1
++ Cjc=7.306p Mjc=.3416 Vjc=.75 Fc=.5 Cje=22.01p Mje=.377 Vje=.75
++ Tr=46.91n Tf=411.1p Itf=.6 Vtf=1.7 Xtf=3 Rb=10)
+* bipolar.lib:4678 (National, TO18)
+.model Q2N2907A PNP(Is=650.6E-18 Xti=3 Eg=1.11 Vaf=115.7 Bf=231.7 Ne=1.829
++ Ise=54.81f Ikf=1.079 Xtb=1.5 Br=3.563 Nc=2 Isc=0 Ikr=0 Rc=.715
++ Cjc=14.76p Mjc=.5383 Vjc=.75 Fc=.5 Cje=19.82p Mje=.3357 Vje=.75
++ Tr=111.3n Tf=603.7p Itf=.65 Vtf=5 Xtf=1.7 Rb=10)
+* bipolar.lib:6951 (National, TO92)
+.model Q2N3904 NPN(Is=6.734f Xti=3 Eg=1.11 Vaf=74.03 Bf=416.4 Ne=1.259
++ Ise=6.734f Ikf=66.78m Xtb=1.5 Br=.7371 Nc=2 Isc=0 Ikr=0 Rc=1
++ Cjc=3.638p Mjc=.3085 Vjc=.75 Fc=.5 Cje=4.493p Mje=.2593 Vje=.75
++ Tr=239.5n Tf=301.2p Itf=.4 Vtf=4 Xtf=2 Rb=10)
+* library/raw/funet-spice/eval_lib.lib:122 (PSpice eval.lib, National, TO92)
+.model Q2N3906 PNP(Is=1.41f Xti=3 Eg=1.11 Vaf=18.7 Bf=180.7 Ne=1.5 Ise=0
++ Ikf=80m Xtb=1.5 Br=4.977 Nc=2 Isc=0 Ikr=0 Rc=2.5 Cjc=9.728p
++ Mjc=.5776 Vjc=.75 Fc=.5 Cje=8.063p Mje=.3677 Vje=.75 Tr=33.42n
++ Tf=179.3p Itf=.4 Vtf=4 Xtf=6 Rb=10)
+* diode.lib:876 (Telefunken, DO35)
+.model D1N4148 D(Is=2.682n N=1.836 Rs=.5664 Ikf=44.17m Xti=3 Eg=1.11 Cjo=4p
++ M=.3333 Vj=.5 Fc=.5 Isr=1.565n Nr=2 Bv=100 Ibv=100u Tt=11.54n)
+* diode.lib:21497
+.model D1N914 D(Is=168.1E-21 N=1 Rs=.1 Ikf=0 Xti=3 Eg=1.11 Cjo=4p M=.3333
++ Vj=.75 Fc=.5 Isr=100p Nr=2 Bv=100 Ibv=100u Tt=11.54n)
+* diode.lib:640
+.model D1N4002 D(IS=14.11E-9 N=1.984 RS=33.89E-3 IKF=94.81 XTI=3
++ EG=1.110 CJO=51.17E-12 M=.2762 VJ=.3905 FC=.5 ISR=100.0E-12
++ NR=2 BV=100.1 IBV=10 TT=4.761E-6)
+* LTspice standard.dio:7 (OnSemi)
+.model 1N4148 D(Is=2.52n Rs=.568 N=1.752 Cjo=4p M=.4 tt=20n)
+* LTspice standard.dio:6 (OnSemi)
+.model 1N914 D(Is=2.52n Rs=.568 N=1.752 Cjo=4p M=.4 tt=20n)
+* jfet.lib:123 (National, TO92)
+.model J2N3819 NJF(Beta=1.304m Betatce=-.5 Rd=1 Rs=1 Lambda=2.25m Vto=-3
++ Vtotc=-2.5m Is=33.57f Isr=322.4f N=1 Nr=2 Xti=3 Alpha=311.7u
++ Vk=243.6 Cgd=1.6p M=.3622 Pb=1 Fc=.5 Cgs=2.414p Kf=9.882E-18
++ Af=1)
+* jfet.lib:130 (National, TO92)
+.model J2N3820 PJF(Beta=1.271m Betatce=-.5 Rd=1 Rs=1 Lambda=40m Vto=-2.5
++ Vtotc=-2.5m Is=222.4f Isr=2.177p N=1 Nr=2 Xti=3 Alpha=29.8u
++ Vk=400.1 Cgd=13.27p M=.4822 Pb=1 Fc=.5 Cgs=16.58p Kf=916.6E-18
++ Af=1)
+* SkyWater SKY130 Monte Carlo switches, nominal (off) as in every corner section of
+* library/raw/gh-chrisklaus83188-sky130-ngspice-models/libs.tech/ngspice/sky130.lib.spice (`.param mc_mm_switch=0`)
+.param mc_mm_switch=0
+.param mc_pr_switch=0
+* breakout.lib: PSpice breakout parts (SPICE default parameters)
+.model Dbreak D Is=1e-14 Cjo=.1pF Rs=.1
+.model Qbreakn NPN
+.model Qbreakp PNP
+.model Jbreakn NJF
+.model Jbreakp PJF
+.model Mbreakn NMOS
+.model Mbreakp PMOS

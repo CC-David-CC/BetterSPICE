@@ -444,7 +444,7 @@ fn rename_clashing_models(src: &Deck) -> Option<Deck> {
             }
         }
     }
-    any.then(|| Deck { lines, origin: src.origin.clone(), missing: src.missing.clone(), encrypted: src.encrypted.clone(), implicit: src.implicit.clone() })
+    any.then(|| Deck { lines, origin: src.origin.clone(), missing: src.missing.clone(), encrypted: src.encrypted.clone(), implicit: src.implicit.clone(), ..Default::default() })
 }
 
 /// Micro-Cap / LTspice-forum models define `.param` cards from node voltages inside a subcircuit and use them in
