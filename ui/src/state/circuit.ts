@@ -52,6 +52,8 @@ export const topology = computed(() => buildTopology(doc.value));
 /** File name / path of the open document, and whether it has unsaved edits. */
 export const filePath = signal<string | null>(null);
 export const dirty = signal(false);
+/** The root as last opened or saved: undo / redo back to it clears `dirty` (steps restore the same objects). */
+let savedRoot: BscDoc | null = null;
 export const canUndo = signal(false);
 export const canRedo = signal(false);
 /** Last N activity entries (newest last). AG3's activity panel can read this or subscribe with onActivity. */
@@ -250,7 +252,7 @@ function restore(r: BscDoc, path: SheetRef[], author: Author, summary: string) {
   if (!d) { p = []; d = r; }
   const view = d;
   const moved = JSON.stringify(p) !== JSON.stringify(sheetPath.peek());
-  batch(() => { root.value = r; sheetPath.value = p; doc.value = view; dirty.value = true; pruneSelection(view, prev); syncHist(); if (moved) fitRequest.value++; });
+  batch(() => { root.value = r; sheetPath.value = p; doc.value = view; dirty.value = r !== savedRoot; pruneSelection(view, prev); syncHist(); if (moved) fitRequest.value++; });
   record(author, summary, [], []);
   emit({ ops: [], author, kind: 'topology', doc: view, prev, history: true, root: r, path: p });
 }
@@ -297,6 +299,7 @@ export function openDoc(json: string | object, path: string | null = null, autho
     lastAuthor.value = {}; annotations.value = []; // belong to the document that was open
     filePath.value = path;
     dirty.value = false;
+    savedRoot = d;
     syncHist();
     fitRequest.value++;
   });
@@ -347,7 +350,9 @@ export function serialize(d: BscDoc = root.peek()): string {
   return s.replace(/\[\s+(-?[\d.e+-]+),\s+(-?[\d.e+-]+)\s+\]/g, '[$1, $2]')
     .replace(/\[\s+(-?\d+),\s+(-?\d+),\s+(-?\d+),\s+(-?\d+)\s+\]/g, '[$1, $2, $3, $4]') + '\n';
 }
-export function markSaved(path?: string) { if (path) filePath.value = path; dirty.value = false; }
+/** The open document is not on disk (a recovered autosave copy): no undo step leads back to a saved state. */
+export function markUnsaved() { savedRoot = null; dirty.value = true; }
+export function markSaved(path?: string) { if (path) filePath.value = path; dirty.value = false; savedRoot = root.peek(); }
 
 /* ------------------------------------------------------------ selection, tools, view */
 export function select(ids: string[], author: Author = 'user') {
@@ -608,7 +613,7 @@ export function createSubcircuitFromSelection(name = 'Subcircuit', author: Autho
 
 /* ------------------------------------------------------------ document tabs */
 export interface DocTab { id: number; title: string; path: string | null; dirty: boolean }
-interface TabState { root: BscDoc; path: SheetRef[]; file: string | null; dirty: boolean; undo: Step[]; redo: Step[]; view: { zoom: number; cx: number; cy: number }; selection: string[] }
+interface TabState { root: BscDoc; path: SheetRef[]; file: string | null; dirty: boolean; saved: BscDoc | null; undo: Step[]; redo: Step[]; view: { zoom: number; cx: number; cy: number }; selection: string[] }
 const tabStates = new Map<number, TabState>();
 let tabSeq = 1;
 const titleOf = (path: string | null, d: BscDoc) => (path ? path.split(/[\/]/).pop()! : (d.name || 'untitled').replace(/[^\w.-]+/g, '_').toLowerCase() + '.bsc');
@@ -628,7 +633,7 @@ effect(() => { filePath.value; dirty.value; refreshTabInfo(); });
 
 function stashActive() {
   tabStates.set(activeDoc.peek(), {
-    root: root.peek(), path: sheetPath.peek(), file: filePath.peek(), dirty: dirty.peek(),
+    root: root.peek(), path: sheetPath.peek(), file: filePath.peek(), dirty: dirty.peek(), saved: savedRoot,
     undo: undoStack.splice(0), redo: redoStack.splice(0), view: { ...view.peek() }, selection: selection.peek(),
   });
   refreshTabInfo();
@@ -644,7 +649,7 @@ function restoreTab(id: number) {
   undoStack.push(...st.undo); redoStack.push(...st.redo);
   batch(() => {
     root.value = st.root; sheetPath.value = resolvePath(st.root, st.path) ? st.path : []; doc.value = v;
-    filePath.value = st.file; dirty.value = st.dirty; selection.value = st.selection; highlights.value = null;
+    filePath.value = st.file; dirty.value = st.dirty; savedRoot = st.saved; selection.value = st.selection; highlights.value = null;
     lastAuthor.value = {}; annotations.value = [];
     view.value = { ...st.view, animate: false };
     syncHist();

@@ -846,6 +846,23 @@ try {
     check('copying a whole circuit into a new tab takes its probes along', r.want > 0 && r.got === r.want && r.partsOk, JSON.stringify(r));
   });
 
+  /* ---------------------------------------------------------- saved state follows undo / redo */
+  await run('dirty after undo', async () => {
+    const r = await ev(async () => {
+      const { C } = window.__bsState;
+      await window.__bs.openExamplePath('basics/rc-charge.bsc');
+      const s = [];
+      C.applyOps({ op: 'add', part: { type: 'res', at: [60, 30] } }); s.push(C.dirty.peek());
+      C.undo(); s.push(C.dirty.peek());
+      C.redo(); s.push(C.dirty.peek());
+      C.markSaved('rc.bsc'); s.push(C.dirty.peek());
+      C.undo(); s.push(C.dirty.peek());
+      C.redo(); s.push(C.dirty.peek());
+      return s;
+    });
+    check('undo back to the opened / saved state clears the unsaved mark, redo away sets it', r.join() === 'true,false,true,false,true,false', r.join());
+  });
+
   /* ---------------------------------------------------------- autosave + recovery */
   await run('autosave', async () => {
     await page.goto(url + '?e2e=1&autosave=1', { waitUntil: 'networkidle0', timeout: 60000 });

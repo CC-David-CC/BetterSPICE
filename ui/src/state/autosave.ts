@@ -44,7 +44,7 @@ export function recoverAutosave(): number {
     const id = C.openTab(d.text, d.path ?? null, 'file');
     if (id === null) continue;
     // the recovered copy is not on disk yet
-    C.dirty.value = true;
+    C.markUnsaved();
     n++;
   }
   if (n) showToast(`Recovered ${n} unsaved circuit${n > 1 ? 's' : ''} from ${when}. Save to keep ${n > 1 ? 'them' : 'it'}.`, 9000);
