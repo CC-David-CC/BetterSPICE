@@ -25,7 +25,7 @@ export const EDITOR_KEYS: EditorKey[] = [
   { keys: 'Ctrl+S', action: 'Save (Shift: Save as)' }, { keys: 'Ctrl+O', action: 'Open' },
   { keys: 'Esc', action: 'Cancel / back to select / clear selection' },
   // view and simulation
-  { keys: 'F', action: 'Fit view' }, { keys: 'Space', action: 'Play / pause (hold + drag: pan)' }, { keys: '.', action: 'Step 50 timesteps' },
+  { keys: 'F', action: 'Fit view' }, { keys: 'Space', action: 'Play / pause (hold + drag: pan)' }, { keys: '.', action: 'Step one timestep' },
   // mouse
   { keys: 'Wheel / pinch', action: 'Zoom at cursor' }, { keys: 'Middle / right drag, two-finger scroll', action: 'Pan' },
   { keys: 'Right-click part', action: 'Context menu' }, { keys: 'Double-click part', action: 'Assign model' },

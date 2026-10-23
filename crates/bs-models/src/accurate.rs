@@ -88,12 +88,25 @@ fn resolve(p: &bs_engine::Part, base_dir: &Path, cat: &mut Option<Option<Catalog
     let id = p.p.get("modelId").and_then(|v| v.as_str()).unwrap_or("");
     let c = cat.get_or_insert_with(|| Catalog::find_default().and_then(|d| Catalog::open(&d).ok()));
     let Some(c) = c.as_ref() else {
-        return Err(err(format!("{}: modelId {id} needs the model catalog (ui/public/catalog), which was not found.", p.id), "Set p.lib to the model file instead.", &p.id));
+        return Err(err(
+            format!("{}: the vendor model library is not installed with this copy of BetterSPICE: modelId {id} needs the model catalog (ui/public/catalog) and the vendor model files, and neither was found.", p.id),
+            "Run BetterSPICE from a source checkout with the model library (or set BETTERSPICE_CATALOG), or point p.lib at the model file (Assign model, or download the .lib from the maker).",
+            &p.id,
+        ));
     };
     for k in c.kinds() {
         if let Ok(es) = c.entries(&k) {
             if let Some(e) = es.iter().find(|e| e.id == id) {
                 if let Some(path) = c.path_of(e) {
+                    // the catalog lists every model it indexed, but the files are not installed everywhere (the
+                    // installer ships no vendor libraries): say so instead of an ngspice "cannot open" later
+                    if !path.is_file() {
+                        return Err(err(
+                            format!("{}: the vendor model file for {} is not installed on this computer (expected at {}).", p.id, e.mpn, path.display()),
+                            "Vendor model files are not part of the installer: download the model from the maker and set p.lib to it (Assign model), or run from a source checkout that has the model library.",
+                            &p.id,
+                        ));
+                    }
                     return Ok((path, if model.is_empty() { e.mpn.clone() } else { model }));
                 }
             }

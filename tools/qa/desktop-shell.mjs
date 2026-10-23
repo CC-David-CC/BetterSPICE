@@ -26,7 +26,7 @@ await page.evaluateOnNewDocument(rc => {
       switch (cmd) {
         case 'plugin:event|listen': { const l = listeners.get(args.event) || []; l.push(args.handler); listeners.set(args.event, l); return args.handler; }
         case 'plugin:event|unlisten': return null;
-        case 'app_info': return { app: 'BetterSPICE', version: '0.1.0', engine: 'bs-engine', ngspice: 'mock', configDir: 'C:/mock', logFile: 'C:/mock/betterspice.log', controlApi: { listening: false, error: 'Cannot listen on 127.0.0.1:47800: address in use' } };
+        case 'app_info': return { app: 'BetterSPICE', version: '0.1.0', engine: 'bs-engine', ngspice: 'ngspice not found (run scripts/fetch-ngspice.ps1)', ngspiceFound: false, configDir: 'C:/mock', logFile: 'C:/mock/betterspice.log', controlApi: { listening: false, error: 'Cannot listen on 127.0.0.1:47800: address in use' } };
         case 'recent_files': return [];
         case 'take_open_requests': return ['C:/mock/explorer.bsc'];
         case 'read_text': if (String(args.path).endsWith('explorer.bsc') || String(args.path).endsWith('second.bsc')) return rc; throw `Cannot read ${args.path}: the file does not exist.`;
@@ -63,6 +63,8 @@ let s = await S();
 res.startupOpened = s.tabs.some(t => t.includes('explorer.bsc'));
 res.controlApiToast = s.toast.some(t => t.includes('control API is off'));
 res.tookRequests = s.calls.includes('take_open_requests');
+// the status bar shows the backend's ngspice state (it said "ngspice 47 ready" even when ngspice was missing)
+res.statusNgspiceNotFound = await ev(() => /Accurate\s*ngspice not found/.test(document.querySelector('footer.status')?.textContent || ''));
 // a second launch while running
 await ev(() => window.__mock.emit('app://open-files', { paths: ['C:/mock/second.bsc'] }));
 await sleep(500);

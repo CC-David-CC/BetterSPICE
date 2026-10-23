@@ -1,0 +1,17 @@
+{
+  "$schema": "https://schema.tauri.app/config/2",
+  "build": {
+    "beforeBuildCommand": {
+      "script": "node ../scripts/prepare-bundle.mjs && npm run build",
+      "cwd": "../ui"
+    }
+  },
+  "bundle": {
+    "externalBin": ["binaries/bspice"],
+    "resources": {
+      "../examples/": "examples/",
+      "../parts/library/": "parts/library/",
+      "../vendor/ngspice/bin/": "vendor/ngspice/bin/"
+    }
+  }
+}

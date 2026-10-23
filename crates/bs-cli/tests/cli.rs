@@ -635,3 +635,35 @@ fn every_part_template_lists_exactly_what_to_fill_in() {
     }
     let _ = std::fs::remove_dir_all(&d);
 }
+
+/// An installed copy has the catalog's index but not the vendor model files: Simulate used to fail later with
+/// ngspice unable to open the path. Now the error says the model file is not installed and what to do.
+#[test]
+fn a_catalog_model_whose_file_is_not_installed_says_so() {
+    let d = scratch("notinst");
+    let cat = d.join("catalog");
+    std::fs::create_dir_all(&cat).unwrap();
+    let missing_root = d.join("library-not-installed");
+    std::fs::write(
+        cat.join("categories.json"),
+        json!({"total": 1, "kinds": {"opamp": 1}, "files": {"opamp": ["models-opamp.json"]}, "sources": {"raw": {"count": 1, "root": missing_root}}}).to_string(),
+    )
+    .unwrap();
+    std::fs::write(
+        cat.join("models-opamp.json"),
+        json!([{"id": "abc123", "mpn": "OPX1", "kind": "opamp", "file": "ti/opx1.lib", "line": 1, "source": "raw", "type": "subckt", "pins": ["IN+", "IN-", "V+", "V-", "OUT"]}]).to_string(),
+    )
+    .unwrap();
+    let bsc = d.join("c.bsc");
+    std::fs::write(&bsc, r#"{"bsc":1,"name":"m","parts":[
+      {"id":"V1","type":"vdc","pins":[[0,0],[0,4]],"p":{"v":1}},
+      {"id":"U1","type":"subckt","pins":[[0,0],[8,0],[0,4],[0,4],[8,4]],"p":{"modelId":"abc123","model":"OPX1","pinmap":[0,1,2,3,4]}},
+      {"id":"G","type":"gnd","pins":[[0,4]]}],"wires":[],"labels":[]}"#).unwrap();
+    // headless MCP simulate takes the accurate path for modelId parts
+    let mut m = Mcp::start(&[("BSPICE_PORT", "47995"), ("BETTERSPICE_CATALOG", &cat.to_string_lossy())]);
+    m.tool_text("open_circuit", json!({"path": bsc.to_string_lossy()}));
+    let t = m.tool_text("simulate", json!({"analysis": "op"}));
+    assert!(t.contains("not installed on this computer") && t.contains("OPX1"), "{t}");
+    drop(m);
+    let _ = std::fs::remove_dir_all(&d);
+}

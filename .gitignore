@@ -22,3 +22,6 @@ Thumbs.db
 
 # ngspice BSIM4 parameter-check logs (written to the working folder)
 bsim4v*.out
+
+# bundled sidecar built by scripts/prepare-bundle.mjs
+/src-tauri/binaries/
