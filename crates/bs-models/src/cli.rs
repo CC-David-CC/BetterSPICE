@@ -612,7 +612,14 @@ fn convert_cmd(pos: &[String]) -> i32 {
         eprintln!("bspice models convert: no .model or .subckt named `{name}` in {f} or its includes.");
         return 1;
     };
-    let deck = crate::deck::closure(&lib, def);
+    // the same extraction as validation and Simulate (dependency resolver included)
+    let deck = crate::deck::closure_full(&mut lib, def);
+    for r in &deck.resolved {
+        eprintln!("resolved: {} from {} ({})", r.name, lib.display(r.file), r.how);
+    }
+    for (n, f, l) in &deck.missing {
+        eprintln!("missing: {n} ({}:{l})", lib.display(*f));
+    }
     let c = crate::convert::convert(&lib, &deck, lib.files[fid].features.dialect());
     print!("{}", c.deck.text());
     eprintln!("rules: {}", c.rules.iter().map(|(k, v)| format!("{k} x{v}")).collect::<Vec<_>>().join(", "));

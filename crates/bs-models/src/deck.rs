@@ -17,6 +17,12 @@ pub struct Deck {
     pub encrypted: Option<(usize, usize, String)>,
     /// Models taken from LTspice's implicit standard libraries ([`closure_full`]).
     pub implicit: Vec<String>,
+    /// For each `missing` entry: (a subcircuit is expected, instance letter of the card that uses it; `a` = AKO base).
+    pub missing_kind: Vec<(bool, char)>,
+    /// Dependencies supplied by the resolver ([`closure_full`], `crate::resolve`): name, file, how it was found.
+    pub resolved: Vec<crate::resolve::Resolved>,
+    /// Subcircuits of the closure (library indices).
+    pub subckt_defs: Vec<usize>,
 }
 
 impl Deck {
@@ -46,17 +52,78 @@ impl Deck {
     }
 }
 
-/// [`closure`], and when something is missing, again after loading LTspice's implicit standard libraries
-/// ([`Library::load_implicit`]); `implicit` lists the names taken from them.
+/// [`closure`], and when something is missing, again after resolving the dependencies: `.include` cards inside the
+/// subcircuit bodies, LTspice's implicit standard libraries ([`Library::load_implicit`]; `implicit` lists the names
+/// taken from them), then the resolver's folder / collection / generic search (`crate::resolve`; `resolved` lists
+/// what it supplied and from where). Validation, `bspice models check` and Simulate all extract decks this way.
 pub fn closure_full(lib: &mut Library, root: DefRef) -> Deck {
-    let d = closure(lib, root);
-    if d.missing.is_empty() || lib.load_implicit() == 0 {
+    let mut d = closure(lib, root);
+    if d.missing.is_empty() {
         return d;
     }
-    let mut d = closure(lib, root);
+    if crate::resolve::load_body_includes(lib, &d.subckt_defs) > 0 {
+        d = closure(lib, root);
+    }
+    if !d.missing.is_empty() && lib.load_implicit() > 0 {
+        d = closure(lib, root);
+    }
+    let root_file = match root {
+        DefRef::Model(i) => lib.models[i].file,
+        DefRef::Subckt(i) => lib.subckts[i].file,
+    };
+    for _round in 0..8 {
+        if d.missing.is_empty() {
+            break;
+        }
+        let before = lib.dep_binds.len();
+        let wants: Vec<(crate::resolve::Want, usize)> = d
+            .missing
+            .iter()
+            .zip(d.missing_kind.iter())
+            .map(|((n, f, _), (sub, pre))| (crate::resolve::Want { name: n.clone(), subckt: *sub, prefix: *pre }, *f))
+            .collect();
+        for (w, f) in &wants {
+            // relative to the file that uses the name (a dependency's own dependencies sit next to it)
+            let from = if lib.dep_files.get(f).map(|h| h == "generic").unwrap_or(false) { root_file } else { *f };
+            let p = lib.files[from].path.clone();
+            crate::resolve::resolve(lib, &p, w);
+        }
+        if lib.dep_binds.len() == before {
+            break;
+        }
+        d = closure(lib, root);
+    }
+    // HSPICE-encrypted netlists (TI `.inc` logic models: `X9=pu$\/ %FdD\%8` card soup, no marker) only look like
+    // instances of undefined subcircuits; name what they are
+    if d.encrypted.is_none() {
+        let junk = |s: &str| s.chars().any(|c| "$%\\<>[]^`~'\"#".contains(c));
+        if let Some((_, f, l)) = d.missing.iter().find(|(n, _, _)| junk(n)) {
+            // and the body is card soup (instance names with `$`, `%`, `\`, ...), not one odd parameterised name
+            let soup = d.subckt_defs.iter().flat_map(|&i| lib.subckts[i].body.iter()).filter(|c| junk(c.text.split_whitespace().next().unwrap_or(""))).count();
+            if soup >= 5 {
+                d.encrypted = Some((*f, *l, "scrambled netlist (HSPICE-encrypted body without a marker)".into()));
+            }
+        }
+    }
     let mut names: Vec<String> = d.origin.iter().zip(d.lines.iter()).filter(|(o, _)| o.map(|(f, _)| lib.is_implicit(f)).unwrap_or(false)).filter_map(|(_, l)| l.split_whitespace().nth(1).map(|s| s.to_string())).collect();
     names.dedup();
     d.implicit = names;
+    let mut res: Vec<crate::resolve::Resolved> = vec![];
+    for (o, l) in d.origin.iter().zip(d.lines.iter()) {
+        let Some((f, _)) = o else { continue };
+        let Some(how) = lib.dep_files.get(f) else { continue };
+        let w = l.split_whitespace().next().unwrap_or("").to_ascii_lowercase();
+        if !matches!(w.as_str(), ".model" | ".subckt" | ".subcircuit") {
+            continue;
+        }
+        if let Some(n) = l.split_whitespace().nth(1) {
+            let n = n.split('(').next().unwrap_or(n).to_string();
+            if !res.iter().any(|r| r.name.eq_ignore_ascii_case(&n)) {
+                res.push(crate::resolve::Resolved { name: n, file: *f, how: how.clone() });
+            }
+        }
+    }
+    d.resolved = res;
     d
 }
 
@@ -84,7 +151,10 @@ pub fn closure(lib: &Library, root: DefRef) -> Deck {
                 if let Some(base) = &m.ako {
                     match lib.find_model(base, Some(m.file)) {
                         Some(b) => work.push(DefRef::Model(b)),
-                        None => deck.missing.push((base.clone(), m.file, m.line)),
+                        None => {
+                            deck.missing.push((base.clone(), m.file, m.line));
+                            deck.missing_kind.push((false, 'a'));
+                        }
                     }
                 }
             }
@@ -106,17 +176,31 @@ pub fn closure(lib: &Library, root: DefRef) -> Deck {
                     let w = c.text.split_whitespace().next().unwrap_or("").to_ascii_lowercase();
                     if w == ".model" || w == ".subckt" {
                         if let Some(n) = c.text.split_whitespace().nth(1) {
-                            local.insert(n.to_ascii_lowercase());
+                            let n = n.split('(').next().unwrap_or(n).to_ascii_lowercase();
+                            // local binned models (`x__model.0`, `x__model.1`: sky130) answer to their base name
+                            if let Some((b, k)) = n.rsplit_once('.') {
+                                if !b.is_empty() && !k.is_empty() && k.chars().all(|c| c.is_ascii_digit()) {
+                                    local.insert(b.to_string());
+                                }
+                            }
+                            local.insert(n);
                         }
                     }
                 }
+                // (a model defined inside another subcircuit of the same file is never borrowed: Diodes Inc zener
+                // files define a different `DR` inside every part)
                 for c in &s.body {
                     let refs = references(&c.text);
                     // D/Q/M/J/Z cards must name a model: report the expected token when none resolves
                     let p0 = c.text.trim_start().chars().next().unwrap_or(' ').to_ascii_lowercase();
                     if matches!(p0, 'd' | 'q' | 'm' | 'j' | 'z') {
-                        let toks = split_tokens(&c.text);
-                        let any = refs.iter().any(|n| local.contains(&n.to_ascii_lowercase()) || lib.find_model(n, Some(s.file)).map(|j| lib.models[j].parent.is_none()).unwrap_or(false) || lib.find_subckt(n, Some(s.file)).is_some());
+                        let toks = inst_tokens(&c.text);
+                        let any = refs.iter().any(|n| {
+                            local.contains(&n.to_ascii_lowercase())
+                                || lib.find_model(n, Some(s.file)).map(|j| lib.models[j].parent.is_none()).unwrap_or(false)
+                                || lib.find_subckt(n, Some(s.file)).is_some()
+                                || !binned(lib, n, s.file).is_empty()
+                        });
                         if !any {
                             // name the model token: the last word before the `k=v` parameters that is not a number
                             // (area) or OFF; a fixed position named the bulk node of 4-terminal MOSFETs
@@ -125,6 +209,7 @@ pub fn closure(lib: &Library, root: DefRef) -> Deck {
                             let model = head.iter().rev().find(|t| crate::text::spice_num(t).is_none() && !t.eq_ignore_ascii_case("off")).or(head.last());
                             if let Some(t) = model {
                                 deck.missing.push(((*t).clone(), c.file, c.line));
+                                deck.missing_kind.push((false, p0));
                             }
                         }
                     }
@@ -146,8 +231,14 @@ pub fn closure(lib: &Library, root: DefRef) -> Deck {
                             if lib.models[j].parent.is_none() {
                                 work.push(DefRef::Model(j));
                             }
+                        } else if !is_x && matches!(p0, 'd' | 'q' | 'm' | 'j' | 'z') && !binned(lib, &name, s.file).is_empty() {
+                            // binned models (`name.0`, `name.1`, ...: ngspice picks the bin by L / W)
+                            for j in binned(lib, &name, s.file) {
+                                work.push(DefRef::Model(j));
+                            }
                         } else if is_x && is_last_ref(&c.text, &name) {
                             deck.missing.push((name.clone(), c.file, c.line));
+                            deck.missing_kind.push((true, 'x'));
                         }
                     }
                 }
@@ -208,11 +299,46 @@ pub fn closure(lib: &Library, root: DefRef) -> Deck {
         }
         deck.push(s.header.clone(), Some((s.file, s.line)));
         for c in &s.body {
+            // `.include` inside a body (eSim): the closure inlines what it defines, and the relative path would not
+            // resolve from the bench deck's folder anyway
+            let w = c.text.split_whitespace().next().unwrap_or("").to_ascii_lowercase();
+            if matches!(w.as_str(), ".include" | ".inc") || (w == ".lib" && c.text.split_whitespace().count() >= 2) {
+                deck.push(format!("* {} (inlined by bspice)", c.text), Some((c.file, c.line)));
+                continue;
+            }
             deck.push(c.text.clone(), Some((c.file, c.line)));
         }
         deck.push(".ends", Some((s.file, if s.end_line == usize::MAX { s.line } else { s.end_line })));
     }
+    deck.subckt_defs = subckts;
     deck
+}
+
+/// Binned model cards of `name` (`name.0`, `name.1`, ...; sky130, BSIM libraries): top-level definitions in `file`, else
+/// in any file that is not a resolver dependency, else in the file the name is bound to.
+fn binned(lib: &Library, name: &str, file: usize) -> Vec<usize> {
+    let n = name.to_ascii_lowercase();
+    // cheap test first (hash lookups): bins are numbered from 0 or 1
+    if lib.find_model(&format!("{n}.0"), None).is_none() && lib.find_model(&format!("{n}.1"), None).is_none() && !lib.dep_binds.contains_key(&format!("m:{n}")) {
+        return vec![];
+    }
+    let is_bin = |m: &crate::parse::ModelDef| {
+        let b = m.name.as_bytes();
+        m.parent.is_none() && b.len() > n.len() + 1 && b[..n.len()].eq_ignore_ascii_case(n.as_bytes()) && b[n.len()] == b'.' && b[n.len() + 1..].iter().all(|c| c.is_ascii_digit())
+    };
+    let pick = |f: &dyn Fn(usize) -> bool| -> Vec<usize> { lib.models.iter().enumerate().filter(|(_, m)| f(m.file) && is_bin(m)).map(|(i, _)| i).collect() };
+    let v = pick(&|f| f == file);
+    if !v.is_empty() {
+        return v;
+    }
+    let v = pick(&|f| !lib.dep_files.contains_key(&f));
+    if !v.is_empty() {
+        return v;
+    }
+    match lib.dep_binds.get(&format!("m:{n}")) {
+        Some(&bf) => pick(&|f| f == bf),
+        None => vec![],
+    }
 }
 
 /// Lower-case identifiers of a card.
@@ -243,6 +369,24 @@ fn defined_names(card: &str) -> Vec<String> {
     split_tokens(rest).iter().filter_map(|tok| tok.split_once('=').map(|(a, _)| a.trim().to_ascii_lowercase())).collect()
 }
 
+/// Tokens of an element card, with SIMetrix-style glued instance parameters split off: `PSW2{RON=1e-5 ROFF=0.1}`
+/// (KiCad spice_complete power MOSFETs) gives `PSW2` and `{RON=1e-5 ROFF=0.1}`, so the subcircuit name is found.
+pub fn inst_tokens(card: &str) -> Vec<String> {
+    let mut out = vec![];
+    for t in split_tokens(card) {
+        if let Some(k) = t.find('{') {
+            let (a, b) = t.split_at(k);
+            if k > 0 && !a.contains('=') && a.chars().all(|c| c.is_ascii_alphanumeric() || "_.-$#!".contains(c)) {
+                out.push(a.to_string());
+                out.push(b.to_string());
+                continue;
+            }
+        }
+        out.push(t);
+    }
+    out
+}
+
 /// Candidate model / subcircuit names on an element card (tokens after the instance name that
 /// are not numbers, nodes with `=`, or keywords).
 pub fn references(card: &str) -> Vec<String> {
@@ -257,7 +401,7 @@ pub fn references(card: &str) -> Vec<String> {
             return vec![];
         }
     }
-    let toks = split_tokens(t);
+    let toks = inst_tokens(t);
     let mut out = Vec::new();
     for (k, tok) in toks.iter().enumerate().skip(1) {
         let lower = tok.to_ascii_lowercase();
@@ -281,7 +425,7 @@ pub fn references(card: &str) -> Vec<String> {
 
 /// Is `name` the subcircuit name of an X card (the last token before params)?
 fn is_last_ref(card: &str, name: &str) -> bool {
-    let toks = split_tokens(card);
+    let toks = inst_tokens(card);
     let mut last = None;
     for t in toks.iter().skip(1) {
         if t.eq_ignore_ascii_case("params:") || t.contains('=') {
@@ -294,7 +438,7 @@ fn is_last_ref(card: &str, name: &str) -> bool {
 
 /// The subcircuit name of an `X` card.
 pub fn x_subckt_name(card: &str) -> Option<String> {
-    let toks = split_tokens(card);
+    let toks = inst_tokens(card);
     let mut last = None;
     for t in toks.iter().skip(1) {
         if t.eq_ignore_ascii_case("params:") || t.contains('=') {
