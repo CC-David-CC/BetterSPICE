@@ -31,12 +31,12 @@ REPO = os.path.normpath(os.path.join(HERE, "..", ".."))
 STEPS = ["restore", "index", "reshard", "validate", "check", "global-deps", "replace", "bake", "coverage", "retire"]
 
 
-def run(cmd, **kw):
+def run(cmd, ok=(0,), **kw):
     print("\n$ " + " ".join(cmd), flush=True)
     t0 = time.time()
     r = subprocess.run(cmd, cwd=REPO, **kw)
     print(f"  ({time.time() - t0:.0f} s, exit {r.returncode})", flush=True)
-    if r.returncode != 0:
+    if r.returncode not in ok:
         sys.exit(f"step failed: {' '.join(cmd)}")
     return r
 
@@ -78,7 +78,8 @@ def main():
                 cmd.append("--retry-broken")
             run(cmd)
         elif step == "check":
-            run([a.bspice, "models", "check", "--jobs", str(a.jobs), "--out", report])
+            # exit 1 = some entries are not ok, which is what the report is for
+            run([a.bspice, "models", "check", "--jobs", str(a.jobs), "--out", report], ok=(0, 1))
         elif step == "global-deps":
             before = open(gd, encoding="utf-8").read() if os.path.isfile(gd) else ""
             run(py + [tools("global_deps.py"), "--check", report])
