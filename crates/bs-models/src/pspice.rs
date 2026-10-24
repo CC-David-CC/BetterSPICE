@@ -408,7 +408,8 @@ pub fn run_batch(circs: &[Circ], per_circ: Duration, interactive: bool) -> Resul
             let Ok(raw) = std::fs::read(&out_path) else { return false };
             let s = String::from_utf8_lossy(&raw).into_owned();
             if let Some(p) = s.rfind(&end_tag) {
-                if s[p..].contains("Total job time") || s[p..].contains("JOB CONCLUDED") {
+                // finished; stop once the files have not grown for a moment (the .csd is flushed last)
+                if (s[p..].contains("Total job time") || s[p..].contains("JOB CONCLUDED")) && last_change.elapsed() > Duration::from_millis(400) {
                     return true;
                 }
             }

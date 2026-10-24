@@ -262,6 +262,16 @@ mod imp {
         a.n
     }
 
+    /// Set while a series of runs is in progress (validation): the helpers stay up between runs (restarting them costs
+    /// seconds per run) and are stopped by [`finish_series`].
+    pub static KEEP_HELPERS: std::sync::atomic::AtomicBool = std::sync::atomic::AtomicBool::new(false);
+
+    /// End of a series of runs: stop the helper servers (as after a single run).
+    pub fn finish_series(exe: &Path) {
+        KEEP_HELPERS.store(false, std::sync::atomic::Ordering::SeqCst);
+        cleanup_helpers(exe, first_start());
+    }
+
     /// Start time (FILETIME ticks) of this process's first PSpice run, a little earlier for clock granularity.
     fn first_start() -> u64 {
         static T: OnceLock<u64> = OnceLock::new();
@@ -393,6 +403,7 @@ mod imp {
         let t0 = Instant::now();
         let mut kids: Vec<u32> = vec![];
         let mut last_scan = Instant::now() - Duration::from_secs(5);
+        let mut demoted = false;
         let ended = loop {
             if unsafe { WaitForSingleObject(pi.hProcess, 50) } == WAIT_OBJECT_0 {
                 let mut code = 0u32;
@@ -405,8 +416,10 @@ mod imp {
                         kids.push(k);
                     }
                 }
-                if t0.elapsed() > Duration::from_secs(2) && t0.elapsed() < Duration::from_secs(30) {
+                // once, when PSpice has started its helpers (enumerating every process is not free)
+                if !demoted && t0.elapsed() > Duration::from_secs(3) {
                     demote_helpers(exe, first_start());
+                    demoted = true;
                 }
                 last_scan = Instant::now();
             }
@@ -446,7 +459,9 @@ mod imp {
         for k in kids {
             kill_pid(k);
         }
-        cleanup_helpers(exe, first_start());
+        if !KEEP_HELPERS.load(std::sync::atomic::Ordering::SeqCst) {
+            cleanup_helpers(exe, first_start());
+        }
         PID_SLOT.lock().unwrap_or_else(|e| e.into_inner()).retain(|x| x.0 != pid);
         free_slot(slot);
         Ok(ended)
@@ -454,7 +469,7 @@ mod imp {
 }
 
 #[cfg(windows)]
-pub use imp::{cleanup_helpers, descendants, dialogs, now_ticks, press, private_desktop_windows, visible_windows, DESKTOP};
+pub use imp::{cleanup_helpers, descendants, dialogs, finish_series, KEEP_HELPERS, now_ticks, press, private_desktop_windows, visible_windows, DESKTOP};
 
 /// Run `exe args` in `cwd`, invisible, until it exits, `done()` says the job is finished, `cancel()` or `timeout`.
 /// `on_pid` receives the process id once it runs (tests check its windows). Every process of the run is gone when

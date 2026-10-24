@@ -617,6 +617,8 @@ pub fn validate_jobs(mut jobs: Vec<Job>, threads: usize, chunk: usize, quick: bo
         return;
     }
     jobs.sort_by(|a, b| (a.path.as_os_str(), a.line).cmp(&(b.path.as_os_str(), b.line)));
+    #[cfg(windows)]
+    crate::pspice_proc::KEEP_HELPERS.store(true, std::sync::atomic::Ordering::SeqCst);
     let chunks: Vec<Vec<Job>> = jobs.chunks(chunk.max(1)).map(|c| c.to_vec()).collect();
     let queue = Mutex::new(chunks.into_iter());
     let sink = Mutex::new(&mut on_result);
@@ -651,4 +653,8 @@ pub fn validate_jobs(mut jobs: Vec<Job>, threads: usize, chunk: usize, quick: bo
             });
         }
     });
+    #[cfg(windows)]
+    if let Some(exe) = pspice::find_pspice() {
+        crate::pspice_proc::finish_series(&exe);
+    }
 }

@@ -127,7 +127,8 @@ fn validate(opts: &[(String, String)], flags: &[String]) -> i32 {
     // processes, --pspice-only skips the ngspice pool (only stored-encrypted entries are run)
     let retry_enc = flag(opts, flags, "retry-encrypted");
     let pspice_only = flag(opts, flags, "pspice-only");
-    let pspice_jobs: usize = opt(opts, &["pspice-jobs"]).and_then(|s| s.parse().ok()).unwrap_or(2);
+    // PSpice runs one simulation per Windows session (a second pspice.exe hands its file over and exits): 1 process
+    let pspice_jobs: usize = opt(opts, &["pspice-jobs"]).and_then(|s| s.parse().ok()).unwrap_or(1);
     let pspice_chunk: usize = opt(opts, &["pspice-chunk"]).and_then(|s| s.parse().ok()).unwrap_or(40);
     // --pspice-quick: operating point only (runs or not), no class benches / fits: a fast first pass
     let pspice_quick = flag(opts, flags, "pspice-quick");
