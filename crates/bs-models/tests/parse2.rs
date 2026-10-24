@@ -360,6 +360,19 @@ fn currents_of_flux_and_charge_elements_follow_the_rename() {
     ngrun(&c, &["R0 n m 10", "X1 m 0 WL", "V1 n 0 1", ".op"]);
 }
 
+/// Wolfspeed SiC capacitances `(Cjo/(1+(v/Vj)**M))` with a parameter exponent: at v = 0 and a negative M ngspice stops
+/// ("0, -0.47 out of range for pwr", ~40 entries).
+#[test]
+fn power_with_a_parameter_exponent_keeps_the_base_off_zero() {
+    let c = conv(".subckt PW a o\n.param M=-0.5\nB1 o 0 V=1/(1+(V(a)/2)**M)\nR1 o 0 1k\n.ends\n", "PW");
+    assert!(c.deck.text().contains("abs(") && c.deck.text().contains("1e-30"), "{}", c.deck.text());
+    if !have_ngspice() {
+        return;
+    }
+    let p = ngrun(&c, &["X1 a o PW", "V1 a 0 0", ".op"]);
+    assert!(v(&p, "v(o)").abs() < 1e-6, "{}", v(&p, "v(o)"));
+}
+
 /// `{vpwr$_digital}` (LTspice gate libraries, ~30 entries): `$` starts a comment in ngspice and cut the expression.
 #[test]
 fn dollar_inside_a_name_is_renamed() {

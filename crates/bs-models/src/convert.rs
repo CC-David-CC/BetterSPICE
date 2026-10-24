@@ -2528,7 +2528,20 @@ fn guard_negative_powers(s: &str) -> (String, bool) {
             j += 1;
         }
         let neg = j < c.len() && c[j] == '-';
-        if j >= c.len() || !(neg || c[j].is_ascii_digit() || c[j] == '.') {
+        // an exponent that is a parameter (`(v/Vj)**M`, Wolfspeed SiC capacitances: "0, -0.47 out of range for pwr"): its
+        // sign is unknown, so the base is kept off zero
+        let ident_exp = {
+            let q = if neg { j + 1 } else { j };
+            q < c.len() && (c[q].is_ascii_alphabetic() || c[q] == '_') && {
+                let mut e = q;
+                while e < c.len() && (c[e].is_ascii_alphanumeric() || c[e] == '_') {
+                    e += 1;
+                }
+                // not a function call (`x**sqrt(y)`) and not a number with a unit
+                c.get(e) != Some(&'(') && !c[q..e].iter().all(|ch| ch.is_ascii_digit())
+            }
+        };
+        if j >= c.len() || !(neg || c[j].is_ascii_digit() || c[j] == '.' || ident_exp) {
             i += oplen;
             continue;
         }
@@ -2536,16 +2549,23 @@ fn guard_negative_powers(s: &str) -> (String, bool) {
         if neg {
             j += 1;
         }
-        while j < c.len() && (c[j].is_ascii_digit() || c[j] == '.' || c[j] == 'e' || c[j] == 'E' || ((c[j] == '-' || c[j] == '+') && matches!(c[j - 1], 'e' | 'E'))) {
-            j += 1;
-        }
-        let num: String = c[ns..j].iter().collect();
+        let (num, ident_num) = if ident_exp {
+            while j < c.len() && (c[j].is_ascii_alphanumeric() || c[j] == '_') {
+                j += 1;
+            }
+            (c[ns..j].iter().collect::<String>(), true)
+        } else {
+            while j < c.len() && (c[j].is_ascii_digit() || c[j] == '.' || c[j] == 'e' || c[j] == 'E' || ((c[j] == '-' || c[j] == '+') && matches!(c[j - 1], 'e' | 'E'))) {
+                j += 1;
+            }
+            (c[ns..j].iter().collect::<String>(), false)
+        };
         let digits = if neg { &num[1..] } else { &num[..] };
         let integer = digits.chars().all(|d| d.is_ascii_digit());
         let val = crate::text::spice_num(&num);
         // (a letter right after the number is a unit or a name: not a plain exponent)
-        let glued = c.get(j).map(|ch| ch.is_ascii_alphabetic() || *ch == '_').unwrap_or(false);
-        if digits.is_empty() || integer || val.is_none() || glued || (!neg && val.unwrap() >= 1.0) {
+        let glued = !ident_num && c.get(j).map(|ch| ch.is_ascii_alphabetic() || *ch == '_').unwrap_or(false);
+        if !ident_num && (digits.is_empty() || integer || val.is_none() || glued || (!neg && val.unwrap() >= 1.0)) {
             i += oplen;
             continue;
         }
@@ -2583,7 +2603,7 @@ fn guard_negative_powers(s: &str) -> (String, bool) {
             continue;
         }
         let base: String = c[b..end].iter().collect();
-        let rep: Vec<char> = format!("pow(max({base}, 1e-30), {num})").chars().collect();
+        let rep: Vec<char> = if ident_num { format!("pow(((abs({base}) < 1e-30) ? 1e-30 : ({base})), {num})") } else { format!("pow(max({base}, 1e-30), {num})") }.chars().collect();
         // iterative, scanning on after the replacement (a recursive rescan was quadratic on long expressions)
         let n = rep.len();
         c.splice(b..j, rep);
