@@ -18,7 +18,7 @@ import os
 
 HERE = os.path.dirname(os.path.abspath(__file__))
 REPO = os.path.normpath(os.path.join(HERE, "..", ".."))
-ST = {"works": "w", "converted": "c", "encrypted": "e", "broken": "b"}
+ST = {"works": "w", "converted": "c", "encrypted": "e", "broken": "b", "pspice": "p"}
 # classes of `bspice models check` that make an entry unusable as listed (kind_suspect / line_moved are indexer
 # bugs, fixed at the source, not user-facing)
 ISSUE = {"def_missing": "definition not found in its file", "type_mismatch": "the file defines a different card",
@@ -33,7 +33,8 @@ def load_status(cat):
             continue
         with open(f, encoding="utf-8") as fh:
             for k, v in json.load(fh).get("models", {}).items():
-                out[k] = v.get("s")
+                # Cadence-encrypted entries that run through PSpice (sim: pspice) get their own marker `p`
+                out[k] = "pspice" if v.get("sim") == "pspice" and v.get("s") in ("works", "converted") else v.get("s")
     return out
 
 
@@ -65,7 +66,7 @@ def bake(cat, check=None, quiet=False, replacements=os.path.join(HERE, "replacem
     status = load_status(cat)
     issues = load_issues(check)
     repl = load_replacements(replacements)
-    counts = {"w": 0, "c": 0, "e": 0, "b": 0, "none": 0, "issue": 0, "replaced": 0}
+    counts = {"w": 0, "c": 0, "e": 0, "b": 0, "p": 0, "none": 0, "issue": 0, "replaced": 0}
     for kind, files in cats["files"].items():
         for fn in files:
             p = os.path.join(cat, fn)
@@ -92,7 +93,7 @@ def bake(cat, check=None, quiet=False, replacements=os.path.join(HERE, "replacem
                     e.pop("replacedBy", None)
             with open(p, "w", encoding="utf-8", newline="\n") as fh:
                 json.dump(arr, fh, ensure_ascii=False, separators=(",", ":"))
-    cats.setdefault("optional_fields", {})["st"] = "validation status: w works, c converted, e encrypted, b broken (bake.py)"
+    cats.setdefault("optional_fields", {})["st"] = "validation status: w works, c converted, e encrypted, b broken, p Cadence-encrypted and runs in PSpice (bake.py)"
     cats["optional_fields"]["issue"] = "why the entry cannot be used as listed (bspice models check, bake.py)"
     cats["optional_fields"]["replacedBy"] = "{id, mpn, kind, origin, reason}: the working entry of the same part that is placed instead (replace.py, bake.py)"
     cats["status_counts"] = counts

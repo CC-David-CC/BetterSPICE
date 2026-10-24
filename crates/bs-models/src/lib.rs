@@ -27,3 +27,4 @@ pub mod accurate;
 pub mod smoke;
 pub mod pspice;
 pub mod pspice_proc;
+pub mod pspice_validate;

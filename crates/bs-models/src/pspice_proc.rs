@@ -25,7 +25,7 @@ pub enum Ended {
 #[cfg(windows)]
 mod imp {
     use super::*;
-    use std::sync::OnceLock;
+    use std::sync::{Mutex, OnceLock};
     use windows_sys::Win32::Foundation::{CloseHandle, FILETIME, HANDLE, HWND, LPARAM, WAIT_OBJECT_0};
     use windows_sys::Win32::System::Diagnostics::ToolHelp::{CreateToolhelp32Snapshot, Process32FirstW, Process32NextW, PROCESSENTRY32W, TH32CS_SNAPPROCESS};
     use windows_sys::Win32::System::JobObjects::{
@@ -33,9 +33,9 @@ mod imp {
     };
     use windows_sys::Win32::System::StationsAndDesktops::{CreateDesktopW, EnumDesktopWindows, HDESK};
     use windows_sys::Win32::System::Threading::{
-        BELOW_NORMAL_PRIORITY_CLASS, CreateProcessW, GetExitCodeProcess, GetProcessTimes, OpenProcess, QueryFullProcessImageNameW, PROCESS_QUERY_LIMITED_INFORMATION, ResumeThread, TerminateProcess, WaitForSingleObject, CREATE_NO_WINDOW, CREATE_SUSPENDED, PROCESS_INFORMATION, PROCESS_TERMINATE, STARTF_USESHOWWINDOW, STARTUPINFOW,
+        BELOW_NORMAL_PRIORITY_CLASS, CreateProcessW, GetExitCodeProcess, GetProcessTimes, OpenProcess, SetPriorityClass, PROCESS_SET_INFORMATION, QueryFullProcessImageNameW, PROCESS_QUERY_LIMITED_INFORMATION, ResumeThread, TerminateProcess, WaitForSingleObject, CREATE_NO_WINDOW, CREATE_SUSPENDED, PROCESS_INFORMATION, PROCESS_TERMINATE, STARTF_USESHOWWINDOW, STARTUPINFOW,
     };
-    use windows_sys::Win32::UI::WindowsAndMessaging::{EnumWindows, GetWindowThreadProcessId, IsWindowVisible, SW_HIDE};
+    use windows_sys::Win32::UI::WindowsAndMessaging::{EnumChildWindows, EnumWindows, GetClassNameW, GetWindowTextW, GetWindowThreadProcessId, IsWindowVisible, PostMessageW, SendMessageW, BM_CLICK, SW_HIDE};
 
     /// Name of the private desktop (in the interactive window station, so PSpice's GUI initialises normally).
     pub const DESKTOP: &str = "BetterSPICE-PSpice";
@@ -44,15 +44,47 @@ mod imp {
         s.encode_utf16().chain(std::iter::once(0)).collect()
     }
 
-    /// The private desktop, created once per process and kept open (a desktop disappears with its last handle).
-    fn desktop() -> Option<isize> {
-        static D: OnceLock<Option<isize>> = OnceLock::new();
-        *D.get_or_init(|| {
-            let name = wide(DESKTOP);
-            // GENERIC_ALL: create windows, enumerate, switch (never switched to)
+    /// Private desktops, one per concurrent run ("slot"): PSpice is a single-instance program per desktop (a second
+    /// pspice.exe on the same desktop hands its file to the first and exits), so parallel runs need their own.
+    /// Created on first use and kept open (a desktop disappears with its last handle).
+    fn desktop(slot: usize) -> Option<isize> {
+        static D: Mutex<Vec<Option<isize>>> = Mutex::new(Vec::new());
+        let mut v = D.lock().unwrap_or_else(|e| e.into_inner());
+        if v.len() <= slot {
+            v.resize(slot + 1, None);
+        }
+        if v[slot].is_none() {
+            let name = wide(&format!("{DESKTOP}-{slot}"));
+            // GENERIC_ALL: create windows, enumerate (never switched to)
             let h: HDESK = unsafe { CreateDesktopW(name.as_ptr(), std::ptr::null(), std::ptr::null(), 0, 0x1000_0000, std::ptr::null()) };
-            if h.is_null() { None } else { Some(h as isize) }
-        })
+            if !h.is_null() {
+                v[slot] = Some(h as isize);
+            }
+        }
+        v[slot]
+    }
+
+    static SLOTS: Mutex<Vec<bool>> = Mutex::new(Vec::new());
+    static PID_SLOT: Mutex<Vec<(u32, usize)>> = Mutex::new(Vec::new());
+
+    fn take_slot() -> usize {
+        let mut v = SLOTS.lock().unwrap_or_else(|e| e.into_inner());
+        match v.iter().position(|b| !*b) {
+            Some(i) => {
+                v[i] = true;
+                i
+            }
+            None => {
+                v.push(true);
+                v.len() - 1
+            }
+        }
+    }
+
+    fn free_slot(i: usize) {
+        if let Some(b) = SLOTS.lock().unwrap_or_else(|e| e.into_inner()).get_mut(i) {
+            *b = false;
+        }
     }
 
     /// PIDs of every process whose parent chain reaches `root` (the process table, not names).
@@ -156,6 +188,24 @@ mod imp {
         }
     }
 
+    /// The helper servers simulate on PSpice's behalf (SimSrvr does the solving): below-normal priority for the
+    /// ones of this install started since `since`, like the pspice.exe process itself.
+    pub fn demote_helpers(exe: &Path, since: u64) {
+        let Some(dir) = exe.parent().map(|d| d.display().to_string().to_ascii_lowercase()) else { return };
+        for (pid, p, t) in processes() {
+            let l = p.to_ascii_lowercase();
+            if t >= since && since > 0 && Path::new(&l).parent().map(|d| d.display().to_string() == dir).unwrap_or(false) {
+                unsafe {
+                    let h = OpenProcess(PROCESS_SET_INFORMATION, 0, pid);
+                    if !h.is_null() {
+                        SetPriorityClass(h, BELOW_NORMAL_PRIORITY_CLASS);
+                        CloseHandle(h);
+                    }
+                }
+            }
+        }
+    }
+
     fn kill_pid(pid: u32) {
         unsafe {
             let h = OpenProcess(PROCESS_TERMINATE, 0, pid);
@@ -203,7 +253,8 @@ mod imp {
             }
             1
         }
-        let Some(d) = desktop() else { return 0 };
+        let slot = PID_SLOT.lock().unwrap_or_else(|e| e.into_inner()).iter().find(|x| x.0 == pid).map(|x| x.1);
+        let Some(d) = slot.and_then(desktop) else { return 0 };
         let mut a = Acc { pid, n: 0 };
         unsafe {
             EnumDesktopWindows(d as HDESK, Some(cb), &mut a as *mut Acc as LPARAM);
@@ -215,6 +266,69 @@ mod imp {
     fn first_start() -> u64 {
         static T: OnceLock<u64> = OnceLock::new();
         *T.get_or_init(|| now_ticks().saturating_sub(20_000_000))
+    }
+
+    fn text_of(h: HWND) -> (String, String) {
+        let mut c = [0u16; 128];
+        let mut t = [0u16; 512];
+        let nc = unsafe { GetClassNameW(h, c.as_mut_ptr(), c.len() as i32) }.max(0) as usize;
+        let nt = unsafe { GetWindowTextW(h, t.as_mut_ptr(), t.len() as i32) }.max(0) as usize;
+        (String::from_utf16_lossy(&c[..nc]), String::from_utf16_lossy(&t[..nt]))
+    }
+
+    /// Dialog boxes (`#32770`) of `pid` on its private desktop: (handle, title, texts of its controls).
+    pub fn dialogs(pid: u32) -> Vec<(isize, String, Vec<(isize, String, String)>)> {
+        struct Acc {
+            pid: u32,
+            v: Vec<isize>,
+        }
+        unsafe extern "system" fn cb(h: HWND, l: LPARAM) -> windows_sys::core::BOOL {
+            let a = &mut *(l as *mut Acc);
+            let mut p = 0u32;
+            GetWindowThreadProcessId(h, &mut p);
+            if p == a.pid && IsWindowVisible(h) != 0 && text_of(h).0 == "#32770" {
+                a.v.push(h as isize);
+            }
+            1
+        }
+        unsafe extern "system" fn kids(h: HWND, l: LPARAM) -> windows_sys::core::BOOL {
+            let v = &mut *(l as *mut Vec<isize>);
+            v.push(h as isize);
+            1
+        }
+        let slot = PID_SLOT.lock().unwrap_or_else(|e| e.into_inner()).iter().find(|x| x.0 == pid).map(|x| x.1);
+        let Some(d) = slot.and_then(desktop) else { return vec![] };
+        let mut a = Acc { pid, v: vec![] };
+        unsafe {
+            EnumDesktopWindows(d as HDESK, Some(cb), &mut a as *mut Acc as LPARAM);
+        }
+        a.v.into_iter()
+            .map(|h| {
+                let mut ks: Vec<isize> = vec![];
+                unsafe {
+                    EnumChildWindows(h as HWND, Some(kids), &mut ks as *mut Vec<isize> as LPARAM);
+                }
+                let texts = ks.into_iter().map(|k| {
+                    let (c, t) = text_of(k as HWND);
+                    (k, c, t)
+                }).collect();
+                (h, text_of(h as HWND).1, texts)
+            })
+            .collect()
+    }
+
+    /// Press the button labelled `label` (case-insensitive, `&` ignored) of dialog `dlg`; false when there is none.
+    pub fn press(dlg: &(isize, String, Vec<(isize, String, String)>), labels: &[&str]) -> bool {
+        for l in labels {
+            if let Some((h, _, _)) = dlg.2.iter().find(|(_, c, t)| c == "Button" && t.replace('&', "").eq_ignore_ascii_case(l)) {
+                unsafe {
+                    SendMessageW(*h as HWND, BM_CLICK, 0, 0);
+                }
+                return true;
+            }
+        }
+        let _ = PostMessageW;
+        false
     }
 
     pub fn run(exe: &Path, args: &[&str], cwd: &Path, timeout: Duration, cancel: &dyn Fn() -> bool, done: &mut dyn FnMut() -> bool, on_pid: &mut dyn FnMut(u32)) -> std::io::Result<Ended> {
@@ -232,8 +346,9 @@ mod imp {
         }
         let mut cmdw = wide(&cmd);
         let cwdw = wide(&cwd.display().to_string());
-        let mut deskw = wide(&format!("WinSta0\\{DESKTOP}"));
-        let have_desk = desktop().is_some();
+        let slot = take_slot();
+        let mut deskw = wide(&format!("WinSta0\\{DESKTOP}-{slot}"));
+        let have_desk = desktop(slot).is_some();
         let mut si: STARTUPINFOW = unsafe { std::mem::zeroed() };
         si.cb = std::mem::size_of::<STARTUPINFOW>() as u32;
         si.dwFlags = STARTF_USESHOWWINDOW;
@@ -244,6 +359,7 @@ mod imp {
         let mut pi: PROCESS_INFORMATION = unsafe { std::mem::zeroed() };
         let ok = unsafe { CreateProcessW(std::ptr::null(), cmdw.as_mut_ptr(), std::ptr::null(), std::ptr::null(), 0, CREATE_NO_WINDOW | CREATE_SUSPENDED | BELOW_NORMAL_PRIORITY_CLASS, std::ptr::null(), cwdw.as_ptr(), &si, &mut pi) };
         if ok == 0 {
+            free_slot(slot);
             return Err(std::io::Error::last_os_error());
         }
         if !have_desk {
@@ -253,6 +369,7 @@ mod imp {
                 CloseHandle(pi.hThread);
                 CloseHandle(pi.hProcess);
             }
+            free_slot(slot);
             return Err(std::io::Error::other("could not create the private desktop for PSpice; PSpice was not started (it would open windows on the screen)"));
         }
         let job: HANDLE = unsafe { CreateJobObjectW(std::ptr::null(), std::ptr::null()) };
@@ -271,6 +388,7 @@ mod imp {
             CloseHandle(pi.hThread);
         }
         let pid = pi.dwProcessId;
+        PID_SLOT.lock().unwrap_or_else(|e| e.into_inner()).push((pid, slot));
         on_pid(pid);
         let t0 = Instant::now();
         let mut kids: Vec<u32> = vec![];
@@ -286,6 +404,9 @@ mod imp {
                     if !kids.contains(&k) {
                         kids.push(k);
                     }
+                }
+                if t0.elapsed() > Duration::from_secs(2) && t0.elapsed() < Duration::from_secs(30) {
+                    demote_helpers(exe, first_start());
                 }
                 last_scan = Instant::now();
             }
@@ -326,12 +447,14 @@ mod imp {
             kill_pid(k);
         }
         cleanup_helpers(exe, first_start());
+        PID_SLOT.lock().unwrap_or_else(|e| e.into_inner()).retain(|x| x.0 != pid);
+        free_slot(slot);
         Ok(ended)
     }
 }
 
 #[cfg(windows)]
-pub use imp::{cleanup_helpers, descendants, now_ticks, private_desktop_windows, visible_windows, DESKTOP};
+pub use imp::{cleanup_helpers, descendants, dialogs, now_ticks, press, private_desktop_windows, visible_windows, DESKTOP};
 
 /// Run `exe args` in `cwd`, invisible, until it exits, `done()` says the job is finished, `cancel()` or `timeout`.
 /// `on_pid` receives the process id once it runs (tests check its windows). Every process of the run is gone when

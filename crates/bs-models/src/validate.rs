@@ -84,6 +84,10 @@ pub struct Outcome {
     /// worker with `Job::raw_failed`.
     #[serde(default, skip_serializing_if = "std::ops::Not::not")]
     pub retry: bool,
+    /// The simulator the benches ran in when it is not ngspice: "pspice" for Cadence-encrypted models
+    /// (`crate::pspice_validate`).
+    #[serde(default, skip_serializing_if = "String::is_empty")]
+    pub sim: String,
 }
 
 impl Outcome {

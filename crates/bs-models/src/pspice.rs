@@ -134,6 +134,9 @@ pub fn cancel() -> bool {
 #[derive(Clone, Debug, Default)]
 pub struct Circ {
     pub lines: Vec<String>,
+    /// Circuits of one group (one catalog entry's benches): after one of them times out, the rest of the group is
+    /// skipped (a model that is too slow for one bench is too slow for its others).
+    pub group: Option<usize>,
 }
 
 /// Result of one circuit.
@@ -322,7 +325,7 @@ fn messages(text: &str) -> (Vec<String>, Vec<String>) {
             let mut msg = t.to_string();
             // continuation lines of the message (indented, non-empty)
             let mut j = i + 1;
-            while j < lines.len() && !lines[j].trim().is_empty() && lines[j].starts_with(' ') && !lines[j].trim().starts_with("ERROR") && j < i + 4 {
+            while low.starts_with("error(") && j < lines.len() && !lines[j].trim().is_empty() && lines[j].starts_with(' ') && !lines[j].trim().starts_with("ERROR") && j < i + 4 {
                 msg.push(' ');
                 msg.push_str(lines[j].trim());
                 j += 1;
@@ -348,12 +351,25 @@ pub fn run_batch(circs: &[Circ], per_circ: Duration, interactive: bool) -> Resul
     let mut results: Vec<Option<CircOut>> = vec![None; circs.len()];
     let mut start = 0usize;
     let mut rounds = 0;
+    let mut slow_groups: BTreeSet<usize> = BTreeSet::new();
     while start < circs.len() {
         rounds += 1;
         if rounds > circs.len() + 2 {
             break;
         }
-        let todo: Vec<usize> = (start..circs.len()).collect();
+        let mut todo: Vec<usize> = vec![];
+        for k in start..circs.len() {
+            match circs[k].group {
+                Some(g) if slow_groups.contains(&g) => {
+                    results[k] = Some(CircOut { unfinished: true, errors: vec!["skipped: another bench of this model did not finish in time".into()], ..Default::default() });
+                }
+                _ => todo.push(k),
+            }
+        }
+        if todo.is_empty() {
+            break;
+        }
+        let start0 = todo[0];
         let dir = work_dir();
         let mut text = String::new();
         for &k in &todo {
@@ -375,8 +391,9 @@ pub fn run_batch(circs: &[Circ], per_circ: Duration, interactive: bool) -> Resul
         let mut last_len = 0u64;
         let mut last_change = Instant::now();
         let mut current_started = Instant::now();
-        let mut current_k = start;
+        let mut current_k = start0;
         let stop_k = std::sync::atomic::AtomicUsize::new(usize::MAX);
+        let error_stop = AtomicBool::new(false);
         let mut done = || {
             if last_read.elapsed() < Duration::from_millis(200) {
                 return false;
@@ -387,14 +404,16 @@ pub fn run_batch(circs: &[Circ], per_circ: Duration, interactive: bool) -> Resul
                 last_len = len;
                 last_change = Instant::now();
             }
-            let Ok(s) = std::fs::read_to_string(&out_path) else { return false };
+            // lossy: a listing can hold Latin-1 text from a vendor file (read_to_string would fail on it forever)
+            let Ok(raw) = std::fs::read(&out_path) else { return false };
+            let s = String::from_utf8_lossy(&raw).into_owned();
             if let Some(p) = s.rfind(&end_tag) {
                 if s[p..].contains("Total job time") || s[p..].contains("JOB CONCLUDED") {
                     return true;
                 }
             }
             // which circuit runs now: the last tag in the listing
-            let k = s.rfind(&format!("\n * {TAG}")).and_then(|p| s[p + 4 + TAG.len()..].split(|c: char| !c.is_ascii_digit()).next().and_then(|x| x.parse::<usize>().ok())).unwrap_or(start);
+            let k = s.rfind(&format!("\n * {TAG}")).and_then(|p| s[p + 4 + TAG.len()..].split(|c: char| !c.is_ascii_digit()).next().and_then(|x| x.parse::<usize>().ok())).unwrap_or(start0);
             if k != current_k {
                 current_k = k;
                 current_started = Instant::now();
@@ -413,6 +432,14 @@ pub fn run_batch(circs: &[Circ], per_circ: Duration, interactive: bool) -> Resul
                     }
                 }
             }
+            // an analysis error (convergence) makes batch PSpice wait for the user: the circuit is over, stop the
+            // process, the rest runs again
+            let cur_text = s.rfind(&format!("\n * {TAG}{current_k}")).map(|p| &s[p..]).unwrap_or("");
+            if cur_text.contains("ERROR --") && last_change.elapsed() > Duration::from_millis(1500) {
+                error_stop.store(true, Ordering::SeqCst);
+                stop_k.store(current_k, Ordering::SeqCst);
+                return true;
+            }
             // a circuit that takes too long: stop the process, the rest runs again
             if current_started.elapsed() > per_circ || (!interactive && last_change.elapsed() > per_circ.min(Duration::from_secs(120)).max(Duration::from_secs(20)) && len > 0) {
                 stop_k.store(current_k, Ordering::SeqCst);
@@ -423,8 +450,8 @@ pub fn run_batch(circs: &[Circ], per_circ: Duration, interactive: bool) -> Resul
         let total = per_circ * (todo.len() as u32 + 1) + Duration::from_secs(60);
         let ended = crate::pspice_proc::run_hidden(&exe, &["-r", "bspice.cir"], &dir, total, &|| cancel_flag(interactive), &mut done, &mut |_| {})
             .map_err(|e| format!("cannot start PSpice ({}): {e}", exe.display()))?;
-        let out = std::fs::read_to_string(&out_path).unwrap_or_default();
-        let csd = std::fs::read_to_string(&csd_path).unwrap_or_default();
+        let out = std::fs::read(&out_path).map(|b| String::from_utf8_lossy(&b).into_owned()).unwrap_or_default();
+        let csd = std::fs::read(&csd_path).map(|b| String::from_utf8_lossy(&b).into_owned()).unwrap_or_default();
         let parts = split_out(&out);
         let mut sections: BTreeMap<usize, Vec<Csd>> = BTreeMap::new();
         for s in parse_csd(&csd) {
@@ -435,11 +462,11 @@ pub fn run_batch(circs: &[Circ], per_circ: Duration, interactive: bool) -> Resul
         }
         let stopped = stop_k.load(Ordering::SeqCst);
         let cancelled = matches!(ended, crate::pspice_proc::Ended::Cancelled);
-        let timed_out = matches!(ended, crate::pspice_proc::Ended::Timeout) || stopped != usize::MAX;
+        let timed_out = matches!(ended, crate::pspice_proc::Ended::Timeout) || (stopped != usize::MAX && !error_stop.load(Ordering::SeqCst));
         let mut next_start = circs.len();
         for &k in &todo {
             let text = parts.get(&k).cloned().unwrap_or_default();
-            let finished = text.contains("JOB CONCLUDED") || text.contains("Total job time") || text.contains("ERROR(") || text.contains("JOB ABORTED")
+            let finished = text.contains("JOB CONCLUDED") || text.contains("Total job time") || text.contains("ERROR(") || text.contains("ERROR --") || text.contains("JOB ABORTED")
                 // errors stop a circuit before its statistics; it is finished once the next circuit started
                 || parts.keys().any(|&j| j > k);
             if !finished {
@@ -450,6 +477,9 @@ pub fn run_batch(circs: &[Circ], per_circ: Duration, interactive: bool) -> Resul
                 if timed_out && next_start == circs.len() {
                     // the circuit that was running: unfinished; the rest of the batch runs again
                     results[k] = Some(CircOut { unfinished: true, errors: vec![format!("PSpice did not finish this circuit within {:.0} s.", per_circ.as_secs_f64())], out: text, ..Default::default() });
+                    if let Some(g) = circs[k].group {
+                        slow_groups.insert(g);
+                    }
                     next_start = k + 1;
                     continue;
                 }
@@ -467,10 +497,10 @@ pub fn run_batch(circs: &[Circ], per_circ: Duration, interactive: bool) -> Resul
         if cancelled {
             break;
         }
-        if next_start <= start {
+        if next_start <= start0 {
             // nothing progressed: mark the first one as failed to avoid a loop
-            results[start] = Some(CircOut { unfinished: true, errors: vec![format!("PSpice produced no output for this circuit ({ended:?}).")], ..Default::default() });
-            next_start = start + 1;
+            results[start0] = Some(CircOut { unfinished: true, errors: vec![format!("PSpice produced no output for this circuit ({ended:?}).")], ..Default::default() });
+            next_start = start0 + 1;
         }
         start = next_start;
     }
@@ -569,11 +599,11 @@ pub fn bench_circ(b: &Bench, lib_file: &Path, prefix: char, model: &str) -> Circ
     }
     vars.truncate(trace_limit().max(1));
     l.extend(probe_cards(&vars));
-    Circ { lines: l }
+    Circ { lines: l, group: None }
 }
 
 /// A path PSpice can open: without the `\?\` verbatim prefix of canonicalised Windows paths.
-fn plain(p: &Path) -> String {
+pub(crate) fn plain(p: &Path) -> String {
     let s = p.display().to_string();
     s.strip_prefix(r"\\?\").or_else(|| s.strip_prefix("//?/")).unwrap_or(&s).to_string()
 }
@@ -698,7 +728,7 @@ pub fn pspice_netlist(c: &Circuit, base_dir: &Path, ac_source: Option<&str>) -> 
                 Err(d) => errors.push(d),
             }
         } else if p.kind == "subckt" {
-            errors.push(err(format!("{} is a subcircuit part without a vendor model (p.model / p.lib).", p.id), "Assign a model to it (Assign model…).", vec![p.id.clone()]));
+            errors.push(err(format!("{} is a subcircuit part without a vendor model (p.model / p.lib).", p.id), "Assign a model to it (Assign modelâ€¦).", vec![p.id.clone()]));
         }
     }
     if !errors.is_empty() {
@@ -826,7 +856,7 @@ pub fn pspice_netlist(c: &Circuit, base_dir: &Path, ac_source: Option<&str>) -> 
                     })
                     .collect();
                 if !ties.is_empty() {
-                    diags.push(Diag::warning(bs_engine::codes::E_MODEL, format!("{}: {} subcircuit pin(s) of {} are not connected by the pin map; tied to ground through 1 GΩ.", p.id, ties.len(), v.model), "Check the pin map if the part has enable / supply pins.").with_parts([p.id.clone()]));
+                    diags.push(Diag::warning(bs_engine::codes::E_MODEL, format!("{}: {} subcircuit pin(s) of {} are not connected by the pin map; tied to ground through 1 GÎ©.", p.id, ties.len(), v.model), "Check the pin map if the part has enable / supply pins.").with_parts([p.id.clone()]));
                 }
                 inst.push_str(&format!("X{id} {} {}\n", nodes.join(" "), v.model));
                 for t in ties {
@@ -1014,7 +1044,7 @@ pub fn simulate_pspice(c: &Circuit, analysis: &str, params: &serde_json::Value, 
     }
     ACTIVE.store(true, Ordering::SeqCst);
     let per = Duration::from_secs(params.get("timeout").and_then(|t| t.as_u64()).unwrap_or(3600));
-    let r = run_batch(&[Circ { lines }], per, true);
+    let r = run_batch(&[Circ { lines, group: None }], per, true);
     ACTIVE.store(false, Ordering::SeqCst);
     let cancelled = CANCEL.swap(false, Ordering::SeqCst);
     let r = r.map_err(|e| vec![err(format!("PSpice could not run: {e}."), "Check the PSpice installation (BSPICE_PSPICE).", vec![])])?;
@@ -1057,4 +1087,121 @@ pub fn simulate_pspice(c: &Circuit, analysis: &str, params: &serde_json::Value, 
         "Nothing to do.",
     ));
     Ok(serde_json::json!({ "engine": "pspice", "analysis": analysis, "netlist": deck_text, "waves": waves, "diags": diags }))
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    const CSD: &str = "#H\nSOURCE='PSPICE' VERSION='PSpice 23.1.0 (Nov 2018)'\nTITLE='* BSPC3'\nSUBTITLE=''\nANALYSIS='AC Sweep' SERIALNO='1'\nALLVALUES='NO' COMPLEXVALUES='YES' NODES='2'\nSWEEPVAR='Frequency' SWEEPMODE='LOG'\nXBEGIN='1.0E03' XEND='1.0E09'\n#N \n'V(OUT)' 'I(RL)' \n#C 1.0000000000E03 2\n1.0000068E00/-5.5909476E-06:1 1.0000068E-03/-5.5909476E-09:2 \n#C 1.5848931925E03 2\n9.0E-01/-1.0E-01:1 9.0E-04/-1.0E-04:2 \n#;\n#H\nTITLE='* BSPC4'\nSUBTITLE=''\nANALYSIS='DC Sweep'\nCOMPLEXVALUES='NO'\n#N \n'V(OUT)' 'I(RL)' 'I(VP)' \n#C 0.0000000000E00 3\n4.9897533E-01:1 4.9897533E-04:2 \n-1.0092612E-02:3 \n#C 1.0000000000E00 3\n4.9897533E-01:1 4.9897533E-04:2 -1.0092612E-02:3 \n#;\n";
+
+    #[test]
+    fn csdf_sections_real_and_complex() {
+        let s = parse_csd(CSD);
+        assert_eq!(s.len(), 2);
+        assert_eq!(s[0].title, "* BSPC3", "SUBTITLE must not overwrite TITLE");
+        assert!(s[0].complex && s[0].analysis == "AC Sweep");
+        assert_eq!(s[0].names, vec!["V(OUT)", "I(RL)"]);
+        assert_eq!(s[0].x, vec![1e3, 1.5848931925e3]);
+        assert!((s[0].re[1][0] - 0.9).abs() < 1e-12 && (s[0].im[1][0] + 0.1).abs() < 1e-12);
+        // values of one point split over two lines
+        assert_eq!(s[1].re[0], vec![4.9897533e-1, 4.9897533e-4, -1.0092612e-2]);
+        assert_eq!(s[1].re.len(), 2);
+        let p = to_plot(&CircOut { data: vec![s[1].clone()], ..Default::default() }, true).unwrap();
+        assert!(p.x.is_empty() && p.get("i(vp)").unwrap() == &vec![-1.0092612e-2], "op: first point only");
+        let a = to_plot(&CircOut { data: vec![s[0].clone()], ..Default::default() }, false).unwrap();
+        assert_eq!(a.cget("v(out)").unwrap()[0], (1.0000068, -5.5909476e-6));
+    }
+
+    #[test]
+    fn listing_is_split_per_circuit_with_errors() {
+        let out = "**** 10/24/26 04:47:16 **** PSpice 23.1.0 (30 January 2024) *** ID# 0 ********\n\n * BSPC0\n\n\n ****     CIRCUIT DESCRIPTION\n\nV1 1 0 DC 1\n* BSPC9 is a comment in the echo, not a title\n\n          JOB CONCLUDED\n**** 10/24/26 **** PSpice 23.1.0 ****\n\n * BSPC1\n\nX1 1 NOPE\n--------$\nERROR(ORPSIM-15108): Subcircuit NOPE used by X1 is undefined\n\n**** 10/24/26 **** PSpice 23.1.0 ****\n\n * BSPC2\nWARNING(ORPSIM-16534): Using high values of ITL4\nERROR -- Convergence problem in DC sweep\n    I(XDUT.X2.E_ABMGATE)      =    -3.4955600A\n";
+        let m = split_out(out);
+        assert_eq!(m.keys().copied().collect::<Vec<_>>(), vec![0, 1, 2]);
+        assert!(m[&0].contains("JOB CONCLUDED") && !m[&0].contains("NOPE"));
+        let (e, _) = messages(&m[&1]);
+        assert_eq!(e, vec!["ERROR(ORPSIM-15108): Subcircuit NOPE used by X1 is undefined (at: X1 1 NOPE)".to_string()]);
+        let (e, w) = messages(&m[&2]);
+        assert_eq!(e, vec!["ERROR -- Convergence problem in DC sweep".to_string()], "the solver dump is not part of the message");
+        assert_eq!(w.len(), 1);
+    }
+
+    #[test]
+    fn probe_names_follow_the_ngspice_result_names() {
+        assert_eq!(probe_var("v(OUT)"), Some(("V([OUT])".into(), "V(OUT)".into())));
+        assert_eq!(probe_var("i(v1)"), Some(("I(V1)".into(), "I(V1)".into())));
+        assert_eq!(probe_var("@r2[i]"), Some(("I(R2)".into(), "I(R2)".into())));
+        assert_eq!(probe_var("@dd1[id]"), Some(("I(DD1)".into(), "I(DD1)".into())));
+        assert_eq!(plain(Path::new(r"\\?\C:\x\y.lib")), r"C:\x\y.lib");
+    }
+
+    #[test]
+    fn bench_circuit_in_pspice_syntax() {
+        let b = &crate::ic::opamp_benches(&["inp", "inn", "vp", "vn", "out"], 5.0, 1e-3)[0];
+        let c = bench_circ(b, Path::new("C:/m/x.lib"), 'X', "OPA1");
+        let t = c.lines.join("\n");
+        assert!(t.starts_with(".LIB \"C:/m/x.lib\"\n.OPTIONS RELTOL="), "{t}");
+        assert!(t.contains("\nXDUT ") && t.contains(" OPA1\n"), "{t}");
+        assert!(t.contains("\n.DC LIN VIN "), "{t}");
+        // the vectors the op-amp measurements read come first (PSpice for TI keeps at most 4 traces)
+        assert!(t.contains(".PROBE/CSDF V([bsout]) I(VP)"), "{t}");
+        let op = bench_circ(&crate::ic::generic_bench(3)[0], Path::new("a.lib"), 'X', "G");
+        let t = op.lines.join("\n");
+        assert!(t.contains("V_BSOP BSOP 0 0\n.DC V_BSOP 0 1 1"), "an operating point is a one-step dummy sweep: {t}");
+        let st = &crate::ic::opamp_benches(&["inp", "inn", "vp", "vn", "out"], 5.0, 1e-3)[3];
+        let t = bench_circ(st, Path::new("a.lib"), 'X', "G").lines.join("\n");
+        assert!(t.contains("\n.TRAN 1e-6 0.0012 0 1e-6"), "step ceiling = print step: {t}");
+    }
+
+    fn write(dir: &Path, name: &str, text: &str) {
+        std::fs::create_dir_all(dir).unwrap();
+        std::fs::write(dir.join(name), text).unwrap();
+    }
+
+    #[test]
+    fn deck_export_for_an_encrypted_part() {
+        let dir = std::env::temp_dir().join(format!("bs-psp-deck-{}", std::process::id()));
+        // a synthetic CDNENC block: the parser keeps only its marker, nothing inside is read
+        write(&dir, "enc.lib", "* vendor\n.SUBCKT ENCBUF in out vcc vee\n$CDNENCSTART\n0011223344556677\n$CDNENCFINISH\n.ENDS ENCBUF\n");
+        write(&dir, "plain.lib", ".SUBCKT PBUF in out vcc vee\nE1 out 0 in 0 1\n.ENDS\n");
+        write(&dir, "lt.lib", ".SUBCKT LTBUF in out vcc vee\nL1 out 0 1u Rser=1\nE1 out 0 in 0 1\n.ENDS\n");
+        let json = |m2: &str, lib2: &str| {
+            format!(
+                r#"{{"bsc":1,"name":"d","parts":[
+              {{"id":"V1","type":"vdc","pins":[[0,0],[0,4]],"p":{{"v":1}}}},
+              {{"id":"VP","type":"vdc","pins":[[0,8],[0,4]],"p":{{"v":5}}}},
+              {{"id":"U1","type":"subckt","pins":[[0,0],[8,0],[0,8],[0,4]],"p":{{"model":"ENCBUF","lib":"enc.lib"}}}},
+              {{"id":"U2","type":"subckt","pins":[[8,0],[12,0],[0,8],[0,4]],"p":{{"model":"{m2}","lib":"{lib2}"}}}},
+              {{"id":"R1","type":"res","pins":[[12,0],[0,4]],"p":{{"r":1000}}}},
+              {{"id":"G","type":"gnd","pins":[[0,4]]}}],"wires":[],"labels":[{{"name":"OUT","at":[12,0]}}]}}"#
+            )
+        };
+        let c = bs_engine::load(&json("PBUF", "plain.lib")).unwrap();
+        assert_eq!(encrypted_parts(&c, &dir), vec!["U1".to_string()]);
+        assert!(needs_pspice(&c, &dir));
+        let (net, d) = pspice_netlist(&c, &dir, None).unwrap_or_else(|e| panic!("{e:?}"));
+        assert!(d.is_empty(), "{d:?}");
+        assert!(net.contains("R1 OUT 0 1e3") && net.contains("V1 ") && net.contains("VP "), "{net}");
+        assert_eq!(net.matches(".LIB \"").count(), 2, "{net}");
+        assert!(net.contains("enc.lib\"") && net.contains("plain.lib\""), "{net}");
+        assert!(net.contains("XU1 ") && net.contains(" ENCBUF\n") && net.contains(" OUT N_0_8 0 PBUF\n"), "{net}");
+        assert!(!net.contains("0011223344"), "never copies encrypted text");
+        // a plain circuit (no encrypted part) does not need PSpice
+        let plain_only = bs_engine::load(&json("PBUF", "plain.lib").replace("\"model\":\"ENCBUF\",\"lib\":\"enc.lib\"", "\"model\":\"PBUF\",\"lib\":\"plain.lib\"")).unwrap();
+        assert!(!needs_pspice(&plain_only, &dir));
+        // mixed: an LTspice-syntax model next to an encrypted one names both parts and the way out
+        let c = bs_engine::load(&json("LTBUF", "lt.lib")).unwrap();
+        let e = pspice_netlist(&c, &dir, None).unwrap_err();
+        assert!(e[0].message.contains("two simulators") && e[0].message.contains("U1") && e[0].message.contains("U2"), "{:?}", e[0]);
+        assert!(e[0].fix.contains("replacement") || e[0].fix.contains("unencrypted"), "{:?}", e[0].fix);
+        assert!(e[0].parts.contains(&"U1".to_string()) && e[0].parts.contains(&"U2".to_string()));
+        // AC: the source gets AC 1
+        let c = bs_engine::load(&json("PBUF", "plain.lib")).unwrap();
+        let (net, _) = pspice_netlist(&c, &dir, Some("V1")).unwrap();
+        assert!(net.contains("AC 1"), "{net}");
+        // PSpice errors name our parts
+        assert_eq!(parts_in("ERROR(ORPSIM-15108): Subcircuit NOPE used by XU2 is undefined", &c), vec!["U2".to_string()]);
+        assert_eq!(parts_in("Convergence: XU1.X2.E1 failed", &c), vec!["U1".to_string()]);
+        let _ = std::fs::remove_dir_all(&dir);
+    }
 }

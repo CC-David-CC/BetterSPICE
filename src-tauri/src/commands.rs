@@ -174,6 +174,10 @@ pub async fn simulate(json: Option<String>, doc: Option<Value>, analysis: String
 /// safe while `simulate` runs on its worker thread.
 #[tauri::command]
 pub fn simulate_progress() -> Value {
+    // a circuit with Cadence-encrypted vendor models runs in PSpice (bs_models::pspice): percent from its .csd
+    if let Some((pct, ms)) = bs_cli::models_cmd::bs_models::pspice::progress() {
+        return serde_json::json!({ "busy": true, "queued": 0, "status": "PSpice", "percent": pct, "elapsed_ms": ms, "engine": "pspice" });
+    }
     let ng = bs_ngspice::progress();
     if !ng.busy {
         if let Some((frac, ms)) = bs_engine::analysis::run_state::progress() {
@@ -193,7 +197,9 @@ pub fn simulate_progress() -> Value {
 pub fn simulate_cancel() -> bool {
     let ng = bs_ngspice::cancel();
     let be = bs_engine::analysis::run_state::cancel();
-    ng || be
+    // PSpice: the process (and everything it started) is killed
+    let ps = bs_cli::models_cmd::bs_models::pspice::cancel();
+    ng || be || ps
 }
 
 /// Validate a circuit: every Diag (errors and warnings) as JSON.

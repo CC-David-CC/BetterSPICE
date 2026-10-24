@@ -318,6 +318,12 @@ pub fn status_record(o: &Outcome) -> Value {
         m.insert("class".into(), json!("approx"));
         m.insert("fit_err".into(), json!(sig(f.max_err)));
     }
+    if !o.sim.is_empty() {
+        // Cadence-encrypted entries validated through PSpice: `engine: "pspice"` marks them as runnable (Simulate
+        // runs them in PSpice); `sim` says the same for readers that expect `engine` to be the live-engine check
+        m.insert("engine".into(), json!(o.sim));
+        m.insert("sim".into(), json!(o.sim));
+    }
     m.insert("ms".into(), json!(o.ms));
     Value::Object(m)
 }
@@ -335,6 +341,10 @@ pub fn params_record(o: &Outcome) -> Option<Value> {
         if let Some(mp) = o.mapped.as_ref().filter(|m| !m.note.is_empty()) {
             // why the direct map of a .model card was not good enough
             v["note"] = json!(format!("{} Direct map: {}", v["note"].as_str().unwrap_or(""), mp.note));
+        }
+        if o.sim == "pspice" {
+            v["sim"] = json!("pspice");
+            v["note"] = json!(format!("Live view: fitted from PSpice (the vendor model is Cadence-encrypted; the benches ran it as a black box), largest measurement error {:.1} %. Simulate runs the vendor model in PSpice.", f.max_err * 100.0));
         }
         sanitize_fit(&mut v);
         return Some(v);

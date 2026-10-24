@@ -118,6 +118,17 @@ fn validate(opts: &[(String, String)], flags: &[String]) -> i32 {
     // --ids FILE: rerun exactly these catalog ids (one per line), e.g. the entries a resolver fix made complete
     let only_ids: Option<std::collections::HashSet<String>> = opt(opts, &["ids"]).map(|f| std::fs::read_to_string(f).unwrap_or_default().lines().map(|l| l.trim().to_string()).filter(|l| !l.is_empty()).collect());
     let models_only = flag(opts, flags, "models-only");
+    // Cadence-encrypted entries run through PSpice (crate::pspice_validate) when it is installed; --retry-encrypted
+    // also reruns stored `encrypted` results that did not go through PSpice yet, --pspice-jobs N (default 2) PSpice
+    // processes, --pspice-only skips the ngspice pool (only stored-encrypted entries are run)
+    let retry_enc = flag(opts, flags, "retry-encrypted");
+    let pspice_only = flag(opts, flags, "pspice-only");
+    let pspice_jobs: usize = opt(opts, &["pspice-jobs"]).and_then(|s| s.parse().ok()).unwrap_or(2);
+    let pspice_chunk: usize = opt(opts, &["pspice-chunk"]).and_then(|s| s.parse().ok()).unwrap_or(40);
+    // --pspice-quick: operating point only (runs or not), no class benches / fits: a fast first pass
+    let pspice_quick = flag(opts, flags, "pspice-quick");
+    // --pspice-upgrade: rerun entries a quick pass left at "operating point" with the full class benches (fits)
+    let pspice_upgrade = flag(opts, flags, "pspice-upgrade");
     let progress = opt(opts, &["progress"]).map(std::path::PathBuf::from);
     let done: std::collections::HashSet<String> = progress.as_ref().and_then(|p| std::fs::read_to_string(p).ok()).map(|t| t.lines().map(|l| l.trim().to_string()).collect()).unwrap_or_default();
     let mut progress_out = progress.as_ref().and_then(|p| std::fs::OpenOptions::new().create(true).append(true).open(p).ok());
@@ -146,8 +157,12 @@ fn validate(opts: &[(String, String)], flags: &[String]) -> i32 {
             .filter(|e| only_ids.as_ref().map(|s| s.contains(&e.id)).unwrap_or(true))
             .filter(|e| match status.get(&e.id) {
                 _ if force || only_ids.is_some() => true,
-                None => true,
-                Some(v) => retry && v.get("s").and_then(|s| s.as_str()) == Some("broken"),
+                None => !pspice_only,
+                Some(v) => {
+                    let s = v.get("s").and_then(|s| s.as_str());
+                    (retry && s == Some("broken") && !pspice_only) || (retry_enc && ((s == Some("encrypted") && v.get("sim").is_none()) || (s == Some("broken") && v.get("sim").and_then(|x| x.as_str()) == Some("pspice"))))
+                        || (pspice_upgrade && v.get("sim").and_then(|x| x.as_str()) == Some("pspice") && v.get("reason").and_then(|r| r.as_str()).is_some_and(|r| r.contains("(operating point, every pin")))
+                }
             })
             .filter(|e| !done.contains(&e.id))
             .filter_map(|e| job_of(&cat, e))
@@ -159,9 +174,16 @@ fn validate(opts: &[(String, String)], flags: &[String]) -> i32 {
             let step = jobs.len() as f64 / limit as f64;
             jobs = (0..limit).map(|i| jobs[(i as f64 * step) as usize].clone()).collect();
         }
+        // stored-encrypted entries go to PSpice directly; the pool's encrypted outcomes join them after the pool
+        let mut enc_jobs: Vec<Job> = vec![];
+        if retry_enc || pspice_only || pspice_upgrade {
+            let (a, b): (Vec<Job>, Vec<Job>) = jobs.into_iter().partition(|j| status.get(&j.id).is_some_and(|v| v.get("s").and_then(|s| s.as_str()) == Some("encrypted") || v.get("sim").and_then(|s| s.as_str()) == Some("pspice")));
+            enc_jobs = a;
+            jobs = b;
+        }
         let n = jobs.len();
-        eprintln!("models validate {kind}: {n} to run ({} already stored), {workers} workers", status.len());
-        if n == 0 {
+        eprintln!("models validate {kind}: {n} to run ({} already stored), {workers} workers; {} encrypted for PSpice", status.len(), enc_jobs.len());
+        if n == 0 && enc_jobs.is_empty() {
             let c = counts(&status);
             grand.insert(kind.clone(), c);
             continue;
@@ -171,7 +193,15 @@ fn validate(opts: &[(String, String)], flags: &[String]) -> i32 {
         let po = PoolOpts { workers, job_timeout: Duration::from_secs(timeout), program: exe.clone(), args: vec!["models".into(), "worker".into()], recycle: 400 };
         let kind2 = kind.clone();
         let mut pending: Vec<String> = vec![];
+        let by_id: std::collections::HashMap<String, Job> = jobs.iter().map(|j| (j.id.clone(), j.clone())).collect();
+        let mut pool_enc: Vec<Job> = vec![];
+        if n > 0 {
         pool::run(jobs, po, |o, i, total| {
+            if o.status == "encrypted" {
+                if let Some(j) = by_id.get(&o.id) {
+                    pool_enc.push(j.clone());
+                }
+            }
             match pool::params_record(&o) {
                 Some(p) => {
                     params.insert(o.id.clone(), p);
@@ -193,6 +223,38 @@ fn validate(opts: &[(String, String)], flags: &[String]) -> i32 {
                 last_write = Instant::now();
             }
         });
+        }
+        enc_jobs.extend(pool_enc);
+        if !enc_jobs.is_empty() {
+            let total = enc_jobs.len();
+            eprintln!("models validate {kind}: {total} Cadence-encrypted entries through PSpice ({pspice_jobs} processes)");
+            let mut i = 0usize;
+            let tp = Instant::now();
+            let mut last_write = Instant::now();
+            crate::pspice_validate::validate_jobs(enc_jobs, pspice_jobs, pspice_chunk, pspice_quick, |o| {
+                i += 1;
+                match pool::params_record(&o) {
+                    Some(p) => {
+                        params.insert(o.id.clone(), p);
+                    }
+                    None => {
+                        params.remove(&o.id);
+                    }
+                }
+                status.insert(o.id.clone(), pool::status_record(&o));
+                pending.push(o.id.clone());
+                if i % 50 == 0 || i == total {
+                    let el = tp.elapsed().as_secs_f64();
+                    eprintln!("  {kind}/pspice: {i}/{total} ({:.2}/s, eta {:.0} s)", i as f64 / el, (total - i) as f64 / (i as f64 / el).max(1e-9));
+                }
+                if last_write.elapsed() > Duration::from_secs(120) {
+                    if write_all(&status_dir, &params_dir, &kind, &status, &params).is_ok() {
+                        flush_progress(&mut progress_out, &mut pending);
+                    }
+                    last_write = Instant::now();
+                }
+            });
+        }
         if let Err(e) = write_all(&status_dir, &params_dir, &kind, &status, &params) {
             eprintln!("bspice models validate: cannot write shards for {kind}: {e}");
             return 1;
@@ -231,7 +293,10 @@ pub fn counts(status: &BTreeMap<String, Value>) -> BTreeMap<String, usize> {
         if let Some(cl) = v.get("class").and_then(|s| s.as_str()) {
             *c.entry(format!("class:{cl}")).or_insert(0) += 1;
         }
-        if let Some(e) = v.get("engine") {
+        if v.get("sim").and_then(|s| s.as_str()) == Some("pspice") {
+            *c.entry("sim:pspice".into()).or_insert(0) += 1;
+        }
+        if let Some(e) = v.get("engine").filter(|e| e.is_object()) {
             let k = if e.get("pass").and_then(|p| p.as_bool()).unwrap_or(false) { "engine:pass" } else { "engine:fail" };
             *c.entry(k.into()).or_insert(0) += 1;
             if v.get("class").and_then(|s| s.as_str()) == Some("exact") {
