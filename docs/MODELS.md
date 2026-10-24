@@ -163,6 +163,19 @@ Tauri: `simulate_accurate({ json, analysis, params?, baseDir? })` and `needs_acc
 
 Run it after every catalog rebuild; add folders to `library/raw`, re-index, re-validate (`bspice models validate` is resumable and only runs ids without a stored result).
 
+### Numbers after the digital pass (2026-10-24, agent DIG, measured on its worktree with the old 350 k catalog)
+
+U-devices, LTspice digital A-devices, the LTspice digital-library parameter fixes and the digital benches (`digital.rs`, `dbench.rs`). Logic was re-validated whole (`--force`), timer whole, comparator and the 633 U/A-device entries of `other` as broken-only; the last runs include CAT's resolver after the merge. Before -> after:
+
+| | works | converted | encrypted | broken |
+|---|---|---|---|---|
+| logic (6,006) | 4,100 -> 4,080 | 199 -> 1,527 | 29 -> 138 | 1,678 -> 261 |
+| timer (113) | 66 -> 65 | 5 -> 13 | 10 -> 10 | 32 -> 25 |
+| comparator (1,983) | 1,076 -> 1,081 | 26 -> 37 | 660 -> 660 | 221 -> 205 |
+| other, U/A-device entries (633) | – | 0 -> 403 | – | 633 -> 230 |
+
+Broken logic by cause, before: 789 PSpice U-devices (ngspice's ps mode finds no timing model outside the subcircuit), 400 undefined parameters (LTspice 74HC_v / CD4000_v symbol parameters), 193 eSim dependencies in other folders, 79 scrambled TI bodies, 65 other missing dependencies, 14 A-devices. After: 115 undefined vendor parameters (TI `maxICC` placeholders, Bordodynov `rgout`/`rsw`..., parameters only a parent defines), 83 other (Würth inductors named 74xxxx, vendor syntax), 17 U-devices (ROM, PLD, ISX), 15 missing dependencies, 8 timeouts, 7 convergence, 7 A-devices (KiCad `ah h high` typo, MODULATOR), 5 ngspice crashes, 3 digital-bench failures. Of the 4,100 logic entries that worked before, 3 fail the new benches (SN74HCS72/74 time out in the probe, SN74AUP2G07 crashes ngspice). In `other`, 138 of the remaining 230 are PLD templates without a JEDEC file and RAM/ROM devices. `docs/replacements/digital.json`: 142 broken logic/timer entries with a working copy (60 same part number, 82 same 74xx/4000/555 function from another library), and the 374 without one, with the reason.
+
 ### Numbers after the dependency / fragment / replacement pass (2026-10-24, agent CAT, measured on its worktree)
 
 Fragments: 56,684 building blocks left the shards (350,123 -> 293,439 entries; 48,978 `other`, 2,966 `regulator`, 1,498 `opamp`, 1,109 `comparator`, 1,109 `diode`, ...; 24 k of them were encrypted TI blocks). The 3,669 entries that were broken with an undefined dependency: 903 works, 30 converted, 140 encrypted (scrambled TI HSPICE bodies), 99 fragments, 1,110 replaced by a working copy of the same part (1,034 Diodes Inc zeners whose mirrored files lost every `.MODEL DR` line), 1,387 still broken (651 now reach ngspice and fail there for converter / bench reasons, 736 use a model that exists nowhere: IHP `sg13_lv_*`, NXP package models `pk14`..., KiCad `DUT` test benches). sky130 cells: 116 of 693 run once the PDK parameters resolve; most of the rest need the PDK's `.option scale=1u`. Catalog after re-validating those classes: works 214,227, converted 37,504, encrypted 20,938 (6,211 with `replacedBy`), broken 20,770 (3,528 with `replacedBy`), check issues 1,870 (`closure_incomplete` 3,669 -> 1,843). `bspice models check`: 100 s with 6 threads.
