@@ -476,9 +476,11 @@ pub fn check_part(part: &Part, out: &mut Vec<Diag>) {
     }
     // any other numeric text that is not finite ("nan", "inf"): the models read it as the default,
     // so say so instead of running with a value the user did not write
+    // text fields are never numbers: a catalog id like "3e2024c1..." reads as 3e2024 = inf
+    const TEXT_KEYS: [&str; 12] = ["modelId", "model", "lib", "libSource", "ref", "value", "title", "pinout", "mpn", "code", "label", "id"];
     for (k, v) in &part.p {
         if let serde_json::Value::String(t) = v {
-            if parse_value(t).is_some_and(|x| !x.is_finite()) && !specs_of(part).iter().any(|s| s.key == k.as_str()) {
+            if !TEXT_KEYS.contains(&k.as_str()) && parse_value(t).is_some_and(|x| !x.is_finite()) && !specs_of(part).iter().any(|s| s.key == k.as_str()) {
                 out.push(
                     Diag::error(
                         codes::E_PARAM,
