@@ -323,6 +323,17 @@ fn area_expressions_fractional_powers_sky130_scale() {
     assert!(v(&p, "v(a)") > 0.5 && v(&p, "v(b)").is_finite(), "{} {}", v(&p, "v(a)"), v(&p, "v(b)"));
 }
 
+/// `.END` inside a subcircuit (Diodes Inc. zeners: "Mismatch of .subckt ... .ends statements").
+#[test]
+fn end_inside_subckt() {
+    let c = conv(".SUBCKT BZT 1 2\nD1 1 2 DF\n.MODEL DF D(IS=1e-14)\n.END\n.ENDS\n", "BZT");
+    if !have_ngspice() {
+        return;
+    }
+    let p = ngrun(&c, &["X1 a 0 BZT", "I1 0 a 1m", ".op"]);
+    assert!(v(&p, "v(a)") > 0.5, "{}", c.deck.text());
+}
+
 /// LTspice VARISTOR A-device (approximate): clamps above the breakdown set by its first two pins.
 #[test]
 fn ltspice_varistor() {

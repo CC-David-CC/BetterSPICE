@@ -237,6 +237,12 @@ pub fn convert(lib: &Library, src: &Deck, dialect: &str) -> Converted {
                     cx.rule(".backanno removed");
                     cx.emit(k, format!("* {line}"));
                 }
+                // `.END` inside a definition (Diodes Inc. zener subcircuits put it before `.ends`): ngspice stops
+                // reading there ("Mismatch of .subckt ... .ends statements")
+                ".end" => {
+                    cx.rule(".end inside a definition removed");
+                    cx.emit(k, format!("* {line}"));
+                }
                 ".lib" | ".include" | ".inc" => {
                     cx.rule("unresolved .lib/.include removed");
                     cx.emit(k, format!("* {line}"));
