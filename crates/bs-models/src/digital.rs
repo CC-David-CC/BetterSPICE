@@ -1804,7 +1804,14 @@ pub fn fix_digital_params(src: &Deck) -> Option<(Deck, BTreeMap<String, usize>)>
     let mut rules: BTreeMap<String, usize> = BTreeMap::new();
     let mut out = Deck { missing: src.missing.clone(), encrypted: src.encrypted.clone(), implicit: src.implicit.clone(), ..Default::default() };
     let mut changed = false;
-    for (k, l0) in src.lines.iter().enumerate() {
+    for (k, l00) in src.lines.iter().enumerate() {
+        // LTspice `tbl()` is `table()` (which the converter turns into pwl)
+        let tbl_fixed = replace_tbl(l00);
+        if tbl_fixed.is_some() {
+            changed = true;
+            *rules.entry("LTspice tbl()->table()".into()).or_insert(0) += 1;
+        }
+        let l0 = tbl_fixed.as_ref().unwrap_or(l00);
         let w = l0.split_whitespace().next().unwrap_or("").to_ascii_lowercase();
         // LTspice `.param name value` (no `=`)
         let fixed;
@@ -1836,6 +1843,13 @@ pub fn fix_digital_params(src: &Deck) -> Option<(Deck, BTreeMap<String, usize>)>
                 new_toks.push(t.clone());
                 continue;
             };
+            // `.PARAM MAXICC = maxICC` inside a subcircuit (TI): the subcircuit parameter of the same
+            // name already holds the value; ngspice would recurse
+            if is_param && ident_of(v).map(|id| id == a.trim().to_ascii_lowercase()).unwrap_or(false) {
+                any = true;
+                *rules.entry(".param x = x (self-reference) dropped".into()).or_insert(0) += 1;
+                continue;
+            }
             let mut v2 = v.to_string();
             if is_hdr {
                 if let Some(id) = ident_of(v) {
@@ -1894,7 +1908,12 @@ pub fn fix_digital_params(src: &Deck) -> Option<(Deck, BTreeMap<String, usize>)>
         }
         if any {
             changed = true;
-            out.push(new_toks.join(" "), src.origin[k]);
+            let text = new_toks.join(" ");
+            if is_param && text.split_whitespace().count() < 2 {
+                out.push(format!("* {l}"), src.origin[k]);
+            } else {
+                out.push(text, src.origin[k]);
+            }
         } else {
             out.push(l.clone(), src.origin[k]);
         }
@@ -1960,4 +1979,28 @@ pub fn output_pins(src: &Deck, sub: &str) -> Option<BTreeSet<String>> {
     }
     l.driven.get(&sub.to_ascii_lowercase())?;
     driven.remove(&sub.to_ascii_lowercase())
+}
+
+fn replace_tbl(l: &str) -> Option<String> {
+    let low = l.to_ascii_lowercase();
+    if l.trim_start().starts_with('*') || !low.contains("tbl(") {
+        return None;
+    }
+    let b = low.as_bytes();
+    let mut out = String::new();
+    let mut last = 0;
+    let mut any = false;
+    let mut i = 0;
+    while let Some(p) = low[i..].find("tbl(") {
+        let at = i + p;
+        if at == 0 || !(b[at - 1].is_ascii_alphanumeric() || b[at - 1] == b'_') {
+            out.push_str(&l[last..at]);
+            out.push_str("table(");
+            last = at + 4;
+            any = true;
+        }
+        i = at + 4;
+    }
+    out.push_str(&l[last..]);
+    any.then_some(out)
 }
