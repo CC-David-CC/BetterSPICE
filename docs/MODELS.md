@@ -110,7 +110,7 @@ Benches (all in `bench.rs` / `ic.rs`):
 | reference | shunt (2.2 kΩ from a 0–15 V sweep, ref to cathode) or series (input sweep, 10 kΩ load); series parts named by 8-pin package pins use 2 = VIN, 4 = GND, 6 = VOUT (pin 3 SLEEP / TEMP floating or tied to VIN) | `vref`, `rout` / `line_reg` |
 | other subckt | every pin to ground through 1 MΩ, `.op` | – |
 
-Pin roles come from the vendor comment ladder above the `.subckt` (`* non-inverting input / | inverting input / ...`), then from pin names, then from the conventional orders (Boyle `+in −in V+ V− out`, the same order with the inputs swapped, ...). For op-amps, comparators and regulators the first order and supply that behave win, so the bench also checks the pin order; a convergence failure of one order does not end the search (only a netlist error does, it does not depend on the pins). Unknown pins get 1 MΩ to ground.
+Pin roles come from explicit designations in the comments above or right inside the `.subckt` (`* 5 --> - SUPPLY (VEE)`, Maxim `* 1 = IN+`), then the vendor comment ladder above the `.subckt` (`* non-inverting input / | inverting input / ...`), then from pin names, then from the conventional orders (Boyle `+in −in V+ V− out`, the same order with the inputs swapped, ...). For op-amps, comparators and regulators the first order and supply that behave win, so the bench also checks the pin order; a convergence failure of one order does not end the search (only a netlist error does, it does not depend on the pins). Unknown pins get 1 MΩ to ground.
 
 ### Sanity: a pass needs device behaviour
 
@@ -151,6 +151,7 @@ Applied to the converter's ngspice-native deck (one-line hook at the end of `con
 |---|---|
 | diode `BV=0` (Micro-Cap / PSpice "no breakdown") | dropped; ngspice took it literally and its breakdown-current fit never finished (Skyworks SMV varactors) |
 | MOS `NSUB=0` ("not given") | dropped; ngspice stopped with "Nsub < Ni" |
+| diode `N` below 0.05 (Maxim ideal clamps `D(n=0.1M)` = 1e-4) | raised to 0.05 (1.3 mV per e-fold, still an ideal clamp at bench currents); ngspice's junction limiting could not follow the knee and every operating point failed |
 | division by a parameter that is exactly 0 (Infineon CoolMOS charge models: `cdsa3={0p*act}`, `... /cdsC3_0`) | divisor `(P+1e-30)`: PSpice's ABM division is finite, ngspice's NaN failed every operating point |
 
 ngspice limitation found on the way: the VDMOS subthreshold model overflows exp() when (Vgs − Vto) / `ksubthres` passes about 709 and then never finishes (AOS cards with ksubthres = 0.01 hang at Vgs = 10 V, run at 9 V). The benches drive such cards at most to Vto + 690·ksubthres.
