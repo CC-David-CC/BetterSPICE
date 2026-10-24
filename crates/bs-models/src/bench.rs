@@ -382,23 +382,111 @@ pub fn discrete(class: Class, bv: Option<f64>) -> Vec<Bench> {
 /// Infineon / Vishay macros fail), and the output bench sweeps Vds to 2 V only (Rds(on) is read at
 /// 0.1 V).
 pub fn discrete_subckt(class: Class) -> Vec<Bench> {
+    discrete_subckt_drive(class, MosDrive::STANDARD)
+}
+
+/// Gate drive of the MOSFET-subcircuit benches. The standard bench drives the gate to 10 V from a 10 V drain; parts
+/// that need more (SiC: 15-20 V), parts rated for less (PDK 1.8 V cells, whose model is not valid at 10 V) and
+/// depletion-mode parts (normally on, switched off by a negative gate voltage) get their own drive.
+#[derive(Clone, Copy, Debug, PartialEq)]
+pub struct MosDrive {
+    /// Gate drive magnitude (V).
+    pub vg: f64,
+    /// Drain supply magnitude (V), fed through 10 Ohm.
+    pub vd: f64,
+    /// Sweep the gate from `-0.6 vg` to `+0.4 vg`: the part is expected to be on at Vgs = 0.
+    pub depletion: bool,
+}
+
+impl MosDrive {
+    pub const STANDARD: MosDrive = MosDrive { vg: 10.0, vd: 10.0, depletion: false };
+    /// 15 V gate drive (SiC MOSFETs rated +15 V / -4 V), drain still 10 V.
+    pub const MID: MosDrive = MosDrive { vg: 15.0, vd: 10.0, depletion: false };
+    /// 20 V gate drive (SiC MOSFETs: Vgs(on) 15-20 V), drain still 10 V.
+    pub const HIGH: MosDrive = MosDrive { vg: 20.0, vd: 10.0, depletion: false };
+    /// Depletion mode: Vgs from -6 V to +4 V.
+    pub const DEPLETION: MosDrive = MosDrive { vg: 10.0, vd: 10.0, depletion: true };
+}
+
+pub fn discrete_subckt_drive(class: Class, d: MosDrive) -> Vec<Bench> {
     let mut b = discrete(class, None);
     if let Class::Mos { pch, .. } = class {
         let s = if pch { -1.0 } else { 1.0 };
         for x in b.iter_mut() {
             if x.name == "transfer" {
-                x.els = vec![v("VDS", "bsdd", "0", Src::Dc(10.0 * s)), r("RDS", "bsdd", "bsd", 10.0), v("VGS", "bsg", "0", Src::Dc(0.0)), dut(&["bsd", "bsg", "0"])];
-            } else if let Ana::Dc { stop, .. } = &mut x.ana {
-                *stop = 2.0 * s;
+                x.els = vec![v("VDS", "bsdd", "0", Src::Dc(d.vd * s)), r("RDS", "bsdd", "bsd", 10.0), v("VGS", "bsg", "0", Src::Dc(if d.depletion { -0.6 * d.vg * s } else { 0.0 })), dut(&["bsd", "bsg", "0"])];
+                if let Ana::Dc { start, stop, step, .. } = &mut x.ana {
+                    if d.depletion {
+                        *start = -0.6 * d.vg * s;
+                        *stop = 0.4 * d.vg * s;
+                    } else {
+                        *stop = d.vg * s;
+                    }
+                    *step = 0.02 * s * (d.vg / 10.0).max(1.0);
+                }
+            } else {
+                if let Ana::Dc { stop, .. } = &mut x.ana {
+                    *stop = 2.0 * s;
+                }
+                for e in x.els.iter_mut() {
+                    if let El::V { name, src: Src::Dc(g), .. } = e {
+                        if name == "VGS" {
+                            *g = (if d.depletion { 0.4 * d.vg } else { d.vg }) * s;
+                        }
+                    }
+                }
             }
         }
     }
     b
 }
 
+/// Gate and drain voltage a PDK transistor cell is rated for, from its name: `sky130_fd_pr__nfet_01v8` 1.8 V,
+/// `..._03v3` 3.3 V, `..._g5v0d10v5` gate 5.0 V / drain 10.5 V, `..._20v0`. None for other names.
+pub fn rated_drive(name: &str) -> Option<MosDrive> {
+    let n = name.to_ascii_lowercase();
+    if !(n.contains("nfet") || n.contains("pfet")) {
+        return None;
+    }
+    let b = n.as_bytes();
+    // `<d>[d]v<d>` starting at i: (value, end)
+    let volts = |i: usize| -> Option<(f64, usize)> {
+        let mut j = i;
+        while j < b.len() && b[j].is_ascii_digit() && j - i < 2 {
+            j += 1;
+        }
+        if j == i || j + 1 >= b.len() || b[j] != b'v' || !b[j + 1].is_ascii_digit() {
+            return None;
+        }
+        let whole: f64 = n[i..j].parse().ok()?;
+        Some((whole + (b[j + 1] - b'0') as f64 / 10.0, j + 2))
+    };
+    for i in 0..b.len() {
+        if !b[i].is_ascii_digit() || (i > 0 && b[i - 1].is_ascii_digit()) {
+            continue;
+        }
+        if let Some((vg, end)) = volts(i) {
+            let mut vd = vg;
+            // `g5v0d10v5`: gate rating, then `d` and the drain rating
+            if i > 0 && b[i - 1] == b'g' && end < b.len() && b[end] == b'd' {
+                if let Some((x, _)) = volts(end + 1) {
+                    vd = x;
+                }
+            }
+            return Some(MosDrive { vg, vd: vd.max(vg), depletion: false });
+        }
+    }
+    None
+}
+
 /// Sanity of a discrete part from its bench measurements and plots: does it behave like the class
 /// at all (a MOSFET that turns on with Vgs, a BJT with current gain, ...)? Err(why) otherwise.
 pub fn discrete_sane(class: Class, m: &BTreeMap<String, f64>, plots: &[crate::ng::Plot]) -> Result<(), String> {
+    discrete_sane_drive(class, m, plots, MosDrive::STANDARD)
+}
+
+/// `discrete_sane` for the gate drive the MOSFET benches ran with.
+pub fn discrete_sane_drive(class: Class, m: &BTreeMap<String, f64>, plots: &[crate::ng::Plot], d: MosDrive) -> Result<(), String> {
     match class {
         Class::Mos { pch, .. } => {
             let s = if pch { -1.0 } else { 1.0 };
@@ -409,11 +497,17 @@ pub fn discrete_sane(class: Class, m: &BTreeMap<String, f64>, plots: &[crate::ng
             if !imax.is_finite() || imax.abs() > 1e5 {
                 return Err(format!("drain current {imax:.3e} A is not physical"));
             }
-            if imax < 1e-3 {
-                return Err(format!("drain current only {imax:.3e} A at |Vgs| = 10 V"));
+            // parts rated for a few volts only reach a fraction of an ampere into the 10 Ohm load
+            let min_imax = if d.vg < 6.0 { 1e-4 } else { 1e-3 };
+            if imax < min_imax {
+                return Err(format!("drain current only {imax:.3e} A at |Vgs| = {} V", d.vg));
             }
             if i0.abs() > 0.01 * imax {
-                return Err(format!("drain current {i0:.3e} A at Vgs = 0 is not off (max {imax:.3e} A)"));
+                return Err(if d.depletion {
+                    format!("drain current {i0:.3e} A at Vgs = {} V is not off (max {imax:.3e} A)", -0.6 * d.vg)
+                } else {
+                    format!("drain current {i0:.3e} A at Vgs = 0 is not off (max {imax:.3e} A)")
+                });
             }
             // Id rises with Vgs: no drop by more than 5 % of the maximum
             let mut peak = f64::MIN;
@@ -424,7 +518,8 @@ pub fn discrete_sane(class: Class, m: &BTreeMap<String, f64>, plots: &[crate::ng
                 peak = peak.max(*x);
             }
             let vth = m.get("vth_250u").or(m.get("vth_10u")).copied().ok_or("no threshold crossing")?;
-            if !(0.05..=12.0).contains(&vth) {
+            let (lo, hi) = if d.depletion { (-12.0, 0.5) } else { (0.001, 12.0) };
+            if !(lo..=hi).contains(&vth) {
                 return Err(format!("threshold {vth:.3} V is not plausible"));
             }
             Ok(())

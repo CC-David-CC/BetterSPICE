@@ -5,6 +5,9 @@
     2. reshard     bspice models reshard (status / params follow the catalog's ids and kinds)
     3. validate    bspice models validate --kind all: every id without a result (new or changed entries) plus,
                    with --retry-broken (default), every broken one, re-run with all current fixes
+    3b. rekind     tools/model-index/rekind.py: entries that run but show no behaviour of their kind (the kind's bench finished
+                   its pin / supply / polarity / gate-drive search without a pass) move to `other` and are validated there;
+                   kind-overrides.json remembers them for the next index run
     4. check       bspice models check --out tools/model-index/check-report.json
     5. global-deps tools/model-index/global_deps.py (resolver index of generic parts; a change needs a bspice rebuild
                    and another --skip-index run, the script says so)
@@ -28,7 +31,7 @@ import time
 
 HERE = os.path.dirname(os.path.abspath(__file__))
 REPO = os.path.normpath(os.path.join(HERE, "..", ".."))
-STEPS = ["restore", "index", "reshard", "validate", "check", "global-deps", "replace", "bake", "coverage", "retire"]
+STEPS = ["restore", "index", "reshard", "validate", "rekind", "check", "global-deps", "replace", "bake", "coverage", "retire"]
 
 
 def run(cmd, ok=(0,), **kw):
@@ -59,7 +62,7 @@ def main():
         todo.remove("index")
     if not a.retire and "retire" in todo and "retire" not in only:
         todo.remove("retire")
-    needs_bspice = any(s in todo for s in ("reshard", "validate", "check"))
+    needs_bspice = any(s in todo for s in ("reshard", "validate", "rekind", "check"))
     if needs_bspice and not os.path.isfile(a.bspice):
         run(["cargo", "build", "--release", "-p", "bs-cli"])
     print("steps: " + ", ".join(todo))
@@ -77,6 +80,16 @@ def main():
             if not a.no_retry_broken:
                 cmd.append("--retry-broken")
             run(cmd)
+        elif step == "rekind":
+            moved = os.path.join(HERE, "rekind-moved.ids")
+            if os.path.isfile(moved):
+                os.remove(moved)
+            run(py + [tools("rekind.py")])
+            if os.path.isfile(moved) and os.path.getsize(moved) > 0:
+                # the moved entries have no status for their new kind yet: file the records, run the `other` bench
+                run([a.bspice, "models", "reshard"])
+                run([a.bspice, "models", "validate", "--kind", "all", "--ids", moved, "--force", "--jobs", str(a.jobs)])
+                os.remove(moved)
         elif step == "check":
             # exit 1 = some entries are not ok, which is what the report is for
             run([a.bspice, "models", "check", "--jobs", str(a.jobs), "--out", report], ok=(0, 1))
