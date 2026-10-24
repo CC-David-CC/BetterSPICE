@@ -30,6 +30,7 @@ HERE = os.path.dirname(os.path.abspath(__file__))
 MAIN = r"."
 SKIP = {".exe", ".dll", ".msi", ".bat", ".cmd", ".ps1", ".vbs", ".js", ".jar", ".so", ".osdi", ".com", ".scr"}
 UA = "Mozilla/5.0 (BetterSPICE model fetch; public vendor downloads)"
+BROWSER_UA = "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/130.0 Safari/537.36"
 
 
 def looks_like_model(data):
@@ -121,6 +122,15 @@ def main():
                     got = (url, data)
                     break
             except (urllib.error.URLError, TimeoutError, OSError):
+                # some vendors (analog.com) drop urllib connections whatever the headers; curl with browser-like headers works
+                try:
+                    data = subprocess.run(["curl", "-sSfL", "--compressed", "--max-time", "90", "-A", BROWSER_UA,
+                                           "-H", "Accept-Language: en-US,en;q=0.9", url], capture_output=True, timeout=120).stdout
+                except (OSError, subprocess.TimeoutExpired):
+                    continue
+                if data and looks_like_model(data):
+                    got = (url, data)
+                    break
                 continue
         if not got:
             failed.append((v, it["parts"], "no candidate URL answered with a model file"))
