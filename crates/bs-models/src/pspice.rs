@@ -504,6 +504,11 @@ pub fn run_batch(circs: &[Circ], per_circ: Duration, interactive: bool) -> Resul
             }
         }
         let stopped = stop_k.load(Ordering::SeqCst);
+        // stopped mid-simulation (error, timeout, cancel): the simulation manager must forget that run
+        #[cfg(windows)]
+        if stopped != usize::MAX || !matches!(ended, crate::pspice_proc::Ended::Done | crate::pspice_proc::Ended::Exited(_)) {
+            crate::pspice_proc::reset_helpers(&exe);
+        }
         let cancelled = matches!(ended, crate::pspice_proc::Ended::Cancelled);
         let timed_out = matches!(ended, crate::pspice_proc::Ended::Timeout) || (stopped != usize::MAX && !error_stop.load(Ordering::SeqCst));
         let mut next_start = circs.len();

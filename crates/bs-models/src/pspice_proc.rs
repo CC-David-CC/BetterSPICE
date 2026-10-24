@@ -272,6 +272,12 @@ mod imp {
     /// seconds per run) and are stopped by [`finish_series`].
     pub static KEEP_HELPERS: std::sync::atomic::AtomicBool = std::sync::atomic::AtomicBool::new(false);
 
+    /// A run was stopped in the middle of a simulation: PSpice's simulation manager still lists it as running and the
+    /// next run would wait for it forever ("Waiting for the simulation to terminate"), so the helpers are restarted.
+    pub fn reset_helpers(exe: &Path) {
+        cleanup_helpers(exe, first_start());
+    }
+
     /// End of a series of runs: stop the helper servers (as after a single run).
     pub fn finish_series(exe: &Path) {
         KEEP_HELPERS.store(false, std::sync::atomic::Ordering::SeqCst);
@@ -476,7 +482,7 @@ mod imp {
 }
 
 #[cfg(windows)]
-pub use imp::{cleanup_helpers, descendants, dialogs, finish_series, pspice_running, KEEP_HELPERS, now_ticks, press, private_desktop_windows, visible_windows, DESKTOP};
+pub use imp::{cleanup_helpers, descendants, dialogs, finish_series, pspice_running, reset_helpers, KEEP_HELPERS, now_ticks, press, private_desktop_windows, visible_windows, DESKTOP};
 
 /// Run `exe args` in `cwd`, invisible, until it exits, `done()` says the job is finished, `cancel()` or `timeout`.
 /// `on_pid` receives the process id once it runs (tests check its windows). Every process of the run is gone when
