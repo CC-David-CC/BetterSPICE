@@ -344,7 +344,12 @@ def opamp_pins(pins):
 
 def classify_subckt_raw(name, pins, inner_kinds, header):
     n = name.upper()
+    # Würth passive order codes start with 74 / 54 too (`744101_50u` WE-SI inductor, `742792312` ferrite,
+    # `5430_74434854301040_0u04` WE-CSIM): 74 + four or more digits, or digits_digits, is no logic family
+    passive_code = bool(re.match(r"^(74\d{4,}|54\d{4,}|\d{3,}_\d)", n))
     for kind, rx in SUB_PATTERNS:
+        if kind == "logic" and passive_code:
+            continue
         if rx.search(n):
             if kind == "opamp" and len(pins) < 3:
                 continue
@@ -484,11 +489,20 @@ def scan_file(src_name, root, path, out, stats):
                               file_encrypted or sc["encrypted"], sc["pins"], sc["comment"], "subckt")
                     e["_h"] = text_hash([x[1] for x in lines[sc["li"]:li + 1]])
                     e["_x"] = sc["xrefs"]
+                    if sc.get("template"):
+                        e["_tmpl"] = sc["template"]
                     out.append(e)
                     file_entries.append(e)
                 elif sc["encrypted"]:
                     stack[-1]["encrypted"] = True
             continue
+        if stack and st[:1] in "uU":
+            prim = re.match(r"^\S+\s+([A-Za-z]+)", strip_inline_comment(st))
+            p = prim.group(1).lower() if prim else ""
+            if p.startswith(("pla", "pld")):
+                stack[0]["template"] = "PLD template: needs the JEDEC fuse file of a programmed device"
+            elif p in ("ram", "rom"):
+                stack[0]["template"] = f"{p.upper()} template: needs the memory contents of a programmed device"
         if stack and st[:1] in "mM" and stack[-1]["first_m"] is None:
             stack[-1]["first_m"] = mos_model_token(st)
         if stack and st[:1] in "xX":
@@ -504,6 +518,8 @@ def scan_file(src_name, root, path, out, stats):
                   sc["pins"], sc["comment"], "subckt")
         e["_h"] = text_hash([x[1] for x in lines[sc["li"]:]][:20000])
         e["_x"] = sc["xrefs"]
+        if sc.get("template"):
+            e["_tmpl"] = sc["template"]
         out.append(e)
         file_entries.append(e)
     # a subcircuit that instantiates an encrypted subcircuit of the same file is just as unusable outside PSpice
@@ -523,8 +539,15 @@ def scan_file(src_name, root, path, out, stats):
             if x != e["mpn"].lower():
                 parents[x].add(e["mpn"].lower())
     for e in file_entries:
-        if is_fragment(e, parents.get(e["mpn"].lower(), set())):
-            e["_frag"] = sorted(parents.get(e["mpn"].lower(), set()))[:3] or ["(building block)"]
+        par = parents.get(e["mpn"].lower(), set())
+        if e.get("_tmpl"):
+            # PSpice PLD / RAM / ROM U-device templates: nothing to simulate until a device is programmed
+            e["_frag"] = sorted(par)[:3] or ["(template)"]
+            e["_why"] = e.pop("_tmpl")
+        elif is_fragment(e, par):
+            e["_frag"] = sorted(par)[:3] or ["(building block)"]
+            e["_why"] = f"building block used inside {', '.join(sorted(par)[:3])}" if par else "building block of a vendor macromodel (name pattern)"
+        e.pop("_tmpl", None)
     for e in file_entries:
         del e["_x"]
 
@@ -673,6 +696,7 @@ def dedupe(entries, stats):
         # an identical definition that stands alone in another file is a part: the group is no fragment
         if "_frag" in keep and any("_frag" not in entries[i] for i in idxs):
             del keep["_frag"]
+            keep.pop("_why", None)
         drop.update(idxs[1:])
     stats["deduped"] = len(drop)
     return [e for i, e in enumerate(entries) if i not in drop]
@@ -795,7 +819,7 @@ def main():
         json.dump(cats, fh, ensure_ascii=False, indent=1)
     with open(os.path.join(a.out, "fragments.json"), "w", encoding="utf-8", newline="\n") as fh:
         json.dump([{"id": e["id"], "mpn": e["mpn"], "kind": e["kind"], "source": e["source"], "file": e["file"], "line": e["line"],
-                    "pins": e["pins"], "parents": e["_frag"]} for e in sorted(fragments, key=lambda e: (e["source"], e["file"], e["line"]))],
+                    "pins": e["pins"], "parents": e["_frag"], "reason": e.get("_why", "")} for e in sorted(fragments, key=lambda e: (e["source"], e["file"], e["line"]))],
                   fh, ensure_ascii=False, separators=(",", ":"))
     # keep the validation status / check issues on the rebuilt shards (bake.py; -I keeps HERE off sys.path)
     import importlib.util
