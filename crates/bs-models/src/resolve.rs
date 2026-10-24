@@ -56,7 +56,7 @@ fn cache() -> &'static Mutex<Cache> {
 /// Extensions of model files (tools/model-index/index.py SPICE_EXT); extension-less files are read too.
 const SPICE_EXT: &[&str] = &[
     "lib", "mod", "sub", "spi", "cir", "txt", "fam", "model", "ckt", "inc", "sp", "dio", "bjt", "mos", "jft", "lb", "mdl", "pspice", "spice", "ltspice", "net", "subckt", "l", "m",
-    "s", "bead", "cap", "ind", "res", "sbckt", "models", "plb", "olb_spice", "prm", "cmp", "spx", "lib1", "dat", "pkg",
+    "s", "bead", "cap", "ind", "res", "sbckt", "models", "plb", "olb_spice", "prm", "cmp", "spx", "lib1", "dat", "pkg", "ngspice",
 ];
 const MAX_FILE: u64 = 20 * 1024 * 1024;
 const MAX_DIR_FILES: usize = 4000;

@@ -1,0 +1,172 @@
+//! Parse / conversion fixes for catalog entries whose converted deck ngspice still rejected (agent PARSE2,
+//! 2026-10-24). Each fixture is the construct reduced to a few lines; the converted deck must run natively and give
+//! the vendor model's value.
+
+use bs_models::convert::{convert, Converted};
+use bs_models::deck::{closure, closure_full};
+use bs_models::ng::{run, Mode, Plot};
+use bs_models::parse::{DefRef, Library};
+use std::path::{Path, PathBuf};
+use std::time::Duration;
+
+fn conv_at(path: &str, text: &str, root: &str) -> Converted {
+    let mut lib = Library::new();
+    lib.load_text(Path::new(path), text);
+    let r = lib.find(root).unwrap_or_else(|| panic!("{root} not parsed: {:?}", lib.diags));
+    let d = closure(&lib, r);
+    let dialect = lib.files[0].features.dialect();
+    convert(&lib, &d, dialect)
+}
+
+fn conv(text: &str, root: &str) -> Converted {
+    conv_at("mem/t.lib", text, root)
+}
+
+fn have_ngspice() -> bool {
+    bs_ngspice::find_library().is_some()
+}
+
+fn ngrun(c: &Converted, bench: &[&str]) -> Plot {
+    assert!(c.unsupported().is_none(), "{:?}", c.diags);
+    let mut lines = vec!["* parse2 fixture".to_string()];
+    lines.extend(c.deck.lines.iter().cloned());
+    lines.extend(bench.iter().map(|s| s.to_string()));
+    lines.push(".end".into());
+    run(&lines, Mode::Native, Duration::from_secs(20)).unwrap_or_else(|e| panic!("{e:?}\n{}", lines.join("\n")))
+}
+
+fn v(p: &Plot, n: &str) -> f64 {
+    p.get(n).unwrap_or_else(|| panic!("{n}: {:?}", p.v.keys()))[0]
+}
+
+fn write(p: &Path, s: &str) {
+    std::fs::create_dir_all(p.parent().unwrap()).unwrap();
+    std::fs::write(p, s).unwrap();
+}
+
+/// Electret microphone (emic.sub, 100+ catalog entries): a header parameter value ending in `))` lost its last
+/// parenthesis (`parse_params` trimmed it), unbraced header expressions (`wo=2*pi*fo`) and `{{P}*{S}}` (two inner
+/// groups in one) came out as `{(P}*{S)}`.
+#[test]
+fn header_expressions_keep_their_parentheses_and_nested_groups_flatten() {
+    let c = conv(
+        ".subckt T1 a b params: fo=1k wo=2*pi*fo eps=2 S=3 Xo=1 d=1 epsR=2\n+ Cap=eps*S/(Xo+(d/epsR))\nR1 a b {Cap}\nV1 x 0 sine(0 {{wo}*{S}} 1k)\nR2 x 0 1\n.ends\n",
+        "T1",
+    );
+    let t = c.deck.text();
+    assert!(t.contains("{(wo)*(S)}"), "{t}");
+    assert!(t.contains("cap={eps*S/(Xo+(d/epsR))}"), "{t}");
+    assert!(t.contains("wo={2*3.141592653589793*fo}"), "{t}");
+    if !have_ngspice() {
+        return;
+    }
+    let p = ngrun(&c, &["X1 n 0 T1", "I1 0 n 1", ".op"]);
+    assert!((v(&p, "v(n)") - 4.0).abs() < 1e-9, "{}", v(&p, "v(n)"));
+}
+
+/// TI CSD MOSFETs: `DBD 3 1 DBD {1/14}` (element and model share the name, braced area after the model): the model
+/// was renamed but the instance kept the old name ("could not find a valid modelname"; ~90 entries).
+#[test]
+fn clashing_model_name_with_braced_area_is_renamed_in_the_instance() {
+    let c = conv(".subckt Q D S\nDBD S D DBD {1/14}\n.MODEL DBD D(IS=1e-12)\n.ends\n", "Q");
+    let t = c.deck.text();
+    assert!(t.contains("DBD S D dbd_mdl area={1/14}"), "{t}");
+    if !have_ngspice() {
+        return;
+    }
+    let p = ngrun(&c, &["X1 n 0 Q", "I1 n 0 1m", ".op"]);
+    assert!(v(&p, "v(n)") < -0.3 && v(&p, "v(n)") > -1.5, "{}", v(&p, "v(n)"));
+}
+
+/// TI SN74AHC / SN74HCS logic models carry `.PARAM MAXICC = maxICC` (an unfilled template placeholder) and nothing
+/// defines it: "Undefined parameter [maxicc]" (~50 entries). The supply-current term goes to 0.
+#[test]
+fn undefined_self_referencing_param_becomes_zero() {
+    let c = conv(".subckt G OUT IN VCC VEE\n.PARAM MAXICC = maxICC\n.PARAM VT = .7\nBI VCC VEE I=2*MAXICC*(V(IN,VEE)-VT)\nR1 OUT VEE 1k\n.ends\n", "G");
+    let t = c.deck.text();
+    assert!(t.contains("MAXICC=0"), "{t}");
+    // a header parameter of the same name already holds the value: dropped as before
+    let c = conv(".subckt H OUT IN VCC VEE maxicc=2u\n.PARAM MAXICC = maxICC\nBI VCC VEE I=2*MAXICC*V(IN,VEE)\nR1 OUT VEE 1k\n.ends\n", "H");
+    assert!(!c.deck.text().contains("MAXICC=0"), "{}", c.deck.text());
+    if !have_ngspice() {
+        return;
+    }
+    let c = conv(".subckt G OUT IN VCC VEE\n.PARAM MAXICC = maxICC\nBI VCC VEE I=2*MAXICC*(V(IN,VEE)-0.7)\nR1 OUT VEE 1k\n.ends\n", "G");
+    let p = ngrun(&c, &["X1 o i vc 0 G", "V1 i 0 1", "V2 vc 0 5", "I1 0 o 1m", ".op"]);
+    assert!((v(&p, "v(o)") - 1.0).abs() < 1e-9, "{}", v(&p, "v(o)"));
+}
+
+/// SkyWater RF cells pass SI values (`l = 0.15u`, `ad = 0.421p`) to the leaf device, the plain cells give microns:
+/// the PDK pre-scaling (x1e-6) is applied to micron numbers only. Semiconductor resistor R = rsh (l - narrow) / (w -
+/// 2 * narrow), narrow = 0.1u: 250 ohm for l = 2, w = 1 microns whichever way they are written.
+#[test]
+fn sky130_prescale_leaves_si_values_alone() {
+    let text = ".subckt RM a b params: l=2 w=1\nR1 a b rm l={l} w={w}\n.model rm R(rsh=100 narrow=0.1u)\n.ends\n\
+.subckt RS a b params: l=2u w=1u\nR1 a b rm l={l} w={w}\n.model rm R(rsh=100 narrow=0.1u)\n.ends\n";
+    let c = conv_at("mem/sky130/t.lib", text, "RM");
+    let t = c.deck.text();
+    assert!(t.contains(">"), "value-aware scale: {t}");
+    if !have_ngspice() {
+        return;
+    }
+    let p = ngrun(&c, &["X1 n 0 RM", "I1 0 n 1m", ".op"]);
+    assert!((v(&p, "v(n)") - 0.25).abs() < 1e-6, "microns: {}", v(&p, "v(n)"));
+    let c = conv_at("mem/sky130/t.lib", text, "RS");
+    let p = ngrun(&c, &["X1 n 0 RS", "I1 0 n 1m", ".op"]);
+    assert!((v(&p, "v(n)") - 0.25).abs() < 1e-6, "SI: {}", v(&p, "v(n)"));
+}
+
+/// GlobalFoundries gf180mcu: the device cards use `fnoicor` and `sw_stat_global` of `design.ngspice` next to them,
+/// as a multi-line `.param` with `**` comments between the continuation lines ("Undefined parameter [fnoicor]",
+/// ~200 entries).
+#[test]
+fn gf180_design_parameters_resolve_from_the_folder() {
+    let root: PathBuf = std::env::temp_dir().join(format!("bs-parse2-gf-{}", std::process::id())).join("library").join("raw").join("gh-x").join("gf180mcuD");
+    let _ = std::fs::remove_dir_all(&root);
+    write(&root.join("design.ngspice"), "**\n.param\n+  sw_stat_global = 0\n+  sw_stat_mismatch = 0\n**\n+ mc_skew = 3\n+  fnoicor = 0\n");
+    write(&root.join("dev.ngspice"), ".subckt NF d g s b\nm1 d g s b nm l=1u w=1u\n.model nm nmos level=1 vto={0.7+fnoicor*0.1+sw_stat_global} kp={1e-4+mc_skew*1e-6}\n.ends\n");
+    let mut lib = Library::new();
+    let f = lib.load_file(&root.join("dev.ngspice")).unwrap();
+    let def = lib.find_subckt("NF", Some(f)).map(DefRef::Subckt).unwrap();
+    let d = closure_full(&mut lib, def);
+    let t = d.text();
+    assert!(t.contains("fnoicor = 0") && t.contains("mc_skew = 3"), "{t}");
+    let dialect = lib.files[f].features.dialect();
+    let c = convert(&lib, &d, dialect);
+    if !have_ngspice() {
+        return;
+    }
+    let p = ngrun(&c, &["X1 d d 0 0 NF", "Vd d 0 1", ".op"]);
+    assert!(v(&p, "i(vd)").abs() < 1.0);
+}
+
+/// Micro-Cap SMPS models (`.subckt BUCKCM ... params: FS={FS} L={L}`): the default names the global of the same name
+/// (or nothing), which numparam reads as the parameter itself; RKM header values (`rpl=2k5`) stop it at "Misplaced
+/// operator" (smps_cb.lib, Spark gap models: ~250 entries).
+#[test]
+fn header_defaults_naming_themselves_and_rkm_values() {
+    let c = conv(".param FS=100k\n.subckt BK a b params: fs={FS} l={L} rpl=2k5\nR1 a b {rpl*l/fs*1e5}\n.ends\n", "BK");
+    let t = c.deck.text();
+    assert!(t.contains(".subckt BK a b params: l=1 rpl=2500"), "{t}");
+    if !have_ngspice() {
+        return;
+    }
+    let p = ngrun(&c, &["X1 n 0 BK", "I1 0 n 1m", ".op"]);
+    // 2500 * 1 / 100k * 1e5 = 2500 ohm, 1 mA
+    assert!((v(&p, "v(n)") - 2.5).abs() < 1e-9, "{}", v(&p, "v(n)"));
+}
+
+/// Micro-Cap / SIMetrix `{LEN=???}` (KiCad `spice_complete` COAX / DEVICE / SIGNAL / THERMAL, 270 entries): the
+/// parameter has no default in the vendor file, ngspice stops at the `???`. A group of several (`{R=??? C=??? K=2}`)
+/// used to be read as one parameter with the whole group as its value.
+#[test]
+fn must_be_given_parameters_get_a_default() {
+    let c = conv(".SUBCKT RR 1 2 {R=??? C=??? K=2}\nR1 1 2 {R*K}\nC1 1 2 {C}\n.ENDS\n", "RR");
+    let t = c.deck.text();
+    assert!(t.contains(".subckt RR 1 2 params: r=1 c=1 k=2"), "{t}");
+    if !have_ngspice() {
+        return;
+    }
+    let p = ngrun(&c, &["X1 n 0 RR", "I1 0 n 1m", ".op"]);
+    assert!((v(&p, "v(n)") - 2e-3).abs() < 1e-9, "{}", v(&p, "v(n)"));
+}

@@ -156,7 +156,7 @@ fn pdk_params_wanted(lib: &Library, d: &Deck) -> Vec<String> {
     let mut used: BTreeSet<String> = BTreeSet::new();
     let mut defined: BTreeSet<String> = BTreeSet::new();
     // a PDK deck (sky130): its parameters also come without `__` (`crpf_precision`, `n20zvtvh1defet_js_mult`)
-    let pdk = d.origin.iter().flatten().any(|(f, _)| pdk_scale(lib, *f).is_some());
+    let pdk = d.origin.iter().flatten().any(|(f, _)| pdk_scale(lib, *f).is_some() || pdk_path(lib, *f));
     for l in &d.lines {
         let t = l.trim_start();
         if t.starts_with('*') {
@@ -243,6 +243,13 @@ const EXPR_WORDS: &[&str] = &[
     "level", "version", "tc1", "tc2", "dc", "ac", "tran", "off", "ic", "vt", "hertz", "true", "false", "def", "u", "m", "n", "p", "f", "k", "g", "meg", "mil",
 ];
 
+/// Files of a process design kit (GlobalFoundries gf180mcu, IHP SG13G2): their device cards use global `.param`s of a
+/// design / corner file next to them (`fnoicor`, `sw_stat_global`, `nfet_03v3_tox` in `design.ngspice`).
+fn pdk_path(lib: &Library, file: usize) -> bool {
+    let p = lib.files[file].path.to_string_lossy().to_ascii_lowercase();
+    (p.contains("gf180") || p.contains("sg13g2") || p.contains("sg13_")) && !lib.dep_files.get(&file).map(|h| h == "generic").unwrap_or(false)
+}
+
 /// Geometry scale of a PDK whose netlists give L / W in microns and rely on the PDK's global `.option scale=1.0u`
 /// (SkyWater SKY130: `libs.tech/ngspice/all.spice`). A global option would also rescale every other device of a
 /// user's circuit, so the PDK's own leaf devices are pre-scaled instead.
@@ -273,7 +280,11 @@ fn pdk_scaled(lib: &Library, file: usize, card: &str) -> Option<String> {
                     let inner = v.trim().trim_start_matches(['{', '\'']).trim_end_matches(['}', '\'']);
                     if !inner.is_empty() {
                         changed = true;
-                        return format!("{k}={{({inner})*{}}}", crate::text::fmt_num(s.powi(*e)));
+                        // (value-aware: the RF cells (`sky130_fd_pr__rf_nfet_01v8_bM02W3p00L0p15`) pass SI values
+                        // (`l = 0.15u`, `ad = 0.421p`); a micron number is above 1e-3 (a length) or 1e-6 (an area), an
+                        // SI one never)
+                        let limit = crate::text::fmt_num(1e-3f64.powi(*e));
+                        return format!("{k}={{(({inner})>{limit})?(({inner})*{}):({inner})}}", crate::text::fmt_num(s.powi(*e)));
                     }
                 }
             }

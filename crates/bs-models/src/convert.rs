@@ -116,6 +116,8 @@ struct Ctx<'a> {
     sub_start: usize,
     /// Counter for auxiliary element names (integrators, delay lines).
     aux: usize,
+    /// Names of top-level (outside any subcircuit) `.param` cards.
+    globals: std::collections::HashSet<String>,
 }
 
 impl Ctx<'_> {
@@ -169,7 +171,7 @@ pub fn convert(lib: &Library, src: &Deck, dialect: &str) -> Converted {
     let src = dparams.as_ref().map(|d| &d.0).unwrap_or(src);
     let lowered = crate::digital::lower_udevices(src);
     let src = lowered.as_ref().map(|l| &l.deck).unwrap_or(src);
-    let mut cx = Ctx { lib, src, dialect, out: Converted::default(), models: HashMap::new(), env: HashMap::new(), subst: vec![], cur_model: String::new(), renames: vec![], sub_start: 0, aux: 0 };
+    let mut cx = Ctx { lib, src, dialect, out: Converted::default(), models: HashMap::new(), env: HashMap::new(), subst: vec![], cur_model: String::new(), renames: vec![], sub_start: 0, aux: 0, globals: Default::default() };
     if let Some((_, r)) = &dparams {
         for (r, n) in r {
             *cx.out.rules.entry(r.clone()).or_insert(0) += n;
@@ -205,8 +207,19 @@ pub fn convert(lib: &Library, src: &Deck, dialect: &str) -> Converted {
     cx.out.deck.missing = src.missing.clone();
     cx.out.deck.encrypted = src.encrypted.clone();
     // pass 1: models (AKO needs bases), numeric params
+    let mut depth = 0usize;
     for (k, l) in src.lines.iter().enumerate() {
         let w = first_lower(l);
+        match w.as_str() {
+            ".subckt" => depth += 1,
+            ".ends" => depth = depth.saturating_sub(1),
+            ".param" if depth == 0 => {
+                for (n, _) in param_assignments(l) {
+                    cx.globals.insert(n.to_ascii_lowercase());
+                }
+            }
+            _ => {}
+        }
         if w == ".model" {
             if let Some((name, mtype, ako, params)) = parse_model_card(l) {
                 let (mt, ps) = merge_ako(lib, src, &name, &mtype, ako.as_deref(), params, k);
@@ -980,7 +993,8 @@ fn rename_clashing_models(src: &Deck) -> Option<Deck> {
                 } else if matches!(p0, 'd' | 'q' | 'm' | 'j' | 'z' | 'r' | 'c' | 'l') && toks.len() > 2 {
                     // (R / C / L: `L_L2 1 _SR L_L2 0.47uH` with `.model L_L2 IND L=1`, TI TPSM modules)
                     let head = toks.iter().take_while(|t| !t.contains('=')).count();
-                    (1..head).rev().find(|&i| spice_num(toks[i]).is_none() && !toks[i].eq_ignore_ascii_case("off"))
+                    // (a braced area / value after the model, `DBD 3 1 DBD {1/14}`, TI CSD MOSFETs, is not the model)
+                    (1..head).rev().find(|&i| spice_num(toks[i]).is_none() && !toks[i].eq_ignore_ascii_case("off") && !toks[i].starts_with('{'))
                 } else {
                     None
                 };
@@ -1165,7 +1179,9 @@ fn lexical(cx: &mut Ctx, _k: usize, line: &str, _prelude: &mut bool) -> String {
     }
     // {{x}} -> {(x)}
     if s.contains("{{") {
-        s = s.replace("{{", "{(").replace("}}", ")}");
+        // (`{{P}*{S}}` is one group with two inner ones: pairing the first `{{` with the first `}}` gave `{(P}*{S)}`)
+        let f = flatten_braces(&s, false);
+        s = if f != s { f } else { s.replace("{{", "{(").replace("}}", ")}") };
         cx.rule("{{}}->{()}");
     }
     // (behavioural lines keep several `{p}` groups: numparam substitutes each one there, and `(p)` would be an
@@ -1468,7 +1484,31 @@ fn convert_subckt_header(cx: &mut Ctx, k: usize, line: &str) -> String {
         s.push_str(" params:");
         for p in &params {
             match &p.value {
-                Some(v) => s.push_str(&format!(" {}={}", p.key, fix_param_value(cx, k, v))),
+                Some(v) if v.trim_matches(['{', '}', ' ']).eq_ignore_ascii_case(&p.key) => {
+                    // `params: FS={FS}` (Micro-Cap SMPS models): the default names the circuit's global of the same name,
+                    // which numparam reads as the parameter itself (recursion, "Undefined parameter"). A global that
+                    // exists is visible in the body already: the parameter is dropped. Without one it is a required
+                    // parameter: 1 (as for `???`).
+                    if cx.globals.contains(&p.key.to_ascii_lowercase()) {
+                        cx.rule("header default {X} naming a global X->dropped");
+                    } else {
+                        cx.rule("header default {X} naming itself (required)->1");
+                        s.push_str(&format!(" {}=1", p.key));
+                    }
+                }
+                Some(v) => {
+                    let mut f = fix_param_value(cx, k, v);
+                    // numparam knows neither `pi` nor `temper`: a header default is evaluated once (`wo=2*pi*fo`)
+                    if f.contains('{') {
+                        let consts: Vec<(&str, &str)> = [("temper", "27"), ("temp", "27"), ("pi", "3.141592653589793")].into_iter().chain(PHYS_CONSTS.iter().copied()).filter(|(n, _)| !cx.env.contains_key(*n)).collect();
+                        let g = replace_ident(&f, &consts);
+                        if g != f {
+                            f = g;
+                            cx.rule("temper/pi in parameter expressions->constants");
+                        }
+                    }
+                    s.push_str(&format!(" {}={}", p.key, f))
+                }
                 None => {}
             }
         }
@@ -1477,7 +1517,26 @@ fn convert_subckt_header(cx: &mut Ctx, k: usize, line: &str) -> String {
 }
 
 fn fix_param_value(cx: &mut Ctx, k: usize, v: &str) -> String {
+    // Micro-Cap / SIMetrix "must be given" marker (`.SUBCKT RG10 1 2 3 4 {LEN=???}`, KiCad `spice_complete` COAX / DEVICE /
+    // SIGNAL / THERMAL ... libraries, 270 catalog entries): the instance supplies the value, the model has no default.
+    // 1 (a length of 1, a ratio of 1) keeps the model runnable; the user sets the real value on the instance.
+    if v.trim() == "???" {
+        cx.rule("required parameter ??? (no default)->1");
+        return "1".into();
+    }
     let mut v = v.to_string();
+    // RKM notation (`rpl=2k5`, `4r7`): numparam reads "2k5" as an expression and stops at "Misplaced operator"
+    {
+        let b = v.as_bytes();
+        if b.len() >= 3 && b[0].is_ascii_digit() && b[b.len() - 1].is_ascii_digit() && b.iter().any(|c| c.is_ascii_alphabetic() && *c != b'e' && *c != b'E') {
+            if let Some(x) = spice_num(&v) {
+                if v.bytes().filter(|c| c.is_ascii_alphabetic()).count() == 1 {
+                    cx.rule("RKM header value->number");
+                    return fmt_num(x);
+                }
+            }
+        }
+    }
     if v.starts_with('\'') && v.ends_with('\'') && v.len() >= 2 {
         v = format!("{{{}}}", &v[1..v.len() - 1]);
         cx.rule("'expr'->{expr}");
@@ -1491,7 +1550,11 @@ fn fix_param_value(cx: &mut Ctx, k: usize, v: &str) -> String {
             }
         }
     }
-    if v.contains('(') && !v.starts_with('{') && spice_num(&v).is_none() {
+    // an unbraced expression (`wo=2*pi*fo`, `s=pi*d*d/4`, `d=small`: LTspice and PSpice accept them in a header)
+    if !v.starts_with('{') && !v.contains('{') && spice_num(&v).is_none() && !v.starts_with('"') && v.chars().all(|c| c.is_ascii_alphanumeric() || "_+-*/()^.,<>=!&|?: ~".contains(c)) {
+        v = format!("{{{v}}}");
+        cx.rule("header parameter expression->braced");
+    } else if v.contains('(') && !v.starts_with('{') && spice_num(&v).is_none() {
         v = format!("{{{v}}}");
     }
     if v.contains('{') {
@@ -2602,6 +2665,21 @@ fn convert_passive(cx: &mut Ctx, k: usize, line: &str) {
             }
         }
         if lower == "noiseless" {
+            changed = true;
+            continue;
+        }
+        // LTspice current source flag `I1 vcc gnd 30u load` (marks a load for the .loadbias dump; no effect on the
+        // circuit): "unknown parameter (load)"
+        if lower == "load" && first == 'i' {
+            changed = true;
+            cx.rule("LTspice I ... load flag removed");
+            continue;
+        }
+        // `Rd 20 4 6m T=0.0056` (Fairchild NDP MOSFETs, next to `Ra 4 2 22m TC=0.0056`): T is the temperature
+        // coefficient there
+        if first == 'r' && lower.starts_with("t=") && !toks.iter().any(|x| x.to_ascii_lowercase().starts_with("tc")) {
+            rest.push(format!("tc1={}", &t[2..]));
+            cx.rule("R T=->tc1");
             changed = true;
             continue;
         }

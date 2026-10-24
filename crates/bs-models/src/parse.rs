@@ -409,7 +409,12 @@ pub fn split_tokens(s: &str) -> Vec<String> {
 pub fn parse_params(tokens: &[String]) -> Vec<Param> {
     let mut v = Vec::new();
     for t in tokens {
-        let t = t.trim_matches(|c| c == '(' || c == ')');
+        // the parentheses of a `.model NAME TYPE(...)` group, not those of an expression value
+        // (`cap=eps*S/(Xo+(d/epsR))` lost its closing pair)
+        let mut t = t.trim_start_matches('(');
+        while t.ends_with(')') && t.matches(')').count() > t.matches('(').count() {
+            t = &t[..t.len() - 1];
+        }
         if t.is_empty() {
             continue;
         }
@@ -499,6 +504,18 @@ pub fn parse_subckt_header(card: &str) -> Option<(String, Vec<String>, Vec<(Stri
     if toks.len() < 2 {
         return None;
     }
+    // a SIMetrix / Micro-Cap group of several parameters `{EO=??? EP=??? T=???}` is one token for split_tokens
+    let toks: Vec<String> = toks
+        .into_iter()
+        .enumerate()
+        .flat_map(|(i, t)| {
+            let inner = t.strip_prefix('{').and_then(|x| x.strip_suffix('}'));
+            match inner {
+                Some(inner) if i >= 2 && inner.contains(' ') && inner.contains('=') && !inner.contains(['{', '(']) => split_tokens(inner).into_iter().map(|x| format!("{{{x}}}")).collect::<Vec<_>>(),
+                _ => vec![t],
+            }
+        })
+        .collect();
     let name = toks[1].clone();
     let mut pins = Vec::new();
     let mut optional = Vec::new();

@@ -1858,7 +1858,30 @@ pub fn fix_digital_params(src: &Deck) -> Option<(Deck, BTreeMap<String, usize>)>
     let mut rules: BTreeMap<String, usize> = BTreeMap::new();
     let mut out = Deck { missing: src.missing.clone(), encrypted: src.encrypted.clone(), implicit: src.implicit.clone(), ..Default::default() };
     let mut changed = false;
+    // `.param` names with a real value anywhere in the deck (not `x = x`), and the header parameters of the enclosing
+    // subcircuits at each line
+    let mut other_params: BTreeSet<String> = BTreeSet::new();
+    for l in &src.lines {
+        if l.trim_start().to_ascii_lowercase().starts_with(".param") {
+            for t in split_tokens(l).iter().skip(1) {
+                if let Some((a, v)) = t.split_once('=') {
+                    let a = a.trim().to_ascii_lowercase();
+                    if ident_of(v).map(|id| id != a).unwrap_or(true) {
+                        other_params.insert(a);
+                    }
+                }
+            }
+        }
+    }
+    let mut scope: Vec<BTreeSet<String>> = vec![];
     for (k, l00) in src.lines.iter().enumerate() {
+        match l00.split_whitespace().next().unwrap_or("").to_ascii_lowercase().as_str() {
+            ".subckt" => scope.push(split_tokens(l00).iter().skip(2).filter_map(|t| t.split_once('=').map(|(a, _)| a.trim().to_ascii_lowercase())).collect()),
+            ".ends" => {
+                scope.pop();
+            }
+            _ => {}
+        }
         // LTspice `tbl()` is `table()` (which the converter turns into pwl)
         let tbl_fixed = replace_tbl(l00);
         if tbl_fixed.is_some() {
@@ -1904,7 +1927,16 @@ pub fn fix_digital_params(src: &Deck) -> Option<(Deck, BTreeMap<String, usize>)>
             // name already holds the value; ngspice would recurse
             if is_param && ident_of(v).map(|id| id == a.trim().to_ascii_lowercase()).unwrap_or(false) {
                 any = true;
-                *rules.entry(".param x = x (self-reference) dropped".into()).or_insert(0) += 1;
+                let name = a.trim().to_ascii_lowercase();
+                if scope.iter().any(|s| s.contains(&name)) || other_params.contains(&name) {
+                    *rules.entry(".param x = x (self-reference) dropped".into()).or_insert(0) += 1;
+                } else {
+                    // TI's logic models (SN74AHC04, SN74HCS125, ...) carry the unfilled template placeholder
+                    // `.PARAM MAXICC = maxICC` and nothing defines it: 0 leaves out the supply-current term of the
+                    // model (`2*MAXICC*(...)^2`) and keeps the logic function
+                    *rules.entry(".param x = x (self-reference, defined nowhere)->0".into()).or_insert(0) += 1;
+                    new_toks.push(format!("{}=0", a.trim()));
+                }
                 continue;
             }
             let mut v2 = v.to_string();
