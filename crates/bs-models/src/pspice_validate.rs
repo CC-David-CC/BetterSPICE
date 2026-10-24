@@ -504,6 +504,9 @@ fn combined_generic(file: &std::path::Path, es: &[&Entry]) -> Circ {
         let nodes: Vec<String> = (0..n).map(|i| format!("g{k}_{i}")).collect();
         for (i, nd) in nodes.iter().enumerate() {
             l.push(format!("RG{k}_{i} {nd} 0 1e6"));
+            // a second element on every node: PSpice rejects a node with one connection (a pin the model leaves
+            // unused inside), ngspice does not; 1 TΩ changes nothing else
+            l.push(format!("RQ{k}_{i} {nd} 0 1e12"));
         }
         first_node.get_or_insert(nodes[0].clone());
         if !e.pins.is_empty() {
@@ -528,7 +531,10 @@ fn run_chunk(entries: &mut [Entry], per_circ: Duration) {
     // every circuit costs ~0.05 s, but a convergence failure costs a PSpice restart (~10 s): a combined circuit with
     // one bad model fails for all of them and adds a restart, so it is only used with BSPICE_PSPICE_COMBINE=1
     let combine = std::env::var("BSPICE_PSPICE_COMBINE").is_ok_and(|v| v == "1");
-    let multi: Vec<(PathBuf, Vec<usize>)> = groups.into_iter().filter(|(_, v)| combine && v.len() > 1).collect();
+    // ...except for big files: PSpice reads the whole .LIB for every circuit (a 20 MB obfuscated library takes seconds),
+    // so the entries of a big file share one circuit first
+    let big = |f: &PathBuf| std::fs::metadata(f).map(|m| m.len() > 1_000_000).unwrap_or(false);
+    let multi: Vec<(PathBuf, Vec<usize>)> = groups.into_iter().filter(|(f, v)| (combine || big(f)) && v.len() > 1).collect();
     if !multi.is_empty() {
         let circs: Vec<Circ> = multi.iter().map(|(f, idx)| combined_generic(f, &idx.iter().map(|&i| &entries[i]).collect::<Vec<_>>())).collect();
         if let Ok(rs) = pspice::run_batch(&circs, per_circ, false) {

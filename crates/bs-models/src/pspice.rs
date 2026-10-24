@@ -639,6 +639,11 @@ pub fn bench_circ_libs(b: &Bench, libs: &[PathBuf], prefix: char, model: &str) -
             }
         }
     }
+    // a second element on every node: PSpice rejects a node with only one connection ("Less than 2 connections",
+    // a pin the model leaves unused inside), ngspice accepts it; 1 TΩ to ground changes no bench result
+    for (i, n) in nodes.iter().enumerate() {
+        l.push(format!("R_BSQ{i} {n} 0 1e12"));
+    }
     l.extend(analysis_cards(&b.ana));
     // the vectors the class measurements read first (crate::ic, crate::validate), then the other nodes
     let mut vars: Vec<String> = vec![];
