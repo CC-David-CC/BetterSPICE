@@ -329,6 +329,24 @@ fn argument_forwarding_an_undefined_parameter_is_dropped() {
     assert!((v(&p, "v(b)") - 47001.0 / 47002.0).abs() < 1e-9, "{}", v(&p, "v(b)"));
 }
 
+/// OrCAD coax cables: `atten={pwl(min(max(freq,10Meg),3G), 10Meg,.0066, ...)}` as a header default (numparam has no pwl()),
+/// and Infineon IGBTs: a top-level `.model D2 D(is={Ism0})` whose parameter is a `.param` in the subcircuit body.
+#[test]
+fn header_pwl_default_and_body_param_models() {
+    let c = conv(".subckt RGX a b params: freq=100Meg atten={pwl(min(max(freq,10Meg),3G),10Meg,.0066,50Meg,.015,100Meg,.022,200Meg,.032)}\nR1 a b {atten*1000}\n.ends\n", "RGX");
+    if have_ngspice() {
+        let p = ngrun(&c, &["X1 n 0 RGX", "I1 0 n 1m", ".op"]);
+        assert!((v(&p, "v(n)") - 0.022).abs() < 1e-9, "{}", v(&p, "v(n)"));
+    }
+    let c = conv(".model D2 D(is={Ism0} n=2)\n.subckt IG a k params: A=2\n.PARAM Ism0 = {A*8.67u}\nD1 a k D2\n.ends\n", "IG");
+    let t = c.deck.text();
+    assert!(t.find(".model D2").unwrap() > t.find(".subckt IG").unwrap(), "{t}");
+    if have_ngspice() {
+        let p = ngrun(&c, &["X1 n 0 IG", "I1 n 0 1m", ".op"]);
+        assert!(v(&p, "v(n)") < -0.2, "{}", v(&p, "v(n)"));
+    }
+}
+
 /// `{vpwr$_digital}` (LTspice gate libraries, ~30 entries): `$` starts a comment in ngspice and cut the expression.
 #[test]
 fn dollar_inside_a_name_is_renamed() {

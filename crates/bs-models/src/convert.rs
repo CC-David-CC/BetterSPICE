@@ -1003,7 +1003,13 @@ fn relocate_scoped_models(src: &Deck) -> Option<Deck> {
         }
         let mut placed = false;
         for &(a, b) in &ranges {
-            let header_params: std::collections::HashSet<String> = parse_subckt_header(&src.lines[a]).map(|h| h.3.into_iter().map(|p| p.key.to_ascii_lowercase()).collect()).unwrap_or_default();
+            // (header parameters and the subcircuit's own `.param` cards: Infineon IGBTs `.PARAM Ism0 = {A*8.67u}` in the body)
+            let mut header_params: std::collections::HashSet<String> = parse_subckt_header(&src.lines[a]).map(|h| h.3.into_iter().map(|p| p.key.to_ascii_lowercase()).collect()).unwrap_or_default();
+            for l in &src.lines[a + 1..b] {
+                if first_lower(l) == ".param" {
+                    header_params.extend(param_names_of(l));
+                }
+            }
             if !want.iter().any(|n| header_params.contains(n)) {
                 continue;
             }
@@ -2101,7 +2107,13 @@ fn fix_param_value(cx: &mut Ctx, k: usize, v: &str) -> String {
     } else if v.contains('(') && !v.starts_with('{') && spice_num(&v).is_none() {
         v = format!("{{{v}}}");
     }
+    // numparam has no pwl() / table(): a header default `atten={pwl(min(max(freq,10Meg),3G), 10Meg,.0066, ...)}` (OrCAD
+    // coax cables RG11AU ..., ~80 entries) becomes the same interpolating ternary chain as in `.param` cards
     if v.contains('{') {
+        let l = v.to_ascii_lowercase();
+        if l.contains("pwl(") || l.contains("table(") || l.contains("tbl(") {
+            v = rename_calls(&v, &["table", "tbl", "pwl"], "tablechain");
+        }
         v = map_braces(&v, |inner| {
             let mut rules = vec![];
             let mut bad = vec![];
