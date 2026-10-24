@@ -1,0 +1,241 @@
+// Part II: drawing circuits (placing and wiring, sheets and buses, the library, the inspector)
+import { fig, pair, tbl, k, note, steps, bullets, example, fields, params, ref, term, code } from '../lib.mjs';
+
+// ------------------------------------------------------------------ drawing
+const drawing = () => `
+<p>The canvas is the schematic. It is drawn on a grid of 20 px at 100 % zoom, and parts, wires and labels all snap to it. The live simulation runs while you draw, so a part is simulated the moment its pins connect.</p>
+<h3>Placing parts</h3>
+${steps([
+  'Press the part\'s key, click its symbol in the library, or choose it from the Place menu.',
+  'The part follows the mouse as a ghost. While it does, ' + k('R') + ' rotates it 90° and ' + k('X') + ' mirrors it. ' + k('Ctrl+R') + ' and ' + k('Ctrl+E') + ' also work.',
+  'Click to drop it. The tool stays active so you can drop another. ' + k('Esc') + ' or a right-click stops placing.',
+])}
+${fig('placing', 'Placing a resistor. The ghost follows the mouse until you click. The status bar says what the keys do.')}
+${tbl(['Key', 'Part', 'Key', 'Part'], [
+  [k('R'), 'Resistor', k('Q') + ' / ' + k('Shift+Q'), 'NPN / PNP transistor'],
+  [k('C'), 'Capacitor', k('M') + ' / ' + k('Shift+M'), 'N / P-channel MOSFET'],
+  [k('L'), 'Inductor', k('J'), 'JFET'],
+  [k('D') + ' / ' + k('Shift+D'), 'Diode / LED', k('U'), 'Op-amp'],
+  [k('V'), 'DC voltage source', k('A') + ' / ' + k('Alt+A'), 'Sine / pulse source'],
+  [k('I'), 'DC current source', k('B'), 'Power block (LDO, buck, boost and more)'],
+  [k('K') + ' / ' + k('Shift+K'), 'Relay / latching relay', k('S'), 'Switch'],
+  [k('X'), 'Subcircuit or IC box', k('G'), 'Ground'],
+  [k('Shift+F'), 'Fuse', k('Y') + ' / ' + k('Shift+Y'), 'Crystal / oscillator module'],
+  [k('H') + ' / ' + k('Shift+H'), 'Header / test point', k('Alt+G') + ' / ' + k('Alt+L'), 'Logic gates / 74xx packages'],
+  [k('Alt+T'), 'Transformers', k('Shift+O'), 'Optocouplers'],
+  [k('Z') + ' / ' + k('Shift+Z'), 'Analogue / Hall sensor', k('Alt+M'), 'DC motors and fans'],
+])}
+<p>The keys in the last four rows come from the library's families and are only registered when the key is free and the part exists, so Help, Keyboard shortcuts shows the exact set in your version.</p>
+<h3>Wires</h3>
+${bullets([
+  '<b>Drag from a pin.</b> Move over a pin or a wire end until the cursor becomes a crosshair, press and drag to another pin, and release.',
+  '<b>Wire tool.</b> Press ' + k('W') + ', click a start point, click each corner, and the chain ends by itself when it lands on a pin, a wire end or another wire. Double-click, a right-click or ' + k('Esc') + ' also ends it.',
+  '<b>Bends.</b> Each click places a two-segment orthogonal wire. Whether it goes across first or down first follows the direction you moved the mouse first.',
+  '<b>Junctions.</b> A wire that ends on the middle of another wire connects to it, and a dot is drawn where three or more wires meet. Wires that only cross do not connect.',
+  '<b>Stretching.</b> Moving a part drags its wires with it. Drag a free wire end, or the end of a selected wire, to lengthen or shorten it.',
+])}
+${example('Wire a voltage divider', ['Place a DC source (' + k('V') + '), two resistors (' + k('R') + ') and a ground (' + k('G') + ').', 'Drag from the source\'s top pin to the first resistor, from the first resistor to the second, and from the second to ground.', 'Drag from the source\'s bottom pin to the same ground.'], 'The wires take colour as soon as the loop closes. Hover the middle wire to read its voltage.')}
+<h3>Labels, flags and ground</h3>
+${tbl(['Key', 'Element', 'What it connects'], [
+  [k('N'), 'Net label', 'Every label with the same name on the same sheet is one net. Click a point and type the name. The tool suggests NET1, NET2 and so on.'],
+  [k('Shift+N'), 'Global label', 'Every global label with the same name is one net on every sheet. The default name is SDA.'],
+  [k('Shift+G'), 'Power flag', 'A named supply symbol, VCC by default. A flag connects to every flag and label with the same name. Styles: bar, arrow, ground, chassis.'],
+  [k('G'), 'Ground', 'The 0 V reference, net 0. Every circuit needs at least one.'],
+  [k('Alt+P'), 'Sheet port', 'Inside a hierarchical sheet, a named connection to the sheet symbol in the parent. On the top sheet a message explains that a net label does that job there.'],
+])}
+<p>Names cannot contain spaces. Use an underscore instead. An empty name is refused with <i>"Type a name or press Esc."</i> Double-click a net label to rename that net.</p>
+<h3>Graphics</h3>
+<p>Text (${k('T')}), lines (${k('Shift+L')}), rectangles (${k('Shift+R')}) and circles (${k('Alt+C')}) have no electrical meaning. Use them for notes, titles and boxes around blocks. Drag to draw a line, rectangle or circle. Click and type for text.</p>
+<h3>Selecting</h3>
+${tbl(['Action', 'How'], [
+  ['Select one item', 'Click it. Parts, wires, labels, flags, probes, sheets and graphics can all be selected.'],
+  ['Add or remove', 'Shift-click or Ctrl-click toggles an item in the selection.'],
+  ['Box select', 'Drag on empty canvas. Left to right (solid box) selects what is fully inside. Right to left (dashed box) also selects what the box touches. Hold Shift or Ctrl to add to the selection.'],
+  ['Select all', k('Ctrl+A') + ' selects everything on the current sheet.'],
+  ['Clear', 'Click empty canvas, or press ' + k('Esc') + '.'],
+])}
+<h3>Editing</h3>
+${tbl(['Action', 'How'], [
+  ['Move', 'Drag the selection. Wires stretch to stay connected. The arrow keys nudge by one grid step, with Shift by five. A burst of nudges is one undo step.'],
+  ['Rotate / mirror', k('Ctrl+R') + ' (with Shift, counter-clockwise) / ' + k('Ctrl+E')],
+  ['Delete', k('Del') + ' or ' + k('Backspace')],
+  ['Copy, cut, paste', k('Ctrl+C') + ', ' + k('Ctrl+X') + ', ' + k('Ctrl+V') + '. Paste lands at the mouse. Pasted parts get the next free designators, so R1 becomes R4 if R1 to R3 exist.'],
+  ['Duplicate', k('Ctrl+D') + ' pastes a copy two grid steps away and selects it.'],
+  ['Undo / redo', k('Ctrl+Z') + ' / ' + k('Ctrl+Y') + '. Each tab keeps 300 steps. One slider drag, one typed edit or one drag is one step. Edits made by an AI agent undo the same way.'],
+  ['Edit a value in place', 'Double-click the value label (4k7, 10u) and type. The hint says <i>"For example 4.7k, 10u or 2.2e-3 · Enter to apply"</i>.'],
+  ['Open the model dialog', 'Double-click the part.'],
+  ['Toggle a switch', 'Click it while the circuit runs. Push buttons are pressed only while you hold the mouse button. Rotary switches step through their positions.'],
+])}
+<p>Copy also puts the selection on the system clipboard as text, so it can be pasted into another BetterSPICE window. Paste also accepts a whole <code>.bsc</code> file's text from the clipboard. Dragging a file from Explorer onto the window does not open it. Use Open or double-click the file.</p>
+<h3>The right-click menus</h3>
+${fig('context-menu', 'Right-click on a part.')}
+${tbl(['On', 'Entries'], [
+  ['A part', '<b>Assign model…</b>, <b>Quick model…</b>, <b>Rotate</b>, <b>Mirror</b>, <b>Delete</b>, <b>Add probe</b> (the current through a two-pin part, otherwise the voltage at pin 1), <b>Create subcircuit from selection</b>, <b>Properties</b> (jumps to the inspector).'],
+  ['A wire, label or flag', '<b>Add probe (scope)</b> for the net voltage, and <b>Add to logic analyzer…</b>, which asks for the logic threshold in volts (default 1.65, with the hint "5 V CMOS 2.5 · 3.3 V CMOS 1.65 · TTL 1.4").'],
+  ['Anywhere with a tool active', 'Cancels the wire in progress, otherwise returns to the Select tool.'],
+])}
+<h3>Hover readings</h3>
+<p>Hold the mouse over anything while the circuit runs.</p>
+${tbl(['Over', 'Shows'], [
+  ['A part', 'Its designator, type and value, and its voltage, current and power. Parts with 3 to 10 pins also list each pin\'s voltage and current. Controllers show their duty cycle.'],
+  ['A wire', 'The net name, its voltage and the current in that wire.'],
+  ['A label or flag', 'The net name and voltage.'],
+  ['A sheet symbol', 'The sheet name and file, and the voltage on each of its ports.'],
+  ['A probe', 'What it measures and its value. Del removes it.'],
+  ['A diagnostic marker', 'The code, the message and the fix.'],
+])}
+<h3>Moving around</h3>
+${tbl(['Action', 'How'], [
+  ['Zoom', 'Mouse wheel or touchpad pinch, at the cursor. Ctrl and the wheel zooms faster. ' + k('Ctrl+=') + ' and ' + k('Ctrl+-') + ' zoom at the centre. Range 2 % to 500 %.'],
+  ['Pan', 'Middle-drag, right-drag, two-finger scroll on a touchpad, or hold Space and drag. Releasing Space without dragging toggles Run / Pause.'],
+  ['Fit', k('F') + ' fits the whole sheet in the window. Opening a circuit fits it too.'],
+  ['Overview', 'The <b>Overview</b> button at the bottom right opens a minimap of the whole sheet with the visible area marked. Click or drag in it to move. It shows the number of parts and the zoom, and opens by itself on sheets with more than 300 parts. <b>Hide</b> closes it.'],
+])}
+${fig('overview', 'The overview minimap, bottom right of the canvas.')}
+<p>At small zoom, parts are drawn as plain boxes and net-label text is left out so large boards stay fast.</p>
+<h3>Notes from an AI agent</h3>
+<p>An AI agent can pin a short note to a point on the schematic, drawn as a violet box with a leader line. Click a note with the Select tool to dismiss it. Notes cannot be created by hand.</p>
+`;
+
+// ------------------------------------------------------------------ sheets and buses
+const sheets = () => `
+<p>A hierarchical sheet puts part of a circuit inside a box. The box has a port for every net that leaves it. It keeps big schematics readable and lets you reuse a block. Sheets simulate as part of the whole circuit: the engine flattens them automatically.</p>
+<h3>Making a sheet from a selection</h3>
+${steps([
+  'Select the parts, wires and labels that belong together. Drag a box around them.',
+  'Press ' + k('Ctrl+G') + ', or right-click a part and choose <b>Create subcircuit from selection</b>.',
+  'Type a name for the sheet (default <code>Subcircuit</code>) and press Enter.',
+])}
+<p>The selection becomes one sheet symbol, named S1, S2 and so on, with a port for every net that crossed the edge of the selection. The whole change is one undo step and the new symbol is selected.</p>
+${example('Pack a filter into a block', ['Open the example <b>Filters, Active high-pass</b>.', 'Box-select the op-amp and its two resistors and two capacitors.', 'Press ' + k('Ctrl+G') + ', type <code>HPF</code>, press Enter.'], 'One box named HPF replaces the filter, with ports for the input, output and supplies. The scope still shows the same waveforms, because the circuit has not changed.')}
+<h3>Opening and leaving a sheet</h3>
+${fig('hierarchy', 'Inside a sheet. The breadcrumb at the top left leads back to the parent.')}
+${bullets([
+  '<b>Open:</b> double-click the sheet symbol. The canvas shows the inside of the sheet, in the same tab.',
+  '<b>Breadcrumb:</b> the bar at the top left shows <code>Top › Sheet name</code>. Click a level to go there.',
+  '<b>Up:</b> the Up button, or ' + k('Backspace') + ' with nothing selected, goes up one level.',
+  '<b>Names inside a sheet:</b> parts inside a sheet are listed with a prefix, such as <code>S1/R3</code>, in Measurements, probes and diagnostics.',
+])}
+<h3>Ports and global labels</h3>
+<p>Inside a sheet, place a <b>Sheet port</b> (${k('Alt+P')}) on each net that must reach the parent. The sheet symbol grows a matching port. Use a <b>Global label</b> (${k('Shift+N')}) for a net that every sheet shares without wiring, such as a clock or a supply.</p>
+<h3>Sheets in files</h3>
+<p>A sheet is normally stored inside the circuit file. A sheet can also live in its own file next to the circuit, which is how imported KiCad designs keep their sub-sheets. The desktop app reads and writes those files next to the top circuit. If a sheet file cannot be read, a message names it.</p>
+<h3>Buses</h3>
+${bullets([
+  '<b>Bus</b> (' + k('Shift+W') + ') draws a thick line that stands for a group of signals.',
+  '<b>Bus entry</b> (' + k('Shift+E') + ') connects one member wire to the bus, one grid step diagonally. ' + k('R') + ' turns the entry through its four directions while placing.',
+  'The member wires carry the connection. Name them with net labels so the same names on both sides of the bus join.',
+])}
+`;
+
+// ------------------------------------------------------------------ library
+const library = () => `
+<p>The library is the left pane. It holds every placeable part type and every model in the catalogue, sorted into families such as Passives, Sources, Diodes and thyristors, Transistors, Analog ICs and Power management. A family opens into subcategories, and each subcategory shows its symbol variants and models.</p>
+${pair('library', 'The library tree.', 'library-search', 'Searching TLV9062: the TI model, with pins and maker.')}
+<h3>Searching</h3>
+${bullets([
+  'Press ' + k('/') + ' to jump to the search box. ' + k('Esc') + ' clears it.',
+  'Type part numbers, makers, functions or descriptions. Every word must match. <code>IRLZ44</code>, <code>logic level mosfet</code> and <code>texas instruments comparator</code> all work.',
+  'Spelling of part numbers is forgiving: <code>irf 540</code>, <code>irf-540</code> and <code>IRF540</code> are the same search, and a part number one or two letters off still finds the part.',
+  'Results are listed in sections: <b>My parts</b>, <b>Symbols</b> (part types, click to place), <b>Examples</b> (click to open) and <b>Models</b>. Exact part numbers rank first, then prefixes, then other matches, working models before ones with problems, and BetterSPICE part files first.',
+  'The catalogue loads in pieces. The first results appear at once and a line says how much is loaded.',
+  'When nothing matches, the card shows near matches, how many results there would be without the filters, and buttons to <b>Clear filters</b> or <b>Clear search</b>. It suggests a function search such as <code>ldo 3.3</code> or building a Quick model.',
+])}
+${fig('library-search-mosfet', 'Searching IRLZ44: every IRLZ44 model from every library, with its source.', 'narrow')}
+<h3>Source filters</h3>
+${tbl(['Chip', 'Shows'], [
+  ['All', 'Everything. Clicking it clears the other chips.'], ['BSPART', 'BetterSPICE part files: a symbol, a model and the datasheet limits in one file.'],
+  ['LTspice', 'Models in LTspice syntax.'], ['PSpice', 'Models in PSpice syntax.'], ['TI', 'Texas Instruments, including Burr-Brown and National.'], ['ADI', 'Analog Devices, including Linear Technology and Maxim.'],
+  ['HSPICE', 'Models in HSPICE syntax.'], ['Verified only', 'Models that ran in ngspice unchanged or after conversion, with no known issue.'],
+])}
+<p>Chips can be combined. They apply to the search results and to the model lists in the tree.</p>
+<h3>Families and subcategories</h3>
+<p>The tree opens with Power management, Transistors and Analog ICs expanded. Each subcategory shows:</p>
+${tbl(['Item', 'Meaning'], [
+  ['Hotkey chip', 'The key that places this part, where there is one.'],
+  ['Level badge', '<b>Exact</b>: device equations, checked against ngspice. <b>Behavioural</b>: a fitted behavioural model. <b>Pass-through</b>: the vendor model runs as it is. <b>Placeholder</b>: drawn and exported, not simulated yet.'],
+  ['Symbol variants', 'Tiles with each symbol style, for example a resistor as a box or a zigzag. Click one to place it. <b>symbol only</b> means the engine has no model for it, so it is drawn and exported but left out of the simulation. <b>planned</b> means it is not in the editor yet.'],
+  ['Model rows', 'Up to three example models, and <b>Show all N →</b> for the full list. <b>← back</b> returns to the tree.'],
+])}
+<h3>Model rows</h3>
+<p>Each model row shows the part number, a description, the maker and the origin, a format tag (SPICE, LTspice, PSpice, HSPICE, BSPART) and a status dot.</p>
+${tbl(['Dot', 'Tooltip', 'What Simulate does'], [
+  ['Green', 'Verified: runs in ngspice unmodified.', 'Runs the vendor model in ngspice.'],
+  ['Amber', 'Verified after conversion to ngspice syntax.', 'Runs the converted model in ngspice.'],
+  ['Green, PSpice', 'Cadence-encrypted, verified in PSpice.', 'Runs the vendor model in PSpice for TI (desktop with PSpice installed).'],
+  ['Red with a replacement', 'Replaced by <i>X</i> from <i>Y</i>.', 'Placing it places the working stand-in instead and a message says so.'],
+])}
+<p>Models that cannot run in any engine are no longer in the catalogue (${ref('catalogue#Retired models')}).</p>
+<h3>Placing from the library</h3>
+<p>Click a symbol tile or a model row, then click on the canvas. A model placed from the library brings everything needed to simulate it: the device type, the pin map from the symbol's pins to the model's pins, the parameters the live view uses, and the reference to the vendor file that Simulate loads. A message explains special cases, for example a model with no live-view fit, a model placed as its own IC box with the vendor's pins, or a stand-in.</p>
+${example('Place a vendor op-amp', ['Press ' + k('/') + ' and type <code>tlv9062</code>.', 'Click the TLV9062 row in Models, then click on the canvas.', 'Wire it as a follower and press ' + k('F5') + '.'], 'The live view runs the fitted op-amp model. Simulate runs TI\'s own model in ngspice, and the status line says so.')}
+<h3>My parts</h3>
+<p>My parts is the first family. It lists the parts and symbols you made with the Part Wizard and the symbol editor, those an AI agent made, and files you added. Its header has <b>New symbol…</b> and <b>New part…</b>. Each row has <b>Edit symbol</b>, and your own items have <b>Remove</b>, which asks <b>Confirm</b> first. Below your own parts, <b>Part library</b> lists the read-only parts shipped with BetterSPICE. ${ref('symbols#My parts')} has the details.</p>
+`;
+
+// ------------------------------------------------------------------ inspector
+const inspector = () => `
+<p>Select a part to show it in the inspector on the right. Everything in it applies to the running simulation at once.</p>
+${pair('inspector', 'A power block in the inspector.', 'inspector-resistor', 'A resistor: value and slider.')}
+<h3>Layout</h3>
+${tbl(['Section', 'What it shows'], [
+  ['Header', 'The part\'s symbol, its designator, and type · variant · model. A violet <b>AI · <i>name</i></b> badge marks a part an AI agent edited last. With several parts selected: <i>"N parts selected, showing R1."</i>'],
+  ['Readouts', '<b>Voltage</b>, <b>Current</b> and <b>Power</b>, live, ten times a second. A dash when paused.'],
+  ['Potentiometer', '<b>A → wiper</b> and <b>Wiper → B</b> in ohms, updated as you move the wiper.'],
+  ['Model', 'The model name, or <b>Draft · typical values</b> when none is assigned, and <b>Assign model…</b>.'],
+  ['Source type', 'For sources: change the kind of source in place (' + ref('dev-sources#Changing the source type') + ').'],
+  ['Parameters', 'The main parameters of the part, each with a field and a slider.'],
+  ['Links', '<b>Quick model from datasheet</b> (for parts that have one) and <b>All N parameters</b>, which opens the Advanced tab of the model dialog.'],
+  ['Buttons', '<b>Add to scope</b> probes the voltage across the part. <b>Delete</b>.'],
+])}
+<p>Selecting a wire, label or probe shows a small card with its voltage, the number of items and the grid point, and <b>Delete</b>.</p>
+<h3>Typing numbers</h3>
+<p>Every number field in BetterSPICE uses one parser.</p>
+${tbl(['You type', 'Value', 'Rule'], [
+  ['<code>4700</code>, <code>4.7e3</code>', '4700', 'Plain numbers and exponents.'],
+  ['<code>4.7k</code>, <code>4k7</code>', '4700', 'An SI prefix, which may stand in for the decimal point.'],
+  ['<code>2u2</code>, <code>2.2u</code>, <code>2.2µ</code>', '2.2 x 10<sup>-6</sup>', 'u, U, µ and μ all mean micro.'],
+  ['<code>1R5</code>', '1.5', 'R as the decimal point.'],
+  ['<code>10m</code>', '0.01', 'm is milli.'],
+  ['<code>1M</code>, <code>1meg</code>, <code>1Meg</code>', '1 000 000', 'M and meg in any case are mega.'],
+  ['<code>100n</code>, <code>47p</code>, <code>1f</code>', '100 x 10<sup>-9</sup> …', 'n, p, f. Also T and G.'],
+  ['<code>10 kΩ</code>, <code>5V</code>, <code>1kHz</code>', '10 000, 5, 1000', 'Spaces and a trailing unit are ignored.'],
+  ['<code>1,5</code>, <code>1.2.3</code>, <code>12/3</code>', 'refused', 'A comma decimal, two points or arithmetic are errors, never a silent zero.'],
+])}
+<p>Values are shown with three significant digits and a prefix, for example <code>4.7 kΩ</code> or <code>220 µF</code>. dB, degrees and percent never take prefixes. Enter applies, Esc cancels, and text that is not a number turns the field red.</p>
+${note('Mils.', 'The inspector does not know mil: <code>10mil</code> reads as 10 milli, 0.01. Type 0.254 mm as <code>254u</code> instead. The circuit file and the command line do accept <code>10mil</code> as 254 µm.')}
+<h3>Sliders</h3>
+<p>Every number in the inspector has a slider under it. Drag it and the running circuit follows, at most once per screen frame. The whole drag is one undo step. Under the slider:</p>
+${fields([
+  ['Min', 'number', 'see below', 'The left end of the slider. Negative values are allowed.'],
+  ['Max', 'number', 'see below', 'The right end.'],
+  ['Log', 'on or off', 'on for wide positive ranges', 'Equal steps per decade instead of equal steps. Needs Min and Max on the same side of zero.'],
+])}
+<p>The default range is the parameter's own range where it has one, logarithmic when it spans 100:1 or more. Signed quantities such as volts and amps get a range around zero, percentages 0 to 1, angles -180° to 180°, and anything else one tenth to ten times the value. The range you set is saved with the part in the circuit file and is part of undo.</p>
+${example('Tune an LED resistor with a slider', ['Open <b>Basics</b> and an LED example, or place a DC source, a resistor and an LED.', 'Select the resistor. Set Min to <code>100</code>, Max to <code>10k</code> and tick Log.', 'Drag the slider and watch the LED and the current in the readouts.'], 'The LED glows brighter as the resistance falls. The Current readout follows the slider.')}
+<h3>Where parameter values come from</h3>
+<p>Every value a part simulates with has a source. The inspector shows the result, and the model dialog shows the source.</p>
+${tbl(['Source', 'When', 'Example'], [
+  ['Built-in typical value', 'A part placed from a key or a symbol tile, with no model assigned. The inspector says <b>Draft · typical values</b>.', 'A new NPN has bf = 100, is = 10 fA.'],
+  ['Vendor model card', 'A discrete model (.model D, NPN, PNP, NMOS, PMOS, NJF, PJF) assigned from the library. The live engine uses the same equations as ngspice for that card.', 'A 2N3904 takes bf, is, vaf and the capacitances from the vendor file.'],
+  ['Fitted from the vendor model', 'A vendor subcircuit (op-amp, regulator). The live view uses a behavioural model whose parameters were fitted by running the vendor model. Simulate runs the vendor file itself.', 'TLV9062: gbw and slew measured from TI\'s model.'],
+  ['Fitted from PSpice', 'A Cadence-encrypted vendor model, measured in PSpice for TI. Approximate in the live view, exact in Simulate.', 'A TI LDO whose model only PSpice can read.'],
+  ['Quick model', 'You typed datasheet numbers in the Quick model tab and pressed Apply.', 'Vth = 2 V and Rds(on) = 20 mΩ at 10 V become vto and kp.'],
+  ['Part file (.bspart)', 'A part made with the Part Wizard. Each value has a minimum, typical and maximum and the datasheet page. The live model uses the typical value, or the middle of min and max.', 'An LDO with V_OUT min 3.234, typ 3.3, max 3.366 V, page 4.'],
+  ['Imported board', 'A part read from KiCad or EasyEDA keeps the value printed on the schematic, and the catalogue model of the same name where one is found.', '10k on the KiCad symbol becomes r = 10 kΩ.'],
+  ['You', 'Typed in the inspector, in place on the canvas, with a slider, in the Advanced tab, or by an AI agent.', ''],
+])}
+<p>${ref('dev-passive')} to ${ref('dev-iface')} list every parameter of every device with its default, unit, range and source.</p>
+<h3>All parameters</h3>
+<p><b>All N parameters</b> opens the Advanced tab of the model dialog with every parameter of the part in a table: Parameter, Key, Value and Range. Numbers, choices and text can all be edited there, and every edit is a normal undo step. ${ref('models#Advanced tab')} describes it.</p>
+<h3>Measurements</h3>
+${fig('measurements', 'The Measurements panel.', 'narrow')}
+<p>The Measurements panel under the inspector lists every part except ground, with its value and its live voltage, current and power. Parts inside sheets carry the sheet prefix. Click a row to select the part on the canvas. The panel says <b>Live</b> or <b>Paused</b>, and its top edge can be dragged to make it taller. The list scrolls smoothly even with thousands of parts.</p>
+`;
+
+export const PART2 = { id: 'p2', roman: 'II', title: 'Drawing circuits', blurb: 'Placing parts, wiring, labels, selecting and editing, hierarchical sheets and buses, finding parts and models in the library, and every field of the inspector.', chapters: [
+  { key: 'drawing', title: 'Drawing a circuit', body: drawing },
+  { key: 'sheets', title: 'Hierarchical sheets and buses', body: sheets },
+  { key: 'library', title: 'The library and model search', body: library },
+  { key: 'inspector', title: 'The inspector, values and sliders', body: inspector },
+] };

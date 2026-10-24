@@ -141,7 +141,39 @@ const SCENES = [
   { name: 'export-image', steps: [pause, run('file.exportPng'), wait(900)] },
   { name: 'export-netlist', steps: [pause, run('file.exportNetlist'), wait(900)] },
   { name: 'ai-presence', steps: [warm(0.1), dock('activity'), ev(() => window.__bs.presence()), ev(() => window.__bs.aiOps()), wait(1300)] },
+  // ---- second edition: the inspector for sources, wires and pots, scope stats, cursors, step over AC, model preview, pin list
+  { name: 'insp-funcgen', steps: [ev(d => window.__bs.openDocJson(d, 'funcgen.bsc'), one('vfunc', 'square', { freq: 1000, vpp: 5, duty: 0.3 })), wait(900), warm(0.002), select(['X1']), wait(1200)], clip: clipSel('aside.side', 0, 640) },
+  { name: 'insp-sine', steps: [ev(d => window.__bs.openDocJson(d, 'sine.bsc'), one('vsin', undefined, { amp: 2, freq: 1000, offset: 1 })), wait(900), warm(0.002), select(['X1']), wait(1200)], clip: clipSel('aside.side', 0, 640) },
+  { name: 'insp-pwl', steps: [ev(d => window.__bs.openDocJson(d, 'pwl.bsc'), one('vpwl', undefined, { points: [[0, 0], [1e-3, 5], [2e-3, 5], [3e-3, 0]] })), wait(900), warm(0.002), select(['X1']), wait(1200)], clip: clipSel('aside.side', 0, 640) },
+  { name: 'insp-wire', steps: [ev(d => window.__bs.openDocJson(d, 'wire.bsc'), wireDoc()), wait(900), warm(0.002), select(['X1']), wait(1200)], clip: clipSel('aside.side', 0, 700) },
+  { name: 'insp-pot', steps: [ev(d => window.__bs.openDocJson(d, 'pot.bsc'), potDoc()), wait(900), warm(0.01), select(['P1']), wait(1200)], clip: clipSel('aside.side', 0, 560) },
+  { name: 'tline-coax', steps: [warm(0.02), ev(() => window.__bs.addTline('tline', 'coax')), wait(1200)], clip: clipSel('aside.side', 0, 640) },
+  { name: 'scope-stats', steps: [...ex(HP), warm(0.02), run('view.scope'), wait(800), async page => { await page.mouse.click(780, Math.round(H * 0.84), { button: 'right' }); await sleep(500); }, clickText('^Show stats'), wait(1500)], clip: page => page.evaluate(() => ({ x: 280, y: Math.round(innerHeight * 0.66), width: 1040, height: Math.round(innerHeight * 0.34) - 26 })) },
+  { name: 'analysis-cursors', steps: [...ex(HP), warm(0.01), ...analysis('tran', { stop: '5m' }), clickText('^Cursors$', 'button'), wait(1200)] },
+  { name: 'analysis-step-ac', steps: [...ex(HP), ev(() => { const c = window.__bs.firstPartOfType(['cap']); window.__bs.setAnalysisParam('step', 'param', c + '.c'); window.__bs.setAnalysisParam('step', 'values', '10n, 22n, 47n, 100n'); window.__bs.setAnalysisParam('step', 'base', 'ac'); }), ...analysis('step')] },
+  { name: 'model-preview', steps: [...ex(HP), pause, ev(() => { const u = window.__bs.firstPartOfType(['opamp']); if (u) window.__bs.model(u, 'library'); }), wait(2500), async page => {
+    const inp = await page.$('.modal input[type=search], .modal input'); if (inp) { await inp.click(); await page.keyboard.type('TLV9062'); await sleep(2500); }
+    await page.evaluate(() => { const r = [...document.querySelectorAll('.modal li, .modal [role=option], .modal .row, .modal tr')].find(x => /TLV9062/i.test(x.textContent || '')); r?.click(); }); await sleep(1200); }] },
+  { name: 'symbol-pins', steps: [pause, run('tools.symbolEditor'), wait(1200), async page => {
+    const ta = await page.$('textarea'); if (ta) { await ta.click(); await page.keyboard.type('1 VIN in\n2 GND gnd\n3 EN in\n4 NC nc\n5 VOUT out'); }
+    await sleep(300); }, clickText('Auto-place pins'), wait(900)] },
 ];
+// a one-part circuit: the part X1 across a load, for inspector pictures
+function one(type, variant, p) {
+  return { bsc: 1, name: type, sim: { dt: 1e-6, speed: 0.001, vRange: 10 }, parts: [
+    { id: 'X1', type, ...(variant ? { variant } : {}), pins: [[10, 6], [10, 14]], p },
+    { id: 'R1', type: 'res', pins: [[16, 6], [16, 14]], p: { r: 1000 } }, { id: 'GND', type: 'gnd', pins: [[10, 14]] }],
+    wires: [[10, 6, 16, 6], [10, 14, 16, 14]], labels: [], probes: [{ label: 'V X1', kind: 'v', at: [10, 6] }] };
+}
+function wireDoc() { return { bsc: 1, name: 'wire', sim: { dt: 1e-6, speed: 0.01, vRange: 13 }, parts: [
+  { id: 'V1', type: 'vdc', pins: [[4, 4], [4, 14]], p: { v: 12 } }, { id: 'X1', type: 'wireseg', pins: [[8, 4], [16, 4]], p: { len: 2, mm2: 1.5 } },
+  { id: 'R1', type: 'res', pins: [[20, 4], [20, 14]], p: { r: 4 } }, { id: 'GND', type: 'gnd', pins: [[4, 14]] }],
+  wires: [[4, 4, 8, 4], [16, 4, 20, 4], [4, 14, 20, 14]], labels: [], probes: [] }; }
+function potDoc() { return { bsc: 1, name: 'pot', sim: { dt: 1e-6, speed: 0.01, vRange: 10 }, parts: [
+  { id: 'V1', type: 'vdc', pins: [[4, 4], [4, 14]], p: { v: 10 } },
+  { id: 'P1', type: 'pot', pins: [[12, 4], [12, 14], [14, 9]], p: { r: 10000, pos: 0.3 } },
+  { id: 'R1', type: 'res', pins: [[20, 9], [20, 14]], p: { r: 100000 } }, { id: 'GND', type: 'gnd', pins: [[4, 14]] }],
+  wires: [[4, 4, 12, 4], [4, 14, 12, 14], [14, 9, 20, 9], [12, 14, 20, 14]], labels: [], probes: [] }; }
 
 async function regions(page) {
   return page.evaluate(() => {

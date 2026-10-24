@@ -345,6 +345,61 @@
    "w": 1600,
    "h": 1000,
    "errors": []
+  },
+  "insp-funcgen": {
+   "w": 320,
+   "h": 640,
+   "errors": []
+  },
+  "insp-sine": {
+   "w": 320,
+   "h": 640,
+   "errors": []
+  },
+  "insp-pwl": {
+   "w": 320,
+   "h": 640,
+   "errors": []
+  },
+  "insp-wire": {
+   "w": 320,
+   "h": 700,
+   "errors": []
+  },
+  "insp-pot": {
+   "w": 320,
+   "h": 560,
+   "errors": []
+  },
+  "tline-coax": {
+   "w": 320,
+   "h": 640,
+   "errors": []
+  },
+  "scope-stats": {
+   "w": 1040,
+   "h": 314,
+   "errors": []
+  },
+  "analysis-cursors": {
+   "w": 1600,
+   "h": 1000,
+   "errors": []
+  },
+  "analysis-step-ac": {
+   "w": 1600,
+   "h": 1000,
+   "errors": []
+  },
+  "model-preview": {
+   "w": 1600,
+   "h": 1000,
+   "errors": []
+  },
+  "symbol-pins": {
+   "w": 1600,
+   "h": 1000,
+   "errors": []
   }
  },
  "regions": {
@@ -1933,6 +1988,7 @@
     "push-pull-converter.bsc",
     "sepic.bsc",
     "sync-buck.bsc",
+    "tps54202-buck-adjustable.bsc",
     "two-phase-buck.bsc"
    ]
   },

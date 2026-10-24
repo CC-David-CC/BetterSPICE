@@ -1,0 +1,378 @@
+// Part IV: the device reference. Every placeable device with every parameter: unit, default, range, where the value comes from.
+// Facts from the engine source (crates/bs-engine/src/devices, params.rs) and the editor catalogue (ui/src/editor/symbols).
+import { fig, pair, tbl, k, note, steps, bullets, example, params, fields, ref, code, esc } from '../lib.mjs';
+import { digitalExt } from './devices-ext.mjs';
+export { other, tline, sensorsCh, power, boardCh, ifaceCh } from './devices-ext.mjs';
+export { catalogue } from './catalogue.mjs';
+
+/** One device: a heading, a facts table (type, key, pins, variants, class), a description, the parameter table and notes. */
+const dev = ({ name, type, key, pins, variants, cls, prefix }, intro, rows, after = '') => `
+<h3>${name}</h3>
+${tbl(['Type', 'Key', 'Pins', 'Variants', 'Class'], [[`<code>${esc(type)}</code>${prefix ? ` <span class="dim">(${prefix})</span>` : ''}`, key ? k(key) : '<span class="dim">library</span>', pins, variants ?? '<span class="dim">none</span>', cls ?? 'exact']], 'facts')}
+${intro}
+${rows?.length ? params(rows) : ''}
+${after}`;
+
+const SRC = {
+  insp: 'Default, inspector', imp: 'Default, inspector, board import', file: 'File or Advanced tab only', card: 'Vendor model card, Advanced tab',
+  q: 'Default, inspector, Quick model', all: 'Default, inspector, Quick model, board import',
+};
+
+// ------------------------------------------------------------------ common introduction
+const howToRead = () => `
+<p>Each device below has a facts line and a parameter table.</p>
+${tbl(['Column', 'Meaning'], [
+  ['Type', 'The device type in the circuit file and the AI tools, and the designator prefix.'],
+  ['Key', 'The key that places it. "library" means it is placed from the library or the Place menu.'],
+  ['Pins', 'The pins in order. The order matters for the pin map of a vendor model.'],
+  ['Variants', 'Symbol styles and physics variants. Most variants only change the symbol. Where a variant changes the behaviour, the text says so.'],
+  ['Class', '<b>exact</b>: the same equations as ngspice, compared point by point. <b>approximate</b>: a behavioural model, measured against a reference (' + ref('accuracy') + ').'],
+  ['Parameter, Key, Unit', 'The label in the inspector, the key used in the file, in a parameter step (<code>R1.r</code>) and by AI agents, and the unit.'],
+  ['Default', 'The value the engine uses when the part does not set one. A part placed from the library may carry its own starting value, given in the text.'],
+  ['Range', 'Values outside the range are refused with <code>E_PARAM</code>, for example <i>"R1 parameter r = 0 is out of range, allowed > 0."</i>'],
+  ['Value comes from', 'Where the value can be set: the default, the inspector (typed or with a slider), the Quick model fit, a vendor model card, a part file, or a board import. Every parameter can also be set in the Advanced tab and by an AI agent.'],
+])}
+<p>Numbers in a circuit file are plain SI values. Text with a suffix (<code>"4.7k"</code>) is accepted too. A key that is missing takes its default. A key the device does not know is kept in the file and ignored.</p>
+<h3>Typical values in the inspector</h3>
+<p>For a part with no model, the inspector shows typical values for its variant where the part does not set a key, for example a Schottky diode's saturation current. These values are shown, not stored: the part simulates with the engine default until you type a value, assign a model or apply a Quick model. The tables give the engine default.</p>
+${note('A new Zener has no breakdown.', 'A Zener placed from the library starts as a plain diode with no breakdown voltage, even though the inspector shows a typical 5.1 V. Type <code>bv</code>, assign a Zener model, or use Quick model with V_Z, I_Z and Z_Z.')}
+`;
+
+// ------------------------------------------------------------------ passives
+export const passive = () => howToRead() + `
+${dev({ name: 'Resistor', type: 'res', key: 'R', pins: '1, 2', prefix: 'R' }, '<p>An ideal resistor: current = (V1 - V2) / r.</p>',
+  [['Resistance', 'r', 'Ω', '1 kΩ', '> 0. Slider 0.1 Ω to 10 MΩ.', SRC.all, 'Values below 1 nΩ are raised to 1 nΩ.']],
+  note('No 0 Ω resistor.', 'r = 0 is refused. For a link use a wire, a net label or a very small resistance such as 1 µΩ.'))}
+${dev({ name: 'Capacitor', type: 'cap', key: 'C', pins: '1, 2', prefix: 'C', variants: 'ideal, ceramic, polarized (electrolytic), tantalum, polymer, film, trimmer, safety X, safety Y. Supercap is a separate model (' + ref('dev-board#Batteries and supercapacitors') + ').' },
+  '<p>An ideal capacitor, i = C dV/dt, with an optional series resistance. Open in a DC operating point. A part placed from the library starts at 10 µF.</p>',
+  [['Capacitance', 'c', 'F', '1 µF', '> 0. Slider 1 pF to 1 F.', SRC.all, ''],
+   ['ESR', 'esr', 'Ω', '0', '≥ 0', SRC.q, 'Equivalent series resistance. Above 0 it adds an internal node.'],
+   ['Initial voltage', 'ic', 'V', 'none', 'any', SRC.file, 'Voltage at t = 0. When any capacitor or inductor sets ic, a transient skips the operating point and starts from these values, like ngspice <code>uic</code>.']],
+  '<p>Quick model also takes ESL. It is kept with the part but not simulated: add a series inductor to see self-resonance.</p>')}
+${dev({ name: 'Inductor', type: 'ind', key: 'L', pins: '1, 2', prefix: 'L', variants: 'ideal, power, rf, adjustable' },
+  '<p>An inductor with winding resistance: V = dcr · i + L di/dt. A short in DC. A part placed from the library starts at 10 mH.</p>',
+  [['Inductance', 'l', 'H', '1 mH', '> 0. Slider 1 nH to 10 H.', SRC.all, ''],
+   ['Winding resistance', 'dcr', 'Ω', '0', '≥ 0', SRC.q, 'Series resistance in the same branch.'],
+   ['Initial current', 'ic', 'A', 'none', 'any', SRC.file, 'Current at t = 0, used as for the capacitor.']],
+  '<p>The saturation current from Quick model is stored with the part but the inductor stays linear. An inductor with dcr = 0 in parallel with a voltage source is a loop (<code>E_VSRC_LOOP</code>): give it a small dcr.</p>')}
+${dev({ name: 'Potentiometer', type: 'pot', pins: '1 (A), 2 (B), wiper', prefix: 'RV', variants: 'lin, log (audio A), rlog (reverse log C), trimmer, slide, rheostat' },
+  '<p>Two resistors, A to wiper and wiper to B, set by the wiper position. The <b>log</b> and <b>rlog</b> variants change the taper: log gives f = (10<sup>2·pos</sup> - 1) / 99. The other variants are linear. The inspector shows <b>A → wiper</b> and <b>Wiper → B</b> live.</p>',
+  [['Total resistance', 'r', 'Ω', '10 kΩ', '> 0. Slider 10 Ω to 10 MΩ.', SRC.insp, 'Track resistance.'],
+   ['Wiper position', 'pos', '', '0.5', '0 to 1', SRC.insp, '0 is the wiper at A, 1 at B. Drag the slider while the circuit runs.'],
+   ['End resistance', 'r_end', 'Ω', '0.5 % of r', '≥ 0', SRC.file, 'Added to both sides, so neither segment reaches zero.']],
+  fig('insp-pot', 'A potentiometer in the inspector: the two segment resistances update as the wiper moves.', 'narrow'))}
+${dev({ name: 'Transformer', type: 'xfmr', key: 'Alt+T', pins: 'p1, p2, s1, s2', prefix: 'T', variants: 'standard, centre tap, coupled L (symbols)' },
+  '<p>Two coupled inductors: L1 = lp, L2 = lp · ratio², mutual inductance M = k · lp · ratio. Dots at p1 and s1. Each winding has a fixed 1 µΩ resistance so DC is well defined. There is no core loss or winding resistance parameter. Multi-winding transformers are a separate model (' + ref('dev-board#Analog building blocks') + ').</p>',
+  [['Primary inductance', 'lp', 'H', '1 mH', '> 0', SRC.insp, 'L1. The magnetising inductance seen from the primary.'],
+   ['Turns ratio', 'ratio', '', '1', '> 0. Slider 0.01 to 100.', SRC.insp, 'Ns / Np. Open-circuit voltage ratio ≈ k · ratio.'],
+   ['Coupling', 'k', '', '0.999', '0 to 1 (used up to 0.999999)', SRC.insp, 'Coupling coefficient. 1 - k sets the leakage inductance.']])}
+${dev({ name: 'Wire (length, gauge)', type: 'wireseg', pins: '1, 2', prefix: 'W', cls: 'approximate' },
+  '<p>A real wire: its DC resistance and self-inductance from its length, size, material and temperature. R = ρ(T) · length / area, with copper 1.724 x 10<sup>-8</sup> Ω·m and aluminium 2.82 x 10<sup>-8</sup> Ω·m at 20 °C. L = 2 x 10<sup>-7</sup> · length · (ln(2 · length / r) - 0.75). No skin effect and no return path: for a cable with a return conductor use a transmission line.</p>',
+  [['Length', 'len', 'm', '1', '> 0', SRC.insp, ''],
+   ['Cross-section', 'mm2', 'mm²', '0.5', '> 0', SRC.insp, 'Wins over AWG and diameter. The metric picker offers 0.14 to 120 mm².'],
+   ['AWG', 'awg', 'gauge', '', '-3 (0000) to 60', 'Inspector picker (converted to mm²)', 'Diameter = 0.127 mm · 92<sup>(36 - n)/39</sup>.'],
+   ['Diameter', 'd', 'm', '0.8 mm', '> 0', SRC.file, 'Used when neither mm2 nor awg is set.'],
+   ['Material', 'material', '', 'cu', 'cu, al', SRC.insp, 'Copper or aluminium.'],
+   ['Temperature', 'temp', '°C', '20', 'any', SRC.insp, 'Resistance rises 0.393 % per °C for copper.']],
+  fig('insp-wire', 'A 2 m, 1.5 mm² copper wire carrying 3 A: diameter, AWG, resistance and the drop computed live.', 'narrow'))}
+`;
+
+// ------------------------------------------------------------------ sources
+export const sources = () => `
+<p>Every voltage source has a <b>+</b> and a <b>-</b> pin and forces V(+) - V(-). Every current source drives its current out of the <b>+</b> pin into the circuit and back in at <b>-</b>. A source delivering power shows a negative current at its + pin, because pin currents are measured into the part.</p>
+<h3>Changing the source type</h3>
+<p>The inspector's <b>Source type</b> list turns a source into another kind in place, keeping its pins and wires: DC voltage, Sine (AC), Square, Function generator, Pulse, PWL, Battery, DC current, Sine current, Function generator current. Levels and frequency carry over as far as the new waveform allows. Every source shows a live preview of its waveform.</p>
+${pair('insp-sine', 'A sine source: amplitude, frequency, offset and phase, with the preview.', 'insp-funcgen', 'A function generator set to a 30 % square wave.')}
+<h3>How sources behave in each analysis</h3>
+${tbl(['Analysis', 'Behaviour'], [
+  ['Operating point', 'The value at t = 0: sine = offset + amp · sin(phase), pulse = low level, PWL = first point.'],
+  ['Transient', 'The full waveform. Pulse, square, function generator and PWL corners are exact breakpoints, so edges are never skipped. A sine limits the timestep to a twentieth of its period.'],
+  ['AC sweep', 'The source chosen as input gets 1 V (or 1 A) at 0°, whatever its own parameters. Other sources are at their DC value.'],
+  ['DC sweep', 'The swept source becomes a DC value. For a sine, the offset is swept. A battery cannot be swept.'],
+])}
+${dev({ name: 'DC voltage source', type: 'vdc', key: 'V', pins: '+, -', prefix: 'V' }, '',
+  [['Voltage', 'v', 'V', '5', 'any. Slider -50 to 50 V.', SRC.imp, 'V(+) - V(-).']],
+  '<p>Two voltage sources in parallel, or one shorted, are refused before the run (<code>E_VSRC_LOOP</code>, <code>E_VSRC_SHORT</code>).</p>')}
+${dev({ name: 'Sine source', type: 'vsin', key: 'A', pins: '+, -', prefix: 'V' }, '<p>v(t) = offset + amp · sin(2π · freq · t + phase).</p>',
+  [['Amplitude (peak)', 'amp', 'V', '5', 'any. Slider 0 to 400 V.', SRC.insp, 'Peak, not peak to peak or RMS. 230 V RMS mains is 325 V peak.'],
+   ['Frequency', 'freq', 'Hz', '50', '0 to 10<sup>15</sup>. Slider 0.1 Hz to 10 MHz.', SRC.insp, ''],
+   ['DC offset', 'offset', 'V', '0', 'any', SRC.insp, ''],
+   ['Phase', 'phase', '°', '0', 'any', SRC.insp, '']])}
+${dev({ name: 'Pulse source', type: 'vpulse', key: 'Alt+A', pins: '+, -', prefix: 'V' }, '<p>The SPICE pulse: low, a linear rise, high for the width, a linear fall, low until the end of the period.</p>',
+  [['Low (initial)', 'v1', 'V', '0', 'any', SRC.insp, 'Level before the delay and between pulses.'],
+   ['High (pulsed)', 'v2', 'V', '5', 'any', SRC.insp, ''],
+   ['Start delay', 'delay', 's', '0', '≥ 0', SRC.insp, 'Time before the first rising edge.'],
+   ['Rise time', 'rise', 's', '1 ns', '≥ 0 (used ≥ 1 ps)', SRC.insp, ''],
+   ['Fall time', 'fall', 's', '1 ns', '≥ 0 (used ≥ 1 ps)', SRC.insp, ''],
+   ['Pulse width', 'width', 's', '5 µs', '≥ 0', SRC.insp, 'Time at the high level between the end of the rise and the start of the fall.'],
+   ['Period', 'period', 's', '10 µs', '≥ 1 fs', SRC.insp, 'If rise + width + fall is longer, the pulse is cut at the period.']],
+  '<p>For a PWM signal of duty D at the 50 % level, set width = D · period - (rise + fall) / 2.</p>')}
+${dev({ name: 'Square wave source', type: 'vsquare', pins: '+, -', prefix: 'V', cls: 'approximate' }, '<p>A square wave with fixed edges of 1 ns or a thousandth of the period, whichever is shorter. For delay, phase or slow edges use the function generator.</p>',
+  [['Low level', 'vlo', 'V', '0', 'any', SRC.insp, ''], ['High level', 'vhi', 'V', '5', 'any', SRC.insp, ''],
+   ['Frequency', 'freq', 'Hz', '1 kHz', '> 0', SRC.insp, ''], ['Duty cycle', 'duty', '% (stored 0 to 1)', '50 %', '0 to 1', SRC.insp, 'High time at the 50 % level.']])}
+${dev({ name: 'Function generator', type: 'vfunc', pins: '+, -', prefix: 'V', cls: 'approximate', variants: 'square, sine, triangle, sawtooth (the waveform)' },
+  '<p>A bench function generator. The variant is the waveform, chosen with the Square, Sine, Triangle and Sawtooth buttons. The current version, <code>ifunc</code>, is the same with <b>ipp</b> in amps (default 2 mA, centred).</p>',
+  [['Frequency', 'freq', 'Hz', '1 kHz', '> 0', SRC.insp, ''],
+   ['Amplitude (peak to peak)', 'vpp', 'V', '5', 'any (magnitude used)', SRC.insp, ''],
+   ['Levels', 'levels', '', 'From 0', 'From 0, Centred on 0, Custom offset', SRC.insp, 'From 0: 0 to vpp. Centred: ± vpp/2. Custom: around the offset.'],
+   ['Offset (mid level)', 'offset', 'V', '0', 'any', SRC.insp, 'Only with Custom offset.'],
+   ['Duty cycle / Symmetry', 'duty', '% (stored 0 to 1)', '50 %', '0 to 1', SRC.insp, 'Square: high time. Triangle: the rising fraction. Not used by sine and sawtooth.'],
+   ['Rise time', 'rise', 's', '1 ns', '≥ 0 (up to 45 % of the period)', SRC.insp, 'Square edges.'],
+   ['Fall time', 'fall', 's', '1 ns (sawtooth: period / 1000)', '≥ 0', SRC.insp, 'Square falling edge, or the sawtooth flyback.'],
+   ['Phase', 'phase', '°', '0', 'any', SRC.insp, 'A positive phase advances the waveform.'],
+   ['Start delay', 'delay', 's', '0', '≥ 0', SRC.insp, 'A pulse waveform holds its low level until then. A sine is only shifted.']])}
+${dev({ name: 'Piecewise-linear source', type: 'vpwl', pins: '+, -', prefix: 'V' },
+  '<p>Straight lines between time and value points. Before the first point the first value holds, after the last the last value holds. Two points at the same time make a step. Type one point per line, <code>1ms 5V</code>, or several separated by commas: <code>0 0, 1m 5, 2m 5, 3m 0</code>. Press Ctrl+Enter or click away to apply. The points are sorted by time.</p>',
+  [['Points', 'points', 's, V', '[[0, 0]] (placed: 0 V, then 5 V at 1 ms)', 'times rising from 0', SRC.insp, 'A list of [time, value] pairs in the file.']],
+  fig('insp-pwl', 'A PWL source: a ramp to 5 V, a hold and a ramp back, with the preview.', 'narrow'))}
+${dev({ name: 'DC current source', type: 'idc', key: 'I', pins: '+, -', prefix: 'I' }, '',
+  [['Current', 'i', 'A', '1 mA', 'any. Slider -10 to 10 A.', SRC.insp, 'Leaves the + pin into the circuit.']],
+  '<p>A current source with nowhere to send its current is refused (<code>E_ISRC_OPEN</code>).</p>')}
+${dev({ name: 'Sine current source', type: 'isin', pins: '+, -', prefix: 'I' }, '',
+  [['Amplitude', 'amp', 'A', '1 mA', 'any', SRC.insp, 'Peak.'], ['Frequency', 'freq', 'Hz', '50', '0 to 10<sup>15</sup>', SRC.insp, ''], ['Offset', 'offset', 'A', '0', 'any', SRC.insp, ''], ['Phase', 'phase', '°', '0', 'any', SRC.file, '']])}
+${dev({ name: 'Voltage-controlled voltage source (E)', type: 'vcvs', pins: '+, -, c+, c-', prefix: 'E' }, '<p>V(+) - V(-) = gain · (V(c+) - V(c-)). The control pins draw no current.</p>',
+  [['Gain', 'gain', 'V/V', '1', 'any. Slider -1000 to 1000.', SRC.insp, '']])}
+${dev({ name: 'Voltage-controlled current source (G)', type: 'vccs', pins: '+, -, c+, c-', prefix: 'G' }, '<p>A current gm · (V(c+) - V(c-)) flows from + through the part to -. The control pins draw no current.</p>',
+  [['Transconductance', 'gm', 'S', '1 mS', 'any', SRC.insp, '']],
+  '<p>There are no current-controlled sources (H, F). Measure the current with a small resistor and use a VCVS or VCCS.</p>')}
+<h3>Battery</h3>
+<p>A battery placed from the library is a chemistry model with state of charge, described in ${ref('dev-board#Batteries and supercapacitors')}. A battery with no variant (from a file or a source type change) is an ideal source with series resistance:</p>
+${params([['Voltage', 'v', 'V', '3.7', 'any. Slider 0.5 to 60 V.', SRC.insp, 'Open-circuit voltage.'], ['Internal resistance', 'r', 'Ω', '0.05', '≥ 0', SRC.insp, 'r = 0 counts as an ideal source in loop checks.'], ['Capacity', 'capacity_ah', 'Ah', '2', '> 0', SRC.insp, 'Not used by this simple form.']])}
+<h3>Ground and power flags</h3>
+<p>Ground (${k('G')}, type <code>gnd</code>) joins net 0. Power flags (${k('Shift+G')}) are names, not parts: every flag and label with the same name is one net. A power flag does not supply voltage. Place a source to drive the net.</p>
+`;
+
+// ------------------------------------------------------------------ semiconductors
+export const semis = () => `
+<p>The diode, BJT, MOSFET (levels 1, 2 and 3, and VDMOS) and JFET use the same equations as ngspice, ported from its source: defaults, temperature scaling, junction limiting and convergence tests. A vendor <code>.model</code> card therefore gives the same result as in ngspice. Its parameters go on the part under their ngspice names in lower case.</p>
+<h3>Where semiconductor values come from</h3>
+${tbl(['Source', 'What it sets'], [
+  ['The inspector', 'The main parameters: is, n, rs, bv and cj0 for a diode, bf, is, vaf, cje and cjc for a BJT, vto, kp, lambda, cgs and cgd for a MOSFET.'],
+  ['A vendor model card', 'Assigning a model from the library merges every parameter of its card into the part. Simulate uses the vendor card itself.'],
+  ['Quick model', 'Datasheet values fitted exactly at the stated test point (' + ref('models#Quick model tab') + ').'],
+  ['A part file', 'Values from a .bspart.'],
+  ['The Advanced tab or the file', 'Any other ngspice parameter by its ngspice name.'],
+])}
+<p>Shared instance parameters: <code>temp</code> (°C, default 27, the ngspice default), <code>dtemp</code> (offset from the circuit temperature), <code>tnom</code> (the temperature the model was measured at, default 27), <code>mult</code> (parallel devices), and <code>area</code> for diodes, BJTs and JFETs. Variants such as rectifier or darlington only change the symbol, except where the text says otherwise.</p>
+${dev({ name: 'Diode', type: 'diode', key: 'D', pins: 'anode, cathode', prefix: 'D', variants: 'rectifier, signal, schottky, zener, tvs, varactor, switching, fast (symbols). The bidirectional TVS is a separate model.' },
+  '<p>The ngspice junction diode: forward current IS (e<sup>V/(N·Vt)</sup> - 1), reverse breakdown at BV matched to IBV, series resistance, depletion and diffusion charge. A part placed from the library starts with is = 1 nA and n = 1.8.</p>',
+  [['Saturation current', 'is', 'A', '10 fA', '> 0', SRC.all + ', card', 'Alias js.'],
+   ['Emission coefficient', 'n', '', '1', '> 0', SRC.q + ', card', ''],
+   ['Series resistance', 'rs', 'Ω', '0', '≥ 0', SRC.q + ', card', ''],
+   ['Breakdown voltage', 'bv', 'V', 'none (no breakdown)', '> 0', SRC.q + ', card', 'A positive number. Aliases vb, vrb.'],
+   ['Breakdown current', 'ibv', 'A', '1 mA', '> 0', 'Quick model (Zener), card', 'Current at bv.'],
+   ['Breakdown emission', 'nbv', '', '= n', '> 0', SRC.card, ''],
+   ['Junction capacitance', 'cj0', 'F', '0', '≥ 0', SRC.q + ', card', 'Zero-bias capacitance. Aliases cjo, cj.'],
+   ['Junction potential', 'vj', 'V', '1', '> 0', SRC.card, 'Alias pb.'],
+   ['Grading coefficient', 'm', '', '0.5', '0 to 0.999', SRC.card, 'Alias mj.'],
+   ['Forward-bias coefficient', 'fc', '', '0.5', '0 to 0.999', SRC.card, ''],
+   ['Transit time', 'tt', 's', '0', '≥ 0', 'Quick model (t_rr / 1.5), card', 'Diffusion charge, sets reverse recovery.'],
+   ['Knee currents', 'ikf, ikr', 'A', 'none', '> 0', SRC.card, 'High-injection roll-off.'],
+   ['Recombination', 'isr, nr', 'A, -', 'none, 2', '≥ 0, > 0', SRC.card, ''],
+   ['Sidewall', 'jsw, ns, cjp, php, mjsw, fcs, ikp', '', 'none, = n, 0, 1, 0.33, 0.5, none', '', SRC.card, 'Sidewall current and capacitance.'],
+   ['Tunnelling', 'jtun, jtunsw, ntun, xtitun, keg', '', 'none, none, 30, 3, 1', '', SRC.card, ''],
+   ['Area, perimeter', 'area, pj', '-, m', '1, 0', '> 0, ≥ 0', SRC.card, ''],
+   ['Temperature model', 'eg, xti, tlev, tlevc, cta, ctp, tpb, tphp, trs, trs2, tm1, tm2, ttt1, ttt2, tcv, gap1, gap2', '', 'eg 1.11 eV, xti 3, others 0', '', SRC.card, 'Temperature dependence of IS, BV, capacitances and resistances.']],
+  `<p>Not implemented, so models that use them run approximately: LEVEL 3 geometry, RSW, soft recovery (VP) and self-heating. Typical values the inspector shows per variant: rectifier is 7 nA, n 1.98, rs 42 mΩ, bv 1000 V, cj0 26 pF. Signal: is 2.52 nA, n 1.752, bv 100 V, cj0 4 pF, tt 20 ns. Schottky: is 30 µA, n 1.05, bv 40 V, cj0 110 pF. Zener: bv 5.075 V, ibv 5 mA, rs 5 Ω. TVS: bv 6.7 V, cj0 1 nF. Varactor: bv 30 V, cj0 30 pF.</p>
+${example('A 3.3 V Zener regulator', ['Place a 12 V DC source, a 470 Ω resistor and a diode with its cathode towards the resistor and anode to ground.', 'Select the diode, press ' + k('Ctrl+Shift+M') + ' and type V_Z <code>3.3</code>, I_Z <code>20m</code>, Z_Z <code>10</code>. Press Apply.', 'Hover the cathode wire.'], 'The cathode sits near 3.3 V. Change the source with its slider: the Zener voltage barely moves while the current through it changes.')}`)}
+${dev({ name: 'LED', type: 'led', key: 'Shift+D', pins: 'anode, cathode', prefix: 'LED', variants: 'standard, laser (symbols)' },
+  '<p>The diode model with colour-dependent defaults. It glows on the canvas in proportion to its current, full at 20 mA.</p>',
+  [['Colour', 'color', '', 'red', 'red, green, blue, yellow, white (also orange, amber, uv, ir in files)', SRC.insp, 'Sets is, n and rs unless they are given: red is = 10<sup>-18</sup> A, n 1.9. Green 10<sup>-20</sup>, 2.0. Blue and white 10<sup>-22</sup>, 2.6. Infrared 10<sup>-16</sup>, 1.6.'],
+   ['Saturation current', 'is', 'A', 'by colour', '> 0', SRC.q, ''], ['Emission coefficient', 'n', '', 'by colour', '> 0', SRC.q, ''], ['Series resistance', 'rs', 'Ω', '2', '≥ 0', SRC.q, '']])}
+${dev({ name: 'Bipolar transistor (NPN, PNP)', type: 'npn, pnp', key: 'Q / Shift+Q', pins: 'c, b, e', prefix: 'Q', variants: 'default, darlington (symbol), prebias (digital transistor with base resistors)' },
+  '<p>The ngspice Gummel-Poon model, with quasi-saturation (Kull) when rco is set. The <b>prebias</b> variant adds R1 in series with the base and R2 from base to emitter. The substrate capacitance goes to ground. A part placed from the library starts with bf = 100.</p>',
+  [['Forward beta', 'bf', '', '100', '> 0. Slider 10 to 1000.', SRC.all + ', card', 'Ideal maximum forward current gain.'],
+   ['Saturation current', 'is', 'A', '10 fA', '> 0', SRC.q + ', card', ''],
+   ['Early voltage', 'vaf', 'V', 'none (no Early effect)', '≥ 0', SRC.q + ', card', 'Alias va. 0 also means none.'],
+   ['B-E capacitance', 'cje', 'F', '0', '≥ 0', SRC.q + ', card', 'With vje (0.75 V) and mje (0.33).'],
+   ['B-C capacitance', 'cjc', 'F', '0', '≥ 0', SRC.q + ', card', 'With vjc (0.75 V), mjc (0.33) and xcjc (1).'],
+   ['Forward emission', 'nf', '', '1', '> 0', SRC.card, ''],
+   ['Knee current', 'ikf, nkf', 'A, -', 'none', '≥ 0', SRC.card, 'Beta roll-off at high current.'],
+   ['B-E leakage', 'ise, ne', 'A, -', '0, 1.5', '≥ 0, > 0', SRC.card, 'Low-current beta.'],
+   ['Reverse', 'br, nr, var, ikr, isc, nc', '', '1, 1, none, none, 0, 2', '', SRC.card, 'Reverse-active operation.'],
+   ['Resistances', 'rb, irb, rbm, re, rc', 'Ω, A', '0, 0, = rb, 0, 0', '≥ 0', SRC.card, 'Base resistance falls from rb to rbm with current.'],
+   ['Transit times', 'tf, xtf, vtf, itf, tr', 's, -, V, A, s', '0, 0, none, 0, 0', '≥ 0', SRC.card, 'Diffusion charge, sets f_T and storage time.'],
+   ['Substrate', 'cjs, vjs, mjs, iss, ns, subs', '', '0, 0.75, 0, none, 1, ±1', '', SRC.card, ''],
+   ['Quasi-saturation', 'rco, vo, gamma, qco, quasimod, vg, cn, d', '', 'off unless rco is set', '', SRC.card, 'Kull model with an extra collector node.'],
+   ['Prebias resistors', 'r1, r2', 'Ω', '10 kΩ, 10 kΩ', '> 0, ≥ 0', SRC.insp, 'Prebias variant only. r2 = 0 removes R2.'],
+   ['Temperature model', 'eg, xti, xtb, tlev, tlevc and the t… coefficients', '', 'eg 1.11 eV, xti 3, others 0', '', SRC.card, '']],
+  '<p>Not implemented: excess phase (ptf) and self-heating. Typical values shown for a new NPN: is 6.7 fA, bf 200, vaf 74 V, cje 4.5 pF, cjc 3.6 pF. PNP: is 1.4 fA, bf 180, vaf 18.7 V.</p>')}
+${dev({ name: 'MOSFET (N, P)', type: 'nmos, pmos', key: 'M / Shift+M', pins: 'd, g, s, and optionally b', prefix: 'M', variants: 'enh, dep, 4pin, power, gan, sic' },
+  `<p>The ngspice MOSFET levels 1, 2 and 3, and the VDMOS model for power devices. With three pins the bulk is tied to the source. Variants that change the behaviour:</p>
+${bullets(['<b>dep</b>: depletion mode, the threshold sign is flipped.', '<b>power</b>, <b>gan</b>, <b>sic</b>: a body diode from source to drain is on by default.', '<b>4pin</b>: the symbol with the bulk pin.', '<b>vdmos</b> (from a vendor card or the file): the VDMOS model instead of level 1 to 3.'])}
+<p>A plain MOSFET with no card uses level 1 with vto = ±2 V, kp = 0.1 A/V² and lambda = 0.01 /V. If <code>rds_on</code> is set and kp is not, kp = 1 / (rds_on · (10 - |vto|)), so rds_on is the on-resistance at 10 V of gate drive.</p>`,
+  [['Threshold', 'vto', 'V', '2 (pmos -2)', 'any. Slider -10 to 10 V.', SRC.all + ', card', 'Alias vt0.'],
+   ['Transconductance', 'kp', 'A/V²', '0.1', '> 0', SRC.q + ', card', ''],
+   ['Channel-length modulation', 'lambda', '1/V', '0.01', '≥ 0', SRC.q + ', card', 'Output conductance in saturation.'],
+   ['Gate-source capacitance', 'cgs', 'F', '0', '≥ 0', SRC.q, 'A fixed capacitor (BetterSPICE, not ngspice). Quick model: C_iss - C_rss.'],
+   ['Gate-drain capacitance', 'cgd', 'F', '0', '≥ 0', SRC.q, 'A fixed capacitor. Quick model: C_rss.'],
+   ['On-resistance', 'rds_on', 'Ω', '', '> 0', SRC.insp, 'Sets kp as above.'],
+   ['Body diode', 'bodyDiode', '0 / 1', '1 for power, gan, sic', '', SRC.insp, 'IS 1 pA, N 1.'],
+   ['Level', 'level', '', '1', '1 to 3', SRC.card, ''],
+   ['Bulk effect', 'gamma, phi', '√V, V', '0, 0.6', '≥ 0, > 0', SRC.card, ''],
+   ['Resistances', 'rd, rs, rsh, nrd, nrs', 'Ω', '0', '≥ 0', SRC.card, ''],
+   ['Junctions', 'is, js, pb, cbd, cbs, cj, mj, cjsw, mjsw, fc', '', 'is 10 fA, pb 0.8 V, others 0 or 0.5', '', SRC.card, ''],
+   ['Overlap capacitances', 'cgso, cgdo, cgbo', 'F/m', '0', '≥ 0', SRC.card, ''],
+   ['Process', 'tox, uo, nsub, tpg, nss, ld, xj', '', 'tox none, uo 600 cm²/Vs', '', SRC.card, 'Derive vto, gamma, phi and kp when given.'],
+   ['Level 2 and 3', 'delta, uexp, ucrit, vmax, neff, nfs, theta, eta, kappa, xl, wd, xw, delvto', '', 'ngspice defaults', '', SRC.card, ''],
+   ['Geometry', 'l, w, ad, as, pd, ps', 'm, m²', 'l = w = 100 µm', '> 0', SRC.card, '']],
+  '<p>VDMOS cards add vto (default ±3 V), kp (20 or 10 A/V²), rd, rs, rg, rds, quasi-saturation rq and vq, the non-linear gate-drain capacitance cgdmin, cgdmax and a, cgs, and a built-in body diode (is, n, rb, cjo, vj, m, tt, bv). Not implemented: self-heating and soft recovery. Typical values shown for a new N-channel: vto 1.3 V, kp 0.2 A/V², cgs 20 pF, cgd 6 pF. Power N-channel: vto 1.5 V, kp 11.4 A/V², cgs 1.5 nF, cgd 150 pF.</p>')}
+${dev({ name: 'JFET (N, P)', type: 'njf, pjf', key: 'J', pins: 'd, g, s', prefix: 'J' },
+  '<p>The ngspice JFET with the Sydney University doping-tail parameter b. For a P-channel JFET, vto is entered as the P-channel value, positive for depletion.</p>',
+  [['Pinch-off voltage', 'vto', 'V', '-2 (pjf +2)', 'any', SRC.all + ', card', 'Quick model: -|V_GS(off)|.'],
+   ['Transconductance', 'beta', 'A/V²', '1 mA/V²', '> 0', SRC.q + ', card', 'Quick model: I_DSS / vto².'],
+   ['Channel-length modulation', 'lambda', '1/V', '0', '≥ 0', SRC.insp + ', card', ''],
+   ['Doping tail', 'b', '', '1', '', SRC.card, ''],
+   ['Resistances', 'rd, rs', 'Ω', '0', '≥ 0', SRC.card, ''],
+   ['Capacitances', 'cgs, cgd, pb, fc', 'F, V', '0, 0, 1, 0.5', '', SRC.card, ''],
+   ['Gate junction', 'is, n', 'A, -', '10 fA, 1', '', SRC.card, ''],
+   ['Temperature', 'tcv, vtotc, bex, betatce, xti, eg', '', '0, eg 1.11', '', SRC.card, '']])}
+${dev({ name: 'IGBT', type: 'igbt', pins: 'c, g, e', prefix: 'Q', cls: 'approximate' },
+  '<p>A behavioural IGBT: an N-channel MOSFET behind a collector diode that gives the saturation knee. It has no reverse conduction: add an antiparallel diode for a co-pack.</p>',
+  [['Threshold', 'vth', 'V', '5', 'any. Slider 1 to 10 V.', SRC.insp, ''], ['Transconductance', 'kp', 'A/V²', '1', '> 0', SRC.insp, ''], ['V_CE(sat)', 'vce_sat', 'V', '1.5', '≥ 0', SRC.insp, 'On-state voltage scale at about 1 A.'], ['Gate capacitances', 'cgs, cgd', 'F', '0', '≥ 0', SRC.file, '']])}
+`;
+
+// ------------------------------------------------------------------ analog ICs and blocks
+export const ics = () => `
+<p>These parts are behavioural models: fast enough for the live view and good for design, measured against vendor models and reference circuits (${ref('accuracy')}). When a vendor model is assigned, Simulate runs the vendor model instead. In a Simulate run that goes to ngspice because of another part's vendor model, behavioural parts without their own vendor model are left out with a warning, so give every IC a vendor model when you need ngspice results.</p>
+${dev({ name: 'Op-amp', type: 'opamp', key: 'U', pins: 'in+, in-, out (3-pin), v+, v- (5-pin), null1, null2 (8-pin), en (shutdown)', prefix: 'U', cls: 'approximate', variants: '3pin (ideal, internal ±15 V rails), 5pin (supplies), 8pin (offset null pins, not loaded), sd (with shutdown)' },
+  `<p>A macromodel with gain, bandwidth, slew rate, offset, output swing and supply current. A slew-limited transconductance drives a dominant pole set so that the DC gain is <b>gain</b> and the unity-gain frequency <b>gbw</b>. The output follows, limited to the supplies minus <b>rail</b>, behind <b>rout</b>. The 3-pin variant has internal ±15 V rails. The shutdown variant turns its output off when <b>en</b> is below v- + 0.8 V.</p>`,
+  [['Gain-bandwidth', 'gbw', 'Hz', '1 MHz', '> 0. Slider 1 kHz to 1 GHz.', SRC.q + ', vendor fit', 'Unity-gain frequency.'],
+   ['Slew rate', 'slew', 'V/s', '1 V/µs', '> 0', SRC.q + ', vendor fit', 'Type 0.5 V/µs as <code>500k</code>.'],
+   ['Rail headroom', 'rail', 'V', '0 (rail to rail)', '≥ 0', SRC.q + ', vendor fit', 'The output reaches each supply minus this.'],
+   ['Offset', 'vos', 'V', '0', 'any', SRC.q + ', vendor fit', 'Input offset voltage.'],
+   ['Open-loop gain', 'gain', 'V/V', '10<sup>5</sup>', '> 0', SRC.q + ' (avol_db)', 'Not in dB.'],
+   ['Supply current', 'iq', 'A', '1 mA', '≥ 0', SRC.q, '5-pin and shutdown variants.'],
+   ['Output resistance', 'rout', 'Ω', '50', '> 0', SRC.q, '']],
+  '<p>Typical values shown for an ideal op-amp: gain 10<sup>6</sup>, gbw 10 MHz, slew 10 V/µs, rout 1 Ω. General purpose: gbw 1 MHz, slew 0.5 V/µs, vos 2 mV, rail 1.5 V. Rail to rail: gbw 5 MHz, slew 3 V/µs, rail 20 mV. A vendor op-amp placed from the library uses parameters fitted by running its model, while Simulate runs the model itself.</p>')}
+${dev({ name: 'Comparator', type: 'comparator', pins: 'in+, in-, out, v+, v-', prefix: 'U', cls: 'approximate' },
+  '<p>The output switches when V(in+) - V(in-) crosses +hyst/2 going up or -hyst/2 going down, and moves between the supplies in <b>tpd</b> behind 10 Ω. With <b>opendrain</b> it only pulls low.</p>',
+  [['Hysteresis', 'hyst', 'V', '0', '≥ 0. Slider 0 to 1 V.', SRC.q, 'Total band.'], ['Propagation delay', 'tpd', 's', '100 ns', '≥ 0', SRC.q, 'Output transition time.'], ['Open drain', 'opendrain', 'No / Yes', 'No', '', SRC.q, '']])}
+${dev({ name: 'Voltage reference', type: 'vref', pins: 'out, gnd (series), cathode, anode, ref (shunt)', prefix: 'U', cls: 'approximate', variants: 'default (series reference), shunt (TL431 style)' },
+  '<p>The series reference is an ideal voltage behind rout. The shunt variant regulates V(ref) - V(anode) to v by sinking current from cathode to anode, like a TL431, and needs about 1 V of headroom.</p>',
+  [['Voltage', 'v', 'V', '2.5', 'any. Slider 0.5 to 10 V.', SRC.insp + ', vendor fit', 'TL431: 2.495 V.'], ['Output resistance', 'rout', 'Ω', '0.1', '> 0', SRC.insp, 'Series reference only.']])}
+${dev({ name: '555 timer', type: 'timer555', pins: 'gnd, trig, out, reset, ctrl, thr, dis, vcc', prefix: 'U', cls: 'approximate' },
+  '<p>The classic bipolar 555: three 5 kΩ resistors from vcc to gnd set ctrl at 2/3 of the supply, the trigger comparator works at ctrl/2 and the threshold comparator at ctrl, with an SR latch, a reset below 0.7 V, a discharge transistor, an output about 1.7 V below vcc when high, and 3 mA supply current. Driving the ctrl pin moves both thresholds. It has no parameters.</p>', [],
+  example('An astable at 1 kHz', ['Open <b>Timing</b> and the 555 astable example, or build it with RA = 1 kΩ, RB = 6.8 kΩ, C = 100 nF.', 'Probe the output and the capacitor.'], 'The capacitor swings between 1/3 and 2/3 of the supply and the output toggles at f = 1.44 / ((RA + 2 RB) C) ≈ 990 Hz.'))}
+${dev({ name: 'Power block', type: 'reg', key: 'B', pins: 'in, out, gnd', prefix: 'U', cls: 'approximate', variants: 'ldo, buck, boost, buckboost, chargepump, iso, ref (the kind)' },
+  `<p>A fast averaged regulator for system-level design: the output follows a target with a first-order lag, with a current limit, efficiency, quiescent current and ripple. Targets: LDO = min(vset, vin - vdo). Buck = min(vset, 0.95 vin). Boost = max(vset, vin - 0.4 V). Buck-boost and isolated = vset. Charge pump = mult · vin (-1 inverting, 2 doubler). Reference = vset. The block is off below its UVLO. A switcher adds a triangle ripple at fsw only when the timestep is short enough to show it. An LDO passes input ripple attenuated by its PSRR.</p>
+<p>For real IC pinouts with enable, feedback and switching nodes, use the LDO, buck and boost ICs (${ref('dev-power#Power ICs')}).</p>`,
+  [['Kind', 'kind', '', 'ldo', 'ldo, buck, boost, buckboost, chargepump, iso, ref', SRC.insp, 'Set by the variant when placed.'],
+   ['Output voltage', 'vset', 'V', '5', 'any. Slider 0.5 to 48 V.', SRC.insp, ''],
+   ['Dropout', 'vdo', 'V', '0.3', '≥ 0', SRC.insp, 'LDO.'],
+   ['Current limit', 'ilim', 'A', '1', '> 0', SRC.insp, ''],
+   ['Output resistance', 'rout', 'Ω', '0.05', '> 0', SRC.insp, 'Load regulation.'],
+   ['Quiescent current', 'iq', 'A', '1 mA', '≥ 0', SRC.insp, ''],
+   ['PSRR', 'psrr_db', 'dB', '60', '≥ 0', SRC.insp, 'LDO ripple rejection.'],
+   ['Efficiency', 'eff', '', '0.9', '0.01 to 1', SRC.insp, 'Switchers. Input power = output power / eff.'],
+   ['Switching frequency', 'fsw', 'Hz', '500 kHz', '> 0', SRC.insp, 'Ripple frequency.'],
+   ['Ripple', 'ripple', '', '0.02', '≥ 0', SRC.insp, 'Peak to peak, as a fraction of the output.'],
+   ['Response time', 'tau', 's', '20 µs', '> 0', SRC.insp, 'Output lag.'],
+   ['Charge pump gain', 'mult', '', '-1 (2 for doubler)', '', SRC.file, ''],
+   ['UVLO', 'uvlo', 'V', '1', '', SRC.file, 'Input voltage for full operation.']],
+  '<p>Typical values shown per kind: LDO vset 3.3 V, vdo 250 mV, iq 55 µA, ilim 750 mA, PSRR 65 dB. Buck and buck-boost 5 V, boost 12 V, eff 0.9, fsw 500 kHz, ilim 2 A.</p>')}
+<h3>Mixed-signal building blocks</h3>
+<p>The blocks below measure every voltage relative to their own <b>gnd</b> pin. Their digital inputs switch at <b>vth</b> (default half of vhi) with hysteresis <b>hyst</b> (default 2 % of vhi) and load their net with 1 GΩ. Their outputs are <b>vhi</b> (default 5 V) behind <b>rout</b> with smooth edges of <b>tr</b> (default 10 ns). Sample instants and edges are exact breakpoints. They all show in the logic analyzer.</p>
+${params([['Output high', 'vhi', 'V', '5', 'any', SRC.insp, ''], ['Input threshold', 'vth', 'V', 'vhi / 2', 'any', SRC.insp, ''], ['Input hysteresis', 'hyst', 'V', '2 % of vhi', '≥ 0', SRC.insp, ''], ['Output resistance', 'rout', 'Ω', '50 (1 for DAC, S/H, PID, filter, LUT)', '> 0', SRC.insp, ''], ['Edge time', 'tr', 's', '10 ns', '> 0', SRC.insp, '']])}
+${tbl(['Block', 'Type', 'Pins', 'What it does', 'Its own parameters (default)'], [
+  ['PWM generator', '<code>pwmgen</code>', 'ctrl, out, gnd', 'A sawtooth at freq compared with the control voltage. Duty = (V(ctrl) - vramp_lo) / (vramp_hi - vramp_lo).', 'freq (100 kHz), vramp_lo (0 V), vramp_hi (1 V), vhi (5 V), rout (10 Ω), tr (10 ns)'],
+  ['ADC', '<code>adc</code>', 'ain, clk, d0 … d(bits-1), gnd', 'Samples at fs, or on each rising clk edge when fs = 0. Code = round(V / LSB), LSB = vref / 2<sup>bits</sup>, ready after tconv. arch = sigma_delta makes a first-order modulator with sinc decimation.', 'bits (8), fs (100 kHz, placed 1 MHz), vref (= vhi, placed 3.3 V), tconv (half a sample), osr (64), arch (sar)'],
+  ['DAC', '<code>dac</code>', 'd0 … d(bits-1), out, gnd', 'Output = code · vref / 2<sup>bits</sup>, settling in tsettle.', 'bits (8), vref (= vhi, placed 3.3 V), tsettle (1 µs), rout (1 Ω)'],
+  ['Sample and hold', '<code>sh</code>', 'in, ctrl, out, gnd', 'Tracks while ctrl is high, holds on an internal 1 nF while low.', 'tacq (1 µs), droop (0 V/s)'],
+  ['VCO', '<code>vco</code>', 'ctrl, out, gnd', 'f = f0 + kvco · V(ctrl), clamped to fmin and fmax, square output.', 'f0 (1 kHz, placed 100 kHz), kvco (1 kHz/V, placed 10 kHz/V), fmin, fmax, duty (0.5)'],
+  ['Phase-frequency detector', '<code>pfd</code>', 'ref, fb, up, dn, gnd', 'A ref edge sets up, an fb edge sets dn, both reset when both are set.', 'none'],
+  ['Frequency divider', '<code>divider</code>', 'in, out, gnd', 'Divides the input edge count by n.', 'n (2)'],
+  ['PID controller', '<code>pid</code>', 'in, sp, out, gnd', 'Discrete PID at fs on e = V(sp) - V(in), clamped with anti-windup.', 'kp (1), ki (0), kd (0), fs (10 kHz, placed 100 kHz), out_min (0), out_max (5 V, placed 1 V)'],
+  ['Digital filter', '<code>filter</code>', 'in, out, gnd', 'Samples at fs and runs an FIR, IIR or biquad cascade. coeffs: a list of taps, <code>{"b": […], "a": [1, …]}</code>, or <code>[b0, b1, b2, a1, a2]</code> per section.', 'kind (fir, placed iir), coeffs (none = pass through), fs (10 kHz, placed 100 kHz)'],
+  ['Lookup table', '<code>lut</code>', 'in, out, gnd', 'out = table(V(in)), continuous. x must rise. Ends hold.', 'table ([[0, 0], [1, 1]]), interp (linear, cubic, step)'],
+  ['Dead-time generator', '<code>deadtime</code>', 'in, outA, outB, gnd', 'outA follows the input, outB is its complement, every rising edge delayed by td.', 'td (100 ns)'],
+  ['Soft-start', '<code>softstart</code>', 'en, out, gnd', 'Ramps to vset in tss when en goes high, down in tdis when low.', 'vset (1 V), tss (1 ms), tdis (10 µs)'],
+  ['UVLO', '<code>uvlo</code>', 'in, out, gnd', 'Output high above von, low below voff, after tpd.', 'von (4.5 V), voff (von - 0.5 V), tpd (100 ns)'],
+  ['Over-current protection', '<code>ocp</code>', 'cs, out, gnd', 'Faults when V(cs) ≥ vth for tdelay. Latches, or retries after tretry.', 'vth (0.1 V), tdelay (1 µs), latch (1), tretry (1 ms), invert (0)'],
+  ['State machine', '<code>fsm</code>', 'in0 …, out0 …, gnd', 'States with output bits and transitions with a condition over the inputs and an optional dwell time.', 'inputs (2), outputs (2), states, transitions, initial, clk (0 = event driven)'],
+], 'blocks')}
+${note('Starting values that the engine reads under another name.', 'A soft-start, UVLO or over-current block placed from the library carries <code>ss_time</code>, <code>on</code>/<code>off</code> or <code>limit</code>. The engine reads <code>tss</code>, <code>von</code>/<code>voff</code> and <code>vth</code>, so set those in the Advanced tab to change the behaviour.')}
+<h4>State machine example</h4>
+${code(`"states": [ { "name": "idle", "out": "00" }, { "name": "run", "out": "10" }, { "name": "done", "out": "01" } ],
+"transitions": [
+  { "from": "idle", "to": "run",  "when": "in0 && !in1" },
+  { "from": "run",  "to": "done", "after": 0.002 },
+  { "from": "*",    "to": "idle", "when": "in1" } ]`)}
+<p>A condition uses <code>in0</code>, <code>in1</code> …, <code>true</code>, <code>false</code>, <code>!</code>, <code>&&</code>, <code>||</code> and parentheses. <code>after</code> is the time in the state before the transition may fire. The first matching transition wins. <code>"*"</code> matches every state.</p>
+<h3>Generic IC box (subcircuit)</h3>
+${tbl(['Type', 'Key', 'Pins', 'Variants', 'Class'], [['<code>subckt</code> (X)', k('X'), 'From its pinout, for example <code>1:l 2:l 3:r 4:r</code>', 'none', 'approximate']], 'facts')}
+<p>A box with any number of pins for a vendor subcircuit. <code>pinout</code> lists the pins as name:side (l, r, t, b) and <code>title</code> is drawn in the box. With no model its pins are open and it warns <code>W_NO_MODEL</code>. With a vendor model and no behavioural equivalent it runs only in Simulate, and the live view leaves its pins open with a message. With <code>equiv</code> (a behavioural part and a pin list) the live view runs that equivalent. Placing a vendor model from the library normally places it as the fitted device type instead, so the IC box is mainly for models with their own pins.</p>
+`;
+
+// ------------------------------------------------------------------ digital (core gates; families are in devices-ext)
+export const digital = () => `
+<p>BetterSPICE has two kinds of digital parts. The simple gates below have no supply pins and switch at half their supply parameter. The logic families (74HC, 74LS, CD4000 and others) have real supply pins, real thresholds and output drive (${ref('digital#Logic families')}). Both run in the same analogue simulation as the rest of the circuit, so edges have real rise times and real loading.</p>
+${dev({ name: 'Simple gates, flip-flop and counter', type: 'not, and, or, nand, nor, xor, dff, counter4', pins: 'not: in, out. Gates: in1, in2, out. dff: d, clk, q, qn. counter4: clk, q0 … q3', prefix: 'U', cls: 'approximate' },
+  '<p>The supply is the parameter <b>vdd</b>. Outputs are referenced to ground behind rout. An input is high above vdd/2, with no hysteresis and no input current. Each output edge starts half a propagation delay after the input crosses and lasts one tpd. The D flip-flop samples d on the rising clock edge. The counter counts rising clock edges and wraps from 15 to 0, q0 is the least significant bit.</p>',
+  [['Supply', 'vdd', 'V', '5', '> 0. Slider 1 to 15 V.', SRC.insp, 'High level and threshold basis.'], ['Propagation delay', 'tpd', 's', '10 ns', '≥ 0', SRC.insp, ''], ['Output resistance', 'rout', 'Ω', '50', '> 0', SRC.file, '']],
+  note('Inputs need a driver.', 'A gate input draws no current, so a net with only gate inputs on it has no DC path and is reported as floating. Drive every input, or tie it to a supply.'))}
+${digitalExt()}
+`;
+
+// ------------------------------------------------------------------ programmable control blocks
+export const ctrl = () => `
+<p>A <b>Controller (code)</b> block (<code>ctrl</code>) runs a short program at a fixed rate: it samples its analogue inputs, runs your code, and drives its outputs with PWM, digital levels or analogue levels. A digital power-supply loop, a motor controller or a battery charger can be simulated together with its power stage. The code is written in Rhai, a small scripting language that reads like Rust or JavaScript.</p>
+${fig('console-code', 'A digital PI buck converter: the Code tab in the inspector and log() output in the Console.')}
+<h3>Pins and parameters</h3>
+${tbl(['Type', 'Key', 'Pins', 'Variants', 'Class'], [['<code>ctrl</code> (U)', '<span class="dim">library</span>', 'ain0 … ain(inputs-1), out0 … out(outputs-1), gnd', 'none', 'approximate']], 'facts')}
+${params([
+  ['Analog inputs', 'inputs', '', '2', '0 to 64 (16 in the inspector)', SRC.insp, 'Number of ain pins.'],
+  ['Outputs', 'outputs', '', '2', '0 to 64 (16 in the inspector)', SRC.insp, 'Number of out pins.'],
+  ['Update rate', 'fs', 'Hz', '100 kHz', '> 0. Slider 10 Hz to 10 MHz.', SRC.insp, 'step() runs every 1/fs, the first time at t = 0.'],
+  ['ADC bits', 'bits', '', '12', '1 to 32 (24 in the inspector)', SRC.insp, 'Input resolution.'],
+  ['ADC reference', 'vref', 'V', '3.3', '> 0', SRC.insp, 'Input full scale.'],
+  ['Output high', 'vhi', 'V', '3.3', '≥ 0', SRC.insp, 'High level of PWM and dout. dac() is clamped to 0 … vhi.'],
+  ['Output resistance', 'rout', 'Ω', '50', '> 0', SRC.insp, ''],
+  ['Edge time', 'tr', 's', '10 ns', '> 0', SRC.insp, ''],
+  ['Code', 'code', 'text', 'a PI regulator', '', 'Code tab', 'The Rhai script.'],
+])}
+<p>Each input is high impedance (1 MΩ to the gnd pin) and is read relative to gnd. A sample is quantised: code = round(clamp(V, 0, vref) / vref · (2<sup>bits</sup> - 1)), and <code>ain[k]</code> is that code converted back to volts. Outputs are voltage sources referenced to the gnd pin.</p>
+<h3>The Code tab</h3>
+<p>The inspector shows <b>Parameters</b> and <b>Code</b> tabs. The code editor has line numbers and syntax colours, marks error lines in red, and inserts four spaces for Tab. Changes apply when you leave the editor or press ${k('Ctrl+S')}. The line under the editor says <b>No script errors</b>, <b>Edited · applies when you leave the editor or press Ctrl+S</b>, or the error. Editing the code keeps the script's state, so <code>init</code> does not run again.</p>
+<h3>The functions you write</h3>
+${tbl(['Function', 'When it runs'], [
+  ['<code>fn init(s)</code>', 'Optional. Once, before the first step. <code>s</code> is a map that keeps its contents between calls: create fields by assigning them, <code>s.integ = 0.0;</code>.'],
+  ['<code>fn step(s, t, ain)</code>', 'Required. Every 1/fs. <code>t</code> is the time in seconds, <code>ain</code> the array of input voltages.'],
+  ['<code>fn on_adc(s, ch, v)</code>', 'When an input set up with adc_config finishes a conversion.'],
+  ['<code>fn on_comp(s, ch, high)</code>', 'When a comparator set up with comp_config crosses, at the exact instant.'],
+  ['<code>fn on_edge(s, pin, rising)</code>', 'On every edge of any input. Its presence makes every input also a digital input (threshold vref/2).'],
+  ['<code>fn <i>name</i>(s, t)</code>', 'A timer callback registered with timer_every.'],
+])}
+<p>Only the function parameters and <code>s</code> exist. An unknown variable is an error. There are no global constants: use <code>pi()</code>.</p>
+<h3>The functions you call</h3>
+${tbl(['Call', 'What it does'], [
+  ['<code>pwm(ch, freq, duty)</code>', 'Edge-aligned PWM on output ch. duty 0 to 1. A running channel takes the new values at its next period.'],
+  ['<code>timer_pwm(ch, freq, duty, opts)</code>', 'A full timer. opts: <code>complementary</code> (a second channel with the inverted signal), <code>deadtime</code> (s, delays each rising edge of both), <code>center_aligned</code> (true or false), <code>phase</code> (0 to 1 of a period).'],
+  ['<code>pwm_off(ch)</code>', 'Cycle-by-cycle limit: the output goes low now and stays low until the next period.'],
+  ['<code>dout(ch, b)</code>', 'A digital level: true is vhi, false is 0. Stops PWM on that channel.'],
+  ['<code>dac(ch, volts)</code>', 'An analogue level, clamped to 0 … vhi. Stops PWM on that channel.'],
+  ['<code>timer_every(period, "name")</code>', 'Calls <code>fn name(s, t)</code> every period seconds, at exact instants. Up to 16 timers.'],
+  ['<code>adc_config(ch, opts)</code>', 'Input ch converts on its own: opts <code>bits</code>, <code>fs</code>, or <code>trigger</code> = <code>"pwm0_start"</code>, <code>"pwm0_mid"</code> or <code>"pwm0_end"</code> to sample in step with a PWM channel. Calls on_adc.'],
+  ['<code>comp_config(ch, opts)</code>', 'Comparator ch (0 to 15) on an input: opts <code>ain</code>, <code>threshold</code> (V, default 1), <code>hyst</code> (V, default 0). Calls on_comp.'],
+  ['<code>log(msg)</code>, <code>print(msg)</code>', 'A line in the Console tab.'],
+  ['<code>clamp(x, lo, hi)</code>, <code>sat(x, lo, hi)</code>, <code>min</code>, <code>max</code>', 'Limits.'],
+  ['<code>pi()</code>, <code>sqrt</code>, <code>exp</code>, <code>ln</code>, <code>sin</code>, <code>cos</code>, and Rhai\'s float methods (<code>abs</code>, <code>floor</code>, <code>round</code>, <code>tan</code>, <code>atan</code>, <code>log10</code>, <code>to_int</code>, <code>to_float</code>)', 'Maths.'],
+  ['<code>q15(x)</code>, <code>q15_to_f(q)</code>, <code>q15_mul</code>, <code>q15_add</code>, <code>q15_sub</code>', 'Q15 fixed point with saturation, as in DSP firmware.'],
+])}
+<h3>Limits and errors</h3>
+<p>Each call may run at most 100 000 operations. A script error becomes an <code>E_SCRIPT</code> diagnostic with the line and column, for example <i>"U3 line 4 col 18: Variable not found: erro"</i>, and stops that block until the code is fixed. A missing step function, an output channel that does not exist and an unknown trigger are reported the same way. The console keeps the last 5000 lines.</p>
+<h3>The default program</h3>
+${code(`fn init(s) {
+    s.integ = 0.0;
+}
+
+fn step(s, t, ain) {
+    let err = 5.0 - ain[0] * 6.0;            // output divided by 6 on ain0
+    s.integ = clamp(s.integ + 0.002 * err, 0.0, 0.95);
+    let duty = clamp(s.integ + 0.05 * err, 0.0, 0.95);
+    pwm(0, 200e3, duty);                     // 200 kHz PWM on out0
+    dout(1, err > 0.5);                      // out1 high while regulating up
+}`)}
+${example('Print the duty cycle once a millisecond', ['Open <b>Digital control</b>, the digital PI buck.', 'Select the controller, open the Code tab and add <code>timer_every(1e-3, "report");</code> to init, and the function <code>fn report(s, t) { log("integ=" + s.integ); }</code>.', 'Press ' + k('Ctrl+S') + ' and open the Console tab.'], 'A line per millisecond shows the integrator settling as the output reaches 5 V.')}
+<p>The browser\'s fallback engine runs a subset of Rhai without adc_config, comp_config and timer_every. The WebAssembly engine, which is normally used, runs all of it.</p>
+`;

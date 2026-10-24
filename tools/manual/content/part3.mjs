@@ -1,0 +1,348 @@
+// Part III: simulating (live, probes and scopes, dock tabs, Simulate, analyses, the Analysis view, diagnostics)
+import { fig, pair, tbl, k, note, steps, bullets, example, fields, ref, code } from '../lib.mjs';
+
+// ------------------------------------------------------------------ live
+const live = () => `
+<p>The live simulation starts when a circuit opens and runs while you edit. It is a real circuit solver, not an animation: every frame it solves the circuit's equations for the next stretch of simulated time and redraws the colours, dots and readings.</p>
+${fig('live-run', 'An active high-pass filter running. Wire colour is voltage, the dots are current, the scope shows the input and output.')}
+<h3>Run, pause, step and reset</h3>
+${tbl(['Control', 'Key', 'What it does'], [
+  ['Run / Pause', k('Space'), 'Starts or pauses the live simulation. Tapping Space on the canvas toggles it, holding Space and dragging pans.'],
+  ['Step', k('.'), 'Advances by one timestep. Pause first to see one step at a time.'],
+  ['Reset', k('Ctrl+Shift+Backspace'), 'Restarts at t = 0: capacitors empty, inductors without current, counters cleared.'],
+  ['Sim time', 'toolbar', 'The simulated time since the last reset, four digits with a prefix.'],
+])}
+<h3>Timebase and speed</h3>
+<p>The timebase sets how much simulated time passes per real second. A 50 Hz mains waveform is unreadable at real time on a screen, but at 10 ms per second one cycle takes two real seconds.</p>
+${fields([
+  ['Timebase slider', '1 to 1000 of the chosen unit, per second', 'from the circuit, else 10 ms/s', 'Drags within the chosen unit and snaps to 1, 2 and 5 near each decade.'],
+  ['Timebase field', 'a number, or a number with a unit', '', '<code>20</code> means 20 of the chosen unit. <code>20n</code>, <code>20 ns</code>, <code>1e-8</code> and <code>2m</code> are absolute and switch the unit. Enter applies, Esc cancels.'],
+  ['Unit', 'ps, ns, µs, ms, s', '', 'Changing the unit keeps the number shown and rescales it.'],
+  ['Range', '1 ps/s to 10 s/s', '', 'Slower than 1 ps/s or faster than 10 s/s is clamped.'],
+])}
+${tbl(['Key', 'Speed preset', 'Good for'], [
+  [k('1'), '1/1000: 1 ms per second', 'Switching converters, PWM, oscillators in the kHz range'],
+  [k('2'), '1/100: 10 ms per second', 'Mains rectifiers, audio'],
+  [k('3'), '1/10: 100 ms per second', 'RC charging, slow filters'],
+  [k('4'), '1x: real time', 'Thermal and battery circuits, relays, motors'],
+])}
+<p>The live engine also has a timestep, shown in the toolbar and status bar. It is set per circuit (1 µs for a new circuit) and kept small enough for the circuit's fastest events. When the computer cannot keep up, simulated time runs slower than the timebase rather than becoming inaccurate.</p>
+<h3>Changing the circuit while it runs</h3>
+${bullets([
+  'Changing a value, by typing or with a slider, applies at once and keeps the circuit\'s state. Turn a potentiometer and watch a capacitor charge to the new level.',
+  'Adding, deleting or rewiring parts also keeps the state of the parts that stay.',
+  'Clicking a switch toggles it. Push buttons stay pressed while the mouse button is down.',
+  'An LED glows in proportion to its current. Relays, switches and potentiometers draw their state.',
+])}
+<h3>Current dots</h3>
+<p>Yellow dots move along wires and through parts in the direction of conventional current, at a speed proportional to the current. They are display only.</p>
+${tbl(['Control', 'Key', 'What it does'], [
+  ['Current slider', 'toolbar', 'Dot speed from 0.01x to 100x. It snaps to 1x in the middle. Double-click for 1x.'],
+  ['Faster / slower', k(']') + ' / ' + k('['), 'x1.5 or /1.5 per press, beyond the slider\'s range if needed.'],
+  ['Fit', k('Shift+]') + ' or <b>Fit</b>', 'Sets the speed so the largest current in the selection, or in the whole circuit, moves about 150 pixels per second. Pick a part first to study its current.'],
+  ['Reset', 'View menu', 'Back to 1x.'],
+])}
+<p>If Windows is set to reduce motion, the wires show fixed arrows for the current direction instead of moving dots.</p>
+<h3>Voltage colours</h3>
+${fig('voltage-colours', 'Design voltage colours: orange positive, blue negative.')}
+<p>Wire colour goes from the zero colour at 0 V to the full positive or negative colour at the circuit's voltage range, 10 V unless the circuit file sets another. ${k('Ctrl+Shift+K')} switches between the default green and red scale and the design scale, orange and blue.</p>
+<h3>Halted</h3>
+<p>When the engine cannot continue, for example because a node has no DC path to ground, it stops. The Run button turns into a red <b>Halted</b> button, the canvas shows <b>Halted · <i>code</i></b>, and the Diagnostics tab lists the reason with the part, the net and the fix (${ref('diagnostics')}). Fix the circuit and the simulation starts again.</p>
+<h3>Live MNA · JS</h3>
+<p>A few part types are not in the fast WebAssembly engine. With one of them in the circuit, the live view runs the whole circuit on the slower JavaScript engine and the status bar says <b>Live MNA · JS</b>. A diagnostic names the part. The results are the same, only slower.</p>
+`;
+
+// ------------------------------------------------------------------ probes and scopes
+const scope = () => `
+<p>Probes are the signals you want to watch. The scope plots them live, the analyses plot them in the Analysis view, and the report includes them. Probes are saved in the circuit file, can be selected on the canvas and are part of undo.</p>
+<h3>Adding probes</h3>
+${tbl(['How', 'Probe', 'Label'], [
+  ['Probe tool ' + k('P') + ', click a wire or label', 'The net voltage to ground', '<code>V out</code>'],
+  ['Probe tool, click near a pin', 'The voltage at that pin', '<code>V U1.out</code>'],
+  ['Probe tool, click the body of a two-pin part', 'The current through it', '<code>I R1</code>'],
+  ['Inspector, <b>Add to scope</b>', 'The voltage across a two-pin part, or at pin 1 of a one-pin part', '<code>V C1</code>'],
+  ['Right-click a part, <b>Add probe</b>', 'The current through a two-pin part, otherwise the voltage at pin 1', '<code>I C1</code>'],
+  ['Right-click a wire, <b>Add probe (scope)</b>', 'The net voltage', '<code>V net</code>'],
+  ['Split view, click a net or part', 'A trace in the Analysis view, not a saved probe', ''],
+])}
+<p>To remove a probe, click it on the canvas and press Del, or use <b>Remove</b> in the scope menu.</p>
+${fig('scope', 'The Scope tab: two voltage probes, each with its live value in the header.')}
+<h3>The scope</h3>
+${bullets([
+  'The scope shows the last six real seconds of simulated time, so the time window is six times the timebase. The axis counts back from <b>now</b>.',
+  'The header of each scope shows its name, a chip per trace with its colour and latest value, and buttons for the probe tool, pop out and remove.',
+  'Click a trace chip to hide or show it. Drag a chip onto another scope to move the trace there.',
+  'Hover the plot to read every trace at that instant. Drag a box to zoom, use the wheel to zoom in time, Ctrl-drag or right-drag to pan, and double-click to reset.',
+  'The dock header has <b>+ Scope</b>, <b>Zoom in</b>, <b>Zoom out</b>, <b>Cursors</b>, <b>Fit</b>, <b>Clear</b> (clears the history of all scopes and restarts the auto scale) and <b>Pop out the dock</b>.',
+  'The corner of a scope shows <b>Hold</b>, <b>Trig ↑</b> or <b>Trig ↓</b>, <b>Max</b> or <b>Fixed</b> while those options are on.',
+])}
+<h3>Several scopes</h3>
+<p><b>+ Scope</b>, or <b>New scope</b> in the right-click menu, adds a scope below. Click a scope to make it the target: new probes go there. Removing a scope moves its traces to the scope above it. Which scope each probe is on is saved in the circuit, so a file with probes on scope 3 opens with three scopes.</p>
+<h3>The scope menu</h3>
+${fig('scope-menu', 'The scope menu, opened with a right-click on the plot.')}
+${tbl(['Section', 'Entry', 'What it does'], [
+  ['Traces', 'A tick per trace', 'Shows or hides the trace.'],
+  ['', '<b>→ 2</b>, <b>→ 3</b> …', 'Moves the trace to that scope.'],
+  ['', '<b>FFT</b>', 'Shows the spectrum of that trace in the FFT tab.'],
+  ['', '<b>Remove</b>', 'Deletes the probe from the circuit.'],
+  ['', '<b>Add probe to this scope</b> (P)', 'Makes this scope the target and starts the probe tool.'],
+  ['Windows', 'Pop scope N out / Put scope N back', 'Moves the scope into its own window and back.'],
+  ['', 'Move scope N to scope window k', 'Joins another pop-out scope window.'],
+  ['', 'Pop all scopes out into one window', 'All scopes in one window.'],
+  ['', 'Pop the whole dock out', 'Scopes, Bode, FFT and the other tabs in their own window.'],
+  ['Scopes', 'New scope', 'Adds a scope.'],
+  ['', 'Move <i>trace</i> to a new scope', 'A new scope with that trace.'],
+  ['', 'Remove scope N', 'Its traces move to a neighbour.'],
+  ['Scale', 'Auto fit', 'The vertical range follows the data. It grows at once and shrinks only after the traces used less than half of it for a second, so it does not jump.'],
+  ['', 'Max hold (grow only)', 'The range only grows.'],
+  ['', 'Fix current scale', 'Freezes the range as it is now.'],
+  ['Time (all scopes)', 'Faster (window ÷ 2) / Slower (window × 2)', 'Halves or doubles the time window.'],
+  ['', 'Reset zoom, Clear scope history', ''],
+  ['Trigger', 'Off (free running)', 'The trace scrolls.'],
+  ['', 'Rising edge / Falling edge', 'Holds the newest matching edge of the source trace at a quarter of the window, at the middle of the trace\'s range, so a periodic signal stands still.'],
+  ['', 'Source: <i>trace</i>', 'Click to cycle the trigger source.'],
+  ['Display', 'Stack traces', 'One pane per trace instead of overlaid.'],
+  ['', 'Show stats', 'A table per trace with Max, Min, Avg, RMS, P-P, Freq and Duty over the visible window.'],
+  ['', 'Cursors', 'Cursor lines A and B with a readout.'],
+  ['', 'Hold picture', 'Freezes the picture while the simulation keeps running.'],
+  ['', 'Export CSV', 'Saves the visible data as <code>scopeN.csv</code>: a time column and one column per trace with its unit.'],
+])}
+${fig('scope-stats', 'Show stats: maximum, minimum, average, RMS, peak to peak, frequency and duty cycle for each trace.')}
+<p>Average and RMS are weighted by time. Frequency and duty cycle are measured at the middle level with hysteresis, and show a dash when the signal has no real swing.</p>
+<h3>Cursors</h3>
+<p>Cursors put two vertical lines on the plot, A (solid) and B (dashed), at 30 % and 70 % of the window. Drag a line to move it. The readout on the right lists the time at A and B, their difference Δ and 1/Δ in hertz, and each trace's value at A and B with the difference. The same cursors work in the scope, the Bode and FFT tabs and the Analysis view.</p>
+${example('Measure a ripple and its frequency', ['Open <b>Diode circuits</b> and a bridge rectifier example.', 'Probe the output and set the timebase to 10 ms per second.', 'Right-click the scope, choose <b>Show stats</b>, then <b>Rising edge</b> in Trigger.'], 'The waveform stands still. The stats table shows P-P, the ripple, and Freq, 100 Hz for a 50 Hz full-wave bridge.')}
+<h3>Bode tab</h3>
+${fig('bode-dock', 'The Bode tab in the dock.')}
+<p>The Bode tab shows the last AC sweep: magnitude in dB and phase in degrees against a logarithmic frequency axis, for the probes. Before any AC sweep it says <i>"No AC result yet. Set up an AC sweep (F7) to see gain and phase here."</i> Zoom and cursors work as in the scope.</p>
+<h3>FFT tab</h3>
+${fig('fft-dock', 'The FFT tab: the spectrum of a Wien-bridge oscillator.')}
+<p>The FFT tab shows the live spectrum of one scope trace, the one chosen with <b>FFT</b> in the scope menu or the first trace. It uses a Hann window and 4096 points, recomputes up to ten times a second and averages the power over time (30 % new, 70 % old) so the picture is steady. For the spectrum of an accurate transient, use the FFT analysis (${ref('analyses#FFT')}).</p>
+<h3>Logic analyzer</h3>
+${fig('logic', 'A binary counter driving LEDs, with the Logic tab open.')}
+<p>${k('Alt+6')} opens the Logic tab, a digital waveform viewer that shares its time axis with the first scope.</p>
+${tbl(['Group', 'What appears'], [
+  ['DEVICE OUTPUTS', 'The digital outputs of logic gates, flip-flops, counters and control blocks, named like <code>U3.q0</code>, and buses like <code>U2.d</code>.'],
+  ['PROBED NETS', 'Nets you added with <b>Add to logic analyzer…</b> from a wire\'s right-click menu, labelled <code>D net</code>, read as high or low at the threshold you chose.'],
+])}
+${tbl(['Control', 'What it does'], [
+  ['Live / Hold', 'Follows the live time, or holds the picture. Double-clicking the plot returns to Live.'],
+  ['+ / −', 'Zooms time in or out by a factor of two.'],
+  ['Bus format', 'Hex, Dec or Bin for bus values.'],
+  ['Trigger', 'Off, Normal or Single. Single pauses the simulation at the capture and turns the trigger off.'],
+  ['Signal and condition', 'The trigger signal and Rising edge, Falling edge, Any change, or Value = with a value box.'],
+  ['Clear cursors', 'Removes cursors A and B.'],
+  ['Mouse', 'Click sets cursor A, Shift-click cursor B (Δt and 1/Δt top right), wheel zooms, drag pans.'],
+])}
+<p>Buses are drawn as segments with their value, single bits as high and low lines, and unknown states as a red band. Each signal keeps its last 8192 edges.</p>
+${example('Trigger on a counter', ['Open <b>Counters and registers</b> and a binary counter example.', 'Press ' + k('Alt+6') + '. Set Trigger to <b>Normal</b>, the signal to the most significant bit and the condition to <b>Rising edge</b>.'], 'The picture locks on each rollover of the top bit. Click and Shift-click two edges to read their spacing.')}
+<h3>Console</h3>
+<p>The Console tab shows the lines that programmable control blocks print with <code>log()</code>, and their script errors: the clock time, the simulated time, the part and the message. Error lines are red and counted on the tab. Click a line to select the part. It keeps the last 5000 lines. ${ref('ctrl')} describes the scripting.</p>
+`;
+
+// ------------------------------------------------------------------ Simulate and the accurate engines
+const accurate = () => `
+<p class="lead">Simulate runs an accurate transient from t = 0 to the stop time in the toolbar and shows the result in the Analysis view. It picks the right engine for the circuit by itself.</p>
+<h3>Running Simulate</h3>
+${steps([
+  'Set <b>Simulate for</b> (the stop time, default 200 ms) and <b>max step</b> (the largest timestep, default 1 µs) in the toolbar.',
+  'Place probes on the signals you want to see.',
+  'Press ' + k('F5') + ' or click <b>Simulate</b>. The view switches to Split so the schematic stays visible.',
+  'While it runs, the Simulate button shows the percentage, the seconds so far and Cancel, and the Analysis view a progress bar. Click either to cancel.',
+  'When it finishes, the plot shows your probes. Click a net or a part on the schematic to add more traces.',
+])}
+${fig('simulate-f5', 'Simulate: the result in Split view.')}
+<h3>Which engine runs</h3>
+${tbl(['The circuit contains', 'Desktop app', 'Browser'], [
+  ['Only built-in parts and discrete vendor models (diodes, BJTs, MOSFETs, JFETs)', 'The native BetterSPICE engine', 'The BetterSPICE engine in WebAssembly'],
+  ['Vendor subcircuit models (op-amps, regulators, current-sense amplifiers, references)', 'ngspice-47 with the vendor\'s own files. The progress line says <b>in ngspice (vendor models)</b>.', 'Not available. A banner says the circuit needs the desktop app.'],
+  ['Cadence-encrypted vendor models', 'PSpice for TI, hidden. The progress line says <b>in PSpice (encrypted vendor models)</b>.', 'Not available.'],
+])}
+<p>You never choose the engine. A circuit is sent to ngspice when it has a part with a vendor model file, and to PSpice when one of those files is Cadence-encrypted. Everything else stays in the native engine, which is faster.</p>
+<h3>What the plot shows</h3>
+${bullets([
+  'Your probes, named as on the schematic. A circuit without probes shows <i>"No probes, press P and click a net, or click a net or part to add a trace"</i>, not every node at once.',
+  'Click a net (voltage) or a two-pin part (current) on the schematic in Split view to add its trace. It stays until you remove it.',
+  '<b>All signals</b> in the plot toolbar shows every node voltage and branch current the run returned, up to 120 traces.',
+  'Placing or deleting a probe while a result is shown updates the plot at once. It re-reads the result, or reruns when the last run took less than two seconds.',
+])}
+<h3>Progress, cancel and errors</h3>
+${bullets([
+  'A run never fails silently. A run that takes more than a moment shows its progress.',
+  'Pressing ' + k('F5') + ' during a run says <i>"A simulation is already running (N s, P %). Press Cancel to stop it, then Simulate again."</i>',
+  'A failed run shows a red banner, <b>Simulation failed:</b> with the reason, which stays until you press <b>Dismiss</b>.',
+  'A run in the browser\'s built-in engine cannot be cancelled halfway. It says so and stops by itself at the stop time.',
+  'Results belong to the circuit they ran on. Opening another circuit clears them, and a run in flight on a changed circuit is discarded with a message.',
+])}
+<h3>ngspice and vendor models</h3>
+<p>When a part has a vendor model, Simulate writes a netlist with the vendor's own <code>.lib</code> or <code>.sub</code> file included, the pin map from the symbol to the model, and the analysis. Models written for PSpice, LTspice or HSPICE are converted to ngspice syntax first where needed. ${ref('catalogue#Dialects and conversion')} describes what is converted.</p>
+${note('Large vendor models.', 'A transient with many vendor subcircuits, for example five op-amps and fifteen current-sense amplifiers, takes about 30 seconds in ngspice. The progress bar shows how far it has got.')}
+<h3>PSpice for encrypted models</h3>
+<p>About 18 000 models in the catalogue are encrypted by Cadence, mostly Texas Instruments parts. ngspice cannot read them, but PSpice for TI can. When the circuit contains one and PSpice for TI is installed, Simulate runs the whole circuit in PSpice, hidden, and reads the result back.</p>
+${tbl(['Limit', 'Why', 'What to do'], [
+  ['One run at a time', 'PSpice for TI runs one simulation per Windows session.', 'Wait for a run to finish, or close your own PSpice window, before pressing Simulate.'],
+  ['At most four probed signals', 'The free PSpice for TI keeps at most four traces.', 'Probe the four signals you need. The run repeats with the ones you pick. The full Cadence PSpice has no such limit (point <code>BSPICE_PSPICE</code> to it).'],
+  ['Desktop only', 'PSpice is a Windows program.', 'Use the desktop app.'],
+  ['Approximate live view', 'The live view uses parameters fitted in PSpice.', 'Use Simulate for the exact answer.'],
+])}
+<p>Library rows for these models say <i>"Cadence-encrypted, verified in PSpice"</i>. If PSpice is not installed, the run stops with a message that names PSpice for TI and where to get it.</p>
+<h3>Simulate and the live view</h3>
+${tbl(['', 'Live view', 'Simulate'], [
+  ['Purpose', 'Watch the circuit while you design', 'The exact answer for a fixed stop time'],
+  ['Timestep', 'Fixed by the circuit, kept small', 'Adaptive, never above max step'],
+  ['Vendor subcircuits', 'Fitted behavioural models', 'The vendor\'s own files in ngspice or PSpice'],
+  ['Output', 'Colours, dots, readings, scope', 'The Analysis view: plots, cursors, CSV, PNG'],
+])}
+`;
+
+// ------------------------------------------------------------------ analyses
+const analyses = () => `
+<p>The Analysis menu runs the classic SPICE analyses. ${k('F6')} opens <b>Simulation setup</b>, with one tab per analysis, an explanation beside every field, and a Run button. The setup is remembered per circuit tab and saved in the circuit file.</p>
+<h3>The setup dialog</h3>
+${bullets([
+  'Tabs: Transient, AC sweep, DC sweep, Operating point, Parameter step, FFT.',
+  'Number fields check what you type as you type. Text that is not a number turns red with <i>"Not a number. Use plain values or SI prefixes such as 200m, 1u, 10k, 1Meg."</i> and disables Run.',
+  'Enter anywhere runs. <b>Reset tab</b> restores that tab\'s defaults. <b>Close</b> keeps your changes without running.',
+  '<b>Run</b> closes the dialog, runs, and switches the Schematic view to the Analysis view.',
+  'A new circuit fills the setup from its own parts: the AC and DC sources are real sources of the circuit, the step parameter is its first resistor, the FFT signal its first probe.',
+])}
+${tbl(['Analysis', 'Key', 'Result'], [
+  ['Transient', k('Shift+F5') + ', or ' + k('F5') + ' to run it directly', 'Signals against time'],
+  ['AC sweep', k('F7'), 'Gain and phase against frequency, with -3 dB points and margins'],
+  ['DC sweep', k('F8'), 'Signals against a swept source value'],
+  ['Operating point', k('F9') + ' runs it at once', 'A table of node voltages and branch currents'],
+  ['Parameter step', k('Shift+F7'), 'One curve per parameter value, overlaid'],
+  ['FFT', k('Shift+F8'), 'A spectrum in dB against frequency'],
+])}
+<h3>Transient</h3>
+${fig('setup-tran', 'Setup, Transient tab.')}
+<p><i>Runs the circuit through time, like a scope capture: voltages and currents from t = 0 to the stop time.</i></p>
+${fields([
+  ['Stop time', 'seconds, above 0', '200m', 'How long the simulated capture is. Also the <b>Simulate for</b> field in the toolbar.'],
+  ['Start saving at', 'seconds, 0 or more', '0', 'Results before this time are computed but not kept, to skip the start-up.'],
+  ['Maximum timestep', 'seconds, above 0', '1u', 'The solver never takes a longer step. Smaller is more accurate and slower. Also the <b>max step</b> field in the toolbar.'],
+  ['Integration method', 'trap, gear, be', 'trap', 'Trapezoidal is accurate. Gear damps ringing in stiff circuits. Backward Euler is the most robust. Used by ngspice runs. The native engine uses trapezoidal with backward-Euler restarts and says so under the plot.'],
+  ['Start from initial conditions', 'no, yes', 'no', 'Yes skips the DC operating point and starts capacitors and inductors at their <code>ic</code> values. Used by ngspice runs. The native engine starts from <code>ic</code> values when the circuit sets them.'],
+])}
+${example('A buck converter start-up', ['Open <b>Switching converters</b>, a synchronous buck.', 'Press ' + k('Shift+F5') + '. Set Stop time <code>2m</code> and Maximum timestep <code>50n</code>. Press Enter.'], 'The output rises to its set voltage with the soft start, and the inductor current shows the ripple. Zoom into the end to read the steady ripple.')}
+<h3>AC sweep</h3>
+${fig('setup-ac', 'Setup, AC sweep tab.')}
+<p><i>Finds the small-signal frequency response, gain and phase, around the operating point.</i> The circuit is linearised at its DC operating point, the input source gets a 1 V small-signal stimulus, and every probe is plotted relative to it.</p>
+${fields([
+  ['Input source', 'a source designator', 'the circuit\'s first source', 'The source that gets the 1 V stimulus. An unknown name is refused with the list of the circuit\'s sources.'],
+  ['Start frequency', 'Hz', '1', 'The lowest frequency.'],
+  ['Stop frequency', 'Hz', '1Meg', 'The highest frequency.'],
+  ['Points per decade', 'number, at least 1', '50', 'Frequencies per decade.'],
+  ['Output node', 'a net name, optional', 'empty', 'Also plot this net, written <code>VOUT</code> or <code>V(VOUT)</code>. Probes are always plotted.'],
+])}
+<p>The result is a Bode plot: magnitude in dB and phase in degrees. The margins strip above it shows, for the output trace, the <b>-3 dB</b> frequencies (up to two), the <b>Gain crossover</b>, the <b>Phase margin</b> (amber below 45°), the <b>Phase crossover</b> and the <b>Gain margin</b> (amber below 6 dB).</p>
+${fig('analysis-ac', 'AC sweep of the active high-pass filter: gain and phase.')}
+<h3>DC sweep</h3>
+${fig('setup-dc', 'Setup, DC sweep tab.')}
+<p><i>Slowly sweeps one source and records the steady-state result at each value.</i></p>
+${fields([
+  ['Swept source', 'a DC voltage or current source', 'the circuit\'s first source', 'A battery cannot be swept. The message suggests a DC voltage or current source instead.'],
+  ['Start value', 'V or A', '0', 'The first value.'],
+  ['Stop value', 'V or A', '12', 'The last value.'],
+  ['Increment', 'V or A', '10m', 'The step between values.'],
+])}
+${example('A diode curve', ['Place a DC source, a 100 Ω resistor and a diode in series, and probe the current through the diode.', 'Press ' + k('F8') + '. Sweep the source from <code>0</code> to <code>2</code> in <code>5m</code> steps.'], 'The current stays near zero until about 0.6 V across the diode, then rises steeply, limited by the resistor.')}
+<h3>Operating point</h3>
+${fig('setup-op', 'Setup, Operating point tab.')}
+<p><i>Solves the DC steady state once.</i> ${k('F9')} runs it at once without the dialog.</p>
+${fields([
+  ['Gmin stepping', 'auto, off', 'auto', 'If the first attempt fails, adds tiny conductances to ground and removes them step by step.'],
+  ['Source stepping', 'auto, off', 'auto', 'If gmin stepping fails too, ramps the sources up from zero.'],
+])}
+<p>Off only applies to ngspice runs. The native engine uses both when it needs them and says so. The result is a table: probes first, then <code>V(net)</code> for every net, then <code>I(part)</code> and, for native runs, <code>P(part)</code>. With more than 12 rows a filter box appears, and 300 rows show until <b>Show all</b>. Export CSV writes Quantity, Value and Unit.</p>
+${fig('analysis-op', 'Operating point table.')}
+<h3>Parameter step</h3>
+${fig('setup-step', 'Setup, Parameter step tab.')}
+<p><i>Repeats the chosen analysis once per parameter value and overlays the results.</i></p>
+${fields([
+  ['Parameter', '<code>part.key</code>', 'the first resistor, <code>R1.r</code>', 'The value to step, written as the designator, a point and the parameter key: <code>R1.r</code>, <code>C1.c</code>, <code>V1.v</code>. The keys are in the parameter tables of ' + ref('dev-passive') + ' to ' + ref('dev-iface') + '.'],
+  ['Values', 'a comma list, at most 12', '100, 220, 470, 1k, 2.2k', 'The values to run. For parameters other than resistance the default is half, the same and double the present value.'],
+  ['Analysis to repeat', 'tran, ac, dc', 'tran', 'Which analysis, with the setup of its own tab.'],
+  ['Probe to plot', 'a probe label, optional', 'every probe', 'Only this probe, for example <code>V out</code>.'],
+])}
+<p>Each curve is named like <code>V out · R1.r = 470</code>. The Analysis bar shows the progress as a percentage. In the browser the values run in parallel, one per processor core. Errors name the problem, for example <i>"X has no value "key", its values: …"</i>.</p>
+${pair('analysis-step', 'Parameter step over a transient: an RC charge for four resistor values.', 'analysis-step-ac', 'Parameter step over an AC sweep: a high-pass filter for four capacitor values.')}
+<h3>FFT</h3>
+${fig('setup-fft', 'Setup, FFT tab.')}
+<p><i>Turns a transient result into a spectrum.</i> The FFT first runs a transient with the Transient tab's stop time and maximum timestep, then analyses one probe.</p>
+${fields([
+  ['Signal', 'a probe label', 'the first probe', 'Whose waveform is analysed.'],
+  ['Window', 'hann, blackman, rect', 'hann', 'The taper against leakage. Rect keeps exact amplitudes for signals that are periodic in the window.'],
+  ['Points', '4096, 16384, 65536, 262144', '65536', 'Samples taken from the waveform.'],
+  ['Use data from', 'seconds', '100m', 'Skips the start-up. At most the first half of the run is skipped. With fewer than 16 samples left the run asks for a longer stop time.'],
+])}
+${fig('analysis-fft', 'FFT of a Wien-bridge oscillator.')}
+${example('Distortion of an amplifier', ['Open a transistor amplifier example and probe its output.', 'Set the Transient stop time to <code>50m</code>, then press ' + k('Shift+F8') + '. Window <b>blackman</b>, Use data from <code>10m</code>.'], 'The fundamental stands out with its harmonics below it. Their height in dB below the fundamental is the distortion.')}
+`;
+
+// ------------------------------------------------------------------ the Analysis view
+const analysisView = () => `
+<p>The Analysis view shows the result of the last analysis. ${k('Ctrl+2')} shows it alone, ${k('Ctrl+3')} under the schematic.</p>
+${fig('analysis-tran', 'Transient result in the Analysis view.')}
+<h3>The bars</h3>
+${tbl(['Bar', 'Contents'], [
+  ['Top', 'The six analysis tabs, a line such as <code>Transient · 4 002 points · 37 ms</code>, <b>Setup F6</b> and <b>Run</b>, which becomes <b>Cancel</b> during a run.'],
+  ['Progress', 'While running: a bar and <i>"Simulating in ngspice (vendor models) · 42 % · 6 s"</i>.'],
+  ['Error', 'After a failure: <b>Simulation failed:</b> with the reason, and <b>Dismiss</b>.'],
+  ['Tools', 'Pop out, Cursors, One pane per unit, Fit, Export CSV, PNG, All signals, Remove probed traces.'],
+  ['Margins', 'AC results only: -3 dB points, crossovers, phase and gain margin.'],
+])}
+<h3>The tools</h3>
+${tbl(['Tool', 'What it does'], [
+  ['Pop out / Dock back', 'Moves the Analysis view into its own window. The main window then says where it is and offers to bring it back.'],
+  ['Cursors', 'Cursor lines A and B with a readout (' + ref('scope#Cursors') + ').'],
+  ['One pane per unit', 'On by default: volts, amps and decibels on separate panes with a shared time axis. Off: all traces on one pane.'],
+  ['Fit', 'Resets the zoom.'],
+  ['Export CSV', 'Saves the data: <code>transient.csv</code>, <code>bode.csv</code> or <code>operating-point.csv</code>. Very long results are thinned to 200 000 rows. The desktop asks where to save.'],
+  ['PNG', 'Saves the plot with its legend as a picture.'],
+  ['All signals / Probes only', 'Plots every node voltage and part current the engine returned, up to 120, or only the probes. Turning it on reruns a probes-only transient in full.'],
+  ['Remove N probed traces', 'Removes the traces you added by clicking the schematic.'],
+])}
+<h3>Working with the plot</h3>
+${tbl(['Action', 'How'], [
+  ['Read values', 'Hover. A line follows the mouse and a box lists every trace at that point, up to 16.'],
+  ['Zoom', 'Drag a box. A box taller than 12 px also zooms that pane vertically. The wheel zooms in time around the mouse.'],
+  ['Pan', 'Ctrl-drag, Shift-drag, right-drag or middle-drag.'],
+  ['Reset', 'Double-click.'],
+  ['Find a trace on the schematic', 'Hover its name in the legend. The net or part lights up on the canvas.'],
+  ['Add a trace', 'In Split view, click a net for its voltage or a two-pin part for its current. If the last run kept only the probes, it reruns with the new trace and says so.'],
+])}
+${fig('split-crossprobe', 'Split view: a trace added by clicking a net on the schematic.')}
+${fig('analysis-cursors', 'Cursors A and B on a transient, with the readout of both cursors, their difference and 1/Δ.')}
+<p>Traces cycle through yellow, green, orange, blue, violet and red. The vertical range fits the visible data with a small margin. A footnote lists probes the run has no signal for, for example an AC current through a part that has none.</p>
+${pair('analysis-dc', 'DC sweep of a voltage divider.', 'analysis-op', 'Operating point table with its filter.')}
+`;
+
+// ------------------------------------------------------------------ diagnostics and activity
+const diagnostics = () => `
+<p>BetterSPICE checks the circuit before every solve and while it runs. A problem becomes a diagnostic: a code, a sentence that names the part and the net, and the fix. <b>E_</b> codes stop the simulation. <b>W_</b> codes are warnings and it keeps running.</p>
+${fig('diagnostics', 'C2 leaves the middle node with no DC path to ground. The diagnostic names the net, the parts and the fix.')}
+<h3>Where diagnostics appear</h3>
+${bullets([
+  'The <b>Diagnostics</b> tab (' + k('Alt+4') + '): one row per diagnostic with a red or amber dot, the code, the message, <b>Fix</b> with the advice, and the parts. Run-time problems add the simulated time.',
+  'The status bar badge: the number of errors and warnings.',
+  'Markers on the canvas: a red or amber badge at the place of the problem. Hover for the text.',
+  'The red <b>Halted</b> button and pill, which open the tab.',
+  'A message at the bottom of the window for the most important ones, such as files that cannot be opened.',
+])}
+<p>Click a row or a marker to highlight the parts with a ring and the code, select the first one and zoom to it. With no problems the tab says <i>"No problems. The circuit passed every pre-solve check."</i> Diagnostics from a failed analysis are cleared when a later run succeeds. ${ref('diag-ref')} lists every code.</p>
+${example('Find a floating node', ['Place a DC source, a resistor and a capacitor in series to ground, with a second capacitor from the middle to ground but no resistor there.', 'Look at the status bar.'], 'The badge turns red with <code>E_FLOATING_NET</code>. Click it: the net and both capacitors are highlighted, and the fix says to add a resistor to ground or connect the net.')}
+<h3>Activity</h3>
+<p>The Activity tab (${k('Alt+5')}) lists every edit and run, by you or by an AI agent: the time, the author (<b>you</b>, or the agent's name in violet), what happened and the parts. It includes undo and redo, opening, importing and exporting, runs such as <i>"Ran transient in 42 ms"</i>, reloads from disk and take-overs. Click a row to highlight its parts and zoom to them. It keeps the last 2000 entries. Tools, <b>Clear activity log</b> (${k('Ctrl+Alt+L')}) empties it.</p>
+<h3>Rejected edits</h3>
+<p>An edit that would break the circuit, for example a value that is not a number, is refused. It raises an <code>E_OP</code> diagnostic and a message <i>"Edit rejected (user): …"</i>. A file that cannot be opened or saved raises <code>E_FILE</code> with the reason.</p>
+`;
+
+export const PART3 = { id: 'p3', roman: 'III', title: 'Simulating', blurb: 'The live simulation, probes and scopes, the Bode, FFT and logic analyzer tabs, Simulate and its engines, every analysis and every setup field, the Analysis view, and diagnostics.', chapters: [
+  { key: 'live', title: 'Live simulation', body: live },
+  { key: 'scope', title: 'Probes, scopes and the dock', body: scope },
+  { key: 'accurate', title: 'Simulate (F5) and the accurate engines', body: accurate },
+  { key: 'analyses', title: 'Analyses and their setup', body: analyses },
+  { key: 'analysis-view', title: 'The Analysis view', body: analysisView },
+  { key: 'diagnostics', title: 'Diagnostics and activity', body: diagnostics },
+] };
