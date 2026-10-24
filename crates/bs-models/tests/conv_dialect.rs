@@ -316,6 +316,8 @@ fn area_expressions_fractional_powers_sky130_scale() {
     assert!(t.contains("area={area}") && t.contains("pow(max(V(c), 1e-30), 0.76)") && t.contains("sqrt(max("), "{t}");
     let s = conv(".subckt sky130_fd_pr__nfet_01v8 d g s b params: l=1 w=1\nM1 d g s b nm l={l} w={w}\n.model nm NMOS(level=1)\n.ends\n", "sky130_fd_pr__nfet_01v8");
     assert!(s.deck.lines[0] == ".option scale=1e-6", "{}", s.deck.text());
+    let m = conv(".subckt sky130_fd_pr__nfet_01v8 d g s b params: l=1e-6 w=1e-6\nM1 d g s b nm l={l} w={w}\n.model nm NMOS(level=1)\n.ends\n", "sky130_fd_pr__nfet_01v8");
+    assert!(m.deck.lines[0] != ".option scale=1e-6", "copies in metres keep their units: {}", m.deck.text());
     if !have_ngspice() {
         return;
     }

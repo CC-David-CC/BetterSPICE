@@ -334,7 +334,12 @@ pub fn convert(lib: &Library, src: &Deck, dialect: &str) -> Converted {
     // SkyWater sky130 cells give L / W in microns: the PDK's sky130.lib.spice sets `.option scale=1.0u`, which the
     // extracted cell files leave out (commented: `*.option scale=1.0u`), so no bin of the binned models matched
     // ("could not find a valid modelname", ~300 entries)
-    let sky = cx.out.deck.lines.iter().any(|l| matches!(first_lower(l).as_str(), ".model" | ".subckt") && l.to_ascii_lowercase().contains("sky130_fd_pr__"));
+    // (only copies that give L in microns: some repositories converted the cells to metres)
+    let sky = cx.out.deck.lines.iter().any(|l| {
+        first_lower(l) == ".subckt"
+            && l.to_ascii_lowercase().contains("sky130_fd_pr__")
+            && parse_subckt_header(l).map(|h| h.3.iter().any(|p| p.key == "l" && p.value.as_deref().and_then(spice_num).map(|v| v > 1e-3).unwrap_or(false))).unwrap_or(false)
+    });
     apply_renames(&mut cx);
     order_params(&mut cx.out);
     if sky {
