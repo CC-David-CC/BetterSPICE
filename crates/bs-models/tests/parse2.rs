@@ -232,6 +232,18 @@ fn model_level_comes_before_bin_limits() {
     assert!(v(&p, "i(vd)") < -1e-4, "{}", v(&p, "i(vd)"));
 }
 
+/// OrCAD / Unitrode PWM models: `.Model Diff d_dt` without output limits ("Parameter 'out_lower_limit' on model 'diff'
+/// has no default").
+#[test]
+fn d_dt_models_get_output_limits() {
+    let c = conv(".subckt DD in out\nA1 in out DIFF\n.Model Diff d_dt\nR1 out 0 1k\n.ends\n", "DD");
+    assert!(c.deck.text().contains("out_lower_limit=-1e30"), "{}", c.deck.text());
+    if !have_ngspice() {
+        return;
+    }
+    ngrun(&c, &["X1 a b DD", "V1 a 0 1", ".tran 1u 10u"]);
+}
+
 /// Micro-Cap / SIMetrix `{LEN=???}` (KiCad `spice_complete` COAX / DEVICE / SIGNAL / THERMAL, 270 entries): the
 /// parameter has no default in the vendor file, ngspice stops at the `???`. A group of several (`{R=??? C=??? K=2}`)
 /// used to be read as one parameter with the whole group as its value.

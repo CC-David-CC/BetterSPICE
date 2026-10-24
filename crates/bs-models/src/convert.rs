@@ -1742,6 +1742,17 @@ fn convert_model(cx: &mut Ctx, k: usize, line: &str) {
         cx.emit(k, line.to_string());
         return;
     };
+    // `.Model Diff d_dt` (OrCAD / Unitrode PWM models, `A4 100 200 DIFF`): XSPICE's differentiator has no default for
+    // its output limits ("Parameter 'out_lower_limit' on model 'diff' has no default")
+    if _t.eq_ignore_ascii_case("d_dt") && !line.to_ascii_lowercase().contains("out_lower_limit") {
+        let t = line.trim_end().trim_end_matches(')').trim_end();
+        let t = if let Some(i) = t.find('(') { t[..i].to_string() } else { t.to_string() };
+        let p = parse_model_card(line).map(|x| x.3).unwrap_or_default();
+        let existing: Vec<String> = p.iter().map(|x| match &x.value { Some(v) => format!("{}={}", x.key, v), None => x.key.clone() }).collect();
+        cx.rule("d_dt output limits defaulted");
+        cx.emit(k, format!("{}({} out_lower_limit=-1e30 out_upper_limit=1e30 limit_range=1e-6)", t.trim_end(), existing.join(" ")));
+        return;
+    }
     if crate::digital::is_xspice_digital_model(&_t) {
         // XSPICE digital / bridge models (vendor or crate::digital): native already
         cx.emit(k, line.to_string());
