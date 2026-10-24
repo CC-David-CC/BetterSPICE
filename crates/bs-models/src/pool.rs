@@ -191,11 +191,19 @@ pub fn run(jobs: Vec<Job>, o: PoolOpts, mut on_result: impl FnMut(Outcome, usize
                             let _ = c.child.kill();
                             let _ = c.child.wait();
                             cur = None;
+                            let reason = format!("No answer within {:.0} s (ngspice hung on this model{during}); the worker was killed.", o.job_timeout.as_secs_f64());
+                            // hung on the raw text: the converted deck alone gets its own try (as after a crash)
+                            if cm != "Native" && !cb.is_empty() && job.raw_failed.is_none() {
+                                let mut j2 = job.clone();
+                                j2.raw_failed = Some((reason, String::new(), String::new()));
+                                q.lock().unwrap().push_front(vec![j2]);
+                                continue;
+                            }
                             let _ = tx.send(Outcome {
                                 id: job.id.clone(),
                                 mpn: job.mpn.clone(),
                                 status: "broken".into(),
-                                reason: format!("No answer within {:.0} s (ngspice hung on this model{during}); the worker was killed.", o.job_timeout.as_secs_f64()),
+                                reason,
                                 ms: t0.elapsed().as_millis() as u64,
                                 ..Default::default()
                             });
