@@ -99,6 +99,21 @@ fn pdk_parameters_come_from_the_typical_corner() {
 }
 
 #[test]
+fn sky130_geometry_is_prescaled_inside_the_pdk_only() {
+    // SKY130 netlists give L / W in microns under the PDK's global `.option scale=1.0u`: the PDK's own leaf devices are
+    // scaled in the deck, nothing else is
+    let root = tree("sky");
+    write(&root.join("sky130_cells/c.spice"), ".subckt sky130_fd_pr__x d g s b l=1 w=1\nm1 d g s b nmodx l = {l} w = {w} ad={2*w} m=1\nd1 b d dmodx area='0.5*w' pj=2\nr1 d s 1k\n.model nmodx nmos level=1\n.model dmodx d\n.ends\n");
+    let (_, d) = deck_of(&root.join("sky130_cells/c.spice"), "sky130_fd_pr__x");
+    let t = d.text();
+    assert!(t.contains("l={(l)*1e-6}") && t.contains("w={(w)*1e-6}") && t.contains("ad={(2*w)*1e-12}") && t.contains("m=1"), "{t}");
+    assert!(t.contains("area={(0.5*w)*1e-12}") && t.contains("pj={(2)*1e-6}"), "{t}");
+    assert!(t.contains("r1 d s 1k"), "{t}");
+    let (_, d) = deck_of(&root.join("sub/K/k.lib"), "K1");
+    assert!(!d.text().contains("*1e-6"));
+}
+
+#[test]
 fn resolution_is_the_same_on_a_reused_library() {
     // validation workers keep one Library per file: a later entry must see the same binding, and a name bound to a
     // dependency file must not leak into plain lookups

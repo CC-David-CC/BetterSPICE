@@ -34,6 +34,9 @@ DEFAULT_SOURCES = [
     ("kicad", os.path.join(MAIN, "sources", "models", "KiCad-Spice-Library", "Models")),
     ("va-models", os.path.join(MAIN, "sources", "models", "VA-Models")),
     ("raw", os.path.join(MAIN, "library", "raw")),
+    # replacement downloads from vendor sites (tools/model-index/fetch_vendor.py: library/raw-fix/<agent>/<vendor>/,
+    # SOURCES.txt per vendor); skipped when the folder does not exist
+    ("rawfix", os.path.join(MAIN, "library", "raw-fix")),
     ("ltspice", os.path.join(os.environ.get("LOCALAPPDATA", ""), "LTspice", "lib")),
 ]
 
@@ -76,7 +79,8 @@ PATH_VENDORS = {"ti": "Texas Instruments", "wurth-ltspice": "Wurth Elektronik", 
                 "onsemi-reg": "ON Semiconductor", "kyocera-avx": "Kyocera AVX", "panjit": "Panjit",
                 "that-corp": "THAT Corporation", "ti-pspice": "Texas Instruments", "vishay": "Vishay",
                 "smc-diodes": "SMC Diode Solutions", "diotec": "Diotec", "central-semi": "Central Semiconductor",
-                "torex": "Torex"}
+                "torex": "Torex", "adi": "Analog Devices", "onsemi": "ON Semiconductor", "microchip": "Microchip",
+                "diodes": "Diodes Incorporated", "nxp": "NXP", "nexperia": "Nexperia", "stmicro": "STMicroelectronics", "ihp": "IHP"}
 
 MODEL_KIND = {"D": "diode", "NPN": "npn", "PNP": "pnp", "LPNP": "pnp", "NMOS": "nmos", "PMOS": "pmos",
               "NJF": "jfet", "PJF": "jfet", "NMF": "jfet", "PMF": "jfet"}
