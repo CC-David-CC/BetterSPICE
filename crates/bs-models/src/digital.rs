@@ -2058,3 +2058,90 @@ fn replace_tbl(l: &str) -> Option<String> {
     out.push_str(&l[last..]);
     any.then_some(out)
 }
+// ---------------------------------------------------------------- LTspice analogue special-function A-devices
+
+/// LTspice MODULATOR, SAMPLEHOLD and VARISTOR A-devices (pins from LTspice's own symbols:
+/// MODULATOR FM(1) AM(2) COS(6) SIN/Q(7) com(8); SAMPLEHOLD in+(1) in-(2) CLK(3) S/H(4) out(7) com(8);
+/// VARISTOR invin(1) noninvin(2) out(7) com(8)) -> behavioural ngspice elements. Returns the lines
+/// and the rule, None for other cards.
+///
+/// - MODULATOR: f = space + V(FM,com)·(mark - space), phase integrated on a 1 F capacitor,
+///   SIN = V(AM,com)·sin(φ), COS = V(AM,com)·cos(φ).
+/// - SAMPLEHOLD: V(in+,in-) on a 10 pF hold capacitor through a switch: closed while S/H is above
+///   Ref (track) or, when CLK is used, for 5 ns after each rising CLK edge (sample); out buffered.
+/// - VARISTOR: between out and com, clamps at the breakdown voltage V(noninvin,invin) through
+///   rclamp (default 1 Ω).
+///
+/// LTspice documents the pins and parameters, not the equations: these conversions are approximate.
+pub fn lt_special_adevice(line: &str) -> Option<(Vec<String>, String)> {
+    let t = line.trim_start();
+    if !t.starts_with(['a', 'A']) || t.contains('[') {
+        return None;
+    }
+    let toks = split_tokens(t);
+    let ty = toks.get(9)?.to_ascii_lowercase();
+    if !matches!(ty.as_str(), "modulator" | "modulate" | "samplehold" | "varistor") {
+        return None;
+    }
+    let name = sanitize(&toks[0]);
+    let p: Vec<String> = toks[1..9].iter().map(|s| node_name(s)).collect();
+    let mut params: HashMap<String, String> = HashMap::new();
+    for t in &toks[10..] {
+        if let Some((a, b)) = t.split_once('=') {
+            params.insert(a.to_ascii_lowercase(), lt_val(b));
+        }
+    }
+    let g = |k: &str, d: &str| params.get(k).cloned().unwrap_or_else(|| d.to_string());
+    let com = p[7].clone();
+    let x = format!("{name}_bs");
+    let mut out = vec![];
+    match ty.as_str() {
+        "modulator" | "modulate" => {
+            let (mark, space) = (g("mark", "1"), g("space", "0"));
+            // no phase current in the operating point (time = 0): the phase starts at 0
+            out.push(format!("B{x}ph 0 {x}ph I=(time>0?1:0)*2*pi*(({space})+V({},{com})*(({mark})-({space})))", p[0]));
+            out.push(format!("C{x}ph {x}ph 0 1"));
+            out.push(format!("R{x}ph {x}ph 0 1e15"));
+            let amp = format!("V({},{com})", p[1]);
+            if p[6] != com && p[6] != "0" {
+                out.push(format!("B{x}s {} {com} V={amp}*sin(V({x}ph))", p[6]));
+            }
+            if p[5] != com && p[5] != "0" {
+                out.push(format!("B{x}c {} {com} V={amp}*cos(V({x}ph))", p[5]));
+            }
+            Some((out, "LTspice MODULATOR->B-sources + phase integrator (approximate)".into()))
+        }
+        "samplehold" => {
+            let refv = g("ref", "0.5");
+            let vin = format!("V({},{})", p[0], p[1]);
+            out.push(format!("B{x}in {x}in {com} V={vin}"));
+            let use_clk = p[2] != com && p[2] != "0";
+            if use_clk {
+                // 5 ns pulse after each rising CLK edge
+                out.push(format!("B{x}cn {x}cn 0 V=V({},{com})", p[2]));
+                out.push(format!("A{x}ca [{x}cn] [{x}cd] {x}adc"));
+                out.push(format!(".model {x}adc adc_bridge(in_low={refv} in_high={refv} rise_delay=1e-12 fall_delay=1e-12)"));
+                out.push(format!("A{x}dl {x}cd {x}cdl {x}dly"));
+                out.push(format!(".model {x}dly d_inverter(rise_delay=5e-9 fall_delay=5e-9)"));
+                out.push(format!("A{x}pu [{x}cd {x}cdl] {x}pls {x}and"));
+                out.push(format!(".model {x}and d_and(rise_delay=1e-12 fall_delay=1e-12)"));
+                out.push(format!("A{x}da [{x}pls] [{x}ctl] {x}dac"));
+                out.push(format!(".model {x}dac dac_bridge(out_low=0 out_high=1 out_undef=0 t_rise=1e-10 t_fall=1e-10)"));
+                out.push(format!("S{x} {x}in {x}h {x}ctl 0 {x}sw"));
+                out.push(format!(".model {x}sw SW(Vt=0.5 Vh=0 Ron=1 Roff=1e12)"));
+            } else {
+                out.push(format!("S{x} {x}in {x}h {} {com} {x}sw", p[3]));
+                out.push(format!(".model {x}sw SW(Vt={refv} Vh=0 Ron=1 Roff=1e12)"));
+            }
+            out.push(format!("C{x}h {x}h {com} 10p"));
+            out.push(format!("E{x}o {} {com} {x}h {com} 1", p[6]));
+            Some((out, "LTspice SAMPLEHOLD->switch + hold capacitor (approximate)".into()))
+        }
+        _ => {
+            let rc = g("rclamp", "1");
+            let vb = format!("abs(V({},{}))", p[1], p[0]);
+            out.push(format!("B{x} {} {com} I=(V({o},{com})>{vb})?(V({o},{com})-{vb})/({rc}):((V({o},{com})<-{vb})?(V({o},{com})+{vb})/({rc}):0)", p[6], o = p[6]));
+            Some((out, "LTspice VARISTOR->B-source clamp (approximate)".into()))
+        }
+    }
+}

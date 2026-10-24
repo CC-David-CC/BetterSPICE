@@ -220,6 +220,13 @@ pub fn convert(lib: &Library, src: &Deck, dialect: &str) -> Converted {
                     convert_ota(&mut cx, k, &line);
                 } else if split_tokens(&line).get(9).map(|t| matches!(t.to_ascii_lowercase().as_str(), "schmitt" | "and" | "or" | "xor" | "buf" | "inv")).unwrap_or(false) {
                     convert_ltgate(&mut cx, k, &line);
+                } else if let Some((ls, rule)) = crate::digital::lt_special_adevice(&line) {
+                    // LTspice MODULATOR / SAMPLEHOLD / VARISTOR (crate::digital)
+                    for l in ls {
+                        cx.emit(k, l);
+                    }
+                    cx.rule(&rule);
+                    cx.note(k, format!("{}: {rule}; LTspice documents the pins, not the equations.", line.split_whitespace().next().unwrap_or("A")), &line);
                 } else {
                     let ty = split_tokens(&line).into_iter().find(|t| is_ltspice_a_type(t)).unwrap_or_else(|| "?".into());
                     cx.err(k, format!("LTspice A-device `{}` ({}) has no ngspice equivalent in the converter.", line.split_whitespace().next().unwrap_or("A"), ty), &line);
@@ -1850,13 +1857,13 @@ E1 out 0 LAPLACE {V(in)} = {2/(1+s/1k)}
 
     #[test]
     fn unsupported_is_named_with_line() {
-        let c = conv(".subckt U a b\nE1 a 0 LAPLACE {V(b)} = {exp(-s*1u)}\nA1 a b 0 0 0 0 b 0 SAMPLEHOLD\n.ends\n", "U");
+        let c = conv(".subckt U a b\nE1 a 0 LAPLACE {V(b)} = {exp(-s*1u)}\nA1 a b 0 0 0 0 b 0 PHASEDET\n.ends\n", "U");
         let e: Vec<&Diag> = c.diags.iter().filter(|d| d.severity == Severity::Error).collect();
         assert_eq!(e.len(), 2, "{:?}", c.diags);
         assert_eq!(e[0].line, 2);
         assert!(e[0].message.contains("not a rational function"));
         assert_eq!(e[1].line, 3);
-        assert!(e[1].message.contains("SAMPLEHOLD"));
+        assert!(e[1].message.contains("PHASEDET"));
         assert_eq!(e[1].model, "U");
     }
 }

@@ -381,3 +381,41 @@ fn adc_dac_roundtrip() {
     assert!((at(&p, "v(out)", 0.9e-6) - 0.7).abs() < 1e-3, "{} {text}", at(&p, "v(out)", 0.9e-6));
     assert!((at(&p, "v(out)", 1.9e-6) - 1.2).abs() < 1e-3, "{}", at(&p, "v(out)", 1.9e-6));
 }
+
+const LTSPECIAL: &str = "* LTspice special-function A-devices
+.subckt LTMOD fm am c s
+A1 fm am 0 0 0 c s 0 MODULATOR mark=2meg space=1meg
+.ends
+.subckt LTSH in clk out
+A1 in 0 clk 0 0 0 out 0 SAMPLEHOLD
+.ends
+.subckt LTTH in sh out
+A1 in 0 0 sh 0 0 out 0 SAMPLEHOLD
+.ends
+.subckt LTVAR vb out
+A1 0 vb 0 0 0 0 out 0 VARISTOR rclamp=10
+.ends
+";
+
+#[test]
+fn ltspice_modulator_samplehold_varistor() {
+    if !have_ngspice() {
+        return;
+    }
+    // FM = 1 -> mark 2 MHz, amplitude V(AM) = 2: SIN starts at 0, COS at 2, period 0.5 us
+    let (p, _) = run(LTSPECIAL, "LTMOD", "ltspice", &["VF fm 0 1", "VA am 0 2", "X1 fm am c s LTMOD", ".tran 1n 1u"]);
+    assert!(at(&p, "v(s)", 0.0).abs() < 1e-6 && (at(&p, "v(c)", 0.0) - 2.0).abs() < 1e-6);
+    assert!((at(&p, "v(s)", 0.125e-6) - 2.0).abs() < 0.02, "{}", at(&p, "v(s)", 0.125e-6));
+    assert!((at(&p, "v(c)", 0.25e-6) + 2.0).abs() < 0.02, "{}", at(&p, "v(c)", 0.25e-6));
+    // sampled on the rising CLK edge at 1 us (input ramp 1 V/us): holds 1 V until the next edge at 3 us
+    let (p, _) = run(LTSPECIAL, "LTSH", "ltspice", &["VI in 0 PWL(0 0 4u 4)", "VK clk 0 PULSE(0 1 1u 1n 1n 1u 2u)", "X1 in clk out LTSH", ".tran 5n 4u"]);
+    assert!((at(&p, "v(out)", 2.5e-6) - 1.0).abs() < 0.02, "{}", at(&p, "v(out)", 2.5e-6));
+    assert!((at(&p, "v(out)", 3.5e-6) - 3.0).abs() < 0.02, "{}", at(&p, "v(out)", 3.5e-6));
+    // track while S/H is high (until 2 us), then hold 2 V
+    let (p, _) = run(LTSPECIAL, "LTTH", "ltspice", &["VI in 0 PWL(0 0 4u 4)", "VS sh 0 PWL(0 1 2u 1 2.001u 0)", "X1 in sh out LTTH", ".tran 5n 4u"]);
+    assert!((at(&p, "v(out)", 1.5e-6) - 1.5).abs() < 0.02 && (at(&p, "v(out)", 3.5e-6) - 2.0).abs() < 0.02, "{} {}", at(&p, "v(out)", 1.5e-6), at(&p, "v(out)", 3.5e-6));
+    // clamp at 5 V through 10 ohm: 10 V through 100 ohm -> 5 + 5 V * 10/110
+    let (p, _) = run(LTSPECIAL, "LTVAR", "ltspice", &["VB vb 0 5", "VD d 0 10", "RD d out 100", "X1 vb out LTVAR", ".op"]);
+    let v = p.get("v(out)").unwrap()[0];
+    assert!((v - (5.0 + 5.0 * 10.0 / 110.0)).abs() < 1e-3, "{v}");
+}
