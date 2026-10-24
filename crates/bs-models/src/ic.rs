@@ -241,7 +241,9 @@ pub fn explicit_roles(comments: &[String], pins: &[String], class: Class) -> Opt
             continue;
         }
         let Some(k) = pins.iter().position(|p| p.eq_ignore_ascii_case(tok)) else { continue };
-        if let Some(r) = describe_role(rest, class) {
+        // "1 = IN+" (Maxim): the description is a pin name
+        let first_word = rest.split_whitespace().next().unwrap_or("");
+        if let Some(r) = name_role(first_word, class).filter(|r| *r != "en" && first_word.len() >= 2).or_else(|| describe_role(rest, class)) {
             roles[k] = r;
         }
     }
@@ -1410,6 +1412,10 @@ IQ 3 4 1m
         let d: Vec<String> = ["* 5 --> - SUPPLY (VEE)", "* 4 --> + SUPPLY (VCC)", "* 6 --> OUTPUT", "* 2 --> (-) INPUT", "* 3 --> (+) INPUT"].iter().map(|s| s.to_string()).collect();
         let pins5: Vec<String> = ["3", "2", "4", "5", "6"].iter().map(|s| s.to_string()).collect();
         assert_eq!(explicit_roles(&d, &pins5, Class::Opamp), Some(vec!["inp", "inn", "vp", "vn", "out"]));
+        // Maxim "* 1 = IN+" connection lists
+        let mx: Vec<String> = ["*      1  = IN+", "*      2  = VSS", "*      3  = IN-", "*      4  = OUT ", "*      5  = VDD"].iter().map(|s| s.to_string()).collect();
+        let p5: Vec<String> = (1..=5).map(|i| i.to_string()).collect();
+        assert_eq!(explicit_roles(&mx, &p5, Class::Opamp), Some(vec!["inp", "vn", "inn", "out", "vp"]));
         // ADI series references named by package pins
         let r: Vec<String> = ["2", "3", "4", "6"].iter().map(|s| s.to_string()).collect();
         let c = candidates(Class::Reference, &r, None);

@@ -27,6 +27,7 @@ fn rule(c: &mut Converted, r: &str) {
 fn drop_zero_bv(c: &mut Converted) {
     let mut n = 0;
     let mut nsub = 0;
+    let mut small_n: Vec<f64> = vec![];
     for l in c.deck.lines.iter_mut() {
         let low = l.to_ascii_lowercase();
         if !low.starts_with(".model") {
@@ -35,11 +36,19 @@ fn drop_zero_bv(c: &mut Converted) {
         let toks: Vec<&str> = low.split(|ch: char| ch.is_whitespace() || ch == '(').filter(|t| !t.is_empty()).collect();
         match toks.get(2).copied() {
             Some("d") => {
-                let new = remove_zero_param(l, &["bv", "vb", "vrb"]);
+                let mut new = remove_zero_param(l, &["bv", "vb", "vrb"]);
                 if new != *l {
-                    *l = new;
                     n += 1;
                 }
+                // ideal clamp diodes written with a tiny emission coefficient (Maxim macros:
+                // `D(n=0.1M)` = 1e-4): ngspice's junction limiting cannot follow a 2.6 µV/e-fold
+                // knee and every operating point failed; N = 0.05 (1.3 mV/e-fold) is still an
+                // ideal clamp at the bench currents
+                if let Some(v) = param_value(&new, "n").filter(|v| *v > 0.0 && *v < 0.05) {
+                    new = set_param(&new, "n", "0.05");
+                    small_n.push(v);
+                }
+                *l = new;
             }
             // NSUB=0 is "not given" in PSpice / Micro-Cap listings; ngspice stops with "Nsub < Ni"
             Some("nmos") | Some("pmos") => {
@@ -57,6 +66,52 @@ fn drop_zero_bv(c: &mut Converted) {
     }
     for _ in 0..nsub {
         rule(c, "MOS NSUB=0 (not given) removed");
+    }
+    for _ in small_n {
+        rule(c, "diode N < 0.05 (ideal clamp) raised to 0.05");
+    }
+}
+
+/// Byte span of the value of `key=value` (key on an identifier boundary), ASCII scan.
+fn param_span(line: &str, key: &str) -> Option<(usize, usize)> {
+    let b = line.as_bytes();
+    let low = line.to_ascii_lowercase();
+    let lb = low.as_bytes();
+    let mut i = 0;
+    while i + key.len() <= b.len() {
+        if lb[i..].starts_with(key.as_bytes()) && (i == 0 || !is_ident(b[i - 1] as char)) && !b.get(i + key.len()).map(|c| is_ident(*c as char)).unwrap_or(false) {
+            let mut j = i + key.len();
+            while j < b.len() && b[j] == b' ' {
+                j += 1;
+            }
+            if j < b.len() && b[j] == b'=' {
+                j += 1;
+                while j < b.len() && b[j] == b' ' {
+                    j += 1;
+                }
+                let s = j;
+                while j < b.len() && (b[j].is_ascii_alphanumeric() || b[j] == b'.' || b[j] == b'+' || b[j] == b'-') {
+                    j += 1;
+                }
+                if j > s {
+                    return Some((s, j));
+                }
+            }
+        }
+        i += 1;
+    }
+    None
+}
+
+fn param_value(line: &str, key: &str) -> Option<f64> {
+    let (s, e) = param_span(line, key)?;
+    crate::text::spice_num(&line[s..e])
+}
+
+fn set_param(line: &str, key: &str, val: &str) -> String {
+    match param_span(line, key) {
+        Some((s, e)) => format!("{}{}{}", &line[..s], val, &line[e..]),
+        None => line.to_string(),
     }
 }
 
@@ -255,6 +310,9 @@ mod tests {
         assert_eq!(remove_zero_param(".model dm D(ibv=0 vb = 0.0)", &["bv", "vb"]), ".model dm D(ibv=0 )");
         assert_eq!(remove_zero_param(".model m NMOS(vto=3 nsub=0 nss=0)", &["nsub"]), ".model m NMOS(vto=3  nss=0)");
         assert_eq!(remove_zero_param(".model dé D(bv=0 is=1)", &["bv"]), ".model dé D( is=1)");
+        assert_eq!(param_value(".model DA D(n=0.1M)", "n"), Some(1e-4));
+        assert_eq!(set_param(".model DA D(n=0.1M is=1)", "n", "0.05"), ".model DA D(n=0.05 is=1)");
+        assert_eq!(param_value(".model DA D(nbv=2 is=1)", "n"), None);
         let z: HashSet<String> = ["c3".to_string()].into_iter().collect();
         assert_eq!(guard_line("BE3 a b V=V(a,b) - q3(V(a,b))/c3", &z), "BE3 a b V=V(a,b) - q3(V(a,b))/(c3+1e-30)");
         assert_eq!(guard_line("BE3 a b V=x/c3x + y/ c3", &z), "BE3 a b V=x/c3x + y/(c3+1e-30)");
