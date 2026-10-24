@@ -271,7 +271,7 @@ Largest sources: `ti-pspice` (TI PSpice/TINA zips, about half encrypted), `micro
 ```
 powershell -ExecutionPolicy Bypass -File scripts/fetch-ngspice.ps1
 cargo build --release -p bs-cli
-target/release/bspice models validate --kind diode,npn,opamp --jobs 24      # resumable; --force, --retry-broken, --limit N, --mpn X
+target/release/bspice models validate --kind diode,npn,opamp --jobs 4       # resumable (workers below normal priority); --force, --retry-broken, --limit N, --mpn X
 target/release/bspice models validate --kind npn,pnp --force --models-only --progress run.txt   # re-map .model cards only; rerun the same line to resume
 target/release/bspice models stats
 target/release/bspice models show 1N4148
