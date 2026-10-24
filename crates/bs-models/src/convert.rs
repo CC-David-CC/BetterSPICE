@@ -486,6 +486,11 @@ fn is_xspice_a(cx: &Ctx, line: &str) -> bool {
 /// `NAME-Q1` parts: about 1,000 catalog entries. Such subcircuits get an identifier name (definition and every
 /// X reference in the deck); a top-level one keeps its vendor name as a parameterless wrapper, so benches and
 /// Simulate still instantiate the vendor name (with the parameter defaults).
+/// A deck with `src`'s metadata (missing names, encryption, resolver notes) and no lines.
+fn empty_like(src: &Deck) -> Deck {
+    Deck { lines: vec![], origin: vec![], ..src.clone() }
+}
+
 fn rename_param_subckts(src: &Deck) -> Option<Deck> {
     let bad = |n: &str| n.chars().any(|c| !(c.is_ascii_alphanumeric() || c == '_'));
     let mut map: Vec<(String, String)> = vec![];
@@ -530,7 +535,7 @@ fn rename_param_subckts(src: &Deck) -> Option<Deck> {
         return None;
     }
     let find = |t: &str| map.iter().find(|(a, _)| a.eq_ignore_ascii_case(t)).map(|(_, b)| b.clone());
-    let mut out = Deck { lines: vec![], origin: vec![], missing: src.missing.clone(), encrypted: src.encrypted.clone(), implicit: src.implicit.clone() };
+    let mut out = empty_like(src);
     let mut depth = 0;
     let mut wrap: Option<(String, Vec<String>, String, Option<(usize, usize)>)> = None;
     for (l, o) in src.lines.iter().zip(src.origin.iter()) {
@@ -631,7 +636,7 @@ fn declare_instance_params(src: &Deck) -> Option<Deck> {
         *l = format!("{}{} {}", l.trim_end(), if has_kw || !params.is_empty() { "" } else { " params:" }, missing.join(" "));
         any = true;
     }
-    any.then(|| Deck { lines, origin: src.origin.clone(), missing: src.missing.clone(), encrypted: src.encrypted.clone(), implicit: src.implicit.clone() })
+    any.then(|| Deck { lines, origin: src.origin.clone(), ..empty_like(src) })
 }
 
 /// Parameter names that ngspice's numparam reads as its own functions: `.param var=20` then `{1+1/var}` is
@@ -727,7 +732,7 @@ fn rename_reserved_params(src: &Deck) -> Option<Deck> {
             }
         })
         .collect();
-    (lines != src.lines).then(|| Deck { lines, origin: src.origin.clone(), missing: src.missing.clone(), encrypted: src.encrypted.clone(), implicit: src.implicit.clone() })
+    (lines != src.lines).then(|| Deck { lines, origin: src.origin.clone(), ..empty_like(src) })
 }
 
 /// PSpice node names that start with `$` (`$G_IntVcc` global nets, `$N_0001` schematic nets): ngspice reads a
@@ -779,7 +784,7 @@ fn rename_dollar_nodes(src: &Deck) -> Option<Deck> {
     if !any {
         return None;
     }
-    let mut d = Deck { lines: vec![], origin: vec![], missing: src.missing.clone(), encrypted: src.encrypted.clone(), implicit: src.implicit.clone() };
+    let mut d = empty_like(src);
     if !globals.is_empty() {
         d.push(format!(".global {}", globals.join(" ")), None);
     }
@@ -836,7 +841,7 @@ fn rename_numeric_models(src: &Deck) -> Option<(Deck, Vec<(String, String)>)> {
             }
         })
         .collect();
-    Some((Deck { lines, origin: src.origin.clone(), missing: src.missing.clone(), encrypted: src.encrypted.clone(), implicit: src.implicit.clone() }, map))
+    Some((Deck { lines, origin: src.origin.clone(), ..empty_like(src) }, map))
 }
 
 /// The same element name twice in one subcircuit (`D3` in Diotec bridge rectifiers, `R1` in ADI DACs): ngspice
@@ -870,7 +875,7 @@ fn rename_duplicate_elements(src: &Deck) -> Option<Deck> {
             any = true;
         }
     }
-    any.then(|| Deck { lines, origin: src.origin.clone(), missing: src.missing.clone(), encrypted: src.encrypted.clone(), implicit: src.implicit.clone() })
+    any.then(|| Deck { lines, origin: src.origin.clone(), ..empty_like(src) })
 }
 
 fn rename_clashing_models(src: &Deck) -> Option<Deck> {
@@ -932,7 +937,7 @@ fn rename_clashing_models(src: &Deck) -> Option<Deck> {
             }
         }
     }
-    any.then(|| Deck { lines, origin: src.origin.clone(), missing: src.missing.clone(), encrypted: src.encrypted.clone(), implicit: src.implicit.clone(), ..Default::default() })
+    any.then(|| Deck { lines, origin: src.origin.clone(), ..empty_like(src) })
 }
 
 /// Micro-Cap / LTspice-forum models define `.param` cards from node voltages inside a subcircuit and use them in
@@ -947,7 +952,7 @@ fn inline_node_params(src: &Deck) -> Option<Deck> {
         (0..b.len()).any(|i| (b[i] == b'v' || b[i] == b'i') && (i == 0 || !(b[i - 1].is_ascii_alphanumeric() || b[i - 1] == b'_')) && l[i + 1..].trim_start().starts_with('('))
     };
     let mut scopes: Vec<Vec<(String, String)>> = vec![vec![]];
-    let mut out = Deck { missing: src.missing.clone(), encrypted: src.encrypted.clone(), implicit: src.implicit.clone(), ..Deck::default() };
+    let mut out = empty_like(src);
     let mut any = false;
     let strip = |v: &str| {
         let v = v.trim();
