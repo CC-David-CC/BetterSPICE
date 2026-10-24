@@ -3446,6 +3446,8 @@ fn convert_passive(cx: &mut Ctx, k: usize, line: &str) {
                 cx.emit(k, format!("V{name}_s {name}_q {name}_c 0"));
                 cx.emit(k, format!("C{name}_1 {name}_c 0 1"));
                 cx.emit(k, format!("F{name} {top} {bottom} V{name}_s 1"));
+                // (`I(C1)` elsewhere in the subcircuit is the current of the sense source)
+                cx.renames.push((name.clone(), format!("V{name}_s")));
                 cx.rule("LTspice C Q=f(x)->charge network");
             } else {
                 let ex = bexpr(cx, k, &replace_ident(e, &[("x", &format!("I(V{name}_i)"))]));
@@ -3453,6 +3455,7 @@ fn convert_passive(cx: &mut Ctx, k: usize, line: &str) {
                 cx.emit(k, format!("B{name}_f 0 {name}_l I={ex}"));
                 cx.emit(k, format!("L{name}_1 {name}_l 0 1"));
                 cx.emit(k, format!("E{name} {name}_m {bottom} {name}_l 0 1"));
+                cx.renames.push((name.clone(), format!("V{name}_i")));
                 cx.rule("LTspice L flux=f(x)->flux network");
             }
         } else {

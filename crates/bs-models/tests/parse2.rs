@@ -347,6 +347,19 @@ fn header_pwl_default_and_body_param_models() {
     }
 }
 
+/// Würth 0201 inductors: `abs(I(L1))+abs(I(C1))` inside a B-source next to `L1 ... flux=` / `C1 ... Q=` elements that
+/// became sense sources ("unknown controlling source v.xdut.v_l1", ~25 entries).
+#[test]
+fn currents_of_flux_and_charge_elements_follow_the_rename() {
+    let c = conv(".subckt WL 1 2\nB1 1 2 I=V(1,2)/(1+abs(I(L1))+abs(I(C1)))\nC1 1 2 Q=1p*x\nL1 1 2 flux=1u*x\n.ends\n", "WL");
+    let t = c.deck.text();
+    assert!(t.contains("I(VL1_i)") && t.contains("I(VC1_s)"), "{t}");
+    if !have_ngspice() {
+        return;
+    }
+    ngrun(&c, &["R0 n m 10", "X1 m 0 WL", "V1 n 0 1", ".op"]);
+}
+
 /// `{vpwr$_digital}` (LTspice gate libraries, ~30 entries): `$` starts a comment in ngspice and cut the expression.
 #[test]
 fn dollar_inside_a_name_is_renamed() {
