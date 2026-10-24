@@ -259,6 +259,22 @@ fn t_with_trn_model_becomes_a_floating_txl_line() {
     assert!((v(&p, "v(b)") - want).abs() < 2e-3, "{} vs {want}", v(&p, "v(b)"));
 }
 
+/// SuusiTubes rectifiers: `E1 7 0 VALUE=({Ka}+{Kb}*V(1,2))* POW(V(1,2)+{EPS},{EX})` (an unbraced expression with spaces)
+/// was cut at the first space, ngspice then stopped at the half expression (~40 entries).
+#[test]
+fn unbraced_value_expression_with_spaces() {
+    let c = conv(
+        ".subckt RP 1 2 params: Ka=1m Kb=2m EPS=1 EX=1.5\nRE 7 0 1MEG\nE1 7 0 VALUE=({Ka}+{Kb}*V(1,2))* POW(V(1,2)+{EPS},{EX})\nG1 1 2 VALUE=if(V(1,2)+{EPS}>0, V(7), 0)\nR1 1 2 1T\n.ends\n",
+        "RP",
+    );
+    if !have_ngspice() {
+        return;
+    }
+    let p = ngrun(&c, &["X1 n 0 RP", "V1 n 0 1", ".op"]);
+    let want = 0.003 * 2f64.powf(1.5);
+    assert!((v(&p, "i(v1)") + want).abs() < 1e-6, "{} vs {want}", v(&p, "i(v1)"));
+}
+
 /// Micro-Cap / SIMetrix `{LEN=???}` (KiCad `spice_complete` COAX / DEVICE / SIGNAL / THERMAL, 270 entries): the
 /// parameter has no default in the vendor file, ngspice stops at the `???`. A group of several (`{R=??? C=??? K=2}`)
 /// used to be read as one parameter with the whole group as its value.

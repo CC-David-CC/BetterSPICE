@@ -2291,8 +2291,21 @@ fn after_keyword<'a>(line: &'a str, kw: &str) -> Option<(usize, &'a str)> {
 fn brace_group(s: &str) -> Option<(String, &str)> {
     let t = s.trim_start().trim_start_matches('=').trim_start();
     if !t.starts_with('{') {
-        // single token expression
-        let end = t.find(char::is_whitespace).unwrap_or(t.len());
+        // single token expression; an unbraced expression with spaces (`VALUE=({Ka}+{Kb}*V(1,2))* POW(V(1,2)+{EPS},{EX})`,
+        // LTspice) goes on while the parentheses are open or an operator ends / starts the next word
+        let ops = |c: char| "*+-/^<>?:&|=!,".contains(c);
+        let mut end = t.find(char::is_whitespace).unwrap_or(t.len());
+        loop {
+            let head = &t[..end];
+            let open = head.matches('(').count() as i32 - head.matches(')').count() as i32;
+            let rest = t[end..].trim_start();
+            let more = open > 0 || (!rest.is_empty() && !rest.contains('=') && (head.ends_with(ops) || rest.starts_with(ops)));
+            if !more || rest.is_empty() {
+                break;
+            }
+            let start = t.len() - rest.len();
+            end = rest.find(char::is_whitespace).map(|p| start + p).unwrap_or(t.len());
+        }
         return if end == 0 { None } else { Some((t[..end].to_string(), &t[end..])) };
     }
     let mut d = 0;
