@@ -257,6 +257,15 @@ target/release/bspice models convert <file.lib> <name>     # ngspice-native deck
 
 ### Rebuilding the catalog (order matters)
 
+One command does all of it: `python -I tools/model-index/rebuild.py --jobs 6` runs restore (retired entries back
+into the shards), index, reshard, validate (`--kind all --retry-broken`: new / changed ids and every broken one),
+check, global_deps, replace (with `docs/replacements/*.json`), bake and coverage; `--retire` adds the retire step
+(`retire.py`: entries still broken or encrypted, without `replacedBy` and without a pending fetch in
+`vendor-fetch.json`, move to `ui/public/catalog/broken/<kind>.json` with id, part, maker, file:line, reason and what
+was tried, summary in `library/broken/README.md`; the files in `library/raw` stay; the next rebuild restores them
+first, so a fixed entry comes back). `--skip-index`, `--from STEP`, `--only a,b`, `--bspice PATH`.
+`python -I tools/model-index/test_retire.py` tests retire / restore. The steps by hand:
+
 ```
 python -I tools/model-index/index.py --jobs 12                    # catalog shards (also bakes status + issues)
 target/release/bspice models reshard                              # status/params follow each entry's kind, stale ids dropped, fits sanitised
