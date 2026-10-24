@@ -41,6 +41,11 @@ fn warn(msg: String, fix: &str, part: &str) -> Diag {
     Diag::warning(bs_engine::codes::E_MODEL, msg, fix).with_parts([part.to_string()])
 }
 
+/// Resolve `(file, model name)` of a part (also used by the PSpice path, `crate::pspice`).
+pub(crate) fn resolve_part(p: &bs_engine::Part, base_dir: &Path, cat: &mut Option<Option<Catalog>>) -> Result<(PathBuf, String), Diag> {
+    resolve(p, base_dir, cat)
+}
+
 /// Resolve `(file, model name)` of a part.
 fn resolve(p: &bs_engine::Part, base_dir: &Path, cat: &mut Option<Option<Catalog>>) -> Result<(PathBuf, String), Diag> {
     let model = p.p.get("model").and_then(|v| v.as_str()).unwrap_or("").to_string();
@@ -460,6 +465,10 @@ pub fn estimated_points(card: &str) -> f64 {
 /// otherwise return too much). Returns `{engine, analysis, netlist, waves, diags}` or Diags.
 pub fn simulate_accurate(json: &str, analysis: &str, params: &serde_json::Value, base_dir: &Path) -> Result<serde_json::Value, Vec<Diag>> {
     let c = bs_engine::load(json)?;
+    // Cadence-encrypted vendor models: the whole circuit runs in PSpice (crate::pspice), one engine per run
+    if crate::pspice::needs_pspice(&c, base_dir) {
+        return crate::pspice::simulate_pspice(&c, analysis, params, base_dir);
+    }
     let num = |keys: &[&str]| keys.iter().find_map(|k| params.get(*k)).and_then(|v| v.as_f64().or_else(|| v.as_str().and_then(crate::text::spice_num)));
     let text = |keys: &[&str]| keys.iter().find_map(|k| params.get(*k)).and_then(|v| v.as_str()).map(|s| s.to_string());
     let first_src = || c.parts.iter().find(|p| matches!(p.kind.as_str(), "vsin" | "vdc" | "vpulse" | "isin" | "idc")).map(|p| p.id.clone());

@@ -911,7 +911,12 @@ pub fn accurate_simulate(json: &str, analysis: &str, params: &Value, base_dir: &
     let waves: crate::ngspice::NgWaves = serde_json::from_value(r.get("waves").cloned().unwrap_or(Value::Null)).map_err(|e| {
         json!([{ "severity": "Error", "code": "E_INTERNAL", "message": format!("The accurate-mode result could not be read: {e}."), "fix": "Report the circuit file; use the live engine meanwhile.", "parts": [], "at": [], "time": null }])
     })?;
-    Ok(accurate_engine_shape(analysis, &waves, r.get("diags").cloned().unwrap_or(json!([])), r.get("netlist").cloned().unwrap_or(Value::Null)))
+    let mut v = accurate_engine_shape(analysis, &waves, r.get("diags").cloned().unwrap_or(json!([])), r.get("netlist").cloned().unwrap_or(Value::Null));
+    // "pspice" when the circuit has Cadence-encrypted vendor models (bs_models::pspice), else "ngspice"
+    if let (Some(e), Some(o)) = (r.get("engine").and_then(|e| e.as_str()), v.as_object_mut()) {
+        o.insert("engine".into(), json!(e));
+    }
+    Ok(v)
 }
 
 /// ngspice vectors -> the native engine's result object.
