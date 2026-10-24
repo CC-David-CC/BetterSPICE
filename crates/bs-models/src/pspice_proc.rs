@@ -160,6 +160,12 @@ mod imp {
         out
     }
 
+    /// Is a pspice.exe of this install running (the user's PSpice, or another program's run)?
+    pub fn pspice_running(exe: &Path) -> bool {
+        let e = exe.display().to_string().to_ascii_lowercase();
+        processes().iter().any(|(_, p, _)| p.to_ascii_lowercase() == e)
+    }
+
     /// FILETIME ticks (100 ns since 1601) of now.
     pub fn now_ticks() -> u64 {
         let d = std::time::SystemTime::now().duration_since(std::time::UNIX_EPOCH).unwrap_or_default();
@@ -330,7 +336,8 @@ mod imp {
     /// Press the button labelled `label` (case-insensitive, `&` ignored) of dialog `dlg`; false when there is none.
     pub fn press(dlg: &(isize, String, Vec<(isize, String, String)>), labels: &[&str]) -> bool {
         for l in labels {
-            if let Some((h, _, _)) = dlg.2.iter().find(|(_, c, t)| c == "Button" && t.replace('&', "").eq_ignore_ascii_case(l)) {
+            let norm = |t: &str| t.replace('&', "").trim().trim_end_matches('.').to_ascii_lowercase();
+            if let Some((h, _, _)) = dlg.2.iter().find(|(_, c, t)| c == "Button" && norm(t) == norm(l)) {
                 unsafe {
                     SendMessageW(*h as HWND, BM_CLICK, 0, 0);
                 }
@@ -469,7 +476,7 @@ mod imp {
 }
 
 #[cfg(windows)]
-pub use imp::{cleanup_helpers, descendants, dialogs, finish_series, KEEP_HELPERS, now_ticks, press, private_desktop_windows, visible_windows, DESKTOP};
+pub use imp::{cleanup_helpers, descendants, dialogs, finish_series, pspice_running, KEEP_HELPERS, now_ticks, press, private_desktop_windows, visible_windows, DESKTOP};
 
 /// Run `exe args` in `cwd`, invisible, until it exits, `done()` says the job is finished, `cancel()` or `timeout`.
 /// `on_pid` receives the process id once it runs (tests check its windows). Every process of the run is gone when

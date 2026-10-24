@@ -394,6 +394,7 @@ pub fn run_batch(circs: &[Circ], per_circ: Duration, interactive: bool) -> Resul
         let mut current_k = start0;
         let stop_k = std::sync::atomic::AtomicUsize::new(usize::MAX);
         let error_stop = AtomicBool::new(false);
+        let pid_seen = std::cell::Cell::new(0u32);
         let mut done = || {
             if last_read.elapsed() < Duration::from_millis(200) {
                 return false;
@@ -405,7 +406,31 @@ pub fn run_batch(circs: &[Circ], per_circ: Duration, interactive: bool) -> Resul
                 last_change = Instant::now();
             }
             // lossy: a listing can hold Latin-1 text from a vendor file (read_to_string would fail on it forever)
-            let Ok(raw) = std::fs::read(&out_path) else { return false };
+            // no listing yet: PSpice is still reading the first circuit (or stuck before it); the circuit timeout
+            // still applies
+            let raw = std::fs::read(&out_path).unwrap_or_default();
+            // PSpice's simulation manager still lists the previous (stopped) run of this series and asks whether to
+            // stop it: our own stale run, so "Stop the simulation and run the new one" (never "use as default", which
+            // would change the user's PSpice settings)
+            #[cfg(windows)]
+            if raw.is_empty() && pid_seen.get() != 0 && !interactive && crate::pspice_proc::KEEP_HELPERS.load(Ordering::SeqCst) {
+                for d in crate::pspice_proc::dialogs(pid_seen.get()) {
+                    if d.2.iter().any(|x| x.2.contains("A simulation is currently running")) {
+                        crate::pspice_proc::press(&d, &["Stop the simulation and run the new one"]);
+                        crate::pspice_proc::press(&d, &["OK"]);
+                    }
+                }
+            }
+            if raw.is_empty() && current_started.elapsed() > per_circ {
+                if std::env::var_os("BSPICE_PSPICE_DEBUG").is_some() {
+                    #[cfg(windows)]
+                    for d in crate::pspice_proc::dialogs(pid_seen.get()) {
+                        eprintln!("pspice: no listing after {:.0} s; dialog {:?}: {:?}", per_circ.as_secs_f64(), d.1, d.2.iter().map(|x| &x.2).filter(|t| !t.is_empty()).collect::<Vec<_>>());
+                    }
+                }
+                stop_k.store(current_k, Ordering::SeqCst);
+                return true;
+            }
             let s = String::from_utf8_lossy(&raw).into_owned();
             if let Some(p) = s.rfind(&end_tag) {
                 // finished; stop once the files have not grown for a moment (the .csd is flushed last)
@@ -449,7 +474,7 @@ pub fn run_batch(circs: &[Circ], per_circ: Duration, interactive: bool) -> Resul
             false
         };
         let total = per_circ * (todo.len() as u32 + 1) + Duration::from_secs(60);
-        let ended = crate::pspice_proc::run_hidden(&exe, &["-r", "bspice.cir"], &dir, total, &|| cancel_flag(interactive), &mut done, &mut |_| {})
+        let ended = crate::pspice_proc::run_hidden(&exe, &["-r", "bspice.cir"], &dir, total, &|| cancel_flag(interactive), &mut done, &mut |p| pid_seen.set(p))
             .map_err(|e| format!("cannot start PSpice ({}): {e}", exe.display()))?;
         let out = std::fs::read(&out_path).map(|b| String::from_utf8_lossy(&b).into_owned()).unwrap_or_default();
         // PSpice runs one simulation at a time per Windows session: a second pspice.exe hands its file to the PSpice

@@ -616,6 +616,15 @@ pub fn validate_jobs(mut jobs: Vec<Job>, threads: usize, chunk: usize, quick: bo
         }
         return;
     }
+    // PSpice runs one simulation per session and validation answers its "a simulation is running" prompt: never
+    // start while someone else's PSpice runs
+    #[cfg(windows)]
+    if pspice::find_pspice().is_some_and(|e| crate::pspice_proc::pspice_running(&e)) {
+        for j in &jobs {
+            on_result(not_run(j, "Cadence-encrypted: runs only in PSpice, and PSpice is in use (close PSpice, then validate again).".into(), format!("{}:{}", j.path.display(), j.line)));
+        }
+        return;
+    }
     jobs.sort_by(|a, b| (a.path.as_os_str(), a.line).cmp(&(b.path.as_os_str(), b.line)));
     #[cfg(windows)]
     crate::pspice_proc::KEEP_HELPERS.store(true, std::sync::atomic::Ordering::SeqCst);
