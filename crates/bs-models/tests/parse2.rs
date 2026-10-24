@@ -405,6 +405,22 @@ fn model_card_with_stray_equals_and_placeholder_word() {
     assert!(v(&p, "i(v1)") < -1e-6, "{}", v(&p, "i(v1)"));
 }
 
+/// Bordodynov MCP65xx: a TABLE with a stray / missing parenthesis (`((-1,-1n)(0,0)(2.00,1n))(2.2,1))`): "TABLE has 7
+/// values; it needs (x, y) pairs".
+#[test]
+fn table_with_unbalanced_parentheses() {
+    let c = conv(
+        ".subckt TT a c\nG35 33 0 TABLE {V(a)} ((-1,-1n)(0,0)(2.00,1n))(2.2,1))\nG36 34 0 TABLE {V(a)} ((-2.2,-1)((-2.00,-1n)(0,0)(1,1n))\nR33 33 0 1\nR34 34 0 1\nR1 c 0 1\n.ends\n",
+        "TT",
+    );
+    assert!(c.unsupported().is_none(), "{:?}", c.diags);
+    if !have_ngspice() {
+        return;
+    }
+    let p = ngrun(&c, &["X1 a c TT", "V1 a 0 2", ".op"]);
+    assert!((v(&p, "v(x1.33)").abs() - 1e-9).abs() < 1e-10, "{:?}", p.v.keys().collect::<Vec<_>>());
+}
+
 /// `{vpwr$_digital}` (LTspice gate libraries, ~30 entries): `$` starts a comment in ngspice and cut the expression.
 #[test]
 fn dollar_inside_a_name_is_renamed() {

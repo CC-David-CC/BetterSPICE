@@ -2857,6 +2857,28 @@ fn convert_eg(cx: &mut Ctx, k: usize, line: &str) {
             };
             (e, rest.to_string())
         };
+        // a stray closing parenthesis after the last pair (`((-1,-1n)(0,0)(2.00,1n))(2.2,1))`, Bordodynov MCP65xx_my)
+        let list = {
+            let (mut d, mut out) = (0i32, String::with_capacity(list.len()));
+            for ch in list.chars() {
+                match ch {
+                    '(' | '{' => d += 1,
+                    ')' | '}' => {
+                        if d == 0 {
+                            continue;
+                        }
+                        d -= 1;
+                    }
+                    _ => {}
+                }
+                out.push(ch);
+            }
+            // (and an unclosed one, `((-2.2,-1)((-2.00,-1n)(0,0)(1,1n))`)
+            for _ in 0..d.max(0) {
+                out.push(')');
+            }
+            out
+        };
         let mut pts = table_points(list.trim().trim_start_matches('=').trim());
         // a bare word after the last pair (`+ VT` closing the IBIS-generated tables of the NVT4858HK models)
         if pts.len() % 2 == 1 && pts.last().map(|w| w.chars().all(|c| c.is_ascii_alphabetic())).unwrap_or(false) {
