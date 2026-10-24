@@ -2367,7 +2367,15 @@ fn convert_b(cx: &mut Ctx, k: usize, line: &str) {
 /// EPCOS SIOV varistors and Siemens inductors: about 650 catalog entries) -> ngspice `k=v` instance parameters,
 /// expressions in braces.
 fn convert_x(cx: &mut Ctx, k: usize, line: &str) {
-    let toks = split_tokens(line);
+    // the group glued to the subcircuit name (`XS1a 24 12 13 8 PSW2{RON=1e-5 ROFF=0.1 VON=-2.48 VOFF=-0.48}`,
+    // Harris / KiCad spice_complete power MOSFETs): split it off
+    let toks: Vec<String> = split_tokens(line)
+        .into_iter()
+        .flat_map(|t| match t.find('{') {
+            Some(i) if i > 0 && t.ends_with('}') && !t[..i].contains('=') && t[i..].contains('=') => vec![t[..i].to_string(), t[i..].to_string()],
+            _ => vec![t],
+        })
+        .collect();
     let group = |t: &str| t.len() > 2 && t.starts_with('{') && t.ends_with('}') && split_tokens(&t[1..t.len() - 1]).iter().all(|kv| kv.split_once('=').map(|(a, _)| !a.is_empty() && a.chars().all(|c| c.is_ascii_alphanumeric() || c == '_')).unwrap_or(false));
     if !toks.iter().skip(2).any(|t| group(t)) {
         cx.emit(k, line.to_string());

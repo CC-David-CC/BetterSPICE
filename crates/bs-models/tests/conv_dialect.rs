@@ -294,6 +294,19 @@ fn converted_entries_regressions() {
     assert!(last("v(d)").abs() < 1e-6 && t.contains("L_L2 d 0 {(1u)*(2)}"), "{}\n{t}", last("v(d)"));
 }
 
+/// A SIMetrix parameter group glued to the subcircuit name (`XS1a 24 12 13 8 PSW2{RON=1e-5 ...}`, Harris power
+/// MOSFETs in KiCad spice_complete).
+#[test]
+fn brace_group_glued_to_subckt_name() {
+    let c = conv(".subckt PSW2 1 2 3 4 params: ron=1 roff=1meg von=1 voff=0\nR1 1 2 {ron}\n.ends\n.subckt H a b\nXS1a a 0 b 0 PSW2{RON=5 ROFF=0.1 VON=-2.48 VOFF=-0.48}\n.ends\n", "H");
+    assert!(c.deck.text().contains("XS1a a 0 b 0 PSW2 RON=5"), "{}", c.deck.text());
+    if !have_ngspice() {
+        return;
+    }
+    let p = ngrun(&c, &["X1 a b H", "I1 0 a 1m", "Rb b 0 1", ".op"]);
+    assert!((v(&p, "v(a)") - 5e-3).abs() < 1e-9, "{}", v(&p, "v(a)"));
+}
+
 /// A subcircuit defined inside another one keeps its body in the extracted deck (Micro-Cap Rohm BD47xx: the
 /// nested `comp1` / `comp2` came out empty, the voltage detectors then had floating nodes).
 #[test]
