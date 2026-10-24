@@ -312,6 +312,18 @@ fn microcap_atod_dtoa_interfaces_become_bridges() {
     }
 }
 
+/// `{vpwr$_digital}` (LTspice gate libraries, ~30 entries): `$` starts a comment in ngspice and cut the expression.
+#[test]
+fn dollar_inside_a_name_is_renamed() {
+    let c = conv(".subckt DG o\n.param vpwr$_digital=5\nB1 o 0 V={vpwr$_digital}*0.5\nR1 o 0 1k\n.ends\n", "DG");
+    assert!(c.deck.text().contains("vpwr_dlr__digital") && !c.deck.text().contains("vpwr$"), "{}", c.deck.text());
+    if !have_ngspice() {
+        return;
+    }
+    let p = ngrun(&c, &["X1 o DG", ".op"]);
+    assert!((v(&p, "v(o)") - 2.5).abs() < 1e-9, "{}", v(&p, "v(o)"));
+}
+
 /// SIMetrix `iff(c, a, b)` (`tx_3B8_184` transformers): "no such function".
 #[test]
 fn simetrix_iff_is_a_ternary() {

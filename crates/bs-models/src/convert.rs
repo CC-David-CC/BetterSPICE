@@ -161,6 +161,8 @@ pub fn convert(lib: &Library, src: &Deck, dialect: &str) -> Converted {
     let src = dups.as_ref().unwrap_or(src);
     let dollars = rename_dollar_nodes(src);
     let src = dollars.as_ref().unwrap_or(src);
+    let embedded = rename_embedded_dollars(src);
+    let src = embedded.as_ref().unwrap_or(src);
     let reserved = rename_reserved_params(src);
     let src = reserved.as_ref().unwrap_or(src);
     let declared = declare_instance_params(src);
@@ -199,6 +201,9 @@ pub fn convert(lib: &Library, src: &Deck, dialect: &str) -> Converted {
     }
     if dollars.is_some() {
         cx.rule("$ node names->dlr_ ($G_ global)");
+    }
+    if embedded.is_some() {
+        cx.rule("$ inside names->_dlr_");
     }
     if reserved.is_some() {
         cx.rule("params named like numparam functions->renamed");
@@ -1121,6 +1126,32 @@ fn rename_dollar_nodes(src: &Deck) -> Option<Deck> {
         d.push(l, *o);
     }
     Some(d)
+}
+
+/// A `$` inside a name (`{vpwr$_digital}` in the LTspice gate libraries `or_and_gates.sub`, ~30 entries) starts a comment in
+/// ngspice and cuts the expression ("Undefined parameter [vpwr]"): `_dlr_`.
+fn rename_embedded_dollars(src: &Deck) -> Option<Deck> {
+    let mut any = false;
+    let mut d = empty_like(src);
+    for (l, o) in src.lines.iter().zip(src.origin.iter()) {
+        if l.contains('$') && !l.trim_start().starts_with('*') {
+            let c: Vec<char> = l.chars().collect();
+            let mut out = String::with_capacity(l.len() + 8);
+            for i in 0..c.len() {
+                let id = |x: char| x.is_ascii_alphanumeric() || x == '_';
+                if c[i] == '$' && i > 0 && id(c[i - 1]) && c.get(i + 1).map(|n| id(*n)).unwrap_or(false) {
+                    out.push_str("_dlr_");
+                    any = true;
+                } else {
+                    out.push(c[i]);
+                }
+            }
+            d.push(out, *o);
+        } else {
+            d.push(l.clone(), *o);
+        }
+    }
+    any.then_some(d)
 }
 
 /// `.model` names that read as numbers (`.model 40236 NPN(...)`, `.model 4148 D(...)`, `1616n`): an instance
