@@ -125,6 +125,41 @@ def pins_fit(a, b):
     return False  # a .model card is not replaced by a subcircuit (the pin order of the subcircuit is unknown)
 
 
+ROLE = [(re.compile(r"^(v\+|vcc\w*|vdd\w*|vp|vpos|pwr)$"), "vcc"), (re.compile(r"^(0|gnd\w*|vss\w*|vee|v-|vneg)$"), "gnd")]
+
+
+def pin_role(p):
+    """Normalised pin name for comparing two pin lists: supplies to vcc / gnd, `_i` / `_o` / `bar` / `n` decorations
+    dropped, A / IN / I / D -> in, Y / OUT / O / Q -> out (single-gate parts)."""
+    n = p.strip().lower()
+    for rx, r in ROLE:
+        if rx.match(n):
+            return r
+    n = re.sub(r"(_i|_o|_in|_out)$", "", n)
+    n = re.sub(r"(bar|_b|_n|\\)$", "b", n)
+    return {"a": "in", "i": "in", "d": "in", "y": "out", "o": "out", "q": "out"}.get(n, n)
+
+
+def generic_pins(pins):
+    """Mostly placeholder names (numbers, eSim `net-_u1-pad1_`, `?`): nothing to compare by name."""
+    return sum(bool(re.fullmatch(r"\d+|net-_\w+|n\d+|p\d+|pin\d+|\?+", p.lower())) for p in pins) * 2 >= len(pins)
+
+
+def ext_pins_ok(pa, pb, e, b):
+    """Check a mapping from another agent: the same pin count; when both name their pins, at least 70 % of the
+    normalised names in common. A side with only generic names (numbers, eSim `net-_u1-pad1_`) cannot be checked by
+    name: accepted on the pin count (the replacement is placed with its own pins)."""
+    if e["type"] == "subckt" and b["type"] == "subckt" and len(pa) != len(pb):
+        return False, f"{len(pa)} vs {len(pb)} pins"
+    if not pa or not pb or generic_pins(pa) or generic_pins(pb):
+        return True, f"{len(pb)} pins, names not comparable"
+    ra, rb = Counter(pin_role(p) for p in pa), Counter(pin_role(p) for p in pb)
+    common = sum((ra & rb).values())
+    if common < 0.7 * len(pa):
+        return False, f"pin names differ ({common}/{len(pa)} in common)"
+    return True, f"pins match by name ({common}/{len(pa)})"
+
+
 def load_status(cat):
     st = {}
     for f in glob.glob(os.path.join(cat, "model-status", "*.json")):
@@ -141,6 +176,7 @@ def main():
     ap.add_argument("--catalog", default=os.path.join(REPO, "ui", "public", "catalog"))
     ap.add_argument("--check", default=os.path.join(HERE, "check-report.json"))
     ap.add_argument("--out", default=OUT)
+    ap.add_argument("--mappings", default=os.path.join(REPO, "docs", "replacements"), help="folder of *.json mappings from other agents")
     a = ap.parse_args()
     with open(os.path.join(a.catalog, "categories.json"), encoding="utf-8") as fh:
         cats = json.load(fh)
@@ -189,6 +225,45 @@ def main():
         why = f"{'encrypted' if s == 'encrypted' else 'fails in ngspice'}; {same}{maker}, {'runs unmodified' if status[b['id']][0] == 'works' else 'runs after conversion'}"
         table[e["id"]] = {"id": b["id"], "mpn": b["mpn"], "kind": b["kind"], "origin": origin(b), "reason": why}
         counts["replaced_" + s] += 1
+    # mappings from the other agents (docs/replacements/*.json: digital.json from DIG, conv.json, bench.json, ...):
+    # used when the replacement exists, validates, and the pins check out; they win over the automatic match
+    by_id = {e["id"]: e for e in entries}
+    ext = Counter()
+    for fn in sorted(glob.glob(os.path.join(a.mappings, "*.json"))):
+        src = os.path.basename(fn)
+        with open(fn, encoding="utf-8") as fh:
+            doc = json.load(fh)
+        rows = doc.get("entries") or [dict(v, id=k) for k, v in (doc.get("replacements") or {}).items()]
+        for r in rows:
+            oid = r.get("id")
+            rid = r.get("replacedBy") if isinstance(r.get("replacedBy"), str) else (r.get("replacedBy") or {}).get("id")
+            e, b = by_id.get(oid), by_id.get(rid)
+            if not e or not b:
+                ext[f"{src}: id not in catalog"] += 1
+                continue
+            if not bad(e):
+                ext[f"{src}: original works now"] += 1
+                continue
+            if not works(b):
+                ext[f"{src}: replacement does not validate"] += 1
+                continue
+            ok, how = ext_pins_ok(e.get("pins") or r.get("pins") or [], b.get("pins") or r.get("replacement_pins") or [], e, b)
+            if not ok:
+                ext[f"{src}: pins rejected ({how})"] += 1
+                continue
+            s = "encrypted" if e.get("encrypted") or status.get(e["id"], (None,))[0] == "encrypted" else "broken"
+            if e["id"] not in table:
+                counts["replaced_" + s] += 1
+            match = r.get("match") or "listed replacement"
+            why = f"{'encrypted' if s == 'encrypted' else 'fails in ngspice'}; {match} ({src.rsplit('.', 1)[0]}), {how}, {'runs unmodified' if status[b['id']][0] == 'works' else 'runs after conversion'}"
+            table[e["id"]] = {"id": b["id"], "mpn": b["mpn"], "kind": b["kind"], "origin": origin(b), "reason": why}
+            ext[f"{src}: used ({how})"] += 1
+    agg = Counter()
+    for k, v in ext.items():
+        agg[re.sub(r" \(\)", "", re.sub(r" ?\(\d+/\d+( in common)?\)|\d+ pins, |\d+ vs \d+ pins", "", k))] += v
+    for k, v in sorted(agg.items()):
+        print(f"  {k}: {v}")
+    counts.update({f"external {k}": v for k, v in agg.items()})
     with open(a.out, "w", encoding="utf-8", newline="\n") as fh:
         json.dump({"about": "catalog id -> working replacement (tools/model-index/replace.py; baked as replacedBy by bake.py)", "counts": dict(counts),
                    "replacements": dict(sorted(table.items()))}, fh, ensure_ascii=False, indent=0, separators=(",", ":"))

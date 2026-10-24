@@ -114,6 +114,24 @@ fn sky130_geometry_is_prescaled_inside_the_pdk_only() {
 }
 
 #[test]
+fn xspice_state_files_get_an_absolute_path() {
+    // KiCad 74LS92 uses d_state(state_file=count6.txt) without shipping the file: BetterSPICE's own table is used,
+    // a file next to the library wins
+    let root = tree("state");
+    write(&root.join("dig/l.lib"), ".subckt CNT clk r q\nacount [low] clk r [q] cnt6\n.model cnt6 d_state(state_file=count6.txt reset_delay=26n)\n.ends\n\
+.subckt OWN clk r q\nacount [low] clk r [q] own\n.model own d_state(state_file=mine.txt)\n.ends\n");
+    write(&root.join("dig/mine.txt"), "0 0s 0 -> 0\n");
+    let (_, d) = deck_of(&root.join("dig/l.lib"), "CNT");
+    let t = d.text();
+    let line = t.lines().find(|l| l.contains("d_state")).unwrap();
+    assert!(line.contains("bspice-xspice-state/count6.txt\""), "{line}");
+    let p = line.split('"').nth(1).unwrap();
+    assert!(std::fs::read_to_string(p).unwrap().contains("5 0s 1s 1s 0 -> 0"));
+    let (_, d) = deck_of(&root.join("dig/l.lib"), "OWN");
+    assert!(d.text().contains("dig/mine.txt\""), "{}", d.text());
+}
+
+#[test]
 fn resolution_is_the_same_on_a_reused_library() {
     // validation workers keep one Library per file: a later entry must see the same binding, and a name bound to a
     // dependency file must not leak into plain lookups

@@ -193,6 +193,49 @@ fn pdk_params_wanted(lib: &Library, d: &Deck) -> Vec<String> {
         .collect()
 }
 
+/// XSPICE `d_state` tables BetterSPICE ships for libraries that reference a state file without including it (KiCad
+/// Digital Logic `74LS92` / `74LS93` / `74LS393` / `74HC393`: count1, count6, count8, count16; generated from the
+/// datasheet count sequences in the ngspice d_state format).
+const STATE_FILES: &[(&str, &str)] = &[
+    ("count1.txt", include_str!("../data/xspice-state/count1.txt")),
+    ("count6.txt", include_str!("../data/xspice-state/count6.txt")),
+    ("count8.txt", include_str!("../data/xspice-state/count8.txt")),
+    ("count16.txt", include_str!("../data/xspice-state/count16.txt")),
+];
+
+/// A `d_state` model card whose `state_file=` is relative: ngspice reads it relative to its working folder, never the
+/// vendor file's, so the card gets the absolute path of the file next to the vendor library, or of BetterSPICE's own
+/// table ([`STATE_FILES`], written to the temp folder). None when nothing changes.
+fn state_file_fixed(lib: &Library, file: usize, card: &str) -> Option<String> {
+    let low = card.to_ascii_lowercase();
+    if !low.contains("d_state") {
+        return None;
+    }
+    let k = low.find("state_file")?;
+    let rest = &card[k..];
+    let eq = rest.find('=')?;
+    let after = rest[eq + 1..].trim_start();
+    let val: String = after.chars().take_while(|c| !c.is_whitespace() && *c != ')').collect();
+    let name = val.trim_matches('"');
+    if name.is_empty() || std::path::Path::new(name).is_absolute() {
+        return None;
+    }
+    let next_to = lib.files[file].path.parent().map(|d| d.join(name)).filter(|p| p.is_file());
+    let path = next_to.or_else(|| {
+        let (_, text) = STATE_FILES.iter().find(|(n, _)| n.eq_ignore_ascii_case(name))?;
+        let dir = std::env::temp_dir().join("bspice-xspice-state");
+        std::fs::create_dir_all(&dir).ok()?;
+        let p = dir.join(name.to_ascii_lowercase());
+        if std::fs::read_to_string(&p).ok().as_deref() != Some(*text) {
+            std::fs::write(&p, text).ok()?;
+        }
+        Some(p)
+    })?;
+    let abs = path.to_string_lossy().replace('\\', "/");
+    let start = k + eq + 1 + (rest[eq + 1..].len() - after.len());
+    Some(format!("{}\"{}\"{}", &card[..start], abs, &card[start + val.len()..]))
+}
+
 /// Functions, keywords and device / analysis words of SPICE cards and expressions (never PDK parameters).
 const EXPR_WORDS: &[&str] = &[
     "abs", "sqrt", "exp", "log", "ln", "log10", "pow", "pwr", "min", "max", "sin", "cos", "tan", "atan", "asin", "acos", "sinh", "cosh", "tanh", "if", "temper", "temp", "time", "pi",
@@ -403,7 +446,7 @@ pub fn closure(lib: &Library, root: DefRef) -> Deck {
         let m = &lib.models[i];
         // a model defined inside a subcircuit is emitted at top level when it is the root itself
         if m.parent.is_none() || root == DefRef::Model(i) {
-            deck.push(m.card.clone(), Some((m.file, m.line)));
+            deck.push(state_file_fixed(lib, m.file, &m.card).unwrap_or_else(|| m.card.clone()), Some((m.file, m.line)));
         }
     }
     // dependencies first (reverse discovery order)
@@ -419,6 +462,10 @@ pub fn closure(lib: &Library, root: DefRef) -> Deck {
             let w = c.text.split_whitespace().next().unwrap_or("").to_ascii_lowercase();
             if matches!(w.as_str(), ".include" | ".inc") || (w == ".lib" && c.text.split_whitespace().count() >= 2) {
                 deck.push(format!("* {} (inlined by bspice)", c.text), Some((c.file, c.line)));
+                continue;
+            }
+            if let Some(t) = state_file_fixed(lib, c.file, &c.text) {
+                deck.push(t, Some((c.file, c.line)));
                 continue;
             }
             match pdk_scaled(lib, c.file, &c.text) {
