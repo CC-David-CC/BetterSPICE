@@ -756,6 +756,27 @@ def dedupe(entries, stats):
     return [e for i, e in enumerate(entries) if i not in drop]
 
 
+KIND_OVERRIDES = os.path.join(HERE, "kind-overrides.json")
+
+
+def apply_kind_overrides(entries, path):
+    """kind-overrides.json (written by rekind.py): entries that run but whose kind's bench found no behaviour of that
+    kind in any pin order, supply, polarity or gate drive are filed under `other`. Returns how many entries moved."""
+    if not os.path.isfile(path):
+        return 0
+    with open(path, encoding="utf-8") as fh:
+        ov = json.load(fh).get("overrides", {})
+    n = 0
+    for e in entries:
+        o = ov.get(e["id"])
+        if o and o.get("kind") and o["kind"] != e["kind"] and e["kind"] == o.get("was", e["kind"]):
+            e["kind"] = o["kind"]
+            n += 1
+    if n:
+        print(f"kind overrides: {n} entries filed under {sorted({o['kind'] for o in ov.values()})} (kind-overrides.json)")
+    return n
+
+
 def _scan_job(job):
     """Worker: one file -> (entries, stats). Top level so multiprocessing can pickle it."""
     name, root, path = job
@@ -820,6 +841,7 @@ def main():
         seen[e["id"]] += 1
         if seen[e["id"]] > 1:
             e["id"] += f"-{seen[e['id']]}"
+    apply_kind_overrides(entries, KIND_OVERRIDES)
     # fragments leave the user-facing catalog (fragments.json lists them; the resolver finds them by name)
     fragments = [e for e in entries if "_frag" in e]
     entries = [e for e in entries if "_frag" not in e]
