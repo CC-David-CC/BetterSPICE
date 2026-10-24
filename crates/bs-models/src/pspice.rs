@@ -528,7 +528,14 @@ fn probe_cards(vars: &[String]) -> Vec<String> {
 
 /// A PSpice circuit of a class bench: `.LIB` of the vendor file, the bench, every node and source current probed.
 pub fn bench_circ(b: &Bench, lib_file: &Path, prefix: char, model: &str) -> Circ {
-    let mut l = vec![format!(".LIB \"{}\"", plain(lib_file)), format!(".OPTIONS RELTOL={} ITL1=500 ITL2=200 ITL4=40 NUMDGT=8 NOBIAS ADVCONV", fmt_num(b.reltol.max(1e-6)))];
+    bench_circ_libs(b, &[lib_file.to_path_buf()], prefix, model)
+}
+
+/// [`bench_circ`] with several `.LIB` files: the model's own first, then the files of dependencies it uses but does
+/// not define (found by `crate::resolve`, as the ngspice benches use them).
+pub fn bench_circ_libs(b: &Bench, libs: &[PathBuf], prefix: char, model: &str) -> Circ {
+    let mut l: Vec<String> = libs.iter().map(|f| format!(".LIB \"{}\"", plain(f))).collect();
+    l.extend([ format!(".OPTIONS RELTOL={} ITL1=500 ITL2=200 ITL4=40 NUMDGT=8 NOBIAS ADVCONV", fmt_num(b.reltol.max(1e-6)))]);
     let mut nodes: Vec<String> = vec![];
     let mut cur: Vec<String> = vec![];
     let add = |n: &str, nodes: &mut Vec<String>| {

@@ -42,6 +42,8 @@ enum Stage {
 struct Entry {
     job: Job,
     file: PathBuf,
+    /// `.LIB` files: the model's own, then those of the dependencies the resolver found.
+    libs: Vec<PathBuf>,
     name: String,
     pins: Vec<String>,
     at: String,
@@ -125,6 +127,13 @@ fn prepare(job: Job, libs: &mut HashMap<PathBuf, Library>, quick: bool) -> Resul
         return Err(Outcome::broken(&job, format!("No .model / .subckt `{}` at {}:{}.", job.mpn, lib.display(fid), job.line), format!("{}:{}", lib.display(fid), job.line)));
     };
     let deck = crate::deck::closure_full(lib, def);
+    let mut libs_used: Vec<PathBuf> = vec![path.clone()];
+    for r in &deck.resolved {
+        let f = lib.files[r.file].path.clone();
+        if !libs_used.contains(&f) {
+            libs_used.push(f);
+        }
+    }
     let at = deck.encrypted.as_ref().map(|(f, l, _)| format!("{}:{l}", lib.display(*f))).unwrap_or_else(|| format!("{}:{}", lib.display(fid), job.line));
     match &deck.encrypted {
         Some((_, _, m)) if pspice::is_cdnenc(m) => {}
@@ -192,26 +201,26 @@ fn prepare(job: Job, libs: &mut HashMap<PathBuf, Library>, quick: bool) -> Resul
         Stage::Generic { .. } if matches!(def, DefRef::Model(_)) => Stage::Discrete { sets: vec![(class, discrete(class, None).into_iter().take(1).collect())], prefix: class.prefix(), perm: None },
         s => s,
     };
-    Ok(Entry { file: path, name, pins, at, stage, circs: vec![], tags: vec![], started: Instant::now(), out: None, class_err: None, job })
+    Ok(Entry { file: path, libs: libs_used, name, pins, at, stage, circs: vec![], tags: vec![], started: Instant::now(), out: None, class_err: None, job })
 }
 
 /// The circuits of the entry's current phase.
 fn plan(e: &mut Entry) {
     let mut circs = vec![];
     let mut tags = vec![];
-    let f = e.file.clone();
+    let f = e.libs.clone();
     let name = e.name.clone();
     match &e.stage {
         Stage::Generic { npins } => {
             for b in ic::generic_bench(*npins) {
-                circs.push(pspice::bench_circ(&b, &f, 'X', &name));
+                circs.push(pspice::bench_circ_libs(&b, &f, 'X', &name));
                 tags.push("op".into());
             }
         }
         Stage::Discrete { sets, prefix, .. } => {
             for (k, (_, bs)) in sets.iter().enumerate() {
                 for b in bs {
-                    circs.push(pspice::bench_circ(b, &f, *prefix, &name));
+                    circs.push(pspice::bench_circ_libs(b, &f, *prefix, &name));
                     tags.push(format!("{k}"));
                 }
             }
@@ -220,7 +229,7 @@ fn plan(e: &mut Entry) {
             0 => {
                 for vs in [5.0, 15.0, 2.5] {
                     for (k, r) in cands.iter().enumerate() {
-                        circs.push(pspice::bench_circ(&ic::opamp_benches(r, vs, 1e-3)[0], &f, 'X', &name));
+                        circs.push(pspice::bench_circ_libs(&ic::opamp_benches(r, vs, 1e-3)[0], &f, 'X', &name));
                         tags.push(format!("{vs}|{k}"));
                     }
                 }
@@ -229,7 +238,7 @@ fn plan(e: &mut Entry) {
                 let (vs, r) = pick.clone().unwrap();
                 let b = ic::opamp_benches(&r, vs, 1e-3);
                 for x in &b[1..3] {
-                    circs.push(pspice::bench_circ(x, &f, 'X', &name));
+                    circs.push(pspice::bench_circ_libs(x, &f, 'X', &name));
                     tags.push(x.name.clone());
                 }
             }
@@ -238,14 +247,14 @@ fn plan(e: &mut Entry) {
                 let m = ic::opamp_measures(plots, vs);
                 let gbw = m.get("gbw").copied().unwrap_or(1e6);
                 let t_step = (20.0 / gbw).clamp(2e-6, 20e-3).max(4.0 / m.get("slew").copied().unwrap_or(1e9));
-                circs.push(pspice::bench_circ(&ic::opamp_benches(&r, vs, t_step)[3], &f, 'X', &name));
+                circs.push(pspice::bench_circ_libs(&ic::opamp_benches(&r, vs, t_step)[3], &f, 'X', &name));
                 tags.push(format!("{t_step}"));
             }
         },
         Stage::Comparator { cands } => {
             for (k, r) in cands.iter().enumerate() {
                 for b in ic::comparator_benches(r) {
-                    circs.push(pspice::bench_circ(&b, &f, 'X', &name));
+                    circs.push(pspice::bench_circ_libs(&b, &f, 'X', &name));
                     tags.push(format!("{k}"));
                 }
             }
@@ -253,20 +262,20 @@ fn plan(e: &mut Entry) {
         Stage::Regulator { cands, phase, pick, plots } => {
             if *phase == 0 {
                 for (k, r) in cands.iter().enumerate() {
-                    circs.push(pspice::bench_circ(&ic::regulator_benches(r, 15.0, 8.0)[0], &f, 'X', &name));
+                    circs.push(pspice::bench_circ_libs(&ic::regulator_benches(r, 15.0, 8.0)[0], &f, 'X', &name));
                     tags.push(format!("{k}"));
                 }
             } else {
                 let r = pick.clone().unwrap();
                 let vout = ic::regulator_measures(plots).get("vout").copied().unwrap_or(5.0);
-                circs.push(pspice::bench_circ(&ic::regulator_benches(&r, 15.0, (vout + 3.0).min(15.0))[1], &f, 'X', &name));
+                circs.push(pspice::bench_circ_libs(&ic::regulator_benches(&r, 15.0, (vout + 3.0).min(15.0))[1], &f, 'X', &name));
                 tags.push("load".into());
             }
         }
         Stage::Reference { cands } => {
             for (k, r) in cands.iter().enumerate() {
                 for b in ic::reference_benches(r) {
-                    circs.push(pspice::bench_circ(&b, &f, 'X', &name));
+                    circs.push(pspice::bench_circ_libs(&b, &f, 'X', &name));
                     tags.push(format!("{k}"));
                 }
             }
@@ -479,7 +488,16 @@ fn comparator_ok(m: &BTreeMap<String, f64>) -> bool {
 /// Generic entries of one file in one circuit: each instance on its own nets (`g<k>_<pin>`), every pin to ground
 /// through 1 MΩ. Returns the circuit.
 fn combined_generic(file: &std::path::Path, es: &[&Entry]) -> Circ {
-    let mut l = vec![format!(".LIB \"{}\"", pspice::plain(file)), ".OPTIONS ITL1=500 ITL2=200 NUMDGT=8 NOBIAS ADVCONV".into()];
+    let mut files: Vec<PathBuf> = vec![file.to_path_buf()];
+    for e in es {
+        for f in &e.libs {
+            if !files.contains(f) {
+                files.push(f.clone());
+            }
+        }
+    }
+    let mut l: Vec<String> = files.iter().map(|f| format!(".LIB \"{}\"", pspice::plain(f))).collect();
+    l.push(".OPTIONS ITL1=500 ITL2=200 NUMDGT=8 NOBIAS ADVCONV".into());
     let mut first_node = None;
     for (k, e) in es.iter().enumerate() {
         let n = e.pins.len().max(1);
@@ -510,7 +528,7 @@ fn run_chunk(entries: &mut [Entry], per_circ: Duration) {
     let multi: Vec<(PathBuf, Vec<usize>)> = groups.into_iter().filter(|(_, v)| v.len() > 1).collect();
     if !multi.is_empty() {
         let circs: Vec<Circ> = multi.iter().map(|(f, idx)| combined_generic(f, &idx.iter().map(|&i| &entries[i]).collect::<Vec<_>>())).collect();
-        if let Ok(rs) = pspice::run_batch(&circs, per_circ * 4, false) {
+        if let Ok(rs) = pspice::run_batch(&circs, per_circ, false) {
             for ((_, idx), r) in multi.iter().zip(rs.iter()) {
                 if ok_run(r) {
                     for &i in idx {
