@@ -566,8 +566,18 @@ fn run_chunk(entries: &mut [Entry], per_circ: Duration) {
         let mut span: Vec<(usize, usize, usize)> = vec![];
         for &i in &live {
             let a = all.len();
+            // a generic (operating-point) entry is grouped with the other entries of its file: when PSpice does not get
+            // through one of them in time, the file's others are skipped too (one slow library cost a restart per entry)
+            let g = if matches!(entries[i].stage, Stage::Generic { .. }) {
+                use std::hash::{Hash, Hasher};
+                let mut h = std::collections::hash_map::DefaultHasher::new();
+                entries[i].file.hash(&mut h);
+                (h.finish() as usize) | (1usize << (usize::BITS - 1))
+            } else {
+                i
+            };
             all.extend(entries[i].circs.iter().cloned().map(|mut c| {
-                c.group = Some(i);
+                c.group = Some(g);
                 c
             }));
             span.push((i, a, all.len()));
