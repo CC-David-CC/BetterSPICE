@@ -85,7 +85,8 @@ def bake(cat, check=None, quiet=False, replacements=os.path.join(HERE, "replacem
                 elif check:
                     e.pop("issue", None)
                 # a working copy of the same part stands in for a broken / encrypted entry (replace.py)
-                r = repl.get(e["id"]) if s in ("b", "e") or e.get("issue") or e.get("encrypted") else None
+                # (not for "p": a PSpice-verified encrypted entry runs as it is)
+                r = repl.get(e["id"]) if s != "p" and (s in ("b", "e") or e.get("issue") or e.get("encrypted")) else None
                 if r:
                     e["replacedBy"] = r
                     counts["replaced"] += 1

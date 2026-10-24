@@ -1,0 +1,22 @@
+{
+ "generated": "2026-10-24T15:59:28Z",
+ "total": 10952,
+ "kinds": {
+  "comparator": 197,
+  "diode": 173,
+  "jfet": 18,
+  "led": 4,
+  "logic": 255,
+  "nmos": 1097,
+  "npn": 78,
+  "opamp": 899,
+  "other": 6687,
+  "pmos": 218,
+  "pnp": 28,
+  "reference": 43,
+  "regulator": 1232,
+  "schottky": 2,
+  "timer": 3,
+  "zener": 18
+ }
+}

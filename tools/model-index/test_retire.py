@@ -39,7 +39,7 @@ class RetireRestore(unittest.TestCase):
         self.write("categories.json", {"total": 8, "kinds": {"opamp": 8}, "files": {"opamp": ["models-opamp.json"]}, "sources": {"raw": {"root": self.raw}},
                                        "status_counts": {}})
         st = {"a1": {"s": "works"}, "b1": {"s": "broken", "reason": "unknown subckt; converted deck, op bench: Error"},
-              "b2": {"s": "broken", "reason": "x"}, "b3": {"s": "broken", "reason": "y"}, "e1": {"s": "encrypted", "reason": "$CDNENCSTART"},
+              "b2": {"s": "broken", "reason": "x"}, "b3": {"s": "broken", "reason": "y", "engine": "pspice", "sim": "pspice"}, "e1": {"s": "encrypted", "reason": "$CDNENCSTART"},
               "p1": {"s": "encrypted", "engine": "pspice"}, "r1": {"s": "broken"}, "c1": {"s": "converted"}}
         self.write("model-status/opamp.json", {"kind": "opamp", "models": st})
 
@@ -68,7 +68,10 @@ class RetireRestore(unittest.TestCase):
         # part with a vendor fetch still pending go
         self.assertEqual(self.ids(), {"a1", "c1", "p1", "b2"})
         self.assertEqual({r["id"] for r in out["opamp"]}, {"b1", "b3", "e1", "r1"})
-        b = self.read("broken/opamp.json")
+        # a PSpice failure (b3 carries engine "pspice") goes too; the records stay out of the app's catalog folder
+        with open(os.path.join(self.broken, "catalog", "opamp.json"), encoding="utf-8") as fh:
+            b = json.load(fh)
+        self.assertFalse(os.path.exists(os.path.join(self.cat, "broken")))
         r = next(x for x in b["entries"] if x["id"] == "b1")
         self.assertEqual((r["at"], r["maker"], r["status"]), ("acme/BROKEN1.lib:1", "ACME", "broken"))
         self.assertTrue(any("also failed" in t for t in r["tried"]))
@@ -89,7 +92,7 @@ class RetireRestore(unittest.TestCase):
         self.run_retire()
         self.assertEqual(R.restore(self.cat, broken_dir=self.broken, quiet=True), 4)
         self.assertEqual(len(self.ids()), 8)
-        self.assertFalse(os.path.exists(os.path.join(self.cat, "broken", "opamp.json")))
+        self.assertFalse(os.path.exists(os.path.join(self.broken, "catalog", "opamp.json")))
         self.assertFalse(os.path.exists(os.path.join(self.broken, "files")))
         self.assertEqual(self.read("categories.json")["total"], 8)
         # b1 runs after a later fix: it stays, and so does r1, whose replacement is b1

@@ -167,7 +167,7 @@ def load_status(cat):
             continue
         with open(f, encoding="utf-8") as fh:
             for k, v in json.load(fh).get("models", {}).items():
-                st[k] = (v.get("s"), v.get("reason") or "")
+                st[k] = (v.get("s"), v.get("reason") or "", v.get("sim"))
     return st
 
 
@@ -201,8 +201,10 @@ def main():
         return s in ("works", "converted") and not e.get("encrypted") and e["id"] not in issues
 
     def bad(e):
-        s = status.get(e["id"], (None, ""))[0]
-        return s in ("broken", "encrypted") or e.get("encrypted") or e["id"] in issues
+        st = status.get(e["id"], (None, "", None))
+        if st[0] == "works" and st[2] == "pspice":
+            return False  # Cadence-encrypted, verified in PSpice: Simulate runs the vendor model, no stand-in
+        return st[0] in ("broken", "encrypted") or e.get("encrypted") or e["id"] in issues
 
     table = {}
     counts = Counter()
@@ -233,10 +235,14 @@ def main():
         src = os.path.basename(fn)
         with open(fn, encoding="utf-8") as fh:
             doc = json.load(fh)
-        rows = doc.get("entries") or [dict(v, id=k) for k, v in (doc.get("replacements") or {}).items()]
+        # rows come as a list of records with `id`, or a map id -> record, under `entries` or `replacements`
+        raw = doc.get("entries") or doc.get("replacements") or []
+        rows = [dict(v, id=k) for k, v in raw.items()] if isinstance(raw, dict) else raw
         for r in rows:
             oid = r.get("id")
-            rid = r.get("replacedBy") if isinstance(r.get("replacedBy"), str) else (r.get("replacedBy") or {}).get("id")
+            # the target is `replacedBy` (DIG) or `replacement` (BENCH, CONV): an id, or a record with `id`
+            to = r.get("replacedBy") or r.get("replacement")
+            rid = to if isinstance(to, str) else (to or {}).get("id")
             e, b = by_id.get(oid), by_id.get(rid)
             if not e or not b:
                 ext[f"{src}: id not in catalog"] += 1

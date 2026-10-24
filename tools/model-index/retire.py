@@ -5,7 +5,7 @@ Owner's rule ("whatever we can't run needs to be removed from the app, encrypted
 catalog only if it runs: model-status works / converted (ngspice), works through PSpice (agent PSP's marker
 `engine: "pspice"`), or its `replacedBy` runs. Everything else, encrypted entries included, is retired.
 Retired entries leave the user-facing shards (ui/public/catalog/models-*.json; categories.json counts follow) and are
-written to ui/public/catalog/broken/<kind>.json (id, mpn, maker, source file:line, final reason, what was tried, the
+written to library/broken/catalog/<kind>.json (id, mpn, maker, source file:line, final reason, what was tried, the
 original entry), library/broken/index.csv (one row per entry) and library/broken/README.md (summary); a copy of each
 retired entry's model file goes to library/broken/files/<source>/<same path>. Originals (library/raw, the KiCad
 library, the LTspice install) are never moved or deleted.
@@ -96,6 +96,9 @@ def runs(s):
         return False
     if s.get("s") in RUNS:
         return True
+    # broken-in-PSpice records carry engine "pspice" too: only a PSpice pass counts
+    if s.get("s") == "broken":
+        return False
     eng = s.get("engine")
     return eng == "pspice" or (isinstance(eng, dict) and eng.get("engine") == "pspice" and eng.get("pass", True))
 
@@ -138,9 +141,9 @@ def restore(cat, broken_dir=os.path.join(REPO, "library", "broken"), quiet=False
     """Put every retired entry back into its kind's shard (the last shard of the kind) and drop the file copies; the
     next retire judges every entry again."""
     cats, files = shard_files(cat)
-    bdir = os.path.join(cat, "broken")
     n = 0
-    for p in glob.glob(os.path.join(bdir, "*.json")):
+    # records live in library/broken/catalog (outside the app); ui/public/catalog/broken is the old place
+    for p in glob.glob(os.path.join(records_dir(broken_dir), "*.json")) + glob.glob(os.path.join(cat, "broken", "*.json")):
         doc = load_json(p, {})
         kind = doc.get("kind") or os.path.splitext(os.path.basename(p))[0]
         back = [r["entry"] for r in doc.get("entries", []) if r.get("entry")]
@@ -166,13 +169,18 @@ def restore(cat, broken_dir=os.path.join(REPO, "library", "broken"), quiet=False
     for f in ("index.csv",):
         if os.path.isfile(os.path.join(broken_dir, f)):
             os.remove(os.path.join(broken_dir, f))
-    recount(cat, cats)
+    recount(cat, cats, broken_dir)
     if not quiet:
         print(f"restored {n} retired entries into the shards")
     return n
 
 
-def recount(cat, cats):
+def records_dir(broken_dir):
+    """Retired catalog records: next to the README and index.csv, not under ui/public (the app ships that)."""
+    return os.path.join(broken_dir, "catalog")
+
+
+def recount(cat, cats, broken_dir=os.path.join(REPO, "library", "broken")):
     """categories.json counts follow the shards: total, per kind, per status (st), encrypted."""
     kinds, st, enc = Counter(), Counter(), 0
     for k, fs in cats["files"].items():
@@ -190,7 +198,7 @@ def recount(cat, cats):
         for k in ("w", "c", "e", "b", "none"):
             sc[k] = st.get(k, 0)
         sc["replaced"] = sum(1 for k2, fs in cats["files"].items() for f in fs for e in load_json(os.path.join(cat, f), []) if e.get("replacedBy"))
-    broken = load_json(os.path.join(cat, "broken", "_summary.json"), None)
+    broken = load_json(os.path.join(records_dir(broken_dir), "_summary.json"), None)
     cats["retired"] = broken.get("total", 0) if broken else 0
     save_json(os.path.join(cat, "categories.json"), cats, compact=False)
 
@@ -226,9 +234,9 @@ def retire(cat, manifest=os.path.join(HERE, "vendor-fetch.json"), fetched=(os.pa
     n = sum(len(v) for v in out.values())
     if not dry_run:
         for kind, rows in out.items():
-            save_json(os.path.join(cat, "broken", f"{kind}.json"), {"kind": kind, "generated": now, "count": len(rows), "entries": rows})
-        save_json(os.path.join(cat, "broken", "_summary.json"), {"generated": now, "total": n, "kinds": {k: len(v) for k, v in out.items()}}, compact=False)
-        recount(cat, cats)
+            save_json(os.path.join(records_dir(broken_dir), f"{kind}.json"), {"kind": kind, "generated": now, "count": len(rows), "entries": rows})
+        save_json(os.path.join(records_dir(broken_dir), "_summary.json"), {"generated": now, "total": n, "kinds": {k: len(v) for k, v in out.items()}}, compact=False)
+        recount(cat, cats, broken_dir)
         write_readme(os.path.join(broken_dir, "README.md"), out, now)
         write_index(os.path.join(broken_dir, "index.csv"), out)
         if copy_files:
@@ -286,7 +294,7 @@ def write_readme(path, out, now):
              "replacement search, vendor fetch). They are out of the library. Copies of their model files are in `library/broken/files/`, "
              "one row per entry in `library/broken/index.csv`; the originals in `library/raw` are untouched. "
              "The machine-readable records (id, part, maker, file:line, reason, what was tried, the original catalog entry) are in "
-             "`ui/public/catalog/broken/<kind>.json`. A later rebuild restores every entry first and retires it again only if it still fails.", ""]
+             "`library/broken/catalog/<kind>.json`. A later rebuild restores every entry first and retires it again only if it still fails.", ""]
     tot = sum(len(v) for v in out.values())
     lines += [f"**{tot} entries retired.**", "", "| kind | retired | top causes |", "|---|---|---|"]
     for k, rows in sorted(out.items(), key=lambda x: -len(x[1])):
@@ -298,7 +306,7 @@ def write_readme(path, out, now):
         for r in rows[:15]:
             lines.append(f"- `{r['mpn']}` ({r['maker'] or 'unknown maker'}), {r['source']}/{r['at']}: {r['status']}: {re.sub(r'[|`]', ' ', r['reason'])[:180]}")
         if len(rows) > 15:
-            lines.append(f"- ... {len(rows) - 15} more in `ui/public/catalog/broken/{k}.json`")
+            lines.append(f"- ... {len(rows) - 15} more in `catalog/{k}.json`")
         lines.append("")
     with open(path, "w", encoding="utf-8", newline="\n") as fh:
         fh.write("\n".join(lines))
