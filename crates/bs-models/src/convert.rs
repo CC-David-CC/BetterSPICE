@@ -370,6 +370,8 @@ pub fn convert(lib: &Library, src: &Deck, dialect: &str) -> Converted {
         cx.out.deck.origin.insert(0, None);
         cx.rule("sky130 .option scale=1.0u");
     }
+    // BENCH hook: ngspice-intolerant vendor values (BV=0, 0/0 divisors), see repair.rs
+    crate::repair::repair(&mut cx.out);
     cx.out
 }
 

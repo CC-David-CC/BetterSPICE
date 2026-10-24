@@ -33,6 +33,16 @@ impl Plot {
     pub fn cget(&self, name: &str) -> Option<&Vec<(f64, f64)>> {
         self.c.get(&name.to_ascii_lowercase())
     }
+    /// Reverse the point order (a DC sweep run from the other end, turned back).
+    pub fn reverse(&mut self) {
+        self.x.reverse();
+        for v in self.v.values_mut() {
+            v.reverse();
+        }
+        for v in self.c.values_mut() {
+            v.reverse();
+        }
+    }
 }
 
 #[derive(Clone, Debug)]

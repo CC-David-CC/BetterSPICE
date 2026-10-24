@@ -456,6 +456,7 @@ pub fn closure(lib: &Library, root: DefRef) -> Deck {
             continue; // emitted inside its parent body
         }
         deck.push(s.header.clone(), Some((s.file, s.line)));
+        // nested `.subckt` cards are already part of every enclosing body (parser), so no recursion here
         for c in &s.body {
             // `.include` inside a body (eSim): the closure inlines what it defines, and the relative path would not
             // resolve from the bench deck's folder anyway

@@ -120,17 +120,62 @@ Benches (all in `bench.rs` / `ic.rs`):
 |---|---|---|
 | diode (D, 2-pin diode subckts) | forward: 0–5 V through 1 Ω; reverse: 0 to −(1.3·BV+5) V (or −100 V) through 100 Ω | `vf_1m`, `vf_10m`, `vf_100m`, `vf_1`, `ir_5v`, `vbr_1m` |
 | BJT | Gummel (Vce = 2 V, Vbe 0.2–1 V); output (Ib = 100 µA, Vce 0–10 V) | `vbe_1m`, `hfe_1m`, `hfe_10m`, `ic_ib100u_5v`, `vaf_est` |
-| MOSFET (level x, VDMOS, 3-pin subckts) | transfer (Vds = 5 V, or 10 V for VDMOS / subckts); output (Vgs = 5 V or 10 V) | `vth_10u` / `vth_250u`, `id_max_vgs`, `rds_on` (at Vds = 0.1 V) |
+| MOSFET `.model` (level x, VDMOS) | transfer (Vds = 5 V, or 10 V for VDMOS); output (Vgs = 5 V or 10 V; VDMOS cards with `ksubthres` are driven below ngspice's exp() overflow, see below) | `vth_10u` / `vth_250u`, `id_max_vgs`, `rds_on` (at Vds = 0.1 V) |
+| MOSFET subckt (power macros) | transfer: drain fed from 10 V through 10 Ω, Vgs 0–10 V; output: Vgs = 10 V, Vds 0–2 V; both polarities tried; thermal boundary pins (`Tcase`, `Tsolder_joint`, `Tamb`, ...) at 25 V = 25 °C, `Tj` on 1 MΩ | same |
 | JFET | transfer (Vds = 10 V, Vgs −10–0 V); output (Vgs = 0) | `idss`, `vgs_off` (1 % of Idss) |
-| op-amp | unity buffer DC sweep (±Vs + 0.5 V, 10 kΩ load), open loop (1 GH feedback, 1 kF to ground: DC closed, AC open), open-loop Zout, ±1 V step (length from GBW and slew); ±5 V, then ±15 V, then ±2.5 V | `vos`, `iq`, `vout_max/min`, `headroom`, `a0_db`, `gbw`, `pm`, `zout`, `slew`, `vs` |
-| comparator | single 5 V, In− = 2.5 V, 10 kΩ pull-up: threshold sweep and a 2.4 -> 2.6 V step | `vth`, `vol`, `voh`, `iq`, `tpd` |
-| regulator | line (0–15 V, 500 Ω, LM317 240/720 Ω divider when an ADJ pin exists); load (0–100 mA at Vout + 3 V) | `vout`, `vdo`, `line_reg`, `iq`, `rout` |
-| reference | shunt (2.2 kΩ from a 0–15 V sweep, ref to cathode) or series (input sweep, 10 kΩ load) | `vref`, `rout` / `line_reg` |
+| op-amp | unity buffer DC sweep (rails + 0.5 V, 10 kΩ load), open loop (1 GH feedback, 1 kF to ground: DC closed, AC open), open-loop Zout, step (length from GBW and slew); supplies ±5, ±15, ±2.5 V, single 0–5 V, ±0.9 V, ±40 V, input at mid-supply | `vos`, `iq`, `vout_max/min` (from mid-supply), `headroom`, `a0_db`, `gbw`, `pm`, `zout`, `slew`, `vs`, `single_supply` |
+| comparator | supplies 5 V, ±5 V, 12 V, 3.3 V, 1.8 V; In− at mid-supply (0 V split), 10 kΩ pull-up to V+ (open-drain outputs): threshold sweep ±0.5 V and a ±0.1 V step | `vth`, `vol`, `voh`, `iq`, `tpd`, `vp`, `vn` |
+| regulator | line (0 to ±15 V, 500 Ω, LM317 240/720 Ω divider on an ADJ / FB pin); load (0–100 mA at Vout + 3 V); pins by name: EN / CE / SHDN to the input, active-low enables (`ON/OFF`-bar, `INH`, `EN_N`) to ground, `SENSE` to the output, power-good / flag pulled up 100 kΩ, SS / NR / BYP floating (1 GΩ), numbered copies (`VIN_0`, `GND2`) share the role | `vout`, `vdo`, `line_reg`, `iq`, `rout`, `vnom`, `negative` |
+| reference | shunt (2.2 kΩ from a 0–15 V sweep, ref to cathode) or series (input sweep, 10 kΩ load); series parts named by 8-pin package pins use 2 = VIN, 4 = GND, 6 = VOUT (pin 3 SLEEP / TEMP floating or tied to VIN) | `vref`, `rout` / `line_reg` |
 | logic (`dbench.rs`) | supplies tied by pin name (VCC/VDD/DPWR 5 V, GND/VSS/VEE/DGND 0 V); outputs = pins driven by the U / A devices (`digital::output_pins`), else pins that resist a 100 kΩ pull-down or pull-up in two `.op` runs, else by name; transient with the inputs driven through 1 kΩ by a binary count (input i toggles every 2^(i mod 6) µs, 64 states), outputs pulled up by 10 kΩ. Broken when the transient fails, the outputs sit between 1.5 and 2.4 V in more than half the samples, or a gate named by its part number (74x00/02/04/08/10/11/20/21/27/32/86..., CD4001/11/69/70/71/81...) misses its truth table | `n_in`, `n_out`, `levels_ok`, `toggles`, `tpd` (median, s), `tt` (truth table met), `edge` (flip-flops: share of output changes on a rising clock edge) |
 | timer (`dbench.rs`) | 555 astable when the pins are named (RA 1 kΩ, RB 10 kΩ, 10 nF, RESET at VCC, CV 10 nF, 5 V, OUT 10 kΩ), `.tran 3m uic`; broken when OUT does not oscillate or f is off by more than 2x of 6.86 kHz; other timers: generic | `f`, `f_expected`, `duty` |
 | other subckt | every pin to ground through 1 MΩ, `.op` | – |
 
-Pin roles come from the vendor comment ladder above the `.subckt` (`* non-inverting input / | inverting input / ...`), then from pin names, then from the conventional orders (Boyle `+in −in V+ V− out`, the same order with the inputs swapped, ...). For op-amps, the first order and supply that make a working unity-gain buffer win, so the bench also checks the pin order. Power-MOSFET thermal pins (`Tcase`) are held at 25 V (25 °C). Unknown pins get 1 MΩ to ground.
+Pin roles come from explicit designations in the comments above or right inside the `.subckt` (`* 5 --> - SUPPLY (VEE)`, Maxim `* 1 = IN+`), then the vendor comment ladder above the `.subckt` (`* non-inverting input / | inverting input / ...`), then from pin names, then from the conventional orders (Boyle `+in −in V+ V− out`, the same order with the inputs swapped, ...). For op-amps, comparators and regulators the first order and supply that behave win, so the bench also checks the pin order; a convergence failure of one order does not end the search (only a netlist error does, it does not depend on the pins). Unknown pins get 1 MΩ to ground.
+
+### Sanity: a pass needs device behaviour
+
+Running is not enough. An entry that runs in ngspice but does not behave like its class in any pin order and supply is `broken` with a reason that starts with `Runs (works|converted), but ...`:
+
+| class | must show |
+|---|---|
+| MOSFET subckt | off at Vgs = 0 (< 1 % of the maximum), at least 1 mA at a 10 V gate drive, no unphysical current (> 100 kA), Id not falling by more than 5 % while the gate drive rises, Vth(250 µA) 0.05–12 V |
+| BJT subckt | current gain above 1.5 (Gummel hFE, or Ic/Ib on the 100 µA output bench for pre-biased and Darlington parts that never reach 1 mA in the Gummel sweep) |
+| JFET subckt | Idss 0.1 µA–1 kA |
+| diode subckt | a forward drop of 0.05–5 V at 1–10 mA, or a reverse breakdown (numbered 2-pin macros are tried in both orientations) |
+| op-amp | unity follower: Vout within 0.2 V of Vin at mid-supply and ±0.5 V (±0.25 V below 3 V supply), gain 0.9–1.1 |
+| comparator | high output above 80 % of V+, swing above 60 % of V+, threshold within 100 mV of the reference |
+| regulator | Vout 0.5–14 V, line regulation < 5 %/V, and within 10 % of the voltage in a fixed part's name (`LP5907_3P8` 3.8 V, `LT1963-1.5`, `LP2985-33` 3.3 V); switching regulators and controllers (SW / LX / BOOT / COMP pins) cannot regulate in a DC bench without their inductor and are named as such |
+| reference | 0.5–12 V and holding it: shunt dynamic resistance < 100 Ω, series line regulation < 5 %/V |
+
+An op-amp, comparator, regulator or reference subcircuit whose pins give no roles for its bench (only an operating point could run, mostly building blocks filed under an IC kind) is broken the same way. `.model` cards (ngspice's own device equations) are not sanity-checked: a card with IC-scale W/L defaults is a valid card.
+
+### Convergence retries and hangs
+
+Every bench runs on a ladder (`bench::relaxed`, `Worker::run_bench`); a convergence failure (not a netlist error, not a timeout) moves to the next level, and the level that made the entry pass is stored in the status record as `relax`:
+
+| level | change |
+|---|---|
+| L0 | the bench as written (reltol 1e-4 for subcircuits, 1e-6 for discretes, itl1 500, itl2 200) |
+| L1 | `method=gear`, gmin 1e-10, rshunt 1e12, reltol ≥ 1e-3, abstol 1e-10, vntol 1e-5, itl1 1000, itl2 500, itl4 50 |
+| L2 | as L1 with gmin 1e-9 and rshunt 1e9; DC sweeps run from the other end (the plot is turned back), transients with a 10x smaller step |
+| L4 | DC sweeps split at the swept source's own DC value (mid-supply) and run outward to both ends with the L1 options |
+| L3 | after a hang: as L1 with reltol 3e-3, 4x coarser DC sweep / 5x coarser time step, 1.5x the timeout |
+
+Op-amp / comparator / regulator pin searches give the first guess the whole ladder and every other order and supply L0 + L1. A hung ngspice (the worker's per-bench timeout, 12 s for discretes, 20 s for subcircuits, 30 s for discrete subcircuits; or the pool's 150 s per job) kills the worker; the pool then reruns the job once in a fresh worker starting at L3 (`Job::relax`), and only that run's result is final.
+
+### ngspice-intolerant vendor values (`repair.rs`)
+
+Applied to the converter's ngspice-native deck (one-line hook at the end of `convert::convert`; the rules appear in `rules`):
+
+| construct | repair |
+|---|---|
+| diode `BV=0` (Micro-Cap / PSpice "no breakdown") | dropped; ngspice took it literally and its breakdown-current fit never finished (Skyworks SMV varactors) |
+| MOS `NSUB=0` ("not given") | dropped; ngspice stopped with "Nsub < Ni" |
+| diode `N` below 0.05 (Maxim ideal clamps `D(n=0.1M)` = 1e-4) | raised to 0.05 (1.3 mV per e-fold, still an ideal clamp at bench currents); ngspice's junction limiting could not follow the knee and every operating point failed |
+| division by a parameter that is exactly 0 (Infineon CoolMOS charge models: `cdsa3={0p*act}`, `... /cdsC3_0`) | divisor `(P+1e-30)`: PSpice's ABM division is finite, ngspice's NaN failed every operating point |
+
+ngspice limitation found on the way: the VDMOS subthreshold model overflows exp() when (Vgs − Vto) / `ksubthres` passes about 709 and then never finishes (AOS cards with ksubthres = 0.01 hang at Vgs = 10 V, run at 9 V). The benches drive such cards at most to Vto + 690·ksubthres.
 
 ## Live-view parameters (`ui/public/catalog/model-params/<kind>[-n].json`)
 
@@ -260,7 +305,7 @@ Largest sources: `ti-pspice` (TI PSpice/TINA zips, about half encrypted), `micro
 ```
 powershell -ExecutionPolicy Bypass -File scripts/fetch-ngspice.ps1
 cargo build --release -p bs-cli
-target/release/bspice models validate --kind diode,npn,opamp --jobs 24      # resumable; --force, --retry-broken, --limit N, --mpn X
+target/release/bspice models validate --kind diode,npn,opamp --jobs 4       # resumable (workers below normal priority); --force, --retry-broken, --limit N, --mpn X
 target/release/bspice models validate --kind npn,pnp --force --models-only --progress run.txt   # re-map .model cards only; rerun the same line to resume
 target/release/bspice models stats
 target/release/bspice models show 1N4148

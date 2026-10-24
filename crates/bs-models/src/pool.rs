@@ -56,7 +56,16 @@ struct Child2 {
 }
 
 fn spawn(o: &PoolOpts) -> std::io::Result<Child2> {
-    let mut child = Command::new(&o.program).args(&o.args).stdin(Stdio::piped()).stdout(Stdio::piped()).stderr(Stdio::null()).spawn()?;
+    let mut cmd = Command::new(&o.program);
+    cmd.args(&o.args).stdin(Stdio::piped()).stdout(Stdio::piped()).stderr(Stdio::null());
+    // workers run below normal priority so a long validation does not starve the desktop
+    #[cfg(windows)]
+    {
+        use std::os::windows::process::CommandExt;
+        const BELOW_NORMAL_PRIORITY_CLASS: u32 = 0x0000_4000;
+        cmd.creation_flags(BELOW_NORMAL_PRIORITY_CLASS);
+    }
+    let mut child = cmd.spawn()?;
     let stdin = child.stdin.take().unwrap();
     let stdout = child.stdout.take().unwrap();
     let (tx, rx) = channel();
@@ -152,6 +161,9 @@ pub fn run(jobs: Vec<Job>, o: PoolOpts, mut on_result: impl FnMut(Outcome, usize
                                 let mut j2 = job.clone();
                                 j2.raw_failed = Some((out.reason.clone(), out.at.clone(), out.construct.clone()));
                                 q.lock().unwrap().push_front(vec![j2]);
+                            } else if let Some(j2) = relax_rerun(&job, &out) {
+                                // ngspice hung: once more in a fresh worker with relaxed options and coarser sweeps
+                                q.lock().unwrap().push_front(vec![j2]);
                             } else {
                                 let _ = tx.send(out);
                             }
@@ -199,6 +211,15 @@ pub fn run(jobs: Vec<Job>, o: PoolOpts, mut on_result: impl FnMut(Outcome, usize
                                 q.lock().unwrap().push_front(vec![j2]);
                                 continue;
                             }
+                            // then (hung on the converted deck, or no breadcrumb): once more in a fresh worker at the
+                            // coarse relax level, keeping `raw_failed`. A job gets at most one raw-skip rerun and one
+                            // relax rerun, so the two never loop.
+                            if job.relax == 0 {
+                                let mut j2 = job.clone();
+                                j2.relax = 3;
+                                q.lock().unwrap().push_front(vec![j2]);
+                                continue;
+                            }
                             let _ = tx.send(Outcome {
                                 id: job.id.clone(),
                                 mpn: job.mpn.clone(),
@@ -226,6 +247,18 @@ pub fn run(jobs: Vec<Job>, o: PoolOpts, mut on_result: impl FnMut(Outcome, usize
     for h in handles {
         let _ = h.join();
     }
+}
+
+/// A broken outcome caused by an ngspice timeout gets one more run in a fresh worker at the coarse relax
+/// level (`Job::relax`); the outcome of that run is final.
+pub fn relax_rerun(job: &Job, out: &Outcome) -> Option<Job> {
+    if job.relax != 0 || out.status != "broken" || !out.reason.contains("did not finish within") {
+        return None;
+    }
+    let mut j2 = job.clone();
+    j2.relax = 3;
+    // `raw_failed` stays as it was: a converted-only rerun must not turn the raw text back on
+    Some(j2)
 }
 
 // ---------------------------------------------------------------- shards
@@ -333,6 +366,9 @@ pub fn status_record(o: &Outcome) -> Value {
     if !o.m.is_empty() {
         let mm: Map<String, Value> = o.m.iter().map(|(k, v)| (k.clone(), json!(sig(*v)))).collect();
         m.insert("m".into(), Value::Object(mm));
+    }
+    if !o.relaxed.is_empty() {
+        m.insert("relax".into(), json!(o.relaxed));
     }
     if let Some(x) = o.xcheck {
         m.insert("xcheck".into(), json!(sig(x)));
