@@ -471,7 +471,12 @@ pub fn run_batch(circs: &[Circ], per_circ: Duration, interactive: bool) -> Resul
             // an analysis error (convergence) makes batch PSpice wait for the user: the circuit is over, stop the
             // process, the rest runs again
             let cur_text = s.rfind(&format!("\n * {TAG}{current_k}")).map(|p| &s[p..]).unwrap_or("");
-            if cur_text.contains("ERROR --") && last_change.elapsed() > Duration::from_millis(700) {
+            // (the listing is buffered while PSpice waits, so the dialog itself is the surer sign)
+            #[cfg(windows)]
+            let paused = last_change.elapsed() > Duration::from_secs(2) && pid_seen.get() != 0 && crate::pspice_proc::dialogs(pid_seen.get()).iter().any(|d| d.1.contains("Runtime Settings") || d.2.iter().any(|x| x.2.contains("currently paused")));
+            #[cfg(not(windows))]
+            let paused = false;
+            if (cur_text.contains("ERROR --") && last_change.elapsed() > Duration::from_millis(700)) || paused {
                 error_stop.store(true, Ordering::SeqCst);
                 stop_k.store(current_k, Ordering::SeqCst);
                 return true;
@@ -523,6 +528,12 @@ pub fn run_batch(circs: &[Circ], per_circ: Duration, interactive: bool) -> Resul
             if !finished {
                 if cancelled {
                     results[k] = Some(CircOut { unfinished: true, errors: vec!["Simulation cancelled.".into()], ..Default::default() });
+                    continue;
+                }
+                if error_stop.load(Ordering::SeqCst) && k == stopped {
+                    // paused on a convergence problem before the listing said so
+                    results[k] = Some(CircOut { errors: vec!["ERROR -- Convergence problem (PSpice paused the simulation in its Runtime Settings dialog)".into()], out: text, ..Default::default() });
+                    progressed = true;
                     continue;
                 }
                 if timed_out && next_start == circs.len() {
