@@ -525,7 +525,10 @@ fn run_chunk(entries: &mut [Entry], per_circ: Duration) {
             groups.entry(e.file.clone()).or_default().push(i);
         }
     }
-    let multi: Vec<(PathBuf, Vec<usize>)> = groups.into_iter().filter(|(_, v)| v.len() > 1).collect();
+    // every circuit costs ~0.05 s, but a convergence failure costs a PSpice restart (~10 s): a combined circuit with
+    // one bad model fails for all of them and adds a restart, so it is only used with BSPICE_PSPICE_COMBINE=1
+    let combine = std::env::var("BSPICE_PSPICE_COMBINE").is_ok_and(|v| v == "1");
+    let multi: Vec<(PathBuf, Vec<usize>)> = groups.into_iter().filter(|(_, v)| combine && v.len() > 1).collect();
     if !multi.is_empty() {
         let circs: Vec<Circ> = multi.iter().map(|(f, idx)| combined_generic(f, &idx.iter().map(|&i| &entries[i]).collect::<Vec<_>>())).collect();
         if let Ok(rs) = pspice::run_batch(&circs, per_circ, false) {

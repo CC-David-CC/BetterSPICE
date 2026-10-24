@@ -435,7 +435,7 @@ pub fn run_batch(circs: &[Circ], per_circ: Duration, interactive: bool) -> Resul
             // an analysis error (convergence) makes batch PSpice wait for the user: the circuit is over, stop the
             // process, the rest runs again
             let cur_text = s.rfind(&format!("\n * {TAG}{current_k}")).map(|p| &s[p..]).unwrap_or("");
-            if cur_text.contains("ERROR --") && last_change.elapsed() > Duration::from_millis(1500) {
+            if cur_text.contains("ERROR --") && last_change.elapsed() > Duration::from_millis(700) {
                 error_stop.store(true, Ordering::SeqCst);
                 stop_k.store(current_k, Ordering::SeqCst);
                 return true;
@@ -451,6 +451,14 @@ pub fn run_batch(circs: &[Circ], per_circ: Duration, interactive: bool) -> Resul
         let ended = crate::pspice_proc::run_hidden(&exe, &["-r", "bspice.cir"], &dir, total, &|| cancel_flag(interactive), &mut done, &mut |_| {})
             .map_err(|e| format!("cannot start PSpice ({}): {e}", exe.display()))?;
         let out = std::fs::read(&out_path).map(|b| String::from_utf8_lossy(&b).into_owned()).unwrap_or_default();
+        // PSpice runs one simulation at a time per Windows session: a second pspice.exe hands its file to the PSpice
+        // already running (the user's own window, or another BetterSPICE run) and exits at once without a listing
+        if matches!(ended, crate::pspice_proc::Ended::Exited(_)) && out.trim().is_empty() {
+            if std::env::var_os("BSPICE_PSPICE_KEEP").is_none() {
+                let _ = std::fs::remove_dir_all(&dir);
+            }
+            return Err("PSpice is busy: another PSpice simulation is running in this Windows session (a PSpice window, or another BetterSPICE run). Close it or wait for it, then run again".into());
+        }
         let csd = std::fs::read(&csd_path).map(|b| String::from_utf8_lossy(&b).into_owned()).unwrap_or_default();
         let parts = split_out(&out);
         let mut sections: BTreeMap<usize, Vec<Csd>> = BTreeMap::new();
