@@ -151,11 +151,16 @@ pub struct Worker {
     pub timeout: Duration,
     /// Set after ngspice reported it cannot recover: the process must exit.
     pub dead: bool,
+    /// Worker process: announce every ngspice run on stdout (`@@>bench<TAB>mode`) so the pool can say where
+    /// ngspice crashed and retry a raw-text crash with the converted deck alone.
+    pub crumbs: bool,
+    /// The model's name in the converted deck when the converter renamed it (`Converted::model_renames`).
+    native_name: Option<String>,
 }
 
 impl Worker {
     pub fn new(search: Vec<PathBuf>) -> Worker {
-        Worker { lib: None, last_plots: None, search, timeout: Duration::from_secs(12), dead: false }
+        Worker { lib: None, last_plots: None, search, timeout: Duration::from_secs(12), dead: false, crumbs: false, native_name: None }
     }
 
     fn take_library(&mut self, path: &PathBuf) -> (PathBuf, Library) {
@@ -172,8 +177,17 @@ impl Worker {
     /// Run the benches of one deck in one mode. Ok(plots) or Err((bench, failure, assembled)).
     fn run_benches(&mut self, deck: &Deck, benches: &[Bench], prefix: char, model: &str, mode: Mode) -> Result<Vec<Plot>, (String, NgFail, Assembled)> {
         let mut plots = vec![];
+        // the converted deck may have renamed the model (numeric `.model` names)
+        let native = self.native_name.clone().filter(|_| mode == Mode::Native);
+        let model = native.as_deref().unwrap_or(model);
         for b in benches {
             let a = assemble(deck, &format!("bspice model bench {} {}", model, b.name), &b.spice_lines(prefix, model));
+            if self.crumbs {
+                use std::io::Write;
+                let mut so = std::io::stdout();
+                let _ = writeln!(so, "@@>{}\t{:?}", b.name, mode);
+                let _ = so.flush();
+            }
             match ng::run(&a.lines, mode, self.timeout) {
                 Ok(p) => plots.push(p),
                 Err(f) => {
@@ -261,6 +275,7 @@ impl Worker {
         let class = Class::of(&job.kind, &mtype, pchan);
         let dialect = lib.files[fid].features.dialect().to_string();
         let conv = convert(lib, &deck, &dialect);
+        self.native_name = Some(conv.native_name(&name).to_string()).filter(|n| *n != name);
         let missing = deck.missing.first().cloned();
         if let Some((mname, mf, ml)) = &missing {
             let card = deck.origin.iter().position(|o| *o == Some((*mf, *ml))).map(|i| deck.lines[i].clone()).unwrap_or_default();

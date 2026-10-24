@@ -659,7 +659,9 @@ impl Library {
                     if self.subckts[s].encrypted.is_none() {
                         self.subckts[s].encrypted = Some((line, marker.clone()));
                     }
-                    self.subckts[s].body.push(Card { file: fid, line, text: t.clone() });
+                    for &a in &stack {
+                        self.subckts[a].body.push(Card { file: fid, line, text: t.clone() });
+                    }
                 } else {
                     self.diags.push(
                         Diag::new(Severity::Info, "E_ENCRYPTED", format!("Encrypted block ({marker}) outside any .subckt in {display}."), &display, line).construct(&marker),
@@ -684,8 +686,11 @@ impl Library {
                         }
                     }
                     let parent = stack.last().copied();
-                    if let Some(&p) = stack.last() {
-                        self.subckts[p].body.push(Card { file: fid, line, text: t.clone() });
+                    // every enclosing body holds a nested definition whole: deck::closure emits a nested
+                    // subcircuit inside its parent's body, and with only the header and `.ends` there the nested
+                    // subcircuits came out empty (Micro-Cap Rohm BD47xx `comp1` / `comp2`, ...)
+                    for &a in &stack {
+                        self.subckts[a].body.push(Card { file: fid, line, text: t.clone() });
                     }
                     match parse_subckt_header(&t) {
                         Some((name, pins, optional, params)) => {
@@ -713,16 +718,16 @@ impl Library {
                 ".ends" | ".endsubckt" | ".eom" => match stack.pop() {
                     Some(s) => {
                         self.subckts[s].end_line = line;
-                        if let Some(&p) = stack.last() {
-                            self.subckts[p].body.push(Card { file: fid, line, text: t.clone() });
+                        for &a in &stack {
+                            self.subckts[a].body.push(Card { file: fid, line, text: t.clone() });
                         }
                     }
                     None => self.diags.push(Diag::new(Severity::Warning, "E_PARSE", format!(".ends without an open .subckt in {display}; ignored."), &display, line).construct(&t)),
                 },
                 ".model" => {
                     let parent = stack.last().copied();
-                    if let Some(&p) = parent.as_ref() {
-                        self.subckts[p].body.push(Card { file: fid, line, text: t.clone() });
+                    for &a in &stack {
+                        self.subckts[a].body.push(Card { file: fid, line, text: t.clone() });
                     }
                     match parse_model_card(&t) {
                         Some((name, mtype, ako, params)) => {
@@ -749,8 +754,8 @@ impl Library {
                     self.globals.push(Card { file: fid, line, text: t.clone() })
                 }
                 _ => {
-                    if let Some(&s) = stack.last() {
-                        self.subckts[s].body.push(Card { file: fid, line, text: t });
+                    for &a in &stack {
+                        self.subckts[a].body.push(Card { file: fid, line, text: t.clone() });
                     }
                 }
             }
