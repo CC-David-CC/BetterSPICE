@@ -207,6 +207,11 @@ pub fn collection_root(path: &Path) -> Option<(PathBuf, String)> {
             let n = next.unwrap();
             return Some((comps[..i + 2].iter().collect(), n));
         }
+        // library/raw-fix/<agent>/<vendor>: replacement downloads (tools/model-index/fetch_vendor.py)
+        if c == "raw-fix" && prev == "library" && i + 3 < comps.len() {
+            let n = comps[i + 2].as_os_str().to_string_lossy().to_string();
+            return Some((comps[..i + 3].iter().collect(), n));
+        }
         // sources/models/KiCad-Spice-Library/Models, <LOCALAPPDATA>/LTspice/lib
         if (c == "models" && prev == "kicad-spice-library") || (c == "lib" && prev == "ltspice") {
             if i + 1 < comps.len() {

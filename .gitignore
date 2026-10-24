@@ -25,3 +25,8 @@ bsim4v*.out
 
 # bundled sidecar built by scripts/prepare-bundle.mjs
 /src-tauri/binaries/
+
+# vendor replacement downloads (tools/model-index/fetch_vendor.py): only the SOURCES.txt records are committed
+/library/raw-fix/**/*
+!/library/raw-fix/**/
+!/library/raw-fix/**/SOURCES.txt

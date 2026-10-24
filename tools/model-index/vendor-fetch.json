@@ -1,0 +1,28 @@
+{
+  "about": "Vendor replacement models for tools/model-index/fetch_vendor.py. Each item: vendor folder, parts it is for, and candidate URLs tried in order (the first that answers 200 with a model file wins). URLs marked verified=false follow the vendor's usual public download pattern but were not opened by the agent that wrote this list (downloads needed the owner's direct approval); fetch_vendor.py records which one worked in SOURCES.txt.",
+  "licence": {
+    "adi": "Analog Devices SPICE models: https://www.analog.com/en/resources/simulation-models.html (terms on the download page)",
+    "microchip": "Microchip SPICE models: https://www.microchip.com/en-us/about/legal-information/microchip-software-license",
+    "diodes": "Diodes Incorporated SPICE models: https://www.diodes.com/design/tools/spice-models/ (terms on the page)",
+    "onsemi": "onsemi simulation models: https://www.onsemi.com/design/resources/design-resources/models (terms on the page)",
+    "ti": "Texas Instruments models: https://www.ti.com/legal/termsofsale.html, TI model licence inside each zip",
+    "ihp": "IHP Open PDK, Apache-2.0: https://github.com/IHP-GmbH/IHP-Open-PDK/blob/main/LICENSE"
+  },
+  "items": [
+    {"vendor": "adi", "parts": ["ADA4522-2"], "urls": ["https://www.analog.com/media/en/simulation-models/spice-models/ada4522.cir", "https://www.analog.com/media/en/simulation-models/spice-models/ADA4522.cir"], "verified": false},
+    {"vendor": "adi", "parts": ["ADA4084-2"], "urls": ["https://www.analog.com/media/en/simulation-models/spice-models/ada4084.cir", "https://www.analog.com/media/en/simulation-models/spice-models/ADA4084.cir"], "verified": false},
+    {"vendor": "adi", "parts": ["ADA4807-1"], "urls": ["https://www.analog.com/media/en/simulation-models/spice-models/ada4807.cir", "https://www.analog.com/media/en/simulation-models/spice-models/ADA4807.cir"], "verified": false},
+    {"vendor": "adi", "parts": ["ADP7102", "ADP7118"], "urls": ["https://www.analog.com/media/en/simulation-models/spice-models/adp7102.cir", "https://www.analog.com/media/en/simulation-models/spice-models/adp7118.cir"], "verified": false},
+    {"vendor": "adi", "parts": ["ADR4525"], "urls": ["https://www.analog.com/media/en/simulation-models/spice-models/adr4525.cir", "https://www.analog.com/media/en/simulation-models/spice-models/ADR45xx.cir"], "verified": false},
+    {"vendor": "microchip", "parts": ["TC4431", "TC4432"], "urls": ["https://ww1.microchip.com/downloads/en/DeviceDoc/TC4431_2_Spice.zip", "https://ww1.microchip.com/downloads/en/DeviceDoc/tc4431.lib"], "verified": false},
+    {"vendor": "microchip", "parts": ["TC4452"], "urls": ["https://ww1.microchip.com/downloads/en/DeviceDoc/TC4451_2_Spice.zip", "https://ww1.microchip.com/downloads/en/DeviceDoc/tc4452.lib"], "verified": false},
+    {"vendor": "diodes", "parts": ["AZ431"], "urls": ["https://www.diodes.com/assets/Spice-Models/AZ431.txt", "https://www.diodes.com/assets/Spice-Models/AZ431_SPICE.txt"], "verified": false},
+    {"vendor": "onsemi", "parts": ["MC33063"], "urls": ["https://www.onsemi.com/download/models/pspice/mc33063a.lib", "https://www.onsemi.com/download/models/pspice/MC33063A.LIB"], "verified": false},
+    {"vendor": "onsemi", "parts": ["UC3843"], "urls": ["https://www.onsemi.com/download/models/pspice/uc3843b.lib"], "verified": false},
+    {"vendor": "onsemi", "parts": ["NCP1207"], "urls": ["https://www.onsemi.com/download/models/pspice/ncp1207.lib"], "verified": false},
+    {"vendor": "onsemi", "parts": ["NCP1230"], "urls": ["https://www.onsemi.com/download/models/pspice/ncp1230.lib"], "verified": false},
+    {"vendor": "onsemi", "parts": ["NCP1607"], "urls": ["https://www.onsemi.com/download/models/pspice/ncp1607.lib"], "verified": false},
+    {"vendor": "ihp", "parts": ["sg13_lv_nmos", "sg13_lv_pmos", "sg13g2 standard cells"], "git": "https://github.com/IHP-GmbH/IHP-Open-PDK.git", "paths": ["ihp-sg13g2/libs.tech/ngspice/models"], "verified": true,
+     "note": "sg13_lv_nmos / sg13_lv_pmos are PSP103 Verilog-A models: ngspice needs an OSDI module compiled from psp103 with OpenVAF; the repository's prebuilt .osdi binaries are executable code and are not loaded"}
+  ]
+}
