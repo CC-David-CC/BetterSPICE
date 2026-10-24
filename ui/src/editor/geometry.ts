@@ -3,6 +3,7 @@
 import type { BscDoc, BscPart, Pt } from '../engine/types';
 import { pkey } from '../engine/types';
 import { engv } from '../engine/format';
+import { potText } from '../engine/pot';
 import { CATALOG, REG_KINDS, symbolDef, symbolBBox, xform, fitOrient, partSymbol, useDocSymbols, findSymbol, type SymDef, type SymState, type SymbolDoc } from './symbols/index';
 import { partOrient, labelId } from './docops';
 import { layoutExtras, type ExtraItem } from './extras';
@@ -102,7 +103,7 @@ export function valueText(part: BscPart): string {
     case 'cap': return engv(p.c ?? 1e-6, 'F');
     case 'ind': return engv(p.l ?? 1e-3, 'H');
     case 'wireseg': return engv(p.len ?? 1, 'm') + ' · ' + (p.mm2 !== undefined ? Number(p.mm2) + ' mm²' : p.awg !== undefined ? 'AWG ' + p.awg : engv(p.d ?? 8e-4, 'm'));
-    case 'pot': return engv(p.r ?? 1e4, 'Ω') + ' · ' + Math.round((p.pos ?? 0.5) * 100) + '%';
+    case 'pot': return potText(part);
     case 'xfmr': return '1:' + (p.ratio ?? 1);
     case 'vdc': return engv(p.v ?? 5, 'V');
     case 'battery': return engv(p.v ?? 3.7, 'V');

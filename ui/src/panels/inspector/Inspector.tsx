@@ -3,6 +3,7 @@ import { useState } from 'preact/hooks';
 import { selection, doc, readingOf, setParam, editor, lastAuthor as docAuthor, type Part } from '@/shell/adapters';
 import { lastAuthor } from '@/state/ui';
 import { eng, parseEng } from '@/shell/format';
+import { potSplit } from '@/engine/pot';
 import { EngInput } from '@/shell/EngInput';
 import { Sym } from '@/panels/library/symbols';
 import { models } from '@/panels/library/catalog';
@@ -85,6 +86,17 @@ function ModelPicker({ part }: { part: Part }) {
   );
 }
 
+/** A potentiometer's two resistances at the wiper, as the engine uses them. */
+function PotSplit({ part }: { part: Part }) {
+  const { ra, rb } = potSplit(part);
+  return (
+    <div class="insp-read">
+      <div class="stat"><div class="stat-lab">A → wiper</div><div class="stat-fig">{eng(ra, 'Ω')}</div></div>
+      <div class="stat"><div class="stat-lab">Wiper → B</div><div class="stat-fig">{eng(rb, 'Ω')}</div></div>
+    </div>
+  );
+}
+
 /** Live V / I / P: its own component so only it re-renders at 10 Hz. */
 function Readouts({ id }: { id: string }) {
   const r = readingOf(id);
@@ -119,6 +131,7 @@ export function Inspector() {
       </div>
       {selection.value.length > 1 && <div class="insp-note multi">{selection.value.length} parts selected; showing {part.id}.</div>}
       <Readouts id={part.id} />
+      {part.type === 'pot' && <PotSplit part={part} />}
       {isCtrl && (
         <div class="insp-tabs" role="tablist">
           <button role="tab" aria-selected={tab === 'params'} class={tab === 'params' ? 'on' : ''} onClick={() => setTab('params')}>Parameters</button>
