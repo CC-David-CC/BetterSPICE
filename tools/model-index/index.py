@@ -258,15 +258,15 @@ def find_vendor(text_head, path):
 
 
 SUB_PATTERNS = [
-    ("timer", re.compile(r"(^|[^0-9])(555|556|7555|7556)([^0-9]|$)|TIMER", re.I)),
-    ("reference", re.compile(r"^(TL431|TL432|TLV431|LM4040|LM4041|LM385|LM336|LT1009|LT1004|LT1019|LT1021|LT1236|LT6650|LTC6652|LT1790|ADR\d|REF\d|MAX60\d\d|MAX61\d\d|LM4050|LM4120|LM4140|AD58\d|AD780|ATL431|AZ431|KA431|LMV431)", re.I)),
-    ("comparator", re.compile(r"^(LM393|LM339|LM311|LM2901|LM2903|LM306|LM319|LT101[16]|LT1394|LT1671|LT1719|LT1720|LTC6752|LTC1440|TLV3\d\d\d|TLV7\d\d\d|TL331|TL3016|LMV33\d|LMV76\d|LMV7219|MAX9\d\d\d?|ADCMP\d|AD790|AD8561|AD8611|LM397|LM2903|LMC7211|LMC7221|TLC3702|TLC339|TLC393|NCS2200|MCP65\d\d|MCP654\d)", re.I)),
+    ("timer", re.compile(r"(^|[^0-9])(555|556|7555|7556)([^0-9]|$)|TIMER|^TLC55[1-9]", re.I)),
+    ("reference", re.compile(r"^(TL431|TL432|TLV431|LM4040|LM4041|LM385|LM336|LT1009|LT1004|LT1019|LT1021|LT1236|LT6650|LTC665\d|LT665\d|LT1790|ADR\d|REF\d|MAX60\d\d|MAX61\d\d|LM4050|LM4120|LM4140|AD58\d|AD780|ATL431|AZ431|KA431|LMV431)", re.I)),
+    ("comparator", re.compile(r"^(LM393|LM339|LM311|LM2901|LM2903|LM306|LM319|LT101[16]|LT1394|LT1671|LT1719|LT1720|LTC6752|LTC1440|TLV3\d\d\d(?!\d)|TLV7\d\d\d(?!\d)|TL331|TL3016|LMV33\d|LMV76\d|LMV7219|MAX9\d\d\d?|ADCMP\d|AD790|AD8561|AD8611|LM397|LM2903|LMC7211|LMC7221|TLC3702|TLC339|TLC393|NCS2200|MCP65\d\d|MCP654\d)", re.I)),
     ("regulator", re.compile(r"^(LM317|LM337|LM350|LM338|LM1117|AMS1117|LD1117|LM78|LM79|L78|L79|MC78|MC79|UA78|7[89]\d\d|LM29[34]\d|LP29\d\d|LP38\d\d|LP59\d\d|LT1\d\d\d-?\d?\.?\d?$|LT1083|LT1084|LT1085|LT1086|LT3080|LT3045|LT3042|LT176[1-4]|LT1963|LTC3\d\d\d|LT3\d\d\d|LT8\d\d\d|LTM\d|TPS[5-7]\d\d|TPS6\d\d\d\d|TLV7\d\d|MIC5\d\d\d|MIC29\d\d\d|AP21\d\d|AP7\d\d\d|XC62|RT9\d\d\d|LM25\d\d\d?|LM26\d\d\d?|LM27\d\d\d?|LM5\d\d\d|LM20\d\d\d|MP1\d\d\d|MP2\d\d\d|ADP\d\d\d\d|MAX1\d\d\d|MAX8\d\d\d|NCP\d\d\d\d?|UC384\d|UC284\d|TL494|SG3525|L4960|L5973|L6562|LM2575|LM2576|LM2596|LM2577|MC34063|MC33063)", re.I)),
     ("logic", re.compile(r"^(74|SN74|54|CD4\d\d\d|HEF4|MC14\d\d\d|4\d\d\d[A-Z]*$|NC7|TC74|74LVC|74HC|74AC|74LS|SN54)", re.I)),
-    ("opamp", re.compile(r"^(LM\d|TL0\d\d|TL07|TL08|TLC\d|TLV\d|TLE\d|OP\d|OPA\d|AD8\d|AD7\d\d|AD5\d\d|AD6\d\d|ADA4|LT1\d\d\d|LT6\d\d\d|LTC1\d\d\d|LTC2\d\d\d|LTC6\d\d\d|MCP6\d|MCP60|NE55\d\d|NE53\d\d|SE5534|LF\d|CA3\d\d\d|UA7\d\d|uA7\d\d|MC33\d\d\d|MC34\d\d\d|MC14\d\d|THS\d|LMV\d|LMC\d|LMP\d|LME\d|NJM\d|RC4\d\d\d|ALD\d|AD82\d|OPA|INA\d|AMP\d|MAX4\d\d\d?|MAX9[0-9]\d\d|TS9\d\d|TSV\d|TS27|LMH\d|EL\d\d\d\d|HA\d\d\d\d|CLC\d|LH0\d\d)", re.I)),
+    ("opamp", re.compile(r"^(LM\d|TL0\d\d|TL07|TL08|TLC\d|TLV\d|TLE\d|OP\d|OPA\d|AD8\d|AD7\d\d|AD5\d\d|AD6\d\d|ADA4|LT1\d\d\d|LT6\d\d\d|LTC1\d\d\d|LTC2\d\d\d|LTC6\d\d\d|MCP6[0-9A-Z]\d|MCP60|NE55\d\d|NE53\d\d|SE5534|LF\d|CA3\d\d\d|UA7\d\d|uA7\d\d|MC33\d\d\d|MC34\d\d\d|MC14\d\d|THS\d|LMV\d|LMC\d|LMP\d|LME\d|NJM\d|RC4\d\d\d|ALD\d|AD82\d|OPA|INA\d|AMP\d|MAX4\d\d\d?|MAX9[0-9]\d\d|TS9\d\d|TSV\d|TS27|LMH\d|EL\d\d\d\d|HA\d\d\d\d|CLC\d|LH0\d\d)", re.I)),
 ]
 MOSFET_NAME = re.compile(r"^(IPP|IPB|IPD|IPA|IPW|IPI|IPT|IPZ|IPL|IPN|ISC|ISZ|BSC|BSZ|BSS|BSP|BSD|BSO|BSF|IRF|IRL|IRFB|IRFP|IRFS|IRFR|IRFU|IRLR|IRLB|SPP|SPB|SPA|SPD|SPW|SPI|STP|STB|STD|STF|STW|STL|STH|FDP|FDS|FDD|FDB|FDN|FDC|FDMS|FDMC|FQP|FQD|FQA|AO\d|AON|AOD|AOT|SI\d|SIR|SIS|SIA|SQ[JSDM]|NTD|NTB|NTMFS|NVD|NVMFS|DMN|DMP|DMG|CSD|TK\d|TPH|TPN|TPC|TPW|EPC|GS6|IGT|IGO|IGLD|SCT|C2M|C3M|UJ\d|NVH|NTH|IXF|IXT|PSMN|BUK|PMV|PMN|2N7|NX\d)", re.I)
-PCH_NAME = re.compile(r"(\dP\d|^IRF9|^IRFR9|^IRFU9|^IRLML6402|^IRLML2244|^BSS84|^BSS83P|^DMP|^AO\d\d0[1-9]$|^AO34|^FDN3\d\dP|^FDS\d+P|^NTR41|^SI\d+\w*DS?P|P-?CH|PMOS|^SQ\w+EP)", re.I)
+PCH_NAME = re.compile(r"(\dP\d|^IRF9|^IRFR9|^IRFU9|^IRLML6402|^IRLML2244|^BSS84|^BSS83P|^DMP|^AO\d\d0[1-9]$|^AO34|^FDN3\d\dP|^FDS\d+P|^NTR41|^SI\d+\w*DS?P|P-?CH|PMOS|PFET|^SQ\w+EP)", re.I)
 TVS_NAME = re.compile(r"^(SMAJ|SMBJ|SMCJ|SMDJ|P4SMA|P6SMB|P6KE|1\.5KE|1\.5SMC|BZW|BZT|SA\d|SMF\d|TPSM|ESD\d|PESD|TVS(?!OP)|5KP|15KP|SMLJ|LCE|TPD\d)", re.I)  # TVSOP = TI package parasitics
 SUB_BY_PINNAMES = [
     ("nmos", {"d", "g", "s"}), ("npn", {"c", "b", "e"}),
@@ -317,9 +317,63 @@ KIND_PINS = {"diode": (2, 4), "zener": (2, 4), "schottky": (2, 4), "led": (2, 4)
 
 
 def classify_subckt(name, pins, inner_kinds, header):
-    k = classify_subckt_raw(name, pins, inner_kinds, header)
+    k = refine_kind(classify_subckt_raw(name, pins, inner_kinds, header), name, pins, inner_kinds)
     lo, hi = KIND_PINS.get(k, (0, 10 ** 6))
     return k if lo <= len(pins) <= hi else "other"
+
+
+def pin_tokens(pins):
+    """Lower-case pin names without decoration (`/vdd`, `VDD_1` -> `vdd`)."""
+    out = []
+    for p in pins:
+        t = p.strip().strip("/").lower()
+        out.append(re.sub(r"[_\d]+$", "", t) or t)
+    return out
+
+
+# Pin names that no single transistor has. A name pattern or a transistor inside a subcircuit (a detector IC with a
+# MOSFET inside, a gate driver with an output stage) is not enough to call a part a transistor.
+IC_PIN_NAMES = {"vdd", "vcc", "vout", "out", "output", "vin", "in", "input", "vss", "vee", "gnd", "vgnd", "en", "enable", "er", "ct",
+                "reset", "resetn", "rst", "clk", "vsw", "vswh", "gateh", "gatel", "hin", "lin", "ho", "lo", "dout", "din"}
+# Pins of a switching converter or controller
+SWITCHER_PIN_NAMES = {"sw", "lx", "swi", "swo", "boot", "bst", "bootstrap", "pgnd", "isen", "isns", "vsw", "phase", "hdrv", "ldrv"}
+# Pins of a voltage supervisor / reset generator
+SUPERVISOR_PIN_NAMES = {"reset", "resetn", "rst", "rstn", "mr", "mrn", "wdi", "wdo", "wdt", "pfi", "pfo", "ncrst", "resetb"}
+# Pins of a clocked / switched-capacitor filter or a flip-flop
+CLOCK_PIN_NAMES = {"clk", "clkn", "clk1", "clk2", "clk1n", "clk2n", "preb", "clrb"}
+
+
+def fully_differential(toks):
+    """Two outputs of opposite polarity (`vout+` / `vout-`, `outp` / `outn`, `vop` / `von`): a fully differential amplifier."""
+    s = set(toks)
+    for a, b in (("vout+", "vout-"), ("out+", "out-"), ("outp", "outn"), ("voutp", "voutn"), ("vop", "von"), ("vo+", "vo-"), ("out1+", "out1-")):
+        if a in s and b in s:
+            return True
+    return False
+
+
+def refine_kind(kind, name, pins, inner_kinds):
+    """The pins of a subcircuit can contradict the kind its name or contents suggest."""
+    toks = pin_tokens(pins)
+    ts = set(toks) | {t.replace("_", "") for t in toks}  # reset_n == resetn
+    if kind in ("nmos", "pmos"):
+        # a detector / driver / half-bridge IC (Rohm BD45xx1 voltage detectors: VOUT VDD ER GND, Infineon power stages:
+        # VIN VSWH GND GATEH GATEL) holds MOSFETs, it is not one
+        if ts & IC_PIN_NAMES:
+            return "other"
+        # IGBT: collector, gate, emitter
+        if ts >= {"c", "g", "e"}:
+            return "other"
+    if kind in ("opamp", "comparator"):
+        if ts & SWITCHER_PIN_NAMES:
+            return "regulator"
+        if ts & SUPERVISOR_PIN_NAMES:
+            return "other"
+        if ts & CLOCK_PIN_NAMES:
+            return "other"
+        if kind == "opamp" and fully_differential(toks):
+            return "other"
+    return kind
 
 
 OPAMP_PIN_ROLES = [r"^(in\+|\+in|inp|in_p|vinp|vin\+|non_?inv\w*|ninv|noninv|plus|vp|ip|\+)$",
@@ -382,7 +436,7 @@ def classify_subckt_raw(name, pins, inner_kinds, header):
         return "zener"
     lp = [p.lower() for p in pins]
     if len(pins) in (3, 4) and set(lp[:3]) >= {"d", "g", "s"}:
-        return "nmos" if not re.search(r"(^|\W)P(CH|-CH|MOS)|^IRF9|^SI\d\d\d\dDS?P|^AO\d\d0[1-9]|^FDN3[0-9][0-9]P|^BSS84|^DMP|^NTR4101", n) else "pmos"
+        return "nmos" if not re.search(r"(^|\W)P(CH|-CH|MOS)|PFET|^IRF9|^SI\d\d\d\dDS?P|^AO\d\d0[1-9]|^FDN3[0-9][0-9]P|^BSS84|^DMP|^NTR4101", n) else "pmos"
     if len(pins) == 5 and ("out" in lp or "vout" in lp) and any(x in lp for x in ("in+", "inp", "+in", "non", "ninv", "vp", "1", "3")):
         return "opamp"
     return "other"
