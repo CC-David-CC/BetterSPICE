@@ -166,6 +166,12 @@ fn map_call(name: &str, a: &[String], rules: &mut Vec<&'static str>, bad: &mut V
             let (y, x) = (&a[0], &a[1]);
             format!("((({x}) > 0) ? atan(({y})/({x})) : ((({x}) < 0) ? (atan(({y})/({x})) + ((({y}) >= 0) ? 3.141592653589793 : -3.141592653589793)) : ((({y}) >= 0) ? 1.5707963267948966 : -1.5707963267948966)))")
         }
+        // ngspice stops on sqrt of a negative number ("-2.48e-11 out of range for sqrt", Wolfspeed SiC
+        // modules whose gate-charge networks reach -1e-11 V during gmin stepping); PSpice / LTspice go on
+        ("sqrt", 1) if !a[0].starts_with("max(") => {
+            rules.push("sqrt(x)->sqrt(max(x,0))");
+            format!("sqrt(max({},0))", a[0])
+        }
         ("stp", 1) => {
             rules.push("stp->ternary");
             format!("(({}) >= 0 ? 1 : 0)", a[0])
