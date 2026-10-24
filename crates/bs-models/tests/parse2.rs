@@ -244,6 +244,21 @@ fn d_dt_models_get_output_limits() {
     ngrun(&c, &["X1 a b DD", "V1 a 0 1", ".tran 1u 10u"]);
 }
 
+/// OrCAD tline.lib: `T A1 A2 B1 B2 RG6/U len=1` on a `TRN(R L G C)` model (coax cables, ~60 entries): becomes a TXL line
+/// with both ports lifted off ground, so the DC resistance of the line shows in the divider.
+#[test]
+fn t_with_trn_model_becomes_a_floating_txl_line() {
+    let c = conv(".subckt TL A1 A2 B1 B2 params: len=1\n.model LL TRN (r=0.1 l=300n g=1p c=60p)\nt A1 A2 B1 B2 LL len={len}\n.ends\n", "TL");
+    let t = c.deck.text();
+    assert!(t.contains("txl(R=0.1 L=300n G=1p C=60p length={len})"), "{t}");
+    if !have_ngspice() {
+        return;
+    }
+    let p = ngrun(&c, &["V1 s 0 1", "Rs s a 50", "X1 a 0 b 0 TL", "Rl b 0 75", ".op"]);
+    let want = 75.0 / (50.0 + 0.1 + 75.0);
+    assert!((v(&p, "v(b)") - want).abs() < 2e-3, "{} vs {want}", v(&p, "v(b)"));
+}
+
 /// Micro-Cap / SIMetrix `{LEN=???}` (KiCad `spice_complete` COAX / DEVICE / SIGNAL / THERMAL, 270 entries): the
 /// parameter has no default in the vendor file, ngspice stops at the `???`. A group of several (`{R=??? C=??? K=2}`)
 /// used to be read as one parameter with the whole group as its value.

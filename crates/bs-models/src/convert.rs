@@ -329,6 +329,32 @@ pub fn convert(lib: &Library, src: &Deck, dialect: &str) -> Converted {
             }
             // LTspice `K7 L1 L3 L2 L4 0.9999`: one coefficient for any number of inductors (Würth transformers);
             // ngspice couples two: every pair gets its own K ("unknown parameter (0.9999)")
+            // PSpice / Micro-Cap lossy line `T A1 A2 B1 B2 RG6/U len=1` on a `.model RG6/U TRN(R= L= G= C=)` (OrCAD
+            // tline.lib: RG58/U ... coax cables, ~60 entries): ngspice's T is lossless (Z0, TD) and its lossy line
+            // (TXL, the Y device) is single-ended: both ports go through VCVS / CCCS pairs
+            't' if {
+                let t = split_tokens(&line);
+                t.len() >= 6 && !line.to_ascii_lowercase().contains("z0=") && !line.to_ascii_lowercase().contains("td=") && cx.models.get(&t[5].to_ascii_lowercase()).map(|m| m.0 == "TRN").unwrap_or(false)
+            } =>
+            {
+                let t = split_tokens(&line);
+                let (a1, a2, b1, b2) = (&t[1], &t[2], &t[3], &t[4]);
+                let params = cx.models.get(&t[5].to_ascii_lowercase()).map(|m| m.1.clone()).unwrap_or_default();
+                let len = t[6..].iter().find_map(|x| x.split_once('=').filter(|(a, _)| a.eq_ignore_ascii_case("len")).map(|(_, b)| b.to_string())).unwrap_or_else(|| "1".into());
+                let pv = |key: &str| params.iter().find(|p| p.key == key).and_then(|p| p.value.clone()).unwrap_or_else(|| "0".into());
+                let wrap = |v: String| if spice_num(&v).is_some() || v.starts_with('{') { v } else { format!("{{{v}}}") };
+                let n = t[0].clone();
+                let m = format!("bstxl_{}", n.to_ascii_lowercase());
+                cx.emit(k, format!("E{n}_a {n}_xa 0 {a1} {a2} 1"));
+                cx.emit(k, format!("V{n}_sa {n}_xa {n}_xai 0"));
+                cx.emit(k, format!("F{n}_a {a1} {a2} V{n}_sa 1"));
+                cx.emit(k, format!("E{n}_b {n}_xb 0 {b1} {b2} 1"));
+                cx.emit(k, format!("V{n}_sb {n}_xb {n}_xbi 0"));
+                cx.emit(k, format!("F{n}_b {b1} {b2} V{n}_sb 1"));
+                cx.emit(k, format!("Y{n} {n}_xai 0 {n}_xbi 0 {m}"));
+                cx.emit(k, format!(".model {m} txl(R={} L={} G={} C={} length={})", wrap(pv("r")), wrap(pv("l")), wrap(pv("g")), wrap(pv("c")), wrap(len)));
+                cx.rule("T + TRN model->TXL line");
+            }
             'k' if split_tokens(&line).len() >= 5 && !line.contains('=') => {
                 let t = split_tokens(&line);
                 let kval = t[t.len() - 1].clone();
@@ -1812,7 +1838,7 @@ fn convert_model(cx: &mut Ctx, k: usize, line: &str) {
         return;
     }
     // PSpice RES/CAP/IND models are folded into instances
-    if matches!(mtype.as_str(), "RES" | "CAP" | "IND") {
+    if matches!(mtype.as_str(), "RES" | "CAP" | "IND" | "TRN") {
         cx.emit(k, format!("* folded into instances: {}", super::parse::shorten(line, 100)));
         return;
     }
