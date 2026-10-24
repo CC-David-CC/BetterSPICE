@@ -165,7 +165,9 @@ fn validate(opts: &[(String, String)], flags: &[String]) -> i32 {
                 None => !pspice_only,
                 Some(v) => {
                     let s = v.get("s").and_then(|s| s.as_str());
-                    (retry && s == Some("broken") && !pspice_only) || (retry_enc && ((s == Some("encrypted") && v.get("sim").is_none()) || (s == Some("broken") && v.get("sim").and_then(|x| x.as_str()) == Some("pspice"))))
+                    // a PSpice failure is Cadence-encrypted: ngspice fixes cannot change it, only --retry-encrypted reruns it
+                    let in_pspice = v.get("sim").and_then(|x| x.as_str()) == Some("pspice");
+                    (retry && s == Some("broken") && !pspice_only && !in_pspice) || (retry_enc && ((s == Some("encrypted") && v.get("sim").is_none()) || (s == Some("broken") && v.get("sim").and_then(|x| x.as_str()) == Some("pspice"))))
                         || (pspice_upgrade && v.get("sim").and_then(|x| x.as_str()) == Some("pspice") && v.get("reason").and_then(|r| r.as_str()).is_some_and(|r| r.contains("(operating point, every pin")))
                 }
             })
