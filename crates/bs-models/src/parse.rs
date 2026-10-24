@@ -409,7 +409,14 @@ pub fn split_tokens(s: &str) -> Vec<String> {
 pub fn parse_params(tokens: &[String]) -> Vec<Param> {
     let mut v = Vec::new();
     for t in tokens {
-        let t = t.trim_matches(|c| c == '(' || c == ')');
+        // the parentheses of a `.model NAME TYPE(...)` group, not those of an expression value
+        // (`cap=eps*S/(Xo+(d/epsR))` lost its closing pair)
+        // a stray `=` before a name (`+ =rs=0.03513`, General Semiconductor rectifiers)
+        let t = if t.starts_with('=') && t[1..].contains('=') { &t[1..] } else { t.as_str() };
+        let mut t = t.trim_start_matches('(');
+        while t.ends_with(')') && t.matches(')').count() > t.matches('(').count() {
+            t = &t[..t.len() - 1];
+        }
         if t.is_empty() {
             continue;
         }
@@ -476,6 +483,22 @@ pub fn parse_model_card(card: &str) -> Option<(String, String, Option<String>, V
         return None;
     }
     let ptext = model_param_text(&rest[end..]);
+    // a stray `=` before a name (`n=1.713 =rs=0.03513`, General Semiconductor rectifiers) would glue the two parameters
+    let ptext = {
+        let c: Vec<char> = ptext.chars().collect();
+        let mut out = String::with_capacity(ptext.len());
+        for i in 0..c.len() {
+            let stray = c[i] == '='
+                && i > 0
+                && c[i - 1].is_whitespace()
+                && c.get(i + 1).map(|n| n.is_ascii_alphabetic() || *n == '_').unwrap_or(false)
+                && c[i + 1..].iter().take_while(|x| !x.is_whitespace()).any(|x| *x == '=');
+            if !stray {
+                out.push(c[i]);
+            }
+        }
+        out
+    };
     let mut params = parse_params(&split_tokens(&ptext));
     // SPICE2 `BF 20 VA 50` (no `=`): ngspice pairs a bare name with the number after it
     let mut i = 0;
@@ -499,6 +522,18 @@ pub fn parse_subckt_header(card: &str) -> Option<(String, Vec<String>, Vec<(Stri
     if toks.len() < 2 {
         return None;
     }
+    // a SIMetrix / Micro-Cap group of several parameters `{EO=??? EP=??? T=???}` is one token for split_tokens
+    let toks: Vec<String> = toks
+        .into_iter()
+        .enumerate()
+        .flat_map(|(i, t)| {
+            let inner = t.strip_prefix('{').and_then(|x| x.strip_suffix('}'));
+            match inner {
+                Some(inner) if i >= 2 && inner.contains(' ') && inner.contains('=') && !inner.contains(['{', '(']) => split_tokens(inner).into_iter().map(|x| format!("{{{x}}}")).collect::<Vec<_>>(),
+                _ => vec![t],
+            }
+        })
+        .collect();
     let name = toks[1].clone();
     let mut pins = Vec::new();
     let mut optional = Vec::new();
@@ -545,6 +580,19 @@ pub fn parse_subckt_header(card: &str) -> Option<(String, Vec<String>, Vec<(Stri
                 params.extend(parse_params(&[t.clone()]));
             }
         }
+    }
+    // SIMetrix `params: N 10 Ae 31e-6`: a name followed by its value, without `=`
+    let mut i = 0;
+    while i + 1 < params.len() {
+        let pair = params[i].value.is_none()
+            && params[i].key.starts_with(|c: char| c.is_ascii_alphabetic() || c == '_')
+            && params[i + 1].value.is_none()
+            && crate::text::spice_num(&params[i + 1].key).is_some();
+        if pair {
+            let v = params.remove(i + 1).key;
+            params[i].value = Some(v);
+        }
+        i += 1;
     }
     Some((name, pins, optional, params))
 }

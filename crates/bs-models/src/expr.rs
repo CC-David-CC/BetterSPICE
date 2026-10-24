@@ -137,7 +137,8 @@ fn call_args(chars: &[char], open: usize) -> Option<(Vec<String>, usize)> {
 
 fn map_call(name: &str, a: &[String], rules: &mut Vec<&'static str>, bad: &mut Vec<String>) -> Option<String> {
     let r = match (name, a.len()) {
-        ("if", 3) => {
+        // SIMetrix `iff(c, a, b)` (ferrite core transformers `tx_3B8_184`)
+        ("if" | "iff", 3) => {
             rules.push("if->ternary");
             format!("(({}) ? ({}) : ({}))", a[0], a[1], a[2])
         }

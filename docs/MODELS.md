@@ -98,6 +98,20 @@ TI HSPICE netlists whose body is scrambled without a marker (`X9=pu$\/ %FdD\%8` 
 | parameters named like numparam functions (`var`, `exp`, `ln`, `min`, ...) | renamed `<name>_p` in declarations and expressions (`.model` keys untouched) |
 | PSpice `$G_x` / `$N_x` nodes | `dlr_x` (ngspice reads `$` as a comment), `$G_` nets get `.global` |
 | nested `{}` in values, values made of several groups, `.param` values with spaces, `.PARAM name value`, numbers with a trailing point | one brace group, `name=value`, number (behavioural lines keep their `{p}` groups) |
+| `{{P}*{S}}` (one group holding two inner groups) | `{(P)*(S)}` (the pair-by-pair `{{`->`{(` rewrite gave `{(P}*{S)}`) |
+| subcircuit header parameters (agent PARSE2) | unbraced expressions (`wo=2*pi*fo`, `d=small`) get braces; `pi`, `temper` and the physical constants become numbers; RKM values (`rpl=2k5`) numbers; a value ending in `))` keeps its parentheses (`parse_params` trimmed them); a SIMetrix group `{A=1 B=2}` is several parameters; `params: N 10 Ae 31e-6` (name, value) pairs; `{LEN=???}` (Micro-Cap "must be given") defaults to 1 (`required parameter ??? (no default)->1`); `FS={FS}` naming itself: dropped when a global `.param FS` exists, else 1 |
+| `.PARAM MAXICC = maxICC` (TI SN74AHC / HCS logic: the template placeholder is never filled) | `MAXICC=0` when no header or global parameter has the name (the supply-current term of the model drops out, the logic function stays) |
+| SIMetrix `table[x1, y1, ...](arg)` | `table(arg, x1, y1, ...)` (then the clamped `pwl()`); parameter names inside a converter-written `pwl()` expression get braces (a bare name there fails ngspice's parse-tree check) |
+| SIMetrix / Micro-Cap `FREQ` in a B-source | `hertz`; a ternary chain without its last else gets `: 0` (Coilcraft skin-effect inductors) |
+| LTspice `K L1 L2 L3 k` | one K per pair of inductors |
+| `rg a b (.6*1077/aw)` (parenthesised value, no braces) | `{(.6*1077/aw)}` |
+| `.func f(x) (expr}` | `.func f(x) {expr}` (Panjit TVS typo) |
+| `.model` card with `lmin lmax wmin wmax` before `level=54` (SkyWater RF cells) | `level` and `version` first (ngspice reads the card in order; before that the card is level 1 and no bin matches) |
+| `.Model Diff d_dt` | `out_lower_limit=-1e30 out_upper_limit=1e30 limit_range=1e-6` added (no default in ngspice) |
+| `T A1 A2 B1 B2 RG6/U len=1` on a `TRN(R L G C)` model | floating TXL line: VCVS / CCCS pairs lift both ports off ground, `.model ... txl(R L G C length)` |
+| LTspice `I ... load`, `R ... T=x` | flag removed, `tc1=x` |
+| SkyWater leaf geometry pre-scale (x1e-6 / x1e-12) | applied only to micron numbers: `l={((l)>1e-3)?((l)*1e-6):(l)}` (the RF cells pass SI values, `l = 0.15u`) |
+| gf180mcu / IHP SG13 global parameters (`fnoicor`, `sw_stat_global`, `nfet_03v3_tox`) | resolved from the `design.ngspice` next to the cell file, like the sky130 ones (`.ngspice` files are scanned by the resolver) |
 | numeric `.model` names (`40236`) | `m_<name>` (`Converted::model_renames`; the benches instantiate the new name) |
 | positional diode area (`D1 a k DN 1000`), signed / exponent BJT area (`+1.60e+02`) | `area=` / plain number (ngspice 47 diodes take an optional thermal node) |
 | 3-terminal MOSFET on an NMOS/PMOS card, HSPICE `nrg`/`nrb`, duplicate element names, `.backanno`, unresolved `.lib`, `.IC V(n )`, empty `.model` key (`LEVEL= TNOM=27`), `A` element on a VSWITCH model, `PSW2{k=v}` glued to the name | bulk = source, dropped, `_dupN`, removed, removed, `V(n)`, dropped, switch, split |
