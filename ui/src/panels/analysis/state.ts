@@ -33,7 +33,7 @@ export function setParam(kind: AnalysisKind, key: string, value: string) {
 
 /** The run in flight, for the progress bar: elapsed time always; ngspice's own percentage and status line when
  *  the run is an accurate-mode (vendor model) Simulate in the desktop app. Null when idle. */
-export interface RunStatus { startedAt: number; elapsedMs: number; percent: number | null; status: string; ngspice: boolean }
+export interface RunStatus { startedAt: number; elapsedMs: number; percent: number | null; status: string; ngspice: boolean; pspice?: boolean }
 export const runStatus = signal<RunStatus | null>(null);
 
 /** Bumped when another circuit is loaded (open, example, tab switch): a run started on the previous one is stale. */
@@ -62,8 +62,10 @@ export async function runCurrentAnalysis() {
     if (D.isDesktop()) {
       try {
         const p = await D.simulateProgress();
-        // engine: "ngspice" (vendor models) or "bs-engine" (a plain circuit's native transient / DC sweep)
-        if (p.busy) next = { ...next, ngspice: (p as { engine?: string }).engine !== 'bs-engine', percent: p.percent, status: p.status };
+        // engine: "ngspice" (vendor models), "pspice" (Cadence-encrypted vendor models) or "bs-engine" (a plain
+        // circuit's native transient / DC sweep)
+        const eng = (p as { engine?: string }).engine;
+        if (p.busy) next = { ...next, ngspice: eng !== 'bs-engine', pspice: eng === 'pspice', percent: p.percent, status: p.status };
       } catch { /* an older desktop build without simulate_progress: elapsed time only */ }
     }
     if (runStatus.peek()) runStatus.value = next;

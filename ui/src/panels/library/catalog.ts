@@ -9,6 +9,9 @@ export interface Model {
   /** Validation in ngspice (`bspice models validate`, baked into the catalog as `st`): ok = runs unmodified,
    *  cv = runs after dialect conversion, enc = encrypted (PSpice / LTspice only, cannot run here), bad = fails */
   status: 'ok' | 'enc' | 'cv' | 'bad';
+  /** Cadence-encrypted model that passed its benches in PSpice (`st: "p"`): Simulate runs it in PSpice (desktop, PSpice
+   *  for TI installed), the live view uses values fitted from those PSpice benches. `status` is then `ok`. */
+  pspice?: boolean;
   /** subcircuit pin names in order (catalog entries) */
   pins?: string[];
   /** catalog SPICE card: `subckt` or `model:<TYPE>` */
@@ -125,10 +128,12 @@ function fromCatalog(r: Raw, kind: string): Model {
   if (!/[a-z]{3}/i.test(d0)) d0 = '';
   // status is the ngspice validation result (bake.py `st`); the dialect says nothing about whether a model runs
   const st = str(r.st);
-  const status = r.encrypted || st === 'e' ? 'enc' : st === 'b' ? 'bad' : st === 'c' ? 'cv' : st === 'w' ? 'ok' : 'cv';
+  // `p`: Cadence-encrypted, runs in PSpice (bspice models validate through PSpice for TI): usable, not "encrypted"
+  const status = st === 'p' ? 'ok' : r.encrypted || st === 'e' ? 'enc' : st === 'b' ? 'bad' : st === 'c' ? 'cv' : st === 'w' ? 'ok' : 'cv';
   const m = normalise({ kind, mpn: r.mpn, desc: (d0 || (str(r.type).startsWith('model:') ? `${str(r.type).slice(6)} model` : 'Subcircuit')) + pins, mfr: r.manufacturer ?? '',
     dialect: DIALECT[d] ?? (d || 'SPICE'), status, cat: k[0], type: k[1], variant: k[2], file: r.file, id: r.id, source: r.source });
   if (Array.isArray(r.pins)) m.pins = (r.pins as unknown[]).map(str);
+  if (st === 'p') m.pspice = true;
   m.card = str(r.type);
   if (r.issue) m.issue = str(r.issue);
   const rb = r.replacedBy as Raw | undefined;
@@ -156,8 +161,9 @@ export async function replacementOf(m: Pick<Model, 'replacedBy'>): Promise<Model
 }
 
 /** What a status means, for row tooltips and the model dialog. */
-export function statusText(m: Pick<Model, 'status' | 'issue' | 'dialect'> & Partial<Pick<Model, 'replacedBy'>>): string {
+export function statusText(m: Pick<Model, 'status' | 'issue' | 'dialect'> & Partial<Pick<Model, 'replacedBy' | 'pspice'>>): string {
   const rep = replacedText(m);
+  if (m.pspice && !m.issue) return 'Cadence-encrypted, verified in PSpice: Simulate runs the vendor model in PSpice (desktop app with PSpice for TI); the live view is fitted from PSpice';
   if (rep) return `${m.issue ? `Cannot be used as listed (${m.issue})` : m.status === 'enc' ? 'Encrypted vendor model' : 'Failed validation in ngspice'}: ${rep}${m.replacedBy?.reason ? ` (${m.replacedBy.reason})` : ''}, which is placed instead`;
   if (m.issue) return `Cannot be used as listed: ${m.issue}`;
   if (m.dialect === 'BSPART') return 'BetterSPICE part, verified';

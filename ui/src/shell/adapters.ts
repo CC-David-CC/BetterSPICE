@@ -504,17 +504,20 @@ async function nativeAnalysis(kind: 'tran' | 'op' | 'ac' | 'dc', p: Params, d: D
   // a successful run clears the previous run's errors and shows its warnings (ngspice's "timestep too small", a long
   // run that kept only the probed signals)
   // (ngspice runs only: a bs-engine run repeats the live engine's own validation warnings, already in Diagnostics)
-  const warns = r.engine === 'ngspice' ? D.normalizeDiags(r.diags ?? []).filter(x => x.severity === 'warning') : [];
+  // accurate-mode runs: ngspice, or PSpice for circuits with Cadence-encrypted vendor models (same result shape)
+  const accurate = r.engine === 'ngspice' || r.engine === 'pspice';
+  const warns = accurate ? D.normalizeDiags(r.diags ?? []).filter(x => x.severity === 'warning') : [];
   if (warns.length || C.docDiags.peek().some(x => x.source === 'native')) C.docDiags.value = [...C.docDiags.peek().filter(x => x.source !== 'native'), ...warns];
   const limited = warns.some(x => x.code === 'W_SAVE_PROBES');
   const ms = performance.now() - t0;
-  const ngspice = r.engine === 'ngspice';
+  const ngspice = accurate;
+  const pspice = r.engine === 'pspice';
   // accurate-mode (ngspice) runs can return every node and source inside the vendor subcircuits too
   // (V(XU9_A.21), V(A.XU9_A.XCLAWN.AG1#BRANCH_1_0), I(B.XU9_A.XCL_AMP.BGVO+), hundreds per op-amp): never kept
   // (only ngspice names them so: bs-engine nets keep their label text, which may contain a dot)
   const keep = (s: any) => !ngspice || !internalVector(String(s.name));
   if (kind === 'ac') {
-    return { kind, elapsedMs: ms, ngspice, limited, bode: { f: Float64Array.from(r.f ?? []), series: (r.series ?? []).filter(keep).map((s: any) => ({ name: s.name, magDb: Float64Array.from(s.mag_db ?? []), phaseDeg: Float64Array.from(s.phase_deg ?? []) })) } };
+    return { kind, elapsedMs: ms, ngspice, ...(pspice ? { pspice } : {}), limited, bode: { f: Float64Array.from(r.f ?? []), series: (r.series ?? []).filter(keep).map((s: any) => ({ name: s.name, magDb: Float64Array.from(s.mag_db ?? []), phaseDeg: Float64Array.from(s.phase_deg ?? []) })) } };
   }
   if (kind === 'op') {
     const rows: { name: string; value: number; unit: string }[] = [];
@@ -525,9 +528,9 @@ async function nativeAnalysis(kind: 'tran' | 'op' | 'ac' | 'dc', p: Params, d: D
     });
     // ngspice reports branch currents by vector name (I(V1), I(RLOAD)), not per part
     for (const [nm, v] of Object.entries(r.currents ?? {})) if (keep({ name: nm }) && typeof v === 'number') rows.push({ name: nm, value: v, unit: 'A' });
-    return { kind, elapsedMs: ms, ngspice, op: { rows } };
+    return { kind, elapsedMs: ms, ngspice, ...(pspice ? { pspice } : {}), op: { rows } };
   }
-  return { kind, elapsedMs: ms, ngspice, limited, waves: { t: Float64Array.from(r.t ?? []), xUnit: kind === 'tran' ? 's' : (d.parts.find(q => q.id === p.source)?.type?.startsWith('i') ? 'A' : 'V'),
+  return { kind, elapsedMs: ms, ngspice, ...(pspice ? { pspice } : {}), limited, waves: { t: Float64Array.from(r.t ?? []), xUnit: kind === 'tran' ? 's' : (d.parts.find(q => q.id === p.source)?.type?.startsWith('i') ? 'A' : 'V'),
     series: (r.series ?? []).filter(keep).map((s: any) => ({ name: s.name, unit: s.unit, values: Float64Array.from(s.values ?? []) })) } } as AnalysisResult;
 }
 

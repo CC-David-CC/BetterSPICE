@@ -46,7 +46,8 @@ function specRows(m: Model): [string, string][] {
     if (j.package?.name) rows.push(['Package', `${j.package.name}${j.package.pins ? ` · ${j.package.pins.length} pins` : ''}`]);
   } else if (m.file) rows.push(['File', m.file]);
   const fit = fitOf(m);
-  if (fit) rows.push(['Live view', fit.class === 'exact' ? 'Vendor model card, exact' : 'Fitted from the vendor model']);
+  if (fit) rows.push(['Live view', fit.class === 'exact' ? 'Vendor model card, exact' : (fit as { sim?: string }).sim === 'pspice' || m.pspice ? 'Live view: fitted from PSpice (approximate); Simulate runs the vendor model in PSpice' : 'Fitted from the vendor model']);
+  else if (m.pspice) rows.push(['Live view', 'No live-view fit; Simulate runs the vendor model in PSpice']);
   else if (m.dialect !== 'BSPART' && fitsReady(m.kind)) rows.push(['Live view', m.card === 'subckt' ? 'No fit: left out of the live view, Simulate (ngspice) only' : 'No mapping: generic values in the live view, vendor card in Simulate']);
   return rows;
 }

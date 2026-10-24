@@ -189,7 +189,7 @@ function AnalysisBody({ popout }: { popout?: number }) {
           <div class="an-run" role="status" aria-live="polite">
             <div class={'an-run-bar' + (pct == null ? ' indet' : '')}><i style={{ width: pct == null ? '30%' : `${pct}%` }} /></div>
             <span class="an-run-txt">
-              Simulating{s?.ngspice ? ' in ngspice (vendor models)' : ''}
+              Simulating{s?.pspice ? ' in PSpice (encrypted vendor models)' : s?.ngspice ? ' in ngspice (vendor models)' : ''}
               {pct != null ? ` · ${pct.toFixed(0)} %` : ''} · {secs.toFixed(1)} s
               {secs > 15 ? ' · long run: Cancel stops it' : ''}
             </span>

@@ -726,6 +726,8 @@ async function installMock(opts = {}) {
           st.started = performance.now();
           if (st.fail) throw st.fail;
           const out = await simulate(args);
+          // a circuit with Cadence-encrypted vendor models: the desktop ran it in PSpice (same result shape)
+          if (st.engineResult && out && typeof out === 'object') out.engine = st.engineResult;
           if (st.delay) {
             await new Promise((res, rej) => { const t = setTimeout(res, st.delay); st.pending = () => { clearTimeout(t); rej([{ severity: 'Error', code: 'E_MODEL', message: 'ngspice (accurate mode) failed: Simulation cancelled.', fix: 'Press Simulate to run it again.', parts: [], at: [], time: null }]); }; });
             st.pending = null;
@@ -988,6 +990,36 @@ await test('large accurate-mode result (ref-buffer demo: 5 probes, 94 vectors af
     check(v === want1k, `INA_REF 1k final ${v} vs V(INA_REF_1K) ${want1k}`);
     note(`time to plot (UI side, ${shaped.series.length} vectors x ${shaped.t.length} points): ${t.toFixed(0)} ms`);
     await shot('analysis-ref-buffer');
+  } finally { await removeMock(); }
+});
+
+await test('desktop (PSpice-shaped): an encrypted-model circuit runs in PSpice with the same result shape', async (check, note) => {
+  await openEx(EX);
+  await installMock({ delay: 2000 });
+  try {
+    // bs_models::pspice: engine "pspice" in the result and in simulate_progress
+    await ev(() => { window.__mock.engine = 'pspice'; window.__mock.engineResult = 'pspice'; window.__qa.toasts.length = 0; window.__bs.A.analysisKind.value = 'tran'; window.__qaP = window.__bs.A.runCurrentAnalysis(); });
+    await sleep(800);
+    const txt = await ev(() => document.querySelector('main.analysis .an-run-txt')?.textContent ?? '');
+    check(/in PSpice/.test(txt) && /\d+ %/.test(txt), `progress text: ${txt}`);
+    await ev(() => window.__qaP);
+    await ev(() => { window.__mock.delay = 0; });
+    const r = await run('tran');
+    check(r.ngspice && same(r.series, probes) && same(r.legend, probes), `PSpice tran plotted ${r.series} (missing ${r.missing})`);
+    const flag = await ev(() => window.__bs.A.analysisResult.value?.pspice === true);
+    check(flag, 'the result says it came from PSpice');
+    const op = await run('op');
+    check(op.rows.length > 0 && !op.rows.some(x => x.includes('XU1')), `PSpice op rows ${op.rows.slice(0, 6)}`);
+    // a PSpice warning (its own text) reaches Diagnostics like an ngspice one
+    await ev(() => { window.__mock.fixture = null; });
+    // Cancel goes to simulate_cancel (the PSpice process is killed)
+    await ev(() => { window.__mock.delay = 2000; window.__qaP = window.__bs.A.runCurrentAnalysis(); });
+    await sleep(600);
+    await page.evaluate(() => [...document.querySelectorAll('main.analysis button')].find(b => b.textContent === 'Cancel')?.click());
+    await ev(() => window.__qaP);
+    const s = await ev(() => ({ err: window.__bs.A.analysisError.value, cancels: window.__mock.cancels, toasts: window.__qa.toasts.slice() }));
+    check(!s.err && s.cancels >= 1 && s.toasts.some(t => /cancelled/i.test(t)), `cancel ${JSON.stringify(s)}`);
+    note(`progress: ${txt}`);
   } finally { await removeMock(); }
 });
 

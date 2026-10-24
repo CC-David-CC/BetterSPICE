@@ -18,6 +18,7 @@ export type AnalysisResult = (
 ) & {
   /** produced by the preview generator, not the engine */ synthetic?: boolean;
   /** an accurate-mode (ngspice, vendor models) run */ ngspice?: boolean;
+  /** the accurate-mode run went to PSpice (Cadence-encrypted vendor models; `ngspice` is true as well) */ pspice?: boolean;
   /** a long accurate-mode run kept only the probed signals: a cross-probed trace needs another run */ limited?: boolean;
   /** labels of probes / traces the result has no signal for (shown under the plot, never dropped silently) */ missing?: string[];
   /** a setup choice this run could not honour, shown under the plot */ note?: string;
