@@ -156,6 +156,36 @@ fn header_defaults_naming_themselves_and_rkm_values() {
     assert!((v(&p, "v(n)") - 2.5).abs() < 1e-9, "{}", v(&p, "v(n)"));
 }
 
+/// Coilcraft skin-effect inductors (`B1 2 3 V = TIME > 0 ? a : FREQ+1e-20 > 0 ? b*I(L1)`): SIMetrix's FREQ is ngspice's
+/// `hertz`, and the chain has no last else (~100 entries, "Undefined parameter [freq]").
+#[test]
+fn simetrix_freq_and_open_ternary_chain() {
+    let c = conv(".SUBCKT HS 1 4\nR1 1 2 130M\nB1 2 3 V = TIME > 0 ? ((2.3K)/(SQRT(PI*TIME)))*(V(3)) :\n+ FREQ+1.0E-20 > 0 ? 22U*SQRT(FREQ/(2.0*PI))*I(L1)\nL1 3 4 9.5N\n.ENDS\n", "HS");
+    let t = c.deck.text();
+    assert!(t.contains("hertz") && !t.to_lowercase().contains("freq"), "{t}");
+    if !have_ngspice() {
+        return;
+    }
+    let p = ngrun(&c, &["X1 n 0 HS", "I1 0 n 1m", ".op"]);
+    assert!((v(&p, "v(n)") - 0.13e-3).abs() < 1e-9, "{}", v(&p, "v(n)"));
+}
+
+/// SIMetrix core inductors (`ind_3B8_184`, `tx_3B8_184`, 130 entries): `params:` as `name value` pairs and
+/// `table[x1, y1, ...](arg)` arrays.
+#[test]
+fn simetrix_param_pairs_and_square_bracket_tables() {
+    let c = conv(".subckt TB P1 P2 params:\n+ K 2\n+ S 3\nB1 P1 P2 I=\n+ table[0, 0,\n+ 1, 2, 2, 3] (V(P1,P2)*S) * K\n.ends\n", "TB");
+    let t = c.deck.text();
+    assert!(t.contains("params: k=2 s=3"), "{t}");
+    assert!(t.contains("pwl("), "{t}");
+    if !have_ngspice() {
+        return;
+    }
+    let p = ngrun(&c, &["X1 n 0 TB", "V1 n 0 0.1", ".op"]);
+    // 2 * pwl(0.3) = 2 * 0.6 = 1.2 A into the model
+    assert!((v(&p, "i(v1)") + 1.2).abs() < 1e-9, "{}", v(&p, "i(v1)"));
+}
+
 /// Micro-Cap / SIMetrix `{LEN=???}` (KiCad `spice_complete` COAX / DEVICE / SIGNAL / THERMAL, 270 entries): the
 /// parameter has no default in the vendor file, ngspice stops at the `???`. A group of several (`{R=??? C=??? K=2}`)
 /// used to be read as one parameter with the whole group as its value.

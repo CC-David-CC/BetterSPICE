@@ -563,6 +563,19 @@ pub fn parse_subckt_header(card: &str) -> Option<(String, Vec<String>, Vec<(Stri
             }
         }
     }
+    // SIMetrix `params: N 10 Ae 31e-6`: a name followed by its value, without `=`
+    let mut i = 0;
+    while i + 1 < params.len() {
+        let pair = params[i].value.is_none()
+            && params[i].key.starts_with(|c: char| c.is_ascii_alphabetic() || c == '_')
+            && params[i + 1].value.is_none()
+            && crate::text::spice_num(&params[i + 1].key).is_some();
+        if pair {
+            let v = params.remove(i + 1).key;
+            params[i].value = Some(v);
+        }
+        i += 1;
+    }
     Some((name, pins, optional, params))
 }
 

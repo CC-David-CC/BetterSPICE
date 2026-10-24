@@ -118,6 +118,8 @@ struct Ctx<'a> {
     aux: usize,
     /// Names of top-level (outside any subcircuit) `.param` cards.
     globals: std::collections::HashSet<String>,
+    /// Parameters visible at the current line: top-level `.param`s, the open subcircuit's header and body `.param`s.
+    scope: std::collections::HashSet<String>,
 }
 
 impl Ctx<'_> {
@@ -171,7 +173,7 @@ pub fn convert(lib: &Library, src: &Deck, dialect: &str) -> Converted {
     let src = dparams.as_ref().map(|d| &d.0).unwrap_or(src);
     let lowered = crate::digital::lower_udevices(src);
     let src = lowered.as_ref().map(|l| &l.deck).unwrap_or(src);
-    let mut cx = Ctx { lib, src, dialect, out: Converted::default(), models: HashMap::new(), env: HashMap::new(), subst: vec![], cur_model: String::new(), renames: vec![], sub_start: 0, aux: 0, globals: Default::default() };
+    let mut cx = Ctx { lib, src, dialect, out: Converted::default(), models: HashMap::new(), env: HashMap::new(), subst: vec![], cur_model: String::new(), renames: vec![], sub_start: 0, aux: 0, globals: Default::default(), scope: Default::default() };
     if let Some((_, r)) = &dparams {
         for (r, n) in r {
             *cx.out.rules.entry(r.clone()).or_insert(0) += n;
@@ -233,6 +235,7 @@ pub fn convert(lib: &Library, src: &Deck, dialect: &str) -> Converted {
             }
         }
     }
+    cx.scope = cx.globals.clone();
     let mut needs_prelude = false;
     let n = src.lines.len();
     for k in 0..n {
@@ -240,6 +243,7 @@ pub fn convert(lib: &Library, src: &Deck, dialect: &str) -> Converted {
         let w = first_lower(&line);
         if w == ".subckt" {
             apply_renames(&mut cx);
+            cx.scope = scope_params(&cx.globals, src, k);
             cx.sub_start = cx.out.deck.lines.len();
             cx.cur_model = line.split_whitespace().nth(1).unwrap_or("").to_string();
             let h = convert_subckt_header(&mut cx, k, &line);
@@ -248,6 +252,7 @@ pub fn convert(lib: &Library, src: &Deck, dialect: &str) -> Converted {
         }
         if w == ".ends" {
             apply_renames(&mut cx);
+            cx.scope = cx.globals.clone();
             cx.subst.clear();
             cx.emit(k, ".ends".into());
             continue;
@@ -1172,6 +1177,12 @@ fn lexical(cx: &mut Ctx, _k: usize, line: &str, _prelude: &mut bool) -> String {
             s = rename_calls(&s, &["table", "tbl", "pwl"], "tablechain");
         }
     }
+    // SIMetrix `table[x1, y1, x2, y2, ...](arg)` (the ferrite core inductors and transformers `ind_3B8_184`,
+    // `tx_3B8_184`, 130 entries) is LTspice's `table(arg, x1, y1, ...)`
+    if let Some(f) = square_tables(&s) {
+        s = f;
+        cx.rule("SIMetrix table[...](x)->table(x, ...)");
+    }
     // µ (Latin-1 micro sign) as a scale factor inside expressions: 5µ -> 5u
     if s.contains('µ') {
         s = s.replace('µ', "u");
@@ -1360,6 +1371,115 @@ fn lexical(cx: &mut Ctx, _k: usize, line: &str, _prelude: &mut bool) -> String {
         s = r;
     }
     s
+}
+
+/// Parameter names visible in the subcircuit that starts at line `k`: the global ones, its header parameters and the
+/// `.param` cards of its body (nested subcircuits included).
+fn scope_params(globals: &std::collections::HashSet<String>, src: &Deck, k: usize) -> std::collections::HashSet<String> {
+    let mut s = globals.clone();
+    if let Some((_, _, _, ps)) = parse_subckt_header(&src.lines[k]) {
+        s.extend(ps.into_iter().map(|p| p.key.to_ascii_lowercase()));
+    }
+    let mut depth = 0;
+    for l in &src.lines[k + 1..] {
+        match first_lower(l).as_str() {
+            ".subckt" => depth += 1,
+            ".ends" => {
+                if depth == 0 {
+                    break;
+                }
+                depth -= 1;
+            }
+            ".param" => s.extend(param_assignments(l).into_iter().map(|(n, _)| n.to_ascii_lowercase())),
+            _ => {}
+        }
+    }
+    s
+}
+
+/// Wrap the parameter names of a behavioural expression in braces (outside `v(...)` / `i(...)` arguments, function
+/// names and numbers). ngspice evaluates a bare name in a B-source, except inside the `pwl()` the converter writes for
+/// tables ("The internal check of parse tree failed").
+fn brace_params(e: &str, scope: &std::collections::HashSet<String>) -> String {
+    let c: Vec<char> = e.chars().collect();
+    let mut out = String::with_capacity(e.len() + 8);
+    let mut i = 0;
+    let mut depth = 0i32;
+    let mut skip_depth: Vec<i32> = vec![];
+    while i < c.len() {
+        let ch = c[i];
+        if ch.is_ascii_alphanumeric() || ch == '_' {
+            let st = i;
+            while i < c.len() && (c[i].is_ascii_alphanumeric() || c[i] == '_') {
+                i += 1;
+            }
+            let w: String = c[st..i].iter().collect();
+            let lw = w.to_ascii_lowercase();
+            let mut j = i;
+            while j < c.len() && c[j] == ' ' {
+                j += 1;
+            }
+            let next = c.get(j).copied();
+            let prev = if st > 0 { Some(c[st - 1]) } else { None };
+            if (lw == "v" || lw == "i") && next == Some('(') {
+                skip_depth.push(depth);
+            }
+            let inside_node = !skip_depth.is_empty();
+            if !inside_node && !w.starts_with(|d: char| d.is_ascii_digit()) && next != Some('(') && prev != Some('.') && prev != Some('{') && scope.contains(&lw) {
+                out.push('{');
+                out.push_str(&w);
+                out.push('}');
+            } else {
+                out.push_str(&w);
+            }
+            continue;
+        }
+        match ch {
+            '(' => depth += 1,
+            ')' => {
+                depth -= 1;
+                if skip_depth.last() == Some(&depth) {
+                    skip_depth.pop();
+                }
+            }
+            _ => {}
+        }
+        out.push(ch);
+        i += 1;
+    }
+    out
+}
+
+/// `table[pts](arg)` -> `table(arg, pts)`; None when the line has no such call.
+fn square_tables(s: &str) -> Option<String> {
+    let low = s.to_ascii_lowercase();
+    let at = low.find("table[")?;
+    let open = at + 5;
+    let close = open + s[open..].find(']')?;
+    let pts = s[open + 1..close].split(|c: char| c == ',' || c.is_whitespace()).filter(|t| !t.is_empty()).collect::<Vec<_>>().join(", ");
+    let rest = s[close + 1..].trim_start();
+    if !rest.starts_with('(') {
+        return None;
+    }
+    let mut depth = 0;
+    let mut end = None;
+    for (i, c) in rest.char_indices() {
+        match c {
+            '(' => depth += 1,
+            ')' => {
+                depth -= 1;
+                if depth == 0 {
+                    end = Some(i);
+                    break;
+                }
+            }
+            _ => {}
+        }
+    }
+    let end = end?;
+    let arg = &rest[1..end];
+    let out = format!("{}table({}, {}){}", &s[..at], arg, pts, &rest[end + 1..]);
+    Some(square_tables(&out).unwrap_or(out))
 }
 
 /// LTspice / SIMetrix accept braces inside expressions and several brace groups in one value
@@ -1751,7 +1871,55 @@ fn balanced(s: &str) -> bool {
 fn bexpr(cx: &mut Ctx, k: usize, e: &str) -> String {
     let mut rules = vec![];
     let mut bad = vec![];
-    let e = strip_braces(e);
+    // SIMetrix / Micro-Cap `FREQ` (the AC frequency, Coilcraft skin-effect inductors `V = TIME > 0 ? ... : FREQ+1e-20 > 0
+    // ? ...`, ~100 entries) is ngspice's `hertz`; a `{freq}` parameter inside braces stays. A ternary chain without
+    // its last else (`a ? b : c ? d`) gets `: 0`.
+    let e = {
+        let mut out = String::with_capacity(e.len());
+        let mut depth = 0i32;
+        let mut word = String::new();
+        let flush = |w: &mut String, out: &mut String, depth: i32, cx: &mut Ctx| {
+            if !w.is_empty() {
+                if depth == 0 && w.eq_ignore_ascii_case("freq") && !cx.env.contains_key("freq") {
+                    out.push_str("hertz");
+                    cx.rule("FREQ->hertz");
+                } else {
+                    out.push_str(w);
+                }
+                w.clear();
+            }
+        };
+        for c in e.chars() {
+            if c.is_ascii_alphanumeric() || c == '_' {
+                word.push(c);
+                continue;
+            }
+            flush(&mut word, &mut out, depth, cx);
+            match c {
+                '{' => depth += 1,
+                '}' => depth -= 1,
+                _ => {}
+            }
+            out.push(c);
+        }
+        flush(&mut word, &mut out, depth, cx);
+        let (mut q, mut co, mut par) = (0, 0, 0i32);
+        for c in out.chars() {
+            match c {
+                '(' | '{' => par += 1,
+                ')' | '}' => par -= 1,
+                '?' if par == 0 => q += 1,
+                ':' if par == 0 => co += 1,
+                _ => {}
+            }
+        }
+        if q > co {
+            out.push_str(" : 0");
+            cx.rule("ternary without else->: 0");
+        }
+        out
+    };
+    let e = strip_braces(&e);
     let e = aux_calls(cx, k, &e);
     let r = rewrite_functions(&e, &mut rules, &mut bad);
     let r = fix_booleans(&r, &mut rules);
@@ -1767,7 +1935,15 @@ fn bexpr(cx: &mut Ctx, k: usize, e: &str) -> String {
     }
     let mut map: Vec<(&str, &str)> = vec![("temp", "temper"), ("time", "time")];
     map.extend(PHYS_CONSTS.iter().copied().filter(|(n, _)| !cx.env.contains_key(*n)));
-    replace_ident(&r, &map)
+    let out = replace_ident(&r, &map);
+    if out.contains("pwl(") && !cx.scope.is_empty() {
+        let b = brace_params(&out, &cx.scope);
+        if b != out {
+            cx.rule("parameters inside pwl() expressions->braced");
+            return b;
+        }
+    }
+    out
 }
 
 /// Integrators and delays inside a behavioural expression, which ngspice B-sources lack: LTspice `idt(x[, ic])`,
