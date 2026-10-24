@@ -684,6 +684,12 @@ pub fn encrypted_parts(c: &Circuit, base_dir: &Path) -> Vec<String> {
             continue;
         }
         let Ok((path, model)) = crate::accurate::resolve_part(p, base_dir, &mut cat) else { continue };
+        // cheap first test: a file without the plain-text marker has no Cadence-encrypted block (no parse needed;
+        // every vendor-model Simulate passes here)
+        let marked = std::fs::read(&path).map(|b| b.windows(7).any(|w| w.eq_ignore_ascii_case(b"$CDNENC"))).unwrap_or(false);
+        if !marked {
+            continue;
+        }
         if def_encryption(&mut libs, &path, &model, p).is_some_and(|m| is_cdnenc(&m)) {
             out.push(p.id.clone());
         }
