@@ -260,10 +260,13 @@ target/release/bspice models convert <file.lib> <name>     # ngspice-native deck
 One command does all of it: `python -I tools/model-index/rebuild.py --jobs 6` runs restore (retired entries back
 into the shards), index, reshard, validate (`--kind all --retry-broken`: new / changed ids and every broken one),
 check, global_deps, replace (with `docs/replacements/*.json`), bake and coverage; `--retire` adds the retire step
-(`retire.py`: entries still broken or encrypted, without `replacedBy` and without a pending fetch in
-`vendor-fetch.json`, move to `ui/public/catalog/broken/<kind>.json` with id, part, maker, file:line, reason and what
-was tried, summary in `library/broken/README.md`; the files in `library/raw` stay; the next rebuild restores them
-first, so a fixed entry comes back). `--skip-index`, `--from STEP`, `--only a,b`, `--bspice PATH`.
+(`retire.py`, owner's rule "whatever we can't run is removed from the app, encrypted or not": an entry stays only if
+it is works / converted in ngspice, passes in PSpice (`engine: "pspice"` in its status, agent PSP) or has a
+`replacedBy` that runs; everything else moves to `ui/public/catalog/broken/<kind>.json` with id, part, maker,
+file:line, status, reason and what was tried, one row per entry in `library/broken/index.csv`, a summary in
+`library/broken/README.md`, and a copy of its model file in `library/broken/files/<source>/<path>` (git-ignored); the
+originals stay; `categories.json` counts follow the shards; the next rebuild restores everything first, so a fixed
+entry comes back and stale copies are removed). `--skip-index`, `--from STEP`, `--only a,b`, `--bspice PATH`.
 `python -I tools/model-index/test_retire.py` tests retire / restore. The steps by hand:
 
 ```

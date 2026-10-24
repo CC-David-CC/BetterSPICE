@@ -1,4 +1,5 @@
 """Tests for retire.py (retire / restore). Run: python -I tools/model-index/test_retire.py"""
+import csv
 import importlib.util
 import json
 import os
@@ -23,19 +24,24 @@ class RetireRestore(unittest.TestCase):
     def setUp(self):
         self.d = tempfile.mkdtemp(prefix="bs-retire-")
         self.cat = os.path.join(self.d, "catalog")
+        self.raw = os.path.join(self.d, "raw")
+        self.broken = os.path.join(self.d, "broken")
         os.makedirs(os.path.join(self.cat, "model-status"))
-        shard = [entry("a1", "WORKS1"), entry("b1", "BROKEN1"), entry("b2", "BROKEN2", replacedBy={"id": "a1", "mpn": "WORKS1"}),
-                 entry("b3", "ADA4522-2"), entry("e1", "ENC1", encrypted=True)]
+        shard = [entry("a1", "WORKS1", st="w"), entry("b1", "BROKEN1", st="b"), entry("b2", "BROKEN2", st="b", replacedBy={"id": "a1", "mpn": "WORKS1"}),
+                 entry("b3", "ADA4522-2", st="b"), entry("e1", "ENC1", encrypted=True, st="e"), entry("p1", "TPS1", encrypted=True, st="e"),
+                 entry("r1", "BROKEN3", st="b", replacedBy={"id": "b1", "mpn": "BROKEN1"}), entry("c1", "CONV1", st="c")]
+        for e in shard:
+            p = os.path.join(self.raw, *e["file"].split("/"))
+            os.makedirs(os.path.dirname(p), exist_ok=True)
+            with open(p, "w") as fh:
+                fh.write(f".subckt {e['mpn']} 1 2 3 4 5\n.ends\n")
         self.write("models-opamp.json", shard)
-        self.write("categories.json", {"total": 5, "kinds": {"opamp": 5}, "files": {"opamp": ["models-opamp.json"]}})
+        self.write("categories.json", {"total": 8, "kinds": {"opamp": 8}, "files": {"opamp": ["models-opamp.json"]}, "sources": {"raw": {"root": self.raw}},
+                                       "status_counts": {}})
         st = {"a1": {"s": "works"}, "b1": {"s": "broken", "reason": "unknown subckt; converted deck, op bench: Error"},
-              "b2": {"s": "broken", "reason": "x"}, "b3": {"s": "broken", "reason": "y"}, "e1": {"s": "encrypted", "reason": "$CDNENCSTART"}}
+              "b2": {"s": "broken", "reason": "x"}, "b3": {"s": "broken", "reason": "y"}, "e1": {"s": "encrypted", "reason": "$CDNENCSTART"},
+              "p1": {"s": "encrypted", "engine": "pspice"}, "r1": {"s": "broken"}, "c1": {"s": "converted"}}
         self.write("model-status/opamp.json", {"kind": "opamp", "models": st})
-        self.manifest = os.path.join(self.d, "vendor-fetch.json")
-        with open(self.manifest, "w") as fh:
-            json.dump({"items": [{"vendor": "adi", "parts": ["ADA4522-2"], "urls": []}]}, fh)
-        self.fetched = os.path.join(self.d, "raw-fix")
-        self.readme = os.path.join(self.d, "broken", "README.md")
 
     def tearDown(self):
         shutil.rmtree(self.d, ignore_errors=True)
@@ -54,43 +60,48 @@ class RetireRestore(unittest.TestCase):
         return {e["id"] for e in self.read("models-opamp.json")}
 
     def run_retire(self):
-        return R.retire(self.cat, manifest=self.manifest, fetched=(self.fetched,), readme=self.readme, quiet=True)
+        return R.retire(self.cat, broken_dir=self.broken, quiet=True)
 
-    def test_only_exhausted_entries_are_retired(self):
+    def test_only_runnable_entries_stay(self):
         out = self.run_retire()
-        # broken without replacement and encrypted go; working, replaced and pending-fetch entries stay
-        self.assertEqual({r["id"] for r in out["opamp"]}, {"b1", "e1"})
-        self.assertEqual(self.ids(), {"a1", "b2", "b3"})
+        # works, converted, PSpice pass and a running replacement stay; broken, encrypted, a broken replacement and a
+        # part with a vendor fetch still pending go
+        self.assertEqual(self.ids(), {"a1", "c1", "p1", "b2"})
+        self.assertEqual({r["id"] for r in out["opamp"]}, {"b1", "b3", "e1", "r1"})
         b = self.read("broken/opamp.json")
         r = next(x for x in b["entries"] if x["id"] == "b1")
-        self.assertEqual(r["at"], "acme/BROKEN1.lib:1")
-        self.assertEqual(r["maker"], "ACME")
-        self.assertTrue(any("conversion" in t and "also failed" in t for t in r["tried"]))
-        self.assertEqual(self.read("categories.json")["kinds"]["opamp"], 3)
-        self.assertTrue(os.path.isfile(self.readme))
-
-    def test_a_done_fetch_no_longer_protects_the_entry(self):
-        os.makedirs(os.path.join(self.fetched, "cat", "adi"))
-        with open(os.path.join(self.fetched, "cat", "adi", "SOURCES.txt"), "w") as fh:
-            fh.write("## ADA4522-2\nurl: https://example.invalid/ada4522.cir\n")
-        out = self.run_retire()
-        self.assertIn("b3", {r["id"] for r in out["opamp"]})
+        self.assertEqual((r["at"], r["maker"], r["status"]), ("acme/BROKEN1.lib:1", "ACME", "broken"))
+        self.assertTrue(any("also failed" in t for t in r["tried"]))
+        self.assertEqual(next(x for x in b["entries"] if x["id"] == "e1")["status"], "encrypted")
+        # categories.json counts match the shards
+        c = self.read("categories.json")
+        self.assertEqual((c["total"], c["kinds"]["opamp"], c["retired"]), (4, 4, 4))
+        self.assertEqual(c["status_counts"]["b"], 1)
+        # copies of the model files, originals untouched; one csv row per entry
+        self.assertTrue(os.path.isfile(os.path.join(self.broken, "files", "raw", "acme", "BROKEN1.lib")))
+        self.assertTrue(os.path.isfile(os.path.join(self.raw, "acme", "BROKEN1.lib")))
+        with open(os.path.join(self.broken, "index.csv"), encoding="utf-8") as fh:
+            rows = list(csv.DictReader(fh))
+        self.assertEqual(sorted(r["id"] for r in rows), ["b1", "b3", "e1", "r1"])
+        self.assertTrue(os.path.isfile(os.path.join(self.broken, "README.md")))
 
     def test_restore_brings_entries_back_and_a_fixed_one_stays(self):
         self.run_retire()
-        self.assertEqual(R.restore(self.cat, quiet=True), 2)
-        self.assertEqual(self.ids(), {"a1", "b1", "b2", "b3", "e1"})
+        self.assertEqual(R.restore(self.cat, broken_dir=self.broken, quiet=True), 4)
+        self.assertEqual(len(self.ids()), 8)
         self.assertFalse(os.path.exists(os.path.join(self.cat, "broken", "opamp.json")))
-        # b1 now passes after a later fix: retiring again keeps it in the catalog
+        self.assertFalse(os.path.exists(os.path.join(self.broken, "files")))
+        self.assertEqual(self.read("categories.json")["total"], 8)
+        # b1 runs after a later fix: it stays, and so does r1, whose replacement is b1
         st = self.read("model-status/opamp.json")
         st["models"]["b1"] = {"s": "converted"}
         self.write("model-status/opamp.json", st)
         out = self.run_retire()
-        self.assertEqual({r["id"] for r in out["opamp"]}, {"e1"})
-        self.assertIn("b1", self.ids())
-        # restore is idempotent: nothing is duplicated
-        R.restore(self.cat, quiet=True)
-        R.restore(self.cat, quiet=True)
+        self.assertEqual({r["id"] for r in out["opamp"]}, {"b3", "e1"})
+        self.assertTrue({"b1", "r1"} <= self.ids())
+        self.assertFalse(os.path.exists(os.path.join(self.broken, "files", "raw", "acme", "BROKEN1.lib")))
+        R.restore(self.cat, broken_dir=self.broken, quiet=True)
+        R.restore(self.cat, broken_dir=self.broken, quiet=True)
         ids = [e["id"] for e in self.read("models-opamp.json")]
         self.assertEqual(len(ids), len(set(ids)))
 

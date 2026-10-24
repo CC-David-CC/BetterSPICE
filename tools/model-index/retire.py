@@ -1,15 +1,14 @@
 """Retire catalog entries that cannot be made to work, and bring them back when they do (owner's policy: "only if all
 options are exhausted then note them, remove them and put them in a broken folder").
 
-An entry is retired only when all of these hold, after re-validation with every fix:
-  - its model-status is `broken` or `encrypted` (or the catalog flags it encrypted);
-  - it has no `replacedBy` (replace.py / bake.py found no working copy of the part);
-  - no vendor fetch is pending for it: its part number is not listed in tools/model-index/vendor-fetch.json, or the
-    fetch was done (a SOURCES.txt under library/raw-fix records it).
-Retired entries leave the user-facing shards (ui/public/catalog/models-*.json) and are written to
-ui/public/catalog/broken/<kind>.json with id, mpn, maker, source file:line, the final reason and what was tried, plus
-the readable summary library/broken/README.md. The vendor files in library/raw are never touched: retiring is a
-catalog operation only.
+Owner's rule ("whatever we can't run needs to be removed from the app, encrypted or not"): an entry stays in the
+catalog only if it runs: model-status works / converted (ngspice), works through PSpice (agent PSP's marker
+`engine: "pspice"`), or its `replacedBy` runs. Everything else, encrypted entries included, is retired.
+Retired entries leave the user-facing shards (ui/public/catalog/models-*.json; categories.json counts follow) and are
+written to ui/public/catalog/broken/<kind>.json (id, mpn, maker, source file:line, final reason, what was tried, the
+original entry), library/broken/index.csv (one row per entry) and library/broken/README.md (summary); a copy of each
+retired entry's model file goes to library/broken/files/<source>/<same path>. Originals (library/raw, the KiCad
+library, the LTspice install) are never moved or deleted.
 
 Reversible: `restore` puts every retired entry back into its kind's shard (rebuild.py does this first, so the entry
 is validated again with the current fixes), and `retire` takes it out again only if it still qualifies.
@@ -19,6 +18,8 @@ Usage:
     python -I tools/model-index/retire.py retire  [--catalog ui/public/catalog] [--dry-run]
 """
 import argparse
+import csv
+import shutil
 import datetime
 import glob
 import json
@@ -85,19 +86,57 @@ def pending_fetches(manifest, fetched_roots):
     return out
 
 
-def tried(e, s):
+RUNS = ("works", "converted")
+
+
+def runs(s):
+    """A status record that runs: works / converted in ngspice, or works through PSpice (agent PSP's marker
+    `engine: "pspice"`, TI models)."""
+    if not s:
+        return False
+    if s.get("s") in RUNS:
+        return True
+    eng = s.get("engine")
+    return eng == "pspice" or (isinstance(eng, dict) and eng.get("engine") == "pspice" and eng.get("pass", True))
+
+
+def tried(e, s, replaced):
     """What was tried for an entry, from its record and status."""
     r = (s.get("reason") or "")
     t = ["dependency resolver (includes, folder, collection, standard / generic libraries, global index)"]
-    t.append("ngspice-native conversion" + (" (converted deck also failed)" if "converted deck" in r or "raw text also fails" in r else ""))
-    t.append("validation benches re-run (--retry-broken)")
-    t.append("replacement search: no working copy of the same part (replace.py, docs/replacements/*.json)")
-    t.append("vendor fetch: none pending (tools/model-index/vendor-fetch.json)")
+    if s.get("s") == "encrypted" or e.get("encrypted"):
+        t.append("encrypted vendor model: ngspice cannot read it; PSpice run: " + ("passed" if runs(s) else "no PSpice result"))
+    else:
+        t.append("ngspice-native conversion" + (" (converted deck also failed)" if "converted deck" in r or "raw text also fails" in r else ""))
+        t.append("validation benches re-run (--retry-broken)")
+    t.append("replacement search: " + (f"replacement {replaced} does not run" if replaced else "no working copy of the same part (replace.py, docs/replacements/*.json)"))
+    t.append("vendor fetch: tools/model-index/vendor-fetch.json / library/raw-fix")
     return t
 
 
-def restore(cat, quiet=False):
-    """Put every retired entry back into its kind's shard (the last shard of the kind)."""
+def source_roots(cat):
+    """Catalog source -> folder (categories.json roots, resolved like catalog::resolve_root)."""
+    cats = load_json(os.path.join(cat, "categories.json"), {})
+    out = {}
+    for k, v in cats.get("sources", {}).items():
+        r = v.get("root", "")
+        if r.startswith("${"):
+            var, tail = r[2:].split("}", 1)
+            out[k] = os.path.join(os.environ.get(var, ""), tail.lstrip("/"))
+            continue
+        for base in (REPO, MAIN):
+            p = os.path.join(base, r)
+            if os.path.isdir(p):
+                out[k] = p
+                break
+        else:
+            out[k] = os.path.join(MAIN, r)
+    return out
+
+
+def restore(cat, broken_dir=os.path.join(REPO, "library", "broken"), quiet=False):
+    """Put every retired entry back into its kind's shard (the last shard of the kind) and drop the file copies; the
+    next retire judges every entry again."""
     cats, files = shard_files(cat)
     bdir = os.path.join(cat, "broken")
     n = 0
@@ -105,25 +144,28 @@ def restore(cat, quiet=False):
         doc = load_json(p, {})
         kind = doc.get("kind") or os.path.splitext(os.path.basename(p))[0]
         back = [r["entry"] for r in doc.get("entries", []) if r.get("entry")]
-        if not back:
-            os.remove(p)
-            continue
-        if kind not in files or not files[kind]:
-            fn = f"models-{kind}.json"
-            cats["files"][kind] = [fn]
-            files[kind] = [os.path.join(cat, fn)]
-            save_json(files[kind][0], [])
-        have = set()
-        for f in files[kind]:
-            have.update(e["id"] for e in load_json(f, []))
-        target = files[kind][-1]
-        arr = load_json(target, [])
-        for e in back:
-            if e["id"] not in have:
-                arr.append(e)
-                n += 1
-        save_json(target, arr)
+        if back:
+            if kind not in files or not files[kind]:
+                fn = f"models-{kind}.json"
+                cats["files"][kind] = [fn]
+                files[kind] = [os.path.join(cat, fn)]
+                save_json(files[kind][0], [])
+            have = set()
+            for f in files[kind]:
+                have.update(e["id"] for e in load_json(f, []))
+            target = files[kind][-1]
+            arr = load_json(target, [])
+            for e in back:
+                if e["id"] not in have:
+                    arr.append(e)
+                    n += 1
+            save_json(target, arr)
         os.remove(p)
+    # copies of retired model files are no longer needed once their entries are back
+    shutil.rmtree(os.path.join(broken_dir, "files"), ignore_errors=True)
+    for f in ("index.csv",):
+        if os.path.isfile(os.path.join(broken_dir, f)):
+            os.remove(os.path.join(broken_dir, f))
     recount(cat, cats)
     if not quiet:
         print(f"restored {n} retired entries into the shards")
@@ -131,20 +173,35 @@ def restore(cat, quiet=False):
 
 
 def recount(cat, cats):
-    kinds = Counter()
+    """categories.json counts follow the shards: total, per kind, per status (st), encrypted."""
+    kinds, st, enc = Counter(), Counter(), 0
     for k, fs in cats["files"].items():
         for f in fs:
-            kinds[k] += len(load_json(os.path.join(cat, f), []))
+            arr = load_json(os.path.join(cat, f), [])
+            kinds[k] += len(arr)
+            for e in arr:
+                st[e.get("st") or "none"] += 1
+                enc += bool(e.get("encrypted"))
     cats["kinds"] = dict(kinds.most_common())
     cats["total"] = sum(kinds.values())
+    cats["encrypted"] = enc
+    if "status_counts" in cats:
+        sc = cats["status_counts"]
+        for k in ("w", "c", "e", "b", "none"):
+            sc[k] = st.get(k, 0)
+        sc["replaced"] = sum(1 for k2, fs in cats["files"].items() for f in fs for e in load_json(os.path.join(cat, f), []) if e.get("replacedBy"))
+    broken = load_json(os.path.join(cat, "broken", "_summary.json"), None)
+    cats["retired"] = broken.get("total", 0) if broken else 0
     save_json(os.path.join(cat, "categories.json"), cats, compact=False)
 
 
 def retire(cat, manifest=os.path.join(HERE, "vendor-fetch.json"), fetched=(os.path.join(MAIN, "library", "raw-fix"),),
-           readme=os.path.join(REPO, "library", "broken", "README.md"), dry_run=False, quiet=False):
+           broken_dir=os.path.join(REPO, "library", "broken"), dry_run=False, quiet=False, copy_files=True):
+    """Owner's rule: an entry stays only if it runs (works / converted in ngspice, works through PSpice), or its
+    replacedBy runs. Everything else, encrypted or not, is retired with its reason and what was tried."""
     cats, files = shard_files(cat)
     status = load_status(cat)
-    pending = pending_fetches(manifest, fetched)
+    roots = source_roots(cat)
     now = datetime.datetime.now(datetime.timezone.utc).strftime("%Y-%m-%dT%H:%M:%SZ")
     out = defaultdict(list)
     for kind, fs in files.items():
@@ -153,25 +210,61 @@ def retire(cat, manifest=os.path.join(HERE, "vendor-fetch.json"), fetched=(os.pa
             keep = []
             for e in arr:
                 s = status.get(e["id"], {})
-                st = s.get("s")
-                bad = st in ("broken", "encrypted") or (e.get("encrypted") and st != "works" and st != "converted")
-                if bad and not e.get("replacedBy") and norm(e["mpn"]) not in pending:
-                    out[kind].append({"id": e["id"], "mpn": e["mpn"], "maker": e.get("manufacturer"), "source": e["source"],
-                                      "at": f"{e['file']}:{e['line']}", "status": st or "encrypted", "reason": (s.get("reason") or "")[:600],
-                                      "tried": tried(e, s), "retired": now, "entry": e})
-                else:
+                rb = e.get("replacedBy") or {}
+                if runs(s) or (rb.get("id") and runs(status.get(rb["id"], {}))):
                     keep.append(e)
+                    continue
+                st = s.get("s") or ("encrypted" if e.get("encrypted") else "not validated")
+                if e.get("encrypted") and st == "broken":
+                    st = "encrypted"
+                out[kind].append({"id": e["id"], "mpn": e["mpn"], "kind": kind, "maker": e.get("manufacturer"), "source": e["source"],
+                                  "file": e["file"], "line": e["line"], "at": f"{e['file']}:{e['line']}", "status": st,
+                                  "reason": (s.get("reason") or ("never validated" if not s else ""))[:600],
+                                  "tried": tried(e, s, rb.get("mpn")), "retired": now, "entry": e})
             if not dry_run and len(keep) != len(arr):
                 save_json(f, keep)
     n = sum(len(v) for v in out.values())
     if not dry_run:
         for kind, rows in out.items():
             save_json(os.path.join(cat, "broken", f"{kind}.json"), {"kind": kind, "generated": now, "count": len(rows), "entries": rows})
+        save_json(os.path.join(cat, "broken", "_summary.json"), {"generated": now, "total": n, "kinds": {k: len(v) for k, v in out.items()}}, compact=False)
         recount(cat, cats)
-        write_readme(readme, out, now)
+        write_readme(os.path.join(broken_dir, "README.md"), out, now)
+        write_index(os.path.join(broken_dir, "index.csv"), out)
+        if copy_files:
+            copy_models(out, roots, os.path.join(broken_dir, "files"))
     if not quiet:
         print(f"retired {n} entries" + (" (dry run)" if dry_run else "") + ": " + ", ".join(f"{k} {len(v)}" for k, v in sorted(out.items())))
     return out
+
+
+def write_index(path, out):
+    os.makedirs(os.path.dirname(path), exist_ok=True)
+    with open(path, "w", encoding="utf-8", newline="") as fh:
+        w = csv.writer(fh)
+        w.writerow(["id", "mpn", "kind", "maker", "source", "file", "line", "status", "reason", "tried"])
+        for kind, rows in sorted(out.items()):
+            for r in rows:
+                w.writerow([r["id"], r["mpn"], kind, r["maker"] or "", r["source"], r["file"], r["line"], r["status"],
+                            re.sub(r"\s+", " ", r["reason"])[:300], "; ".join(r["tried"])])
+
+
+def copy_models(out, roots, dest):
+    """Copies (never moves) of the retired entries' model files: library/broken/files/<source>/<same path>."""
+    done = set()
+    for rows in out.values():
+        for r in rows:
+            key = (r["source"], r["file"])
+            if key in done:
+                continue
+            done.add(key)
+            src = os.path.join(roots.get(r["source"], ""), *r["file"].split("/"))
+            if not os.path.isfile(src):
+                continue
+            dst = os.path.join(dest, r["source"], *r["file"].split("/"))
+            os.makedirs(os.path.dirname(dst), exist_ok=True)
+            if not os.path.isfile(dst) or os.path.getsize(dst) != os.path.getsize(src):
+                shutil.copy2(src, dst)
 
 
 def cause(r):
@@ -188,9 +281,10 @@ def write_readme(path, out, now):
     os.makedirs(os.path.dirname(path), exist_ok=True)
     lines = ["# Retired catalog entries", "",
              f"Generated {now} by `tools/model-index/retire.py` (last step of `tools/model-index/rebuild.py`).", "",
-             "These catalog entries are still broken or encrypted after every fix (dependency resolver, ngspice-native conversion, "
-             "bench re-runs), have no working copy of the same part (`replace.py`, `docs/replacements/*.json`) and no pending vendor "
-             "fetch (`tools/model-index/vendor-fetch.json`). They are out of the library; the vendor files in `library/raw` are untouched. "
+             "These catalog entries do not run in BetterSPICE (not works / converted in ngspice, no PSpice pass) and have no running "
+             "replacement, encrypted entries included, after every fix (dependency resolver, ngspice-native conversion, bench re-runs, "
+             "replacement search, vendor fetch). They are out of the library. Copies of their model files are in `library/broken/files/`, "
+             "one row per entry in `library/broken/index.csv`; the originals in `library/raw` are untouched. "
              "The machine-readable records (id, part, maker, file:line, reason, what was tried, the original catalog entry) are in "
              "`ui/public/catalog/broken/<kind>.json`. A later rebuild restores every entry first and retires it again only if it still fails.", ""]
     tot = sum(len(v) for v in out.values())
