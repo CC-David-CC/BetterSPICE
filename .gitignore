@@ -30,3 +30,4 @@ bsim4v*.out
 /library/raw-fix/**/*
 !/library/raw-fix/**/
 !/library/raw-fix/**/SOURCES.txt
+/library/encrypted/
