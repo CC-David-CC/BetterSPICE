@@ -139,9 +139,25 @@ pub fn convert(lib: &Library, src: &Deck, dialect: &str) -> Converted {
     let src = inlined.as_ref().unwrap_or(src);
     let unclashed = rename_clashing_models(src);
     let src = unclashed.as_ref().unwrap_or(src);
+    // LTspice digital-library parameters, then PSpice U-devices / LTspice digital A-devices ->
+    // XSPICE digital primitives + IO-model bridges (crate::digital)
+    let dparams = crate::digital::fix_digital_params(src);
+    let src = dparams.as_ref().map(|d| &d.0).unwrap_or(src);
+    let lowered = crate::digital::lower_udevices(src);
+    let src = lowered.as_ref().map(|l| &l.deck).unwrap_or(src);
     let mut cx = Ctx { lib, src, dialect, out: Converted::default(), models: HashMap::new(), env: HashMap::new(), subst: vec![], cur_model: String::new(), renames: vec![], sub_start: 0 };
     if inlined.is_some() {
         cx.rule("node-voltage .param->inlined");
+    }
+    if let Some((_, r)) = &dparams {
+        for (r, n) in r {
+            *cx.out.rules.entry(r.clone()).or_insert(0) += n;
+        }
+    }
+    if let Some(l) = &lowered {
+        for (r, n) in &l.rules {
+            *cx.out.rules.entry(r.clone()).or_insert(0) += n;
+        }
     }
     cx.out.deck.missing = src.missing.clone();
     cx.out.deck.encrypted = src.encrypted.clone();
@@ -204,6 +220,13 @@ pub fn convert(lib: &Library, src: &Deck, dialect: &str) -> Converted {
                     convert_ota(&mut cx, k, &line);
                 } else if split_tokens(&line).get(9).map(|t| matches!(t.to_ascii_lowercase().as_str(), "schmitt" | "and" | "or" | "xor" | "buf" | "inv")).unwrap_or(false) {
                     convert_ltgate(&mut cx, k, &line);
+                } else if let Some((ls, rule)) = crate::digital::lt_special_adevice(&line) {
+                    // LTspice MODULATOR / SAMPLEHOLD / VARISTOR (crate::digital)
+                    for l in ls {
+                        cx.emit(k, l);
+                    }
+                    cx.rule(&rule);
+                    cx.note(k, format!("{}: {rule}; LTspice documents the pins, not the equations.", line.split_whitespace().next().unwrap_or("A")), &line);
                 } else {
                     let ty = split_tokens(&line).into_iter().find(|t| is_ltspice_a_type(t)).unwrap_or_else(|| "?".into());
                     cx.err(k, format!("LTspice A-device `{}` ({}) has no ngspice equivalent in the converter.", line.split_whitespace().next().unwrap_or("A"), ty), &line);
@@ -211,7 +234,7 @@ pub fn convert(lib: &Library, src: &Deck, dialect: &str) -> Converted {
                 }
             }
             'u' => {
-                cx.err(k, format!("PSpice digital U-device `{}` is not converted to ngspice-native syntax (ngbehavior=ps handles a subset).", line.split_whitespace().next().unwrap_or("U")), &line);
+                cx.err(k, crate::digital::unsupported_reason(&line), &line);
                 cx.emit(k, format!("* unsupported: {line}"));
             }
             _ => cx.emit(k, line),
@@ -788,6 +811,11 @@ fn convert_model(cx: &mut Ctx, k: usize, line: &str) {
         cx.emit(k, line.to_string());
         return;
     };
+    if crate::digital::is_xspice_digital_model(&_t) {
+        // XSPICE digital / bridge models (vendor or crate::digital): native already
+        cx.emit(k, line.to_string());
+        return;
+    }
     cx.cur_model = if cx.cur_model.is_empty() { name.clone() } else { cx.cur_model.clone() };
     let (mut mtype, mut params) = cx.models.get(&name.to_ascii_lowercase()).cloned().unwrap_or_default();
     if line.to_ascii_lowercase().contains("ako:") {
@@ -810,7 +838,7 @@ fn convert_model(cx: &mut Ctx, k: usize, line: &str) {
             cx.emit(k, format!("* unsupported: {line}"));
             return;
         }
-        "UGATE" | "UTGATE" | "UEFF" | "UGFF" | "UDLY" | "UIO" | "DINPUT" | "DOUTPUT" | "UROM" | "URAM" | "UPLD" | "UBTG" | "UWDTH" | "USUHD" => {
+        "UGATE" | "UTGATE" | "UEFF" | "UGFF" | "UDLY" | "UIO" | "DIG" | "UADC" | "UDAC" | "DINPUT" | "DOUTPUT" | "UROM" | "URAM" | "UPLD" | "UBTG" | "UWDTH" | "USUHD" => {
             // digital timing models: only used by U-devices (reported there)
             cx.emit(k, format!("* pspice digital model: {}", super::parse::shorten(line, 100)));
             return;
@@ -1829,13 +1857,13 @@ E1 out 0 LAPLACE {V(in)} = {2/(1+s/1k)}
 
     #[test]
     fn unsupported_is_named_with_line() {
-        let c = conv(".subckt U a b\nE1 a 0 LAPLACE {V(b)} = {exp(-s*1u)}\nA1 a b 0 0 0 0 b 0 DFLOP\n.ends\n", "U");
+        let c = conv(".subckt U a b\nE1 a 0 LAPLACE {V(b)} = {exp(-s*1u)}\nA1 a b 0 0 0 0 b 0 PHASEDET\n.ends\n", "U");
         let e: Vec<&Diag> = c.diags.iter().filter(|d| d.severity == Severity::Error).collect();
         assert_eq!(e.len(), 2, "{:?}", c.diags);
         assert_eq!(e[0].line, 2);
         assert!(e[0].message.contains("not a rational function"));
         assert_eq!(e[1].line, 3);
-        assert!(e[1].message.contains("DFLOP"));
+        assert!(e[1].message.contains("PHASEDET"));
         assert_eq!(e[1].model, "U");
     }
 }

@@ -542,6 +542,13 @@ impl Session {
         Ok(())
     }
 
+    /// Run an interpreter command and return everything ngspice printed (dev tools: `listing e`).
+    pub fn command_output(&mut self, cmd: &str) -> Vec<String> {
+        self.take_output();
+        let _ = self.ng.raw_command(cmd);
+        self.take_output()
+    }
+
     /// Clear previous circuits and plots, then load a netlist (title line first, `.end` last).
     /// Errors name the failing netlist line where ngspice reports one.
     pub fn load_netlist<S: AsRef<str>>(&mut self, lines: &[S]) -> Result<(), NgError> {

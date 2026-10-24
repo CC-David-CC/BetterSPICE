@@ -10,6 +10,7 @@ fn main() {
     let out = s.take_output();
     for l in &out { println!("| {l}"); }
     if let Err(e) = r { println!("LOAD ERR {e}"); return; }
+    if let Ok(cmds) = std::env::var("NGPROBE_CMDS") { for c in cmds.split(';') { for l in s.command_output(c) { println!("> {l}"); } } }
     let _ = s.command("run");
     for l in s.take_output() { println!("| {l}"); }
     for v in a.iter().skip(2) { println!("{v} = {:?}", s.vector(v).map(|x| if x.len() > 6 { vec![x[0], x[x.len()/2], x[x.len()-1]] } else { x })); }
