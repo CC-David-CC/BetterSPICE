@@ -349,16 +349,17 @@ fn cancel_flag(interactive: bool) -> bool {
 pub fn run_batch(circs: &[Circ], per_circ: Duration, interactive: bool) -> Result<Vec<CircOut>, String> {
     let exe = find_pspice().ok_or_else(missing_text)?;
     let mut results: Vec<Option<CircOut>> = vec![None; circs.len()];
-    let mut start = 0usize;
+    let mut pending: Vec<usize> = (0..circs.len()).collect();
+    let mut retried: BTreeSet<usize> = BTreeSet::new();
     let mut rounds = 0;
     let mut slow_groups: BTreeSet<usize> = BTreeSet::new();
-    while start < circs.len() {
+    while !pending.is_empty() {
         rounds += 1;
         if rounds > circs.len() + 2 {
             break;
         }
         let mut todo: Vec<usize> = vec![];
-        for k in start..circs.len() {
+        for &k in &pending {
             match circs[k].group {
                 Some(g) if slow_groups.contains(&g) => {
                     results[k] = Some(CircOut { unfinished: true, errors: vec!["skipped: another bench of this model did not finish in time".into()], ..Default::default() });
@@ -511,7 +512,9 @@ pub fn run_batch(circs: &[Circ], per_circ: Duration, interactive: bool) -> Resul
         }
         let cancelled = matches!(ended, crate::pspice_proc::Ended::Cancelled);
         let timed_out = matches!(ended, crate::pspice_proc::Ended::Timeout) || (stopped != usize::MAX && !error_stop.load(Ordering::SeqCst));
+        let forced = stopped != usize::MAX || matches!(ended, crate::pspice_proc::Ended::Timeout);
         let mut next_start = circs.len();
+        let mut progressed = false;
         for &k in &todo {
             let text = parts.get(&k).cloned().unwrap_or_default();
             let finished = text.contains("JOB CONCLUDED") || text.contains("Total job time") || text.contains("ERROR(") || text.contains("ERROR --") || text.contains("JOB ABORTED")
@@ -528,6 +531,7 @@ pub fn run_batch(circs: &[Circ], per_circ: Duration, interactive: bool) -> Resul
                     if let Some(g) = circs[k].group {
                         slow_groups.insert(g);
                     }
+                    progressed = true;
                     next_start = k + 1;
                     continue;
                 }
@@ -537,7 +541,15 @@ pub fn run_batch(circs: &[Circ], per_circ: Duration, interactive: bool) -> Resul
                 continue;
             }
             let (errors, warnings) = messages(&text);
-            results[k] = Some(CircOut { errors, warnings, data: sections.remove(&k).unwrap_or_default(), unfinished: false, out: text });
+            let data = sections.remove(&k).unwrap_or_default();
+            // a circuit that ran clean but whose waveform section is missing: PSpice had not flushed the .csd when the
+            // process was stopped for a later circuit; it runs again once
+            if forced && errors.is_empty() && data.is_empty() && !retried.contains(&k) && text.contains("JOB CONCLUDED") {
+                retried.insert(k);
+                continue;
+            }
+            progressed = true;
+            results[k] = Some(CircOut { errors, warnings, data, unfinished: false, out: text });
         }
         if std::env::var_os("BSPICE_PSPICE_KEEP").is_none() {
             let _ = std::fs::remove_dir_all(&dir);
@@ -545,12 +557,12 @@ pub fn run_batch(circs: &[Circ], per_circ: Duration, interactive: bool) -> Resul
         if cancelled {
             break;
         }
-        if next_start <= start0 {
+        let _ = next_start;
+        if !progressed && results[start0].is_none() {
             // nothing progressed: mark the first one as failed to avoid a loop
             results[start0] = Some(CircOut { unfinished: true, errors: vec![format!("PSpice produced no output for this circuit ({ended:?}).")], ..Default::default() });
-            next_start = start0 + 1;
         }
-        start = next_start;
+        pending = todo.into_iter().filter(|&k| results[k].is_none()).collect();
     }
     Ok(results.into_iter().map(|r| r.unwrap_or(CircOut { unfinished: true, errors: vec!["Simulation cancelled.".into()], ..Default::default() })).collect())
 }
