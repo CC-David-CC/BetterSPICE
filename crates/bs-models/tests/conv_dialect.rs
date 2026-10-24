@@ -307,6 +307,18 @@ fn brace_group_glued_to_subckt_name() {
     assert!((v(&p, "v(a)") - 5e-3).abs() < 1e-9, "{}", v(&p, "v(a)"));
 }
 
+/// LTspice VARISTOR A-device (approximate): clamps above the breakdown set by its first two pins.
+#[test]
+fn ltspice_varistor() {
+    let c = conv(".subckt VR o\nVb b 0 5\nA2 b 0 o o o o o 0 VARISTOR\n.ends\n", "VR");
+    assert!(c.unsupported().is_none(), "{:?}", c.diags);
+    if !have_ngspice() {
+        return;
+    }
+    let p = ngrun(&c, &["X1 o VR", "I1 0 o 1", ".op"]);
+    assert!((v(&p, "v(o)") - 6.0).abs() < 1e-6, "{}", v(&p, "v(o)"));
+}
+
 /// A subcircuit defined inside another one keeps its body in the extracted deck (Micro-Cap Rohm BD47xx: the
 /// nested `comp1` / `comp2` came out empty, the voltage detectors then had floating nodes).
 #[test]

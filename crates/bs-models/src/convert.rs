@@ -291,6 +291,19 @@ pub fn convert(lib: &Library, src: &Deck, dialect: &str) -> Converted {
             'a' if split_tokens(&line).get(5).and_then(|m| cx.models.get(&m.to_ascii_lowercase())).map(|m| m.0 == "VSWITCH").unwrap_or(false) && !line.contains('%') => {
                 convert_switch(&mut cx, k, &line);
             }
+            // LTspice VARISTOR A-device (`A2 N010 0 N002 N002 N002 N002 3 N002 VARISTOR`, LTspice's own regulator
+            // models): conducts between pins 7 and 8 above the breakdown voltage V(pin1, pin2), through Rclamp
+            // (default 1 Ω). LTspice does not document it: approximate.
+            'a' if split_tokens(&line).get(9).map(|t| t.eq_ignore_ascii_case("varistor")).unwrap_or(false) => {
+                let t = split_tokens(&line);
+                let rc = t.iter().skip(10).find_map(|x| x.split_once('=').filter(|(a, _)| a.eq_ignore_ascii_case("rclamp")).map(|(_, b)| b.to_string())).unwrap_or_else(|| "1".into());
+                let rc = if spice_num(&rc).is_some() { rc } else { format!("{{{}}}", strip_braces(&rc)) };
+                let (o, c) = (&t[7], &t[8]);
+                let vb = format!("abs(V({},{}))", t[1], t[2]);
+                // (1 pS leakage: a flat zero-current region left the matrix singular below breakdown)
+                cx.emit(k, format!("B{} {o} {c} I=(V({o},{c}) - max(min(V({o},{c}), {vb}), -{vb}))/{rc} + 1e-12*V({o},{c})", t[0]));
+                cx.rule("LTspice VARISTOR->B-source (approximate)");
+            }
             'a' => {
                 if line.contains('%') || line.contains('[') || is_xspice_a(&cx, &line) {
                     cx.emit(k, line);
