@@ -22,6 +22,9 @@ export const openFile = (title?: string, filters?: FileFilter[]) => call<OpenedF
 /** Write to `path`, or show the Save dialog when `path` is omitted. Resolves the path, or null on cancel. */
 export const saveFile = (text: string, path?: string | null, suggestedName?: string, filters?: FileFilter[]) =>
   call<string | null>('save_file', { text, path: path ?? undefined, suggestedName, filters });
+/** Save binary content (base64) through the Save dialog. Resolves the path, or null on cancel. */
+export const saveBytes = (base64: string, suggestedName?: string, filters?: FileFilter[], title?: string) =>
+  call<string | null>('save_bytes', { base64, suggestedName, filters, title });
 export const readText = (path: string) => call<string>('read_text', { path });
 export const writeText = (path: string, text: string) => call<void>('write_text', { path, text });
 export const listExamples = () => call<ExampleInfo[]>('list_examples');

@@ -9,6 +9,7 @@ import type { SymState } from '../editor/symbols/types';
 import { hotkeysEnabled } from '../editor/signals';
 import { latinKey } from '../editor/keymap';
 import { saveUserPart, saveUserSymbol } from '../editor/userlib';
+import { saveUserFile } from '../shell/files';
 import { blankSymbol, fitBody, hitSymbol, icBox, moveGraphic, nextPinNumber, parsePinList, problemIndex, round, sideFor, type PinSpec, type Sel } from './model';
 import { SYMED_STYLE } from './style';
 
@@ -301,10 +302,8 @@ export function SymbolEditor({ target, onClose }: { target: SymbolEditorTarget; 
     try {
       if (mode === 'download') {
         const text = JSON.stringify(out, null, 2) + '\n';
-        const a = document.createElement('a');
-        a.href = URL.createObjectURL(new Blob([text], { type: 'application/json' }));
-        a.download = `${out.id}.bssym`; a.click(); setTimeout(() => URL.revokeObjectURL(a.href), 1000);
-        setStatus(`Downloaded ${out.id}.bssym`);
+        const p = await saveUserFile(`${out.id}.bssym`, text, { name: 'BetterSPICE symbol', extensions: ['bssym'] });
+        if (p) setStatus(`Saved ${p}`);
         return;
       }
       if (target.kind === 'pins') { target.onSave(out); onClose(); return; }

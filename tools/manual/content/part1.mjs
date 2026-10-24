@@ -241,7 +241,7 @@ ${tbl(['Setting', 'Key', 'What changes'], [
   ['Light theme', k('Ctrl+Shift+L'), 'The whole interface switches to a light background. The layout stays the same.'],
   ['Voltage colours', k('Ctrl+Shift+K'), 'Default: positive wires green, negative red, zero grey, current dots yellow. Design colours: positive orange, negative blue, zero grey, dots white. The colour saturates at the circuit\'s voltage range, 10 V by default.'],
 ])}
-${note('Not remembered.', 'Theme and voltage colours start dark and default every time the app opens. There is no settings dialog. Pane sizes and the current dot speed are remembered.')}
+<p>The theme, the voltage colours, the pane sizes and the current dot speed are remembered for the next start. There is no separate settings dialog.</p>
 <h3>Pop-out windows</h3>
 <p>The whole dock, any scope, all scopes together and the Analysis view can each move into their own window, which you can put on a second monitor. They show the same live data, with no copying. Close the window or press <b>Dock back</b> to return it. Keys pressed in a pop-out, such as Space, reach the main window. Pop-outs close when the app closes.</p>
 <h3>Autosave and recovery</h3>

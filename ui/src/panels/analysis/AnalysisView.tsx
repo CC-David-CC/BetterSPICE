@@ -5,7 +5,7 @@ import { openDialog, viewMode, showToast } from '@/state/ui';
 import * as D from '@/agent/desktop';
 import { Icon } from '@/shell/icons';
 import { eng } from '@/shell/format';
-import { downloadText, csvField } from '@/shell/files';
+import { downloadText, csvField, saveUserFile } from '@/shell/files';
 import { WaveView, type Pane } from './WaveView';
 import { analysisKind, analysisResult, analysisBusy, analysisError, runStatus, runCurrentAnalysis, cancelAnalysis, hoverTrace, extraProbes, removeExtraTraces, showAllSignals, setShowAll } from './state';
 import { NO_PROBES_HINT } from './probed';
@@ -62,7 +62,7 @@ export async function saveCsv(name: string, text: string) {
   } catch (e) { showToast(`Could not save ${name}: ${(e as Error).message || e}`, 6000); }
 }
 
-/** The plot as a PNG (canvas + legend), downloaded. */
+/** The plot as a PNG (canvas + legend): the Save dialog in the desktop app, a download in the browser. */
 export function exportPlotPng(host: Element | null, kind: string) {
   const cv = host?.querySelector<HTMLCanvasElement>('canvas[aria-label="Waveform plot"]');
   if (!cv) { showToast('Nothing to export: run an analysis first.'); return; }
@@ -81,12 +81,12 @@ export function exportPlotPng(host: Element | null, kind: string) {
     g.fillStyle = getComputedStyle(document.documentElement).getPropertyValue('--text').trim() || '#222'; g.fillText(n.text, x, lh / 2); x += g.measureText(n.text).width + 14 * dpr;
   }
   g.drawImage(cv, 0, lh);
-  out.toBlob(b => {
+  out.toBlob(async b => {
     if (!b) { showToast('Could not encode the PNG.'); return; }
-    const url = URL.createObjectURL(b), a = document.createElement('a');
-    a.href = url; a.download = `${kind}.png`; document.body.appendChild(a); a.click(); a.remove();
-    setTimeout(() => URL.revokeObjectURL(url), 1000);
-    showToast(`Saved ${kind}.png`);
+    try {
+      const p = await saveUserFile(`${kind}.png`, b, { name: 'PNG image', extensions: ['png'] });
+      if (p) showToast(`Saved ${p}`);
+    } catch (e) { showToast(`Could not save ${kind}.png: ${(e as Error).message || e}`, 6000); }
   }, 'image/png');
 }
 

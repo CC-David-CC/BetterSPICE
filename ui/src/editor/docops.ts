@@ -537,7 +537,7 @@ export function applyOp(doc: BscDoc, op: Op): OpResult {
       const taken = new Set(doc.parts.map(p => p.id));
       let id = typeof src.id === 'string' && src.id && !taken.has(src.id) ? src.id : nextId(doc, src.type);
       const variant = src.variant ?? defaultVariant(src.type);
-      const p = { ...(info ? info.params : {}), ...(src.p || {}) };
+      const p = { ...(info ? info.params : {}), ...(variant && info?.variantParams?.[variant] || {}), ...(src.p || {}) };
       if (src.type === 'reg' && variant) p.kind = variant;
       let pins = src.pins;
       let nd0 = doc;

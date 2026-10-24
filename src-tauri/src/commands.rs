@@ -112,6 +112,57 @@ pub fn read_text_file(path: &std::path::Path) -> Result<String, String> {
 
 /// Atomic write through a staging file (bs_cli::fsx::write_text): a crash or a full disk mid-save no longer
 /// truncates the circuit; read-only files and folders are refused with a reason.
+/// Save binary data (a PNG picture) through the Save dialog. `base64` is the file content; resolves the path or null
+/// on cancel. A webview download has nowhere to go in the desktop app, so pictures are saved like circuits.
+#[tauri::command]
+pub async fn save_bytes<R: tauri::Runtime>(
+    app: tauri::AppHandle<R>,
+    base64: String,
+    suggested_name: Option<String>,
+    filters: Option<Vec<Filter>>,
+    title: Option<String>,
+) -> Result<Option<String>, String> {
+    let bytes = decode_base64(&base64)?;
+    let mut d = app.dialog().file().set_title(title.unwrap_or_else(|| "Save file".into()));
+    if let Some(n) = suggested_name {
+        d = d.set_file_name(n);
+    }
+    for f in filters.unwrap_or_default() {
+        let ext: Vec<&str> = f.extensions.iter().map(|s| s.as_str()).collect();
+        d = d.add_filter(f.name, &ext);
+    }
+    let Some(fp) = d.blocking_save_file() else { return Ok(None) };
+    let target = fp.into_path().map_err(|e| format!("The chosen location is not a local path ({e}); save to a local or mapped drive."))?;
+    bs_cli::fsx::write_bytes(&target, &bytes)?;
+    Ok(Some(norm(&target)))
+}
+
+/// Standard base64 (with or without a `data:...;base64,` prefix and padding).
+fn decode_base64(s: &str) -> Result<Vec<u8>, String> {
+    let body = s.rsplit_once(',').map(|(_, b)| b).unwrap_or(s);
+    let mut out = Vec::with_capacity(body.len() * 3 / 4);
+    let (mut acc, mut bits) = (0u32, 0u32);
+    for c in body.bytes() {
+        let v = match c {
+            b'A'..=b'Z' => c - b'A',
+            b'a'..=b'z' => c - b'a' + 26,
+            b'0'..=b'9' => c - b'0' + 52,
+            b'+' | b'-' => 62,
+            b'/' | b'_' => 63,
+            b'=' | b'\r' | b'\n' | b' ' => continue,
+            _ => return Err("The file data is not valid base64.".into()),
+        } as u32;
+        acc = (acc << 6) | v;
+        bits += 6;
+        if bits >= 8 {
+            bits -= 8;
+            out.push((acc >> bits) as u8);
+            acc &= (1 << bits) - 1;
+        }
+    }
+    Ok(out)
+}
+
 pub fn write_text_file(path: &std::path::Path, text: &str) -> Result<(), String> {
     bs_cli::fsx::write_text(path, text)
 }

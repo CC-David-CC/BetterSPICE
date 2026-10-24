@@ -840,7 +840,9 @@ pub fn pspice_netlist(c: &Circuit, base_dir: &Path, ac_source: Option<&str>) -> 
         out.push('\n');
     }
     for p in &rest.parts {
-        if !matches!(p.kind.as_str(), "gnd" | "res" | "cap" | "ind" | "pot" | "xfmr" | "switch" | "vdc" | "vsin" | "vpulse" | "vpwl" | "battery" | "idc" | "isin" | "vcvs" | "vccs" | "diode" | "led" | "npn" | "pnp" | "nmos" | "pmos" | "njf" | "pjf" | "wireseg") {
+        // only parts the exporter could not express (its "not exported" comment) are left out
+        let tag = format!("* {} ({}) on ", p.id, p.kind);
+        if base.lines().any(|l| l.starts_with(&tag) && l.ends_with("not exported")) {
             diags.push(Diag::warning(bs_engine::codes::E_MODEL, format!("{} ({}) has no vendor model; it is left out of the PSpice run.", p.id, p.kind), "Assign a vendor model to it, or use the live view for this circuit.").with_parts([p.id.clone()]));
         }
     }

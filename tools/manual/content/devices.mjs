@@ -35,7 +35,7 @@ ${tbl(['Column', 'Meaning'], [
 <p>Numbers in a circuit file are plain SI values. Text with a suffix (<code>"4.7k"</code>) is accepted too. A key that is missing takes its default. A key the device does not know is kept in the file and ignored.</p>
 <h3>Typical values in the inspector</h3>
 <p>For a part with no model, the inspector shows typical values for its variant where the part does not set a key, for example a Schottky diode's saturation current. These values are shown, not stored: the part simulates with the engine default until you type a value, assign a model or apply a Quick model. The tables give the engine default.</p>
-${note('A new Zener has no breakdown.', 'A Zener placed from the library starts as a plain diode with no breakdown voltage, even though the inspector shows a typical 5.1 V. Type <code>bv</code>, assign a Zener model, or use Quick model with V_Z, I_Z and Z_Z.')}
+<p>The Zener, Schottky, TVS and varactor diode variants start with the values their name promises, for example a Zener with a 5.1 V breakdown (bv 5.075 V at 5 mA). Set your own with the inspector, a model or Quick model.</p>
 `;
 
 // ------------------------------------------------------------------ passives
@@ -291,7 +291,7 @@ ${tbl(['Block', 'Type', 'Pins', 'What it does', 'Its own parameters (default)'],
   ['Over-current protection', '<code>ocp</code>', 'cs, out, gnd', 'Faults when V(cs) ≥ vth for tdelay. Latches, or retries after tretry.', 'vth (0.1 V), tdelay (1 µs), latch (1), tretry (1 ms), invert (0)'],
   ['State machine', '<code>fsm</code>', 'in0 …, out0 …, gnd', 'States with output bits and transitions with a condition over the inputs and an optional dwell time.', 'inputs (2), outputs (2), states, transitions, initial, clk (0 = event driven)'],
 ], 'blocks')}
-${note('Starting values that the engine reads under another name.', 'A soft-start, UVLO or over-current block placed from the library carries <code>ss_time</code>, <code>on</code>/<code>off</code> or <code>limit</code>. The engine reads <code>tss</code>, <code>von</code>/<code>voff</code> and <code>vth</code>, so set those in the Advanced tab to change the behaviour.')}
+
 <h4>State machine example</h4>
 ${code(`"states": [ { "name": "idle", "out": "00" }, { "name": "run", "out": "10" }, { "name": "done", "out": "01" } ],
 "transitions": [

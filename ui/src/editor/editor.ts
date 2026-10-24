@@ -1274,7 +1274,7 @@ export class Editor {
     if (t.kind === 'place') {
       const at = this.snap(sx, sy);
       const before = new Set(C.doc.peek().parts.map(p => p.id));
-      C.applyOps({ op: 'add', part: { type: t.type, variant: t.variant, p: { ...(CATALOG[t.type]?.params || {}), ...(t.params || {}) }, ...(t.extra || {}), at, rot: t.rot, mirror: t.mirror } });
+      C.applyOps({ op: 'add', part: { type: t.type, variant: t.variant, p: { ...(t.params || {}) }, ...(t.extra || {}), at, rot: t.rot, mirror: t.mirror } }); // the add op merges the catalog and variant defaults
       const added = C.doc.peek().parts.filter(p => !before.has(p.id)).map(p => p.id);
       if (added.length) C.select(added);
       return;

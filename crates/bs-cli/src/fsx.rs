@@ -50,6 +50,11 @@ pub fn decode(bytes: &[u8]) -> Result<String, String> {
 /// circuit). When the replace is not possible (another program holds the file open without delete sharing) the
 /// file is written in place.
 pub fn write_text(path: &Path, text: &str) -> Result<(), String> {
+    write_bytes(path, text.as_bytes())
+}
+
+/// Atomic write of any bytes (pictures): the same checks and staging file as `write_text`.
+pub fn write_bytes(path: &Path, text: &[u8]) -> Result<(), String> {
     let shown = path.display();
     if path.is_dir() {
         return Err(format!("Cannot write {shown}: it is a folder. Choose a file name inside it."));

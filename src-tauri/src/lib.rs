@@ -3,6 +3,7 @@
 //! Commands (invoke from the UI with `@tauri-apps/api/core` `invoke`):
 //! - `open_file({ title?, filters? }) -> { path, text } | null`
 //! - `save_file({ text, path?, suggestedName?, filters? }) -> path | null` (no `path`: shows Save dialog)
+//! - `save_bytes({ base64, suggestedName?, filters?, title? }) -> path | null` (binary files such as PNG, always the Save dialog)
 //! - `read_text({ path }) -> string`, `write_text({ path, text })`
 //! - `simulate({ json | doc, analysis, params, path? }) -> result` (bs-engine, or ngspice with vendor models via
 //!   accurate.rs, same result shape; worker thread; rejects with Diag[])
@@ -108,6 +109,7 @@ pub fn run() {
         .invoke_handler(tauri::generate_handler![
             commands::open_file,
             commands::save_file,
+            commands::save_bytes,
             commands::read_text,
             commands::write_text,
             commands::simulate,

@@ -13,6 +13,8 @@ export interface TypeInfo {
   family: 'passive' | 'source' | 'semi' | 'analog' | 'power' | 'digital' | (string & {});
   /** Default parameters for a newly placed part. */
   params: Record<string, any>;
+  /** parameters a variant starts with on top of `params` (physics that the variant name promises, e.g. a Zener's breakdown) */
+  variantParams?: Record<string, Record<string, any>>;
   variants?: VariantInfo[];
   /** two-pin stretchable part: pins are free, body is centred between them */
   twoPin?: boolean;
@@ -84,7 +86,14 @@ const BASE: Record<string, Base> = {
   vccs: { name: 'VCCS (G)', prefix: 'G', family: 'source', params: { gm: 1e-3 } },
   gnd: { name: 'Ground', prefix: 'GND', family: 'source', params: {}, key: 'G' },
   battery: { name: 'Battery', prefix: 'BT', family: 'source', params: { capacity_ah: 2, cells: 1, soc: 0.8 }, variants: vn('liion lifepo4 nimh alkaline coin leadacid lipo_pack', { liion: 'Li-ion 3.7 V', lifepo4: 'LiFePO4 3.2 V', nimh: 'NiMH 1.2 V', alkaline: 'Alkaline 1.5 V', coin: 'Coin CR2032 3 V', leadacid: 'Lead-acid 2 V/cell', lipo_pack: 'LiPo pack' }) },
-  diode: { name: 'Diode', prefix: 'D', family: 'semi', params: { is: 1e-9, n: 1.8 }, variants: DIODE_VARIANTS, key: 'D' },
+  diode: { name: 'Diode', prefix: 'D', family: 'semi', params: { is: 1e-9, n: 1.8 }, variants: DIODE_VARIANTS, key: 'D',
+    // the typical values of bs-parts basic_defaults for these variants, so a placed Zener breaks down and a Schottky drops ~0.4 V
+    variantParams: {
+      zener: { is: 1e-14, n: 1.5, rs: 5, bv: 5.075, ibv: 5e-3 },
+      schottky: { is: 3e-5, n: 1.05, rs: 0.03, bv: 40, cj0: 1.1e-10 },
+      tvs: { is: 1e-12, n: 1.5, rs: 0.04, bv: 6.7, ibv: 1e-3, cj0: 1e-9 },
+      varactor: { is: 1e-14, n: 1, bv: 30, cj0: 30e-12 },
+    } },
   led: { name: 'LED', prefix: 'LED', family: 'semi', params: { color: 'red' }, variants: [{ id: 'standard', name: 'LED' }, { id: 'laser', name: 'Laser diode' }] },
   npn: { name: 'NPN transistor', prefix: 'Q', family: 'semi', params: { bf: 100 }, variants: BJT_VARIANTS },
   pnp: { name: 'PNP transistor', prefix: 'Q', family: 'semi', params: { bf: 100 }, variants: BJT_VARIANTS },
@@ -120,9 +129,9 @@ const BASE: Record<string, Base> = {
   fsm: { name: 'State machine', prefix: 'U', family: 'digital', params: { inputs: 2, outputs: 2 } },
   lut: { name: 'Lookup table', prefix: 'U', family: 'digital', params: { table: [[0, 0], [1, 1]] } },
   deadtime: { name: 'Dead-time generator', prefix: 'U', family: 'digital', params: { td: 1e-7 } },
-  softstart: { name: 'Soft-start', prefix: 'U', family: 'power', params: { ss_time: 1e-3 } },
-  uvlo: { name: 'UVLO', prefix: 'U', family: 'power', params: { on: 4.5, off: 4 } },
-  ocp: { name: 'Over-current protection', prefix: 'U', family: 'power', params: { limit: 1 } },
+  softstart: { name: 'Soft-start', prefix: 'U', family: 'power', params: { vset: 1, tss: 1e-3 } },
+  uvlo: { name: 'UVLO', prefix: 'U', family: 'power', params: { von: 4.5, voff: 4 } },
+  ocp: { name: 'Over-current protection', prefix: 'U', family: 'power', params: { vth: 0.1 } },
   not: { name: 'NOT gate', prefix: 'U', family: 'digital', params: { vdd: 5 } },
   and: { name: 'AND gate', prefix: 'U', family: 'digital', params: { vdd: 5 } },
   or: { name: 'OR gate', prefix: 'U', family: 'digital', params: { vdd: 5 } },

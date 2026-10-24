@@ -2,18 +2,12 @@
 import { useEffect, useMemo, useState } from 'preact/hooks';
 import { closeDialog, showToast, logActivity } from '@/state/ui';
 import { exportSvg, exportPng, pngScaleUsed, type ExportOptions } from '@/editor';
-import { downloadText } from '@/shell/files';
+import { downloadText, saveUserFile } from '@/shell/files';
 import { doc } from '@/shell/adapters';
 import * as D from '@/agent/desktop';
 
 type Fmt = 'svg' | 'png';
 
-function downloadBlob(name: string, b: Blob) {
-  const url = URL.createObjectURL(b);
-  const a = document.createElement('a'); a.href = url; a.download = name;
-  document.body.appendChild(a); a.click(); a.remove();
-  setTimeout(() => URL.revokeObjectURL(url), 1000);
-}
 
 function Seg<T extends string>({ value, options, onChange, label }: { value: T; options: [T, string][]; onChange: (v: T) => void; label: string }) {
   return (
@@ -49,7 +43,7 @@ export function ExportImage() {
         showToast(`Exported ${name}`); logActivity('user', `Exported ${name}`);
       } else {
         const name = `${base}@${scale}x.png`;
-        downloadBlob(name, await exportPng(Number(scale), opts));
+        if (!(await saveUserFile(name, await exportPng(Number(scale), opts), { name: 'PNG image', extensions: ['png'] }))) return;
         showToast(pngScaleUsed() < Number(scale) ? `Exported ${name} at ${pngScaleUsed()}× (the sheet is too large for ${scale}× as one PNG)` : `Exported ${name}`, pngScaleUsed() < Number(scale) ? 6000 : 2400); logActivity('user', `Exported ${name}`);
       }
       closeDialog();

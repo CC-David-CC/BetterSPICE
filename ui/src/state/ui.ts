@@ -1,5 +1,5 @@
 // UI state owned by the ui-shell agent: view mode, dialogs, menus, panels, activity log, agent presence.
-import { signal, computed } from '@preact/signals';
+import { signal, computed, effect } from '@preact/signals';
 
 export type ViewMode = 'schematic' | 'analysis' | 'split';
 export type DialogId = 'examples' | 'palette' | 'wizard' | 'simsetup' | 'about' | 'shortcuts' | 'model' | 'import' | 'export' | null;
@@ -25,8 +25,21 @@ export const dialog = signal<DialogId>(null);
 export const openMenu = signal<string | null>(null);
 export const scopeTab = signal<ScopeTab>('scope');
 export const sidePanel = signal<SidePanel>('inspector');
-export const theme = signal<'dark' | 'light'>('dark');
-export const voltageColours = signal<'standard' | 'design'>('standard');
+// Theme and voltage colours are remembered per viewer (localStorage `bs.view`); automated runs (puppeteer, ?e2e) start
+// from the defaults every time so one test's choice cannot leak into the next.
+const VIEW_KEY = 'bs.view';
+const automated = typeof navigator !== 'undefined' && (navigator.webdriver || (typeof location !== 'undefined' && /[?&]e2e/.test(location.search)));
+function savedView(): { theme?: string; vcolor?: string } {
+  if (automated) return {};
+  try { return JSON.parse(localStorage.getItem(VIEW_KEY) || '{}') || {}; } catch { return {}; }
+}
+const view0 = savedView();
+export const theme = signal<'dark' | 'light'>(view0.theme === 'light' ? 'light' : 'dark');
+export const voltageColours = signal<'standard' | 'design'>(view0.vcolor === 'design' ? 'design' : 'standard');
+if (!automated) effect(() => {
+  const v = JSON.stringify({ theme: theme.value, vcolor: voltageColours.value });
+  try { localStorage.setItem(VIEW_KEY, v); } catch { /* storage blocked: the choice lasts for this session */ }
+});
 export const activeTool = signal<string>('select');
 export const docTitle = signal('rectifier_ldo.bsc');
 export const docSaved = signal(true);

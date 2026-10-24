@@ -55,7 +55,7 @@ export const CATEGORIES: Category[] = [
     variants: [
       { label: 'Ideal, 3 pin', sym: 'op3', type: 'opamp', variant: '3pin' }, { label: 'Supplies, 5 pin', sym: 'op5', type: 'opamp', variant: '5pin' },
       { label: 'Offset null, 8 pin', sym: 'op8', type: 'opamp', variant: '8pin' }, { label: 'With shutdown', sym: 'opsd', type: 'opamp', variant: 'sd' },
-      { label: 'Comparator', sym: 'comp', type: 'comparator' }, { label: 'Fully diff.', sym: 'opfd', type: 'opamp', variant: 'fd' },
+      { label: 'Comparator', sym: 'comp', type: 'comparator' }, // no 'Fully diff.' tile: the engine has no fully differential op-amp (it ran as a 3-pin one); vendor FDA models are in the library
     ] },
   { id: 'regs', label: 'Regulators & references', sym: 'reg', modelCats: ['regulator', 'reference', 'ldo', 'switcher'],
     variants: [

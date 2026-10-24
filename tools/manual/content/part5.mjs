@@ -181,8 +181,6 @@ ${tbl(['What you see', 'Why', 'What to do'], [
   ['An imported board reads 0 V everywhere', 'No supply source, or ICs without models.', 'Add a source and assign models to the ICs that matter.'],
   ['Placing a model says it was replaced', 'The model fails in every engine and a working model of the same part stands in.', 'Nothing. The stand-in is the same part from another library.'],
   ['A model I knew is not in the library', 'It cannot run in any engine and was retired.', '<code>library/broken/index.csv</code> lists every retired model with the reason (' + ref('catalogue#Retired models') + ').'],
-  ['A PNG export or symbol download does nothing in the desktop app', 'Some downloads use the browser path, which the desktop window may not save.', 'Use SVG, which uses the Save dialog, or the command line <code>bspice render</code>.'],
-  ['Theme or colours reset after a restart', 'They are not remembered.', 'Press ' + k('Ctrl+Shift+L') + ' or ' + k('Ctrl+Shift+K') + ' again.'],
   ['A file dragged onto the window does not open', 'Drag and drop of files is not supported.', 'Use Open, or double-click the file in Explorer.'],
   ['<b>AI agents cannot connect</b> message', 'The control port could not open, usually because it is in use.', 'Set <code>BSPICE_PORT</code> to a free port for both the app and the agent (' + ref('agents') + ').'],
 ])}

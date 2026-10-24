@@ -161,7 +161,10 @@ fn prepare_inner(c: &Circuit, base_dir: &Path, ac_source: Option<&str>, converte
     let mut out = String::new();
     out.push_str(&base);
     for p in &rest.parts {
-        if !matches!(p.kind.as_str(), "gnd" | "res" | "cap" | "ind" | "pot" | "xfmr" | "switch" | "vdc" | "vsin" | "vpulse" | "vpwl" | "battery" | "idc" | "isin" | "vcvs" | "vccs" | "diode" | "led" | "npn" | "pnp" | "nmos" | "pmos" | "njf" | "pjf") {
+        // the exporter writes a part it cannot express as a "* <id> (<kind>) on ...: not exported" comment; only those
+        // are left out (wireseg, vfunc, vsquare, ifunc, tline and the rest are exported)
+        let tag = format!("* {} ({}) on ", p.id, p.kind);
+        if base.lines().any(|l| l.starts_with(&tag) && l.ends_with("not exported")) {
             diags.push(warn(
                 format!("{} ({}) has no vendor model; it is left out of the accurate (ngspice) run.", p.id, p.kind),
                 "Assign a vendor model to it, or use the live view for this circuit.",
