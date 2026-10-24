@@ -151,6 +151,8 @@ impl Ctx<'_> {
 /// Convert an extracted deck (see [`crate::deck::closure`]) to ngspice-native syntax.
 /// `dialect` is the source file's feature vote ("pspice", "ltspice", "hspice", "generic").
 pub fn convert(lib: &Library, src: &Deck, dialect: &str) -> Converted {
+    let micro = lower_microcap_interfaces(src);
+    let src = micro.as_ref().map(|m| &m.0).unwrap_or(src);
     let inlined = inline_node_params(src);
     let src = inlined.as_ref().unwrap_or(src);
     let unclashed = rename_clashing_models(src);
@@ -185,6 +187,9 @@ pub fn convert(lib: &Library, src: &Deck, dialect: &str) -> Converted {
         for (r, n) in &l.rules {
             *cx.out.rules.entry(r.clone()).or_insert(0) += n;
         }
+    }
+    if let Some((_, n)) = &micro {
+        *cx.out.rules.entry("Micro-Cap ATOD/DTOA interface->XSPICE bridges".to_string()).or_insert(0) += n;
     }
     if inlined.is_some() {
         cx.rule("node-voltage .param->inlined");
@@ -704,6 +709,98 @@ fn rename_param_subckts(src: &Deck) -> Option<Deck> {
         out.push(l.clone(), *o);
     }
     Some(out)
+}
+
+/// Micro-Cap digital interface devices (Digio.lib `ATOD_*` / `DTOA_*`, the TI `dig_io.lib` ones, ~230 entries):
+/// `O1 A DGND DO74 DGTLNET=D IO_STD` reads the analog node A (against DGND) into the digital net D with the levels of a
+/// `DOUTPUT` model, `N1 A DGND DPWR DIN74 DGTLNET=D IO_STD` drives A from D through the state resistances of a `DINPUT`
+/// model (`sNrlo` to the low node, `sNrhi` to the high node). Lowered to an XSPICE `adc_bridge` (in_low = top of the
+/// "0" ranges, in_high = bottom of the "1" ranges) and to a `dac_bridge` whose 0 / 1 V output blends the two state
+/// resistances of "0" and "1" (exact at a settled level; the switching times `sNtsw` are not modelled).
+fn lower_microcap_interfaces(src: &Deck) -> Option<(Deck, usize)> {
+    // model name (lower) -> (type lower, params)
+    let mut models: HashMap<String, (String, Vec<Param>)> = HashMap::new();
+    for l in &src.lines {
+        if first_lower(l) == ".model" {
+            if let Some((n, t, _, p)) = parse_model_card(l) {
+                if matches!(t.to_ascii_lowercase().as_str(), "doutput" | "dinput") {
+                    models.insert(n.to_ascii_lowercase(), (t.to_ascii_lowercase(), p));
+                }
+            }
+        }
+    }
+    if models.is_empty() {
+        return None;
+    }
+    let num = |p: &[Param], key: &str| p.iter().find(|x| x.key == key).and_then(|x| x.value.as_deref()).and_then(|v| spice_num(v.trim()));
+    let sname = |p: &[Param], i: usize| p.iter().find(|x| x.key == format!("s{i}name")).and_then(|x| x.value.clone()).map(|v| v.trim_matches('"').to_string());
+    let mut out = Deck { ..empty_like(src) };
+    let mut n_conv = 0;
+    for (k, l) in src.lines.iter().enumerate() {
+        let w = first_lower(l);
+        let first = w.chars().next().unwrap_or(' ');
+        if !(first == 'o' || first == 'n') || !l.to_ascii_lowercase().contains("dgtlnet=") {
+            out.push(l.clone(), src.origin[k]);
+            continue;
+        }
+        let t = split_tokens(l);
+        let Some(mi) = (1..t.len()).find(|&i| models.contains_key(&t[i].to_ascii_lowercase())) else {
+            out.push(l.clone(), src.origin[k]);
+            continue;
+        };
+        let dnet = t.iter().find_map(|x| x.to_ascii_lowercase().strip_prefix("dgtlnet=").map(|_| x[8..].to_string()));
+        let Some(dnet) = dnet else {
+            out.push(l.clone(), src.origin[k]);
+            continue;
+        };
+        let (mty, mp) = models[&t[mi].to_ascii_lowercase()].clone();
+        let nodes = &t[1..mi];
+        let n = t[0].clone();
+        let o = src.origin[k];
+        if mty == "doutput" && nodes.len() >= 2 {
+            let (mut lo, mut hi) = (f64::NEG_INFINITY, f64::INFINITY);
+            for i in 0..16 {
+                let (Some(name), Some(vlo), Some(vhi)) = (sname(&mp, i), num(&mp, &format!("s{i}vlo")), num(&mp, &format!("s{i}vhi"))) else { continue };
+                match name.as_str() {
+                    "0" => lo = lo.max(vhi),
+                    "1" => hi = hi.min(vlo),
+                    _ => {}
+                }
+            }
+            if !lo.is_finite() || !hi.is_finite() {
+                out.push(l.clone(), o);
+                continue;
+            }
+            let (lo, hi) = if lo > hi { ((lo + hi) / 2.0, (lo + hi) / 2.0) } else { (lo, hi) };
+            let (a, r) = (&nodes[0], &nodes[1]);
+            out.push(format!("B{n}_ar {n}_ar 0 V=V({a},{r})"), o);
+            out.push(format!("A{n}_adc [{n}_ar] [{dnet}] {n}_adcm"), o);
+            out.push(format!(".model {n}_adcm adc_bridge(in_low={} in_high={})", fmt_num(lo), fmt_num(hi)), o);
+            n_conv += 1;
+        } else if mty == "dinput" && nodes.len() >= 2 {
+            let find = |want: &str| (0..16).find(|&i| sname(&mp, i).as_deref() == Some(want));
+            let (Some(s0), Some(s1)) = (find("0"), find("1")) else {
+                out.push(l.clone(), o);
+                continue;
+            };
+            let g = |i: usize, key: &str| num(&mp, &format!("s{i}{key}")).filter(|v| *v > 0.0);
+            let (Some(rl0), Some(rl1)) = (g(s0, "rlo"), g(s1, "rlo")) else {
+                out.push(l.clone(), o);
+                continue;
+            };
+            let (a, lo_n) = (&nodes[0], &nodes[1]);
+            out.push(format!("A{n}_dac [{dnet}] [{n}_s] {n}_dacm"), o);
+            out.push(format!(".model {n}_dacm dac_bridge(out_low=0 out_high=1)"), o);
+            out.push(format!("B{n}_lo {a} {lo_n} I=V({a},{lo_n})*((1-V({n}_s))/{}+V({n}_s)/{})", fmt_num(rl0), fmt_num(rl1)), o);
+            if let (Some(hi_n), Some(rh0), Some(rh1)) = (nodes.get(2), g(s0, "rhi"), g(s1, "rhi")) {
+                out.push(format!("B{n}_hi {a} {hi_n} I=V({a},{hi_n})*((1-V({n}_s))/{}+V({n}_s)/{})", fmt_num(rh0), fmt_num(rh1)), o);
+            }
+            n_conv += 1;
+        } else {
+            out.push(l.clone(), o);
+        }
+    }
+    (n_conv > 0).then_some((out, n_conv))
 }
 
 /// LTspice scopes parameters dynamically: a top-level `.model DOFF1_T D(bv={BVN})` uses `BVN` of the subcircuit
@@ -1950,7 +2047,7 @@ fn convert_model(cx: &mut Ctx, k: usize, line: &str) {
         return;
     }
     // PSpice RES/CAP/IND models are folded into instances
-    if matches!(mtype.as_str(), "RES" | "CAP" | "IND" | "TRN") {
+    if matches!(mtype.as_str(), "RES" | "CAP" | "IND" | "TRN" | "DOUTPUT" | "DINPUT" | "UIO") {
         cx.emit(k, format!("* folded into instances: {}", super::parse::shorten(line, 100)));
         return;
     }

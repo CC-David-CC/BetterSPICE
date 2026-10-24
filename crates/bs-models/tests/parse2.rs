@@ -290,6 +290,28 @@ fn top_level_model_using_subckt_params_moves_into_the_subckt() {
     assert!(v(&p, "v(n)").abs() < 2.0);
 }
 
+/// Micro-Cap digital interface devices (Digio.lib ATOD / DTOA, ~230 entries): `O` reads an analog node into a digital net
+/// with DOUTPUT levels, `N` drives an analog node from a digital net through DINPUT state resistances.
+#[test]
+fn microcap_atod_dtoa_interfaces_become_bridges() {
+    let text = ".model DOX doutput (s0name=\"0\" s0vlo=-1 s0vhi=1.4 s1name=\"1\" s1vlo=1.4 s1vhi=6)\n.model IOX uio (drvh=1 drvl=1)\n\
+.model DIX dinput (s0name=\"0\" s0tsw=1n s0rlo=10 s0rhi=1000 s1name=\"1\" s1tsw=1n s1rlo=1000 s1rhi=10)\n\
+.subckt ATOD A D DPWR DGND\nO1 A DGND DOX DGTLNET=D IOX\n.ends\n\
+.subckt DTOA D A DPWR DGND\nN1 A DGND DPWR DIX DGTLNET=D IOX\n.ends\n\
+.subckt TOP a1 a2 vp\nXA a1 d vp 0 ATOD\nXD d a2 vp 0 DTOA\n.ends\n";
+    let c = conv(text, "TOP");
+    let t = c.deck.text();
+    assert!(t.contains("adc_bridge(in_low=1.4 in_high=1.4)") && t.contains("dac_bridge"), "{t}");
+    if !have_ngspice() {
+        return;
+    }
+    for (vin, want) in [(3.0, 5.0 * 0.1 / (0.1 + 1e-3 + 1e-5)), (0.2, 5.0 * 1e-3 / (0.1 + 1e-3 + 1e-5))] {
+        let va = format!("Va a1 0 {vin}");
+        let p = ngrun(&c, &["X1 a1 a2 vp TOP", "Vp vp 0 5", &va, "Rl a2 0 100k", ".op"]);
+        assert!((v(&p, "v(a2)") - want).abs() < 0.02, "vin {vin}: {} vs {want}", v(&p, "v(a2)"));
+    }
+}
+
 /// SIMetrix `iff(c, a, b)` (`tx_3B8_184` transformers): "no such function".
 #[test]
 fn simetrix_iff_is_a_ternary() {
