@@ -312,6 +312,23 @@ fn microcap_atod_dtoa_interfaces_become_bridges() {
     }
 }
 
+/// Bordodynov potentiometer decades (`.subckt 100k A B C` forwarding `WiperPos={WiperPos}`, a parameter only the user's
+/// circuit defines, ~170 entries): the argument is left out and the callee's default (`wiperpos=1`) applies.
+#[test]
+fn argument_forwarding_an_undefined_parameter_is_dropped() {
+    let c = conv(
+        ".subckt potentiometer A B C params: wiperpos=1 vpot=100k\nR1 A B {(1-wiperpos)*vpot+1}\nR2 B C {wiperpos*vpot+1}\n.ends\n.subckt 100k A B C\nXPOT1 A B C potentiometer params: Vpot=47k WiperPos={WiperPos}\n.ends\n",
+        "100k",
+    );
+    let t = c.deck.text();
+    assert!(t.contains("XPOT1 A B C potentiometer params: Vpot=47k") && !t.contains("WiperPos="), "{t}");
+    if !have_ngspice() {
+        return;
+    }
+    let p = ngrun(&c, &["X1 a b 0 100k", "V1 a 0 1", ".op"]);
+    assert!((v(&p, "v(b)") - 47001.0 / 47002.0).abs() < 1e-9, "{}", v(&p, "v(b)"));
+}
+
 /// `{vpwr$_digital}` (LTspice gate libraries, ~30 entries): `$` starts a comment in ngspice and cut the expression.
 #[test]
 fn dollar_inside_a_name_is_renamed() {

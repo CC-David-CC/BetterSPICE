@@ -167,6 +167,8 @@ pub fn convert(lib: &Library, src: &Deck, dialect: &str) -> Converted {
     let src = reserved.as_ref().unwrap_or(src);
     let declared = declare_instance_params(src);
     let src = declared.as_ref().unwrap_or(src);
+    let passthrough = drop_undefined_pass_through(src);
+    let src = passthrough.as_ref().map(|p| &p.0).unwrap_or(src);
     let relocated = relocate_scoped_models(src);
     let src = relocated.as_ref().unwrap_or(src);
     let renamed = rename_param_subckts(src);
@@ -213,6 +215,9 @@ pub fn convert(lib: &Library, src: &Deck, dialect: &str) -> Converted {
     }
     if relocated.is_some() {
         cx.rule("top-level .model using subckt params->moved into the subckt");
+    }
+    if let Some((_, n)) = &passthrough {
+        *cx.out.rules.entry("instance argument naming an undefined parameter dropped (callee default)".to_string()).or_insert(0) += n;
     }
     if let Some((_, m)) = &numeric {
         cx.rule("numeric .model names->m_<name>");
@@ -806,6 +811,128 @@ fn lower_microcap_interfaces(src: &Deck) -> Option<(Deck, usize)> {
         }
     }
     (n_conv > 0).then_some((out, n_conv))
+}
+
+/// Names a `.param` card defines, also in LTspice's `.param name value` form.
+fn param_names_of(l: &str) -> Vec<String> {
+    let mut v: Vec<String> = param_assignments(l).into_iter().map(|(n, _)| n.to_ascii_lowercase()).collect();
+    let t = split_tokens(l);
+    if t.len() >= 3 && !t[1].contains('=') {
+        v.push(t[1].to_ascii_lowercase());
+    }
+    v
+}
+
+/// An instance argument that only forwards a parameter nothing defines (`XPOT1 A B C potentiometer params: Vpot=100k
+/// WiperPos={WiperPos}` in `.subckt 100k A B C`, the Bordodynov potentiometer decades, ~170 entries, "Undefined parameter
+/// [wiperpos]"): LTspice takes it from a `.param` of the user's circuit. The argument is left out, the callee's own
+/// declared default (`wiperpos=1`) applies.
+fn drop_undefined_pass_through(src: &Deck) -> Option<(Deck, usize)> {
+    let mut globals: std::collections::HashSet<String> = Default::default();
+    let mut depth: usize = 0;
+    for l in &src.lines {
+        match first_lower(l).as_str() {
+            ".subckt" => depth += 1,
+            ".ends" => depth = depth.saturating_sub(1),
+            ".param" if depth == 0 => globals.extend(param_names_of(l)),
+            _ => {}
+        }
+    }
+    let known = ["pi", "temp", "temper", "time", "true", "false", "vt", "e"];
+    // names visible in each subcircuit: its own (header + body `.param`s), the globals and, because LTspice and
+    // ngspice scope parameters through the instance chain, those of every subcircuit that instantiates it
+    let mut ranges: Vec<(usize, usize, String)> = vec![];
+    {
+        let mut stack: Vec<(usize, String)> = vec![];
+        for (k, l) in src.lines.iter().enumerate() {
+            match first_lower(l).as_str() {
+                ".subckt" => stack.push((k, l.split_whitespace().nth(1).unwrap_or("").to_ascii_lowercase())),
+                ".ends" => {
+                    if let Some((a, n)) = stack.pop() {
+                        ranges.push((a, k, n));
+                    }
+                }
+                _ => {}
+            }
+        }
+    }
+    let own: Vec<std::collections::HashSet<String>> = ranges.iter().map(|(a, _, _)| scope_params(&globals, src, *a)).collect();
+    let mut callers: HashMap<String, Vec<usize>> = HashMap::new();
+    for (i, (a, b, _)) in ranges.iter().enumerate() {
+        for l in &src.lines[a + 1..*b] {
+            if first_lower(l).starts_with('x') {
+                let t = split_tokens(l);
+                let head = t.iter().take_while(|x| !x.contains('=') && !x.to_ascii_lowercase().starts_with("params:")).count();
+                if head >= 2 {
+                    callers.entry(t[head - 1].to_ascii_lowercase()).or_default().push(i);
+                }
+            }
+        }
+    }
+    let visible = |i: usize| -> std::collections::HashSet<String> {
+        let mut seen = vec![false; ranges.len()];
+        let mut out: std::collections::HashSet<String> = globals.clone();
+        let mut todo = vec![i];
+        while let Some(j) = todo.pop() {
+            if std::mem::replace(&mut seen[j], true) {
+                continue;
+            }
+            out.extend(own[j].iter().cloned());
+            if let Some(cs) = callers.get(&ranges[j].2) {
+                todo.extend(cs.iter().copied());
+            }
+        }
+        out
+    };
+    let mut lines = src.lines.clone();
+    let mut n = 0;
+    for k in 0..lines.len() {
+        let w = first_lower(&lines[k]);
+        if !w.starts_with('x') || !lines[k].contains('=') {
+            continue;
+        }
+        let toks = split_tokens(&lines[k]);
+        let head = toks.iter().take_while(|t| !t.contains('=') && !t.to_ascii_lowercase().starts_with("params:")).count();
+        if head < 2 || head >= toks.len() {
+            continue;
+        }
+        // the subcircuit this card sits in (the innermost range)
+        let Some(ri) = ranges.iter().enumerate().filter(|(_, (a, b, _))| *a < k && k < *b).min_by_key(|(_, (a, b, _))| b - a).map(|(i, _)| i) else { continue };
+        let scope = visible(ri);
+        let mut kept: Vec<String> = toks[..head].to_vec();
+        let mut dropped = false;
+        let mut any_kv = false;
+        for t in &toks[head..] {
+            let (pre, body) = match t.to_ascii_lowercase().strip_prefix("params:") {
+                Some(_) => ("params:", &t[7..]),
+                None => ("", &t[..]),
+            };
+            if body.is_empty() {
+                kept.push(pre.to_string());
+                continue;
+            }
+            if let Some((key, v)) = body.split_once('=') {
+                let id = v.trim().trim_matches(['{', '}']).trim();
+                let is_ident = !id.is_empty() && id.starts_with(|c: char| c.is_ascii_alphabetic() || c == '_') && id.chars().all(|c| c.is_ascii_alphanumeric() || c == '_');
+                let lid = id.to_ascii_lowercase();
+                if is_ident && !scope.contains(&lid) && !known.contains(&lid.as_str()) {
+                    dropped = true;
+                    let _ = key;
+                    continue;
+                }
+                any_kv = true;
+            }
+            kept.push(t.clone());
+        }
+        if dropped {
+            if !any_kv {
+                kept.retain(|t| !t.eq_ignore_ascii_case("params:"));
+            }
+            lines[k] = kept.join(" ");
+            n += 1;
+        }
+    }
+    (n > 0).then(|| (Deck { lines, origin: src.origin.clone(), ..empty_like(src) }, n))
 }
 
 /// LTspice scopes parameters dynamically: a top-level `.model DOFF1_T D(bv={BVN})` uses `BVN` of the subcircuit
