@@ -42,10 +42,12 @@ pub fn name_role(name: &str, class: Class) -> Option<&'static str> {
     let n = norm(name);
     let r = match class {
         Class::Opamp | Class::Comparator => match n.as_str() {
-            "in+" | "+in" | "inp" | "inplus" | "vin+" | "vinp" | "vip" | "ip" | "noninv" | "noninverting" | "ni" | "+" | "pos" | "in1+" | "inpos" | "v+in" | "nin" | "plus" | "ninv" => "inp",
-            "in-" | "-in" | "inn" | "inm" | "inminus" | "vin-" | "vinn" | "vim" | "im" | "inv" | "inverting" | "-" | "neg" | "in1-" | "inneg" | "v-in" | "minus" | "iin" => "inn",
-            "v+" | "vcc" | "vdd" | "vs+" | "vpos" | "vp" | "+v" | "+vs" | "vsp" | "avdd" | "vcc+" | "vplus" | "+vcc" | "vc+" | "v++" | "vsupply" | "vs" => "vp",
-            "v-" | "vee" | "vss" | "vs-" | "vneg" | "vn" | "-v" | "-vs" | "vsn" | "gnd" | "agnd" | "vminus" | "vee-" | "vc-" | "-vee" | "com" | "0" => "vn",
+            "in+" | "+in" | "inp" | "inplus" | "vin+" | "vinp" | "vip" | "ip" | "noninv" | "noninverting" | "ni" | "+" | "pos" | "in1+" | "inpos" | "v+in" | "nin" | "plus" | "ninv" | "posin" | "inputp" | "+input" | "noninvinput" | "plusin" => "inp",
+            "in-" | "-in" | "inn" | "inm" | "inminus" | "vin-" | "vinn" | "vinm" | "vim" | "im" | "inv" | "inverting" | "-" | "neg" | "in1-" | "inneg" | "v-in" | "minus" | "iin" | "negin" | "inputn" | "-input" | "invinput" | "minusin" => "inn",
+            "v+" | "vcc" | "vdd" | "vs+" | "vpos" | "vp" | "+v" | "+vs" | "vsp" | "avdd" | "vcc+" | "vplus" | "+vcc" | "vc+" | "v++" | "vsupply" | "vs" | "posrail" => "vp",
+            "v-" | "vee" | "vss" | "vs-" | "vneg" | "vn" | "-v" | "-vs" | "vsn" | "gnd" | "agnd" | "vminus" | "vee-" | "vc-" | "-vee" | "com" | "0" | "negrail" => "vn",
+            // a ground reference next to separate supplies (audio power amplifiers: `Vpos Vneg GndPin`)
+            "gndpin" | "ground" => "gnd",
             "out" | "vout" | "vo" | "output" | "o" | "op" | "out+" | "q" => "out",
             "en" | "enable" | "shdn" | "sd" | "shutdown" | "pd" | "ena" | "on" | "onoff" | "ce" | "shdnb" | "enb" => "en",
             _ => return None,
@@ -55,8 +57,8 @@ pub fn name_role(name: &str, class: Class) -> Option<&'static str> {
             "k" | "cathode" | "kat" | "cath" | "c" => "k",
             "a" | "anode" | "an" => "a",
             "ref" | "r" | "fb" | "fdbk" | "refin" | "adj" => "ref",
-            "in" | "vin" | "input" | "vi" | "vcc" => "in",
-            "out" | "vout" | "output" | "vo" => "out",
+            "in" | "vin" | "input" | "vi" | "vcc" | "en" | "enable" | "shdn" | "sleep" => "in",
+            "out" | "vout" | "output" | "vo" | "vref" | "vrefout" | "refout" => "out",
             "gnd" | "com" | "ground" | "vss" => "gnd",
             _ => return None,
         },
@@ -323,10 +325,10 @@ pub fn candidates(class: Class, pins: &[String], ladder: Option<Vec<&'static str
                 v.push(named.iter().map(|r| r.unwrap_or("x")).collect());
             }
             if n == 3 {
-                v.push(vec!["ref", "a", "k"]);
-                v.push(vec!["k", "a", "ref"]);
-                v.push(vec!["in", "out", "gnd"]);
-                v.push(vec!["in", "gnd", "out"]);
+                // three terminals in any order: adjustable shunt (ref, anode, cathode) or series (in, out, gnd)
+                for base in [["ref", "a", "k"], ["k", "a", "ref"], ["in", "out", "gnd"], ["in", "gnd", "out"], ["ref", "k", "a"], ["a", "ref", "k"], ["a", "k", "ref"], ["k", "ref", "a"], ["out", "in", "gnd"], ["out", "gnd", "in"], ["gnd", "in", "out"], ["gnd", "out", "in"]] {
+                    v.push(base.to_vec());
+                }
             } else if n == 2 {
                 v.push(vec!["k", "a"]);
                 v.push(vec!["a", "k"]);
@@ -376,6 +378,12 @@ pub fn opamp_benches(roles: &[&str], vs: f64, t_step: f64) -> Vec<Bench> {
 /// Op-amp bench set between the rails `vp` / `vn` (single supply: `vn` = 0), the input centred at
 /// mid-supply.
 pub fn opamp_benches_at(roles: &[&str], vp: f64, vn: f64, t_step: f64) -> Vec<Bench> {
+    opamp_benches_ext(roles, vp, vn, t_step, 0.5)
+}
+
+/// As `opamp_benches_at`, the swing sweep running from `vn - over` to `vp + over` (0.5 V past the rails by
+/// default; negative: stays inside them, for models whose input structure does not converge past a rail).
+pub fn opamp_benches_ext(roles: &[&str], vp: f64, vn: f64, t_step: f64, over: f64) -> Vec<Bench> {
     let mid = (vp + vn) / 2.0;
     let vs = (vp - vn) / 2.0;
     let buf = |r: &str| -> Option<String> {
@@ -384,6 +392,7 @@ pub fn opamp_benches_at(roles: &[&str], vp: f64, vn: f64, t_step: f64) -> Vec<Be
             "inn" | "out" => "bsout".into(),
             "vp" | "en" => "bsvp".into(),
             "vn" => "bsvn".into(),
+            "gnd" => "0".into(),
             _ => return None,
         })
     };
@@ -394,6 +403,7 @@ pub fn opamp_benches_at(roles: &[&str], vp: f64, vn: f64, t_step: f64) -> Vec<Be
             "out" => "bsout".into(),
             "vp" | "en" => "bsvp".into(),
             "vn" => "bsvn".into(),
+            "gnd" => "0".into(),
             _ => return None,
         })
     };
@@ -426,7 +436,7 @@ pub fn opamp_benches_at(roles: &[&str], vp: f64, vn: f64, t_step: f64) -> Vec<Be
     st.push(El::Dut { nodes: bn });
     st.extend(bx);
     vec![
-        Bench { name: "swing".into(), els: swing, ana: Ana::Dc { src: "VIN".into(), start: vn - 0.5, stop: vp + 0.5, step: (2.0 * vs + 1.0) / 100.0 }, reltol: 1e-4 },
+        Bench { name: "swing".into(), els: swing, ana: Ana::Dc { src: "VIN".into(), start: vn - over, stop: vp + over, step: (2.0 * vs + 2.0 * over) / 100.0 }, reltol: 1e-4 },
         Bench { name: "openloop".into(), els: olb, ana: Ana::Ac { f1: 0.1, f2: 1e9, ppd: 20 }, reltol: 1e-4 },
         Bench { name: "zout".into(), els: zo, ana: Ana::Ac { f1: 10.0, f2: 1e3, ppd: 5 }, reltol: 1e-4 },
         Bench { name: "step".into(), els: st, ana: Ana::Tran { step: t_step / 1000.0, stop: t_step * 1.2 }, reltol: 1e-4 },
@@ -565,6 +575,7 @@ pub fn comparator_benches_at(roles: &[&str], vp: f64, vn: f64) -> Vec<Bench> {
             "out" => "bsout".into(),
             "vp" | "en" => "bsvp".into(),
             "vn" => if vn < 0.0 { "bsvn".into() } else { "0".into() },
+            "gnd" => "0".into(),
             _ => return None,
         })
     };
@@ -906,7 +917,7 @@ pub fn validate_ic(w: &mut Worker, job: &Job, lib: &Library, deck: &Deck, conv: 
         c.extend(body_comments(lib, f, l));
         explicit_roles(&c, pins, class).or_else(|| ladder_roles(&header_comments(lib, f, l), pins.len()))
     });
-    let cands = candidates(class, pins, ladder);
+    let mut cands = candidates(class, pins, ladder);
     if cands.is_empty() {
         let b = generic_bench(pins.len());
         let mut o = w.run_status(job, lib, deck, conv, &b, 'X', name, missing);
@@ -927,16 +938,40 @@ pub fn validate_ic(w: &mut Worker, job: &Job, lib: &Library, deck: &Deck, conv: 
             let mut first_broken: Option<Outcome> = None;
             let mut first_ran: Option<Outcome> = None;
             let mut tries = 0usize;
-            for (vp, vn) in SUPPLIES {
+            let mut probes = 0usize;
+            let mut search_complete = false;
+            let mut searched = false;
+            'rounds: loop {
+            for (si, (vp, vn)) in SUPPLIES.into_iter().enumerate() {
                 for roles in &cands {
                     let benches = opamp_benches_at(roles, vp, vn, 1e-3);
                     // only the first guess gets the whole convergence ladder; the search over pin orders and
                     // supplies retries once (L1)
                     w.max_level = if tries == 0 { u8::MAX } else { 1 };
                     tries += 1;
-                    let o = w.run_status(job, lib, deck, conv, &benches[..1], 'X', name, missing.clone());
+                    let mut o = w.run_status(job, lib, deck, conv, &benches[..1], 'X', name, missing.clone());
                     w.max_level = u8::MAX;
-                    let plots = w.take_plots();
+                    let mut plots = w.take_plots();
+                    let mut narrow = false;
+                    if o.status == "broken" && w.last_fail_kind == "run" && !w.dead && (tries == 1 || searched) {
+                        // driving the input 0.5 V past a rail does not converge for some models (input protection
+                        // structures): judge the follower on a sweep that stays inside the rails
+                        let half = (vp - vn) / 2.0;
+                        let overs: Vec<f64> = if half >= 2.0 { vec![-0.3, -(half - 1.5)] } else { vec![-0.2] };
+                        for over in overs {
+                            let nb = opamp_benches_ext(roles, vp, vn, 1e-3, over);
+                            w.max_level = 1;
+                            let o2 = w.run_status(job, lib, deck, conv, &nb[..1], 'X', name, missing.clone());
+                            w.max_level = u8::MAX;
+                            let p2 = w.take_plots();
+                            if o2.status != "broken" && o2.status != "encrypted" {
+                                o = o2;
+                                plots = p2;
+                                narrow = true;
+                                break;
+                            }
+                        }
+                    }
                     if o.status == "broken" || o.status == "encrypted" {
                         // a netlist error does not depend on pins or supply; a dead ngspice cannot go on
                         let load_error = w.last_fail_kind != "run";
@@ -945,7 +980,7 @@ pub fn validate_ic(w: &mut Worker, job: &Job, lib: &Library, deck: &Deck, conv: 
                         }
                         if w.dead || load_error || first_broken.as_ref().map(|f| f.status == "encrypted").unwrap_or(false) {
                             return match first_ran {
-                                Some(r) => not_a_buffer(r, &cands, pins, first_broken.as_ref()),
+                                Some(r) => not_a_buffer(r, &cands, probes, search_complete, pins, first_broken.as_ref()),
                                 None => first_broken.unwrap(),
                             };
                         }
@@ -977,6 +1012,12 @@ pub fn validate_ic(w: &mut Worker, job: &Job, lib: &Library, deck: &Deck, conv: 
                         }
                     }
                     let mut m = opamp_measures_at(&plots_all, vp, vn);
+                    if narrow {
+                        // the swing sweep stopped short of the rails: no output-swing numbers
+                        for k in ["vout_max", "vout_min", "headroom"] {
+                            m.remove(k);
+                        }
+                    }
                     let gbw = m.get("gbw").copied().unwrap_or(1e6);
                     let t_step = (20.0 / gbw).clamp(2e-6, 20e-3).max(4.0 / m.get("slew").copied().unwrap_or(1e9));
                     let st = opamp_benches_at(roles, vp, vn, t_step);
@@ -984,10 +1025,18 @@ pub fn validate_ic(w: &mut Worker, job: &Job, lib: &Library, deck: &Deck, conv: 
                         if let Some(p) = run_one(w, use_deck, &st[3], name, mode) {
                             plots_all.push(p);
                             m = opamp_measures_at(&plots_all, vp, vn);
+                            if narrow {
+                                for k in ["vout_max", "vout_min", "headroom"] {
+                                    m.remove(k);
+                                }
+                            }
                         }
                     }
                     let mut o = o;
                     o.m = m.clone();
+                    if narrow {
+                        o.m.insert("swing_narrow".into(), 1.0);
+                    }
                     o.m.insert("vs".into(), vs);
                     if vn == 0.0 {
                         o.m.insert("single_supply".into(), vp);
@@ -998,9 +1047,23 @@ pub fn validate_ic(w: &mut Worker, job: &Job, lib: &Library, deck: &Deck, conv: 
                     }
                     return o;
                 }
+            // none of the conventional or named pin orders buffers at ±5 V: find the pins electrically (one
+            // search), before the other supplies are tried with pin orders that do not fit
+            if si == 0 && !searched && !w.dead {
+                searched = true;
+                let r = role_search_job(w, job, lib, deck, conv, name, pins, class, missing.clone());
+                probes = r.probes;
+                search_complete = r.complete;
+                if !r.found.is_empty() {
+                    cands = r.found;
+                    continue 'rounds;
+                }
+            }
+            }
+            break 'rounds;
             }
             match first_ran {
-                Some(o) => not_a_buffer(o, &cands, pins, first_broken.as_ref()),
+                Some(o) => not_a_buffer(o, &cands, probes, search_complete, pins, first_broken.as_ref()),
                 None => first_broken.unwrap_or_else(|| Outcome::broken(job, "No bench ran.", "")),
             }
         }
@@ -1010,7 +1073,11 @@ pub fn validate_ic(w: &mut Worker, job: &Job, lib: &Library, deck: &Deck, conv: 
             let mut first_ran: Option<Outcome> = None;
             let mut first_broken: Option<Outcome> = None;
             let mut tries = 0usize;
-            'sup: for (vp, vn) in SUPPLIES {
+            let mut probes = 0usize;
+            let mut search_complete = false;
+            let mut searched = false;
+            'rounds: loop {
+            'sup: for (si, (vp, vn)) in SUPPLIES.into_iter().enumerate() {
                 for roles in &cands {
                     let benches = comparator_benches_at(roles, vp, vn);
                     w.max_level = if tries == 0 { u8::MAX } else { 1 };
@@ -1050,11 +1117,24 @@ pub fn validate_ic(w: &mut Worker, job: &Job, lib: &Library, deck: &Deck, conv: 
                         return o;
                     }
                 }
+            if si == 0 && !searched && !w.dead {
+                searched = true;
+                let r = role_search_job(w, job, lib, deck, conv, name, pins, class, missing.clone());
+                probes = r.probes;
+                search_complete = r.complete;
+                if !r.found.is_empty() {
+                    cands = r.found;
+                    continue 'rounds;
+                }
+            }
+            }
+            break 'rounds;
             }
             match first_ran {
                 Some(mut o) => {
+                    let searched = if probes > 0 { format!(", plus {probes} electrical probes of supply and signal pins{}", if search_complete { "" } else { " (stopped at the time limit)" }) } else { String::new() };
                     o.reason = format!(
-                        "Runs ({}), but no pin order tried switches cleanly at the reference with a 10 kΩ pull-up (5 V, ±5 V, 12 V, 3.3 V, 1.8 V supplies; pins {}).",
+                        "Runs ({}), but no pin order tried switches cleanly at the reference with a 10 kΩ pull-up (5 V, ±5 V, 12 V, 3.3 V, 1.8 V supplies{searched}; pins {}).",
                         o.status,
                         pins.join(" ")
                     );
@@ -1203,9 +1283,10 @@ pub fn validate_ic(w: &mut Worker, job: &Job, lib: &Library, deck: &Deck, conv: 
 }
 
 /// It runs, but is no unity-gain follower in any pin order and supply: not a pass.
-fn not_a_buffer(mut o: Outcome, cands: &[Vec<&'static str>], pins: &[String], other: Option<&Outcome>) -> Outcome {
+fn not_a_buffer(mut o: Outcome, cands: &[Vec<&'static str>], probes: usize, complete: bool, pins: &[String], other: Option<&Outcome>) -> Outcome {
+    let searched = if probes > 0 { format!(" and {probes} electrical probes of supply and signal pins{}", if complete { "" } else { " (stopped at the time limit)" }) } else { String::new() };
     o.reason = format!(
-        "Runs ({}), but no pin order tried makes a unity-gain buffer (tried {} orders at ±5/±15/±2.5/±0.9/±40 V and 0-5 V; pins {}).{}",
+        "Runs ({}), but no pin order tried makes a unity-gain buffer (tried {} orders{searched} at ±5/±15/±2.5/±0.9/±40 V and 0-5 V; pins {}).{}",
         o.status,
         cands.len(),
         pins.join(" "),
@@ -1221,7 +1302,285 @@ fn run_one(w: &mut Worker, deck: &Deck, b: &Bench, name: &str, mode: crate::ng::
     if w.dead {
         return None;
     }
-    w.run_bench(deck, b, 'X', name, mode).ok()
+    w.run_bench_named(deck, b, 'X', name, mode).ok()
+}
+
+// ---------------------------------------------------------------- electrical pin-role search
+
+/// Time the pin-role search may take per model (the pool kills a job after 150 s).
+const SEARCH_BUDGET: std::time::Duration = std::time::Duration::from_secs(60);
+
+/// What a pin's name allows it to be in an op-amp / comparator bench.
+#[derive(Clone, Copy, Debug, PartialEq)]
+enum Allow {
+    /// numbers, `net-_q1-pad2_`, anything the name says nothing about
+    Any,
+    /// the name says this role (`VCC` -> vp, `-INA` -> inn, `OUT2` -> out, `EN` -> en)
+    Fixed(&'static str),
+    /// an input of unknown polarity (`vin11`, `IN2`)
+    Inputs,
+    /// not one of the five core roles (`NC`, `NULL1`, `MUTE`, `COMP`): floats on 1 MΩ
+    Never,
+}
+
+/// Name with a channel marker removed: `outa` / `out1` -> `out`, `ina+` / `in+1` -> `in+`, `-ina` -> `-in`.
+fn strip_channel(n: &str) -> Vec<String> {
+    let c: Vec<char> = n.chars().collect();
+    let mut out = vec![];
+    if c.len() < 3 {
+        return out;
+    }
+    let marker = |ch: char| matches!(ch, 'a' | 'b' | '1' | '2');
+    let last = c[c.len() - 1];
+    if marker(last) {
+        out.push(c[..c.len() - 1].iter().collect());
+    }
+    if matches!(last, '+' | '-') && marker(c[c.len() - 2]) {
+        let mut s: String = c[..c.len() - 2].iter().collect();
+        s.push(last);
+        out.push(s);
+    }
+    if matches!(c[0], '+' | '-') && marker(last) {
+        out.push(c[..c.len() - 1].iter().collect());
+    }
+    out
+}
+
+fn is_ground_name(name: &str) -> bool {
+    matches!(norm(name).trim_end_matches(|c: char| c.is_ascii_digit()), "gnd" | "agnd" | "ground" | "com" | "vgnd" | "sgnd" | "pgnd" | "dgnd" | "gndpin")
+}
+
+fn pin_allow(name: &str, class: Class) -> Allow {
+    let n = norm(name);
+    if let Some(r) = name_role(name, class) {
+        return Allow::Fixed(r);
+    }
+    for b in strip_channel(&n) {
+        if let Some(r) = name_role(&b, class) {
+            return Allow::Fixed(r);
+        }
+    }
+    // fully differential outputs (`VOUT+`, `OUT-`, `VOP`, `VON`) are no single-ended output
+    if matches!(n.as_str(), "vout+" | "vout-" | "out-" | "vop" | "von" | "outp" | "outn" | "voutp" | "voutn" | "out1+" | "out1-") {
+        return Allow::Never;
+    }
+    let base = n.trim_end_matches(|c: char| c.is_ascii_digit() || matches!(c, 'a' | 'b' | '+' | '-'));
+    if (base == "vin" || base == "in") && n.len() > base.len() {
+        return Allow::Inputs;
+    }
+    let digits_off = n.trim_end_matches(|c: char| c.is_ascii_digit());
+    if matches!(digits_off, "nc" | "dnc" | "null" | "offset" | "offsetnull" | "mute" | "n" | "bal" | "balance" | "strobe" | "comp" | "bias" | "dis" | "disa" | "disb" | "unconnected") || n.starts_with("unconnected") {
+        return Allow::Never;
+    }
+    Allow::Any
+}
+
+/// Supply current (A) when pin `a` is at `v1`, pin `b` at `v2` and every other pin on 1 MΩ to ground.
+fn supply_current(w: &mut Worker, deck: &Deck, mode: crate::ng::Mode, name: &str, n: usize, a: usize, b: usize, v1: f64, v2: f64) -> Option<f64> {
+    let mut els = vec![vsrc("VA", "bsa", "0", Src::Dc(v1)), vsrc("VB", "bsb", "0", Src::Dc(v2))];
+    let mut nodes = vec![];
+    for i in 0..n {
+        if i == a {
+            nodes.push("bsa".to_string());
+        } else if i == b {
+            nodes.push("bsb".to_string());
+        } else {
+            let x = format!("bsx{i}");
+            els.push(res(&format!("RX{i}"), &x, "0", 1e6));
+            nodes.push(x);
+        }
+    }
+    els.push(El::Dut { nodes });
+    let bench = Bench { name: "iq".into(), els, ana: Ana::Op, reltol: 1e-4 };
+    let p = w.run_bench_named(deck, &bench, 'X', name, mode).ok()?;
+    p.get("i(va)").and_then(|v| v.first()).map(|i| i.abs()).filter(|i| i.is_finite())
+}
+
+/// Outcome of a pin-role search.
+#[derive(Debug, Default)]
+pub(crate) struct RoleSearch {
+    /// Role lists that pass (first three).
+    pub found: Vec<Vec<&'static str>>,
+    /// Probe runs spent.
+    pub probes: usize,
+    /// Every assignment the name constraints allow was run (not stopped by the time limit, a dead ngspice, or
+    /// a model that does not run at all).
+    pub complete: bool,
+}
+
+/// `role_search` for a job: finds out whether the raw text or the converted deck runs (generic operating
+/// point), then searches in that mode. The search leaves the worker's state as it found it.
+#[allow(clippy::too_many_arguments)]
+fn role_search_job(w: &mut Worker, job: &Job, lib: &Library, deck: &Deck, conv: &Converted, name: &str, pins: &[String], class: Class, missing: Option<(String, usize, usize)>) -> RoleSearch {
+    if w.dead {
+        return RoleSearch::default();
+    }
+    let b = generic_bench(pins.len());
+    let o = w.run_status(job, lib, deck, conv, &b, 'X', name, missing);
+    let _ = w.take_plots();
+    let mode = match o.status.as_str() {
+        "works" => crate::ng::Mode::Ltpsa,
+        "converted" => crate::ng::Mode::Native,
+        _ => return RoleSearch::default(),
+    };
+    let use_deck = if mode == crate::ng::Mode::Native { &conv.deck } else { deck };
+    let saved = w.timeout;
+    let r = role_search(w, use_deck, mode, name, pins, class, SEARCH_BUDGET);
+    w.timeout = saved;
+    r
+}
+
+/// Pin-role search for op-amps and comparators whose pins give no usable names (numbered pins in an order
+/// the conventional layouts miss, dual-channel packages, `net-_q1-pad2_` netlist pads): which pins are the
+/// supplies is read from the quiescent current of each pin pair, then every (output, inverting input,
+/// non-inverting input) assignment of the remaining pins is run through the follower (op-amp) or
+/// threshold (comparator) check. Pins whose names say a role keep it. Two passes: ngspice options that give
+/// up quickly on a hopeless operating point (most wrong assignments), then, when nothing passed, the default
+/// options on the most plausible supply pairs.
+pub(crate) fn role_search(w: &mut Worker, deck: &Deck, mode: crate::ng::Mode, name: &str, pins: &[String], class: Class, budget: std::time::Duration) -> RoleSearch {
+    let n = pins.len();
+    if n < 5 || n > 14 || !matches!(class, Class::Opamp | Class::Comparator) {
+        return RoleSearch::default();
+    }
+    let t0 = std::time::Instant::now();
+    let allow: Vec<Allow> = pins.iter().map(|p| pin_allow(p, class)).collect();
+    let dbg = std::env::var_os("BSPICE_SEARCH_DEBUG");
+    let log = |msg: String| {
+        if let Some(f) = &dbg {
+            use std::io::Write;
+            if let Ok(mut fh) = std::fs::OpenOptions::new().create(true).append(true).open(f) {
+                let _ = writeln!(fh, "{msg}");
+            }
+        }
+    };
+    log(format!("role_search {name}: allow {allow:?}"));
+    let saved_level = w.max_level;
+    let saved_timeout = w.timeout;
+    w.max_level = 0;
+    // pass 1: fast, the whole space; pass 2: default options, three supply pairs, a few hundred probes
+    w.timeout = saved_timeout.min(std::time::Duration::from_secs(4));
+    let mut r = search_pass(w, deck, mode, name, pins, class, &allow, true, usize::MAX, t0 + budget.mul_f64(0.6), 60_000, &log);
+    if r.found.is_empty() && !w.dead {
+        w.timeout = saved_timeout.min(std::time::Duration::from_secs(10));
+        let r2 = search_pass(w, deck, mode, name, pins, class, &allow, false, 3, t0 + budget, 400, &log);
+        r.found = r2.found;
+        r.probes += r2.probes;
+    }
+    w.max_level = saved_level;
+    w.timeout = saved_timeout;
+    w.fast_opts = false;
+    log(format!("role_search {name}: found {:?} after {} probes, {:.1} s, complete {}", r.found, r.probes, t0.elapsed().as_secs_f64(), r.complete));
+    r
+}
+
+#[allow(clippy::too_many_arguments)]
+fn search_pass(w: &mut Worker, deck: &Deck, mode: crate::ng::Mode, name: &str, pins: &[String], class: Class, allow: &[Allow], fast: bool, max_pairs: usize, deadline: std::time::Instant, cap: usize, log: &dyn Fn(String)) -> RoleSearch {
+    let n = pins.len();
+    let can = |i: usize, role: &str| match allow[i] {
+        Allow::Any => true,
+        Allow::Fixed(r) => r == role,
+        Allow::Inputs => role == "inn" || role == "inp",
+        Allow::Never => false,
+    };
+    let opamp = class == Class::Opamp;
+    let (v1, v2) = if opamp { (5.0, -5.0) } else { (5.0, 0.0) };
+    w.fast_opts = fast;
+    let mut probes = 0usize;
+    let mut stopped = false;
+    macro_rules! over {
+        () => {{
+            if probes >= cap || std::time::Instant::now() > deadline || w.dead {
+                stopped = true;
+            }
+            stopped
+        }};
+    }
+    // supply pairs, the most plausible quiescent current (about 1 mA) first
+    let mut pairs: Vec<(usize, usize, f64)> = vec![];
+    'pairs: for a in 0..n {
+        for b in 0..n {
+            if a == b || !can(a, "vp") || !can(b, "vn") {
+                continue;
+            }
+            if allow[a] == Allow::Fixed("vp") && allow[b] == Allow::Fixed("vn") {
+                pairs.push((a, b, 1e-3));
+                continue;
+            }
+            if over!() {
+                break 'pairs;
+            }
+            probes += 1;
+            if let Some(i) = supply_current(w, deck, mode, name, n, a, b, v1, v2) {
+                if (1e-7..0.5).contains(&i) {
+                    pairs.push((a, b, i));
+                }
+            }
+        }
+    }
+    log(format!("role_search {name}: {} supply pairs {:?} after {probes} probes", if fast { "fast" } else { "default-options" }, pairs));
+    pairs.sort_by(|x, y| ((x.2 / 1e-3).ln().abs()).partial_cmp(&((y.2 / 1e-3).ln().abs())).unwrap_or(std::cmp::Ordering::Equal));
+    pairs.truncate(max_pairs);
+    let mut found: Vec<Vec<&'static str>> = vec![];
+    'search: for (a, b, _) in pairs {
+        for out in 0..n {
+            if out == a || out == b || !can(out, "out") {
+                continue;
+            }
+            for inn in 0..n {
+                if [a, b, out].contains(&inn) || !can(inn, "inn") {
+                    continue;
+                }
+                for inp in 0..n {
+                    if [a, b, out, inn].contains(&inp) || !can(inp, "inp") {
+                        continue;
+                    }
+                    if over!() {
+                        break 'search;
+                    }
+                    let mut roles: Vec<&'static str> = (0..n)
+                        .map(|i| if allow[i] == Allow::Fixed("en") { "en" } else if is_ground_name(&pins[i]) { "gnd" } else { "x" })
+                        .collect();
+                    roles[a] = "vp";
+                    roles[b] = "vn";
+                    roles[out] = "out";
+                    roles[inn] = "inn";
+                    roles[inp] = "inp";
+                    probes += 1;
+                    let ok = if opamp {
+                        // split ±5 V, then single 0-5 V (parts that tie their reference to the lower rail)
+                        [(5.0, -5.0), (5.0, 0.0)].iter().any(|&(vp, vn)| {
+                            let mid = (vp + vn) / 2.0;
+                            let mut bn = opamp_benches_at(&roles, vp, vn, 1e-3).remove(0);
+                            // exactly the three points `buffer_ok_at` judges (±0.5 V around mid-supply)
+                            bn.ana = Ana::Dc { src: "VIN".into(), start: mid - 0.5, stop: mid + 0.5, step: 0.5 };
+                            probes += 1;
+                            let buffers = w.run_bench_named(deck, &bn, 'X', name, mode).ok().map(|p| buffer_ok_at(&p, mid, (vp - vn) / 2.0)).unwrap_or(false);
+                            // the follower ties the inverting input and the output together, so it cannot tell them
+                            // apart: the open loop (DC closed, AC open) must show gain from the input to the output
+                            buffers && {
+                                let mut ol = opamp_benches_at(&roles, vp, vn, 1e-3).remove(1);
+                                ol.ana = Ana::Ac { f1: 1.0, f2: 10.0, ppd: 1 };
+                                probes += 1;
+                                w.run_bench_named(deck, &ol, 'X', name, mode).ok().and_then(|p| p.cget("v(bsout)").and_then(|c| c.first().copied())).map(|c| c.0.hypot(c.1) > 10.0).unwrap_or(false)
+                            }
+                        })
+                    } else {
+                        let mut bn = comparator_benches_at(&roles, 5.0, 0.0).remove(0);
+                        bn.ana = Ana::Dc { src: "VIN".into(), start: 2.0, stop: 3.0, step: 0.04 };
+                        w.run_bench_named(deck, &bn, 'X', name, mode).ok().map(|p| comparator_ok_at(&comparator_measures(&[p]), 5.0, comparator_vref(5.0, 0.0))).unwrap_or(false)
+                    };
+                    if ok {
+                        found.push(roles);
+                        if found.len() >= 3 {
+                            break 'search;
+                        }
+                    }
+                }
+            }
+        }
+    }
+    w.fast_opts = false;
+    RoleSearch { found, probes, complete: !stopped }
 }
 
 /// Engine pin order of `ty` -> indices into the subckt role list.

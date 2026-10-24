@@ -179,13 +179,16 @@ pub struct Worker {
     pub used_note: String,
     /// Highest relax level to try (pin-order searches retry less).
     pub max_level: u8,
+    /// Pin-role search probes: ngspice options that give up on a hopeless operating point quickly (no gmin /
+    /// source stepping) instead of the bench's own.
+    pub fast_opts: bool,
     /// Kind of the last bench failure (`run` = convergence / analysis, `load` = netlist, `timeout`, ...).
     pub last_fail_kind: &'static str,
 }
 
 impl Worker {
     pub fn new(search: Vec<PathBuf>) -> Worker {
-        Worker { lib: None, last_plots: None, search, timeout: Duration::from_secs(12), dead: false, crumbs: false, native_name: None, start_level: 0, used_level: 0, used_note: String::new(), max_level: u8::MAX, last_fail_kind: "" }
+        Worker { lib: None, last_plots: None, search, timeout: Duration::from_secs(12), dead: false, crumbs: false, native_name: None, start_level: 0, used_level: 0, used_note: String::new(), max_level: u8::MAX, fast_opts: false, last_fail_kind: "" }
     }
 
     /// Announce the run about to start (see `crumbs`).
@@ -221,6 +224,13 @@ impl Worker {
         Ok(plots)
     }
 
+    /// `run_bench` for the part's own name: the converted deck may have renamed the model (`native_name`).
+    pub(crate) fn run_bench_named(&mut self, deck: &Deck, b: &Bench, prefix: char, name: &str, mode: Mode) -> Result<Plot, (NgFail, Assembled)> {
+        let native = self.native_name.clone().filter(|_| mode == Mode::Native);
+        let model = native.as_deref().unwrap_or(name).to_string();
+        self.run_bench(deck, b, prefix, &model, mode)
+    }
+
     /// One bench with the graded convergence retries (`bench::relaxed`): a convergence failure
     /// (not a netlist error, not a timeout) is retried at the next level. The level that made the
     /// bench pass is kept in `used_level` / `used_note`.
@@ -232,6 +242,7 @@ impl Worker {
                 break;
             }
             let (lines, rev, note) = match crate::bench::relaxed(b, level) {
+                None if self.fast_opts => (b.spice_lines_opts(prefix, model, &format!(".options reltol={} abstol=1e-9 vntol=1e-4 itl1=100 itl2=50", crate::text::fmt_num(b.reltol.max(1e-3)))), false, ""),
                 None => (b.spice_lines(prefix, model), false, ""),
                 Some((nb, opts, rev, note)) => (nb.spice_lines_opts(prefix, model, &opts), rev, note),
             };
@@ -755,6 +766,9 @@ pub fn discrete_subckt_class(kind: &str, pins: &[String]) -> Option<(Class, Vec<
     let low: Vec<String> = pins.iter().map(|p| p.to_ascii_lowercase()).collect();
     let find = |names: &[&str]| {
         low.iter().position(|p| names.contains(&p.as_str())).or_else(|| {
+            // numbered copies: d1 / d2 (dual MOSFETs: the first one), g1, s1
+            low.iter().position(|p| names.iter().any(|n| p.strip_prefix(n).map(|r| !r.is_empty() && r.chars().all(|c| c.is_ascii_digit())).unwrap_or(false)))
+        }).or_else(|| {
             // long names: drainin, gate_int, source1 ...
             low.iter().position(|p| names.iter().any(|n| n.len() >= 4 && p.starts_with(n)))
         })
@@ -789,9 +803,15 @@ pub fn discrete_subckt_class(kind: &str, pins: &[String]) -> Option<(Class, Vec<
             Some((Class::Mos { pch: kind == "pmos", vdmos: true }, perm))
         }
         "npn" | "pnp" if pins.len() >= 3 => {
-            let c = find(&["c", "collector", "col"]);
-            let b = find(&["b", "base"]);
-            let e = find(&["e", "emitter", "emi"]);
+            let mut c = find(&["c", "collector", "col"]);
+            let mut b = find(&["b", "base"]);
+            let mut e = find(&["e", "emitter", "emi"]);
+            // digital (bias-resistor) transistors: In = base, Out = collector, Gnd = emitter
+            if (c, b, e) == (None, None, None) {
+                c = find(&["out", "output"]);
+                b = find(&["in", "input"]);
+                e = find(&["gnd", "ground", "com"]);
+            }
             let mut perm = vec![None; pins.len()];
             match (c, b, e) {
                 (Some(c), Some(b), Some(e)) => {
@@ -882,59 +902,138 @@ impl Worker {
 
     #[allow(clippy::too_many_arguments)]
     fn validate_discrete_subckt_inner(&mut self, job: &Job, lib: &Library, deck: &Deck, conv: &crate::convert::Converted, class: Class, perm: Vec<Option<usize>>, name: &str, pins: &[String]) -> Outcome {
+        use crate::bench::MosDrive;
+        let t0 = Instant::now();
         // the catalog kind can have the wrong polarity (P-channel parts filed under nmos): try both
-        let try_classes: Vec<(Class, Vec<Option<usize>>)> = match class {
-            Class::Jfet { .. } => vec![(Class::Jfet { pch: false }, perm.clone()), (Class::Jfet { pch: true }, perm.clone())],
-            Class::Mos { pch, vdmos } => vec![(Class::Mos { pch, vdmos }, perm.clone()), (Class::Mos { pch: !pch, vdmos }, perm.clone())],
-            Class::Bjt { pnp } => vec![(Class::Bjt { pnp }, perm.clone()), (Class::Bjt { pnp: !pnp }, perm.clone())],
-            // numbered 2-pin diode macros: anode first is a guess, the other orientation is tried too
-            Class::Diode if perm.len() == 2 => vec![(Class::Diode, perm.clone()), (Class::Diode, vec![perm[1], perm[0]])],
-            c => vec![(c, perm.clone())],
+        let polarities = |perm: &Vec<Option<usize>>| -> Vec<(Class, Vec<Option<usize>>)> {
+            match class {
+                Class::Jfet { .. } => vec![(Class::Jfet { pch: false }, perm.clone()), (Class::Jfet { pch: true }, perm.clone())],
+                Class::Mos { pch, vdmos } => vec![(Class::Mos { pch, vdmos }, perm.clone()), (Class::Mos { pch: !pch, vdmos }, perm.clone())],
+                Class::Bjt { pnp } => vec![(Class::Bjt { pnp }, perm.clone()), (Class::Bjt { pnp: !pnp }, perm.clone())],
+                // numbered 2-pin diode macros: anode first is a guess, the other orientation is tried too
+                Class::Diode if perm.len() == 2 => vec![(Class::Diode, perm.clone()), (Class::Diode, vec![perm[1], perm[0]])],
+                c => vec![(c, perm.clone())],
+            }
         };
+        // gate drives: the standard 10 V, then 20 V (SiC), the voltage a PDK cell is rated for, depletion mode
+        let mut drives: Vec<(&'static str, MosDrive)> = vec![("", MosDrive::STANDARD)];
+        if let Class::Mos { .. } = class {
+            drives.push(("20 V gate drive", MosDrive::HIGH));
+            if let Some(d) = crate::bench::rated_drive(name) {
+                drives.push(("rated gate drive", d));
+            }
+            drives.push(("depletion mode", MosDrive::DEPLETION));
+        }
+        // transistor pins: the names or the position decide first; when nothing behaves, any order of the first
+        // three pins that names do not settle (vendor pin lists that disagree with the instance line)
+        let mut perms: Vec<Vec<Option<usize>>> = vec![perm.clone()];
+        if matches!(class, Class::Bjt { .. } | Class::Mos { .. }) && pins.len() >= 3 && pins.len() <= 6 {
+            let n = pins.len();
+            let mut others = vec![];
+            for a in 0..n.min(3) {
+                for b in 0..n.min(3) {
+                    for c in 0..n.min(3) {
+                        if a != b && b != c && a != c {
+                            let mut p = vec![None; n];
+                            p[a] = Some(0);
+                            p[b] = Some(1);
+                            p[c] = Some(2);
+                            if !perms.contains(&p) {
+                                others.push(p);
+                            }
+                        }
+                    }
+                }
+            }
+            perms.extend(others);
+        }
         let mut first: Option<Outcome> = None;
         let mut tried: Vec<String> = vec![];
-        for (cl, perm) in try_classes {
-            let benches: Vec<Bench> = crate::bench::discrete_subckt(cl).iter().map(|b| {
-                let mut b = remap_bench(b, &perm, pins);
-                b.reltol = 1e-4;
-                // vendor subcircuits (thermal networks, ABM) are slow per point: coarser sweeps
-                if let crate::bench::Ana::Dc { step, .. } = &mut b.ana {
-                    *step *= 2.5;
-                }
-                b
-            }).collect();
-            let mut o = self.run_status(job, lib, deck, conv, &benches, 'X', name, None);
-            if o.status == "broken" || o.status == "encrypted" {
-                if first.is_none() {
-                    return o;
-                }
-                tried.push(format!("{}: {}", class_word(cl), crate::parse::shorten(&o.reason, 200)));
-                if let Some(f) = first.as_mut() {
-                    f.reason = tried.join("; ");
-                }
+        let mut attempts: Vec<(usize, usize)> = vec![];
+        for di in 0..drives.len() {
+            attempts.push((di, 0));
+        }
+        for pi in 1..perms.len() {
+            attempts.push((0, pi));
+        }
+        let mut n_run = 0usize;
+        for (di, pi) in attempts {
+            if n_run > 0 && (t0.elapsed() > Duration::from_secs(60) || self.dead) {
                 break;
             }
-            let Some(plots) = self.last_plots.take() else { return o };
-            o.m = discrete_measures(cl, &plots);
-            if let Err(why) = crate::bench::discrete_sane(cl, &o.m, &plots) {
-                tried.push(format!("{}: {why}", class_word(cl)));
-                o.reason = tried.join("; ");
-                if first.is_none() {
-                    first = Some(o);
+            let (dlabel, drive) = drives[di];
+            for (cl, perm) in polarities(&perms[pi]) {
+                let benches: Vec<Bench> = crate::bench::discrete_subckt_drive(cl, drive)
+                    .iter()
+                    .map(|b| {
+                        let mut b = remap_bench(b, &perm, pins);
+                        b.reltol = 1e-4;
+                        // vendor subcircuits (thermal networks, ABM) are slow per point: coarser sweeps
+                        if let crate::bench::Ana::Dc { step, .. } = &mut b.ana {
+                            *step *= 2.5;
+                        }
+                        b
+                    })
+                    .collect();
+                let mut o = self.run_status(job, lib, deck, conv, &benches, 'X', name, None);
+                n_run += 1;
+                let label = |why: &str| -> String {
+                    let mut l = class_word(cl).to_string();
+                    if !dlabel.is_empty() {
+                        l = format!("{l}, {dlabel}");
+                    }
+                    if pi > 0 {
+                        l = format!("{l}, pins {}", perm.iter().enumerate().filter_map(|(i, p)| p.map(|k| format!("{}={}", ["1st", "2nd", "3rd"][k], pins[i]))).collect::<Vec<_>>().join(" "));
+                    }
+                    format!("{l}: {why}")
+                };
+                if o.status == "broken" || o.status == "encrypted" {
+                    if first.is_none() {
+                        return o;
+                    }
+                    if di == 0 && pi == 0 {
+                        tried.push(label(&crate::parse::shorten(&o.reason, 200)));
+                    }
+                    if self.dead {
+                        break;
+                    }
+                    continue;
                 }
-                continue;
+                let Some(plots) = self.last_plots.take() else { return o };
+                o.m = discrete_measures(cl, &plots);
+                if let Err(why) = crate::bench::discrete_sane_drive(cl, &o.m, &plots, drive) {
+                    // the first drive and pin order give the reason; the others only need to say they were tried
+                    if di == 0 && pi == 0 {
+                        tried.push(label(&why));
+                    }
+                    o.reason = tried.join("; ");
+                    if first.is_none() {
+                        first = Some(o);
+                    }
+                    continue;
+                }
+                o.fit = crate::ic::fit_discrete(cl, &job.kind, &o.m, &benches, &perm);
+                if o.fit.is_none() {
+                    o.reason = format!("Runs; the {cl:?} bench measurements were not enough for a live-view fit (pins {}).", pins.join(" "));
+                }
+                if di > 0 || pi > 0 {
+                    // how it passed, for the status record (pinmap in the fit carries the pin order)
+                    let how = format!("{}{}", if dlabel.is_empty() { String::new() } else { dlabel.to_string() }, if pi > 0 { format!("{}pins reordered", if dlabel.is_empty() { "" } else { ", " }) } else { String::new() });
+                    if o.reason.is_empty() {
+                        o.reason = format!("Passes with {how}.");
+                    } else {
+                        o.reason = format!("{} Passes with {how}.", o.reason);
+                    }
+                }
+                return o;
             }
-            o.fit = crate::ic::fit_discrete(cl, &job.kind, &o.m, &benches, &perm);
-            if o.fit.is_none() {
-                o.reason = format!("Runs; the {cl:?} bench measurements were not enough for a live-view fit (pins {}).", pins.join(" "));
-            }
-            return o;
         }
         let mut o = first.unwrap_or_else(|| Outcome::broken(job, "No bench ran.", ""));
         if o.status == "works" || o.status == "converted" {
             // it runs, but the class bench does not show the device behaviour: not a pass
+            let others = if drives.len() > 1 || perms.len() > 1 { format!(" (also tried {} gate drives and {} pin orders)", drives.len(), perms.len()) } else { String::new() };
             let why = if tried.is_empty() { o.reason.clone() } else { tried.join("; ") };
-            o.reason = format!("Runs ({}), but does not behave like a {} with pins {}: {}.", o.status, job.kind, pins.join(" "), why);
+            o.reason = format!("Runs ({}), but does not behave like a {} with pins {}: {}{others}.", o.status, job.kind, pins.join(" "), why);
             o.status = "broken".into();
             o.fit = None;
         }
