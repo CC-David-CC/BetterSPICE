@@ -59,28 +59,43 @@ TI HSPICE netlists whose body is scrambled without a marker (`X9=pu$\/ %FdD\%8` 
 | PSpice `&` / `\|` | `&/\|->&&/\|\|` |
 | `IF(c,a,b)` | `if->ternary` (`(c) ? (a) : (b)`) |
 | `LIMIT`, `PWR`, `PWRS`, `STP` | `limit->min/max`, `pwr->pow(abs)`, `pwrs->sgn*pow`, `stp->ternary` |
-| LTspice `uplim`, `dnlim`, `buf`, `inv`, `uramp`, `table()` | expressions from ngspice's `ltspice_compat` (BSD-3), `table()->pwl()` |
+| LTspice `uplim`, `dnlim`, `buf`, `inv`, `uramp`, `table()` / `tbl()` | expressions from ngspice's `ltspice_compat` (BSD-3); `table()->pwl()` of the input clamped to the table ends (LTspice holds the end values, ngspice's `pwl` extrapolates: pwl(5, 0,0, 1,1, 2,3) = 9); tables with non-literal points (ngspice: "only *literal* points") and tables inside `.param` (numparam has no pwl) become a chain of ternaries that interpolates the same way |
 | E/G `VALUE=`, HSPICE `VOL=` / `CUR=` | `E/G VALUE->B` (B-source; `I(E1)` references elsewhere are rewritten to `I(BE1)`) |
-| E/G `TABLE {x} = (x,y)...` | `TABLE->pwl`, with the input clamped to the table ends (PSpice holds the end values; ngspice's `pwl` extrapolates) |
-| E/G `LAPLACE {in} = {H(s)}`, LTspice B `laplace=` | `LAPLACE->state-space`: H(s) is evaluated to a rational function (parameters resolved), frequency-scaled, and realised in controllable canonical form with B-sources and capacitors. It is exact in DC, AC and transient. XSPICE `s_xfer` was rejected because its DC operating point is 0. Non-rational forms (`exp(-s*T)`, `sqrt(s)`) and improper H(s) are E_MODEL. |
-| E/G `FREQ`, `POLY` | left to ngspice (always supported) |
+| E/G `TABLE {x} = (x,y)...` | `TABLE->pwl`, with the input clamped to the table ends (PSpice holds the end values; ngspice's `pwl` extrapolates). Also the 4-node forms `G n+ n- nc+ nc- table(x y ...)`, `TABLE=(...)`, `TABLE={((-l),(l),0,0,...)}`, pairs written `(0, 0)(1,2m)`, and a stray word after the last pair (`+ VT`) |
+| E/G `LAPLACE {in} = {H(s)}`, LTspice B `laplace=` | `LAPLACE->state-space`: H(s) is evaluated to a rational function (parameters resolved), frequency-scaled, and realised in controllable canonical form with B-sources and capacitors. It is exact in DC, AC and transient. XSPICE `s_xfer` was rejected because its DC operating point is 0. `K/sqrt(s)` (EPCOS SIMID skin effect) becomes a 52-pole ladder, two poles per decade from 2π·1 nHz to 2π·100 PHz (`LAPLACE K/sqrt(s)->pole ladder (approximate)`, within 0.04 % from 0.1 Hz to 1 THz). The LTspice 4-node form `E1 o 0 i 0 laplace(H)` takes V(i,0). Other non-rational forms (`exp(-s*T)`) and improper H(s) are E_MODEL. |
+| E/G `FREQ`, `POLY` | left to ngspice; `POLY(n)` with a single coefficient gets a 0 appended (XSPICE poly needs two) |
+| LTspice E/G `vto=` / `dir=` (one-sided transconductance) and `max=` / `min=` limits | B-source (`LTspice E/G max/min/vto->B-source`; vto/dir are undocumented: `(approximate)`) |
 | `CHEBYSHEV` | E_MODEL |
-| PSpice VSWITCH / ISWITCH | XSPICE `aswitch` (same smooth log transition); ISWITCH controlled by `%vnam` |
+| PSpice VSWITCH / ISWITCH | B-source with PSpice's switch law R = exp(Lm + Lr·(1.5u − 2u³)), u = (Vc − Vm)/Vd held to ±1/2 (RON/ROFF beyond the thresholds, continuous slope). The former XSPICE `aswitch` keeps interpolating beyond the thresholds in ngspice 47 (measured: 1e-9 Ω at twice VON, 3e32 Ω below VOFF) |
 | LTspice `SW` / `CSW` | native (ngspice implements hysteresis and the negative-VH smooth switch) |
 | LTspice `Rser`, `Lser`, `Rpar`, `Cpar` on C/L/V/B | explicit elements |
 | LTspice ideal diode (`Ron/Roff/Vfwd/...`) | XSPICE `sidiode` |
 | LTspice OTA A-device | `LTspice OTA->B-source (approximate)`. Pin order (in1p in1n in2p in2n nc rail iout gnd) from the SIMetrix LTspice-device reference. I = Iout·tanh(G·vd/Iout), or G·vd when `linear` or without Iout; Vhigh/Vlow soft clamp; Rout/Cout. Noise-only OTAs (inputs shorted or G=0) are dropped. LTspice does not document the equations, so models converted this way are approximations. |
-| other LTspice A-devices (SCHMITT, gates, DFLOP, VARISTOR, ...) | E_MODEL naming the device and type |
+| other LTspice A-devices (DFLOP, VARISTOR, ...) | E_MODEL naming the device and type (digital ones: agent DIG's module) |
+| LTspice `C Q=f(x)`, `L flux=f(x)` | exact charge / flux networks: a B voltage source Q(V) on a 1 F capacitor whose current a CCCS feeds back (flux: a 1 H inductor), so DC, AC and transient are right (B-source `ddt()` has no AC part in ngspice) |
+| LTspice `I n+ n- tbl=(v i ...)` | B-source current as a table of the voltage across it |
+| `idt(x[, ic])`, `sdt(x[, ic])`, PSpice `SDT(x)` | XSPICE `int` (output ic at DC) fed by a B-source; reset arguments stay E_MODEL |
+| `delay(x, td)`, `absdelay(x, td)` with constant td | matched lossless line driven by an ideal source (exact delay, AC exp(−s·td)); variable delays stay E_MODEL |
+| Monte-Carlo functions `mc(v, tol)`, `gauss(σ)`, `agauss(nom, ...)`, `gauss(nom, ...)`, `unif`, `aunif`, `flat` | nominal value (ngspice would draw random numbers) |
 | PSpice U-devices | E_MODEL (ngspice `ps` mode handles a subset; the raw run under ltpsa still tries) |
 | `.model` metadata (`mfg`, `Vds`, `Ron`, `Qg`, `Iave`, `Vpk`, `type`, `DEV/LOT`) | `metadata removed` |
 | parameters ngspice's device does not have | `unknown params removed` + W_CONVERT listing them (ngspice native mode rejects them) |
 | `AKO:` | expanded |
 | `LPNP` | `PNP` |
-| MOS `LEVEL` | PSpice 7 -> 8, HSPICE 53 -> 49, 57 -> 10 |
-| PSpice RES/CAP/IND models | folded into the instance value |
-| `TC=a,b`, RKM values, `OPTIONAL:` pins | `TC1/TC2`, numbers, default nets |
-| `TEMP` in behavioural expressions | `temper` |
-| `delay()`, `idt()`, `sdt()`, noise and random functions | E_MODEL |
+| MOS `LEVEL` | levels ngspice 47 lacks (probed: it has 1-6, 8-10, 14, 49, 54-58, 68, 73, 100-103) go to the same family in every dialect: 7 -> 8, 53 -> 49, 47 -> 8, 13 -> 4, 39 -> 5; HSPICE 57 -> 10 |
+| PSpice RES/CAP/IND models | folded into the instance value; `R a b .78 RMODE` (value first) -> `R a b RMODE .78`; a model named like its element is renamed |
+| `TC=a,b` (R, C, L), `TC a b`, RKM values, `OPTIONAL:` pins, `R ... inf` | `TC1/TC2`, numbers, default nets, 1e30 |
+| `TEMP` | `temper` in behavioural expressions, R/C/L values and `.model` parameters (ngspice re-evaluates those per temperature); V/I sources `{TEMP}` become B-sources; `.param` / `.func` / X parameters use 27 |
+| `pi`, `boltz`, `echarge`, `planck`, `kelvin` in parameter expressions | their values |
+| `white()`, `rand()`, reset integrators, variable delays | E_MODEL |
+| subcircuit with parameters (header or body `.param`) whose name has `-`, `.`, `/` | renamed to an identifier; a parameterless wrapper keeps the vendor name (ngspice 47: "unknown subckt" in every compat mode; ~1,650 Würth / EPCOS / SIOV entries) |
+| LTspice undeclared instance parameters (`X1 1 2 3 Triodo MU=60` into `.subckt Triodo 1 2 3`) | added to the header with the first numeric value seen |
+| parameters named like numparam functions (`var`, `exp`, `ln`, `min`, ...) | renamed `<name>_p` in declarations and expressions (`.model` keys untouched) |
+| PSpice `$G_x` / `$N_x` nodes | `dlr_x` (ngspice reads `$` as a comment), `$G_` nets get `.global` |
+| nested `{}` in values, values made of several groups, `.param` values with spaces, `.PARAM name value`, numbers with a trailing point | one brace group, `name=value`, number (behavioural lines keep their `{p}` groups) |
+| numeric `.model` names (`40236`) | `m_<name>` (`Converted::model_renames`; the benches instantiate the new name) |
+| positional diode area (`D1 a k DN 1000`), signed / exponent BJT area (`+1.60e+02`) | `area=` / plain number (ngspice 47 diodes take an optional thermal node) |
+| 3-terminal MOSFET on an NMOS/PMOS card, HSPICE `nrg`/`nrb`, duplicate element names, `.backanno`, unresolved `.lib`, `.IC V(n )`, empty `.model` key (`LEVEL= TNOM=27`), `A` element on a VSWITCH model, `PSW2{k=v}` glued to the name | bulk = source, dropped, `_dupN`, removed, removed, `V(n)`, dropped, switch, split |
 
 ## Status (`ui/public/catalog/model-status/<kind>[-n].json`)
 
@@ -232,6 +247,9 @@ target/release/bspice models stats
 target/release/bspice models show 1N4148
 target/release/bspice models parse <file.lib>
 target/release/bspice models convert <file.lib> <name>     # ngspice-native deck, rules, diags
+target/release/bspice models convstat --ids ids.txt         # convert listed entries (no ngspice): id, kind, rules, first E_MODEL
+target/release/bspice models ngrun deck.cir [ltpsa]         # run one deck (e.g. a BSPICE_MODELS_DEBUG dump) to bisect a failure
+BSPICE_MODELS_DEBUG=<dir> bspice models validate ...        # keep every failing bench deck with ngspice's message
 ```
 
 `cargo run --release -p bs-models --example scan` checks parser coverage: every catalog entry must be found at its file:line.
