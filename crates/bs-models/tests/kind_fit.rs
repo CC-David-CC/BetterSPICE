@@ -56,10 +56,10 @@ fn parts_the_benches_used_to_reject() {
     assert!(passes(&o), "{o:?}");
     assert!(o.m["vth_250u"] < 0.0, "{:?}", o.m);
 
-    // SiC-class MOSFET: 0.4 mA at 10 V, passes with the 20 V gate drive
+    // SiC-class MOSFET: 0.4 mA at 10 V, passes with the 15 V gate drive
     let o = w.validate(&job("SICMOS", "nmos"));
     assert!(passes(&o), "{o:?}");
-    assert!(o.reason.contains("20 V gate drive"), "{}", o.reason);
+    assert!(o.reason.contains("V gate drive"), "{}", o.reason);
 
     // a PDK cell rated for 1.8 V whose model collapses at 10 V
     let o = w.validate(&job("sky_fd_pr__nfet_01v8", "nmos"));

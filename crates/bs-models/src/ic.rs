@@ -336,6 +336,23 @@ pub fn candidates(class: Class, pins: &[String], ladder: Option<Vec<&'static str
                 let mut r: Vec<&'static str> = vec!["in", "out", "gnd"];
                 r.resize(n, "x");
                 v.push(r);
+                // up to six pins in no order the names give (LTC6655 as 5 numbered pins): every (in, out, gnd) triple;
+                // the other pins float
+                if n <= 6 {
+                    for i in 0..n {
+                        for o in 0..n {
+                            for g in 0..n {
+                                if i != o && o != g && i != g {
+                                    let mut r: Vec<&'static str> = vec!["x"; n];
+                                    r[i] = "in";
+                                    r[o] = "out";
+                                    r[g] = "gnd";
+                                    v.push(r);
+                                }
+                            }
+                        }
+                    }
+                }
             }
         }
         _ => {}
@@ -945,15 +962,48 @@ pub fn validate_ic(w: &mut Worker, job: &Job, lib: &Library, deck: &Deck, conv: 
             for (si, (vp, vn)) in SUPPLIES.into_iter().enumerate() {
                 for roles in &cands {
                     let benches = opamp_benches_at(roles, vp, vn, 1e-3);
+                    let mid = (vp + vn) / 2.0;
+                    let vs = (vp - vn) / 2.0;
                     // only the first guess gets the whole convergence ladder; the search over pin orders and
                     // supplies retries once (L1)
-                    w.max_level = if tries == 0 { u8::MAX } else { 1 };
+                    let first_guess = tries == 0;
                     tries += 1;
+                    // a wrong pin order can make the 100-point sweep take minutes (or hang ngspice): the three
+                    // points the follower is judged on come first
+                    {
+                        let d = if vs < 1.5 { 0.25 } else { 0.5 };
+                        let mut cheap = benches[..1].to_vec();
+                        cheap[0].ana = Ana::Dc { src: "VIN".into(), start: mid - d, stop: mid + d, step: d };
+                        w.max_level = if first_guess { u8::MAX } else { 1 };
+                        let oc = w.run_status(job, lib, deck, conv, &cheap, 'X', name, missing.clone());
+                        w.max_level = u8::MAX;
+                        let pc = w.take_plots();
+                        if oc.status == "broken" || oc.status == "encrypted" {
+                            let load_error = w.last_fail_kind != "run";
+                            if first_broken.is_none() {
+                                first_broken = Some(oc);
+                            }
+                            if w.dead || load_error || first_broken.as_ref().map(|f| f.status == "encrypted").unwrap_or(false) {
+                                return match first_ran {
+                                    Some(r) => not_a_buffer(r, &cands, probes, search_complete, pins, first_broken.as_ref()),
+                                    None => first_broken.unwrap(),
+                                };
+                            }
+                            continue;
+                        }
+                        if first_ran.is_none() {
+                            first_ran = Some(oc.clone());
+                        }
+                        if !pc.as_ref().map(|p| buffer_ok_at(&p[0], mid, vs)).unwrap_or(false) {
+                            continue;
+                        }
+                    }
+                    w.max_level = if first_guess { u8::MAX } else { 1 };
                     let mut o = w.run_status(job, lib, deck, conv, &benches[..1], 'X', name, missing.clone());
                     w.max_level = u8::MAX;
                     let mut plots = w.take_plots();
                     let mut narrow = false;
-                    if o.status == "broken" && w.last_fail_kind == "run" && !w.dead && (tries == 1 || searched) {
+                    if o.status == "broken" && w.last_fail_kind == "run" && !w.dead && (first_guess || searched) {
                         // driving the input 0.5 V past a rail does not converge for some models (input protection
                         // structures): judge the follower on a sweep that stays inside the rails
                         let half = (vp - vn) / 2.0;
@@ -986,8 +1036,6 @@ pub fn validate_ic(w: &mut Worker, job: &Job, lib: &Library, deck: &Deck, conv: 
                         }
                         continue;
                     }
-                    let mid = (vp + vn) / 2.0;
-                    let vs = (vp - vn) / 2.0;
                     let ok = plots.as_ref().map(|p| buffer_ok_at(&p[0], mid, vs)).unwrap_or(false);
                     if first_ran.is_none() {
                         first_ran = Some(o.clone());
@@ -1080,8 +1128,39 @@ pub fn validate_ic(w: &mut Worker, job: &Job, lib: &Library, deck: &Deck, conv: 
             'sup: for (si, (vp, vn)) in SUPPLIES.into_iter().enumerate() {
                 for roles in &cands {
                     let benches = comparator_benches_at(roles, vp, vn);
-                    w.max_level = if tries == 0 { u8::MAX } else { 1 };
+                    let first_guess = tries == 0;
                     tries += 1;
+                    // coarse threshold sweep first (26 points instead of 500): wrong pin orders cost little
+                    {
+                        let mut cheap = benches[..1].to_vec();
+                        if let Ana::Dc { step, .. } = &mut cheap[0].ana {
+                            *step = 0.04;
+                        }
+                        w.max_level = if first_guess { u8::MAX } else { 1 };
+                        let oc = w.run_status(job, lib, deck, conv, &cheap, 'X', name, missing.clone());
+                        w.max_level = u8::MAX;
+                        let pc = w.take_plots();
+                        if oc.status == "broken" || oc.status == "encrypted" {
+                            let load_error = w.last_fail_kind != "run";
+                            if first_broken.is_none() {
+                                first_broken = Some(oc);
+                            }
+                            if w.dead || load_error || first_broken.as_ref().map(|f| f.status == "encrypted").unwrap_or(false) {
+                                break 'sup;
+                            }
+                            continue;
+                        }
+                        let mc = pc.as_ref().map(|p| comparator_measures(p)).unwrap_or_default();
+                        if first_ran.is_none() {
+                            let mut f = oc.clone();
+                            f.m = mc.clone();
+                            first_ran = Some(f);
+                        }
+                        if !comparator_ok_at(&mc, vp, comparator_vref(vp, vn)) {
+                            continue;
+                        }
+                    }
+                    w.max_level = if first_guess { u8::MAX } else { 1 };
                     let o = w.run_status(job, lib, deck, conv, &benches, 'X', name, missing.clone());
                     w.max_level = u8::MAX;
                     let plots = w.take_plots();
@@ -1418,16 +1497,34 @@ fn role_search_job(w: &mut Worker, job: &Job, lib: &Library, deck: &Deck, conv: 
     let b = generic_bench(pins.len());
     let o = w.run_status(job, lib, deck, conv, &b, 'X', name, missing);
     let _ = w.take_plots();
-    let mode = match o.status.as_str() {
-        "works" => crate::ng::Mode::Ltpsa,
-        "converted" => crate::ng::Mode::Native,
+    let modes: Vec<crate::ng::Mode> = match o.status.as_str() {
+        "works" => vec![crate::ng::Mode::Ltpsa],
+        "converted" => vec![crate::ng::Mode::Native],
+        // every pin on 1 MOhm may be an operating point the model cannot find (comparators with positive feedback)
+        // while the right pins converge: search the raw text, then the converted deck
+        _ if w.last_fail_kind == "run" && !w.dead => {
+            let mut v = vec![crate::ng::Mode::Ltpsa];
+            if conv.unsupported().is_none() {
+                v.push(crate::ng::Mode::Native);
+            }
+            v
+        }
         _ => return RoleSearch::default(),
     };
-    let use_deck = if mode == crate::ng::Mode::Native { &conv.deck } else { deck };
     let saved = w.timeout;
-    let r = role_search(w, use_deck, mode, name, pins, class, SEARCH_BUDGET);
+    let mut best = RoleSearch::default();
+    for mode in modes {
+        let use_deck = if mode == crate::ng::Mode::Native { &conv.deck } else { deck };
+        let r = role_search(w, use_deck, mode, name, pins, class, SEARCH_BUDGET);
+        best.probes += r.probes;
+        best.complete = r.complete;
+        if !r.found.is_empty() || w.dead {
+            best.found = r.found;
+            break;
+        }
+    }
     w.timeout = saved;
-    r
+    best
 }
 
 /// Pin-role search for op-amps and comparators whose pins give no usable names (numbered pins in an order

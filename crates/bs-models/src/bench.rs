@@ -400,6 +400,8 @@ pub struct MosDrive {
 
 impl MosDrive {
     pub const STANDARD: MosDrive = MosDrive { vg: 10.0, vd: 10.0, depletion: false };
+    /// 15 V gate drive (SiC MOSFETs rated +15 V / -4 V), drain still 10 V.
+    pub const MID: MosDrive = MosDrive { vg: 15.0, vd: 10.0, depletion: false };
     /// 20 V gate drive (SiC MOSFETs: Vgs(on) 15-20 V), drain still 10 V.
     pub const HIGH: MosDrive = MosDrive { vg: 20.0, vd: 10.0, depletion: false };
     /// Depletion mode: Vgs from -6 V to +4 V.

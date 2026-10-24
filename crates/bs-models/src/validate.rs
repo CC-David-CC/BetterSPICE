@@ -915,9 +915,10 @@ impl Worker {
                 c => vec![(c, perm.clone())],
             }
         };
-        // gate drives: the standard 10 V, then 20 V (SiC), the voltage a PDK cell is rated for, depletion mode
+        // gate drives: the standard 10 V, then 15 / 20 V (SiC), the voltage a PDK cell is rated for, depletion mode
         let mut drives: Vec<(&'static str, MosDrive)> = vec![("", MosDrive::STANDARD)];
         if let Class::Mos { .. } = class {
+            drives.push(("15 V gate drive", MosDrive::MID));
             drives.push(("20 V gate drive", MosDrive::HIGH));
             if let Some(d) = crate::bench::rated_drive(name) {
                 drives.push(("rated gate drive", d));
@@ -957,8 +958,10 @@ impl Worker {
             attempts.push((0, pi));
         }
         let mut n_run = 0usize;
+        let mut cut_short = false;
         for (di, pi) in attempts {
             if n_run > 0 && (t0.elapsed() > Duration::from_secs(60) || self.dead) {
+                cut_short = true;
                 break;
             }
             let (dlabel, drive) = drives[di];
@@ -1031,7 +1034,8 @@ impl Worker {
         let mut o = first.unwrap_or_else(|| Outcome::broken(job, "No bench ran.", ""));
         if o.status == "works" || o.status == "converted" {
             // it runs, but the class bench does not show the device behaviour: not a pass
-            let others = if drives.len() > 1 || perms.len() > 1 { format!(" (also tried {} gate drives and {} pin orders)", drives.len(), perms.len()) } else { String::new() };
+            let cut = if cut_short { ", stopped at the time limit" } else { "" };
+            let others = format!(" ({} bench variants: {} gate drives x {} pin orders x polarities{cut})", n_run, drives.len(), perms.len());
             let why = if tried.is_empty() { o.reason.clone() } else { tried.join("; ") };
             o.reason = format!("Runs ({}), but does not behave like a {} with pins {}: {}{others}.", o.status, job.kind, pins.join(" "), why);
             o.status = "broken".into();
