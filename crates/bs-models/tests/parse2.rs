@@ -214,6 +214,24 @@ fn func_brace_typo_and_parenthesised_values() {
     assert!((v(&p, "v(n)") - 0.6 * 1077.0 / 200.0 * 1e-3).abs() < 1e-9, "{}", v(&p, "v(n)"));
 }
 
+/// SkyWater RF cells (`.model x__model.3 nmos lmin=.. lmax=.. wmin=.. wmax=.. level=54`, ~150 entries): ngspice reads a
+/// card in order, so a bin limit before `level` belongs to a level-1 MOSFET and no bin matches ("could not find a valid
+/// modelname"). `level` / `version` go first.
+#[test]
+fn model_level_comes_before_bin_limits() {
+    let c = conv(
+        ".subckt inner d g s b\nmdev d g s b nm l=1.5e-7 w=3.01e-6\n.model nm.3 NMOS(lmin=1.45e-07 lmax=1.55e-07 wmin=3.005e-06 wmax=3.015e-6 level=54 version=4.5 vth0=0.5)\n.ends\n.subckt outer d g s b\nxinner d g s b inner\n.ends\n",
+        "outer",
+    );
+    let t = c.deck.text();
+    assert!(t.contains("NMOS(level=54 version=4.5 lmin=1.45e-07"), "{t}");
+    if !have_ngspice() {
+        return;
+    }
+    let p = ngrun(&c, &["Vd bsd 0 1", "Vg bsg 0 1", "XDUT bsd bsg 0 bsx3 outer", "RX3 bsx3 0 1e6", ".op"]);
+    assert!(v(&p, "i(vd)") < -1e-4, "{}", v(&p, "i(vd)"));
+}
+
 /// Micro-Cap / SIMetrix `{LEN=???}` (KiCad `spice_complete` COAX / DEVICE / SIGNAL / THERMAL, 270 entries): the
 /// parameter has no default in the vendor file, ngspice stops at the `???`. A group of several (`{R=??? C=??? K=2}`)
 /// used to be read as one parameter with the whole group as its value.

@@ -1860,6 +1860,20 @@ fn convert_model(cx: &mut Ctx, k: usize, line: &str) {
             cx.note(k, format!(".model {name} {mtype}: parameters ngspice does not have were removed: {}.", dropped.join(", ")), line);
         }
     }
+    // ngspice reads a model card in order: `level` (and `version`) must come before the parameters of that level, or
+    // the card is a level-1 MOSFET and its bin limits (`lmin lmax wmin wmax level=54`, the SkyWater RF cells) are
+    // unknown ("could not find a valid modelname")
+    if params.iter().position(|p| p.key == "level").map(|i| i > 0).unwrap_or(false) || params.iter().position(|p| p.key == "version").map(|i| i > 0).unwrap_or(false) {
+        let mut first: Vec<Param> = vec![];
+        for key in ["level", "version"] {
+            if let Some(i) = params.iter().position(|p| p.key == key) {
+                first.push(params.remove(i));
+            }
+        }
+        first.extend(params.drain(..));
+        params = first;
+        cx.rule(".model level/version moved first");
+    }
     let plist: Vec<String> = params.iter().map(|p| match &p.value {
         Some(v) => format!("{}={}", p.key, model_value(cx, k, v)),
         None => p.key.clone(),
