@@ -275,6 +275,21 @@ fn unbraced_value_expression_with_spaces() {
     assert!((v(&p, "i(v1)") + want).abs() < 1e-6, "{} vs {want}", v(&p, "i(v1)"));
 }
 
+/// Allegro ACS (`.model DOFF1_T D(bv={BVN})` at top level, `BVN` a parameter of the subcircuit that uses the model):
+/// LTspice resolves it in the instance's scope, ngspice needs the model inside the subcircuit.
+#[test]
+fn top_level_model_using_subckt_params_moves_into_the_subckt() {
+    let c = conv(".model DOFF D(bv={BVN} is=1e-12)\n.subckt ACS A K params: bvn=670\nD1 K A DOFF\nR1 A K 1Meg\n.ends\n.subckt PART A K\nX1 A K ACS params: BVN=100\n.ends\n", "PART");
+    let t = c.deck.text();
+    let acs = t.find(".subckt ACS").unwrap();
+    assert!(t.find(".model DOFF").unwrap() > acs, "{t}");
+    if !have_ngspice() {
+        return;
+    }
+    let p = ngrun(&c, &["X1 n 0 PART", "I1 n 0 1m", ".op"]);
+    assert!(v(&p, "v(n)").abs() < 2.0);
+}
+
 /// SIMetrix `iff(c, a, b)` (`tx_3B8_184` transformers): "no such function".
 #[test]
 fn simetrix_iff_is_a_ternary() {

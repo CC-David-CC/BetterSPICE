@@ -163,6 +163,8 @@ pub fn convert(lib: &Library, src: &Deck, dialect: &str) -> Converted {
     let src = reserved.as_ref().unwrap_or(src);
     let declared = declare_instance_params(src);
     let src = declared.as_ref().unwrap_or(src);
+    let relocated = relocate_scoped_models(src);
+    let src = relocated.as_ref().unwrap_or(src);
     let renamed = rename_param_subckts(src);
     let src = renamed.as_ref().unwrap_or(src);
     let numeric = rename_numeric_models(src);
@@ -198,6 +200,9 @@ pub fn convert(lib: &Library, src: &Deck, dialect: &str) -> Converted {
     }
     if declared.is_some() {
         cx.rule("undeclared instance params->subckt header params");
+    }
+    if relocated.is_some() {
+        cx.rule("top-level .model using subckt params->moved into the subckt");
     }
     if let Some((_, m)) = &numeric {
         cx.rule("numeric .model names->m_<name>");
@@ -699,6 +704,112 @@ fn rename_param_subckts(src: &Deck) -> Option<Deck> {
         out.push(l.clone(), *o);
     }
     Some(out)
+}
+
+/// LTspice scopes parameters dynamically: a top-level `.model DOFF1_T D(bv={BVN})` uses `BVN` of the subcircuit
+/// instance that references the model (Allegro ACS102 ..., `.subckt ACS ... params: bvn=670`, ~60 entries; ngspice
+/// evaluates a top-level model in the global scope: "Undefined parameter [bvn]"). Such a model moves into every
+/// subcircuit that uses it and has the parameter in its header.
+fn relocate_scoped_models(src: &Deck) -> Option<Deck> {
+    // top-level .param names, subcircuit ranges (header index, end index), top-level model cards
+    let mut globals: std::collections::HashSet<String> = Default::default();
+    let mut ranges: Vec<(usize, usize)> = vec![];
+    let mut models: Vec<(usize, String)> = vec![];
+    let mut depth = 0;
+    let mut start = 0;
+    for (k, l) in src.lines.iter().enumerate() {
+        match first_lower(l).as_str() {
+            ".subckt" => {
+                if depth == 0 {
+                    start = k;
+                }
+                depth += 1;
+            }
+            ".ends" if depth > 0 => {
+                depth -= 1;
+                if depth == 0 {
+                    ranges.push((start, k));
+                }
+            }
+            ".param" if depth == 0 => globals.extend(param_assignments(l).into_iter().map(|(n, _)| n.to_ascii_lowercase())),
+            ".model" if depth == 0 && l.contains('{') => {
+                if let Some(n) = l.split_whitespace().nth(1) {
+                    models.push((k, n.split('(').next().unwrap_or(n).to_ascii_lowercase()));
+                }
+            }
+            _ => {}
+        }
+    }
+    if models.is_empty() || ranges.is_empty() {
+        return None;
+    }
+    let idents_in_braces = |l: &str| -> Vec<String> {
+        let mut out = vec![];
+        let mut depth = 0;
+        let mut cur = String::new();
+        for c in l.chars().chain(std::iter::once(' ')) {
+            if c == '{' {
+                depth += 1;
+            } else if c == '}' {
+                depth -= 1;
+            }
+            if depth > 0 && (c.is_ascii_alphanumeric() || c == '_') {
+                cur.push(c.to_ascii_lowercase());
+            } else if !cur.is_empty() {
+                if !cur.starts_with(|d: char| d.is_ascii_digit()) {
+                    out.push(std::mem::take(&mut cur));
+                }
+                cur.clear();
+            }
+        }
+        out
+    };
+    let mut remove: Vec<usize> = vec![];
+    let mut inserts: Vec<(usize, String, Option<(usize, usize)>)> = vec![]; // (after line index, card, origin)
+    for (mk, mname) in &models {
+        let card = &src.lines[*mk];
+        let want: Vec<String> = idents_in_braces(card).into_iter().filter(|n| !globals.contains(n)).collect();
+        if want.is_empty() {
+            continue;
+        }
+        let mut placed = false;
+        for &(a, b) in &ranges {
+            let header_params: std::collections::HashSet<String> = parse_subckt_header(&src.lines[a]).map(|h| h.3.into_iter().map(|p| p.key.to_ascii_lowercase()).collect()).unwrap_or_default();
+            if !want.iter().any(|n| header_params.contains(n)) {
+                continue;
+            }
+            let uses = (a + 1..b).any(|i| {
+                let w = first_lower(&src.lines[i]);
+                matches!(w.chars().next(), Some('d' | 'q' | 'm' | 'j' | 'z')) && src.lines[i].split_whitespace().skip(1).any(|t| t.eq_ignore_ascii_case(mname))
+            });
+            if uses {
+                inserts.push((a, card.clone(), src.origin[*mk]));
+                placed = true;
+            }
+        }
+        if placed {
+            remove.push(*mk);
+        }
+    }
+    if remove.is_empty() {
+        return None;
+    }
+    let mut lines = vec![];
+    let mut origin = vec![];
+    for (k, l) in src.lines.iter().enumerate() {
+        if remove.contains(&k) {
+            continue;
+        }
+        lines.push(l.clone());
+        origin.push(src.origin[k]);
+        for (a, card, o) in &inserts {
+            if *a == k {
+                lines.push(card.clone());
+                origin.push(*o);
+            }
+        }
+    }
+    Some(Deck { lines, origin, ..empty_like(src) })
 }
 
 /// LTspice (and Micro-Cap) pass instance parameters into a subcircuit that does not declare them
