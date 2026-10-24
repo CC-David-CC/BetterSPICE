@@ -394,6 +394,7 @@ pub fn run_batch(circs: &[Circ], per_circ: Duration, interactive: bool) -> Resul
         let mut current_k = start0;
         let stop_k = std::sync::atomic::AtomicUsize::new(usize::MAX);
         let error_stop = AtomicBool::new(false);
+        let busy = AtomicBool::new(false);
         let pid_seen = std::cell::Cell::new(0u32);
         let mut done = || {
             if last_read.elapsed() < Duration::from_millis(200) {
@@ -419,6 +420,14 @@ pub fn run_batch(circs: &[Circ], per_circ: Duration, interactive: bool) -> Resul
                         crate::pspice_proc::press(&d, &["Stop the simulation and run the new one"]);
                         crate::pspice_proc::press(&d, &["OK"]);
                     }
+                }
+            }
+            // Simulate while another PSpice simulation runs (the user's own): never stop theirs; say PSpice is busy
+            #[cfg(windows)]
+            if raw.is_empty() && pid_seen.get() != 0 && interactive && last_read.duration_since(current_started) > Duration::from_secs(2) {
+                if crate::pspice_proc::dialogs(pid_seen.get()).iter().any(|d| d.2.iter().any(|x| x.2.contains("A simulation is currently running"))) {
+                    busy.store(true, Ordering::SeqCst);
+                    return true;
                 }
             }
             if raw.is_empty() && current_started.elapsed() > per_circ {
@@ -479,7 +488,7 @@ pub fn run_batch(circs: &[Circ], per_circ: Duration, interactive: bool) -> Resul
         let out = std::fs::read(&out_path).map(|b| String::from_utf8_lossy(&b).into_owned()).unwrap_or_default();
         // PSpice runs one simulation at a time per Windows session: a second pspice.exe hands its file to the PSpice
         // already running (the user's own window, or another BetterSPICE run) and exits at once without a listing
-        if matches!(ended, crate::pspice_proc::Ended::Exited(_)) && out.trim().is_empty() {
+        if busy.load(Ordering::SeqCst) || matches!(ended, crate::pspice_proc::Ended::Exited(_)) && out.trim().is_empty() {
             if std::env::var_os("BSPICE_PSPICE_KEEP").is_none() {
                 let _ = std::fs::remove_dir_all(&dir);
             }
