@@ -2819,7 +2819,7 @@
    "mpn": "74HC_IN_0",
    "kind": "logic",
    "file": "ltspice-yahoo-group/lib/Lib/Digital 74HCxxx/74HC_Fixed.lib",
-   "why": "ngspice (probe_lo bench, raw text) failed fatally: Note: gnd in a subcircuit is not set to 0 automatically | Note: Compatibility modes selected: ps lt a | Circu",
+   "why": "ngspice (probe_lo bench, raw text) failed fatally: oops Note: gnd in a subcircuit is not set to 0 automatically | Note: Compatibility modes selected: ps lt a | ",
    "replacedBy": "a7fa723b6345efac",
    "replacement_mpn": "74HC_IN_0",
    "replacement_file": "ltspice-yahoo-group/lib/74HC_v_test/74HC_v.lib",
@@ -4955,7 +4955,7 @@
  ],
  "no_replacement": {
   "about": "Still broken digital entries (logic, timer, and the U/A-device entries of other) with no working copy of the same part or function in the catalog.",
-  "count": 374,
+  "count": 370,
   "entries": [
    {
     "id": "00331ca304ef4f49",
@@ -6082,21 +6082,7 @@
     "mpn": "UC2854B",
     "kind": "other",
     "file": "bordodynov/lib/lib/sym/ValVol/ValVol.lib",
-    "why": "LTspice A-device not converted: LTspice A-device `A11` (VARISTOR) has no ngspice equivalent in the converter. (raw text al"
-   },
-   {
-    "id": "15773d28af5105d4",
-    "mpn": "pd_sh_1_real",
-    "kind": "other",
-    "file": "gh-mainster-LTspiceWorkspace/LTspice_projects/steffi/bundle_tia_v2/EIT_sub/PLL.sub",
-    "why": "LTspice A-device not converted: LTspice A-device `A1` (SAMPLEHOLD) has no ngspice equivalent in the converter. (raw text a"
-   },
-   {
-    "id": "160c7dbd5de28449",
-    "mpn": "oscblk",
-    "kind": "other",
-    "file": "ltspice-yahoo-group/messages/UCC25600Test/UCC25600.txt",
-    "why": "LTspice A-device not converted: LTspice A-device `A1` (MODULATOR) has no ngspice equivalent in the converter. (raw text al"
+    "why": "E6: TABLE has 3 values; it needs (x, y) pairs. (raw text also fails: op bench: Note: gnd in a subcircuit is not set to 0 automatically | Not"
    },
    {
     "id": "ef0ba37a206318e6",
@@ -6334,7 +6320,7 @@
     "mpn": "UC2854B",
     "kind": "other",
     "file": "gh-ejtagle-LTSpice-Models/sym/ValVol/ValVol.lib",
-    "why": "LTspice A-device not converted: LTspice A-device `A11` (VARISTOR) has no ngspice equivalent in the converter. (raw text al"
+    "why": "E6: TABLE has 3 values; it needs (x, y) pairs. (raw text also fails: op bench: Note: gnd in a subcircuit is not set to 0 automatically | Not"
    },
    {
     "id": "2ae003c958298c99",
@@ -6362,7 +6348,7 @@
     "mpn": "4-4_12V_SuperimposedAlternatingVoltage",
     "kind": "other",
     "file": "sub/ISO16750-2.lib",
-    "why": "LTspice A-device not converted: LTspice A-device `A1` (MODULATOR) has no ngspice equivalent in the converter. (raw text al"
+    "why": "converted deck, op bench: Note: No compatibility mode selected! | Circuit: * bspice model bench 4-4_12v_superimposedalternatingvoltage op | "
    },
    {
     "id": "2dd9fa89b879b1da",
@@ -6761,7 +6747,7 @@
     "mpn": "s&h2",
     "kind": "other",
     "file": "uncategorized/Bordodynovs Electronics Lib/sub/Sig&SysProc.lib",
-    "why": "LTspice A-device not converted: LTspice A-device `A1` (SampleHold) has no ngspice equivalent in the converter. (raw text a"
+    "why": "converted deck, op bench: Note: No compatibility mode selected! | Circuit: * bspice model bench s&h2 op | Error: unknown subckt: xdut bsp0 b"
    },
    {
     "id": "6f02c863833d0d42",
@@ -6796,7 +6782,7 @@
     "mpn": "S&H0__SUB",
     "kind": "other",
     "file": "ltspice-yahoo-group/messages/PD_Controller_Test1/blocksim.lib",
-    "why": "LTspice A-device not converted: LTspice A-device `A1` (SAMPLEHOLD) has no ngspice equivalent in the converter. (raw text a"
+    "why": "converted deck, op bench: Note: No compatibility mode selected! | Circuit: * bspice model bench s&h0__sub op | Error: unknown subckt: xdut b"
    },
    {
     "id": "771a4da1fbe2670e",
@@ -6852,14 +6838,7 @@
     "mpn": "4-4_24V_SuperimposedAlternatingVoltage",
     "kind": "other",
     "file": "sub/ISO16750-2.lib",
-    "why": "LTspice A-device not converted: LTspice A-device `A1` (MODULATOR) has no ngspice equivalent in the converter. (raw text al"
-   },
-   {
-    "id": "84575c1c5794295f",
-    "mpn": "pd_sh_2_real",
-    "kind": "other",
-    "file": "gh-mainster-LTspiceWorkspace/LTspice_projects/steffi/bundle_tia_v2/EIT_sub/PLL.sub",
-    "why": "LTspice A-device not converted: LTspice A-device `A1` (SAMPLEHOLD) has no ngspice equivalent in the converter. (raw text a"
+    "why": "converted deck, op bench: Note: No compatibility mode selected! | Circuit: * bspice model bench 4-4_24v_superimposedalternatingvoltage op | "
    },
    {
     "id": "84599a2cc45cf52f",
@@ -7097,7 +7076,7 @@
     "mpn": "ad8320an_AD",
     "kind": "other",
     "file": "uncategorized/spice_complete/analog.lib",
-    "why": "converted deck, op bench: Reducing trtol to 1 for xspice 'A' devices | Doing analysis at TEMP = 27.000000 and TNOM = 27.000000 | Using SPARS"
+    "why": "converted deck, op bench: ngspice did not finish within 20 s."
    },
    {
     "id": "ad347b0282251d49",
@@ -7293,7 +7272,7 @@
     "mpn": "120-abc",
     "kind": "other",
     "file": "ltspice-yahoo-group/lib/Pwr/Pwr/sym.sub",
-    "why": "LTspice A-device not converted: LTspice A-device `A_A1` (MODULATOR) has no ngspice equivalent in the converter. (raw text "
+    "why": "converted deck, op bench: Note: No compatibility mode selected! | Circuit: * bspice model bench 120-abc op | Error: unknown subckt: xdut bsp"
    },
    {
     "id": "c935e516b2520d7b",
@@ -7489,7 +7468,7 @@
     "mpn": "UC2854",
     "kind": "other",
     "file": "bordodynov/lib/lib/sym/ValVol/uc2854.lib",
-    "why": "LTspice A-device not converted: LTspice A-device `A11` (VARISTOR) has no ngspice equivalent in the converter. (raw text al"
+    "why": "converted deck, op bench: Note: No compatibility mode selected! | Circuit: * bspice model bench uc2854 op | Value 0 below limit 1e-06 for pa"
    },
    {
     "id": "e5152273c07de183",
@@ -7539,13 +7518,6 @@
     "kind": "other",
     "file": "kraus-spice-model-cd/Vendor List/Spice-Models-collection/dig_pal.lib",
     "why": "PLD template: needs a JEDEC fuse file (FILE=|JEDEC_FILE|); not a complete part"
-   },
-   {
-    "id": "ee0c864cdee5f689",
-    "mpn": "vco_real",
-    "kind": "other",
-    "file": "gh-mainster-LTspiceWorkspace/LTspice_projects/steffi/bundle_tia_v2/EIT_sub/PLL.sub",
-    "why": "LTspice A-device not converted: LTspice A-device `A1` (MODULATOR) has no ngspice equivalent in the converter. (raw text al"
    },
    {
     "id": "eec0f2905d7f0fbc",
