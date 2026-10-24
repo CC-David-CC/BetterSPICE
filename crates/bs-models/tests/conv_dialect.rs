@@ -307,6 +307,22 @@ fn brace_group_glued_to_subckt_name() {
     assert!((v(&p, "v(a)") - 5e-3).abs() < 1e-9, "{}", v(&p, "v(a)"));
 }
 
+/// Braced positional diode area (TI ESD cells), `x**0.76` at x = 0 (photo-resistor models), sky130 cells
+/// (L / W in microns: `.option scale=1e-6`), `sqrt` of a tiny negative number.
+#[test]
+fn area_expressions_fractional_powers_sky130_scale() {
+    let c = conv(".subckt ES a b c params: area=2\nD_DESD a 0 model22 {area}\n.model model22 D(is=1e-14)\nB1 b 0 I=V(b,0)*V(c)**0.76/1k+1e-3*sqrt(-1e-12)\nRc c 0 1\n.ends\n", "ES");
+    let t = c.deck.text();
+    assert!(t.contains("area={area}") && t.contains("pow(max(V(c), 1e-30), 0.76)") && t.contains("sqrt(max("), "{t}");
+    let s = conv(".subckt sky130_fd_pr__nfet_01v8 d g s b params: l=1 w=1\nM1 d g s b nm l={l} w={w}\n.model nm NMOS(level=1)\n.ends\n", "sky130_fd_pr__nfet_01v8");
+    assert!(s.deck.lines[0] == ".option scale=1e-6", "{}", s.deck.text());
+    if !have_ngspice() {
+        return;
+    }
+    let p = ngrun(&c, &["X1 a b c ES", "I1 0 a 1m", "Ib 0 b 1m", ".op"]);
+    assert!(v(&p, "v(a)") > 0.5 && v(&p, "v(b)").is_finite(), "{} {}", v(&p, "v(a)"), v(&p, "v(b)"));
+}
+
 /// LTspice VARISTOR A-device (approximate): clamps above the breakdown set by its first two pins.
 #[test]
 fn ltspice_varistor() {

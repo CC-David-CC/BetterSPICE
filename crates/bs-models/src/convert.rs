@@ -325,8 +325,17 @@ pub fn convert(lib: &Library, src: &Deck, dialect: &str) -> Converted {
         }
     }
     let _ = needs_prelude;
+    // SkyWater sky130 cells give L / W in microns: the PDK's sky130.lib.spice sets `.option scale=1.0u`, which the
+    // extracted cell files leave out (commented: `*.option scale=1.0u`), so no bin of the binned models matched
+    // ("could not find a valid modelname", ~300 entries)
+    let sky = cx.out.deck.lines.iter().any(|l| matches!(first_lower(l).as_str(), ".model" | ".subckt") && l.to_ascii_lowercase().contains("sky130_fd_pr__"));
     apply_renames(&mut cx);
     order_params(&mut cx.out);
+    if sky {
+        cx.out.deck.lines.insert(0, ".option scale=1e-6".into());
+        cx.out.deck.origin.insert(0, None);
+        cx.rule("sky130 .option scale=1.0u");
+    }
     cx.out
 }
 
@@ -1765,28 +1774,38 @@ fn guard_negative_powers(s: &str) -> (String, bool) {
     let mut changed = false;
     let mut i = 0;
     while i < c.len() {
-        if c[i] != '^' {
+        // `^` or `**` (LTspice / PSpice power operators)
+        let oplen = if c[i] == '^' { 1 } else if c[i] == '*' && c.get(i + 1) == Some(&'*') { 2 } else { 0 };
+        if oplen == 0 {
             i += 1;
             continue;
         }
-        // exponent: optional spaces, '-', a number literal (with a fraction or an exponent)
-        let mut j = i + 1;
+        // exponent: optional spaces, an optional '-', a number literal (with a fraction or an exponent); a
+        // positive one only when below 1 (x**0.76 at x = 0: "0, -0.24 out of range for pwr", photo-resistors)
+        let mut j = i + oplen;
         while j < c.len() && c[j] == ' ' {
             j += 1;
         }
-        if j >= c.len() || c[j] != '-' {
-            i += 1;
+        let neg = j < c.len() && c[j] == '-';
+        if j >= c.len() || !(neg || c[j].is_ascii_digit() || c[j] == '.') {
+            i += oplen;
             continue;
         }
         let ns = j;
-        j += 1;
+        if neg {
+            j += 1;
+        }
         while j < c.len() && (c[j].is_ascii_digit() || c[j] == '.' || c[j] == 'e' || c[j] == 'E' || ((c[j] == '-' || c[j] == '+') && matches!(c[j - 1], 'e' | 'E'))) {
             j += 1;
         }
         let num: String = c[ns..j].iter().collect();
-        let integer = num[1..].chars().all(|d| d.is_ascii_digit());
-        if num.len() < 2 || integer || crate::text::spice_num(&num).is_none() {
-            i += 1;
+        let digits = if neg { &num[1..] } else { &num[..] };
+        let integer = digits.chars().all(|d| d.is_ascii_digit());
+        let val = crate::text::spice_num(&num);
+        // (a letter right after the number is a unit or a name: not a plain exponent)
+        let glued = c.get(j).map(|ch| ch.is_ascii_alphabetic() || *ch == '_').unwrap_or(false);
+        if digits.is_empty() || integer || val.is_none() || glued || (!neg && val.unwrap() >= 1.0) {
+            i += oplen;
             continue;
         }
         // base: a parenthesised group (with its function name) or an identifier / number token
@@ -2903,6 +2922,12 @@ fn convert_diode(cx: &mut Ctx, k: usize, line: &str) {
         if toks.len() == 5 && !toks[4].contains('=') && spice_num(&toks[4]).is_some() && (cx.models.contains_key(&toks[3].to_ascii_lowercase()) || toks[4].chars().last().map(|c| c.is_ascii_alphabetic()).unwrap_or(false)) {
             cx.rule("positional diode area->area=");
             cx.emit(k, format!("{} {} {} {} area={}", toks[0], toks[1], toks[2], toks[3], fmt_num(spice_num(&toks[4]).unwrap())));
+            return;
+        }
+        // the same with an expression (`D_DESD AN CAT model22 {area}`, TI ESD cells: 277 entries)
+        if toks.len() == 5 && toks[4].starts_with('{') && toks[4].ends_with('}') && cx.models.contains_key(&toks[3].to_ascii_lowercase()) {
+            cx.rule("positional diode area->area=");
+            cx.emit(k, format!("{} {} {} {} area={}", toks[0], toks[1], toks[2], toks[3], toks[4]));
             return;
         }
     }
