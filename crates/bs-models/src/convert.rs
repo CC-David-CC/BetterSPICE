@@ -1594,6 +1594,28 @@ fn lexical(cx: &mut Ctx, _k: usize, line: &str, _prelude: &mut bool) -> String {
             s = rename_calls(&s, &["table", "tbl", "pwl"], "tablechain");
         }
     }
+    // RKM numbers in the arithmetic of a parameter value (`td2=1n45*(5/vcc1)**1*speed1-350p`)
+    if (first_lower(&s).starts_with('x') || matches!(first_lower(&s).as_str(), ".param" | ".subckt")) && s.contains('=') {
+        let toks = split_tokens(&s);
+        let mut changed = false;
+        let fixed: Vec<String> = toks
+            .iter()
+            .map(|t| match t.split_once('=') {
+                Some((k, v)) if v.contains(['*', '/', '+', '-']) && !v.starts_with('{') => match fix_rkm_in_expr(v) {
+                    Some(f) => {
+                        changed = true;
+                        format!("{k}={f}")
+                    }
+                    None => t.clone(),
+                },
+                _ => t.clone(),
+            })
+            .collect();
+        if changed {
+            s = fixed.join(" ");
+            cx.rule("RKM number in an expression");
+        }
+    }
     // `.func rbv(i) (3.085*min(i,0)}` (Panjit TVS diodes: a typo, `(` for the opening brace)
     if first_lower(&s) == ".func" && s.trim_end().ends_with('}') && !s.contains('{') {
         if let (Some(a), Some(_)) = (s.find(')'), s.find('(')) {
@@ -1880,6 +1902,46 @@ fn brace_params(e: &str, scope: &std::collections::HashSet<String>) -> String {
     out
 }
 
+/// RKM numbers inside an expression (`td2=1n45*(5/vcc1)**1*speed1-350p`, the LTspice 74LVC / 74AUP libraries, ~40 entries:
+/// "Misplaced operator"): `1n45` is 1.45n, `4k7` 4.7k. Only digit-letter-digit words with a scale letter.
+fn fix_rkm_in_expr(s: &str) -> Option<String> {
+    let c: Vec<char> = s.chars().collect();
+    let mut out = String::with_capacity(s.len() + 4);
+    let mut i = 0;
+    let mut any = false;
+    while i < c.len() {
+        let word_start = c[i].is_ascii_digit() && (i == 0 || !(c[i - 1].is_ascii_alphanumeric() || c[i - 1] == '_' || c[i - 1] == '.'));
+        if word_start {
+            let mut j = i;
+            while j < c.len() && c[j].is_ascii_digit() {
+                j += 1;
+            }
+            // one scale letter, then digits, then the end of the word
+            if j + 1 < c.len() && "pnumkgtfPNUMKGTF".contains(c[j]) && c[j + 1].is_ascii_digit() {
+                let mut e = j + 1;
+                while e < c.len() && c[e].is_ascii_digit() {
+                    e += 1;
+                }
+                if e >= c.len() || !(c[e].is_ascii_alphanumeric() || c[e] == '_' || c[e] == '.') {
+                    out.extend(&c[i..j]);
+                    out.push('.');
+                    out.extend(&c[j + 1..e]);
+                    out.push(c[j]);
+                    any = true;
+                    i = e;
+                    continue;
+                }
+            }
+            out.extend(&c[i..j]);
+            i = j;
+            continue;
+        }
+        out.push(c[i]);
+        i += 1;
+    }
+    any.then_some(out)
+}
+
 /// `table[pts](arg)` -> `table(arg, pts)`; None when the line has no such call.
 fn square_tables(s: &str) -> Option<String> {
     let low = s.to_ascii_lowercase();
@@ -2085,6 +2147,12 @@ fn fix_param_value(cx: &mut Ctx, k: usize, v: &str) -> String {
                     return fmt_num(x);
                 }
             }
+        }
+    }
+    if v.contains(['*', '/', '+', '-']) {
+        if let Some(f) = fix_rkm_in_expr(&v) {
+            v = f;
+            cx.rule("RKM number in an expression");
         }
     }
     if v.starts_with('\'') && v.ends_with('\'') && v.len() >= 2 {

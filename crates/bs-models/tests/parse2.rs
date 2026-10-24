@@ -373,6 +373,24 @@ fn power_with_a_parameter_exponent_keeps_the_base_off_zero() {
     assert!(v(&p, "v(o)").abs() < 1e-6, "{}", v(&p, "v(o)"));
 }
 
+/// LTspice 74LVC libraries: `td2=1n45*(5/vcc1)**1*speed1-350p` (`1n45` = 1.45n inside an expression): "Misplaced
+/// operator" (~40 entries). A part number like `2N2222` is not touched.
+#[test]
+fn rkm_numbers_in_parameter_expressions() {
+    let c = conv(
+        ".subckt GT a b params: vcc1=5 speed1=1 td2=1n45*(5/vcc1)**1*speed1-350p\nR1 a b {td2*1e9}\nQ1 a b 0 2N2222\n.model 2N2222 NPN\n.ends\n",
+        "GT",
+    );
+    let t = c.deck.text();
+    assert!(t.contains("1.45n*(5/vcc1)"), "{t}");
+    assert!(t.contains("Q1 a b 0 m_2N2222") || t.contains("2N2222"), "{t}");
+    if !have_ngspice() {
+        return;
+    }
+    let p = ngrun(&c, &["X1 n 0 GT", "I1 0 n 1m", ".op"]);
+    assert!((v(&p, "v(n)") - 1e-3 * (1.45 - 0.35)).abs() < 1e-9, "{}", v(&p, "v(n)"));
+}
+
 /// `{vpwr$_digital}` (LTspice gate libraries, ~30 entries): `$` starts a comment in ngspice and cut the expression.
 #[test]
 fn dollar_inside_a_name_is_renamed() {
