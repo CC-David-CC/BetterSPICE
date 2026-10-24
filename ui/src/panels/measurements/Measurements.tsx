@@ -5,6 +5,8 @@ import { doc, readingOf, selection, sheetPrefix } from '@/shell/adapters';
 import { VirtualList } from '@/panels/library/VirtualList';
 import { useMemo } from 'preact/hooks';
 import { eng } from '@/shell/format';
+import { potText } from '@/engine/pot';
+import type { BscPart } from '@/engine/types';
 import { running } from '@/shell/adapters';
 
 function valueOf(part: { type: string; p?: Record<string, unknown> }): string {
@@ -23,7 +25,7 @@ function valueOf(part: { type: string; p?: Record<string, unknown> }): string {
     case 'vfunc': return `${eng(n('vpp'), 'V')}pp · ${eng(n('freq'), 'Hz')}`;
     case 'ifunc': return `${eng(n('ipp'), 'A')}pp · ${eng(n('freq'), 'Hz')}`;
     case 'battery': return eng(n('v'), 'V');
-    case 'pot': return `${eng(n('r'), 'Ω')} · ${Math.round((n('pos') || 0) * 100)} %`;
+    case 'pot': return potText(part as BscPart);
     case 'opamp': case 'comparator': case 'ctrl': case 'pwmgen': return p.model ?? (part.p?.fs ? eng(n('fs'), 'Hz') : '');
     case 'switch': return n('closed') ? 'Closed' : 'Open';
     case 'reg': return `${String(p.p.kind ?? 'ldo').toUpperCase()} ${eng(n('vset'), 'V')}`;

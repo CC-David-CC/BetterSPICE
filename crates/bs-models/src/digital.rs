@@ -1872,7 +1872,9 @@ pub fn fix_digital_params(src: &Deck) -> Option<(Deck, BTreeMap<String, usize>)>
         let l = {
             let ws: Vec<&str> = l0.split_whitespace().collect();
             if w == ".param" && ws.len() == 3 && !l0.contains('=') {
-                fixed = format!(".param {}={{{}}}", ws[1], ws[2].trim_matches(['{', '}']));
+                // a plain number needs no braces (the converter writes `.param name=value` the same way)
+                let v = ws[2].trim_matches(['{', '}']);
+                fixed = if crate::text::spice_num(v).is_some() { format!(".param {}={}", ws[1], v) } else { format!(".param {}={{{}}}", ws[1], v) };
                 *rules.entry("LTspice .param name value->name={value}".into()).or_insert(0) += 1;
                 &fixed
             } else {
@@ -1893,7 +1895,8 @@ pub fn fix_digital_params(src: &Deck) -> Option<(Deck, BTreeMap<String, usize>)>
         let mut new_toks: Vec<String> = vec![];
         let mut any = false;
         for t in &toks {
-            let Some((a, v)) = t.split_once('=').filter(|_| !t.starts_with('{')) else {
+            // `PSW2{RON=1e-5 ...}`: a SIMetrix group glued to the subcircuit name is the converter's (convert_x)
+            let Some((a, v)) = t.split_once('=').filter(|(a, _)| !t.starts_with('{') && !a.contains('{')) else {
                 new_toks.push(t.clone());
                 continue;
             };

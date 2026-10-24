@@ -77,7 +77,12 @@ export const passive: Record<string, SymDef> = {
     draw(pen, s) {
       pen.begin(); zigzag(pen, -16, 16); pen.stroke(grad(0, 1, -16, 0, 16, 0));
       if (s.variant === 'trimmer') { pen.begin(); pen.M(-5, -9); pen.L(5, -9); pen.stroke(2, 2); }
-      else { pen.begin(); pen.M(-4, -14); pen.L(0, -7); pen.L(4, -14); pen.Z(); pen.fill(2); }
+      else {
+        // the wiper sits where the position puts it on the track (A = left end, B = right end)
+        const wx = -14 + 28 * Math.min(1, Math.max(0, Number(s.p?.pos ?? 0.5)));
+        pen.begin(); pen.M(0, -12); pen.L(wx, -12); pen.stroke(2);
+        pen.begin(); pen.M(wx - 4, -12); pen.L(wx, -6); pen.L(wx + 4, -12); pen.Z(); pen.fill(2);
+      }
       if (s.variant === 'rheostat') { pen.begin(); pen.M(0, -12); pen.L(16, -12); pen.L(16, 0); pen.stroke('body', 1.2, [3, 2]); }
     },
   },

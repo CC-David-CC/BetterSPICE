@@ -17,6 +17,7 @@ use std::time::{Duration, Instant};
 /// Entry point of a worker process: jobs on stdin, outcomes on stdout.
 pub fn worker_main(search: Vec<PathBuf>) -> i32 {
     let mut w = Worker::new(search);
+    w.crumbs = true;
     let stdin = std::io::stdin();
     let mut out = std::io::stdout();
     for line in stdin.lock().lines() {
@@ -55,7 +56,16 @@ struct Child2 {
 }
 
 fn spawn(o: &PoolOpts) -> std::io::Result<Child2> {
-    let mut child = Command::new(&o.program).args(&o.args).stdin(Stdio::piped()).stdout(Stdio::piped()).stderr(Stdio::null()).spawn()?;
+    let mut cmd = Command::new(&o.program);
+    cmd.args(&o.args).stdin(Stdio::piped()).stdout(Stdio::piped()).stderr(Stdio::null());
+    // workers run below normal priority so a long validation does not starve the desktop
+    #[cfg(windows)]
+    {
+        use std::os::windows::process::CommandExt;
+        const BELOW_NORMAL_PRIORITY_CLASS: u32 = 0x0000_4000;
+        cmd.creation_flags(BELOW_NORMAL_PRIORITY_CLASS);
+    }
+    let mut child = cmd.spawn()?;
     let stdin = child.stdin.take().unwrap();
     let stdout = child.stdout.take().unwrap();
     let (tx, rx) = channel();
@@ -126,7 +136,18 @@ pub fn run(jobs: Vec<Job>, o: PoolOpts, mut on_result: impl FnMut(Outcome, usize
                         continue;
                     }
                     let t0 = Instant::now();
-                    match c.rx.recv_timeout(o.job_timeout) {
+                    // `@@>bench<TAB>mode` breadcrumbs: the last one says which run a crash or hang happened in
+                    let mut crumb = String::new();
+                    let answer = loop {
+                        let left = o.job_timeout.saturating_sub(t0.elapsed());
+                        match c.rx.recv_timeout(left) {
+                            Ok(Some(j)) if j.starts_with('>') => crumb = j[1..].to_string(),
+                            other => break other,
+                        }
+                    };
+                    let (cb, cm) = crumb.split_once('\t').map(|(b, m)| (b.to_string(), m.to_string())).unwrap_or_default();
+                    let during = if cb.is_empty() { String::new() } else { format!(" during the {cb} bench ({})", if cm == "Native" { "converted deck" } else { "raw vendor text" }) };
+                    match answer {
                         Ok(Some(j)) => {
                             let mut out: Outcome = serde_json::from_str(&j).unwrap_or_else(|e| Outcome { status: "broken".into(), reason: format!("Unreadable worker answer: {e}."), ..Default::default() });
                             if out.id.is_empty() {
@@ -139,6 +160,9 @@ pub fn run(jobs: Vec<Job>, o: PoolOpts, mut on_result: impl FnMut(Outcome, usize
                                 // rerun with only the converted deck in a fresh worker
                                 let mut j2 = job.clone();
                                 j2.raw_failed = Some((out.reason.clone(), out.at.clone(), out.construct.clone()));
+                                q.lock().unwrap().push_front(vec![j2]);
+                            } else if let Some(j2) = relax_rerun(&job, &out) {
+                                // ngspice hung: once more in a fresh worker with relaxed options and coarser sweeps
                                 q.lock().unwrap().push_front(vec![j2]);
                             } else {
                                 let _ = tx.send(out);
@@ -157,11 +181,20 @@ pub fn run(jobs: Vec<Job>, o: PoolOpts, mut on_result: impl FnMut(Outcome, usize
                         Ok(None) => {
                             let code = c.child.wait().ok().and_then(|s| s.code());
                             cur = None;
+                            let reason = format!("ngspice crashed the worker process on this model{during} (exit code {}).", code.map(|c| c.to_string()).unwrap_or_else(|| "none".into()));
+                            // a crash on the raw text: run the converted deck alone in a fresh worker (as after
+                            // ngspice's "cannot recover"); the conversion often avoids the crashing construct
+                            if cm != "Native" && !cb.is_empty() && job.raw_failed.is_none() {
+                                let mut j2 = job.clone();
+                                j2.raw_failed = Some((reason, String::new(), String::new()));
+                                q.lock().unwrap().push_front(vec![j2]);
+                                continue;
+                            }
                             let _ = tx.send(Outcome {
                                 id: job.id.clone(),
                                 mpn: job.mpn.clone(),
                                 status: "broken".into(),
-                                reason: format!("ngspice crashed the worker process on this model (exit code {}).", code.map(|c| c.to_string()).unwrap_or_else(|| "none".into())),
+                                reason,
                                 ms: t0.elapsed().as_millis() as u64,
                                 ..Default::default()
                             });
@@ -170,11 +203,28 @@ pub fn run(jobs: Vec<Job>, o: PoolOpts, mut on_result: impl FnMut(Outcome, usize
                             let _ = c.child.kill();
                             let _ = c.child.wait();
                             cur = None;
+                            let reason = format!("No answer within {:.0} s (ngspice hung on this model{during}); the worker was killed.", o.job_timeout.as_secs_f64());
+                            // hung on the raw text: the converted deck alone gets its own try (as after a crash)
+                            if cm != "Native" && !cb.is_empty() && job.raw_failed.is_none() {
+                                let mut j2 = job.clone();
+                                j2.raw_failed = Some((reason, String::new(), String::new()));
+                                q.lock().unwrap().push_front(vec![j2]);
+                                continue;
+                            }
+                            // then (hung on the converted deck, or no breadcrumb): once more in a fresh worker at the
+                            // coarse relax level, keeping `raw_failed`. A job gets at most one raw-skip rerun and one
+                            // relax rerun, so the two never loop.
+                            if job.relax == 0 {
+                                let mut j2 = job.clone();
+                                j2.relax = 3;
+                                q.lock().unwrap().push_front(vec![j2]);
+                                continue;
+                            }
                             let _ = tx.send(Outcome {
                                 id: job.id.clone(),
                                 mpn: job.mpn.clone(),
                                 status: "broken".into(),
-                                reason: format!("No answer within {:.0} s (ngspice hung on this model); the worker was killed.", o.job_timeout.as_secs_f64()),
+                                reason,
                                 ms: t0.elapsed().as_millis() as u64,
                                 ..Default::default()
                             });
@@ -197,6 +247,18 @@ pub fn run(jobs: Vec<Job>, o: PoolOpts, mut on_result: impl FnMut(Outcome, usize
     for h in handles {
         let _ = h.join();
     }
+}
+
+/// A broken outcome caused by an ngspice timeout gets one more run in a fresh worker at the coarse relax
+/// level (`Job::relax`); the outcome of that run is final.
+pub fn relax_rerun(job: &Job, out: &Outcome) -> Option<Job> {
+    if job.relax != 0 || out.status != "broken" || !out.reason.contains("did not finish within") {
+        return None;
+    }
+    let mut j2 = job.clone();
+    j2.relax = 3;
+    // `raw_failed` stays as it was: a converted-only rerun must not turn the raw text back on
+    Some(j2)
 }
 
 // ---------------------------------------------------------------- shards
@@ -304,6 +366,9 @@ pub fn status_record(o: &Outcome) -> Value {
     if !o.m.is_empty() {
         let mm: Map<String, Value> = o.m.iter().map(|(k, v)| (k.clone(), json!(sig(*v)))).collect();
         m.insert("m".into(), Value::Object(mm));
+    }
+    if !o.relaxed.is_empty() {
+        m.insert("relax".into(), json!(o.relaxed));
     }
     if let Some(x) = o.xcheck {
         m.insert("xcheck".into(), json!(sig(x)));

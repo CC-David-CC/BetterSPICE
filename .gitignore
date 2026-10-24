@@ -31,3 +31,6 @@ bsim4v*.out
 !/library/raw-fix/**/
 !/library/raw-fix/**/SOURCES.txt
 /library/encrypted/
+
+# copies of retired entries' model files (tools/model-index/retire.py); README.md and index.csv are committed when small
+/library/broken/files/

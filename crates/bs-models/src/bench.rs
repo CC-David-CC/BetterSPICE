@@ -73,7 +73,97 @@ pub fn dut_line(prefix: char, nodes: &[String], model: &str) -> String {
     format!("{}DUT {} {}", prefix, nodes.join(" "), model)
 }
 
+/// Graded convergence retries. Level 0 is the bench as written; each further level relaxes the
+/// options and, where it helps, changes the sweep without changing what is measured:
+/// 1. Gear integration, gmin 1e-10, rshunt 1e12 (every node gets 1 TΩ to ground), reltol 1e-3, higher
+///    iteration limits;
+/// 2. as 1 with gmin 1e-9 / rshunt 1e9, DC sweeps run from the other end (the plot is turned back
+///    afterwards), transients with a 10x smaller maximum step;
+/// 3. (after a timeout) as 1 with reltol 3e-3 and a 4x coarser sweep / 5x coarser time step.
+pub const RELAX_LADDER: [u8; 3] = [0, 1, 2];
+pub const RELAX_LADDER_TIMEOUT: [u8; 2] = [3, 2];
+
+/// The bench at relax `level` (None for level 0 or a level that cannot change it), its `.options`
+/// line, whether the DC sweep is reversed, and a short description for the status record.
+pub fn relaxed(b: &Bench, level: u8) -> Option<(Bench, String, bool, &'static str)> {
+    let mut nb = b.clone();
+    let rt = |min: f64| fmt_num(b.reltol.max(min));
+    let base = |rtol: String, gmin: &str, rshunt: &str| format!(".options reltol={rtol} abstol=1e-10 vntol=1e-5 gmin={gmin} rshunt={rshunt} itl1=1000 itl2=500 itl4=50 method=gear");
+    match level {
+        1 => Some((nb, base(rt(1e-3), "1e-10", "1e12"), false, "gear, gmin 1e-10, rshunt 1e12, reltol 1e-3")),
+        2 => {
+            let mut rev = false;
+            match &mut nb.ana {
+                Ana::Dc { start, stop, step, .. } => {
+                    std::mem::swap(start, stop);
+                    *step = -*step;
+                    rev = true;
+                }
+                Ana::Tran { step, .. } => *step /= 10.0,
+                _ => {}
+            }
+            Some((nb, base(rt(1e-3), "1e-9", "1e9"), rev, "gear, gmin 1e-9, rshunt 1e9, reversed sweep / 10x finer step"))
+        }
+        3 => {
+            match &mut nb.ana {
+                Ana::Dc { start, stop, step, .. } => {
+                    if ((*stop - *start) / *step).abs() > 40.0 {
+                        *step *= 4.0;
+                    }
+                }
+                Ana::Tran { step, .. } => *step *= 5.0,
+                _ => {}
+            }
+            Some((nb, base(rt(3e-3), "1e-10", "1e12"), false, "coarse: gear, reltol 3e-3, 4x coarser sweep"))
+        }
+        _ => None,
+    }
+}
+
+/// Last convergence retry of a DC sweep that starts at a hard point (an op-amp input driven 0.5 V
+/// past the rails): two sweeps from the swept source's own DC value (mid-supply, where the operating
+/// point is easy) out to each end, run with the level-1 options and joined. None when the DC value
+/// is not strictly inside the sweep.
+pub fn split_sweep(b: &Bench) -> Option<(Bench, Bench, String)> {
+    let Ana::Dc { src, start, stop, step } = &b.ana else { return None };
+    let v0 = b.els.iter().find_map(|e| match e {
+        El::V { name, src: Src::Dc(x), .. } if name == src => Some(*x),
+        _ => None,
+    })?;
+    let (lo, hi) = if start < stop { (*start, *stop) } else { (*stop, *start) };
+    if !(v0 > lo + step.abs() && v0 < hi - step.abs()) {
+        return None;
+    }
+    let mut a = b.clone();
+    a.ana = Ana::Dc { src: src.clone(), start: v0, stop: *start, step: if *start < v0 { -step.abs() } else { step.abs() } };
+    let mut c = b.clone();
+    c.ana = Ana::Dc { src: src.clone(), start: v0, stop: *stop, step: if *stop < v0 { -step.abs() } else { step.abs() } };
+    let (_, opts, _, _) = relaxed(b, 1)?;
+    Some((a, c, opts))
+}
+
+/// Join the two halves of `split_sweep` into one plot in the original sweep order (both halves
+/// start at the DC value; its second copy is dropped).
+pub fn join_split(mut a: crate::ng::Plot, c: crate::ng::Plot) -> crate::ng::Plot {
+    a.reverse();
+    for (k, v) in a.v.iter_mut() {
+        if let Some(cv) = c.v.get(k) {
+            v.extend(cv.iter().skip(1));
+        }
+    }
+    a.v.retain(|k, _| c.v.contains_key(k));
+    a.x.extend(c.x.iter().skip(1));
+    a
+}
+
 impl Bench {
+    /// ngspice lines with another `.options` line (graded retries).
+    pub fn spice_lines_opts(&self, dut_prefix: char, model: &str, opts: &str) -> Vec<String> {
+        let mut l = self.spice_lines(dut_prefix, model);
+        l[0] = opts.to_string();
+        l
+    }
+
     /// ngspice lines (without title, DUT definitions and `.end`).
     pub fn spice_lines(&self, dut_prefix: char, model: &str) -> Vec<String> {
         let mut out = vec![format!(".options reltol={} itl1=500 itl2=200", fmt_num(self.reltol))];
@@ -282,6 +372,122 @@ pub fn discrete(class: Class, bv: Option<f64>) -> Vec<Bench> {
             ]
         }
         _ => vec![],
+    }
+}
+
+/// Benches for discrete parts modelled as subcircuits (vendor power MOSFETs, Darlingtons,
+/// pre-biased transistors, zener / TVS macros). Same node names and measurements as `discrete`, but
+/// sized for power parts: the MOSFET transfer bench feeds the drain from 10 V through 10 Ω (Vth at
+/// 250 µA is unaffected; a 3 mΩ part no longer draws kA and kW, which made the electro-thermal
+/// Infineon / Vishay macros fail), and the output bench sweeps Vds to 2 V only (Rds(on) is read at
+/// 0.1 V).
+pub fn discrete_subckt(class: Class) -> Vec<Bench> {
+    let mut b = discrete(class, None);
+    if let Class::Mos { pch, .. } = class {
+        let s = if pch { -1.0 } else { 1.0 };
+        for x in b.iter_mut() {
+            if x.name == "transfer" {
+                x.els = vec![v("VDS", "bsdd", "0", Src::Dc(10.0 * s)), r("RDS", "bsdd", "bsd", 10.0), v("VGS", "bsg", "0", Src::Dc(0.0)), dut(&["bsd", "bsg", "0"])];
+            } else if let Ana::Dc { stop, .. } = &mut x.ana {
+                *stop = 2.0 * s;
+            }
+        }
+    }
+    b
+}
+
+/// Sanity of a discrete part from its bench measurements and plots: does it behave like the class
+/// at all (a MOSFET that turns on with Vgs, a BJT with current gain, ...)? Err(why) otherwise.
+pub fn discrete_sane(class: Class, m: &BTreeMap<String, f64>, plots: &[crate::ng::Plot]) -> Result<(), String> {
+    match class {
+        Class::Mos { pch, .. } => {
+            let s = if pch { -1.0 } else { 1.0 };
+            let p = plots.first().ok_or("no transfer plot")?;
+            let id: Vec<f64> = p.get("i(vds)").ok_or("no drain current")?.iter().map(|x| -x * s).collect();
+            let imax = id.iter().cloned().fold(f64::MIN, f64::max);
+            let i0 = id.first().copied().unwrap_or(0.0);
+            if !imax.is_finite() || imax.abs() > 1e5 {
+                return Err(format!("drain current {imax:.3e} A is not physical"));
+            }
+            if imax < 1e-3 {
+                return Err(format!("drain current only {imax:.3e} A at |Vgs| = 10 V"));
+            }
+            if i0.abs() > 0.01 * imax {
+                return Err(format!("drain current {i0:.3e} A at Vgs = 0 is not off (max {imax:.3e} A)"));
+            }
+            // Id rises with Vgs: no drop by more than 5 % of the maximum
+            let mut peak = f64::MIN;
+            for x in &id {
+                if *x < peak - 0.05 * imax {
+                    return Err("drain current falls while |Vgs| rises".into());
+                }
+                peak = peak.max(*x);
+            }
+            let vth = m.get("vth_250u").or(m.get("vth_10u")).copied().ok_or("no threshold crossing")?;
+            if !(0.05..=12.0).contains(&vth) {
+                return Err(format!("threshold {vth:.3} V is not plausible"));
+            }
+            Ok(())
+        }
+        Class::Bjt { .. } => {
+            let ic = m.get("ic_ib100u_5v").copied().unwrap_or(0.0);
+            let h = m.get("hfe_1m").or(m.get("hfe_10m")).copied().unwrap_or(ic / 1e-4);
+            if !h.is_finite() || h.abs() > 1e6 {
+                return Err(format!("current gain {h:.3e} is not physical"));
+            }
+            if h < 1.5 && ic < 1.5e-4 {
+                return Err(format!("no current gain (hFE {h:.3}, Ic {ic:.3e} A at Ib = 100 µA)"));
+            }
+            Ok(())
+        }
+        Class::Jfet { .. } => {
+            let idss = m.get("idss").copied().unwrap_or(0.0);
+            if !(1e-7..1e3).contains(&idss) {
+                return Err(format!("Idss {idss:.3e} A is not plausible"));
+            }
+            Ok(())
+        }
+        Class::Diode => {
+            let fwd = m.get("vf_10m").or(m.get("vf_1m")).copied();
+            let rev = m.get("vbr_1m").copied();
+            match (fwd, rev) {
+                (Some(v), _) if (0.05..=5.0).contains(&v) => Ok(()),
+                (_, Some(b)) if b > 0.0 => Ok(()),
+                _ => Err(format!("no diode forward drop at 1-10 mA in 0-5 V and no reverse breakdown (vf {fwd:?})")),
+            }
+        }
+        _ => Ok(()),
+    }
+}
+
+/// ngspice's VDMOS subthreshold model (`ksubthres`) overflows exp() once (Vgs - Vto) / ksubthres passes
+/// ~709 and then never finishes the operating point (AOS cards, ksubthres = 0.01, Vto = 2.5: Vgs = 10 V
+/// hangs, 9 V runs). Highest safe gate drive, in 0.5 V steps, when below the bench's 10 V.
+pub fn vdmos_vg_limit(vto: f64, ksubthres: f64) -> Option<f64> {
+    if !(ksubthres > 0.0) || !vto.is_finite() {
+        return None;
+    }
+    let lim = ((vto.abs() + 690.0 * ksubthres) * 2.0).floor() / 2.0;
+    (lim < 10.0).then_some(lim.max(1.0))
+}
+
+/// Limit the gate drive of MOSFET benches to `vg` (transfer sweep stop, output-bench Vgs).
+pub fn limit_gate(benches: &mut [Bench], vg: f64) {
+    for b in benches.iter_mut() {
+        for e in b.els.iter_mut() {
+            if let El::V { name, src: Src::Dc(x), .. } = e {
+                if name == "VGS" && x.abs() > vg {
+                    *x = vg * x.signum();
+                }
+            }
+        }
+        if b.name == "transfer" {
+            if let Ana::Dc { stop, .. } = &mut b.ana {
+                if stop.abs() > vg {
+                    *stop = vg * stop.signum();
+                }
+            }
+        }
     }
 }
 

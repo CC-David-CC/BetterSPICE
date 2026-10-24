@@ -10,7 +10,7 @@ use std::time::{Duration, Instant};
 
 pub const USAGE: &str = "bspice models: vendor SPICE model pipeline (docs/MODELS.md)
 
-  bspice models validate [--kind diode,npn|all] [--limit N] [--jobs 24] [--force] [--retry-broken]
+  bspice models validate [--kind diode,npn|all] [--limit N] [--jobs 4] [--force] [--retry-broken]
                          [--mpn NAME] [--catalog ui/public/catalog] [--timeout 60]
                          [--models-only] [--progress FILE] [--ids FILE]
         run the device-class benches in ngspice (parallel, resumable), write
@@ -28,6 +28,8 @@ pub const USAGE: &str = "bspice models: vendor SPICE model pipeline (docs/MODELS
   bspice models stats [--kind K]          counts per kind and status from the shards
   bspice models parse <file>              models, subcircuits and diags of a library file (JSON)
   bspice models convert <file> <name>     ngspice-native deck of one model + rules + diags
+  bspice models ngrun <deck.cir> [ltpsa]  run a deck (title line first) in ngspice, native mode unless
+                                          `ltpsa`; prints the vectors or ngspice's error (bisecting crashes)
   bspice models show <mpn|id> [--kind K]  status and live-view params of a catalog model
   bspice models worker                    (internal) validation worker on stdin/stdout";
 
@@ -57,6 +59,8 @@ pub fn run(pos: &[String], opts: &[(String, String)], flags: &[String]) -> i32 {
             None => 2,
         },
         "parse" => parse_cmd(pos),
+        "ngrun" => ngrun_cmd(pos),
+        "convstat" => convstat_cmd(opts),
         "convert" => convert_cmd(pos),
         "show" => show(pos, opts),
         "help" | "--help" => {
@@ -96,7 +100,7 @@ fn kinds(cat: &Catalog, opts: &[(String, String)]) -> Vec<String> {
 }
 
 fn job_of(cat: &Catalog, e: &Entry) -> Option<Job> {
-    Some(Job { id: e.id.clone(), mpn: e.mpn.clone(), kind: e.kind.clone(), ty: e.ty.clone(), path: cat.path_of(e)?, line: e.line, pins: e.pins.clone(), raw_failed: None })
+    Some(Job { id: e.id.clone(), mpn: e.mpn.clone(), kind: e.kind.clone(), ty: e.ty.clone(), path: cat.path_of(e)?, line: e.line, pins: e.pins.clone(), raw_failed: None, relax: 0 })
 }
 
 fn validate(opts: &[(String, String)], flags: &[String]) -> i32 {
@@ -110,7 +114,7 @@ fn validate(opts: &[(String, String)], flags: &[String]) -> i32 {
     let status_dir = cat.dir.join("model-status");
     let params_dir = cat.dir.join("model-params");
     let limit: usize = opt(opts, &["limit", "n"]).and_then(|s| s.parse().ok()).unwrap_or(usize::MAX);
-    let workers: usize = opt(opts, &["jobs", "j"]).and_then(|s| s.parse().ok()).unwrap_or(24);
+    let workers: usize = opt(opts, &["jobs", "j"]).and_then(|s| s.parse().ok()).unwrap_or(4);
     let timeout: u64 = opt(opts, &["timeout"]).and_then(|s| s.parse().ok()).unwrap_or(150);
     let force = flag(opts, flags, "force");
     let retry = flag(opts, flags, "retry-broken");
@@ -695,6 +699,72 @@ fn convert_cmd(pos: &[String]) -> i32 {
         1
     } else {
         0
+    }
+}
+
+/// `bspice models convstat --ids FILE [--kind K]`: convert every listed catalog entry (no ngspice) and print
+/// `id <TAB> rules <TAB> first E_MODEL message <TAB> construct`, to cluster what the converter rejects.
+fn convstat_cmd(opts: &[(String, String)]) -> i32 {
+    let cat = match catalog(opts) {
+        Ok(c) => c,
+        Err(e) => {
+            eprintln!("bspice models convstat: {e}");
+            return 1;
+        }
+    };
+    let only: Option<std::collections::HashSet<String>> = opt(opts, &["ids"]).map(|f| std::fs::read_to_string(f).unwrap_or_default().lines().map(|l| l.trim().to_string()).filter(|l| !l.is_empty()).collect());
+    let mut libs: BTreeMap<PathBuf, crate::Library> = BTreeMap::new();
+    for kind in kinds(&cat, opts) {
+        let Ok(entries) = cat.entries(&kind) else { continue };
+        for e in entries {
+            if only.as_ref().map(|s| !s.contains(&e.id)).unwrap_or(false) {
+                continue;
+            }
+            let Some(path) = cat.path_of(&e) else { continue };
+            if libs.len() > 64 && !libs.contains_key(&path) {
+                libs.clear();
+            }
+            let lib = libs.entry(path.clone()).or_insert_with(|| {
+                let mut l = crate::Library::with_search(default_search_dirs());
+                l.load_file(&path);
+                l
+            });
+            let Some(fid) = lib.file_index(&path) else { continue };
+            let def = lib.at_line(fid, e.line).or_else(|| if e.ty == "subckt" { lib.find_subckt(&e.mpn, Some(fid)).map(crate::parse::DefRef::Subckt) } else { lib.find_model(&e.mpn, Some(fid)).map(crate::parse::DefRef::Model) });
+            let Some(def) = def else { continue };
+            let deck = crate::deck::closure_full(lib, def);
+            let c = crate::convert::convert(lib, &deck, lib.files[fid].features.dialect());
+            let rules: Vec<&String> = c.rules.keys().collect();
+            let (m, k) = c.unsupported().map(|d| (d.message.clone(), d.construct.clone())).unwrap_or_default();
+            println!("{}\t{}\t{}\t{}\t{}", e.id, kind, rules.iter().map(|s| s.as_str()).collect::<Vec<_>>().join(","), m.replace('\t', " "), crate::parse::shorten(&k, 160).replace('\t', " "));
+        }
+    }
+    0
+}
+
+fn ngrun_cmd(pos: &[String]) -> i32 {
+    let Some(f) = pos.get(1) else {
+        eprintln!("bspice models ngrun <deck.cir> [ltpsa]");
+        return 2;
+    };
+    let Ok(t) = std::fs::read_to_string(f) else {
+        eprintln!("bspice models ngrun: cannot read {f}");
+        return 1;
+    };
+    // the BSPICE_MODELS_DEBUG decks end with `* ngspice: <message>`: drop it
+    let lines: Vec<String> = t.lines().take_while(|l| !l.starts_with("* ngspice: ")).map(|l| l.to_string()).collect();
+    let mode = if pos.get(2).map(|m| m == "ltpsa").unwrap_or(false) { crate::ng::Mode::Ltpsa } else { crate::ng::Mode::Native };
+    match crate::ng::run(&lines, mode, Duration::from_secs(60)) {
+        Ok(p) => {
+            for (k, v) in &p.v {
+                println!("{k} = {:?}", &v[..v.len().min(4)]);
+            }
+            0
+        }
+        Err(e) => {
+            println!("FAIL {}: {}", e.kind, e.message);
+            1
+        }
     }
 }
 
