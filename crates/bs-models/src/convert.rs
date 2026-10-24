@@ -120,6 +120,8 @@ struct Ctx<'a> {
     globals: std::collections::HashSet<String>,
     /// Parameters visible at the current line: top-level `.param`s, the open subcircuit's header and body `.param`s.
     scope: std::collections::HashSet<String>,
+    /// Every parameter name defined anywhere in the deck (any `.param`, any subcircuit header).
+    all_names: std::collections::HashSet<String>,
 }
 
 impl Ctx<'_> {
@@ -181,7 +183,7 @@ pub fn convert(lib: &Library, src: &Deck, dialect: &str) -> Converted {
     let src = dparams.as_ref().map(|d| &d.0).unwrap_or(src);
     let lowered = crate::digital::lower_udevices(src);
     let src = lowered.as_ref().map(|l| &l.deck).unwrap_or(src);
-    let mut cx = Ctx { lib, src, dialect, out: Converted::default(), models: HashMap::new(), env: HashMap::new(), subst: vec![], cur_model: String::new(), renames: vec![], sub_start: 0, aux: 0, globals: Default::default(), scope: Default::default() };
+    let mut cx = Ctx { lib, src, dialect, out: Converted::default(), models: HashMap::new(), env: HashMap::new(), subst: vec![], cur_model: String::new(), renames: vec![], sub_start: 0, aux: 0, globals: Default::default(), scope: Default::default(), all_names: Default::default() };
     if let Some((_, r)) = &dparams {
         for (r, n) in r {
             *cx.out.rules.entry(r.clone()).or_insert(0) += n;
@@ -256,6 +258,17 @@ pub fn convert(lib: &Library, src: &Deck, dialect: &str) -> Converted {
         }
     }
     cx.scope = cx.globals.clone();
+    for l in &src.lines {
+        match first_lower(l).as_str() {
+            ".param" => cx.all_names.extend(param_names_of(l)),
+            ".subckt" => {
+                if let Some((_, _, _, ps)) = parse_subckt_header(l) {
+                    cx.all_names.extend(ps.into_iter().map(|p| p.key.to_ascii_lowercase()));
+                }
+            }
+            _ => {}
+        }
+    }
     let mut needs_prelude = false;
     let n = src.lines.len();
     for k in 0..n {
@@ -2324,6 +2337,20 @@ fn convert_model(cx: &mut Ctx, k: usize, line: &str) {
                 cx.rule("MOS LEVEL remap");
                 cx.note(k, format!(".model {name}: {} LEVEL={} mapped to ngspice LEVEL={}.", cx.dialect, l, nl), line);
             }
+        }
+    }
+    // a model parameter whose value is a word defined nowhere (`bv=reverse voltage`, General Semiconductor rectifiers: a
+    // placeholder for the datasheet value, ~30 entries): no value, as if the parameter were not given
+    {
+        let before = params.len();
+        params.retain(|p| {
+            let Some(v) = &p.value else { return true };
+            let word = !v.is_empty() && v.starts_with(|c: char| c.is_ascii_alphabetic()) && v.chars().all(|c| c.is_ascii_alphanumeric() || c == '_');
+            let l = v.to_ascii_lowercase();
+            !(word && spice_num(v).is_none() && !cx.all_names.contains(&l) && !cx.env.contains_key(&l) && !matches!(l.as_str(), "true" | "false" | "pi") && !matches!(p.key.as_str(), "level" | "type" | "subs" | "version" | "mfg" | "dev" | "lot" | "tnom_unit"))
+        });
+        if params.len() != before {
+            cx.rule("model parameter with a placeholder word dropped");
         }
     }
     // drop metadata and unknown parameters

@@ -391,6 +391,20 @@ fn rkm_numbers_in_parameter_expressions() {
     assert!((v(&p, "v(n)") - 1e-3 * (1.45 - 0.35)).abs() < 1e-9, "{}", v(&p, "v(n)"));
 }
 
+/// General Semiconductor rectifier cards (`+ =rs=0.03513`, `+ bv=reverse voltage`, ~30 entries): a stray `=` and a word in
+/// place of the datasheet value ("Syntax error: letter").
+#[test]
+fn model_card_with_stray_equals_and_placeholder_word() {
+    let c = conv(".MODEL GP D\n + is=0.000000002868\n + n=1.713\n + =rs=0.03513\n + xti=3\n + bv=reverse voltage\n + ibv=0.00000006\n + tt=0.000001475\n", "GP");
+    let t = c.deck.text();
+    assert!(t.contains("rs=0.03513") && !t.contains(" bv="), "{t}");
+    if !have_ngspice() {
+        return;
+    }
+    let p = ngrun(&c, &["D1 a 0 GP", "V1 a 0 0.6", ".op"]);
+    assert!(v(&p, "i(v1)") < -1e-6, "{}", v(&p, "i(v1)"));
+}
+
 /// `{vpwr$_digital}` (LTspice gate libraries, ~30 entries): `$` starts a comment in ngspice and cut the expression.
 #[test]
 fn dollar_inside_a_name_is_renamed() {
