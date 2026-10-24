@@ -85,6 +85,9 @@ def priority(e):
 
 
 def origin(e):
+    if e["source"] == "rawfix":
+        p = e["file"].split("/")
+        return f"{p[1] if len(p) > 2 else p[0]} vendor download"
     return e["file"].split("/")[0] if e["source"] == "raw" else {"kicad": "KiCad library", "ltspice": "LTspice library"}.get(e["source"], e["source"])
 
 
@@ -179,7 +182,7 @@ def main():
         if not cands:
             continue
         mfr = (e.get("manufacturer") or "").lower()
-        cands.sort(key=lambda c: (status[c["id"]][0] != "works", (c.get("manufacturer") or "").lower() != mfr if mfr else False, priority(c), -(c.get("copies") or 1), len(c["file"]), c["file"], c["line"]))
+        cands.sort(key=lambda c: (status[c["id"]][0] != "works", c["source"] != "rawfix", (c.get("manufacturer") or "").lower() != mfr if mfr else False, priority(c), -(c.get("copies") or 1), len(c["file"]), c["file"], c["line"]))
         b = cands[0]
         same = "same part number" if b["mpn"].lower() == e["mpn"].lower() else f"same part ({b['mpn']} = {e['mpn']})"
         maker = "" if not b.get("manufacturer") else (f", {b['manufacturer']}" if (b.get("manufacturer") or "").lower() == mfr else f", second source {b['manufacturer']}")

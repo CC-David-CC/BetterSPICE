@@ -155,13 +155,23 @@ pub fn closure_full(lib: &mut Library, root: DefRef) -> Deck {
 fn pdk_params_wanted(lib: &Library, d: &Deck) -> Vec<String> {
     let mut used: BTreeSet<String> = BTreeSet::new();
     let mut defined: BTreeSet<String> = BTreeSet::new();
+    // a PDK deck (sky130): its parameters also come without `__` (`crpf_precision`, `n20zvtvh1defet_js_mult`)
+    let pdk = d.origin.iter().flatten().any(|(f, _)| pdk_scale(lib, *f).is_some());
     for l in &d.lines {
         let t = l.trim_start();
         if t.starts_with('*') {
             continue;
         }
-        if !l.contains("__") && !l.to_ascii_lowercase().contains("_switch") {
+        if !pdk && !l.contains("__") && !l.to_ascii_lowercase().contains("_switch") {
             continue;
+        }
+        if pdk {
+            // names assigned anywhere (`.param`, subcircuit header and instance parameters) are not wanted
+            for tok in split_tokens(t) {
+                if let Some((k, _)) = tok.split_once('=') {
+                    defined.insert(k.trim().to_ascii_lowercase());
+                }
+            }
         }
         let w = t.split_whitespace().next().unwrap_or("").to_ascii_lowercase();
         match w.as_str() {
@@ -178,9 +188,56 @@ fn pdk_params_wanted(lib: &Library, d: &Deck) -> Vec<String> {
         idents(t, &mut used);
     }
     used.into_iter()
-        .filter(|n| (n.contains("__") || (n.starts_with("mc_") && n.ends_with("_switch"))) && !defined.contains(n))
+        .filter(|n| (n.contains("__") || (n.starts_with("mc_") && n.ends_with("_switch")) || (pdk && n.len() >= 2 && !EXPR_WORDS.contains(&n.as_str()))) && !defined.contains(n))
         .filter(|n| lib.find_model(n, None).is_none() && lib.find_subckt(n, None).is_none() && !lib.dep_failed.contains(&format!("p:{n}")) && !lib.dep_binds.contains_key(&format!("p:{n}")))
         .collect()
+}
+
+/// Functions, keywords and device / analysis words of SPICE cards and expressions (never PDK parameters).
+const EXPR_WORDS: &[&str] = &[
+    "abs", "sqrt", "exp", "log", "ln", "log10", "pow", "pwr", "min", "max", "sin", "cos", "tan", "atan", "asin", "acos", "sinh", "cosh", "tanh", "if", "temper", "temp", "time", "pi",
+    "agauss", "gauss", "aunif", "unif", "limit", "sgn", "sign", "floor", "ceil", "int", "nint", "ternary_fcn", "params", "param", "model", "subckt", "ends", "nmos", "pmos", "npn", "pnp",
+    "level", "version", "tc1", "tc2", "dc", "ac", "tran", "off", "ic", "vt", "hertz", "true", "false", "def", "u", "m", "n", "p", "f", "k", "g", "meg", "mil",
+];
+
+/// Geometry scale of a PDK whose netlists give L / W in microns and rely on the PDK's global `.option scale=1.0u`
+/// (SkyWater SKY130: `libs.tech/ngspice/all.spice`). A global option would also rescale every other device of a
+/// user's circuit, so the PDK's own leaf devices are pre-scaled instead.
+fn pdk_scale(lib: &Library, file: usize) -> Option<f64> {
+    let p = lib.files[file].path.to_string_lossy().to_ascii_lowercase();
+    (p.contains("sky130") && !lib.dep_files.get(&file).map(|h| h == "generic").unwrap_or(false)).then_some(1e-6)
+}
+
+/// A PDK leaf-device card with its geometry pre-scaled (`l={l}` -> `l={(l)*1e-06}`): MOSFET L, W, PD, PS (scale) and
+/// AD, AS (scale²); diode AREA (scale²) and PJ (scale); semiconductor R / C L, W (scale). None when nothing changes.
+fn pdk_scaled(lib: &Library, file: usize, card: &str) -> Option<String> {
+    let s = pdk_scale(lib, file)?;
+    let t = card.trim_start();
+    let p0 = t.chars().next()?.to_ascii_lowercase();
+    let keys: &[(&str, i32)] = match p0 {
+        'm' => &[("l", 1), ("w", 1), ("pd", 1), ("ps", 1), ("ad", 2), ("as", 2)],
+        'd' => &[("area", 2), ("pj", 1)],
+        'r' | 'c' => &[("l", 1), ("w", 1)],
+        _ => return None,
+    };
+    let toks = split_tokens(t);
+    let mut changed = false;
+    let out: Vec<String> = toks
+        .into_iter()
+        .map(|tok| {
+            if let Some((k, v)) = tok.split_once('=') {
+                if let Some((_, e)) = keys.iter().find(|(kk, _)| k.eq_ignore_ascii_case(kk)) {
+                    let inner = v.trim().trim_start_matches(['{', '\'']).trim_end_matches(['}', '\'']);
+                    if !inner.is_empty() {
+                        changed = true;
+                        return format!("{k}={{({inner})*{}}}", crate::text::fmt_num(s.powi(*e)));
+                    }
+                }
+            }
+            tok
+        })
+        .collect();
+    changed.then(|| out.join(" "))
 }
 
 /// Collect the transitive closure of `root` in dependency order and emit it.
@@ -364,7 +421,10 @@ pub fn closure(lib: &Library, root: DefRef) -> Deck {
                 deck.push(format!("* {} (inlined by bspice)", c.text), Some((c.file, c.line)));
                 continue;
             }
-            deck.push(c.text.clone(), Some((c.file, c.line)));
+            match pdk_scaled(lib, c.file, &c.text) {
+                Some(t) => deck.push(t, Some((c.file, c.line))),
+                None => deck.push(c.text.clone(), Some((c.file, c.line))),
+            }
         }
         deck.push(".ends", Some((s.file, if s.end_line == usize::MAX { s.line } else { s.end_line })));
     }

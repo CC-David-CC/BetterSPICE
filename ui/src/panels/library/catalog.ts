@@ -135,7 +135,7 @@ function fromCatalog(r: Raw, kind: string): Model {
   if (rb && typeof rb === 'object' && rb.id) m.replacedBy = { id: str(rb.id), mpn: str(rb.mpn), kind: str(rb.kind) || undefined, origin: str(rb.origin) || undefined, reason: str(rb.reason) || undefined };
   if (typeof r.line === 'number') m.line = r.line;
   const src = str(r.source);
-  m.origin = src === 'raw' ? str(r.file).split('/')[0] : src === 'kicad' ? 'KiCad library' : src === 'ltspice' ? 'LTspice library' : src || undefined;
+  m.origin = src === 'raw' ? str(r.file).split('/')[0] : src === 'rawfix' ? `${str(r.file).split('/')[1] ?? ''} vendor download` : src === 'kicad' ? 'KiCad library' : src === 'ltspice' ? 'LTspice library' : src || undefined;
   return m;
 }
 
