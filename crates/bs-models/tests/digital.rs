@@ -352,3 +352,32 @@ fn stim_repeat_and_pulldown() {
     }
     assert!((18..=21).contains(&n), "{n} edges in 1 us (10 MHz)");
 }
+
+const ADCDAC: &str = "* PSpice dc_prim-style 4-bit ADC feeding a 4-bit DAC
+.subckt ADC4 IN REF GND CNVRT STAT OVR DB3 DB2 DB1 DB0
++ optional: DPWR=$G_DPWR DGND=$G_DGND
+U1 ADC(4) DPWR DGND IN REF GND CNVRT STAT OVR DB3 DB2 DB1 DB0 ADC4_TIMING IO_HCT
+.MODEL ADC4_TIMING UADC
+.ends
+.subckt DAC4 OUT REF GND DB3 DB2 DB1 DB0
++ optional: DPWR=$G_DPWR DGND=$G_DGND
+U1 DAC(4) DPWR DGND OUT REF GND DB3 DB2 DB1 DB0 DAC4_TIMING IO_HCT
+.MODEL DAC4_TIMING UDAC
+.ends
+.subckt ROUNDTRIP IN OUT
+VR ref 0 1.6
+X1 IN ref 0 0 st ov d3 d2 d1 d0 ADC4
+X2 OUT ref 0 d3 d2 d1 d0 DAC4
+.ends
+";
+
+#[test]
+fn adc_dac_roundtrip() {
+    if !have_ngspice() {
+        return;
+    }
+    // 1.6 V full scale, 16 codes of 0.1 V: 0.73 V -> code 7 -> 0.7 V
+    let (p, text) = run(ADCDAC, "ROUNDTRIP", "pspice", &["VI in 0 PWL(0 0.73 1u 0.73 1.001u 1.25)", "X1 in out ROUNDTRIP", "RL out 0 1meg", ".tran 10n 2u"]);
+    assert!((at(&p, "v(out)", 0.9e-6) - 0.7).abs() < 1e-3, "{} {text}", at(&p, "v(out)", 0.9e-6));
+    assert!((at(&p, "v(out)", 1.9e-6) - 1.2).abs() < 1e-3, "{}", at(&p, "v(out)", 1.9e-6));
+}

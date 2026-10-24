@@ -61,19 +61,19 @@ fn known_primitive(p: &str) -> bool {
     GATES.contains(&p)
         || GATES.iter().any(|g| p == format!("{g}a"))
         || GATES.iter().any(|g| p == format!("{g}3") || p == format!("{g}3a"))
-        || matches!(p, "ao" | "oa" | "aoi" | "oai" | "dff" | "jkff" | "srff" | "dltch" | "pullup" | "pulldn" | "dlyline" | "logicexp" | "pindly" | "constraint" | "wdthck" | "suhdck" | "stim")
+        || matches!(p, "ao" | "oa" | "aoi" | "oai" | "dff" | "jkff" | "srff" | "dltch" | "pullup" | "pulldn" | "dlyline" | "logicexp" | "pindly" | "constraint" | "wdthck" | "suhdck" | "stim" | "adc" | "dac")
         || base.is_empty()
 }
 
 fn unsupported_primitive(p: &str) -> bool {
-    p.starts_with("pla") || p.starts_with("pld") || matches!(p, "ram" | "rom" | "adc" | "dac" | "fstim" | "inout")
+    p.starts_with("pla") || p.starts_with("pld") || matches!(p, "ram" | "rom" | "fstim" | "inout")
 }
 
 /// Why a U-device stays unsupported (message for the converter's E_MODEL).
 pub fn unsupported_reason(line: &str) -> String {
     let name = line.split_whitespace().next().unwrap_or("U");
     match primitive(line.trim_start()) {
-        Some((p, _, _)) if unsupported_primitive(&p) => format!("PSpice digital U-device `{name}` ({}) has no ngspice equivalent (RAM/ROM, PLD with JEDEC file, ADC/DAC and stimulus U-devices are not converted).", p.to_ascii_uppercase()),
+        Some((p, _, _)) if unsupported_primitive(&p) => format!("PSpice digital U-device `{name}` ({}) has no ngspice equivalent (RAM/ROM and PLDs with a JEDEC fuse file are not converted).", p.to_ascii_uppercase()),
         Some((p, _, _)) => format!("PSpice digital U-device `{name}` ({}) could not be converted (node count does not match the primitive).", p.to_ascii_uppercase()),
         None => format!("PSpice digital U-device `{name}` could not be parsed."),
     }
@@ -752,6 +752,60 @@ fn lower_one_x(line: &str, k: usize, models: &HashMap<String, (String, HashMap<S
                 sc.drivers.push(Driver { target: nd.clone(), data, enable: None, io: io.clone(), k });
             }
             Ok(format!("U {}->d_{}", prim.to_ascii_uppercase(), if prim == "pullup" { "pullup" } else { "pulldown" }))
+        }
+        "adc" | "dac" => {
+            // ADC(n): in ref gnd cnvrt stat ovr db(n-1)..db0; DAC(n): out ref gnd db(n-1)..db0
+            let n = a(0).unwrap_or(8).clamp(1, 32);
+            let full = (1u64 << n) as f64;
+            let id = sanitize(&name);
+            if prim == "dac" {
+                if nodes.len() != 3 + n {
+                    return Err("nodes".into());
+                }
+                let (out, rf, gn) = (nodes[0].clone(), nodes[1].clone(), nodes[2].clone());
+                let mut terms = vec![];
+                for (j, b) in nodes[3..].iter().enumerate() {
+                    let w = (1u64 << (n - 1 - j)) as f64;
+                    let an = format!("bsdac_{id}_{j}");
+                    let r = reader(sc, b, &io);
+                    sc.cells.push((k, Cell { name: format!("{name}_b{j}"), ports: vec![Port::Vec(vec![port_text(r)]), Port::Vec(vec![an.clone()])], model: format!("{name}_mb"), mtype: "dac_bridge", params: vec![("out_low".into(), "0".into()), ("out_high".into(), "1".into()), ("out_undef".into(), "0".into())] }));
+                    terms.push(format!("{}*v({an})", fmt_num(w)));
+                }
+                sc.extra.push((k, format!("b{id}_out {out} {gn} V=v({rf},{gn})*({})/{}", terms.join("+"), fmt_num(full))));
+                return Ok("U DAC->dac_bridges + B-source (V(REF)*code/2^n)".into());
+            }
+            if nodes.len() != 6 + n {
+                return Err("nodes".into());
+            }
+            let (inp, rf, gn) = (nodes[0].clone(), nodes[1].clone(), nodes[2].clone());
+            let (stat, ovr) = (nodes[4].clone(), nodes[5].clone());
+            let code = format!("min(max(floor(v({inp},{gn})/max(v({rf},{gn}),1e-9)*{f}),0),{m})", f = fmt_num(full), m = fmt_num(full - 1.0));
+            for (j, b) in nodes[6..].iter().enumerate() {
+                let w = (1u64 << (n - 1 - j)) as f64;
+                let an = format!("bsadc_{id}_{j}");
+                sc.extra.push((k, format!("b{id}_{j} {an} 0 V=floor({code}/{w})-2*floor({code}/{w2})", w = fmt_num(w), w2 = fmt_num(2.0 * w))));
+                if b.eq_ignore_ascii_case("bs_d_nc") {
+                    continue;
+                }
+                let data = sc.net(b);
+                sc.cells.push((k, Cell { name: format!("{name}_b{j}"), ports: vec![Port::Vec(vec![an]), Port::Vec(vec![data.clone()])], model: format!("{name}_ma"), mtype: "adc_bridge", params: vec![("in_low".into(), "0.5".into()), ("in_high".into(), "0.5".into()), ("rise_delay".into(), "1e-12".into()), ("fall_delay".into(), "1e-12".into())] }));
+                sc.drivers.push(Driver { target: b.to_ascii_lowercase(), data, enable: None, io: io.clone(), k });
+            }
+            // over-range flag; STAT (conversion in progress) stays low: the conversion is continuous
+            let an = format!("bsadc_{id}_ovr");
+            sc.extra.push((k, format!("b{id}_ovr {an} 0 V=v({inp},{gn})>=v({rf},{gn})?1:0")));
+            for (t, src) in [(ovr, Some(an)), (stat, None)] {
+                if t.eq_ignore_ascii_case("bs_d_nc") {
+                    continue;
+                }
+                let data = sc.net(&t);
+                match src {
+                    Some(an) => sc.cells.push((k, Cell { name: format!("{name}_ovr"), ports: vec![Port::Vec(vec![an]), Port::Vec(vec![data.clone()])], model: format!("{name}_ma"), mtype: "adc_bridge", params: vec![("in_low".into(), "0.5".into()), ("in_high".into(), "0.5".into()), ("rise_delay".into(), "1e-12".into()), ("fall_delay".into(), "1e-12".into())] })),
+                    None => sc.cells.push((k, Cell { name: format!("{name}_stat"), ports: vec![Port::Out(data.clone())], model: format!("{name}_ms"), mtype: "d_pulldown", params: vec![] })),
+                }
+                sc.drivers.push(Driver { target: t.to_ascii_lowercase(), data, enable: None, io: io.clone(), k });
+            }
+            Ok("U ADC->B-source quantiser + adc_bridges (continuous conversion; approximate)".into())
         }
         "dlyline" => {
             if nodes.len() != 2 {
