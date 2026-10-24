@@ -11,8 +11,10 @@
     6. replace     tools/model-index/replace.py (+ docs/replacements/*.json from the other agents)
     7. bake        tools/model-index/bake.py (st, issue, replacedBy into the shards)
     8. coverage    tools/model-index/coverage.py (docs/MODEL_COVERAGE.md)
-    9. retire      only with --retire: entries still broken / encrypted, without replacedBy and without a pending
-                   vendor fetch leave the catalog (ui/public/catalog/broken/, library/broken/README.md; retire.py)
+    9. retire      only with --retire: every entry that does not run (not works / converted in ngspice, no PSpice
+                   pass, no running replacedBy), encrypted ones included, leaves the catalog: records in
+                   ui/public/catalog/broken/, library/broken/{README.md,index.csv}, copies of the model files in
+                   library/broken/files/ (retire.py; originals stay, restore at the next rebuild reverses it)
 
 Usage:
     python -I tools/model-index/rebuild.py [--jobs 6] [--skip-index] [--no-retry-broken] [--retire] [--bspice PATH]
