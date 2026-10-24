@@ -1352,7 +1352,8 @@ fn lexical(cx: &mut Ctx, _k: usize, line: &str, _prelude: &mut bool) -> String {
     }
     // TI / PSpice `.PARAM name value` without `=` (TI CSD MOSFETs `.PARAM pwidthP 0.8`, about 200 entries:
     // ngspice drops the card, then "Undefined parameter [pwidthp]") -> `.param name=value`
-    if first_lower(&s) == ".param" && !s.contains('=') {
+    // (a braced value may hold `>=` / `==`: only the tokens outside braces decide)
+    if first_lower(&s) == ".param" && !split_tokens(&s).iter().any(|t| !t.starts_with('{') && t.contains('=')) {
         let toks = split_tokens(&s);
         if toks.len() >= 3 && (toks.len() - 1) % 2 == 0 && toks[1..].chunks(2).all(|kv| kv[0].chars().all(|c| c.is_ascii_alphanumeric() || c == '_') && kv[0].chars().next().map(|c| c.is_ascii_alphabetic() || c == '_').unwrap_or(false)) {
             let kvs: Vec<String> = toks[1..].chunks(2).map(|kv| format!("{}={}", kv[0], kv[1])).collect();

@@ -275,6 +275,19 @@ fn unbraced_value_expression_with_spaces() {
     assert!((v(&p, "i(v1)") + want).abs() < 1e-6, "{} vs {want}", v(&p, "i(v1)"));
 }
 
+/// SIMetrix `iff(c, a, b)` (`tx_3B8_184` transformers): "no such function".
+#[test]
+fn simetrix_iff_is_a_ternary() {
+    // (`.param sign1 { IFF(k12>=0 && k23<0, -1, 1) }`: no `=` after the name, but `>=` inside the braces)
+    let c = conv(".subckt IF1 a b params: k12=0.9 k23=-0.9\n.param sign1 { IFF((k12>=0 && k23<0),-1,1) }\nB1 a 0 V=iff(V(b)<0,-1,1)*sign1\nR1 b 0 1k\n.ends\n", "IF1");
+    assert!(c.deck.text().contains("sign1={"), "{}", c.deck.text());
+    if !have_ngspice() {
+        return;
+    }
+    let p = ngrun(&c, &["X1 a b IF1", "V1 b 0 2", ".op"]);
+    assert!((v(&p, "v(a)") + 1.0).abs() < 1e-9, "{}", v(&p, "v(a)"));
+}
+
 /// Micro-Cap / SIMetrix `{LEN=???}` (KiCad `spice_complete` COAX / DEVICE / SIGNAL / THERMAL, 270 entries): the
 /// parameter has no default in the vendor file, ngspice stops at the `???`. A group of several (`{R=??? C=??? K=2}`)
 /// used to be read as one parameter with the whole group as its value.
