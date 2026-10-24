@@ -327,6 +327,25 @@ pub fn convert(lib: &Library, src: &Deck, dialect: &str) -> Converted {
                 let l2 = poly_pad(&mut cx, &line, 1);
                 cx.emit(k, l2);
             }
+            // LTspice `K7 L1 L3 L2 L4 0.9999`: one coefficient for any number of inductors (Würth transformers);
+            // ngspice couples two: every pair gets its own K ("unknown parameter (0.9999)")
+            'k' if split_tokens(&line).len() >= 5 && !line.contains('=') => {
+                let t = split_tokens(&line);
+                let kval = t[t.len() - 1].clone();
+                let ls = &t[1..t.len() - 1];
+                if ls.iter().all(|x| x.chars().next().map(|c| c.eq_ignore_ascii_case(&'l')).unwrap_or(false)) {
+                    let mut n = 0;
+                    for a in 0..ls.len() {
+                        for b in a + 1..ls.len() {
+                            n += 1;
+                            cx.emit(k, format!("{}_{n} {} {} {kval}", t[0], ls[a], ls[b]));
+                        }
+                    }
+                    cx.rule("K with more than two inductors->pairwise K");
+                } else {
+                    cx.emit(k, line);
+                }
+            }
             // `AS1a 6 12 13 8 S1AMOD` with a VSWITCH model (Fairchild HUF MOSFETs): a voltage-controlled switch
             'a' if split_tokens(&line).get(5).and_then(|m| cx.models.get(&m.to_ascii_lowercase())).map(|m| m.0 == "VSWITCH").unwrap_or(false) && !line.contains('%') => {
                 convert_switch(&mut cx, k, &line);
@@ -1175,6 +1194,18 @@ fn lexical(cx: &mut Ctx, _k: usize, line: &str, _prelude: &mut bool) -> String {
         let lower = s.to_ascii_lowercase();
         if lower.contains("table(") || lower.contains("tbl(") || lower.contains("pwl(") {
             s = rename_calls(&s, &["table", "tbl", "pwl"], "tablechain");
+        }
+    }
+    // `.func rbv(i) (3.085*min(i,0)}` (Panjit TVS diodes: a typo, `(` for the opening brace)
+    if first_lower(&s) == ".func" && s.trim_end().ends_with('}') && !s.contains('{') {
+        if let (Some(a), Some(_)) = (s.find(')'), s.find('(')) {
+            let rest = &s[a + 1..];
+            if let Some(p) = rest.find('(') {
+                if rest[..p].trim().is_empty() {
+                    s = format!("{}{{{}", &s[..a + 1 + p], &rest[p + 1..]);
+                    cx.rule(".func ( ... } typo->{ ... }");
+                }
+            }
         }
     }
     // SIMetrix `table[x1, y1, x2, y2, ...](arg)` (the ferrite core inductors and transformers `ind_3B8_184`,
@@ -2733,6 +2764,14 @@ fn convert_passive(cx: &mut Ctx, k: usize, line: &str) {
     }
     let name = toks[0].clone();
     let first = name.chars().next().unwrap().to_ascii_lowercase();
+    // LTspice value written as a bare parenthesised expression (`rg gatein gate (.6*1077/aWg)`, EPC GaN FETs):
+    // ngspice needs braces
+    if matches!(first, 'r' | 'c' | 'l') && toks.len() > 3 && toks[3].starts_with('(') && toks[3].ends_with(')') && !toks[3].contains('{') && spice_num(&toks[3]).is_none() {
+        let mut t2 = toks.clone();
+        t2[3] = format!("{{{}}}", &toks[3]);
+        cx.rule("(expr) value->{(expr)}");
+        return convert_passive(cx, k, &t2.join(" "));
+    }
     let (a, b) = (toks[1].clone(), toks[2].clone());
     // LTspice current source given as a table of the voltage across it (`ICC VP VN tbl(0 0 2 180u 100v 185u)`,
     // LTspice's LM324 / LM393 supply-current models: "unknown parameter (tbl)")

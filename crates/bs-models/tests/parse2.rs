@@ -186,6 +186,34 @@ fn simetrix_param_pairs_and_square_bracket_tables() {
     assert!((v(&p, "i(v1)") + 1.2).abs() < 1e-9, "{}", v(&p, "i(v1)"));
 }
 
+/// LTspice `K7 L1 L3 L2 L4 0.9999` (one coefficient for several inductors, Würth WE-LPCC / WE-FLEX): ngspice's K
+/// couples two inductors ("unknown parameter (0.9999)").
+#[test]
+fn k_with_several_inductors_becomes_pairs() {
+    let c = conv(".subckt KT a b c\nL1 a 0 1m\nL2 b 0 1m\nL3 c 0 1m\nK1 L1 L2 L3 0.5\n.ends\n", "KT");
+    let t = c.deck.text();
+    assert!(t.contains("K1_1 L1 L2 0.5") && t.contains("K1_2 L1 L3 0.5") && t.contains("K1_3 L2 L3 0.5"), "{t}");
+    if !have_ngspice() {
+        return;
+    }
+    ngrun(&c, &["X1 a b c KT", "Ra a 0 1k", "Rb b 0 1k", "Rc c 0 1k", ".op"]);
+}
+
+/// Panjit TVS diodes: `.func rbv(i) (3.085*min(i,0)}` (a typo, `(` for `{`); EPC GaN FETs: `rg gatein gate
+/// (.6*1077/aWg)`, a parenthesised value without braces.
+#[test]
+fn func_brace_typo_and_parenthesised_values() {
+    let c = conv(".subckt FP a b params: aw=200\n.func rbv(i) (3.0*min(i,0)}\nrg a b (.6*1077/aw)\nC1 a b (aw*1p) TC=0,0\n.ends\n", "FP");
+    let t = c.deck.text();
+    assert!(t.contains(".func rbv(i) {3.0*min(i,0)}"), "{t}");
+    assert!(t.contains("rg a b {(.6*1077/aw)}") && t.contains("C1 a b {(aw*1p)}"), "{t}");
+    if !have_ngspice() {
+        return;
+    }
+    let p = ngrun(&c, &["X1 n 0 FP", "I1 0 n 1m", ".op"]);
+    assert!((v(&p, "v(n)") - 0.6 * 1077.0 / 200.0 * 1e-3).abs() < 1e-9, "{}", v(&p, "v(n)"));
+}
+
 /// Micro-Cap / SIMetrix `{LEN=???}` (KiCad `spice_complete` COAX / DEVICE / SIGNAL / THERMAL, 270 entries): the
 /// parameter has no default in the vendor file, ngspice stops at the `???`. A group of several (`{R=??? C=??? K=2}`)
 /// used to be read as one parameter with the whole group as its value.
