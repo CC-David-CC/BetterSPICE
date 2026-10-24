@@ -121,6 +121,7 @@ def main():
                 if looks_like_model(data):
                     got = (url, data)
                     break
+                raise OSError("not a model file (a licence page?)")
             except (urllib.error.URLError, TimeoutError, OSError):
                 # some vendors (analog.com) drop urllib connections whatever the headers; curl with browser-like headers works
                 try:
