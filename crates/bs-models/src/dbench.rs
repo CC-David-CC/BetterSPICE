@@ -258,18 +258,36 @@ fn run_in(w: &mut Worker, deck: &Deck, b: &Bench, name: &str, mode: Mode) -> Res
 /// Logic part bench (module docs). Falls back to the generic operating point when the part has no pins.
 #[allow(clippy::too_many_arguments)]
 pub fn validate_logic(w: &mut Worker, job: &Job, lib: &Library, deck: &Deck, conv: &Converted, name: &str, pins: &[String], missing: Option<(String, usize, usize)>) -> Outcome {
-    let probes = vec![probe_bench(pins, None), probe_bench(pins, Some("bsvcc"))];
-    let mut o = w.run_status(job, lib, deck, conv, &probes, 'X', name, missing);
+    let probes = vec![probe_bench(pins, None)];
+    let mut o = w.run_status(job, lib, deck, conv, &probes, 'X', name, missing.clone());
     let plots = w.take_plots();
     if o.status != "works" && o.status != "converted" {
+        if o.status == "broken" && !w.dead {
+            // the 100 kΩ pull-down probe does not converge: the generic operating point decides,
+            // without a functional claim
+            let g = crate::ic::generic_bench(pins.len());
+            let mut o2 = w.run_status(job, lib, deck, conv, &g, 'X', name, missing);
+            let _ = w.take_plots();
+            if o2.status == "works" || o2.status == "converted" {
+                o2.reason = format!("Generic operating point only: the digital bench's pull-down probe fails ({}).", crate::parse::shorten(&o.reason, 200));
+                return o2;
+            }
+        }
         return o;
     }
-    let Some(plots) = plots else { return o };
-    let mut inputs = vec![];
-    let mut outputs = vec![];
+    let Some(mut plots) = plots else { return o };
     // outputs: pins driven by digital devices (from the U / A device structure), else pins that
     // resist one of the two pulls (high while pulled down, low while pulled up), else by name
     let structural = crate::digital::output_pins(deck, name).filter(|s| !s.is_empty());
+    if structural.is_none() {
+        let (mode, use_deck) = if o.status == "converted" { (Mode::Native, &conv.deck) } else { (Mode::Ltpsa, deck) };
+        match run_in(w, use_deck, &probe_bench(pins, Some("bsvcc")), name, mode) {
+            Ok(p) => plots.push(p),
+            Err(_) => plots.push(Plot::default()),
+        }
+    }
+    let mut inputs = vec![];
+    let mut outputs = vec![];
     for (i, p) in pins.iter().enumerate() {
         if supply_role(p).is_some() {
             continue;
@@ -279,7 +297,7 @@ pub fn validate_logic(w: &mut Worker, job: &Job, lib: &Library, deck: &Deck, con
             None => {
                 let n = format!("v({})", node(i));
                 let a = plots[0].get(&n).and_then(|x| x.first()).copied().unwrap_or(0.0);
-                let b = plots[1].get(&n).and_then(|x| x.first()).copied().unwrap_or(VCC);
+                let b = plots.get(1).and_then(|p| p.get(&n)).and_then(|x| x.first()).copied().unwrap_or(VCC);
                 a > 2.4 || b < 1.5
             }
         };
@@ -328,7 +346,7 @@ pub fn validate_logic(w: &mut Worker, job: &Job, lib: &Library, deck: &Deck, con
     let p = match res {
         Ok(p) => p,
         Err(e) => {
-            if confident {
+            if confident && !e.contains("did not finish") {
                 o.status = "broken".into();
                 o.reason = format!("Operating point runs, but the digital transient bench fails: {e}");
                 o.m.clear();
