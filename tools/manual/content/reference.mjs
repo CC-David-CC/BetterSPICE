@@ -38,7 +38,7 @@ ${tbl(['sim key', 'Meaning'], [
   ['<code>dt</code>', 'The live engine\'s maximum timestep in seconds.'],
   ['<code>speed</code>', 'The starting timebase: simulated seconds per real second.'],
   ['<code>vRange</code>', 'The voltage at which wire colours are full.'],
-  ['<code>simulate</code>', '{stop, maxStep}: the Transient setup, also used by <code>bspice tran</code>.'],
+  ['<code>simulate</code>', '{stop, maxStep, method, uic, options}: the Transient setup, also used by <code>bspice tran</code>. <code>method</code> is trap, gear or be. <code>uic: true</code> always starts from 0 V. <code>options</code> is a string of ngspice <i>name=value</i> options (' + ref('accurate#Settings saved in the circuit') + ').'],
   ['<code>ac</code>', '{source, fStart, fStop, ppd, out}: the AC setup.'],
 ])}
 <p>A part is <code>{id, type, variant, pins, p}</code>: the designator, the device type, the symbol variant, its pin points in the order the device lists them, and its parameters in SI units. A part may also have <code>sliders</code> (the inspector slider ranges), <code>symbol</code> and <code>symPins</code> for a custom symbol. Model references live in <code>p</code>: <code>model</code>, <code>lib</code>, <code>libSource</code>, <code>modelId</code>, <code>modelLine</code>, <code>pinmap</code>.</p>

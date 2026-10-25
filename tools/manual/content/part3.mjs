@@ -69,15 +69,25 @@ ${tbl(['How', 'Probe', 'Label'], [
 ${fig('scope', 'The Scope tab: two voltage probes, each with its live value in the header.')}
 <h3>The scope</h3>
 ${bullets([
-  'The scope shows the last six real seconds of simulated time, so the time window is six times the timebase. The axis counts back from <b>now</b>.',
+  'The scope shows the last six real seconds of simulated time, so the time window is six times the timebase. The axis shows the time since the run started: it starts at 0 when you press Restart, and the right end shows the newest sample's time in brighter text.',
   'The header of each scope shows its name, a chip per trace with its colour and latest value, and buttons for the probe tool, pop out and remove.',
   'Click a trace chip to hide or show it. Drag a chip onto another scope to move the trace there.',
-  'Hover the plot to read every trace at that instant. Drag a box to zoom, use the wheel to zoom in time, Ctrl-drag or right-drag to pan, and double-click to reset.',
-  'The dock header has <b>+ Scope</b>, <b>Zoom in</b>, <b>Zoom out</b>, <b>Cursors</b>, <b>Fit</b>, <b>Clear</b> (clears the history of all scopes and restarts the auto scale) and <b>Pop out the dock</b>.',
+  'Hover the plot to read every trace at that instant. Drag a box to zoom, use the wheel to zoom in time, Ctrl-drag or right-drag to pan, and double-click to reset. The axis labels gain digits as you zoom in (65.501 ms, 65.502 ms), so neighbouring ticks never read the same.',
+  'The dock header has <b>+ Scope</b>, <b>Zoom in</b>, <b>Zoom out</b>, <b>Cursors</b>, <b>Fit</b>, <b>Link time axes</b> (the chain button, on by default), <b>Clear</b> (clears the history of all scopes and restarts the auto scale) and <b>Pop out the dock</b>.',
   'The corner of a scope shows <b>Hold</b>, <b>Trig ↑</b> or <b>Trig ↓</b>, <b>Max</b> or <b>Fixed</b> while those options are on.',
 ])}
 <h3>Several scopes</h3>
 <p><b>+ Scope</b>, or <b>New scope</b> in the right-click menu, adds a scope below. Click a scope to make it the target: new probes go there. Removing a scope moves its traces to the scope above it. Which scope each probe is on is saved in the circuit, so a file with probes on scope 3 opens with three scopes.</p>
+<p>With <b>Link time axes</b> on (the chain button in the dock header, on by default), zooming, panning or resetting any scope moves every scope to the same time window, so related signals line up. Turn it off to zoom each scope on its own. <b>Fit</b> returns every scope to the full window.</p>
+<h3>Scrubbing a paused run</h3>
+<p>Pause the simulation (${k('Space')} or <b>Pause</b>) and one <b>Go to</b> bar appears below all the scopes, with the time range of the scope history at its ends.</p>
+${bullets([
+  'Type a time in the box, for example <code>65.5m</code> or <code>65.5 ms</code>, and press Enter, or drag the slider through the run.',
+  'An orange playhead marks that time on every scope, with a box listing each trace's value there.',
+  'When the scopes are zoomed in and linked, they centre on the playhead and keep their zoom, so you can step through the run in detail.',
+  'Drag the playhead line on any plot to move it. The × at the end of the bar removes it. Pressing Run again removes it too.',
+])}
+${example('Step through an overload', ['Open a circuit with a load step and press ' + k('Space') + ' a little after the step.', 'Wheel-zoom one scope until the step fills the window: all scopes follow.', 'Type the step time in <b>Go to</b> and press Enter, then drag the slider a little either side.'], 'Every scope centres on the step, and the playhead boxes show the voltages and currents at each instant.')}
 <h3>The scope menu</h3>
 ${fig('scope-menu', 'The scope menu, opened with a right-click on the plot.')}
 ${tbl(['Section', 'Entry', 'What it does'], [
@@ -120,7 +130,7 @@ ${fig('fft-dock', 'The FFT tab: the spectrum of a Wien-bridge oscillator.')}
 <p>The FFT tab shows the live spectrum of one scope trace, the one chosen with <b>FFT</b> in the scope menu or the first trace. It uses a Hann window and 4096 points, recomputes up to ten times a second and averages the power over time (30 % new, 70 % old) so the picture is steady. For the spectrum of an accurate transient, use the FFT analysis (${ref('analyses#FFT')}).</p>
 <h3>Logic analyzer</h3>
 ${fig('logic', 'A binary counter driving LEDs, with the Logic tab open.')}
-<p>${k('Alt+6')} opens the Logic tab, a digital waveform viewer that shares its time axis with the first scope.</p>
+<p>${k('Alt+6')} opens the Logic tab, a digital waveform viewer that shares its time axis with the first scope (with linked scopes, with the shared window).</p>
 ${tbl(['Group', 'What appears'], [
   ['DEVICE OUTPUTS', 'The digital outputs of logic gates, flip-flops, counters and control blocks, named like <code>U3.q0</code>, and buses like <code>U2.d</code>.'],
   ['PROBED NETS', 'Nets you added with <b>Add to logic analyzer…</b> from a wire\'s right-click menu, labelled <code>D net</code>, read as high or low at the threshold you chose.'],
@@ -173,7 +183,17 @@ ${bullets([
   'A failed run shows a red banner, <b>Simulation failed:</b> with the reason, which stays until you press <b>Dismiss</b>.',
   'A run in the browser\'s built-in engine cannot be cancelled halfway. It says so and stops by itself at the stop time.',
   'Results belong to the circuit they ran on. Opening another circuit clears them, and a run in flight on a changed circuit is discarded with a message.',
+  'When ngspice finds no DC operating point (some vendor op-amp and current-sense models have none at 0 V), Simulate runs the transient again from 0 V, all capacitors discharged as at power-up, and says so with a warning instead of failing.',
 ])}
+<h3>Settings saved in the circuit</h3>
+<p>A circuit file can carry the Simulate settings it needs in <code>sim.simulate</code>. The Transient tab opens with them, and Simulate applies them:</p>
+${tbl(['Key', 'Example', 'What it does'], [
+  ['<code>stop</code>, <code>maxStep</code>', '<code>0.075</code>, <code>1e-6</code>', 'The stop time and largest timestep, as in the toolbar.'],
+  ['<code>method</code>', '<code>"gear"</code>', 'The integration method: <code>trap</code>, <code>gear</code> or <code>be</code>.'],
+  ['<code>uic</code>', '<code>true</code>', 'Start from initial conditions (a power-up from 0 V). A circuit that sets it always starts this way, even when the Transient tab says no.'],
+  ['<code>options</code>', '<code>"rshunt=1e10 abstol=1e-9"</code>', 'ngspice options the circuit needs, added as an <code>.options</code> line. Only <i>name=value</i> words pass, so a file cannot add other commands to the run.'],
+])}
+<p>Use <code>options</code> for models that need a looser tolerance. TI's op-amp macromodels, for example, can stall ngspice with <i>"timestep too small"</i> when their output reaches a rail, and <code>abstol=1e-9</code> cures that without changing the results.</p>
 <h3>ngspice and vendor models</h3>
 <p>When a part has a vendor model, Simulate writes a netlist with the vendor's own <code>.lib</code> or <code>.sub</code> file included, the pin map from the symbol to the model, and the analysis. Models written for PSpice, LTspice or HSPICE are converted to ngspice syntax first where needed. ${ref('catalogue#Dialects and conversion')} describes what is converted.</p>
 ${note('Large vendor models.', 'A transient with many vendor subcircuits, for example five op-amps and fifteen current-sense amplifiers, takes about 30 seconds in ngspice. The progress bar shows how far it has got.')}
@@ -222,7 +242,7 @@ ${fields([
   ['Start saving at', 'seconds, 0 or more', '0', 'Results before this time are computed but not kept, to skip the start-up.'],
   ['Maximum timestep', 'seconds, above 0', '1u', 'The solver never takes a longer step. Smaller is more accurate and slower. Also the <b>max step</b> field in the toolbar.'],
   ['Integration method', 'trap, gear, be', 'trap', 'Trapezoidal is accurate. Gear damps ringing in stiff circuits. Backward Euler is the most robust. Used by ngspice runs. The native engine uses trapezoidal with backward-Euler restarts and says so under the plot.'],
-  ['Start from initial conditions', 'no, yes', 'no', 'Yes skips the DC operating point and starts capacitors and inductors at their <code>ic</code> values. Used by ngspice runs. The native engine starts from <code>ic</code> values when the circuit sets them.'],
+  ['Start from initial conditions', 'no, yes', 'no', 'Yes skips the DC operating point and starts capacitors and inductors at their <code>ic</code> values. Used by ngspice runs. The native engine starts from <code>ic</code> values when the circuit sets them. A circuit can set this, the method and ngspice options itself (' + ref('accurate#Settings saved in the circuit') + ').'],
 ])}
 ${example('A buck converter start-up', ['Open <b>Switching converters</b>, a synchronous buck.', 'Press ' + k('Shift+F5') + '. Set Stop time <code>2m</code> and Maximum timestep <code>50n</code>. Press Enter.'], 'The output rises to its set voltage with the soft start, and the inductor current shows the ripple. Zoom into the end to read the steady ripple.')}
 <h3>AC sweep</h3>
@@ -306,7 +326,8 @@ ${tbl(['Tool', 'What it does'], [
 <h3>Working with the plot</h3>
 ${tbl(['Action', 'How'], [
   ['Read values', 'Hover. A line follows the mouse and a box lists every trace at that point, up to 16.'],
-  ['Zoom', 'Drag a box. A box taller than 12 px also zooms that pane vertically. The wheel zooms in time around the mouse.'],
+  ['Zoom', 'Drag a box. A box taller than 12 px also zooms that pane vertically. The wheel zooms in time around the mouse. The axis labels gain digits as you zoom in, down to the nanosecond, so neighbouring ticks never read the same.'],
+  ['Go to a time', 'The <b>Go to</b> bar below a transient plot: type a time such as <code>65.5m</code> and press Enter, or drag the slider through the run. An orange playhead marks the time with a box of every trace's value there. When you are zoomed in, the view centres on it and keeps the zoom. Drag the playhead line to move it, and click × to remove it.'],
   ['Pan', 'Ctrl-drag, Shift-drag, right-drag or middle-drag.'],
   ['Reset', 'Double-click.'],
   ['Find a trace on the schematic', 'Hover its name in the legend. The net or part lights up on the canvas.'],
