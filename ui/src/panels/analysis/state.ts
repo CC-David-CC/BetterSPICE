@@ -192,11 +192,15 @@ export function removeExtraTraces() {
 }
 
 /** Per-circuit defaults: doc.sim.simulate (transient) and doc.sim.ac (AC sweep) fill the setup when a circuit opens. */
-function applyDocDefaults(d: { sim?: { simulate?: { stop?: number; maxStep?: number }; ac?: { source?: string; fStart?: number; fStop?: number; ppd?: number; out?: string } } }) {
+function applyDocDefaults(d: { sim?: { simulate?: { stop?: number; maxStep?: number; method?: string; uic?: boolean | string }; ac?: { source?: string; fStart?: number; fStop?: number; ppd?: number; out?: string } } }) {
   const p = { ...analysisParams.peek() };
   const s = d.sim?.simulate, a = d.sim?.ac;
   const num = (v: unknown) => (typeof v === 'number' && isFinite(v) ? String(v) : typeof v === 'string' && v ? v : undefined);
-  p.tran = { ...defaults('tran'), ...(num(s?.stop) ? { stop: num(s?.stop)! } : {}), ...(num(s?.maxStep) ? { maxStep: num(s?.maxStep)! } : {}) };
+  // method (trap | gear | be) and uic (start from initial conditions: a power-up from 0 V, no operating point) too
+  const method = typeof s?.method === 'string' && ['trap', 'gear', 'be'].includes(s.method) ? s.method : undefined;
+  const uic = s?.uic === true || s?.uic === 'yes' ? 'yes' : undefined;
+  p.tran = { ...defaults('tran'), ...(num(s?.stop) ? { stop: num(s?.stop)! } : {}), ...(num(s?.maxStep) ? { maxStep: num(s?.maxStep)! } : {}),
+    ...(method ? { method } : {}), ...(uic ? { uic } : {}) };
   p.ac = { ...defaults('ac'), ...(a?.source ? { source: a.source } : {}), ...(num(a?.fStart) ? { fStart: num(a?.fStart)! } : {}), ...(num(a?.fStop) ? { fStop: num(a?.fStop)! } : {}),
     ...(num(a?.ppd) ? { ppd: num(a?.ppd)! } : {}), ...(a?.out ? { out: a.out } : {}) };
   // parameter step / sweeps / FFT name parts and probes of the open circuit, never a fixed example id

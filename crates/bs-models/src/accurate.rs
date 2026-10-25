@@ -342,6 +342,15 @@ pub fn accurate_deck(c: &Circuit, base_dir: &Path, analyses: &[&str]) -> Result<
     Ok((s, d))
 }
 
+/// One ngspice option assignment from a circuit file (`rshunt=1e10`): a letter-led name, `=`, a plain value.
+fn option_word(w: &str) -> bool {
+    let Some((k, v)) = w.split_once('=') else { return false };
+    k.chars().next().is_some_and(|c| c.is_ascii_alphabetic())
+        && k.chars().all(|c| c.is_ascii_alphanumeric() || c == '_')
+        && !v.is_empty()
+        && v.chars().all(|c| c.is_ascii_alphanumeric() || matches!(c, '.' | '-' | '+'))
+}
+
 fn spice_src(id: &str) -> String {
     let up: String = id.to_ascii_uppercase().chars().map(|ch| if ch.is_ascii_alphanumeric() || ch == '_' { ch } else { '_' }).collect();
     if up.starts_with('V') || up.starts_with('I') {
@@ -493,14 +502,25 @@ pub fn simulate_accurate(json: &str, analysis: &str, params: &serde_json::Value,
             let sim = c.file.sim.simulate.clone().unwrap_or_default();
             let stop = num(&["stop", "tstop"]).or(sim.stop).ok_or_else(|| bad("Transient needs a stop time."))?;
             let step = num(&["maxStep", "max_step", "tstep"]).or(sim.max_step).unwrap_or(stop / 1000.0);
-            // the setup's integration method (trap | gear | be = first-order gear) and "start from initial conditions"
-            let method = match text(&["method"]).unwrap_or_default().to_ascii_lowercase().as_str() {
+            // the setup's integration method (trap | gear | be = first-order gear) and "start from initial conditions";
+            // without them in the call, the circuit file's sim.simulate.method / .uic
+            let file_text = |k: &str| sim.extra.get(k).and_then(|v| v.as_str()).map(|s| s.to_string());
+            let method = match text(&["method"]).or_else(|| file_text("method")).unwrap_or_default().to_ascii_lowercase().as_str() {
                 "gear" => ".options method=gear\n",
                 "be" | "euler" => ".options method=gear maxord=1\n",
                 _ => "",
             };
-            let uic = matches!(params.get("uic"), Some(serde_json::Value::Bool(true))) || text(&["uic"]).is_some_and(|s| s.eq_ignore_ascii_case("yes") || s == "true");
-            (format!("{method}.tran {} {} 0 {}{}", crate::text::fmt_num(step), crate::text::fmt_num(stop), crate::text::fmt_num(step), if uic { " uic" } else { "" }), None)
+            let yes = |v: Option<&serde_json::Value>| match v {
+                Some(serde_json::Value::Bool(b)) => Some(*b),
+                Some(serde_json::Value::String(s)) => Some(s.eq_ignore_ascii_case("yes") || s == "true"),
+                _ => None,
+            };
+            let uic = yes(params.get("uic")).or_else(|| yes(sim.extra.get("uic"))).unwrap_or(false);
+            // sim.simulate.options: ngspice option assignments the circuit needs ("rshunt=1e10 reltol=1e-4"). Only
+            // name=value words pass, so a file cannot add other cards (.control, shell) to the deck
+            let opts: Vec<String> = file_text("options").map(|s| s.split_whitespace().filter(|w| option_word(w)).map(|w| w.to_string()).collect()).unwrap_or_default();
+            let opts = if opts.is_empty() { String::new() } else { format!(".options {}\n", opts.join(" ")) };
+            (format!("{method}{opts}.tran {} {} 0 {}{}", crate::text::fmt_num(step), crate::text::fmt_num(stop), crate::text::fmt_num(step), if uic { " uic" } else { "" }), None)
         }
         "ac" => {
             let src = text(&["source", "src"]).or_else(first_src).ok_or_else(|| bad("AC needs a source part."))?;
@@ -592,6 +612,14 @@ pub fn simulate_accurate(json: &str, analysis: &str, params: &serde_json::Value,
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn file_options_pass_only_assignments() {
+        assert!(option_word("rshunt=1e10") && option_word("reltol=1e-4") && option_word("itl4=100"));
+        for w in ["rshunt", "=1", "a=", "a=1;shell", "a=$x", ".control=1", "a=1\n.control"] {
+            assert!(!option_word(w), "{w}");
+        }
+    }
 
     #[test]
     fn replaces_vendor_parts() {
