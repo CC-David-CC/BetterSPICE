@@ -522,7 +522,11 @@ table.meas.spec td { white-space: normal; overflow-wrap: anywhere; }
 /* waveform scrub bar: type a time or drag through the run; the playhead keeps a pinned readout */
 .wave-scrub { flex: none; display: flex; align-items: center; gap: 8px; padding: 4px 12px 6px 56px; font-size: 12px; color: var(--muted); }
 .wave-scrub .ws-t { width: 110px; padding: 2px 6px; background: var(--surface); color: var(--text); border: 1px solid var(--rule); border-radius: 4px; font: inherit; font-variant-numeric: tabular-nums; }
-.wave-scrub .ws-r { flex: 1; min-width: 60px; accent-color: var(--accent); }
+.wave-scrub .ws-track { flex: 1; min-width: 60px; height: 18px; position: relative; cursor: pointer; touch-action: none; outline: none; }
+.wave-scrub .ws-track:focus-visible .ws-thumb { box-shadow: 0 0 0 3px color-mix(in srgb, var(--accent) 40%, transparent); }
+.wave-scrub .ws-rail { position: absolute; left: 0; right: 0; top: 7px; height: 4px; border-radius: 2px; background: var(--rule); }
+.wave-scrub .ws-win { position: absolute; top: 5px; height: 8px; min-width: 3px; border-radius: 3px; background: color-mix(in srgb, var(--accent) 35%, transparent); pointer-events: none; }
+.wave-scrub .ws-thumb { position: absolute; top: 3px; width: 12px; height: 12px; margin-left: -6px; border-radius: 50%; background: var(--accent); cursor: grab; }
 .wave-scrub .ws-end { font-variant-numeric: tabular-nums; white-space: nowrap; }
 .wave-scrub .ws-x { background: none; border: 0; color: var(--muted); cursor: pointer; font-size: 15px; line-height: 1; padding: 0 2px; }
 .wave-scrub .ws-x:hover { color: var(--text); }

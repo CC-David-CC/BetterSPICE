@@ -17,6 +17,7 @@ import { theme, voltageColours } from '@/state/ui';
 import { effect } from '@preact/signals';
 import { rangeMinMax, lowerBound, interpAt, niceTicks, logTicks } from './decimate';
 import type { Series } from './types';
+import { ScrubTrack } from './ScrubTrack';
 
 export interface Pane { series: Series[]; yLabel?: string; yRange?: [number, number] }
 export interface WaveViewProps {
@@ -364,8 +365,7 @@ export function WaveView(props: WaveViewProps) {
               else if (e.key === 'Escape') setPhText(null);
             }}
             onBlur={() => setPhText(null)} />
-          <input class="ws-r" type="range" aria-label="Scrub through the run" min={fullX[0]} max={fullX[1]} step={(fullX[1] - fullX[0]) / 4000 || 1e-12}
-            value={ph ?? fullX[0]} onInput={e => goTo(Number((e.target as HTMLInputElement).value))} />
+          <ScrubTrack lo={fullX[0]} hi={fullX[1]} value={ph} span={vx[1] - vx[0]} label="Scrub through the run" onChange={goTo} />
           <span class="ws-end">{eng(fullX[1] + off, xUnit, 4)}</span>
           {ph !== null && <button class="ws-x" title="Remove the playhead" aria-label="Remove the playhead" onClick={() => setPh(null)}>×</button>}
         </div>

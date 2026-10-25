@@ -84,6 +84,7 @@ ${bullets([
 ${fig('scope-scrub', 'A paused run: the Go to bar under the scopes and the orange playhead with the value of each trace.')}
 ${bullets([
   'Type a time in the box, for example <code>65.5m</code> or <code>65.5 ms</code>, and press Enter, or drag the slider through the run.',
+  'The slider follows the zoom: zoomed out, a drag sweeps the whole run; zoomed in, the playhead moves at the scale of the plot, so a drag of one plot width moves it one screen of time. Click the track to jump. The shaded band on the track is the window the scopes show. With the slider focused, the arrow keys step (Shift for bigger steps), Home and End go to the ends.',
   'An orange playhead marks that time on every scope, with a box listing the value of each trace there.',
   'When the scopes are zoomed in and linked, they centre on the playhead and keep their zoom, so you can step through the run in detail.',
   'The view stays on what you were looking at when you paused. Double-click a plot, or zoom out, to see the whole run.',
@@ -330,7 +331,7 @@ ${tbl(['Tool', 'What it does'], [
 ${tbl(['Action', 'How'], [
   ['Read values', 'Hover. A line follows the mouse and a box lists every trace at that point, up to 16.'],
   ['Zoom', 'Drag a box. A box taller than 12 px also zooms that pane vertically. The wheel zooms in time around the mouse. The axis labels gain digits as you zoom in, down to the nanosecond, so neighbouring ticks never read the same.'],
-  ['Go to a time', 'The <b>Go to</b> bar below a transient plot: type a time such as <code>65.5m</code> and press Enter, or drag the slider through the run. An orange playhead marks the time with a box of the value of every trace there. When you are zoomed in, the view centres on it and keeps the zoom. Drag the playhead line to move it, and click × to remove it.'],
+  ['Go to a time', 'The <b>Go to</b> bar below a transient plot: type a time such as <code>65.5m</code> and press Enter, or drag the slider through the run (zoomed in, it moves at the scale of the plot). An orange playhead marks the time with a box of the value of every trace there. When you are zoomed in, the view centres on it and keeps the zoom. Drag the playhead line to move it, and click × to remove it.'],
   ['Pan', 'Ctrl-drag, Shift-drag, right-drag or middle-drag.'],
   ['Reset', 'Double-click.'],
   ['Find a trace on the schematic', 'Hover its name in the legend. The net or part lights up on the canvas.'],

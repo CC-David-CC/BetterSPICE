@@ -9,6 +9,7 @@ import { LogicAnalyzer, logicView } from '@/logic';
 import { Icon } from '@/shell/icons';
 import { eng } from '@/shell/format';
 import { WaveView } from '@/panels/analysis/WaveView';
+import { ScrubTrack } from '@/panels/analysis/ScrubTrack';
 import { fftMag, fftOf } from '@/panels/analysis/synthetic';
 import { analysisResult } from '@/panels/analysis/state';
 import { NO_PROBES_HINT } from '@/panels/analysis/probed';
@@ -117,8 +118,8 @@ function MasterScrub() {
         }}
         onBlur={() => setText(null)} />
       <span class="ws-end">{eng(x0 + sc.tEnd, 's', 4)}</span>
-      <input class="ws-r" type="range" aria-label="Scrub through the scope history" min={x0} max={x1} step={span / 4000 || 1e-12} value={ph ?? x0}
-        onInput={e => goTo(Number((e.target as HTMLInputElement).value))} />
+      <ScrubTrack lo={x0} hi={x1} value={ph} label="Scrub through the scope history" onChange={goTo}
+        span={scopeLink.value && scopeLinkedRange.value ? scopeLinkedRange.value[1] - scopeLinkedRange.value[0] : span} />
       <span class="ws-end">{eng(x1 + sc.tEnd, 's', 4)}</span>
       {ph !== null && <button class="ws-x" title="Remove the playhead" aria-label="Remove the playhead" onClick={() => { scopePlayhead.value = null; }}>×</button>}
     </div>
