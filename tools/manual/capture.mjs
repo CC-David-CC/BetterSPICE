@@ -150,6 +150,15 @@ const SCENES = [
   { name: 'tline-coax', steps: [warm(0.02), ev(() => window.__bs.addTline('tline', 'coax')), wait(1200)], clip: clipSel('aside.side', 0, 640) },
   { name: 'scope-stats', steps: [...ex(HP), warm(0.02), run('view.scope'), wait(800), async page => { await page.mouse.click(780, Math.round(H * 0.84), { button: 'right' }); await sleep(500); }, clickText('^Show stats'), wait(1500)], clip: page => page.evaluate(() => ({ x: 280, y: Math.round(innerHeight * 0.66), width: 1040, height: Math.round(innerHeight * 0.34) - 26 })) },
   { name: 'analysis-cursors', steps: [...ex(HP), warm(0.01), ...analysis('tran', { stop: '5m' }), clickText('^Cursors$', 'button'), wait(1200)] },
+  // paused scope: the master Go to bar under the scopes, playhead in the middle of the history
+  { name: 'scope-scrub', steps: [...ex(HP), warm(0.02), dock('none'), run('view.scope'), wait(1500), pause, wait(600), async page => {
+    await page.evaluate(() => { const r = document.querySelector('.scope-scrub .ws-r'); if (!r) return; const mid = (Number(r.min) * 0.4 + Number(r.max) * 0.6); r.value = String(mid); r.dispatchEvent(new Event('input', { bubbles: true })); });
+    await sleep(600);
+  }], clip: page => page.evaluate(() => ({ x: 280, y: Math.round(innerHeight * 0.62), width: 1040, height: Math.round(innerHeight * 0.38) - 26 })) },
+  // Analysis view: Go to a time, the playhead with every trace's value
+  { name: 'analysis-goto', steps: [...ex(HP), warm(0.01), ...analysis('tran', { stop: '5m' }), async page => {
+    await page.click('#ws-time', { clickCount: 3 }); await page.type('#ws-time', '2.5m'); await page.keyboard.press('Enter'); await sleep(800);
+  }] },
   { name: 'analysis-step-ac', steps: [...ex(HP), ev(() => { const c = window.__bs.firstPartOfType(['cap']); window.__bs.setAnalysisParam('step', 'param', c + '.c'); window.__bs.setAnalysisParam('step', 'values', '10n, 22n, 47n, 100n'); window.__bs.setAnalysisParam('step', 'base', 'ac'); }), ...analysis('step')] },
   { name: 'model-preview', steps: [...ex(HP), pause, ev(() => { const u = window.__bs.firstPartOfType(['opamp']); if (u) window.__bs.model(u, 'library'); }), wait(2500), async page => {
     const inp = await page.$('.modal input[type=search], .modal input'); if (inp) { await inp.click(); await page.keyboard.type('TLV9062'); await sleep(2500); }

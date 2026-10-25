@@ -400,6 +400,16 @@
    "w": 1600,
    "h": 1000,
    "errors": []
+  },
+  "scope-scrub": {
+   "w": 1040,
+   "h": 354,
+   "errors": []
+  },
+  "analysis-goto": {
+   "w": 1600,
+   "h": 1000,
+   "errors": []
   }
  },
  "regions": {
