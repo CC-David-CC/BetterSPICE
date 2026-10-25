@@ -25,6 +25,49 @@ fn linear_cccv_charger_live() {
     run_live("batteries-and-charging/linear-cccv-charger.bsc", 5e-3);
 }
 
+/// Logic outputs straight into resistor + LED (fsm blocks) and the DTL NAND gate: they stopped at t = 0
+/// with E_TIMESTEP / E_SINGULAR when the transient Newton halved a junction's updates from iteration 8
+/// on while it was still walking up to its knee, and the fsm outputs sat at 0 V for the operating point
+#[test]
+fn fsm_led_examples_live() {
+    for (path, sim_s) in [
+        ("mixed-signal/fsm-traffic-light.bsc", 0.12),
+        ("state-machines/knight-rider-scanner.bsc", 0.024),
+        ("state-machines/led-dice-fsm.bsc", 0.03),
+        ("state-machines/pedestrian-crossing-controller.bsc", 0.03),
+        ("state-machines/turnstile-controller.bsc", 0.03),
+        ("state-machines/two-way-traffic-light.bsc", 0.024),
+        ("logic-families/dtl-nand-gate.bsc", 0.002),
+    ] {
+        run_live(path, sim_s);
+    }
+}
+
+#[test]
+fn fast_step_into_led_converges() {
+    // 0 -> 5 V in 1 ps through 380 Ohm into an LED (no junction charge): the anode walks 0 -> 1.9 V
+    // under pnjlim in more than 8 iterations, the same at every h
+    let c = load(
+        r#"{"bsc":1,"parts":[{"id":"V1","type":"vpwl","pins":[[0,0],[0,10]],"p":{"points":[[0,0],[1e-6,0],[1.000000000001e-6,5],[1,5]]}},
+      {"id":"R1","type":"res","pins":[[0,0],[10,0]],"p":{"r":380}},{"id":"D1","type":"led","pins":[[10,0],[10,10]],"p":{"color":"red"}},
+      {"id":"G","type":"gnd","pins":[[0,10]]}],"wires":[[0,10,10,10]],"labels":[{"name":"A","at":[10,0]}]}"#,
+    )
+    .unwrap();
+    let w = analysis::tran(&c, 1e-4, 1e-6).unwrap_or_else(|d| panic!("{}", d[0].message));
+    let a = *w.get("V(A)").unwrap().values.last().unwrap();
+    assert!((1.7..2.2).contains(&a), "LED anode {a}");
+    // an fsm whose initial state drives its output high: the operating point already has the LED on
+    let c = load(
+        r#"{"bsc":1,"parts":[{"id":"U1","type":"fsm","pins":[[0,0],[0,10]],"p":{"inputs":0,"outputs":1,"states":[{"name":"a","out":[1]}],"transitions":[]}},
+      {"id":"R1","type":"res","pins":[[0,0],[10,0]],"p":{"r":330}},{"id":"D1","type":"led","pins":[[10,0],[10,10]],"p":{"color":"red"}},
+      {"id":"G","type":"gnd","pins":[[0,10]]}],"wires":[[0,10,10,10]],"labels":[{"name":"A","at":[10,0]}]}"#,
+    )
+    .unwrap();
+    let op = analysis::op(&c).unwrap_or_else(|d| panic!("{}", d[0].message));
+    let a = op.node_v[op.net_names.iter().position(|n| n == "A").unwrap()];
+    assert!((1.7..2.2).contains(&a), "operating point LED anode {a}");
+}
+
 #[test]
 fn bridge_ldo_ac_zero_is_symmetry_not_a_stamp() {
     let txt = std::fs::read_to_string(format!("{}/tests/circuits/bridge_ldo.bsc", env!("CARGO_MANIFEST_DIR"))).unwrap();

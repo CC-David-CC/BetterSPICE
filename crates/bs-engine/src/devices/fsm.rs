@@ -291,7 +291,7 @@ impl Fsm {
         let gnd = p.nets[ni + no];
         let rout = p.num("rout", 50.0);
         let tr = p.num("tr", 1e-8);
-        Ok(Fsm {
+        let mut f = Fsm {
             ins: p.nets[..ni].to_vec(),
             gnd,
             outs: (0..no).map(|k| LvlOut::new(p.nets[ni + k], gnd, rout, tr)).collect(),
@@ -308,7 +308,11 @@ impl Fsm {
             bits: vec![false; ni],
             stack: Vec::with_capacity(16),
             t: 0.0,
-        })
+        };
+        // the operating point is solved with the initial state's outputs: starting them at 0 V
+        // stepped every high output at t = 0, and an LED on it failed the first time point
+        f.drive(0.0, true);
+        Ok(f)
     }
 
     fn drive(&mut self, t: f64, dc: bool) {
@@ -385,8 +389,10 @@ impl Device for Fsm {
             self.bits[k] = self.th[k].state;
         }
         if a.dc {
+            let before: Vec<f64> = self.outs.iter().map(|o| o.edge.target).collect();
             self.drive(a.t, true);
-            return false;
+            // an output that changed here needs the operating point re-solved
+            return self.outs.iter().zip(&before).any(|(o, &v)| o.edge.target != v);
         }
         let tick = if self.clk > 0.0 {
             if reached(a.t, self.next_tick) {

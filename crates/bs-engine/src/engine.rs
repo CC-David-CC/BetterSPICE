@@ -568,8 +568,12 @@ impl Engine {
             }
             // a transient Newton solve that has not converged after 8 iterations is usually caught in
             // a 2-cycle between two junction linearisations (bridge diodes at the 1e-17 s steps after a
-            // gate-edge breakpoint): from then on take half of each update, which breaks the cycle
-            if mode == Mode::Tran && it >= 8 && !conv && finite {
+            // gate-edge breakpoint): from then on take half of each update, which breaks the cycle.
+            // Only while the update reverses direction: a junction still walking up under pnjlim (an
+            // LED from 0 V to its 1.9 V knee after a logic output steps to 5 V) moves one way every
+            // iteration, and halving its updates left it short of tolerance at iteration 20 at any h
+            let reversing = || (1..nu).map(|k| (self.rhs[k] - self.xg[k]) * (self.xg[k] - self.xold[k])).sum::<f64>() < 0.0;
+            if mode == Mode::Tran && it >= 8 && !conv && finite && reversing() {
                 for k in 1..nu {
                     self.rhs[k] = 0.5 * (self.rhs[k] + self.xg[k]);
                 }
