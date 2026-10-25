@@ -11,7 +11,7 @@ import type { Series } from './types';
 export interface Pane { series: Series[]; yLabel?: string; yRange?: [number, number] }
 export interface WaveViewProps {
   x: ArrayLike<number>; xUnit: string; xLog?: boolean; panes: Pane[];
-  /** live scope: x axis labels relative to the last sample ("−10 ms … now") */
+  /** live scope: x axis labels are the time since the run started, and the right end shows the latest sample's time */
   live?: boolean;
   cursors?: boolean;
   onCursorsChange?: (on: boolean) => void;
@@ -29,6 +29,8 @@ export interface WaveViewProps {
   xRange?: [number, number] | null;
   /** right-click on the plot (the browser menu is suppressed) */
   onContextMenu?: (e: MouseEvent) => void;
+  /** shown x = x + xOffset (the live scope keeps its newest sample at 0 and passes the run time here) */
+  xOffset?: number;
 }
 
 /** Most rows the hover readout lists (the cursor table lists every trace). */
@@ -53,6 +55,7 @@ export const seriesColor = (el: Element, s: Series, i: number) => {
 export function WaveView(props: WaveViewProps) {
   theme.value; voltageColours.value; // redraw on theme change
   const { x, xUnit, xLog = false, panes, live = false, cursors = false, readout = true } = props;
+  const off = xLog ? 0 : props.xOffset ?? 0;
   const host = useRef<HTMLDivElement>(null);
   const cv = useRef<HTMLCanvasElement>(null);
   const [size, setSize] = useState({ w: 600, h: 300 });
@@ -123,7 +126,7 @@ export function WaveView(props: WaveViewProps) {
     g.font = '500 10px Barlow, sans-serif'; g.textBaseline = 'middle';
     const [i0, i1] = visibleIdx();
     // x ticks
-    const xt = xLog ? logTicks(vx[0], vx[1]) : niceTicks(vx[0], vx[1], Math.max(2, Math.floor(plotW / 110)));
+    const xt = xLog ? logTicks(vx[0], vx[1]) : niceTicks(vx[0] + off, vx[1] + off, Math.max(2, Math.floor(plotW / 110))).map(t => t - off);
     panes.forEach((p, pi) => {
       const top = paneTop(pi), [y0, y1] = yRangeFor(pi);
       const toPy = (v: number) => top + paneH - ((v - y0) / (y1 - y0)) * paneH;
@@ -178,14 +181,18 @@ export function WaveView(props: WaveViewProps) {
     g.fillStyle = cMuted; g.textAlign = 'center';
     const by = size.h - PAD_B / 2;
     let lastRight = -Infinity;
+    // live scope following the run: the right end shows how long the run has been going (the latest sample's time)
+    const nowLabel = live && n > 0 && Math.abs(vx[1] - fullX[1]) <= (vx[1] - vx[0]) * 1e-3 ? eng(fullX[1] + off, xUnit, 4) : '';
+    const nowLeft = nowLabel ? PAD_L + plotW - g.measureText(nowLabel).width : Infinity;
     for (const t of xt) {
       const px = toPx(t);
-      const label = live ? (Math.abs(t - fullX[1]) < (vx[1] - vx[0]) * 1e-6 ? 'now' : eng(t - fullX[1], xUnit)) : eng(t, xUnit);
+      const label = eng(t + off, xUnit);
       const w = g.measureText(label).width;
       const lx = Math.min(Math.max(px, PAD_L + w / 2), PAD_L + plotW - w / 2);
-      if (lx - w / 2 < lastRight + 8) continue;
+      if (lx - w / 2 < lastRight + 8 || lx + w / 2 > nowLeft - 8) continue;
       g.fillText(label, lx, by); lastRight = lx + w / 2;
     }
+    if (nowLabel) { g.fillStyle = cText; g.textAlign = 'right'; g.fillText(nowLabel, PAD_L + plotW, by); g.textAlign = 'center'; g.fillStyle = cMuted; }
     // cursors
     if (cur) {
       cur.forEach((cx, k) => {
@@ -276,7 +283,7 @@ export function WaveView(props: WaveViewProps) {
           const top = Math.max(4, Math.min(hov[1] + 12, size.h - 26 - 19 * (Math.min(allSeries.length, TIP_ROWS + 1) + 1)));
           return (
             <div class={'wave-tip' + (flip ? ' flip' : '')} style={{ left: `${flip ? hov[0] - 12 : hov[0] + 12}px`, top: `${top}px` }} aria-hidden="true">
-              <div class="wt-x">{live ? (Math.abs(tx - fullX[1]) < (vx[1] - vx[0]) * 1e-3 ? 'now' : eng(tx - fullX[1], xUnit, 4)) : eng(tx, xUnit, 4)}</div>
+              <div class="wt-x">{eng(tx + off, xUnit, 4)}</div>
               {allSeries.slice(0, TIP_ROWS).map(({ s, ci }) => {
                 const v = interpAt(x, s.values, tx);
                 return <div key={s.name + ci} class="wt-row"><i style={{ background: seriesColor(host.current ?? document.body, s, ci) }} /><span>{s.name}</span><b>{isFinite(v) ? eng(v, s.unit, 4) : '–'}</b></div>;
@@ -294,7 +301,7 @@ export function WaveView(props: WaveViewProps) {
           <table>
             <thead><tr><th>Cursor</th><th>A</th><th>B</th><th>Δ</th></tr></thead>
             <tbody>
-              <tr><td>{xUnit === 's' ? 'Time' : xUnit === 'Hz' ? 'Freq' : 'X'}</td><td>{eng(cur[0], xUnit, 4)}</td><td>{eng(cur[1], xUnit, 4)}</td><td>{eng(cur[1] - cur[0], xUnit, 4)}</td></tr>
+              <tr><td>{xUnit === 's' ? 'Time' : xUnit === 'Hz' ? 'Freq' : 'X'}</td><td>{eng(cur[0] + off, xUnit, 4)}</td><td>{eng(cur[1] + off, xUnit, 4)}</td><td>{eng(cur[1] - cur[0], xUnit, 4)}</td></tr>
               {xUnit === 's' && <tr><td>1/Δ</td><td /><td /><td>{eng(1 / Math.abs(cur[1] - cur[0] || 1e-30), 'Hz')}</td></tr>}
               {allSeries.map(({ s, ci }) => {
                 const a = interpAt(x, s.values, cur[0]), b = interpAt(x, s.values, cur[1]);

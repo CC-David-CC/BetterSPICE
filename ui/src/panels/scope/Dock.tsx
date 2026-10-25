@@ -28,10 +28,10 @@ import { popouts, homeOf, popOut, dockBack, sendScope, dockOut } from './popout'
 
 function lastFinite(v: ArrayLike<number>) { for (let i = v.length - 1; i >= 0; i--) if (isFinite(v[i])) return v[i]; return NaN; }
 
-type ScopeData = { x: ArrayLike<number>; series: { name: string; unit: string; values: ArrayLike<number>; color?: string }[]; window: number };
+type ScopeData = { x: ArrayLike<number>; series: { name: string; unit: string; values: ArrayLike<number>; color?: string }[]; window: number; tEnd: number };
 
 function snapshot(sc: ScopeData): ScopeData {
-  return { x: Float64Array.from(sc.x), window: sc.window, series: sc.series.map(t => ({ ...t, values: Float64Array.from(t.values) })) };
+  return { x: Float64Array.from(sc.x), window: sc.window, tEnd: sc.tEnd, series: sc.series.map(t => ({ ...t, values: Float64Array.from(t.values) })) };
 }
 
 function rangeOf(series: { values: ArrayLike<number> }[]): [number, number] | null {
@@ -90,7 +90,7 @@ function ScopePane({ i, n, home }: { i: number; n: number; home: number }) {
   const active = activeScope.value === i;
   const [menu, setMenu] = useState<{ x: number; y: number; doc: Document } | null>(null);
   const [dropOver, setDropOver] = useState(false);
-  const mine: ScopeData = { x: sc.x, window: sc.window, series: sc.series.filter(t => t.scope === i) };
+  const mine: ScopeData = { x: sc.x, window: sc.window, tEnd: sc.tEnd, series: sc.series.filter(t => t.scope === i) };
   const held = useRef<ScopeData | null>(null);
   if (o.hold && !held.current) held.current = snapshot(mine);
   if (!o.hold) held.current = null;
@@ -148,7 +148,7 @@ function ScopePane({ i, n, home }: { i: number; n: number; home: number }) {
         {n > 1 && <button class="sp-btn" title={`Remove scope ${i + 1}`} aria-label={`Remove scope ${i + 1}`} onClick={() => removeScope(i)}><Icon name="close" size={14} /></button>}
       </div>
       <div class="sp-plot scope-live">
-        <WaveView x={data.x} xUnit="s" live panes={panes} cursors={scopeCursors.value} readout={scopeCursors.value} resetKey={scopeReset.value} zoomCmd={scopeZoom.value} onRangeChange={onRange} xRange={xRange} onContextMenu={e => setMenu({ x: e.clientX, y: e.clientY, doc: (e.target as Node).ownerDocument ?? document })} />
+        <WaveView x={data.x} xOffset={data.tEnd} xUnit="s" live panes={panes} cursors={scopeCursors.value} readout={scopeCursors.value} resetKey={scopeReset.value} zoomCmd={scopeZoom.value} onRangeChange={onRange} xRange={xRange} onContextMenu={e => setMenu({ x: e.clientX, y: e.clientY, doc: (e.target as Node).ownerDocument ?? document })} />
         {(o.hold || o.trigger.on || o.scale !== 'auto') && (
           <div class="scope-flags">{o.hold && <span>Hold</span>}{o.trigger.on && <span>Trig {o.trigger.edge === 'rise' ? '↑' : '↓'}</span>}{o.scale === 'max' && <span>Max</span>}{o.scale === 'fixed' && <span>Fixed</span>}</div>
         )}

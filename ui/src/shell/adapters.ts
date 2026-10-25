@@ -159,7 +159,8 @@ export const scope = computed(() => {
     for (let k = 0; k < n; k++) v[k] = src ? src[(start + k) % H] : NaN;
     return { name: p.label, unit: p.kind === 'i' ? 'A' : 'V', color: TRV[j % TRV.length], values: v, dt: tr.window / H, scope: Math.max(0, Math.floor(Number(p.scope) || 0)) };
   });
-  return { x, series, window: tr.window };
+  // x keeps the newest sample at 0 (trigger, FFT and the logic analyzer use that); tEnd is the run time to show
+  return { x, series, window: tr.window, tEnd };
 });
 
 // ---------- editor ----------
