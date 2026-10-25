@@ -515,7 +515,8 @@ pub fn simulate_accurate(json: &str, analysis: &str, params: &serde_json::Value,
                 Some(serde_json::Value::String(s)) => Some(s.eq_ignore_ascii_case("yes") || s == "true"),
                 _ => None,
             };
-            let uic = yes(params.get("uic")).or_else(|| yes(sim.extra.get("uic"))).unwrap_or(false);
+            // a circuit file that says uic needs it (no reliable operating point): the panel's "no" does not undo it
+            let uic = yes(params.get("uic")) == Some(true) || yes(sim.extra.get("uic")) == Some(true);
             // sim.simulate.options: ngspice option assignments the circuit needs ("rshunt=1e10 reltol=1e-4"). Only
             // name=value words pass, so a file cannot add other cards (.control, shell) to the deck
             let opts: Vec<String> = file_text("options").map(|s| s.split_whitespace().filter(|w| option_word(w)).map(|w| w.to_string()).collect()).unwrap_or_default();
@@ -602,7 +603,36 @@ pub fn simulate_accurate(json: &str, analysis: &str, params: &serde_json::Value,
                     w
                 }
                 Err(e2) if e2.code == "NG_CANCELLED" => return Err(vec![Diag::error(bs_engine::codes::E_MODEL, e2.message.clone(), e2.fix.clone())]),
-                Err(e2) => return Err(vec![fail(&e), Diag::error(bs_engine::codes::E_MODEL, format!("The converted model failed too: {}", fail(&e2).message), e2.fix.clone())]),
+                Err(e2) => {
+                    // a transient whose operating point cannot be found (vendor op-amp / current-sense models at 0 V
+                    // common mode): run it again from 0 V, like a power-up, instead of failing
+                    let op_failed = |x: &bs_ngspice::NgError| format!("{} {}", x.message, x.log.join(" ")).to_ascii_lowercase().contains("operating point");
+                    let tail = format!("{card}\n.end\n");
+                    if card.lines().last().is_some_and(|l| l.starts_with(".tran") && !l.ends_with(" uic")) && (op_failed(&e) || op_failed(&e2)) {
+                        for (text, converted) in [(&deck, false), (&conv, true)] {
+                            let Some(head) = text.strip_suffix(&tail) else { continue };
+                            let retry = format!("{head}{card} uic\n.end\n");
+                            match bs_ngspice::run_ngspice(&retry, None) {
+                                Ok(w) => {
+                                    if converted {
+                                        let kept: Vec<Diag> = diags.iter().filter(|d| d.code == "W_SAVE_PROBES").cloned().collect();
+                                        diags = d2.clone();
+                                        diags.extend(kept);
+                                    }
+                                    diags.push(Diag::warning(
+                                        bs_engine::codes::E_MODEL,
+                                        "ngspice found no DC operating point, so Simulate started the transient from 0 V (all capacitors discharged, like a power-up).".to_string(),
+                                        "Nothing to do. To start from 0 V every time, set Start from initial conditions to yes (or sim.simulate.uic in the file).",
+                                    ));
+                                    return Ok(serde_json::json!({ "engine": "ngspice", "analysis": analysis, "netlist": retry, "waves": w, "diags": diags }));
+                                }
+                                Err(e3) if e3.code == "NG_CANCELLED" => return Err(vec![Diag::error(bs_engine::codes::E_MODEL, e3.message.clone(), e3.fix.clone())]),
+                                Err(_) => {}
+                            }
+                        }
+                    }
+                    return Err(vec![fail(&e), Diag::error(bs_engine::codes::E_MODEL, format!("The converted model failed too: {}", fail(&e2).message), e2.fix.clone())]);
+                }
             }
         }
     };
