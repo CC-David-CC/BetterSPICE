@@ -1,7 +1,7 @@
 // Bottom dock: Scope / Bode / FFT / Console / Diagnostics / Activity.
 import { Resizer } from '@/shell/Resizer';
 import { computed } from '@preact/signals';
-import { useMemo, useRef, useState } from 'preact/hooks';
+import { useEffect, useMemo, useRef, useState } from 'preact/hooks';
 import { createPortal } from 'preact/compat';
 import { scopeTab, consoleLog, activity } from '@/state/ui';
 import { scope, diags, frameSlow } from '@/shell/adapters';
@@ -17,11 +17,12 @@ import { runCommand } from '@/shell/commands';
 import { Diagnostics } from '@/panels/diagnostics/Diagnostics';
 import { Activity } from '@/panels/activity/Activity';
 import { Console } from '@/panels/console/Console';
-import { scopeCursors, scopeZoom, scopeReset } from './scope-state';
+import { scopeCursors, scopeZoom, scopeReset, scopeLink, scopeLinkedRange, scopePlayhead } from './scope-state';
+import { parseEng } from '@/engine/format';
 import { bodePanes, AnalysisView } from '@/panels/analysis/AnalysisView';
 import { ScopeMenu } from './ScopeMenu';
 import { scopeOptsAll, optsOf, setOpts, heldRanges, clearHeldRanges, traceStats, findTrigger, fftTrace, activeScope } from './scope-options';
-import { clearTraces } from '@/state/sim';
+import { clearTraces, running } from '@/state/sim';
 import { scopesShown, addScope, removeScope, moveTrace } from './scopes';
 import * as C from '@/state/circuit';
 import { popouts, homeOf, popOut, dockBack, sendScope, dockOut } from './popout';
@@ -80,7 +81,48 @@ function ScopeStack({ home = 0 }: { home?: number }) {
       ? <div class="empty pad">All scopes are in their own windows. <button class="linkbtn" onClick={() => { for (const p of popouts.peek()) if (p.kind === 'scopes') dockBack(p.id); }}>Bring them back</button> or <button class="linkbtn" onClick={() => { activeScope.value = addScope(); }}>add a scope here</button>.</div>
       : <div class="empty pad">No scopes in this window. <button class="linkbtn" onClick={() => { const k = addScope(); sendScope(k, home); activeScope.value = k; }}>Add a scope</button></div>;
   }
-  return <div class="scope-stack">{here.map(i => <ScopePane key={i} i={i} n={n} home={home} />)}</div>;
+  return <div class="scope-stack">{here.map(i => <ScopePane key={i} i={i} n={n} home={home} />)}{!running.value && <MasterScrub />}</div>;
+}
+
+/** One scrub bar for every scope pane while the run is paused: type a time or drag through the history. The
+ *  playhead shows on every pane with its traces' values; when the panes are zoomed (linked), they centre on it. */
+function MasterScrub() {
+  const sc = scope.value, n = sc.x.length;
+  const [text, setText] = useState<string | null>(null);
+  useEffect(() => () => { scopePlayhead.value = null; }, []);
+  if (n < 2) return null;
+  const x0 = Number(sc.x[0]), x1 = Number(sc.x[n - 1]), ph = scopePlayhead.value;
+  const span = x1 - x0, digits = Math.min(12, Math.max(4, Math.ceil(Math.log10(Math.max(Math.abs(x0 + sc.tEnd), Math.abs(sc.tEnd)) / (span / 1000 || 1e-12))) + 1));
+  const goTo = (t: number) => {
+    if (!isFinite(t)) return;
+    const c = Math.max(x0, Math.min(x1, t));
+    scopePlayhead.value = c;
+    const r = scopeLinkedRange.peek();
+    if (scopeLink.peek() && r) {
+      const w = r[1] - r[0];
+      let a = c - w / 2, b = c + w / 2;
+      if (a < x0) { b += x0 - a; a = x0; } if (b > x1) { a -= b - x1; b = x1; }
+      scopeLinkedRange.value = [a, b];
+    }
+  };
+  return (
+    <div class="wave-scrub scope-scrub">
+      <label for="scope-goto">Go to</label>
+      <input id="scope-goto" class="ws-t" spellcheck={false} placeholder="time, e.g. 65.5m" title="Type a time and press Enter: the playhead goes there on every scope"
+        value={text ?? (ph !== null ? eng(ph + sc.tEnd, 's', digits).replace(/\u2060/g, '') : '')}
+        onInput={e => setText((e.target as HTMLInputElement).value)}
+        onKeyDown={e => {
+          if (e.key === 'Enter') { const v = parseEng((e.target as HTMLInputElement).value.replace(/[\u2060\u2009\s]/g, '')); if (isFinite(v)) goTo(v - sc.tEnd); setText(null); }
+          else if (e.key === 'Escape') setText(null);
+        }}
+        onBlur={() => setText(null)} />
+      <span class="ws-end">{eng(x0 + sc.tEnd, 's', 4)}</span>
+      <input class="ws-r" type="range" aria-label="Scrub through the scope history" min={x0} max={x1} step={span / 4000 || 1e-12} value={ph ?? x0}
+        onInput={e => goTo(Number((e.target as HTMLInputElement).value))} />
+      <span class="ws-end">{eng(x1 + sc.tEnd, 's', 4)}</span>
+      {ph !== null && <button class="ws-x" title="Remove the playhead" aria-label="Remove the playhead" onClick={() => { scopePlayhead.value = null; }}>×</button>}
+    </div>
+  );
 }
 
 function ScopePane({ i, n, home }: { i: number; n: number; home: number }) {
@@ -123,8 +165,13 @@ function ScopePane({ i, n, home }: { i: number; n: number; home: number }) {
     return { series: g.map(t => ({ name: t.name, unit: t.unit, values: t.values as Float64Array, color: t.color })), yRange };
   });
 
-  // the logic analyzer shares the first scope's time window
-  const onRange = i === 0 ? (r: [number, number] | null) => { logicView.value = r ? { span: r[1] - r[0], end: frameSlow.peek() ? (frameSlow.peek()!.t + r[1]) : null } : { span: null, end: null }; } : undefined;
+  // linked panes share one time window; the logic analyzer follows the first scope's (or the linked) window
+  const linked = scopeLink.value;
+  if (!xRange && linked) xRange = scopeLinkedRange.value;
+  const onRange = (r: [number, number] | null) => {
+    if (scopeLink.peek()) scopeLinkedRange.value = r;
+    if (i === 0 || scopeLink.peek()) logicView.value = r ? { span: r[1] - r[0], end: frameSlow.peek() ? (frameSlow.peek()!.t + r[1]) : null } : { span: null, end: null };
+  };
   // drag a legend chip from one scope onto another to move the trace
   const onDrop = (e: DragEvent) => { e.preventDefault(); setDropOver(false); const label = e.dataTransfer?.getData('application/x-bs-trace'); if (label) moveTrace(label, i); };
   return (
@@ -148,7 +195,7 @@ function ScopePane({ i, n, home }: { i: number; n: number; home: number }) {
         {n > 1 && <button class="sp-btn" title={`Remove scope ${i + 1}`} aria-label={`Remove scope ${i + 1}`} onClick={() => removeScope(i)}><Icon name="close" size={14} /></button>}
       </div>
       <div class="sp-plot scope-live">
-        <WaveView x={data.x} xOffset={data.tEnd} xUnit="s" live panes={panes} cursors={scopeCursors.value} readout={scopeCursors.value} resetKey={scopeReset.value} zoomCmd={scopeZoom.value} onRangeChange={onRange} xRange={xRange} onContextMenu={e => setMenu({ x: e.clientX, y: e.clientY, doc: (e.target as Node).ownerDocument ?? document })} />
+        <WaveView x={data.x} xOffset={data.tEnd} xUnit="s" live playhead={running.value ? null : scopePlayhead.value} onPlayhead={t => { scopePlayhead.value = t; }} panes={panes} cursors={scopeCursors.value} readout={scopeCursors.value} resetKey={scopeReset.value} zoomCmd={scopeZoom.value} onRangeChange={onRange} xRange={xRange} onContextMenu={e => setMenu({ x: e.clientX, y: e.clientY, doc: (e.target as Node).ownerDocument ?? document })} />
         {(o.hold || o.trigger.on || o.scale !== 'auto') && (
           <div class="scope-flags">{o.hold && <span>Hold</span>}{o.trigger.on && <span>Trig {o.trigger.edge === 'rise' ? '↑' : '↓'}</span>}{o.scale === 'max' && <span>Max</span>}{o.scale === 'fixed' && <span>Fixed</span>}</div>
         )}
@@ -222,6 +269,7 @@ function PopScopes({ id }: { id: number }) {
           <button class="tb" title="Zoom out" aria-label="Zoom out" onClick={() => { scopeZoom.value = { n: scopeZoom.value.n + 1, dir: -1 }; }}><Icon name="zout" /></button>
           <button class={'tb' + (scopeCursors.value ? ' on' : '')} title="Cursors" aria-label="Cursors" aria-pressed={scopeCursors.value} onClick={() => { scopeCursors.value = !scopeCursors.value; }}><Icon name="cursor" /></button>
           <button class="tb" title="Fit" aria-label="Fit" onClick={() => { scopeReset.value++; clearAutoRanges(); }}><Icon name="fit" /></button>
+          <button class={'tb' + (scopeLink.value ? ' on' : '')} title={scopeLink.value ? 'Time axes linked: zoom and pan move every scope together (click to zoom each on its own)' : 'Time axes separate (click to link: zoom and pan move every scope together)'} aria-label="Link scope time axes" aria-pressed={scopeLink.value} onClick={() => { scopeLink.value = !scopeLink.value; }}><Icon name="link" /></button>
           <button class="tb wide-tb" title="Clear the scope history (all scopes) and restart the auto scale" aria-label="Clear scope" onClick={() => { clearTraces(); clearAutoRanges(); clearHeldRanges(); }}><Icon name="del" size={14} />Clear</button>
           <button class="tb wide-tb" title="Put these scopes back in the main window and close this window" aria-label="Dock back" onClick={() => dockBack(id)}><Icon name="dockin" size={14} />Dock back</button>
         </div>
@@ -261,6 +309,7 @@ export function Dock({ popout }: { popout?: number } = {}) {
             <button class="tb" title="Zoom out" aria-label="Zoom out" onClick={() => { scopeZoom.value = { n: scopeZoom.value.n + 1, dir: -1 }; }}><Icon name="zout" /></button>
             <button class={'tb' + (scopeCursors.value ? ' on' : '')} title="Cursors" aria-label="Cursors" aria-pressed={scopeCursors.value} onClick={() => { scopeCursors.value = !scopeCursors.value; }}><Icon name="cursor" /></button>
             <button class="tb" title="Fit" aria-label="Fit" onClick={() => { scopeReset.value++; clearAutoRanges(); }}><Icon name="fit" /></button>
+          <button class={'tb' + (scopeLink.value ? ' on' : '')} title={scopeLink.value ? 'Time axes linked: zoom and pan move every scope together (click to zoom each on its own)' : 'Time axes separate (click to link: zoom and pan move every scope together)'} aria-label="Link scope time axes" aria-pressed={scopeLink.value} onClick={() => { scopeLink.value = !scopeLink.value; }}><Icon name="link" /></button>
             {tab === 'scope' && <button class="tb wide-tb" title="Clear the scope history (all scopes) and restart the auto scale" aria-label="Clear scope" onClick={() => { clearTraces(); clearAutoRanges(); clearHeldRanges(); }}><Icon name="del" size={14} />Clear</button>}
           </div>
         )}

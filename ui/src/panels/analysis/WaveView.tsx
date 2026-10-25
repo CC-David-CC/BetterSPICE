@@ -3,6 +3,16 @@
 import { Resizer } from '@/shell/Resizer';
 import { useEffect, useLayoutEffect, useRef, useState } from 'preact/hooks';
 import { eng } from '@/shell/format';
+import { parseEng } from '@/engine/format';
+
+/** Significant digits that tell two values `step` apart near `lo` .. `hi` (3 at least): zoomed into 65.5 ms the ticks
+ *  read 65.501, 65.502 ms, not 65.5 ms five times. */
+function digitsFor(lo: number, hi: number, step: number): number {
+  const m = Math.max(Math.abs(lo), Math.abs(hi));
+  if (!(step > 0) || !(m > 0) || !isFinite(m / step)) return 3;
+  return Math.min(12, Math.max(3, Math.ceil(Math.log10(m / step) - 1e-9) + 1));
+}
+const tickDigits = (t: number[]) => (t.length > 1 ? digitsFor(t[0], t[t.length - 1], Math.abs(t[1] - t[0])) : 3);
 import { theme, voltageColours } from '@/state/ui';
 import { effect } from '@preact/signals';
 import { rangeMinMax, lowerBound, interpAt, niceTicks, logTicks } from './decimate';
@@ -31,6 +41,11 @@ export interface WaveViewProps {
   onContextMenu?: (e: MouseEvent) => void;
   /** shown x = x + xOffset (the live scope keeps its newest sample at 0 and passes the run time here) */
   xOffset?: number;
+  /** time scrub bar: type a time or drag the slider; a playhead marks it, with every trace's value there */
+  scrub?: boolean;
+  /** playhead owned by the parent (the scope dock's master scrub): x, or null for none; dragging it calls onPlayhead */
+  playhead?: number | null;
+  onPlayhead?: (x: number | null) => void;
 }
 
 /** Most rows the hover readout lists (the cursor table lists every trace). */
@@ -59,17 +74,26 @@ export function WaveView(props: WaveViewProps) {
   const host = useRef<HTMLDivElement>(null);
   const cv = useRef<HTMLCanvasElement>(null);
   const [size, setSize] = useState({ w: 600, h: 300 });
-  const [xr, setXr] = useState<Range | null>(null);
+  const [xr, setXrState] = useState<Range | null>(null);
+  /** zoom / pan to r (null = full range) and tell the owner (linked scopes follow it) */
+  const setXr = (r: Range | null) => { setXrState(r); props.onRangeChange?.(r); };
   const [yr, setYr] = useState<(Range | null)[]>([]);
   const [cur, setCur] = useState<[number, number] | null>(null);
   const [box, setBox] = useState<{ x0: number; y0: number; x1: number; y1: number; pane: number } | null>(null);
   /** pointer position over the plot (px) for the hover readout; null when outside or dragging */
   const [hov, setHov] = useState<[number, number] | null>(null);
-  const drag = useRef<{ kind: 'box' | 'pan' | 'cur'; which?: 0 | 1; sx: number; sy: number; xr: Range; pane: number } | null>(null);
+  /** scrub playhead (x) and the time box text while it is being typed */
+  const [phOwn, setPhOwn] = useState<number | null>(null);
+  const ph = props.playhead !== undefined ? props.playhead : phOwn;
+  const setPh = (t: number | null) => (props.onPlayhead ? props.onPlayhead(t) : setPhOwn(t));
+  const [phText, setPhText] = useState<string | null>(null);
+  const drag = useRef<{ kind: 'box' | 'pan' | 'cur' | 'ph'; which?: 0 | 1; sx: number; sy: number; xr: Range; pane: number } | null>(null);
 
   const n = x.length;
   const fullX: Range = n ? [Number(x[0]), Number(x[n - 1])] : [0, 1];
   const vx: Range = props.xRange ?? xr ?? fullX;
+  // readout digits: resolve a thousandth of the visible span (65.50123 ms when zoomed in, not 65.5 ms)
+  const rd = xLog ? 4 : Math.max(4, digitsFor(vx[0] + off, vx[1] + off, (vx[1] - vx[0]) / 1000));
   const fx = (v: number) => (xLog ? Math.log10(Math.max(v, 1e-30)) : v);
   const ifx = (v: number) => (xLog ? Math.pow(10, v) : v);
   const plotW = Math.max(10, size.w - PAD_L - PAD_R);
@@ -86,8 +110,8 @@ export function WaveView(props: WaveViewProps) {
     ro.observe(el); setSize({ w: el.clientWidth, h: el.clientHeight });
     return () => ro.disconnect();
   }, []);
-  useEffect(() => { setXr(null); setYr([]); }, [props.resetKey]);
-  useEffect(() => { props.onRangeChange?.(xr); }, [xr]);
+  useEffect(() => { setXrState(null); setYr([]); setPhOwn(null); }, [props.resetKey]);
+  useEffect(() => { if (!props.scrub) setPhOwn(null); }, [props.scrub]);
   useEffect(() => { if (cursors && !cur) { const a = fx(vx[0]), b = fx(vx[1]); setCur([ifx(a + (b - a) * 0.3), ifx(a + (b - a) * 0.7)]); } if (!cursors) setCur(null); }, [cursors]);
   const lastZoom = useRef(props.zoomCmd?.n ?? 0);
   useEffect(() => {
@@ -139,7 +163,8 @@ export function WaveView(props: WaveViewProps) {
       g.strokeRect(PAD_L + 0.5, top + 0.5, plotW - 1, paneH - 1);
       g.fillStyle = cMuted; g.textAlign = 'right';
       const unit = p.yLabel ?? p.series[0]?.unit ?? '';
-      for (const t of yt) { const py = toPy(t); if (py > top + 5 && py < top + paneH - 5) g.fillText(eng(t, unit), PAD_L - 6, py); }
+      const yd = tickDigits(yt);
+      for (const t of yt) { const py = toPy(t); if (py > top + 5 && py < top + paneH - 5) g.fillText(eng(t, unit, yd), PAD_L - 6, py); }
       // series
       g.save(); g.beginPath(); g.rect(PAD_L, top, plotW, paneH); g.clip();
       p.series.forEach((s, si) => {
@@ -182,11 +207,12 @@ export function WaveView(props: WaveViewProps) {
     const by = size.h - PAD_B / 2;
     let lastRight = -Infinity;
     // live scope following the run: the right end shows how long the run has been going (the latest sample's time)
-    const nowLabel = live && n > 0 && Math.abs(vx[1] - fullX[1]) <= (vx[1] - vx[0]) * 1e-3 ? eng(fullX[1] + off, xUnit, 4) : '';
+    const xd = xLog ? 3 : tickDigits(xt.map(t => t + off));
+    const nowLabel = live && n > 0 && Math.abs(vx[1] - fullX[1]) <= (vx[1] - vx[0]) * 1e-3 ? eng(fullX[1] + off, xUnit, Math.max(4, xd + 1)) : '';
     const nowLeft = nowLabel ? PAD_L + plotW - g.measureText(nowLabel).width : Infinity;
     for (const t of xt) {
       const px = toPx(t);
-      const label = eng(t + off, xUnit);
+      const label = eng(t + off, xUnit, xd);
       const w = g.measureText(label).width;
       const lx = Math.min(Math.max(px, PAD_L + w / 2), PAD_L + plotW - w / 2);
       if (lx - w / 2 < lastRight + 8 || lx + w / 2 > nowLeft - 8) continue;
@@ -201,6 +227,10 @@ export function WaveView(props: WaveViewProps) {
         g.fillStyle = cText; g.textAlign = 'left'; g.fillText(k ? 'B' : 'A', px + 4, PAD_T + 8);
       });
     }
+    if (ph !== null && ph >= vx[0] && ph <= vx[1]) {
+      const px = Math.round(toPx(ph)) + 0.5;
+      g.strokeStyle = css(el, '--accent'); g.lineWidth = 1.5; g.beginPath(); g.moveTo(px, PAD_T); g.lineTo(px, size.h - PAD_B); g.stroke(); g.lineWidth = 1;
+    }
     if (box) {
       g.strokeStyle = css(el, '--accent'); g.setLineDash([3, 3]);
       g.strokeRect(Math.min(box.x0, box.x1) + 0.5, Math.min(box.y0, box.y1) + 0.5, Math.abs(box.x1 - box.x0), Math.abs(box.y1 - box.y0));
@@ -209,6 +239,19 @@ export function WaveView(props: WaveViewProps) {
   });
 
   // ---------- interaction ----------
+  /** put the playhead at x (clamped to the run); when zoomed in, centre the view on it keeping the zoom */
+  function goTo(t: number) {
+    if (!n || !isFinite(t)) return;
+    const c = Math.max(fullX[0], Math.min(fullX[1], t));
+    setPh(c);
+    const zoomed = props.xRange ?? xr;
+    if (zoomed) {
+      const span = zoomed[1] - zoomed[0];
+      let a = c - span / 2, b = c + span / 2;
+      if (a < fullX[0]) { b += fullX[0] - a; a = fullX[0]; } if (b > fullX[1]) { a -= b - fullX[1]; b = fullX[1]; }
+      setXr([a, b]);
+    }
+  }
   function zoomBy(f: number, px: number) {
     const c = fx(toX(px)), a = fx(vx[0]), b = fx(vx[1]);
     let na = c - (c - a) * f, nb = c + (b - c) * f;
@@ -226,6 +269,7 @@ export function WaveView(props: WaveViewProps) {
     if (cur) {
       for (const k of [0, 1] as const) if (Math.abs(toPx(cur[k]) - mx) < 6) { drag.current = { kind: 'cur', which: k, sx: mx, sy: my, xr: vx, pane }; return; }
     }
+    if (ph !== null && Math.abs(toPx(ph) - mx) < 6) { drag.current = { kind: 'ph', sx: mx, sy: my, xr: vx, pane }; e.preventDefault(); return; }
     const pan = e.button === 1 || e.button === 2 || e.ctrlKey || e.shiftKey;
     drag.current = { kind: pan ? 'pan' : 'box', sx: mx, sy: my, xr: vx, pane };
     e.preventDefault();
@@ -233,7 +277,8 @@ export function WaveView(props: WaveViewProps) {
   const onMove = (e: MouseEvent) => {
     const d = drag.current; if (!d) return;
     const [mx, my] = local(e);
-    if (d.kind === 'cur' && cur) { const nc: [number, number] = [...cur]; nc[d.which!] = Math.max(vx[0], Math.min(vx[1], toX(mx))); setCur(nc); }
+    if (d.kind === 'ph') setPh(Math.max(vx[0], Math.min(vx[1], toX(mx))));
+    else if (d.kind === 'cur' && cur) { const nc: [number, number] = [...cur]; nc[d.which!] = Math.max(vx[0], Math.min(vx[1], toX(mx))); setCur(nc); }
     else if (d.kind === 'pan') {
       const span = fx(d.xr[1]) - fx(d.xr[0]), dx = ((mx - d.sx) / plotW) * span;
       setXr([ifx(fx(d.xr[0]) - dx), ifx(fx(d.xr[1]) - dx)]);
@@ -283,7 +328,7 @@ export function WaveView(props: WaveViewProps) {
           const top = Math.max(4, Math.min(hov[1] + 12, size.h - 26 - 19 * (Math.min(allSeries.length, TIP_ROWS + 1) + 1)));
           return (
             <div class={'wave-tip' + (flip ? ' flip' : '')} style={{ left: `${flip ? hov[0] - 12 : hov[0] + 12}px`, top: `${top}px` }} aria-hidden="true">
-              <div class="wt-x">{eng(tx + off, xUnit, 4)}</div>
+              <div class="wt-x">{eng(tx + off, xUnit, rd)}</div>
               {allSeries.slice(0, TIP_ROWS).map(({ s, ci }) => {
                 const v = interpAt(x, s.values, tx);
                 return <div key={s.name + ci} class="wt-row"><i style={{ background: seriesColor(host.current ?? document.body, s, ci) }} /><span>{s.name}</span><b>{isFinite(v) ? eng(v, s.unit, 4) : '–'}</b></div>;
@@ -292,8 +337,39 @@ export function WaveView(props: WaveViewProps) {
             </div>
           );
         })()}
+        {ph !== null && ph >= vx[0] && ph <= vx[1] && n > 0 && allSeries.length > 0 && (() => {
+          const px = toPx(ph), flip = px > size.w - 230;
+          return (
+            <div class={'wave-tip pinned' + (flip ? ' flip' : '')} style={{ left: `${flip ? px - 8 : px + 8}px`, top: `${PAD_T + 4}px` }} aria-label="Values at the playhead">
+              <div class="wt-x">{eng(ph + off, xUnit, rd)}</div>
+              {allSeries.slice(0, TIP_ROWS).map(({ s, ci }) => {
+                const v = interpAt(x, s.values, ph);
+                return <div key={s.name + ci} class="wt-row"><i style={{ background: seriesColor(host.current ?? document.body, s, ci) }} /><span>{s.name}</span><b>{isFinite(v) ? eng(v, s.unit, 4) : '–'}</b></div>;
+              })}
+              {allSeries.length > TIP_ROWS && <div class="wt-row"><span>… {allSeries.length - TIP_ROWS} more (cursors list them all)</span></div>}
+            </div>
+          );
+        })()}
         {n === 0 && <div class="wave-empty">No data yet. Run an analysis to see waveforms.</div>}
       </div>
+      {props.scrub && !xLog && n > 1 && (
+        <div class="wave-scrub">
+          <label for="ws-time">Go to</label>
+          <input id="ws-time" class="ws-t" spellcheck={false} placeholder="time, e.g. 65.5m"
+            value={phText ?? (ph !== null ? eng(ph + off, xUnit, rd).replace(/\u2060/g, '') : '')}
+            title="Type a time and press Enter: the playhead goes there and the view centres on it"
+            onInput={e => setPhText((e.target as HTMLInputElement).value)}
+            onKeyDown={e => {
+              if (e.key === 'Enter') { const v = parseEng((e.target as HTMLInputElement).value.replace(/[\u2060\u2009\s]/g, '')); if (isFinite(v)) goTo(v - off); setPhText(null); }
+              else if (e.key === 'Escape') setPhText(null);
+            }}
+            onBlur={() => setPhText(null)} />
+          <input class="ws-r" type="range" aria-label="Scrub through the run" min={fullX[0]} max={fullX[1]} step={(fullX[1] - fullX[0]) / 4000 || 1e-12}
+            value={ph ?? fullX[0]} onInput={e => goTo(Number((e.target as HTMLInputElement).value))} />
+          <span class="ws-end">{eng(fullX[1] + off, xUnit, 4)}</span>
+          {ph !== null && <button class="ws-x" title="Remove the playhead" aria-label="Remove the playhead" onClick={() => setPh(null)}>×</button>}
+        </div>
+      )}
       </div>
       {showRead && cur && (
         <div class="wave-read" aria-label="Cursor readout">
@@ -301,7 +377,7 @@ export function WaveView(props: WaveViewProps) {
           <table>
             <thead><tr><th>Cursor</th><th>A</th><th>B</th><th>Δ</th></tr></thead>
             <tbody>
-              <tr><td>{xUnit === 's' ? 'Time' : xUnit === 'Hz' ? 'Freq' : 'X'}</td><td>{eng(cur[0] + off, xUnit, 4)}</td><td>{eng(cur[1] + off, xUnit, 4)}</td><td>{eng(cur[1] - cur[0], xUnit, 4)}</td></tr>
+              <tr><td>{xUnit === 's' ? 'Time' : xUnit === 'Hz' ? 'Freq' : 'X'}</td><td>{eng(cur[0] + off, xUnit, rd)}</td><td>{eng(cur[1] + off, xUnit, rd)}</td><td>{eng(cur[1] - cur[0], xUnit, 4)}</td></tr>
               {xUnit === 's' && <tr><td>1/Δ</td><td /><td /><td>{eng(1 / Math.abs(cur[1] - cur[0] || 1e-30), 'Hz')}</td></tr>}
               {allSeries.map(({ s, ci }) => {
                 const a = interpAt(x, s.values, cur[0]), b = interpAt(x, s.values, cur[1]);
