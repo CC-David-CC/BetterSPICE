@@ -80,13 +80,15 @@ ${bullets([
 <p><b>+ Scope</b>, or <b>New scope</b> in the right-click menu, adds a scope below. Click a scope to make it the target: new probes go there. Removing a scope moves its traces to the scope above it. Which scope each probe is on is saved in the circuit, so a file with probes on scope 3 opens with three scopes.</p>
 <p>With <b>Link time axes</b> on (the chain button in the dock header, on by default), zooming, panning or resetting any scope moves every scope to the same time window, so related signals line up. Turn it off to zoom each scope on its own. <b>Fit</b> returns every scope to the full window.</p>
 <h3>Scrubbing a paused run</h3>
-<p>Pause the simulation (${k('Space')} or <b>Pause</b>) and one <b>Go to</b> bar appears below all the scopes, with the time range of the scope history at its ends.</p>
+<p>Pause the simulation (${k('Space')} or <b>Pause</b>) and one <b>Go to</b> bar appears below all the scopes. Its ends are the start of the run (0 s after Restart or Clear) and the time you paused. While running, the scopes show only the last screen of time; once paused they hold the whole run, so you can scrub or zoom out back to the start.</p>
 ${fig('scope-scrub', 'A paused run: the Go to bar under the scopes and the orange playhead with the value of each trace.')}
 ${bullets([
   'Type a time in the box, for example <code>65.5m</code> or <code>65.5 ms</code>, and press Enter, or drag the slider through the run.',
   'An orange playhead marks that time on every scope, with a box listing the value of each trace there.',
   'When the scopes are zoomed in and linked, they centre on the playhead and keep their zoom, so you can step through the run in detail.',
-  'Drag the playhead line on any plot to move it. The × at the end of the bar removes it. Pressing Run again removes it too.',
+  'The view stays on what you were looking at when you paused. Double-click a plot, or zoom out, to see the whole run.',
+  'A very long run keeps all of it at a coarser spacing: once it holds 262,144 points per trace it drops every other point, so short spikes from early in the run can be thinner than they were live.',
+  'Drag the playhead line on any plot to move it. The × at the end of the bar removes it. Pressing Run again removes it and the scopes follow the run again.',
 ])}
 ${example('Step through an overload', ['Open a circuit with a load step and press ' + k('Space') + ' a little after the step.', 'Wheel-zoom one scope until the step fills the window: all scopes follow.', 'Type the step time in <b>Go to</b> and press Enter, then drag the slider a little either side.'], 'Every scope centres on the step, and the playhead boxes show the voltages and currents at each instant.')}
 <h3>The scope menu</h3>

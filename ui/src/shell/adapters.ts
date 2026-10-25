@@ -145,8 +145,20 @@ S.traces.subscribe(() => {
 // A fresh wrapper object is still returned each time so the view redraws.
 let xBuf = new Float64Array(0);
 let vBufs: Float64Array[] = [];
+let hxBuf = new Float64Array(0);
 export const scope = computed(() => {
   const tr = tracesSlow.value;
+  // paused: the whole run since Restart / Clear, so the scrub and zoom-out reach t = 0 (running: the ring window)
+  const hs = S.history;
+  if (!S.running.value && hs.n > tr.store.count && hs.v.length === tr.probes.length) {
+    const st = tr.store, n = hs.n;
+    // same time origin as the running view (the ring's newest sample), so a zoomed view stays put on pause
+    const tEnd = st.count ? st.t[(st.head - 1 + st.H) % st.H] : hs.t[n - 1];
+    if (hxBuf.length !== n) hxBuf = new Float64Array(n);
+    for (let k = 0; k < n; k++) hxBuf[k] = hs.t[k] - tEnd;
+    const series: Trace[] = tr.probes.map((p, j) => ({ name: p.label, unit: p.kind === 'i' ? 'A' : 'V', color: TRV[j % TRV.length], values: Float64Array.from(hs.v[j].subarray(0, n)), dt: (hs.t[n - 1] - hs.t[0]) / Math.max(1, n - 1), scope: Math.max(0, Math.floor(Number(p.scope) || 0)) }));
+    return { x: hxBuf, series, window: tr.window, tEnd };
+  }
   const st = tr.store, n = st.count, H = st.H;
   if (xBuf.length !== n) xBuf = new Float64Array(n);
   if (vBufs.length !== tr.probes.length || (vBufs[0] && vBufs[0].length !== n)) vBufs = tr.probes.map(() => new Float64Array(n));

@@ -70,6 +70,28 @@ const H = 2400;
 function newStore(n: number): TraceStore { return { H, t: new Float64Array(H), v: Array.from({ length: n }, () => new Float64Array(H).fill(NaN)), head: 0, count: 0 }; }
 export const traces = signal<Traces>({ probes: doc.peek().probes, store: newStore(doc.peek().probes.length), window: (doc.peek().sim.speed || 0.01) * 6, version: 0 });
 
+/** The whole run since the last Restart / Clear, for the paused scope (scrub and zoom out to t = 0). It takes every
+ *  `stride`-th scope sample; when full it drops every other sample and doubles the stride, so a long run keeps its
+ *  start at a coarser spacing instead of losing it. Same probe order as `traces`. */
+export interface TraceHistory { t: Float64Array; v: Float32Array[]; n: number; stride: number; skip: number }
+const HIST_MAX = 1 << 18;
+function newHistory(n: number): TraceHistory { return { t: new Float64Array(HIST_MAX), v: Array.from({ length: n }, () => new Float32Array(HIST_MAX).fill(NaN)), n: 0, stride: 1, skip: 0 }; }
+export let history: TraceHistory = newHistory(doc.peek().probes.length);
+function histPush(t: number, vals: (j: number) => number) {
+  const hs = history;
+  if (hs.skip > 0) { hs.skip--; return; }
+  hs.skip = hs.stride - 1;
+  if (hs.n === HIST_MAX) {
+    const half = HIST_MAX >> 1;
+    for (let k = 0; k < half; k++) hs.t[k] = hs.t[2 * k];
+    for (const a of hs.v) { for (let k = 0; k < half; k++) a[k] = a[2 * k]; a.fill(NaN, half); }
+    hs.n = half; hs.stride *= 2; hs.skip = hs.stride - 1;
+  }
+  hs.t[hs.n] = t;
+  for (let j = 0; j < hs.v.length; j++) hs.v[j][hs.n] = vals(j);
+  hs.n++;
+}
+
 /* ------------------------------------------------------------ engine (worker) */
 let seq = 0;
 let wireBuf: Float64Array = new Float64Array(0);
@@ -251,6 +273,7 @@ function ingestRows(m: FrameMsg) {
     }
     s.head = (h + 1) % H;
     s.count = Math.min(s.count + 1, H);
+    histPush(t, j => (s.v[j] ? s.v[j][h] : NaN));
   }
 }
 
@@ -431,6 +454,7 @@ export async function useEngine(prefer?: 'js' | 'wasm') {
 export function clearTraces() { resetTraces(); }
 function resetTraces() {
   const d = engineDoc;
+  history = newHistory(d.probes.length);
   traces.value = { probes: d.probes, store: newStore(d.probes.length), window: traces.peek().window, version: traces.peek().version + 1 };
   nextSample = 0;
 }
@@ -438,6 +462,8 @@ function syncProbes(d: BscDoc) {
   const t = traces.peek();
   if (t.probes === d.probes) return;
   const old = new Map(t.probes.map((p, i) => [p.label, t.store.v[i]]));
+  const oldH = new Map(t.probes.map((p, i) => [p.label, history.v[i]]));
+  history = { ...history, v: d.probes.map(p => oldH.get(p.label) || new Float32Array(HIST_MAX).fill(NaN)) };
   const v = d.probes.map(p => old.get(p.label) || new Float64Array(H).fill(NaN));
   traces.value = { probes: d.probes, store: { ...t.store, v }, window: t.window, version: t.version + 1 };
 }
