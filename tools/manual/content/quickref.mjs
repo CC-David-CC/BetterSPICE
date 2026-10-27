@@ -1,0 +1,201 @@
+// Part IV, Quick reference: the one-page card, the keyboard shortcuts by task, and the glossary.
+// Keys come from docs/HOTKEYS.md (generated from the app), so the card cannot drift from the app: a curated key that
+// HOTKEYS.md no longer has is reported by the build and left off the card.
+import { readFileSync, existsSync } from 'node:fs';
+import path from 'node:path';
+import { root, tbl, k, act, m, ref, pref, idx, esc } from '../lib.mjs';
+import { DIAG } from './fix.mjs';
+
+function hotkeys() {
+  const f = path.join(root, 'docs', 'HOTKEYS.md');
+  if (!existsSync(f)) return [];
+  return readFileSync(f, 'utf8').split(/\r?\n/).filter(l => /^\| `/.test(l)).map(l => l.split('|').slice(1, -1).map(c => c.trim()))
+    .map(([key, action, scope, menu]) => ({ key: key.replace(/`/g, ''), action, scope, menu }));
+}
+const HK = hotkeys();
+const GESTURE = /click|drag|wheel|pinch|scroll|middle|arrow keys/i;
+const keyCell = key => GESTURE.test(key) ? act(key) : k(key);
+export const missingKeys = [];
+const look = (key, label) => {
+  const h = HK.find(x => x.key === key && !/placing|selection/.test(x.scope));
+  if (!h) { missingKeys.push(key); return ''; }
+  return `<span>${k(key)}</span><span>${label ?? esc(h.action.replace(/…$/, ''))}</span>`;
+};
+const CARD_KEYS = [
+  ['Place', [['R'], ['C'], ['L'], ['D'], ['Q'], ['M'], ['U', 'Op-amp'], ['V'], ['A', 'Sine source'], ['G'], ['W'], ['N'], ['P', 'Probe'], ['Esc', 'Stop placing, Select tool']]],
+  ['Edit', [['Ctrl+Z'], ['Ctrl+Y'], ['Ctrl+R', 'Rotate (also while placing)'], ['Ctrl+E', 'Mirror'], ['Del'], ['Ctrl+D'], ['Ctrl+C'], ['Ctrl+V'], ['Ctrl+M', 'Assign model'], ['Ctrl+G', 'Make a sheet from the selection']]],
+  ['Run the live simulation', [['Space', 'Run / Pause'], ['.', 'Step one timestep'], ['Ctrl+Shift+Backspace', 'Reset to t = 0'], ['1', '1 ms per second'], ['2', '10 ms per second'], ['3', '100 ms per second'], ['4', 'Real time']]],
+  ['Simulate and analyse', [['F5', 'Simulate (transient)'], ['F6', 'Simulation setup'], ['F7', 'AC sweep'], ['Shift+F7', 'Parameter step'], ['F8', 'DC sweep'], ['F9', 'Operating point'], ['Shift+F8', 'FFT'], ['Ctrl+F5', 'Run the last analysis again']]],
+  ['View and find', [['Ctrl+1', 'Schematic'], ['Ctrl+2', 'Analysis view'], ['Ctrl+3', 'Split'], ['F', 'Zoom to fit'], ['/', 'Search the library'], ['Ctrl+K', 'Command palette'], ['E', 'Examples'], ['Alt+1', 'Scope tab'], ['Alt+4', 'Diagnostics tab'], ['?', 'Every shortcut']]],
+  ['Files', [['Ctrl+N', 'New circuit'], ['Ctrl+O', 'Open'], ['Ctrl+S', 'Save'], ['Ctrl+I', 'Import KiCad or EasyEDA Pro'], ['Ctrl+Shift+G', 'Report'], ['Ctrl+Shift+N', 'Part Wizard']]],
+];
+const CARD_CODES = ['E_NO_GROUND', 'E_FLOATING_NET', 'E_VSRC_LOOP', 'E_NEWTON', 'E_TIMESTEP', 'E_PARAM', 'W_NO_MODEL', 'E_NGSPICE_MISSING'];
+const FIX1 = Object.fromEntries(DIAG.flatMap(([, rows]) => rows).map(([c, , f]) => [c, f]));
+const card = () => {
+  const keysBlock = ([g, list]) => `<h4>${g}</h4><div class="keys">${list.map(([key, label]) => look(key, label)).join('')}</div>`;
+  return `
+<p class="small dim">Print this page and the next on one sheet. Every line is in the chapters that follow, and the keys are read from the app's own list.</p>
+<div class="card"><div class="grid">
+  <div>${CARD_KEYS.slice(0, 2).map(keysBlock).join('')}</div>
+  <div>${CARD_KEYS.slice(2, 4).map(keysBlock).join('')}</div>
+  <div>${CARD_KEYS.slice(4).map(keysBlock).join('')}
+    <h4>Mouse</h4><div class="keys"><span>${act('Drag from a pin')}</span><span>Draw a wire</span><span>${act('Double-click a part')}</span><span>Assign model</span><span>${act('Double-click a value')}</span><span>Edit it in place</span><span>${act('Right-click')}</span><span>Part or net menu</span><span>${act('Wheel')}</span><span>Zoom at the pointer</span><span>${act('Middle-drag')}</span><span>Pan</span></div>
+  </div>
+</div></div>
+<div class="card" style="break-before:page"><div class="grid">
+  <div><h4>Typing numbers</h4>${tbl(['Type', 'Means'], [['<code>4k7</code>, <code>4.7k</code>', '4 700'], ['<code>100n</code>', '100 × 10⁻⁹'], ['<code>2u2</code>, <code>2.2µ</code>', '2.2 × 10⁻⁶'], ['<code>10m</code>', '0.01 (milli)'], ['<code>1Meg</code>, <code>1M</code>', '1 000 000 in fields'], ['<code>1R5</code>', '1.5'], ['<code>10 kΩ</code>, <code>5V</code>', 'units are ignored']])}
+  <p>On the command line and in netlists <code>1M</code> is milli. Write <code>1Meg</code> everywhere.</p>
+  <h4>Files</h4>${tbl(['File', 'Holds'], [['<code>.bsc</code>', 'A circuit, with probes and settings'], ['<code>.bspart</code>', 'A part from a datasheet'], ['<code>.bssym</code>', 'A schematic symbol'], ['<code>.cir</code>', 'An exported ngspice netlist']])}</div>
+  <div><h4>Signs on screen</h4>${tbl(['You see', 'Means'], [['<b>Running</b> / <b>Paused</b>', 'Live simulation on or paused. ' + k('Space') + '.'], ['Red <b>Halted</b>', 'Stopped on an error. Click it.'], ['<b>Live MNA · WASM</b>', 'Fast live engine'], ['<b>Live MNA · JS</b>', 'Slower fallback, same results'], ['<b>ngspice 47 ready</b>', 'Vendor models can run'], ['Red or amber badge', 'Errors or warnings: ' + k('Alt+4')]])}
+  <h4>Voltage colours</h4><p>Default: positive green, negative red, zero grey, current dots yellow. ${k('Ctrl+Shift+K')} switches to orange and blue.</p>
+  <h4>Which result to trust</h4><p>Live shows. Simulate (${k('F5')}) measures, with vendor models in ngspice or PSpice for TI.</p></div>
+  <div><h4>Codes you will meet</h4>${tbl(['Code', 'Fix'], CARD_CODES.map(c => [`<code>${c}</code>`, FIX1[c] ?? '']))}
+  <h4>When stuck</h4><p>${ref('trouble')}. ${ref('diagnostics')}. ${ref('tasks', 'Task index')}.</p></div>
+</div></div>`;
+};
+
+// ------------------------------------------------------------------ shortcuts by task
+const TASK_GROUPS = [
+  ['Place parts and draw', h => h.menu === 'Place' || /^Place /.test(h.action)],
+  ['Select and edit', h => h.menu === 'Edit' || /Nudge/.test(h.action)],
+  ['Run the live simulation', h => h.menu === 'Simulate' && !/^F[56]$/.test(h.key)],
+  ['Simulate and analyse', h => h.menu === 'Analysis' || /^F[56]$/.test(h.key)],
+  ['View, panes and windows', h => h.menu === 'View'],
+  ['Files', h => h.menu === 'File'],
+  ['Tools, examples and help', h => ['Tools', 'Examples', 'Help'].includes(h.menu)],
+  ['Dialogs and the editor', h => true],
+];
+const shortcuts = () => {
+  const keys = HK.filter(h => !GESTURE.test(h.key) || /^Arrow keys$/.test(h.key));
+  const gestures = HK.filter(h => GESTURE.test(h.key) && !/^Arrow keys$/.test(h.key));
+  const used = new Set();
+  const groups = TASK_GROUPS.map(([g, test]) => [g, keys.filter(h => !used.has(h) && test(h) && used.add(h))]);
+  return `
+<p class="lead">Every key the app knows, grouped by what you are doing. The list is read from <code>docs/HOTKEYS.md</code>, which the app generates. ${k('?')} shows the same list in the app.</p>
+<p>Editor keys act on the schematic canvas. Shell keys work everywhere outside text fields. While you type in a field, only Ctrl combinations, F-keys and ${k('Esc')} reach the app. While a dialog or menu is open, only ${k('Esc')} and ${k('Ctrl+K')} do. Keys are matched by letter, so they work on any keyboard layout. In the browser version on a Mac, ${k('Cmd')} works wherever this manual says ${k('Ctrl')}.</p>
+${groups.filter(([, l]) => l.length).map(([g, list]) => `<h3>${g}</h3>${tbl(['Key', 'Action', 'Where it works'], list.map(h => [keyCell(h.key), esc(h.action), `<span class="small dim">${esc(h.scope)}</span>`]), 'keys')}`).join('')}
+<h3>Mouse on the canvas</h3>
+${tbl(['Gesture', 'Result'], [
+  ...gestures.map(h => [act(h.key), esc(h.action)]),
+  [act('Click'), 'Select. ' + k('Shift') + ' or ' + k('Ctrl') + ' toggles in the selection.'],
+  [act('Drag on empty canvas'), 'Box select. Left to right: fully inside. Right to left: touching.'],
+  [act('Drag a part'), 'Move the selection.'],
+  [act('Hold Space and drag'), 'Pan. A short tap of ' + k('Space') + ' runs or pauses.'],
+  [act('Click a switch'), 'Toggle it while running.'],
+], 'keys')}
+<h3>Mouse in plots</h3>
+${tbl(['Gesture', 'Result'], [[act('Hold the pointer over a plot'), 'Read every trace.'], [act('Drag'), 'Box zoom.'], [act('Wheel'), 'Zoom in time.'], [act('Ctrl-drag, Shift-drag, right-drag or middle-drag'), 'Pan.'], [act('Double-click'), 'Reset the zoom.'], [act('Drag a cursor line'), 'Move cursor A or B.']], 'keys')}
+<h3>Mouse in the logic analyzer</h3>
+${tbl(['Gesture', 'Result'], [[act('Click'), 'Cursor A.'], [act('Shift-click'), 'Cursor B.'], [act('Wheel'), 'Zoom.'], [act('Drag'), 'Pan.'], [act('Double-click'), 'Follow live again.']], 'keys')}
+`;
+};
+
+// ------------------------------------------------------------------ glossary
+const G = [
+  ['AC sweep', 'A small-signal analysis that plots gain and phase against frequency around the DC operating point. Key ' + k('F7') + '.', 'analyses#AC sweep'],
+  ['Activity', 'The dock tab that logs every edit and run, by you or an AI agent. ' + k('Alt+5') + '.', 'scope#Activity'],
+  ['AI agent', 'A program such as Claude Code that edits and simulates the open circuit through the bspice MCP server.', 'agents'],
+  ['Analysis view', 'The area that shows the result of the last analysis: plots, cursors, the operating point table. ' + k('Ctrl+2') + '.', 'analysis-view'],
+  ['Approximate', 'The class of behavioural device models, measured against a vendor model or a reference circuit.', 'concepts#Exact and approximate'],
+  ['Badge', 'A small count, such as the number of errors on the status bar\'s Diagnostics item.', 'tour#Signs of state'],
+  ['BetterSPICE engine', 'The built-in solver that Simulate uses for circuits without vendor model files. In the browser it runs as WebAssembly.', 'accurate#Which engine runs'],
+  ['Bode plot', 'Gain in dB and phase in degrees against frequency on a log axis: the result of an AC sweep.', 'analyses#AC sweep'],
+  ['Bus', 'A thick line that stands for a group of signals. The member wires carry the connections.', 'sheets#Buses'],
+  ['Catalogue', 'The searchable set of vendor models inside the library, each run in a test circuit before it was listed.', 'catalogue'],
+  ['Class', 'Exact or approximate: how closely a device type matches ngspice, shown in every device table.', 'concepts#Exact and approximate'],
+  ['Command palette', 'A search box over every command, part and model. ' + k('Ctrl+K') + '.', 'menus#Command palette'],
+  ['Convergence', 'The solver finding a consistent set of voltages at an instant. When it cannot, you get E_NEWTON or E_TIMESTEP.', 'trouble#Red Halted, a red badge, or a diagnostic code'],
+  ['Current dots', 'Moving dots on wires whose speed shows the current. Display only.', 'live#Current dots'],
+  ['Cursor', 'One of two vertical lines, A and B, that read values and the time between them on a plot.', 'scope#Cursors'],
+  ['DC operating point', 'The steady DC state of the circuit: every net voltage and part current. Key ' + k('F9') + '.', 'analyses#Operating point'],
+  ['DC sweep', 'An analysis that steps one source slowly and plots the steady result. Key ' + k('F8') + '.', 'analyses#DC sweep'],
+  ['Diagnostic', 'A coded report of a problem: severity, code, a message naming the part and net, and the fix.', 'diagnostics'],
+  ['Dock', 'The tabbed area under the canvas: Scope, Bode, FFT, Logic, Console, Diagnostics, Activity.', 'tour'],
+  ['Draft · typical values', 'What the inspector shows for a part with no model: it simulates with built-in typical values.', 'concepts#Parts, models and where a value comes from'],
+  ['E_ code', 'An error diagnostic. The run stops until you fix it.', 'diagnostics'],
+  ['Encrypted model', 'A vendor model that Cadence encrypted, so only PSpice can read it. Mostly Texas Instruments parts.', 'accurate#PSpice for encrypted models'],
+  ['Exact', 'The class of devices that use the same equations as ngspice and are compared with it signal by signal.', 'concepts#Exact and approximate'],
+  ['FFT', 'A spectrum computed from a waveform. The FFT analysis uses a transient. The FFT tab shows a live trace.', 'analyses#FFT'],
+  ['Fitted model', 'A behavioural model whose parameters were measured by running a vendor model. The live simulation uses it for vendor chips.', 'models#How models run'],
+  ['Floating net', 'A net with no DC path to ground, for example between two capacitors. E_FLOATING_NET.', 'trouble#Red Halted, a red badge, or a diagnostic code'],
+  ['Follow AI', 'The switch that makes your view follow what an AI agent touches. ' + k('Ctrl+Shift+F') + '.', 'agents#What you see while an agent works'],
+  ['Gear', 'An integration method that damps ringing in stiff circuits. Chosen on the Transient tab.', 'analyses#Transient'],
+  ['Global label', 'A net name that joins nets on every sheet. ' + k('Shift+N') + '.', 'drawing#Labels, flags and ground'],
+  ['gmin', 'A tiny conductance to ground the solver adds when a DC point is hard to find.', 'analyses#Operating point'],
+  ['Ground', 'Net 0, the 0 V reference every voltage is measured from. Every circuit needs one. ' + k('G') + '.', 'concepts#Nets and ground'],
+  ['Halted', 'The state of the live simulation after an error it cannot get past. Click the red Halted button.', 'live#Halted'],
+  ['Hierarchical sheet', 'A block of the circuit inside a box with ports, opened by double-click.', 'sheets'],
+  ['ic', 'A part parameter that sets the initial voltage of a capacitor or current of an inductor at t = 0.', 'dev-passive'],
+  ['Inspector', 'The pane on the right that shows and edits the selected part.', 'inspector'],
+  ['Library', 'The left pane: every placeable part type and every model, in families.', 'library'],
+  ['Live engine', 'The solver behind the live simulation: Live MNA · WASM, or · JS as a fallback.', 'live'],
+  ['Live simulation', 'The simulation that runs all the time while you draw, colouring wires and moving dots.', 'live'],
+  ['Margins strip', 'The line above an AC result with the −3 dB points, crossovers and phase and gain margins.', 'analyses#AC sweep'],
+  ['max step', 'The largest timestep a Simulate run may take. The Transient tab calls it Maximum timestep.', 'analyses#Transient'],
+  ['MCP', 'Model Context Protocol: how AI agents connect to BetterSPICE through bspice mcp.', 'agents'],
+  ['MNA', 'Modified nodal analysis: the method both engines use to write the circuit equations.', 'live'],
+  ['Model', 'The description of how a part behaves that an engine simulates.', 'models'],
+  ['Model card', 'A one-line SPICE model (.model) for a diode, transistor or JFET.', 'models#How models run'],
+  ['My parts', 'Your own parts and symbols, at the top of the library.', 'symbols#My parts'],
+  ['Net', 'A set of pins joined by wires, labels or flags, all at one voltage.', 'concepts#Nets and ground'],
+  ['Net label', 'A name on a wire. Labels with the same name on a sheet are one net. ' + k('N') + '.', 'drawing#Labels, flags and ground'],
+  ['Newton iteration', 'The repeated solving the engines do at each instant until the voltages agree.', 'live'],
+  ['ngspice', 'The open-source SPICE simulator that Simulate uses for vendor model files. Ships with the desktop app.', 'accurate#ngspice and vendor models'],
+  ['Parameter step', 'An analysis repeated once per value of one parameter, curves overlaid. ' + k('Shift+F7') + '.', 'analyses#Parameter step'],
+  ['Part', 'What you place on the sheet, such as R1 or U2.', 'concepts#Parts, models and where a value comes from'],
+  ['Part file', 'A .bspart file: a real part with datasheet values, pins and an optional model.', 'files#Part files (.bspart)'],
+  ['Part Wizard', 'The seven-step dialog that makes a part file from a datasheet. ' + k('Ctrl+Shift+N') + '.', 'wizard'],
+  ['Pill', 'A state label at the top of the canvas: Running, Paused or Halted.', 'tour#Signs of state'],
+  ['Power flag', 'A named supply symbol such as VCC that joins every flag of that name. ' + k('Shift+G') + '.', 'drawing#Labels, flags and ground'],
+  ['Probe', 'A measurement point you place and save: a net voltage, a pin voltage or a part current. ' + k('P') + '.', 'scope#Adding probes'],
+  ['PSpice for TI', 'Texas Instruments\' free PSpice, which Simulate runs hidden for encrypted models.', 'accurate#PSpice for encrypted models'],
+  ['Quick model', 'A model fitted to a few datasheet numbers. ' + k('Ctrl+Shift+M') + '.', 'models#Quick model tab'],
+  ['Scope', 'The live plot of your probes in the dock, like an oscilloscope.', 'scope#The scope'],
+  ['Sheet port', 'A connection inside a hierarchical sheet to a pin of its symbol in the parent. ' + k('Alt+P') + '.', 'sheets#Ports and global labels'],
+  ['SI prefix', 'A letter that scales a number: f, p, n, u (µ), m, k, Meg, G, T.', 'inspector#Typing numbers'],
+  ['Simulate', 'The command (' + k('F5') + ') that runs a transient you can measure, with vendor models where there are any. Also the analyses.', 'accurate'],
+  ['Split view', 'The schematic on top and the Analysis view below. ' + k('Ctrl+3') + '.', 'window#Views'],
+  ['Status bar', 'The line at the bottom: engines, timestep, diagnostics badge and a hint.', 'window#The status bar in detail'],
+  ['Subcircuit', 'A SPICE model built from other elements (.subckt), as vendors ship for op-amps and regulators.', 'models#How models run'],
+  ['Symbol', 'The drawing of a part on the schematic, with its pins. Stored in .bssym files.', 'symbols'],
+  ['Timebase', 'How much circuit time the live simulation covers per real second. Not time per division.', 'live#Timebase and speed'],
+  ['Timestep', 'The length of one solver step. The live engine uses a fixed one, Simulate an adaptive one up to max step.', 'live#Timebase and speed'],
+  ['Transient', 'An analysis through time from t = 0 to the stop time. Simulate (' + k('F5') + ') runs one.', 'analyses#Transient'],
+  ['uic', 'Use initial conditions: start a transient from the ic values instead of the DC operating point.', 'accurate#Settings saved in the circuit'],
+  ['Vendor model', 'A model file from a part\'s manufacturer, such as TI or ADI, run in ngspice or PSpice.', 'catalogue'],
+  ['W_ code', 'A warning diagnostic. The run continues.', 'diagnostics'],
+];
+export const GLOSSARY_COUNT = G.length;
+const glossary = () => `
+<p class="lead">The words this manual uses with a set meaning. Each entry ends with where it is explained.</p>
+<dl class="gloss">${G.map(([t, d, r]) => `<div><dt>${idx(t + '>glossary')}${esc(t)}</dt><dd>${d} <span class="gref">p.&nbsp;${pref(r)}</span></dd></div>`).join('')}</dl>
+`;
+
+// ------------------------------------------------------------------ synonyms for the index (reader's words to the manual's)
+export const SYNONYMS = [
+  ['frequency response', 'AC sweep', 'analyses#AC sweep'], ['Bode', 'AC sweep', 'analyses#AC sweep'], ['bias point', 'DC operating point', 'analyses#Operating point'],
+  ['quiescent point', 'DC operating point', 'analyses#Operating point'], ['stability', 'phase margin', 'howto-sim#Find the frequency response and the phase margin'],
+  ['phase margin', 'AC sweep, margins strip', 'analyses#AC sweep'], ['gain margin', 'AC sweep, margins strip', 'analyses#AC sweep'],
+  ['oscilloscope', 'scope', 'scope#The scope'], ['component', 'part', 'concepts#Parts, models and where a value comes from'], ['node', 'net', 'concepts#Nets and ground'],
+  ['earth', 'ground', 'concepts#Nets and ground'], ['0 V', 'ground', 'concepts#Nets and ground'], ['subckt', 'subcircuit', 'models#How models run'],
+  ['.model', 'model card', 'models#How models run'], ['did not converge', 'E_NEWTON', 'trouble#Red Halted, a red badge, or a diagnostic code'],
+  ['convergence failure', 'E_NEWTON, E_TIMESTEP', 'trouble#Red Halted, a red badge, or a diagnostic code'], ['timestep too small', 'E_TIMESTEP', 'trouble#Models and the library'],
+  ['singular matrix', 'E_SINGULAR', 'diagnostics'], ['error codes', 'diagnostics', 'diagnostics'], ['speed', 'timebase', 'live#Timebase and speed'],
+  ['time per division', 'timebase', 'live#Timebase and speed'], ['waveform viewer', 'Analysis view', 'analysis-view'], ['results window', 'Analysis view', 'analysis-view'],
+  ['bottom panel', 'dock', 'tour'], ['hotkeys', 'keyboard shortcuts', 'shortcuts'], ['keyboard', 'keyboard shortcuts', 'shortcuts'], ['settings', 'there is no settings dialog; see window', 'window#Themes and colours'],
+  ['preferences', 'there is no settings dialog; see window', 'window#Themes and colours'], ['ripple', 'check a power supply', 'howto-sim#Check a power supply: start-up, load step and ripple'],
+  ['overshoot', 'check a power supply', 'howto-sim#Check a power supply: start-up, load step and ripple'], ['settling time', 'Simulate', 'concepts#When to trust which result'],
+  ['THD', 'FFT', 'howto-sim#See the spectrum and distortion of a signal'], ['harmonic distortion', 'FFT', 'howto-sim#See the spectrum and distortion of a signal'],
+  ['worst case', 'parameter step', 'howto-sim#Check a circuit across component tolerances'], ['Monte Carlo', 'parameter step (no Monte Carlo analysis)', 'howto-sim#Check a circuit across component tolerances'],
+  ['LTspice', 'vendor models; import', 'catalogue#Dialects and conversion'], ['HSPICE', 'vendor models', 'catalogue#Dialects and conversion'], ['OrCAD', 'PSpice for TI', 'accurate#PSpice for encrypted models'],
+  ['Cadence', 'PSpice for TI', 'accurate#PSpice for encrypted models'], ['KiCad', 'import', 'import'], ['EasyEDA', 'import', 'import'], ['Claude', 'AI agent', 'agents'],
+  ['scripting', 'command line; control blocks', 'cli'], ['hierarchy', 'hierarchical sheet', 'sheets'], ['schematic symbol', 'symbol', 'symbols'],
+  ['datasheet', 'Part Wizard; Quick model', 'wizard'], ['crash', 'autosave and recovery', 'window#Autosave and recovery'], ['dark mode', 'themes', 'window#Themes and colours'],
+  ['light mode', 'themes', 'window#Themes and colours'], ['print', 'export image; report', 'export'], ['Halted', 'troubleshooting', 'trouble#Red Halted, a red badge, or a diagnostic code'],
+];
+
+export const QUICKREF = { id: 'p4', roman: 'IV', title: 'Quick reference', blurb: 'The one-sheet card, every keyboard shortcut grouped by task, and a glossary of the words this manual uses.', chapters: [
+  { key: 'card', title: 'Quick reference card', short: 'Card', kind: 'lookup', body: card, indexHeadings: false, minitoc: false },
+  { key: 'shortcuts', title: 'Keyboard shortcuts by task', short: 'Keyboard shortcuts', kind: 'lookup', body: shortcuts, indexHeadings: 'sub' },
+  { key: 'glossary', title: 'Glossary', kind: 'lookup', body: glossary, indexHeadings: false, minitoc: false },
+] };

@@ -40,7 +40,7 @@ ${params([
   ['Set / reset voltage', 'vpick', 'V', '0.75 x vcoil', '> 0', D, ''], ['Set time', 't_op', 's', '3 ms', '≥ 0', D, 'Also the reset time.'],
   ['Minimum pulse width', 'pulse_min', 's', '10 ms', '≥ 0', D, 'A switch on a shorter pulse warns <code>W_LATCH_MARGIN</code>.'],
   ['Contact resistance', 'ron', 'Ω', '0.05', '> 0', D, ''], ['Rated contact current', 'imax', 'A', '2', '> 0', D, ''],
-  ['State', 'state', '0 / 1', '0', '', 'Click on the canvas', 'Set or reset.'],
+  ['State', 'state', '0 / 1', '0', '', 'Click it on the canvas', 'Set or reset.'],
 ])}
 <p>Energising both coils of a dual-coil latch at once does not move it and warns <code>W_LATCH_BOTH</code>.</p>
 <h3>Solid-state relays</h3>
@@ -60,7 +60,7 @@ export const switches = () => `
 ${facts('sw', 'SW', 'spst, push_no, push_nc, reed: com, a. spdt, toggle, slide: com, a, b. dpst: com1, a1, com2, a2. dpdt: com1, a1, b1, com2, a2, b2. tact4: a1, a2, b1, b2. micro: com, nc, no. dip1 … dip10: two pins per switch. rotary: com, p1 … p8.', 'spst, spdt, toggle, slide, dpst, dpdt, push_no, push_nc, tact4, micro, reed, dip1 … dip10, rotary', 'approximate')}
 <p>Real switch contacts with resistance, bounce and break-before-make. Click a switch while the circuit runs: a toggle changes position, a push button is pressed while you hold the mouse button, a rotary switch steps to its next position. A tactile switch joins a1 to a2 and b1 to b2 permanently, and a1 to b1 while pressed. A reed switch closes when <code>state</code> is 1 or the applied field reaches b_close, and opens below 60 % of it. A DIP switch's <code>state</code> is a bit mask: bit k closes switch k + 1. The core switch (key ${k('S')}, ${ref('dev-passive')}) is a simpler two-pin version.</p>
 ${params([
-  ['Position', 'state', '', '0', '0 to 1023, a whole number below the number of positions', 'Click on the canvas, part file', 'Lever position, pressed state, DIP bit mask or rotary position.'],
+  ['Position', 'state', '', '0', '0 to 1023, a whole number below the number of positions', 'Click it on the canvas, part file', 'Lever position, pressed state, DIP bit mask or rotary position.'],
   ['Contact resistance', 'ron', 'Ω', '0.02', '> 0, below roff', D, 'Can change while running.'],
   ['Open resistance', 'roff', 'Ω', '1 GΩ', '> 0', F, ''],
   ['Bounce time', 'bounce', 's', '0', '≥ 0', D, 'Three bounces on every closing. 2 ms is realistic for a tactile switch.'],
@@ -104,7 +104,7 @@ ${params([
   ['Magnetic trip current', 'imag', 'A', '10 x irated', '> 0', D, 'Breaker only.'],
   ['Opening temperature', 't_open', '°C', '98 (thermostat 70)', 'any', D, ''], ['Reclose temperature', 't_close', '°C', 't_open - 15', 'any', D, 'Thermostat.'],
   ['Ambient temperature', 't_amb', '°C', '25', 'any', L, ''], ['Self-heating, time constant', 'rth, tau_th', 'K/W, s', '50, 10', '', F, 'Thermostat.'],
-  ['Blown resistance', 'roff', 'Ω', '1 GΩ', '> 0', F, ''], ['Blown', 'blown', '0 / 1', '0', '', 'Click on the canvas', 'Setting 0 replaces it.'],
+  ['Blown resistance', 'roff', 'Ω', '1 GΩ', '> 0', F, ''], ['Blown', 'blown', '0 / 1', '0', '', 'Click it on the canvas', 'Setting 0 replaces it.'],
 ])}
 <p>A blown fuse warns <code>W_FUSE_BLOWN</code> with the time, the current and the I²t.</p>
 <h3>Resettable fuse (PPTC)</h3>

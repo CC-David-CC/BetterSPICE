@@ -1,51 +1,76 @@
-// The manual's structure: parts, chapters in order. Each chapter: { key (for cross-references), title, body() }.
-import { PART1 } from './part1.mjs';
-import { PART2 } from './part2.mjs';
-import { PART3 } from './part3.mjs';
+// The manual's structure: front matter, then the Guide (Learn, How do I, Fix, Quick reference), then the Reference
+// behind a divider. Each chapter: { key (for cross-references), title, short (running head), kind, body() }.
+// kind: tutorial | howto | explanation | reference | lookup. indexHeadings: false (do not index the h3s), 'sub'
+// (index them under the chapter), or default (index each h3 as its own entry).
+import { FRONT as FRONT_PAGES } from './front.mjs';
+import { LEARN } from './learn.mjs';
+import { HOWTO, taskSee } from './howto.mjs';
+import { FIX } from './fix.mjs';
+import { QUICKREF, SYNONYMS } from './quickref.mjs';
+import { installDetails, windowCh, menus } from './part1.mjs';
+import { drawing, sheets, library, inspector } from './part2.mjs';
+import { live, scope, accurate, analyses, analysisView } from './part3.mjs';
 import { models, wizard, symbols, templates } from './parts-models.mjs';
-import { importCh, exportCh, examples, shortcuts, accuracy, troubleshooting } from './part5.mjs';
+import { importCh, exportCh, examples, verify } from './part5.mjs';
 import * as D from './devices.mjs';
 import * as R from './reference.mjs';
 
 export const VERSION = '1.1';
 export const DATE = '25 October 2026';
+export const FRONT = FRONT_PAGES;
 
+const ref = (key, extra = {}) => ({ kind: 'reference', ...extra, key });
 export const PARTS = [
-  PART1,
-  PART2,
-  PART3,
-  { id: 'p4', roman: 'IV', title: 'Parts and models', blurb: 'Every device with every parameter, its unit, default, range and where its value comes from. Digital logic, programmable control blocks, transmission lines, the model catalogue, the model dialog, the Part Wizard and the symbol editor.', chapters: [
-    { key: 'dev-passive', title: 'Devices: passives', body: D.passive },
-    { key: 'dev-sources', title: 'Devices: sources', body: D.sources },
-    { key: 'dev-semis', title: 'Devices: semiconductors', body: D.semis },
-    { key: 'dev-ics', title: 'Devices: amplifiers, power blocks and ICs', body: D.ics },
-    { key: 'dev-other', title: 'Devices: relays, switches, motors and audio', body: D.other },
-    { key: 'dev-sensors', title: 'Devices: sensors, optoelectronics and displays', body: D.sensorsCh },
-    { key: 'dev-power', title: 'Devices: power ICs, drivers and protection', body: D.power },
-    { key: 'dev-board', title: 'Devices: batteries, board parts and analog blocks', body: D.boardCh },
-    { key: 'dev-iface', title: 'Devices: interface chips, switches and microcontrollers', body: D.ifaceCh },
-    { key: 'digital', title: 'Digital logic', body: D.digital },
-    { key: 'ctrl', title: 'Programmable control blocks', body: D.ctrl },
-    { key: 'tline', title: 'Transmission lines, PCB traces and cables', body: D.tline },
-    { key: 'catalogue', title: 'The model catalogue', body: D.catalogue },
-    { key: 'models', title: 'The model dialog', body: models },
-    { key: 'wizard', title: 'Part Wizard', body: wizard },
-    { key: 'symbols', title: 'Symbol editor and My parts', body: symbols },
+  LEARN,
+  HOWTO,
+  FIX,
+  QUICKREF,
+  { id: 'p5', roman: 'V', reference: true, title: 'The app in detail', blurb: 'Every window, menu, pane, tool and analysis field, in the order they appear on screen.', chapters: [
+    { ...ref('window'), title: 'The window in detail', short: 'The window', body: windowCh },
+    { ...ref('menus'), title: 'Menus and the command palette', short: 'Menus', body: menus, indexHeadings: 'sub' },
+    { ...ref('drawing'), title: 'Drawing and editing', body: drawing },
+    { ...ref('sheets'), title: 'Hierarchical sheets and buses', short: 'Sheets and buses', body: sheets },
+    { ...ref('library'), title: 'The library and model search', short: 'The library', body: library },
+    { ...ref('inspector'), title: 'The inspector, values and sliders', short: 'The inspector', body: inspector },
+    { ...ref('live'), title: 'Live simulation', body: live },
+    { ...ref('scope'), title: 'Probes, scopes and the dock', short: 'Probes and scopes', body: scope },
+    { ...ref('accurate'), title: 'Simulate (F5) and its engines', short: 'Simulate', body: accurate },
+    { ...ref('analyses'), title: 'Analyses and their setup fields', short: 'Analyses', body: analyses },
+    { ...ref('analysis-view'), title: 'The Analysis view', body: analysisView },
   ] },
-  { id: 'p5', roman: 'V', title: 'Files and integration', blurb: 'The circuit, part and symbol file formats, importing KiCad and EasyEDA Pro, exporting pictures, netlists and reports, working with an AI agent, and the bspice command line.', chapters: [
-    { key: 'files', title: 'Files and formats', body: R.files },
-    { key: 'import', title: 'Importing KiCad and EasyEDA Pro', body: importCh },
-    { key: 'export', title: 'Export and reports', body: exportCh },
-    { key: 'agents', title: 'Working with an AI agent', body: R.agents },
-    { key: 'cli', title: 'The command line (bspice)', body: R.cli },
+  { id: 'p6', roman: 'VI', reference: true, title: 'Parts and models', blurb: 'Every device with every parameter, its unit, default, range and where its value comes from. Digital logic, control blocks, transmission lines, the model catalogue, the model dialog, the Part Wizard and the symbol editor.', chapters: [
+    { ...ref('dev-passive'), title: 'Devices: passives', short: 'Passives', body: D.passive },
+    { ...ref('dev-sources'), title: 'Devices: sources', short: 'Sources', body: D.sources },
+    { ...ref('dev-semis'), title: 'Devices: semiconductors', short: 'Semiconductors', body: D.semis },
+    { ...ref('dev-ics'), title: 'Devices: amplifiers, power blocks and ICs', short: 'Amplifiers and ICs', body: D.ics },
+    { ...ref('dev-other'), title: 'Devices: relays, switches, motors and audio', short: 'Relays, switches, motors', body: D.other },
+    { ...ref('dev-sensors'), title: 'Devices: sensors, optoelectronics and displays', short: 'Sensors and opto', body: D.sensorsCh },
+    { ...ref('dev-power'), title: 'Devices: power ICs, drivers and protection', short: 'Power ICs', body: D.power },
+    { ...ref('dev-board'), title: 'Devices: batteries, board parts and analog blocks', short: 'Batteries and board parts', body: D.boardCh },
+    { ...ref('dev-iface'), title: 'Devices: interface chips, switches and microcontrollers', short: 'Interface chips', body: D.ifaceCh },
+    { ...ref('digital'), title: 'Digital logic', body: D.digital },
+    { ...ref('ctrl'), title: 'Programmable control blocks', short: 'Control blocks', body: D.ctrl },
+    { ...ref('tline'), title: 'Transmission lines, PCB traces and cables', short: 'Transmission lines', body: D.tline },
+    { ...ref('catalogue'), title: 'The model catalogue', body: D.catalogue },
+    { ...ref('models'), title: 'The model dialog', body: models },
+    { ...ref('wizard'), title: 'Part Wizard', body: wizard, indexHeadings: 'sub' },
+    { ...ref('symbols'), title: 'Symbol editor and My parts', short: 'Symbol editor', body: symbols },
   ] },
-  { id: 'p6', roman: 'VI', title: 'Reference', blurb: 'Every example circuit, every diagnostic, every shortcut, every environment variable, every Part Wizard template field, accuracy and troubleshooting.', chapters: [
-    { key: 'examples', title: 'Example circuits', body: examples },
-    { key: 'diag-ref', title: 'Diagnostics reference', body: R.diagRef },
-    { key: 'shortcuts', title: 'Keyboard shortcuts', body: shortcuts },
-    { key: 'env', title: 'Environment variables and files', body: R.env },
-    { key: 'templates', title: 'Part templates reference', body: templates },
-    { key: 'accuracy', title: 'Accuracy and verification', body: accuracy },
-    { key: 'troubleshooting', title: 'Troubleshooting', body: troubleshooting },
+  { id: 'p7', roman: 'VII', reference: true, title: 'Files and integration', blurb: 'The circuit, part and symbol file formats, importing KiCad and EasyEDA Pro, exporting pictures, netlists and reports, AI agents, and the bspice command line.', chapters: [
+    { ...ref('files'), title: 'Files and formats', body: R.files },
+    { ...ref('import'), title: 'Importing KiCad and EasyEDA Pro', short: 'Import', body: importCh },
+    { ...ref('export'), title: 'Export and reports', body: exportCh },
+    { ...ref('agents'), title: 'Working with an AI agent', short: 'AI agents', body: R.agents },
+    { ...ref('cli'), title: 'The command line (bspice)', short: 'Command line', body: R.cli, indexHeadings: 'sub' },
+  ] },
+  { id: 'p8', roman: 'VIII', reference: true, title: 'Lists and data', blurb: 'Example circuits worth opening first, every Part Wizard template field, environment variables, install details and how the engine is verified.', chapters: [
+    { ...ref('examples'), title: 'Example circuits', body: examples, indexHeadings: 'sub' },
+    { ...ref('templates'), title: 'Part templates reference', short: 'Part templates', body: templates, indexHeadings: 'sub' },
+    { ...ref('env'), title: 'Environment variables and files', short: 'Environment variables', body: R.env },
+    { ...ref('install-details'), title: 'Install details: files, engines, browser', short: 'Install details', body: installDetails },
+    { ...ref('verify'), title: 'Verification', body: verify },
   ] },
 ];
+
+/** Index see-entries: the reader's words, and every task synonym. */
+export const INDEX_SEE = [...SYNONYMS.map(([from, to, r]) => ({ from, to, ref: r })), ...taskSee()];

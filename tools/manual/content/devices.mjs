@@ -26,7 +26,7 @@ ${tbl(['Column', 'Meaning'], [
   ['Key', 'The key that places it. "library" means it is placed from the library or the Place menu.'],
   ['Pins', 'The pins in order. The order matters for the pin map of a vendor model.'],
   ['Variants', 'Symbol styles and physics variants. Most variants only change the symbol. Where a variant changes the behaviour, the text says so.'],
-  ['Class', '<b>exact</b>: the same equations as ngspice, compared point by point. <b>approximate</b>: a behavioural model, measured against a reference (' + ref('accuracy') + ').'],
+  ['Class', '<b>exact</b>: the same equations as ngspice, compared point by point. <b>approximate</b>: a behavioural model, measured against a reference (' + ref('concepts#Exact and approximate') + ').'],
   ['Parameter, Key, Unit', 'The label in the inspector, the key used in the file, in a parameter step (<code>R1.r</code>) and by AI agents, and the unit.'],
   ['Default', 'The value the engine uses when the part does not set one. A part placed from the library may carry its own starting value, given in the text.'],
   ['Range', 'Values outside the range are refused with <code>E_PARAM</code>, for example <i>"R1 parameter r = 0 is out of range, allowed > 0."</i>'],
@@ -234,7 +234,7 @@ ${dev({ name: 'IGBT', type: 'igbt', pins: 'c, g, e', prefix: 'Q', cls: 'approxim
 
 // ------------------------------------------------------------------ analog ICs and blocks
 export const ics = () => `
-<p>These parts are behavioural models: fast enough for the live view and good for design, measured against vendor models and reference circuits (${ref('accuracy')}). When a vendor model is assigned, Simulate runs the vendor model instead. In a Simulate run that goes to ngspice because of another part's vendor model, behavioural parts without their own vendor model are left out with a warning, so give every IC a vendor model when you need ngspice results.</p>
+<p>These parts are behavioural models: fast enough for the live view and good for design, measured against vendor models and reference circuits (${ref('concepts#Exact and approximate')}). When a vendor model is assigned, Simulate runs the vendor model instead. In a Simulate run that goes to ngspice because of another part's vendor model, behavioural parts without their own vendor model are left out with a warning, so give every IC a vendor model when you need ngspice results.</p>
 ${dev({ name: 'Op-amp', type: 'opamp', key: 'U', pins: 'in+, in-, out (3-pin), v+, v- (5-pin), null1, null2 (8-pin), en (shutdown)', prefix: 'U', cls: 'approximate', variants: '3pin (ideal, internal ±15 V rails), 5pin (supplies), 8pin (offset null pins, not loaded), sd (with shutdown)' },
   `<p>A macromodel with gain, bandwidth, slew rate, offset, output swing and supply current. A slew-limited transconductance drives a dominant pole set so that the DC gain is <b>gain</b> and the unity-gain frequency <b>gbw</b>. The output follows, limited to the supplies minus <b>rail</b>, behind <b>rout</b>. The 3-pin variant has internal ±15 V rails. The shutdown variant turns its output off when <b>en</b> is below v- + 0.8 V.</p>`,
   [['Gain-bandwidth', 'gbw', 'Hz', '1 MHz', '> 0. Slider 1 kHz to 1 GHz.', SRC.q + ', vendor fit', 'Unity-gain frequency.'],

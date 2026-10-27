@@ -9,7 +9,7 @@ const TEMPLATES = TINDEX.map(t => ({ ...t, ...JSON.parse(readFileSync(path.join(
 
 // ------------------------------------------------------------------ the model dialog
 export const models = () => `
-<p>Every part can carry a model: the description of how it behaves that the engines simulate. The model dialog finds, fits and edits models. Open it with a double-click on the part, ${k('Ctrl+M')}, the right-click menu, or <b>Assign model…</b> in the inspector. ${k('Ctrl+Shift+M')} opens it on the Quick model tab, and <b>All N parameters</b> in the inspector on the Advanced tab.</p>
+<p>Every part can carry a model: the description of how it behaves that the engines simulate. The model dialog finds, fits and edits models. Open it by double-clicking the part, with ${k('Ctrl+M')}, the right-click menu, or <b>Assign model…</b> in the inspector. ${k('Ctrl+Shift+M')} opens it on the Quick model tab, and <b>All N parameters</b> in the inspector on the Advanced tab.</p>
 <p>The header shows the part, its type and variant, and its model. The three tabs are <b>Library</b>, <b>Quick model</b> (for part kinds that have one) and <b>Advanced</b>. All three change the same model, so switching tabs never loses a value. <b>Done</b>, Esc or a click outside closes it.</p>
 <h3>Library tab</h3>
 ${fig('model-library', 'Assign model, Library tab, for an N-channel MOSFET.')}

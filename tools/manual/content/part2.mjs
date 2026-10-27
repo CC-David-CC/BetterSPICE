@@ -1,9 +1,9 @@
 // Part II: drawing circuits (placing and wiring, sheets and buses, the library, the inspector)
-import { fig, pair, tbl, k, note, steps, bullets, example, fields, params, ref, term, code } from '../lib.mjs';
+import { fig, pair, tbl, k, note, caution, steps, bullets, example, fields, params, ref, term, code } from '../lib.mjs';
 
 // ------------------------------------------------------------------ drawing
 const drawing = () => `
-<p>The canvas is the schematic. It is drawn on a grid of 20 px at 100 % zoom, and parts, wires and labels all snap to it. The live simulation runs while you draw, so a part is simulated the moment its pins connect.</p>
+<p>Draw on the canvas, the large area in the middle of the window. Parts, wires and labels snap to a grid of 20 px at 100 % zoom. The live simulation keeps running while you draw, so a part starts working the moment its pins connect.</p>
 <h3>Placing parts</h3>
 ${steps([
   'Press the part\'s key, click its symbol in the library, or choose it from the Place menu.',
@@ -23,7 +23,7 @@ ${tbl(['Key', 'Part', 'Key', 'Part'], [
   [k('Shift+F'), 'Fuse', k('Y') + ' / ' + k('Shift+Y'), 'Crystal / oscillator module'],
   [k('H') + ' / ' + k('Shift+H'), 'Header / test point', k('Alt+G') + ' / ' + k('Alt+L'), 'Logic gates / 74xx packages'],
   [k('Alt+T'), 'Transformers', k('Shift+O'), 'Optocouplers'],
-  [k('Z') + ' / ' + k('Shift+Z'), 'Analogue / Hall sensor', k('Alt+M'), 'DC motors and fans'],
+  [k('Z') + ' / ' + k('Shift+Z'), 'Analog / Hall sensor', k('Alt+M'), 'DC motors and fans'],
 ])}
 <p>The keys in the last four rows come from the library's families and are only registered when the key is free and the part exists, so Help, Keyboard shortcuts shows the exact set in your version.</p>
 <h3>Wires</h3>
@@ -68,7 +68,7 @@ ${tbl(['Action', 'How'], [
 ])}
 <p>Copy also puts the selection on the system clipboard as text, so it can be pasted into another BetterSPICE window. Paste also accepts a whole <code>.bsc</code> file's text from the clipboard. Dragging a file from Explorer onto the window does not open it. Use Open or double-click the file.</p>
 <h3>The right-click menus</h3>
-${fig('context-menu', 'Right-click on a part.')}
+${fig('context-menu', 'Right-click a part.')}
 ${tbl(['On', 'Entries'], [
   ['A part', '<b>Assign model…</b>, <b>Quick model…</b>, <b>Rotate</b>, <b>Mirror</b>, <b>Delete</b>, <b>Add probe</b> (the current through a two-pin part, otherwise the voltage at pin 1), <b>Create subcircuit from selection</b>, <b>Properties</b> (jumps to the inspector).'],
   ['A wire, label or flag', '<b>Add probe (scope)</b> for the net voltage, and <b>Add to logic analyzer…</b>, which asks for the logic threshold in volts (default 1.65, with the hint "5 V CMOS 2.5 · 3.3 V CMOS 1.65 · TTL 1.4").'],
@@ -93,8 +93,6 @@ ${tbl(['Action', 'How'], [
 ])}
 ${fig('overview', 'The overview minimap, bottom right of the canvas.')}
 <p>At small zoom, parts are drawn as plain boxes and net-label text is left out so large boards stay fast.</p>
-<h3>Notes from an AI agent</h3>
-<p>An AI agent can pin a short note to a point on the schematic, drawn as a violet box with a leader line. Click a note with the Select tool to dismiss it. Notes cannot be created by hand.</p>
 `;
 
 // ------------------------------------------------------------------ sheets and buses
@@ -167,8 +165,10 @@ ${tbl(['Dot', 'Tooltip', 'What Simulate does'], [
 ])}
 <p>Models that cannot run in any engine are no longer in the catalogue (${ref('catalogue#Retired models')}).</p>
 <h3>Placing from the library</h3>
-<p>Click a symbol tile or a model row, then click on the canvas. A model placed from the library brings everything needed to simulate it: the device type, the pin map from the symbol's pins to the model's pins, the parameters the live view uses, and the reference to the vendor file that Simulate loads. A message explains special cases, for example a model with no live-view fit, a model placed as its own IC box with the vendor's pins, or a stand-in.</p>
-${example('Place a vendor op-amp', ['Press ' + k('/') + ' and type <code>tlv9062</code>.', 'Click the TLV9062 row in Models, then click on the canvas.', 'Wire it as a follower and press ' + k('F5') + '.'], 'The live view runs the fitted op-amp model. Simulate runs TI\'s own model in ngspice, and the status line says so.')}
+<p>Click a symbol tile or a model row, then click the canvas. Placing a model from the library sets up everything the part needs to simulate:</p>
+${bullets(['the device type,', 'the pin map from the symbol pins to the model pins,', 'the parameters the live simulation uses,', 'the reference to the vendor file that Simulate loads.'])}
+<p>A message appears in three special cases: the model has no live fit, the model is placed as its own IC box with the vendor's pins, or a working stand-in replaces the model.</p>
+${example('Place a vendor op-amp', ['Press ' + k('/') + ' and type <code>tlv9062</code>.', 'Click the TLV9062 row in Models, then click the canvas.', 'Wire it as a follower and press ' + k('F5') + '.'], 'The live simulation runs the fitted op-amp model. Simulate runs TI\'s own model in ngspice, and the progress line says so.')}
 <h3>My parts</h3>
 <p>My parts is the first family. It lists the parts and symbols you made with the Part Wizard and the symbol editor, those an AI agent made, and files you added. Its header has <b>New symbol…</b> and <b>New part…</b>. Each row has <b>Edit symbol</b>, and your own items have <b>Remove</b>, which asks <b>Confirm</b> first. Below your own parts, <b>Part library</b> lists the read-only parts shipped with BetterSPICE. ${ref('symbols#My parts')} has the details.</p>
 `;
@@ -203,6 +203,7 @@ ${tbl(['You type', 'Value', 'Rule'], [
   ['<code>1,5</code>, <code>1.2.3</code>, <code>12/3</code>', 'refused', 'A comma decimal, two points or arithmetic are errors, never a silent zero.'],
 ])}
 <p>Values are shown with three significant digits and a prefix, for example <code>4.7 kΩ</code> or <code>220 µF</code>. dB, degrees and percent never take prefixes. Enter applies, Esc cancels, and text that is not a number turns the field red.</p>
+${caution('M is mega here, milli in SPICE files.', 'In BetterSPICE fields <code>1M</code> is one million. In a netlist, a vendor model file and on the <code>bspice</code> command line, <code>M</code> means milli. Type <code>1Meg</code> and you get a million everywhere.')}
 ${note('Mils.', 'The inspector does not know mil: <code>10mil</code> reads as 10 milli, 0.01. Type 0.254 mm as <code>254u</code> instead. The circuit file and the command line do accept <code>10mil</code> as 254 µm.')}
 <h3>Sliders</h3>
 <p>Every number in the inspector has a slider under it. Drag it and the running circuit follows, at most once per screen frame. The whole drag is one undo step. Under the slider:</p>
@@ -218,8 +219,8 @@ ${example('Tune an LED resistor with a slider', ['Open <b>Basics</b> and an LED 
 ${tbl(['Source', 'When', 'Example'], [
   ['Built-in typical value', 'A part placed from a key or a symbol tile, with no model assigned. The inspector says <b>Draft · typical values</b>.', 'A new NPN has bf = 100, is = 10 fA.'],
   ['Vendor model card', 'A discrete model (.model D, NPN, PNP, NMOS, PMOS, NJF, PJF) assigned from the library. The live engine uses the same equations as ngspice for that card.', 'A 2N3904 takes bf, is, vaf and the capacitances from the vendor file.'],
-  ['Fitted from the vendor model', 'A vendor subcircuit (op-amp, regulator). The live view uses a behavioural model whose parameters were fitted by running the vendor model. Simulate runs the vendor file itself.', 'TLV9062: gbw and slew measured from TI\'s model.'],
-  ['Fitted from PSpice', 'A Cadence-encrypted vendor model, measured in PSpice for TI. Approximate in the live view, exact in Simulate.', 'A TI LDO whose model only PSpice can read.'],
+  ['Fitted from the vendor model', 'A vendor subcircuit (op-amp, regulator). The live simulation uses a behavioural model whose parameters were fitted by running the vendor model. Simulate runs the vendor file itself.', 'TLV9062: gbw and slew measured from TI\'s model.'],
+  ['Fitted from PSpice', 'A Cadence-encrypted vendor model, measured in PSpice for TI. Approximate in the live simulation. Simulate runs the vendor model itself.', 'A TI LDO whose model only PSpice can read.'],
   ['Quick model', 'You typed datasheet numbers in the Quick model tab and pressed Apply.', 'Vth = 2 V and Rds(on) = 20 mΩ at 10 V become vto and kp.'],
   ['Part file (.bspart)', 'A part made with the Part Wizard. Each value has a minimum, typical and maximum and the datasheet page. The live model uses the typical value, or the middle of min and max.', 'An LDO with V_OUT min 3.234, typ 3.3, max 3.366 V, page 4.'],
   ['Imported board', 'A part read from KiCad or EasyEDA keeps the value printed on the schematic, and the catalogue model of the same name where one is found.', '10k on the KiCad symbol becomes r = 10 kΩ.'],
@@ -233,9 +234,4 @@ ${fig('measurements', 'The Measurements panel.', 'narrow')}
 <p>The Measurements panel under the inspector lists every part except ground, with its value and its live voltage, current and power. Parts inside sheets carry the sheet prefix. Click a row to select the part on the canvas. The panel says <b>Live</b> or <b>Paused</b>, and its top edge can be dragged to make it taller. The list scrolls smoothly even with thousands of parts.</p>
 `;
 
-export const PART2 = { id: 'p2', roman: 'II', title: 'Drawing circuits', blurb: 'Placing parts, wiring, labels, selecting and editing, hierarchical sheets and buses, finding parts and models in the library, and every field of the inspector.', chapters: [
-  { key: 'drawing', title: 'Drawing a circuit', body: drawing },
-  { key: 'sheets', title: 'Hierarchical sheets and buses', body: sheets },
-  { key: 'library', title: 'The library and model search', body: library },
-  { key: 'inspector', title: 'The inspector, values and sliders', body: inspector },
-] };
+export { drawing, sheets, library, inspector };

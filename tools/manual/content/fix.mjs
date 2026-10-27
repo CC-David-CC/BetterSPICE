@@ -1,0 +1,191 @@
+// Part III, Fix a problem: troubleshooting by symptom, and diagnostics (where they appear, the common codes, A to Z).
+import { fig, tbl, k, m, note, caution, steps, bullets, example, ref, idx } from '../lib.mjs';
+
+// ------------------------------------------------------------------ the diagnostic codes, by group
+export const DIAG = [
+  ['Circuit structure', [
+    ['E_NO_GROUND', 'The circuit has no ground.', 'Place a ground symbol on the 0 V net.'],
+    ['E_FLOATING_NET', 'Net N (pins…) has no DC path to ground.', 'Add a resistor from the net to ground, or connect the capacitor or gate that isolates it.'],
+    ['W_FLOATING_NET', 'The same, for a net named like GND or SHIELD, or held only by connectors: it is held at 0 V by gmin.', 'Usually harmless. Connect it if it matters.'],
+    ['E_UNCONNECTED_PIN', 'R1 pin 2 is not connected to anything. A warning, drawn as a ring.', 'Wire the pin or delete the part.'],
+    ['E_VSRC_SHORT', 'V1 is shorted: both pins are on one net.', 'Remove the wire across it.'],
+    ['E_VSRC_LOOP', 'V1 and L1 form a loop of voltage sources and inductors, the current around it is undefined.', 'Add a series resistor, or give the inductor a small dcr.'],
+    ['E_ISRC_OPEN', 'I1 has no DC path for its current.', 'Add a resistor from the net to ground or across the source.'],
+    ['E_MODEL (pins)', 'U1 (opamp) has 4 pins, this type needs 3, 5, 7 or 8.', 'Place the part again from the library.'],
+    ['E_MODEL (type)', 'X1 has type t, which the engine does not support.', 'Replace it with a supported part.'],
+    ['E_PARAM (id)', 'Two parts have the id R1.', 'Rename one of them.'],
+  ]],
+  ['Parameters and models', [
+    ['E_PARAM', 'R1 parameter r = 0 is out of range, allowed > 0. Or: is not a number. Also wrong PWL points, unknown power block kinds, bad filter coefficients, LUT tables, state machines, wire sizes, unknown variants, min-max order, unknown logic families.', 'Set the value inside the range given in the message.'],
+    ['W_NO_MODEL', 'X3 has no model: assign one. Or: U2 has no functional model, it only loads its supply pins.', 'Double-click the part and choose a model.'],
+    ['E_MODEL (Simulate only)', 'X3 (vendor model …) is accurate-only: it runs in Simulate, the live view leaves its pins open. A warning.', 'Press Simulate, or give it a behavioural equivalent.'],
+    ['W_SYMBOL_ONLY', 'A part the engine has no model for is left unconnected and the rest runs.', 'Replace it with a simulated part, or keep it for the drawing.'],
+    ['E_PARSE', 'The circuit file is not valid .bsc JSON at line L, column C.', 'Fix the JSON there.'],
+    ['E_MODEL (sheets)', 'A sheet refers to a file that is not loaded, cannot be read, or nests more than 16 levels.', 'Put the file next to the parent, or remove the recursion.'],
+  ]],
+  ['Running', [
+    ['E_NEWTON', 'Newton iteration did not converge at t = T, largest update in D2 …', 'Check that part\'s values and connections, add a series resistor, or lower the maximum timestep.'],
+    ['E_TIMESTEP', 'The time step fell below the minimum at t = T, Newton fails at … Or: time advances only … per step.', 'Add a gate resistor, slow source edges, raise the maximum step or shorten the run.'],
+    ['E_SINGULAR', 'The circuit equations are singular at net N: its voltage is not determined.', 'Connect the net to ground through a resistor or a source.'],
+    ['W_GMIN_SHUNT', 'The operating point needed a small conductance from every net to ground, like ngspice rshunt.', 'Give open nets a real DC path.'],
+    ['W_DC_CYCLE', 'Parts keep switching at the DC operating point: the circuit is an oscillator.', 'Use a transient.'],
+    ['E_NUMERIC', 'The voltage of a net or the current of a pin is not a finite number.', 'Look for parameters near 10<sup>308</sup> or 10<sup>-308</sup>.'],
+    ['E_PARAM (analyses)', 'Transient stop time, AC source and range, DC sweep source and step problems, too many points, and Simulation cancelled.', 'The message names the setting.'],
+  ]],
+  ['Control blocks', [
+    ['E_SCRIPT', 'U3 line 4 col 18: the Rhai message. Or: the code has no step function. Or: step() exceeded 100 000 operations.', 'Fix the code at the line and column.'],
+    ['E_SCRIPT (warning)', 'An output or input channel that does not exist, or an unknown adc_config trigger.', 'Use a channel the block has.'],
+  ]],
+  ['Device warnings', [
+    ['W_RATING', 'K1 contact current 12 A exceeds imax = 10 A. Also coil voltage, motor stall, battery cut-off, power, energy and voltage ratings.', 'Reduce the stress or choose a part with a higher rating.'],
+    ['W_SUPPLY', 'U1 supply is 1.2 V, below its minimum 2 V.', 'Power the part within its range.'],
+    ['W_FUSE_BLOWN', 'F1 blew at t = T (I = …, I²t = …).', 'Click the fuse to replace it, or raise irated.'],
+    ['W_LATCH_BOTH', 'Both coils of a latching relay are energised, it does not move.', 'Drive one coil at a time.'],
+    ['W_LATCH_MARGIN', 'A latching relay switched on a pulse shorter than its minimum.', 'Lengthen the pulse.'],
+  ]],
+  ['Simulate with vendor models', [
+    ['E_MODEL (files)', 'The model file was not found, is not installed, has no definition of that name, or a pin map points past its pins.', 'Choose the model again in Assign model, or set its file path.'],
+    ['E_MODEL (encrypted)', 'The model is encrypted for a simulator that cannot run here.', 'Choose an unencrypted model of the same part.'],
+    ['E_MODEL (two simulators)', 'The circuit needs PSpice for some parts and ngspice for others.', 'Replace one side.'],
+    ['E_MODEL (PSpice)', 'PSpice was not found, is busy, or reported an error.', 'Install PSpice for TI, close your own PSpice, or fix the named part.'],
+    ['W_NGSPICE', 'A warning from ngspice, quoted.', 'Read it. It usually names the model or the option.'],
+    ['W_PSPICE', 'A warning from PSpice, quoted.', 'Read it.'],
+    ['W_SAVE_PROBES', 'A long run kept only the probed signals.', 'Click a net to add its trace, or shorten the run.'],
+    ['W_PSPICE_TRACES', 'PSpice for TI keeps at most 4 traces per run.', 'Probe the signals you need.'],
+    ['E_NGSPICE', 'ngspice failed. Its message is quoted.', 'Fix the circuit as the message says.'],
+    ['E_NGSPICE_MISSING', 'ngspice is not installed or not found.', 'Reinstall, or set <code>BSPICE_NGSPICE</code>.'],
+  ]],
+  ['Files, editing and the app', [
+    ['E_FILE', 'A file does not exist, cannot be read or written, is a folder, is too large, or is read-only.', 'The message names the file and the reason.'],
+    ['E_OP', 'Edit rejected (user): …', 'Check the value and try again.'],
+    ['E_EXPORT', 'The netlist export failed for a part.', 'The message gives the fix.'],
+    ['E_ENGINE', 'The WebAssembly engine failed to load, the JavaScript engine runs instead.', 'Restart the app.'],
+    ['E_FORMAT', 'An operating point asked for as CSV.', 'Use JSON for an operating point.'],
+    ['E_RENDER', 'A picture could not be made.', 'The message gives the reason.'],
+    ['E_REPORT', 'A report could not be made.', 'The message gives the reason.'],
+    ['E_PART', 'A part file problem.', 'Fix the named field.'],
+    ['W_PART', 'A part file warning, such as a value outside its usual range.', 'Check the named field.'],
+    ['E_PART_TODO', 'A part file field still marked TODO.', 'Fill in the field.'],
+    ['E_INTERNAL', 'An internal error.', 'Report it with the circuit file.'],
+  ]],
+  ['Import', [
+    ['E_IMPORT_FORMAT', 'Not a file the importer reads, a KiCad 5 schematic, or an archive without a schematic.', 'Export from KiCad 6 or later, or from EasyEDA Pro.'],
+    ['E_IMPORT_PARSE', 'A syntax error at line and column.', 'Open and save the file in KiCad again.'],
+    ['E_IMPORT_MISSING', 'A sub-sheet or symbol is missing.', 'Import the project zip.'],
+    ['E_IMPORT_CHECK', 'Connectivity differs from the source.', 'Check those parts by hand.'],
+    ['W_IMPORT_UNMATCHED', 'A part placed as a box.', 'Assign a model.'],
+    ['W_IMPORT_APPROX', 'A match with low confidence.', 'Check the part in the Import report.'],
+    ['W_IMPORT_PIN', 'A pin was adjusted to match the device.', 'Check the pin map in the Import report.'],
+    ['W_IMPORT_NET', 'A net was joined or a supply added.', 'The Import report lists each.'],
+    ['W_IMPORT_VALUE', 'A value could not be read as written.', 'Set the value in the inspector.'],
+    ['W_IMPORT_MODEL', 'A model file named in the project was not found.', 'Assign a model from the library.'],
+    ['W_NO_SOURCE', 'Nothing drives the imported circuit.', 'Place a DC source on the supply net.'],
+  ]],
+];
+export const DIAG_COUNT = new Set(DIAG.flatMap(([, rows]) => rows.map(r => r[0].split(' ')[0]))).size;
+
+// ------------------------------------------------------------------ troubleshooting
+const GROUPS = [
+  ['Nothing happens, or every reading is 0 V', 'First look at the pill at the top of the canvas: <b>Running</b>, <b>Paused</b> or <b>Halted</b>.', [
+    ['Every voltage reads 0 V and the pill says <b>Paused</b>', 'The live simulation is paused.', 'Press ' + k('Space') + '. The colours and readings start to move.'],
+    ['Every voltage reads 0 V and the pill says <b>Running</b>', 'The circuit has no source, or the source is not wired in.', 'Place a source (' + k('V') + ' for DC, ' + k('A') + ' for a sine) and wire both of its pins.'],
+    ['Wires stay grey after you drew them', 'The wire ends are not on pins, so nothing is connected.', 'Wires join only at their ends and at pins. Drag from pin to pin, or use the Wire tool (' + k('W') + ') and click the pins.'],
+    ['Nothing moves on an empty new circuit', 'There is nothing to run yet.', 'Place parts. The live simulation starts on them by itself.'],
+    ['The scope is empty: <i>"No probes. Select a part and press Add to scope, or use the probe tool (P)."</i>', 'Nothing is probed.', 'Press ' + k('P') + ' and click a net, or select a part and click <b>Add to scope</b> (' + ref('howto-sim#Probe a signal and read it on the scope') + ').'],
+    ['The scope shows a blur', 'The timebase is too fast for the signal.', 'Press ' + k('1') + ' (1 ms/s) or ' + k('2') + ', or type a slower timebase in the toolbar.'],
+    ['The scope trace is a flat line at 0 V while the readings move', 'A current and a voltage share one scope, so the scale fits the larger one.', 'Move the trace to its own scope: right-click the plot, <b>Move <i>trace</i> to a new scope</b>.'],
+    ['A key does nothing', 'A text field has the focus, or a dialog is open.', 'Press ' + k('Esc') + ', or click the canvas, and press the key again. Ctrl combinations and F-keys work in fields too.'],
+  ]],
+  ['Red Halted, a red badge, or a diagnostic code', 'First press ' + k('Alt+4') + ': the Diagnostics tab names the part, the net and the fix. Click the row to zoom to it.', [
+    ['Red <b>Halted</b> button and <b>Halted · <i>code</i></b> pill', 'The live simulation cannot continue.', 'Click the button. Fix what the diagnostic says. The simulation restarts by itself.'],
+    ['<code>E_NO_GROUND</code>: <i>"The circuit has no ground."</i>', 'No 0 V reference.', 'Place a ground (' + k('G') + ') and wire it to the 0 V side of the circuit.'],
+    ['<code>E_FLOATING_NET</code>: <i>"Net N has no DC path to ground."</i>', 'A net joins only through capacitors or open gates, so nothing sets its voltage.', 'Add a resistor from the net to ground (10 MΩ is enough), or connect the net. The badge clears.'],
+    ['<code>E_VSRC_LOOP</code>', 'Two voltage sources, or a source and an inductor, in parallel.', 'Add a small series resistance (1 mΩ), or give the inductor a small <code>dcr</code>.'],
+    ['<code>E_VSRC_SHORT</code>: <i>"V1 is shorted"</i>', 'A wire joins both pins of a source.', 'Delete that wire.'],
+    ['<code>E_NEWTON</code> or <code>E_TIMESTEP</code> (did not converge)', 'The solver could not find a solution at that instant, often at a hard switching edge.', 'The message names the part. Add series resistance, slow the edges of sources, or lower <b>max step</b>. In Simulate, try the Gear method (' + ref('analyses#Transient') + ').'],
+    ['<code>E_PARAM</code>: <i>"R1 parameter r = 0 is out of range"</i>', 'A value outside what the part accepts.', 'Type a value inside the range the message gives. For a link, use a wire, not 0 Ω.'],
+    ['A field turns red and the toolbar says <i>"… is not a value (try 4.7k, 100n, 2.2u), kept …"</i>', 'The text is not a number BetterSPICE reads.', 'Type a plain number or an SI prefix: <code>4k7</code>, <code>100n</code>, <code>1Meg</code>. A comma decimal (<code>1,5</code>) is refused.'],
+    ['<code>W_NO_MODEL</code>: <i>"X3 has no model: assign one."</i>', 'An IC box or vendor part with no model.', 'Double-click the part and choose a model (' + ref('howto-parts#Choose the model a part uses') + ').'],
+    ['An amber <code>E_UNCONNECTED_PIN</code> ring on a pin', 'A pin with nothing on it. It is a warning.', 'Wire the pin, or leave it if it is meant to be open.'],
+  ]],
+  ['The result looks wrong', 'First ask which result you are reading: the live simulation or a Simulate run (' + ref('concepts#When to trust which result') + ').', [
+    ['Live and Simulate disagree on an op-amp or regulator', 'The live simulation runs a model fitted to the vendor\'s. Simulate runs the vendor file.', 'Trust Simulate for numbers at the edges (clipping, rails, start-up).'],
+    ['An op-amp output stops short of the rail', 'The vendor model limits the swing, sometimes more than the datasheet.', 'Check against the datasheet. A model is not the part.'],
+    ['Ripple or overshoot looks smooth or too small in Simulate', '<b>max step</b> is too large for the fastest edge.', 'Set <b>max step</b> to a tenth of the shortest rise time and run again.'],
+    ['A capacitor starts charged, or a run skips the start-up', 'A part sets <code>ic</code>, or the circuit sets <code>uic</code>.', 'Check the Transient tab and the circuit settings (' + ref('accurate#Settings saved in the circuit') + ').'],
+    ['A warning that Simulate ran again from 0 V', 'ngspice found no DC operating point, common for some vendor op-amp models.', 'Nothing. The run starts from power-up, with every capacitor discharged.'],
+    ['The plot says a trace could not be read: <i>"this run has no signal for it"</i>', 'The signal is not in this result, for example the AC current of a part that has none.', 'Probe a nearby net or part instead.'],
+    ['The Bode plot has no margins in the strip', 'The output trace never crosses 0 dB or −180°.', 'Margins exist only for a loop gain. Probe the loop, not the closed-loop output.'],
+    ['The FFT shows nothing, or asks for a longer stop time', '<b>Use data from</b> is past the end of the transient.', 'Make the Transient stop time longer, or <b>Use data from</b> smaller (' + ref('analyses#FFT') + ').'],
+  ]],
+  ['Slow, stuck or busy', 'First look at the Simulate button: while a run is going it shows the percentage, the seconds and <b>Cancel</b>.', [
+    ['The status bar says <b>Live MNA · JS</b>', 'A part is not in the fast WebAssembly engine, so the whole live simulation runs in JavaScript.', 'Nothing is wrong. The results are the same, only slower. A diagnostic names the part.'],
+    ['A long run seems stuck', 'It is still running. Vendor models are slow: twenty of them can take 30 seconds.', 'Watch the progress bar. <b>Cancel</b> stops the run.'],
+    ['<i>"A simulation is already running (N s, P %). Press Cancel to stop it, then Simulate again."</i>', 'You pressed ' + k('F5') + ' during a run.', 'Wait, or press <b>Cancel</b> first.'],
+    ['<i>"This run uses the built-in engine and cannot be cancelled; it stops by itself when it reaches the stop time."</i>', 'Browser version: its engine runs to the end.', 'Wait, or shorten <b>Simulate for</b> next time.'],
+    ['<i>"The circuit changed while the transient ran; its result was discarded."</i>', 'You edited the circuit during a run.', 'Run it again after the edit.'],
+    ['The live simulation runs slower than the timebase', 'The computer cannot keep up, so circuit time slows down rather than becoming inaccurate.', 'Use a slower timebase, or close pop-out windows.'],
+  ]],
+  ['Models and the library', 'First look at the status dot of the model row: green runs as it is, amber after conversion, red has a stand-in.', [
+    ['<b>ngspice not found</b> in the status bar, or <code>E_NGSPICE_MISSING</code>', '<code>ngspice.dll</code> is not where BetterSPICE looks.', 'Reinstall, or set <code>BSPICE_NGSPICE</code> to its folder (' + ref('install-details#ngspice for vendor models') + ').'],
+    ['A banner: <i>"Simulation failed:"</i> and a reason', 'The run failed: usually a missing model file, ngspice missing, or no convergence.', 'Read the reason, press <b>Dismiss</b>, and fix what it names. The diagnostic code is in Diagnostics.'],
+    ['<i>"timestep too small"</i> with a TI op-amp model', 'The model stalls ngspice when its output reaches a rail.', 'Add <code>abstol=1e-9</code> to the circuit\'s ngspice options (' + ref('accurate#Settings saved in the circuit') + ').'],
+    ['A run with an encrypted TI model stops', 'PSpice for TI is not installed, or another PSpice run is going.', 'Install PSpice for TI, or close your own PSpice and run again (' + ref('howto-parts#Run a model that is encrypted') + ').'],
+    ['A message that a model was replaced when you placed it', 'The model fails in every engine, and a working model of the same part stands in.', 'Nothing. The stand-in is the same part from another library.'],
+    ['A model you knew is not in the library', 'It cannot run in any engine and was retired.', 'Look in <code>library/broken/index.csv</code> for the reason, and choose another library\'s model of the part (' + ref('catalogue#Retired models') + ').'],
+    ['<i>"its N pins (…) do not match this op-amp: Simulate may wire it wrongly"</i>', 'The model has another pin order from the symbol.', 'Place the model from the library instead, so it brings its own pins.'],
+    ['<i>"No compatible model … Use the Quick model tab"</i>', 'Nothing in the catalogue fits this kind of part.', 'Build one from the datasheet (' + ref('howto-parts#Get a model from datasheet numbers') + ').'],
+  ]],
+  ['Files, import, agents and install', 'First look at the message at the bottom of the window. It names the file and the reason.', [
+    ['A file dragged onto the window does not open', 'Drag and drop of files is not supported.', 'Use ' + m('File', 'Open') + ' (' + k('Ctrl+O') + '), or double-click the file in Explorer.'],
+    ['<code>E_FILE</code>: a file cannot be opened or saved', 'Missing, read-only, a folder, over 64 MB, or not UTF-8 JSON.', 'The message names the file and the reason.'],
+    ['<i>"Recovered N unsaved circuits from &lt;date&gt;. Save to keep it."</i>', 'The app closed with unsaved work. Autosave kept a copy.', 'Save each recovered tab (' + k('Ctrl+S') + ').'],
+    ['An imported board reads 0 V everywhere: <i>"No supply in the imported circuit: add a DC source"</i>', 'No source in the import, or ICs without models.', 'Add a DC source on the supply net, and assign models to the ICs that matter (' + ref('howto-io#Import a KiCad or EasyEDA Pro design') + ').'],
+    ['A hierarchical KiCad design imports without its sub-sheets', 'A single <code>.kicad_sch</code> cannot bring its sub-sheet files.', 'Zip the project folder and import the zip.'],
+    ['<b>AI agents cannot connect</b>', 'The control port could not open, usually because another program uses it.', 'Set <code>BSPICE_PORT</code> to a free port for both the app and the agent (' + ref('agents') + ').'],
+    ['An agent reports <i>"this ran headless on files, NOT in the BetterSPICE window"</i>', 'The agent did not reach the running app, so it edited the file on disk.', 'Check the port and the token, then ask again (' + ref('howto-io#Hand a task to an AI agent and check what it did') + ').'],
+    ['The window opens off screen or squeezed', 'Window and pane sizes from a larger monitor.', m('View', 'Reset pane sizes') + '. Sizes saved on another monitor are fitted to this one.'],
+  ]],
+];
+export const TROUBLE_ROWS = GROUPS.reduce((s, g) => s + g[2].length, 0);
+const trouble = () => `
+<p class="lead">Find the line that matches what you see. Messages are quoted as the app shows them, so you can search this page for the words on your screen.</p>
+${GROUPS.map(([title, first, rows]) => `<h3>${title}</h3><p class="small"><b>First check.</b> ${first}</p>${tbl(['What you see', 'Why', 'What to do'], rows, 'trouble')}`).join('')}
+<h3>Reporting a problem</h3>
+${steps([
+  'Save the circuit (' + k('Ctrl+S') + '). The file is plain JSON and holds everything needed to reproduce a result.',
+  'Write down what you pressed, what you expected and what you saw.',
+  'Copy the text of any diagnostic, banner or message.',
+  'Attach <code>%APPDATA%\\BetterSPICE\\betterspice.log</code>. ' + m('Help', 'About BetterSPICE') + ' shows that folder.',
+])}
+`;
+
+// ------------------------------------------------------------------ diagnostics
+const COMMON = ['E_NO_GROUND', 'E_FLOATING_NET', 'E_VSRC_LOOP', 'E_NEWTON', 'E_TIMESTEP', 'E_PARAM', 'W_NO_MODEL', 'E_UNCONNECTED_PIN', 'E_NGSPICE_MISSING', 'W_NO_SOURCE'];
+const FLAT = DIAG.flatMap(([g, rows]) => rows.map(([c, msg, fix]) => ({ c, g, msg, fix })));
+const diagnostics = () => `
+<p class="lead">BetterSPICE checks the circuit before every solve and while it runs. A problem becomes a ${'diagnostic'}: a code, a sentence that names the part and the net, and the fix.</p>
+<p><b>E_</b> codes are errors: the run stops. <b>W_</b> codes are warnings: it keeps running. Numbers in messages use engineering units, such as 4.7 kΩ or 1.5 µs.</p>
+${fig('diagnostics', 'C2 leaves the middle net with no DC path to ground. The diagnostic names the net, the parts and the fix.', '', { crop: [280, 84, 1000, 890] })}
+<h3>Where diagnostics appear</h3>
+${bullets([
+  'The <b>Diagnostics</b> tab (' + k('Alt+4') + '): one row per diagnostic with a red or amber dot, the code, the message, <b>Fix</b> with the advice, and the parts. Run-time problems add the circuit time.',
+  'The status bar badge: the number of errors and warnings.',
+  'Markers on the canvas: a red or amber badge at the place of the problem. Hold the pointer over it for the text.',
+  'The red <b>Halted</b> button and pill, which open the tab.',
+  'A message at the bottom of the window for the most important ones, such as files that cannot be opened.',
+])}
+<p>Click a row or a marker to ring the parts, select the first one and zoom to it. With no problems the tab says <i>"No problems. The circuit passed every pre-solve check."</i> Diagnostics from a failed analysis clear when a later run succeeds.</p>
+${example('Find a floating net', ['Place a DC source, a resistor and a capacitor in series to ground, and a second capacitor from the middle to ground.', 'Look at the status bar.'], 'The badge turns red with <code>E_FLOATING_NET</code>. Click it: the net and both capacitors are ringed, and the fix says to add a resistor to ground or connect the net.')}
+<h3>The codes you will meet most</h3>
+${tbl(['Code', 'What it means', 'What to do'], COMMON.map(c => { const d = FLAT.find(x => x.c === c); return [`<code>${c}</code>`, d.msg, d.fix]; }), 'diag')}
+<h3>Rejected edits</h3>
+<p>An edit that would break the circuit, for example a value that is not a number, is refused. It raises <code>E_OP</code> and a message <i>"Edit rejected (user): …"</i>. A file that cannot be opened or saved raises <code>E_FILE</code> with the reason.</p>
+<h3>Every code, A to Z</h3>
+${tbl(['Code', 'Group', 'Message and cause', 'What to do'], [...FLAT].sort((a, b) => a.c.localeCompare(b.c)).map(d => [`<code class="dcode">${d.c}</code>`, `<span class="small dim">${d.g}</span>`, d.msg, d.fix]), 'diag diagaz')}
+`;
+
+export const FIX = { id: 'p3', roman: 'III', title: 'Fix a problem', blurb: 'Something stopped, reads 0 V or looks wrong. Find what you see on the screen, then the cause and the fix. Every diagnostic code is here too.', chapters: [
+  { key: 'trouble', title: 'Troubleshooting by symptom', short: 'Troubleshooting', kind: 'howto', body: trouble, indexHeadings: 'sub' },
+  { key: 'diagnostics', title: 'Diagnostics and what they mean', short: 'Diagnostics', kind: 'reference', body: diagnostics },
+] };

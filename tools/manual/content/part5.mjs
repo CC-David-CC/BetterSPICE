@@ -1,7 +1,7 @@
 // Part V (UI side): import and export. Part VI: examples, shortcuts, accuracy, troubleshooting.
 import { readFileSync, existsSync } from 'node:fs';
 import path from 'node:path';
-import { root, fig, pair, tbl, k, note, steps, bullets, example, fields, ref, code, esc, prose } from '../lib.mjs';
+import { root, fig, pair, tbl, k, act, m, note, steps, bullets, example, fields, ref, code, esc, prose } from '../lib.mjs';
 import { EXAMPLES, N } from './part1.mjs';
 
 // ------------------------------------------------------------------ import
@@ -85,105 +85,97 @@ ${tbl(['From', 'How', 'File'], [
 ])}
 `;
 
-// ------------------------------------------------------------------ examples
+// ------------------------------------------------------------------ examples (a curated path; the in-app browser has all of them)
+const CURATED = [
+  ['Start here', [
+    ['basics/voltage-divider.bsc', 'Read a net voltage, and see a load pull a divider down.'],
+    ['basics/rc-charge.bsc', 'One time constant on the scope: 63 % after τ.'],
+    ['filters/rc-low-pass.bsc', 'The Quick start circuit: a corner frequency you can check by hand.'],
+    ['basics/led-current-limit.bsc', 'Sliders: change R and watch the LED current follow.'],
+    ['basics/rlc-series-resonance.bsc', 'Resonance: the capacitor voltage is Q times the input.'],
+    ['basics/lc-tank.bsc', 'Initial conditions (ic) and a ringing that decays.'],
+  ]],
+  ['Measure with the analyses', [
+    ['filters/sallen-key-low-pass.bsc', 'AC sweep: a second-order slope of −40 dB per decade.'],
+    ['filters/active-high-pass.bsc', 'AC sweep and the margins strip on an active filter.'],
+    ['transistor-amplifiers/common-emitter.bsc', 'Operating point of a biased stage, then its gain.'],
+    ['logic-families/cmos-inverter-transfer.bsc', 'DC sweep: a transfer curve.'],
+    ['oscillators/wien-bridge.bsc', 'FFT of an oscillator and its harmonics.'],
+    ['basics/rlc-damping-comparison.bsc', 'Three damping cases side by side, the idea behind a parameter step.'],
+  ]],
+  ['Power', [
+    ['diode-circuits/bridge-rectifier-transformer.bsc', 'Ripple on a reservoir capacitor, measured with Show stats.'],
+    ['linear-regulators/opamp-series-regulator.bsc', 'Tutorial 3: a regulation loop, then a vendor op-amp model.'],
+    ['linear-regulators/ldo-load-transient.bsc', 'A load step: the dip and recovery of an LDO.'],
+    ['switching-converters/buck-12v-to-5v.bsc', 'A buck converter: inductor ripple and start-up.'],
+    ['switching-converters/sync-buck.bsc', 'Dead time in a synchronous buck.'],
+    ['switching-converters/boost-5v-to-12v.bsc', 'A boost converter and its output ripple.'],
+    ['power-management/buck-ic-12v-to-3v3-load-step.bsc', 'A buck IC block with a load step.'],
+    ['protection/tvs-surge-clamp.bsc', 'A TVS clamping a surge: peak voltage and current.'],
+  ]],
+  ['Analog signal', [
+    ['op-amp-circuits/inverting-amplifier.bsc', 'Gain set by two resistors.'],
+    ['op-amp-circuits/integrator.bsc', 'Square in, triangle out.'],
+    ['op-amp-circuits/difference-amplifier.bsc', 'Common-mode rejection.'],
+    ['sensors/photodiode-tia.bsc', 'A transimpedance amplifier.'],
+    ['sensors/low-side-current-sense.bsc', 'Current sensing with a shunt and an amplifier.'],
+    ['audio/lm386-audio-amp.bsc', 'An audio amplifier into a speaker.'],
+  ]],
+  ['Digital and mixed signal', [
+    ['digital-and-mixed/binary-counter-leds.bsc', 'The logic analyzer on a counter.'],
+    ['oscillators/555-astable.bsc', 'A 555 blinker: duty cycle with Show stats.'],
+    ['digital-and-mixed/comparator-pwm.bsc', 'PWM from a comparator and a triangle wave.'],
+    ['mixed-signal/fsm-traffic-light.bsc', 'A programmable state machine block.'],
+    ['digital-control/digital-pi-buck.bsc', 'A control block closing a buck converter loop.'],
+    ['mixed-signal/pll-lock.bsc', 'A PLL locking: watch the control voltage settle.'],
+  ]],
+  ['Lines, motors and interfaces', [
+    ['transmission-lines/tline-open-end.bsc', 'A reflection: the step doubles at an open end.'],
+    ['transmission-lines/tline-series-termination.bsc', 'Series termination of a fast driver.'],
+    ['motors/h-bridge-speed-direction-ramp.bsc', 'An H-bridge with PWM speed and direction.'],
+    ['electromechanical/relay-driver-flyback.bsc', 'A relay coil and its flyback diode.'],
+    ['interface/i2c-bus-pull-ups-rise-time.bsc', 'I2C pull-ups and rise time.'],
+    ['interface/rs485-link.bsc', 'An RS-485 link.'],
+  ]],
+];
 export const examples = () => {
+  const byFile = Object.fromEntries(EXAMPLES.map(e => [e.file, e]));
   const cats = [...new Set(EXAMPLES.map(e => e.category))];
+  const missing = CURATED.flatMap(([, l]) => l).filter(([f]) => !byFile[f]).map(([f]) => f);
+  if (missing.length) console.warn('examples missing from examples/index.json:', missing.join(', '));
   return `
-<p>Press ${k('E')} to browse the examples. There are ${N.examples} in ${cats.length} categories. Each opens running, with probes on the signals worth watching and a description that says what to try. Every example is checked to converge.</p>
+<p class="lead">BetterSPICE ships ${N.examples} example circuits in ${cats.length} categories. Each opens running, with probes on the signals worth watching and a description that says what to try. This chapter is a path through ${CURATED.reduce((n, [, l]) => n + l.length, 0)} of them. The in-app browser (${k('E')}) has every one and searches them all.</p>
 ${fig('examples', 'The example browser.')}
 <h3>The example browser</h3>
-${tbl(['Key or action', 'What it does'], [
+${tbl(['Key or gesture', 'What it does'], [
   ['Type', 'Searches names, descriptions and categories.'],
-  ['Up / Down', 'Moves through the list.'],
-  ['Left / Right', 'Changes category, when not searching.'],
-  ['Enter or click', 'Opens the example in a new tab.'],
-  ['Shift+Enter or Shift-click', 'Replaces the circuit in the current tab. There is no unsaved-changes question and the undo history is cleared, so use Enter if in doubt.'],
-  ['Esc', 'Closes the browser.'],
+  [k('Up') + ' / ' + k('Down'), 'Moves through the list.'],
+  [k('Left') + ' / ' + k('Right'), 'Changes category, when not searching.'],
+  [k('Enter') + ' or ' + act('click'), 'Opens the example in a new tab.'],
+  [k('Shift+Enter') + ' or ' + act('Shift-click'), 'Replaces the circuit in the current tab. There is no unsaved-changes question and the undo history is cleared, so use Enter if in doubt.'],
+  [k('Esc'), 'Closes the browser.'],
 ])}
 <p>The Examples menu has one entry per category, and the library search lists matching examples too. The desktop reads the <code>examples</code> folder next to the app, or the folder in <code>BSPICE_EXAMPLES</code>.</p>
-${cats.map(c => {
-    const list = EXAMPLES.filter(e => e.category === c);
-    return `<h3>${esc(c)} <span class="dim small">(${list.length})</span></h3>${tbl(['Example', 'What it shows'], list.map(e => [`<b>${esc(e.name)}</b><br><span class="dim small"><code>${esc(e.file)}</code></span>`, prose(e.description)]), 'ex2')}`;
-  }).join('')}`;
+${CURATED.map(([group, list]) => `<h3>${group}</h3>${tbl(['Example', 'What it teaches'], list.filter(([f]) => byFile[f]).map(([f, why]) => [`<b>${esc(byFile[f].name)}</b><br><span class="dim small"><code>${esc(f)}</code></span>`, why]), 'ex2')}`).join('')}
+<h3>Every category</h3>
+<p>${cats.map(c => `${esc(c)} <span class="dim">(${EXAMPLES.filter(e => e.category === c).length})</span>`).join(', ')}.</p>
+`;
 };
 
-// ------------------------------------------------------------------ shortcuts
-function hotkeyRows() {
-  const f = path.join(root, 'docs', 'HOTKEYS.md');
-  if (!existsSync(f)) return [];
-  return readFileSync(f, 'utf8').split(/\r?\n/).filter(l => /^\| `/.test(l)).map(l => l.split('|').slice(1, -1).map(c => c.trim()))
-    .map(([key, action, scope, menu]) => [`<span class="kbd">${esc(key.replace(/`/g, ''))}</span>`, esc(action), esc(scope), esc(menu)]);
-}
-export const shortcuts = () => `
-<p>Editor keys act on the schematic canvas. Shell keys work everywhere outside text fields. Dialog keys act inside the open dialog. Help, Keyboard shortcuts (${k('?')}) shows the same list in the app, including the extra place keys of your version.</p>
-<h3>Every shortcut</h3>
-${tbl(['Key', 'Action', 'Scope', 'Menu'], hotkeyRows(), 'keys')}
-<h3>Mouse</h3>
-${tbl(['Action', 'Result'], [
-  ['Click', 'Select. Shift or Ctrl toggles in the selection.'],
-  ['Drag on empty canvas', 'Box select. Left to right: fully inside. Right to left: touching.'],
-  ['Drag a part', 'Move the selection.'],
-  ['Drag from a pin or wire end', 'Draw a wire, or move a free wire end.'],
-  ['Double-click', 'A value label: edit it. A part: Assign model. A net label: rename. A sheet: open it.'],
-  ['Right-click', 'The part or net menu. With a tool active: cancel.'],
-  ['Middle or right drag, Space and drag', 'Pan.'],
-  ['Wheel, pinch', 'Zoom at the cursor.'],
-  ['Click a switch', 'Toggle it while running.'],
-])}
-<h3>In plots</h3>
-${tbl(['Action', 'Result'], [
-  ['Hover', 'Read every trace.'], ['Drag', 'Box zoom.'], ['Wheel', 'Zoom in time.'], ['Ctrl, Shift, right or middle drag', 'Pan.'], ['Double-click', 'Reset the zoom.'], ['Drag a cursor line', 'Move cursor A or B.'],
-])}
-<h3>In the logic analyzer</h3>
-${tbl(['Action', 'Result'], [['Click', 'Cursor A.'], ['Shift-click', 'Cursor B.'], ['Wheel', 'Zoom.'], ['Drag', 'Pan.'], ['Double-click', 'Follow live again.']])}
-`;
-
-// ------------------------------------------------------------------ accuracy
-export const accuracy = () => `
-<p>BetterSPICE sorts its devices into two classes and says which class every part is in, in reports and in the library's level badges.</p>
-${tbl(['Class', 'Devices', 'How it is checked'], [
-  ['Exact', 'Resistor, capacitor, inductor, sources, switch, diode, BJT, MOSFET level 1, JFET, controlled sources, transformer', 'The same netlist runs in BetterSPICE and in ngspice-47, and every signal is compared within a tolerance. The overlay plots show BetterSPICE solid and ngspice dashed.'],
-  ['Approximate', 'Power blocks, controller ICs, op-amp macromodels, sensors', 'Compared with the vendor model or a transistor-level reference. The report gives the error.'],
-])}
+// ------------------------------------------------------------------ verification (the data behind the class labels)
+export const verify = () => `
+<p>BetterSPICE sorts its devices into two classes, exact and approximate, and says which class every part is in, in reports and in the library's level badges. ${ref('concepts#Exact and approximate')} explains what the classes mean. This chapter is how they are checked.</p>
 <h3>The verification set</h3>
 <p>${N.verify} circuits in <code>verification/circuits</code> each come with an expected result. Run the check yourself:</p>
 ${code('bspice verify verification/circuits --html verification/report.html')}
-<p>It runs every circuit in both engines, compares every signal and writes an HTML report with overlay plots. It exits with 1 if any circuit fails. <code>--failures</code> lists only failures, <code>--json</code> writes machine-readable results.</p>
+<p>It runs every circuit in both engines, compares every signal and writes an HTML report with overlay plots: BetterSPICE solid, ngspice dashed. It exits with 1 if any circuit fails. <code>--failures</code> lists only failures, <code>--json</code> writes machine-readable results.</p>
 <h3>The model catalogue</h3>
 <p>Every model in the library was run before it was listed. ${ref('catalogue')} explains how: each model is placed in a test circuit for its kind, run in ngspice (or PSpice for encrypted models), and checked for sensible behaviour. Models that cannot run in any engine are not in the app.</p>
-<h3>When to trust which result</h3>
-${tbl(['Question', 'Use'], [
-  ['Does the circuit work, and how does it react when I change it?', 'The live view.'],
-  ['What exactly is the ripple, overshoot or settling time?', 'Simulate (F5) or a transient with a small maximum timestep.'],
-  ['Does an op-amp clip, how close does it get to its rails?', 'Simulate with the vendor model. The live view uses a behavioural fit.'],
-  ['What is the gain and phase margin?', 'The AC sweep.'],
-  ['Does it work across component tolerances?', 'A parameter step over the minimum, typical and maximum values.'],
+<h3>The numbers</h3>
+${tbl(['What', 'Number'], [
+  ['Models in the library search', `<span class="n">${Number(N.catalog).toLocaleString('en-US').replace(/,/g, ' ')}</span>`],
+  ['Example circuits', `<span class="n">${N.examples}</span> in ${N.exCats} categories`],
+  ['Part Wizard templates', `<span class="n">${N.templates}</span>`],
+  ['Engine verification circuits', `<span class="n">${N.verify}</span>`],
 ])}
-${note('Vendor models have limits too.', 'A vendor macromodel is a model, not the part. For example, the TI TLV9062 model cannot drive its output below about 50 mV from the negative rail, while the datasheet allows 20 mV. Check results that depend on the edge of a model against the datasheet.')}
-`;
-
-// ------------------------------------------------------------------ troubleshooting
-export const troubleshooting = () => `
-${tbl(['What you see', 'Why', 'What to do'], [
-  ['Every voltage reads 0 V', 'The simulation is paused, or the circuit has no source.', 'Press Space. Check the Running pill. Add a source.'],
-  ['Red <b>Halted</b> button', 'The engine cannot continue.', 'Press ' + k('Alt+4') + '. The diagnostic names the part, the net and the fix.'],
-  ['<code>E_NO_GROUND</code>', 'No ground in the circuit.', 'Place a ground (' + k('G') + ').'],
-  ['<code>E_FLOATING_NET</code>', 'A net has no DC path to ground, for example between two capacitors.', 'Add a large resistor (10 MΩ) to ground, or connect the net.'],
-  ['<code>E_VSRC_LOOP</code>', 'Two voltage sources, or a source and an inductor, in parallel.', 'Add a small series resistance (1 mΩ).'],
-  ['<code>E_NEWTON</code> or <code>E_TIMESTEP</code>', 'The solver could not converge.', 'The message names the part. Add series resistance, slow the edges of sources, or reduce the maximum timestep. In Simulate, try the Gear method.'],
-  ['The status bar says <b>Live MNA · JS</b>', 'A part is not supported by the fast engine.', 'The diagnostic names it. The circuit still runs, more slowly.'],
-  ['The plot is empty', 'The circuit has no probes.', 'Press ' + k('P') + ' and click a net, or click a net in Split view.'],
-  ['The plot says a trace could not be read', 'The signal is not in the result, for example the AC current of a part that has none.', 'Probe a nearby net or part instead.'],
-  ['Simulate shows a banner instead of a plot', 'The run failed.', 'Read the banner. Usually a missing model, ngspice not installed, or a convergence failure.'],
-  ['<b>ngspice not found</b> in the status bar', 'ngspice.dll is not where BetterSPICE looks.', 'Reinstall, or set <code>BSPICE_NGSPICE</code> to its folder (' + ref('install#ngspice for accurate runs') + ').'],
-  ['A run with an encrypted TI model stops', 'PSpice for TI is not installed, or another PSpice run is going.', 'Install PSpice for TI, or close your own PSpice and run again (' + ref('accurate#PSpice for encrypted models') + ').'],
-  ['A long run seems stuck', 'It is still running.', 'The progress bar and seconds show it. Cancel stops it.'],
-  ['An imported board reads 0 V everywhere', 'No supply source, or ICs without models.', 'Add a source and assign models to the ICs that matter.'],
-  ['Placing a model says it was replaced', 'The model fails in every engine and a working model of the same part stands in.', 'Nothing. The stand-in is the same part from another library.'],
-  ['A model I knew is not in the library', 'It cannot run in any engine and was retired.', '<code>library/broken/index.csv</code> lists every retired model with the reason (' + ref('catalogue#Retired models') + ').'],
-  ['A file dragged onto the window does not open', 'Drag and drop of files is not supported.', 'Use Open, or double-click the file in Explorer.'],
-  ['<b>AI agents cannot connect</b> message', 'The control port could not open, usually because it is in use.', 'Set <code>BSPICE_PORT</code> to a free port for both the app and the agent (' + ref('agents') + ').'],
-])}
-<h3>Reporting a problem</h3>
-<p>Save the circuit, note what you pressed and what you expected, and include the text of any diagnostic or banner and the file <code>%APPDATA%\\BetterSPICE\\betterspice.log</code>. The circuit file is plain JSON and contains everything needed to reproduce a result.</p>
 `;

@@ -3,7 +3,7 @@ import { fig, pair, tbl, k, note, steps, bullets, example, fields, ref, code } f
 
 // ------------------------------------------------------------------ live
 const live = () => `
-<p>The live simulation starts when a circuit opens and runs while you edit. It is a real circuit solver, not an animation: every frame it solves the circuit's equations for the next stretch of simulated time and redraws the colours, dots and readings.</p>
+<p>The live simulation starts when a circuit opens and runs while you edit. Every frame it solves the circuit's equations for the next stretch of circuit time and redraws the colours, dots and readings.</p>
 ${fig('live-run', 'An active high-pass filter running. Wire colour is voltage, the dots are current, the scope shows the input and output.')}
 <h3>Run, pause, step and reset</h3>
 ${tbl(['Control', 'Key', 'What it does'], [
@@ -49,7 +49,9 @@ ${fig('voltage-colours', 'Design voltage colours: orange positive, blue negative
 <h3>Halted</h3>
 <p>When the engine cannot continue, for example because a node has no DC path to ground, it stops. The Run button turns into a red <b>Halted</b> button, the canvas shows <b>Halted · <i>code</i></b>, and the Diagnostics tab lists the reason with the part, the net and the fix (${ref('diagnostics')}). Fix the circuit and the simulation starts again.</p>
 <h3>Live MNA · JS</h3>
-<p>A few part types are not in the fast WebAssembly engine. With one of them in the circuit, the live view runs the whole circuit on the slower JavaScript engine and the status bar says <b>Live MNA · JS</b>. A diagnostic names the part. The results are the same, only slower.</p>
+<p><b>What you see:</b> the status bar says <b>Live MNA · JS</b> and the live simulation runs slower than usual. <b>Cause:</b> a few part types are not in the fast WebAssembly engine, and one of them is in your circuit, so BetterSPICE runs the whole circuit on the slower JavaScript engine. <b>Fix:</b> none is needed. The results are the same. A diagnostic names the part.</p>
+<h3>How the live engine works</h3>
+<p>The live engine is a circuit solver, not an animation. It writes the circuit as equations by modified nodal analysis (MNA), turns capacitors and inductors into companion models for each timestep, and solves the nonlinear parts by Newton iteration. It is compiled to WebAssembly so it keeps up with your edits.</p>
 `;
 
 // ------------------------------------------------------------------ probes and scopes
@@ -69,7 +71,7 @@ ${tbl(['How', 'Probe', 'Label'], [
 ${fig('scope', 'The Scope tab: two voltage probes, each with its live value in the header.')}
 <h3>The scope</h3>
 ${bullets([
-  'The scope shows the last six real seconds of simulated time, so the time window is six times the timebase. The axis shows the time since the run started: it starts at 0 when you press Restart, and the right end shows the time of the newest sample in brighter text.',
+  'The scope keeps the most recent 6 seconds of real time. At a timebase of 10 ms/s that is 60 ms of circuit time. The axis shows the time since the run started: it starts at 0 when you press Restart, and the right end shows the time of the newest sample in brighter text.',
   'The header of each scope shows its name, a chip per trace with its colour and latest value, and buttons for the probe tool, pop out and remove.',
   'Click a trace chip to hide or show it. Drag a chip onto another scope to move the trace there.',
   'Hover the plot to read every trace at that instant. Drag a box to zoom, use the wheel to zoom in time, Ctrl-drag or right-drag to pan, and double-click to reset. The axis labels gain digits as you zoom in (65.501 ms, 65.502 ms), so neighbouring ticks never read the same.',
@@ -80,11 +82,11 @@ ${bullets([
 <p><b>+ Scope</b>, or <b>New scope</b> in the right-click menu, adds a scope below. Click a scope to make it the target: new probes go there. Removing a scope moves its traces to the scope above it. Which scope each probe is on is saved in the circuit, so a file with probes on scope 3 opens with three scopes.</p>
 <p>With <b>Link time axes</b> on (the chain button in the dock header, on by default), zooming, panning or resetting any scope moves every scope to the same time window, so related signals line up. Turn it off to zoom each scope on its own. <b>Fit</b> returns every scope to the full window.</p>
 <h3>Scrubbing a paused run</h3>
-<p>Pause the simulation (${k('Space')} or <b>Pause</b>) and one <b>Go to</b> bar appears below all the scopes. Its ends are the start of the run (0 s after Restart or Clear) and the time you paused. While running, the scopes show only the last screen of time; once paused they hold the whole run, so you can scrub or zoom out back to the start.</p>
+<p>Pause the simulation (${k('Space')} or <b>Pause</b>) and one <b>Go to</b> bar appears below all the scopes. Its ends are the start of the run (0 s after Restart or Clear) and the time you paused. While running, the scopes show only the last screen of time. Once paused they hold the whole run, so you can scrub or zoom out back to the start.</p>
 ${fig('scope-scrub', 'A paused run: the Go to bar under the scopes and the orange playhead with the value of each trace.')}
 ${bullets([
   'Type a time in the box, for example <code>65.5m</code> or <code>65.5 ms</code>, and press Enter, or drag the slider through the run.',
-  'The slider follows the zoom: zoomed out, a drag sweeps the whole run; zoomed in, the playhead moves at the scale of the plot, so a drag of one plot width moves it one screen of time. Click the track to jump. The shaded band on the track is the window the scopes show. With the slider focused, the arrow keys step (Shift for bigger steps), Home and End go to the ends.',
+  'The slider follows the zoom. Zoomed out, a drag sweeps the whole run. Zoomed in, the playhead moves at the scale of the plot, so a drag of one plot width moves it one screen of time. Click the track to jump. The shaded band on the track is the window the scopes show. With the slider focused, the arrow keys step (Shift for bigger steps), Home and End go to the ends.',
   'An orange playhead marks that time on every scope, with a box listing the value of each trace there.',
   'When the scopes are zoomed in and linked, they centre on the playhead and keep their zoom, so you can step through the run in detail.',
   'The view stays on what you were looking at when you paused. Double-click a plot, or zoom out, to see the whole run.',
@@ -93,7 +95,7 @@ ${bullets([
 ])}
 ${example('Step through an overload', ['Open a circuit with a load step and press ' + k('Space') + ' a little after the step.', 'Wheel-zoom one scope until the step fills the window: all scopes follow.', 'Type the step time in <b>Go to</b> and press Enter, then drag the slider a little either side.'], 'Every scope centres on the step, and the playhead boxes show the voltages and currents at each instant.')}
 <h3>The scope menu</h3>
-${fig('scope-menu', 'The scope menu, opened with a right-click on the plot.')}
+${fig('scope-menu', 'The scope menu, opened by right-clicking the plot.')}
 ${tbl(['Section', 'Entry', 'What it does'], [
   ['Traces', 'A tick per trace', 'Shows or hides the trace.'],
   ['', '<b>→ 2</b>, <b>→ 3</b> …', 'Moves the trace to that scope.'],
@@ -152,11 +154,14 @@ ${tbl(['Control', 'What it does'], [
 ${example('Trigger on a counter', ['Open <b>Counters and registers</b> and a binary counter example.', 'Press ' + k('Alt+6') + '. Set Trigger to <b>Normal</b>, the signal to the most significant bit and the condition to <b>Rising edge</b>.'], 'The picture locks on each rollover of the top bit. Click and Shift-click two edges to read their spacing.')}
 <h3>Console</h3>
 <p>The Console tab shows the lines that programmable control blocks print with <code>log()</code>, and their script errors: the clock time, the simulated time, the part and the message. Error lines are red and counted on the tab. Click a line to select the part. It keeps the last 5000 lines. ${ref('ctrl')} describes the scripting.</p>
+<h3>Activity</h3>
+<p>The Activity tab (${k('Alt+5')}) lists every edit and run, by you or by an AI agent: the time, the author (<b>you</b>, or the agent's name in violet), what happened and the parts. It includes undo and redo, opening, importing and exporting, runs such as <i>"Ran transient in 42 ms"</i>, reloads from disk and take-overs. Click a row to highlight its parts and zoom to them. It keeps the last 2000 entries. Tools, <b>Clear activity log</b> (${k('Ctrl+Alt+L')}) empties it.</p>
+
 `;
 
 // ------------------------------------------------------------------ Simulate and the accurate engines
 const accurate = () => `
-<p class="lead">Simulate runs an accurate transient from t = 0 to the stop time in the toolbar and shows the result in the Analysis view. It picks the right engine for the circuit by itself.</p>
+<p class="lead">Simulate runs a transient from t = 0 to the stop time in the toolbar and plots your probes in the Analysis view. BetterSPICE picks the engine, so you never choose one.</p>
 <h3>Running Simulate</h3>
 ${steps([
   'Set <b>Simulate for</b> (the stop time, default 200 ms) and <b>max step</b> (the largest timestep, default 1 µs) in the toolbar.',
@@ -168,11 +173,11 @@ ${steps([
 ${fig('simulate-f5', 'Simulate: the result in Split view.')}
 <h3>Which engine runs</h3>
 ${tbl(['The circuit contains', 'Desktop app', 'Browser'], [
-  ['Only built-in parts and discrete vendor models (diodes, BJTs, MOSFETs, JFETs)', 'The native BetterSPICE engine', 'The BetterSPICE engine in WebAssembly'],
+  ['Only built-in parts and discrete vendor models (diodes, BJTs, MOSFETs, JFETs)', 'The BetterSPICE engine', 'The BetterSPICE engine in WebAssembly'],
   ['Vendor subcircuit models (op-amps, regulators, current-sense amplifiers, references)', 'ngspice-47 with the vendor\'s own files. The progress line says <b>in ngspice (vendor models)</b>.', 'Not available. A banner says the circuit needs the desktop app.'],
   ['Cadence-encrypted vendor models', 'PSpice for TI, hidden. The progress line says <b>in PSpice (encrypted vendor models)</b>.', 'Not available.'],
 ])}
-<p>You never choose the engine. A circuit is sent to ngspice when it has a part with a vendor model file, and to PSpice when one of those files is Cadence-encrypted. Everything else stays in the native engine, which is faster.</p>
+<p>You never choose the engine. A circuit is sent to ngspice when it has a part with a vendor model file, and to PSpice when one of those files is Cadence-encrypted. Everything else stays in the BetterSPICE engine, which is faster.</p>
 <h3>What the plot shows</h3>
 ${bullets([
   'Your probes, named as on the schematic. A circuit without probes shows <i>"No probes, press P and click a net, or click a net or part to add a trace"</i>, not every node at once.',
@@ -187,7 +192,7 @@ ${bullets([
   'A failed run shows a red banner, <b>Simulation failed:</b> with the reason, which stays until you press <b>Dismiss</b>.',
   'A run in the browser\'s built-in engine cannot be cancelled halfway. It says so and stops by itself at the stop time.',
   'Results belong to the circuit they ran on. Opening another circuit clears them, and a run in flight on a changed circuit is discarded with a message.',
-  'When ngspice finds no DC operating point (some vendor op-amp and current-sense models have none at 0 V), Simulate runs the transient again from 0 V, all capacitors discharged as at power-up, and says so with a warning instead of failing.',
+  'Some vendor op-amp and current-sense models have no DC operating point at 0 V. If ngspice finds none, BetterSPICE runs the transient again from 0 V with every capacitor discharged, as at power-up. A warning tells you it did this. The run does not fail.',
 ])}
 <h3>Settings saved in the circuit</h3>
 <p>A circuit file can carry the Simulate settings it needs in <code>sim.simulate</code>. The Transient tab opens with them, and Simulate applies them:</p>
@@ -207,12 +212,12 @@ ${tbl(['Limit', 'Why', 'What to do'], [
   ['One run at a time', 'PSpice for TI runs one simulation per Windows session.', 'Wait for a run to finish, or close your own PSpice window, before pressing Simulate.'],
   ['At most four probed signals', 'The free PSpice for TI keeps at most four traces.', 'Probe the four signals you need. The run repeats with the ones you pick. The full Cadence PSpice has no such limit (point <code>BSPICE_PSPICE</code> to it).'],
   ['Desktop only', 'PSpice is a Windows program.', 'Use the desktop app.'],
-  ['Approximate live view', 'The live view uses parameters fitted in PSpice.', 'Use Simulate for the exact answer.'],
+  ['Approximate live simulation', 'The live simulation uses parameters fitted in PSpice.', 'Use Simulate for numbers you rely on.'],
 ])}
 <p>Library rows for these models say <i>"Cadence-encrypted, verified in PSpice"</i>. If PSpice is not installed, the run stops with a message that names PSpice for TI and where to get it.</p>
-<h3>Simulate and the live view</h3>
-${tbl(['', 'Live view', 'Simulate'], [
-  ['Purpose', 'Watch the circuit while you design', 'The exact answer for a fixed stop time'],
+<h3>Simulate and the live simulation</h3>
+${tbl(['', 'Live simulation', 'Simulate'], [
+  ['Purpose', 'Watch the circuit while you design', 'A result you can measure, for a fixed stop time'],
   ['Timestep', 'Fixed by the circuit, kept small', 'Adaptive, never above max step'],
   ['Vendor subcircuits', 'Fitted behavioural models', 'The vendor\'s own files in ngspice or PSpice'],
   ['Output', 'Colours, dots, readings, scope', 'The Analysis view: plots, cursors, CSV, PNG'],
@@ -344,31 +349,4 @@ ${fig('analysis-goto', 'Go to 2.5 ms: the playhead and the value of every trace 
 ${pair('analysis-dc', 'DC sweep of a voltage divider.', 'analysis-op', 'Operating point table with its filter.')}
 `;
 
-// ------------------------------------------------------------------ diagnostics and activity
-const diagnostics = () => `
-<p>BetterSPICE checks the circuit before every solve and while it runs. A problem becomes a diagnostic: a code, a sentence that names the part and the net, and the fix. <b>E_</b> codes stop the simulation. <b>W_</b> codes are warnings and it keeps running.</p>
-${fig('diagnostics', 'C2 leaves the middle node with no DC path to ground. The diagnostic names the net, the parts and the fix.')}
-<h3>Where diagnostics appear</h3>
-${bullets([
-  'The <b>Diagnostics</b> tab (' + k('Alt+4') + '): one row per diagnostic with a red or amber dot, the code, the message, <b>Fix</b> with the advice, and the parts. Run-time problems add the simulated time.',
-  'The status bar badge: the number of errors and warnings.',
-  'Markers on the canvas: a red or amber badge at the place of the problem. Hover for the text.',
-  'The red <b>Halted</b> button and pill, which open the tab.',
-  'A message at the bottom of the window for the most important ones, such as files that cannot be opened.',
-])}
-<p>Click a row or a marker to highlight the parts with a ring and the code, select the first one and zoom to it. With no problems the tab says <i>"No problems. The circuit passed every pre-solve check."</i> Diagnostics from a failed analysis are cleared when a later run succeeds. ${ref('diag-ref')} lists every code.</p>
-${example('Find a floating node', ['Place a DC source, a resistor and a capacitor in series to ground, with a second capacitor from the middle to ground but no resistor there.', 'Look at the status bar.'], 'The badge turns red with <code>E_FLOATING_NET</code>. Click it: the net and both capacitors are highlighted, and the fix says to add a resistor to ground or connect the net.')}
-<h3>Activity</h3>
-<p>The Activity tab (${k('Alt+5')}) lists every edit and run, by you or by an AI agent: the time, the author (<b>you</b>, or the agent's name in violet), what happened and the parts. It includes undo and redo, opening, importing and exporting, runs such as <i>"Ran transient in 42 ms"</i>, reloads from disk and take-overs. Click a row to highlight its parts and zoom to them. It keeps the last 2000 entries. Tools, <b>Clear activity log</b> (${k('Ctrl+Alt+L')}) empties it.</p>
-<h3>Rejected edits</h3>
-<p>An edit that would break the circuit, for example a value that is not a number, is refused. It raises an <code>E_OP</code> diagnostic and a message <i>"Edit rejected (user): …"</i>. A file that cannot be opened or saved raises <code>E_FILE</code> with the reason.</p>
-`;
-
-export const PART3 = { id: 'p3', roman: 'III', title: 'Simulating', blurb: 'The live simulation, probes and scopes, the Bode, FFT and logic analyzer tabs, Simulate and its engines, every analysis and every setup field, the Analysis view, and diagnostics.', chapters: [
-  { key: 'live', title: 'Live simulation', body: live },
-  { key: 'scope', title: 'Probes, scopes and the dock', body: scope },
-  { key: 'accurate', title: 'Simulate (F5) and the accurate engines', body: accurate },
-  { key: 'analyses', title: 'Analyses and their setup', body: analyses },
-  { key: 'analysis-view', title: 'The Analysis view', body: analysisView },
-  { key: 'diagnostics', title: 'Diagnostics and activity', body: diagnostics },
-] };
+export { live, scope, accurate, analyses, analysisView };
