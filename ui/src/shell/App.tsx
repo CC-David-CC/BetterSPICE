@@ -8,7 +8,7 @@ import { effect } from '@preact/signals';
 import '@/styles/base.css';
 import '@/styles/shell.css';
 import '@/styles/panels.css';
-import { viewMode, dialog, theme, voltageColours, toast, openMenu, hiddenPanes } from '@/state/ui';
+import { viewMode, dialog, theme, voltageColours, toasts, dismissToast, holdToast, openMenu, hiddenPanes } from '@/state/ui';
 import { installHotkeys } from './commands';
 import { hotkeysEnabled, uiRequest } from '@/editor';
 import { openCats } from '@/panels/library/Library';
@@ -118,7 +118,17 @@ export function App() {
       {dialog.value === 'import' && <Modal><ImportReport /></Modal>}
       {dialog.value === 'export' && <Modal><ExportImage /></Modal>}
       {(dialog.value === 'about' || dialog.value === 'shortcuts') && <Modal key={dialog.value}><HelpDialogs /></Modal>}
-      {toast.value && <div id="toast" role="status">{toast.value.text}</div>}
+      {toasts.value.length > 0 && (
+        <div class="toasts" role="status" aria-live="polite">
+          {toasts.value.map((t, i, a) => (
+            <div key={t.id} class={'toast ' + t.kind} title="Click to dismiss" onClick={() => dismissToast(t.id)} onMouseEnter={() => holdToast(t.id, true)} onMouseLeave={() => holdToast(t.id, false)}>
+              {/* #toast: the newest message's text (tools/e2e and tools/qa read it) */}
+              <span id={i === a.length - 1 ? 'toast' : undefined}>{t.text}</span>
+              {t.action && <button class="btn2 sm" onClick={e => { e.stopPropagation(); dismissToast(t.id); t.action!.run(); }}>{t.action.label}</button>}
+            </div>
+          ))}
+        </div>
+      )}
     </div>
   );
 }

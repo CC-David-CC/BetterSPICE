@@ -10,7 +10,8 @@ export type Author = 'user' | `ai:${string}`;
 export interface ActivityEntry {
   id: number;
   time: number; // epoch ms
-  author: Author;
+  /** 'notice': a toast, kept so a message that has gone can be read again */
+  author: Author | 'notice';
   summary: string;
   partIds: string[];
 }
@@ -67,29 +68,51 @@ export const followAI = signal(true);
 /** Part ids highlighted by clicking an activity entry or diagnostic. */
 export const highlight = signal<{ parts: string[]; points: [number, number][] }>({ parts: [], points: [] });
 
-export const toast = signal<{ text: string; at: number } | null>(null);
+export type ToastKind = 'info' | 'ok' | 'warn' | 'error';
+export interface ToastAction { label: string; run: () => void }
+export interface Toast { id: number; text: string; kind: ToastKind; at: number; action?: ToastAction }
+/** Toasts on screen, oldest first (at most 3). */
+export const toasts = signal<Toast[]>([]);
 
 let nextId = 1;
-export function logActivity(author: Author, summary: string, partIds: string[] = []): ActivityEntry {
+export function logActivity(author: Author | 'notice', summary: string, partIds: string[] = []): ActivityEntry {
   const e: ActivityEntry = { id: nextId++, time: Date.now(), author, summary, partIds };
   const list = activity.value;
   activity.value = list.length >= 2000 ? [...list.slice(-1999), e] : [...list, e];
   if (partIds.length) {
     const la = { ...lastAuthor.value };
-    for (const p of partIds) la[p] = author;
+    for (const p of partIds) la[p] = author as Author;
     lastAuthor.value = la;
   }
   return e;
 }
 
-/** Show a toast for `ms` (default 2.4 s; failures and warnings pass longer so they are read, not missed). */
-export function showToast(text: string, ms = 2400) {
+/** Show a toast for `ms` (default 2.4 s; failures and warnings pass longer so they are read, not missed). `kind` colours
+ *  it (failures are recognised by their wording when not given); `action` adds one button (Undo, Open Diagnostics).
+ *  Click dismisses, hovering keeps it, up to 3 stack, and each is logged to Activity as a notice. */
+export function showToast(text: string, ms = 2400, opts: { kind?: ToastKind; action?: ToastAction } = {}) {
   // long messages (failures with their reason) stay long enough to read: about 45 ms per character, up to 10 s
-  ms = Math.max(ms, Math.min(10000, 1000 + text.length * 45));
-  toast.value = { text, at: Date.now() };
-  const at = toast.value.at;
-  setTimeout(() => { if (toast.value?.at === at) toast.value = null; }, ms);
+  ms = Math.max(ms, Math.min(10000, 1000 + text.length * 45), opts.action ? 6000 : 0);
+  const kind = opts.kind ?? (/\b(failed|cannot|could not|error|refused|not found)\b/i.test(text) ? 'error' : 'info');
+  const t: Toast = { id: toastSeq++, text, kind, at: Date.now(), action: opts.action };
+  const list = [...toasts.peek(), t];
+  for (const old of list.slice(0, -3)) toastTimers.get(old.id)?.stop();
+  toasts.value = list.slice(-3);
+  toastTimers.set(t.id, toastTimer(t.id, ms));
+  logActivity('notice', text);
 }
+let toastSeq = 1;
+const toastTimers = new Map<number, { pause(): void; resume(): void; stop(): void }>();
+function toastTimer(id: number, ms: number) {
+  let left = ms, start = Date.now(), h: ReturnType<typeof setTimeout> | null = setTimeout(() => dismissToast(id), ms);
+  return {
+    pause() { if (h) { clearTimeout(h); h = null; left -= Date.now() - start; } },
+    resume() { if (!h) { start = Date.now(); h = setTimeout(() => dismissToast(id), Math.max(1200, left)); } },
+    stop() { if (h) clearTimeout(h); h = null; toastTimers.delete(id); },
+  };
+}
+export function dismissToast(id: number) { toastTimers.get(id)?.stop(); toasts.value = toasts.peek().filter(t => t.id !== id); }
+export function holdToast(id: number, hold: boolean) { const t = toastTimers.get(id); if (hold) t?.pause(); else t?.resume(); }
 
 export function openDialog(d: DialogId) { openMenu.value = null; dialog.value = d; }
 export function closeDialog() { dialog.value = null; }

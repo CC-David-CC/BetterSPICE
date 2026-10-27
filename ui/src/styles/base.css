@@ -73,13 +73,14 @@ select.input { padding-right: 4px; }
 
 .empty { color: var(--muted); padding: 18px 0; line-height: 1.5; }
 
-#toast {
-  position: fixed; left: 50%; bottom: 40px; transform: translateX(-50%); z-index: 90;
-  padding: 8px 14px; background: var(--surface); border: 1px solid var(--rule); border-radius: var(--radius-surface);
-  font-weight: 500; pointer-events: none;
-  /* long failure messages wrap inside the window instead of running off both edges */
-  max-width: min(900px, calc(100vw - 32px)); width: max-content; overflow-wrap: anywhere; text-align: center;
+/* toasts (state/ui.ts showToast): top right of the canvas, newest at the bottom of a stack of up to 3 */
+.toasts { position: fixed; top: 96px; right: calc(var(--side-w, 340px) + 16px); z-index: 90; display: grid; gap: 6px; justify-items: end; max-width: min(520px, calc(100vw - 32px)); }
+@media (max-width: 1600px) { .toasts { right: calc(var(--side-w, 320px) + 16px); } }
+.toast {
+  display: flex; align-items: center; gap: 10px; padding: 8px 12px; background: var(--surface); border: 1px solid var(--rule);
+  border-left: 3px solid var(--info); border-radius: var(--radius-surface); font-weight: 500; cursor: pointer; overflow-wrap: anywhere;
 }
+.toast.ok { border-left-color: var(--ok); } .toast.warn { border-left-color: var(--warn); } .toast.error { border-left-color: var(--danger); }
 
 /* modal backdrop shared by dialogs */
 .backdrop {
