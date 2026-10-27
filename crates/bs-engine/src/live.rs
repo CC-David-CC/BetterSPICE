@@ -301,6 +301,10 @@ impl Live {
             if ok {
                 self.eng.reset_order();
                 self.eng.refresh_part_refs(c);
+                // a new sim.dt (or speed without one) is the live max step from now on, as on the slow path
+                if live_dt(c) != live_dt(&self.circuit) {
+                    self.eng.set_max_step(live_dt(c));
+                }
                 self.circuit = c.clone();
                 self.circuit.diags = d;
                 self.stopped = None;
@@ -390,6 +394,16 @@ mod tests {
               "wires":[],"labels":[{{"name":"A","at":[0,0]}},{{"name":"A","at":[{rx},0]}},{{"name":"0","at":[{rx},4]}}]}}"#
         );
         crate::load(&json).unwrap()
+    }
+
+    /// A new sim.dt reaches the engine on the fast edit path (same parts and nets).
+    #[test]
+    fn edit_applies_new_dt() {
+        let mut l = Live::new(&circuit(10)).unwrap();
+        let mut c = circuit(10);
+        c.file.sim.dt = Some(3e-7);
+        l.edit(&c).unwrap();
+        assert_eq!(l.eng.max_step, 3e-7);
     }
 
     /// A moved part keeps its nets: the fast edit path must still tell diagnostics where it is now.
