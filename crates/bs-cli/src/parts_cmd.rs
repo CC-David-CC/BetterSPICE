@@ -6,21 +6,23 @@ use serde_json::{json, Value};
 use std::path::{Path, PathBuf};
 use std::process::ExitCode;
 
-/// `$BSPICE_PARTS`, else `parts/` in the current directory, an ancestor, or an ancestor of the executable.
+/// `$BSPICE_PARTS`, else `parts/` next to the executable or in an ancestor of it, else in the current directory or an
+/// ancestor of it.
 pub fn find_parts_dir() -> Option<PathBuf> {
     if let Some(p) = std::env::var_os("BSPICE_PARTS").map(PathBuf::from) {
         if p.is_dir() {
             return Some(p);
         }
     }
+    // the executable first (the app's own parts/ library), then the working directory, as for the examples
     let mut starts = vec![];
-    if let Ok(c) = std::env::current_dir() {
-        starts.push(c);
-    }
     if let Ok(e) = std::env::current_exe() {
         if let Some(d) = e.parent() {
             starts.push(d.to_path_buf());
         }
+    }
+    if let Ok(c) = std::env::current_dir() {
+        starts.push(c);
     }
     for s in starts {
         let mut cur: Option<&Path> = Some(&s);

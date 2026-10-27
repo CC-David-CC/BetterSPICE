@@ -11,9 +11,10 @@ pub struct ExampleInfo {
     pub description: String,
 }
 
-/// Find the `examples` directory: `$BSPICE_EXAMPLES`, then `examples/` in the current directory or
-/// any ancestor of it, then in any ancestor of the running executable (covers `target/debug/...`
-/// and `src-tauri` as working directory), then `<exe dir>/examples` (bundled app).
+/// Find the `examples` directory: `$BSPICE_EXAMPLES`, then `examples/` next to the running executable or in any
+/// ancestor of it (`<exe dir>/examples` of the bundled app, `target/debug/...` in the repository), then in the current
+/// directory or any ancestor of it. The executable comes first: an installed app started inside some project that has
+/// its own `examples/` folder listed that folder instead of the shipped examples.
 pub fn find_examples_dir() -> Option<PathBuf> {
     if let Ok(p) = std::env::var("BSPICE_EXAMPLES") {
         let p = PathBuf::from(p);
@@ -22,13 +23,13 @@ pub fn find_examples_dir() -> Option<PathBuf> {
         }
     }
     let mut starts: Vec<PathBuf> = vec![];
-    if let Ok(cwd) = std::env::current_dir() {
-        starts.push(cwd);
-    }
     if let Ok(exe) = std::env::current_exe() {
         if let Some(d) = exe.parent() {
             starts.push(d.to_path_buf());
         }
+    }
+    if let Ok(cwd) = std::env::current_dir() {
+        starts.push(cwd);
     }
     for s in starts {
         let mut cur: Option<&Path> = Some(s.as_path());
