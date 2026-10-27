@@ -14,7 +14,7 @@ import { pathToFileURL } from 'node:url';
 import path from 'node:path';
 import os from 'node:os';
 import { root, outDir, imgDir, esc, has, CSS, MARK, resetFigures, CROPS } from './lib.mjs';
-import { PARTS, FRONT, VERSION, DATE, INDEX_SEE } from './content/index.mjs';
+import { PARTS, FRONT, VERSION, DATE, INDEX_SEE, INDEX_DEFINED } from './content/index.mjs';
 
 const require = createRequire(path.join(root, 'ui', 'package.json'));
 const puppeteer = require('puppeteer-core');
@@ -91,6 +91,7 @@ function assemble(pages) {
   for (const p of PARTS) ids.add(p.id);
   // synonyms and see-entries
   for (const s of INDEX_SEE) index.push({ main: s.from, see: s.to, ref: s.ref });
+  for (const g of INDEX_DEFINED) index.push({ main: g.term, defRef: g.ref });
 
   const resolveRefs = s => s.replace(/\{\{ref:([^|}]+)(?:\|([^}]*))?\}\}/g, (_, key, label) => {
     const [ck, sub] = key.split('#');
@@ -164,6 +165,7 @@ function assemble(pages) {
     if (!groups.has(key)) groups.set(key, { main: e.main, key, locs: [], subs: new Map(), see: [] });
     const g = groups.get(key);
     if (e.see) { g.see.push(e); continue; }
+    if (e.defRef) { const id = refId(e.defRef); if (id) g.locs.push({ id }); continue; }
     if (e.sub) { if (!g.subs.has(e.sub)) g.subs.set(e.sub, []); g.subs.get(e.sub).push(e.id); }
     else g.locs.push(e);
   }
@@ -187,7 +189,7 @@ function assemble(pages) {
       + subs.map(([s, l]) => `<div class="e sub">${esc(s)} <span class="pgs">${locs(l)}</span></div>`).join('');
   }).join('');
   head('ix', 'Index');
-  const idxSec = `<section class="brk" id="index" style="page:ix"><header class="opener"><div class="eyebrow"><span><b>Index</b></span><a class="back" href="#toc">Contents</a></div><div class="num">Ix</div><h2>Index</h2></header>
+  const idxSec = `<section class="brk" id="index" style="page:ix"><header class="opener"><div class="eyebrow"><span><b>Index</b></span><a class="back" href="#toc">Contents</a></div><div class="num">A–Z</div><h2>Index</h2></header>
 <p class="small dim">Terms, tasks, on-screen words, diagnostic codes, parameter keys, file types and environment variables. <i>see</i> sends you to the word this manual uses. Sub-entries name the chapter or the part.</p><div class="idx">${idxHtml}</div></section>`;
   head('bk', 'The source of truth');
   const BACK = `<section class="back" id="back" style="page:bk"><h3>The source of truth</h3>

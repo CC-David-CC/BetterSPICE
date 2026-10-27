@@ -166,6 +166,8 @@ const G = [
   ['W_ code', 'A warning diagnostic. The run continues.', 'diagnostics'],
 ];
 export const GLOSSARY_COUNT = G.length;
+/** Glossary terms and where each is explained, for the index. */
+export const GLOSSARY = G.map(([t, , r]) => ({ term: t, ref: r }));
 const glossary = () => `
 <p class="lead">The words this manual uses with a set meaning. Each entry ends with where it is explained.</p>
 <dl class="gloss">${G.map(([t, d, r]) => `<div><dt>${idx(t + '>glossary')}${esc(t)}</dt><dd>${d} <span class="gref">p.&nbsp;${pref(r)}</span></dd></div>`).join('')}</dl>

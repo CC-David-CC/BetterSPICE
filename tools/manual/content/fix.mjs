@@ -148,9 +148,12 @@ const GROUPS = [
   ]],
 ];
 export const TROUBLE_ROWS = GROUPS.reduce((s, g) => s + g[2].length, 0);
+// Words seen on screen become index entries, so a reader can look up the message itself.
+const onScreen = cell => [...cell.matchAll(/<b>([^<]{3,60})<\/b>|<i>"([^"<]{6,90})/g)].map(mm => (mm[1] ?? mm[2]).replace(/[.…:]+$/, '').trim())
+  .filter(t => !/^(First check|Paused|Running)$/.test(t)).map(t => idx(t.replace(/>/g, '') + '>on screen')).join('');
 const trouble = () => `
 <p class="lead">Find the line that matches what you see. Messages are quoted as the app shows them, so you can search this page for the words on your screen.</p>
-${GROUPS.map(([title, first, rows]) => `<h3>${title}</h3><p class="small"><b>First check.</b> ${first}</p>${tbl(['What you see', 'Why', 'What to do'], rows, 'trouble')}`).join('')}
+${GROUPS.map(([title, first, rows]) => `<h3>${title}</h3><p class="small"><b>First check.</b> ${first}</p>${tbl(['What you see', 'Why', 'What to do'], rows.map(([a, ...rest]) => [onScreen(a) + a, ...rest]), 'trouble')}`).join('')}
 <h3>Reporting a problem</h3>
 ${steps([
   'Save the circuit (' + k('Ctrl+S') + '). The file is plain JSON and holds everything needed to reproduce a result.',

@@ -6,7 +6,7 @@ import { FRONT as FRONT_PAGES } from './front.mjs';
 import { LEARN } from './learn.mjs';
 import { HOWTO, taskSee } from './howto.mjs';
 import { FIX } from './fix.mjs';
-import { QUICKREF, SYNONYMS } from './quickref.mjs';
+import { QUICKREF, SYNONYMS, GLOSSARY } from './quickref.mjs';
 import { installDetails, windowCh, menus } from './part1.mjs';
 import { drawing, sheets, library, inspector } from './part2.mjs';
 import { live, scope, accurate, analyses, analysisView } from './part3.mjs';
@@ -73,4 +73,6 @@ export const PARTS = [
 ];
 
 /** Index see-entries: the reader's words, and every task synonym. */
+/** Every glossary term is indexed at the section that explains it. */
+export const INDEX_DEFINED = GLOSSARY;
 export const INDEX_SEE = [...SYNONYMS.map(([from, to, r]) => ({ from, to, ref: r })), ...taskSee()];
