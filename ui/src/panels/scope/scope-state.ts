@@ -1,8 +1,9 @@
 // Scope dock state: zoom / cursor commands shared by the header buttons and the viewer.
-import { effect, signal } from '@preact/signals';
+import { batch, effect, signal } from '@preact/signals';
 import { logActivity, showToast } from '@/state/ui';
 import { activeScope, scopeCount } from './scope-options';
 import { running, traces, history } from '@/state/sim';
+import { scope } from '@/shell/adapters';
 
 export const scopeCursors = signal(false);
 export const scopeZoom = signal<{ n: number; dir: 1 | -1 }>({ n: 0, dir: 1 });
@@ -46,6 +47,24 @@ effect(() => {
 });
 /** master scrub playhead (scope x coordinates, the newest sample at 0) shared by every pane; null = none */
 export const scopePlayhead = signal<number | null>(null);
+// Paused, a Step adds samples and moves the newest one (x = 0): the playhead and a zoomed window keep their run time
+// (a window that ends at the newest sample keeps following it).
+let lastStoreT: Float64Array | null = null, lastEnd = 0;
+effect(() => {
+  const end = scope.value.tEnd, st = traces.peek().store;
+  const d = end - lastEnd;
+  if (!running.peek() && st.t === lastStoreT && d) {
+    const move = (r: [number, number] | null): [number, number] | null => (r && r[1] < 0 ? [r[0] - d, r[1] - d] : r);
+    batch(() => {
+      const ph = scopePlayhead.peek();
+      if (ph !== null) scopePlayhead.value = ph - d;
+      scopeLinkedRange.value = move(scopeLinkedRange.peek());
+      const pr = scopePaneRange.peek();
+      if (Object.keys(pr).length) scopePaneRange.value = Object.fromEntries(Object.entries(pr).map(([k, r]) => [k, move(r)]));
+    });
+  }
+  lastStoreT = st.t; lastEnd = end;
+});
 export const extraTraces = signal<string[]>([]);
 
 export function addToScope(partId: string) {
