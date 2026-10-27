@@ -479,13 +479,17 @@ impl Headless {
             }
             "create_part" => {
                 let p = s("path").ok_or_else(|| tool_err("create_part needs `path` (where to write the .bspart file)."))?;
+                // a part file only, written atomically like every other save (it could overwrite any file in place)
+                if !p.to_ascii_lowercase().ends_with(".bspart") {
+                    return Err(tool_err(format!("create_part writes .bspart files only; `path` {p} does not end in .bspart.")));
+                }
                 let part = a.get("part").cloned().ok_or_else(|| tool_err("create_part needs `part` (the .bspart object)."))?;
                 let text = serde_json::to_string_pretty(&part).unwrap_or_default();
                 let diags = crate::parts_cmd::validate_text(&text);
                 if diags.iter().any(|d| d.is_error()) {
                     return Err(diags_err(diags));
                 }
-                std::fs::write(&p, &text).map_err(|e| tool_err(format!("Cannot write {p}: {e}.")))?;
+                crate::fsx::write_text(std::path::Path::new(&p), &text).map_err(tool_err)?;
                 Ok(json!({"written": p, "diags": diags}))
             }
             "create_symbol" => {
