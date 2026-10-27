@@ -255,7 +255,8 @@ div.diag-row { cursor: pointer; }
 .an-body { flex: 1; position: relative; min-height: 0; min-width: 0; }
 .an-empty { position: absolute; inset: 0; display: grid; place-content: center; gap: 6px; text-align: center; color: var(--muted); padding: 16px; }
 .an-empty b { color: var(--text); font-size: 15px; }
-.an-missing { position: absolute; right: 10px; bottom: 28px; max-width: min(70%, 640px); padding: 2px 8px; border-radius: 4px; background: color-mix(in srgb, var(--warn) 14%, var(--panel, transparent)); color: var(--text); font-size: 11px; pointer-events: none; }
+/* notes about the result, in the legend strip (clear of the plot and its time axis) */
+.an-missing { margin-left: auto; max-width: min(70%, 640px); padding: 2px 8px; border-radius: 4px; background: color-mix(in srgb, var(--warn) 14%, var(--panel, transparent)); color: var(--text); font-size: 11px; }
 .op-wrap { position: absolute; inset: 0; overflow: auto; padding: 14px 18px; }
 table.meas.op { max-width: 560px; width: 100%; }
 .op-tools { display: flex; gap: 10px; align-items: center; margin: 0 0 10px; max-width: 560px; }

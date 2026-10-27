@@ -49,6 +49,8 @@ export interface WaveViewProps {
   onPlayhead?: (x: number | null) => void;
   /** the name shown for a series (legend, readouts); the series keeps its own name for hover and lookups */
   nameOf?: (name: string) => string;
+  /** shown at the end of the legend strip (notes about the result), clear of the plot and its axis labels */
+  legendExtra?: preact.ComponentChildren;
 }
 
 /** Most rows the hover readout lists (the cursor table lists every trace). */
@@ -317,6 +319,7 @@ export function WaveView(props: WaveViewProps) {
       {props.legend && allSeries.length > 0 && (
         <div class="wave-legend">
           {allSeries.map(({ s, ci }) => <span key={s.name + ci} class="lg" onMouseEnter={() => props.onSeriesHover?.(s.name)} onMouseLeave={() => props.onSeriesHover?.(null)}><i style={{ background: s.color ?? `var(${TRVARS[ci % 6]})` }} />{shown(s)}</span>)}
+          {props.legendExtra}
         </div>
       )}
       <div class="wave-plot" ref={host}

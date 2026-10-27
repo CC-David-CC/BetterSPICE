@@ -257,9 +257,10 @@ function AnalysisBody({ popout }: { popout?: number }) {
           <div class="an-empty an-noprobe" role="status"><b>{NO_PROBES_HINT}</b>
             <span>{r.missing?.length ? `The run has no signal for ${r.missing.join(', ')}. ` : ''}{canAll && !all ? <>Or <button class="linkbtn" onClick={() => setShowAll(true)}>show all signals{allCount ? ` (${allCount})` : ''}</button>.</> : ''}</span></div>
         )}
-        {view && <WaveView x={view.x} xUnit={view.xUnit} xLog={view.xLog} panes={view.panes} cursors={cursors} resetKey={reset} legend nameOf={prettyName} onSeriesHover={hoverTrace} scrub={!view.xLog && view.xUnit === 's'} />}
-        {view && ((!all && r?.missing?.length) || r?.note) ? <div class="an-missing" role="note">{!all && r?.missing?.length ? `Not in this run: ${r.missing.map(prettyName).join(', ')}` : ''}{!all && r?.missing?.length && r?.note ? ' · ' : ''}{r?.note ?? ''}</div> : null}
-        {view && all && (allCount ?? 0) > ALL_CAP ? <div class="an-missing" role="note">Showing {ALL_CAP} of {allCount!.toLocaleString('en-US')} signals: click a net or part to plot it, or press P to probe it</div> : null}
+        {view && <WaveView x={view.x} xUnit={view.xUnit} xLog={view.xLog} panes={view.panes} cursors={cursors} resetKey={reset} legend nameOf={prettyName} onSeriesHover={hoverTrace} legendExtra={<>
+          {(!all && r?.missing?.length) || r?.note ? <span class="an-missing" role="note">{!all && r?.missing?.length ? `Not in this run: ${r.missing.map(prettyName).join(', ')}` : ''}{!all && r?.missing?.length && r?.note ? ' · ' : ''}{r?.note ?? ''}</span> : null}
+          {all && (allCount ?? 0) > ALL_CAP ? <span class="an-missing" role="note">Showing {ALL_CAP} of {allCount!.toLocaleString('en-US')} signals: click a net or part to plot it, or press P to probe it</span> : null}
+        </>} scrub={!view.xLog && view.xUnit === 's'} />}
       </div>
     </main>
   );
