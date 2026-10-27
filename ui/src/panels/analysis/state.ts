@@ -2,9 +2,10 @@
 import { signal, effect } from '@preact/signals';
 import { runAnalysis, analysisDoc, addTracesFromAll, reprobe } from '@/shell/adapters';
 import { showToast, logActivity, viewMode } from '@/state/ui';
-import { crossProbe, probeRequest, netHighlight, onChange, root, activeDoc, docs, doc } from '@/state/circuit';
+import { crossProbe, probeRequest, netHighlight, onChange, root, activeDoc, docs, doc, applyOps, sheetPath } from '@/state/circuit';
 import type { BscProbe, Pt } from '@/engine/types';
-import { defaults, KIND_LABEL, kindInText } from './fields';
+import { defaults, FIELDS, KIND_LABEL, kindInText } from './fields';
+import { parseEng } from '@/shell/format';
 import * as D from '@/agent/desktop';
 import { cancelPool } from './pool';
 import { defaultStepParam } from './engineRun';
@@ -29,6 +30,46 @@ const traceTargets = new Map<string, { net?: string; at?: Pt; part?: string }>()
 
 export function setParam(kind: AnalysisKind, key: string, value: string) {
   analysisParams.value = { ...analysisParams.value, [kind]: { ...analysisParams.value[kind], [key]: value } };
+  saveSetup(kind);
+}
+
+/** Where each analysis setup is saved in the circuit file (doc.sim.<key>), so it opens with the circuit. */
+const SIM_KEY: Record<AnalysisKind, string> = { tran: 'simulate', ac: 'ac', dc: 'dc', op: 'op', step: 'step', fft: 'fft' };
+/** Setup fields saved as numbers (the engines read sim.simulate.stop / sim.ac.fStart ... as numbers). */
+const NUMERIC = new Set(['stop', 'start', 'maxStep', 'fStart', 'fStop', 'ppd', 'step', 'points', 'from']);
+let ownWrite = false;
+/** Write a setup into the circuit (one undo step per burst of typing; the document shows as edited). Keys the file
+ *  has that the setup does not know (sim.simulate.options ...) are kept; a value that is not a number yet is not. */
+function saveSetup(kind: AnalysisKind) {
+  if (sheetPath.peek().length) return; // the setup belongs to the root circuit, edited from a sheet it stays in memory
+  const p = analysisParams.peek()[kind], prev = ((root.peek().sim as any)?.[SIM_KEY[kind]] ?? {}) as Record<string, unknown>;
+  const out: Record<string, unknown> = { ...prev };
+  for (const f of FIELDS[kind]) {
+    const v = (p[f.key] ?? '').trim();
+    if (NUMERIC.has(f.key)) { const x = parseEng(v); if (isFinite(x)) out[f.key] = f.key === 'ppd' ? Math.round(x) : x; else if (!v) delete out[f.key]; }
+    else if (f.key === 'uic') out.uic = v === 'yes';
+    else if (v) out[f.key] = v; else delete out[f.key];
+  }
+  if (JSON.stringify(out) === JSON.stringify(prev)) return;
+  ownWrite = true;
+  try { applyOps({ op: 'set', id: '$doc', key: `sim.${SIM_KEY[kind]}`, value: out } as any, 'user', { merge: `analysis|${kind}`, summary: `${KIND_LABEL[kind]} setup` }); }
+  finally { ownWrite = false; }
+}
+/** The setups saved in a circuit's sim block, over `base` (fields the file does not set keep their value). */
+function readSetups(sim: Record<string, any> | undefined, base: Record<AnalysisKind, Params>): Record<AnalysisKind, Params> {
+  const p = { ...base };
+  for (const kind of Object.keys(SIM_KEY) as AnalysisKind[]) {
+    const s = sim?.[SIM_KEY[kind]];
+    if (!s || typeof s !== 'object') continue;
+    const q = { ...p[kind] };
+    for (const f of FIELDS[kind]) {
+      const v = s[f.key];
+      const t = typeof v === 'number' && isFinite(v) ? String(v) : typeof v === 'boolean' ? (v ? 'yes' : 'no') : typeof v === 'string' ? v : undefined;
+      if (t !== undefined && (!f.options || f.options.includes(t))) q[f.key] = t;
+    }
+    p[kind] = q;
+  }
+  return p;
 }
 
 /** The run in flight, for the progress bar: elapsed time always; ngspice's own percentage and status line when
@@ -79,6 +120,12 @@ export async function runCurrentAnalysis() {
     analysisResult.value = r;
     analysisError.value = null;
     logActivity('user', `Ran ${kindInText(kind)} in ${r.elapsedMs.toFixed(0)} ms`);
+    // the circuit remembers which analysis it was last run with
+    if (!sheetPath.peek().length && (root.peek().sim as any)?.analysis !== kind) {
+      ownWrite = true;
+      try { applyOps({ op: 'set', id: '$doc', key: 'sim.analysis', value: kind } as any, 'user', { summary: `Analysis: ${KIND_LABEL[kind]}` }); }
+      finally { ownWrite = false; }
+    }
   } catch (e) {
     const msg = (e as Error).message || String(e);
     if (gen !== runGen) { if (!/cancelled/i.test(msg)) showToast(`The ${kindInText(kind)} of the previous circuit failed: ${msg}`, 6000); }
@@ -191,7 +238,8 @@ export function removeExtraTraces() {
   else analysisResult.value = { ...r, op: { rows: r.op.rows.filter(x => !gone.has(x.name)) } };
 }
 
-/** Per-circuit defaults: doc.sim.simulate (transient) and doc.sim.ac (AC sweep) fill the setup when a circuit opens. */
+/** Per-circuit defaults: the setups saved in doc.sim (simulate, ac, dc, op, step, fft; the last analysis kind in
+ *  doc.sim.analysis) fill the setup when a circuit opens; what the file does not set comes from its parts. */
 function applyDocDefaults(d: { sim?: { simulate?: { stop?: number; maxStep?: number; method?: string; uic?: boolean | string }; ac?: { source?: string; fStart?: number; fStop?: number; ppd?: number; out?: string } } }) {
   const p = { ...analysisParams.peek() };
   const s = d.sim?.simulate, a = d.sim?.ac;
@@ -217,8 +265,19 @@ function applyDocDefaults(d: { sim?: { simulate?: { stop?: number; maxStep?: num
   const probes: { label: string }[] = (d as any).probes ?? [];
   p.fft = { ...defaults('fft') };
   if (!probes.some(x => x.label === p.fft.signal)) p.fft.signal = probes[0]?.label ?? '';
-  analysisParams.value = p;
+  analysisParams.value = readSetups(d.sim as Record<string, any> | undefined, p);
+  const k = (d.sim as any)?.analysis;
+  if (typeof k === 'string' && k in SIM_KEY) analysisKind.value = k as AnalysisKind;
 }
+// undo / redo (or an agent) changed the saved setups: the dialog follows the circuit
+let simSeen = root.peek().sim as Record<string, any> | undefined;
+onChange(e => {
+  const sim = e.root?.sim as Record<string, any> | undefined, was = simSeen;
+  if (sim === was) return;
+  simSeen = sim;
+  if (e.kind === 'load' || ownWrite || !e.root) return;
+  if ([...Object.values(SIM_KEY), 'analysis'].some(k => sim?.[k] !== was?.[k])) applyDocDefaults(e.root);
+});
 // A probe placed or deleted (P / Add to scope / Delete) while a result is on screen: the plot follows at once, read
 // from the result when it kept every signal, else by running again when the last run was quick (< 2 s).
 // (compared by content: an edit may copy the document, and with it the probe list)
