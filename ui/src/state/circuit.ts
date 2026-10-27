@@ -363,7 +363,20 @@ export function fileChangedOnDisk(text: string): boolean {
   return s !== serialize() && (!savedRoot || s !== serialize(savedRoot));
 }
 export function markUnsaved() { savedRoot = null; dirty.value = true; }
-export function markSaved(path?: string) { if (path) filePath.value = path; dirty.value = false; savedRoot = root.peek(); }
+/** The document now on disk is `r` (default: the current root) of tab `tab` (default: the active one). A save that
+ *  finished after more edits, or after the user switched tabs, marks only what it wrote. */
+export function markSaved(path?: string, r: BscDoc = root.peek(), tab: number = activeDoc.peek()) {
+  if (tab !== activeDoc.peek()) {
+    const st = tabStates.get(tab);
+    if (!st) return;
+    if (path) st.file = path;
+    st.saved = r; st.dirty = st.root !== r;
+    docs.value = docs.peek().map(t => (t.id === tab ? { ...t, path: st.file, title: titleOf(st.file, st.root), dirty: st.dirty } : t));
+    return;
+  }
+  if (path) filePath.value = path;
+  savedRoot = r; dirty.value = root.peek() !== r;
+}
 
 /* ------------------------------------------------------------ selection, tools, view */
 export function select(ids: string[], author: Author = 'user') {
@@ -610,10 +623,10 @@ function sheetFileBacked(sh: { file?: string; doc?: unknown }): boolean {
   return !!(sh.file && sh.doc && /\.bsc$/i.test(sh.file) && loadedSheetFiles.has(sh.file));
 }
 /** Child sheet files edited in this session (file name -> .bsc text), for saving next to the root file. */
-export function sheetFilesToSave(): { file: string; text: string }[] {
+export function sheetFilesToSave(r: BscDoc = root.peek()): { file: string; text: string }[] {
   const out: { file: string; text: string }[] = [];
   const walk = (d: BscDoc) => { for (const sh of d.sheets || []) { if (sh.doc) { if (sheetFileBacked(sh)) out.push({ file: sh.file!, text: serialize(sh.doc as BscDoc) }); walk(sh.doc as BscDoc); } } };
-  walk(root.peek());
+  walk(r);
   return out;
 }
 

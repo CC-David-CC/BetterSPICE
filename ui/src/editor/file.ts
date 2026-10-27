@@ -59,8 +59,10 @@ export async function openFile(): Promise<boolean> {
 
 /** Save to the current path (desktop), or show Save As / download. Resolves the saved path or name, null on cancel. */
 export async function saveFile(saveAs = false): Promise<string | null> {
-  const text = C.serialize();
-  const name = (C.filePath.peek() || `${C.doc.peek().name || 'circuit'}.bsc`).split(/[\\/]/).pop()!;
+  // what is written, and for which tab: edits (an agent, a slider) can land while the dialog or the write is open
+  const r = C.root.peek(), tab = C.activeDoc.peek();
+  const text = C.serialize(r);
+  const name = (C.filePath.peek() || `${r.name || 'circuit'}.bsc`).split(/[\\/]/).pop()!;
   try {
     if (isDesktop()) {
       // only a real location is saved to without asking: an example or import carries just a file name, which the
@@ -71,13 +73,13 @@ export async function saveFile(saveAs = false): Promise<string | null> {
       if (path) {
         // file-based child sheets that were opened are saved next to the root file
         const dir = path.replace(/[\\/][^\\/]*$/, '');
-        for (const sf of C.sheetFilesToSave()) await D.writeText(/^([a-zA-Z]:|[\\/])/.test(sf.file) ? sf.file : dir + '/' + sf.file, sf.text);
-        C.markSaved(path);
+        for (const sf of C.sheetFilesToSave(r)) await D.writeText(/^([a-zA-Z]:|[\\/])/.test(sf.file) ? sf.file : dir + '/' + sf.file, sf.text);
+        C.markSaved(path, r, tab);
       }
       return path;
     }
     download(/\.bsc$/i.test(name) ? name : name + '.bsc', text);
-    C.markSaved(name);
+    C.markSaved(name, r, tab);
     return name;
   } catch (e) { fileError('Save', e); return null; }
 }
