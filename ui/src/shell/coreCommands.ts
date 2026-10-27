@@ -69,6 +69,9 @@ function escape() {
   if (dialog.value) { closeDialog(); return; }
   if (openMenu.value) { openMenu.value = null; return; }
   if (agentPresence.value) { takeOver(); return; }
+  // a placing or drawing tool goes first: after a drop the new part is selected, and Esc only cleared that while the tool
+  // kept placing (the next click dropped another part)
+  if (C.tool.peek().kind !== 'select') { activeTool.value = 'select'; editor.setTool('select'); return; }
   if (selection.value.length) { selection.value = []; return; }
   activeTool.value = 'select'; editor.setTool('select');
 }
