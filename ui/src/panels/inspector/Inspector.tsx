@@ -120,8 +120,9 @@ export function Inspector() {
   const tl = tlineDefs(part);
   const defs = tl ?? PARAMS[part.type] ?? catalogDefs(part.type);
   const isCtrl = part.type === 'ctrl';
+  // keyed by part: a field being typed in belongs to its part, never to the next one selected (an AI select, a reload)
   return (
-    <div class="insp">
+    <div class="insp" key={part.id}>
       <div class="insp-head">
         <span class="insp-icon"><Sym name={TYPE_SYM[part.type] ?? 'reg'} w={30} h={22} /></span>
         <div class="insp-t">
@@ -182,7 +183,7 @@ function OtherSelection({ ids }: { ids: string[] }) {
   else if (first.startsWith('p:')) { const pr = doc.value.probes.find(p => 'p:' + p.label === first); pt = pr?.at; kind = 'Probe'; }
   const v = pt ? pointV(pt) : NaN;
   return (
-    <div class="insp">
+    <div class="insp" key={ids.join(' ')}>
       <div class="insp-head"><div class="insp-t"><div class="insp-title">{kind}</div><div class="insp-type">{title}</div></div></div>
       <div class="insp-read">
         <div class="stat"><div class="stat-lab">Voltage</div><div class="stat-fig">{isFinite(v) ? eng(v, 'V') : '–'}</div></div>

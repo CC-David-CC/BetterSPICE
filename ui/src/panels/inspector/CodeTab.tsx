@@ -1,5 +1,5 @@
 // Code tab for the `ctrl` block: Rhai editor (JetBrains Mono), line numbers, colouring, E_SCRIPT error markers.
-import { useRef, useState } from 'preact/hooks';
+import { useEffect, useRef, useState } from 'preact/hooks';
 import { applyOps, setParam, diags, type Part } from '@/shell/adapters';
 import { parseEng } from '@/shell/format';
 import { EngInput } from '@/shell/EngInput';
@@ -24,7 +24,15 @@ export function CodeTab({ part }: { part: Part }) {
   const errLines = new Set(errs.map(e => e.pos?.line).filter(Boolean) as number[]);
   const lines = text.split('\n');
   const dirty = text !== saved;
-  const commit = () => { if (dirty) applyOps([{ op: 'set', id: part.id, key: 'code', value: text }], 'user', `Edited ${part.id} code`); };
+  // unsaved code by part id: committed once, by blur, Ctrl+S or the unmount when another part is selected
+  const pending = useRef<{ id: string; text: string } | null>(null);
+  pending.current = dirty ? { id: part.id, text } : null;
+  const commit = () => {
+    const p = pending.current;
+    pending.current = null;
+    if (p) applyOps([{ op: 'set', id: p.id, key: 'code', value: p.text }], 'user', `Edited ${p.id} code`);
+  };
+  useEffect(() => () => commit(), []);
 
   return (
     <div class="code-tab">
