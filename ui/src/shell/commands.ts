@@ -1,7 +1,7 @@
 // Command registry: one source for menus, toolbar, palette and global hotkeys.
 // The editor (AG4) registers its own commands here via `register`.
 import { signal } from '@preact/signals';
-import { latinKey } from '@/editor/keymap';
+import { latinKey, PUNCT } from '@/editor/keymap';
 import { showToast } from '@/state/ui';
 
 export interface Command {
@@ -67,8 +67,10 @@ export function menuCommands(menu: string): Command[] {
 /** Normalise a KeyboardEvent to the hotkey display form ("Ctrl+Shift+S", "F5", "Space", "E"). */
 export function eventToHotkey(e: KeyboardEvent): string {
   const parts: string[] = [];
-  if (e.ctrlKey || e.metaKey) parts.push('Ctrl');
-  if (e.altKey) parts.push('Alt');
+  // AltGr reports Ctrl+Alt on Windows; it types a character (German [ ] are AltGr+8 / 9), it is no shortcut modifier
+  const altGr = !!e.getModifierState?.('AltGraph');
+  if ((e.ctrlKey || e.metaKey) && !altGr) parts.push('Ctrl');
+  if (e.altKey && !altGr) parts.push('Alt');
   let k = latinKey(e);
   if (k === ' ') k = 'Space';
   else if (k === 'Escape') k = 'Esc';
@@ -81,10 +83,14 @@ export function eventToHotkey(e: KeyboardEvent): string {
   return parts.join('+');
 }
 
+/** unshifted punctuation -> its shifted glyph: "Shift+]" in the registry is the "}" a keyboard reports */
+const SHIFTED = new Map(Object.values(PUNCT));
+
 function normalise(h: string): string {
   const p = h.split('+').map(s => s.trim());
-  const key = p.pop()!;
-  const mods = ['Ctrl', 'Alt', 'Shift'].filter(m => p.includes(m));
+  let key = p.pop()!;
+  let mods = ['Ctrl', 'Alt', 'Shift'].filter(m => p.includes(m));
+  if (mods.includes('Shift') && SHIFTED.has(key)) { key = SHIFTED.get(key)!; mods = mods.filter(m => m !== 'Shift'); }
   return [...mods, key.length === 1 ? key.toUpperCase() : key].join('+');
 }
 
