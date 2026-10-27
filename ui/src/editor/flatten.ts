@@ -12,7 +12,8 @@ import type { BscLabel } from '../engine/types';
 import { auxPinPoints, useDocSymbols } from './symbols/index';
 
 /** Labels that tie the extra package pins of custom symbols (several GND pins, exposed pad) to their device pin, for
- *  engines that only read pins, wires and labels. Names are unique per part and device pin ("~aux:U3:2"). */
+ *  engines that only read pins, wires and labels. Names are unique per part and device pin ("~aux:U3:2"); rank -1
+ *  (as bs-engine gives sheet pins) joins the points but never names the net, so a net keeps the user's label. */
 export function auxLabels(d: BscDoc, prefix = '', off: Pt = [0, 0]): BscLabel[] {
   const out: BscLabel[] = [];
   useDocSymbols(d);
@@ -21,13 +22,14 @@ export function auxLabels(d: BscDoc, prefix = '', off: Pt = [0, 0]): BscLabel[] 
     for (const [q, k] of auxPinPoints(p as any)) {
       const name = `~aux:${prefix}${p.id}:${k}`, m = p.pins[k];
       if (!m) continue;
-      out.push({ name, at: [m[0] + off[0], m[1] + off[1]] }, { name, at: [q[0] + off[0], q[1] + off[1]] });
+      out.push({ name, at: [m[0] + off[0], m[1] + off[1]], rank: -1 }, { name, at: [q[0] + off[0], q[1] + off[1]], rank: -1 });
     }
   }
   return out;
 }
 /** The document as the live engine should see it: aux pins of custom symbols joined by labels. */
-export function withAuxLabels(d: BscDoc): BscDoc { const l = auxLabels(d); return l.length ? { ...d, labels: [...d.labels, ...l] } : d; }
+// (first: on a tie of rank the engine names a net after its last label, so the user's labels win)
+export function withAuxLabels(d: BscDoc): BscDoc { const l = auxLabels(d); return l.length ? { ...d, labels: [...l, ...d.labels] } : d; }
 
 export interface SheetRef { id: string; name: string }
 
