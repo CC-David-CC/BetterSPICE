@@ -157,9 +157,11 @@ function ScopePane({ i, n, home }: { i: number; n: number; home: number }) {
     if (k >= 0) { const t0 = Number(data.x[k]); xRange = [t0 - w * 0.25, t0 + w * 0.75]; }
   }
 
-  const groups = o.stacked ? visible.map(t => [t]) : [visible];
+  // overlaid traces share an axis per unit: a current probe on a voltage scope gets its own pane below, readable
+  const units = [...new Set(visible.map(t => t.unit))];
+  const groups = o.stacked ? visible.map(t => [t]) : units.length > 1 ? units.map(u => visible.filter(t => t.unit === u)) : [visible];
   const panes = groups.map(g => {
-    const key = `${i}|${o.stacked ? (g[0]?.name ?? '') : '*'}`;
+    const key = `${i}|${o.stacked ? (g[0]?.name ?? '') : units.length > 1 ? 'u:' + (g[0]?.unit ?? '') : '*'}`;
     let yRange: [number, number] | undefined;
     if (o.scale === 'auto' && !o.hold) yRange = stableRange(key, rangeOf(g)) ?? undefined;
     if (o.scale !== 'auto') {
