@@ -428,7 +428,7 @@ ${tbl(['I want to …', 'Page'], rows.map(r => [`<b>${esc(r.goal)}</b>${r.syn.le
 /** Index see-entries from the task synonyms. */
 export const taskSee = () => TASKS.flatMap(t => t.syn.map(s => ({ from: s, to: t.title, ref: `${t.group}#${t.title}` })));
 
-export const HOWTO = { id: 'p2', roman: 'II', title: 'How do I…?', blurb: 'One page per job, titled by the goal. Each says what you need first, gives the steps, what you should see, what to do if it does not work, and where to read more.', chapters: [
+export const HOWTO = { id: 'p2', roman: 'II', title: 'How do I…?', tab: 'How do I', blurb: 'One page per job, titled by the goal. Each says what you need first, gives the steps, what you should see, what to do if it does not work, and where to read more.', chapters: [
   { key: 'tasks', title: 'Task index', kind: 'lookup', body: taskIndex, indexHeadings: false, minitoc: false },
   { key: 'howto-draw', title: 'Draw and edit', kind: 'howto', body: () => BODIES.draw, indexHeadings: false },
   { key: 'howto-sim', title: 'Simulate and measure', kind: 'howto', body: () => BODIES.sim, indexHeadings: false },

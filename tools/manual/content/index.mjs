@@ -25,7 +25,7 @@ export const PARTS = [
   HOWTO,
   FIX,
   QUICKREF,
-  { id: 'p5', roman: 'V', reference: true, title: 'The app in detail', blurb: 'Every window, menu, pane, tool and analysis field, in the order they appear on screen.', chapters: [
+  { id: 'p5', roman: 'V', reference: true, title: 'The app in detail', tab: 'The app', blurb: 'Every window, menu, pane, tool and analysis field, in the order they appear on screen.', chapters: [
     { ...ref('window'), title: 'The window in detail', short: 'The window', body: windowCh },
     { ...ref('menus'), title: 'Menus and the command palette', short: 'Menus', body: menus, indexHeadings: 'sub' },
     { ...ref('drawing'), title: 'Drawing and editing', body: drawing },
@@ -38,7 +38,7 @@ export const PARTS = [
     { ...ref('analyses'), title: 'Analyses and their setup fields', short: 'Analyses', body: analyses },
     { ...ref('analysis-view'), title: 'The Analysis view', body: analysisView },
   ] },
-  { id: 'p6', roman: 'VI', reference: true, title: 'Parts and models', blurb: 'Every device with every parameter, its unit, default, range and where its value comes from. Digital logic, control blocks, transmission lines, the model catalogue, the model dialog, the Part Wizard and the symbol editor.', chapters: [
+  { id: 'p6', roman: 'VI', reference: true, title: 'Parts and models', tab: 'Parts', blurb: 'Every device with every parameter, its unit, default, range and where its value comes from. Digital logic, control blocks, transmission lines, the model catalogue, the model dialog, the Part Wizard and the symbol editor.', chapters: [
     { ...ref('dev-passive'), title: 'Devices: passives', short: 'Passives', body: D.passive },
     { ...ref('dev-sources'), title: 'Devices: sources', short: 'Sources', body: D.sources },
     { ...ref('dev-semis'), title: 'Devices: semiconductors', short: 'Semiconductors', body: D.semis },
@@ -56,14 +56,14 @@ export const PARTS = [
     { ...ref('wizard'), title: 'Part Wizard', body: wizard, indexHeadings: 'sub' },
     { ...ref('symbols'), title: 'Symbol editor and My parts', short: 'Symbol editor', body: symbols },
   ] },
-  { id: 'p7', roman: 'VII', reference: true, title: 'Files and integration', blurb: 'The circuit, part and symbol file formats, importing KiCad and EasyEDA Pro, exporting pictures, netlists and reports, AI agents, and the bspice command line.', chapters: [
+  { id: 'p7', roman: 'VII', reference: true, title: 'Files and integration', tab: 'Files', blurb: 'The circuit, part and symbol file formats, importing KiCad and EasyEDA Pro, exporting pictures, netlists and reports, AI agents, and the bspice command line.', chapters: [
     { ...ref('files'), title: 'Files and formats', body: R.files },
     { ...ref('import'), title: 'Importing KiCad and EasyEDA Pro', short: 'Import', body: importCh },
     { ...ref('export'), title: 'Export and reports', body: exportCh },
     { ...ref('agents'), title: 'Working with an AI agent', short: 'AI agents', body: R.agents },
     { ...ref('cli'), title: 'The command line (bspice)', short: 'Command line', body: R.cli, indexHeadings: 'sub' },
   ] },
-  { id: 'p8', roman: 'VIII', reference: true, title: 'Lists and data', blurb: 'Example circuits worth opening first, every Part Wizard template field, environment variables, install details and how the engine is verified.', chapters: [
+  { id: 'p8', roman: 'VIII', reference: true, title: 'Lists and data', tab: 'Lists', blurb: 'Example circuits worth opening first, every Part Wizard template field, environment variables, install details and how the engine is verified.', chapters: [
     { ...ref('examples'), title: 'Example circuits', body: examples, indexHeadings: 'sub' },
     { ...ref('templates'), title: 'Part templates reference', short: 'Part templates', body: templates, indexHeadings: 'sub' },
     { ...ref('env'), title: 'Environment variables and files', short: 'Environment variables', body: R.env },

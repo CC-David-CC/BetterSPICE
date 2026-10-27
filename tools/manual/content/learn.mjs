@@ -2,18 +2,6 @@
 import { meta, fig, pair, tbl, k, m, note, tip, caution, adm, steps, bullets, see, ifsee, recover, example, ref, term, idx, callout, code } from '../lib.mjs';
 import { DIAG_COUNT } from './fix.mjs';
 
-// The finished tutorial circuit, drawn as a figure (no screenshot of it exists yet).
-const RC_SVG = `<svg viewBox="0 0 400 170" width="100%" role="img" aria-label="The tutorial circuit: sine source V1, resistor R1 from IN to OUT, capacitor C1 from OUT to ground" style="font-family:Barlow;font-size:12px">
-<g fill="none" stroke="#0D0D0D" stroke-width="1.8" stroke-linecap="square">
-<path d="M60 70 V40 H130"/><rect x="130" y="32" width="60" height="16"/><path d="M190 40 H280 V78"/><path d="M262 78 H298 M262 88 H298"/><path d="M280 88 V130"/>
-<circle cx="60" cy="95" r="22"/><path d="M48 95 q6 -12 12 0 t12 0"/><path d="M60 117 V130"/>
-<path d="M48 130 H72 M53 136 H67 M58 142 H62"/><path d="M268 130 H292 M273 136 H287 M278 142 H282"/>
-</g>
-<g fill="#FF6B00"><circle cx="100" cy="40" r="3.4"/><circle cx="235" cy="40" r="3.4"/></g>
-<g fill="#0D0D0D"><text x="22" y="99" font-weight="700">V1</text><text x="140" y="24" font-weight="700">R1 1 kΩ</text><text x="306" y="87" font-weight="700">C1 100 nF</text>
-<text x="88" y="62" font-weight="600">IN</text><text x="222" y="62" font-weight="600">OUT</text><text x="94" y="99">1 V, 1 kHz</text></g>
-</svg>`;
-const rcFigure = caption => `<figure class="col"><div style="border:.5pt solid var(--mark);border-radius:2px;padding:3mm 6mm">${RC_SVG}</div><figcaption><span class="fn">Result</span><span>${caption}</span></figcaption></figure>`;
 
 // ------------------------------------------------------------------ install
 const install = () => `
@@ -34,12 +22,13 @@ ${tip('Next.', `Run the ${ref('quick', 'Quick start')}, or build your first circ
 // ------------------------------------------------------------------ Tutorial 1
 const t1 = () => `
 <p class="lead">We will draw an RC low-pass filter, name its nets, set its values and watch it run. It takes about fifteen minutes. At the end the output is a smaller, later copy of the input, and you can change the filter while it runs.</p>
-${rcFigure('What you will build: a 1 V, 1 kHz sine into a 1 kΩ resistor and a 100 nF capacitor. The corner frequency is 1 / (2π × 1 kΩ × 100 nF) = 1.59 kHz.')}
+${fig('t1-running', 'What you will build: a 1 V, 1 kHz sine into a 1 kΩ resistor and a 100 nF capacitor, running, with V IN and V OUT on the scope. The corner frequency is 1 / (2π × 1 kΩ × 100 nF) = 1.59 kHz.', '', { width: 140, crop: false, alt: 'The finished RC low-pass filter running in BetterSPICE, with V IN and V OUT on the scope' })}
 <div class="outcome"><div><span class="lbl">You need</span>BetterSPICE running (${ref('install')}). Nothing else.</div><div><span class="lbl">You will learn</span>Placing parts by key, wiring, net labels, typing values, probes, the timebase and sliders.</div></div>
 <h3>Start a new circuit</h3>
 ${steps([
   'Press ' + k('Ctrl+N') + '.' + see('A new tab named <b>untitled · not saved</b> opens with an empty sheet and a start hint. The pill at the bottom left of the canvas says <b>Running</b>: the ' + term('live simulation') + ' is on, and the status bar says <b>idle</b> because there is nothing in it yet.'),
 ])}
+${fig('t1-empty', 'A new circuit: an empty sheet with the start hint.', '', { width: 110, crop: false })}
 <h3>Place the parts</h3>
 <p>Each part has a key. The letter is also on its tile in the library on the left.</p>
 ${steps([
@@ -53,6 +42,7 @@ ${steps([
   'Press ' + k('G') + ' (ground) and click under V1. Click again under C1.',
   'Press ' + k('Esc') + '.' + see('The pointer is free again: one Esc always leaves a placing tool. The sheet holds V1, R1, C1 and two grounds. Nothing is connected yet.'),
 ])}
+${fig('t1-parts', 'The parts placed, not yet wired.', '', { width: 100, crop: false })}
 <h3>Wire it</h3>
 ${steps([
   'Move the pointer onto the top pin of V1.' + see('The pointer becomes a crosshair and the hint says <i>"Drag to draw a wire"</i>.'),
@@ -61,6 +51,7 @@ ${steps([
   'Drag from the bottom pin of V1 to the ground under it, and from the bottom pin of C1 to its ground.' + see('As the loop closes, the wires take colour and dots start to move. The circuit was running all along and now has something to run.'),
 ])}
 ${caution('Every circuit needs a ground.', 'Without one, the status bar badge turns red with <code>E_NO_GROUND</code> and nothing gets a voltage. Ground is the 0 V reference that every other voltage is measured from. Press ' + k('G') + ' and wire one in.')}
+${fig('t1-wired', 'Wired: the wires take colour as soon as the loop closes.', '', { width: 100, crop: false })}
 <h3>Name the nets</h3>
 <p>A ${term('net')} is everything connected by wires. Naming the two that matter makes every reading say <b>IN</b> and <b>OUT</b> instead of a made-up name.</p>
 ${steps([
@@ -68,6 +59,7 @@ ${steps([
   'Type <code>IN</code> and press ' + k('Enter') + '.',
   'Click the wire between R1 and C1, type <code>OUT</code>, press ' + k('Enter') + ', then press ' + k('Esc') + '.' + see('The labels <b>IN</b> and <b>OUT</b> sit on the two wires.'),
 ])}
+${fig('t1-labels', 'The nets named IN and OUT.', '', { width: 100, crop: false })}
 <h3>Set the values</h3>
 ${steps([
   'Click R1.' + see('The ' + term('inspector') + ' on the right shows R1. <b>Resistance</b> already reads 1 kΩ, the value we want.'),
@@ -75,6 +67,7 @@ ${steps([
   'Click V1. Type <code>1</code> in <b>Amplitude</b> and press ' + k('Enter') + '.',
   'Type <code>1k</code> in <b>Frequency</b> and press ' + k('Enter') + '.' + see('The small preview in the inspector shows a sine. V1 now makes 1 V peak at 1 kHz.'),
 ])}
+${fig('t1-source', 'The inspector for V1 after the values are set: 1 V, 1 kHz.', '', { width: 70, crop: false })}
 <h3>Watch it run</h3>
 ${steps([
   'Press ' + k('P') + ' (probe) and click the wire that carries the <b>IN</b> label, beside the label.' + see('The Scope tab at the bottom shows a trace named <b>V IN</b>.'),
@@ -107,17 +100,20 @@ ${steps([
   'Click <b>max step</b>, type <code>1u</code> and press ' + k('Enter') + '.' + see('1 µs: the solver never takes a longer step, so a 1 ms period gets at least 1000 points.'),
   'Press ' + k('F5') + '.' + see('The view splits. The schematic stays on top and the ' + term('Analysis view') + ' below shows V IN and V OUT from 0 to 5 ms. V OUT starts at 0 V and settles within about 0.5 ms (five time constants of 100 µs).') + ifsee('a banner that starts <i>Simulation failed:</i>,', 'read the reason in it, press <b>Dismiss</b>, and go to ' + ref('trouble') + '.'),
 ])}
+${fig('t2-split', 'Split view after F5: the schematic on top, the transient below.', '', { width: 130, crop: false })}
 <h3>Measure the delay with cursors</h3>
 ${steps([
   'Click <b>Cursors</b> in the plot toolbar.' + see('Two vertical lines, A (solid) and B (dashed), and a readout on the right.'),
   'Drag cursor A onto a peak of V IN, for example the one at 4.25 ms.',
   'Drag cursor B onto the next peak of V OUT.' + see('The readout gives Δ of about 89 µs, and V OUT at B of about 0.85 V.'),
 ])}
+${fig('t2-cursors', 'Cursors A and B on a peak of V IN and the next peak of V OUT.', '', { width: 130, crop: false })}
 <h3>Find the corner frequency</h3>
 ${steps([
   'Press ' + k('F7') + '.' + see('<b>Simulation setup</b> opens on the <b>AC sweep</b> tab. <b>Input source</b> is already V1, from 1 Hz to 1 MHz.'),
   'Click <b>Run AC sweep</b>.' + see('A Bode plot: gain flat at 0 dB, then falling 20 dB per decade, and phase going from 0° to −90°. The strip above it reads <b>−3 dB at 1.59 kHz</b>.'),
 ])}
+${fig('t2-ac', 'The AC sweep. The strip above the plot reads −3 dB at 1.59 kHz.', '', { width: 130, crop: false })}
 <h3>Sweep the resistor</h3>
 ${steps([
   'Press ' + k('Shift+F7') + '.' + see('The <b>Parameter step</b> tab. <b>Parameter</b> is already <code>R1.r</code>, the resistance of R1.'),
@@ -125,6 +121,7 @@ ${steps([
   'In <b>Analysis to repeat</b>, choose <b>AC sweep</b>.',
   'Click <b>Run parameter step</b>.' + see('Four Bode curves named <code>V OUT · R1.r = 500</code> and so on. Their corners are at about 3.18 kHz, 1.59 kHz, 796 Hz and 398 Hz: double R, half the frequency.'),
 ])}
+${fig('t2-step', 'The parameter step: one Bode curve per value of R1.', '', { width: 130, crop: false })}
 <h3>Save</h3>
 ${steps([
   'Press ' + k('Ctrl+S') + '.' + see('A Save dialog opens. The browser version asks for the name in the window, then downloads the file.'),
@@ -155,6 +152,7 @@ ${steps([
   'Click the row <b>LM358 · Subcircuit · 5 pins · Texas Instruments</b>, format <b>SPICE</b>.' + see('The preview on the right shows the maker, the pins and the <b>Live view</b> line: the live simulation uses a model fitted to TI\'s, and Simulate runs TI\'s file itself.'),
   'Click <b>Assign LM358</b>.' + see('A message says <i>"LM358 assigned to U1"</i>. The inspector header for U1 now names LM358.') + ifsee('a warning that the pins do not match,', 'choose another LM358 row with five pins, or place the LM358 from the library instead.'),
 ])}
+${fig('t3-model', 'The model dialog with the TI LM358 subcircuit selected. The preview shows its pins and the Live view line.', '', { width: 150, crop: false })}
 <h3>Run it with the vendor's model</h3>
 ${steps([
   'Press ' + k('F5') + '.' + see('The progress line says <b>in ngspice (vendor models)</b>. After a few seconds the Analysis view shows the three probes over 100 ms.'),
@@ -181,7 +179,7 @@ ${steps([
   'Press ' + k('Ctrl+Shift+N') + '.' + see('<b>New part</b> opens on step 1, <b>Part type</b>, with templates grouped by family.'),
   'Type <code>ldo</code> and click the tile <b>LDO regulator IC</b>.' + see('The header reads <b>Template Power · LDO regulator IC</b>, the step bar unlocks, and the right side starts showing the file being written.'),
 ])}
-${fig('wizard-0', 'Step 1, Part type: search the templates or browse them by family.', '', { crop: [62, 50, 1100, 600] })}
+${fig('t4-template', 'Step 1, Part type, after typing ldo: the LDO templates.', '', { width: 150, crop: false })}
 <h3>Fill in what the datasheet says</h3>
 ${steps([
   'Click <b>Next</b>. In <b>Part number (MPN)</b>, type <code>AP2112K-3.3TRG1</code>. In <b>Manufacturer</b>, type <code>Diodes Incorporated</code>.',
@@ -191,6 +189,7 @@ ${steps([
   'Click <b>Skip optional</b> until you reach step 7, <b>Save</b>. Click <b>Save to My parts</b>.' + see('A message: <i>Saved AP2112K-3.3TRG1 to My parts</i>, with a <b>Place now</b> button.'),
 ])}
 ${fig('wizard-2', 'Step 3, Electrical: Min, Typ and Max, the unit, and the page of the datasheet each value came from.', '', { crop: [62, 50, 1100, 560] })}
+${fig('t4-saved', 'Saved to My parts: the message offers Place now.', '', { width: 120, crop: false })}
 <h3>Try the part</h3>
 ${steps([
   'Open a new circuit (' + k('Ctrl+N') + '). In the library, open <b>My parts</b> and click <b>AP2112K-3.3TRG1</b>, then click the sheet.',
@@ -305,7 +304,7 @@ ${tbl(['You see', 'It means'], [
 <p>Every area is described in detail in ${ref('window')}.</p>
 `;
 
-export const LEARN = { id: 'p1', roman: 'I', title: 'Learn', blurb: 'Install, a guided first circuit in two parts, a vendor model, a part of your own, and how BetterSPICE thinks. Read it in order once.', chapters: [
+export const LEARN = { id: 'p1', roman: 'I', title: 'Learn', tab: 'Learn', blurb: 'Install, a guided first circuit in two parts, a vendor model, a part of your own, and how BetterSPICE thinks. Read it in order once.', chapters: [
   { key: 'install', title: 'Install and start', kind: 'howto', body: install },
   { key: 't1', title: 'Tutorial 1: Draw an RC filter and watch it run', short: 'Tutorial 1', kind: 'tutorial', body: t1, indexHeadings: false },
   { key: 't2', title: 'Tutorial 2: Measure it exactly', short: 'Tutorial 2', kind: 'tutorial', body: t2, indexHeadings: false },

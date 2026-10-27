@@ -199,6 +199,7 @@ section.brk { break-before:page; }
 .minitoc .pg { font-weight:600; font-variant-numeric:tabular-nums; }
 /* tables */
 table { border-collapse:collapse; width:100%; font-size:8.8pt; line-height:12.4pt; margin:1mm 0 4mm; }
+caption.sr { position:absolute; width:1px; height:1px; overflow:hidden; clip:rect(0 0 0 0); white-space:nowrap; }
 caption { caption-side:top; text-align:left; font:600 7.4pt/10pt Barlow; letter-spacing:.1em; text-transform:uppercase; color:var(--muted); padding:0 0 1.2mm; }
 tr { break-inside:avoid; }
 thead { display:table-header-group; }

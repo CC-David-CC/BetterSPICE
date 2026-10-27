@@ -86,7 +86,29 @@ function assemble(pages) {
     return body;
   };
   for (const f of FRONT) { const c = byKey[f.key]; resetFigures(''); c.html = process(c, f.body()); units.push(c); }
-  for (const c of chapters) { resetFigures(c.num); c.html = process(c, typeof c.body === 'function' ? c.body() : c.body); byKey[c.key] = c; }
+  // first use of each glossary term in each Reference part is an index entry
+  const TERMS = INDEX_DEFINED.map(g => g.term).filter(t => t.length > 3 && !/[<>()]/.test(t)).sort((a, b) => b.length - a.length);
+  let fuPart = null, fuSeen = new Set(), fuN = 0;
+  const firstUse = (c, html) => {
+    if (!c.part.reference) return html;
+    if (c.part !== fuPart) { fuPart = c.part; fuSeen = new Set(); }
+    let skip = 0;
+    return html.split(/(<[^>]+>|\{\{[^}]*\}\})/).map(chunk => {
+      if (chunk.startsWith('{{')) return chunk;
+      if (chunk.startsWith('<')) { const m = chunk.match(/^<(\/?)(code|a|h[1-6]|pre|th|caption|figcaption|kbd|nav|b|i)\b/); if (m && !/\/>$/.test(chunk)) skip += m[1] ? -1 : 1; return chunk; }
+      if (skip > 0) return chunk;
+      for (const t of TERMS) {
+        if (fuSeen.has(t)) continue;
+        const mm = chunk.match(new RegExp(`\\b${t.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')}\\b`, 'i'));
+        if (!mm) continue;
+        fuSeen.add(t);
+        const id = `fu${++fuN}`; ids.add(id); index.push({ main: t, id });
+        return chunk.slice(0, mm.index) + `<span id="${id}">${mm[0]}</span>` + chunk.slice(mm.index + mm[0].length);
+      }
+      return chunk;
+    }).join('');
+  };
+  for (const c of chapters) { resetFigures(c.num); c.html = firstUse(c, process(c, typeof c.body === 'function' ? c.body() : c.body)); byKey[c.key] = c; }
   for (const c of chapters) ids.add('s' + c.num);
   for (const p of PARTS) ids.add(p.id);
   // synonyms and see-entries
@@ -110,7 +132,7 @@ function assemble(pages) {
 
   // named pages: one per chapter, so the running head can name the part and chapter
   let pageCss = '';
-  const head = (name, text) => { pageCss += `@page ${name} { @top-right { content:${cssStr(text)}; font:600 7.4pt/1 Barlow; letter-spacing:.12em; text-transform:uppercase; color:var(--muted); vertical-align:bottom; padding-bottom:2.2mm; border-bottom:.5pt solid var(--rule); } }\n`; };
+  const head = (name, text, part) => { pageCss += `@page ${name} { @top-right { content:${cssStr(text)}; font:600 7.4pt/1 Barlow; letter-spacing:.12em; text-transform:uppercase; color:var(--muted); vertical-align:bottom; padding-bottom:2.2mm; border-bottom:.5pt solid var(--rule); } }\n`; };
 
   const KIND = { tutorial: 'Tutorial', howto: 'How-to', explanation: 'Explanation', reference: 'Reference', lookup: 'Look-up' };
   const sections = [];
@@ -150,7 +172,7 @@ function assemble(pages) {
     sections.push(`<div class="partpage" id="${part.id}"><div class="pnum"><span>Part</span>${part.roman}</div><h1 class="part">${part.title}</h1><div class="rule"></div><p>${part.blurb}</p>`
       + `<div class="plist">${pc.map(c => `<a href="#s${c.num}"><span class="tn">${c.num}</span><span>${c.title}</span>${pg('s' + c.num)}</a>`).join('')}</div></div>`);
     for (const c of pc) {
-      head(`ch${c.num}`, `${part.roman}  ${part.title}  ›  ${c.num}  ${c.short ?? c.title}`);
+      head(`ch${c.num}`, `${part.roman}  ${part.title}  ›  ${c.num}  ${c.short ?? c.title}`, part);
       const mini = c.subs.length > 1 && c.minitoc !== false ? `<nav class="minitoc">${c.subs.map(s => `<a href="#${s.id}"><span class="hn">${s.n}</span><span>${s.title}</span>${pg(s.id)}</a>`).join('')}</nav>` : '';
       sections.push(`<section class="brk${c.kind === 'tutorial' ? ' tut' : ''}" id="s${c.num}" style="page:ch${c.num}"><header class="opener"><div class="eyebrow"><span><b>Part ${part.roman}</b> &nbsp;${part.title}</span>${c.kind ? `<span class="kind">${KIND[c.kind]}</span>` : ''}<a class="back" href="#toc">Contents</a><a href="#index">Index</a></div><div class="num">${c.num}</div><h2>${c.title}</h2>${mini}</header>${c.html}</section>`);
     }
@@ -213,6 +235,14 @@ function assemble(pages) {
     if (a) return all;
     return ids.has(`code-${code}`) ? `<a class="code" href="#code-${code}"><code>${code}</code></a>` : all;
   });
+  // every table gets an accessible name: a caption (hidden on paper) from the heading above it
+  {
+    let lastHead = '';
+    body = body.replace(/<h[1-4][^>]*>([\s\S]*?)<\/h[1-4]>|<table class="([^"]*)">(?!<caption)/g, (all, h, cls) => {
+      if (h !== undefined) { lastHead = strip(h).replace(/^\d+\.\d+\s*/, ''); return all; }
+      return `<table class="${cls}"><caption class="sr">${esc(lastHead || 'Table')}</caption>`;
+    });
+  }
   // print-sized images: every picture is resampled to about 220 pixels per inch at the width it is printed
   body = body.replace(/<figure class="([^"]*)"(?: style="max-width:(\d+)mm")?>([\s\S]*?)<\/figure>|<figure(?: style="max-width:(\d+)mm")?>([\s\S]*?)<\/figure>|(<div class="covshot">)([\s\S]*?<\/div>)/g, (all, cls, mw, inner, mw2, inner2, cov, covInner) => {
     const html = inner ?? inner2 ?? covInner;
@@ -328,6 +358,10 @@ try {
   const tally = {};
   b.kinds.forEach((k, i) => { const p = (starts[i + 1] ?? end) - starts[i]; const kk = k.kind; tally[kk] = (tally[kk] ?? 0) + p; });
   console.log('pages by kind:', JSON.stringify(tally));
+  // edge tabs: each part's chapter pages (not its dark opener), stamped after the render
+  const tabs = PARTS.map((part, k) => { const cs = b.chapters.filter(c => c.part === part); const i0 = b.chapters.indexOf(cs[0]), i1 = b.chapters.indexOf(cs[cs.length - 1]);
+    return { k, n: PARTS.length, label: `${part.roman}  ${(part.tab ?? part.title).toUpperCase()}`, from: starts[i0], to: (starts[i1 + 1] ?? end) - 1 }; });
+  writeFileSync(path.join(tmp, 'bs_manual_tabs.json'), JSON.stringify(tabs));
   writeFileSync(path.join(tmp, 'bs_manual_kinds.json'), JSON.stringify({ chapters: b.kinds.map((k, i) => ({ ...k, start: starts[i], pages: (starts[i + 1] ?? end) - starts[i] })), tally, pages: info.pages, index: info.dests.index }, null, 1));
 }
 
@@ -342,6 +376,23 @@ m.update({"title": "BetterSPICE User Manual", "author": "BetterSPICE", "subject"
 d.set_metadata(m)
 d.set_page_labels([{"startpage": 0, "prefix": "", "style": "D", "firstpagenum": 1}])
 d.set_pagemode("UseOutlines")
+# edge tabs (thumb index): an orange tab on the outer edge of every chapter page, one position per part
+import json, os
+font = "C:/Users/user/Documents/other/assets/fonts/Barlow-Bold.ttf"
+tabs = json.load(open(sys.argv[3]))
+MM = 72 / 25.4
+for t in tabs:
+    if not t["from"]: continue
+    top = (22 + t["k"] * 31) * MM; h = 28 * MM; w = 6.5 * MM
+    for pno in range(t["from"] - 1, t["to"]):
+        if pno >= d.page_count: break
+        pg = d[pno]; W = pg.rect.width
+        r = pymupdf.Rect(W - w, top, W, top + h)
+        pg.draw_rect(r, color=None, fill=(1, 0.42, 0), overlay=True)
+        if os.path.exists(font):
+            pg.insert_font(fontname="barlowb", fontfile=font)
+            tw = pymupdf.get_text_length(t["label"], fontname="helv", fontsize=6.2)
+            pg.insert_text(pymupdf.Point(W - w / 2 - 2.1, top + h / 2 - tw / 2), t["label"], fontname="barlowb", fontsize=6.2, rotate=270, color=(0.05, 0.05, 0.05))
 # object streams pack the tag tree (about 60 000 structure elements) without dropping it
 d.save(sys.argv[2], garbage=1, deflate=True, use_objstms=1)
 d.close()
@@ -361,5 +412,5 @@ for p in r.pages:
         if isinstance(dd, (str, pypdf.generic.TextStringObject, pypdf.generic.NameObject)) and str(dd).lstrip('/') not in names: bad += 1
 print(len(r.pages), "pages,", links, "internal links,", bad, "broken,", len(r.outline), "top-level bookmarks, lang", cat.get("/Lang"), ", missing:", problems or "nothing")
 if bad or problems: sys.exit(1)
-`, pass2, out).trim());
+`, pass2, out, path.join(tmp, 'bs_manual_tabs.json')).trim());
 console.log('wrote', path.relative(root, out));

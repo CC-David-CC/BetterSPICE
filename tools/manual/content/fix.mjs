@@ -172,7 +172,7 @@ const FLAT = DIAG.flatMap(([g, rows]) => rows.map(([c, msg, fix]) => ({ c, g, ms
 const diagnostics = () => `
 <p class="lead">BetterSPICE checks the circuit before every solve and while it runs. A problem becomes a ${'diagnostic'}: a code, a sentence that names the part and the net, and the fix.</p>
 <p><b>E_</b> codes are errors: the run stops. <b>W_</b> codes are warnings: it keeps running. Numbers in messages use engineering units, such as 4.7 kΩ or 1.5 µs.</p>
-${fig('diagnostics', 'C2 leaves the middle net with no DC path to ground. The diagnostic names the net, the parts and the fix.', '', { crop: [280, 84, 1000, 890] })}
+${fig('diagnostics-quickfix', 'C2 leaves the middle net with no DC path to ground. The diagnostic names the net, the parts and the fix, with a quick-fix button.', '', { width: 150, crop: false })}
 <h3>Where diagnostics appear</h3>
 ${bullets([
   'The <b>Diagnostics</b> tab (' + k('Alt+6') + '): one row per diagnostic with a red or amber dot, the code, the message, <b>Fix</b> with the advice, and the parts. Run-time problems add the circuit time.',
@@ -191,7 +191,7 @@ ${tbl(['Code', 'What it means', 'What to do'], COMMON.map(c => { const d = FLAT.
 ${tbl(['Code', 'Group', 'Message and cause', 'What to do'], [...FLAT].sort((a, b) => a.c.localeCompare(b.c)).map(d => [`<code class="dcode">${d.c}</code>`, `<span class="small dim">${d.g}</span>`, d.msg, d.fix]), 'diag diagaz')}
 `;
 
-export const FIX = { id: 'p3', roman: 'III', title: 'Fix a problem', blurb: 'Something stopped, reads 0 V or looks wrong. Find what you see on the screen, then the cause and the fix. Every diagnostic code is here too.', chapters: [
+export const FIX = { id: 'p3', roman: 'III', title: 'Fix a problem', tab: 'Fix', blurb: 'Something stopped, reads 0 V or looks wrong. Find what you see on the screen, then the cause and the fix. Every diagnostic code is here too.', chapters: [
   { key: 'trouble', title: 'Troubleshooting by symptom', short: 'Troubleshooting', kind: 'howto', body: trouble, indexHeadings: 'sub' },
   { key: 'diagnostics', title: 'Diagnostics and what they mean', short: 'Diagnostics', kind: 'reference', body: diagnostics },
 ] };

@@ -197,7 +197,7 @@ export const SYNONYMS = [
   ['light mode', 'themes', 'window#Themes and colours'], ['print', 'export image; report', 'export'], ['Halted', 'troubleshooting', 'trouble#Red Halted, a red badge, or a diagnostic code'],
 ];
 
-export const QUICKREF = { id: 'p4', roman: 'IV', title: 'Quick reference', blurb: 'The one-sheet card, every keyboard shortcut grouped by task, and a glossary of the words this manual uses.', chapters: [
+export const QUICKREF = { id: 'p4', roman: 'IV', title: 'Quick reference', tab: 'Quick ref', blurb: 'The one-sheet card, every keyboard shortcut grouped by task, and a glossary of the words this manual uses.', chapters: [
   { key: 'card', title: 'Quick reference card', short: 'Card', kind: 'lookup', body: card, indexHeadings: false, minitoc: false },
   { key: 'shortcuts', title: 'Keyboard shortcuts by task', short: 'Keyboard shortcuts', kind: 'lookup', body: shortcuts, indexHeadings: 'sub' },
   { key: 'glossary', title: 'Glossary', kind: 'lookup', body: glossary, indexHeadings: false, minitoc: false },
