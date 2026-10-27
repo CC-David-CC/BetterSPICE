@@ -410,15 +410,27 @@ mod imp {
     }
     pub fn tran_pick(json: &str, stop: f64, max_step: f64, names: &Array) -> Result<JsValue, JsValue> {
         let c = load(json)?;
-        let w = e::analysis::tran(&c, stop, max_step).map_err(|d| throw(&d))?;
+        // only the named series are recorded (every net and pin current of a long run would not fit in memory)
+        let all = e::analysis::series_names(&c);
+        let pick: Vec<Option<usize>> = names
+            .iter()
+            .map(|n| {
+                let n = n.as_string().unwrap_or_default();
+                // a name ending in "." is a prefix: "I(U1." is the first pin current of U1 (pin 0)
+                all.iter().position(|s| *s == n || (n.ends_with('.') && s.starts_with(&n)))
+            })
+            .collect();
+        let mut keep = vec![false; all.len()];
+        for &k in pick.iter().flatten() {
+            keep[k] = true;
+        }
+        let w = e::analysis::tran_keep(&c, stop, max_step, &e::analysis::SimOptions::default(), Some(&keep)).map_err(|d| throw(&d))?;
         let o = Object::new();
         set(&o, "t", &Float64Array::from(&w.t[..]).into());
         let out = Array::new();
-        for n in names.iter() {
-            let n = n.as_string().unwrap_or_default();
-            // a name ending in "." is a prefix: "I(U1." is the first pin current of U1 (pin 0)
-            match w.series.iter().find(|s| s.name == n || (n.ends_with('.') && s.name.starts_with(&n))) {
-                Some(s) => out.push(&Float64Array::from(&s.values[..]).into()),
+        for k in &pick {
+            match k {
+                Some(k) => out.push(&Float64Array::from(&w.series[*k].values[..]).into()),
                 None => out.push(&JsValue::NULL),
             };
         }

@@ -215,6 +215,20 @@ pub fn tran(c: &Circuit, stop: f64, max_step: f64) -> Result<Waves, Vec<Diag>> {
 }
 
 pub fn tran_with(c: &Circuit, stop: f64, max_step: f64, o: &SimOptions) -> Result<Waves, Vec<Diag>> {
+    tran_keep(c, stop, max_step, o, None)
+}
+
+/// Names of the transient / DC sweep series in order: V(net) for every net but ground, then the pin currents.
+pub fn series_names(c: &Circuit) -> Vec<String> {
+    let mut v: Vec<String> = (1..c.nets.len()).map(|n| format!("V({})", c.nets[n].name)).collect();
+    v.extend(current_names(c).into_iter().map(|(_, _, name)| name));
+    v
+}
+
+/// `tran_with` recording only the series with `keep[k]` set (index as in `series_names`; the others stay empty): a
+/// long run of a big circuit then holds just the signals asked for (the WASM `tranPick`).
+pub fn tran_keep(c: &Circuit, stop: f64, max_step: f64, o: &SimOptions, keep: Option<&[bool]>) -> Result<Waves, Vec<Diag>> {
+    let kept = |k: usize| keep.is_none_or(|m| m.get(k).copied().unwrap_or(false));
     if !stop.is_finite() || stop <= 0.0 {
         return Err(vec![Diag::error(codes::E_PARAM, format!("Transient stop time {stop} must be a finite number > 0."), "Set a positive, finite stop time.")]);
     }
@@ -264,10 +278,14 @@ pub fn tran_with(c: &Circuit, stop: f64, max_step: f64, o: &SimOptions) -> Resul
         }
         w.t.push(e.t);
         for n in 1..nn {
-            w.series[n - 1].values.push(e.x[n]);
+            if kept(n - 1) {
+                w.series[n - 1].values.push(e.x[n]);
+            }
         }
         for (k, (pi, pin, _)) in cur.iter().enumerate() {
-            w.series[nn - 1 + k].values.push(pin_i[*pi][*pin]);
+            if kept(nn - 1 + k) {
+                w.series[nn - 1 + k].values.push(pin_i[*pi][*pin]);
+            }
         }
         Ok(())
     };

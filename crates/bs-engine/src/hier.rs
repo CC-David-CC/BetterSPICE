@@ -141,7 +141,9 @@ fn walk(d: &BscFile, prefix: &str, off: [i32; 2], out: &mut BscFile, block: &mut
         if is_bus_name(&l.name) {
             continue; // bus labels never join nets (rule 8)
         }
-        named(&l.name, l.at, false, 0, out);
+        // a label may carry its own rank (-1: joins, never names the net, e.g. the UI's custom-symbol pin ties)
+        let rank = l.extra.get("rank").and_then(|v| v.as_i64()).unwrap_or(0);
+        named(&l.name, l.at, false, rank, out);
     }
     for g in &d.globals {
         named(&g.name, g.at, false, 1, out);
