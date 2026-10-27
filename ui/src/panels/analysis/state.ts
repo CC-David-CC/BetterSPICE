@@ -58,7 +58,8 @@ function saveSetup(kind: AnalysisKind) {
   const out: Record<string, unknown> = { ...prev };
   for (const f of FIELDS[kind]) {
     const v = (p[f.key] ?? '').trim();
-    if (NUMERIC.has(f.key)) { const x = parseEng(v); if (isFinite(x)) out[f.key] = f.key === 'ppd' ? Math.round(x) : x; else if (!v) delete out[f.key]; }
+    // ppd is a whole number >= 1 for the engines (u32 in the file: "-5" made the whole circuit fail to load), as the run uses it
+    if (NUMERIC.has(f.key)) { const x = parseEng(v); if (isFinite(x)) out[f.key] = f.key === 'ppd' ? Math.min(1e6, Math.max(1, Math.round(x))) : x; else if (!v) delete out[f.key]; }
     else if (f.key === 'uic') out.uic = v === 'yes';
     else if (v) out[f.key] = v; else delete out[f.key];
   }
