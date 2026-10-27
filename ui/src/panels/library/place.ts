@@ -61,8 +61,10 @@ export function valueItem(q: string): PlaceItem | null {
     const v = parseEng(m[1]);
     if (!isFinite(v)) continue;
     const other = words.find(x => x !== w);
-    const kind = VALUE_KINDS.find(k => (other ? k.words.test(other) : false) || (m[2] ? k.unit.test(m[2]) : false));
-    if (!kind || (other && !kind.words.test(other) && !m[2])) continue;
+    // with a second word, that word names the part ("10k resistor"); "3.3V regulator", "5V zener" or "1A fuse" look for
+    // other parts and must not put a source first (Enter places the first row). Alone, the value's unit does ("4.7uH").
+    const kind = VALUE_KINDS.find(k => (other ? k.words.test(other) : !!m[2] && k.unit.test(m[2])));
+    if (!kind) continue;
     const label = `${kind.name} · ${eng(v, kind.unitText)}`;
     return { k: 'part', type: kind.type, label, params: { [kind.key]: v } };
   }
