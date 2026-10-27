@@ -84,7 +84,18 @@ function histPush(t: number, vals: (j: number) => number) {
   if (hs.n === HIST_MAX) {
     const half = HIST_MAX >> 1;
     for (let k = 0; k < half; k++) hs.t[k] = hs.t[2 * k];
-    for (const a of hs.v) { for (let k = 0; k < half; k++) a[k] = a[2 * k]; a.fill(NaN, half); }
+    // every 4 samples become 2 at the times of the 1st and 3rd: the lowest and the highest of the 4, in the order they
+    // came (the live core's peak detect sends min / max pairs; keeping every other sample would drop one of each pair)
+    for (const a of hs.v) {
+      for (let k = 0; k < half; k += 2) {
+        const b = 2 * k;
+        let lo = b, hi = b;
+        for (let i = b + 1; i < b + 4; i++) { if (a[i] < a[lo] || !(a[lo] === a[lo])) lo = i; if (a[i] > a[hi] || !(a[hi] === a[hi])) hi = i; }
+        const v1 = a[Math.min(lo, hi)], v2 = a[Math.max(lo, hi)];
+        a[k] = v1; a[k + 1] = v2;
+      }
+      a.fill(NaN, half);
+    }
     hs.n = half; hs.stride *= 2; hs.skip = hs.stride - 1;
   }
   hs.t[hs.n] = t;
@@ -275,6 +286,8 @@ function ingestRows(m: FrameMsg) {
     s.head = (h + 1) % H;
     s.count = Math.min(s.count + 1, H);
     histPush(t, j => (s.v[j] ? s.v[j][h] : NaN));
+    // paused: rows still on their way (or from Step) are drawn at the next tick
+    if (!running.peek()) pausedRows = true;
   }
 }
 
@@ -591,11 +604,11 @@ onChange(e => {
 /* ------------------------------------------------------------ loop (UI thread: publish, never simulate) */
 /** Wall time on the UI thread per animation frame for the simulation (frame copy, wire currents, traces), smoothed. */
 export const tickMs = signal(0);
-let tickAvg = 0, tickPub = 0, procMs = 0;
+let tickAvg = 0, tickPub = 0, procMs = 0, pausedRows = false;
 function tick(now: number) {
   const tStart = performance.now();
   if (pending) publishPending();
-  if (running.peek() && now - lastTraceSig > 33) { lastTraceSig = now; bumpTraces(); digitalTick(); }
+  if ((running.peek() || pausedRows) && now - lastTraceSig > 33) { lastTraceSig = now; pausedRows = false; bumpTraces(); digitalTick(); }
   tickAvg = tickAvg * 0.9 + 0.1 * (performance.now() - tStart + procMs);
   procMs = 0;
   if (now - tickPub > 500) { tickPub = now; tickMs.value = +tickAvg.toFixed(2); }
