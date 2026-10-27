@@ -161,7 +161,8 @@ function LibraryTab({ part }: { part: Part }) {
   const [q, setQ] = useState('');
   const [mfr, setMfr] = useState<string | null>(null);
   const [dia, setDia] = useState<string | null>(null);
-  const all = compatible(part);
+  // one list per catalog state: a fresh array every render reset the scroll on each click (resetOn) and refiltered 300 k models
+  const all = useMemo(() => compatible(part), [models.value, part.type]);
   const mfrs = useMemo(() => [...new Set(all.map(m => m.mfr).filter(Boolean))].sort().slice(0, 12), [all]);
   const dias = useMemo(() => [...new Set(all.map(m => m.dialect))].sort(), [all]);
   const list = useMemo(() => {
@@ -186,8 +187,8 @@ function LibraryTab({ part }: { part: Part }) {
           {dias.map(x => <button key={x} class={'chip' + (dia === x ? ' on' : '')} onClick={() => setDia(dia === x ? null : x)}>{x}</button>)}
         </div>
         {list.length === 0 ? <div class="empty">No compatible model{q ? ` matches “${q}”` : ' in the catalog yet'}. Use the Quick model tab to build one from datasheet values.</div> :
-          <VirtualList items={list} resetOn={list} rowHeight={44} label="Compatible models" class="md-v" render={m => (
-            <button class={'mrow' + (pick?.mpn === m.mpn ? ' on' : '')} onClick={() => setSel(m)} onDblClick={() => { assign(part, m); closeDialog(); }}>
+          <VirtualList items={list} resetOn={`${part.id}|${q}|${mfr}|${dia}`} rowHeight={44} label="Compatible models" class="md-v" render={m => (
+            <button class={'mrow' + (pick === m ? ' on' : '')} onClick={() => setSel(m)} onDblClick={() => { assign(part, m); closeDialog(); }}>
               <b>{m.mpn}{m.mpn === cur ? ' · current' : ''}</b><span class="d">{replacedText(m) ?? m.issue ?? <>{m.desc}{m.mfr ? ' · ' + m.mfr : ''}{m.origin ? ' · ' + m.origin : ''}</>}</span><em class="tag">{m.dialect}</em><i class={'st ' + (m.issue ? 'bad' : m.status)} title={statusText(m)} />
             </button>
           )} />}
